@@ -1,0 +1,105 @@
+"""Evaluate agents on a fixed panel of seeds: random vs a saved MaskablePPO model.
+
+Reports mean ante reached, mean rounds beaten, win rate (with 95% CI), mean episode length.
+
+Usage:
+    .balatro/bin/python scripts/evaluate.py --seeds 200                       # random only
+    .balatro/bin/python scripts/evaluate.py --seeds 200 --model runs/first/final.zip
+"""
+from __future__ import annotations
+
+import argparse
+import math
+import time
+
+import sys
+from pathlib import Path
+
+import numpy as np
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from balatro_wrappers import RunWrapper, make_base_env  # noqa: E402
+
+
+def make_env(max_steps: int = 600, mask_idle: bool = True) -> RunWrapper:
+    # RunWrapper gives honest blinds-beaten counts (run/*) whatever the policy was trained on.
+    return RunWrapper(make_base_env(max_steps=max_steps, seed_prefix="EVAL"), mask_idle=mask_idle)
+
+
+def run_panel(policy, n_seeds: int, seed_offset: int, label: str, mask_idle: bool = True) -> dict:
+    env = make_env(mask_idle=mask_idle)
+    antes, rounds, wins, lengths = [], [], [], []
+    t0 = time.perf_counter()
+    for k in range(n_seeds):
+        obs, info = env.reset(seed=seed_offset + k)
+        done, steps = False, 0
+        while not done:
+            mask = env.action_masks()
+            action = policy(obs, mask)
+            obs, _, term, trunc, info = env.step(int(action))
+            steps += 1
+            done = term or trunc
+        antes.append(int(info.get("run/ante", 1)))
+        rounds.append(int(info.get("run/blinds_beaten", 0)))
+        wins.append(int(bool(info.get("run/won", False))))
+        lengths.append(steps)
+    dt = time.perf_counter() - t0
+    n = len(wins)
+    p = float(np.mean(wins))
+    ci = 1.96 * math.sqrt(p * (1 - p) / n) if n else 0.0
+    a_ci = 1.96 * float(np.std(antes, ddof=1)) / math.sqrt(n) if n > 1 else 0.0
+    r_ci = 1.96 * float(np.std(rounds, ddof=1)) / math.sqrt(n) if n > 1 else 0.0
+    res = {
+        "label": label, "n": n,
+        "mean_ante": float(np.mean(antes)), "ante_ci": a_ci, "max_ante": int(np.max(antes)),
+        "mean_rounds": float(np.mean(rounds)), "rounds_ci": r_ci, "max_rounds": int(np.max(rounds)),
+        "win_rate": p, "win_ci": ci,
+        "mean_len": float(np.mean(lengths)), "seconds": dt,
+        "ante_hist": {int(a): int(c) for a, c in zip(*np.unique(antes, return_counts=True))},
+        "rounds_hist": {int(r): int(c) for r, c in zip(*np.unique(rounds, return_counts=True))},
+    }
+    return res
+
+
+def print_result(r: dict) -> None:
+    print(f"{r['label']:>14s} | n={r['n']:4d} | ante {r['mean_ante']:.2f} ± {r['ante_ci']:.2f} (max {r['max_ante']})"
+          f" | rounds beaten {r['mean_rounds']:.2f} ± {r['rounds_ci']:.2f} (max {r['max_rounds']})"
+          f" | win {100*r['win_rate']:.1f}% ± {100*r['win_ci']:.1f} | len {r['mean_len']:.0f} | {r['seconds']:.0f}s")
+    print(f"{'':>14s}   blinds-beaten histogram: {r['rounds_hist']}")
+
+
+def main() -> None:
+    p = argparse.ArgumentParser()
+    p.add_argument("--seeds", type=int, default=200)
+    p.add_argument("--seed-offset", type=int, default=100_000)
+    p.add_argument("--model", default=None, help="path to a MaskablePPO .zip")
+    p.add_argument("--stochastic", action="store_true", help="sample actions instead of argmax")
+    p.add_argument("--allow-idle", action="store_true", help="do not mask sort/swap actions (run01-style env)")
+    args = p.parse_args()
+    mask_idle = not args.allow_idle
+
+    rng = np.random.default_rng(0)
+
+    def random_policy(obs, mask):
+        return rng.choice(np.flatnonzero(mask))
+
+    results = [run_panel(random_policy, args.seeds, args.seed_offset, "random", mask_idle)]
+
+    if args.model:
+        from sb3_contrib import MaskablePPO
+        model = MaskablePPO.load(args.model, device="cpu")
+
+        def ppo_policy(obs, mask):
+            action, _ = model.predict(obs, action_masks=mask, deterministic=not args.stochastic)
+            return int(action)
+
+        label = "ppo (sampled)" if args.stochastic else "ppo (greedy)"
+        results.append(run_panel(ppo_policy, args.seeds, args.seed_offset, label, mask_idle))
+
+    print()
+    for r in results:
+        print_result(r)
+
+
+if __name__ == "__main__":
+    main()

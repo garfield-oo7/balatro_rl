@@ -1,0 +1,299 @@
+<title>Balatro RL Lab Notebook</title>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: a dated, numbered log. Each entry is one card with fixed sub-sections
+   (what / why / code / observed / learn), so the reader always knows where to look. */
+:root {
+  --bg: #f4f0e6; --fg: #1c221e; --muted: #5f6a63; --panel: #fffdf8; --line: #d8d1c0;
+  --felt: #1e6b45; --felt-soft: #e2efe6; --chip: #bf3a3a; --chip-soft: #f6e3e1;
+  --gold: #a97b1f; --gold-soft: #f3ead0; --ink-code: #22302a;
+  --font-display: "Chakra Petch", "Avenir Next Condensed", "Helvetica Neue", Arial, sans-serif;
+  --font-body: "IBM Plex Sans", "Helvetica Neue", Arial, sans-serif;
+  --font-mono: "IBM Plex Mono", "SFMono-Regular", Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0f1a14; --fg: #e9e6dc; --muted: #9ba79f; --panel: #16251d; --line: #2a3d32;
+    --felt: #45b67f; --felt-soft: #173427; --chip: #e2645c; --chip-soft: #3a1f1f;
+    --gold: #d9ab45; --gold-soft: #332a14; --ink-code: #0b120e; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0f1a14; --fg: #e9e6dc; --muted: #9ba79f; --panel: #16251d; --line: #2a3d32;
+  --felt: #45b67f; --felt-soft: #173427; --chip: #e2645c; --chip-soft: #3a1f1f;
+  --gold: #d9ab45; --gold-soft: #332a14; --ink-code: #0b120e; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--fg); font-family: var(--font-body); font-size: 16.5px; line-height: 1.58; margin: 0; }
+.wrap { max-width: 960px; margin: 0 auto; padding-block: 0 80px; padding-inline: 20px; }
+h1, h2, h3, h4 { font-family: var(--font-display); line-height: 1.15; text-wrap: balance; margin: 0; }
+h1 { font-size: clamp(2rem, 5.5vw, 3.2rem); font-weight: 700; }
+h2 { font-size: 1.5rem; font-weight: 700; }
+h3 { font-family: var(--font-display); font-size: 0.78rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--felt); margin-top: 1.3rem; }
+p { margin: 0.6rem 0; }
+a { color: var(--felt); text-decoration-thickness: 1px; text-underline-offset: 3px; }
+code { font-family: var(--font-mono); font-size: 0.88em; background: var(--felt-soft); padding: 1px 5px; border-radius: 4px; }
+pre { background: var(--ink-code); color: #e7f0ea; font-family: var(--font-mono); font-size: 0.82rem; line-height: 1.55; padding: 14px 16px; border-radius: 10px; overflow-x: auto; margin: 0.8rem 0; }
+pre code { background: none; padding: 0; color: inherit; font-size: inherit; }
+.k { color: #8fd9b0; } .c { color: #9aa79f; font-style: italic; } .s { color: #f0c977; } .hl { color: #f0c977; }
+.eyebrow { font-family: var(--font-display); font-size: 0.76rem; letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
+header.hero { padding-block: 48px 18px; display: grid; gap: 12px; }
+.lede { font-size: 1.1rem; max-width: 64ch; }
+.crumbs { font-size: 0.9rem; color: var(--muted); }
+.howto { background: var(--gold-soft); border-radius: 12px; padding: 16px 20px; margin: 10px 0 24px; font-size: 0.95rem; }
+.entry { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 20px 22px; margin: 18px 0; min-width: 0; }
+.entry.running { border-color: var(--gold); }
+.entry .head { display: flex; gap: 14px; align-items: baseline; flex-wrap: wrap; }
+.entry .num { font-family: var(--font-display); font-size: 2rem; font-weight: 700; color: var(--felt); line-height: 1; }
+.entry .date { font-family: var(--font-mono); font-size: 0.82rem; color: var(--muted); margin-left: auto; }
+.entry .files { font-family: var(--font-mono); font-size: 0.8rem; color: var(--muted); margin-top: 4px; }
+.entry .status { display: inline-block; font-family: var(--font-display); font-size: 0.72rem; letter-spacing: 0.1em; text-transform: uppercase; padding: 2px 8px; border-radius: 999px; background: var(--gold-soft); color: var(--gold); }
+.tablewrap { overflow-x: auto; margin: 0.8rem 0; }
+table { border-collapse: collapse; width: 100%; font-size: 0.9rem; }
+th, td { text-align: left; vertical-align: top; padding: 7px 9px; border-bottom: 1px solid var(--line); }
+th { font-family: var(--font-display); font-weight: 600; font-size: 0.8rem; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); }
+td.term { font-family: var(--font-mono); font-size: 0.85rem; white-space: nowrap; }
+.note { background: var(--felt-soft); border-radius: 8px; padding: 10px 14px; font-size: 0.93rem; margin: 0.6rem 0; }
+.warn { background: var(--chip-soft); border-left: 4px solid var(--chip); border-radius: 6px; padding: 10px 14px; font-size: 0.93rem; margin: 0.6rem 0; }
+.learn { font-size: 0.93rem; } .learn li { margin: 3px 0; }
+ul { padding-left: 1.2rem; } li { margin: 3px 0; }
+.foot { margin-top: 44px; font-size: 0.86rem; color: var(--muted); border-top: 1px solid var(--line); padding-top: 12px; }
+</style>
+
+<div class="wrap">
+<header class="hero">
+  <div class="eyebrow">Balatro RL · Lab notebook</div>
+  <h1>Everything that was done, in order, and why</h1>
+  <p class="lede">A follow-along log. Each entry is one change to the project: what was done, why, the code and command, what we observed, and which part of the primer explains it. Read it top to bottom once, then come back to any entry when you want to reproduce it.</p>
+  <p class="crumbs">Companions: <a href="https://claude.ai/artifact/AeNegG3AcgUxvGq4E2E5iA">RL primer</a> · <a href="https://claude.ai/artifact/Srch9S8XhU41Qm9qrNv2CE">project map</a> · <a href="https://claude.ai/artifact/5aUU7ijLe33RNwtnhG39AH">first step: the simulator</a> · <a href="https://github.com/garfield-oo7/balatro_rl">repo</a></p>
+</header>
+
+<div class="howto"><b>How to follow along.</b> Every command below runs from the project folder with the project's own Python: <code>.balatro/bin/python …</code> (or <code>source .balatro/bin/activate</code> once). File paths are relative to the repo. If something here does not match what you see, the repo is the truth and this page needs updating.</div>
+
+<!-- ENTRY 1 -->
+<div class="entry">
+  <div class="head"><span class="num">1</span><h2>Research pack: what exists, what to reuse</h2><span class="date">15 Oct 2026</span></div>
+  <div class="files">README.md · 01_rl_primer.md · 02_research_survey.md · 03_github_projects.md · 04_game_interface_and_platforms.md · 05_recommended_roadmap.md</div>
+  <h3>What</h3>
+  <p>Three parallel literature searches (GitHub projects, academic work, game-interface options), each tagged by whether a claim was verified from a primary source. Nine key sources re-fetched by hand. Digested into five documents plus a from-zero RL primer.</p>
+  <h3>Why</h3>
+  <p>To avoid rebuilding what exists and to know where the real difficulties are before writing code. The two findings that shaped everything after: (1) nobody trains on the live game, everyone trains on a reimplementation and validates against the real thing; (2) every from-scratch learning attempt sits at 0–3% full-run wins, so the sensible goal is a correctly measured result on a sub-problem.</p>
+  <h3>Decisions that came out of it</h3>
+  <ul><li>Train in <b>jackdaw</b> (Python, bit-exact RNG, validated against the game).</li><li>Talk to the real game only through <b>balatrobot</b>, for evaluation and validation.</li><li>Benchmark on Red Deck / White Stake, the setting everyone reports.</li><li>Mac is the primary machine (the Steam licence covers macOS); iOS is unusable.</li><li>Climb a ladder: Level 1 hand play → Level 2 antes → Level 3 full runs.</li></ul>
+  <h3>Learn</h3>
+  <ul class="learn"><li>Primer §6 (why Balatro is hard) and §12 (where each idea shows up in the projects).</li><li>Survey §4: the ten recurring challenges, especially simulator fidelity and credit assignment.</li></ul>
+</div>
+
+<!-- ENTRY 2 -->
+<div class="entry">
+  <div class="head"><span class="num">2</span><h2>The Python environment <code>.balatro</code></h2><span class="date">15 Oct 2026</span></div>
+  <div class="files">requirements.txt · .balatro/ (git-ignored) · .gitignore</div>
+  <h3>What</h3>
+  <p>A Python 3.13 virtual environment made with <code>uv</code>, with the whole stack installed: jackdaw (the simulator), balatrobot (the game bridge), Gymnasium (the env API), Stable-Baselines3 + sb3-contrib (PPO and MaskablePPO), PyTorch, TensorBoard, NumPy, pytest.</p>
+  <h3>Command</h3>
+<pre><code>uv venv .balatro --python 3.13
+uv pip install --python .balatro/bin/python -r requirements.txt</code></pre>
+  <h3>Why these choices</h3>
+  <ul><li><b>Python 3.13</b> because balatrobot requires ≥ 3.13 (jackdaw needs ≥ 3.12).</li><li><b>uv</b> because it downloads the right Python itself and installs in seconds; Homebrew's system Python is 3.14, which the stack does not support yet.</li><li>The venv is <b>git-ignored</b>; <code>requirements.txt</code> is what gets committed, so anyone (including future you) can rebuild it with the two lines above.</li></ul>
+  <h3>Observed</h3>
+  <div class="warn"><b>Gotcha.</b> The jackdaw repository is named <code>jackdaw-balatro</code> but the Python package inside it is named <code>jackdaw</code>. <code>pip</code>/<code>uv</code> refuse a mismatch, so the requirement line must be <code>jackdaw @ git+https://github.com/TylerFlar/jackdaw-balatro.git</code>. First install failed on this.</div>
+  <p>Versions installed: jackdaw @ e66de78, balatrobot 1.5.2, gymnasium 1.4.0, stable-baselines3 2.9.0, sb3-contrib 2.9.0, torch 2.14.1, tensorboard 2.21.0, numpy 2.5.4.</p>
+  <h3>Learn</h3>
+  <ul class="learn"><li>Primer §9: what each library is for.</li></ul>
+</div>
+
+<!-- ENTRY 3 -->
+<div class="entry">
+  <div class="head"><span class="num">3</span><h2>Simulator smoke test: a random agent in jackdaw</h2><span class="date">15 Oct 2026</span></div>
+  <div class="files">scripts/sim_smoke.py · notes/phase0_log.md</div>
+  <h3>What</h3>
+  <p>The smallest possible program that plays Balatro in the simulator: pick a random legal action every step, for 20 seconds, and count.</p>
+  <h3>Code, annotated</h3>
+<pre><code><span class="k">from</span> jackdaw.env <span class="k">import</span> BalatroGymnasiumEnv, DirectAdapter
+
+env = BalatroGymnasiumEnv(adapter_factory=DirectAdapter)   <span class="c"># DirectAdapter = in-process engine, fastest path</span>
+obs, info = env.reset()                                     <span class="c"># new run; obs is a dict of arrays (primer §7)</span>
+<span class="k">while</span> <span class="k">not</span> done:
+    legal = np.flatnonzero(env.action_masks())              <span class="c"># bool[500] → indices of legal actions (primer §6.1)</span>
+    obs, reward, term, trunc, info = env.step(int(rng.choice(legal)))
+    done = term <span class="k">or</span> trunc                                    <span class="c"># term = run over; trunc = we hit max_steps</span></code></pre>
+  <h3>Command</h3>
+<pre><code>.balatro/bin/python scripts/sim_smoke.py 20</code></pre>
+  <h3>Observed</h3>
+  <ul><li><b>~3,600 steps per second</b> on this Mac. The real game would be 100–300× slower.</li><li>~9 steps per episode: a random agent loses the very first blind almost immediately (it plays junk and runs out of hands).</li><li>Observation is a <code>Dict</code> with keys <code>global, hand_card, joker, consumable, shop_item, pack_card, entity_counts</code>; action space is <code>Discrete(500)</code>.</li><li>At the end of an episode, <code>info</code> carries <code>balatro/ante_reached</code>, <code>balatro/rounds_beaten</code>, <code>balatro/won</code>. These are the numbers we track from now on.</li></ul>
+  <div class="note"><b>Gotcha.</b> <code>BalatroGymnasiumEnv()</code> with no arguments fails: it needs <code>adapter_factory=DirectAdapter</code>. The docs example shows it; the error message does not explain it.</div>
+  <h3>Learn</h3>
+  <ul class="learn"><li>Primer §7: the Gymnasium contract (<code>reset</code>, <code>step</code>, <code>action_masks</code>).</li><li>First-step page §2–§4: what the observation and the 21 actions contain.</li></ul>
+</div>
+
+<!-- ENTRY 4 -->
+<div class="entry">
+  <div class="head"><span class="num">4</span><h2>Evaluation script and the random baseline</h2><span class="date">15 Oct 2026</span></div>
+  <div class="files">scripts/evaluate.py</div>
+  <h3>What</h3>
+  <p>A script that plays a <b>fixed panel of seeds</b> (seed 100000, 100001, … ) with any policy and reports mean ante reached, mean rounds (blinds) beaten, win rate, and episode length, each with a 95% confidence interval. Run first with the random policy to get the floor.</p>
+  <h3>Why fixed seeds and confidence intervals</h3>
+  <p>Balatro runs are extremely seed-dependent (the survey has a bot going 13/15 on one seed set and 0/15 on another). Two agents must be compared on the <i>same</i> seeds, and any mean must come with an interval, or the number is noise. The survey's cautionary tales were all measurement failures.</p>
+  <h3>Code, the part that matters</h3>
+<pre><code><span class="k">for</span> k <span class="k">in</span> range(n_seeds):
+    obs, info = env.reset(seed=seed_offset + k)     <span class="c"># same seed → same deck, shop, bosses every time</span>
+    ...
+p = mean(wins); ci = 1.96 * sqrt(p * (1 - p) / n)  <span class="c"># 95% interval for a proportion</span></code></pre>
+  <h3>Command</h3>
+<pre><code>.balatro/bin/python scripts/evaluate.py --seeds 300</code></pre>
+  <h3>Observed</h3>
+  <div class="tablewrap"><table><thead><tr><th>Agent</th><th>n</th><th>Mean ante</th><th>Rounds beaten</th><th>Win rate</th><th>Steps / episode</th></tr></thead>
+  <tbody><tr><td>random</td><td>300</td><td>1.00 ± 0.00</td><td>0.00 ± 0.00 (0 of 300 beat even one blind)</td><td>0.0%</td><td>9</td></tr></tbody></table></div>
+  <p>This is the floor every later number is compared against. Random cannot clear Ante 1 Small Blind (300 chips) in four hands; it needs to play a decent hand on purpose.</p>
+  <h3>Learn</h3>
+  <ul class="learn"><li>Primer §6.6 (evaluation) and §8 step 2 (baselines first).</li></ul>
+</div>
+
+<!-- ENTRY 5 -->
+<div class="entry">
+  <div class="head"><span class="num">5</span><h2>The training script, line by line</h2><span class="date">15 Oct 2026</span></div>
+  <div class="files">scripts/train_ppo_baseline.py</div>
+  <h3>What</h3>
+  <p>MaskablePPO (PPO with action masking, from sb3-contrib) on jackdaw's Gymnasium env, full runs, with jackdaw's built-in shaped reward. This is the "does the whole pipeline work" run, deliberately using library defaults.</p>
+  <h3>Code, annotated</h3>
+<pre><code><span class="k">def</span> make_env(index, reward_shaping, max_steps):
+    <span class="k">def</span> _init():
+        <span class="k">return</span> BalatroGymnasiumEnv(
+            adapter_factory=DirectAdapter,
+            back_keys=[<span class="s">"b_red"</span>], stakes=[1],       <span class="c"># Red Deck, White Stake: the benchmark setting</span>
+            max_steps=max_steps,                     <span class="c"># truncate runaway episodes</span>
+            seed_prefix=<span class="hl">f"TRAIN{index}"</span>,           <span class="c"># each parallel env gets its own seed stream (see gotcha)</span>
+            reward_shaping=reward_shaping,           <span class="c"># jackdaw's dense reward table (first-step page §5)</span>
+        )
+    <span class="k">return</span> _init
+
+env = DummyVecEnv([make_env(i, ...) <span class="k">for</span> i <span class="k">in</span> range(8)])   <span class="c"># 8 envs stepped in lockstep = a "vectorised env" (primer §10)</span>
+
+model = MaskablePPO(
+    <span class="s">"MultiInputPolicy"</span>,     <span class="c"># policy that accepts a Dict observation (one small net per key, concatenated)</span>
+    env,
+    n_steps=512,            <span class="c"># rollout length per env → 8 × 512 = 4096 steps collected per update</span>
+    batch_size=1024,        <span class="c"># minibatch size for the gradient steps</span>
+    learning_rate=3e-4,     <span class="c"># the PPO default; how far each gradient step moves the weights</span>
+    ent_coef=0.01,          <span class="c"># entropy bonus: keeps the policy from collapsing to one action too early (primer §3)</span>
+    gamma=0.99,             <span class="c"># discount: horizon of ~100 steps (primer §2, the slider)</span>
+    tensorboard_log=<span class="s">"runs/&lt;name&gt;/tb"</span>,
+)
+model.learn(total_timesteps=1_000_000, callback=[BalatroStatsCallback(), CheckpointCallback(...)])</code></pre>
+  <p>The callback is ours: SB3 only logs reward and episode length, so <code>BalatroStatsCallback</code> reads <code>balatro/ante_reached</code>, <code>balatro/rounds_beaten</code>, <code>balatro/won</code> out of <code>info</code> at every episode end and logs their moving average (last 200 episodes) to TensorBoard after each rollout.</p>
+  <div class="warn"><b>Gotcha found while reading the source.</b> jackdaw seeds each episode as <code>f"{seed_prefix}_{episode_count}"</code>. With the default prefix, eight parallel envs would all play <i>exactly the same runs</i>, which silently cuts data diversity by 8×. Hence <code>seed_prefix=f"TRAIN{index}"</code>.</div>
+  <h3>Why these defaults</h3>
+  <ul><li>MaskablePPO because the action space is a masked <code>Discrete(500)</code>; plain PPO would waste most of its probability on illegal actions.</li><li>Shaped reward because the sparse ±1 gives a random policy nothing to learn from on full runs (primer §5).</li><li>Everything else is the library default so we have a reference point before tuning anything.</li></ul>
+  <h3>Learn</h3>
+  <ul class="learn"><li>Primer §4.2 (PPO) and the PPO explanation in chat: actor, critic, advantage, clipping, the rollout/update loop.</li><li>Primer §10: vectorised env, rollout, entropy.</li></ul>
+</div>
+
+<!-- ENTRY 6 -->
+<div class="entry">
+  <div class="head"><span class="num">6</span><h2>Smoke training run and how to read the PPO log</h2><span class="date">15 Oct 2026</span></div>
+  <div class="files">runs/smoke (deleted after the check)</div>
+  <h3>Command</h3>
+<pre><code>.balatro/bin/python scripts/train_ppo_baseline.py --timesteps 16384 --n-envs 8 --n-steps 256 --batch-size 512 --run-name smoke</code></pre>
+  <h3>Observed</h3>
+  <p>16,384 steps in 7 seconds, <b>2,400 steps/s including the neural-network updates</b>. After only 8 updates the moving average of <code>rounds_beaten</code> was already <b>1.0</b>: the agent beats the Small Blind every time, then loses the Big Blind. Random beats it 0% of the time. So learning is happening, and fast, on the easiest decision in the game.</p>
+  <h3>Reading the table SB3 prints</h3>
+  <div class="tablewrap"><table><thead><tr><th>Line</th><th>Value seen</th><th>What it means</th><th>What to watch for</th></tr></thead><tbody>
+  <tr><td class="term">balatro/mean_rounds_beaten</td><td>1.0</td><td>Our metric: blinds beaten, averaged over the last 200 episodes.</td><td>Should climb; 3 = Ante 1 cleared, 24 = win.</td></tr>
+  <tr><td class="term">time/fps</td><td>2421</td><td>Environment steps per second, including training time.</td><td>Falls as episodes get longer (bigger states) and if the policy net grows.</td></tr>
+  <tr><td class="term">train/approx_kl</td><td>0.02</td><td>How much the policy changed this update (KL divergence old → new).</td><td>Roughly 0.01–0.03 is healthy; &gt; 0.1 means updates are too big (lower <code>learning_rate</code>).</td></tr>
+  <tr><td class="term">train/clip_fraction</td><td>0.2</td><td>Share of samples where PPO's clipping kicked in (primer §4.2, the "proximal" part).</td><td>0.1–0.3 normal; near 0 = learning too timid; near 1 = too aggressive.</td></tr>
+  <tr><td class="term">train/entropy_loss</td><td>−4.8</td><td>Negative of the policy's entropy. ln(500) ≈ 6.2 is "uniform over 500 actions".</td><td>Should fall gradually as the policy commits. Collapsing to ~0 early = the agent got stuck on one habit (raise <code>ent_coef</code>).</td></tr>
+  <tr><td class="term">train/explained_variance</td><td>0.68</td><td>How well the critic predicts returns (1 = perfect, 0 = useless, negative = worse than a constant).</td><td>Should rise toward ~0.8–0.9. Stuck near 0 means the value head cannot see what matters.</td></tr>
+  <tr><td class="term">train/value_loss</td><td>0.0002</td><td>Critic's prediction error.</td><td>Tiny here because shaped rewards are tiny numbers; compare runs only on the same reward scale.</td></tr>
+  <tr><td class="term">train/policy_gradient_loss</td><td>−0.037</td><td>The clipped surrogate objective (negative because we minimise its negative).</td><td>Not interpretable on its own; trend matters less than the metrics above.</td></tr>
+  </tbody></table></div>
+  <h3>Learn</h3>
+  <ul class="learn"><li>Primer §8 step 5: diagnostics. This table is what "explain every curve" refers to.</li></ul>
+</div>
+
+<!-- ENTRY 7 -->
+<div class="entry" id="run01">
+  <div class="head"><span class="num">7</span><h2>run01: one million steps, and a reward-hacking post-mortem</h2><span class="date">15 Oct 2026</span></div>
+  <div class="files">runs/run01/ (tb/, ckpt/, final.zip) · runs_run01.log</div>
+  <h3>Command</h3>
+<pre><code>.balatro/bin/python scripts/train_ppo_baseline.py --timesteps 1000000 --n-envs 8 --run-name run01
+.balatro/bin/tensorboard --logdir runs        <span class="c"># then open http://localhost:6006</span>
+.balatro/bin/python scripts/evaluate.py --seeds 300 --model runs/run01/final.zip</code></pre>
+  <h3>What we expect</h3>
+  <p>Honest expectation from the survey: the agent should clear Small and probably Big Blind of Ante 1 reliably, then stall on the first boss or in Ante 2, because the shop requires decisions whose payoff is dozens of steps away. Mean rounds beaten somewhere between 1.5 and 3. Zero wins. The point is to have a trained model, a TensorBoard log and a fixed-seed number to look at together.</p>
+  <h3>Observed: training log</h3>
+  <p>1,000,000 steps in 6.5 minutes (2,580 steps/s). The training table said <code>mean_rounds_beaten ≈ 1.0</code> throughout, <code>max_ante 1</code>, no wins. Entropy fell from −4.3 to −0.6 by 200k steps (the policy committed hard to something early), then drifted back to −2.3. <code>explained_variance</code> fell from 0.79 to 0.12: the critic got <i>worse</i> at predicting returns as training went on. Both are warning signs; see entry 6's table.</p>
+  <h3>Observed: evaluation on 300 fixed seeds</h3>
+  <div class="tablewrap"><table><thead><tr><th>Agent</th><th>Blinds beaten</th><th>Steps / episode</th></tr></thead><tbody>
+  <tr><td>random</td><td>0.00</td><td>9</td></tr>
+  <tr><td>run01, greedy (argmax)</td><td><b>0.00</b></td><td><b>1,243</b></td></tr>
+  <tr><td>run01, sampled</td><td>0.00</td><td>835</td></tr></tbody></table></div>
+  <h3>What happened: two problems, both instructive</h3>
+  <p><b>1. The agent learned to stall.</b> Tracing one greedy episode: SelectBlind, three Discards, then <code>SortHandRank</code> 396 times until the step limit. It never plays a hand. Sampled episodes cycle through <code>SortHandRank / SortHandSuit / SwapHandLeft / SwapHandRight</code>. These actions are always legal and change nothing. Under jackdaw's shaped reward, stalling costs −0.001 per step, which with γ = 0.99 sums to about −0.1 forever, while playing and losing costs −0.2. <b>Stalling is the optimum of that reward.</b> PPO found it. This is primer §5 (reward hacking) happening in six minutes on a laptop.</p>
+  <p><b>2. The metric lied.</b> jackdaw's <code>balatro/rounds_beaten</code> is the maximum of <code>gs["round"]</code>, which the engine increments when a blind is <i>selected</i> (<code>engine/game.py:183</code>). So "1.0" meant "reached round 1", i.e. beat nothing. It is also only tracked when <code>reward_shaping=True</code>, which is why the evaluator (sparse env) reported 0 for everyone. Smoke-run entry 6 said "beats the Small Blind every time"; that reading was wrong, and this entry corrects it.</p>
+  <div class="warn"><b>Lesson.</b> Three things to never skip: trace what the greedy policy actually does; compute your own metrics from game state rather than trusting a library's label; and treat any reward where "do nothing" is cheaper than "fail" as broken.</div>
+  <h3>Learn</h3>
+  <ul class="learn"><li>Primer §5: sparse vs shaped reward, reward hacking, potential-based shaping.</li><li>Survey §4 items 1 and 10: taggarttufte's agent found a joker-pair local optimum of its shaped reward; Maharaj's hoarded cash. Same family of failure.</li></ul>
+</div>
+
+<!-- ENTRY 8 -->
+<div class="entry">
+  <div class="head"><span class="num">8</span><h2>Fixes: idle-action masking, our own reward, honest metrics</h2><span class="date">15 Oct 2026</span></div>
+  <div class="files">scripts/balatro_wrappers.py · scripts/train_ppo_baseline.py · scripts/evaluate.py</div>
+  <h3>What</h3>
+  <p>A <code>gym.Wrapper</code> around jackdaw's env that changes three things, each a direct answer to entry 7.</p>
+  <h3>Code, annotated</h3>
+<pre><code>IDLE_ACTION_TYPES = {15, 16, 17, 18, 19, 20}      <span class="c"># SwapJokers L/R, SwapHand L/R, SortHandRank, SortHandSuit</span>
+
+<span class="k">class</span> RunWrapper(gym.Wrapper):
+    <span class="k">def</span> action_masks(self):
+        mask = self.env.action_masks()
+        <span class="k">for</span> i, fa <span class="k">in</span> enumerate(self.env._action_table):   <span class="c"># slot i ↔ FactoredAction fa this step</span>
+            <span class="k">if</span> fa.action_type <span class="k">in</span> IDLE_ACTION_TYPES:
+                mask[i] = False                               <span class="c"># 1. the agent can no longer stall</span>
+        <span class="k">return</span> mask
+
+    <span class="k">def</span> step(self, action):
+        obs, _, term, trunc, info = self.env.step(action)     <span class="c"># jackdaw's reward is discarded</span>
+        reward = -0.02                                        <span class="c"># 2. per-step cost: an infinite stall sums to -2 &lt; -1 (loss)</span>
+        <span class="k">if</span> prev_phase == <span class="s">"selecting_hand"</span> <span class="k">and</span> phase <span class="k">not in</span> (<span class="s">"selecting_hand"</span>, <span class="s">"game_over"</span>):
+            blinds += 1; reward += 1.0                        <span class="c"># 3. a blind is beaten when play ends without game over</span>
+        <span class="k">if</span> ante &gt; max_ante: reward += 1.0 * (ante - max_ante)
+        <span class="k">if</span> term <span class="k">or</span> trunc:
+            reward += 10.0 <span class="k">if</span> won <span class="k">else</span> -1.0
+            info[<span class="s">"run/blinds_beaten"</span>] = blinds              <span class="c"># our metric, from game state, in every mode</span></code></pre>
+  <h3>Why these numbers</h3>
+  <ul><li>With γ = 0.99 an endless −0.02 discounts to −2.0; losing is −1.0. So even if the agent could stall, losing fast would be better, and it cannot stall anyway because the idle actions are masked.</li><li>+1 per blind is big relative to the step cost (a blind takes ~10 steps = −0.2), so progress dominates.</li><li>+10 for a win keeps the terminal goal clearly on top, which matters once the agent reaches late antes.</li><li>This is still hand-shaped, not potential-based; it is good enough for Level 1–2 and will be revisited.</li></ul>
+  <h3>Sanity checks before training</h3>
+  <ul><li>Random under the new env: 1 blind beaten in 300 seeds (someone got dealt a straight). Episodes 9 steps. Idle actions never offered.</li><li>A crude "always play 5 cards" bot: 0.17 blinds/seed over 30 seeds, one seed beat two blinds. So the blind counter triggers and the Small Blind is reachable with bad-but-purposeful play.</li><li>32k-step smoke train: <code>mean_blinds_beaten</code> rises from 0 to 0.02. Honest, slow, and in the right direction.</li></ul>
+  <h3>Commands</h3>
+<pre><code>.balatro/bin/python scripts/evaluate.py --seeds 300                  <span class="c"># random under the wrapped env</span>
+.balatro/bin/python scripts/train_ppo_baseline.py --timesteps 1000000 --n-envs 8 --run-name run02
+.balatro/bin/python scripts/train_ppo_baseline.py --raw ...          <span class="c"># reproduces run01's setup</span></code></pre>
+  <h3>Learn</h3>
+  <ul class="learn"><li>Primer §6.1 (masking) and §5 (reward design).</li><li>Two upstream contribution candidates came out of this: fix <code>rounds_beaten</code> semantics and track it in sparse mode; offer idle-action masking as an option.</li></ul>
+</div>
+
+<!-- ENTRY 9 -->
+<div class="entry running" id="run02">
+  <div class="head"><span class="num">9</span><h2>run02: one million steps with the fixes</h2><span class="status">running</span><span class="date">15 Oct 2026</span></div>
+  <div class="files">runs/run02/ · runs_run02.log</div>
+  <h3>Observed</h3>
+  <p><i>Filled in when the run finishes.</i></p>
+</div>
+
+<!-- ENTRY 8 -->
+<div class="entry">
+  <div class="head"><span class="num">8</span><h2>Design notes from your play experience</h2><span class="date">15 Oct 2026</span></div>
+  <div class="files">notes/design_ideas.md · notes/phase0_log.md</div>
+  <h3>What</h3>
+  <p>Two findings and one conversation were written down so they survive: (1) jackdaw's engine fully models growing joker/consumable slots and hand size (Negative jokers, Antimatter, Crystal Ball, Painted Deck, Juggler, The Manacle) but the SB3 wrapper truncates the observation to 5 jokers / 2 consumables / 8 cards; (2) your "dig for a 300-point straight with the Red Deck's four discards" is a lookahead problem, not a rule, and should be an oracle baseline; (3) economy jokers and joker synergy (Midas Mask → Vampire) get into the agent as features, teachers and a derived producer/consumer graph, never as reward terms.</p>
+  <h3>Learn</h3>
+  <ul class="learn"><li>Primer §5 (reward hacking) for why rules must not go into the reward.</li><li>First-step page §3 for the slot-cap table.</li></ul>
+</div>
+
+<p class="foot">Lab notebook · appended as the project moves · the repo is the source of truth when they disagree.</p>
+</div>

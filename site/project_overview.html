@@ -324,7 +324,11 @@ td.term { font-weight: 600; white-space: nowrap; }
 └── site/
     ├── rl_primer.html                 <i>interactive primer (published)</i>
     ├── project_overview.html          <i>this page (published)</i>
-    └── step1_simulator.html           <i>jackdaw + the first experiment (published)</i></div>
+    ├── step1_simulator.html           <i>jackdaw + the first experiment (published)</i>
+    └── lab_notebook.html              <i>follow-along log of every change (published)</i>
+├── scripts/train_ppo_baseline.py      <i>MaskablePPO baseline run</i>
+├── scripts/evaluate.py                <i>fixed-seed evaluation with confidence intervals</i>
+└── runs/                              <i>models, checkpoints, TensorBoard logs (git-ignored)</i></div>
 <div class="band gold"><b>Repository:</b> private at <a href="https://github.com/garfield-oo7/balatro_rl">github.com/garfield-oo7/balatro_rl</a> (the <code>.balatro/</code> env is git-ignored; re-create it from <code>requirements.txt</code>). <b>Activate the environment:</b> <code>source .balatro/bin/activate</code> from the project folder, or run anything with <code>.balatro/bin/python</code>. Re-create it with the two-line recipe at the top of <code>requirements.txt</code>.</div>
 </section>
 
@@ -335,7 +339,7 @@ td.term { font-weight: 600; white-space: nowrap; }
 <li><b>Run jackdaw's random agent</b> and its benchmark; write the steps/s number down. That number decides how ambitious Level 1 can be.</li>
 <li><b>Run CleanRL's PPO on CartPole</b> once, with the primer's §4.2 open, so the words in the training logs mean something before we see them on Balatro.</li>
 </ol>
-<div class="band"><b>Reading companions:</b> the <a href="https://claude.ai/artifact/AeNegG3AcgUxvGq4E2E5iA">interactive RL primer</a> explains every term used on this page; <a href="https://claude.ai/artifact/5aUU7ijLe33RNwtnhG39AH">First step: the simulator</a> explains jackdaw and the Level-1 experiment in detail.</div>
+<div class="band"><b>Reading companions:</b> the <a href="https://claude.ai/artifact/AeNegG3AcgUxvGq4E2E5iA">interactive RL primer</a> explains every term used on this page; <a href="https://claude.ai/artifact/5aUU7ijLe33RNwtnhG39AH">First step: the simulator</a> explains jackdaw and the Level-1 experiment in detail; the <a href="https://claude.ai/artifact/GoioZ8Lq6mJttRP5FcbHVx">lab notebook</a> logs every change with code, observations and what to learn from each.</div>
 </section>
 
 <p class="foot">Balatro RL project map · updated as phases complete · figures are illustrative; the win-rate chart is from the public sources cited in the survey.</p>

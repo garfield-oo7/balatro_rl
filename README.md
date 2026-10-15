@@ -18,6 +18,17 @@ Published copies (private to you unless shared):
 - RL primer: https://claude.ai/artifact/AeNegG3AcgUxvGq4E2E5iA
 - Project map: https://claude.ai/artifact/Srch9S8XhU41Qm9qrNv2CE
 - First step (simulator): https://claude.ai/artifact/5aUU7ijLe33RNwtnhG39AH
+- Lab notebook (follow-along log of every change): https://claude.ai/artifact/GoioZ8Lq6mJttRP5FcbHVx
+
+## Scripts
+
+| Script | What it does |
+|---|---|
+| `scripts/sim_smoke.py [seconds]` | Random agent in jackdaw; prints steps/s and the observation/action spaces |
+| `scripts/train_ppo_baseline.py --timesteps N --run-name NAME` | MaskablePPO on jackdaw's env with its shaped reward; logs to `runs/NAME/tb` |
+| `scripts/evaluate.py --seeds N [--model runs/NAME/final.zip]` | Fixed-seed panel: random vs trained model, with confidence intervals |
+
+TensorBoard: `.balatro/bin/tensorboard --logdir runs` then open http://localhost:6006.
 
 GitHub (private): https://github.com/garfield-oo7/balatro_rl
 
