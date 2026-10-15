@@ -55,8 +55,8 @@ One of:
    `if not self.masks.any(dim=-1).all(): raise ValueError("Action mask has a row with no valid action")`.
    `MaskableMultiCategoricalDistribution` splits the mask per dimension, so each split needs the same check.
 2. If raising is too strict for some users, document the behaviour in the `apply_masking` docstring and in the
-   MaskablePPO guide: a mask with no valid action is treated as "all actions valid", and the caller must guarantee
-   at least one true entry per row.
+   MaskablePPO guide: a mask row with no valid action gives a uniform distribution over every action, whatever the
+   logits were, and the caller must guarantee at least one true entry per row.
 
 Option 1 is my preference. The check is one reduction per batch and turns a silent, seed-dependent failure into an
 error at the step that caused it.
@@ -65,9 +65,10 @@ error at the step that caused it.
 
 Training MaskablePPO on a Balatro simulator (jackdaw) whose Gymnasium wrapper enumerates legal actions into a
 `Discrete(500)` table and exposes `action_masks()` as `mask[:len(table)] = True`. A simulator bug produced a
-non-terminal state with an empty table, so the mask was all false. MaskablePPO sampled index 248 of 500, and the
-environment raised `IndexError` on `self._action_table[action]` at step 3,194,880. We only understood the cause
-after reading `apply_masking`; a `ValueError` at the mask would have pointed at the environment immediately.
+non-terminal state with an empty table, so the mask was all false. MaskablePPO sampled an index anyway and the
+environment raised `IndexError` on `self._action_table[action]` at step 3,194,880. After we added a guard to the
+environment, the state recurred twice more, with sampled indices 248 and 443 out of 500. We only understood the
+cause after reading `apply_masking`; a `ValueError` at the mask would have pointed at the environment immediately.
 
 ## System info
 

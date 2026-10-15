@@ -17,9 +17,10 @@ Route (the one a trained MaskablePPO agent found twice in 5M steps):
 
   Why the base deck cannot get here: with 4 discards and 4 hands, at most 4*5 + 3*7 = 41
   cards can leave hand+deck before the last hand is played, and 52 - 41 = 11 cards are
-  still in hand.  Extra discards (Merry Andy, Drunkard, Wasteful) or a deck of <= 41 cards
-  cross that line.  Without The Hook's two extra cards per play the hand empties only when
-  hands_left reaches 0, which already ends the round.
+  still in hand and deck together.  The state needs 11 more cards of capacity: Merry Andy
+  alone (+15), a +1 discard plus a +1 hand (+12), or a deck of <= 41 cards.  Drunkard alone
+  (+5) ends in GAME_OVER as it should.  The Hook is not required: Merry Andy plus Drunkard
+  (8 discards) reaches the same state under The Pillar and The Club (8*5 + 3*5 = 55 >= 52).
 
 Run:  python jackdaw_hook_empty_hand_repro.py [SEED] [--thin]
       --thin uses no joker: it pops 11 cards off the deck instead (any route that leaves

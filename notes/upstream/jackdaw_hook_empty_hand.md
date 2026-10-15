@@ -3,7 +3,7 @@
 Target: https://github.com/TylerFlar/jackdaw-balatro (issue not yet posted).
 Repro script: `jackdaw_hook_empty_hand_repro.py` in this folder (also inlined below).
 Status 2026-10-16: pip-installed commit e66de78 is still the upstream HEAD. No existing issue covers this
-(checked issues 1 to 24; #8 touches The Hook and mask audits but not this state).
+(checked issues and PRs 6 to 24, the listing was cut off below #6; #8 touches The Hook and mask audits but not this state).
 
 ---
 
@@ -41,11 +41,17 @@ up to 5. The draw after a play or discard only fills from what is left in the de
 `to_draw = min(len(deck), hand_size - len(hand))`), and nothing stops the hand reaching zero cards.
 
 With the base Red Deck (52 cards, 4 hands, 4 discards, hand size 8) this cannot happen: before the last hand is
-played at most 4 * 5 + 3 * 7 = 41 cards can have left hand plus deck, so 11 cards are still in the hand, and the
-last play ends the round either way. Anything that adds discards, adds hands, or shrinks the deck crosses the line.
-Examples: Merry Andy (+3 discards), Drunkard (+1 discard), Wasteful or Grabber vouchers, The Hanged Man or Immolate
-destroying cards. Without The Hook's two extra cards per play the hand empties exactly when `hands_left` hits 0,
-which already ends the round. That is why every occurrence I have seen is under The Hook.
+played at most 4 * 5 + 3 * 7 = 41 cards can have left hand plus deck, so 11 cards are still in hand and deck
+together (8 in hand, 3 in the deck), and the last play ends the round either way. The state needs 11 more cards of
+capacity than the base deck allows: Merry Andy alone (+3 discards = +15), a +1 discard plus a +1 hand (Drunkard or
+Wasteful with Grabber, +12), or a deck of 41 or fewer cards (The Hanged Man, Immolate). A single +1 discard or +1
+hand is not enough; I checked Drunkard alone, which ends in GAME_OVER as it should.
+
+The Hook is not required. With enough extra discards the hand can also empty under any boss, through a play or a
+discard (8 discards and no Hook: 8 * 5 + 3 * 5 = 55 >= 52). I confirmed it with Merry Andy plus Drunkard under The
+Pillar and The Club: same end state, `hands_left` 1, no legal action. So `_handle_discard` needs the fix as well as
+`_handle_play_hand`. The Hook makes the state reachable with one common joker, which is why every case I have seen
+was under it.
 
 The route a trained agent found twice (seeds `TRAIN0_2320` and `TRAIN2_2672`, Ante 1): buy Merry Andy in the
 Big Blind shop, select the Boss (The Hook), spend all 7 discards on 5 cards each (deck 45 to 10), play 5 (deck 3),
@@ -139,7 +145,8 @@ The `--thin` route on seed TRAIN2_2672 ends in the same three lines.
 
 Side observation: before the joker is sold, `jackdaw.engine.actions.get_legal_actions()` already returns `[]`
 because `_legal_selecting_hand` never lists `SellCard`, while `jackdaw.env.action_space.get_action_mask()` still
-allows `SellJoker`. The two legal-action views disagree in SELECTING_HAND whenever jokers are present.
+allows `SellJoker` (and `SellConsumable`). The two legal-action views disagree in SELECTING_HAND whenever jokers or
+consumables are present.
 
 ## Expected
 
@@ -167,7 +174,7 @@ Two records written by our wrapper's guard when the state recurred (5M-step run,
 {"num_timesteps": 3948512, "action": 443, "table_len": 0, "phase": "selecting_hand", "ante": 1, "blind_on_deck": "Boss", "blind": "The Hook", "dollars": 6, "hand": 0, "hand_size": 8, "jokers": [], "consumables": [], "shop": 1, "seed_prefix": "TRAIN2", "episode_count": 2673, "step_count": 35}
 ```
 
-Replaying the run's policy (checkpoint at 3.8M steps, sampled actions) on those two seeds reproduced the dead end
+Replaying the run's policy (checkpoints at 3.8M and 3.9M steps, sampled actions) on those two seeds reproduced the dead end
 with the Merry Andy route described above. 800 episodes of uniformly random legal play on the same seeds never
 reached it, which is consistent with the arithmetic: a random policy rarely buys the joker and spends every discard.
 
