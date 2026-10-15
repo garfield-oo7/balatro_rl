@@ -1,0 +1,6 @@
+agent,mode,n_seeds,mean_blinds,blinds_ci95,mean_ante,ante_ci95,max_blinds,max_ante,win_rate,mean_steps,note
+random,n/a,300,0.0,0.01,1.0,0.0,1,1,0.0,9,wrapped env; 1 seed got dealt a winning hand
+run01,greedy,300,0.0,0.0,1.0,0.0,0,1,0.0,1243,"jackdaw shaped reward, idle actions allowed; stalls with SortHandRank"
+run01,sampled,100,0.0,0.0,1.0,0.0,0,1,0.0,835,"same model, sampled actions"
+run02,greedy,300,2.06,0.24,1.33,0.07,11,4,0.0,28,"RunWrapper: idle masked, own reward"
+run02,sampled,300,1.72,0.21,1.22,0.06,13,5,0.0,25,"same model, sampled actions"

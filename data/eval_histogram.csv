@@ -1,0 +1,57 @@
+agent,blinds_beaten,seeds
+random,0,299
+random,1,1
+random,2,0
+random,3,0
+random,4,0
+random,5,0
+random,6,0
+random,7,0
+random,8,0
+random,9,0
+random,10,0
+random,11,0
+random,12,0
+random,13,0
+run01 greedy,0,300
+run01 greedy,1,0
+run01 greedy,2,0
+run01 greedy,3,0
+run01 greedy,4,0
+run01 greedy,5,0
+run01 greedy,6,0
+run01 greedy,7,0
+run01 greedy,8,0
+run01 greedy,9,0
+run01 greedy,10,0
+run01 greedy,11,0
+run01 greedy,12,0
+run01 greedy,13,0
+run02 greedy,0,57
+run02 greedy,1,105
+run02 greedy,2,67
+run02 greedy,3,14
+run02 greedy,4,12
+run02 greedy,5,23
+run02 greedy,6,3
+run02 greedy,7,7
+run02 greedy,8,7
+run02 greedy,9,1
+run02 greedy,10,3
+run02 greedy,11,1
+run02 greedy,12,0
+run02 greedy,13,0
+run02 sampled,0,65
+run02 sampled,1,104
+run02 sampled,2,80
+run02 sampled,3,10
+run02 sampled,4,20
+run02 sampled,5,8
+run02 sampled,6,3
+run02 sampled,7,3
+run02 sampled,8,5
+run02 sampled,9,0
+run02 sampled,10,1
+run02 sampled,11,0
+run02 sampled,12,0
+run02 sampled,13,1

@@ -278,11 +278,25 @@ model.learn(total_timesteps=1_000_000, callback=[BalatroStatsCallback(), Checkpo
 </div>
 
 <!-- ENTRY 9 -->
-<div class="entry running" id="run02">
-  <div class="head"><span class="num">9</span><h2>run02: one million steps with the fixes</h2><span class="status">running</span><span class="date">15 Oct 2026</span></div>
-  <div class="files">runs/run02/ · runs_run02.log</div>
-  <h3>Observed</h3>
-  <p><i>Filled in when the run finishes.</i></p>
+<div class="entry" id="run02">
+  <div class="head"><span class="num">9</span><h2>run02: one million steps with the fixes. First real learning.</h2><span class="date">15 Oct 2026</span></div>
+  <div class="files">runs/run02/ · runs_run02.log · data/training_curves.json</div>
+  <h3>Command</h3>
+<pre><code>.balatro/bin/python scripts/train_ppo_baseline.py --timesteps 1000000 --n-envs 8 --run-name run02
+.balatro/bin/python scripts/evaluate.py --seeds 300 --model runs/run02/final.zip</code></pre>
+  <h3>Observed: training</h3>
+  <p>1,000,000 steps in 7.1 minutes. Honest <code>mean_blinds_beaten</code> (moving average over the last 200 training episodes): 0.04 at 100k → 0.15 at 200k → 0.33 at 400k → 0.60 at 700k → 0.89 at 820k → <b>1.57 at 1M, still rising</b>. Max ante reached in training: 4. Entropy settled around −0.8 (committed but not collapsed); <code>explained_variance</code> climbed to ~0.35 (the critic is learning something, far from done); <code>approx_kl</code> ~0.005–0.008 (gentle updates).</p>
+  <h3>Observed: evaluation on the same 300 seeds as every other agent</h3>
+  <div class="tablewrap"><table><thead><tr><th>Agent</th><th>Blinds beaten</th><th>Mean ante</th><th>Max</th><th>Steps / episode</th></tr></thead><tbody>
+  <tr><td>random</td><td>0.00 ± 0.01</td><td>1.00</td><td>1 blind</td><td>9</td></tr>
+  <tr><td>run01 (jackdaw reward, idle allowed)</td><td>0.00</td><td>1.00</td><td>0</td><td>1,243 (stalling)</td></tr>
+  <tr><td><b>run02, greedy</b></td><td><b>2.06 ± 0.24</b></td><td>1.33 ± 0.07</td><td>11 blinds (Ante 4)</td><td>28</td></tr>
+  <tr><td>run02, sampled</td><td>1.72 ± 0.21</td><td>1.22 ± 0.06</td><td>13 blinds (Ante 5)</td><td>25</td></tr></tbody></table></div>
+  <p>Distribution for greedy run02 (blinds beaten → number of seeds): 0 → 57, 1 → 105, 2 → 67, 3 → 14, 4 → 12, 5 → 23, 6 → 3, 7 → 7, 8 → 7, 9 → 1, 10 → 3, 11 → 1. So it beats the Small Blind on 81% of seeds, clears Ante 1 (3 blinds) on 24%, and reaches Ante 3 or beyond on 7%.</p>
+  <h3>What this does and does not mean</h3>
+  <ul><li>It is the first number in this project that is both honest and above the floor: the confidence intervals of run02 and random are nowhere near overlapping.</li><li>It is <b>one trained copy</b>. Before comparing recipes we train 3–5 copies with different <code>--seed</code> and report the spread (entry 4's discussion).</li><li>Greedy beats sampled, which is the normal pattern once a policy is decent; run01 showed the opposite only because its argmax was a stall.</li><li>The curve had not flattened. A 5M-step run is the obvious next experiment and costs ~35 minutes.</li><li>Zero wins, as expected. The shop is still untouched by design; everything it beats, it beats with hand play and whatever the first shops happen to offer.</li></ul>
+  <h3>Learn</h3>
+  <ul class="learn"><li>Primer §8 steps 5–6: diagnostics and evaluation; what "still rising" tells you about the training budget.</li><li>Entry 4 and the chat on paired evaluation: why these numbers are comparable across agents.</li></ul>
 </div>
 
 <!-- ENTRY 8 -->

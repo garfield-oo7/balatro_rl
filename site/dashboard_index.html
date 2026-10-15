@@ -1,0 +1,250 @@
+<style>
+.brl { max-width: 1100px; margin-inline: auto; font-family: var(--font-anthropic-sans); }
+.brl h1 { font-size: var(--cds-font-size-title); font-weight: 500; margin: 0 0 var(--cds-gap-xs); }
+.brl .take { color: var(--color-fg-muted); margin: 0 0 var(--cds-gap-lg); }
+.brl .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr)); gap: var(--cds-gap-md); margin-bottom: var(--cds-gap-md); }
+.brl .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr)); gap: var(--cds-gap-md); margin-bottom: var(--cds-gap-md); }
+.brl .card { background: var(--color-panel); border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); padding: var(--cds-pad-lg); min-width: 0; }
+.brl .card h2 { font-size: var(--cds-font-size-heading); font-weight: var(--cds-font-weight-medium); margin: 0 0 2px; }
+.brl .card .note { font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); margin: 0 0 var(--cds-gap-sm); }
+.brl .tile .k { font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); }
+.brl .tile .v { font-family: var(--font-anthropic-serif); font-weight: 400; font-size: 2rem; line-height: 1.1; font-variant-numeric: tabular-nums; margin: 4px 0 2px; }
+.brl .tile .s { font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); font-variant-numeric: tabular-nums; }
+.brl .chart { position: relative; min-height: 260px; }
+.brl .chart svg { width: 100%; height: auto; display: block; overflow: visible; }
+.brl .tip { position: absolute; pointer-events: none; background: var(--cds-surface-popover); border: 1px solid var(--cds-border); border-radius: var(--cds-radius); box-shadow: var(--cds-shadow-popover); padding: var(--cds-pad-xs) var(--cds-pad-sm); font-size: var(--cds-font-size-caption); display: none; white-space: nowrap; }
+.brl .tip .d { color: var(--cds-text-secondary); }
+.brl .tip i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; }
+.brl .legend { display: flex; gap: var(--cds-gap-md); flex-wrap: wrap; font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); margin-top: var(--cds-gap-xs); }
+.brl .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 5px; vertical-align: middle; }
+.brl table { border-collapse: collapse; width: 100%; font-size: var(--cds-font-size-body); font-variant-numeric: tabular-nums; }
+.brl th, .brl td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--color-border-line); vertical-align: top; }
+.brl th { font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); font-weight: var(--cds-font-weight-medium); }
+.brl td.num, .brl th.num { text-align: right; }
+.brl .tablewrap { overflow-x: auto; }
+.brl .def { font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); margin-top: var(--cds-gap-sm); }
+.brl [data-dash-source-state=empty] { color: transparent; }
+.brl [data-dash-source-state=refreshing] { opacity: .5; transition: opacity var(--cds-dur-slow); }
+.brl .fail { display: flex; align-items: center; justify-content: center; gap: 6px; color: var(--color-fg-muted); font-size: var(--cds-font-size-caption); min-height: 200px; }
+.brl .fail::before { content: ""; width: .375rem; height: .375rem; border-radius: 50%; background: var(--color-bad); }
+</style>
+
+<div class="brl">
+  <h1 id="title">Balatro RL results</h1>
+  <p class="take" id="take" data-source="eval_summary" data-field="mean_blinds" data-where="agent=run02&amp;mode=greedy">—</p>
+
+  <div class="tiles">
+    <div class="card tile"><div class="k">run02 · blinds beaten per run (greedy)</div><div class="v dash-skeleton" data-source="eval_summary" data-field="mean_blinds" data-where="agent=run02&amp;mode=greedy">—</div><div class="s">± <span data-source="eval_summary" data-field="blinds_ci95" data-where="agent=run02&amp;mode=greedy">—</span> (95% CI), 300 held-out seeds</div></div>
+    <div class="card tile"><div class="k">run02 · mean ante reached</div><div class="v dash-skeleton" data-source="eval_summary" data-field="mean_ante" data-where="agent=run02&amp;mode=greedy">—</div><div class="s">best run: <span data-source="eval_summary" data-field="max_blinds" data-where="agent=run02&amp;mode=greedy">—</span> blinds, ante <span data-source="eval_summary" data-field="max_ante" data-where="agent=run02&amp;mode=greedy">—</span></div></div>
+    <div class="card tile"><div class="k">random · blinds beaten per run</div><div class="v dash-skeleton" data-source="eval_summary" data-field="mean_blinds" data-where="agent=random&amp;mode=n%2Fa">—</div><div class="s">the floor, same 300 seeds</div></div>
+    <div class="card tile"><div class="k">run01 · blinds beaten per run</div><div class="v dash-skeleton" data-source="eval_summary" data-field="mean_blinds" data-where="agent=run01&amp;mode=greedy">—</div><div class="s">learned to stall: <span data-source="eval_summary" data-field="mean_steps" data-where="agent=run01&amp;mode=greedy">—</span> steps per run</div></div>
+    <div class="card tile"><div class="k">wins (ante 8) · any agent</div><div class="v dash-skeleton" data-source="eval_summary" data-field="win_rate" data-where="agent=run02&amp;mode=greedy">—</div><div class="s">expected: the shop is not learned yet</div></div>
+  </div>
+
+  <div class="grid">
+    <div class="card" id="c-train">
+      <h2>Learning curve: blinds beaten during training</h2>
+      <p class="note">Moving average over the last 200 training episodes, logged after each PPO update. 1,000,000 steps per run.</p>
+      <div class="chart dash-skeleton" id="train-chart" data-source="training_curves"><div class="tip"></div></div>
+      <div class="legend" id="train-legend"></div>
+    </div>
+    <div class="card" id="c-hist">
+      <h2>Where runs end: blinds beaten on the 300-seed panel</h2>
+      <p class="note">Number of seeds (of 300) on which each agent beat exactly k blinds. 3 blinds = Ante 1 cleared.</p>
+      <div class="chart dash-skeleton" id="hist-chart" data-source="eval_histogram"><div class="tip"></div></div>
+      <div class="legend" id="hist-legend"></div>
+    </div>
+  </div>
+
+  <div class="grid">
+    <div class="card" id="c-ent">
+      <h2>Diagnostic: policy entropy</h2>
+      <p class="note">SB3 logs −entropy. Near −6.2 is uniform over 500 actions; near 0 is a fixed habit. run01 collapsed early onto a stalling habit.</p>
+      <div class="chart dash-skeleton" id="ent-chart" data-source="training_curves"><div class="tip"></div></div>
+    </div>
+    <div class="card" id="c-ev">
+      <h2>Diagnostic: critic's explained variance</h2>
+      <p class="note">How well the value head predicts returns (1 = perfect, 0 = useless). run01's critic got worse as the policy drifted; run02's is learning.</p>
+      <div class="chart dash-skeleton" id="ev-chart" data-source="training_curves"><div class="tip"></div></div>
+    </div>
+  </div>
+
+  <div class="grid">
+    <div class="card" id="c-eval">
+      <h2>Evaluation table</h2>
+      <p class="note">Same 300 held-out seeds (ids 100000–100299) for every agent; training never sees them. Greedy = argmax action; sampled = draw from the policy.</p>
+      <div class="tablewrap"><table id="eval-table" data-source="eval_summary" data-row-key="agent,mode">
+        <thead><tr><th data-field="agent">Agent</th><th data-field="mode">Mode</th><th class="num" data-field="n_seeds">Seeds</th><th class="num" data-field="mean_blinds">Blinds</th><th class="num" data-field="blinds_ci95">±95%</th><th class="num" data-field="mean_ante">Ante</th><th class="num" data-field="max_blinds">Max blinds</th><th class="num" data-field="win_rate">Win %</th><th class="num" data-field="mean_steps">Steps</th><th data-field="note">Setup</th></tr></thead>
+        <tbody></tbody></table></div>
+      <p class="def">Blinds beaten: number of blinds cleared before the run ended, counted from game state. Win: reached Ante 8.</p>
+    </div>
+    <div class="card" id="c-runs">
+      <h2>Runs</h2>
+      <p class="note">What changed between runs. Both used MaskablePPO with SB3 defaults, 8 parallel simulators, Red Deck, White Stake.</p>
+      <div class="tablewrap"><table id="runs-table" data-source="runs" data-row-key="run">
+        <thead><tr><th data-field="run">Run</th><th data-field="reward">Reward</th><th data-field="idle_masked">Idle masked</th><th class="num" data-field="max_steps">Max steps</th><th class="num" data-field="train_minutes">Minutes</th><th class="num" data-field="steps_per_sec">Steps/s</th><th class="num" data-field="train_final_mean_blinds">Train blinds (end)</th><th class="num" data-field="eval_mean_blinds_greedy">Eval blinds</th></tr></thead>
+        <tbody></tbody></table></div>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  const fmt2 = d3.format('.2f'), fmt0 = d3.format(','), fmtPct = d3.format('.1%');
+  const N = x => Number(x);
+  const AGENTS_HIST = ['random', 'run01 greedy', 'run02 greedy', 'run02 sampled'];
+
+  function fail(el) { el.classList.remove('dash-skeleton'); el.innerHTML = '<div class="fail">Failed to load</div>'; }
+  function clearSkel(el) { el.classList.remove('dash-skeleton'); }
+  function showTip(box, html, x, y) {
+    const tip = box.querySelector('.tip'); tip.innerHTML = html; tip.style.display = 'block';
+    const w = tip.offsetWidth, bw = box.clientWidth;
+    tip.style.left = Math.min(x + 12, bw - w - 4) + 'px'; tip.style.top = Math.max(y - 36, 0) + 'px';
+  }
+  function hideTip(box) { box.querySelector('.tip').style.display = 'none'; }
+
+  // ---- generic multi-line chart over (series name → [[step, value]]) ----
+  function lineChart(box, seriesMap, opts) {
+    clearSkel(box);
+    box.querySelectorAll('svg').forEach(s => s.remove());
+    const W = Math.max(box.clientWidth, 280), H = opts.height || 260;
+    const names = Object.keys(seriesMap);
+    const all = names.flatMap(n => seriesMap[n]);
+    if (!all.length) return;
+    const svg = d3.select(box).insert('svg', '.tip').attr('viewBox', `0 0 ${W} ${H}`).attr('width', '100%');
+    const x = d3.scaleLinear([0, d3.max(all, d => d[0])], [0, 1]);
+    const yDom = opts.yDomain || d3.extent(all, d => d[1]);
+    const y = d3.scaleLinear(yDom, [1, 0]).nice();
+    const yTicks = y.ticks(5), xTicks = x.ticks(5);
+    const probe = svg.append('text').attr('font-size', 11).style('visibility', 'hidden');
+    const mL = 8 + d3.max(yTicks, t => { probe.text(opts.yFmt(t)); return probe.node().getComputedTextLength(); });
+    probe.remove();
+    const m = { l: mL, r: 16, t: 10, b: 30 };
+    const iw = W - m.l - m.r, ih = H - m.t - m.b;
+    x.range([m.l, m.l + iw]); y.range([m.t + ih, m.t]);
+    const g = svg.append('g');
+    g.append('g').selectAll('line').data(yTicks).join('line').attr('x1', m.l).attr('x2', m.l + iw).attr('y1', y).attr('y2', y).attr('stroke', 'var(--cds-chart-grid)');
+    if (opts.refY !== undefined) g.append('line').attr('x1', m.l).attr('x2', m.l + iw).attr('y1', y(opts.refY)).attr('y2', y(opts.refY)).attr('stroke', 'var(--cds-chart-reference)').attr('stroke-dasharray', '4 4');
+    g.append('g').selectAll('text').data(yTicks).join('text').attr('x', m.l - 6).attr('y', y).attr('dy', '0.32em').attr('text-anchor', 'end').attr('font-size', 11).attr('fill', 'var(--color-fg-muted)').text(opts.yFmt);
+    g.append('g').selectAll('text').data(xTicks).join('text').attr('x', x).attr('y', m.t + ih + 18).attr('text-anchor', 'middle').attr('font-size', 11).attr('fill', 'var(--color-fg-muted)').text(t => t >= 1e6 ? (t / 1e6) + 'M' : t >= 1e3 ? (t / 1e3) + 'k' : t);
+    g.append('line').attr('x1', m.l).attr('x2', m.l + iw).attr('y1', m.t + ih).attr('y2', m.t + ih).attr('stroke', 'var(--cds-chart-axis)');
+    g.append('text').attr('x', m.l + iw).attr('y', m.t + ih + 18).attr('text-anchor', 'end').attr('font-size', 11).attr('fill', 'var(--color-fg-muted)').attr('dx', 44).text('');
+    const line = d3.line().x(d => x(d[0])).y(d => y(d[1]));
+    names.forEach((n, i) => {
+      g.append('path').datum(seriesMap[n]).attr('d', line).attr('fill', 'none').attr('stroke', dash.colors[i]).attr('stroke-width', 2).attr('stroke-linecap', 'round').attr('stroke-linejoin', 'round');
+    });
+    const hover = g.append('g').style('display', 'none');
+    const rule = hover.append('line').attr('y1', m.t).attr('y2', m.t + ih).attr('stroke', 'var(--cds-chart-axis)');
+    const dots = names.map((n, i) => hover.append('circle').attr('r', 4).attr('fill', dash.colors[i]));
+    svg.append('rect').attr('x', m.l).attr('y', m.t).attr('width', iw).attr('height', ih).attr('fill', 'transparent')
+      .on('mousemove', (ev) => {
+        const [px, py] = d3.pointer(ev); const sx = x.invert(px);
+        hover.style('display', null); rule.attr('x1', px).attr('x2', px);
+        let html = `<div class="d">step ${fmt0(Math.round(sx))}</div>`;
+        names.forEach((n, i) => {
+          const s = seriesMap[n]; const k = d3.bisector(d => d[0]).left(s, sx); const d = s[Math.min(k, s.length - 1)];
+          if (!d) return; dots[i].attr('cx', x(d[0])).attr('cy', y(d[1]));
+          html += `<div><i style="background:${dash.colors[i]}"></i>${n}: ${opts.yFmt(d[1])}</div>`;
+        });
+        showTip(box, html, px, py);
+      })
+      .on('mouseleave', () => { hover.style('display', 'none'); hideTip(box); });
+  }
+
+  function seriesFor(rows, metric) {
+    const out = {};
+    rows.filter(r => r.metric === metric).forEach(r => { (out[r.run] = out[r.run] || []).push([N(r.step), N(r.value)]); });
+    Object.values(out).forEach(s => s.sort((a, b) => a[0] - b[0]));
+    return out;
+  }
+
+  function histChart(box, rows) {
+    clearSkel(box);
+    box.querySelectorAll('svg').forEach(s => s.remove());
+    const W = Math.max(box.clientWidth, 280), H = 260;
+    const ks = d3.range(0, 14);
+    const byAgent = {}; AGENTS_HIST.forEach(a => byAgent[a] = ks.map(k => 0));
+    rows.forEach(r => { if (byAgent[r.agent]) byAgent[r.agent][N(r.blinds_beaten)] = N(r.seeds); });
+    const m = { l: 36, r: 12, t: 10, b: 30 }, iw = W - m.l - m.r, ih = H - m.t - m.b;
+    const x0 = d3.scaleBand(ks, [m.l, m.l + iw]).paddingInner(0.25);
+    const x1 = d3.scaleBand(AGENTS_HIST, [0, x0.bandwidth()]).padding(0.05);
+    const y = d3.scaleLinear([0, d3.max(AGENTS_HIST, a => d3.max(byAgent[a]))], [m.t + ih, m.t]).nice();
+    const svg = d3.select(box).insert('svg', '.tip').attr('viewBox', `0 0 ${W} ${H}`).attr('width', '100%');
+    const g = svg.append('g');
+    g.append('g').selectAll('line').data(y.ticks(5)).join('line').attr('x1', m.l).attr('x2', m.l + iw).attr('y1', y).attr('y2', y).attr('stroke', 'var(--cds-chart-grid)');
+    g.append('g').selectAll('text').data(y.ticks(5)).join('text').attr('x', m.l - 6).attr('y', y).attr('dy', '0.32em').attr('text-anchor', 'end').attr('font-size', 11).attr('fill', 'var(--color-fg-muted)').text(fmt0);
+    g.append('g').selectAll('text').data(ks).join('text').attr('x', k => x0(k) + x0.bandwidth() / 2).attr('y', m.t + ih + 18).attr('text-anchor', 'middle').attr('font-size', 11).attr('fill', 'var(--color-fg-muted)').text(k => k);
+    g.append('text').attr('x', m.l + iw / 2).attr('y', H - 2).attr('text-anchor', 'middle').attr('font-size', 11).attr('fill', 'var(--color-fg-muted)').text('blinds beaten in the run');
+    AGENTS_HIST.forEach((a, i) => {
+      g.append('g').selectAll('rect').data(ks).join('rect')
+        .attr('x', k => x0(k) + x1(a)).attr('width', x1.bandwidth())
+        .attr('y', k => y(byAgent[a][k])).attr('height', k => y(0) - y(byAgent[a][k]))
+        .attr('rx', 2).attr('fill', dash.colors[i])
+        .on('mousemove', (ev, k) => { const [px, py] = d3.pointer(ev, box); showTip(box, `<div class="d">${k} blinds</div><div><i style="background:${dash.colors[i]}"></i>${a}: ${fmt0(byAgent[a][k])} of 300 seeds</div>`, px, py); })
+        .on('mouseleave', () => hideTip(box));
+    });
+  }
+
+  function fillTable(table, rows, keyCols, numCols, fmts) {
+    const ths = Array.from(table.querySelectorAll('thead th'));
+    const tb = table.querySelector('tbody'); tb.innerHTML = '';
+    rows.forEach(r => {
+      const tr = document.createElement('tr');
+      ths.forEach(th => {
+        const f = th.getAttribute('data-field'); const td = document.createElement('td');
+        const v = r[f]; td.textContent = (fmts && fmts[f]) ? fmts[f](v) : (v == null ? '' : String(v));
+        if (th.classList.contains('num')) td.className = 'num';
+        tr.appendChild(td);
+      });
+      tr.setAttribute('data-key', keyCols.map(c => encodeURIComponent(r[c])).join(','));
+      tb.appendChild(tr);
+    });
+  }
+
+  function legend(el, names) { el.innerHTML = names.map((n, i) => `<span><i style="background:${dash.colors[i]}"></i>${n}</span>`).join(''); }
+
+  dash.onData(() => {
+    // headline + eval table
+    const ev = dash.data('eval_summary');
+    const take = document.getElementById('take');
+    if (ev.status === 'ok') {
+      const rows = ev.data;
+      const r2 = rows.find(r => r.agent === 'run02' && r.mode === 'greedy');
+      const rnd = rows.find(r => r.agent === 'random');
+      if (r2 && rnd) take.textContent = `After one million training steps with the fixed reward, run02 beats ${fmt2(N(r2.mean_blinds))} blinds per run on 300 held-out seeds (random: ${fmt2(N(rnd.mean_blinds))}), reaching ante ${r2.max_ante} at best. No wins yet; the shop is not learned.`;
+      document.querySelectorAll('[data-source="eval_summary"][data-field]').forEach(el => {
+        if (el.id === 'take') return;
+        const where = Object.fromEntries((el.getAttribute('data-where') || '').split('&').map(p => p.split('=').map(decodeURIComponent)));
+        const row = rows.find(r => Object.entries(where).every(([k, v]) => String(r[k]) === v));
+        const f = el.getAttribute('data-field'); el.classList.remove('dash-skeleton');
+        if (!row) { el.textContent = '—'; return; }
+        const v = row[f];
+        el.textContent = f === 'win_rate' ? fmtPct(N(v)) : (f === 'mean_steps' || f === 'max_blinds' || f === 'max_ante') ? fmt0(N(v)) : fmt2(N(v));
+      });
+      fillTable(document.getElementById('eval-table'), rows, ['agent', 'mode'], null,
+        { mean_blinds: v => fmt2(N(v)), blinds_ci95: v => fmt2(N(v)), mean_ante: v => fmt2(N(v)), win_rate: v => fmtPct(N(v)), mean_steps: v => fmt0(N(v)), n_seeds: v => fmt0(N(v)) });
+    } else if (ev.status === 'error' || ev.status === 'connect') {
+      take.textContent = 'Evaluation results failed to load.';
+    }
+
+    const tc = dash.data('training_curves');
+    const trainBox = document.getElementById('train-chart'), entBox = document.getElementById('ent-chart'), evBox = document.getElementById('ev-chart');
+    if (tc.status === 'ok') {
+      const blinds = seriesFor(tc.data, 'mean_blinds_beaten');
+      lineChart(trainBox, blinds, { yFmt: fmt2, yDomain: [0, Math.max(1.8, d3.max(Object.values(blinds).flat(), d => d[1]) || 1.8)] });
+      legend(document.getElementById('train-legend'), Object.keys(blinds));
+      lineChart(entBox, seriesFor(tc.data, 'entropy_loss'), { yFmt: fmt2, height: 200 });
+      lineChart(evBox, seriesFor(tc.data, 'explained_variance'), { yFmt: fmt2, height: 200, refY: 0 });
+    } else if (tc.status === 'error' || tc.status === 'connect') { [trainBox, entBox, evBox].forEach(fail); }
+
+    const hs = dash.data('eval_histogram');
+    const histBox = document.getElementById('hist-chart');
+    if (hs.status === 'ok') { histChart(histBox, hs.data); legend(document.getElementById('hist-legend'), AGENTS_HIST); }
+    else if (hs.status === 'error' || hs.status === 'connect') fail(histBox);
+
+    const rs = dash.data('runs');
+    if (rs.status === 'ok') fillTable(document.getElementById('runs-table'), rs.data, ['run'], null,
+      { train_minutes: v => fmt2(N(v)), steps_per_sec: v => fmt0(N(v)), train_final_mean_blinds: v => v === '(stalled)' ? v : fmt2(N(v)), eval_mean_blinds_greedy: v => fmt2(N(v)), max_steps: v => fmt0(N(v)) });
+  });
+})();
+</script>

@@ -104,10 +104,10 @@ td.term { font-weight: 600; white-space: nowrap; }
   <h1>Teaching an agent to play Balatro, one level at a time</h1>
   <p class="lede">What this project is, how the pieces fit together, where we are right now, and what comes next. The primer explains the ideas; this page tracks the work.</p>
   <div class="strip">
-    <div class="tile now"><div class="k">Current phase</div><div class="v">0 · Foundations</div><div class="s">env + simulator running (~3,600 steps/s); game bridge not yet connected</div></div>
-    <div class="tile"><div class="k">Current level</div><div class="v">—</div><div class="s">no agent trained yet</div></div>
-    <div class="tile"><div class="k">Next step</div><div class="v">Balatro on the Mac</div><div class="s">install from Steam, then balatrobot <code>health</code></div></div>
-    <div class="tile"><div class="k">Last updated</div><div class="v">15 Oct 2026</div><div class="s">research pack + <code>.balatro</code> env</div></div>
+    <div class="tile now"><div class="k">Current phase</div><div class="v">0 → 1</div><div class="s">pipeline works end to end; first honest result in hand; game bridge not yet connected</div></div>
+    <div class="tile"><div class="k">Best result so far</div><div class="v">2.06 blinds / run</div><div class="s">run02 greedy, 300 held-out seeds (random 0.00); max ante 4; 0 wins</div></div>
+    <div class="tile"><div class="k">Next step</div><div class="v">Longer run + train-seed sweep</div><div class="s">curve still rising at 1M steps; then Balatro on the Mac</div></div>
+    <div class="tile"><div class="k">Last updated</div><div class="v">15 Oct 2026</div><div class="s">run01, run02, <a href="https://claude.ai/artifact/3E6xxdCXXGDtHoBrxZqg5w">results dashboard</a></div></div>
   </div>
 </header>
 
@@ -193,6 +193,7 @@ td.term { font-weight: 600; white-space: nowrap; }
         <li><span class="dot ok"></span><span>Research pack written (primer, survey, projects, platforms, roadmap) <small>· 15 Oct</small></span></li>
         <li><span class="dot ok"></span><span>Python 3.13 environment <code>.balatro</code> with jackdaw, balatrobot, Gymnasium, SB3, sb3-contrib, PyTorch, TensorBoard <small>· 15 Oct</small></span></li>
         <li><span class="dot ok"></span><span>jackdaw random agent runs; <b>~3,600 steps/s</b> on this Mac (<code>scripts/sim_smoke.py</code>, <code>notes/phase0_log.md</code>) <small>· 15 Oct</small></span></li>
+        <li><span class="dot ok"></span><span>Training + evaluation scripts; run01 (reward-hacked, 0 blinds) and run02 (<b>2.06 blinds/run</b>) on a 300-seed panel; <a href="https://claude.ai/artifact/3E6xxdCXXGDtHoBrxZqg5w">results dashboard</a>, <a href="https://claude.ai/artifact/GoioZ8Lq6mJttRP5FcbHVx">lab notebook</a> entries 3–9 <small>· 15 Oct</small></span></li>
         <li><span class="dot now"></span><span>Install Balatro on the Mac from Steam (licence already covers macOS)</span></li>
         <li><span class="dot"></span><span>Lovely + Steamodded + balatrobot mod; <code>uvx balatrobot serve --fast --headless</code> answers <code>health</code> and <code>gamestate</code></span></li>
         <li><span class="dot"></span><span>CleanRL PPO solves CartPole once (so you have seen PPO work)</span></li>

@@ -19,6 +19,17 @@ Published copies (private to you unless shared):
 - Project map: https://claude.ai/artifact/Srch9S8XhU41Qm9qrNv2CE
 - First step (simulator): https://claude.ai/artifact/5aUU7ijLe33RNwtnhG39AH
 - Lab notebook (follow-along log of every change): https://claude.ai/artifact/GoioZ8Lq6mJttRP5FcbHVx
+- Results dashboard (training curves, evaluation on the 300-seed panel): https://claude.ai/artifact/3E6xxdCXXGDtHoBrxZqg5w
+
+## Results so far (Red Deck, White Stake, 300 held-out seeds)
+
+| Agent | Blinds beaten / run | Mean ante | Max | Notes |
+|---|---|---|---|---|
+| random | 0.00 ± 0.01 | 1.00 | 1 blind | floor |
+| run01 (jackdaw shaped reward, idle actions allowed) | 0.00 | 1.00 | 0 | learned to stall; see notebook entry 7 |
+| **run02** (idle masked, own reward, 1M steps) | **2.06 ± 0.24** | 1.33 | 11 blinds (ante 4) | first honest result; curve still rising |
+
+Source data in `data/`; reproduce with the scripts above.
 
 ## Scripts
 
