@@ -29,7 +29,7 @@ Published copies (private to you unless shared):
 | random | 0.00 ± 0.01 | 1.00 | 1 blind | floor |
 | run01 (jackdaw shaped reward, idle actions allowed) | 0.00 | 1.00 | 0 | learned to stall; see notebook entry 7 |
 | run02 (idle masked, own reward, 1M steps, seed 0) | 2.06 ± 0.24 | 1.33 | 11 blinds (ante 4) | first honest result, and the best of four training seeds; see entry 12 |
-| run02 recipe, seeds 1–3 (1M steps each) | 0.79, 0.66, 0.43 → 0.63 ± 0.18 across seeds | 1.04–1.12 | 10 blinds (ante 4) | the seed-to-seed spread; ± here is the sample sd across the three copies |
+| run02 recipe, seeds 1–3 (1M steps each) | 0.79, 0.66, 0.43 → 0.63 ± 0.18 across these three; 0.99 ± 0.73 across all four 1M seeds | 1.04–1.12 | 10 blinds (ante 4) | the seed-to-seed spread; ± here is the sample sd across training seeds |
 | **run03** (same recipe, 5M steps, seed 0) | **3.44 ± 0.35** | 1.76 | 13 blinds (ante 5) | best of the four 5M seeds; no trend after ~2M steps (2.0–3.6 in training); crashed once on a simulator dead end and was resumed from 3.15M (entry 12) |
 | run03 recipe, seeds 1–3 (5M steps each) | 3.15, 2.43, 2.57 → 2.90 ± 0.48 across all four 5M seeds | 1.46–1.70 | 13 blinds (ante 5) | every 5M seed beats every 1M seed; paired gain per seed +1.91 ± 0.43; seed 2 still climbing slowly at 5M; see entry 13 |
 
