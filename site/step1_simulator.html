@@ -150,53 +150,73 @@ td.num { font-family: var(--font-mono); font-variant-numeric: tabular-nums; whit
 <p>Primer §1 called this the <b>observation</b>. In jackdaw it is one fixed vector plus five variable-length tables, one row per card, joker, consumable, shop item or pack card.</p>
 </div>
 <figure>
-<svg viewBox="0 0 960 330" role="img" aria-label="Observation layout: global vector and entity tables">
+<svg viewBox="0 0 960 350" role="img" aria-label="Observation layout: global vector and entity tables">
   <rect x="30" y="40" width="900" height="54" rx="8" fill="var(--felt-soft)" stroke="var(--felt)"/>
   <text x="48" y="62" class="svgd">global_context · 235 numbers</text>
   <text x="48" y="82" class="svgm">phase (6 one-hot) · ante, round, money · hands &amp; discards left · level/chips/mult × 12 poker hands · blind type, target, boss · deck counts by rank &amp; suit · 32 vouchers · best-hand flags</text>
   <g>
-    <rect x="30" y="120" width="170" height="180" rx="8" fill="var(--panel)" stroke="var(--line)"/>
+    <rect x="30" y="120" width="170" height="210" rx="8" fill="var(--panel)" stroke="var(--line)"/>
     <text x="115" y="144" text-anchor="middle" class="svgd">hand_card</text>
     <text x="115" y="162" text-anchor="middle" class="svgm">up to 8 rows × 15</text>
     <g fill="var(--felt)" opacity="0.85"><rect x="50" y="176" width="130" height="10" rx="2"/><rect x="50" y="190" width="130" height="10" rx="2"/><rect x="50" y="204" width="130" height="10" rx="2"/><rect x="50" y="218" width="130" height="10" rx="2"/><rect x="50" y="232" width="130" height="10" rx="2"/><rect x="50" y="246" width="130" height="10" rx="2"/><rect x="50" y="260" width="130" height="10" rx="2"/><rect x="50" y="274" width="130" height="10" rx="2"/></g>
-    <text x="115" y="316" text-anchor="middle" class="svgm">rank, suit, enhancement, edition, seal, chips…</text>
+    <text x="115" y="306" text-anchor="middle" class="svgm" style="font-size:10.5px">rank, suit, enhancement,</text>
+    <text x="115" y="320" text-anchor="middle" class="svgm" style="font-size:10.5px">edition, seal, chips, position</text>
   </g>
   <g>
-    <rect x="215" y="120" width="170" height="180" rx="8" fill="var(--panel)" stroke="var(--line)"/>
+    <rect x="215" y="120" width="170" height="210" rx="8" fill="var(--panel)" stroke="var(--line)"/>
     <text x="300" y="144" text-anchor="middle" class="svgd">joker</text>
     <text x="300" y="162" text-anchor="middle" class="svgm">up to 5 rows × 15</text>
     <g fill="var(--gold)" opacity="0.85"><rect x="235" y="176" width="130" height="10" rx="2"/><rect x="235" y="190" width="130" height="10" rx="2"/><rect x="235" y="204" width="130" height="10" rx="2"/></g>
     <g fill="var(--line)"><rect x="235" y="218" width="130" height="10" rx="2"/><rect x="235" y="232" width="130" height="10" rx="2"/></g>
-    <text x="300" y="316" text-anchor="middle" class="svgm">id, edition, cost, sell value, rarity, position…</text>
+    <text x="300" y="306" text-anchor="middle" class="svgm" style="font-size:10.5px">id, edition, cost, sell value,</text>
+    <text x="300" y="320" text-anchor="middle" class="svgm" style="font-size:10.5px">rarity, position, ability flags</text>
   </g>
   <g>
-    <rect x="400" y="120" width="170" height="180" rx="8" fill="var(--panel)" stroke="var(--line)"/>
+    <rect x="400" y="120" width="170" height="210" rx="8" fill="var(--panel)" stroke="var(--line)"/>
     <text x="485" y="144" text-anchor="middle" class="svgd">consumable</text>
     <text x="485" y="162" text-anchor="middle" class="svgm">up to 2 rows × 7</text>
     <g fill="var(--felt)" opacity="0.6"><rect x="420" y="176" width="130" height="10" rx="2"/></g>
     <g fill="var(--line)"><rect x="420" y="190" width="130" height="10" rx="2"/></g>
-    <text x="485" y="316" text-anchor="middle" class="svgm">id, set, cost, sell value, can-use</text>
+    <text x="485" y="306" text-anchor="middle" class="svgm" style="font-size:10.5px">id, set, cost,</text>
+    <text x="485" y="320" text-anchor="middle" class="svgm" style="font-size:10.5px">sell value, can-use</text>
   </g>
   <g>
-    <rect x="585" y="120" width="170" height="180" rx="8" fill="var(--panel)" stroke="var(--line)"/>
+    <rect x="585" y="120" width="170" height="210" rx="8" fill="var(--panel)" stroke="var(--line)"/>
     <text x="670" y="144" text-anchor="middle" class="svgd">shop_item</text>
     <text x="670" y="162" text-anchor="middle" class="svgm">up to 10 rows × 9</text>
     <g fill="var(--chip)" opacity="0.7"><rect x="605" y="176" width="130" height="10" rx="2"/><rect x="605" y="190" width="130" height="10" rx="2"/><rect x="605" y="204" width="130" height="10" rx="2"/><rect x="605" y="218" width="130" height="10" rx="2"/></g>
     <g fill="var(--line)"><rect x="605" y="232" width="130" height="10" rx="2"/><rect x="605" y="246" width="130" height="10" rx="2"/></g>
-    <text x="670" y="316" text-anchor="middle" class="svgm">id, set, cost, edition, rarity, affordable</text>
+    <text x="670" y="306" text-anchor="middle" class="svgm" style="font-size:10.5px">id, set, cost, edition,</text>
+    <text x="670" y="320" text-anchor="middle" class="svgm" style="font-size:10.5px">rarity, affordable</text>
   </g>
   <g>
-    <rect x="770" y="120" width="160" height="180" rx="8" fill="var(--panel)" stroke="var(--line)"/>
+    <rect x="770" y="120" width="160" height="210" rx="8" fill="var(--panel)" stroke="var(--line)"/>
     <text x="850" y="144" text-anchor="middle" class="svgd">pack_card</text>
     <text x="850" y="162" text-anchor="middle" class="svgm">up to 5 rows × 15</text>
     <g fill="var(--line)"><rect x="790" y="176" width="120" height="10" rx="2"/><rect x="790" y="190" width="120" height="10" rx="2"/><rect x="790" y="204" width="120" height="10" rx="2"/></g>
-    <text x="850" y="316" text-anchor="middle" class="svgm">same layout as hand_card</text>
+    <text x="850" y="306" text-anchor="middle" class="svgm" style="font-size:10.5px">same layout</text>
+    <text x="850" y="320" text-anchor="middle" class="svgm" style="font-size:10.5px">as hand_card</text>
   </g>
 </svg>
-<figcaption>Figure 2. The observation. Coloured rows are present entities; grey rows are the zero padding the Gymnasium wrapper adds (the rich interface has no padding). A mid-run state: 8 cards, 3 jokers, 1 consumable, 4 shop items, no pack open.</figcaption>
+<figcaption>Figure 2. The observation. Coloured rows are present entities; grey rows are the zero padding the Gymnasium wrapper adds (the rich interface has no padding). A mid-run state: 8 cards, 3 jokers, 1 consumable, 4 shop items, no pack open. The "up to N" caps are the wrapper's, not the game's; see below.</figcaption>
 </figure>
 <div class="col">
 <p>Two things to notice. The deck is represented as <i>counts</i> by rank and suit, not as an ordered list, so the agent knows what is left but not the order, exactly the partial observability from primer §1. And jokers are only an ID plus a few numbers; the network has to learn what "joker 37" does from experience. Richer joker encodings are one of the open design questions.</p>
+<h3>Slots that grow: Negative jokers, vouchers, hand size</h3>
+<p>In Balatro the number of jokers you can hold is not fixed at 5: Antimatter adds a slot, a <b>Negative</b>-edition joker takes no slot at all, the Painted Deck trades a joker slot for +2 hand size, Crystal Ball adds a consumable slot, Juggler and Turtle Bean change hand size, The Manacle boss takes a card away. Does the simulator know? Checked in the source (<code>jackdaw/engine</code> and <code>jackdaw/env</code>):</p>
+<div class="tablewrap">
+<table>
+<thead><tr><th>Layer</th><th>Handles it?</th><th>Detail</th></tr></thead>
+<tbody>
+<tr><td class="term">Engine (rules)</td><td><b>Yes</b></td><td><code>joker_slots</code>, <code>consumable_slots</code> and <code>hand_size</code> are live state. Vouchers (Antimatter, Crystal Ball), deck backs (Painted: +2 hand, −1 joker), jokers with <code>h_size</code> (Juggler, Turtle Bean…), consumables with <code>hand_size_mod</code>, The Manacle, and Negative editions all mutate them. Buying a Negative joker bypasses the slot check (<code>actions.py:429</code>).</td></tr>
+<tr><td class="term">Legal-action mask</td><td><b>Yes</b></td><td>Buy/pick legality uses the current slot counts, with the Negative exception, so the agent is offered a 6th joker exactly when the game would allow it.</td></tr>
+<tr><td class="term">Global vector</td><td><b>Yes</b></td><td>Three of the 235 numbers are <code>hand_size/15</code>, <code>joker_slots/10</code>, <code>consumable_slots/5</code>, so the agent can see its capacity. Each joker row also carries a "has room / is Negative" flag.</td></tr>
+<tr><td class="term">Rich entity tables</td><td><b>Yes</b></td><td>Variable length, no cap: six jokers → six rows; ten hand cards → ten rows.</td></tr>
+<tr><td class="term">Gymnasium wrapper</td><td><b>Partly</b></td><td>Pads <i>and truncates</i> to fixed shapes: 8 hand cards, 5 jokers, 2 consumables (<code>gymnasium_wrapper.py</code>, <code>_build_obs</code>). A 6th joker, a 3rd consumable or the 9th and 10th cards of a Painted-Deck hand exist in the game and in the actions, but are <b>invisible in the observation</b>. The actions are still enumerated from the full hand, so the agent could be asked to play a card it cannot see.</td></tr>
+</tbody>
+</table>
+</div>
+<div class="band warn"><b>So:</b> the game is modelled correctly; the SB3 convenience wrapper is what clips. For Level 1 (no jokers, base hand size) it does not matter. From Level 2 on, we either raise the wrapper's caps (they live in one spec file, <code>balatro_spec.py</code>, and are an easy upstream pull request) or feed the rich tables straight into a set-encoder policy, which is what Gambit does. Noted in <code>notes/phase0_log.md</code> as a design item.</div>
 </div>
 </section>
 

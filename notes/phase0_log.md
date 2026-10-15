@@ -26,3 +26,14 @@
       `health` + `gamestate` from Python (`scripts/live_smoke.py`).
 - [ ] CleanRL PPO on CartPole-v1 once.
 - [ ] Record the in-game Balatro version and Lovely/Steamodded versions here.
+
+## 2026-10-15 · design note: slot caps in jackdaw
+- Engine tracks `joker_slots`, `consumable_slots`, `hand_size` as live state; Negative edition
+  bypasses the joker-slot check (`engine/actions.py:429`); vouchers, deck backs, h_size jokers,
+  consumables and The Manacle mutate them (`engine/card.py`, `engine/back.py`, `engine/blind.py`).
+- Global obs exposes `hand_size/15`, `joker_slots/10`, `consumable_slots/5` (`env/observation.py:734`).
+- Rich `BalatroEnvironment` entity tables are variable-length (no cap).
+- `BalatroGymnasiumEnv._build_obs` pads AND truncates to `balatro_spec.py` max_counts
+  (hand 8, joker 5, consumable 2, shop 10, pack 5). A 6th joker / 3rd consumable / 9th–10th
+  hand card is invisible to an SB3 policy although still actionable. Fine for Level 1; for
+  Level 2+ raise the caps (candidate upstream PR) or use the rich tables with a set encoder.
