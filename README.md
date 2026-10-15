@@ -49,6 +49,7 @@ Source data in `data/`; reproduce with the scripts above.
 | `scripts/train_ppo_baseline.py ... --resume runs/NAME/ckpt/ppo_K_steps.zip` | Continues a run from a checkpoint up to `--timesteps` total, same folder and TensorBoard log |
 | `scripts/export_tb_curves.py NAME [NAME ...]` | Exports a run's TensorBoard scalars into `data/training_curves.csv` (replaces that run's rows) |
 | `scripts/build_results_page.py` | Rebuilds `site/results_dashboard.html` from `data/*.csv` |
+| `scripts/diagnose_hand_play.py --model runs/NAME/final.zip --seeds 50` | Scores every playable combo at each PlayHand decision; how often the agent played the best hand it held (notebook entry 14) |
 | `.balatro/bin/python -m pytest tests/` | Wrapper regression tests (dead-end guard) |
 
 TensorBoard: `.balatro/bin/tensorboard --logdir runs` then open http://localhost:6006.
