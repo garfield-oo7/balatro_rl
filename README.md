@@ -30,6 +30,7 @@ Published copies (private to you unless shared):
 | run01 (jackdaw shaped reward, idle actions allowed) | 0.00 | 1.00 | 0 | learned to stall; see notebook entry 7 |
 | run02 (idle masked, own reward, 1M steps, seed 0) | 2.06 ± 0.24 | 1.33 | 11 blinds (ante 4) | first honest result, and the best of four training seeds; see entry 12 |
 | run02 recipe, seeds 1–3 (1M steps each) | 0.79, 0.66, 0.43 → 0.63 ± 0.18 across these three; 0.99 ± 0.73 across all four 1M seeds | 1.04–1.12 | 10 blinds (ante 4) | the seed-to-seed spread; ± here is the sample sd across training seeds |
+| greedy / greedy-discard / lookahead (scripted hand play, no shop) | 1.01 / 2.24 / **3.34** ± 0.11 | 1.07 / 1.36 / 1.78 | 4 / 5 / 6 blinds | Ante 1 cleared on 7% / 36% / **78%** of seeds (run03: 44%); nobody passes Ante 2 without jokers; entry 15 |
 | **run03** (same recipe, 5M steps, seed 0) | **3.44 ± 0.35** | 1.76 | 13 blinds (ante 5) | best of the four 5M seeds; no trend after ~2M steps (2.0–3.6 in training); crashed once on a simulator dead end and was resumed from 3.15M (entry 12) |
 | run03 recipe, seeds 1–3 (5M steps each) | 3.15, 2.43, 2.57 → 2.90 ± 0.48 across all four 5M seeds | 1.46–1.70 | 13 blinds (ante 5) | every 5M seed beats every 1M seed; paired gain per seed +1.91 ± 0.43; seed 2 still climbing slowly at 5M; see entry 13 |
 
@@ -49,6 +50,7 @@ Source data in `data/`; reproduce with the scripts above.
 | `scripts/train_ppo_baseline.py ... --resume runs/NAME/ckpt/ppo_K_steps.zip` | Continues a run from a checkpoint up to `--timesteps` total, same folder and TensorBoard log |
 | `scripts/export_tb_curves.py NAME [NAME ...]` | Exports a run's TensorBoard scalars into `data/training_curves.csv` (replaces that run's rows) |
 | `scripts/build_results_page.py` | Rebuilds `site/results_dashboard.html` from `data/*.csv` |
+| `scripts/baselines.py --policy {greedy,greedy-discard,lookahead} --seeds 300 --workers 8` | Scripted hand-play baselines on the panel (no shop); `record_baselines.py` copies them into the data CSVs (entry 15) |
 | `scripts/diagnose_hand_play.py --model runs/NAME/final.zip --seeds 50` | Scores every playable combo at each PlayHand decision; how often the agent played the best hand it held (notebook entry 14) |
 | `.balatro/bin/python -m pytest tests/` | Wrapper regression tests (dead-end guard) |
 

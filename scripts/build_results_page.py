@@ -130,6 +130,16 @@ tr.best td { background: var(--felt-soft); }
   </div>
 </div>
 
+<div class="grid one">
+  <div class="card">
+    <h2>Hand play alone: scripted players against the learned agent</h2>
+    <p class="note">Three scripted players that never buy anything (notebook entry 15), on the same 300 seeds: <b>greedy</b> plays the highest-scoring combo in its hand and never discards; <b>greedy-discard</b> discards everything outside its best combo when that combo cannot clear the blind; <b>lookahead</b> samples replacement cards from the unseen deck to estimate, for each play or discard, the chance of clearing the blind within the hands left. run03 is the learned agent, shop included.</p>
+    <div class="chart" id="c-base"><div class="tip"></div></div>
+    <div class="legend" id="l-base"></div>
+    <p class="read"><b>How to read it.</b> Without jokers, hand play alone ends at Ante 2 (800 chips in four hands is out of reach for a plain deck), so every scripted player's bars stop at 4–6 blinds. The question is Ante 1: lookahead clears it on 78% of seeds, greedy-discard on 36%, greedy on 7%, and run03 on 44%. The learned agent's hand play sits between greedy-discard and lookahead; its long right tail comes entirely from what the shop happened to sell it.</p>
+  </div>
+</div>
+
 <div class="grid">
   <div class="card">
     <h2>Diagnostic: policy entropy</h2>
@@ -262,9 +272,9 @@ tr.best td { background: var(--felt-soft); }
   }
 
   // ---- grouped histogram ----
-  function histChart(id, legendId, rows) {
-    var by0 = function (r) { return ['random', 'run01 greedy', 'run02 greedy', 'run03 greedy'].indexOf(r.agent) >= 0; };
-    var box = document.getElementById(id), agents = ['random', 'run01 greedy', 'run02 greedy', 'run03 greedy'];
+  function histChart(id, legendId, rows, agents) {
+    var by0 = function (r) { return agents.indexOf(r.agent) >= 0; };
+    var box = document.getElementById(id);
     var K = 14; rows.forEach(function (r) { if (by0(r) && +r.seeds > 0 && +r.blinds_beaten + 1 > K) K = +r.blinds_beaten + 1; });
     var by = {}; agents.forEach(function (a) { by[a] = []; for (var k = 0; k < K; k++) by[a].push(0); });
     rows.forEach(function (r) { if (by[r.agent]) by[r.agent][+r.blinds_beaten] = +r.seeds; });
@@ -297,7 +307,8 @@ tr.best td { background: var(--felt-soft); }
     lineChart('c-ent', 'l-ent', D.series.entropy_loss, { height: 210, y: [-6.5, 0] });
     lineChart('c-ev', 'l-ev', D.series.explained_variance, { height: 210, y: [-0.5, 1], ref: 0 });
   }
-  draw(); histChart('c-hist', 'l-hist', D.hist);
+  draw(); histChart('c-hist', 'l-hist', D.hist, ['random', 'run01 greedy', 'run02 greedy', 'run03 greedy']);
+  histChart('c-base', 'l-base', D.hist, ['greedy scripted', 'greedy-discard scripted', 'lookahead scripted', 'run03 greedy']);
   var rt; window.addEventListener('resize', function () { clearTimeout(rt); rt = setTimeout(draw, 150); });
 
   // ---- tables ----

@@ -423,5 +423,37 @@ model.learn(total_timesteps=1_000_000, callback=[BalatroStatsCallback(), Checkpo
   <ul class="learn"><li>Primer §6: action-space design for card subsets; why a flat index over a changing set is hard to learn.</li><li>Diagnose before you train: a 30-second trace answered what a 35-minute run could not.</li></ul>
 </div>
 
+<!-- ENTRY 15 -->
+<div class="entry" id="hand-play-baselines">
+  <div class="head"><span class="num">15</span><h2>Hand-play baselines: where does good hand play alone get you?</h2><span class="date">16 Oct 2026</span></div>
+  <div class="files">scripts/baselines.py · scripts/record_baselines.py · tests/test_baselines.py · data/baseline_*.json</div>
+  <h3>Why</h3>
+  <p>Entry 14 showed run03 throws away winning hands it already holds. Before changing the agent we need the ceiling: how far can hand play alone go on this panel, with no shop at all? The roadmap's Phase 1 asked for exactly these baselines (a heuristic and a lookahead player) and the project had skipped them, so every comparison so far was PPO against random against PPO.</p>
+  <h3>What</h3>
+  <p>Three scripted players, all of which select every blind and leave the shop at once (never buy, reroll or open packs), scored with jackdaw's own scorer on a copy of the game state so jokers and boss debuffs count:</p>
+  <ul><li><b>greedy</b>: play the highest-scoring combo in the hand; never discard.</li><li><b>greedy-discard</b> (the roadmap's "play best hand, discard non-contributors"): play the best combo if it clears the blind or no discards remain; otherwise discard every card outside that combo's scoring cards (at most 5).</li><li><b>lookahead</b>: Monte-Carlo expectimax. At each decision the options are "play the best combo" and "keep one of a few structural keep-sets (pairs, 4-card straight and flush draws, the three highest cards) and discard the rest". For each option it samples replacement cards from the unseen deck, recurses one level, then finishes with greedy play, and picks the option with the highest estimated chance of clearing the blind within the hands left. 8 draws per option, depth 2. Determinised: it samples the deck, it cannot see the real draw order.</li></ul>
+  <p>Inside the rollouts the best play is found among a small structural set of combos (best of each hand type plus the five highest cards) instead of all 218; <code>tests/test_baselines.py</code> checks that the two agree on dealt hands without jokers. Rollouts ignore boss-blind side effects other than scoring (The Hook's forced discards, The Manacle's hand size), which is why the lookahead is only "about right" from Ante 2 on.</p>
+  <h3>Command</h3>
+<pre><code>.balatro/bin/python scripts/baselines.py --policy greedy --seeds 300 --workers 8
+.balatro/bin/python scripts/baselines.py --policy greedy-discard --seeds 300 --workers 8
+.balatro/bin/python scripts/baselines.py --policy lookahead --seeds 300 --workers 8 --draws 8 --depth 2
+.balatro/bin/python scripts/record_baselines.py greedy greedy-discard lookahead</code></pre>
+  <h3>Observed: the same 300 panel seeds as every other agent</h3>
+  <div class="tablewrap"><table><thead><tr><th>Player</th><th>Blinds beaten</th><th>Ante 1 cleared</th><th>Ante 2 cleared</th><th>Max</th><th>Wall time</th></tr></thead><tbody>
+  <tr><td>greedy (no shop)</td><td>1.01 ± 0.11</td><td>7%</td><td>0%</td><td>4 blinds</td><td>2 s</td></tr>
+  <tr><td>greedy-discard (no shop)</td><td>2.24 ± 0.12</td><td>36%</td><td>0%</td><td>5</td><td>5 s</td></tr>
+  <tr><td><b>lookahead (no shop)</b></td><td><b>3.34 ± 0.11</b></td><td><b>78%</b></td><td>0%</td><td>6</td><td>9 min</td></tr>
+  <tr><td>run03 (learned, shop included)</td><td>3.44 ± 0.35</td><td>44%</td><td>21%</td><td>13</td><td></td></tr>
+  <tr><td>run03 siblings s1–s3</td><td>2.43–3.15</td><td>28–40%</td><td>12–20%</td><td>13</td><td></td></tr>
+  <tr><td>run02 (1M)</td><td>2.06 ± 0.24</td><td>24%</td><td>7%</td><td>11</td><td></td></tr></tbody></table></div>
+  <p>Lookahead's distribution: 0 blinds on 1 seed, 1 on 10, 2 on 55, 3 on 75, 4 on 140, 5 on 18, 6 on 1. Every scripted player stops at Ante 2: its Small Blind needs 800 chips in four hands, which a plain deck with no jokers almost never produces.</p>
+  <h3>What this does and does not mean</h3>
+  <ul><li><b>The Ante 1 ceiling for hand play is at least 78%</b>, and run03 clears it on 44%: the learned agent's hand play sits between the one-line greedy-discard heuristic (36%) and the lookahead (78%). That gap is the largest known loss in the system, and it is in the part of the game the agent already plays, before any shop question.</li><li><b>Discards are the skill.</b> greedy never discards and clears Ante 1 on 7%; the same player with one discard rule clears it on 36%; with lookahead on the discards, 78%. Entry 14 found run03 plays five cards every time and never a straight or flush; it has not learned to dig for hands.</li><li><b>Beyond Ante 1 the shop is everything.</b> No scripted player passes Ante 2 without jokers; run03 does on 21% of seeds through whatever the shop sold it. So the two limiters stack: hand play decides Ante 1, the shop decides the rest. Entry 13's scripted-shop experiment is still right, but second.</li><li>The lookahead is a lower bound on the ceiling: 8 draws, depth 2, no boss-effect modelling, a hand-picked keep-set list. A 16-draw run is in progress to check whether the estimate has saturated.</li><li>Not comparable on blinds past 4: the scripted players' mean blinds are capped by having no jokers, so "3.34 vs 3.44" says nothing; the Ante 1 clear rate is the comparison that is on equal terms.</li></ul>
+  <h3>What this suggests next</h3>
+  <p>Two candidate experiments, in order. (1) Fix the hand-play encoding: remove the random combo dropout (<code>CARD_COMBO_BUDGET</code> 200 → 218) and sort the hand so straights and flushes are contiguous, then retrain 2M steps × 3 seeds against the existing 2M checkpoints; the target is the Ante 1 clear rate moving from the 30–40s toward 78%. (2) Use the lookahead as a teacher: behaviour-clone its play/discard decisions on training seeds, then fine-tune with PPO; the survey's projects got their first real gains this way. The scripted shop (entry 13) comes after either.</p>
+  <h3>Learn</h3>
+  <ul class="learn"><li>Primer §8 step 3: baselines before training, and why "beats random" is not a result.</li><li>Primer §7: determinisation; why the lookahead samples the deck instead of reading it.</li><li>Primer §9: imitation from a teacher as a starting point, and its ceiling.</li></ul>
+</div>
+
 <p class="foot">Lab notebook · appended as the project moves · the repo is the source of truth when they disagree.</p>
 </div>

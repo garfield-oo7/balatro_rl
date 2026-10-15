@@ -11,3 +11,6 @@ run03,greedy,300,3.44,0.35,1.76,0.12,13,5,0.0,40,"run02 recipe, 5M steps, seed 0
 run03_s1,greedy,300,3.15,0.36,1.70,0.12,13,5,0.0,39,"run02 recipe, 5M steps, --seed 1; trained alongside run03_s2"
 run03_s2,greedy,300,2.43,0.33,1.49,0.10,13,5,0.0,32,"run02 recipe, 5M steps, --seed 2; trained alongside run03_s1"
 run03_s3,greedy,300,2.57,0.29,1.46,0.09,11,4,0.0,33,"run02 recipe, 5M steps, --seed 3; trained alone"
+greedy scripted,scripted,300,1.01,0.11,1.07,0.03,4,2,0.0,11,"scripted hand play, no shop"
+greedy-discard scripted,scripted,300,2.24,0.12,1.36,0.05,5,2,0.0,28,"scripted hand play, no shop"
+lookahead scripted,scripted,300,3.34,0.11,1.78,0.05,6,3,0.0,34,"scripted hand play, no shop; MC expectimax, 8 draws, depth 2"
