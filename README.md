@@ -1,0 +1,93 @@
+# Balatro RL: research pack
+
+Everything gathered on 2026-10-15 about building a reinforcement-learning agent for Balatro,
+plus a from-zero RL primer. Start with this file, then read in order.
+
+| File | What it is | Read when |
+|---|---|---|
+| [01_rl_primer.md](01_rl_primer.md) · [PDF](01_rl_primer.pdf) · [interactive site](site/rl_primer.html) | RL from zero, every concept mapped onto Balatro, with diagrams and two interactive explorers | First |
+| [02_research_survey.md](02_research_survey.md) | Papers, theses, benchmarks and serious write-ups: what they tried, how they trained, what they got, what went wrong | Second |
+| [03_github_projects.md](03_github_projects.md) | ~45 repos compared; which to reuse, which to learn from, which to ignore | When choosing tools |
+| [04_game_interface_and_platforms.md](04_game_interface_and_platforms.md) | How to connect code to the game; what your Mac / Windows / iOS devices can and cannot do | Before setup |
+| [05_recommended_roadmap.md](05_recommended_roadmap.md) | End goal, phased plan with exit criteria, timeline, how to contribute | Before starting |
+
+| [site/project_overview.html](site/project_overview.html) | Visual project map: system diagram, phase ladder with status, decisions, folder map, next steps | To see where things stand |
+
+Published copies (private to you unless shared): primer site https://claude.ai/artifact/AeNegG3AcgUxvGq4E2E5iA · project map https://claude.ai/artifact/Srch9S8XhU41Qm9qrNv2CE
+
+## Python environment
+
+A Python 3.13 virtual environment lives at `.balatro/` (created with uv; stack pinned in
+[requirements.txt](requirements.txt)).
+
+```bash
+source .balatro/bin/activate
+```
+
+Re-create from scratch:
+
+```bash
+uv venv .balatro --python 3.13 && uv pip install --python .balatro/bin/python -r requirements.txt
+```
+
+## Direct answers to the questions you asked
+
+**What projects exist, and what can we reuse?**
+The de-facto game bridge is `coder/balatrobot` (JSON-RPC over HTTP; works on macOS). The
+simulator to train on is `TylerFlar/jackdaw-balatro` (Python, bit-exact RNG, all 150 jokers,
+Gymnasium env, MaskablePPO script, live-validation bridge). `PrimalMentat15/Gambit` is a
+faster Rust alternative with no results yet. `DrLatBC/JackPotts` is the best scripted bot
+(claims 7% wins) and a natural teacher. `Khetnen/balatro-zero` is the most principled
+learning attempt (search + learned prior). Details and a 45-row comparison table in
+[03](03_github_projects.md).
+
+**What has the research looked into?**
+There is no peer-reviewed paper whose main contribution is a Balatro RL agent. The academic
+items are one arXiv paper using Balatro as an LLM-agent eval (DemoEvolve), one conference
+paper on LLM/RAG/heuristic agents (Maharaj & Hosein; 0% wins for all, PPO side experiment
+hoarded cash), and two bachelor theses (a Level-1 PPO agent on the real game; an exact
+discard-probability calculator). The strongest evidence is from open-source write-ups.
+Main concepts studied: action-space design for choosing card subsets (masked flat spaces,
+hierarchical intent + per-card scores, pointer/autoregressive heads), reward shaping vs
+sparse win reward, curriculum by ante/stake, imitation from heuristic or LLM teachers,
+decision-time search with tiny budgets (Gumbel AlphaZero-style), determinization so search
+cannot see future draws, and simulator fidelity. [02](02_research_survey.md).
+
+**What are they working on now?**
+Search + learned prior (balatro-zero, balatro-1v1, stratosfearwashere's `az/`), demonstration
+curricula to escape the zero-win regime, bit-exact simulators with lockstep validation, and
+on the LLM side, harnesses with exact scoring tools and cross-run memory.
+
+**What are the main challenges?**
+(1) Simulator fidelity: three independent authors had to retract or re-measure results.
+(2) Sparse terminal reward over 300–600 decisions: zero wins from scratch in every attempt.
+(3) The shop/economy: buys pay off antes later; PPO hoards cash, search doesn't discover
+economy play. (4) Combinatorial card-subset actions. (5) Imitation is capped by its teacher
+and can hurt. (6) Clairvoyance in seeded search. (7) Fixed-seed memorisation and noisy
+evaluation. (8) Live-game speed (2–15 s/step). Full list in [02 §4](02_research_survey.md).
+
+**How did they train?**
+Universally: train on a Python/Rust reimplementation at ~1k steps/s, keep the real game
+(via balatrobot) for validation and evaluation. PPO with action masking is the default
+algorithm; most bootstrap from a heuristic teacher with behaviour cloning or DAgger, then
+fine-tune; the newest work replaces or augments PPO with Gumbel search and a learned value
+net. Rewards are progress-based (per blind/ante), sometimes with same-seed sibling baselines.
+
+**Which of my devices matter?**
+Your Steam licence already covers macOS, so the MacBook is the primary machine (install from
+Steam, run balatrobot headless, train in jackdaw). The Windows laptop is an optional second
+evaluation box. The iOS app cannot be modded or read and is not usable. [04](04_game_interface_and_platforms.md).
+
+**How long, and what is the end goal?**
+~3 months (at ~8–10 h/week) to a correctly measured Level-1/2 result and a working
+understanding of RL; ~6 months to reach the public frontier on full runs, which nobody has
+solved. The realistic end goal is a validated Balatro RL testbed on the Mac with baselines, an
+analysis toolkit that teaches you optimal play, one clean learning result, and reusable pieces
+contributed upstream. [05](05_recommended_roadmap.md).
+
+## Verification notes
+All three research passes tagged claims as verified-from-primary-source vs. snippet vs.
+inference, and I independently re-fetched the nine items the roadmap leans on (jackdaw,
+balatrobot, taggarttufte, laya, balatro-zero, DemoEvolve, Gambit, JackPotts, Steam store).
+Unverified items are marked in each document; the fruit-fly connectome claim and two
+"my sim wins 69–100%" repos are flagged as not independently validated.

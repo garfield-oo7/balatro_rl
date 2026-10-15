@@ -1,0 +1,341 @@
+<title>Balatro RL Project Map</title>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: a status page. Summary strip first (phase, next step), then the system diagram,
+   then the phase ladder and checklists, then reference tables. Same tokens as the primer. */
+:root {
+  --bg: #f4f0e6; --fg: #1c221e; --muted: #5f6a63; --panel: #fffdf8; --line: #d8d1c0;
+  --felt: #1e6b45; --felt-soft: #e2efe6; --chip: #bf3a3a; --chip-soft: #f6e3e1;
+  --gold: #a97b1f; --gold-soft: #f3ead0; --ink-code: #22302a;
+  --ok: #1e6b45; --todo: #8a8f8b; --now: #a97b1f;
+  --font-display: "Chakra Petch", "Avenir Next Condensed", "Helvetica Neue", Arial, sans-serif;
+  --font-body: "IBM Plex Sans", "Helvetica Neue", Arial, sans-serif;
+  --font-mono: "IBM Plex Mono", "SFMono-Regular", Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0f1a14; --fg: #e9e6dc; --muted: #9ba79f; --panel: #16251d; --line: #2a3d32;
+    --felt: #45b67f; --felt-soft: #173427; --chip: #e2645c; --chip-soft: #3a1f1f;
+    --gold: #d9ab45; --gold-soft: #332a14; --ink-code: #0b120e;
+    --ok: #45b67f; --todo: #6f7a73; --now: #d9ab45; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0f1a14; --fg: #e9e6dc; --muted: #9ba79f; --panel: #16251d; --line: #2a3d32;
+  --felt: #45b67f; --felt-soft: #173427; --chip: #e2645c; --chip-soft: #3a1f1f;
+  --gold: #d9ab45; --gold-soft: #332a14; --ink-code: #0b120e;
+  --ok: #45b67f; --todo: #6f7a73; --now: #d9ab45; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--fg); font-family: var(--font-body); font-size: 16.5px; line-height: 1.55; margin: 0; }
+.wrap { max-width: 1000px; margin: 0 auto; padding-block: 0 80px; padding-inline: 20px; }
+.col { max-width: 70ch; }
+h1, h2, h3, h4 { font-family: var(--font-display); line-height: 1.15; text-wrap: balance; margin: 0; }
+h1 { font-size: clamp(2rem, 5.5vw, 3.2rem); font-weight: 700; }
+h2 { font-size: clamp(1.4rem, 3.2vw, 1.85rem); font-weight: 700; margin-top: 2.8rem; padding-top: 1rem; border-top: 2px solid var(--felt); }
+h3 { font-size: 1.1rem; font-weight: 600; margin-top: 1.4rem; }
+p { margin: 0.7rem 0; }
+a { color: var(--felt); text-decoration-thickness: 1px; text-underline-offset: 3px; }
+code { font-family: var(--font-mono); font-size: 0.88em; background: var(--felt-soft); padding: 1px 5px; border-radius: 4px; }
+.eyebrow { font-family: var(--font-display); font-size: 0.76rem; letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
+header.hero { padding-block: 48px 10px; display: grid; gap: 12px; }
+.lede { font-size: 1.1rem; max-width: 64ch; }
+.strip { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin: 18px 0 6px; }
+.tile { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; min-width: 0; }
+.tile .k { font-family: var(--font-display); font-size: 0.74rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); }
+.tile .v { font-family: var(--font-display); font-size: 1.35rem; font-weight: 700; margin-top: 4px; }
+.tile .s { font-size: 0.86rem; color: var(--muted); margin-top: 2px; }
+.tile.now { border-color: var(--now); background: var(--gold-soft); }
+figure { margin: 1.2rem 0; } figure svg { width: 100%; height: auto; display: block; }
+figcaption { font-size: 0.88rem; color: var(--muted); margin-top: 6px; }
+.svgt { font-family: var(--font-body); font-size: 13px; fill: var(--fg); }
+.svgm { font-family: var(--font-mono); font-size: 11.5px; fill: var(--muted); }
+.svgd { font-family: var(--font-display); font-weight: 600; font-size: 14px; fill: var(--fg); }
+.phases { display: grid; gap: 10px; margin: 1rem 0; }
+.phase { display: grid; grid-template-columns: 64px 1fr; gap: 14px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; min-width: 0; }
+.phase.now { border-color: var(--now); box-shadow: inset 4px 0 0 var(--now); }
+.phase.done { box-shadow: inset 4px 0 0 var(--ok); }
+.phase .n { font-family: var(--font-display); font-size: 0.78rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.phase .n b { display: block; font-size: 1.6rem; color: var(--felt); letter-spacing: 0; line-height: 1; margin-top: 2px; }
+.phase h3 { margin-top: 0; }
+.phase p { margin: 4px 0; font-size: 0.94rem; }
+.phase .exit { font-size: 0.86rem; color: var(--muted); }
+.check { list-style: none; padding: 0; margin: 10px 0 0; display: grid; gap: 6px; }
+.check li { display: grid; grid-template-columns: 22px 1fr; gap: 10px; align-items: start; font-size: 0.94rem; }
+.check .dot { width: 16px; height: 16px; border-radius: 50%; margin-top: 4px; border: 2px solid var(--todo); }
+.check .dot.ok { background: var(--ok); border-color: var(--ok); }
+.check .dot.now { border-color: var(--now); background: var(--gold-soft); }
+.check small { color: var(--muted); }
+.legend { display: flex; gap: 16px; flex-wrap: wrap; font-size: 0.85rem; color: var(--muted); margin-top: 8px; }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.legend i { width: 12px; height: 12px; border-radius: 50%; display: inline-block; border: 2px solid var(--todo); }
+.legend i.ok { background: var(--ok); border-color: var(--ok); } .legend i.now { border-color: var(--now); background: var(--gold-soft); }
+.tablewrap { overflow-x: auto; margin: 1rem 0; }
+table { border-collapse: collapse; width: 100%; font-size: 0.92rem; }
+th, td { text-align: left; vertical-align: top; padding: 8px 10px; border-bottom: 1px solid var(--line); }
+th { font-family: var(--font-display); font-weight: 600; font-size: 0.82rem; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); }
+td.term { font-weight: 600; white-space: nowrap; }
+.grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); margin: 1rem 0; }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; min-width: 0; }
+.card h4 { margin: 0 0 4px; font-size: 1rem; }
+.card p { font-size: 0.9rem; margin: 4px 0; }
+.band { background: var(--felt-soft); border-radius: 12px; padding: 18px 20px; margin: 1.2rem 0; }
+.band.gold { background: var(--gold-soft); }
+.band.warn { background: var(--chip-soft); border-left: 4px solid var(--chip); border-radius: 6px; }
+.bars { display: grid; gap: 8px; margin: 1rem 0; }
+.bar { display: grid; grid-template-columns: minmax(150px, 220px) 1fr 70px; gap: 10px; align-items: center; font-size: 0.9rem; min-width: 0; }
+.bar .lab { min-width: 0; } .bar .lab small { color: var(--muted); display: block; font-size: 0.78rem; }
+.bar .track { height: 14px; background: var(--felt-soft); border-radius: 7px; overflow: hidden; }
+.bar .fill { height: 100%; background: var(--felt); border-radius: 7px; }
+.bar .fill.human { background: var(--gold); } .bar .fill.claim { background: var(--muted); }
+.bar .num { font-family: var(--font-mono); text-align: right; font-variant-numeric: tabular-nums; }
+.tree { font-family: var(--font-mono); font-size: 0.86rem; background: var(--ink-code); color: #e7f0ea; padding: 16px 18px; border-radius: 10px; overflow-x: auto; line-height: 1.6; }
+.tree b { color: #8fd9b0; font-weight: 500; } .tree i { color: #9aa79f; font-style: normal; }
+.foot { margin-top: 44px; font-size: 0.86rem; color: var(--muted); border-top: 1px solid var(--line); padding-top: 12px; }
+@media (max-width: 560px) { .phase { grid-template-columns: 1fr; } .bar { grid-template-columns: 1fr 60px; } .bar .track { grid-column: 1 / -1; } }
+</style>
+
+<div class="wrap">
+<header class="hero">
+  <div class="eyebrow">Balatro RL · Project map</div>
+  <h1>Teaching an agent to play Balatro, one level at a time</h1>
+  <p class="lede">What this project is, how the pieces fit together, where we are right now, and what comes next. The primer explains the ideas; this page tracks the work.</p>
+  <div class="strip">
+    <div class="tile now"><div class="k">Current phase</div><div class="v">0 · Foundations</div><div class="s">env + simulator running (~3,600 steps/s); game bridge not yet connected</div></div>
+    <div class="tile"><div class="k">Current level</div><div class="v">—</div><div class="s">no agent trained yet</div></div>
+    <div class="tile"><div class="k">Next step</div><div class="v">Balatro on the Mac</div><div class="s">install from Steam, then balatrobot <code>health</code></div></div>
+    <div class="tile"><div class="k">Last updated</div><div class="v">15 Oct 2026</div><div class="s">research pack + <code>.balatro</code> env</div></div>
+  </div>
+</header>
+
+<section id="goal" class="col">
+<h2>1. The goal, in one breath</h2>
+<p>Build a <b>validated, reproducible Balatro RL testbed on the Mac</b>: a fast simulator checked against the real game, random and heuristic baselines, an analysis toolkit that teaches optimal play, and one clean learning result at the hand-play / early-ante level, with reusable pieces contributed upstream. Winning full runs reliably is an open problem nobody has solved; we start where the public frontier starts.</p>
+</section>
+
+<section id="system">
+<div class="col">
+<h2>2. How the pieces fit</h2>
+<p>Two copies of Balatro. The <b>real game</b> on the Mac (from Steam) is slow but true; it is the oracle. The <b>simulator</b> (jackdaw, pure Python) is fast; it is where training happens. A validation loop keeps them in agreement.</p>
+</div>
+<figure>
+<svg viewBox="0 0 960 420" role="img" aria-label="System diagram: real game, balatrobot bridge, jackdaw simulator, Gymnasium env, agent, evaluation">
+  <defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="var(--felt)"/></marker>
+  <marker id="arg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="var(--gold)"/></marker></defs>
+  <!-- Real game column -->
+  <rect x="30" y="40" width="250" height="150" rx="14" fill="var(--panel)" stroke="var(--line)"/>
+  <text x="155" y="68" text-anchor="middle" class="svgd" style="font-size:16px">Real game (Steam, macOS)</text>
+  <text x="155" y="92" text-anchor="middle" class="svgm">LÖVE 11.5 + Lua, Balatro.app</text>
+  <rect x="50" y="108" width="210" height="60" rx="10" fill="var(--felt-soft)" stroke="var(--felt)"/>
+  <text x="155" y="132" text-anchor="middle" class="svgd">balatrobot mod</text>
+  <text x="155" y="152" text-anchor="middle" class="svgm">Lovely + Steamodded · JSON-RPC :12346</text>
+  <text x="155" y="212" text-anchor="middle" class="svgm">~tens of decisions / s · ground truth</text>
+  <!-- Sim column -->
+  <rect x="30" y="250" width="250" height="130" rx="14" fill="var(--panel)" stroke="var(--line)"/>
+  <text x="155" y="278" text-anchor="middle" class="svgd" style="font-size:16px">Simulator (jackdaw)</text>
+  <text x="155" y="300" text-anchor="middle" class="svgm">pure Python · bit-exact RNG · 150 jokers</text>
+  <text x="155" y="320" text-anchor="middle" class="svgm">hundreds–thousands of decisions / s</text>
+  <text x="155" y="360" text-anchor="middle" class="svgm">where training happens</text>
+  <!-- validation loop -->
+  <path d="M155 190 V250" fill="none" stroke="var(--gold)" stroke-width="2.5" stroke-dasharray="6 5" marker-end="url(#arg)" marker-start="url(#arg)"/>
+  <rect x="165" y="208" width="112" height="24" rx="12" fill="var(--gold-soft)" stroke="var(--gold)"/>
+  <text x="221" y="224" text-anchor="middle" class="svgm" style="fill:var(--fg)">lockstep validation</text>
+  <!-- Gym env -->
+  <rect x="360" y="150" width="220" height="130" rx="14" fill="var(--panel)" stroke="var(--felt)" stroke-width="2"/>
+  <text x="470" y="178" text-anchor="middle" class="svgd" style="font-size:16px">Gymnasium env</text>
+  <text x="470" y="202" text-anchor="middle" class="svgm">reset() · step() · action_masks()</text>
+  <text x="470" y="224" text-anchor="middle" class="svgm">observation encoding</text>
+  <text x="470" y="244" text-anchor="middle" class="svgm">action encoding · reward</text>
+  <text x="470" y="266" text-anchor="middle" class="svgm">(our design decisions live here)</text>
+  <path d="M280 300 Q320 300 360 240" fill="none" stroke="var(--felt)" stroke-width="2.5" marker-end="url(#ar)"/>
+  <path d="M280 130 Q320 130 360 200" fill="none" stroke="var(--felt)" stroke-width="2" stroke-dasharray="4 4" marker-end="url(#ar)"/>
+  <text x="318" y="112" text-anchor="middle" class="svgm">eval only</text>
+  <text x="318" y="328" text-anchor="middle" class="svgm">train</text>
+  <!-- Agent -->
+  <rect x="660" y="60" width="270" height="140" rx="14" fill="var(--panel)" stroke="var(--felt)" stroke-width="2"/>
+  <text x="795" y="88" text-anchor="middle" class="svgd" style="font-size:16px">Agent</text>
+  <text x="795" y="112" text-anchor="middle" class="svgm">baselines: random · heuristic · exact oracle</text>
+  <text x="795" y="134" text-anchor="middle" class="svgm">learning: MaskablePPO (sb3-contrib)</text>
+  <text x="795" y="156" text-anchor="middle" class="svgm">later: BC from a teacher · search + prior</text>
+  <text x="795" y="182" text-anchor="middle" class="svgm">PyTorch · TensorBoard</text>
+  <path d="M580 200 Q620 200 660 150" fill="none" stroke="var(--felt)" stroke-width="2.5" marker-end="url(#ar)"/>
+  <path d="M660 170 Q620 190 580 230" fill="none" stroke="var(--felt)" stroke-width="2.5" marker-end="url(#ar)"/>
+  <text x="620" y="140" text-anchor="middle" class="svgm">obs, reward</text>
+  <text x="628" y="252" text-anchor="middle" class="svgm">action</text>
+  <!-- Evaluation -->
+  <rect x="660" y="250" width="270" height="130" rx="14" fill="var(--gold-soft)" stroke="var(--gold)"/>
+  <text x="795" y="278" text-anchor="middle" class="svgd" style="font-size:16px">Evaluation</text>
+  <text x="795" y="302" text-anchor="middle" class="svgm">fixed public seed panels · ≥ 500 episodes</text>
+  <text x="795" y="322" text-anchor="middle" class="svgm">mean furthest ante ± CI · win rate</text>
+  <text x="795" y="342" text-anchor="middle" class="svgm">compared against the baselines</text>
+  <text x="795" y="364" text-anchor="middle" class="svgm">then replayed on the real game</text>
+  <path d="M795 200 V250" fill="none" stroke="var(--gold)" stroke-width="2.5" marker-end="url(#arg)"/>
+</svg>
+<figcaption>Figure 1. The system. Solid arrows are the training loop; the dashed arrow is evaluation on the real game; the gold loop is simulator validation.</figcaption>
+</figure>
+</section>
+
+<section id="where">
+<div class="col">
+<h2>3. Where we are</h2>
+<p>Five phases, each with an exit criterion. The highlighted one is current.</p>
+</div>
+<div class="phases">
+  <div class="phase now">
+    <div class="n">Phase <b>0</b></div>
+    <div>
+      <h3>Foundations and setup</h3>
+      <p>Read the primer. Get the real game, the bridge, and the simulator all answering from Python. See PPO work once on a toy problem.</p>
+      <ul class="check">
+        <li><span class="dot ok"></span><span>Research pack written (primer, survey, projects, platforms, roadmap) <small>· 15 Oct</small></span></li>
+        <li><span class="dot ok"></span><span>Python 3.13 environment <code>.balatro</code> with jackdaw, balatrobot, Gymnasium, SB3, sb3-contrib, PyTorch, TensorBoard <small>· 15 Oct</small></span></li>
+        <li><span class="dot ok"></span><span>jackdaw random agent runs; <b>~3,600 steps/s</b> on this Mac (<code>scripts/sim_smoke.py</code>, <code>notes/phase0_log.md</code>) <small>· 15 Oct</small></span></li>
+        <li><span class="dot now"></span><span>Install Balatro on the Mac from Steam (licence already covers macOS)</span></li>
+        <li><span class="dot"></span><span>Lovely + Steamodded + balatrobot mod; <code>uvx balatrobot serve --fast --headless</code> answers <code>health</code> and <code>gamestate</code></span></li>
+        <li><span class="dot"></span><span>CleanRL PPO solves CartPole once (so you have seen PPO work)</span></li>
+      </ul>
+      <p class="exit">Exit: a script plays one random run in jackdaw and one in the real game; you know your sim's speed.</p>
+    </div>
+  </div>
+  <div class="phase">
+    <div class="n">Phase <b>1</b></div>
+    <div>
+      <h3>Level 1 · hand play only</h3>
+      <p>Fixed deck, fixed jokers, no shop: choose play/discard subsets to beat one blind. Random and heuristic baselines, then MaskablePPO, then an exact discard oracle as a third baseline.</p>
+      <p class="exit">Exit: PPO beats random and the heuristic on 500 held-out seeds with confidence intervals; every TensorBoard curve is explainable.</p>
+    </div>
+  </div>
+  <div class="phase">
+    <div class="n">Phase <b>2</b></div>
+    <div>
+      <h3>Level 2 · early antes, scripted shop</h3>
+      <p>Ante 1–2 with a rule-based shop, blind select and boss blinds, curriculum (one blind → ante 1 → ante 2). Lockstep validation of the sim against the real game. Expectimax hand player as a baseline.</p>
+      <p class="exit">Exit: measured ante-2 clear rate with error bars; sim/live replay matches on the seed panel.</p>
+    </div>
+  </div>
+  <div class="phase">
+    <div class="n">Phase <b>3</b></div>
+    <div>
+      <h3>Level 3 · toward full runs</h3>
+      <p>Learn the shop. Either behaviour-clone from a strong scripted bot (JackPotts / 5k-games dataset) then PPO fine-tune, or search + learned prior starting from balatro-zero.</p>
+      <p class="exit">Exit: a mean-furthest-ante number on a public seed panel, reproducible. Any win rate &gt; 0 on random seeds matches the public frontier.</p>
+    </div>
+  </div>
+  <div class="phase">
+    <div class="n">Phase <b>4</b></div>
+    <div>
+      <h3>Contribute</h3>
+      <p>macOS setup fixes for balatrobot/jackdaw; validation scenarios; a clean Level-1 benchmark env; a reward/action-space ablation; an oracle hand player; baseline numbers on a shared seed panel; a teacher dataset.</p>
+      <p class="exit">Runs alongside Phases 1–3 from about week 6.</p>
+    </div>
+  </div>
+</div>
+<div class="legend"><span><i class="ok"></i> done</span><span><i class="now"></i> in progress / next</span><span><i></i> not started</span></div>
+</section>
+
+<section id="levels">
+<div class="col">
+<h2>4. The problem, as a ladder</h2>
+<p>We do not attack the whole game at once. Each level adds one kind of decision.</p>
+</div>
+<figure>
+<svg viewBox="0 0 960 260" role="img" aria-label="Three problem levels as a ladder">
+  <g>
+    <rect x="30" y="150" width="280" height="80" rx="12" fill="var(--felt-soft)" stroke="var(--felt)" stroke-width="2"/>
+    <text x="170" y="178" text-anchor="middle" class="svgd" style="font-size:15px">Level 1 · hand play</text>
+    <text x="170" y="200" text-anchor="middle" class="svgm">play / discard subsets · fixed jokers · one blind</text>
+    <text x="170" y="218" text-anchor="middle" class="svgm">436 actions · dense signal · minutes to train</text>
+    <rect x="340" y="95" width="280" height="80" rx="12" fill="var(--panel)" stroke="var(--line)" stroke-width="2"/>
+    <text x="480" y="123" text-anchor="middle" class="svgd" style="font-size:15px">Level 2 · an ante</text>
+    <text x="480" y="145" text-anchor="middle" class="svgm">+ blind select, boss blinds, scripted shop</text>
+    <text x="480" y="163" text-anchor="middle" class="svgm">curriculum · sim validation matters</text>
+    <rect x="650" y="40" width="280" height="80" rx="12" fill="var(--panel)" stroke="var(--line)" stroke-width="2"/>
+    <text x="790" y="68" text-anchor="middle" class="svgd" style="font-size:15px">Level 3 · full run</text>
+    <text x="790" y="90" text-anchor="middle" class="svgm">+ learned shop, consumables, economy</text>
+    <text x="790" y="108" text-anchor="middle" class="svgm">300–600 decisions · sparse reward · unsolved</text>
+  </g>
+  <path d="M310 190 H340 V175" fill="none" stroke="var(--muted)" stroke-width="1.5" stroke-dasharray="4 4"/>
+  <path d="M620 135 H650 V120" fill="none" stroke="var(--muted)" stroke-width="1.5" stroke-dasharray="4 4"/>
+  <text x="170" y="250" text-anchor="middle" class="svgm" style="fill:var(--felt)">◀ we start here</text>
+  <text x="790" y="140" text-anchor="middle" class="svgm">public frontier: 0–3% wins (learned), 7% (scripted)</text>
+</svg>
+<figcaption>Figure 2. The ladder. Every project in the survey is tagged with the level it tackles.</figcaption>
+</figure>
+</section>
+
+<section id="frontier">
+<div class="col">
+<h2>5. What "good" looks like today</h2>
+<p>Full-run win rates on Red Deck / White Stake reported by public attempts. This is the bar we measure against, and the reason the goal is a clean Level 1/2 result rather than a winning agent.</p>
+</div>
+<div class="bars">
+  <div class="bar"><div class="lab">Random agent</div><div class="track"><div class="fill" style="width:0.2%"></div></div><div class="num">&lt;0.01%</div></div>
+  <div class="bar"><div class="lab">balatro-zero <small>search + prior, 47k self-play games</small></div><div class="track"><div class="fill" style="width:0.3%"></div></div><div class="num">~0%</div></div>
+  <div class="bar"><div class="lab">laya-balatro <small>421M decision model, fresh seeds</small></div><div class="track"><div class="fill" style="width:0.6%"></div></div><div class="num">0.12%</div></div>
+  <div class="bar"><div class="lab">Balatron <small>PPO on the live game</small></div><div class="track"><div class="fill" style="width:1%"></div></div><div class="num">~0.5%</div></div>
+  <div class="bar"><div class="lab">taggarttufte V7 <small>shaped PPO; sim later found faulty</small></div><div class="track"><div class="fill" style="width:3.4%"></div></div><div class="num">2.35%</div></div>
+  <div class="bar"><div class="lab">balatro-1v1 <small>expectimax + value net</small></div><div class="track"><div class="fill" style="width:4.6%"></div></div><div class="num">3.2%</div></div>
+  <div class="bar"><div class="lab">JackPotts <small>scripted: rules + rollouts + scoring sim (claimed)</small></div><div class="track"><div class="fill claim" style="width:10%"></div></div><div class="num">7%</div></div>
+  <div class="bar"><div class="lab">Skilled human <small>author estimate</small></div><div class="track"><div class="fill human" style="width:100%"></div></div><div class="num">~70%</div></div>
+</div>
+<p class="col" style="font-size:0.88rem;color:var(--muted)">Bars are to scale with the human estimate at full width. Frontier LLMs with exact-scoring tool harnesses clear ante 8 on fixed seeds but publish no win rate, so they are not on the chart. Sources in <code>02_research_survey.md</code>.</p>
+</section>
+
+<section id="decisions">
+<div class="col">
+<h2>6. Decisions already made</h2>
+</div>
+<div class="tablewrap">
+<table>
+<thead><tr><th>Decision</th><th>Choice</th><th>Why</th></tr></thead>
+<tbody>
+<tr><td class="term">Primary machine</td><td>MacBook</td><td>The Steam licence already covers macOS; balatrobot launches the Mac build directly. Windows laptop is an optional second eval box. iOS app cannot be modded or read.</td></tr>
+<tr><td class="term">Training environment</td><td>jackdaw-balatro</td><td>Bit-exact RNG, all 150 jokers, Gymnasium env, MaskablePPO script, ~250 live-validation scenarios. Gambit (Rust, 5k steps/s) is the fallback if speed becomes the limit.</td></tr>
+<tr><td class="term">Real-game interface</td><td>coder/balatrobot</td><td>De-facto standard JSON-RPC over HTTP; used for evaluation and validation only, never for training.</td></tr>
+<tr><td class="term">Benchmark setting</td><td>Red Deck, White Stake</td><td>What every public result reports.</td></tr>
+<tr><td class="term">Algorithm</td><td>MaskablePPO (sb3-contrib) first</td><td>Masking built in, least code. CleanRL when we need to modify PPO.</td></tr>
+<tr><td class="term">Reward (L1)</td><td>+1 clear blind, −1 fail, small per-hand penalty</td><td>Sparse enough to avoid reward hacking at this scale.</td></tr>
+<tr><td class="term">Reward (L2+)</td><td>+1 per new furthest blind, +10 for ante 8</td><td>Progress-based and hard to game; potential-based shaping only if needed.</td></tr>
+<tr><td class="term">Evaluation</td><td>Fixed public seed panels, ≥ 500 episodes, CIs, three baselines</td><td>Bad measurement was the failure mode of nearly every public project.</td></tr>
+<tr><td class="term">Python env</td><td><code>.balatro</code> (uv, Python 3.13)</td><td>balatrobot needs ≥ 3.13; <code>requirements.txt</code> pins the stack.</td></tr>
+</tbody>
+</table>
+</div>
+</section>
+
+<section id="folder">
+<div class="col">
+<h2>7. What is in the folder</h2>
+</div>
+<div class="tree"><b>balatro_rl/</b>
+├── README.md                          <i>index + direct answers to the original questions</i>
+├── 01_rl_primer.md / .pdf             <i>RL from zero, mapped onto Balatro</i>
+├── 02_research_survey.md              <i>papers, theses, benchmarks, write-ups; challenges</i>
+├── 03_github_projects.md              <i>~45 repos compared; what to reuse</i>
+├── 04_game_interface_and_platforms.md <i>how code talks to the game; your devices</i>
+├── 05_recommended_roadmap.md          <i>phases, timeline, contributions</i>
+├── requirements.txt                   <i>the .balatro stack</i>
+├── .balatro/                          <i>Python 3.13 virtual environment (uv)</i>
+├── scripts/sim_smoke.py               <i>random agent in jackdaw; prints steps/s</i>
+├── notes/phase0_log.md                <i>versions, speed numbers, gotchas</i>
+└── site/
+    ├── rl_primer.html                 <i>interactive primer (published)</i>
+    └── project_overview.html          <i>this page (published)</i></div>
+<div class="band gold"><b>Activate the environment:</b> <code>source .balatro/bin/activate</code> from the project folder, or run anything with <code>.balatro/bin/python</code>. Re-create it with the two-line recipe at the top of <code>requirements.txt</code>.</div>
+</section>
+
+<section id="next" class="col">
+<h2>8. Next three things</h2>
+<ol>
+<li><b>Install Balatro on the Mac</b> from the Steam client, then Lovely + Steamodded + the balatrobot mod, and get <code>uvx balatrobot serve --fast --headless</code> to answer <code>health</code>.</li>
+<li><b>Run jackdaw's random agent</b> and its benchmark; write the steps/s number down. That number decides how ambitious Level 1 can be.</li>
+<li><b>Run CleanRL's PPO on CartPole</b> once, with the primer's §4.2 open, so the words in the training logs mean something before we see them on Balatro.</li>
+</ol>
+<div class="band"><b>Reading companion:</b> the <a href="https://claude.ai/artifact/AeNegG3AcgUxvGq4E2E5iA">interactive RL primer</a> explains every term used on this page.</div>
+</section>
+
+<p class="foot">Balatro RL project map · updated as phases complete · figures are illustrative; the win-rate chart is from the public sources cited in the survey.</p>
+</div>

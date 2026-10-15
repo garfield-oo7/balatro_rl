@@ -1,0 +1,7 @@
+.balatro/
+__pycache__/
+*.pyc
+runs/
+logs/
+tb/
+.DS_Store

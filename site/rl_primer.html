@@ -1,0 +1,635 @@
+<title>Balatro RL Primer</title>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: a single reading column (65ch) with full-bleed "table" bands for the diagrams,
+   like a felt card table with paper notes laid on it. Chip-red is reserved for warnings. */
+:root {
+  --bg: #f4f0e6;
+  --fg: #1c221e;
+  --muted: #5f6a63;
+  --panel: #fffdf8;
+  --line: #d8d1c0;
+  --felt: #1e6b45;
+  --felt-soft: #e2efe6;
+  --chip: #bf3a3a;
+  --chip-soft: #f6e3e1;
+  --gold: #a97b1f;
+  --gold-soft: #f3ead0;
+  --ink-code: #22302a;
+  --font-display: "Chakra Petch", "Avenir Next Condensed", "Helvetica Neue", Arial, sans-serif;
+  --font-body: "IBM Plex Sans", "Helvetica Neue", Arial, sans-serif;
+  --font-mono: "IBM Plex Mono", "SFMono-Regular", Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0f1a14; --fg: #e9e6dc; --muted: #9ba79f; --panel: #16251d; --line: #2a3d32;
+    --felt: #45b67f; --felt-soft: #173427; --chip: #e2645c; --chip-soft: #3a1f1f;
+    --gold: #d9ab45; --gold-soft: #332a14; --ink-code: #0b120e; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0f1a14; --fg: #e9e6dc; --muted: #9ba79f; --panel: #16251d; --line: #2a3d32;
+  --felt: #45b67f; --felt-soft: #173427; --chip: #e2645c; --chip-soft: #3a1f1f;
+  --gold: #d9ab45; --gold-soft: #332a14; --ink-code: #0b120e; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--fg); font-family: var(--font-body); font-size: 17px; line-height: 1.6; margin: 0; }
+.wrap { max-width: 980px; margin: 0 auto; padding-block: 0 80px; padding-inline: 20px; }
+.col { max-width: 68ch; }
+h1, h2, h3, h4 { font-family: var(--font-display); line-height: 1.15; text-wrap: balance; margin: 0; }
+h1 { font-size: clamp(2.2rem, 6vw, 3.6rem); font-weight: 700; letter-spacing: -0.01em; }
+h2 { font-size: clamp(1.5rem, 3.5vw, 2rem); font-weight: 700; margin-top: 3.2rem; padding-top: 1.2rem; border-top: 2px solid var(--felt); }
+h3 { font-size: 1.2rem; font-weight: 600; margin-top: 1.8rem; }
+h4 { font-size: 1rem; font-weight: 600; margin-top: 1.2rem; }
+p { margin: 0.8rem 0; }
+a { color: var(--felt); text-decoration-thickness: 1px; text-underline-offset: 3px; }
+a:hover { text-decoration-thickness: 2px; }
+.eyebrow { font-family: var(--font-display); font-size: 0.78rem; letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
+header.hero { padding-block: 56px 24px; display: grid; gap: 14px; }
+header.hero .lede { font-size: 1.15rem; max-width: 62ch; color: var(--fg); }
+header.hero .meta { display: flex; gap: 14px; flex-wrap: wrap; font-size: 0.9rem; color: var(--muted); }
+nav.toc { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 18px 22px; margin-top: 18px; }
+nav.toc ol { margin: 8px 0 0; padding-left: 1.3rem; columns: 2; column-gap: 28px; font-size: 0.95rem; }
+nav.toc li { break-inside: avoid; margin: 2px 0; }
+@media (max-width: 560px) { nav.toc ol { columns: 1; } }
+.band { background: var(--felt-soft); border-radius: 12px; padding: 22px; margin: 1.4rem 0; }
+.band.gold { background: var(--gold-soft); }
+.band.warn { background: var(--chip-soft); border-left: 4px solid var(--chip); border-radius: 6px; }
+.band .cap { font-size: 0.9rem; color: var(--muted); margin-top: 10px; }
+figure { margin: 1.4rem 0; }
+figure svg { width: 100%; height: auto; display: block; }
+figcaption { font-size: 0.9rem; color: var(--muted); margin-top: 8px; }
+table { border-collapse: collapse; width: 100%; font-size: 0.93rem; margin: 1rem 0; }
+.tablewrap { overflow-x: auto; margin: 1rem 0; }
+th, td { text-align: left; vertical-align: top; padding: 9px 10px; border-bottom: 1px solid var(--line); }
+th { font-family: var(--font-display); font-weight: 600; font-size: 0.85rem; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); }
+td.term { font-weight: 600; white-space: nowrap; }
+td.bal { background: var(--felt-soft); }
+code { font-family: var(--font-mono); font-size: 0.88em; background: var(--felt-soft); padding: 1px 5px; border-radius: 4px; }
+pre { background: var(--ink-code); color: #e7f0ea; font-family: var(--font-mono); font-size: 0.84rem; line-height: 1.55; padding: 18px 20px; border-radius: 10px; overflow-x: auto; margin: 1rem 0; }
+pre code { background: none; padding: 0; color: inherit; font-size: inherit; }
+.k { color: #8fd9b0; } .c { color: #9aa79f; font-style: italic; } .s { color: #f0c977; }
+.eq { font-family: var(--font-mono); background: var(--panel); border: 1px solid var(--line); padding: 14px 18px; border-radius: 8px; font-size: 1rem; overflow-x: auto; margin: 1rem 0; }
+.grid { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); margin: 1rem 0; }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px; min-width: 0; }
+.card h4 { margin-top: 0; }
+.card .tag { display: inline-block; font-family: var(--font-display); font-size: 0.72rem; letter-spacing: 0.1em; text-transform: uppercase; padding: 2px 8px; border-radius: 999px; background: var(--felt-soft); color: var(--felt); margin-bottom: 8px; }
+.card p { font-size: 0.93rem; margin: 6px 0; }
+.widget { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 18px 20px; margin: 1.4rem 0; }
+.widget label { display: flex; gap: 12px; align-items: center; font-size: 0.95rem; flex-wrap: wrap; }
+.widget input[type=range] { flex: 1 1 180px; accent-color: var(--felt); }
+.widget output { font-family: var(--font-mono); font-weight: 500; min-width: 4ch; }
+.stat { display: flex; gap: 22px; flex-wrap: wrap; margin-top: 10px; }
+.stat div { min-width: 0; }
+.stat b { font-family: var(--font-display); font-size: 1.6rem; display: block; font-variant-numeric: tabular-nums; color: var(--felt); }
+.stat span { font-size: 0.85rem; color: var(--muted); }
+.levels { display: grid; gap: 10px; margin: 1rem 0; }
+.level { display: grid; grid-template-columns: 56px 1fr; gap: 14px; align-items: start; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; }
+.level .n { font-family: var(--font-display); font-size: 1.8rem; font-weight: 700; color: var(--felt); line-height: 1; }
+.level p { margin: 4px 0; font-size: 0.95rem; }
+dl.gloss { display: grid; grid-template-columns: max-content 1fr; gap: 6px 18px; font-size: 0.95rem; }
+dl.gloss dt { font-weight: 600; } dl.gloss dd { margin: 0; }
+@media (max-width: 560px) { dl.gloss { grid-template-columns: 1fr; } dl.gloss dd { margin-bottom: 8px; } }
+ol.reading li { margin: 8px 0; }
+.foot { margin-top: 48px; font-size: 0.88rem; color: var(--muted); border-top: 1px solid var(--line); padding-top: 14px; }
+.svgt { font-family: var(--font-body); font-size: 13px; fill: var(--fg); }
+.svgm { font-family: var(--font-mono); font-size: 12px; fill: var(--muted); }
+.svgd { font-family: var(--font-display); font-weight: 600; font-size: 14px; fill: var(--fg); }
+@media (prefers-reduced-motion: no-preference) { .pulse { animation: dash 2.4s linear infinite; } @keyframes dash { to { stroke-dashoffset: -40; } } }
+@media print {
+  body { font-size: 11.5pt; }
+  .wrap { max-width: 100%; padding-inline: 0; }
+  h2 { break-before: page; border-top: none; margin-top: 0; }
+  h2:first-of-type { break-before: auto; }
+  .widget, figure, .band, .card, .level, pre, table { break-inside: avoid; }
+  nav.toc ol { columns: 2; }
+  a { color: var(--felt); }
+  a[href^="http"]::after { content: " (" attr(href) ")"; font-size: 0.8em; color: var(--muted); word-break: break-all; }
+  nav.toc a::after { content: none; }
+}
+</style>
+
+<div class="wrap">
+<header class="hero">
+  <div class="eyebrow">Balatro RL · Primer</div>
+  <h1>Reinforcement learning, through the lens of Balatro</h1>
+  <p class="lede">A from-zero introduction to RL for someone who wants to train an agent to play Balatro. Every concept is defined once in general terms and then immediately mapped onto a run: a hand of eight cards, a shop, a blind to beat.</p>
+  <div class="meta"><span>Reading time ≈ 40 min</span><span>·</span><span>Companion to the research survey and roadmap in this folder</span><span>·</span><span>October 2026</span></div>
+  <nav class="toc">
+    <div class="eyebrow">Contents</div>
+    <ol>
+      <li><a href="#s0">The one-paragraph version</a></li>
+      <li><a href="#s1">The loop and its pieces</a></li>
+      <li><a href="#s2">Policies, values, Bellman</a></li>
+      <li><a href="#s3">Exploration vs exploitation</a></li>
+      <li><a href="#s4">The algorithm families</a></li>
+      <li><a href="#s5">Reward design</a></li>
+      <li><a href="#s6">Why Balatro is hard</a></li>
+      <li><a href="#s7">The Gymnasium interface</a></li>
+      <li><a href="#s8">A training pipeline</a></li>
+      <li><a href="#s9">Libraries</a></li>
+      <li><a href="#s10">Glossary</a></li>
+      <li><a href="#s11">Reading list</a></li>
+      <li><a href="#s12">Problem levels</a></li>
+    </ol>
+  </nav>
+</header>
+
+<section id="s0" class="col">
+<h2>0. The one-paragraph version</h2>
+<p>RL is about an <b>agent</b> that repeatedly observes a <b>state</b>, picks an <b>action</b>, receives a <b>reward</b>, and lands in a new state. The agent's goal is to learn a <b>policy</b> (a rule for choosing actions) that maximises the total reward it collects over time. Nobody tells the agent the right action; it discovers good behaviour by trying things and noticing what leads to reward. That trial-and-error, delayed-feedback structure is exactly what a Balatro run looks like: hundreds of small decisions, and only much later do you learn whether the run was won or lost.</p>
+</section>
+
+<section id="s1">
+<div class="col">
+<h2>1. The core loop and its pieces</h2>
+<p>Everything in RL is a variation on one loop. The agent sees the state, acts, and the environment answers with a reward and the next state. Read the diagram left to right, then around.</p>
+</div>
+<figure>
+<svg viewBox="0 0 900 300" role="img" aria-label="Agent–environment loop annotated with Balatro examples">
+  <defs><marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="var(--felt)"/></marker></defs>
+  <rect x="40" y="90" width="230" height="120" rx="14" fill="var(--panel)" stroke="var(--felt)" stroke-width="2"/>
+  <text x="155" y="130" text-anchor="middle" class="svgd" style="font-size:20px">Agent</text>
+  <text x="155" y="156" text-anchor="middle" class="svgt">the policy network</text>
+  <text x="155" y="176" text-anchor="middle" class="svgm">π(a | s)</text>
+  <rect x="630" y="90" width="230" height="120" rx="14" fill="var(--panel)" stroke="var(--felt)" stroke-width="2"/>
+  <text x="745" y="130" text-anchor="middle" class="svgd" style="font-size:20px">Environment</text>
+  <text x="745" y="156" text-anchor="middle" class="svgt">Balatro (real game or simulator)</text>
+  <text x="745" y="176" text-anchor="middle" class="svgm">draws, shop, blinds</text>
+  <path d="M270 120 H620" fill="none" stroke="var(--felt)" stroke-width="2.5" marker-end="url(#arr)" stroke-dasharray="8 6" class="pulse"/>
+  <text x="445" y="108" text-anchor="middle" class="svgd">action aₜ</text>
+  <text x="445" y="142" text-anchor="middle" class="svgm">"discard cards 2, 5, 7"</text>
+  <path d="M630 180 H280" fill="none" stroke="var(--felt)" stroke-width="2.5" marker-end="url(#arr)" stroke-dasharray="8 6" class="pulse"/>
+  <text x="455" y="205" text-anchor="middle" class="svgd">reward rₜ  +  next state sₜ₊₁</text>
+  <text x="455" y="226" text-anchor="middle" class="svgm">"+0 chips, new hand drawn, 2 discards left"</text>
+  <text x="155" y="250" text-anchor="middle" class="svgm">learns from (s, a, r, s') tuples</text>
+  <text x="745" y="250" text-anchor="middle" class="svgm">one full run = one episode</text>
+  <text x="450" y="40" text-anchor="middle" class="svgt" style="font-size:15px">t = 0, 1, 2, … until the run ends (win at Ante 8, or a lost blind)</text>
+</svg>
+<figcaption>Figure 1. The agent–environment loop. In Balatro, one trip around the loop is one decision.</figcaption>
+</figure>
+
+<div class="tablewrap">
+<table>
+<thead><tr><th>Term</th><th>Generic meaning</th><th>In Balatro</th></tr></thead>
+<tbody>
+<tr><td class="term">Environment</td><td>The world the agent acts in. Takes an action, returns a new state and a reward.</td><td class="bal">The game itself, or a simulator of its rules.</td></tr>
+<tr><td class="term">Agent</td><td>The decision-maker we train.</td><td class="bal">The neural network (plus any search or heuristics) deciding what to play, discard, or buy.</td></tr>
+<tr><td class="term">State <code>s</code></td><td>Everything about the world right now.</td><td class="bal">Hand, deck composition, jokers and their order, consumables, money, ante and blind, chip target, chips so far, hands and discards left, hand-level upgrades, vouchers, deck type, stake, shop contents.</td></tr>
+<tr><td class="term">Observation <code>o</code></td><td>What the agent actually sees; may be less than the full state.</td><td class="bal">A numeric encoding of the above. The agent cannot see the deck <i>order</i>, only its composition, so Balatro is partially observable.</td></tr>
+<tr><td class="term">Action <code>a</code></td><td>One decision.</td><td class="bal">"Play these 1–5 cards", "Discard these", "Buy joker in slot 2", "Sell joker 3", "Use Tarot on cards X,Y", "Reroll", "Skip blind", "Reorder jokers".</td></tr>
+<tr><td class="term">Reward <code>r</code></td><td>A scalar after each action. The only feedback the agent gets.</td><td class="bal">You choose it. Naive: +1 for winning the run, 0 otherwise. Better options in §5.</td></tr>
+<tr><td class="term">Episode</td><td>One complete game from start to a terminal state.</td><td class="bal">One full run. In simplified setups, one blind.</td></tr>
+<tr><td class="term">Timestep <code>t</code></td><td>One turn of the loop.</td><td class="bal">One decision. A run has hundreds.</td></tr>
+<tr><td class="term">Trajectory</td><td>The sequence <code>s₀,a₀,r₀,s₁,…</code></td><td class="bal">A recorded run.</td></tr>
+<tr><td class="term">Return <code>Gₜ</code></td><td>Total (discounted) reward from <code>t</code> onward.</td><td class="bal">"How well does the rest of this run go from here?"</td></tr>
+<tr><td class="term">Dynamics</td><td>How <code>sₜ₊₁</code> follows from <code>(sₜ,aₜ)</code>; often random.</td><td class="bal">Card draws, shop contents, boss selection, tarot outcomes.</td></tr>
+</tbody>
+</table>
+</div>
+
+<div class="col">
+<h3>The Markov assumption</h3>
+<p>RL theory assumes the state contains everything needed to predict the future; the past does not matter beyond what is in <code>sₜ</code>. A Balatro observation that includes deck composition, jokers, money and blind info is <i>nearly</i> Markov. One that only encodes the eight cards in hand is not: the agent could not reason about what it might draw next.</p>
+</div>
+</section>
+
+<section id="s2">
+<div class="col">
+<h2>2. Policies, values, and what "learning" means</h2>
+<h3>Policy <code>π(a | s)</code></h3>
+<p>A policy maps states to actions, or to a probability distribution over actions. It <i>is</i> the agent's behaviour. A trained Balatro agent is a policy: given the encoded game, output a probability for each legal action. A <b>deterministic</b> policy always picks the same action in a state; a <b>stochastic</b> one samples. Training uses stochastic policies for exploration and usually switches to greedy (most probable action) at evaluation.</p>
+<h3>Value <code>V(s)</code> and action-value <code>Q(s, a)</code></h3>
+<p><code>V(s)</code> is the expected return from state <code>s</code> if you follow the policy: <i>how good is it to be here?</i> "Ante 4 with Blueprint + Baron and a Kings-heavy deck" has a high value; "Ante 4 with three unsynergised +chip jokers" is probably dead. <code>Q(s, a)</code> asks the same about a specific action: <i>how good is discarding these three cards right now?</i> If you knew <code>Q</code> exactly you would not need a policy at all; you would just take <code>argmax<sub>a</sub> Q(s, a)</code>.</p>
+</div>
+
+<figure>
+<svg viewBox="0 0 900 290" role="img" aria-label="Policy, value and Q-function on a Balatro state">
+  <rect x="30" y="40" width="250" height="210" rx="12" fill="var(--panel)" stroke="var(--line)"/>
+  <text x="155" y="70" text-anchor="middle" class="svgd">state s</text>
+  <g font-family="IBM Plex Mono, monospace" font-size="12" fill="var(--fg)">
+    <text x="50" y="100">Ante 3 · Big Blind · 4,500 chips</text>
+    <text x="50" y="120">Hand: K♠ K♥ 9♦ 7♣ 7♠ 4♥ 3♦ 2♣</text>
+    <text x="50" y="140">Jokers: Blueprint, Baron, Mime</text>
+    <text x="50" y="160">$18 · 3 hands · 2 discards</text>
+    <text x="50" y="180">Deck: 44 cards (10 Kings)</text>
+  </g>
+  <path d="M280 110 H340" stroke="var(--felt)" stroke-width="2" marker-end="url(#arr)"/>
+  <rect x="345" y="40" width="240" height="90" rx="12" fill="var(--felt-soft)" stroke="var(--felt)"/>
+  <text x="465" y="68" text-anchor="middle" class="svgd">policy π(a | s)</text>
+  <text x="465" y="92" text-anchor="middle" class="svgm">P(discard 9,7,7,4,3,2) = 0.61</text>
+  <text x="465" y="110" text-anchor="middle" class="svgm">P(play K K) = 0.22 · … </text>
+  <path d="M280 190 H340" stroke="var(--felt)" stroke-width="2" marker-end="url(#arr)"/>
+  <rect x="345" y="150" width="240" height="100" rx="12" fill="var(--gold-soft)" stroke="var(--gold)"/>
+  <text x="465" y="178" text-anchor="middle" class="svgd">value V(s)</text>
+  <text x="465" y="202" text-anchor="middle" class="svgm">expected return from here</text>
+  <text x="465" y="226" text-anchor="middle" class="svgm" style="font-size:18px;fill:var(--gold)">≈ 0.74</text>
+  <rect x="630" y="95" width="240" height="100" rx="12" fill="var(--panel)" stroke="var(--line)"/>
+  <text x="750" y="123" text-anchor="middle" class="svgd">action-value Q(s, a)</text>
+  <text x="750" y="147" text-anchor="middle" class="svgm">Q(s, discard 6 cards) ≈ 0.78</text>
+  <text x="750" y="167" text-anchor="middle" class="svgm">Q(s, play K K)        ≈ 0.70</text>
+  <text x="750" y="187" text-anchor="middle" class="svgm">Q(s, play 7 7)        ≈ 0.41</text>
+  <path d="M585 85 Q610 85 630 110" fill="none" stroke="var(--muted)" stroke-dasharray="4 4"/>
+  <path d="M585 200 Q610 200 630 180" fill="none" stroke="var(--muted)" stroke-dasharray="4 4"/>
+  <text x="450" y="275" text-anchor="middle" class="svgm">All three are functions a neural network can approximate. Values here are illustrative.</text>
+</svg>
+<figcaption>Figure 2. The same state viewed through the policy, the value function, and the action-value function.</figcaption>
+</figure>
+
+<div class="col">
+<h3>The Bellman equation</h3>
+<div class="eq">V(s) = E[ r + γ · V(s') ]</div>
+<p>The value of now equals the immediate reward plus the discounted value of what comes next. Almost every RL algorithm is a way of making a neural network satisfy this equation approximately.</p>
+<h3>Discount factor γ</h3>
+<p>Rewards <code>k</code> steps in the future are multiplied by <code>γ<sup>k</sup></code>. The agent effectively cares about roughly <code>1 / (1 − γ)</code> steps ahead. A good shop purchase in Balatro pays off 50–200 decisions later, so you want γ close to 1. Drag the slider.</p>
+</div>
+
+<div class="widget" id="gammaw">
+  <label for="gamma">γ (gamma) <input type="range" id="gamma" min="0.80" max="0.999" step="0.001" value="0.99"> <output id="gammaOut">0.990</output></label>
+  <div class="stat">
+    <div><b id="horizon">100</b><span>effective horizon (steps)</span></div>
+    <div><b id="w50">0.61</b><span>weight on a reward 50 steps away</span></div>
+    <div><b id="w200">0.13</b><span>weight on a reward 200 steps away</span></div>
+  </div>
+  <svg id="gammaSvg" viewBox="0 0 900 230" style="width:100%;height:auto;display:block;margin-top:12px" role="img" aria-label="Discount weight versus steps ahead">
+    <line x1="60" y1="190" x2="860" y2="190" stroke="var(--line)"/>
+    <line x1="60" y1="20" x2="60" y2="190" stroke="var(--line)"/>
+    <text x="60" y="210" class="svgm" text-anchor="middle">0</text>
+    <text x="260" y="210" class="svgm" text-anchor="middle">100</text>
+    <text x="460" y="210" class="svgm" text-anchor="middle">200</text>
+    <text x="660" y="210" class="svgm" text-anchor="middle">300</text>
+    <text x="860" y="210" class="svgm" text-anchor="middle">400 steps ahead</text>
+    <text x="52" y="26" class="svgm" text-anchor="end">1.0</text>
+    <text x="52" y="110" class="svgm" text-anchor="end">0.5</text>
+    <text x="52" y="194" class="svgm" text-anchor="end">0</text>
+    <rect x="60" y="20" width="300" height="170" fill="var(--felt-soft)" opacity="0.5"/>
+    <text x="210" y="40" class="svgm" text-anchor="middle">≈ one blind … one ante</text>
+    <path id="gammaPath" d="" fill="none" stroke="var(--felt)" stroke-width="3"/>
+  </svg>
+  <p class="cap" style="font-size:0.88rem;color:var(--muted);margin:8px 0 0">The shaded region is roughly how many decisions separate a shop purchase from the blind where it matters. With γ = 0.9 the agent is nearly blind to that; with γ = 0.995 it is not, but learning becomes slower and noisier.</p>
+</div>
+
+<div class="col">
+<h3>What "learning" actually is</h3>
+<p>You have a network with parameters <code>θ</code> that outputs a policy, a value, a Q-function, or some combination. Training means: run the policy in the environment to collect experience, then nudge <code>θ</code> by gradient descent so the outputs are more consistent with the rewards you actually observed. Repeat for millions of steps.</p>
+</div>
+</section>
+
+<section id="s3" class="col">
+<h2>3. Exploration vs exploitation</h2>
+<p>If the agent always does what currently looks best (<b>exploit</b>), it never discovers better strategies. If it always tries random things (<b>explore</b>), it never gets good. Every algorithm balances the two.</p>
+<div class="grid">
+  <div class="card"><h4>ε-greedy</h4><p>With probability ε act randomly, otherwise take the best-looking action. Decay ε over training. Used with DQN.</p></div>
+  <div class="card"><h4>Entropy bonus</h4><p>Reward the policy for staying spread out over several actions so it keeps testing alternatives. Built into PPO (<code>ent_coef</code>).</p></div>
+  <div class="card"><h4>Curiosity</h4><p>Bonus reward for reaching states the agent has not seen before. Helps when extrinsic reward is very sparse.</p></div>
+</div>
+<div class="band"><b>Balatro angle.</b> An agent that has learned "play Pairs" will clear Ante 1–2 reliably and may never explore enough to find that buying a Flush joker and discarding aggressively toward Flushes is far better. Exploration is the mechanism by which it could discover that. The cost is that exploring in a shop usually means wasting money, which loses runs, which looks like bad reward.</div>
+</section>
+
+<section id="s4">
+<div class="col">
+<h2>4. The main families of algorithms</h2>
+<p>You will not implement these from scratch; libraries exist (§9). But the papers and READMEs assume you know what they are.</p>
+</div>
+<div class="grid">
+  <div class="card"><span class="tag">Value-based</span><h4>Q-learning, DQN</h4><p>Learn <code>Q(s,a)</code> with a network; act by taking the highest-Q action. Needs a fixed, enumerable discrete action space. <b>Off-policy</b>: learns from a replay buffer of old experience, so it is sample-efficient but can be unstable.</p><p><i>Balatro:</i> fine for play/discard-only (436 actions); awkward once shop targets and joker reordering appear.</p></div>
+  <div class="card"><span class="tag">Policy gradient</span><h4>REINFORCE, A2C, PPO</h4><p>Directly raise the probability of actions that beat expectations. <b>Actor-critic</b> pairs a policy head (actor) with a value head (critic) that estimates the <b>advantage</b> <code>A = G − V(s)</code>. <b>PPO</b> is the stable, default workhorse; supports action masking; <b>on-policy</b>, so it needs a fast environment.</p><p><i>Balatro:</i> what most projects use.</p></div>
+  <div class="card"><span class="tag">Search / model-based</span><h4>MCTS, AlphaZero, MuZero</h4><p>Plan by simulating futures. MCTS repeatedly tries "if I play this, then that…". AlphaZero guides search with a learned net; MuZero also learns the dynamics.</p><p><i>Balatro:</i> natural within a blind (deck composition is known, so draws can be simulated). Hard across the shop, whose contents depend on a hidden seed. Needs a fast copyable simulator.</p></div>
+  <div class="card"><span class="tag">Imitation</span><h4>Behaviour cloning</h4><p>Supervised learning: copy a dataset of good decisions from humans or a scripted bot. Not RL, but an excellent <b>warm start</b>, because a from-scratch agent loses at Ante 1 for a very long time with almost no learning signal.</p></div>
+  <div class="card"><span class="tag">No training</span><h4>LLM agents</h4><p>Describe the state in text, ask a language model what to do. Strong at common-sense strategy ("this is a Flush build"), weak at precise scoring arithmetic and long-horizon planning. Recent benchmarks score LLMs on Balatro this way. A hybrid (LLM for shop strategy, RL/search for hand play) is plausible.</p></div>
+</div>
+
+<figure>
+<svg viewBox="0 0 900 360" role="img" aria-label="Map of algorithm families by sample efficiency and action-space flexibility">
+  <line x1="90" y1="310" x2="860" y2="310" stroke="var(--line)"/>
+  <line x1="90" y1="30" x2="90" y2="310" stroke="var(--line)"/>
+  <text x="475" y="345" text-anchor="middle" class="svgt">Handles large, structured action spaces →</text>
+  <text x="30" y="170" text-anchor="middle" class="svgt" transform="rotate(-90 30 170)">Learns from fewer env steps →</text>
+  <g>
+    <circle cx="210" cy="90" r="34" fill="var(--felt-soft)" stroke="var(--felt)" stroke-width="2"/><text x="210" y="95" text-anchor="middle" class="svgd">DQN</text>
+    <circle cx="640" cy="230" r="34" fill="var(--felt-soft)" stroke="var(--felt)" stroke-width="2"/><text x="640" y="235" text-anchor="middle" class="svgd">PPO</text>
+    <circle cx="700" cy="70" r="34" fill="var(--gold-soft)" stroke="var(--gold)" stroke-width="2"/><text x="700" y="66" text-anchor="middle" class="svgd">BC</text><text x="700" y="84" text-anchor="middle" class="svgm" style="font-size:10px">needs data</text>
+    <circle cx="520" cy="120" r="34" fill="var(--panel)" stroke="var(--muted)" stroke-width="2"/><text x="520" y="116" text-anchor="middle" class="svgd">MCTS</text><text x="520" y="134" text-anchor="middle" class="svgm" style="font-size:10px">needs simulator</text>
+    <circle cx="420" cy="260" r="34" fill="var(--panel)" stroke="var(--muted)" stroke-width="2"/><text x="420" y="256" text-anchor="middle" class="svgd">LLM</text><text x="420" y="274" text-anchor="middle" class="svgm" style="font-size:10px">no training</text>
+  </g>
+  <text x="640" y="290" text-anchor="middle" class="svgm">needs a fast env, millions of steps</text>
+  <text x="210" y="140" text-anchor="middle" class="svgm">replay buffer; fixed discrete actions</text>
+</svg>
+<figcaption>Figure 3. A rough map, not a measurement. The practical trade-off for Balatro: PPO handles the action space but needs a fast environment; DQN is cheaper but needs a small action space.</figcaption>
+</figure>
+
+<div class="tablewrap">
+<table>
+<thead><tr><th></th><th>Action space</th><th>Needs fast env?</th><th>Sample efficiency</th><th>Stability</th><th>Typical Balatro use</th></tr></thead>
+<tbody>
+<tr><td class="term">DQN</td><td>Small, discrete, fixed</td><td>Medium</td><td>High</td><td>Medium</td><td>Play/discard subproblem</td></tr>
+<tr><td class="term">PPO</td><td>Any; masking easy</td><td><b>Yes</b></td><td>Low</td><td>High</td><td>Default for the full game</td></tr>
+<tr><td class="term">MCTS / AlphaZero</td><td>Any, needs simulator</td><td>Needs copyable simulator</td><td>—</td><td>High</td><td>Hand play within a blind</td></tr>
+<tr><td class="term">Behaviour cloning</td><td>Any</td><td>No</td><td>Very high</td><td>High</td><td>Warm start / baseline</td></tr>
+<tr><td class="term">LLM agent</td><td>Text</td><td>No</td><td>n/a</td><td>n/a</td><td>Benchmark; shop strategy</td></tr>
+</tbody>
+</table>
+</div>
+<div class="col">
+<p>PPO knobs you will see in every config: <code>learning_rate</code>, <code>n_steps</code> (rollout length), <code>batch_size</code>, <code>n_epochs</code>, <code>gamma</code>, <code>gae_lambda</code> (advantage estimation), <code>clip_range</code> (how far the policy may move per update), <code>ent_coef</code> (entropy bonus).</p>
+</div>
+</section>
+
+<section id="s5">
+<div class="col">
+<h2>5. Reward design</h2>
+<p>The reward is the only thing the agent optimises, so a bad reward produces a bad agent even if the algorithm is perfect. You will spend more time here than anywhere else.</p>
+</div>
+<figure>
+<svg viewBox="0 0 900 330" role="img" aria-label="Sparse versus shaped reward over the course of a run">
+  <text x="20" y="30" class="svgd">Sparse reward: +1 only if the run is won</text>
+  <line x1="40" y1="90" x2="860" y2="90" stroke="var(--line)" stroke-width="2"/>
+  <g fill="var(--muted)"><circle cx="80" cy="90" r="4"/><circle cx="140" cy="90" r="4"/><circle cx="200" cy="90" r="4"/><circle cx="260" cy="90" r="4"/><circle cx="320" cy="90" r="4"/><circle cx="380" cy="90" r="4"/><circle cx="440" cy="90" r="4"/><circle cx="500" cy="90" r="4"/><circle cx="560" cy="90" r="4"/><circle cx="620" cy="90" r="4"/><circle cx="680" cy="90" r="4"/><circle cx="740" cy="90" r="4"/><circle cx="800" cy="90" r="4"/></g>
+  <text x="440" y="118" text-anchor="middle" class="svgm">~400 decisions with reward 0</text>
+  <rect x="846" y="50" width="12" height="40" fill="var(--chip)"/>
+  <text x="852" y="44" text-anchor="middle" class="svgm">+1 or 0</text>
+  <text x="20" y="170" class="svgd">Shaped reward: credit along the way</text>
+  <line x1="40" y1="270" x2="860" y2="270" stroke="var(--line)" stroke-width="2"/>
+  <g fill="var(--felt)">
+    <rect x="76" y="258" width="8" height="12"/><rect x="136" y="252" width="8" height="18"/><rect x="196" y="262" width="8" height="8"/>
+    <rect x="256" y="240" width="8" height="30"/><rect x="316" y="255" width="8" height="15"/><rect x="376" y="248" width="8" height="22"/>
+    <rect x="436" y="225" width="8" height="45"/><rect x="496" y="258" width="8" height="12"/><rect x="556" y="244" width="8" height="26"/>
+    <rect x="616" y="212" width="8" height="58"/><rect x="676" y="250" width="8" height="20"/><rect x="736" y="238" width="8" height="32"/><rect x="796" y="200" width="8" height="70"/>
+  </g>
+  <rect x="846" y="190" width="12" height="80" fill="var(--chip)"/>
+  <text x="260" y="232" text-anchor="middle" class="svgm">blind beaten</text>
+  <text x="616" y="204" text-anchor="middle" class="svgm">ante cleared</text>
+  <text x="852" y="184" text-anchor="middle" class="svgm">win</text>
+  <text x="440" y="300" text-anchor="middle" class="svgm">per-hand: log(chips scored / chips needed), small penalties per hand or discard wasted</text>
+  <text x="440" y="320" text-anchor="middle" class="svgm">Keep shaped terms small next to the terminal reward, or the agent optimises the shaping instead of winning.</text>
+</svg>
+<figcaption>Figure 4. The same run under a sparse reward and under a shaped one. A random agent almost never reaches the +1 on the top timeline, so there is nothing to learn from.</figcaption>
+</figure>
+<div class="col">
+<h3>Reward hacking</h3>
+<p>Any shaped reward can be gamed. Reward chips per hand and the agent plays the biggest hand <i>now</i> when it should discard toward a Flush. Reward money and it hoards and never buys jokers. Every Balatro project that shaped rewards reports some version of this. <b>Potential-based shaping</b>, <code>F = γΦ(s') − Φ(s)</code>, is provably safe: it never changes which policy is optimal.</p>
+<h3>Credit assignment</h3>
+<p>When a run is lost at Ante 6, which of the 300 earlier decisions was at fault? Probably a shop decision at Ante 3. Long horizons make that attribution noisy. This is why you need many episodes, a high γ, and a good critic.</p>
+</div>
+</section>
+
+<section id="s6">
+<div class="col">
+<h2>6. Why Balatro specifically is hard</h2>
+<h3>6.1 The action space is combinatorial</h3>
+<p>From an 8-card hand you may play or discard any subset of 1–5 cards. That is 218 subsets, times two for play vs discard: <b>436 actions</b> for the in-blind phase alone. Then add the shop (buy items, packs, vouchers, reroll, sell jokers, use consumables that need <i>targets</i>), blind select, and joker reordering. A flat enumeration is thousands of actions, most illegal at any given moment.</p>
+</div>
+<div class="widget" id="subsetw">
+  <label for="hs">Hand size <input type="range" id="hs" min="5" max="12" step="1" value="8"> <output id="hsOut">8</output></label>
+  <div class="stat">
+    <div><b id="nsub">218</b><span>subsets of 1–5 cards</span></div>
+    <div><b id="nact">436</b><span>play / discard actions</span></div>
+    <div><b id="nall">255</b><span>all non-empty subsets</span></div>
+  </div>
+  <svg id="subSvg" viewBox="0 0 900 220" style="width:100%;height:auto;display:block;margin-top:12px" role="img" aria-label="Number of subsets by size"></svg>
+  <p style="font-size:0.88rem;color:var(--muted);margin:8px 0 0">Jokers like Juggler, and vouchers, raise hand size, and the action count grows fast. This is why projects use <b>action masking</b>, <b>factored actions</b> (8 yes/no bits + play/discard), <b>separate heads per phase</b>, or <b>autoregressive</b> selection (pick card 1, then card 2 given card 1, …).</p>
+</div>
+
+<div class="col">
+<h3>6.2 Long horizon, sparse reward</h3>
+<p>A run is 300–600 decisions, and the only reliable signal is win/lose at the end. The usual answer is <b>curriculum learning</b>: first "beat one blind with a fixed strong joker setup", then "beat Ante 1", then full runs.</p>
+<h3>6.3 Stochastic and partially observable</h3>
+<p>Draws, shop contents, boss blinds and tarot outcomes are random and partly hidden. The same action in the same visible state leads to wildly different outcomes, so value estimates are noisy and you need more samples.</p>
+<h3>6.4 The scoring rules themselves change</h3>
+<p>In chess the rules never change. In Balatro the scoring function changes every time you buy a joker. The network has to <i>read</i> jokers and understand their interactions: 150+ of them, order-dependent, with copiers like Blueprint and Brainstorm. Representing jokers richly rather than as bare ID embeddings is a recurring design question.</p>
+</div>
+<figure>
+<svg viewBox="0 0 900 200" role="img" aria-label="One run as a timeline of decisions across antes">
+  <line x1="40" y1="110" x2="860" y2="110" stroke="var(--line)" stroke-width="3"/>
+  <g class="svgm" text-anchor="middle">
+    <text x="90" y="150">Ante 1</text><text x="190" y="150">Ante 2</text><text x="290" y="150">Ante 3</text><text x="390" y="150">Ante 4</text><text x="490" y="150">Ante 5</text><text x="590" y="150">Ante 6</text><text x="690" y="150">Ante 7</text><text x="790" y="150">Ante 8</text>
+  </g>
+  <g stroke="var(--line)"><line x1="140" y1="100" x2="140" y2="120"/><line x1="240" y1="100" x2="240" y2="120"/><line x1="340" y1="100" x2="340" y2="120"/><line x1="440" y1="100" x2="440" y2="120"/><line x1="540" y1="100" x2="540" y2="120"/><line x1="640" y1="100" x2="640" y2="120"/><line x1="740" y1="100" x2="740" y2="120"/></g>
+  <g fill="var(--gold)"><circle cx="70" cy="110" r="5"/><circle cx="105" cy="110" r="5"/><circle cx="135" cy="110" r="5"/><circle cx="170" cy="110" r="5"/><circle cx="205" cy="110" r="5"/><circle cx="235" cy="110" r="5"/><circle cx="270" cy="110" r="5"/><circle cx="305" cy="110" r="5"/><circle cx="335" cy="110" r="5"/></g>
+  <circle cx="270" cy="110" r="10" fill="none" stroke="var(--chip)" stroke-width="2.5"/>
+  <text x="270" y="80" text-anchor="middle" class="svgt">bad shop buy here…</text>
+  <circle cx="600" cy="110" r="10" fill="none" stroke="var(--chip)" stroke-width="2.5"/>
+  <text x="600" y="80" text-anchor="middle" class="svgt">…loses the run here</text>
+  <path d="M285 92 Q440 20 588 92" fill="none" stroke="var(--chip)" stroke-width="1.5" stroke-dasharray="5 5"/>
+  <text x="440" y="48" text-anchor="middle" class="svgm">~200 decisions apart: credit assignment</text>
+  <text x="450" y="185" text-anchor="middle" class="svgm">gold dots = shop visits (3 per ante)</text>
+</svg>
+<figcaption>Figure 5. Long horizon in one picture.</figcaption>
+</figure>
+<div class="col">
+<h3>6.5 Environment speed</h3>
+<p>PPO needs on the order of 10⁶–10⁸ environment steps. The real game, even with animations off, manages perhaps 1–10 decisions per second; a Python reimplementation can do thousands. Fidelity vs speed is the central engineering trade-off, covered in the platforms document.</p>
+<h3>6.6 Evaluation</h3>
+<p>"Win rate at White Stake with the Red Deck" is a fine metric, but runs are long and noisy, so you need hundreds of evaluation episodes for a stable number. Intermediate metrics in common use: average ante reached, fraction of blinds beaten, mean final chips.</p>
+</div>
+</section>
+
+<section id="s7" class="col">
+<h2>7. The standard environment interface: Gymnasium</h2>
+<p>Almost every RL library expects the environment to follow the <a href="https://gymnasium.farama.org">Gymnasium</a> API. You will write one of these for Balatro. This is the entire contract:</p>
+<pre><code><span class="k">import</span> gymnasium <span class="k">as</span> gym
+<span class="k">import</span> numpy <span class="k">as</span> np
+
+<span class="k">class</span> BalatroEnv(gym.Env):
+    <span class="k">def</span> __init__(self):
+        <span class="c"># What observations look like (shape + value ranges)</span>
+        self.observation_space = gym.spaces.Box(low=0, high=1, shape=(OBS_DIM,), dtype=np.float32)
+        <span class="c"># What actions look like. Discrete(n) = integer 0..n-1</span>
+        self.action_space = gym.spaces.Discrete(N_ACTIONS)
+
+    <span class="k">def</span> reset(self, seed=None, options=None):
+        <span class="c"># Start a new run. Return (observation, info_dict)</span>
+        ...
+        <span class="k">return</span> obs, {}
+
+    <span class="k">def</span> step(self, action):
+        <span class="c"># Apply the action. Return (obs, reward, terminated, truncated, info)</span>
+        <span class="c"># terminated = run ended (won/lost); truncated = we cut it off</span>
+        ...
+        <span class="k">return</span> obs, reward, terminated, truncated, info
+
+    <span class="k">def</span> action_masks(self):      <span class="c"># convention used by sb3-contrib MaskablePPO</span>
+        <span class="k">return</span> legal_mask         <span class="c"># np.bool_ array of length N_ACTIONS</span></code></pre>
+<p>Two design decisions live entirely in this file:</p>
+<ol>
+<li><b>Observation encoding.</b> How to turn "hand, deck, jokers, money, blind…" into a fixed vector or dict of vectors. Common: one-hot per card (52 × present/absent, for hand and for deck), a per-joker embedding plus its numeric state, and scalar features (money, ante, hands left, discards left, chips needed, chips so far; large numbers log-scaled).</li>
+<li><b>Action encoding.</b> See §6.1.</li>
+</ol>
+<p>Everything else, the algorithm included, is a library call.</p>
+</section>
+
+<section id="s8">
+<div class="col">
+<h2>8. A typical training pipeline</h2>
+</div>
+<figure>
+<svg viewBox="0 0 900 250" role="img" aria-label="Seven-step pipeline">
+  <g font-family="Chakra Petch, sans-serif" font-weight="600" font-size="13" fill="var(--fg)" text-anchor="middle">
+    <rect x="20" y="60" width="110" height="70" rx="10" fill="var(--panel)" stroke="var(--felt)" stroke-width="2"/><text x="75" y="90">1 · Env</text><text x="75" y="110" font-family="IBM Plex Sans" font-weight="400" font-size="11">API or simulator</text>
+    <rect x="145" y="60" width="110" height="70" rx="10" fill="var(--panel)" stroke="var(--felt)" stroke-width="2"/><text x="200" y="90">2 · Baselines</text><text x="200" y="110" font-family="IBM Plex Sans" font-weight="400" font-size="11">random, heuristic</text>
+    <rect x="270" y="60" width="110" height="70" rx="10" fill="var(--panel)" stroke="var(--felt)" stroke-width="2"/><text x="325" y="90">3 · One blind</text><text x="325" y="110" font-family="IBM Plex Sans" font-weight="400" font-size="11">PPO + masking</text>
+    <rect x="395" y="60" width="110" height="70" rx="10" fill="var(--panel)" stroke="var(--felt)" stroke-width="2"/><text x="450" y="90">4 · Curriculum</text><text x="450" y="110" font-family="IBM Plex Sans" font-weight="400" font-size="11">ante → shop → run</text>
+    <rect x="520" y="60" width="110" height="70" rx="10" fill="var(--panel)" stroke="var(--felt)" stroke-width="2"/><text x="575" y="90">5 · Diagnose</text><text x="575" y="110" font-family="IBM Plex Sans" font-weight="400" font-size="11">return, entropy, loss</text>
+    <rect x="645" y="60" width="110" height="70" rx="10" fill="var(--panel)" stroke="var(--felt)" stroke-width="2"/><text x="700" y="90">6 · Evaluate</text><text x="700" y="110" font-family="IBM Plex Sans" font-weight="400" font-size="11">fixed seeds, many eps</text>
+    <rect x="770" y="60" width="110" height="70" rx="10" fill="var(--gold-soft)" stroke="var(--gold)" stroke-width="2"/><text x="825" y="90">7 · Iterate</text><text x="825" y="110" font-family="IBM Plex Sans" font-weight="400" font-size="11">reward &amp; obs</text>
+  </g>
+  <path d="M825 135 V190 H325 V140" fill="none" stroke="var(--gold)" stroke-width="2" stroke-dasharray="6 5" marker-end="url(#arr)"/>
+  <text x="575" y="210" text-anchor="middle" class="svgm">most of the gains come from changing the reward and the observation, not the algorithm</text>
+</svg>
+<figcaption>Figure 6. The pipeline. Steps 3 and 4 are where learning happens; step 7 loops back.</figcaption>
+</figure>
+<div class="col">
+<ol>
+<li><b>Environment.</b> Either a mod/API that drives the real game, or a reimplementation.</li>
+<li><b>Baselines first.</b> A random agent and a simple heuristic ("play the highest-scoring hand; discard non-contributing cards"). Without these you cannot tell whether learning is happening.</li>
+<li><b>Simplest subproblem.</b> Fixed deck, no shop, single blind, fixed jokers. Train PPO with masking. Should learn in minutes on a laptop CPU if the env is fast.</li>
+<li><b>Widen the curriculum.</b> Several blinds → Ante 1 with a scripted shop → learned shop → full run.</li>
+<li><b>Diagnostics.</b> Episode return, length, entropy, value loss over training (TensorBoard or Weights &amp; Biases). Entropy collapsing to zero early means the agent got stuck.</li>
+<li><b>Evaluate</b> on fixed seeds vs baselines, many episodes.</li>
+<li><b>Iterate on reward and observation.</b> This is where almost all the gains come from.</li>
+</ol>
+</div>
+</section>
+
+<section id="s9" class="col">
+<h2>9. Libraries you will actually touch</h2>
+<div class="tablewrap">
+<table>
+<thead><tr><th>Library</th><th>What it is</th><th>Why it matters here</th></tr></thead>
+<tbody>
+<tr><td class="term"><a href="https://gymnasium.farama.org">Gymnasium</a></td><td>The environment API</td><td>You implement it once.</td></tr>
+<tr><td class="term"><a href="https://stable-baselines3.readthedocs.io">Stable-Baselines3</a> + <a href="https://sb3-contrib.readthedocs.io">sb3-contrib</a></td><td>Batteries-included PPO/DQN in PyTorch; sb3-contrib has <code>MaskablePPO</code></td><td>Fastest route to a working agent.</td></tr>
+<tr><td class="term"><a href="https://docs.cleanrl.dev">CleanRL</a></td><td>Single-file reference implementations</td><td>Best for understanding what PPO does; ~300 readable lines.</td></tr>
+<tr><td class="term"><a href="https://docs.ray.io/en/latest/rllib/">RLlib (Ray)</a></td><td>Distributed RL</td><td>Only if you scale to many parallel game instances.</td></tr>
+<tr><td class="term"><a href="https://pytorch.org">PyTorch</a></td><td>Neural networks</td><td>Everything above is built on it.</td></tr>
+<tr><td class="term"><a href="https://www.tensorflow.org/tensorboard">TensorBoard</a> / <a href="https://wandb.ai">Weights &amp; Biases</a></td><td>Experiment tracking</td><td>Non-optional once you tune rewards.</td></tr>
+</tbody>
+</table>
+</div>
+</section>
+
+<section id="s10" class="col">
+<h2>10. Glossary</h2>
+<dl class="gloss">
+<dt>Action masking</dt><dd>Zeroing out illegal actions before sampling.</dd>
+<dt>Advantage</dt><dd>How much better an action was than the state's average: <code>Q(s,a) − V(s)</code>.</dd>
+<dt>Behaviour cloning</dt><dd>Supervised learning of a policy from demonstrations.</dd>
+<dt>Curriculum</dt><dd>Training on easier tasks first.</dd>
+<dt>Entropy</dt><dd>Spread of the policy's action distribution; a measure of exploration.</dd>
+<dt>Episode</dt><dd>One run of the game.</dd>
+<dt>GAE</dt><dd>Generalised Advantage Estimation; a variance-reduction trick in PPO.</dd>
+<dt>Model-free</dt><dd>Does not learn or use a model of the dynamics (DQN, PPO).</dd>
+<dt>Model-based</dt><dd>Plans with a model (MCTS, MuZero).</dd>
+<dt>Off-policy / on-policy</dt><dd>Whether you can learn from old data (DQN) or only fresh data (PPO).</dd>
+<dt>Replay buffer</dt><dd>Stored past transitions for off-policy learning.</dd>
+<dt>Reward shaping</dt><dd>Adding intermediate rewards to make a sparse task learnable.</dd>
+<dt>Rollout</dt><dd>Collecting a batch of experience by running the current policy.</dd>
+<dt>Self-play</dt><dd>Training against copies of yourself; not applicable to single-player Balatro.</dd>
+<dt>Vectorised env</dt><dd>Running N environment copies in parallel to collect experience faster.</dd>
+</dl>
+</section>
+
+<section id="s11" class="col">
+<h2>11. Free resources, in the order to read them</h2>
+<ol class="reading">
+<li><a href="https://spinningup.openai.com/en/latest/spinningup/rl_intro.html">OpenAI Spinning Up — Key Concepts</a> and <a href="https://spinningup.openai.com/en/latest/spinningup/rl_intro2.html">Kinds of RL Algorithms</a>. Two hours. The best introduction in existence.</li>
+<li><a href="http://incompleteideas.net/book/the-book-2nd.html">Sutton &amp; Barto, <i>Reinforcement Learning: An Introduction</i></a> (free PDF). Chapters 1, 3, 6, 13. The textbook.</li>
+<li><a href="https://www.davidsilver.uk/teaching/">David Silver's UCL RL lectures</a>. Lectures 1–4 and 7.</li>
+<li><a href="https://docs.cleanrl.dev/rl-algorithms/ppo/">CleanRL PPO</a>, read alongside <a href="https://iclr-blog-track.github.io/2022/03/25/ppo-implementation-details/">The 37 Implementation Details of PPO</a>.</li>
+<li><a href="https://gymnasium.farama.org/introduction/basic_usage/">Gymnasium — Basic usage</a> and <a href="https://gymnasium.farama.org/introduction/create_custom_env/">Make your own custom environment</a>.</li>
+<li><a href="https://stable-baselines3.readthedocs.io/en/master/guide/quickstart.html">Stable-Baselines3 quickstart</a>, then <a href="https://sb3-contrib.readthedocs.io/en/master/modules/ppo_mask.html">sb3-contrib MaskablePPO</a>.</li>
+<li><a href="https://huggingface.co/learn/deep-rl-course">Hugging Face Deep RL Course</a>. Gentler, hands-on, free.</li>
+</ol>
+</section>
+
+<section id="s12">
+<div class="col">
+<h2>12. Where each idea shows up in the Balatro work</h2>
+<p>Every concept above has a concrete instance in a public Balatro project or paper. Use this table as a map into the survey and project notes.</p>
+</div>
+<div class="tablewrap">
+<table>
+<thead><tr><th>Concept (section)</th><th>Balatro projects and papers</th></tr></thead>
+<tbody>
+<tr><td class="term">Gymnasium env, observation encoding (§7)</td><td><a href="https://github.com/TylerFlar/jackdaw-balatro">jackdaw-balatro</a> (235-d global + entity arrays); <a href="https://github.com/taggarttufte/balatro-rl">taggarttufte V7</a> (434-d flat); <a href="https://github.com/jarmstrong158/Balatron">Balatron</a> (842-d)</td></tr>
+<tr><td class="term">Action masking, flat Discrete (§6.1)</td><td><a href="https://github.com/TylerFlar/jackdaw-balatro">jackdaw</a> Discrete(500); <a href="https://github.com/stratosfearwashere-create/balatro_rl">stratosfearwashere</a> 476 actions; <a href="https://github.com/VinayakMaharaj/balatro_research">Maharaj &amp; Hosein</a> MaskablePPO</td></tr>
+<tr><td class="term">Hierarchical / factored actions (§6.1)</td><td><a href="https://github.com/taggarttufte/balatro-rl">taggarttufte V7</a>: intent head + 8 per-card scores → softmax over 218 subsets</td></tr>
+<tr><td class="term">Autoregressive / pointer actions (§6.1)</td><td><a href="https://github.com/PrimalMentat15/Gambit">Gambit</a>, <a href="https://github.com/StevenLi-phoenix/laya-balatro">laya-balatro</a> (raw clicks), <a href="https://github.com/Daz029/balatro-strategy">Daz029</a></td></tr>
+<tr><td class="term">PPO (§4.2)</td><td>Nearly everyone: <a href="https://github.com/TylerFlar/jackdaw-balatro">jackdaw train_ppo.py</a>, <a href="http://riull.ull.es/xmlui/handle/915/42694">ULL thesis</a> (SB3), <a href="https://github.com/PrimalMentat15/Gambit">Gambit</a> (CleanRL), <a href="https://github.com/Michael-OvO/balatro-rl">Michael-OvO</a> (JAX)</td></tr>
+<tr><td class="term">DQN (§4.1)</td><td><a href="https://github.com/veer-mehta/joqer-engine">joqer-engine</a> (Double DQN, 6 macro-actions), <a href="https://github.com/BenjaminHinchliff/csc470-balatrobot">csc470-balatrobot</a></td></tr>
+<tr><td class="term">MCTS / Gumbel search + value heads (§4.3)</td><td><a href="https://github.com/Khetnen/balatro-zero">balatro-zero</a> (16–32 sims, P(win) + furthest-ante heads); <a href="https://github.com/taggarttufte/balatro-1v1">balatro-1v1</a> expectimax; <a href="https://github.com/DrLatBC/JackPotts">JackPotts</a> Monte-Carlo rollouts</td></tr>
+<tr><td class="term">Determinization, partial observability (§6.3)</td><td><a href="https://github.com/taggarttufte/balatro-1v1">balatro-1v1</a> clairvoyance result: 63% → 33% ante-1 clears once search cannot see future draws</td></tr>
+<tr><td class="term">Behaviour cloning, DAgger (§4.4)</td><td><a href="https://github.com/ROrmand/Balatro-AI-Project">ROrmand</a>, <a href="https://github.com/stratosfearwashere-create/balatro_rl">stratosfearwashere</a>, <a href="https://github.com/StevenLi-phoenix/laya-balatro">laya</a>; dataset <a href="https://huggingface.co/datasets/makemake/5k-balatro-games">makemake/5k-balatro-games</a></td></tr>
+<tr><td class="term">Demonstration curriculum (§6.2)</td><td><a href="https://github.com/Khetnen/balatro-zero">balatro-zero</a> LLM-won corpus; <a href="https://arxiv.org/abs/2605.24539">DemoEvolve</a> human traces</td></tr>
+<tr><td class="term">Reward shaping and its hazards (§5)</td><td><a href="https://github.com/taggarttufte/balatro-rl">taggarttufte V7</a> (non-potential shaping → joker lock-in); <a href="https://github.com/stratosfearwashere-create/balatro_rl">stratosfearwashere</a> (progress reward, potential shaping off by default); Maharaj's PPO hoarding cash</td></tr>
+<tr><td class="term">Curriculum by ante / stake (§6.2)</td><td><a href="https://github.com/ROrmand/Balatro-AI-Project">ROrmand</a> ante ladder; <a href="https://github.com/PrimalMentat15/Gambit">Gambit</a> ante ladder + snapshot starts</td></tr>
+<tr><td class="term">Environment speed (§6.5)</td><td><a href="http://riull.ull.es/xmlui/handle/915/42694">ULL thesis</a> 2–15 s/step on the real game; <a href="https://github.com/taggarttufte/balatro-rl">taggarttufte</a> 14–39 steps/s live vs ~1,500 in sim</td></tr>
+<tr><td class="term">Evaluation hygiene (§6.6)</td><td><a href="https://github.com/idIing/jackhammer">jackhammer</a> paired seeds; <a href="https://github.com/taggarttufte/balatro-1v1">balatro-1v1</a> 126-seed gate; <a href="https://balatrobench.com">BalatroBench</a> fixed seeds</td></tr>
+<tr><td class="term">LLM agents (§4.5)</td><td><a href="https://github.com/Attol8/balatro-ai">Attol8/balatro-ai</a>, <a href="https://github.com/coder/balatrollm">balatrollm</a>, <a href="https://github.com/Michael-Andrzejewski/balatro-bench">balatro-bench</a></td></tr>
+<tr><td class="term">Exact oracle as baseline / teacher</td><td><a href="https://theses.liacs.nl/3581">Wisker thesis</a> discard calculator; <a href="https://github.com/EFHIII/balatro-calculator">EFHIII/balatro-calculator</a></td></tr>
+<tr><td class="term">The game bridge itself</td><td><a href="https://github.com/coder/balatrobot">coder/balatrobot</a> (JSON-RPC over HTTP) on <a href="https://github.com/ethangreen-dev/lovely-injector">Lovely</a> + <a href="https://github.com/Steamodded/smods">Steamodded</a></td></tr>
+</tbody>
+</table>
+</div>
+<div class="col">
+<h3>Problem levels used throughout the research pack</h3>
+<p>Every project and paper in the survey is tagged with which of these it tackles. The roadmap walks up them in order.</p>
+<div class="levels">
+  <div class="level"><div class="n">1</div><div><b>Hand play only.</b><p>Fixed jokers and deck, no shop. Choose play/discard subsets to beat one blind. Action masking + PPO or DQN, or MCTS.</p></div></div>
+  <div class="level"><div class="n">2</div><div><b>A full ante or several blinds.</b><p>Adds blind selection and boss blinds; shop is scripted or absent.</p></div></div>
+  <div class="level"><div class="n">3</div><div><b>Full run including shop.</b><p>The real game. Nobody has convincingly solved this with pure RL as of this survey; LLM agents and heuristic bots are the current comparison points.</p></div></div>
+</div>
+<div class="band gold"><b>Where to go next.</b> The research survey, the GitHub project notes, the platform guide and the roadmap are Markdown files in the <code>balatro_rl</code> project folder, indexed by its README.</div>
+</div>
+</section>
+
+<p class="foot">Balatro RL Primer · written for a personal project · figures are illustrative, not measurements.</p>
+</div>
+
+<script>
+(function () {
+  // Discount-factor explorer
+  var g = document.getElementById('gamma'), out = document.getElementById('gammaOut');
+  var hz = document.getElementById('horizon'), w50 = document.getElementById('w50'), w200 = document.getElementById('w200');
+  var path = document.getElementById('gammaPath');
+  function drawGamma() {
+    var gamma = parseFloat(g.value);
+    out.value = gamma.toFixed(3);
+    hz.textContent = Math.round(1 / (1 - gamma)).toLocaleString();
+    w50.textContent = Math.pow(gamma, 50).toFixed(2);
+    w200.textContent = Math.pow(gamma, 200).toFixed(2);
+    var d = '';
+    for (var k = 0; k <= 400; k += 2) {
+      var x = 60 + k * 2, y = 190 - Math.pow(gamma, k) * 170;
+      d += (k === 0 ? 'M' : 'L') + x.toFixed(1) + ' ' + y.toFixed(1) + ' ';
+    }
+    path.setAttribute('d', d);
+  }
+  g.addEventListener('input', drawGamma); drawGamma();
+
+  // Subset calculator
+  function C(n, k) { if (k < 0 || k > n) return 0; var r = 1; for (var i = 1; i <= k; i++) r = r * (n - k + i) / i; return Math.round(r); }
+  var hs = document.getElementById('hs'), hsOut = document.getElementById('hsOut');
+  var nsub = document.getElementById('nsub'), nact = document.getElementById('nact'), nall = document.getElementById('nall');
+  var svg = document.getElementById('subSvg');
+  function drawSubsets() {
+    var n = parseInt(hs.value, 10); hsOut.value = n;
+    var counts = [], total = 0;
+    for (var k = 1; k <= 5; k++) { counts.push(C(n, k)); total += C(n, k); }
+    nsub.textContent = total.toLocaleString(); nact.textContent = (2 * total).toLocaleString(); nall.textContent = (Math.pow(2, n) - 1).toLocaleString();
+    var max = Math.max.apply(null, counts), W = 900, bw = 120, gap = 40, left = 90, base = 180;
+    var s = '<line x1="60" y1="' + base + '" x2="860" y2="' + base + '" stroke="var(--line)"/>';
+    for (var i = 0; i < 5; i++) {
+      var h = max ? counts[i] / max * 140 : 0, x = left + i * (bw + gap);
+      s += '<rect x="' + x + '" y="' + (base - h) + '" width="' + bw + '" height="' + h + '" rx="4" fill="var(--felt)"/>';
+      s += '<text x="' + (x + bw / 2) + '" y="' + (base - h - 8) + '" text-anchor="middle" class="svgd">' + counts[i].toLocaleString() + '</text>';
+      s += '<text x="' + (x + bw / 2) + '" y="' + (base + 22) + '" text-anchor="middle" class="svgm">choose ' + (i + 1) + '</text>';
+    }
+    svg.innerHTML = s;
+  }
+  hs.addEventListener('input', drawSubsets); drawSubsets();
+})();
+</script>
