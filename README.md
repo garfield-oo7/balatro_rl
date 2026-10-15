@@ -15,6 +15,8 @@ plus a from-zero RL primer. Start with this file, then read in order.
 
 Published copies (private to you unless shared): primer site https://claude.ai/artifact/AeNegG3AcgUxvGq4E2E5iA · project map https://claude.ai/artifact/Srch9S8XhU41Qm9qrNv2CE
 
+GitHub (private): https://github.com/garfield-oo7/balatro_rl
+
 ## Python environment
 
 A Python 3.13 virtual environment lives at `.balatro/` (created with uv; stack pinned in
