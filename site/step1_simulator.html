@@ -1,0 +1,351 @@
+<title>First Step: The Simulator</title>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: explainer with a reading column and full-width diagram bands; same tokens as the
+   primer and the project map so the three pages read as one set. */
+:root {
+  --bg: #f4f0e6; --fg: #1c221e; --muted: #5f6a63; --panel: #fffdf8; --line: #d8d1c0;
+  --felt: #1e6b45; --felt-soft: #e2efe6; --chip: #bf3a3a; --chip-soft: #f6e3e1;
+  --gold: #a97b1f; --gold-soft: #f3ead0; --ink-code: #22302a;
+  --font-display: "Chakra Petch", "Avenir Next Condensed", "Helvetica Neue", Arial, sans-serif;
+  --font-body: "IBM Plex Sans", "Helvetica Neue", Arial, sans-serif;
+  --font-mono: "IBM Plex Mono", "SFMono-Regular", Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0f1a14; --fg: #e9e6dc; --muted: #9ba79f; --panel: #16251d; --line: #2a3d32;
+    --felt: #45b67f; --felt-soft: #173427; --chip: #e2645c; --chip-soft: #3a1f1f;
+    --gold: #d9ab45; --gold-soft: #332a14; --ink-code: #0b120e; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0f1a14; --fg: #e9e6dc; --muted: #9ba79f; --panel: #16251d; --line: #2a3d32;
+  --felt: #45b67f; --felt-soft: #173427; --chip: #e2645c; --chip-soft: #3a1f1f;
+  --gold: #d9ab45; --gold-soft: #332a14; --ink-code: #0b120e; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--fg); font-family: var(--font-body); font-size: 16.5px; line-height: 1.58; margin: 0; }
+.wrap { max-width: 1000px; margin: 0 auto; padding-block: 0 80px; padding-inline: 20px; }
+.col { max-width: 70ch; }
+h1, h2, h3, h4 { font-family: var(--font-display); line-height: 1.15; text-wrap: balance; margin: 0; }
+h1 { font-size: clamp(2rem, 5.5vw, 3.2rem); font-weight: 700; }
+h2 { font-size: clamp(1.4rem, 3.2vw, 1.85rem); font-weight: 700; margin-top: 2.8rem; padding-top: 1rem; border-top: 2px solid var(--felt); }
+h3 { font-size: 1.1rem; font-weight: 600; margin-top: 1.4rem; }
+p { margin: 0.7rem 0; }
+a { color: var(--felt); text-decoration-thickness: 1px; text-underline-offset: 3px; }
+code { font-family: var(--font-mono); font-size: 0.88em; background: var(--felt-soft); padding: 1px 5px; border-radius: 4px; }
+pre { background: var(--ink-code); color: #e7f0ea; font-family: var(--font-mono); font-size: 0.83rem; line-height: 1.55; padding: 16px 18px; border-radius: 10px; overflow-x: auto; margin: 1rem 0; }
+pre code { background: none; padding: 0; color: inherit; font-size: inherit; }
+.k { color: #8fd9b0; } .c { color: #9aa79f; font-style: italic; } .s { color: #f0c977; }
+.eyebrow { font-family: var(--font-display); font-size: 0.76rem; letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
+header.hero { padding-block: 48px 10px; display: grid; gap: 12px; }
+.lede { font-size: 1.1rem; max-width: 64ch; }
+.crumbs { font-size: 0.9rem; color: var(--muted); }
+figure { margin: 1.2rem 0; } figure svg { width: 100%; height: auto; display: block; }
+figcaption { font-size: 0.88rem; color: var(--muted); margin-top: 6px; }
+.svgt { font-family: var(--font-body); font-size: 13px; fill: var(--fg); }
+.svgm { font-family: var(--font-mono); font-size: 11.5px; fill: var(--muted); }
+.svgd { font-family: var(--font-display); font-weight: 600; font-size: 14px; fill: var(--fg); }
+.tablewrap { overflow-x: auto; margin: 1rem 0; }
+table { border-collapse: collapse; width: 100%; font-size: 0.92rem; }
+th, td { text-align: left; vertical-align: top; padding: 8px 10px; border-bottom: 1px solid var(--line); }
+th { font-family: var(--font-display); font-weight: 600; font-size: 0.82rem; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); }
+td.term { font-weight: 600; white-space: nowrap; }
+td.num { font-family: var(--font-mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); margin: 1rem 0; }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; min-width: 0; }
+.card h4 { margin: 0 0 4px; font-size: 1rem; }
+.card p { font-size: 0.9rem; margin: 4px 0; }
+.card .tag { display: inline-block; font-family: var(--font-display); font-size: 0.7rem; letter-spacing: 0.1em; text-transform: uppercase; padding: 2px 8px; border-radius: 999px; background: var(--felt-soft); color: var(--felt); margin-bottom: 6px; }
+.band { background: var(--felt-soft); border-radius: 12px; padding: 18px 20px; margin: 1.2rem 0; }
+.band.gold { background: var(--gold-soft); }
+.band.warn { background: var(--chip-soft); border-left: 4px solid var(--chip); border-radius: 6px; }
+.widget { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 18px 20px; margin: 1.4rem 0; }
+.widget label { display: flex; gap: 12px; align-items: center; font-size: 0.95rem; flex-wrap: wrap; }
+.widget select { font: inherit; padding: 4px 8px; border-radius: 6px; border: 1px solid var(--line); background: var(--panel); color: var(--fg); }
+.widget output { font-family: var(--font-mono); font-weight: 500; }
+.slots { display: grid; grid-template-columns: repeat(auto-fill, minmax(26px, 1fr)); gap: 3px; margin-top: 12px; }
+.slot { aspect-ratio: 1; border-radius: 3px; background: var(--line); }
+.slot.play { background: var(--felt); } .slot.discard { background: var(--gold); } .slot.other { background: var(--chip); } .slot.sub { background: var(--felt); opacity: 0.35; }
+.slotlegend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 0.85rem; color: var(--muted); margin-top: 10px; }
+.slotlegend span { display: inline-flex; align-items: center; gap: 6px; }
+.slotlegend i { width: 12px; height: 12px; border-radius: 3px; display: inline-block; background: var(--line); }
+.slotlegend i.play { background: var(--felt); } .slotlegend i.discard { background: var(--gold); } .slotlegend i.other { background: var(--chip); } .slotlegend i.sub { background: var(--felt); opacity: 0.35; }
+.steps { display: grid; gap: 10px; margin: 1rem 0; }
+.step { display: grid; grid-template-columns: 56px 1fr; gap: 14px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; min-width: 0; }
+.step .n { font-family: var(--font-display); font-size: 1.7rem; font-weight: 700; color: var(--felt); line-height: 1; }
+.step h4 { margin: 0 0 4px; font-size: 1rem; }
+.step p { font-size: 0.92rem; margin: 4px 0; }
+.step .why { color: var(--muted); font-size: 0.86rem; }
+.foot { margin-top: 44px; font-size: 0.86rem; color: var(--muted); border-top: 1px solid var(--line); padding-top: 12px; }
+@media (max-width: 560px) { .step { grid-template-columns: 1fr; } }
+</style>
+
+<div class="wrap">
+<header class="hero">
+  <div class="eyebrow">Balatro RL · First step</div>
+  <h1>The simulator, and the first experiment we run on it</h1>
+  <p class="lede">Before any learning happens we need a copy of Balatro that Python can drive thousands of times a second. That copy is <b>jackdaw</b>. This page explains what it gives us, in the same terms as the primer, and exactly what the first experiment looks like.</p>
+  <p class="crumbs">Companion pages: <a href="https://claude.ai/artifact/AeNegG3AcgUxvGq4E2E5iA">RL primer</a> · <a href="https://claude.ai/artifact/Srch9S8XhU41Qm9qrNv2CE">project map</a> · jackdaw's own <a href="https://tylerflar.com/jackdaw-balatro/rl-guide">RL guide</a> and <a href="https://tylerflar.com/jackdaw-balatro/validation">validation docs</a></p>
+</header>
+
+<section id="why" class="col">
+<h2>1. Why a simulator at all</h2>
+<p>The real game answers a bot about ten times a second at best, crashes under long sessions, and cannot be copied. PPO needs millions of decisions. Every serious public project hit this wall and moved to a reimplementation; the ones that kept training on the live game got ~0.5% win rates after months (Balatron) or gave up (the ULL thesis: 28,000 steps in 17 hours).</p>
+<p>A reimplementation has its own danger: if its rules drift from the game, the agent learns the wrong game. taggarttufte's 2.35% result was retracted for exactly that reason. jackdaw's answer is to reproduce the game's random-number generator <b>bit for bit</b> and to ship ~250 scenarios that replay the same actions on the simulator and on the real game and diff the result.</p>
+<div class="band gold"><b>On this Mac:</b> jackdaw's Gymnasium env ran a random agent at <b>~3,600 steps per second</b> (<code>scripts/sim_smoke.py</code>). The real game via balatrobot would be roughly 100–300× slower.</div>
+</section>
+
+<section id="layers">
+<div class="col">
+<h2>2. Two layers: the rich interface and the flat one</h2>
+<p>jackdaw exposes the same engine two ways. The rich one (<code>BalatroEnvironment</code>) is closest to the game; the flat one (<code>BalatroGymnasiumEnv</code>) is what Stable-Baselines3 can consume. We used the flat one for the smoke test; we will probably write our own flattening for Level 1.</p>
+</div>
+<figure>
+<svg viewBox="0 0 960 400" role="img" aria-label="jackdaw's engine, factored environment and Gymnasium wrapper">
+  <defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="var(--felt)"/></marker></defs>
+  <rect x="30" y="140" width="250" height="120" rx="14" fill="var(--panel)" stroke="var(--line)"/>
+  <text x="155" y="168" text-anchor="middle" class="svgd" style="font-size:16px">Engine</text>
+  <text x="155" y="192" text-anchor="middle" class="svgm">jackdaw.engine · 30 modules</text>
+  <text x="155" y="210" text-anchor="middle" class="svgm">14-phase scoring · 150 jokers</text>
+  <text x="155" y="228" text-anchor="middle" class="svgm">bit-exact LuaJIT PRNG</text>
+  <text x="155" y="246" text-anchor="middle" class="svgm">one Python dict = the whole run</text>
+  <path d="M280 200 H340" stroke="var(--felt)" stroke-width="2.5" marker-end="url(#ar)"/>
+  <text x="310" y="190" text-anchor="middle" class="svgm">DirectAdapter</text>
+  <rect x="345" y="110" width="280" height="180" rx="14" fill="var(--felt-soft)" stroke="var(--felt)" stroke-width="2"/>
+  <text x="485" y="138" text-anchor="middle" class="svgd" style="font-size:16px">BalatroEnvironment</text>
+  <text x="485" y="160" text-anchor="middle" class="svgm">"factored" · reset() / step(action)</text>
+  <text x="485" y="186" text-anchor="middle" class="svgt">obs = 235 global numbers + entity tables</text>
+  <text x="485" y="206" text-anchor="middle" class="svgt">mask = 21 action types × cards × entities</text>
+  <text x="485" y="226" text-anchor="middle" class="svgt">action = (type, card tuple, entity index)</text>
+  <text x="485" y="250" text-anchor="middle" class="svgm">no reward: you compute it from raw_state</text>
+  <text x="485" y="272" text-anchor="middle" class="svgm">for custom agents, transformers, search</text>
+  <path d="M625 200 H685" stroke="var(--felt)" stroke-width="2.5" marker-end="url(#ar)"/>
+  <text x="655" y="190" text-anchor="middle" class="svgm">flatten</text>
+  <rect x="690" y="110" width="240" height="180" rx="14" fill="var(--panel)" stroke="var(--felt)" stroke-width="2"/>
+  <text x="810" y="138" text-anchor="middle" class="svgd" style="font-size:16px">BalatroGymnasiumEnv</text>
+  <text x="810" y="160" text-anchor="middle" class="svgm">gymnasium.Env · SB3-ready</text>
+  <text x="810" y="186" text-anchor="middle" class="svgt">obs = Dict, zero-padded to fixed shapes</text>
+  <text x="810" y="206" text-anchor="middle" class="svgt">action = Discrete(500) + action_masks()</text>
+  <text x="810" y="226" text-anchor="middle" class="svgt">reward = ±1 sparse, or shaped table</text>
+  <text x="810" y="250" text-anchor="middle" class="svgm">what scripts/sim_smoke.py used</text>
+  <text x="810" y="272" text-anchor="middle" class="svgm">what MaskablePPO consumes</text>
+  <rect x="30" y="300" width="250" height="70" rx="14" fill="var(--gold-soft)" stroke="var(--gold)"/>
+  <text x="155" y="326" text-anchor="middle" class="svgd">Real game (balatrobot)</text>
+  <text x="155" y="348" text-anchor="middle" class="svgm">LiveBackend → BridgeAdapter</text>
+  <path d="M280 335 Q320 335 345 290" fill="none" stroke="var(--gold)" stroke-width="2" stroke-dasharray="5 4" marker-end="url(#ar)"/>
+  <text x="330" y="345" text-anchor="start" class="svgm">same obs, masks and actions; swap in for evaluation</text>
+  <text x="480" y="50" text-anchor="middle" class="svgt" style="font-size:15px">Everything to the right of the engine is interface. The engine is the game.</text>
+</svg>
+<figcaption>Figure 1. The three pieces and how we reach them. The gold path is how the same agent is later evaluated on the real game without changing a line.</figcaption>
+</figure>
+</section>
+
+<section id="obs">
+<div class="col">
+<h2>3. What the agent sees</h2>
+<p>Primer §1 called this the <b>observation</b>. In jackdaw it is one fixed vector plus five variable-length tables, one row per card, joker, consumable, shop item or pack card.</p>
+</div>
+<figure>
+<svg viewBox="0 0 960 330" role="img" aria-label="Observation layout: global vector and entity tables">
+  <rect x="30" y="40" width="900" height="54" rx="8" fill="var(--felt-soft)" stroke="var(--felt)"/>
+  <text x="48" y="62" class="svgd">global_context · 235 numbers</text>
+  <text x="48" y="82" class="svgm">phase (6 one-hot) · ante, round, money · hands &amp; discards left · level/chips/mult × 12 poker hands · blind type, target, boss · deck counts by rank &amp; suit · 32 vouchers · best-hand flags</text>
+  <g>
+    <rect x="30" y="120" width="170" height="180" rx="8" fill="var(--panel)" stroke="var(--line)"/>
+    <text x="115" y="144" text-anchor="middle" class="svgd">hand_card</text>
+    <text x="115" y="162" text-anchor="middle" class="svgm">up to 8 rows × 15</text>
+    <g fill="var(--felt)" opacity="0.85"><rect x="50" y="176" width="130" height="10" rx="2"/><rect x="50" y="190" width="130" height="10" rx="2"/><rect x="50" y="204" width="130" height="10" rx="2"/><rect x="50" y="218" width="130" height="10" rx="2"/><rect x="50" y="232" width="130" height="10" rx="2"/><rect x="50" y="246" width="130" height="10" rx="2"/><rect x="50" y="260" width="130" height="10" rx="2"/><rect x="50" y="274" width="130" height="10" rx="2"/></g>
+    <text x="115" y="316" text-anchor="middle" class="svgm">rank, suit, enhancement, edition, seal, chips…</text>
+  </g>
+  <g>
+    <rect x="215" y="120" width="170" height="180" rx="8" fill="var(--panel)" stroke="var(--line)"/>
+    <text x="300" y="144" text-anchor="middle" class="svgd">joker</text>
+    <text x="300" y="162" text-anchor="middle" class="svgm">up to 5 rows × 15</text>
+    <g fill="var(--gold)" opacity="0.85"><rect x="235" y="176" width="130" height="10" rx="2"/><rect x="235" y="190" width="130" height="10" rx="2"/><rect x="235" y="204" width="130" height="10" rx="2"/></g>
+    <g fill="var(--line)"><rect x="235" y="218" width="130" height="10" rx="2"/><rect x="235" y="232" width="130" height="10" rx="2"/></g>
+    <text x="300" y="316" text-anchor="middle" class="svgm">id, edition, cost, sell value, rarity, position…</text>
+  </g>
+  <g>
+    <rect x="400" y="120" width="170" height="180" rx="8" fill="var(--panel)" stroke="var(--line)"/>
+    <text x="485" y="144" text-anchor="middle" class="svgd">consumable</text>
+    <text x="485" y="162" text-anchor="middle" class="svgm">up to 2 rows × 7</text>
+    <g fill="var(--felt)" opacity="0.6"><rect x="420" y="176" width="130" height="10" rx="2"/></g>
+    <g fill="var(--line)"><rect x="420" y="190" width="130" height="10" rx="2"/></g>
+    <text x="485" y="316" text-anchor="middle" class="svgm">id, set, cost, sell value, can-use</text>
+  </g>
+  <g>
+    <rect x="585" y="120" width="170" height="180" rx="8" fill="var(--panel)" stroke="var(--line)"/>
+    <text x="670" y="144" text-anchor="middle" class="svgd">shop_item</text>
+    <text x="670" y="162" text-anchor="middle" class="svgm">up to 10 rows × 9</text>
+    <g fill="var(--chip)" opacity="0.7"><rect x="605" y="176" width="130" height="10" rx="2"/><rect x="605" y="190" width="130" height="10" rx="2"/><rect x="605" y="204" width="130" height="10" rx="2"/><rect x="605" y="218" width="130" height="10" rx="2"/></g>
+    <g fill="var(--line)"><rect x="605" y="232" width="130" height="10" rx="2"/><rect x="605" y="246" width="130" height="10" rx="2"/></g>
+    <text x="670" y="316" text-anchor="middle" class="svgm">id, set, cost, edition, rarity, affordable</text>
+  </g>
+  <g>
+    <rect x="770" y="120" width="160" height="180" rx="8" fill="var(--panel)" stroke="var(--line)"/>
+    <text x="850" y="144" text-anchor="middle" class="svgd">pack_card</text>
+    <text x="850" y="162" text-anchor="middle" class="svgm">up to 5 rows × 15</text>
+    <g fill="var(--line)"><rect x="790" y="176" width="120" height="10" rx="2"/><rect x="790" y="190" width="120" height="10" rx="2"/><rect x="790" y="204" width="120" height="10" rx="2"/></g>
+    <text x="850" y="316" text-anchor="middle" class="svgm">same layout as hand_card</text>
+  </g>
+</svg>
+<figcaption>Figure 2. The observation. Coloured rows are present entities; grey rows are the zero padding the Gymnasium wrapper adds (the rich interface has no padding). A mid-run state: 8 cards, 3 jokers, 1 consumable, 4 shop items, no pack open.</figcaption>
+</figure>
+<div class="col">
+<p>Two things to notice. The deck is represented as <i>counts</i> by rank and suit, not as an ordered list, so the agent knows what is left but not the order, exactly the partial observability from primer §1. And jokers are only an ID plus a few numbers; the network has to learn what "joker 37" does from experience. Richer joker encodings are one of the open design questions.</p>
+</div>
+</section>
+
+<section id="actions">
+<div class="col">
+<h2>4. What the agent can do</h2>
+<p>Primer §6.1 described the <b>factored action</b> idea: choose <i>what</i>, then <i>which cards</i>, then <i>which thing</i>. jackdaw implements exactly that: <code>FactoredAction(action_type, card_target, entity_target)</code> with 21 action types, grouped here by the phase of the game they belong to.</p>
+</div>
+<div class="grid">
+  <div class="card"><span class="tag">Playing a blind</span><h4>0 PlayHand · 1 Discard</h4><p>Take a tuple of 1–5 hand-card indices. The only two actions that need card selection.</p><p>17 SwapHandLeft · 18 SwapHandRight · 19 SortHandRank · 20 SortHandSuit (cosmetic; useful only for jokers that care about position)</p></div>
+  <div class="card"><span class="tag">Blind select</span><h4>2 SelectBlind · 3 SkipBlind</h4><p>Play the next blind, or skip it for its tag.</p></div>
+  <div class="card"><span class="tag">Round end</span><h4>4 CashOut</h4><p>Collect money and move to the shop.</p></div>
+  <div class="card"><span class="tag">Shop</span><h4>5 Reroll · 6 NextRound · 8 BuyCard · 12 RedeemVoucher · 13 OpenBooster</h4><p>Entity-targeted: which shop slot. This is where the long-horizon economy decisions live.</p></div>
+  <div class="card"><span class="tag">Any time</span><h4>9 SellJoker · 10 SellConsumable · 11 UseConsumable · 15/16 SwapJokers</h4><p>UseConsumable takes an entity <i>and</i> up to several hand cards (e.g. Death on two cards).</p></div>
+  <div class="card"><span class="tag">Pack opening</span><h4>7 SkipPack · 14 PickPackCard</h4><p>Choose from an opened booster, or skip.</p></div>
+</div>
+<div class="col">
+<h3>The mask</h3>
+<p>Alongside every observation jackdaw returns a <code>GameActionMask</code>: <code>type_mask</code> (which of the 21 types are legal now), <code>card_mask</code> (which hand cards can be selected), <code>entity_masks</code> (per type, which shop/joker/consumable index is legal), and the min/max number of cards to select. This is action masking from primer §6.1, built in. The agent never has to learn that you cannot buy a joker during a blind; it is simply not an option.</p>
+<h3>How the flat Discrete(500) is built</h3>
+<p>The Gymnasium wrapper enumerates every legal factored action into a list each step. PlayHand and Discard each get a budget of 200 card combinations; an 8-card hand has 218, so a random 18 are dropped <i>each step</i>. Pick a phase to see how the 500 slots fill up.</p>
+</div>
+<div class="widget" id="slotw">
+  <label for="phase">Game phase <select id="phase">
+    <option value="play8">Playing a blind, 8 cards in hand</option>
+    <option value="play5">Playing a blind, 5 cards in hand (late in a blind)</option>
+    <option value="play10">Playing a blind, 10 cards in hand (Juggler / Painted Deck)</option>
+    <option value="shop">Shop with 2 jokers, 2 packs, 1 voucher, 3 owned jokers</option>
+    <option value="blind">Blind select</option>
+  </select></label>
+  <div class="slots" id="slots"></div>
+  <div class="slotlegend"><span><i class="play"></i> PlayHand combos</span><span><i class="sub"></i> dropped by subsampling</span><span><i class="discard"></i> Discard combos</span><span><i class="other"></i> other legal actions</span><span><i></i> padding (masked out)</span></div>
+  <p style="font-size:0.88rem;color:var(--muted);margin:10px 0 0" id="slotnote"></p>
+</div>
+<div class="col">
+<div class="band warn"><b>Why this matters for Level 1.</b> With subsampling, the best play can be invisible on a given step, and the <i>meaning</i> of slot 137 changes every step (it is "the 137th legal action right now"), which makes the policy's job harder. For the hand-play experiment we will write our own flattening: 218 play + 218 discard fixed slots, so each slot always means the same subset. That is the first concrete piece of code in Phase 1.</div>
+</div>
+</section>
+
+<section id="reward">
+<div class="col">
+<h2>5. The reward, which jackdaw leaves to us</h2>
+<p>The rich interface returns <b>no reward</b>. It hands you <code>raw_state</code> and <code>prev_raw_state</code> and expects you to decide what to reinforce. The Gymnasium wrapper offers two defaults.</p>
+</div>
+<div class="tablewrap">
+<table>
+<thead><tr><th>Setting</th><th>Signal</th><th>Primer §5 reading</th></tr></thead>
+<tbody>
+<tr><td class="term"><code>reward_shaping=False</code></td><td>+1 if the run is won, −1 if lost. Nothing in between.</td><td>Sparse. Correct objective; random agents never see the +1, so nothing to learn from on the full game.</td></tr>
+<tr><td class="term"><code>reward_shaping=True</code></td><td>−0.001 per step (−0.002 in shop) · +0.15 × ante/8 per blind beaten · +0.10 × ante/8 per boss · +0.01 × hands left on clear · +0.02 × score progress · +0.5 win · −0.2 loss</td><td>Shaped, progress-based, scaled so late antes are worth more. Not potential-based, so it can in principle be gamed (e.g. hurrying through blinds for the hands-left bonus).</td></tr>
+</tbody>
+</table>
+</div>
+<div class="col">
+<p>For Level 1 (one blind) the plan is simpler than either: +1 for clearing the blind, −1 for failing, a small per-hand penalty. At that scale the sparse signal is reachable (a random agent clears Small Blind of Ante 1 occasionally) and there is little to hack.</p>
+</div>
+</section>
+
+<section id="validation">
+<div class="col">
+<h2>6. How we know the simulator is right</h2>
+<p><code>jackdaw validate</code> starts the same seeded run on the simulator and on the real game (through balatrobot), injects the same cards with the debug <code>add</code>/<code>set</code> commands, performs the same actions on both, and diffs phase, money, ante, chips, hands and discards left, hand cards, deck size, jokers and consumables.</p>
+</div>
+<figure>
+<svg viewBox="0 0 960 230" role="img" aria-label="Lockstep validation of simulator against real game">
+  <rect x="30" y="40" width="260" height="60" rx="10" fill="var(--felt-soft)" stroke="var(--felt)"/>
+  <text x="160" y="65" text-anchor="middle" class="svgd">Simulator (jackdaw)</text>
+  <text x="160" y="86" text-anchor="middle" class="svgm">seed AAAAA · Red Deck · stake 1</text>
+  <rect x="30" y="140" width="260" height="60" rx="10" fill="var(--gold-soft)" stroke="var(--gold)"/>
+  <text x="160" y="165" text-anchor="middle" class="svgd">Real game (balatrobot)</text>
+  <text x="160" y="186" text-anchor="middle" class="svgm">same seed, deck, stake</text>
+  <g font-family="IBM Plex Mono, monospace" font-size="11.5" fill="var(--muted)">
+    <text x="330" y="124" text-anchor="middle">select blind</text>
+    <text x="450" y="124" text-anchor="middle">add j_jolly</text>
+    <text x="570" y="124" text-anchor="middle">play [0,1,2,3,4]</text>
+    <text x="700" y="124" text-anchor="middle">compare_state()</text>
+  </g>
+  <g stroke="var(--felt)" stroke-width="2"><line x1="330" y1="70" x2="330" y2="100"/><line x1="450" y1="70" x2="450" y2="100"/><line x1="570" y1="70" x2="570" y2="100"/></g>
+  <g stroke="var(--gold)" stroke-width="2"><line x1="330" y1="140" x2="330" y2="170"/><line x1="450" y1="140" x2="450" y2="170"/><line x1="570" y1="140" x2="570" y2="170"/></g>
+  <line x1="290" y1="70" x2="640" y2="70" stroke="var(--felt)" stroke-width="2"/>
+  <line x1="290" y1="170" x2="640" y2="170" stroke="var(--gold)" stroke-width="2"/>
+  <rect x="650" y="90" width="100" height="60" rx="10" fill="var(--panel)" stroke="var(--line)"/>
+  <text x="700" y="110" text-anchor="middle" class="svgd">diff</text>
+  <text x="700" y="132" text-anchor="middle" class="svgm">money, chips, hand…</text>
+  <path d="M640 70 Q650 70 655 95" fill="none" stroke="var(--felt)" stroke-width="2"/>
+  <path d="M640 170 Q650 170 655 145" fill="none" stroke="var(--gold)" stroke-width="2"/>
+  <text x="850" y="112" text-anchor="middle" class="svgd" style="fill:var(--felt)">PASS</text>
+  <text x="850" y="134" text-anchor="middle" class="svgm">or a list of mismatches</text>
+  <path d="M750 120 H810" stroke="var(--muted)" stroke-width="1.5" marker-end="url(#ar)"/>
+  <text x="480" y="30" text-anchor="middle" class="svgt" style="font-size:15px">~250 scenarios: 150 jokers · 28 boss blinds · 22 tarots · 18 spectrals · 13 planets · 20 modifiers</text>
+</svg>
+<figcaption>Figure 3. One scenario. Writing a new one is about twenty lines with the helpers (<code>run_joker_with_setup</code>, <code>run_consumable_scenario</code>, …). This needs the real game running, so it waits for the game-bridge step.</figcaption>
+</figure>
+</section>
+
+<section id="first">
+<div class="col">
+<h2>7. The first experiment, concretely</h2>
+<p>This is what "Level 1" means in code. Each step has a reason, and the exit criterion is a number with error bars, not a feeling.</p>
+</div>
+<div class="steps">
+  <div class="step"><div class="n">1</div><div><h4>Freeze the problem</h4><p>Red Deck, White Stake, Ante 1 Small Blind only, no shop, no consumables. Fixed jokers for now: none. Start every episode from the post-blind-select state so the agent only ever sees PlayHand/Discard.</p><p class="why">Why: removes every decision except the one we want to learn first; makes random play clear the blind sometimes, so the sparse reward is reachable.</p></div></div>
+  <div class="step"><div class="n">2</div><div><h4>Build the Level-1 env</h4><p>Thin wrapper over <code>BalatroEnvironment</code>: observation = global vector + hand table; action = fixed Discrete(436) (218 play + 218 discard subsets of the 8 positions), mask from <code>card_mask</code>; reward +1 clear / −1 fail / −0.02 per hand.</p><p class="why">Why: a slot that always means "play positions {1,3,5}" is easier to learn than "the 137th legal action right now".</p></div></div>
+  <div class="step"><div class="n">3</div><div><h4>Three baselines</h4><p><b>Random</b> (legal actions uniformly). <b>Heuristic</b> (play the highest-scoring 5-card hand; discard the cards not in the best partial hand). <b>Oracle</b> (exact discard probabilities, from the Leiden thesis maths). Run each on the same 500 seeds; record clear rate with a 95% interval.</p><p class="why">Why: without these you cannot tell whether learning happened, and the oracle tells you how far from optimal the agent is.</p></div></div>
+  <div class="step"><div class="n">4</div><div><h4>Train MaskablePPO</h4><p>sb3-contrib <code>MaskablePPO("MultiInputPolicy")</code>, 8 vectorised envs, ~2–5 million steps (minutes to an hour at 3,600 steps/s). TensorBoard: episode return, length, entropy, value loss, clear rate.</p><p class="why">Why: the stable default from primer §4.2; masking built in; nothing custom yet.</p></div></div>
+  <div class="step"><div class="n">5</div><div><h4>Evaluate and explain</h4><p>Greedy policy on the 500 held-out seeds. Exit: PPO ≥ heuristic with non-overlapping intervals, and you can explain every curve (why entropy fell when it did, what the value loss spike was).</p><p class="why">Why: the measurement discipline every public project lacked; and the "explain the curves" part is where the RL learning actually happens.</p></div></div>
+  <div class="step"><div class="n">6</div><div><h4>Then widen</h4><p>Add fixed jokers (Jolly, Greedy, Blueprint) to see if the agent reads them; then Big Blind and a boss; then Level 2.</p><p class="why">Why: one new difficulty at a time, so when something stops working you know what broke it.</p></div></div>
+</div>
+<div class="col">
+<h3>What the code will look like</h3>
+<pre><code><span class="k">from</span> jackdaw.env <span class="k">import</span> BalatroEnvironment, DirectAdapter
+
+env = BalatroEnvironment(
+    adapter_factory=DirectAdapter,
+    back_keys=[<span class="s">"b_red"</span>], stakes=[1],
+    seed_prefix=<span class="s">"L1"</span>,
+)
+obs, mask, info = env.reset()
+<span class="c"># info["raw_state"] is the whole run as a dict: hand, deck, jokers, money, blind…</span>
+<span class="c"># Our Level-1 wrapper: drive to SELECTING_HAND, expose Discrete(436), compute reward.</span></code></pre>
+<div class="band"><b>Before any of this:</b> the game-bridge step (Balatro on the Mac, balatrobot answering <code>health</code>) is what lets us run <code>jackdaw validate</code> and, later, replay the trained policy on the real game. It is independent of the Level-1 code, so the two can proceed in parallel.</div>
+</div>
+</section>
+
+<p class="foot">First step · companion to the RL primer and the project map · numbers from this Mac and from jackdaw's docs.</p>
+</div>
+
+<script>
+(function () {
+  function C(n, k) { if (k < 0 || k > n) return 0; var r = 1; for (var i = 1; i <= k; i++) r = r * (n - k + i) / i; return Math.round(r); }
+  function combos(n) { var t = 0; for (var k = 1; k <= 5; k++) t += C(n, k); return t; }
+  var sel = document.getElementById('phase'), box = document.getElementById('slots'), note = document.getElementById('slotnote');
+  var BUDGET = 200, TOTAL = 500;
+  function render() {
+    var v = sel.value, cells = [], text = '';
+    if (v.indexOf('play') === 0) {
+      var n = parseInt(v.slice(4), 10), c = combos(n), kept = Math.min(c, BUDGET), dropped = c - kept;
+      for (var i = 0; i < kept; i++) cells.push('play');
+      for (var j = 0; j < kept; j++) cells.push('discard');
+      var other = 4; for (var o = 0; o < other; o++) cells.push('other'); // sorts + swaps
+      text = n + ' cards → ' + c + ' subsets of 1–5. Kept ' + kept + ' play + ' + kept + ' discard' + (dropped ? ' (' + dropped + ' of each dropped at random this step)' : '') + ' + ' + other + ' sort/swap actions = ' + cells.length + ' legal slots, ' + (TOTAL - cells.length) + ' padding.';
+    } else if (v === 'shop') {
+      var items = ['other','other','other','other','other','other','other','other','other','other','other'];
+      cells = items; text = 'Shop: 2 buys, 2 packs, 1 voucher, reroll, next round, 3 sells, 2 joker swaps ≈ 11 legal slots, 489 padding. The whole economy problem fits in a dozen choices per visit; the hard part is that their payoff arrives antes later.';
+    } else { cells = ['other','other']; text = 'Blind select: play or skip. 2 legal slots, 498 padding.'; }
+    var html = '';
+    for (var s = 0; s < TOTAL; s++) html += '<div class="slot ' + (cells[s] || '') + '"></div>';
+    box.innerHTML = html; note.textContent = text;
+  }
+  sel.addEventListener('change', render); render();
+})();
+</script>

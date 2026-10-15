@@ -12,8 +12,12 @@ plus a from-zero RL primer. Start with this file, then read in order.
 | [05_recommended_roadmap.md](05_recommended_roadmap.md) | End goal, phased plan with exit criteria, timeline, how to contribute | Before starting |
 
 | [site/project_overview.html](site/project_overview.html) | Visual project map: system diagram, phase ladder with status, decisions, folder map, next steps | To see where things stand |
+| [site/step1_simulator.html](site/step1_simulator.html) | The jackdaw simulator explained visually (observations, 21 actions, masks, reward, validation) and the Level-1 experiment step by step | Before writing Phase 1 code |
 
-Published copies (private to you unless shared): primer site https://claude.ai/artifact/AeNegG3AcgUxvGq4E2E5iA · project map https://claude.ai/artifact/Srch9S8XhU41Qm9qrNv2CE
+Published copies (private to you unless shared):
+- RL primer: https://claude.ai/artifact/AeNegG3AcgUxvGq4E2E5iA
+- Project map: https://claude.ai/artifact/Srch9S8XhU41Qm9qrNv2CE
+- First step (simulator): https://claude.ai/artifact/5aUU7ijLe33RNwtnhG39AH
 
 GitHub (private): https://github.com/garfield-oo7/balatro_rl
 
