@@ -28,7 +28,7 @@ def make_env(max_steps: int = 600, mask_idle: bool = True) -> RunWrapper:
 
 def run_panel(policy, n_seeds: int, seed_offset: int, label: str, mask_idle: bool = True) -> dict:
     env = make_env(mask_idle=mask_idle)
-    antes, rounds, wins, lengths = [], [], [], []
+    antes, rounds, wins, lengths, dead_ends = [], [], [], [], 0
     t0 = time.perf_counter()
     for k in range(n_seeds):
         obs, info = env.reset(seed=seed_offset + k)
@@ -39,6 +39,7 @@ def run_panel(policy, n_seeds: int, seed_offset: int, label: str, mask_idle: boo
             obs, _, term, trunc, info = env.step(int(action))
             steps += 1
             done = term or trunc
+        dead_ends += int("run/dead_end" in info)
         antes.append(int(info.get("run/ante", 1)))
         rounds.append(int(info.get("run/blinds_beaten", 0)))
         wins.append(int(bool(info.get("run/won", False))))
@@ -54,7 +55,7 @@ def run_panel(policy, n_seeds: int, seed_offset: int, label: str, mask_idle: boo
         "mean_ante": float(np.mean(antes)), "ante_ci": a_ci, "max_ante": int(np.max(antes)),
         "mean_rounds": float(np.mean(rounds)), "rounds_ci": r_ci, "max_rounds": int(np.max(rounds)),
         "win_rate": p, "win_ci": ci,
-        "mean_len": float(np.mean(lengths)), "seconds": dt,
+        "mean_len": float(np.mean(lengths)), "seconds": dt, "dead_ends": dead_ends,
         "ante_hist": {int(a): int(c) for a, c in zip(*np.unique(antes, return_counts=True))},
         "rounds_hist": {int(r): int(c) for r, c in zip(*np.unique(rounds, return_counts=True))},
     }
@@ -64,7 +65,7 @@ def run_panel(policy, n_seeds: int, seed_offset: int, label: str, mask_idle: boo
 def print_result(r: dict) -> None:
     print(f"{r['label']:>14s} | n={r['n']:4d} | ante {r['mean_ante']:.2f} ± {r['ante_ci']:.2f} (max {r['max_ante']})"
           f" | rounds beaten {r['mean_rounds']:.2f} ± {r['rounds_ci']:.2f} (max {r['max_rounds']})"
-          f" | win {100*r['win_rate']:.1f}% ± {100*r['win_ci']:.1f} | len {r['mean_len']:.0f} | {r['seconds']:.0f}s")
+          f" | win {100*r['win_rate']:.1f}% ± {100*r['win_ci']:.1f} | len {r['mean_len']:.0f} | dead ends {r['dead_ends']} | {r['seconds']:.0f}s")
     print(f"{'':>14s}   blinds-beaten histogram: {r['rounds_hist']}")
 
 

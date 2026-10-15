@@ -10,6 +10,11 @@ RunWrapper fixes three things found in run01 (see site/lab_notebook.html, entry 
 3. Metrics. jackdaw's `balatro/rounds_beaten` counts rounds *reached* and is only tracked
    with reward_shaping=True. We count blinds actually beaten from the game state and report
    `run/blinds_beaten`, `run/ante`, `run/won` at episode end.
+4. Dead ends (found in run03 at 3.19M steps). jackdaw can enumerate zero legal actions in a
+   mid-episode state. sb3-contrib masks with -1e8 rather than -inf, so an all-false mask is a
+   uniform draw over 500 indices and jackdaw's step() raises IndexError. We end the episode as
+   truncated instead, with the honest metrics so far, no terminal reward, and a
+   `run/dead_end` record (phase, ante, hand, jokers, consumables, shop) for diagnosis.
 """
 from __future__ import annotations
 
@@ -56,6 +61,7 @@ class RunWrapper(gym.Wrapper):
         self._blinds = 0
         self._max_ante = 1
         self._prev_phase = ""
+        self._last_obs = None
 
     # --- state helpers -------------------------------------------------
     @property
@@ -87,10 +93,36 @@ class RunWrapper(gym.Wrapper):
         self._blinds = 0
         self._max_ante = self._ante()
         self._prev_phase = self._phase()
+        self._last_obs = obs
         return obs, info
 
+    def _episode_end_info(self, info: dict[str, Any], won: bool) -> dict[str, Any]:
+        info["run/blinds_beaten"] = self._blinds
+        info["run/ante"] = self._max_ante
+        info["run/won"] = won
+        return info
+
+    def _dead_end_record(self, action: int) -> dict[str, Any]:
+        rs, inner = self.raw_state, self.env._inner  # noqa: SLF001
+        names = lambda key: [str(getattr(c, "key", None) or getattr(c, "name", None) or c) for c in (rs.get(key) or [])]  # noqa: E731
+        return {
+            "action": int(action), "table_len": len(self.env._action_table),  # noqa: SLF001
+            "phase": self._phase(), "ante": self._ante(), "blind_on_deck": str(rs.get("blind_on_deck")),
+            "blind": str(getattr(rs.get("blind"), "name", rs.get("blind"))), "dollars": rs.get("dollars"),
+            "hand": len(rs.get("hand") or []), "hand_size": rs.get("hand_size"),
+            "jokers": names("jokers"), "consumables": names("consumables"), "shop": len(rs.get("shop") or []),
+            "seed_prefix": getattr(inner, "_seed_prefix", None), "episode_count": getattr(inner, "_episode_count", None),
+            "step_count": getattr(inner, "_step_count", None),
+        }
+
     def step(self, action: int):
+        if int(action) >= len(self.env._action_table):  # noqa: SLF001
+            # No legal action exists (or the policy picked an index past the table): the
+            # simulator cannot continue, so end the episode here rather than crash.
+            info = self._episode_end_info({"run/dead_end": self._dead_end_record(int(action))}, False)
+            return self._last_obs, float(self.r_step), False, True, info
         obs, _, terminated, truncated, info = self.env.step(action)
+        self._last_obs = obs
         phase, ante = self._phase(), self._ante()
         reward = self.r_step
         if self._prev_phase == PLAYING_PHASE and phase not in (PLAYING_PHASE, GAME_OVER_PHASE):
@@ -102,9 +134,7 @@ class RunWrapper(gym.Wrapper):
         won = bool(self.raw_state.get("won", False))
         if terminated or truncated:
             reward += self.r_win if won else self.r_loss
-            info["run/blinds_beaten"] = self._blinds
-            info["run/ante"] = self._max_ante
-            info["run/won"] = won
+            self._episode_end_info(info, won)
         self._prev_phase = phase
         return obs, float(reward), terminated, truncated, info
 

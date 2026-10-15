@@ -28,8 +28,12 @@ Published copies (private to you unless shared):
 |---|---|---|---|---|
 | random | 0.00 ± 0.01 | 1.00 | 1 blind | floor |
 | run01 (jackdaw shaped reward, idle actions allowed) | 0.00 | 1.00 | 0 | learned to stall; see notebook entry 7 |
-| **run02** (idle masked, own reward, 1M steps) | **2.06 ± 0.24** | 1.33 | 11 blinds (ante 4) | first honest result; curve still rising |
+| run02 (idle masked, own reward, 1M steps, seed 0) | 2.06 ± 0.24 | 1.33 | 11 blinds (ante 4) | first honest result, and the best of four training seeds; see entry 12 |
+| run02 recipe, seeds 1–3 (1M steps each) | 0.79, 0.66, 0.43 → 0.63 ± 0.18 across seeds | 1.04–1.12 | 10 blinds (ante 4) | the seed-to-seed spread; ± here is the sample sd across the three copies |
+| **run03** (same recipe, 5M steps, seed 0) | **3.44 ± 0.35** | 1.76 | 13 blinds (ante 5) | plateaued after ~2M steps; one copy; crashed once on a simulator dead end and was resumed from 3.15M (entry 12) |
 
+± on a single run is the 95% confidence interval across the 300 evaluation seeds for that one model; the
+spread across training seeds is several times larger, so single-copy comparisons at 1M steps mean little.
 Source data in `data/`; reproduce with the scripts above.
 
 ## Scripts
@@ -38,8 +42,11 @@ Source data in `data/`; reproduce with the scripts above.
 |---|---|
 | `scripts/sim_smoke.py [seconds]` | Random agent in jackdaw; prints steps/s and the observation/action spaces |
 | `scripts/train_ppo_baseline.py --timesteps N --run-name NAME` | MaskablePPO on jackdaw's env (RunWrapper reward by default, `--raw` for jackdaw's); logs to `runs/NAME/tb` |
-| `scripts/evaluate.py --seeds N [--model runs/NAME/final.zip]` | Fixed-seed panel: random vs trained model, with confidence intervals |
+| `scripts/evaluate.py --seeds N [--model runs/NAME/final.zip]` | Fixed-seed panel: random vs trained model, with confidence intervals and a dead-end count |
+| `scripts/train_ppo_baseline.py ... --resume runs/NAME/ckpt/ppo_K_steps.zip` | Continues a run from a checkpoint up to `--timesteps` total, same folder and TensorBoard log |
+| `scripts/export_tb_curves.py NAME [NAME ...]` | Exports a run's TensorBoard scalars into `data/training_curves.csv` (replaces that run's rows) |
 | `scripts/build_results_page.py` | Rebuilds `site/results_dashboard.html` from `data/*.csv` |
+| `.balatro/bin/python -m pytest tests/` | Wrapper regression tests (dead-end guard) |
 
 TensorBoard: `.balatro/bin/tensorboard --logdir runs` then open http://localhost:6006.
 

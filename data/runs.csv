@@ -1,3 +1,7 @@
 run,date,timesteps,n_envs,reward,idle_masked,max_steps,train_minutes,steps_per_sec,eval_mean_blinds_greedy,train_final_mean_blinds
 run01,2026-10-15,1000000,8,jackdaw shaped,no,2000,6.5,2582,0.0,(stalled)
 run02,2026-10-15,1000000,8,"ours: +1 blind, +1 ante, +10 win, -1 loss, -0.02 step",yes,600,7.1,2352,2.06,1.57
+run02_s1,2026-10-16,1000000,8,"ours: +1 blind, +1 ante, +10 win, -1 loss, -0.02 step",yes,600,7.4,2243,0.79,0.65
+run02_s2,2026-10-16,1000000,8,"ours: +1 blind, +1 ante, +10 win, -1 loss, -0.02 step",yes,600,7.6,2180,0.66,0.61
+run02_s3,2026-10-16,1000000,8,"ours: +1 blind, +1 ante, +10 win, -1 loss, -0.02 step",yes,600,7.2,2303,0.43,0.43
+run03,2026-10-16,5000000,8,"ours: +1 blind, +1 ante, +10 win, -1 loss, -0.02 step",yes,600,32.8,2541,3.44,2.7

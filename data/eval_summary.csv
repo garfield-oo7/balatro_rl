@@ -4,3 +4,7 @@ run01,greedy,300,0.0,0.0,1.0,0.0,0,1,0.0,1243,"jackdaw shaped reward, idle actio
 run01,sampled,100,0.0,0.0,1.0,0.0,0,1,0.0,835,"same model, sampled actions"
 run02,greedy,300,2.06,0.24,1.33,0.07,11,4,0.0,28,"RunWrapper: idle masked, own reward"
 run02,sampled,300,1.72,0.21,1.22,0.06,13,5,0.0,25,"same model, sampled actions"
+run02_s1,greedy,300,0.79,0.18,1.12,0.05,10,4,0.0,11,"run02 recipe, --seed 1; trained alongside run03"
+run02_s2,greedy,300,0.66,0.15,1.08,0.04,10,4,0.0,11,"run02 recipe, --seed 2; trained alongside run03"
+run02_s3,greedy,300,0.43,0.11,1.04,0.03,7,3,0.0,9,"run02 recipe, --seed 3; trained alongside run03"
+run03,greedy,300,3.44,0.35,1.76,0.12,13,5,0.0,40,"run02 recipe, 5M steps, seed 0; resumed from the 3.15M checkpoint after a simulator dead end at 3.19M"

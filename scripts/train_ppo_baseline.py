@@ -12,6 +12,7 @@ Then:
 from __future__ import annotations
 
 import argparse
+import json
 import time
 from collections import deque
 from pathlib import Path
@@ -39,16 +40,23 @@ def make_env(index: int, reward_shaping: bool, max_steps: int, wrapped: bool):
 class BalatroStatsCallback(BaseCallback):
     """Log jackdaw's episode-end info (ante reached, rounds beaten, won) to TensorBoard."""
 
-    def __init__(self, window: int = 200):
+    def __init__(self, window: int = 200, dead_end_log: Path | None = None):
         super().__init__()
         self.antes: deque[int] = deque(maxlen=window)
         self.rounds: deque[int] = deque(maxlen=window)
         self.wins: deque[int] = deque(maxlen=window)
         self.episodes = 0
+        self.dead_ends = 0
+        self.dead_end_log = dead_end_log
         self._t0 = time.perf_counter()
 
     def _on_step(self) -> bool:
         for info in self.locals.get("infos", []):
+            if "run/dead_end" in info:               # simulator could not continue (wrapper note 4)
+                self.dead_ends += 1
+                if self.dead_end_log is not None:
+                    with open(self.dead_end_log, "a") as f:
+                        f.write(json.dumps({"num_timesteps": self.num_timesteps, **info["run/dead_end"]}) + "\n")
             if "run/blinds_beaten" in info:          # our wrapper (honest counts)
                 self.antes.append(int(info["run/ante"]))
                 self.rounds.append(int(info["run/blinds_beaten"]))
@@ -70,6 +78,7 @@ class BalatroStatsCallback(BaseCallback):
         self.logger.record("balatro/mean_rounds_beaten", float(np.mean(self.rounds)))
         self.logger.record("balatro/win_rate", float(np.mean(self.wins)))
         self.logger.record("balatro/episodes", self.episodes)
+        self.logger.record("balatro/dead_ends", self.dead_ends)
         self.logger.record("time/steps_per_second", self.num_timesteps / max(elapsed, 1e-9))
 
 
@@ -88,6 +97,7 @@ def main() -> None:
     p.add_argument("--run-name", default="baseline")
     p.add_argument("--seed", type=int, default=0)
     p.add_argument("--subproc", action="store_true", help="use SubprocVecEnv (default: DummyVecEnv)")
+    p.add_argument("--resume", default=None, help="continue from this checkpoint .zip up to --timesteps total (same run folder and TensorBoard log)")
     args = p.parse_args()
 
     out = Path("runs") / args.run_name
@@ -98,27 +108,33 @@ def main() -> None:
     fns = [make_env(i, not args.no_shaping, args.max_steps, wrapped=not args.raw) for i in range(args.n_envs)]
     env = SubprocVecEnv(fns) if args.subproc else DummyVecEnv(fns)
 
-    model = MaskablePPO(
-        "MultiInputPolicy",
-        env,
-        n_steps=args.n_steps,
-        batch_size=args.batch_size,
-        learning_rate=args.lr,
-        ent_coef=args.ent_coef,
-        gamma=args.gamma,
-        seed=args.seed,
-        verbose=1,
-        tensorboard_log=str(out / "tb"),
-    )
+    if args.resume:
+        model = MaskablePPO.load(args.resume, env=env, tensorboard_log=str(out / "tb"), verbose=1)
+        remaining = args.timesteps - model.num_timesteps
+        print(f"resuming from {args.resume} at {model.num_timesteps} steps; {remaining} to go")
+    else:
+        model = MaskablePPO(
+            "MultiInputPolicy",
+            env,
+            n_steps=args.n_steps,
+            batch_size=args.batch_size,
+            learning_rate=args.lr,
+            ent_coef=args.ent_coef,
+            gamma=args.gamma,
+            seed=args.seed,
+            verbose=1,
+            tensorboard_log=str(out / "tb"),
+        )
+        remaining = args.timesteps
     callbacks = [
-        BalatroStatsCallback(),
+        BalatroStatsCallback(dead_end_log=out / "dead_ends.jsonl"),
         CheckpointCallback(save_freq=max(50_000 // args.n_envs, 1), save_path=str(out / "ckpt"), name_prefix="ppo"),
     ]
     t0 = time.perf_counter()
-    model.learn(total_timesteps=args.timesteps, callback=callbacks, tb_log_name="ppo")
+    model.learn(total_timesteps=remaining, callback=callbacks, tb_log_name="ppo", reset_num_timesteps=not args.resume)
     dt = time.perf_counter() - t0
     model.save(str(out / "final"))
-    print(f"done: {args.timesteps} steps in {dt/60:.1f} min ({args.timesteps/dt:.0f} steps/s incl. training); model at {out/'final.zip'}")
+    print(f"done: {remaining} steps in {dt/60:.1f} min ({remaining/dt:.0f} steps/s incl. training); model at {out/'final.zip'}")
 
 
 if __name__ == "__main__":

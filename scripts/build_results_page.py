@@ -116,17 +116,17 @@ tr.best td { background: var(--felt-soft); }
 <div class="grid">
   <div class="card">
     <h2>Learning curve: blinds beaten during training</h2>
-    <p class="note">Moving average over the last 200 training episodes, logged after each PPO update. One million steps per run. Dashed line: Ante 1 cleared (3 blinds).</p>
+    <p class="note">Moving average over the last 200 training episodes, logged after each PPO update. run03 trained for five million steps; every other run for one million, so they occupy the left fifth of the axis. Thin green lines: the three extra copies of the run02 recipe (seeds 1–3). Dashed line: Ante 1 cleared (3 blinds).</p>
     <div class="chart" id="c-train"><div class="tip"></div></div>
     <div class="legend" id="l-train"></div>
-    <p class="read"><b>How to read it.</b> run01 never leaves zero: it learned to stall instead of play. run02 climbs slowly for 600k steps, then accelerates, and is still rising at the end, which says the training budget was too small, not that the agent is done.</p>
+    <p class="read"><b>How to read it.</b> run01 never leaves zero: it learned to stall instead of play. run02 (seed 0) trails its three sibling seeds until 600k steps, then takes off between 800k and 1M while they plateau near 0.6: at this budget the recipe's result depends on whether the takeoff happens before the steps run out. run03 is seed 0 continued: identical to run02 through 1M, about 3 blinds by 3M, then it wanders between 2.5 and 3.2 for the last two million steps rather than climbing further.</p>
   </div>
   <div class="card">
     <h2>Where runs end on the 300-seed panel</h2>
     <p class="note">For each agent, how many of the same 300 held-out seeds ended with exactly k blinds beaten. 3 = Ante 1 cleared, 6 = Ante 2, 9 = Ante 3.</p>
     <div class="chart" id="c-hist"><div class="tip"></div></div>
     <div class="legend" id="l-hist"></div>
-    <p class="read"><b>How to read it.</b> Random and run01 are a single bar at 0. run02 beats the Small Blind on 81% of seeds, clears Ante 1 on 24%, and gets past Ante 2 on 7%. The long right tail is seeds where the first shops happened to offer something useful.</p>
+    <p class="read"><b>How to read it.</b> Random and run01 are a single bar at 0. run02 beats the Small Blind on 81% of seeds, clears Ante 1 on 24%, and gets past Ante 2 on 7%. run03 moves the whole distribution right: Small Blind on 89%, Ante 1 on 44%, Ante 2 on 21%, Ante 3 on 10%, with two seeds reaching Ante 5. The long right tail is seeds where the first shops happened to offer something useful.</p>
   </div>
 </div>
 
@@ -136,32 +136,32 @@ tr.best td { background: var(--felt-soft); }
     <p class="note">SB3 logs minus-entropy. −6.2 would be "uniform over 500 actions"; 0 is "always the same action". Primer §3 and notebook entry 6.</p>
     <div class="chart" id="c-ent"><div class="tip"></div></div>
     <div class="legend" id="l-ent"></div>
-    <p class="read"><b>How to read it.</b> Both start near −5 (close to uniform). run01 jumps to −0.9 by 200k steps, having found its stalling habit, then drifts back to −2.3 as it dithers between equivalent idle actions. run02 settles around −0.8: decisive, still exploring a little.</p>
+    <p class="read"><b>How to read it.</b> All start near −5 (close to uniform). run01 jumps to −0.9 by 200k steps, having found its stalling habit, then drifts back to −2.3 as it dithers between equivalent idle actions. run02 settles around −0.8: decisive, still exploring a little. Its sibling seeds end between −0.26 and −0.66, the lowest-entropy copy (seed 1) being the one that plateaued earliest. run03 stays near −0.85 for four million steps: the entropy bonus holds it there.</p>
   </div>
   <div class="card">
     <h2>Diagnostic: critic's explained variance</h2>
     <p class="note">How well the value head predicts what actually happens next (1 = perfect, 0 = no better than a constant; values below −0.5 are drawn at −0.5). Primer §2 and §4.2.</p>
     <div class="chart" id="c-ev"><div class="tip"></div></div>
     <div class="legend" id="l-ev"></div>
-    <p class="read"><b>How to read it.</b> run01's critic gets <i>worse</i> over time (0.7 at 100k → 0.1 at the end): once the policy stalls, every episode looks the same until the step cap, and the value head has nothing to predict with. run02's climbs to ~0.33: learning, far from done.</p>
+    <p class="read"><b>How to read it.</b> run01's critic gets <i>worse</i> over time (0.7 at 100k → 0.1 at the end): once the policy stalls, every episode looks the same until the step cap, and the value head has nothing to predict with. run02's climbs to ~0.33 and its siblings to 0.34–0.42. run03's reaches ~0.38 and stays there: the critic explains little more at 5M than at 1M, which fits a policy that stopped improving.</p>
   </div>
 </div>
 
 <div class="grid one">
   <div class="card">
     <h2>Evaluation table</h2>
-    <p class="note">Same 300 held-out seeds (ids 100000–100299) for every agent; training never sees them. Greedy = take the most probable action; sampled = draw from the policy. ± is a 95% confidence interval.</p>
+    <p class="note">Same 300 held-out seeds (ids 100000–100299) for every agent; training never sees them. Greedy = take the most probable action; sampled = draw from the policy. ± is a 95% confidence interval across the 300 seeds for one trained model; the spread across training seeds (run02 vs run02_s1–s3) is a different and here much larger quantity.</p>
     <div class="tablewrap"><table id="t-eval"><thead><tr><th>Agent</th><th>Mode</th><th class="num">Seeds</th><th class="num">Blinds / run</th><th class="num">±</th><th class="num">Mean ante</th><th class="num">Max blinds</th><th class="num">Win %</th><th class="num">Steps / run</th><th>Setup</th></tr></thead><tbody></tbody></table></div>
   </div>
   <div class="card">
     <h2>Runs</h2>
-    <p class="note">What changed between runs. Both: MaskablePPO with SB3 defaults, 8 parallel simulators, Red Deck, White Stake, 1,000,000 steps.</p>
-    <div class="tablewrap"><table id="t-runs"><thead><tr><th>Run</th><th>Reward</th><th>Idle masked</th><th class="num">Step cap</th><th class="num">Minutes</th><th class="num">Steps/s</th><th class="num">Train blinds (end)</th><th class="num">Eval blinds</th></tr></thead><tbody></tbody></table></div>
+    <p class="note">What changed between runs. All: MaskablePPO with SB3 defaults, 8 parallel simulators, Red Deck, White Stake. run02_s1–s3 are the run02 recipe with training seeds 1–3; they trained alongside run03, so their steps/s are not comparable with run02's.</p>
+    <div class="tablewrap"><table id="t-runs"><thead><tr><th>Run</th><th>Reward</th><th>Idle masked</th><th class="num">Steps</th><th class="num">Step cap</th><th class="num">Minutes</th><th class="num">Steps/s</th><th class="num">Train blinds (end)</th><th class="num">Eval blinds</th></tr></thead><tbody></tbody></table></div>
     <p class="read"><b>Definitions.</b> Blinds beaten: blinds cleared before the run ended, counted from game state. Win: reached Ante 8. Train blinds (end): the moving average at the last update; eval blinds: greedy policy on the panel.</p>
   </div>
 </div>
 
-<p class="foot">Results page · generated from the repo's data files · one trained copy per run so far; recipe comparisons will use a 3-seed sweep.</p>
+<p class="foot">Results page · generated from the repo's data files · run03 and run02 are one trained copy each; the three-seed sweep of the run02 recipe gives the spread to read any run-vs-run gap against.</p>
 </div>
 
 <script id="data" type="application/json">__DATA__</script>
@@ -169,7 +169,10 @@ tr.best td { background: var(--felt-soft); }
 (function () {
   var D = JSON.parse(document.getElementById('data').textContent);
   var COL = ['var(--s1)', 'var(--s2)', 'var(--s3)', 'var(--s4)'];
-  var RUNCOL = { run01: 'var(--s2)', run02: 'var(--s1)' };
+  var RUNCOL = { run01: 'var(--s2)', run02: 'var(--s1)', run03: 'var(--s4)' };
+  var isCopy = function (n) { return /^run02_s\d+$/.test(n); };
+  var colOf = function (n) { return RUNCOL[n] || (isCopy(n) ? 'var(--s1)' : COL[0]); };
+  var orderNames = function (names) { return names.slice().sort(function (a, b) { return (isCopy(a) ? 0 : 1) - (isCopy(b) ? 0 : 1) || (a < b ? -1 : a > b ? 1 : 0); }); };
   var f2 = function (x) { return Number(x).toFixed(2); };
   var f0 = function (x) { return Math.round(Number(x)).toLocaleString(); };
   var fk = function (x) { return x >= 1e6 ? (x / 1e6) + 'M' : x >= 1e3 ? (x / 1e3) + 'k' : String(x); };
@@ -179,21 +182,29 @@ tr.best td { background: var(--felt-soft); }
   function untip(box) { box.querySelector('.tip').style.display = 'none'; }
 
   // ---- takeaway + tiles ----
-  var S = D.summary, R2 = S.filter(function (r) { return r.agent === 'run02' && r.mode === 'greedy'; })[0];
-  var RND = S.filter(function (r) { return r.agent === 'random'; })[0], R1 = S.filter(function (r) { return r.agent === 'run01' && r.mode === 'greedy'; })[0];
-  document.getElementById('take').textContent = 'After one million training steps with the fixed reward, run02 beats ' + f2(R2.mean_blinds) + ' blinds per run on 300 held-out seeds (random: ' + f2(RND.mean_blinds) + ', run01: ' + f2(R1.mean_blinds) + '), reaching Ante ' + R2.max_ante + ' at best. No wins yet: the shop is not learned, and the curve was still rising.';
+  var S = D.summary, greedy = S.filter(function (r) { return r.mode === 'greedy'; });
+  var byAgent = function (a) { return S.filter(function (r) { return r.agent === a && r.mode === 'greedy'; })[0]; };
+  var RND = S.filter(function (r) { return r.agent === 'random'; })[0], R1 = byAgent('run01'), R2 = byAgent('run02');
+  var BEST = greedy.reduce(function (b, r) { return +r.mean_blinds > +b.mean_blinds ? r : b; }, greedy[0]);
+  var BESTRUN = D.runs.filter(function (r) { return r.run === BEST.agent; })[0];
+  var copies = greedy.filter(function (r) { return /^run02_s\d+$/.test(r.agent); }).map(function (r) { return +r.mean_blinds; });
+  var cmean = copies.reduce(function (a, b) { return a + b; }, 0) / copies.length;
+  var csd = Math.sqrt(copies.reduce(function (a, b) { return a + (b - cmean) * (b - cmean); }, 0) / Math.max(copies.length - 1, 1));
+  var four = copies.concat([+R2.mean_blinds]), fmin = Math.min.apply(null, four), fmax = Math.max.apply(null, four), fmean = four.reduce(function (a, b) { return a + b; }, 0) / four.length;
+  document.getElementById('take').textContent = 'The run02 recipe at one million steps gives ' + f2(fmin) + ' to ' + f2(fmax) + ' blinds per run across four training seeds (mean ' + f2(fmean) + '); the ' + f2(R2.mean_blinds) + ' reported first was the best draw, seed 0. ' + BEST.agent + ', the same recipe for ' + fk(+BESTRUN.timesteps) + ' steps on seed 0, beats ' + f2(BEST.mean_blinds) + ' blinds per run on the same 300 held-out seeds (random: ' + f2(RND.mean_blinds) + ', run01: ' + f2(R1.mean_blinds) + '), reaching Ante ' + BEST.max_ante + ' at best. It is one trained copy, so it is above every 1M seed but not yet a measured recipe difference. No wins yet: the shop is not learned.';
   var tiles = [
-    ['run02 · blinds beaten per run', f2(R2.mean_blinds), '± ' + f2(R2.blinds_ci95) + ' (95% CI) · greedy · 300 seeds', true],
-    ['run02 · mean ante reached', f2(R2.mean_ante), 'best run: ' + R2.max_blinds + ' blinds, Ante ' + R2.max_ante, false],
+    [BEST.agent + ' · blinds beaten per run', f2(BEST.mean_blinds), '± ' + f2(BEST.blinds_ci95) + ' (95% CI) · greedy · 300 seeds · ' + fk(+BESTRUN.timesteps) + ' steps', true],
+    [BEST.agent + ' · mean ante reached', f2(BEST.mean_ante), 'best run: ' + BEST.max_blinds + ' blinds, Ante ' + BEST.max_ante, false],
+    ['run02 · blinds per run (1M steps)', f2(R2.mean_blinds), '± ' + f2(R2.blinds_ci95) + ' · seed 0, the best of 4 seeds', false],
+    ['run02 recipe · 3 more seeds (1M)', f2(cmean) + ' ± ' + f2(csd), 'mean ± sample sd across seeds 1–3: ' + copies.map(f2).join(', ') + ' · all 4 seeds: ' + f2(fmean), false],
     ['random · blinds per run', f2(RND.mean_blinds), 'the floor, same 300 seeds', false],
-    ['run01 · blinds per run', f2(R1.mean_blinds), 'learned to stall: ' + f0(R1.mean_steps) + ' steps per run', false],
-    ['wins (Ante 8) · any agent', (Number(R2.win_rate) * 100).toFixed(0) + '%', 'expected: the shop is not learned yet', false]
+    ['wins (Ante 8) · any agent', (Number(BEST.win_rate) * 100).toFixed(0) + '%', 'expected: the shop is not learned yet', false]
   ];
   document.getElementById('tiles').innerHTML = tiles.map(function (t) { return '<div class="tile' + (t[3] ? ' best' : '') + '"><div class="k">' + t[0] + '</div><div class="v">' + t[1] + '</div><div class="s">' + t[2] + '</div></div>'; }).join('');
 
   // ---- line chart ----
   function lineChart(id, legendId, seriesMap, opts) {
-    var box = document.getElementById(id), names = Object.keys(seriesMap);
+    var box = document.getElementById(id), names = orderNames(Object.keys(seriesMap));
     var W = Math.max(box.clientWidth, 320), H = opts.height || 250, m = { l: 44, r: 14, t: 10, b: 28 };
     var iw = W - m.l - m.r, ih = H - m.t - m.b;
     var all = []; names.forEach(function (n) { all = all.concat(seriesMap[n]); });
@@ -218,10 +229,10 @@ tr.best td { background: var(--felt-soft); }
     }
     names.forEach(function (n) {
       var d = seriesMap[n].map(function (p, k) { return (k ? 'L' : 'M') + X(p[0]).toFixed(1) + ' ' + Y(p[1]).toFixed(1); }).join(' ');
-      svg.appendChild(el('path', { d: d, fill: 'none', stroke: RUNCOL[n] || COL[0], 'stroke-width': 2, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }));
+      svg.appendChild(el('path', { d: d, fill: 'none', stroke: colOf(n), 'stroke-width': isCopy(n) ? 1.2 : 2, 'stroke-opacity': isCopy(n) ? 0.45 : 1, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }));
     });
     var hover = el('g', { style: 'display:none' }); var rule = el('line', { y1: m.t, y2: m.t + ih, stroke: 'var(--muted)' }); hover.appendChild(rule);
-    var dots = names.map(function (n) { var c = el('circle', { r: 4, fill: RUNCOL[n] || COL[0] }); hover.appendChild(c); return c; });
+    var dots = names.map(function (n) { var c = el('circle', { r: isCopy(n) ? 3 : 4, fill: colOf(n) }); hover.appendChild(c); return c; });
     svg.appendChild(hover);
     var cap = el('rect', { x: m.l, y: m.t, width: iw, height: ih, fill: 'transparent' });
     cap.addEventListener('mousemove', function (ev) {
@@ -231,20 +242,22 @@ tr.best td { background: var(--felt-soft); }
       names.forEach(function (n, i) {
         var s = seriesMap[n], k = 0; while (k < s.length - 1 && s[k][0] < sx) k++;
         dots[i].setAttribute('cx', X(s[k][0])); dots[i].setAttribute('cy', Y(s[k][1]));
-        html += '<div><i style="background:' + (RUNCOL[n] || COL[0]) + '"></i>' + n + ': ' + f2(s[k][1]) + '</div>';
+        html += '<div><i style="background:' + colOf(n) + '"></i>' + n + ': ' + f2(s[k][1]) + '</div>';
       });
       tip(box, html, px * r.width / W, py * r.height / H);
     });
     cap.addEventListener('mouseleave', function () { hover.style.display = 'none'; untip(box); });
     svg.appendChild(cap);
     box.querySelectorAll('svg').forEach(function (s) { s.remove(); }); box.insertBefore(svg, box.firstChild);
-    document.getElementById(legendId).innerHTML = names.map(function (n) { return '<span><i style="background:' + (RUNCOL[n] || COL[0]) + '"></i>' + n + '</span>'; }).join('');
+    document.getElementById(legendId).innerHTML = names.map(function (n) { return '<span><i style="background:' + colOf(n) + (isCopy(n) ? ';opacity:.5' : '') + '"></i>' + n + '</span>'; }).join('');
   }
 
   // ---- grouped histogram ----
   function histChart(id, legendId, rows) {
-    var box = document.getElementById(id), agents = ['random', 'run01 greedy', 'run02 greedy', 'run02 sampled'];
-    var K = 14, by = {}; agents.forEach(function (a) { by[a] = []; for (var k = 0; k < K; k++) by[a].push(0); });
+    var by0 = function (r) { return ['random', 'run01 greedy', 'run02 greedy', 'run03 greedy'].indexOf(r.agent) >= 0; };
+    var box = document.getElementById(id), agents = ['random', 'run01 greedy', 'run02 greedy', 'run03 greedy'];
+    var K = 14; rows.forEach(function (r) { if (by0(r) && +r.seeds > 0 && +r.blinds_beaten + 1 > K) K = +r.blinds_beaten + 1; });
+    var by = {}; agents.forEach(function (a) { by[a] = []; for (var k = 0; k < K; k++) by[a].push(0); });
     rows.forEach(function (r) { if (by[r.agent]) by[r.agent][+r.blinds_beaten] = +r.seeds; });
     var W = Math.max(box.clientWidth, 320), H = 250, m = { l: 40, r: 10, t: 10, b: 40 }, iw = W - m.l - m.r, ih = H - m.t - m.b;
     var ymax = 0; agents.forEach(function (a) { by[a].forEach(function (v) { if (v > ymax) ymax = v; }); }); ymax = Math.ceil(ymax / 50) * 50 || 1;
@@ -280,12 +293,12 @@ tr.best td { background: var(--felt-soft); }
   // ---- tables ----
   var tb = document.querySelector('#t-eval tbody');
   tb.innerHTML = S.map(function (r) {
-    var best = r.agent === 'run02' && r.mode === 'greedy';
+    var best = r.agent === BEST.agent && r.mode === 'greedy';
     return '<tr' + (best ? ' class="best"' : '') + '><td>' + r.agent + '</td><td>' + r.mode + '</td><td class="num">' + r.n_seeds + '</td><td class="num"><b>' + f2(r.mean_blinds) + '</b></td><td class="num">' + f2(r.blinds_ci95) + '</td><td class="num">' + f2(r.mean_ante) + '</td><td class="num">' + r.max_blinds + '</td><td class="num">' + (Number(r.win_rate) * 100).toFixed(1) + '</td><td class="num">' + f0(r.mean_steps) + '</td><td>' + r.note + '</td></tr>';
   }).join('');
   var rb = document.querySelector('#t-runs tbody');
   rb.innerHTML = D.runs.map(function (r) {
-    return '<tr><td>' + r.run + '</td><td>' + r.reward + '</td><td>' + r.idle_masked + '</td><td class="num">' + r.max_steps + '</td><td class="num">' + f2(r.train_minutes) + '</td><td class="num">' + f0(r.steps_per_sec) + '</td><td class="num">' + (isNaN(Number(r.train_final_mean_blinds)) ? r.train_final_mean_blinds : f2(r.train_final_mean_blinds)) + '</td><td class="num">' + f2(r.eval_mean_blinds_greedy) + '</td></tr>';
+    return '<tr><td>' + r.run + '</td><td>' + r.reward + '</td><td>' + r.idle_masked + '</td><td class="num">' + fk(+r.timesteps) + '</td><td class="num">' + r.max_steps + '</td><td class="num">' + f2(r.train_minutes) + '</td><td class="num">' + f0(r.steps_per_sec) + '</td><td class="num">' + (isNaN(Number(r.train_final_mean_blinds)) ? r.train_final_mean_blinds : f2(r.train_final_mean_blinds)) + '</td><td class="num">' + f2(r.eval_mean_blinds_greedy) + '</td></tr>';
   }).join('');
 })();
 </script>
