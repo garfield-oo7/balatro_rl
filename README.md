@@ -30,10 +30,13 @@ Published copies (private to you unless shared):
 | run01 (jackdaw shaped reward, idle actions allowed) | 0.00 | 1.00 | 0 | learned to stall; see notebook entry 7 |
 | run02 (idle masked, own reward, 1M steps, seed 0) | 2.06 ± 0.24 | 1.33 | 11 blinds (ante 4) | first honest result, and the best of four training seeds; see entry 12 |
 | run02 recipe, seeds 1–3 (1M steps each) | 0.79, 0.66, 0.43 → 0.63 ± 0.18 across seeds | 1.04–1.12 | 10 blinds (ante 4) | the seed-to-seed spread; ± here is the sample sd across the three copies |
-| **run03** (same recipe, 5M steps, seed 0) | **3.44 ± 0.35** | 1.76 | 13 blinds (ante 5) | no trend after ~2M steps (2.0–3.6 in training); one copy; crashed once on a simulator dead end and was resumed from 3.15M (entry 12) |
+| **run03** (same recipe, 5M steps, seed 0) | **3.44 ± 0.35** | 1.76 | 13 blinds (ante 5) | best of the four 5M seeds; no trend after ~2M steps (2.0–3.6 in training); crashed once on a simulator dead end and was resumed from 3.15M (entry 12) |
+| run03 recipe, seeds 1–3 (5M steps each) | 3.15, 2.43, 2.57 → 2.90 ± 0.48 across all four 5M seeds | 1.46–1.70 | 13 blinds (ante 5) | every 5M seed beats every 1M seed; paired gain per seed +1.91 ± 0.43; seed 2 still climbing slowly at 5M; see entry 13 |
 
 ± on a single run is the 95% confidence interval across the 300 evaluation seeds for that one model; the
 spread across training seeds is several times larger, so single-copy comparisons at 1M steps mean little.
+With four seeds per budget, 5M steps beats 1M for this recipe: 2.90 ± 0.48 against 0.99 ± 0.73 blinds per run
+(mean ± sd across seeds, entry 13).
 Source data in `data/`; reproduce with the scripts above.
 
 ## Scripts

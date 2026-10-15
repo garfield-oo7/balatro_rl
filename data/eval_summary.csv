@@ -8,3 +8,6 @@ run02_s1,greedy,300,0.79,0.18,1.12,0.05,10,4,0.0,11,"run02 recipe, --seed 1; tra
 run02_s2,greedy,300,0.66,0.15,1.08,0.04,10,4,0.0,11,"run02 recipe, --seed 2; trained alongside run03"
 run02_s3,greedy,300,0.43,0.11,1.04,0.03,7,3,0.0,9,"run02 recipe, --seed 3; trained alongside run03"
 run03,greedy,300,3.44,0.35,1.76,0.12,13,5,0.0,40,"run02 recipe, 5M steps, seed 0; resumed from the 3.15M checkpoint after a simulator dead end at 3.19M"
+run03_s1,greedy,300,3.15,0.36,1.70,0.12,13,5,0.0,39,"run02 recipe, 5M steps, --seed 1; trained alongside run03_s2"
+run03_s2,greedy,300,2.43,0.33,1.49,0.10,13,5,0.0,32,"run02 recipe, 5M steps, --seed 2; trained alongside run03_s1"
+run03_s3,greedy,300,2.57,0.29,1.46,0.09,11,4,0.0,33,"run02 recipe, 5M steps, --seed 3; trained alone"

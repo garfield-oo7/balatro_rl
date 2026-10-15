@@ -116,17 +116,17 @@ tr.best td { background: var(--felt-soft); }
 <div class="grid">
   <div class="card">
     <h2>Learning curve: blinds beaten during training</h2>
-    <p class="note">Moving average over the last 200 training episodes, logged after each PPO update. run03 trained for five million steps; every other run for one million, so they occupy the left fifth of the axis. Thin green lines: the three extra copies of the run02 recipe (seeds 1–3). Dashed line: Ante 1 cleared (3 blinds).</p>
+    <p class="note">Moving average over the last 200 training episodes, logged after each PPO update. The four 5M-step runs (run03 and its seeds 1–3) span the axis; the four 1M-step runs occupy the left fifth. Thin green lines: seeds 1–3 of the 1M recipe (run02_s*); thin blue lines: seeds 1–3 of the 5M recipe (run03_s*). Dashed line: Ante 1 cleared (3 blinds).</p>
     <div class="chart" id="c-train"><div class="tip"></div></div>
     <div class="legend" id="l-train"></div>
-    <p class="read"><b>How to read it.</b> run01 never leaves zero: it learned to stall instead of play. run02 (seed 0) trails its three sibling seeds until 600k steps, then takes off between 800k and 1M while they plateau near 0.6: at this budget the recipe's result depends on whether the takeoff happens before the steps run out. run03 is seed 0 continued: identical to run02 through 1M, about 3 blinds by 3M, then it wanders between 2 and 3.6 for the last three million steps with no trend. The four 1M copies were dealt the same games (jackdaw seeds episodes by environment index, not by <code>--seed</code>), so their spread is initialisation and sampling variance alone.</p>
+    <p class="read"><b>How to read it.</b> run01 never leaves zero: it learned to stall instead of play. run02 (seed 0) trails its three sibling seeds until 600k steps, then takes off between 800k and 1M while they plateau near 0.6: at this budget the recipe's result depends on whether the takeoff happens before the steps run out. run03 is seed 0 continued: identical to run02 through 1M, about 3 blinds by 3M, then it wanders between 2 and 3.6 for the last three million steps with no trend. Its three sibling seeds are their 1M copies continued (identical curves through 1M): all three leave the 0.6 plateau between 1M and 2M, seeds 1 and 3 settle near 2.2–2.7, and seed 2 is slower and still climbing at 5M (1.2 at 2M, 2.2 at 4M). All eight copies were dealt the same games (jackdaw seeds episodes by environment index, not by <code>--seed</code>), so their spread is initialisation and sampling variance alone.</p>
   </div>
   <div class="card">
     <h2>Where runs end on the 300-seed panel</h2>
     <p class="note">For each agent, how many of the same 300 held-out seeds ended with exactly k blinds beaten. 3 = Ante 1 cleared, 6 = Ante 2, 9 = Ante 3.</p>
     <div class="chart" id="c-hist"><div class="tip"></div></div>
     <div class="legend" id="l-hist"></div>
-    <p class="read"><b>How to read it.</b> Random and run01 are a single bar at 0. run02 beats the Small Blind on 81% of seeds, clears Ante 1 on 24%, and gets past Ante 2 on 7%. run03 moves the whole distribution right: Small Blind on 89%, Ante 1 on 44%, Ante 2 on 21%, Ante 3 on 10%, with two seeds reaching Ante 5. The long right tail is seeds where the first shops happened to offer something useful.</p>
+    <p class="read"><b>How to read it.</b> Random and run01 are a single bar at 0. run02 beats the Small Blind on 81% of seeds, clears Ante 1 on 24%, and gets past Ante 2 on 7%. run03 moves the whole distribution right: Small Blind on 89%, Ante 1 on 44%, Ante 2 on 21%, Ante 3 on 10%, with two seeds reaching Ante 5. The three sibling seeds of run03 (table below; not drawn) sit between run02 and run03: Small Blind on 75–86%, Ante 1 on 28–40%, Ante 2 on 12–20%. The long right tail is seeds where the first shops happened to offer something useful.</p>
   </div>
 </div>
 
@@ -150,18 +150,18 @@ tr.best td { background: var(--felt-soft); }
 <div class="grid one">
   <div class="card">
     <h2>Evaluation table</h2>
-    <p class="note">Same 300 held-out seeds (ids 100000–100299) for every agent; training never sees them. Greedy = take the most probable action; sampled = draw from the policy. ± is a 95% confidence interval across the 300 seeds for one trained model; the spread across training seeds (run02 vs run02_s1–s3) is a different and here much larger quantity.</p>
+    <p class="note">Same 300 held-out seeds (ids 100000–100299) for every agent; training never sees them. Greedy = take the most probable action; sampled = draw from the policy. ± is a 95% confidence interval across the 300 seeds for one trained model; the spread across training seeds (run02 vs run02_s1–s3, run03 vs run03_s1–s3) is a different and here much larger quantity.</p>
     <div class="tablewrap"><table id="t-eval"><thead><tr><th>Agent</th><th>Mode</th><th class="num">Seeds</th><th class="num">Blinds / run</th><th class="num">±</th><th class="num">Mean ante</th><th class="num">Max blinds</th><th class="num">Win %</th><th class="num">Steps / run</th><th>Setup</th></tr></thead><tbody></tbody></table></div>
   </div>
   <div class="card">
     <h2>Runs</h2>
-    <p class="note">What changed between runs. All: MaskablePPO with SB3 defaults, 8 parallel simulators, Red Deck, White Stake. run02_s1–s3 are the run02 recipe with training seeds 1–3; they trained alongside run03, so their steps/s are not comparable with run02's.</p>
+    <p class="note">What changed between runs. All: MaskablePPO with SB3 defaults, 8 parallel simulators, Red Deck, White Stake. run02_s1–s3 are the run02 recipe with training seeds 1–3; they trained alongside run03, so their steps/s are not comparable with run02's. run03_s1–s3 are the same recipe for 5M steps: s1 and s2 trained at the same time as each other and s3 alone, so only s3's steps/s is a clean figure (sharing the machine with one other run costs about 9%).</p>
     <div class="tablewrap"><table id="t-runs"><thead><tr><th>Run</th><th>Reward</th><th>Idle masked</th><th class="num">Steps</th><th class="num">Step cap</th><th class="num">Minutes</th><th class="num">Steps/s</th><th class="num">Train blinds (end)</th><th class="num">Eval blinds</th></tr></thead><tbody></tbody></table></div>
     <p class="read"><b>Definitions.</b> Blinds beaten: blinds cleared before the run ended, counted from game state. Win: reached Ante 8. Train blinds (end): the moving average at the last update; eval blinds: greedy policy on the panel.</p>
   </div>
 </div>
 
-<p class="foot">Results page · generated from the repo's data files · run03 and run02 are one trained copy each; the three-seed sweep of the run02 recipe gives the spread to read any run-vs-run gap against.</p>
+<p class="foot">Results page · generated from the repo's data files · each budget has four training seeds; the spread across them, not the 300-seed interval, is the error bar to read any run-vs-run gap against.</p>
 </div>
 
 <script id="data" type="application/json">__DATA__</script>
@@ -170,8 +170,8 @@ tr.best td { background: var(--felt-soft); }
   var D = JSON.parse(document.getElementById('data').textContent);
   var COL = ['var(--s1)', 'var(--s2)', 'var(--s3)', 'var(--s4)'];
   var RUNCOL = { run01: 'var(--s2)', run02: 'var(--s1)', run03: 'var(--s4)' };
-  var isCopy = function (n) { return /^run02_s\d+$/.test(n); };
-  var colOf = function (n) { return RUNCOL[n] || (isCopy(n) ? 'var(--s1)' : COL[0]); };
+  var isCopy = function (n) { return /^run0[23]_s\d+$/.test(n); };   // extra seeds of a recipe: thin lines in the recipe's colour
+  var colOf = function (n) { return RUNCOL[n] || (/^run02_s/.test(n) ? 'var(--s1)' : isCopy(n) ? 'var(--s4)' : COL[0]); };
   var orderNames = function (names) { return names.slice().sort(function (a, b) { return (isCopy(a) ? 0 : 1) - (isCopy(b) ? 0 : 1) || (a < b ? -1 : a > b ? 1 : 0); }); };
   var f2 = function (x) { return Number(x).toFixed(2); };
   var f0 = function (x) { return Math.round(Number(x)).toLocaleString(); };
@@ -187,16 +187,25 @@ tr.best td { background: var(--felt-soft); }
   var RND = S.filter(function (r) { return r.agent === 'random'; })[0], R1 = byAgent('run01'), R2 = byAgent('run02');
   var BEST = greedy.reduce(function (b, r) { return +r.mean_blinds > +b.mean_blinds ? r : b; }, greedy[0]);
   var BESTRUN = D.runs.filter(function (r) { return r.run === BEST.agent; })[0];
-  var copies = greedy.filter(function (r) { return /^run02_s\d+$/.test(r.agent); }).map(function (r) { return +r.mean_blinds; });
-  var cmean = copies.reduce(function (a, b) { return a + b; }, 0) / copies.length;
-  var csd = Math.sqrt(copies.reduce(function (a, b) { return a + (b - cmean) * (b - cmean); }, 0) / Math.max(copies.length - 1, 1));
-  var four = copies.concat([+R2.mean_blinds]), fmin = Math.min.apply(null, four), fmax = Math.max.apply(null, four), fmean = four.reduce(function (a, b) { return a + b; }, 0) / four.length;
-  document.getElementById('take').textContent = 'The run02 recipe at one million steps gives ' + f2(fmin) + ' to ' + f2(fmax) + ' blinds per run across four training seeds (mean ' + f2(fmean) + '); the ' + f2(R2.mean_blinds) + ' reported first was the best draw, seed 0. ' + BEST.agent + ', the same recipe for ' + fk(+BESTRUN.timesteps) + ' steps on seed 0, beats ' + f2(BEST.mean_blinds) + ' blinds per run on the same 300 held-out seeds (random: ' + f2(RND.mean_blinds) + ', run01: ' + f2(R1.mean_blinds) + '), reaching Ante ' + BEST.max_ante + ' at best. It is one trained copy, so it is above every 1M seed but not yet a measured recipe difference. No wins yet: the shop is not learned.';
+  // Two seed sets, one per budget: run02 + run02_s* (1M steps) and run03 + run03_s* (5M steps).
+  // The error bar that matters for a recipe is the sample sd across training seeds, not the 300-seed CI.
+  var stats = function (xs) {
+    var n = xs.length, mean = xs.reduce(function (a, b) { return a + b; }, 0) / Math.max(n, 1);
+    var sd = n > 1 ? Math.sqrt(xs.reduce(function (a, b) { return a + (b - mean) * (b - mean); }, 0) / (n - 1)) : 0;
+    return { n: n, mean: mean, sd: sd, min: Math.min.apply(null, xs), max: Math.max.apply(null, xs), list: xs.map(f2).join(', ') };
+  };
+  var seedSet = function (base) { return greedy.filter(function (r) { return r.agent === base || new RegExp('^' + base + '_s\\d+$').test(r.agent); }).map(function (r) { return +r.mean_blinds; }); };
+  var S1M = stats(seedSet('run02')), S5M = stats(seedSet('run03'));
+  var pm = function (st) { return f2(st.mean) + ' ± ' + f2(st.sd); };
+  var gap = S5M.n && S1M.n ? (S5M.min > S1M.max ? 'Every 5M copy scores above every 1M copy, including the lucky one, so for this recipe five million steps beats one million across seeds.' : 'The two ranges overlap, so across seeds the extra steps do not separate the budgets.') : '';
+  document.getElementById('take').textContent = 'The run02 recipe at one million steps gives ' + f2(S1M.min) + ' to ' + f2(S1M.max) + ' blinds per run across ' + S1M.n + ' training seeds (' + pm(S1M) + '); the ' + f2(R2.mean_blinds) + ' reported first was the best draw, seed 0. '
+    + (S5M.n ? 'The same recipe for five million steps gives ' + f2(S5M.min) + ' to ' + f2(S5M.max) + ' across ' + S5M.n + ' seeds (' + pm(S5M) + '). ' + gap + ' ' : '')
+    + 'Best single model: ' + BEST.agent + ', ' + f2(BEST.mean_blinds) + ' blinds per run on the same 300 held-out seeds (random: ' + f2(RND.mean_blinds) + ', run01: ' + f2(R1.mean_blinds) + '), reaching Ante ' + BEST.max_ante + ' at best. Three of the four 5M curves flatten after about two million steps; seed 2 is still climbing slowly at 5M. No wins yet: the shop is not learned.';
   var tiles = [
     [BEST.agent + ' · blinds beaten per run', f2(BEST.mean_blinds), '± ' + f2(BEST.blinds_ci95) + ' (95% CI) · greedy · 300 seeds · ' + fk(+BESTRUN.timesteps) + ' steps', true],
     [BEST.agent + ' · mean ante reached', f2(BEST.mean_ante), 'best run: ' + BEST.max_blinds + ' blinds, Ante ' + BEST.max_ante, false],
-    ['run02 · blinds per run (1M steps)', f2(R2.mean_blinds), '± ' + f2(R2.blinds_ci95) + ' · seed 0, the best of 4 seeds', false],
-    ['run02 recipe · 3 more seeds (1M)', f2(cmean) + ' ± ' + f2(csd), 'mean ± sample sd across seeds 1–3: ' + copies.map(f2).join(', ') + ' · all 4 seeds: ' + f2(fmean), false],
+    ['1M steps · ' + S1M.n + ' training seeds', pm(S1M), 'mean ± sample sd across seeds · run02 and run02_s1–s3: ' + S1M.list, false],
+    ['5M steps · ' + S5M.n + ' training seeds', pm(S5M), 'mean ± sample sd across seeds · run03 and run03_s1–s3: ' + S5M.list, false],
     ['random · blinds per run', f2(RND.mean_blinds), 'the floor, same 300 seeds', false],
     ['wins (Ante 8) · any agent', (Number(BEST.win_rate) * 100).toFixed(0) + '%', 'expected: the shop is not learned yet', false]
   ];
@@ -283,7 +292,8 @@ tr.best td { background: var(--felt-soft); }
   }
 
   function draw() {
-    lineChart('c-train', 'l-train', D.series.mean_blinds_beaten, { y: [0, 3.2], ref: 3, refLabel: 'Ante 1 cleared' });
+    var tmax = 0; Object.keys(D.series.mean_blinds_beaten).forEach(function (n) { D.series.mean_blinds_beaten[n].forEach(function (p) { if (p[1] > tmax) tmax = p[1]; }); });
+    lineChart('c-train', 'l-train', D.series.mean_blinds_beaten, { y: [0, Math.max(3.2, Math.ceil(tmax * 2) / 2)], ref: 3, refLabel: 'Ante 1 cleared' });
     lineChart('c-ent', 'l-ent', D.series.entropy_loss, { height: 210, y: [-6.5, 0] });
     lineChart('c-ev', 'l-ev', D.series.explained_variance, { height: 210, y: [-0.5, 1], ref: 0 });
   }
