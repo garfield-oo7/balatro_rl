@@ -299,14 +299,28 @@ model.learn(total_timesteps=1_000_000, callback=[BalatroStatsCallback(), Checkpo
   <ul class="learn"><li>Primer §8 steps 5–6: diagnostics and evaluation; what "still rising" tells you about the training budget.</li><li>Entry 4 and the chat on paired evaluation: why these numbers are comparable across agents.</li></ul>
 </div>
 
-<!-- ENTRY 8 -->
+<!-- ENTRY 10 -->
 <div class="entry">
-  <div class="head"><span class="num">8</span><h2>Design notes from your play experience</h2><span class="date">15 Oct 2026</span></div>
+  <div class="head"><span class="num">10</span><h2>Design notes from your play experience</h2><span class="date">15 Oct 2026</span></div>
   <div class="files">notes/design_ideas.md · notes/phase0_log.md</div>
   <h3>What</h3>
   <p>Two findings and one conversation were written down so they survive: (1) jackdaw's engine fully models growing joker/consumable slots and hand size (Negative jokers, Antimatter, Crystal Ball, Painted Deck, Juggler, The Manacle) but the SB3 wrapper truncates the observation to 5 jokers / 2 consumables / 8 cards; (2) your "dig for a 300-point straight with the Red Deck's four discards" is a lookahead problem, not a rule, and should be an oracle baseline; (3) economy jokers and joker synergy (Midas Mask → Vampire) get into the agent as features, teachers and a derived producer/consumer graph, never as reward terms.</p>
   <h3>Learn</h3>
   <ul class="learn"><li>Primer §5 (reward hacking) for why rules must not go into the reward.</li><li>First-step page §3 for the slot-cap table.</li></ul>
+</div>
+
+<!-- ENTRY 11 -->
+<div class="entry" id="results-page">
+  <div class="head"><span class="num">11</span><h2>A results page you can open from the repo</h2><span class="date">15 Oct 2026</span></div>
+  <div class="files">scripts/build_results_page.py · site/results_dashboard.html · data/*.csv</div>
+  <h3>What and why</h3>
+  <p>The first dashboard was a page fragment written into a hosted dashboard store; opened as a local file it was blank, which is confusing for a file that lives under <code>site/</code>. It now lives at <code>data/dashboard_page_fragment.html</code>, and <code>site/results_dashboard.html</code> is a self-contained page: the four CSVs are embedded as JSON and the charts are drawn with plain SVG, so it works from disk, from GitHub, or as the <a href="https://claude.ai/artifact/BRBSgGnNmdxBeMDYm3ystj">published copy</a>.</p>
+  <h3>Command</h3>
+<pre><code>.balatro/bin/python scripts/build_results_page.py   # re-run after every experiment</code></pre>
+  <h3>How the page is built</h3>
+  <ul><li><code>data/training_curves.csv</code> (run, step, metric, value) is grouped into series per metric and run; three line charts share one drawing function with a y-range and an optional reference line (3 blinds = Ante 1).</li><li><code>data/eval_histogram.csv</code> becomes the grouped bar chart: one bar per agent per "blinds beaten" value, all on the same 300 seeds.</li><li><code>data/eval_summary.csv</code> and <code>data/runs.csv</code> fill the two tables; the headline tiles read the same rows, so a number can never disagree between tile and table.</li><li>One gotcha that showed up in the browser: <code>explained_variance</code> is −5 in the first updates (the critic is worse than a constant), and an SVG line with <code>overflow: visible</code> happily draws that across the whole page. Values are now clamped to the chart's range and the caption says so.</li></ul>
+  <h3>Learn</h3>
+  <ul class="learn"><li>Primer §8 step 6: what each diagnostic means; the page's "how to read it" lines are those explanations applied to runs 01 and 02.</li><li>Keep every published number traceable to a file in <code>data/</code>; regenerate, never hand-edit.</li></ul>
 </div>
 
 <p class="foot">Lab notebook · appended as the project moves · the repo is the source of truth when they disagree.</p>
