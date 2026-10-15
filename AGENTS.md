@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Guide for any coding agent working in this repository. `CLAUDE.md` imports this file; keep
+Guide for any coding agent working in this repository. Keep
 project knowledge here, in one place.
 
 ## What this project is
