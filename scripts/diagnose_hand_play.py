@@ -93,6 +93,8 @@ def main() -> None:
         label = "random"
 
     rows: list[dict] = []
+    discards: list[dict] = []
+    blinds_seen = 0
     for k in range(args.seeds):
         obs, info = env.reset(seed=args.seed_offset + k)
         done, step = False, 0
@@ -102,6 +104,14 @@ def main() -> None:
             table = inner._action_table  # noqa: SLF001
             fa = table[a] if a < len(table) else None
             row = None
+            if fa is not None and fa.action_type == ActionType.Discard:
+                gs = prepare_state(env.raw_state)
+                hand_n = len(gs["hand"])
+                need = int(gs["blind"].chips) - int(gs.get("chips", 0))
+                every = [c for n in range(1, min(5, hand_n) + 1) for c in combinations(range(hand_n), n)]
+                best_now = max(score_combo(gs, c) for c in every)
+                discards.append({"seed": args.seed_offset + k, "ante": env._ante(), "n": len(fa.card_target),  # noqa: SLF001
+                                 "could_clear": int(best_now >= need), "hands_left": gs["hands_left"], "discards_left": gs["discards_left"]})
             if fa is not None and fa.action_type == ActionType.PlayHand:
                 raw = env.raw_state
                 gs = prepare_state(raw)
@@ -149,6 +159,11 @@ def main() -> None:
     clear_av = [r for r in rows if r["clearing_offered"]]
     clear_taken = sum(r["played_clears"] for r in clear_av)
     sizes = np.bincount([r["played_size"] for r in rows], minlength=6)[1:]
+    blinds = len({(r["seed"], r["ante"], r["blind"]) for r in rows})
+    nd = len(discards)
+    d_sizes = np.bincount([d["n"] for d in discards], minlength=6)[1:] if nd else np.zeros(5, int)
+    d_when_clear = sum(d["could_clear"] for d in discards)
+    no_clear_plays = [r for r in rows if not r["clearing_offered"] and r["discards_left"] > 0 and r["hands_left"] > 1]
     print(f"\n{label}: {n} PlayHand decisions over {args.seeds} seeds")
     print(f"  played the max-scoring combo on offer:        {is_max_offer}/{n} = {100*is_max_offer/n:.0f}%")
     print(f"  played the max-scoring combo of all 218:      {is_max_all}/{n} = {100*is_max_all/n:.0f}%")
@@ -156,6 +171,9 @@ def main() -> None:
     print(f"  a blind-clearing combo was on offer:          {len(clear_av)}/{n}; agent cleared in {clear_taken} of those = {100*clear_taken/max(len(clear_av),1):.0f}%")
     print(f"  table dropout hid a better combo than offered:{dropout_cost}/{n} = {100*dropout_cost/n:.0f}% of decisions")
     print(f"  cards played per hand (1..5):                 {sizes.tolist()}")
+    print(f"  discards: {nd} in {blinds} blinds = {nd/max(blinds,1):.2f} per blind; cards per discard (1..5): {d_sizes.tolist()}")
+    print(f"  discarded while a clearing hand was already held: {d_when_clear}/{max(nd,1)} = {100*d_when_clear/max(nd,1):.0f}%")
+    print(f"  played (instead of discarding) with no clearing hand, discards left, hands to spare: {len(no_clear_plays)}/{n} plays")
     print(f"  scorer sanity (predicted == actual score):    {pred_match}/{n}")
     print(f"wrote {OUT}")
 
