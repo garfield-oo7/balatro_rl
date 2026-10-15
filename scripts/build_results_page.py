@@ -126,7 +126,7 @@ tr.best td { background: var(--felt-soft); }
     <p class="note">For each agent, how many of the same 300 held-out seeds ended with exactly k blinds beaten. 3 = Ante 1 cleared, 6 = Ante 2, 9 = Ante 3.</p>
     <div class="chart" id="c-hist"><div class="tip"></div></div>
     <div class="legend" id="l-hist"></div>
-    <p class="read"><b>How to read it.</b> Random and run01 are a single bar at 0. run02 beats the Small Blind on 81% of seeds, clears Ante 1 on 24%, and gets past Ante 2 on 7%. run03 moves the whole distribution right: Small Blind on 89%, Ante 1 on 44%, Ante 2 on 21%, Ante 3 on 10%, with two seeds reaching Ante 5. The three sibling seeds of run03 (table below; not drawn) sit between run02 and run03: Small Blind on 75–86%, Ante 1 on 28–40%, Ante 2 on 12–20%. The long right tail is seeds where the first shops happened to offer something useful.</p>
+    <p class="read"><b>How to read it.</b> Random and run01 are a single bar at 0. run02 beats the Small Blind on 81% of seeds, clears Ante 1 on 24%, and gets past Ante 2 on 7%. run03 moves the whole distribution right: Small Blind on 89%, Ante 1 on 44%, Ante 2 on 21%, Ante 3 on 10%, with two seeds reaching Ante 5. The three sibling seeds of run03 (table below; not drawn) sit between run02 and run03 from Ante 1 on: Ante 1 cleared on 28–40%, Ante 2 on 12–20%, Ante 3 on 4–10%. On the Small Blind alone seed 2 trails run02 (75% against 81%); seeds 1 and 3 beat it on 84% and 86%. The long right tail is seeds where the first shops happened to offer something useful.</p>
   </div>
 </div>
 
