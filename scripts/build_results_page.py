@@ -136,7 +136,7 @@ tr.best td { background: var(--felt-soft); }
     <p class="note">Three scripted players that never buy anything (notebook entry 15), on the same 300 seeds: <b>greedy</b> plays the highest-scoring combo in its hand and never discards; <b>greedy-discard</b> discards everything outside its best combo when that combo cannot clear the blind; <b>lookahead</b> samples replacement cards from the unseen deck to estimate, for each play or discard, the chance of clearing the blind within the hands left. run03 is the learned agent, shop included.</p>
     <div class="chart" id="c-base"><div class="tip"></div></div>
     <div class="legend" id="l-base"></div>
-    <p class="read"><b>How to read it.</b> Without jokers, hand play alone ends at Ante 2 (800 chips in four hands is out of reach for a plain deck), so every scripted player's bars stop at 4–6 blinds. The question is Ante 1: lookahead clears it on 78% of seeds, greedy-discard on 36%, greedy on 7%, and run03 on 44%. The learned agent's hand play sits between greedy-discard and lookahead; its long right tail comes entirely from what the shop happened to sell it.</p>
+    <p class="read"><b>How to read it.</b> Without jokers, hand play alone ends at Ante 2 (800 chips in four hands is out of reach for a plain deck), so every scripted player's bars stop at 4–6 blinds. The question is Ante 1: lookahead clears it on 78% of seeds, greedy-discard on 36%, greedy on 7%; run03 on 44%, but across the recipe's four training seeds 35 ± 8%, level with the one-line heuristic, and that with a shop the scripted players never use. One lookahead run in 300 passed Ante 2 without a single joker; run03's long right tail comes from what the shop happened to sell it.</p>
   </div>
 </div>
 
