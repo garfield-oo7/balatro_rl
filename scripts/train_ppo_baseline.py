@@ -28,10 +28,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from balatro_wrappers import RunWrapper, make_base_env  # noqa: E402
 
 
-def make_env(index: int, reward_shaping: bool, max_steps: int, wrapped: bool):
+def make_env(index: int, reward_shaping: bool, max_steps: int, wrapped: bool, full_combos: bool = True):
     # Each worker needs its own seed_prefix, otherwise all workers play identical runs.
     def _init():
-        base = make_base_env(max_steps=max_steps, seed_prefix=f"TRAIN{index}", reward_shaping=reward_shaping)
+        base = make_base_env(max_steps=max_steps, seed_prefix=f"TRAIN{index}", reward_shaping=reward_shaping, full_combos=full_combos)
         return RunWrapper(base) if wrapped else base
 
     return _init
@@ -93,6 +93,7 @@ def main() -> None:
     p.add_argument("--gamma", type=float, default=0.99)
     p.add_argument("--max-steps", type=int, default=600, help="truncate an episode after this many steps")
     p.add_argument("--no-shaping", action="store_true", help="(raw mode) use jackdaw's sparse ±1 reward instead of its shaped table")
+    p.add_argument("--legacy-encoding", action="store_true", help="jackdaw's 200-combo dropout table (runs 01-03); default is the full 218-combo table (wrapper note 5)")
     p.add_argument("--raw", action="store_true", help="run01 mode: jackdaw env as-is, no RunWrapper (idle actions allowed, jackdaw reward)")
     p.add_argument("--run-name", default="baseline")
     p.add_argument("--seed", type=int, default=0)
@@ -105,7 +106,7 @@ def main() -> None:
 
     # Wrapped (default): our reward + idle masking; jackdaw's own reward is ignored.
     # Raw: jackdaw's env untouched, with its shaped (or sparse) reward.
-    fns = [make_env(i, not args.no_shaping, args.max_steps, wrapped=not args.raw) for i in range(args.n_envs)]
+    fns = [make_env(i, not args.no_shaping, args.max_steps, wrapped=not args.raw, full_combos=not args.legacy_encoding) for i in range(args.n_envs)]
     env = SubprocVecEnv(fns) if args.subproc else DummyVecEnv(fns)
 
     if args.resume:

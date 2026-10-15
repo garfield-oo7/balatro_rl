@@ -15,6 +15,13 @@ RunWrapper fixes three things found in run01 (see site/lab_notebook.html, entry 
    uniform draw over 500 indices and jackdaw's step() raises IndexError. We end the episode as
    truncated instead, with the honest metrics so far, no terminal reward, and a
    `run/dead_end` record (phase, ante, hand, jokers, consumables, shop) for diagnosis.
+5. Full combo table (notebook entries 14-16). jackdaw keeps only CARD_COMBO_BUDGET = 200 of the
+   218 play (and 218 discard) combos of an 8-card hand, dropping 18 at random on every step,
+   which shifts the meaning of every later action index and nothing in the observation says
+   how. With the budget at 218 an 8-card hand's 452 actions fit the 500 slots and index k is
+   always the k-th combo in lexicographic order. The engine already keeps the hand sorted by
+   rank after every draw, so straights are contiguous slots without any action of ours.
+   `full_combos=False` reproduces the encoding runs 01-03 were trained with.
 """
 from __future__ import annotations
 
@@ -23,15 +30,25 @@ from typing import Any
 import gymnasium as gym
 import numpy as np
 
+import jackdaw.env.gymnasium_wrapper as _jw
 from jackdaw.env import BalatroGymnasiumEnv, DirectAdapter
 
 # Action types (jackdaw spec order) that never change the game outcome.
 IDLE_ACTION_TYPES = frozenset({15, 16, 17, 18, 19, 20})
 PLAYING_PHASE = "selecting_hand"
 GAME_OVER_PHASE = "game_over"
+LEGACY_COMBO_BUDGET = 200   # jackdaw's default: random dropout of 18 combos per step
+FULL_COMBO_BUDGET = 218     # C(8,1)+...+C(8,5): every combo of an 8-card hand
 
 
-def make_base_env(max_steps: int = 600, seed_prefix: str = "TRAIN", reward_shaping: bool = False) -> BalatroGymnasiumEnv:
+def set_combo_budget(full_combos: bool) -> None:
+    """Process-wide: jackdaw reads the budget from its module global at every enumeration."""
+    _jw.CARD_COMBO_BUDGET = FULL_COMBO_BUDGET if full_combos else LEGACY_COMBO_BUDGET
+
+
+def make_base_env(max_steps: int = 600, seed_prefix: str = "TRAIN", reward_shaping: bool = False,
+                  full_combos: bool = True) -> BalatroGymnasiumEnv:
+    set_combo_budget(full_combos)
     return BalatroGymnasiumEnv(
         adapter_factory=DirectAdapter,
         back_keys=["b_red"],
@@ -139,5 +156,5 @@ class RunWrapper(gym.Wrapper):
         return obs, float(reward), terminated, truncated, info
 
 
-def make_env(seed_prefix: str = "TRAIN", max_steps: int = 600, **wrapper_kwargs) -> RunWrapper:
-    return RunWrapper(make_base_env(max_steps=max_steps, seed_prefix=seed_prefix), **wrapper_kwargs)
+def make_env(seed_prefix: str = "TRAIN", max_steps: int = 600, full_combos: bool = True, **wrapper_kwargs) -> RunWrapper:
+    return RunWrapper(make_base_env(max_steps=max_steps, seed_prefix=seed_prefix, full_combos=full_combos), **wrapper_kwargs)

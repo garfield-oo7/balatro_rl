@@ -73,9 +73,10 @@ def main() -> None:
     p.add_argument("--model", default=None)
     p.add_argument("--seeds", type=int, default=50)
     p.add_argument("--seed-offset", type=int, default=100_000)
+    p.add_argument("--legacy-encoding", action="store_true", help="200-combo dropout table (models from runs 01-03)")
     args = p.parse_args()
 
-    env = RunWrapper(make_base_env(seed_prefix="DIAG"))
+    env = RunWrapper(make_base_env(seed_prefix="DIAG", full_combos=not args.legacy_encoding))
     inner = env.env
     rng = np.random.default_rng(0)
     if args.model:
