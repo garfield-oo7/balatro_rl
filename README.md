@@ -31,6 +31,7 @@ Published copies (private to you unless shared):
 | run02 (idle masked, own reward, 1M steps, seed 0) | 2.06 ± 0.24 | 1.33 | 11 blinds (ante 4) | first honest result, and the best of four training seeds; see entry 12 |
 | run02 recipe, seeds 1–3 (1M steps each) | 0.79, 0.66, 0.43 → 0.63 ± 0.18 across these three; 0.99 ± 0.73 across all four 1M seeds | 1.04–1.12 | 10 blinds (ante 4) | the seed-to-seed spread; ± here is the sample sd across training seeds |
 | greedy / greedy-discard / lookahead (scripted hand play, no shop) | 1.01 / 2.24 / **3.34** ± 0.11 | 1.07 / 1.36 / 1.78 | 4 / 5 / 6 blinds | Ante 1 cleared on 7% / 36% / **78%** of seeds; the 5M recipe clears it on 35 ± 8% across its four seeds (level with the heuristic, with a shop); 1 of 300 lookahead runs passed Ante 2; entry 15 |
+| **run04**, seeds 1–3 (same recipe, **full 218-combo action table**, 2M steps) | **3.96 / 4.18 / 3.72 → 3.95 ± 0.23** across seeds | 1.83–1.96 | 15 blinds (ante 6) | paired legacy-table controls at 2M: 2.65 / 1.54 / 2.55 (2.25 ± 0.61); Ante 1 cleared 48 ± 4% vs 25 ± 8%; discards unchanged; entry 16 |
 | **run03** (same recipe, 5M steps, seed 0) | **3.44 ± 0.35** | 1.76 | 13 blinds (ante 5) | best of the four 5M seeds; no trend after ~2M steps (2.0–3.6 in training); crashed once on a simulator dead end and was resumed from 3.15M (entry 12) |
 | run03 recipe, seeds 1–3 (5M steps each) | 3.15, 2.43, 2.57 → 2.90 ± 0.48 across all four 5M seeds | 1.46–1.70 | 13 blinds (ante 5) | every 5M seed beats every 1M seed; paired gain per seed +1.91 ± 0.43; seed 2 still climbing slowly at 5M; see entry 13 |
 
@@ -45,7 +46,7 @@ Source data in `data/`; reproduce with the scripts above.
 | Script | What it does |
 |---|---|
 | `scripts/sim_smoke.py [seconds]` | Random agent in jackdaw; prints steps/s and the observation/action spaces |
-| `scripts/train_ppo_baseline.py --timesteps N --run-name NAME` | MaskablePPO on jackdaw's env (RunWrapper reward by default, `--raw` for jackdaw's); logs to `runs/NAME/tb` |
+| `scripts/train_ppo_baseline.py --timesteps N --run-name NAME` | MaskablePPO on jackdaw's env (RunWrapper reward and the full 218-combo table by default; `--legacy-encoding` for runs 01–03's table, `--raw` for jackdaw's reward); logs to `runs/NAME/tb` |
 | `scripts/evaluate.py --seeds N [--model runs/NAME/final.zip]` | Fixed-seed panel: random vs trained model, with confidence intervals and a dead-end count |
 | `scripts/train_ppo_baseline.py ... --resume runs/NAME/ckpt/ppo_K_steps.zip` | Continues a run from a checkpoint up to `--timesteps` total, same folder and TensorBoard log |
 | `scripts/export_tb_curves.py NAME [NAME ...]` | Exports a run's TensorBoard scalars into `data/training_curves.csv` (replaces that run's rows) |

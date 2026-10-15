@@ -132,6 +132,16 @@ tr.best td { background: var(--felt-soft); }
 
 <div class="grid one">
   <div class="card">
+    <h2>The action-table fix: full table against legacy, seed for seed, at 2M steps</h2>
+    <p class="note">run04 trains the run02 recipe on the full 218-combo table (notebook entry 16). Each run04 seed is paired with the legacy-table run03 copy of the same seed, stopped at its 2M checkpoint: same seed, same deals, same budget, only the action table differs.</p>
+    <div class="chart" id="c-fix"><div class="tip"></div></div>
+    <div class="legend" id="l-fix"></div>
+    <p class="read"><b>How to read it.</b> Light bars are the legacy checkpoints, dark bars the full-table runs. Every pair moves right: Ante 1 cleared on 47 / 53 / 45% against 32 / 16 / 28%, Ante 2 on 28 / 28 / 24% against 15 / 6 / 12%. Across seeds, 3.95 ± 0.23 blinds against 2.25 ± 0.61; the worst full-table seed beats the best legacy seed, at the same budget, and beats the best 5M legacy model (3.44).</p>
+  </div>
+</div>
+
+<div class="grid one">
+  <div class="card">
     <h2>Hand play alone: scripted players against the learned agent</h2>
     <p class="note">Three scripted players that never buy anything (notebook entry 15), on the same 300 seeds: <b>greedy</b> plays the highest-scoring combo in its hand and never discards; <b>greedy-discard</b> discards everything outside its best combo when that combo cannot clear the blind; <b>lookahead</b> samples replacement cards from the unseen deck to estimate, for each play or discard, the chance of clearing the blind within the hands left. run03 is the learned agent, shop included.</p>
     <div class="chart" id="c-base"><div class="tip"></div></div>
@@ -178,10 +188,10 @@ tr.best td { background: var(--felt-soft); }
 <script>
 (function () {
   var D = JSON.parse(document.getElementById('data').textContent);
-  var COL = ['var(--s1)', 'var(--s2)', 'var(--s3)', 'var(--s4)'];
-  var RUNCOL = { run01: 'var(--s2)', run02: 'var(--s1)', run03: 'var(--s4)' };
-  var isCopy = function (n) { return /^run0[23]_s\d+$/.test(n); };   // extra seeds of a recipe: thin lines in the recipe's colour
-  var colOf = function (n) { return RUNCOL[n] || (/^run02_s/.test(n) ? 'var(--s1)' : isCopy(n) ? 'var(--s4)' : COL[0]); };
+  var COL = ['var(--s1)', 'var(--s2)', 'var(--s3)', 'var(--s4)', 'var(--muted)', 'var(--fg)'];
+  var RUNCOL = { run01: 'var(--s2)', run02: 'var(--s1)', run03: 'var(--s4)', run04: 'var(--s3)' };
+  var isCopy = function (n) { return /^run0[23]_s\d+$/.test(n); };   // run04 has no seed-0 parent: its three copies are drawn at full weight   // extra seeds of a recipe: thin lines in the recipe's colour
+  var colOf = function (n) { return RUNCOL[n] || (/^run02_s/.test(n) ? 'var(--s1)' : /^run04_s/.test(n) ? 'var(--s3)' : isCopy(n) ? 'var(--s4)' : COL[0]); };
   var orderNames = function (names) { return names.slice().sort(function (a, b) { return (isCopy(a) ? 0 : 1) - (isCopy(b) ? 0 : 1) || (a < b ? -1 : a > b ? 1 : 0); }); };
   var f2 = function (x) { return Number(x).toFixed(2); };
   var f0 = function (x) { return Math.round(Number(x)).toLocaleString(); };
@@ -206,10 +216,13 @@ tr.best td { background: var(--felt-soft); }
   };
   var seedSet = function (base) { return greedy.filter(function (r) { return r.agent === base || new RegExp('^' + base + '_s\\d+$').test(r.agent); }).map(function (r) { return +r.mean_blinds; }); };
   var S1M = stats(seedSet('run02')), S5M = stats(seedSet('run03'));
+  var S2F = stats(greedy.filter(function (r) { return /^run04_s\d+$/.test(r.agent); }).map(function (r) { return +r.mean_blinds; }));
+  var S2L = stats(greedy.filter(function (r) { return /^run03_s\d+@2M$/.test(r.agent); }).map(function (r) { return +r.mean_blinds; }));
   var pm = function (st) { return f2(st.mean) + ' ± ' + f2(st.sd); };
   var gap = S5M.n && S1M.n ? (S5M.min > S1M.max ? 'Every 5M copy scores above every 1M copy, including the lucky one, so for this recipe five million steps beats one million across seeds.' : 'The two ranges overlap, so across seeds the extra steps do not separate the budgets.') : '';
   document.getElementById('take').textContent = 'The run02 recipe at one million steps gives ' + f2(S1M.min) + ' to ' + f2(S1M.max) + ' blinds per run across ' + S1M.n + ' training seeds (' + pm(S1M) + '); the ' + f2(R2.mean_blinds) + ' reported first was the best draw, seed 0. '
     + (S5M.n ? 'The same recipe for five million steps gives ' + f2(S5M.min) + ' to ' + f2(S5M.max) + ' across ' + S5M.n + ' seeds (' + pm(S5M) + '). ' + gap + ' ' : '')
+    + (S2F.n ? 'With the full 218-combo action table (run04, ' + S2F.n + ' seeds at 2M steps): ' + pm(S2F) + ' against ' + pm(S2L) + ' for the same seeds\' legacy-table checkpoints at 2M, and above every 5M legacy copy. ' : '')
     + 'Best single model: ' + BEST.agent + ', ' + f2(BEST.mean_blinds) + ' blinds per run on the same 300 held-out seeds (random: ' + f2(RND.mean_blinds) + ', run01: ' + f2(R1.mean_blinds) + '), reaching Ante ' + BEST.max_ante + ' at best. Three of the four 5M curves flatten after about two million steps; seed 2 is still climbing slowly at 5M. No wins yet: the shop is not learned.';
   var tiles = [
     [BEST.agent + ' · blinds beaten per run', f2(BEST.mean_blinds), '± ' + f2(BEST.blinds_ci95) + ' (95% CI) · greedy · 300 seeds · ' + fk(+BESTRUN.timesteps) + ' steps', true],
@@ -272,7 +285,8 @@ tr.best td { background: var(--felt-soft); }
   }
 
   // ---- grouped histogram ----
-  function histChart(id, legendId, rows, agents) {
+  function histChart(id, legendId, rows, agents, cols, ops) {
+    cols = cols || COL; ops = ops || [];
     var by0 = function (r) { return agents.indexOf(r.agent) >= 0; };
     var box = document.getElementById(id);
     var K = 14; rows.forEach(function (r) { if (by0(r) && +r.seeds > 0 && +r.blinds_beaten + 1 > K) K = +r.blinds_beaten + 1; });
@@ -288,9 +302,9 @@ tr.best td { background: var(--felt-soft); }
       svg.appendChild(el('text', { x: m.l + gw * (k + 0.5), y: m.t + ih + 16, 'text-anchor': 'middle', 'class': 'svgt' }, String(k)));
       agents.forEach(function (a, ai) {
         var v = by[a][k], x = m.l + gw * k + gw * 0.11 + bw * ai;
-        var rect = el('rect', { x: x, y: Y(v), width: bw, height: Y(0) - Y(v), rx: 2, fill: COL[ai] });
+        var rect = el('rect', { x: x, y: Y(v), width: bw, height: Y(0) - Y(v), rx: 2, fill: cols[ai], 'fill-opacity': ops[ai] == null ? 1 : ops[ai] });
         (function (a, k, v, ai) {
-          rect.addEventListener('mousemove', function (ev) { var r = svg.getBoundingClientRect(); tip(box, '<div style="color:var(--muted)">' + k + ' blinds</div><div><i style="background:' + COL[ai] + '"></i>' + a + ': ' + v + ' of 300 seeds</div>', ev.clientX - r.left, ev.clientY - r.top); });
+          rect.addEventListener('mousemove', function (ev) { var r = svg.getBoundingClientRect(); tip(box, '<div style="color:var(--muted)">' + k + ' blinds</div><div><i style="background:' + cols[ai] + '"></i>' + a + ': ' + v + ' of 300 seeds</div>', ev.clientX - r.left, ev.clientY - r.top); });
           rect.addEventListener('mouseleave', function () { untip(box); });
         })(a, k, v, ai);
         svg.appendChild(rect);
@@ -298,7 +312,7 @@ tr.best td { background: var(--felt-soft); }
     }
     svg.appendChild(el('text', { x: m.l + iw / 2, y: H - 4, 'text-anchor': 'middle', 'class': 'svgt' }, 'blinds beaten in the run'));
     box.insertBefore(svg, box.firstChild);
-    document.getElementById(legendId).innerHTML = agents.map(function (a, i) { return '<span><i style="background:' + COL[i] + '"></i>' + a + '</span>'; }).join('');
+    document.getElementById(legendId).innerHTML = agents.map(function (a, i) { return '<span><i style="background:' + cols[i] + (ops[i] != null ? ';opacity:' + ops[i] : '') + '"></i>' + a + '</span>'; }).join('');
   }
 
   function draw() {
@@ -309,6 +323,7 @@ tr.best td { background: var(--felt-soft); }
   }
   draw(); histChart('c-hist', 'l-hist', D.hist, ['random', 'run01 greedy', 'run02 greedy', 'run03 greedy']);
   histChart('c-base', 'l-base', D.hist, ['greedy scripted', 'greedy-discard scripted', 'lookahead scripted', 'run03 greedy']);
+  histChart('c-fix', 'l-fix', D.hist, ['run03_s1@2M greedy', 'run04_s1 greedy', 'run03_s2@2M greedy', 'run04_s2 greedy', 'run03_s3@2M greedy', 'run04_s3 greedy'], ['var(--s4)', 'var(--s3)', 'var(--s4)', 'var(--s3)', 'var(--s4)', 'var(--s3)'], [0.4, 1, 0.4, 1, 0.4, 1]);
   var rt; window.addEventListener('resize', function () { clearTimeout(rt); rt = setTimeout(draw, 150); });
 
   // ---- tables ----

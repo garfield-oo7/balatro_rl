@@ -455,5 +455,41 @@ model.learn(total_timesteps=1_000_000, callback=[BalatroStatsCallback(), Checkpo
   <ul class="learn"><li>Primer §8 step 3: baselines before training, and why "beats random" is not a result.</li><li>Primer §7: determinisation; why the lookahead samples the deck instead of reading it.</li><li>Primer §9: imitation from a teacher as a starting point, and its ceiling.</li></ul>
 </div>
 
+<!-- ENTRY 16 -->
+<div class="entry" id="run04">
+  <div class="head"><span class="num">16</span><h2>run04: the full action table. Hand play improves, discards do not.</h2><span class="date">16 Oct 2026</span></div>
+  <div class="files">scripts/balatro_wrappers.py (note 5) · tests/test_full_combo_table.py · runs/run04_s1–s3 · data/hand_play_diagnostic_run04_s2.csv</div>
+  <h3>Why</h3>
+  <p>Entries 14 and 15: the agent throws away winning hands, and jackdaw's action table drops 18 of an 8-card hand's 218 combos at random every step, so the meaning of an action index jitters and the policy cannot see it. Hypothesis: with a stable table, the same recipe learns hand play better.</p>
+  <h3>What changed</h3>
+  <ul><li><code>CARD_COMBO_BUDGET</code> 200 → 218 (set by <code>make_base_env(full_combos=True)</code>, the default now). An 8-card hand's 218 plays + 218 discards + 16 idle actions = 452 fit the 500 slots, so index k is always the k-th combo in lexicographic order. <code>--legacy-encoding</code> on the train, evaluate and diagnostic scripts keeps runs 01–03 reproducible.</li><li>The planned "sort the hand" half was unnecessary: the engine already re-sorts the hand by rank after every draw (223 of 223 decisions in a random walk were sorted), so straights are already contiguous slots.</li><li><code>tests/test_full_combo_table.py</code>: the table is exactly the 218 combos in order; the legacy table has 200; and a lockstep test plays the same cards under both tables and gets identical chips, dollars and phases, so the game and its RNG are untouched.</li></ul>
+  <h3>Command</h3>
+<pre><code>for s in 1 2 3; do .balatro/bin/python scripts/train_ppo_baseline.py --timesteps 2000000 --n-envs 8 --seed $s --run-name run04_s$s; done
+.balatro/bin/python scripts/evaluate.py --seeds 300 --model runs/run04_s1/final.zip
+.balatro/bin/python scripts/evaluate.py --seeds 300 --legacy-encoding --model runs/run03_s1/ckpt/ppo_2000000_steps.zip   # the control
+.balatro/bin/python scripts/diagnose_hand_play.py --model runs/run04_s2/final.zip --seeds 50</code></pre>
+  <h3>Observed: paired, seed for seed, same 2M budget, same 300 panel seeds</h3>
+  <div class="tablewrap"><table><thead><tr><th>Seed</th><th>Legacy table (run03_s&middot; at 2M)</th><th>Full table (run04_s&middot;)</th><th>Ante 1 cleared</th><th>Ante 2 cleared</th></tr></thead><tbody>
+  <tr><td>1</td><td>2.65 ± 0.33</td><td><b>3.96 ± 0.40</b></td><td>32% → <b>47%</b></td><td>15% → 28%</td></tr>
+  <tr><td>2</td><td>1.54 ± 0.29</td><td><b>4.18 ± 0.38</b></td><td>16% → <b>53%</b></td><td>6% → 28%</td></tr>
+  <tr><td>3</td><td>2.55 ± 0.31</td><td><b>3.72 ± 0.37</b></td><td>28% → <b>45%</b></td><td>12% → 24%</td></tr>
+  <tr><td><b>across seeds</b></td><td>2.25 ± 0.61</td><td><b>3.95 ± 0.23</b></td><td>25 ± 8% → <b>48 ± 4%</b></td><td>11 ± 5% → 27 ± 2%</td></tr></tbody></table></div>
+  <p>Training: 22.7 minutes each, three runs sharing the machine (~1,400 steps/s each, not comparable with solo runs). Max ante reached in training: 7 (seed 1). Dead ends: 5 in 6M steps, all the same state as entry 12 (The Hook, empty hand), handled by the guard.</p>
+  <h3>Observed: the hand-play diagnostic (entry 14), 50 panel seeds</h3>
+  <div class="tablewrap"><table><thead><tr><th></th><th>run03 (legacy, 5M)</th><th>run04_s2 (full, 2M)</th><th>run04_s1</th></tr></thead><tbody>
+  <tr><td>Played the max-scoring combo on offer</td><td>28%</td><td><b>36%</b></td><td><b>45%</b></td></tr>
+  <tr><td>Played score ÷ best on offer (mean)</td><td>0.59</td><td>0.66</td><td></td></tr>
+  <tr><td>Cleared the blind when a clearing hand was held</td><td>55%</td><td>62%</td><td>59%</td></tr>
+  <tr><td>Discards per blind</td><td>2.10</td><td>2.15</td><td>2.33</td></tr>
+  <tr><td>Discarded while already holding a clearing hand</td><td>29%</td><td><b>32%</b></td><td><b>36%</b></td></tr>
+  <tr><td>Played with no clearing hand, discards left, hands to spare</td><td>221 / 671</td><td>250 / 709</td><td>231 / 711</td></tr></tbody></table></div>
+  <h3>What this does and does not mean</h3>
+  <ul><li><b>The table was a real bottleneck.</b> Every seed improved, the worst full-table seed (3.72) beats the best legacy seed at the same budget (2.65) and the best legacy model at 5M (3.44), and the across-seed spread shrank from 0.61 to 0.23. This is the first recipe change in the project with a measured effect across seeds, and it cost one constant.</li><li><b>It fixed what it could fix: hand selection.</b> The best-combo rate rose from 28% to 36–45% and the agent now plays 5 cards slightly less rigidly. With a stable index the policy can at least learn which slot is which hand.</li><li><b>It did nothing for discards.</b> Discards per blind, discards made while already holding a winning hand (29% → 32–36%), and plays made when it should have discarded are all unchanged or worse. The agent discards as a reflex, not as a tool; it has no way to know what it holds is worth, because nothing in its observation says so (entry 14's second finding, and the owner's point about discards being the core skill of the game). The lookahead player clears Ante 1 on 78% purely by discarding well; run04 is at 48%.</li><li><b>The by-ante decay remains.</b> Same recipe, same reward; only the shop luck is different. Beyond Ante 2 nothing here changed.</li><li>Three seeds per side at 2M; the controls are checkpoints of the 5M runs rather than separate 2M runs, which is the same thing for a deterministic-per-seed trainer (entry 13 confirmed the curves match through the shared prefix).</li></ul>
+  <h3>What this suggests next</h3>
+  <p>The agent cannot value its own hand. Proposed next experiment, from the advisor review: put the score of every playable combo into the observation, as a 218-number vector aligned with the PlayHand action slots (possible only now that the slots are stable), each divided by the chips still needed so "≥ 1" means "this clears". Not cheating: the game shows the hand type and base chips × mult of any selection, and the remaining-deck view, so every input is observable by a human player; what stays hidden is the deck order. Discard combos get no scores, so what to discard is still learned. Cost to watch: scoring per decision must stay under ~1 ms (score the structural combo set, not all 218; copy only jokers and RNG, not the whole state) or steps/s collapses. Acceptance: the vector's argmax equals the diagnostic's best combo; a policy that only plays the argmax reproduces the greedy baseline (1.01 blinds, 7% Ante 1); then features vs no features, 3 seeds × 2M, judged on Ante 1 clears across seeds and the two discard metrics above. If the "discarded while holding a clearing hand" rate does not collapse, behaviour-cloning the lookahead's discards is next.</p>
+  <h3>Learn</h3>
+  <ul class="learn"><li>Primer §6: why an action index must mean the same thing every step before a policy can learn it.</li><li>Paired experiments: same seed, same deals, same budget, one change; the across-seed spread is the error bar.</li><li>Observable vs hidden information: features computed from what a player can see are fair; the deck order is not.</li></ul>
+</div>
+
 <p class="foot">Lab notebook · appended as the project moves · the repo is the source of truth when they disagree.</p>
 </div>

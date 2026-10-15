@@ -8,3 +8,6 @@ run03,2026-10-16,5000000,8,"ours: +1 blind, +1 ante, +10 win, -1 loss, -0.02 ste
 run03_s1,2026-10-16,5000000,8,"ours: +1 blind, +1 ante, +10 win, -1 loss, -0.02 step",yes,600,32.8,2538,3.15,2.73
 run03_s2,2026-10-16,5000000,8,"ours: +1 blind, +1 ante, +10 win, -1 loss, -0.02 step",yes,600,33.0,2525,2.43,1.94
 run03_s3,2026-10-16,5000000,8,"ours: +1 blind, +1 ante, +10 win, -1 loss, -0.02 step",yes,600,30.0,2782,2.57,2.53
+run04_s1,2026-10-16,2000000,8,"ours: +1 blind, +1 ante, +10 win, -1 loss, -0.02 step",yes,600,22.7,1405,3.96,3.85
+run04_s2,2026-10-16,2000000,8,"ours: +1 blind, +1 ante, +10 win, -1 loss, -0.02 step",yes,600,22.6,1403,4.18,3.59
+run04_s3,2026-10-16,2000000,8,"ours: +1 blind, +1 ante, +10 win, -1 loss, -0.02 step",yes,600,22.8,1397,3.72,3.12
