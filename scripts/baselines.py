@@ -64,52 +64,7 @@ def all_combos(n: int) -> list[tuple[int, ...]]:
     return [c for k in range(1, min(5, n) + 1) for c in combinations(range(n), k)]
 
 
-def rank_id(c) -> int:
-    return int(c.base.id)  # 2..14, ace = 14
-
-
-def structural_combos(hand: list) -> list[tuple[int, ...]]:
-    """A small set of combos that contains the best play for ordinary jokers:
-    best of each hand type (pairs, trips, quads, two pair, full house, straights, flushes,
-    high card) plus the five highest cards."""
-    by_rank: dict[int, list[int]] = defaultdict(list)
-    by_suit: dict[Any, list[int]] = defaultdict(list)
-    for i, c in enumerate(hand):
-        by_rank[rank_id(c)].append(i)
-        by_suit[c.base.suit].append(i)
-    nominal = lambda i: hand[i].base.nominal  # noqa: E731
-    out: set[tuple[int, ...]] = set()
-    groups = sorted(by_rank.items(), key=lambda kv: (-len(kv[1]), -kv[0]))
-    for r, idx in groups:
-        idx = sorted(idx, key=lambda i: -nominal(i))
-        for k in (2, 3, 4):
-            if len(idx) >= k:
-                out.add(tuple(sorted(idx[:k])))
-    pairs = [sorted(idx, key=lambda i: -nominal(i))[:2] for r, idx in groups if len(idx) >= 2]
-    trips = [sorted(idx, key=lambda i: -nominal(i))[:3] for r, idx in groups if len(idx) >= 3]
-    for a, b in combinations(pairs, 2):
-        out.add(tuple(sorted(a + b)))
-    for t in trips:
-        for p in pairs:
-            if rank_id(hand[p[0]]) != rank_id(hand[t[0]]):
-                out.add(tuple(sorted(t + p)))
-    # straights (ace high and low)
-    ranks_present = {r: sorted(idx, key=lambda i: -nominal(i))[0] for r, idx in by_rank.items()}
-    if 14 in ranks_present:
-        ranks_present[1] = ranks_present[14]
-    for low in range(1, 11):
-        window = [low + k for k in range(5)]
-        if all(r in ranks_present for r in window):
-            out.add(tuple(sorted(ranks_present[r] for r in window)))
-    # flushes
-    for s, idx in by_suit.items():
-        if len(idx) >= 5:
-            out.add(tuple(sorted(sorted(idx, key=lambda i: -nominal(i))[:5])))
-    # high card, and the five highest cards
-    top = sorted(range(len(hand)), key=lambda i: -nominal(i))
-    out.add((top[0],))
-    out.add(tuple(sorted(top[:5])))
-    return sorted(out)
+from hand_features import rank_id, structural_combos  # noqa: E402  (shared with the observation features)
 
 
 def best_play(gs: dict, hand: list, combos: list[tuple[int, ...]]) -> tuple[tuple[int, ...], int]:

@@ -74,10 +74,14 @@ def main() -> None:
     p.add_argument("--seeds", type=int, default=50)
     p.add_argument("--seed-offset", type=int, default=100_000)
     p.add_argument("--legacy-encoding", action="store_true", help="200-combo dropout table (models from runs 01-03)")
+    p.add_argument("--hand-features", action="store_true", help="model was trained with the hand-summary observation")
     args = p.parse_args()
 
     env = RunWrapper(make_base_env(seed_prefix="DIAG", full_combos=not args.legacy_encoding))
-    inner = env.env
+    if args.hand_features:
+        from hand_features import HandSummaryWrapper
+        env = HandSummaryWrapper(env)
+    inner = env.env.env if args.hand_features else env.env
     rng = np.random.default_rng(0)
     if args.model:
         from sb3_contrib import MaskablePPO

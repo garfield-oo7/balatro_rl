@@ -156,5 +156,10 @@ class RunWrapper(gym.Wrapper):
         return obs, float(reward), terminated, truncated, info
 
 
-def make_env(seed_prefix: str = "TRAIN", max_steps: int = 600, full_combos: bool = True, **wrapper_kwargs) -> RunWrapper:
-    return RunWrapper(make_base_env(max_steps=max_steps, seed_prefix=seed_prefix, full_combos=full_combos), **wrapper_kwargs)
+def make_env(seed_prefix: str = "TRAIN", max_steps: int = 600, full_combos: bool = True, hand_features: bool = False,
+             **wrapper_kwargs) -> gym.Env:
+    env = RunWrapper(make_base_env(max_steps=max_steps, seed_prefix=seed_prefix, full_combos=full_combos), **wrapper_kwargs)
+    if hand_features:
+        from hand_features import HandSummaryWrapper  # scripts/hand_features.py (notebook entry 17)
+        env = HandSummaryWrapper(env)
+    return env
