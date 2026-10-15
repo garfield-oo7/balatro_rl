@@ -1,0 +1,31 @@
+# evaluate.py stdout, 300-seed panel (seeds 100000-100299), greedy, 2026-10-16
+
+## run02_recheck  (.balatro/bin/python scripts/evaluate.py --seeds 300 --model runs/run02/final.zip)
+        random | n= 300 | ante 1.00 ± 0.00 (max 1) | rounds beaten 0.00 ± 0.01 (max 1) | win 0.0% ± 0.0 | len 9 | dead ends 0 | 1s
+                 blinds-beaten histogram: {0: 299, 1: 1}
+  ppo (greedy) | n= 300 | ante 1.33 ± 0.07 (max 4) | rounds beaten 2.06 ± 0.24 (max 11) | win 0.0% ± 0.0 | len 28 | dead ends 0 | 3s
+                 blinds-beaten histogram: {0: 57, 1: 105, 2: 67, 3: 14, 4: 12, 5: 23, 6: 3, 7: 7, 8: 7, 9: 1, 10: 3, 11: 1}
+
+## run02_s1  (.balatro/bin/python scripts/evaluate.py --seeds 300 --model runs/run02_s1/final.zip)
+        random | n= 300 | ante 1.00 ± 0.00 (max 1) | rounds beaten 0.00 ± 0.01 (max 1) | win 0.0% ± 0.0 | len 9 | dead ends 0 | 1s
+                 blinds-beaten histogram: {0: 299, 1: 1}
+  ppo (greedy) | n= 300 | ante 1.12 ± 0.05 (max 4) | rounds beaten 0.79 ± 0.18 (max 10) | win 0.0% ± 0.0 | len 11 | dead ends 0 | 1s
+                 blinds-beaten histogram: {0: 193, 1: 62, 2: 19, 3: 5, 4: 7, 5: 7, 6: 1, 8: 3, 9: 1, 10: 2}
+
+## run02_s2  (.balatro/bin/python scripts/evaluate.py --seeds 300 --model runs/run02_s2/final.zip)
+        random | n= 300 | ante 1.00 ± 0.00 (max 1) | rounds beaten 0.00 ± 0.01 (max 1) | win 0.0% ± 0.0 | len 9 | dead ends 0 | 1s
+                 blinds-beaten histogram: {0: 299, 1: 1}
+  ppo (greedy) | n= 300 | ante 1.08 ± 0.04 (max 4) | rounds beaten 0.66 ± 0.15 (max 10) | win 0.0% ± 0.0 | len 11 | dead ends 0 | 1s
+                 blinds-beaten histogram: {0: 196, 1: 64, 2: 22, 3: 5, 4: 2, 5: 7, 6: 1, 7: 1, 8: 1, 10: 1}
+
+## run02_s3  (.balatro/bin/python scripts/evaluate.py --seeds 300 --model runs/run02_s3/final.zip)
+        random | n= 300 | ante 1.00 ± 0.00 (max 1) | rounds beaten 0.00 ± 0.01 (max 1) | win 0.0% ± 0.0 | len 9 | dead ends 0 | 1s
+                 blinds-beaten histogram: {0: 299, 1: 1}
+  ppo (greedy) | n= 300 | ante 1.04 ± 0.03 (max 3) | rounds beaten 0.43 ± 0.11 (max 7) | win 0.0% ± 0.0 | len 9 | dead ends 0 | 1s
+                 blinds-beaten histogram: {0: 218, 1: 60, 2: 13, 3: 3, 4: 1, 5: 2, 6: 1, 7: 2}
+
+## run03  (.balatro/bin/python scripts/evaluate.py --seeds 300 --model runs/run03/final.zip)
+        random | n= 300 | ante 1.00 ± 0.00 (max 1) | rounds beaten 0.00 ± 0.01 (max 1) | win 0.0% ± 0.0 | len 9 | dead ends 0 | 1s
+                 blinds-beaten histogram: {0: 299, 1: 1}
+  ppo (greedy) | n= 300 | ante 1.76 ± 0.12 (max 5) | rounds beaten 3.44 ± 0.35 (max 13) | win 0.0% ± 0.0 | len 40 | dead ends 0 | 5s
+                 blinds-beaten histogram: {0: 32, 1: 76, 2: 59, 3: 19, 4: 19, 5: 31, 6: 7, 7: 9, 8: 18, 9: 9, 10: 13, 11: 6, 12: 1, 13: 1}
