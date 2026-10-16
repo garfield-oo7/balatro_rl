@@ -1,0 +1,111 @@
+"""Re-evaluate every recorded agent on the installed jackdaw, for a simulator upgrade.
+
+data/eval_summary.csv holds results measured on jackdaw e66de78. After an upgrade the same models
+play a changed game, so each row is replayed on the same 300 panel seeds with the same flags and
+written to data/jackdaw_<commit>/ with the same columns (eval_summary.csv, eval_histogram.csv)
+plus per_seed.csv (blinds per panel seed, for paired comparisons later). The old files are not
+touched. Rows measured in the mutated game (entry 19) are not replayed; their real-game rows are.
+Scripted baselines come from baselines.py --out (greedy, greedy-discard; lookahead is slow and
+replayed only when asked).
+
+Usage:
+    .balatro/bin/python scripts/reevaluate.py --workers 12
+"""
+from __future__ import annotations
+
+import argparse
+import csv
+import json
+import sys
+from concurrent.futures import ProcessPoolExecutor
+from importlib.metadata import distribution
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+ROOT = Path(__file__).resolve().parent.parent
+
+# agent row -> (model path or None for random, mode, flags). Flags as each row's note records them.
+LEGACY = {"legacy_encoding": True}
+ROWS: list[tuple[str, str | None, str, dict]] = [
+    ("random", None, "n/a", {}),
+    ("run01", "runs/run01/final.zip", "greedy", {**LEGACY, "allow_idle": True}),
+    ("run01", "runs/run01/final.zip", "sampled", {**LEGACY, "allow_idle": True}),
+    ("run02", "runs/run02/final.zip", "greedy", LEGACY),
+    ("run02", "runs/run02/final.zip", "sampled", LEGACY),
+    *[(f"run02_s{k}", f"runs/run02_s{k}/final.zip", "greedy", LEGACY) for k in (1, 2, 3)],
+    ("run03", "runs/run03/final.zip", "greedy", LEGACY),
+    *[(f"run03_s{k}", f"runs/run03_s{k}/final.zip", "greedy", LEGACY) for k in (1, 2, 3)],
+    *[(f"run03_s{k}@2M", f"runs/run03_s{k}/ckpt/ppo_2000000_steps.zip", "greedy", LEGACY) for k in (1, 2, 3)],
+    *[(f"run04_s{k}", f"runs/run04_s{k}/final_2M.zip", "greedy", {}) for k in (1, 2, 3)],
+    *[(f"run04_s{k}@5M", f"runs/run04_s{k}/final.zip", "greedy", {}) for k in (1, 2, 3)],
+    *[(f"run05_s{k}@2M-real", f"runs/run05_s{k}/final_2M.zip", "greedy", {"hand_features": True}) for k in (1, 2, 3)],
+    *[(f"run05_s{k}@real", f"runs/run05_s{k}/final.zip", "greedy", {"hand_features": True}) for k in (1, 2, 3)],
+    *[(f"run05r_s{k}", f"runs/run05r_s{k}/final.zip", "greedy", {"hand_features": True}) for k in (1, 2, 3)],
+    *[(f"run05r_s{k}@2M", f"runs/run05r_s{k}/ckpt/ppo_2000000_steps.zip", "greedy", {"hand_features": True}) for k in (1, 2, 3)],
+    *[(f"run06_s{k}", f"runs/run06_s{k}/final.zip", "greedy", {"scored_menu": True}) for k in (1, 2, 3)],
+    *[(f"run06_s{k}@2M", f"runs/run06_s{k}/ckpt/ppo_2000000_steps.zip", "greedy", {"scored_menu": True}) for k in (1, 2, 3)],
+]
+
+
+def jackdaw_commit() -> str:
+    return json.loads(distribution("jackdaw").read_text("direct_url.json"))["vcs_info"]["commit_id"][:7]
+
+
+def evaluate_row(row, n_seeds: int, seed_offset: int) -> tuple[str, str, dict]:
+    import numpy as np
+    from evaluate import run_panel
+    agent, model_path, mode, flags = row
+    full, mask_idle = not flags.get("legacy_encoding", False), not flags.get("allow_idle", False)
+    if model_path is None:
+        rng = np.random.default_rng(0)
+        policy = lambda obs, mask: rng.choice(np.flatnonzero(mask))  # noqa: E731
+    else:
+        from sb3_contrib import MaskablePPO
+        model = MaskablePPO.load(str(ROOT / model_path), device="cpu")
+
+        def policy(obs, mask):
+            return int(model.predict(obs, action_masks=mask, deterministic=mode != "sampled")[0])
+    res = run_panel(policy, n_seeds, seed_offset, agent, mask_idle, full, flags.get("hand_features", False), flags.get("scored_menu", False))
+    return agent, mode, res
+
+
+def main() -> None:
+    p = argparse.ArgumentParser()
+    p.add_argument("--workers", type=int, default=8)
+    p.add_argument("--seeds", type=int, default=300)
+    p.add_argument("--seed-offset", type=int, default=100_000)
+    args = p.parse_args()
+    commit = jackdaw_commit()
+    out = ROOT / "data" / f"jackdaw_{commit}"
+    out.mkdir(parents=True, exist_ok=True)
+    old = {(r["agent"], r["mode"]): r for r in csv.DictReader(open(ROOT / "data" / "eval_summary.csv"))}
+    with ProcessPoolExecutor(args.workers) as pool:
+        results = list(pool.map(evaluate_row, ROWS, [args.seeds] * len(ROWS), [args.seed_offset] * len(ROWS)))
+    summary, hist, per_seed = [], [], []
+    for (agent, mode, r), row in zip(results, ROWS):
+        prev = old.get((agent, mode))
+        sc = r["score_check"]
+        check = f"; score check {sc['matches']}/{sc['checks']} (random {sc.get('mismatch_random', 0)}, view {sc.get('mismatch_view', 0)}, unexplained {sc.get('mismatch_unexplained', 0)})" if sc.get("checks") else ""
+        summary.append({
+            "agent": agent, "mode": mode, "n_seeds": r["n"], "mean_blinds": round(r["mean_rounds"], 2), "blinds_ci95": round(r["rounds_ci"], 2),
+            "mean_ante": round(r["mean_ante"], 2), "ante_ci95": round(r["ante_ci"], 2), "max_blinds": r["max_rounds"], "max_ante": r["max_ante"],
+            "win_rate": round(r["win_rate"], 4), "mean_steps": round(r["mean_len"]),
+            "note": f"re-evaluated on jackdaw {commit}, {row[1] or 'random policy'}; e66de78 row: {prev['mean_blinds'] if prev else 'none'} blinds{check}",
+        })
+        name = agent if mode == "n/a" else f"{agent} {mode}"        # eval_histogram.csv's naming
+        hist += [{"agent": name, "blinds_beaten": b, "seeds": c} for b, c in sorted(r["rounds_hist"].items())]
+        per_seed += [{"agent": agent, "mode": mode, "seed": args.seed_offset + i, "blinds": b} for i, b in enumerate(r["blinds"])]
+    for name, rows in (("eval_summary.csv", summary), ("eval_histogram.csv", hist), ("per_seed.csv", per_seed)):
+        with open(out / name, "w", newline="") as f:
+            w = csv.DictWriter(f, fieldnames=list(rows[0]))
+            w.writeheader()
+            w.writerows(rows)
+    print(f"{'agent':>18s} {'mode':>8s} {'e66de78':>8s} {commit:>8s}")
+    for s in summary:
+        prev = old.get((s["agent"], s["mode"]))
+        print(f"{s['agent']:>18s} {s['mode']:>8s} {prev['mean_blinds'] if prev else '-':>8} {s['mean_blinds']:>8.2f}")
+    print(f"wrote {out}")
+
+
+if __name__ == "__main__":
+    main()

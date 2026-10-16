@@ -284,6 +284,7 @@ def main() -> None:
     p.add_argument("--workers", type=int, default=8)
     p.add_argument("--draws", type=int, default=6)
     p.add_argument("--depth", type=int, default=2)
+    p.add_argument("--out", default=None, help="JSON path (default data/baseline_<policy>.json)")
     args = p.parse_args()
     seeds = list(range(args.seed_offset, args.seed_offset + args.seeds))
     chunks = [seeds[i::args.workers] for i in range(args.workers)]
@@ -299,7 +300,7 @@ def main() -> None:
           f" | ante2 clear {100*s['ante2_clear']:.0f}% | win {100*s['win_rate']:.1f}% | steps {s['mean_steps']:.0f}"
           f" | dead ends {s['dead_ends']} | {s['wall_seconds']:.0f}s wall")
     print(f"{'':>16s}   histogram: {s['hist']}")
-    out = ROOT / "data" / f"baseline_{args.policy}.json"
+    out = Path(args.out) if args.out else ROOT / "data" / f"baseline_{args.policy}.json"
     out.write_text(json.dumps({"summary": s, "per_seed": res}, indent=1))
     print(f"wrote {out}")
 

@@ -77,6 +77,58 @@ tr.best td { background: var(--felt-soft); }
 
 <div class="tiles" id="tiles"></div>
 
+<div class="grid one">
+  <div class="card" id="upgrade">
+    <h2>Simulator upgrade: every agent re-evaluated on jackdaw ca0c061</h2>
+    <p class="note">Every number on this page below this card was measured on jackdaw e66de78. On 16 Oct 2026 the project moved to ca0c061 (upstream fixes for issues #19–#24: consumables usable while a pack is open, Observatory, Credit Card, Baseball Card, Glass Joker). The same models were replayed on the same 300 panel seeds with the same flags (<code>scripts/reevaluate.py</code>, <code>data/jackdaw_ca0c061/</code>). Rows measured in the mutated game (entry 19) are not replayed; their real-game rows are. Mean blinds per run ± 95% CI across panel seeds.</p>
+    <div class="tablewrap"><table>
+      <tr><th>Agent</th><th class=num>e66de78</th><th class=num>ca0c061</th><th class=num>Change</th><th class=num>Best run (ca0c061)</th></tr>
+      <tr><td>random</td><td class=num>0.00 ± 0.01</td><td class=num>0.01 ± 0.01</td><td class=num>+0.01</td><td class=num>1</td></tr>
+<tr><td>run01</td><td class=num>0.00 ± 0.00</td><td class=num>0.00 ± 0.00</td><td class=num>+0.00</td><td class=num>0</td></tr>
+<tr><td>run01 (sampled)</td><td class=num>0.00 ± 0.00</td><td class=num>0.00 ± 0.00</td><td class=num>+0.00</td><td class=num>0</td></tr>
+<tr><td>run02</td><td class=num>2.06 ± 0.24</td><td class=num>2.04 ± 0.24</td><td class=num>-0.02</td><td class=num>10</td></tr>
+<tr><td>run02 (sampled)</td><td class=num>1.72 ± 0.21</td><td class=num>1.59 ± 0.18</td><td class=num>-0.13</td><td class=num>8</td></tr>
+<tr><td>run02_s1</td><td class=num>0.79 ± 0.18</td><td class=num>0.80 ± 0.19</td><td class=num>+0.01</td><td class=num>10</td></tr>
+<tr><td>run02_s2</td><td class=num>0.66 ± 0.15</td><td class=num>0.66 ± 0.15</td><td class=num>+0.00</td><td class=num>10</td></tr>
+<tr><td>run02_s3</td><td class=num>0.43 ± 0.11</td><td class=num>0.43 ± 0.11</td><td class=num>+0.00</td><td class=num>7</td></tr>
+<tr><td>run03</td><td class=num>3.44 ± 0.35</td><td class=num>3.51 ± 0.36</td><td class=num>+0.07</td><td class=num>13</td></tr>
+<tr><td>run03_s1</td><td class=num>3.15 ± 0.36</td><td class=num>3.18 ± 0.36</td><td class=num>+0.03</td><td class=num>13</td></tr>
+<tr><td>run03_s2</td><td class=num>2.43 ± 0.33</td><td class=num>2.37 ± 0.32</td><td class=num>-0.06</td><td class=num>14</td></tr>
+<tr><td>run03_s3</td><td class=num>2.57 ± 0.29</td><td class=num>2.55 ± 0.29</td><td class=num>-0.02</td><td class=num>11</td></tr>
+<tr><td>run03_s1@2M</td><td class=num>2.65 ± 0.33</td><td class=num>2.67 ± 0.33</td><td class=num>+0.02</td><td class=num>14</td></tr>
+<tr><td>run03_s2@2M</td><td class=num>1.54 ± 0.29</td><td class=num>1.61 ± 0.31</td><td class=num>+0.07</td><td class=num>19</td></tr>
+<tr><td>run03_s3@2M</td><td class=num>2.55 ± 0.31</td><td class=num>2.53 ± 0.31</td><td class=num>-0.02</td><td class=num>13</td></tr>
+<tr><td>run04_s1</td><td class=num>3.96 ± 0.40</td><td class=num>3.94 ± 0.39</td><td class=num>-0.02</td><td class=num>14</td></tr>
+<tr><td>run04_s2</td><td class=num>4.18 ± 0.38</td><td class=num>4.17 ± 0.37</td><td class=num>-0.01</td><td class=num>14</td></tr>
+<tr><td>run04_s3</td><td class=num>3.72 ± 0.37</td><td class=num>3.63 ± 0.36</td><td class=num>-0.09</td><td class=num>14</td></tr>
+<tr><td>run04_s1@5M</td><td class=num>4.12 ± 0.38</td><td class=num>4.27 ± 0.39</td><td class=num>+0.15</td><td class=num>16</td></tr>
+<tr><td>run04_s2@5M</td><td class=num>4.98 ± 0.39</td><td class=num>4.93 ± 0.39</td><td class=num>-0.05</td><td class=num>16</td></tr>
+<tr><td>run04_s3@5M</td><td class=num>4.95 ± 0.39</td><td class=num>4.86 ± 0.38</td><td class=num>-0.09</td><td class=num>16</td></tr>
+<tr><td>run05_s1@2M-real</td><td class=num>4.07 ± 0.38</td><td class=num>4.10 ± 0.39</td><td class=num>+0.03</td><td class=num>14</td></tr>
+<tr><td>run05_s2@2M-real</td><td class=num>4.39 ± 0.35</td><td class=num>4.31 ± 0.34</td><td class=num>-0.08</td><td class=num>14</td></tr>
+<tr><td>run05_s3@2M-real</td><td class=num>2.88 ± 0.33</td><td class=num>2.84 ± 0.33</td><td class=num>-0.04</td><td class=num>16</td></tr>
+<tr><td>run05_s1@real</td><td class=num>4.99 ± 0.39</td><td class=num>4.90 ± 0.38</td><td class=num>-0.09</td><td class=num>14</td></tr>
+<tr><td>run05_s2@real</td><td class=num>4.77 ± 0.37</td><td class=num>4.76 ± 0.37</td><td class=num>-0.01</td><td class=num>17</td></tr>
+<tr><td>run05_s3@real</td><td class=num>4.78 ± 0.39</td><td class=num>4.65 ± 0.38</td><td class=num>-0.13</td><td class=num>14</td></tr>
+<tr><td>run05r_s1</td><td class=num>4.94 ± 0.41</td><td class=num>4.87 ± 0.41</td><td class=num>-0.07</td><td class=num>16</td></tr>
+<tr><td>run05r_s2</td><td class=num>5.60 ± 0.40</td><td class=num>5.54 ± 0.40</td><td class=num>-0.06</td><td class=num>14</td></tr>
+<tr><td>run05r_s3</td><td class=num>4.91 ± 0.38</td><td class=num>4.87 ± 0.37</td><td class=num>-0.04</td><td class=num>17</td></tr>
+<tr><td>run05r_s1@2M</td><td class=num>3.86 ± 0.38</td><td class=num>3.75 ± 0.37</td><td class=num>-0.11</td><td class=num>17</td></tr>
+<tr><td>run05r_s2@2M</td><td class=num>4.53 ± 0.37</td><td class=num>4.42 ± 0.36</td><td class=num>-0.11</td><td class=num>14</td></tr>
+<tr><td>run05r_s3@2M</td><td class=num>4.03 ± 0.35</td><td class=num>4.06 ± 0.35</td><td class=num>+0.03</td><td class=num>13</td></tr>
+<tr><td>run06_s1</td><td class=num>8.32 ± 0.40</td><td class=num>8.19 ± 0.40</td><td class=num>-0.13</td><td class=num>20</td></tr>
+<tr><td>run06_s2</td><td class=num>7.67 ± 0.39</td><td class=num>7.64 ± 0.39</td><td class=num>-0.03</td><td class=num>22</td></tr>
+<tr><td>run06_s3</td><td class=num>7.53 ± 0.38</td><td class=num>7.52 ± 0.38</td><td class=num>-0.01</td><td class=num>17</td></tr>
+<tr><td>run06_s1@2M</td><td class=num>6.81 ± 0.40</td><td class=num>6.82 ± 0.39</td><td class=num>+0.01</td><td class=num>16</td></tr>
+<tr><td>run06_s2@2M</td><td class=num>6.28 ± 0.39</td><td class=num>6.23 ± 0.39</td><td class=num>-0.05</td><td class=num>17</td></tr>
+<tr><td>run06_s3@2M</td><td class=num>6.29 ± 0.41</td><td class=num>6.11 ± 0.41</td><td class=num>-0.18</td><td class=num>17</td></tr>
+<tr><td>greedy scripted (scripted)</td><td class=num>1.01 ± 0.11</td><td class=num>0.99 ± 0.11</td><td class=num>-0.02</td><td class=num>4</td></tr>
+<tr><td>greedy-discard scripted (scripted)</td><td class=num>2.24 ± 0.12</td><td class=num>2.31 ± 0.12</td><td class=num>+0.07</td><td class=num>5</td></tr>
+    </table></div>
+    <p class="read" id="upgrade-read"><b>How to read it.</b> Nothing on this page changes its meaning. Every change is between −0.18 and +0.15 blinds, inside each row's own interval; 0 to 53 of the 300 games come out differently, the ones where a changed rule comes into play. Paired seed for seed on the new simulator, run06 still leads run05r by +3.32 / +2.10 / +2.65 blinds per run (e66de78: +3.38 / +2.07 / +2.61), and run05r against run04 at 5M is +0.60 / +0.61 / +0.01 (e66de78: +0.83 / +0.62 / −0.03), so the hand summary alone is still not a measured improvement. Seed for seed, run06 and run05r move by −0.13 to −0.01 blinds; only run06_s1's interval (−0.13 ± 0.11) excludes zero. The lookahead baseline was not replayed (over an hour of compute). No run reaches the Ante 8 boss on either version. From run07 on, results are measured on ca0c061 only (notebook entry 21).</p>
+  </div>
+</div>
+
 <div class="grid">
   <div class="card">
     <h2>Learning curve: blinds beaten during training</h2>

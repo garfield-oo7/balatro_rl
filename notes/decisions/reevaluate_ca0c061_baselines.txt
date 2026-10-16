@@ -1,0 +1,6 @@
+          greedy | n=300 | blinds 0.99 ± 0.11 (max 4) | ante 1.07 ± 0.03 (max 2) | ante1 clear 7% | ante2 clear 0% | win 0.0% | steps 11 | dead ends 0 | 3s wall
+                   histogram: {0: 108, 1: 109, 2: 63, 3: 18, 4: 2}
+wrote data/jackdaw_ca0c061/baseline_greedy.json
+  greedy-discard | n=300 | blinds 2.31 ± 0.12 (max 5) | ante 1.40 ± 0.06 (max 2) | ante1 clear 40% | ante2 clear 0% | win 0.0% | steps 29 | dead ends 0 | 7s wall
+                   histogram: {0: 8, 1: 57, 2: 114, 3: 79, 4: 39, 5: 3}
+wrote data/jackdaw_ca0c061/baseline_greedy-discard.json

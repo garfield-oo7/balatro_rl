@@ -26,6 +26,8 @@ Published copies (private to you unless shared):
 
 ## Results so far (Red Deck, White Stake, 300 held-out seeds)
 
+Measured on jackdaw e66de78. Every agent was replayed on ca0c061, the version used from 16 Oct 2026 on: every mean moved by −0.18 to +0.15 blinds and no conclusion changed (notebook entry 21, `data/jackdaw_ca0c061/`, the results page's first card).
+
 | Agent | Blinds beaten / run | Mean ante | Max | Notes |
 |---|---|---|---|---|
 | random | 0.00 ± 0.01 | 1.00 | 1 blind | floor |
@@ -61,6 +63,7 @@ Source data in `data/`; reproduce with the scripts above.
 | `scripts/diagnose_shop.py --model runs/NAME/final.zip --seeds 50` | What the policy does between blinds: purchases by card set, rerolls, money kept, jokers held per ante |
 | `scripts/diagnose_hand_play.py --model runs/NAME/final.zip --seeds 50` | Scores every playable combo at each PlayHand decision; how often the agent played the best hand it held (notebook entry 14) |
 | `scripts/nopeek_check.py runs/NAME/final.zip --scored-menu --out data/nopeek/NAME.csv` | Plays the panel with the observation scored on the game's rng copy (as trained) and on an independent rng; measures how much a model relies on seeing random rolls early (notebook entry 20) |
+| `scripts/reevaluate.py --workers 12` | Replays every recorded agent on the installed jackdaw with its recorded flags; writes `data/jackdaw_<commit>/` (summary, histogram, per-seed blinds) and leaves the old rows alone (entry 21) |
 | `scripts/bounds_field_check.py runs/NAME/final.zip --scored-menu --seeds 300` | On a model's own panel games, checks the engine's score for each play against the honest lower/upper bounds (run07, `--honest-menu`); any unexplained play is a bug |
 | `.balatro/bin/python -m pytest tests/` | Wrapper regression tests (dead-end guard) |
 

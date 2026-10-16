@@ -20,6 +20,28 @@ def read(name: str) -> list[dict]:
         return list(csv.DictReader(f))
 
 
+UPGRADE = "ca0c061"     # jackdaw version the agents were re-evaluated on (scripts/reevaluate.py)
+
+
+def upgrade_table(summary: list[dict]) -> str:
+    """Rows of the simulator-upgrade card: each agent on e66de78 (eval_summary.csv) and on UPGRADE."""
+    path = DATA / f"jackdaw_{UPGRADE}" / "eval_summary.csv"
+    if not path.exists():
+        return "<tr><td colspan=5>not re-evaluated yet</td></tr>"
+    old = {(r["agent"], r["mode"]): r for r in summary}
+    rows = []
+    for r in read(f"jackdaw_{UPGRADE}/eval_summary.csv"):
+        o = old.get((r["agent"], r["mode"]))
+        if o is None:
+            continue
+        d = float(r["mean_blinds"]) - float(o["mean_blinds"])
+        label = r["agent"] + ("" if r["mode"] in ("greedy", "n/a") else f" ({r['mode']})")
+        rows.append(f"<tr><td>{label}</td><td class=num>{float(o['mean_blinds']):.2f} ± {float(o['blinds_ci95']):.2f}</td>"
+                    f"<td class=num>{float(r['mean_blinds']):.2f} ± {float(r['blinds_ci95']):.2f}</td><td class=num>{d:+.2f}</td>"
+                    f"<td class=num>{r['max_blinds']}</td></tr>")
+    return "\n".join(rows)
+
+
 def main() -> None:
     curves = read("training_curves.csv")
     summary = read("eval_summary.csv")
@@ -29,7 +51,8 @@ def main() -> None:
     for r in curves:
         series.setdefault(r["metric"], {}).setdefault(r["run"], []).append([int(r["step"]), float(r["value"])])
     payload = json.dumps({"series": series, "summary": summary, "hist": hist, "runs": runs}, separators=(",", ":"))
-    html = TEMPLATE.replace("__DATA__", payload).replace("__DATE__", date.today().strftime("%-d %b %Y"))
+    html = (TEMPLATE.replace("__DATA__", payload).replace("__DATE__", date.today().strftime("%-d %b %Y"))
+            .replace("__UPGRADE_ROWS__", upgrade_table(summary)))
     OUT.write_text(html)
     print(f"wrote {OUT} ({len(html)//1024} KB)")
 
@@ -112,6 +135,18 @@ tr.best td { background: var(--felt-soft); }
 </header>
 
 <div class="tiles" id="tiles"></div>
+
+<div class="grid one">
+  <div class="card" id="upgrade">
+    <h2>Simulator upgrade: every agent re-evaluated on jackdaw ca0c061</h2>
+    <p class="note">Every number on this page below this card was measured on jackdaw e66de78. On 16 Oct 2026 the project moved to ca0c061 (upstream fixes for issues #19–#24: consumables usable while a pack is open, Observatory, Credit Card, Baseball Card, Glass Joker). The same models were replayed on the same 300 panel seeds with the same flags (<code>scripts/reevaluate.py</code>, <code>data/jackdaw_ca0c061/</code>). Rows measured in the mutated game (entry 19) are not replayed; their real-game rows are. Mean blinds per run ± 95% CI across panel seeds.</p>
+    <div class="tablewrap"><table>
+      <tr><th>Agent</th><th class=num>e66de78</th><th class=num>ca0c061</th><th class=num>Change</th><th class=num>Best run (ca0c061)</th></tr>
+      __UPGRADE_ROWS__
+    </table></div>
+    <p class="read" id="upgrade-read"><b>How to read it.</b> Nothing on this page changes its meaning. Every change is between −0.18 and +0.15 blinds, inside each row's own interval; 0 to 53 of the 300 games come out differently, the ones where a changed rule comes into play. Paired seed for seed on the new simulator, run06 still leads run05r by +3.32 / +2.10 / +2.65 blinds per run (e66de78: +3.38 / +2.07 / +2.61), and run05r against run04 at 5M is +0.60 / +0.61 / +0.01 (e66de78: +0.83 / +0.62 / −0.03), so the hand summary alone is still not a measured improvement. Seed for seed, run06 and run05r move by −0.13 to −0.01 blinds; only run06_s1's interval (−0.13 ± 0.11) excludes zero. The lookahead baseline was not replayed (over an hour of compute). No run reaches the Ante 8 boss on either version. From run07 on, results are measured on ca0c061 only (notebook entry 21).</p>
+  </div>
+</div>
 
 <div class="grid">
   <div class="card">

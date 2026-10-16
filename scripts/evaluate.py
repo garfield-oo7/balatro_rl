@@ -69,6 +69,7 @@ def run_panel(policy, n_seeds: int, seed_offset: int, label: str, mask_idle: boo
         "ante_hist": {int(a): int(c) for a, c in zip(*np.unique(antes, return_counts=True))},
         "rounds_hist": {int(r): int(c) for r, c in zip(*np.unique(rounds, return_counts=True))},
         "score_check": score_check,
+        "blinds": rounds,                             # per panel seed, in seed order (paired comparisons)
     }
     return res
 
