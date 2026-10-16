@@ -64,7 +64,7 @@ def all_combos(n: int) -> list[tuple[int, ...]]:
     return [c for k in range(1, min(5, n) + 1) for c in combinations(range(n), k)]
 
 
-from hand_features import rank_id, structural_combos  # noqa: E402  (shared with the observation features)
+from hand_features import PLAYING_PHASE, rank_id, structural_combos  # noqa: E402  (shared with the observation features)
 
 
 def best_play(gs: dict, hand: list, combos: list[tuple[int, ...]]) -> tuple[tuple[int, ...], int]:
@@ -213,6 +213,11 @@ class ScriptedPlayer:
         ok = lambda t: forced is None or forced in tuple(t.card_target)  # noqa: E731
         offered_play = {tuple(t.card_target): i for i, t in enumerate(table) if t.action_type == ActionType.PlayHand and ok(t)}
         offered_disc = {tuple(t.card_target): i for i, t in enumerate(table) if t.action_type == ActionType.Discard and ok(t)}
+        if self.kind == "menu-argmax":  # entry 19: play the scored menu's argmax, never discard
+            from hand_features import compute_menu, score_structural
+            menu = compute_menu(table, score_structural(self.env.raw_state, PLAYING_PHASE))
+            legal = list(offered_play.values())
+            return max(legal, key=lambda i: menu[i])
         # the best play among what the table offers (the agent's own menu), scored exactly
         best, s = best_play(gs, hand, list(offered_play))
         if self.kind == "greedy":
@@ -285,7 +290,7 @@ def summarize(label: str, res: list[dict]) -> dict:
 
 def main() -> None:
     p = argparse.ArgumentParser()
-    p.add_argument("--policy", choices=["greedy", "greedy-discard", "lookahead"], default="greedy")
+    p.add_argument("--policy", choices=["greedy", "greedy-discard", "lookahead", "menu-argmax"], default="greedy")
     p.add_argument("--seeds", type=int, default=300)
     p.add_argument("--seed-offset", type=int, default=100_000)
     p.add_argument("--workers", type=int, default=8)

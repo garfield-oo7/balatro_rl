@@ -75,13 +75,16 @@ def main() -> None:
     p.add_argument("--seed-offset", type=int, default=100_000)
     p.add_argument("--legacy-encoding", action="store_true", help="200-combo dropout table (models from runs 01-03)")
     p.add_argument("--hand-features", action="store_true", help="model was trained with the hand-summary observation")
+    p.add_argument("--scored-menu", action="store_true", help="model was trained with --scored-menu (hand summary + menu)")
+    p.add_argument("--out", default=None, help="CSV path (default data/hand_play_diagnostic.csv)")
     args = p.parse_args()
 
     env = RunWrapper(make_base_env(seed_prefix="DIAG", full_combos=not args.legacy_encoding))
-    if args.hand_features:
+    wrapped = args.hand_features or args.scored_menu
+    if wrapped:
         from hand_features import HandSummaryWrapper
-        env = HandSummaryWrapper(env)
-    inner = env.env.env if args.hand_features else env.env
+        env = HandSummaryWrapper(env, scored_menu=args.scored_menu)
+    inner = env.env.env if wrapped else env.env
     rng = np.random.default_rng(0)
     if args.model:
         from sb3_contrib import MaskablePPO
@@ -149,8 +152,9 @@ def main() -> None:
             done = term or trunc
         print(f"seed {args.seed_offset + k}: blinds {info.get('run/blinds_beaten', 0)}, plays so far {len(rows)}", flush=True)
 
-    OUT.parent.mkdir(exist_ok=True)
-    with open(OUT, "w", newline="") as f:
+    out = Path(args.out) if args.out else OUT
+    out.parent.mkdir(exist_ok=True)
+    with open(out, "w", newline="") as f:
         w = csv.DictWriter(f, fieldnames=list(rows[0].keys()))
         w.writeheader(); w.writerows(rows)
 
@@ -179,7 +183,7 @@ def main() -> None:
     print(f"  discarded while a clearing hand was already held: {d_when_clear}/{max(nd,1)} = {100*d_when_clear/max(nd,1):.0f}%")
     print(f"  played (instead of discarding) with no clearing hand, discards left, hands to spare: {len(no_clear_plays)}/{n} plays")
     print(f"  scorer sanity (predicted == actual score):    {pred_match}/{n}")
-    print(f"wrote {OUT}")
+    print(f"wrote {out}")
 
 
 if __name__ == "__main__":

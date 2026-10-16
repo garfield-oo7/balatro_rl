@@ -21,17 +21,19 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from balatro_wrappers import RunWrapper, make_base_env  # noqa: E402
 
 
-def make_env(max_steps: int = 600, mask_idle: bool = True, full_combos: bool = True, hand_features: bool = False):
+def make_env(max_steps: int = 600, mask_idle: bool = True, full_combos: bool = True, hand_features: bool = False,
+             scored_menu: bool = False):
     # RunWrapper gives honest blinds-beaten counts (run/*) whatever the policy was trained on.
     env = RunWrapper(make_base_env(max_steps=max_steps, seed_prefix="EVAL", full_combos=full_combos), mask_idle=mask_idle)
-    if hand_features:
+    if hand_features or scored_menu:
         from hand_features import HandSummaryWrapper
-        env = HandSummaryWrapper(env)
+        env = HandSummaryWrapper(env, scored_menu=scored_menu)
     return env
 
 
-def run_panel(policy, n_seeds: int, seed_offset: int, label: str, mask_idle: bool = True, full_combos: bool = True, hand_features: bool = False) -> dict:
-    env = make_env(mask_idle=mask_idle, full_combos=full_combos, hand_features=hand_features)
+def run_panel(policy, n_seeds: int, seed_offset: int, label: str, mask_idle: bool = True, full_combos: bool = True, hand_features: bool = False,
+              scored_menu: bool = False) -> dict:
+    env = make_env(mask_idle=mask_idle, full_combos=full_combos, hand_features=hand_features, scored_menu=scored_menu)
     antes, rounds, wins, lengths, dead_ends = [], [], [], [], 0
     t0 = time.perf_counter()
     for k in range(n_seeds):
@@ -80,6 +82,7 @@ def main() -> None:
     p.add_argument("--model", default=None, help="path to a MaskablePPO .zip")
     p.add_argument("--stochastic", action="store_true", help="sample actions instead of argmax")
     p.add_argument("--hand-features", action="store_true", help="model was trained with the hand-summary observation")
+    p.add_argument("--scored-menu", action="store_true", help="model was trained with --scored-menu (hand summary + menu)")
     p.add_argument("--legacy-encoding", action="store_true", help="evaluate with jackdaw's 200-combo dropout table (models from runs 01-03)")
     p.add_argument("--allow-idle", action="store_true", help="do not mask sort/swap actions (run01-style env)")
     args = p.parse_args()
@@ -91,7 +94,7 @@ def main() -> None:
         return rng.choice(np.flatnonzero(mask))
 
     full = not args.legacy_encoding
-    results = [run_panel(random_policy, args.seeds, args.seed_offset, "random", mask_idle, full, args.hand_features)]
+    results = [run_panel(random_policy, args.seeds, args.seed_offset, "random", mask_idle, full, args.hand_features, args.scored_menu)]
 
     if args.model:
         from sb3_contrib import MaskablePPO
@@ -102,7 +105,7 @@ def main() -> None:
             return int(action)
 
         label = "ppo (sampled)" if args.stochastic else "ppo (greedy)"
-        results.append(run_panel(ppo_policy, args.seeds, args.seed_offset, label, mask_idle, full, args.hand_features))
+        results.append(run_panel(ppo_policy, args.seeds, args.seed_offset, label, mask_idle, full, args.hand_features, args.scored_menu))
 
     print()
     for r in results:

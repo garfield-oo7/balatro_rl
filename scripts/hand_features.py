@@ -35,6 +35,8 @@ HAND_TYPES = ["High Card", "Pair", "Two Pair", "Three of a Kind", "Straight", "F
 SUITS = ["Spades", "Hearts", "Clubs", "Diamonds"]
 N_FEATURES = 46
 PLAYING_PHASE = "selecting_hand"
+MENU_SIZE = 500          # jackdaw's Discrete(500) action space
+PLAY_HAND_TYPE = 0       # ActionType.PlayHand
 
 
 def rank_id(c) -> int:
@@ -131,7 +133,25 @@ def draw_gaps(hand: list) -> tuple[int, int]:
     return max(0, 5 - best_window), max(0, 5 - best_suit)
 
 
-def compute_features(raw: dict[str, Any], phase: str) -> np.ndarray:
+def score_structural(raw: dict[str, Any], phase: str) -> tuple[int, list[tuple[tuple[int, ...], int, str]]] | None:
+    """(chips still needed, [(combo, score, hand type)] over the structural combo set), or None
+    outside the hand-play phase. One scoring pass shared by the hand summary and the scored menu."""
+    hand = raw.get("hand") or []
+    if phase != PLAYING_PHASE or not hand or raw.get("blind") is None:
+        return None
+    gs = scoring_view(raw)
+    need = max(1, int(gs["blind"].chips) - int(gs.get("chips", 0)))
+    scored = []
+    for combo in structural_combos(hand):
+        played = [hand[i] for i in combo]
+        held = [hand[i] for i in range(len(hand)) if i not in combo]
+        score, htype = score_cards(gs, played, held)
+        scored.append((combo, score, htype))
+    return need, scored
+
+
+def compute_features(raw: dict[str, Any], phase: str, scored=None) -> np.ndarray:
+    """The 46-number hand summary; `scored` is score_structural's result when the caller has it."""
     f = np.zeros(N_FEATURES, dtype=np.float32)
     deck = raw.get("deck") or []
     for c in deck:
@@ -142,17 +162,14 @@ def compute_features(raw: dict[str, Any], phase: str) -> np.ndarray:
         if s in SUITS:
             f[41 + SUITS.index(s)] += 1 / 13
     f[45] = len(deck) / 52
-    hand = raw.get("hand") or []
-    if phase != PLAYING_PHASE or not hand or raw.get("blind") is None:
+    if scored is None:
+        scored = score_structural(raw, phase)
+    if scored is None:
         return f
-    gs = scoring_view(raw)
-    need = max(1, int(gs["blind"].chips) - int(gs.get("chips", 0)))
+    need, combos = scored
     best_per_type: dict[str, int] = {}
     best_score, best_type = -1, "High Card"
-    for combo in structural_combos(hand):
-        played = [hand[i] for i in combo]
-        held = [hand[i] for i in range(len(hand)) if i not in combo]
-        score, htype = score_cards(gs, played, held)
+    for _, score, htype in combos:
         if score > best_per_type.get(htype, -1):
             best_per_type[htype] = score
         if score > best_score:
@@ -164,18 +181,38 @@ def compute_features(raw: dict[str, Any], phase: str) -> np.ndarray:
     for htype, score in best_per_type.items():
         if htype in HAND_TYPES:
             f[14 + HAND_TYPES.index(htype)] = min(3.0, score / need)
-    gs_short, fl_short = draw_gaps(hand)
+    gs_short, fl_short = draw_gaps(raw.get("hand") or [])
     f[26], f[27] = gs_short / 5, fl_short / 5
     return f
 
 
-class HandSummaryWrapper(gym.Wrapper):
-    """Adds obs["hand_summary"] (shape (46,)) to a RunWrapper-wrapped jackdaw env."""
+def compute_menu(table: list, scored, size: int = MENU_SIZE) -> np.ndarray:
+    """The scored menu (notebook entry 19): menu[i] = score / chips needed (clipped to 0..3) when
+    action slot i plays a structural combo, else 0. Slots come from the live action table, so a
+    hand of any size, and jackdaw's subsample past 500 actions, are both handled."""
+    menu = np.zeros(size, dtype=np.float32)
+    if scored is None:
+        return menu
+    need, combos = scored
+    slot = {tuple(fa.card_target): i for i, fa in enumerate(table) if fa.action_type == PLAY_HAND_TYPE}
+    for combo, score, _ in combos:
+        i = slot.get(tuple(combo))
+        if i is not None and i < size:
+            menu[i] = min(3.0, score / need)
+    return menu
 
-    def __init__(self, env: gym.Env) -> None:
+
+class HandSummaryWrapper(gym.Wrapper):
+    """Adds obs["hand_summary"] (shape (46,)) to a RunWrapper-wrapped jackdaw env; with
+    scored_menu=True also obs["menu"] (shape (500,)), from the same scoring pass."""
+
+    def __init__(self, env: gym.Env, scored_menu: bool = False) -> None:
         super().__init__(env)
+        self.scored_menu = scored_menu
         spaces = dict(env.observation_space.spaces)
         spaces["hand_summary"] = gym.spaces.Box(low=0.0, high=3.0, shape=(N_FEATURES,), dtype=np.float32)
+        if scored_menu:
+            spaces["menu"] = gym.spaces.Box(low=0.0, high=3.0, shape=(MENU_SIZE,), dtype=np.float32)
         self.observation_space = gym.spaces.Dict(spaces)
 
     # pass-throughs the scripts rely on (gymnasium 1.x wrappers do not forward attributes)
@@ -197,8 +234,16 @@ class HandSummaryWrapper(gym.Wrapper):
 
     def _augment(self, obs: dict) -> dict:
         obs = dict(obs)
-        obs["hand_summary"] = compute_features(self.env.raw_state, self.env._phase())  # noqa: SLF001
+        raw, phase = self.env.raw_state, self.env._phase()  # noqa: SLF001
+        scored = score_structural(raw, phase)
+        obs["hand_summary"] = compute_features(raw, phase, scored)
+        if self.scored_menu:
+            obs["menu"] = compute_menu(self.action_table, scored)
         return obs
+
+    @property
+    def action_table(self) -> list:
+        return self.env.env._action_table  # noqa: SLF001 (RunWrapper -> BalatroGymnasiumEnv)
 
     def reset(self, **kwargs):
         obs, info = self.env.reset(**kwargs)

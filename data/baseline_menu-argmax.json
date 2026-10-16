@@ -1,0 +1,2730 @@
+{
+ "summary": {
+  "label": "menu-argmax",
+  "n": 300,
+  "mean_blinds": 0.98,
+  "blinds_ci": 0.1038620026057859,
+  "max_blinds": 4,
+  "mean_ante": 1.0566666666666666,
+  "ante_ci": 0.026206975393426188,
+  "max_ante": 2,
+  "ante1_clear": 0.056666666666666664,
+  "ante2_clear": 0.0,
+  "win_rate": 0.0,
+  "mean_steps": 10.743333333333334,
+  "dead_ends": 0,
+  "seconds": 3.62,
+  "hist": {
+   "0": 108,
+   "1": 109,
+   "2": 66,
+   "3": 15,
+   "4": 2
+  },
+  "wall_seconds": 0.7686944999732077,
+  "draws": 6,
+  "depth": 2
+ },
+ "per_seed": [
+  {
+   "seed": 100000,
+   "blinds": 1,
+   "ante": 1,
+   "won": false,
+   "steps": 12,
+   "seconds": 0.03,
+   "dead_end": false
+  },
+  {
+   "seed": 100001,
+   "blinds": 1,
+   "ante": 1,
+   "won": false,
+   "steps": 10,
+   "seconds": 0.02,
+   "dead_end": false
+  },
+  {
+   "seed": 100002,
+   "blinds": 1,
+   "ante": 1,
+   "won": false,
+   "steps": 10,
+   "seconds": 0.02,
+   "dead_end": false
+  },
+  {
+   "seed": 100003,
+   "blinds": 4,
+   "ante": 2,
+   "won": false,
+   "steps": 32,
+   "seconds": 0.04,
+   "dead_end": false
+  },
+  {
+   "seed": 100004,
+   "blinds": 0,
+   "ante": 1,
+   "won": false,
+   "steps": 5,
+   "seconds": 0.02,
+   "dead_end": false
+  },
+  {
+   "seed": 100005,
+   "blinds": 1,
+   "ante": 1,
+   "won": false,
+   "steps": 10,
+   "seconds": 0.02,
+   "dead_end": false
+  },
+  {
+   "seed": 100006,
+   "blinds": 1,
+   "ante": 1,
+   "won": false,
+   "steps": 9,
+   "seconds": 0.02,
+   "dead_end": false
+  },
+  {
+   "seed": 100007,
+   "blinds": 1,
+   "ante": 1,
+   "won": false,
+   "steps": 10,
+   "seconds": 0.02,
+   "dead_end": false
+  },
+  {
+   "seed": 100008,
+   "blinds": 1,
+   "ante": 1,
+   "won": false,
+   "steps": 12,
+   "seconds": 0.01,
+   "dead_end": false
+  },
+  {
+   "seed": 100009,
+   "blinds": 2,
+   "ante": 1,
+   "won": false,
+   "steps": 16,
+   "seconds": 0.02,
+   "dead_end": false
+  },
+  {
+   "seed": 100010,
+   "blinds": 0,
+   "ante": 1,
+   "won": false,
+   "steps": 5,
+   "seconds": 0.01,
+   "dead_end": false
+  },
+  {
+   "seed": 100011,
+   "blinds": 1,
+   "ante": 1,
+   "won": false,
+   "steps": 12,
+   "seconds": 0.01,
+   "dead_end": false
+  },
+  {
+   "seed": 100012,
+   "blinds": 2,
+   "ante": 1,
+   "won": false,
+   "steps": 19,
+   "seconds": 0.02,
+   "dead_end": false
+  },
+  {
+   "seed": 100013,
+   "blinds": 2,
+   "ante": 1,
+   "won": false,
+   "steps": 18,
+   "seconds": 0.02,
+   "dead_end": false
+  },
+  {
+   "seed": 100014,
+   "blinds": 1,
+   "ante": 1,
+   "won": false,
+   "steps": 10,
+   "seconds": 0.01,
+   "dead_end": false
+  },
+  {
+   "seed": 100015,
+   "blinds": 0,
+   "ante": 1,
+   "won": false,
+   "steps": 5,
+   "seconds": 0.01,
+   "dead_end": false
+  },
+  {
+   "seed": 100016,
+   "blinds": 2,
+   "ante": 1,
+   "won": false,
+   "steps": 17,
+   "seconds": 0.02,
+   "dead_end": false
+  },
+  {
+   "seed": 100017,
+   "blinds": 0,
+   "ante": 1,
+   "won": false,
+   "steps": 5,
+   "seconds": 0.01,
+   "dead_end": false
+  },
+  {
+   "seed": 100018,
+   "blinds": 2,
+   "ante": 1,
+   "won": false,
+   "steps": 16,
+   "seconds": 0.01,
+   "dead_end": false
+  },
+  {
+   "seed": 100019,
+   "blinds": 1,
+   "ante": 1,
+   "won": false,
+   "steps": 11,
+   "seconds": 0.01,
+   "dead_end": false
+  },
+  {
+   "seed": 100020,
+   "blinds": 0,
+   "ante": 1,
+   "won": false,
+   "steps": 5,
+   "seconds": 0.01,
+   "dead_end": false
+  },
+  {
+   "seed": 100021,
+   "blinds": 1,
+   "ante": 1,
+   "won": false,
+   "steps": 12,
+   "seconds": 0.01,
+   "dead_end": false
+  },
+  {
+   "seed": 100022,
+   "blinds": 0,
+   "ante": 1,
+   "won": false,
+   "steps": 5,
+   "seconds": 0.01,
+   "dead_end": false
+  },
+  {
+   "seed": 100023,
+   "blinds": 1,
+   "ante": 1,
+   "won": false,
+   "steps": 9,
+   "seconds": 0.01,
+   "dead_end": false
+  },
+  {
+   "seed": 100024,
+   "blinds": 0,
+   "ante": 1,
+   "won": false,
+   "steps": 5,
+   "seconds": 0.01,
+   "dead_end": false
+  },
+  {
+   "seed": 100025,
+   "blinds": 0,
+   "ante": 1,
+   "won": false,
+   "steps": 5,
+   "seconds": 0.01,
+   "dead_end": false
+  },
+  {
+   "seed": 100026,
+   "blinds": 2,
+   "ante": 1,
+   "won": false,
+   "steps": 16,
+   "seconds": 0.01,
+   "dead_end": false
+  },
+  {
+   "seed": 100027,
+   "blinds": 0,
+   "ante": 1,
+   "won": false,
+   "steps": 5,
+   "seconds": 0.01,
+   "dead_end": false
+  },
+  {
+   "seed": 100028,
+   "blinds": 2,
+   "ante": 1,
+   "won": false,
+   "steps": 18,
+   "seconds": 0.02,
+   "dead_end": false
+  },
+  {
+   "seed": 100029,
+   "blinds": 0,
+   "ante": 1,
+   "won": false,
+   "steps": 5,
+   "seconds": 0.01,
+   "dead_end": false
+  },
+  {
+   "seed": 100030,
+   "blinds": 1,
+   "ante": 1,
+   "won": false,
+   "steps": 9,
+   "seconds": 0.01,
+   "dead_end": false
+  },
+  {
+   "seed": 100031,
+   "blinds": 0,
+   "ante": 1,
+   "won": false,
+   "steps": 5,
+   "seconds": 0.0,
+   "dead_end": false
+  },
+  {
+   "seed": 100032,
+   "blinds": 2,
+   "ante": 1,
+   "won": false,
+   "steps": 18,
+   "seconds": 0.02,
+   "dead_end": false
+  },
+  {
+   "seed": 100033,
+   "blinds": 2,
+   "ante": 1,
+   "won": false,
+   "steps": 18,
+   "seconds": 0.02,
+   "dead_end": false
+  },
+  {
+   "seed": 100034,
+   "blinds": 2,
+   "ante": 1,
+   "won": false,
+   "steps": 16,
+   "seconds": 0.02,
+   "dead_end": false
+  },
+  {
+   "seed": 100035,
+   "blinds": 0,
+   "ante": 1,
+   "won": false,
+   "steps": 5,
+   "seconds": 0.01,
+   "dead_end": false
+  },
+  {
+   "seed": 100036,
+   "blinds": 1,
+   "ante": 1,
+   "won": false,
+   "steps": 10,
+   "seconds": 0.01,
+   "dead_end": false
+  },
+  {
+   "seed": 100037,
+   "blinds": 0,
+   "ante": 1,
+   "won": false,
+   "steps": 5,
+   "seconds": 0.01,
+   "dead_end": false
+  },
+  {
+   "seed": 100038,
+   "blinds": 1,
+   "ante": 1,
+   "won": false,
+   "steps": 9,
+   "seconds": 0.01,
+   "dead_end": false
+  },
+  {
+   "seed": 100039,
+   "blinds": 2,
+   "ante": 1,
+   "won": false,
+   "steps": 18,
+   "seconds": 0.02,
+   "dead_end": false
+  },
+  {
+   "seed": 100040,
+   "blinds": 0,
+   "ante": 1,
+   "won": false,
+   "steps": 5,
+   "seconds": 0.01,
+   "dead_end": false
+  },
+  {
+   "seed": 100041,
+   "blinds": 0,
+   "ante": 1,
+   "won": false,
+   "steps": 5,
+   "seconds": 0.01,
+   "dead_end": false
+  },
+  {
+   "seed": 100042,
+   "blinds": 0,
+   "ante": 1,
+   "won": false,
+   "steps": 5,
+   "seconds": 0.01,
+   "dead_end": false
+  },
+  {
+   "seed": 100043,
+   "blinds": 1,
+   "ante": 1,
+   "won": false,
+   "steps": 10,
+   "seconds": 0.01,
+   "dead_end": false
+  },
+  {
+   "seed": 100044,
+   "blinds": 1,
+   "ante": 1,
+   "won": false,
+   "steps": 12,
+   "seconds": 0.01,
+   "dead_end": false
+  },
+  {
+   "seed": 100045,
+   "blinds": 0,
+   "ante": 1,
+   "won": false,
+   "steps": 5,
+   "seconds": 0.01,
+   "dead_end": false
+  },
+  {
+   "seed": 100046,
+   "blinds": 3,
+   "ante": 2,
+   "won": false,
+   "steps": 23,
+   "seconds": 0.02,
+   "dead_end": false
+  },
+  {
+   "seed": 100047,
+   "blinds": 0,
+   "ante": 1,
+   "won": false,
+   "steps": 5,
+   "seconds": 0.01,
+   "dead_end": false
+  },
+  {
+   "seed": 100048,
+   "blinds": 1,
+   "ante": 1,
+   "won": false,
+   "steps": 11,
+   "seconds": 0.01,
+   "dead_end": false
+  },
+  {
+   "seed": 100049,
+   "blinds": 0,
+   "ante": 1,
+   "won": false,
+   "steps": 5,
+   "seconds": 0.01,
+   "dead_end": false
+  },
+  {
+   "seed": 100050,
+   "blinds": 0,
+   "ante": 1,
+   "won": false,
+   "steps": 5,
+   "seconds": 0.01,
+   "dead_end": false
+  },
+  {
+   "seed": 100051,
+   "blinds": 1,
+   "ante": 1,
+   "won": false,
+   "steps": 9,
+   "seconds": 0.01,
+   "dead_end": false
+  },
+  {
+   "seed": 100052,
+   "blinds": 1,
+   "ante": 1,
+   "won": false,
+   "steps": 10,
+   "seconds": 0.01,
+   "dead_end": false
+  },
+  {
+   "seed": 100053,
+   "blinds": 1,
+   "ante": 1,
+   "won": false,
+   "steps": 11,
+   "seconds": 0.01,
+   "dead_end": false
+  },
+  {
+   "seed": 100054,
+   "blinds": 1,
+   "ante": 1,
+   "won": false,
+   "steps": 11,
+   "seconds": 0.01,
+   "dead_end": false
+  },
+  {
+   "seed": 100055,
+   "blinds": 0,
+   "ante": 1,
+   "won": false,
+   "steps": 5,
+   "seconds": 0.01,
+   "dead_end": false
+  },
+  {
+   "seed": 100056,
+   "blinds": 0,
+   "ante": 1,
+   "won": false,
+   "steps": 5,
+   "seconds": 0.0,
+   "dead_end": false
+  },
+  {
+   "seed": 100057,
+   "blinds": 1,
+   "ante": 1,
+   "won": false,
+   "steps": 9,
+   "seconds": 0.01,
+   "dead_end": false
+  },
+  {
+   "seed": 100058,
+   "blinds": 1,
+   "ante": 1,
+   "won": false,
+   "steps": 12,
+   "seconds": 0.01,
+   "dead_end": false
+  },
+  {
+   "seed": 100059,
+   "blinds": 0,
+   "ante": 1,
+   "won": false,
+   "steps": 5,
+   "seconds": 0.01,
+   "dead_end": false
+  },
+  {
+   "seed": 100060,
+   "blinds": 2,
+   "ante": 1,
+   "won": false,
+   "steps": 17,
+   "seconds": 0.02,
+   "dead_end": false
+  },
+  {
+   "seed": 100061,
+   "blinds": 2,
+   "ante": 1,
+   "won": false,
+   "steps": 17,
+   "seconds": 0.02,
+   "dead_end": false
+  },
+  {
+   "seed": 100062,
+   "blinds": 2,
+   "ante": 1,
+   "won": false,
+   "steps": 16,
+   "seconds": 0.01,
+   "dead_end": false
+  },
+  {
+   "seed": 100063,
+   "blinds": 2,
+   "ante": 1,
+   "won": false,
+   "steps": 17,
+   "seconds": 0.02,
+   "dead_end": false
+  },
+  {
+   "seed": 100064,
+   "blinds": 1,
+   "ante": 1,
+   "won": false,
+   "steps": 10,
+   "seconds": 0.01,
+   "dead_end": false
+  },
+  {
+   "seed": 100065,
+   "blinds": 0,
+   "ante": 1,
+   "won": false,
+   "steps": 5,
+   "seconds": 0.01,
+   "dead_end": false
+  },
+  {
+   "seed": 100066,
+   "blinds": 0,
+   "ante": 1,
+   "won": false,
+   "steps": 5,
+   "seconds": 0.01,
+   "dead_end": false
+  },
+  {
+   "seed": 100067,
+   "blinds": 2,
+   "ante": 1,
+   "won": false,
+   "steps": 15,
+   "seconds": 0.01,
+   "dead_end": false
+  },
+  {
+   "seed": 100068,
+   "blinds": 0,
+   "ante": 1,
+   "won": false,
+   "steps": 5,
+   "seconds": 0.0,
+   "dead_end": false
+  },
+  {
+   "seed": 100069,
+   "blinds": 0,
+   "ante": 1,
+   "won": false,
+   "steps": 5,
+   "seconds": 0.01,
+   "dead_end": false
+  },
+  {
+   "seed": 100070,
+   "blinds": 1,
+   "ante": 1,
+   "won": false,
+   "steps": 12,
+   "seconds": 0.01,
+   "dead_end": false
+  },
+  {
+   "seed": 100071,
+   "blinds": 0,
+   "ante": 1,
+   "won": false,
+   "steps": 5,
+   "seconds": 0.01,
+   "dead_end": false
+  },
+  {
+   "seed": 100072,
+   "blinds": 2,
+   "ante": 1,
+   "won": false,
+   "steps": 18,
+   "seconds": 0.02,
+   "dead_end": false
+  },
+  {
+   "seed": 100073,
+   "blinds": 1,
+   "ante": 1,
+   "won": false,
+   "steps": 12,
+   "seconds": 0.01,
+   "dead_end": false
+  },
+  {
+   "seed": 100074,
+   "blinds": 0,
+   "ante": 1,
+   "won": false,
+   "steps": 5,
+   "seconds": 0.01,
+   "dead_end": false
+  },
+  {
+   "seed": 100075,
+   "blinds": 2,
+   "ante": 1,
+   "won": false,
+   "steps": 16,
+   "seconds": 0.02,
+   "dead_end": false
+  },
+  {
+   "seed": 100076,
+   "blinds": 2,
+   "ante": 1,
+   "won": false,
+   "steps": 16,
+   "seconds": 0.01,
+   "dead_end": false
+  },
+  {
+   "seed": 100077,
+   "blinds": 2,
+   "ante": 1,
+   "won": false,
+   "steps": 18,
+   "seconds": 0.02,
+   "dead_end": false
+  },
+  {
+   "seed": 100078,
+   "blinds": 2,
+   "ante": 1,
+   "won": false,
+   "steps": 18,
+   "seconds": 0.02,
+   "dead_end": false
+  },
+  {
+   "seed": 100079,
+   "blinds": 1,
+   "ante": 1,
+   "won": false,
+   "steps": 9,
+   "seconds": 0.01,
+   "dead_end": false
+  },
+  {
+   "seed": 100080,
+   "blinds": 0,
+   "ante": 1,
+   "won": false,
+   "steps": 5,
+   "seconds": 0.01,
+   "dead_end": false
+  },
+  {
+   "seed": 100081,
+   "blinds": 1,
+   "ante": 1,
+   "won": false,
+   "steps": 10,
+   "seconds": 0.01,
+   "dead_end": false
+  },
+  {
+   "seed": 100082,
+   "blinds": 1,
+   "ante": 1,
+   "won": false,
+   "steps": 9,
+   "seconds": 0.01,
+   "dead_end": false
+  },
+  {
+   "seed": 100083,
+   "blinds": 0,
+   "ante": 1,
+   "won": false,
+   "steps": 5,
+   "seconds": 0.01,
+   "dead_end": false
+  },
+  {
+   "seed": 100084,
+   "blinds": 3,
+   "ante": 2,
+   "won": false,
+   "steps": 25,
+   "seconds": 0.02,
+   "dead_end": false
+  },
+  {
+   "seed": 100085,
+   "blinds": 2,
+   "ante": 1,
+   "won": false,
+   "steps": 18,
+   "seconds": 0.02,
+   "dead_end": false
+  },
+  {
+   "seed": 100086,
+   "blinds": 0,
+   "ante": 1,
+   "won": false,
+   "steps": 5,
+   "seconds": 0.01,
+   "dead_end": false
+  },
+  {
+   "seed": 100087,
+   "blinds": 0,
+   "ante": 1,
+   "won": false,
+   "steps": 5,
+   "seconds": 0.01,
+   "dead_end": false
+  },
+  {
+   "seed": 100088,
+   "blinds": 1,
+   "ante": 1,
+   "won": false,
+   "steps": 12,
+   "seconds": 0.01,
+   "dead_end": false
+  },
+  {
+   "seed": 100089,
+   "blinds": 2,
+   "ante": 1,
+   "won": false,
+   "steps": 16,
+   "seconds": 0.01,
+   "dead_end": false
+  },
+  {
+   "seed": 100090,
+   "blinds": 0,
+   "ante": 1,
+   "won": false,
+   "steps": 5,
+   "seconds": 0.01,
+   "dead_end": false
+  },
+  {
+   "seed": 100091,
+   "blinds": 1,
+   "ante": 1,
+   "won": false,
+   "steps": 10,
+   "seconds": 0.01,
+   "dead_end": false
+  },
+  {
+   "seed": 100092,
+   "blinds": 1,
+   "ante": 1,
+   "won": false,
+   "steps": 11,
+   "seconds": 0.01,
+   "dead_end": false
+  },
+  {
+   "seed": 100093,
+   "blinds": 2,
+   "ante": 1,
+   "won": false,
+   "steps": 15,
+   "seconds": 0.01,
+   "dead_end": false
+  },
+  {
+   "seed": 100094,
+   "blinds": 1,
+   "ante": 1,
+   "won": false,
+   "steps": 9,
+   "seconds": 0.01,
+   "dead_end": false
+  },
+  {
+   "seed": 100095,
+   "blinds": 2,
+   "ante": 1,
+   "won": false,
+   "steps": 15,
+   "seconds": 0.01,
+   "dead_end": false
+  },
+  {
+   "seed": 100096,
+   "blinds": 1,
+   "ante": 1,
+   "won": false,
+   "steps": 9,
+   "seconds": 0.01,
+   "dead_end": false
+  },
+  {
+   "seed": 100097,
+   "blinds": 1,
+   "ante": 1,
+   "won": false,
+   "steps": 10,
+   "seconds": 0.01,
+   "dead_end": false
+  },
+  {
+   "seed": 100098,
+   "blinds": 1,
+   "ante": 1,
+   "won": false,
+   "steps": 10,
+   "seconds": 0.01,
+   "dead_end": false
+  },
+  {
+   "seed": 100099,
+   "blinds": 1,
+   "ante": 1,
+   "won": false,
+   "steps": 12,
+   "seconds": 0.01,
+   "dead_end": false
+  },
+  {
+   "seed": 100100,
+   "blinds": 1,
+   "ante": 1,
+   "won": false,
+   "steps": 12,
+   "seconds": 0.01,
+   "dead_end": false
+  },
+  {
+   "seed": 100101,
+   "blinds": 2,
+   "ante": 1,
+   "won": false,
+   "steps": 17,
+   "seconds": 0.02,
+   "dead_end": false
+  },
+  {
+   "seed": 100102,
+   "blinds": 0,
+   "ante": 1,
+   "won": false,
+   "steps": 5,
+   "seconds": 0.01,
+   "dead_end": false
+  },
+  {
+   "seed": 100103,
+   "blinds": 1,
+   "ante": 1,
+   "won": false,
+   "steps": 10,
+   "seconds": 0.01,
+   "dead_end": false
+  },
+  {
+   "seed": 100104,
+   "blinds": 3,
+   "ante": 2,
+   "won": false,
+   "steps": 21,
+   "seconds": 0.02,
+   "dead_end": false
+  },
+  {
+   "seed": 100105,
+   "blinds": 2,
+   "ante": 1,
+   "won": false,
+   "steps": 15,
+   "seconds": 0.01,
+   "dead_end": false
+  },
+  {
+   "seed": 100106,
+   "blinds": 0,
+   "ante": 1,
+   "won": false,
+   "steps": 5,
+   "seconds": 0.01,
+   "dead_end": false
+  },
+  {
+   "seed": 100107,
+   "blinds": 0,
+   "ante": 1,
+   "won": false,
+   "steps": 5,
+   "seconds": 0.01,
+   "dead_end": false
+  },
+  {
+   "seed": 100108,
+   "blinds": 2,
+   "ante": 1,
+   "won": false,
+   "steps": 17,
+   "seconds": 0.02,
+   "dead_end": false
+  },
+  {
+   "seed": 100109,
+   "blinds": 2,
+   "ante": 1,
+   "won": false,
+   "steps": 18,
+   "seconds": 0.02,
+   "dead_end": false
+  },
+  {
+   "seed": 100110,
+   "blinds": 0,
+   "ante": 1,
+   "won": false,
+   "steps": 5,
+   "seconds": 0.01,
+   "dead_end": false
+  },
+  {
+   "seed": 100111,
+   "blinds": 0,
+   "ante": 1,
+   "won": false,
+   "steps": 5,
+   "seconds": 0.01,
+   "dead_end": false
+  },
+  {
+   "seed": 100112,
+   "blinds": 1,
+   "ante": 1,
+   "won": false,
+   "steps": 9,
+   "seconds": 0.01,
+   "dead_end": false
+  },
+  {
+   "seed": 100113,
+   "blinds": 1,
+   "ante": 1,
+   "won": false,
+   "steps": 12,
+   "seconds": 0.01,
+   "dead_end": false
+  },
+  {
+   "seed": 100114,
+   "blinds": 1,
+   "ante": 1,
+   "won": false,
+   "steps": 11,
+   "seconds": 0.01,
+   "dead_end": false
+  },
+  {
+   "seed": 100115,
+   "blinds": 0,
+   "ante": 1,
+   "won": false,
+   "steps": 5,
+   "seconds": 0.01,
+   "dead_end": false
+  },
+  {
+   "seed": 100116,
+   "blinds": 1,
+   "ante": 1,
+   "won": false,
+   "steps": 9,
+   "seconds": 0.01,
+   "dead_end": false
+  },
+  {
+   "seed": 100117,
+   "blinds": 0,
+   "ante": 1,
+   "won": false,
+   "steps": 5,
+   "seconds": 0.01,
+   "dead_end": false
+  },
+  {
+   "seed": 100118,
+   "blinds": 3,
+   "ante": 2,
+   "won": false,
+   "steps": 22,
+   "seconds": 0.02,
+   "dead_end": false
+  },
+  {
+   "seed": 100119,
+   "blinds": 1,
+   "ante": 1,
+   "won": false,
+   "steps": 12,
+   "seconds": 0.01,
+   "dead_end": false
+  },
+  {
+   "seed": 100120,
+   "blinds": 0,
+   "ante": 1,
+   "won": false,
+   "steps": 5,
+   "seconds": 0.01,
+   "dead_end": false
+  },
+  {
+   "seed": 100121,
+   "blinds": 0,
+   "ante": 1,
+   "won": false,
+   "steps": 5,
+   "seconds": 0.01,
+   "dead_end": false
+  },
+  {
+   "seed": 100122,
+   "blinds": 2,
+   "ante": 1,
+   "won": false,
+   "steps": 16,
+   "seconds": 0.02,
+   "dead_end": false
+  },
+  {
+   "seed": 100123,
+   "blinds": 0,
+   "ante": 1,
+   "won": false,
+   "steps": 5,
+   "seconds": 0.01,
+   "dead_end": false
+  },
+  {
+   "seed": 100124,
+   "blinds": 2,
+   "ante": 1,
+   "won": false,
+   "steps": 17,
+   "seconds": 0.02,
+   "dead_end": false
+  },
+  {
+   "seed": 100125,
+   "blinds": 1,
+   "ante": 1,
+   "won": false,
+   "steps": 9,
+   "seconds": 0.01,
+   "dead_end": false
+  },
+  {
+   "seed": 100126,
+   "blinds": 1,
+   "ante": 1,
+   "won": false,
+   "steps": 11,
+   "seconds": 0.01,
+   "dead_end": false
+  },
+  {
+   "seed": 100127,
+   "blinds": 0,
+   "ante": 1,
+   "won": false,
+   "steps": 5,
+   "seconds": 0.01,
+   "dead_end": false
+  },
+  {
+   "seed": 100128,
+   "blinds": 1,
+   "ante": 1,
+   "won": false,
+   "steps": 10,
+   "seconds": 0.01,
+   "dead_end": false
+  },
+  {
+   "seed": 100129,
+   "blinds": 1,
+   "ante": 1,
+   "won": false,
+   "steps": 12,
+   "seconds": 0.01,
+   "dead_end": false
+  },
+  {
+   "seed": 100130,
+   "blinds": 2,
+   "ante": 1,
+   "won": false,
+   "steps": 16,
+   "seconds": 0.02,
+   "dead_end": false
+  },
+  {
+   "seed": 100131,
+   "blinds": 0,
+   "ante": 1,
+   "won": false,
+   "steps": 5,
+   "seconds": 0.01,
+   "dead_end": false
+  },
+  {
+   "seed": 100132,
+   "blinds": 3,
+   "ante": 2,
+   "won": false,
+   "steps": 22,
+   "seconds": 0.02,
+   "dead_end": false
+  },
+  {
+   "seed": 100133,
+   "blinds": 0,
+   "ante": 1,
+   "won": false,
+   "steps": 5,
+   "seconds": 0.01,
+   "dead_end": false
+  },
+  {
+   "seed": 100134,
+   "blinds": 0,
+   "ante": 1,
+   "won": false,
+   "steps": 5,
+   "seconds": 0.0,
+   "dead_end": false
+  },
+  {
+   "seed": 100135,
+   "blinds": 2,
+   "ante": 1,
+   "won": false,
+   "steps": 17,
+   "seconds": 0.02,
+   "dead_end": false
+  },
+  {
+   "seed": 100136,
+   "blinds": 2,
+   "ante": 1,
+   "won": false,
+   "steps": 17,
+   "seconds": 0.01,
+   "dead_end": false
+  },
+  {
+   "seed": 100137,
+   "blinds": 1,
+   "ante": 1,
+   "won": false,
+   "steps": 12,
+   "seconds": 0.01,
+   "dead_end": false
+  },
+  {
+   "seed": 100138,
+   "blinds": 0,
+   "ante": 1,
+   "won": false,
+   "steps": 5,
+   "seconds": 0.01,
+   "dead_end": false
+  },
+  {
+   "seed": 100139,
+   "blinds": 2,
+   "ante": 1,
+   "won": false,
+   "steps": 14,
+   "seconds": 0.01,
+   "dead_end": false
+  },
+  {
+   "seed": 100140,
+   "blinds": 0,
+   "ante": 1,
+   "won": false,
+   "steps": 5,
+   "seconds": 0.01,
+   "dead_end": false
+  },
+  {
+   "seed": 100141,
+   "blinds": 1,
+   "ante": 1,
+   "won": false,
+   "steps": 11,
+   "seconds": 0.01,
+   "dead_end": false
+  },
+  {
+   "seed": 100142,
+   "blinds": 2,
+   "ante": 1,
+   "won": false,
+   "steps": 17,
+   "seconds": 0.02,
+   "dead_end": false
+  },
+  {
+   "seed": 100143,
+   "blinds": 1,
+   "ante": 1,
+   "won": false,
+   "steps": 9,
+   "seconds": 0.01,
+   "dead_end": false
+  },
+  {
+   "seed": 100144,
+   "blinds": 3,
+   "ante": 2,
+   "won": false,
+   "steps": 23,
+   "seconds": 0.02,
+   "dead_end": false
+  },
+  {
+   "seed": 100145,
+   "blinds": 1,
+   "ante": 1,
+   "won": false,
+   "steps": 10,
+   "seconds": 0.01,
+   "dead_end": false
+  },
+  {
+   "seed": 100146,
+   "blinds": 1,
+   "ante": 1,
+   "won": false,
+   "steps": 9,
+   "seconds": 0.01,
+   "dead_end": false
+  },
+  {
+   "seed": 100147,
+   "blinds": 0,
+   "ante": 1,
+   "won": false,
+   "steps": 5,
+   "seconds": 0.01,
+   "dead_end": false
+  },
+  {
+   "seed": 100148,
+   "blinds": 1,
+   "ante": 1,
+   "won": false,
+   "steps": 12,
+   "seconds": 0.01,
+   "dead_end": false
+  },
+  {
+   "seed": 100149,
+   "blinds": 0,
+   "ante": 1,
+   "won": false,
+   "steps": 5,
+   "seconds": 0.01,
+   "dead_end": false
+  },
+  {
+   "seed": 100150,
+   "blinds": 1,
+   "ante": 1,
+   "won": false,
+   "steps": 10,
+   "seconds": 0.01,
+   "dead_end": false
+  },
+  {
+   "seed": 100151,
+   "blinds": 0,
+   "ante": 1,
+   "won": false,
+   "steps": 5,
+   "seconds": 0.01,
+   "dead_end": false
+  },
+  {
+   "seed": 100152,
+   "blinds": 0,
+   "ante": 1,
+   "won": false,
+   "steps": 5,
+   "seconds": 0.01,
+   "dead_end": false
+  },
+  {
+   "seed": 100153,
+   "blinds": 0,
+   "ante": 1,
+   "won": false,
+   "steps": 5,
+   "seconds": 0.01,
+   "dead_end": false
+  },
+  {
+   "seed": 100154,
+   "blinds": 2,
+   "ante": 1,
+   "won": false,
+   "steps": 17,
+   "seconds": 0.02,
+   "dead_end": false
+  },
+  {
+   "seed": 100155,
+   "blinds": 1,
+   "ante": 1,
+   "won": false,
+   "steps": 10,
+   "seconds": 0.01,
+   "dead_end": false
+  },
+  {
+   "seed": 100156,
+   "blinds": 1,
+   "ante": 1,
+   "won": false,
+   "steps": 11,
+   "seconds": 0.01,
+   "dead_end": false
+  },
+  {
+   "seed": 100157,
+   "blinds": 0,
+   "ante": 1,
+   "won": false,
+   "steps": 5,
+   "seconds": 0.01,
+   "dead_end": false
+  },
+  {
+   "seed": 100158,
+   "blinds": 0,
+   "ante": 1,
+   "won": false,
+   "steps": 5,
+   "seconds": 0.01,
+   "dead_end": false
+  },
+  {
+   "seed": 100159,
+   "blinds": 0,
+   "ante": 1,
+   "won": false,
+   "steps": 5,
+   "seconds": 0.01,
+   "dead_end": false
+  },
+  {
+   "seed": 100160,
+   "blinds": 2,
+   "ante": 1,
+   "won": false,
+   "steps": 16,
+   "seconds": 0.01,
+   "dead_end": false
+  },
+  {
+   "seed": 100161,
+   "blinds": 1,
+   "ante": 1,
+   "won": false,
+   "steps": 12,
+   "seconds": 0.01,
+   "dead_end": false
+  },
+  {
+   "seed": 100162,
+   "blinds": 1,
+   "ante": 1,
+   "won": false,
+   "steps": 12,
+   "seconds": 0.01,
+   "dead_end": false
+  },
+  {
+   "seed": 100163,
+   "blinds": 0,
+   "ante": 1,
+   "won": false,
+   "steps": 5,
+   "seconds": 0.01,
+   "dead_end": false
+  },
+  {
+   "seed": 100164,
+   "blinds": 2,
+   "ante": 1,
+   "won": false,
+   "steps": 18,
+   "seconds": 0.01,
+   "dead_end": false
+  },
+  {
+   "seed": 100165,
+   "blinds": 0,
+   "ante": 1,
+   "won": false,
+   "steps": 5,
+   "seconds": 0.01,
+   "dead_end": false
+  },
+  {
+   "seed": 100166,
+   "blinds": 0,
+   "ante": 1,
+   "won": false,
+   "steps": 5,
+   "seconds": 0.01,
+   "dead_end": false
+  },
+  {
+   "seed": 100167,
+   "blinds": 0,
+   "ante": 1,
+   "won": false,
+   "steps": 5,
+   "seconds": 0.01,
+   "dead_end": false
+  },
+  {
+   "seed": 100168,
+   "blinds": 1,
+   "ante": 1,
+   "won": false,
+   "steps": 11,
+   "seconds": 0.01,
+   "dead_end": false
+  },
+  {
+   "seed": 100169,
+   "blinds": 0,
+   "ante": 1,
+   "won": false,
+   "steps": 5,
+   "seconds": 0.01,
+   "dead_end": false
+  },
+  {
+   "seed": 100170,
+   "blinds": 1,
+   "ante": 1,
+   "won": false,
+   "steps": 10,
+   "seconds": 0.01,
+   "dead_end": false
+  },
+  {
+   "seed": 100171,
+   "blinds": 3,
+   "ante": 2,
+   "won": false,
+   "steps": 24,
+   "seconds": 0.02,
+   "dead_end": false
+  },
+  {
+   "seed": 100172,
+   "blinds": 0,
+   "ante": 1,
+   "won": false,
+   "steps": 5,
+   "seconds": 0.0,
+   "dead_end": false
+  },
+  {
+   "seed": 100173,
+   "blinds": 1,
+   "ante": 1,
+   "won": false,
+   "steps": 11,
+   "seconds": 0.01,
+   "dead_end": false
+  },
+  {
+   "seed": 100174,
+   "blinds": 2,
+   "ante": 1,
+   "won": false,
+   "steps": 16,
+   "seconds": 0.02,
+   "dead_end": false
+  },
+  {
+   "seed": 100175,
+   "blinds": 3,
+   "ante": 2,
+   "won": false,
+   "steps": 25,
+   "seconds": 0.02,
+   "dead_end": false
+  },
+  {
+   "seed": 100176,
+   "blinds": 2,
+   "ante": 1,
+   "won": false,
+   "steps": 17,
+   "seconds": 0.01,
+   "dead_end": false
+  },
+  {
+   "seed": 100177,
+   "blinds": 1,
+   "ante": 1,
+   "won": false,
+   "steps": 10,
+   "seconds": 0.01,
+   "dead_end": false
+  },
+  {
+   "seed": 100178,
+   "blinds": 1,
+   "ante": 1,
+   "won": false,
+   "steps": 11,
+   "seconds": 0.01,
+   "dead_end": false
+  },
+  {
+   "seed": 100179,
+   "blinds": 1,
+   "ante": 1,
+   "won": false,
+   "steps": 11,
+   "seconds": 0.01,
+   "dead_end": false
+  },
+  {
+   "seed": 100180,
+   "blinds": 3,
+   "ante": 2,
+   "won": false,
+   "steps": 25,
+   "seconds": 0.03,
+   "dead_end": false
+  },
+  {
+   "seed": 100181,
+   "blinds": 1,
+   "ante": 1,
+   "won": false,
+   "steps": 9,
+   "seconds": 0.01,
+   "dead_end": false
+  },
+  {
+   "seed": 100182,
+   "blinds": 2,
+   "ante": 1,
+   "won": false,
+   "steps": 17,
+   "seconds": 0.02,
+   "dead_end": false
+  },
+  {
+   "seed": 100183,
+   "blinds": 1,
+   "ante": 1,
+   "won": false,
+   "steps": 10,
+   "seconds": 0.01,
+   "dead_end": false
+  },
+  {
+   "seed": 100184,
+   "blinds": 0,
+   "ante": 1,
+   "won": false,
+   "steps": 5,
+   "seconds": 0.01,
+   "dead_end": false
+  },
+  {
+   "seed": 100185,
+   "blinds": 1,
+   "ante": 1,
+   "won": false,
+   "steps": 10,
+   "seconds": 0.01,
+   "dead_end": false
+  },
+  {
+   "seed": 100186,
+   "blinds": 3,
+   "ante": 2,
+   "won": false,
+   "steps": 25,
+   "seconds": 0.02,
+   "dead_end": false
+  },
+  {
+   "seed": 100187,
+   "blinds": 1,
+   "ante": 1,
+   "won": false,
+   "steps": 12,
+   "seconds": 0.01,
+   "dead_end": false
+  },
+  {
+   "seed": 100188,
+   "blinds": 2,
+   "ante": 1,
+   "won": false,
+   "steps": 18,
+   "seconds": 0.02,
+   "dead_end": false
+  },
+  {
+   "seed": 100189,
+   "blinds": 1,
+   "ante": 1,
+   "won": false,
+   "steps": 11,
+   "seconds": 0.01,
+   "dead_end": false
+  },
+  {
+   "seed": 100190,
+   "blinds": 1,
+   "ante": 1,
+   "won": false,
+   "steps": 11,
+   "seconds": 0.01,
+   "dead_end": false
+  },
+  {
+   "seed": 100191,
+   "blinds": 1,
+   "ante": 1,
+   "won": false,
+   "steps": 11,
+   "seconds": 0.01,
+   "dead_end": false
+  },
+  {
+   "seed": 100192,
+   "blinds": 2,
+   "ante": 1,
+   "won": false,
+   "steps": 18,
+   "seconds": 0.02,
+   "dead_end": false
+  },
+  {
+   "seed": 100193,
+   "blinds": 2,
+   "ante": 1,
+   "won": false,
+   "steps": 17,
+   "seconds": 0.01,
+   "dead_end": false
+  },
+  {
+   "seed": 100194,
+   "blinds": 1,
+   "ante": 1,
+   "won": false,
+   "steps": 10,
+   "seconds": 0.01,
+   "dead_end": false
+  },
+  {
+   "seed": 100195,
+   "blinds": 1,
+   "ante": 1,
+   "won": false,
+   "steps": 10,
+   "seconds": 0.01,
+   "dead_end": false
+  },
+  {
+   "seed": 100196,
+   "blinds": 0,
+   "ante": 1,
+   "won": false,
+   "steps": 5,
+   "seconds": 0.01,
+   "dead_end": false
+  },
+  {
+   "seed": 100197,
+   "blinds": 2,
+   "ante": 1,
+   "won": false,
+   "steps": 18,
+   "seconds": 0.01,
+   "dead_end": false
+  },
+  {
+   "seed": 100198,
+   "blinds": 1,
+   "ante": 1,
+   "won": false,
+   "steps": 12,
+   "seconds": 0.01,
+   "dead_end": false
+  },
+  {
+   "seed": 100199,
+   "blinds": 1,
+   "ante": 1,
+   "won": false,
+   "steps": 10,
+   "seconds": 0.01,
+   "dead_end": false
+  },
+  {
+   "seed": 100200,
+   "blinds": 1,
+   "ante": 1,
+   "won": false,
+   "steps": 9,
+   "seconds": 0.01,
+   "dead_end": false
+  },
+  {
+   "seed": 100201,
+   "blinds": 3,
+   "ante": 2,
+   "won": false,
+   "steps": 26,
+   "seconds": 0.02,
+   "dead_end": false
+  },
+  {
+   "seed": 100202,
+   "blinds": 1,
+   "ante": 1,
+   "won": false,
+   "steps": 9,
+   "seconds": 0.01,
+   "dead_end": false
+  },
+  {
+   "seed": 100203,
+   "blinds": 0,
+   "ante": 1,
+   "won": false,
+   "steps": 5,
+   "seconds": 0.01,
+   "dead_end": false
+  },
+  {
+   "seed": 100204,
+   "blinds": 2,
+   "ante": 1,
+   "won": false,
+   "steps": 17,
+   "seconds": 0.02,
+   "dead_end": false
+  },
+  {
+   "seed": 100205,
+   "blinds": 1,
+   "ante": 1,
+   "won": false,
+   "steps": 12,
+   "seconds": 0.01,
+   "dead_end": false
+  },
+  {
+   "seed": 100206,
+   "blinds": 0,
+   "ante": 1,
+   "won": false,
+   "steps": 5,
+   "seconds": 0.01,
+   "dead_end": false
+  },
+  {
+   "seed": 100207,
+   "blinds": 1,
+   "ante": 1,
+   "won": false,
+   "steps": 10,
+   "seconds": 0.01,
+   "dead_end": false
+  },
+  {
+   "seed": 100208,
+   "blinds": 1,
+   "ante": 1,
+   "won": false,
+   "steps": 12,
+   "seconds": 0.01,
+   "dead_end": false
+  },
+  {
+   "seed": 100209,
+   "blinds": 0,
+   "ante": 1,
+   "won": false,
+   "steps": 5,
+   "seconds": 0.0,
+   "dead_end": false
+  },
+  {
+   "seed": 100210,
+   "blinds": 2,
+   "ante": 1,
+   "won": false,
+   "steps": 15,
+   "seconds": 0.02,
+   "dead_end": false
+  },
+  {
+   "seed": 100211,
+   "blinds": 1,
+   "ante": 1,
+   "won": false,
+   "steps": 11,
+   "seconds": 0.01,
+   "dead_end": false
+  },
+  {
+   "seed": 100212,
+   "blinds": 0,
+   "ante": 1,
+   "won": false,
+   "steps": 5,
+   "seconds": 0.01,
+   "dead_end": false
+  },
+  {
+   "seed": 100213,
+   "blinds": 2,
+   "ante": 1,
+   "won": false,
+   "steps": 16,
+   "seconds": 0.02,
+   "dead_end": false
+  },
+  {
+   "seed": 100214,
+   "blinds": 0,
+   "ante": 1,
+   "won": false,
+   "steps": 5,
+   "seconds": 0.01,
+   "dead_end": false
+  },
+  {
+   "seed": 100215,
+   "blinds": 0,
+   "ante": 1,
+   "won": false,
+   "steps": 5,
+   "seconds": 0.01,
+   "dead_end": false
+  },
+  {
+   "seed": 100216,
+   "blinds": 0,
+   "ante": 1,
+   "won": false,
+   "steps": 5,
+   "seconds": 0.0,
+   "dead_end": false
+  },
+  {
+   "seed": 100217,
+   "blinds": 2,
+   "ante": 1,
+   "won": false,
+   "steps": 18,
+   "seconds": 0.02,
+   "dead_end": false
+  },
+  {
+   "seed": 100218,
+   "blinds": 0,
+   "ante": 1,
+   "won": false,
+   "steps": 5,
+   "seconds": 0.01,
+   "dead_end": false
+  },
+  {
+   "seed": 100219,
+   "blinds": 1,
+   "ante": 1,
+   "won": false,
+   "steps": 11,
+   "seconds": 0.01,
+   "dead_end": false
+  },
+  {
+   "seed": 100220,
+   "blinds": 0,
+   "ante": 1,
+   "won": false,
+   "steps": 5,
+   "seconds": 0.01,
+   "dead_end": false
+  },
+  {
+   "seed": 100221,
+   "blinds": 1,
+   "ante": 1,
+   "won": false,
+   "steps": 12,
+   "seconds": 0.01,
+   "dead_end": false
+  },
+  {
+   "seed": 100222,
+   "blinds": 2,
+   "ante": 1,
+   "won": false,
+   "steps": 17,
+   "seconds": 0.02,
+   "dead_end": false
+  },
+  {
+   "seed": 100223,
+   "blinds": 0,
+   "ante": 1,
+   "won": false,
+   "steps": 5,
+   "seconds": 0.0,
+   "dead_end": false
+  },
+  {
+   "seed": 100224,
+   "blinds": 2,
+   "ante": 1,
+   "won": false,
+   "steps": 18,
+   "seconds": 0.02,
+   "dead_end": false
+  },
+  {
+   "seed": 100225,
+   "blinds": 0,
+   "ante": 1,
+   "won": false,
+   "steps": 5,
+   "seconds": 0.01,
+   "dead_end": false
+  },
+  {
+   "seed": 100226,
+   "blinds": 1,
+   "ante": 1,
+   "won": false,
+   "steps": 10,
+   "seconds": 0.01,
+   "dead_end": false
+  },
+  {
+   "seed": 100227,
+   "blinds": 2,
+   "ante": 1,
+   "won": false,
+   "steps": 18,
+   "seconds": 0.02,
+   "dead_end": false
+  },
+  {
+   "seed": 100228,
+   "blinds": 1,
+   "ante": 1,
+   "won": false,
+   "steps": 11,
+   "seconds": 0.01,
+   "dead_end": false
+  },
+  {
+   "seed": 100229,
+   "blinds": 1,
+   "ante": 1,
+   "won": false,
+   "steps": 10,
+   "seconds": 0.01,
+   "dead_end": false
+  },
+  {
+   "seed": 100230,
+   "blinds": 1,
+   "ante": 1,
+   "won": false,
+   "steps": 12,
+   "seconds": 0.01,
+   "dead_end": false
+  },
+  {
+   "seed": 100231,
+   "blinds": 0,
+   "ante": 1,
+   "won": false,
+   "steps": 5,
+   "seconds": 0.01,
+   "dead_end": false
+  },
+  {
+   "seed": 100232,
+   "blinds": 1,
+   "ante": 1,
+   "won": false,
+   "steps": 9,
+   "seconds": 0.01,
+   "dead_end": false
+  },
+  {
+   "seed": 100233,
+   "blinds": 2,
+   "ante": 1,
+   "won": false,
+   "steps": 17,
+   "seconds": 0.02,
+   "dead_end": false
+  },
+  {
+   "seed": 100234,
+   "blinds": 0,
+   "ante": 1,
+   "won": false,
+   "steps": 5,
+   "seconds": 0.01,
+   "dead_end": false
+  },
+  {
+   "seed": 100235,
+   "blinds": 0,
+   "ante": 1,
+   "won": false,
+   "steps": 5,
+   "seconds": 0.01,
+   "dead_end": false
+  },
+  {
+   "seed": 100236,
+   "blinds": 0,
+   "ante": 1,
+   "won": false,
+   "steps": 5,
+   "seconds": 0.01,
+   "dead_end": false
+  },
+  {
+   "seed": 100237,
+   "blinds": 1,
+   "ante": 1,
+   "won": false,
+   "steps": 11,
+   "seconds": 0.01,
+   "dead_end": false
+  },
+  {
+   "seed": 100238,
+   "blinds": 0,
+   "ante": 1,
+   "won": false,
+   "steps": 5,
+   "seconds": 0.01,
+   "dead_end": false
+  },
+  {
+   "seed": 100239,
+   "blinds": 0,
+   "ante": 1,
+   "won": false,
+   "steps": 5,
+   "seconds": 0.01,
+   "dead_end": false
+  },
+  {
+   "seed": 100240,
+   "blinds": 1,
+   "ante": 1,
+   "won": false,
+   "steps": 12,
+   "seconds": 0.01,
+   "dead_end": false
+  },
+  {
+   "seed": 100241,
+   "blinds": 2,
+   "ante": 1,
+   "won": false,
+   "steps": 16,
+   "seconds": 0.02,
+   "dead_end": false
+  },
+  {
+   "seed": 100242,
+   "blinds": 3,
+   "ante": 2,
+   "won": false,
+   "steps": 23,
+   "seconds": 0.02,
+   "dead_end": false
+  },
+  {
+   "seed": 100243,
+   "blinds": 1,
+   "ante": 1,
+   "won": false,
+   "steps": 10,
+   "seconds": 0.01,
+   "dead_end": false
+  },
+  {
+   "seed": 100244,
+   "blinds": 0,
+   "ante": 1,
+   "won": false,
+   "steps": 5,
+   "seconds": 0.01,
+   "dead_end": false
+  },
+  {
+   "seed": 100245,
+   "blinds": 2,
+   "ante": 1,
+   "won": false,
+   "steps": 19,
+   "seconds": 0.02,
+   "dead_end": false
+  },
+  {
+   "seed": 100246,
+   "blinds": 0,
+   "ante": 1,
+   "won": false,
+   "steps": 5,
+   "seconds": 0.0,
+   "dead_end": false
+  },
+  {
+   "seed": 100247,
+   "blinds": 3,
+   "ante": 2,
+   "won": false,
+   "steps": 24,
+   "seconds": 0.02,
+   "dead_end": false
+  },
+  {
+   "seed": 100248,
+   "blinds": 1,
+   "ante": 1,
+   "won": false,
+   "steps": 12,
+   "seconds": 0.01,
+   "dead_end": false
+  },
+  {
+   "seed": 100249,
+   "blinds": 1,
+   "ante": 1,
+   "won": false,
+   "steps": 11,
+   "seconds": 0.01,
+   "dead_end": false
+  },
+  {
+   "seed": 100250,
+   "blinds": 0,
+   "ante": 1,
+   "won": false,
+   "steps": 5,
+   "seconds": 0.01,
+   "dead_end": false
+  },
+  {
+   "seed": 100251,
+   "blinds": 1,
+   "ante": 1,
+   "won": false,
+   "steps": 11,
+   "seconds": 0.01,
+   "dead_end": false
+  },
+  {
+   "seed": 100252,
+   "blinds": 3,
+   "ante": 2,
+   "won": false,
+   "steps": 25,
+   "seconds": 0.02,
+   "dead_end": false
+  },
+  {
+   "seed": 100253,
+   "blinds": 2,
+   "ante": 1,
+   "won": false,
+   "steps": 15,
+   "seconds": 0.01,
+   "dead_end": false
+  },
+  {
+   "seed": 100254,
+   "blinds": 0,
+   "ante": 1,
+   "won": false,
+   "steps": 5,
+   "seconds": 0.01,
+   "dead_end": false
+  },
+  {
+   "seed": 100255,
+   "blinds": 1,
+   "ante": 1,
+   "won": false,
+   "steps": 12,
+   "seconds": 0.01,
+   "dead_end": false
+  },
+  {
+   "seed": 100256,
+   "blinds": 2,
+   "ante": 1,
+   "won": false,
+   "steps": 17,
+   "seconds": 0.02,
+   "dead_end": false
+  },
+  {
+   "seed": 100257,
+   "blinds": 1,
+   "ante": 1,
+   "won": false,
+   "steps": 10,
+   "seconds": 0.01,
+   "dead_end": false
+  },
+  {
+   "seed": 100258,
+   "blinds": 2,
+   "ante": 1,
+   "won": false,
+   "steps": 17,
+   "seconds": 0.02,
+   "dead_end": false
+  },
+  {
+   "seed": 100259,
+   "blinds": 0,
+   "ante": 1,
+   "won": false,
+   "steps": 5,
+   "seconds": 0.01,
+   "dead_end": false
+  },
+  {
+   "seed": 100260,
+   "blinds": 0,
+   "ante": 1,
+   "won": false,
+   "steps": 5,
+   "seconds": 0.01,
+   "dead_end": false
+  },
+  {
+   "seed": 100261,
+   "blinds": 0,
+   "ante": 1,
+   "won": false,
+   "steps": 5,
+   "seconds": 0.01,
+   "dead_end": false
+  },
+  {
+   "seed": 100262,
+   "blinds": 0,
+   "ante": 1,
+   "won": false,
+   "steps": 5,
+   "seconds": 0.01,
+   "dead_end": false
+  },
+  {
+   "seed": 100263,
+   "blinds": 1,
+   "ante": 1,
+   "won": false,
+   "steps": 12,
+   "seconds": 0.01,
+   "dead_end": false
+  },
+  {
+   "seed": 100264,
+   "blinds": 0,
+   "ante": 1,
+   "won": false,
+   "steps": 5,
+   "seconds": 0.01,
+   "dead_end": false
+  },
+  {
+   "seed": 100265,
+   "blinds": 0,
+   "ante": 1,
+   "won": false,
+   "steps": 5,
+   "seconds": 0.01,
+   "dead_end": false
+  },
+  {
+   "seed": 100266,
+   "blinds": 0,
+   "ante": 1,
+   "won": false,
+   "steps": 5,
+   "seconds": 0.01,
+   "dead_end": false
+  },
+  {
+   "seed": 100267,
+   "blinds": 2,
+   "ante": 1,
+   "won": false,
+   "steps": 16,
+   "seconds": 0.02,
+   "dead_end": false
+  },
+  {
+   "seed": 100268,
+   "blinds": 2,
+   "ante": 1,
+   "won": false,
+   "steps": 15,
+   "seconds": 0.01,
+   "dead_end": false
+  },
+  {
+   "seed": 100269,
+   "blinds": 2,
+   "ante": 1,
+   "won": false,
+   "steps": 17,
+   "seconds": 0.01,
+   "dead_end": false
+  },
+  {
+   "seed": 100270,
+   "blinds": 0,
+   "ante": 1,
+   "won": false,
+   "steps": 5,
+   "seconds": 0.01,
+   "dead_end": false
+  },
+  {
+   "seed": 100271,
+   "blinds": 0,
+   "ante": 1,
+   "won": false,
+   "steps": 5,
+   "seconds": 0.01,
+   "dead_end": false
+  },
+  {
+   "seed": 100272,
+   "blinds": 0,
+   "ante": 1,
+   "won": false,
+   "steps": 5,
+   "seconds": 0.01,
+   "dead_end": false
+  },
+  {
+   "seed": 100273,
+   "blinds": 0,
+   "ante": 1,
+   "won": false,
+   "steps": 5,
+   "seconds": 0.01,
+   "dead_end": false
+  },
+  {
+   "seed": 100274,
+   "blinds": 1,
+   "ante": 1,
+   "won": false,
+   "steps": 11,
+   "seconds": 0.01,
+   "dead_end": false
+  },
+  {
+   "seed": 100275,
+   "blinds": 0,
+   "ante": 1,
+   "won": false,
+   "steps": 5,
+   "seconds": 0.01,
+   "dead_end": false
+  },
+  {
+   "seed": 100276,
+   "blinds": 0,
+   "ante": 1,
+   "won": false,
+   "steps": 5,
+   "seconds": 0.0,
+   "dead_end": false
+  },
+  {
+   "seed": 100277,
+   "blinds": 1,
+   "ante": 1,
+   "won": false,
+   "steps": 12,
+   "seconds": 0.01,
+   "dead_end": false
+  },
+  {
+   "seed": 100278,
+   "blinds": 0,
+   "ante": 1,
+   "won": false,
+   "steps": 5,
+   "seconds": 0.01,
+   "dead_end": false
+  },
+  {
+   "seed": 100279,
+   "blinds": 1,
+   "ante": 1,
+   "won": false,
+   "steps": 10,
+   "seconds": 0.01,
+   "dead_end": false
+  },
+  {
+   "seed": 100280,
+   "blinds": 1,
+   "ante": 1,
+   "won": false,
+   "steps": 11,
+   "seconds": 0.01,
+   "dead_end": false
+  },
+  {
+   "seed": 100281,
+   "blinds": 0,
+   "ante": 1,
+   "won": false,
+   "steps": 5,
+   "seconds": 0.01,
+   "dead_end": false
+  },
+  {
+   "seed": 100282,
+   "blinds": 0,
+   "ante": 1,
+   "won": false,
+   "steps": 5,
+   "seconds": 0.01,
+   "dead_end": false
+  },
+  {
+   "seed": 100283,
+   "blinds": 0,
+   "ante": 1,
+   "won": false,
+   "steps": 5,
+   "seconds": 0.01,
+   "dead_end": false
+  },
+  {
+   "seed": 100284,
+   "blinds": 1,
+   "ante": 1,
+   "won": false,
+   "steps": 10,
+   "seconds": 0.01,
+   "dead_end": false
+  },
+  {
+   "seed": 100285,
+   "blinds": 0,
+   "ante": 1,
+   "won": false,
+   "steps": 5,
+   "seconds": 0.0,
+   "dead_end": false
+  },
+  {
+   "seed": 100286,
+   "blinds": 1,
+   "ante": 1,
+   "won": false,
+   "steps": 10,
+   "seconds": 0.01,
+   "dead_end": false
+  },
+  {
+   "seed": 100287,
+   "blinds": 0,
+   "ante": 1,
+   "won": false,
+   "steps": 5,
+   "seconds": 0.01,
+   "dead_end": false
+  },
+  {
+   "seed": 100288,
+   "blinds": 1,
+   "ante": 1,
+   "won": false,
+   "steps": 11,
+   "seconds": 0.01,
+   "dead_end": false
+  },
+  {
+   "seed": 100289,
+   "blinds": 1,
+   "ante": 1,
+   "won": false,
+   "steps": 9,
+   "seconds": 0.01,
+   "dead_end": false
+  },
+  {
+   "seed": 100290,
+   "blinds": 0,
+   "ante": 1,
+   "won": false,
+   "steps": 5,
+   "seconds": 0.01,
+   "dead_end": false
+  },
+  {
+   "seed": 100291,
+   "blinds": 2,
+   "ante": 1,
+   "won": false,
+   "steps": 16,
+   "seconds": 0.01,
+   "dead_end": false
+  },
+  {
+   "seed": 100292,
+   "blinds": 1,
+   "ante": 1,
+   "won": false,
+   "steps": 11,
+   "seconds": 0.01,
+   "dead_end": false
+  },
+  {
+   "seed": 100293,
+   "blinds": 2,
+   "ante": 1,
+   "won": false,
+   "steps": 15,
+   "seconds": 0.01,
+   "dead_end": false
+  },
+  {
+   "seed": 100294,
+   "blinds": 4,
+   "ante": 2,
+   "won": false,
+   "steps": 31,
+   "seconds": 0.03,
+   "dead_end": false
+  },
+  {
+   "seed": 100295,
+   "blinds": 2,
+   "ante": 1,
+   "won": false,
+   "steps": 15,
+   "seconds": 0.01,
+   "dead_end": false
+  },
+  {
+   "seed": 100296,
+   "blinds": 1,
+   "ante": 1,
+   "won": false,
+   "steps": 11,
+   "seconds": 0.01,
+   "dead_end": false
+  },
+  {
+   "seed": 100297,
+   "blinds": 3,
+   "ante": 2,
+   "won": false,
+   "steps": 26,
+   "seconds": 0.03,
+   "dead_end": false
+  },
+  {
+   "seed": 100298,
+   "blinds": 2,
+   "ante": 1,
+   "won": false,
+   "steps": 17,
+   "seconds": 0.01,
+   "dead_end": false
+  },
+  {
+   "seed": 100299,
+   "blinds": 0,
+   "ante": 1,
+   "won": false,
+   "steps": 5,
+   "seconds": 0.01,
+   "dead_end": false
+  }
+ ]
+}
