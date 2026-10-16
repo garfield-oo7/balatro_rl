@@ -1,0 +1,96 @@
+# Prototypes for run07's observation fixes (2026-10-16). Scripts were in the session scratchpad; source reproduced below.
+
+## rigged.py
+import math
+from jackdaw.engine.rng import PseudoRandom
+class Rigged(PseudoRandom):
+    """jackdaw's PseudoRandom with every roll at the extreme the real one can return."""
+    def __init__(self, mode):
+        super().__init__("RIGGED"); self.mode = mode
+    def random(self, key, min_val=None, max_val=None):
+        if min_val is not None and max_val is not None:
+            return max_val if self.mode == "high" else min_val
+        return math.nextafter(1.0, 0.0) if self.mode == "low" else 0.0
+
+## check_bounds.py (seed 100002, combo = the four Hearts; a High Card, only the King scores)
+import sys; sys.path[:0] = [sys.argv[1], sys.argv[2] + "/scripts", sys.argv[2] + "/tests"]
+from rigged import Rigged
+from test_scored_menu import _menu_env
+from diagnose_hand_play import prepare_state, score_combo
+from jackdaw.engine.card_factory import create_joker
+env, _ = _menu_env(100002)
+raw = env.raw_state
+hand = raw["hand"]
+print("hand:", [getattr(c, "base", None) and (c.base.suit, c.base.rank) for c in hand][:8])
+def run(jokers, normal, combo):
+    raw["jokers"] = [create_joker(k) for k in jokers]
+    gs = prepare_state(raw)
+    gs.setdefault("probabilities", {})["normal"] = normal
+    gs["probabilities_normal"] = normal
+    out = {}
+    for m in ("low", "high"):
+        g = dict(gs); g["rng"] = Rigged(m); out[m] = score_combo(g, combo)
+    real = [score_combo(gs, combo)]
+    return out, real
+hearts = tuple(i for i, c in enumerate(hand) if "Heart" in str(c.base.suit))[:5] or (0,)
+print("hearts combo", hearts)
+for jokers, normal, label in ([[], 1, "no jokers"], [["j_bloodstone"], 1, "Bloodstone"], [["j_bloodstone"], 2, "Bloodstone + Oops (normal=2)"],
+                              [["j_misprint"], 1, "Misprint"], [["j_misprint"], 2, "Misprint + Oops"]):
+    print(label, *run(jokers, normal, hearts))
+
+from jackdaw.engine.card import Card
+import copy
+lucky_src = [hand[i] for i in hearts[:2]]
+for c in lucky_src: c.set_ability("m_lucky") if hasattr(c, "set_ability") else None
+print("lucky?", [getattr(c, "center_key", None) for c in lucky_src])
+for normal, label in ((1, "2 Lucky cards"), (2, "2 Lucky + Oops"), (4, "2 Lucky + 2x Oops"), (8, "2 Lucky + 3x Oops")):
+    print(label, *run([], normal, hearts))
+### output
+no jokers {'low': 15, 'high': 15} [15]
+Bloodstone {'low': 15, 'high': 22} [22]
+Bloodstone + Oops (normal=2) {'low': 22, 'high': 22} [22]
+Misprint {'low': 15, 'high': 360} [210]
+Misprint + Oops {'low': 15, 'high': 360} [210]
+lucky? ['m_lucky', 'm_lucky']
+2 Lucky cards {'low': 15, 'high': 315} [15]
+2 Lucky + Oops {'low': 15, 'high': 315} [15]
+2 Lucky + 2x Oops {'low': 15, 'high': 315} [315]
+2 Lucky + 3x Oops {'low': 315, 'high': 315} [315]
+
+## swap_test.py (current code: does a face-down card's identity reach the observation?)
+import sys, copy; sys.path[:0] = [sys.argv[1] + "/scripts", sys.argv[1] + "/tests"]
+import numpy as np
+from test_scored_menu import _menu_env
+from hand_features import compute_features, compute_menu, score_structural
+env, obs0 = _menu_env(100002)
+raw, phase, table = env.raw_state, env._phase(), env.action_table
+deck = raw.get("deck") or raw.get("draw_pile") or []
+def observe():
+    sc = score_structural(raw, phase)
+    return np.concatenate([np.ravel(compute_features(raw, phase, sc)), compute_menu(table, sc)])
+i = 0
+raw["hand"][i].facing = "back"
+a = observe()
+ident = lambda c: (c.base.suit.value, c.base.rank.value)
+print("face-down card:", ident(raw["hand"][i]))
+diffs = 0
+for k in range(min(10, len(deck))):
+    other = copy.deepcopy(deck[k]); other.facing = "back"
+    saved = raw["hand"][i]; raw["hand"][i] = other
+    b = observe(); raw["hand"][i] = saved
+    d = int(np.sum(a != b)); diffs += d > 0
+    print(f"swap to {ident(other)}: {d} observation values change")
+print(f"observation changed on {diffs} of {min(10, len(deck))} swaps")
+### output
+face-down card: ('Hearts', 'King')
+swap to ('Clubs', 'Jack'): 10 observation values change
+swap to ('Clubs', '9'): 12 observation values change
+swap to ('Spades', '9'): 12 observation values change
+swap to ('Hearts', '8'): 2 observation values change
+swap to ('Diamonds', 'King'): 0 observation values change
+swap to ('Spades', 'Jack'): 10 observation values change
+swap to ('Diamonds', '8'): 2 observation values change
+swap to ('Spades', '4'): 12 observation values change
+swap to ('Diamonds', '2'): 4 observation values change
+swap to ('Spades', 'Ace'): 5 observation values change
+observation changed on 9 of 10 swaps
