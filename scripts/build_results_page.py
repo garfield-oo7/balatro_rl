@@ -142,6 +142,16 @@ tr.best td { background: var(--felt-soft); }
 
 <div class="grid one">
   <div class="card">
+    <h2>The hand-summary observation: run05 against run04, seed for seed</h2>
+    <p class="note">run05 is run04 plus 46 numbers in the observation (best achievable score vs chips needed, hand type, best per hand type, cards short of a straight or flush, draw-pile composition; notebook entry 17). Same seeds, same deals, same 2M budget; light bars run04, dark bars run05.</p>
+    <div class="chart" id="c-feat"><div class="tip"></div></div>
+    <div class="legend" id="l-feat"></div>
+    <p class="read"><b>How to read it.</b> Seeds 1 and 2 move right (4.35 and 5.11 blinds against 3.96 and 4.18); seed 3 moves left (3.16 against 3.72). Across seeds 4.21 ± 0.98 against 3.95 ± 0.23: a higher mean, a much wider spread, no measured difference yet. What did change on every seed is the tail: run04 never passed 15 blinds, run05 reached the Ante 8 boss five times in 900 panel runs and beat it once (seed 3, 24 blinds), and the share of discards thrown while already holding a winning hand fell from 32–36% to 15–27%.</p>
+  </div>
+</div>
+
+<div class="grid one">
+  <div class="card">
     <h2>Hand play alone: scripted players against the learned agent</h2>
     <p class="note">Three scripted players that never buy anything (notebook entry 15), on the same 300 seeds: <b>greedy</b> plays the highest-scoring combo in its hand and never discards; <b>greedy-discard</b> discards everything outside its best combo when that combo cannot clear the blind; <b>lookahead</b> samples replacement cards from the unseen deck to estimate, for each play or discard, the chance of clearing the blind within the hands left. run03 is the learned agent, shop included.</p>
     <div class="chart" id="c-base"><div class="tip"></div></div>
@@ -189,9 +199,9 @@ tr.best td { background: var(--felt-soft); }
 (function () {
   var D = JSON.parse(document.getElementById('data').textContent);
   var COL = ['var(--s1)', 'var(--s2)', 'var(--s3)', 'var(--s4)', 'var(--muted)', 'var(--fg)'];
-  var RUNCOL = { run01: 'var(--s2)', run02: 'var(--s1)', run03: 'var(--s4)', run04: 'var(--s3)' };
+  var RUNCOL = { run01: 'var(--s2)', run02: 'var(--s1)', run03: 'var(--s4)', run04: 'var(--s3)', run05: 'var(--fg)' };
   var isCopy = function (n) { return /^run0[23]_s\d+$/.test(n); };   // run04 has no seed-0 parent: its three copies are drawn at full weight   // extra seeds of a recipe: thin lines in the recipe's colour
-  var colOf = function (n) { return RUNCOL[n] || (/^run02_s/.test(n) ? 'var(--s1)' : /^run04_s/.test(n) ? 'var(--s3)' : isCopy(n) ? 'var(--s4)' : COL[0]); };
+  var colOf = function (n) { return RUNCOL[n] || (/^run02_s/.test(n) ? 'var(--s1)' : /^run04_s/.test(n) ? 'var(--s3)' : /^run05_s/.test(n) ? 'var(--fg)' : isCopy(n) ? 'var(--s4)' : COL[0]); };
   var orderNames = function (names) { return names.slice().sort(function (a, b) { return (isCopy(a) ? 0 : 1) - (isCopy(b) ? 0 : 1) || (a < b ? -1 : a > b ? 1 : 0); }); };
   var f2 = function (x) { return Number(x).toFixed(2); };
   var f0 = function (x) { return Math.round(Number(x)).toLocaleString(); };
@@ -218,11 +228,13 @@ tr.best td { background: var(--felt-soft); }
   var S1M = stats(seedSet('run02')), S5M = stats(seedSet('run03'));
   var S2F = stats(greedy.filter(function (r) { return /^run04_s\d+$/.test(r.agent); }).map(function (r) { return +r.mean_blinds; }));
   var S2L = stats(greedy.filter(function (r) { return /^run03_s\d+@2M$/.test(r.agent); }).map(function (r) { return +r.mean_blinds; }));
+  var S2H = stats(greedy.filter(function (r) { return /^run05_s\d+$/.test(r.agent); }).map(function (r) { return +r.mean_blinds; }));
   var pm = function (st) { return f2(st.mean) + ' ± ' + f2(st.sd); };
   var gap = S5M.n && S1M.n ? (S5M.min > S1M.max ? 'Every 5M copy scores above every 1M copy, including the lucky one, so for this recipe five million steps beats one million across seeds.' : 'The two ranges overlap, so across seeds the extra steps do not separate the budgets.') : '';
   document.getElementById('take').textContent = 'The run02 recipe at one million steps gives ' + f2(S1M.min) + ' to ' + f2(S1M.max) + ' blinds per run across ' + S1M.n + ' training seeds (' + pm(S1M) + '); the ' + f2(R2.mean_blinds) + ' reported first was the best draw, seed 0. '
     + (S5M.n ? 'The same recipe for five million steps gives ' + f2(S5M.min) + ' to ' + f2(S5M.max) + ' across ' + S5M.n + ' seeds (' + pm(S5M) + '). ' + gap + ' ' : '')
     + (S2F.n ? 'With the full 218-combo action table (run04, ' + S2F.n + ' seeds at 2M steps): ' + pm(S2F) + ' against ' + pm(S2L) + ' for the same seeds\' legacy-table checkpoints at 2M, and above every 5M legacy copy. ' : '')
+    + (S2H.n ? 'Adding the hand-summary observation (run05, same seeds and budget): ' + pm(S2H) + ', two seeds up and one down, so not yet a measured recipe difference; but run05 reached the Ante 8 boss on five panel runs and won one, the first win in the project. ' : '')
     + 'Best single model: ' + BEST.agent + ', ' + f2(BEST.mean_blinds) + ' blinds per run on the same 300 held-out seeds (random: ' + f2(RND.mean_blinds) + ', run01: ' + f2(R1.mean_blinds) + '), reaching Ante ' + BEST.max_ante + ' at best. Three of the four 5M curves flatten after about two million steps; seed 2 is still climbing slowly at 5M. No wins yet: the shop is not learned.';
   var tiles = [
     [BEST.agent + ' · blinds beaten per run', f2(BEST.mean_blinds), '± ' + f2(BEST.blinds_ci95) + ' (95% CI) · greedy · 300 seeds · ' + fk(+BESTRUN.timesteps) + ' steps', true],
@@ -323,6 +335,7 @@ tr.best td { background: var(--felt-soft); }
   }
   draw(); histChart('c-hist', 'l-hist', D.hist, ['random', 'run01 greedy', 'run02 greedy', 'run03 greedy']);
   histChart('c-base', 'l-base', D.hist, ['greedy scripted', 'greedy-discard scripted', 'lookahead scripted', 'run03 greedy']);
+  histChart('c-feat', 'l-feat', D.hist, ['run04_s1 greedy', 'run05_s1 greedy', 'run04_s2 greedy', 'run05_s2 greedy', 'run04_s3 greedy', 'run05_s3 greedy'], ['var(--s3)', 'var(--fg)', 'var(--s3)', 'var(--fg)', 'var(--s3)', 'var(--fg)'], [0.45, 0.9, 0.45, 0.9, 0.45, 0.9]);
   histChart('c-fix', 'l-fix', D.hist, ['run03_s1@2M greedy', 'run04_s1 greedy', 'run03_s2@2M greedy', 'run04_s2 greedy', 'run03_s3@2M greedy', 'run04_s3 greedy'], ['var(--s4)', 'var(--s3)', 'var(--s4)', 'var(--s3)', 'var(--s4)', 'var(--s3)'], [0.4, 1, 0.4, 1, 0.4, 1]);
   var rt; window.addEventListener('resize', function () { clearTimeout(rt); rt = setTimeout(draw, 150); });
 

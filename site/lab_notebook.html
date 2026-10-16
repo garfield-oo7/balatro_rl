@@ -491,5 +491,39 @@ model.learn(total_timesteps=1_000_000, callback=[BalatroStatsCallback(), Checkpo
   <ul class="learn"><li>Primer §6: why an action index must mean the same thing every step before a policy can learn it.</li><li>Paired experiments: same seed, same deals, same budget, one change; the across-seed spread is the error bar.</li><li>Observable vs hidden information: features computed from what a player can see are fair; the deck order is not.</li></ul>
 </div>
 
+<!-- ENTRY 17 -->
+<div class="entry" id="run05">
+  <div class="head"><span class="num">17</span><h2>run05: the hand-summary observation. Discards improve, the tail reaches Ante 8, and the first win.</h2><span class="date">16 Oct 2026</span></div>
+  <div class="files">scripts/hand_features.py · scripts/balatro_wrappers.py (notes 6, 7) · tests/test_hand_features.py, test_forced_card.py, test_win_terminates.py · runs/run05_s1–s3 · data/hand_play_diagnostic_run05_s*.csv</div>
+  <h3>Why</h3>
+  <p>Entry 16: the stable action table fixed hand selection but not discards; the agent threw away winning hands because nothing in its observation said what the hand it held was worth. Give it that, as numbers a human can read off the table, and see whether the discards change.</p>
+  <h3>What changed</h3>
+  <ul><li><code>HandSummaryWrapper</code> adds 46 numbers to the observation: best achievable score ÷ chips still needed (≥ 1 means "this clears"), a clears flag, the hand type of that best play (one-hot), the best score per hand type, cards short of a straight and of a flush, and the draw pile's composition by rank and suit. Scores come from jackdaw's scorer over the structural combo set, ~1 ms per decision; the draw <i>order</i> is never used. Not cheating: the game previews a selection's hand type and base chips × mult, and the deck view shows what is left.</li><li>Two more simulator gaps found on the way, both fixed in <code>RunWrapper</code>: <b>Cerulean Bell</b> (the Ante 8 finisher that forces one card into every play; jackdaw's table lets a policy play around it and the engine then raises, which crashed all three first attempts of run05 in Ante 8), and <b>wins</b> (jackdaw sets <code>won=True</code> at the Ante 8 boss, keeps playing in endless mode and sets <code>won=False</code> at the eventual game over, so a won run was scored as a loss; the wrapper now ends the episode at the win with +10).</li><li>Training: same recipe, seeds and budget as run04; three runs sharing the machine at ~1,600 steps/s each, 21–23 minutes. Dead ends: 4 in seed 2's 2M steps, 0 in the others. Training max ante: 10 on every seed (the game continued past 8 before note 7).</li></ul>
+  <h3>Command</h3>
+<pre><code>for s in 1 2 3; do .balatro/bin/python scripts/train_ppo_baseline.py --timesteps 2000000 --n-envs 8 --seed $s --hand-features --run-name run05_s$s; done
+.balatro/bin/python scripts/evaluate.py --seeds 300 --hand-features --model runs/run05_s1/final.zip
+.balatro/bin/python scripts/diagnose_hand_play.py --model runs/run05_s1/final.zip --seeds 50 --hand-features</code></pre>
+  <h3>Observed: paired with run04, same seeds, same 300 panel seeds</h3>
+  <div class="tablewrap"><table><thead><tr><th>Seed</th><th>run04 (no features)</th><th>run05 (features)</th><th>Ante 1 cleared</th><th>Ante 2 cleared</th><th>Reached the Ante 8 boss</th></tr></thead><tbody>
+  <tr><td>1</td><td>3.96 ± 0.40</td><td><b>4.35 ± 0.44</b></td><td>47% → 52%</td><td>28% → 29%</td><td>0 → 1 run</td></tr>
+  <tr><td>2</td><td>4.18 ± 0.38</td><td><b>5.11 ± 0.47</b></td><td>53% → 60%</td><td>28% → 35%</td><td>0 → 2 runs</td></tr>
+  <tr><td>3</td><td>3.72 ± 0.37</td><td>3.16 ± 0.40</td><td>45% → 36%</td><td>24% → 17%</td><td>0 → 2 runs, <b>1 won</b></td></tr>
+  <tr><td><b>across seeds</b></td><td>3.95 ± 0.23</td><td>4.21 ± 0.98</td><td>48 ± 4% → 50 ± 12%</td><td>27 ± 2% → 27 ± 9%</td><td>0 → 5 of 900, 1 win</td></tr></tbody></table></div>
+  <h3>Observed: the hand-play diagnostic, 50 panel seeds per model</h3>
+  <div class="tablewrap"><table><thead><tr><th></th><th>run04 (s2, s1)</th><th>run05_s1</th><th>run05_s2</th><th>run05_s3</th></tr></thead><tbody>
+  <tr><td>Played the max-scoring combo on offer</td><td>36%, 45%</td><td>32%</td><td>28%</td><td>38%</td></tr>
+  <tr><td>Played score ÷ best on offer (mean)</td><td>0.66</td><td>0.58</td><td>0.57</td><td>0.65</td></tr>
+  <tr><td>Discards per blind</td><td>2.15, 2.33</td><td>1.87</td><td>1.92</td><td>2.13</td></tr>
+  <tr><td>Cards per discard, most common</td><td>5</td><td>4</td><td>4</td><td>4</td></tr>
+  <tr><td><b>Discarded while already holding a clearing hand</b></td><td><b>32%, 36%</b></td><td><b>15%</b></td><td><b>27%</b></td><td><b>16%</b></td></tr>
+  <tr><td>Played with no clearing hand, discards left, hands to spare</td><td>35%, 32% of plays</td><td>21%</td><td>25%</td><td>34%</td></tr></tbody></table></div>
+  <h3>What this does and does not mean</h3>
+  <ul><li><b>The discard reflex is weaker.</b> On two of three seeds the share of discards thrown while already holding a winning hand halved (32–36% → 15–16%); discards are smaller (four cards, not five) and fewer. That is the behaviour the feature was meant to change, and it changed.</li><li><b>Panel means did not separate.</b> 4.21 ± 0.98 against 3.95 ± 0.23: two seeds up (by 0.4 and 0.9), one down (by 0.6), and the across-seed spread quadrupled. By the project's own rule (entry 13) this is "no measurable difference" on mean blinds. Three seeds is thin when one disagrees; a 5-seed or longer-budget rerun would settle it.</li><li><b>The tail moved on every seed.</b> run04's best panel run was 15 blinds (Ante 5). run05 reached the Ante 8 boss on five panel runs out of 900 and beat it once: seed 3, 24 blinds, the project's first won run of Balatro, on a held-out seed, found only because note 7 made wins visible. Four more runs died at that boss. The learned shop is doing this (the scripted players cannot pass Ante 2), so the features help the agent survive long enough for the shop to matter.</li><li>Hand <i>selection</i> did not improve (28–38% best-combo); the features describe the hand, not which index plays it, which is what the 218-vector "scored menu" from the advisor review would add.</li><li>Seed 3 is the puzzle: fewer bad discards, yet lower Ante 1 clears (36%) and the only win. Its training curve ended lowest (2.81) and it plays with no clearing hand and discards to spare on 34% of plays; it may simply be the unlucky initialisation at this budget. Not resolved here.</li></ul>
+  <h3>What this suggests next</h3>
+  <p>Two candidates. (1) Settle the measurement: run05 and run04 recipes at 5 seeds each, or both to 5M steps on the existing three, judged on Ante 1 clears across seeds and the discard metric. (2) Give the policy the per-combo scores aligned to the action slots (the scored menu), which targets the unmoved number, hand selection. Behaviour-cloning the lookahead stays as the fallback for discards. The scripted shop (entry 13) is now a question about Ante 2+, where the learned shop is the thing that reached Ante 8.</p>
+  <h3>Learn</h3>
+  <ul class="learn"><li>Primer §6: observations as features; what is observable (the table, the deck view) vs hidden (the deck order).</li><li>Entry 13's rule, applied: a higher mean with a wider spread is not a result; the paired per-seed table is what to read.</li><li>Three simulator bugs in three days (dead end, Cerulean Bell, the win flag): every fidelity gap so far was found by an agent reaching a state no earlier agent reached.</li></ul>
+</div>
+
 <p class="foot">Lab notebook · appended as the project moves · the repo is the source of truth when they disagree.</p>
 </div>

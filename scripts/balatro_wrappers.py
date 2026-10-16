@@ -22,7 +22,10 @@ RunWrapper fixes three things found in run01 (see site/lab_notebook.html, entry 
    always the k-th combo in lexicographic order. The engine already keeps the hand sorted by
    rank after every draw, so straights are contiguous slots without any action of ours.
    `full_combos=False` reproduces the encoding runs 01-03 were trained with.
-6. Cerulean Bell (found when run05 crashed three times at antes 3-4). The boss forces one hand
+7. Wins (found when run05_s3 beat the Ante 8 boss on a panel seed and was scored as a loss).
+   jackdaw sets won=True at the Ante 8 boss, keeps playing (endless) and sets won=False at the
+   eventual game over. The wrapper ends the episode at the win, with +10 and run/won=True.
+6. Cerulean Bell (found when run05 crashed three times in Ante 8). The boss forces one hand
    card into every play and discard; the engine raises on a combo without it, but jackdaw's
    action table and mask do not know about it (upstream bug, notes/upstream). action_masks()
    masks every play/discard combo that leaves the forced card out.
@@ -83,6 +86,7 @@ class RunWrapper(gym.Wrapper):
         self._blinds = 0
         self._max_ante = 1
         self._prev_phase = ""
+        self._won = False
         self._last_obs = None
 
     # --- state helpers -------------------------------------------------
@@ -130,6 +134,7 @@ class RunWrapper(gym.Wrapper):
         self._max_ante = self._ante()
         self._prev_phase = self._phase()
         self._last_obs = obs
+        self._won = False
         return obs, info
 
     def _episode_end_info(self, info: dict[str, Any], won: bool) -> dict[str, Any]:
@@ -167,7 +172,13 @@ class RunWrapper(gym.Wrapper):
         if ante > self._max_ante:
             reward += self.r_ante * (ante - self._max_ante)
             self._max_ante = ante
-        won = bool(self.raw_state.get("won", False))
+        # Wrapper note 7: jackdaw sets won=True when the Ante 8 boss falls, lets the run continue
+        # (endless mode) and then overwrites won=False at the eventual game over, so a win was
+        # invisible at episode end. The run is won at Ante 8: end the episode there, +10.
+        if bool(self.raw_state.get("won", False)) and not terminated:
+            terminated = True
+            self._won = True
+        won = self._won or bool(self.raw_state.get("won", False))
         if terminated or truncated:
             reward += self.r_win if won else self.r_loss
             self._episode_end_info(info, won)
