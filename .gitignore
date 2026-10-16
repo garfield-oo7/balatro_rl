@@ -6,3 +6,5 @@ logs/
 tb/
 .DS_Store
 runs_*.log
+.claude/
+*.log
