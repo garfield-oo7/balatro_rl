@@ -1,0 +1,6 @@
+runs/run06_s1/final.zip: hand-play decisions with face-down cards, by boss
+      The Mark:  119 decisions (9 with the whole hand hidden); plays 73, of which with a face-down card 46 (63%); discards 46
+     The Wheel:   93 decisions (0 with the whole hand hidden); plays 65, of which with a face-down card 45 (69%); discards 27
+     The House:   68 decisions (20 with the whole hand hidden); plays 46, of which with a face-down card 41 (89%); discards 22
+      The Fish:   40 decisions (1 with the whole hand hidden); plays 30, of which with a face-down card 27 (90%); discards 10
+           all: 320 decisions; plays 214, with a face-down card 159 (74%); discards 105

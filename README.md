@@ -26,7 +26,7 @@ Published copies (private to you unless shared):
 
 ## Results so far (Red Deck, White Stake, 300 held-out seeds)
 
-Measured on jackdaw e66de78. Every agent was replayed on ca0c061, the version used from 16 Oct 2026 on: every mean moved by −0.18 to +0.15 blinds and no conclusion changed (notebook entry 21, `data/jackdaw_ca0c061/`, the results page's first card).
+Measured on jackdaw e66de78 except run07, which trained and was measured on ca0c061. Every earlier agent was replayed on ca0c061, the version used from 16 Oct 2026 on: every mean moved by −0.18 to +0.15 blinds and no conclusion changed (notebook entry 21, `data/jackdaw_ca0c061/`, the results page's first card).
 
 | Agent | Blinds beaten / run | Mean ante | Max | Notes |
 |---|---|---|---|---|
@@ -35,6 +35,7 @@ Measured on jackdaw e66de78. Every agent was replayed on ca0c061, the version us
 | run02 (idle masked, own reward, 1M steps, seed 0) | 2.06 ± 0.24 | 1.33 | 11 blinds (ante 4) | first honest result, and the best of four training seeds; see entry 12 |
 | run02 recipe, seeds 1–3 (1M steps each) | 0.79, 0.66, 0.43 → 0.63 ± 0.18 across these three; 0.99 ± 0.73 across all four 1M seeds | 1.04–1.12 | 10 blinds (ante 4) | the seed-to-seed spread; ± here is the sample sd across training seeds |
 | greedy / greedy-discard / lookahead (scripted hand play, no shop) | 1.01 / 2.24 / **3.34** ± 0.11 | 1.07 / 1.36 / 1.78 | 4 / 5 / 6 blinds | Ante 1 cleared on 7% / 36% / **78%** of seeds; the 5M recipe clears it on 35 ± 8% across its four seeds (level with the heuristic, with a shop); 1 of 300 lookahead runs passed Ante 2; entry 15 |
+| **run07**, seeds 1–3 (run06 with an observation limited to what a player can know, 5M, **jackdaw ca0c061**) | **7.87 / 7.63 / 7.77 → 7.76 ± 0.12** against run06 replayed on ca0c061 8.19 / 7.64 / 7.52; per panel seed −0.32, −0.01, +0.25: no measured cost | 3.06–3.15 | 20 blinds | the new baseline; ends twice as often at the four face-down bosses (entry 22) |
 | **run06**, seeds 1–3 (run05r + the **scored menu**: per-slot combo scores and a logit-bias head, 5M steps) | **8.32 / 7.67 / 7.53 → 7.84 ± 0.42**; run05r 4.94 / 5.60 / 4.91 → 5.15 ± 0.39 | 3.04–3.33 | 22 blinds (ante 8, boss not reached) | every seed beats its run05r pair by +2.1 to +3.4 per panel seed; best offered combo played 63–65% vs 36–39%; **Ante 1 cleared on 91–92%** (lookahead 78%); pre-registered rule met; entry 20 |
 | **run05r**, seeds 1–3 (run05 recipe retrained in the corrected game, 5M) | 4.94 / 5.60 / 4.91 → 5.15 ± 0.39 vs run04 4.68 ± 0.49 | 2.19–2.41 | 17 blinds (ante 6) | +0.83, +0.62, −0.03 per seed: rule not met, the hand summary alone is not a measured gain in blinds; discards while holding a winner 7–12% vs 24–28%; entry 20 |
 | **run05 vs run04 at 5M**, corrected (the six 2M models continued to 5M, same seeds; run05 played in the real game) | run05 4.99 / 4.77 / 4.78 → 4.85 ± 0.12; run04 4.12 / 4.98 / 4.95 → 4.68 ± 0.49 | 2.13–2.22 | 17 blinds (ante 6) | one run05 seed of three above its pair (+0.88, −0.20, −0.17 per panel seed): no measured difference in blinds. Discards while holding a winner 24–28% vs 8–11%. Entry 18 published 5.49 ± 0.17 and "every seed positive" from the mutated game; corrected in entry 19 |
@@ -63,6 +64,8 @@ Source data in `data/`; reproduce with the scripts above.
 | `scripts/diagnose_shop.py --model runs/NAME/final.zip --seeds 50` | What the policy does between blinds: purchases by card set, rerolls, money kept, jokers held per ante |
 | `scripts/diagnose_hand_play.py --model runs/NAME/final.zip --seeds 50` | Scores every playable combo at each PlayHand decision; how often the agent played the best hand it held (notebook entry 14) |
 | `scripts/nopeek_check.py runs/NAME/final.zip --scored-menu --out data/nopeek/NAME.csv` | Plays the panel with the observation scored on the game's rng copy (as trained) and on an independent rng; measures how much a model relies on seeing random rolls early (notebook entry 20) |
+| `scripts/run_endings.py runs/NAME/final.zip --honest-menu --out CSV` | Which blind each panel run ends on (face-down bosses vs the rest) and which shop/pack actions the model uses (entry 22) |
+| `scripts/facedown_play.py runs/NAME/final.zip --honest-menu` | With face-down cards in hand: how often the model plays one, by boss (entry 22) |
 | `scripts/reevaluate.py --workers 12` | Replays every recorded agent on the installed jackdaw with its recorded flags; writes `data/jackdaw_<commit>/` (summary, histogram, per-seed blinds) and leaves the old rows alone (entry 21) |
 | `scripts/bounds_field_check.py runs/NAME/final.zip --scored-menu --seeds 300` | On a model's own panel games, checks the engine's score for each play against the honest lower/upper bounds (run07, `--honest-menu`); any unexplained play is a bug |
 | `.balatro/bin/python -m pytest tests/` | Wrapper regression tests (dead-end guard) |

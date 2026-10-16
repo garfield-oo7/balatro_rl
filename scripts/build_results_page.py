@@ -50,7 +50,11 @@ def main() -> None:
     series: dict[str, dict[str, list]] = {}
     for r in curves:
         series.setdefault(r["metric"], {}).setdefault(r["run"], []).append([int(r["step"]), float(r["value"])])
-    payload = json.dumps({"series": series, "summary": summary, "hist": hist, "runs": runs}, separators=(",", ":"))
+    up = DATA / f"jackdaw_{UPGRADE}"
+    summary2 = read(f"jackdaw_{UPGRADE}/eval_summary.csv") if (up / "eval_summary.csv").exists() else []
+    hist2 = read(f"jackdaw_{UPGRADE}/eval_histogram.csv") if (up / "eval_histogram.csv").exists() else []
+    payload = json.dumps({"series": series, "summary": summary, "hist": hist, "runs": runs, "summary2": summary2, "hist2": hist2},
+                         separators=(",", ":"))
     html = (TEMPLATE.replace("__DATA__", payload).replace("__DATE__", date.today().strftime("%-d %b %Y"))
             .replace("__UPGRADE_ROWS__", upgrade_table(summary)))
     OUT.write_text(html)
@@ -145,6 +149,16 @@ tr.best td { background: var(--felt-soft); }
       __UPGRADE_ROWS__
     </table></div>
     <p class="read" id="upgrade-read"><b>How to read it.</b> Nothing on this page changes its meaning. Every change is between −0.18 and +0.15 blinds, inside each row's own interval; 0 to 53 of the 300 games come out differently, the ones where a changed rule comes into play. Paired seed for seed on the new simulator, run06 still leads run05r by +3.32 / +2.10 / +2.65 blinds per run (e66de78: +3.38 / +2.07 / +2.61), and run05r against run04 at 5M is +0.60 / +0.61 / +0.01 (e66de78: +0.83 / +0.62 / −0.03), so the hand summary alone is still not a measured improvement. Seed for seed, run06 and run05r move by −0.13 to −0.01 blinds; only run06_s1's interval (−0.13 ± 0.11) excludes zero. The lookahead baseline was not replayed (over an hour of compute). No run reaches the Ante 8 boss on either version. From run07 on, results are measured on ca0c061 only (notebook entry 21).</p>
+  </div>
+</div>
+
+<div class="grid one">
+  <div class="card">
+    <h2>run07: the honest observation against run06, seed for seed, on jackdaw ca0c061</h2>
+    <p class="note">run07 is run06 with an observation limited to what a player can know (notebook entry 22): random effects shown as a lower and an upper bound instead of the roll that is about to happen, hands left and The Tooth's charge as the engine applies them, and face-down cards hidden, including from jackdaw's own best-hand features. Combos containing a face-down card get no menu score. Both trained 5M steps, seeds 1–3; run06 trained on e66de78 and is replayed here on ca0c061, run07 trained on ca0c061. Distribution of blinds beaten over the same 300 panel seeds.</p>
+    <div class="chart" id="c-run07"><div class="tip"></div></div>
+    <div class="legend" id="l-run07"></div>
+    <p class="read"><b>How to read it.</b> The two distributions sit on top of each other. Blinds per run: run07 7.87 / 7.63 / 7.77 against run06 8.19 / 7.64 / 7.52; seed for seed −0.32 ± 0.46, −0.01 ± 0.48 and +0.25 ± 0.46, every interval including zero, so the pre-registered rule reads “no measured cost” (the improvement rule is not met). run07 plays the best combo on offer more often (68 / 66 / 69% against 64 / 65 / 64%), but it also learned to use consumables inside packs, which run06 never learned, so that gain cannot be credited to the observation alone. The cost shows at the four bosses that deal cards face down: runs that reach them end there 31–39% of the time, against 14–16% for run06 and 19–21% at other bosses for both. run06 played a face-down card in 74–76% of its plays there; run07, which gets no score for such combos, in 32–39%. The score check found no unexplained play in about 15,800, so the bounds held throughout.</p>
   </div>
 </div>
 
@@ -288,6 +302,9 @@ tr.best td { background: var(--felt-soft); }
   var S5H = stats(greedy.filter(function (r) { return /^run05_s\d+@real$/.test(r.agent); }).map(function (r) { return +r.mean_blinds; }));
   var S5R = stats(greedy.filter(function (r) { return /^run05r_s\d+$/.test(r.agent); }).map(function (r) { return +r.mean_blinds; }));
   var S6 = stats(greedy.filter(function (r) { return /^run06_s\d+$/.test(r.agent); }).map(function (r) { return +r.mean_blinds; }));
+  var greedy2 = (D.summary2 || []).filter(function (r) { return r.mode === 'greedy'; });
+  var S7 = stats(greedy2.filter(function (r) { return /^run07_s\d+$/.test(r.agent); }).map(function (r) { return +r.mean_blinds; }));
+  var S6b = stats(greedy2.filter(function (r) { return /^run06_s\d+$/.test(r.agent); }).map(function (r) { return +r.mean_blinds; }));
   var WIN = greedy.reduce(function (b, r) { return +r.win_rate > +b.win_rate ? r : b; }, greedy[0]);
   var pm = function (st) { return f2(st.mean) + ' ± ' + f2(st.sd); };
   var gap = S5M.n && S1M.n ? (S5M.min > S1M.max ? 'Every 5M copy scores above every 1M copy, including the lucky one, so for this recipe five million steps beats one million across seeds.' : 'The two ranges overlap, so across seeds the extra steps do not separate the budgets.') : '';
@@ -297,9 +314,11 @@ tr.best td { background: var(--felt-soft); }
     + (S2H.n ? 'Adding the hand-summary observation (run05, same seeds and budget, played in the real game): ' + pm(S2H) + ', no measured difference; the Ante 8 runs and the win first reported for run05 came from a bug that let the observation change the game (entry 19). ' : '')
     + (S5H.n && S5F.n ? 'Both continued to 5M steps: run05 ' + pm(S5H) + ' against run04 ' + pm(S5F) + ' in the real game, one seed of three above its pair, so no measured difference in blinds; the features do cut discards thrown while holding a winning hand (24–28% to 8–11%). ' : '')
     + (S6.n && S5R.n ? 'The scored menu (run06, ' + S6.n + ' seeds at 5M, entry 20): ' + pm(S6) + ' against ' + pm(S5R) + ' for the same recipe without it (run05r), every seed higher by 2.1 to 3.4 blinds; Ante 1 is cleared on 91–92% of seeds, above the lookahead player\'s 78%. ' : '')
-    + 'Best single model: ' + BEST.agent + ', ' + f2(BEST.mean_blinds) + ' blinds per run on the same 300 held-out seeds (random: ' + f2(RND.mean_blinds) + ', run01: ' + f2(R1.mean_blinds) + '), reaching Ante ' + BEST.max_ante + ' at best. The shop is not learned.';
+    + (S7.n && S6b.n ? 'On jackdaw ca0c061 (entries 21 and 22), run07 limits the observation to what a player can know: ' + pm(S7) + ' against ' + pm(S6b) + ' for run06 replayed there, seed for seed −0.32, −0.01 and +0.25, no measured cost; it loses more often at the bosses that deal cards face down. ' : '')
+    + 'Best single model on jackdaw e66de78: ' + BEST.agent + ', ' + f2(BEST.mean_blinds) + ' blinds per run on the same 300 held-out seeds (random: ' + f2(RND.mean_blinds) + ', run01: ' + f2(R1.mean_blinds) + '), reaching Ante ' + BEST.max_ante + ' at best. The shop is not learned.';
   var tiles = [
-    [BEST.agent + ' · blinds beaten per run', f2(BEST.mean_blinds), '± ' + f2(BEST.blinds_ci95) + ' (95% CI) · greedy · 300 seeds · ' + fk(+BESTRUN.timesteps) + ' steps', true],
+    [BEST.agent + ' · blinds beaten per run', f2(BEST.mean_blinds), '± ' + f2(BEST.blinds_ci95) + ' (95% CI) · greedy · 300 seeds · ' + fk(+BESTRUN.timesteps) + ' steps · jackdaw e66de78', true],
+    ['run07 · honest observation · jackdaw ca0c061', S7.n ? pm(S7) : '–', S7.n ? 'mean ± sd across ' + S7.n + ' seeds · run06 replayed on ca0c061: ' + pm(S6b) + ' · entry 22' : 'not trained yet', false],
     [BEST.agent + ' · mean ante reached', f2(BEST.mean_ante), 'best run: ' + BEST.max_blinds + ' blinds, Ante ' + BEST.max_ante, false],
     ['1M steps · legacy table · ' + S1M.n + ' seeds', pm(S1M), 'mean ± sample sd across seeds · run02 and run02_s1–s3: ' + S1M.list, false],
     ['5M steps · legacy table · ' + S5M.n + ' seeds', pm(S5M), 'mean ± sample sd across seeds · run03 and run03_s1–s3: ' + S5M.list, false],
@@ -399,6 +418,7 @@ tr.best td { background: var(--felt-soft); }
   histChart('c-base', 'l-base', D.hist, ['greedy scripted', 'greedy-discard scripted', 'lookahead scripted', 'run03 greedy']);
   histChart('c-feat', 'l-feat', D.hist, ['run04_s1 greedy', 'run05_s1@2M-real greedy', 'run04_s2 greedy', 'run05_s2@2M-real greedy', 'run04_s3 greedy', 'run05_s3@2M-real greedy'], ['var(--s3)', 'var(--fg)', 'var(--s3)', 'var(--fg)', 'var(--s3)', 'var(--fg)'], [0.45, 0.9, 0.45, 0.9, 0.45, 0.9]);
   histChart('c-feat5', 'l-feat5', D.hist, ['run04_s1@5M greedy', 'run05_s1@real greedy', 'run04_s2@5M greedy', 'run05_s2@real greedy', 'run04_s3@5M greedy', 'run05_s3@real greedy'], ['var(--s3)', 'var(--fg)', 'var(--s3)', 'var(--fg)', 'var(--s3)', 'var(--fg)'], [0.45, 0.9, 0.45, 0.9, 0.45, 0.9]);
+  if ((D.hist2 || []).length) histChart('c-run07', 'l-run07', D.hist2, ['run06_s1 greedy', 'run07_s1 greedy', 'run06_s2 greedy', 'run07_s2 greedy', 'run06_s3 greedy', 'run07_s3 greedy'], ['var(--felt)', 'var(--gold)', 'var(--felt)', 'var(--gold)', 'var(--felt)', 'var(--gold)'], [0.45, 0.95, 0.45, 0.95, 0.45, 0.95]);
   histChart('c-menu', 'l-menu', D.hist, ['run05r_s1 greedy', 'run06_s1 greedy', 'run05r_s2 greedy', 'run06_s2 greedy', 'run05r_s3 greedy', 'run06_s3 greedy'], ['var(--s4)', 'var(--felt)', 'var(--s4)', 'var(--felt)', 'var(--s4)', 'var(--felt)'], [0.45, 0.95, 0.45, 0.95, 0.45, 0.95]);
   histChart('c-fix', 'l-fix', D.hist, ['run03_s1@2M greedy', 'run04_s1 greedy', 'run03_s2@2M greedy', 'run04_s2 greedy', 'run03_s3@2M greedy', 'run04_s3 greedy'], ['var(--s4)', 'var(--s3)', 'var(--s4)', 'var(--s3)', 'var(--s4)', 'var(--s3)'], [0.4, 1, 0.4, 1, 0.4, 1]);
   var rt; window.addEventListener('resize', function () { clearTimeout(rt); rt = setTimeout(draw, 150); });
