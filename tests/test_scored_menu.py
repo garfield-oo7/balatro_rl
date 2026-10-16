@@ -156,3 +156,39 @@ def test_exhaustive_scores_do_not_depend_on_scoring_order():
     gs = prepare_state(raw)
     combo = tuple(range(5))
     assert len({score_combo(gs, combo) for _ in range(4)}) == 1
+
+
+def test_honest_policy_starts_at_run06_scale_trains_all_three_weights_and_reloads(tmp_path):
+    from sb3_contrib import MaskablePPO
+    from stable_baselines3.common.vec_env import DummyVecEnv
+
+    from evaluate import make_env
+    from scored_menu import ScoredMenuPolicy
+
+    model = MaskablePPO(ScoredMenuPolicy, DummyVecEnv([lambda: make_env(honest_menu=True)]), n_steps=64, batch_size=64, n_epochs=1, seed=0, verbose=0)
+    w0 = model.policy.menu_weights.detach().clone()
+    assert w0.tolist() == [0.5, 0.5, 0.0] and not hasattr(model.policy, "menu_weight")
+    assert any(p is model.policy.menu_weights for g in model.policy.optimizer.param_groups for p in g["params"])
+    model.learn(128)
+    assert (model.policy.menu_weights.detach()[:2] != w0[:2]).all()   # no face-down card in 128 Ante 1 steps, so w_hidden waits
+    import torch as th
+    env, obs = _menu_env(100004)
+    honest_env = make_env(honest_menu=True)
+    obs, _ = honest_env.reset(seed=100004)
+    obs, *_ = honest_env.step(next(i for i, a in enumerate(honest_env.action_table) if a.action_type == ActionType.SelectBlind))
+    slot = int(np.flatnonzero(honest_env.action_masks())[0])
+    obs["menu_hidden"][slot] = 1.0
+    t, _ = model.policy.obs_to_tensor(obs)
+    model.policy.zero_grad()
+    _, logp, _ = model.policy.evaluate_actions(t, th.tensor([slot]), action_masks=honest_env.action_masks()[None])
+    logp.sum().backward()
+    assert model.policy.menu_weights.grad[2] != 0                      # the hidden flag reaches its weight
+    model.save(str(tmp_path / "h.zip"))
+    loaded = MaskablePPO.load(str(tmp_path / "h.zip"), device="cpu")
+    assert loaded.policy.menu_weights.detach().tolist() == model.policy.menu_weights.detach().tolist()
+
+
+def test_run06_still_loads_with_the_single_weight_head():
+    from sb3_contrib import MaskablePPO
+    model = MaskablePPO.load(str(ROOT / "runs" / "run06_s1" / "final.zip"), device="cpu")
+    assert not model.policy.honest and abs(float(model.policy.menu_weight) - 8.4) < 1.0

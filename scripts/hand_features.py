@@ -180,19 +180,29 @@ def compute_menu(table: list, scored, size: int = MENU_SIZE) -> np.ndarray:
 
 class HandSummaryWrapper(gym.Wrapper):
     """Adds obs["hand_summary"] (shape (46,)) to a RunWrapper-wrapped jackdaw env; with
-    scored_menu=True also obs["menu"] (shape (500,)), from the same scoring pass."""
+    scored_menu=True also obs["menu"] (shape (500,)), from the same scoring pass. honest=True
+    (run07) builds both from scripts/honest_view.py instead: a 61-number summary and the menus
+    "menu" (lower bound), "menu_high" and "menu_hidden"; the score check then counts a play as a
+    match when the engine's score falls inside the bounds."""
 
     SCORE_KEYS = ("checks", "matches", "mismatch_random", "mismatch_view", "mismatch_unexplained")
 
-    def __init__(self, env: gym.Env, scored_menu: bool = False) -> None:
+    def __init__(self, env: gym.Env, scored_menu: bool = False, honest: bool = False) -> None:
         super().__init__(env)
-        self.scored_menu = scored_menu
-        self._scored: dict[tuple[int, ...], int] = {}   # combo -> score behind the current observation
+        self.scored_menu, self.honest = scored_menu, honest
+        self._scored: dict[tuple[int, ...], Any] = {}   # combo -> score (honest: (low, high)) behind the current observation
         self.score_check = dict.fromkeys(self.SCORE_KEYS, 0)
         spaces = dict(env.observation_space.spaces)
-        spaces["hand_summary"] = gym.spaces.Box(low=0.0, high=3.0, shape=(N_FEATURES,), dtype=np.float32)
+        n = N_FEATURES
+        if honest:
+            from honest_view import N_HONEST
+            n = N_HONEST
+        spaces["hand_summary"] = gym.spaces.Box(low=0.0, high=3.0, shape=(n,), dtype=np.float32)
         if scored_menu:
             spaces["menu"] = gym.spaces.Box(low=0.0, high=3.0, shape=(MENU_SIZE,), dtype=np.float32)
+            if honest:
+                spaces["menu_high"] = gym.spaces.Box(low=0.0, high=3.0, shape=(MENU_SIZE,), dtype=np.float32)
+                spaces["menu_hidden"] = gym.spaces.Box(low=0.0, high=1.0, shape=(MENU_SIZE,), dtype=np.float32)
         self.observation_space = gym.spaces.Dict(spaces)
 
     # pass-throughs the scripts rely on (gymnasium 1.x wrappers do not forward attributes)
@@ -215,6 +225,8 @@ class HandSummaryWrapper(gym.Wrapper):
     def _augment(self, obs: dict) -> dict:
         obs = dict(obs)
         raw, phase = self.env.raw_state, self.env._phase()  # noqa: SLF001
+        if self.honest:
+            return self._augment_honest(obs, raw, phase)
         scored = score_structural(raw, phase)
         self._scored = {combo: score for combo, score, _ in scored[1]} if scored else {}
         obs["hand_summary"] = compute_features(raw, phase, scored)
@@ -244,6 +256,9 @@ class HandSummaryWrapper(gym.Wrapper):
         if combo not in self._scored:
             return None
         hand = self.raw_state.get("hand") or []
+        if self.honest:
+            from honest_view import honest_mismatch_reasons
+            return self._scored[combo], honest_mismatch_reasons(self.raw_state)
         return self._scored[combo], mismatch_reasons(self.raw_state, [hand[i] for i in combo])
 
     def _record_check(self, pending, info: dict) -> None:
@@ -253,6 +268,19 @@ class HandSummaryWrapper(gym.Wrapper):
             return
         sc = self.score_check
         sc["checks"] += 1
+        actual = int(result.total)
+        if self.honest:
+            low, high = predicted
+            if low <= actual <= high:
+                sc["matches"] += 1
+            elif reasons:
+                sc["mismatch_view"] += 1
+            else:
+                sc["mismatch_unexplained"] += 1
+            info["score/last"] = (predicted, actual, ",".join(reasons))
+            for k, v in sc.items():
+                info[f"score/{k}"] = v
+            return
         if int(result.total) == predicted:
             sc["matches"] += 1
         elif "random" in reasons:
@@ -274,3 +302,14 @@ class HandSummaryWrapper(gym.Wrapper):
             for k, v in self.score_check.items():
                 info[f"score/{k}"] = v
         return self._augment(obs), reward, term, trunc, info
+
+    def _augment_honest(self, obs: dict, raw: dict, phase: str) -> dict:
+        from honest_view import compute_honest_features, compute_honest_menus, hide_in_base_obs, score_bounds
+        if "global" in obs:
+            obs = hide_in_base_obs(obs, raw)
+        bounds = score_bounds(raw, phase)
+        self._scored = {combo: (low, high) for combo, low, high, _ in bounds[1]} if bounds else {}
+        obs["hand_summary"] = compute_honest_features(raw, phase, bounds)
+        if self.scored_menu:
+            obs["menu"], obs["menu_high"], obs["menu_hidden"] = compute_honest_menus(self.action_table, bounds, raw.get("hand") or [])
+        return obs

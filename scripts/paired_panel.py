@@ -21,10 +21,11 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from evaluate import make_env  # noqa: E402
 
 
-def panel_blinds(model_path: str, hand_features: bool, n_seeds: int, seed_offset: int, scored_menu: bool = False) -> np.ndarray:
+def panel_blinds(model_path: str, hand_features: bool, n_seeds: int, seed_offset: int, scored_menu: bool = False,
+                 honest_menu: bool = False) -> np.ndarray:
     from sb3_contrib import MaskablePPO
     model = MaskablePPO.load(model_path, device="cpu")
-    env = make_env(hand_features=hand_features, scored_menu=scored_menu)
+    env = make_env(hand_features=hand_features, scored_menu=scored_menu, honest_menu=honest_menu)
     out = []
     for k in range(n_seeds):
         obs, info = env.reset(seed=seed_offset + k)
@@ -45,12 +46,14 @@ def main() -> None:
     p.add_argument("--b-hand-features", action="store_true")
     p.add_argument("--a-scored-menu", action="store_true")
     p.add_argument("--b-scored-menu", action="store_true")
+    p.add_argument("--a-honest-menu", action="store_true")
+    p.add_argument("--b-honest-menu", action="store_true")
     p.add_argument("--seeds", type=int, default=300)
     p.add_argument("--seed-offset", type=int, default=100_000)
     args = p.parse_args()
 
-    a = panel_blinds(args.model_a, args.a_hand_features, args.seeds, args.seed_offset, args.a_scored_menu)
-    b = panel_blinds(args.model_b, args.b_hand_features, args.seeds, args.seed_offset, args.b_scored_menu)
+    a = panel_blinds(args.model_a, args.a_hand_features, args.seeds, args.seed_offset, args.a_scored_menu, args.a_honest_menu)
+    b = panel_blinds(args.model_b, args.b_hand_features, args.seeds, args.seed_offset, args.b_scored_menu, args.b_honest_menu)
     d = b - a
     ci = 1.96 * float(np.std(d, ddof=1)) / math.sqrt(len(d))
     print(f"A {args.model_a}: {a.mean():.2f} blinds, Ante 1 cleared {100*np.mean(a >= 3):.0f}%")

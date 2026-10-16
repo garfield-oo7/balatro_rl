@@ -1,0 +1,16 @@
+# run07 build checks (2026-10-16)
+
+## The Hook on run06_s1's panel games (scratch hook_cost.py)
+hand-play decisions 10195; under The Hook 263 (2.6%)
+under The Hook: a structural combo's score depends on which two held cards go: 4 (2%); a discard-reacting joker held: 28
+cost of scoring every pair (no discard effects): median 8 ms, p90 13 ms per Hook decision
+
+## Observation cost, legacy vs honest, same states (scratch honest_cost.py)
+3456 hand-play decisions, 100 panel seeds, run06_s1's games
+legacy summary + menu: median 0.73 ms, p90 1.56 ms
+honest summary + menus + jackdaw patch: median 0.78 ms, p90 1.84 ms
+decisions where some combo has low < high: 300 (8.7%); with a face-down card in hand: 123 (3.6%)
+
+## Training speed, 81920 steps, --subproc, 8 envs, the two runs side by side
+--honest-menu: done: 81920 steps in 0.5 min (2523 steps/s incl. training); model at runs/fpscheck_honest/final.zip
+--scored-menu: done: 81920 steps in 0.5 min (2877 steps/s incl. training); model at runs/fpscheck_scored/final.zip

@@ -54,14 +54,15 @@ def main() -> None:
     p.add_argument("--legacy-encoding", action="store_true", help="200-combo dropout table (models from runs 01-03)")
     p.add_argument("--hand-features", action="store_true", help="model was trained with the hand-summary observation")
     p.add_argument("--scored-menu", action="store_true", help="model was trained with --scored-menu (hand summary + menu)")
+    p.add_argument("--honest-menu", action="store_true", help="model was trained with --honest-menu (run07)")
     p.add_argument("--out", default=None, help="CSV path (default data/hand_play_diagnostic.csv)")
     args = p.parse_args()
 
     env = RunWrapper(make_base_env(seed_prefix="DIAG", full_combos=not args.legacy_encoding))
-    wrapped = args.hand_features or args.scored_menu
+    wrapped = args.hand_features or args.scored_menu or args.honest_menu
     if wrapped:
         from hand_features import HandSummaryWrapper
-        env = HandSummaryWrapper(env, scored_menu=args.scored_menu)
+        env = HandSummaryWrapper(env, scored_menu=args.scored_menu or args.honest_menu, honest=args.honest_menu)
     inner = env.env.env if wrapped else env.env
     rng = np.random.default_rng(0)
     if args.model:

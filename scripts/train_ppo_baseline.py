@@ -29,16 +29,16 @@ from balatro_wrappers import RunWrapper, make_base_env  # noqa: E402
 
 
 def make_env(index: int, reward_shaping: bool, max_steps: int, wrapped: bool, full_combos: bool = True, hand_features: bool = False,
-             scored_menu: bool = False):
+             scored_menu: bool = False, honest_menu: bool = False):
     # Each worker needs its own seed_prefix, otherwise all workers play identical runs.
     def _init():
         base = make_base_env(max_steps=max_steps, seed_prefix=f"TRAIN{index}", reward_shaping=reward_shaping, full_combos=full_combos)
         if not wrapped:
             return base
         env = RunWrapper(base)
-        if hand_features or scored_menu:
+        if hand_features or scored_menu or honest_menu:
             from hand_features import HandSummaryWrapper
-            env = HandSummaryWrapper(env, scored_menu=scored_menu)
+            env = HandSummaryWrapper(env, scored_menu=scored_menu or honest_menu, honest=honest_menu)
         return env
 
     return _init
@@ -102,6 +102,7 @@ def main() -> None:
     p.add_argument("--no-shaping", action="store_true", help="(raw mode) use jackdaw's sparse ±1 reward instead of its shaped table")
     p.add_argument("--hand-features", action="store_true", help="add the hand-summary observation (scripts/hand_features.py, entry 17)")
     p.add_argument("--scored-menu", action="store_true", help="hand summary + per-slot combo scores with a logit-bias policy head (scripts/scored_menu.py, entry 19)")
+    p.add_argument("--honest-menu", action="store_true", help="run07: scored menu from what a player can know (lower/upper bounds, hands left at scoring time, face-down cards hidden; scripts/honest_view.py)")
     p.add_argument("--legacy-encoding", action="store_true", help="jackdaw's 200-combo dropout table (runs 01-03); default is the full 218-combo table (wrapper note 5)")
     p.add_argument("--raw", action="store_true", help="run01 mode: jackdaw env as-is, no RunWrapper (idle actions allowed, jackdaw reward)")
     p.add_argument("--run-name", default="baseline")
@@ -115,7 +116,7 @@ def main() -> None:
 
     # Wrapped (default): our reward + idle masking; jackdaw's own reward is ignored.
     # Raw: jackdaw's env untouched, with its shaped (or sparse) reward.
-    fns = [make_env(i, not args.no_shaping, args.max_steps, wrapped=not args.raw, full_combos=not args.legacy_encoding, hand_features=args.hand_features, scored_menu=args.scored_menu) for i in range(args.n_envs)]
+    fns = [make_env(i, not args.no_shaping, args.max_steps, wrapped=not args.raw, full_combos=not args.legacy_encoding, hand_features=args.hand_features, scored_menu=args.scored_menu, honest_menu=args.honest_menu) for i in range(args.n_envs)]
     env = SubprocVecEnv(fns) if args.subproc else DummyVecEnv(fns)
 
     if args.resume:
@@ -124,7 +125,7 @@ def main() -> None:
         print(f"resuming from {args.resume} at {model.num_timesteps} steps; {remaining} to go")
     else:
         policy = "MultiInputPolicy"
-        if args.scored_menu:
+        if args.scored_menu or args.honest_menu:
             from scored_menu import ScoredMenuPolicy
             policy = ScoredMenuPolicy
         model = MaskablePPO(

@@ -38,13 +38,22 @@ roll the real play is about to make (entry 20: the menu sees random outcomes bef
 from the game, so predictions keep the same spread but carry no information about the real roll;
 it exists for the no-peek check (notes/decisions/run07_honest_observation.tsv). Either way the
 thawed rng counts its rolls by stream key in `roll_counts`, which does not change any number.
+
+Bounds (run07, `Scorer.bounds`): the play is scored with a stand-in rng that returns the most
+extreme value the real one can. Every chance check in score_hand is `roll < normal / odds` with
+roll in [0, 1), so "low" returns the largest float below 1 (an effect fires only when it is
+certain, e.g. Bloodstone under Oops! All 6s) and "high" returns 0 (it fires whenever possible);
+range rolls (Misprint) return their min and max. Every score-changing random effect only adds,
+so these are the lowest and highest totals the real play can produce; the in-bounds test checks
+the engine's actual score against them. No joker is named: odds come from the state. When the
+low pass requests no roll at all, the play is deterministic and high = low without a second pass.
 """
 from __future__ import annotations
 
 import os
 import pickle
 from collections import Counter
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext as _nullcontext
 from itertools import count
 from typing import Any
 
@@ -64,6 +73,25 @@ if _rng_mode not in RNG_MODES:
     raise ValueError(f"BALATRO_SCORE_RNG={_rng_mode!r}, expected one of {RNG_MODES}")
 _nopeek_seeds = count()
 roll_counts: Counter[str] = Counter()     # rolls requested by hypothetical scoring, by stream key
+
+
+class _BoundRandom(PseudoRandom):
+    """Rolls at the extreme of what PseudoRandom can return ("low" or "high"); counts its calls.
+    A subclass because jackdaw only rolls Lucky cards for an isinstance(rng, PseudoRandom)."""
+
+    _BELOW_ONE = float.fromhex("0x1.fffffffffffffp-1")    # largest double < 1, as _luajit_random can return
+
+    def __init__(self, mode: str) -> None:
+        super().__init__("BOUND")
+        self.mode, self.calls = mode, 0
+
+    def random(self, key, min_val=None, max_val=None):
+        self.calls += 1
+        if isinstance(key, str):
+            roll_counts[key] += 1
+        if min_val is not None and max_val is not None:
+            return max_val if self.mode == "high" else min_val
+        return 0.0 if self.mode == "high" else self._BELOW_ONE
 
 
 class _CountingRandom(PseudoRandom):
@@ -156,10 +184,13 @@ def _freeze(gs: dict[str, Any], cards: list) -> bytes:
     return pickle.dumps((cards, gs.get("hand_levels"), gs["blind"], gs.get("jokers", []), rng), protocol=pickle.HIGHEST_PROTOCOL)
 
 
-def _score_frozen(gs: dict[str, Any], blob: bytes, combo: tuple[int, ...] | None) -> ScoreResult:
-    """Thaw a fresh copy and score it; `combo` indexes the frozen cards (None: all are played)."""
+def _score_frozen(gs: dict[str, Any], blob: bytes, combo: tuple[int, ...] | None, rng_override=None) -> ScoreResult:
+    """Thaw a fresh copy and score it; `combo` indexes the frozen cards (None: all are played).
+    `rng_override` replaces the thawed rng (the bound stand-ins)."""
     cards, levels, blind, jokers, rng = pickle.loads(blob)
-    if type(rng) is PseudoRandom:
+    if rng_override is not None:
+        rng = rng_override
+    elif type(rng) is PseudoRandom:
         rng.__class__ = _CountingRandom
     if combo is None:
         played, held = cards, []
@@ -201,6 +232,15 @@ class Scorer:
 
     def total(self, combo: tuple[int, ...]) -> int:
         return int(self.score(combo).total)
+
+    def bounds(self, combo: tuple[int, ...]) -> tuple[ScoreResult, ScoreResult]:
+        """(lowest, highest) result the real play of `combo` can give (module docstring)."""
+        low_rng = _BoundRandom("low")
+        with score_guard(self.gs) if _guard else _nullcontext():
+            low = _score_frozen(self.gs, self._blob, tuple(combo), low_rng)
+            if low_rng.calls == 0:
+                return low, low
+            return low, _score_frozen(self.gs, self._blob, tuple(combo), _BoundRandom("high"))
 
 
 def score_total(gs: dict[str, Any], played: list, held: list) -> tuple[int, str]:
