@@ -35,7 +35,7 @@ from typing import Any
 import gymnasium as gym
 import numpy as np
 
-from pure_score import mismatch_reasons, score_total, scoring_view  # noqa: F401 (scoring_view re-exported)
+from pure_score import Scorer, mismatch_reasons, score_total, scoring_view  # noqa: F401 (scoring_view re-exported)
 
 HAND_TYPES = ["High Card", "Pair", "Two Pair", "Three of a Kind", "Straight", "Flush",
               "Full House", "Four of a Kind", "Straight Flush", "Five of a Kind", "Flush House", "Flush Five"]
@@ -118,12 +118,11 @@ def score_structural(raw: dict[str, Any], phase: str) -> tuple[int, list[tuple[t
         return None
     gs = scoring_view(raw)
     need = max(1, int(gs["blind"].chips) - int(gs.get("chips", 0)))
+    scorer = Scorer(gs, hand)                        # the state is frozen once, thawed per combo
     scored = []
     for combo in structural_combos(hand):
-        played = [hand[i] for i in combo]
-        held = [hand[i] for i in range(len(hand)) if i not in combo]
-        score, htype = score_cards(gs, played, held)
-        scored.append((combo, score, htype))
+        r = scorer.score(combo)
+        scored.append((combo, int(r.total), str(r.hand_type)))
     return need, scored
 
 

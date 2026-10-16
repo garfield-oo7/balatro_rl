@@ -25,7 +25,7 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from balatro_wrappers import RunWrapper, make_base_env  # noqa: E402
 from jackdaw.env import ActionType  # noqa: E402
-from pure_score import mismatch_reasons, score_total, scoring_view  # noqa: E402
+from pure_score import Scorer, mismatch_reasons, score_total, scoring_view  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "data" / "hand_play_diagnostic.csv"
@@ -94,7 +94,7 @@ def main() -> None:
                 hand_n = len(gs["hand"])
                 need = int(gs["blind"].chips) - int(gs.get("chips", 0))
                 every = [c for n in range(1, min(5, hand_n) + 1) for c in combinations(range(hand_n), n)]
-                best_now = max(score_combo(gs, c) for c in every)
+                best_now = max(map(Scorer(gs).total, every))
                 discards.append({"seed": args.seed_offset + k, "ante": env._ante(), "n": len(fa.card_target),  # noqa: SLF001
                                  "could_clear": int(best_now >= need), "hands_left": gs["hands_left"], "discards_left": gs["discards_left"]})
             if fa is not None and fa.action_type == ActionType.PlayHand:
@@ -106,7 +106,8 @@ def main() -> None:
                 # jackdaw's combos are lexicographic over legal card indices, sizes 1..5
                 legal = sorted({i for c in offered for i in c} | set(range(hand_n)))
                 every = [c for n in range(1, min(5, hand_n) + 1) for c in combinations(legal, n)]
-                scores_all = {c: score_combo(gs, c) for c in every}
+                scorer = Scorer(gs)
+                scores_all = {c: scorer.total(c) for c in every}
                 played_pred = scores_all[tuple(fa.card_target)]
                 best_offer = max(scores_all[tuple(c)] for c in offered)
                 best_all = max(scores_all.values())

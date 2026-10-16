@@ -33,7 +33,6 @@ Lucky cards roll the dice on the real play.
 """
 from __future__ import annotations
 
-import copy
 import os
 import pickle
 from contextlib import contextmanager
@@ -108,11 +107,22 @@ def score_guard(gs: dict[str, Any]):
         )
 
 
-def _score(gs: dict[str, Any], played: list, held: list) -> ScoreResult:
-    played_c, held_c, levels, blind = copy.deepcopy((played, held, gs.get("hand_levels"), gs["blind"]))
+def _freeze(gs: dict[str, Any], cards: list) -> bytes:
+    """Serialise the objects score_hand writes to. A pickle round trip gives the same fresh objects
+    as deepcopy (same values, shared references kept) at about a third of the cost."""
+    return pickle.dumps((cards, gs.get("hand_levels"), gs["blind"], gs.get("jokers", []), gs["rng"]), protocol=pickle.HIGHEST_PROTOCOL)
+
+
+def _score_frozen(gs: dict[str, Any], blob: bytes, combo: tuple[int, ...] | None) -> ScoreResult:
+    """Thaw a fresh copy and score it; `combo` indexes the frozen cards (None: all are played)."""
+    cards, levels, blind, jokers, rng = pickle.loads(blob)
+    if combo is None:
+        played, held = cards, []
+    else:
+        idx = set(combo)
+        played, held = [cards[i] for i in combo], [c for i, c in enumerate(cards) if i not in idx]
     return score_hand(
-        played_cards=played_c, held_cards=held_c, jokers=copy.deepcopy(gs.get("jokers", [])),
-        hand_levels=levels, blind=blind, rng=copy.deepcopy(gs["rng"]),
+        played_cards=played, held_cards=held, jokers=jokers, hand_levels=levels, blind=blind, rng=rng,
         probabilities_normal=gs.get("probabilities", {}).get("normal", 1), game_state=dict(gs),
         back_key=gs.get("selected_back_key"), blind_chips=blind.chips,
     )
@@ -121,10 +131,31 @@ def _score(gs: dict[str, Any], played: list, held: list) -> ScoreResult:
 def pure_score(gs: dict[str, Any], played: list, held: list) -> ScoreResult:
     """score_hand's result for playing `played` while holding `held`, from the view `gs`
     (scoring_view of a live state, or a deep copy of one); the game is untouched either way."""
+    blob = _freeze(gs, list(played) + list(held))
+    combo = tuple(range(len(played)))
     if not _guard:
-        return _score(gs, played, held)
+        return _score_frozen(gs, blob, combo)
     with score_guard(gs):
-        return _score(gs, played, held)
+        return _score_frozen(gs, blob, combo)
+
+
+class Scorer:
+    """Many hypothetical plays from one state: the state is frozen once, thawed per play.
+    `hand` defaults to the view's hand; combos index it, the rest is held."""
+
+    def __init__(self, gs: dict[str, Any], hand: list | None = None) -> None:
+        self.gs = gs
+        self.hand = list(gs["hand"]) if hand is None else list(hand)
+        self._blob = _freeze(gs, self.hand)
+
+    def score(self, combo: tuple[int, ...]) -> ScoreResult:
+        if not _guard:
+            return _score_frozen(self.gs, self._blob, tuple(combo))
+        with score_guard(self.gs):
+            return _score_frozen(self.gs, self._blob, tuple(combo))
+
+    def total(self, combo: tuple[int, ...]) -> int:
+        return int(self.score(combo).total)
 
 
 def score_total(gs: dict[str, Any], played: list, held: list) -> tuple[int, str]:
