@@ -30,21 +30,49 @@ What the view cannot know (classified by `mismatch_reasons`, counted by HandSumm
 game decrements hands_left before scoring, the view reads it before the play (Acrobat, Dusk read
 it); The Hook discards two held cards before scoring; Misprint, Bloodstone, Space Joker and played
 Lucky cards roll the dice on the real play.
+
+Which rng the view rolls with (BALATRO_SCORE_RNG, or `set_rng_mode`): "copy", the default and what
+run05r and run06 were trained on, rolls a copy of the game's own rng, so a prediction contains the
+roll the real play is about to make (entry 20: the menu sees random outcomes before they happen).
+"independent" rolls a fresh PseudoRandom per frozen state, seeded NOPEEK0, NOPEEK1, ... and never
+from the game, so predictions keep the same spread but carry no information about the real roll;
+it exists for the no-peek check (notes/decisions/run07_honest_observation.tsv). Either way the
+thawed rng counts its rolls by stream key in `roll_counts`, which does not change any number.
 """
 from __future__ import annotations
 
 import os
 import pickle
+from collections import Counter
 from contextlib import contextmanager
+from itertools import count
 from typing import Any
 
 from jackdaw.engine import card as _card_module
+from jackdaw.engine.rng import PseudoRandom
 from jackdaw.engine.scoring import ScoreResult, score_hand
 
 _guard = os.environ.get("BALATRO_SCORE_GUARD", "") not in ("", "0")
 
 RANDOM_JOKERS = frozenset({"Misprint", "Bloodstone", "Space Joker"})   # roll the rng for this hand's total
 HANDS_LEFT_JOKERS = frozenset({"Acrobat", "Dusk"})                     # read hands_left, which the view has pre-play
+SCORE_ROLL_KEYS = frozenset({"misprint", "lucky_mult", "bloodstone", "space"})   # rng streams that change a hand's total
+
+RNG_MODES = ("copy", "independent")
+_rng_mode = os.environ.get("BALATRO_SCORE_RNG", "copy")
+if _rng_mode not in RNG_MODES:
+    raise ValueError(f"BALATRO_SCORE_RNG={_rng_mode!r}, expected one of {RNG_MODES}")
+_nopeek_seeds = count()
+roll_counts: Counter[str] = Counter()     # rolls requested by hypothetical scoring, by stream key
+
+
+class _CountingRandom(PseudoRandom):
+    """The thawed rng with its rolls counted; every number it returns is PseudoRandom's."""
+
+    def random(self, key, min_val=None, max_val=None):
+        if isinstance(key, str):
+            roll_counts[key] += 1
+        return super().random(key, min_val, max_val)
 
 
 class ScoreGuardError(RuntimeError):
@@ -60,6 +88,20 @@ def set_guard(on: bool) -> bool:
 
 def guard_enabled() -> bool:
     return _guard
+
+
+def set_rng_mode(mode: str, seed_base: int = 0) -> str:
+    """Choose "copy" or "independent" (see the module docstring) and restart the NOPEEK seed
+    sequence at `seed_base`; returns the previous mode."""
+    global _rng_mode, _nopeek_seeds
+    if mode not in RNG_MODES:
+        raise ValueError(f"rng mode {mode!r}, expected one of {RNG_MODES}")
+    prev, _rng_mode, _nopeek_seeds = _rng_mode, mode, count(seed_base)
+    return prev
+
+
+def rng_mode() -> str:
+    return _rng_mode
 
 
 def scoring_view(raw: dict[str, Any]) -> dict[str, Any]:
@@ -110,12 +152,15 @@ def score_guard(gs: dict[str, Any]):
 def _freeze(gs: dict[str, Any], cards: list) -> bytes:
     """Serialise the objects score_hand writes to. A pickle round trip gives the same fresh objects
     as deepcopy (same values, shared references kept) at about a third of the cost."""
-    return pickle.dumps((cards, gs.get("hand_levels"), gs["blind"], gs.get("jokers", []), gs["rng"]), protocol=pickle.HIGHEST_PROTOCOL)
+    rng = gs["rng"] if _rng_mode == "copy" else PseudoRandom(f"NOPEEK{next(_nopeek_seeds)}")
+    return pickle.dumps((cards, gs.get("hand_levels"), gs["blind"], gs.get("jokers", []), rng), protocol=pickle.HIGHEST_PROTOCOL)
 
 
 def _score_frozen(gs: dict[str, Any], blob: bytes, combo: tuple[int, ...] | None) -> ScoreResult:
     """Thaw a fresh copy and score it; `combo` indexes the frozen cards (None: all are played)."""
     cards, levels, blind, jokers, rng = pickle.loads(blob)
+    if type(rng) is PseudoRandom:
+        rng.__class__ = _CountingRandom
     if combo is None:
         played, held = cards, []
     else:

@@ -1,0 +1,13 @@
+no-peek check summary (data/nopeek/*.csv), 300 panel seeds, greedy
+seed 1 copy       : run06 - run05r per panel seed +3.38 ± 0.49
+seed 1 independent: run06 - run05r per panel seed +3.40 ± 0.49
+   run05r_s1 independent arm: score check random mismatches 103 of 1897 plays
+   run06_s1 independent arm: score check random mismatches 434 of 4761 plays
+seed 2 copy       : run06 - run05r per panel seed +2.07 ± 0.48
+seed 2 independent: run06 - run05r per panel seed +2.07 ± 0.48
+   run05r_s2 independent arm: score check random mismatches 94 of 1971 plays
+   run06_s2 independent arm: score check random mismatches 299 of 4497 plays
+seed 3 copy       : run06 - run05r per panel seed +2.61 ± 0.45
+seed 3 independent: run06 - run05r per panel seed +2.56 ± 0.45
+   run05r_s3 independent arm: score check random mismatches 97 of 1894 plays
+   run06_s3 independent arm: score check random mismatches 255 of 4566 plays

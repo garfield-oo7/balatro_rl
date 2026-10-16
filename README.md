@@ -60,6 +60,7 @@ Source data in `data/`; reproduce with the scripts above.
 | `scripts/baselines.py --policy {greedy,greedy-discard,lookahead} --seeds 300 --workers 8` | Scripted hand-play baselines on the panel (no shop); `record_baselines.py` copies them into the data CSVs (entry 15) |
 | `scripts/diagnose_shop.py --model runs/NAME/final.zip --seeds 50` | What the policy does between blinds: purchases by card set, rerolls, money kept, jokers held per ante |
 | `scripts/diagnose_hand_play.py --model runs/NAME/final.zip --seeds 50` | Scores every playable combo at each PlayHand decision; how often the agent played the best hand it held (notebook entry 14) |
+| `scripts/nopeek_check.py runs/NAME/final.zip --scored-menu --out data/nopeek/NAME.csv` | Plays the panel with the observation scored on the game's rng copy (as trained) and on an independent rng; measures how much a model relies on seeing random rolls early (notebook entry 20) |
 | `.balatro/bin/python -m pytest tests/` | Wrapper regression tests (dead-end guard) |
 
 TensorBoard: `.balatro/bin/tensorboard --logdir runs` then open http://localhost:6006.

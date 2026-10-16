@@ -287,3 +287,45 @@ if __name__ == "__main__":                                 # regenerate the fixt
     GOLDEN.parent.mkdir(exist_ok=True)
     np.savez_compressed(GOLDEN, seeds=seeds, steps=steps, **out)
     print(f"wrote {GOLDEN}: {len(out['seed'])} steps, {(out['menu'].sum(axis=1) > 0).sum()} with a scored menu")
+
+
+def _misprint_predictions(mode: str, seeds=range(100000, 100020)) -> list[tuple[int, int]]:
+    """(predicted, actual) for the best structural combo with Misprint held, under rng `mode`."""
+    import pure_score
+    from hand_features import score_structural
+    prev = pure_score.set_rng_mode(mode)
+    out = []
+    try:
+        for seed in seeds:
+            env = HandSummaryWrapper(RunWrapper(make_base_env(seed_prefix="PEEK")), scored_menu=True)
+            env.reset(seed=seed)
+            env.step(next(i for i, a in enumerate(env.action_table) if a.action_type == ActionType.SelectBlind))
+            env.raw_state["jokers"] = [create_joker("j_misprint")]
+            _, scored = score_structural(env.raw_state, env._phase())  # noqa: SLF001
+            combo, predicted, _ = max(scored, key=lambda t: t[1])
+            a = next(i for i, fa in enumerate(env.action_table)
+                     if fa.action_type == ActionType.PlayHand and tuple(fa.card_target) == combo)
+            env.step(a)
+            out.append((predicted, int(env.raw_state["last_score_result"].total)))
+    finally:
+        pure_score.set_rng_mode(prev)
+    return out
+
+
+def test_copy_mode_sees_the_roll_and_independent_mode_does_not():
+    """Entry 20: copying the game's rng puts the real Misprint roll into the prediction. The
+    independent rng (no-peek check) must not, while leaving the real game's roll alone."""
+    copy_pairs = _misprint_predictions("copy")
+    indep_pairs = _misprint_predictions("independent")
+    assert all(p == a for p, a in copy_pairs)
+    assert [a for _, a in copy_pairs] == [a for _, a in indep_pairs]        # the real game is the same
+    assert sum(p == a for p, a in indep_pairs) <= 5                         # Misprint has 24 outcomes
+
+
+def test_independent_mode_is_reproducible_and_counts_score_rolls():
+    import pure_score
+    pure_score.roll_counts.clear()
+    first = _misprint_predictions("independent", range(100000, 100005))
+    assert pure_score.roll_counts["misprint"] > 0
+    assert first == _misprint_predictions("independent", range(100000, 100005))
+    assert pure_score.rng_mode() == "copy"

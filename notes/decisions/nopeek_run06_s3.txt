@@ -1,0 +1,5 @@
+copy: 7.53 blinds (20 s)
+independent: 7.49 blinds (19 s)
+runs/run06_s3/final.zip: copy 7.53, independent 7.49; independent - copy per panel seed -0.04 ± 0.06 (95% CI, n=300); better on 5, worse on 7, tied 288
+copy arm: 701/9916 hand-play decisions (7.1%) had a score-changing roll in the observation
+wrote data/nopeek/run06_s3.csv
