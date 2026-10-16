@@ -25,7 +25,6 @@ data/baseline_<policy>.json with per-seed results.
 from __future__ import annotations
 
 import argparse
-import copy
 import json
 import math
 import sys
@@ -41,8 +40,8 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from balatro_wrappers import IDLE_ACTION_TYPES, RunWrapper, make_base_env  # noqa: E402
 from diagnose_hand_play import prepare_state  # noqa: E402
-from jackdaw.engine.scoring import score_hand  # noqa: E402
 from jackdaw.env import ActionType  # noqa: E402
+from pure_score import score_total  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 MAX_DISCARD = 5
@@ -51,9 +50,8 @@ PHASE_PREFERENCE = [ActionType.CashOut, ActionType.SelectBlind, ActionType.NextR
 
 # --- scoring ---------------------------------------------------------------
 def score_cards(gs: dict, played: list, held: list) -> int:
-    """Score from a copy of everything score_hand writes (hand_features.score_cards, entry 19)."""
-    from hand_features import score_cards as _isolated
-    return _isolated(gs, played, held)[0]
+    """Score from copies of everything score_hand writes (pure_score, entry 19)."""
+    return score_total(gs, played, held)[0]
 
 
 def all_combos(n: int) -> list[tuple[int, ...]]:

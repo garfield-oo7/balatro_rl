@@ -16,11 +16,18 @@ says what the hand it holds is worth. `HandSummaryWrapper` adds one vector per s
 Everything is observable by a human: the game previews the hand type and base chips x mult of
 any selection, and the deck view shows what is left to draw. The deck ORDER is never used.
 Outside the hand-play phase [0:28] are zero. Scores use jackdaw's scorer (jokers and boss
-debuffs included) on the structural combo set (best of each hand type), at ~1 ms per step.
+debuffs included) on the structural combo set (best of each hand type), at ~1 ms per step,
+through pure_score (copies of everything the scorer writes; BALATRO_SCORE_GUARD=1 checks).
+
+Score check (entry 19 follow-up): when the agent plays a combo the summary scored, the wrapper
+compares that score with the engine's result and counts `score/checks`, `score/matches`,
+`score/mismatch_random` (Misprint, Bloodstone, Space Joker, a played Lucky card),
+`score/mismatch_view` (Acrobat/Dusk read hands_left, which the view has pre-play; The Hook
+discards held cards before scoring) and `score/mismatch_unexplained`, in info at every checked
+step and at episode end. The observation is not changed by the check.
 """
 from __future__ import annotations
 
-import copy
 from collections import defaultdict
 from itertools import combinations
 from typing import Any
@@ -28,7 +35,7 @@ from typing import Any
 import gymnasium as gym
 import numpy as np
 
-from jackdaw.engine.scoring import score_hand
+from pure_score import mismatch_reasons, score_total, scoring_view  # noqa: F401 (scoring_view re-exported)
 
 HAND_TYPES = ["High Card", "Pair", "Two Pair", "Three of a Kind", "Straight", "Flush",
               "Full House", "Four of a Kind", "Straight Flush", "Five of a Kind", "Flush House", "Flush Five"]
@@ -43,45 +50,9 @@ def rank_id(c) -> int:
     return int(c.base.id)  # 2..14, ace = 14
 
 
-def scoring_view(raw: dict[str, Any]) -> dict[str, Any]:
-    """A shallow copy of the live state with the top-level fields score_hand reads (as
-    engine/game.py fills them before scoring). Shallow: score_hand's one write
-    (last_hand_played) lands in the copy, and jokers/rng are deep-copied per call."""
-    gs = dict(raw)
-    cr = gs.get("current_round", {})
-    gs["hands_left"] = cr.get("hands_left", 0)
-    gs["current_round_hands_played"] = cr.get("hands_played", 0)
-    gs["discards_left"] = cr.get("discards_left", 0)
-    gs["discards_used"] = cr.get("discards_used", 0)
-    gs["money"] = gs.get("dollars", 0)
-    gs["deck_cards_remaining"] = len(gs.get("deck", []))
-    all_cards = gs.get("deck", []) + gs.get("hand", []) + gs.get("discard_pile", [])
-    gs["playing_cards_count"] = len(all_cards)
-    gs["stone_tally"] = sum(1 for c in all_cards if getattr(c, "center_key", None) == "m_stone")
-    gs["steel_tally"] = sum(1 for c in all_cards if getattr(c, "center_key", None) == "m_steel")
-    gs["enhanced_card_count"] = sum(1 for c in all_cards if getattr(c, "center_key", "") not in ("", "c_base"))
-    gs["mail_card_id"] = cr.get("mail_card", {}).get("id")
-    gs["idol_card"] = cr.get("idol_card")
-    gs["ancient_suit"] = cr.get("ancient_card", {}).get("suit")
-    gs["consumable_usage_tarot"] = gs.get("consumable_usage_total", {}).get("tarot", 0)
-    return gs
-
-
-def score_cards(gs: dict, played: list, held: list) -> tuple[int, str]:
-    """(score, hand type) for playing `played` from the view `gs`; the live game is untouched.
-
-    score_hand writes to what it is given (entry 19): hand_levels.record_play on every call, The
-    Arm's level-down, Space Joker's level-up, blind.triggered, and the played cards (Vampire and
-    Midas Mask call set_ability, lucky_trigger, vampired). Every one of those is copied per call,
-    together, so card references inside them stay consistent; jokers and rng as before."""
-    played_c, held_c, levels, blind = copy.deepcopy((played, held, gs.get("hand_levels"), gs["blind"]))
-    r = score_hand(
-        played_cards=played_c, held_cards=held_c, jokers=copy.deepcopy(gs.get("jokers", [])),
-        hand_levels=levels, blind=blind, rng=copy.deepcopy(gs["rng"]),
-        probabilities_normal=gs.get("probabilities", {}).get("normal", 1), game_state=dict(gs),
-        back_key=gs.get("selected_back_key"), blind_chips=blind.chips,
-    )
-    return int(r.total), str(r.hand_type)
+# Scoring lives in scripts/pure_score.py (entry 19): one function, copies of everything
+# score_hand writes, an opt-in guard. These names stay for the scripts and tests that use them.
+score_cards = score_total
 
 
 def structural_combos(hand: list) -> list[tuple[int, ...]]:
@@ -212,9 +183,13 @@ class HandSummaryWrapper(gym.Wrapper):
     """Adds obs["hand_summary"] (shape (46,)) to a RunWrapper-wrapped jackdaw env; with
     scored_menu=True also obs["menu"] (shape (500,)), from the same scoring pass."""
 
+    SCORE_KEYS = ("checks", "matches", "mismatch_random", "mismatch_view", "mismatch_unexplained")
+
     def __init__(self, env: gym.Env, scored_menu: bool = False) -> None:
         super().__init__(env)
         self.scored_menu = scored_menu
+        self._scored: dict[tuple[int, ...], int] = {}   # combo -> score behind the current observation
+        self.score_check = dict.fromkeys(self.SCORE_KEYS, 0)
         spaces = dict(env.observation_space.spaces)
         spaces["hand_summary"] = gym.spaces.Box(low=0.0, high=3.0, shape=(N_FEATURES,), dtype=np.float32)
         if scored_menu:
@@ -242,6 +217,7 @@ class HandSummaryWrapper(gym.Wrapper):
         obs = dict(obs)
         raw, phase = self.env.raw_state, self.env._phase()  # noqa: SLF001
         scored = score_structural(raw, phase)
+        self._scored = {combo: score for combo, score, _ in scored[1]} if scored else {}
         obs["hand_summary"] = compute_features(raw, phase, scored)
         if self.scored_menu:
             obs["menu"] = compute_menu(self.action_table, scored)
@@ -253,8 +229,49 @@ class HandSummaryWrapper(gym.Wrapper):
 
     def reset(self, **kwargs):
         obs, info = self.env.reset(**kwargs)
+        self.score_check = dict.fromkeys(self.SCORE_KEYS, 0)
         return self._augment(obs), info
 
+    def _pending_check(self, action: int):
+        """(predicted score, reasons a mismatch would be legitimate) when `action` plays a combo the
+        current observation scored, else None. Read before the step: the table and hand change."""
+        table = self.action_table
+        if not self._scored or action >= len(table):
+            return None
+        fa = table[action]
+        if fa.action_type != PLAY_HAND_TYPE:
+            return None
+        combo = tuple(fa.card_target)
+        if combo not in self._scored:
+            return None
+        hand = self.raw_state.get("hand") or []
+        return self._scored[combo], mismatch_reasons(self.raw_state, [hand[i] for i in combo])
+
+    def _record_check(self, pending, info: dict) -> None:
+        predicted, reasons = pending
+        result = self.raw_state.get("last_score_result")
+        if result is None:
+            return
+        sc = self.score_check
+        sc["checks"] += 1
+        if int(result.total) == predicted:
+            sc["matches"] += 1
+        elif "random" in reasons:
+            sc["mismatch_random"] += 1
+        elif reasons:
+            sc["mismatch_view"] += 1
+        else:
+            sc["mismatch_unexplained"] += 1
+        info["score/last"] = (predicted, int(result.total), ",".join(reasons))
+        for k, v in sc.items():
+            info[f"score/{k}"] = v
+
     def step(self, action: int):
+        pending = self._pending_check(int(action))
         obs, reward, term, trunc, info = self.env.step(action)
+        if pending is not None:
+            self._record_check(pending, info)
+        elif term or trunc:
+            for k, v in self.score_check.items():
+                info[f"score/{k}"] = v
         return self._augment(obs), reward, term, trunc, info

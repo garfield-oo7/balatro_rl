@@ -1,0 +1,147 @@
+"""Hypothetical scoring that leaves the game alone (notebook entry 19).
+
+jackdaw's `score_hand` is third-party code (TylerFlar/jackdaw-balatro, pinned in requirements.txt,
+installed under .balatro/). It writes to what it is given, because the game calls it once per real
+play. Every "what would this combo score" query in this project (hand summary, scored menu,
+hand-play diagnostic, scripted baselines, menu ceiling) goes through `pure_score` here, which hands
+score_hand copies of everything it can write and nothing else. The writes (jackdaw e66de78):
+
+  what it writes                                   where                                    copied as
+  hand_levels.record_play, level_up (Arm, Space)   scoring.py:487, 570, 621                 hand_levels
+  blind.triggered, only_hand, hands_used           scoring.py:574, 646; blind.py:223-289    blind
+  played/held cards: set_ability (Vampire, Midas   jokers.py:1787-1788, 2297, 2312;         played, held
+    Mask), ability["perma_bonus"] (Hiker),           scoring.py:632, 712; card.py:643, 731
+    vampired, lucky_trigger
+  jokers' ability dicts (every scaling joker)      jokers.py, e.g. 1509-1923, 2383-2610     jokers
+  rng streams (Misprint, Lucky, Bloodstone, ...)   jokers.py:446-2453; card.py:641, 729     rng
+  game_state["last_hand_played"]                   scoring.py:490                           dict(view)
+
+Jokers see a value-type GameSnapshot (scoring.py:436-460), never the state dict. Dollars are a
+local. Card creation (DNA, 8 Ball, Sixth Sense), destruction (Glass) and joker removal (Ice Cream,
+Popcorn) come back in the ScoreResult and are applied by game.py, which is not run here. The copies
+are the ones commit 62577d8 made, in the same shape, so the numbers are the ones run05r and run06
+were trained on (tests/test_pure_score.py replays a golden walk bit for bit).
+
+Guard: BALATRO_SCORE_GUARD=1 in the environment, or `set_guard(True)`, pickles every object reachable
+from the view before and after each call and raises ScoreGuardError naming what changed. About
+0.3 ms per call, so it is off by default and on in the tests.
+
+What the view cannot know (classified by `mismatch_reasons`, counted by HandSummaryWrapper): the
+game decrements hands_left before scoring, the view reads it before the play (Acrobat, Dusk read
+it); The Hook discards two held cards before scoring; Misprint, Bloodstone, Space Joker and played
+Lucky cards roll the dice on the real play.
+"""
+from __future__ import annotations
+
+import copy
+import os
+import pickle
+from contextlib import contextmanager
+from typing import Any
+
+from jackdaw.engine import card as _card_module
+from jackdaw.engine.scoring import ScoreResult, score_hand
+
+_guard = os.environ.get("BALATRO_SCORE_GUARD", "") not in ("", "0")
+
+RANDOM_JOKERS = frozenset({"Misprint", "Bloodstone", "Space Joker"})   # roll the rng for this hand's total
+HANDS_LEFT_JOKERS = frozenset({"Acrobat", "Dusk"})                     # read hands_left, which the view has pre-play
+
+
+class ScoreGuardError(RuntimeError):
+    """A hypothetical scoring call changed the live game."""
+
+
+def set_guard(on: bool) -> bool:
+    """Turn the before/after fingerprint check on or off; returns the previous setting."""
+    global _guard
+    prev, _guard = _guard, bool(on)
+    return prev
+
+
+def guard_enabled() -> bool:
+    return _guard
+
+
+def scoring_view(raw: dict[str, Any]) -> dict[str, Any]:
+    """A shallow copy of the live state with the top-level fields score_hand reads, filled as
+    engine/game.py fills them before scoring. Every object inside is still the live one."""
+    gs = dict(raw)
+    cr = gs.get("current_round", {})
+    gs["hands_left"] = cr.get("hands_left", 0)
+    gs["current_round_hands_played"] = cr.get("hands_played", 0)
+    gs["discards_left"] = cr.get("discards_left", 0)
+    gs["discards_used"] = cr.get("discards_used", 0)
+    gs["money"] = gs.get("dollars", 0)
+    gs["deck_cards_remaining"] = len(gs.get("deck", []))
+    all_cards = gs.get("deck", []) + gs.get("hand", []) + gs.get("discard_pile", [])
+    gs["playing_cards_count"] = len(all_cards)
+    gs["stone_tally"] = sum(1 for c in all_cards if getattr(c, "center_key", None) == "m_stone")
+    gs["steel_tally"] = sum(1 for c in all_cards if getattr(c, "center_key", None) == "m_steel")
+    gs["enhanced_card_count"] = sum(1 for c in all_cards if getattr(c, "center_key", "") not in ("", "c_base"))
+    gs["mail_card_id"] = cr.get("mail_card", {}).get("id")
+    gs["idol_card"] = cr.get("idol_card")
+    gs["ancient_suit"] = cr.get("ancient_card", {}).get("suit")
+    gs["consumable_usage_tarot"] = gs.get("consumable_usage_total", {}).get("tarot", 0)
+    return gs
+
+
+def _fingerprint(gs: dict[str, Any]) -> dict[str, bytes]:
+    """One pickle per top-level key (so a change can be named) plus the process-wide card id
+    counter. Pickling the live objects is deterministic and ~0.15 ms for a whole state."""
+    fp = {k: pickle.dumps(v, protocol=pickle.HIGHEST_PROTOCOL) for k, v in gs.items()}
+    fp["<card sort_id counter>"] = pickle.dumps(_card_module._sort_id_counter)  # noqa: SLF001
+    return fp
+
+
+@contextmanager
+def score_guard(gs: dict[str, Any]):
+    """Raise ScoreGuardError if anything reachable from `gs` differs after the block."""
+    before = _fingerprint(gs)
+    yield
+    after = _fingerprint(gs)
+    changed = [k for k in before if after.get(k) != before[k]] + [k for k in after if k not in before]
+    if changed:
+        raise ScoreGuardError(
+            "hypothetical scoring changed the live game: " + ", ".join(sorted(map(str, changed)))
+            + " (entry 19: score_hand must only ever see copies)"
+        )
+
+
+def _score(gs: dict[str, Any], played: list, held: list) -> ScoreResult:
+    played_c, held_c, levels, blind = copy.deepcopy((played, held, gs.get("hand_levels"), gs["blind"]))
+    return score_hand(
+        played_cards=played_c, held_cards=held_c, jokers=copy.deepcopy(gs.get("jokers", [])),
+        hand_levels=levels, blind=blind, rng=copy.deepcopy(gs["rng"]),
+        probabilities_normal=gs.get("probabilities", {}).get("normal", 1), game_state=dict(gs),
+        back_key=gs.get("selected_back_key"), blind_chips=blind.chips,
+    )
+
+
+def pure_score(gs: dict[str, Any], played: list, held: list) -> ScoreResult:
+    """score_hand's result for playing `played` while holding `held`, from the view `gs`
+    (scoring_view of a live state, or a deep copy of one); the game is untouched either way."""
+    if not _guard:
+        return _score(gs, played, held)
+    with score_guard(gs):
+        return _score(gs, played, held)
+
+
+def score_total(gs: dict[str, Any], played: list, held: list) -> tuple[int, str]:
+    """(score, hand type), the pair the hand summary, menu, diagnostic and baselines use."""
+    r = pure_score(gs, played, held)
+    return int(r.total), str(r.hand_type)
+
+
+def mismatch_reasons(gs: dict[str, Any], played: list) -> list[str]:
+    """Why the engine's score for this play may legitimately differ from `pure_score`'s, read
+    from the state before the play: "random", "hands_left", "the_hook"; empty means it should match."""
+    names = {str((getattr(j, "ability", None) or {}).get("name", "")) for j in gs.get("jokers") or []}
+    reasons = []
+    if names & RANDOM_JOKERS or any(getattr(c, "center_key", "") == "m_lucky" for c in played):
+        reasons.append("random")
+    if names & HANDS_LEFT_JOKERS:
+        reasons.append("hands_left")
+    if getattr(gs.get("blind"), "name", "") == "The Hook":
+        reasons.append("the_hook")
+    return reasons

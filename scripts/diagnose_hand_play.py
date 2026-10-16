@@ -24,44 +24,26 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from balatro_wrappers import RunWrapper, make_base_env  # noqa: E402
-from jackdaw.engine.scoring import score_hand  # noqa: E402
 from jackdaw.env import ActionType  # noqa: E402
+from pure_score import mismatch_reasons, score_total, scoring_view  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "data" / "hand_play_diagnostic.csv"
 
 
 def score_combo(gs: dict, combo: tuple[int, ...]) -> int:
-    """Score playing hand[combo] from a copy of the game state, without stepping it. Each call
-    copies everything score_hand writes (hand_features.score_cards), so scores do not depend on
-    the order combos are scored in (entry 19: record_play accumulated across the loop)."""
-    from hand_features import score_cards
+    """Score playing hand[combo] from the view `gs` without stepping the game: pure_score copies
+    everything score_hand writes, so scores do not depend on the order combos are scored in
+    (entry 19: record_play accumulated across the loop)."""
     hand = gs["hand"]
     played = [hand[i] for i in combo]
     held = [c for i, c in enumerate(hand) if i not in combo]
-    return score_cards(gs, played, held)[0]
+    return score_total(gs, played, held)[0]
 
 
 def prepare_state(raw: dict) -> dict:
     """Deep-copy the engine state and fill the top-level fields score_hand reads (as game.py does)."""
-    gs = copy.deepcopy(raw)
-    cr = gs.get("current_round", {})
-    gs["hands_left"] = cr.get("hands_left", 0)
-    gs["current_round_hands_played"] = cr.get("hands_played", 0)
-    gs["discards_left"] = cr.get("discards_left", 0)
-    gs["discards_used"] = cr.get("discards_used", 0)
-    gs["money"] = gs.get("dollars", 0)
-    gs["deck_cards_remaining"] = len(gs.get("deck", []))
-    all_cards = gs.get("deck", []) + gs.get("hand", []) + gs.get("discard_pile", [])
-    gs["playing_cards_count"] = len(all_cards)
-    gs["stone_tally"] = sum(1 for c in all_cards if getattr(c, "center_key", None) == "m_stone")
-    gs["steel_tally"] = sum(1 for c in all_cards if getattr(c, "center_key", None) == "m_steel")
-    gs["enhanced_card_count"] = sum(1 for c in all_cards if getattr(c, "center_key", "") not in ("", "c_base"))
-    gs["mail_card_id"] = cr.get("mail_card", {}).get("id")
-    gs["idol_card"] = cr.get("idol_card")
-    gs["ancient_suit"] = cr.get("ancient_card", {}).get("suit")
-    gs["consumable_usage_tarot"] = gs.get("consumable_usage_total", {}).get("tarot", 0)
-    return gs
+    return scoring_view(copy.deepcopy(raw))
 
 
 def main() -> None:
@@ -136,6 +118,7 @@ def main() -> None:
                     "n_all": len(every), "need": need, "played_size": len(fa.card_target),
                     "played_score_pred": played_pred, "best_offered": best_offer, "best_all": best_all,
                     "clearing_offered": int(clearing_offered),
+                    "mismatch_reasons": ",".join(mismatch_reasons(gs, [gs["hand"][i] for i in fa.card_target])),
                 }
             obs, _, term, trunc, info = env.step(a)
             if row is not None:
@@ -159,6 +142,9 @@ def main() -> None:
     is_max_all = sum(r["played_score_actual"] >= r["best_all"] for r in rows)
     frac_of_best = np.mean([r["played_score_actual"] / r["best_offered"] for r in rows if r["best_offered"] > 0])
     pred_match = sum(r["played_score_actual"] == r["played_score_pred"] for r in rows)
+    mism = [r for r in rows if r["played_score_actual"] != r["played_score_pred"]]
+    mism_random = sum("random" in r["mismatch_reasons"] for r in mism)
+    mism_view = sum(bool(r["mismatch_reasons"]) and "random" not in r["mismatch_reasons"] for r in mism)
     dropout_cost = sum(r["best_all"] > r["best_offered"] for r in rows)
     clear_av = [r for r in rows if r["clearing_offered"]]
     clear_taken = sum(r["played_clears"] for r in clear_av)
@@ -178,7 +164,8 @@ def main() -> None:
     print(f"  discards: {nd} in {blinds} blinds = {nd/max(blinds,1):.2f} per blind; cards per discard (1..5): {d_sizes.tolist()}")
     print(f"  discarded while a clearing hand was already held: {d_when_clear}/{max(nd,1)} = {100*d_when_clear/max(nd,1):.0f}%")
     print(f"  played (instead of discarding) with no clearing hand, discards left, hands to spare: {len(no_clear_plays)}/{n} plays")
-    print(f"  scorer sanity (predicted == actual score):    {pred_match}/{n}")
+    print(f"  scorer sanity (predicted == actual score):    {pred_match}/{n}; mismatches random {mism_random}, "
+          f"view (hands_left/The Hook) {mism_view}, unexplained {len(mism) - mism_random - mism_view}")
     print(f"wrote {out}")
 
 
