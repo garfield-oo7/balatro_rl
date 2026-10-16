@@ -1,0 +1,19 @@
+# jackdaw ca0c061 (upstream 2026-10-16 06:44 UTC, 'Fix issues #19-#24') vs e66de78, installed in a separate scratch venv
+
+## our test suite on ca0c061: 33 pass; both golden fixtures fail at the trajectory check (the random walk takes different actions: the action table changed)
+
+## run06 / run05r on the panel, per panel seed vs e66de78 (data/nopeek blinds_copy)
+run05r_s1: e66de78 4.94 -> ca0c061 4.87; per panel seed -0.08 ± 0.11; changed on 32 of 300 seeds
+run05r_s2: e66de78 5.60 -> ca0c061 5.54; per panel seed -0.06 ± 0.13; changed on 17 of 300 seeds
+run05r_s3: e66de78 4.91 -> ca0c061 4.87; per panel seed -0.04 ± 0.12; changed on 32 of 300 seeds
+run06_s1: e66de78 8.32 -> ca0c061 8.19; per panel seed -0.13 ± 0.11; changed on 53 of 300 seeds
+run06_s2: e66de78 7.67 -> ca0c061 7.64; per panel seed -0.03 ± 0.14; changed on 33 of 300 seeds
+run06_s3: e66de78 7.53 -> ca0c061 7.52; per panel seed -0.01 ± 0.14; changed on 51 of 300 seeds
+
+## honest bounds field check on ca0c061
+runs/run06_s1/final.zip: 6360 plays over 300 panel seeds; 4496 of structural combos checked, 1864 not structural
+  inside: 4495 (99.98%)
+  outside: hidden: 1 (0.02%)
+  plays whose bounds differ (low < high): 546
+
+## jackdaw's own face-down leak (swap test with hide_in_base_obs disabled) on ca0c061: still present (global, hand_card: rank and suit)
