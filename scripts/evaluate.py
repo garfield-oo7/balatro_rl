@@ -35,6 +35,7 @@ def run_panel(policy, n_seeds: int, seed_offset: int, label: str, mask_idle: boo
               scored_menu: bool = False) -> dict:
     env = make_env(mask_idle=mask_idle, full_combos=full_combos, hand_features=hand_features, scored_menu=scored_menu)
     antes, rounds, wins, lengths, dead_ends = [], [], [], [], 0
+    score_check: dict[str, int] = {}                 # HandSummaryWrapper's predicted-vs-engine score counts (entry 19)
     t0 = time.perf_counter()
     for k in range(n_seeds):
         obs, info = env.reset(seed=seed_offset + k)
@@ -46,6 +47,9 @@ def run_panel(policy, n_seeds: int, seed_offset: int, label: str, mask_idle: boo
             steps += 1
             done = term or trunc
         dead_ends += int("run/dead_end" in info)
+        for key, v in info.items():
+            if key.startswith("score/") and isinstance(v, int):
+                score_check[key[6:]] = score_check.get(key[6:], 0) + v
         antes.append(int(info.get("run/ante", 1)))
         rounds.append(int(info.get("run/blinds_beaten", 0)))
         wins.append(int(bool(info.get("run/won", False))))
@@ -64,6 +68,7 @@ def run_panel(policy, n_seeds: int, seed_offset: int, label: str, mask_idle: boo
         "mean_len": float(np.mean(lengths)), "seconds": dt, "dead_ends": dead_ends,
         "ante_hist": {int(a): int(c) for a, c in zip(*np.unique(antes, return_counts=True))},
         "rounds_hist": {int(r): int(c) for r, c in zip(*np.unique(rounds, return_counts=True))},
+        "score_check": score_check,
     }
     return res
 
@@ -73,6 +78,10 @@ def print_result(r: dict) -> None:
           f" | rounds beaten {r['mean_rounds']:.2f} ± {r['rounds_ci']:.2f} (max {r['max_rounds']})"
           f" | win {100*r['win_rate']:.1f}% ± {100*r['win_ci']:.1f} | len {r['mean_len']:.0f} | dead ends {r['dead_ends']} | {r['seconds']:.0f}s")
     print(f"{'':>14s}   blinds-beaten histogram: {r['rounds_hist']}")
+    sc = r.get("score_check") or {}
+    if sc.get("checks"):
+        print(f"{'':>14s}   score check (summary vs engine on played combos): {sc['matches']}/{sc['checks']} match; "
+              f"mismatches random {sc.get('mismatch_random', 0)}, view {sc.get('mismatch_view', 0)}, unexplained {sc.get('mismatch_unexplained', 0)}")
 
 
 def main() -> None:
