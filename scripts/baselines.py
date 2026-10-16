@@ -25,7 +25,6 @@ data/baseline_<policy>.json with per-seed results.
 from __future__ import annotations
 
 import argparse
-import copy
 import json
 import math
 import sys
@@ -41,8 +40,8 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from balatro_wrappers import IDLE_ACTION_TYPES, RunWrapper, make_base_env  # noqa: E402
 from diagnose_hand_play import prepare_state  # noqa: E402
-from jackdaw.engine.scoring import score_hand  # noqa: E402
 from jackdaw.env import ActionType  # noqa: E402
+from pure_score import Scorer  # noqa: E402  (copies of everything score_hand writes, entry 19)
 
 ROOT = Path(__file__).resolve().parent.parent
 MAX_DISCARD = 5
@@ -50,12 +49,6 @@ PHASE_PREFERENCE = [ActionType.CashOut, ActionType.SelectBlind, ActionType.NextR
 
 
 # --- scoring ---------------------------------------------------------------
-def score_cards(gs: dict, played: list, held: list) -> int:
-    """Score from a copy of everything score_hand writes (hand_features.score_cards, entry 19)."""
-    from hand_features import score_cards as _isolated
-    return _isolated(gs, played, held)[0]
-
-
 def all_combos(n: int) -> list[tuple[int, ...]]:
     return [c for k in range(1, min(5, n) + 1) for c in combinations(range(n), k)]
 
@@ -65,10 +58,9 @@ from hand_features import PLAYING_PHASE, rank_id, structural_combos  # noqa: E40
 
 def best_play(gs: dict, hand: list, combos: list[tuple[int, ...]]) -> tuple[tuple[int, ...], int]:
     best, best_s = combos[0], -1
+    scorer = Scorer(gs, hand)
     for c in combos:
-        played = [hand[i] for i in c]
-        held = [hand[i] for i in range(len(hand)) if i not in c]
-        s = score_cards(gs, played, held)
+        s = scorer.total(c)
         if s > best_s:
             best, best_s = c, s
     return best, best_s
