@@ -27,7 +27,10 @@ from jackdaw.engine.scoring import ScoreResult  # noqa: E402
 from jackdaw.env import ActionType  # noqa: E402
 from pure_score import ScoreGuardError, score_guard, scoring_view, set_guard  # noqa: E402
 
-GOLDEN = ROOT / "tests" / "fixtures" / "obs_golden_8c3d3c4.npz"
+sys.path.insert(0, str(ROOT / "tests"))
+from golden import golden_path, require  # noqa: E402
+
+GOLDEN = golden_path("legacy")     # e66de78/: recorded with commit 8c3d3c4's scorer; ca0c061/: recorded 2026-10-16 after the upgrade
 
 # Jokers that write during scoring (Midas Mask, Vampire, Space, Supernova, Hiker, Square, Ice
 # Cream, Popcorn, Obelisk, Card Sharp), draw from the rng (Misprint, Bloodstone, 8 Ball, Business
@@ -84,9 +87,11 @@ def collect_obs(seeds: int = 120, steps: int = 200) -> dict[str, np.ndarray]:
     return {"seed": np.array(seed_l), "step": np.array(step_l), "hand_summary": np.stack(hs), "menu": np.stack(menu)}
 
 
-def test_observations_are_bit_identical_to_the_fixed_scorer_of_62577d8():
-    """The fixture was recorded with commit 8c3d3c4's hand_features.score_cards (deepcopy per call)."""
-    gold = np.load(GOLDEN)
+def test_legacy_observations_are_bit_identical_to_the_fixture():
+    """The legacy observation (run05r, run06) frozen per jackdaw version. e66de78's fixture was
+    recorded with commit 8c3d3c4's hand_features.score_cards (deepcopy per call), so passing there
+    also proves pure_score gives the numbers run05r and run06 were trained on."""
+    gold = np.load(require(GOLDEN))
     now = collect_obs(int(gold["seeds"]), int(gold["steps"]))
     assert now["seed"].tolist() == gold["seed"].tolist() and now["step"].tolist() == gold["step"].tolist()
     n_scored = int((gold["menu"].sum(axis=1) > 0).sum())
@@ -281,7 +286,7 @@ def test_score_check_lands_in_info_and_not_in_the_observation():
     assert env.score_check["checks"] == 1
 
 
-if __name__ == "__main__":                                 # regenerate the fixture: only from the reference commit
+if __name__ == "__main__":                                 # record the fixture for the installed jackdaw (tests/golden.py)
     seeds, steps = 120, 200
     out = collect_obs(seeds, steps)
     GOLDEN.parent.mkdir(exist_ok=True)
@@ -329,3 +334,26 @@ def test_independent_mode_is_reproducible_and_counts_score_rolls():
     assert pure_score.roll_counts["misprint"] > 0
     assert first == _misprint_predictions("independent", range(100000, 100005))
     assert pure_score.rng_mode() == "copy"
+
+
+def test_observatory_held_planet_is_in_the_prediction():
+    """jackdaw ca0c061 scores held consumables after the jokers: with Observatory, a held Planet
+    for the played hand type gives X1.5. The view must pass them to score_hand like game.py does."""
+    from jackdaw.engine.card_factory import create_consumable
+    from hand_features import score_structural
+    env = HandSummaryWrapper(RunWrapper(make_base_env(seed_prefix="OBS")), scored_menu=True)
+    env.reset(seed=100003)
+    _to_hand(env)
+    raw = env.raw_state
+    _, scored = score_structural(raw, env._phase())  # noqa: SLF001
+    combo, before, htype = max(scored, key=lambda t: t[1])
+    planet = {"High Card": "c_pluto", "Pair": "c_mercury", "Two Pair": "c_uranus", "Three of a Kind": "c_venus",
+              "Straight": "c_saturn", "Flush": "c_jupiter", "Full House": "c_earth", "Four of a Kind": "c_mars"}[htype]
+    raw.setdefault("used_vouchers", {})["v_observatory"] = True
+    raw["consumables"] = [create_consumable(planet)]
+    _, scored = score_structural(raw, env._phase())  # noqa: SLF001
+    predicted = dict((c, s) for c, s, _ in scored)[combo]
+    assert predicted > before
+    a = next(i for i, fa in enumerate(_table(env)) if fa.action_type == ActionType.PlayHand and tuple(fa.card_target) == combo)
+    env.step(a)
+    assert int(raw["last_score_result"].total) == predicted

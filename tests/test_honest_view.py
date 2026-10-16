@@ -137,7 +137,10 @@ def test_the_tooth_takes_its_money_before_bootstraps_reads_it():
 
 
 # --- golden fixture: freezes the observation run07 trains on ----------------------------------
-HONEST_GOLDEN = ROOT / "tests" / "fixtures" / "obs_golden_honest_run07.npz"
+sys.path.insert(0, str(ROOT / "tests"))
+from golden import golden_path, require  # noqa: E402
+
+HONEST_GOLDEN = golden_path("honest")
 HONEST_KEYS = ("hand_summary", "menu", "menu_high", "menu_hidden", "global", "hand_card")
 
 
@@ -162,8 +165,8 @@ def collect_honest_obs(seeds: int = 120, steps: int = 200) -> dict[str, np.ndarr
     return {k: np.array(v) if k in ("seed", "step") else np.stack(v) for k, v in rows.items()}
 
 
-def test_honest_observations_are_bit_identical_to_the_run07_fixture():
-    gold = np.load(HONEST_GOLDEN)
+def test_honest_observations_are_bit_identical_to_the_fixture():
+    gold = np.load(require(HONEST_GOLDEN))
     now = collect_honest_obs(int(gold["seeds"]), int(gold["steps"]))
     assert now["seed"].tolist() == gold["seed"].tolist() and now["step"].tolist() == gold["step"].tolist()
     assert int((gold["menu_high"] > gold["menu"]).any(axis=1).sum()) >= 50          # bounds that differ are in it

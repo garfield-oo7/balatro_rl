@@ -15,6 +15,7 @@ score_hand copies of everything it can write and nothing else. The writes (jackd
   jokers' ability dicts (every scaling joker)      jokers.py, e.g. 1509-1923, 2383-2610     jokers
   rng streams (Misprint, Lucky, Bloodstone, ...)   jokers.py:446-2453; card.py:641, 729     rng
   game_state["last_hand_played"]                   scoring.py:490                           dict(view)
+  held consumables (read in Phase 9: Observatory)  scoring.py score_hand, jackdaw ca0c061   consumables
 
 Jokers see a value-type GameSnapshot (scoring.py:436-460), never the state dict. Dollars are a
 local. Card creation (DNA, 8 Ball, Sixth Sense), destruction (Glass) and joker removal (Ice Cream,
@@ -181,7 +182,8 @@ def _freeze(gs: dict[str, Any], cards: list) -> bytes:
     """Serialise the objects score_hand writes to. A pickle round trip gives the same fresh objects
     as deepcopy (same values, shared references kept) at about a third of the cost."""
     rng = gs["rng"] if _rng_mode == "copy" else PseudoRandom(f"NOPEEK{next(_nopeek_seeds)}")
-    return pickle.dumps((cards, gs.get("hand_levels"), gs["blind"], gs.get("jokers", []), rng), protocol=pickle.HIGHEST_PROTOCOL)
+    return pickle.dumps((cards, gs.get("hand_levels"), gs["blind"], gs.get("jokers", []), rng, gs.get("consumables", [])),
+                        protocol=pickle.HIGHEST_PROTOCOL)
 
 
 def _score_frozen(gs: dict[str, Any], blob: bytes, combo: tuple[int, ...] | None, rng_override=None,
@@ -189,7 +191,7 @@ def _score_frozen(gs: dict[str, Any], blob: bytes, combo: tuple[int, ...] | None
     """Thaw a fresh copy and score it; `combo` indexes the frozen cards (None: all are played).
     `rng_override` replaces the thawed rng (the bound stand-ins); `state_patch` overrides
     game_state fields for this play only (The Tooth's money)."""
-    cards, levels, blind, jokers, rng = pickle.loads(blob)
+    cards, levels, blind, jokers, rng, consumables = pickle.loads(blob)
     if rng_override is not None:
         rng = rng_override
     elif type(rng) is PseudoRandom:
@@ -202,7 +204,7 @@ def _score_frozen(gs: dict[str, Any], blob: bytes, combo: tuple[int, ...] | None
     return score_hand(
         played_cards=played, held_cards=held, jokers=jokers, hand_levels=levels, blind=blind, rng=rng,
         probabilities_normal=gs.get("probabilities", {}).get("normal", 1), game_state={**gs, **(state_patch or {})},
-        back_key=gs.get("selected_back_key"), blind_chips=blind.chips,
+        back_key=gs.get("selected_back_key"), blind_chips=blind.chips, consumables=consumables,
     )
 
 
