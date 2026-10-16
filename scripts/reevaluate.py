@@ -44,6 +44,9 @@ ROWS: list[tuple[str, str | None, str, dict]] = [
     *[(f"run05r_s{k}@2M", f"runs/run05r_s{k}/ckpt/ppo_2000000_steps.zip", "greedy", {"hand_features": True}) for k in (1, 2, 3)],
     *[(f"run06_s{k}", f"runs/run06_s{k}/final.zip", "greedy", {"scored_menu": True}) for k in (1, 2, 3)],
     *[(f"run06_s{k}@2M", f"runs/run06_s{k}/ckpt/ppo_2000000_steps.zip", "greedy", {"scored_menu": True}) for k in (1, 2, 3)],
+    # trained on ca0c061 (entry 22)
+    *[(f"run07_s{k}", f"runs/run07_s{k}/final.zip", "greedy", {"honest_menu": True}) for k in (1, 2, 3)],
+    *[(f"run07_s{k}@2M", f"runs/run07_s{k}/ckpt/ppo_2000000_steps.zip", "greedy", {"honest_menu": True}) for k in (1, 2, 3)],
 ]
 
 
@@ -65,7 +68,8 @@ def evaluate_row(row, n_seeds: int, seed_offset: int) -> tuple[str, str, dict]:
 
         def policy(obs, mask):
             return int(model.predict(obs, action_masks=mask, deterministic=mode != "sampled")[0])
-    res = run_panel(policy, n_seeds, seed_offset, agent, mask_idle, full, flags.get("hand_features", False), flags.get("scored_menu", False))
+    res = run_panel(policy, n_seeds, seed_offset, agent, mask_idle, full, flags.get("hand_features", False), flags.get("scored_menu", False),
+                    flags.get("honest_menu", False))
     return agent, mode, res
 
 
@@ -74,15 +78,19 @@ def main() -> None:
     p.add_argument("--workers", type=int, default=8)
     p.add_argument("--seeds", type=int, default=300)
     p.add_argument("--seed-offset", type=int, default=100_000)
+    p.add_argument("--agents", nargs="*", default=None, help="only these rows (agent names, e.g. run07_s1 run07_s1@2M); "
+                   "their rows replace or join the existing files")
+    p.add_argument("--note", default="", help="note text for --agents rows (default: the re-evaluation note)")
     args = p.parse_args()
     commit = jackdaw_commit()
     out = ROOT / "data" / f"jackdaw_{commit}"
     out.mkdir(parents=True, exist_ok=True)
     old = {(r["agent"], r["mode"]): r for r in csv.DictReader(open(ROOT / "data" / "eval_summary.csv"))}
+    rows = [r for r in ROWS if args.agents is None or r[0] in args.agents]
     with ProcessPoolExecutor(args.workers) as pool:
-        results = list(pool.map(evaluate_row, ROWS, [args.seeds] * len(ROWS), [args.seed_offset] * len(ROWS)))
+        results = list(pool.map(evaluate_row, rows, [args.seeds] * len(rows), [args.seed_offset] * len(rows)))
     summary, hist, per_seed = [], [], []
-    for (agent, mode, r), row in zip(results, ROWS):
+    for (agent, mode, r), row in zip(results, rows):
         prev = old.get((agent, mode))
         sc = r["score_check"]
         check = f"; score check {sc['matches']}/{sc['checks']} (random {sc.get('mismatch_random', 0)}, view {sc.get('mismatch_view', 0)}, unexplained {sc.get('mismatch_unexplained', 0)})" if sc.get("checks") else ""
@@ -90,16 +98,22 @@ def main() -> None:
             "agent": agent, "mode": mode, "n_seeds": r["n"], "mean_blinds": round(r["mean_rounds"], 2), "blinds_ci95": round(r["rounds_ci"], 2),
             "mean_ante": round(r["mean_ante"], 2), "ante_ci95": round(r["ante_ci"], 2), "max_blinds": r["max_rounds"], "max_ante": r["max_ante"],
             "win_rate": round(r["win_rate"], 4), "mean_steps": round(r["mean_len"]),
-            "note": f"re-evaluated on jackdaw {commit}, {row[1] or 'random policy'}; e66de78 row: {prev['mean_blinds'] if prev else 'none'} blinds{check}",
+            "note": (f"{args.note}, {row[1]}{check}" if args.note else
+                     f"re-evaluated on jackdaw {commit}, {row[1] or 'random policy'}; e66de78 row: {prev['mean_blinds'] if prev else 'none'} blinds{check}"),
         })
         name = agent if mode == "n/a" else f"{agent} {mode}"        # eval_histogram.csv's naming
         hist += [{"agent": name, "blinds_beaten": b, "seeds": c} for b, c in sorted(r["rounds_hist"].items())]
         per_seed += [{"agent": agent, "mode": mode, "seed": args.seed_offset + i, "blinds": b} for i, b in enumerate(r["blinds"])]
-    for name, rows in (("eval_summary.csv", summary), ("eval_histogram.csv", hist), ("per_seed.csv", per_seed)):
+    names = {s["agent"] for s in summary}
+    for name, new in (("eval_summary.csv", summary), ("eval_histogram.csv", hist), ("per_seed.csv", per_seed)):
+        keep = []
+        if args.agents is not None and (out / name).exists():      # merge: replace these agents' rows, keep the rest
+            key = (lambda r: r["agent"].rsplit(" ", 1)[0] if name == "eval_histogram.csv" and r["agent"] != "random" else r["agent"])
+            keep = [r for r in csv.DictReader(open(out / name)) if key(r) not in names]
         with open(out / name, "w", newline="") as f:
-            w = csv.DictWriter(f, fieldnames=list(rows[0]))
+            w = csv.DictWriter(f, fieldnames=list(new[0]))
             w.writeheader()
-            w.writerows(rows)
+            w.writerows(keep + new)
     print(f"{'agent':>18s} {'mode':>8s} {'e66de78':>8s} {commit:>8s}")
     for s in summary:
         prev = old.get((s["agent"], s["mode"]))

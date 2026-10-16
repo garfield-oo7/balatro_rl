@@ -1,0 +1,13 @@
+run07 vs run06, jackdaw ca0c061, 300 panel seeds, greedy; paired per panel seed, 95% CI
+    run07_s1 - run06_s1     -0.32 ± 0.46; better on 119, worse on 127, tied 54; Ante 1 cleared 91% -> 92%, Ante 2 75% -> 69%; best run 20 -> 19
+    run07_s2 - run06_s2     -0.01 ± 0.48; better on 121, worse on 124, tied 55; Ante 1 cleared 92% -> 92%, Ante 2 68% -> 66%; best run 22 -> 20
+    run07_s3 - run06_s3     +0.25 ± 0.46; better on 135, worse on 109, tied 56; Ante 1 cleared 90% -> 89%, Ante 2 67% -> 67%; best run 17 -> 20
+ run07_s1@2M - run06_s1@2M  -0.21 ± 0.46; better on 117, worse on 128, tied 55; Ante 1 cleared 83% -> 84%, Ante 2 61% -> 54%; best run 16 -> 16
+ run07_s2@2M - run06_s2@2M  +1.18 ± 0.45; better on 161, worse on 77, tied 62; Ante 1 cleared 80% -> 89%, Ante 2 53% -> 65%; best run 17 -> 23
+ run07_s3@2M - run06_s3@2M  +0.61 ± 0.46; better on 130, worse on 104, tied 66; Ante 1 cleared 75% -> 85%, Ante 2 52% -> 57%; best run 17 -> 16
+across seeds: run06 7.78 ± 0.36, run07 7.76 ± 0.12 (mean ± sd)
+mean of the three gaps -0.03; NO MEASURED COST rule: MET; IMPROVEMENT rule: NOT MET
+run07_s1 score check: 5564/5576 (random 0, view 12, unexplained 0)
+run07_s2 score check: 5303/5311 (random 0, view 8, unexplained 0)
+run07_s3 score check: 4936/4942 (random 0, view 6, unexplained 0)
+Ante 8 boss reached (>= 23 blinds): {'run06_s1': 0, 'run06_s2': 0, 'run06_s3': 0, 'run07_s1': 0, 'run07_s2': 0, 'run07_s3': 0}

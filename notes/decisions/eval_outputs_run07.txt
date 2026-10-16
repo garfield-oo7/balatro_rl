@@ -1,0 +1,8 @@
+             agent     mode  e66de78  ca0c061
+          run07_s1   greedy        -     7.87
+          run07_s2   greedy        -     7.63
+          run07_s3   greedy        -     7.77
+       run07_s1@2M   greedy        -     6.61
+       run07_s2@2M   greedy        -     7.41
+       run07_s3@2M   greedy        -     6.73
+wrote /Users/garfield007/personal_projects/balatro_rl/data/jackdaw_ca0c061

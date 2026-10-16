@@ -1,0 +1,4 @@
+runs/run07_s3/final.zip: 300 runs; ended at a face-down boss 40 of 102 times reached (39%); at any other boss 152 of 718 (21%)
+  most common endings: [('Big Blind', 63), ('Small Blind', 45), ('The Manacle', 20), ('The Mouth', 19), ('The Wheel', 16), ('The Wall', 14)]
+  actions while a pack is open: {'PickPackCard': 361, 'UseConsumable': 16, 'SkipPack': 10, 'SellConsumable': 1}
+  actions in the shop: {'NextRound': 2331, 'BuyCard': 1771, 'OpenBooster': 365, 'Reroll': 306, 'UseConsumable': 220, 'SellJoker': 121, 'SellConsumable': 59, 'RedeemVoucher': 24}
