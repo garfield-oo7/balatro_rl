@@ -1,0 +1,12 @@
+run03: 671 PlayHand decisions over 50 seeds
+  played the max-scoring combo on offer:        209/671 = 31%
+  played the max-scoring combo of all 218:      206/671 = 31%
+  played score as a fraction of best on offer:  0.66 (mean)
+  a blind-clearing combo was on offer:          293/671; agent cleared in 179 of those = 61%
+  table dropout hid a better combo than offered:18/671 = 3% of decisions
+  cards played per hand (1..5):                 [1, 0, 0, 15, 655]
+  discards: 483 in 230 blinds = 2.10 per blind; cards per discard (1..5): [0, 0, 4, 184, 295]
+  discarded while a clearing hand was already held: 118/483 = 24%
+  played (instead of discarding) with no clearing hand, discards left, hands to spare: 249/671 plays
+  scorer sanity (predicted == actual score):    665/671
+wrote data/hand_play_fixed/run03_5M.csv

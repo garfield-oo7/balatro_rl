@@ -1,0 +1,12 @@
+random: 200 PlayHand decisions over 50 seeds
+  played the max-scoring combo on offer:        15/200 = 8%
+  played the max-scoring combo of all 218:      15/200 = 8%
+  played score as a fraction of best on offer:  0.32 (mean)
+  a blind-clearing combo was on offer:          13/200; agent cleared in 0 of those = 0%
+  table dropout hid a better combo than offered:2/200 = 1% of decisions
+  cards played per hand (1..5):                 [8, 30, 48, 56, 58]
+  discards: 157 in 50 blinds = 3.14 per blind; cards per discard (1..5): [9, 21, 35, 47, 45]
+  discarded while a clearing hand was already held: 12/157 = 8%
+  played (instead of discarding) with no clearing hand, discards left, hands to spare: 111/200 plays
+  scorer sanity (predicted == actual score):    200/200
+wrote data/hand_play_fixed/random.csv

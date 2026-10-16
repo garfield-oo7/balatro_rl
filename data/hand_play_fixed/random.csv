@@ -1,0 +1,201 @@
+agent,seed,step,ante,blind,hands_left,discards_left,hand_size,n_offered,n_all,need,played_size,played_score_pred,best_offered,best_all,clearing_offered,played_score_actual,hand_type,played_clears
+random,100000,4,1,The Window,4,3,8,218,218,600,4,15,76,76,0,15,High Card,0
+random,100000,5,1,The Window,3,3,8,218,218,585,4,40,80,80,0,40,Pair,0
+random,100000,6,1,The Window,2,3,8,218,218,545,2,5,280,280,0,5,High Card,0
+random,100000,7,1,The Window,1,3,8,218,218,540,2,5,92,92,0,5,High Card,0
+random,100001,1,1,Small Blind,4,4,8,218,218,300,3,15,120,120,0,15,High Card,0
+random,100001,6,1,Small Blind,3,0,8,218,218,285,4,15,108,108,0,15,High Card,0
+random,100001,7,1,Small Blind,2,0,8,218,218,270,5,126,126,126,0,126,Three of a Kind,0
+random,100001,8,1,Small Blind,1,0,8,218,218,144,4,60,368,368,1,60,Pair,0
+random,100002,5,1,The Pillar,4,2,8,218,218,600,4,15,72,72,0,15,High Card,0
+random,100002,8,1,The Pillar,3,0,8,218,218,585,1,16,48,48,0,16,High Card,0
+random,100002,9,1,The Pillar,2,0,8,218,218,569,3,12,48,48,0,12,High Card,0
+random,100002,10,1,The Pillar,1,0,8,218,218,557,5,60,88,88,0,60,Pair,0
+random,100003,5,1,Big Blind,4,1,8,218,218,450,3,15,64,64,0,15,High Card,0
+random,100003,6,1,Big Blind,3,1,8,218,218,435,3,64,64,64,0,64,Pair,0
+random,100003,8,1,Big Blind,2,0,8,218,218,371,1,15,320,320,0,15,High Card,0
+random,100003,9,1,Big Blind,1,0,8,218,218,356,4,16,64,64,0,16,High Card,0
+random,100004,1,1,Small Blind,4,4,8,218,218,300,4,15,171,171,0,15,High Card,0
+random,100004,2,1,Small Blind,3,4,8,218,218,285,5,15,92,92,0,15,High Card,0
+random,100004,3,1,Small Blind,2,4,8,218,218,270,5,16,64,64,0,16,High Card,0
+random,100004,4,1,Small Blind,1,4,8,218,218,254,5,36,88,88,0,36,Pair,0
+random,100005,1,1,Small Blind,4,4,8,218,218,300,1,15,288,288,0,15,High Card,0
+random,100005,2,1,Small Blind,3,4,8,218,218,285,3,15,28,28,0,15,High Card,0
+random,100005,3,1,Small Blind,2,4,8,218,218,270,1,14,88,88,0,14,High Card,0
+random,100005,7,1,Small Blind,1,1,8,218,218,256,4,15,100,100,0,15,High Card,0
+random,100006,3,1,The Manacle,4,4,10,218,637,600,5,60,116,304,0,60,Pair,0
+random,100006,4,1,The Manacle,3,4,10,218,637,540,5,56,171,356,0,56,Pair,0
+random,100006,8,1,The Manacle,2,1,10,218,637,484,5,16,60,60,0,16,High Card,0
+random,100006,10,1,The Manacle,1,0,10,218,637,468,5,44,112,112,0,44,Pair,0
+random,100007,5,1,The Club,4,2,8,218,218,600,5,15,26,26,0,15,High Card,0
+random,100007,7,1,The Club,3,1,8,218,218,585,3,38,78,78,0,38,Pair,0
+random,100007,9,1,The Club,2,0,8,218,218,547,4,40,40,40,0,40,Pair,0
+random,100007,10,1,The Club,1,0,8,218,218,507,5,60,88,88,0,60,Pair,0
+random,100008,2,1,Big Blind,4,4,8,218,218,450,4,15,108,108,0,15,High Card,0
+random,100008,3,1,Big Blind,3,4,8,218,218,435,5,153,153,153,0,153,Three of a Kind,0
+random,100008,4,1,Big Blind,2,4,8,218,218,282,5,15,16,16,0,15,High Card,0
+random,100008,7,1,Big Blind,1,2,8,218,218,267,2,9,96,96,0,9,High Card,0
+random,100009,6,1,Big Blind,4,4,8,218,218,450,4,16,108,108,0,16,High Card,0
+random,100009,10,1,Big Blind,3,1,8,218,218,434,4,48,260,260,0,48,Pair,0
+random,100009,12,1,Big Blind,2,0,8,218,218,386,3,13,268,268,0,13,High Card,0
+random,100009,13,1,Big Blind,1,0,8,218,218,373,3,15,60,60,0,15,High Card,0
+random,100010,2,1,Big Blind,4,4,8,218,218,450,4,16,52,52,0,16,High Card,0
+random,100010,5,1,Big Blind,3,2,8,218,218,434,2,60,100,100,0,60,Pair,0
+random,100010,6,1,Big Blind,2,2,8,218,218,374,3,60,100,100,0,60,Pair,0
+random,100010,7,1,Big Blind,1,2,8,218,218,314,5,15,84,84,0,15,High Card,0
+random,100011,3,1,Big Blind,4,3,8,218,218,450,4,36,96,96,0,36,Pair,0
+random,100011,4,1,Big Blind,3,3,8,218,218,414,4,16,60,60,0,16,High Card,0
+random,100011,7,1,Big Blind,2,1,8,218,218,398,2,11,16,16,0,11,High Card,0
+random,100011,8,1,Big Blind,1,1,8,218,218,387,2,15,60,60,0,15,High Card,0
+random,100012,3,1,Big Blind,4,3,8,218,218,450,3,15,60,60,0,15,High Card,0
+random,100012,5,1,Big Blind,3,2,8,218,218,435,5,15,52,52,0,15,High Card,0
+random,100012,8,1,Big Blind,2,0,8,218,218,420,4,15,16,16,0,15,High Card,0
+random,100012,9,1,Big Blind,1,0,8,218,218,405,3,16,124,124,0,16,High Card,0
+random,100013,3,1,Big Blind,4,3,8,218,218,450,5,32,117,117,0,32,Pair,0
+random,100013,5,1,Big Blind,3,2,8,218,218,418,3,15,304,304,0,15,High Card,0
+random,100013,7,1,Big Blind,2,1,8,218,218,403,3,16,16,16,0,16,High Card,0
+random,100013,9,1,Big Blind,1,0,8,218,218,387,4,15,60,60,0,15,High Card,0
+random,100014,5,1,Big Blind,4,1,8,218,218,450,3,12,268,268,0,12,High Card,0
+random,100014,7,1,Big Blind,3,0,8,218,218,438,5,60,108,108,0,60,Pair,0
+random,100014,8,1,Big Blind,2,0,8,218,218,378,2,15,120,120,0,15,High Card,0
+random,100014,9,1,Big Blind,1,0,8,218,218,363,3,14,32,32,0,14,High Card,0
+random,100015,6,1,Big Blind,4,0,8,218,218,450,3,44,272,272,0,44,Pair,0
+random,100015,7,1,Big Blind,3,0,8,218,218,406,4,60,260,260,0,60,Pair,0
+random,100015,8,1,Big Blind,2,0,8,218,218,346,4,15,240,240,0,15,High Card,0
+random,100015,9,1,Big Blind,1,0,8,218,218,331,5,13,220,220,0,13,High Card,0
+random,100016,1,1,Small Blind,4,4,8,218,218,300,5,15,120,120,0,15,High Card,0
+random,100016,2,1,Small Blind,3,4,8,218,218,285,2,60,120,120,0,60,Pair,0
+random,100016,3,1,Small Blind,2,4,8,218,218,225,5,36,96,96,0,36,Pair,0
+random,100016,6,1,Small Blind,1,2,8,218,218,189,4,15,16,16,0,15,High Card,0
+random,100017,4,1,The Club,4,3,8,218,218,600,1,9,324,324,0,9,High Card,0
+random,100017,5,1,The Club,3,3,8,218,218,591,5,15,324,324,0,15,High Card,0
+random,100017,8,1,The Club,2,1,8,218,218,576,5,15,316,316,0,15,High Card,0
+random,100017,9,1,The Club,1,1,8,218,218,561,5,52,112,112,0,52,Pair,0
+random,100018,2,1,Small Blind,4,3,8,218,218,300,4,15,52,52,0,15,High Card,0
+random,100018,4,1,Small Blind,3,2,8,218,218,285,2,32,32,32,0,32,Pair,0
+random,100018,5,1,Small Blind,2,2,8,218,218,253,5,60,108,108,0,60,Pair,0
+random,100018,6,1,Small Blind,1,2,8,218,218,193,4,15,108,108,0,15,High Card,0
+random,100019,6,1,The Window,4,1,8,218,218,600,3,15,80,80,0,15,High Card,0
+random,100019,7,1,The Window,3,1,8,218,218,585,3,16,96,96,0,16,High Card,0
+random,100019,8,1,The Window,2,1,8,218,218,569,3,40,108,108,0,40,Pair,0
+random,100019,10,1,The Window,1,0,8,218,218,529,5,15,52,52,0,15,High Card,0
+random,100020,5,1,The Pillar,4,2,8,218,218,600,1,9,60,60,0,9,High Card,0
+random,100020,6,1,The Pillar,3,2,8,218,218,591,3,16,88,88,0,16,High Card,0
+random,100020,8,1,The Pillar,2,1,8,218,218,575,2,10,48,48,0,10,High Card,0
+random,100020,10,1,The Pillar,1,0,8,218,218,565,5,96,312,312,0,96,Two Pair,0
+random,100021,2,1,Big Blind,4,4,8,218,218,450,3,15,40,40,0,15,High Card,0
+random,100021,5,1,Big Blind,3,2,8,218,218,435,4,32,108,108,0,32,Pair,0
+random,100021,7,1,Big Blind,2,1,8,218,218,403,5,16,268,268,0,16,High Card,0
+random,100021,9,1,Big Blind,1,0,8,218,218,387,3,16,28,28,0,16,High Card,0
+random,100022,1,1,Small Blind,4,4,8,218,218,300,4,15,60,60,0,15,High Card,0
+random,100022,2,1,Small Blind,3,4,8,218,218,285,4,16,36,36,0,16,High Card,0
+random,100022,5,1,Small Blind,2,2,8,218,218,269,3,60,60,60,0,60,Pair,0
+random,100022,8,1,Small Blind,1,0,8,218,218,209,3,60,108,108,0,60,Pair,0
+random,100023,3,1,Small Blind,4,2,8,218,218,300,5,16,44,44,0,16,High Card,0
+random,100023,4,1,Small Blind,3,2,8,218,218,284,3,15,104,104,0,15,High Card,0
+random,100023,7,1,Small Blind,2,0,8,218,218,269,2,16,16,16,0,16,High Card,0
+random,100023,8,1,Small Blind,1,0,8,218,218,253,5,32,32,32,0,32,Pair,0
+random,100024,4,1,Big Blind,4,2,8,218,218,450,2,15,76,76,0,15,High Card,0
+random,100024,7,1,Big Blind,3,0,8,218,218,435,3,15,292,292,0,15,High Card,0
+random,100024,8,1,Big Blind,2,0,8,218,218,420,1,12,153,153,0,12,High Card,0
+random,100024,9,1,Big Blind,1,0,8,218,218,408,2,14,220,220,0,14,High Card,0
+random,100025,5,1,Big Blind,4,1,8,218,218,450,4,28,96,96,0,28,Pair,0
+random,100025,6,1,Big Blind,3,1,8,218,218,422,2,11,256,256,0,11,High Card,0
+random,100025,7,1,Big Blind,2,1,8,218,218,411,5,92,92,92,0,92,Two Pair,0
+random,100025,9,1,Big Blind,1,0,8,218,218,319,4,16,116,116,0,16,High Card,0
+random,100026,2,1,Small Blind,4,3,8,218,218,300,4,15,284,284,0,15,High Card,0
+random,100026,3,1,Small Blind,3,3,8,218,218,285,4,64,92,92,0,64,Pair,0
+random,100026,4,1,Small Blind,2,3,8,218,218,221,5,28,248,248,1,28,Pair,0
+random,100026,7,1,Small Blind,1,1,8,218,218,193,3,15,60,60,0,15,High Card,0
+random,100027,4,1,Big Blind,4,5,8,218,218,450,4,66,212,212,0,66,High Card,0
+random,100027,5,1,Big Blind,3,5,8,218,218,384,3,64,552,552,1,64,High Card,0
+random,100027,7,1,Big Blind,2,4,8,218,218,320,4,160,216,216,0,160,Pair,0
+random,100027,8,1,Big Blind,1,4,8,218,218,160,4,156,532,532,1,156,Pair,0
+random,100028,1,1,Small Blind,4,4,8,218,218,300,3,16,64,64,0,16,High Card,0
+random,100028,3,1,Small Blind,3,3,8,218,218,284,4,15,60,60,0,15,High Card,0
+random,100028,7,1,Small Blind,2,0,8,218,218,269,4,16,260,260,0,16,High Card,0
+random,100028,8,1,Small Blind,1,0,8,218,218,253,5,15,56,56,0,15,High Card,0
+random,100029,3,1,Big Blind,4,3,8,218,218,450,5,60,100,100,0,60,Pair,0
+random,100029,4,1,Big Blind,3,3,8,218,218,390,4,15,32,32,0,15,High Card,0
+random,100029,5,1,Big Blind,2,3,8,218,218,375,5,56,284,284,0,56,Pair,0
+random,100029,6,1,Big Blind,1,3,8,218,218,319,5,32,92,92,0,32,Pair,0
+random,100030,5,1,Small Blind,4,0,8,218,218,300,5,15,316,316,1,15,High Card,0
+random,100030,6,1,Small Blind,3,0,8,218,218,285,4,52,336,336,1,52,Pair,0
+random,100030,7,1,Small Blind,2,0,8,218,218,233,3,15,60,60,0,15,High Card,0
+random,100030,8,1,Small Blind,1,0,8,218,218,218,2,15,308,308,1,15,High Card,0
+random,100031,3,1,Big Blind,4,3,8,218,218,450,2,16,308,308,0,16,High Card,0
+random,100031,6,1,Big Blind,3,1,8,218,218,434,3,15,284,284,0,15,High Card,0
+random,100031,8,1,Big Blind,2,0,8,218,218,419,3,28,224,224,0,28,Pair,0
+random,100031,9,1,Big Blind,1,0,8,218,218,391,2,16,100,100,0,16,High Card,0
+random,100032,3,1,The Pillar,4,4,8,218,218,600,2,15,153,153,0,15,High Card,0
+random,100032,7,1,The Pillar,3,1,8,218,218,585,5,15,108,108,0,15,High Card,0
+random,100032,9,1,The Pillar,2,0,8,218,218,570,5,15,96,96,0,15,High Card,0
+random,100032,10,1,The Pillar,1,0,8,218,218,555,2,15,171,171,0,15,High Card,0
+random,100033,1,1,Small Blind,4,4,8,218,218,300,3,15,44,44,0,15,High Card,0
+random,100033,2,1,Small Blind,3,4,8,218,218,285,4,14,60,60,0,14,High Card,0
+random,100033,3,1,Small Blind,2,4,8,218,218,271,3,15,104,104,0,15,High Card,0
+random,100033,4,1,Small Blind,1,4,8,218,218,256,2,11,112,112,0,11,High Card,0
+random,100034,3,1,Small Blind,4,2,8,218,218,300,4,15,135,135,0,15,High Card,0
+random,100034,6,1,Small Blind,3,0,8,218,218,285,4,60,304,304,1,60,Pair,0
+random,100034,7,1,Small Blind,2,0,8,218,218,225,5,28,28,28,0,28,Pair,0
+random,100034,8,1,Small Blind,1,0,8,218,218,197,5,15,15,15,0,15,High Card,0
+random,100035,1,1,Small Blind,4,4,8,218,218,300,2,15,48,48,0,15,High Card,0
+random,100035,3,1,Small Blind,3,3,8,218,218,285,5,16,60,60,0,16,High Card,0
+random,100035,4,1,Small Blind,2,3,8,218,218,269,2,15,76,76,0,15,High Card,0
+random,100035,5,1,Small Blind,1,3,8,218,218,254,5,144,312,312,1,144,Three of a Kind,0
+random,100036,1,1,Small Blind,4,4,8,218,218,300,5,16,284,284,0,16,High Card,0
+random,100036,2,1,Small Blind,3,4,8,218,218,284,5,28,72,72,0,28,Pair,0
+random,100036,3,1,Small Blind,2,4,8,218,218,256,4,15,44,44,0,15,High Card,0
+random,100036,4,1,Small Blind,1,4,8,218,218,241,5,15,324,324,1,15,High Card,0
+random,100037,4,1,Small Blind,4,1,8,218,218,300,1,14,108,108,0,14,High Card,0
+random,100037,5,1,Small Blind,3,1,8,218,218,286,4,60,112,112,0,60,Pair,0
+random,100037,7,1,Small Blind,2,0,8,218,218,226,3,60,368,368,1,60,Pair,0
+random,100037,8,1,Small Blind,1,0,8,218,218,166,4,16,84,84,0,16,High Card,0
+random,100038,4,1,The Manacle,4,3,7,119,119,600,3,15,120,120,0,15,High Card,0
+random,100038,7,1,The Manacle,3,1,7,119,119,585,4,15,48,48,0,15,High Card,0
+random,100038,9,1,The Manacle,2,0,7,119,119,570,5,15,15,15,0,15,High Card,0
+random,100038,10,1,The Manacle,1,0,7,119,119,555,4,60,92,92,0,60,Pair,0
+random,100039,1,1,Small Blind,4,4,8,218,218,300,2,14,120,120,0,14,High Card,0
+random,100039,2,1,Small Blind,3,4,8,218,218,286,3,16,189,189,0,16,High Card,0
+random,100039,3,1,Small Blind,2,4,8,218,218,270,4,16,116,116,0,16,High Card,0
+random,100039,5,1,Small Blind,1,3,8,218,218,254,4,48,100,100,0,48,Pair,0
+random,100040,6,1,Big Blind,4,0,8,218,218,450,5,60,336,336,0,60,Pair,0
+random,100040,7,1,Big Blind,3,0,8,218,218,390,5,240,272,272,0,240,Flush,0
+random,100040,8,1,Big Blind,2,0,8,218,218,150,5,60,60,60,0,60,Pair,0
+random,100040,9,1,Big Blind,1,0,8,218,218,90,4,60,104,104,1,60,Pair,0
+random,100041,5,1,Big Blind,4,4,8,218,218,450,3,15,15,15,0,15,High Card,0
+random,100041,7,1,Big Blind,3,3,8,218,218,435,2,15,96,96,0,15,High Card,0
+random,100041,10,1,Big Blind,2,1,8,218,218,420,3,52,92,92,0,52,Pair,0
+random,100041,12,1,Big Blind,1,0,8,218,218,368,3,40,135,135,0,40,Pair,0
+random,100042,7,1,The Hook,4,0,8,218,218,600,5,189,372,372,0,189,Three of a Kind,0
+random,100042,8,1,The Hook,3,0,8,218,218,411,3,15,264,264,0,15,High Card,0
+random,100042,9,1,The Hook,2,0,8,218,218,396,5,15,68,68,0,15,High Card,0
+random,100042,10,1,The Hook,1,0,8,218,218,381,4,15,120,120,0,15,High Card,0
+random,100043,3,1,The Hook,4,4,8,218,218,600,4,15,240,240,0,15,High Card,0
+random,100043,4,1,The Hook,3,4,8,218,218,585,3,60,300,300,0,60,Pair,0
+random,100043,7,1,The Hook,2,2,8,218,218,525,2,60,120,120,0,60,Pair,0
+random,100043,9,1,The Hook,1,1,8,218,218,465,5,16,64,64,0,16,High Card,0
+random,100044,5,1,Small Blind,4,0,8,218,218,300,4,15,112,112,0,15,High Card,0
+random,100044,6,1,Small Blind,3,0,8,218,218,285,4,15,60,60,0,15,High Card,0
+random,100044,7,1,Small Blind,2,0,8,218,218,270,5,32,92,92,0,32,Pair,0
+random,100044,8,1,Small Blind,1,0,8,218,218,238,3,15,120,120,0,15,High Card,0
+random,100045,2,1,Big Blind,4,4,8,218,218,450,4,14,60,60,0,14,High Card,0
+random,100045,5,1,Big Blind,3,2,8,218,218,436,3,15,60,60,0,15,High Card,0
+random,100045,8,1,Big Blind,2,0,8,218,218,421,5,60,124,124,0,60,Pair,0
+random,100045,9,1,Big Blind,1,0,8,218,218,361,4,60,180,180,0,60,Pair,0
+random,100046,3,1,The Goad,4,4,8,218,218,600,3,64,280,280,0,64,Pair,0
+random,100046,4,1,The Goad,3,4,8,218,218,536,2,9,54,54,0,9,High Card,0
+random,100046,6,1,The Goad,2,3,8,218,218,527,5,24,140,140,0,24,Pair,0
+random,100046,9,1,The Goad,1,1,8,218,218,503,4,60,150,150,0,60,Pair,0
+random,100047,2,1,Small Blind,4,3,8,218,218,300,5,16,32,32,0,16,High Card,0
+random,100047,4,1,Small Blind,3,2,8,218,218,284,2,14,44,44,0,14,High Card,0
+random,100047,7,1,Small Blind,2,0,8,218,218,270,3,60,112,112,0,60,Pair,0
+random,100047,8,1,Small Blind,1,0,8,218,218,210,2,15,88,88,0,15,High Card,0
+random,100048,1,1,Small Blind,4,4,8,218,218,300,5,15,220,220,0,15,High Card,0
+random,100048,4,1,Small Blind,3,2,8,218,218,285,4,16,68,68,0,16,High Card,0
+random,100048,5,1,Small Blind,2,2,8,218,218,269,5,32,68,68,0,32,Pair,0
+random,100048,8,1,Small Blind,1,0,8,218,218,237,2,15,276,276,1,15,High Card,0
+random,100049,4,1,The Pillar,4,3,8,218,218,600,4,15,60,60,0,15,High Card,0
+random,100049,5,1,The Pillar,3,3,8,218,218,585,3,16,124,124,0,16,High Card,0
+random,100049,7,1,The Pillar,2,2,8,218,218,569,2,13,296,296,0,13,High Card,0
+random,100049,8,1,The Pillar,1,2,8,218,218,556,3,15,180,180,0,15,High Card,0
