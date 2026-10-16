@@ -209,8 +209,10 @@ class ScriptedPlayer:
         gs = prepare_state(self.env.raw_state)
         hand = gs["hand"]
         need = int(gs["blind"].chips) - int(gs.get("chips", 0))
-        offered_play = {tuple(t.card_target): i for i, t in enumerate(table) if t.action_type == ActionType.PlayHand}
-        offered_disc = {tuple(t.card_target): i for i, t in enumerate(table) if t.action_type == ActionType.Discard}
+        forced = self.env.forced_card_index()  # Cerulean Bell: only combos with the forced card are legal
+        ok = lambda t: forced is None or forced in tuple(t.card_target)  # noqa: E731
+        offered_play = {tuple(t.card_target): i for i, t in enumerate(table) if t.action_type == ActionType.PlayHand and ok(t)}
+        offered_disc = {tuple(t.card_target): i for i, t in enumerate(table) if t.action_type == ActionType.Discard and ok(t)}
         # the best play among what the table offers (the agent's own menu), scored exactly
         best, s = best_play(gs, hand, list(offered_play))
         if self.kind == "greedy":

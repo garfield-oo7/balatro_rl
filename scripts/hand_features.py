@@ -189,6 +189,9 @@ class HandSummaryWrapper(gym.Wrapper):
     def _ante(self) -> int:
         return self.env._ante()  # noqa: SLF001
 
+    def forced_card_index(self):
+        return self.env.forced_card_index()
+
     def _phase(self) -> str:
         return self.env._phase()  # noqa: SLF001
 

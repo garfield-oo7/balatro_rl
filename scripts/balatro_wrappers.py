@@ -22,6 +22,10 @@ RunWrapper fixes three things found in run01 (see site/lab_notebook.html, entry 
    always the k-th combo in lexicographic order. The engine already keeps the hand sorted by
    rank after every draw, so straights are contiguous slots without any action of ours.
    `full_combos=False` reproduces the encoding runs 01-03 were trained with.
+6. Cerulean Bell (found when run05 crashed three times at antes 3-4). The boss forces one hand
+   card into every play and discard; the engine raises on a combo without it, but jackdaw's
+   action table and mask do not know about it (upstream bug, notes/upstream). action_masks()
+   masks every play/discard combo that leaves the forced card out.
 """
 from __future__ import annotations
 
@@ -35,6 +39,7 @@ from jackdaw.env import BalatroGymnasiumEnv, DirectAdapter
 
 # Action types (jackdaw spec order) that never change the game outcome.
 IDLE_ACTION_TYPES = frozenset({15, 16, 17, 18, 19, 20})
+CARD_SELECT_TYPES = frozenset({0, 1})  # PlayHand, Discard
 PLAYING_PHASE = "selecting_hand"
 GAME_OVER_PHASE = "game_over"
 LEGACY_COMBO_BUDGET = 200   # jackdaw's default: random dropout of 18 combos per step
@@ -94,15 +99,29 @@ class RunWrapper(gym.Wrapper):
         return ph.value if hasattr(ph, "value") else str(ph)
 
     # --- gym API -------------------------------------------------------
+    def forced_card_index(self) -> int | None:
+        """Cerulean Bell forces one hand card into every play/discard (engine _require_forced_card).
+        jackdaw's action table ignores it, so a combo without that card raises inside step()."""
+        for i, c in enumerate(self.raw_state.get("hand") or []):
+            ability = getattr(c, "ability", None)
+            if isinstance(ability, dict) and ability.get("forced_selection"):
+                return i
+        return None
+
     def action_masks(self) -> np.ndarray:
         mask = np.array(self.env.action_masks(), dtype=bool)
+        table = self.env._action_table  # noqa: SLF001
         if self.mask_idle:
-            table = self.env._action_table  # noqa: SLF001
             for i, fa in enumerate(table):
                 if fa.action_type in IDLE_ACTION_TYPES:
                     mask[i] = False
             if not mask.any():  # never leave the agent with no legal move
                 mask = np.array(self.env.action_masks(), dtype=bool)
+        forced = self.forced_card_index()
+        if forced is not None:  # wrapper note 6: only combos that include the forced card are legal
+            for i, fa in enumerate(table):
+                if fa.action_type in CARD_SELECT_TYPES and forced not in tuple(fa.card_target or ()):
+                    mask[i] = False
         return mask
 
     def reset(self, **kwargs):
