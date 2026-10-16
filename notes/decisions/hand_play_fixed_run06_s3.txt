@@ -1,0 +1,12 @@
+run06_s3: 987 PlayHand decisions over 50 seeds
+  played the max-scoring combo on offer:        625/987 = 63%
+  played the max-scoring combo of all 218:      624/987 = 63%
+  played score as a fraction of best on offer:  0.87 (mean)
+  a blind-clearing combo was on offer:          384/987; agent cleared in 364 of those = 95%
+  table dropout hid a better combo than offered:6/987 = 1% of decisions
+  cards played per hand (1..5):                 [39, 55, 18, 187, 688]
+  discards: 643 in 416 blinds = 1.55 per blind; cards per discard (1..5): [0, 46, 137, 401, 59]
+  discarded while a clearing hand was already held: 8/643 = 1%
+  played (instead of discarding) with no clearing hand, discards left, hands to spare: 408/987 plays
+  scorer sanity (predicted == actual score):    979/987; mismatches random 0, view (hands_left/The Hook) 8, unexplained 0
+wrote data/hand_play_fixed/run06_s3_5M.csv

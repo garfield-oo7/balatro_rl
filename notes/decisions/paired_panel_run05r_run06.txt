@@ -1,0 +1,36 @@
+## seed 1: run04 vs run05r at 5M
+A runs/run04_s1/final.zip: 4.12 blinds, Ante 1 cleared 52%
+B runs/run05r_s1/final.zip: 4.94 blinds, Ante 1 cleared 60%
+B - A per panel seed: +0.83 ± 0.49 (95% CI, n=300); B better on 138, worse on 92, tied 70
+## seed 2: run04 vs run05r at 5M
+A runs/run04_s2/final.zip: 4.98 blinds, Ante 1 cleared 65%
+B runs/run05r_s2/final.zip: 5.60 blinds, Ante 1 cleared 70%
+B - A per panel seed: +0.62 ± 0.45 (95% CI, n=300); B better on 130, worse on 94, tied 76
+## seed 3: run04 vs run05r at 5M
+A runs/run04_s3/final.zip: 4.95 blinds, Ante 1 cleared 64%
+B runs/run05r_s3/final.zip: 4.91 blinds, Ante 1 cleared 64%
+B - A per panel seed: -0.03 ± 0.46 (95% CI, n=300); B better on 118, worse on 108, tied 74
+## seed 1: run05r vs run06 at 5M
+A runs/run05r_s1/final.zip: 4.94 blinds, Ante 1 cleared 60%
+B runs/run06_s1/final.zip: 8.32 blinds, Ante 1 cleared 91%
+B - A per panel seed: +3.38 ± 0.49 (95% CI, n=300); B better on 212, worse on 46, tied 42
+## seed 2: run05r vs run06 at 5M
+A runs/run05r_s2/final.zip: 5.60 blinds, Ante 1 cleared 70%
+B runs/run06_s2/final.zip: 7.67 blinds, Ante 1 cleared 92%
+B - A per panel seed: +2.07 ± 0.48 (95% CI, n=300); B better on 176, worse on 62, tied 62
+## seed 3: run05r vs run06 at 5M
+A runs/run05r_s3/final.zip: 4.91 blinds, Ante 1 cleared 64%
+B runs/run06_s3/final.zip: 7.53 blinds, Ante 1 cleared 91%
+B - A per panel seed: +2.61 ± 0.45 (95% CI, n=300); B better on 200, worse on 56, tied 44
+## seed 1: run05r vs run06 at 2M
+A runs/run05r_s1/ckpt/ppo_2000000_steps.zip: 3.86 blinds, Ante 1 cleared 48%
+B runs/run06_s1/ckpt/ppo_2000000_steps.zip: 6.81 blinds, Ante 1 cleared 82%
+B - A per panel seed: +2.95 ± 0.50 (95% CI, n=300); B better on 209, worse on 49, tied 42
+## seed 2: run05r vs run06 at 2M
+A runs/run05r_s2/ckpt/ppo_2000000_steps.zip: 4.53 blinds, Ante 1 cleared 60%
+B runs/run06_s2/ckpt/ppo_2000000_steps.zip: 6.28 blinds, Ante 1 cleared 80%
+B - A per panel seed: +1.75 ± 0.46 (95% CI, n=300); B better on 169, worse on 68, tied 63
+## seed 3: run05r vs run06 at 2M
+A runs/run05r_s3/ckpt/ppo_2000000_steps.zip: 4.03 blinds, Ante 1 cleared 53%
+B runs/run06_s3/ckpt/ppo_2000000_steps.zip: 6.29 blinds, Ante 1 cleared 79%
+B - A per panel seed: +2.26 ± 0.46 (95% CI, n=300); B better on 191, worse on 54, tied 55

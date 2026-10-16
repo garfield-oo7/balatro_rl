@@ -162,6 +162,16 @@ tr.best td { background: var(--felt-soft); }
 
 <div class="grid one">
   <div class="card">
+    <h2>The scored menu: run06 against run05r, seed for seed, at 5M steps</h2>
+    <p class="note">run05r is run05 retrained from scratch in the corrected game (entry 19). run06 adds the scored menu: each PlayHand slot carries its combo's score ÷ chips still needed, and the policy adds a learned multiple of it to that slot's logit (notebook entry 20). Same seeds, same deals, same 5M budget, trained together. Light bars run05r, dark bars run06. Both rules were written before launch.</p>
+    <div class="chart" id="c-menu"><div class="tip"></div></div>
+    <div class="legend" id="l-menu"></div>
+    <p class="read"><b>How to read it.</b> Every run06 seed moves the whole distribution right. Blinds per run: 8.32 / 7.67 / 7.53 against 4.94 / 5.60 / 4.91. Seed for seed on the same panel seeds that is +3.38 ± 0.49, +2.07 ± 0.48 and +2.61 ± 0.45, each well clear of zero; across seeds 7.84 ± 0.42 against 5.15 ± 0.39. Ante 1 is cleared on 91–92% of seeds (run05r 60–70%, the lookahead player 78%) and Ante 2 on 68–75% (36–44%). The pre-registered primary metric, playing the best combo on offer, rose from 36–39% to 63–65% on every seed. The 2M checkpoints (6.28–6.81 blinds) already beat every 5M model of every earlier recipe. No run reached the Ante 8 boss (best 22 blinds). run05r against run04 in the real game: +0.83, +0.62 and −0.03 per seed, so the hand summary alone is still not a measured improvement in blinds, though it cuts discards thrown while holding a winning hand from 24–28% to 7–12%.</p>
+  </div>
+</div>
+
+<div class="grid one">
+  <div class="card">
     <h2>Hand play alone: scripted players against the learned agent</h2>
     <p class="note">Three scripted players that never buy anything (notebook entry 15), on the same 300 seeds: <b>greedy</b> plays the highest-scoring combo in its hand and never discards; <b>greedy-discard</b> discards everything outside its best combo when that combo cannot clear the blind; <b>lookahead</b> samples replacement cards from the unseen deck to estimate, for each play or discard, the chance of clearing the blind within the hands left. run03 is the learned agent, shop included.</p>
     <div class="chart" id="c-base"><div class="tip"></div></div>
@@ -211,7 +221,7 @@ tr.best td { background: var(--felt-soft); }
   var COL = ['var(--s1)', 'var(--s2)', 'var(--s3)', 'var(--s4)', 'var(--muted)', 'var(--fg)'];
   var RUNCOL = { run01: 'var(--s2)', run02: 'var(--s1)', run03: 'var(--s4)', run04: 'var(--s3)', run05: 'var(--fg)' };
   var isCopy = function (n) { return /^run0[23]_s\d+$/.test(n); };   // run04 has no seed-0 parent: its three copies are drawn at full weight   // extra seeds of a recipe: thin lines in the recipe's colour
-  var colOf = function (n) { return RUNCOL[n] || (/^run02_s/.test(n) ? 'var(--s1)' : /^run04_s/.test(n) ? 'var(--s3)' : /^run05_s/.test(n) ? 'var(--fg)' : isCopy(n) ? 'var(--s4)' : COL[0]); };
+  var colOf = function (n) { return RUNCOL[n] || (/^run06_s/.test(n) ? 'var(--felt)' : /^run05r_s/.test(n) ? 'var(--s4)' : /^run02_s/.test(n) ? 'var(--s1)' : /^run04_s/.test(n) ? 'var(--s3)' : /^run05_s/.test(n) ? 'var(--fg)' : isCopy(n) ? 'var(--s4)' : COL[0]); };
   var orderNames = function (names) { return names.slice().sort(function (a, b) { return (isCopy(a) ? 0 : 1) - (isCopy(b) ? 0 : 1) || (a < b ? -1 : a > b ? 1 : 0); }); };
   var f2 = function (x) { return Number(x).toFixed(2); };
   var f0 = function (x) { return Math.round(Number(x)).toLocaleString(); };
@@ -241,6 +251,8 @@ tr.best td { background: var(--felt-soft); }
   var S2H = stats(greedy.filter(function (r) { return /^run05_s\d+@2M-real$/.test(r.agent); }).map(function (r) { return +r.mean_blinds; }));
   var S5F = stats(greedy.filter(function (r) { return /^run04_s\d+@5M$/.test(r.agent); }).map(function (r) { return +r.mean_blinds; }));
   var S5H = stats(greedy.filter(function (r) { return /^run05_s\d+@real$/.test(r.agent); }).map(function (r) { return +r.mean_blinds; }));
+  var S5R = stats(greedy.filter(function (r) { return /^run05r_s\d+$/.test(r.agent); }).map(function (r) { return +r.mean_blinds; }));
+  var S6 = stats(greedy.filter(function (r) { return /^run06_s\d+$/.test(r.agent); }).map(function (r) { return +r.mean_blinds; }));
   var WIN = greedy.reduce(function (b, r) { return +r.win_rate > +b.win_rate ? r : b; }, greedy[0]);
   var pm = function (st) { return f2(st.mean) + ' ± ' + f2(st.sd); };
   var gap = S5M.n && S1M.n ? (S5M.min > S1M.max ? 'Every 5M copy scores above every 1M copy, including the lucky one, so for this recipe five million steps beats one million across seeds.' : 'The two ranges overlap, so across seeds the extra steps do not separate the budgets.') : '';
@@ -249,6 +261,7 @@ tr.best td { background: var(--felt-soft); }
     + (S2F.n ? 'With the full 218-combo action table (run04, ' + S2F.n + ' seeds at 2M steps): ' + pm(S2F) + ' against ' + pm(S2L) + ' for the same seeds\' legacy-table checkpoints at 2M, and above every 5M legacy copy. ' : '')
     + (S2H.n ? 'Adding the hand-summary observation (run05, same seeds and budget, played in the real game): ' + pm(S2H) + ', no measured difference; the Ante 8 runs and the win first reported for run05 came from a bug that let the observation change the game (entry 19). ' : '')
     + (S5H.n && S5F.n ? 'Both continued to 5M steps: run05 ' + pm(S5H) + ' against run04 ' + pm(S5F) + ' in the real game, one seed of three above its pair, so no measured difference in blinds; the features do cut discards thrown while holding a winning hand (24–28% to 8–11%). ' : '')
+    + (S6.n && S5R.n ? 'The scored menu (run06, ' + S6.n + ' seeds at 5M, entry 20): ' + pm(S6) + ' against ' + pm(S5R) + ' for the same recipe without it (run05r), every seed higher by 2.1 to 3.4 blinds; Ante 1 is cleared on 91–92% of seeds, above the lookahead player\'s 78%. ' : '')
     + 'Best single model: ' + BEST.agent + ', ' + f2(BEST.mean_blinds) + ' blinds per run on the same 300 held-out seeds (random: ' + f2(RND.mean_blinds) + ', run01: ' + f2(R1.mean_blinds) + '), reaching Ante ' + BEST.max_ante + ' at best. The shop is not learned.';
   var tiles = [
     [BEST.agent + ' · blinds beaten per run', f2(BEST.mean_blinds), '± ' + f2(BEST.blinds_ci95) + ' (95% CI) · greedy · 300 seeds · ' + fk(+BESTRUN.timesteps) + ' steps', true],
@@ -351,6 +364,7 @@ tr.best td { background: var(--felt-soft); }
   histChart('c-base', 'l-base', D.hist, ['greedy scripted', 'greedy-discard scripted', 'lookahead scripted', 'run03 greedy']);
   histChart('c-feat', 'l-feat', D.hist, ['run04_s1 greedy', 'run05_s1@2M-real greedy', 'run04_s2 greedy', 'run05_s2@2M-real greedy', 'run04_s3 greedy', 'run05_s3@2M-real greedy'], ['var(--s3)', 'var(--fg)', 'var(--s3)', 'var(--fg)', 'var(--s3)', 'var(--fg)'], [0.45, 0.9, 0.45, 0.9, 0.45, 0.9]);
   histChart('c-feat5', 'l-feat5', D.hist, ['run04_s1@5M greedy', 'run05_s1@real greedy', 'run04_s2@5M greedy', 'run05_s2@real greedy', 'run04_s3@5M greedy', 'run05_s3@real greedy'], ['var(--s3)', 'var(--fg)', 'var(--s3)', 'var(--fg)', 'var(--s3)', 'var(--fg)'], [0.45, 0.9, 0.45, 0.9, 0.45, 0.9]);
+  histChart('c-menu', 'l-menu', D.hist, ['run05r_s1 greedy', 'run06_s1 greedy', 'run05r_s2 greedy', 'run06_s2 greedy', 'run05r_s3 greedy', 'run06_s3 greedy'], ['var(--s4)', 'var(--felt)', 'var(--s4)', 'var(--felt)', 'var(--s4)', 'var(--felt)'], [0.45, 0.95, 0.45, 0.95, 0.45, 0.95]);
   histChart('c-fix', 'l-fix', D.hist, ['run03_s1@2M greedy', 'run04_s1 greedy', 'run03_s2@2M greedy', 'run04_s2 greedy', 'run03_s3@2M greedy', 'run04_s3 greedy'], ['var(--s4)', 'var(--s3)', 'var(--s4)', 'var(--s3)', 'var(--s4)', 'var(--s3)'], [0.4, 1, 0.4, 1, 0.4, 1]);
   var rt; window.addEventListener('resize', function () { clearTimeout(rt); rt = setTimeout(draw, 150); });
 
