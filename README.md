@@ -12,6 +12,7 @@ plus a from-zero RL primer. Start with this file, then read in order.
 | [05_recommended_roadmap.md](05_recommended_roadmap.md) | End goal, phased plan with exit criteria, timeline, how to contribute | Before starting |
 
 | [site/project_overview.html](site/project_overview.html) | Visual project map: system diagram, phase ladder with status, decisions, folder map, next steps | To see where things stand |
+| [site/training_loop.html](site/training_loop.html) | How a training run works: the command, the rollout/update loop, what the network sees, one episode with its rewards, seeds, the log, the outputs | When you want to see what a run is doing |
 | [site/results_dashboard.html](site/results_dashboard.html) | Results page: learning curves, diagnostics, 300-seed evaluation; regenerate with `scripts/build_results_page.py` | After each run |
 | [site/step1_simulator.html](site/step1_simulator.html) | The jackdaw simulator explained visually (observations, 21 actions, masks, reward, validation) and the Level-1 experiment step by step | Before writing Phase 1 code |
 
@@ -21,6 +22,7 @@ Published copies (private to you unless shared):
 - First step (simulator): https://claude.ai/artifact/5aUU7ijLe33RNwtnhG39AH
 - Lab notebook (follow-along log of every change): https://claude.ai/artifact/GoioZ8Lq6mJttRP5FcbHVx
 - Results page (training curves, diagnostics, evaluation on the 300-seed panel): https://claude.ai/artifact/BRBSgGnNmdxBeMDYm3ystj
+- The training loop (how a run works, visually): https://claude.ai/artifact/VGnRMZzW6zseoua4rcxjed
 
 ## Results so far (Red Deck, White Stake, 300 held-out seeds)
 

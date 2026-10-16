@@ -1,0 +1,431 @@
+<title>The Training Loop</title>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: a single column of numbered stages, each a diagram with its explanation beside it;
+   one interactive stage (the loop counter). Same tokens as the project's other pages. */
+:root {
+  --bg: #f4f0e6; --fg: #1c221e; --muted: #5f6a63; --panel: #fffdf8; --line: #d8d1c0;
+  --felt: #1e6b45; --felt-soft: #e2efe6; --chip: #bf3a3a; --chip-soft: #f6e3e1;
+  --gold: #a97b1f; --gold-soft: #f3ead0; --blue: #4f6fa8; --blue-soft: #e3e9f4; --grid: #e6e0d2;
+  --font-display: "Chakra Petch", "Avenir Next Condensed", "Helvetica Neue", Arial, sans-serif;
+  --font-body: "IBM Plex Sans", "Helvetica Neue", Arial, sans-serif;
+  --font-mono: "IBM Plex Mono", "SFMono-Regular", Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0f1a14; --fg: #e9e6dc; --muted: #9ba79f; --panel: #16251d; --line: #2a3d32;
+    --felt: #45b67f; --felt-soft: #173427; --chip: #e2645c; --chip-soft: #3a1f1f;
+    --gold: #d9ab45; --gold-soft: #332a14; --blue: #7f9fd6; --blue-soft: #1c2738; --grid: #22352b; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0f1a14; --fg: #e9e6dc; --muted: #9ba79f; --panel: #16251d; --line: #2a3d32;
+  --felt: #45b67f; --felt-soft: #173427; --chip: #e2645c; --chip-soft: #3a1f1f;
+  --gold: #d9ab45; --gold-soft: #332a14; --blue: #7f9fd6; --blue-soft: #1c2738; --grid: #22352b; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--fg); font-family: var(--font-body); font-size: 16px; line-height: 1.55; margin: 0; }
+.wrap { max-width: 1040px; margin: 0 auto; padding-block: 0 70px; padding-inline: 20px; }
+h1, h2, h3 { font-family: var(--font-display); line-height: 1.15; text-wrap: balance; margin: 0; }
+h1 { font-size: clamp(1.9rem, 5vw, 3rem); font-weight: 700; }
+h2 { font-size: 1.35rem; font-weight: 700; }
+h3 { font-size: 1rem; font-weight: 600; margin-top: 14px; }
+a { color: var(--felt); }
+p { margin: 10px 0; max-width: 68ch; }
+code, kbd { font-family: var(--font-mono); font-size: 0.86em; background: var(--felt-soft); padding: 1px 5px; border-radius: 4px; }
+pre { font-family: var(--font-mono); font-size: 0.82rem; line-height: 1.5; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; overflow-x: auto; margin: 10px 0; }
+.eyebrow { font-family: var(--font-display); font-size: 0.76rem; letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
+header { padding-block: 44px 10px; display: grid; gap: 12px; }
+.lede { font-size: 1.12rem; max-width: 62ch; }
+.crumbs { font-size: 0.88rem; color: var(--muted); }
+.stage { display: grid; grid-template-columns: 56px 1fr; gap: 0 18px; padding: 30px 0; border-top: 1px solid var(--line); }
+.stage .n { font-family: var(--font-display); font-size: 2.2rem; font-weight: 700; color: var(--felt); line-height: 1; }
+.stage .body { min-width: 0; }
+.figure { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px; margin: 14px 0; overflow-x: auto; }
+.figure svg { width: 100%; height: auto; display: block; min-width: 560px; }
+.figure .cap { font-size: 0.84rem; color: var(--muted); margin: 8px 0 0; }
+.svgt { font-family: var(--font-mono); font-size: 11.5px; fill: var(--fg); }
+.svgm { font-family: var(--font-mono); font-size: 10.5px; fill: var(--muted); }
+.svgh { font-family: var(--font-display); font-size: 13px; font-weight: 700; fill: var(--fg); }
+.box { fill: var(--panel); stroke: var(--line); }
+.box-felt { fill: var(--felt-soft); stroke: var(--felt); }
+.box-chip { fill: var(--chip-soft); stroke: var(--chip); }
+.box-gold { fill: var(--gold-soft); stroke: var(--gold); }
+.box-blue { fill: var(--blue-soft); stroke: var(--blue); }
+.arrow { stroke: var(--muted); stroke-width: 1.6; fill: none; marker-end: url(#ah); }
+.arrow-felt { stroke: var(--felt); stroke-width: 2; fill: none; marker-end: url(#ahf); }
+.callouts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); gap: 10px; margin: 12px 0; }
+.callout { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; font-size: 0.9rem; min-width: 0; }
+.callout b { font-family: var(--font-mono); font-weight: 500; color: var(--felt); display: block; margin-bottom: 3px; font-size: 0.86rem; }
+.kv { display: grid; grid-template-columns: auto 1fr; gap: 4px 14px; font-size: 0.92rem; margin: 10px 0; }
+.kv dt { font-family: var(--font-mono); font-size: 0.84rem; color: var(--felt); }
+.kv dd { margin: 0; }
+.sim { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 16px; margin: 14px 0; }
+.sim label { display: block; font-family: var(--font-display); font-size: 0.8rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); margin-bottom: 6px; }
+.sim input[type=range] { width: 100%; accent-color: var(--felt); }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.5rem), 1fr)); gap: 10px; margin-top: 12px; }
+.tile { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; min-width: 0; }
+.tile .k { font-size: 0.76rem; color: var(--muted); letter-spacing: 0.06em; text-transform: uppercase; font-family: var(--font-display); }
+.tile .v { font-family: var(--font-display); font-size: 1.6rem; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.1; margin-top: 3px; }
+.tile .s { font-size: 0.8rem; color: var(--muted); }
+.buffer { display: grid; grid-template-columns: repeat(8, 1fr); gap: 4px; margin-top: 12px; }
+.buffer .row { height: 14px; border-radius: 3px; background: var(--grid); position: relative; overflow: hidden; }
+.buffer .row i { position: absolute; left: 0; top: 0; bottom: 0; background: var(--felt); width: 0; }
+.buffer-note { font-size: 0.82rem; color: var(--muted); margin-top: 6px; }
+.tree { font-family: var(--font-mono); font-size: 0.84rem; line-height: 1.6; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; overflow-x: auto; }
+.tree span { color: var(--muted); }
+.learn { font-size: 0.9rem; color: var(--muted); margin-top: 10px; }
+.foot { margin-top: 30px; font-size: 0.86rem; color: var(--muted); border-top: 1px solid var(--line); padding-top: 12px; }
+@media (max-width: 600px) { .stage { grid-template-columns: 1fr; } .stage .n { font-size: 1.6rem; } }
+@media (prefers-reduced-motion: reduce) { .buffer .row i { transition: none; } }
+</style>
+
+<div class="wrap">
+<header>
+  <div class="eyebrow">Balatro RL · how a training run works</div>
+  <h1>There is no dataset. The agent makes its own.</h1>
+  <p class="lede">Every number on the results page comes from runs like <code>run05_s1</code>: one command, eight copies of a Balatro simulator, a small neural network, and about 50,000 games played in 23 minutes. This page follows one run from the command to the CSV row.</p>
+  <p class="crumbs">Companions: <a href="https://claude.ai/artifact/AeNegG3AcgUxvGq4E2E5iA">RL primer</a> (the theory) · <a href="https://claude.ai/artifact/5aUU7ijLe33RNwtnhG39AH">first step</a> (the simulator) · <a href="https://claude.ai/artifact/GoioZ8Lq6mJttRP5FcbHVx">lab notebook</a> (every run) · <a href="https://claude.ai/artifact/BRBSgGnNmdxBeMDYm3ystj">results</a>.</p>
+</header>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="var(--muted)"/></marker>
+    <marker id="ahf" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="var(--felt)"/></marker>
+  </defs>
+</svg>
+
+<!-- 1. the command -->
+<section class="stage" id="command">
+  <div class="n">1</div>
+  <div class="body">
+    <h2>The command</h2>
+    <p>A run is one shell command, started in the background so it keeps going after the chat turn ends, with its console output sent to a log file. Three seeds mean three of these at once.</p>
+<pre>nohup .balatro/bin/python scripts/train_ppo_baseline.py \
+    --timesteps 2000000 --n-envs 8 --seed 1 --hand-features --run-name run05_s1 \
+    > runs_run05_s1.log 2>&amp;1 &amp;</pre>
+    <div class="callouts">
+      <div class="callout"><b>.balatro/bin/python</b>The project's own Python, with jackdaw, stable-baselines3 and torch installed. Nothing global.</div>
+      <div class="callout"><b>--timesteps 2000000</b>Stop after two million agent decisions, counted across all eight simulators.</div>
+      <div class="callout"><b>--n-envs 8</b>Eight simulators play in lockstep inside one process; each decision step advances all eight.</div>
+      <div class="callout"><b>--seed 1</b>Seeds the network's starting weights and its action sampling. It does <i>not</i> change the games dealt (stage 5).</div>
+      <div class="callout"><b>--hand-features</b>Adds the 46-number hand summary to the observation (stage 3). Off for run04, on for run05: the only difference between them.</div>
+      <div class="callout"><b>--run-name run05_s1</b>Everything the run produces goes to <code>runs/run05_s1/</code> (stage 7).</div>
+      <div class="callout"><b>nohup … &gt; log 2&gt;&amp;1 &amp;</b>Detach from the terminal, write progress to <code>runs_run05_s1.log</code>, return at once.</div>
+    </div>
+  </div>
+</section>
+
+<!-- 2. the loop -->
+<section class="stage" id="loop">
+  <div class="n">2</div>
+  <div class="body">
+    <h2>The loop: play, collect, update, repeat</h2>
+    <p>Reinforcement learning has no training set. The agent plays, keeps a short record of what happened, improves itself from that record, throws the record away and plays again with the slightly better policy. One lap of this loop is called a <b>rollout + update</b>, and a 2M-step run does about 490 laps.</p>
+    <div class="figure">
+      <svg viewBox="0 0 900 400" role="img" aria-label="The rollout and update loop">
+        <!-- simulators -->
+        <g>
+          <rect x="20" y="40" width="190" height="230" rx="10" class="box"/>
+          <text x="115" y="64" text-anchor="middle" class="svgh">8 jackdaw simulators</text>
+          <g font-family="var(--font-mono)">
+            <rect x="34" y="78" width="162" height="20" rx="4" class="box-felt"/><text x="42" y="92" class="svgt">env 0 · seed TRAIN0_k</text>
+            <rect x="34" y="102" width="162" height="20" rx="4" class="box-felt"/><text x="42" y="116" class="svgt">env 1 · seed TRAIN1_k</text>
+            <rect x="34" y="126" width="162" height="20" rx="4" class="box-felt"/><text x="42" y="140" class="svgt">env 2 · seed TRAIN2_k</text>
+            <text x="115" y="166" text-anchor="middle" class="svgm">⋮</text>
+            <rect x="34" y="176" width="162" height="20" rx="4" class="box-felt"/><text x="42" y="190" class="svgt">env 7 · seed TRAIN7_k</text>
+          </g>
+          <text x="115" y="222" text-anchor="middle" class="svgm">Red Deck · White Stake</text>
+          <text x="115" y="238" text-anchor="middle" class="svgm">bit-exact Python port of the game</text>
+          <text x="115" y="254" text-anchor="middle" class="svgm">no Steam, no screen</text>
+        </g>
+        <!-- observation arrow -->
+        <path d="M212 120 C 255 120, 265 120, 303 120" class="arrow-felt"/>
+        <text x="265" y="108" text-anchor="middle" class="svgm">observation</text>
+        <!-- policy -->
+        <g>
+          <rect x="305" y="60" width="250" height="120" rx="10" class="box-blue"/>
+          <text x="430" y="84" text-anchor="middle" class="svgh">policy network</text>
+          <text x="430" y="104" text-anchor="middle" class="svgm">MLP, two heads:</text>
+          <text x="430" y="122" text-anchor="middle" class="svgt">actor → 500 action scores</text>
+          <text x="430" y="140" text-anchor="middle" class="svgt">critic → value of this state</text>
+          <text x="430" y="162" text-anchor="middle" class="svgm">illegal actions masked out first</text>
+        </g>
+        <!-- action arrow back -->
+        <path d="M305 150 C 275 150, 260 190, 212 190" class="arrow-felt"/>
+        <text x="265" y="212" text-anchor="middle" class="svgm">action (one of 500)</text>
+        <!-- reward from wrapper -->
+        <g>
+          <rect x="20" y="292" width="190" height="96" rx="10" class="box-gold"/>
+          <text x="115" y="314" text-anchor="middle" class="svgh">RunWrapper reward</text>
+          <text x="115" y="334" text-anchor="middle" class="svgt">+1 blind · +1 ante</text>
+          <text x="115" y="352" text-anchor="middle" class="svgt">+10 win · −1 loss</text>
+          <text x="115" y="370" text-anchor="middle" class="svgt">−0.02 per step</text>
+        </g>
+        <path d="M115 272 L 115 290" class="arrow"/>
+        <!-- buffer -->
+        <g>
+          <rect x="330" y="230" width="190" height="150" rx="10" class="box"/>
+          <text x="425" y="254" text-anchor="middle" class="svgh">rollout buffer</text>
+          <text x="425" y="276" text-anchor="middle" class="svgt">512 steps × 8 envs</text>
+          <text x="425" y="294" text-anchor="middle" class="svgt">= 4,096 transitions</text>
+          <text x="425" y="318" text-anchor="middle" class="svgm">(obs, action, reward, next obs)</text>
+          <text x="425" y="336" text-anchor="middle" class="svgm">kept only until the update,</text>
+          <text x="425" y="352" text-anchor="middle" class="svgm">then thrown away</text>
+        </g>
+        <path d="M212 340 C 260 340, 280 340, 328 340" class="arrow"/>
+        <path d="M425 182 L 425 228" class="arrow"/>
+        <!-- update -->
+        <g>
+          <rect x="600" y="140" width="280" height="150" rx="10" class="box-chip"/>
+          <text x="740" y="164" text-anchor="middle" class="svgh">PPO update</text>
+          <text x="740" y="186" text-anchor="middle" class="svgt">10 passes over the 4,096 transitions</text>
+          <text x="740" y="204" text-anchor="middle" class="svgt">in mini-batches of 1,024</text>
+          <text x="740" y="228" text-anchor="middle" class="svgm">actions that led to more reward than the</text>
+          <text x="740" y="244" text-anchor="middle" class="svgm">critic expected → made more likely (clipped,</text>
+          <text x="740" y="260" text-anchor="middle" class="svgm">so no single update moves the policy far)</text>
+          <text x="740" y="280" text-anchor="middle" class="svgm">critic → fitted to the returns it saw</text>
+        </g>
+        <path d="M522 300 C 560 300, 570 240, 598 220" class="arrow"/>
+        <path d="M740 138 C 740 40, 590 20, 557 95" class="arrow-felt"/>
+        <text x="650" y="54" text-anchor="middle" class="svgm">new weights → play the next 512 steps</text>
+        <text x="740" y="330" text-anchor="middle" class="svgt">× ~490 laps = 2,000,000 steps</text>
+        <text x="740" y="350" text-anchor="middle" class="svgm">≈ 23 minutes on the MacBook</text>
+      </svg>
+      <p class="cap">Figure 1. One lap: eight simulators each take 512 steps with the current network; the 4,096 (observation, action, reward) triples are used for one PPO update, then discarded. Primer §4.2 explains why the update is "clipped".</p>
+    </div>
+  </div>
+</section>
+
+<!-- 2b. interactive -->
+<section class="stage" id="counter">
+  <div class="n">↻</div>
+  <div class="body">
+    <h2>Drag through a run</h2>
+    <p>The slider is the <code>--timesteps</code> budget. The counters are the arithmetic of stage 2 at the run05 recipe (8 envs, 512 steps per rollout, ~1,450 steps/s with three runs sharing the machine, ~40 steps per game).</p>
+    <div class="sim">
+      <label for="steps">Timesteps completed: <span id="steps-v">800,000</span></label>
+      <input type="range" id="steps" min="0" max="2000000" step="4096" value="800000">
+      <div class="tiles">
+        <div class="tile"><div class="k">laps (updates)</div><div class="v" id="t-laps">195</div><div class="s">steps ÷ 4,096</div></div>
+        <div class="tile"><div class="k">games played</div><div class="v" id="t-games">20,000</div><div class="s">≈ steps ÷ 40 (longer as it improves)</div></div>
+        <div class="tile"><div class="k">wall clock</div><div class="v" id="t-min">9.2 min</div><div class="s">at 1,450 steps/s</div></div>
+        <div class="tile"><div class="k">checkpoints saved</div><div class="v" id="t-ckpt">16</div><div class="s">every 50,000 steps</div></div>
+      </div>
+      <div class="buffer" id="buffer" aria-label="rollout buffer fill, one bar per simulator"></div>
+      <p class="buffer-note">The eight bars are the current rollout filling up (512 steps each). When all eight are full, one PPO update runs and the bars empty.</p>
+    </div>
+  </div>
+</section>
+
+<!-- 3. what it sees -->
+<section class="stage" id="observation">
+  <div class="n">3</div>
+  <div class="body">
+    <h2>What the network sees, and what it can do</h2>
+    <p>The observation is a fixed-shape bundle of numbers that jackdaw builds from the game state every step. Fixed shape matters: the network has the same inputs whether you hold 3 cards or 8, so slots are padded (and, above the caps, truncated).</p>
+    <div class="figure">
+      <svg viewBox="0 0 900 340" role="img" aria-label="Observation and action layout">
+        <text x="20" y="24" class="svgh">Observation (a dict of arrays)</text>
+        <!-- hand -->
+        <rect x="20" y="36" width="290" height="70" rx="8" class="box-felt"/>
+        <text x="30" y="56" class="svgt">hand_card · 8 slots × 15 features</text>
+        <g>
+          <rect x="30" y="64" width="30" height="34" rx="3" class="box"/><rect x="64" y="64" width="30" height="34" rx="3" class="box"/><rect x="98" y="64" width="30" height="34" rx="3" class="box"/><rect x="132" y="64" width="30" height="34" rx="3" class="box"/><rect x="166" y="64" width="30" height="34" rx="3" class="box"/><rect x="200" y="64" width="30" height="34" rx="3" class="box"/><rect x="234" y="64" width="30" height="34" rx="3" class="box"/><rect x="268" y="64" width="30" height="34" rx="3" class="box"/>
+          <text x="45" y="86" text-anchor="middle" class="svgm">K♠</text><text x="79" y="86" text-anchor="middle" class="svgm">K♥</text><text x="113" y="86" text-anchor="middle" class="svgm">J♦</text><text x="147" y="86" text-anchor="middle" class="svgm">9♣</text><text x="181" y="86" text-anchor="middle" class="svgm">8♠</text><text x="215" y="86" text-anchor="middle" class="svgm">6♥</text><text x="249" y="86" text-anchor="middle" class="svgm">4♦</text><text x="283" y="86" text-anchor="middle" class="svgm">2♣</text>
+        </g>
+        <text x="30" y="124" class="svgm">rank, suit, enhancement, edition, seal, debuffed… (sorted by rank by the engine)</text>
+        <!-- jokers etc -->
+        <rect x="330" y="36" width="150" height="70" rx="8" class="box"/>
+        <text x="340" y="56" class="svgt">joker · 5 slots</text>
+        <text x="340" y="74" class="svgm">which joker, edition,</text>
+        <text x="340" y="90" class="svgm">sell value, state</text>
+        <rect x="500" y="36" width="150" height="70" rx="8" class="box"/>
+        <text x="510" y="56" class="svgt">consumable · 2</text>
+        <text x="510" y="74" class="svgm">shop_item · 10</text>
+        <text x="510" y="90" class="svgm">pack_card · 5</text>
+        <rect x="670" y="36" width="210" height="70" rx="8" class="box"/>
+        <text x="680" y="56" class="svgt">global · ~40 numbers</text>
+        <text x="680" y="74" class="svgm">chips needed, hands &amp; discards left,</text>
+        <text x="680" y="90" class="svgm">money, ante, blind, phase, slot counts</text>
+        <!-- hand summary -->
+        <rect x="330" y="124" width="550" height="76" rx="8" class="box-gold"/>
+        <text x="340" y="144" class="svgt">hand_summary · 46 numbers (new in run05, --hand-features)</text>
+        <text x="340" y="162" class="svgm">best score ÷ chips needed · clears? · hand type of the best play · best score per hand type</text>
+        <text x="340" y="178" class="svgm">cards short of a straight / flush · draw pile by rank and suit · draw pile size</text>
+        <text x="340" y="194" class="svgm">all readable by a human from the table and the deck view; the draw ORDER is never used</text>
+        <!-- actions -->
+        <text x="20" y="236" class="svgh">Action: one index into a table of 500 slots, rebuilt every step</text>
+        <rect x="20" y="248" width="420" height="30" rx="6" class="box-felt"/>
+        <text x="230" y="268" text-anchor="middle" class="svgt">218 PlayHand combos (every 1–5 card subset, in order)</text>
+        <rect x="444" y="248" width="300" height="30" rx="6" class="box-chip"/>
+        <text x="594" y="268" text-anchor="middle" class="svgt">218 Discard combos</text>
+        <rect x="748" y="248" width="60" height="30" rx="6" class="box"/>
+        <text x="778" y="268" text-anchor="middle" class="svgm">16 idle</text>
+        <rect x="812" y="248" width="68" height="30" rx="6" class="box" stroke-dasharray="3 3"/>
+        <text x="846" y="268" text-anchor="middle" class="svgm">48 free</text>
+        <text x="20" y="298" class="svgm">In other phases the table holds SelectBlind, CashOut, BuyCard, Reroll, NextRound… The mask zeroes idle actions (sort/swap),</text>
+        <text x="20" y="312" class="svgm">combos without Cerulean Bell's forced card, and anything illegal. Until run04 jackdaw kept only 200 of the 218 combos,</text>
+        <text x="20" y="326" class="svgm">dropped at random each step; notebook entry 16 is what fixing that did.</text>
+      </svg>
+      <p class="cap">Figure 2. Inputs are padded tables plus a global vector; the output is one of 500 slots. The gold block is the hand summary added for run05. Caps (5 jokers, 2 consumables, 8 cards) are jackdaw's SB3 wrapper, not the engine (first-step page §3).</p>
+    </div>
+  </div>
+</section>
+
+<!-- 4. one episode -->
+<section class="stage" id="episode">
+  <div class="n">4</div>
+  <div class="body">
+    <h2>One game, step by step, with the reward written on it</h2>
+    <p>An episode is one full Balatro run until the agent loses a blind, wins at Ante 8, or hits the 600-step cap. Every step costs −0.02, so dawdling is never free; progress is paid per blind and per ante; the end is paid once.</p>
+    <div class="figure">
+      <svg viewBox="0 0 900 230" role="img" aria-label="Episode timeline with rewards">
+        <line x1="30" y1="120" x2="880" y2="120" stroke="var(--line)" stroke-width="2"/>
+        <g>
+          <rect x="30" y="92" width="90" height="56" rx="8" class="box"/><text x="75" y="114" text-anchor="middle" class="svgt">select</text><text x="75" y="130" text-anchor="middle" class="svgt">Small Blind</text>
+          <rect x="135" y="92" width="150" height="56" rx="8" class="box-felt"/><text x="210" y="110" text-anchor="middle" class="svgt">play / discard</text><text x="210" y="126" text-anchor="middle" class="svgm">4 hands, 4 discards</text><text x="210" y="141" text-anchor="middle" class="svgm">−0.02 each step</text>
+          <rect x="300" y="92" width="80" height="56" rx="8" class="box-gold"/><text x="340" y="114" text-anchor="middle" class="svgt">beaten</text><text x="340" y="132" text-anchor="middle" class="svgt" fill="var(--felt)">+1</text>
+          <rect x="395" y="92" width="110" height="56" rx="8" class="box"/><text x="450" y="114" text-anchor="middle" class="svgt">cash out · shop</text><text x="450" y="132" text-anchor="middle" class="svgm">buy, reroll, next</text>
+          <rect x="520" y="92" width="80" height="56" rx="8" class="box"/><text x="560" y="114" text-anchor="middle" class="svgt">Big Blind</text><text x="560" y="132" text-anchor="middle" class="svgm">… +1 …</text>
+          <rect x="615" y="92" width="80" height="56" rx="8" class="box"/><text x="655" y="114" text-anchor="middle" class="svgt">Boss Blind</text><text x="655" y="132" text-anchor="middle" class="svgm">… +1 …</text>
+          <rect x="710" y="92" width="80" height="56" rx="8" class="box-gold"/><text x="750" y="114" text-anchor="middle" class="svgt">Ante 2</text><text x="750" y="132" text-anchor="middle" class="svgt" fill="var(--felt)">+1 more</text>
+          <text x="840" y="124" text-anchor="middle" class="svgm">… → Ante 8</text>
+        </g>
+        <g>
+          <rect x="240" y="172" width="220" height="40" rx="8" class="box-chip"/><text x="350" y="190" text-anchor="middle" class="svgt">lose a blind: −1, episode ends</text><text x="350" y="205" text-anchor="middle" class="svgm">(most episodes end here, in Ante 1)</text>
+          <rect x="470" y="172" width="160" height="40" rx="8" class="box-gold"/><text x="550" y="190" text-anchor="middle" class="svgt">win Ante 8: +10</text><text x="550" y="205" text-anchor="middle" class="svgm">never happened yet</text>
+          <rect x="640" y="172" width="250" height="40" rx="8" class="box"/><text x="765" y="190" text-anchor="middle" class="svgt">600 steps or a dead end: truncated</text><text x="765" y="205" text-anchor="middle" class="svgm">no terminal reward; metrics so far are kept</text>
+        </g>
+        <text x="30" y="40" class="svgh">A typical run04 episode: ~45 steps, 4 blinds beaten, return ≈ 4 + 1 − 1 − 0.9 = 3.1</text>
+        <text x="30" y="60" class="svgm">Blinds beaten, ante and the win flag are written into info["run/*"] when the episode ends: every curve and panel number comes from there.</text>
+      </svg>
+      <p class="cap">Figure 3. The reward is the project's own (<code>RunWrapper</code>, notebook entry 8), chosen so that stalling forever is worth less than losing. Strategy never goes into the reward (primer §5).</p>
+    </div>
+  </div>
+</section>
+
+<!-- 5. seeds -->
+<section class="stage" id="seeds">
+  <div class="n">5</div>
+  <div class="body">
+    <h2>Where the games come from: seeds</h2>
+    <p>A Balatro seed fixes the deck order, the shop contents and the bosses. jackdaw deals simulator <i>i</i> its <i>k</i>-th episode with the seed <code>TRAIN{i}_{k}</code>, so every run in this project, whatever its <code>--seed</code>, is dealt the same sequence of games. That is what makes run04 vs run05 a fair, seed-for-seed comparison: same deals, same budget, one change.</p>
+    <div class="figure">
+      <svg viewBox="0 0 900 250" role="img" aria-label="Training seed streams and the evaluation panel">
+        <text x="20" y="24" class="svgh">Training: 8 streams of deals (never evaluated on)</text>
+        <g>
+          <text x="20" y="52" class="svgt">env 0</text><rect x="70" y="40" width="54" height="18" rx="3" class="box-felt"/><text x="97" y="53" text-anchor="middle" class="svgm">TRAIN0_0</text><rect x="128" y="40" width="54" height="18" rx="3" class="box-felt"/><text x="155" y="53" text-anchor="middle" class="svgm">TRAIN0_1</text><rect x="186" y="40" width="54" height="18" rx="3" class="box-felt"/><text x="213" y="53" text-anchor="middle" class="svgm">TRAIN0_2</text><text x="260" y="53" class="svgm">… ~6,000 games per env in 2M steps</text>
+          <text x="20" y="80" class="svgt">env 1</text><rect x="70" y="68" width="54" height="18" rx="3" class="box-felt"/><text x="97" y="81" text-anchor="middle" class="svgm">TRAIN1_0</text><rect x="128" y="68" width="54" height="18" rx="3" class="box-felt"/><text x="155" y="81" text-anchor="middle" class="svgm">TRAIN1_1</text><rect x="186" y="68" width="54" height="18" rx="3" class="box-felt"/><text x="213" y="81" text-anchor="middle" class="svgm">TRAIN1_2</text><text x="260" y="81" class="svgm">…</text>
+          <text x="20" y="104" class="svgm">⋮</text>
+          <text x="20" y="130" class="svgt">env 7</text><rect x="70" y="118" width="54" height="18" rx="3" class="box-felt"/><text x="97" y="131" text-anchor="middle" class="svgm">TRAIN7_0</text><rect x="128" y="118" width="54" height="18" rx="3" class="box-felt"/><text x="155" y="131" text-anchor="middle" class="svgm">TRAIN7_1</text><rect x="186" y="118" width="54" height="18" rx="3" class="box-felt"/><text x="213" y="131" text-anchor="middle" class="svgm">TRAIN7_2</text><text x="260" y="131" class="svgm">…</text>
+        </g>
+        <rect x="560" y="36" width="320" height="100" rx="8" class="box-blue"/>
+        <text x="720" y="58" text-anchor="middle" class="svgh">--seed 1 / 2 / 3 changes…</text>
+        <text x="720" y="80" text-anchor="middle" class="svgt">the network's random starting weights</text>
+        <text x="720" y="98" text-anchor="middle" class="svgt">which action gets sampled when it is unsure</text>
+        <text x="720" y="122" text-anchor="middle" class="svgm">…and nothing about the cards. Three seeds = three students, one syllabus.</text>
+        <text x="20" y="176" class="svgh">Evaluation: the panel, 300 fixed seeds every agent plays, greedy (always the most likely action)</text>
+        <g>
+          <rect x="20" y="190" width="60" height="18" rx="3" class="box-gold"/><text x="50" y="203" text-anchor="middle" class="svgm">100000</text>
+          <rect x="84" y="190" width="60" height="18" rx="3" class="box-gold"/><text x="114" y="203" text-anchor="middle" class="svgm">100001</text>
+          <rect x="148" y="190" width="60" height="18" rx="3" class="box-gold"/><text x="178" y="203" text-anchor="middle" class="svgm">100002</text>
+          <text x="222" y="203" class="svgm">… … …</text>
+          <rect x="270" y="190" width="60" height="18" rx="3" class="box-gold"/><text x="300" y="203" text-anchor="middle" class="svgm">100299</text>
+        </g>
+        <text x="20" y="232" class="svgm">Same 300 deals for random, the scripted players, run02, run03, run04, run05: a difference between two agents is a difference in play, never in luck. Training never deals these.</text>
+      </svg>
+      <p class="cap">Figure 4. Training deals (green) and the held-out panel (gold) never overlap. The ± on a panel number is the 95% interval over those 300 games for one model; the spread across training seeds is the error bar for a recipe (notebook entry 13).</p>
+    </div>
+  </div>
+</section>
+
+<!-- 6. reading the log -->
+<section class="stage" id="log">
+  <div class="n">6</div>
+  <div class="body">
+    <h2>Watching it run: the log</h2>
+    <p>Every lap, stable-baselines3 prints a table to the log. These are the lines worth reading, with what a healthy run looks like (primer §8 step 6 has the full list).</p>
+<pre>-----------------------------------------
+| balatro/                |             |
+|    mean_rounds_beaten   | 3.59        |   ← blinds beaten, moving average of the last 200 games (honest count, our wrapper)
+|    max_ante_reached     | 5           |   ← best ante in that window
+|    dead_ends            | 0           |   ← simulator dead ends caught by the guard
+| rollout/                |             |
+|    ep_len_mean          | 44.3        |   ← steps per game; 600 would mean stalling (run01)
+| time/                   |             |
+|    fps                  | 1469        |   ← steps per second
+|    total_timesteps      | 2002944     |   ← where we are in the budget
+| train/                  |             |
+|    approx_kl            | 0.0068      |   ← how far this update moved the policy; 0.005–0.01 is gentle
+|    clip_fraction        | 0.11        |   ← share of actions PPO had to clip
+|    entropy_loss         | -0.82       |   ← minus entropy; near 0 = always the same action (collapsed)
+|    explained_variance   | 0.33        |   ← critic quality; 1 = perfect, 0 = useless
+-----------------------------------------</pre>
+    <p>The log is written in blocks, so it lags the real run by a few minutes; the checkpoint folder is the truth. A crash leaves a Python traceback at the bottom of the log, which is how the Cerulean Bell bug was found.</p>
+  </div>
+</section>
+
+<!-- 7. outputs and the pipeline -->
+<section class="stage" id="outputs">
+  <div class="n">7</div>
+  <div class="body">
+    <h2>What a run leaves behind, and how it becomes a result</h2>
+    <div class="tree">runs/run05_s1/
+├── ckpt/ppo_50000_steps.zip … ppo_2000000_steps.zip   <span>← the network every 50k steps (resume, or compare mid-run)</span>
+├── final.zip                                         <span>← the trained policy; what evaluate.py loads</span>
+├── tb/events.out.tfevents…                           <span>← the curves (TensorBoard)</span>
+└── dead_ends.jsonl                                   <span>← one line per simulator dead end, with the game state</span>
+runs_run05_s1.log                                     <span>← the console output above</span>
+<span>(all git-ignored: hundreds of MB; only the numbers below are committed)</span></div>
+    <div class="figure">
+      <svg viewBox="0 0 900 210" role="img" aria-label="From run folder to published results">
+        <rect x="20" y="70" width="120" height="60" rx="8" class="box"/><text x="80" y="96" text-anchor="middle" class="svgt">final.zip</text><text x="80" y="114" text-anchor="middle" class="svgm">+ tb/</text>
+        <path d="M142 90 L 198 90" class="arrow"/>
+        <rect x="200" y="20" width="190" height="52" rx="8" class="box-felt"/><text x="295" y="42" text-anchor="middle" class="svgt">evaluate.py --seeds 300</text><text x="295" y="60" text-anchor="middle" class="svgm">greedy on the panel</text>
+        <rect x="200" y="84" width="190" height="52" rx="8" class="box-felt"/><text x="295" y="106" text-anchor="middle" class="svgt">diagnose_hand_play.py</text><text x="295" y="124" text-anchor="middle" class="svgm">best-hand and discard rates</text>
+        <rect x="200" y="148" width="190" height="52" rx="8" class="box-felt"/><text x="295" y="170" text-anchor="middle" class="svgt">export_tb_curves.py</text><text x="295" y="188" text-anchor="middle" class="svgm">curves → CSV</text>
+        <path d="M142 100 C 170 100, 170 46, 198 46" class="arrow"/>
+        <path d="M142 110 C 170 110, 170 174, 198 174" class="arrow"/>
+        <path d="M392 46 C 430 46, 430 100, 468 100" class="arrow"/><path d="M392 110 L 468 110" class="arrow"/><path d="M392 174 C 430 174, 430 120, 468 120" class="arrow"/>
+        <rect x="470" y="70" width="170" height="70" rx="8" class="box-gold"/><text x="555" y="96" text-anchor="middle" class="svgt">data/*.csv</text><text x="555" y="114" text-anchor="middle" class="svgm">runs, eval_summary,</text><text x="555" y="128" text-anchor="middle" class="svgm">eval_histogram, training_curves</text>
+        <path d="M642 95 L 698 60" class="arrow"/><path d="M642 115 L 698 150" class="arrow"/>
+        <rect x="700" y="30" width="180" height="52" rx="8" class="box-blue"/><text x="790" y="52" text-anchor="middle" class="svgt">build_results_page.py</text><text x="790" y="70" text-anchor="middle" class="svgm">→ results page</text>
+        <rect x="700" y="124" width="180" height="52" rx="8" class="box-blue"/><text x="790" y="146" text-anchor="middle" class="svgt">lab notebook entry</text><text x="790" y="164" text-anchor="middle" class="svgm">+ README row, commit, publish</text>
+      </svg>
+      <p class="cap">Figure 5. The CSVs are the only place numbers live; the page is generated from them and the notebook entry cites them, so a number can never disagree with its source.</p>
+    </div>
+    <p class="learn">Glossary and the after-every-run routine: <code>AGENTS.md</code> in the repo. Theory for each stage: primer §4 (PPO), §5 (reward), §6 (action spaces), §8 (the experiment loop).</p>
+  </div>
+</section>
+
+<p class="foot">The training loop · Balatro RL · one of the project's explainer pages · generated numbers are the run05 recipe's; the notebook has every run's.</p>
+</div>
+
+<script>
+(function () {
+  var slider = document.getElementById('steps'), sv = document.getElementById('steps-v');
+  var laps = document.getElementById('t-laps'), games = document.getElementById('t-games'), mins = document.getElementById('t-min'), ck = document.getElementById('t-ckpt');
+  var buf = document.getElementById('buffer');
+  for (var i = 0; i < 8; i++) { var r = document.createElement('div'); r.className = 'row'; r.innerHTML = '<i></i>'; buf.appendChild(r); }
+  var bars = buf.querySelectorAll('.row i');
+  function fmt(n) { return Math.round(n).toLocaleString(); }
+  function update() {
+    var s = +slider.value;
+    sv.textContent = fmt(s);
+    laps.textContent = fmt(s / 4096);
+    games.textContent = fmt(s / 40);
+    mins.textContent = (s / 1450 / 60).toFixed(1) + ' min';
+    ck.textContent = fmt(Math.floor(s / 50000));
+    var fill = (s % 4096) / 4096; if (s > 0 && fill === 0) fill = 1;
+    for (var i = 0; i < 8; i++) bars[i].style.width = (fill * 100) + '%';
+  }
+  slider.addEventListener('input', update);
+  try { var saved = localStorage.getItem('tl-steps'); if (saved) slider.value = saved; } catch (e) {}
+  slider.addEventListener('change', function () { try { localStorage.setItem('tl-steps', slider.value); } catch (e) {} });
+  update();
+})();
+</script>
