@@ -79,7 +79,7 @@ class _BoundRandom(PseudoRandom):
     """Rolls at the extreme of what PseudoRandom can return ("low" or "high"); counts its calls.
     A subclass because jackdaw only rolls Lucky cards for an isinstance(rng, PseudoRandom)."""
 
-    _BELOW_ONE = float.fromhex("0x1.fffffffffffffp-1")    # largest double < 1, as _luajit_random can return
+    _BELOW_ONE = 1.0 - 2.0 ** -52     # the largest roll _luajit_random returns (52-bit mantissa in [1, 2), minus 1)
 
     def __init__(self, mode: str) -> None:
         super().__init__("BOUND")
@@ -184,9 +184,11 @@ def _freeze(gs: dict[str, Any], cards: list) -> bytes:
     return pickle.dumps((cards, gs.get("hand_levels"), gs["blind"], gs.get("jokers", []), rng), protocol=pickle.HIGHEST_PROTOCOL)
 
 
-def _score_frozen(gs: dict[str, Any], blob: bytes, combo: tuple[int, ...] | None, rng_override=None) -> ScoreResult:
+def _score_frozen(gs: dict[str, Any], blob: bytes, combo: tuple[int, ...] | None, rng_override=None,
+                  state_patch: dict[str, Any] | None = None) -> ScoreResult:
     """Thaw a fresh copy and score it; `combo` indexes the frozen cards (None: all are played).
-    `rng_override` replaces the thawed rng (the bound stand-ins)."""
+    `rng_override` replaces the thawed rng (the bound stand-ins); `state_patch` overrides
+    game_state fields for this play only (The Tooth's money)."""
     cards, levels, blind, jokers, rng = pickle.loads(blob)
     if rng_override is not None:
         rng = rng_override
@@ -199,7 +201,7 @@ def _score_frozen(gs: dict[str, Any], blob: bytes, combo: tuple[int, ...] | None
         played, held = [cards[i] for i in combo], [c for i, c in enumerate(cards) if i not in idx]
     return score_hand(
         played_cards=played, held_cards=held, jokers=jokers, hand_levels=levels, blind=blind, rng=rng,
-        probabilities_normal=gs.get("probabilities", {}).get("normal", 1), game_state=dict(gs),
+        probabilities_normal=gs.get("probabilities", {}).get("normal", 1), game_state={**gs, **(state_patch or {})},
         back_key=gs.get("selected_back_key"), blind_chips=blind.chips,
     )
 
@@ -233,14 +235,14 @@ class Scorer:
     def total(self, combo: tuple[int, ...]) -> int:
         return int(self.score(combo).total)
 
-    def bounds(self, combo: tuple[int, ...]) -> tuple[ScoreResult, ScoreResult]:
+    def bounds(self, combo: tuple[int, ...], state_patch: dict[str, Any] | None = None) -> tuple[ScoreResult, ScoreResult]:
         """(lowest, highest) result the real play of `combo` can give (module docstring)."""
         low_rng = _BoundRandom("low")
         with score_guard(self.gs) if _guard else _nullcontext():
-            low = _score_frozen(self.gs, self._blob, tuple(combo), low_rng)
+            low = _score_frozen(self.gs, self._blob, tuple(combo), low_rng, state_patch)
             if low_rng.calls == 0:
                 return low, low
-            return low, _score_frozen(self.gs, self._blob, tuple(combo), _BoundRandom("high"))
+            return low, _score_frozen(self.gs, self._blob, tuple(combo), _BoundRandom("high"), state_patch)
 
 
 def score_total(gs: dict[str, Any], played: list, held: list) -> tuple[int, str]:

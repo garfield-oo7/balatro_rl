@@ -1,0 +1,5 @@
+runs/run06_s1/final.zip: 6486 plays over 300 panel seeds; 4633 of structural combos checked, 1853 not structural
+  inside: 4630 (99.94%)
+  outside: hidden: 3 (0.06%)
+  plays whose bounds differ (low < high): 530
+  blinds seen: 23 kinds; bosses: ['The Arm', 'The Club', 'The Eye', 'The Fish', 'The Flint', 'The Goad', 'The Head', 'The Hook', 'The House', 'The Manacle', 'The Mark', 'The Mouth', 'The Needle', 'The Pillar', 'The Plant', 'The Psychic', 'The Tooth', 'The Wall', 'The Water', 'The Wheel', 'The Window']

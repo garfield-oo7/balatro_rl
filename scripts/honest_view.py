@@ -7,8 +7,10 @@ Three differences from hand_features' legacy pass:
 1. Random effects as bounds. Every play is scored twice by pure_score's `Scorer.bounds`: the
    lowest and the highest total the real play can produce (Lucky cards, Misprint, Bloodstone,
    Space Joker, under any Oops! All 6s). The game's own rng is never read.
-2. Hands left as the engine sees it. The engine lowers hands_left before it scores
-   (jackdaw game.py:632), so Acrobat and Dusk see the play's own count; the legacy view did not.
+2. The state as the engine sees it when it scores. The engine lowers hands_left before scoring
+   (jackdaw game.py:632), so Acrobat and Dusk see the play's own count, and The Tooth takes $1
+   per played card before scoring (game.py _press_play), which Bootstraps reads; the legacy
+   view did neither. (Found by scripts/bounds_field_check.py on run06's games.)
 3. Face-down cards hidden. The Wheel, The House, The Mark and The Fish draw cards face down.
    The player view is the state with those cards taken out of the hand: they are not scored,
    not held for held-card effects, and not counted in the deck tallies. Combos containing one get
@@ -94,9 +96,15 @@ def score_bounds(raw: dict[str, Any], phase: str):
     if not visible:
         return need, []
     scorer = Scorer(gs, view["hand"])
+    blind = gs["blind"]
+    tooth = getattr(blind, "name", "") == "The Tooth" and not getattr(blind, "disabled", False)
     out = []
     for combo in structural_combos(view["hand"]):
-        low, high = scorer.bounds(combo)
+        patch = None
+        if tooth:                                      # $1 per played card, taken before scoring
+            money = gs.get("dollars", 0) - len(combo)
+            patch = {"dollars": money, "money": money}
+        low, high = scorer.bounds(combo, patch)
         out.append((tuple(visible[i] for i in combo), int(low.total), int(high.total), str(low.hand_type)))
     return need, out
 

@@ -87,6 +87,12 @@ class BalatroStatsCallback(BaseCallback):
         self.logger.record("balatro/episodes", self.episodes)
         self.logger.record("balatro/dead_ends", self.dead_ends)
         self.logger.record("time/steps_per_second", self.num_timesteps / max(elapsed, 1e-9))
+        policy = self.model.policy                     # the scored-menu head's learned bias weights (entries 20, 21)
+        if hasattr(policy, "menu_weights"):
+            for name, w in zip(("low", "high", "hidden"), policy.menu_weights.detach().tolist()):
+                self.logger.record(f"menu/w_{name}", w)
+        elif hasattr(policy, "menu_weight"):
+            self.logger.record("menu/w", float(policy.menu_weight))
 
 
 def main() -> None:

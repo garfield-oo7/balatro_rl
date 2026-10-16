@@ -119,3 +119,62 @@ def test_a_face_down_cards_properties_never_reach_the_observation():
                     if not np.array_equal(ref[key], got[key]):
                         leaks.setdefault(key, set()).add(name)
     assert not leaks, leaks
+
+
+def test_the_tooth_takes_its_money_before_bootstraps_reads_it():
+    """Found by bounds_field_check on run06_s2 (seed 100065): The Tooth charges $1 per played card
+    before scoring, so Bootstraps (+2 mult per $5) sees the lower balance."""
+    from jackdaw.engine.blind import Blind
+    for seed in (100000, 100001, 100002):
+        env, _ = _honest_env(seed, "TOOTH")
+        raw = env.raw_state
+        raw["blind"] = Blind.create("bl_tooth", ante=1)
+        raw["jokers"] = [create_joker("j_bootstraps")]
+        raw["dollars"] = 12                                  # 12 -> 7 after five cards: one fewer +2 mult step
+        _, combos = score_bounds(raw, env._phase())  # noqa: SLF001
+        combo, low, high, _ = max(combos, key=lambda t: (len(t[0]), t[1]))
+        assert low == high == _play(env, combo), seed
+
+
+# --- golden fixture: freezes the observation run07 trains on ----------------------------------
+HONEST_GOLDEN = ROOT / "tests" / "fixtures" / "obs_golden_honest_run07.npz"
+HONEST_KEYS = ("hand_summary", "menu", "menu_high", "menu_hidden", "global", "hand_card")
+
+
+def collect_honest_obs(seeds: int = 120, steps: int = 200) -> dict[str, np.ndarray]:
+    """The legacy golden walk (random legal actions, injected jokers) in honest mode, plus four
+    states with forced face-down cards (the walk rarely reaches The Wheel, House, Mark or Fish)."""
+    sys.path.insert(0, str(ROOT / "tests"))
+    from test_pure_score import golden_walk
+    rows: dict[str, list] = {k: [] for k in ("seed", "step", *HONEST_KEYS)}
+
+    def rec(seed, step, env, obs):
+        rows["seed"].append(seed)
+        rows["step"].append(step)
+        for k in HONEST_KEYS:
+            rows[k].append(np.array(obs[k], copy=True))
+    golden_walk(seeds, steps, rec, env_factory=lambda: HandSummaryWrapper(RunWrapper(make_base_env(seed_prefix="GOLD")), scored_menu=True, honest=True))
+    for seed in (100001, 100002, 100003, 100004):
+        env, _ = _honest_env(seed, "SWAP")
+        for pos in (0, 3):
+            env.raw_state["hand"][pos].facing = "back"
+        rec(seed, -1, env, _all_obs(env))
+    return {k: np.array(v) if k in ("seed", "step") else np.stack(v) for k, v in rows.items()}
+
+
+def test_honest_observations_are_bit_identical_to_the_run07_fixture():
+    gold = np.load(HONEST_GOLDEN)
+    now = collect_honest_obs(int(gold["seeds"]), int(gold["steps"]))
+    assert now["seed"].tolist() == gold["seed"].tolist() and now["step"].tolist() == gold["step"].tolist()
+    assert int((gold["menu_high"] > gold["menu"]).any(axis=1).sum()) >= 50          # bounds that differ are in it
+    assert int(gold["menu_hidden"].any(axis=1).sum()) >= 4                           # and face-down states
+    for k in HONEST_KEYS:
+        assert now[k].tobytes() == gold[k].tobytes(), k
+
+
+if __name__ == "__main__":                                 # regenerate only when the honest observation changes on purpose
+    out = collect_honest_obs()
+    HONEST_GOLDEN.parent.mkdir(exist_ok=True)
+    np.savez_compressed(HONEST_GOLDEN, seeds=120, steps=200, **out)
+    print(f"wrote {HONEST_GOLDEN}: {len(out['seed'])} states, {(out['menu_high'] > out['menu']).any(axis=1).sum()} with differing bounds, "
+          f"{out['menu_hidden'].any(axis=1).sum()} with face-down cards")
