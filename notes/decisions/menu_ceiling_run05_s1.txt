@@ -1,0 +1,8 @@
+1471 hand-play decisions over 50 panel seeds (runs/run05_s1/final.zip trajectory)
+menu argmax scores as much as the best offered combo: 1297/1471 = 88.2%; mean ratio 0.951
+a clearing combo was on offer: 417; the menu argmax clears in 405 = 97%
+misses 174; with no jokers: 5; ratio quartiles [0.4, 0.56, 0.81]
+  best combo size: {1: 32, 2: 7, 4: 34, 3: 3, 5: 98}
+  blind: [('Big Blind', 65), ('Small Blind', 40), ('The Manacle', 16), ('The Window', 12), ('The Psychic', 9), ('The Pillar', 8)]
+  jokers present: [("Card(center='j_raised_fist', name='Raised Fist')", 48), ("Card(center='j_jolly', name='Jolly Joker')", 27), ("Card(center='j_ring_master', name='Showman')", 25), ("Card(center='j_walkie_talkie', name='Walkie Talkie')", 25), ("Card(center='j_hiker', name='Hiker')", 25), ("Card(center='j_trousers', name='Spare Trousers')", 24), ("Card(center='j_mystic_summit', name='Mystic Summit')", 24), ("Card(center='j_popcorn', name='Popcorn')", 22)]
+cost: hand summary 1.17 ms median; summary + menu from one pass 1.18 ms (p90 2.31)

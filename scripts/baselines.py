@@ -51,13 +51,9 @@ PHASE_PREFERENCE = [ActionType.CashOut, ActionType.SelectBlind, ActionType.NextR
 
 # --- scoring ---------------------------------------------------------------
 def score_cards(gs: dict, played: list, held: list) -> int:
-    result = score_hand(
-        played_cards=played, held_cards=held, jokers=copy.deepcopy(gs.get("jokers", [])),
-        hand_levels=gs.get("hand_levels"), blind=gs["blind"], rng=copy.deepcopy(gs["rng"]),
-        probabilities_normal=gs.get("probabilities", {}).get("normal", 1), game_state=gs,
-        back_key=gs.get("selected_back_key"), blind_chips=gs["blind"].chips,
-    )
-    return int(result.total)
+    """Score from a copy of everything score_hand writes (hand_features.score_cards, entry 19)."""
+    from hand_features import score_cards as _isolated
+    return _isolated(gs, played, held)[0]
 
 
 def all_combos(n: int) -> list[tuple[int, ...]]:

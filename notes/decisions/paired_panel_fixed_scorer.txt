@@ -1,0 +1,24 @@
+## seed 1: run04 vs run05 at 5M (fixed scorer)
+A runs/run04_s1/final.zip: 4.12 blinds, Ante 1 cleared 52%
+B runs/run05_s1/final.zip: 4.99 blinds, Ante 1 cleared 64%
+B - A per panel seed: +0.88 ± 0.49 (95% CI, n=300); B better on 142, worse on 94, tied 64
+## seed 1: run04 vs run05 at 2M (fixed scorer)
+A runs/run04_s1/final_2M.zip: 3.96 blinds, Ante 1 cleared 47%
+B runs/run05_s1/final_2M.zip: 4.07 blinds, Ante 1 cleared 51%
+B - A per panel seed: +0.11 ± 0.47 (95% CI, n=300); B better on 112, worse on 111, tied 77
+## seed 2: run04 vs run05 at 5M (fixed scorer)
+A runs/run04_s2/final.zip: 4.98 blinds, Ante 1 cleared 65%
+B runs/run05_s2/final.zip: 4.77 blinds, Ante 1 cleared 63%
+B - A per panel seed: -0.20 ± 0.42 (95% CI, n=300); B better on 107, worse on 118, tied 75
+## seed 2: run04 vs run05 at 2M (fixed scorer)
+A runs/run04_s2/final_2M.zip: 4.18 blinds, Ante 1 cleared 53%
+B runs/run05_s2/final_2M.zip: 4.39 blinds, Ante 1 cleared 59%
+B - A per panel seed: +0.21 ± 0.40 (95% CI, n=300); B better on 114, worse on 93, tied 93
+## seed 3: run04 vs run05 at 5M (fixed scorer)
+A runs/run04_s3/final.zip: 4.95 blinds, Ante 1 cleared 64%
+B runs/run05_s3/final.zip: 4.78 blinds, Ante 1 cleared 63%
+B - A per panel seed: -0.17 ± 0.48 (95% CI, n=300); B better on 115, worse on 116, tied 69
+## seed 3: run04 vs run05 at 2M (fixed scorer)
+A runs/run04_s3/final_2M.zip: 3.72 blinds, Ante 1 cleared 45%
+B runs/run05_s3/final_2M.zip: 2.88 blinds, Ante 1 cleared 36%
+B - A per panel seed: -0.84 ± 0.43 (95% CI, n=300); B better on 91, worse on 145, tied 64

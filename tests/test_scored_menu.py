@@ -119,3 +119,40 @@ def test_bias_head_makes_a_dominant_weight_play_the_menu_argmax():
     env, obs = _menu_env(100004)
     a, _ = model.predict(obs, action_masks=env.action_masks(), deterministic=True)
     assert int(a) == int(np.argmax(obs["menu"]))
+
+
+def _live_snapshot(raw: dict):
+    hl = raw["hand_levels"]
+    levels = {ht: (h.level, h.chips, h.mult, h.played, h.played_this_round, h.visible) for ht, h in hl._hands.items()}  # noqa: SLF001
+    cards = [(c.center_key, repr(getattr(c, "ability", None)), repr(getattr(c, "edition", None)), getattr(c, "seal", None),
+              getattr(c, "vampired", None), getattr(c, "lucky_trigger", None)) for c in raw["hand"]]
+    blind = (getattr(raw["blind"], "triggered", None), getattr(raw["blind"], "chips", None))
+    return levels, cards, blind
+
+
+def test_scoring_for_the_observation_never_writes_to_the_live_game():
+    """Entry 19: score_hand's record_play, The Arm, Space Joker, blind.triggered, Vampire and Midas
+    Mask wrote through the hand summary's shallow view into the real game from run05 on."""
+    from jackdaw.engine.card_factory import create_joker
+
+    from hand_features import compute_menu, compute_features, score_structural
+    for jokers in ([], ["j_midas_mask", "j_vampire", "j_space", "j_supernova"]):
+        env, _ = _menu_env(100002)
+        raw = env.raw_state
+        raw["jokers"] = [create_joker(k) for k in jokers]
+        before = _live_snapshot(raw)
+        for _ in range(3):
+            sc = score_structural(raw, env._phase())  # noqa: SLF001
+            compute_features(raw, env._phase(), sc)  # noqa: SLF001
+            compute_menu(env.action_table, sc)
+        assert _live_snapshot(raw) == before, jokers
+
+
+def test_exhaustive_scores_do_not_depend_on_scoring_order():
+    from jackdaw.engine.card_factory import create_joker
+    env, _ = _menu_env(100004)
+    raw = env.raw_state
+    raw["jokers"] = [create_joker("j_supernova")]
+    gs = prepare_state(raw)
+    combo = tuple(range(5))
+    assert len({score_combo(gs, combo) for _ in range(4)}) == 1

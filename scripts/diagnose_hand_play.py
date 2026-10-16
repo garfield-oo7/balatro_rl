@@ -32,18 +32,14 @@ OUT = ROOT / "data" / "hand_play_diagnostic.csv"
 
 
 def score_combo(gs: dict, combo: tuple[int, ...]) -> int:
-    """Score playing hand[combo] from a copy of the live game state, without stepping it."""
+    """Score playing hand[combo] from a copy of the game state, without stepping it. Each call
+    copies everything score_hand writes (hand_features.score_cards), so scores do not depend on
+    the order combos are scored in (entry 19: record_play accumulated across the loop)."""
+    from hand_features import score_cards
     hand = gs["hand"]
     played = [hand[i] for i in combo]
     held = [c for i, c in enumerate(hand) if i not in combo]
-    # score_hand can mutate jokers (Ice Cream, Popcorn) and consumes rng: copy both per call.
-    result = score_hand(
-        played_cards=played, held_cards=held, jokers=copy.deepcopy(gs.get("jokers", [])),
-        hand_levels=gs.get("hand_levels"), blind=gs["blind"], rng=copy.deepcopy(gs["rng"]),
-        probabilities_normal=gs.get("probabilities", {}).get("normal", 1), game_state=gs,
-        back_key=gs.get("selected_back_key"), blind_chips=gs["blind"].chips,
-    )
-    return int(result.total)
+    return score_cards(gs, played, held)[0]
 
 
 def prepare_state(raw: dict) -> dict:

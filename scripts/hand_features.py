@@ -68,12 +68,18 @@ def scoring_view(raw: dict[str, Any]) -> dict[str, Any]:
 
 
 def score_cards(gs: dict, played: list, held: list) -> tuple[int, str]:
-    """(score, hand type) for playing `played` from the view `gs`; the live game is untouched."""
+    """(score, hand type) for playing `played` from the view `gs`; the live game is untouched.
+
+    score_hand writes to what it is given (entry 19): hand_levels.record_play on every call, The
+    Arm's level-down, Space Joker's level-up, blind.triggered, and the played cards (Vampire and
+    Midas Mask call set_ability, lucky_trigger, vampired). Every one of those is copied per call,
+    together, so card references inside them stay consistent; jokers and rng as before."""
+    played_c, held_c, levels, blind = copy.deepcopy((played, held, gs.get("hand_levels"), gs["blind"]))
     r = score_hand(
-        played_cards=played, held_cards=held, jokers=copy.deepcopy(gs.get("jokers", [])),
-        hand_levels=gs.get("hand_levels"), blind=gs["blind"], rng=copy.deepcopy(gs["rng"]),
-        probabilities_normal=gs.get("probabilities", {}).get("normal", 1), game_state=gs,
-        back_key=gs.get("selected_back_key"), blind_chips=gs["blind"].chips,
+        played_cards=played_c, held_cards=held_c, jokers=copy.deepcopy(gs.get("jokers", [])),
+        hand_levels=levels, blind=blind, rng=copy.deepcopy(gs["rng"]),
+        probabilities_normal=gs.get("probabilities", {}).get("normal", 1), game_state=dict(gs),
+        back_key=gs.get("selected_back_key"), blind_chips=blind.chips,
     )
     return int(r.total), str(r.hand_type)
 
