@@ -116,7 +116,7 @@ tr.best td { background: var(--felt-soft); }
 <div class="grid">
   <div class="card">
     <h2>Learning curve: blinds beaten during training</h2>
-    <p class="note">Moving average over the last 200 training episodes, logged after each PPO update. The four 5M-step runs (run03 and its seeds 1–3) span the axis; the four 1M-step runs occupy the left fifth. Thin green lines: seeds 1–3 of the 1M recipe (run02_s*); thin blue lines: seeds 1–3 of the 5M recipe (run03_s*). Dashed line: Ante 1 cleared (3 blinds).</p>
+    <p class="note">Moving average over the last 200 training episodes, logged after each PPO update. The four 5M-step runs (run03 and its seeds 1–3) span the axis; the four 1M-step runs occupy the left fifth. Thin green lines: seeds 1–3 of the 1M recipe (run02_s*); thin blue lines: seeds 1–3 of the 5M recipe (run03_s*). Dashed line: Ante 1 cleared (3 blinds). run04_s* and run05_s* (entries 16–18) were trained to 2M and then continued to 5M, so their curves also span the axis.</p>
     <div class="chart" id="c-train"><div class="tip"></div></div>
     <div class="legend" id="l-train"></div>
     <p class="read"><b>How to read it.</b> run01 never leaves zero: it learned to stall instead of play. run02 (seed 0) trails its three sibling seeds until 600k steps, then takes off between 800k and 1M while they plateau near 0.6: at this budget the recipe's result depends on whether the takeoff happens before the steps run out. run03 is seed 0 continued: identical to run02 through 1M, about 3 blinds by 3M, then it wanders between 2 and 3.6 for the last three million steps with no trend. Its three sibling seeds are their 1M copies continued (identical curves through 1M): all three leave the 0.6 plateau between 1M and 2M, seeds 1 and 3 settle near 2.2–2.7, and seed 2 is slower and still climbing at 5M (1.2 at 2M, 2.2 at 4M). All eight copies were dealt the same games (jackdaw seeds episodes by environment index, not by <code>--seed</code>), so their spread is initialisation and sampling variance alone.</p>
@@ -147,6 +147,16 @@ tr.best td { background: var(--felt-soft); }
     <div class="chart" id="c-feat"><div class="tip"></div></div>
     <div class="legend" id="l-feat"></div>
     <p class="read"><b>How to read it.</b> Seeds 1 and 2 move right (4.35 and 5.11 blinds against 3.96 and 4.18); seed 3 moves left (3.16 against 3.72). Across seeds 4.21 ± 0.98 against 3.95 ± 0.23: a higher mean, a much wider spread, no measured difference yet. What did change on every seed is the tail: run04 never passed 15 blinds, run05 reached the Ante 8 boss five times in 900 panel runs and beat it once (seed 3, 24 blinds), and the share of discards thrown while already holding a winning hand fell from 32–36% to 15–27%.</p>
+  </div>
+</div>
+
+<div class="grid one">
+  <div class="card">
+    <h2>The same pairs continued to 5M steps</h2>
+    <p class="note">Each 2M model above, continued to 5M steps with the same seed, flags and run folder (notebook entry 18). The decision rule was written before launch: the features count as a win only if every run05 seed beats its run04 pair and run05's spread across seeds shrinks. Light bars run04, dark bars run05.</p>
+    <div class="chart" id="c-feat5"><div class="tip"></div></div>
+    <div class="legend" id="l-feat5"></div>
+    <p class="read"><b>How to read it.</b> All three pairs now move right: 5.69 / 5.40 / 5.38 blinds against 4.12 / 4.98 / 4.95. Across seeds 5.49 ± 0.17 against 4.68 ± 0.49, so the rule is met: run05's spread fell from 0.98 to 0.17 while run04's rose from 0.23 to 0.49. Seed for seed on the same panel seeds, the gaps are +1.57 ± 0.51, +0.42 ± 0.46 and +0.44 ± 0.50; only seed 1's excludes zero on its own, so the size of the gain is not measured, only its sign. At 2M the gaps were +0.39, +0.92 and −0.56, so the gain neither clearly grows nor fades with budget. The tail went the other way: no 5M model reached the Ante 8 boss (best runs 16 and 22 blinds), where the 2M run05 models did so five times. Discards thrown while already holding a winning hand: 31–36% for run04, 11–15% for run05.</p>
   </div>
 </div>
 
@@ -185,7 +195,7 @@ tr.best td { background: var(--felt-soft); }
   </div>
   <div class="card">
     <h2>Runs</h2>
-    <p class="note">What changed between runs. All: MaskablePPO with SB3 defaults, 8 parallel simulators, Red Deck, White Stake. run02_s1–s3 are the run02 recipe with training seeds 1–3; they trained alongside run03, so their steps/s are not comparable with run02's. run03_s1–s3 are the same recipe for 5M steps: s1 and s2 trained at the same time as each other and s3 alone, so only s3's steps/s is a clean figure (sharing the machine with one other run costs about 9%).</p>
+    <p class="note">What changed between runs. All: MaskablePPO with SB3 defaults, 8 parallel simulators, Red Deck, White Stake. run02_s1–s3 are the run02 recipe with training seeds 1–3; they trained alongside run03, so their steps/s are not comparable with run02's. run03_s1–s3 are the same recipe for 5M steps: s1 and s2 trained at the same time as each other and s3 alone, so only s3's steps/s is a clean figure (sharing the machine with one other run costs about 9%). The @5M rows are the 2M runs continued: their minutes and steps/s cover the 3M-step continuation only, three runs sharing the machine.</p>
     <div class="tablewrap"><table id="t-runs"><thead><tr><th>Run</th><th>Reward</th><th>Idle masked</th><th class="num">Steps</th><th class="num">Step cap</th><th class="num">Minutes</th><th class="num">Steps/s</th><th class="num">Train blinds (end)</th><th class="num">Eval blinds</th></tr></thead><tbody></tbody></table></div>
     <p class="read"><b>Definitions.</b> Blinds beaten: blinds cleared before the run ended, counted from game state. Win: reached Ante 8. Train blinds (end): the moving average at the last update; eval blinds: greedy policy on the panel.</p>
   </div>
@@ -229,20 +239,24 @@ tr.best td { background: var(--felt-soft); }
   var S2F = stats(greedy.filter(function (r) { return /^run04_s\d+$/.test(r.agent); }).map(function (r) { return +r.mean_blinds; }));
   var S2L = stats(greedy.filter(function (r) { return /^run03_s\d+@2M$/.test(r.agent); }).map(function (r) { return +r.mean_blinds; }));
   var S2H = stats(greedy.filter(function (r) { return /^run05_s\d+$/.test(r.agent); }).map(function (r) { return +r.mean_blinds; }));
+  var S5F = stats(greedy.filter(function (r) { return /^run04_s\d+@5M$/.test(r.agent); }).map(function (r) { return +r.mean_blinds; }));
+  var S5H = stats(greedy.filter(function (r) { return /^run05_s\d+@5M$/.test(r.agent); }).map(function (r) { return +r.mean_blinds; }));
+  var WIN = greedy.reduce(function (b, r) { return +r.win_rate > +b.win_rate ? r : b; }, greedy[0]);
   var pm = function (st) { return f2(st.mean) + ' ± ' + f2(st.sd); };
   var gap = S5M.n && S1M.n ? (S5M.min > S1M.max ? 'Every 5M copy scores above every 1M copy, including the lucky one, so for this recipe five million steps beats one million across seeds.' : 'The two ranges overlap, so across seeds the extra steps do not separate the budgets.') : '';
   document.getElementById('take').textContent = 'The run02 recipe at one million steps gives ' + f2(S1M.min) + ' to ' + f2(S1M.max) + ' blinds per run across ' + S1M.n + ' training seeds (' + pm(S1M) + '); the ' + f2(R2.mean_blinds) + ' reported first was the best draw, seed 0. '
     + (S5M.n ? 'The same recipe for five million steps gives ' + f2(S5M.min) + ' to ' + f2(S5M.max) + ' across ' + S5M.n + ' seeds (' + pm(S5M) + '). ' + gap + ' ' : '')
     + (S2F.n ? 'With the full 218-combo action table (run04, ' + S2F.n + ' seeds at 2M steps): ' + pm(S2F) + ' against ' + pm(S2L) + ' for the same seeds\' legacy-table checkpoints at 2M, and above every 5M legacy copy. ' : '')
     + (S2H.n ? 'Adding the hand-summary observation (run05, same seeds and budget): ' + pm(S2H) + ', two seeds up and one down, so not yet a measured recipe difference; but run05 reached the Ante 8 boss on five panel runs and won one, the first win in the project. ' : '')
-    + 'Best single model: ' + BEST.agent + ', ' + f2(BEST.mean_blinds) + ' blinds per run on the same 300 held-out seeds (random: ' + f2(RND.mean_blinds) + ', run01: ' + f2(R1.mean_blinds) + '), reaching Ante ' + BEST.max_ante + ' at best. Three of the four 5M curves flatten after about two million steps; seed 2 is still climbing slowly at 5M. No wins yet: the shop is not learned.';
+    + (S5H.n && S5F.n ? 'Both continued to 5M steps: run05 ' + pm(S5H) + ' against run04 ' + pm(S5F) + ', every run05 seed above its run04 pair and the spread down, so the features help; how much is not yet measured, and no 5M model reached the Ante 8 boss. ' : '')
+    + 'Best single model: ' + BEST.agent + ', ' + f2(BEST.mean_blinds) + ' blinds per run on the same 300 held-out seeds (random: ' + f2(RND.mean_blinds) + ', run01: ' + f2(R1.mean_blinds) + '), reaching Ante ' + BEST.max_ante + ' at best. The shop is not learned.';
   var tiles = [
     [BEST.agent + ' · blinds beaten per run', f2(BEST.mean_blinds), '± ' + f2(BEST.blinds_ci95) + ' (95% CI) · greedy · 300 seeds · ' + fk(+BESTRUN.timesteps) + ' steps', true],
     [BEST.agent + ' · mean ante reached', f2(BEST.mean_ante), 'best run: ' + BEST.max_blinds + ' blinds, Ante ' + BEST.max_ante, false],
-    ['1M steps · ' + S1M.n + ' training seeds', pm(S1M), 'mean ± sample sd across seeds · run02 and run02_s1–s3: ' + S1M.list, false],
-    ['5M steps · ' + S5M.n + ' training seeds', pm(S5M), 'mean ± sample sd across seeds · run03 and run03_s1–s3: ' + S5M.list, false],
+    ['1M steps · legacy table · ' + S1M.n + ' seeds', pm(S1M), 'mean ± sample sd across seeds · run02 and run02_s1–s3: ' + S1M.list, false],
+    ['5M steps · legacy table · ' + S5M.n + ' seeds', pm(S5M), 'mean ± sample sd across seeds · run03 and run03_s1–s3: ' + S5M.list, false],
     ['random · blinds per run', f2(RND.mean_blinds), 'the floor, same 300 seeds', false],
-    ['wins (Ante 8) · any agent', (Number(BEST.win_rate) * 100).toFixed(0) + '%', 'expected: the shop is not learned yet', false]
+    ['wins (Ante 8) · any agent', Math.round(+WIN.win_rate * 300) + ' of 300', +WIN.win_rate > 0 ? WIN.agent + ', the only model with a panel win' : 'expected: the shop is not learned yet', false]
   ];
   document.getElementById('tiles').innerHTML = tiles.map(function (t) { return '<div class="tile' + (t[3] ? ' best' : '') + '"><div class="k">' + t[0] + '</div><div class="v">' + t[1] + '</div><div class="s">' + t[2] + '</div></div>'; }).join('');
 
@@ -336,6 +350,7 @@ tr.best td { background: var(--felt-soft); }
   draw(); histChart('c-hist', 'l-hist', D.hist, ['random', 'run01 greedy', 'run02 greedy', 'run03 greedy']);
   histChart('c-base', 'l-base', D.hist, ['greedy scripted', 'greedy-discard scripted', 'lookahead scripted', 'run03 greedy']);
   histChart('c-feat', 'l-feat', D.hist, ['run04_s1 greedy', 'run05_s1 greedy', 'run04_s2 greedy', 'run05_s2 greedy', 'run04_s3 greedy', 'run05_s3 greedy'], ['var(--s3)', 'var(--fg)', 'var(--s3)', 'var(--fg)', 'var(--s3)', 'var(--fg)'], [0.45, 0.9, 0.45, 0.9, 0.45, 0.9]);
+  histChart('c-feat5', 'l-feat5', D.hist, ['run04_s1@5M greedy', 'run05_s1@5M greedy', 'run04_s2@5M greedy', 'run05_s2@5M greedy', 'run04_s3@5M greedy', 'run05_s3@5M greedy'], ['var(--s3)', 'var(--fg)', 'var(--s3)', 'var(--fg)', 'var(--s3)', 'var(--fg)'], [0.45, 0.9, 0.45, 0.9, 0.45, 0.9]);
   histChart('c-fix', 'l-fix', D.hist, ['run03_s1@2M greedy', 'run04_s1 greedy', 'run03_s2@2M greedy', 'run04_s2 greedy', 'run03_s3@2M greedy', 'run04_s3 greedy'], ['var(--s4)', 'var(--s3)', 'var(--s4)', 'var(--s3)', 'var(--s4)', 'var(--s3)'], [0.4, 1, 0.4, 1, 0.4, 1]);
   var rt; window.addEventListener('resize', function () { clearTimeout(rt); rt = setTimeout(draw, 150); });
 

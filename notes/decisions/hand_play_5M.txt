@@ -1,0 +1,78 @@
+## run04_s1@5M
+run04_s1: 650 PlayHand decisions over 50 seeds
+  played the max-scoring combo on offer:        238/650 = 37%
+  played the max-scoring combo of all 218:      235/650 = 36%
+  played score as a fraction of best on offer:  0.65 (mean)
+  a blind-clearing combo was on offer:          313/650; agent cleared in 174 of those = 56%
+  table dropout hid a better combo than offered:17/650 = 3% of decisions
+  cards played per hand (1..5):                 [0, 0, 4, 2, 644]
+  discards: 548 in 224 blinds = 2.45 per blind; cards per discard (1..5): [0, 0, 24, 199, 325]
+  discarded while a clearing hand was already held: 197/548 = 36%
+  played (instead of discarding) with no clearing hand, discards left, hands to spare: 206/650 plays
+  scorer sanity (predicted == actual score):    564/650
+wrote /Users/garfield007/personal_projects/balatro_rl/data/hand_play_diagnostic.csv
+## run04_s2@5M
+run04_s2: 721 PlayHand decisions over 50 seeds
+  played the max-scoring combo on offer:        275/721 = 38%
+  played the max-scoring combo of all 218:      275/721 = 38%
+  played score as a fraction of best on offer:  0.64 (mean)
+  a blind-clearing combo was on offer:          374/721; agent cleared in 224 of those = 60%
+  table dropout hid a better combo than offered:7/721 = 1% of decisions
+  cards played per hand (1..5):                 [5, 2, 1, 5, 708]
+  discards: 702 in 275 blinds = 2.55 per blind; cards per discard (1..5): [0, 0, 51, 248, 403]
+  discarded while a clearing hand was already held: 242/702 = 34%
+  played (instead of discarding) with no clearing hand, discards left, hands to spare: 226/721 plays
+  scorer sanity (predicted == actual score):    648/721
+wrote /Users/garfield007/personal_projects/balatro_rl/data/hand_play_diagnostic.csv
+## run04_s3@5M
+run04_s3: 796 PlayHand decisions over 50 seeds
+  played the max-scoring combo on offer:        304/796 = 38%
+  played the max-scoring combo of all 218:      304/796 = 38%
+  played score as a fraction of best on offer:  0.64 (mean)
+  a blind-clearing combo was on offer:          418/796; agent cleared in 255 of those = 61%
+  table dropout hid a better combo than offered:4/796 = 1% of decisions
+  cards played per hand (1..5):                 [2, 0, 2, 56, 736]
+  discards: 854 in 306 blinds = 2.79 per blind; cards per discard (1..5): [0, 0, 84, 534, 236]
+  discarded while a clearing hand was already held: 264/854 = 31%
+  played (instead of discarding) with no clearing hand, discards left, hands to spare: 202/796 plays
+  scorer sanity (predicted == actual score):    708/796
+wrote /Users/garfield007/personal_projects/balatro_rl/data/hand_play_diagnostic.csv
+## run05_s1@5M
+run05_s1: 958 PlayHand decisions over 50 seeds
+  played the max-scoring combo on offer:        335/958 = 35%
+  played the max-scoring combo of all 218:      335/958 = 35%
+  played score as a fraction of best on offer:  0.59 (mean)
+  a blind-clearing combo was on offer:          512/958; agent cleared in 320 of those = 62%
+  table dropout hid a better combo than offered:12/958 = 1% of decisions
+  cards played per hand (1..5):                 [8, 79, 78, 62, 731]
+  discards: 634 in 372 blinds = 1.70 per blind; cards per discard (1..5): [0, 38, 15, 164, 417]
+  discarded while a clearing hand was already held: 92/634 = 15%
+  played (instead of discarding) with no clearing hand, discards left, hands to spare: 303/958 plays
+  scorer sanity (predicted == actual score):    777/958
+wrote /Users/garfield007/personal_projects/balatro_rl/data/hand_play_diagnostic.csv
+## run05_s2@5M
+run05_s2: 911 PlayHand decisions over 50 seeds
+  played the max-scoring combo on offer:        255/911 = 28%
+  played the max-scoring combo of all 218:      254/911 = 28%
+  played score as a fraction of best on offer:  0.55 (mean)
+  a blind-clearing combo was on offer:          476/911; agent cleared in 304 of those = 64%
+  table dropout hid a better combo than offered:5/911 = 1% of decisions
+  cards played per hand (1..5):                 [0, 83, 32, 74, 722]
+  discards: 623 in 355 blinds = 1.75 per blind; cards per discard (1..5): [0, 0, 16, 155, 452]
+  discarded while a clearing hand was already held: 88/623 = 14%
+  played (instead of discarding) with no clearing hand, discards left, hands to spare: 239/911 plays
+  scorer sanity (predicted == actual score):    722/911
+wrote /Users/garfield007/personal_projects/balatro_rl/data/hand_play_diagnostic.csv
+## run05_s3@5M
+run05_s3: 854 PlayHand decisions over 50 seeds
+  played the max-scoring combo on offer:        256/854 = 30%
+  played the max-scoring combo of all 218:      255/854 = 30%
+  played score as a fraction of best on offer:  0.60 (mean)
+  a blind-clearing combo was on offer:          454/854; agent cleared in 289 of those = 64%
+  table dropout hid a better combo than offered:27/854 = 3% of decisions
+  cards played per hand (1..5):                 [23, 15, 44, 73, 699]
+  discards: 576 in 339 blinds = 1.70 per blind; cards per discard (1..5): [0, 0, 137, 376, 63]
+  discarded while a clearing hand was already held: 66/576 = 11%
+  played (instead of discarding) with no clearing hand, discards left, hands to spare: 230/854 plays
+  scorer sanity (predicted == actual score):    712/854
+wrote /Users/garfield007/personal_projects/balatro_rl/data/hand_play_diagnostic.csv
