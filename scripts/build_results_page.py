@@ -162,6 +162,16 @@ tr.best td { background: var(--felt-soft); }
   </div>
 </div>
 
+<div class="grid one">
+  <div class="card">
+    <h2>run07 with a scripted shop: the same hand play, a shop that values what it buys</h2>
+    <p class="note">No training (notebook entry 24). run07 plays every hand and blind choice as trained; a rule-based controller runs the shop and the packs. It values each joker as the score with it minus the score without it, on 32 hands dealt from the current deck, divided by the next boss's target, and buys the best value per dollar. Gold: run07 as is. Blue: the scripted shop without a money reserve (arm C). Same 300 panel seeds, each run07 seed, jackdaw ca0c061.</p>
+    <div class="chart" id="c-shop"><div class="tip"></div></div>
+    <div class="legend" id="l-shop"></div>
+    <p class="read"><b>How to read it.</b> The blue distribution sits about three and a half blinds to the right. Blinds per run: run07 as is 7.87 / 7.63 / 7.77; with the scripted shop 11.21 / 11.74 / 11.38, seed for seed +3.34 ± 0.54, +4.11 ± 0.57 and +3.61 ± 0.55. Runs that reach Ante 5 or later rise from 8.8% to 48%, and 7 of the 900 games beat the Ante 8 boss, the project's first wins in the real game (11 across all arms, each replayed with a check that the shop never wrote to the game). The pre-registered rule asked this of the scripted shop <i>with</i> a $0→$25 money reserve (arm D): +2.55 / +2.95 / +2.47 and 42% reaching Ante 5, so it is met: the shop, not hand play, held run07 at Ante 4. The reserve itself costs about one blind per run against arm C, because saving in Ante 1–2 delays the first jokers. run07's own shop under the same money rules (arm B) falls to 4.00 / 6.73 / 5.57: with its preferred purchase masked it sells its jokers, a policy pushed off its training distribution rather than a verdict on money. The scripted shop values jokers as they are now, so it favours jokers that decay (Popcorn, Ice Cream, Gros Michel are three of its five most bought); stage 2 values them over the rest of the ante.</p>
+  </div>
+</div>
+
 <div class="grid">
   <div class="card">
     <h2>Learning curve: blinds beaten during training</h2>
@@ -305,6 +315,9 @@ tr.best td { background: var(--felt-soft); }
   var greedy2 = (D.summary2 || []).filter(function (r) { return r.mode === 'greedy'; });
   var S7 = stats(greedy2.filter(function (r) { return /^run07_s\d+$/.test(r.agent); }).map(function (r) { return +r.mean_blinds; }));
   var S6b = stats(greedy2.filter(function (r) { return /^run06_s\d+$/.test(r.agent); }).map(function (r) { return +r.mean_blinds; }));
+  var SC = stats(greedy2.filter(function (r) { return /^run07_s\d+\+shopC$/.test(r.agent); }).map(function (r) { return +r.mean_blinds; }));
+  var SD = stats(greedy2.filter(function (r) { return /^run07_s\d+\+shopD$/.test(r.agent); }).map(function (r) { return +r.mean_blinds; }));
+  var WINS2 = greedy2.reduce(function (n, r) { return n + Math.round(+r.win_rate * +r.n_seeds); }, 0);
   var WIN = greedy.reduce(function (b, r) { return +r.win_rate > +b.win_rate ? r : b; }, greedy[0]);
   var pm = function (st) { return f2(st.mean) + ' ± ' + f2(st.sd); };
   var gap = S5M.n && S1M.n ? (S5M.min > S1M.max ? 'Every 5M copy scores above every 1M copy, including the lucky one, so for this recipe five million steps beats one million across seeds.' : 'The two ranges overlap, so across seeds the extra steps do not separate the budgets.') : '';
@@ -315,7 +328,7 @@ tr.best td { background: var(--felt-soft); }
     + (S5H.n && S5F.n ? 'Both continued to 5M steps: run05 ' + pm(S5H) + ' against run04 ' + pm(S5F) + ' in the real game, one seed of three above its pair, so no measured difference in blinds; the features do cut discards thrown while holding a winning hand (24–28% to 8–11%). ' : '')
     + (S6.n && S5R.n ? 'The scored menu (run06, ' + S6.n + ' seeds at 5M, entry 20): ' + pm(S6) + ' against ' + pm(S5R) + ' for the same recipe without it (run05r), every seed higher by 2.1 to 3.4 blinds; Ante 1 is cleared on 91–92% of seeds, above the lookahead player\'s 78%. ' : '')
     + (S7.n && S6b.n ? 'On jackdaw ca0c061 (entries 21 and 22), run07 limits the observation to what a player can know: ' + pm(S7) + ' against ' + pm(S6b) + ' for run06 replayed there, seed for seed −0.32, −0.01 and +0.25, no measured cost; it loses more often at the bosses that deal cards face down. ' : '')
-    + 'Best single model on jackdaw e66de78: ' + BEST.agent + ', ' + f2(BEST.mean_blinds) + ' blinds per run on the same 300 held-out seeds (random: ' + f2(RND.mean_blinds) + ', run01: ' + f2(R1.mean_blinds) + '), reaching Ante ' + BEST.max_ante + ' at best. The shop is not learned.';
+    + 'Best single model on jackdaw e66de78: ' + BEST.agent + ', ' + f2(BEST.mean_blinds) + ' blinds per run on the same 300 held-out seeds (random: ' + f2(RND.mean_blinds) + ', run01: ' + f2(R1.mean_blinds) + '), reaching Ante ' + BEST.max_ante + ' at best. The learned shop tracks no value: with a scripted shop, the same run07 hand play reaches ' + (SC.n ? pm(SC) : '–') + ' blinds per run and Ante 5 in about half its runs (entry 24).';
   var tiles = [
     [BEST.agent + ' · blinds beaten per run', f2(BEST.mean_blinds), '± ' + f2(BEST.blinds_ci95) + ' (95% CI) · greedy · 300 seeds · ' + fk(+BESTRUN.timesteps) + ' steps · jackdaw e66de78', true],
     ['run07 · honest observation · jackdaw ca0c061', S7.n ? pm(S7) : '–', S7.n ? 'mean ± sd across ' + S7.n + ' seeds · run06 replayed on ca0c061: ' + pm(S6b) + ' · entry 22' : 'not trained yet', false],
@@ -323,7 +336,8 @@ tr.best td { background: var(--felt-soft); }
     ['1M steps · legacy table · ' + S1M.n + ' seeds', pm(S1M), 'mean ± sample sd across seeds · run02 and run02_s1–s3: ' + S1M.list, false],
     ['5M steps · legacy table · ' + S5M.n + ' seeds', pm(S5M), 'mean ± sample sd across seeds · run03 and run03_s1–s3: ' + S5M.list, false],
     ['random · blinds per run', f2(RND.mean_blinds), 'the floor, same 300 seeds', false],
-    ['wins (Ante 8) · any agent', Math.round(+WIN.win_rate * 300) + ' of 300', +WIN.win_rate > 0 ? WIN.agent + ', the only model with a panel win in the real game' : 'expected: the shop is not learned yet', false]
+    ['run07 + scripted shop · no training · ca0c061', SC.n ? pm(SC) : '–', SC.n ? 'mean ± sd across ' + SC.n + ' seeds · arm C, no reserve · with the reserve (D): ' + pm(SD) + ' · entry 24' : 'not run yet', false],
+    ['wins (Ante 8) · real game', WINS2 ? WINS2 + ' panel games' : Math.round(+WIN.win_rate * 300) + ' of 300', WINS2 ? 'of 3,600 games: run07 hand play with the scripted shop (C, D) or under money masks (B); none without · entry 24' : 'expected: the shop is not learned yet', false]
   ];
   document.getElementById('tiles').innerHTML = tiles.map(function (t) { return '<div class="tile' + (t[3] ? ' best' : '') + '"><div class="k">' + t[0] + '</div><div class="v">' + t[1] + '</div><div class="s">' + t[2] + '</div></div>'; }).join('');
 
@@ -419,6 +433,7 @@ tr.best td { background: var(--felt-soft); }
   histChart('c-feat', 'l-feat', D.hist, ['run04_s1 greedy', 'run05_s1@2M-real greedy', 'run04_s2 greedy', 'run05_s2@2M-real greedy', 'run04_s3 greedy', 'run05_s3@2M-real greedy'], ['var(--s3)', 'var(--fg)', 'var(--s3)', 'var(--fg)', 'var(--s3)', 'var(--fg)'], [0.45, 0.9, 0.45, 0.9, 0.45, 0.9]);
   histChart('c-feat5', 'l-feat5', D.hist, ['run04_s1@5M greedy', 'run05_s1@real greedy', 'run04_s2@5M greedy', 'run05_s2@real greedy', 'run04_s3@5M greedy', 'run05_s3@real greedy'], ['var(--s3)', 'var(--fg)', 'var(--s3)', 'var(--fg)', 'var(--s3)', 'var(--fg)'], [0.45, 0.9, 0.45, 0.9, 0.45, 0.9]);
   if ((D.hist2 || []).length) histChart('c-run07', 'l-run07', D.hist2, ['run06_s1 greedy', 'run07_s1 greedy', 'run06_s2 greedy', 'run07_s2 greedy', 'run06_s3 greedy', 'run07_s3 greedy'], ['var(--felt)', 'var(--gold)', 'var(--felt)', 'var(--gold)', 'var(--felt)', 'var(--gold)'], [0.45, 0.95, 0.45, 0.95, 0.45, 0.95]);
+  if ((D.hist2 || []).some(function (r) { return /\+shopC/.test(r.agent); })) histChart('c-shop', 'l-shop', D.hist2, ['run07_s1 greedy', 'run07_s1+shopC greedy', 'run07_s2 greedy', 'run07_s2+shopC greedy', 'run07_s3 greedy', 'run07_s3+shopC greedy'], ['var(--gold)', 'var(--s4)', 'var(--gold)', 'var(--s4)', 'var(--gold)', 'var(--s4)'], [0.45, 0.95, 0.45, 0.95, 0.45, 0.95]);
   histChart('c-menu', 'l-menu', D.hist, ['run05r_s1 greedy', 'run06_s1 greedy', 'run05r_s2 greedy', 'run06_s2 greedy', 'run05r_s3 greedy', 'run06_s3 greedy'], ['var(--s4)', 'var(--felt)', 'var(--s4)', 'var(--felt)', 'var(--s4)', 'var(--felt)'], [0.45, 0.95, 0.45, 0.95, 0.45, 0.95]);
   histChart('c-fix', 'l-fix', D.hist, ['run03_s1@2M greedy', 'run04_s1 greedy', 'run03_s2@2M greedy', 'run04_s2 greedy', 'run03_s3@2M greedy', 'run04_s3 greedy'], ['var(--s4)', 'var(--s3)', 'var(--s4)', 'var(--s3)', 'var(--s4)', 'var(--s3)'], [0.4, 1, 0.4, 1, 0.4, 1]);
   var rt; window.addEventListener('resize', function () { clearTimeout(rt); rt = setTimeout(draw, 150); });
