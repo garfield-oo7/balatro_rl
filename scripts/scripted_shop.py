@@ -69,7 +69,11 @@ from shop_log import TARGET_LIST, item  # noqa: E402
 ROOT = Path(__file__).resolve().parent.parent
 SHOP_PHASES = ("shop", "pack_opening")
 ARMS = {"A": dict(scripted=False, money=False), "B": dict(scripted=False, money=True),
-        "C": dict(scripted=True, money=False), "D": dict(scripted=True, money=True)}
+        "C": dict(scripted=True, money=False), "D": dict(scripted=True, money=True),
+        # stage 2 valuation (forward simulation, round end, economy); E2: the reserve starts at Ante 3
+        "C2": dict(scripted=True, money=False, stage=2), "D2": dict(scripted=True, money=True, stage=2),
+        "E2": dict(scripted=True, money=True, stage=2, schedule="late")}
+SEQ_ROUNDS, SEQ_HANDS = 3, 3            # stage 2 sequence: 3 rounds x 3 hands, roughly the rest of an ante
 N_HANDS = 32
 PANEL = dict(seeds=300, offset=100_000)
 PILOT = dict(seeds=30, offset=200_000)
@@ -83,15 +87,19 @@ class Thresholds:
     """Set on 30 pilot seeds (offset 200000) by rule firing rates, not blinds (shop_baseline.tsv, entry 24)."""
     buy_bar: float = 0.01          # value per dollar a buy (or a Buffoon pack's expected pick) must clear
     swap_margin: float = 0.3       # offered value (board without the weakest) minus the weakest's value
+    econ_discount: float = 0.5     # stage 2: projected dollars x (mean value per dollar of offers so far) x this
 
 
 THRESHOLDS = Thresholds()
 MIN_SEEN, SEEN_CAP, PACK_DRAWS = 4, 12, 2000   # Buffoon pack estimate: offers needed, offers used, Monte Carlo draws
 
 
-def reserve(ante: int, visit: int) -> int:
-    """Dollars to keep after a purchase: rising over Ante 1-2's shop visits, $25 from Ante 3."""
-    return 25 if ante >= 3 else min(4 * visit, 20)
+def reserve(ante: int, visit: int, schedule: str = "rising") -> int:
+    """Dollars to keep after a purchase: rising over Ante 1-2's shop visits ("rising") or nothing
+    before Ante 3 ("late", arm E2); $25 from Ante 3 either way."""
+    if ante >= 3:
+        return 25
+    return min(4 * visit, 20) if schedule == "rising" else 0
 
 
 # --------------------------------------------------------------------------- valuation
@@ -127,7 +135,7 @@ class Valuation:
     """Joker / Planet values for one shop visit. Every board is scored on the same sampled hands
     with the same NOPEEK rng seeds, so with/without differences carry no sampling noise of their own."""
 
-    def __init__(self, raw: dict[str, Any], seed: int, n_hands: int = N_HANDS) -> None:
+    def __init__(self, raw: dict[str, Any], seed: int, n_hands: int = N_HANDS, stage: int = 1) -> None:
         from jackdaw.engine.blind import Blind
         self.raw = raw
         rr = raw["round_resets"]
@@ -142,9 +150,14 @@ class Valuation:
         self.cards = cards
         rng = np.random.default_rng(seed)
         self.max_size = min(len(cards), int(raw.get("hand_size", 8)) + 6)
-        self.draws = [rng.permutation(len(cards))[:self.max_size] for _ in range(n_hands)]
+        self.stage = stage
+        if stage == 1:
+            self.draws = [rng.permutation(len(cards))[:self.max_size] for _ in range(n_hands)]
+        else:                                          # a sequence of hands per sample, each dealt from the full pool
+            self.draws = [[rng.permutation(len(cards))[:self.max_size] for _ in range(SEQ_ROUNDS * SEQ_HANDS)] for _ in range(n_hands)]
         self.seed_base = (seed % 1_000_000) * 1000
-        self._boards: dict[tuple, np.ndarray] = {}
+        self.exchange = 0.0                            # stage 2: value per projected dollar (set by the controller)
+        self._boards: dict[tuple, tuple[np.ndarray, np.ndarray]] = {}
         self._keep: list = []                          # keeps keyed objects alive, so id() is never reused
         self.n_boards = 0
         self.seconds = 0.0
@@ -158,7 +171,12 @@ class Valuation:
         return gs
 
     def board(self, jokers: list, levels=None, hand_size: int | None = None, probs: dict | None = None) -> np.ndarray:
-        """Best structural-combo score of each sampled hand with this board (cached)."""
+        """Best structural-combo score per sample with this board: per hand (stage 1) or the mean
+        over a sequence (stage 2)."""
+        return self._eval(jokers, levels, hand_size, probs)[0]
+
+    def _eval(self, jokers: list, levels=None, hand_size: int | None = None, probs: dict | None = None) -> tuple[np.ndarray, np.ndarray]:
+        """(scores, dollars) per sample for this board (cached); dollars are 0 in stage 1."""
         levels = self.raw.get("hand_levels") if levels is None else levels
         hand_size = int(self.raw.get("hand_size", 8)) if hand_size is None else hand_size
         probs = dict(self.raw.get("probabilities") or {"normal": 1}) if probs is None else probs
@@ -169,29 +187,63 @@ class Valuation:
         t0 = time.perf_counter()
         size = max(1, min(hand_size, self.max_size))
         gs = self._view(jokers, levels, size, probs)
-        prev = pure_score.set_rng_mode("independent", self.seed_base)
-        try:
-            best = np.empty(len(self.draws))
-            for k, draw in enumerate(self.draws):
-                hand = [self.cards[i] for i in draw[:size]]
-                gs["hand"] = hand
-                scorer = pure_score.Scorer(gs, hand)
-                best[k] = max(scorer.total(c) for c in structural_combos(hand))
-        finally:
-            pure_score.set_rng_mode(prev)
-        self._boards[key] = best
+        dollars = np.zeros(len(self.draws))
+        if self.stage == 1:
+            prev = pure_score.set_rng_mode("independent", self.seed_base)
+            try:
+                best = np.empty(len(self.draws))
+                for k, draw in enumerate(self.draws):
+                    hand = [self.cards[i] for i in draw[:size]]
+                    gs["hand"] = hand
+                    scorer = pure_score.Scorer(gs, hand)
+                    best[k] = max(scorer.total(c) for c in structural_combos(hand))
+            finally:
+                pure_score.set_rng_mode(prev)
+        else:
+            best = self._sequences(gs, dollars)
+        self._boards[key] = (best, dollars)
         self.n_boards += 1
         self.seconds += time.perf_counter() - t0
-        return best
+        return self._boards[key]
 
-    def _gain(self, with_: np.ndarray, without: np.ndarray) -> float:
-        return float(np.mean(with_ - without)) / max(1.0, self.target)
+    def _sequences(self, gs: dict[str, Any], dollars: np.ndarray) -> np.ndarray:
+        """Stage 2: per sample, play SEQ_ROUNDS rounds of SEQ_HANDS hands on one kept board
+        (pure_score.BoardSequence) with jackdaw's round-end step between rounds; mean score per hand."""
+        hands_per_round = int(self.raw["round_resets"].get("hands", 4))
+        discards = int(self.raw["round_resets"].get("discards", 3))
+        out = np.empty(len(self.draws))
+        for k, seq_draws in enumerate(self.draws):
+            seq = pure_score.BoardSequence(gs, self.cards, seed=self.seed_base + k)
+            total = 0.0
+            for r in range(SEQ_ROUNDS):
+                for h in range(SEQ_HANDS):
+                    size = max(1, min(seq.state["hand_size"], self.max_size))
+                    idx = list(seq_draws[r * SEQ_HANDS + h][:size])
+                    hand = [seq.cards[i] for i in idx]
+                    total += float(seq.play(idx, structural_combos(hand), hands_left=max(0, hands_per_round - 1 - h)).total)
+                seq.end_round(hands_left=max(0, hands_per_round - SEQ_HANDS), discards_left=discards)
+            out[k] = total / (SEQ_ROUNDS * SEQ_HANDS)
+            dollars[k] = seq.dollars
+        return out
 
-    def add(self, card, jokers: list | None = None) -> float:
-        """Value of adding `card` to `jokers` (default: the held board)."""
+    def parts(self, with_: tuple, without: tuple) -> tuple[float, float]:
+        """(score gain per hand / boss target, projected dollar gain over the sequence)."""
+        return (float(np.mean(with_[0] - without[0])) / max(1.0, self.target), float(np.mean(with_[1] - without[1])))
+
+    def _gain(self, with_: tuple, without: tuple) -> float:
+        score, dollars = self.parts(with_, without)
+        return score + self.exchange * dollars
+
+    def add_parts(self, card, jokers: list | None = None) -> tuple[float, float]:
         jokers = list(self.raw.get("jokers") or []) if jokers is None else jokers
         size, probs = _passives({**self.raw, "hand_size": self._size_of(jokers)}, card, add=True)
-        return self._gain(self.board(jokers + [card], hand_size=size, probs=probs), self.board(jokers, hand_size=self._size_of(jokers)))
+        return self.parts(self._eval(jokers + [card], hand_size=size, probs=probs), self._eval(jokers, hand_size=self._size_of(jokers)))
+
+    def add(self, card, jokers: list | None = None) -> float:
+        """Value of adding `card` to `jokers` (default: the held board): score part, plus in
+        stage 2 the projected dollars times the exchange rate."""
+        score, dollars = self.add_parts(card, jokers)
+        return score + self.exchange * dollars
 
     def _size_of(self, jokers: list) -> int:
         """Hand size of a sub-board of the held jokers: the live size minus removed jokers' passives."""
@@ -210,7 +262,7 @@ class Valuation:
         """What the board loses if held joker `i` is sold."""
         held = list(self.raw.get("jokers") or [])
         rest = self.without(i)
-        return self._gain(self.board(held), self.board(rest, hand_size=self._size_of(rest)))
+        return self._gain(self._eval(held), self._eval(rest, hand_size=self._size_of(rest)))
 
     def swap(self, i: int, card) -> float:
         """Value of `card` on the board without held joker `i`."""
@@ -231,7 +283,7 @@ class Valuation:
         held = list(self.raw.get("jokers") or [])
         levels = _copy(self.raw.get("hand_levels"))
         levels.level_up(hand_type)
-        return self._gain(self.board(held, levels=levels), self.board(held))
+        return self._gain(self._eval(held, levels=levels), self._eval(held))
 
 
 # --------------------------------------------------------------------------- controller
@@ -266,6 +318,7 @@ class VisitStats:
     best_vpd: float = float("nan")         # best joker value per dollar on first offer (pilot: threshold firing rates)
     best_swap_delta: float = float("nan")
     best_value: float = float("nan")
+    econ_buys: int = 0                     # stage 2: joker buys whose dollar part outweighs their score part
 
 
 class ShopController:
@@ -274,6 +327,8 @@ class ShopController:
     def __init__(self, arm: str, thresholds: Thresholds = THRESHOLDS) -> None:
         self.arm, self.th = arm, thresholds
         self.scripted, self.money = ARMS[arm]["scripted"], ARMS[arm]["money"]
+        self.stage, self.schedule = ARMS[arm].get("stage", 1), ARMS[arm].get("schedule", "rising")
+        self._offer_vpd: dict[int, float] = {}  # stage 2 exchange rate: score value per dollar of each joker offered
         self.episode_seed = 0
         self.visits: list[VisitStats] = []
         self.interest: list[int] = []
@@ -292,7 +347,7 @@ class ShopController:
         if phase == "shop" and self._last_phase not in SHOP_PHASES:
             ante = int(raw["round_resets"]["ante"])
             self.visits.append(VisitStats(ante=ante, dollars_in=int(raw.get("dollars", 0)),
-                                          reserve=reserve(ante, len(self.visits)) if self.money else 0))
+                                          reserve=reserve(ante, len(self.visits), self.schedule) if self.money else 0))
             self._val, self._pending = None, None
         if phase == "pack_opening" and self._last_phase not in SHOP_PHASES:
             self._pending, self._val = None, None    # a pack from a tag, outside the shop: value at this ante
@@ -357,9 +412,12 @@ class ShopController:
     def _valuation(self, raw: dict[str, Any]) -> Valuation:
         key = (len(self.visits), len(raw.get("deck", [])) + len(raw.get("hand", [])) + len(raw.get("discard_pile", [])))
         if self._val is None or self._val_key != key:
-            self._val = Valuation(raw, seed=self.episode_seed * 100 + len(self.visits))
+            self._val = Valuation(raw, seed=self.episode_seed * 100 + len(self.visits), stage=self.stage)
             self._val_key = key
         self._val.raw = raw
+        if self.stage == 2:                             # value of a dollar: what this run's offers bought per dollar
+            rates = list(self._offer_vpd.values())
+            self._val.exchange = (float(np.mean(rates)) if rates else 0.0) * self.th.econ_discount
         return self._val
 
     def act(self, raw: dict[str, Any], phase: str, mask: np.ndarray, table: list) -> tuple[int, str] | None:
@@ -417,8 +475,11 @@ class ShopController:
                 if all(c is not x for x in self._seen):
                     self._seen.append(c)
                 if (BUY, k) in legal:
-                    v = val.add(c)
+                    score_part, dollar_part = val.add_parts(c)
+                    v = score_part + val.exchange * dollar_part
                     vpd = v / max(cost, 1)
+                    if self.stage == 2 and id(c) not in self._offer_vpd:
+                        self._offer_vpd[id(c)] = max(0.0, score_part) / max(cost, 1)
                     if visit is not None:
                         visit.best_vpd = vpd if math.isnan(visit.best_vpd) else max(vpd, visit.best_vpd)
                         visit.best_value = v if math.isnan(visit.best_value) else max(v, visit.best_value)
@@ -438,6 +499,9 @@ class ShopController:
                         options.append((vpd, v, legal[(BUY, k)], "planet", c))
         if options:
             vpd, v, idx, rule, card = max(options, key=lambda o: (o[0], o[1]))
+            if self.stage == 2 and _set(card) == "Joker" and visit is not None:
+                score_part, dollar_part = val.add_parts(card)
+                visit.econ_buys += int(val.exchange * dollar_part > score_part)
             if _set(card) == "Planet":
                 self._pending = ("use", card, "planet_use")
             return idx, rule
@@ -578,18 +642,47 @@ def _event(raw, phase, fa, seed, rule) -> dict:
             "key": key, "set": kind, "cost": cost, "dollars": int(raw.get("dollars", 0)), "rule": rule}
 
 
-def run_job(job: tuple) -> dict:
-    """One (model, arm) over a seed range, in order, on a fresh env (reevaluate.py's pattern)."""
+def run_job(job: tuple, ckpt: str | None = None) -> dict:
+    """One (model, arm) over a seed range, in order, on a fresh env (reevaluate.py's pattern).
+    With `ckpt` (a directory), each finished game is appended to <ckpt>/<agent>_<arm>.jsonl and a
+    restarted job skips the seeds already there: every game is seeded by its own panel seed, so a
+    resumed job gives the same rows (tests/test_scripted_shop.py checks it)."""
     agent, model_path, arm, n_seeds, offset, th = job
     from sb3_contrib import MaskablePPO
+    done: dict[int, dict] = {}
+    path = None
+    if ckpt:
+        path = Path(ckpt) / f"{agent}_{arm}.jsonl"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        if path.exists():
+            for line in open(path):
+                if line.strip():
+                    d = json.loads(line)
+                    if d.get("thresholds") == th:          # a checkpoint from other thresholds is never reused
+                        done[d["row"]["seed"]] = d
     model = MaskablePPO.load(str(ROOT / model_path), device="cpu")
     env = make_env(honest_menu=True)
     ctrl = ShopController(arm, Thresholds(**th))
     rows, events = [], []
     t0 = time.perf_counter()
+    seconds = sum(d.get("seconds", 0.0) for d in done.values())
     for k in range(n_seeds):
-        rows.append(play_seed(env, model, ctrl, offset + k, events))
-    return {"agent": agent, "arm": arm, "rows": rows, "events": events, "seconds": time.perf_counter() - t0}
+        seed = offset + k
+        if seed in done:
+            rows.append(done[seed]["row"])
+            events += done[seed]["events"]
+            continue
+        t1, ev = time.perf_counter(), []
+        rows.append(play_seed(env, model, ctrl, seed, ev))
+        events += ev
+        if path is not None:
+            with open(path, "a") as f:
+                f.write(json.dumps({"thresholds": th, "row": rows[-1], "events": ev, "seconds": time.perf_counter() - t1}) + "\n")
+    return {"agent": agent, "arm": arm, "rows": rows, "events": events, "seconds": seconds + time.perf_counter() - t0}
+
+
+def _run_job_ckpt(args: tuple) -> dict:
+    return run_job(*args)
 
 
 def summarize(res: dict) -> dict:
@@ -606,7 +699,8 @@ def summarize(res: dict) -> dict:
         "joker_buys_per_visit": tot("joker_buys") / nv, "planet_buys_per_visit": tot("planet_buys") / nv,
         "pack_picks_per_visit": tot("pack_picks") / nv, "swaps_per_visit": tot("swaps") / nv,
         "exceptions_per_visit": tot("exceptions") / nv, "packs_opened_per_visit": tot("packs_opened") / nv,
-        "pack_estimates_per_visit": tot("pack_estimates") / nv, "packs_declined_per_visit": tot("packs_declined") / nv, "rerolls_per_visit": tot("rerolls") / nv,
+        "pack_estimates_per_visit": tot("pack_estimates") / nv, "packs_declined_per_visit": tot("packs_declined") / nv,
+        "econ_buys_per_visit": tot("econ_buys") / nv, "rerolls_per_visit": tot("rerolls") / nv,
         "reroll_spend_per_visit": tot("reroll_spend") / nv, "dollars_at_entry": float(np.mean([v["dollars_in"] for v in visits])) if visits else 0.0,
         "dollars_at_entry_ante12": float(np.mean([v["dollars_in"] for v in visits if v["ante"] <= 2] or [0])),
         "interest_per_round": float(np.mean([int(x) for r in rows for x in r["interest"].split()] or [0])),
@@ -660,6 +754,51 @@ def report(results: list[dict]) -> list[str]:
         lines.append(f"  {r['agent']} {r['arm']}: {s['ante_hist']} | {s['end_ante4']:.3f} | {xm:.2f} | {s['dollars_at_entry']:.1f} | "
                      f"(Ante 1-2 {s['dollars_at_entry_ante12']:.1f}) | {s['interest_per_round']:.2f} | {s['reroll_spend_per_visit']:.2f} | {buys:.2f} | {s['swaps_per_visit']:.3f} | "
                      f"{s['exceptions_per_visit']:.3f} | {s['seconds_per_valuation']:.3f} | {s['seconds_per_visit']:.3f}")
+    return lines
+
+
+def _verdict(diffs: list[tuple[float, float]], up: str, down: str) -> str:
+    """Pre-registered three-way reading over the three seeds: all CIs above zero, all below, or neither."""
+    if len(diffs) == 3 and all(m - ci > 0 for m, ci in diffs):
+        return up
+    if len(diffs) == 3 and all(m + ci < 0 for m, ci in diffs):
+        return down
+    return "no measured difference"
+
+
+def report_stage2(results: list[dict]) -> list[str]:
+    """Stage 2 pre-registration (shop_baseline.tsv): C2 - C and E2 - C2 primary; D2 - D, E2 - D2 and
+    stage 1's rule for D2 and E2 against A secondary. Stage 1's C and D come from per_seed.csv."""
+    by = {(r["agent"], r["arm"]): [x["blinds"] for x in r["rows"]] for r in results}
+    rec: dict[str, list[int]] = defaultdict(list)
+    for row in csv.DictReader(open(ROOT / "data" / "jackdaw_ca0c061" / "per_seed.csv")):
+        if "+shop" in row["agent"] and row["mode"] == "greedy":
+            rec[row["agent"]].append(int(row["blinds"]))
+    lines = []
+    for label, a_of, b_of, up, down in (
+            ("C2 - C (primary)", lambda g: rec[f"{g}+shopC"], lambda g: by.get((g, "C2")), "stage 2 valuation IMPROVES the shop", "stage 2 valuation is WORSE"),
+            ("E2 - C2 (primary)", lambda g: by.get((g, "C2")), lambda g: by.get((g, "E2")), "a reserve from Ante 3 HELPS", "a reserve from Ante 3 COSTS"),
+            ("D2 - D", lambda g: rec[f"{g}+shopD"], lambda g: by.get((g, "D2")), "improves", "worse"),
+            ("E2 - D2", lambda g: by.get((g, "D2")), lambda g: by.get((g, "E2")), "the later reserve recovers D's cost", "the later reserve costs more")):
+        diffs = []
+        for g, _ in MODELS:
+            a, b = a_of(g), b_of(g)
+            if a and b and len(a) == len(b):
+                m, ci = paired(a, b)
+                diffs.append((m, ci))
+                lines.append(f"{g} {label}: {m:+.2f} +/- {ci:.2f}")
+        lines.append(f"  -> {label}: {_verdict(diffs, up, down)}")
+    for arm in ("D2", "E2"):
+        ok = []
+        for g, _ in MODELS:
+            if by.get((g, "A")) and by.get((g, arm)):
+                m, ci = paired(by[(g, "A")], by[(g, arm)])
+                ok.append(m >= 1.0 and m - ci > 0)
+        share = {k: np.mean([x["ante"] >= 5 for r in results if r["arm"] == k for x in r["rows"]]) for k in ("A", arm)
+                 if any(r["arm"] == k for r in results)}
+        if len(share) == 2:
+            lines.append(f"stage 1 rule for {arm} vs A: +1.0 with CI > 0 on every seed {all(ok) and len(ok) == 3}; "
+                         f"Ante 5+ {100 * share['A']:.1f}% -> {100 * share[arm]:.1f}% (doubled: {share[arm] >= 2 * share['A']})")
     return lines
 
 
@@ -722,7 +861,8 @@ def main() -> None:
     models = [m for m in MODELS if args.models is None or m[0] in args.models]
     jobs = [(agent, path, arm, n, cfg["offset"], th) for agent, path in models for arm in args.arms]
     with ProcessPoolExecutor(args.workers) as pool:
-        results = list(pool.map(run_job, jobs))
+        ckpt = str(Path(args.out) / "ckpt") if args.out else None      # --out also makes the run resumable
+        results = list(pool.map(_run_job_ckpt, [(j, ckpt) for j in jobs]))
     out = Path(args.out) if args.out else None
     if out:
         out.mkdir(parents=True, exist_ok=True)
@@ -745,6 +885,8 @@ def main() -> None:
             if got != rec:
                 raise SystemExit("arm A does not reproduce run07: the controller changes something outside the shop; nothing recorded")
     print("\n".join(report(results)))
+    if any(ARMS[r["arm"]].get("stage", 1) == 2 for r in results):
+        print("\n".join(report_stage2(results)))
     if args.record:
         record(results, th, cfg["offset"])
 

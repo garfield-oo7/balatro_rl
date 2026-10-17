@@ -224,3 +224,103 @@ def test_pack_estimate_needs_enough_offers_and_rises_with_their_value():
     jumbo = ctrl._pack_estimate(val, "p_buffoon_jumbo_1", raw["jokers"], 4)
     mega = ctrl._pack_estimate(val, "p_buffoon_mega_1", raw["jokers"], 4)
     assert 0 < normal < jumbo < mega
+
+
+# ---------------------------------------------------------------- stage 2 (forward simulation)
+
+def _seq(raw, val, seed=7):
+    gs = val._view(list(raw["jokers"]), raw["hand_levels"], int(raw["hand_size"]), dict(raw["probabilities"]))
+    return pure_score.BoardSequence(gs, val.cards, seed=seed)
+
+
+def _play_hands(seq, n, rng_seed=0):
+    from hand_features import structural_combos
+    rng = np.random.default_rng(rng_seed)
+    totals = []
+    for h in range(n):
+        idx = list(rng.permutation(len(seq.cards))[:8])
+        totals.append(seq.play(idx, structural_combos([seq.cards[i] for i in idx]), hands_left=2).total)
+    return totals
+
+
+def test_forward_simulation_grows_scaling_jokers_on_the_kept_board():
+    env = _shop_env()
+    raw = env.raw_state
+    raw["jokers"] = [create_joker("j_green_joker"), create_joker("j_hiker")]
+    val = ss.Valuation(raw, seed=8, stage=2)
+    with pure_score.score_guard(raw):
+        seq = _seq(raw, val)
+        _play_hands(seq, 9)
+    green = next(j for j in seq.jokers if j.ability["name"] == "Green Joker")
+    assert green.ability["mult"] == 9                                     # +1 mult per hand played
+    assert sum(c.ability.get("perma_bonus", 0) for c in seq.cards) > 0    # Hiker's bonus stays on the cards
+    assert sum(c.ability.get("perma_bonus", 0) for c in raw["deck"]) == 0
+    assert next(j for j in raw["jokers"] if j.ability["name"] == "Green Joker").ability["mult"] == 0
+
+
+def test_round_end_step_on_a_copy_leaves_the_live_game_unchanged():
+    env = _shop_env()
+    raw = env.raw_state
+    raw["jokers"] = [create_joker(k) for k in ("j_golden", "j_egg", "j_popcorn", "j_gros_michel", "j_turtle_bean")]
+    val = ss.Valuation(raw, seed=9, stage=2)
+    dollars, size = raw["dollars"], raw["hand_size"]
+    with pure_score.score_guard(raw):                                     # every live key, the game's rng and shop included
+        seq = _seq(raw, val)
+        paid = seq.end_round()
+    assert paid >= 4                                                      # Golden Joker pays $4 at round end
+    assert next(j for j in seq.jokers if j.ability["name"] == "Popcorn").ability["mult"] == 16
+    assert seq.state["hand_size"] < size                                  # Turtle Bean decays by one
+    assert raw["dollars"] == dollars and raw["hand_size"] == size
+
+
+def test_stage_2_values_decaying_jokers_below_stage_1_and_pays_economy_jokers():
+    env = _shop_env()
+    raw = env.raw_state
+    raw["jokers"] = [create_joker("j_joker")]
+    one, two = ss.Valuation(raw, seed=10), ss.Valuation(raw, seed=10, stage=2)
+    for key in ("j_popcorn", "j_ice_cream"):
+        assert two.add(create_joker(key)) < one.add(create_joker(key)), key
+    score, dollars = two.add_parts(create_joker("j_golden"))
+    assert score == 0.0 and dollars >= 4 * ss.SEQ_ROUNDS
+    two.exchange = 0.01
+    assert two.add(create_joker("j_golden")) == pytest.approx(0.01 * dollars)
+
+
+def test_stage_2_valuation_never_writes_to_the_live_game():
+    env = _shop_env()
+    raw = env.raw_state
+    raw["jokers"] = [create_joker(k) for k in ("j_misprint", "j_ride_the_bus", "j_ice_cream", "j_juggler", "j_gros_michel")]
+    offers = [create_joker(k) for k in ("j_runner", "j_bloodstone", "j_cloud_9")]     # creating a card advances the id counter
+    with pure_score.score_guard(raw):
+        val = ss.Valuation(raw, seed=11, stage=2)
+        [val.add(c) for c in offers]
+        [val.remove(i) for i in range(5)]
+        val.planet("Pair")
+
+
+def test_reserve_starting_at_ante_3():
+    assert [ss.reserve(a, v, "late") for a, v in ((1, 0), (1, 2), (2, 5))] == [0, 0, 0]
+    assert ss.reserve(3, 6, "late") == 25
+
+
+@needs_model
+def test_stage_2_controller_takes_only_legal_actions():
+    from sb3_contrib import MaskablePPO
+    model = MaskablePPO.load(str(MODEL), device="cpu")
+    env, ctrl = make_env(honest_menu=True), ss.ShopController("E2")
+    rows = [ss.play_seed(env, model, ctrl, 200000 + k) for k in range(2)]
+    assert sum(v["decisions"] for r in rows for v in r["visits"]) > 0
+
+
+@needs_model
+def test_a_resumed_job_gives_the_same_rows(tmp_path):
+    """Checkpointing: stop a job after two seeds, restart it in a fresh process state, and the rows
+    (blinds, steps, every shop event) equal an uninterrupted run."""
+    job = ("run07_s1", "runs/run07_s1/final.zip", "C", 4, 200000, {})
+    whole = ss.run_job(job)
+    ss.run_job(("run07_s1", "runs/run07_s1/final.zip", "C", 2, 200000, {}), ckpt=str(tmp_path))
+    resumed = ss.run_job(job, ckpt=str(tmp_path))
+    strip = lambda rows: [{k: v for k, v in r.items() if k != "visits"} for r in rows]  # noqa: E731 (visits hold timings)
+    assert strip(resumed["rows"]) == strip(whole["rows"])
+    assert resumed["events"] == whole["events"]
+    assert len(open(tmp_path / "run07_s1_C.jsonl").read().splitlines()) == 4

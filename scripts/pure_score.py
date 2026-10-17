@@ -265,3 +265,91 @@ def mismatch_reasons(gs: dict[str, Any], played: list) -> list[str]:
     if getattr(gs.get("blind"), "name", "") == "The Hook":
         reasons.append("the_hook")
     return reasons
+
+
+class BoardSequence:
+    """One thawed board carried across a sequence of hypothetical plays (scripted shop stage 2,
+    notes/decisions/shop_baseline.tsv). Unlike `Scorer`, which thaws a fresh board for every play,
+    the jokers, hand levels, blind, rng and card pool are thawed once and kept, so jackdaw's own
+    score_hand updates growing and decaying jokers from one hand to the next (Hiker's perma bonus
+    on the cards, Runner, Square, Green Joker, Ride the Bus, Ice Cream), and `end_round` runs
+    jackdaw's own round-end step (game._joker_end_of_round_effects: Popcorn, Gros Michel, Golden
+    Joker, Rocket, Cloud 9, Egg, Turtle Bean) on the same copies.
+
+    Everything written to is a copy: the objects are thawed from a pickle of the view, the rng is a
+    fresh PseudoRandom seeded "SEQ<seed>" (never the game's), and the round-end step gets a scratch
+    dict whose mutable entries (round_resets, current_round, probabilities, pool_flags, used_jokers)
+    are copies. tests/test_scripted_shop.py checks the live game with score_guard.
+
+    Each `play` chooses the combo with the highest total by scoring every candidate on throwaway
+    copies of the current board, then plays it on the kept board. As in the game, dollars from
+    scoring are banked, and jokers that self-destruct are removed (with their passives undone);
+    destroyed playing cards and created cards are not modelled."""
+
+    def __init__(self, gs: dict[str, Any], cards: list, seed: int) -> None:
+        self.gs = gs
+        self.cards, self.levels, self.blind, self.jokers, self.consumables = pickle.loads(pickle.dumps(
+            (list(cards), gs.get("hand_levels"), gs["blind"], list(gs.get("jokers") or []), list(gs.get("consumables") or [])),
+            protocol=pickle.HIGHEST_PROTOCOL))
+        self.rng = PseudoRandom(f"SEQ{seed}")
+        rr = gs.get("round_resets") or {}
+        self.state: dict[str, Any] = {
+            "hand_size": int(gs.get("hand_size", 8)), "dollars": int(gs.get("dollars", 0)),
+            "probabilities": dict(gs.get("probabilities") or {"normal": 1}),
+            "round_resets": pickle.loads(pickle.dumps(rr)), "current_round": {"hands_left": 0, "discards_left": 0, "discards_used": 0},
+            "bankrupt_at": gs.get("bankrupt_at", 0), "joker_slots": gs.get("joker_slots", 5),
+            "consumable_slots": gs.get("consumable_slots", 2), "interest_amount": gs.get("interest_amount", 1),
+            "pool_flags": {}, "used_jokers": {}, "rental_rate": gs.get("rental_rate", 3),
+            "inflation": gs.get("inflation", 0), "discount_percent": gs.get("discount_percent", 0),
+        }
+        self.dollars = 0                                 # earned over the sequence: scoring + round end - rentals
+        self.hands_this_round = 0
+
+    def _game_state(self, hands_left: int) -> dict[str, Any]:
+        st = self.state
+        return {**self.gs, "jokers": self.jokers, "hand_levels": self.levels, "blind": self.blind, "dollars": st["dollars"],
+                "money": st["dollars"], "hand_size": st["hand_size"], "probabilities": st["probabilities"],
+                "hands_left": hands_left, "current_round_hands_played": self.hands_this_round}
+
+    def play(self, hand: list[int], combos: list[tuple[int, ...]], hands_left: int) -> ScoreResult:
+        """Play the best of `combos` (indices into `hand`, itself indices into the card pool)."""
+        cards = [self.cards[i] for i in hand]
+        game_state = self._game_state(hands_left)
+        probs = self.state["probabilities"].get("normal", 1)
+        blob = pickle.dumps((cards, self.levels, self.blind, self.jokers, self.rng, self.consumables), protocol=pickle.HIGHEST_PROTOCOL)
+
+        def score(c, levels, blind, jokers, rng, consumables, combo) -> ScoreResult:
+            idx = set(combo)
+            return score_hand(played_cards=[c[i] for i in combo], held_cards=[x for i, x in enumerate(c) if i not in idx],
+                              jokers=jokers, hand_levels=levels, blind=blind, rng=rng, probabilities_normal=probs,
+                              game_state=dict(game_state), back_key=self.gs.get("selected_back_key"), blind_chips=blind.chips,
+                              consumables=consumables)
+
+        best = max(combos, key=lambda combo: score(*pickle.loads(blob), combo).total)
+        result = score(cards, self.levels, self.blind, self.jokers, self.rng, self.consumables, best)
+        self.hands_this_round += 1
+        if result.dollars_earned:
+            self.state["dollars"] += result.dollars_earned
+            self.dollars += result.dollars_earned
+        for j in result.jokers_removed:
+            if j in self.jokers:
+                self.jokers.remove(j)
+                j.remove_from_deck(self.state)
+        return result
+
+    def end_round(self, hands_left: int = 0, discards_left: int = 0) -> int:
+        """jackdaw's own round-end step on the copies; returns the dollars it pays (minus rentals)."""
+        from jackdaw.engine.game import _joker_end_of_round_effects
+        st = self.state
+        st["current_round"] = {"hands_left": hands_left, "discards_left": discards_left, "discards_used": 0}
+        before = st["dollars"]
+        scratch = {**st, "jokers": self.jokers, "rng": self.rng, "hand_levels": self.levels, "blind": self.blind,
+                   "deck": self.cards, "hand": [], "discard_pile": [], "played_cards_area": [], "consumables": self.consumables}
+        eor = _joker_end_of_round_effects(scratch)
+        for k in ("hand_size", "dollars", "probabilities"):             # what the step and remove_from_deck may have changed
+            st[k] = scratch[k]
+        paid = int(eor.get("dollars_earned", 0) or 0) + (st["dollars"] - before)   # payout, minus rentals charged in place
+        st["dollars"] += int(eor.get("dollars_earned", 0) or 0)
+        self.dollars += paid
+        self.hands_this_round = 0
+        return paid
