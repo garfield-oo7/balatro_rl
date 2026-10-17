@@ -173,3 +173,54 @@ def test_arm_a_reproduces_run07_panel_rows():
                 if r["agent"] == "run07_s1" and r["mode"] == "greedy"]
     res = ss.run_job(("run07_s1", "runs/run07_s1/final.zip", "A", 300, 100_000, {}))
     assert [r["blinds"] for r in res["rows"]] == recorded
+
+
+def test_crossing_test_fires_only_when_the_joker_crosses_the_boss_target():
+    env = _shop_env()
+    raw = env.raw_state
+    raw["jokers"] = [create_joker("j_joker")]
+    val = ss.Valuation(raw, seed=5)
+    cav = create_joker("j_cavendish")
+    hands = int(raw["round_resets"]["hands"])
+    before = float(np.mean(val.board(list(raw["jokers"])))) * hands
+    val.add(cav)
+    after = float(np.mean(val.board(list(raw["jokers"]) + [cav]))) * hands
+    assert after > before
+    val.target = (before + after) / 2                   # between: crosses
+    assert val.crosses(cav)
+    val.target = before * 0.5                           # already winning without it
+    assert not val.crosses(cav)
+    val.target = after * 2                              # still losing with it
+    assert not val.crosses(cav)
+
+
+def test_pack_pick_ignores_the_sunk_price_and_skips_jokers_worth_nothing():
+    env = _shop_env()
+    raw = dict(env.raw_state)
+    raw["jokers"] = [create_joker("j_joker")]
+    ctrl = ss.ShopController("D")
+    ctrl.start(200000)
+    first = lambda t: {ss.SKIP_PACK: 9}.get(t)         # noqa: E731
+    raw["pack_cards"] = [create_joker("j_golden"), create_joker("j_jolly")]
+    assert ctrl._decide_pack(raw, {(ss.PICK, 0): 0, (ss.PICK, 1): 1, (ss.SKIP_PACK, None): 9}, first, raw["jokers"]) == (1, "pick")
+    ctrl._val = None
+    raw["pack_cards"] = [create_joker("j_golden")]
+    assert ctrl._decide_pack(raw, {(ss.PICK, 0): 0, (ss.SKIP_PACK, None): 9}, first, raw["jokers"]) == (9, "skip_pack")
+
+
+def test_pack_estimate_needs_enough_offers_and_rises_with_their_value():
+    env = _shop_env()
+    raw = env.raw_state
+    raw["jokers"] = [create_joker("j_joker")]
+    ctrl = ss.ShopController("D")
+    ctrl.start(200000)
+    val = ss.Valuation(raw, seed=6)
+    ctrl._seen = [create_joker("j_golden") for _ in range(ss.MIN_SEEN - 1)]
+    assert ctrl._pack_estimate(val, "p_buffoon_normal_1", raw["jokers"], 4) is None
+    ctrl._seen = [create_joker("j_golden") for _ in range(ss.MIN_SEEN)]
+    assert ctrl._pack_estimate(val, "p_buffoon_normal_1", raw["jokers"], 4) == 0.0
+    ctrl._seen = [create_joker(k) for k in ("j_golden", "j_jolly", "j_cavendish", "j_greedy_joker")]
+    normal = ctrl._pack_estimate(val, "p_buffoon_normal_1", raw["jokers"], 4)
+    jumbo = ctrl._pack_estimate(val, "p_buffoon_jumbo_1", raw["jokers"], 4)
+    mega = ctrl._pack_estimate(val, "p_buffoon_mega_1", raw["jokers"], 4)
+    assert 0 < normal < jumbo < mega

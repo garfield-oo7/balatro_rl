@@ -22,13 +22,18 @@ current ante and sets the round counters to the start of a round (decision log).
 Shop rules (`ShopController.act`, arms C and D), first that applies:
   1. a pending step (buy after a swap's sale, use a just-bought Planet);
   2. buy the joker or Planet with the best value per dollar if it clears `buy_bar` and the money
-     stays at or above the reserve (a joker worth >= `exception_value` may break the reserve,
-     by its price only);
+     stays at or above the reserve. Exception (crossing test, `Valuation.crosses`): a joker may
+     break the reserve, by its price only, if the board's expected round (mean best hand x hands
+     per round) falls short of the next boss target without it and reaches it with it;
   3. slots full: sell the held joker whose removal costs least, if an offered joker beats it by
      `swap_margin` (value on the board without the weakest, minus the weakest's value);
-  4. open a Buffoon pack if a slot is free and the money stays above the reserve; inside a pack,
-     pick the best joker if its value per dollar of the pack's price clears the bar (or swap);
-     skip every other pack;
+  4. open a Buffoon pack if a slot is free, the money stays above the reserve, and the pack's
+     expected pick clears the bar: the jokers offered so far this run (the last `SEEN_CAP`,
+     valued on the current board) stand in for what the pack holds, expected pick = mean best
+     `choose` of `extra` draws from them, open if that / pack price >= `buy_bar` (fewer than
+     `MIN_SEEN` offers seen: open without the estimate). Inside a pack the price is sunk: pick the
+     highest-value joker if its value is above 0 with a slot free, else the swap rule; skip every
+     other pack;
   5. one reroll per shop visit, only above the reserve and only when nothing above applied;
   6. NextRound.
 Reserve (`reserve`): $0, $4, ..., $20 over the first six shop visits while in Ante 1-2, $25 from
@@ -76,12 +81,12 @@ COSTED = {BUY: "shop_cards", OPEN: "shop_boosters", REDEEM: "shop_vouchers"}
 @dataclass(frozen=True)
 class Thresholds:
     """Set on 30 pilot seeds (offset 200000) by rule firing rates, not blinds (shop_baseline.tsv, entry 24)."""
-    buy_bar: float = 0.01          # value per dollar a buy must clear
+    buy_bar: float = 0.01          # value per dollar a buy (or a Buffoon pack's expected pick) must clear
     swap_margin: float = 0.3       # offered value (board without the weakest) minus the weakest's value
-    exception_value: float = 1.0   # a joker worth this much may break the reserve by its price
 
 
 THRESHOLDS = Thresholds()
+MIN_SEEN, SEEN_CAP, PACK_DRAWS = 4, 12, 2000   # Buffoon pack estimate: offers needed, offers used, Monte Carlo draws
 
 
 def reserve(ante: int, visit: int) -> int:
@@ -211,6 +216,17 @@ class Valuation:
         """Value of `card` on the board without held joker `i`."""
         return self.add(card, self.without(i))
 
+    def crosses(self, card, jokers: list | None = None) -> bool:
+        """Crossing test for the exception: the held board's expected round (mean best hand x
+        hands per round) misses the next boss target, and `jokers` (default: held) + `card` reaches it."""
+        held = list(self.raw.get("jokers") or [])
+        jokers = held if jokers is None else jokers
+        hands = int(self.raw["round_resets"].get("hands", 4))
+        size, probs = _passives({**self.raw, "hand_size": self._size_of(jokers)}, card, add=True)
+        before = float(np.mean(self.board(held))) * hands
+        after = float(np.mean(self.board(jokers + [card], hand_size=size, probs=probs))) * hands
+        return before < self.target <= after
+
     def planet(self, hand_type: str) -> float:
         held = list(self.raw.get("jokers") or [])
         levels = _copy(self.raw.get("hand_levels"))
@@ -239,6 +255,8 @@ class VisitStats:
     packs_opened: int = 0
     swaps: int = 0
     exceptions: int = 0
+    pack_estimates: int = 0                # Buffoon packs judged by the expected-pick estimate
+    packs_declined: int = 0                # ... and not opened because the estimate missed the bar
     rerolls: int = 0
     reroll_spend: int = 0
     valuations: int = 0
@@ -263,7 +281,7 @@ class ShopController:
         self._val: Valuation | None = None
         self._val_key = None
         self._pending: tuple | None = None
-        self._pack_price = 0
+        self._seen: list = []                  # jokers offered in this run's shops (pack estimate)
 
     def start(self, seed: int) -> None:
         self.__init__(self.arm, self.th)
@@ -277,7 +295,7 @@ class ShopController:
                                           reserve=reserve(ante, len(self.visits)) if self.money else 0))
             self._val, self._pending = None, None
         if phase == "pack_opening" and self._last_phase not in SHOP_PHASES:
-            self._pack_price, self._pending, self._val = 0, None, None    # a pack from a tag, outside the shop: value at this ante
+            self._pending, self._val = None, None    # a pack from a tag, outside the shop: value at this ante
         self._last_phase = phase
 
     def record_action(self, raw: dict[str, Any], phase: str, fa, rule: str = "") -> None:
@@ -396,6 +414,8 @@ class ShopController:
         for k, c in enumerate(raw.get("shop_cards") or []):
             cost = int(c.cost)
             if _set(c) == "Joker":
+                if all(c is not x for x in self._seen):
+                    self._seen.append(c)
                 if (BUY, k) in legal:
                     v = val.add(c)
                     vpd = v / max(cost, 1)
@@ -405,7 +425,7 @@ class ShopController:
                     if vpd >= self.th.buy_bar:
                         if spend - cost >= res:
                             options.append((vpd, v, legal[(BUY, k)], "buy", c))
-                        elif v >= self.th.exception_value and cost <= spend:
+                        elif cost <= spend and val.crosses(c):
                             options.append((vpd, v, legal[(BUY, k)], "exception", c))
                 elif len(jokers) >= int(raw.get("joker_slots", 5)) and not _is_negative(c):
                     swap_offers.append(c)
@@ -435,18 +455,24 @@ class ShopController:
                     if visit is not None and (math.isnan(visit.best_swap_delta) or delta > visit.best_swap_delta):
                         visit.best_swap_delta = delta
                     cost = int(c.cost)
-                    ok_money = spend + sell_value - cost >= res or (s >= self.th.exception_value and cost <= spend + sell_value)
+                    ok_money = spend + sell_value - cost >= res or (cost <= spend + sell_value and val.crosses(c, val.without(weak)))
                     if delta >= self.th.swap_margin and ok_money and (best is None or delta > best[0]):
                         best = (delta, c, "swap_buy" if spend + sell_value - cost >= res else "exception")
                 if best is not None:
                     self._pending = ("buy", best[1], best[2])
                     return legal[(SELL_JOKER, weak)], "swap_sell"
-        # 4. Buffoon pack with a free slot
-        if len(jokers) < int(raw.get("joker_slots", 5)):
+        # 4. Buffoon pack with a free slot, if its expected pick is worth the price
+        free = int(raw.get("joker_slots", 5)) - len(jokers)
+        if free > 0:
             for k, b in enumerate(raw.get("shop_boosters") or []):
                 key = str(getattr(b, "center_key", ""))
                 if key.startswith("p_buffoon") and (OPEN, k) in legal and spend - int(b.cost) >= res:
-                    self._pack_price = int(b.cost)
+                    est = self._pack_estimate(val, key, jokers, free)
+                    if est is not None:
+                        visit.pack_estimates += 1
+                        if est / max(int(b.cost), 1) < self.th.buy_bar:
+                            visit.packs_declined += 1
+                            continue
                     return legal[(OPEN, k)], "pack"
         # 5. one reroll above the reserve
         r = first(REROLL)
@@ -457,17 +483,30 @@ class ShopController:
                 return r, "reroll"
         return first(NEXT_ROUND), "leave"
 
+    def _pack_estimate(self, val: Valuation, key: str, jokers: list, free: int) -> float | None:
+        """Expected value of a Buffoon pack's pick(s): the jokers offered so far this run, valued
+        on the current board, stand in for the pack's contents (same pool). None: too few seen."""
+        from jackdaw.engine.data.prototypes import BOOSTERS
+        seen = [c for c in self._seen if all(c is not j for j in jokers)][-SEEN_CAP:]
+        if len(seen) < MIN_SEEN:
+            return None
+        cfg = BOOSTERS[key].config
+        extra, choose = int(cfg.get("extra", 2)), min(int(cfg.get("choose", 1)), free)
+        values = np.maximum([val.add(c) for c in seen], 0.0)
+        rng = np.random.default_rng(self.episode_seed * 100 + len(self.visits))
+        draws = np.sort(rng.choice(values, size=(PACK_DRAWS, extra)), axis=1)[:, ::-1]
+        return float(draws[:, :choose].sum(axis=1).mean())
+
     def _decide_pack(self, raw, legal, first, jokers) -> tuple[int, str]:
         pack = raw.get("pack_cards") or []
         if not any(_set(c) == "Joker" for c in pack):
             return first(SKIP_PACK), "skip_pack"
         val = self._valuation(raw)
-        price = max(self._pack_price, 1)
-        best = None
+        best = None                                     # the price is sunk: any joker that helps, if a slot is free
         for k, c in enumerate(pack):
             if _set(c) == "Joker" and (PICK, k) in legal:
                 v = val.add(c)
-                if v / price >= self.th.buy_bar and (best is None or v > best[0]):
+                if v > 0 and (best is None or v > best[0]):
                     best = (v, legal[(PICK, k)])
         if best is not None:
             return best[1], "pick"
@@ -566,7 +605,8 @@ def summarize(res: dict) -> dict:
         "mean_steps": float(np.mean([r["steps"] for r in rows])), "visits": len(visits),
         "joker_buys_per_visit": tot("joker_buys") / nv, "planet_buys_per_visit": tot("planet_buys") / nv,
         "pack_picks_per_visit": tot("pack_picks") / nv, "swaps_per_visit": tot("swaps") / nv,
-        "exceptions_per_visit": tot("exceptions") / nv, "rerolls_per_visit": tot("rerolls") / nv,
+        "exceptions_per_visit": tot("exceptions") / nv, "packs_opened_per_visit": tot("packs_opened") / nv,
+        "pack_estimates_per_visit": tot("pack_estimates") / nv, "packs_declined_per_visit": tot("packs_declined") / nv, "rerolls_per_visit": tot("rerolls") / nv,
         "reroll_spend_per_visit": tot("reroll_spend") / nv, "dollars_at_entry": float(np.mean([v["dollars_in"] for v in visits])) if visits else 0.0,
         "dollars_at_entry_ante12": float(np.mean([v["dollars_in"] for v in visits if v["ante"] <= 2] or [0])),
         "interest_per_round": float(np.mean([int(x) for r in rows for x in r["interest"].split()] or [0])),
