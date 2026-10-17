@@ -58,7 +58,7 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import pure_score  # noqa: E402
 from evaluate import make_env  # noqa: E402
-from hand_features import structural_combos  # noqa: E402
+from hand_features import HAND_TYPES, structural_combos  # noqa: E402
 from shop_log import TARGET_LIST, item  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -75,13 +75,13 @@ COSTED = {BUY: "shop_cards", OPEN: "shop_boosters", REDEEM: "shop_vouchers"}
 
 @dataclass(frozen=True)
 class Thresholds:
+    """Set on 30 pilot seeds (offset 200000) by rule firing rates, not blinds (shop_baseline.tsv, entry 24)."""
     buy_bar: float = 0.01          # value per dollar a buy must clear
-    swap_margin: float = 0.05      # offered value (board without the weakest) minus the weakest's value
-    exception_value: float = 0.5   # a joker worth this much may break the reserve by its price
+    swap_margin: float = 0.3       # offered value (board without the weakest) minus the weakest's value
+    exception_value: float = 1.0   # a joker worth this much may break the reserve by its price
 
 
-# Set on 30 pilot seeds (offset 200000) by rule firing rates, not blinds (shop_baseline.tsv, entry 24).
-THRESHOLDS = Thresholds(buy_bar=0.01, swap_margin=0.3, exception_value=1.0)
+THRESHOLDS = Thresholds()
 
 
 def reserve(ante: int, visit: int) -> int:
@@ -157,10 +157,10 @@ class Valuation:
         levels = self.raw.get("hand_levels") if levels is None else levels
         hand_size = int(self.raw.get("hand_size", 8)) if hand_size is None else hand_size
         probs = dict(self.raw.get("probabilities") or {"normal": 1}) if probs is None else probs
-        key = (tuple(id(j) for j in jokers), id(levels), hand_size, tuple(sorted(probs.items())))
+        key = (tuple(id(j) for j in jokers), tuple(levels.get(ht) for ht in HAND_TYPES), hand_size, tuple(sorted(probs.items())))
         if key in self._boards:
             return self._boards[key]
-        self._keep += [list(jokers), levels]
+        self._keep.append(list(jokers))
         t0 = time.perf_counter()
         size = max(1, min(hand_size, self.max_size))
         gs = self._view(jokers, levels, size, probs)
@@ -277,7 +277,7 @@ class ShopController:
                                           reserve=reserve(ante, len(self.visits)) if self.money else 0))
             self._val, self._pending = None, None
         if phase == "pack_opening" and self._last_phase not in SHOP_PHASES:
-            self._pack_price, self._pending = 0, None    # a pack from a tag, outside the shop
+            self._pack_price, self._pending, self._val = 0, None, None    # a pack from a tag, outside the shop: value at this ante
         self._last_phase = phase
 
     def record_action(self, raw: dict[str, Any], phase: str, fa, rule: str = "") -> None:
@@ -568,6 +568,7 @@ def summarize(res: dict) -> dict:
         "pack_picks_per_visit": tot("pack_picks") / nv, "swaps_per_visit": tot("swaps") / nv,
         "exceptions_per_visit": tot("exceptions") / nv, "rerolls_per_visit": tot("rerolls") / nv,
         "reroll_spend_per_visit": tot("reroll_spend") / nv, "dollars_at_entry": float(np.mean([v["dollars_in"] for v in visits])) if visits else 0.0,
+        "dollars_at_entry_ante12": float(np.mean([v["dollars_in"] for v in visits if v["ante"] <= 2] or [0])),
         "interest_per_round": float(np.mean([int(x) for r in rows for x in r["interest"].split()] or [0])),
         "valuations_per_visit": tot("valuations") / nv,
         "seconds_per_valuation": tot("valuation_seconds") / max(1, tot("valuations")),
@@ -617,7 +618,7 @@ def report(results: list[dict]) -> list[str]:
         xm = np.mean([sum(joker_type(k) == "xmult" for k in x["jokers_at_end"].split()) for x in r["rows"]])
         buys = s["joker_buys_per_visit"] + s["planet_buys_per_visit"] + s["pack_picks_per_visit"]
         lines.append(f"  {r['agent']} {r['arm']}: {s['ante_hist']} | {s['end_ante4']:.3f} | {xm:.2f} | {s['dollars_at_entry']:.1f} | "
-                     f"{s['interest_per_round']:.2f} | {s['reroll_spend_per_visit']:.2f} | {buys:.2f} | {s['swaps_per_visit']:.3f} | "
+                     f"(Ante 1-2 {s['dollars_at_entry_ante12']:.1f}) | {s['interest_per_round']:.2f} | {s['reroll_spend_per_visit']:.2f} | {buys:.2f} | {s['swaps_per_visit']:.3f} | "
                      f"{s['exceptions_per_visit']:.3f} | {s['seconds_per_valuation']:.3f} | {s['seconds_per_visit']:.3f}")
     return lines
 
