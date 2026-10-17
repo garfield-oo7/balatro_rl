@@ -72,7 +72,9 @@ ARMS = {"A": dict(scripted=False, money=False), "B": dict(scripted=False, money=
         "C": dict(scripted=True, money=False), "D": dict(scripted=True, money=True),
         # stage 2 valuation (forward simulation, round end, economy); E2: the reserve starts at Ante 3
         "C2": dict(scripted=True, money=False, stage=2), "D2": dict(scripted=True, money=True, stage=2),
-        "E2": dict(scripted=True, money=True, stage=2, schedule="late")}
+        "E2": dict(scripted=True, money=True, stage=2, schedule="late"),
+        # C2s: stage 2 forward simulation alone (economy term off, stage 1's swap margin), entry 25's post-mortem
+        "C2s": dict(scripted=True, money=False, stage=2)}
 SEQ_ROUNDS, SEQ_HANDS = 3, 3            # stage 2 sequence: 3 rounds x 3 hands, roughly the rest of an ante
 N_HANDS = 32
 PANEL = dict(seeds=300, offset=100_000)
@@ -94,6 +96,10 @@ THRESHOLDS = Thresholds()
 # Stage 2 (C2, D2, E2), set on the stage 2 pilot by the pre-registered rule (shop_baseline.tsv): economy
 # discount 1.0 (largest with purchases in band), swap margin 0.5 (smallest bringing swaps to <= 0.10 per visit).
 THRESHOLDS_STAGE2 = Thresholds(swap_margin=0.5, econ_discount=1.0)
+# C2s: fixed by pre-registration (not tuned): stage 1's swap margin, no economy term.
+THRESHOLDS_C2S = Thresholds(swap_margin=0.3, econ_discount=0.0)
+ARM_THRESHOLDS = {"C": THRESHOLDS, "D": THRESHOLDS, "C2": THRESHOLDS_STAGE2, "D2": THRESHOLDS_STAGE2,
+                  "E2": THRESHOLDS_STAGE2, "C2s": THRESHOLDS_C2S}
 MIN_SEEN, SEEN_CAP, PACK_DRAWS = 4, 12, 2000   # Buffoon pack estimate: offers needed, offers used, Monte Carlo draws
 
 
@@ -782,7 +788,9 @@ def report_stage2(results: list[dict]) -> list[str]:
             ("C2 - C (primary)", lambda g: rec[f"{g}+shopC"], lambda g: by.get((g, "C2")), "stage 2 valuation IMPROVES the shop", "stage 2 valuation is WORSE"),
             ("E2 - C2 (primary)", lambda g: by.get((g, "C2")), lambda g: by.get((g, "E2")), "a reserve from Ante 3 HELPS", "a reserve from Ante 3 COSTS"),
             ("D2 - D", lambda g: rec[f"{g}+shopD"], lambda g: by.get((g, "D2")), "improves", "worse"),
-            ("E2 - D2", lambda g: by.get((g, "D2")), lambda g: by.get((g, "E2")), "the later reserve recovers D's cost", "the later reserve costs more")):
+            ("E2 - D2", lambda g: by.get((g, "D2")), lambda g: by.get((g, "E2")), "the later reserve recovers D's cost", "the later reserve costs more"),
+            ("C2s - C (primary)", lambda g: rec[f"{g}+shopC"], lambda g: by.get((g, "C2s")), "the forward simulation IMPROVES the shop", "the forward simulation is WORSE"),
+            ("C2s - C2", lambda g: rec[f"{g}+shopC2"], lambda g: by.get((g, "C2s")), "economy term and margin off is better", "worse")):
         diffs = []
         for g, _ in MODELS:
             a, b = a_of(g), b_of(g)
@@ -860,10 +868,10 @@ def main() -> None:
     args = p.parse_args()
     cfg = PILOT if args.pilot else PANEL
     n = args.seeds or cfg["seeds"]
-    stages = {ARMS[a].get("stage", 1) for a in args.arms if ARMS[a]["scripted"]}
-    if len(stages) > 1:
-        raise SystemExit("stage 1 and stage 2 scripted arms use different frozen thresholds; run them separately")
-    base = THRESHOLDS_STAGE2 if stages == {2} else THRESHOLDS
+    frozen = {ARM_THRESHOLDS[a] for a in args.arms if ARMS[a]["scripted"]}
+    if len(frozen) > 1:
+        raise SystemExit("these scripted arms were frozen with different thresholds; run them separately")
+    base = frozen.pop() if frozen else THRESHOLDS
     th = asdict(base) if args.thresholds is None else {**asdict(base), **json.loads(args.thresholds)}
     models = [m for m in MODELS if args.models is None or m[0] in args.models]
     jobs = [(agent, path, arm, n, cfg["offset"], th) for agent, path in models for arm in args.arms]

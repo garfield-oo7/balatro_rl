@@ -324,3 +324,26 @@ def test_a_resumed_job_gives_the_same_rows(tmp_path):
     assert strip(resumed["rows"]) == strip(whole["rows"])
     assert resumed["events"] == whole["events"]
     assert len(open(tmp_path / "run07_s1_C.jsonl").read().splitlines()) == 4
+
+
+def test_c2s_has_no_economy_term_and_stage_1_swap_margin():
+    assert ss.ARM_THRESHOLDS["C2s"] == ss.Thresholds(swap_margin=0.3, econ_discount=0.0)
+    assert ss.ARMS["C2s"].get("stage") == 2 and not ss.ARMS["C2s"]["money"]
+    env = _shop_env()
+    raw = env.raw_state
+    raw["jokers"] = [create_joker("j_joker")]
+    ctrl = ss.ShopController("C2s", ss.THRESHOLDS_C2S)
+    ctrl.start(200000)
+    ctrl.visits.append(ss.VisitStats(ante=1, dollars_in=int(raw["dollars"]), reserve=0))
+    ctrl._offer_vpd = {1: 0.05}                          # a run whose offers were worth 0.05 per dollar
+    val = ctrl._valuation(raw)
+    assert val.exchange == 0.0
+    assert val.add(create_joker("j_delayed_grat")) == 0.0 and val.add(create_joker("j_golden")) == 0.0
+
+
+@needs_model
+def test_c2s_controller_takes_only_legal_actions():
+    from sb3_contrib import MaskablePPO
+    model = MaskablePPO.load(str(MODEL), device="cpu")
+    rows = [ss.play_seed(make_env(honest_menu=True), model, ss.ShopController("C2s", ss.THRESHOLDS_C2S), 200000 + k) for k in range(2)]
+    assert sum(v["decisions"] for r in rows for v in r["visits"]) > 0
