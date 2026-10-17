@@ -1,0 +1,106 @@
+900 runs from run06_s1, run06_s2, run06_s3
+
+Ante 1-2 shop behaviour by how far the run got (mean per run):
+                                      1-2 (Ante 1)      3-5 (Ante 2)   6-10 (Ante 3-4)     11+ (Ante 4+)
+runs                                            83               186               408               223
+jokers bought                                 1.98              4.10              4.86              4.73
+jokers sold                                   0.27              0.66              0.38              0.31
+tarot/planet/spectral bought                  0.42              0.96              0.74              0.75
+packs opened                                  0.52              0.88              0.63              0.62
+rerolls                                       0.14              1.46              1.87              1.63
+consumables used                              0.11              0.22              0.13              0.24
+vouchers                                      0.01              0.05              0.01              0.01
+dollars at shop entry                         7.93              8.35              9.84              9.58
+
+Among 631 runs that cleared Ante 2: correlation of Ante 1-2 behaviour with final blinds
+  jokers bought                    r = +0.00
+  jokers sold                      r = -0.01
+  tarot/planet/spectral bought     r = -0.01
+  packs opened                     r = -0.00
+  rerolls                          r = -0.11
+  consumables used                 r = +0.05
+  vouchers                         r = -0.02
+  dollars at shop entry            r = -0.02
+
+Jokers held at the end of the run, by type (mean per run):
+                count    xmult     mult    chips    money    other
+1-2 (Ante 1)     1.71     0.04     0.20     0.25     0.16     1.06
+3-5 (Ante 2)     3.50     0.09     0.40     0.41     0.30     2.31
+6-10 (Ante 3-4)     4.71     0.12     1.08     0.55     0.25     2.71
+11+ (Ante 4+)     4.83     0.19     1.19     0.55     0.17     2.74
+
+Jokers bought in Ante 1-2 (>= 25 runs): mean final blinds of the runs that bought one (all runs: 7.78)
+  j_abstract             other  runs   34  mean blinds 10.76
+  j_jolly                mult   runs   53  mean blinds 10.36
+  j_misprint             other  runs   50  mean blinds 10.16
+  j_raised_fist          other  runs   44  mean blinds 10.14
+  j_green_joker          other  runs   54  mean blinds 10.04
+  j_half                 mult   runs   40  mean blinds  9.97
+  j_mystic_summit        mult   runs   55  mean blinds  9.96
+  j_smiley               other  runs   52  mean blinds  9.92
+  j_swashbuckler         mult   runs   60  mean blinds  9.60
+  j_popcorn              mult   runs   52  mean blinds  9.50
+  j_wrathful_joker       mult   runs   54  mean blinds  9.50
+  j_scholar              mult   runs   70  mean blinds  9.40
+  j_supernova            other  runs   51  mean blinds  9.33
+  j_runner               chips  runs   37  mean blinds  9.27
+  j_blue_joker           other  runs   32  mean blinds  9.16
+  j_mad                  mult   runs   26  mean blinds  9.12
+  j_shoot_the_moon       other  runs   51  mean blinds  9.00
+  j_gros_michel          mult   runs   37  mean blinds  8.81
+  j_banner               other  runs   46  mean blinds  8.80
+  j_joker                mult   runs   59  mean blinds  8.71
+  j_clever               chips  runs   51  mean blinds  8.71
+  j_space                other  runs   39  mean blinds  8.67
+  j_even_steven          other  runs   36  mean blinds  8.64
+  j_ice_cream            chips  runs   42  mean blinds  8.60
+  j_greedy_joker         mult   runs   55  mean blinds  8.49
+  j_odd_todd             other  runs   45  mean blinds  8.49
+  j_gluttenous_joker     mult   runs   36  mean blinds  8.47
+  j_walkie_talkie        mult   runs   52  mean blinds  8.46
+  j_sly                  chips  runs   46  mean blinds  8.46
+  j_photograph           other  runs   55  mean blinds  8.45
+  j_riff_raff            other  runs   55  mean blinds  8.38
+  j_lusty_joker          mult   runs   60  mean blinds  8.35
+  j_hanging_chad         other  runs   50  mean blinds  8.34
+  j_splash               other  runs   42  mean blinds  8.29
+  j_square               chips  runs   63  mean blinds  8.29
+  j_mail                 other  runs   70  mean blinds  8.27
+  j_dusk                 other  runs   25  mean blinds  8.24
+  j_scary_face           other  runs   46  mean blinds  8.24
+  j_wily                 chips  runs   71  mean blinds  7.89
+  j_crazy                mult   runs   33  mean blinds  7.88
+  j_red_card             other  runs   51  mean blinds  7.84
+  j_fortune_teller       other  runs   38  mean blinds  7.79
+  j_ride_the_bus         other  runs   72  mean blinds  7.78
+  j_golden               other  runs   53  mean blinds  7.75
+  j_seeing_double        other  runs   27  mean blinds  7.70
+  j_droll                mult   runs   39  mean blinds  7.64
+  j_drunkard             other  runs   41  mean blinds  7.63
+  j_trading              other  runs   32  mean blinds  7.62
+  j_delayed_grat         other  runs   59  mean blinds  7.61
+  j_crafty               chips  runs   35  mean blinds  7.54
+  j_pareidolia           other  runs   31  mean blinds  7.52
+  j_zany                 mult   runs   49  mean blinds  7.51
+  j_reserved_parking     money  runs   71  mean blinds  7.49
+  j_faceless             money  runs   60  mean blinds  7.42
+  j_hallucination        other  runs   56  mean blinds  7.38
+  j_chaos                other  runs   51  mean blinds  7.33
+  j_egg                  other  runs   46  mean blinds  7.33
+  j_juggler              other  runs   37  mean blinds  7.19
+  j_devious              chips  runs   57  mean blinds  7.14
+  j_business             other  runs   39  mean blinds  7.05
+  j_credit_card          other  runs   38  mean blinds  7.00
+  j_8_ball               other  runs   38  mean blinds  6.82
+  j_todo_list            money  runs   51  mean blinds  6.47
+  j_superposition        other  runs   64  mean blinds  6.39
+
+Where the money goes (all antes; rerolls counted at $5, a lower bound):
+  BuyCard Joker                $  20691  46.8%
+  Reroll                       $  18275  41.4%
+  OpenBooster Booster          $   2480   5.6%
+  BuyCard Tarot                $   1314   3.0%
+  BuyCard Planet               $   1242   2.8%
+  RedeemVoucher Voucher        $    170   0.4%
+
+Ante reached: {1: 83, 2: 186, 3: 252, 4: 281, 5: 90, 6: 6, 7: 1, 8: 1}

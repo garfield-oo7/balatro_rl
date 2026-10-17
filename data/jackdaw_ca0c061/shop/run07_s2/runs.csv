@@ -1,0 +1,301 @@
+seed,blinds,ante,jokers_at_end,n_jokers_at_end,shop_visits,dollars_at_shops
+100000,11,4,j_half j_acrobat j_photograph j_riff_raff j_scholar,5,11,8 7 7 14 14 15 12 19 27 36 46
+100001,5,2,j_hanging_chad j_wily j_mail j_certificate j_flower_pot,5,5,10 8 7 8 19
+100002,11,4,j_delayed_grat j_green_joker j_abstract j_sock_and_buskin j_red_card,5,11,9 8 15 16 26 46 65 75 87 97 107
+100003,8,3,j_hanging_chad j_fortune_teller j_scholar j_riff_raff j_devious,5,8,9 7 9 11 13 20 28 38
+100004,11,4,j_green_joker j_wily j_supernova j_todo_list j_crazy,5,11,8 8 9 6 12 19 25 20 19 6 11
+100005,11,4,j_onyx_agate j_devious j_delayed_grat j_castle j_green_joker,5,11,9 9 9 13 15 34 51 70 81 87 105
+100006,13,5,j_mail j_hiker j_abstract j_swashbuckler j_bloodstone,5,13,10 13 9 12 13 23 32 43 51 61 72 87 95
+100007,10,4,j_card_sharp j_scholar j_greedy_joker j_credit_card j_gluttenous_joker,5,10,9 9 7 11 14 21 30 40 51 59
+100008,0,1,,0,0,
+100009,4,2,j_credit_card j_gift j_vampire j_hanging_chad,4,4,9 -11 -15 -17
+100010,5,2,j_bull j_blue_joker j_delayed_grat j_marble j_castle,5,5,9 6 7 6 13
+100011,7,3,j_splash j_mail j_gluttenous_joker j_turtle_bean,4,7,8 6 25 26 31 31 40
+100012,16,6,j_bull j_mad j_banner j_loyalty_card j_seeing_double,5,16,9 6 9 8 14 18 21 24 35 46 57 69 79 88 98 106
+100013,11,4,j_greedy_joker j_odd_todd j_raised_fist j_cartomancer j_even_steven,5,11,10 9 11 5 14 17 28 40 50 54 63
+100014,11,4,j_scary_face j_mad j_jolly j_faceless,4,11,9 8 8 15 18 28 38 48 59 69 75
+100015,8,3,j_smiley j_delayed_grat j_raised_fist j_8_ball j_vampire,5,8,9 7 6 15 30 35 45 56
+100016,7,3,j_droll j_jolly j_golden j_hanging_chad j_certificate,5,7,10 7 11 8 11 19 24
+100017,11,4,j_hallucination j_ramen j_jolly j_shoot_the_moon j_wrathful_joker,5,11,9 8 14 14 10 19 27 38 46 52 56
+100018,6,3,j_odd_todd j_flower_pot j_pareidolia j_ride_the_bus j_golden,5,6,9 8 9 7 6 9
+100019,9,4,j_mail j_half j_stencil j_scholar j_hack,5,9,9 8 8 12 16 27 41 56 67
+100020,2,1,j_flash j_cartomancer,2,2,8 7
+100021,11,4,j_ring_master j_raised_fist j_sock_and_buskin j_satellite j_smiley,5,11,10 7 9 7 9 17 25 34 46 55 65
+100022,9,4,j_throwback j_credit_card j_wrathful_joker j_8_ball j_banner,5,9,8 7 7 7 9 8 3 7 16
+100023,7,3,j_egg j_fortune_teller j_jolly j_pareidolia j_brainstorm,5,7,10 9 8 9 17 25 23
+100024,11,4,j_red_card j_burglar j_runner j_raised_fist j_wee,5,11,9 7 9 11 15 20 25 26 38 48 57
+100025,11,4,j_blue_joker j_certificate j_mail j_faceless j_sly,5,11,7 6 7 11 8 14 24 34 49 62 72
+100026,1,1,j_mime,1,1,9
+100027,11,4,j_space j_shoot_the_moon j_ice_cream j_devious j_luchador j_rough_gem,6,11,9 5 8 6 13 17 9 15 19 29 42
+100028,8,3,j_wrathful_joker j_devious j_burglar j_faceless j_rocket,5,8,8 6 10 11 12 14 14 11
+100029,5,2,j_scholar j_mystic_summit j_mail j_square j_golden,5,5,7 8 9 30 43
+100030,8,3,j_card_sharp j_swashbuckler j_juggler j_raised_fist j_castle,5,8,10 7 7 8 7 9 15 23
+100031,5,2,j_devious j_photograph j_smiley j_raised_fist j_chaos,5,5,10 9 8 9 13
+100032,4,2,j_chaos j_superposition j_satellite j_hanging_chad,4,4,8 5 9 12
+100033,5,2,j_marble j_walkie_talkie,2,5,9 5 5 8 4
+100034,11,4,j_smiley j_flash j_zany j_lusty_joker j_ramen,5,11,10 8 11 6 8 16 25 32 42 51 61
+100035,8,3,j_rocket j_ceremonial,2,8,10 7 11 8 11 15 21 53
+100036,20,7,j_half j_fortune_teller j_green_joker j_jolly j_blue_joker,5,20,9 8 8 10 7 13 6 14 24 34 46 59 70 81 88 98 108 119 127 136
+100037,10,4,j_superposition j_wily j_constellation j_half j_odd_todd,5,10,9 7 6 7 14 13 7 7 8 6
+100038,11,4,j_supernova j_banner j_photograph j_cloud_9 j_credit_card,5,11,10 7 9 15 15 15 26 42 58 71 85
+100039,5,2,j_odd_todd j_devious j_to_the_moon j_dusk,4,5,9 8 7 7 6
+100040,5,2,j_8_ball j_half j_ancient j_bootstraps,4,5,8 5 7 13 11
+100041,5,2,j_lusty_joker j_flash j_mime,3,5,8 6 6 8 8
+100042,9,4,j_ice_cream j_clever j_devious j_trio,4,9,10 8 8 10 14 10 16 26 38
+100043,8,3,j_ice_cream j_banner j_crafty j_wrathful_joker,4,8,9 7 9 9 11 21 26 31
+100044,5,2,j_swashbuckler j_business j_supernova j_seance j_droll,5,5,9 7 13 15 19
+100045,13,5,j_blue_joker j_supernova j_riff_raff j_walkie_talkie j_scary_face j_gift,6,13,9 11 15 10 15 17 26 36 47 56 55 66 74
+100046,9,4,j_photograph j_ceremonial j_troubadour,3,9,9 6 7 7 12 13 7 14 21
+100047,7,3,j_reserved_parking j_delayed_grat j_chaos j_green_joker j_mystic_summit,5,7,10 11 23 23 25 56 66
+100048,11,4,j_even_steven j_crazy j_ring_master j_hanging_chad j_runner,5,11,9 8 9 5 12 8 7 12 19 26 35
+100049,7,3,j_joker j_sly j_oops j_splash j_wily,5,7,8 10 11 8 9 16 23
+100050,5,2,j_sly j_to_the_moon j_clever j_droll,4,5,10 6 7 4 4
+100051,8,3,j_odd_todd j_supernova j_business j_sixth_sense j_devious,5,8,10 9 12 15 9 25 31 42
+100052,4,2,j_mime j_acrobat,2,4,9 6 6 7
+100053,4,2,j_faceless j_scary_face j_seance,3,4,9 7 9 15
+100054,9,4,j_even_steven j_cloud_9 j_scholar j_sly j_hanging_chad,5,9,9 10 14 20 27 37 51 67 83
+100055,8,3,j_drivers_license j_todo_list j_riff_raff j_oops j_smiley j_supernova,6,8,8 7 9 22 21 30 40 53
+100056,2,1,j_credit_card j_photograph,2,2,8 -9
+100057,5,2,j_clever j_riff_raff j_drunkard j_mail j_shoot_the_moon,5,5,10 9 8 17 31
+100058,7,3,j_lusty_joker j_red_card j_half j_business j_reserved_parking,5,7,9 8 10 12 17 21 25
+100059,4,2,j_madness,1,4,10 7 10 4
+100060,8,3,j_chaos j_seance j_green_joker j_scholar j_trading,5,8,9 7 7 8 7 13 21 29
+100061,5,2,j_golden j_riff_raff j_clever j_credit_card j_cartomancer,5,5,8 11 20 22 28
+100062,7,3,j_banner j_droll j_luchador j_delayed_grat j_gift,5,7,9 6 8 16 19 8 15
+100063,4,2,j_golden j_scary_face j_reserved_parking j_green_joker j_credit_card,5,4,9 10 17 12
+100064,1,1,j_credit_card,1,1,9
+100065,9,4,j_chaos j_joker j_wrathful_joker j_business j_square,5,9,9 6 7 8 5 20 29 40 38
+100066,7,3,j_even_steven j_joker j_hallucination j_gluttenous_joker j_wily,5,7,10 9 10 15 7 7 5
+100067,5,2,j_business j_scary_face j_lusty_joker j_raised_fist j_certificate,5,5,10 14 18 19 22
+100068,5,2,j_flash j_egg j_selzer j_ride_the_bus j_clever,5,5,8 9 12 7 6
+100069,8,3,j_riff_raff j_blue_joker j_mail j_jolly j_business,5,8,7 7 20 30 42 56 68 78
+100070,5,2,j_smiley j_lusty_joker j_delayed_grat j_reserved_parking j_photograph,5,5,10 5 13 16 18
+100071,8,3,j_reserved_parking j_crafty j_raised_fist j_red_card j_ice_cream,5,8,9 12 11 6 9 14 24 37
+100072,3,2,j_trading j_devious,2,3,9 5 7
+100073,5,2,j_dusk j_reserved_parking j_greedy_joker j_blackboard,4,5,9 6 6 8 10
+100074,5,2,j_luchador j_todo_list j_banner j_trousers,4,5,10 6 7 6 13
+100075,5,2,j_half j_smeared,2,5,9 8 7 5 8
+100076,3,2,j_8_ball j_reserved_parking j_space,3,3,9 6 8
+100077,11,4,j_walkie_talkie j_wily j_flower_pot j_mime j_smiley,5,11,8 11 8 8 14 20 29 41 51 61 71
+100078,8,3,j_golden j_stuntman j_walkie_talkie j_smiley j_mail,5,8,9 9 19 10 14 22 35 51
+100079,3,2,j_erosion j_seance,2,3,10 4 6
+100080,11,4,j_juggler j_raised_fist j_family j_ice_cream j_gros_michel,5,11,8 6 8 9 16 17 20 29 35 45 54
+100081,11,4,j_golden j_zany j_mystic_summit j_sock_and_buskin j_sly,5,11,10 10 16 12 17 31 43 59 75 88 101
+100082,10,4,j_chaos j_misprint j_lusty_joker j_sock_and_buskin j_mystic_summit,5,10,10 9 11 11 14 24 33 44 56 65
+100083,2,1,j_delayed_grat,1,2,8 6
+100084,12,5,j_swashbuckler j_wily j_green_joker j_scary_face j_wrathful_joker,5,12,8 5 8 9 8 6 7 14 23 32 42 52
+100085,11,4,j_rocket j_even_steven j_wily j_business j_mad,5,11,9 4 7 6 9 8 11 43 61 81 97
+100086,5,2,j_greedy_joker j_lusty_joker j_abstract j_turtle_bean j_golden,5,5,8 6 7 8 8
+100087,8,3,j_gluttenous_joker j_clever j_splash j_golden j_castle,5,8,9 7 11 11 10 21 34 47
+100088,5,2,j_green_joker j_delayed_grat j_faceless,3,5,8 7 10 8 11
+100089,5,2,j_acrobat j_square j_ice_cream j_splash j_bull,5,5,9 5 7 6 8
+100090,9,4,j_misprint j_credit_card j_gluttenous_joker j_red_card j_cloud_9,5,9,10 9 17 24 29 31 36 50 64
+100091,7,3,j_egg j_walkie_talkie j_oops j_crazy j_riff_raff,5,7,9 6 8 6 15 25 31
+100092,3,2,j_luchador j_hologram j_business j_egg,4,3,9 5 10
+100093,11,4,j_jolly j_chaos j_space j_swashbuckler j_fortune_teller,5,11,10 9 13 18 14 24 33 43 55 64 73
+100094,5,2,j_hanging_chad j_clever j_droll,3,5,10 7 9 4 6
+100095,8,3,j_space j_faceless j_crafty j_smiley j_delayed_grat,5,8,10 7 8 6 14 27 37 55
+100096,8,3,j_mail j_delayed_grat j_seeing_double j_stencil j_gluttenous_joker,5,8,10 19 15 25 31 42 51 60
+100097,3,2,j_space j_obelisk,2,3,9 5 9
+100098,11,4,j_shoot_the_moon j_superposition j_swashbuckler j_gluttenous_joker j_smiley,5,11,9 6 8 9 12 13 20 25 12 17 24
+100099,9,4,j_fibonacci j_pareidolia j_blue_joker j_misprint j_clever,5,9,9 7 10 6 7 15 20 26 30
+100100,13,5,j_hallucination j_trousers j_egg j_scholar j_shortcut,5,13,8 7 7 8 10 18 26 28 38 48 59 51 59
+100101,10,4,j_mad j_droll j_ice_cream j_square,4,10,9 8 12 5 7 11 18 27 38 47
+100102,10,4,j_photograph j_swashbuckler j_ice_cream j_droll j_square,5,10,8 5 8 7 9 13 9 16 24 32
+100103,5,2,j_egg j_devious j_red_card j_rough_gem j_odd_todd,5,5,9 9 8 7 13
+100104,11,4,j_abstract j_runner j_throwback j_flower_pot j_joker,5,11,8 8 10 9 9 15 20 29 41 50 60
+100105,8,3,j_mail j_blue_joker j_rough_gem j_half j_sly,5,8,9 8 10 14 14 20 26 38
+100106,11,4,j_jolly j_space j_card_sharp j_juggler j_faceless,5,11,8 7 9 11 8 14 27 37 48 58 68
+100107,4,2,j_photograph j_dusk j_sixth_sense,3,4,8 9 7 5
+100108,9,4,j_swashbuckler j_diet_cola j_runner j_popcorn j_gift,5,9,10 7 14 8 13 9 8 15 9
+100109,4,2,j_faceless j_zany j_runner,3,4,9 7 9 6
+100110,11,4,j_madness j_misprint j_walkie_talkie,3,11,9 8 7 6 7 10 8 6 13 7 8
+100111,8,3,j_red_card j_swashbuckler j_half j_todo_list j_drunkard,5,8,8 8 11 8 15 24 32 42
+100112,11,4,j_ride_the_bus j_todo_list j_greedy_joker j_zany j_popcorn,5,11,10 18 20 25 30 44 55 67 81 91 100
+100113,5,2,j_red_card j_square j_runner j_throwback,4,5,10 7 10 13 15
+100114,9,4,j_photograph j_faceless j_hiker j_reserved_parking j_red_card,5,9,8 4 6 6 6 5 11 25 32
+100115,7,3,j_faceless j_greedy_joker j_fortune_teller j_mail j_banner,5,7,8 7 14 13 17 22 30
+100116,5,2,j_ice_cream j_square j_superposition,3,5,10 7 11 6 6
+100117,3,2,j_delayed_grat j_midas_mask j_8_ball,3,3,10 7 7
+100118,11,4,j_abstract j_walkie_talkie j_jolly j_shoot_the_moon j_wee,5,11,10 7 11 8 7 16 25 36 48 57 68
+100119,4,2,j_scary_face j_crafty j_red_card j_delayed_grat,4,4,9 7 9 7
+100120,14,5,j_scary_face j_green_joker j_mail j_banner,4,14,10 8 17 20 22 20 29 40 52 62 73 73 82 96
+100121,1,1,j_hallucination j_to_the_moon,2,1,10
+100122,2,1,j_red_card j_to_the_moon j_todo_list,3,2,10 6
+100123,2,1,j_faceless j_runner,2,2,9 6
+100124,11,4,j_madness j_square j_ice_cream j_mime j_tribe,5,11,9 7 11 13 5 8 8 7 21 23 26
+100125,13,5,j_onyx_agate j_golden j_wily j_burglar,4,13,10 7 11 12 18 33 51 68 85 101 117 134 148
+100126,10,4,j_shoot_the_moon j_red_card j_vagabond j_gros_michel j_crazy,5,10,8 10 8 6 7 8 7 20 13 19
+100127,2,1,j_crafty,1,2,8 6
+100128,5,2,j_flash j_obelisk j_acrobat,3,5,9 6 8 3 5
+100129,8,3,j_to_the_moon j_rocket j_mystic_summit j_luchador j_wrathful_joker,5,8,10 7 14 7 15 13 18 32
+100130,8,3,j_flower_pot j_hallucination j_egg j_hanging_chad j_pareidolia,5,8,9 6 9 11 8 17 25 30
+100131,10,4,j_fibonacci j_mystic_summit j_joker j_drunkard j_ride_the_bus,5,10,10 8 9 15 17 21 30 41 51 59
+100132,7,3,j_wily j_pareidolia j_delayed_grat j_hack j_odd_todd,5,7,9 7 18 8 14 21 29
+100133,7,3,j_riff_raff j_banner j_even_steven j_runner j_credit_card,5,7,8 9 17 25 36 48 59
+100134,5,2,j_shoot_the_moon j_lusty_joker j_red_card,3,5,9 6 6 6 12
+100135,4,2,j_reserved_parking j_juggler j_devious j_blackboard j_hallucination,5,4,8 9 10 5
+100136,9,4,j_hack j_mystic_summit j_lusty_joker j_scary_face j_walkie_talkie,5,9,9 5 5 4 7 9 10 12 21
+100137,11,4,j_blue_joker j_hologram j_misprint j_even_steven j_superposition,5,11,9 5 10 13 14 20 31 43 55 64 74
+100138,8,3,j_riff_raff j_green_joker j_even_steven j_red_card j_crafty,5,8,9 5 14 22 33 44 54 64
+100139,11,4,j_gluttenous_joker j_riff_raff j_chaos j_hanging_chad j_scholar,5,11,10 9 7 7 14 23 31 40 51 59 68
+100140,2,1,j_luchador j_delayed_grat,2,2,9 5
+100141,11,4,j_smiley j_zany j_reserved_parking j_square j_turtle_bean,5,11,9 5 7 7 11 21 24 27 27 37 48
+100142,5,2,j_hallucination j_fortune_teller j_hack j_credit_card j_scary_face,5,5,8 6 6 9 -8
+100143,8,3,j_loyalty_card j_diet_cola j_clever j_photograph j_splash,5,8,10 9 7 7 14 20 19 28
+100144,10,4,j_pareidolia j_photograph j_credit_card j_greedy_joker j_smiley,5,10,9 7 8 15 20 32 43 55 66 76
+100145,8,3,j_smiley j_wrathful_joker j_crazy j_splash j_flower_pot,5,8,9 7 11 15 7 15 24 33
+100146,11,4,j_smiley j_half j_clever j_stencil j_photograph,5,11,10 11 15 9 16 21 28 40 51 61 72
+100147,10,4,j_riff_raff j_crazy j_odd_todd j_gluttenous_joker j_abstract,5,10,10 7 16 25 37 50 61 72 84 93
+100148,10,4,j_scholar j_smiley j_card_sharp j_red_card j_sly,5,10,10 7 15 7 7 11 13 18 16 24
+100149,8,3,j_superposition j_smiley j_business j_hallucination j_fibonacci,5,8,9 7 14 7 16 33 49 61
+100150,8,3,j_ride_the_bus j_jolly j_seeing_double j_baron j_runner,5,8,8 6 8 8 16 7 8 14
+100151,10,4,j_green_joker j_burnt j_hanging_chad j_astronomer j_egg,5,10,9 8 6 8 10 8 7 13 20 28
+100152,8,3,j_castle j_sly j_space j_even_steven j_reserved_parking,5,8,9 6 9 7 9 9 11 21
+100153,5,2,j_joker j_8_ball j_reserved_parking j_mystic_summit j_business,5,5,8 7 8 10 18
+100154,8,3,j_mystic_summit j_wily j_credit_card j_riff_raff j_crafty,5,8,7 8 8 -14 -14 -13 -13 -12
+100155,11,4,j_drunkard j_scholar j_hanging_chad j_blue_joker j_misprint,5,11,9 6 9 6 14 24 33 45 57 67 77
+100156,11,4,j_lusty_joker j_rocket j_scary_face j_supernova j_vagabond,5,11,9 8 15 9 19 25 39 54 73 88 104
+100157,10,4,j_droll j_wrathful_joker j_lusty_joker j_banner j_photograph,5,10,8 7 8 6 9 15 23 32 43 51
+100158,1,1,j_droll,1,1,9
+100159,5,2,j_even_steven j_smiley j_faceless j_ride_the_bus j_square,5,5,7 10 10 9 12
+100160,12,5,j_supernova j_mail j_ride_the_bus j_marble j_odd_todd,5,12,10 7 10 10 8 12 31 42 57 66 80 90
+100161,16,6,j_clever j_credit_card j_ceremonial,3,16,9 6 6 6 8 9 7 7 8 8 9 3 8 -1 0 5
+100162,11,4,j_shoot_the_moon j_superposition j_acrobat j_square j_cartomancer,5,11,10 7 14 22 27 19 7 13 22 31 41
+100163,9,4,j_superposition j_shoot_the_moon j_ice_cream j_troubadour j_drunkard,5,9,10 7 9 7 13 16 23 32 43
+100164,11,4,j_blue_joker j_fortune_teller j_ride_the_bus j_joker j_8_ball,5,11,9 6 8 7 7 13 14 22 33 42 51
+100165,10,4,j_card_sharp j_seeing_double j_raised_fist j_joker j_half,5,10,10 6 7 6 7 9 14 22 31 41
+100166,11,4,j_hiker j_delayed_grat j_half j_smiley j_jolly,5,11,10 7 8 12 17 24 39 46 65 65 76
+100167,11,4,j_dusk j_chaos j_scholar j_smiley j_faceless,5,11,10 5 7 7 9 17 25 29 40 49 58
+100168,7,3,j_stuntman j_crazy j_red_card j_oops,4,7,9 7 10 5 11 19 26
+100169,8,3,j_runner j_card_sharp j_credit_card j_scholar j_invisible,5,8,10 5 7 5 7 12 13 -9
+100170,8,3,j_wily j_crafty j_8_ball j_to_the_moon j_hanging_chad,5,8,10 6 9 7 9 17 12 21
+100171,5,2,j_clever j_drunkard j_scholar j_photograph j_mail,5,5,9 9 8 8 7
+100172,5,2,j_joker j_delayed_grat j_pareidolia j_hanging_chad j_chaos,5,5,9 17 18 21 30
+100173,8,3,j_half j_wily j_gift j_mail j_popcorn,5,8,9 7 7 8 8 16 10 13
+100174,5,2,j_runner j_delayed_grat,2,5,9 6 7 6 7
+100175,7,3,j_egg j_devious j_crafty j_to_the_moon j_superposition,5,7,10 7 8 6 12 22 29
+100176,6,3,j_hiker j_lusty_joker j_devious j_superposition j_faceless,5,6,9 7 8 6 8 13
+100177,8,3,j_greedy_joker j_mystic_summit j_faceless j_walkie_talkie j_wrathful_joker,5,8,9 7 10 12 16 19 22 33
+100178,7,3,j_shoot_the_moon j_smeared j_droll j_ride_the_bus,4,7,8 9 8 7 7 15 20
+100179,11,4,j_crazy j_rocket j_runner j_delayed_grat j_swashbuckler,5,11,10 8 12 13 25 21 39 62 81 105 129
+100180,14,5,j_dusk j_scholar j_shoot_the_moon j_sock_and_buskin j_stuntman,5,14,9 10 10 6 8 17 18 20 31 41 52 64 73 82
+100181,2,1,j_gluttenous_joker j_oops,2,2,10 7
+100182,5,2,j_todo_list j_ring_master j_wily j_riff_raff j_juggler,5,5,8 7 8 11 14
+100183,6,3,j_burglar j_crazy j_arrowhead j_acrobat j_zany,5,6,10 8 19 18 18 12
+100184,10,4,j_hanging_chad j_shoot_the_moon j_clever j_satellite j_crafty,5,10,9 7 10 13 17 15 19 28 39 49
+100185,12,5,j_even_steven j_wily j_mail j_walkie_talkie j_green_joker,5,12,10 8 11 7 15 13 8 8 10 11 18 28
+100186,5,2,j_scary_face j_square j_wily j_hanging_chad j_mystic_summit,5,5,8 6 7 7 8
+100187,7,3,j_reserved_parking j_sly j_wrathful_joker j_golden j_baron,5,7,9 8 9 13 13 27 42
+100188,1,1,j_ceremonial,1,1,9
+100189,7,3,j_misprint j_splash j_fortune_teller j_seeing_double j_drunkard,5,7,9 9 10 10 15 11 18
+100190,11,4,j_golden j_half j_odd_todd j_vampire j_arrowhead,5,11,8 11 14 18 24 40 54 68 83 96 109
+100191,11,4,j_square j_crafty j_wrathful_joker j_abstract j_bootstraps,5,11,8 5 7 12 14 10 17 26 37 46 56
+100192,8,3,j_baron j_todo_list j_joker j_bootstraps j_zany,5,8,9 7 7 12 29 32 39 49
+100193,9,4,j_even_steven j_todo_list j_jolly j_credit_card j_onyx_agate,5,9,8 7 6 11 -7 -12 -7 -13 -11
+100194,8,3,j_lusty_joker j_ride_the_bus j_juggler j_splash,4,8,9 7 8 12 10 9 15 19
+100195,11,4,j_mystic_summit j_joker j_walkie_talkie j_raised_fist,4,11,9 7 7 7 9 14 17 25 33 42 51
+100196,11,4,j_misprint j_mail j_wily j_splash j_seance,5,11,9 7 16 25 36 46 55 65 87 98 124
+100197,10,4,j_cloud_9 j_trio j_misprint j_greedy_joker j_vagabond,5,10,10 9 10 19 23 32 38 52 69 81
+100198,11,4,j_misprint j_superposition j_ice_cream j_trading j_chaos,5,11,10 9 10 6 14 9 16 26 39 50 50
+100199,6,3,j_square j_hack j_wily j_crafty j_hanging_chad,5,6,10 5 11 6 7 9
+100200,6,3,j_business j_devious j_juggler j_ancient j_wily,5,6,10 7 10 8 6 10
+100201,8,3,j_zany j_droll j_campfire j_acrobat j_ceremonial,5,8,9 8 11 8 6 5 11 18
+100202,11,4,j_photograph j_greedy_joker j_dusk j_mad j_acrobat,5,11,10 9 7 8 7 6 11 19 7 11 17
+100203,8,3,j_wrathful_joker j_shoot_the_moon j_crazy j_gift j_green_joker,5,8,8 9 6 8 10 7 12 20
+100204,8,3,j_fortune_teller j_ring_master j_greedy_joker j_constellation,4,8,9 6 13 15 16 18 18 25
+100205,11,4,j_walkie_talkie j_misprint j_blue_joker j_juggler j_lusty_joker,5,11,10 7 9 8 16 9 16 19 29 39 51
+100206,3,2,j_clever j_red_card j_8_ball j_delayed_grat,4,3,9 6 7
+100207,11,4,j_family j_raised_fist j_jolly j_banner j_scary_face,5,11,9 7 8 12 15 24 34 41 53 62 72
+100208,1,1,,0,1,10
+100209,5,2,j_golden j_supernova j_castle j_hanging_chad,4,5,10 12 14 19 20
+100210,14,5,j_ride_the_bus j_fibonacci j_certificate j_baseball j_business,5,14,9 7 16 8 15 18 18 27 36 46 60 74 86 104
+100211,5,2,j_misprint j_drunkard j_smiley j_reserved_parking,4,5,9 8 12 10 12
+100212,8,3,j_rocket j_devious j_even_steven j_reserved_parking j_mystic_summit,5,8,10 7 11 11 10 25 40 58
+100213,11,4,j_joker j_hanging_chad j_scholar j_faceless j_misprint,5,11,10 13 8 9 17 21 31 43 54 63 72
+100214,10,4,j_gluttenous_joker j_acrobat j_hanging_chad j_runner,4,10,10 7 9 6 14 12 7 14 23 32
+100215,7,3,j_credit_card j_shoot_the_moon j_ride_the_bus j_cartomancer,4,7,9 6 -11 -10 -10 -5 -12
+100216,11,4,j_scholar j_half j_crazy j_abstract,4,11,10 7 16 19 29 32 42 52 63 71 80
+100217,10,4,j_even_steven j_supernova j_business j_clever,4,10,9 6 10 8 16 21 30 43 43 56
+100218,10,4,j_odd_todd j_madness j_hallucination,3,10,10 8 9 8 6 8 9 9 8 4
+100219,11,4,j_blue_joker j_8_ball j_riff_raff j_scholar j_half,5,11,8 8 7 7 8 16 25 36 48 57 67
+100220,4,2,j_mail j_ride_the_bus j_astronomer j_red_card j_egg,5,4,10 4 24 34
+100221,6,3,j_delayed_grat j_walkie_talkie j_red_card j_juggler j_pareidolia,5,6,9 14 15 17 25 32
+100222,5,2,j_crafty j_business j_ride_the_bus j_oops j_mystic_summit,5,5,9 6 14 20 37
+100223,10,4,j_hanging_chad j_red_card j_flower_pot j_misprint j_jolly,5,10,9 7 10 11 8 8 12 19 28 37
+100224,11,4,j_satellite j_blue_joker j_ring_master j_abstract j_scary_face,5,11,10 6 8 6 14 24 34 45 55 64 74
+100225,5,2,j_hallucination j_superposition j_zany j_banner j_seeing_double,5,5,9 7 9 5 13
+100226,8,3,j_abstract j_business j_faceless j_greedy_joker j_todo_list,5,8,8 7 14 16 20 32 41 54
+100227,9,4,j_todo_list j_space j_smeared j_odd_todd j_droll,5,9,8 5 8 14 9 5 16 29 41
+100228,8,3,j_misprint j_dna j_fortune_teller j_crafty j_to_the_moon,5,8,9 10 10 9 6 14 22 35
+100229,2,1,j_acrobat j_juggler,2,2,9 8
+100230,5,2,j_joker j_todo_list j_acrobat j_droll j_campfire,5,5,9 7 14 7 13
+100231,5,2,j_crafty j_todo_list j_hallucination j_photograph j_dusk,5,5,8 5 9 9 17
+100232,9,4,j_wrathful_joker j_arrowhead j_stencil j_walkie_talkie j_wily,5,9,10 9 10 7 14 17 17 19 30
+100233,8,3,j_splash j_satellite j_odd_todd j_clever j_fortune_teller,5,8,10 10 16 19 14 24 34 46
+100234,8,3,j_splash j_joker j_hanging_chad j_mad j_acrobat,5,8,8 9 17 7 8 14 21 31
+100235,17,6,j_bootstraps j_delayed_grat j_gluttenous_joker j_swashbuckler j_banner,5,17,7 5 6 6 9 10 25 41 61 79 98 109 127 146 165 183 201
+100236,0,1,,0,0,
+100237,14,5,j_madness j_splash j_smiley j_droll,4,14,9 11 19 28 36 46 61 72 74 80 86 94 104 113
+100238,5,2,j_arrowhead j_business j_gift j_supernova,4,5,8 6 10 12 26
+100239,3,2,j_faceless,1,3,10 8 7
+100240,5,2,j_gluttenous_joker j_egg j_baron j_faceless j_hallucination,5,5,10 7 9 6 6
+100241,8,3,j_satellite j_scholar j_reserved_parking j_scary_face j_superposition j_droll,6,8,7 8 5 7 13 12 10 20
+100242,11,4,j_riff_raff j_wrathful_joker j_jolly j_faceless j_scholar,5,11,10 5 9 6 10 18 25 34 45 53 62
+100243,8,3,j_superposition j_joker j_mad j_mime j_erosion,5,8,9 10 16 7 14 8 14 21
+100244,5,2,j_walkie_talkie j_zany j_ramen j_lusty_joker,4,5,10 9 11 7 13
+100245,5,2,j_vampire j_crazy j_droll,3,5,10 7 10 7 12
+100246,11,4,j_photograph j_to_the_moon j_trousers j_raised_fist j_walkie_talkie,5,11,10 7 7 7 7 9 16 28 36 50 64
+100247,8,3,j_business j_scholar j_reserved_parking j_arrowhead j_red_card,5,8,8 6 10 23 31 39 54 74
+100248,5,2,j_half j_hallucination j_todo_list j_faceless j_superposition,5,5,7 7 10 21 26
+100249,11,4,j_ramen j_even_steven j_scholar j_supernova j_gluttenous_joker,5,11,10 6 10 13 15 15 23 33 46 56 66
+100250,8,3,j_smiley j_campfire j_card_sharp j_half j_flower_pot,5,8,9 6 6 13 9 8 11 12
+100251,11,4,j_onyx_agate j_family j_green_joker j_8_ball j_seeing_double,5,11,10 5 10 12 5 11 9 5 8 7 13
+100252,5,2,j_scholar j_walkie_talkie,2,5,7 6 7 9 16
+100253,7,3,j_clever j_ice_cream j_certificate j_credit_card j_vampire,5,7,9 8 9 9 5 -2 -17
+100254,8,3,j_wrathful_joker j_faceless j_credit_card j_banner j_swashbuckler,5,8,10 7 14 7 14 18 20 25
+100255,10,4,j_matador j_abstract j_cloud_9 j_delayed_grat j_card_sharp,5,10,10 6 9 12 28 41 62 83 106 118
+100256,5,2,j_faceless j_reserved_parking j_splash j_crazy j_supernova,5,5,9 7 8 7 9
+100257,8,3,j_square j_odd_todd j_mystic_summit j_even_steven j_swashbuckler,5,8,8 6 9 10 12 10 17 27
+100258,2,1,j_fortune_teller j_devious,2,2,9 7
+100259,10,4,j_jolly j_smiley j_campfire j_shortcut j_runner,5,10,10 10 15 12 11 14 20 28 38 41
+100260,11,4,j_smiley j_gluttenous_joker j_banner j_scholar j_devious,5,11,9 7 9 5 13 23 32 39 52 63 73
+100261,11,4,j_space j_scary_face j_bull j_misprint j_joker,5,11,9 6 8 7 13 9 4 9 16 23 32
+100262,11,4,j_ceremonial,1,11,10 6 -12 -8 -1 6 7 9 9 5 6
+100263,2,1,j_reserved_parking j_order,2,2,10 11
+100264,13,5,j_swashbuckler j_drunkard j_sock_and_buskin j_egg j_smiley,5,13,10 9 7 5 7 11 18 28 38 48 57 68 77
+100265,10,4,j_loyalty_card j_odd_todd j_hallucination j_mad j_banner,5,10,9 5 7 8 14 8 15 24 35 46
+100266,6,3,j_card_sharp j_photograph j_faceless j_chaos j_superposition,5,6,9 6 8 13 15 14
+100267,8,3,j_gluttenous_joker j_ice_cream j_baseball j_hanging_chad j_lusty_joker,5,8,9 8 9 5 7 9 15 23
+100268,11,4,j_photograph j_raised_fist j_sly j_square j_dusk,5,11,10 9 8 9 15 10 17 27 27 35 44
+100269,3,2,j_mail,1,3,8 12 22
+100270,12,5,j_reserved_parking j_swashbuckler j_walkie_talkie j_misprint j_sly,5,12,9 8 8 16 19 25 36 47 59 66 76 70
+100271,7,3,j_crazy j_mad j_crafty j_square,4,7,8 6 6 5 10 7 9
+100272,6,3,j_business j_credit_card j_astronomer j_trading j_greedy_joker,5,6,9 14 14 23 31 46
+100273,2,1,j_cartomancer,1,2,9 5
+100274,2,1,j_matador,1,2,10 8
+100275,13,5,j_misprint j_tribe j_green_joker j_runner j_drivers_license,5,13,7 8 7 8 9 16 9 10 18 4 9 15 22
+100276,5,2,j_swashbuckler j_superposition j_devious j_troubadour j_jolly,5,5,10 12 10 6 12
+100277,4,2,j_reserved_parking j_business j_burnt j_pareidolia,4,4,9 5 10 20
+100278,4,2,j_golden j_devious j_trading j_matador,4,4,10 10 10 11
+100279,5,2,j_scary_face j_stuntman j_satellite j_hanging_chad j_sixth_sense,5,5,9 7 16 17 21
+100280,10,4,j_joker j_green_joker j_onyx_agate j_wrathful_joker,4,10,8 8 17 23 20 25 35 47 58 68
+100281,8,3,j_splash j_green_joker j_space j_riff_raff j_drunkard,5,8,10 9 17 21 21 21 29 39
+100282,4,2,j_devious j_trading,2,4,10 9 6 3
+100283,12,5,j_todo_list j_space j_lusty_joker j_mystic_summit j_hiker,5,12,9 7 8 7 8 16 24 34 46 55 65 64
+100284,5,2,j_drunkard j_clever j_faceless j_bloodstone j_square,5,5,9 7 10 8 8
+100285,12,5,j_blue_joker j_red_card j_shoot_the_moon j_square j_riff_raff,5,12,9 7 7 8 11 8 15 24 35 44 55 65
+100286,12,5,j_sly j_trading j_odd_todd j_wily j_zany,5,12,9 5 8 5 13 22 30 42 53 63 74 84
+100287,2,1,,0,2,9 6
+100288,4,2,j_egg j_mail j_ceremonial,3,4,8 9 6 12
+100289,10,4,j_wily j_devious j_jolly j_mystic_summit j_walkie_talkie,5,10,10 11 11 5 7 13 19 28 39 47
+100290,3,2,j_hallucination,1,3,8 9 13
+100291,8,3,j_scholar j_hallucination j_photograph j_trading j_todo_list,5,8,10 8 10 13 9 16 19 18
+100292,6,3,j_stuntman j_lusty_joker,2,6,8 7 9 16 22 28
+100293,5,2,j_wrathful_joker j_burglar j_wee j_faceless,4,5,10 12 11 8 6
+100294,7,3,j_ride_the_bus j_8_ball j_square j_even_steven j_marble,5,7,8 7 9 7 14 16 22
+100295,1,1,j_golden j_mystic_summit,2,1,10
+100296,5,2,j_seance,1,5,8 7 10 11 14
+100297,8,3,j_walkie_talkie j_misprint j_delayed_grat j_wrathful_joker j_red_card,5,8,8 6 9 16 29 31 49 59
+100298,4,2,j_oops j_faceless j_egg j_trading,4,4,9 7 9 6
+100299,4,2,j_chaos j_faceless j_red_card,3,4,8 5 7 6
