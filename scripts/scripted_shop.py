@@ -91,6 +91,9 @@ class Thresholds:
 
 
 THRESHOLDS = Thresholds()
+# Stage 2 (C2, D2, E2), set on the stage 2 pilot by the pre-registered rule (shop_baseline.tsv): economy
+# discount 1.0 (largest with purchases in band), swap margin 0.5 (smallest bringing swaps to <= 0.10 per visit).
+THRESHOLDS_STAGE2 = Thresholds(swap_margin=0.5, econ_discount=1.0)
 MIN_SEEN, SEEN_CAP, PACK_DRAWS = 4, 12, 2000   # Buffoon pack estimate: offers needed, offers used, Monte Carlo draws
 
 
@@ -857,7 +860,11 @@ def main() -> None:
     args = p.parse_args()
     cfg = PILOT if args.pilot else PANEL
     n = args.seeds or cfg["seeds"]
-    th = asdict(THRESHOLDS) if args.thresholds is None else {**asdict(THRESHOLDS), **json.loads(args.thresholds)}
+    stages = {ARMS[a].get("stage", 1) for a in args.arms if ARMS[a]["scripted"]}
+    if len(stages) > 1:
+        raise SystemExit("stage 1 and stage 2 scripted arms use different frozen thresholds; run them separately")
+    base = THRESHOLDS_STAGE2 if stages == {2} else THRESHOLDS
+    th = asdict(base) if args.thresholds is None else {**asdict(base), **json.loads(args.thresholds)}
     models = [m for m in MODELS if args.models is None or m[0] in args.models]
     jobs = [(agent, path, arm, n, cfg["offset"], th) for agent, path in models for arm in args.arms]
     with ProcessPoolExecutor(args.workers) as pool:
