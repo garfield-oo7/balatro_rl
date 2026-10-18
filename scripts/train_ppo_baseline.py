@@ -29,7 +29,7 @@ from balatro_wrappers import RunWrapper, make_base_env  # noqa: E402
 
 
 def make_env(index: int, reward_shaping: bool, max_steps: int, wrapped: bool, full_combos: bool = True, hand_features: bool = False,
-             scored_menu: bool = False, honest_menu: bool = False):
+             scored_menu: bool = False, honest_menu: bool = False, shop: str = "none", shop_pool: int = 0):
     # Each worker needs its own seed_prefix, otherwise all workers play identical runs.
     def _init():
         base = make_base_env(max_steps=max_steps, seed_prefix=f"TRAIN{index}", reward_shaping=reward_shaping, full_combos=full_combos)
@@ -39,9 +39,39 @@ def make_env(index: int, reward_shaping: bool, max_steps: int, wrapped: bool, fu
         if hand_features or scored_menu or honest_menu:
             from hand_features import HandSummaryWrapper
             env = HandSummaryWrapper(env, scored_menu=scored_menu or honest_menu, honest=honest_menu)
+        if shop != "none":                       # run08: a scripted shop acts in the shop phases (scripts/shop_in_loop.py)
+            from shop_in_loop import ScriptedShopWrapper
+            env = ScriptedShopWrapper(env, index=index, arm=shop, pool=shop_pool)
         return env
 
     return _init
+
+
+SHOP_KEYS = ("shop/visits", "shop/scripted_steps", "shop/fallbacks", "run/skips", "run/sells", "run/agent_steps")
+
+
+def nondaemon_subproc_vec_env(env_fns, start_method: str = "forkserver"):
+    """SB3's SubprocVecEnv with daemon=False workers, so each worker may own a hand pool (daemonic
+    processes cannot start children). Otherwise SB3's own worker loop and protocol."""
+    import multiprocessing as mp
+
+    from stable_baselines3.common.vec_env.base_vec_env import CloudpickleWrapper, VecEnv
+    from stable_baselines3.common.vec_env.subproc_vec_env import _worker
+
+    venv = SubprocVecEnv.__new__(SubprocVecEnv)
+    venv.waiting = venv.closed = False
+    ctx = mp.get_context(start_method)
+    venv.remotes, venv.work_remotes = zip(*[ctx.Pipe() for _ in env_fns], strict=True)
+    venv.processes = []
+    for work_remote, remote, env_fn in zip(venv.work_remotes, venv.remotes, env_fns, strict=True):
+        proc = ctx.Process(target=_worker, args=(work_remote, remote, CloudpickleWrapper(env_fn)), daemon=False)
+        proc.start()
+        venv.processes.append(proc)
+        work_remote.close()
+    venv.remotes[0].send(("get_spaces", None))
+    observation_space, action_space = venv.remotes[0].recv()
+    VecEnv.__init__(venv, len(env_fns), observation_space, action_space)
+    return venv
 
 
 class BalatroStatsCallback(BaseCallback):
@@ -55,6 +85,7 @@ class BalatroStatsCallback(BaseCallback):
         self.episodes = 0
         self.dead_ends = 0
         self.dead_end_log = dead_end_log
+        self.shop: dict[str, deque] = {k: deque(maxlen=window) for k in SHOP_KEYS}
         self._t0 = time.perf_counter()
 
     def _on_step(self) -> bool:
@@ -69,6 +100,9 @@ class BalatroStatsCallback(BaseCallback):
                 self.rounds.append(int(info["run/blinds_beaten"]))
                 self.wins.append(int(bool(info["run/won"])))
                 self.episodes += 1
+                for k in SHOP_KEYS:
+                    if k in info:
+                        self.shop[k].append(int(info[k]))
             elif "balatro/ante_reached" in info:     # jackdaw's own (rounds *reached*)
                 self.antes.append(int(info["balatro/ante_reached"]))
                 self.rounds.append(int(info["balatro/rounds_beaten"]))
@@ -87,6 +121,9 @@ class BalatroStatsCallback(BaseCallback):
         self.logger.record("balatro/episodes", self.episodes)
         self.logger.record("balatro/dead_ends", self.dead_ends)
         self.logger.record("time/steps_per_second", self.num_timesteps / max(elapsed, 1e-9))
+        for k, d in self.shop.items():                 # run08: what the scripted shop and the agent did per episode
+            if d:
+                self.logger.record(k, float(np.mean(d)))
         policy = self.model.policy                     # the scored-menu head's learned bias weights (entries 20, 21)
         if hasattr(policy, "menu_weights"):
             for name, w in zip(("low", "high", "hidden"), policy.menu_weights.detach().tolist()):
@@ -114,6 +151,9 @@ def main() -> None:
     p.add_argument("--run-name", default="baseline")
     p.add_argument("--seed", type=int, default=0)
     p.add_argument("--subproc", action="store_true", help="use SubprocVecEnv (default: DummyVecEnv)")
+    p.add_argument("--shop", default="none", choices=["none", "C"], help="run08: scripted shop C acts in the shop phases during training (scripts/shop_in_loop.py)")
+    p.add_argument("--shop-pool", type=int, default=0, help="helper processes per env for the shop's sampled hands (hand_pool.py; bit-identical); needs --subproc")
+    p.add_argument("--torch-threads", type=int, default=0, help="cap torch threads in the learner (0: torch default)")
     p.add_argument("--resume", default=None, help="continue from this checkpoint .zip up to --timesteps total (same run folder and TensorBoard log)")
     args = p.parse_args()
 
@@ -122,8 +162,28 @@ def main() -> None:
 
     # Wrapped (default): our reward + idle masking; jackdaw's own reward is ignored.
     # Raw: jackdaw's env untouched, with its shaped (or sparse) reward.
-    fns = [make_env(i, not args.no_shaping, args.max_steps, wrapped=not args.raw, full_combos=not args.legacy_encoding, hand_features=args.hand_features, scored_menu=args.scored_menu, honest_menu=args.honest_menu) for i in range(args.n_envs)]
-    env = SubprocVecEnv(fns) if args.subproc else DummyVecEnv(fns)
+    if args.torch_threads:
+        import torch
+        torch.set_num_threads(args.torch_threads)
+    fns = [make_env(i, not args.no_shaping, args.max_steps, wrapped=not args.raw, full_combos=not args.legacy_encoding, hand_features=args.hand_features,
+                    scored_menu=args.scored_menu, honest_menu=args.honest_menu, shop=args.shop, shop_pool=args.shop_pool) for i in range(args.n_envs)]
+    if args.shop_pool and not args.subproc:
+        p.error("--shop-pool needs --subproc (one pool per env worker)")
+    if args.subproc:
+        env = nondaemon_subproc_vec_env(fns) if args.shop_pool else SubprocVecEnv(fns)
+    else:
+        env = DummyVecEnv(fns)
+    if args.shop != "none":                            # pin the training shop on disk next to the model
+        from dataclasses import asdict
+
+        import scripted_shop as ss
+        from reevaluate import jackdaw_commit
+        import subprocess
+        commit = subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
+        dirty = bool(subprocess.run(["git", "status", "--porcelain", "scripts"], capture_output=True, text=True).stdout.strip())
+        (out / "manifest.json").write_text(json.dumps({"args": vars(args), "git_commit": commit, "scripts_dirty": dirty,
+                                                       "jackdaw_commit": jackdaw_commit(), "shop_arm": args.shop,
+                                                       "shop_thresholds": asdict(ss.ARM_THRESHOLDS[args.shop]), "n_hands": ss.N_HANDS}, indent=2))
 
     if args.resume:
         model = MaskablePPO.load(args.resume, env=env, tensorboard_log=str(out / "tb"), verbose=1)
@@ -155,6 +215,7 @@ def main() -> None:
     model.learn(total_timesteps=remaining, callback=callbacks, tb_log_name="ppo", reset_num_timesteps=not args.resume)
     dt = time.perf_counter() - t0
     model.save(str(out / "final"))
+    env.close()                                      # ends the workers (and any hand pools); non-daemon workers would block exit
     print(f"done: {remaining} steps in {dt/60:.1f} min ({remaining/dt:.0f} steps/s incl. training); model at {out/'final.zip'}")
 
 

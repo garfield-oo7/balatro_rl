@@ -142,7 +142,13 @@ def boss_target(raw: dict[str, Any]) -> float:
 
 class Valuation:
     """Joker / Planet values for one shop visit. Every board is scored on the same sampled hands
-    with the same NOPEEK rng seeds, so with/without differences carry no sampling noise of their own."""
+    with the same NOPEEK rng seeds, so with/without differences carry no sampling noise of their own.
+
+    `pool` (a hand_pool.HandPool, per process; None = serial) scores the hands of stage 1 boards in
+    helper processes with the same seeds, so values are bit-identical (the training wrapper uses it)."""
+
+    pool = None
+    _tokens = iter(range(1, 1 << 62))
 
     def __init__(self, raw: dict[str, Any], seed: int, n_hands: int = N_HANDS, stage: int = 1) -> None:
         from jackdaw.engine.blind import Blind
@@ -170,6 +176,7 @@ class Valuation:
         self._keep: list = []                          # keeps keyed objects alive, so id() is never reused
         self.n_boards = 0
         self.seconds = 0.0
+        self._token, self._cards_blob = next(Valuation._tokens), None
 
     def _view(self, jokers: list, levels, hand_size: int, probs: dict) -> dict[str, Any]:
         gs = pure_score.scoring_view(self.raw)
@@ -184,13 +191,20 @@ class Valuation:
         over a sequence (stage 2)."""
         return self._eval(jokers, levels, hand_size, probs)[0]
 
-    def _eval(self, jokers: list, levels=None, hand_size: int | None = None, probs: dict | None = None) -> tuple[np.ndarray, np.ndarray]:
-        """(scores, dollars) per sample for this board (cached); dollars are 0 in stage 1."""
+    def _key(self, jokers: list, levels, hand_size: int | None, probs: dict | None) -> tuple:
         levels = self.raw.get("hand_levels") if levels is None else levels
         hand_size = int(self.raw.get("hand_size", 8)) if hand_size is None else hand_size
         probs = dict(self.raw.get("probabilities") or {"normal": 1}) if probs is None else probs
         key = (tuple(id(j) for j in jokers), tuple(levels.get(ht) for ht in HAND_TYPES), hand_size, tuple(sorted(probs.items())))
+        return key, levels, hand_size, probs
+
+    def _eval(self, jokers: list, levels=None, hand_size: int | None = None, probs: dict | None = None) -> tuple[np.ndarray, np.ndarray]:
+        """(scores, dollars) per sample for this board (cached); dollars are 0 in stage 1."""
+        key, levels, hand_size, probs = self._key(jokers, levels, hand_size, probs)
         if key in self._boards:
+            return self._boards[key]
+        if self.pool is not None and self.stage == 1:
+            self.prefetch([(jokers, levels, hand_size, probs)])
             return self._boards[key]
         self._keep.append(list(jokers))
         t0 = time.perf_counter()
@@ -214,6 +228,39 @@ class Valuation:
         self.n_boards += 1
         self.seconds += time.perf_counter() - t0
         return self._boards[key]
+
+    def prefetch(self, specs: list[tuple]) -> None:
+        """Pool only (stage 1): score every board in `specs` (jokers, levels, hand_size, probs) not yet
+        cached as one batch over the helpers. Each value is what the serial loop computes for that
+        board; the controller prefetches only boards it is about to request, so counts match too."""
+        if self.pool is None or self.stage != 1:
+            return
+        todo, keys = [], []
+        for jokers, levels, hand_size, probs in specs:
+            key, levels, hand_size, probs = self._key(jokers, levels, hand_size, probs)
+            if key in self._boards or key in keys:
+                continue
+            keys.append(key)
+            todo.append((list(jokers), levels, hand_size, probs))
+        if not todo:
+            return
+        import hand_pool
+        t0 = time.perf_counter()
+        n = len(self.draws)
+        if self._cards_blob is None:
+            self._cards_blob = pickle.dumps((self.cards, self.draws), protocol=5)
+        boards = []
+        for jokers, levels, hand_size, probs in todo:
+            self._keep.append(jokers)
+            size = max(1, min(hand_size, self.max_size))
+            gs = self._view(jokers, levels, size, probs)
+            boards.append((pickle.dumps({k: v for k, v in gs.items() if k not in hand_pool.BIG}, protocol=5), size, self.seed_base))
+        for key, vals in zip(keys, self.pool.eval_boards(self._token, self._cards_blob, boards, n)):
+            best = np.empty(n)
+            best[:] = vals
+            self._boards[key] = (best, np.zeros(n))
+            self.n_boards += 1
+        self.seconds += time.perf_counter() - t0
 
     def _sequences(self, gs: dict[str, Any], dollars: np.ndarray) -> np.ndarray:
         """Stage 2: per sample, play SEQ_ROUNDS rounds of SEQ_HANDS hands on one kept board
@@ -475,6 +522,13 @@ class ShopController:
             return self._decide_pack(raw, legal, first, jokers)
 
         val = self._valuation(raw)
+        if val.pool is not None and val.stage == 1:     # pool: send the boards add_parts is about to request as one batch
+            specs = []
+            for k, c in enumerate(raw.get("shop_cards") or []):
+                if _set(c) == "Joker" and (BUY, k) in legal:
+                    size, probs = _passives({**raw, "hand_size": val._size_of(jokers)}, c, add=True)
+                    specs += [(jokers + [c], None, size, probs), (jokers, None, val._size_of(jokers), None)]
+            val.prefetch(specs)
         options = []                                    # (value per dollar, value, index, rule, card)
         mp = raw["hand_levels"].most_played()
         held_ht = str(getattr(mp, "value", mp))          # the hand type this run has played most
@@ -519,6 +573,10 @@ class ShopController:
         if swap_offers:
             sellable = [i for i in range(len(jokers)) if (SELL_JOKER, i) in legal]
             if sellable:
+                if val.pool is not None and val.stage == 1:  # pool: the remove boards, then the swap boards, as batches
+                    val.prefetch([(jokers, None, None, None)] + [(val.without(i), None, val._size_of(val.without(i)), None) for i in sellable])
+                    rest = val.without(min(sellable, key=lambda i: val.remove(i)))
+                    val.prefetch([(rest + [c], None, *_passives({**raw, "hand_size": val._size_of(rest)}, c, add=True)) for c in swap_offers])
                 weak = min(sellable, key=lambda i: val.remove(i))
                 w = val.remove(weak)
                 sell_value = int(getattr(jokers[weak], "sell_cost", 0) or 0)
