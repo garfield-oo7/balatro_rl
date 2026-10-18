@@ -1,7 +1,8 @@
-# run08 pre-registration (DRAFT, awaiting the owner's approval; nothing launched)
+# run08 pre-registration (FROZEN: approved by the owner 18 Oct 2026, before launch)
 
-Written 18 Oct 2026, before any run08 training. Once approved, this text is frozen and logged in
-`notes/decisions/run08_shop_in_loop.tsv`; any later change is a dated amendment, never an edit.
+Written 18 Oct 2026, before any run08 training; approved and frozen before launch (sha256 and
+commit in `notes/decisions/run08_shop_in_loop.tsv`). Any later change is a dated amendment in that
+TSV, never an edit of this file.
 
 ## Question and hypothesis
 The failure analysis of run07 + scripted shop C (data/jackdaw_ca0c061/failure_analysis/) found that
