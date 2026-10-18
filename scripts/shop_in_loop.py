@@ -9,7 +9,7 @@ transition (they are step costs only: blinds and antes are counted on agent step
 
 With pool=N each env worker values sampled hands in N helper processes (hand_pool.py, bit-identical
 values); the pool starts at the first shop visit. Episode-end info adds shop/visits,
-shop/scripted_steps, shop/fallbacks, run/skips, run/sells, run/agent_steps.
+shop/scripted_steps, shop/fallbacks, run/skips, run/blind_choices, run/sells, run/agent_steps.
 """
 from __future__ import annotations
 
@@ -23,7 +23,7 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import scripted_shop as ss  # noqa: E402
 
-SKIP_BLIND, SELL_TYPES = 3, (9, 10)              # jackdaw ActionType SkipBlind; SellJoker, SellConsumable
+SELECT_BLIND, SKIP_BLIND, SELL_TYPES = 2, 3, (9, 10)   # jackdaw ActionType SelectBlind, SkipBlind; SellJoker, SellConsumable
 
 
 class ScriptedShopWrapper(gym.Wrapper):
@@ -66,7 +66,7 @@ class ScriptedShopWrapper(gym.Wrapper):
         # the controller's sampling seed: the given int seed (evaluation, SB3's first reset), else
         # derived from (env index, episode); never a panel seed's game, never process-wide state
         self.ctrl.start(seed if isinstance(seed, int) else self.index * 10_000_000 + self.episodes)
-        self._counts = dict(visits=0, scripted_steps=0, fallbacks=0, skips=0, sells=0, agent_steps=0)
+        self._counts = dict(visits=0, scripted_steps=0, fallbacks=0, skips=0, blind_choices=0, sells=0, agent_steps=0)
         self.ctrl.observe(self.raw_state, self._phase())
         return self._drive(obs, 0.0, False, False, info)[0], info
 
@@ -77,6 +77,7 @@ class ScriptedShopWrapper(gym.Wrapper):
         if a < len(table):
             t = int(table[a].action_type)
             self._counts["skips"] += int(t == SKIP_BLIND)
+            self._counts["blind_choices"] += int(t in (SELECT_BLIND, SKIP_BLIND))
             self._counts["sells"] += int(t in SELL_TYPES)
             self.ctrl.record_action(raw, phase, table[a], "")
         obs, r, term, trunc, info = self.env.step(a)

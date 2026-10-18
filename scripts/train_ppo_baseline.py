@@ -18,9 +18,9 @@ from collections import deque
 from pathlib import Path
 
 import numpy as np
-from sb3_contrib import MaskablePPO
-from stable_baselines3.common.callbacks import BaseCallback, CheckpointCallback
-from stable_baselines3.common.vec_env import DummyVecEnv, SubprocVecEnv
+# SB3 / torch are imported inside the functions that use them: hand-pool helpers (scripts/hand_pool.py)
+# are spawned from the env workers and re-import this file as __mp_main__; with torch at the top each
+# helper held ~225 MB instead of ~50 MB (measured 18 Oct 2026, 32 helpers per run).
 
 import sys
 
@@ -47,7 +47,7 @@ def make_env(index: int, reward_shaping: bool, max_steps: int, wrapped: bool, fu
     return _init
 
 
-SHOP_KEYS = ("shop/visits", "shop/scripted_steps", "shop/fallbacks", "run/skips", "run/sells", "run/agent_steps")
+SHOP_KEYS = ("shop/visits", "shop/scripted_steps", "shop/fallbacks", "run/skips", "run/blind_choices", "run/sells", "run/agent_steps")
 
 
 def nondaemon_subproc_vec_env(env_fns, start_method: str = "forkserver"):
@@ -55,6 +55,7 @@ def nondaemon_subproc_vec_env(env_fns, start_method: str = "forkserver"):
     processes cannot start children). Otherwise SB3's own worker loop and protocol."""
     import multiprocessing as mp
 
+    from stable_baselines3.common.vec_env import SubprocVecEnv
     from stable_baselines3.common.vec_env.base_vec_env import CloudpickleWrapper, VecEnv
     from stable_baselines3.common.vec_env.subproc_vec_env import _worker
 
@@ -74,65 +75,75 @@ def nondaemon_subproc_vec_env(env_fns, start_method: str = "forkserver"):
     return venv
 
 
-class BalatroStatsCallback(BaseCallback):
-    """Log jackdaw's episode-end info (ante reached, rounds beaten, won) to TensorBoard."""
+def stats_callback(window: int = 200, dead_end_log: Path | None = None):
+    """BalatroStatsCallback, built here so SB3 is imported only when training (see the import note)."""
+    from stable_baselines3.common.callbacks import BaseCallback
 
-    def __init__(self, window: int = 200, dead_end_log: Path | None = None):
-        super().__init__()
-        self.antes: deque[int] = deque(maxlen=window)
-        self.rounds: deque[int] = deque(maxlen=window)
-        self.wins: deque[int] = deque(maxlen=window)
-        self.episodes = 0
-        self.dead_ends = 0
-        self.dead_end_log = dead_end_log
-        self.shop: dict[str, deque] = {k: deque(maxlen=window) for k in SHOP_KEYS}
-        self._t0 = time.perf_counter()
+    class BalatroStatsCallback(BaseCallback):
+        """Log jackdaw's episode-end info (ante reached, rounds beaten, won) to TensorBoard."""
 
-    def _on_step(self) -> bool:
-        for info in self.locals.get("infos", []):
-            if "run/dead_end" in info:               # simulator could not continue (wrapper note 4)
-                self.dead_ends += 1
-                if self.dead_end_log is not None:
-                    with open(self.dead_end_log, "a") as f:
-                        f.write(json.dumps({"num_timesteps": self.num_timesteps, **info["run/dead_end"]}) + "\n")
-            if "run/blinds_beaten" in info:          # our wrapper (honest counts)
-                self.antes.append(int(info["run/ante"]))
-                self.rounds.append(int(info["run/blinds_beaten"]))
-                self.wins.append(int(bool(info["run/won"])))
-                self.episodes += 1
-                for k in SHOP_KEYS:
-                    if k in info:
-                        self.shop[k].append(int(info[k]))
-            elif "balatro/ante_reached" in info:     # jackdaw's own (rounds *reached*)
-                self.antes.append(int(info["balatro/ante_reached"]))
-                self.rounds.append(int(info["balatro/rounds_beaten"]))
-                self.wins.append(int(bool(info["balatro/won"])))
-                self.episodes += 1
-        return True
+        def __init__(self, window: int = 200, dead_end_log: Path | None = None):
+            super().__init__()
+            self.antes: deque[int] = deque(maxlen=window)
+            self.rounds: deque[int] = deque(maxlen=window)
+            self.wins: deque[int] = deque(maxlen=window)
+            self.episodes = 0
+            self.dead_ends = 0
+            self.dead_end_log = dead_end_log
+            self.shop: dict[str, deque] = {k: deque(maxlen=window) for k in SHOP_KEYS}
+            self._t0 = time.perf_counter()
 
-    def _on_rollout_end(self) -> None:
-        if not self.antes:
-            return
-        elapsed = time.perf_counter() - self._t0
-        self.logger.record("balatro/mean_ante_reached", float(np.mean(self.antes)))
-        self.logger.record("balatro/max_ante_reached", int(np.max(self.antes)))
-        self.logger.record("balatro/mean_rounds_beaten", float(np.mean(self.rounds)))
-        self.logger.record("balatro/win_rate", float(np.mean(self.wins)))
-        self.logger.record("balatro/episodes", self.episodes)
-        self.logger.record("balatro/dead_ends", self.dead_ends)
-        self.logger.record("time/steps_per_second", self.num_timesteps / max(elapsed, 1e-9))
-        for k, d in self.shop.items():                 # run08: what the scripted shop and the agent did per episode
-            if d:
-                self.logger.record(k, float(np.mean(d)))
-        policy = self.model.policy                     # the scored-menu head's learned bias weights (entries 20, 21)
-        if hasattr(policy, "menu_weights"):
-            for name, w in zip(("low", "high", "hidden"), policy.menu_weights.detach().tolist()):
-                self.logger.record(f"menu/w_{name}", w)
-        elif hasattr(policy, "menu_weight"):
-            self.logger.record("menu/w", float(policy.menu_weight))
+        def _on_step(self) -> bool:
+            for info in self.locals.get("infos", []):
+                if "run/dead_end" in info:               # simulator could not continue (wrapper note 4)
+                    self.dead_ends += 1
+                    if self.dead_end_log is not None:
+                        with open(self.dead_end_log, "a") as f:
+                            f.write(json.dumps({"num_timesteps": self.num_timesteps, **info["run/dead_end"]}) + "\n")
+                if "run/blinds_beaten" in info:          # our wrapper (honest counts)
+                    self.antes.append(int(info["run/ante"]))
+                    self.rounds.append(int(info["run/blinds_beaten"]))
+                    self.wins.append(int(bool(info["run/won"])))
+                    self.episodes += 1
+                    for k in SHOP_KEYS:
+                        if k in info:
+                            self.shop[k].append(int(info[k]))
+                elif "balatro/ante_reached" in info:     # jackdaw's own (rounds *reached*)
+                    self.antes.append(int(info["balatro/ante_reached"]))
+                    self.rounds.append(int(info["balatro/rounds_beaten"]))
+                    self.wins.append(int(bool(info["balatro/won"])))
+                    self.episodes += 1
+            return True
+
+        def _on_rollout_end(self) -> None:
+            if not self.antes:
+                return
+            elapsed = time.perf_counter() - self._t0
+            self.logger.record("balatro/mean_ante_reached", float(np.mean(self.antes)))
+            self.logger.record("balatro/max_ante_reached", int(np.max(self.antes)))
+            self.logger.record("balatro/mean_rounds_beaten", float(np.mean(self.rounds)))
+            self.logger.record("balatro/win_rate", float(np.mean(self.wins)))
+            self.logger.record("balatro/episodes", self.episodes)
+            self.logger.record("balatro/dead_ends", self.dead_ends)
+            self.logger.record("time/steps_per_second", self.num_timesteps / max(elapsed, 1e-9))
+            for k, d in self.shop.items():                 # run08: what the scripted shop and the agent did per episode
+                if d:
+                    self.logger.record(k, float(np.mean(d)))
+            policy = self.model.policy                     # the scored-menu head's learned bias weights (entries 20, 21)
+            if hasattr(policy, "menu_weights"):
+                for name, w in zip(("low", "high", "hidden"), policy.menu_weights.detach().tolist()):
+                    self.logger.record(f"menu/w_{name}", w)
+            elif hasattr(policy, "menu_weight"):
+                self.logger.record("menu/w", float(policy.menu_weight))
+
+    return BalatroStatsCallback(window, dead_end_log)
 
 
 def main() -> None:
+    from sb3_contrib import MaskablePPO
+    from stable_baselines3.common.callbacks import CheckpointCallback
+    from stable_baselines3.common.vec_env import DummyVecEnv, SubprocVecEnv
+
     p = argparse.ArgumentParser()
     p.add_argument("--timesteps", type=int, default=300_000)
     p.add_argument("--n-envs", type=int, default=8)
@@ -208,7 +219,7 @@ def main() -> None:
         )
         remaining = args.timesteps
     callbacks = [
-        BalatroStatsCallback(dead_end_log=out / "dead_ends.jsonl"),
+        stats_callback(dead_end_log=out / "dead_ends.jsonl"),
         CheckpointCallback(save_freq=max(50_000 // args.n_envs, 1), save_path=str(out / "ckpt"), name_prefix="ppo"),
     ]
     t0 = time.perf_counter()
