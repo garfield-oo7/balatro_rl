@@ -1,0 +1,19 @@
+decisions 4084 (pending follow-ups excluded) in 148 games; contested (sizes disagree) 175 (4.3%)
+   16 hands: agrees with 256 on 96.7% of decisions, 22% of contested
+   32 hands: agrees with 256 on 98.0% of decisions, 54% of contested
+   64 hands: agrees with 256 on 98.7% of decisions, 70% of contested
+  128 hands: agrees with 256 on 99.3% of decisions, 85% of contested
+by the 256-hand decision (n, then agreement of 16 / 32 / 64 / 128):
+  leave       1698  99% / 99% / 99% / 100%
+  reroll      1252  98% / 98% / 100% / 100%
+  buy          584  93% / 96% / 98% / 99%
+  pack         168  100% / 100% / 100% / 100%
+  pick         166  90% / 97% / 100% / 100%
+  swap_sell    146  79% / 86% / 85% / 95%
+  planet        62  76% / 90% / 94% / 98%
+  skip_pack      8  100% / 100% / 100% / 100%
+32 vs 256 disagreements (32 chose -> 256 chose): swap_sell->swap_sell 14, swap_sell->reroll 9, buy->buy 9, reroll->buy 7, swap_sell->leave 6, reroll->swap_sell 5, buy->reroll 5, reroll->planet 4, pick->pick 4, planet->reroll 3
+  visits where every 16-hand decision matches 256: 92.2% of 1693
+  visits where every 32-hand decision matches 256: 95.3% of 1693
+  visits where every 64-hand decision matches 256: 97.0% of 1693
+  visits where every 128-hand decision matches 256: 98.4% of 1693
