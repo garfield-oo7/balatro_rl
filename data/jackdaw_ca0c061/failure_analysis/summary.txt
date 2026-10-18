@@ -1,0 +1,45 @@
+run07_s1: games 300, replay matches 300, wins 3, deaths 297
+  labels: in_reach 194 (65%), out_weak_board 93 (31%), out_strong_board 10 (3%)
+  actual replay cleared (should be 0): 0; at a boss 56%; share of target scored 0.63; >= 0.75 of target 41%
+  counterfactuals clear: greedy 23%, lookahead 59%, run07 sampled any 54%, >= 2/8 39%, mean 1.80/8
+  board: ceiling ratio median 0.86, P(clear random) mean 0.36; jokers 4.33, empty slots 0.67, xMult 0.21, dollars 9.2
+  fatal blind play: best combo played 41% of 1135 hands; a clearing combo was offered but not played in 8% of deaths; discards used 3.19, left unused 0.69
+  by ante (in / weak / strong): A1 16/1/0; A2 17/6/0; A3 30/5/1; A4 55/22/3; A5 53/40/3; A6 18/14/2; A7 5/3/1; A8 0/2/0
+  death rate per encounter (>= 20 encounters): The Needle 31% (14/45), The Fish 30% (9/30), The House 27% (10/37), The Water 22% (9/40), The Mouth 21% (11/52), The Wall 19% (8/43), The Mark 18% (7/40), The Pillar 16% (13/80), The Manacle 16% (12/76), The Window 14% (10/70), The Wheel 14% (7/51), The Flint 9% (5/54)
+run07_s2: games 300, replay matches 300, wins 2, deaths 298
+  labels: in_reach 186 (62%), out_weak_board 98 (33%), out_strong_board 14 (5%)
+  actual replay cleared (should be 0): 0; at a boss 61%; share of target scored 0.62; >= 0.75 of target 41%
+  counterfactuals clear: greedy 21%, lookahead 58%, run07 sampled any 51%, >= 2/8 35%, mean 1.49/8
+  board: ceiling ratio median 0.84, P(clear random) mean 0.36; jokers 4.47, empty slots 0.53, xMult 0.21, dollars 9.4
+  fatal blind play: best combo played 36% of 1132 hands; a clearing combo was offered but not played in 7% of deaths; discards used 3.29, left unused 0.66
+  by ante (in / weak / strong): A1 6/1/0; A2 21/4/0; A3 27/2/1; A4 54/29/5; A5 52/39/4; A6 20/19/3; A7 3/2/1; A8 3/2/0
+  death rate per encounter (>= 20 encounters): The Fish 35% (13/37), The Needle 35% (16/46), The Wall 32% (15/47), The House 28% (10/36), The Mark 24% (10/41), The Mouth 23% (12/52), The Wheel 21% (11/53), The Eye 16% (5/32), The Tooth 13% (5/38), The Manacle 12% (10/82), The Pillar 12% (9/78), The Flint 11% (6/56)
+run07_s3: games 300, replay matches 300, wins 2, deaths 298
+  labels: in_reach 202 (68%), out_weak_board 84 (28%), out_strong_board 12 (4%)
+  actual replay cleared (should be 0): 0; at a boss 58%; share of target scored 0.60; >= 0.75 of target 32%
+  counterfactuals clear: greedy 30%, lookahead 59%, run07 sampled any 46%, >= 2/8 34%, mean 1.49/8
+  board: ceiling ratio median 0.90, P(clear random) mean 0.40; jokers 4.36, empty slots 0.64, xMult 0.20, dollars 10.8
+  fatal blind play: best combo played 38% of 1160 hands; a clearing combo was offered but not played in 8% of deaths; discards used 3.49, left unused 0.35
+  by ante (in / weak / strong): A1 15/0/0; A2 23/3/0; A3 28/5/0; A4 61/24/1; A5 43/35/6; A6 25/10/4; A7 6/4/1; A8 1/3/0
+  death rate per encounter (>= 20 encounters): The Plant 52% (11/21), The House 29% (10/34), The Wall 28% (13/46), The Water 26% (10/39), The Needle 23% (10/43), The Eye 23% (7/31), The Wheel 21% (11/52), The Mouth 21% (11/52), The Goad 15% (10/68), The Mark 14% (5/37), The Fish 13% (4/31), The Manacle 12% (10/81)
+all: games 900, replay matches 900, wins 7, deaths 893
+  labels: in_reach 582 (65%), out_weak_board 275 (31%), out_strong_board 36 (4%)
+  actual replay cleared (should be 0): 0; at a boss 58%; share of target scored 0.61; >= 0.75 of target 38%
+  counterfactuals clear: greedy 25%, lookahead 59%, run07 sampled any 50%, >= 2/8 36%, mean 1.59/8
+  board: ceiling ratio median 0.87, P(clear random) mean 0.37; jokers 4.39, empty slots 0.61, xMult 0.21, dollars 9.8
+  fatal blind play: best combo played 38% of 3427 hands; a clearing combo was offered but not played in 8% of deaths; discards used 3.32, left unused 0.57
+  by ante (in / weak / strong): A1 37/2/0; A2 61/13/0; A3 85/12/2; A4 170/75/9; A5 148/114/13; A6 63/43/9; A7 14/9/3; A8 4/7/0
+  death rate per encounter (>= 20 encounters): The Serpent 76% (16/21), The Plant 54% (32/59), The Needle 30% (40/134), The House 28% (30/107), The Fish 27% (26/98), The Wall 26% (36/136), The Mouth 22% (34/156), The Water 19% (23/118), The Mark 19% (22/118), The Wheel 19% (29/156), The Eye 16% (14/90), The Manacle 13% (32/239)
+sensitivity (all models):
+  in reach: all 65% of 893; without face-down bosses 63% of 786; at face-down bosses 79% of 107
+  greedy or lookahead alone 61% of 893; boss 63% of 521, non-boss 69% of 372
+  in reach by P(clear on random draws): [0, 0.1) 36% of 308; [0.1, 0.5) 73% of 284; [0.5, 1.01) 88% of 301
+  in-reach deaths scoring >= 75% of the target 47% of 582
+  A1: deaths 39, in reach 95%, weak board 5%, P(clear random) 0.47, xMult 0.03, empty slots 4.15, dollars 2.0
+  A2: deaths 74, in reach 82%, weak board 18%, P(clear random) 0.45, xMult 0.07, empty slots 2.68, dollars 2.2
+  A3: deaths 99, in reach 86%, weak board 12%, P(clear random) 0.53, xMult 0.12, empty slots 0.81, dollars 3.4
+  A4: deaths 254, in reach 67%, weak board 30%, P(clear random) 0.36, xMult 0.18, empty slots 0.23, dollars 6.1
+  A5: deaths 275, in reach 54%, weak board 41%, P(clear random) 0.32, xMult 0.19, empty slots 0.13, dollars 11.3
+  A6: deaths 115, in reach 55%, weak board 37%, P(clear random) 0.33, xMult 0.39, empty slots 0.10, dollars 19.3
+  A7: deaths 26, in reach 54%, weak board 35%, P(clear random) 0.43, xMult 0.50, empty slots 0.04, dollars 30.8
+  A8: deaths 11, in reach 36%, weak board 64%, P(clear random) 0.16, xMult 1.27, empty slots 0.00, dollars 41.4

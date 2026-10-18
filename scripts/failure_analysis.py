@@ -1,0 +1,310 @@
+"""Why do run07 + scripted shop C runs end? A post-mortem of the blind each panel game dies on.
+
+Replays each recorded game of run07_sK with shop arm C exactly (the controller and the model are
+deterministic, so the action sequence reproduces; checked against runs.csv), then, at the blind
+the run dies on, asks whether it could have been cleared:
+
+  counterfactuals   from the fatal blind's first hand, on the same deck order, other hand players
+                    play that blind and stop when it resolves: best-combo greedy, lookahead
+                    (baselines.py), and run07 itself sampled 8 times (torch seeded)
+  board ceiling     the board on random draws under the real blind (boss debuffs applied):
+                    32 sampled hands, best structural combo each; mean x hands / target, and the
+                    chance that `hands` random hands add up to the target (no discards)
+  readouts          blind and boss, share of the target scored, best-combo rate in the fatal
+                    blind, discards left unused, dollars, empty joker slots, xMult jokers held
+
+Labels (pre-registered in notes/decisions/shop_baseline.tsv): in reach (greedy or lookahead
+clears, or run07 sampled clears >= 2 of 8); out of reach with a weak board (P < 0.5); out of
+reach with a strong board (P >= 0.5).
+
+Usage:
+    .balatro/bin/python scripts/failure_analysis.py --seeds 10 --models run07_s1      # smoke
+    .balatro/bin/python scripts/failure_analysis.py --workers 12                       # 3 x 300 panel games
+Writes data/jackdaw_ca0c061/failure_analysis/<agent>+shopC.csv and prints the summary.
+"""
+from __future__ import annotations
+
+import argparse
+import csv
+import sys
+from collections import Counter
+from concurrent.futures import ProcessPoolExecutor
+from pathlib import Path
+
+import numpy as np
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import scripted_shop as ss  # noqa: E402
+from balatro_wrappers import GAME_OVER_PHASE, PLAYING_PHASE  # noqa: E402
+from baselines import ScriptedPlayer, best_play  # noqa: E402
+from diagnose_hand_play import prepare_state  # noqa: E402
+from evaluate import make_env  # noqa: E402
+from hand_features import structural_combos  # noqa: E402
+from jackdaw.env import ActionType  # noqa: E402
+from pure_score import Scorer  # noqa: E402
+from shop_analysis import joker_type  # noqa: E402
+
+ROOT = Path(__file__).resolve().parent.parent
+OUT = ROOT / "data" / "jackdaw_ca0c061" / "failure_analysis"
+RUNS = ROOT / "data" / "jackdaw_ca0c061" / "shop_baseline"
+N_SAMPLED, N_CEILING, N_RESAMPLE = 8, 32, 4000
+
+
+class Recorder:
+    """Forwards to the env and records every action index and the step each blind starts at."""
+
+    def __init__(self, env) -> None:
+        self.env = env
+        self.actions: list[int] = []
+        self.starts: list[tuple[int, str]] = []        # (actions taken before the blind's first hand, blind name)
+
+    def __getattr__(self, name):
+        return getattr(self.env, name)
+
+    def reset(self, **kw):
+        self.actions, self.starts = [], []
+        out = self.env.reset(**kw)
+        self._mark(None)
+        return out
+
+    def step(self, a):
+        prev = self.env._phase()  # noqa: SLF001
+        self.actions.append(int(a))
+        out = self.env.step(a)
+        self._mark(prev)
+        return out
+
+    def _mark(self, prev) -> None:
+        if self.env._phase() == PLAYING_PHASE and prev != PLAYING_PHASE:  # noqa: SLF001
+            self.starts.append((len(self.actions), getattr(self.env.raw_state.get("blind"), "name", "?")))
+
+
+def replay(seed: int, actions: list[int]):
+    env = make_env(honest_menu=True)
+    obs, _ = env.reset(seed=seed)
+    for a in actions:
+        obs, *_ = env.step(a)
+    return env, obs
+
+
+def play_blind(env, obs, choose) -> tuple[bool, dict]:
+    """Play the current blind with `choose(env, obs)` until it resolves; (cleared, stats)."""
+    stats = Counter()
+    while env._phase() == PLAYING_PHASE:  # noqa: SLF001
+        a = int(choose(env, obs))
+        fa = env.action_table[a] if a < len(env.action_table) else None
+        if fa is not None:
+            name = ActionType(fa.action_type).name
+            if name == "PlayHand":
+                gs = prepare_state(env.raw_state)
+                hand = gs["hand"]
+                offered = [tuple(t.card_target) for t in env.action_table if t.action_type == ActionType.PlayHand]
+                _, best_s = best_play(gs, hand, offered)
+                chosen = Scorer(gs, hand).total(tuple(fa.card_target))
+                need = int(gs["blind"].chips) - int(gs.get("chips", 0))
+                stats["hands"] += 1
+                stats["best_played"] += int(chosen >= best_s)
+                stats["clear_offered"] += int(best_s >= need)
+                stats["clear_missed"] += int(best_s >= need and chosen < need)
+            elif name == "Discard":
+                stats["discards"] += 1
+        obs, _, term, trunc, info = env.step(a)
+        if term or trunc:
+            break
+    ph = env._phase()  # noqa: SLF001
+    return ph not in (PLAYING_PHASE, GAME_OVER_PHASE), dict(stats)
+
+
+def ceiling(raw: dict, seed: int) -> tuple[float, float, int, float]:
+    """(mean best hand x hands / target, P(hands random hands reach target), hands, target) on random
+    draws from the whole deck under the real blind."""
+    gs = prepare_state(raw)
+    blind = gs["blind"]
+    target, hands = float(blind.chips), int(gs["round_resets"].get("hands", 4))
+    hands = int(gs.get("current_round", {}).get("hands_left", hands) or hands)
+    pool = list(gs.get("deck", [])) + list(gs.get("hand", [])) + list(gs.get("discard_pile", []))
+    for c in pool:
+        c.debuff = False
+        if getattr(c, "facing", "front") == "back":
+            c.facing = "front"
+        blind.debuff_card(c)
+    size = min(len(pool), int(gs.get("hand_size", 8)))
+    rng = np.random.default_rng(seed)
+    best = np.empty(N_CEILING)
+    for k in range(N_CEILING):
+        hand = [pool[i] for i in rng.permutation(len(pool))[:size]]
+        gs["hand"] = hand
+        best[k] = max(Scorer(gs, hand).total(c) for c in structural_combos(hand))
+    sums = best[rng.integers(0, N_CEILING, size=(N_RESAMPLE, hands))].sum(axis=1)
+    return float(best.mean() * hands / target), float(np.mean(sums >= target)), hands, target
+
+
+def analyse_seed(agent: str, model, seed: int, ctrl: ss.ShopController, recorded: dict) -> dict:
+    import torch
+    env = Recorder(make_env(honest_menu=True))
+    row = ss.play_seed(env, model, ctrl, seed)
+    rec = recorded.get(seed)
+    ok = rec is not None and int(rec["blinds"]) == row["blinds"] and int(rec["steps"]) == row["steps"]
+    blinds_seen = [b for _, b in env.starts]
+    out = {"agent": agent, "seed": seed, "blinds": row["blinds"], "ante": row["ante"], "won": row["won"],
+           "replay_matches": int(ok), "blinds_seen": "|".join(blinds_seen)}
+    if row["won"] or not env.starts:
+        return out
+    start, name = env.starts[-1]
+    prefix = env.actions[:start]
+    e, obs = replay(seed, prefix)
+    raw = e.raw_state
+    blind = raw.get("blind")
+    jokers = list(raw.get("jokers") or [])
+    keys = [ss.item(j)[0] for j in jokers]
+    levels = raw.get("hand_levels")
+    top = levels.most_played() if levels is not None else ""
+    top = top[0] if isinstance(top, tuple) else top
+    out.update(blind_name=name, boss=int(bool(getattr(blind, "boss", False))), death_ante=int(raw["round_resets"]["ante"]),
+               dollars=int(raw.get("dollars", 0)), n_jokers=len(jokers), empty_slots=max(0, int(raw.get("joker_slots", 5)) - len(jokers)),
+               xmult=sum(joker_type(k) == "xmult" for k in keys), jokers=" ".join(keys), top_hand=top or "",
+               top_hand_level=levels[top].level if top else "")
+    ratio, p, hands, target = ceiling(raw, seed)
+    out.update(target=int(target), hands=hands, ceiling_ratio=round(ratio, 3), p_clear_random=round(p, 3))
+    # the actual blind, replayed from the record (checks the prefix replay too)
+    rest = iter(env.actions[start:])
+    cleared, st = play_blind(e, obs, lambda _e, _o: next(rest))
+    out.update(actual_cleared=int(cleared), scored=int(e.raw_state.get("chips", 0)), hands_played=st.get("hands", 0),
+               best_played=st.get("best_played", 0), clear_offered=st.get("clear_offered", 0), clear_missed=st.get("clear_missed", 0),
+               discards_used=st.get("discards", 0))
+    out["frac_target"] = round(out["scored"] / max(1, target), 3)
+    out["discards_left"] = int(e.raw_state.get("current_round", {}).get("discards_left", 0) or 0)
+    # counterfactual players on the same deck order
+    for kind in ("greedy", "lookahead"):
+        e2, o2 = replay(seed, prefix)
+        player = ScriptedPlayer(kind, seed=seed)
+        player.env = e2.env                                    # the RunWrapper under the honest view
+        out[f"cf_{kind}"] = int(play_blind(e2, o2, lambda _e, _o: player.act())[0])
+    wins = 0
+    for t in range(N_SAMPLED):
+        torch.manual_seed(seed * 100 + t)
+        e3, o3 = replay(seed, prefix)
+        wins += int(play_blind(e3, o3, lambda ee, oo: model.predict(oo, action_masks=ee.action_masks(), deterministic=False)[0])[0])
+    out["cf_sampled"] = wins
+    reach = out["cf_greedy"] or out["cf_lookahead"] or wins >= 2
+    out["label"] = "in_reach" if reach else ("out_weak_board" if p < 0.5 else "out_strong_board")
+    return out
+
+
+def run_chunk(job: tuple) -> list[dict]:
+    agent, model_path, seeds = job
+    from sb3_contrib import MaskablePPO
+    model = MaskablePPO.load(str(ROOT / model_path), device="cpu")
+    recorded = {int(r["seed"]): r for r in csv.DictReader(open(RUNS / f"{agent}+shopC" / "runs.csv"))}
+    ctrl = ss.ShopController("C")
+    return [analyse_seed(agent, model, s, ctrl, recorded) for s in seeds]
+
+
+def summary(rows: list[dict]) -> list[str]:
+    lines = []
+    for agent in sorted({r["agent"] for r in rows}) + ["all"]:
+        rs = [r for r in rows if agent in ("all", r["agent"])]
+        deaths = [r for r in rs if "label" in r]
+        n = len(deaths)
+        lab = Counter(r["label"] for r in deaths)
+        lines.append(f"{agent}: games {len(rs)}, replay matches {sum(r['replay_matches'] for r in rs)}, wins {sum(r['won'] for r in rs)}, deaths {n}")
+        if not n:
+            continue
+        lines.append("  labels: " + ", ".join(f"{k} {lab[k]} ({lab[k] / n:.0%})" for k in ("in_reach", "out_weak_board", "out_strong_board")))
+        m = lambda k: np.mean([float(r[k]) for r in deaths])  # noqa: E731
+        lines.append(f"  actual replay cleared (should be 0): {sum(r['actual_cleared'] for r in deaths)}; at a boss {m('boss'):.0%}; "
+                     f"share of target scored {m('frac_target'):.2f}; >= 0.75 of target {np.mean([r['frac_target'] >= 0.75 for r in deaths]):.0%}")
+        lines.append(f"  counterfactuals clear: greedy {m('cf_greedy'):.0%}, lookahead {m('cf_lookahead'):.0%}, run07 sampled any {np.mean([r['cf_sampled'] > 0 for r in deaths]):.0%}, "
+                     f">= 2/8 {np.mean([r['cf_sampled'] >= 2 for r in deaths]):.0%}, mean {m('cf_sampled'):.2f}/8")
+        lines.append(f"  board: ceiling ratio median {np.median([r['ceiling_ratio'] for r in deaths]):.2f}, P(clear random) mean {m('p_clear_random'):.2f}; "
+                     f"jokers {m('n_jokers'):.2f}, empty slots {m('empty_slots'):.2f}, xMult {m('xmult'):.2f}, dollars {m('dollars'):.1f}")
+        hp = sum(r["hands_played"] for r in deaths)
+        lines.append(f"  fatal blind play: best combo played {sum(r['best_played'] for r in deaths) / max(1, hp):.0%} of {hp} hands; "
+                     f"a clearing combo was offered but not played in {np.mean([r['clear_missed'] > 0 for r in deaths]):.0%} of deaths; "
+                     f"discards used {m('discards_used'):.2f}, left unused {m('discards_left'):.2f}")
+        by_ante = Counter((r["death_ante"], r["label"]) for r in deaths)
+        lines.append("  by ante (in / weak / strong): " + "; ".join(
+            f"A{a} {by_ante[(a, 'in_reach')]}/{by_ante[(a, 'out_weak_board')]}/{by_ante[(a, 'out_strong_board')]}" for a in sorted({r['death_ante'] for r in deaths})))
+        seen = Counter(b for r in rs for b in r["blinds_seen"].split("|") if b)
+        died = Counter(r["blind_name"] for r in deaths)
+        rates = sorted(((died[b] / seen[b], b) for b in seen if seen[b] >= 20), reverse=True)
+        lines.append("  death rate per encounter (>= 20 encounters): " + ", ".join(f"{b} {x:.0%} ({died[b]}/{seen[b]})" for x, b in rates[:12]))
+    return lines
+
+
+FACE_DOWN = ("The House", "The Fish", "The Mark", "The Wheel")
+
+
+def sensitivity(rows: list[dict]) -> list[str]:
+    """Checks on the in-reach label: without the face-down bosses (the scripted players see those
+    cards, run07's honest view does not), deterministic players only, by board strength, by ante."""
+    d = [r for r in rows if r.get("label")]
+    f = lambda r, k: float(r[k])  # noqa: E731
+    ir = lambda r: r["label"] == "in_reach"  # noqa: E731
+    sh = lambda rs, fn: f"{np.mean([fn(r) for r in rs]):.0%} of {len(rs)}" if rs else "-"  # noqa: E731
+    out = ["sensitivity (all models):",
+           f"  in reach: all {sh(d, ir)}; without face-down bosses {sh([r for r in d if r['blind_name'] not in FACE_DOWN], ir)}; "
+           f"at face-down bosses {sh([r for r in d if r['blind_name'] in FACE_DOWN], ir)}",
+           f"  greedy or lookahead alone {sh(d, lambda r: f(r, 'cf_greedy') or f(r, 'cf_lookahead'))}; boss {sh([r for r in d if f(r, 'boss')], ir)}, "
+           f"non-boss {sh([r for r in d if not f(r, 'boss')], ir)}",
+           "  in reach by P(clear on random draws): " + "; ".join(
+               f"[{lo}, {hi}) {sh([r for r in d if lo <= f(r, 'p_clear_random') < hi], ir)}" for lo, hi in ((0, 0.1), (0.1, 0.5), (0.5, 1.01))),
+           f"  in-reach deaths scoring >= 75% of the target {sh([r for r in d if ir(r)], lambda r: f(r, 'frac_target') >= 0.75)}"]
+    for a in sorted({int(f(r, "death_ante")) for r in d}):
+        rs = [r for r in d if int(f(r, "death_ante")) == a]
+        m = lambda k: np.mean([f(r, k) for r in rs])  # noqa: E731
+        out.append(f"  A{a}: deaths {len(rs)}, in reach {np.mean([ir(r) for r in rs]):.0%}, weak board {np.mean([r['label'] == 'out_weak_board' for r in rs]):.0%}, "
+                   f"P(clear random) {m('p_clear_random'):.2f}, xMult {m('xmult'):.2f}, empty slots {m('empty_slots'):.2f}, dollars {m('dollars'):.1f}")
+    return out
+
+
+def main() -> None:
+    p = argparse.ArgumentParser()
+    p.add_argument("--seeds", type=int, default=300)
+    p.add_argument("--seed-offset", type=int, default=100_000)
+    p.add_argument("--models", nargs="*", default=None)
+    p.add_argument("--workers", type=int, default=1)
+    p.add_argument("--chunk", type=int, default=25)
+    p.add_argument("--out", default=str(OUT))
+    p.add_argument("--summarize", action="store_true", help="only re-read the CSVs in --out and print the summary")
+    args = p.parse_args()
+    out = Path(args.out)
+    if args.summarize:
+        rows = [r for f in sorted(out.glob("*+shopC.csv")) for r in csv.DictReader(open(f))]
+        for r in rows:
+            for k in ("replay_matches", "won", "boss", "death_ante", "actual_cleared", "frac_target", "cf_greedy", "cf_lookahead", "cf_sampled",
+                      "ceiling_ratio", "p_clear_random", "n_jokers", "empty_slots", "xmult", "dollars", "hands_played", "best_played",
+                      "clear_missed", "discards_used", "discards_left"):
+                if r.get(k) not in (None, ""):
+                    r[k] = float(r[k]) if "." in r[k] else int(r[k])
+            if not r.get("label"):
+                r.pop("label", None)
+        text = "\n".join(summary(rows) + sensitivity(rows))
+        print(text)
+        (out / "summary.txt").write_text(text + "\n")
+        return
+    models = [m for m in ss.MODELS if args.models is None or m[0] in args.models]
+    seeds = list(range(args.seed_offset, args.seed_offset + args.seeds))
+    jobs = [(a, path, seeds[i:i + args.chunk]) for a, path in models for i in range(0, len(seeds), args.chunk)]
+    rows: list[dict] = []
+    if args.workers > 1:
+        with ProcessPoolExecutor(args.workers) as ex:
+            for res in ex.map(run_chunk, jobs):
+                rows += res
+    else:
+        for j in jobs:
+            rows += run_chunk(j)
+    out.mkdir(parents=True, exist_ok=True)
+    fields = list(dict.fromkeys(k for r in rows if "label" in r for k in r)) or list(rows[0])
+    for agent in sorted({r["agent"] for r in rows}):
+        with open(out / f"{agent}+shopC.csv", "w", newline="") as f:
+            w = csv.DictWriter(f, fieldnames=fields, restval="")
+            w.writeheader()
+            w.writerows(sorted((r for r in rows if r["agent"] == agent), key=lambda r: r["seed"]))
+    text = "\n".join(summary(rows) + sensitivity(rows))
+    print(text)
+    (out / "summary.txt").write_text(text + "\n")
+
+
+if __name__ == "__main__":
+    main()
