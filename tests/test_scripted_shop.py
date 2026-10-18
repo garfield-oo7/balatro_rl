@@ -347,3 +347,8 @@ def test_c2s_controller_takes_only_legal_actions():
     model = MaskablePPO.load(str(MODEL), device="cpu")
     rows = [ss.play_seed(make_env(honest_menu=True), model, ss.ShopController("C2s", ss.THRESHOLDS_C2S), 200000 + k) for k in range(2)]
     assert sum(v["decisions"] for r in rows for v in r["visits"]) > 0
+
+
+def test_controller_defaults_to_its_arms_frozen_thresholds():
+    for arm, th in ss.ARM_THRESHOLDS.items():
+        assert ss.ShopController(arm).th == th

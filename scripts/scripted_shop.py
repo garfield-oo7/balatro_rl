@@ -333,8 +333,9 @@ class VisitStats:
 class ShopController:
     """Tracks shop visits for every arm; masks (B) or decides (C, D) in the shop phases."""
 
-    def __init__(self, arm: str, thresholds: Thresholds = THRESHOLDS) -> None:
-        self.arm, self.th = arm, thresholds
+    def __init__(self, arm: str, thresholds: Thresholds | None = None) -> None:
+        # default: the arm's own frozen thresholds (a replay with stage 1's would play different games)
+        self.arm, self.th = arm, ARM_THRESHOLDS.get(arm, THRESHOLDS) if thresholds is None else thresholds
         self.scripted, self.money = ARMS[arm]["scripted"], ARMS[arm]["money"]
         self.stage, self.schedule = ARMS[arm].get("stage", 1), ARMS[arm].get("schedule", "rising")
         self._offer_vpd: dict[int, float] = {}  # stage 2 exchange rate: score value per dollar of each joker offered
