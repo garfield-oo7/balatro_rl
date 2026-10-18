@@ -9,6 +9,7 @@ import sys
 from pathlib import Path
 
 import numpy as np
+import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
@@ -74,6 +75,9 @@ def test_wrapped_game_is_the_evaluation_game_and_the_agent_never_sees_a_shop():
         assert (visits, interest, jokers) == (e_visits, e_interest, e_jokers)
         assert math.isclose(total, e_total, abs_tol=1e-9)
         assert info["shop/visits"] == len(e_visits) and info["shop/fallbacks"] == 0
+        row = ss.play_seed(make_env(honest_menu=True), model, ss.ShopController("C"), seed)   # the real evaluation function
+        assert (row["blinds"], row["steps"], row["jokers_at_end"].split(), row["interest"]) == (
+            info["run/blinds_beaten"], e_steps, jokers, " ".join(map(str, interest)))
 
 
 @needs_model
@@ -87,12 +91,15 @@ def test_the_pool_changes_nothing_in_the_wrapped_game():
     assert serial[1:] == pooled[1:]
 
 
-def test_a_controller_failure_ends_the_episode_as_a_dead_end():
+@pytest.mark.parametrize("broken", [None, (None, "leave")])
+def test_a_controller_failure_ends_the_episode_as_a_dead_end(broken):
+    """No decision, or a rule whose action is missing (first(NEXT_ROUND) is None), ends the episode
+    through RunWrapper's dead-end path instead of crashing a training worker."""
     from honest_view import score_bounds
     from jackdaw.env import ActionType
     for seed in range(200000, 200020):                   # a seed where best-bound play clears the first blind
         env = ScriptedShopWrapper(make_env(honest_menu=True), index=0)
-        env.ctrl.act = lambda *a, **k: None              # a broken controller
+        env.ctrl.act = lambda *a, **k: broken            # a broken controller
         env.reset(seed=seed)
         done, info = False, {}
         while not done:
@@ -127,13 +134,25 @@ def test_a_random_policy_never_sees_a_shop_and_episodes_end_with_counts():
 def test_run07_network_loads_on_the_wrapped_env():
     from sb3_contrib import MaskablePPO
     env = ScriptedShopWrapper(make_env(honest_menu=True))
-    model = MaskablePPO.load(str(MODEL), device="cpu")
-    assert model.observation_space == env.observation_space
-    assert model.action_space == env.action_space
+    model = MaskablePPO.load(str(MODEL), env=env, device="cpu")       # SB3 checks the spaces against the env
+    obs, _ = env.reset(seed=200000)
+    a = int(model.predict(obs, action_masks=env.action_masks(), deterministic=True)[0])
+    assert env.action_masks()[a]
 
 
 def test_training_seeds_stay_off_the_panel():
-    """SB3 seeds env k's first reset with seed + k (as a string game seed); later episodes use
-    TRAIN<k>_<n>. The panel is the strings 100000-100299 under the EVAL prefix."""
-    firsts = {str(seed + k) for seed in (1, 2, 3) for k in range(8)}
-    assert not firsts & {str(s) for s in range(100_000, 100_300)}
+    """Drive the training env factory's real resets and record the game seed jackdaw receives: the
+    first reset (SB3 passes seed + k) and later ones (TRAIN<k>_<n>) never hit a panel seed."""
+    import train_ppo_baseline as tpb
+    panel = {str(s) for s in range(100_000, 100_300)}
+    for seed in (1, 2, 3):
+        for k in (0, 7):
+            env = tpb.make_env(k, True, 600, wrapped=True, honest_menu=True, shop="C")()
+            inner = env.unwrapped._inner  # noqa: SLF001
+            seen, orig = [], inner.reset
+            inner.reset = lambda **kw: (seen.append(str(kw.get("seed", f"{inner._seed_prefix}_{inner._episode_count}"))), orig(**kw))[1]  # noqa: SLF001
+            env.reset(seed=seed + k)
+            env.reset()
+            env.reset()
+            assert seen == [str(seed + k), f"TRAIN{k}_1", f"TRAIN{k}_2"], seen
+            assert not set(seen) & panel

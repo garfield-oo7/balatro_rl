@@ -99,7 +99,7 @@ class ScriptedShopWrapper(gym.Wrapper):
                     decision = self.ctrl.act(raw, phase, mask, table)
             else:
                 decision = self.ctrl.act(raw, phase, mask, table)
-            if decision is None or not (0 <= decision[0] < len(table)) or not mask[decision[0]]:
+            if decision is None or decision[0] is None or not (0 <= decision[0] < len(table)) or not mask[decision[0]]:
                 self._counts["fallbacks"] += 1          # RunWrapper ends the episode as a dead end
                 a, rule = len(table), ""
             else:

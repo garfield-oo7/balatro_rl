@@ -92,6 +92,7 @@ def stats_callback(window: int = 200, dead_end_log: Path | None = None):
             self.dead_end_log = dead_end_log
             self.shop: dict[str, deque] = {k: deque(maxlen=window) for k in SHOP_KEYS}
             self._t0 = time.perf_counter()
+            self._last = (self._t0, 0)                 # (time, num_timesteps) at the previous rollout end
 
         def _on_step(self) -> bool:
             for info in self.locals.get("infos", []):
@@ -126,6 +127,10 @@ def stats_callback(window: int = 200, dead_end_log: Path | None = None):
             self.logger.record("balatro/episodes", self.episodes)
             self.logger.record("balatro/dead_ends", self.dead_ends)
             self.logger.record("time/steps_per_second", self.num_timesteps / max(elapsed, 1e-9))
+            now, (t_prev, n_prev) = time.perf_counter(), self._last   # this rollout's rate (the line above is cumulative)
+            if self.num_timesteps > n_prev and n_prev:
+                self.logger.record("time/steps_per_second_window", (self.num_timesteps - n_prev) / max(now - t_prev, 1e-9))
+            self._last = (now, self.num_timesteps)
             for k, d in self.shop.items():                 # run08: what the scripted shop and the agent did per episode
                 if d:
                     self.logger.record(k, float(np.mean(d)))
@@ -191,6 +196,8 @@ def main() -> None:
         from reevaluate import jackdaw_commit
         import subprocess
         commit = subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
+        if not commit:
+            p.error("--shop runs must be launched from the repository (the manifest pins the git commit)")
         dirty = bool(subprocess.run(["git", "status", "--porcelain", "scripts"], capture_output=True, text=True).stdout.strip())
         (out / "manifest.json").write_text(json.dumps({"args": vars(args), "git_commit": commit, "scripts_dirty": dirty,
                                                        "jackdaw_commit": jackdaw_commit(), "shop_arm": args.shop,
@@ -223,10 +230,19 @@ def main() -> None:
         CheckpointCallback(save_freq=max(50_000 // args.n_envs, 1), save_path=str(out / "ckpt"), name_prefix="ppo"),
     ]
     t0 = time.perf_counter()
-    model.learn(total_timesteps=remaining, callback=callbacks, tb_log_name="ppo", reset_num_timesteps=not args.resume)
-    dt = time.perf_counter() - t0
-    model.save(str(out / "final"))
-    env.close()                                      # ends the workers (and any hand pools); non-daemon workers would block exit
+    try:
+        model.learn(total_timesteps=remaining, callback=callbacks, tb_log_name="ppo", reset_num_timesteps=not args.resume)
+        dt = time.perf_counter() - t0
+        model.save(str(out / "final"))
+    finally:
+        # ends the workers and their hand pools, also after a crash: non-daemon workers would
+        # otherwise keep a crashed run alive with no progress (run08 review, A1)
+        try:
+            env.close()
+        except Exception:                            # a dead worker breaks close(): do not wait on the rest
+            for proc in getattr(env, "processes", []):
+                if proc.is_alive():
+                    proc.terminate()
     print(f"done: {remaining} steps in {dt/60:.1f} min ({remaining/dt:.0f} steps/s incl. training); model at {out/'final.zip'}")
 
 
