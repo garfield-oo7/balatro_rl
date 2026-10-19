@@ -41,13 +41,13 @@ def test_primary_pairs_same_training_seed_and_reads_the_verdict_as_preregistered
     up = [b + 1 + (i % 2) for i, b in enumerate(base)]               # +1 or +2 on every panel seed
     lines = ss.vs_recorded([_res("run08_s1", up), _res("run08_s2", up), _res("run08_s3", up)], rec, "C", "run07")
     assert lines[0].startswith("run08_s1+shopC - run07_s1+shopC: +1.50")
-    assert lines[-1] == "  -> final: IMPROVES"
+    assert lines[-1] == "  -> final: IMPROVES (3 seeds)"
     mixed = [b + (1 if i % 2 else -1) for i, b in enumerate(base)]  # mean 0
     lines = ss.vs_recorded([_res("run08_s1", up), _res("run08_s2", mixed), _res("run08_s3", up)], rec, "C", "run07")
-    assert lines[-1] == "  -> final: no measured difference"
+    assert lines[-1] == "  -> final: no measured difference (3 seeds)"
     down = [b - 1 for b in base]
     lines = ss.vs_recorded([_res(f"run08_s{k}@2M", down) for k in (1, 2, 3)], rec, "C", "run07")
-    assert lines[-1] == "  -> 2M: WORSE"
+    assert lines[-1] == "  -> 2M: WORSE (3 seeds)"
     # pairs by training seed: s2 is compared with run07_s2 even when listed first
     rec2 = {**rec, "run07_s2+shopC": [b + 10 for b in base]}
     assert "-10.00" in ss.vs_recorded([_res("run08_s2", base)], rec2, "C", "run07")[0]

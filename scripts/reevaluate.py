@@ -51,6 +51,10 @@ ROWS: list[tuple[str, str | None, str, dict]] = [
     # never-trained shop: the plain rows arm A must reproduce, and pre-registered readout 5
     *[(f"run08_s{k}{tag}", f"runs/run08_s{k}/{path}", "greedy", {"honest_menu": True}) for tag, path in
       (("", "final.zip"), ("@2M", "ckpt/ppo_2000000_steps.zip"), ("@3.35M", "ckpt/ppo_3350000_steps.zip")) for k in (1, 2, 3)],
+    # run09 (campaign log run09_campaign.tsv): run07's recipe with 256-unit ReLU layers (arm A, run09) and
+    # with the menu head starting at 6 (arm B, run09m), five seeds each, ca0c061; plain rows for the harness gate
+    *[(f"{run}_s{k}", f"runs/{run}_s{k}/final.zip", "greedy", {"honest_menu": True}) for run in ("run09", "run09m") for k in (1, 2, 3, 4, 5)],
+    *[(f"{run}_s{k}@2M", f"runs/{run}_s{k}/ckpt/ppo_2000000_steps.zip", "greedy", {"honest_menu": True}) for run in ("run09", "run09m") for k in (1, 2, 3, 4, 5)],
 ]
 
 

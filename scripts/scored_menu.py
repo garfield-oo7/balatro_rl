@@ -32,13 +32,18 @@ HONEST_W_INIT = (0.5, 0.5, 0.0)
 
 
 class ScoredMenuPolicy(MaskableMultiInputActorCriticPolicy):
-    def __init__(self, *args: Any, **kwargs: Any) -> None:
+    def __init__(self, *args: Any, menu_w_init: float | None = None, **kwargs: Any) -> None:
+        """menu_w_init (run09 arm B): the starting sum of the menu weights instead of 1.0; the honest
+        head splits it over the lower and upper bound, the hidden weight starts at 0. SB3 stores
+        policy_kwargs in the saved model, so a loaded model keeps it."""
         super().__init__(*args, **kwargs)
         self.honest = "menu_high" in self.observation_space.spaces
+        self.menu_w_init = menu_w_init
         if self.honest:
-            self.menu_weights = th.nn.Parameter(th.tensor(HONEST_W_INIT))
+            init = HONEST_W_INIT if menu_w_init is None else (menu_w_init / 2, menu_w_init / 2, 0.0)
+            self.menu_weights = th.nn.Parameter(th.tensor(init))
         else:
-            self.menu_weight = th.nn.Parameter(th.tensor(W_INIT))
+            self.menu_weight = th.nn.Parameter(th.tensor(W_INIT if menu_w_init is None else float(menu_w_init)))
         self._menu: th.Tensor | None = None
         # _build ran inside super().__init__ before the parameter existed: rebuild the
         # optimizer so menu_weight is trained.

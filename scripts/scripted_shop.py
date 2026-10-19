@@ -791,18 +791,24 @@ def summarize(res: dict) -> dict:
 
 
 CHECKPOINTS = {"2M": 2_000_000, "3.35M": 3_350_000}       # tag -> step of runs/<run>_sK/ckpt/ppo_<step>_steps.zip
+TRAINING_SEEDS = {"run09": (1, 2, 3, 4, 5), "run09m": (1, 2, 3, 4, 5)}   # recipes with more than three seeds (audit item 12)
+
+
+def training_seeds(run: str) -> tuple[int, ...]:
+    return TRAINING_SEEDS.get(run, (1, 2, 3))
 
 
 def model_set(name: str) -> list[tuple[str, str]]:
-    """(agent, model path) for a recipe's three training seeds: "run07" or "run08" (final.zip), or a
+    """(agent, model path) for a recipe's training seeds: "run07" or "run08" (final.zip), or a
     checkpoint "run08@2M" / "run08@3.35M" (agents run08_sK@2M). Panel rows and recorded shop rows are
     keyed by these agent names."""
     run, _, tag = name.partition("@")
+    seeds = training_seeds(run)
     if not tag:
-        return [(f"{run}_s{k}", f"runs/{run}_s{k}/final.zip") for k in (1, 2, 3)]
+        return [(f"{run}_s{k}", f"runs/{run}_s{k}/final.zip") for k in seeds]
     if tag not in CHECKPOINTS:
         raise ValueError(f"unknown checkpoint tag {tag!r}; known: {sorted(CHECKPOINTS)}")
-    return [(f"{run}_s{k}@{tag}", f"runs/{run}_s{k}/ckpt/ppo_{CHECKPOINTS[tag]}_steps.zip") for k in (1, 2, 3)]
+    return [(f"{run}_s{k}@{tag}", f"runs/{run}_s{k}/ckpt/ppo_{CHECKPOINTS[tag]}_steps.zip") for k in seeds]
 
 
 MODELS = model_set("run07")
@@ -849,13 +855,20 @@ def report(results: list[dict]) -> list[str]:
     return lines
 
 
-def _verdict(diffs: list[tuple[float, float]], up: str, down: str) -> str:
-    """Pre-registered three-way reading over the three seeds: all CIs above zero, all below, or neither."""
-    if len(diffs) == 3 and all(m - ci > 0 for m, ci in diffs):
+def _verdict(diffs: list[tuple[float, float]], up: str, down: str, n: int = 3) -> str:
+    """Pre-registered three-way reading over the recipe's n seeds: all CIs above zero, all below, or neither."""
+    if len(diffs) == n and all(m - ci > 0 for m, ci in diffs):
         return up
-    if len(diffs) == 3 and all(m + ci < 0 for m, ci in diffs):
+    if len(diffs) == n and all(m + ci < 0 for m, ci in diffs):
         return down
     return "no measured difference"
+
+
+def pair_seed(k: int, base: str) -> int:
+    """The base recipe's training seed a seed K is paired with: K itself, or, for a recipe with more seeds
+    than the base (run09's five against run07's three), J = ((K - 1) mod 3) + 1 (run09 pre-registration)."""
+    seeds = training_seeds(base)
+    return k if k in seeds else seeds[(k - 1) % len(seeds)]
 
 
 def seed_of(agent: str) -> int:
@@ -869,22 +882,25 @@ def vs_recorded(results: list[dict], recorded: dict[str, list[int]], arm: str, b
     verdict per group of agents (final, each checkpoint). `recorded` maps recorded agent names
     to blinds in panel-seed order."""
     groups: dict[str, list[tuple[float, float]]] = defaultdict(list)
+    expected: dict[str, int] = defaultdict(int)
     lines = []
     for r in results:
         if r["arm"] != arm:
             continue
-        other = recorded.get(f"{base}_s{seed_of(r['agent'])}+shop{arm}")
+        j = pair_seed(seed_of(r["agent"]), base)
+        other = recorded.get(f"{base}_s{j}+shop{arm}")
         got = [x["blinds"] for x in r["rows"]]
+        tag = r["agent"].partition("@")[2] or "final"
+        expected[tag] += 1
         if not other or len(other) != len(got):
             lines.append(f"{r['agent']}+shop{arm}: no recorded {base} row of the same length to pair with")
             continue
         m, ci = paired(other, got)
-        tag = r["agent"].partition("@")[2] or "final"
         groups[tag].append((m, ci))
-        lines.append(f"{r['agent']}+shop{arm} - {base}_s{seed_of(r['agent'])}+shop{arm}: {m:+.2f} +/- {ci:.2f} blinds per panel seed "
+        lines.append(f"{r['agent']}+shop{arm} - {base}_s{j}+shop{arm}: {m:+.2f} +/- {ci:.2f} blinds per panel seed "
                      f"({np.mean(got):.2f} vs {np.mean(other):.2f})")
-    for tag, diffs in groups.items():
-        lines.append(f"  -> {tag}: {_verdict(diffs, 'IMPROVES', 'WORSE')}")
+    for tag, n in expected.items():
+        lines.append(f"  -> {tag}: {_verdict(groups.get(tag, []), 'IMPROVES', 'WORSE', n)} ({n} seeds)")
     return lines
 
 

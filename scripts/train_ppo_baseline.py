@@ -207,7 +207,26 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--device", default="cpu", help="torch device for the learner (default cpu: SB3's 'auto' would pick the Linux box's GPU, "
                    "which measured no faster for this MLP and would split the history between CPU and CUDA numerics)")
     p.add_argument("--resume", default=None, help="continue from this checkpoint .zip up to --timesteps total (same run folder and TensorBoard log)")
+    # run09 (training-process audit item 6): the network behind the menu head
+    p.add_argument("--net-arch", type=int, nargs="+", default=None, help="hidden layer widths for both policy and value nets (SB3 default: 64 64)")
+    p.add_argument("--activation", choices=["tanh", "relu"], default="tanh", help="hidden activation (SB3 default: tanh)")
+    p.add_argument("--menu-init", type=float, default=None, help="starting sum of the scored-menu head weights (default 1.0; run09 arm B: 6.0)")
     return p
+
+
+def policy_kwargs_of(args) -> dict:
+    """SB3 policy_kwargs from the run09 flags; empty for the recipes before run09 (SB3 defaults)."""
+    kw: dict = {}
+    if args.net_arch:
+        kw["net_arch"] = dict(pi=list(args.net_arch), vf=list(args.net_arch))
+    if args.activation == "relu":
+        import torch
+        kw["activation_fn"] = torch.nn.ReLU
+    if args.menu_init is not None:
+        if not (args.scored_menu or args.honest_menu):
+            raise SystemExit("--menu-init needs a scored-menu recipe (--scored-menu or --honest-menu)")
+        kw["menu_w_init"] = float(args.menu_init)
+    return kw
 
 
 def run_manifest(args) -> dict:
@@ -288,6 +307,7 @@ def main() -> None:
             verbose=1,
             tensorboard_log=str(out / "tb"),
             device=args.device,
+            policy_kwargs=policy_kwargs_of(args) or None,
         )
         remaining = args.timesteps
     callbacks = [
