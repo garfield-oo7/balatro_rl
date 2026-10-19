@@ -1,0 +1,50 @@
+thresholds {'buy_bar': 0.01, 'swap_margin': 0.3, 'econ_discount': 0.5}; seeds 100000..100299
+arm A check run08_s1: identical (0 seeds differ)
+arm A check run08_s2: identical (0 seeds differ)
+arm A check run08_s3: identical (0 seeds differ)
+arm A check run08_s1@2M: identical (0 seeds differ)
+arm A check run08_s2@2M: identical (0 seeds differ)
+arm A check run08_s3@2M: identical (0 seeds differ)
+arm A check run08_s1@3.35M: identical (0 seeds differ)
+arm A check run08_s2@3.35M: identical (0 seeds differ)
+arm A check run08_s3@3.35M: identical (0 seeds differ)
+run08_s1 C - A: +8.55 +/- 0.51 blinds per panel seed
+run08_s2 C - A: +8.49 +/- 0.52 blinds per panel seed
+run08_s3 C - A: +8.39 +/- 0.53 blinds per panel seed
+run08_s1@2M C - A: +8.37 +/- 0.54 blinds per panel seed
+run08_s2@2M C - A: +8.35 +/- 0.52 blinds per panel seed
+run08_s3@2M C - A: +8.25 +/- 0.52 blinds per panel seed
+run08_s1@3.35M C - A: +8.37 +/- 0.50 blinds per panel seed
+run08_s2@3.35M C - A: +8.23 +/- 0.52 blinds per panel seed
+run08_s3@3.35M C - A: +8.23 +/- 0.52 blinds per panel seed
+readouts per (agent, arm): ante hist | end Ante 4 | xMult at end | $ at entry | interest/round | reroll $/visit | purchases/visit | swaps/visit | exceptions/visit | s/valuation | s/visit
+  run08_s1 A: {1: 108, 2: 192} | 0.000 | 0.00 | 8.9 | (Ante 1-2 8.9) | 0.18 | 5.92 | 0.00 | 0.000 | 0.000 | 0.000 | 0.000
+  run08_s1 C: {1: 12, 2: 26, 3: 29, 4: 88, 5: 92, 6: 36, 7: 9, 8: 5, 9: 3} | 0.293 | 0.20 | 12.4 | (Ante 1-2 8.6) | 0.56 | 3.66 | 0.52 | 0.072 | 0.000 | 0.223 | 1.519
+  run08_s2 A: {1: 127, 2: 173} | 0.000 | 0.00 | 9.0 | (Ante 1-2 9.0) | 0.17 | 5.83 | 0.00 | 0.000 | 0.000 | 0.000 | 0.000
+  run08_s2 C: {1: 19, 2: 22, 3: 36, 4: 83, 5: 87, 6: 40, 7: 7, 8: 3, 9: 3} | 0.277 | 0.20 | 11.9 | (Ante 1-2 8.6) | 0.50 | 3.64 | 0.53 | 0.075 | 0.000 | 0.225 | 1.527
+  run08_s3 A: {1: 115, 2: 185} | 0.000 | 0.00 | 8.8 | (Ante 1-2 8.8) | 0.19 | 5.82 | 0.00 | 0.000 | 0.000 | 0.000 | 0.000
+  run08_s3 C: {1: 13, 2: 27, 3: 37, 4: 81, 5: 96, 6: 32, 7: 6, 8: 4, 9: 4} | 0.270 | 0.21 | 12.2 | (Ante 1-2 8.5) | 0.56 | 3.69 | 0.52 | 0.073 | 0.000 | 0.223 | 1.510
+  run08_s1@2M A: {1: 146, 2: 154} | 0.000 | 0.00 | 9.2 | (Ante 1-2 9.2) | 0.19 | 6.03 | 0.00 | 0.000 | 0.000 | 0.000 | 0.000
+  run08_s1@2M C: {1: 18, 2: 32, 3: 31, 4: 84, 5: 84, 6: 37, 7: 6, 8: 5, 9: 3} | 0.280 | 0.20 | 12.3 | (Ante 1-2 8.6) | 0.56 | 3.67 | 0.52 | 0.075 | 0.000 | 0.224 | 1.531
+  run08_s2@2M A: {1: 152, 2: 148} | 0.000 | 0.00 | 9.1 | (Ante 1-2 9.1) | 0.16 | 5.82 | 0.00 | 0.000 | 0.000 | 0.000 | 0.000
+  run08_s2@2M C: {1: 19, 2: 33, 3: 30, 4: 92, 5: 78, 6: 33, 7: 10, 8: 4, 9: 1} | 0.307 | 0.21 | 12.1 | (Ante 1-2 8.5) | 0.51 | 3.62 | 0.54 | 0.078 | 0.000 | 0.224 | 1.517
+  run08_s3@2M A: {1: 135, 2: 165} | 0.000 | 0.00 | 9.3 | (Ante 1-2 9.3) | 0.26 | 6.41 | 0.00 | 0.000 | 0.000 | 0.000 | 0.000
+  run08_s3@2M C: {1: 17, 2: 32, 3: 35, 4: 84, 5: 84, 6: 35, 7: 5, 8: 4, 9: 4} | 0.280 | 0.21 | 12.0 | (Ante 1-2 8.6) | 0.51 | 3.63 | 0.54 | 0.077 | 0.000 | 0.225 | 1.514
+  run08_s1@3.35M A: {1: 112, 2: 188} | 0.000 | 0.00 | 8.9 | (Ante 1-2 8.9) | 0.16 | 5.78 | 0.00 | 0.000 | 0.000 | 0.000 | 0.000
+  run08_s1@3.35M C: {1: 13, 2: 25, 3: 31, 4: 95, 5: 91, 6: 30, 7: 7, 8: 4, 9: 4} | 0.317 | 0.20 | 11.6 | (Ante 1-2 8.5) | 0.47 | 3.61 | 0.53 | 0.072 | 0.000 | 0.225 | 1.529
+  run08_s2@3.35M A: {1: 110, 2: 190} | 0.000 | 0.00 | 8.8 | (Ante 1-2 8.8) | 0.15 | 5.60 | 0.00 | 0.000 | 0.000 | 0.000 | 0.000
+  run08_s2@3.35M C: {1: 14, 2: 36, 3: 36, 4: 80, 5: 78, 6: 39, 7: 12, 8: 3, 9: 2} | 0.267 | 0.19 | 11.6 | (Ante 1-2 8.5) | 0.49 | 3.63 | 0.52 | 0.072 | 0.000 | 0.226 | 1.505
+  run08_s3@3.35M A: {1: 118, 2: 182} | 0.000 | 0.00 | 8.6 | (Ante 1-2 8.6) | 0.09 | 5.35 | 0.00 | 0.000 | 0.000 | 0.000 | 0.000
+  run08_s3@3.35M C: {1: 19, 2: 34, 3: 27, 4: 91, 5: 79, 6: 35, 7: 9, 8: 2, 9: 4} | 0.303 | 0.22 | 11.9 | (Ante 1-2 8.4) | 0.52 | 3.63 | 0.52 | 0.073 | 0.000 | 0.224 | 1.509
+run08_s1+shopC - run07_s1+shopC: +0.33 +/- 0.46 blinds per panel seed (11.54 vs 11.21)
+run08_s2+shopC - run07_s2+shopC: -0.46 +/- 0.41 blinds per panel seed (11.28 vs 11.74)
+run08_s3+shopC - run07_s3+shopC: -0.03 +/- 0.45 blinds per panel seed (11.35 vs 11.38)
+run08_s1@2M+shopC - run07_s1+shopC: -0.14 +/- 0.47 blinds per panel seed (11.07 vs 11.21)
+run08_s2@2M+shopC - run07_s2+shopC: -0.77 +/- 0.44 blinds per panel seed (10.97 vs 11.74)
+run08_s3@2M+shopC - run07_s3+shopC: -0.36 +/- 0.46 blinds per panel seed (11.02 vs 11.38)
+run08_s1@3.35M+shopC - run07_s1+shopC: +0.10 +/- 0.43 blinds per panel seed (11.31 vs 11.21)
+run08_s2@3.35M+shopC - run07_s2+shopC: -0.59 +/- 0.44 blinds per panel seed (11.15 vs 11.74)
+run08_s3@3.35M+shopC - run07_s3+shopC: -0.29 +/- 0.45 blinds per panel seed (11.08 vs 11.38)
+  -> final: no measured difference
+  -> 2M: no measured difference
+  -> 3.35M: no measured difference

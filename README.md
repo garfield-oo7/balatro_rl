@@ -26,10 +26,11 @@ Published copies (private to you unless shared):
 
 ## Results so far (Red Deck, White Stake, 300 held-out seeds)
 
-Measured on jackdaw e66de78 except run07, which trained and was measured on ca0c061. Every earlier agent was replayed on ca0c061, the version used from 16 Oct 2026 on: every mean moved by −0.18 to +0.15 blinds and no conclusion changed (notebook entry 21, `data/jackdaw_ca0c061/`, the results page's first card).
+Measured on jackdaw e66de78 except run07 and later, which trained and were measured on ca0c061. Every earlier agent was replayed on ca0c061, the version used from 16 Oct 2026 on: every mean moved by −0.18 to +0.15 blinds and no conclusion changed (notebook entry 21, `data/jackdaw_ca0c061/`, the results page's first card).
 
 | Agent | Blinds beaten / run | Mean ante | Max | Notes |
 |---|---|---|---|---|
+| **run08**, seeds 1–3 (run07's recipe trained with the scripted shop C making every shop and pack decision, 5M agent decisions, **jackdaw ca0c061**) | with shop C **11.54 / 11.28 / 11.35**; with its own never-trained shop 2.99 / 2.79 / 2.95 | 4.26–4.36 (with C) | 24 blinds | pre-registered: **no measured difference** from run07 + C (+0.33 / −0.46 / −0.03 per panel seed); also none at 3.35M (equal practice) or 2M; on the same fatal blinds from the same position, greedy hand play clears the same share as run07 (31%) and sampled play slightly less; Ante 5+ 47% (48%); 10 wins in 900, verified; entry 27 |
 | random | 0.00 ± 0.01 | 1.00 | 1 blind | floor |
 | run01 (jackdaw shaped reward, idle actions allowed) | 0.00 | 1.00 | 0 | learned to stall; see notebook entry 7 |
 | run02 (idle masked, own reward, 1M steps, seed 0) | 2.06 ± 0.24 | 1.33 | 11 blinds (ante 4) | first honest result, and the best of four training seeds; see entry 12 |
@@ -69,7 +70,9 @@ Source data in `data/`; reproduce with the scripts above.
 | `scripts/nopeek_check.py runs/NAME/final.zip --scored-menu --out data/nopeek/NAME.csv` | Plays the panel with the observation scored on the game's rng copy (as trained) and on an independent rng; measures how much a model relies on seeing random rolls early (notebook entry 20) |
 | `scripts/run_endings.py runs/NAME/final.zip --honest-menu --out CSV` | Which blind each panel run ends on (face-down bosses vs the rest) and which shop/pack actions the model uses (entry 22) |
 | `scripts/facedown_play.py runs/NAME/final.zip --honest-menu` | With face-down cards in hand: how often the model plays one, by boss (entry 22) |
-| `scripts/scripted_shop.py --arms A B C D --workers 12 --record` | Scripted shop baseline: rule-based shop and pack phases (joker value = score with minus without, on hands dealt from the current deck) with a model's hand play; arms A–D, arm A must reproduce the model's recorded rows; `--pilot` for firing rates on non-panel seeds (entry 24) |
+| `scripts/scripted_shop.py --arms A B C D --workers 12 --record` | Scripted shop baseline: rule-based shop and pack phases (joker value = score with minus without, on hands dealt from the current deck) with a model's hand play; arms A–D, arm A must reproduce the model's recorded rows; `--pilot` for firing rates on non-panel seeds (entry 24); `--run run08 --versus run07` for other recipes' models and the paired comparison (entry 27) |
+| `scripts/failure_analysis.py --run run07 --workers 12` | Why scripted-shop runs end: replays each recorded shop C game and, at the blind it died on, tests other hand players from the same position and the board's ceiling; per-ante-band readouts (entry 27) |
+| `scripts/board_matched.py --fatal run07 --players run08 run07 --workers 6` | Board-matched hand play (run08 readout 2b): other models replay the blind each recorded shop C game died on, from its first hand with the same deck order; share cleared greedy and sampled, paired per blind (entry 27) |
 | `scripts/reevaluate.py --workers 12` | Replays every recorded agent on the installed jackdaw with its recorded flags; writes `data/jackdaw_<commit>/` (summary, histogram, per-seed blinds) and leaves the old rows alone (entry 21) |
 | `scripts/bounds_field_check.py runs/NAME/final.zip --scored-menu --seeds 300` | On a model's own panel games, checks the engine's score for each play against the honest lower/upper bounds (run07, `--honest-menu`); any unexplained play is a bug |
 | `.balatro/bin/python -m pytest tests/` | Wrapper regression tests (dead-end guard) |

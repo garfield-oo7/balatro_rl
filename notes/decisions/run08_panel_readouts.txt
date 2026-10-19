@@ -1,0 +1,20 @@
+run08 + shop C panel readouts (300 seeds, offset 100000, greedy); computed from data/jackdaw_ca0c061/shop_baseline/*/runs.csv
+run07_sK+C: games 900, mean blinds 11.44, Ante 5+ 48.2% +/- 3.3%, Ante 6+ 17.7%, >= 20 blinds 3.6%, wins 7, ended in Ante 4 28.2%, dead ends 0, masked taken 0
+   ante at end: {1: 39, 2: 74, 3: 99, 4: 254, 5: 275, 6: 115, 7: 26, 8: 11, 9: 7}
+run08_sK+C: games 900, mean blinds 11.39, Ante 5+ 47.4% +/- 3.3%, Ante 6+ 16.9%, >= 20 blinds 3.7%, wins 10, ended in Ante 4 28.0%, dead ends 0, masked taken 0; score check 20280/20362 (random 0, view 82, unexplained 0)
+   ante at end: {1: 44, 2: 75, 3: 102, 4: 252, 5: 275, 6: 108, 7: 22, 8: 12, 9: 10}
+run08_sK@2M+C: games 900, mean blinds 11.02, Ante 5+ 43.7% +/- 3.2%, Ante 6+ 16.3%, >= 20 blinds 3.7%, wins 8, ended in Ante 4 28.9%, dead ends 0, masked taken 0; score check 18820/18895 (random 0, view 75, unexplained 0)
+   ante at end: {1: 54, 2: 97, 3: 96, 4: 260, 5: 246, 6: 105, 7: 21, 8: 13, 9: 8}
+run08_sK@3.35M+C: games 900, mean blinds 11.18, Ante 5+ 44.3% +/- 3.2%, Ante 6+ 16.8%, >= 20 blinds 3.4%, wins 10, ended in Ante 4 29.6%, dead ends 0, masked taken 0; score check 20334/20421 (random 0, view 87, unexplained 0)
+   ante at end: {1: 46, 2: 95, 3: 94, 4: 266, 5: 248, 6: 104, 7: 28, 8: 9, 9: 10}
+context only (not the verdict): run08+C - run07+C pooled over 900 paired games -0.05, better on 275, worse 314, tied 311
+context only (not the verdict): run08@2M+C - run07+C pooled over 900 paired games -0.42, better on 238, worse 339, tied 323
+context only (not the verdict): run08@3.35M+C - run07+C pooled over 900 paired games -0.26, better on 269, worse 318, tied 313
+
+shop C's behaviour with each hand player (events.csv, visits.csv, runs.csv; final models, 900 games each)
+run07+C: visits 10291 (11.4 per game), actions {'NextRound': 10291, 'Reroll': 7491, 'BuyCard': 4458, 'OpenBooster': 1041, 'PickPackCard': 920, 'SellJoker': 759, 'UseConsumable': 286, 'SkipPack': 140}
+   joker buys 4172, top [('j_popcorn', 173), ('j_ice_cream', 162), ('j_banner', 153), ('j_blue_joker', 136), ('j_gros_michel', 132), ('j_misprint', 131)]; xMult jokers at the end 0.21; jokers at end 4.29
+   dollars at shop entry 12.0; mean steps per game 89
+run08+C: visits 10239 (11.4 per game), actions {'NextRound': 10239, 'Reroll': 7537, 'BuyCard': 4453, 'OpenBooster': 1013, 'PickPackCard': 898, 'SellJoker': 751, 'UseConsumable': 271, 'SkipPack': 130}
+   joker buys 4182, top [('j_banner', 165), ('j_popcorn', 165), ('j_ice_cream', 158), ('j_abstract', 135), ('j_blue_joker', 132), ('j_joker', 128)]; xMult jokers at the end 0.20; jokers at end 4.31
+   dollars at shop entry 12.2; mean steps per game 87

@@ -1,0 +1,32 @@
+games 900, replay matches 900, wins 7, fatal blinds 893; self check (the fatal agent greedy clears its own fatal blind; must be 0): 0
+players: run07: run07_s2 run07_s3 run07_s1; run08: run08_s2 run08_s3 run08_s1
+all (893 fatal blinds), share cleared run07 -> run08:
+  greedy   31.1% -> 31.3%, diff +0.2% +/- 2.4%
+  sampled  23.9% -> 21.5%, diff -2.4% +/- 1.1%
+  rule     44.4% -> 43.2%, diff -1.2% +/- 2.1%
+A1-3 (212 fatal blinds), share cleared run07 -> run08:
+  greedy   50.5% -> 47.9%, diff -2.6% +/- 4.8%
+  sampled  44.0% -> 39.2%, diff -4.8% +/- 2.6%
+  rule     67.9% -> 69.3%, diff +1.4% +/- 3.8%
+A4 (254 fatal blinds), share cleared run07 -> run08:
+  greedy   28.7% -> 29.5%, diff +0.8% +/- 4.1%
+  sampled  20.6% -> 17.0%, diff -3.6% +/- 1.8%
+  rule     41.9% -> 40.4%, diff -1.6% +/- 4.0%
+A5 (275 fatal blinds), share cleared run07 -> run08:
+  greedy   20.9% -> 22.2%, diff +1.3% +/- 4.5%
+  sampled  15.3% -> 13.5%, diff -1.8% +/- 1.9%
+  rule     34.7% -> 30.5%, diff -4.2% +/- 4.0%
+A6+ (152 fatal blinds), share cleared run07 -> run08:
+  greedy   26.3% -> 27.6%, diff +1.3% +/- 5.8%
+  sampled  16.8% -> 18.5%, diff +1.6% +/- 2.9%
+  rule     33.2% -> 34.2%, diff +1.0% +/- 4.7%
+per player model (the fatal blinds of the other two seeds): greedy share, sampled share
+  run08_s2: greedy 32.1% of 595 fatal blinds, sampled 20.7%
+  run08_s3: greedy 29.2% of 595 fatal blinds, sampled 20.9%
+  run07_s2: greedy 33.9% of 595 fatal blinds, sampled 25.8%
+  run07_s3: greedy 28.1% of 595 fatal blinds, sampled 22.9%
+  run08_s1: greedy 32.6% of 596 fatal blinds, sampled 22.7%
+  run07_s1: greedy 31.2% of 596 fatal blinds, sampled 23.0%
+on run07_s1's 297 fatal blinds: greedy 32.5% -> 30.8%, diff -1.7% +/- 4.0%; sampled 25.7% -> 20.6%, diff -5.1% +/- 1.9%
+on run07_s2's 298 fatal blinds: greedy 26.2% -> 28.9%, diff +2.7% +/- 4.0%; sampled 20.9% -> 20.0%, diff -0.9% +/- 1.9%
+on run07_s3's 298 fatal blinds: greedy 34.6% -> 34.2%, diff -0.3% +/- 4.2%; sampled 25.0% -> 23.7%, diff -1.3% +/- 1.9%
