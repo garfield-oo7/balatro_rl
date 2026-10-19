@@ -40,3 +40,14 @@ def test_forkserver_preload_names_sb3_worker_module_and_main():
     tpb.preload_forkserver()
     assert set(tpb.FORKSERVER_PRELOAD) <= set(forkserver._forkserver._preload_modules)  # noqa: SLF001
     assert "__main__" in tpb.FORKSERVER_PRELOAD and "stable_baselines3.common.vec_env.subproc_vec_env" in tpb.FORKSERVER_PRELOAD
+
+
+def test_run_manifest_records_what_changes_the_trajectory():
+    """Training-process audit: every run writes a manifest, not only --shop runs, with the non-flag
+    settings that change a trajectory (device, threads, VecEnv kind, enumeration cache, versions)."""
+    args = tpb.build_parser().parse_args(["--subproc", "--torch-threads", "1"])
+    m = tpb.run_manifest(args)
+    for key in ("args", "git_commit", "jackdaw_commit", "device", "torch_threads", "vec_env", "fast_enum", "torch", "python", "platform"):
+        assert key in m, key
+    assert m["device"] == "cpu" and m["torch_threads"] == 1 and m["vec_env"] == "SubprocVecEnv"
+    assert "shop_arm" not in m

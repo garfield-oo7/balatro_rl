@@ -108,6 +108,7 @@ def stats_callback(window: int = 200, dead_end_log: Path | None = None):
             self.wins: deque[int] = deque(maxlen=window)
             self.episodes = 0
             self.dead_ends = 0
+            self.truncations = 0                       # episodes cut by the step cap (max_steps); the wrapper scores them as losses
             self.dead_end_log = dead_end_log
             self.shop: dict[str, deque] = {k: deque(maxlen=window) for k in SHOP_KEYS}
             self._t0 = time.perf_counter()
@@ -115,6 +116,8 @@ def stats_callback(window: int = 200, dead_end_log: Path | None = None):
 
         def _on_step(self) -> bool:
             for info in self.locals.get("infos", []):
+                if info.get("TimeLimit.truncated", False) and "run/dead_end" not in info:
+                    self.truncations += 1
                 if "run/dead_end" in info:               # simulator could not continue (wrapper note 4)
                     self.dead_ends += 1
                     if self.dead_end_log is not None:
@@ -145,6 +148,7 @@ def stats_callback(window: int = 200, dead_end_log: Path | None = None):
             self.logger.record("balatro/win_rate", float(np.mean(self.wins)))
             self.logger.record("balatro/episodes", self.episodes)
             self.logger.record("balatro/dead_ends", self.dead_ends)
+            self.logger.record("balatro/truncations", self.truncations)
             self.logger.record("time/steps_per_second", self.num_timesteps / max(elapsed, 1e-9))
             now, (t_prev, n_prev) = time.perf_counter(), self._last   # this rollout's rate (the line above is cumulative)
             if self.num_timesteps > n_prev and n_prev:
@@ -191,6 +195,33 @@ def build_parser() -> argparse.ArgumentParser:
     return p
 
 
+def run_manifest(args) -> dict:
+    """What this run was made with, next to the model (training-process audit, 19 Oct 2026): the flags,
+    the git and jackdaw commits, and the things that change the trajectory without being flags: device,
+    torch threads, the VecEnv kind, the enumeration cache, torch version and platform. Earlier runs
+    wrote this only with --shop."""
+    import os
+    import platform
+    import subprocess
+
+    import torch
+
+    from reevaluate import jackdaw_commit
+    run = lambda *cmd: subprocess.run(cmd, capture_output=True, text=True).stdout.strip()  # noqa: E731
+    m = {"args": vars(args), "git_commit": run("git", "rev-parse", "HEAD"),
+         "scripts_dirty": bool(run("git", "status", "--porcelain", "scripts")), "jackdaw_commit": jackdaw_commit(),
+         "device": args.device, "torch_threads": args.torch_threads or torch.get_num_threads(),
+         "vec_env": "SubprocVecEnv" if args.subproc else "DummyVecEnv",
+         "fast_enum": os.environ.get("BALATRO_FAST_ENUM", "1") not in ("", "0"),
+         "torch": torch.__version__, "python": platform.python_version(), "platform": platform.platform()}
+    if args.shop != "none":                            # pin the training shop on disk next to the model
+        from dataclasses import asdict
+
+        import scripted_shop as ss
+        m.update(shop_arm=args.shop, shop_thresholds=asdict(ss.ARM_THRESHOLDS[args.shop]), n_hands=ss.N_HANDS)
+    return m
+
+
 def main() -> None:
     from sb3_contrib import MaskablePPO
     from stable_baselines3.common.callbacks import CheckpointCallback
@@ -216,19 +247,10 @@ def main() -> None:
         env = nondaemon_subproc_vec_env(fns) if args.shop_pool else SubprocVecEnv(fns)
     else:
         env = DummyVecEnv(fns)
-    if args.shop != "none":                            # pin the training shop on disk next to the model
-        from dataclasses import asdict
-
-        import scripted_shop as ss
-        from reevaluate import jackdaw_commit
-        import subprocess
-        commit = subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
-        if not commit:
-            p.error("--shop runs must be launched from the repository (the manifest pins the git commit)")
-        dirty = bool(subprocess.run(["git", "status", "--porcelain", "scripts"], capture_output=True, text=True).stdout.strip())
-        (out / "manifest.json").write_text(json.dumps({"args": vars(args), "git_commit": commit, "scripts_dirty": dirty,
-                                                       "jackdaw_commit": jackdaw_commit(), "shop_arm": args.shop,
-                                                       "shop_thresholds": asdict(ss.ARM_THRESHOLDS[args.shop]), "n_hands": ss.N_HANDS}, indent=2))
+    manifest = run_manifest(args)
+    if args.shop != "none" and not manifest["git_commit"]:
+        p.error("--shop runs must be launched from the repository (the manifest pins the git commit)")
+    (out / "manifest.json").write_text(json.dumps(manifest, indent=2))
 
     if args.resume:
         model = MaskablePPO.load(args.resume, env=env, tensorboard_log=str(out / "tb"), verbose=1, device=args.device)
