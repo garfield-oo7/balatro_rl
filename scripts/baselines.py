@@ -281,11 +281,13 @@ def main() -> None:
     p.add_argument("--policy", choices=["greedy", "greedy-discard", "lookahead", "menu-argmax"], default="greedy")
     p.add_argument("--seeds", type=int, default=300)
     p.add_argument("--seed-offset", type=int, default=100_000)
-    p.add_argument("--workers", type=int, default=8)
+    p.add_argument("--workers", type=int, default=None, help="processes (default: scripts/machine.py recommendation)")
     p.add_argument("--draws", type=int, default=6)
     p.add_argument("--depth", type=int, default=2)
     p.add_argument("--out", default=None, help="JSON path (default data/baseline_<policy>.json)")
     args = p.parse_args()
+    from machine import resolve_workers
+    args.workers = resolve_workers(args.workers)
     seeds = list(range(args.seed_offset, args.seed_offset + args.seeds))
     chunks = [seeds[i::args.workers] for i in range(args.workers)]
     t0 = time.perf_counter()

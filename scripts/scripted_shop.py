@@ -983,7 +983,7 @@ def main() -> None:
     p.add_argument("--arms", nargs="+", default=["B", "C", "D"])
     p.add_argument("--pilot", action="store_true", help=f"{PILOT['seeds']} non-panel seeds from {PILOT['offset']}")
     p.add_argument("--seeds", type=int, default=None)
-    p.add_argument("--workers", type=int, default=12)
+    p.add_argument("--workers", type=int, default=None, help="processes (default: scripts/machine.py recommendation)")
     p.add_argument("--run", nargs="+", default=["run07"], help="model sets (model_set): run07, run08, run08@2M, run08@3.35M")
     p.add_argument("--models", nargs="*", default=None, help="subset of the sets' agents, e.g. run07_s1 run08_s2@2M")
     p.add_argument("--versus", default=None, help="also report each arm's rows minus this recorded recipe's rows with the same "
@@ -993,6 +993,8 @@ def main() -> None:
     p.add_argument("--out", default=None, help="directory for runs/events/summary JSON")
     p.add_argument("--record", action="store_true", help="panel only: write arms B-D to data/ and check arm A against per_seed.csv")
     args = p.parse_args()
+    from machine import resolve_workers
+    args.workers = resolve_workers(args.workers)
     cfg = PILOT if args.pilot else PANEL
     n = args.seeds or cfg["seeds"]
     frozen = {ARM_THRESHOLDS[a] for a in args.arms if ARMS[a]["scripted"]}

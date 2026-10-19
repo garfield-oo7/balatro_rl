@@ -35,9 +35,18 @@ uv venv .balatro --python 3.13 && uv pip install --python .balatro/bin/python -r
 ```
 
 Training, evaluation and page scripts are in `scripts/`; each has a usage line in its
-docstring, and `README.md` has the table. Training runs take minutes to half an hour: launch
+docstring, and `README.md` has the table. Training runs take minutes to a day: launch
 them in the background with output to a log file and check the log. Models, checkpoints and
 TensorBoard logs under `runs/` are git-ignored and never committed.
+
+Two machines share the work, the MacBook (15 cores, 24 GB) and a Linux box (8 cores, 14 GB,
+a GPU the project does not use). Both run everything on the CPU and give the same numbers.
+Before a run or a panel, print `scripts/machine.py` and size `--workers` and concurrency from
+it: on the Linux box one training run already fills the cores, so seeds run one after the
+other, and 12 panel workers swapped. Code, data and notes move through git (commit, push,
+pull); `runs/`, `logs/` and `.claude/skills/` move with `scripts/sync_machines.sh`. Never copy
+`.balatro/` between machines. Details and measurements: `README.md` "Python environment and
+the two machines" and `notes/decisions/linux_dev_box_audit.md`.
 
 ## After every training run
 

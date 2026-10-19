@@ -79,13 +79,15 @@ def evaluate_row(row, n_seeds: int, seed_offset: int) -> tuple[str, str, dict]:
 
 def main() -> None:
     p = argparse.ArgumentParser()
-    p.add_argument("--workers", type=int, default=8)
+    p.add_argument("--workers", type=int, default=None, help="processes (default: scripts/machine.py recommendation)")
     p.add_argument("--seeds", type=int, default=300)
     p.add_argument("--seed-offset", type=int, default=100_000)
     p.add_argument("--agents", nargs="*", default=None, help="only these rows (agent names, e.g. run07_s1 run07_s1@2M); "
                    "their rows replace or join the existing files")
     p.add_argument("--note", default="", help="note text for --agents rows (default: the re-evaluation note)")
     args = p.parse_args()
+    from machine import resolve_workers
+    args.workers = resolve_workers(args.workers)
     commit = jackdaw_commit()
     out = ROOT / "data" / f"jackdaw_{commit}"
     out.mkdir(parents=True, exist_ok=True)

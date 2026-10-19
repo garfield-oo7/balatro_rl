@@ -1,11 +1,17 @@
-# Balatro RL project environment (.balatro). Install with:
+# Balatro RL project environment (.balatro). Same pins on both machines (MacBook arm64 and the Linux box
+# x86_64), so a model or a panel row made on one replays on the other. Install:
 #   uv venv .balatro --python 3.13 && uv pip install --python .balatro/bin/python -r requirements.txt
+# Linux only, optional: PyPI's torch for Linux is the CUDA build (4.3 GB of nvidia-* and triton wheels). The
+# project trains and evaluates on the CPU on both machines (train_ppo_baseline.py --device cpu is the default;
+# the GPU measured no faster for this MLP, audit note of 19 Oct 2026). To install the CPU-only build instead:
+#   uv pip install --python .balatro/bin/python --index-url https://download.pytorch.org/whl/cpu "torch==2.14.1+cpu"
+# The pin below (torch==2.14.1) is satisfied by 2.14.1+cpu, so re-running the main install keeps it.
 jackdaw @ git+https://github.com/TylerFlar/jackdaw-balatro.git@ca0c0616315eb19f08192d9ac08458ebef7b2487  # from 2026-10-16; results before that used e66de78 (data/ rows say which)
-balatrobot
-gymnasium
-stable-baselines3
-sb3-contrib
-torch
-tensorboard
-numpy
-pytest
+balatrobot==1.5.2
+gymnasium==1.4.0
+stable-baselines3==2.9.0
+sb3-contrib==2.9.0
+torch==2.14.1
+tensorboard==2.21.0
+numpy==2.5.4
+pytest==9.1.1

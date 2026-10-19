@@ -50,6 +50,24 @@ def make_env(index: int, reward_shaping: bool, max_steps: int, wrapped: bool, fu
 SHOP_KEYS = ("shop/visits", "shop/scripted_steps", "shop/fallbacks", "run/skips", "run/blind_choices", "run/sells", "run/agent_steps")
 
 
+FORKSERVER_PRELOAD = ["__main__", "stable_baselines3.common.vec_env.subproc_vec_env"]
+
+
+def preload_forkserver(start_method: str = "forkserver") -> None:
+    """Import SB3's worker module (and so torch) once, in the forkserver, before any env worker exists.
+
+    SB3's SubprocVecEnv runs `_worker` from stable_baselines3.common.vec_env.subproc_vec_env, whose import
+    pulls in torch (~450 MB per process, measured 19 Oct 2026 on the Linux box). Forked children share the
+    forkserver's pages copy-on-write, so with the preload the eight env workers hold one copy between them
+    instead of eight (per-run peak 3.1 GB -> see the audit note for the measured figure). The workers never
+    call torch (the hand summary is numpy), so a torch imported-but-idle in the forkserver is safe to fork.
+    `__main__` keeps the default preload (this file, imported as __mp_main__ by the children)."""
+    import multiprocessing as mp
+
+    if start_method in mp.get_all_start_methods():
+        mp.get_context(start_method).set_forkserver_preload(FORKSERVER_PRELOAD)
+
+
 def nondaemon_subproc_vec_env(env_fns, start_method: str = "forkserver"):
     """SB3's SubprocVecEnv with daemon=False workers, so each worker may own a hand pool (daemonic
     processes cannot start children). Otherwise SB3's own worker loop and protocol."""
@@ -59,6 +77,7 @@ def nondaemon_subproc_vec_env(env_fns, start_method: str = "forkserver"):
     from stable_baselines3.common.vec_env.base_vec_env import CloudpickleWrapper, VecEnv
     from stable_baselines3.common.vec_env.subproc_vec_env import _worker
 
+    preload_forkserver(start_method)
     venv = SubprocVecEnv.__new__(SubprocVecEnv)
     venv.waiting = venv.closed = False
     ctx = mp.get_context(start_method)
@@ -144,11 +163,7 @@ def stats_callback(window: int = 200, dead_end_log: Path | None = None):
     return BalatroStatsCallback(window, dead_end_log)
 
 
-def main() -> None:
-    from sb3_contrib import MaskablePPO
-    from stable_baselines3.common.callbacks import CheckpointCallback
-    from stable_baselines3.common.vec_env import DummyVecEnv, SubprocVecEnv
-
+def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser()
     p.add_argument("--timesteps", type=int, default=300_000)
     p.add_argument("--n-envs", type=int, default=8)
@@ -170,7 +185,18 @@ def main() -> None:
     p.add_argument("--shop", default="none", choices=["none", "C"], help="run08: scripted shop C acts in the shop phases during training (scripts/shop_in_loop.py)")
     p.add_argument("--shop-pool", type=int, default=0, help="helper processes per env for the shop's sampled hands (hand_pool.py; bit-identical); needs --subproc")
     p.add_argument("--torch-threads", type=int, default=0, help="cap torch threads in the learner (0: torch default)")
+    p.add_argument("--device", default="cpu", help="torch device for the learner (default cpu: SB3's 'auto' would pick the Linux box's GPU, "
+                   "which measured no faster for this MLP and would split the history between CPU and CUDA numerics)")
     p.add_argument("--resume", default=None, help="continue from this checkpoint .zip up to --timesteps total (same run folder and TensorBoard log)")
+    return p
+
+
+def main() -> None:
+    from sb3_contrib import MaskablePPO
+    from stable_baselines3.common.callbacks import CheckpointCallback
+    from stable_baselines3.common.vec_env import DummyVecEnv, SubprocVecEnv
+
+    p = build_parser()
     args = p.parse_args()
 
     out = Path("runs") / args.run_name
@@ -186,6 +212,7 @@ def main() -> None:
     if args.shop_pool and not args.subproc:
         p.error("--shop-pool needs --subproc (one pool per env worker)")
     if args.subproc:
+        preload_forkserver()                       # SB3 picks forkserver where available (Linux and macOS)
         env = nondaemon_subproc_vec_env(fns) if args.shop_pool else SubprocVecEnv(fns)
     else:
         env = DummyVecEnv(fns)
@@ -204,7 +231,7 @@ def main() -> None:
                                                        "shop_thresholds": asdict(ss.ARM_THRESHOLDS[args.shop]), "n_hands": ss.N_HANDS}, indent=2))
 
     if args.resume:
-        model = MaskablePPO.load(args.resume, env=env, tensorboard_log=str(out / "tb"), verbose=1)
+        model = MaskablePPO.load(args.resume, env=env, tensorboard_log=str(out / "tb"), verbose=1, device=args.device)
         remaining = args.timesteps - model.num_timesteps
         print(f"resuming from {args.resume} at {model.num_timesteps} steps; {remaining} to go")
     else:
@@ -223,6 +250,7 @@ def main() -> None:
             seed=args.seed,
             verbose=1,
             tensorboard_log=str(out / "tb"),
+            device=args.device,
         )
         remaining = args.timesteps
     callbacks = [

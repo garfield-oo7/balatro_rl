@@ -133,9 +133,11 @@ def main() -> None:
     p = argparse.ArgumentParser()
     p.add_argument("--seeds", type=int, default=30)
     p.add_argument("--seed-offset", type=int, default=200_000)
-    p.add_argument("--workers", type=int, default=12)
+    p.add_argument("--workers", type=int, default=None, help="processes (default: scripts/machine.py recommendation)")
     p.add_argument("--chunk", type=int, default=3)
     args = p.parse_args()
+    from machine import resolve_workers
+    args.workers = resolve_workers(args.workers)
     assert args.seed_offset >= 200_000, "pilot seeds only: tuning-style checks never read the panel"
     seeds = list(range(args.seed_offset, args.seed_offset + args.seeds))
     jobs = [(a, path, seeds[i:i + args.chunk]) for a, path in ss.MODELS for i in range(0, len(seeds), args.chunk)]

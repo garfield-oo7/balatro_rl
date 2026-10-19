@@ -59,7 +59,7 @@ Source data in `data/`; reproduce with the scripts above.
 | Script | What it does |
 |---|---|
 | `scripts/sim_smoke.py [seconds]` | Random agent in jackdaw; prints steps/s and the observation/action spaces |
-| `scripts/train_ppo_baseline.py --timesteps N --run-name NAME` | MaskablePPO on jackdaw's env (RunWrapper reward and the full 218-combo table by default; `--hand-features` adds the hand-summary observation; `--legacy-encoding` for runs 01–03's table, `--raw` for jackdaw's reward); logs to `runs/NAME/tb` |
+| `scripts/train_ppo_baseline.py --timesteps N --run-name NAME` | MaskablePPO on jackdaw's env (RunWrapper reward and the full 218-combo table by default; `--hand-features` adds the hand-summary observation; `--legacy-encoding` for runs 01–03's table, `--raw` for jackdaw's reward); logs to `runs/NAME/tb`; `--subproc` for one process per env (twice the steps/s of the default on the Linux box); the learner runs on the CPU on both machines (`--device cpu`, the default) |
 | `scripts/evaluate.py --seeds N [--model runs/NAME/final.zip]` | Fixed-seed panel: random vs trained model, with confidence intervals and a dead-end count |
 | `scripts/train_ppo_baseline.py ... --resume runs/NAME/ckpt/ppo_K_steps.zip` | Continues a run from a checkpoint up to `--timesteps` total, same folder and TensorBoard log |
 | `scripts/export_tb_curves.py NAME [NAME ...]` | Exports a run's TensorBoard scalars into `data/training_curves.csv` (replaces that run's rows) |
@@ -75,26 +75,52 @@ Source data in `data/`; reproduce with the scripts above.
 | `scripts/board_matched.py --fatal run07 --players run08 run07 --workers 6` | Board-matched hand play (run08 readout 2b): other models replay the blind each recorded shop C game died on, from its first hand with the same deck order; share cleared greedy and sampled, paired per blind (entry 27) |
 | `scripts/reevaluate.py --workers 12` | Replays every recorded agent on the installed jackdaw with its recorded flags; writes `data/jackdaw_<commit>/` (summary, histogram, per-seed blinds) and leaves the old rows alone (entry 21) |
 | `scripts/bounds_field_check.py runs/NAME/final.zip --scored-menu --seeds 300` | On a model's own panel games, checks the engine's score for each play against the honest lower/upper bounds (run07, `--honest-menu`); any unexplained play is a bug |
+| `scripts/machine.py` | Prints what this machine can run: physical cores, available memory and the `--workers` default the panel scripts use (audit note of 19 Oct 2026) |
+| `scripts/sync_machines.sh pull|push user@host [--go]` | Moves the git-ignored artefacts (`runs/`, `logs/`, `runs_*.log`, `.claude/skills/`) between the MacBook and the Linux box; dry run unless `--go`; never the venv |
 | `.balatro/bin/python -m pytest tests/` | Wrapper regression tests (dead-end guard) |
 
 TensorBoard: `.balatro/bin/tensorboard --logdir runs` then open http://localhost:6006.
 
 GitHub (private): https://github.com/garfield-oo7/balatro_rl
 
-## Python environment
+## Python environment and the two machines
 
-A Python 3.13 virtual environment lives at `.balatro/` (created with uv; stack pinned in
-[requirements.txt](requirements.txt)).
+A Python 3.13 virtual environment lives at `.balatro/` (created with uv; every package pinned in
+[requirements.txt](requirements.txt), the same versions on both machines).
 
 ```bash
 source .balatro/bin/activate
 ```
 
-Re-create from scratch:
+Re-create from scratch (either machine):
 
 ```bash
 uv venv .balatro --python 3.13 && uv pip install --python .balatro/bin/python -r requirements.txt
+.balatro/bin/python scripts/machine.py            # cores, memory, the --workers default here
 ```
+
+The project runs on two machines and hands off between them: the MacBook (M5 Pro, 15 cores, 24 GB,
+runs 01–08 trained there) and a Linux box (Ryzen 7 5825U, 8 cores / 16 threads, 14 GB usable, an
+RTX 3050 that the project does not use). What is the same and what differs, measured on 19 Oct 2026
+(`notes/decisions/linux_dev_box_audit.md`):
+
+- **Results are the same.** Models trained on one machine replay identically on the other (900 of 900
+  shop C games, entry 27). Everything runs on the CPU on both: the learner's device is `cpu` by default
+  (SB3's `auto` would pick the Linux GPU, which measured no faster for this network and would split the
+  history between CPU and CUDA numerics); evaluation scripts load models with `device="cpu"`.
+- **Code, data and notes travel through git.** Commit on one machine, push, pull on the other. The
+  git-ignored artefacts (`runs/`, `logs/`, `runs_*.log`, `.claude/skills/`) travel with
+  `scripts/sync_machines.sh` (rsync, dry run by default). The venv never travels: rebuild it.
+- **Throughput.** One process per env (`--subproc`) runs run07's recipe at about 1,050 steps/s on the
+  Linux box, level with the Mac; the single-process default (`DummyVecEnv`) runs at about 500 there.
+  Two runs side by side each drop to about 475 steps/s on the Linux box (its 8 physical cores are
+  already busy with one run's 8 env workers) and three at once to about 160 each, less than one run
+  alone, so a seed sweep there runs the seeds one after the other; on the Mac three at once cost about 10%.
+- **Memory.** The training script preloads SB3's worker module into the forkserver, so the env workers
+  share one copy of torch: a run08-style run peaks at 2.0 GB instead of 3.8 GB, bit-identical model.
+  Panel scripts take their `--workers` default from `scripts/machine.py` (8 here, where 12 swapped).
+- Linux only, optional: PyPI's torch for Linux is the CUDA build (4.3 GB). The CPU-only build is
+  interchangeable for this project; the command is in `requirements.txt`.
 
 ## Direct answers to the questions you asked
 
