@@ -98,9 +98,20 @@ def install_fast_enumeration() -> None:
     _jw.FactoredAction = _interned_factored_action
 
 
+DEFAULT_ACTIONS = 500       # jackdaw's MAX_ACTIONS; run10 trains with 640 (audit item 1: no subsample past 500)
+
+
+def set_action_space(actions: int) -> None:
+    """Process-wide, like set_combo_budget: jackdaw reads MAX_ACTIONS at env construction (the Discrete
+    space), at every action_masks() and at every enumeration. Envs of different sizes must not be used
+    in the same process at the same time; RunWrapper.action_masks checks the size it was built with."""
+    _jw.MAX_ACTIONS = int(actions)
+
+
 def make_base_env(max_steps: int = 600, seed_prefix: str = "TRAIN", reward_shaping: bool = False,
-                  full_combos: bool = True) -> BalatroGymnasiumEnv:
+                  full_combos: bool = True, actions: int = DEFAULT_ACTIONS) -> BalatroGymnasiumEnv:
     set_combo_budget(full_combos)
+    set_action_space(actions)
     install_fast_enumeration()
     return BalatroGymnasiumEnv(
         adapter_factory=DirectAdapter,
@@ -170,6 +181,8 @@ class RunWrapper(gym.Wrapper):
 
     def action_masks(self) -> np.ndarray:
         mask = np.array(self.env.action_masks(), dtype=bool)
+        if len(mask) != int(self.action_space.n):      # another env of a different size changed jackdaw's MAX_ACTIONS
+            raise RuntimeError(f"action mask of size {len(mask)} for a Discrete({self.action_space.n}) env: set_action_space was changed under it")
         table = self.env._action_table  # noqa: SLF001
         if self.mask_idle:
             for i, fa in enumerate(table):
@@ -263,8 +276,8 @@ def run_wrapper_of(env: gym.Env) -> "RunWrapper":
 
 
 def make_env(seed_prefix: str = "TRAIN", max_steps: int = 600, full_combos: bool = True, hand_features: bool = False,
-             **wrapper_kwargs) -> gym.Env:
-    env = RunWrapper(make_base_env(max_steps=max_steps, seed_prefix=seed_prefix, full_combos=full_combos), **wrapper_kwargs)
+             actions: int = DEFAULT_ACTIONS, **wrapper_kwargs) -> gym.Env:
+    env = RunWrapper(make_base_env(max_steps=max_steps, seed_prefix=seed_prefix, full_combos=full_combos, actions=actions), **wrapper_kwargs)
     if hand_features:
         from hand_features import HandSummaryWrapper  # scripts/hand_features.py (notebook entry 17)
         env = HandSummaryWrapper(env)

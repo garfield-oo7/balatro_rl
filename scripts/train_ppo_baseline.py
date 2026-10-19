@@ -29,19 +29,22 @@ from balatro_wrappers import RunWrapper, make_base_env  # noqa: E402
 
 
 def make_env(index: int, reward_shaping: bool, max_steps: int, wrapped: bool, full_combos: bool = True, hand_features: bool = False,
-             scored_menu: bool = False, honest_menu: bool = False, shop: str = "none", shop_pool: int = 0):
-    # Each worker needs its own seed_prefix, otherwise all workers play identical runs.
+             scored_menu: bool = False, honest_menu: bool = False, shop: str = "none", shop_pool: int = 0, discard_menu: bool = False,
+             discard_draws: int = 6, actions: int = 500, seed_prefix: str = "TRAIN"):
+    # Each worker needs its own seed_prefix, otherwise all workers play identical runs. run10 (audit item 9):
+    # --seed-in-prefix puts the training seed in it too, so different seeds are dealt different games.
     def _init():
         # with a scripted shop in the loop the cap counts the agent's own decisions (wrapper note 8);
         # the base env's cap then only guards against a runaway controller
-        base = make_base_env(max_steps=max_steps * 4 if shop != "none" else max_steps, seed_prefix=f"TRAIN{index}",
-                             reward_shaping=reward_shaping, full_combos=full_combos)
+        base = make_base_env(max_steps=max_steps * 4 if shop != "none" else max_steps, seed_prefix=f"{seed_prefix}{index}",
+                             reward_shaping=reward_shaping, full_combos=full_combos, actions=actions)
         if not wrapped:
             return base
         env = RunWrapper(base, max_agent_steps=max_steps if shop != "none" else None)
         if hand_features or scored_menu or honest_menu:
             from hand_features import HandSummaryWrapper
-            env = HandSummaryWrapper(env, scored_menu=scored_menu or honest_menu, honest=honest_menu)
+            env = HandSummaryWrapper(env, scored_menu=scored_menu or honest_menu, honest=honest_menu, discard_menu=discard_menu,
+                                     discard_draws=discard_draws)
         if shop != "none":                       # run08: a scripted shop acts in the shop phases (scripts/shop_in_loop.py)
             from shop_in_loop import ScriptedShopWrapper
             env = ScriptedShopWrapper(env, index=index, arm=shop, pool=shop_pool)
@@ -174,7 +177,8 @@ def stats_callback(window: int = 200, dead_end_log: Path | None = None):
                     self.logger.record(f"actions/{k}", float(np.mean(d)))
             policy = self.model.policy                     # the scored-menu head's learned bias weights (entries 20, 21)
             if hasattr(policy, "menu_weights"):
-                for name, w in zip(("low", "high", "hidden"), policy.menu_weights.detach().tolist()):
+                from scored_menu import WEIGHT_NAMES
+                for name, w in zip(WEIGHT_NAMES, policy.menu_weights.detach().tolist()):
                     self.logger.record(f"menu/w_{name}", w)
             elif hasattr(policy, "menu_weight"):
                 self.logger.record("menu/w", float(policy.menu_weight))
@@ -211,6 +215,11 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--net-arch", type=int, nargs="+", default=None, help="hidden layer widths for both policy and value nets (SB3 default: 64 64)")
     p.add_argument("--activation", choices=["tanh", "relu"], default="tanh", help="hidden activation (SB3 default: tanh)")
     p.add_argument("--menu-init", type=float, default=None, help="starting sum of the scored-menu head weights (default 1.0; run09 arm B: 6.0)")
+    # run10 (audit items 1, 9 and the advisor's discard feature)
+    p.add_argument("--discard-menu", action="store_true", help="run10: per-slot discard values on the Discard actions (scripts/discard_menu.py); implies --honest-menu")
+    p.add_argument("--discard-draws", type=int, default=6, help="draws per keep-set for the discard menu")
+    p.add_argument("--actions", type=int, default=500, help="size of the flat action space (jackdaw MAX_ACTIONS; 640 stops the subsample past 500, audit item 1)")
+    p.add_argument("--seed-in-prefix", action="store_true", help="deal each training seed its own games (seed prefix TRAIN<seed>x<worker>; audit item 9)")
     return p
 
 
@@ -272,8 +281,12 @@ def main() -> None:
     if args.torch_threads:
         import torch
         torch.set_num_threads(args.torch_threads)
+    if args.discard_menu:
+        args.honest_menu = True
     fns = [make_env(i, not args.no_shaping, args.max_steps, wrapped=not args.raw, full_combos=not args.legacy_encoding, hand_features=args.hand_features,
-                    scored_menu=args.scored_menu, honest_menu=args.honest_menu, shop=args.shop, shop_pool=args.shop_pool) for i in range(args.n_envs)]
+                    scored_menu=args.scored_menu, honest_menu=args.honest_menu, shop=args.shop, shop_pool=args.shop_pool,
+                    discard_menu=args.discard_menu, discard_draws=args.discard_draws, actions=args.actions,
+                    seed_prefix=f"TRAIN{args.seed}x" if args.seed_in_prefix else "TRAIN") for i in range(args.n_envs)]
     if args.shop_pool and not args.subproc:
         p.error("--shop-pool needs --subproc (one pool per env worker)")
     if args.subproc:

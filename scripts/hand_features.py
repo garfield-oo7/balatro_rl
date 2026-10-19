@@ -187,9 +187,14 @@ class HandSummaryWrapper(gym.Wrapper):
 
     SCORE_KEYS = ("checks", "matches", "mismatch_random", "mismatch_view", "mismatch_unexplained")
 
-    def __init__(self, env: gym.Env, scored_menu: bool = False, honest: bool = False) -> None:
+    def __init__(self, env: gym.Env, scored_menu: bool = False, honest: bool = False, discard_menu: bool = False,
+                 discard_draws: int = 6) -> None:
         super().__init__(env)
         self.scored_menu, self.honest = scored_menu, honest
+        self.discard_menu, self.discard_draws = discard_menu, discard_draws   # run10 (scripts/discard_menu.py)
+        if discard_menu and not (honest and scored_menu):
+            raise ValueError("the discard menu needs the honest scored menu (--honest-menu)")
+        self.menu_size = int(env.action_space.n)       # jackdaw's Discrete(MAX_ACTIONS); 500 before run10
         self._scored: dict[tuple[int, ...], Any] = {}   # combo -> score (honest: (low, high)) behind the current observation
         self.score_check = dict.fromkeys(self.SCORE_KEYS, 0)
         spaces = dict(env.observation_space.spaces)
@@ -199,10 +204,13 @@ class HandSummaryWrapper(gym.Wrapper):
             n = N_HONEST
         spaces["hand_summary"] = gym.spaces.Box(low=0.0, high=3.0, shape=(n,), dtype=np.float32)
         if scored_menu:
-            spaces["menu"] = gym.spaces.Box(low=0.0, high=3.0, shape=(MENU_SIZE,), dtype=np.float32)
+            spaces["menu"] = gym.spaces.Box(low=0.0, high=3.0, shape=(self.menu_size,), dtype=np.float32)
             if honest:
-                spaces["menu_high"] = gym.spaces.Box(low=0.0, high=3.0, shape=(MENU_SIZE,), dtype=np.float32)
-                spaces["menu_hidden"] = gym.spaces.Box(low=0.0, high=1.0, shape=(MENU_SIZE,), dtype=np.float32)
+                spaces["menu_high"] = gym.spaces.Box(low=0.0, high=3.0, shape=(self.menu_size,), dtype=np.float32)
+                spaces["menu_hidden"] = gym.spaces.Box(low=0.0, high=1.0, shape=(self.menu_size,), dtype=np.float32)
+            if discard_menu:
+                spaces["menu_discard"] = gym.spaces.Box(low=0.0, high=1.0, shape=(self.menu_size,), dtype=np.float32)
+                spaces["menu_discard_ratio"] = gym.spaces.Box(low=0.0, high=3.0, shape=(self.menu_size,), dtype=np.float32)
         self.observation_space = gym.spaces.Dict(spaces)
 
     # pass-throughs the scripts rely on (gymnasium 1.x wrappers do not forward attributes)
@@ -231,7 +239,7 @@ class HandSummaryWrapper(gym.Wrapper):
         self._scored = {combo: score for combo, score, _ in scored[1]} if scored else {}
         obs["hand_summary"] = compute_features(raw, phase, scored)
         if self.scored_menu:
-            obs["menu"] = compute_menu(self.action_table, scored)
+            obs["menu"] = compute_menu(self.action_table, scored, self.menu_size)
         return obs
 
     @property
@@ -311,5 +319,8 @@ class HandSummaryWrapper(gym.Wrapper):
         self._scored = {combo: (low, high) for combo, low, high, _ in bounds[1]} if bounds else {}
         obs["hand_summary"] = compute_honest_features(raw, phase, bounds)
         if self.scored_menu:
-            obs["menu"], obs["menu_high"], obs["menu_hidden"] = compute_honest_menus(self.action_table, bounds, raw.get("hand") or [])
+            obs["menu"], obs["menu_high"], obs["menu_hidden"] = compute_honest_menus(self.action_table, bounds, raw.get("hand") or [], self.menu_size)
+            if self.discard_menu:
+                from discard_menu import compute_discard_menu
+                obs["menu_discard"], obs["menu_discard_ratio"] = compute_discard_menu(raw, phase, bounds, self.action_table, self.menu_size, self.discard_draws)
         return obs

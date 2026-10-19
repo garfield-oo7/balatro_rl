@@ -77,7 +77,7 @@ def evaluate_row(row, n_seeds: int, seed_offset: int) -> tuple[str, str, dict]:
         def policy(obs, mask):
             return int(model.predict(obs, action_masks=mask, deterministic=mode != "sampled")[0])
     res = run_panel(policy, n_seeds, seed_offset, agent, mask_idle, full, flags.get("hand_features", False), flags.get("scored_menu", False),
-                    flags.get("honest_menu", False))
+                    flags.get("honest_menu", False), flags.get("discard_menu", False), flags.get("actions", 500))
     return agent, mode, res
 
 

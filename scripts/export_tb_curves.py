@@ -43,6 +43,8 @@ OPTIONAL = {
     "menu/w_low": "menu_w_low",
     "menu/w_high": "menu_w_high",
     "menu/w_hidden": "menu_w_hidden",
+    "menu/w_discard_p": "menu_w_discard_p",     # run10's discard menu
+    "menu/w_discard_ratio": "menu_w_discard_ratio",
     **{f"actions/{k}": f"share_{k}" for k in ("PlayHand", "Discard", "SelectBlind", "SkipBlind", "CashOut", "Reroll", "NextRound", "SkipPack",
                                               "BuyCard", "SellJoker", "SellConsumable", "UseConsumable", "RedeemVoucher", "OpenBooster", "PickPackCard")},
 }

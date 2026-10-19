@@ -29,6 +29,8 @@ MENU_KEY = "menu"
 W_INIT = 1.0
 HONEST_KEYS = ("menu", "menu_high", "menu_hidden")
 HONEST_W_INIT = (0.5, 0.5, 0.0)
+DISCARD_KEYS = ("menu_discard", "menu_discard_ratio")    # run10: the discard menu's two channels, weights start at 0
+WEIGHT_NAMES = ("low", "high", "hidden", "discard_p", "discard_ratio")
 
 
 class ScoredMenuPolicy(MaskableMultiInputActorCriticPolicy):
@@ -38,10 +40,12 @@ class ScoredMenuPolicy(MaskableMultiInputActorCriticPolicy):
         policy_kwargs in the saved model, so a loaded model keeps it."""
         super().__init__(*args, **kwargs)
         self.honest = "menu_high" in self.observation_space.spaces
+        self.discard = all(k in self.observation_space.spaces for k in DISCARD_KEYS)
+        self.menu_keys = HONEST_KEYS + (DISCARD_KEYS if self.discard else ())
         self.menu_w_init = menu_w_init
         if self.honest:
             init = HONEST_W_INIT if menu_w_init is None else (menu_w_init / 2, menu_w_init / 2, 0.0)
-            self.menu_weights = th.nn.Parameter(th.tensor(init))
+            self.menu_weights = th.nn.Parameter(th.tensor(init + (0.0, 0.0) if self.discard else init))
         else:
             self.menu_weight = th.nn.Parameter(th.tensor(W_INIT if menu_w_init is None else float(menu_w_init)))
         self._menu: th.Tensor | None = None
@@ -65,7 +69,7 @@ class ScoredMenuPolicy(MaskableMultiInputActorCriticPolicy):
 
     def _bias_inputs(self, obs) -> th.Tensor:
         if self.honest:
-            return th.stack([obs[k] for k in HONEST_KEYS], dim=-1)      # (batch, 500, 3)
+            return th.stack([obs[k] for k in self.menu_keys], dim=-1)   # (batch, actions, 3 or 5)
         return obs[MENU_KEY]
 
     def _get_action_dist_from_latent(self, latent_pi: th.Tensor) -> MaskableDistribution:

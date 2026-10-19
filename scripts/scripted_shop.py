@@ -737,7 +737,7 @@ def run_job(job: tuple, ckpt: str | None = None) -> dict:
                     if d.get("thresholds") == th:          # a checkpoint from other thresholds is never reused
                         done[d["row"]["seed"]] = d
     model = MaskablePPO.load(str(ROOT / model_path), device="cpu")
-    env = make_env(honest_menu=True)
+    env = make_env(honest_menu=True, **recipe_flags(agent))
     ctrl = ShopController(arm, Thresholds(**th))
     rows, events = [], []
     t0 = time.perf_counter()
@@ -791,7 +791,12 @@ def summarize(res: dict) -> dict:
 
 
 CHECKPOINTS = {"2M": 2_000_000, "3.35M": 3_350_000}       # tag -> step of runs/<run>_sK/ckpt/ppo_<step>_steps.zip
-TRAINING_SEEDS = {"run09": (1, 2, 3, 4, 5), "run09m": (1, 2, 3, 4, 5)}   # recipes with more than three seeds (audit item 12)
+TRAINING_SEEDS = {"run09": (1, 2, 3, 4, 5), "run09m": (1, 2, 3, 4, 5), "run10": (1, 2, 3, 4, 5)}   # recipes with more than three seeds (audit item 12)
+RECIPE_FLAGS = {"run10": dict(discard_menu=True, actions=640)}   # evaluate.make_env flags a recipe's models need beyond honest_menu=True
+
+
+def recipe_flags(agent: str) -> dict:
+    return dict(RECIPE_FLAGS.get(agent.split("@")[0].rsplit("_s", 1)[0], {}))
 
 
 def training_seeds(run: str) -> tuple[int, ...]:
