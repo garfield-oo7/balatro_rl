@@ -42,6 +42,8 @@ Ante 3. Arm C uses a reserve of 0.
 Usage:
     .balatro/bin/python scripts/scripted_shop.py --pilot --workers 9                    # 30 non-panel seeds, arms B C D
     .balatro/bin/python scripts/scripted_shop.py --arms A B C D --workers 12 --record   # panel, writes data/
+    .balatro/bin/python scripts/scripted_shop.py --run run08 run08@2M run08@3.35M --arms A C --versus run07 \
+        --entry "entry 27" --record --out runs/run08_shopC_panel                         # run08 pre-registration
 """
 from __future__ import annotations
 
@@ -657,6 +659,9 @@ class ShopController:
 
 # --------------------------------------------------------------------------- driver
 
+SCORE_CHECK = ("checks", "matches", "mismatch_random", "mismatch_view", "mismatch_unexplained")
+
+
 def play_seed(env, model, ctrl: ShopController, seed: int, events: list | None = None) -> dict:
     """One panel game: the controller acts in the shop phases (C, D) or restricts the model's mask
     (B); the model acts everywhere else. Returns the run's row."""
@@ -690,7 +695,10 @@ def play_seed(env, model, ctrl: ShopController, seed: int, events: list | None =
             "won": int(bool(info.get("run/won", False))), "steps": steps, "dead_end": int("run/dead_end" in info),
             "masked_taken": masked_taken, "jokers_at_end": " ".join(jokers), "n_jokers_at_end": len(jokers),
             "shop_visits": len(ctrl.visits), "dollars_at_shops": " ".join(str(v.dollars_in) for v in ctrl.visits),
-            "interest": " ".join(map(str, ctrl.interest)), "visits": [asdict(v) for v in ctrl.visits]}
+            "interest": " ".join(map(str, ctrl.interest)),
+            # HandSummaryWrapper's honest score check over the game (evaluate.run_panel's counts, entry 22)
+            **{f"score_{k}": int(info.get(f"score/{k}", 0)) for k in SCORE_CHECK},
+            "visits": [asdict(v) for v in ctrl.visits]}
 
 
 def _event(raw, phase, fa, seed, rule) -> dict:
@@ -746,7 +754,7 @@ def run_job(job: tuple, ckpt: str | None = None) -> dict:
         if path is not None:
             with open(path, "a") as f:
                 f.write(json.dumps({"thresholds": th, "row": rows[-1], "events": ev, "seconds": time.perf_counter() - t1}) + "\n")
-    return {"agent": agent, "arm": arm, "rows": rows, "events": events, "seconds": seconds + time.perf_counter() - t0}
+    return {"agent": agent, "arm": arm, "model": model_path, "rows": rows, "events": events, "seconds": seconds + time.perf_counter() - t0}
 
 
 def _run_job_ckpt(args: tuple) -> dict:
@@ -778,10 +786,26 @@ def summarize(res: dict) -> dict:
         "ante_hist": dict(sorted(ante.items())), "ante5_plus": float(np.mean([r["ante"] >= 5 for r in rows])),
         "end_ante4": float(np.mean([r["ante"] == 4 for r in rows])), "masked_taken": sum(r["masked_taken"] for r in rows),
         "dead_ends": sum(r["dead_end"] for r in rows),
+        **{f"score_{k}": sum(r.get(f"score_{k}", 0) for r in rows) for k in SCORE_CHECK},
     }
 
 
-MODELS = [(f"run07_s{k}", f"runs/run07_s{k}/final.zip") for k in (1, 2, 3)]
+CHECKPOINTS = {"2M": 2_000_000, "3.35M": 3_350_000}       # tag -> step of runs/<run>_sK/ckpt/ppo_<step>_steps.zip
+
+
+def model_set(name: str) -> list[tuple[str, str]]:
+    """(agent, model path) for a recipe's three training seeds: "run07" or "run08" (final.zip), or a
+    checkpoint "run08@2M" / "run08@3.35M" (agents run08_sK@2M). Panel rows and recorded shop rows are
+    keyed by these agent names."""
+    run, _, tag = name.partition("@")
+    if not tag:
+        return [(f"{run}_s{k}", f"runs/{run}_s{k}/final.zip") for k in (1, 2, 3)]
+    if tag not in CHECKPOINTS:
+        raise ValueError(f"unknown checkpoint tag {tag!r}; known: {sorted(CHECKPOINTS)}")
+    return [(f"{run}_s{k}@{tag}", f"runs/{run}_s{k}/ckpt/ppo_{CHECKPOINTS[tag]}_steps.zip") for k in (1, 2, 3)]
+
+
+MODELS = model_set("run07")
 
 
 def paired(a: list[int], b: list[int]) -> tuple[float, float]:
@@ -794,7 +818,7 @@ def report(results: list[dict]) -> list[str]:
     from shop_analysis import joker_type
     by = {(r["agent"], r["arm"]): r for r in results}
     lines, rule = [], []
-    for agent, _ in MODELS:
+    for agent in dict.fromkeys(r["agent"] for r in results):
         a = by.get((agent, "A"))
         if a is None:
             continue
@@ -832,6 +856,45 @@ def _verdict(diffs: list[tuple[float, float]], up: str, down: str) -> str:
     if len(diffs) == 3 and all(m + ci < 0 for m, ci in diffs):
         return down
     return "no measured difference"
+
+
+def seed_of(agent: str) -> int:
+    """Training seed K of an agent name like run08_s2 or run08_s2@3.35M."""
+    return int(agent.split("@")[0].rsplit("_s", 1)[1])
+
+
+def vs_recorded(results: list[dict], recorded: dict[str, list[int]], arm: str, base: str) -> list[str]:
+    """run08 pre-registration primary: per panel seed, <agent>+shop<arm> minus the recorded
+    <base>_sK+shop<arm> with the same training seed K, mean with a 95% CI; then the three-way
+    verdict per group of agents (final, each checkpoint). `recorded` maps recorded agent names
+    to blinds in panel-seed order."""
+    groups: dict[str, list[tuple[float, float]]] = defaultdict(list)
+    lines = []
+    for r in results:
+        if r["arm"] != arm:
+            continue
+        other = recorded.get(f"{base}_s{seed_of(r['agent'])}+shop{arm}")
+        got = [x["blinds"] for x in r["rows"]]
+        if not other or len(other) != len(got):
+            lines.append(f"{r['agent']}+shop{arm}: no recorded {base} row of the same length to pair with")
+            continue
+        m, ci = paired(other, got)
+        tag = r["agent"].partition("@")[2] or "final"
+        groups[tag].append((m, ci))
+        lines.append(f"{r['agent']}+shop{arm} - {base}_s{seed_of(r['agent'])}+shop{arm}: {m:+.2f} +/- {ci:.2f} blinds per panel seed "
+                     f"({np.mean(got):.2f} vs {np.mean(other):.2f})")
+    for tag, diffs in groups.items():
+        lines.append(f"  -> {tag}: {_verdict(diffs, 'IMPROVES', 'WORSE')}")
+    return lines
+
+
+def recorded_rows(mode: str = "greedy") -> dict[str, list[int]]:
+    """Blinds per panel seed for every recorded agent in data/jackdaw_ca0c061/per_seed.csv."""
+    rec: dict[str, list[int]] = defaultdict(list)
+    for row in csv.DictReader(open(ROOT / "data" / "jackdaw_ca0c061" / "per_seed.csv")):
+        if row["mode"] == mode:
+            rec[row["agent"]].append(int(row["blinds"]))
+    return dict(rec)
 
 
 def report_stage2(results: list[dict]) -> list[str]:
@@ -872,9 +935,10 @@ def report_stage2(results: list[dict]) -> list[str]:
     return lines
 
 
-def record(results: list[dict], th: dict, offset: int) -> None:
-    """Arms B, C, D as rows run07_sK+shopX in data/jackdaw_<commit>/ (per_seed, eval_summary,
-    eval_histogram, merged as reevaluate.py merges), plus shop_log-format events/runs per arm."""
+def record(results: list[dict], th: dict, offset: int, entry: str = "entry 24") -> None:
+    """Scripted arms as rows <agent>+shopX (e.g. run07_s1+shopC, run08_s1@2M+shopC) in
+    data/jackdaw_<commit>/ (per_seed, eval_summary, eval_histogram, merged as reevaluate.py merges),
+    plus shop_log-format events/runs per arm."""
     from reevaluate import jackdaw_commit
     out = ROOT / "data" / f"jackdaw_{jackdaw_commit()}"
     summary, hist, per_seed = [], [], []
@@ -890,7 +954,7 @@ def record(results: list[dict], th: dict, offset: int) -> None:
                         "ante_ci95": round(1.96 * float(np.std(ante, ddof=1)) / math.sqrt(len(ante)), 2), "max_blinds": max(b),
                         "max_ante": max(ante), "win_rate": round(float(np.mean([x["won"] for x in r["rows"]])), 4),
                         "mean_steps": round(s["mean_steps"]),
-                        "note": f"scripted shop arm {r['arm']} (entry 24) with runs/{r['agent']}/final.zip hand play, honest menu; thresholds {th}"})
+                        "note": f"scripted shop arm {r['arm']} ({entry}) with {r.get('model', 'runs/' + r['agent'] + '/final.zip')} hand play, honest menu; thresholds {th}"})
         hist += [{"agent": f"{agent} greedy", "blinds_beaten": k, "seeds": c} for k, c in sorted(Counter(b).items())]
         per_seed += [{"agent": agent, "mode": "greedy", "seed": x["seed"], "blinds": x["blinds"]} for x in r["rows"]]
         d = out / "shop_baseline" / agent
@@ -920,7 +984,11 @@ def main() -> None:
     p.add_argument("--pilot", action="store_true", help=f"{PILOT['seeds']} non-panel seeds from {PILOT['offset']}")
     p.add_argument("--seeds", type=int, default=None)
     p.add_argument("--workers", type=int, default=12)
-    p.add_argument("--models", nargs="*", default=None, help="subset of run07_s1 run07_s2 run07_s3")
+    p.add_argument("--run", nargs="+", default=["run07"], help="model sets (model_set): run07, run08, run08@2M, run08@3.35M")
+    p.add_argument("--models", nargs="*", default=None, help="subset of the sets' agents, e.g. run07_s1 run08_s2@2M")
+    p.add_argument("--versus", default=None, help="also report each arm's rows minus this recorded recipe's rows with the same "
+                   "training seed (run08 pre-registration: --run run08 --versus run07)")
+    p.add_argument("--entry", default="entry 24", help="notebook entry named in recorded rows' notes")
     p.add_argument("--thresholds", default=None, help="JSON of Thresholds fields (default: the frozen THRESHOLDS)")
     p.add_argument("--out", default=None, help="directory for runs/events/summary JSON")
     p.add_argument("--record", action="store_true", help="panel only: write arms B-D to data/ and check arm A against per_seed.csv")
@@ -932,7 +1000,7 @@ def main() -> None:
         raise SystemExit("these scripted arms were frozen with different thresholds; run them separately")
     base = frozen.pop() if frozen else THRESHOLDS
     th = asdict(base) if args.thresholds is None else {**asdict(base), **json.loads(args.thresholds)}
-    models = [m for m in MODELS if args.models is None or m[0] in args.models]
+    models = [m for run in args.run for m in model_set(run) if args.models is None or m[0] in args.models]
     jobs = [(agent, path, arm, n, cfg["offset"], th) for agent, path in models for arm in args.arms]
     with ProcessPoolExecutor(args.workers) as pool:
         ckpt = str(Path(args.out) / "ckpt") if args.out else None      # --out also makes the run resumable
@@ -950,19 +1018,25 @@ def main() -> None:
         print(json.dumps({k: (round(v, 4) if isinstance(v, float) else v) for k, v in s.items()}))
     if args.pilot:
         return
-    for res in results:                                 # arm A is a harness check: it must equal the recorded run07 rows
+    for res in results:                                 # arm A is a harness check: it must equal the model's recorded plain rows
         if res["arm"] == "A":
             rec = [int(r["blinds"]) for r in csv.DictReader(open(ROOT / "data" / "jackdaw_ca0c061" / "per_seed.csv"))
                    if r["agent"] == res["agent"] and r["mode"] == "greedy"][:n]
+            if not rec:
+                raise SystemExit(f"arm A: no recorded plain rows for {res['agent']} (run reevaluate.py --agents {res['agent']} first); nothing recorded")
             got = [x["blinds"] for x in res["rows"]]
             print(f"arm A check {res['agent']}: {'identical' if got == rec else 'DIFFERS'} ({sum(g != e for g, e in zip(got, rec))} seeds differ)")
             if got != rec:
-                raise SystemExit("arm A does not reproduce run07: the controller changes something outside the shop; nothing recorded")
+                raise SystemExit(f"arm A does not reproduce {res['agent']}'s recorded rows: the controller changes something outside the shop; nothing recorded")
     print("\n".join(report(results)))
     if any(ARMS[r["arm"]].get("stage", 1) == 2 for r in results):
         print("\n".join(report_stage2(results)))
+    if args.versus:
+        rec = recorded_rows()
+        for arm in dict.fromkeys(r["arm"] for r in results if r["arm"] != "A"):
+            print("\n".join(vs_recorded(results, rec, arm, args.versus)))
     if args.record:
-        record(results, th, cfg["offset"])
+        record(results, th, cfg["offset"], args.entry)
 
 
 if __name__ == "__main__":

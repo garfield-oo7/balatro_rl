@@ -27,6 +27,18 @@ METRICS = {
     "train/clip_fraction": "clip_fraction",
     "time/fps": "fps",
 }
+# exported when the run logged them (run08 on: shop in the loop, loophole and stall readouts)
+OPTIONAL = {
+    "train/value_loss": "value_loss",
+    "balatro/dead_ends": "dead_ends",
+    "balatro/win_rate": "win_rate",
+    "shop/visits": "shop_visits",
+    "shop/fallbacks": "shop_fallbacks",
+    "run/skips": "skips",
+    "run/blind_choices": "blind_choices",
+    "run/sells": "sells",
+    "time/steps_per_second_window": "steps_per_second_window",
+}
 
 
 def export(run: str) -> list[dict]:
@@ -36,7 +48,8 @@ def export(run: str) -> list[dict]:
     ea = EventAccumulator(str(tb_dirs[-1]), size_guidance={"scalars": 0})
     ea.Reload()
     rows = []
-    for tag, name in METRICS.items():
+    have = set(ea.Tags()["scalars"])
+    for tag, name in {**METRICS, **{t: n for t, n in OPTIONAL.items() if t in have}}.items():
         by_step = {}  # after a resume the overlap is logged twice; the later event file wins
         for ev in sorted(ea.Scalars(tag), key=lambda e: e.wall_time):
             by_step[ev.step] = round(float(ev.value), 4)

@@ -47,6 +47,10 @@ ROWS: list[tuple[str, str | None, str, dict]] = [
     # trained on ca0c061 (entry 22)
     *[(f"run07_s{k}", f"runs/run07_s{k}/final.zip", "greedy", {"honest_menu": True}) for k in (1, 2, 3)],
     *[(f"run07_s{k}@2M", f"runs/run07_s{k}/ckpt/ppo_2000000_steps.zip", "greedy", {"honest_menu": True}) for k in (1, 2, 3)],
+    # run07's recipe trained with scripted shop C in the loop, ca0c061 (entry 27); played here with its own,
+    # never-trained shop: the plain rows arm A must reproduce, and pre-registered readout 5
+    *[(f"run08_s{k}{tag}", f"runs/run08_s{k}/{path}", "greedy", {"honest_menu": True}) for tag, path in
+      (("", "final.zip"), ("@2M", "ckpt/ppo_2000000_steps.zip"), ("@3.35M", "ckpt/ppo_3350000_steps.zip")) for k in (1, 2, 3)],
 ]
 
 

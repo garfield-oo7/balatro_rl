@@ -20,12 +20,15 @@ reach with a strong board (P >= 0.5).
 Usage:
     .balatro/bin/python scripts/failure_analysis.py --seeds 10 --models run07_s1      # smoke
     .balatro/bin/python scripts/failure_analysis.py --workers 12                       # 3 x 300 panel games
-Writes data/jackdaw_ca0c061/failure_analysis/<agent>+shopC.csv and prints the summary.
+    .balatro/bin/python scripts/failure_analysis.py --run run08 --workers 12           # run08 (entry 27)
+Writes data/jackdaw_ca0c061/failure_analysis/<agent>+shopC.csv and prints the summary (summary.txt for
+run07, summary_<run>.txt otherwise), with the run08 pre-registration's per-band readouts (`bands`).
 """
 from __future__ import annotations
 
 import argparse
 import csv
+import math
 import sys
 from collections import Counter
 from concurrent.futures import ProcessPoolExecutor
@@ -200,7 +203,7 @@ def run_chunk(job: tuple) -> list[dict]:
     return [analyse_seed(agent, model, s, ctrl, recorded) for s in seeds]
 
 
-def summary(rows: list[dict]) -> list[str]:
+def summary(rows: list[dict], sampled: str = "run07") -> list[str]:
     lines = []
     for agent in sorted({r["agent"] for r in rows}) + ["all"]:
         rs = [r for r in rows if agent in ("all", r["agent"])]
@@ -214,7 +217,7 @@ def summary(rows: list[dict]) -> list[str]:
         m = lambda k: np.mean([float(r[k]) for r in deaths])  # noqa: E731
         lines.append(f"  actual replay cleared (should be 0): {sum(r['actual_cleared'] for r in deaths)}; at a boss {m('boss'):.0%}; "
                      f"share of target scored {m('frac_target'):.2f}; >= 0.75 of target {np.mean([r['frac_target'] >= 0.75 for r in deaths]):.0%}")
-        lines.append(f"  counterfactuals clear: greedy {m('cf_greedy'):.0%}, lookahead {m('cf_lookahead'):.0%}, run07 sampled any {np.mean([r['cf_sampled'] > 0 for r in deaths]):.0%}, "
+        lines.append(f"  counterfactuals clear: greedy {m('cf_greedy'):.0%}, lookahead {m('cf_lookahead'):.0%}, {sampled} sampled any {np.mean([r['cf_sampled'] > 0 for r in deaths]):.0%}, "
                      f">= 2/8 {np.mean([r['cf_sampled'] >= 2 for r in deaths]):.0%}, mean {m('cf_sampled'):.2f}/8")
         lines.append(f"  board: ceiling ratio median {np.median([r['ceiling_ratio'] for r in deaths]):.2f}, P(clear random) mean {m('p_clear_random'):.2f}; "
                      f"jokers {m('n_jokers'):.2f}, empty slots {m('empty_slots'):.2f}, xMult {m('xmult'):.2f}, dollars {m('dollars'):.1f}")
@@ -258,10 +261,56 @@ def sensitivity(rows: list[dict]) -> list[str]:
     return out
 
 
+BANDS = (("A1-3", 1, 3), ("A4", 4, 4), ("A5", 5, 5), ("A6+", 6, 99))
+NAMED_BOSSES = ("The Serpent", "The Plant")
+
+
+def bands(rows: list[dict]) -> list[str]:
+    """run08 pre-registration readouts 2-4: per death-ante band, the in-reach share by the
+    deterministic players alone (greedy or lookahead; the comparable figure, with a 95% binomial
+    CI), the full label (reported, not compared: its sampled player is the analysed model), the
+    weak-board share and the best-combo rate in the fatal blind; then the death rate per encounter
+    at The Serpent and The Plant. run07 + C baseline: 80 / 61 / 50 / 52% deterministic, best combo
+    43 / 35 / 38 / 37% (pooled 38%), Serpent 76%, Plant 54%."""
+    f = lambda r, k: float(r[k])  # noqa: E731
+    d = [r for r in rows if r.get("label")]
+    out = ["pre-registered bands (deaths | deterministic in reach +/- 95% CI | full label in reach | weak board | best combo in the fatal blind):"]
+    for name, lo, hi in BANDS + (("all", 1, 99),):
+        rs = [r for r in d if lo <= int(f(r, "death_ante")) <= hi]
+        if not rs:
+            out.append(f"  {name}: no deaths")
+            continue
+        det = float(np.mean([bool(f(r, "cf_greedy") or f(r, "cf_lookahead")) for r in rs]))
+        ci = 1.96 * math.sqrt(det * (1 - det) / len(rs))
+        hands = sum(f(r, "hands_played") for r in rs)
+        out.append(f"  {name}: {len(rs)} | {det:.0%} +/- {ci:.0%} | {np.mean([r['label'] == 'in_reach' for r in rs]):.0%} | "
+                   f"{np.mean([r['label'] == 'out_weak_board' for r in rs]):.0%} | {sum(f(r, 'best_played') for r in rs) / max(1, hands):.0%} of {int(hands)} hands")
+    seen = Counter(b for r in rows for b in str(r["blinds_seen"]).split("|") if b)
+    died = Counter(r["blind_name"] for r in d)
+    out.append("  death rate per encounter: " + ", ".join(f"{b} {died[b] / seen[b]:.0%} ({died[b]}/{seen[b]})" if seen[b] else f"{b} not met"
+                                                         for b in NAMED_BOSSES))
+    return out
+
+
+def read_rows(paths) -> list[dict]:
+    """Rows of failure-analysis CSVs with numbers parsed (as written by main)."""
+    rows = [r for f in paths for r in csv.DictReader(open(f))]
+    for r in rows:
+        for k in ("replay_matches", "won", "boss", "death_ante", "actual_cleared", "frac_target", "cf_greedy", "cf_lookahead", "cf_sampled",
+                  "ceiling_ratio", "p_clear_random", "n_jokers", "empty_slots", "xmult", "dollars", "hands_played", "best_played",
+                  "clear_missed", "discards_used", "discards_left"):
+            if r.get(k) not in (None, ""):
+                r[k] = float(r[k]) if "." in r[k] else int(r[k])
+        if not r.get("label"):
+            r.pop("label", None)
+    return rows
+
+
 def main() -> None:
     p = argparse.ArgumentParser()
     p.add_argument("--seeds", type=int, default=300)
     p.add_argument("--seed-offset", type=int, default=100_000)
+    p.add_argument("--run", default="run07", help="model set (scripted_shop.model_set): run07, run08, run08@2M, ...")
     p.add_argument("--models", nargs="*", default=None)
     p.add_argument("--workers", type=int, default=1)
     p.add_argument("--chunk", type=int, default=25)
@@ -269,21 +318,15 @@ def main() -> None:
     p.add_argument("--summarize", action="store_true", help="only re-read the CSVs in --out and print the summary")
     args = p.parse_args()
     out = Path(args.out)
+    sampled = args.run.split("@")[0]
+    sfile = out / ("summary.txt" if args.run == "run07" else f"summary_{args.run}.txt")
+    models = [m for m in ss.model_set(args.run) if args.models is None or m[0] in args.models]
     if args.summarize:
-        rows = [r for f in sorted(out.glob("*+shopC.csv")) for r in csv.DictReader(open(f))]
-        for r in rows:
-            for k in ("replay_matches", "won", "boss", "death_ante", "actual_cleared", "frac_target", "cf_greedy", "cf_lookahead", "cf_sampled",
-                      "ceiling_ratio", "p_clear_random", "n_jokers", "empty_slots", "xmult", "dollars", "hands_played", "best_played",
-                      "clear_missed", "discards_used", "discards_left"):
-                if r.get(k) not in (None, ""):
-                    r[k] = float(r[k]) if "." in r[k] else int(r[k])
-            if not r.get("label"):
-                r.pop("label", None)
-        text = "\n".join(summary(rows) + sensitivity(rows))
+        rows = read_rows(out / f"{a}+shopC.csv" for a, _ in models if (out / f"{a}+shopC.csv").exists())
+        text = "\n".join(summary(rows, sampled) + sensitivity(rows) + bands(rows))
         print(text)
-        (out / "summary.txt").write_text(text + "\n")
+        sfile.write_text(text + "\n")
         return
-    models = [m for m in ss.MODELS if args.models is None or m[0] in args.models]
     seeds = list(range(args.seed_offset, args.seed_offset + args.seeds))
     jobs = [(a, path, seeds[i:i + args.chunk]) for a, path in models for i in range(0, len(seeds), args.chunk)]
     rows: list[dict] = []
@@ -301,9 +344,9 @@ def main() -> None:
             w = csv.DictWriter(f, fieldnames=fields, restval="")
             w.writeheader()
             w.writerows(sorted((r for r in rows if r["agent"] == agent), key=lambda r: r["seed"]))
-    text = "\n".join(summary(rows) + sensitivity(rows))
+    text = "\n".join(summary(rows, sampled) + sensitivity(rows) + bands(rows))
     print(text)
-    (out / "summary.txt").write_text(text + "\n")
+    sfile.write_text(text + "\n")
 
 
 if __name__ == "__main__":
