@@ -4,8 +4,9 @@ ScriptedShopWrapper sits outside HandSummaryWrapper. After each agent action, wh
 a shop phase ("shop", "pack_opening"), shop C (scripted_shop.ShopController("C"), frozen
 thresholds, 32 sampled hands) acts, with the same observe -> act -> record_action -> step loop as
 scripted_shop.play_seed, the evaluation path. The agent keeps the phases it keeps at evaluation:
-blind selection, hand play, cash-out. Rewards of the scripted steps are added to the agent's
-transition (they are step costs only: blinds and antes are counted on agent steps).
+blind selection, hand play, cash-out. Scripted steps carry no step cost and do not count towards the
+agent's step cap (RunWrapper note 8; audit items 3 and 10); any blind/ante/terminal component of
+their reward is added to the agent's transition.
 
 With pool=N each env worker values sampled hands in N helper processes (hand_pool.py, bit-identical
 values); the pool starts at the first shop visit. Episode-end info adds shop/visits,
@@ -22,6 +23,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import scripted_shop as ss  # noqa: E402
+from balatro_wrappers import run_wrapper_of  # noqa: E402
 
 SELECT_BLIND, SKIP_BLIND, SELL_TYPES = 2, 3, (9, 10)   # jackdaw ActionType SelectBlind, SkipBlind; SellJoker, SellConsumable
 
@@ -32,6 +34,7 @@ class ScriptedShopWrapper(gym.Wrapper):
         assert ss.ARMS[arm]["scripted"] and ss.ARMS[arm].get("stage", 1) == 1, "training shop: a stage 1 scripted arm"
         self.ctrl = ss.ShopController(arm)
         self.index, self.pool_size, self.episodes = index, pool, 0
+        self._run = run_wrapper_of(env)                 # wrapper note 8: scripted steps cost nothing and are not agent steps
         self._counts: dict[str, int] = {}
 
     # pass-throughs (gymnasium 1.x wrappers do not forward attributes)
@@ -105,8 +108,12 @@ class ScriptedShopWrapper(gym.Wrapper):
             else:
                 a, rule = decision
                 self.ctrl.record_action(raw, phase, table[a], rule)
-            obs, r, term, trunc, info = self.env.step(int(a))
-            reward += float(r)
+            self._run.scripted = True
+            try:
+                obs, r, term, trunc, info = self.env.step(int(a))
+            finally:
+                self._run.scripted = False
+            reward += float(r)                           # blind/ante/terminal components only (note 8)
             self._counts["scripted_steps"] += 1
         if term or trunc:
             info = dict(info)

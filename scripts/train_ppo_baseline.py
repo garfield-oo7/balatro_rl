@@ -32,10 +32,13 @@ def make_env(index: int, reward_shaping: bool, max_steps: int, wrapped: bool, fu
              scored_menu: bool = False, honest_menu: bool = False, shop: str = "none", shop_pool: int = 0):
     # Each worker needs its own seed_prefix, otherwise all workers play identical runs.
     def _init():
-        base = make_base_env(max_steps=max_steps, seed_prefix=f"TRAIN{index}", reward_shaping=reward_shaping, full_combos=full_combos)
+        # with a scripted shop in the loop the cap counts the agent's own decisions (wrapper note 8);
+        # the base env's cap then only guards against a runaway controller
+        base = make_base_env(max_steps=max_steps * 4 if shop != "none" else max_steps, seed_prefix=f"TRAIN{index}",
+                             reward_shaping=reward_shaping, full_combos=full_combos)
         if not wrapped:
             return base
-        env = RunWrapper(base)
+        env = RunWrapper(base, max_agent_steps=max_steps if shop != "none" else None)
         if hand_features or scored_menu or honest_menu:
             from hand_features import HandSummaryWrapper
             env = HandSummaryWrapper(env, scored_menu=scored_menu or honest_menu, honest=honest_menu)
@@ -48,6 +51,9 @@ def make_env(index: int, reward_shaping: bool, max_steps: int, wrapped: bool, fu
 
 
 SHOP_KEYS = ("shop/visits", "shop/scripted_steps", "shop/fallbacks", "run/skips", "run/blind_choices", "run/sells", "run/agent_steps")
+# per-phase action shares logged every rollout (audit item 14): share of the agent's steps by jackdaw action type
+ACTION_SHARE_TYPES = ("PlayHand", "Discard", "SelectBlind", "SkipBlind", "CashOut", "Reroll", "NextRound", "SkipPack", "BuyCard",
+                      "SellJoker", "SellConsumable", "UseConsumable", "RedeemVoucher", "OpenBooster", "PickPackCard")
 
 
 FORKSERVER_PRELOAD = ["__main__", "stable_baselines3.common.vec_env.subproc_vec_env"]
@@ -108,9 +114,10 @@ def stats_callback(window: int = 200, dead_end_log: Path | None = None):
             self.wins: deque[int] = deque(maxlen=window)
             self.episodes = 0
             self.dead_ends = 0
-            self.truncations = 0                       # episodes cut by the step cap (max_steps); the wrapper scores them as losses
+            self.truncations = 0                       # episodes cut by the step cap; r_truncation (0) instead of r_loss since wrapper note 8
             self.dead_end_log = dead_end_log
             self.shop: dict[str, deque] = {k: deque(maxlen=window) for k in SHOP_KEYS}
+            self.action_shares: dict[str, deque] = {k: deque(maxlen=window) for k in ACTION_SHARE_TYPES}
             self._t0 = time.perf_counter()
             self._last = (self._t0, 0)                 # (time, num_timesteps) at the previous rollout end
 
@@ -131,6 +138,11 @@ def stats_callback(window: int = 200, dead_end_log: Path | None = None):
                     for k in SHOP_KEYS:
                         if k in info:
                             self.shop[k].append(int(info[k]))
+                    counts = info.get("run/action_counts")
+                    if counts:
+                        n = max(sum(counts.values()), 1)
+                        for k in ACTION_SHARE_TYPES:
+                            self.action_shares[k].append(counts.get(k, 0) / n)
                 elif "balatro/ante_reached" in info:     # jackdaw's own (rounds *reached*)
                     self.antes.append(int(info["balatro/ante_reached"]))
                     self.rounds.append(int(info["balatro/rounds_beaten"]))
@@ -157,6 +169,9 @@ def stats_callback(window: int = 200, dead_end_log: Path | None = None):
             for k, d in self.shop.items():                 # run08: what the scripted shop and the agent did per episode
                 if d:
                     self.logger.record(k, float(np.mean(d)))
+            for k, d in self.action_shares.items():        # audit item 14: per-phase action shares
+                if d:
+                    self.logger.record(f"actions/{k}", float(np.mean(d)))
             policy = self.model.policy                     # the scored-menu head's learned bias weights (entries 20, 21)
             if hasattr(policy, "menu_weights"):
                 for name, w in zip(("low", "high", "hidden"), policy.menu_weights.detach().tolist()):

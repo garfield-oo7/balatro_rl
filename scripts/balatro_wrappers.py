@@ -29,18 +29,27 @@ RunWrapper fixes three things found in run01 (see site/lab_notebook.html, entry 
    card into every play and discard; the engine raises on a combo without it, but jackdaw's
    action table and mask do not know about it (upstream bug, notes/upstream). action_masks()
    masks every play/discard combo that leaves the forced card out.
+8. Episode endings and scripted steps (training-process audit, 19 Oct 2026, items 2, 3 and 10).
+   A game over gets r_loss (or r_win); a step-cap truncation gets r_truncation (0 by default:
+   SB3 bootstraps the value of the last observation, so "you lost" and "this continues" must not
+   both be said); a dead end keeps note 4's treatment. Steps a scripted controller takes while
+   `scripted` is set (run08's shop C, scripts/shop_in_loop.py) carry no step cost and do not count
+   towards `max_agent_steps`, the cap on the agent's own decisions; the base env's step cap is
+   then only a safety net. Every agent step is counted by action type (run/action_counts), so the
+   training log can show per-phase action shares.
 """
 from __future__ import annotations
 
 import functools
 import os
+from collections import Counter
 from typing import Any
 
 import gymnasium as gym
 import numpy as np
 
 import jackdaw.env.gymnasium_wrapper as _jw
-from jackdaw.env import BalatroGymnasiumEnv, DirectAdapter
+from jackdaw.env import ActionType, BalatroGymnasiumEnv, DirectAdapter
 
 # Action types (jackdaw spec order) that never change the game outcome.
 IDLE_ACTION_TYPES = frozenset({15, 16, 17, 18, 19, 20})
@@ -115,15 +124,22 @@ class RunWrapper(gym.Wrapper):
         r_win: float = 10.0,
         r_loss: float = -1.0,
         r_step: float = -0.02,
+        r_truncation: float = 0.0,
+        max_agent_steps: int | None = None,
     ) -> None:
         super().__init__(env)
         self.mask_idle = mask_idle
         self.r_blind, self.r_ante, self.r_win, self.r_loss, self.r_step = r_blind, r_ante, r_win, r_loss, r_step
+        self.r_truncation = r_truncation              # note 8: the step cap is not a loss
+        self.max_agent_steps = max_agent_steps        # note 8: cap on the agent's own decisions (None: the base env's cap)
+        self.scripted = False                         # note 8: set by a controller around the steps it takes for the agent
         self._blinds = 0
         self._max_ante = 1
         self._prev_phase = ""
         self._won = False
         self._last_obs = None
+        self._agent_steps = 0
+        self._action_counts: Counter[str] = Counter()
 
     # --- state helpers -------------------------------------------------
     @property
@@ -133,6 +149,10 @@ class RunWrapper(gym.Wrapper):
     def _ante(self) -> int:
         rr = self.raw_state.get("round_resets") or {}
         return int(rr.get("ante", 1))
+
+    @property
+    def action_table(self) -> list:
+        return self.env._action_table  # noqa: SLF001 (jackdaw's live table; HandSummaryWrapper forwards the same)
 
     def _phase(self) -> str:
         ph = self.raw_state.get("phase")
@@ -171,12 +191,16 @@ class RunWrapper(gym.Wrapper):
         self._prev_phase = self._phase()
         self._last_obs = obs
         self._won = False
+        self._agent_steps = 0
+        self._action_counts = Counter()
         return obs, info
 
     def _episode_end_info(self, info: dict[str, Any], won: bool) -> dict[str, Any]:
         info["run/blinds_beaten"] = self._blinds
         info["run/ante"] = self._max_ante
         info["run/won"] = won
+        info["run/agent_steps"] = self._agent_steps
+        info["run/action_counts"] = dict(self._action_counts)   # agent steps by jackdaw action type name
         return info
 
     def _dead_end_record(self, action: int) -> dict[str, Any]:
@@ -198,10 +222,15 @@ class RunWrapper(gym.Wrapper):
             # simulator cannot continue, so end the episode here rather than crash.
             info = self._episode_end_info({"run/dead_end": self._dead_end_record(int(action))}, False)
             return self._last_obs, float(self.r_step), False, True, info
+        if not self.scripted:                          # note 8: the agent's own decision
+            self._agent_steps += 1
+            self._action_counts[ActionType(int(self.env._action_table[int(action)].action_type)).name] += 1  # noqa: SLF001
         obs, _, terminated, truncated, info = self.env.step(action)
         self._last_obs = obs
         phase, ante = self._phase(), self._ante()
-        reward = self.r_step
+        reward = 0.0 if self.scripted else self.r_step
+        if self.max_agent_steps is not None and self._agent_steps >= self.max_agent_steps and not terminated:
+            truncated = True
         if self._prev_phase == PLAYING_PHASE and phase not in (PLAYING_PHASE, GAME_OVER_PHASE):
             self._blinds += 1
             reward += self.r_blind
@@ -215,11 +244,22 @@ class RunWrapper(gym.Wrapper):
             terminated = True
             self._won = True
         won = self._won or bool(self.raw_state.get("won", False))
-        if terminated or truncated:
+        if terminated:
             reward += self.r_win if won else self.r_loss
+            self._episode_end_info(info, won)
+        elif truncated:                                # note 8: cut by a step cap, not lost
+            reward += self.r_truncation
             self._episode_end_info(info, won)
         self._prev_phase = phase
         return obs, float(reward), terminated, truncated, info
+
+
+def run_wrapper_of(env: gym.Env) -> "RunWrapper":
+    """The RunWrapper inside a wrapper stack (gymnasium 1.x wrappers do not forward attributes)."""
+    e = env
+    while not isinstance(e, RunWrapper):
+        e = e.env
+    return e
 
 
 def make_env(seed_prefix: str = "TRAIN", max_steps: int = 600, full_combos: bool = True, hand_features: bool = False,

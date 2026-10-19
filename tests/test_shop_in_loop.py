@@ -73,7 +73,8 @@ def test_wrapped_game_is_the_evaluation_game_and_the_agent_never_sees_a_shop():
         assert info["run/blinds_beaten"] == e_info["run/blinds_beaten"]
         assert info["run/agent_steps"] + info["shop/scripted_steps"] == e_steps
         assert (visits, interest, jokers) == (e_visits, e_interest, e_jokers)
-        assert math.isclose(total, e_total, abs_tol=1e-9)
+        # wrapper note 8: scripted steps cost nothing in training; play_seed (evaluation) still pays -0.02 for each
+        assert math.isclose(total, e_total + 0.02 * info["shop/scripted_steps"], abs_tol=1e-9)
         assert info["shop/visits"] == len(e_visits) and info["shop/fallbacks"] == 0
         row = ss.play_seed(make_env(honest_menu=True), model, ss.ShopController("C"), seed)   # the real evaluation function
         assert (row["blinds"], row["steps"], row["jokers_at_end"].split(), row["interest"]) == (

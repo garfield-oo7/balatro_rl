@@ -38,6 +38,13 @@ OPTIONAL = {
     "run/blind_choices": "blind_choices",
     "run/sells": "sells",
     "time/steps_per_second_window": "steps_per_second_window",
+    "balatro/truncations": "truncations",
+    "menu/w": "menu_w",                      # scored-menu head weights (entries 20, 22; audit follow-up: they never converged)
+    "menu/w_low": "menu_w_low",
+    "menu/w_high": "menu_w_high",
+    "menu/w_hidden": "menu_w_hidden",
+    **{f"actions/{k}": f"share_{k}" for k in ("PlayHand", "Discard", "SelectBlind", "SkipBlind", "CashOut", "Reroll", "NextRound", "SkipPack",
+                                              "BuyCard", "SellJoker", "SellConsumable", "UseConsumable", "RedeemVoucher", "OpenBooster", "PickPackCard")},
 }
 
 
