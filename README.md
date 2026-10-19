@@ -119,8 +119,9 @@ RTX 3050 that the project does not use). What is the same and what differs, meas
 - **Memory.** The training script preloads SB3's worker module into the forkserver, so the env workers
   share one copy of torch: a run08-style run peaks at 2.0 GB instead of 3.8 GB, bit-identical model.
   Panel scripts take their `--workers` default from `scripts/machine.py` (8 here, where 12 swapped).
-- Linux only, optional: PyPI's torch for Linux is the CUDA build (4.3 GB). The CPU-only build is
-  interchangeable for this project; the command is in `requirements.txt`.
+- Linux only: PyPI's torch for Linux is the CUDA build (4.3 GB of unused libraries). The Linux box runs
+  the CPU-only build instead (`torch==2.14.1+cpu`, installed 19 Oct 2026, venv 5.4 GB → 0.96 GB, same
+  numbers on the CPU); the command is in `requirements.txt`.
 
 ## Direct answers to the questions you asked
 

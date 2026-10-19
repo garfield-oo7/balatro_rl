@@ -825,7 +825,7 @@ scripts/sync_machines.sh pull user@mac --go                              # bring
   <h3>What this does and does not mean</h3>
   <ul><li>No recorded number changes: the same models give the same games on both machines (entry 27's 900-of-900 replay), and the changes here touch where processes run and how much memory they take, not what they compute.</li>
   <li>The run08 recipe's trained-rate throughput on this box is not known yet; the first hour of the next shop-in-loop run here gives it. The Mac figure was 127 agent steps/s alone.</li>
-  <li>Still open for the owner: push the working branch (it has no upstream; the repository reached this box as a folder copy), and whether to install the CPU-only torch build here (4.3 GB of unused CUDA libraries; the command is in <code>requirements.txt</code>).</li></ul>
+  <li>Done the same day at the owner's request: the working branch was pushed and merged into <code>main</code> (the repository had reached this box as a folder copy), and the Linux box now runs the CPU-only torch build (venv 5.4 GB → 0.96 GB; same numbers on the CPU, test suite rerun).</li></ul>
   <h3>Learn</h3>
   <ul class="learn"><li>A default that depends on the hardware (<code>device="auto"</code>) is a hidden experimental variable. Pin it, and let a test say so.</li>
   <li>Proportional set size, not resident size, is the number to read when processes share pages: eight workers that each "use" 310 MB may hold one copy between them after a preload.</li>

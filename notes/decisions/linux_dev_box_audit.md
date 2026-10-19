@@ -52,8 +52,8 @@ was measured here with `.balatro/bin/python` (Python 3.13.16, torch 2.14.1, SB3 
    in the notebook) by luck. Fixes: every package pinned; `scripts/sync_machines.sh` moves the ignored
    artefacts in either direction (rsync, dry run by default, never overwrites a newer file, never
    deletes, never the venv); README and AGENTS.md describe the two machines. Not done, owner's call:
-   pushing the branch (`git push -u origin exp/run04-run05-5M`), and whether to commit
-   `.claude/skills/` (520 KB) instead of syncing it.
+   whether to commit `.claude/skills/` (520 KB) instead of syncing it. The branch was pushed and
+   merged into `main` the same day at the owner's request.
 
 ## What was checked and left alone
 
@@ -72,7 +72,9 @@ was measured here with `.balatro/bin/python` (Python 3.13.16, torch 2.14.1, SB3 
 - **The CUDA build of torch.** PyPI's Linux torch pulls 3.2 GB of nvidia wheels and 0.9 GB of triton;
   the venv is 5.4 GB and `import torch` takes 1.9 s. With the device fixed it is harmless. The CPU
   build (`torch==2.14.1+cpu` from the PyTorch CPU index) is a one-line swap recorded in
-  `requirements.txt`; left to the owner since the 19 Oct panels ran on the current build.
+  `requirements.txt`. Installed later the same day at the owner's request: venv 5.4 GB → 0.96 GB,
+  `torch.cuda.is_available()` False, training smoke 1,050 steps/s, full test suite rerun
+  (`logs/audit_linux_2026-10-19/pytest_cpuwheel.log`).
 - **The hand summary, scorer and wrappers** hold no process-wide state beyond jackdaw's combo budget
   and `pure_score`'s rng mode, both set per process by the env factory; no platform-specific code.
 - **Swap.** 4 GB file, swappiness 10, 1 GB in use at the time of the audit from earlier incidents.
