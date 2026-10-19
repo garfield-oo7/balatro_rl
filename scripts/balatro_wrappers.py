@@ -32,6 +32,8 @@ RunWrapper fixes three things found in run01 (see site/lab_notebook.html, entry 
 """
 from __future__ import annotations
 
+import functools
+import os
 from typing import Any
 
 import gymnasium as gym
@@ -54,9 +56,43 @@ def set_combo_budget(full_combos: bool) -> None:
     _jw.CARD_COMBO_BUDGET = FULL_COMBO_BUDGET if full_combos else LEGACY_COMBO_BUDGET
 
 
+_orig_card_combos = _jw._card_combos  # noqa: SLF001
+_orig_factored_action = _jw.FactoredAction
+
+
+@functools.lru_cache(maxsize=4096)
+def _cached_card_combos(legal: tuple[int, ...], lo: int, hi: int) -> list[tuple[int, ...]]:
+    return _orig_card_combos(np.array(legal, dtype=np.int64), lo, hi)
+
+
+def _fast_card_combos(legal_cards, min_select, max_select):
+    return _cached_card_combos(tuple(int(c) for c in legal_cards), int(min_select), int(max_select))
+
+
+@functools.lru_cache(maxsize=65536)
+def _interned_factored_action(action_type, card_target=None, entity_target=None):
+    return _orig_factored_action(action_type=action_type, card_target=card_target, entity_target=entity_target)
+
+
+def install_fast_enumeration() -> None:
+    """Speed audit, 19 Oct 2026: jackdaw rebuilds its action table after every step, and for the two
+    card-select types (PlayHand, Discard) it re-enumerates the 218 combinations of the hand's indices
+    with itertools and then builds 452 FactoredAction objects, about 0.6 ms of a 1.6 ms env step on the
+    Linux box. Both are pure functions of their inputs: the combination list of (legal card indices,
+    min, max), and FactoredAction a frozen dataclass. This caches the first and interns the second,
+    process-wide, in jackdaw's module namespace. The tables are identical element for element (checked
+    over 3,000 random steps and by a bit-identical 16,384-step training run); the legacy 200-combo
+    dropout still draws from the same list with the same rng. BALATRO_FAST_ENUM=0 switches it off."""
+    if os.environ.get("BALATRO_FAST_ENUM", "1") in ("", "0"):
+        return
+    _jw._card_combos = _fast_card_combos  # noqa: SLF001
+    _jw.FactoredAction = _interned_factored_action
+
+
 def make_base_env(max_steps: int = 600, seed_prefix: str = "TRAIN", reward_shaping: bool = False,
                   full_combos: bool = True) -> BalatroGymnasiumEnv:
     set_combo_budget(full_combos)
+    install_fast_enumeration()
     return BalatroGymnasiumEnv(
         adapter_factory=DirectAdapter,
         back_keys=["b_red"],

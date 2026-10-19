@@ -115,3 +115,58 @@ Import cost in a fresh process (PSS): numpy 22 MB, `jackdaw.env` 34 MB, all proj
   `reevaluate.py`, `baselines.py`.
 - `scripts/sync_machines.sh` (new). `requirements.txt` pinned. `README.md`, `AGENTS.md`.
 - `tests/test_machine_and_launch.py` (new, 4 tests). Full suite: see `logs/audit_linux_2026-10-19/pytest.log`.
+
+## Speed audit (same day, after the memory fixes)
+
+Where a training step of run07's recipe goes on this box, 8 env workers, `--subproc`, measured with
+timers around SB3's `collect_rollouts` and `train` and with cProfile on one env (scripts and raw
+output in `logs/audit_linux_2026-10-19/speed/`):
+
+| Part of one rollout (4,096 agent steps, 512 vector steps) | Time | Share |
+|---|---|---|
+| collect: env step round trip, the slowest of 8 workers each vector step | 3.64 ms × 512 = 1.86 s | 44% |
+| collect: policy forward for the 8 observations | 0.75 ms × 512 = 0.38 s | 9% |
+| collect: `action_masks` round trip to the workers | 0.30 ms × 512 = 0.15 s | 4% |
+| collect: SB3 bookkeeping (observations to tensors, rollout buffer, dict stacking) | about 1.5 ms × 512 = 0.8 s | 19% |
+| train: 10 epochs × 40 minibatches of 1,024 | 1.0 s | 24% |
+
+Torch threads for the update: 8 (default) and 4 are equal, 2 costs 7%; left at the default. The
+pickled observation is 9.3 KB per env per step, so the pipes are not the cost; the lockstep wait is.
+
+Inside one env step (1.58 ms on average in a worker; cProfile over 3,000 random steps):
+
+| Component | Per step | Note |
+|---|---|---|
+| jackdaw `_enumerate_actions`: itertools over the hand's 218 combinations, twice, then 452 `FactoredAction` objects | 0.60 ms | **cached now**, see below |
+| honest menu: `score_hand` on every structural combo of the hand (about 5 per playing decision) | 0.58 ms | the feature itself |
+| `pure_score` thaw per scored combo (pickle round trip so the live game is never touched) | 0.28 ms | by design (entry 19) |
+| jackdaw observation encoding (`encode_global_context`, enum attribute access) | 0.20 ms | upstream |
+| hand summary and honest menus (`compute_features`, `compute_honest_menus`) | 0.16 ms | |
+| `RunWrapper.action_masks` (two passes over the 500-entry table) | 0.03 ms | |
+
+**Change made: `install_fast_enumeration()` in `scripts/balatro_wrappers.py`**, called by `make_base_env`
+in every process. The combination list is a pure function of (legal card indices, min, max): cached
+with `lru_cache` (10 distinct keys in 3,000 steps). `FactoredAction` is a frozen dataclass: interned,
+so the 452 objects per step are looked up, not built. Jackdaw's module names are replaced in its
+namespace, as `set_combo_budget` already does for the budget. The legacy 200-combo dropout still
+samples from the same list with the same rng. `BALATRO_FAST_ENUM=0` turns it off.
+
+Checks: action tables identical element for element over 3,000 random steps with and without the
+cache; a 16,384-step training run with the same seed gives a bit-identical model (every parameter
+equal) with it on and off; the test suite passes (`pytest_fastenum.log`).
+
+Measured gain: one env step 696 → 873 steps/s single process (+25%); end to end, SB3's `fps` per
+rollout 999–1,032 → 1,292–1,368 (+30%), the whole 16,384-step smoke 944 → 1,201 steps/s. The run08
+recipe gains less in proportion: its time is in the shop's valuation (pooled, entry 27), which this
+does not touch, and which was not re-profiled because the next experiment is not a shop-in-loop run.
+
+Left on the table, in order of size, none behavior-free enough to do without a reason:
+- SB3's per-step bookkeeping (about 19%): a leaner collect loop would mean copying MaskablePPO
+  internals; upstream code, not ours.
+- The lockstep wait (the slowest of 8 envs sets the pace; mean step 1.1 ms after the cache, round trip
+  2.6 ms): an asynchronous vector env changes which transitions land in which rollout, so it is a
+  recipe change, not a speedup.
+- The `action_masks` round trip (4%): the masks could ride along in `info`; it touches the mask path,
+  which the dead-end guard and the Cerulean Bell fix live on, for a 4% gain.
+- The honest menu's scoring (about 35% of an env step): the feature, scored through jackdaw's
+  `score_hand`; faster only by changing upstream code.

@@ -832,5 +832,30 @@ scripts/sync_machines.sh pull user@mac --go                              # bring
   <li>Primer §7 (practicalities): more processes than cores buys nothing for CPU-bound workers; measure one run alone before stacking three.</li></ul>
 </div>
 
+<div class="entry" id="speed-audit">
+  <div class="head"><span class="num">29</span><h2>Speed audit: where a training step goes, and a cache in jackdaw's action table that gives +30% steps/s with a bit-identical model.</h2><span class="date">19 Oct 2026</span></div>
+  <div class="files">scripts/balatro_wrappers.py (install_fast_enumeration) · notes/decisions/linux_dev_box_audit.md (speed section) · logs/audit_linux_2026-10-19/speed/</div>
+  <h3>Why</h3>
+  <p>With the training moving to the Linux box (entry 28), the owner asked where the time goes and what can be made faster without changing what is learned. The rule for this audit: a change counts only if the same seed produces the same model, parameter for parameter.</p>
+  <h3>What was observed</h3>
+  <ul><li><b>A rollout is three quarters collecting, one quarter updating.</b> For run07's recipe with eight env workers, one rollout of 4,096 steps spends 3.2 s collecting and 1.0 s on the PPO update. Of the collecting, the env round trip is 44% of the rollout, the policy forward 9%, the extra round trip that fetches the action masks 4%, and SB3's own bookkeeping about 19%. Torch's thread count makes no difference to the update above four threads.</li>
+  <li><b>The slowest env sets the pace.</b> Each vector step waits for all eight workers. An env step averages 1.6 ms in a worker, but the round trip is 3.6 ms, because one of eight is usually on an expensive hand-play decision.</li>
+  <li><b>Inside an env step</b>, the largest item was not ours: after every step jackdaw rebuilds its action table, re-enumerating the 218 card combinations of the hand with itertools, twice, and building 452 small action objects. That was 0.6 ms of 1.6 ms. Next come the honest menu's scoring of every structural combo (0.58 ms, the feature itself), the per-combo copy that keeps the live game untouched (0.28 ms, entry 19's guarantee), and jackdaw's observation encoding (0.2 ms).</li></ul>
+  <h3>What changed</h3>
+  <p>The combination list depends only on which hand positions are legal and the min and max selection, and jackdaw's action object is immutable. <code>install_fast_enumeration()</code> caches the first and interns the second, in jackdaw's namespace, the way the project already sets jackdaw's combo budget. Ten distinct inputs appeared in 3,000 steps. <code>BALATRO_FAST_ENUM=0</code> switches it off for an A/B check.</p>
+  <h3>Checks</h3>
+  <ul><li>Action tables identical element for element over 3,000 random steps, cache on and off.</li>
+  <li>A 16,384-step training run with the same seed: every policy parameter equal with the cache on and off.</li>
+  <li>83 tests pass.</li></ul>
+  <h3>Result</h3>
+  <p>One env step 696 → 873 steps/s in a single process (+25%). End to end, SB3's fps per rollout 999–1,032 → 1,292–1,368 (+30%). A 5M-step run of run07's recipe on this box goes from about 80 minutes to about 62. The run08 recipe gains less, since its time is in the shop valuation, which this does not touch.</p>
+  <h3>What this does and does not mean</h3>
+  <ul><li>No recorded number changes. The cache produces the same tables; the training trajectory is bit-identical.</li>
+  <li>The remaining time is split between SB3's collect loop, the lockstep wait, and the honest menu's scoring through jackdaw's <code>score_hand</code>. Each is either upstream code or a recipe change, so none was touched; the audit note lists them with their sizes.</li></ul>
+  <h3>Learn</h3>
+  <ul class="learn"><li>Profile before optimising: the biggest item was in a dependency, two lines from being free, and nothing in our own code would have given a quarter of it.</li>
+  <li>A speedup in an RL pipeline needs a stronger check than "tests pass": same seed, same model, parameter for parameter. Anything that changes the trajectory is an experiment, not an optimisation.</li></ul>
+</div>
+
 <p class="foot">Lab notebook · appended as the project moves · the repo is the source of truth when they disagree.</p>
 </div>

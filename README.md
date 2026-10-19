@@ -111,8 +111,9 @@ RTX 3050 that the project does not use). What is the same and what differs, meas
 - **Code, data and notes travel through git.** Commit on one machine, push, pull on the other. The
   git-ignored artefacts (`runs/`, `logs/`, `runs_*.log`, `.claude/skills/`) travel with
   `scripts/sync_machines.sh` (rsync, dry run by default). The venv never travels: rebuild it.
-- **Throughput.** One process per env (`--subproc`) runs run07's recipe at about 1,050 steps/s on the
-  Linux box, level with the Mac; the single-process default (`DummyVecEnv`) runs at about 500 there.
+- **Throughput.** One process per env (`--subproc`) runs run07's recipe at about 1,300 steps/s on the
+  Linux box after the action-table cache of 19 Oct (1,050 before; the Mac trained run07 at 1,150 in one
+  process); the single-process default (`DummyVecEnv`) runs at about 650 there.
   Two runs side by side each drop to about 475 steps/s on the Linux box (its 8 physical cores are
   already busy with one run's 8 env workers) and three at once to about 160 each, less than one run
   alone, so a seed sweep there runs the seeds one after the other; on the Mac three at once cost about 10%.
