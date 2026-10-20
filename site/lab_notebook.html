@@ -857,5 +857,39 @@ scripts/sync_machines.sh pull user@mac --go                              # bring
   <li>A speedup in an RL pipeline needs a stronger check than "tests pass": same seed, same model, parameter for parameter. Anything that changes the trajectory is an experiment, not an optimisation.</li></ul>
 </div>
 
+<div class="entry" id="step0-lookahead-shopc">
+  <div class="head"><span class="num">30</span><h2>Step 0 of the run09 campaign: the lookahead player's hand play with scripted shop C scores 13.1 blinds per run, 1.4 to 1.9 above the networks with the same shop. The teacher is worth training on.</h2><span class="date">20 Oct 2026</span></div>
+  <div class="files">scripts/lookahead_shop_panel.py · tests/test_lookahead_shop_panel.py · notes/decisions/step0_lookahead_shopC_preregistration.md · notes/decisions/run09_campaign.tsv · data/jackdaw_ca0c061/step0_lookahead_shopC/ · rows "lookahead+shopC scripted", "greedy+shopC scripted", "lookahead scripted" in data/jackdaw_ca0c061/</div>
+  <h3>Why</h3>
+  <p>Entry 27 ended with a question: the lookahead player clears about twice the fatal blinds the networks do, but that was measured on the blinds the networks failed, which favours a different player. Before any teacher training, the prize had to be measured unconditioned: how far does the lookahead's hand play get with the same shop the networks are measured with? A training-process audit (notes/decisions/training_process_audit.md) and an advisor review landed the same day; this step is the first of the four the owner approved from them (small fixes, this measurement, run09, run10).</p>
+  <h3>Command</h3>
+  <pre>.balatro/bin/python scripts/lookahead_shop_panel.py --pilot                                                       # 5 non-panel seeds, timing only
+.balatro/bin/python scripts/lookahead_shop_panel.py --players lookahead greedy --arms A C --workers 8 --out runs/step0_lookahead_shopC
+.balatro/bin/python scripts/lookahead_shop_panel.py --record-from runs/step0_lookahead_shopC</pre>
+  <p>The scripted player stands in for the network inside <code>scripted_shop.play_seed</code>, the evaluation path; shop C makes every shop and pack decision with its frozen stage 1 thresholds. The lookahead runs with 8 draws and depth 2, as the recorded entry 15 baseline, and its random generator is seeded by the panel seed, so every game is reproducible. Pre-registered rule, written before the panel: lookahead + C minus the recorded run07_sK + C is at least +1.0 blinds per panel seed with the 95% interval above zero on all three seeds. Gate: greedy + A must equal the recorded greedy baseline seed for seed.</p>
+  <h3>What was observed (300 panel seeds, greedy shop decisions, jackdaw ca0c061)</h3>
+  <table><tr><th>Player</th><th>Blinds per run</th><th>Ante 1 cleared</th><th>Ante 5 or later</th><th>Wins</th><th>Seconds per hand decision</th></tr>
+  <tr><td>greedy, alone (harness check)</td><td>0.99 ± 0.11</td><td>7%</td><td>0%</td><td>0</td><td>0.03</td></tr>
+  <tr><td>greedy + shop C</td><td>5.41 ± 0.72</td><td>46%</td><td>20%</td><td>2</td><td>0.07</td></tr>
+  <tr><td>lookahead, alone</td><td>3.46 ± 0.11</td><td>84%</td><td>0%</td><td>0</td><td>3.3</td></tr>
+  <tr><td><b>lookahead + shop C</b></td><td><b>13.09 ± 0.49</b></td><td>98%</td><td><b>67%</b></td><td>2</td><td>6.5</td></tr>
+  <tr><td>run07 + shop C (entry 24, for reference)</td><td>11.21 / 11.74 / 11.38</td><td>89 to 92%</td><td>48%</td><td>7</td><td>–</td></tr></table>
+  <ul><li><b>Gate passed.</b> greedy + A reproduces the recorded greedy baseline on all 300 seeds (blinds and steps).</li>
+  <li><b>Rule met.</b> lookahead + C minus run07_sK + C per panel seed: +1.88 ± 0.49, +1.35 ± 0.45, +1.71 ± 0.51. Against run08_sK + C: +1.55, +1.81, +1.74. Every interval is above one blind or touches it from above.</li>
+  <li>Shop C adds +9.63 ± 0.49 blinds to the lookahead's own play and +4.42 ± 0.67 to greedy's; without a shop neither passes Ante 2, as in entry 15.</li>
+  <li>The lookahead alone on ca0c061 scores 3.46 against 3.34 on e66de78 (entry 15, never replayed until now); Ante 1 cleared 84% against 78%.</li>
+  <li>Cost: 6.5 s per hand decision with shop C's boards (3.3 s alone; the pilot's 3.0 s underestimated the deeper games), 448 s per game, 6.2 hours of wall time on 8 workers for the four arms.</li></ul>
+  <h3>What this does and does not mean</h3>
+  <ul><li><b>The teacher is worth cloning.</b> With the shop held fixed, the lookahead's hand play is 1.4 to 1.9 blinds per run ahead of the networks, and two thirds of its runs reach Ante 5 against half. This is the ceiling a behaviour-cloned copy could approach; it is not what a copy will reach.</li>
+  <li><b>Fewer wins, not explained here.</b> The lookahead wins 2 of 300 runs against 7 of 900 for run07 + C (a rate within chance at these counts). It maximises the chance of clearing the current blind and ignores hand-size jokers and boss side effects in its rollouts, which matter most at Ante 8; the failure analysis tooling can say where its runs end.</li>
+  <li><b>The labelling budget.</b> At 6.5 s per decision, 100,000 teacher labels on shop C boards cost about 180 CPU-hours, a day on this box's 8 cores. A teacher run is an overnight job for the labels before any training.</li>
+  <li>One scripted player against three trained seeds per recipe: the ± on the lookahead's row is the panel interval, and the spread a retrained copy would show does not apply to it.</li></ul>
+  <h3>What this suggests next</h3>
+  <p>The pre-registered reading applies: a teacher run (behaviour cloning from the lookahead's hand-play choices, then PPO) is the candidate after run09 and run10, which were pre-registered the same day and train one after the other on the Linux box (notes/decisions/run09_preregistration.md, run10_preregistration.md). lookahead + C at 13.09 is the bar every hand-play change is now measured against.</p>
+  <h3>Learn</h3>
+  <ul class="learn"><li>Primer §4.4 (imitation): a teacher is capped by what it can do, so measure the teacher on the same panel, with the same shop, before copying it.</li>
+  <li>A conditional readout ("on the blinds the student failed") and an unconditioned one ("on every panel seed") answer different questions; entry 27 had the first, this entry the second, and the gap shrank from about 2× to about 15%.</li></ul>
+</div>
+
 <p class="foot">Lab notebook · appended as the project moves · the repo is the source of truth when they disagree.</p>
 </div>

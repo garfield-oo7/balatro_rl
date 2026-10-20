@@ -149,6 +149,52 @@ def report(results: dict[tuple[str, str], list[dict]], n: int) -> list[str]:
     return lines
 
 
+AGENT_NAMES = {("lookahead", "C"): "lookahead+shopC scripted", ("greedy", "C"): "greedy+shopC scripted",
+               ("lookahead", "A"): "lookahead scripted", ("greedy", "A"): "greedy scripted"}
+
+
+def record(out: Path, results: dict[tuple[str, str], list[dict]], n: int) -> list[str]:
+    """Rows for data/jackdaw_<commit>/ (eval_summary, eval_histogram, per_seed; same-agent rows replaced, as
+    reevaluate.py merges) plus a copy of the summary and per-seed table under step0_lookahead_shopC/.
+    greedy + A is the harness check and already recorded (baseline_greedy.json), so it is skipped."""
+    import shutil
+    from collections import Counter
+
+    from reevaluate import jackdaw_commit
+    data = ROOT / "data" / f"jackdaw_{jackdaw_commit()}"
+    summary, hist, per_seed, names = [], [], [], []
+    for (kind, arm), rows in sorted(results.items()):
+        if (kind, arm) == ("greedy", "A") or len(rows) != n:
+            continue
+        agent = AGENT_NAMES[(kind, arm)]
+        names.append(agent)
+        b = [r["blinds"] for r in rows]
+        ante = [r["ante"] for r in rows]
+        note = (f"step 0 (campaign log run09_campaign.tsv): scripts/baselines.py {kind} hand play (draws {DRAWS}, depth {DEPTH}, rng seeded by the panel seed) "
+                + ("with scripted shop C (stage 1 thresholds), through scripted_shop.play_seed" if arm == "C" else "alone (leaves every shop at once), on jackdaw ca0c061"))
+        summary.append({"agent": agent, "mode": "scripted", "n_seeds": len(b), "mean_blinds": round(float(np.mean(b)), 2),
+                        "blinds_ci95": round(1.96 * float(np.std(b, ddof=1)) / np.sqrt(len(b)), 2), "mean_ante": round(float(np.mean(ante)), 2),
+                        "ante_ci95": round(1.96 * float(np.std(ante, ddof=1)) / np.sqrt(len(ante)), 2), "max_blinds": max(b), "max_ante": max(ante),
+                        "win_rate": round(float(np.mean([r["won"] for r in rows])), 4), "mean_steps": round(float(np.mean([r["steps"] for r in rows]))),
+                        "note": note})
+        hist += [{"agent": f"{agent} scripted", "blinds_beaten": k, "seeds": c} for k, c in sorted(Counter(b).items())]
+        per_seed += [{"agent": agent, "mode": "scripted", "seed": r["seed"], "blinds": r["blinds"]} for r in rows]
+    for fname, new, key in (("eval_summary.csv", summary, lambda r: r["agent"]), ("eval_histogram.csv", hist, lambda r: r["agent"].rsplit(" ", 1)[0]),
+                            ("per_seed.csv", per_seed, lambda r: r["agent"])):
+        path = data / fname
+        with open(path, newline="") as f:
+            kept = [r for r in csv.DictReader(f) if key(r) not in names]
+        with open(path, "w", newline="") as f:
+            w = csv.DictWriter(f, fieldnames=list(new[0]))
+            w.writeheader()
+            w.writerows(kept + new)
+    dest = data / "step0_lookahead_shopC"
+    dest.mkdir(exist_ok=True)
+    for fname in ("summary.txt", "per_seed.csv"):
+        shutil.copy(out / fname, dest / fname)
+    return names
+
+
 def main() -> None:
     p = argparse.ArgumentParser()
     p.add_argument("--players", nargs="+", default=["lookahead", "greedy"], choices=PLAYERS)
@@ -157,7 +203,15 @@ def main() -> None:
     p.add_argument("--seeds", type=int, default=None)
     p.add_argument("--workers", type=int, default=None)
     p.add_argument("--out", default=None, help="directory for ckpt/, results.json and summary.txt (resumable)")
+    p.add_argument("--record", action="store_true", help="panel only: write the rows to data/jackdaw_<commit>/ (record())")
+    p.add_argument("--record-from", default=None, help="record from an earlier --out directory's results.json, no games played")
     args = p.parse_args()
+    if args.record_from:
+        out = Path(args.record_from)
+        saved = json.load(open(out / "results.json"))
+        results = {(r["player"], r["arm"]): r["rows"] for r in saved["results"]}
+        print("recorded:", ", ".join(record(out, results, saved["n"])))
+        return
     from machine import resolve_workers
     workers = resolve_workers(args.workers)
     cfg = PILOT if args.pilot else ss.PANEL
@@ -202,6 +256,8 @@ def main() -> None:
             for (k, a), rows in sorted(results.items()):
                 for r in rows:
                     w.writerow([k, a, r["seed"], r["blinds"], r["ante"], r["won"], r["steps"]])
+        if args.record and not args.pilot:
+            print("recorded:", ", ".join(record(out, results, n)))
 
 
 if __name__ == "__main__":
