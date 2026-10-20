@@ -220,6 +220,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--discard-draws", type=int, default=6, help="draws per keep-set for the discard menu")
     p.add_argument("--actions", type=int, default=500, help="size of the flat action space (jackdaw MAX_ACTIONS; 640 stops the subsample past 500, audit item 1)")
     p.add_argument("--seed-in-prefix", action="store_true", help="deal each training seed its own games (seed prefix TRAIN<seed>x<worker>; audit item 9)")
+    p.add_argument("--n-epochs", type=int, default=10, help="PPO epochs per rollout (SB3 default 10; run09 diagnosis)")
     return p
 
 
@@ -316,6 +317,7 @@ def main() -> None:
             learning_rate=args.lr,
             ent_coef=args.ent_coef,
             gamma=args.gamma,
+            n_epochs=args.n_epochs,
             seed=args.seed,
             verbose=1,
             tensorboard_log=str(out / "tb"),
