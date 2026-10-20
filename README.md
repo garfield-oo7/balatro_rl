@@ -24,6 +24,17 @@ Published copies (private to you unless shared):
 - Results page (training curves, diagnostics, evaluation on the 300-seed panel): https://claude.ai/artifact/BRBSgGnNmdxBeMDYm3ystj
 - The training loop (how a run works, visually): https://claude.ai/artifact/VGnRMZzW6zseoua4rcxjed
 
+Live copies on the tailnet (the Linux box serves `site/` as it is on disk, so these show the
+latest rebuild without a republish; reachable from any device signed into the Tailscale account):
+- Index of all pages: http://lostcase.taile462c1.ts.net:8080/
+- Results page: http://lostcase.taile462c1.ts.net:8080/results_dashboard.html
+- Lab notebook: http://lostcase.taile462c1.ts.net:8080/lab_notebook.html
+- How it is served: a user-level systemd service `balatro-site` runs `python -m http.server 8090`
+  bound to localhost on `site/`, and `tailscale serve --bg --http=8080 http://127.0.0.1:8090`
+  exposes it to the tailnet only. Both survive reboots (linger is on). Tailscale 1.104's own
+  directory handler returned 404 for every file, hence the proxy. To stop:
+  `tailscale serve --http=8080 off` and `systemctl --user disable --now balatro-site`.
+
 ## Results so far (Red Deck, White Stake, 300 held-out seeds)
 
 Measured on jackdaw e66de78 except run07 and later, which trained and were measured on ca0c061. Every earlier agent was replayed on ca0c061, the version used from 16 Oct 2026 on: every mean moved by −0.18 to +0.15 blinds and no conclusion changed (notebook entry 21, `data/jackdaw_ca0c061/`, the results page's first card).
