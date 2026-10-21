@@ -791,8 +791,10 @@ def summarize(res: dict) -> dict:
 
 
 CHECKPOINTS = {"2M": 2_000_000, "3.35M": 3_350_000}       # tag -> step of runs/<run>_sK/ckpt/ppo_<step>_steps.zip
-TRAINING_SEEDS = {"run09": (1, 2, 3, 4, 5), "run09m": (1, 2, 3, 4, 5), "run10": (1, 2, 3, 4, 5)}   # recipes with more than three seeds (audit item 12)
-RECIPE_FLAGS = {"run10": dict(discard_menu=True, actions=640)}   # evaluate.make_env flags a recipe's models need beyond honest_menu=True
+TRAINING_SEEDS = {"run09": (1, 2, 3, 4, 5), "run09m": (1, 2, 3, 4, 5),
+                  "run10": (1, 3, 4, 5, 6),          # amendment 4: seed 2 stopped at 1M (reported), seed 6 added
+                  "run10diag1M": (1, 2)}             # diagnostic only: run10 seeds 1 and 2 at their 1M checkpoints
+RECIPE_FLAGS = {"run10": dict(discard_menu=True, actions=640), "run10diag1M": dict(discard_menu=True, actions=640)}   # evaluate.make_env flags a recipe's models need beyond honest_menu=True
 
 
 def recipe_flags(agent: str) -> dict:
