@@ -55,6 +55,10 @@ ROWS: list[tuple[str, str | None, str, dict]] = [
     # with the menu head starting at 6 (arm B, run09m), five seeds each, ca0c061; plain rows for the harness gate
     *[(f"{run}_s{k}", f"runs/{run}_s{k}/final.zip", "greedy", {"honest_menu": True}) for run in ("run09", "run09m") for k in (1, 2, 3, 4, 5)],
     *[(f"{run}_s{k}@2M", f"runs/{run}_s{k}/ckpt/ppo_2000000_steps.zip", "greedy", {"honest_menu": True}) for run in ("run09", "run09m") for k in (1, 2, 3, 4, 5)],
+    # run10 (run10 pre-registration, amendment 4): discard menu, 640 actions; completed seeds 1, 3, 4, 5, 6, final and @2M
+    *[(f"run10_s{k}", f"runs/run10_s{k}/final.zip", "greedy", {"honest_menu": True, "discard_menu": True, "actions": 640}) for k in (1, 3, 4, 5, 6)],
+    *[(f"run10_s{k}@2M", f"runs/run10_s{k}/ckpt/ppo_2000000_steps.zip", "greedy", {"honest_menu": True, "discard_menu": True, "actions": 640})
+      for k in (1, 3, 4, 5, 6)],
 ]
 
 
