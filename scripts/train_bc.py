@@ -1,0 +1,146 @@
+"""Behaviour cloning: train the run10 network to copy a recorded teacher (record_teacher.py), then save it
+as an ordinary MaskablePPO model that the panel tools load and that PPO can fine-tune (--resume).
+
+The network is the run10 recipe's: ScoredMenuPolicy with the honest and discard menu weights, SB3's default
+64x64 Tanh layers, built through train_ppo_baseline's make_env so the observation and action spaces are
+the training ones. The actor is trained by cross-entropy on the teacher's label under the recorded mask
+(the masked distribution SB3 samples from); the critic by mean squared error on the recorded discounted
+returns, weighted by --vf-coef, so PPO fine-tuning starts from a critic that knows the teacher's values.
+Games are split by seed into train and held-out sets, so the held-out accuracy is on unseen games.
+
+Usage:
+    .balatro/bin/python scripts/train_bc.py --data /tmp/teach_smoke --epochs 2 --out /tmp/bc_smoke        # smoke
+    .balatro/bin/python scripts/train_bc.py --data runs/teacher_data --epochs 20 --seed 1 --out runs/bc_s1
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+import time
+from pathlib import Path
+
+import numpy as np
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+
+def load_games(dirs: list[str]) -> list[tuple[int, dict]]:
+    games = []
+    for d in dirs:
+        for f in sorted(Path(d).glob("game_*.npz")):
+            if f.name.endswith(".tmp.npz"):
+                continue
+            z = np.load(f)
+            if len(z["label"]):
+                games.append((int(f.stem.split("_")[1]), {k: z[k] for k in z.files}))
+    return games
+
+
+def stack(games: list[dict]) -> dict:
+    keys = [k for k in games[0] if k != "phase"]
+    return {k: np.concatenate([g[k] for g in games]) for k in keys}
+
+
+def build_model(seed: int, ppo_lr: float = 3e-4):
+    """A fresh run10-recipe MaskablePPO (one env; the env is only used for the spaces), with the run10 recipe's PPO
+    settings (train_ppo_baseline defaults: n_steps 512, batch 1024, ent_coef 0.01, gamma 0.99, 10 epochs), so that
+    `train_ppo_baseline.py --resume <bc>/final.zip` fine-tunes with the recipe's PPO, not SB3's defaults."""
+    from sb3_contrib import MaskablePPO
+    from stable_baselines3.common.vec_env import DummyVecEnv
+    from scored_menu import ScoredMenuPolicy
+    from train_ppo_baseline import make_env
+    env = DummyVecEnv([make_env(0, True, 600, wrapped=True, honest_menu=True, discard_menu=True, discard_draws=6, actions=640,
+                                seed_prefix="TRAIN")])
+    return MaskablePPO(ScoredMenuPolicy, env, seed=seed, learning_rate=ppo_lr, n_steps=512, batch_size=1024, ent_coef=0.01, gamma=0.99,
+                       n_epochs=10, device="cpu", verbose=0)
+
+
+def batches(n: int, size: int, rng: np.random.Generator):
+    idx = rng.permutation(n)
+    for i in range(0, n, size):
+        yield idx[i:i + size]
+
+
+def evaluate(policy, data: dict, keys: list[str], size: int = 2048) -> dict:
+    import torch
+    hits, nll, n = 0, 0.0, len(data["label"])
+    with torch.no_grad():
+        for i in range(0, n, size):
+            sl = slice(i, i + size)
+            obs = {k: torch.as_tensor(data["obs_" + k][sl]) for k in keys}
+            dist = policy.get_distribution(obs, action_masks=data["mask"][sl])
+            logits = dist.distribution.logits
+            lab = torch.as_tensor(data["label"][sl])
+            hits += int((logits.argmax(1) == lab).sum())
+            nll += float(-dist.log_prob(lab).sum())
+    return {"accuracy": hits / max(n, 1), "nll": nll / max(n, 1), "n": n}
+
+
+def main() -> None:
+    p = argparse.ArgumentParser()
+    p.add_argument("--data", nargs="+", required=True, help="record_teacher.py output directories (DAgger rounds add more)")
+    p.add_argument("--out", required=True)
+    p.add_argument("--epochs", type=int, default=20)
+    p.add_argument("--batch", type=int, default=256)
+    p.add_argument("--lr", type=float, default=3e-4, help="Adam step for cloning")
+    p.add_argument("--ppo-lr", type=float, default=3e-4, help="learning rate saved in the model for PPO fine-tuning")
+    p.add_argument("--vf-coef", type=float, default=0.5)
+    p.add_argument("--holdout", type=float, default=0.1, help="share of games held out (by seed)")
+    p.add_argument("--seed", type=int, default=1)
+    p.add_argument("--torch-threads", type=int, default=1)
+    args = p.parse_args()
+    import torch
+    torch.set_num_threads(args.torch_threads)
+    torch.manual_seed(args.seed)
+
+    games = load_games(args.data)
+    rng = np.random.default_rng(args.seed)
+    seeds = sorted({s for s, _ in games})
+    held = set(rng.choice(seeds, size=max(1, int(round(len(seeds) * args.holdout))), replace=False).tolist()) if len(seeds) > 1 else set()
+    train = stack([g for s, g in games if s not in held])
+    test = stack([g for s, g in games if s in held]) if held else None
+    model = build_model(args.seed, args.ppo_lr)
+    policy = model.policy
+    keys = sorted(model.observation_space.spaces)
+    missing = [k for k in keys if "obs_" + k not in train]
+    if missing:
+        raise SystemExit(f"recorded data lacks observation keys {missing}: record with the run10 encoding")
+    opt = torch.optim.Adam(policy.parameters(), lr=args.lr)
+    log = []
+    t0 = time.perf_counter()
+    for epoch in range(1, args.epochs + 1):
+        policy.train()
+        tot, nb = 0.0, 0
+        for b in batches(len(train["label"]), args.batch, rng):
+            obs = {k: torch.as_tensor(train["obs_" + k][b]) for k in keys}
+            dist = policy.get_distribution(obs, action_masks=train["mask"][b])
+            pi_loss = -dist.log_prob(torch.as_tensor(train["label"][b])).mean()
+            v = policy.predict_values(obs).flatten()
+            v_loss = torch.nn.functional.mse_loss(v, torch.as_tensor(train["return_"][b]))
+            loss = pi_loss + args.vf_coef * v_loss
+            opt.zero_grad()
+            loss.backward()
+            torch.nn.utils.clip_grad_norm_(policy.parameters(), 0.5)
+            opt.step()
+            tot, nb = tot + float(loss), nb + 1
+        policy.eval()
+        row = {"epoch": epoch, "loss": tot / max(nb, 1), "train": evaluate(policy, train, keys)}
+        if test is not None:
+            row["heldout"] = evaluate(policy, test, keys)
+        log.append(row)
+        held_txt = f", held-out accuracy {row['heldout']['accuracy']:.3f}" if test is not None else ""
+        print(f"epoch {epoch}: loss {row['loss']:.4f}, train accuracy {row['train']['accuracy']:.3f}{held_txt}", flush=True)
+    out = Path(args.out)
+    out.mkdir(parents=True, exist_ok=True)
+    model.save(str(out / "final"))
+    w = getattr(policy, "menu_weights", None)
+    (out / "bc_log.json").write_text(json.dumps({"args": vars(args), "games": len(games), "heldout_seeds": sorted(held),
+                                                  "train_decisions": int(len(train["label"])),
+                                                  "seconds": round(time.perf_counter() - t0, 1),
+                                                  "menu_w": w.detach().tolist() if w is not None else None, "epochs": log}, indent=2))
+    print(f"saved {out / 'final.zip'}")
+
+
+if __name__ == "__main__":
+    main()
