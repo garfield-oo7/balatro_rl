@@ -84,3 +84,43 @@ recipe went 0 for 8 on this failure; run10 is 1 for 2.
 What would change my mind: a second stopped seed (then pause and look at the first 100k steps with and
 without the feature). Cheap follow-up if wanted: shop choices per ante of seed 2's 500k and 1M
 checkpoints, to see when the pack habit locks in.
+
+## Addendum, 21 Oct 2026 (after the shop C diagnostic)
+
+Evidence: `logs/shop_panel_run10diag1M.log`, `runs/run10diag1M_shopC_panel/ckpt/*.jsonl`, and two
+per-decision passes over both 1M checkpoints on panel seeds (50 and 30 games, greedy, about 2 minutes,
+scripts in `/tmp/advisor_s2/`). Amendment 4 is in effect and is not reopened here.
+
+**1. The failure is the board, not the hand play, and shop C cannot fix it.** With C doing the
+shopping seed 2 still reaches 4.49 blinds (seed 1: 10.29). The per-game rows say why: under C seed 2
+ends 237 of 300 games with exactly one joker (mean 1.08; seed 1: 4.19), although C buys about 3.4
+jokers per game for it (0.76 per visit, 4.5 visits). The agent sells them. In 30 greedy games with its
+own shop seed 2 sold 40 jokers (seed 1: 5); 11 of those sales were at **blind select**, always holding
+2 jokers with under 5 dollars, a phase C does not control. The pack habit from section 1 and this
+sell habit are one loop: sell a joker, open a pack. Under C the pack half is gone and the sell half
+remains, so the board never grows past one joker and the run caps at Ante 2 to 3.
+
+Hand play per decision is not measurably worse. On 50 panel games at 1M (same games for both):
+best-combo rate 59% (seed 1: 52%), chosen play's menu value over the best on offer 0.68 (0.60),
+discards while a play already clears 1.7% of discards (0.4%; both near the pre-registered "near zero").
+Seed 2 discards more (53% of hand decisions against 37%) and plays a non-clearing hand with discards
+left less often (18% against 45%), which is the direction the discard feature was meant to push. The
+weak-board hypothesis cannot be excluded by these numbers (strong-board play is never exercised when
+the board is sold off), but nothing cheap shows a hand-play deficit. "Shop habit" becomes "board
+habit": the agent manages its jokers badly in every phase where it may, and the hand play looks fine.
+
+**2. Seeds 4 and 6, and run11.** No change: seed 4 continues, seed 6 after it, the verdict reads
+1, 3, 4, 5, 6. For run11 (run10 plus shop C in training, as run08): C removes the shop half of the
+loop but not SellJoker at blind select or during a blind, which stay with the agent. Pre-register
+"jokers at episode end" and "SellJoker outside the shop per game" as secondary readouts, and keep
+amendment 4's robustness count. If seed 2's loop is a run10-specific risk it will show in seeds 4
+and 6 first; write run11 after run10's verdict, not before.
+
+**3. Early warning for seeds 4 and 6 (monitoring only, not a stop rule).** Read at 300k from
+`data/training_curves.csv`. Seed 2 at 250k to 350k: `share_OpenBooster` 2.4%, `share_Reroll` 0.8%,
+`share_BuyCard` 2.9%, `share_SellJoker` 1.0%; the seven healthy run07-recipe seeds (run10_s1,
+run09m_s1-5, run09_s1): OpenBooster 0.6 to 1.8%, Reroll 1.5 to 3.3%, BuyCard 5.1 to 9.1%, SellJoker 0.7
+to 1.5%. Lines: OpenBooster above 2%, Reroll under 1%, or BuyCard under 4% at 300k, or blinds under
+half of seed 1's at the same step (seed 2 was 1.21 against 2.44). Two of the four together at 300k
+predicted seed 2 by 500k (OpenBooster 3.9%, Reroll 0.2%). Report it in the campaign log; the 1M rule
+still decides.
