@@ -19,18 +19,37 @@ The draws come from a generator seeded by the visible state (hand, deck size, ch
 and discards left), so the observation is a pure function of what the player sees, the same for the
 same state, and never reads the game's own random generator (the no-peek rule of entry 20). The honest
 scorer copies everything it writes (entry 19); tests check the live game is untouched.
+
+Speed (notes/decisions/advisor/run10_speedup_plan.md, bit-identical by tests/fixtures/discard_menu.pkl): each
+drawn hand's best play needs only the LOW bound, so `best_low` scores each combo once with the low stand-in
+rng instead of `Scorer.bounds`, which ran a second, high pass whenever a random effect rolled; the frozen
+blob leaves out the game rng, which the stand-in replaces on every thaw; and Suit, Rank and HandType pickle
+by name (same singleton members back, without the by-value constructor call). In "independent" rng mode a
+NOPEEK seed is still consumed per drawn hand, as `Scorer`'s freeze did.
 """
 from __future__ import annotations
 
+import copyreg
+import pickle
 import zlib
 from typing import Any
 
 import numpy as np
+from jackdaw.engine.data.enums import Rank, Suit
+from jackdaw.engine.data.hands import HandType
 
 from baselines import keep_sets
 from hand_features import PLAYING_PHASE, rank_id, structural_combos
 from honest_view import honest_scoring_view, player_view
-from pure_score import Scorer
+import pure_score
+
+
+def _by_name(member):
+    return getattr, (type(member), member.name)
+
+
+for _enum in (Suit, Rank, HandType):
+    copyreg.pickle(_enum, _by_name)
 
 DISCARD_TYPE = 1          # jackdaw ActionType.Discard
 DEFAULT_DRAWS = 6
@@ -43,8 +62,19 @@ def _state_seed(hand: list, deck: list, need: int, gs: dict[str, Any]) -> int:
 
 
 def best_low(gs: dict[str, Any], hand: list) -> int:
-    scorer = Scorer(gs, hand)
-    return max(int(scorer.bounds(c)[0].total) for c in structural_combos(hand))
+    """max over structural combos of Scorer(gs, hand).bounds(c)[0].total, computed with the low pass only."""
+    if pure_score._rng_mode != "copy":                       # noqa: SLF001  Scorer's freeze took a NOPEEK seed
+        next(pure_score._nopeek_seeds)                       # noqa: SLF001
+    blob = pickle.dumps((list(hand), gs.get("hand_levels"), gs["blind"], gs.get("jokers", []), None, gs.get("consumables", [])),
+                        protocol=pickle.HIGHEST_PROTOCOL)
+    best = None
+    for c in structural_combos(hand):
+        with pure_score.score_guard(gs) if pure_score._guard else pure_score._nullcontext():  # noqa: SLF001
+            total = int(pure_score._score_frozen(gs, blob, tuple(c), pure_score._BoundRandom("low")).total)  # noqa: SLF001
+        best = total if best is None else max(best, total)
+    if best is None:
+        raise ValueError("max() arg is an empty sequence")
+    return best
 
 
 def compute_discard_menu(raw: dict[str, Any], phase: str, bounds, table: list, size: int,
