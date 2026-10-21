@@ -16,8 +16,9 @@ to discard) closes part of that gap: student + C beats run07 + C on the panel.
 ## Recipe
 1. **Data.** `scripts/record_teacher.py --teacher lookahead` (draws 8, depth 2, as step 0) with shop C, on
    "TEACH" deals (never panel or training deals), recording every non-shop decision in the run10 encoding
-   (honest menu, discard menu with 6 draws, 640 actions). Target about 20,000 decisions (about 200 games at
-   about 99 decisions per game). Cost: measured by the timing run in the campaign log before freezing.
+   (honest menu, discard menu with 6 draws, 640 actions). Target about 20,000 decisions. Timing run (2 games,
+   beside two run10 trainings, logs/teacher_timing.log): 69 recorded decisions per game, 4.8 to 6.4 s each,
+   so about 290 games and about 112,000 CPU-seconds: about 4 h on 8 idle workers, about 8 h on 4 beside training.
 2. **Cloning.** `scripts/train_bc.py`: the run10 network (ScoredMenuPolicy, 64x64 Tanh, five menu weights),
    cross-entropy on the teacher's label under the mask plus value regression on the recorded returns
    (vf-coef 0.5), 20 epochs, 10% of games held out. Student seeds K (network initialisation) as decided below.
