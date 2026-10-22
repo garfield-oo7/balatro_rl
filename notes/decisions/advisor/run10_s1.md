@@ -74,3 +74,31 @@ only as a control if the student stalls at 11.5 and the per-slot head is not rea
 
 **Order:** finish run10's seeds; write the recorder and the cloning script now; label
 20k decisions on the Mac or after the lanes; pre-register and run the student, three seeds; run11 only as a control.
+
+## Addendum, 22 Oct 2026 (seed 4 evaluated)
+
+Evidence: `logs/shop_panel_run10_s4.log`, `eval_summary.csv` rows run10_s4 (7.59, 6.88 at 2M, 11.14 + C, -0.07 +/- 0.41
+against run07_s1 + C, Ante 5+ 43%), final weights from `runs/run10_s4/final.zip`, and the same per-decision pass on
+20 panel games (no teacher calls, 33 s).
+
+**1. Nothing in the note changes; "card choice, not timing" holds, weaker.** Seed 4's discard weights ended at
+1.01 / 1.03 (seed 1: 1.12 / 1.32; 0.42 / 0.49 at 2M against 0.61 / 0.71). At firing states it discards 59% of the
+time (seed 1 58%, run07 57%), plays through a non-clearing hand with a p >= 0.5 discard on offer 46 of 142 times
+(a third, as both others), and its discard lands on a rated keep-set 50% of the time (seed 1 75%, run07 30%), on the
+top slot 20% (31%, 12%). Seed 4 follows the feature about half as far as seed 1 and scores 0.24 lower with C; two
+seeds are not a trend, but the direction is the one the note predicts: following the feature more does not buy
+blinds. Verdict path unchanged: two of five seeds inside +/- 0.2 with CIs 0.4, "no measured difference" is now the
+likely reading on three seeds already.
+
+**2. Plan unchanged:** finish seeds 3, 5, 6, verdict, then teacher01. Comments on the draft:
+- Fix the pairing: student seeds against run07_sJ by K is fine, but also report against run10_sJ + C, the recipe
+  the student's encoding comes from.
+- Record `discards_left`, `hands_left` and the teacher's option values (not just the argmax) per decision; a
+  value-weighted loss or a later "timing" analysis needs them, and they cost nothing to store.
+- Three student seeds on one dataset is enough for the cloning verdict; the dataset, not the init, is the
+  variance that matters. Spend the saved hours on a larger dataset (30k) rather than more seeds.
+- Put the PPO fine-tune in a follow-up pre-registration: its stop rule (forgetting) is untested and its result
+  reads differently from the cloning verdict.
+- Add one gate: the student replayed on 50 recorded TEACH games must reproduce the held-out accuracy the trainer
+  reports (catches an encoding mismatch between recorder and `make_env`).
+- Record on the MacBook now; it does not touch the Linux lanes and removes the 4 to 8 hour wait.

@@ -63,3 +63,37 @@ def test_cloning_saves_a_run10_model_and_dagger_labels_with_the_teacher(tmp_path
         assert all(z["mask"][i, z["label"][i]] and z["mask"][i, z["acted"][i]] for i in range(len(z["label"])))
     moves = sum(json.loads(f.read_text())["student_moves"] for f in dagger.glob("game_*.json"))
     assert moves > 0                                                           # beta 0: the student acted, and differed somewhere
+
+
+def test_recorded_observations_replay_bitwise_in_a_fresh_env(tmp_path):
+    """The advisor's encoding gate: replaying a recorded game's actions in a fresh make_teacher_env reproduces every
+    recorded observation exactly, so the student trains on what it will see."""
+    import scripted_shop as ss
+    from record_teacher import make_teacher_env
+    _record(tmp_path, "--games", "1", "--first-seed", "7")
+    z = np.load(tmp_path / "game_7.npz")
+    keys = [k[4:] for k in z.files if k.startswith("obs_")]
+    assert {"hands_left", "discards_left", "v_play", "v_discard"} <= set(z.files)
+    env, ctrl = make_teacher_env(), ss.ShopController("C")
+    obs, _ = env.reset(seed=7)
+    ctrl.start(7)
+    i, done = 0, False
+    while not done:
+        raw, phase = env.raw_state, env._phase()  # noqa: SLF001
+        ctrl.observe(raw, phase)
+        mask, table = env.action_masks(), env.action_table
+        decision = ctrl.act(raw, phase, mask, table)
+        if decision is None:
+            for k in keys:
+                assert np.array_equal(obs[k], z["obs_" + k][i]), (i, k)
+            assert int(z["hands_left"][i]) == int(raw.get("hands_left", 0) or 0)
+            a = int(z["acted"][i])
+            i += 1
+        else:
+            a = decision[0]
+        fa = table[a] if a < len(table) else None
+        if fa is not None:
+            ctrl.record_action(raw, phase, fa, decision[1] if decision is not None else "")
+        obs, _, term, trunc, _ = env.step(a)
+        done = term or trunc
+    assert i == len(z["label"])

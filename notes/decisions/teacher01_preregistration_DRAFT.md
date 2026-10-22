@@ -54,3 +54,12 @@ by a rule is reported and counts against robustness, as run10's amendment 4.
   DAgger states) or each gets its own deals.
 - When to run: after run10's verdict (the box is busy until about midday 23 Oct SGT), or recording on the
   MacBook in parallel.
+
+## Advisor comments on this draft (22 Oct, notes/decisions/advisor/run10_s1.md addendum)
+- Also report students against run10_sJ + C, the recipe whose encoding they use, beside run07_sJ + C.
+- Done in the tooling: the recorder stores hands and discards left and the lookahead's option values
+  (`v_play`, `v_discard`) per decision, for a value-weighted loss or a timing analysis later.
+- Gate, done as a test (tests/test_teacher_route.py): recorded observations replay bit for bit in a fresh
+  environment, so recorder and student see the same encoding.
+- Suggested settings: three student seeds on one larger dataset (about 30,000 decisions) rather than five seeds;
+  the PPO fine-tune as a follow-up pre-registration; record on the MacBook now, off the Linux lanes.

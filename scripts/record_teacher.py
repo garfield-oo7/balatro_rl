@@ -15,7 +15,9 @@ student's choice.
 One compressed file per game, `<out>/game_<seed>.npz`, so a stopped run resumes by skipping finished
 games. Fields: one array per observation key, `mask` (bool), `label` (teacher's action), `acted`
 (the action taken), `reward` (summed over the env steps until the next recorded decision, scripted shop
-steps included), `phase`, and `return_` (discounted by `--gamma` per recorded decision, the step PPO sees).
+steps included), `phase`, `return_` (discounted by `--gamma` per recorded decision, the step PPO sees),
+`hands_left`, `discards_left`, and the lookahead's option values `v_play` (best play) and `v_discard` (best
+discard; NaN where it did not search: a clearing play, no discard left, or another phase).
 
 Usage:
     .balatro/bin/python scripts/record_teacher.py --teacher greedy --games 2 --out /tmp/teach_smoke      # smoke
@@ -53,7 +55,8 @@ def play_and_record(env, teacher, ctrl, seed: int, student=None, beta: float = 1
     teacher.start(seed)
     obs, info = env.reset(seed=seed)
     ctrl.start(seed)
-    rec: dict[str, list] = {"mask": [], "label": [], "acted": [], "reward": [], "phase": []}
+    rec: dict[str, list] = {"mask": [], "label": [], "acted": [], "reward": [], "phase": [], "hands_left": [], "discards_left": [],
+                            "v_play": [], "v_discard": []}
     obs_keys = sorted(obs)
     for k in obs_keys:
         rec["obs_" + k] = []
@@ -69,6 +72,9 @@ def play_and_record(env, teacher, ctrl, seed: int, student=None, beta: float = 1
         else:
             m = ctrl.restrict(raw, phase, mask, table)
             label = int(teacher.predict(obs, action_masks=m)[0])
+            opts = getattr(getattr(teacher, "player", None), "last_options", None) or []
+            v_play = [v for (kind, _), v in opts if kind == "play"]
+            v_disc = [v for (kind, _), v in opts if kind != "play"]
             illegal_labels += int(not m[label])
             if student is not None and rng.random() >= beta:
                 a = int(student.predict(obs, action_masks=m, deterministic=True)[0])
@@ -81,6 +87,10 @@ def play_and_record(env, teacher, ctrl, seed: int, student=None, beta: float = 1
             rec["acted"].append(a)
             rec["reward"].append(0.0)
             rec["phase"].append(phase)
+            rec["hands_left"].append(int(raw.get("hands_left", 0) or 0))
+            rec["discards_left"].append(int(raw.get("discards_left", 0) or 0))
+            rec["v_play"].append(max(v_play) if v_play else np.nan)        # the lookahead's option values (NaN when it
+            rec["v_discard"].append(max(v_disc) if v_disc else np.nan)     # did not search: shortcut or other phase)
             pending = len(rec["reward"]) - 1
         fa = table[int(a)] if int(a) < len(table) else None
         if fa is not None:
@@ -98,7 +108,9 @@ def play_and_record(env, teacher, ctrl, seed: int, student=None, beta: float = 1
     arrays = {k: np.stack(v) for k, v in rec.items() if k.startswith("obs_")} if n else {}
     arrays.update(mask=np.array(rec["mask"], dtype=bool), label=np.array(rec["label"], dtype=np.int64),
                   acted=np.array(rec["acted"], dtype=np.int64), reward=np.array(rec["reward"], dtype=np.float32),
-                  phase=np.array(rec["phase"]), return_=out)
+                  phase=np.array(rec["phase"]), return_=out, hands_left=np.array(rec["hands_left"], dtype=np.int16),
+                  discards_left=np.array(rec["discards_left"], dtype=np.int16), v_play=np.array(rec["v_play"], dtype=np.float32),
+                  v_discard=np.array(rec["v_discard"], dtype=np.float32))
     summary = {"seed": seed, "decisions": n, "steps": steps, "blinds": int(info.get("run/blinds_beaten", 0)),
                "ante": int(info.get("run/ante", 1)), "won": int(bool(info.get("run/won", False))),
                "illegal_labels": illegal_labels, "student_moves": int(np.sum(arrays["acted"] != arrays["label"])) if n else 0}

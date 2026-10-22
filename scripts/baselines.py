@@ -179,6 +179,7 @@ class ScriptedPlayer:
         self.env: RunWrapper | None = None
 
     def act(self) -> int:
+        self.last_options = None           # set by the lookahead's hand decisions only
         env = self.env
         table = env.env._action_table  # noqa: SLF001
         types = {t.action_type for t in table}
@@ -226,6 +227,7 @@ class ScriptedPlayer:
         # lookahead
         deck = list(gs.get("deck", []))
         acts = self.look.options(gs, hand, deck, hands_left, discards_left, need, self.look.depth, best, s)
+        self.last_options = acts           # kept for record_teacher.py (option values); no effect on the choice
         (kind, target), v = max(acts, key=lambda kv: (kv[1], kv[0][0] == "play"))
         if kind == "play":
             return offered_play[best]
