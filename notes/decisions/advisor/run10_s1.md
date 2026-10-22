@@ -102,3 +102,20 @@ likely reading on three seeds already.
 - Add one gate: the student replayed on 50 recorded TEACH games must reproduce the held-out accuracy the trainer
   reports (catches an encoding mismatch between recorder and `make_env`).
 - Record on the MacBook now; it does not touch the Linux lanes and removes the 4 to 8 hour wait.
+
+## Addendum 2, 22 Oct 2026 (seed 3 evaluated)
+
+Evidence: `logs/shop_panel_run10_s3.log` (plain 7.76, 6.79 at 2M; + C 11.76 +/- 0.49, +0.38 +/- 0.43 against
+run07_s3 + C, Ante 5+ 48%, gates pass); seed 5 and 6 early-warning signs from `data/training_curves.csv`. No new compute.
+
+**1. Seed 3 is the best run10 copy so far, and still inside noise.** +0.38 with a CI of 0.43 touches zero from
+above, and part of it is the partner: run07_s3 + C (11.38) sits between s1 (11.21) and s2 (11.74), and run09m's
+five models were +0.11 to +0.22 against it with no change in recipe. Read against the recipe's band, 11.76 is the
+top of the 11.1 to 11.8 every PPO model has landed in under C, not outside it. Three completed seeds now read
++0.17 / -0.07 / +0.38; the pooled mean is about +0.16, and IMPROVES needs seeds 5 and 6 both above zero and this
+seed's interval to hold, which no earlier recipe has managed. Expected verdict unchanged: no measured difference,
+one stopped seed.
+
+**2. No case for changing the plan.** Seeds 5 and 6 are healthy on all four signs at 300k, seed 6 is at run10_s1's
+level at 0.9M (4.4), and 13 hours buys the five-seed verdict the amendment restored. Finish them, read the verdict,
+then teacher01. If the owner wants the hours used, the recorder for teacher01 can run on the MacBook now.
