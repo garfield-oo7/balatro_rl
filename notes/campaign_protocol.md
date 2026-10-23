@@ -43,6 +43,9 @@ run name (log to `logs/<run>.resume.log`), restart the queues, and log a crash a
 
 ### 6. After every finished training run and every finished evaluation: the advisor round
 1. Log the result (numbers from the data CSVs or logs, with their source) and commit data plus log together.
+   When an arm or a pre-registered verdict finishes, or at the latest once a day while results arrive, also write
+   the lab-notebook entry and rebuild the results page (AGENTS.md "After every training run"); interim entries
+   are fine and say they are interim. The notebook is the owner's view; the log is the agents'.
 2. Send it to the **advisor**: a Claude Fable sub-agent that did not do the work. Claude Code: the Agent tool with
    `model: fable`, or `SendMessage` to continue the same advisor on the same experiment. Codex or another
    provider: T3 `delegate_task` with the Claude Fable model from `orchestrator_capabilities`. Brief it with
