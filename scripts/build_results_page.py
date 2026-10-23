@@ -248,7 +248,7 @@ tr.best td { background: var(--felt-soft); }
 <div class="grid one">
   <div class="card">
     <h2>run08 to run10 against run07, seed for seed, all with shop C</h2>
-    <p class="note">Every PPO change since run07 is measured the same way: the trained copy plays its hands and picks its blinds, scripted shop C makes every shop decision, and the result on each of the 300 panel seeds is subtracted from the paired run07 copy's (entries 27, 31 and 32). A dot is the mean difference in blinds per run; the bar is its 95% interval. A recipe improves only if every copy's bar sits right of zero. Blue: run10, the current experiment (interim until seeds 5 and 6 are evaluated). Gray: earlier recipes. Gold: the scripted lookahead player, the teacher candidate.</p>
+    <p class="note">Every PPO change since run07 is measured the same way: the trained copy plays its hands and picks its blinds, scripted shop C makes every shop decision, and the result on each of the 300 panel seeds is subtracted from the paired run07 copy's (entries 27, 31 and 32). A dot is the mean difference in blinds per run; the bar is its 95% interval. A recipe improves only if every copy's bar sits right of zero. Blue: run10, five completed seeds (verdict: no measured difference, entry 32). Gray: earlier recipes. Gold: the scripted lookahead player, the teacher candidate.</p>
     <div class="chart" id="c-paired"><div class="tip"></div></div>
     <div class="legend" id="l-paired"></div>
     <p class="read"><b>How to read it.</b> __PAIRED_READ__</p>
