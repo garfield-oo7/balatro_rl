@@ -167,3 +167,17 @@ def test_board_matched_records_the_cross_recipe_replay_check(monkeypatch):
     assert row["x_run10_s3"] == 1
     assert "x_run07_s2" not in row
     assert {"g_run10_s3", "s_run10_s3", "g_run07_s2", "s_run07_s2"} <= set(row)
+
+
+def test_table_cut_counter_counts_only_cuts_past_max_actions_and_calls_through():
+    import numpy as np
+    import jackdaw.env.gymnasium_wrapper as jw
+    fa._install_cut_counter()
+    fa._install_cut_counter()                                  # idempotent: one wrapper, not two
+    fa.TABLE_CUTS[0] = 0
+    items = list(range(jw.MAX_ACTIONS + 7))
+    out = jw._subsample(items, jw.MAX_ACTIONS, np.random.default_rng(0))
+    assert len(out) == jw.MAX_ACTIONS and fa.TABLE_CUTS[0] == 1
+    jw._subsample(list(range(300)), 218, np.random.default_rng(0))   # a combo cut is not a table cut
+    jw._subsample(list(range(10)), jw.MAX_ACTIONS, np.random.default_rng(0))
+    assert fa.TABLE_CUTS[0] == 1

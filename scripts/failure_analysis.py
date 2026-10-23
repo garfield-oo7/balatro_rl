@@ -105,6 +105,25 @@ def slot_of(env, fa) -> int:
     return i
 
 
+TABLE_CUTS = [0]       # run10 readout 7: tables jackdaw cut at random past MAX_ACTIONS during the analysed panel game
+
+
+def _install_cut_counter() -> None:
+    """Count jackdaw's random table cuts past MAX_ACTIONS (not the 218-combo cuts per card-select type). Calls
+    through to the original, so play is unchanged."""
+    import jackdaw.env.gymnasium_wrapper as jw
+    if getattr(jw._subsample, "_counts_cuts", False):  # noqa: SLF001
+        return
+    orig = jw._subsample  # noqa: SLF001
+
+    def counted(items, budget, rng):
+        if budget == jw.MAX_ACTIONS and len(items) > budget:
+            TABLE_CUTS[0] += 1
+        return orig(items, budget, rng)
+    counted._counts_cuts = True
+    jw._subsample = counted  # noqa: SLF001
+
+
 def canon(v, d=0):
     """Game state as plain values, for comparing two replays of one game. sort_id is left out: jackdaw's card
     counter is process-wide and never reset, so two replays in one process differ by a constant offset."""
@@ -205,12 +224,15 @@ def analyse_seed(agent: str, model, seed: int, ctrl: ss.ShopController, recorded
     import torch
     flags = ss.recipe_flags(agent)                             # the agent's recipe's env (run10: discard menu, 640 slots)
     env = Recorder(make_env(honest_menu=True, **flags))
+    _install_cut_counter()
+    TABLE_CUTS[0] = 0
     row = ss.play_seed(env, model, ctrl, seed)
+    cuts = TABLE_CUTS[0]
     rec = recorded.get(seed)
     ok = rec is not None and int(rec["blinds"]) == row["blinds"] and int(rec["steps"]) == row["steps"]
     blinds_seen = [b for _, b in env.starts]
     out = {"agent": agent, "seed": seed, "blinds": row["blinds"], "ante": row["ante"], "won": row["won"],
-           "replay_matches": int(ok), "blinds_seen": "|".join(blinds_seen)}
+           "replay_matches": int(ok), "blinds_seen": "|".join(blinds_seen), "table_cuts": cuts}
     if row["won"] or not env.starts:
         return out
     start, name = env.starts[-1]
@@ -271,6 +293,9 @@ def summary(rows: list[dict], sampled: str = "run07") -> list[str]:
         n = len(deaths)
         lab = Counter(r["label"] for r in deaths)
         lines.append(f"{agent}: games {len(rs)}, replay matches {sum(r['replay_matches'] for r in rs)}, wins {sum(r['won'] for r in rs)}, deaths {n}")
+        cut = [int(r["table_cuts"]) for r in rs if r.get("table_cuts") not in (None, "")]   # rows before 24 Oct have none
+        if cut:
+            lines.append(f"  tables cut past MAX_ACTIONS in the panel game: {sum(cut)} in {sum(c > 0 for c in cut)} of {len(cut)} games")
         if not n:
             continue
         lines.append("  labels: " + ", ".join(f"{k} {lab[k]} ({lab[k] / n:.0%})" for k in ("in_reach", "out_weak_board", "out_strong_board")))
