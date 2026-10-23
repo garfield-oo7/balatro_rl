@@ -891,5 +891,83 @@ scripts/sync_machines.sh pull user@mac --go                              # bring
   <li>A conditional readout ("on the blinds the student failed") and an unconditioned one ("on every panel seed") answer different questions; entry 27 had the first, this entry the second, and the gap shrank from about 2× to about 15%.</li></ul>
 </div>
 
+<div class="entry" id="run09">
+  <div class="head"><span class="num">31</span><h2>run09: a sharper menu from the start and a wider network. Neither changes how far the agent gets with shop C; the menu weight was an early bottleneck, not the ceiling.</h2><span class="date">20 to 21 Oct 2026, written 24 Oct</span></div>
+  <div class="files">notes/decisions/run09_preregistration.md · notes/decisions/run09_campaign.tsv (amendments 1 and 2) · notes/decisions/advisor/run09m_armB.md · notes/decisions/advisor/run09_armA_s1.md · rows run09m_s*, run09_s1 (plain, @2M, +shopC) in data/jackdaw_ca0c061/ · data/jackdaw_ca0c061/failure_analysis/summary_run09m.txt</div>
+  <h3>Why</h3>
+  <p>The training-process audit found that run07's hand play comes almost entirely from the scored menu's logit bias: a learned weight multiplies each offered hand's score and adds it to that hand's logit (the network's raw preference before the softmax). That weight was still rising in a straight line at 5M steps (1.84, 3.49, 6.32 at 1M, 2M, 5M), as if the learning rate, not the game, set its pace. run09 tested two readings of that with one change each from run07's recipe, five training seeds per arm.</p>
+  <ul><li><b>Arm A (run09)</b>: a wider network, 256 and 256 ReLU units instead of 64 and 64 Tanh. Can a bigger network learn more hand play than the menu bias gives?</li>
+  <li><b>Arm B (run09m)</b>: run07's network with the menu weight starting at 6 (where run07 ended) instead of 0.5. With a sharp menu from step 0, what does the small network add?</li></ul>
+  <h3>Command</h3>
+  <pre>.balatro/bin/python scripts/train_ppo_baseline.py --timesteps 5000000 --n-envs 8 --seed K --honest-menu --menu-init 6 --subproc --torch-threads 1 --run-name run09m_sK                       # arm B, K = 1..5
+.balatro/bin/python scripts/train_ppo_baseline.py --timesteps 5000000 --n-envs 8 --seed 1 --honest-menu --net-arch 256 256 --activation relu --lr 1e-4 --subproc --torch-threads 1 --run-name run09_s1   # arm A, amendments 1 and 2
+.balatro/bin/python scripts/reevaluate.py --agents run09m_sK run09m_sK@2M                                       # plain rows, own shop
+.balatro/bin/python scripts/scripted_shop.py --run run09m --arms A C --versus run07 --record                    # the verdict panel
+.balatro/bin/python scripts/failure_analysis.py --run run09m --workers 3</pre>
+  <p>Pre-registered rule, per arm: on each of the 300 panel seeds, blinds beaten by run09_sK + shop C minus the recorded run07_sJ + shop C (J = ((K &minus; 1) mod 3) + 1, so seeds 4 and 5 pair with run07_s1 and s2). IMPROVES if all five 95% intervals are above zero, WORSE if all five are below, otherwise no measured difference.</p>
+  <h3>What happened to arm A</h3>
+  <p>Arm A's first seed hit a pre-registered stop rule at 254k steps: approx_kl (how far one update moves the policy) and the clip fraction stayed above 0.02 and 0.15 from the first update. A wider ReLU network takes bigger steps at the same learning rate. Two 250k diagnosis runs picked lr 1e-4 (amendment 1). Training then showed the cost the amendment predicted: the menu weight grew at a third of run07's pace (2.86 at 5M, where run07 was at about 1.6M). After seed 1 the owner ended the arm (amendment 2): at lr 1e-4 it tests width and a slower menu together, so four more seeds could not answer the width question. run09_s1 is a single-seed readout with no verdict.</p>
+  <h3>What was observed (300 panel seeds, greedy, jackdaw ca0c061)</h3>
+  <table><tr><th>Model</th><th>Own shop</th><th>With shop C</th><th>C minus paired run07 + C</th><th>Menu weight at 1M / 2M / 5M</th></tr>
+  <tr><td>run07_s1 / s2 / s3 (entry 22, 24)</td><td>7.87 / 7.63 / 7.77</td><td>11.21 / 11.74 / 11.38</td><td>&ndash;</td><td>1.84 / 3.49 / 6.32</td></tr>
+  <tr><td><b>run09m_s1 to s5 (arm B)</b></td><td>8.02 / 7.89 / 7.43 / 7.83 / 7.73</td><td>11.52 / 11.53 / 11.60 / 11.56 / 11.49</td><td>+0.31 / &minus;0.21 / +0.22 / +0.35 / &minus;0.25, each &plusmn; 0.39 to 0.45</td><td>4.4 to 4.5 / 5.6 to 5.9 / 7.8 to 8.1</td></tr>
+  <tr><td>run09m @2M</td><td>7.51 / 7.73 / 7.50 / 7.14 / 7.09</td><td>11.34 / 11.13 / 11.12 / 11.26 / 11.36</td><td>+0.13 / &minus;0.61 / &minus;0.26 / +0.05 / &minus;0.38</td><td>&ndash;</td></tr>
+  <tr><td>run09_s1 (arm A, one seed)</td><td>7.23</td><td>10.42</td><td>&minus;0.79 &plusmn; 0.45 (and &minus;1.32, &minus;0.96 against s2, s3)</td><td>0.89 / 1.41 / 2.86</td></tr></table>
+  <ul><li><b>Arm B verdict: no measured difference</b> from run07 + C: every one of the five intervals contains zero. Pooled, arm B is about 0.1 blinds ahead.</li>
+  <li>The mixed signs come from the partner, not from arm B. The five arm B models sit within 0.11 blinds of each other under C; all five are ahead of run07_s1 + C and behind run07_s2 + C. run07_s2 is the strongest of the three run07 copies.</li>
+  <li>Own shop, paired against run07: +0.15, +0.26, &minus;0.34, &minus;0.04, +0.10 (intervals about 0.42). Also no measured difference.</li>
+  <li>Head start: at 2M arm B already plays at run07's final level with C (no measured difference on any of the five pairs). Its last 3M steps added only +0.13 to +0.48 under C.</li>
+  <li>Arm A seed 1 is behind every run07 copy, plain and with C, by about what run07 itself was at 2M. Its blinds tracked its slow menu weight.</li>
+  <li>Failure bands for arm B's 1,490 fatal blinds match run07's 893: in reach 62% (run07 65%), the lookahead clears 57% of them (59%), arm B's own sampled play clears at least one of 8 tries on 45% (50%). Ante 5 or later: 46 to 50% (run07 48%).</li>
+  <li>Gates passed for both arms: 0 unexplained score mismatches; arm A of the shop panel (no shop control) reproduces each model's plain row on all 300 seeds.</li>
+  <li><b>Not yet measured.</b> The board-matched readout (arm B and run07 players on run07 + C's fatal blinds) stopped partway when the box rebooted on 22 Oct and resumes after run10's training; this entry gets its number then. Sampled plain rows were pre-registered and never run; they run with run10's (entry 32).</li></ul>
+  <h3>What this does and does not mean</h3>
+  <ul><li><b>The audit's mechanism holds, its consequence does not.</b> The menu weight's pace is set by the learning rate: arm B's five seeds drift together from 3 to 7.8, run07's from 0.5 to 6.3, arm A's at a third of the pace with a third of the learning rate. But arm B ends with a sharper menu than run07 ever had and plays the same. Greedy play takes the largest logit; once the menu term dominates, a larger weight changes nothing.</li>
+  <li><b>The ceiling is elsewhere.</b> run07, run08 and arm B all land at 11.2 to 11.7 blinds with shop C, and the lookahead player is 1.5 to 1.6 above every arm B model, the same gap it had over run07 (entry 30). What limits the networks is a decision the menu does not score; discards were the measured candidate, which is run10.</li>
+  <li><b>Arm A says nothing about width.</b> One seed, with width and learning rate changed together. A clean width test would be 256 and 256 ReLU at lr 1e-4 with the menu starting at 6; it is noted as a candidate, not scheduled.</li>
+  <li>The 2M head start is real but small, and no practical win for a 5M budget.</li></ul>
+  <h3>What this suggests next</h3>
+  <p>run10 (entry 32) gives the discard actions the same scored treatment the play actions have. If that also lands in the 11.2 to 11.7 band, the next step is the teacher route: copy the lookahead's choices directly (behaviour cloning) rather than hope PPO finds them.</p>
+  <h3>Learn</h3>
+  <ul class="learn"><li>Primer §4.2 (PPO's clipped update): approx_kl and the clip fraction measure how far each update moves the policy. A wider network moved too far at the same learning rate, and the stop rule caught it in the first quarter of a million steps.</li>
+  <li>Changing two things at once (width and learning rate) leaves a result nobody can read. Stopping arm A after one seed saved 11 hours that could not have answered its question.</li>
+  <li>With a paired comparison, check whether the sign follows the model or its partner. Here it followed the partner.</li></ul>
+</div>
+
+<div class="entry" id="run10">
+  <div class="head"><span class="num">32</span><h2>run10, in progress: scored discards. The network uses the new feature and discards toward better keep-sets, and three finished seeds score the same as run07 with shop C. One seed stopped at 1M; the verdict waits for seeds 5 and 6.</h2><span class="date">20 to 24 Oct 2026</span></div>
+  <div class="files">scripts/discard_menu.py · notes/decisions/run10_preregistration.md · notes/decisions/run09_campaign.tsv (amendments 3 to 5) · notes/decisions/advisor/run10_s1.md · notes/decisions/advisor/run10_s2_stop.md · rows run10_s* in data/jackdaw_ca0c061/</div>
+  <h3>Why</h3>
+  <p>Entry 27 measured where hand play loses: at the blinds the networks die on, the lookahead player clears 59% and the networks 31%, and the difference is mostly discards. The scored menu (entry 20) gave each PlayHand action a score feature and a logit bias, the project's largest gain. Discard actions had nothing like it. run10 gives them the same treatment. When no play clears the blind and a discard is left, each keep-set the lookahead would consider gets a quick estimate from 6 random redraws: the share that clear, and the mean best score over the chips needed. Two new learned weights add these to the Discard logits. Entry 31 then found that the play-side menu is not the ceiling, which made discards the main candidate.</p>
+  <h3>Command</h3>
+  <pre>.balatro/bin/python scripts/train_ppo_baseline.py --timesteps 5000000 --n-envs 8 --seed K --discard-menu --discard-draws 6 --actions 640 --seed-in-prefix --subproc --torch-threads 1 --run-name run10_sK
+.balatro/bin/python scripts/reevaluate.py --agents run10_sK run10_sK@2M
+.balatro/bin/python scripts/scripted_shop.py --run run10 --models run10_sK --arms A C --versus run07 --record</pre>
+  <p>The rule is run09's: per panel seed, run10_sK + shop C minus run07_sJ + shop C, J = ((K &minus; 1) mod 3) + 1; IMPROVES only if all five intervals are above zero. Two expected no-ops are in the recipe: a 640-slot action table (run07's env drops actions at random past 500 slots on 0.24% of steps) and a training seed in the deal prefix, so the five seeds see different games.</p>
+  <h3>What happened during training</h3>
+  <ul><li><b>Slower than measured.</b> The pre-registration estimated 360 steps per second alone; seed 1 ran at 72 to 110. The feature is computed only where no play clears, which grows as the policy reaches harder blinds, and the eight game workers wait for the slowest one each step, so only about 2 of 8 cores were busy. The owner approved two seeds side by side (amendment 3). An exact speed-up (same results, 7% faster) went in for seeds 3 to 6.</li>
+  <li><b>Seed 2 stopped at 1M</b> under the pre-registered rule (training blinds 2.47, line 3.0). The advisor's diagnosis: it opened packs on 5% of its actions, rerolled almost never, and sold the jokers it bought, so it never built a board. With shop C buying for it on the panel it still scored 4.49 against seed 1's 10.29 at the same step, because it sold C's jokers at blind select, a moment C does not control. Its hand play on matched states was not worse. The owner kept seed 2 stopped and reported, and added seed 6 (amendment 4). The stop counts against robustness: a second stopped seed would make run10 "less robust than run07" whatever the intervals say.</li>
+  <li><b>A reboot</b> on 22 Oct 18:39 SGT killed seeds 5 and 6 at 3.17M and 3.52M. Both resumed from their last 50k checkpoint (amendment 5, the pre-registered crash rule); after a resume the episode stream differs from an uninterrupted run.</li></ul>
+  <h3>What was observed so far (300 panel seeds, greedy, jackdaw ca0c061)</h3>
+  <table><tr><th>Seed</th><th>Own shop (final / 2M)</th><th>With shop C</th><th>C minus paired run07 + C</th><th>Discard weights at 5M</th></tr>
+  <tr><td>run10_s1</td><td>7.70 / 6.95</td><td>11.38</td><td>+0.17 &plusmn; 0.44 (run07_s1)</td><td>1.12 / 1.32</td></tr>
+  <tr><td>run10_s3</td><td>7.76 / 6.79</td><td>11.76</td><td>+0.38 &plusmn; 0.43 (run07_s3)</td><td>0.99 / 1.12</td></tr>
+  <tr><td>run10_s4</td><td>7.59 / 6.88</td><td>11.14</td><td>&minus;0.07 &plusmn; 0.41 (run07_s1)</td><td>1.00 / 1.03</td></tr>
+  <tr><td>run10_s5, s6</td><td colspan="4">training, then the evaluation queue (24 Oct)</td></tr>
+  <tr><td>run07_s1 / s2 / s3</td><td>7.87 / 7.63 / 7.77</td><td>11.21 / 11.74 / 11.38</td><td>&ndash;</td><td>&ndash;</td></tr></table>
+  <ul><li>Gates pass on every finished seed: 0 unexplained score mismatches, and the panel's no-shop arm reproduces each plain row.</li>
+  <li><b>The feature is used.</b> The discard weights grow from 0 to about 1 by 5M and are still rising. On 40 matched games (advisor, seed 1), when nothing clears, run10 discards toward a keep-set the lookahead would consider 75% of the time against run07's 30%, and its kept hands have a higher estimated clear chance (0.19 against 0.07).</li>
+  <li><b>The play-or-discard choice did not move.</b> Both models discard 57 to 58% of the time when nothing clears, and both play a non-clearing hand about a third of the time while a discard with at least even odds was on offer.</li>
+  <li>Own shop at 2M, run10's three seeds (6.79 to 6.95) sit inside run07's 2M range (6.61 to 7.41).</li></ul>
+  <h3>What this does and does not mean (so far)</h3>
+  <ul><li>Three seeds within &plusmn;0.4 of run07 + C. IMPROVES needs all five intervals above zero, which no seed has yet. The advisor's expected verdict is no measured difference.</li>
+  <li>If so, run10 says the depth-one discard estimate is not what separates the lookahead from the networks. The lookahead's edge is in when to discard and in looking two steps ahead, and a per-action feature does not supply that. A teacher that supplies whole decisions (teacher01) does.</li>
+  <li>The mechanism readouts (discard metrics on 50 panel seeds, board-matched play on run07's fatal blinds, failure bands, the 2M checkpoint with C, sampled rows, the action-table overflow count) were pre-registered but never scheduled during the campaign. They run after the verdict (owner's decision, 24 Oct) and complete this entry.</li></ul>
+  <h3>Learn</h3>
+  <ul class="learn"><li>Primer §6.1 (combinatorial actions): with 218 discard actions, each one's logit learns only when it is sampled. A shared per-action feature lets one learned weight speak for all of them; the weight grew, so the gradient did reach it.</li>
+  <li>A feature can change behaviour without changing the score. Read the behaviour (which cards, how often) before reading "no effect" as "not used".</li>
+  <li>A stop rule exists so a broken seed is reported, not hidden. Seed 2 stays in the write-up, and a replacement seed restores the verdict's power without erasing it.</li></ul>
+</div>
+
 <p class="foot">Lab notebook · appended as the project moves · the repo is the source of truth when they disagree.</p>
 </div>
