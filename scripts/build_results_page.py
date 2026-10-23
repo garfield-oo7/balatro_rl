@@ -42,6 +42,61 @@ def upgrade_table(summary: list[dict]) -> str:
     return "\n".join(rows)
 
 
+def paired_vs_run07() -> list[dict]:
+    """Each model + shop C minus its run07_sJ + shop C partner per panel seed (J = ((K - 1) mod 3) + 1, the
+    pre-registered pairing of entries 27, 31 and 32), mean and 95% CI, from jackdaw_<UPGRADE>/per_seed.csv."""
+    import math
+    import re
+    import statistics as st
+    path = DATA / f"jackdaw_{UPGRADE}" / "per_seed.csv"
+    if not path.exists():
+        return []
+    blinds: dict[str, dict[int, int]] = {}
+    for r in csv.DictReader(open(path)):
+        blinds.setdefault(r["agent"], {})[int(r["seed"])] = int(r["blinds"])
+    groups = (("run08", "run08: shop C in training", "other"), ("run09m", "run09 arm B: menu starts at 6", "other"),
+              ("run09", "run09 arm A: 256x256 ReLU, lr 1e-4", "other"), ("run10", "run10: scored discards", "run10"))
+    out = []
+    for run, recipe, role in groups:
+        for agent in sorted(a for a in blinds if re.fullmatch(rf"{run}_s\d+\+shopC", a)):
+            k = int(agent.split("_s")[1].split("+")[0])
+            out.append(dict(recipe=recipe, role=role, model=agent.split("+")[0], partner=f"run07_s{(k - 1) % 3 + 1}"))
+    out += [dict(recipe="lookahead player (scripted, entry 30)", role="lookahead", model="lookahead", partner=f"run07_s{j}") for j in (1, 2, 3)]
+    rows = []
+    for o in out:
+        a = blinds.get("lookahead+shopC scripted" if o["model"] == "lookahead" else o["model"] + "+shopC", {})
+        b = blinds.get(o["partner"] + "+shopC", {})
+        seeds = sorted(set(a) & set(b))
+        if len(seeds) < 2:
+            continue
+        d = [a[x] - b[x] for x in seeds]
+        rows.append({**o, "n": len(d), "mean": round(st.mean(d), 3), "ci": round(1.96 * st.stdev(d) / math.sqrt(len(d)), 3),
+                     "blinds": round(st.mean(a[x] for x in seeds), 2)})
+    return rows
+
+
+def paired_table(rows: list[dict]) -> str:
+    return "\n".join(f"<tr><td>{r['recipe']}</td><td>{r['model']}</td><td>{r['partner']} + C</td><td class=num>{r['blinds']:.2f}</td>"
+                     f"<td class=num>{r['mean']:+.2f} ± {r['ci']:.2f}</td></tr>" for r in rows)
+
+
+def paired_read(rows: list[dict]) -> str:
+    ppo = [r for r in rows if r["role"] != "lookahead"]
+    look = [r for r in rows if r["role"] == "lookahead"]
+    if not ppo:
+        return ""
+    above = sum(r["mean"] - r["ci"] > 0 for r in ppo)
+    below = sum(r["mean"] + r["ci"] < 0 for r in ppo)
+    t = (f"Each row is one trained copy with shop C, minus the run07 copy it is paired with, on the same 300 panel seeds. "
+         f"The PPO copies range from {min(r['mean'] for r in ppo):+.2f} to {max(r['mean'] for r in ppo):+.2f} blinds per run. "
+         f"{above} of {len(ppo)} intervals lie wholly above zero and {below} wholly below. ")
+    if look:
+        t += (f"The scripted lookahead player, against the same partners, is {min(r['mean'] for r in look):+.2f} to "
+              f"{max(r['mean'] for r in look):+.2f}. ")
+    return t + ("No change to the PPO recipe so far has moved hand play with shop C out of run07's band. The lookahead's lead is "
+                "what a teacher run would try to copy.")
+
+
 PAGE_METRICS = ("mean_blinds_beaten", "entropy_loss", "explained_variance")
 
 
@@ -57,10 +112,12 @@ def main() -> None:
     up = DATA / f"jackdaw_{UPGRADE}"
     summary2 = read(f"jackdaw_{UPGRADE}/eval_summary.csv") if (up / "eval_summary.csv").exists() else []
     hist2 = read(f"jackdaw_{UPGRADE}/eval_histogram.csv") if (up / "eval_histogram.csv").exists() else []
-    payload = json.dumps({"series": series, "summary": summary, "hist": hist, "runs": runs, "summary2": summary2, "hist2": hist2},
+    paired = paired_vs_run07()
+    payload = json.dumps({"series": series, "summary": summary, "hist": hist, "runs": runs, "summary2": summary2, "hist2": hist2, "paired": paired},
                          separators=(",", ":"))
     html = (TEMPLATE.replace("__DATA__", payload).replace("__DATE__", date.today().strftime("%-d %b %Y"))
-            .replace("__UPGRADE_ROWS__", upgrade_table(summary)))
+            .replace("__UPGRADE_ROWS__", upgrade_table(summary))
+            .replace("__PAIRED_ROWS__", paired_table(paired)).replace("__PAIRED_READ__", paired_read(paired)))
     OUT.write_text(html)
     print(f"wrote {OUT} ({len(html)//1024} KB)")
 
@@ -77,7 +134,7 @@ TEMPLATE = r"""<title>Balatro RL Results</title>
   --bg: #f4f0e6; --fg: #1c221e; --muted: #5f6a63; --panel: #fffdf8; --line: #d8d1c0;
   --felt: #1e6b45; --felt-soft: #e2efe6; --chip: #bf3a3a; --chip-soft: #f6e3e1;
   --gold: #a97b1f; --gold-soft: #f3ead0; --ink-code: #22302a; --grid: #e6e0d2;
-  --s1: #1e6b45; --s2: #bf3a3a; --s3: #a97b1f; --s4: #4f6fa8;
+  --s1: #1e6b45; --s2: #bf3a3a; --s3: #a97b1f; --s4: #4f6fa8; --pr-run10: #2f66c4; --pr-look: #a97b1f;
   --font-display: "Chakra Petch", "Avenir Next Condensed", "Helvetica Neue", Arial, sans-serif;
   --font-body: "IBM Plex Sans", "Helvetica Neue", Arial, sans-serif;
   --font-mono: "IBM Plex Mono", "SFMono-Regular", Menlo, Consolas, monospace;
@@ -87,14 +144,14 @@ TEMPLATE = r"""<title>Balatro RL Results</title>
     --bg: #0f1a14; --fg: #e9e6dc; --muted: #9ba79f; --panel: #16251d; --line: #2a3d32;
     --felt: #45b67f; --felt-soft: #173427; --chip: #e2645c; --chip-soft: #3a1f1f;
     --gold: #d9ab45; --gold-soft: #332a14; --ink-code: #0b120e; --grid: #22352b;
-    --s1: #45b67f; --s2: #e2645c; --s3: #d9ab45; --s4: #7f9fd6; color-scheme: dark;
+    --s1: #45b67f; --s2: #e2645c; --s3: #d9ab45; --s4: #7f9fd6; --pr-run10: #5b8ee6; --pr-look: #b88a22; color-scheme: dark;
   }
 }
 :root[data-theme="dark"] {
   --bg: #0f1a14; --fg: #e9e6dc; --muted: #9ba79f; --panel: #16251d; --line: #2a3d32;
   --felt: #45b67f; --felt-soft: #173427; --chip: #e2645c; --chip-soft: #3a1f1f;
   --gold: #d9ab45; --gold-soft: #332a14; --ink-code: #0b120e; --grid: #22352b;
-  --s1: #45b67f; --s2: #e2645c; --s3: #d9ab45; --s4: #7f9fd6; color-scheme: dark;
+  --s1: #45b67f; --s2: #e2645c; --s3: #d9ab45; --s4: #7f9fd6; --pr-run10: #5b8ee6; --pr-look: #b88a22; color-scheme: dark;
 }
 * { box-sizing: border-box; }
 body { background: var(--bg); color: var(--fg); font-family: var(--font-body); font-size: 16px; line-height: 1.5; margin: 0; }
@@ -185,6 +242,19 @@ tr.best td { background: var(--felt-soft); }
     <div class="chart" id="c-run08"><div class="tip"></div></div>
     <div class="legend" id="l-run08"></div>
     <p class="read"><b>How to read it.</b> The two distributions sit on top of each other. Blinds per run: run08 11.54 / 11.28 / 11.35 against run07 11.21 / 11.74 / 11.38; seed for seed +0.33 ± 0.46, −0.46 ± 0.41 and −0.03 ± 0.45. The pre-registered rule needed all three intervals on one side of zero, so the reading is “no measured difference”. The 3.35M checkpoints, which had about as much hand-play practice as run07, and the 2M checkpoints read the same. Runs reaching Ante 5 or later: 47% against 48%. Played from the same position with the same deck order on the blinds where run07's runs ended, run08 and run07 clear the same share greedily (31% each) and run08 slightly fewer when sampled (21.5% against 23.9%); on run08's own fatal blinds the result is the same. Training on stronger boards did not make the hand play better. With its own shop, which it never trained, run08 scores 2.8–3.0 blinds per run.</p>
+  </div>
+</div>
+
+<div class="grid one">
+  <div class="card">
+    <h2>run08 to run10 against run07, seed for seed, all with shop C</h2>
+    <p class="note">Every PPO change since run07 is measured the same way: the trained copy plays its hands and picks its blinds, scripted shop C makes every shop decision, and the result on each of the 300 panel seeds is subtracted from the paired run07 copy's (entries 27, 31 and 32). A dot is the mean difference in blinds per run; the bar is its 95% interval. A recipe improves only if every copy's bar sits right of zero. Blue: run10, the current experiment (interim until seeds 5 and 6 are evaluated). Gray: earlier recipes. Gold: the scripted lookahead player, the teacher candidate.</p>
+    <div class="chart" id="c-paired"><div class="tip"></div></div>
+    <div class="legend" id="l-paired"></div>
+    <p class="read"><b>How to read it.</b> __PAIRED_READ__</p>
+    <details><summary>Table view</summary><div class="tablewrap"><table><thead><tr><th>Recipe</th><th>Model</th><th>Paired with</th><th class="num">Blinds / run with C</th><th class="num">Difference ± 95% CI</th></tr></thead><tbody>
+__PAIRED_ROWS__
+    </tbody></table></div></details>
   </div>
 </div>
 
@@ -442,6 +512,35 @@ tr.best td { background: var(--felt-soft); }
     document.getElementById(legendId).innerHTML = agents.map(function (a, i) { return '<span><i style="background:' + cols[i] + (ops[i] != null ? ';opacity:' + ops[i] : '') + '"></i>' + a + '</span>'; }).join('');
   }
 
+  function pairedChart(id, legendId, rows) {
+    var box = document.getElementById(id);
+    var C = { other: 'var(--muted)', run10: 'var(--pr-run10)', lookahead: 'var(--pr-look)' };
+    var W = Math.max(box.clientWidth, 320), rh = 18, gap = 10, m = { l: 150, r: 14, t: 8, b: 34 };
+    var y = m.t, pos = [], last = null;
+    rows.forEach(function (r) { if (last !== null && r.recipe !== last) y += gap; pos.push(y + rh / 2); y += rh; last = r.recipe; });
+    var H = y + m.b, iw = W - m.l - m.r;
+    var lo = Math.min(-1, Math.floor(Math.min.apply(null, rows.map(function (r) { return r.mean - r.ci; })))), hi = Math.max(1, Math.ceil(Math.max.apply(null, rows.map(function (r) { return r.mean + r.ci; }))));
+    var X = function (v) { return m.l + (v - lo) / (hi - lo) * iw; };
+    var svg = el('svg', { viewBox: '0 0 ' + W + ' ' + H, width: '100%' });
+    for (var v = lo; v <= hi; v += 0.5) {
+      svg.appendChild(el('line', { x1: X(v), x2: X(v), y1: m.t, y2: H - m.b, stroke: v === 0 ? 'var(--fg)' : 'var(--grid)', 'stroke-width': v === 0 ? 1.2 : 1 }));
+      if (Math.abs(v - Math.round(v)) < 1e-9) svg.appendChild(el('text', { x: X(v), y: H - m.b + 16, 'text-anchor': 'middle', 'class': 'svgt' }, (v > 0 ? '+' : '') + v));
+    }
+    svg.appendChild(el('text', { x: m.l + iw / 2, y: H - 4, 'text-anchor': 'middle', 'class': 'svgt' }, 'blinds per run minus the paired run07 copy, both with shop C'));
+    rows.forEach(function (r, i) {
+      var cy = pos[i], col = C[r.role];
+      svg.appendChild(el('text', { x: m.l - 8, y: cy + 4, 'text-anchor': 'end', 'class': 'svgt' }, r.model === 'lookahead' ? 'lookahead vs ' + r.partner : r.model));
+      svg.appendChild(el('line', { x1: X(r.mean - r.ci), x2: X(r.mean + r.ci), y1: cy, y2: cy, stroke: col, 'stroke-width': 2, 'stroke-linecap': 'round' }));
+      svg.appendChild(el('circle', { cx: X(r.mean), cy: cy, r: 4.5, fill: col, stroke: 'var(--panel)', 'stroke-width': 2 }));
+      var hit = el('rect', { x: m.l, y: cy - rh / 2, width: iw, height: rh, fill: 'transparent' });
+      hit.addEventListener('mousemove', function (ev) { var b = svg.getBoundingClientRect(); tip(box, '<div style="color:var(--muted)">' + r.recipe + '</div><div><i style="background:' + col + '"></i>' + r.model + ' + C minus ' + r.partner + ' + C: ' + (r.mean > 0 ? '+' : '') + r.mean.toFixed(2) + ' ± ' + r.ci.toFixed(2) + '</div><div style="color:var(--muted)">' + r.blinds.toFixed(2) + ' blinds per run with C, ' + r.n + ' panel seeds</div>', ev.clientX - b.left, ev.clientY - b.top); });
+      hit.addEventListener('mouseleave', function () { untip(box); });
+      svg.appendChild(hit);
+    });
+    box.insertBefore(svg, box.firstChild);
+    document.getElementById(legendId).innerHTML = [['run10', 'run10 (current)'], ['other', 'earlier PPO recipes'], ['lookahead', 'scripted lookahead']].map(function (p) { return '<span><i style="background:' + C[p[0]] + '"></i>' + p[1] + '</span>'; }).join('');
+  }
+
   function draw() {
     var tmax = 0; Object.keys(D.series.mean_blinds_beaten).forEach(function (n) { D.series.mean_blinds_beaten[n].forEach(function (p) { if (p[1] > tmax) tmax = p[1]; }); });
     lineChart('c-train', 'l-train', D.series.mean_blinds_beaten, { y: [0, Math.max(3.2, Math.ceil(tmax * 2) / 2)], ref: 3, refLabel: 'Ante 1 cleared' });
@@ -454,6 +553,7 @@ tr.best td { background: var(--felt-soft); }
   histChart('c-feat5', 'l-feat5', D.hist, ['run04_s1@5M greedy', 'run05_s1@real greedy', 'run04_s2@5M greedy', 'run05_s2@real greedy', 'run04_s3@5M greedy', 'run05_s3@real greedy'], ['var(--s3)', 'var(--fg)', 'var(--s3)', 'var(--fg)', 'var(--s3)', 'var(--fg)'], [0.45, 0.9, 0.45, 0.9, 0.45, 0.9]);
   if ((D.hist2 || []).length) histChart('c-run07', 'l-run07', D.hist2, ['run06_s1 greedy', 'run07_s1 greedy', 'run06_s2 greedy', 'run07_s2 greedy', 'run06_s3 greedy', 'run07_s3 greedy'], ['var(--felt)', 'var(--gold)', 'var(--felt)', 'var(--gold)', 'var(--felt)', 'var(--gold)'], [0.45, 0.95, 0.45, 0.95, 0.45, 0.95]);
   if ((D.hist2 || []).some(function (r) { return /^run08_s\d\+shopC/.test(r.agent); })) histChart('c-run08', 'l-run08', D.hist2, ['run07_s1+shopC greedy', 'run08_s1+shopC greedy', 'run07_s2+shopC greedy', 'run08_s2+shopC greedy', 'run07_s3+shopC greedy', 'run08_s3+shopC greedy'], ['var(--s4)', 'var(--felt)', 'var(--s4)', 'var(--felt)', 'var(--s4)', 'var(--felt)'], [0.45, 0.95, 0.45, 0.95, 0.45, 0.95]);
+  if ((D.paired || []).length) pairedChart('c-paired', 'l-paired', D.paired);
   if ((D.hist2 || []).some(function (r) { return /\+shopC/.test(r.agent); })) histChart('c-shop', 'l-shop', D.hist2, ['run07_s1 greedy', 'run07_s1+shopC greedy', 'run07_s2 greedy', 'run07_s2+shopC greedy', 'run07_s3 greedy', 'run07_s3+shopC greedy'], ['var(--gold)', 'var(--s4)', 'var(--gold)', 'var(--s4)', 'var(--gold)', 'var(--s4)'], [0.45, 0.95, 0.45, 0.95, 0.45, 0.95]);
   histChart('c-menu', 'l-menu', D.hist, ['run05r_s1 greedy', 'run06_s1 greedy', 'run05r_s2 greedy', 'run06_s2 greedy', 'run05r_s3 greedy', 'run06_s3 greedy'], ['var(--s4)', 'var(--felt)', 'var(--s4)', 'var(--felt)', 'var(--s4)', 'var(--felt)'], [0.45, 0.95, 0.45, 0.95, 0.45, 0.95]);
   histChart('c-fix', 'l-fix', D.hist, ['run03_s1@2M greedy', 'run04_s1 greedy', 'run03_s2@2M greedy', 'run04_s2 greedy', 'run03_s3@2M greedy', 'run04_s3 greedy'], ['var(--s4)', 'var(--s3)', 'var(--s4)', 'var(--s3)', 'var(--s4)', 'var(--s3)'], [0.4, 1, 0.4, 1, 0.4, 1]);
