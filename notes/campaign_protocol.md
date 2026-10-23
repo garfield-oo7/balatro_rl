@@ -1,0 +1,84 @@
+# Campaign protocol: how an experiment runs, thread to thread
+
+The working method of the run09/run10 campaign (notes/decisions/run09_campaign.tsv), written down so any agent,
+Claude Code or Codex, runs an experiment the same way. One **experiment** (a pre-registered recipe and its seeds,
+e.g. run10, teacher01) gets one **thread**. The files carry the state between threads; the conversation does not.
+
+## Steps
+
+### 1. Pick up
+1. Read `notes/decisions/handoff.md`, then the last 30 rows of the campaign log it names, then the experiment's
+   pre-registration. Run `git log --oneline -15` and `systemctl --user list-units 'run*' 'balatro*' --no-pager`.
+2. Check the box against the handoff: what is training (`pgrep -af train_ppo_baseline`), how far each run's log
+   has got, what finished. `uptime -s` after any gap: a reboot kills every job (step 5).
+3. Write the log's `start` row (show-me-your-work skill). **Done when** the state you see matches the handoff, or
+   each difference has its own log row.
+
+### 2. Pre-register before anything trains
+Question, hypothesis, recipe (one change from a named baseline), primary verdict rule with its pairing, secondary
+readouts, stop rules, monitoring, expected cost measured on this box. Draft it, the owner approves, then **freeze**:
+sha256 and commit in a log row. Every later change is a dated **amendment** row, written before it takes effect.
+Seeds are never dropped or replaced quietly; a stopped seed is reported and counts against robustness.
+
+### 3. Launch
+- Size from `scripts/machine.py`. One run normally fills the Linux box; run two side by side only when measured
+  CPU says the run is lockstep-bound (run10: about 2 of 8 cores busy), as an infrastructure amendment.
+- Launch every long job (training, panels, readouts) as a **systemd user unit** (`systemd-run --user --unit=NAME
+  --same-dir ...`), so T3 or agent restarts cannot kill it. Give a panel `--out` so it resumes per game.
+- Seed queues: `scripts/run10_lanes.sh` is the pattern (skip if `final.zip` exists, `mkdir` lock per seed).
+- Evaluate each seed when it finishes with a queue unit (pattern: `logs/run10_eval_queue.sh`): plain rows
+  (`reevaluate.py --agents`), then the shop C panel (`scripted_shop.py --run R --models R_sK --arms A C --versus
+  run07 --record --out runs/R_sK_shopC_panel`), 2 workers beside training.
+
+### 4. Monitor
+- Pre-registered stop rules at their steps (KL and clip in the first 500k, blinds at 1M). When one fires: stop the
+  seed, keep its folder renamed `*_stopped_<step>`, diagnose, and bring the owner a recommendation.
+- Early-warning signs at 300k (monitoring only, not stop rules): pack openings above 2% of actions, rerolls under
+  1%, card buys under 4%, or training blinds under half of a healthy seed's.
+- Agent-side waits time out after 2 hours; re-arm them, and let systemd units do the actual work.
+
+### 5. Recover
+A reboot kills all units. Resume each unfinished seed from its last 50k checkpoint with `--resume` into the same
+run name (log to `logs/<run>.resume.log`), restart the queues, and log a crash amendment with the steps lost.
+
+### 6. After every finished training run and every finished evaluation: the advisor round
+1. Log the result (numbers from the data CSVs or logs, with their source) and commit data plus log together.
+2. Send it to the **advisor**: a Claude Fable sub-agent that did not do the work. Claude Code: the Agent tool with
+   `model: fable`, or `SendMessage` to continue the same advisor on the same experiment. Codex or another
+   provider: T3 `delegate_task` with the Claude Fable model from `orchestrator_capabilities`. Brief it with
+   file paths, the question, its limits (no code edits, no runs, at most 2 cores of small diagnostics) and an
+   output path `notes/decisions/advisor/<topic>.md`.
+3. Check every claim the advisor makes against the data before relaying it; a wrong claim, including your own
+   earlier one, gets a superseding log row.
+4. Report to the owner and plan next steps from the advisor's input. Plan changes that touch the experiment
+   (seeds, recipe, verdict rule, stopping) are the owner's call: ask, then log the amendment.
+
+### 7. Close the experiment
+Verdict per the frozen rule; then AGENTS.md "After every training run" (data rows, results page, notebook entry,
+README row, failure analysis, next hypothesis); the show-me-your-work audit and independent trail review with an
+"Attention" section. **Done when** all of that is committed and the handoff (step 8) is written.
+
+### 8. Hand off to the next thread
+1. Rewrite `notes/decisions/handoff.md` (template below) and commit it.
+2. Launch the next thread with T3 `t3_thread_launch`, workspace `{"type":"root"}`, title the experiment's name,
+   message: "Follow notes/campaign_protocol.md; start at notes/decisions/handoff.md." Hand off mid-experiment the
+   same way when a thread's context grows long.
+3. This thread stops acting on the experiment once the new thread is launched: one thread owns the box at a time.
+
+## Reference
+
+**Reporting to the owner.** Times in SGT (UTC+8); the log stays in UTC. Plain language, the owner is learning RL:
+explain a term on first use. Lead with the result; numbers in small tables. Push to GitHub only when asked.
+
+**Pitfalls seen in this campaign.**
+- `pkill -f` and `pgrep -f` match the agent's own shell when the pattern appears in its command text: split the
+  pattern (`"campaign_lau""nch.sh"`) and never kill by a pattern the current command contains.
+- A unit started with `systemd-run` and stopped kills its whole cgroup, trainer included; pause a launcher's shell
+  with `kill -STOP <pid>` instead when only the launcher must stop.
+- A running bash script reads its file lazily: replace a launcher with write-new-then-`mv`, never edit in place.
+- A file-pattern check that greps a log before the log exists prints an error, not a zero.
+
+**Handoff template** (`notes/decisions/handoff.md`):
+experiment and its pre-registration path; campaign log path; what is running (units, runs, steps, expected end
+in SGT); what finished, with results and log rows; open decisions waiting on the owner; next steps in order;
+standing owner instructions in force (e.g. the advisor round); anything unusual on the box.

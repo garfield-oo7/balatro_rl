@@ -64,6 +64,13 @@ the two machines" and `notes/decisions/linux_dev_box_audit.md`.
    reward terms.
 5. Commit data, page, notebook and README together.
 
+## Running an experiment campaign
+
+Each experiment (a pre-registered recipe and its seeds) runs in its own thread, Claude Code or Codex alike,
+following `notes/campaign_protocol.md`: pick-up, pre-registration, systemd launches, stop rules, crash recovery,
+an advisor round after every finished run and evaluation, and the hand-off to the next thread. Read it before
+starting or continuing any training campaign; the current state is in `notes/decisions/handoff.md`.
+
 ## Which skill for which task
 
 | When you are about to… | Reach for |
