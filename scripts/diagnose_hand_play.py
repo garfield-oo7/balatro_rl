@@ -9,6 +9,9 @@ costs on top of what the policy costs.
 Usage:
     .balatro/bin/python scripts/diagnose_hand_play.py --model runs/run03/final.zip --seeds 50
     .balatro/bin/python scripts/diagnose_hand_play.py --seeds 50            # random policy
+    .balatro/bin/python scripts/diagnose_hand_play.py --model runs/run10_s1/final.zip --discard-menu --actions 640 --seeds 50
+The env flags mirror evaluate.make_env (scripted_shop.RECIPE_FLAGS: run10 = --discard-menu --actions 640).
+With --actions 640 the table is cut at random only past 640 slots, so "table dropout" counts that.
 Writes data/hand_play_diagnostic.csv (one row per PlayHand decision) and prints a summary.
 """
 from __future__ import annotations
@@ -46,7 +49,19 @@ def prepare_state(raw: dict) -> dict:
     return scoring_view(copy.deepcopy(raw))
 
 
-def main() -> None:
+def make_diag_env(args) -> tuple:
+    """(env, jackdaw's BalatroGymnasiumEnv inside it) for the model's recipe, from the parsed flags."""
+    env = RunWrapper(make_base_env(seed_prefix="DIAG", full_combos=not args.legacy_encoding, actions=args.actions))
+    honest = args.honest_menu or args.discard_menu
+    wrapped = args.hand_features or args.scored_menu or honest
+    if wrapped:
+        from hand_features import HandSummaryWrapper
+        env = HandSummaryWrapper(env, scored_menu=args.scored_menu or honest, honest=honest,
+                                 discard_menu=args.discard_menu, discard_draws=args.discard_draws)
+    return env, (env.env.env if wrapped else env.env)
+
+
+def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     p = argparse.ArgumentParser()
     p.add_argument("--model", default=None)
     p.add_argument("--seeds", type=int, default=50)
@@ -55,15 +70,17 @@ def main() -> None:
     p.add_argument("--hand-features", action="store_true", help="model was trained with the hand-summary observation")
     p.add_argument("--scored-menu", action="store_true", help="model was trained with --scored-menu (hand summary + menu)")
     p.add_argument("--honest-menu", action="store_true", help="model was trained with --honest-menu (run07)")
+    p.add_argument("--discard-menu", action="store_true", help="model was trained with --discard-menu (run10; implies the honest menu)")
+    p.add_argument("--discard-draws", type=int, default=6, help="draws per keep set of the discard menu (run10: 6)")
+    p.add_argument("--actions", type=int, default=500, help="jackdaw's Discrete(MAX_ACTIONS) (run10: 640)")
     p.add_argument("--out", default=None, help="CSV path (default data/hand_play_diagnostic.csv)")
-    args = p.parse_args()
+    return p.parse_args(argv)
 
-    env = RunWrapper(make_base_env(seed_prefix="DIAG", full_combos=not args.legacy_encoding))
-    wrapped = args.hand_features or args.scored_menu or args.honest_menu
-    if wrapped:
-        from hand_features import HandSummaryWrapper
-        env = HandSummaryWrapper(env, scored_menu=args.scored_menu or args.honest_menu, honest=args.honest_menu)
-    inner = env.env.env if wrapped else env.env
+
+def main() -> None:
+    args = parse_args()
+
+    env, inner = make_diag_env(args)
     rng = np.random.default_rng(0)
     if args.model:
         from sb3_contrib import MaskablePPO

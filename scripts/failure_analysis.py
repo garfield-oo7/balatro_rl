@@ -21,6 +21,7 @@ Usage:
     .balatro/bin/python scripts/failure_analysis.py --seeds 10 --models run07_s1      # smoke
     .balatro/bin/python scripts/failure_analysis.py --workers 12                       # 3 x 300 panel games
     .balatro/bin/python scripts/failure_analysis.py --run run08 --workers 12           # run08 (entry 27)
+    .balatro/bin/python scripts/failure_analysis.py --run run10 --workers 2            # run10: its own env (scripted_shop.recipe_flags)
 Writes data/jackdaw_ca0c061/failure_analysis/<agent>+shopC.csv and prints the summary (summary.txt for
 run07, summary_<run>.txt otherwise), with the run08 pre-registration's per-band readouts (`bands`).
 """
@@ -28,6 +29,7 @@ from __future__ import annotations
 
 import argparse
 import csv
+import enum
 import math
 import sys
 from collections import Counter
@@ -54,18 +56,20 @@ N_SAMPLED, N_CEILING, N_RESAMPLE = 8, 32, 4000
 
 
 class Recorder:
-    """Forwards to the env and records every action index and the step each blind starts at."""
+    """Forwards to the env and records every action index, the action itself (jackdaw's FactoredAction:
+    type and targets, the same in every recipe's table) and the step each blind starts at."""
 
     def __init__(self, env) -> None:
         self.env = env
         self.actions: list[int] = []
+        self.facts: list = []                          # env.action_table[a] per step (None past the table: a dead end)
         self.starts: list[tuple[int, str]] = []        # (actions taken before the blind's first hand, blind name)
 
     def __getattr__(self, name):
         return getattr(self.env, name)
 
     def reset(self, **kw):
-        self.actions, self.starts = [], []
+        self.actions, self.facts, self.starts = [], [], []
         out = self.env.reset(**kw)
         self._mark(None)
         return out
@@ -73,6 +77,8 @@ class Recorder:
     def step(self, a):
         prev = self.env._phase()  # noqa: SLF001
         self.actions.append(int(a))
+        table = self.env.action_table
+        self.facts.append(table[int(a)] if int(a) < len(table) else None)
         out = self.env.step(a)
         self._mark(prev)
         return out
@@ -82,11 +88,64 @@ class Recorder:
             self.starts.append((len(self.actions), getattr(self.env.raw_state.get("blind"), "name", "?")))
 
 
-def replay(seed: int, actions: list[int]):
-    env = make_env(honest_menu=True)
+def slot_of(env, fa) -> int:
+    """Index of the FactoredAction `fa` in the env's current table. jackdaw cuts tables at random with the
+    env's own rng, not the game's: a table past MAX_ACTIONS (500 slots: ~0.24% of run07's steps; run10: 640)
+    and, per card-select type, a hand of 9+ cards past 218 combos. So an index from one recipe's env can name
+    another action in another's, and once one env has cut a table their rngs differ and a hand of 9+ cards
+    can be offered different combos. The game is the same, so `fa` is legal: if it is not offered, it is put
+    in the table for this step (counted in env.forced_steps)."""
+    table = env.action_table
+    for i, t in enumerate(table):
+        if t == fa:
+            return i
+    i = min(len(table), int(env.action_space.n) - 1)
+    table[i:i + 1] = [fa]                              # jackdaw's live list, rebuilt at the next step
+    env.forced_steps = getattr(env, "forced_steps", 0) + 1
+    return i
+
+
+def canon(v, d=0):
+    """Game state as plain values, for comparing two replays of one game. sort_id is left out: jackdaw's card
+    counter is process-wide and never reset, so two replays in one process differ by a constant offset."""
+    if d > 14:
+        return repr(v)
+    if isinstance(v, enum.Enum):
+        return str(v)
+    if isinstance(v, (int, float, str, bool, type(None))):
+        return v
+    if isinstance(v, dict):
+        return tuple(sorted(((str(k), canon(x, d + 1)) for k, x in v.items()), key=lambda t: t[0]))
+    if isinstance(v, (list, tuple)):
+        return tuple(canon(x, d + 1) for x in v)
+    if isinstance(v, (set, frozenset)):
+        return tuple(sorted(repr(canon(x, d + 1)) for x in v))
+    if hasattr(v, "__dict__"):
+        return type(v).__name__, canon({k: x for k, x in vars(v).items() if k != "sort_id"}, d + 1)
+    if hasattr(v, "__slots__"):
+        return type(v).__name__, tuple((s, canon(getattr(v, s, None), d + 1)) for s in v.__slots__)
+    return repr(v)
+
+
+def same_game(e1, e2) -> list[str]:
+    """raw_state keys that differ between two envs (the game's PseudoRandom included), plus 'sort_id order' if the
+    card counters differ by more than one offset; [] means the same game state."""
+    a, b = e1.raw_state, e2.raw_state
+    keys = [k for k in sorted(set(a) | set(b)) if canon(a.get(k)) != canon(b.get(k))]
+    off = {x.sort_id - y.sort_id for k in ("deck", "hand", "jokers", "discard_pile", "consumables") for x, y in zip(a[k], b[k])}
+    return keys + (["sort_id order"] if len(off) > 1 else [])
+
+
+def replay(seed: int, prefix: list, **flags):
+    """The panel game on `seed` after `prefix`, in an env built with evaluate.make_env(honest_menu=True,
+    **flags) (scripted_shop.recipe_flags of the model that plays on). The prefix holds table indices of an env
+    of the same recipe, or FactoredActions (Recorder.facts), looked up in this env's table (semantic
+    replay: a run07 game replayed into run10's env reaches the same game state, tests/test_recipe_readouts.py)."""
+    env = make_env(honest_menu=True, **flags)
+    env.forced_steps = 0
     obs, _ = env.reset(seed=seed)
-    for a in actions:
-        obs, *_ = env.step(a)
+    for a in prefix:
+        obs, *_ = env.step(a if isinstance(a, (int, np.integer)) else slot_of(env, a))
     return env, obs
 
 
@@ -144,7 +203,8 @@ def ceiling(raw: dict, seed: int) -> tuple[float, float, int, float]:
 
 def analyse_seed(agent: str, model, seed: int, ctrl: ss.ShopController, recorded: dict) -> dict:
     import torch
-    env = Recorder(make_env(honest_menu=True))
+    flags = ss.recipe_flags(agent)                             # the agent's recipe's env (run10: discard menu, 640 slots)
+    env = Recorder(make_env(honest_menu=True, **flags))
     row = ss.play_seed(env, model, ctrl, seed)
     rec = recorded.get(seed)
     ok = rec is not None and int(rec["blinds"]) == row["blinds"] and int(rec["steps"]) == row["steps"]
@@ -155,7 +215,7 @@ def analyse_seed(agent: str, model, seed: int, ctrl: ss.ShopController, recorded
         return out
     start, name = env.starts[-1]
     prefix = env.actions[:start]
-    e, obs = replay(seed, prefix)
+    e, obs = replay(seed, prefix, **flags)
     raw = e.raw_state
     blind = raw.get("blind")
     jokers = list(raw.get("jokers") or [])
@@ -179,14 +239,14 @@ def analyse_seed(agent: str, model, seed: int, ctrl: ss.ShopController, recorded
     out["discards_left"] = int(e.raw_state.get("current_round", {}).get("discards_left", 0) or 0)
     # counterfactual players on the same deck order
     for kind in ("greedy", "lookahead"):
-        e2, o2 = replay(seed, prefix)
+        e2, o2 = replay(seed, prefix, **flags)
         player = ScriptedPlayer(kind, seed=seed)
         player.env = e2.env                                    # the RunWrapper under the honest view
         out[f"cf_{kind}"] = int(play_blind(e2, o2, lambda _e, _o: player.act())[0])
     wins = 0
     for t in range(N_SAMPLED):
         torch.manual_seed(seed * 100 + t)
-        e3, o3 = replay(seed, prefix)
+        e3, o3 = replay(seed, prefix, **flags)
         wins += int(play_blind(e3, o3, lambda ee, oo: model.predict(oo, action_masks=ee.action_masks(), deterministic=False)[0])[0])
     out["cf_sampled"] = wins
     reach = out["cf_greedy"] or out["cf_lookahead"] or wins >= 2

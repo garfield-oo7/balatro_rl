@@ -12,7 +12,15 @@ the blind it died on, other models play that blind until it resolves (failure_an
   plays      greedy once, and sampled 8 times with torch.manual_seed(panel seed x 100 + t)
   self check J itself, greedy, from the same point: it must not clear (the recorded game did not)
 
-Readout per fatal blind and side (run08, run07): the share of that side's players that clear it
+Recipes (scripted_shop.recipe_flags): each model plays in its own recipe's env. A player of the fatal
+agent's recipe gets the fatal game replayed by action index, as before; a player of another recipe
+(run10: discard menu, 640 slots) gets it replayed by action (failure_analysis.replay with the recorded
+FactoredActions), because jackdaw subsamples a table past 500 slots at random and an index can then name
+another action. The subsampling rng is the env's own, not the game's, so the board, deck order and money
+at the fatal blind are the same in both envs (tests/test_recipe_readouts.py); every such replay is
+checked against the fatal agent's game state and counted in column x_<player> (the summary's gate line).
+
+Readout per fatal blind and side (the two --players sets; run08, run07 by default): the share of that side's players that clear it
 greedy, and the mean share of the 8 sampled plays that clear it; the paired per-blind difference
 (run08 - run07) with a 95% CI (1.96 sd / sqrt n), pooled and per death-ante band. Also reported:
 "cleared by the rule" (greedy, or >= 2 of 8 sampled, failure_analysis's in-reach rule for one model).
@@ -21,6 +29,8 @@ Usage:
     .balatro/bin/python scripts/board_matched.py --fatal run07 --seeds 4 --models run07_s1 --out /tmp/bm   # smoke
     .balatro/bin/python scripts/board_matched.py --fatal run07 --players run08 run07 --workers 12        # forward
     .balatro/bin/python scripts/board_matched.py --fatal run08 --players run08 run07 --workers 12        # reverse
+    .balatro/bin/python scripts/board_matched.py --fatal run07 --players run10 run07 --workers 2 \
+        --out data/jackdaw_ca0c061/board_matched_run10 --ckpt runs/board_matched_run10                   # run10 readout 2
     .balatro/bin/python scripts/board_matched.py --fatal run07 --summarize
 Writes data/jackdaw_ca0c061/board_matched/<fatal>_fatal.csv and summary_<fatal>_fatal.txt.
 """
@@ -46,24 +56,31 @@ OUT = ROOT / "data" / "jackdaw_ca0c061" / "board_matched"
 N_SAMPLED = 8
 
 
-def fatal_point(model, ctrl: ss.ShopController, seed: int) -> tuple[dict, list[int] | None]:
-    """Play the panel game of `model` with shop C; (row, actions before the fatal blind's first hand),
-    or (row, None) if the run was won or never reached a blind."""
-    env = fa.Recorder(make_env(honest_menu=True))
+def fatal_game(model, ctrl: ss.ShopController, seed: int, flags: dict | None = None) -> tuple[dict, list[int] | None, list | None]:
+    """Play the panel game of `model` (its recipe's env: `flags`) with shop C; (row, action indices and
+    FactoredActions before the fatal blind's first hand), or (row, None, None) if the run was won or never
+    reached a blind."""
+    env = fa.Recorder(make_env(honest_menu=True, **(flags or {})))
     row = ss.play_seed(env, model, ctrl, seed)
     if row["won"] or not env.starts:
-        return row, None
+        return row, None, None
     start, name = env.starts[-1]
     row["blind_name"] = name
-    return row, env.actions[:start]
+    return row, env.actions[:start], env.facts[:start]
 
 
-def clears(model, seed: int, prefix: list[int], deterministic: bool, torch_seed: int | None = None) -> int:
-    """1 if `model` clears the blind that starts after `prefix` on this panel seed."""
+def fatal_point(model, ctrl: ss.ShopController, seed: int, flags: dict | None = None) -> tuple[dict, list[int] | None]:
+    row, prefix, _ = fatal_game(model, ctrl, seed, flags)
+    return row, prefix
+
+
+def clears(model, seed: int, prefix: list, deterministic: bool, torch_seed: int | None = None, flags: dict | None = None) -> int:
+    """1 if `model` clears the blind that starts after `prefix` on this panel seed, in its recipe's env
+    (`flags`; prefix: indices of that recipe's env, or FactoredActions)."""
     import torch
     if torch_seed is not None:
         torch.manual_seed(torch_seed)
-    e, obs = fa.replay(seed, prefix)
+    e, obs = fa.replay(seed, prefix, **(flags or {}))
     return int(fa.play_blind(e, obs, lambda ee, oo: model.predict(oo, action_masks=ee.action_masks(), deterministic=deterministic)[0])[0])
 
 
@@ -81,20 +98,26 @@ def run_chunk(job: tuple) -> list[dict]:
     players = [(a, load(p)) for a, p in players_for(fatal_agent, player_runs)]
     recorded = {int(r["seed"]): r for r in csv.DictReader(open(fa.RUNS / f"{fatal_agent}+shopC" / "runs.csv"))}
     ctrl = ss.ShopController("C")
+    fflags = ss.recipe_flags(fatal_agent)
     out = []
     for seed in seeds:
-        row, prefix = fatal_point(fatal, ctrl, seed)
+        row, prefix, facts = fatal_game(fatal, ctrl, seed, fflags)
         rec = recorded.get(seed)
         r = {"fatal_agent": fatal_agent, "seed": seed, "blinds": row["blinds"], "ante": row["ante"], "won": row["won"],
              "replay_matches": int(rec is not None and int(rec["blinds"]) == row["blinds"] and int(rec["steps"]) == row["steps"])}
         if prefix is not None:
-            e, _ = fa.replay(seed, prefix)
+            e, _ = fa.replay(seed, prefix, **fflags)
             blind = e.raw_state.get("blind")
             r.update(blind_name=row["blind_name"], boss=int(bool(getattr(blind, "boss", False))),
-                     death_ante=int(e.raw_state["round_resets"]["ante"]), self_greedy=clears(fatal, seed, prefix, True))
+                     death_ante=int(e.raw_state["round_resets"]["ante"]), self_greedy=clears(fatal, seed, prefix, True, flags=fflags))
             for a, m in players:
-                r[f"g_{a}"] = clears(m, seed, prefix, True)
-                r[f"s_{a}"] = sum(clears(m, seed, prefix, False, seed * 100 + t) for t in range(N_SAMPLED))
+                fl = ss.recipe_flags(a)
+                pre = prefix if fl == fflags else facts             # same recipe: by index (bit-identical to before); else by action
+                if fl != fflags:                                    # gate: the by-action replay reaches the fatal agent's game, no forced step
+                    ep, _ = fa.replay(seed, pre, **fl)
+                    r[f"x_{a}"] = int(not fa.same_game(e, ep) and ep.forced_steps == 0)
+                r[f"g_{a}"] = clears(m, seed, pre, True, flags=fl)
+                r[f"s_{a}"] = sum(clears(m, seed, pre, False, seed * 100 + t, fl) for t in range(N_SAMPLED))
         out.append(r)
     return out
 
@@ -114,6 +137,10 @@ def summarize(rows: list[dict], sides: tuple[str, str] = ("run07", "run08")) -> 
              f"{sum(int(r['self_greedy']) for r in deaths)}"]
     if not deaths:
         return lines
+    xs = [int(r[k]) for r in deaths for k in r if k.startswith("x_") and r[k] not in (None, "")]
+    if xs:
+        lines.append(f"cross-recipe replay check (a player of another recipe reaches the same game state with no forced step; "
+                     f"must be all): {sum(xs)} of {len(xs)}")
     cols = [k[2:] for k in deaths[0] if k.startswith("g_")]
     side_cols = {s: [c for c in cols if c.split("_s")[0] == s] for s in sides}
     lines.append("players: " + "; ".join(f"{s}: {' '.join(side_cols[s])}" for s in sides))
@@ -164,7 +191,7 @@ def main() -> None:
     args = p.parse_args()
     out = Path(args.out)
     csv_path, sum_path = out / f"{args.fatal}_fatal.csv", out / f"summary_{args.fatal}_fatal.txt"
-    sides = ("run07", "run08")
+    sides = tuple(reversed(args.players)) if len(args.players) == 2 else ("run07", "run08")   # (base, new): run07 -> run08 by default
     if args.summarize:
         text = "\n".join(summarize(list(csv.DictReader(open(csv_path))), sides))
         print(text)
