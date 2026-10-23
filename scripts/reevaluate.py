@@ -10,6 +10,8 @@ replayed only when asked).
 
 Usage:
     .balatro/bin/python scripts/reevaluate.py --workers 12
+    .balatro/bin/python scripts/reevaluate.py --agents run10_s1 run10_s1@2M                  # greedy rows only
+    .balatro/bin/python scripts/reevaluate.py --agents run10_s1 run10_s3 --modes sampled     # sampled rows (torch seeded per row)
 """
 from __future__ import annotations
 
@@ -59,7 +61,29 @@ ROWS: list[tuple[str, str | None, str, dict]] = [
     *[(f"run10_s{k}", f"runs/run10_s{k}/final.zip", "greedy", {"honest_menu": True, "discard_menu": True, "actions": 640}) for k in (1, 3, 4, 5, 6)],
     *[(f"run10_s{k}@2M", f"runs/run10_s{k}/ckpt/ppo_2000000_steps.zip", "greedy", {"honest_menu": True, "discard_menu": True, "actions": 640})
       for k in (1, 3, 4, 5, 6)],
+    # sampled plain rows (run09 readout 2, run10 readout 6; campaign log 24 Oct), same flags as the greedy rows; torch seeded per row
+    *[(f"run07_s{k}", f"runs/run07_s{k}/final.zip", "sampled", {"honest_menu": True}) for k in (1, 2, 3)],
+    *[(f"run09m_s{k}", f"runs/run09m_s{k}/final.zip", "sampled", {"honest_menu": True}) for k in (1, 2, 3, 4, 5)],
+    *[(f"run10_s{k}", f"runs/run10_s{k}/final.zip", "sampled", {"honest_menu": True, "discard_menu": True, "actions": 640}) for k in (1, 3, 4, 5, 6)],
 ]
+
+
+def select_rows(agents: list[str] | None, modes: list[str] | None) -> list[tuple]:
+    """Rows to play. No --agents: every row (a full re-evaluation). With --agents: those agents' rows in --modes, and
+    without --modes only their non-sampled rows, which is what --agents meant before sampled rows were registered."""
+    if agents is None:
+        return [r for r in ROWS if modes is None or r[2] in modes]
+    return [r for r in ROWS if r[0] in agents and (r[2] in modes if modes else r[2] != "sampled")]
+
+
+def merge_rows(name: str, old: list[dict], new: list[dict]) -> list[dict]:
+    """Old rows of one output file minus those the new rows replace, then the new rows. Keyed by (agent, mode);
+    eval_histogram.csv names its rows "agent mode" ("random" alone), so there the name is the key."""
+    if name == "eval_histogram.csv":
+        played = {r["agent"] for r in new}
+        return [r for r in old if r["agent"] not in played] + new
+    played = {(r["agent"], r["mode"]) for r in new}
+    return [r for r in old if (r["agent"], r["mode"]) not in played] + new
 
 
 def jackdaw_commit() -> str:
@@ -78,6 +102,10 @@ def evaluate_row(row, n_seeds: int, seed_offset: int) -> tuple[str, str, dict]:
         from sb3_contrib import MaskablePPO
         model = MaskablePPO.load(str(ROOT / model_path), device="cpu")
 
+        if mode == "sampled":
+            import torch
+            torch.manual_seed(seed_offset)             # reproducible sampled rows (games play in order in this process)
+
         def policy(obs, mask):
             return int(model.predict(obs, action_masks=mask, deterministic=mode != "sampled")[0])
     res = run_panel(policy, n_seeds, seed_offset, agent, mask_idle, full, flags.get("hand_features", False), flags.get("scored_menu", False),
@@ -92,6 +120,8 @@ def main() -> None:
     p.add_argument("--seed-offset", type=int, default=100_000)
     p.add_argument("--agents", nargs="*", default=None, help="only these rows (agent names, e.g. run07_s1 run07_s1@2M); "
                    "their rows replace or join the existing files")
+    p.add_argument("--modes", nargs="*", default=None, help="only rows in these modes (greedy, sampled, n/a); with --agents and "
+                   "without --modes, sampled rows are left out")
     p.add_argument("--note", default="", help="note text for --agents rows (default: the re-evaluation note)")
     args = p.parse_args()
     from machine import resolve_workers
@@ -100,7 +130,7 @@ def main() -> None:
     out = ROOT / "data" / f"jackdaw_{commit}"
     out.mkdir(parents=True, exist_ok=True)
     old = {(r["agent"], r["mode"]): r for r in csv.DictReader(open(ROOT / "data" / "eval_summary.csv"))}
-    rows = [r for r in ROWS if args.agents is None or r[0] in args.agents]
+    rows = select_rows(args.agents, args.modes)
     with ProcessPoolExecutor(args.workers) as pool:
         results = list(pool.map(evaluate_row, rows, [args.seeds] * len(rows), [args.seed_offset] * len(rows)))
     summary, hist, per_seed = [], [], []
@@ -118,16 +148,14 @@ def main() -> None:
         name = agent if mode == "n/a" else f"{agent} {mode}"        # eval_histogram.csv's naming
         hist += [{"agent": name, "blinds_beaten": b, "seeds": c} for b, c in sorted(r["rounds_hist"].items())]
         per_seed += [{"agent": agent, "mode": mode, "seed": args.seed_offset + i, "blinds": b} for i, b in enumerate(r["blinds"])]
-    names = {s["agent"] for s in summary}
     for name, new in (("eval_summary.csv", summary), ("eval_histogram.csv", hist), ("per_seed.csv", per_seed)):
-        keep = []
-        if args.agents is not None and (out / name).exists():      # merge: replace these agents' rows, keep the rest
-            key = (lambda r: r["agent"].rsplit(" ", 1)[0] if name == "eval_histogram.csv" and r["agent"] != "random" else r["agent"])
-            keep = [r for r in csv.DictReader(open(out / name)) if key(r) not in names]
+        merged = new
+        if (args.agents is not None or args.modes is not None) and (out / name).exists():   # merge: replace the rows played
+            merged = merge_rows(name, list(csv.DictReader(open(out / name))), new)
         with open(out / name, "w", newline="") as f:
             w = csv.DictWriter(f, fieldnames=list(new[0]))
             w.writeheader()
-            w.writerows(keep + new)
+            w.writerows(merged)
     print(f"{'agent':>18s} {'mode':>8s} {'e66de78':>8s} {commit:>8s}")
     for s in summary:
         prev = old.get((s["agent"], s["mode"]))
