@@ -70,3 +70,32 @@ reads "used" for all four completed seeds; "ignored" (weights near zero) is excl
    re-running the seed.
 
 Plan unchanged: read the seed 6 panel, finish seed 5, verdict, then teacher01.
+
+## Addendum (seed 6 evaluated, 24 Oct 2026)
+
+Evidence: `logs/shop_panel_run10_s{1,3,4,6}.log`, `data/jackdaw_ca0c061/eval_summary.csv` and `per_seed.csv`
+(paired rows recomputed here, 300 seeds each). No new compute.
+
+**1. Seed 6 is another copy of the same model.** Plain 7.63 +/- 0.37 (s1/s3/s4: 7.70 / 7.76 / 7.59), 2M checkpoint
+6.75 (6.95 / 6.79 / 6.88), +C 11.56 +/- 0.48 (11.38 / 11.76 / 11.14), C minus A +3.93 +/- 0.55 (+3.68 / +4.00 /
++3.55). Ante histogram under C: 145 of 300 games reach Ante 5+ (s1 144, s3 145, s4 129), Ante 7+ 14 (14 / 17 / 11),
+wins 2 (3 / 5 / 2; run07_s3+C 2). Under C every per-visit shop readout is C's own and identical across seeds
+(3.65-3.67 purchases, 0.52-0.53 swaps, 0.07-0.08 exceptions per visit). The one place the seeds differ is their own
+shop in arm A: seed 6 enters with $17.0 and buys 0.84 per visit, between seed 4 ($20.2, 0.38) and seed 3 ($8.1,
+2.90); it is not the outlier. Against run07_s3+C: ahead 94, behind 87, tied 119 (the most ties of the four).
+
+**2. The verdict is already "no measured difference"; seed 5 cannot change it.** The four CIs: s1 [-0.27, +0.61],
+s3 [-0.05, +0.81], s4 [-0.48, +0.34], s6 [-0.22, +0.60]. IMPROVES needs all five above zero and seed 4's is not;
+WORSE needs all five below and none is. Whatever seed 5 scores, the rule reads "no measured difference". Seed 5 can
+still change two things: the robustness count under amendment 4 (a second stop or a collapse makes run10 "less
+robust than run07"; a healthy finish leaves it at 1 stop in 6) and the pooled reading. For the record, a seed 5
+CI above zero against run07_s2+C (11.74) needs about 12.2 with C, above the 11.1-11.8 every PPO model has reached.
+
+**3. For the write-up.** (a) The paired differences are partner-driven: per-seed differences of the two seeds sharing
+run07_s3+C correlate at 0.54 (s3, s6), the two sharing run07_s1+C at 0.56 (s1, s4), and seeds with different
+partners at 0.06 (s1, s6). Against the three-copy run07+C mean the four seeds read -0.06, +0.31, -0.31, +0.12
+(CIs 0.31-0.36), which is the honest picture: a spread of run07-sized copies around run07's level. Give that
+reading beside the rule. (b) Four seeds at 11.14-11.76 with C and three run07 copies at 11.21-11.74 are one band;
+say so rather than ranking seeds. (c) The gates (0 unexplained mismatches, arm A identical) passed for all four;
+list them once. (d) The mechanism diagnostic (readout 1) remains the only readout that can say what the feature did
+to play; the panel cannot, and the entry should not infer "better discards" from +0.19.
