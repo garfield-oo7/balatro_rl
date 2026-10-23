@@ -123,3 +123,6 @@ run10_s3+shopC,greedy,300,11.76,0.49,4.42,0.17,24,9,0.0167,91,"scripted shop arm
 run10_s6,greedy,300,7.63,0.37,3.07,0.13,19,7,0.0,69,"run10 (discard menu, 640 actions, seed in prefix), own shop, greedy, runs/run10_s6/final.zip; score check 5049/5058 (random 0, view 9, unexplained 0)"
 run10_s6@2M,greedy,300,6.75,0.4,2.78,0.14,17,6,0.0,63,"run10 (discard menu, 640 actions, seed in prefix), own shop, greedy, runs/run10_s6/ckpt/ppo_2000000_steps.zip; score check 4099/4104 (random 0, view 5, unexplained 0)"
 run10_s6+shopC,greedy,300,11.56,0.48,4.35,0.16,24,9,0.0067,90,"scripted shop arm C (entry 32) with runs/run10_s6/final.zip hand play, honest menu; thresholds {'buy_bar': 0.01, 'swap_margin': 0.3, 'econ_discount': 0.5}"
+run10_s5,greedy,300,7.72,0.38,3.11,0.13,17,6,0.0,70,"run10 (discard menu, 640 actions, seed in prefix), own shop, greedy, runs/run10_s5/final.zip; score check 5488/5501 (random 0, view 13, unexplained 0)"
+run10_s5@2M,greedy,300,6.99,0.41,2.82,0.14,18,7,0.0,66,"run10 (discard menu, 640 actions, seed in prefix), own shop, greedy, runs/run10_s5/ckpt/ppo_2000000_steps.zip; score check 3932/3935 (random 0, view 3, unexplained 0)"
+run10_s5+shopC,greedy,300,11.71,0.49,4.39,0.16,24,9,0.01,90,"scripted shop arm C (entry 32) with runs/run10_s5/final.zip hand play, honest menu; thresholds {'buy_bar': 0.01, 'swap_margin': 0.3, 'econ_discount': 0.5}"
