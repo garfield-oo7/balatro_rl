@@ -68,7 +68,8 @@ README row, failure analysis, next hypothesis); the show-me-your-work audit and 
 ## Reference
 
 **Reporting to the owner.** Times in SGT (UTC+8); the log stays in UTC. Plain language, the owner is learning RL:
-explain a term on first use. Lead with the result; numbers in small tables. Push to GitHub only when asked.
+explain a term on first use. A reply that needs a decision opens with "Decision needed" (AGENTS.md, Goals 1);
+otherwise lead with the result. Numbers in small tables. Push to GitHub only when asked.
 
 **Pitfalls seen in this campaign.**
 - `pkill -f` and `pgrep -f` match the agent's own shell when the pattern appears in its command text: split the

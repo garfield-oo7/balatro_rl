@@ -11,6 +11,11 @@ the code's docstrings; read those when you need them rather than expecting them 
    the reasoning, in plain language, and a mistake gets a post-mortem rather than a silent
    fix. Ask before an experiment decision; explain a term on first use or link it to the
    primer (`01_rl_primer.md`, published at the link in `README.md`).
+
+   **Questions for the owner go first.** When a reply needs the owner's decision or input, open
+   it with a section headed "Decision needed" holding each question as one short line, with its
+   options and your recommendation. The reasons come underneath, under their own heading; the
+   rest of the reply (results, progress) follows after that.
 2. **One honest, reproducible result.** Numbers come from the fixed evaluation panel with
    confidence intervals and multiple training seeds, never from a single lucky copy. An
    agent that beats more blinds because it found a loophole (stalling, reward hacking) is a
