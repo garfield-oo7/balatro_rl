@@ -1,0 +1,62 @@
+# Advisor note: run09 and run10 secondary readouts (read 24 Oct 2026)
+
+Evidence: `logs/shop_panel_run10_2M.log`, `data/jackdaw_ca0c061/eval_summary.csv` and `per_seed.csv` (greedy and sampled rows,
+paired differences recomputed here), `notes/decisions/hand_play_ca0c061_run07_s{1,2,3}.txt` and `run10_s{1,3,4,5,6}.txt`,
+`data/jackdaw_ca0c061/board_matched_run09m/summary_run07_fatal.txt` and `board_matched/summary_run07_fatal.txt`. No new compute.
+One correction to the campaign log first: the diagnostic calls `env.reset(seed=100000+k)`, and jackdaw's explicit seed overrides
+the DIAG prefix, so its 50 games are panel seeds 100000-100049 with the model's own shop (run07_s1's and run10_s1's per-game blinds
+match `per_seed.csv` exactly). Same games for both recipes, so the comparison holds; the row's "not panel seeds" is wrong in effect.
+
+## 1. Readout 6, 2M + C: steps mattered to 5M, with a shrinking slope
+
+2M + C: 10.87 / 11.17 / 11.24 / 10.91 / 10.93 (mean 11.02); final 11.38 / 11.76 / 11.14 / 11.71 / 11.56 (mean 11.51); same games,
+so the per-seed gains are +0.51 / +0.59 / -0.10 / +0.80 / +0.63, about +0.5 (plain gained about +0.8 over the same span). The 2M
+models were not yet in the band; run09m's 2M + C were 11.12-11.36 and run08's 10.97-11.07, all converging from below. So the
+band is not reached by 2M, and the question for 5M-to-10M is the slope: training blinds rose about +0.1 per 1M between 4M and
+5M (bins in `run10_s5.md`, `run10_s6.md`) against +0.5 under C for the 2.5x from 2M to 5M. An honest expectation for a 2x
+continuation is +0.1 to +0.3 under C, which a paired 300-seed CI of about 0.45 cannot establish. Verdict on the option: not
+nothing, but low yield for about 14 hours per seed; run it after teacher01 if at all, two seeds, paired against the same seed's
+own 5M model, rule "both CIs above zero".
+
+## 2. Readout 1, the mechanism: the pre-registered discard metrics did not move
+
+Per model, run07 s1 / s2 / s3 then run10 s1 / s3 / s4 / s5 / s6 (50 games, about 1,100 plays and 570-660 discards each):
+- best combo on offer: 68 / 66 / 69%; 64 / 66 / 67 / 67 / 69%.
+- discards per blind: 1.33 / 1.23 / 1.46; 1.41 / 1.38 / 1.34 / 1.33 / 1.34.
+- discarded while holding a clearing hand: 2 / 3 / 2%; 3 / 3 / 1 / 2 / 4% ("near zero" holds).
+- played a non-clearing hand with discards and hands to spare, share of plays: 41.4 / 43.0 / 37.7% (mean 40.7); 41.6 / 44.5 /
+  39.7 / 48.9 / 43.8% (mean 43.7). The pre-registered direction was *fewer* such plays; the observed difference is +3 points the
+  other way, inside the across-seed spread (run07 sd 2.7, run10 sd 3.5 points), so not a measured change either.
+- The discard-size reading: 2-to-4-card discards are 24 / 64 / 60% of run07's discards and 47 / 77 / 77 / 58 / 74% of run10's.
+  The retraction was right: run07's own seeds span 40 points, so three against five cannot separate the recipes (means 49 against
+  67, sd 22 and 13). It is a hint consistent with seed 1's decision pass (discards land on keep-sets), not a measurement.
+
+What readout 1 licenses for "through better discards": the feature changed *which* cards are discarded (seed 1 and 4 decision
+passes) and none of the four pre-registered quality metrics moved, the timing metric least of all. The entry can now close
+the second half of the hypothesis: not supported by the mechanism readout, with the caveat that 50 games per model resolve
+about 5 points on a 40% share across seeds. The lookahead's values on these four metrics do not exist and would anchor them.
+
+## 3. Sampled rows: nothing, and one thing ruled out
+
+Every model loses about one blind when sampled (own sampled minus greedy: run07 -1.00 / -1.17 / -1.04, run09m -0.43 to -1.41,
+run10 -0.87 to -1.31). Paired sampled against run07_sJ sampled: run09m +0.16 / +0.46 / +0.28 / +0.06 / -0.14, run10 -0.04 / -0.28 /
+-0.46 / +0.10 / -0.13, CIs 0.42-0.47; one of ten intervals excludes zero (run10_s4, -0.46 +/- 0.44), as chance would give. Ruled
+out: greedy evaluation hiding a sampled gain for either recipe. Not ruled in: the mild run09m-above, run10-below pattern (about
+0.3 apart pooled, with the partner correlation from the verdict note). Entropy at 5M is the same for both families (-0.9 to
+-1.05), so there is no training-side reason to expect run10 to sample worse.
+
+## 4. run09 arm B board-matched: entry 31 should conclude "same hand play on the same boards"
+
+On run07 + C's 893 fatal blinds, run07 -> run09m: greedy 31.1 -> 30.7% (-0.4 +/- 1.9), sampled 23.9 -> 23.8% (-0.0 +/- 0.8), rule
+44.4 -> 45.8%; every ante band inside its CI; per-player greedy 28.1-31.9% against run07's 28.1-33.9%. run08's pass had the same
+greedy (+0.2 +/- 2.4) but lost 2.4 +/- 1.1 points sampled (-5.1 on run07_s1's boards); run09m does not. Conclusion for entry 31:
+arm B's "no measured difference" on the panel holds at the board level too, greedy and sampled, and run09m is a cleaner copy of
+run07's hand play than run08 was. The 893 boards and the panel agree; there is no hidden board-level gain to look for.
+
+## 5. teacher01
+
+Two additions to the verdict note's suggestions, nothing withdrawn. (a) Pre-register readout 1's four metrics for the students
+*and for the lookahead on the same 50 games*: the "plays with a discard to spare" share is the timing lever the teacher route
+targets, and without the teacher's own number the student's cannot be read. (b) Record sampled rows for the students beside
+greedy: a cloned policy is a distribution, and section 3 shows sampled and greedy can disagree by a blind. The 2M + C readout
+does not change the fine-tune plan (a clone starts from a different place than PPO at 2M); keep the fine-tune as a follow-up.
