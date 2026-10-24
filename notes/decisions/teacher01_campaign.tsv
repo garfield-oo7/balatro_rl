@@ -1,0 +1,2 @@
+ts	phase	decision	why	evidence	result
+2026-10-24T11:38:30Z	start	teacher01 thread picked up: state matches the handoff (no training, panel or readout process; only balatro-site running; no reboot since 22 Oct 18:39 SGT; git clean at abd80ed); draft pre-registration not approved; next: owner decisions 1-6 from the handoff	campaign_protocol.md step 1	handoff.md 24 Oct 19:40 SGT; pgrep train_ppo_baseline empty; systemctl --user list-units; uptime -s 2026-10-22 18:39:49; machine.py 8 workers, 8.2 GB available	open
