@@ -16,7 +16,7 @@ plus a from-zero RL primer. Start with this file, then read in order.
 | [site/results_dashboard.html](site/results_dashboard.html) | Results page: learning curves, diagnostics, 300-seed evaluation; regenerate with `scripts/build_results_page.py` | After each run |
 | [site/step1_simulator.html](site/step1_simulator.html) | The jackdaw simulator explained visually (observations, 21 actions, masks, reward, validation) and the Level-1 experiment step by step | Before writing Phase 1 code |
 
-Published copies (private to you unless shared):
+Published copies: the tailnet pages below are the published copies from 24 Oct 2026 (owner's call). The claude.ai copies here were last updated on 20 Oct 2026 and are kept as an archive:
 - RL primer: https://claude.ai/artifact/AeNegG3AcgUxvGq4E2E5iA
 - Project map: https://claude.ai/artifact/Srch9S8XhU41Qm9qrNv2CE
 - First step (simulator): https://claude.ai/artifact/5aUU7ijLe33RNwtnhG39AH
@@ -24,7 +24,7 @@ Published copies (private to you unless shared):
 - Results page (training curves, diagnostics, evaluation on the 300-seed panel): https://claude.ai/artifact/BRBSgGnNmdxBeMDYm3ystj
 - The training loop (how a run works, visually): https://claude.ai/artifact/VGnRMZzW6zseoua4rcxjed
 
-Live copies on the tailnet (the Linux box serves `site/` as it is on disk, so these show the
+Live copies on the tailnet, the published copies (the Linux box serves `site/` as it is on disk, so these show the
 latest rebuild without a republish; reachable from any device signed into the Tailscale account):
 - Index of all pages: http://lostcase.taile462c1.ts.net:8080/
 - Results page: http://lostcase.taile462c1.ts.net:8080/results_dashboard.html
