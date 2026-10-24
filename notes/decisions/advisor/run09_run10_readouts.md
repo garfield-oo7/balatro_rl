@@ -85,3 +85,35 @@ or sampled; the discard feature was learned and used, moved which cards are disc
 metric or outcome. Both halves of the hypothesis are answered, the first by the verdict rule and the second by readouts 1 and 2.
 The replay gate (3,870 of 3,870, 0 forced steps) belongs in the entry: it is what makes a 640-slot player's result on a 500-slot
 game's boards trustworthy. Failure bands (readout 3) and the overflow count (readout 7) remain to be added when the run finishes.
+
+## Addendum (failure analysis, the last readout; 24 Oct 2026)
+
+Evidence: `data/jackdaw_ca0c061/failure_analysis/summary_run10.txt`, `summary.txt` (run07), `summary_run09m.txt`, and one pass over
+the per-game rows `run{07,09m,10}_s*+shopC.csv` (deaths only; small script, not committed).
+
+**1. Nothing beyond noise, and the unused discards are the one number worth a sentence.** Bands, run10 / run07 / run09m: in reach
+63 / 65 / 62%, weak board 33 / 31 / 34%, lookahead clears 58 / 59 / 57%, best combo in the fatal blind 35 / 38 / 36% (per seed
+30-42 against 36-41), clearing combo offered and missed 10 / 8 / 9%, Serpent 69 / 76 / 73%. Discards left unused in the fatal blind:
+0.71 / 0.57 / 0.56, which is a share of deaths that end holding discards, 24% / 19% / 19% (run10 seeds 21 / 25 / 29 / 33 / 13%,
+run07 27 / 21 / 10%, run09m 15-22%), with 2.9-3.1 unused when they do; every death is a hands-exhausted death. Across seeds the
+5-point difference is inside the spread (run10 sd 7.6 points, run07 8.6), so not measured; but it is the same direction as readout
+1's "played with a discard to spare" (+3 points), and the opposite of the pre-registered one. Read it as: the feature did not make
+the networks spend their discards, if anything the reverse. The rows also size the lever: deaths holding discards score 0.76 of
+the target against 0.56 for the rest, are in reach 73-75% against 59-63%, and the lookahead clears 65-81% of them against 48-58%.
+About a quarter of that set is The Needle (one hand, so the discards were moot) for every recipe (21-31%). Readout 7: 2 table cuts in 1 of 1,500
+panel games; the pre-registration's "never" is 0.07% of games, which is the no-op it promised.
+
+**2. Entry 32, final paragraph.** run10 gave the Discard slots the lookahead's depth-one estimate as a per-slot value and logit bias.
+The feature was learned and used (five weight pairs 0.96-1.19 / 1.02-1.33), moved which cards are discarded toward lookahead keep-sets
+(seeds 1 and 4, decision passes), and moved nothing that was pre-registered to move: against run07 + C per panel seed, five CIs
+all straddle zero (no measured difference; +0.07 +/- 0.23 as a mean of copies against a mean of copies); on run07's 893 fatal boards
+the same clear rate, greedy and sampled; the four discard-quality metrics unchanged, the timing metric 3 points the wrong way;
+failure bands and unused discards the same or a little worse; one seed of six stopped (a shop habit, not the feature). The two
+no-ops were no-ops (2 cuts in 1,500 games; across-seed spread 0.26 against run07's 0.27). The hypothesis "beats run07 + C through
+better discards" is answered no on both halves. What stands: the gap to the lookahead + C (13.09, +1.58 over the run10 copies)
+is in *when* to discard and play, which no per-slot feature has reached; a quarter of the networks' deaths end holding discards
+that the lookahead would have spent, and it clears about 70% of those boards.
+
+**3. For the teacher01 hand-off.** Carry the lever as a pre-registered student readout: share of deaths holding discards and the
+lookahead's clear rate on them, for the student, run07 and the lookahead + C itself (its failure analysis does not exist and
+would anchor the number). It is the quantity a teacher that supplies whole decisions should move first, and the one run10 did not.
