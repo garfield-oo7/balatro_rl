@@ -60,3 +60,28 @@ Two additions to the verdict note's suggestions, nothing withdrawn. (a) Pre-regi
 targets, and without the teacher's own number the student's cannot be read. (b) Record sampled rows for the students beside
 greedy: a cloned policy is a distribution, and section 3 shows sampled and greedy can disagree by a blind. The 2M + C readout
 does not change the fine-tune plan (a clone starts from a different place than PPO at 2M); keep the fine-tune as a follow-up.
+
+## Addendum (run10 board-matched, 24 Oct 2026)
+
+Evidence: `data/jackdaw_ca0c061/board_matched_run10/summary_run07_fatal.txt` (893 fatal blinds, self check 0, cross-recipe replay
+check 3,870 of 3,870), against `board_matched_run09m/` and `board_matched/` (run08). No new compute.
+
+**Hypothesis.** The fatal blinds are where run07 + C died, mostly boards where no play clears and the discard decides, so this is
+the readout where "better discards" would show first. It does not: greedy 31.1 -> 31.2% (+0.1 +/- 1.9), rule 44.4 -> 44.4%,
+every ante band inside its CI (A4 +2.2 +/- 3.5, A6+ -3.4 +/- 3.7), per player 29.3-32.9% against run07's 28.1-33.9%. Three
+readouts now say the same thing from three sides: the panel (no measured difference), the discard metrics (unchanged), and the
+boards run07 lost (cleared at the same rate). The feature's card-choice change does not convert into clearing those boards.
+
+**The sampled -1.0 +/- 0.9.** Across blinds it touches zero; across players it is weaker than it looks. The run10 side averages
+five players (sampled 21.8-23.3%, sd 0.6) and the run07 side three (22.9 / 23.0 / 25.8%, sd 1.7, pulled by run07_s2, the strongest
+copy); seeds 4-6 also play all 893 blinds, including run07_s2's hardest set (20.5% sampled), while run07's own copies skip their
+own blinds. A player-level comparison (1.2 points, five against three) does not separate the recipes. It is the same hair-below
+pattern as the sampled plain rows (run10 -0.16 mean against run07_sJ) and sits between run08 (-2.4 +/- 1.1, players 20.7-22.7%)
+and run09m (0.0 +/- 0.8, players 22.7-25.3%). Report it as a direction seen twice, not a result; a reason would need a decision-level
+look at where sampled mass goes with 218 biased discard slots, which nothing recorded can give.
+
+**Entry 32 should conclude:** run10 + C neither beats run07 + C per panel seed nor clears more of the boards run07 died on, greedy
+or sampled; the discard feature was learned and used, moved which cards are discarded, and did not move any pre-registered quality
+metric or outcome. Both halves of the hypothesis are answered, the first by the verdict rule and the second by readouts 1 and 2.
+The replay gate (3,870 of 3,870, 0 forced steps) belongs in the entry: it is what makes a 640-slot player's result on a 500-slot
+game's boards trustworthy. Failure bands (readout 3) and the overflow count (readout 7) remain to be added when the run finishes.
