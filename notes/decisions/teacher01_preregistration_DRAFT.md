@@ -6,7 +6,7 @@ approves it and it is frozen (sha256 and commit in a campaign log row); later ch
 
 ## Question and hypothesis
 Every PPO recipe so far lands at 11.2 to 11.7 blinds per run with scripted shop C (run07, run08, run09 arm B,
-run10 seed 1). The lookahead player with shop C scores 13.09 on the same panel (entry 30), +1.35 to +1.88
+run10). The lookahead player with shop C scores 13.09 on the same panel (entry 30), +1.35 to +1.88
 per panel seed over run07 + C. run10's discard feature changed which cards the network discards but not
 when it discards, and the gap to the lookahead stayed the same (advisor, run10_s1.md).
 
@@ -47,13 +47,28 @@ by a rule is reported and counts against robustness, as run10's amendment 4.
   window -> stop and diagnose (forgetting what was copied); kl and clip as run09's.
 - The 300k early-warning signs from run10 (pack openings, rerolls, card buys) reported, not gating.
 
-## Open choices for the owner (to settle before freezing)
-- Number of student seeds: three (cheap to clone; one dataset) or five (as run09 and run10).
-- Whether the PPO fine-tune is in this pre-registration or a follow-up after the cloning verdict.
-- Whether all students share one recorded dataset (cheaper; seeds then differ only in initialisation and
-  DAgger states) or each gets its own deals.
-- When to run: after run10's verdict (the box is busy until about midday 23 Oct SGT), or recording on the
-  MacBook in parallel.
+## Settings proposed for approval (25 Oct 2026; the thread's recommendations, not yet the owner's answers)
+1. **Student seeds:** three, K = 1, 2, 3, each paired with its own run07_sK + C (J = K). Five seeds would reuse two
+   run07 partners and make the intervals share noise, as run10's did.
+2. **PPO fine-tune:** a follow-up pre-registration after the cloning verdict, not in this one. Recipe step 4 and
+   secondary readout 1 move to that follow-up.
+3. **Dataset:** one shared recorded set of about 30,000 decisions (about 435 TEACH games) for all three students.
+   Stated limit: the students then differ only in initialisation and DAgger states, so their spread understates
+   the dataset's own variance.
+4. **Where:** the Linux box, 6 workers (swap full; handoff), about 6 to 9 h estimated from the 2-game timing run
+   (measured beside two trainings), as a systemd user unit with per-game output so it resumes after a reboot.
+5. **Added secondary readouts** (advisor, after run10):
+   6. Copies-mean readout: mean of the three students + C minus mean of run07's three copies + C, per panel seed,
+      95% CI, with the recipe-level caveat run10's trail review added (copy-to-copy spread about +/-0.4).
+   7. Students + C against run10_sK + C, same rule as the primary, reported beside it.
+   8. Readout 1 of run10 (best combo on offer played, discards per blind, discarded while holding a clearing hand,
+      non-clearing play with discards and hands to spare) for the students and for the lookahead, on panel seeds
+      100000-100049 with their own play (diagnose_hand_play.py; the lookahead needs a scripted-player path).
+   9. Sampled plain rows beside greedy (reevaluate.py --modes, torch seeded per row).
+   10. Share of deaths that end holding discards, and the lookahead's clear rate on those blinds, for the
+       students + C, run07 + C and lookahead + C (failure_analysis.py; the lookahead + C path is new tooling,
+       written test-first before the readout runs).
+6. **run10 5M -> 10M:** not run (expected +0.1 to +0.3 under C, below a panel interval).
 
 ## Advisor comments on this draft (22 Oct, notes/decisions/advisor/run10_s1.md addendum)
 - Also report students against run10_sJ + C, the recipe whose encoding they use, beside run07_sJ + C.
