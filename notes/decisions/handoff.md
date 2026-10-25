@@ -78,7 +78,7 @@ Put these to the owner under "Decision needed" (AGENTS.md Goals 1) before freezi
   sub-agent (protocol step 6); check its claims against the data before relaying them.
 - Times to the owner in SGT. Replies that need a decision open with "Decision needed" (AGENTS.md).
 - Ask before any experiment decision; the crash contingency is pre-approved.
-- Push to GitHub only when asked (last push d961630 on 20 Oct; everything since is local).
+- Push to GitHub only when asked (last push 5a83eb4 on 25 Oct).
 - The tailnet pages are the published copies (http://lostcase.taile462c1.ts.net:8080/); rebuild the results
   page with `scripts/build_results_page.py` and give the owner those URLs.
 
