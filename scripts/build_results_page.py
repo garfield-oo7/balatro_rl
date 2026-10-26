@@ -55,7 +55,9 @@ def paired_vs_run07() -> list[dict]:
     for r in csv.DictReader(open(path)):
         blinds.setdefault(r["agent"], {})[int(r["seed"])] = int(r["blinds"])
     groups = (("run08", "run08: shop C in training", "other"), ("run09m", "run09 arm B: menu starts at 6", "other"),
-              ("run09", "run09 arm A: 256x256 ReLU, lr 1e-4", "other"), ("run10", "run10: scored discards", "run10"))
+              ("run09", "run09 arm A: 256x256 ReLU, lr 1e-4", "other"), ("run10", "run10: scored discards", "run10"),
+              ("teacher01bc", "teacher01: cloned from the lookahead (20 epochs)", "clone"),
+              ("teacher01bca", "teacher01 amendment 1: lr 3e-3, best epoch", "clone"))
     out = []
     for run, recipe, role in groups:
         for agent in sorted(a for a in blinds if re.fullmatch(rf"{run}_s\d+\+shopC", a)):
@@ -81,7 +83,8 @@ def paired_table(rows: list[dict]) -> str:
 
 
 def paired_read(rows: list[dict]) -> str:
-    ppo = [r for r in rows if r["role"] != "lookahead"]
+    ppo = [r for r in rows if r["role"] not in ("lookahead", "clone")]
+    clones = [r for r in rows if r["role"] == "clone"]
     look = [r for r in rows if r["role"] == "lookahead"]
     if not ppo:
         return ""
@@ -93,8 +96,11 @@ def paired_read(rows: list[dict]) -> str:
     if look:
         t += (f"The scripted lookahead player, against the same partners, is {min(r['mean'] for r in look):+.2f} to "
               f"{max(r['mean'] for r in look):+.2f}. ")
-    return t + ("No change to the PPO recipe so far has moved hand play with shop C out of run07's band. The lookahead's lead is "
-                "what a teacher run would try to copy.")
+    if clones:
+        t += (f"The networks cloned from the lookahead (teacher01, entry 33) are {min(r['mean'] for r in clones):+.2f} to "
+              f"{max(r['mean'] for r in clones):+.2f}, every interval below zero. ")
+    return t + ("No change to the PPO recipe so far has moved hand play with shop C out of run07's band, and copying the lookahead's "
+                "decisions into the same network landed below it.")
 
 
 PAGE_METRICS = ("mean_blinds_beaten", "entropy_loss", "explained_variance")
@@ -134,7 +140,7 @@ TEMPLATE = r"""<title>Balatro RL Results</title>
   --bg: #f4f0e6; --fg: #1c221e; --muted: #5f6a63; --panel: #fffdf8; --line: #d8d1c0;
   --felt: #1e6b45; --felt-soft: #e2efe6; --chip: #bf3a3a; --chip-soft: #f6e3e1;
   --gold: #a97b1f; --gold-soft: #f3ead0; --ink-code: #22302a; --grid: #e6e0d2;
-  --s1: #1e6b45; --s2: #bf3a3a; --s3: #a97b1f; --s4: #4f6fa8; --pr-run10: #2f66c4; --pr-look: #a97b1f;
+  --s1: #1e6b45; --s2: #bf3a3a; --s3: #a97b1f; --s4: #4f6fa8; --pr-run10: #2f66c4; --pr-look: #a97b1f; --pr-clone: #8a4fb0;
   --font-display: "Chakra Petch", "Avenir Next Condensed", "Helvetica Neue", Arial, sans-serif;
   --font-body: "IBM Plex Sans", "Helvetica Neue", Arial, sans-serif;
   --font-mono: "IBM Plex Mono", "SFMono-Regular", Menlo, Consolas, monospace;
@@ -144,14 +150,14 @@ TEMPLATE = r"""<title>Balatro RL Results</title>
     --bg: #0f1a14; --fg: #e9e6dc; --muted: #9ba79f; --panel: #16251d; --line: #2a3d32;
     --felt: #45b67f; --felt-soft: #173427; --chip: #e2645c; --chip-soft: #3a1f1f;
     --gold: #d9ab45; --gold-soft: #332a14; --ink-code: #0b120e; --grid: #22352b;
-    --s1: #45b67f; --s2: #e2645c; --s3: #d9ab45; --s4: #7f9fd6; --pr-run10: #5b8ee6; --pr-look: #b88a22; color-scheme: dark;
+    --s1: #45b67f; --s2: #e2645c; --s3: #d9ab45; --s4: #7f9fd6; --pr-run10: #5b8ee6; --pr-look: #b88a22; --pr-clone: #b07fd6; color-scheme: dark;
   }
 }
 :root[data-theme="dark"] {
   --bg: #0f1a14; --fg: #e9e6dc; --muted: #9ba79f; --panel: #16251d; --line: #2a3d32;
   --felt: #45b67f; --felt-soft: #173427; --chip: #e2645c; --chip-soft: #3a1f1f;
   --gold: #d9ab45; --gold-soft: #332a14; --ink-code: #0b120e; --grid: #22352b;
-  --s1: #45b67f; --s2: #e2645c; --s3: #d9ab45; --s4: #7f9fd6; --pr-run10: #5b8ee6; --pr-look: #b88a22; color-scheme: dark;
+  --s1: #45b67f; --s2: #e2645c; --s3: #d9ab45; --s4: #7f9fd6; --pr-run10: #5b8ee6; --pr-look: #b88a22; --pr-clone: #b07fd6; color-scheme: dark;
 }
 * { box-sizing: border-box; }
 body { background: var(--bg); color: var(--fg); font-family: var(--font-body); font-size: 16px; line-height: 1.5; margin: 0; }
@@ -514,7 +520,7 @@ __PAIRED_ROWS__
 
   function pairedChart(id, legendId, rows) {
     var box = document.getElementById(id);
-    var C = { other: 'var(--muted)', run10: 'var(--pr-run10)', lookahead: 'var(--pr-look)' };
+    var C = { other: 'var(--muted)', run10: 'var(--pr-run10)', lookahead: 'var(--pr-look)', clone: 'var(--pr-clone)' };
     var W = Math.max(box.clientWidth, 320), rh = 18, gap = 10, m = { l: 150, r: 14, t: 8, b: 34 };
     var y = m.t, pos = [], last = null;
     rows.forEach(function (r) { if (last !== null && r.recipe !== last) y += gap; pos.push(y + rh / 2); y += rh; last = r.recipe; });
@@ -538,7 +544,7 @@ __PAIRED_ROWS__
       svg.appendChild(hit);
     });
     box.insertBefore(svg, box.firstChild);
-    document.getElementById(legendId).innerHTML = [['run10', 'run10 (current)'], ['other', 'earlier PPO recipes'], ['lookahead', 'scripted lookahead']].map(function (p) { return '<span><i style="background:' + C[p[0]] + '"></i>' + p[1] + '</span>'; }).join('');
+    document.getElementById(legendId).innerHTML = [['run10', 'run10 (last PPO recipe)'], ['other', 'earlier PPO recipes'], ['clone', 'teacher01 clones'], ['lookahead', 'scripted lookahead']].map(function (p) { return '<span><i style="background:' + C[p[0]] + '"></i>' + p[1] + '</span>'; }).join('');
   }
 
   function draw() {
