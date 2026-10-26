@@ -181,3 +181,24 @@ def test_table_cut_counter_counts_only_cuts_past_max_actions_and_calls_through()
     jw._subsample(list(range(300)), 218, np.random.default_rng(0))   # a combo cut is not a table cut
     jw._subsample(list(range(10)), jw.MAX_ACTIONS, np.random.default_rng(0))
     assert fa.TABLE_CUTS[0] == 1
+
+
+def test_failure_analysis_replays_a_scripted_players_recorded_game():
+    """Readout 10 of teacher01 (lookahead + C deaths): a scripted player (greedy here, the fast one) plays its step-0
+    panel game again in its own env (plain RunWrapper, as lookahead_shop_panel.py), the game matches the recorded
+    row, the actual fatal blind replays as lost, and there is no sampled counterfactual (no network to sample)."""
+    from lookahead_shop_panel import ScriptedHandModel
+    recorded = fa.scripted_recorded("greedy")
+    assert len(recorded) == 300
+    row = fa.analyse_seed("greedy", ScriptedHandModel("greedy"), 100000, ss.ShopController("C"), recorded)
+    assert row["replay_matches"] == 1 and not row["won"]
+    assert row["actual_cleared"] == 0 and row["cf_sampled"] == "" and row["label"] in ("in_reach", "out_weak_board", "out_strong_board")
+    assert "discards_left" in row
+    text = "\n".join(fa.summary([row], "greedy") + fa.bands([row]))
+    assert "sampled n/a" in text
+
+
+def test_scripted_players_use_the_step0_env():
+    assert fa.env_flags("lookahead") == {"honest_menu": False} and fa.env_flags("greedy") == {"honest_menu": False}
+    assert fa.env_flags("run10_s3") == {"honest_menu": True, "discard_menu": True, "actions": 640}
+    assert fa.env_flags("run07_s1") == {"honest_menu": True}

@@ -22,6 +22,7 @@ Usage:
     .balatro/bin/python scripts/failure_analysis.py --workers 12                       # 3 x 300 panel games
     .balatro/bin/python scripts/failure_analysis.py --run run08 --workers 12           # run08 (entry 27)
     .balatro/bin/python scripts/failure_analysis.py --run run10 --workers 2            # run10: its own env (scripted_shop.recipe_flags)
+    .balatro/bin/python scripts/failure_analysis.py --run lookahead --workers 6        # lookahead + C (teacher01 readout 10): step-0 env, no sampled counterfactual
 Writes data/jackdaw_ca0c061/failure_analysis/<agent>+shopC.csv and prints the summary (summary.txt for
 run07, summary_<run>.txt otherwise), with the run08 pre-registration's per-band readouts (`bands`).
 """
@@ -40,7 +41,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import scripted_shop as ss  # noqa: E402
-from balatro_wrappers import GAME_OVER_PHASE, PLAYING_PHASE  # noqa: E402
+from balatro_wrappers import GAME_OVER_PHASE, PLAYING_PHASE, run_wrapper_of  # noqa: E402
 from baselines import ScriptedPlayer, best_play  # noqa: E402
 from diagnose_hand_play import prepare_state  # noqa: E402
 from evaluate import make_env  # noqa: E402
@@ -53,6 +54,21 @@ ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "data" / "jackdaw_ca0c061" / "failure_analysis"
 RUNS = ROOT / "data" / "jackdaw_ca0c061" / "shop_baseline"
 N_SAMPLED, N_CEILING, N_RESAMPLE = 8, 32, 4000
+SCRIPTED = ("lookahead", "greedy")                 # scripted hand players (lookahead_shop_panel.py), analysed as an "agent"
+STEP0 = ROOT / "data" / "jackdaw_ca0c061" / "step0_lookahead_shopC" / "per_seed.csv"
+
+
+def env_flags(agent: str) -> dict:
+    """evaluate.make_env flags of the env an agent's games were played in: a network's recipe env (honest menu plus
+    scripted_shop.recipe_flags), or for a scripted player the plain RunWrapper of the step-0 panel."""
+    if agent in SCRIPTED:
+        return {"honest_menu": False}
+    return {"honest_menu": True, **ss.recipe_flags(agent)}
+
+
+def scripted_recorded(kind: str) -> dict:
+    """The step-0 panel's recorded + C rows of a scripted player, by seed (the replay check's reference)."""
+    return {int(r["seed"]): r for r in csv.DictReader(open(STEP0)) if r["player"] == kind and r["arm"] == "C"}
 
 
 class Recorder:
@@ -155,12 +171,12 @@ def same_game(e1, e2) -> list[str]:
     return keys + (["sort_id order"] if len(off) > 1 else [])
 
 
-def replay(seed: int, prefix: list, **flags):
+def replay(seed: int, prefix: list, honest_menu: bool = True, **flags):
     """The panel game on `seed` after `prefix`, in an env built with evaluate.make_env(honest_menu=True,
-    **flags) (scripted_shop.recipe_flags of the model that plays on). The prefix holds table indices of an env
+    **flags) (scripted_shop.recipe_flags of the model that plays on; honest_menu=False for a scripted player). The prefix holds table indices of an env
     of the same recipe, or FactoredActions (Recorder.facts), looked up in this env's table (semantic
     replay: a run07 game replayed into run10's env reaches the same game state, tests/test_recipe_readouts.py)."""
-    env = make_env(honest_menu=True, **flags)
+    env = make_env(honest_menu=honest_menu, **flags)
     env.forced_steps = 0
     obs, _ = env.reset(seed=seed)
     for a in prefix:
@@ -222,8 +238,12 @@ def ceiling(raw: dict, seed: int) -> tuple[float, float, int, float]:
 
 def analyse_seed(agent: str, model, seed: int, ctrl: ss.ShopController, recorded: dict) -> dict:
     import torch
-    flags = ss.recipe_flags(agent)                             # the agent's recipe's env (run10: discard menu, 640 slots)
-    env = Recorder(make_env(honest_menu=True, **flags))
+    flags = env_flags(agent)                                   # the agent's recipe's env (run10: discard menu, 640 slots)
+    env = Recorder(make_env(**flags))
+    scripted = agent in SCRIPTED
+    if scripted:                                               # lookahead_shop_panel.ScriptedHandModel: reads this env's raw state
+        model.bind(env)
+        model.start(seed)
     _install_cut_counter()
     TABLE_CUTS[0] = 0
     row = ss.play_seed(env, model, ctrl, seed)
@@ -263,8 +283,12 @@ def analyse_seed(agent: str, model, seed: int, ctrl: ss.ShopController, recorded
     for kind in ("greedy", "lookahead"):
         e2, o2 = replay(seed, prefix, **flags)
         player = ScriptedPlayer(kind, seed=seed)
-        player.env = e2.env                                    # the RunWrapper under the honest view
+        player.env = run_wrapper_of(e2)                        # the RunWrapper (under the honest view, for a network's env)
         out[f"cf_{kind}"] = int(play_blind(e2, o2, lambda _e, _o: player.act())[0])
+    if scripted:                                               # no network to sample: in reach by the deterministic players
+        out["cf_sampled"] = ""
+        out["label"] = "in_reach" if out["cf_greedy"] or out["cf_lookahead"] else ("out_weak_board" if p < 0.5 else "out_strong_board")
+        return out
     wins = 0
     for t in range(N_SAMPLED):
         torch.manual_seed(seed * 100 + t)
@@ -278,9 +302,13 @@ def analyse_seed(agent: str, model, seed: int, ctrl: ss.ShopController, recorded
 
 def run_chunk(job: tuple) -> list[dict]:
     agent, model_path, seeds = job
-    from sb3_contrib import MaskablePPO
-    model = MaskablePPO.load(str(ROOT / model_path), device="cpu")
-    recorded = {int(r["seed"]): r for r in csv.DictReader(open(RUNS / f"{agent}+shopC" / "runs.csv"))}
+    if agent in SCRIPTED:
+        from lookahead_shop_panel import ScriptedHandModel
+        model, recorded = ScriptedHandModel(agent), scripted_recorded(agent)
+    else:
+        from sb3_contrib import MaskablePPO
+        model = MaskablePPO.load(str(ROOT / model_path), device="cpu")
+        recorded = {int(r["seed"]): r for r in csv.DictReader(open(RUNS / f"{agent}+shopC" / "runs.csv"))}
     ctrl = ss.ShopController("C")
     return [analyse_seed(agent, model, s, ctrl, recorded) for s in seeds]
 
@@ -302,8 +330,14 @@ def summary(rows: list[dict], sampled: str = "run07") -> list[str]:
         m = lambda k: np.mean([float(r[k]) for r in deaths])  # noqa: E731
         lines.append(f"  actual replay cleared (should be 0): {sum(r['actual_cleared'] for r in deaths)}; at a boss {m('boss'):.0%}; "
                      f"share of target scored {m('frac_target'):.2f}; >= 0.75 of target {np.mean([r['frac_target'] >= 0.75 for r in deaths]):.0%}")
-        lines.append(f"  counterfactuals clear: greedy {m('cf_greedy'):.0%}, lookahead {m('cf_lookahead'):.0%}, {sampled} sampled any {np.mean([r['cf_sampled'] > 0 for r in deaths]):.0%}, "
-                     f">= 2/8 {np.mean([r['cf_sampled'] >= 2 for r in deaths]):.0%}, mean {m('cf_sampled'):.2f}/8")
+        if all(r.get("cf_sampled") not in (None, "") for r in deaths):
+            lines.append(f"  counterfactuals clear: greedy {m('cf_greedy'):.0%}, lookahead {m('cf_lookahead'):.0%}, {sampled} sampled any {np.mean([r['cf_sampled'] > 0 for r in deaths]):.0%}, "
+                         f">= 2/8 {np.mean([r['cf_sampled'] >= 2 for r in deaths]):.0%}, mean {m('cf_sampled'):.2f}/8")
+        else:                                                  # a scripted player: no sampled counterfactual
+            lines.append(f"  counterfactuals clear: greedy {m('cf_greedy'):.0%}, lookahead {m('cf_lookahead'):.0%}, sampled n/a")
+        held = [r for r in deaths if float(r["discards_left"]) > 0]
+        lines.append(f"  deaths holding discards: {len(held) / n:.0%} ({len(held)}/{n}); lookahead clears "
+                     + (f"{np.mean([float(r['cf_lookahead']) for r in held]):.0%} of those blinds" if held else "-"))
         lines.append(f"  board: ceiling ratio median {np.median([r['ceiling_ratio'] for r in deaths]):.2f}, P(clear random) mean {m('p_clear_random'):.2f}; "
                      f"jokers {m('n_jokers'):.2f}, empty slots {m('empty_slots'):.2f}, xMult {m('xmult'):.2f}, dollars {m('dollars'):.1f}")
         hp = sum(r["hands_played"] for r in deaths)
@@ -395,7 +429,7 @@ def main() -> None:
     p = argparse.ArgumentParser()
     p.add_argument("--seeds", type=int, default=300)
     p.add_argument("--seed-offset", type=int, default=100_000)
-    p.add_argument("--run", default="run07", help="model set (scripted_shop.model_set): run07, run08, run08@2M, ...")
+    p.add_argument("--run", default="run07", help="model set (scripted_shop.model_set): run07, run08, run08@2M, ...; or a scripted player: lookahead, greedy")
     p.add_argument("--models", nargs="*", default=None)
     p.add_argument("--workers", type=int, default=1)
     p.add_argument("--chunk", type=int, default=25)
@@ -405,7 +439,7 @@ def main() -> None:
     out = Path(args.out)
     sampled = args.run.split("@")[0]
     sfile = out / ("summary.txt" if args.run == "run07" else f"summary_{args.run}.txt")
-    models = [m for m in ss.model_set(args.run) if args.models is None or m[0] in args.models]
+    models = [(args.run, "")] if args.run in SCRIPTED else [m for m in ss.model_set(args.run) if args.models is None or m[0] in args.models]
     if args.summarize:
         rows = read_rows(out / f"{a}+shopC.csv" for a, _ in models if (out / f"{a}+shopC.csv").exists())
         text = "\n".join(summary(rows, sampled) + sensitivity(rows) + bands(rows))
