@@ -1,92 +1,61 @@
-# Handoff (written 24 Oct 2026, 19:40 SGT, by the run10 close-out thread)
+# Handoff (written 27 Oct 2026 by the teacher01 thread)
 
-Follow `notes/campaign_protocol.md`. Campaign log for run09 and run10: `notes/decisions/run09_campaign.tsv` (closed;
-read its last 30 rows for context). teacher01 starts its own log: `notes/decisions/teacher01_campaign.tsv`
-(show-me-your-work skill; first row phase `start`).
+Follow `notes/campaign_protocol.md`. Campaign log for teacher01: `notes/decisions/teacher01_campaign.tsv` (closed;
+read its last 30 rows). The next experiment starts its own log (show-me-your-work skill; first row phase `start`).
 
-## Experiment: teacher01 (not yet pre-registered)
-Draft: `notes/decisions/teacher01_preregistration_DRAFT.md` (not approved, not frozen). Tooling built and tested:
-`scripts/record_teacher.py`, `scripts/train_bc.py`, `tests/test_teacher_route.py`. Nothing trains until the owner
-approves the pre-registration and it is frozen (protocol step 2).
+## Experiment just closed: teacher01
+Pre-registration `notes/decisions/teacher01_preregistration.md` (frozen 26 Oct, sha256 85325df0…, commit b4922ec);
+amendment 1 (owner-approved 26 Oct) in the log. Write-up: lab-notebook entry 33 (`site/lab_notebook.html#teacher01`),
+README row, results page (clones in the paired chart).
 
-Why teacher01 next: every PPO hand-play change so far (run08, run09 arm B, run10) lands with shop C at 11.1 to
-11.8 blinds per run, level with run07 + C; the lookahead player + C is at 13.09, 1.58 above run10's copies.
-run10's scored discards were learned and changed which cards are discarded, but moved no pre-registered measure
-of discard quality, timing or outcome (entry 32). A teacher that supplies whole decisions is the remaining lever
-the advisors and the data point to.
+- Recording: 435 TEACH games of lookahead + shop C, 29,198 decisions in `runs/teacher01_data` (9.5 MB; git-ignored,
+  moves with `scripts/sync_machines.sh`). Its `hands_left`/`discards_left` columns are stale (recorder fixed after it,
+  commit 54354f0); labels and observations are sound.
+- Frozen clones teacher01bc_s1-3 + C minus run07_sK + C: -1.18 / -2.19 / -1.06 (every interval below zero);
+  copies-mean -1.48 +/- 0.38. Amended clone teacher01bca_s1 (lr 3e-3, 70 epochs, best epoch 24): -1.47 +/- 0.55,
+  which stopped the experiment at amendment 1's gate; no DAgger; the primary result was never measured.
+- Held-out hand-play agreement 40-48%, below a no-network menu-argmax rule; more agreement did not give better play
+  (the gain was on the teacher's tie-break states). About a quarter of the teacher's choices fall on action slots
+  with no menu feature (advisor).
+- Advisor notes: `notes/decisions/advisor/teacher01_data.md`, `teacher01_bc_panel.md`, `teacher01_gate_closeout.md`.
+  Trail review: `notes/decisions/trail_review_teacher01.md` (flags acted on, rows at the end of the log).
+- Tooling added, tested: `train_bc.py --keep-best` and per-phase held-out agreement; `failure_analysis.py --run
+  lookahead|greedy` (scripted player + C, readout "deaths holding discards"); `diagnose_hand_play.py --player KIND`;
+  `record_teacher.py` live counters; teacher01, teacher01bc, teacher01bca registered in `scripted_shop.py` and
+  `reevaluate.py`.
 
 ## What is running
-Nothing of this campaign. Units: `balatro-site` (serves `site/` to the tailnet, keep it). The finished units
-`run10-readouts`, `run10-sampled`, `run10-eval-queue`, `run10-resume-s5`, `run10-resume-s6` have exited.
-The box is idle: no training, panel or readout process.
+Nothing. Units: `balatro-site` only (keep it). The teacher01 units have exited.
 
-## What finished (all recorded in data/jackdaw_ca0c061/ and the log)
-- **run09** (entry 31, complete). Arm B (menu init 6, 5 seeds): no measured difference from run07 + C
-  (+0.31 / -0.21 / +0.22 / +0.35 / -0.25); board-matched hand play unchanged (greedy 31.1% -> 30.7%,
-  sampled 23.9% -> 23.8%); sampled rows no difference. Arm A: one seed under amendment 2, no verdict.
-- **run10** (entry 32). Verdict NO MEASURED DIFFERENCE over seeds 1, 3, 4, 5, 6 (+0.17 / +0.38 / -0.07 /
-  -0.03 / +0.19; `notes/decisions/run10_verdict.txt`); seed 2 stopped at 1M and reported (one stop in six).
-  Copies-mean readout +0.07 +/- 0.23. Readouts: discard metrics unchanged (readout 1); board-matched greedy
-  31.1% -> 31.2%, sampled 23.9% -> 22.9% (readout 2, replay check 3870/3870); 2M + C 10.87 to 11.24, about
-  +0.5 gained from 2M to 5M (readout 6); sampled rows no difference; readout 4 (against run09's arms) no difference; failure bands as run07's, with 24% of
-  deaths ending holding discards (run07 19%, not measured); table cut past 640 slots in 1 of 1500 games (readout 7).
-  The secondary readouts lean slightly down, none measured. Copies-mean readout +0.07 +/- 0.23 covers these copies
-  only; recipe-level uncertainty is about +/-0.4.
-- Independent trail review: `notes/decisions/trail_review_run09_run10.md` (flags acted on, rows at the end of the log).
-- Advisor notes: `notes/decisions/advisor/run10_s5.md`, `run10_s6.md`, `run10_verdict.md`,
-  `run09_run10_readouts.md`.
-- Tooling changed in this thread (tested, 120+ tests pass): `failure_analysis.py`, `board_matched.py`,
-  `diagnose_hand_play.py` take a model's recipe flags (run10 models); `board_matched.py` replays a fatal game
-  into another recipe's env by action with a per-row check column `x_<player>`; `failure_analysis.py` counts
-  jackdaw's table cuts past MAX_ACTIONS; `reevaluate.py` has seeded sampled rows merged by (agent, mode) and
-  `--modes`; the results page has a paired chart of every model + C against its run07 partner.
+## Open decisions waiting on the owner (asked 27 Oct, not yet answered)
+1. Remaining readouts on the clones: the lookahead's discard metrics only (`diagnose_hand_play.py --player
+   lookahead --seeds 50`, about 2 h; recommended), all of them (about 8-10 h), or none.
+2. Next experiment: the advisor's per-slot scoring head cloned from `runs/teacher01_data` (recommended: draft its
+   pre-registration with a fixed gate and bring it to the owner), or something else. Proposal and risks:
+   `notes/decisions/advisor/teacher01_gate_closeout.md` section 4.
+3. Record a second batch of 435 TEACH games now (about 7 h unattended; recommended), e.g.
+   `record_teacher.py --teacher lookahead --games 435 --first-seed 435 --workers 6 --out runs/teacher01_data2`.
 
-## Open decisions waiting on the owner (teacher01)
-Put these to the owner under "Decision needed" (AGENTS.md Goals 1) before freezing the pre-registration:
-1. Student seeds: three, K = 1, 2, 3, so each has its own run07 partner (advisor, after run10: five seeds
-   re-create the shared-partner overlap that made run10's five intervals not independent), or five.
-2. PPO fine-tune: in this pre-registration or a follow-up after the cloning verdict (advisor: follow-up).
-3. Dataset: one shared set of about 30,000 decisions (advisor) or one per seed.
-4. Where to record: this box is free now (about 4 h on 8 workers for 20,000 decisions, measured), or the MacBook.
-5. Additions the advisor proposed after run10 (not yet in the draft): pre-register the copies-mean readout
-   (students' mean minus run07's three copies per panel seed) as a secondary; measure readout 1's four discard
-   metrics for the students and for the lookahead on the same 50 panel seeds; record sampled rows beside
-   greedy; report students against run10_sJ + C too.
-   Also from the last advisor round: pre-register 'share of deaths that end holding discards, and the lookahead's
-   clear rate on those blinds' for the students, run07 and lookahead + C (lookahead + C has no failure analysis
-   yet; `failure_analysis.py` would need a scripted-player path, as `lookahead_shop_panel.py` has for the panel).
-   This is the decision run10 did not move: about a fifth to a quarter of the networks' deaths, boards the
-   lookahead clears 70% of the time.
-6. Optional, not recommended now: continue two run10 seeds from 5M to 10M (expected +0.1 to +0.3 with C,
-   below what a panel interval resolves; after teacher01 if at all).
+## For the owner's attention (trail review flags not acted on)
+- Amendment 1 adopted lr 3e-3 with 70 epochs, a setting no diagnosis run had tested, with the gate as its test.
+- The frozen file's settings section says secondary readout 1 moves to the follow-up; its readout list defines
+  readout 1 as the pre-DAgger readout that was run.
 
 ## Next steps, in order
-1. Pick up per protocol step 1; write the teacher01 log's `start` row.
-2. Bring the owner the open decisions above; fold the answers into the draft; owner approves; freeze
-   (sha256 and commit in a log row).
-3. Record, clone, DAgger, evaluate per the frozen rule; an advisor round after every finished run and evaluation;
-   a notebook entry (33) when an arm or verdict finishes, or at least daily.
-
-## For the owner's attention from the trail review (earlier thread's actions, not acted on)
-- Amendment 1 (arm A at lr 1e-4, 20 Oct) took effect without a recorded owner answer.
-- run09m_s3 was restarted from step 0 by an agent session from another project after the T3 kill (no effect:
-  checkpoints match the killed run's exactly).
-- The box sat idle 29 h after the 22 Oct reboot before anyone noticed.
+1. Bring the owner the three decisions above (if not answered in the teacher01 thread).
+2. Draft the next pre-registration (one change from a named baseline, gate stated before it runs); owner approves;
+   freeze.
 
 ## Standing owner instructions
-- After every finished training run and every finished evaluation, an advisor round with a Claude Fable
-  sub-agent (protocol step 6); check its claims against the data before relaying them.
-- Times to the owner in SGT. Replies that need a decision open with "Decision needed" (AGENTS.md).
-- Ask before any experiment decision; the crash contingency is pre-approved.
-- Push to GitHub only when asked (last push 5a83eb4 on 25 Oct).
-- The tailnet pages are the published copies (http://lostcase.taile462c1.ts.net:8080/); rebuild the results
-  page with `scripts/build_results_page.py` and give the owner those URLs.
+- An advisor round with a Claude Fable sub-agent after every finished training run and evaluation; check its claims
+  against the data before relaying them.
+- Times to the owner in SGT. Replies that need a decision open with "Decision needed".
+- Ask before any experiment decision; every amendment needs the owner's recorded answer before it takes effect.
+- Push to GitHub only when asked (last push on 25 Oct, 5a83eb4 plus the log commit after it).
+- The tailnet pages are the published copies (http://lostcase.taile462c1.ts.net:8080/); rebuild the results page
+  with `scripts/build_results_page.py` and give the owner those URLs.
 
 ## Unusual on the box
-- A reboot kills every job (22 Oct). `failure_analysis.py` has no checkpoint: a killed pass restarts from zero.
-  Panels with `--out` and `board_matched.py` with `--ckpt` resume.
-- Swap stays full (4 GB) while RAM has 6 to 8 GB free; keep total workers at 5 or 6.
-- `scripted_shop.py --record` and `reevaluate.py` both rewrite `data/jackdaw_ca0c061/*.csv`: never run two of
-  them at once (this thread gated the sampled rows on the 2M panel for that reason).
-- Balatro.exe processes not started by the campaign have taken 1 to 2.4 cores before; check `top` before
-  reading a throughput number.
+- A reboot kills every job. Swap stays full while RAM has 6-8 GB free; keep total workers at 6.
+- `scripted_shop.py --record` and `reevaluate.py` both rewrite `data/jackdaw_ca0c061/*.csv`: never run two at once.
+- A lookahead + C game takes about 5 minutes on one core; cloning takes 86 s per 20 epochs.
