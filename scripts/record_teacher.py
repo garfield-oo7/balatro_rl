@@ -87,8 +87,9 @@ def play_and_record(env, teacher, ctrl, seed: int, student=None, beta: float = 1
             rec["acted"].append(a)
             rec["reward"].append(0.0)
             rec["phase"].append(phase)
-            rec["hands_left"].append(int(raw.get("hands_left", 0) or 0))
-            rec["discards_left"].append(int(raw.get("discards_left", 0) or 0))
+            cr = raw.get("current_round") or {}                     # live counters (the top-level fields are stale:
+            rec["hands_left"].append(int(cr.get("hands_left", 0) or 0))         # advisor/teacher01_data.md, 26 Oct)
+            rec["discards_left"].append(int(cr.get("discards_left", 0) or 0))
             rec["v_play"].append(max(v_play) if v_play else np.nan)        # the lookahead's option values (NaN when it
             rec["v_discard"].append(max(v_disc) if v_disc else np.nan)     # did not search: shortcut or other phase)
             pending = len(rec["reward"]) - 1

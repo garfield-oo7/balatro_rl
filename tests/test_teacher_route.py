@@ -86,7 +86,9 @@ def test_recorded_observations_replay_bitwise_in_a_fresh_env(tmp_path):
         if decision is None:
             for k in keys:
                 assert np.array_equal(obs[k], z["obs_" + k][i]), (i, k)
-            assert int(z["hands_left"][i]) == int(raw.get("hands_left", 0) or 0)
+            cr = raw.get("current_round") or {}                      # the live counters the teacher reads (advisor, 26 Oct:
+            assert int(z["hands_left"][i]) == int(cr.get("hands_left", 0) or 0)       # the top-level fields are stale)
+            assert int(z["discards_left"][i]) == int(cr.get("discards_left", 0) or 0)
             a = int(z["acted"][i])
             i += 1
         else:
@@ -97,6 +99,8 @@ def test_recorded_observations_replay_bitwise_in_a_fresh_env(tmp_path):
         obs, _, term, trunc, _ = env.step(a)
         done = term or trunc
     assert i == len(z["label"])
+    hand = z["phase"] == "selecting_hand"
+    assert z["hands_left"][hand].max() == 4 and z["discards_left"][hand].max() >= 3     # a fresh blind shows its full counters
 
 
 def test_train_bc_reports_heldout_agreement_per_phase():
