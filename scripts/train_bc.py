@@ -96,6 +96,8 @@ def main() -> None:
     p.add_argument("--holdout", type=float, default=0.1, help="share of games held out (by seed)")
     p.add_argument("--seed", type=int, default=1)
     p.add_argument("--torch-threads", type=int, default=1)
+    p.add_argument("--keep-best", action="store_true",
+                   help="save the epoch with the best held-out selecting_hand agreement (teacher01 amendment 1); that figure is then optimistic")
     args = p.parse_args()
     import torch
     torch.set_num_threads(args.torch_threads)
@@ -115,6 +117,7 @@ def main() -> None:
         raise SystemExit(f"recorded data lacks observation keys {missing}: record with the run10 encoding")
     opt = torch.optim.Adam(policy.parameters(), lr=args.lr)
     log = []
+    best, best_state = None, None
     t0 = time.perf_counter()
     for epoch in range(1, args.epochs + 1):
         policy.train()
@@ -135,11 +138,20 @@ def main() -> None:
         row = {"epoch": epoch, "loss": tot / max(nb, 1), "train": evaluate(policy, train, keys)}
         if test is not None:
             row["heldout"] = evaluate(policy, test, keys)
+            if "selecting_hand" in test["phase"]:
+                row["heldout_hand"] = per_phase(policy, {k: v[test["phase"] == "selecting_hand"] for k, v in test.items()}, keys)["selecting_hand"]
+                if args.keep_best and (best is None or row["heldout_hand"]["accuracy"] > best[1]):
+                    import copy
+                    best, best_state = (epoch, row["heldout_hand"]["accuracy"]), copy.deepcopy(policy.state_dict())
         log.append(row)
         held_txt = f", held-out accuracy {row['heldout']['accuracy']:.3f}" if test is not None else ""
         print(f"epoch {epoch}: loss {row['loss']:.4f}, train accuracy {row['train']['accuracy']:.3f}{held_txt}", flush=True)
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
+    if best_state is not None:
+        policy.load_state_dict(best_state)
+        policy.eval()
+        print(f"keep-best: epoch {best[0]}, held-out hand-play agreement {best[1]:.3f}", flush=True)
     model.save(str(out / "final"))
     phases = per_phase(policy, test, keys) if test is not None else {}
     for ph, r in phases.items():
@@ -148,7 +160,8 @@ def main() -> None:
     (out / "bc_log.json").write_text(json.dumps({"args": vars(args), "games": len(games), "heldout_seeds": sorted(held),
                                                   "train_decisions": int(len(train["label"])),
                                                   "seconds": round(time.perf_counter() - t0, 1),
-                                                  "menu_w": w.detach().tolist() if w is not None else None, "heldout_per_phase": phases, "epochs": log}, indent=2))
+                                                  "menu_w": w.detach().tolist() if w is not None else None, "heldout_per_phase": phases,
+                                                  "best_epoch": best[0] if best else None, "epochs": log}, indent=2))
     print(f"saved {out / 'final.zip'}")
 
 

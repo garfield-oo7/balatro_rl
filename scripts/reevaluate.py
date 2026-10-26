@@ -65,9 +65,10 @@ ROWS: list[tuple[str, str | None, str, dict]] = [
     *[(f"run07_s{k}", f"runs/run07_s{k}/final.zip", "sampled", {"honest_menu": True}) for k in (1, 2, 3)],
     *[(f"run09m_s{k}", f"runs/run09m_s{k}/final.zip", "sampled", {"honest_menu": True}) for k in (1, 2, 3, 4, 5)],
     *[(f"run10_s{k}", f"runs/run10_s{k}/final.zip", "sampled", {"honest_menu": True, "discard_menu": True, "actions": 640}) for k in (1, 3, 4, 5, 6)],
-    # teacher01 (teacher01 pre-registration): cloned students after DAgger (teacher01) and before (teacher01bc), run10 encoding
+    # teacher01 (teacher01 pre-registration): cloned students after DAgger (teacher01), before it (teacher01bc, frozen recipe;
+    # teacher01bca, amendment 1: lr 3e-3, 70 epochs, keep best), run10 encoding
     *[(f"{run}_s{k}", f"runs/{run}_s{k}/final.zip", mode, {"honest_menu": True, "discard_menu": True, "actions": 640})
-      for run in ("teacher01", "teacher01bc") for mode in ("greedy", "sampled") for k in (1, 2, 3)],
+      for run in ("teacher01", "teacher01bc", "teacher01bca") for mode in ("greedy", "sampled") for k in (1, 2, 3)],
 ]
 
 

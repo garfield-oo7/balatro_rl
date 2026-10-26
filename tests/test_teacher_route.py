@@ -121,3 +121,25 @@ def test_train_bc_reports_heldout_agreement_per_phase():
     assert calls == [[0, 2], [1, 0]]
     stacked = train_bc.stack([{"label": np.array([1]), "phase": np.array(["a"])}, {"label": np.array([2]), "phase": np.array(["b"])}])
     assert stacked["phase"].tolist() == ["a", "b"]
+
+
+def test_train_bc_keep_best_saves_the_best_heldout_hand_play_epoch(tmp_path):
+    """teacher01 amendment 1: --keep-best saves the epoch with the best held-out selecting_hand agreement, logs it, and the
+    saved model reproduces that epoch's held-out figure."""
+    import sys
+    sys.path.insert(0, str(ROOT / "scripts"))
+    import train_bc
+    data, bc = tmp_path / "data", tmp_path / "bc"
+    _record(data, "--games", "4")
+    subprocess.run([PY, str(ROOT / "scripts/train_bc.py"), "--data", str(data), "--epochs", "4", "--holdout", "0.5", "--lr", "3e-3",
+                    "--keep-best", "--out", str(bc)], capture_output=True, text=True, check=True, cwd=ROOT)
+    log = json.loads((bc / "bc_log.json").read_text())
+    hand = [e["heldout_hand"]["accuracy"] for e in log["epochs"]]
+    assert log["best_epoch"] == 1 + int(np.argmax(hand))
+    from sb3_contrib import MaskablePPO
+    m = MaskablePPO.load(str(bc / "final.zip"), device="cpu")
+    games = train_bc.load_games([str(data)])
+    test = train_bc.stack([g for s, g in games if s in set(log["heldout_seeds"])])
+    keys = sorted(m.observation_space.spaces)
+    assert abs(train_bc.per_phase(m.policy, test, keys)["selecting_hand"]["accuracy"] - max(hand)) < 1e-9
+    assert log["heldout_per_phase"]["selecting_hand"]["accuracy"] == max(hand)
