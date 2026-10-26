@@ -10,6 +10,7 @@ Usage:
     .balatro/bin/python scripts/diagnose_hand_play.py --model runs/run03/final.zip --seeds 50
     .balatro/bin/python scripts/diagnose_hand_play.py --seeds 50            # random policy
     .balatro/bin/python scripts/diagnose_hand_play.py --model runs/run10_s1/final.zip --discard-menu --actions 640 --seeds 50
+    .balatro/bin/python scripts/diagnose_hand_play.py --player lookahead --seeds 50     # a scripted player (baselines.py), own (empty) shop
 The env flags mirror evaluate.make_env (scripted_shop.RECIPE_FLAGS: run10 = --discard-menu --actions 640).
 With --actions 640 the table is cut at random only past 640 slots, so "table dropout" counts that.
 Writes data/hand_play_diagnostic.csv (one row per PlayHand decision) and prints a summary.
@@ -64,6 +65,7 @@ def make_diag_env(args) -> tuple:
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     p = argparse.ArgumentParser()
     p.add_argument("--model", default=None)
+    p.add_argument("--player", default=None, help="a baselines.ScriptedPlayer kind (lookahead, greedy, ...) instead of a model")
     p.add_argument("--seeds", type=int, default=50)
     p.add_argument("--seed-offset", type=int, default=100_000)
     p.add_argument("--legacy-encoding", action="store_true", help="200-combo dropout table (models from runs 01-03)")
@@ -77,11 +79,9 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     return p.parse_args(argv)
 
 
-def main() -> None:
-    args = parse_args()
-
-    env, inner = make_diag_env(args)
-    rng = np.random.default_rng(0)
+def make_policy(args, env) -> tuple:
+    """(policy(obs, mask) -> action, start(seed) called after each reset, label): a model (greedy), a scripted player
+    reading env's RunWrapper with its random generator seeded by the game's seed (as lookahead_shop_panel.py), or random."""
     if args.model:
         from sb3_contrib import MaskablePPO
         model = MaskablePPO.load(args.model, device="cpu")
@@ -89,17 +89,33 @@ def main() -> None:
         def policy(obs, mask):
             a, _ = model.predict(obs, action_masks=mask, deterministic=True)
             return int(a)
-        label = Path(args.model).parent.name
-    else:
-        def policy(obs, mask):
-            return int(rng.choice(np.flatnonzero(mask)))
-        label = "random"
+        return policy, lambda seed: None, Path(args.model).parent.name
+    if args.player:
+        from balatro_wrappers import run_wrapper_of
+        from baselines import ScriptedPlayer
+        player = ScriptedPlayer(args.player, seed=0)
+        player.env = run_wrapper_of(env)
+
+        def start(seed):
+            if player.look is not None:
+                player.look.rng = np.random.default_rng(seed)
+        return (lambda obs, mask: int(player.act())), start, args.player
+    rng = np.random.default_rng(0)
+    return (lambda obs, mask: int(rng.choice(np.flatnonzero(mask)))), lambda seed: None, "random"
+
+
+def main() -> None:
+    args = parse_args()
+
+    env, inner = make_diag_env(args)
+    policy, start, label = make_policy(args, env)
 
     rows: list[dict] = []
     discards: list[dict] = []
     blinds_seen = 0
     for k in range(args.seeds):
         obs, info = env.reset(seed=args.seed_offset + k)
+        start(args.seed_offset + k)
         done, step = False, 0
         while not done:
             mask = env.action_masks()

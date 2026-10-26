@@ -202,3 +202,19 @@ def test_scripted_players_use_the_step0_env():
     assert fa.env_flags("lookahead") == {"honest_menu": False} and fa.env_flags("greedy") == {"honest_menu": False}
     assert fa.env_flags("run10_s3") == {"honest_menu": True, "discard_menu": True, "actions": 640}
     assert fa.env_flags("run07_s1") == {"honest_menu": True}
+
+
+def test_diagnose_hand_play_takes_a_scripted_player():
+    """teacher01 readout 8: the lookahead's discard metrics on the same panel seeds as the networks'. --player builds a
+    baselines.ScriptedPlayer reading the diag env's RunWrapper, its random generator seeded per game (start)."""
+    args = dhp.parse_args(["--player", "greedy"])
+    env, inner = dhp.make_diag_env(args)
+    policy, start, label = dhp.make_policy(args, env)
+    assert label == "greedy"
+    obs, _ = env.reset(seed=100000)
+    start(100000)
+    a = policy(obs, env.action_masks())
+    assert env.action_masks()[a]
+    args = dhp.parse_args([])
+    policy, start, label = dhp.make_policy(args, dhp.make_diag_env(args)[0])
+    assert label == "random"
