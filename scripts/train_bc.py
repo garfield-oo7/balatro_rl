@@ -38,8 +38,15 @@ def load_games(dirs: list[str]) -> list[tuple[int, dict]]:
 
 
 def stack(games: list[dict]) -> dict:
-    keys = [k for k in games[0] if k != "phase"]
-    return {k: np.concatenate([g[k] for g in games]) for k in keys}
+    return {k: np.concatenate([g[k] for g in games]) for k in games[0]}
+
+
+def per_phase(policy, data: dict, keys: list[str], evaluate=None) -> dict:
+    """evaluate() on each recorded phase's decisions (blind_select, selecting_hand, round_eval): agreement with the
+    teacher per phase (teacher01 readout 2)."""
+    evaluate = evaluate or globals()["evaluate"]
+    return {ph: evaluate(policy, {k: v[data["phase"] == ph] for k, v in data.items()}, keys)
+            for ph in dict.fromkeys(data["phase"].tolist())}
 
 
 def build_model(seed: int, ppo_lr: float = 3e-4):
@@ -134,11 +141,14 @@ def main() -> None:
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
     model.save(str(out / "final"))
+    phases = per_phase(policy, test, keys) if test is not None else {}
+    for ph, r in phases.items():
+        print(f"held-out {ph}: accuracy {r['accuracy']:.3f} on {r['n']} decisions", flush=True)
     w = getattr(policy, "menu_weights", None)
     (out / "bc_log.json").write_text(json.dumps({"args": vars(args), "games": len(games), "heldout_seeds": sorted(held),
                                                   "train_decisions": int(len(train["label"])),
                                                   "seconds": round(time.perf_counter() - t0, 1),
-                                                  "menu_w": w.detach().tolist() if w is not None else None, "epochs": log}, indent=2))
+                                                  "menu_w": w.detach().tolist() if w is not None else None, "heldout_per_phase": phases, "epochs": log}, indent=2))
     print(f"saved {out / 'final.zip'}")
 
 

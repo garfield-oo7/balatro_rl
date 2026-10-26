@@ -97,3 +97,23 @@ def test_recorded_observations_replay_bitwise_in_a_fresh_env(tmp_path):
         obs, _, term, trunc, _ = env.step(a)
         done = term or trunc
     assert i == len(z["label"])
+
+
+def test_train_bc_reports_heldout_agreement_per_phase():
+    """teacher01 readout 2: held-out agreement per phase. per_phase splits a stacked set by its recorded phase and
+    evaluates each part; the parts' counts add up to the whole and their hits to the overall accuracy."""
+    import sys
+    sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
+    import numpy as np
+    import train_bc
+    data = {"label": np.array([0, 1, 2, 0]), "phase": np.array(["a", "b", "a", "b"])}
+    calls = []
+
+    def fake_eval(policy, d, keys):
+        calls.append(d["label"].tolist())
+        return {"accuracy": 0.5, "nll": 1.0, "n": len(d["label"])}
+    out = train_bc.per_phase(None, data, [], evaluate=fake_eval)
+    assert out == {"a": {"accuracy": 0.5, "nll": 1.0, "n": 2}, "b": {"accuracy": 0.5, "nll": 1.0, "n": 2}}
+    assert calls == [[0, 2], [1, 0]]
+    stacked = train_bc.stack([{"label": np.array([1]), "phase": np.array(["a"])}, {"label": np.array([2]), "phase": np.array(["b"])}])
+    assert stacked["phase"].tolist() == ["a", "b"]
