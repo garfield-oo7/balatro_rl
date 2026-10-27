@@ -28,6 +28,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 def load_games(dirs: list[str]) -> list[tuple[int, dict]]:
     games = []
     for d in dirs:
+        cfg = Path(d) / "config.json"
+        if cfg.exists() and json.loads(cfg.read_text()).get("prefix") == "EVAL":
+            raise SystemExit(f"{d} was recorded on panel deals (prefix EVAL): evaluation only, never training data")
         for f in sorted(Path(d).glob("game_*.npz")):
             if f.name.endswith(".tmp.npz"):
                 continue

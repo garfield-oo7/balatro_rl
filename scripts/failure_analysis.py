@@ -80,12 +80,14 @@ class Recorder:
         self.actions: list[int] = []
         self.facts: list = []                          # env.action_table[a] per step (None past the table: a dead end)
         self.starts: list[tuple[int, str]] = []        # (actions taken before the blind's first hand, blind name)
+        self.sales_outside_shop = 0                    # SellJoker / SellConsumable outside ss.SHOP_PHASES (teacher01 readout 5)
 
     def __getattr__(self, name):
         return getattr(self.env, name)
 
     def reset(self, **kw):
         self.actions, self.facts, self.starts = [], [], []
+        self.sales_outside_shop = 0
         out = self.env.reset(**kw)
         self._mark(None)
         return out
@@ -95,6 +97,9 @@ class Recorder:
         self.actions.append(int(a))
         table = self.env.action_table
         self.facts.append(table[int(a)] if int(a) < len(table) else None)
+        fa = self.facts[-1]
+        if fa is not None and prev not in ss.SHOP_PHASES and ActionType(fa.action_type).name in ("SellJoker", "SellConsumable"):
+            self.sales_outside_shop += 1
         out = self.env.step(a)
         self._mark(prev)
         return out
@@ -252,7 +257,7 @@ def analyse_seed(agent: str, model, seed: int, ctrl: ss.ShopController, recorded
     ok = rec is not None and int(rec["blinds"]) == row["blinds"] and int(rec["steps"]) == row["steps"]
     blinds_seen = [b for _, b in env.starts]
     out = {"agent": agent, "seed": seed, "blinds": row["blinds"], "ante": row["ante"], "won": row["won"],
-           "replay_matches": int(ok), "blinds_seen": "|".join(blinds_seen), "table_cuts": cuts}
+           "replay_matches": int(ok), "blinds_seen": "|".join(blinds_seen), "table_cuts": cuts, "sales_outside_shop": env.sales_outside_shop}
     if row["won"] or not env.starts:
         return out
     start, name = env.starts[-1]

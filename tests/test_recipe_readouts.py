@@ -218,3 +218,35 @@ def test_diagnose_hand_play_takes_a_scripted_player():
     args = dhp.parse_args([])
     policy, start, label = dhp.make_policy(args, dhp.make_diag_env(args)[0])
     assert label == "random"
+
+
+def test_recorder_counts_sales_outside_the_shop():
+    """teacher01 readout 5: a SellJoker or SellConsumable taken outside the shop phases (e.g. at blind select, which
+    shop C does not control) is counted; one in the shop is not."""
+    from types import SimpleNamespace
+    from jackdaw.env import ActionType
+
+    class Fake:
+        def __init__(self):
+            self.phases = iter(["shop", "selecting_hand", "blind_select", "shop"])     # the phase after each step
+            self.ph = "blind_select"
+            self.action_table = [SimpleNamespace(action_type=ActionType.SellJoker), SimpleNamespace(action_type=ActionType.PlayHand),
+                                 SimpleNamespace(action_type=ActionType.SellConsumable)]
+            self.raw_state = {}
+
+        def _phase(self):
+            return self.ph
+
+        def reset(self, **kw):
+            return None, {}
+
+        def step(self, a):
+            self.ph = next(self.phases)
+            return None, 0, False, False, {}
+    rec = fa.Recorder(Fake())
+    rec.reset()
+    rec.step(0)             # sell at blind_select: counted
+    rec.step(0)             # sell in the shop: not counted
+    rec.step(1)             # a play
+    rec.step(2)             # consumable sold in selecting_hand: counted
+    assert rec.sales_outside_shop == 2

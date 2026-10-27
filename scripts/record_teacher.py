@@ -43,9 +43,11 @@ PREFIX = "TEACH"
 ENV_FLAGS = dict(honest_menu=True, discard_menu=True, actions=640)      # the run10 student encoding
 
 
-def make_teacher_env():
+def make_teacher_env(prefix: str = PREFIX):
+    """The recording env. prefix "EVAL" gives the panel's deals: only for labelling a student's own panel states
+    (teacher01 readout 2); train_bc.py refuses such a folder."""
     from evaluate import make_env
-    return make_env(seed_prefix=PREFIX, **ENV_FLAGS)
+    return make_env(seed_prefix=prefix, **ENV_FLAGS)
 
 
 def play_and_record(env, teacher, ctrl, seed: int, student=None, beta: float = 1.0, gamma: float = 0.99) -> dict:
@@ -119,14 +121,14 @@ def play_and_record(env, teacher, ctrl, seed: int, student=None, beta: float = 1
 
 
 def _job(args: tuple) -> dict:
-    seed, out, teacher_kind, student_path, beta, gamma = args
+    seed, out, teacher_kind, student_path, beta, gamma, prefix = args
     path = Path(out) / f"game_{seed}.npz"
     meta = Path(out) / f"game_{seed}.json"
     if path.exists() and meta.exists():
         return json.loads(meta.read_text())
     import scripted_shop as ss
     from lookahead_shop_panel import ScriptedHandModel
-    env = make_teacher_env()
+    env = make_teacher_env(prefix)
     teacher = ScriptedHandModel(teacher_kind)
     teacher.bind(env)
     student = None
@@ -153,12 +155,15 @@ def main() -> None:
     p.add_argument("--gamma", type=float, default=0.99)
     p.add_argument("--workers", type=int, default=1)
     p.add_argument("--out", required=True)
+    p.add_argument("--prefix", default=PREFIX, help='deal prefix; "EVAL" (panel deals) only with --student, for matched-state agreement')
     args = p.parse_args()
     if args.student is None and args.beta != 1.0:
         p.error("--beta needs --student")
+    if args.prefix == "EVAL" and args.student is None:
+        p.error("--prefix EVAL needs --student (panel deals are for labelling a student's states, never for training data)")
     Path(args.out).mkdir(parents=True, exist_ok=True)
-    (Path(args.out) / "config.json").write_text(json.dumps({**vars(args), "prefix": PREFIX, "env": ENV_FLAGS, "shop": "C"}, indent=2))
-    jobs = [(s, args.out, args.teacher, args.student, args.beta, args.gamma) for s in range(args.first_seed, args.first_seed + args.games)]
+    (Path(args.out) / "config.json").write_text(json.dumps({**vars(args), "prefix": args.prefix, "env": ENV_FLAGS, "shop": "C"}, indent=2))
+    jobs = [(s, args.out, args.teacher, args.student, args.beta, args.gamma, args.prefix) for s in range(args.first_seed, args.first_seed + args.games)]
     t0 = time.perf_counter()
     with ProcessPoolExecutor(args.workers) as pool:
         rows = list(pool.map(_job, jobs))

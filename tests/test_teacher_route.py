@@ -143,3 +143,21 @@ def test_train_bc_keep_best_saves_the_best_heldout_hand_play_epoch(tmp_path):
     keys = sorted(m.observation_space.spaces)
     assert abs(train_bc.per_phase(m.policy, test, keys)["selecting_hand"]["accuracy"] - max(hand)) < 1e-9
     assert log["heldout_per_phase"]["selecting_hand"]["accuracy"] == max(hand)
+
+
+def test_panel_prefix_only_for_labelling_a_student_and_never_for_training(tmp_path):
+    """teacher01 readout 2 (agreement on matched panel states): record_teacher --prefix EVAL plays panel deals, so it
+    must have a student acting (beta 0: the teacher only labels) and train_bc must refuse such a folder."""
+    bad = subprocess.run([PY, str(ROOT / "scripts/record_teacher.py"), "--teacher", "greedy", "--prefix", "EVAL", "--games", "1",
+                          "--out", str(tmp_path / "x")], capture_output=True, text=True, cwd=ROOT)
+    assert bad.returncode != 0 and "--prefix EVAL needs --student" in bad.stderr
+    data, bc = tmp_path / "data", tmp_path / "bc"
+    _record(data, "--games", "2")
+    subprocess.run([PY, str(ROOT / "scripts/train_bc.py"), "--data", str(data), "--epochs", "1", "--out", str(bc)],
+                   capture_output=True, text=True, check=True, cwd=ROOT)
+    ev = tmp_path / "ev"
+    _record(ev, "--games", "1", "--first-seed", "100000", "--prefix", "EVAL", "--student", str(bc / "final.zip"), "--beta", "0")
+    assert json.loads((ev / "config.json").read_text())["prefix"] == "EVAL"
+    refused = subprocess.run([PY, str(ROOT / "scripts/train_bc.py"), "--data", str(ev), "--epochs", "1", "--out", str(tmp_path / "bc2")],
+                             capture_output=True, text=True, cwd=ROOT)
+    assert refused.returncode != 0 and "panel deals" in refused.stderr + refused.stdout
