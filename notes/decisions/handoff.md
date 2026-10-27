@@ -51,7 +51,7 @@ Nothing. Units: `balatro-site` only (keep it). The teacher01 units have exited.
   against the data before relaying them.
 - Times to the owner in SGT. Replies that need a decision open with "Decision needed".
 - Ask before any experiment decision; every amendment needs the owner's recorded answer before it takes effect.
-- Push to GitHub only when asked (last push on 25 Oct, 5a83eb4 plus the log commit after it).
+- Push to GitHub only when asked (last push 27 Oct, everything through the teacher01 close-out).
 - The tailnet pages are the published copies (http://lostcase.taile462c1.ts.net:8080/); rebuild the results page
   with `scripts/build_results_page.py` and give the owner those URLs.
 
