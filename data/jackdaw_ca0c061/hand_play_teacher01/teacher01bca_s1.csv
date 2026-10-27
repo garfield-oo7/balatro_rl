@@ -1,0 +1,489 @@
+agent,seed,step,ante,blind,hands_left,discards_left,hand_size,n_offered,n_all,need,played_size,played_score_pred,best_offered,best_all,clearing_offered,mismatch_reasons,played_score_actual,hand_type,played_clears
+teacher01bca_s1,100000,2,1,Small Blind,4,3,8,218,218,300,5,360,360,360,1,,360,Full House,1
+teacher01bca_s1,100000,10,1,Big Blind,4,1,8,218,218,450,5,324,324,324,0,,324,Straight,0
+teacher01bca_s1,100000,11,1,Big Blind,3,1,8,218,218,126,5,312,324,324,1,,312,Flush,1
+teacher01bca_s1,100000,18,1,The Window,4,3,8,218,218,600,5,260,260,260,0,,260,Straight,0
+teacher01bca_s1,100000,22,1,The Window,3,0,8,218,218,340,5,324,324,324,0,,324,Full House,0
+teacher01bca_s1,100000,23,1,The Window,2,0,8,218,218,16,4,80,80,80,1,,80,Two Pair,1
+teacher01bca_s1,100000,31,2,Small Blind,4,1,8,218,218,800,5,180,324,324,0,,180,Three of a Kind,0
+teacher01bca_s1,100000,33,2,Small Blind,3,0,8,218,218,620,4,60,120,120,0,,60,Pair,0
+teacher01bca_s1,100000,34,2,Small Blind,2,0,8,218,218,560,5,240,240,240,0,,240,Straight,0
+teacher01bca_s1,100000,35,2,Small Blind,1,0,8,218,218,320,2,32,32,32,0,,32,Pair,0
+teacher01bca_s1,100001,1,1,Small Blind,4,4,8,218,218,300,4,120,120,120,0,,120,Two Pair,0
+teacher01bca_s1,100001,2,1,Small Blind,3,4,8,218,218,180,5,960,960,960,1,,960,Straight Flush,1
+teacher01bca_s1,100001,9,1,Big Blind,4,2,8,218,218,450,4,108,108,108,0,,108,Two Pair,0
+teacher01bca_s1,100001,10,1,Big Blind,3,2,8,218,218,342,4,120,120,120,0,,120,Two Pair,0
+teacher01bca_s1,100001,11,1,Big Blind,2,2,8,218,218,222,4,116,116,116,0,,116,Two Pair,0
+teacher01bca_s1,100001,12,1,Big Blind,1,2,8,218,218,106,4,104,104,104,0,,104,Two Pair,0
+teacher01bca_s1,100002,4,1,Small Blind,4,1,8,218,218,300,4,124,124,124,0,,124,Two Pair,0
+teacher01bca_s1,100002,5,1,Small Blind,3,1,8,218,218,176,4,108,108,108,0,,108,Two Pair,0
+teacher01bca_s1,100002,6,1,Small Blind,2,1,8,218,218,68,4,88,88,88,1,,88,Two Pair,1
+teacher01bca_s1,100002,13,1,Big Blind,4,2,8,218,218,450,4,120,120,120,0,,120,Two Pair,0
+teacher01bca_s1,100002,14,1,Big Blind,3,2,8,218,218,330,5,324,324,324,0,,324,Straight,0
+teacher01bca_s1,100002,15,1,Big Blind,2,2,8,218,218,6,5,240,1040,1040,1,,240,Straight,1
+teacher01bca_s1,100002,22,1,The Pillar,4,2,8,218,218,600,5,216,216,216,0,,216,Full House,0
+teacher01bca_s1,100002,24,1,The Pillar,3,1,8,218,218,384,5,212,212,212,0,,212,Flush,0
+teacher01bca_s1,100002,26,1,The Pillar,2,0,8,218,218,172,2,44,44,44,0,,44,Pair,0
+teacher01bca_s1,100002,27,1,The Pillar,1,0,8,218,218,128,1,5,15,15,0,,5,High Card,0
+teacher01bca_s1,100003,2,1,Small Blind,4,3,8,218,218,300,3,135,135,135,0,,135,Three of a Kind,0
+teacher01bca_s1,100003,4,1,Small Blind,3,2,8,218,218,165,5,324,324,324,1,,324,Straight,1
+teacher01bca_s1,100003,9,1,Big Blind,4,4,8,218,218,450,5,328,328,328,0,,328,Flush,0
+teacher01bca_s1,100003,10,1,Big Blind,3,4,8,218,218,122,4,60,60,60,0,,60,Two Pair,0
+teacher01bca_s1,100003,11,1,Big Blind,2,4,8,218,218,62,2,52,52,52,0,,52,Pair,0
+teacher01bca_s1,100003,12,1,Big Blind,1,4,8,218,218,10,2,36,36,36,1,,36,Pair,1
+teacher01bca_s1,100003,19,1,The Manacle,4,2,7,119,119,600,4,124,124,124,0,,124,Two Pair,0
+teacher01bca_s1,100003,20,1,The Manacle,3,2,7,119,119,476,3,16,28,28,0,,16,High Card,0
+teacher01bca_s1,100003,21,1,The Manacle,2,2,7,119,119,460,3,15,28,28,0,,15,High Card,0
+teacher01bca_s1,100003,22,1,The Manacle,1,2,7,119,119,445,3,15,28,28,0,,15,High Card,0
+teacher01bca_s1,100004,1,1,Small Blind,4,4,8,218,218,300,3,171,171,171,0,,171,Three of a Kind,0
+teacher01bca_s1,100004,3,1,Small Blind,3,3,8,218,218,129,2,60,60,60,0,,60,Pair,0
+teacher01bca_s1,100004,4,1,Small Blind,2,3,8,218,218,69,4,124,124,124,1,,124,Two Pair,1
+teacher01bca_s1,100004,10,1,Big Blind,4,3,8,218,218,450,5,220,220,220,0,,220,Straight,0
+teacher01bca_s1,100004,11,1,Big Blind,3,3,8,218,218,230,4,120,120,120,0,,120,Two Pair,0
+teacher01bca_s1,100004,12,1,Big Blind,2,3,8,218,218,110,5,288,288,288,1,,288,Flush,1
+teacher01bca_s1,100004,21,1,The Pillar,4,0,8,218,218,600,4,60,60,60,0,,60,Two Pair,0
+teacher01bca_s1,100004,22,1,The Pillar,3,0,8,218,218,540,1,5,15,15,0,,5,High Card,0
+teacher01bca_s1,100004,23,1,The Pillar,2,0,8,218,218,535,2,52,52,52,0,,52,Pair,0
+teacher01bca_s1,100004,24,1,The Pillar,1,0,8,218,218,483,4,70,70,70,0,,70,Two Pair,0
+teacher01bca_s1,100005,1,1,Small Blind,4,4,8,218,218,300,5,288,288,288,0,,288,Flush,0
+teacher01bca_s1,100005,2,1,Small Blind,3,4,8,218,218,12,5,292,292,292,1,,292,Flush,1
+teacher01bca_s1,100005,11,1,Big Blind,4,0,8,218,218,450,1,16,16,16,0,,16,High Card,0
+teacher01bca_s1,100005,12,1,Big Blind,3,0,8,218,218,434,2,60,60,60,0,,60,Pair,0
+teacher01bca_s1,100005,13,1,Big Blind,2,0,8,218,218,374,2,56,56,56,0,,56,Pair,0
+teacher01bca_s1,100005,14,1,Big Blind,1,0,8,218,218,318,2,64,64,64,0,,64,Pair,0
+teacher01bca_s1,100006,1,1,Small Blind,4,4,8,218,218,300,5,304,304,304,1,,304,Flush,1
+teacher01bca_s1,100006,6,1,Big Blind,4,4,8,218,218,450,5,272,272,272,0,,272,Full House,0
+teacher01bca_s1,100006,8,1,Big Blind,3,3,8,218,218,178,5,324,324,324,1,,324,Straight,1
+teacher01bca_s1,100006,17,1,The Window,4,1,8,218,218,600,5,300,300,300,0,,300,Flush,0
+teacher01bca_s1,100006,19,1,The Window,3,0,8,218,218,300,4,40,80,80,0,,40,Pair,0
+teacher01bca_s1,100006,20,1,The Window,2,0,8,218,218,260,2,40,40,40,0,,40,Pair,0
+teacher01bca_s1,100006,21,1,The Window,1,0,8,218,218,220,2,9,28,28,0,,9,High Card,0
+teacher01bca_s1,100007,1,1,Small Blind,4,4,8,218,218,300,5,220,220,220,0,,220,Straight,0
+teacher01bca_s1,100007,2,1,Small Blind,3,4,8,218,218,80,4,80,80,80,1,,80,Two Pair,1
+teacher01bca_s1,100007,11,1,Big Blind,4,0,8,218,218,450,2,60,60,60,0,,60,Pair,0
+teacher01bca_s1,100007,12,1,Big Blind,3,0,8,218,218,390,5,252,252,252,0,,252,Flush,0
+teacher01bca_s1,100007,13,1,Big Blind,2,0,8,218,218,138,4,104,104,104,0,,104,Two Pair,0
+teacher01bca_s1,100007,14,1,Big Blind,1,0,8,218,218,34,4,112,112,112,1,,112,Two Pair,1
+teacher01bca_s1,100007,23,1,The Club,4,0,8,218,218,600,4,104,104,104,0,,104,Two Pair,0
+teacher01bca_s1,100007,24,1,The Club,3,0,8,218,218,496,4,76,76,76,0,,76,Two Pair,0
+teacher01bca_s1,100007,25,1,The Club,2,0,8,218,218,420,3,180,180,180,0,,180,Three of a Kind,0
+teacher01bca_s1,100007,26,1,The Club,1,0,8,218,218,240,2,10,28,28,0,,10,High Card,0
+teacher01bca_s1,100008,1,1,Small Blind,4,4,8,218,218,300,4,108,108,108,0,,108,Two Pair,0
+teacher01bca_s1,100008,3,1,Small Blind,3,3,8,218,218,192,4,112,112,112,0,,112,Two Pair,0
+teacher01bca_s1,100008,5,1,Small Blind,2,2,8,218,218,80,4,120,120,120,1,,120,Two Pair,1
+teacher01bca_s1,100008,12,1,Big Blind,4,2,8,218,218,450,5,292,292,292,0,,292,Full House,0
+teacher01bca_s1,100008,13,1,Big Blind,3,2,8,218,218,158,5,308,308,308,1,,308,Flush,1
+teacher01bca_s1,100008,20,1,The Club,4,2,8,218,218,600,5,276,276,276,0,,276,Full House,0
+teacher01bca_s1,100008,21,1,The Club,3,2,8,218,218,324,5,16,140,140,0,,16,High Card,0
+teacher01bca_s1,100008,24,1,The Club,2,0,8,218,218,308,4,104,104,104,0,,104,Two Pair,0
+teacher01bca_s1,100008,25,1,The Club,1,0,8,218,218,204,5,284,284,284,1,,284,Straight,1
+teacher01bca_s1,100008,34,2,Small Blind,4,0,8,218,218,800,4,124,124,124,0,,124,Two Pair,0
+teacher01bca_s1,100008,35,2,Small Blind,3,0,8,218,218,676,4,116,116,116,0,,116,Two Pair,0
+teacher01bca_s1,100008,36,2,Small Blind,2,0,8,218,218,560,4,80,80,80,0,,80,Two Pair,0
+teacher01bca_s1,100008,37,2,Small Blind,1,0,8,218,218,480,2,15,48,48,0,,15,High Card,0
+teacher01bca_s1,100009,1,1,Small Blind,4,4,8,218,218,300,4,108,108,108,0,,108,Two Pair,0
+teacher01bca_s1,100009,2,1,Small Blind,3,4,8,218,218,192,5,316,316,316,1,,316,Straight,1
+teacher01bca_s1,100009,8,1,Big Blind,4,3,8,218,218,450,5,324,324,324,0,,324,Straight,0
+teacher01bca_s1,100009,10,1,Big Blind,3,2,8,218,218,126,5,304,304,304,1,,304,Flush,1
+teacher01bca_s1,100009,19,1,The Head,4,0,8,218,218,600,4,102,102,102,0,,102,Two Pair,0
+teacher01bca_s1,100009,20,1,The Head,3,0,8,218,218,498,5,288,288,288,0,,288,Flush,0
+teacher01bca_s1,100009,21,1,The Head,2,0,8,218,218,210,2,36,36,36,0,,36,Pair,0
+teacher01bca_s1,100009,22,1,The Head,1,0,8,218,218,174,3,144,144,144,0,,144,Three of a Kind,0
+teacher01bca_s1,100010,2,1,Small Blind,4,3,8,218,218,300,5,300,300,300,1,,300,Full House,1
+teacher01bca_s1,100010,7,1,Big Blind,4,4,8,218,218,450,5,280,280,280,0,,280,Straight,0
+teacher01bca_s1,100010,8,1,Big Blind,3,4,8,218,218,170,5,312,312,312,1,,312,Full House,1
+teacher01bca_s1,100010,16,1,The Hook,4,2,8,218,218,600,5,324,324,324,0,the_hook,324,Straight,0
+teacher01bca_s1,100010,17,1,The Hook,3,2,8,218,218,276,4,560,560,560,1,the_hook,560,Four of a Kind,1
+teacher01bca_s1,100010,24,2,Small Blind,4,2,8,218,218,800,5,124,324,324,0,,124,Two Pair,0
+teacher01bca_s1,100010,25,2,Small Blind,3,2,8,218,218,676,5,360,360,360,0,,360,Full House,0
+teacher01bca_s1,100010,26,2,Small Blind,2,2,8,218,218,316,4,100,100,100,0,,100,Two Pair,0
+teacher01bca_s1,100010,28,2,Small Blind,1,1,8,218,218,216,5,296,296,296,1,,296,Flush,1
+teacher01bca_s1,100010,35,2,Big Blind,4,2,8,218,218,1200,5,100,320,320,0,,100,Two Pair,0
+teacher01bca_s1,100010,38,2,Big Blind,3,0,8,218,218,1100,5,64,324,324,0,,64,Pair,0
+teacher01bca_s1,100010,39,2,Big Blind,2,0,8,218,218,1036,2,14,36,36,0,,14,High Card,0
+teacher01bca_s1,100010,40,2,Big Blind,1,0,8,218,218,1022,2,15,60,60,0,,15,High Card,0
+teacher01bca_s1,100011,1,1,Small Blind,4,4,8,218,218,300,4,100,100,100,0,,100,Two Pair,0
+teacher01bca_s1,100011,2,1,Small Blind,3,4,8,218,218,200,4,68,68,68,0,,68,Two Pair,0
+teacher01bca_s1,100011,3,1,Small Blind,2,4,8,218,218,132,4,124,124,124,0,,124,Two Pair,0
+teacher01bca_s1,100011,4,1,Small Blind,1,4,8,218,218,8,4,104,104,104,1,,104,Two Pair,1
+teacher01bca_s1,100011,10,1,Big Blind,4,3,8,218,218,450,5,296,296,296,0,,296,Straight,0
+teacher01bca_s1,100011,11,1,Big Blind,3,3,8,218,218,154,2,64,64,64,0,,64,Pair,0
+teacher01bca_s1,100011,13,1,Big Blind,2,2,8,218,218,90,4,120,120,120,1,,120,Two Pair,1
+teacher01bca_s1,100011,22,1,The Window,4,0,8,218,218,600,4,102,102,102,0,,102,Two Pair,0
+teacher01bca_s1,100011,23,1,The Window,3,0,8,218,218,498,5,276,276,276,0,,276,Full House,0
+teacher01bca_s1,100011,24,1,The Window,2,0,8,218,218,222,4,40,40,40,0,,40,Pair,0
+teacher01bca_s1,100011,25,1,The Window,1,0,8,218,218,182,2,40,40,40,0,,40,Pair,0
+teacher01bca_s1,100012,4,1,Small Blind,4,1,8,218,218,300,4,120,120,120,0,,120,Two Pair,0
+teacher01bca_s1,100012,5,1,Small Blind,3,1,8,218,218,180,4,104,104,104,0,,104,Two Pair,0
+teacher01bca_s1,100012,6,1,Small Blind,2,1,8,218,218,76,5,280,280,280,1,,280,Straight,1
+teacher01bca_s1,100012,12,1,Big Blind,4,3,8,218,218,450,5,324,324,324,0,,324,Straight,0
+teacher01bca_s1,100012,13,1,Big Blind,3,3,8,218,218,126,4,108,108,108,0,,108,Two Pair,0
+teacher01bca_s1,100012,14,1,Big Blind,2,3,8,218,218,18,2,64,64,64,1,,64,Pair,1
+teacher01bca_s1,100012,21,1,The Window,4,2,8,218,218,600,5,368,368,368,0,,368,Full House,0
+teacher01bca_s1,100012,24,1,The Window,3,0,8,218,218,232,5,284,284,284,1,,284,Straight,1
+teacher01bca_s1,100012,33,2,Small Blind,4,0,8,218,218,800,2,64,189,189,0,,64,Pair,0
+teacher01bca_s1,100012,34,2,Small Blind,3,0,8,218,218,736,5,260,260,260,0,,260,Straight,0
+teacher01bca_s1,100012,35,2,Small Blind,2,0,8,218,218,476,2,60,60,60,0,,60,Pair,0
+teacher01bca_s1,100012,36,2,Small Blind,1,0,8,218,218,416,2,15,36,36,0,,15,High Card,0
+teacher01bca_s1,100013,3,1,Small Blind,4,2,8,218,218,300,5,372,372,372,1,,372,Full House,1
+teacher01bca_s1,100013,9,1,Big Blind,4,3,8,218,218,450,5,15,284,284,0,,15,High Card,0
+teacher01bca_s1,100013,11,1,Big Blind,3,2,8,218,218,435,5,348,348,348,0,,348,Full House,0
+teacher01bca_s1,100013,12,1,Big Blind,2,2,8,218,218,87,4,80,80,80,0,,80,Two Pair,0
+teacher01bca_s1,100013,13,1,Big Blind,1,2,8,218,218,7,2,60,60,60,1,,60,Pair,1
+teacher01bca_s1,100013,18,1,The Window,4,4,8,218,218,600,5,272,272,272,0,,272,Full House,0
+teacher01bca_s1,100013,22,1,The Window,3,1,8,218,218,328,5,244,244,244,0,,244,Straight,0
+teacher01bca_s1,100013,23,1,The Window,2,1,8,218,218,84,4,86,86,86,1,,86,Two Pair,1
+teacher01bca_s1,100013,33,2,Small Blind,4,0,8,218,218,800,5,60,272,272,0,,60,Pair,0
+teacher01bca_s1,100013,34,2,Small Blind,3,0,8,218,218,740,4,120,120,120,0,,120,Two Pair,0
+teacher01bca_s1,100013,35,2,Small Blind,2,0,8,218,218,620,2,40,40,40,0,,40,Pair,0
+teacher01bca_s1,100013,36,2,Small Blind,1,0,8,218,218,580,2,15,48,48,0,,15,High Card,0
+teacher01bca_s1,100014,1,1,Small Blind,4,4,8,218,218,300,5,284,296,296,0,,284,Flush,0
+teacher01bca_s1,100014,2,1,Small Blind,3,4,8,218,218,16,2,56,56,56,1,,56,Pair,1
+teacher01bca_s1,100014,11,1,Big Blind,4,0,8,218,218,450,4,728,728,728,1,,728,Four of a Kind,1
+teacher01bca_s1,100014,19,1,The Psychic,4,2,8,218,218,600,5,64,304,304,0,,64,Pair,0
+teacher01bca_s1,100014,22,1,The Psychic,3,0,8,218,218,536,1,0,48,48,0,,0,High Card,0
+teacher01bca_s1,100014,23,1,The Psychic,2,0,8,218,218,536,1,0,48,48,0,,0,High Card,0
+teacher01bca_s1,100014,24,1,The Psychic,1,0,8,218,218,536,2,0,108,108,0,,0,Pair,0
+teacher01bca_s1,100015,5,1,Small Blind,4,0,8,218,218,300,5,324,324,324,1,,324,Straight,1
+teacher01bca_s1,100015,11,1,Big Blind,4,3,8,218,218,450,5,296,296,296,0,,296,Straight,0
+teacher01bca_s1,100015,12,1,Big Blind,3,3,8,218,218,154,4,96,96,96,0,,96,Two Pair,0
+teacher01bca_s1,100015,13,1,Big Blind,2,3,8,218,218,58,2,48,48,48,0,,48,Pair,0
+teacher01bca_s1,100015,14,1,Big Blind,1,3,8,218,218,10,2,60,60,60,1,,60,Pair,1
+teacher01bca_s1,100015,22,1,The Psychic,4,1,8,218,218,600,5,316,324,324,0,,316,Straight,0
+teacher01bca_s1,100015,24,1,The Psychic,3,0,8,218,218,284,2,0,100,100,0,,0,High Card,0
+teacher01bca_s1,100015,25,1,The Psychic,2,0,8,218,218,284,4,0,120,120,0,,0,Pair,0
+teacher01bca_s1,100015,26,1,The Psychic,1,0,8,218,218,284,1,0,40,40,0,,0,High Card,0
+teacher01bca_s1,100016,1,1,Small Blind,4,4,8,218,218,300,4,120,120,120,0,,120,Two Pair,0
+teacher01bca_s1,100016,2,1,Small Blind,3,4,8,218,218,180,5,220,220,220,1,,220,Straight,1
+teacher01bca_s1,100016,9,1,Big Blind,4,2,8,218,218,450,5,360,360,360,0,,360,Full House,0
+teacher01bca_s1,100016,10,1,Big Blind,3,2,8,218,218,90,4,104,104,104,1,,104,Two Pair,1
+teacher01bca_s1,100016,17,1,The Head,4,2,8,218,218,600,5,308,324,324,0,,308,Flush,0
+teacher01bca_s1,100016,20,1,The Head,3,0,8,218,218,292,4,108,108,108,0,,108,Two Pair,0
+teacher01bca_s1,100016,21,1,The Head,2,0,8,218,218,184,5,200,200,200,1,,200,Straight,1
+teacher01bca_s1,100016,28,2,Small Blind,4,3,8,218,218,800,5,372,372,372,0,,372,Full House,0
+teacher01bca_s1,100016,31,2,Small Blind,3,1,8,218,218,428,5,360,360,360,0,,360,Full House,0
+teacher01bca_s1,100016,33,2,Small Blind,2,0,8,218,218,68,4,96,96,96,1,,96,Two Pair,1
+teacher01bca_s1,100016,41,2,Big Blind,4,1,8,218,218,1200,5,189,340,340,0,,189,Three of a Kind,0
+teacher01bca_s1,100016,42,2,Big Blind,3,1,8,218,218,1011,5,240,240,240,0,,240,Straight,0
+teacher01bca_s1,100016,43,2,Big Blind,2,1,8,218,218,771,4,92,92,92,0,,92,Two Pair,0
+teacher01bca_s1,100016,45,2,Big Blind,1,0,8,218,218,679,2,60,60,60,0,,60,Pair,0
+teacher01bca_s1,100017,2,1,Small Blind,4,3,8,218,218,300,5,324,324,324,1,,324,Straight,1
+teacher01bca_s1,100017,10,1,Big Blind,4,1,8,218,218,450,5,324,324,324,0,,324,Straight,0
+teacher01bca_s1,100017,11,1,Big Blind,3,1,8,218,218,126,3,126,126,126,1,,126,Three of a Kind,1
+teacher01bca_s1,100017,19,1,The Club,4,2,8,218,218,600,5,360,360,360,0,,360,Full House,0
+teacher01bca_s1,100017,20,1,The Club,3,2,8,218,218,240,5,220,220,220,0,,220,Straight,0
+teacher01bca_s1,100017,21,1,The Club,2,2,8,218,218,20,5,140,140,140,1,,140,Flush,1
+teacher01bca_s1,100017,30,2,Small Blind,4,0,8,218,218,800,4,124,124,124,0,,124,Two Pair,0
+teacher01bca_s1,100017,31,2,Small Blind,3,0,8,218,218,676,3,180,180,180,0,,180,Three of a Kind,0
+teacher01bca_s1,100017,32,2,Small Blind,2,0,8,218,218,496,2,10,36,36,0,,10,High Card,0
+teacher01bca_s1,100017,33,2,Small Blind,1,0,8,218,218,486,1,16,16,16,0,,16,High Card,0
+teacher01bca_s1,100018,1,1,Small Blind,4,4,8,218,218,300,5,220,256,256,0,,220,Straight,0
+teacher01bca_s1,100018,2,1,Small Blind,3,4,8,218,218,80,2,52,52,52,0,,52,Pair,0
+teacher01bca_s1,100018,3,1,Small Blind,2,4,8,218,218,28,1,16,16,16,0,,16,High Card,0
+teacher01bca_s1,100018,4,1,Small Blind,1,4,8,218,218,12,2,32,32,32,1,,32,Pair,1
+teacher01bca_s1,100018,10,1,Big Blind,4,3,8,218,218,450,5,1208,1208,1208,1,,1208,Straight Flush,1
+teacher01bca_s1,100018,17,1,The Club,4,2,8,218,218,600,5,264,264,264,0,,264,Full House,0
+teacher01bca_s1,100018,19,1,The Club,3,1,8,218,218,336,5,276,276,276,0,,276,Full House,0
+teacher01bca_s1,100018,20,1,The Club,2,1,8,218,218,60,5,256,256,256,1,,256,Full House,1
+teacher01bca_s1,100018,26,2,Small Blind,4,3,8,218,218,800,3,180,180,180,0,,180,Three of a Kind,0
+teacher01bca_s1,100018,30,2,Small Blind,3,0,8,218,218,620,2,64,64,64,0,,64,Pair,0
+teacher01bca_s1,100018,31,2,Small Blind,2,0,8,218,218,556,2,32,32,32,0,,32,Pair,0
+teacher01bca_s1,100018,32,2,Small Blind,1,0,8,218,218,524,5,126,126,126,0,,126,Three of a Kind,0
+teacher01bca_s1,100019,2,1,Small Blind,4,3,8,218,218,300,5,316,316,316,1,,316,Straight,1
+teacher01bca_s1,100019,8,1,Big Blind,4,3,8,218,218,450,5,276,276,276,0,,276,Flush,0
+teacher01bca_s1,100019,10,1,Big Blind,3,2,8,218,218,174,5,324,324,324,1,,324,Straight,1
+teacher01bca_s1,100019,19,1,The Window,4,1,8,218,218,600,3,180,180,180,0,,180,Three of a Kind,0
+teacher01bca_s1,100019,20,1,The Window,3,1,8,218,218,420,5,152,152,152,0,,152,Straight,0
+teacher01bca_s1,100019,21,1,The Window,2,1,8,218,218,268,4,92,92,92,0,,92,Two Pair,0
+teacher01bca_s1,100019,23,1,The Window,1,0,8,218,218,176,2,64,64,64,0,,64,Pair,0
+teacher01bca_s1,100020,4,1,Small Blind,4,1,8,218,218,300,4,124,124,124,0,,124,Two Pair,0
+teacher01bca_s1,100020,5,1,Small Blind,3,1,8,218,218,176,4,104,104,104,0,,104,Two Pair,0
+teacher01bca_s1,100020,6,1,Small Blind,2,1,8,218,218,72,2,32,32,32,0,,32,Pair,0
+teacher01bca_s1,100020,7,1,Small Blind,1,1,8,218,218,40,2,56,56,56,1,,56,Pair,1
+teacher01bca_s1,100020,12,1,Big Blind,4,4,8,218,218,450,5,200,220,220,0,,200,Straight,0
+teacher01bca_s1,100020,13,1,Big Blind,3,4,8,218,218,250,4,112,112,112,0,,112,Two Pair,0
+teacher01bca_s1,100020,14,1,Big Blind,2,4,8,218,218,138,2,60,60,60,0,,60,Pair,0
+teacher01bca_s1,100020,15,1,Big Blind,1,4,8,218,218,78,5,220,220,220,1,,220,Straight,1
+teacher01bca_s1,100020,24,1,The Pillar,4,0,8,218,218,600,4,80,80,80,0,,80,Two Pair,0
+teacher01bca_s1,100020,25,1,The Pillar,3,0,8,218,218,520,5,240,240,240,0,,240,Straight,0
+teacher01bca_s1,100020,26,1,The Pillar,2,0,8,218,218,280,5,208,208,208,0,,208,Straight,0
+teacher01bca_s1,100020,27,1,The Pillar,1,0,8,218,218,72,1,5,15,15,0,,5,High Card,0
+teacher01bca_s1,100021,2,1,Small Blind,4,3,8,218,218,300,5,316,316,316,1,,316,Straight,1
+teacher01bca_s1,100021,10,1,Big Blind,4,1,8,218,218,450,3,189,189,189,0,,189,Three of a Kind,0
+teacher01bca_s1,100021,12,1,Big Blind,3,0,8,218,218,261,5,324,324,324,1,,324,Straight,1
+teacher01bca_s1,100021,22,1,The Pillar,4,0,8,218,218,600,2,12,20,20,0,,12,High Card,0
+teacher01bca_s1,100021,23,1,The Pillar,3,0,8,218,218,588,4,20,48,48,0,,20,Pair,0
+teacher01bca_s1,100021,24,1,The Pillar,2,0,8,218,218,568,2,40,40,40,0,,40,Pair,0
+teacher01bca_s1,100021,25,1,The Pillar,1,0,8,218,218,528,1,5,15,15,0,,5,High Card,0
+teacher01bca_s1,100022,2,1,Small Blind,4,3,8,218,218,300,4,124,124,124,0,,124,Two Pair,0
+teacher01bca_s1,100022,4,1,Small Blind,3,2,8,218,218,176,2,60,60,60,0,,60,Pair,0
+teacher01bca_s1,100022,6,1,Small Blind,2,1,8,218,218,116,2,60,60,60,0,,60,Pair,0
+teacher01bca_s1,100022,7,1,Small Blind,1,1,8,218,218,56,4,120,120,120,1,,120,Two Pair,1
+teacher01bca_s1,100022,13,1,Big Blind,4,3,8,218,218,450,4,120,120,120,0,,120,Two Pair,0
+teacher01bca_s1,100022,15,1,Big Blind,3,2,8,218,218,330,4,96,96,96,0,,96,Two Pair,0
+teacher01bca_s1,100022,17,1,Big Blind,2,1,8,218,218,234,5,360,360,360,1,,360,Full House,1
+teacher01bca_s1,100022,25,1,The Pillar,4,1,8,218,218,600,5,240,240,240,0,,240,Full House,0
+teacher01bca_s1,100022,27,1,The Pillar,3,0,8,218,218,360,5,216,216,216,0,,216,Full House,0
+teacher01bca_s1,100022,28,1,The Pillar,2,0,8,218,218,144,2,20,20,20,0,,20,Pair,0
+teacher01bca_s1,100022,29,1,The Pillar,1,0,8,218,218,124,1,5,15,15,0,,5,High Card,0
+teacher01bca_s1,100023,1,1,Small Blind,4,4,8,218,218,300,5,372,372,372,1,,372,Full House,1
+teacher01bca_s1,100023,6,1,Big Blind,4,4,8,218,218,450,5,280,280,280,0,,280,Straight,0
+teacher01bca_s1,100023,9,1,Big Blind,3,2,8,218,218,170,3,180,180,180,1,,180,Three of a Kind,1
+teacher01bca_s1,100023,15,1,The Head,4,4,8,218,218,600,5,236,260,260,0,,236,Straight,0
+teacher01bca_s1,100023,16,1,The Head,3,4,8,218,218,364,5,284,284,284,0,,284,Straight,0
+teacher01bca_s1,100023,17,1,The Head,2,4,8,218,218,80,2,44,44,44,0,,44,Pair,0
+teacher01bca_s1,100023,18,1,The Head,1,4,8,218,218,36,5,340,340,340,1,,340,Flush,1
+teacher01bca_s1,100023,24,2,Small Blind,4,3,8,218,218,800,5,360,360,360,0,,360,Full House,0
+teacher01bca_s1,100023,25,2,Small Blind,3,3,8,218,218,440,5,312,312,312,0,,312,Full House,0
+teacher01bca_s1,100023,26,2,Small Blind,2,3,8,218,218,128,4,120,120,120,0,,120,Two Pair,0
+teacher01bca_s1,100023,27,2,Small Blind,1,3,8,218,218,8,4,60,60,60,1,,60,Two Pair,1
+teacher01bca_s1,100023,33,2,Big Blind,4,2,8,218,218,1200,5,368,368,368,0,,368,Full House,0
+teacher01bca_s1,100023,36,2,Big Blind,3,0,8,218,218,832,2,64,64,64,0,,64,Pair,0
+teacher01bca_s1,100023,37,2,Big Blind,2,0,8,218,218,768,2,13,36,36,0,,13,High Card,0
+teacher01bca_s1,100023,38,2,Big Blind,1,0,8,218,218,755,5,316,316,316,0,,316,Straight,0
+teacher01bca_s1,100024,4,1,Small Blind,4,1,8,218,218,300,4,124,124,124,0,,124,Two Pair,0
+teacher01bca_s1,100024,5,1,Small Blind,3,1,8,218,218,176,4,104,104,104,0,,104,Two Pair,0
+teacher01bca_s1,100024,6,1,Small Blind,2,1,8,218,218,72,4,96,96,96,1,,96,Two Pair,1
+teacher01bca_s1,100024,13,1,Big Blind,4,2,8,218,218,450,5,368,368,368,0,,368,Full House,0
+teacher01bca_s1,100024,14,1,Big Blind,3,2,8,218,218,82,2,52,52,52,0,,52,Pair,0
+teacher01bca_s1,100024,15,1,Big Blind,2,2,8,218,218,30,2,40,40,40,1,,40,Pair,1
+teacher01bca_s1,100024,24,1,The Head,4,0,8,218,218,600,3,156,156,156,0,,156,Three of a Kind,0
+teacher01bca_s1,100024,25,1,The Head,3,0,8,218,218,444,2,40,40,40,0,,40,Pair,0
+teacher01bca_s1,100024,26,1,The Head,2,0,8,218,218,404,5,224,224,224,0,,224,Straight,0
+teacher01bca_s1,100024,27,1,The Head,1,0,8,218,218,180,2,11,32,32,0,,11,High Card,0
+teacher01bca_s1,100025,1,1,Small Blind,4,4,8,218,218,300,4,120,120,120,0,,120,Two Pair,0
+teacher01bca_s1,100025,3,1,Small Blind,3,3,8,218,218,180,2,60,60,60,0,,60,Pair,0
+teacher01bca_s1,100025,6,1,Small Blind,2,1,8,218,218,120,5,280,280,280,1,,280,Straight,1
+teacher01bca_s1,100025,15,1,Big Blind,4,0,8,218,218,450,5,328,328,328,0,,328,Flush,0
+teacher01bca_s1,100025,16,1,Big Blind,3,0,8,218,218,122,5,360,360,360,1,,360,Full House,1
+teacher01bca_s1,100025,23,1,The Club,4,2,8,218,218,600,3,150,150,150,0,,150,Three of a Kind,0
+teacher01bca_s1,100025,24,1,The Club,3,2,8,218,218,450,5,236,236,236,0,,236,Full House,0
+teacher01bca_s1,100025,25,1,The Club,2,2,8,218,218,214,3,162,162,162,0,,162,Three of a Kind,0
+teacher01bca_s1,100025,26,1,The Club,1,2,8,218,218,52,2,38,38,38,0,,38,Pair,0
+teacher01bca_s1,100026,1,1,Small Blind,4,4,8,218,218,300,5,296,296,296,0,,296,Straight,0
+teacher01bca_s1,100026,2,1,Small Blind,3,4,8,218,218,4,4,92,92,92,1,,92,Two Pair,1
+teacher01bca_s1,100026,10,1,Big Blind,4,1,8,218,218,450,4,124,124,124,0,,124,Two Pair,0
+teacher01bca_s1,100026,12,1,Big Blind,3,0,8,218,218,326,4,60,116,116,0,,60,Pair,0
+teacher01bca_s1,100026,13,1,Big Blind,2,0,8,218,218,266,2,48,48,48,0,,48,Pair,0
+teacher01bca_s1,100026,14,1,Big Blind,1,0,8,218,218,218,3,180,180,180,0,,180,Three of a Kind,0
+teacher01bca_s1,100027,1,1,Small Blind,4,4,8,218,218,300,4,112,112,112,0,,112,Two Pair,0
+teacher01bca_s1,100027,2,1,Small Blind,3,4,8,218,218,188,2,56,56,56,0,,56,Pair,0
+teacher01bca_s1,100027,3,1,Small Blind,2,4,8,218,218,132,2,40,40,40,0,,40,Pair,0
+teacher01bca_s1,100027,4,1,Small Blind,1,4,8,218,218,92,2,44,44,44,0,,44,Pair,0
+teacher01bca_s1,100028,1,1,Small Blind,4,4,8,218,218,300,2,64,64,64,0,,64,Pair,0
+teacher01bca_s1,100028,3,1,Small Blind,3,3,8,218,218,236,4,120,120,120,0,,120,Two Pair,0
+teacher01bca_s1,100028,5,1,Small Blind,2,2,8,218,218,116,3,180,180,180,1,,180,Three of a Kind,1
+teacher01bca_s1,100028,12,1,Big Blind,4,2,8,218,218,450,5,324,324,324,0,,324,Straight,0
+teacher01bca_s1,100028,13,1,Big Blind,3,2,8,218,218,126,2,60,60,60,0,,60,Pair,0
+teacher01bca_s1,100028,14,1,Big Blind,2,2,8,218,218,66,5,200,220,220,1,,200,Straight,1
+teacher01bca_s1,100028,20,1,The Club,4,3,8,218,218,600,5,276,276,276,0,,276,Full House,0
+teacher01bca_s1,100028,24,1,The Club,3,0,8,218,218,324,4,104,104,104,0,,104,Two Pair,0
+teacher01bca_s1,100028,25,1,The Club,2,0,8,218,218,220,5,228,260,260,1,,228,Straight,1
+teacher01bca_s1,100028,34,2,Small Blind,4,0,8,218,218,800,4,64,92,92,0,,64,Pair,0
+teacher01bca_s1,100028,35,2,Small Blind,3,0,8,218,218,736,5,276,276,276,0,,276,Flush,0
+teacher01bca_s1,100028,36,2,Small Blind,2,0,8,218,218,460,2,14,56,56,0,,14,High Card,0
+teacher01bca_s1,100028,37,2,Small Blind,1,0,8,218,218,446,1,16,16,16,0,,16,High Card,0
+teacher01bca_s1,100029,3,1,Small Blind,4,2,8,218,218,300,5,308,316,316,1,,308,Flush,1
+teacher01bca_s1,100029,9,1,Big Blind,4,3,8,218,218,450,5,324,324,324,0,,324,Flush,0
+teacher01bca_s1,100029,10,1,Big Blind,3,3,8,218,218,126,5,60,60,60,0,,60,Pair,0
+teacher01bca_s1,100029,11,1,Big Blind,2,3,8,218,218,66,2,60,60,60,0,,60,Pair,0
+teacher01bca_s1,100029,12,1,Big Blind,1,3,8,218,218,6,2,60,60,60,1,,60,Pair,1
+teacher01bca_s1,100029,19,1,The Head,4,2,8,218,218,600,4,651,651,651,1,,651,Four of a Kind,1
+teacher01bca_s1,100029,29,2,Small Blind,4,0,8,218,218,800,4,60,96,96,0,,60,Pair,0
+teacher01bca_s1,100029,30,2,Small Blind,3,0,8,218,218,740,4,64,232,232,0,,64,Two Pair,0
+teacher01bca_s1,100029,31,2,Small Blind,2,0,8,218,218,676,2,11,72,72,0,,11,High Card,0
+teacher01bca_s1,100029,32,2,Small Blind,1,0,8,218,218,665,2,48,48,48,0,,48,Pair,0
+teacher01bca_s1,100030,1,1,Small Blind,4,4,8,218,218,300,5,304,304,304,1,,304,Flush,1
+teacher01bca_s1,100030,9,1,Big Blind,4,1,8,218,218,450,5,336,336,336,0,,336,Full House,0
+teacher01bca_s1,100030,10,1,Big Blind,3,1,8,218,218,114,3,171,171,171,1,,171,Three of a Kind,1
+teacher01bca_s1,100030,16,1,The Goad,4,4,8,218,218,600,5,256,256,256,0,,256,Full House,0
+teacher01bca_s1,100030,18,1,The Goad,3,3,8,218,218,344,5,300,300,300,0,,300,Flush,0
+teacher01bca_s1,100030,19,1,The Goad,2,3,8,218,218,44,4,124,124,124,1,,124,Two Pair,1
+teacher01bca_s1,100030,24,2,Small Blind,4,4,8,218,218,800,5,212,212,212,0,,212,Full House,0
+teacher01bca_s1,100030,27,2,Small Blind,3,2,8,218,218,588,5,316,324,324,0,,316,Straight,0
+teacher01bca_s1,100030,28,2,Small Blind,2,2,8,218,218,272,4,124,124,124,0,,124,Two Pair,0
+teacher01bca_s1,100030,29,2,Small Blind,1,2,8,218,218,148,4,92,92,92,0,,92,Two Pair,0
+teacher01bca_s1,100031,5,1,Small Blind,4,0,8,218,218,300,5,272,272,272,0,,272,Full House,0
+teacher01bca_s1,100031,6,1,Small Blind,3,0,8,218,218,28,2,60,60,60,1,,60,Pair,1
+teacher01bca_s1,100031,13,1,Big Blind,4,2,8,218,218,450,5,1192,1192,1192,1,,1192,Straight Flush,1
+teacher01bca_s1,100031,20,1,The Psychic,4,3,8,218,218,600,4,0,324,324,0,,0,High Card,0
+teacher01bca_s1,100031,24,1,The Psychic,3,0,8,218,218,600,2,0,64,64,0,,0,High Card,0
+teacher01bca_s1,100031,25,1,The Psychic,2,0,8,218,218,600,5,220,220,220,0,,220,Straight,0
+teacher01bca_s1,100031,26,1,The Psychic,1,0,8,218,218,380,4,0,124,124,0,,0,Two Pair,0
+teacher01bca_s1,100032,1,1,Small Blind,4,4,8,218,218,300,3,153,153,153,0,,153,Three of a Kind,0
+teacher01bca_s1,100032,2,1,Small Blind,3,4,8,218,218,147,2,60,60,60,0,,60,Pair,0
+teacher01bca_s1,100032,3,1,Small Blind,2,4,8,218,218,87,2,60,60,60,0,,60,Pair,0
+teacher01bca_s1,100032,4,1,Small Blind,1,4,8,218,218,27,4,108,108,108,1,,108,Two Pair,1
+teacher01bca_s1,100032,9,1,Big Blind,4,4,8,218,218,450,5,316,316,316,0,,316,Straight,0
+teacher01bca_s1,100032,11,1,Big Blind,3,3,8,218,218,134,4,104,104,104,0,,104,Two Pair,0
+teacher01bca_s1,100032,12,1,Big Blind,2,3,8,218,218,30,2,60,60,60,1,,60,Pair,1
+teacher01bca_s1,100032,17,1,The Pillar,4,4,8,218,218,600,5,200,200,200,0,,200,Straight,0
+teacher01bca_s1,100032,21,1,The Pillar,3,1,8,218,218,400,3,150,150,150,0,,150,Three of a Kind,0
+teacher01bca_s1,100032,22,1,The Pillar,2,1,8,218,218,250,2,64,64,64,0,,64,Pair,0
+teacher01bca_s1,100032,23,1,The Pillar,1,1,8,218,218,186,2,52,52,52,0,,52,Pair,0
+teacher01bca_s1,100033,2,1,Small Blind,4,3,8,218,218,300,4,120,120,120,0,,120,Two Pair,0
+teacher01bca_s1,100033,3,1,Small Blind,3,3,8,218,218,180,3,180,180,180,1,,180,Three of a Kind,1
+teacher01bca_s1,100033,10,1,Big Blind,4,2,8,218,218,450,4,700,700,700,1,,700,Four of a Kind,1
+teacher01bca_s1,100033,19,1,The Pillar,4,1,8,218,218,600,4,728,728,728,1,,728,Four of a Kind,1
+teacher01bca_s1,100033,28,2,Small Blind,4,0,8,218,218,800,5,360,360,360,0,,360,Full House,0
+teacher01bca_s1,100033,29,2,Small Blind,3,0,8,218,218,440,5,296,296,296,0,,296,Straight,0
+teacher01bca_s1,100033,30,2,Small Blind,2,0,8,218,218,144,5,276,276,276,1,,276,Flush,1
+teacher01bca_s1,100033,39,2,Big Blind,4,0,8,218,218,1200,4,92,92,92,0,,92,Two Pair,0
+teacher01bca_s1,100033,40,2,Big Blind,3,0,8,218,218,1108,2,52,52,52,0,,52,Pair,0
+teacher01bca_s1,100033,41,2,Big Blind,2,0,8,218,218,1056,5,60,324,324,0,,60,Pair,0
+teacher01bca_s1,100033,42,2,Big Blind,1,0,8,218,218,996,5,320,320,320,0,,320,Full House,0
+teacher01bca_s1,100034,1,1,Small Blind,4,4,8,218,218,300,5,308,308,308,1,,308,Straight,1
+teacher01bca_s1,100034,6,1,Big Blind,4,4,8,218,218,450,5,280,280,280,0,,280,Flush,0
+teacher01bca_s1,100034,7,1,Big Blind,3,4,8,218,218,170,4,112,112,112,0,,112,Two Pair,0
+teacher01bca_s1,100034,8,1,Big Blind,2,4,8,218,218,58,1,16,28,28,0,,16,High Card,0
+teacher01bca_s1,100034,9,1,Big Blind,1,4,8,218,218,42,2,28,28,28,0,,28,Pair,0
+teacher01bca_s1,100035,2,1,Small Blind,4,3,8,218,218,300,4,120,120,120,0,,120,Two Pair,0
+teacher01bca_s1,100035,4,1,Small Blind,3,2,8,218,218,180,3,144,144,144,0,,144,Three of a Kind,0
+teacher01bca_s1,100035,5,1,Small Blind,2,2,8,218,218,36,4,92,92,92,1,,92,Two Pair,1
+teacher01bca_s1,100035,11,1,Big Blind,4,3,8,218,218,450,5,296,296,296,0,,296,Full House,0
+teacher01bca_s1,100035,12,1,Big Blind,3,3,8,218,218,154,3,171,171,171,1,,171,Three of a Kind,1
+teacher01bca_s1,100035,19,1,The Hook,4,2,8,218,218,600,5,360,360,360,0,the_hook,360,Full House,0
+teacher01bca_s1,100035,21,1,The Hook,3,1,8,218,218,240,2,60,60,60,0,the_hook,60,Pair,0
+teacher01bca_s1,100035,22,1,The Hook,2,1,8,218,218,180,2,36,36,36,0,the_hook,36,Pair,0
+teacher01bca_s1,100035,23,1,The Hook,1,1,8,218,218,144,5,296,296,296,1,the_hook,296,Straight,1
+teacher01bca_s1,100035,29,2,Small Blind,4,3,8,218,218,800,3,180,180,180,0,,180,Three of a Kind,0
+teacher01bca_s1,100035,31,2,Small Blind,3,2,8,218,218,620,5,360,360,360,0,,360,Full House,0
+teacher01bca_s1,100035,32,2,Small Blind,2,2,8,218,218,260,4,116,116,116,0,,116,Two Pair,0
+teacher01bca_s1,100035,33,2,Small Blind,1,2,8,218,218,144,4,96,96,96,0,,96,Two Pair,0
+teacher01bca_s1,100036,1,1,Small Blind,4,4,8,218,218,300,5,284,284,284,0,,284,Flush,0
+teacher01bca_s1,100036,2,1,Small Blind,3,4,8,218,218,16,2,28,28,28,1,,28,Pair,1
+teacher01bca_s1,100036,11,1,Big Blind,4,0,8,218,218,450,2,60,60,60,0,,60,Pair,0
+teacher01bca_s1,100036,12,1,Big Blind,3,0,8,218,218,390,2,60,60,60,0,,60,Pair,0
+teacher01bca_s1,100036,13,1,Big Blind,2,0,8,218,218,330,2,32,32,32,0,,32,Pair,0
+teacher01bca_s1,100036,14,1,Big Blind,1,0,8,218,218,298,5,308,308,308,1,,308,Straight,1
+teacher01bca_s1,100036,23,1,The Pillar,4,0,8,218,218,600,5,284,284,284,0,,284,Straight,0
+teacher01bca_s1,100036,24,1,The Pillar,3,0,8,218,218,316,2,40,40,40,0,,40,Pair,0
+teacher01bca_s1,100036,25,1,The Pillar,2,0,8,218,218,276,5,284,284,284,1,,284,Straight,1
+teacher01bca_s1,100036,34,2,Small Blind,4,0,8,218,218,800,5,372,372,372,0,,372,Full House,0
+teacher01bca_s1,100036,35,2,Small Blind,3,0,8,218,218,428,3,180,180,180,0,,180,Three of a Kind,0
+teacher01bca_s1,100036,36,2,Small Blind,2,0,8,218,218,248,5,268,268,268,1,,268,Flush,1
+teacher01bca_s1,100036,42,2,Big Blind,4,3,8,218,218,1200,5,120,360,360,0,,120,Two Pair,0
+teacher01bca_s1,100036,46,2,Big Blind,3,0,8,218,218,1080,4,16,124,124,0,,16,High Card,0
+teacher01bca_s1,100036,47,2,Big Blind,2,0,8,218,218,1064,4,532,532,532,0,,532,Four of a Kind,0
+teacher01bca_s1,100036,48,2,Big Blind,1,0,8,218,218,532,2,8,108,108,0,,8,High Card,0
+teacher01bca_s1,100037,3,1,Small Blind,4,2,8,218,218,300,3,162,162,162,0,,162,Three of a Kind,0
+teacher01bca_s1,100037,4,1,Small Blind,3,2,8,218,218,138,4,124,124,124,0,,124,Two Pair,0
+teacher01bca_s1,100037,5,1,Small Blind,2,2,8,218,218,14,4,108,108,108,1,,108,Two Pair,1
+teacher01bca_s1,100037,14,1,Big Blind,4,0,8,218,218,450,4,124,124,124,0,,124,Two Pair,0
+teacher01bca_s1,100037,15,1,Big Blind,3,0,8,218,218,326,4,100,100,100,0,,100,Two Pair,0
+teacher01bca_s1,100037,16,1,Big Blind,2,0,8,218,218,226,2,52,52,52,0,,52,Pair,0
+teacher01bca_s1,100037,17,1,Big Blind,1,0,8,218,218,174,5,324,324,324,1,,324,Straight,1
+teacher01bca_s1,100037,26,1,The Pillar,4,0,8,218,218,600,4,82,82,82,0,,82,Two Pair,0
+teacher01bca_s1,100037,27,1,The Pillar,3,0,8,218,218,518,2,5,20,20,0,,5,High Card,0
+teacher01bca_s1,100037,28,1,The Pillar,2,0,8,218,218,513,2,20,20,20,0,,20,Pair,0
+teacher01bca_s1,100037,29,1,The Pillar,1,0,8,218,218,493,1,15,15,15,0,,15,High Card,0
+teacher01bca_s1,100038,1,1,Small Blind,4,4,8,218,218,300,5,328,328,328,1,,328,Full House,1
+teacher01bca_s1,100038,7,1,Big Blind,4,3,8,218,218,450,5,308,308,308,0,,308,Straight,0
+teacher01bca_s1,100038,8,1,Big Blind,3,3,8,218,218,142,3,189,189,189,1,,189,Three of a Kind,1
+teacher01bca_s1,100038,16,1,The Manacle,4,2,7,119,119,600,1,16,16,16,0,,16,High Card,0
+teacher01bca_s1,100038,17,1,The Manacle,3,2,7,119,119,584,1,15,15,15,0,,15,High Card,0
+teacher01bca_s1,100038,18,1,The Manacle,2,2,7,119,119,569,1,15,32,32,0,,15,High Card,0
+teacher01bca_s1,100038,19,1,The Manacle,1,2,7,119,119,554,1,16,32,32,0,,16,High Card,0
+teacher01bca_s1,100039,1,1,Small Blind,4,4,8,218,218,300,4,120,120,120,0,,120,Two Pair,0
+teacher01bca_s1,100039,2,1,Small Blind,3,4,8,218,218,180,4,88,88,88,0,,88,Two Pair,0
+teacher01bca_s1,100039,3,1,Small Blind,2,4,8,218,218,92,5,296,296,296,1,,296,Flush,1
+teacher01bca_s1,100039,10,1,Big Blind,4,2,8,218,218,450,5,360,360,360,0,,360,Full House,0
+teacher01bca_s1,100039,11,1,Big Blind,3,2,8,218,218,90,5,284,284,284,1,,284,Flush,1
+teacher01bca_s1,100039,19,1,The Manacle,4,1,7,119,119,600,3,189,189,189,0,,189,Three of a Kind,0
+teacher01bca_s1,100039,21,1,The Manacle,3,0,7,119,119,411,3,15,92,92,0,,15,High Card,0
+teacher01bca_s1,100039,22,1,The Manacle,2,0,7,119,119,396,4,120,120,120,0,,120,Two Pair,0
+teacher01bca_s1,100039,23,1,The Manacle,1,0,7,119,119,276,3,13,92,92,0,,13,High Card,0
+teacher01bca_s1,100040,3,1,Small Blind,4,2,8,218,218,300,4,120,120,120,0,,120,Two Pair,0
+teacher01bca_s1,100040,5,1,Small Blind,3,1,8,218,218,180,2,52,52,52,0,,52,Pair,0
+teacher01bca_s1,100040,6,1,Small Blind,2,1,8,218,218,128,2,64,64,64,0,,64,Pair,0
+teacher01bca_s1,100040,7,1,Small Blind,1,1,8,218,218,64,2,60,60,60,0,,60,Pair,0
+teacher01bca_s1,100041,3,1,Small Blind,4,2,8,218,218,300,4,112,112,112,0,,112,Two Pair,0
+teacher01bca_s1,100041,4,1,Small Blind,3,2,8,218,218,188,4,96,96,96,0,,96,Two Pair,0
+teacher01bca_s1,100041,5,1,Small Blind,2,2,8,218,218,92,4,96,96,96,1,,96,Two Pair,1
+teacher01bca_s1,100041,13,1,Big Blind,4,1,8,218,218,450,4,124,124,124,0,,124,Two Pair,0
+teacher01bca_s1,100041,15,1,Big Blind,3,0,8,218,218,326,2,60,60,60,0,,60,Pair,0
+teacher01bca_s1,100041,16,1,Big Blind,2,0,8,218,218,266,4,116,116,116,0,,116,Two Pair,0
+teacher01bca_s1,100041,17,1,Big Blind,1,0,8,218,218,150,4,96,96,96,0,,96,Two Pair,0
+teacher01bca_s1,100042,2,1,Small Blind,4,3,8,218,218,300,5,372,372,372,1,,372,Full House,1
+teacher01bca_s1,100042,7,1,Big Blind,4,4,8,218,218,450,5,328,328,328,0,,328,Full House,0
+teacher01bca_s1,100042,8,1,Big Blind,3,4,8,218,218,122,5,240,240,240,1,,240,Straight,1
+teacher01bca_s1,100042,16,1,The Hook,4,2,8,218,218,600,5,272,272,272,0,the_hook,272,Full House,0
+teacher01bca_s1,100042,18,1,The Hook,3,1,8,218,218,328,5,316,316,316,0,the_hook,316,Straight,0
+teacher01bca_s1,100042,19,1,The Hook,2,1,8,218,218,12,4,76,76,76,1,the_hook,76,Two Pair,1
+teacher01bca_s1,100042,25,2,Small Blind,4,3,8,218,218,800,5,308,308,308,0,,308,Straight,0
+teacher01bca_s1,100042,28,2,Small Blind,3,1,8,218,218,492,4,124,124,124,0,,124,Two Pair,0
+teacher01bca_s1,100042,30,2,Small Blind,2,0,8,218,218,368,5,304,304,304,0,,304,Full House,0
+teacher01bca_s1,100042,31,2,Small Blind,1,0,8,218,218,64,1,16,16,16,0,,16,High Card,0
+teacher01bca_s1,100043,1,1,Small Blind,4,4,8,218,218,300,5,240,240,240,0,,240,Full House,0
+teacher01bca_s1,100043,2,1,Small Blind,3,4,8,218,218,60,4,100,100,100,1,,100,Two Pair,1
+teacher01bca_s1,100043,8,1,Big Blind,4,3,8,218,218,450,5,348,348,348,0,,348,Full House,0
+teacher01bca_s1,100043,9,1,Big Blind,3,3,8,218,218,102,4,96,96,96,0,,96,Two Pair,0
+teacher01bca_s1,100043,10,1,Big Blind,2,3,8,218,218,6,4,76,76,76,1,,76,Two Pair,1
+teacher01bca_s1,100043,19,1,The Hook,4,0,8,218,218,600,4,124,124,124,0,the_hook,124,Two Pair,0
+teacher01bca_s1,100043,20,1,The Hook,3,0,8,218,218,476,4,112,112,112,0,the_hook,112,Two Pair,0
+teacher01bca_s1,100043,21,1,The Hook,2,0,8,218,218,364,2,15,32,32,0,the_hook,15,High Card,0
+teacher01bca_s1,100043,22,1,The Hook,1,0,8,218,218,349,4,11,64,64,0,the_hook,11,High Card,0
+teacher01bca_s1,100044,2,1,Small Blind,4,3,8,218,218,300,4,108,108,108,0,,108,Two Pair,0
+teacher01bca_s1,100044,3,1,Small Blind,3,3,8,218,218,192,4,120,120,120,0,,120,Two Pair,0
+teacher01bca_s1,100044,4,1,Small Blind,2,3,8,218,218,72,4,96,96,96,1,,96,Two Pair,1
+teacher01bca_s1,100044,10,1,Big Blind,4,3,8,218,218,450,5,340,340,340,0,,340,Full House,0
+teacher01bca_s1,100044,11,1,Big Blind,3,3,8,218,218,110,3,180,180,180,1,,180,Three of a Kind,1
+teacher01bca_s1,100044,20,1,The Pillar,4,0,8,218,218,600,5,284,284,284,0,,284,Full House,0
+teacher01bca_s1,100044,21,1,The Pillar,3,0,8,218,218,316,4,40,40,40,0,,40,Two Pair,0
+teacher01bca_s1,100044,22,1,The Pillar,2,0,8,218,218,276,4,92,92,92,0,,92,Two Pair,0
+teacher01bca_s1,100044,23,1,The Pillar,1,0,8,218,218,184,2,48,48,48,0,,48,Pair,0
+teacher01bca_s1,100045,3,1,Small Blind,4,2,8,218,218,300,4,120,120,120,0,,120,Two Pair,0
+teacher01bca_s1,100045,4,1,Small Blind,3,2,8,218,218,180,4,100,100,100,0,,100,Two Pair,0
+teacher01bca_s1,100045,5,1,Small Blind,2,2,8,218,218,80,3,180,180,180,1,,180,Three of a Kind,1
+teacher01bca_s1,100045,10,1,Big Blind,4,4,8,218,218,450,5,324,324,324,0,,324,Straight,0
+teacher01bca_s1,100045,11,1,Big Blind,3,4,8,218,218,126,4,84,84,84,0,,84,Two Pair,0
+teacher01bca_s1,100045,12,1,Big Blind,2,4,8,218,218,42,5,264,296,296,1,,264,Full House,1
+teacher01bca_s1,100045,17,1,The Club,4,4,8,218,218,600,3,180,180,180,0,,180,Three of a Kind,0
+teacher01bca_s1,100045,19,1,The Club,3,3,8,218,218,420,5,288,288,288,0,,288,Full House,0
+teacher01bca_s1,100045,20,1,The Club,2,3,8,218,218,132,4,630,630,630,1,,630,Four of a Kind,1
+teacher01bca_s1,100045,27,2,Small Blind,4,2,8,218,218,800,5,368,368,368,0,,368,Full House,0
+teacher01bca_s1,100045,30,2,Small Blind,3,0,8,218,218,432,2,15,52,52,0,,15,High Card,0
+teacher01bca_s1,100045,31,2,Small Blind,2,0,8,218,218,417,2,60,60,60,0,,60,Pair,0
+teacher01bca_s1,100045,32,2,Small Blind,1,0,8,218,218,357,5,240,240,240,0,,240,Straight,0
+teacher01bca_s1,100046,1,1,Small Blind,4,4,8,218,218,300,5,296,296,296,0,,296,Full House,0
+teacher01bca_s1,100046,2,1,Small Blind,3,4,8,218,218,4,4,60,60,60,1,,60,Two Pair,1
+teacher01bca_s1,100046,7,1,Big Blind,4,4,8,218,218,450,5,200,200,200,0,,200,Straight,0
+teacher01bca_s1,100046,9,1,Big Blind,3,3,8,218,218,250,5,324,324,324,1,,324,Straight,1
+teacher01bca_s1,100046,14,1,The Goad,4,4,8,218,218,600,5,276,276,276,0,,276,Straight,0
+teacher01bca_s1,100046,15,1,The Goad,3,4,8,218,218,324,5,200,216,216,0,,200,Straight,0
+teacher01bca_s1,100046,17,1,The Goad,2,3,8,218,218,124,5,220,220,220,1,,220,Straight,1
+teacher01bca_s1,100046,27,2,Small Blind,4,0,8,218,218,800,5,189,364,364,0,,189,Three of a Kind,0
+teacher01bca_s1,100046,28,2,Small Blind,3,0,8,218,218,611,5,200,200,200,0,,200,Straight,0
+teacher01bca_s1,100046,29,2,Small Blind,2,0,8,218,218,411,3,171,171,171,0,,171,Three of a Kind,0
+teacher01bca_s1,100046,30,2,Small Blind,1,0,8,218,218,240,2,15,48,48,0,,15,High Card,0
+teacher01bca_s1,100047,3,1,Small Blind,4,2,8,218,218,300,3,180,180,180,0,,180,Three of a Kind,0
+teacher01bca_s1,100047,4,1,Small Blind,3,2,8,218,218,120,2,64,64,64,0,,64,Pair,0
+teacher01bca_s1,100047,5,1,Small Blind,2,2,8,218,218,56,5,260,260,260,1,,260,Straight,1
+teacher01bca_s1,100047,13,1,Big Blind,4,1,8,218,218,450,5,324,324,324,0,,324,Straight,0
+teacher01bca_s1,100047,14,1,Big Blind,3,1,8,218,218,126,4,108,108,108,0,,108,Two Pair,0
+teacher01bca_s1,100047,15,1,Big Blind,2,1,8,218,218,18,5,200,200,200,1,,200,Straight,1
+teacher01bca_s1,100047,24,1,The Goad,4,0,8,218,218,600,4,82,82,82,0,,82,Two Pair,0
+teacher01bca_s1,100047,25,1,The Goad,3,0,8,218,218,518,2,34,34,34,0,,34,Pair,0
+teacher01bca_s1,100047,26,1,The Goad,2,0,8,218,218,484,2,38,38,38,0,,38,Pair,0
+teacher01bca_s1,100047,27,1,The Goad,1,0,8,218,218,446,2,15,40,40,0,,15,High Card,0
+teacher01bca_s1,100048,1,1,Small Blind,4,4,8,218,218,300,5,220,220,220,0,,220,Straight,0
+teacher01bca_s1,100048,2,1,Small Blind,3,4,8,218,218,80,2,56,56,56,0,,56,Pair,0
+teacher01bca_s1,100048,3,1,Small Blind,2,4,8,218,218,24,2,52,52,52,1,,52,Pair,1
+teacher01bca_s1,100048,10,1,Big Blind,4,2,8,218,218,450,5,360,360,360,0,,360,Full House,0
+teacher01bca_s1,100048,11,1,Big Blind,3,2,8,218,218,90,4,96,96,96,1,,96,Two Pair,1
+teacher01bca_s1,100048,18,1,The Pillar,4,2,8,218,218,600,5,312,312,312,0,,312,Full House,0
+teacher01bca_s1,100048,20,1,The Pillar,3,1,8,218,218,288,5,320,320,320,1,,320,Full House,1
+teacher01bca_s1,100048,29,2,Small Blind,4,1,8,218,218,800,2,60,180,180,0,,60,Pair,0
+teacher01bca_s1,100048,31,2,Small Blind,3,0,8,218,218,740,5,124,324,324,0,,124,Two Pair,0
+teacher01bca_s1,100048,32,2,Small Blind,2,0,8,218,218,616,2,60,60,60,0,,60,Pair,0
+teacher01bca_s1,100048,33,2,Small Blind,1,0,8,218,218,556,5,280,280,280,0,,280,Straight,0
+teacher01bca_s1,100049,1,1,Small Blind,4,4,8,218,218,300,3,126,126,126,0,,126,Three of a Kind,0
+teacher01bca_s1,100049,3,1,Small Blind,3,3,8,218,218,174,4,124,124,124,0,,124,Two Pair,0
+teacher01bca_s1,100049,4,1,Small Blind,2,3,8,218,218,50,5,360,360,360,1,,360,Full House,1
+teacher01bca_s1,100049,12,1,Big Blind,4,1,8,218,218,450,4,96,96,96,0,,96,Two Pair,0
+teacher01bca_s1,100049,14,1,Big Blind,3,0,8,218,218,354,5,304,304,304,0,,304,Flush,0
+teacher01bca_s1,100049,15,1,Big Blind,2,0,8,218,218,50,4,104,104,104,1,,104,Two Pair,1
+teacher01bca_s1,100049,23,1,The Pillar,4,1,8,218,218,600,5,20,196,196,0,,20,Pair,0
+teacher01bca_s1,100049,25,1,The Pillar,3,0,8,218,218,580,4,20,252,252,0,,20,Pair,0
+teacher01bca_s1,100049,26,1,The Pillar,2,0,8,218,218,560,4,40,272,272,0,,40,Pair,0
+teacher01bca_s1,100049,27,1,The Pillar,1,0,8,218,218,520,2,48,48,48,0,,48,Pair,0

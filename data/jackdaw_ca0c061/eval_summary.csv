@@ -152,3 +152,7 @@ teacher01bc_s2+shopC,greedy,300,9.55,0.6,3.73,0.2,24,9,0.0067,75,"scripted shop 
 teacher01bc_s3+shopC,greedy,300,10.32,0.56,3.96,0.19,24,9,0.01,81,"scripted shop arm C (entry 33) with runs/teacher01bc_s3/final.zip hand play, honest menu; thresholds {'buy_bar': 0.01, 'swap_margin': 0.3, 'econ_discount': 0.5}"
 teacher01bca_s1,greedy,300,2.37,0.12,1.43,0.06,5,2,0.0,29,"teacher01 amendment 1 clone (lr 3e-3, 70 epochs, keep best), own shop, greedy, runs/teacher01bca_s1/final.zip; score check 2765/2765 (random 0, view 0, unexplained 0)"
 teacher01bca_s1+shopC,greedy,300,9.74,0.57,3.8,0.18,24,9,0.0067,74,"scripted shop arm C (entry 33) with runs/teacher01bca_s1/final.zip hand play, honest menu; thresholds {'buy_bar': 0.01, 'swap_margin': 0.3, 'econ_discount': 0.5}"
+teacher01bc_s1,sampled,300,0.47,0.07,1.0,0.01,4,2,0.0,11,"teacher01 clones, own shop, sampled, runs/teacher01bc_s1/final.zip; score check 454/454 (random 0, view 0, unexplained 0)"
+teacher01bc_s2,sampled,300,0.53,0.08,1.01,0.01,4,2,0.0,12,"teacher01 clones, own shop, sampled, runs/teacher01bc_s2/final.zip; score check 459/459 (random 0, view 0, unexplained 0)"
+teacher01bc_s3,sampled,300,0.52,0.08,1.01,0.01,5,2,0.0,11,"teacher01 clones, own shop, sampled, runs/teacher01bc_s3/final.zip; score check 487/487 (random 0, view 0, unexplained 0)"
+teacher01bca_s1,sampled,300,1.86,0.1,1.17,0.04,4,2,0.0,24,"teacher01 clones, own shop, sampled, runs/teacher01bca_s1/final.zip; score check 1778/1778 (random 0, view 0, unexplained 0)"
