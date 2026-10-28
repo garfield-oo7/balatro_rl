@@ -1,0 +1,47 @@
+{
+ "run": "runs/slot01_s3",
+ "data": [
+  "runs/teacher01_data"
+ ],
+ "heldout_games": 44,
+ "policy": "SlotHeadPolicy",
+ "exact": {
+  "accuracy": 0.48338028169014086,
+  "n": 1775
+ },
+ "non_tie": {
+  "accuracy": 0.36925795053003535,
+  "n": 566
+ },
+ "zero_menu_play": {
+  "accuracy": 0.01312910284463895,
+  "n": 457
+ },
+ "scored_menu_play": {
+  "accuracy": 0.7857935627081021,
+  "n": 901
+ },
+ "zero_menu_discard": {
+  "accuracy": 0.2204724409448819,
+  "n": 127
+ },
+ "scored_menu_discard": {
+  "accuracy": 0.4,
+  "n": 290
+ },
+ "kind_right": {
+  "accuracy": 0.8214084507042253,
+  "n": 1775
+ },
+ "student_discard_share": 0.2704225352112676,
+ "teacher_discard_share": 0.23492957746478874,
+ "value_weighted_kind_error": {
+  "mean_gap_lost": 0.02617187425494194,
+  "share_of_gap": 0.3282525837421417,
+  "n": 1080
+ },
+ "head_off": {
+  "n": 220,
+  "share": 0.12394366197183099
+ }
+}

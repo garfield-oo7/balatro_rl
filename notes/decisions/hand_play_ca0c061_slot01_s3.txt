@@ -1,0 +1,63 @@
+seed 100000: blinds 3, plays so far 13
+seed 100001: blinds 5, plays so far 32
+seed 100002: blinds 2, plays so far 43
+seed 100003: blinds 4, plays so far 59
+seed 100004: blinds 2, plays so far 69
+seed 100005: blinds 3, plays so far 82
+seed 100006: blinds 2, plays so far 89
+seed 100007: blinds 2, plays so far 97
+seed 100008: blinds 3, plays so far 109
+seed 100009: blinds 2, plays so far 117
+seed 100010: blinds 3, plays so far 126
+seed 100011: blinds 5, plays so far 143
+seed 100012: blinds 3, plays so far 154
+seed 100013: blinds 3, plays so far 166
+seed 100014: blinds 4, plays so far 179
+seed 100015: blinds 3, plays so far 191
+seed 100016: blinds 4, plays so far 206
+seed 100017: blinds 0, plays so far 210
+seed 100018: blinds 3, plays so far 220
+seed 100019: blinds 4, plays so far 234
+seed 100020: blinds 4, plays so far 251
+seed 100021: blinds 2, plays so far 260
+seed 100022: blinds 3, plays so far 271
+seed 100023: blinds 4, plays so far 285
+seed 100024: blinds 2, plays so far 294
+seed 100025: blinds 3, plays so far 310
+seed 100026: blinds 1, plays so far 316
+seed 100027: blinds 2, plays so far 327
+seed 100028: blinds 2, plays so far 336
+seed 100029: blinds 3, plays so far 347
+seed 100030: blinds 4, plays so far 360
+seed 100031: blinds 2, plays so far 371
+seed 100032: blinds 2, plays so far 382
+seed 100033: blinds 4, plays so far 394
+seed 100034: blinds 2, plays so far 404
+seed 100035: blinds 2, plays so far 414
+seed 100036: blinds 5, plays so far 430
+seed 100037: blinds 2, plays so far 439
+seed 100038: blinds 2, plays so far 446
+seed 100039: blinds 1, plays so far 453
+seed 100040: blinds 4, plays so far 470
+seed 100041: blinds 4, plays so far 488
+seed 100042: blinds 3, plays so far 498
+seed 100043: blinds 3, plays so far 511
+seed 100044: blinds 4, plays so far 528
+seed 100045: blinds 2, plays so far 538
+seed 100046: blinds 4, plays so far 554
+seed 100047: blinds 3, plays so far 567
+seed 100048: blinds 3, plays so far 580
+seed 100049: blinds 2, plays so far 589
+
+slot01_s3: 589 PlayHand decisions over 50 seeds
+  played the max-scoring combo on offer:        558/589 = 95%
+  played the max-scoring combo of all 218:      558/589 = 95%
+  played score as a fraction of best on offer:  0.98 (mean)
+  a blind-clearing combo was on offer:          145/589; agent cleared in 144 of those = 99%
+  table dropout hid a better combo than offered:0/589 = 0% of decisions
+  cards played per hand (1..5):                 [33, 98, 38, 172, 248]
+  discards: 464 in 194 blinds = 2.39 per blind; cards per discard (1..5): [0, 0, 6, 127, 331]
+  discarded while a clearing hand was already held: 0/464 = 0%
+  played (instead of discarding) with no clearing hand, discards left, hands to spare: 254/589 plays
+  scorer sanity (predicted == actual score):    589/589; mismatches random 0, view (hands_left/The Hook) 0, unexplained 0
+wrote data/jackdaw_ca0c061/hand_play_slot01/slot01_s3.csv

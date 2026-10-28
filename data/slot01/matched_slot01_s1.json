@@ -1,0 +1,45 @@
+{
+ "matched": [
+  "runs/slot01_matched_s1"
+ ],
+ "games": 50,
+ "exact": {
+  "accuracy": 0.5467128027681661,
+  "n": 1734
+ },
+ "non_tie": {
+  "accuracy": 0.39630390143737165,
+  "n": 487
+ },
+ "zero_menu_play": {
+  "accuracy": 0.02278481012658228,
+  "n": 395
+ },
+ "scored_menu_play": {
+  "accuracy": 0.8268041237113402,
+  "n": 970
+ },
+ "zero_menu_discard": {
+  "accuracy": 0.32653061224489793,
+  "n": 98
+ },
+ "scored_menu_discard": {
+  "accuracy": 0.3874538745387454,
+  "n": 271
+ },
+ "kind_right": {
+  "accuracy": 0.8460207612456747,
+  "n": 1734
+ },
+ "student_discard_share": 0.24798154555940022,
+ "teacher_discard_share": 0.21280276816608998,
+ "value_weighted_kind_error": {
+  "mean_gap_lost": 0.01956326887011528,
+  "share_of_gap": 0.29116034507751465,
+  "n": 976
+ },
+ "head_off": {
+  "n": 156,
+  "share": 0.08996539792387544
+ }
+}
