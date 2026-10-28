@@ -1,0 +1,2 @@
+{"commit": "7d60f19", "args": ["--epochs", "2", "--holdout", "0.34", "--policy", "slot", "--keep-best", "--seed", "1"],
+ "policy_sha256": "a7294627e505becb07602206092f4ebdbbd55439201bbb957b9c1223f4120c32"}

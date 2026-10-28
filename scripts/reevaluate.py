@@ -73,6 +73,9 @@ ROWS: list[tuple[str, str | None, str, dict]] = [
     *[(f"slot01_s{k}", f"runs/slot01_s{k}/final.zip", mode, {"honest_menu": True, "discard_menu": True, "actions": 640})
       for mode in ("greedy", "sampled") for k in (1, 2, 3)],
     *[("slot01both_s1", "runs/slot01both_s1/final.zip", mode, {"honest_menu": True, "discard_menu": True, "actions": 640}) for mode in ("greedy", "sampled")],
+    # gapw01 (gapw01 pre-registration): slot01's recipe plus the gap-weighted kind term (train_bc.py --gap-weight)
+    *[(f"gapw01_s{k}", f"runs/gapw01_s{k}/final.zip", mode, {"honest_menu": True, "discard_menu": True, "actions": 640})
+      for mode in ("greedy", "sampled") for k in (1, 2, 3)],
 ]
 
 

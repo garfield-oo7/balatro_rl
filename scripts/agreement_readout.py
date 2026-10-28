@@ -2,7 +2,8 @@
 exact; on searched non-tie decisions (v_play and v_discard recorded and different); on the teacher's plays and discards
 that fall on slots with no menu feature (plays: menu and menu_high zero; discards: menu_discard and
 menu_discard_ratio zero), beside those on scored slots; and the play-or-discard error weighted by the recorded value
-gap |v_discard - v_play| (mean gap lost per searched decision, and the share of the total gap lost). Also the share of
+gap |v_discard - v_play| (mean gap lost per searched decision, and the share of the total gap lost), also by gap bin and
+teacher kind (gapw01 readout 1). Also the share of
 hand decisions with the slot head off (hand-size setting above 8). The held-out games are those in the clone's
 bc_log.json, so the figure is the kept epoch's (optimistic under --keep-best, as in teacher01 amendment 1).
 
@@ -35,8 +36,8 @@ def agreement_metrics(data: dict, pred: np.ndarray) -> dict:
     import torch as th
 
     from slot_head import N_SLOTS, slot_layout
-    kind, _, _ = slot_layout({k: th.as_tensor(data["obs_" + k]) for k in ("global", "entity_counts")})
-    kind = kind.numpy()
+    kind, _, on = slot_layout({k: th.as_tensor(data["obs_" + k]) for k in ("global", "entity_counts")})
+    kind, on = kind.numpy(), on.numpy()
 
     def kind_of(a: np.ndarray) -> np.ndarray:
         return np.where(a < N_SLOTS, kind[np.arange(len(a)), np.minimum(a, N_SLOTS - 1)], 0)
@@ -50,7 +51,18 @@ def agreement_metrics(data: dict, pred: np.ndarray) -> dict:
     searched = ~np.isnan(data["v_play"]) & ~np.isnan(data["v_discard"])
     gap = np.abs(np.nan_to_num(data["v_discard"] - data["v_play"]))
     wrong_kind = (t_kind != s_kind) & searched
+    total_gap = gap[searched].sum()
     over_8 = np.round(data["obs_global"][:, 15] * 15) > 8
+    nt = searched & (data["v_play"] != data["v_discard"])
+
+    def kind_err(sel: np.ndarray) -> dict:
+        return {"n": int(sel.sum()), "kind_error": float(wrong_kind[sel].mean()) if sel.any() else None}
+
+    by_gap = []                                                                # gapw01 readout 1
+    for name, lo, hi in (("0-0.1", 0, 0.1), ("0.1-0.2", 0.1, 0.2), ("0.2-0.4", 0.2, 0.4), ("0.4+", 0.4, np.inf)):
+        m = nt & (gap >= lo) & (gap < hi)
+        by_gap.append({"bin": name, **kind_err(m), "teacher_discards": kind_err(m & (t_kind == 2)), "teacher_plays": kind_err(m & (t_kind == 1)),
+                       "share_of_gap_lost": float((gap * wrong_kind)[m].sum() / gap[searched].sum()) if gap[searched].sum() > 0 else None})
     return {"exact": _acc(hit, np.ones_like(hit)),
             "non_tie": _acc(hit, searched & (data["v_play"] != data["v_discard"])),
             "zero_menu_play": _acc(hit, (t_kind == 1) & ~play_scored), "scored_menu_play": _acc(hit, (t_kind == 1) & play_scored),
@@ -59,8 +71,11 @@ def agreement_metrics(data: dict, pred: np.ndarray) -> dict:
             "student_discard_share": float((s_kind == 2).mean()) if len(lab) else None,
             "teacher_discard_share": float((t_kind == 2).mean()) if len(lab) else None,
             "value_weighted_kind_error": {"mean_gap_lost": float((gap * wrong_kind)[searched].mean()) if searched.any() else None,
-                                          "share_of_gap": float((gap * wrong_kind).sum() / gap[searched].sum()) if gap[searched].sum() > 0 else None,
+                                          "share_of_gap": float((gap * wrong_kind).sum() / total_gap) if total_gap > 0 else None,
+                                          "share_of_gap_head_on": float((gap * wrong_kind)[on].sum() / total_gap) if total_gap > 0 else None,
+                                          "share_of_gap_head_off": float((gap * wrong_kind)[~on].sum() / total_gap) if total_gap > 0 else None,
                                           "n": int(searched.sum())},
+            "kind_error_by_gap": by_gap,
             "head_off": {"n": int(over_8.sum()), "share": float(over_8.mean()) if len(lab) else None}}
 
 
@@ -88,6 +103,8 @@ def main() -> None:
     p = argparse.ArgumentParser()
     p.add_argument("--run", help="a train_bc.py output folder (final.zip and bc_log.json)")
     p.add_argument("--data", nargs="+", help="the folders the clone was trained on (its held-out seeds are drawn from them)")
+    p.add_argument("--eval-data", nargs="+", help="score the run on every game of these folders instead of its held-out games "
+                   "(gapw01: batch 2, runs/teacher01_data2); refused if they hold any game the run trained on")
     p.add_argument("--matched", nargs="+", help="readout 3: EVAL recordings of a student's own panel states, instead of --run/--data")
     p.add_argument("--out")
     args = p.parse_args()
@@ -104,13 +121,22 @@ def main() -> None:
     import train_bc
     th.set_num_threads(1)
     run = Path(args.run)
-    held = set(json.loads((run / "bc_log.json").read_text())["heldout_seeds"])
-    test = train_bc.stack([g for s, g in train_bc.load_games(args.data) if s in held])
+    log = json.loads((run / "bc_log.json").read_text())
+    held = set(log["heldout_seeds"])
+    if args.eval_data:
+        trained = {s for s, _ in train_bc.load_games(log["args"]["data"])} - held
+        games = train_bc.load_games(args.eval_data)
+        overlap = sorted(trained & {s for s, _ in games})
+        if overlap:
+            raise SystemExit(f"--eval-data holds {len(overlap)} games the run trained on (e.g. seed {overlap[0]})")
+        test, n_games = train_bc.stack([g for _, g in games]), len(games)
+    else:
+        test, n_games = train_bc.stack([g for s, g in train_bc.load_games(args.data) if s in held]), len(held)
     hand = test["phase"] == "selecting_hand"
     test = {k: v[hand] for k, v in test.items()}
     model = MaskablePPO.load(str(run / "final.zip"), device="cpu")
     pred = predict(model.policy, test, sorted(model.observation_space.spaces))
-    res = {"run": str(run), "data": args.data, "heldout_games": len(held), "policy": type(model.policy).__name__, **agreement_metrics(test, pred)}
+    res = {"run": str(run), "data": args.eval_data or args.data, **({"eval_games": n_games} if args.eval_data else {"heldout_games": n_games}), "policy": type(model.policy).__name__, **agreement_metrics(test, pred)}
     print(json.dumps(res, indent=1))
     if args.out:
         Path(args.out).parent.mkdir(parents=True, exist_ok=True)

@@ -17,6 +17,11 @@ Usage:
 so a seed's trunk starts from the same weights as with --policy menu. Every run also logs, per epoch, held-out
 agreement on searched non-tie hand decisions (the teacher's two values differ; logged, never used to select), and the
 share of hand decisions with a hand-size setting above 8 (where the slot head is off).
+
+--gap-weight LAMBDA (gapw01) adds LAMBDA * mean over the batch of gap * -log P(teacher's kind) on the eligible decisions
+(kind_weights: searched, non-tie, hand play with the slot head on), where P(kind) is the masked distribution's total over
+the play block or the discard block (kind_nll). 0, the default, trains exactly as slot01's frozen code did
+(tests/test_gap_weight.py). Every run also logs, per epoch, the held-out share of the value gap lost on the kind.
 """
 from __future__ import annotations
 
@@ -61,6 +66,37 @@ def per_phase(policy, data: dict, keys: list[str], evaluate=None) -> dict:
 def non_tie(data: dict) -> np.ndarray:
     """Hand decisions the teacher searched (v_play and v_discard recorded) where its two options differ in value."""
     return (data["phase"] == "selecting_hand") & ~np.isnan(data["v_play"]) & ~np.isnan(data["v_discard"]) & (data["v_play"] != data["v_discard"])
+
+
+def kind_weights(data: dict) -> np.ndarray:
+    """gapw01: per decision, the teacher's value gap |v_discard - v_play| where the kind term applies (searched, non-tie,
+    hand play with the slot head on: slot_head.slot_layout's `on`, where the play and discard blocks are known); else 0."""
+    import torch as th
+    from slot_head import slot_layout
+    _, _, on = slot_layout({k: th.as_tensor(data["obs_" + k]) for k in ("global", "entity_counts")})
+    gap = np.abs(np.nan_to_num(data["v_discard"] - data["v_play"])).astype(np.float32)
+    return np.where(non_tie(data) & on.numpy(), gap, np.float32(0))
+
+
+def kind_nll(logits, kind, label):
+    """-log P(label's kind) per decision: logits (B, A) masked as SB3 masks them, kind (B, N_SLOTS) from slot_layout
+    (1 play, 2 discard, 0 neither), label (B,). The label's kind must be play or discard."""
+    import torch as th
+    import torch.nn.functional as F
+    kind = F.pad(kind, (0, logits.shape[1] - kind.shape[1]))
+    want = kind.gather(1, label.unsqueeze(1))
+    in_block = th.where(kind == want, logits, th.full_like(logits, -th.inf))
+    return th.logsumexp(logits, 1) - th.logsumexp(in_block, 1)
+
+
+def heldout_gap_lost(policy, data: dict, keys: list[str]) -> float | None:
+    """Share of the held-out value gap lost on the play-or-discard choice (agreement_readout's value-weighted kind error,
+    argmax), over hand decisions."""
+    from agreement_readout import agreement_metrics, predict
+    hand = {k: v[data["phase"] == "selecting_hand"] for k, v in data.items()}
+    if not len(hand["label"]):
+        return None
+    return agreement_metrics(hand, predict(policy, hand, keys))["value_weighted_kind_error"]["share_of_gap"]
 
 
 def hand_size_over_8(data: dict) -> dict:
@@ -119,9 +155,13 @@ def main() -> None:
     p.add_argument("--seed", type=int, default=1)
     p.add_argument("--torch-threads", type=int, default=1)
     p.add_argument("--policy", choices=("menu", "slot"), default="menu", help="menu: ScoredMenuPolicy (run10); slot: SlotHeadPolicy (slot01)")
+    p.add_argument("--gap-weight", type=float, default=0.0,
+                   help="gapw01: weight of the gap-weighted kind term (0: slot01's loss exactly); needs --policy slot")
     p.add_argument("--keep-best", action="store_true",
                    help="save the epoch with the best held-out selecting_hand agreement (teacher01 amendment 1); that figure is then optimistic")
     args = p.parse_args()
+    if args.gap_weight and args.policy != "slot":
+        p.error("--gap-weight needs --policy slot (the slot layout gives the play and discard blocks)")
     import torch
     torch.set_num_threads(args.torch_threads)
     torch.manual_seed(args.seed)
@@ -138,13 +178,14 @@ def main() -> None:
     missing = [k for k in keys if "obs_" + k not in train]
     if missing:
         raise SystemExit(f"recorded data lacks observation keys {missing}: record with the run10 encoding")
+    w_train = kind_weights(train)
     opt = torch.optim.Adam(policy.parameters(), lr=args.lr)
     log = []
     best, best_state = None, None
     t0 = time.perf_counter()
     for epoch in range(1, args.epochs + 1):
         policy.train()
-        tot, nb = 0.0, 0
+        tot, nb, kterm = 0.0, 0, 0.0
         for b in batches(len(train["label"]), args.batch, rng):
             obs = {k: torch.as_tensor(train["obs_" + k][b]) for k in keys}
             dist = policy.get_distribution(obs, action_masks=train["mask"][b])
@@ -152,6 +193,15 @@ def main() -> None:
             v = policy.predict_values(obs).flatten()
             v_loss = torch.nn.functional.mse_loss(v, torch.as_tensor(train["return_"][b]))
             loss = pi_loss + args.vf_coef * v_loss
+            if args.gap_weight:
+                from slot_head import slot_layout
+                e = np.flatnonzero(w_train[b] > 0)
+                if len(e):
+                    kind, _, _ = slot_layout({k: obs[k][e] for k in ("global", "entity_counts")})
+                    nll = kind_nll(dist.distribution.logits[e], kind, torch.as_tensor(train["label"][b][e]))
+                    term = (torch.as_tensor(w_train[b][e]) * nll).sum() / len(b)
+                    loss = loss + args.gap_weight * term
+                    kterm += float(term)
             opt.zero_grad()
             loss.backward()
             torch.nn.utils.clip_grad_norm_(policy.parameters(), 0.5)
@@ -159,12 +209,15 @@ def main() -> None:
             tot, nb = tot + float(loss), nb + 1
         policy.eval()
         row = {"epoch": epoch, "loss": tot / max(nb, 1), "train": evaluate(policy, train, keys)}
+        if args.gap_weight:
+            row["kind_term"] = kterm / max(nb, 1)
         if test is not None:
             row["heldout"] = evaluate(policy, test, keys)
             if "selecting_hand" in test["phase"]:
                 row["heldout_hand"] = per_phase(policy, {k: v[test["phase"] == "selecting_hand"] for k, v in test.items()}, keys)["selecting_hand"]
                 nt = non_tie(test)
                 row["heldout_hand_nontie"] = evaluate(policy, {k: v[nt] for k, v in test.items()}, keys) if nt.any() else {"accuracy": None, "n": 0}
+                row["heldout_gap_lost"] = heldout_gap_lost(policy, test, keys)
                 if args.keep_best and (best is None or row["heldout_hand"]["accuracy"] > best[1]):
                     import copy
                     best, best_state = (epoch, row["heldout_hand"]["accuracy"]), copy.deepcopy(policy.state_dict())
@@ -186,6 +239,8 @@ def main() -> None:
                                                   "train_decisions": int(len(train["label"])),
                                                   "hand_size_over_8": {"train": hand_size_over_8(train),
                                                                        **({"heldout": hand_size_over_8(test)} if test is not None else {})},
+                                                  "kind_eligible": {"train": int((w_train > 0).sum()),
+                                                                    **({"heldout": int((kind_weights(test) > 0).sum())} if test is not None else {})},
                                                   "seconds": round(time.perf_counter() - t0, 1),
                                                   "menu_w": w.detach().tolist() if w is not None else None, "heldout_per_phase": phases,
                                                   "best_epoch": best[0] if best else None, "epochs": log}, indent=2))

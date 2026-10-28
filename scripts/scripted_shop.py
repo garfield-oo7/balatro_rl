@@ -804,7 +804,8 @@ TRAINING_SEEDS = {"run09": (1, 2, 3, 4, 5), "run09m": (1, 2, 3, 4, 5),
 RECIPE_FLAGS = {"run10": dict(discard_menu=True, actions=640), "run10diag1M": dict(discard_menu=True, actions=640),
                 "teacher01": dict(discard_menu=True, actions=640), "teacher01bc": dict(discard_menu=True, actions=640),
                 "teacher01bca": dict(discard_menu=True, actions=640),  # cloned students: run10 encoding
-                "slot01": dict(discard_menu=True, actions=640), "slot01both": dict(discard_menu=True, actions=640)}  # slot01: per-slot head   # evaluate.make_env flags a recipe's models need beyond honest_menu=True
+                "slot01": dict(discard_menu=True, actions=640), "slot01both": dict(discard_menu=True, actions=640),
+                "gapw01": dict(discard_menu=True, actions=640)}  # slot01: per-slot head; gapw01: plus the gap-weighted kind term   # evaluate.make_env flags a recipe's models need beyond honest_menu=True
 
 
 def recipe_flags(agent: str) -> dict:
