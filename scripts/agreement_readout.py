@@ -105,6 +105,8 @@ def main() -> None:
     p.add_argument("--data", nargs="+", help="the folders the clone was trained on (its held-out seeds are drawn from them)")
     p.add_argument("--eval-data", nargs="+", help="score the run on every game of these folders instead of its held-out games "
                    "(gapw01: batch 2, runs/teacher01_data2); refused if they hold any game the run trained on")
+    p.add_argument("--model", help="score this zip instead of <run>/final.zip (ft01: a PPO checkpoint of the clone named by --run, "
+                   "whose bc_log.json still gives the games it trained on)")
     p.add_argument("--matched", nargs="+", help="readout 3: EVAL recordings of a student's own panel states, instead of --run/--data")
     p.add_argument("--out")
     args = p.parse_args()
@@ -134,9 +136,10 @@ def main() -> None:
         test, n_games = train_bc.stack([g for s, g in train_bc.load_games(args.data) if s in held]), len(held)
     hand = test["phase"] == "selecting_hand"
     test = {k: v[hand] for k, v in test.items()}
-    model = MaskablePPO.load(str(run / "final.zip"), device="cpu")
+    model_path = args.model or str(run / "final.zip")
+    model = MaskablePPO.load(model_path, device="cpu")
     pred = predict(model.policy, test, sorted(model.observation_space.spaces))
-    res = {"run": str(run), "data": args.eval_data or args.data, **({"eval_games": n_games} if args.eval_data else {"heldout_games": n_games}), "policy": type(model.policy).__name__, **agreement_metrics(test, pred)}
+    res = {"run": str(run), "model": model_path, "data": args.eval_data or args.data, **({"eval_games": n_games} if args.eval_data else {"heldout_games": n_games}), "policy": type(model.policy).__name__, **agreement_metrics(test, pred)}
     print(json.dumps(res, indent=1))
     if args.out:
         Path(args.out).parent.mkdir(parents=True, exist_ok=True)

@@ -192,3 +192,45 @@ for --record); reevaluate.py 31-78 (ROWS), 89-96 (merge by agent, mode); agreeme
 (bc_log refusal check; model path fixed to run/final.zip); base_class.py 718-740 (load: _last_obs None,
 n_envs from env, _setup_model); on_policy_algorithm.py 115-117 (set_random_seed(self.seed)). Memory:
 free -m total 14,819 MB, available 10,937 MB at review time; trainer max RSS 903-906 MB in the lane logs.
+
+## Revision check (29 Oct 2026, same advisor; `notes/decisions/ft01_preregistration.md` at commit fcf9bdd)
+
+All eight required changes read correctly: the budget reason is rewritten on the checked run08 / run10
+numbers; the extension rule is fixed with its three conditions and the caveat; the rows are named per
+checkpoint; the rerun name `ft01lr_sK` has its own registration and `--out`; the stopped-seed rule is in the
+verdict section; the gate panel has a unit, commands and the memory check with both fallbacks; gate (b) is
+stop-all plus advisor round with the three pieces of evidence and a 500k prediction; the lane script and
+reboot resume are specified. The optional suggestions (plain rows, truncations, prefix check, steps/s line,
+sequential caveat) were taken too.
+
+**The thread's own change (primary row `ft01_sK@1M` = `ckpt/ppo_1000000_steps.zip`) is sound, and better than
+`final.zip`: the evaluated model is a file nothing overwrites, and it is exactly 1M steps. One consequence is
+not yet carried through, and it would break the extension's row:**
+
+1. **The extension must resume from `ckpt/ppo_1000000_steps.zip`, not `final.zip`.** SB3's
+   `CheckpointCallback` saves when `n_calls % 6250 == 0` and names the file by `num_timesteps`
+   (`callbacks.py` lines 299-302 in the installed copy); `n_calls` restarts at 0 on every resume. Resuming
+   from `final.zip` (1,003,520) puts the grid at 1,053,520, 1,103,520, ... 1,953,520, and the run ends at
+   2,002,944 (244 rollouts of 4,096 from 996,480 remaining), so `ckpt/ppo_2000000_steps.zip` is never written
+   and the pre-registered `ft01_sK@2M` row has no model. Resuming from the 1M checkpoint keeps the grid on 50k
+   multiples (run10_s6, resumed from its 3.50M checkpoint, has `ppo_5000000_steps.zip`; the checkpoints carry
+   the Adam state like `final.zip`, both are `model.save`), discards only the 3,520 steps past 1M, and makes
+   the continued model the evaluated one. Wording fixes, each concrete:
+   - Extension rule: replace "resuming from `final.zip`, same run folder" with "resuming from
+     `runs/ft01_sK/ckpt/ppo_1000000_steps.zip`, same run folder (the 3,520 steps in `final.zip` past 1M are
+     dropped so the checkpoint grid stays on 50k multiples and `ppo_2000000_steps.zip` exists)".
+   - Schedule and launch, lane script: replace "resume from the newest of `final.zip` and
+     `ckpt/ppo_<step>_steps.zip`" with "resume from the newest `ckpt/ppo_<step>_steps.zip` whose step is a
+     multiple of 50,000, never from `final.zip`", and "skip a seed whose `final.zip` already holds the target
+     steps" with "skip a seed whose `ckpt/ppo_<TOTAL>_steps.zip` exists".
+   - Tooling item 3: add the test "a resume from `ppo_1000000_steps.zip` with TOTAL 2,000,000 names its last
+     checkpoint `ppo_2000000_steps.zip`" (a dry run that prints the command and the expected grid is enough).
+   - "Which model is which row": add one sentence that `final.zip` is also never used as a resume source.
+
+2. **Exit section, first bullet:** "then L2 from ft01's weights" should name the file, `ft01_sK@1M` (or `@2M`
+   after an extension), for the same reason.
+
+Everything else is consistent across the file: readouts 1, 2 and 6 and the tooling registrations name the
+`@500k`, `@1M` and `@2M` rows and no plain `ft01_sK` row; the reboot resume from a 50k checkpoint stays on
+the grid; the lr-rerun names cannot collide. Verdict: **freeze after the two wording fixes above** (both
+are text; no code or recipe change).

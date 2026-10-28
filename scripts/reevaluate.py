@@ -76,6 +76,10 @@ ROWS: list[tuple[str, str | None, str, dict]] = [
     # gapw01 (gapw01 pre-registration): slot01's recipe plus the gap-weighted kind term (train_bc.py --gap-weight)
     *[(f"gapw01_s{k}", f"runs/gapw01_s{k}/final.zip", mode, {"honest_menu": True, "discard_menu": True, "actions": 640})
       for mode in ("greedy", "sampled") for k in (1, 2, 3)],
+    # ft01 (ft01 pre-registration): PPO fine-tune of gapw01_sK with shop C in the loop; rows are the 50k checkpoints
+    # (final.zip sits at 1,003,520 steps and an extension to 2M would overwrite it)
+    *[(f"ft01_s{k}@{tag}", f"runs/ft01_s{k}/ckpt/ppo_{step}_steps.zip", "greedy", {"honest_menu": True, "discard_menu": True, "actions": 640})
+      for tag, step in (("500k", 500_000), ("1M", 1_000_000), ("2M", 2_000_000)) for k in (1, 2, 3)],
 ]
 
 

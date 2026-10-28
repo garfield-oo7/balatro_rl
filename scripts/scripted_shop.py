@@ -797,7 +797,7 @@ def summarize(res: dict) -> dict:
     }
 
 
-CHECKPOINTS = {"2M": 2_000_000, "3.35M": 3_350_000}       # tag -> step of runs/<run>_sK/ckpt/ppo_<step>_steps.zip
+CHECKPOINTS = {"500k": 500_000, "1M": 1_000_000, "2M": 2_000_000, "3.35M": 3_350_000}  # tag -> step of runs/<run>_sK/ckpt/ppo_<step>_steps.zip (500k, 1M: ft01)
 TRAINING_SEEDS = {"run09": (1, 2, 3, 4, 5), "run09m": (1, 2, 3, 4, 5),
                   "run10": (1, 3, 4, 5, 6),          # amendment 4: seed 2 stopped at 1M (reported), seed 6 added
                   "run10diag1M": (1, 2)}             # diagnostic only: run10 seeds 1 and 2 at their 1M checkpoints
@@ -805,7 +805,8 @@ RECIPE_FLAGS = {"run10": dict(discard_menu=True, actions=640), "run10diag1M": di
                 "teacher01": dict(discard_menu=True, actions=640), "teacher01bc": dict(discard_menu=True, actions=640),
                 "teacher01bca": dict(discard_menu=True, actions=640),  # cloned students: run10 encoding
                 "slot01": dict(discard_menu=True, actions=640), "slot01both": dict(discard_menu=True, actions=640),
-                "gapw01": dict(discard_menu=True, actions=640)}  # slot01: per-slot head; gapw01: plus the gap-weighted kind term   # evaluate.make_env flags a recipe's models need beyond honest_menu=True
+                "gapw01": dict(discard_menu=True, actions=640),
+                "ft01": dict(discard_menu=True, actions=640)}  # ft01: PPO fine-tune of gapw01 with shop C in the loop; slot01: per-slot head; gapw01: plus the gap-weighted kind term   # evaluate.make_env flags a recipe's models need beyond honest_menu=True
 
 
 def recipe_flags(agent: str) -> dict:

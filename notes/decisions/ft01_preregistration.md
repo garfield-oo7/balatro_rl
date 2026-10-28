@@ -3,7 +3,8 @@
 Draft of 29 Oct 2026 by the ft01 thread, from the advisor note that proposed the experiment
 (`notes/decisions/advisor/gapw01_closeout.md` section 3) and the facts measured in `notes/decisions/ft01_facts.md`.
 Revised the same day after the fresh advisor's review (`notes/decisions/advisor/ft01_draft_review.md`: eight required
-changes, all applied; its numbers checked in the log). Under the owner's standing instruction (28 Oct, "ask the
+changes, all applied; its numbers checked in the log). Revision check by the same reviewer: freeze after two wording
+fixes (resume only from 50k checkpoints, never `final.zip`; name the weights L2 starts from), applied before the hash. Under the owner's standing instruction (28 Oct, "ask the
 advisor and finish autonomously") a fresh Fable advisor, not the one that proposed ft01, reviews this file in place of
 the owner; the freeze is a log row with the sha256 and commit of the final file (`notes/decisions/ft01_campaign.tsv`).
 Later changes are dated amendment rows written before they take effect.
@@ -47,7 +48,8 @@ from scratch. If ft01 beats run07 + C, the prior's share of the gain is not iden
 **Which model is which row.** SB3 trains whole 4,096-step rollouts, so the run ends at 1,003,520 steps (`final.zip`).
 The panel rows use the 50k checkpoints, which land exactly: `ft01_sK@500k` = `runs/ft01_sK/ckpt/ppo_500000_steps.zip`,
 `ft01_sK@1M` = `ckpt/ppo_1000000_steps.zip`, and, if the extension below runs, `ft01_sK@2M` = `ckpt/ppo_2000000_steps.zip`.
-`final.zip` is not evaluated (it would be overwritten by an extension).
+`final.zip` is neither evaluated (an extension would overwrite it) nor a resume source: `CheckpointCallback` counts
+calls from 0 on every resume, so a resume from `final.zip` (1,003,520) would shift the grid off 50k multiples.
 
 **Budget: 1M steps, a cost-bounded first look, with a pre-registered extension to 2M.** Measured: 29 steps/s alone,
 16 per run with three side by side (box total 48), against the proposal's 50-90 estimate. 2M for three seeds is 35 h
@@ -58,16 +60,18 @@ the exit rule sends both cases to the same next step (L2), not because the gain 
 
 **Extension rule (fixed now):** if at 1M the verdict is NO MEASURED DIFFERENCE, the copies-mean of ft01_sK@1M + C minus
 gapw01_sK + C is above zero, and the copies-mean of (ft01_sK@1M + C minus ft01_sK@500k + C, paired) is above zero, then
-every seed continues to 2M (`scripts/ft01_lanes.sh 2000000 K`, resuming from `final.zip`, same run folder) and the
+every seed continues to 2M (`scripts/ft01_lanes.sh 2000000 K`, resuming from `runs/ft01_sK/ckpt/ppo_1000000_steps.zip`,
+same run folder; the 3,520 steps in `final.zip` past 1M are dropped so the grid stays on 50k multiples and
+`ppo_2000000_steps.zip` exists) and the
 primary verdict is taken at 2M only, with the 1M reading reported as interim. Otherwise 1M is final. Caveat: an
 extension decided on the 1M reading slightly raises the chance of a false IMPROVES; the three-way rule at the final
 budget keeps it small, and the 1M reading is reported either way.
 
 **Schedule and launch.** All three seeds start together as three lanes: one systemd unit per seed
 (`ft01-s1`, `ft01-s2`, `ft01-s3`) running `scripts/ft01_lanes.sh 1000000 K`, log `logs/ft01_sK.log`. The lane script
-follows `scripts/run10_lanes.sh`: skip a seed whose `final.zip` already holds the target steps, `mkdir` lock
-`runs/ft01_sK.lock`, and resume from the newest of `final.zip` and `ckpt/ppo_<step>_steps.zip`, or from the clone when
-the run folder has neither. After a reboot (protocol step 5) the same command resumes each seed from its last 50k
+follows `scripts/run10_lanes.sh`: skip a seed whose `ckpt/ppo_<TOTAL>_steps.zip` exists, `mkdir` lock
+`runs/ft01_sK.lock`, and resume from the newest `ckpt/ppo_<step>_steps.zip` whose step is a multiple of 50,000 (never
+from `final.zip`), or from the clone when the run folder has none. After a reboot (protocol step 5) the same command resumes each seed from its last 50k
 checkpoint (`--resume runs/ft01_sK/ckpt/ppo_<step>_steps.zip --timesteps 1000000 --run-name ft01_sK`, log
 `logs/ft01_sK.resume.log`; the checkpoint grid stays on 50k multiples), after removing the stale lock. Seed-1 gates
 stop every seed. Reason for lanes: three lanes give the most steps per hour measured (48 vs 29 alone); seeds 2 and 3
@@ -154,7 +158,8 @@ Each is logged and brought to an advisor round, not acted on alone.
    `bc_log.json` lists the games trained on, so the refusal check stays). Test: `--model` equal to the clone's
    `final.zip` reproduces the default path's numbers exactly.
 3. `scripts/ft01_lanes.sh TOTAL K...` (target steps, seeds): the resume-source choice above, a dry-run mode that
-   prints the command, tested on a temporary runs folder.
+   prints the command and the expected last checkpoint, tested on a temporary runs folder (a resume from
+   `ppo_1000000_steps.zip` with TOTAL 2,000,000 ends at 2,003,520 with last checkpoint `ppo_2000000_steps.zip`).
 4. `--lr` on `--resume` and the `ft01lr` registration only if gate (a) fires.
 
 ## Expected cost on the Linux box (8 cores, 14.5 GB)
@@ -177,7 +182,7 @@ analysis: about 2 h. Total about 20-22 h from launch to verdict; an extension to
 
 ## Exit (a recommendation, decided by the post-verdict advisor round)
 - IMPROVES and at least one seed's CI above run07 + C: the first result past the bar at L1; write up, then L2 from
-  ft01's weights.
+  ft01's weights (`ft01_sK@1M`, or `ft01_sK@2M` after an extension).
 - IMPROVES but no seed past run07 + C: L1 hand play is at this network's ceiling; move to L2 (learn the shop).
 - NO MEASURED DIFFERENCE or WORSE (at the final budget): PPO at this budget does not add to the prior; diagnose
   forgetting versus under-training from readout 1 and move to L2 either way.
