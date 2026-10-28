@@ -170,3 +170,7 @@ teacher01bca_s2+shopC,greedy,300,10.06,0.6,3.87,0.2,24,9,0.0067,77,"scripted sho
 teacher01bca_s3+shopC,greedy,300,10.23,0.58,3.95,0.19,24,9,0.01,78,"scripted shop arm C (entry 34) with runs/teacher01bca_s3/final.zip hand play, honest menu; thresholds {'buy_bar': 0.01, 'swap_margin': 0.3, 'econ_discount': 0.5}"
 gapw01_s1,greedy,300,2.9,0.12,1.65,0.05,5,2,0.0,34,"gapw01 gap-weighted kind clone, own shop, greedy, runs/gapw01_s1/final.zip; score check 3433/3433 (random 0, view 0, unexplained 0)"
 gapw01_s1+shopC,greedy,300,10.97,0.54,4.18,0.18,24,9,0.0067,85,"scripted shop arm C (entry 35) with runs/gapw01_s1/final.zip hand play, honest menu; thresholds {'buy_bar': 0.01, 'swap_margin': 0.3, 'econ_discount': 0.5}"
+gapw01_s2,greedy,300,2.86,0.12,1.65,0.05,5,2,0.0,34,"gapw01 gap-weighted kind clone, own shop, greedy, runs/gapw01_s2/final.zip; score check 3436/3436 (random 0, view 0, unexplained 0)"
+gapw01_s2+shopC,greedy,300,10.75,0.56,4.11,0.18,24,9,0.0067,83,"scripted shop arm C (entry 35) with runs/gapw01_s2/final.zip hand play, honest menu; thresholds {'buy_bar': 0.01, 'swap_margin': 0.3, 'econ_discount': 0.5}"
+gapw01_s3,greedy,300,2.77,0.12,1.62,0.05,5,2,0.0,33,"gapw01 gap-weighted kind clone, own shop, greedy, runs/gapw01_s3/final.zip; score check 3286/3286 (random 0, view 0, unexplained 0)"
+gapw01_s3+shopC,greedy,300,10.49,0.57,4.03,0.19,24,9,0.01,81,"scripted shop arm C (entry 35) with runs/gapw01_s3/final.zip hand play, honest menu; thresholds {'buy_bar': 0.01, 'swap_margin': 0.3, 'econ_discount': 0.5}"
