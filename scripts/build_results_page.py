@@ -57,7 +57,9 @@ def paired_vs_run07() -> list[dict]:
     groups = (("run08", "run08: shop C in training", "other"), ("run09m", "run09 arm B: menu starts at 6", "other"),
               ("run09", "run09 arm A: 256x256 ReLU, lr 1e-4", "other"), ("run10", "run10: scored discards", "run10"),
               ("teacher01bc", "teacher01: cloned from the lookahead (20 epochs)", "clone"),
-              ("teacher01bca", "teacher01 amendment 1: lr 3e-3, best epoch", "clone"))
+              ("teacher01bca", "teacher01 amendment 1: lr 3e-3, best epoch", "clone"),
+              ("slot01", "slot01: per-slot scoring head, cloned", "clone"),
+              ("slot01both", "slot01 readout 6: both recorded batches", "clone"))
     out = []
     for run, recipe, role in groups:
         for agent in sorted(a for a in blinds if re.fullmatch(rf"{run}_s\d+\+shopC", a)):
@@ -97,7 +99,7 @@ def paired_read(rows: list[dict]) -> str:
         t += (f"The scripted lookahead player, against the same partners, is {min(r['mean'] for r in look):+.2f} to "
               f"{max(r['mean'] for r in look):+.2f}. ")
     if clones:
-        t += (f"The networks cloned from the lookahead (teacher01, entry 33) are {min(r['mean'] for r in clones):+.2f} to "
+        t += (f"The networks cloned from the lookahead (teacher01, entry 33; slot01, entry 34) are {min(r['mean'] for r in clones):+.2f} to "
               f"{max(r['mean'] for r in clones):+.2f}, every interval below zero. ")
     return t + ("No change to the PPO recipe so far has moved hand play with shop C out of run07's band, and copying the lookahead's "
                 "decisions into the same network landed below it.")
@@ -544,7 +546,7 @@ __PAIRED_ROWS__
       svg.appendChild(hit);
     });
     box.insertBefore(svg, box.firstChild);
-    document.getElementById(legendId).innerHTML = [['run10', 'run10 (last PPO recipe)'], ['other', 'earlier PPO recipes'], ['clone', 'teacher01 clones'], ['lookahead', 'scripted lookahead']].map(function (p) { return '<span><i style="background:' + C[p[0]] + '"></i>' + p[1] + '</span>'; }).join('');
+    document.getElementById(legendId).innerHTML = [['run10', 'run10 (last PPO recipe)'], ['other', 'earlier PPO recipes'], ['clone', 'clones (teacher01, slot01)'], ['lookahead', 'scripted lookahead']].map(function (p) { return '<span><i style="background:' + C[p[0]] + '"></i>' + p[1] + '</span>'; }).join('');
   }
 
   function draw() {
