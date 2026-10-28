@@ -669,6 +669,7 @@ def play_seed(env, model, ctrl: ShopController, seed: int, events: list | None =
     ctrl.start(seed)
     done, steps, masked_taken = False, 0, 0
     hand_decisions, hand_over_8 = 0, 0      # slot01: the model's hand decisions, and those where the slot head is off
+    cards_over_8, table_full = 0, 0          # slot01 residuals the head cannot see: 9+ cards under a setting of 8; a table at the cap (cut)
     while not done:
         raw, phase = env.raw_state, env._phase()  # noqa: SLF001
         ctrl.observe(raw, phase)
@@ -686,6 +687,8 @@ def play_seed(env, model, ctrl: ShopController, seed: int, events: list | None =
             if phase == "selecting_hand":
                 hand_decisions += 1
                 hand_over_8 += int(round(float(obs["global"][15]) * 15) > 8)
+                cards_over_8 += int(round(float(obs["global"][15]) * 15) <= 8 and len(raw.get("hand") or []) > 8)
+                table_full += int(len(table) >= len(mask))
         fa = table[int(a)] if int(a) < len(table) else None
         if fa is not None:
             if events is not None and phase in SHOP_PHASES:
@@ -697,7 +700,7 @@ def play_seed(env, model, ctrl: ShopController, seed: int, events: list | None =
     jokers = [item(j)[0] for j in env.raw_state.get("jokers") or []]
     return {"seed": seed, "blinds": int(info.get("run/blinds_beaten", 0)), "ante": int(info.get("run/ante", 1)),
             "won": int(bool(info.get("run/won", False))), "steps": steps, "dead_end": int("run/dead_end" in info),
-            "masked_taken": masked_taken, "hand_decisions": hand_decisions, "hand_size_over_8": hand_over_8, "jokers_at_end": " ".join(jokers), "n_jokers_at_end": len(jokers),
+            "masked_taken": masked_taken, "hand_decisions": hand_decisions, "hand_size_over_8": hand_over_8, "hand_cards_over_8": cards_over_8, "hand_table_full": table_full, "jokers_at_end": " ".join(jokers), "n_jokers_at_end": len(jokers),
             "shop_visits": len(ctrl.visits), "dollars_at_shops": " ".join(str(v.dollars_in) for v in ctrl.visits),
             "interest": " ".join(map(str, ctrl.interest)),
             # HandSummaryWrapper's honest score check over the game (evaluate.run_panel's counts, entry 22)

@@ -238,6 +238,7 @@ def test_panel_rows_count_hand_decisions_above_hand_size_8():
     row = ss.play_seed(make_env(honest_menu=True), MaskablePPO.load(str(ROOT / "runs/run07_s1/final.zip"), device="cpu"),
                        ss.ShopController("C"), 100000)
     assert row["hand_decisions"] > 0 and 0 <= row["hand_size_over_8"] <= row["hand_decisions"]
+    assert 0 <= row["hand_cards_over_8"] <= row["hand_decisions"] and 0 <= row["hand_table_full"] <= row["hand_decisions"]   # the two residuals
 
 
 def test_agreement_readout_splits_hand_decisions_four_ways():
