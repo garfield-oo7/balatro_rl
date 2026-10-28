@@ -1,0 +1,38 @@
+{
+ "data": [
+  "runs/teacher01_data",
+  "runs/teacher01_data2"
+ ],
+ "games": 870,
+ "replay_failed": [],
+ "counts": {
+  "hand": 34834,
+  "off_hand_10": 818,
+  "off_hand_11": 111,
+  "off_hand_12": 71,
+  "off_hand_13": 77,
+  "off_hand_14": 4,
+  "off_hand_15": 2,
+  "off_hand_6": 1,
+  "off_hand_7": 3,
+  "off_hand_8": 4,
+  "off_hand_9": 2392,
+  "off_over_8": 3483,
+  "on": 31351,
+  "on_hand_10": 2,
+  "on_hand_11": 3,
+  "on_hand_3": 4,
+  "on_hand_4": 11,
+  "on_hand_5": 47,
+  "on_hand_6": 1450,
+  "on_hand_7": 822,
+  "on_hand_8": 28980,
+  "on_hand_9": 32,
+  "on_mismatch": 46,
+  "on_mismatch_hand_10": 2,
+  "on_mismatch_hand_11": 3,
+  "on_mismatch_hand_8": 9,
+  "on_mismatch_hand_9": 32,
+  "on_no_discard": 2041
+ }
+}
