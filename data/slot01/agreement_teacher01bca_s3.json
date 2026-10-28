@@ -1,0 +1,47 @@
+{
+ "run": "runs/teacher01bca_s3",
+ "data": [
+  "runs/teacher01_data"
+ ],
+ "heldout_games": 44,
+ "policy": "ScoredMenuPolicy",
+ "exact": {
+  "accuracy": 0.4619718309859155,
+  "n": 1775
+ },
+ "non_tie": {
+  "accuracy": 0.30212014134275617,
+  "n": 566
+ },
+ "zero_menu_play": {
+  "accuracy": 0.02188183807439825,
+  "n": 457
+ },
+ "scored_menu_play": {
+  "accuracy": 0.7647058823529411,
+  "n": 901
+ },
+ "zero_menu_discard": {
+  "accuracy": 0.2440944881889764,
+  "n": 127
+ },
+ "scored_menu_discard": {
+  "accuracy": 0.3103448275862069,
+  "n": 290
+ },
+ "kind_right": {
+  "accuracy": 0.7977464788732395,
+  "n": 1775
+ },
+ "student_discard_share": 0.28394366197183096,
+ "teacher_discard_share": 0.23492957746478874,
+ "value_weighted_kind_error": {
+  "mean_gap_lost": 0.02877604216337204,
+  "share_of_gap": 0.36091452836990356,
+  "n": 1080
+ },
+ "head_off": {
+  "n": 220,
+  "share": 0.12394366197183099
+ }
+}
