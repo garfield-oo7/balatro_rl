@@ -1097,5 +1097,48 @@ scripts/sync_machines.sh pull user@mac --go                              # bring
   <li>State a prediction for the mechanism, not only for the score. The panel alone said "worse"; the failed unscored-play prediction says why.</li></ul>
 </div>
 
+<div class="entry" id="gapw01">
+  <div class="head"><span class="num">35</span><h2>gapw01: paying the cloning loss for the play-or-discard choice in proportion to what is at stake teaches the copy to discard where the teacher does, but the blinds gained over slot01 (+0.16 &plusmn; 0.29, three copies) are too small to measure.</h2><span class="date">29 Oct 2026</span></div>
+  <p class="note">INTERIM (29 Oct 2026): the verdict and readouts are final; "What this suggests next" waits for the close-out advisor round. Run under the owner's standing instruction: a fresh advisor reviewed the pre-registration in place of the owner before the freeze.</p>
+  <div class="files">scripts/train_bc.py --gap-weight · scripts/agreement_readout.py --eval-data · scripts/gap_noise_check.py · tests/test_gap_weight.py · notes/decisions/gapw01_preregistration.md (frozen 28 Oct, sha256 c22b775f…) · notes/decisions/gapw01_facts.md · notes/decisions/gapw01_campaign.tsv · notes/decisions/advisor/gapw01_draft_review.md, gapw01_pilot.md, gapw01_seed1.md · rows gapw01_s* in data/jackdaw_ca0c061/ · data/gapw01/</div>
+  <h3>Why</h3>
+  <p>slot01's copies (entry 34) played on where the teacher would discard. Each time the teacher searched a hand decision it recorded two numbers: its estimated chance of clearing the blind if it plays, and if it discards. The difference is the <i>value gap</i>: how much the choice matters. On held-out games slot01 chose the wrong one of the two (the wrong "kind") on decisions that hold a third of the total gap. Most of that sits in about one decision per game where the gap is large. The cloning loss counted every decision the same, so those few decisions weighed no more than the forty easy ones around them.</p>
+  <p>The change is one extra loss term: on every decision where the teacher's two values differ, add &lambda; &times; gap &times; (&minus;log of the probability the network gives to the teacher's kind), where that probability is summed over all play slots or all discard slots. Everything else is slot01's recipe. With &lambda; = 0 the code trains exactly as slot01's did (a test compares the trained weights' hash).</p>
+  <h3>Command</h3>
+  <pre>.balatro/bin/python scripts/train_bc.py --data runs/teacher01_data --policy slot --lr 3e-3 --epochs 70 --keep-best --seed K --torch-threads 1 --gap-weight 45 --out runs/gapw01_sK   # K = 1, 2, 3
+.balatro/bin/python scripts/agreement_readout.py --run runs/gapw01_sK --eval-data runs/teacher01_data2     # the gate set
+.balatro/bin/python scripts/scripted_shop.py --run gapw01 --models gapw01_sK --arms A C --versus slot01 --record</pre>
+  <h3>Before training: is the gap signal or noise?</h3>
+  <p>The values are averages over 8 random draws, so the gap could be mostly luck. 569 decisions from 20 games were searched again with fresh random draws. Where the recorded gap is 0.2 or more, the fresh search agrees on which option is better 98 to 100% of the time, at about 0.9 of the recorded size. Below 0.1 it agrees only 64 to 69% of the time, but those decisions get small weights. The weight follows signal where it is large.</p>
+  <h3>Choosing &lambda; on games no copy trained on</h3>
+  <p>The second recorded batch (435 teacher games) was kept out of training and used to choose &lambda; and to gate the experiment. On it, the share of the gap lost on the play-or-discard choice:</p>
+  <table><tr><th>seed-1 copy</th><th>share of gap lost</th><th>discards (teacher 0.25)</th><th>exact agreement</th></tr>
+  <tr><td>slot01_s1 (&lambda; 0)</td><td>0.311</td><td>0.25</td><td>0.52</td></tr>
+  <tr><td>&lambda; 5</td><td>0.285</td><td>0.28</td><td>0.52</td></tr>
+  <tr><td>&lambda; 15</td><td>0.263</td><td>0.29</td><td>0.51</td></tr>
+  <tr><td><b>&lambda; 45 (chosen)</b></td><td><b>0.236</b></td><td>0.31</td><td>0.50</td></tr>
+  <tr><td>&lambda; 135 (boundary)</td><td>0.244</td><td>0.32</td><td>0.48</td></tr></table>
+  <p>The gate (0.26 or less) passed. Seeds 2 and 3 at &lambda; 45: 0.268 and 0.255 (slot01 0.308 and 0.312), short of the predicted 0.24.</p>
+  <h3>What was observed</h3>
+  <table><tr><th>300 panel seeds, greedy, with shop C</th><th>Seed 1</th><th>Seed 2</th><th>Seed 3</th><th>Mean of the three copies</th></tr>
+  <tr><td>gapw01</td><td>10.97</td><td>10.75</td><td>10.49</td><td>10.74</td></tr>
+  <tr><td>minus slot01 + C, same seed (primary)</td><td>+0.44 &plusmn; 0.50</td><td>+0.37 &plusmn; 0.52</td><td>&minus;0.32 &plusmn; 0.49</td><td>+0.16 &plusmn; 0.29</td></tr>
+  <tr><td>minus run07 + C, same seed</td><td>&minus;0.24 &plusmn; 0.48</td><td>&minus;0.99 &plusmn; 0.54</td><td>&minus;0.89 &plusmn; 0.48</td><td>&minus;0.70 &plusmn; 0.34</td></tr>
+  <tr><td>minus the lookahead + C</td><td colspan="3">&ndash;</td><td>&minus;2.35 &plusmn; 0.44</td></tr></table>
+  <ul><li><b>Verdict: no measured difference.</b> The rule needed every seed ahead of slot01 and the three-copy interval above zero. Seed 3 is behind, and the interval runs from &minus;0.13 to +0.45. The advisor's odds, stated before seeds 2 and 3 read, were about 70% for this outcome.</li>
+  <li><b>The mechanism moved.</b> Seed 1 died holding unused discards in 35% of its deaths (slot01_s1 53%, run07_s1 27%); unused discards per death fell from 1.54 to 0.94; 48 games ended by Ante 2 (63). All four failure-analysis predictions were met. The cost the advisor feared did not show: a clearing hand offered but not played stays at 11% of deaths.</li>
+  <li><b>Less than predicted.</b> On seeds 2 and 3 the share of gap lost fell by 0.04 and 0.06, not to 0.24. Agreement where the teacher has a preference stayed near 0.37 on all seeds (predicted above 0.40): the term moves the choice between playing and discarding, not which cards to throw. Errors moved from the teacher's discards to its plays in every gap band.</li>
+  <li><b>Keep-best and the kind disagree.</b> The epoch kept for exact agreement is never the epoch that loses least of the gap (by 0.06 to 0.11 on the held-out games of the three copies). The advisor found the lowest such epochs are partly noise and partly copies that discard far too often.</li>
+  <li><b>Checks.</b> Each copy without shop C reproduces its own plain row exactly; 0 unexplained score mismatches; &lambda; and the seed-1 copy were fixed in log rows before seeds 2 and 3 trained.</li></ul>
+  <h3>What this does and does not mean</h3>
+  <ul><li><b>Supported:</b> weighting the loss by the teacher's value gap changes how the copy plays: it discards where the teacher would, on every seed, and on seed 1 it dies with unused discards far less often.</li>
+  <li><b>Not supported:</b> that this buys blinds. +0.16 &plusmn; 0.29 could be zero or half a blind. With three copies per recipe the experiment could only see a gain of about half a blind, which the pre-registration stated.</li>
+  <li>The cloned networks still trail run07 + C by about 0.7 blinds and the teacher by 2.4. On seed 1 the deaths left are in-reach blinds with no discard left (which cards to play) and weak boards (the economy).</li></ul>
+  <h3>Learn</h3>
+  <ul class="learn"><li>Primer §4.4 (behaviour cloning): a plain copy loss treats every decision as equally important. Weighting by what the teacher says is at stake is one way to tell the network which mistakes are expensive.</li>
+  <li>A changed behaviour is not yet a changed result. Check the mechanism (here, deaths holding discards) and the outcome (blinds) separately, and size the test for the outcome.</li>
+  <li>Choose settings on data the network never trained on. The 44 held-out games were too noisy to choose &lambda;; the second batch was 3 times less noisy.</li></ul>
+</div>
+
 <p class="foot">Lab notebook · appended as the project moves · the repo is the source of truth when they disagree.</p>
 </div>
