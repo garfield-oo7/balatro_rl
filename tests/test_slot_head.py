@@ -238,3 +238,30 @@ def test_panel_rows_count_hand_decisions_above_hand_size_8():
     row = ss.play_seed(make_env(honest_menu=True), MaskablePPO.load(str(ROOT / "runs/run07_s1/final.zip"), device="cpu"),
                        ss.ShopController("C"), 100000)
     assert row["hand_decisions"] > 0 and 0 <= row["hand_size_over_8"] <= row["hand_decisions"]
+
+
+def test_agreement_readout_splits_hand_decisions_four_ways():
+    """Readout 2: exact; searched non-tie; teacher plays and discards on slots with no menu feature; the play-or-discard
+    error weighted by the recorded value gap. Kinds come from the slot layout (plays first, then discards)."""
+    import agreement_readout as ar
+    nan = float("nan")
+    n = 4
+    g = np.zeros((n, 235), np.float32)
+    g[:, 1], g[:, 13], g[:, 14], g[:, 15] = 1, 0.4, 0.3, 8 / 15
+    g[3, 15] = 10 / 15                                                         # head off on decision 3
+    data = {"phase": np.array(["selecting_hand"] * n), "obs_global": g, "obs_entity_counts": np.tile([8, 0, 0, 0, 0], (n, 1)).astype(np.float32),
+            "label": np.array([0, 5, 218, 219]), "v_play": np.array([1.0, nan, 1.0, 2.0], np.float32),
+            "v_discard": np.array([2.0, nan, 1.0, 3.0], np.float32)}
+    for k in ("menu", "menu_high", "menu_hidden", "menu_discard", "menu_discard_ratio"):
+        data["obs_" + k] = np.zeros((n, 640), np.float32)
+    data["obs_menu"][0, 0] = 0.5                                               # decision 0's label is a scored play
+    pred = np.array([0, 218, 218, 3])                                          # right, wrong kind, right, wrong kind
+    r = ar.agreement_metrics(data, pred)
+    assert r["exact"] == {"accuracy": 0.5, "n": 4}
+    assert r["non_tie"] == {"accuracy": 0.5, "n": 2}                           # decisions 0 and 3
+    assert r["zero_menu_play"] == {"accuracy": 0.0, "n": 1} and r["scored_menu_play"] == {"accuracy": 1.0, "n": 1}
+    assert r["zero_menu_discard"] == {"accuracy": 0.5, "n": 2}
+    assert r["kind_right"] == {"accuracy": 0.5, "n": 4}
+    vw = r["value_weighted_kind_error"]                                        # searched gaps 1, 0, 1 (decisions 0, 2, 3); 3 is wrong
+    assert vw["n"] == 3 and abs(vw["mean_gap_lost"] - 1 / 3) < 1e-6 and vw["share_of_gap"] == 0.5
+    assert r["head_off"] == {"n": 1, "share": 0.25}

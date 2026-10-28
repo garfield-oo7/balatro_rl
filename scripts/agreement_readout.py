@@ -1,0 +1,99 @@
+"""slot01 readout 2: a clone's held-out hand-play agreement with the teacher, four ways (slot01 pre-registration):
+exact; on searched non-tie decisions (v_play and v_discard recorded and different); on the teacher's plays and discards
+that fall on slots with no menu feature (plays: menu and menu_high zero; discards: menu_discard and
+menu_discard_ratio zero), beside those on scored slots; and the play-or-discard error weighted by the recorded value
+gap |v_discard - v_play| (mean gap lost per searched decision, and the share of the total gap lost). Also the share of
+hand decisions with the slot head off (hand-size setting above 8). The held-out games are those in the clone's
+bc_log.json, so the figure is the kept epoch's (optimistic under --keep-best, as in teacher01 amendment 1).
+
+Usage:
+    .balatro/bin/python scripts/agreement_readout.py --run runs/teacher01bca_s1 --data runs/teacher01_data
+    .balatro/bin/python scripts/agreement_readout.py --run runs/slot01_s1 --data runs/teacher01_data --out data/slot01/agreement_slot01_s1.json
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from pathlib import Path
+
+import numpy as np
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+
+def _acc(hit: np.ndarray, sel: np.ndarray) -> dict:
+    return {"accuracy": float(hit[sel].mean()) if sel.any() else None, "n": int(sel.sum())}
+
+
+def agreement_metrics(data: dict, pred: np.ndarray) -> dict:
+    """data: stacked recorded decisions (train_bc.stack), hand decisions only; pred: the clone's argmax per decision."""
+    import torch as th
+
+    from slot_head import N_SLOTS, slot_layout
+    kind, _, _ = slot_layout({k: th.as_tensor(data["obs_" + k]) for k in ("global", "entity_counts")})
+    kind = kind.numpy()
+
+    def kind_of(a: np.ndarray) -> np.ndarray:
+        return np.where(a < N_SLOTS, kind[np.arange(len(a)), np.minimum(a, N_SLOTS - 1)], 0)
+
+    lab = data["label"]
+    hit = pred == lab
+    rows = np.arange(len(lab))
+    t_kind, s_kind = kind_of(lab), kind_of(pred)
+    play_scored = (data["obs_menu"][rows, lab] != 0) | (data["obs_menu_high"][rows, lab] != 0)
+    disc_scored = (data["obs_menu_discard"][rows, lab] != 0) | (data["obs_menu_discard_ratio"][rows, lab] != 0)
+    searched = ~np.isnan(data["v_play"]) & ~np.isnan(data["v_discard"])
+    gap = np.abs(np.nan_to_num(data["v_discard"] - data["v_play"]))
+    wrong_kind = (t_kind != s_kind) & searched
+    over_8 = np.round(data["obs_global"][:, 15] * 15) > 8
+    return {"exact": _acc(hit, np.ones_like(hit)),
+            "non_tie": _acc(hit, searched & (data["v_play"] != data["v_discard"])),
+            "zero_menu_play": _acc(hit, (t_kind == 1) & ~play_scored), "scored_menu_play": _acc(hit, (t_kind == 1) & play_scored),
+            "zero_menu_discard": _acc(hit, (t_kind == 2) & ~disc_scored), "scored_menu_discard": _acc(hit, (t_kind == 2) & disc_scored),
+            "kind_right": _acc(t_kind == s_kind, np.ones_like(hit)),
+            "student_discard_share": float((s_kind == 2).mean()) if len(lab) else None,
+            "teacher_discard_share": float((t_kind == 2).mean()) if len(lab) else None,
+            "value_weighted_kind_error": {"mean_gap_lost": float((gap * wrong_kind)[searched].mean()) if searched.any() else None,
+                                          "share_of_gap": float((gap * wrong_kind).sum() / gap[searched].sum()) if gap[searched].sum() > 0 else None,
+                                          "n": int(searched.sum())},
+            "head_off": {"n": int(over_8.sum()), "share": float(over_8.mean()) if len(lab) else None}}
+
+
+def predict(policy, data: dict, keys: list[str], size: int = 2048) -> np.ndarray:
+    import torch as th
+    out = []
+    with th.no_grad():
+        for i in range(0, len(data["label"]), size):
+            obs = {k: th.as_tensor(data["obs_" + k][i:i + size]) for k in keys}
+            out.append(policy.get_distribution(obs, action_masks=data["mask"][i:i + size]).distribution.logits.argmax(1).numpy())
+    return np.concatenate(out) if out else np.zeros(0, dtype=np.int64)
+
+
+def main() -> None:
+    p = argparse.ArgumentParser()
+    p.add_argument("--run", required=True, help="a train_bc.py output folder (final.zip and bc_log.json)")
+    p.add_argument("--data", nargs="+", required=True, help="the folders the clone was trained on (its held-out seeds are drawn from them)")
+    p.add_argument("--out")
+    args = p.parse_args()
+    import torch as th
+    from sb3_contrib import MaskablePPO
+
+    import train_bc
+    th.set_num_threads(1)
+    run = Path(args.run)
+    held = set(json.loads((run / "bc_log.json").read_text())["heldout_seeds"])
+    test = train_bc.stack([g for s, g in train_bc.load_games(args.data) if s in held])
+    hand = test["phase"] == "selecting_hand"
+    test = {k: v[hand] for k, v in test.items()}
+    model = MaskablePPO.load(str(run / "final.zip"), device="cpu")
+    pred = predict(model.policy, test, sorted(model.observation_space.spaces))
+    res = {"run": str(run), "data": args.data, "heldout_games": len(held), "policy": type(model.policy).__name__, **agreement_metrics(test, pred)}
+    print(json.dumps(res, indent=1))
+    if args.out:
+        Path(args.out).parent.mkdir(parents=True, exist_ok=True)
+        Path(args.out).write_text(json.dumps(res, indent=1))
+
+
+if __name__ == "__main__":
+    main()
