@@ -1,9 +1,10 @@
-# slot01 pre-registration (DRAFT: not approved, not frozen; the owner reviews before anything trains)
+# slot01 pre-registration
 
-Drafted 28 Oct 2026, revised the same day after the advisor's review (notes/decisions/advisor/slot01_draft_review.md), from the teacher01 close-out (entry 33; notes/decisions/advisor/teacher01_gate_closeout.md
-section 4). The owner chose this experiment on 28 Oct. Nothing here trains until the owner approves it and it is frozen
-(sha256 and commit in a row of `notes/decisions/slot01_campaign.tsv`); later changes are dated amendment rows, each
-with the owner's recorded answer before it takes effect.
+Approved by the owner on 28 Oct 2026 (chat: "Approved", to the three settings under "Settings"). Frozen: sha256 and
+commit of this file in the `freeze` row of `notes/decisions/slot01_campaign.tsv`. Later changes are dated amendment
+rows, each with the owner's recorded answer before it takes effect. Drafted 28 Oct from the teacher01 close-out
+(entry 33; notes/decisions/advisor/teacher01_gate_closeout.md section 4), revised the same day after the advisor's
+review (notes/decisions/advisor/slot01_draft_review.md).
 
 ## Question and hypothesis
 teacher01's clones copied the lookahead's hand play into run10's network and landed 1 to 2 blinds below run07 + C.
@@ -82,7 +83,7 @@ the owner. One seed: the frozen clones spread 1.1 blinds across seeds, so the ga
    (with the recipe-level caveat of about +/-0.4).
 6. Data size: one more seed-1 copy trained on both recorded batches (`runs/teacher01_data` and
    `runs/teacher01_data2`, 870 games), panel + C against slot01_s1 + C, paired. Reported, not part of the rule.
-   Batch 2 is being recorded by teacher01's readout queue (expected 28 Oct evening SGT); readout 6 waits for it. Its
+   Batch 2 is recorded (see Settings). Its
    held-out games differ from slot01_s1's, so the two copies' agreement figures are not paired.
 
 ## Monitoring and stop rules
@@ -107,7 +108,9 @@ more clone and panel, about 45 min. About a day of box time in all.
   too (amendment 1's lesson); readout 2's non-tie and value-weighted figures are there to see it.
 - Hands with a size setting above 8 (10.2% of recorded hand decisions) get no slot term; their share is reported.
 
-## Open choices for the owner (before freezing)
-1. Three seeds with the seed-1 gate as above (recommended), or three seeds with no gate.
-2. Readout 6 (both recorded batches, one extra seed-1 copy) in this pre-registration (recommended), or later.
-3. DAgger: not in this pre-registration (recommended: decide after the verdict), or one round as in teacher01.
+## Settings (approved by the owner 28 Oct)
+1. Three seeds, K = 1, 2, 3, with the seed-1 gate stated under the verdict rule.
+2. Readout 6 (one extra seed-1 copy on both recorded batches) is part of this pre-registration, outside the verdict.
+   Batch 2 finished on 28 Oct (runs/teacher01_data2: 435 games, 29,014 decisions, teacher 12.96 +/- 0.37 blinds).
+3. No DAgger in this pre-registration; decided after the verdict. (teacher01's matched-state readout found no
+   compounding signature: agreement on the clones' own panel states 0.47 to 0.48, not below their held-out 0.40 to 0.46.)
