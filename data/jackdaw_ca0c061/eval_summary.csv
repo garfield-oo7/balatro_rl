@@ -162,3 +162,5 @@ slot01both_s1,greedy,300,2.58,0.14,1.54,0.06,5,2,0.0,30,"slot01 readout 6: per-s
 slot01both_s1+shopC,greedy,300,9.76,0.6,3.79,0.19,24,9,0.0067,74,"scripted shop arm C (entry 34) with runs/slot01both_s1/final.zip hand play, honest menu; thresholds {'buy_bar': 0.01, 'swap_margin': 0.3, 'econ_discount': 0.5}"
 slot01_s2,greedy,300,2.72,0.12,1.59,0.06,5,2,0.0,32,"slot01 per-slot head clones, own shop, greedy, runs/slot01_s2/final.zip; score check 3278/3278 (random 0, view 0, unexplained 0)"
 slot01_s3,greedy,300,2.82,0.12,1.61,0.06,5,2,0.0,33,"slot01 per-slot head clones, own shop, greedy, runs/slot01_s3/final.zip; score check 3363/3363 (random 0, view 0, unexplained 0)"
+slot01_s2+shopC,greedy,300,10.38,0.58,3.98,0.19,24,9,0.0067,79,"scripted shop arm C (entry 34) with runs/slot01_s2/final.zip hand play, honest menu; thresholds {'buy_bar': 0.01, 'swap_margin': 0.3, 'econ_discount': 0.5}"
+slot01_s3+shopC,greedy,300,10.81,0.57,4.11,0.19,24,9,0.01,82,"scripted shop arm C (entry 34) with runs/slot01_s3/final.zip hand play, honest menu; thresholds {'buy_bar': 0.01, 'swap_margin': 0.3, 'econ_discount': 0.5}"
