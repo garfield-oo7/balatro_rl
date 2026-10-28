@@ -69,6 +69,10 @@ ROWS: list[tuple[str, str | None, str, dict]] = [
     # teacher01bca, amendment 1: lr 3e-3, 70 epochs, keep best), run10 encoding
     *[(f"{run}_s{k}", f"runs/{run}_s{k}/final.zip", mode, {"honest_menu": True, "discard_menu": True, "actions": 640})
       for run in ("teacher01", "teacher01bc", "teacher01bca") for mode in ("greedy", "sampled") for k in (1, 2, 3)],
+    # slot01 (slot01 pre-registration): per-slot scoring head, cloned like teacher01bca; slot01both_s1 (readout 6) on both batches
+    *[(f"slot01_s{k}", f"runs/slot01_s{k}/final.zip", mode, {"honest_menu": True, "discard_menu": True, "actions": 640})
+      for mode in ("greedy", "sampled") for k in (1, 2, 3)],
+    *[("slot01both_s1", "runs/slot01both_s1/final.zip", mode, {"honest_menu": True, "discard_menu": True, "actions": 640}) for mode in ("greedy", "sampled")],
 ]
 
 

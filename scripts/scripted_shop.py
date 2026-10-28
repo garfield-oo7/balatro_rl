@@ -668,6 +668,7 @@ def play_seed(env, model, ctrl: ShopController, seed: int, events: list | None =
     obs, info = env.reset(seed=seed)
     ctrl.start(seed)
     done, steps, masked_taken = False, 0, 0
+    hand_decisions, hand_over_8 = 0, 0      # slot01: the model's hand decisions, and those where the slot head is off
     while not done:
         raw, phase = env.raw_state, env._phase()  # noqa: SLF001
         ctrl.observe(raw, phase)
@@ -682,6 +683,9 @@ def play_seed(env, model, ctrl: ShopController, seed: int, events: list | None =
             m = ctrl.restrict(raw, phase, mask, table)
             a = int(model.predict(obs, action_masks=m, deterministic=True)[0])
             masked_taken += int(not m[a])
+            if phase == "selecting_hand":
+                hand_decisions += 1
+                hand_over_8 += int(round(float(obs["global"][15]) * 15) > 8)
         fa = table[int(a)] if int(a) < len(table) else None
         if fa is not None:
             if events is not None and phase in SHOP_PHASES:
@@ -693,7 +697,7 @@ def play_seed(env, model, ctrl: ShopController, seed: int, events: list | None =
     jokers = [item(j)[0] for j in env.raw_state.get("jokers") or []]
     return {"seed": seed, "blinds": int(info.get("run/blinds_beaten", 0)), "ante": int(info.get("run/ante", 1)),
             "won": int(bool(info.get("run/won", False))), "steps": steps, "dead_end": int("run/dead_end" in info),
-            "masked_taken": masked_taken, "jokers_at_end": " ".join(jokers), "n_jokers_at_end": len(jokers),
+            "masked_taken": masked_taken, "hand_decisions": hand_decisions, "hand_size_over_8": hand_over_8, "jokers_at_end": " ".join(jokers), "n_jokers_at_end": len(jokers),
             "shop_visits": len(ctrl.visits), "dollars_at_shops": " ".join(str(v.dollars_in) for v in ctrl.visits),
             "interest": " ".join(map(str, ctrl.interest)),
             # HandSummaryWrapper's honest score check over the game (evaluate.run_panel's counts, entry 22)
@@ -796,7 +800,8 @@ TRAINING_SEEDS = {"run09": (1, 2, 3, 4, 5), "run09m": (1, 2, 3, 4, 5),
                   "run10diag1M": (1, 2)}             # diagnostic only: run10 seeds 1 and 2 at their 1M checkpoints
 RECIPE_FLAGS = {"run10": dict(discard_menu=True, actions=640), "run10diag1M": dict(discard_menu=True, actions=640),
                 "teacher01": dict(discard_menu=True, actions=640), "teacher01bc": dict(discard_menu=True, actions=640),
-                "teacher01bca": dict(discard_menu=True, actions=640)}  # cloned students: run10 encoding   # evaluate.make_env flags a recipe's models need beyond honest_menu=True
+                "teacher01bca": dict(discard_menu=True, actions=640),  # cloned students: run10 encoding
+                "slot01": dict(discard_menu=True, actions=640), "slot01both": dict(discard_menu=True, actions=640)}  # slot01: per-slot head   # evaluate.make_env flags a recipe's models need beyond honest_menu=True
 
 
 def recipe_flags(agent: str) -> dict:
@@ -990,7 +995,7 @@ def record(results: list[dict], th: dict, offset: int, entry: str = "entry 24") 
         for name, rows in (("events.csv", ev), ("runs.csv", runs), ("visits.csv", visits)):
             if rows:
                 with open(d / name, "w", newline="") as f:
-                    w = csv.DictWriter(f, fieldnames=list(rows[0]))
+                    w = csv.DictWriter(f, fieldnames=list(dict.fromkeys(k for r in rows for k in r)))   # resumed rows may predate a column
                     w.writeheader()
                     w.writerows(rows)
     names = {s["agent"] for s in summary}

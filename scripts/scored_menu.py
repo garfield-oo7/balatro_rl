@@ -72,7 +72,7 @@ class ScoredMenuPolicy(MaskableMultiInputActorCriticPolicy):
             return th.stack([obs[k] for k in self.menu_keys], dim=-1)   # (batch, actions, 3 or 5)
         return obs[MENU_KEY]
 
-    def _get_action_dist_from_latent(self, latent_pi: th.Tensor) -> MaskableDistribution:
+    def _logits_from_latent(self, latent_pi: th.Tensor) -> th.Tensor:
         logits = self.action_net(latent_pi)
         if self._menu is not None:
             if self.honest:
@@ -80,4 +80,7 @@ class ScoredMenuPolicy(MaskableMultiInputActorCriticPolicy):
             else:
                 logits = logits + self.menu_weight * self._menu
             self._menu = None   # one use per stash: a stale menu can never bias another batch
-        return self.action_dist.proba_distribution(action_logits=logits)
+        return logits
+
+    def _get_action_dist_from_latent(self, latent_pi: th.Tensor) -> MaskableDistribution:
+        return self.action_dist.proba_distribution(action_logits=self._logits_from_latent(latent_pi))

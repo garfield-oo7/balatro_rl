@@ -11,6 +11,12 @@ Games are split by seed into train and held-out sets, so the held-out accuracy i
 Usage:
     .balatro/bin/python scripts/train_bc.py --data /tmp/teach_smoke --epochs 2 --out /tmp/bc_smoke        # smoke
     .balatro/bin/python scripts/train_bc.py --data runs/teacher_data --epochs 20 --seed 1 --out runs/bc_s1
+    .balatro/bin/python scripts/train_bc.py --data runs/teacher01_data --policy slot --lr 3e-3 --epochs 70 --keep-best --seed 1 --out runs/slot01_s1
+
+--policy slot (slot01) adds the per-slot scoring head of scripts/slot_head.py; it is built after the baseline's layers,
+so a seed's trunk starts from the same weights as with --policy menu. Every run also logs, per epoch, held-out
+agreement on searched non-tie hand decisions (the teacher's two values differ; logged, never used to select), and the
+share of hand decisions with a hand-size setting above 8 (where the slot head is off).
 """
 from __future__ import annotations
 
@@ -52,17 +58,30 @@ def per_phase(policy, data: dict, keys: list[str], evaluate=None) -> dict:
             for ph in dict.fromkeys(data["phase"].tolist())}
 
 
-def build_model(seed: int, ppo_lr: float = 3e-4):
+def non_tie(data: dict) -> np.ndarray:
+    """Hand decisions the teacher searched (v_play and v_discard recorded) where its two options differ in value."""
+    return (data["phase"] == "selecting_hand") & ~np.isnan(data["v_play"]) & ~np.isnan(data["v_discard"]) & (data["v_play"] != data["v_discard"])
+
+
+def hand_size_over_8(data: dict) -> dict:
+    """Hand decisions with a hand-size setting above 8 (obs global[15] * 15): the slot head is off there."""
+    hand = data["phase"] == "selecting_hand"
+    over = int((np.round(data["obs_global"][hand, 15] * 15) > 8).sum())
+    return {"n_hand": int(hand.sum()), "over_8": over, "share": over / max(int(hand.sum()), 1)}
+
+
+def build_model(seed: int, ppo_lr: float = 3e-4, policy: str = "menu"):
     """A fresh run10-recipe MaskablePPO (one env; the env is only used for the spaces), with the run10 recipe's PPO
     settings (train_ppo_baseline defaults: n_steps 512, batch 1024, ent_coef 0.01, gamma 0.99, 10 epochs), so that
     `train_ppo_baseline.py --resume <bc>/final.zip` fine-tunes with the recipe's PPO, not SB3's defaults."""
     from sb3_contrib import MaskablePPO
     from stable_baselines3.common.vec_env import DummyVecEnv
     from scored_menu import ScoredMenuPolicy
+    from slot_head import SlotHeadPolicy
     from train_ppo_baseline import make_env
     env = DummyVecEnv([make_env(0, True, 600, wrapped=True, honest_menu=True, discard_menu=True, discard_draws=6, actions=640,
                                 seed_prefix="TRAIN")])
-    return MaskablePPO(ScoredMenuPolicy, env, seed=seed, learning_rate=ppo_lr, n_steps=512, batch_size=1024, ent_coef=0.01, gamma=0.99,
+    return MaskablePPO({"menu": ScoredMenuPolicy, "slot": SlotHeadPolicy}[policy], env, seed=seed, learning_rate=ppo_lr, n_steps=512, batch_size=1024, ent_coef=0.01, gamma=0.99,
                        n_epochs=10, device="cpu", verbose=0)
 
 
@@ -99,6 +118,7 @@ def main() -> None:
     p.add_argument("--holdout", type=float, default=0.1, help="share of games held out (by seed)")
     p.add_argument("--seed", type=int, default=1)
     p.add_argument("--torch-threads", type=int, default=1)
+    p.add_argument("--policy", choices=("menu", "slot"), default="menu", help="menu: ScoredMenuPolicy (run10); slot: SlotHeadPolicy (slot01)")
     p.add_argument("--keep-best", action="store_true",
                    help="save the epoch with the best held-out selecting_hand agreement (teacher01 amendment 1); that figure is then optimistic")
     args = p.parse_args()
@@ -112,7 +132,7 @@ def main() -> None:
     held = set(rng.choice(seeds, size=max(1, int(round(len(seeds) * args.holdout))), replace=False).tolist()) if len(seeds) > 1 else set()
     train = stack([g for s, g in games if s not in held])
     test = stack([g for s, g in games if s in held]) if held else None
-    model = build_model(args.seed, args.ppo_lr)
+    model = build_model(args.seed, args.ppo_lr, args.policy)
     policy = model.policy
     keys = sorted(model.observation_space.spaces)
     missing = [k for k in keys if "obs_" + k not in train]
@@ -143,6 +163,8 @@ def main() -> None:
             row["heldout"] = evaluate(policy, test, keys)
             if "selecting_hand" in test["phase"]:
                 row["heldout_hand"] = per_phase(policy, {k: v[test["phase"] == "selecting_hand"] for k, v in test.items()}, keys)["selecting_hand"]
+                nt = non_tie(test)
+                row["heldout_hand_nontie"] = evaluate(policy, {k: v[nt] for k, v in test.items()}, keys) if nt.any() else {"accuracy": None, "n": 0}
                 if args.keep_best and (best is None or row["heldout_hand"]["accuracy"] > best[1]):
                     import copy
                     best, best_state = (epoch, row["heldout_hand"]["accuracy"]), copy.deepcopy(policy.state_dict())
@@ -162,6 +184,8 @@ def main() -> None:
     w = getattr(policy, "menu_weights", None)
     (out / "bc_log.json").write_text(json.dumps({"args": vars(args), "games": len(games), "heldout_seeds": sorted(held),
                                                   "train_decisions": int(len(train["label"])),
+                                                  "hand_size_over_8": {"train": hand_size_over_8(train),
+                                                                       **({"heldout": hand_size_over_8(test)} if test is not None else {})},
                                                   "seconds": round(time.perf_counter() - t0, 1),
                                                   "menu_w": w.detach().tolist() if w is not None else None, "heldout_per_phase": phases,
                                                   "best_epoch": best[0] if best else None, "epochs": log}, indent=2))
