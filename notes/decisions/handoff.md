@@ -1,57 +1,62 @@
-# Handoff (written 28 Oct 2026 by the teacher01 thread)
+# Handoff (written 28 Oct 2026, 22:30 SGT, by the slot01 thread)
 
-Follow `notes/campaign_protocol.md`. Campaign log for slot01: `notes/decisions/slot01_campaign.tsv` (start and
-freeze rows written). teacher01's log, `notes/decisions/teacher01_campaign.tsv`, holds the slot01 draft, its advisor
-review and the owner's answers (rows of 27-28 Oct); read its last 30 rows for context.
+Follow `notes/campaign_protocol.md`. The previous experiment, slot01, is closed: campaign log
+`notes/decisions/slot01_campaign.tsv` (read its last 30 rows), notebook entry 34, README row.
 
-## Experiment: slot01 (approved and frozen)
-Pre-registration: `notes/decisions/slot01_preregistration.md` (frozen 28 Oct, sha256 72bdcf87…, commit 7c0b71b).
-One change from teacher01's amended cloning recipe: a per-slot scoring head (`SlotHeadPolicy`) that scores every
-hand-play slot from its own cards. Seeds K = 1, 2, 3 with a seed-1 gate (slot01_s1 + C minus run07_s1 + C: >= -0.5
-go, <= -1.0 stop, between: owner). Readout 6 (one seed-1 copy on both recorded batches) outside the verdict. No
-DAgger. Design checks and pitfalls: `notes/decisions/advisor/slot01_draft_review.md` (read it before writing code;
-the hand-size-above-8 subsampling is the silent failure).
+## Next experiment: gapw01 (not yet pre-registered)
+Chosen by a fresh advisor: `notes/decisions/advisor/next_after_slot01.md` (read it first; its numbers were checked
+in the slot01 log row "NEXT EXPERIMENT"). One change from slot01's frozen recipe (`train_bc.py --data
+runs/teacher01_data --policy slot --lr 3e-3 --epochs 70 --keep-best --seed K --torch-threads 1`): add
+`lambda * gap * (-log P(teacher's kind))` to the cloning loss on searched non-tie hand decisions, gap =
+|v_discard - v_play|, kind = play or discard (the kind blocks come from `slot_head.slot_layout`); `--gap-weight 0`
+must reproduce the slot01 loss exactly. The advisor's sketch: seed-1 lambda pilot (2 / 5 / 15) chosen on held-out
+share of the gap lost; mechanism gate before any panel (share of gap lost <= 0.26, slot01_s1 is 0.330); panel gate
+gapw01_s1 + C minus slot01_s1 + C (>= +0.2 go, <= -0.3 stop); primary gapw01_sK + C minus slot01_sK + C per seed,
+reported beside run07_sK + C. Exit rule from the cloning route: mechanism gate fails at every lambda, or a panel
+gain over slot01 whose three-copy CI includes zero -> PPO fine-tune of the best clone with shop C.
+
+Steps for the new thread, in order:
+1. Pick up (protocol step 1); start a new log `notes/decisions/gapw01_campaign.tsv`.
+2. Gather the facts (owner's global instruction): read the advisor note, entries 33-34, `scripts/train_bc.py`,
+   `scripts/slot_head.py`, `scripts/agreement_readout.py`, `scripts/baselines.py` (how v_play / v_discard are made
+   and how noisy they are), and write them up with evidence.
+3. Draft `notes/decisions/gapw01_preregistration_DRAFT.md`; send it to a FRESH Fable advisor for review (not the
+   one that proposed gapw01); revise; freeze (sha256 + commit in a log row). Size the three-copy CI from the
+   measured slot01 spread (+/- 0.32 to 0.42), not from one seed.
+4. Tooling test-first (`train_bc.py --gap-weight`, a test that weight 0 equals the slot01 loss), then the pilot.
 
 ## What is running
-- Unit `teacher01-readouts` (logs/teacher01_readouts.sh, progress logs/teacher01_readouts.log), last step:
-  `failure_analysis.py --run lookahead --workers 6` (lookahead + C, readout 10 for the teacher), started 11:25 SGT
-  28 Oct, expected 7-9 h (about 18:30-20:30 SGT). It is NOT resumable: after a reboot, rerun that one command.
-  Output: `data/jackdaw_ca0c061/failure_analysis/lookahead+shopC.csv`, `summary_lookahead.txt`,
-  `logs/failure_analysis_lookahead.log`. It uses all 6 workers: no heavy CPU work beside it until it ends.
-- `balatro-site` (keep it).
+Nothing. Units: only `balatro-site` (keep it). The box is idle.
 
-## What finished (teacher01; all in the log and data/)
-- teacher01 closed at amendment 1's gate (entry 33; README row; results page). Every remaining readout the owner
-  asked for (28 Oct) has landed except the lookahead failure analysis above: sampled rows (9); hand-play diagnostics
-  of the lookahead and the clones (8); failure analysis of the frozen clones and the amended clone (4, 5, 10); matched
-  panel states (2, no compounding signature). Numbers in the log rows of 27-28 Oct.
-- Recording batch 2: `runs/teacher01_data2`, 435 games, 29,014 decisions (TEACH 435-869), live counters.
-
-## Next steps, in order
-1. Pick up per protocol step 1; the slot01 log already has start and freeze rows (add a pick-up row).
-2. When the lookahead failure analysis ends: log its result in teacher01_campaign.tsv, commit the data, then
-   **update entry 33** with all the late readouts (the 27-28 Oct rows: 2, 4, 5, 8, 9, 10 and the lookahead's), mark
-   it updated, rebuild the results page, give the owner the URLs, advisor round on the readouts (protocol step 6).
-3. slot01 tooling, test-first, before anything trains (the pre-registration's "Monitoring" list of tests):
-   `SlotHeadPolicy` in `scripts/` (style of `scored_menu.py`, loadable by `MaskablePPO.load`), `train_bc.py
-   --policy slot`, registration of slot01 in `scripted_shop.py` and `reevaluate.py`. Cloning and tests can run once
-   the failure analysis has finished, or at 1-2 cores beside it.
-4. The seed-1 gate, then the rest of the pre-registration; an advisor round after every finished run and evaluation.
+## What finished (slot01; all in the log and data/)
+- Verdict WORSE: slot01_sK + C minus run07_sK + C -0.68 / -1.36 / -0.56 (all CIs below zero); copies-mean -0.87 +/- 0.38.
+- The head adds +0.56 +/- 0.32 over the same recipe without it (teacher01bca_s1-3, trained after the trail review;
+  post-hoc). The pre-registered readout 1 used the frozen 20-epoch clones (+0.61 +/- 0.42): wrong baseline, logged.
+- Failure analysis seed 1: 53% of deaths with discards in hand, lookahead clears 71% of those blinds.
+- Tooling: `scripts/slot_head.py` (SlotHeadPolicy), `train_bc.py --policy slot`, `scripts/agreement_readout.py`
+  (readouts 2 and 3: agreement four ways, `--matched`), `scripts/slot_map_check.py`; panel rows count hand
+  decisions with the head off and the two residuals. Tests: `tests/test_slot_head.py` (12).
+- teacher01's late readouts are in entry 33 (updated and corrected 28 Oct).
 
 ## Open decisions waiting on the owner
-None. (Trail-review flags from teacher01 for the owner's attention are in the log rows of 27 Oct.)
+- Scope of the standing instruction (asked 28 Oct, not answered): does "ask the advisor and finish autonomously"
+  also cover freezing new pre-registrations and amendments? Until the owner says otherwise: yes, with a fresh
+  advisor for each freeze, so no advisor approves its own proposal.
 
 ## Standing owner instructions
-- An advisor round with a Claude Fable sub-agent after every finished training run and evaluation; check its claims
-  against the data before relaying them.
+- "Whenever in doubt, always ask the advisor and finish this project autonomously" (28 Oct). Decisions that would
+  have gone to the owner go to a Fable advisor; check its claims against the data; log the decision before it
+  takes effect; report to the owner afterwards with an "Attention" section.
+- An advisor round with a Claude Fable sub-agent after every finished training run and evaluation.
 - Times to the owner in SGT. Replies that need a decision open with "Decision needed".
-- Ask before any experiment decision; every amendment needs the owner's recorded answer before it takes effect.
-- Push to GitHub only when asked (last push 27 Oct, through the teacher01 close-out; everything since is local).
-- The tailnet pages are the published copies (http://lostcase.taile462c1.ts.net:8080/); rebuild the results page
-  with `scripts/build_results_page.py` and give the owner those URLs.
+- Push to GitHub only when asked (last push 27 Oct; everything since is local).
+- Rebuild the results page with `scripts/build_results_page.py`; give the owner the tailnet URLs
+  (http://lostcase.taile462c1.ts.net:8080/).
 
 ## Unusual on the box
-- A reboot kills every job (the box was off 27 Oct 00:31-09:41 SGT; nothing was running then).
-- Swap stays full while RAM has 6-8 GB free; keep total workers at 6.
+- A reboot kills every job. Swap stays full while RAM has free space; keep total workers at 6.
 - `scripted_shop.py --record` and `reevaluate.py` both rewrite `data/jackdaw_ca0c061/*.csv`: never run two at once.
+- slot-head clones are slow (38-56 min each on 1 core, about 16x the old network per epoch): the advisor measured
+  `slot_term` at 99 of 134 ms of the forward pass (the latent expanded to 436 slots). A same-function speed-up is
+  possible but changes code the frozen slot01 recipe used: do it only as a tested infrastructure change.
 - `record_teacher.py --prefix EVAL` records on panel deals (evaluation only); `train_bc.py` refuses such folders.
