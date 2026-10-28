@@ -156,3 +156,5 @@ teacher01bc_s1,sampled,300,0.47,0.07,1.0,0.01,4,2,0.0,11,"teacher01 clones, own 
 teacher01bc_s2,sampled,300,0.53,0.08,1.01,0.01,4,2,0.0,12,"teacher01 clones, own shop, sampled, runs/teacher01bc_s2/final.zip; score check 459/459 (random 0, view 0, unexplained 0)"
 teacher01bc_s3,sampled,300,0.52,0.08,1.01,0.01,5,2,0.0,11,"teacher01 clones, own shop, sampled, runs/teacher01bc_s3/final.zip; score check 487/487 (random 0, view 0, unexplained 0)"
 teacher01bca_s1,sampled,300,1.86,0.1,1.17,0.04,4,2,0.0,24,"teacher01 clones, own shop, sampled, runs/teacher01bca_s1/final.zip; score check 1778/1778 (random 0, view 0, unexplained 0)"
+slot01_s1,greedy,300,2.82,0.12,1.63,0.05,5,2,0.0,33,"slot01 per-slot head clone, own shop, greedy, runs/slot01_s1/final.zip; score check 3350/3350 (random 0, view 0, unexplained 0)"
+slot01_s1+shopC,greedy,300,10.53,0.56,4.02,0.18,24,9,0.01,80,"scripted shop arm C (entry 34) with runs/slot01_s1/final.zip hand play, honest menu; thresholds {'buy_bar': 0.01, 'swap_margin': 0.3, 'econ_discount': 0.5}"
