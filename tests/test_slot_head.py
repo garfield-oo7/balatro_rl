@@ -266,3 +266,21 @@ def test_agreement_readout_splits_hand_decisions_four_ways():
     vw = r["value_weighted_kind_error"]                                        # searched gaps 1, 0, 1 (decisions 0, 2, 3); 3 is wrong
     assert vw["n"] == 3 and abs(vw["mean_gap_lost"] - 1 / 3) < 1e-6 and vw["share_of_gap"] == 0.5
     assert r["head_off"] == {"n": 1, "share": 0.25}
+
+
+def test_agreement_readout_on_matched_panel_states_uses_the_students_own_actions(tmp_path):
+    """Readout 3: on an EVAL recording the student acted (beta 0) and the teacher labelled, so the student's choice is
+    `acted`; the readout reads the folder directly (train_bc refuses EVAL folders by design)."""
+    import agreement_readout as ar
+    n = 3
+    g = np.zeros((n, 235), np.float32)
+    g[:, 1], g[:, 13], g[:, 14], g[:, 15] = 1, 0.4, 0.3, 8 / 15
+    z = {"phase": np.array(["selecting_hand", "selecting_hand", "blind_select"]), "obs_global": g,
+         "obs_entity_counts": np.tile([8, 0, 0, 0, 0], (n, 1)).astype(np.float32), "label": np.array([0, 5, 0]),
+         "acted": np.array([0, 218, 0]), "v_play": np.full(n, np.nan, np.float32), "v_discard": np.full(n, np.nan, np.float32)}
+    for k in ("menu", "menu_high", "menu_hidden", "menu_discard", "menu_discard_ratio"):
+        z["obs_" + k] = np.zeros((n, 640), np.float32)
+    np.savez(tmp_path / "game_100000.npz", **z)
+    (tmp_path / "config.json").write_text(json.dumps({"prefix": "EVAL"}))
+    r = ar.matched_states([str(tmp_path)])
+    assert r["games"] == 1 and r["exact"] == {"accuracy": 0.5, "n": 2} and r["kind_right"] == {"accuracy": 0.5, "n": 2}

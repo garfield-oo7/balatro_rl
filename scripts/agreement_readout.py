@@ -9,6 +9,10 @@ bc_log.json, so the figure is the kept epoch's (optimistic under --keep-best, as
 Usage:
     .balatro/bin/python scripts/agreement_readout.py --run runs/teacher01bca_s1 --data runs/teacher01_data
     .balatro/bin/python scripts/agreement_readout.py --run runs/slot01_s1 --data runs/teacher01_data --out data/slot01/agreement_slot01_s1.json
+    .balatro/bin/python scripts/agreement_readout.py --matched runs/slot01_matched_s1 --out data/slot01/matched_slot01_s1.json
+
+--matched (readout 3): an EVAL recording (record_teacher.py --prefix EVAL --student M --beta 0), where the student acted
+and the teacher labelled; the student's choice is the recorded `acted`, over every game in the folder.
 """
 from __future__ import annotations
 
@@ -70,12 +74,30 @@ def predict(policy, data: dict, keys: list[str], size: int = 2048) -> np.ndarray
     return np.concatenate(out) if out else np.zeros(0, dtype=np.int64)
 
 
+def matched_states(dirs: list[str]) -> dict:
+    """Readout 3: agreement of a student's own actions with the teacher's labels on its own panel states."""
+    import train_bc
+    games = [np.load(f) for d in dirs for f in sorted(Path(d).glob("game_*.npz")) if not f.name.endswith(".tmp.npz")]
+    data = train_bc.stack([{k: z[k] for k in z.files} for z in games])
+    hand = data["phase"] == "selecting_hand"
+    data = {k: v[hand] for k, v in data.items()}
+    return {"games": len(games), **agreement_metrics(data, data["acted"])}
+
+
 def main() -> None:
     p = argparse.ArgumentParser()
-    p.add_argument("--run", required=True, help="a train_bc.py output folder (final.zip and bc_log.json)")
-    p.add_argument("--data", nargs="+", required=True, help="the folders the clone was trained on (its held-out seeds are drawn from them)")
+    p.add_argument("--run", help="a train_bc.py output folder (final.zip and bc_log.json)")
+    p.add_argument("--data", nargs="+", help="the folders the clone was trained on (its held-out seeds are drawn from them)")
+    p.add_argument("--matched", nargs="+", help="readout 3: EVAL recordings of a student's own panel states, instead of --run/--data")
     p.add_argument("--out")
     args = p.parse_args()
+    if args.matched:
+        res = {"matched": args.matched, **matched_states(args.matched)}
+        print(json.dumps(res, indent=1))
+        if args.out:
+            Path(args.out).parent.mkdir(parents=True, exist_ok=True)
+            Path(args.out).write_text(json.dumps(res, indent=1))
+        return
     import torch as th
     from sb3_contrib import MaskablePPO
 

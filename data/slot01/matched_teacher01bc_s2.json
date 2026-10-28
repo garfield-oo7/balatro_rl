@@ -1,0 +1,45 @@
+{
+ "matched": [
+  "runs/teacher01_matched_s2"
+ ],
+ "games": 50,
+ "exact": {
+  "accuracy": 0.47729918509895225,
+  "n": 1718
+ },
+ "non_tie": {
+  "accuracy": 0.34177215189873417,
+  "n": 395
+ },
+ "zero_menu_play": {
+  "accuracy": 0.010723860589812333,
+  "n": 373
+ },
+ "scored_menu_play": {
+  "accuracy": 0.6547842401500938,
+  "n": 1066
+ },
+ "zero_menu_discard": {
+  "accuracy": 0.47058823529411764,
+  "n": 119
+ },
+ "scored_menu_discard": {
+  "accuracy": 0.3875,
+  "n": 160
+ },
+ "kind_right": {
+  "accuracy": 0.7887077997671711,
+  "n": 1718
+ },
+ "student_discard_share": 0.33643771827706637,
+ "teacher_discard_share": 0.16239813736903377,
+ "value_weighted_kind_error": {
+  "mean_gap_lost": 0.014232673682272434,
+  "share_of_gap": 0.27720120549201965,
+  "n": 909
+ },
+ "head_off": {
+  "n": 132,
+  "share": 0.07683352735739232
+ }
+}
