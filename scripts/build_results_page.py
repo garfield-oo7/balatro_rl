@@ -156,7 +156,7 @@ UPGRADE_READ_42404f6 = ("<b>How to read it.</b> From run07 on, every agent score
                         "Amber Acorn boss, whose face-down jokers 42404f6 now hides). run01 to run06 read jackdaw&#39;s own hand "
                         "features, which now ignore face-down cards, so 1 to 12 games per row change and the means move by at most "
                         "0.04 blinds. run02&#39;s sampled row moves more (+0.20 &plusmn; 0.23) because one random stream feeds all 300 "
-                        "games, so one changed game shifts every game after it. No conclusion changes; "
+                        "games, so one changed game can shift the games after it. No conclusion changes; "
                         "<code>notes/decisions/reevaluate_42404f6_paired.txt</code> has every row.")
 
 TEMPLATE = r"""<title>Balatro RL Results</title>
