@@ -60,11 +60,13 @@ def paired_vs_run07() -> list[dict]:
               ("teacher01bca", "teacher01 amendment 1: lr 3e-3, best epoch", "clone"),
               ("slot01", "slot01: per-slot scoring head, cloned", "clone"),
               ("slot01both", "slot01 readout 6: both recorded batches", "clone"),
-              ("gapw01", "gapw01: slot01 plus a gap-weighted kind loss, cloned", "clone"))
+              ("gapw01", "gapw01: slot01 plus a gap-weighted kind loss, cloned", "clone"),
+              ("ft01", "ft01: PPO fine-tune of the gapw01 clones, 1M steps", "other", "@1M"))
     out = []
-    for run, recipe, role in groups:
-        for agent in sorted(a for a in blinds if re.fullmatch(rf"{run}_s\d+\+shopC", a)):
-            k = int(agent.split("_s")[1].split("+")[0])
+    for run, recipe, role, *tag in groups:          # tag: the checkpoint a recipe is judged at (ft01: @1M)
+        tag = re.escape(tag[0]) if tag else ""
+        for agent in sorted(a for a in blinds if re.fullmatch(rf"{run}_s\d+{tag}\+shopC", a)):
+            k = int(agent.split("_s")[1].split("+")[0].split("@")[0])
             out.append(dict(recipe=recipe, role=role, model=agent.split("+")[0], partner=f"run07_s{(k - 1) % 3 + 1}"))
     out += [dict(recipe="lookahead player (scripted, entry 30)", role="lookahead", model="lookahead", partner=f"run07_s{j}") for j in (1, 2, 3)]
     rows = []
