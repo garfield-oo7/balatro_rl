@@ -12,6 +12,12 @@ Ante 8 (24 blinds beaten). The headline number is the panel win rate (`win_rate`
 beaten measure progress while wins are rare. Each experiment's hypothesis states how it moves the
 project toward a higher win rate. The three goals below say how to get there.
 
+**Next deck: Blue Deck, White Stake (one extra hand every blind).** The project moves to it once Red
+Deck is won *consistently*: a win rate of at least 50% on the 300-seed panel, in two evaluations in a
+row (owner, 31 Oct 2026). Both evaluations are recipes judged across their training seeds by the
+usual rules, and neither may win through a loophole. When the bar is met, tell the owner first and
+explain what changes for Blue Deck before training on it.
+
 1. **The owner learns RL and Balatro strategy.** They are new to RL. Every change comes with
    the reasoning, in plain language, and a mistake gets a post-mortem rather than a silent
    fix. Ask before an experiment decision; explain a term on first use or link it to the
