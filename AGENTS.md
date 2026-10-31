@@ -7,6 +7,11 @@ the code's docstrings; read those when you need them rather than expecting them 
 
 ## Goals
 
+**The aim is an agent that wins Balatro: Red Deck, White Stake.** A win means beating the Boss Blind of
+Ante 8 (24 blinds beaten). The headline number is the panel win rate (`win_rate` in the CSVs). Blinds
+beaten measure progress while wins are rare. Each experiment's hypothesis states how it moves the
+project toward a higher win rate. The three goals below say how to get there.
+
 1. **The owner learns RL and Balatro strategy.** They are new to RL. Every change comes with
    the reasoning, in plain language, and a mistake gets a post-mortem rather than a silent
    fix. Ask before an experiment decision; explain a term on first use or link it to the
@@ -23,10 +28,12 @@ the code's docstrings; read those when you need them rather than expecting them 
 3. **Reusable pieces for the Balatro RL community**: wrappers, evaluation tooling, bug
    reports and fixes upstream (jackdaw, balatrobot, sb3-contrib), and clear write-ups.
 
-The game is Balatro, Red Deck at White Stake, trained in the `jackdaw` simulator with
-MaskablePPO; the real game (via balatrobot) is for validation later. Problem levels: **L1**
-hand play only, **L2** antes with a scripted shop, **L3** the full run including the economy.
-The project is at L1. No agent has won a run (Ante 8) and none will until the shop is learned.
+Training runs in the `jackdaw` simulator with MaskablePPO; the real game (via balatrobot) is
+for validation later. Problem levels: **L1** hand play only, **L2** antes with a scripted shop,
+**L3** the full run including the economy. The project is at L1. Wins so far are rare, and
+almost all of them come with the scripted shop: about 1% of panel games (11 in 3,600 for
+run07 with shop C), against one win in any network's own shop. A steady win rate needs the shop learned
+(L2, L3).
 
 ## Setup
 
@@ -103,8 +110,8 @@ Why each skill was adopted, and the project-specific skills still to write (`exp
 ## Glossary
 
 - **Blind**: one of the three fights in an ante (Small, Big, Boss). **Blinds beaten**: the
-  project's main metric, counted from the game state at episode end.
-- **Ante**: a set of three blinds; a run is won at Ante 8. **Round**: avoid; jackdaw's
+  project's progress metric while wins are rare, counted from the game state at episode end.
+- **Ante**: a set of three blinds. **Win**: beating Ante 8's Boss Blind, 24 blinds beaten. **Round**: avoid; jackdaw's
   `rounds_beaten` counts rounds *reached*, which is what misled run01's write-up.
 - **Panel**: the fixed set of evaluation seeds every agent plays (300 seeds, offset 100000),
   so results are paired. **Training seed**: the `--seed` that initialises the network and the
