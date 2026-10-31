@@ -1,0 +1,82 @@
+{
+ "engine": "rust jackdaw 0.2.2",
+ "python": "3.13.16",
+ "n": 20000,
+ "timer_floor_us": 0.037,
+ "5 jokers": {
+  "totals": {
+   "flush5": 1955,
+   "pair2": 128,
+   "high1": 128
+  },
+  "clone (copy)": {
+   "best_us": 1.691,
+   "median_us": 1.718,
+   "spread_us": 0.057
+  },
+  "preview_play flush5": {
+   "best_us": 30.511,
+   "median_us": 31.558,
+   "spread_us": 1.442
+  },
+  "preview_play pair2": {
+   "best_us": 21.158,
+   "median_us": 21.951,
+   "spread_us": 1.025
+  },
+  "preview_play high1": {
+   "best_us": 21.3,
+   "median_us": 21.937,
+   "spread_us": 1.63
+  },
+  "structural combos": 2,
+  "whole board (max preview_play over the structural combos)": {
+   "best_us": 51.637,
+   "median_us": 52.042,
+   "spread_us": 1.518
+  },
+  "all 218 combos, whole board": {
+   "best_us": 4742.829,
+   "median_us": 4806.731,
+   "spread_us": 368.738
+  }
+ },
+ "5 jokers + bloodstone": {
+  "totals": {
+   "flush5": 3081,
+   "pair2": 160,
+   "high1": 160
+  },
+  "clone (copy)": {
+   "best_us": 1.64,
+   "median_us": 1.676,
+   "spread_us": 0.048
+  },
+  "preview_play flush5": {
+   "best_us": 29.647,
+   "median_us": 32.511,
+   "spread_us": 4.415
+  },
+  "preview_play pair2": {
+   "best_us": 22.668,
+   "median_us": 22.813,
+   "spread_us": 1.269
+  },
+  "preview_play high1": {
+   "best_us": 21.715,
+   "median_us": 23.771,
+   "spread_us": 4.993
+  },
+  "structural combos": 2,
+  "whole board (max preview_play over the structural combos)": {
+   "best_us": 51.802,
+   "median_us": 52.103,
+   "spread_us": 1.729
+  },
+  "all 218 combos, whole board": {
+   "best_us": 4757.796,
+   "median_us": 5522.317,
+   "spread_us": 821.444
+  }
+ }
+}

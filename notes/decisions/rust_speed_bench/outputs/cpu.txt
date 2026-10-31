@@ -1,0 +1,6 @@
+CPU(s):                                  16
+Model name:                              AMD Ryzen 7 5825U with Radeon Graphics
+CPU(s) scaling MHz:                      57%
+CPU max MHz:                             4547.9458
+CPU min MHz:                             410.9590
+powersave

@@ -1,0 +1,24 @@
+2026-10-31T12:04:23Z 1b ppo run07 ca0c061 rep 1: load 1.75 2.23 3.58 | free 9679 MB | ft01 active: 0
+|    fps                     | 859         |
+|    fps                     | 831         |
+done: 20480 steps in 0.4 min (786 steps/s incl. training); model at runs/jdu_smoke_run07_ca0c061_1/final.zip
+2026-10-31T12:04:54Z 1b ppo run07 42404f6 rep 1: load 5.68 3.12 3.83 | free 9087 MB | ft01 active: 0
+|    fps                     | 945         |
+|    fps                     | 939         |
+done: 20480 steps in 0.4 min (880 steps/s incl. training); model at runs/jdu_smoke_run07_42404f6_1/final.zip
+2026-10-31T12:05:21Z 1b ppo run07 ca0c061 rep 2: load 7.69 3.82 4.04 | free 9885 MB | ft01 active: 0
+|    fps                     | 953         |
+|    fps                     | 915         |
+done: 20480 steps in 0.4 min (859 steps/s incl. training); model at runs/jdu_smoke_run07_ca0c061_2/final.zip
+2026-10-31T12:05:49Z 1b ppo run07 42404f6 rep 2: load 8.14 4.29 4.19 | free 9489 MB | ft01 active: 0
+|    fps                     | 933         |
+|    fps                     | 945         |
+done: 20480 steps in 0.4 min (899 steps/s incl. training); model at runs/jdu_smoke_run07_42404f6_2/final.zip
+2026-10-31T12:06:16Z 1b ppo run07 ca0c061 rep 3: load 9.16 4.84 4.37 | free 9727 MB | ft01 active: 0
+|    fps                     | 900         |
+|    fps                     | 916         |
+done: 20480 steps in 0.4 min (872 steps/s incl. training); model at runs/jdu_smoke_run07_ca0c061_3/final.zip
+2026-10-31T12:06:44Z 1b ppo run07 42404f6 rep 3: load 9.22 5.18 4.50 | free 9777 MB | ft01 active: 0
+|    fps                     | 1055        |
+|    fps                     | 1044        |
+done: 20480 steps in 0.3 min (993 steps/s incl. training); model at runs/jdu_smoke_run07_42404f6_3/final.zip

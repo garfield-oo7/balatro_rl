@@ -1,0 +1,6 @@
+2026-10-31T12:07:08Z 1c ppo ft01 ca0c061: load 9.41 5.53 4.63 | free 9868 MB | ft01 active: 0
+|    fps                | 32       |
+done: 4096 steps in 2.8 min (25 steps/s incl. training); model at runs/jdu_smoke_ft01_ca0c061/final.zip
+2026-10-31T12:10:00Z 1c ppo ft01 42404f6: load 4.56 5.14 4.65 | free 9616 MB | ft01 active: 0
+|    fps                | 48       |
+done: 4096 steps in 2.1 min (32 steps/s incl. training); model at runs/jdu_smoke_ft01_42404f6/final.zip

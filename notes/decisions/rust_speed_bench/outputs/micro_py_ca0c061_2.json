@@ -1,0 +1,136 @@
+{
+ "engine": "python jackdaw ca0c061",
+ "python": "3.13.16",
+ "n": 2000,
+ "timer_floor_us": 0.036,
+ "5 jokers": {
+  "totals": {
+   "flush5": 1955,
+   "pair2": 128,
+   "high1": 128
+  },
+  "Scorer() (freeze)": {
+   "best_us": 59.046,
+   "median_us": 59.986,
+   "spread_us": 2.613
+  },
+  "pickle.loads (copy)": {
+   "best_us": 72.555,
+   "median_us": 73.137,
+   "spread_us": 1.643
+  },
+  "total flush5": {
+   "best_us": 646.655,
+   "median_us": 655.525,
+   "spread_us": 15.334
+  },
+  "bounds flush5": {
+   "best_us": 646.448,
+   "median_us": 649.753,
+   "spread_us": 18.614
+  },
+  "total pair2": {
+   "best_us": 509.238,
+   "median_us": 518.546,
+   "spread_us": 33.576
+  },
+  "bounds pair2": {
+   "best_us": 521.38,
+   "median_us": 525.444,
+   "spread_us": 32.755
+  },
+  "total high1": {
+   "best_us": 540.349,
+   "median_us": 543.7,
+   "spread_us": 27.399
+  },
+  "bounds high1": {
+   "best_us": 548.943,
+   "median_us": 558.313,
+   "spread_us": 24.544
+  },
+  "structural combos": 2,
+  "structural list": [
+   [
+    0
+   ],
+   [
+    0,
+    1,
+    2,
+    3,
+    4
+   ]
+  ],
+  "whole board (Scorer + max over combos)": {
+   "best_us": 1440.183,
+   "median_us": 1490.336,
+   "spread_us": 97.778
+  }
+ },
+ "5 jokers + bloodstone": {
+  "totals": {
+   "flush5": 3782,
+   "pair2": 128,
+   "high1": 128
+  },
+  "Scorer() (freeze)": {
+   "best_us": 60.571,
+   "median_us": 60.655,
+   "spread_us": 1.315
+  },
+  "pickle.loads (copy)": {
+   "best_us": 77.766,
+   "median_us": 79.079,
+   "spread_us": 8.081
+  },
+  "total flush5": {
+   "best_us": 805.751,
+   "median_us": 813.329,
+   "spread_us": 105.355
+  },
+  "bounds flush5": {
+   "best_us": 1337.727,
+   "median_us": 1360.42,
+   "spread_us": 93.914
+  },
+  "total pair2": {
+   "best_us": 550.387,
+   "median_us": 551.686,
+   "spread_us": 10.905
+  },
+  "bounds pair2": {
+   "best_us": 1053.439,
+   "median_us": 1093.663,
+   "spread_us": 58.86
+  },
+  "total high1": {
+   "best_us": 553.61,
+   "median_us": 574.432,
+   "spread_us": 23.863
+  },
+  "bounds high1": {
+   "best_us": 1077.979,
+   "median_us": 1096.79,
+   "spread_us": 48.814
+  },
+  "structural combos": 2,
+  "structural list": [
+   [
+    0
+   ],
+   [
+    0,
+    1,
+    2,
+    3,
+    4
+   ]
+  ],
+  "whole board (Scorer + max over combos)": {
+   "best_us": 1497.476,
+   "median_us": 1512.676,
+   "spread_us": 168.545
+  }
+ }
+}
