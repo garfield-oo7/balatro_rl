@@ -29,13 +29,17 @@ Seeds are never dropped or replaced quietly; a stopped seed is reported and coun
 - Evaluate each seed when it finishes with a queue unit (pattern: `logs/run10_eval_queue.sh`): plain rows
   (`reevaluate.py --agents`), then the shop C panel (`scripted_shop.py --run R --models R_sK --arms A C --versus
   run07 --record --out runs/R_sK_shopC_panel`), 2 workers beside training.
+- Arm a **heartbeat** before the first unit starts: a T3 `schedule_task` bound to this thread
+  (`bindToCurrentThread: true`, interval about 2 h). Its prompt says: check the units, logs and campaign log; take the
+  next protocol step; end the turn at once if nothing changed. Log its id. An agent-side wait stops after 2 hours
+  and nothing wakes the thread when a unit ends: ft01 sat idle for 39 hours with its results unread.
 
 ### 4. Monitor
 - Pre-registered stop rules at their steps (KL and clip in the first 500k, blinds at 1M). When one fires: stop the
   seed, keep its folder renamed `*_stopped_<step>`, diagnose, and bring the owner a recommendation.
 - Early-warning signs at 300k (monitoring only, not stop rules): pack openings above 2% of actions, rerolls under
   1%, card buys under 4%, or training blinds under half of a healthy seed's.
-- Agent-side waits time out after 2 hours; re-arm them, and let systemd units do the actual work.
+- Agent-side waits time out after 2 hours; let systemd units do the work and the heartbeat (step 3) wake the thread.
 
 ### 5. Recover
 A reboot kills all units. Resume each unfinished seed from its last 50k checkpoint with `--resume` into the same
@@ -57,7 +61,8 @@ run name (log to `logs/<run>.resume.log`), restart the queues, and log a crash a
    (seeds, recipe, verdict rule, stopping) are the owner's call: ask, then log the amendment.
 
 ### 7. Close the experiment
-Verdict per the frozen rule; then AGENTS.md "After every training run" (data rows, results page, notebook entry,
+Delete the heartbeat (`delete_scheduled_task`): it wakes this thread only, so the next thread arms its own. Verdict
+per the frozen rule; then AGENTS.md "After every training run" (data rows, results page, notebook entry,
 README row, failure analysis, next hypothesis); the show-me-your-work audit and independent trail review with an
 "Attention" section. **Done when** all of that is committed and the handoff (step 8) is written.
 
@@ -83,6 +88,6 @@ otherwise lead with the result. Numbers in small tables. Push to GitHub only whe
 - A file-pattern check that greps a log before the log exists prints an error, not a zero.
 
 **Handoff template** (`notes/decisions/handoff.md`):
-experiment and its pre-registration path; campaign log path; what is running (units, runs, steps, expected end
-in SGT); what finished, with results and log rows; open decisions waiting on the owner; next steps in order;
+experiment and its pre-registration path; campaign log path; the heartbeat (scheduled task id, or "deleted"); what
+is running (units, runs, steps, expected end in SGT); what finished, with results and log rows; open decisions waiting on the owner; next steps in order;
 standing owner instructions in force (e.g. the advisor round); anything unusual on the box.
