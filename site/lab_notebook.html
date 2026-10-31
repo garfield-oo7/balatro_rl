@@ -1186,7 +1186,7 @@ scripts/sync_machines.sh pull user@mac --go                              # bring
 </div>
 
 <div class="entry" id="jackdaw-42404f6">
-  <div class="head"><span class="num">37</span><h2>The simulator moves to jackdaw 42404f6. Every replayed agent plays the same, except one extra win at an Ante 8 boss; no conclusion changes. Training is 5% faster.</h2><span class="date">31 Oct 2026</span></div>
+  <div class="head"><span class="num">37</span><h2>The simulator moves to jackdaw 42404f6. From run07 on every agent plays the same, game for game, except one extra win at an Ante 8 boss; older agents move by at most 0.04 blinds; no conclusion changes. Training is 5% faster.</h2><span class="date">31 Oct 2026</span></div>
   <p class="note">Complete on 1 Nov 2026. The replay and the speed measurements ran after ft01 had released the machine. Opus and a GPT-6.1-Sol fact-finder agreed on the facts before a fresh advisor planned the work. Decision log: notes/decisions/jackdaw_upgrade_campaign.tsv; facts: notes/decisions/jackdaw_upgrade_facts.md; plan: notes/decisions/advisor/jackdaw_upgrade_plan.md.</p>
   <div class="files">scripts/balatro_wrappers.py · scripts/reevaluate.py · scripts/build_results_page.py · scripts/scripted_shop.py, lookahead_shop_panel.py, failure_analysis.py, board_matched.py, shop_sample_size.py · tests/test_fast_enumeration.py · tests/test_forced_card.py · tests/test_upgrade_tooling.py · tests/fixtures/42404f6/ · notes/decisions/jackdaw_upgrade_facts.md</div>
   <h3>Why</h3>
@@ -1207,8 +1207,9 @@ scripts/sync_machines.sh pull user@mac --go                              # bring
   <tr><td>run02, sampled</td><td>1</td><td>155</td><td>+0.20 &plusmn; 0.23</td><td>0 &rarr; 0</td></tr></table>
   <ul><li><b>The one changed game is at Amber Acorn.</b> gapw01_s2 + C reached the Ante 8 boss on seed 100276 on both versions; the boss was Amber Acorn on both (replayed to confirm, <code>notes/decisions/reevaluate_42404f6/</code>). It flips the jokers face down. 42404f6 hides face-down jokers from the observation, ca0c061 showed them, so the network saw less and played differently, and this time won. One game cannot say whether hiding them helps or hurts.</li>
   <li><b>The escalation rule did not trigger.</b> The plan said in advance: if any game of an agent from run07 on changes before Ante 8 (below 21 blinds), stop and look for a bug. None did. The plan also bounded the change in any mean with shop C at 0.08 blinds, because only Ante 8 games can change; the observed change is 0.003.</li>
-  <li><b>run01 to run06 change a little, as expected.</b> They read jackdaw's own hand features, which now leave out face-down cards (The Wheel, The House, The Mark and The Fish turn cards face down at any ante). The changed games end at 5 to 8 blinds, at those bosses.</li>
+  <li><b>run01 to run06 change a little, as expected.</b> They read jackdaw's own hand features, which now leave out face-down cards (The Wheel, The House, The Mark and The Fish turn cards face down at any ante). In every row the earliest changed game ends at 5 to 8 blinds (an Ante 2 or 3 boss); changed games run on to as many as 19 blinds, because a changed observation changes the rest of that game.</li>
   <li><b>run02's sampled row moves more, for a known reason.</b> A sampled evaluation draws every action from one random stream, seeded once for all 300 games. When one game changes length, the later games can get different draws. The first game already differs, which fits 155 changed games; the interval contains zero.</li>
+  <li><b>Not in the table.</b> run01's sampled row (1 game, 0 &rarr; 1 blind) and random play (no change).</li>
   <li><b>New rows.</b> Nine sampled rows (gapw01, slot01, slot01both, two teacher01bca) were never recorded on ca0c061 and have no partner to compare with.</li></ul>
   <h3>What was observed: speed</h3>
   <ul><li>Random play, one core, 20,000 steps, median of 3: plain env 1,800 &rarr; 2,269 steps/s (+26%), run07's env 721 &rarr; 813 (+13%), run10's env (scored discards) 104 &rarr; 112 (+8%).</li>
@@ -1217,7 +1218,7 @@ scripts/sync_machines.sh pull user@mac --go                              # bring
   <h3>What this does and does not mean</h3>
   <ul><li>Every result in this notebook stands. The recorded numbers stay on ca0c061; comparisons stay within one version. From now on new agents train and are measured on 42404f6.</li>
   <li>The engine is not much faster for us. Its scoring is about twice as fast, but our training spends most of its time elsewhere. A Rust port of jackdaw was measured separately (<code>notes/decisions/rust_speed_measurement.md</code>): about 1.6&times; for run07's recipe and nothing for shop C or the lookahead with today's Rust interface, so the project stays on Python.</li>
-  <li>Not replayed (decided in advance): the other shop variants and older checkpoints with shop C, and the lookahead + C panel. 58 rows in all, recorded on ca0c061 only. The lookahead panel is queued for the next campaign.</li></ul>
+  <li>Not replayed (decided in advance): the other shop variants, shop C with older checkpoints and with teacher01 and slot01both, and the lookahead and greedy + C panels. 58 rows in all, recorded on ca0c061 only. The lookahead panel is queued for the next campaign.</li></ul>
   <h3>What this suggests next</h3>
   <p>shop01 (entry 36): teach the network shop C's job. It can start now, on 42404f6.</p>
   <h3>Learn</h3>
