@@ -7,6 +7,8 @@ import json
 import sys
 from pathlib import Path
 
+import pytest
+
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 import scripted_shop as ss  # noqa: E402
@@ -15,8 +17,12 @@ from lookahead_shop_panel import ScriptedHandModel, harness_check, play_game, ru
 
 
 def test_greedy_through_the_driver_equals_the_recorded_greedy_baseline():
+    from reevaluate import data_dir
+    path = data_dir() / "baseline_greedy.json"            # the installed jackdaw's record: compare within one version
+    if not path.exists():
+        pytest.skip(f"no {path.relative_to(ROOT)} yet: baselines.py --policy greedy --out {path.relative_to(ROOT)}")
     rows = run_job(("greedy", "A", [100_000, 100_001, 100_002, 100_003], None))["rows"]
-    rec = {r["seed"]: r for r in json.load(open(ROOT / "data" / "jackdaw_ca0c061" / "baseline_greedy.json"))["per_seed"]}
+    rec = {r["seed"]: r for r in json.load(open(path))["per_seed"]}
     assert [(r["blinds"], r["steps"]) for r in rows] == [(rec[s]["blinds"], rec[s]["steps"]) for s in (100_000, 100_001, 100_002, 100_003)]
     assert harness_check(rows) == (4, 0)
     assert all(r["shop_visits"] == 0 or r["dollars_at_shops"] for r in rows)

@@ -21,6 +21,18 @@ import failure_analysis as fa  # noqa: E402
 import scripted_shop as ss  # noqa: E402
 from balatro_wrappers import DEFAULT_ACTIONS, set_action_space  # noqa: E402
 
+
+@pytest.fixture(autouse=True)
+def _ca0c061_records(monkeypatch):
+    """These tests use the shop C games and readouts recorded on jackdaw ca0c061 as their input dataset (frozen bands,
+    recorded fatal games). Since the move to 42404f6 the scripts default to the installed version's records
+    (reevaluate.data_dir), so the dataset is named here; the live replays then also check that the installed jackdaw
+    reproduces those ca0c061 games."""
+    from reevaluate import data_dir
+    monkeypatch.setattr(fa, "RUNS", data_dir("ca0c061") / "shop_baseline")
+    monkeypatch.setattr(fa, "OUT", data_dir("ca0c061") / "failure_analysis")
+
+
 RUN07 = ROOT / "runs" / "run07_s1" / "final.zip"
 RUN10 = ROOT / "runs" / "run10_s3" / "final.zip"
 needs_run07 = pytest.mark.skipif(not RUN07.exists(), reason="run07_s1 model not present (runs/ is git-ignored)")

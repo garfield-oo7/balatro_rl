@@ -2,7 +2,7 @@
 
 Which hand player clears the blinds a run died on, when every player gets the same board and the
 same deck order? For each panel game of a "fatal" agent J with scripted shop C (recorded rows in
-data/jackdaw_ca0c061/shop_baseline/<J>+shopC/), the game is played again exactly (play_seed with
+data/jackdaw_<installed commit>/shop_baseline/<J>+shopC/), the game is played again exactly (play_seed with
 ShopController("C"); checked against the recorded blinds and steps), then from the first hand of
 the blind it died on, other models play that blind until it resolves (failure_analysis.play_blind):
 
@@ -32,7 +32,7 @@ Usage:
     .balatro/bin/python scripts/board_matched.py --fatal run07 --players run10 run07 --workers 2 \
         --out data/jackdaw_ca0c061/board_matched_run10 --ckpt runs/board_matched_run10                   # run10 readout 2
     .balatro/bin/python scripts/board_matched.py --fatal run07 --summarize
-Writes data/jackdaw_ca0c061/board_matched/<fatal>_fatal.csv and summary_<fatal>_fatal.txt.
+Writes data/jackdaw_<installed commit>/board_matched/<fatal>_fatal.csv and summary_<fatal>_fatal.txt.
 """
 from __future__ import annotations
 
@@ -48,11 +48,12 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import failure_analysis as fa  # noqa: E402
+from reevaluate import data_dir  # noqa: E402
 import scripted_shop as ss  # noqa: E402
 from evaluate import make_env  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
-OUT = ROOT / "data" / "jackdaw_ca0c061" / "board_matched"
+OUT = data_dir() / "board_matched"
 N_SAMPLED = 8
 
 

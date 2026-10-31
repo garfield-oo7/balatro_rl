@@ -23,7 +23,7 @@ Usage:
     .balatro/bin/python scripts/failure_analysis.py --run run08 --workers 12           # run08 (entry 27)
     .balatro/bin/python scripts/failure_analysis.py --run run10 --workers 2            # run10: its own env (scripted_shop.recipe_flags)
     .balatro/bin/python scripts/failure_analysis.py --run lookahead --workers 6        # lookahead + C (teacher01 readout 10): step-0 env, no sampled counterfactual
-Writes data/jackdaw_ca0c061/failure_analysis/<agent>+shopC.csv and prints the summary (summary.txt for
+Writes data/jackdaw_<installed commit>/failure_analysis/<agent>+shopC.csv and prints the summary (summary.txt for
 run07, summary_<run>.txt otherwise), with the run08 pre-registration's per-band readouts (`bands`).
 """
 from __future__ import annotations
@@ -41,6 +41,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import scripted_shop as ss  # noqa: E402
+from reevaluate import data_dir  # noqa: E402
 from balatro_wrappers import GAME_OVER_PHASE, PLAYING_PHASE, run_wrapper_of  # noqa: E402
 from baselines import ScriptedPlayer, best_play  # noqa: E402
 from diagnose_hand_play import prepare_state  # noqa: E402
@@ -51,11 +52,11 @@ from pure_score import Scorer  # noqa: E402
 from shop_analysis import joker_type  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
-OUT = ROOT / "data" / "jackdaw_ca0c061" / "failure_analysis"
-RUNS = ROOT / "data" / "jackdaw_ca0c061" / "shop_baseline"
+OUT = data_dir() / "failure_analysis"
+RUNS = data_dir() / "shop_baseline"
 N_SAMPLED, N_CEILING, N_RESAMPLE = 8, 32, 4000
 SCRIPTED = ("lookahead", "greedy")                 # scripted hand players (lookahead_shop_panel.py), analysed as an "agent"
-STEP0 = ROOT / "data" / "jackdaw_ca0c061" / "step0_lookahead_shopC" / "per_seed.csv"
+STEP0 = ROOT / "data" / "jackdaw_ca0c061" / "step0_lookahead_shopC" / "per_seed.csv"   # recorded on ca0c061 only (jackdaw upgrade plan F.2)
 
 
 def env_flags(agent: str) -> dict:
@@ -68,6 +69,10 @@ def env_flags(agent: str) -> dict:
 
 def scripted_recorded(kind: str) -> dict:
     """The step-0 panel's recorded + C rows of a scripted player, by seed (the replay check's reference)."""
+    from reevaluate import jackdaw_commit
+    if jackdaw_commit() != "ca0c061":
+        print(f"CAVEAT: the step-0 lookahead games were recorded on jackdaw ca0c061, this is {jackdaw_commit()}: "
+              "the lookahead side of every pairing crosses versions until the step-0 panel is replayed here", file=sys.stderr)
     return {int(r["seed"]): r for r in csv.DictReader(open(STEP0)) if r["player"] == kind and r["arm"] == "C"}
 
 

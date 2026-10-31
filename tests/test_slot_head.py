@@ -4,6 +4,8 @@ for every PlayHand and Discard slot, stay off where that map does not hold (outs
 notes/decisions/advisor/slot01_draft_review.md section 1."""
 from __future__ import annotations
 
+import inspect
+
 import json
 import subprocess
 import sys
@@ -61,7 +63,10 @@ def test_layout_matches_jackdaws_enumeration_for_every_hand_size():
     from slot_head import N_SLOTS, layout_tables
     sel, kind = layout_tables()
     for h in range(1, 9):
-        combos = jw._card_combos(np.arange(h), 1, 5)  # noqa: SLF001
+        if "stop" in inspect.signature(jw._card_combos).parameters:  # noqa: SLF001  jackdaw 42404f6+: (tuple, first, stop exclusive)
+            combos = jw._card_combos(tuple(range(h)), 1, 6)  # noqa: SLF001
+        else:                                                                     # ca0c061: (array, min, max inclusive)
+            combos = jw._card_combos(np.arange(h), 1, 5)  # noqa: SLF001
         for hp in (0, 1):
             for hd in (0, 1):
                 lay = h * 4 + hp * 2 + hd

@@ -29,6 +29,10 @@ RunWrapper fixes three things found in run01 (see site/lab_notebook.html, entry 
    card into every play and discard; the engine raises on a combo without it, but jackdaw's
    action table and mask do not know about it (upstream bug, notes/upstream). action_masks()
    masks every play/discard combo that leaves the forced card out.
+   jackdaw 42404f6 fixed the bug upstream (issue #31) by dropping those combos from the action table itself,
+   which moves every later index: our networks read index k as the k-th combo of the hand and the slot head
+   assumes full blocks. install_full_card_table keeps the full table on any jackdaw (the mask decides legality,
+   as before); the engine's part of that fix, clearing stale forced flags, is kept.
 8. Episode endings and scripted steps (training-process audit, 19 Oct 2026, items 2, 3 and 10).
    A game over gets r_loss (or r_win); a step-cap truncation gets r_truncation (0 by default:
    SB3 bootstraps the value of the last observation, so "you lost" and "this continues" must not
@@ -41,6 +45,7 @@ RunWrapper fixes three things found in run01 (see site/lab_notebook.html, entry 
 from __future__ import annotations
 
 import functools
+import inspect
 import os
 from collections import Counter
 from typing import Any
@@ -91,11 +96,29 @@ def install_fast_enumeration() -> None:
     min, max), and FactoredAction a frozen dataclass. This caches the first and interns the second,
     process-wide, in jackdaw's module namespace. The tables are identical element for element (checked
     over 3,000 random steps and by a bit-identical 16,384-step training run); the legacy 200-combo
-    dropout still draws from the same list with the same rng. BALATRO_FAST_ENUM=0 switches it off."""
-    if os.environ.get("BALATRO_FAST_ENUM", "1") in ("", "0"):
+    dropout still draws from the same list with the same rng. BALATRO_FAST_ENUM=0 switches it off.
+    jackdaw 42404f6 and later cache the card actions themselves (`_cached_card_actions`, upstream PR #27) and call
+    `_card_combos` with a different signature, so there the patch is not installed (tests/test_fast_enumeration.py)."""
+    if os.environ.get("BALATRO_FAST_ENUM", "1") in ("", "0") or hasattr(_jw, "_cached_card_actions"):
         return
     _jw._card_combos = _fast_card_combos  # noqa: SLF001
     _jw.FactoredAction = _interned_factored_action
+
+
+_orig_card_actions = getattr(_jw, "_card_actions", None)  # 42404f6+ only
+
+
+def _unfiltered_card_actions(action_type, entity_target, legal_cards, min_select, max_select, rng, required=None):
+    return _orig_card_actions(action_type, entity_target, legal_cards, min_select, max_select, rng)
+
+
+def install_full_card_table() -> None:
+    """Wrapper note 6: build PlayHand/Discard blocks without jackdaw's Cerulean Bell filter (issue #31, 42404f6+), so
+    action index k keeps meaning the k-th combo of the hand; RunWrapper.action_masks masks the combos without the
+    forced card. jackdaw looks `_card_actions` up by module global at every enumeration. No-op on ca0c061, which
+    has no filter (tests/test_forced_card.py)."""
+    if _orig_card_actions is not None and "required" in inspect.signature(_orig_card_actions).parameters:
+        _jw._card_actions = _unfiltered_card_actions  # noqa: SLF001
 
 
 DEFAULT_ACTIONS = 500       # jackdaw's MAX_ACTIONS; run10 trains with 640 (audit item 1: no subsample past 500)
@@ -113,6 +136,7 @@ def make_base_env(max_steps: int = 600, seed_prefix: str = "TRAIN", reward_shapi
     set_combo_budget(full_combos)
     set_action_space(actions)
     install_fast_enumeration()
+    install_full_card_table()
     return BalatroGymnasiumEnv(
         adapter_factory=DirectAdapter,
         back_keys=["b_red"],

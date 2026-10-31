@@ -20,17 +20,22 @@ def read(name: str) -> list[dict]:
         return list(csv.DictReader(f))
 
 
-UPGRADE = "ca0c061"     # jackdaw version the agents were re-evaluated on (scripts/reevaluate.py)
+RECORD = "ca0c061"      # jackdaw version the cards after the upgrade cards were measured on (entries 22-36)
+UPGRADES = [("e66de78", "ca0c061"), ("ca0c061", "42404f6")]   # simulator moves, each replayed by scripts/reevaluate.py
 
 
-def upgrade_table(summary: list[dict]) -> str:
-    """Rows of the simulator-upgrade card: each agent on e66de78 (eval_summary.csv) and on UPGRADE."""
-    path = DATA / f"jackdaw_{UPGRADE}" / "eval_summary.csv"
-    if not path.exists():
+def version_summary(version: str) -> str:
+    """eval_summary.csv of a version, relative to data/: e66de78's is the top-level file."""
+    return "eval_summary.csv" if version == "e66de78" else f"jackdaw_{version}/eval_summary.csv"
+
+
+def upgrade_table(old_version: str, new_version: str) -> str:
+    """Rows of one simulator-upgrade card: each agent on the old version and on the new one, paired by agent and mode."""
+    if not (DATA / version_summary(new_version)).exists():
         return "<tr><td colspan=5>not re-evaluated yet</td></tr>"
-    old = {(r["agent"], r["mode"]): r for r in summary}
+    old = {(r["agent"], r["mode"]): r for r in read(version_summary(old_version))}
     rows = []
-    for r in read(f"jackdaw_{UPGRADE}/eval_summary.csv"):
+    for r in read(version_summary(new_version)):
         o = old.get((r["agent"], r["mode"]))
         if o is None:
             continue
@@ -44,11 +49,11 @@ def upgrade_table(summary: list[dict]) -> str:
 
 def paired_vs_run07() -> list[dict]:
     """Each model + shop C minus its run07_sJ + shop C partner per panel seed (J = ((K - 1) mod 3) + 1, the
-    pre-registered pairing of entries 27, 31 and 32), mean and 95% CI, from jackdaw_<UPGRADE>/per_seed.csv."""
+    pre-registered pairing of entries 27, 31 and 32), mean and 95% CI, from jackdaw_<RECORD>/per_seed.csv (measured there)."""
     import math
     import re
     import statistics as st
-    path = DATA / f"jackdaw_{UPGRADE}" / "per_seed.csv"
+    path = DATA / f"jackdaw_{RECORD}" / "per_seed.csv"
     if not path.exists():
         return []
     blinds: dict[str, dict[int, int]] = {}
@@ -123,18 +128,30 @@ def main() -> None:
     for r in curves:
         if r["metric"] in PAGE_METRICS:                # the page draws these; the CSV keeps every exported scalar
             series.setdefault(r["metric"], {}).setdefault(r["run"], []).append([int(r["step"]), float(r["value"])])
-    up = DATA / f"jackdaw_{UPGRADE}"
-    summary2 = read(f"jackdaw_{UPGRADE}/eval_summary.csv") if (up / "eval_summary.csv").exists() else []
-    hist2 = read(f"jackdaw_{UPGRADE}/eval_histogram.csv") if (up / "eval_histogram.csv").exists() else []
+    up = DATA / f"jackdaw_{RECORD}"
+    summary2 = read(f"jackdaw_{RECORD}/eval_summary.csv") if (up / "eval_summary.csv").exists() else []
+    hist2 = read(f"jackdaw_{RECORD}/eval_histogram.csv") if (up / "eval_histogram.csv").exists() else []
     paired = paired_vs_run07()
     payload = json.dumps({"series": series, "summary": summary, "hist": hist, "runs": runs, "summary2": summary2, "hist2": hist2, "paired": paired},
                          separators=(",", ":"))
-    html = (TEMPLATE.replace("__DATA__", payload).replace("__DATE__", date.today().strftime("%-d %b %Y"))
-            .replace("__UPGRADE_ROWS__", upgrade_table(summary))
+    html = TEMPLATE
+    for old, new in UPGRADES:
+        html = html.replace(f"__UPGRADE_ROWS_{old}_{new}__", upgrade_table(old, new))
+    html = html.replace("__UPGRADE_NOTE_42404f6__", UPGRADE_NOTE_42404f6).replace("__UPGRADE_READ_42404f6__", UPGRADE_READ_42404f6)
+    html = (html.replace("__DATA__", payload).replace("__DATE__", date.today().strftime("%-d %b %Y"))
+
             .replace("__PAIRED_ROWS__", paired_table(paired)).replace("__PAIRED_READ__", paired_read(paired)))
     OUT.write_text(html)
     print(f"wrote {OUT} ({len(html)//1024} KB)")
 
+
+# Text of the 42404f6 upgrade card; written from the replay (notebook entry "The simulator moves to jackdaw 42404f6").
+UPGRADE_NOTE_42404f6 = ("On 31 Oct 2026 the project moves from jackdaw ca0c061 to 42404f6, upstream main's last Python-engine "
+                        "commit: faster action enumeration and scoring, face-down cards hidden from jackdaw's hand features and "
+                        "face-down jokers blanked, and Cerulean Bell's stale forced flag cleared. The same models are replayed on "
+                        "the same 300 panel seeds with the same flags (<code>scripts/reevaluate.py</code>, "
+                        "<code>data/jackdaw_42404f6/</code>). Mean blinds per run &plusmn; 95% CI across panel seeds.")
+UPGRADE_READ_42404f6 = "<b>How to read it.</b> Replay in progress; this card is filled in when it finishes."
 
 TEMPLATE = r"""<title>Balatro RL Results</title>
 <meta charset="utf-8">
@@ -216,12 +233,24 @@ tr.best td { background: var(--felt-soft); }
 <div class="tiles" id="tiles"></div>
 
 <div class="grid one">
+  <div class="card" id="upgrade-42404f6">
+    <h2>Simulator upgrade: every agent re-evaluated on jackdaw 42404f6</h2>
+    <p class="note">__UPGRADE_NOTE_42404f6__</p>
+    <div class="tablewrap"><table>
+      <tr><th>Agent</th><th class=num>ca0c061</th><th class=num>42404f6</th><th class=num>Change</th><th class=num>Best run (42404f6)</th></tr>
+      __UPGRADE_ROWS_ca0c061_42404f6__
+    </table></div>
+    <p class="read">__UPGRADE_READ_42404f6__</p>
+  </div>
+</div>
+
+<div class="grid one">
   <div class="card" id="upgrade">
     <h2>Simulator upgrade: every agent re-evaluated on jackdaw ca0c061</h2>
     <p class="note">Every number on this page below this card was measured on jackdaw e66de78. On 16 Oct 2026 the project moved to ca0c061 (upstream fixes for issues #19–#24: consumables usable while a pack is open, Observatory, Credit Card, Baseball Card, Glass Joker). The same models were replayed on the same 300 panel seeds with the same flags (<code>scripts/reevaluate.py</code>, <code>data/jackdaw_ca0c061/</code>). Rows measured in the mutated game (entry 19) are not replayed; their real-game rows are. Mean blinds per run ± 95% CI across panel seeds.</p>
     <div class="tablewrap"><table>
       <tr><th>Agent</th><th class=num>e66de78</th><th class=num>ca0c061</th><th class=num>Change</th><th class=num>Best run (ca0c061)</th></tr>
-      __UPGRADE_ROWS__
+      __UPGRADE_ROWS_e66de78_ca0c061__
     </table></div>
     <p class="read" id="upgrade-read"><b>How to read it.</b> Nothing on this page changes its meaning. Every change is between −0.18 and +0.15 blinds, inside each row's own interval; 0 to 53 of the 300 games come out differently, the ones where a changed rule comes into play. Paired seed for seed on the new simulator, run06 still leads run05r by +3.32 / +2.10 / +2.65 blinds per run (e66de78: +3.38 / +2.07 / +2.61), and run05r against run04 at 5M is +0.60 / +0.61 / +0.01 (e66de78: +0.83 / +0.62 / −0.03), so the hand summary alone is still not a measured improvement. Seed for seed, run06 and run05r move by −0.13 to −0.01 blinds; only run06_s1's interval (−0.13 ± 0.11) excludes zero. The lookahead baseline was not replayed (over an hour of compute). No run reaches the Ante 8 boss on either version. From run07 on, results are measured on ca0c061 only (notebook entry 21).</p>
   </div>

@@ -9,7 +9,7 @@ by decision type. Changes nothing in the shop.
 
 Usage:
     .balatro/bin/python scripts/shop_sample_size.py --seeds 30 --workers 12
-Writes data/jackdaw_ca0c061/shop_sample_size/decisions.csv and summary.txt.
+Writes data/jackdaw_<installed commit>/shop_sample_size/decisions.csv and summary.txt.
 """
 from __future__ import annotations
 
@@ -22,10 +22,11 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import scripted_shop as ss  # noqa: E402
+from reevaluate import data_dir  # noqa: E402
 from evaluate import make_env  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
-OUT = ROOT / "data" / "jackdaw_ca0c061" / "shop_sample_size"
+OUT = data_dir() / "shop_sample_size"
 SIZES = (16, 32, 64, 128, 256)
 REF = 256
 

@@ -1,7 +1,7 @@
 """Re-evaluate every recorded agent on the installed jackdaw, for a simulator upgrade.
 
-data/eval_summary.csv holds results measured on jackdaw e66de78. After an upgrade the same models
-play a changed game, so each row is replayed on the same 300 panel seeds with the same flags and
+data/eval_summary.csv holds results measured on jackdaw e66de78, data/jackdaw_<commit>/ those of each later
+version (VERSIONS). After an upgrade the same models play a changed game, so each row is replayed on the same 300 panel seeds with the same flags and
 written to data/jackdaw_<commit>/ with the same columns (eval_summary.csv, eval_histogram.csv)
 plus per_seed.csv (blinds per panel seed, for paired comparisons later). The old files are not
 touched. Rows measured in the mutated game (entry 19) are not replayed; their real-game rows are.
@@ -105,6 +105,40 @@ def jackdaw_commit() -> str:
     return json.loads(distribution("jackdaw").read_text("direct_url.json"))["vcs_info"]["commit_id"][:7]
 
 
+# Simulator versions in the order the project used them; data/eval_summary.csv holds e66de78's rows, every later
+# version has data/jackdaw_<commit>/. A replay compares with the nearest older version that has the row.
+VERSIONS = ["e66de78", "ca0c061", "42404f6"]
+
+
+def data_dir(commit: str | None = None, root: Path = ROOT) -> Path:
+    """The data folder of a simulator version (default: the installed one). Scripts that compare live play with
+    recorded play must read this, never another version's folder: a game on one version is not a record of another."""
+    return root / "data" / f"jackdaw_{commit or jackdaw_commit()}"
+
+
+def previous_versions(commit: str) -> list[str]:
+    """Older versions than `commit`, nearest first."""
+    return VERSIONS[:VERSIONS.index(commit)][::-1] if commit in VERSIONS else VERSIONS[::-1]
+
+
+def previous_rows(commit: str, root: Path = ROOT) -> dict[tuple[str, str], tuple[str, str]]:
+    """(agent, mode) -> (version, mean_blinds) from the nearest older version that recorded the row."""
+    out: dict[tuple[str, str], tuple[str, str]] = {}
+    for v in previous_versions(commit):
+        path = root / "data" / "eval_summary.csv" if v == "e66de78" else data_dir(v, root) / "eval_summary.csv"
+        if path.exists():
+            for r in csv.DictReader(open(path)):
+                out.setdefault((r["agent"], r["mode"]), (v, r["mean_blinds"]))
+    return out
+
+
+def split_missing(rows: list[tuple], root: Path = ROOT) -> tuple[list[tuple], list[tuple]]:
+    """(rows to play, rows whose model file is absent). Registered rows can name models that were never produced
+    (run09_s2-s5, teacher01, an unrun extension); a replay plays the rest and lists these."""
+    kept = [r for r in rows if r[1] is None or (root / r[1]).exists()]
+    return kept, [r for r in rows if r not in kept]
+
+
 def evaluate_row(row, n_seeds: int, seed_offset: int) -> tuple[str, str, dict]:
     import numpy as np
     from evaluate import run_panel
@@ -142,10 +176,14 @@ def main() -> None:
     from machine import resolve_workers
     args.workers = resolve_workers(args.workers)
     commit = jackdaw_commit()
-    out = ROOT / "data" / f"jackdaw_{commit}"
+    out = data_dir(commit)
     out.mkdir(parents=True, exist_ok=True)
-    old = {(r["agent"], r["mode"]): r for r in csv.DictReader(open(ROOT / "data" / "eval_summary.csv"))}
-    rows = select_rows(args.agents, args.modes)
+    old = previous_rows(commit)
+    rows, skipped = split_missing(select_rows(args.agents, args.modes))
+    for r in skipped:
+        print(f"skipped (no model): {r[0]} {r[2]} {r[1]}")
+    if not rows:
+        raise SystemExit("no rows to play")
     with ProcessPoolExecutor(args.workers) as pool:
         results = list(pool.map(evaluate_row, rows, [args.seeds] * len(rows), [args.seed_offset] * len(rows)))
     summary, hist, per_seed = [], [], []
@@ -158,7 +196,7 @@ def main() -> None:
             "mean_ante": round(r["mean_ante"], 2), "ante_ci95": round(r["ante_ci"], 2), "max_blinds": r["max_rounds"], "max_ante": r["max_ante"],
             "win_rate": round(r["win_rate"], 4), "mean_steps": round(r["mean_len"]),
             "note": (f"{args.note}, {row[1]}{check}" if args.note else
-                     f"re-evaluated on jackdaw {commit}, {row[1] or 'random policy'}; e66de78 row: {prev['mean_blinds'] if prev else 'none'} blinds{check}"),
+                     f"re-evaluated on jackdaw {commit}, {row[1] or 'random policy'}; {prev[0] + ' row: ' + prev[1] + ' blinds' if prev else 'no earlier row'}{check}"),
         })
         name = agent if mode == "n/a" else f"{agent} {mode}"        # eval_histogram.csv's naming
         hist += [{"agent": name, "blinds_beaten": b, "seeds": c} for b, c in sorted(r["rounds_hist"].items())]
@@ -171,10 +209,10 @@ def main() -> None:
             w = csv.DictWriter(f, fieldnames=list(new[0]))
             w.writeheader()
             w.writerows(merged)
-    print(f"{'agent':>18s} {'mode':>8s} {'e66de78':>8s} {commit:>8s}")
+    print(f"{'agent':>18s} {'mode':>8s} {'earlier':>16s} {commit:>8s}")
     for s in summary:
         prev = old.get((s["agent"], s["mode"]))
-        print(f"{s['agent']:>18s} {s['mode']:>8s} {prev['mean_blinds'] if prev else '-':>8} {s['mean_blinds']:>8.2f}")
+        print(f"{s['agent']:>18s} {s['mode']:>8s} {(prev[1] + ' ' + prev[0]) if prev else '-':>16} {s['mean_blinds']:>8.2f}")
     print(f"wrote {out}")
 
 
