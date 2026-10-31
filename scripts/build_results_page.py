@@ -151,7 +151,13 @@ UPGRADE_NOTE_42404f6 = ("On 31 Oct 2026 the project moves from jackdaw ca0c061 t
                         "face-down jokers blanked, and Cerulean Bell's stale forced flag cleared. The same models are replayed on "
                         "the same 300 panel seeds with the same flags (<code>scripts/reevaluate.py</code>, "
                         "<code>data/jackdaw_42404f6/</code>). Mean blinds per run &plusmn; 95% CI across panel seeds.")
-UPGRADE_READ_42404f6 = "<b>How to read it.</b> Replay in progress; this card is filled in when it finishes."
+UPGRADE_READ_42404f6 = ("<b>How to read it.</b> From run07 on, every agent scores the same blinds on every panel seed on both "
+                        "versions, with one exception: gapw01_s2 + C wins one more game (seed 100276, 23 &rarr; 24 blinds, at the "
+                        "Amber Acorn boss, whose face-down jokers 42404f6 now hides). run01 to run06 read jackdaw&#39;s own hand "
+                        "features, which now ignore face-down cards, so 1 to 12 games per row change and the means move by at most "
+                        "0.04 blinds. run02&#39;s sampled row moves more (+0.20 &plusmn; 0.23) because one random stream feeds all 300 "
+                        "games, so one changed game shifts every game after it. No conclusion changes; "
+                        "<code>notes/decisions/reevaluate_42404f6_paired.txt</code> has every row.")
 
 TEMPLATE = r"""<title>Balatro RL Results</title>
 <meta charset="utf-8">
