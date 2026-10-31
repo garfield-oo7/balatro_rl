@@ -1,59 +1,91 @@
-# Handoff (written 29 Oct 2026, 04:50 SGT, by the gapw01 thread)
+# Handoff (written 31 Oct 2026, about 21:30 SGT, by the ft01 thread)
 
-Follow `notes/campaign_protocol.md`. The previous experiment, gapw01, is closed: campaign log
-`notes/decisions/gapw01_campaign.tsv` (read its last 30 rows), notebook entry 35, README row.
+Follow `notes/campaign_protocol.md`. The previous experiment, ft01, is closed: campaign log
+`notes/decisions/ft01_campaign.tsv` (read its last 30 rows), notebook entry 36, README row, close-out advisor note
+`notes/decisions/advisor/ft01_closeout.md`, trail review `notes/decisions/trail_review_ft01.md`.
 
-## Next experiment: ft01 (not yet pre-registered)
-Chosen by a fresh advisor: `notes/decisions/advisor/gapw01_closeout.md` section 3 (read it first; its numbers were
-checked in the gapw01 log rows "close-out advisor round" and "NEXT EXPERIMENT"; one count, 177 / 176 in-reach deaths,
-was not reproduced). PPO fine-tune of the gapw01 clones with shop C in the loop. One change from the frozen gapw01_sK
-weights (`runs/gapw01_sK/final.zip`): 2M PPO steps with `train_ppo_baseline.py --resume runs/gapw01_sK/final.zip`
-and the clone's env (shop C, discard menu, 640 actions; check the exact flags). The PPO settings saved in the clone
-are the run10 recipe's (`train_bc.build_model`: n_steps 512, batch 1024, ent_coef 0.01, gamma 0.99, 10 epochs,
-lr 3e-4). Primary sketch: ft01_sK + C minus gapw01_sK + C per seed (IMPROVES / WORSE structure as gapw01's), with run07
-+ C and run08 + C beside it. Seed-1 gates: KL and clip health in the first 500k (boundary: one rerun at lr 1e-4;
-`--resume` keeps the saved lr, so that needs a small tested tooling change), a forgetting gate at 500k (<= -1.0 vs
-the clone: stop), go at 1M (>= -0.3). Exit recommendation: short of beating both the clone and run07 + C, move to L2
-(learn the shop).
+**The box belongs to the jackdaw upgrade thread first** (owner, 31 Oct 18:15 SGT: the 42404f6 move and the Rust speed
+measurement). Start no CPU-heavy work for the next experiment until that thread has handed the box back. Panels and
+training measured after the upgrade may need a fresh reference row (check the upgrade thread's notes for whether the
+panel numbers moved).
+
+## Heartbeat
+ft01's heartbeat (T3 scheduled task `scheduled-task:command:mcp:714b7482-e9f8-46dd-b19a-f527070c09a9:schedule-task:ft01-heartbeat-2026-10-31`)
+is **deleted** at this close-out: it woke only the ft01 thread. The next thread arms its own when it launches its
+first unit (protocol step 3).
+
+## Next experiment: shop01 (not yet pre-registered; queued until after the upgrade)
+Chosen by a fresh advisor: `advisor/ft01_closeout.md` section 3 (read it first; its numbers were checked in the ft01
+log row "close-out advisor round"). L2: teach the network shop C's job. Start from `runs/ft01_sK/ckpt/ppo_1000000_steps.zip`
+(rows `ft01_sK@1M`). At every shop and pack decision the student reaches, record shop C's choice (DAgger; C is free
+to query), and clone those choices into the shop actions while holding hand play near its start. Primary sketch:
+`shop01_sK` own shop minus `ft01_sK@1M + C`, non-inferiority at -1.0 (REACHES C / FAILS / no measured reading). The
+headline beside it is the own-shop win rate (aim: first agent to win runs with no script, about 1%). Cost is a guess:
+about 10 h of box time for three seeds plus one to two days of tooling (a shop-decision recorder with C as the
+labeller, a shop-phase BC path in `train_bc.py`, registration). The advisor's list of what the pre-registration must
+decide is at the end of its section 3.
 
 Steps for the new thread, in order:
-1. Pick up (protocol step 1); start a new log `notes/decisions/ft01_campaign.tsv`.
-2. Gather the facts (owner's global instruction): the advisor note; entries 27 (run08), 32 (run10), 35; README rows
-   run08 and run10; `notes/decisions/run09_campaign.tsv` (steps/s, KL, clip); `scripts/train_ppo_baseline.py`
-   (`--resume`, shop C in the loop, how the saved lr and the clone's `num_timesteps` behave); `scripts/slot_head.py`
-   (the head's cost per PPO update). Measure steps/s with a 20k-step smoke on a copy first: the advisor's 50 to 90
-   steps/s is a guess, and below 40 steps/s the plan changes. Write the facts up with evidence.
-3. Draft `notes/decisions/ft01_preregistration_DRAFT.md`; a FRESH Fable advisor reviews it (not the one that
-   proposed ft01); revise; freeze (sha256 + commit in a log row). Size the three-copy CI from gapw01's (+/- 0.29 to
-   0.34).
-4. Tooling test-first (any lr override for `--resume`), then seed 1.
+1. Pick up (protocol step 1); start a new log `notes/decisions/shop01_campaign.tsv`. Confirm the upgrade thread has
+   released the box.
+2. Gather the facts (owner's global instruction): the advisor note; entries 27 (run08), 36; `scripts/shop_in_loop.py`,
+   `scripts/scripted_shop.py` (arm C), `scripts/train_bc.py`; which actions are shop-phase; the action-table layout in
+   the shop phase. Measure label-collection speed with a small smoke first.
+3. Draft `notes/decisions/shop01_preregistration_DRAFT.md`; a FRESH Fable advisor reviews it (not the one that proposed
+   shop01); revise; freeze (sha256 + commit in a log row).
+4. Tooling test-first; arm the heartbeat; then seed 1. Make each stop gate enforce itself (ft01 trail review, flag 5):
+   a gate unit that reads the gate's number and stops the training units when it fires, instead of waiting for an
+   agent to read it (ft01's gate (b) panel ran unattended, but a firing gate would have sat unread while training
+   went on to 1M; gate (a) was unwatched from 242k to 500k).
+
+Small readouts also queued (advisor section 5, about 10 CPU-minutes each, wording of entry 36 only): batch-2 agreement
+with the teacher of run10_s1 and run07_s1: `agreement_readout.py --run runs/gapw01_s1 --model runs/run10_s1/final.zip
+--eval-data runs/teacher01_data2` (the `--run` folder only supplies the trained-on games for the refusal check; batch 2
+was never trained on). If a from-scratch agent also agrees about 0.35, entry 36's "none of the prior is left to see"
+reading holds; add the result to entry 36 as a dated note.
+
+No 2M extension of ft01 and no further ft01 panels (advisor: the 500k-to-1M slope is -0.11 +/- 0.26).
+
+**The shop01 thread is not launched yet** (deviation from protocol step 8, logged): the box belongs to the upgrade
+thread, and the owner decides when the next campaign starts. Launch it with `t3_thread_launch`, workspace root, title
+shop01, message "Follow notes/campaign_protocol.md; start at notes/decisions/handoff.md." once the box is released.
 
 ## What is running
-Nothing. Units: only `balatro-site` (keep it). The box is idle.
+Nothing of ft01. All ft01 units stopped at 20:00 SGT 31 Oct (log row "stop"). Unit `balatro-site` keeps serving `site/`.
 
-## What finished (gapw01; all in the log and data/)
-- Verdict NO MEASURED DIFFERENCE: gapw01_sK + C minus slot01_sK + C +0.44 / +0.37 / -0.32; copies-mean +0.16 +/- 0.29.
-  Minus run07_sK + C -0.24 / -0.99 / -0.89, copies-mean -0.70 +/- 0.34; minus the lookahead + C -2.35 +/- 0.44.
-- Mechanism moved: share of the value gap lost on play-or-discard, on batch 2 (never trained on), 0.31 -> 0.236 /
-  0.268 / 0.255; seed-1 deaths holding unused discards 53% -> 35%. Missed: the 0.4+ bin on seeds 2-3, non-tie
-  agreement > 0.40, five-card discards, the panel gain range.
-- LAMBDA 45 (pilot 5 / 15 / 45 / 135 on seed 1). Kept-epoch vs per-epoch minimum differs by 0.06-0.11 (not a lead:
-  advisor round on the pilot).
-- Tooling: `train_bc.py --gap-weight`, `agreement_readout.py --eval-data` and the by-gap / head-on-off tables,
-  `scripts/gap_noise_check.py`; tests `tests/test_gap_weight.py` (9). gapw01 registered in reevaluate / scripted_shop
-  / the results page.
+## What finished (ft01; all in the log and data/)
+- Verdict IMPROVES (frozen rule, marginal): ft01_sK@1M + C minus gapw01_sK + C +0.09 / +0.49 / +0.80, copies-mean
+  +0.46 +/- 0.36 (CI +0.10 to +0.82). Under run08's per-seed rule, which `scripted_shop._verdict` prints, the reading
+  is no measured difference. Minus run07 + C -0.24 +/- 0.32 (no seed past the bar); minus the lookahead + C -1.89 +/- 0.46.
+- @500k: +0.57 +/- 0.37 over the clone; @1M minus @500k -0.11 +/- 0.26 (the gain came early, then flat).
+- Win rate 4 / 2 / 4 of 300 (about 1%), like every hand-play route with shop C.
+- Batch-2 exact agreement with the teacher 0.50 -> 0.35 (prediction missed); five-card discards 66 / 71 / 65% -> 41 /
+  15 / 34%; seed-1 failure analysis: 72 deaths holding a discard the lookahead clears (clone 70), weak-board deaths 86.
+- Tooling: ft01 registration (scripted_shop CHECKPOINTS 500k / 1M, reevaluate rows @500k / @1M / @2M),
+  `agreement_readout.py --model`, `scripts/ft01_lanes.sh` (resumes only from 50k checkpoints), tests
+  `tests/test_ft01_tooling.py` (3); protocol heartbeat rule with `tests/test_campaign_protocol.py`.
 
 ## Open decisions waiting on the owner
-- Scope of the standing instruction (asked 28 Oct, still not answered): does "ask the advisor and finish
-  autonomously" also cover freezing new pre-registrations and amendments? gapw01 was frozen under "yes, with a fresh
-  advisor". The trail review flags that one advisor did both the draft review and every result round of gapw01.
+- None from ft01. The shop01 plan will need its own pre-registration; under the standing instruction a fresh advisor
+  freezes it.
 
 ## Standing owner instructions
 - "Whenever in doubt, always ask the advisor and finish this project autonomously" (28 Oct). Decisions that would
-  have gone to the owner go to a Fable advisor; check its claims against the data; log the decision before it
-  takes effect; report to the owner afterwards with an "Attention" section. A fresh advisor for each freeze and for
-  choosing the next experiment.
-- An advisor round with a Claude Fable sub-agent after every finished training run and evaluation.
+  have gone to the owner go to a Fable advisor; check its claims against the data; log the decision before it takes
+  effect; report to the owner afterwards with an "Attention" section.
+- **Freezing** (owner, 29 Oct, answering the open question of the gapw01 handoff): the standing instruction covers
+  freezing pre-registrations and amendments, provided a FRESH Fable advisor does it, one that did not propose the plan.
+- An advisor round with a Claude Fable sub-agent after every finished training run and evaluation; a fresh advisor
+  for choosing the next experiment.
+- **Aim** (owner, 31 Oct; AGENTS.md 5c974d2): an agent that WINS Red Deck at White Stake (24 blinds). The headline
+  number is the panel win rate; blinds beaten stays the progress measure. Each hypothesis states how it moves the
+  win rate.
+- **Next deck** (owner, 31 Oct; AGENTS.md fd1de7b): Blue Deck, White Stake, once Red Deck wins at least 50% of the
+  300-seed panel's games in two evaluations in a row (no loopholes; recipes judged across seeds). Tell the owner
+  before training on it. `scripts/balatro_wrappers.py` hard-codes `back_keys=["b_red"]`.
+- **Heartbeat** (owner, 31 Oct): every campaign thread arms a scheduled-task heartbeat at launch and deletes it at
+  close-out (`notes/campaign_protocol.md` step 3 and 7).
+- **Box** (owner, 31 Oct 18:15 SGT): the jackdaw upgrade thread has the box first.
 - Times to the owner in SGT. Replies that need a decision open with "Decision needed".
 - Push to GitHub only when asked (last push 27 Oct; everything since is local).
 - Rebuild the results page with `scripts/build_results_page.py`; give the owner the tailnet URLs
@@ -62,8 +94,10 @@ Nothing. Units: only `balatro-site` (keep it). The box is idle.
 ## Unusual on the box
 - A reboot kills every job. Keep total workers at 6.
 - `scripted_shop.py --record` and `reevaluate.py` both rewrite `data/jackdaw_ca0c061/*.csv`: never run two at once.
-- `tail -2` fails on this box (the coreutils build wants `tail -n 2`).
-- Before writing up, check the pre-registration's readouts list item by item (gapw01 missed readout 4 and two
-  predictions until the close-out advisor caught them).
-- `runs/teacher01_data2` was the gate set for gapw01; gapw01 is closed, so it is free again, but say so in a log row
-  before any training uses it.
+- `tail -2` fails on this box (use `tail -n 2`).
+- Training processes end with a harmless `FileNotFoundError` traceback from multiprocessing's exit cleanup
+  (`/tmp/pymp-*`) after `done:`; the model is saved before it.
+- `scripted_shop.py`'s printed verdict uses run08's per-seed rule; apply the frozen rule of the experiment yourself
+  (`logs/ft01_primary.py` is a pattern).
+- An agent-side wait stops at 2 hours and the harness says not to restart a wait that had the longest timeout: the
+  heartbeat is what wakes the thread.
