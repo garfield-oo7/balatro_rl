@@ -85,9 +85,11 @@ ones (`builder.py:73-84`), so held-card effects would see the wrong hand. Python
 | run07 recipe env (honest menu) | 721 | 813 | not portable without the port |
 | run10 recipe env (discard menu, 640 actions) | 104 | 112 | not portable without the port |
 | upstream `pytest -m benchmark`, Rust `BalatroGymnasiumEnv` / `BalatroEnvironment` | | | 68,306 / 60,118 |
-| upstream, Rust `BalatroVectorEnv` (8 threads, 256 envs) | | | rerun pending (first run pinned to one core: invalid) |
+| upstream, unpinned (all 8 cores), 3 runs: `BalatroGymnasiumEnv` / `BalatroEnvironment` (`vector_unpinned.log`) | | | 91,404 / 80,476 / 89,526; 80,436 / 72,557 / 81,557 |
+| upstream, Rust `BalatroVectorEnv` (8 threads, 256 envs), unpinned, 3 runs (`vector_unpinned.log`; the first run, pinned to one core, was invalid) | | | 443,607 / 363,229 / 449,775 |
 
-Our loop calls `np.flatnonzero` and `rng.choice` per step; upstream's loop is leaner, hence 25k vs 68k. Random play ends
+The vector env uses all 8 cores; the single-env rows use one, so the vector row is about 5x one core's figure, not
+an engine speedup. Our loop calls `np.flatnonzero` and `rng.choice` per step; upstream's loop is leaner, hence 25k vs 68k. Random play ends
 an episode in about 9 steps, so these are early-game numbers.
 
 ## 5. Through our wrapper and the PPO loop (measured, Python 0.1 only)
