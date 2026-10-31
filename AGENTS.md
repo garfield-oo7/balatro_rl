@@ -91,17 +91,20 @@ starting or continuing any training campaign; the current state is in `notes/dec
 
 ## The advisor
 
-The **advisor** is a second model, one that did not do the work, that plans, reviews and decides where the owner has
-delegated it. Consult it yourself, unasked, when:
+The **advisor** is a second, stronger model that plans, reviews and decides where the owner has delegated it. Consult
+it yourself, unasked, when:
 - the owner says "advisor", "consult" or "second opinion";
-- a plan is ready to build, or a pre-registration or amendment is ready to freeze (a fresh advisor each time);
+- a plan is ready to build, or a pre-registration or amendment is ready to freeze;
 - a training run, evaluation or measurement has finished (campaign protocol step 6);
 - you are unsure between options with real consequences for the experiment.
 
-Use the built-in advisor when the session has one (the owner turns it on with `/advisor fable`); otherwise a fresh
-Claude Fable sub-agent (Claude Code: Agent tool with `model: fable`; Codex: T3 `delegate_task` with the Claude Fable
-model). Brief it with file paths, the question, its limits (read-only, at most 2 cores of small diagnostics) and an
-output path under `notes/decisions/advisor/`. Check every claim against the code or data before you relay it.
+Use the **advisor tool** when the session has one (the owner turns it on with `/advisor fable`;
+https://code.claude.com/docs/en/advisor): it reads the whole conversation, so it suits quick checks mid-task. Use a
+**fresh Claude Fable sub-agent** (Claude Code: Agent tool with `model: fable`; Codex: T3 `delegate_task` with the
+Claude Fable model) wherever the protocol asks for a *fresh* advisor (freezes, close-outs, independent reviews) and
+whenever there is no advisor tool. Brief it with file paths, the question, its limits (read-only, at most 2 cores of
+small diagnostics) and an output path under `notes/decisions/advisor/`. Check every claim against the code or data
+before you relay it.
 
 ## Which skill for which task
 
