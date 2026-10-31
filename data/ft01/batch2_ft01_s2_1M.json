@@ -1,0 +1,108 @@
+{
+ "run": "runs/gapw01_s2",
+ "model": "runs/ft01_s2/ckpt/ppo_1000000_steps.zip",
+ "data": [
+  "runs/teacher01_data2"
+ ],
+ "eval_games": 435,
+ "policy": "SlotHeadPolicy",
+ "exact": {
+  "accuracy": 0.36268561853585257,
+  "n": 17307
+ },
+ "non_tie": {
+  "accuracy": 0.23796328368548667,
+  "n": 5774
+ },
+ "zero_menu_play": {
+  "accuracy": 0.003592152528322741,
+  "n": 3619
+ },
+ "scored_menu_play": {
+  "accuracy": 0.5871111582970592,
+  "n": 9419
+ },
+ "zero_menu_discard": {
+  "accuracy": 0.008364312267657992,
+  "n": 1076
+ },
+ "scored_menu_discard": {
+  "accuracy": 0.22705919198246163,
+  "n": 3193
+ },
+ "kind_right": {
+  "accuracy": 0.7562835846767204,
+  "n": 17307
+ },
+ "student_discard_share": 0.3258219217657595,
+ "teacher_discard_share": 0.2466631998613278,
+ "value_weighted_kind_error": {
+  "mean_gap_lost": 0.02083381824195385,
+  "share_of_gap": 0.26898419857025146,
+  "share_of_gap_head_on": 0.24294497072696686,
+  "share_of_gap_head_off": 0.02603921853005886,
+  "n": 10730
+ },
+ "kind_error_by_gap": [
+  {
+   "bin": "0-0.1",
+   "n": 3055,
+   "kind_error": 0.36104746317512276,
+   "teacher_discards": {
+    "n": 2116,
+    "kind_error": 0.3804347826086957
+   },
+   "teacher_plays": {
+    "n": 939,
+    "kind_error": 0.31735889243876464
+   },
+   "share_of_gap_lost": 0.054503750056028366
+  },
+  {
+   "bin": "0.1-0.2",
+   "n": 1272,
+   "kind_error": 0.30345911949685533,
+   "teacher_discards": {
+    "n": 950,
+    "kind_error": 0.31684210526315787
+   },
+   "teacher_plays": {
+    "n": 322,
+    "kind_error": 0.2639751552795031
+   },
+   "share_of_gap_lost": 0.06572787463665009
+  },
+  {
+   "bin": "0.2-0.4",
+   "n": 1110,
+   "kind_error": 0.24774774774774774,
+   "teacher_discards": {
+    "n": 907,
+    "kind_error": 0.24807056229327454
+   },
+   "teacher_plays": {
+    "n": 203,
+    "kind_error": 0.24630541871921183
+   },
+   "share_of_gap_lost": 0.0895673930644989
+  },
+  {
+   "bin": "0.4+",
+   "n": 337,
+   "kind_error": 0.2433234421364985,
+   "teacher_discards": {
+    "n": 296,
+    "kind_error": 0.24324324324324326
+   },
+   "teacher_plays": {
+    "n": 41,
+    "kind_error": 0.24390243902439024
+   },
+   "share_of_gap_lost": 0.05918516963720322
+  }
+ ],
+ "head_off": {
+  "n": 1702,
+  "share": 0.09834171144623563
+ }
+}
