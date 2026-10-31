@@ -89,13 +89,27 @@ following `notes/campaign_protocol.md`: pick-up, pre-registration, systemd launc
 an advisor round after every finished run and evaluation, and the hand-off to the next thread. Read it before
 starting or continuing any training campaign; the current state is in `notes/decisions/handoff.md`.
 
+## The advisor
+
+The **advisor** is a second model, one that did not do the work, that plans, reviews and decides where the owner has
+delegated it. Consult it yourself, unasked, when:
+- the owner says "advisor", "consult" or "second opinion";
+- a plan is ready to build, or a pre-registration or amendment is ready to freeze (a fresh advisor each time);
+- a training run, evaluation or measurement has finished (campaign protocol step 6);
+- you are unsure between options with real consequences for the experiment.
+
+Use the built-in advisor when the session has one (the owner turns it on with `/advisor fable`); otherwise a fresh
+Claude Fable sub-agent (Claude Code: Agent tool with `model: fable`; Codex: T3 `delegate_task` with the Claude Fable
+model). Brief it with file paths, the question, its limits (read-only, at most 2 cores of small diagnostics) and an
+output path under `notes/decisions/advisor/`. Check every claim against the code or data before you relay it.
+
 ## Which skill for which task
 
 | When you are about to… | Reach for |
 |---|---|
 | Report, record or act on any number (steps/s, blinds per run, a comparison) | `benchmark-checklist`, then `principles` → explain-the-number |
 | Change the wrapper, reward, masks, env factory, seeds or evaluator | `blast-radius` before, `review-diff` after, `tdd` for the regression test |
-| Plan an experiment or a design change | `/grill-me` (or `/grill-with-docs` against the roadmap and survey) |
+| Plan an experiment or a design change | `/grill-me` (or `/grill-with-docs` against the roadmap and survey), then the advisor |
 | A run misbehaves: stalls, flat curve, entropy collapse, steps/s drop, eval disagrees with training | `diagnosing-bugs` |
 | Run a multi-run campaign or anything the owner reviews after stepping away | `show-me-your-work` (decision trail under `notes/decisions/`) |
 | Explain how jackdaw, SB3 or our scripts work; where new code should live | `how`, `codebase-design` |
