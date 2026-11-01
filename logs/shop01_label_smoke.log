@@ -1,0 +1,5 @@
+beta=1: games 6, blinds mean 9.83, s/game 6.5, label s/game 3.8, shop decisions/game 23.3, agreement 0.643, label s/decision 0.16
+   C's labels by type {'BuyCard': 23, 'NextRound': 59, 'Reroll': 43, 'OpenBooster': 7, 'PickPackCard': 7, 'SellJoker': 1}; student's greedy choices by type {'Reroll': 85, 'NextRound': 48, 'SkipPack': 7}
+beta=0: games 6, blinds mean 3.67, s/game 2.1, label s/game 0.6, shop decisions/game 8.0, agreement 0.417, label s/decision 0.07
+   C's labels by type {'BuyCard': 18, 'OpenBooster': 9, 'NextRound': 16, 'Reroll': 5}; student's greedy choices by type {'Reroll': 26, 'NextRound': 22}
+wall 13 s for 12 games on 6 workers

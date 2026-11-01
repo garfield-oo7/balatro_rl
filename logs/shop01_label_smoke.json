@@ -1,0 +1,424 @@
+{
+ "model": "runs/ft01_s1/ckpt/ppo_1000000_steps.zip",
+ "wall_seconds": 13.350060463009868,
+ "workers": 6,
+ "rows": [
+  {
+   "beta": 1,
+   "seed": 900000,
+   "blinds": 13,
+   "ante": 5,
+   "won": 0,
+   "steps": 99,
+   "seconds": 7.2095561000169255,
+   "label_seconds": 4.010364941030275,
+   "student_shop_seconds": 0.14238191104959697,
+   "shop_decisions": 29,
+   "agree": 18,
+   "label_types": {
+    "BuyCard": 4,
+    "NextRound": 13,
+    "Reroll": 10,
+    "OpenBooster": 1,
+    "PickPackCard": 1
+   },
+   "student_types": {
+    "Reroll": 20,
+    "NextRound": 8,
+    "SkipPack": 1
+   },
+   "agree_by_label_type": {
+    "BuyCard:0": 4,
+    "NextRound:1": 8,
+    "Reroll:1": 10,
+    "OpenBooster:0": 1,
+    "PickPackCard:0": 1,
+    "NextRound:0": 5
+   },
+   "shop_decisions_by_ante": {
+    "1": 5,
+    "2": 7,
+    "3": 7,
+    "4": 6,
+    "5": 4
+   }
+  },
+  {
+   "beta": 1,
+   "seed": 900001,
+   "blinds": 13,
+   "ante": 5,
+   "won": 0,
+   "steps": 89,
+   "seconds": 9.203221545962151,
+   "label_seconds": 5.894791628990788,
+   "student_shop_seconds": 0.1906546168611385,
+   "shop_decisions": 34,
+   "agree": 22,
+   "label_types": {
+    "BuyCard": 5,
+    "OpenBooster": 2,
+    "PickPackCard": 2,
+    "NextRound": 13,
+    "Reroll": 11,
+    "SellJoker": 1
+   },
+   "student_types": {
+    "Reroll": 20,
+    "NextRound": 12,
+    "SkipPack": 2
+   },
+   "agree_by_label_type": {
+    "BuyCard:0": 5,
+    "OpenBooster:0": 2,
+    "PickPackCard:0": 2,
+    "NextRound:1": 11,
+    "Reroll:1": 11,
+    "SellJoker:0": 1,
+    "NextRound:0": 2
+   },
+   "shop_decisions_by_ante": {
+    "1": 6,
+    "2": 9,
+    "3": 9,
+    "4": 6,
+    "5": 4
+   }
+  },
+  {
+   "beta": 1,
+   "seed": 900002,
+   "blinds": 13,
+   "ante": 5,
+   "won": 0,
+   "steps": 92,
+   "seconds": 8.215982529043686,
+   "label_seconds": 4.841609308903571,
+   "student_shop_seconds": 0.163231223996263,
+   "shop_decisions": 30,
+   "agree": 21,
+   "label_types": {
+    "BuyCard": 5,
+    "OpenBooster": 1,
+    "PickPackCard": 1,
+    "NextRound": 13,
+    "Reroll": 10
+   },
+   "student_types": {
+    "Reroll": 18,
+    "SkipPack": 1,
+    "NextRound": 11
+   },
+   "agree_by_label_type": {
+    "BuyCard:0": 5,
+    "OpenBooster:0": 1,
+    "PickPackCard:0": 1,
+    "NextRound:1": 11,
+    "Reroll:1": 10,
+    "NextRound:0": 2
+   },
+   "shop_decisions_by_ante": {
+    "1": 6,
+    "2": 7,
+    "3": 7,
+    "4": 6,
+    "5": 4
+   }
+  },
+  {
+   "beta": 1,
+   "seed": 900003,
+   "blinds": 11,
+   "ante": 4,
+   "won": 0,
+   "steps": 91,
+   "seconds": 8.499431517033372,
+   "label_seconds": 3.911588637100067,
+   "student_shop_seconds": 0.10003299312666059,
+   "shop_decisions": 25,
+   "agree": 16,
+   "label_types": {
+    "BuyCard": 4,
+    "NextRound": 11,
+    "Reroll": 8,
+    "OpenBooster": 1,
+    "PickPackCard": 1
+   },
+   "student_types": {
+    "Reroll": 16,
+    "NextRound": 8,
+    "SkipPack": 1
+   },
+   "agree_by_label_type": {
+    "BuyCard:0": 4,
+    "NextRound:1": 8,
+    "Reroll:1": 8,
+    "OpenBooster:0": 1,
+    "PickPackCard:0": 1,
+    "NextRound:0": 3
+   },
+   "shop_decisions_by_ante": {
+    "1": 4,
+    "2": 7,
+    "3": 8,
+    "4": 6
+   }
+  },
+  {
+   "beta": 1,
+   "seed": 900004,
+   "blinds": 2,
+   "ante": 1,
+   "won": 0,
+   "steps": 20,
+   "seconds": 1.1719610309810378,
+   "label_seconds": 0.3867440820322372,
+   "student_shop_seconds": 0.02347203897079453,
+   "shop_decisions": 4,
+   "agree": 2,
+   "label_types": {
+    "BuyCard": 2,
+    "NextRound": 2
+   },
+   "student_types": {
+    "Reroll": 2,
+    "NextRound": 2
+   },
+   "agree_by_label_type": {
+    "BuyCard:0": 2,
+    "NextRound:1": 2
+   },
+   "shop_decisions_by_ante": {
+    "1": 4
+   }
+  },
+  {
+   "beta": 1,
+   "seed": 900005,
+   "blinds": 7,
+   "ante": 3,
+   "won": 0,
+   "steps": 58,
+   "seconds": 4.73598239099374,
+   "label_seconds": 3.7535781649057753,
+   "student_shop_seconds": 0.11098651908105239,
+   "shop_decisions": 18,
+   "agree": 11,
+   "label_types": {
+    "BuyCard": 3,
+    "OpenBooster": 2,
+    "PickPackCard": 2,
+    "NextRound": 7,
+    "Reroll": 4
+   },
+   "student_types": {
+    "Reroll": 9,
+    "SkipPack": 2,
+    "NextRound": 7
+   },
+   "agree_by_label_type": {
+    "BuyCard:0": 3,
+    "OpenBooster:0": 2,
+    "PickPackCard:0": 2,
+    "NextRound:1": 7,
+    "Reroll:1": 4
+   },
+   "shop_decisions_by_ante": {
+    "1": 6,
+    "2": 8,
+    "3": 4
+   }
+  },
+  {
+   "beta": 0,
+   "seed": 900000,
+   "blinds": 3,
+   "ante": 2,
+   "won": 0,
+   "steps": 35,
+   "seconds": 1.4918944400269538,
+   "label_seconds": 0.7795351819950156,
+   "student_shop_seconds": 0.015469588979613036,
+   "shop_decisions": 7,
+   "agree": 2,
+   "label_types": {
+    "BuyCard": 2,
+    "OpenBooster": 3,
+    "NextRound": 2
+   },
+   "student_types": {
+    "Reroll": 4,
+    "NextRound": 3
+   },
+   "agree_by_label_type": {
+    "BuyCard:0": 2,
+    "OpenBooster:0": 3,
+    "NextRound:1": 2
+   },
+   "shop_decisions_by_ante": {
+    "1": 4,
+    "2": 3
+   }
+  },
+  {
+   "beta": 0,
+   "seed": 900001,
+   "blinds": 4,
+   "ante": 2,
+   "won": 0,
+   "steps": 39,
+   "seconds": 1.4225331650231965,
+   "label_seconds": 0.5115454020560719,
+   "student_shop_seconds": 0.015704848046880215,
+   "shop_decisions": 9,
+   "agree": 4,
+   "label_types": {
+    "BuyCard": 3,
+    "OpenBooster": 2,
+    "Reroll": 1,
+    "NextRound": 3
+   },
+   "student_types": {
+    "Reroll": 5,
+    "NextRound": 4
+   },
+   "agree_by_label_type": {
+    "BuyCard:0": 3,
+    "OpenBooster:0": 2,
+    "Reroll:1": 1,
+    "NextRound:1": 3
+   },
+   "shop_decisions_by_ante": {
+    "1": 5,
+    "2": 4
+   }
+  },
+  {
+   "beta": 0,
+   "seed": 900002,
+   "blinds": 4,
+   "ante": 2,
+   "won": 0,
+   "steps": 38,
+   "seconds": 3.292248248006217,
+   "label_seconds": 0.76803871197626,
+   "student_shop_seconds": 0.05126443097833544,
+   "shop_decisions": 9,
+   "agree": 4,
+   "label_types": {
+    "BuyCard": 4,
+    "NextRound": 4,
+    "Reroll": 1
+   },
+   "student_types": {
+    "Reroll": 5,
+    "NextRound": 4
+   },
+   "agree_by_label_type": {
+    "BuyCard:0": 4,
+    "NextRound:0": 1,
+    "NextRound:1": 3,
+    "Reroll:1": 1
+   },
+   "shop_decisions_by_ante": {
+    "1": 5,
+    "2": 4
+   }
+  },
+  {
+   "beta": 0,
+   "seed": 900003,
+   "blinds": 4,
+   "ante": 2,
+   "won": 0,
+   "steps": 45,
+   "seconds": 3.995336448017042,
+   "label_seconds": 0.45113326190039515,
+   "student_shop_seconds": 0.046036723942961544,
+   "shop_decisions": 8,
+   "agree": 6,
+   "label_types": {
+    "BuyCard": 2,
+    "NextRound": 4,
+    "Reroll": 2
+   },
+   "student_types": {
+    "Reroll": 4,
+    "NextRound": 4
+   },
+   "agree_by_label_type": {
+    "BuyCard:0": 2,
+    "NextRound:1": 4,
+    "Reroll:1": 2
+   },
+   "shop_decisions_by_ante": {
+    "1": 4,
+    "2": 4
+   }
+  },
+  {
+   "beta": 0,
+   "seed": 900004,
+   "blinds": 3,
+   "ante": 2,
+   "won": 0,
+   "steps": 35,
+   "seconds": 1.166905322985258,
+   "label_seconds": 0.44686552800703794,
+   "student_shop_seconds": 0.015322084072977304,
+   "shop_decisions": 7,
+   "agree": 2,
+   "label_types": {
+    "BuyCard": 4,
+    "OpenBooster": 1,
+    "Reroll": 1,
+    "NextRound": 1
+   },
+   "student_types": {
+    "Reroll": 4,
+    "NextRound": 3
+   },
+   "agree_by_label_type": {
+    "BuyCard:0": 4,
+    "OpenBooster:0": 1,
+    "Reroll:1": 1,
+    "NextRound:1": 1
+   },
+   "shop_decisions_by_ante": {
+    "1": 4,
+    "2": 3
+   }
+  },
+  {
+   "beta": 0,
+   "seed": 900005,
+   "blinds": 4,
+   "ante": 2,
+   "won": 0,
+   "steps": 45,
+   "seconds": 0.9731078880140558,
+   "label_seconds": 0.5478787298779935,
+   "student_shop_seconds": 0.008276481996290386,
+   "shop_decisions": 8,
+   "agree": 2,
+   "label_types": {
+    "BuyCard": 3,
+    "OpenBooster": 3,
+    "NextRound": 2
+   },
+   "student_types": {
+    "Reroll": 4,
+    "NextRound": 4
+   },
+   "agree_by_label_type": {
+    "BuyCard:0": 3,
+    "OpenBooster:0": 3,
+    "NextRound:1": 2
+   },
+   "shop_decisions_by_ante": {
+    "1": 5,
+    "2": 3
+   }
+  }
+ ]
+}
