@@ -21,6 +21,17 @@ RUN07 = ROOT / "runs" / "run07_s1" / "final.zip"
 needs_run07 = pytest.mark.skipif(not RUN07.exists(), reason="run07_s1 model not present (runs/ is git-ignored)")
 
 
+@pytest.fixture(autouse=True)
+def _ca0c061_records(monkeypatch):
+    """These tests use the shop C games and readouts recorded on jackdaw ca0c061 as their input dataset (frozen bands,
+    recorded fatal games). Since the move to 42404f6 the scripts default to the installed version's records
+    (reevaluate.data_dir), so the dataset is named here; the live replays then also check that the installed jackdaw
+    reproduces those ca0c061 games."""
+    from reevaluate import data_dir
+    monkeypatch.setattr(fa, "RUNS", data_dir("ca0c061") / "shop_baseline")
+    monkeypatch.setattr(fa, "OUT", data_dir("ca0c061") / "failure_analysis")
+
+
 def test_model_sets_keep_run07_and_name_run08_checkpoints():
     assert ss.MODELS == [(f"run07_s{k}", f"runs/run07_s{k}/final.zip") for k in (1, 2, 3)]
     assert ss.model_set("run08")[1] == ("run08_s2", "runs/run08_s2/final.zip")

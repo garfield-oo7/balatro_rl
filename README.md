@@ -37,7 +37,7 @@ latest rebuild without a republish; reachable from any device signed into the Ta
 
 ## Results so far (Red Deck, White Stake, 300 held-out seeds)
 
-Measured on jackdaw e66de78 except run07 and later, which trained and were measured on ca0c061. Every earlier agent was replayed on ca0c061, the version used from 16 Oct 2026 on: every mean moved by −0.18 to +0.15 blinds and no conclusion changed (notebook entry 21, `data/jackdaw_ca0c061/`, the results page's first card).
+Measured on jackdaw e66de78 except run07 and later, which trained and were measured on ca0c061. Every earlier agent was replayed on ca0c061, the version used from 16 Oct 2026 on: every mean moved by −0.18 to +0.15 blinds and no conclusion changed (notebook entry 21, `data/jackdaw_ca0c061/`, the results page's first card). From 31 Oct 2026 the project uses jackdaw 42404f6. Every agent's main rows (own shop, and shop C for run07, run08, gapw01, slot01 and ft01) were replayed on it: from run07 on, every game gave the same blinds except one extra win for gapw01_s2 + C (Amber Acorn, an Ante 8 boss); run01–run06 greedy means moved by at most 0.04 blinds (run02's sampled row +0.20 ± 0.23, one shared random stream); no conclusion changed (notebook entry 37, `data/jackdaw_42404f6/`). The rows above keep their ca0c061 numbers.
 
 | Agent | Blinds beaten / run | Mean ante | Max | Notes |
 |---|---|---|---|---|

@@ -8,7 +8,7 @@ ceiling a hand-play teacher could reach and the per-decision cost of labelling.
 Players (scripts/baselines.py): lookahead (Monte-Carlo expectimax over play-or-discard, draws 8,
 depth 2, its own random generator seeded by the panel seed), greedy, greedy-discard. Arms
 (scripts/scripted_shop.py): A, the player alone (leaves every shop at once: the harness check,
-greedy + A must equal data/jackdaw_ca0c061/baseline_greedy.json seed for seed), and C, shop C
+greedy + A must equal data/jackdaw_<commit>/baseline_greedy.json of the installed jackdaw seed for seed), and C, shop C
 making every shop and pack decision, as for run07 + C (entry 24). Each game goes through
 scripted_shop.play_seed, the evaluation path, with the player standing in for the network.
 
@@ -32,6 +32,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import scripted_shop as ss  # noqa: E402
+from reevaluate import data_dir  # noqa: E402
 from balatro_wrappers import run_wrapper_of  # noqa: E402
 from baselines import ScriptedPlayer  # noqa: E402
 from evaluate import make_env  # noqa: E402
@@ -106,7 +107,7 @@ def run_job(args: tuple) -> dict:
 
 def harness_check(rows: list[dict]) -> tuple[int, int]:
     """greedy + A against the recorded greedy baseline on this simulator: (seeds compared, seeds that differ)."""
-    rec = {r["seed"]: r for r in json.load(open(ROOT / "data" / "jackdaw_ca0c061" / "baseline_greedy.json"))["per_seed"]}
+    rec = {r["seed"]: r for r in json.load(open(data_dir() / "baseline_greedy.json"))["per_seed"]}
     pairs = [(r, rec[r["seed"]]) for r in rows if r["seed"] in rec]
     return len(pairs), sum((a["blinds"], a["steps"]) != (b["blinds"], b["steps"]) for a, b in pairs)
 

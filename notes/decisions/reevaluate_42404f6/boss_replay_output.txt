@@ -1,0 +1,3 @@
+# notes/decisions/reevaluate_42404f6/boss_replay.py <worktree> 100276, run with each venv, 1 Nov 2026
+ca0c061 blinds 23 won 0 ante8 boss {'bl_final_acorn'} jokers j_banner j_jolly j_abstract j_cavendish j_stuntman
+42404f6 blinds 24 won 1 ante8 boss {'bl_final_acorn'} jokers j_banner j_jolly j_abstract j_cavendish j_stuntman

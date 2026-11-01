@@ -923,10 +923,15 @@ def vs_recorded(results: list[dict], recorded: dict[str, list[int]], arm: str, b
     return lines
 
 
+def _data_dir():
+    from reevaluate import data_dir          # the installed jackdaw's records: arm A and --versus compare within one version
+    return data_dir()
+
+
 def recorded_rows(mode: str = "greedy") -> dict[str, list[int]]:
-    """Blinds per panel seed for every recorded agent in data/jackdaw_ca0c061/per_seed.csv."""
+    """Blinds per panel seed for every recorded agent in the installed jackdaw's data/jackdaw_<commit>/per_seed.csv."""
     rec: dict[str, list[int]] = defaultdict(list)
-    for row in csv.DictReader(open(ROOT / "data" / "jackdaw_ca0c061" / "per_seed.csv")):
+    for row in csv.DictReader(open(_data_dir() / "per_seed.csv")):
         if row["mode"] == mode:
             rec[row["agent"]].append(int(row["blinds"]))
     return dict(rec)
@@ -937,7 +942,7 @@ def report_stage2(results: list[dict]) -> list[str]:
     stage 1's rule for D2 and E2 against A secondary. Stage 1's C and D come from per_seed.csv."""
     by = {(r["agent"], r["arm"]): [x["blinds"] for x in r["rows"]] for r in results}
     rec: dict[str, list[int]] = defaultdict(list)
-    for row in csv.DictReader(open(ROOT / "data" / "jackdaw_ca0c061" / "per_seed.csv")):
+    for row in csv.DictReader(open(_data_dir() / "per_seed.csv")):
         if "+shop" in row["agent"] and row["mode"] == "greedy":
             rec[row["agent"]].append(int(row["blinds"]))
     lines = []
@@ -1057,7 +1062,7 @@ def main() -> None:
         return
     for res in results:                                 # arm A is a harness check: it must equal the model's recorded plain rows
         if res["arm"] == "A":
-            rec = [int(r["blinds"]) for r in csv.DictReader(open(ROOT / "data" / "jackdaw_ca0c061" / "per_seed.csv"))
+            rec = [int(r["blinds"]) for r in csv.DictReader(open(_data_dir() / "per_seed.csv"))
                    if r["agent"] == res["agent"] and r["mode"] == "greedy"][:n]
             if not rec:
                 raise SystemExit(f"arm A: no recorded plain rows for {res['agent']} (run reevaluate.py --agents {res['agent']} first); nothing recorded")

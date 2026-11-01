@@ -6,7 +6,7 @@
 # the GPU measured no faster for this MLP, audit note of 19 Oct 2026). To install the CPU-only build instead:
 #   uv pip install --python .balatro/bin/python --index-url https://download.pytorch.org/whl/cpu "torch==2.14.1+cpu"
 # The pin below (torch==2.14.1) is satisfied by 2.14.1+cpu, so re-running the main install keeps it.
-jackdaw @ git+https://github.com/TylerFlar/jackdaw-balatro.git@ca0c0616315eb19f08192d9ac08458ebef7b2487  # from 2026-10-16; results before that used e66de78 (data/ rows say which)
+jackdaw @ git+https://github.com/TylerFlar/jackdaw-balatro.git@42404f61538439576be90ba471a7d543195e7ffb  # from 2026-10-31; results before that used ca0c061 (16 Oct on) or e66de78 (data/ rows say which)
 balatrobot==1.5.2
 gymnasium==1.4.0
 stable-baselines3==2.9.0
