@@ -1,13 +1,16 @@
-# Handoff (written 31 Oct 2026, about 21:30 SGT, by the ft01 thread)
+# Handoff (written 31 Oct 2026, about 21:30 SGT, by the ft01 thread; box section updated 1 Nov by the upgrade thread)
 
 Follow `notes/campaign_protocol.md`. The previous experiment, ft01, is closed: campaign log
 `notes/decisions/ft01_campaign.tsv` (read its last 30 rows), notebook entry 36, README row, close-out advisor note
 `notes/decisions/advisor/ft01_closeout.md`, trail review `notes/decisions/trail_review_ft01.md`.
 
-**The box belongs to the jackdaw upgrade thread first** (owner, 31 Oct 18:15 SGT: the 42404f6 move and the Rust speed
-measurement). Start no CPU-heavy work for the next experiment until that thread has handed the box back. Panels and
-training measured after the upgrade may need a fresh reference row (check the upgrade thread's notes for whether the
-panel numbers moved).
+**The jackdaw upgrade is done and the box is free** (upgrade thread, 1 Nov 2026 SGT). Main now pins jackdaw 42404f6
+and main's `.balatro` holds it (merge commit db94703, notebook entry 37, `notes/decisions/jackdaw_upgrade_campaign.tsv`).
+The replay changed no conclusion: from run07 on every game is identical except one extra win for gapw01_s2 + C (Amber
+Acorn). Reference rows on 42404f6 are in `data/jackdaw_42404f6/`: every plain row, and shop C for run07, run08, gapw01,
+slot01 and ft01 @1M. Compare new agents only with 42404f6 rows. Not on 42404f6 yet: the lookahead + C and greedy + C
+panels (about 6 h; `failure_analysis.py` still pairs its step-0 lookahead with ca0c061 and prints a caveat), so run that
+panel first if shop01's readouts need it.
 
 ## Heartbeat
 ft01's heartbeat (T3 scheduled task `scheduled-task:command:mcp:714b7482-e9f8-46dd-b19a-f527070c09a9:schedule-task:ft01-heartbeat-2026-10-31`)
@@ -85,7 +88,7 @@ Nothing of ft01. All ft01 units stopped at 20:00 SGT 31 Oct (log row "stop"). Un
   before training on it. `scripts/balatro_wrappers.py` hard-codes `back_keys=["b_red"]`.
 - **Heartbeat** (owner, 31 Oct): every campaign thread arms a scheduled-task heartbeat at launch and deletes it at
   close-out (`notes/campaign_protocol.md` step 3 and 7).
-- **Box** (owner, 31 Oct 18:15 SGT): the jackdaw upgrade thread has the box first.
+- **Box**: released by the jackdaw upgrade thread on 1 Nov 2026 (SGT).
 - Times to the owner in SGT. Replies that need a decision open with "Decision needed".
 - Push to GitHub only when asked (last push 27 Oct; everything since is local).
 - Rebuild the results page with `scripts/build_results_page.py`; give the owner the tailnet URLs
@@ -93,7 +96,8 @@ Nothing of ft01. All ft01 units stopped at 20:00 SGT 31 Oct (log row "stop"). Un
 
 ## Unusual on the box
 - A reboot kills every job. Keep total workers at 6.
-- `scripted_shop.py --record` and `reevaluate.py` both rewrite `data/jackdaw_ca0c061/*.csv`: never run two at once.
+- `scripted_shop.py --record` and `reevaluate.py` both rewrite `data/jackdaw_<installed commit>/*.csv` (now
+  `data/jackdaw_42404f6/`): never run two at once.
 - `tail -2` fails on this box (use `tail -n 2`).
 - Training processes end with a harmless `FileNotFoundError` traceback from multiprocessing's exit cleanup
   (`/tmp/pymp-*`) after `done:`; the model is saved before it.
@@ -101,3 +105,11 @@ Nothing of ft01. All ft01 units stopped at 20:00 SGT 31 Oct (log row "stop"). Un
   (`logs/ft01_primary.py` is a pattern).
 - An agent-side wait stops at 2 hours and the harness says not to restart a wait that had the longest timeout: the
   heartbeat is what wakes the thread.
+
+## Open items from the jackdaw upgrade (not blocking shop01)
+- Lookahead + C and greedy + C panels on 42404f6 (about 6 h).
+- An upstream note on 42404f6's Cerulean Bell action-table filter (it shifts action indices; we restore the full table,
+  `install_full_card_table` in `scripts/balatro_wrappers.py`).
+- Owner decision pending: file an upstream issue asking Rust jackdaw for a hand setter and RNG control
+  (`notes/decisions/rust_speed_measurement.md`). The Rust port is a no-go for now
+  (`notes/decisions/advisor/rust_port_decision.md`).
