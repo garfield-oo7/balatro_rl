@@ -190,3 +190,22 @@ contents visible) and the label recorder take any teacher, so a teacher that val
 and fading jokers becomes a new data set, not new code (advisor plan section G). What shop01 does not build: Tarot use
 needs card targets chosen in the hand (`UseConsumable` with card combos), which the shop-only head does not cover, and
 deck-wide enhancement counts are not in the observation.
+
+## 13. Wins are a property of the seed; deck Tarots are usable inside packs (1 Nov, after advisor/shop_direction_after_c_horizon.md)
+- **Every win with shop C falls on 5 panel seeds.** `data/jackdaw_42404f6/shop_baseline/*+shopC/runs.csv`, 15 agents x 300
+  games = 4,500 games, 43 wins: seed 100079 15 of 15, 100279 15 of 15, 100230 8, 100276 4, 100093 1 (recounted here).
+  Stuntman is in `jokers_at_end` on 42 of the 43 winning boards and on 46 of the 181 boards that died in Ante 7 or later
+  (recounted here). So "about 1% of games" means the shop converts the same 4-5 seeds whatever the hand play, and the
+  three copies of a recipe re-win the same seeds: pooled per-game intervals over 900 games (Wilson on "10 of 900")
+  treat dependent trials as independent. The win readout has to be panel seeds won, paired by seed, with the seed
+  list. This also bears on the Blue Deck bar (50% of the panel, two evaluations in a row): it is a count of seeds.
+- **Arcana packs deal a hand and carry card targets; Standard packs do not need one.** Checked by forcing
+  OpenBooster on SHOPSMOKE seed 900000 with ft01_s1@1M hand play: in a jumbo Arcana pack (Hierophant, Hanged Man,
+  Judgement, Death, Star) `raw["hand"]` holds 8 cards, `hand_card` shows 8 rows, and the table has 198 legal actions
+  (SkipPack 1, SellJoker 5, PickPackCard 192, each with `card_target` such as `(0,)`, `(1,)`); five Standard packs had
+  `raw["hand"]` empty and 3 PickPackCard actions with no target (adding a card). Standard-pack cards are encoded by
+  `encode_playing_card` with their enhancement (m_wild, m_bonus, m_stone seen), so they are visible, unlike pack jokers.
+  Consequences: a deck-building teacher can stay inside C's phases (shop, pack_opening) for Arcana and Standard packs;
+  targeting Tarots bought in the shop stay out (no hand there, masked). The `shop_actions` cap of 32 rows is far too
+  small for Arcana packs (198), and a clone of such a teacher needs card-target scoring in `pack_opening`
+  (slot-head style) plus a deck-wide enhancement and seal tally in the observation.
