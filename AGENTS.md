@@ -101,8 +101,9 @@ it yourself, unasked, when:
 - a training run, evaluation or measurement has finished (campaign protocol step 6);
 - you are unsure between options with real consequences for the experiment.
 
-Use the **advisor tool** when the session has one (the owner turns it on with `/advisor fable`;
-https://code.claude.com/docs/en/advisor): it reads the whole conversation, so it suits quick checks mid-task. Use a
+Use the **advisor tool** (https://code.claude.com/docs/en/advisor): it is on by default in every Claude Code session,
+because the owner's `~/.claude/settings.json` sets `"advisorModel": "fable"`. Call it yourself at the moments above;
+never ask the owner to run `/advisor`. It reads the whole conversation, so it suits quick checks mid-task. Use a
 **fresh Claude Fable sub-agent** (Claude Code: Agent tool with `model: fable`; Codex: T3 `delegate_task` with the
 Claude Fable model) wherever the protocol asks for a *fresh* advisor (freezes, close-outs, independent reviews) and
 whenever there is no advisor tool. Brief it with file paths, the question, its limits (read-only, at most 2 cores of
