@@ -1225,5 +1225,42 @@ scripts/sync_machines.sh pull user@mac --go                              # bring
   <ul class="learn"><li>Primer §5, the evaluation panel: the same 300 seeds make two simulator versions comparable game for game.</li><li>An action number is part of the network's input contract. A change that removes illegal actions from the list, instead of masking them, silently changes what every output means.</li><li>A sampled evaluation shares one random stream across games, so a single change spreads to later games. Compare sampled rows by their means, not game by game.</li></ul>
 </div>
 
+<div class="entry" id="c3-deck-teacher">
+  <div class="head"><span class="num">38</span><h2>A shop that also builds the deck (C3: shop C plus Arcana packs) scores the same as shop C: +0.18 &plusmn; 0.27 blinds with ft01_s1's hand play, and it wins the same four seeds. shop01 will clone shop C.</h2><span class="date">1 Nov 2026</span></div>
+  <p class="note">Interim for shop01: this is stage 1 of the shop01 campaign (plan approved by the owner on 1 Nov). Stage 2, the network learning the shop, follows. Decision log: notes/decisions/shop01_campaign.tsv; facts: notes/decisions/shop01_facts.md; pre-registration: notes/decisions/c3_preregistration.md (frozen, sha256 e421580e&hellip;); advisor notes: notes/decisions/advisor/shop_direction_after_c_horizon.md, c3_preregistration_review.md, c3_result_and_stage2.md.</p>
+  <div class="files">scripts/deck_precheck.py · scripts/deck_value.py · scripts/scripted_shop.py (arm C3, --chunks, C3-only deck readouts) · tests/test_deck_precheck.py · tests/test_c3_teacher.py · tests/test_scripted_shop.py · logs/shop01_c3_pilot.py, shop01_c3_primary.py · data/shop01/ · rows ft01_s1@1M+shopC3 in data/jackdaw_42404f6/</div>
+  <h3>Why</h3>
+  <p>shop01 teaches the network to make shop C's decisions, so the agent can play whole runs with no script (entry 36). A copy can only be as good as its teacher, and shop C has blind spots the owner pointed out from their own play (notes/design_ideas.md, "Shop C's horizon"): it never changes the deck, never buys a Tarot, and so never sees the jokers a changed deck unlocks (Steel Joker, Glass Joker, Lucky Cat, Stone Joker: 0 in about 20,000 games). Before copying C, this step asked whether a teacher that also builds the deck does better. Two facts shaped it. Every win with shop C falls on the same 5 of the 300 panel seeds, so a better shop has to win new seeds, not just more games. And an Arcana pack deals a hand of 8 cards with its Tarots, so a teacher can enhance or remove cards without acting during hand play.</p>
+  <h3>What changed</h3>
+  <ul><li><b>Stage 0, a pre-check.</b> On 30 seeds outside the panel, every Tarot and pack card on offer was valued by C's own test: deal 32 hands from the deck, score the best play with and without the change. The best tenth of packs scored 0.019 per dollar, above C's bar of 0.01, so the gate passed. Magician, Hierophant and Empress cleared the bar on 24 to 47% of offers; Standard packs looked like noise (the same as adding a plain card); the best joker on the same visits was worth 4 to 10 times more per dollar.</li>
+  <li><b>C3 v1</b> is shop C plus one rule: after C's own buys, open an Arcana pack if its expected best Tarot (estimated without looking inside) is worth the price; inside the pack, use the Tarot and target cards with the best value. Standard packs and the Tarots that need no target were left out after stage 0 (amendment 1, confirmed by the freezing advisor). The value of a deck change is estimated only on hands that contain a changed card, then scaled by the chance of drawing one: the same expected value as C's estimate with less noise.</li>
+  <li><b>Checks before the panel.</b> With the new rule off, C3 plays exactly like C (tests). Shop C replays its recorded ft01_s1 games on 300 of 300 seeds. A guard confirmed the valuation never changes the live game; it caught one real leak first (creating a Tarot moved jackdaw's card-id counter), fixed before any panel.</li></ul>
+  <h3>Command</h3>
+  <pre>.balatro/bin/python scripts/deck_precheck.py --seeds 30 --workers 6 --out runs/shop01_precheck
+.balatro/bin/python scripts/scripted_shop.py --run ft01@1M --models ft01_s1@1M --arms C3 --record --entry "entry 38" --out runs/shop01_c3_s1_panel --workers 6 --chunks 6
+.balatro/bin/python logs/shop01_c3_primary.py 1</pre>
+  <h3>What was observed</h3>
+  <table><tr><th>300 panel seeds, ft01_s1 @1M hand play</th><th>Shop C</th><th>C3</th></tr>
+  <tr><td>Blinds per game</td><td>11.06</td><td>11.24</td></tr>
+  <tr><td>C3 minus C, same seed (primary)</td><td colspan="2">+0.18 &plusmn; 0.27 (better 53, worse 32, same 215)</td></tr>
+  <tr><td>Seeds won</td><td>100079, 100230, 100276, 100279</td><td>the same four</td></tr>
+  <tr><td>Joker buys per game</td><td>4.44</td><td>4.40</td></tr>
+  <tr><td>Money entering Ante 1&ndash;4 shops</td><td>$9.96</td><td>$9.67</td></tr></table>
+  <ul><li><b>Verdict: no measured difference</b> (frozen rule: +0.5 with the interval above zero was needed). The teacher for shop01 stays C. No confirmation panel runs.</li>
+  <li><b>How often the new rule acted.</b> An Arcana pack was opened in 140 of 300 games (0.79 per game), 216 of 238 of them in Antes 1&ndash;3; every opened pack was used. The 160 games without one are identical to C's. Most picked: Justice 32, Magician 28, Hierophant 26, Empress 23, The Hanged Man 20.</li>
+  <li><b>Predictions.</b> Met: a difference between &minus;0.5 and +0.5; 0 to 2 new seeds won (0); packs 0.7&ndash;1.3 per game; money within $2; jokers held within 0.5. Missed: packs did not cost jokers (they cost rerolls); enhanced cards at the end averaged 0.73, not 1 or more (101 of 238 picks change a suit or rank or remove cards, which that count cannot see, and Glass cards break); seconds per game 37, not 25&ndash;35.</li>
+  <li>A gated joker appeared rarely: Stone Joker bought twice. The hand player played Steel cards 19 times and held them 32 times; Steel pays only while held.</li></ul>
+  <h3>What this does and does not mean</h3>
+  <ul><li>Adding a few Tarot-enhanced cards to a 52-card deck, valued one hand at a time, does not add blinds or wins with this hand play. One or two changed cards reach few hands.</li>
+  <li>It does not show that deck building cannot help. A deck plan commits to many cards, aims at the jokers they unlock, and needs hand play trained on such decks; none of that was tested. The interval still allows a gain of up to about 0.4 blinds.</li>
+  <li>Wins are a property of the seed: the same four seeds are won by C and C3. "About 1% of games" means the shop converts the same few deals; a shop that raises the win rate must convert new ones. This also applies to reading the Blue Deck bar (150 of 300 seeds).</li></ul>
+  <h3>What this suggests next</h3>
+  <p>shop01 stage 2: the network learns shop C's shop and pack decisions (a separate shop head on frozen ft01 weights, three rounds of labels from C on the states the network reaches), judged by its own-shop row against ft01 + C. Deck building returns after shop01, as a planned deck teacher or through PPO on the learned shop (shop02), never as a reward term.</p>
+  <h3>Learn</h3>
+  <ul class="learn"><li>Primer &sect;5 (the evaluation panel): pairing by seed shows that 215 of 300 games did not change, which is why the interval is tight enough to read.</li>
+  <li>Measure what the cheap test can see before building on it: the pre-check passed, but only on enhancing Tarots, and it cannot see the jokers a deck change unlocks.</li>
+  <li>A guard that compares the whole game state before and after a hypothetical calculation catches leaks no one thinks of (here, a global card counter).</li></ul>
+</div>
+
 <p class="foot">Lab notebook · appended as the project moves · the repo is the source of truth when they disagree.</p>
 </div>
