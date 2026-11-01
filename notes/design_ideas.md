@@ -59,7 +59,24 @@ versions, `data/jackdaw_*/shop_baseline/*+shopC/events.csv`, checked by GPT-6.1-
   (The Chariot makes Steel cards; each Steel card held in hand gives X1.5 mult; Steel Joker grows with the number
   in the deck), removing the cards that don't fit. Combine it with smarter swapping (sell bridge jokers) and plan
   for the X-mult jokers the plan unlocks: by Ante 8, +chips and +mult alone do not reach the blind targets, so
-  winning needs multipliers. Hologram fits a plan that adds cards (owner's example, to confirm).
+  winning needs multipliers. Hologram (X0.25 mult per card added to the deck) fits a plan that adds cards (owner
+  confirmed).
+- **Owner, 1 Nov (second message): teach the model to modify the deck.** Card modifications are worth money on their
+  own, without their jokers:
+  - Lucky card: 1 in 5 for +20 mult, 1 in 15 for $20. Steel card: X1.5 mult while held in hand. Stone card: +50
+    chips, always scores (Stone Joker adds chips per Stone card on top).
+  - The Hanged Man destroys up to 2 cards: a thinner deck draws its good cards more often. Example: a Blue Seal card
+    (held at round end, it gives the Planet of the last hand played) shows up more often in a trimmed deck.
+  - Valuation idea: the same before/after test C uses for jokers, run on the deck (score sampled hands from the deck
+    with and without the change). To check before relying on it: whether C's scorer counts held-in-hand effects
+    (Steel, Blue Seal) and end-of-round effects, and whether the agent's observation shows enhancements and seals.
+- **Owner: the economy.** With C's valuation the run may not earn enough to pay for good jokers plus Tarots for deck
+  building. Measured so far: a money reserve cost about 1 blind (arm D minus C, entry 24) and stage 2's economy term
+  cost more (entry 25), but both were measured when there was nothing worth saving for except jokers. Once deck
+  building has value, the trade-off can change; measure money at each shop (`visits.csv` dollars_at_shops) when
+  testing it.
+- **Owner: value growing jokers, discount fading ones.** Popcorn and Ice Cream are not useful past Ante 2-3; growing
+  jokers should be valued over the rest of the run.
 - How it can enter the agent (never as a reward term): a valuation over the rest of the run, not one hand (stage 2
   tried the rest of the ante, entry 25; its economy term, not the horizon, caused its loss); Tarot / Standard-pack
   valuation by the same before/after score of the deck; a deck-plan feature or teacher. After shop01, which clones C
