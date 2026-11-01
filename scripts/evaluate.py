@@ -23,7 +23,7 @@ from balatro_wrappers import RunWrapper, make_base_env  # noqa: E402
 
 def make_env(max_steps: int = 600, mask_idle: bool = True, full_combos: bool = True, hand_features: bool = False,
              scored_menu: bool = False, honest_menu: bool = False, discard_menu: bool = False, discard_draws: int = 6, actions: int = 500,
-             seed_prefix: str = "EVAL"):
+             seed_prefix: str = "EVAL", shop_actions: bool = False, shop_cap: int | None = None):
     # RunWrapper gives honest blinds-beaten counts (run/*) whatever the policy was trained on. seed_prefix "EVAL" is
     # the panel's; other prefixes (record_teacher.py's "TEACH") give games the panel never shares.
     env = RunWrapper(make_base_env(max_steps=max_steps, seed_prefix=seed_prefix, full_combos=full_combos, actions=actions), mask_idle=mask_idle)
@@ -31,6 +31,9 @@ def make_env(max_steps: int = 600, mask_idle: bool = True, full_combos: bool = T
         from hand_features import HandSummaryWrapper
         env = HandSummaryWrapper(env, scored_menu=scored_menu or honest_menu or discard_menu, honest=honest_menu or discard_menu,
                                  discard_menu=discard_menu, discard_draws=discard_draws)
+    if shop_actions:                 # shop01: obs["shop_actions"], every other key unchanged (scripts/shop_view.py)
+        from shop_view import N_ROWS, ShopActionsWrapper
+        env = ShopActionsWrapper(env, cap=shop_cap or N_ROWS)
     return env
 
 
