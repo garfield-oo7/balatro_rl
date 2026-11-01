@@ -1,10 +1,11 @@
-# shop01 stage 2 pre-registration: the network makes shop C's decisions (DRAFT, 1 Nov 2026)
+# shop01 stage 2 pre-registration: the network makes shop C's decisions (FROZEN 1 Nov 2026)
 
 Experiment: can the network make shop C's decisions itself, so an agent plays whole runs with no script? Plan approved by
 the owner 1 Nov 2026 (`notes/decisions/shop01_plan.md`; design `advisor/shop01_plan.md` sections B-C, amended by the
 campaign log and `advisor/c3_result_and_stage2.md` section 3). Stage 1 kept shop C as the teacher (C3: no measured
 difference). Campaign log `notes/decisions/shop01_campaign.tsv`. Simulator jackdaw 42404f6; comparisons only with
-`data/jackdaw_42404f6/` rows. This draft is frozen by a fresh advisor under the owner's standing instruction (29 Oct).
+`data/jackdaw_42404f6/` rows. Frozen by a fresh Fable advisor under the owner's standing instruction (29 Oct) after five changes
+(`advisor/shop01_preregistration_review.md`), all applied; the sha256 and commit are in the campaign log's freeze row.
 
 ## Question and hypothesis
 **Hypothesis:** a per-action shop head on ft01_sK@1M's frozen network, cloned from shop C with three DAgger rounds,
@@ -33,10 +34,13 @@ and no further: C values one hand on today's board, never changes the deck, over
   - round 2: student `shop01_r1_s1` (BC on rounds 0-1, seed 1), beta 0, 1,500 games, seeds 4500-5999, prefix SHOP2
   - deals: `reset(seed=k)` deals `str(k)` whatever the prefix, so label games are kept off the panel (100000-100299) and
     the pilot range (200000-200029) by seed range; the recorder refuses both.
-- **BC** (`train_bc.py --policy shop --init ft01_sK@1M --seed K`): masked cross-entropy on C's label, head only, Adam
-  lr 3e-3, batch 256, gradient clip 0.5, at most 60 epochs; 10% of games held out by seed (readouts, G0); 10% of the
-  remaining games are validation games and the saved epoch is the one with the lowest validation NLL. The held-out games
-  choose nothing. Final model per seed K: BC on rounds 0-2 with `--init ft01_sK@1M --seed K`.
+- **BC** (`train_bc.py --policy shop --init ft01_sK@1M --seed K --holdout 0.1 --val-frac 0.1`): masked cross-entropy on
+  C's label, head only, Adam lr 3e-3, batch 256, gradient clip 0.5, at most 60 epochs; 10% of games held out by seed
+  (readouts, G0); 10% of the remaining games are validation games and the saved epoch is the one with the lowest
+  validation NLL. The held-out games choose nothing. The held-out and validation games are a fresh draw per BC run (rng
+  seeded by K over the games that run loads), so G0's held-out games (round 0, seed 1) are not readout 1's, and the
+  three final clones' held-out sets differ; each number is on games its own model never trained on. If the validation
+  minimum falls on epoch 60, that epoch is saved and reported, and the log row says the cap bound; it is not a stop. Final model per seed K: BC on rounds 0-2 with `--init ft01_sK@1M --seed K`.
 - **Not in the recipe:** C's valuation as an input (the fallback arm shop01v, built only if G0 or G1 fires); the deck
   tally and card-target scoring (a deck teacher's needs, `advisor/c3_result_and_stage2.md` section 4); PPO.
 
@@ -72,6 +76,10 @@ smoke) will mostly not be copied, which costs late-game upgrades.
 by every C arm with every hand player; a copy that loses either has lost C's shop on that seed. Any own-shop win is the
 project's first win without a script and goes in the notebook as such.
 
+**Hard set** (G0, readout 1): decisions whose label is BuyCard, SellJoker, OpenBooster, PickPackCard or UseConsumable
+(`train_bc.HARD_TYPES`); NextRound, Reroll and SkipPack are left out because they are 70% of C's labels and would mask
+the rest.
+
 ## Gates (enforced by `scripts/shop01_lanes.sh` through `scripts/shop01_gates.py`; a fired gate stops the unit)
 - **G0** after BC r0 (seed 1): held-out hard-set agreement of the saved epoch below 0.40 -> stop; advisor round (likely
   next: shop01v).
@@ -81,7 +89,7 @@ project's first win without a script and goes in the notebook as such.
   run07 7.63-7.87, run10 7.59-7.76.)
 - Monitoring (logged, not stop rules): illegal labels > 0, dead ends > 0, collection wall time above twice the estimate.
 
-## Secondary readouts (`logs/shop01_readouts.py`; predictions)
+## Secondary readouts (`logs/shop01_readouts.py`, numbered as here; predictions)
 1. Held-out agreement of the final clones, per label type (n from about 80k-decision rounds): overall >= 0.80; hard set
    >= 0.70; Reroll >= 0.85; NextRound >= 0.80; BuyCard >= 0.75; OpenBooster >= 0.65; PickPackCard >= 0.65; SellJoker
    0.1-0.4. (Revised from the plan's before the freeze, from the smoke: SellJoker 0.04-0.20, NextRound 0.68-0.96. Reroll
@@ -90,7 +98,7 @@ project's first win without a script and goes in the notebook as such.
 2. DAgger check: on the round-2 games held out from the final seed-1 clone, the final clone's agreement minus the round-0
    clone's: >= +0.05. If lower, reported, not acted on.
 3. Own-shop decisions per game (arm A events) vs + C: BuyCard 3.5-5.5 (C about 4.4-4.7), OpenBooster 0.7-1.5, SellJoker
-   0-0.5, Reroll per visit <= 1.2.
+   0-0.5; Reroll per shop visit <= 1.2 (rerolls over the rows' `shop_visits`).
 4. Deaths by ante, own shop vs + C: within 15 games per ante in Antes 1-4.
 5. Hand-play identity: `shop01_sK + C` equals `ft01_sK@1M + C` on 300 of 300 games (this is gate G2).
 6. Dead ends in the own-shop panels: 0. Collection: tables past the cap counted per phase; labels or actions taken past

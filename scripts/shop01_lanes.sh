@@ -7,7 +7,7 @@
 #   -> final BC seed 1 (rounds 0-2) -> seed-1 panels (plain row; scripted_shop arms A and C) -> gates G1, G2
 #   -> final BC seeds 2, 3 -> their panels -> G2 each -> primary rule -> secondary readouts.
 # A step is skipped when its output exists (label folder .done, final.zip, panel marker or results.json), so a
-# restarted unit resumes; record_shop_labels.py itself resumes per game. Gates are computed by scripts/shop01_gates.py:
+# restarted unit resumes; record_shop_labels.py itself resumes per game. Panels: a .done marker after exit 0. Gates are computed by scripts/shop01_gates.py:
 # a fired gate writes runs/shop01_gate_<G>.fired with its numbers and the unit stops; nothing later runs until an
 # amendment row removes the file or adds runs/shop01_gate_<G>.waived. runs/shop01_lanes.lock (mkdir) stops two units;
 # after a reboot remove the stale lock first. RUNS_DIR overrides runs/ (tests); DRY=1 prints the next step and exits.
@@ -69,7 +69,7 @@ labels() {   # labels ROUND STUDENT BETA GAMES FIRST
 
 bc() {       # bc NAME SEED DATA...
   local name=$1 k=$2; shift 2
-  run "bc_$name" "$RUNS/$name/final.zip" $PY scripts/train_bc.py --data "$@" --policy shop --init "$(ft01 "$k")" --seed "$k" \
+  run "bc_$name" "$RUNS/$name/final.zip" $PY scripts/train_bc.py --data "$@" --policy shop --init "$(ft01 "$k")" --seed "$k" --holdout 0.1 \
       --epochs "$EPOCHS" --lr "$LR" --batch "$BATCH" --val-frac "$VAL" --torch-threads 2 --out "$RUNS/$name"
 }
 
@@ -77,8 +77,11 @@ panels() {   # panels K: the own-shop plain row, then scripted_shop arms A (own 
   local k=$1
   run "plain_s$k" "$RUNS/shop01_s${k}_plain.done" $PY scripts/reevaluate.py --agents "shop01_s$k" --workers 1
   [ -n "${DRY:-}" ] || touch "$RUNS/shop01_s${k}_plain.done"
-  run "panel_s$k" "$RUNS/shop01_s${k}_panel/results.json" $PY scripts/scripted_shop.py --run shop01 --models "shop01_s$k" \
+  # marker touched only after scripted_shop exits 0: it writes results.json before its arm-A check and before
+  # recording the + C row, so results.json alone would let a restart skip a failed panel (freeze review change 1)
+  run "panel_s$k" "$RUNS/shop01_s${k}_panel.done" $PY scripts/scripted_shop.py --run shop01 --models "shop01_s$k" \
       --arms A C --record --chunks $WORKERS --workers $WORKERS --entry "$ENTRY" --out "$RUNS/shop01_s${k}_panel"
+  [ -n "${DRY:-}" ] || touch "$RUNS/shop01_s${k}_panel.done"
 }
 
 R0="$RUNS/shop01_labels_r0"; R1="$RUNS/shop01_labels_r1"; R2="$RUNS/shop01_labels_r2"

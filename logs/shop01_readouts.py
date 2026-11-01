@@ -1,11 +1,14 @@
 """shop01 stage 2 secondary readouts (notes/decisions/shop01_preregistration.md, "Readouts"), per seed K present:
   1  held-out agreement of the final clone with C, per label type and on the hard set (runs/shop01_sK/bc_log.json)
   2  DAgger check: held-out agreement on round-2 (student-state) games, final clone minus the round-0 clone (seed 1)
-  3  own-shop decisions per game (scripted_shop arm A events, runs/shop01_sK_panel/results.json) vs the + C row
+  3  own-shop decisions per game and rerolls per shop visit (scripted_shop arm A events and rows,
+     runs/shop01_sK_panel/results.json) vs the + C row
   4  deaths by ante, own shop vs ft01_sK@1M + C (runs.csv of the recorded + C row)
+  5  hand-play identity is gate G2 (scripts/shop01_gates.py); not repeated here
   6  dead ends in the own-shop panel; label-collection overflow (tables past the cap, actions taken past the cap)
-  8  own-shop panel seconds per game
-  9  fading-joker share (Popcorn + Ice Cream) of joker acquisitions (BuyCard + PickPackCard), own shop vs + C
+  7  own-shop panel seconds per game
+  8  fading-joker share (Popcorn + Ice Cream) of joker acquisitions (BuyCard + PickPackCard), own shop vs + C
+Numbers follow the pre-registration's readout list.
 Usage: .balatro/bin/python logs/shop01_readouts.py [--out data/shop01/readouts.txt]"""
 import argparse
 import collections
@@ -80,11 +83,13 @@ def main() -> None:
         base_ev = list(csv.DictReader(open(REC / f"ft01_s{k}@1M+shopC" / "events.csv")))
         lines.append(f"   3  decisions per game, own {mix(own['events'], n)}")
         lines.append(f"      decisions per game, + C {mix(base_ev, len(base_rows))}")
+        rpv = lambda ev, rows: sum(e["action"] == "Reroll" for e in ev) / max(1, sum(int(r["shop_visits"]) for r in rows))  # noqa: E731
+        lines.append(f"      rerolls per shop visit own {rpv(own['events'], own['rows']):.2f}, + C {rpv(base_ev, base_rows):.2f}")
         d_own, d_c = deaths(own["rows"]), deaths(base_rows)
         lines.append(f"   4  deaths by ante 1-8 own {d_own}, + C {d_c}; Antes 1-4 within 15: "
                      f"{'yes' if all(abs(x - y) <= 15 for x, y in zip(d_own[:4], d_c[:4])) else 'no'}")
-        lines.append(f"   6  dead ends {sum(r['dead_end'] for r in own['rows'])}; 8  {own['seconds'] / n:.2f} s per game")
-        lines.append(f"   9  fading-joker share own {fading(own['events'])}, + C {fading(base_ev)}")
+        lines.append(f"   6  dead ends {sum(r['dead_end'] for r in own['rows'])}; 7  {own['seconds'] / n:.2f} s per game")
+        lines.append(f"   8  fading-joker share own {fading(own['events'])}, + C {fading(base_ev)}")
     for r in (0, 1, 2):
         rows = [json.loads(f.read_text()) for f in Path(f"runs/shop01_labels_r{r}").glob("game_*.json")]
         if rows:

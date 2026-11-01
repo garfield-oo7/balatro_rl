@@ -38,6 +38,7 @@ def _panel(runs: Path, k: int, own: float = 9.0, change_seed: int | None = None)
     d = runs / f"shop01_s{k}_panel"
     d.mkdir(parents=True, exist_ok=True)
     (runs / f"shop01_s{k}_plain.done").write_text("")
+    (runs / f"shop01_s{k}_panel.done").write_text("")
     (d / "results.json").write_text(json.dumps({"results": [{"agent": f"shop01_s{k}", "arm": "A", "rows": rows_a},
                                                             {"agent": f"shop01_s{k}", "arm": "C", "rows": rows_c}]}))
 
@@ -71,6 +72,9 @@ def test_the_pipeline_runs_in_order_and_resumes(tmp_path):
     (runs / "shop01_s1_plain.done").write_text("")
     out = _next(runs)
     assert out.startswith("next panel_s1:") and "--models shop01_s1 --arms A C --record --chunks 6" in out
+    (runs / "shop01_s1_panel").mkdir()                                     # results.json is written before scripted_shop's
+    (runs / "shop01_s1_panel/results.json").write_text("{}")                # arm-A check: alone it must not skip the panel
+    assert _next(runs).startswith("next panel_s1:")
 
 
 def test_gates_g2_and_g1_stop_before_seeds_2_and_3(tmp_path):
