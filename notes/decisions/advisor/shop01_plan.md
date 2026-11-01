@@ -307,6 +307,103 @@ one that it over-generalises "cheap joker with chips or mult". Nothing in the ve
   or teacher built from the owner's note. These are features or teachers; they are listed so the next pre-registration
   names them, not so shop01 grows.
 
+## H. Order of work: shop01 first, or a better teacher (C3) first
+
+Added at the owner's request (facts section 12; `design_ideas.md` "Shop C's horizon", e6024e1). The owner wants the agent
+eventually to modify the deck (Lucky, Steel, Stone cards have value on their own; The Hanged Man trims the deck so a
+Blue Seal card shows up more), worries C leaves too little money for jokers plus Tarots, and wants growing jokers valued
+over the run and Popcorn / Ice Cream discounted past Ante 2-3. All of it enters as a feature, a teacher or a baseline,
+never as a reward term.
+
+**Facts that bear on a C3's feasibility** (checked in the code unless marked):
+- C's `Valuation` deals 32 hands from the whole card pool (deck + hand + discard, `scripted_shop.py:162`) and scores the
+  best structural combo with the rest of the hand held (`pure_score.Scorer`), so a before/after test on the pool would
+  count Steel (held X1.5), Stone (+50, always scores), Lucky (+20 mult at 1 in 5, "independent" rng), Glass, and a thinner
+  pool after The Hanged Man. It does not count anything paid in money or at round end: Lucky's $20, Gold cards, Blue
+  Seal's Planet. Those would need a new term, and stage 2's money term is the one that cost 1.1 blinds (entry 25).
+- Stage 2 already values a joker over three rounds of three hands with jackdaw's round-end step between them
+  (`Valuation._sequences`, `SEQ_ROUNDS, SEQ_HANDS = 3, 3`), so Popcorn fades inside that test. C2s (sequence on, money
+  term off) bought Popcorn 189 times against C's 216 per 900 games and scored 11.42 / 11.71 / 11.45 against C's 11.21 /
+  11.74 / 11.38: C2s minus C +0.21 +/- 0.29, -0.03 +/- 0.27, +0.07 +/- 0.30, no measured difference (entry 26). A horizon
+  of one ante did not move the panel. A run-long horizon is untested; its expected gain is unknown and, on this
+  evidence, not large. Stage 2 costs 0.38 s per valuation against 0.03 (`shop_baseline_stage2_panel.txt`), about 26 s per
+  game: a 300-game panel at 6 workers about 22 min per seed, 1.1 h for three.
+- **Using a Tarot needs card targets chosen from the hand.** `UseConsumable` with a targeting Tarot expands into card
+  combinations (`gymnasium_wrapper._enumerate_actions`, `_TARGETED_ENTITY_SOURCES`), and in the shop there is no hand: my
+  diagnostic saw 0 card-targeted entries in 183 shop-phase tables. So a teacher that buys The Chariot must also act in
+  `selecting_hand` to use it, which is outside C's phases (`SHOP_PHASES`), outside the shop head's slots, and inside the
+  student's hand play that shop01 freezes. Picking a Tarot inside an Arcana pack also carries card targets
+  (`PickPackCard` with `target_indices`); whether a hand is dealt during a shop pack opening in jackdaw I did not check
+  **(unverified)**. Either way, deck modification is a hand-play-phase skill as much as a shop skill.
+- **The observation has no deck-wide enhancement or seal counts.** Hand cards carry enhancement and seal
+  (`encode_playing_card` features 3 and 5); `global` has deck size, discard size and the discard pile's rank/suit
+  histogram, nothing about the deck's enhancements (facts section 12, from the encoder's feature list). A clone of a
+  deck-building teacher would need a deck-summary feature (the wrapper can compute it from `raw["deck"]`) before it could
+  learn when a Steel plan is under way.
+- **Money.** With C, dollars entering each shop (ft01 + C, `visits.csv`): Antes 1-4 about $8-13, Ante 6 $27, Ante 8 $65.
+  The owner's worry holds for Antes 1-4 (a $3 Tarot competes with a $4-6 joker); late money is unspent. A reserve cost
+  about 1 blind (entry 24) and the economy term more (entry 25), both measured when only jokers were worth buying.
+- Deck-gated jokers (Lucky Cat, Glass, Steel, Stone Joker) are excluded from the shop pool until the deck holds the
+  enhancement (jackdaw `pools.py:445`); 0 of them in about 20k C games.
+
+### Option 1: shop01 as planned, then a better teacher re-cloned with the same tooling
+- **Answers:** can the network make a scripted shop's decisions itself (the L2 question), with C as the teacher.
+- **Cost:** 2-3 agent days of tooling (P1-P6), 6-8 h of box time (section D). A later C3 re-clone is a data change:
+  about 1.1 h per 3,000 label games plus BC and panels, 3-4 h.
+- **Risk:** low on the experiment's own terms (the gates catch a bad clone early); the ceiling is C's, about 1% wins.
+- **Win rate:** none from shop01 itself; it removes the crutch and makes shop02 (PPO on the learned shop) possible,
+  which is the first experiment that can move the win rate.
+- **Reuses:** builds everything; every later teacher inherits P1-P6.
+
+### Option 2: C3 first, measured as ft01_sK + C3 against + C on the panel, then shop01 clones C3
+Two sizes of C3, because they differ by an order of magnitude in cost:
+- **C3-joker (run-long or fading-adjusted joker value; Planets as today; no deck changes).** Tooling 1-2 agent days
+  inside `scripted_shop.py` (a new arm, frozen thresholds, pilot on the 30 non-panel pilot seeds as entry 24 did);
+  box time about 10 min for the pilot and about 1.1 h for the three-seed panel if it uses the sequence valuation, 20-30
+  min if it stays at stage-1 cost. **Answers:** whether a longer joker horizon helps this hand play at all. **Risk:**
+  real, and measured: stage 2 lost 1.1 blinds and C2s gained nothing; a "better" teacher can be worse. **Win rate:**
+  unknown; the +C arms have all landed at 0.7-1.1% wins regardless of shop variant (entries 24-26, 36). **Reuses:**
+  nothing of shop01's tooling; it is a scripted-shop experiment of the kind the project has run three times.
+- **C3-deck (Tarots, Arcana / Standard packs, Hanged Man trimming, deck-gated jokers).** Tooling 1-2 agent weeks: the
+  controller must act in `selecting_hand` to use a Tarot (a new phase split between teacher and student, in training,
+  recording and evaluation), the before/after deck test with pack-opening card targets, money rules that survived
+  entries 24-25, and, for the clone later, a deck-summary observation and a head that covers card targets (the shop head
+  of this plan does not). Box time for the panels is small (about 1-2 h); the pilot and tuning rounds are agent time.
+  **Answers:** whether deck building with this hand play reaches past the Ante 5-8 wall. **Risk:** high: four or five
+  changes to the teacher at once, each with a stage-2-sized chance of losing a blind, and the measurement would not say
+  which one did what unless they are added one arm at a time (entry 26's lesson), which multiplies the tooling.
+  **Win rate:** this is the one route on the table that could in principle raise the ceiling above 1% (multipliers by
+  Ante 8), but as a scripted teacher, not yet as the agent. **Reuses:** none of shop01's; it changes what shop01 would
+  later need (hand-phase actions, deck features).
+
+Under either size, shop01 then clones C3 with the same tooling and the same rules, with `ft01_sK + C3` as the paired
+baseline row (it would exist on 42404f6 from the C3 panel). The delay to the L2 question is the C3 work: 1-2 days or
+1-2 weeks, plus one more panel round.
+
+### Option 3 (hybrid, recommended): shop01's tooling now, a C3-joker pilot beside it, shop01 clones whichever teacher wins
+- Build P1-P6 (2-3 agent days). The box is idle during tooling; in parallel a second thread writes **C3-joker** as a
+  new arm of `scripted_shop.py` with frozen, pre-registered thresholds (not tuned on the panel), pilots it on the 30
+  pilot seeds, and runs the three-seed `ft01_sK@1M + C3` panel on 42404f6 (about 1.1 h). Pre-registered rule, run08's
+  per-seed form: all three paired CIs of (+ C3 minus + C) above zero -> shop01's teacher is C3 and its baseline row is
+  + C3; otherwise C, as planned. No panel seed is used for tuning. Scope limit, fixed now: C3-joker changes joker
+  valuation only (a fading discount by remaining rounds; growth credited over remaining rounds; no money term, no deck
+  changes, no Tarots), so a difference from C has one cause.
+- **Answers:** both questions on their own baselines, and the clone question against the better of the two teachers.
+- **Cost:** shop01's unchanged (2-3 days, 6-8 h) plus 1-2 agent days and about 1.5 h of box time for C3-joker; the
+  label collection starts when the C3 panel is read, so shop01 is delayed by at most the C3 tooling, which runs in the
+  same days.
+- **Risk:** C3-joker loses or ties (likely, on C2s's evidence): then nothing is lost but 1-2 days, and the pre-registered
+  rule sends shop01 to C. Two threads at once means two campaign logs for the owner to follow.
+- **Win rate:** as option 1 unless C3-joker wins, in which case the clone's ceiling is C3's.
+- **Reuses:** shop01's recorder and head take any teacher; the C3 panel tooling is `scripted_shop.py`'s own.
+- **Deck modification (C3-deck) is deferred past shop01 in every option.** It is a hand-play-phase skill (Tarot targets)
+  plus a deck observation plus money rules, three changes with their own pre-registrations. It is the project's best
+  candidate for raising the ceiling and should be the next design note after shop01's verdict, built one arm at a time
+  as entry 26 taught, with the deck-summary feature as its first observation change. It never enters a reward.
+
+**Recommendation:** option 3. **Owner question:** which order: (1) shop01 then C3, (2) C3 first (joker-only or deck), or
+(3, recommended) shop01 tooling now with a C3-joker pilot beside it and a pre-registered rule choosing shop01's teacher?
+
 ## F. Decisions that are the owner's
 
 1. **Architecture.** (a) Per-action shop head on a frozen ft01, with the observation prerequisites P1-P2 (recommended);
@@ -326,7 +423,8 @@ one that it over-generalises "cheap joker with chips or mult". Nothing in the ve
 7. **Seed-1 gate at 8.0** own-shop blinds (recommended) vs. the proposal's 7.0.
 8. **Scope of C's blind spots** (section G): out of scope for shop01, named as the ceiling, one readout (recommended)
    vs. widen shop01 to a changed teacher now. Recommendation: out of scope.
-9. **Budget:** 2-3 agent days of tooling plus 6-8 h of box time, all before any PPO on the shop. The step after a
+9. **Order of work** (section H): shop01 first, C3 first, or the hybrid. Recommendation: the hybrid (option 3).
+10. **Budget:** 2-3 agent days of tooling plus 6-8 h of box time, all before any PPO on the shop. The step after a
    REACHES C is shop02: PPO from shop01 with the shop head (and critic) unfrozen, the first experiment that can move the
    win rate above 1%.
 
