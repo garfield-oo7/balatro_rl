@@ -1,0 +1,8 @@
+full-slot states 7526 (fit 3664, score 3862), swap_sell 493 (0.066)
+head P(sell) alone, AUC on scoring games: 0.743
+(i) head P(sell): AUC 0.743
+(ii) + offers and held keys: AUC 0.811
+fit even, score odd: (i) head P(sell): linear AUC 0.743, MLP AUC 0.743
+fit even, score odd: (ii) + offers and held keys: linear AUC 0.811, MLP AUC 0.559
+fit odd, score even: (i) head P(sell): linear AUC 0.775, MLP AUC 0.775
+fit odd, score even: (ii) + offers and held keys: linear AUC 0.827, MLP AUC 0.567

@@ -16,15 +16,17 @@ held-out label games). Pre-registration checked: `notes/decisions/shop01_preregi
    leave). No other row on 42404f6 (143 rows at that seed) reaches 24 there. But it came from **deviating** from C,
    not from copying it: C with the same hand player buys Scholar and Smiley and dies at 14 blinds; the clone bought
    Space Joker and Card Sharp instead. shop01_s3 built the identical five-joker board and lost the Ante 8 boss at 23.
-   One game in 900 is a 0.1% win rate with a CI that includes zero; it is the project's first own-shop win in the
-   corrected simulator and nothing more.
+   One copy won one panel seed and the other two won none (the wins readout is not pooled); it is the project's
+   first own-shop win in the corrected simulator and nothing more. The lost wins point the other way: C sells three
+   jokers in every one of its won games (Antes 3 to 8), and the clones, which never sell, reach 8 to 17 blinds there.
 3. **The failure analysis is right in substance and should be sharpened**: at full slots jackdaw's action table has
    **no BuyCard row for the offered joker at all** (0 of 7,526 held-out full-slot states have one, masked or legal),
    so the offer is absent from `obs["shop_actions"]`, not merely hidden from the SellJoker row. The only path to the
    offer is `obs["shop_item"]` (10 x 9, the joker's identity as one normalised float) through the frozen hand-play
    trunk. The head still gets a weak signal (AUC 0.76 for swap_sell vs other full-slot states, label ranked 2nd in
    60% of swap_sell states, correct joker to sell 69% of the time), so class imbalance alone is not the cause and
-   re-weighting alone would sell wrongly far more often than rightly. Money is not the cause: own-shop games hold
+   re-weighting alone would sell wrongly far more often than rightly (measured: a threshold that recovers half the
+   swap_sells, 247 of 493, fires on 1,376 of the 7,033 other full-slot states). Money is not the cause: own-shop games hold
    equal or more dollars at every ante from 3 on. The recorded `c_value` is NaN at every swap_sell state, so the
    fallback shop01v as recorded could not have fixed this.
 4. **DAgger +0.004 and the r1 epoch cap do not change the reading.** The final clones chose epochs 57, 45 and 50 (not
@@ -73,6 +75,10 @@ Checked in `runs/shop01_s2_panel/results.json` (arm A, seed 100281) and `per_see
   evidence of stalling (the stall failure needs the step cap) or of reward hacking (greedy evaluation, no reward).
 - No other row on jackdaw 42404f6 reaches 24 at seed 100281: 143 rows at that seed, max elsewhere 23 (run07_s2@2M own
   shop and shop01_s3 own shop). ft01_s2@1M + C scores 14 there, ft01_s1 + C 17, ft01_s3 + C 13.
+- The lost wins (s1 and s3: 100079, 100230, 100276, 100279; s2: 100079, 100279): in every one of those + C games C
+  makes three swap_sell sales (100079 in Antes 5, 5, 6; 100230 in 3, 5, 5; 100276 in 3, 3, 4; 100279 in 4, 4, 8),
+  the same for all three hand players. The own shop reaches 12 / 8 / 14 / 17 (s1), 11 / 11 / 8 / 17 (s2) and
+  11 / 14 / 14 / 17 (s3) on those seeds. C's wins are swap-built boards; the clones never sell.
 - Across the whole own-shop panel for s2: 0 rows with masked actions taken, 0 dead ends, 0 unexplained score
   mismatches (24 "view" mismatches, a known category also present in the s1 and s3 rows).
 
@@ -90,7 +96,7 @@ row has a win (`eval_summary.csv` in both folders, all non-shop rows win_rate 0,
 `data/eval_summary.csv` has run05_s3 greedy with one win on e66de78, but README line 67 records that run05 trained and
 was first evaluated in a mutated game and that its "first win" does not reproduce; AGENTS.md line 44 ("one win in any
 network's own shop") refers to that row and should be reconciled. What cannot be claimed: any win rate above noise
-(1 in 300 for s2, 0 for s1 and s3; the panel win rate for the recipe is 1 of 900 with a CI that includes 0).
+(one copy won one panel seed, 1 of 300; the other two won none; the wins readout is per copy, not pooled).
 
 ## 3. The failure analysis
 
@@ -123,7 +129,9 @@ Diagnostic (shop01_s1's saved head on its 15,804 held-out decisions across round
   elsewhere; AUC 0.759. On swap_sell states the head's best SellJoker row is the label's joker 69% of the time
   (chance about 20%): which joker to sell is learnable from the held-joker encodings; whether to sell is not.
 - **In no full-slot state does `obs["shop_actions"]` contain a BuyCard row for an offered joker** (masked 0.000, legal
-  0.002, the latter negative-edition jokers). jackdaw's action table drops Buy when there is no slot. So the offer is
+  0.002: 29 rows, all with has_slot 1 while five jokers are held, so a negative-edition offer or an extra slot from a
+  held negative joker; the edition flag is 1.0 on some and 0 on others, the rest is inferred). jackdaw's action table
+  drops Buy when there is no slot. So the offer is
   not in the rows at all; "the SellJoker row cannot see the other rows" is true but not the operative fact, since no
   row carries the offer. Attention or pooling over `shop_actions` rows cannot recover it.
 - The offer is present only in `obs["shop_item"]` (10 x 9: key id as one float, set, cost, affordable, has_slot,
@@ -139,8 +147,9 @@ Diagnostic (shop01_s1's saved head on its 15,804 held-out decisions across round
 
 Ranking the explanations. (a) Offer not observable by the head: supported by the table structure and by the AUC
 sitting far below what a 6.5% base rate needs. (b) Class imbalance: contributes (the label is ranked 2nd, not last)
-but with AUC 0.76 a threshold that recovers half the swap_sells would also sell in roughly 15 to 20% of the 7,033
-non-swap full-slot states, more than 1,000 wrong sales against about 250 right ones. (c) Two-step plan: ruled out by
+but with AUC 0.76 a threshold that recovers half the swap_sells (247 of 493) fires on 1,376 of the 7,033 non-swap
+full-slot states (19.6%); one that recovers a quarter (124) fires on 555 (7.9%). Measured on the held-out set, not
+interpolated: wrong sales outnumber right ones four or five to one at any useful threshold. (c) Two-step plan: ruled out by
 swap_buy agreement 0.93. (d) Money: ruled out by the dollars table. (e) Covariate shift: small; the full-slot share of
 decisions is 0.49, 0.46, 0.47 across rounds and agreement on full-slot states falls only from 0.925 (round 0) to 0.903
 (round 2).
@@ -175,15 +184,16 @@ is already learned; money is not the limit.
    from shop01's recipe; the recorded 6,000 games already hold `obs_shop_item`, so no collection. Gate offline:
    held-out SellJoker agreement at least 0.3 and full-slot AUC at least 0.9 before a panel; then the same primary
    rule as shop01 on three seeds. Prediction: SellJoker agreement 0.3 to 0.6 (C's swap test is a forward simulation
-   the head can only approximate from identities), Ante-4 deaths within 25 of C's, copies-mean -0.8 to -0.2.
+   the head can only approximate from identities), Ante-4 deaths within 25 of C's, copies-mean -0.8 to -0.2. The
+   lost wins support this route directly: every one of C's won games is a swap-built board (section 2).
    Risk: the held-joker rows are already in `ctx` and the head still could not use them for "sell"; if the offer
    rows lift AUC only to about 0.85, move to option 2.
 2. **Composite swap action in the wrapper** (sell the weakest, buy X, one action; label = C's swap target). Removes the
    two-step plan and the sell-without-offer scoring at once, but it is a wrapper and action-space change (blast
    radius: masks, tests, scripted_shop's shadowing), and the per-row head still needs the offer in the row, which a
    composite row carries by construction. Second choice, or the follow-up if option 1's AUC stalls.
-3. **Class weighting or a sell bonus**: only as an add-on to option 1. Alone it trades 1,000 wrong sales for 250 right
-   ones at AUC 0.76.
+3. **Class weighting or a sell bonus**: only as an add-on to option 1. Alone it trades 1,376 wrong sales for 247 right
+   ones at AUC 0.76 (measured on the held-out full-slot states).
 4. **shop02 PPO from shop01**: not yet. PPO cannot discover a sale whose value it cannot observe, and a 1.2-blind
    deficit to C with 0 sells is a poor start; run it from shop01b when the clone is at C's level.
 5. **shop01v (C's value as a feature)**: as recorded, dead for swaps (NaN at every swap_sell state). It would need C's
@@ -214,8 +224,10 @@ is already learned; money is not the limit.
    as a normalised float in column 0); `ShopFreeExtractor` keeps every key but `shop_actions`, so the frozen trunk sees it.
 10. Diagnostic on shop01_s1's held-out games (15,804 decisions): 7,526 full-slot shop states with a legal SellJoker
     row; 493 swap_sell labels; head predicts SellJoker once; label ranked 2nd in 295; AUC 0.759; best SellJoker row =
-    label's row 69.4%; masked BuyCard-joker rows present in 0.000 of full-slot states; c_value finite in 0.000 of
-    swap_sell states; swap_buy agreement 0.934 (n 302).
+    label's row 69.4%; masked BuyCard-joker rows present in 0.000 of full-slot states, legal ones in 0.002 (29 rows,
+    has_slot 1 in all, edition flag 0 or 1.0); c_value finite in 0.000 of swap_sell states; swap_buy agreement 0.934
+    (n 302). Threshold on P(sell) recovering 247 of 493 swap_sells (0.0712) fires on 1,376 of 7,033 other full-slot
+    states; recovering 124 (0.1263) fires on 555. Scripts: `/tmp/shop01_review/diag.py`, `diag2.py` (not in the repo).
 11. Per-ante BuyCard, SellJoker, jokers-at-Ante-4-death, five-joker share, Ante 4 and 5 reach counts and dollars by
     ante as in the section 3 table (from results.json arm A rows and events, and the + C runs.csv, events.csv,
     visits.csv).
@@ -226,3 +238,7 @@ is already learned; money is not the limit.
 14. jackdaw ActionType 15 and 16 are SwapJokersLeft/Right (reordering); there is no sell-and-buy composite action.
 15. C's rule 5 in `scripts/scripted_shop.py` (lines 626 to 632): one reroll per visit if spendable money minus the
     cost stays above the reserve, then leave.
+16. `ft01_sK@1M+shopC/events.csv` for K = 1, 2, 3 at seeds 100079, 100230, 100276, 100279: exactly three SellJoker
+    events (rule swap_sell) per game, in Antes 5/5/6, 3/5/5, 3/3/4 and 4/4/8; 8 or 9 BuyCard plus PickPackCard events
+    per game. `per_seed.csv` own-shop blinds on those seeds: shop01_s1 12 / 8 / 14 / 17, shop01_s2 11 / 11 / 8 / 17,
+    shop01_s3 11 / 14 / 14 / 17.
