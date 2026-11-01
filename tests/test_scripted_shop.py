@@ -356,3 +356,17 @@ def test_c2s_controller_takes_only_legal_actions():
 def test_controller_defaults_to_its_arms_frozen_thresholds():
     for arm, th in ss.ARM_THRESHOLDS.items():
         assert ss.ShopController(arm).th == th
+
+
+def test_seed_chunks_merge_to_the_whole_job(tmp_path):
+    """shop01: --chunks splits one (model, arm) job into seed ranges run in parallel; merged, the rows and events
+    equal the single job's, in seed order."""
+    job = ("run07_s1", "runs/run07_s1/final.zip", "C", 4, 200000, {})
+    whole = ss.run_job(job)
+    parts = [ss.run_job(j, ckpt=str(tmp_path), tag=t) for j, t in ss.chunk_jobs([job], 3)]
+    merged = ss.merge_chunks(parts)
+    assert len(merged) == 1 and merged[0]["agent"] == "run07_s1" and merged[0]["arm"] == "C"
+    strip = lambda rows: [{k: v for k, v in r.items() if k != "visits"} for r in rows]  # noqa: E731
+    assert strip(merged[0]["rows"]) == strip(whole["rows"])
+    assert merged[0]["events"] == whole["events"]
+    assert [j[3:5] for j, _ in ss.chunk_jobs([job], 3)] == [(2, 200000), (1, 200002), (1, 200003)]

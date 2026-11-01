@@ -723,6 +723,7 @@ def play_seed(env, model, ctrl: ShopController, seed: int, events: list | None =
     done, steps, masked_taken = False, 0, 0
     hand_decisions, hand_over_8 = 0, 0      # slot01: the model's hand decisions, and those where the slot head is off
     cards_over_8, table_full = 0, 0          # slot01 residuals the head cannot see: 9+ cards under a setting of 8; a table at the cap (cut)
+    deck_stats = {"steel_played": 0, "steel_held": 0, "first_arcana_visit": None}   # C3 readouts 8 and 10 (C3 rows only)
     while not done:
         raw, phase = env.raw_state, env._phase()  # noqa: SLF001
         ctrl.observe(raw, phase)
@@ -743,6 +744,14 @@ def play_seed(env, model, ctrl: ShopController, seed: int, events: list | None =
                 cards_over_8 += int(round(float(obs["global"][15]) * 15) <= 8 and len(raw.get("hand") or []) > 8)
                 table_full += int(len(table) >= len(mask))
         fa = table[int(a)] if int(a) < len(table) else None
+        if getattr(ctrl, "deck", False) and fa is not None:
+            if decision is None and phase == "selecting_hand" and int(fa.action_type) == 0 and fa.card_target:
+                hand = raw.get("hand") or []
+                steel = [i for i, c in enumerate(hand) if getattr(c, "center_key", "") == "m_steel"]
+                deck_stats["steel_played"] += sum(1 for i in steel if i in fa.card_target)
+                deck_stats["steel_held"] += sum(1 for i in steel if i not in fa.card_target)
+            if rule == "arcana" and deck_stats["first_arcana_visit"] is None:
+                deck_stats["first_arcana_visit"] = len(ctrl.visits)
         if fa is not None:
             if events is not None and phase in SHOP_PHASES:
                 events.append(_event(raw, phase, fa, seed, rule))
@@ -751,6 +760,13 @@ def play_seed(env, model, ctrl: ShopController, seed: int, events: list | None =
         steps += 1
         done = term or trunc
     jokers = [item(j)[0] for j in env.raw_state.get("jokers") or []]
+    extra = {}
+    if getattr(ctrl, "deck", False):                     # C3 readout 7: enhanced cards in the pool at game end
+        end = env.raw_state
+        pool = list(end.get("deck") or []) + list(end.get("hand") or []) + list(end.get("discard_pile") or [])
+        enh = Counter(str(getattr(c, "center_key", "")) for c in pool if str(getattr(c, "center_key", "c_base")) != "c_base")
+        extra = {"pool_size_at_end": len(pool), "enhanced_at_end": sum(enh.values()),
+                 "enhancements_at_end": " ".join(f"{k}:{v}" for k, v in sorted(enh.items())), **deck_stats}
     return {"seed": seed, "blinds": int(info.get("run/blinds_beaten", 0)), "ante": int(info.get("run/ante", 1)),
             "won": int(bool(info.get("run/won", False))), "steps": steps, "dead_end": int("run/dead_end" in info),
             "masked_taken": masked_taken, "hand_decisions": hand_decisions, "hand_size_over_8": hand_over_8, "hand_cards_over_8": cards_over_8, "hand_table_full": table_full, "jokers_at_end": " ".join(jokers), "n_jokers_at_end": len(jokers),
@@ -758,7 +774,7 @@ def play_seed(env, model, ctrl: ShopController, seed: int, events: list | None =
             "interest": " ".join(map(str, ctrl.interest)),
             # HandSummaryWrapper's honest score check over the game (evaluate.run_panel's counts, entry 22)
             **{f"score_{k}": int(info.get(f"score/{k}", 0)) for k in SCORE_CHECK},
-            "visits": [asdict(v) for v in ctrl.visits]}
+            "visits": [asdict(v) for v in ctrl.visits], **extra}
 
 
 def _event(raw, phase, fa, seed, rule) -> dict:
@@ -778,7 +794,7 @@ def _event(raw, phase, fa, seed, rule) -> dict:
             "key": key, "set": kind, "cost": cost, "dollars": int(raw.get("dollars", 0)), "rule": rule}
 
 
-def run_job(job: tuple, ckpt: str | None = None) -> dict:
+def run_job(job: tuple, ckpt: str | None = None, tag: str = "") -> dict:
     """One (model, arm) over a seed range, in order, on a fresh env (reevaluate.py's pattern).
     With `ckpt` (a directory), each finished game is appended to <ckpt>/<agent>_<arm>.jsonl and a
     restarted job skips the seeds already there: every game is seeded by its own panel seed, so a
@@ -788,7 +804,7 @@ def run_job(job: tuple, ckpt: str | None = None) -> dict:
     done: dict[int, dict] = {}
     path = None
     if ckpt:
-        path = Path(ckpt) / f"{agent}_{arm}.jsonl"
+        path = Path(ckpt) / f"{agent}_{arm}{tag}.jsonl"   # tag: a seed chunk's own file (--chunks)
         path.parent.mkdir(parents=True, exist_ok=True)
         if path.exists():
             for line in open(path):
@@ -819,6 +835,42 @@ def run_job(job: tuple, ckpt: str | None = None) -> dict:
 
 def _run_job_ckpt(args: tuple) -> dict:
     return run_job(*args)
+
+
+def chunk_jobs(jobs: list[tuple], chunks: int) -> list[tuple[tuple, str]]:
+    """(job, tag) pairs: each (agent, model, arm, n, offset, th) job split into `chunks` contiguous seed ranges (sizes
+    differ by at most one, larger first); chunks=1 gives the job unchanged with tag "" (the existing checkpoint names)."""
+    out = []
+    for agent, path, arm, n, offset, th in jobs:
+        k = max(1, min(chunks, n))
+        if k == 1:
+            out.append(((agent, path, arm, n, offset, th), ""))
+            continue
+        start = 0
+        for c in range(k):
+            size = n // k + (1 if c < n % k else 0)
+            out.append(((agent, path, arm, size, offset + start, th), f"_part{c}of{k}"))
+            start += size
+    return out
+
+
+def merge_chunks(results: list[dict]) -> list[dict]:
+    """Merge chunk results back into one result per (agent, arm), rows and events in seed order, seconds summed."""
+    merged: dict[tuple[str, str], dict] = {}
+    for r in results:
+        key = (r["agent"], r["arm"])
+        if key not in merged:
+            merged[key] = {**r, "rows": list(r["rows"]), "events": list(r["events"])}
+        else:
+            m = merged[key]
+            m["rows"] += r["rows"]
+            m["events"] += r["events"]
+            m["seconds"] += r["seconds"]
+    for m in merged.values():
+        order = {x["seed"]: i for i, x in enumerate(sorted(m["rows"], key=lambda x: x["seed"]))}
+        m["rows"].sort(key=lambda x: x["seed"])
+        m["events"].sort(key=lambda e: order.get(e["seed"], 0))        # stable: keeps each game's own event order
+    return list(merged.values())
 
 
 def summarize(res: dict) -> dict:
@@ -1084,6 +1136,8 @@ def main() -> None:
     p.add_argument("--entry", default="entry 24", help="notebook entry named in recorded rows' notes")
     p.add_argument("--thresholds", default=None, help="JSON of Thresholds fields (default: the frozen THRESHOLDS)")
     p.add_argument("--out", default=None, help="directory for runs/events/summary JSON")
+    p.add_argument("--chunks", type=int, default=1, help="split each (model, arm) job into this many seed ranges run in "
+                   "parallel (shop01: a one-model panel otherwise runs on one worker); rows are identical")
     p.add_argument("--record", action="store_true", help="panel only: write arms B-D to data/ and check arm A against per_seed.csv")
     args = p.parse_args()
     from machine import resolve_workers
@@ -1099,7 +1153,7 @@ def main() -> None:
     jobs = [(agent, path, arm, n, cfg["offset"], th) for agent, path in models for arm in args.arms]
     with ProcessPoolExecutor(args.workers) as pool:
         ckpt = str(Path(args.out) / "ckpt") if args.out else None      # --out also makes the run resumable
-        results = list(pool.map(_run_job_ckpt, [(j, ckpt) for j in jobs]))
+        results = merge_chunks(list(pool.map(_run_job_ckpt, [(j, ckpt, t) for j, t in chunk_jobs(jobs, args.chunks)])))
     out = Path(args.out) if args.out else None
     if out:
         out.mkdir(parents=True, exist_ok=True)
