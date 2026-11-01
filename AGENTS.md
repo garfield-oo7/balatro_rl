@@ -27,6 +27,9 @@ explain what changes for Blue Deck before training on it.
    it with a section headed "Decision needed" holding each question as one short line, with its
    options and your recommendation. The reasons come underneath, under their own heading; the
    rest of the reply (results, progress) follows after that.
+   Every reply that is still waiting on the owner repeats the open questions in full, including short
+   status replies and heartbeat check-ins. Never write "see Decision needed above": the owner should not
+   have to scroll up to find what is being asked.
 2. **One honest, reproducible result.** Numbers come from the fixed evaluation panel with
    confidence intervals and multiple training seeds, never from a single lucky copy. An
    agent that beats more blinds because it found a loophole (stalling, reward hacking) is a
