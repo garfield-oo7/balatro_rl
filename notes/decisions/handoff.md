@@ -49,7 +49,7 @@ reading holds; add the result to entry 36 as a dated note.
 
 No 2M extension of ft01 and no further ft01 panels (advisor: the 500k-to-1M slope is -0.11 +/- 0.26).
 
-**The shop01 thread is not launched yet** (deviation from protocol step 8, logged): the box belongs to the upgrade
+**shop01 launched 1 Nov 2026** (owner's go). Earlier note: the box belonged to the upgrade
 thread, and the owner decides when the next campaign starts. Launch it with `t3_thread_launch`, workspace root, title
 shop01, message "Follow notes/campaign_protocol.md; start at notes/decisions/handoff.md." once the box is released.
 
@@ -110,6 +110,7 @@ Nothing of ft01. All ft01 units stopped at 20:00 SGT 31 Oct (log row "stop"). Un
 - Lookahead + C and greedy + C panels on 42404f6 (about 6 h).
 - An upstream note on 42404f6's Cerulean Bell action-table filter (it shifts action indices; we restore the full table,
   `install_full_card_table` in `scripts/balatro_wrappers.py`).
-- Owner decision pending: file an upstream issue asking Rust jackdaw for a hand setter and RNG control
-  (`notes/decisions/rust_speed_measurement.md`). The Rust port is a no-go for now
-  (`notes/decisions/advisor/rust_port_decision.md`).
+- Rust jackdaw (owner, 1 Nov 2026): investigate later, after shop01, if training speed is the bottleneck; file
+  upstream suggestions (a hand setter, RNG control for previews and clones) from that investigation then, not now.
+  Measurements: `notes/decisions/rust_speed_measurement.md`; port verdict (no-go now):
+  `notes/decisions/advisor/rust_port_decision.md`.
