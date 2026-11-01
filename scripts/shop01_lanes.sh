@@ -5,7 +5,7 @@
 #   -> BC r0 (seed 1) -> gate G0 -> round 1 labels (student shop01_r0_s1, beta 0.5, 1,500 games, seeds 3000-4499)
 #   -> BC r1 (seed 1, rounds 0-1) -> round 2 labels (student shop01_r1_s1, beta 0, 1,500 games, seeds 4500-5999)
 #   -> final BC seed 1 (rounds 0-2) -> seed-1 panels (plain row; scripted_shop arms A and C) -> gates G1, G2
-#   -> final BC seeds 2, 3 -> their panels -> G2 each -> primary readout.
+#   -> final BC seeds 2, 3 -> their panels -> G2 each -> primary rule -> secondary readouts.
 # A step is skipped when its output exists (label folder .done, final.zip, panel marker or results.json), so a
 # restarted unit resumes; record_shop_labels.py itself resumes per game. Gates are computed by scripts/shop01_gates.py:
 # a fired gate writes runs/shop01_gate_<G>.fired with its numbers and the unit stops; nothing later runs until an
@@ -17,10 +17,12 @@ PY=.balatro/bin/python
 RUNS=${RUNS_DIR:-runs}
 LOG=logs/shop01_lanes.log
 WORKERS=6
-# BC settings, fixed from the 300-game round-0 smoke before the freeze (pre-registration "Recipe")
-EPOCHS=${EPOCHS:-TBD}
-LR=${LR:-TBD}
-BATCH=${BATCH:-TBD}
+# BC settings, fixed from the 300-game round-0 smoke before the freeze (pre-registration "Recipe"; campaign log 1 Nov):
+# the epoch is chosen per run on validation games (10% of the training games), never on the held-out games
+EPOCHS=60
+LR=3e-3
+BATCH=256
+VAL=0.1
 ENTRY="entry 39"
 
 say() { if [ -n "${DRY:-}" ]; then echo "$*"; else echo "$(date -u +%FT%TZ) $*" >> "$LOG"; fi; }
@@ -30,7 +32,6 @@ for f in "$RUNS"/shop01_gate_*.fired; do
   if [ -e "$f" ]; then say "gate file $f present: stop ($(cat "$f"))"; exit 0; fi
 done
 if [ -z "${DRY:-}" ]; then
-  for v in "$EPOCHS" "$LR" "$BATCH"; do [ "$v" = TBD ] && { echo "BC settings not fixed (EPOCHS LR BATCH)" >&2; exit 2; }; done
   if ! mkdir "$RUNS/shop01_lanes.lock" 2>/dev/null; then say "locked by another unit: stop"; exit 0; fi
   trap 'rmdir "$RUNS/shop01_lanes.lock"' EXIT
 fi
@@ -69,7 +70,7 @@ labels() {   # labels ROUND STUDENT BETA GAMES FIRST
 bc() {       # bc NAME SEED DATA...
   local name=$1 k=$2; shift 2
   run "bc_$name" "$RUNS/$name/final.zip" $PY scripts/train_bc.py --data "$@" --policy shop --init "$(ft01 "$k")" --seed "$k" \
-      --epochs "$EPOCHS" --lr "$LR" --batch "$BATCH" --torch-threads 2 --out "$RUNS/$name"
+      --epochs "$EPOCHS" --lr "$LR" --batch "$BATCH" --val-frac "$VAL" --torch-threads 2 --out "$RUNS/$name"
 }
 
 panels() {   # panels K: the own-shop plain row, then scripted_shop arms A (own shop, events) and C (identity)
@@ -97,4 +98,5 @@ for k in 2 3; do
   gate "G2s$k" g2 "$RUNS/shop01_s${k}_panel/results.json" "shop01_s$k" "ft01_s$k@1M"
 done
 run primary data/shop01/primary.txt $PY logs/shop01_primary.py --out data/shop01/primary.txt
+run readouts data/shop01/readouts.txt $PY logs/shop01_readouts.py --out data/shop01/readouts.txt
 say "shop01 pipeline finished"

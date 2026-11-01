@@ -29,7 +29,9 @@ record_shop_labels.py folders, by cross-entropy on C's label under the recorded 
 the trunk frozen each decision's latent is computed once at load time and only the head's inputs are kept, so memory
 and epochs scale with the head, not the 3,875-input trunk. Logged per epoch: agreement overall, per label type, and on
 the hard set (BuyCard, SellJoker, OpenBooster, PickPackCard, UseConsumable). The flags the plan named --train-only
-shop_head and --phases shop pack_opening are what --policy shop does; they are not separate flags.
+shop_head and --phases shop pack_opening are what --policy shop does; they are not separate flags. --val-frac F holds
+a share of the training games out as validation games and saves the epoch with the lowest validation NLL; the held-out
+games, which the readouts and gate G0 use, never choose anything (teacher01's keep-best chose on them and inflated them).
 """
 from __future__ import annotations
 
@@ -232,10 +234,13 @@ def train_shop(args) -> None:
     rng = np.random.default_rng(args.seed)
     seeds = sorted({s for s, _ in games})
     held = set(rng.choice(seeds, size=max(1, int(round(len(seeds) * args.holdout))), replace=False).tolist()) if len(seeds) > 1 else set()
-    train = stack([g for s, g in games if s not in held])
+    rest = [s for s in seeds if s not in held]
+    val = set(rng.choice(rest, size=max(1, int(round(len(rest) * args.val_frac))), replace=False).tolist()) if args.val_frac > 0 else set()
+    train = stack([g for s, g in games if s not in held and s not in val])
     test = stack([g for s, g in games if s in held]) if held else None
+    vdata = stack([g for s, g in games if s in val]) if val else None
     opt = torch.optim.Adam(head, lr=args.lr)
-    log = []
+    log, best = [], None
     for epoch in range(1, args.epochs + 1):
         tot, nb = 0.0, 0
         for b in batches(len(train["label"]), args.batch, rng):
@@ -248,15 +253,25 @@ def train_shop(args) -> None:
         row = {"epoch": epoch, "loss": tot / max(nb, 1), "train": evaluate_shop(policy, train)}
         if test is not None:
             row["heldout"] = evaluate_shop(policy, test)
+        if vdata is not None:
+            row["val"] = evaluate_shop(policy, vdata)
+            if best is None or row["val"]["nll"] < best[1]:
+                import copy
+                best = (epoch, row["val"]["nll"], copy.deepcopy(policy.state_dict()))
         log.append(row)
         held_txt = (f", held-out {row['heldout']['accuracy']:.3f} (hard {row['heldout']['hard']['accuracy'] or 0:.3f})"
                     if test is not None else "")
         print(f"epoch {epoch}: loss {row['loss']:.4f}, train {row['train']['accuracy']:.3f}{held_txt}", flush=True)
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
+    if best is not None:
+        policy.load_state_dict(best[2])
+        print(f"epoch chosen on validation games: {best[0]} (NLL {best[1]:.4f})", flush=True)
     model.save(str(out / "final"))
     (out / "bc_log.json").write_text(json.dumps({
-        "args": vars(args), "games": len(games), "heldout_seeds": sorted(held), "train_decisions": int(len(train["label"])),
+        "args": vars(args), "games": len(games), "heldout_seeds": sorted(held), "val_seeds": sorted(val),
+        "best_epoch": best[0] if best else len(log),
+        "final_heldout": log[(best[0] if best else len(log)) - 1].get("heldout") if log else None, "train_decisions": int(len(train["label"])),
         "heldout_decisions": int(len(test["label"])) if test is not None else 0, "head_parameters": int(sum(x.numel() for x in head)),
         "init_missing_keys": report["missing"], "seconds": round(time.perf_counter() - t0, 1), "load_seconds": round(t_load, 1),
         "max_rss_mb": round(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024, 1), "epochs": log}, indent=2))
@@ -277,6 +292,8 @@ def main() -> None:
     p.add_argument("--torch-threads", type=int, default=1)
     p.add_argument("--policy", choices=("menu", "slot", "shop"), default="menu",
                    help="menu: ScoredMenuPolicy (run10); slot: SlotHeadPolicy (slot01); shop: the shop head on a frozen --init (shop01)")
+    p.add_argument("--val-frac", type=float, default=0.0,
+                   help="--policy shop: share of the training games (by seed) that chooses the epoch by its NLL; the held-out games are never used to choose")
     p.add_argument("--init", default=None, help="--policy shop: the SlotHeadPolicy model (ft01) the frozen network is copied from")
     p.add_argument("--gap-weight", type=float, default=0.0,
                    help="gapw01: weight of the gap-weighted kind term (0: slot01's loss exactly); needs --policy slot")

@@ -2,7 +2,7 @@
 (trail review ft01, flag 5: gates were never self-enforcing). Exit 0: the gate passes; exit 3: it fires; anything
 else: an error (the lane stops either way). The thresholds are frozen with the pre-registration.
 
-    g0 BC_DIR                 held-out hard-set agreement of the last epoch (bc_log.json) below G0_HARD fires
+    g0 BC_DIR                 held-out hard-set agreement of the saved epoch (bc_log.json final_heldout) below G0_HARD fires
     g1 RESULTS_JSON AGENT     the agent's own-shop mean blinds (scripted_shop arm A rows) below G1_BLINDS fires
     g2 RESULTS_JSON AGENT BASE  the agent + shop C rows differ from the recorded BASE + shop C rows (blinds, steps,
                               jokers at end) on any panel seed: fires (hand play must be the base's exactly)
@@ -31,7 +31,7 @@ def _rows(results: str, agent: str, arm: str) -> list[dict]:
 
 
 def g0(bc_dir: str) -> tuple[bool, str]:
-    last = json.loads((Path(bc_dir) / "bc_log.json").read_text())["epochs"][-1]["heldout"]
+    last = json.loads((Path(bc_dir) / "bc_log.json").read_text())["final_heldout"]       # the saved epoch's held-out numbers
     acc = last["hard"]["accuracy"]
     return acc is not None and acc >= G0_HARD, f"G0 held-out hard-set agreement {acc} on {last['hard']['n']} decisions (bar {G0_HARD})"
 

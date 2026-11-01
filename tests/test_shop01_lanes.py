@@ -25,7 +25,7 @@ def _next(runs: Path) -> str:
 def _bc(runs: Path, name: str, hard: float = 0.6) -> None:
     (runs / name).mkdir(parents=True, exist_ok=True)
     (runs / name / "final.zip").write_text("")
-    (runs / name / "bc_log.json").write_text(json.dumps({"epochs": [{"heldout": {"hard": {"accuracy": hard, "n": 500}}}]}))
+    (runs / name / "bc_log.json").write_text(json.dumps({"final_heldout": {"hard": {"accuracy": hard, "n": 500}}}))
 
 
 def _panel(runs: Path, k: int, own: float = 9.0, change_seed: int | None = None) -> None:
@@ -51,7 +51,7 @@ def test_the_pipeline_runs_in_order_and_resumes(tmp_path):
     (runs / "shop01_labels_r0/.done").write_text("")
     out = _next(runs)
     assert out.startswith("next bc_shop01_r0_s1:") and f"--data {runs}/shop01_labels_r0 --policy shop --init {runs}/ft01_s1/" in out
-    assert "--seed 1 " in out and "--epochs TBD" in out                    # the dry run shows the unfixed settings
+    assert "--seed 1 " in out and "--epochs 60 --lr 3e-3 --batch 256 --val-frac 0.1 " in out
     _bc(runs, "shop01_r0_s1", hard=0.39)
     assert _next(runs).startswith("GATE G0 FIRES: G0 held-out hard-set agreement 0.39")
     _bc(runs, "shop01_r0_s1", hard=0.40)

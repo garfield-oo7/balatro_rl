@@ -1,0 +1,5 @@
+(a) identity: 6 of 6 recorded games equal play_seed (blinds, steps, jokers_at_end)
+(b) shop: 7643 decisions, table length max 23, p99 20, mean 13.6; over the cap 0
+(b) pack_opening: 331 decisions, table length max 9, p99 9, mean 4.2; over the cap 0
+(c) label types {'NextRound': 3236, 'Reroll': 2366, 'BuyCard': 1410, 'OpenBooster': 330, 'PickPackCard': 289, 'SellJoker': 228, 'UseConsumable': 73, 'SkipPack': 42}
+    rules {'leave': 3236, 'reroll': 2366, 'buy': 1113, 'pack': 330, 'pick': 289, 'swap_sell': 228, 'swap_buy': 224, 'planet': 73, 'planet_use': 73, 'skip_pack': 42}

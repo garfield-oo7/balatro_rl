@@ -59,3 +59,29 @@ def test_shop_flags_are_checked(tmp_path):
     for extra in (["--policy", "shop"], ["--init", "a.zip"], ["--policy", "shop", "--init", "a.zip", "--keep-best"]):
         r = subprocess.run(base + extra, capture_output=True, text=True, cwd=ROOT)
         assert r.returncode != 0, extra
+
+
+def test_val_frac_picks_the_epoch_on_validation_games_and_reports_held_out_untouched(tmp_path):
+    """--val-frac F: a share of the training games (by seed, never a held-out game) chooses the epoch by its NLL; the
+    saved head is that epoch's, and the held-out numbers logged for it are the saved model's."""
+    from sb3_contrib import MaskablePPO
+    from test_shop_head import _base_model
+    import train_bc
+    init = _base_model(tmp_path)
+    out = tmp_path / "bc"
+    r = subprocess.run([sys.executable, str(ROOT / "scripts/train_bc.py"), "--data", str(FIX), "--policy", "shop", "--init", str(init),
+                        "--epochs", "6", "--lr", "1e-2", "--batch", "16", "--holdout", "0.25", "--val-frac", "0.34", "--seed", "2",
+                        "--out", str(out)], capture_output=True, text=True, cwd=ROOT)
+    assert r.returncode == 0, r.stderr[-2000:]
+    log = json.loads((out / "bc_log.json").read_text())
+    val, held = set(log["val_seeds"]), set(log["heldout_seeds"])
+    assert val and held and not (val & held)
+    nll = [e["val"]["nll"] for e in log["epochs"]]
+    assert log["best_epoch"] == int(np.argmin(nll)) + 1
+    model = MaskablePPO.load(str(out / "final.zip"), device="cpu")
+    games = train_bc.load_shop_games([str(FIX)], model.policy)
+    test = train_bc.stack([g for s, g in games if s in held])
+    got = train_bc.evaluate_shop(model.policy, test)
+    want = log["epochs"][log["best_epoch"] - 1]["heldout"]
+    assert got["accuracy"] == want["accuracy"] and abs(got["nll"] - want["nll"]) < 1e-5
+    assert log["final_heldout"] == want
