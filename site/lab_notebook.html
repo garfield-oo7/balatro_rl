@@ -1262,5 +1262,46 @@ scripts/sync_machines.sh pull user@mac --go                              # bring
   <li>A guard that compares the whole game state before and after a hypothetical calculation catches leaks no one thinks of (here, a global card counter).</li></ul>
 </div>
 
+<div class="entry" id="shop01-shop-clone">
+  <div class="head"><span class="num">39</span><h2>The network runs its own shop for the first time: 9.8 to 10.3 blinds against 11.1 to 11.3 with the scripted shop, a gap of 1.21 &plusmn; 0.33 that the pre-registered rule cannot call either way. One game was won with no script at all.</h2><span class="date">1 Nov 2026</span></div>
+  <p class="note">shop01 stage 2 (stage 1 was entry 38). Decision log: notes/decisions/shop01_campaign.tsv; pre-registration: notes/decisions/shop01_preregistration.md (frozen, sha256 4feb6fd7&hellip;, commit 9375ef7); advisor notes: notes/decisions/advisor/shop01_plan.md, shop01_preregistration_review.md, shop01_result.md.</p>
+  <div class="files">scripts/shop_view.py · scripts/shop_head.py · scripts/record_shop_labels.py · scripts/train_bc.py (--policy shop, --val-frac) · scripts/shop01_lanes.sh · scripts/shop01_gates.py · logs/shop01_primary.py, shop01_readouts.py · tests/test_shop_view.py, test_shop_head.py, test_shop_labels.py, test_train_bc_shop.py, test_shop01_tooling.py, test_shop01_lanes.py · data/shop01/ · rows shop01_sK and shop01_sK+shopC in data/jackdaw_42404f6/</div>
+  <h3>Why</h3>
+  <p>Every agent so far wins only when a script (shop C) runs the shop; with its own shop the best network scored about 3 blinds and never won. A network that makes the shop decisions itself is the step everything after depends on, including training the shop with reinforcement learning (shop02), the first route that could lift the win rate above shop C's. The approach is <b>behaviour cloning</b>: record what shop C does in thousands of games and train the network to pick the same action (primer, the teacher route). Plain cloning only shows the network the shops C leads it into; once the network makes a mistake it reaches shops C never visited. <b>DAgger</b> fixes that: let the network act, ask C what it would have done in the states the network reached, and train on those labels too.</p>
+  <h3>What changed</h3>
+  <ul><li><b>A shop view.</b> In the shop, action number 0 means "reroll" in one shop and "leave" in the next, and the network only ever saw the numbers. A new observation lists, for each action number, what it does: its type, its price, whether it is affordable, and the item it targets. Jokers inside a Buffoon pack used to reach the network as blank cards; now they show as jokers.</li>
+  <li><b>A shop head.</b> ft01's network is kept and frozen. A small new part (36,449 numbers) scores each shop action from its row of the shop view plus the board. Outside the shop the network is ft01's exactly; with shop C in the shop, each new copy played all 300 panel games identically to ft01 + C (gate G2, 900 of 900).</li>
+  <li><b>Three rounds of labels</b>, 6,000 games on seeds outside the panel: C plays every shop (3,000 games), then the round-0 clone plays half the shop decisions (1,500), then the round-1 clone plays all of them (1,500). C labels every shop decision in all three: 155,698 labels, none illegal.</li>
+  <li><b>Training length</b> was chosen per run on a tenth of the training games, never on the games used to report agreement (the trap teacher01 fell into).</li></ul>
+  <h3>Command</h3>
+  <pre>systemd-run --user --unit=shop01-lanes --same-dir scripts/shop01_lanes.sh     # the whole pipeline, gates enforced by code
+.balatro/bin/python logs/shop01_primary.py
+.balatro/bin/python logs/shop01_readouts.py</pre>
+  <h3>What was observed</h3>
+  <table><tr><th>300 panel seeds</th><th>Own shop (shop01)</th><th>Shop C, same hand play</th><th>Own minus C, same seed</th></tr>
+  <tr><td>Seed 1</td><td>9.83</td><td>11.06</td><td>&minus;1.23 &plusmn; 0.42</td></tr>
+  <tr><td>Seed 2</td><td>9.83</td><td>11.24</td><td>&minus;1.41 &plusmn; 0.43</td></tr>
+  <tr><td>Seed 3</td><td>10.31</td><td>11.29</td><td>&minus;0.99 &plusmn; 0.43</td></tr>
+  <tr><td>Mean of the three copies</td><td colspan="2"></td><td>&minus;1.21 &plusmn; 0.33</td></tr>
+  <tr><td>Seeds won</td><td>s2: 100281</td><td>s1, s3: 100079, 100230, 100276, 100279; s2: 100079, 100279</td><td></td></tr></table>
+  <ul><li><b>Verdict: no measured reading.</b> The bar was "within 1.0 blind of shop C". The interval, &minus;1.54 to &minus;0.88, contains &minus;1.0, so the rule says neither "reaches C" nor "fails".</li>
+  <li><b>First win without a script.</b> shop01_s2 beat Ante 8 on panel seed 100281: 24 blinds, 155 steps, shop actions only leave, reroll and five buys. No shop C row on this simulator version has won that seed. It is one game in 900, so it shows the agent <i>can</i> win alone, not that it wins at a measured rate. The clones lost every seed shop C wins, including 100079 and 100279, which every shop C arm has won.</li>
+  <li><b>How well it copies C</b> (games held out from training): 92% of shop decisions overall, 79% of the hard ones; leave 0.99, reroll 0.95, open a pack 0.94, pick from a pack 0.91, buy 0.87, <b>sell a joker 0.00</b>.</li>
+  <li><b>Where it loses.</b> It buys like C in Antes 1&ndash;2, then stops: buys in Ante 3 were 160 against C's 311, in Ante 4 37 against 95. By then its five joker slots are full, and C makes room by selling its weakest joker to buy a better one; the clone never sells. Deaths in Ante 4: 124 against 69.</li>
+  <li><b>Predictions.</b> Met: each seed between &minus;1.5 and &minus;0.3; own-shop rows 9.5&ndash;11.0; agreement targets for every type but selling; buys, packs and rerolls per game; no dead ends; fading-joker share (Popcorn, Ice Cream) within 3 points of C's. Missed: selling (0.00, predicted 0.1&ndash;0.4); the mean of copies (&minus;1.21, predicted about &minus;0.8); DAgger gain (+0.004, predicted +0.05); Ante 1&ndash;4 deaths within 15 of C's; seconds per game; the wins prediction both ways (no C seed kept, one new seed).</li>
+  <li>The pipeline ran in 3 h 45 min with every gate passing; memory peaked at 3.5 GB, about twice the estimate.</li></ul>
+  <h3>What this does and does not mean</h3>
+  <ul><li>The shop can live in the network: with no script, ft01's hand play plus a learned shop scores 9.8&ndash;10.3 blinds, against 7.6&ndash;7.9 for every shop trained from scratch with PPO and 3.1&ndash;3.2 for ft01's own untrained shop.</li>
+  <li>It does not show the clone is as good as C; it lands about 1.2 blinds short, and the rule's bar sits inside the interval.</li>
+  <li>The one win is real but anecdotal. Win rates are still read as seeds won per copy, paired with C's.</li>
+  <li>The shortfall has one clear mechanism, the missing sell, and the head as built may not be able to learn it: each action is scored from its own row and the board, so the "sell" row never sees the offer that makes selling worth it.</li></ul>
+  <h3>What this suggests next</h3>
+  <p>Give the head a view across rows (for example, the best offer in the shop added to every row's context, or attention over the rows) so that "sell this joker" can depend on what is for sale, re-train on the same labels, and judge it on the same panel. If selling is learned, the Ante-3 buying stall should go, and the gap to C should close. Then shop02: reinforcement learning on the learned shop, the first experiment that can go past C. The advisor's review of this result is in notes/decisions/advisor/shop01_result.md.</p>
+  <h3>Learn</h3>
+  <ul class="learn"><li>Primer, the teacher route: cloning copies a teacher's choices; DAgger adds the states the student itself reaches. Here it added little (+0.004), because the student already acted much like the teacher.</li>
+  <li>Agreement can be high (92%) while the result still falls short: the 3% of decisions that start a swap carry a lot of the game's value.</li>
+  <li>A gate that is computed by the pipeline itself (G0, G1, G2) cannot be skipped by a busy agent; all three passed here.</li></ul>
+</div>
+
 <p class="foot">Lab notebook · appended as the project moves · the repo is the source of truth when they disagree.</p>
 </div>
