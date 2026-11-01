@@ -80,6 +80,9 @@ ROWS: list[tuple[str, str | None, str, dict]] = [
     # (final.zip sits at 1,003,520 steps and an extension to 2M would overwrite it)
     *[(f"ft01_s{k}@{tag}", f"runs/ft01_s{k}/ckpt/ppo_{step}_steps.zip", "greedy", {"honest_menu": True, "discard_menu": True, "actions": 640})
       for tag, step in (("500k", 500_000), ("1M", 1_000_000), ("2M", 2_000_000)) for k in (1, 2, 3)],
+    # shop01 (shop01 pre-registration): ft01_sK@1M with a shop head cloned from shop C; the row is the model's own shop
+    *[(f"shop01_s{k}", f"runs/shop01_s{k}/final.zip", "greedy", {"honest_menu": True, "discard_menu": True, "actions": 640, "shop_actions": True})
+      for k in (1, 2, 3)],
 ]
 
 
@@ -158,7 +161,8 @@ def evaluate_row(row, n_seeds: int, seed_offset: int) -> tuple[str, str, dict]:
         def policy(obs, mask):
             return int(model.predict(obs, action_masks=mask, deterministic=mode != "sampled")[0])
     res = run_panel(policy, n_seeds, seed_offset, agent, mask_idle, full, flags.get("hand_features", False), flags.get("scored_menu", False),
-                    flags.get("honest_menu", False), flags.get("discard_menu", False), flags.get("actions", 500))
+                    flags.get("honest_menu", False), flags.get("discard_menu", False), flags.get("actions", 500),
+                    shop_actions=flags.get("shop_actions", False))
     return agent, mode, res
 
 

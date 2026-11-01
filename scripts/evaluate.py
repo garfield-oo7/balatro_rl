@@ -38,9 +38,10 @@ def make_env(max_steps: int = 600, mask_idle: bool = True, full_combos: bool = T
 
 
 def run_panel(policy, n_seeds: int, seed_offset: int, label: str, mask_idle: bool = True, full_combos: bool = True, hand_features: bool = False,
-              scored_menu: bool = False, honest_menu: bool = False, discard_menu: bool = False, actions: int = 500) -> dict:
+              scored_menu: bool = False, honest_menu: bool = False, discard_menu: bool = False, actions: int = 500,
+              shop_actions: bool = False) -> dict:
     env = make_env(mask_idle=mask_idle, full_combos=full_combos, hand_features=hand_features, scored_menu=scored_menu, honest_menu=honest_menu,
-                   discard_menu=discard_menu, actions=actions)
+                   discard_menu=discard_menu, actions=actions, shop_actions=shop_actions)
     antes, rounds, wins, lengths, dead_ends = [], [], [], [], 0
     score_check: dict[str, int] = {}                 # HandSummaryWrapper's predicted-vs-engine score counts (entry 19)
     t0 = time.perf_counter()
