@@ -154,3 +154,39 @@ named in the pre-registration as the reason shop01's win rate cannot pass about 
 step once the shop is in the network (a better teacher such as a C variant with a longer horizon, or PPO on the learned
 shop). One readout inside scope: whether the clone copies C's fading-joker buys (Popcorn and Ice Cream shares of joker
 buys, clone against C).
+
+## 12. Deck modification, the economy, growing vs fading jokers (owner, 1 Nov, design_ideas.md e6024e1)
+The owner wants the agent eventually taught to modify the deck (Lucky, Steel, Stone cards have value on their own;
+The Hanged Man trims the deck so a card such as a Blue Seal shows up more), worries that C leaves too little money for
+jokers plus Tarots, and wants growing jokers valued over the run and Popcorn / Ice Cream discounted past Ante 2-3. Strategy
+ideas enter as features, teachers or baselines, never reward terms. What the code and data say:
+
+- **C never modifies the deck.** It buys only Jokers and Planets, skips every non-Buffoon pack, never uses a Tarot or
+  Spectral (section 11; `scripted_shop._decide`, `_decide_pack`). The deck stays Red Deck's 52 plain cards for the whole
+  run unless a joker or boss changes it. A clone of C (shop01) does the same.
+- **C's scorer could value a deck change; C just never asks.** `Valuation` deals its 32 hands from the whole card pool
+  (deck + hand + discard, `scripted_shop.py:162`), scores each hand's best structural combo with the rest of the hand
+  held (`pure_score.Scorer`; jackdaw `scoring.py` Phase 8 scores held cards, `get_chip_h_x_mult`), with Lucky rolls in
+  "independent" rng mode. So a before/after test on the pool would count Steel (held X1.5), Stone (+50 chips, always
+  scores), Lucky (+20 mult at 1 in 5), Glass, and a thinner pool after The Hanged Man. It would not count end-of-round
+  effects (Blue Seal's Planet, Gold card dollars), Lucky's $20, or anything paid in money: stage 1 values score only, and
+  `pure_score` runs jokers' round-end step only on request (`pure_score.py:276-348`). Not tested here.
+- **What the network sees of the deck.** Hand cards carry enhancement and seal (`encode_playing_card` features 3 and 5).
+  The rest of the deck does not: `global` has deck size, discard size and a 52-slot rank/suit histogram of the discard
+  pile, and no count of enhanced or sealed cards in the deck **(from the encoder's feature list; not checked
+  feature by feature)**. Shop and consumable rows show a Tarot's id as one scalar (section 6).
+- **Money with C** (`data/jackdaw_42404f6/shop_baseline/ft01_s*@1M+shopC/visits.csv`, dollars entering each shop, mean /
+  median): Ante 1 $8.3 / 9, Ante 2 $8.8 / 9, Ante 3 $10.0 / 9, Ante 4 $13.4 / 12, Ante 5 $18.8 / 16, Ante 6 $26.8 / 23.5,
+  Ante 7 $44.6 / 40, Ante 8 $65.3 / 53. Early on C enters each shop with about $9 and spends it on jokers (arm C keeps no
+  reserve); from Ante 6 money piles up unspent (entry 27: $20-34 left at death). So the owner's worry holds for Antes
+  1-4, where a $3 Tarot or a $4 Arcana pack competes directly with a $4-6 joker; late money is not the constraint.
+  Past measurements (a reserve cost about 1 blind, entry 24; stage 2's economy term cost more, entry 25) were taken when
+  jokers were the only thing worth buying.
+- **Fading and growing jokers**: section 11 (Popcorn and Ice Cream are C's top buys; growing jokers credited one step).
+
+How shop01 relates: shop01 copies C, so it inherits all of this; its ceiling is C's (about 11.1-11.3 blinds, about 1%
+wins). What shop01 builds is reusable for a better teacher: the shop head, the `shop_actions` observation (with pack
+contents visible) and the label recorder take any teacher, so a teacher that values deck changes, run-long joker value
+and fading jokers becomes a new data set, not new code (advisor plan section G). What shop01 does not build: Tarot use
+needs card targets chosen in the hand (`UseConsumable` with card combos), which the shop-only head does not cover, and
+deck-wide enhancement counts are not in the observation.
