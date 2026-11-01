@@ -1,0 +1,17 @@
+{
+  "student": "runs/ft01_s1/ckpt/ppo_1000000_steps.zip",
+  "beta": 0.5,
+  "round": 0,
+  "games": 4,
+  "first_seed": 900100,
+  "workers": 4,
+  "out": "tests/fixtures/shop01_labels",
+  "prefix": "SHOP0",
+  "env": {
+    "honest_menu": true,
+    "discard_menu": true,
+    "actions": 640,
+    "shop_actions": true
+  },
+  "shop": "C"
+}

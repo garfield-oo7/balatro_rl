@@ -22,6 +22,14 @@ share of hand decisions with a hand-size setting above 8 (where the slot head is
 (kind_weights: searched, non-tie, hand play with the slot head on), where P(kind) is the masked distribution's total over
 the play block or the discard block (kind_nll). 0, the default, trains exactly as slot01's frozen code did
 (tests/test_gap_weight.py). Every run also logs, per epoch, the held-out share of the value gap lost on the kind.
+
+--policy shop --init MODEL (shop01, scripts/shop_head.py): a ShopHeadPolicy whose every other parameter is copied from
+MODEL (ft01) and stays frozen; only the shop head trains, on the shop and pack_opening decisions of
+record_shop_labels.py folders, by cross-entropy on C's label under the recorded mask; the critic is not trained. With
+the trunk frozen each decision's latent is computed once at load time and only the head's inputs are kept, so memory
+and epochs scale with the head, not the 3,875-input trunk. Logged per epoch: agreement overall, per label type, and on
+the hard set (BuyCard, SellJoker, OpenBooster, PickPackCard, UseConsumable). The flags the plan named --train-only
+shop_head and --phases shop pack_opening are what --policy shop does; they are not separate flags.
 """
 from __future__ import annotations
 
@@ -142,6 +150,119 @@ def evaluate(policy, data: dict, keys: list[str], size: int = 2048) -> dict:
     return {"accuracy": hits / max(n, 1), "nll": nll / max(n, 1), "n": n}
 
 
+HARD_TYPES = (8, 9, 13, 14, 11)       # BuyCard, SellJoker, OpenBooster, PickPackCard, UseConsumable (shop01 plan section B)
+SHOP_CONTEXT = ("shop_actions", "global", "joker", "consumable", "entity_counts")
+
+
+def load_shop_games(dirs: list[str], policy, batch: int = 1024) -> list[tuple[int, dict]]:
+    """record_shop_labels.py games reduced to the shop head's inputs: the frozen latent (computed here, once), the
+    context keys, the mask's first n_rows entries, and the label fields. Refuses EVAL folders and labels past the cap."""
+    import torch
+    keys, n = sorted(policy.observation_space.spaces), policy.n_rows
+    games = []
+    for d in dirs:
+        cfg = Path(d) / "config.json"
+        if cfg.exists() and json.loads(cfg.read_text()).get("prefix") == "EVAL":
+            raise SystemExit(f"{d} was recorded on panel deals (prefix EVAL): evaluation only, never training data")
+        for f in sorted(Path(d).glob("game_*.npz")):
+            if f.name.endswith(".tmp.npz"):
+                continue
+            z = np.load(f)
+            if "label" not in z.files or not len(z["label"]):
+                continue
+            if (z["label"] >= n).any():
+                raise SystemExit(f"{f}: a label at or past the cap {n}")
+            lat = []
+            with torch.no_grad():
+                for i in range(0, len(z["label"]), batch):
+                    lat.append(policy.extract_latent({k: torch.as_tensor(z["obs_" + k][i:i + batch]) for k in keys}).numpy())
+            g = {"latent": np.concatenate(lat), "mask": z["mask"][:, :n], **{k: z["obs_" + k] for k in SHOP_CONTEXT}}
+            g.update({k: z[k] for k in ("label", "label_type", "acted", "student", "phase", "ante", "rule", "c_value")})
+            games.append((int(f.stem.split("_")[1]), g))
+    return games
+
+
+def shop_logits(policy, data: dict, sl) -> "torch.Tensor":
+    import torch
+    obs = {k: torch.as_tensor(data[k][sl]) for k in SHOP_CONTEXT}
+    logits = policy.shop_logits(obs, torch.as_tensor(data["latent"][sl]))
+    return logits.masked_fill(~torch.as_tensor(data["mask"][sl]), -torch.inf)
+
+
+def evaluate_shop(policy, data: dict, size: int = 4096) -> dict:
+    """Agreement with the label (argmax under the mask), overall, per label type, on the hard set; mean NLL."""
+    import torch
+    from jackdaw.env import ActionType
+    n = len(data["label"])
+    pred, nll = np.empty(n, dtype=np.int64), 0.0
+    with torch.no_grad():
+        for i in range(0, n, size):
+            sl = slice(i, i + size)
+            lg = shop_logits(policy, data, sl)
+            pred[sl] = lg.argmax(1).numpy()
+            nll += float(torch.nn.functional.cross_entropy(lg, torch.as_tensor(data["label"][sl]), reduction="sum"))
+    hit = pred == data["label"]
+    hard = np.isin(data["label_type"], HARD_TYPES)
+    out = {"accuracy": float(hit.mean()) if n else None, "nll": nll / max(n, 1), "n": n,
+           "hard": {"accuracy": float(hit[hard].mean()) if hard.any() else None, "n": int(hard.sum())}, "by_type": {}}
+    for t in sorted(set(data["label_type"].tolist())):
+        m = data["label_type"] == t
+        out["by_type"][ActionType(t).name] = {"accuracy": float(hit[m].mean()), "n": int(m.sum())}
+    return out
+
+
+def train_shop(args) -> None:
+    """--policy shop: train the shop head of a ShopHeadPolicy copied from --init; nothing else moves."""
+    import resource
+    import torch
+    from shop_head import build_from
+    torch.set_num_threads(args.torch_threads)
+    torch.manual_seed(args.seed)
+    t0 = time.perf_counter()
+    model, report = build_from(args.init, seed=args.seed)
+    policy = model.policy
+    policy.eval()                                           # no dropout or batch norm in the policy; eval for clarity
+    for prm in policy.parameters():
+        prm.requires_grad_(False)
+    head = policy.head_parameters()
+    for prm in head:
+        prm.requires_grad_(True)
+    games = load_shop_games(args.data, policy)
+    t_load = time.perf_counter() - t0
+    rng = np.random.default_rng(args.seed)
+    seeds = sorted({s for s, _ in games})
+    held = set(rng.choice(seeds, size=max(1, int(round(len(seeds) * args.holdout))), replace=False).tolist()) if len(seeds) > 1 else set()
+    train = stack([g for s, g in games if s not in held])
+    test = stack([g for s, g in games if s in held]) if held else None
+    opt = torch.optim.Adam(head, lr=args.lr)
+    log = []
+    for epoch in range(1, args.epochs + 1):
+        tot, nb = 0.0, 0
+        for b in batches(len(train["label"]), args.batch, rng):
+            loss = torch.nn.functional.cross_entropy(shop_logits(policy, train, b), torch.as_tensor(train["label"][b]))
+            opt.zero_grad()
+            loss.backward()
+            torch.nn.utils.clip_grad_norm_(head, 0.5)
+            opt.step()
+            tot, nb = tot + float(loss), nb + 1
+        row = {"epoch": epoch, "loss": tot / max(nb, 1), "train": evaluate_shop(policy, train)}
+        if test is not None:
+            row["heldout"] = evaluate_shop(policy, test)
+        log.append(row)
+        held_txt = (f", held-out {row['heldout']['accuracy']:.3f} (hard {row['heldout']['hard']['accuracy'] or 0:.3f})"
+                    if test is not None else "")
+        print(f"epoch {epoch}: loss {row['loss']:.4f}, train {row['train']['accuracy']:.3f}{held_txt}", flush=True)
+    out = Path(args.out)
+    out.mkdir(parents=True, exist_ok=True)
+    model.save(str(out / "final"))
+    (out / "bc_log.json").write_text(json.dumps({
+        "args": vars(args), "games": len(games), "heldout_seeds": sorted(held), "train_decisions": int(len(train["label"])),
+        "heldout_decisions": int(len(test["label"])) if test is not None else 0, "head_parameters": int(sum(x.numel() for x in head)),
+        "init_missing_keys": report["missing"], "seconds": round(time.perf_counter() - t0, 1), "load_seconds": round(t_load, 1),
+        "max_rss_mb": round(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024, 1), "epochs": log}, indent=2))
+    print(f"saved {out / 'final.zip'}")
+
+
 def main() -> None:
     p = argparse.ArgumentParser()
     p.add_argument("--data", nargs="+", required=True, help="record_teacher.py output directories (DAgger rounds add more)")
@@ -154,7 +275,9 @@ def main() -> None:
     p.add_argument("--holdout", type=float, default=0.1, help="share of games held out (by seed)")
     p.add_argument("--seed", type=int, default=1)
     p.add_argument("--torch-threads", type=int, default=1)
-    p.add_argument("--policy", choices=("menu", "slot"), default="menu", help="menu: ScoredMenuPolicy (run10); slot: SlotHeadPolicy (slot01)")
+    p.add_argument("--policy", choices=("menu", "slot", "shop"), default="menu",
+                   help="menu: ScoredMenuPolicy (run10); slot: SlotHeadPolicy (slot01); shop: the shop head on a frozen --init (shop01)")
+    p.add_argument("--init", default=None, help="--policy shop: the SlotHeadPolicy model (ft01) the frozen network is copied from")
     p.add_argument("--gap-weight", type=float, default=0.0,
                    help="gapw01: weight of the gap-weighted kind term (0: slot01's loss exactly); needs --policy slot")
     p.add_argument("--keep-best", action="store_true",
@@ -162,6 +285,12 @@ def main() -> None:
     args = p.parse_args()
     if args.gap_weight and args.policy != "slot":
         p.error("--gap-weight needs --policy slot (the slot layout gives the play and discard blocks)")
+    if (args.policy == "shop") != (args.init is not None):
+        p.error("--policy shop needs --init, and --init is only for --policy shop")
+    if args.policy == "shop":
+        if args.gap_weight or args.keep_best:
+            p.error("--policy shop takes neither --gap-weight nor --keep-best")
+        return train_shop(args)
     import torch
     torch.set_num_threads(args.torch_threads)
     torch.manual_seed(args.seed)
