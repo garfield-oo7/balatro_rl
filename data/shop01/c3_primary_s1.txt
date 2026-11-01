@@ -1,0 +1,3 @@
+seed 1: C3 11.24 vs C 11.06; d +0.18 +/- 0.27 (CI -0.09 to +0.44); better 53 / worse 32 / same 215 -> NO MEASURED DIFFERENCE
+   wins: C3 [100079, 100230, 100276, 100279]; C [100079, 100230, 100276, 100279]; new []; lost []; wins bar (>= 5 new, none lost): not met; sign-test p for new-vs-lost 1.000
+   ever-won seeds by C3: [100079, 100230, 100276, 100279]
