@@ -41,6 +41,30 @@ knowledge goes in as **baselines, teachers, features, or search**, never as rewa
 - Negative jokers / Antimatter / Crystal Ball / Painted Deck change slot counts: engine and
   masks handle it; the SB3 wrapper truncates obs (see phase0_log.md).
 
+## Shop C's horizon: one hand now (owner, 1 Nov 2026; measured in the shop logs)
+Shop C values a joker by one sampled hand on today's board. Counts over 20,100 shop C panel games (both jackdaw
+versions, `data/jackdaw_*/shop_baseline/*+shopC/events.csv`, checked by GPT-6.1-Sol and by hand):
+- **Jokers that fade are overrated.** Popcorn (+20 mult, −4 per round) and Ice Cream (+100 chips, −5 per hand) are
+  C's two most-bought jokers (3,561 and 3,432 buys). Strong early, worth nothing later; they should be bridge jokers
+  that are sold once long-term ones arrive.
+- **Jokers that grow are underrated, not ignored.** C credits only the first step, which happens inside the test
+  hand: Spare Trousers is valued as +2 mult, Square Joker as +4 chips (bought 235 and 337 times). After ten Two
+  Pairs, Trousers gives +20 mult. Jokers that grow on events no test hand has (Hologram: cards added; Flash Card:
+  rerolls) get no value at all (0 and 1 buys).
+- **Deck-gated jokers never appear.** Lucky Cat, Glass Joker, Steel Joker and Stone Joker enter the shop pool only
+  when the deck already holds that enhancement (jackdaw `centers.json` `enhancement_gate`, `pools.py:445`, as in the
+  real game). Red Deck starts with none and C never buys Tarots, Spectrals or Standard packs, so: 0 Lucky Cat and
+  0 Glass Joker in every game.
+- **Owner's plan: spend money on building the deck.** Choose a deck plan and play towards it, e.g. a Steel deck
+  (The Chariot makes Steel cards; each Steel card held in hand gives X1.5 mult; Steel Joker grows with the number
+  in the deck), removing the cards that don't fit. Combine it with smarter swapping (sell bridge jokers) and plan
+  for the X-mult jokers the plan unlocks: by Ante 8, +chips and +mult alone do not reach the blind targets, so
+  winning needs multipliers. Hologram fits a plan that adds cards (owner's example, to confirm).
+- How it can enter the agent (never as a reward term): a valuation over the rest of the run, not one hand (stage 2
+  tried the rest of the ante, entry 25; its economy term, not the horizon, caused its loss); Tarot / Standard-pack
+  valuation by the same before/after score of the deck; a deck-plan feature or teacher. After shop01, which clones C
+  and so inherits all of these blind spots.
+
 ## Where each idea lands in the roadmap
 - Phase 1: oracle hand player (reference + teacher); heuristic + random baselines; test seeds.
 - Phase 2: scripted shop = economy floor rules + with/without joker valuation.
