@@ -135,3 +135,22 @@ keyed by visit and deck size, and `episode_seed` (the sampling seed: valuation r
 5. Training only shop rows moves the shared trunk, which hand play also uses; train_bc has no anchor today.
 6. Win-rate check: C's own pooled win rate with ft01's hand play is 10 of 900 (1.1%); a perfect clone of C reaches
    about that, not more (advisor section 3).
+
+## 11. Shop C's blind spots: shop01 inherits them (added 1 Nov after the owner discussion, design_ideas.md e96b5c5)
+`notes/design_ideas.md` section "Shop C's horizon: one hand now". Recounted here from
+`data/jackdaw_{42404f6,ca0c061}/shop_baseline/*+shopC/events.csv` (19,843 games with at least one shop event; the note's
+20,100 counts every game): most-bought jokers Popcorn 791 + 2,770 = 3,561 and Ice Cream 757 + 2,675 = 3,432 (both fade
+every round or hand), then Banner and Blue Joker; growing jokers Spare Trousers 235, Square Joker 337, Hologram 0,
+Flash Card 1; deck-gated Lucky Cat, Glass Joker, Steel Joker, Stone Joker 0 each; C's buys are Jokers (90,337) and
+Planets (5,979) only, never a Tarot, Spectral or Standard pack. All of the note's figures match.
+
+What it means for shop01: a clone of C copies these choices, so a perfect shop01 reaches C's level (about 11.1-11.3
+blinds and about 1% wins with ft01's hand play) and no further. The blind spots are a ceiling on C, not a reason the
+clone would fall short of C. Fixing them (a valuation over the rest of the run, Tarot and Standard-pack valuation,
+deck-building towards Steel or Glass with the X-mult jokers it unlocks, selling bridge jokers) changes the teacher or
+the observation, which is a different experiment. The owner's deck-building idea enters only as a feature, teacher or
+baseline, never as a reward term. Proposed scope (for the advisor to confirm or change): out of scope for shop01,
+named in the pre-registration as the reason shop01's win rate cannot pass about 1%, and listed as the candidate next
+step once the shop is in the network (a better teacher such as a C variant with a longer horizon, or PPO on the learned
+shop). One readout inside scope: whether the clone copies C's fading-joker buys (Popcorn and Ice Cream shares of joker
+buys, clone against C).
