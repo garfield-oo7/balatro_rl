@@ -1,0 +1,4 @@
+C3: games 30, blinds 11.37, wins 0, s/game 30.2, arcana opened/game 0.97, tarot picks/game 0.97, joker buys/game 3.60, rules {'buy': 108, 'leave': 341, 'reroll': 236, 'arcana': 29, 'tarot_pick': 29, 'planet': 15, 'planet_use': 15, 'pack': 33, 'pick': 33, 'swap_sell': 25, 'swap_buy': 25}
+C: games 30, blinds 11.53, wins 0, s/game 6.1, arcana opened/game 0.00, tarot picks/game 0.00, joker buys/game 3.90, rules {'buy': 117, 'leave': 346, 'reroll': 263, 'pack': 31, 'pick': 31, 'swap_sell': 28, 'swap_buy': 28, 'planet': 13, 'planet_use': 13}
+tarots picked: [('c_magician', 5), ('c_world', 4), ('c_heirophant', 3), ('c_empress', 2), ('c_justice', 2), ('c_star', 2), ('c_strength', 2), ('c_hanged_man', 2), ('c_chariot', 2), ('c_sun', 1), ('c_tower', 1), ('c_moon', 1), ('c_lovers', 1), ('c_death', 1)]
+wall 189 s

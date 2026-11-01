@@ -76,7 +76,9 @@ ARMS = {"A": dict(scripted=False, money=False), "B": dict(scripted=False, money=
         "C2": dict(scripted=True, money=False, stage=2), "D2": dict(scripted=True, money=True, stage=2),
         "E2": dict(scripted=True, money=True, stage=2, schedule="late"),
         # C2s: stage 2 forward simulation alone (economy term off, stage 1's swap margin), entry 25's post-mortem
-        "C2s": dict(scripted=True, money=False, stage=2)}
+        "C2s": dict(scripted=True, money=False, stage=2),
+        # C3: shop01 stage 1, C plus Arcana packs valued by the before/after deck test (scripts/deck_value.py; amendment 1)
+        "C3": dict(scripted=True, money=False, deck=True)}
 SEQ_ROUNDS, SEQ_HANDS = 3, 3            # stage 2 sequence: 3 rounds x 3 hands, roughly the rest of an ante
 N_HANDS = 32
 PANEL = dict(seeds=300, offset=100_000)
@@ -100,7 +102,7 @@ THRESHOLDS = Thresholds()
 THRESHOLDS_STAGE2 = Thresholds(swap_margin=0.5, econ_discount=1.0)
 # C2s: fixed by pre-registration (not tuned): stage 1's swap margin, no economy term.
 THRESHOLDS_C2S = Thresholds(swap_margin=0.3, econ_discount=0.0)
-ARM_THRESHOLDS = {"C": THRESHOLDS, "D": THRESHOLDS, "C2": THRESHOLDS_STAGE2, "D2": THRESHOLDS_STAGE2,
+ARM_THRESHOLDS = {"C": THRESHOLDS, "C3": THRESHOLDS, "D": THRESHOLDS, "C2": THRESHOLDS_STAGE2, "D2": THRESHOLDS_STAGE2,
                   "E2": THRESHOLDS_STAGE2, "C2s": THRESHOLDS_C2S}
 MIN_SEEN, SEEN_CAP, PACK_DRAWS = 4, 12, 2000   # Buffoon pack estimate: offers needed, offers used, Monte Carlo draws
 
@@ -387,6 +389,7 @@ class ShopController:
         self.arm, self.th = arm, ARM_THRESHOLDS.get(arm, THRESHOLDS) if thresholds is None else thresholds
         self.scripted, self.money = ARMS[arm]["scripted"], ARMS[arm]["money"]
         self.stage, self.schedule = ARMS[arm].get("stage", 1), ARMS[arm].get("schedule", "rising")
+        self.deck = ARMS[arm].get("deck", False)    # C3: Arcana packs (rule 4b) and Tarot picks inside them
         self._offer_vpd: dict[int, float] = {}  # stage 2 exchange rate: score value per dollar of each joker offered
         self.episode_seed = 0
         self.visits: list[VisitStats] = []
@@ -434,6 +437,8 @@ class ShopController:
             v.pack_picks += 1
         elif t == OPEN:
             v.packs_opened += 1
+        if rule == "tarot_pick":                         # C3: the deck changed; value the board afresh
+            self._val, self._deck_key = None, None
         if rule == "exception":
             v.exceptions += 1
         if rule == "swap_sell":
@@ -502,6 +507,9 @@ class ShopController:
         for i, fa in enumerate(table):
             if mask[i]:
                 legal.setdefault((int(fa.action_type), fa.entity_target), i)
+        if self.deck:                                   # C3: Tarot picks carry their card targets
+            self._pick_index = {(fa.entity_target, tuple(sorted(fa.card_target))): i for i, fa in enumerate(table)
+                                if mask[i] and int(fa.action_type) == PICK and getattr(fa, "card_target", None)}
 
         def first(t: int) -> int | None:
             return next((i for (tt, _), i in legal.items() if tt == t), None)
@@ -608,6 +616,13 @@ class ShopController:
                             visit.packs_declined += 1
                             continue
                     return legal[(OPEN, k)], "pack"
+        # 4b. C3: an Arcana pack if its expected pick (deck_value.arcana_estimate, no peeking) is worth the price
+        if self.deck:
+            for k, b in enumerate(raw.get("shop_boosters") or []):
+                key = str(getattr(b, "center_key", ""))
+                if key.startswith("p_arcana") and (OPEN, k) in legal and spend - int(b.cost) >= res:
+                    if self._deck_valuation(raw, val).arcana_estimate(key) / max(int(b.cost), 1) >= self.th.buy_bar:
+                        return legal[(OPEN, k)], "arcana"
         # 5. one reroll above the reserve
         r = first(REROLL)
         if r is not None and not self.rerolled():
@@ -631,8 +646,46 @@ class ShopController:
         draws = np.sort(rng.choice(values, size=(PACK_DRAWS, extra)), axis=1)[:, ::-1]
         return float(draws[:, :choose].sum(axis=1).mean())
 
+    def _deck_valuation(self, raw: dict[str, Any], val: Valuation):
+        """C3: deck-change values on this visit's board (cached with C's valuation; deck_value.DeckValuation)."""
+        import deck_value
+        key = (id(val), len(raw.get("deck", [])), len(raw.get("hand", [])), tuple(id(j) for j in raw.get("jokers") or []))
+        if getattr(self, "_deck_key", None) != key:
+            self._deck_val = deck_value.DeckValuation(val, raw, seed=self.episode_seed * 100 + len(self.visits))
+            self._deck_key = key
+        return self._deck_val
+
+    def _decide_tarot(self, raw, legal, first) -> tuple[int, str]:
+        """C3 inside an Arcana pack: the Tarot and target with the best deck value above 0 (the price is sunk)."""
+        import deck_value
+        val = Valuation(raw, seed=self.episode_seed * 100 + len(self.visits), stage=self.stage)
+        dv = deck_value.DeckValuation(val, raw, seed=self.episode_seed * 100 + len(self.visits))
+        n_deck = len(raw.get("deck", []))
+        hand = list(range(len(raw.get("hand") or [])))
+        rng = np.random.default_rng(self.episode_seed * 100 + len(self.visits))
+        best = None
+        for k, c in enumerate(raw.get("pack_cards") or []):
+            if _set(c) != "Tarot":
+                continue
+            size, needs = deck_value.target_size(c)
+            if not needs:
+                continue
+            for tgt in dv.candidates([n_deck + i for i in hand], size, rng):
+                hand_t = tuple(sorted(i - n_deck for i in tgt))
+                idx = self._pick_index.get((k, hand_t))
+                if idx is None:
+                    continue
+                v = dv.value(lambda pool, t=tgt, c=c: deck_value.apply_tarot(c, pool, t, raw), tuple(tgt))
+                if v is not None and v > 0 and (best is None or v > best[0]):
+                    best = (v, idx)
+        if best is not None:
+            return best[1], "tarot_pick"
+        return first(SKIP_PACK), "skip_pack"
+
     def _decide_pack(self, raw, legal, first, jokers) -> tuple[int, str]:
         pack = raw.get("pack_cards") or []
+        if self.deck and any(_set(c) == "Tarot" for c in pack):
+            return self._decide_tarot(raw, legal, first)
         if not any(_set(c) == "Joker" for c in pack):
             return first(SKIP_PACK), "skip_pack"
         val = self._valuation(raw)
