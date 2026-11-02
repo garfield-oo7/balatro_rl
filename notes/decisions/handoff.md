@@ -1,71 +1,62 @@
-# Handoff (written 1 Nov 2026, about 13:45 SGT, by the first shop01 thread; mid-experiment, context grew long)
+# Handoff (written 2 Nov 2026, about 17:00 SGT, by the shop01 stage-2 thread at shop01's close)
 
-Follow `notes/campaign_protocol.md`. Experiment: **shop01**. Campaign log `notes/decisions/shop01_campaign.tsv` (read
-its last 30 rows). Owner-approved plan: `notes/decisions/shop01_plan.md` (approved 1 Nov ~12:00 SGT with every
-recommendation, log row "OWNER DECISION ... sure go ahead"). Facts: `notes/decisions/shop01_facts.md` (sections 1-13).
+Follow `notes/campaign_protocol.md`. Next experiment: **shop01b** (the shop head sees the offered items). It has no
+pre-registration yet: writing one is your job. Campaign log: keep using `notes/decisions/shop01_campaign.tsv` (read
+its last 30 rows; shop01b is the same campaign, one change from shop01's recipe).
 
-## Where the experiment stands
-- **Stage 0 (deck pre-check): done.** Gate passed (pack value per dollar p90 0.019 vs bar 0.01) on enhancing Tarots;
-  Standard packs were noise. `scripts/deck_precheck.py`, `data/shop01/precheck_summary.json`.
-- **Stage 1 (C3 teacher vs C): done.** Frozen pre-registration `notes/decisions/c3_preregistration.md` (sha256
-  e421580e..., commit 9757652). Verdict **NO MEASURED DIFFERENCE**: ft01_s1@1M + C3 11.24 vs + C 11.06, +0.18 +/- 0.27,
-  same four win seeds (100079, 100230, 100276, 100279). **shop01's teacher is shop C.** Notebook entry 38, README row,
-  results page rebuilt (commit 485796e). Advisor round done and checked (`advisor/c3_result_and_stage2.md`).
-- **Stage 2 (shop01: the network clones shop C): not started.** Nothing of P1-P6 is built. Next steps below.
+## What finished
+- **shop01 stage 2 (network clones shop C), closed.** Frozen pre-registration `notes/decisions/shop01_preregistration.md`
+  (sha256 4feb6fd7...915a8, commit 9375ef7). Verdict **NO MEASURED READING**: copies-mean own shop minus + C
+  -1.21 blinds, 95% CI -1.54 to -0.88 (non-inferiority bar -1.0). All gates passed (G0, G1, G2 identity 300/300 on
+  each seed). One win in the network's own shop (shop01_s2, panel seed 100281), the first in the corrected simulator.
+  Notebook entry 39, README row, data under `data/jackdaw_42404f6/` and `data/shop01/` (primary.txt, readouts.txt).
+- **Why it fell short:** the clone never sells a joker (0.00 sells per game vs C's swaps). At full joker slots jackdaw
+  drops the BuyCard row for jokers, so the offer appears in no `shop_actions` row; it is only in `obs["shop_item"]`.
+  Buying stalls from Ante 3; Ante-4 deaths 124/113/124 vs C's 69/74/72.
+- **Offer probe** (exploratory, log row 2026-11-01T10:41:56Z, `logs/shop01_offer_check*.py`): on all 6,000 label
+  games, offers + held-joker keys alone predict C's sells at AUC 0.89 (linear); the trained head reaches 0.74-0.76.
+- Reviews: `advisor/shop01_result.md` (result, section 5 ranks next experiments), `advisor/trail_review_shop01.md`
+  (trail holds). Log rows through 2026-11-02T08:59:58Z.
 
 ## Heartbeat
-The first thread's heartbeat (`scheduled-task:command:mcp:87c5f16c-bd51-4a69-9914-5e9233b7963a:schedule-task:shop01-heartbeat-2026-11-01`)
-is **deleted** at this handoff: it woke only that thread. Arm a new one (bound to your thread, about 2 h) before the
-first long unit (protocol step 3).
+Deleted at this handoff. Arm your own (bound to your thread, about 2 h) before the first long unit (protocol step 3).
 
 ## What is running
 Nothing (only `balatro-site`). Box idle.
 
-## Next steps, in order (stage 2 with teacher C)
-Design: `advisor/shop01_plan.md` sections B-C, as amended by the campaign log and by `advisor/c3_result_and_stage2.md`
-section 3 (read both). In short:
-1. Tooling, test-first, in this order: P1 `ShopActionsWrapper` (new obs key `shop_actions` (32, F): per action index
-   its type, cost, affordability, target item's features with pack jokers encoded by `encode_joker` (today they read as
-   face-down cards), target center-key id for an embedding; every existing obs key bit-identical so ft01 loads;
-   overflow counted per phase; with C, tables seen max 20) -> P2 `ShopHeadPolicy(SlotHeadPolicy)` (features extractor
-   leaves `shop_actions` out so every ft01 parameter copies 1:1; per-row head replaces the logits only in shop and
-   pack_opening (`obs["global"][3]` / `[4]`); identity test: outside those phases the distribution equals ft01's bit for
-   bit) -> P4 label recorder (student acts everywhere, C labels every shop/pack decision and acts with probability beta;
-   C shadows every action via `record_action`, the smoke's loop in `logs/shop01_label_smoke.py`; record C's rule
-   string and per-item values) -> P3 `train_bc.py` flags (`--init`, train only the shop head, loss on shop rows only,
-   `--policy shop`; defaults off so earlier runs stay bit-identical) -> P5 registration (`RECIPE_FLAGS["shop01"]`,
-   `reevaluate` rows `shop01_sK`) -> P6 `scripts/shop01_lanes.sh` (whole pipeline as one resumable systemd unit; gates
-   G0 / G1 / G2 written as `runs/shop01_gate_<name>.fired` files that stop it; trail review ft01 flag 5).
-   No deck tally feature and no card-target scoring (teacher is C).
-2. 300-game round-0 smoke to fix epochs and learning rate (keep-best off), then the stage-2 pre-registration draft;
-   a FRESH Fable advisor reviews and freezes it (standing instruction); log sha256 and commit.
-3. Arm the heartbeat; launch the pipeline unit.
-
-**Seeding (verified):** `env.reset(seed=int)` deals `str(seed)` and ignores the seed prefix. Label games must be kept
-off the panel (100000-100299) and the pilot range (200000-200029) **by seed range**; the recorder should refuse them.
-
-**Panel tooling:** `scripted_shop.py --chunks N` splits a one-model panel across workers with identical rows (a
-one-model panel otherwise runs on one worker). Use `--chunks 6`.
-
 ## Open decisions waiting on the owner
-None. The owner approved the plan and chose the C3 confirmation rule (unused: seed 1 did not pass).
+None. Owner, 2 Nov: "go with everything you recommend" (log row 2026-11-02T08:59:58Z): shop01b next, in this new thread.
+
+## Next steps, in order (shop01b)
+Design: `advisor/shop01_result.md` section 5, option 1. In short:
+1. Gather facts first (owner's global instruction): `ShopHeadPolicy` in `scripts/shop_head.py` (ctx = latent, global,
+   joker, consumable, pooled held-joker embedding), the `obs_shop_item` layout in the recorded label games
+   (`runs/shop01_labels_r0..r2`, 6,000 games, already hold it: no new collection), the offer probe code.
+2. Plan with the advisor, test-first: add to the head context a pooled encoding of `obs["shop_item"]` rows (key
+   embedding shared with the head's `key_emb`, cost, affordable, has_slot), plus optionally the max over offered
+   jokers of a learned per-offer score. Defaults off so shop01 runs stay bit-identical; identity outside shop phases
+   stays bit for bit.
+3. Offline gate before any panel (advisor's proposal, to fix in the pre-registration): held-out SellJoker agreement
+   >= 0.3 and full-slot sell AUC >= 0.9. If AUC stalls near 0.85: fallback 1 records C's swap delta per offered joker
+   as a context feature; fallback 2 is a composite swap action (wrapper change; run blast-radius first).
+4. Pre-register (same primary rule as shop01, three seeds, paired per panel seed; prediction copies-mean -0.8 to -0.2,
+   SellJoker agreement 0.3 to 0.6, Ante-4 deaths within 25 of C's); a FRESH Fable advisor freezes it; log sha256.
+5. Reuse `scripts/shop01_lanes.sh` as the template for a shop01b unit (BC on the existing labels, panels, gates).
+   Not yet: shop02 PPO from the clone (only once a clone is at C's level).
 
 ## Standing owner instructions
 - "Whenever in doubt, always ask the advisor and finish this project autonomously" (28 Oct); a FRESH Fable advisor
-  freezes pre-registrations and amendments (29 Oct); advisor round after every finished run and evaluation; the
-  built-in advisor tool is on by default (AGENTS.md 422392a) and suits mid-task checks; fresh sub-agents for
-  freezes and close-outs.
-- Aim: win Red Deck, White Stake; headline panel win rate, reported **as seeds won, paired by seed** (all 43 wins of the
-  15 + C rows fall on 5 seeds; facts section 13). Next deck Blue at 50% of the panel twice in a row; tell the owner first.
-- Strategy ideas (the owner's deck building, design_ideas.md) only as features, teachers or baselines, never reward terms.
-- Python jackdaw 42404f6; Rust port and upstream filing deferred (owner, 1 Nov). Compare only with `data/jackdaw_42404f6/` rows.
+  freezes pre-registrations and amendments; advisor round after every finished run and evaluation.
+- Aim: win Red Deck, White Stake; report wins as seeds won, paired by seed. Next deck Blue at 50% twice; tell the owner first.
+- Strategy ideas only as features, teachers or baselines, never reward terms.
+- jackdaw 42404f6; compare only with `data/jackdaw_42404f6/` rows.
 - Times to the owner in SGT; replies waiting on the owner open with "Decision needed" and repeat every open question in
-  full. Push to GitHub only when asked (nothing pushed since 27 Oct). Results page URLs: http://lostcase.taile462c1.ts.net:8080/
+  full. Push to GitHub only when asked. Results page: http://lostcase.taile462c1.ts.net:8080/
 
 ## Unusual on the box
 - Keep total workers at 6. A reboot kills every job.
 - `scripted_shop.py --record` and `reevaluate.py` rewrite `data/jackdaw_42404f6/*.csv`: never run two at once.
-- `tail -2` fails on this box (use `tail -n 2`). Training ends with a harmless multiprocessing `FileNotFoundError` after `done:`.
-- Creating jackdaw Cards on the side moves a global card-id counter that the live game uses: restore it
-  (`deck_value.keep_card_ids`); `pure_score.score_guard` catches this.
-- Open items not blocking: lookahead + C and greedy + C panels on 42404f6 (about 6 h); upstream notes deferred.
+- `logs/` is gitignored: `git add -f` for cited evidence. Use `tail -n N`.
+- Label seeds 0-5999 are used; smoke 6000-6299; the recorder refuses panel (100000-100299) and pilot (200000-200029).
+- No sklearn/scipy in the venv: `logs/shop01_offer_check_lib.py` has torch logistic and numpy AUC.
+- Owed, not blocking: the results page lists neither shop01 nor C3 (builder lists hand-play recipes only).

@@ -41,7 +41,7 @@ Training runs in the `jackdaw` simulator with MaskablePPO; the real game (via ba
 for validation later. Problem levels: **L1** hand play only, **L2** antes with a scripted shop,
 **L3** the full run including the economy. The project is at L1. Wins so far are rare, and
 almost all of them come with the scripted shop: about 1% of panel games (11 in 3,600 for
-run07 with shop C), against one win in any network's own shop. A steady win rate needs the shop learned
+run07 with shop C), against one win in a network's own shop, by shop01_s2 on seed 100281 in the corrected simulator. A steady win rate needs the shop learned
 (L2, L3).
 
 ## Setup
