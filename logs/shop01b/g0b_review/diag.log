@@ -1,0 +1,46 @@
+offers True n_rows 32
+loaded 597 games, 15804 decisions in 6s
+REPRODUCE evaluate_shop: {"acc": 0.9263477600607442, "hard": {"accuracy": 0.8156914310760465, "n": 4563}, "SellJoker": {"accuracy": 0.26262626262626265, "n": 495}, "full_slot": {"auc": 0.9591620955858919, "n": 7526, "swap_sell": 493}}
+full-slot states 7526, swap_sell 493; AUC(sum) 0.9592  AUC(max row) 0.9563
+rules among full-slot negatives: {'leave': 3680, 'reroll': 3187, 'planet': 87, 'planet_use': 68, 'buy': 11}
+label types among positives: Counter({'SellJoker': 493})
+SellJoker labels outside full-slot set: 2 phases Counter({'pack_opening': 2}) rules Counter({'swap_sell': 2})
+swap_sell labels with <5 jokers or not shop: 2
+joker_slots among full-slot states: Counter({5: 7407, 6: 119})
+decisions right after a swap_sell label (same game): 489 jokers then: Counter({4: 308, 5: 181}) in full-slot set: 181 of which swap_sell again: 28
+round 0: games 235, full-slot 4097, swap_sell 245, AUC 0.9620192002034459
+round 1: games 111, full-slot 1695, swap_sell 109, AUC 0.9568356143781019
+round 2: games 128, full-slot 1734, swap_sell 139, AUC 0.954498094314517
+excluding states whose previous decision (same game) was a swap_sell label: n 7345, swap_sell 465, AUC 0.9591
+ante 1: n 1, pos 0, AUC None
+ante 2: n 872, pos 126, AUC 0.9415507042852888
+ante 3: n 2465, pos 258, AUC 0.9570710529920654
+ante 4: n 2415, pos 93, AUC 0.9336778639104221
+ante 5: n 1268, pos 14, AUC 0.9657097288676236
+ante 6: n 407, pos 2, AUC 1.0
+ante 7: n 86, pos 0, AUC None
+ante 8: n 12, pos 0, AUC None
+game-clustered bootstrap 95% CI: 0.9517 - 0.9663
+shuffle dollars global[12]: AUC 0.9344
+shuffle whole global: AUC 0.7709
+shuffle offers (shop_item + count): AUC 0.6099
+shuffle offer cost+afford only: AUC 0.9507
+shuffle offer key only: AUC 0.6957
+shuffle latent: AUC 0.9584
+shuffle held joker rows: AUC 0.9292
+money rule (dollars + min sell - cost >= 0 for some non-negative joker offer): AUC 0.5258; binary version AUC 0.5925; states with a joker offer 6581; positives with a joker offer 493 of 493; positives with money>=0: 448
+AUC among states with a non-negative joker offer only: n 6581, AUC 0.9535500955559169
+positives 493: argmax is a SellJoker row 0.385; argmax == label row 0.264; right joker given sell 0.684; psell>0.5 0.497; median psell 0.498
+negatives 7033: argmax is a SellJoker row 0.0104 (73 states); median psell 0.0001; psell>0.5 120
+C's rule where the head argmax-sells on a negative: Counter({'reroll': 45, 'leave': 25, 'planet': 3})
+psell quantiles on positives: [0.056 0.219 0.498 0.737 0.845] negatives: [1.000e-04 7.570e-02 2.191e-01 5.900e-01 8.425e-01]
+  thr 0.5: recall 0.497, FP 120 of 7033 (0.0171)
+  thr 0.3: recall 0.680, FP 254 of 7033 (0.0361)
+  thr 0.2: recall 0.769, FP 380 of 7033 (0.0540)
+  thr 0.1: recall 0.854, FP 612 of 7033 (0.0870)
+argmax SellJoker outside full-slot set: 0 of 8278; labels there: Counter()
+round 0: games 299; C SellJoker labels/game 0.823; head argmax sells/game 0.405 (in full-slot set 0.405, of which on C's swap_sell 0.294)
+round 1: games 146; C SellJoker labels/game 0.753; head argmax sells/game 0.390 (in full-slot set 0.390, of which on C's swap_sell 0.281)
+round 2: games 152; C SellJoker labels/game 0.914; head argmax sells/game 0.559 (in full-slot set 0.559, of which on C's swap_sell 0.401)
+all SellJoker argmax: by rule of C's label: Counter({'swap_sell': 190, 'reroll': 45, 'leave': 25, 'planet': 3})
+done 15s

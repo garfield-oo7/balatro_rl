@@ -1,0 +1,18 @@
+offers True n_rows 32
+loaded 597 games, 15804 decisions in 5s
+full-slot states 7526, swap_sell 493; AUC(sum) 0.9592  AUC(max row) 0.9563
+rules among full-slot negatives: {'leave': 3680, 'reroll': 3187, 'planet': 87, 'planet_use': 68, 'buy': 11}
+label types among positives: Counter({'SellJoker': 493})
+SellJoker labels outside full-slot set: 2 phases Counter({'pack_opening': 2}) rules Counter({'swap_sell': 2})
+swap_sell labels with <5 jokers or not shop: 2
+shuffle ante+round [10:12]: AUC 0.9485
+shuffle hand levels [30:90]: AUC 0.9556
+shuffle scalars [10:30]: AUC 0.8000
+shuffle vouchers+blind+tags+discard [90:235]: AUC 0.9467
+shuffle reroll cost/free [21:23]: AUC 0.9267
+shuffle consumables: AUC 0.9584
+swap_buy states 302: argmax == label 0.960; argmax type: Counter({'BuyCard': 301, 'Reroll': 1})
+  argmax action types on swap_buy states: Counter({'BuyCard': 301, 'Reroll': 1})
+FP sells: joker position chosen: Counter({2: 22, 4: 14, 1: 14, 3: 12, 0: 11})  ante: Counter({3: 29, 2: 23, 4: 20, 5: 1})
+C's swap_sell: joker position C sells: Counter({3: 123, 2: 99, 0: 99, 1: 91, 4: 80, 5: 1})
+done 13s

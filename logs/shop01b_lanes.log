@@ -2,3 +2,9 @@
 2026-11-02T09:34:56Z done bc_s1: saved runs/shop01b_s1/final.zip
 2026-11-02T09:34:56Z gate G0b passes: G0b held-out hard-set agreement 0.8156914310760465 (bar 0.4), SellJoker 0.26262626262626265 on 495 (bar 0.15), full-slot sell AUC 0.9591620955858919 on 7526 states, 493 swap_sell (bar 0.85)
 2026-11-02T09:34:56Z start plain_s1
+2026-11-02T09:39:16Z done plain_s1: wrote /home/lostcase/personal_projects/balatro_rl/data/jackdaw_42404f6
+2026-11-02T09:39:16Z start panel_s1
+2026-11-02T09:53:39Z done panel_s1:   shop01b_s1 C: {1: 18, 2: 34, 3: 44, 4: 69, 5: 73, 6: 41, 7: 13, 8: 4, 9: 4} | 0.230 | 0.17 | 12.5 | (Ante 1-2 8.6) | 0.58 | 3.66 | 0.52 | 0.067 | 0.000 | 0.070 | 0.474
+2026-11-02T09:53:39Z gate G2 passes: G2 shop01b_s1+shopC vs ft01_s1@1M+shopC: 300 of 300 games identical; differ []; unpaired []
+2026-11-02T09:53:39Z gate G1 passes: G1 shop01b_s1 own-shop mean blinds 10.273 over 300 games (bar 8.0)
+2026-11-02T09:53:39Z start bc_s2
