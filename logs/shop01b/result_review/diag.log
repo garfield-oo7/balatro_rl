@@ -1,0 +1,204 @@
+
+################ seed 1
+--- shop01b_s1 own: n 300, blinds 10.27
+  deaths by ante       [19, 37, 30, 98, 86, 27, 3, 0, 0]
+  reach ante           [300, 281, 244, 214, 116, 30, 3, 0]
+  BuyCard by ante      [396, 548, 245, 57, 8, 1, 0, 0]
+  joker buys+picks     [618, 606, 241, 57, 8, 1, 0, 0]
+  SellJoker by ante    [0, 30, 71, 15, 0, 0, 0, 0]
+  Reroll by ante       [213, 475, 615, 592, 258, 71, 4, 0]
+  NextRound by ante    [587, 818, 716, 614, 270, 73, 4, 0]
+  UseConsumable by ante [12, 17, 16, 3, 1, 0, 0, 0]
+  mean $ at shop entry {1: 8.2, 2: 8.6, 3: 10.3, 4: 13.9, 5: 20.4, 6: 30.4, 7: 26.5}
+  jokers at Ante-4 death 4.82 (n 98); games ending with >=5 jokers 0.65
+  sells 116: followed by joker buy in same visit 115, not 1; games with >=1 sell 89, mean sells/game 0.39; sells/game among sellers 1.30
+  sell $ at sell time: median 8.0
+  top sold keys [('j_photograph', 8), ('j_wily', 7), ('j_zany', 7), ('j_joker', 7), ('j_devious', 6), ('j_greedy_joker', 6), ('j_crazy', 6), ('j_supernova', 6), ('j_juggler', 6), ('j_droll', 5), ('j_wrathful_joker', 5), ('j_crafty', 4)]
+--- shop01_s1 own: n 300, blinds 9.83
+  deaths by ante       [18, 35, 37, 124, 69, 16, 0, 1, 0]
+  reach ante           [300, 282, 247, 210, 86, 17, 1, 1]
+  BuyCard by ante      [403, 526, 160, 37, 3, 1, 0, 0]
+  joker buys+picks     [626, 594, 161, 34, 3, 1, 0, 0]
+  SellJoker by ante    [0, 0, 1, 0, 0, 0, 0, 0]
+  Reroll by ante       [204, 475, 633, 561, 191, 38, 3, 2]
+  NextRound by ante    [587, 823, 722, 578, 197, 38, 3, 2]
+  UseConsumable by ante [13, 14, 11, 3, 0, 0, 0, 0]
+  mean $ at shop entry {1: 8.2, 2: 8.6, 3: 10.7, 4: 14.9, 5: 21.5, 6: 29.6, 7: 39.3}
+  jokers at Ante-4 death 4.93 (n 124); games ending with >=5 jokers 0.75
+  sells 1: followed by joker buy in same visit 1, not 0; games with >=1 sell 1, mean sells/game 0.00; sells/game among sellers 1.00
+  sell $ at sell time: median 11
+  top sold keys [('j_credit_card', 1)]
+--- ft01_s1+C (arm C): n 300, blinds 11.06
+  deaths by ante       [18, 34, 44, 69, 73, 41, 13, 4, 4]
+  reach ante           [300, 282, 248, 204, 135, 62, 21, 8]
+  BuyCard by ante      [398, 578, 311, 95, 27, 9, 1, 1]
+  joker buys+picks     [611, 607, 292, 86, 26, 6, 0, 1]
+  SellJoker by ante    [0, 45, 124, 38, 12, 2, 0, 1]
+  Reroll by ante       [213, 479, 599, 563, 347, 153, 55, 21]
+  NextRound by ante    [587, 822, 724, 590, 355, 157, 57, 23]
+  UseConsumable by ante [13, 28, 29, 14, 1, 3, 1, 0]
+  mean $ at shop entry {1: 8.2, 2: 8.8, 3: 10.0, 4: 13.3, 5: 18.4, 6: 25.8, 7: 41.5}
+  jokers at Ante-4 death 4.74 (n 69); games ending with >=5 jokers 0.63
+  sells 222: followed by joker buy in same visit 221, not 1; games with >=1 sell 126, mean sells/game 0.74; sells/game among sellers 1.76
+  sell $ at sell time: median 8.0
+  top sold keys [('j_joker', 12), ('j_crazy', 10), ('j_photograph', 10), ('j_scholar', 9), ('j_odd_todd', 9), ('j_clever', 9), ('j_zany', 7), ('j_lusty_joker', 6), ('j_wrathful_joker', 6), ('j_ride_the_bus', 6), ('j_runner', 5), ('j_supernova', 5)]
+
+===== seed 100079
+  [shop01b_s1 own] blinds 16 ante 6 won 0 jokers_end j_banner j_delayed_grat j_even_steven j_blue_joker j_half $ 10 9 18 24 24 35 49 64 80 94 109 124 137 150 163 174
+      A1 BuyC j_banner(7$10) | A1 BuyC j_delayed_grat(6$9) | A2 Pick j_even_steven(4$14) | A2 RR | A2 BuyC j_devious(4$24) | A2 Pick j_ride_the_bus(6$16) | A2 RR | A2 Sell j_ride_the_bus(6$11) | A2 BuyC j_blue_joker(5$14) | A2 Sell j_devious(4$24) | A2 BuyC j_half(5$26) | A2 RR | A3 RR | A3 RR | A3 RR | A4 RR | A4 RR | A4 RR | A5 RR | A5 RR | A5 RR | A6 RR | A6 RR
+  [C s1] blinds 24 ante 9 won 1 jokers_end j_bootstraps j_banner j_blue_joker j_half j_stuntman $ 10 9 18 24 30 40 54 69 85 99 114 129 132 134 142 148 150 155 161 167 174 179 185
+      A1 BuyC j_banner(7$10) | A1 BuyC j_delayed_grat(6$9) | A2 Pick j_even_steven(4$14) | A2 RR | A2 RR | A2 BuyC j_blue_joker(5$19) | A2 BuyC j_half(5$30) | A2 RR | A3 RR | A3 RR | A3 RR | A4 RR | A4 RR | A4 RR | A5 RR | A5 Sell j_delayed_grat(6$124) | A5 BuyC j_ramen(6$127) | A5 Sell j_even_steven(4$132) | A5 BuyC j_bootstraps(7$134) | A5 RR | A5 RR | A6 RR | A6 Sell j_ramen(6$148) | A6 BuyC j_stuntman(7$151) | A6 RR | A6 RR | A7 RR | A7 RR | A7 RR | A8 RR | A8 RR | A8 RR
+
+===== seed 100230
+  [shop01b_s1 own] blinds 10 ante 4 won 0 jokers_end j_joker j_crazy j_mad j_supernova j_ramen $ 10 9 8 8 8 10 12 14 17 18
+      A1 Pick j_joker(2$6) | A1 Pick j_crazy(4$2) | A1 RR | A1 BuyC j_mad(4$4) | A2 Pick j_supernova(5$2) | A2 RR | A2 Pick j_ramen(6$2) | A3 RR | A3 RR | A3 RR | A4 RR | A4 RR
+  [C s1] blinds 24 ante 9 won 1 jokers_end j_supernova j_stuntman j_raised_fist j_ramen j_card_sharp $ 10 9 8 8 8 10 12 11 15 18 22 23 22 27 27 31 37 43 48 54 60 65 71
+      A1 Pick j_joker(2$6) | A1 Pick j_crazy(4$2) | A1 RR | A1 BuyC j_mad(4$4) | A2 Pick j_supernova(5$2) | A2 RR | A2 Pick j_stuntman(10$2) | A3 RR | A3 RR | A3 Sell j_crazy(4$7) | A3 BuyC j_raised_fist(5$9) | A3 RR | A4 RR | A4 RR | A4 RR | A4 BuyC c_mercury(3$17) | A4 UseC c_mercury(3$14) | A5 Sell j_mad(4$23) | A5 BuyC j_ramen(6$25) | A5 RR | A5 RR | A5 RR | A5 Sell j_joker(2$22) | A5 BuyC j_card_sharp(6$23) | A6 RR | A6 RR | A6 RR | A7 RR | A7 RR | A7 RR | A8 RR | A8 RR | A8 RR
+
+===== seed 100276
+  [shop01b_s1 own] blinds 18 ante 7 won 0 jokers_end j_banner j_jolly j_abstract j_stuntman j_scary_face $ 9 7 8 6 9 8 8 10 10 7 9 11 12 13 15 16 17 19
+      A1 Pick j_banner(5$5) | A1 RR | A1 RR | A1 BuyC j_joker(2$2) | A2 BuyC j_jolly(3$8) | A2 RR | A2 BuyC j_abstract(4$6) | A2 BuyC j_scholar(4$9) | A2 RR | A3 Sell j_joker(2$8) | A3 BuyC j_stuntman(7$9) | A3 RR | A3 Sell j_scholar(4$10) | A3 BuyC j_gros_michel(5$12) | A3 RR | A4 BuyC j_scary_face(4$10) | A4 RR | A4 RR | A4 RR | A5 RR | A5 RR | A5 RR | A6 RR | A6 RR | A6 RR | A7 RR
+  [C s1] blinds 24 ante 9 won 1 jokers_end j_banner j_jolly j_abstract j_cavendish j_stuntman $ 9 7 8 6 9 8 9 11 10 7 9 10 12 15 19 22 26 32 37 42 47 51 55
+      A1 Pick j_banner(5$5) | A1 RR | A1 RR | A1 BuyC j_joker(2$2) | A2 BuyC j_jolly(3$8) | A2 RR | A2 BuyC j_abstract(4$6) | A2 BuyC j_scholar(4$9) | A2 RR | A3 Sell j_scholar(4$8) | A3 BuyC j_stuntman(7$10) | A3 RR | A3 Sell j_joker(2$11) | A3 BuyC j_gros_michel(5$12) | A3 RR | A4 BuyC j_scary_face(4$10) | A4 RR | A4 RR | A4 RR | A4 Sell j_scary_face(4$4) | A4 BuyC j_cavendish(4$6) | A5 RR | A5 RR | A5 RR | A6 RR | A6 RR | A6 RR | A7 RR | A7 RR | A7 RR | A8 RR | A8 RR | A8 RR
+
+===== seed 100279
+  [shop01b_s1 own] blinds 17 ante 6 won 0 jokers_end j_scary_face j_stuntman j_hanging_chad j_abstract j_jolly $ 9 7 10 6 9 12 10 8 10 12 14 17 19 21 16 17 18
+      A1 BuyC j_scary_face(4$9) | A1 Pick j_stuntman(9$1) | A1 RR | A2 RR | A2 BuyC j_hanging_chad(4$5) | A2 Pick j_abstract(4$2) | A2 BuyC j_photograph(5$9) | A3 Sell j_photograph(5$12) | A3 BuyC j_gros_michel(5$14) | A3 RR | A3 BuyC j_droll(4$10) | A3 RR | A3 Sell j_droll(4$8) | A3 BuyC j_jolly(3$10) | A3 RR | A4 RR | A4 RR | A4 RR | A5 RR | A5 RR | A5 RR | A6 RR | A6 RR | A6 RR
+  [C s1] blinds 24 ante 9 won 1 jokers_end j_stuntman j_green_joker j_misprint j_abstract j_cavendish $ 9 7 10 11 8 12 8 11 9 6 7 10 12 14 8 8 8 9 9 8 8 7 6
+      A1 BuyC j_scary_face(4$9) | A1 Pick j_stuntman(9$1) | A1 RR | A2 RR | A2 RR | A2 BuyC j_green_joker(4$6) | A2 BuyC j_misprint(4$8) | A3 BuyC j_gros_michel(5$12) | A3 RR | A3 Skip | A3 BuyC j_wrathful_joker(5$11) | A3 RR | A4 Sell j_scary_face(4$9) | A4 BuyC j_card_sharp(6$11) | A4 RR | A4 Sell j_card_sharp(6$6) | A4 BuyC j_abstract(4$9) | A4 RR | A4 RR | A5 RR | A5 RR | A5 RR | A6 RR | A6 RR | A6 RR | A7 RR | A7 RR | A7 RR | A8 RR | A8 RR | A8 Sell j_wrathful_joker(5$6) | A8 BuyC j_cavendish(4$8)
+
+################ seed 2
+--- shop01b_s2 own: n 300, blinds 10.44
+  deaths by ante       [21, 33, 30, 97, 88, 25, 5, 0, 1]
+  reach ante           [300, 279, 246, 216, 119, 31, 6, 1]
+  BuyCard by ante      [404, 581, 278, 64, 15, 2, 0, 0]
+  joker buys+picks     [623, 641, 269, 60, 15, 2, 0, 0]
+  SellJoker by ante    [0, 54, 106, 20, 2, 0, 0, 0]
+  Reroll by ante       [217, 468, 610, 586, 284, 77, 16, 3]
+  NextRound by ante    [585, 817, 724, 613, 292, 79, 17, 3]
+  UseConsumable by ante [11, 16, 17, 6, 1, 0, 0, 0]
+  mean $ at shop entry {1: 8.2, 2: 8.7, 3: 10.2, 4: 13.8, 5: 19.8, 6: 27.9, 7: 29.1}
+  jokers at Ante-4 death 4.62 (n 97); games ending with >=5 jokers 0.62
+  sells 182: followed by joker buy in same visit 176, not 6; games with >=1 sell 118, mean sells/game 0.61; sells/game among sellers 1.54
+  sell $ at sell time: median 8.0
+  top sold keys [('j_droll', 10), ('j_wrathful_joker', 9), ('j_joker', 8), ('j_photograph', 8), ('j_zany', 7), ('j_wily', 7), ('j_juggler', 7), ('j_scholar', 7), ('j_greedy_joker', 6), ('j_delayed_grat', 4), ('j_scary_face', 4), ('j_devious', 4)]
+--- shop01_s2 own: n 300, blinds 9.83
+  deaths by ante       [18, 34, 44, 113, 79, 10, 1, 0, 1]
+  reach ante           [300, 282, 248, 204, 91, 12, 2, 1]
+  BuyCard by ante      [405, 534, 142, 29, 3, 0, 0, 0]
+  joker buys+picks     [626, 610, 153, 29, 3, 0, 0, 0]
+  SellJoker by ante    [0, 1, 0, 0, 0, 0, 0, 0]
+  Reroll by ante       [210, 471, 647, 551, 198, 31, 6, 3]
+  NextRound by ante    [586, 826, 723, 569, 204, 31, 6, 3]
+  UseConsumable by ante [4, 5, 0, 1, 0, 0, 0, 0]
+  mean $ at shop entry {1: 8.2, 2: 8.7, 3: 10.9, 4: 15.6, 5: 22.2, 6: 34.8, 7: 52.3}
+  jokers at Ante-4 death 4.80 (n 113); games ending with >=5 jokers 0.69
+  sells 1: followed by joker buy in same visit 0, not 1; games with >=1 sell 1, mean sells/game 0.00; sells/game among sellers 1.00
+  sell $ at sell time: median 4
+  top sold keys [('j_throwback', 1)]
+--- ft01_s2+C (arm C): n 300, blinds 11.24
+  deaths by ante       [19, 30, 33, 74, 86, 42, 12, 2, 2]
+  reach ante           [300, 281, 251, 218, 144, 58, 16, 4]
+  BuyCard by ante      [409, 569, 317, 105, 29, 4, 2, 1]
+  joker buys+picks     [613, 604, 314, 99, 26, 3, 1, 1]
+  SellJoker by ante    [0, 47, 129, 52, 10, 1, 0, 1]
+  Reroll by ante       [217, 496, 599, 596, 375, 150, 41, 11]
+  NextRound by ante    [587, 824, 742, 627, 385, 151, 41, 12]
+  UseConsumable by ante [19, 28, 23, 10, 4, 1, 1, 0]
+  mean $ at shop entry {1: 8.2, 2: 8.7, 3: 10.0, 4: 13.5, 5: 18.8, 6: 27.7, 7: 47.7}
+  jokers at Ante-4 death 4.51 (n 74); games ending with >=5 jokers 0.59
+  sells 240: followed by joker buy in same visit 239, not 1; games with >=1 sell 139, mean sells/game 0.80; sells/game among sellers 1.73
+  sell $ at sell time: median 8.0
+  top sold keys [('j_joker', 12), ('j_crazy', 11), ('j_zany', 10), ('j_lusty_joker', 10), ('j_walkie_talkie', 9), ('j_clever', 9), ('j_wrathful_joker', 9), ('j_supernova', 8), ('j_scholar', 7), ('j_juggler', 7), ('j_ride_the_bus', 7), ('j_odd_todd', 6)]
+
+===== seed 100079
+  [shop01b_s2 own] blinds 17 ante 6 won 0 jokers_end j_banner j_delayed_grat j_blue_joker j_half j_ramen $ 10 9 18 24 24 35 49 64 80 94 109 124 134 148 163 176 189
+      A1 BuyC j_banner(7$10) | A1 BuyC j_delayed_grat(6$9) | A2 Pick j_even_steven(4$14) | A2 RR | A2 BuyC j_devious(4$24) | A2 Pick j_ride_the_bus(6$16) | A2 RR | A2 Sell j_ride_the_bus(6$11) | A2 BuyC j_blue_joker(5$14) | A2 Sell j_devious(4$24) | A2 BuyC j_half(5$26) | A2 RR | A3 RR | A3 RR | A3 RR | A4 RR | A4 RR | A4 RR | A5 RR | A5 Sell j_even_steven(4$119) | A5 BuyC j_ramen(6$121) | A5 RR | A5 RR | A6 RR | A6 RR | A6 RR
+  [C s2] blinds 24 ante 9 won 1 jokers_end j_bootstraps j_banner j_blue_joker j_half j_stuntman $ 10 9 18 24 30 40 54 69 85 99 114 129 132 134 141 147 150 155 161 167 174 179 185
+      A1 BuyC j_banner(7$10) | A1 BuyC j_delayed_grat(6$9) | A2 Pick j_even_steven(4$14) | A2 RR | A2 RR | A2 BuyC j_blue_joker(5$19) | A2 BuyC j_half(5$30) | A2 RR | A3 RR | A3 RR | A3 RR | A4 RR | A4 RR | A4 RR | A5 RR | A5 Sell j_delayed_grat(6$124) | A5 BuyC j_ramen(6$127) | A5 Sell j_even_steven(4$132) | A5 BuyC j_bootstraps(7$134) | A5 RR | A5 RR | A6 RR | A6 Sell j_ramen(6$147) | A6 BuyC j_stuntman(7$150) | A6 RR | A6 RR | A7 RR | A7 RR | A7 RR | A8 RR | A8 RR | A8 RR
+
+===== seed 100230
+  [shop01b_s2 own] blinds 8 ante 3 won 0 jokers_end j_joker j_crazy j_mad j_supernova j_droll $ 10 9 8 8 11 15 16 19
+      A1 Pick j_joker(2$6) | A1 Pick j_crazy(4$2) | A1 RR | A1 BuyC j_mad(4$4) | A2 Pick j_supernova(5$2) | A2 BuyC j_droll(4$8) | A2 RR | A3 RR | A3 RR | A3 RR
+  [C s2] blinds 23 ante 8 won 0 jokers_end j_supernova j_stuntman j_raised_fist j_ramen j_card_sharp $ 10 9 8 8 10 12 14 14 18 21 26 32 33 40 42 47 53 60 65 71 77 82 88
+      A1 Pick j_joker(2$6) | A1 Pick j_crazy(4$2) | A1 RR | A1 BuyC j_mad(4$4) | A2 Pick j_supernova(5$2) | A2 RR | A2 Pick j_stuntman(10$4) | A3 RR | A3 RR | A3 Sell j_crazy(4$9) | A3 BuyC j_raised_fist(5$11) | A3 RR | A4 RR | A4 RR | A4 RR | A5 Sell j_mad(4$32) | A5 BuyC j_ramen(6$34) | A5 RR | A5 RR | A5 RR | A5 Sell j_joker(2$35) | A5 BuyC j_card_sharp(6$36) | A6 RR | A6 RR | A6 RR | A7 RR | A7 RR | A7 RR | A8 RR | A8 RR | A8 RR
+
+===== seed 100276
+  [shop01b_s2 own] blinds 13 ante 5 won 0 jokers_end j_banner j_jolly j_troubadour j_stuntman j_scary_face $ 10 8 9 5 6 9 9 10 8 8 8 8 6
+      A1 Pick j_banner(5$6) | A1 RR | A1 RR | A1 BuyC j_joker(2$3) | A2 BuyC j_jolly(3$9) | A2 BuyC j_troubadour(6$6) | A2 RR | A2 BuyC j_scholar(4$6) | A3 Sell j_scholar(4$9) | A3 BuyC j_stuntman(7$11) | A3 RR | A3 Sell j_joker(2$10) | A3 BuyC j_gros_michel(5$11) | A3 RR | A4 BuyC j_scary_face(4$8) | A4 RR | A4 RR | A5 RR | A5 RR
+  [C s2] blinds 20 ante 7 won 0 jokers_end j_banner j_joker j_jolly j_stuntman j_cavendish $ 10 8 9 5 6 9 9 10 11 6 7 8 9 11 14 15 17 20 21 23
+      A1 Pick j_banner(5$6) | A1 RR | A1 RR | A1 BuyC j_joker(2$3) | A2 BuyC j_jolly(3$9) | A2 BuyC j_troubadour(6$6) | A2 RR | A2 BuyC j_scholar(4$6) | A3 Sell j_scholar(4$9) | A3 BuyC j_stuntman(7$11) | A3 RR | A3 Sell j_troubadour(6$10) | A3 BuyC j_gros_michel(5$13) | A3 RR | A4 RR | A4 BuyC j_lusty_joker(5$6) | A4 RR | A4 RR | A4 Sell j_lusty_joker(5$2) | A4 BuyC j_cavendish(4$4) | A5 RR | A5 RR | A5 RR | A6 RR | A6 RR | A6 RR | A7 RR | A7 RR | A7 RR
+
+===== seed 100279
+  [shop01b_s2 own] blinds 20 ante 7 won 0 jokers_end j_stuntman j_hanging_chad j_abstract j_jolly j_card_sharp $ 9 7 10 6 9 12 10 8 10 7 9 11 12 14 6 5 5 5 5 4
+      A1 BuyC j_scary_face(4$9) | A1 Pick j_stuntman(9$1) | A1 RR | A2 RR | A2 BuyC j_hanging_chad(4$5) | A2 Pick j_abstract(4$2) | A2 BuyC j_photograph(5$9) | A3 Sell j_photograph(5$12) | A3 BuyC j_gros_michel(5$14) | A3 RR | A3 BuyC j_droll(4$10) | A3 RR | A3 Sell j_droll(4$8) | A3 BuyC j_jolly(3$10) | A3 RR | A4 Sell j_scary_face(4$10) | A4 BuyC j_card_sharp(6$12) | A4 RR | A4 RR | A4 RR | A5 RR | A5 RR | A5 RR | A6 RR | A6 RR | A6 RR | A7 RR | A7 RR
+  [C s2] blinds 24 ante 9 won 1 jokers_end j_stuntman j_green_joker j_misprint j_abstract j_cavendish $ 9 7 10 11 8 12 8 11 9 6 7 10 12 14 6 6 7 8 8 7 7 6 5
+      A1 BuyC j_scary_face(4$9) | A1 Pick j_stuntman(9$1) | A1 RR | A2 RR | A2 RR | A2 BuyC j_green_joker(4$6) | A2 BuyC j_misprint(4$8) | A3 BuyC j_gros_michel(5$12) | A3 RR | A3 Skip | A3 BuyC j_wrathful_joker(5$11) | A3 RR | A4 Sell j_scary_face(4$9) | A4 BuyC j_card_sharp(6$11) | A4 RR | A4 Sell j_card_sharp(6$6) | A4 BuyC j_abstract(4$9) | A4 RR | A4 RR | A5 RR | A5 RR | A5 RR | A6 RR | A6 RR | A6 RR | A7 RR | A7 RR | A7 RR | A8 RR | A8 RR | A8 Sell j_wrathful_joker(5$5) | A8 BuyC j_cavendish(4$7)
+
+################ seed 3
+--- shop01b_s3 own: n 300, blinds 10.61
+  deaths by ante       [13, 35, 28, 108, 80, 28, 8, 0, 0]
+  reach ante           [300, 287, 252, 224, 116, 36, 8, 0]
+  BuyCard by ante      [402, 583, 219, 53, 5, 1, 0, 0]
+  joker buys+picks     [629, 651, 230, 54, 6, 1, 0, 0]
+  SellJoker by ante    [0, 42, 65, 15, 0, 0, 0, 0]
+  Reroll by ante       [214, 485, 652, 598, 282, 81, 16, 0]
+  NextRound by ante    [590, 841, 745, 620, 289, 82, 16, 0]
+  UseConsumable by ante [5, 9, 3, 1, 0, 0, 0, 0]
+  mean $ at shop entry {1: 8.3, 2: 8.9, 3: 10.6, 4: 15.3, 5: 23.5, 6: 33.3, 7: 45.4}
+  jokers at Ante-4 death 4.78 (n 108); games ending with >=5 jokers 0.69
+  sells 122: followed by joker buy in same visit 116, not 6; games with >=1 sell 91, mean sells/game 0.41; sells/game among sellers 1.34
+  sell $ at sell time: median 8.5
+  top sold keys [('j_zany', 9), ('j_droll', 7), ('j_crazy', 6), ('j_devious', 5), ('j_wily', 5), ('j_wrathful_joker', 5), ('j_juggler', 4), ('j_gluttenous_joker', 4), ('j_walkie_talkie', 4), ('j_photograph', 4), ('j_business', 3), ('j_splash', 3)]
+--- shop01_s3 own: n 300, blinds 10.31
+  deaths by ante       [12, 34, 31, 124, 83, 14, 1, 1, 0]
+  reach ante           [300, 288, 254, 223, 99, 16, 2, 1]
+  BuyCard by ante      [405, 558, 151, 22, 2, 0, 1, 0]
+  joker buys+picks     [636, 637, 157, 23, 2, 0, 1, 0]
+  SellJoker by ante    [0, 11, 1, 0, 0, 1, 0, 0]
+  Reroll by ante       [210, 479, 664, 610, 235, 41, 7, 3]
+  NextRound by ante    [590, 842, 749, 622, 242, 38, 6, 3]
+  UseConsumable by ante [1, 5, 8, 0, 0, 0, 0, 0]
+  mean $ at shop entry {1: 8.3, 2: 8.8, 3: 11.0, 4: 16.4, 5: 24.7, 6: 38.6, 7: 33.3}
+  jokers at Ante-4 death 4.85 (n 124); games ending with >=5 jokers 0.73
+  sells 13: followed by joker buy in same visit 9, not 4; games with >=1 sell 10, mean sells/game 0.04; sells/game among sellers 1.30
+  sell $ at sell time: median 8
+  top sold keys [('j_credit_card', 3), ('j_delayed_grat', 3), ('j_hallucination', 2), ('j_gift', 1), ('j_crazy', 1), ('j_oops', 1), ('j_luchador', 1), ('j_ceremonial', 1)]
+--- ft01_s3+C (arm C): n 300, blinds 11.29
+  deaths by ante       [13, 36, 36, 72, 74, 53, 11, 1, 4]
+  reach ante           [300, 287, 251, 215, 143, 69, 16, 5]
+  BuyCard by ante      [411, 599, 315, 105, 26, 3, 0, 2]
+  joker buys+picks     [618, 630, 302, 103, 22, 3, 0, 1]
+  SellJoker by ante    [0, 51, 131, 54, 10, 1, 0, 1]
+  Reroll by ante       [210, 507, 609, 593, 366, 172, 34, 14]
+  NextRound by ante    [591, 839, 731, 625, 374, 174, 35, 15]
+  UseConsumable by ante [18, 33, 28, 8, 4, 0, 0, 1]
+  mean $ at shop entry {1: 8.3, 2: 8.9, 3: 10.0, 4: 13.5, 5: 19.3, 6: 26.7, 7: 46.3}
+  jokers at Ante-4 death 4.62 (n 72); games ending with >=5 jokers 0.63
+  sells 248: followed by joker buy in same visit 247, not 1; games with >=1 sell 144, mean sells/game 0.83; sells/game among sellers 1.72
+  sell $ at sell time: median 8.0
+  top sold keys [('j_joker', 12), ('j_clever', 12), ('j_crazy', 11), ('j_walkie_talkie', 8), ('j_lusty_joker', 8), ('j_wrathful_joker', 8), ('j_scholar', 8), ('j_zany', 7), ('j_wily', 7), ('j_mad', 6), ('j_sly', 6), ('j_photograph', 6)]
+
+===== seed 100079
+  [shop01b_s3 own] blinds 16 ante 6 won 0 jokers_end j_banner j_delayed_grat j_even_steven j_blue_joker j_half $ 10 10 19 26 27 38 52 67 83 97 112 127 140 154 168 180
+      A1 BuyC j_banner(7$10) | A1 BuyC j_delayed_grat(6$10) | A2 Pick j_even_steven(4$15) | A2 RR | A2 BuyC j_devious(4$26) | A2 Pick j_ride_the_bus(6$18) | A2 RR | A2 Sell j_ride_the_bus(6$13) | A2 BuyC j_blue_joker(5$16) | A2 Sell j_devious(4$27) | A2 BuyC j_half(5$29) | A2 RR | A3 RR | A3 RR | A3 RR | A4 RR | A4 RR | A4 RR | A5 RR | A5 RR | A5 RR | A6 RR | A6 RR
+  [C s3] blinds 24 ante 9 won 1 jokers_end j_bootstraps j_banner j_blue_joker j_half j_stuntman $ 10 10 19 26 33 43 57 72 88 102 117 132 135 137 144 150 153 158 164 170 177 182 188
+      A1 BuyC j_banner(7$10) | A1 BuyC j_delayed_grat(6$10) | A2 Pick j_even_steven(4$15) | A2 RR | A2 RR | A2 BuyC j_blue_joker(5$21) | A2 BuyC j_half(5$33) | A2 RR | A3 RR | A3 RR | A3 RR | A4 RR | A4 RR | A4 RR | A5 RR | A5 Sell j_delayed_grat(6$127) | A5 BuyC j_ramen(6$130) | A5 Sell j_even_steven(4$135) | A5 BuyC j_bootstraps(7$137) | A5 RR | A5 RR | A6 RR | A6 Sell j_ramen(6$150) | A6 BuyC j_stuntman(7$153) | A6 RR | A6 RR | A7 RR | A7 RR | A7 RR | A8 RR | A8 RR | A8 RR
+
+===== seed 100230
+  [shop01b_s3 own] blinds 11 ante 4 won 0 jokers_end j_joker j_crazy j_mad j_supernova j_ramen j_flash $ 10 9 8 8 10 12 7 8 10 9 8
+      A1 Pick j_joker(2$6) | A1 Pick j_crazy(4$2) | A1 RR | A1 BuyC j_mad(4$4) | A2 Pick j_supernova(5$2) | A2 RR | A2 Pick j_ramen(6$4) | A3 BuyC j_flash(10$12) | A3 RR | A3 RR | A4 RR | A4 RR | A4 RR
+  [C s3] blinds 24 ante 9 won 1 jokers_end j_supernova j_stuntman j_raised_fist j_ramen j_card_sharp $ 10 9 8 8 10 12 14 14 18 21 26 32 33 40 42 47 53 59 63 69 75 80 85
+      A1 Pick j_joker(2$6) | A1 Pick j_crazy(4$2) | A1 RR | A1 BuyC j_mad(4$4) | A2 Pick j_supernova(5$2) | A2 RR | A2 Pick j_stuntman(10$4) | A3 RR | A3 RR | A3 Sell j_crazy(4$9) | A3 BuyC j_raised_fist(5$11) | A3 RR | A4 RR | A4 RR | A4 RR | A5 Sell j_mad(4$32) | A5 BuyC j_ramen(6$34) | A5 RR | A5 RR | A5 RR | A5 Sell j_joker(2$35) | A5 BuyC j_card_sharp(6$36) | A6 RR | A6 RR | A6 RR | A7 RR | A7 RR | A7 RR | A8 RR | A8 RR | A8 RR | A8 BuyC c_pluto(3$80) | A8 UseC c_pluto(3$77)
+
+===== seed 100276
+  [shop01b_s3 own] blinds 17 ante 6 won 0 jokers_end j_banner j_jolly j_abstract j_stuntman j_scary_face $ 9 7 8 6 9 8 9 11 10 7 9 11 12 14 16 17 18
+      A1 Pick j_banner(5$5) | A1 RR | A1 RR | A1 BuyC j_joker(2$2) | A2 BuyC j_jolly(3$8) | A2 RR | A2 BuyC j_abstract(4$6) | A2 BuyC j_scholar(4$9) | A2 RR | A3 Sell j_scholar(4$8) | A3 BuyC j_stuntman(7$10) | A3 RR | A3 Sell j_joker(2$11) | A3 BuyC j_gros_michel(5$12) | A3 RR | A4 BuyC j_scary_face(4$10) | A4 RR | A4 RR | A4 RR | A5 RR | A5 RR | A5 RR | A6 RR | A6 RR | A6 RR
+  [C s3] blinds 24 ante 9 won 1 jokers_end j_banner j_jolly j_abstract j_cavendish j_stuntman $ 9 7 8 6 9 8 9 11 10 7 9 10 12 15 19 22 26 32 37 42 47 51 55
+      A1 Pick j_banner(5$5) | A1 RR | A1 RR | A1 BuyC j_joker(2$2) | A2 BuyC j_jolly(3$8) | A2 RR | A2 BuyC j_abstract(4$6) | A2 BuyC j_scholar(4$9) | A2 RR | A3 Sell j_scholar(4$8) | A3 BuyC j_stuntman(7$10) | A3 RR | A3 Sell j_joker(2$11) | A3 BuyC j_gros_michel(5$12) | A3 RR | A4 BuyC j_scary_face(4$10) | A4 RR | A4 RR | A4 RR | A4 Sell j_scary_face(4$4) | A4 BuyC j_cavendish(4$6) | A5 RR | A5 RR | A5 RR | A6 RR | A6 RR | A6 RR | A7 RR | A7 RR | A7 RR | A8 RR | A8 RR | A8 RR
+
+===== seed 100279
+  [shop01b_s3 own] blinds 19 ante 7 won 0 jokers_end j_stuntman j_hanging_chad j_abstract j_jolly j_card_sharp $ 9 7 10 6 9 12 10 8 10 7 9 11 12 14 13 13 14 15 16
+      A1 BuyC j_scary_face(4$9) | A1 Pick j_stuntman(9$1) | A1 RR | A2 RR | A2 BuyC j_hanging_chad(4$5) | A2 Pick j_abstract(4$2) | A2 BuyC j_photograph(5$9) | A3 Sell j_photograph(5$12) | A3 BuyC j_gros_michel(5$14) | A3 RR | A3 BuyC j_droll(4$10) | A3 RR | A3 Sell j_droll(4$8) | A3 BuyC j_jolly(3$10) | A3 RR | A4 Sell j_scary_face(4$10) | A4 BuyC j_card_sharp(6$12) | A4 RR | A4 RR | A4 RR | A5 RR | A5 RR | A5 RR | A6 RR | A6 RR | A6 RR | A7 RR | A7 RR
+  [C s3] blinds 24 ante 9 won 1 jokers_end j_stuntman j_green_joker j_misprint j_abstract j_cavendish $ 9 7 10 11 8 12 8 11 9 6 7 10 12 14 15 17 20 24 26 29 33 37 41
+      A1 BuyC j_scary_face(4$9) | A1 Pick j_stuntman(9$1) | A1 RR | A2 RR | A2 RR | A2 BuyC j_green_joker(4$6) | A2 BuyC j_misprint(4$8) | A3 BuyC j_gros_michel(5$12) | A3 RR | A3 Skip | A3 BuyC j_wrathful_joker(5$11) | A3 RR | A4 Sell j_scary_face(4$9) | A4 BuyC j_card_sharp(6$11) | A4 RR | A4 Sell j_card_sharp(6$6) | A4 BuyC j_abstract(4$9) | A4 RR | A4 RR | A5 RR | A5 RR | A5 RR | A6 RR | A6 RR | A6 RR | A7 RR | A7 RR | A7 RR | A8 RR | A8 RR | A8 Sell j_wrathful_joker(5$41) | A8 BuyC j_cavendish(4$43) | A8 RR

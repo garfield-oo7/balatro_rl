@@ -1,0 +1,15 @@
+r0 held-out games 299; C sells per r0 game 0.82
+                        rule  recall  false%  rightJ | by ante recall A2 A3 A4 A5 | false% A2 A3 A4 A5 | sells/r0 game (true,false)
+            argmax (current)   0.385    1.04   0.684 | 0.50 0.42 0.20 0.00 | 3.1 1.3 0.9 0.1 | 0.29 0.11
+   sum-sell vs best non-sell   0.517    1.83   0.690 | 0.61 0.57 0.34 0.00 | 4.3 2.3 1.9 0.2 | 0.40 0.22
+             sum-sell >= 0.2   0.769    5.40   0.707 | 0.81 0.82 0.61 0.50 | 10.2 7.6 5.1 1.4 | 0.63 0.67
+             sum-sell >= 0.3   0.680    3.61   0.696 | 0.73 0.72 0.56 0.21 | 7.1 5.0 3.5 0.7 | 0.55 0.44
+             sum-sell >= 0.4   0.604    2.66   0.685 | 0.67 0.66 0.43 0.21 | 5.6 3.4 2.8 0.4 | 0.48 0.31
+             sum-sell >= 0.5   0.497    1.71   0.686 | 0.59 0.54 0.33 0.00 | 4.3 2.2 1.6 0.2 | 0.38 0.20
+           sell logit + log2   0.584    2.35   0.715 | 0.66 0.63 0.43 0.14 | 5.1 3.0 2.2 0.6 | 0.45 0.28
+           sell logit + log3   0.651    3.44   0.707 | 0.71 0.71 0.51 0.14 | 6.6 4.7 3.4 1.0 | 0.52 0.43
+           sell logit + log5   0.742    4.79   0.716 | 0.81 0.79 0.59 0.36 | 8.3 6.5 4.9 1.4 | 0.60 0.60
+          sell logit + log10   0.822    7.75   0.714 | 0.85 0.87 0.70 0.43 | 12.6 10.8 7.5 2.9 | 0.67 0.93
+argmax (current) false-sell states, C's rule: {'reroll': 45, 'leave': 25, 'planet': 3} ante: {2: 23, 3: 29, 4: 20, 5: 1}
+sell logit + log3 false-sell states, C's rule: {'reroll': 129, 'leave': 107, 'buy': 2, 'planet': 4} ante: {2: 49, 3: 103, 4: 78, 5: 12}
+sum-sell >= 0.3 false-sell states, C's rule: {'reroll': 142, 'leave': 106, 'planet': 4, 'buy': 2} ante: {2: 53, 3: 111, 4: 81, 5: 9}

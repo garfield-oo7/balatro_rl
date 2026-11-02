@@ -1303,5 +1303,43 @@ scripts/sync_machines.sh pull user@mac --go                              # bring
   <li>A gate that is computed by the pipeline itself (G0, G1, G2) cannot be skipped by a busy agent; all three passed here.</li></ul>
 </div>
 
+<div class="entry" id="shop01b-offers">
+  <div class="head"><span class="num">40</span><h2>Letting the shop head see what is for sale teaches it to sell jokers and closes about 40% of the gap to shop C: 10.3 to 10.6 blinds against 11.1 to 11.3, a gap of 0.76 &plusmn; 0.29 that misses "reaches C" by 0.05.</h2><span class="date">2 Nov 2026</span></div>
+  <p class="note">shop01b, one change from shop01 (entry 39). Decision log: notes/decisions/shop01_campaign.tsv; pre-registration: notes/decisions/shop01b_preregistration.md (frozen, sha256 dc23bfec&hellip;, commit 67e19b1); advisor notes: notes/decisions/advisor/shop01b_preregistration_review.md, shop01b_g0b_review.md, shop01b_result.md.</p>
+  <div class="files">scripts/shop_head.py (offers=True) · scripts/train_bc.py (--offers, full-slot sell AUC) · scripts/shop01b_lanes.sh · scripts/shop01_gates.py (g0b) · logs/shop01_primary.py, shop01_readouts.py (--run) · logs/shop01b/ · tests/test_shop01b.py, test_shop01b_lanes.py · data/shop01b/ · rows shop01b_sK and shop01b_sK+shopC in data/jackdaw_42404f6/</div>
+  <h3>Why</h3>
+  <p>shop01's clone never sold a joker. Shop C sells its weakest joker when the shop offers a better one and all five slots are full. In that state the simulator shows no "buy" action for the offered joker (there is no room), so nothing the head scored mentioned the offer. The head could not know a sale was worth it. The offers were in the observation all along (<code>obs["shop_item"]</code>); the head just did not read them.</p>
+  <h3>What changed</h3>
+  <ul><li><b>The head reads the offers.</b> Each item for sale (jokers, planets, tarots, vouchers, packs) is encoded from its identity, price, affordability and whether it has a slot. The head adds the sum and the strongest of these encodings to the information it uses to score every action. 2,320 extra numbers in the head; nothing else changes.</li>
+  <li><b>Same labels, same training settings, same panel</b> as shop01: shop C's 155,698 labels from entry 39, no new games. With the new input switched off, shop01's models score exactly as before (a test checks this against a snapshot taken before the change).</li>
+  <li><b>An offline gate before any panel.</b> On games held out from training, at full slots, the head must rank C's sell moments well (AUC at least 0.85, where 0.5 is guessing and 1.0 is perfect) and pick the sell at least 15% of the time C does.</li></ul>
+  <h3>Command</h3>
+  <pre>systemd-run --user --unit=shop01b-lanes --same-dir scripts/shop01b_lanes.sh     # BC, gates, panels, verdict: 1 h 32 min
+.balatro/bin/python logs/shop01_primary.py --run shop01b
+.balatro/bin/python logs/shop01_readouts.py --run shop01b</pre>
+  <h3>What was observed</h3>
+  <table><tr><th>300 panel seeds</th><th>Own shop, shop01b</th><th>Own shop, shop01</th><th>Shop C, same hand play</th><th>shop01b minus C, same seed</th><th>shop01b minus shop01</th></tr>
+  <tr><td>Seed 1</td><td>10.27</td><td>9.83</td><td>11.06</td><td>&minus;0.79 &plusmn; 0.40</td><td>+0.44 &plusmn; 0.30</td></tr>
+  <tr><td>Seed 2</td><td>10.44</td><td>9.83</td><td>11.24</td><td>&minus;0.80 &plusmn; 0.40</td><td>+0.61 &plusmn; 0.31</td></tr>
+  <tr><td>Seed 3</td><td>10.61</td><td>10.31</td><td>11.29</td><td>&minus;0.68 &plusmn; 0.41</td><td>+0.30 &plusmn; 0.32</td></tr>
+  <tr><td>Mean of the three copies</td><td colspan="3"></td><td>&minus;0.76 &plusmn; 0.29</td><td></td></tr>
+  <tr><td>Seeds won</td><td>s2: 100281</td><td>s2: 100281</td><td>s1, s3: 100079, 100230, 100276, 100279; s2: 100079, 100279</td><td colspan="2"></td></tr></table>
+  <ul><li><b>Verdict: no measured reading, again, but close.</b> Every copy is within 1.0 blind of C; the interval for the mean of the copies, &minus;1.05 to &minus;0.47, dips 0.05 below the bar, so the rule does not say "reaches C".</li>
+  <li><b>Seeing the offers helps, measurably.</b> Each copy beats its shop01 twin, same seed, same data, by +0.30 to +0.61 blinds; every interval is above zero.</li>
+  <li><b>It learned to sell.</b> At full slots on held-out games, the head ranks C's sell moments at AUC 0.955&ndash;0.960 (shop01: 0.74&ndash;0.76) and picks C's sale 26&ndash;32% of the time (shop01: 0&ndash;0.6%). In its own games it sells 0.39&ndash;0.61 jokers per game, C 0.74&ndash;0.83. A fresh advisor checked the AUC for leaks and found none; most of the gain over the earlier probes comes from the player's money and the reroll price.</li>
+  <li><b>Where it still loses.</b> Ante-4 deaths 98 / 97 / 108 against C's 69 / 74 / 72 (shop01: 124 / 113 / 124). It still lost every seed C wins, including 100079 and 100279, which every C arm has won; its one win is the same seed shop01_s2 won.</li>
+  <li><b>Predictions.</b> Met: each seed between &minus;1.0 and 0.0; mean of copies &minus;0.8 to &minus;0.2; own-shop rows 10.0&ndash;11.2; gain over shop01 +0.3 to +1.2; sells 0.3&ndash;0.9 and buys 4.0&ndash;5.5 per game; rerolls; fading jokers; no dead ends; hand play identical to ft01 + C (900 of 900). Exceeded: AUC (predicted 0.87&ndash;0.93). Missed: sell agreement 0.3&ndash;0.6 (two seeds below); Ante-4 deaths within 25 of C's (one seed of three); re-winning C's seeds; seconds per game (the readout counts something other than the prediction assumed, as in entry 39).</li></ul>
+  <h3>What this does and does not mean</h3>
+  <ul><li>The missing view of the offers was a real cause of shop01's gap: adding it, and nothing else, recovered about 0.45 of the 1.21 blinds.</li>
+  <li>The clone is not yet shown to be as good as C. It sells about half as often as C, and dies in Ante 4 about 30 more times in 300 games.</li>
+  <li>The win count did not change; wins are still too rare to read.</li></ul>
+  <h3>What this suggests next</h3>
+  <p>The fresh advisor's failure analysis (notes/decisions/advisor/shop01b_result.md) splits the remaining gap in two. <b>Sells fade with the ante:</b> in Ante 4 the clone sells 15&ndash;20 times in 300 games where C sells 38&ndash;54, and in Ante 5 almost never. The head still ranks those moments well (AUC 0.93&ndash;0.97 per ante); it just rarely makes the sale its single top choice, because sales get rarer as the game goes on. <b>Buys:</b> it also buys where C would reroll or leave, about one such error per game, unchanged since shop01. Of the four seeds C wins, only 100276 is lost to a missed sale; the other three part ways earlier, on an Ante-2 buy or pack pick. Ranked next steps: (1) shop01c, a pre-registered change to how the existing heads choose (add up the probability of all "sell" actions before comparing), panels only, about an hour, which also measures what a wrong sale costs; (2) shop02, reinforcement learning on the shop starting from shop01b, the only route past C; (3) a check whether more of C's games would help the buy decisions. The choice goes to the owner.</p>
+  <h3>Learn</h3>
+  <ul class="learn"><li>Primer, the observation: a policy can only use what reaches its decision. Here the information was in the observation, but not in the part the shop head read.</li>
+  <li>Ranking and choosing are different: the head ranks sell moments almost perfectly (AUC 0.96) but picks the sale only about 30% of the time, because its probability is split over up to five "sell joker X" actions and a greedy player takes the single most probable action.</li>
+  <li>A paired comparison against the previous recipe (same seeds, same data) can show a clear gain even when the headline verdict is unchanged.</li></ul>
+</div>
+
 <p class="foot">Lab notebook · appended as the project moves · the repo is the source of truth when they disagree.</p>
 </div>

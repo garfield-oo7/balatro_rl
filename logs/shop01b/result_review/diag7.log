@@ -1,0 +1,25 @@
+held-out decisions 15804; disagreements 1164 (0.074); per r0 game: 2.01
+r0 games, label -> pred, count, per game:
+         BuyCard -> Reroll            85  0.28
+       SellJoker -> Reroll            79  0.26
+       SellJoker -> NextRound         76  0.25
+         BuyCard -> BuyCard           59  0.20
+          Reroll -> BuyCard           59  0.20
+       NextRound -> BuyCard           37  0.12
+       SellJoker -> SellJoker         33  0.11
+         BuyCard -> NextRound         29  0.10
+         BuyCard -> OpenBooster       27  0.09
+    PickPackCard -> PickPackCard      23  0.08
+          Reroll -> OpenBooster       22  0.07
+          Reroll -> SellJoker         19  0.06
+     OpenBooster -> BuyCard           16  0.05
+       NextRound -> SellJoker         12  0.04
+       NextRound -> OpenBooster        5  0.02
+     OpenBooster -> Reroll             3  0.01
+
+by ante, per r0 game: missed buys (label BuyCard/PickPackCard -> other type), false buys (other -> BuyCard), missed sells, false sells, reroll/leave swaps
+  A1: missed buy 0.06 wrong item 0.05 false buy 0.07 | missed sell 0.00 wrong joker 0.00 false sell 0.00 | reroll<->leave 0.00 | total 0.26
+  A2: missed buy 0.16 wrong item 0.10 false buy 0.13 | missed sell 0.11 wrong joker 0.04 false sell 0.04 | reroll<->leave 0.00 | total 0.66
+  A3: missed buy 0.13 wrong item 0.04 false buy 0.08 | missed sell 0.26 wrong joker 0.06 false sell 0.05 | reroll<->leave 0.01 | total 0.66
+  A4: missed buy 0.10 wrong item 0.01 false buy 0.06 | missed sell 0.13 wrong joker 0.01 false sell 0.02 | reroll<->leave 0.00 | total 0.33
+  A5: missed buy 0.02 wrong item 0.00 false buy 0.02 | missed sell 0.02 wrong joker 0.00 false sell 0.00 | reroll<->leave 0.00 | total 0.07
