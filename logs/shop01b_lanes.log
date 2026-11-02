@@ -1,0 +1,4 @@
+2026-11-02T09:23:32Z start bc_s1
+2026-11-02T09:34:56Z done bc_s1: saved runs/shop01b_s1/final.zip
+2026-11-02T09:34:56Z gate G0b passes: G0b held-out hard-set agreement 0.8156914310760465 (bar 0.4), SellJoker 0.26262626262626265 on 495 (bar 0.15), full-slot sell AUC 0.9591620955858919 on 7526 states, 493 swap_sell (bar 0.85)
+2026-11-02T09:34:56Z start plain_s1
