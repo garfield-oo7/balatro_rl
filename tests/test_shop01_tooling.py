@@ -20,7 +20,7 @@ def test_shop01_is_registered_with_the_shop_actions_encoding():
     for agent in ("shop01_s1", "shop01_s3"):
         assert ss.recipe_flags(agent) == {"discard_menu": True, "actions": 640, "shop_actions": True}
     assert ss.model_set("shop01") == [(f"shop01_s{k}", f"runs/shop01_s{k}/final.zip") for k in (1, 2, 3)]
-    rows = {(r[0], r[1], r[2]): r[3] for r in reevaluate.ROWS if r[0].startswith("shop01")}
+    rows = {(r[0], r[1], r[2]): r[3] for r in reevaluate.ROWS if r[0].startswith("shop01_")}
     assert rows == {(f"shop01_s{k}", f"runs/shop01_s{k}/final.zip", "greedy"): FLAGS for k in (1, 2, 3)}
 
 

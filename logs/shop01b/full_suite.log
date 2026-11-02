@@ -1,0 +1,36 @@
+........................................................................ [ 36%]
+..................................................................F..... [ 72%]
+.......................................................                  [100%]
+=================================== FAILURES ===================================
+___________ test_shop01_is_registered_with_the_shop_actions_encoding ___________
+
+    def test_shop01_is_registered_with_the_shop_actions_encoding():
+        import reevaluate
+        import scripted_shop as ss
+        for agent in ("shop01_s1", "shop01_s3"):
+            assert ss.recipe_flags(agent) == {"discard_menu": True, "actions": 640, "shop_actions": True}
+        assert ss.model_set("shop01") == [(f"shop01_s{k}", f"runs/shop01_s{k}/final.zip") for k in (1, 2, 3)]
+        rows = {(r[0], r[1], r[2]): r[3] for r in reevaluate.ROWS if r[0].startswith("shop01")}
+>       assert rows == {(f"shop01_s{k}", f"runs/shop01_s{k}/final.zip", "greedy"): FLAGS for k in (1, 2, 3)}
+E       AssertionError: assert {('shop01_s1'...': True}, ...} == {('shop01_s1'...tions': True}}
+E         
+E         Omitting 3 identical items, use -vv to show
+E         Left contains 3 more items:
+E         {('shop01b_s1', 'runs/shop01b_s1/final.zip', 'greedy'): {'actions': 640,
+E                                                                  'discard_menu': True,
+E                                                                  'honest_menu': True,
+E                                                                  'shop_actions': True},...
+E         
+E         ...Full output truncated (9 lines hidden), use '-vv' to show
+
+tests/test_shop01_tooling.py:24: AssertionError
+=============================== warnings summary ===============================
+tests/test_run09_flags.py::test_width_activation_and_menu_init_reach_the_policy_and_survive_save_load
+  /home/lostcase/personal_projects/balatro_rl/tests/test_run09_flags.py:60: UserWarning: Converting a tensor with requires_grad=True to a scalar may lead to unexpected behavior.
+  Consider using tensor.detach() first. (Triggered internally at /__w/pytorch/pytorch/torch/csrc/autograd/generated/python_variable_methods.cpp:820.)
+    assert abs(float(out[1].strip("[],")) - float(m.policy.menu_weights[0])) < 1e-6
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+FAILED tests/test_shop01_tooling.py::test_shop01_is_registered_with_the_shop_actions_encoding
+1 failed, 198 passed, 1 warning in 706.53s (0:11:46)
