@@ -1,0 +1,2 @@
+{"seed": "1", "n": 15804, "accuracy": 0.9214755758035941, "hard": {"accuracy": 0.7937760245452553, "n": 4563}, "SellJoker": {"accuracy": 0.00202020202020202, "n": 495}, "full_slot": {"auc": 0.7591879949320344, "n": 7526, "swap_sell": 493}, "bc_log_final_heldout_accuracy": 0.9214755758035941}
+33.11 s 2267364 KB

@@ -101,7 +101,9 @@ def test_gates_g2_and_g1_stop_before_seeds_2_and_3(tmp_path):
     _panel(runs, 3, change_seed=100000)
     assert _next(runs).startswith("GATE G2s3 FIRES")
     _panel(runs, 3)
-    assert _next(runs).startswith("next primary:")
+    # the primary's marker is data/shop01/primary.txt in the repo, not under RUNS_DIR: once the real pipeline has written
+    # it (1 Nov 2026) the dry run goes past it
+    assert _next(runs).startswith("next primary:" if not (ROOT / "data/shop01/primary.txt").exists() else "shop01 pipeline finished")
     assert not any(runs.glob("*.lock"))                                     # a dry run takes no lock
 
 

@@ -3,6 +3,8 @@
 else: an error (the lane stops either way). The thresholds are frozen with the pre-registration.
 
     g0 BC_DIR                 held-out hard-set agreement of the saved epoch (bc_log.json final_heldout) below G0_HARD fires
+    g0b BC_DIR                shop01b, the offline gate on the saved epoch's held-out numbers: hard-set agreement below
+                              G0_HARD, SellJoker agreement below G0B_SELL, or the full-slot sell AUC below G0B_AUC fires
     g1 RESULTS_JSON AGENT     the agent's own-shop mean blinds (scripted_shop arm A rows) below G1_BLINDS fires
     g2 RESULTS_JSON AGENT BASE  the agent + shop C rows differ from the recorded BASE + shop C rows (blinds, steps,
                               jokers at end) on any panel seed: fires (hand play must be the base's exactly)
@@ -19,6 +21,8 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 G0_HARD = 0.40
+G0B_SELL = 0.15                        # shop01b pre-registration (frozen there)
+G0B_AUC = 0.85
 G1_BLINDS = 8.0
 FIELDS = ("blinds", "steps", "jokers_at_end")
 
@@ -34,6 +38,15 @@ def g0(bc_dir: str) -> tuple[bool, str]:
     last = json.loads((Path(bc_dir) / "bc_log.json").read_text())["final_heldout"]       # the saved epoch's held-out numbers
     acc = last["hard"]["accuracy"]
     return acc is not None and acc >= G0_HARD, f"G0 held-out hard-set agreement {acc} on {last['hard']['n']} decisions (bar {G0_HARD})"
+
+
+def g0b(bc_dir: str) -> tuple[bool, str]:
+    last = json.loads((Path(bc_dir) / "bc_log.json").read_text())["final_heldout"]
+    hard, sell, auc = last["hard"]["accuracy"], last["by_type"].get("SellJoker", {}).get("accuracy"), last["full_slot"]["auc"]
+    ok = all(x is not None for x in (hard, sell, auc)) and hard >= G0_HARD and sell >= G0B_SELL and auc >= G0B_AUC
+    return ok, (f"G0b held-out hard-set agreement {hard} (bar {G0_HARD}), SellJoker {sell} on "
+                f"{last['by_type'].get('SellJoker', {}).get('n')} (bar {G0B_SELL}), full-slot sell AUC {auc} on "
+                f"{last['full_slot']['n']} states, {last['full_slot']['swap_sell']} swap_sell (bar {G0B_AUC})")
 
 
 def g1(results: str, agent: str) -> tuple[bool, str]:
@@ -56,7 +69,7 @@ def g2(results: str, agent: str, base: str, data: Path | None = None) -> tuple[b
 
 def main() -> None:
     gate, args = sys.argv[1], sys.argv[2:]
-    ok, msg = {"g0": g0, "g1": g1, "g2": g2}[gate](*args)
+    ok, msg = {"g0": g0, "g0b": g0b, "g1": g1, "g2": g2}[gate](*args)
     print(msg)
     sys.exit(0 if ok else 3)
 

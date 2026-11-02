@@ -83,6 +83,9 @@ ROWS: list[tuple[str, str | None, str, dict]] = [
     # shop01 (shop01 pre-registration): ft01_sK@1M with a shop head cloned from shop C; the row is the model's own shop
     *[(f"shop01_s{k}", f"runs/shop01_s{k}/final.zip", "greedy", {"honest_menu": True, "discard_menu": True, "actions": 640, "shop_actions": True})
       for k in (1, 2, 3)],
+    # shop01b (shop01b pre-registration): shop01's recipe with the head also reading the offered items (shop_head offers=True)
+    *[(f"shop01b_s{k}", f"runs/shop01b_s{k}/final.zip", "greedy", {"honest_menu": True, "discard_menu": True, "actions": 640, "shop_actions": True})
+      for k in (1, 2, 3)],
 ]
 
 

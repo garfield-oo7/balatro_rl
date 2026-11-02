@@ -1,0 +1,6 @@
+full-slot states 73955, swap_sell 4718 (0.064)
+D 8, linear, offer sees board False: AUC 0.911 / 0.910
+D 8, MLP 64, offer sees board False: AUC 0.908 / 0.909
+D 8, MLP 64, offer sees board True: AUC 0.894 / 0.901
+D 16, MLP 64, offer sees board True: AUC 0.893 / 0.891
+D 32, MLP 64, offer sees board True: AUC 0.877 / 0.875

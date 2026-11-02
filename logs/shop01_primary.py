@@ -6,7 +6,8 @@ paired per panel seed, from data/jackdaw_42404f6/per_seed.csv (greedy rows); non
   NO MEASURED READING otherwise (a stopped seed counts as not above -1.0)
 Beside it, the wins readout: panel seeds won per copy, paired with the same copy's + C row (new, lost), and the
 hand-play identity count (shop01_sK + C vs ft01_sK@1M + C, game for game).
-Usage: .balatro/bin/python logs/shop01_primary.py [--out data/shop01/primary.txt]"""
+--run shop01b (shop01b pre-registration) applies the same rule to shop01b_sK; the default, shop01, prints what it did.
+Usage: .balatro/bin/python logs/shop01_primary.py [--run shop01b] [--out data/shop01/primary.txt]"""
 import argparse
 import collections
 import csv
@@ -26,6 +27,7 @@ def ci(x):
 def main() -> None:
     p = argparse.ArgumentParser()
     p.add_argument("--out", default=None)
+    p.add_argument("--run", default="shop01")
     p.add_argument("--data", default="data/jackdaw_42404f6/per_seed.csv")
     a = p.parse_args()
     r = collections.defaultdict(dict)
@@ -34,7 +36,7 @@ def main() -> None:
             r[row["agent"]][int(row["seed"])] = float(row["blinds"])
     lines, diffs, means = [], [], []
     for k in (1, 2, 3):
-        own, base = f"shop01_s{k}", f"ft01_s{k}@1M+shopC"
+        own, base = f"{a.run}_s{k}", f"ft01_s{k}@1M+shopC"
         if own not in r:
             lines.append(f"seed {k}: no {own} row (stopped or not run): counts as not above {BAR}")
             means.append(-math.inf)
@@ -51,7 +53,7 @@ def main() -> None:
                      f"better {int((d > 0).sum())} / worse {int((d < 0).sum())} / same {int((d == 0).sum())}")
         lines.append(f"   wins: own {sorted(won_own)}; + C {sorted(won_c)}; new {sorted(won_own - won_c)}; lost {sorted(won_c - won_own)}; "
                      f"always-won seeds kept {[s for s in ALWAYS_WON if s in won_own]}")
-        cplus = f"shop01_s{k}+shopC"
+        cplus = f"{a.run}_s{k}+shopC"
         if cplus in r:
             same = sum(r[cplus].get(s) == r[base][s] for s in seeds)
             lines.append(f"   hand-play identity (blinds): {cplus} equals {base} on {same} of {len(seeds)} games")

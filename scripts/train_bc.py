@@ -32,6 +32,8 @@ the hard set (BuyCard, SellJoker, OpenBooster, PickPackCard, UseConsumable). The
 shop_head and --phases shop pack_opening are what --policy shop does; they are not separate flags. --val-frac F holds
 a share of the training games out as validation games and saves the epoch with the lowest validation NLL; the held-out
 games, which the readouts and gate G0 use, never choose anything (teacher01's keep-best chose on them and inflated them).
+Also logged per epoch: the full-slot sell AUC (evaluate_shop). --offers (shop01b) builds the head with offers=True:
+it also reads the offered items, obs["shop_item"].
 """
 from __future__ import annotations
 
@@ -153,13 +155,13 @@ def evaluate(policy, data: dict, keys: list[str], size: int = 2048) -> dict:
 
 
 HARD_TYPES = (8, 9, 13, 14, 11)       # BuyCard, SellJoker, OpenBooster, PickPackCard, UseConsumable (shop01 plan section B)
-SHOP_CONTEXT = ("shop_actions", "global", "joker", "consumable", "entity_counts")
 
 
 def load_shop_games(dirs: list[str], policy, batch: int = 1024) -> list[tuple[int, dict]]:
     """record_shop_labels.py games reduced to the shop head's inputs: the frozen latent (computed here, once), the
     context keys, the mask's first n_rows entries, and the label fields. Refuses EVAL folders and labels past the cap."""
     import torch
+    from shop_head import HEAD_OBS
     keys, n = sorted(policy.observation_space.spaces), policy.n_rows
     games = []
     for d in dirs:
@@ -178,7 +180,7 @@ def load_shop_games(dirs: list[str], policy, batch: int = 1024) -> list[tuple[in
             with torch.no_grad():
                 for i in range(0, len(z["label"]), batch):
                     lat.append(policy.extract_latent({k: torch.as_tensor(z["obs_" + k][i:i + batch]) for k in keys}).numpy())
-            g = {"latent": np.concatenate(lat), "mask": z["mask"][:, :n], **{k: z["obs_" + k] for k in SHOP_CONTEXT}}
+            g = {"latent": np.concatenate(lat), "mask": z["mask"][:, :n], **{k: z["obs_" + k] for k in HEAD_OBS}}
             g.update({k: z[k] for k in ("label", "label_type", "acted", "student", "phase", "ante", "rule", "c_value")})
             games.append((int(f.stem.split("_")[1]), g))
     return games
@@ -186,22 +188,52 @@ def load_shop_games(dirs: list[str], policy, batch: int = 1024) -> list[tuple[in
 
 def shop_logits(policy, data: dict, sl) -> "torch.Tensor":
     import torch
-    obs = {k: torch.as_tensor(data[k][sl]) for k in SHOP_CONTEXT}
+    from shop_head import HEAD_OBS
+    obs = {k: torch.as_tensor(data[k][sl]) for k in HEAD_OBS}
     logits = policy.shop_logits(obs, torch.as_tensor(data["latent"][sl]))
     return logits.masked_fill(~torch.as_tensor(data["mask"][sl]), -torch.inf)
 
 
+def roc_auc(y: np.ndarray, score: np.ndarray) -> float | None:
+    """Rank AUC of score for the boolean y (ties get their mean rank); None when a class is empty."""
+    y, score = np.asarray(y, bool), np.asarray(score, float)
+    n1, n0 = int(y.sum()), int((~y).sum())
+    if not n1 or not n0:
+        return None
+    order = np.argsort(score, kind="mergesort")
+    r = np.empty(len(score))
+    r[order] = np.arange(1, len(score) + 1)
+    _, inv, cnt = np.unique(score, return_inverse=True, return_counts=True)
+    r = (np.bincount(inv, weights=r) / cnt)[inv]
+    return float((r[y].sum() - n1 * (n1 + 1) / 2) / (n1 * n0))
+
+
+def full_slot_sells(data: dict) -> np.ndarray:
+    """The swap states (shop01 offer probe, logs/shop01_offer_check*.py): shop phase, five or more jokers held, a SellJoker
+    row present in shop_actions."""
+    import shop_view as sv
+    sell = sv.TYPE.start + sv.SHOP_TYPES.index(sv.SELL_JOKER)
+    return ((data["phase"] == "shop") & (np.round(data["entity_counts"][:, 1]) >= 5)
+            & (data["shop_actions"][:, :, sell] > 0).any(1))
+
+
 def evaluate_shop(policy, data: dict, size: int = 4096) -> dict:
-    """Agreement with the label (argmax under the mask), overall, per label type, on the hard set; mean NLL."""
+    """Agreement with the label (argmax under the mask), overall, per label type, on the hard set; mean NLL; and the
+    full-slot sell AUC: on full_slot_sells states, the AUC of the masked probability on SellJoker rows for C's
+    swap_sell (shop01b gate)."""
     import torch
+    import shop_view as sv
     from jackdaw.env import ActionType
     n = len(data["label"])
     pred, nll = np.empty(n, dtype=np.int64), 0.0
+    sell = data["shop_actions"][:, :, sv.TYPE.start + sv.SHOP_TYPES.index(sv.SELL_JOKER)] > 0
+    psell = np.empty(n)
     with torch.no_grad():
         for i in range(0, n, size):
             sl = slice(i, i + size)
             lg = shop_logits(policy, data, sl)
             pred[sl] = lg.argmax(1).numpy()
+            psell[sl] = (torch.softmax(lg, 1).numpy() * sell[sl]).sum(1)
             nll += float(torch.nn.functional.cross_entropy(lg, torch.as_tensor(data["label"][sl]), reduction="sum"))
     hit = pred == data["label"]
     hard = np.isin(data["label_type"], HARD_TYPES)
@@ -210,6 +242,9 @@ def evaluate_shop(policy, data: dict, size: int = 4096) -> dict:
     for t in sorted(set(data["label_type"].tolist())):
         m = data["label_type"] == t
         out["by_type"][ActionType(t).name] = {"accuracy": float(hit[m].mean()), "n": int(m.sum())}
+    fs = full_slot_sells(data)
+    swap = fs & (data["rule"] == "swap_sell")
+    out["full_slot"] = {"auc": roc_auc(swap[fs], psell[fs]), "n": int(fs.sum()), "swap_sell": int(swap.sum())}
     return out
 
 
@@ -221,7 +256,7 @@ def train_shop(args) -> None:
     torch.set_num_threads(args.torch_threads)
     torch.manual_seed(args.seed)
     t0 = time.perf_counter()
-    model, report = build_from(args.init, seed=args.seed)
+    model, report = build_from(args.init, seed=args.seed, offers=args.offers)
     policy = model.policy
     policy.eval()                                           # no dropout or batch norm in the policy; eval for clarity
     for prm in policy.parameters():
@@ -294,6 +329,7 @@ def main() -> None:
                    help="menu: ScoredMenuPolicy (run10); slot: SlotHeadPolicy (slot01); shop: the shop head on a frozen --init (shop01)")
     p.add_argument("--val-frac", type=float, default=0.0,
                    help="--policy shop: share of the training games (by seed) that chooses the epoch by its NLL; the held-out games are never used to choose")
+    p.add_argument("--offers", action="store_true", help="--policy shop: the head also reads the offered items, obs shop_item (shop01b)")
     p.add_argument("--init", default=None, help="--policy shop: the SlotHeadPolicy model (ft01) the frozen network is copied from")
     p.add_argument("--gap-weight", type=float, default=0.0,
                    help="gapw01: weight of the gap-weighted kind term (0: slot01's loss exactly); needs --policy slot")
@@ -304,6 +340,8 @@ def main() -> None:
         p.error("--gap-weight needs --policy slot (the slot layout gives the play and discard blocks)")
     if (args.policy == "shop") != (args.init is not None):
         p.error("--policy shop needs --init, and --init is only for --policy shop")
+    if args.offers and args.policy != "shop":
+        p.error("--offers is only for --policy shop")
     if args.policy == "shop":
         if args.gap_weight or args.keep_best:
             p.error("--policy shop takes neither --gap-weight nor --keep-best")

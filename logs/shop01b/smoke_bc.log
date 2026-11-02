@@ -1,0 +1,68 @@
+/home/lostcase/personal_projects/balatro_rl/scripts/train_bc.py:287: UserWarning: Converting a tensor with requires_grad=True to a scalar may lead to unexpected behavior.
+Consider using tensor.detach() first. (Triggered internally at /__w/pytorch/pytorch/torch/csrc/autograd/generated/python_variable_methods.cpp:820.)
+  tot, nb = tot + float(loss), nb + 1
+epoch 1: loss 1.5344, train 0.583, held-out 0.587 (hard 0.000)
+epoch 2: loss 1.1515, train 0.596, held-out 0.600 (hard 0.051)
+epoch 3: loss 1.0777, train 0.650, held-out 0.637 (hard 0.230)
+epoch 4: loss 0.8109, train 0.713, held-out 0.692 (hard 0.519)
+epoch 5: loss 0.7342, train 0.710, held-out 0.695 (hard 0.460)
+epoch 6: loss 0.6784, train 0.739, held-out 0.714 (hard 0.609)
+epoch 7: loss 0.6416, train 0.754, held-out 0.722 (hard 0.557)
+epoch 8: loss 0.6085, train 0.762, held-out 0.732 (hard 0.583)
+epoch 9: loss 0.5738, train 0.775, held-out 0.746 (hard 0.681)
+epoch 10: loss 0.5503, train 0.786, held-out 0.740 (hard 0.664)
+epoch 11: loss 0.5331, train 0.805, held-out 0.761 (hard 0.677)
+epoch 12: loss 0.5112, train 0.828, held-out 0.767 (hard 0.706)
+epoch 13: loss 0.4811, train 0.808, held-out 0.768 (hard 0.677)
+epoch 14: loss 0.5076, train 0.818, held-out 0.755 (hard 0.736)
+epoch 15: loss 0.4603, train 0.825, held-out 0.756 (hard 0.728)
+epoch 16: loss 0.4453, train 0.842, held-out 0.783 (hard 0.728)
+epoch 17: loss 0.4225, train 0.854, held-out 0.771 (hard 0.702)
+epoch 18: loss 0.4061, train 0.862, held-out 0.773 (hard 0.728)
+epoch 19: loss 0.3878, train 0.867, held-out 0.792 (hard 0.732)
+epoch 20: loss 0.3749, train 0.880, held-out 0.788 (hard 0.749)
+epoch 21: loss 0.3582, train 0.859, held-out 0.767 (hard 0.732)
+epoch 22: loss 0.3580, train 0.881, held-out 0.801 (hard 0.723)
+epoch 23: loss 0.3622, train 0.896, held-out 0.786 (hard 0.757)
+epoch 24: loss 0.3328, train 0.911, held-out 0.797 (hard 0.749)
+epoch 25: loss 0.3179, train 0.894, held-out 0.773 (hard 0.736)
+epoch 26: loss 0.3039, train 0.871, held-out 0.757 (hard 0.779)
+epoch 27: loss 0.3001, train 0.911, held-out 0.799 (hard 0.740)
+epoch 28: loss 0.2793, train 0.910, held-out 0.782 (hard 0.732)
+epoch 29: loss 0.2644, train 0.897, held-out 0.784 (hard 0.715)
+epoch 30: loss 0.2548, train 0.930, held-out 0.818 (hard 0.736)
+epoch 31: loss 0.2533, train 0.926, held-out 0.780 (hard 0.766)
+epoch 32: loss 0.2328, train 0.911, held-out 0.814 (hard 0.723)
+epoch 33: loss 0.2387, train 0.938, held-out 0.829 (hard 0.740)
+epoch 34: loss 0.2077, train 0.954, held-out 0.797 (hard 0.749)
+epoch 35: loss 0.1918, train 0.951, held-out 0.789 (hard 0.736)
+epoch 36: loss 0.1802, train 0.955, held-out 0.826 (hard 0.745)
+epoch 37: loss 0.1899, train 0.956, held-out 0.820 (hard 0.740)
+epoch 38: loss 0.1787, train 0.958, held-out 0.803 (hard 0.766)
+epoch 39: loss 0.1718, train 0.938, held-out 0.800 (hard 0.736)
+epoch 40: loss 0.1590, train 0.975, held-out 0.814 (hard 0.745)
+epoch chosen on validation games: 15 (NLL 0.5061)
+saved /tmp/shop01b_smoke_bc/final.zip
+	Command being timed: ".balatro/bin/python scripts/train_bc.py --data runs/shop01_smoke_labels --policy shop --offers --init runs/ft01_s1/ckpt/ppo_1000000_steps.zip --seed 1 --holdout 0.1 --epochs 40 --lr 3e-3 --batch 256 --val-frac 0.1 --torch-threads 2 --out /tmp/shop01b_smoke_bc"
+	User time (seconds): 43.09
+	System time (seconds): 7.39
+	Percent of CPU this job got: 194%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:26.00
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 697060
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 2887019
+	Voluntary context switches: 503
+	Involuntary context switches: 1561
+	Swaps: 0
+	File system inputs: 6792
+	File system outputs: 8
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0

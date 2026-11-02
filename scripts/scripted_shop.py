@@ -912,7 +912,8 @@ RECIPE_FLAGS = {"run10": dict(discard_menu=True, actions=640), "run10diag1M": di
                 "slot01": dict(discard_menu=True, actions=640), "slot01both": dict(discard_menu=True, actions=640),
                 "gapw01": dict(discard_menu=True, actions=640),
                 "ft01": dict(discard_menu=True, actions=640),
-                "shop01": dict(discard_menu=True, actions=640, shop_actions=True)}  # shop01: ft01 with a cloned shop head (scripts/shop_head.py)  # ft01: PPO fine-tune of gapw01 with shop C in the loop; slot01: per-slot head; gapw01: plus the gap-weighted kind term   # evaluate.make_env flags a recipe's models need beyond honest_menu=True
+                "shop01": dict(discard_menu=True, actions=640, shop_actions=True),
+                "shop01b": dict(discard_menu=True, actions=640, shop_actions=True)}  # shop01b: shop01's head also reading the offers  # shop01: ft01 with a cloned shop head (scripts/shop_head.py)  # ft01: PPO fine-tune of gapw01 with shop C in the loop; slot01: per-slot head; gapw01: plus the gap-weighted kind term   # evaluate.make_env flags a recipe's models need beyond honest_menu=True
 
 
 def recipe_flags(agent: str) -> dict:

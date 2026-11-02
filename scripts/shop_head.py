@@ -16,6 +16,13 @@ is fixed at zero. The base logits there were never trained (ft01's shop belonged
 replacing them, and the action index's shifting meaning (facts section 5) no longer matters: each index is scored from
 what it does.
 
+offers=True (shop01b, notes/decisions/shop01b_preregistration.md) adds the offered items to the context: each valid row
+of obs["shop_item"] (count obs["entity_counts"][:, 3]; shop cards, vouchers, boosters, 9 features each) becomes
+tanh(Linear([key embedding of column 0, columns 1-8])) of width OFFER, and the context gains the sum and the max of
+those over the valid rows (zero when there is none). The key embedding is the head's own key_emb. At full joker slots
+jackdaw drops the BuyCard row of an offered joker, so the offer is in no shop_actions row; this is how the head sees
+what a SellJoker would make room for. offers=False (the default, shop01) builds and scores exactly as before.
+
 The features extractor flattens every observation key except shop_actions, so the trunk's input is the base's (3875)
 and every base parameter copies 1:1 (`build_from`). Models load with MaskablePPO.load as long as this module is
 importable as `shop_head` (every script puts scripts/ on sys.path).
@@ -33,9 +40,11 @@ from slot_head import SlotHeadPolicy
 
 G_PHASE_SHOP, G_PHASE_PACK = 3, 4          # obs["global"] phase one-hot (jackdaw observation.py _PHASE_IDX)
 E_JOKER = 1                                # obs["entity_counts"]: hand_card, joker, consumable, shop_item, pack_card
-EMB, HIDDEN = 8, 64
+E_SHOP_ITEM = 3
+EMB, HIDDEN, OFFER = 8, 64, 16
 NEG = -1e8                                 # SB3's masked logit; indices past the cap are never chosen
-HEAD_MODULES = ("key_emb", "shop_row", "shop_ctx", "shop_mid", "shop_out")
+HEAD_MODULES = ("key_emb", "shop_row", "shop_ctx", "shop_mid", "shop_out", "shop_offer")
+HEAD_OBS = ("shop_actions", "global", "joker", "consumable", "entity_counts", "shop_item")   # every key shop_logits reads
 
 
 class ShopFreeExtractor(CombinedExtractor):
@@ -47,14 +56,15 @@ class ShopFreeExtractor(CombinedExtractor):
 
 
 class ShopHeadPolicy(SlotHeadPolicy):
-    def __init__(self, *args: Any, **kwargs: Any) -> None:
+    def __init__(self, *args: Any, offers: bool = False, **kwargs: Any) -> None:
         kwargs.setdefault("features_extractor_class", ShopFreeExtractor)
         super().__init__(*args, **kwargs)
+        self.offers = offers
         from jackdaw.env.observation import NUM_CENTER_KEYS
         self.n_keys = NUM_CENTER_KEYS
         sp = self.observation_space.spaces
         latent = self.mlp_extractor.latent_dim_pi
-        ctx = latent + sp["global"].shape[0] + int(th.tensor(sp["joker"].shape).prod()) + int(th.tensor(sp["consumable"].shape).prod()) + EMB
+        ctx = latent + sp["global"].shape[0] + int(th.tensor(sp["joker"].shape).prod()) + int(th.tensor(sp["consumable"].shape).prod()) + EMB + (2 * OFFER if offers else 0)
         self.key_emb = th.nn.Embedding(NUM_CENTER_KEYS + 1, EMB, padding_idx=0)
         self.shop_row = th.nn.Linear(N_FEATURES - 1 + EMB, HIDDEN)
         self.shop_ctx = th.nn.Linear(ctx, HIDDEN, bias=False)
@@ -62,12 +72,25 @@ class ShopHeadPolicy(SlotHeadPolicy):
         self.shop_out = th.nn.Linear(HIDDEN, 1)
         th.nn.init.zeros_(self.shop_out.weight)
         th.nn.init.zeros_(self.shop_out.bias)
+        if offers:
+            self.shop_offer = th.nn.Linear(EMB + sp["shop_item"].shape[1] - 1, OFFER)
         self.n_rows = sp["shop_actions"].shape[0]
         self._shop_obs: dict | None = None
         self.optimizer = self.optimizer_class(self.parameters(), lr=self.optimizer.param_groups[0]["lr"], **self.optimizer_kwargs)
 
     def head_parameters(self):
-        return [p for name in HEAD_MODULES for p in getattr(self, name).parameters()]
+        return [p for name in HEAD_MODULES if hasattr(self, name) for p in getattr(self, name).parameters()]
+
+    def offer_pool(self, obs: dict) -> th.Tensor:
+        """(B, 2 * OFFER): sum and max of the encoded valid offers; zeros where there is none."""
+        it = obs["shop_item"].float()
+        key = th.round(it[..., 0] * self.n_keys).long().clamp(0, self.n_keys)
+        e = th.tanh(self.shop_offer(th.cat([self.key_emb(key), it[..., 1:]], -1)))
+        n = th.round(obs["entity_counts"][:, E_SHOP_ITEM].float())
+        valid = (th.arange(it.shape[1]) < n.unsqueeze(1)).unsqueeze(-1)
+        total = (e * valid).sum(1)
+        top = e.masked_fill(~valid, -2.0).amax(1) * (n > 0).unsqueeze(1)    # tanh > -1, so -2 never wins over a valid row
+        return th.cat([total, top], -1)
 
     def _bias_inputs(self, obs) -> th.Tensor:
         self._shop_obs = obs            # stashed beside the menu and the slot obs, consumed once by _logits_from_latent
@@ -81,7 +104,8 @@ class ShopHeadPolicy(SlotHeadPolicy):
         jk = th.round(obs["joker"][..., 0].float() * self.n_keys).long().clamp(0, self.n_keys)
         held = (th.arange(jk.shape[1]) < th.round(obs["entity_counts"][:, E_JOKER]).unsqueeze(1)).float()
         pooled = (self.key_emb(jk) * held.unsqueeze(-1)).sum(1)
-        ctx = th.cat([latent, obs["global"].float(), obs["joker"].float().flatten(1), obs["consumable"].float().flatten(1), pooled], -1)
+        ctx = th.cat([latent, obs["global"].float(), obs["joker"].float().flatten(1), obs["consumable"].float().flatten(1), pooled]
+                       + ([self.offer_pool(obs)] if self.offers else []), -1)
         h = th.tanh(self.shop_row(rows) + self.shop_ctx(ctx).unsqueeze(1))
         return self.shop_out(th.tanh(self.shop_mid(h))).squeeze(-1)
 
@@ -95,15 +119,15 @@ class ShopHeadPolicy(SlotHeadPolicy):
         idx = th.nonzero((g[:, G_PHASE_SHOP] > 0.5) | (g[:, G_PHASE_PACK] > 0.5)).squeeze(1)
         if len(idx) == 0:
             return logits
-        sub = {k: obs[k][idx] for k in ("shop_actions", "joker", "consumable", "entity_counts", "global")}
+        sub = {k: obs[k][idx] for k in HEAD_OBS}
         rows = logits.new_full((len(idx), logits.shape[1]), NEG)
         rows[:, :self.n_rows] = self.shop_logits(sub, latent_pi[idx])
         return logits.index_copy(0, idx, rows)
 
 
-def build_from(init: str, seed: int, shop_cap: int | None = None):
+def build_from(init: str, seed: int, shop_cap: int | None = None, offers: bool = False):
     """A ShopHeadPolicy MaskablePPO whose every base parameter is copied from the SlotHeadPolicy model at `init` (ft01),
-    with the base's PPO settings and policy_kwargs. Returns (model, {"missing": head keys, "unexpected": []})."""
+    with the base's PPO settings and policy_kwargs (plus offers=True for shop01b). Returns (model, {"missing": head keys, "unexpected": []})."""
     from sb3_contrib import MaskablePPO
     from stable_baselines3.common.vec_env import DummyVecEnv
     from evaluate import make_env
@@ -112,7 +136,7 @@ def build_from(init: str, seed: int, shop_cap: int | None = None):
                                         seed_prefix="TRAIN")])
     lr = base.learning_rate if isinstance(base.learning_rate, (int, float)) else 3e-4
     model = MaskablePPO(ShopHeadPolicy, env, seed=seed, learning_rate=lr, n_steps=base.n_steps, batch_size=base.batch_size,
-                        ent_coef=base.ent_coef, gamma=base.gamma, n_epochs=base.n_epochs, policy_kwargs=dict(base.policy_kwargs),
+                        ent_coef=base.ent_coef, gamma=base.gamma, n_epochs=base.n_epochs, policy_kwargs=dict(base.policy_kwargs, **({"offers": True} if offers else {})),
                         device="cpu", verbose=0)
     res = model.policy.load_state_dict(base.policy.state_dict(), strict=False)
     report = {"missing": list(res.missing_keys), "unexpected": list(res.unexpected_keys)}
