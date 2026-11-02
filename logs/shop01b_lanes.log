@@ -8,3 +8,21 @@
 2026-11-02T09:53:39Z gate G2 passes: G2 shop01b_s1+shopC vs ft01_s1@1M+shopC: 300 of 300 games identical; differ []; unpaired []
 2026-11-02T09:53:39Z gate G1 passes: G1 shop01b_s1 own-shop mean blinds 10.273 over 300 games (bar 8.0)
 2026-11-02T09:53:39Z start bc_s2
+2026-11-02T10:04:50Z done bc_s2: saved runs/shop01b_s2/final.zip
+2026-11-02T10:04:50Z start plain_s2
+2026-11-02T10:08:58Z done plain_s2: wrote /home/lostcase/personal_projects/balatro_rl/data/jackdaw_42404f6
+2026-11-02T10:08:58Z start panel_s2
+2026-11-02T10:23:19Z done panel_s2:   shop01b_s2 C: {1: 19, 2: 30, 3: 33, 4: 74, 5: 86, 6: 42, 7: 12, 8: 2, 9: 2} | 0.247 | 0.20 | 12.5 | (Ante 1-2 8.5) | 0.59 | 3.68 | 0.52 | 0.071 | 0.000 | 0.072 | 0.490
+2026-11-02T10:23:19Z gate G2s2 passes: G2 shop01b_s2+shopC vs ft01_s2@1M+shopC: 300 of 300 games identical; differ []; unpaired []
+2026-11-02T10:23:19Z start bc_s3
+2026-11-02T10:34:31Z done bc_s3: saved runs/shop01b_s3/final.zip
+2026-11-02T10:34:31Z start plain_s3
+2026-11-02T10:38:58Z done plain_s3: wrote /home/lostcase/personal_projects/balatro_rl/data/jackdaw_42404f6
+2026-11-02T10:38:58Z start panel_s3
+2026-11-02T10:53:36Z done panel_s3:   shop01b_s3 C: {1: 13, 2: 36, 3: 36, 4: 72, 5: 74, 6: 53, 7: 11, 8: 1, 9: 4} | 0.240 | 0.18 | 12.6 | (Ante 1-2 8.7) | 0.61 | 3.70 | 0.52 | 0.073 | 0.000 | 0.071 | 0.490
+2026-11-02T10:53:36Z gate G2s3 passes: G2 shop01b_s3+shopC vs ft01_s3@1M+shopC: 300 of 300 games identical; differ []; unpaired []
+2026-11-02T10:53:36Z start primary
+2026-11-02T10:53:36Z done primary: VERDICT (non-inferiority at -1.0): NO MEASURED READING
+2026-11-02T10:53:36Z start readouts
+2026-11-02T10:55:22Z done readouts: labels r2: 1500 games, 35369 decisions, illegal labels 0, student moves 3168, tables over the cap shop 0 / pack 0, label past the cap 0, acted past the cap 0, dead ends 0, blinds 10.00
+2026-11-02T10:55:22Z shop01b pipeline finished

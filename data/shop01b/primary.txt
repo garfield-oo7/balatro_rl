@@ -1,0 +1,11 @@
+seed 1: own shop 10.27 vs + C 11.06; d -0.79 +/- 0.40 (CI -1.19 to -0.39); better 57 / worse 103 / same 140
+   wins: own []; + C [100079, 100230, 100276, 100279]; new []; lost [100079, 100230, 100276, 100279]; always-won seeds kept []
+   hand-play identity (blinds): shop01b_s1+shopC equals ft01_s1@1M+shopC on 300 of 300 games
+seed 2: own shop 10.44 vs + C 11.24; d -0.80 +/- 0.40 (CI -1.20 to -0.40); better 64 / worse 114 / same 122
+   wins: own [100281]; + C [100079, 100279]; new [100281]; lost [100079, 100279]; always-won seeds kept []
+   hand-play identity (blinds): shop01b_s2+shopC equals ft01_s2@1M+shopC on 300 of 300 games
+seed 3: own shop 10.61 vs + C 11.29; d -0.68 +/- 0.41 (CI -1.10 to -0.27); better 69 / worse 120 / same 111
+   wins: own []; + C [100079, 100230, 100276, 100279]; new []; lost [100079, 100230, 100276, 100279]; always-won seeds kept []
+   hand-play identity (blinds): shop01b_s3+shopC equals ft01_s3@1M+shopC on 300 of 300 games
+copies-mean: -0.76 +/- 0.29 (CI -1.05 to -0.47)
+VERDICT (non-inferiority at -1.0): NO MEASURED READING

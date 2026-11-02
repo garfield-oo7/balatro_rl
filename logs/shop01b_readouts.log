@@ -1,0 +1,30 @@
+seed 1: 1  held-out agreement 0.926, hard set 0.816 (n 4563); Reroll 0.958 (n 4736), NextRound 0.982 (n 6411), SkipPack 0.904 (n 94), BuyCard 0.860 (n 2684), SellJoker 0.263 (n 495), UseConsumable 0.963 (n 109), OpenBooster 0.942 (n 669), PickPackCard 0.904 (n 606); full-slot sell AUC 0.959 (493 swap_sell of 7526)
+   2b same held-out games (15804 decisions; held-out sets identical: True): SellJoker shop01_s1 0.002, shop01b_s1 0.263; full-slot AUC shop01_s1 0.759, shop01b_s1 0.959
+   3  decisions per game, own {'BuyCard': 4.18, 'OpenBooster': 1.21, 'PickPackCard': 1.08, 'SellJoker': 0.39, 'Reroll': 7.43, 'NextRound': 10.27, 'SkipPack': 0.15, 'UseConsumable': 0.16}
+      decisions per game, + C {'BuyCard': 4.73, 'OpenBooster': 1.12, 'PickPackCard': 0.99, 'SellJoker': 0.74, 'Reroll': 8.1, 'NextRound': 11.05, 'SkipPack': 0.16, 'UseConsumable': 0.3}
+      rerolls per shop visit own 0.72, + C 0.73
+   4  deaths by ante 1-8 own [19, 37, 30, 98, 86, 27, 3, 0], + C [18, 34, 44, 69, 73, 41, 13, 4]; Antes 1-4 within 15: no
+   6  dead ends 0; 7  8.98 s per game
+   8  fading-joker share own 113 of 1531 = 7.4%, + C 121 of 1629 = 7.4%
+seed 2: 1  held-out agreement 0.926, hard set 0.836 (n 4629); Reroll 0.941 (n 4737), NextRound 0.978 (n 6448), SkipPack 0.952 (n 83), BuyCard 0.884 (n 2714), SellJoker 0.318 (n 506), UseConsumable 0.991 (n 111), OpenBooster 0.928 (n 678), PickPackCard 0.923 (n 620); full-slot sell AUC 0.960 (506 swap_sell of 7623)
+   2b same held-out games (15897 decisions; held-out sets identical: True): SellJoker shop01_s2 0.000, shop01b_s2 0.318; full-slot AUC shop01_s2 0.739, shop01b_s2 0.960
+   3  decisions per game, own {'BuyCard': 4.48, 'OpenBooster': 1.18, 'PickPackCard': 1.06, 'SellJoker': 0.61, 'Reroll': 7.54, 'NextRound': 10.43, 'SkipPack': 0.15, 'UseConsumable': 0.17}
+      decisions per game, + C {'BuyCard': 4.79, 'OpenBooster': 1.17, 'PickPackCard': 1.04, 'SellJoker': 0.8, 'Reroll': 8.28, 'NextRound': 11.23, 'SkipPack': 0.16, 'UseConsumable': 0.29}
+      rerolls per shop visit own 0.72, + C 0.74
+   4  deaths by ante 1-8 own [21, 33, 30, 97, 88, 25, 5, 0], + C [19, 30, 33, 74, 86, 42, 12, 2]; Antes 1-4 within 15: no
+   6  dead ends 0; 7  9.10 s per game
+   8  fading-joker share own 119 of 1610 = 7.4%, + C 121 of 1661 = 7.3%
+seed 3: 1  held-out agreement 0.929, hard set 0.818 (n 4521); Reroll 0.962 (n 4540), NextRound 0.987 (n 6259), SkipPack 0.798 (n 99), BuyCard 0.865 (n 2641), SellJoker 0.279 (n 502), UseConsumable 0.990 (n 105), OpenBooster 0.929 (n 680), PickPackCard 0.906 (n 593); full-slot sell AUC 0.955 (502 swap_sell of 7357)
+   2b same held-out games (15419 decisions; held-out sets identical: True): SellJoker shop01_s3 0.006, shop01b_s3 0.279; full-slot AUC shop01_s3 0.757, shop01b_s3 0.955
+   3  decisions per game, own {'BuyCard': 4.21, 'OpenBooster': 1.19, 'PickPackCard': 1.09, 'SellJoker': 0.41, 'Reroll': 7.76, 'NextRound': 10.61, 'SkipPack': 0.12, 'UseConsumable': 0.06}
+      decisions per game, + C {'BuyCard': 4.87, 'OpenBooster': 1.16, 'PickPackCard': 1.03, 'SellJoker': 0.83, 'Reroll': 8.35, 'NextRound': 11.28, 'SkipPack': 0.15, 'UseConsumable': 0.31}
+      rerolls per shop visit own 0.73, + C 0.74
+   4  deaths by ante 1-8 own [13, 35, 28, 108, 80, 28, 8, 0], + C [13, 36, 36, 72, 74, 53, 11, 1]; Antes 1-4 within 15: no
+   6  dead ends 0; 7  9.34 s per game
+   8  fading-joker share own 99 of 1571 = 6.3%, + C 122 of 1679 = 7.3%
+9  shop01b_s1 minus shop01_s1 (own shop, paired, 300 seeds): +0.44 +/- 0.30
+9  shop01b_s2 minus shop01_s2 (own shop, paired, 300 seeds): +0.61 +/- 0.31
+9  shop01b_s3 minus shop01_s3 (own shop, paired, 300 seeds): +0.30 +/- 0.32
+labels r0: 3000 games, 82710 decisions, illegal labels 0, student moves 0, tables over the cap shop 0 / pack 0, label past the cap 0, acted past the cap 0, dead ends 0, blinds 11.21
+labels r1: 1500 games, 37619 decisions, illegal labels 0, student moves 1440, tables over the cap shop 0 / pack 0, label past the cap 0, acted past the cap 0, dead ends 0, blinds 10.37
+labels r2: 1500 games, 35369 decisions, illegal labels 0, student moves 3168, tables over the cap shop 0 / pack 0, label past the cap 0, acted past the cap 0, dead ends 0, blinds 10.00

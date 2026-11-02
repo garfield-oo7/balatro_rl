@@ -144,3 +144,7 @@ shop01_s3,greedy,300,10.31,0.42,3.94,0.14,23,8,0.0,82,"re-evaluated on jackdaw 4
 shop01_s3+shopC,greedy,300,11.29,0.54,4.3,0.18,24,9,0.0133,88,"scripted shop arm C (entry 39) with runs/shop01_s3/final.zip hand play, honest menu; thresholds {'buy_bar': 0.01, 'swap_margin': 0.3, 'econ_discount': 0.5}"
 shop01b_s1,greedy,300,10.27,0.47,3.96,0.16,19,7,0.0,81,"re-evaluated on jackdaw 42404f6, runs/shop01b_s1/final.zip; no earlier row; score check 5710/5729 (random 0, view 19, unexplained 0)"
 shop01b_s1+shopC,greedy,300,11.06,0.57,4.21,0.19,24,9,0.0133,86,"scripted shop arm C (entry 40) with runs/shop01b_s1/final.zip hand play, honest menu; thresholds {'buy_bar': 0.01, 'swap_margin': 0.3, 'econ_discount': 0.5}"
+shop01b_s2,greedy,300,10.44,0.49,4.0,0.16,24,9,0.0033,83,"re-evaluated on jackdaw 42404f6, runs/shop01b_s2/final.zip; no earlier row; score check 5969/5984 (random 0, view 15, unexplained 0)"
+shop01b_s2+shopC,greedy,300,11.24,0.54,4.25,0.18,24,9,0.0067,88,"scripted shop arm C (entry 40) with runs/shop01b_s2/final.zip hand play, honest menu; thresholds {'buy_bar': 0.01, 'swap_margin': 0.3, 'econ_discount': 0.5}"
+shop01b_s3,greedy,300,10.61,0.45,4.08,0.15,20,7,0.0,84,"re-evaluated on jackdaw 42404f6, runs/shop01b_s3/final.zip; no earlier row; score check 5569/5588 (random 0, view 19, unexplained 0)"
+shop01b_s3+shopC,greedy,300,11.29,0.54,4.3,0.18,24,9,0.0133,88,"scripted shop arm C (entry 40) with runs/shop01b_s3/final.zip hand play, honest menu; thresholds {'buy_bar': 0.01, 'swap_margin': 0.3, 'econ_discount': 0.5}"
