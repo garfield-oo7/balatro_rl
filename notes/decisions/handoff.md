@@ -1,78 +1,76 @@
-# Handoff (written 7 Nov 2026, about 15:00 SGT, by the shop01c thread at shop01c's close)
+# Handoff (written 8 Nov 2026, about 02:30 SGT, by the shop02 thread at shop02's close)
 
-Follow `notes/campaign_protocol.md`. Next experiment: **shop02**, PPO on the shop head starting from the shop01b clones.
-It has no pre-registration yet: writing one is your job. The owner has already decided its design (round 2, below).
-Campaign log: keep using `notes/decisions/shop01_campaign.tsv` (read its last 30 rows).
+Follow `notes/campaign_protocol.md`. Next experiment: **decided by round 3** (`notes/decisions/owner_questions.md`, round 3,
+7 questions; the recommendation is shop03, hand play unfrozen from shop02's finals). If round 3 is not yet answered, ask it
+first and start nothing that depends on it. Campaign log: keep using `notes/decisions/shop01_campaign.tsv` (read its last 30 rows).
 
 ## What finished
-- **shop01c (a greedy sell rule on the three shop01b heads, no training), closed.** Frozen pre-registration
-  `notes/decisions/shop01c_preregistration.md` (sha256 ec4a1646...ab13d, commit 83d0fb1). Verdict **HELPS**: shop01c (mass
-  rule) minus shop01b own shop, copies-mean +0.132 +/- 0.063 (CI +0.069 to +0.196); shop01c3 (SellJoker logits + ln 3)
-  +0.270 +/- 0.092. Vs ft01_sK@1M + C: -0.63 / -0.49, inside the campaign's -1.0 margin ("REACHES C" by that rule) but
-  still 0.4-0.7 blinds below C per seed, CI excludes 0, wins 1 seed (100281) vs C's 4 / 2 / 4. Report it that way.
-- Readouts: sells per game 0.56-0.75 (mass), 0.74-0.96 (ln 3), C 0.74-0.82; about 0.75 blinds per extra sell (pooled,
-  readouts 4b, not pre-registered); learning curve FLAT (BuyCard last-20 mean 0.857 vs 0.863), but held-out NLL worse
-  on half data (0.261 vs 0.218); the remaining gap is decision quality, not sell count (`advisor/shop01c_result.md`).
-- **shop02 smoke:** `train_ppo_baseline.py --resume runs/shop01b_s1/final.zip --shop-actions ... --n-envs 4 --subproc
-  --torch-threads 1`: **75 steps/s steady state** (cumulative 79), the one-thread PPO update about 57% of each cycle.
-  1M x 3 seeds about 11 h one after another. Model `runs/shop02_smoke/final.zip`: throughput only, never evaluate it.
-- Write-up: notebook entry 41, README row, `data/shop01c/`. Reviews: `advisor/shop01c_preregistration_review.md`,
-  `advisor/shop01c_result.md` (section 6 ranks the shop02 design), `advisor/trail_review_shop01c.md` (close-out).
-- New tooling: `ShopHeadPolicy(sell_rule=None|"mass"|"ln3")` (greedy with a mask only; None is shop01b exactly);
-  `scripts/derive_sell_rule.py`; gate `g2c` in `scripts/shop01_gates.py` (G2 is blind to anything the model does in the
-  shop phases, because arm C lets shop C take them); `train_bc.py --train-frac`; `train_ppo_baseline.py --shop-actions`.
+- **shop02 (PPO on the shop head of the shop01b clones, hand play frozen, 3 seeds x 1M), closed.** Frozen pre-registration
+  `notes/decisions/shop02_preregistration.md` (sha256 58a59f01...5398, commit 450cb95). Verdict **HELPS**: shop02 minus shop01b
+  copies-mean **+2.81 +/- 0.39** (CI +2.41 to +3.20); vs ft01_sK@1M + C **+2.05 +/- 0.44**. Own shop 13.07 / 13.06 / 13.60. The
+  prediction (+0.0 to +0.6) missed five-fold; its premise ("the teacher bounds the gain") was wrong.
+- Result review (`advisor/shop02_result.md`, fresh Fable): **REAL, high confidence**, no loophole. Mechanism: the interest
+  economy ($2.4 per round vs $0.5), then joker buys at Antes 3-5; Ante 4 pass rate 0.81-0.85 vs C 0.66. Limit: late hoarding
+  ($50-90 at Antes 5-7 shops, little bought); 5 wins in 900 games vs C's 10 (4 distinct seeds each); C's always-won seeds
+  100079 / 100279 are lost by every shop02 copy.
+- **New finding (post-mortem item):** ft01_s2's frozen hand player sells every joker during some boss blinds (The Manacle, The
+  Window, Amber Acorn): 16 shop02_s2 panel games end with an empty board vs 6 for shop01b_s2. It is in every seed-2 row since ft01.
+- No 2M extension (frozen rule: rises +0.44 / +0.10 / +0.16, one seed >= 0.2). A 2M head run would be a new pre-registration.
+- Sell rule on shop02 (shop02c / shop02c3): +0.05 +/- 0.07, -0.01 +/- 0.12: PPO already sells.
+- Write-up: notebook entry 42, README row, `data/shop02/`. Reviews: `advisor/shop02_preregistration_review.md`,
+  `advisor/shop02_seed1.md` (seeds 1 and 2), `advisor/shop02_result.md`, `advisor/trail_review_shop02.md` (HOLDS WITH FIXES,
+  flags 1-7 applied).
+- New tooling: `train_ppo_baseline.py --freeze-trunk --resume-lr --resume-ent-coef` (`load_for_resume`, `freeze_trunk`; Adam is
+  not rebuilt, so checkpoints resume); `--worker-threads N` in `reevaluate.py` and `scripted_shop.py` (`machine.cap_torch_threads`;
+  20-seed replay identical, so panels use `--worker-threads 1`); `scripts/shop02_checks.py` (trunk gate, stop rules S1-S3 from
+  TensorBoard with counter-reset handling, extension rule); `scripts/shop02_lanes.sh` (watcher at the first checkpoint at or past
+  each target; refuses interrupted or stopped seeds); `logs/shop02/drift_readout.py` (held-out agreement with C's labels);
+  `logs/shop01c_primary.py --suffix`. Tests `tests/test_shop02.py` (9). Throughput: 4 envs x 4 learner threads about 100-113
+  steps/s with the trunk frozen (5 envs no faster).
 
 ## Heartbeat
-Deleted (log row "heartbeat deleted (shop01c-heartbeat-2026-11-07)"). Arm your own, bound to your thread, about 2 h,
-before the first long unit (protocol step 3). shop02's training runs for many hours: the heartbeat is essential.
+Deleted (log row "heartbeat deleted (shop02-heartbeat-2026-11-07)") while nothing runs and round 3 waits. Arm your own, bound to
+your thread, about 2 h, before the first long unit.
 
 ## What is running
-Nothing of this campaign (only `balatro-site`). The "Spectral cards: how they behave" thread (read-only, at most 1
-core, `notes/research/spectral_cards.md`) may still run: check `t3_thread_list` or ask; while it runs, **budget 5
-workers** (total 6).
+Nothing of this campaign (only `balatro-site`). Another project (`balatrollm-mastery`, real Balatro under Proton) was seen
+running on the box on 7 Nov; it used little CPU. The Spectral-cards thread has finished.
 
-## Owner decisions in force for shop02 (round 2, `notes/decisions/owner_questions.md`, "go with the recommendations")
-1. Next experiment shop02; class-weighted BC only as a fallback; no ln 5 rule.
-2. Start from `runs/shop01b_sK/final.zip` with sell_rule off (PPO rollouts sample and ignore the rule anyway); report a
-   secondary evaluation row with the shop01c / shop01c3 rule applied (derive with `scripts/derive_sell_rule.py`).
-3. Trunk (hand play) frozen: only the shop head trains. Not built yet: `--resume` rebuilds the optimizer over every
-   parameter (`shop_head.py` optimizer line; `train_bc.py` froze through requires_grad only), so freezing needs code.
-4. No KL/BC anchor in the first run; drift readouts every 250k steps (e.g. held-out agreement with C's labels and
-   sells per game) and a pre-registered stop rule.
-5. 3 seeds x 1M steps, pre-registered extension to 2M; first a 5-minute second smoke with more learner threads
-   (`--n-envs 5 --torch-threads 4` was suggested; unmeasured, maybe 120-150 steps/s).
-6. lr 1e-4 (shop01b zips carry 3e-4: `--resume` keeps the saved lr unless the trainer overrides it; check), entropy
-   0.01, run10's reward unchanged.
-7. Cap torch threads in panel workers, but only after a 20-seed replay of recorded rows under the cap shows them
-   identical (shop01c's plain rows and panels ran 3-5x slower than alone: 34 and 36 min).
-8. AGENTS.md line 44 already reworded.
+## Open decisions waiting on the owner (round 3, `owner_questions.md`)
+1. Next experiment: A shop03 (unfreeze hand play from shop02's finals and critic, lr 1e-4, 3 x 1M; + C rows played, not reused) /
+   B 2M head continuation as a new pre-registration / C both. Recommended A.
+2. Worker budget for shop03: 6 (recommended) or 5.
+3. Seed-2 board-selling: a cheap check of ft01_s1 / ft01_s3 under sampling on non-panel seeds, then a shop03 drift readout
+   (recommended), or its own investigation first.
+4. Interest-cap feature for the hoarding: wait for shop03 (recommended) or add it in shop03.
+5. Confirm the critic trained in shop02 (round 2 Q3's recorded rule says "only the shop head"; fix the rule text when answered).
+6. Results dashboard shop rows in a quiet hour: yes (recommended).
+7. Close shop02 and start the next experiment in a new thread: yes (recommended).
 
 ## Next steps, in order
-1. Facts first (owner's global instruction): the trainer's resume path (optimizer, lr, n_steps, num_timesteps 0),
-   how to freeze the trunk under PPO, what the value head starts from (shop01b's value net is ft01's, trained with C in
-   the loop), checkpoints and evaluation per 250k, the thread-cap replay. Write them up with evidence; advisor plans;
-   a FRESH Fable advisor freezes the pre-registration (sha256 in a log row).
-2. Primary to pre-register: shop02_sK own shop minus shop01b_sK own shop, paired per panel seed (as shop01c), plus
-   vs C as a secondary readout; wins paired by seed.
-3. Panels after each seed: plain greedy rows, then arm A (`scripted_shop.py --arms A`, events) and the G2c-style check
-   only if hand play is meant to be identical (with a frozen trunk it is, until the shop changes the game).
+1. Record round 3's answers and the rules taken (fix round 2 Q3's rule text per Q5).
+2. Facts first for the chosen experiment. For shop03: how to unfreeze with `--resume` from shop02 (drop `--freeze-trunk`; the
+   optimizer state in shop02's zips covers every tensor), a hand-play drift readout (trunk `selecting_hand` argmax agreement with
+   ft01 on held-out decisions), the + C panels now needed per seed, per-ante pass rates with the survivorship caveat, Ante 7 pass
+   rate and wins as secondaries, the empty-board count for seed 2. Then the advisor plans; a FRESH Fable advisor freezes.
+3. Reuse `scripts/shop02_lanes.sh` as the pattern; the trunk gate must not run once the trunk trains.
 
 ## Standing owner instructions
-- "Whenever in doubt, always ask the advisor and finish this project autonomously" (28 Oct); a FRESH Fable advisor
-  freezes pre-registrations and amendments; advisor round after every finished run and evaluation; tell the owner which
-  advisor answered. Ask result reviewers to keep their scratch scripts under `logs/<exp>/result_review/` (trail review flag 4).
-- Aim: win Red Deck, White Stake; report wins as seeds won, paired by seed. Next deck Blue at 50% twice; tell the owner first.
+- "Whenever in doubt, always ask the advisor and finish this project autonomously" (28 Oct); a FRESH Fable advisor freezes
+  pre-registrations and amendments; advisor round after every finished run and evaluation; tell the owner which advisor answered.
+  Ask reviewers to keep scratch under `logs/<exp>/...`.
+- Aim: win Red Deck, White Stake; report wins as seeds won and as wins in games, paired by seed. Next deck Blue at 50% twice;
+  tell the owner first.
 - Strategy ideas only as features, teachers or baselines, never reward terms.
 - jackdaw 42404f6; compare only with `data/jackdaw_42404f6/` rows.
-- Times to the owner in SGT; replies waiting on the owner open with "Decision needed" and repeat every open question in
-  full. Questions go in one numbered round (`owner_questions.md`); round 3 is next. Pause the heartbeat while nothing
-  runs and the owner is being asked (round 1 Q3). Push to GitHub only when asked. Results page:
-  http://lostcase.taile462c1.ts.net:8080/
+- Times to the owner in SGT; replies waiting on the owner open with "Decision needed" and repeat every open question in full.
+  Questions go in one numbered round (`owner_questions.md`). Pause the heartbeat while nothing runs and the owner is being asked.
+  Push to GitHub only when asked. Messages to other threads as steer, not queue. Results page: http://lostcase.taile462c1.ts.net:8080/
 
 ## Unusual on the box
 - `scripted_shop.py --record` and `reevaluate.py` rewrite `data/jackdaw_42404f6/*.csv`: never run two at once.
 - `logs/` is gitignored: `git add -f` for cited evidence. The log helper: `bash .claude/skills/show-me-your-work/scripts/log.sh`.
-- Panel seeds 100000-100019 were played for a disclosed tooling check in shop01c; avoid repeating that before a freeze.
-- Label seeds 0-5999 used; smoke 6000-6299; the recorder refuses panel (100000-100299) and pilot (200000-200029).
-- **Owed, third carry:** the results dashboard lists no shop recipe (shop01, shop01b, shop01c, C3); `build_results_page.py`
-  handles hand-play recipes only. Add shop rows when a thread has a quiet hour.
+- Panel seeds replayed in shop02 (all already recorded, disclosed): 100000-100019 (shop01b_s1, thread-cap check); 100079,
+  100132, 100159, 100221, 100071 (shop02_s2) and 100168 (shop01b_s2) by the result reviewer. Pilot seeds 200000-200029 played once
+  (shop02_s1, shop01b_s1, blinds hidden).
+- **Owed, fourth carry:** the results dashboard lists no shop recipe (`build_results_page.py` handles hand-play recipes only).
