@@ -37,3 +37,17 @@ Evidence: notebook entry 41; notes/decisions/advisor/shop01c_result.md section 6
 |---|---|---|---|
 | 1 | shop02's design: trunk frozen or not, KL/BC anchor to the clone, entropy, 3 seeds, step budget | blocking for shop02 | Ask with the false-sell price (shop01c), the learning curve and the smoke's steps/s in hand. |
 | 2 | AGENTS.md line 44 says one own-shop win, by shop01_s2 on seed 100281; shop01b_s2 also won seed 100281. Reword? | refining | Suggested: "two own-shop wins in the corrected simulator, both on panel seed 100281 (shop01_s2, shop01b_s2)". Owner's wording; trail_review_shop01b.md flag 7. |
+
+## Round 3: after shop02, the next experiment (asked 8 Nov 2026)
+
+Evidence: notebook entry 42; notes/decisions/advisor/shop02_result.md sections 4-8; data/shop02/.
+
+| # | Question | Kind | Options | Recommendation | Owner's answer | Rule taken |
+|---|---|---|---|---|---|---|
+| 1 | Next experiment? | blocking | A. shop03: unfreeze hand play, starting from shop02's finals and critic, lr 1e-4, 3 seeds x 1M (hand play can adapt to the shop's boards; seed 2's board-selling can be trained out; + C rows played, not reused). B. A 2M continuation of the shop heads only, as a new pre-registration (seed 1 was still rising). C. Both, A first | A | | |
+| 2 | Worker budget for shop03 now that the Spectral thread has finished | blocking | A. 6 workers (one run fills the box; panels 5). B. Keep 5 | A | | |
+| 3 | Seed 2's hand player sells every joker at some boss blinds (The Manacle, The Window, Amber Acorn): what to do? | refining | A. A cheap check now: do ft01_s1 and ft01_s3 do it too (sampled, non-panel seeds), then make it shop03's hand-play drift readout. B. Its own investigation before shop03 | A | | |
+| 4 | The shop hoards money above the $25 interest cap from Ante 5 on. An "interest cap" input feature (a feature, not a reward term) could help | refining | A. Wait: first see whether shop03's hand play can use the money. B. Add the feature in shop03 (two changes at once) | A | | |
+| 5 | Confirm: in shop02 the critic (value network) trained along with the shop head, as advisor/shop01c_result.md section 6 recommended | refining | Confirm / should have been frozen | Confirm | | |
+| 6 | The results dashboard still lists no shop recipe (shop01-shop02); add them in a quiet hour? | refining | Yes / no | Yes | | |
+| 7 | Close shop02 and start shop03 in a new thread (Opus 5.5 medium, facts first, advisor plan, fresh Fable freeze)? | blocking | Yes / no | Yes | | |
