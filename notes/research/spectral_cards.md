@@ -63,15 +63,20 @@ Each was confirmed by running jackdaw (probe output in brackets) against the quo
   jackdaw's gate (`consumables.py:460-461`: `len(jokers) > 0 and joker_limit > 1`) has no slot check, so the mask
   offers it; the result applies `create` (step g, `game.py:2640`) before `destroy_jokers` (step m), and the create
   is skipped at full slots (`game.py:2770-2772`). With 5/5 jokers: 5 jokers → 1, no copy. [probe 2] An agent that uses
-  Ankh at full slots loses four jokers for nothing, a trap the real game does not have.
+  Ankh at full slots loses four jokers for nothing, a trap the real game does not have. (In the real game Ankh is still a gamble: the surviving joker is random
+  over all jokers, `card.lua:1434`.)
 - **M3. Ankh's copy of a Negative joker stays Negative.** 1.0.1o strips the edition
   (`card.lua:1445-1449`: `copy_card(chosen_joker, nil, nil, nil, chosen_joker.edition and chosen_joker.edition.negative)`
-  and `set_edition(nil)`). jackdaw deep-copies (`card_factory.py:637-639`). Result: two Negative jokers and the slot
+  and `set_edition(nil)`). jackdaw deep-copies (`card_factory.py:636-638`). Result: two Negative jokers and the slot
   cap 6 → 7. [probe 3] A small free joker slot; a loophole candidate if an agent ever learns it.
 - **M4. Hex and Ectoplasm skip debuffed jokers.** jackdaw requires `not j.edition and not j.debuff`
   (`consumables.py:457, 1130, 1148`); 1.0.1o's `eligible_editionless_jokers` checks only `not v.edition`
   (`card.lua:4218-4222`). With a single debuffed joker jackdaw refuses both cards; the real game allows them. [probe 5]
   Rare in practice.
+- **M6 (RNG order only, not checked by a probe). Immolate picks its five cards from a differently ordered list.**
+  1.0.1o sorts the hand by `playing_card` id before `pseudoshuffle(temp_hand, pseudoseed('immolate'))`
+  (`card.lua:1342-1344`); jackdaw shuffles the hand as held, rank-sorted (`consumables.py:1053-1054`). Counts and
+  money match (probe 8); which five cards burn on a given seed may differ from the real game.
 - **M5. Cards made by Familiar, Grim, Incantation and Cryptid do not count as "added to the deck".** 1.0.1o calls
   `playing_card_joker_effects` after creating them (`card.lua:1217` for Cryptid, `:1338` for the other three; `misc_functions.lua:1580-1584` sends
   `playing_card_added`), which grows Hologram by X0.25 per card. jackdaw fires `playing_card_added` only for a
@@ -90,7 +95,7 @@ are `hidden` (`game.lua:587-588`) and never drawn from the normal Spectral pool 
 
 On Red Deck, White Stake:
 
-- **Not in shop card slots.** Red Deck's `spectral_rate` is 0 (`jackdaw/engine/shop.py:89`; only Ghost Deck raises
+- **Not in shop card slots.** Red Deck's `spectral_rate` is 0 (`jackdaw/engine/shop.py:66`, default 0.0; only Ghost Deck raises
   it, `back.py:122-124`). A loose Spectral never appears for sale.
 - **Spectral packs in the two booster slots.** 1.0.1o `game.lua:681-684`, identical in jackdaw's `BOOSTERS`:
 
@@ -104,8 +109,10 @@ On Red Deck, White Stake:
   0.043. The first shop of a run always has a Buffoon pack in slot 1 (`common_events.lua:1945-1947`).
 - **The Soul and Black Hole as rare replacements.** Every card generated for an Arcana or Spectral pack has a 0.3%
   chance to be The Soul, and every card for a Celestial or Spectral pack a 0.3% chance to be Black Hole
-  (`jackdaw/engine/pools.py:181, 219-227`, a port of `common_events.lua:2088-2100`; once used, each is excluded for
-  the rest of the run). The Soul therefore also turns up in Arcana packs, which C3 opens.
+  (`jackdaw/engine/pools.py:181, 219-227`, a port of `common_events.lua:2088-2100`). Each is excluded only while a
+  copy exists, on display in an open pack or held (`card.lua:349-354` sets `used_jokers`, `card.lua:4741-4748`
+  clears it on removal; jackdaw `_release_used_key`, `game.py:1200`); after it is used it can appear again. The
+  docstring at `pools.py:199` calls this a "once-per-run gate", which is loose. The Soul therefore also turns up in Arcana packs, which C3 opens.
 - **Omen Globe voucher** (requires Crystal Ball): each Arcana pack card has a 20% chance to be a Spectral instead
   (`jackdaw/engine/packs.py:150-160`). Shop C never redeems vouchers (`notes/decisions/shop01_facts.md:66-68`).
 - **Ethereal Tag**: a free Spectral Pack, offered from Ante 2 (`game.lua:240`, `min_ante = 2`;
@@ -122,7 +129,11 @@ and shop C in the shop (`notes/research/spectral_probe/measure_sources.py`, one 
 Ante 4.11 on average (1 win), so the later antes have few runs in them. At the first look at every shop visit the
 probe logged the booster slots and, for every Spectral, Arcana and Celestial pack on offer, generated the pack's
 cards on a deep copy of the game state (the real game is untouched). Rerolls do not change booster slots, so the
-first look is the whole offer.
+first look is the whole offer. Caveat on the contents: a pack's cards come from RNG streams keyed by pack kind and
+ante, and shop C opens no Arcana, Celestial or Spectral pack, so those streams never advance within an ante. Every
+later pack of the same kind in the same ante therefore replays the first one's draw (1,512 of 1,619 such later packs
+share their first two cards). The contents measure what **one pack of each kind per ante** would hold, not what
+opening every pack would give.
 
 - **Spectral packs per booster slot: 249 of 6,472 = 0.038.** The weights predict 0.043, or 0.041 once the forced
   Buffoon pack in each run's first shop is taken out (about 267 expected, 249 seen, about one standard deviation
@@ -136,11 +147,14 @@ first look is the whole offer.
   because its first shop has one slot fixed to Buffoon.
 - **What the packs held**: 664 cards, the 16 ordinary Spectrals 36-49 times each (uniform, as the pool is),
   Black Hole 4 times and The Soul once.
-- **The Soul and Black Hole across all pack kinds** (if every pack on offer were opened): The Soul in 8 Arcana
-  packs and 1 Spectral pack, **8 of 300 games (2.7%)**, six of them in Ante 1; Black Hole in 23 Celestial and 4
-  Spectral packs, **17 of 300 games (5.7%)**. These are what a run *could* reach by opening every pack, not what
-  shop C reaches: C opens no Spectral or Celestial pack, and C3 opens 0.79 Arcana packs per game
-  (`README.md`, C3 row).
+- **The Soul and Black Hole across all pack kinds.** Opening the first pack of each kind in each ante would have
+  shown The Soul in **8 of 300 games (2.7%)** (seven via Arcana, one via Spectral; five of the games in Ante 1) and
+  Black Hole in **17 of 300 games (5.7%)** (mostly Celestial). The raw counts in `logs/spectral/analyse_sources.txt`
+  (8 Arcana and 23 Celestial packs) include repeat sightings of the same draw. Opening *every* pack draws fresh
+  cards each time; at 22.4 Arcana and 22.5 Celestial cards offered per game and 0.3% per card, that gives about
+  **6.5% of games for The Soul (via Arcana) and 6.5% for Black Hole (via Celestial)** (arithmetic, not
+  measured); Spectral packs alone add about 0.7% each. Shop C reaches none of this: it opens no Spectral or
+  Celestial pack, and C3 opens 0.79 Arcana packs per game (`README.md`, C3 row).
 - **Other sources never fired**: no run held Seance or Sixth Sense at any shop visit, no Spectral entered a
   consumable slot, and no tag was awarded at all, because the hand-play networks never skip a blind (so the
   Ethereal Tag cannot occur).
@@ -164,12 +178,12 @@ a measure of what any agent gains from opening the packs.
   `jackdaw/env/observation.py:489-527`): its identity as one scaled float (`center_key_id / NUM_CENTER_KEYS`), its
   set, sell value, a usable-now flag, and target counts. Cards **inside an open pack** go through the playing-card
   encoder (`observation.py:1196-1197`); a Spectral has no rank or suit, so it reads as a face-down card: only the
-  face-down flag and its position (`observation.py:1033-1036`). This is the same blind spot
+  face-down flag and its position (`observation.py:1029-1032`). This is the same blind spot
   `notes/decisions/shop01_facts.md:85-88` found for jokers in Buffoon packs.
 - **Observation, `shop_actions` (shop01, shop01b).** `scripts/shop_view.py` adds one row per shop-phase action; a
   `PickPackCard` on a Spectral carries `encode_consumable`, its integer key for an embedding, and the number of card
-  targets (`shop_view.py:1-30`). Only the recipes with `shop_actions=True` read it (`scripts/scripted_shop.py:915-916`:
-  shop01 and shop01b). Every earlier network picks Spectrals blind.
+  targets (`shop_view.py:1-30`). Only the recipes with `shop_actions=True` read it (`scripts/scripted_shop.py:918-919`
+  at commit time: shop01 and shop01b). Every earlier network picks Spectrals blind.
 
 ### What our agents do with them (recorded panel games)
 
@@ -205,20 +219,23 @@ would do first.
 2. **A pack rule for the rare jackpots: inside any open pack, take The Soul or Black Hole if shown.** Hypothesis:
    a Legendary joker (Triboulet X2 per King or Queen scored, Chicot disabling every boss) or +1 level on every hand
    is worth more than any other card in the pack, so a teacher should always take it. It cannot be bought into: no
-   peeking means the rule fires only in packs C already opens (Buffoon, and Arcana under C3). Measured reach if every
-   pack were opened: The Soul 2.7% of games, Black Hole 5.7%; with C3's 0.79 Arcana packs per game it is far less.
+   peeking means the rule fires only in packs C already opens (Buffoon, and Arcana under C3). Reach if every pack
+   were opened: about 6.5% of games each for The Soul and Black Hole (section 2); with C3's 0.79 Arcana packs per
+   game, far less.
    Cost: a few lines in `scripted_shop._decide_pack` and a C3-style panel to confirm nothing breaks; the expected
    effect on the win rate is too small to measure on 300 seeds, so it is worth doing only alongside another change.
 3. **A Spectral-pack teacher arm (C3 extended): open Spectral packs and value the deck-building cards with the
    same before/after deck test.** Hypothesis: Deja Vu (Red Seal: the card scores twice), Cryptid (two copies of
    the best card), Familiar/Grim/Incantation (enhanced cards, which also unlock the deck-gated Steel Joker, Glass
    Joker and Lucky Cat that C never sees, `notes/design_ideas.md`), Talisman (Gold Seal, $3 per score) and Immolate
-   ($20 and five fewer cards) help a deck plan more than a $4-6 joker at the same moment. Hex, Ankh, Wraith and
-   Ectoplasm would be skipped (they destroy jokers, zero the money or cost hand size). What it needs:
+   ($20 and five fewer cards) help a deck plan more than a $4-6 joker at the same moment. A first version
+   would skip Hex, Ankh, Wraith and Ectoplasm (a policy choice, not a card fact: they destroy jokers, zero the money
+   or cost hand size; Ectoplasm's joker slot may be worth its price once M1 is fixed). What it needs:
    `deck_value.apply_tarot` extended to these effects (Familiar and friends are random, so valued by their
    expectation, not by the game's roll); `deck_value` must also count held-in-hand and repeat effects (Red Seal,
    Steel), which the owner's 1 Nov note already flags as unchecked. Cost: medium (a day of code and tests, then a
-   pre-registered C3-style panel, about 40 core-minutes per 300-seed panel per training seed, from shop01b_s1 + C's recorded 7.5 s per game). Expected effect:
+   pre-registered C3-style panel, about 19 core-minutes per 300-seed panel per training seed: the probe ran shop01b_s1 + C at 3.8 s per game on
+   one core; the recorded panel's 7.5 s per game, `runs/shop01b_s1_panel/ckpt/`, was measured with six workers). Expected effect:
    small and probably below detection, given C3's result and the lower pack frequency.
 
 What a network would need to use Spectrals itself (not proposed now): the `shop_actions` observation already
@@ -232,5 +249,28 @@ actions (one per hand card).
   `04_game_interface_and_platforms.md`, `notes/design_ideas.md`; only passing mentions).
 - No jackdaw test or scenario covers Ectoplasm's second use, Ankh at full slots, Ankh on a Negative joker, or
   Hologram with Familiar/Cryptid (`jackdaw/cli/scenarios/spectrals.py` uses each card once on a default board).
+- Probe 14 tests only an empty hand; targeting Spectrals inside an open pack (which deals a hand,
+  `game.py:1601-1612`) were not probed.
 - Own-shop event logs of how a network *uses* a held Spectral during a blind do not exist: `play_seed` logs only
-  shop-phase actions (`scripted_shop.py:756-757`).
+  shop-phase actions (`scripted_shop.py:759-760`).
+
+## 6. Review
+
+A fresh Claude Fable sub-agent reviewed the draft read-only (`notes/research/spectral_cards_review.md`, 7 Nov 2026).
+Each finding was checked against the source before it was applied:
+
+1. The Soul / Black Hole "every pack opened" figures were really "one pack per kind per ante" (unopened packs replay
+   one RNG draw; confirmed, 1,512 of 1,619 later same-kind packs share their first two cards). Section 2 now gives
+   both the measured per-ante figure and the arithmetic for opening every pack (about 6.5% each).
+2. The Soul and Black Hole are excluded only while a copy exists, not for the rest of the run (confirmed,
+   `card.lua:349-354, 4741-4748`). Fixed.
+3. "Six games in Ante 1" was five. Fixed.
+4. Rare-card pack counts include repeat sightings. Noted in section 2.
+5. Five drifted line citations. Fixed (`scripts/scripted_shop.py` changed under this note while it was written).
+6. The 7.5 s per game cost was a six-worker figure; the single-core figure (3.8 s) is now used.
+7. M2: the real game's Ankh is still a gamble. Added.
+8. "Skip Ectoplasm" was a policy choice worded as a card fact. Reworded.
+9. Immolate's RNG order (added as M6) and targeting inside an open pack (added to section 5) were not probed.
+
+The reviewer found no missed gameplay mismatch and confirmed all 18 card effects, M1-M5, the pack arithmetic and the
+other measured numbers.
