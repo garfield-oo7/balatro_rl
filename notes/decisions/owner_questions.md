@@ -51,3 +51,9 @@ Evidence: notebook entry 42; notes/decisions/advisor/shop02_result.md sections 4
 | 5 | Confirm: in shop02 the critic (value network) trained along with the shop head, as advisor/shop01c_result.md section 6 recommended | refining | Confirm / should have been frozen | Confirm | | |
 | 6 | The results dashboard still lists no shop recipe (shop01-shop02); add them in a quiet hour? | refining | Yes / no | Yes | | |
 | 7 | Close shop02 and start shop03 in a new thread (Opus 5.5 medium, facts first, advisor plan, fresh Fable freeze)? | blocking | Yes / no | Yes | | |
+
+## Lapsed question (7-8 Nov 2026)
+
+| # | Question | Kind | Options | Recommendation | Owner's answer | Rule taken |
+|---|---|---|---|---|---|---|
+| L1 | Add economy fields (buys by set, Planets, consumables, cash at entry, interest, reroll spend, jokers at end) to shop02's readouts as a dated amendment before they ran? | refining | A. yes / B. no | A | No answer before the readouts ran at 00:23 SGT 8 Nov (asked in four heartbeat replies) | Closed: readouts ran as frozen; the economy numbers in entry 42 come from the result review, after the freeze (trail review flag 7) |
