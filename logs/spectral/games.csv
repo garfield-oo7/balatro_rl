@@ -1,0 +1,301 @@
+seed,ante,blinds,won,shop_visits,spectral_held,tags,jokers_at_end
+6000,3,8,0,8,,,j_droll j_misprint j_raised_fist j_walkie_talkie j_troubadour
+6001,3,8,0,8,,,j_arrowhead j_seeing_double j_banner j_bootstraps
+6002,7,19,0,19,,,j_odd_todd j_green_joker j_abstract j_misprint j_square
+6003,4,11,0,11,,,j_clever j_half j_odd_todd j_lusty_joker j_card_sharp
+6004,4,11,0,11,,,j_jolly j_smiley j_mad j_banner
+6005,4,11,0,11,,,j_swashbuckler j_hanging_chad j_even_steven j_splash j_brainstorm
+6006,4,10,0,10,,,j_greedy_joker j_scholar j_loyalty_card j_juggler j_popcorn
+6007,7,20,0,20,,,j_abstract j_banner j_misprint j_shoot_the_moon j_cavendish
+6008,5,14,0,14,,,j_mad j_splash j_scary_face j_hallucination j_smiley
+6009,6,17,0,17,,,j_smiley j_blue_joker j_banner j_to_the_moon j_half
+6010,5,14,0,14,,,j_shoot_the_moon j_raised_fist j_splash j_odd_todd
+6011,5,13,0,13,,,j_blue_joker j_swashbuckler j_walkie_talkie j_smiley j_half
+6012,5,14,0,14,,,j_scholar j_raised_fist j_wily j_half j_ice_cream
+6013,2,4,0,4,,,j_half j_zany j_juggler j_joker
+6014,5,14,0,14,,,j_walkie_talkie j_ancient j_splash j_hanging_chad j_banner
+6015,1,0,0,0,,,
+6016,6,17,0,17,,,j_fibonacci j_brainstorm j_hanging_chad j_banner j_ancient
+6017,6,17,0,17,,,j_stuntman j_diet_cola j_half j_gluttenous_joker
+6018,6,16,0,16,,,j_half j_sock_and_buskin j_scary_face j_smiley j_banner
+6019,2,5,0,5,,,j_zany j_ramen j_juggler
+6020,4,11,0,11,,,j_raised_fist j_abstract j_fortune_teller j_ride_the_bus j_banner
+6021,5,13,0,13,,,j_blue_joker j_hanging_chad j_ramen j_gluttenous_joker j_smiley
+6022,4,11,0,11,,,j_jolly j_even_steven j_odd_todd j_mad j_blue_joker
+6023,2,5,0,5,,,j_splash j_duo j_photograph j_zany
+6024,2,5,0,5,,,j_odd_todd j_zany j_raised_fist j_juggler
+6025,2,5,0,5,,,j_walkie_talkie j_clever
+6026,1,2,0,2,,,j_blue_joker j_troubadour
+6027,5,13,0,13,,,j_chaos j_wrathful_joker j_supernova j_scary_face j_droll
+6028,4,10,0,10,,,j_greedy_joker j_zany j_odd_todd j_jolly j_arrowhead
+6029,4,11,0,11,,,j_hanging_chad j_gluttenous_joker j_joker j_smiley j_pareidolia
+6030,6,16,0,16,,,j_supernova j_blue_joker j_raised_fist j_swashbuckler j_card_sharp
+6031,5,13,0,13,,,j_raised_fist j_blue_joker j_greedy_joker j_half
+6032,4,11,0,11,,,j_blue_joker j_odd_todd j_banner j_crazy j_joker
+6033,1,1,0,1,,,j_juggler
+6034,5,13,0,13,,,j_runner j_abstract j_hologram j_joker j_loyalty_card
+6035,6,17,0,17,,,j_fibonacci j_scholar j_photograph j_odd_todd j_hanging_chad
+6036,4,9,0,9,,,j_zany j_even_steven j_lusty_joker j_splash
+6037,5,14,0,14,,,j_misprint j_fibonacci j_mad j_ice_cream j_duo
+6038,3,6,0,6,,,j_abstract j_luchador j_juggler j_red_card j_ancient
+6039,4,9,0,9,,,j_abstract j_mystic_summit j_credit_card j_to_the_moon j_crazy
+6040,5,14,0,14,,,j_jolly j_smiley j_ramen j_splash
+6041,9,24,1,23,,,j_banner j_juggler j_half j_stuntman j_duo
+6042,6,15,0,15,,,j_abstract j_blue_joker j_card_sharp j_crazy j_loyalty_card
+6043,6,17,0,17,,,j_banner j_shoot_the_moon j_misprint j_wily j_ramen
+6044,7,19,0,19,,,j_smiley j_abstract j_ancient j_banner j_hanging_chad
+6045,2,4,0,4,,,j_green_joker j_blackboard
+6046,4,11,0,11,,,j_walkie_talkie j_jolly j_lusty_joker j_banner j_bloodstone
+6047,4,11,0,11,,,j_abstract j_blackboard j_zany j_blue_joker j_crafty
+6048,4,11,0,11,,,j_greedy_joker j_swashbuckler j_walkie_talkie j_banner j_bootstraps
+6049,5,14,0,14,,,j_misprint j_business j_mad j_card_sharp j_ice_cream
+6050,4,10,0,10,,,j_blue_joker j_droll j_hanging_chad j_card_sharp j_gluttenous_joker
+6051,1,1,0,1,,,j_hanging_chad j_juggler
+6052,3,8,0,8,,,j_crazy j_crafty j_shoot_the_moon j_splash j_flower_pot
+6053,6,16,0,16,,,j_chaos j_joker j_half j_blue_joker j_misprint
+6054,5,13,0,13,,,j_runner j_abstract j_raised_fist j_jolly j_ice_cream
+6055,6,16,0,16,,,j_zany j_blue_joker j_swashbuckler j_ramen j_wily
+6056,5,14,0,14,,,j_duo j_odd_todd j_green_joker j_supernova j_hanging_chad
+6057,5,12,0,12,,,j_supernova j_swashbuckler j_mad j_scholar j_ice_cream
+6058,5,12,0,12,,,j_smiley j_green_joker j_splash j_jolly j_ice_cream
+6059,2,3,0,3,,,j_ice_cream j_juggler
+6060,4,11,0,11,,,j_banner j_crazy j_raised_fist j_half j_greedy_joker
+6061,4,11,0,11,,,j_crazy j_square j_runner j_mad j_devious
+6062,3,8,0,8,,,j_photograph j_even_steven j_clever j_scholar j_joker
+6063,6,17,0,17,,,j_stuntman j_walkie_talkie j_scholar j_raised_fist j_green_joker
+6064,4,11,0,11,,,j_supernova j_card_sharp j_ice_cream j_half j_photograph
+6065,3,8,0,8,,,j_odd_todd j_supernova j_half j_shoot_the_moon
+6066,5,14,0,14,,,j_walkie_talkie j_hanging_chad j_ramen j_onyx_agate j_banner
+6067,4,11,0,11,,,j_card_sharp j_lusty_joker j_splash j_shoot_the_moon j_sly
+6068,5,12,0,12,,,j_gluttenous_joker j_mad j_sly j_clever
+6069,1,1,0,1,,,j_troubadour
+6070,2,4,0,4,,,j_blue_joker
+6071,5,14,0,14,,,j_fibonacci j_gluttenous_joker j_flower_pot j_banner j_even_steven
+6072,1,1,0,1,,,j_juggler j_smiley
+6073,4,11,0,11,,,j_joker j_blue_joker j_blackboard j_ice_cream j_shoot_the_moon
+6074,5,14,0,14,,,j_photograph j_misprint j_blue_joker j_banner j_fibonacci
+6075,5,14,0,14,,,j_green_joker j_smiley j_gluttenous_joker j_clever j_swashbuckler
+6076,2,5,0,5,,,j_joker j_splash j_clever j_duo
+6077,4,9,0,9,,,j_scholar j_droll j_ice_cream
+6078,1,1,0,1,,,j_gluttenous_joker j_troubadour
+6079,4,11,0,11,,,j_shoot_the_moon j_abstract j_hallucination j_stuntman j_jolly
+6080,2,5,0,5,,,j_scary_face j_photograph j_bootstraps j_card_sharp j_troubadour
+6081,1,2,0,2,,,j_splash
+6082,3,7,0,7,,,j_blue_joker j_gluttenous_joker j_scary_face j_card_sharp
+6083,6,16,0,16,,,j_scary_face j_misprint j_pareidolia j_smiley j_splash
+6084,5,12,0,12,,,j_ramen j_baseball j_mad j_lusty_joker j_sly
+6085,6,16,0,16,,,j_sly j_banner j_raised_fist j_odd_todd j_half
+6086,5,14,0,14,,,j_supernova j_banner j_hanging_chad j_green_joker j_scholar
+6087,4,11,0,11,,,j_devious j_smiley j_gluttenous_joker j_raised_fist j_abstract
+6088,5,13,0,13,,,j_even_steven j_abstract j_swashbuckler j_splash j_scary_face
+6089,1,2,0,2,,,j_flower_pot
+6090,6,17,0,17,,,j_half j_scary_face j_hanging_chad j_joker j_card_sharp
+6091,4,11,0,11,,,j_wrathful_joker j_misprint j_joker j_space j_scary_face
+6092,1,1,0,1,,,j_troubadour
+6093,5,14,0,14,,,j_fibonacci j_abstract j_card_sharp j_ramen
+6094,5,13,0,13,,,j_abstract j_splash j_odd_todd j_raised_fist
+6095,5,14,0,14,,,j_mad j_abstract j_blue_joker j_wrathful_joker j_photograph
+6096,5,14,0,14,,,j_mad j_arrowhead j_ramen j_blue_joker j_even_steven
+6097,5,14,0,14,,,j_even_steven j_banner j_jolly j_ice_cream
+6098,5,13,0,13,,,j_joker j_misprint j_jolly j_sly j_blue_joker
+6099,2,3,0,3,,,
+6100,2,5,0,5,,,j_green_joker j_runner j_wily j_card_sharp j_troubadour
+6101,5,14,0,14,,,j_stencil j_clever j_even_steven j_blue_joker j_fibonacci
+6102,4,11,0,11,,,j_jolly j_order j_raised_fist j_gluttenous_joker j_smiley
+6103,5,12,0,12,,,j_lusty_joker j_crazy j_devious j_abstract j_splash
+6104,1,1,0,1,,,j_juggler
+6105,5,14,0,14,,,j_joker j_abstract j_raised_fist j_hanging_chad j_scary_face
+6106,2,5,0,5,,,j_juggler j_scary_face j_joker j_wrathful_joker j_zany
+6107,1,2,0,2,,,j_wrathful_joker j_juggler
+6108,5,14,0,14,,,j_walkie_talkie j_blue_joker j_even_steven j_photograph j_abstract
+6109,6,16,0,16,,,j_abstract j_hanging_chad j_blue_joker j_ancient j_ramen
+6110,6,17,0,17,,,j_green_joker j_raised_fist j_misprint j_ramen
+6111,5,14,0,14,,,j_photograph j_scholar j_clever j_fibonacci j_abstract
+6112,6,17,0,17,,,j_green_joker j_runner j_shoot_the_moon j_hanging_chad j_banner
+6113,5,13,0,13,,,j_jolly j_mad j_banner j_lusty_joker
+6114,4,11,0,11,,,j_wrathful_joker j_misprint j_baron j_wily j_greedy_joker
+6115,6,17,0,17,,,j_drunkard j_half j_chaos j_stuntman
+6116,6,16,0,16,,,j_half j_abstract j_odd_todd j_banner
+6117,5,14,0,14,,,j_hanging_chad j_shoot_the_moon j_sly j_wrathful_joker j_swashbuckler
+6118,5,13,0,13,,,j_jolly j_swashbuckler j_misprint j_sly j_wily
+6119,5,12,0,12,,,j_gluttenous_joker j_even_steven j_splash j_scary_face j_gros_michel
+6120,4,11,0,11,,,j_walkie_talkie j_banner j_splash j_mad j_greedy_joker
+6121,7,20,0,20,,,j_abstract j_half j_blue_joker j_banner j_supernova
+6122,2,4,0,4,,,j_droll j_blue_joker j_juggler j_troubadour
+6123,4,10,0,10,,,j_abstract j_photograph j_fortune_teller j_egg j_business
+6124,5,14,0,14,,,j_blue_joker j_swashbuckler j_banner j_half j_devious
+6125,5,13,0,13,,,j_mad j_swashbuckler j_scholar j_green_joker j_supernova
+6126,6,17,0,17,,,j_half j_arrowhead j_misprint j_blue_joker j_banner
+6127,4,9,0,9,,,j_splash j_photograph j_misprint j_even_steven
+6128,2,4,0,4,,,j_ancient j_splash j_crafty
+6129,2,5,0,5,,,j_banner j_crazy
+6130,2,4,0,4,,,j_sly j_ramen j_juggler
+6131,5,14,0,14,,,j_lusty_joker j_ramen j_banner j_half j_abstract
+6132,6,17,0,17,,,j_ramen j_abstract j_odd_todd j_fibonacci j_hanging_chad
+6133,3,8,0,8,,,j_walkie_talkie j_wrathful_joker j_wily j_popcorn j_trio
+6134,5,13,0,13,,,j_zany j_swashbuckler j_wee j_sly j_banner
+6135,4,11,0,11,,,j_even_steven j_clever j_supernova j_swashbuckler j_abstract
+6136,2,5,0,5,,,j_faceless j_mad j_juggler
+6137,5,13,0,13,,,j_joker j_clever j_sly j_gift j_zany
+6138,6,16,0,16,,,j_shoot_the_moon j_crafty j_blue_joker j_abstract
+6139,4,11,0,11,,,j_trio j_runner j_scholar j_sock_and_buskin j_droll
+6140,4,11,0,11,,,j_supernova j_splash j_seeing_double j_crazy j_swashbuckler
+6141,2,5,0,5,,,j_shoot_the_moon j_wrathful_joker j_crafty j_green_joker j_jolly
+6142,5,14,0,14,,,j_jolly j_scary_face j_raised_fist j_banner j_ramen
+6143,5,13,0,13,,,j_misprint j_joker j_marble j_raised_fist
+6144,3,8,0,8,,,j_supernova j_misprint j_flower_pot j_juggler j_popcorn
+6145,1,2,0,2,,,j_crafty
+6146,6,15,0,15,,,j_trousers j_hanging_chad j_half j_raised_fist j_walkie_talkie
+6147,5,14,0,14,,,j_madness j_scholar
+6148,5,14,0,14,,,j_blue_joker j_misprint j_odd_todd j_jolly j_banner
+6149,4,11,0,11,,,j_arrowhead j_half j_wily j_selzer j_stuntman
+6150,2,3,0,3,,,j_scholar j_juggler j_half
+6151,1,2,0,2,,,j_turtle_bean
+6152,4,10,0,10,,,j_joker j_arrowhead j_wrathful_joker j_scholar j_juggler
+6153,5,12,0,12,,,j_odd_todd j_supernova j_jolly j_sly
+6154,4,11,0,11,,,j_even_steven j_scary_face j_ice_cream j_photograph
+6155,6,17,0,17,,,j_banner j_dusk j_abstract j_supernova j_odd_todd
+6156,2,4,0,4,,,j_greedy_joker
+6157,5,14,0,14,,,j_lusty_joker j_swashbuckler j_cartomancer j_fibonacci
+6158,2,5,0,5,,,j_photograph j_splash j_misprint j_joker j_scary_face
+6159,4,10,0,10,,,j_four_fingers j_joker j_swashbuckler j_ring_master j_swashbuckler
+6160,5,14,0,14,,,j_bloodstone j_hanging_chad j_raised_fist j_shoot_the_moon j_odd_todd
+6161,7,19,0,19,,,j_trousers j_clever j_raised_fist j_photograph
+6162,4,11,0,11,,,j_hack j_scary_face j_clever j_square j_walkie_talkie
+6163,2,3,0,3,,,j_crafty j_scholar
+6164,1,1,0,1,,,j_trio
+6165,3,8,0,8,,,j_stencil j_devious j_wrathful_joker j_blue_joker
+6166,4,11,0,11,,,j_photograph j_splash j_wrathful_joker j_flower_pot j_odd_todd
+6167,5,13,0,13,,,j_splash j_misprint j_blue_joker j_jolly j_riff_raff
+6168,2,5,0,5,,,j_clever j_half j_odd_todd j_juggler
+6169,4,11,0,11,,,j_devious j_lusty_joker j_raised_fist j_sock_and_buskin j_popcorn
+6170,4,11,0,11,,,j_blue_joker j_onyx_agate j_flower_pot j_raised_fist j_wrathful_joker
+6171,5,13,0,13,,,j_raised_fist j_misprint j_scholar j_banner
+6172,6,16,0,16,,,j_smiley j_odd_todd j_half j_ramen j_blue_joker
+6173,6,15,0,15,,,j_sly j_abstract j_blue_joker j_ride_the_bus j_ice_cream
+6174,5,12,0,12,,,j_blue_joker j_smeared j_raised_fist j_ice_cream j_wrathful_joker
+6175,3,8,0,8,,,j_juggler j_ice_cream j_shoot_the_moon j_matador j_zany
+6176,4,11,0,11,,,j_runner j_mad j_business j_banner j_joker
+6177,1,0,0,0,,,
+6178,5,14,0,14,,,j_hanging_chad j_misprint j_mad j_fibonacci j_greedy_joker
+6179,2,5,0,5,,,
+6180,5,14,0,14,,,j_gluttenous_joker j_wrathful_joker j_walkie_talkie j_blue_joker j_abstract
+6181,5,13,0,13,,,j_sly j_smiley j_even_steven j_hanging_chad
+6182,5,12,0,12,,,j_supernova j_splash j_banner j_shoot_the_moon
+6183,4,11,0,11,,,j_smiley j_half j_walkie_talkie j_odd_todd j_splash
+6184,1,2,0,2,,,j_juggler
+6185,6,16,0,16,,,j_banner j_gluttenous_joker j_hanging_chad j_merry_andy j_jolly
+6186,5,13,0,13,,,j_misprint j_walkie_talkie j_joker j_scary_face j_splash
+6187,4,9,0,9,,,j_odd_todd j_lusty_joker j_even_steven j_four_fingers j_scary_face
+6188,4,11,0,11,,,j_joker j_even_steven j_clever j_odd_todd j_jolly
+6189,3,8,0,8,,,j_juggler j_even_steven j_devious j_crazy j_gros_michel
+6190,4,10,0,10,,,j_scholar j_card_sharp j_smiley j_mad j_gluttenous_joker
+6191,1,0,0,0,,,
+6192,6,15,0,15,,,j_fibonacci j_even_steven j_abstract j_square
+6193,4,11,0,11,,,j_even_steven j_fibonacci j_splash j_flower_pot j_odd_todd
+6194,2,5,0,5,,,j_greedy_joker j_idol j_swashbuckler j_walkie_talkie j_troubadour
+6195,6,17,0,17,,,j_smiley j_swashbuckler j_supernova j_duo j_hanging_chad
+6196,4,11,0,11,,,j_scholar j_splash j_half j_banner
+6197,5,14,0,14,,,j_half j_banner j_shoot_the_moon j_swashbuckler j_abstract
+6198,5,13,0,13,,,j_blue_joker j_clever j_jolly j_misprint
+6199,3,8,0,8,,,j_raised_fist j_sock_and_buskin j_joker j_hanging_chad j_jolly
+6200,2,4,0,4,,,
+6201,3,8,0,8,,,j_devious j_joker j_greedy_joker j_zany j_gluttenous_joker
+6202,4,11,0,11,,,j_photograph j_raised_fist j_misprint j_jolly j_even_steven
+6203,6,17,0,17,,,j_splash j_green_joker j_abstract j_walkie_talkie j_trio
+6204,6,17,0,17,,,j_half j_abstract j_blue_joker j_misprint j_card_sharp
+6205,5,14,0,14,,,j_raised_fist j_greedy_joker j_acrobat j_stencil
+6206,4,10,0,10,,,j_sly j_mad j_tribe j_joker j_odd_todd
+6207,2,5,0,5,,,j_splash j_greedy_joker j_supernova j_turtle_bean
+6208,5,14,0,14,,,j_joker j_jolly j_smiley j_sly j_trio
+6209,1,2,0,2,,,j_fibonacci j_turtle_bean
+6210,5,14,0,14,,,j_sly j_shoot_the_moon j_mime j_ice_cream
+6211,4,11,0,11,,,j_even_steven j_scholar j_joker j_shoot_the_moon j_devious
+6212,5,13,0,13,,,j_even_steven j_swashbuckler j_gros_michel j_blue_joker
+6213,4,9,0,9,,,j_splash j_sly j_four_fingers j_gluttenous_joker j_greedy_joker
+6214,5,14,0,14,,,j_raised_fist j_jolly j_mad j_banner
+6215,5,14,0,14,,,j_marble j_clever j_gluttenous_joker j_abstract j_joker
+6216,4,9,0,9,,,j_crazy j_mad j_four_fingers j_swashbuckler j_splash
+6217,3,8,0,8,,,j_square j_swashbuckler j_mystic_summit j_invisible j_juggler
+6218,2,5,0,5,,,j_banner j_droll j_mad j_stuntman
+6219,3,8,0,8,,,j_jolly j_supernova j_splash j_shoot_the_moon
+6220,5,14,0,14,,,j_shoot_the_moon j_abstract j_smeared j_drunkard j_wrathful_joker
+6221,1,2,0,2,,,j_wily j_juggler
+6222,3,8,0,8,,,j_even_steven j_walkie_talkie j_wily j_gluttenous_joker j_mad
+6223,3,8,0,8,,,j_raised_fist j_wily j_splash j_walkie_talkie
+6224,5,14,0,14,,,j_green_joker j_8_ball j_blue_joker j_raised_fist j_splash
+6225,3,8,0,8,,,j_droll j_misprint j_raised_fist j_greedy_joker j_turtle_bean
+6226,4,9,0,9,,,j_gluttenous_joker j_banner j_ice_cream j_juggler j_zany
+6227,7,20,0,20,,,j_abstract j_blue_joker j_half j_banner j_brainstorm
+6228,5,13,0,13,,,j_misprint j_jolly j_swashbuckler j_odd_todd
+6229,1,2,0,2,,,j_clever j_juggler
+6230,1,1,0,1,,,j_turtle_bean
+6231,1,1,0,1,,,j_juggler
+6232,5,13,0,13,,,j_even_steven j_ramen j_splash j_ancient j_banner
+6233,2,4,0,4,,,j_even_steven j_juggler j_wrathful_joker j_lusty_joker
+6234,4,10,0,10,,,j_four_fingers j_abstract j_stencil j_juggler j_ice_cream
+6235,5,14,0,14,,,j_shoot_the_moon j_clever j_raised_fist j_jolly j_banner
+6236,5,14,0,14,,,j_swashbuckler j_smiley j_walkie_talkie j_clever
+6237,5,13,0,13,,,j_walkie_talkie j_banner j_devious j_hanging_chad j_greedy_joker
+6238,5,14,0,14,,,j_arrowhead j_jolly j_misprint j_banner j_blue_joker
+6239,1,2,0,2,,,j_splash
+6240,3,8,0,8,,,j_zany j_troubadour j_even_steven j_clever j_banner
+6241,5,14,0,14,,,j_odd_todd j_raised_fist j_mad j_green_joker j_supernova
+6242,4,10,0,10,,,j_mad j_abstract j_walkie_talkie j_swashbuckler j_hallucination
+6243,3,6,0,6,,,j_photograph j_troubadour j_odd_todd j_clever j_greedy_joker
+6244,1,1,0,1,,,j_troubadour
+6245,5,14,0,14,,,j_superposition j_even_steven j_swashbuckler j_half
+6246,6,15,0,15,,,j_scholar j_abstract j_clever j_gros_michel j_swashbuckler
+6247,4,11,0,11,,,j_square j_clever j_wrathful_joker j_odd_todd j_walkie_talkie
+6248,5,14,0,14,,,j_blue_joker j_jolly j_wrathful_joker j_stuntman
+6249,6,15,0,15,,,j_shoot_the_moon j_clever j_raised_fist j_swashbuckler
+6250,4,11,0,11,,,j_walkie_talkie j_mad j_shoot_the_moon j_arrowhead j_card_sharp
+6251,6,16,0,16,,,j_stuntman j_smeared j_swashbuckler j_misprint j_troubadour
+6252,5,14,0,14,,,j_blue_joker j_even_steven j_jolly j_duo j_half
+6253,1,1,0,1,,,j_troubadour
+6254,6,16,0,16,,,j_blackboard j_fibonacci j_odd_todd j_wily j_blue_joker
+6255,5,13,0,13,,,j_misprint j_lusty_joker j_banner j_jolly j_odd_todd
+6256,5,14,0,14,,,j_smiley j_sly j_banner j_mad j_raised_fist
+6257,7,20,0,20,,,j_fibonacci j_banner j_swashbuckler j_ramen j_raised_fist
+6258,1,2,0,2,,,j_hack
+6259,6,16,0,16,,,j_green_joker j_misprint j_half j_odd_todd j_delayed_grat j_duo
+6260,4,11,0,11,,,j_splash j_supernova j_flash j_misprint j_sly
+6261,5,14,0,14,,,j_jolly j_bootstraps j_riff_raff j_seeing_double j_ice_cream
+6262,5,14,0,14,,,j_space j_seeing_double j_sly j_fibonacci
+6263,2,5,0,5,,,j_hanging_chad j_even_steven j_four_fingers
+6264,4,10,0,10,,,j_blue_joker j_green_joker j_supernova j_gluttenous_joker j_turtle_bean
+6265,4,11,0,11,,,j_ancient j_banner j_swashbuckler j_sly j_blue_joker
+6266,5,13,0,13,,,j_trio j_crafty j_raised_fist j_photograph j_banner
+6267,7,19,0,19,,,j_misprint j_banner j_ramen j_stuntman
+6268,6,16,0,16,,,j_delayed_grat j_blackboard j_abstract j_ramen
+6269,5,14,0,14,,,j_banner j_even_steven j_half j_sly j_card_sharp
+6270,5,14,0,14,,,j_green_joker j_arrowhead j_smiley j_supernova j_odd_todd
+6271,7,19,0,19,,,j_banner j_odd_todd j_drunkard j_blue_joker j_duo
+6272,5,13,0,13,,,j_supernova j_faceless j_wrathful_joker j_jolly j_misprint
+6273,5,14,0,14,,,j_abstract j_walkie_talkie j_blue_joker j_jolly j_banner
+6274,4,11,0,11,,,j_blue_joker j_scary_face j_smiley j_pareidolia j_turtle_bean
+6275,1,2,0,2,,,j_bootstraps j_walkie_talkie
+6276,4,11,0,11,,,j_hanging_chad j_photograph j_swashbuckler j_greedy_joker j_raised_fist
+6277,2,5,0,5,,,j_greedy_joker
+6278,6,17,0,17,,,j_trousers j_lusty_joker j_seeing_double j_runner j_blue_joker
+6279,2,5,0,5,,,j_scholar j_photograph
+6280,5,14,0,14,,,j_joker j_odd_todd j_onyx_agate j_wrathful_joker j_faceless
+6281,4,10,0,10,,,j_lusty_joker j_walkie_talkie j_splash j_joker j_crafty
+6282,7,19,0,19,,,j_swashbuckler j_misprint j_stuntman j_clever j_splash
+6283,2,3,0,3,,,j_photograph j_juggler
+6284,5,14,0,14,,,j_blue_joker j_half j_abstract j_popcorn
+6285,4,10,0,10,,,j_crazy j_misprint j_raised_fist j_joker j_turtle_bean
+6286,5,13,0,13,,,j_mad j_odd_todd j_swashbuckler j_blue_joker
+6287,5,13,0,13,,,j_sly j_blue_joker j_joker j_shoot_the_moon j_ice_cream
+6288,6,16,0,16,,,j_scary_face j_half j_shoot_the_moon j_misprint j_jolly
+6289,1,2,0,2,,,j_bloodstone j_juggler
+6290,6,16,0,16,,,j_banner j_swashbuckler j_abstract j_misprint j_blackboard
+6291,5,13,0,13,,,j_crazy j_jolly j_walkie_talkie j_odd_todd j_half
+6292,6,17,0,17,,,j_scholar j_splash j_stuntman j_misprint j_even_steven
+6293,5,13,0,13,,,j_mail j_half j_ice_cream j_smiley j_misprint
+6294,3,8,0,8,,,j_clever j_even_steven j_splash j_bull j_joker
+6295,5,14,0,14,,,j_banner j_clever j_odd_todd j_raised_fist j_gros_michel
+6296,5,14,0,14,,,j_misprint j_banner j_card_sharp j_blue_joker j_popcorn
+6297,1,2,0,2,,,j_onyx_agate
+6298,3,8,0,8,,,j_lusty_joker j_blackboard j_even_steven j_juggler j_smiley j_scholar
+6299,4,9,0,9,,,j_lusty_joker j_abstract j_misprint j_jolly j_trio

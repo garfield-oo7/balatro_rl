@@ -1,0 +1,155 @@
+ft01_s1@1M_A                 games   300  
+ft01_s1@1M_C                 games   300  open_buffoon=337
+ft01_s1@1M_C3                games   300  open_arcana=238 open_buffoon=340
+ft01_s1@500k_A               games   300  
+ft01_s1@500k_C               games   300  open_buffoon=350
+ft01_s2@1M_A                 games   300  
+ft01_s2@1M_C                 games   300  open_buffoon=350
+ft01_s2@500k_A               games   300  
+ft01_s2@500k_C               games   300  open_buffoon=346
+ft01_s3@1M_A                 games   300  
+ft01_s3@1M_C                 games   300  open_buffoon=349
+ft01_s3@500k_A               games   300  
+ft01_s3@500k_C               games   300  open_buffoon=345
+gapw01_s1_A                  games   300  
+gapw01_s1_C                  games   300  open_buffoon=335
+gapw01_s2_A                  games   300  
+gapw01_s2_C                  games   300  open_buffoon=329
+gapw01_s3_A                  games   300  
+gapw01_s3_C                  games   300  open_buffoon=336
+run07_s1_A                   games   600  PickPackCard_spectral=42 open_arcana=218 open_buffoon=284 open_celestial=196 open_spectral=42 open_standard=172
+                              spectral picks: c_deja_vu=8 c_talisman=6 c_trance=6 c_medium=4 c_incantation=4 c_cryptid=4 c_familiar=4 c_ankh=4 c_grim=2
+run07_s1_C2                  games   300  open_buffoon=311
+run07_s1_C2s                 games   300  open_buffoon=330
+run07_s1_D2                  games   300  open_buffoon=286
+run07_s1_E2                  games   300  open_buffoon=302
+run07_s2_A                   games   600  PickPackCard_spectral=6 open_arcana=56 open_buffoon=232 open_celestial=34 open_spectral=6 open_standard=54
+                              spectral picks: c_deja_vu=4 c_grim=2
+run07_s2_C2                  games   300  open_buffoon=309
+run07_s2_C2s                 games   300  open_buffoon=329
+run07_s2_D2                  games   300  open_buffoon=291
+run07_s2_E2                  games   300  open_buffoon=309
+run07_s3_A                   games   600  PickPackCard_spectral=28 open_arcana=172 open_buffoon=216 open_celestial=140 open_spectral=28 open_standard=174
+                              spectral picks: c_talisman=8 c_medium=4 c_cryptid=4 c_deja_vu=4 c_trance=4 c_wraith=2 c_ectoplasm=2
+run07_s3_C2                  games   300  open_buffoon=308
+run07_s3_C2s                 games   300  open_buffoon=327
+run07_s3_D2                  games   300  open_buffoon=283
+run07_s3_E2                  games   300  open_buffoon=303
+run08_s1@2M_A                games   300  
+run08_s1@2M_C                games   300  open_buffoon=356
+run08_s1@3.35M_A             games   300  
+run08_s1@3.35M_C             games   300  open_buffoon=349
+run08_s1_A                   games   300  
+run08_s1_C                   games   300  open_buffoon=345
+run08_s2@2M_A                games   300  
+run08_s2@2M_C                games   300  open_buffoon=344
+run08_s2@3.35M_A             games   300  
+run08_s2@3.35M_C             games   300  open_buffoon=331
+run08_s2_A                   games   300  
+run08_s2_C                   games   300  open_buffoon=328
+run08_s3@2M_A                games   300  
+run08_s3@2M_C                games   300  open_buffoon=345
+run08_s3@3.35M_A             games   300  
+run08_s3@3.35M_C             games   300  open_buffoon=336
+run08_s3_A                   games   300  
+run08_s3_C                   games   300  open_buffoon=340
+run09_s1_A                   games   300  PickPackCard_spectral=21 open_arcana=92 open_buffoon=189 open_celestial=87 open_spectral=18 open_standard=79
+                              spectral picks: c_trance=4 c_medium=2 c_talisman=2 c_wraith=2 c_incantation=2 c_deja_vu=2 c_cryptid=1 c_grim=1 c_ouija=1 c_ectoplasm=1 c_familiar=1 c_black_hole=1 c_immolate=1
+run09_s1_C                   games   300  open_buffoon=341
+run09m_s1@2M_A               games   300  PickPackCard_spectral=5 open_arcana=28 open_buffoon=58 open_celestial=24 open_spectral=5 open_standard=20
+                              spectral picks: c_medium=1 c_talisman=1 c_cryptid=1 c_deja_vu=1 c_wraith=1
+run09m_s1@2M_C               games   300  open_buffoon=341
+run09m_s1_A                  games   300  PickPackCard_spectral=6 open_arcana=40 open_buffoon=60 open_celestial=36 open_spectral=9 open_standard=39
+                              spectral picks: c_familiar=2 c_talisman=1 c_ouija=1 c_deja_vu=1 c_cryptid=1
+run09m_s1_C                  games   300  open_buffoon=350
+run09m_s2@2M_A               games   300  PickPackCard_spectral=7 open_arcana=38 open_buffoon=88 open_celestial=41 open_spectral=6 open_standard=46
+                              spectral picks: c_deja_vu=1 c_talisman=1 c_trance=1 c_cryptid=1 c_black_hole=1 c_grim=1 c_medium=1
+run09m_s2@2M_C               games   300  open_buffoon=341
+run09m_s2_A                  games   300  PickPackCard_spectral=9 open_arcana=48 open_buffoon=93 open_celestial=58 open_spectral=9 open_standard=65
+                              spectral picks: c_talisman=3 c_deja_vu=2 c_trance=2 c_familiar=1 c_aura=1
+run09m_s2_C                  games   300  open_buffoon=345
+run09m_s3@2M_A               games   300  PickPackCard_spectral=6 open_arcana=37 open_buffoon=76 open_celestial=34 open_spectral=5 open_standard=36
+                              spectral picks: c_wraith=2 c_medium=1 c_black_hole=1 c_talisman=1 c_trance=1
+run09m_s3@2M_C               games   300  open_buffoon=355
+run09m_s3_A                  games   300  PickPackCard_spectral=14 open_arcana=87 open_buffoon=119 open_celestial=78 open_spectral=12 open_standard=63
+                              spectral picks: c_medium=2 c_ouija=2 c_incantation=2 c_deja_vu=2 c_aura=1 c_trance=1 c_immolate=1 c_familiar=1 c_ectoplasm=1 c_cryptid=1
+run09m_s3_C                  games   300  open_buffoon=346
+run09m_s4@2M_A               games   300  PickPackCard_spectral=15 open_arcana=71 open_buffoon=81 open_celestial=63 open_spectral=14 open_standard=68
+                              spectral picks: c_trance=3 c_talisman=2 c_deja_vu=2 c_ankh=1 c_ouija=1 c_grim=1 c_medium=1 c_black_hole=1 c_wraith=1 c_immolate=1 c_sigil=1
+run09m_s4@2M_C               games   300  open_buffoon=348
+run09m_s4_A                  games   300  PickPackCard_spectral=22 open_arcana=164 open_buffoon=139 open_celestial=141 open_spectral=22 open_standard=150
+                              spectral picks: c_deja_vu=6 c_trance=3 c_wraith=2 c_cryptid=2 c_medium=2 c_talisman=1 c_incantation=1 c_ankh=1 c_aura=1 c_grim=1 c_sigil=1 c_hex=1
+run09m_s4_C                  games   300  open_buffoon=363
+run09m_s5@2M_A               games   300  PickPackCard_spectral=16 open_arcana=61 open_buffoon=46 open_celestial=72 open_spectral=13 open_standard=66
+                              spectral picks: c_deja_vu=3 c_talisman=3 c_medium=2 c_hex=1 c_familiar=1 c_immolate=1 c_ouija=1 c_trance=1 c_black_hole=1 c_aura=1 c_ankh=1
+run09m_s5@2M_C               games   300  open_buffoon=341
+run09m_s5_A                  games   300  PickPackCard_spectral=3 open_arcana=33 open_buffoon=51 open_celestial=20 open_spectral=3 open_standard=38
+                              spectral picks: c_immolate=1 c_cryptid=1 c_trance=1
+run09m_s5_C                  games   300  open_buffoon=344
+run10_s1@2M_A                games   300  PickPackCard_spectral=15 open_arcana=75 open_buffoon=96 open_celestial=91 open_spectral=14 open_standard=72
+                              spectral picks: c_cryptid=2 c_talisman=2 c_familiar=2 c_wraith=2 c_trance=1 c_aura=1 c_sigil=1 c_deja_vu=1 c_ouija=1 c_black_hole=1 c_ankh=1
+run10_s1@2M_C                games   300  open_buffoon=343
+run10_s1_A                   games   300  PickPackCard_spectral=20 open_arcana=104 open_buffoon=114 open_celestial=104 open_spectral=17 open_standard=106
+                              spectral picks: c_cryptid=5 c_medium=3 c_deja_vu=2 c_trance=2 c_talisman=2 c_sigil=2 c_black_hole=2 c_incantation=1 c_ectoplasm=1
+run10_s1_C                   games   300  open_buffoon=343
+run10_s3@2M_A                games   300  PickPackCard_spectral=2 open_arcana=7 open_buffoon=60 open_celestial=16 open_spectral=2 open_standard=17
+                              spectral picks: c_aura=1 c_cryptid=1
+run10_s3@2M_C                games   300  open_buffoon=349
+run10_s3_A                   games   300  PickPackCard_spectral=13 open_arcana=80 open_buffoon=142 open_celestial=79 open_spectral=12 open_standard=84
+                              spectral picks: c_deja_vu=2 c_medium=2 c_sigil=2 c_incantation=2 c_ankh=1 c_ouija=1 c_black_hole=1 c_wraith=1 c_familiar=1
+run10_s3_C                   games   300  open_buffoon=350
+run10_s4@2M_A                games   300  PickPackCard_spectral=16 open_arcana=110 open_buffoon=73 open_celestial=100 open_spectral=23 open_standard=110
+                              spectral picks: c_talisman=4 c_deja_vu=3 c_medium=3 c_hex=1 c_trance=1 c_aura=1 c_cryptid=1 c_black_hole=1 c_ankh=1
+run10_s4@2M_C                games   300  open_buffoon=343
+run10_s4_A                   games   300  PickPackCard_spectral=6 open_arcana=30 open_buffoon=87 open_celestial=17 open_spectral=6 open_standard=25
+                              spectral picks: c_trance=2 c_deja_vu=2 c_incantation=1 c_cryptid=1
+run10_s4_C                   games   300  open_buffoon=343
+run10_s5@2M_A                games   300  PickPackCard_spectral=3 open_arcana=7 open_buffoon=19 open_celestial=10 open_spectral=3 open_standard=7
+                              spectral picks: c_trance=2 c_talisman=1
+run10_s5@2M_C                games   300  open_buffoon=341
+run10_s5_A                   games   300  PickPackCard_spectral=8 open_arcana=46 open_buffoon=45 open_celestial=30 open_spectral=8 open_standard=57
+                              spectral picks: c_trance=3 c_talisman=1 c_ouija=1 c_medium=1 c_incantation=1 c_wraith=1
+run10_s5_C                   games   300  open_buffoon=344
+run10_s6@2M_A                games   300  PickPackCard_spectral=1 open_arcana=4 open_buffoon=25 open_celestial=8 open_spectral=1 open_standard=5
+                              spectral picks: c_wraith=1
+run10_s6@2M_C                games   300  open_buffoon=348
+run10_s6_A                   games   300  PickPackCard_spectral=11 open_arcana=69 open_buffoon=113 open_celestial=61 open_spectral=11 open_standard=66
+                              spectral picks: c_talisman=3 c_familiar=2 c_deja_vu=2 c_medium=1 c_trance=1 c_ankh=1 c_ectoplasm=1
+run10_s6_C                   games   300  open_buffoon=356
+run10diag1M_s1_A             games   300  open_arcana=2 open_buffoon=29 open_celestial=4 open_standard=5
+run10diag1M_s1_C             games   300  open_buffoon=334
+run10diag1M_s2_A             games   300  PickPackCard_spectral=26 open_arcana=246 open_buffoon=154 open_celestial=260 open_spectral=32 open_standard=260
+                              spectral picks: c_talisman=5 c_cryptid=5 c_trance=4 c_deja_vu=4 c_medium=2 c_immolate=1 c_incantation=1 c_ankh=1 c_wraith=1 c_grim=1 c_ectoplasm=1
+run10diag1M_s2_C             games   300  open_buffoon=355
+shop01_s1_A                  games   300  open_buffoon=369
+shop01_s1_C                  games   300  open_buffoon=337
+shop01_s2_A                  games   300  open_buffoon=364
+shop01_s2_C                  games   300  open_buffoon=350
+shop01_s3_A                  games   300  open_buffoon=363
+shop01_s3_C                  games   300  open_buffoon=349
+shop01b_s1_A                 games   300  open_buffoon=364
+shop01b_s1_C                 games   300  open_buffoon=337
+shop01b_s2_A                 games   300  open_buffoon=355
+shop01b_s2_C                 games   300  open_buffoon=350
+shop01b_s3_A                 games   300  open_buffoon=356
+shop01b_s3_C                 games   300  open_buffoon=349
+slot01_s1_A                  games   300  
+slot01_s1_C                  games   300  open_buffoon=332
+slot01_s2_A                  games   300  
+slot01_s2_C                  games   300  open_buffoon=321
+slot01_s3_A                  games   300  
+slot01_s3_C                  games   300  open_buffoon=347
+slot01both_s1_A              games   300  
+slot01both_s1_C              games   300  open_buffoon=308
+teacher01bc_s1_A             games   300  
+teacher01bc_s1_C             games   300  open_buffoon=324
+teacher01bc_s2_A             games   300  
+teacher01bc_s2_C             games   300  open_buffoon=315
+teacher01bc_s3_A             games   300  
+teacher01bc_s3_C             games   300  open_buffoon=325
+teacher01bca_s1_A            games   300  
+teacher01bca_s1_C            games   300  open_buffoon=308
+teacher01bca_s2_A            games   300  
+teacher01bca_s2_C            games   300  open_buffoon=313
+teacher01bca_s3_A            games   300  
+teacher01bca_s3_C            games   300  open_buffoon=317

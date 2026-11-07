@@ -1,0 +1,69 @@
+== 1. Ectoplasm twice (vanilla: hand size -1 then -2, card.lua 1495-1497) ==
+hand_size start 8 ecto_minus 1
+use 1: (None, 'used') -> hand_size 7 ecto_minus 1
+use 2: (None, 'used') -> hand_size 6 ecto_minus 1
+use 3: (None, 'used') -> hand_size 5 ecto_minus 1
+
+== 2. Ankh with 5/5 jokers (vanilla Card:check_use refuses: card.lua 1586-1592) ==
+before 5 [('j_joker', None), ('j_greedy_joker', None), ('j_lusty_joker', None), ('j_wrathful_joker', None), ('j_gluttenous_joker', None)]
+mask reason (None = offered): (None, 'used')
+after  5 [('j_lusty_joker', None)]
+
+== 3. Ankh with 2/5 jokers, the only joker Negative (vanilla strips Negative from the copy, card.lua 1448-1453) ==
+before slots 6 [('j_joker', {'negative': True, 'type': 'negative'})]
+(None, 'used')
+after  slots 7 [('j_joker', {'negative': True, 'type': 'negative'}), ('j_joker', {'negative': True, 'type': 'negative'})]
+
+== 4. Ankh with 3/5 jokers, plain (control) ==
+(None, 'used')
+after [('j_greedy_joker', None), ('j_greedy_joker', None)]
+
+== 5. Hex / Ectoplasm with only a debuffed editionless joker (vanilla does not exclude debuffed, card.lua 4218-4222) ==
+Hex: ('c_hex: not usable on the current hand', "raised IllegalActionError: Consumable 'Hex' cannot be used at this time")
+Ectoplasm: ('c_ectoplasm: not usable on the current hand', "raised IllegalActionError: Consumable 'Ectoplasm' cannot be used at this time")
+
+== 6. Familiar with Hologram held (vanilla: playing_card_joker_effects -> Hologram +X0.25 per card, card.lua 1336) ==
+(None, 'used')
+cards (deck+hand) before 52 after 54 hand 10
+hologram x_mult before 1 after 1
+new cards: [('King', 'Spades', 'm_mult'), ('Queen', 'Diamonds', 'm_steel'), ('Jack', 'Hearts', 'm_wild')]
+
+== 7. Cryptid on hand card 0 with Hologram ==
+(None, 'used') hand 8 -> 10 hologram x_mult 1
+
+== 8. Immolate: money and hand ==
+(None, 'used') dollars 4 -> 24 hand 8 -> 3
+
+== 9. Wraith at $25: money and joker rarity ==
+(None, 'used') dollars -> 0 [('j_campfire', None)]
+
+== 10. The Soul x5 on different seeds: which Legendary ==
+0 [('j_caino', None)]
+1 [('j_perkeo', None)]
+2 [('j_chicot', None)]
+3 [('j_triboulet', None)]
+4 [('j_perkeo', None)]
+
+== 11. Black Hole: hand levels ==
+(None, 'used')
+{'Flush Five': 2, 'Flush House': 2, 'Five of a Kind': 2, 'Straight Flush': 2, 'Four of a Kind': 2, 'Full House': 2, 'Flush': 2, 'Straight': 2, 'Three of a Kind': 2, 'Two Pair': 2, 'Pair': 2, 'High Card': 2}
+
+== 12. Sigil / Ouija ==
+Sigil (None, 'used') ['Diamonds']
+Ouija (None, 'used') ['9'] hand_size 8 -> 7
+
+== 13. Seal spectrals and Aura on hand card 0 ==
+c_talisman (None, 'used') seal Gold edition None
+c_deja_vu (None, 'used') seal Red edition None
+c_trance (None, 'used') seal Blue edition None
+c_medium (None, 'used') seal Purple edition None
+c_aura (None, 'used') seal None edition {'foil': True}
+
+== 14. Mask on an empty consumable use outside a hand (SHOP-like: hand empty) for hand spectrals ==
+c_familiar c_familiar: needs more than one card in hand
+c_immolate c_immolate: needs more than one card in hand
+c_cryptid c_cryptid: no legal target in hand
+c_deja_vu c_deja_vu: no legal target in hand
+c_black_hole None
+c_soul None
+c_wraith None

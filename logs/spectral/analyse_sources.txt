@@ -1,0 +1,62 @@
+games 300, shop visits 3236, mean ante reached 4.11, wins 1
+booster slots 6472; Spectral packs offered 249 = 0.0385 per slot (weights predict 0.0433), 0.077 per visit; visits with one 245/3236 CI (0.06709083673224728, 0.08533686220216977)
+by size: Counter({'p_spectral_normal_2': 91, 'p_spectral_normal_1': 75, 'p_spectral_jumbo_1': 67, 'p_spectral_mega_1': 16})
+ante: runs with a shop in that ante, of them offered >=1 Spectral pack
+  ante 1: 43/297 = 0.14 (95% CI 0.11-0.19)
+  ante 2: 61/270 = 0.23 (95% CI 0.18-0.28)
+  ante 3: 44/236 = 0.19 (95% CI 0.14-0.24)
+  ante 4: 44/213 = 0.21 (95% CI 0.16-0.27)
+  ante 5: 25/148 = 0.17 (95% CI 0.12-0.24)
+  ante 6: 5/52 = 0.10 (95% CI 0.04-0.21)
+  ante 7: 3/11 = 0.27 (95% CI 0.10-0.57)
+  ante 8: 1/1 = 1.00 (95% CI 0.21-1.00)
+Spectral packs offered per game (count: games): {0: 146, 1: 89, 2: 42, 3: 18, 4: 3, 5: 2}
+
+Counterfactual contents (generated on a copy at first sight; a pack repeated unopened within an ante holds the same cards)
+spectral: packs 249 (246 distinct), cards 664; c_soul 1, c_black_hole 4
+  per key: c_talisman=49 c_deja_vu=45 c_grim=44 c_incantation=43 c_sigil=42 c_medium=42 c_immolate=41 c_familiar=41 c_wraith=41 c_ouija=41 c_trance=39 c_aura=39 c_hex=39 c_cryptid=39 c_ectoplasm=38 c_ankh=36 c_black_hole=4 c_soul=1
+  affordable when offered: 239/249
+arcana: packs 1779 (1648 distinct), cards 6725; c_soul 8, c_black_hole 0
+celestial: packs 1786 (1639 distinct), cards 6758; c_soul 0, c_black_hole 23
+
+Soul / Black Hole sightings (seed ante pack):
+  6000 1 p_celestial_normal_4 c_black_hole c_mercury c_uranus
+  6014 4 p_spectral_normal_2 c_black_hole c_cryptid
+  6031 5 p_celestial_normal_4 c_black_hole c_mars c_jupiter
+  6044 6 p_arcana_jumbo_2 c_tower c_judgement c_fool c_hermit c_soul
+  6049 3 p_celestial_normal_1 c_pluto c_saturn c_black_hole
+  6064 1 p_arcana_jumbo_1 c_tower c_justice c_lovers c_soul c_wheel_of_fortune
+  6067 1 p_arcana_normal_3 c_star c_soul c_wheel_of_fortune
+  6076 1 p_arcana_jumbo_2 c_star c_strength c_soul c_wheel_of_fortune c_death
+  6076 1 p_arcana_normal_2 c_star c_strength c_soul
+  6119 2 p_celestial_jumbo_2 c_mercury c_black_hole c_earth c_saturn c_venus
+  6119 2 p_celestial_normal_4 c_mercury c_black_hole c_earth
+  6119 2 p_celestial_jumbo_2 c_mercury c_black_hole c_earth c_saturn c_venus
+  6126 5 p_arcana_jumbo_1 c_wheel_of_fortune c_magician c_soul c_fool c_high_priestess
+  6138 1 p_arcana_normal_2 c_wheel_of_fortune c_chariot c_soul
+  6192 1 p_celestial_jumbo_2 c_jupiter c_earth c_black_hole c_venus c_mars
+  6192 5 p_spectral_jumbo_1 c_sigil c_soul c_ouija c_hex
+  6194 1 p_celestial_mega_2 c_earth c_venus c_saturn c_black_hole c_jupiter
+  6194 1 p_celestial_jumbo_2 c_earth c_venus c_saturn c_black_hole c_jupiter
+  6217 2 p_celestial_normal_1 c_mars c_black_hole c_mercury
+  6217 2 p_celestial_normal_1 c_mars c_black_hole c_mercury
+  6233 1 p_arcana_jumbo_2 c_chariot c_lovers c_emperor c_soul c_high_priestess
+  6241 2 p_celestial_normal_1 c_mercury c_black_hole c_mars
+  6241 2 p_celestial_normal_3 c_mercury c_black_hole c_mars
+  6251 3 p_celestial_normal_4 c_saturn c_black_hole c_jupiter
+  6259 2 p_celestial_jumbo_1 c_uranus c_venus c_neptune c_mars c_black_hole
+  6259 3 p_spectral_normal_2 c_black_hole c_ouija
+  6265 4 p_spectral_mega_1 c_aura c_black_hole c_cryptid c_immolate
+  6285 4 p_celestial_normal_2 c_mercury c_pluto c_black_hole
+  6285 4 p_celestial_jumbo_2 c_mercury c_pluto c_black_hole c_neptune c_saturn
+  6285 4 p_celestial_normal_2 c_mercury c_earth c_black_hole
+  6286 5 p_celestial_jumbo_1 c_mercury c_earth c_venus c_black_hole c_saturn
+  6288 3 p_celestial_normal_3 c_earth c_black_hole c_mars
+  6288 6 p_celestial_mega_2 c_venus c_mercury c_black_hole c_jupiter c_uranus
+  6288 6 p_celestial_normal_3 c_venus c_mercury c_black_hole
+  6292 1 p_spectral_normal_1 c_black_hole c_medium
+  6296 5 p_celestial_jumbo_1 c_earth c_mercury c_black_hole c_mars c_jupiter
+
+Seance held at any visit: 0 games; Sixth Sense: 0 games
+Spectrals entering consumable slots: []
+tags awarded (all games): {}
