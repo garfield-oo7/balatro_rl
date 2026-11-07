@@ -30,7 +30,7 @@ from balatro_wrappers import RunWrapper, make_base_env  # noqa: E402
 
 def make_env(index: int, reward_shaping: bool, max_steps: int, wrapped: bool, full_combos: bool = True, hand_features: bool = False,
              scored_menu: bool = False, honest_menu: bool = False, shop: str = "none", shop_pool: int = 0, discard_menu: bool = False,
-             discard_draws: int = 6, actions: int = 500, seed_prefix: str = "TRAIN"):
+             discard_draws: int = 6, actions: int = 500, seed_prefix: str = "TRAIN", shop_actions: bool = False):
     # Each worker needs its own seed_prefix, otherwise all workers play identical runs. run10 (audit item 9):
     # --seed-in-prefix puts the training seed in it too, so different seeds are dealt different games.
     def _init():
@@ -48,6 +48,9 @@ def make_env(index: int, reward_shaping: bool, max_steps: int, wrapped: bool, fu
         if shop != "none":                       # run08: a scripted shop acts in the shop phases (scripts/shop_in_loop.py)
             from shop_in_loop import ScriptedShopWrapper
             env = ScriptedShopWrapper(env, index=index, arm=shop, pool=shop_pool)
+        if shop_actions:                         # shop02 smoke: obs["shop_actions"] for a ShopHeadPolicy (evaluate.make_env's order)
+            from shop_view import ShopActionsWrapper
+            env = ShopActionsWrapper(env)
         return env
 
     return _init
@@ -220,6 +223,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--discard-draws", type=int, default=6, help="draws per keep-set for the discard menu")
     p.add_argument("--actions", type=int, default=500, help="size of the flat action space (jackdaw MAX_ACTIONS; 640 stops the subsample past 500, audit item 1)")
     p.add_argument("--seed-in-prefix", action="store_true", help="deal each training seed its own games (seed prefix TRAIN<seed>x<worker>; audit item 9)")
+    p.add_argument("--shop-actions", action="store_true", help="shop02 smoke: add obs shop_actions (scripts/shop_view.py) for a "
+                   "ShopHeadPolicy model given by --resume (shop01b)")
     p.add_argument("--n-epochs", type=int, default=10, help="PPO epochs per rollout (SB3 default 10; run09 diagnosis)")
     return p
 
@@ -287,7 +292,10 @@ def main() -> None:
     fns = [make_env(i, not args.no_shaping, args.max_steps, wrapped=not args.raw, full_combos=not args.legacy_encoding, hand_features=args.hand_features,
                     scored_menu=args.scored_menu, honest_menu=args.honest_menu, shop=args.shop, shop_pool=args.shop_pool,
                     discard_menu=args.discard_menu, discard_draws=args.discard_draws, actions=args.actions,
-                    seed_prefix=f"TRAIN{args.seed}x" if args.seed_in_prefix else "TRAIN") for i in range(args.n_envs)]
+                    seed_prefix=f"TRAIN{args.seed}x" if args.seed_in_prefix else "TRAIN", shop_actions=args.shop_actions)
+           for i in range(args.n_envs)]
+    if args.shop_actions and args.shop != "none":
+        p.error("--shop-actions is for a policy that plays its own shop; --shop C takes the shop phases")
     if args.shop_pool and not args.subproc:
         p.error("--shop-pool needs --subproc (one pool per env worker)")
     if args.subproc:

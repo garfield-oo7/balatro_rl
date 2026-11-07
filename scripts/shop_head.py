@@ -23,6 +23,14 @@ those over the valid rows (zero when there is none). The key embedding is the he
 jackdaw drops the BuyCard row of an offered joker, so the offer is in no shop_actions row; this is how the head sees
 what a SellJoker would make room for. offers=False (the default, shop01) builds and scores exactly as before.
 
+sell_rule (shop01c, notes/decisions/shop01c_preregistration.md) changes only a greedy prediction with a mask
+(`_predict` with deterministic=True and action_masks given; both panel paths), and only in the shop phase with five or
+more jokers held and a legal SellJoker row (the full-slot states the rule was measured on, shop01c_facts.md section 2):
+    "mass"  take the best legal SellJoker row when the total probability on the SellJoker rows exceeds every other row's
+    "ln3"   argmax after adding ln 3 to the legal SellJoker logits
+None (the default) predicts exactly as before. Training (forward, evaluate_actions) and BC never call _predict, so a
+rule changes no gradient and no rollout. `sell_rule_changed` counts the greedy decisions a rule changed.
+
 The features extractor flattens every observation key except shop_actions, so the trunk's input is the base's (3875)
 and every base parameter copies 1:1 (`build_from`). Models load with MaskablePPO.load as long as this module is
 importable as `shop_head` (every script puts scripts/ on sys.path).
@@ -31,11 +39,13 @@ from __future__ import annotations
 
 from typing import Any
 
+import math
+
 import gymnasium as gym
 import torch as th
 from stable_baselines3.common.torch_layers import CombinedExtractor
 
-from shop_view import KEY, N_FEATURES
+from shop_view import KEY, N_FEATURES, SELL_JOKER, SHOP_TYPES, TYPE
 from slot_head import SlotHeadPolicy
 
 G_PHASE_SHOP, G_PHASE_PACK = 3, 4          # obs["global"] phase one-hot (jackdaw observation.py _PHASE_IDX)
@@ -45,6 +55,8 @@ EMB, HIDDEN, OFFER = 8, 64, 16
 NEG = -1e8                                 # SB3's masked logit; indices past the cap are never chosen
 HEAD_MODULES = ("key_emb", "shop_row", "shop_ctx", "shop_mid", "shop_out", "shop_offer")
 HEAD_OBS = ("shop_actions", "global", "joker", "consumable", "entity_counts", "shop_item")   # every key shop_logits reads
+SELL_COL = TYPE.start + SHOP_TYPES.index(SELL_JOKER)   # obs["shop_actions"] column marking a SellJoker row
+SELL_RULES = (None, "mass", "ln3")
 
 
 class ShopFreeExtractor(CombinedExtractor):
@@ -56,10 +68,14 @@ class ShopFreeExtractor(CombinedExtractor):
 
 
 class ShopHeadPolicy(SlotHeadPolicy):
-    def __init__(self, *args: Any, offers: bool = False, **kwargs: Any) -> None:
+    def __init__(self, *args: Any, offers: bool = False, sell_rule: str | None = None, **kwargs: Any) -> None:
+        if sell_rule not in SELL_RULES:
+            raise ValueError(f"sell_rule {sell_rule!r} not in {SELL_RULES}")
         kwargs.setdefault("features_extractor_class", ShopFreeExtractor)
         super().__init__(*args, **kwargs)
         self.offers = offers
+        self.sell_rule = sell_rule
+        self.sell_rule_changed = 0
         from jackdaw.env.observation import NUM_CENTER_KEYS
         self.n_keys = NUM_CENTER_KEYS
         sp = self.observation_space.spaces
@@ -124,8 +140,30 @@ class ShopHeadPolicy(SlotHeadPolicy):
         rows[:, :self.n_rows] = self.shop_logits(sub, latent_pi[idx])
         return logits.index_copy(0, idx, rows)
 
+    def _predict(self, observation, deterministic: bool = False, action_masks=None) -> th.Tensor:
+        dist = self.get_distribution(observation, action_masks)
+        actions = dist.get_actions(deterministic=deterministic)
+        if self.sell_rule is None or not deterministic or action_masks is None:
+            return actions
+        d = dist.distribution
+        n = self.n_rows
+        sell = th.zeros_like(d.masks)
+        sell[:, :n] = (observation["shop_actions"][:, :n, SELL_COL] > 0.5) & d.masks[:, :n]
+        g, ec = observation["global"], observation["entity_counts"]
+        scope = (g[:, G_PHASE_SHOP] > 0.5) & (th.round(ec[:, E_JOKER].float()) >= 5) & sell.any(1)
+        if not scope.any():
+            return actions
+        if self.sell_rule == "mass":
+            p = d.probs
+            fire = scope & ((p * sell).sum(1) > p.masked_fill(sell, -1.0).amax(1))
+            ruled = th.where(fire, p.masked_fill(~sell, -1.0).argmax(1), actions)
+        else:
+            ruled = th.where(scope, (d.logits + math.log(3) * sell).argmax(1), actions)
+        self.sell_rule_changed += int((ruled != actions).sum())
+        return ruled
 
-def build_from(init: str, seed: int, shop_cap: int | None = None, offers: bool = False):
+
+def build_from(init: str, seed: int, shop_cap: int | None = None, offers: bool = False, sell_rule: str | None = None):
     """A ShopHeadPolicy MaskablePPO whose every base parameter is copied from the SlotHeadPolicy model at `init` (ft01),
     with the base's PPO settings and policy_kwargs (plus offers=True for shop01b). Returns (model, {"missing": head keys, "unexpected": []})."""
     from sb3_contrib import MaskablePPO
@@ -136,7 +174,7 @@ def build_from(init: str, seed: int, shop_cap: int | None = None, offers: bool =
                                         seed_prefix="TRAIN")])
     lr = base.learning_rate if isinstance(base.learning_rate, (int, float)) else 3e-4
     model = MaskablePPO(ShopHeadPolicy, env, seed=seed, learning_rate=lr, n_steps=base.n_steps, batch_size=base.batch_size,
-                        ent_coef=base.ent_coef, gamma=base.gamma, n_epochs=base.n_epochs, policy_kwargs=dict(base.policy_kwargs, **({"offers": True} if offers else {})),
+                        ent_coef=base.ent_coef, gamma=base.gamma, n_epochs=base.n_epochs, policy_kwargs=dict(base.policy_kwargs, **({"offers": True} if offers else {}), **({"sell_rule": sell_rule} if sell_rule else {})),
                         device="cpu", verbose=0)
     res = model.policy.load_state_dict(base.policy.state_dict(), strict=False)
     report = {"missing": list(res.missing_keys), "unexpected": list(res.unexpected_keys)}

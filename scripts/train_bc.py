@@ -271,7 +271,12 @@ def train_shop(args) -> None:
     held = set(rng.choice(seeds, size=max(1, int(round(len(seeds) * args.holdout))), replace=False).tolist()) if len(seeds) > 1 else set()
     rest = [s for s in seeds if s not in held]
     val = set(rng.choice(rest, size=max(1, int(round(len(rest) * args.val_frac))), replace=False).tolist()) if args.val_frac > 0 else set()
-    train = stack([g for s, g in games if s not in held and s not in val])
+    dropped: set = set()
+    if args.train_frac < 1.0:    # learning curve (shop01c): drop training games after the split, from their own rng
+        pool = [s for s in rest if s not in val]
+        keep = np.random.default_rng([args.seed, 1]).choice(pool, size=max(1, int(round(len(pool) * args.train_frac))), replace=False)
+        dropped = set(pool) - set(keep.tolist())
+    train = stack([g for s, g in games if s not in held and s not in val and s not in dropped])
     test = stack([g for s, g in games if s in held]) if held else None
     vdata = stack([g for s, g in games if s in val]) if val else None
     opt = torch.optim.Adam(head, lr=args.lr)
@@ -304,7 +309,7 @@ def train_shop(args) -> None:
         print(f"epoch chosen on validation games: {best[0]} (NLL {best[1]:.4f})", flush=True)
     model.save(str(out / "final"))
     (out / "bc_log.json").write_text(json.dumps({
-        "args": vars(args), "games": len(games), "heldout_seeds": sorted(held), "val_seeds": sorted(val),
+        "args": vars(args), "games": len(games), "heldout_seeds": sorted(held), "val_seeds": sorted(val), "train_games_dropped": len(dropped),
         "best_epoch": best[0] if best else len(log),
         "final_heldout": log[(best[0] if best else len(log)) - 1].get("heldout") if log else None, "train_decisions": int(len(train["label"])),
         "heldout_decisions": int(len(test["label"])) if test is not None else 0, "head_parameters": int(sum(x.numel() for x in head)),
@@ -330,6 +335,9 @@ def main() -> None:
     p.add_argument("--val-frac", type=float, default=0.0,
                    help="--policy shop: share of the training games (by seed) that chooses the epoch by its NLL; the held-out games are never used to choose")
     p.add_argument("--offers", action="store_true", help="--policy shop: the head also reads the offered items, obs shop_item (shop01b)")
+    p.add_argument("--train-frac", type=float, default=1.0,
+                   help="--policy shop: keep this share of the training games (by seed) after the held-out and validation split; "
+                        "those two sets do not change (shop01c learning curve)")
     p.add_argument("--init", default=None, help="--policy shop: the SlotHeadPolicy model (ft01) the frozen network is copied from")
     p.add_argument("--gap-weight", type=float, default=0.0,
                    help="gapw01: weight of the gap-weighted kind term (0: slot01's loss exactly); needs --policy slot")
@@ -342,6 +350,8 @@ def main() -> None:
         p.error("--policy shop needs --init, and --init is only for --policy shop")
     if args.offers and args.policy != "shop":
         p.error("--offers is only for --policy shop")
+    if not 0.0 < args.train_frac <= 1.0 or (args.train_frac < 1.0 and args.policy != "shop"):
+        p.error("--train-frac is a share in (0, 1], for --policy shop")
     if args.policy == "shop":
         if args.gap_weight or args.keep_best:
             p.error("--policy shop takes neither --gap-weight nor --keep-best")

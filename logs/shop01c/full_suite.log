@@ -1,0 +1,17 @@
+scripts/scripted_shop.py:723: AttributeError
+----------------------------- Captured stderr call -----------------------------
+CAVEAT: the step-0 lookahead games were recorded on jackdaw ca0c061, this is 42404f6: the lookahead side of every pairing crosses versions until the step-0 panel is replayed here
+=============================== warnings summary ===============================
+tests/test_run09_flags.py::test_width_activation_and_menu_init_reach_the_policy_and_survive_save_load
+  /home/lostcase/personal_projects/balatro_rl/tests/test_run09_flags.py:60: UserWarning: Converting a tensor with requires_grad=True to a scalar may lead to unexpected behavior.
+  Consider using tensor.detach() first. (Triggered internally at /__w/pytorch/pytorch/torch/csrc/autograd/generated/python_variable_methods.cpp:820.)
+    assert abs(float(out[1].strip("[],")) - float(m.policy.menu_weights[0])) < 1e-6
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+FAILED tests/test_lookahead_shop_panel.py::test_greedy_through_the_driver_equals_the_recorded_greedy_baseline
+FAILED tests/test_lookahead_shop_panel.py::test_lookahead_is_deterministic_per_seed_and_shop_c_acts
+FAILED tests/test_recipe_readouts.py::test_failure_analysis_replays_a_scripted_players_recorded_game
+3 failed, 209 passed, 1 warning in 620.12s (0:10:20)
+# after the fix (scripted_shop.play_seed: getattr(model, "policy", None); scripted players have no .policy):
+# tests/test_lookahead_shop_panel.py tests/test_recipe_readouts.py tests/test_scripted_shop.py tests/test_shop01c.py: 55 passed in 269.97s

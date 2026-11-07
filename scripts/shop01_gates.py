@@ -8,6 +8,11 @@ else: an error (the lane stops either way). The thresholds are frozen with the p
     g1 RESULTS_JSON AGENT     the agent's own-shop mean blinds (scripted_shop arm A rows) below G1_BLINDS fires
     g2 RESULTS_JSON AGENT BASE  the agent + shop C rows differ from the recorded BASE + shop C rows (blinds, steps,
                               jokers at end) on any panel seed: fires (hand play must be the base's exactly)
+    g2c RESULTS_JSON AGENT BASE_RESULTS_JSON BASE  shop01c, arm A (own shop) of AGENT vs arm A of BASE (shop01b_sK), game
+                              by game: a game the rule never changed (sell_rule_changed 0) or whose shop events equal the
+                              base's must give the base's row (blinds, steps, jokers at end); otherwise the first differing
+                              event must be the agent's SellJoker in the shop phase. Any other game fires. (G2 compares arm C,
+                              where shop C takes every shop decision, so it cannot see a shop-phase rule.)
 
 Usage: .balatro/bin/python scripts/shop01_gates.py g2 runs/shop01_s1_panel/results.json shop01_s1 ft01_s1@1M
 """
@@ -67,9 +72,44 @@ def g2(results: str, agent: str, base: str, data: Path | None = None) -> tuple[b
     return ok, f"G2 {agent}+shopC vs {base}+shopC: {len(want) - len(differ)} of {len(want)} games identical; differ {differ[:10]}; unpaired {extra[:10]}"
 
 
+def _events(results: str, agent: str) -> dict[int, list[tuple]]:
+    for r in json.loads(Path(results).read_text())["results"]:
+        if r["agent"] == agent and r["arm"] == "A":
+            out: dict[int, list[tuple]] = {}
+            for e in r["events"]:
+                out.setdefault(int(e["seed"]), []).append((e["phase"], e["action"], e["key"], str(e["cost"]), e["dollars"]))
+            return out
+    raise SystemExit(f"{results}: no {agent} arm A events")
+
+
+def g2c(results: str, agent: str, base_results: str, base: str) -> tuple[bool, str]:
+    got = {r["seed"]: r for r in _rows(results, agent, "A")}
+    want = {r["seed"]: r for r in _rows(base_results, base, "A")}
+    ev, bev = _events(results, agent), _events(base_results, base)
+    bad, changed = [], 0
+    for s in sorted(want):
+        g, w = got.get(s), want[s]
+        if g is None:
+            bad.append(s)
+            continue
+        same_row = all(str(g[f]) == str(w[f]) for f in FIELDS)
+        a, b = ev.get(s, []), bev.get(s, [])
+        if g.get("sell_rule_changed", 0) == 0 or a == b:
+            bad += [] if same_row else [s]
+            continue
+        changed += 1
+        i = next((j for j, (x, y) in enumerate(zip(a, b)) if x != y), min(len(a), len(b)))
+        if i >= len(a) or a[i][:2] != ("shop", "SellJoker"):
+            bad.append(s)
+    extra = sorted(set(got) - set(want))
+    ok = not bad and not extra
+    return ok, (f"G2c {agent} arm A vs {base} arm A: {len(want) - changed - len([s for s in bad if s in want])} games identical, "
+                f"{changed} changed by the rule; bad {bad[:10]} ({len(bad)}); unpaired {extra[:10]}")
+
+
 def main() -> None:
     gate, args = sys.argv[1], sys.argv[2:]
-    ok, msg = {"g0": g0, "g0b": g0b, "g1": g1, "g2": g2}[gate](*args)
+    ok, msg = {"g0": g0, "g0b": g0b, "g1": g1, "g2": g2, "g2c": g2c}[gate](*args)
     print(msg)
     sys.exit(0 if ok else 3)
 

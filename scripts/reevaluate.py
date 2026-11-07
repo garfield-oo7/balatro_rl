@@ -86,6 +86,10 @@ ROWS: list[tuple[str, str | None, str, dict]] = [
     # shop01b (shop01b pre-registration): shop01's recipe with the head also reading the offered items (shop_head offers=True)
     *[(f"shop01b_s{k}", f"runs/shop01b_s{k}/final.zip", "greedy", {"honest_menu": True, "discard_menu": True, "actions": 640, "shop_actions": True})
       for k in (1, 2, 3)],
+    # shop01c (shop01c pre-registration): shop01b_sK's weights with a greedy sell rule in the shop (shop_head sell_rule;
+    # scripts/derive_sell_rule.py): shop01c mass vs best other row, shop01c3 SellJoker logits + ln 3
+    *[(f"{run}_s{k}", f"runs/{run}_s{k}/final.zip", "greedy", {"honest_menu": True, "discard_menu": True, "actions": 640, "shop_actions": True})
+      for run in ("shop01c", "shop01c3") for k in (1, 2, 3)],
 ]
 
 

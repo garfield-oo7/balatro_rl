@@ -720,6 +720,9 @@ def play_seed(env, model, ctrl: ShopController, seed: int, events: list | None =
     (B); the model acts everywhere else. Returns the run's row."""
     obs, info = env.reset(seed=seed)
     ctrl.start(seed)
+    pol = getattr(model, "policy", None)                     # shop01c: count the greedy decisions the sell rule changed
+    ruled = getattr(pol, "sell_rule", None)
+    changed0 = getattr(pol, "sell_rule_changed", 0)
     done, steps, masked_taken = False, 0, 0
     hand_decisions, hand_over_8 = 0, 0      # slot01: the model's hand decisions, and those where the slot head is off
     cards_over_8, table_full = 0, 0          # slot01 residuals the head cannot see: 9+ cards under a setting of 8; a table at the cap (cut)
@@ -760,7 +763,7 @@ def play_seed(env, model, ctrl: ShopController, seed: int, events: list | None =
         steps += 1
         done = term or trunc
     jokers = [item(j)[0] for j in env.raw_state.get("jokers") or []]
-    extra = {}
+    extra = {"sell_rule_changed": pol.sell_rule_changed - changed0} if ruled else {}
     if getattr(ctrl, "deck", False):                     # C3 readout 7: enhanced cards in the pool at game end
         end = env.raw_state
         pool = list(end.get("deck") or []) + list(end.get("hand") or []) + list(end.get("discard_pile") or [])
@@ -913,7 +916,9 @@ RECIPE_FLAGS = {"run10": dict(discard_menu=True, actions=640), "run10diag1M": di
                 "gapw01": dict(discard_menu=True, actions=640),
                 "ft01": dict(discard_menu=True, actions=640),
                 "shop01": dict(discard_menu=True, actions=640, shop_actions=True),
-                "shop01b": dict(discard_menu=True, actions=640, shop_actions=True)}  # shop01b: shop01's head also reading the offers  # shop01: ft01 with a cloned shop head (scripts/shop_head.py)  # ft01: PPO fine-tune of gapw01 with shop C in the loop; slot01: per-slot head; gapw01: plus the gap-weighted kind term   # evaluate.make_env flags a recipe's models need beyond honest_menu=True
+                "shop01b": dict(discard_menu=True, actions=640, shop_actions=True),
+                "shop01c": dict(discard_menu=True, actions=640, shop_actions=True),     # shop01c: shop01b's weights + a greedy sell rule
+                "shop01c3": dict(discard_menu=True, actions=640, shop_actions=True)}  # shop01b: shop01's head also reading the offers  # shop01: ft01 with a cloned shop head (scripts/shop_head.py)  # ft01: PPO fine-tune of gapw01 with shop C in the loop; slot01: per-slot head; gapw01: plus the gap-weighted kind term   # evaluate.make_env flags a recipe's models need beyond honest_menu=True
 
 
 def recipe_flags(agent: str) -> dict:
