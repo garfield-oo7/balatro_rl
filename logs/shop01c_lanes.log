@@ -1,0 +1,31 @@
+2026-11-07T03:50:10Z start derive_s2
+2026-11-07T03:50:13Z done derive_s2: runs/shop01c_s2/final.zip: runs/shop01b_s2/final.zip with sell_rule=mass, 593720 parameters identical
+2026-11-07T03:50:13Z start derive3_s2
+2026-11-07T03:50:15Z done derive3_s2: runs/shop01c3_s2/final.zip: runs/shop01b_s2/final.zip with sell_rule=ln3, 593720 parameters identical
+2026-11-07T03:50:15Z start derive_s3
+2026-11-07T03:50:17Z done derive_s3: runs/shop01c_s3/final.zip: runs/shop01b_s3/final.zip with sell_rule=mass, 593720 parameters identical
+2026-11-07T03:50:17Z start derive3_s3
+2026-11-07T03:50:20Z done derive3_s3: runs/shop01c3_s3/final.zip: runs/shop01b_s3/final.zip with sell_rule=ln3, 593720 parameters identical
+2026-11-07T03:50:20Z start lc_s1
+2026-11-07T04:01:21Z done lc_s1: saved runs/shop01c_lc_s1/final.zip
+2026-11-07T04:01:21Z start plain
+2026-11-07T04:35:31Z done plain: wrote /home/lostcase/personal_projects/balatro_rl/data/jackdaw_42404f6
+2026-11-07T04:35:31Z start panel
+2026-11-07T05:11:50Z done panel:   shop01c3_s3 A: {1: 13, 2: 36, 3: 24, 4: 98, 5: 81, 6: 41, 7: 7} | 0.327 | 0.19 | 12.3 | (Ante 1-2 8.7) | 0.59 | 3.64 | 0.53 | 0.000 | 0.000 | 0.000 | 0.000
+2026-11-07T05:11:51Z gate G2c_shop01c_s1 passes: G2c shop01c_s1 arm A vs shop01b_s1 arm A: 253 games identical, 47 changed by the rule; bad [] (0); unpaired []
+2026-11-07T05:11:51Z gate G2c_shop01c_s2 passes: G2c shop01c_s2 arm A vs shop01b_s2 arm A: 256 games identical, 44 changed by the rule; bad [] (0); unpaired []
+2026-11-07T05:11:52Z gate G2c_shop01c_s3 passes: G2c shop01c_s3 arm A vs shop01b_s3 arm A: 252 games identical, 48 changed by the rule; bad [] (0); unpaired []
+2026-11-07T05:11:52Z gate G2c_shop01c3_s1 passes: G2c shop01c3_s1 arm A vs shop01b_s1 arm A: 210 games identical, 90 changed by the rule; bad [] (0); unpaired []
+2026-11-07T05:11:52Z gate G2c_shop01c3_s2 passes: G2c shop01c3_s2 arm A vs shop01b_s2 arm A: 209 games identical, 91 changed by the rule; bad [] (0); unpaired []
+2026-11-07T05:11:53Z gate G2c_shop01c3_s3 passes: G2c shop01c3_s3 arm A vs shop01b_s3 arm A: 207 games identical, 93 changed by the rule; bad [] (0); unpaired []
+2026-11-07T05:11:53Z start primary
+2026-11-07T05:11:53Z done primary: VERDICT (shop01c vs shop01b): HELPS
+2026-11-07T05:11:53Z start primary3
+2026-11-07T05:11:53Z done primary3: VERDICT (shop01c3 vs shop01b): HELPS
+2026-11-07T05:11:53Z start vsC
+2026-11-07T05:11:54Z done vsC: VERDICT (non-inferiority at -1.0): REACHES C
+2026-11-07T05:11:54Z start smoke
+2026-11-07T05:16:31Z done smoke: done: 20480 steps in 4.6 min (75 steps/s incl. training); model at runs/shop02_smoke/final.zip
+2026-11-07T05:16:31Z start readouts
+2026-11-07T05:16:34Z done readouts:   shop01c3_s1: 20 of 20 rows identical
+2026-11-07T05:16:34Z shop01c pipeline finished

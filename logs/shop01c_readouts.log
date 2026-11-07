@@ -1,0 +1,56 @@
+1-2. Own-shop decisions per game (arm A events) and greedy decisions the rule changed
+  s1 shop01b: SellJoker 0.39/game (Antes 1-5+: 0 / 30 / 71 / 15 / 0); BuyCard 4.18/game
+  s1 + C:     SellJoker 0.74/game (Antes 1-5+: 0 / 45 / 124 / 38 / 15); BuyCard 4.73/game
+  s1 shop01c: SellJoker 0.56/game (Antes 1-5+: 0 / 38 / 95 / 33 / 1); BuyCard 4.36/game; rule changed 0.18/game (47 games); dead ends 0; masked taken 0
+  s1 shop01c3: SellJoker 0.74/game (Antes 1-5+: 0 / 50 / 125 / 42 / 5); BuyCard 4.54/game; rule changed 0.40/game (90 games); dead ends 0; masked taken 0
+  s2 shop01b: SellJoker 0.61/game (Antes 1-5+: 0 / 54 / 106 / 20 / 2); BuyCard 4.48/game
+  s2 + C:     SellJoker 0.79/game (Antes 1-5+: 0 / 45 / 129 / 52 / 12); BuyCard 4.79/game
+  s2 shop01c: SellJoker 0.75/game (Antes 1-5+: 0 / 62 / 130 / 31 / 2); BuyCard 4.64/game; rule changed 0.16/game (44 games); dead ends 0; masked taken 0
+  s2 shop01c3: SellJoker 0.96/game (Antes 1-5+: 0 / 71 / 164 / 43 / 9); BuyCard 4.85/game; rule changed 0.40/game (91 games); dead ends 0; masked taken 0
+  s3 shop01b: SellJoker 0.41/game (Antes 1-5+: 0 / 42 / 65 / 15 / 0); BuyCard 4.21/game
+  s3 + C:     SellJoker 0.82/game (Antes 1-5+: 0 / 49 / 131 / 54 / 12); BuyCard 4.87/game
+  s3 shop01c: SellJoker 0.61/game (Antes 1-5+: 0 / 50 / 109 / 23 / 1); BuyCard 4.44/game; rule changed 0.18/game (48 games); dead ends 0; masked taken 0
+  s3 shop01c3: SellJoker 0.79/game (Antes 1-5+: 0 / 61 / 137 / 33 / 5); BuyCard 4.63/game; rule changed 0.39/game (93 games); dead ends 0; masked taken 0
+3. Deaths by ante 1-8 (arm A rows; games not won)
+          shop01b_s1: [19, 37, 30, 98, 86, 27, 3, 0]
+      shop01b_s1 + C: [18, 34, 44, 69, 73, 41, 13, 4]
+          shop01c_s1: [19, 38, 32, 91, 83, 32, 5, 0]
+         shop01c3_s1: [19, 38, 31, 87, 84, 34, 6, 1]
+          shop01b_s2: [21, 33, 30, 97, 88, 25, 5, 0]
+      shop01b_s2 + C: [19, 30, 33, 74, 86, 42, 12, 2]
+          shop01c_s2: [21, 32, 32, 89, 91, 29, 5, 0]
+         shop01c3_s2: [21, 32, 32, 82, 92, 34, 5, 1]
+          shop01b_s3: [13, 35, 28, 108, 80, 28, 8, 0]
+      shop01b_s3 + C: [13, 36, 36, 72, 74, 53, 11, 1]
+          shop01c_s3: [13, 35, 25, 102, 81, 37, 7, 0]
+         shop01c3_s3: [13, 36, 24, 98, 81, 41, 7, 0]
+4. Blinds per extra own-shop sell, per arm and seed: (arm minus shop01b, mean and 95% CI of the primary rows) /
+   (arm's minus shop01b_sK's shop-phase SellJoker per game, arm A events); the CI is the numerator's, carried through
+  s1 shop01c: d_blinds +0.083 +/- 0.108; extra sells +0.170/game -> +0.49 blinds per extra sell (CI -0.15 to +1.13)
+  s1 shop01c3: d_blinds +0.227 +/- 0.142; extra sells +0.353/game -> +0.64 blinds per extra sell (CI +0.24 to +1.04)
+  s2 shop01c: d_blinds +0.117 +/- 0.104; extra sells +0.143/game -> +0.81 blinds per extra sell (CI +0.09 to +1.54)
+  s2 shop01c3: d_blinds +0.273 +/- 0.145; extra sells +0.350/game -> +0.78 blinds per extra sell (CI +0.37 to +1.19)
+  s3 shop01c: d_blinds +0.197 +/- 0.137; extra sells +0.203/game -> +0.97 blinds per extra sell (CI +0.29 to +1.64)
+  s3 shop01c3: d_blinds +0.310 +/- 0.177; extra sells +0.380/game -> +0.82 blinds per extra sell (CI +0.35 to +1.28)
+   Appendix (review change 1): the 2x2 solve d_blinds = t x d_true + f x d_false over the two arms (offline
+   extra true / false sells per held-out game over argmax), evaluated at every corner of the two arms' CIs:
+   the range shows why it cannot price a false sell at 300 seeds
+  s1: condition number 14.6; t from -4.1 to +4.5, f from -3.2 to +4.5 blinds per sell
+  s2: condition number 17.8; t from -4.7 to +6.2, f from -3.7 to +4.5 blinds per sell
+  s3: condition number 32.4; t from -8.8 to +18.7, f from -19.4 to +12.1 blinds per sell
+5. Learning curve (BC s1, half the training games, same held-out games)
+  held-out seeds identical: True; validation identical: True; training decisions 62683 vs 125583 (2419 games dropped)
+  BuyCard: half 0.8509687034277198 vs full 0.8602831594634873 (n 2684)
+  SellJoker: half 0.3474747474747475 vs full 0.26262626262626265 (n 495)
+  Reroll: half 0.9385557432432432 vs full 0.9584037162162162 (n 4736)
+  NextRound: half 0.984089845577913 vs full 0.9817501169864296 (n 6411)
+  overall accuracy: half 0.9218552265249303 vs full 0.9263477600607442
+  overall nll: half 0.2283060184402485 vs full 0.20307941673315497
+  BuyCard mean of the last 20 epochs (review change 2; the statistic): half 0.8574 (sd 0.0214, epochs 120) vs full 0.8632 (sd 0.0131, epochs 60); difference -0.0059
+  SellJoker mean of the last 20 epochs (review change 2; the statistic): half 0.2997 (sd 0.0945, epochs 120) vs full 0.2853 (sd 0.0696, epochs 60); difference +0.0144
+  hard: half 0.8185404339250493 vs full 0.8156914310760465; full-slot sell AUC half 0.9492300712751159 vs full 0.9591620955858919; best epoch 72 vs 57
+6. shop02 steps/s smoke (logs/shop01c_smoke.log: SB3 fps per rollout)
+  fps by rollout [161, 102, 92, 86, 84, 82, 81, 80, 79, 79]; last 79
+7. Determinism (review suggestion 4): the panel's arm A rows on the seeds played in the pre-freeze tooling check
+  shop01c_s1: 8 of 8 rows identical
+  shop01c3_s1: 20 of 20 rows identical

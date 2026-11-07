@@ -1,0 +1,511 @@
+resuming from runs/shop01b_s1/final.zip at 0 steps; 20480 to go
+Logging to runs/shop02_smoke/tb/ppo_0
+------------------------------------
+| actions/              |          |
+|    BuyCard            | 0.0583   |
+|    CashOut            | 0.113    |
+|    Discard            | 0.156    |
+|    NextRound          | 0.113    |
+|    OpenBooster        | 0.0215   |
+|    PickPackCard       | 0.0181   |
+|    PlayHand           | 0.292    |
+|    RedeemVoucher      | 0        |
+|    Reroll             | 0.0773   |
+|    SelectBlind        | 0.136    |
+|    SellConsumable     | 0        |
+|    SellJoker          | 0.00881  |
+|    SkipBlind          | 0        |
+|    SkipPack           | 0.00336  |
+|    UseConsumable      | 0.00358  |
+| balatro/              |          |
+|    dead_ends          | 0        |
+|    episodes           | 25       |
+|    max_ante_reached   | 6        |
+|    mean_ante_reached  | 3.6      |
+|    mean_rounds_beaten | 9.2      |
+|    truncations        | 0        |
+|    win_rate           | 0        |
+| menu/                 |          |
+|    w_discard_p        | 0.197    |
+|    w_discard_ratio    | 0.542    |
+|    w_hidden           | 0.134    |
+|    w_high             | 1.09     |
+|    w_low              | 1.26     |
+| run/                  |          |
+|    agent_steps        | 74.2     |
+| time/                 |          |
+|    fps                | 161      |
+|    iterations         | 1        |
+|    steps_per_second   | 162      |
+|    time_elapsed       | 12       |
+|    total_timesteps    | 2048     |
+------------------------------------
+---------------------------------------------
+| actions/                   |              |
+|    BuyCard                 | 0.0545       |
+|    CashOut                 | 0.11         |
+|    Discard                 | 0.169        |
+|    NextRound               | 0.11         |
+|    OpenBooster             | 0.017        |
+|    PickPackCard            | 0.0145       |
+|    PlayHand                | 0.3          |
+|    RedeemVoucher           | 0            |
+|    Reroll                  | 0.0763       |
+|    SelectBlind             | 0.135        |
+|    SellConsumable          | 0            |
+|    SellJoker               | 0.00618      |
+|    SkipBlind               | 0            |
+|    SkipPack                | 0.00249      |
+|    UseConsumable           | 0.00412      |
+| balatro/                   |              |
+|    dead_ends               | 0            |
+|    episodes                | 53           |
+|    max_ante_reached        | 6            |
+|    mean_ante_reached       | 3.58         |
+|    mean_rounds_beaten      | 9.11         |
+|    truncations             | 0            |
+|    win_rate                | 0            |
+| menu/                      |              |
+|    w_discard_p             | 0.196        |
+|    w_discard_ratio         | 0.541        |
+|    w_hidden                | 0.135        |
+|    w_high                  | 1.1          |
+|    w_low                   | 1.26         |
+| run/                       |              |
+|    agent_steps             | 73.9         |
+| time/                      |              |
+|    fps                     | 102          |
+|    iterations              | 2            |
+|    steps_per_second        | 102          |
+|    steps_per_second_window | 74.7         |
+|    time_elapsed            | 40           |
+|    total_timesteps         | 4096         |
+| train/                     |              |
+|    approx_kl               | 0.0070276875 |
+|    clip_fraction           | 0.0607       |
+|    clip_range              | 0.2          |
+|    entropy_loss            | -0.962       |
+|    explained_variance      | 0.771        |
+|    learning_rate           | 0.0003       |
+|    loss                    | 1.3          |
+|    n_updates               | 10           |
+|    policy_gradient_loss    | -0.0171      |
+|    value_loss              | 2.8          |
+---------------------------------------------
+-------------------------------------------
+| actions/                   |            |
+|    BuyCard                 | 0.0566     |
+|    CashOut                 | 0.112      |
+|    Discard                 | 0.162      |
+|    NextRound               | 0.112      |
+|    OpenBooster             | 0.0161     |
+|    PickPackCard            | 0.0143     |
+|    PlayHand                | 0.302      |
+|    RedeemVoucher           | 0          |
+|    Reroll                  | 0.0763     |
+|    SelectBlind             | 0.134      |
+|    SellConsumable          | 0          |
+|    SellJoker               | 0.00861    |
+|    SkipBlind               | 0          |
+|    SkipPack                | 0.00178    |
+|    UseConsumable           | 0.00412    |
+| balatro/                   |            |
+|    dead_ends               | 0          |
+|    episodes                | 79         |
+|    max_ante_reached        | 7          |
+|    mean_ante_reached       | 3.68       |
+|    mean_rounds_beaten      | 9.46       |
+|    truncations             | 0          |
+|    win_rate                | 0          |
+| menu/                      |            |
+|    w_discard_p             | 0.195      |
+|    w_discard_ratio         | 0.539      |
+|    w_hidden                | 0.132      |
+|    w_high                  | 1.1        |
+|    w_low                   | 1.26       |
+| run/                       |            |
+|    agent_steps             | 77.1       |
+| time/                      |            |
+|    fps                     | 92         |
+|    iterations              | 3          |
+|    steps_per_second        | 92.2       |
+|    steps_per_second_window | 77.2       |
+|    time_elapsed            | 66         |
+|    total_timesteps         | 6144       |
+| train/                     |            |
+|    approx_kl               | 0.00808607 |
+|    clip_fraction           | 0.0451     |
+|    clip_range              | 0.2        |
+|    entropy_loss            | -1.02      |
+|    explained_variance      | 0.712      |
+|    learning_rate           | 0.0003     |
+|    loss                    | 1.09       |
+|    n_updates               | 20         |
+|    policy_gradient_loss    | -0.0143    |
+|    value_loss              | 2.58       |
+-------------------------------------------
+--------------------------------------------
+| actions/                   |             |
+|    BuyCard                 | 0.0565      |
+|    CashOut                 | 0.112       |
+|    Discard                 | 0.168       |
+|    NextRound               | 0.112       |
+|    OpenBooster             | 0.0161      |
+|    PickPackCard            | 0.0142      |
+|    PlayHand                | 0.299       |
+|    RedeemVoucher           | 0           |
+|    Reroll                  | 0.0752      |
+|    SelectBlind             | 0.133       |
+|    SellConsumable          | 0           |
+|    SellJoker               | 0.00798     |
+|    SkipBlind               | 0           |
+|    SkipPack                | 0.00202     |
+|    UseConsumable           | 0.00394     |
+| balatro/                   |             |
+|    dead_ends               | 0           |
+|    episodes                | 105         |
+|    max_ante_reached        | 7           |
+|    mean_ante_reached       | 3.62        |
+|    mean_rounds_beaten      | 9.29        |
+|    truncations             | 0           |
+|    win_rate                | 0           |
+| menu/                      |             |
+|    w_discard_p             | 0.19        |
+|    w_discard_ratio         | 0.535       |
+|    w_hidden                | 0.13        |
+|    w_high                  | 1.1         |
+|    w_low                   | 1.26        |
+| run/                       |             |
+|    agent_steps             | 76.1        |
+| time/                      |             |
+|    fps                     | 86          |
+|    iterations              | 4           |
+|    steps_per_second        | 86.9        |
+|    steps_per_second_window | 74          |
+|    time_elapsed            | 94          |
+|    total_timesteps         | 8192        |
+| train/                     |             |
+|    approx_kl               | 0.009076271 |
+|    clip_fraction           | 0.0646      |
+|    clip_range              | 0.2         |
+|    entropy_loss            | -1.01       |
+|    explained_variance      | 0.754       |
+|    learning_rate           | 0.0003      |
+|    loss                    | 0.801       |
+|    n_updates               | 30          |
+|    policy_gradient_loss    | -0.0162     |
+|    value_loss              | 2.09        |
+--------------------------------------------
+--------------------------------------------
+| actions/                   |             |
+|    BuyCard                 | 0.0576      |
+|    CashOut                 | 0.113       |
+|    Discard                 | 0.165       |
+|    NextRound               | 0.113       |
+|    OpenBooster             | 0.0154      |
+|    PickPackCard            | 0.0136      |
+|    PlayHand                | 0.296       |
+|    RedeemVoucher           | 0           |
+|    Reroll                  | 0.0775      |
+|    SelectBlind             | 0.133       |
+|    SellConsumable          | 0           |
+|    SellJoker               | 0.008       |
+|    SkipBlind               | 0           |
+|    SkipPack                | 0.00204     |
+|    UseConsumable           | 0.00476     |
+| balatro/                   |             |
+|    dead_ends               | 0           |
+|    episodes                | 127         |
+|    max_ante_reached        | 7           |
+|    mean_ante_reached       | 3.75        |
+|    mean_rounds_beaten      | 9.69        |
+|    truncations             | 0           |
+|    win_rate                | 0           |
+| menu/                      |             |
+|    w_discard_p             | 0.188       |
+|    w_discard_ratio         | 0.534       |
+|    w_hidden                | 0.131       |
+|    w_high                  | 1.1         |
+|    w_low                   | 1.26        |
+| run/                       |             |
+|    agent_steps             | 79.4        |
+| time/                      |             |
+|    fps                     | 84          |
+|    iterations              | 5           |
+|    steps_per_second        | 84.2        |
+|    steps_per_second_window | 75          |
+|    time_elapsed            | 121         |
+|    total_timesteps         | 10240       |
+| train/                     |             |
+|    approx_kl               | 0.010789114 |
+|    clip_fraction           | 0.0569      |
+|    clip_range              | 0.2         |
+|    entropy_loss            | -0.978      |
+|    explained_variance      | 0.779       |
+|    learning_rate           | 0.0003      |
+|    loss                    | 0.9         |
+|    n_updates               | 40          |
+|    policy_gradient_loss    | -0.0139     |
+|    value_loss              | 1.98        |
+--------------------------------------------
+--------------------------------------------
+| actions/                   |             |
+|    BuyCard                 | 0.058       |
+|    CashOut                 | 0.114       |
+|    Discard                 | 0.161       |
+|    NextRound               | 0.114       |
+|    OpenBooster             | 0.0169      |
+|    PickPackCard            | 0.0147      |
+|    PlayHand                | 0.297       |
+|    RedeemVoucher           | 0           |
+|    Reroll                  | 0.0762      |
+|    SelectBlind             | 0.133       |
+|    SellConsumable          | 0           |
+|    SellJoker               | 0.00773     |
+|    SkipBlind               | 0           |
+|    SkipPack                | 0.00233     |
+|    UseConsumable           | 0.00491     |
+| balatro/                   |             |
+|    dead_ends               | 0           |
+|    episodes                | 153         |
+|    max_ante_reached        | 7           |
+|    mean_ante_reached       | 3.69        |
+|    mean_rounds_beaten      | 9.53        |
+|    truncations             | 0           |
+|    win_rate                | 0           |
+| menu/                      |             |
+|    w_discard_p             | 0.19        |
+|    w_discard_ratio         | 0.536       |
+|    w_hidden                | 0.126       |
+|    w_high                  | 1.09        |
+|    w_low                   | 1.26        |
+| run/                       |             |
+|    agent_steps             | 78.2        |
+| time/                      |             |
+|    fps                     | 82          |
+|    iterations              | 6           |
+|    steps_per_second        | 82.4        |
+|    steps_per_second_window | 74.3        |
+|    time_elapsed            | 149         |
+|    total_timesteps         | 12288       |
+| train/                     |             |
+|    approx_kl               | 0.010677659 |
+|    clip_fraction           | 0.0663      |
+|    clip_range              | 0.2         |
+|    entropy_loss            | -0.93       |
+|    explained_variance      | 0.873       |
+|    learning_rate           | 0.0003      |
+|    loss                    | 0.417       |
+|    n_updates               | 50          |
+|    policy_gradient_loss    | -0.0178     |
+|    value_loss              | 1.08        |
+--------------------------------------------
+--------------------------------------------
+| actions/                   |             |
+|    BuyCard                 | 0.0584      |
+|    CashOut                 | 0.114       |
+|    Discard                 | 0.162       |
+|    NextRound               | 0.114       |
+|    OpenBooster             | 0.0166      |
+|    PickPackCard            | 0.0144      |
+|    PlayHand                | 0.297       |
+|    RedeemVoucher           | 0           |
+|    Reroll                  | 0.0759      |
+|    SelectBlind             | 0.133       |
+|    SellConsumable          | 0           |
+|    SellJoker               | 0.00777     |
+|    SkipBlind               | 0           |
+|    SkipPack                | 0.00239     |
+|    UseConsumable           | 0.00503     |
+| balatro/                   |             |
+|    dead_ends               | 0           |
+|    episodes                | 179         |
+|    max_ante_reached        | 8           |
+|    mean_ante_reached       | 3.72        |
+|    mean_rounds_beaten      | 9.63        |
+|    truncations             | 0           |
+|    win_rate                | 0           |
+| menu/                      |             |
+|    w_discard_p             | 0.191       |
+|    w_discard_ratio         | 0.538       |
+|    w_hidden                | 0.125       |
+|    w_high                  | 1.09        |
+|    w_low                   | 1.26        |
+| run/                       |             |
+|    agent_steps             | 79.2        |
+| time/                      |             |
+|    fps                     | 81          |
+|    iterations              | 7           |
+|    steps_per_second        | 81.4        |
+|    steps_per_second_window | 75.8        |
+|    time_elapsed            | 176         |
+|    total_timesteps         | 14336       |
+| train/                     |             |
+|    approx_kl               | 0.006810938 |
+|    clip_fraction           | 0.0361      |
+|    clip_range              | 0.2         |
+|    entropy_loss            | -0.993      |
+|    explained_variance      | 0.718       |
+|    learning_rate           | 0.0003      |
+|    loss                    | 0.983       |
+|    n_updates               | 60          |
+|    policy_gradient_loss    | -0.0118     |
+|    value_loss              | 2.34        |
+--------------------------------------------
+--------------------------------------------
+| actions/                   |             |
+|    BuyCard                 | 0.0585      |
+|    CashOut                 | 0.113       |
+|    Discard                 | 0.162       |
+|    NextRound               | 0.113       |
+|    OpenBooster             | 0.0165      |
+|    PickPackCard            | 0.0142      |
+|    PlayHand                | 0.298       |
+|    RedeemVoucher           | 0           |
+|    Reroll                  | 0.0757      |
+|    SelectBlind             | 0.133       |
+|    SellConsumable          | 0           |
+|    SellJoker               | 0.00786     |
+|    SkipBlind               | 0           |
+|    SkipPack                | 0.00244     |
+|    UseConsumable           | 0.00558     |
+| balatro/                   |             |
+|    dead_ends               | 0           |
+|    episodes                | 203         |
+|    max_ante_reached        | 8           |
+|    mean_ante_reached       | 3.76        |
+|    mean_rounds_beaten      | 9.72        |
+|    truncations             | 0           |
+|    win_rate                | 0           |
+| menu/                      |             |
+|    w_discard_p             | 0.193       |
+|    w_discard_ratio         | 0.54        |
+|    w_hidden                | 0.127       |
+|    w_high                  | 1.1         |
+|    w_low                   | 1.26        |
+| run/                       |             |
+|    agent_steps             | 80.2        |
+| time/                      |             |
+|    fps                     | 80          |
+|    iterations              | 8           |
+|    steps_per_second        | 80.7        |
+|    steps_per_second_window | 76.3        |
+|    time_elapsed            | 203         |
+|    total_timesteps         | 16384       |
+| train/                     |             |
+|    approx_kl               | 0.011591233 |
+|    clip_fraction           | 0.0691      |
+|    clip_range              | 0.2         |
+|    entropy_loss            | -1.02       |
+|    explained_variance      | 0.758       |
+|    learning_rate           | 0.0003      |
+|    loss                    | 0.691       |
+|    n_updates               | 70          |
+|    policy_gradient_loss    | -0.0183     |
+|    value_loss              | 1.77        |
+--------------------------------------------
+-------------------------------------------
+| actions/                   |            |
+|    BuyCard                 | 0.0585     |
+|    CashOut                 | 0.113      |
+|    Discard                 | 0.163      |
+|    NextRound               | 0.113      |
+|    OpenBooster             | 0.0166     |
+|    PickPackCard            | 0.0146     |
+|    PlayHand                | 0.297      |
+|    RedeemVoucher           | 0          |
+|    Reroll                  | 0.0757     |
+|    SelectBlind             | 0.132      |
+|    SellConsumable          | 0          |
+|    SellJoker               | 0.00737    |
+|    SkipBlind               | 0          |
+|    SkipPack                | 0.00215    |
+|    UseConsumable           | 0.00622    |
+| balatro/                   |            |
+|    dead_ends               | 0          |
+|    episodes                | 227        |
+|    max_ante_reached        | 8          |
+|    mean_ante_reached       | 3.76       |
+|    mean_rounds_beaten      | 9.74       |
+|    truncations             | 0          |
+|    win_rate                | 0          |
+| menu/                      |            |
+|    w_discard_p             | 0.191      |
+|    w_discard_ratio         | 0.539      |
+|    w_hidden                | 0.127      |
+|    w_high                  | 1.1        |
+|    w_low                   | 1.27       |
+| run/                       |            |
+|    agent_steps             | 80.9       |
+| time/                      |            |
+|    fps                     | 79         |
+|    iterations              | 9          |
+|    steps_per_second        | 79.9       |
+|    steps_per_second_window | 74.3       |
+|    time_elapsed            | 230        |
+|    total_timesteps         | 18432      |
+| train/                     |            |
+|    approx_kl               | 0.01374482 |
+|    clip_fraction           | 0.0698     |
+|    clip_range              | 0.2        |
+|    entropy_loss            | -1.01      |
+|    explained_variance      | 0.766      |
+|    learning_rate           | 0.0003     |
+|    loss                    | 0.648      |
+|    n_updates               | 80         |
+|    policy_gradient_loss    | -0.018     |
+|    value_loss              | 1.59       |
+-------------------------------------------
+-------------------------------------------
+| actions/                   |            |
+|    BuyCard                 | 0.0601     |
+|    CashOut                 | 0.114      |
+|    Discard                 | 0.159      |
+|    NextRound               | 0.114      |
+|    OpenBooster             | 0.0165     |
+|    PickPackCard            | 0.0145     |
+|    PlayHand                | 0.296      |
+|    RedeemVoucher           | 0          |
+|    Reroll                  | 0.0764     |
+|    SelectBlind             | 0.132      |
+|    SellConsumable          | 0          |
+|    SellJoker               | 0.00807    |
+|    SkipBlind               | 0          |
+|    SkipPack                | 0.00219    |
+|    UseConsumable           | 0.00677    |
+| balatro/                   |            |
+|    dead_ends               | 0          |
+|    episodes                | 251        |
+|    max_ante_reached        | 8          |
+|    mean_ante_reached       | 3.81       |
+|    mean_rounds_beaten      | 9.93       |
+|    truncations             | 0          |
+|    win_rate                | 0          |
+| menu/                      |            |
+|    w_discard_p             | 0.189      |
+|    w_discard_ratio         | 0.537      |
+|    w_hidden                | 0.13       |
+|    w_high                  | 1.1        |
+|    w_low                   | 1.27       |
+| run/                       |            |
+|    agent_steps             | 82.6       |
+| time/                      |            |
+|    fps                     | 79         |
+|    iterations              | 10         |
+|    steps_per_second        | 79.3       |
+|    steps_per_second_window | 74.4       |
+|    time_elapsed            | 258        |
+|    total_timesteps         | 20480      |
+| train/                     |            |
+|    approx_kl               | 0.02353226 |
+|    clip_fraction           | 0.0644     |
+|    clip_range              | 0.2        |
+|    entropy_loss            | -0.948     |
+|    explained_variance      | 0.757      |
+|    learning_rate           | 0.0003     |
+|    loss                    | 0.664      |
+|    n_updates               | 90         |
+|    policy_gradient_loss    | -0.018     |
+|    value_loss              | 1.7        |
+-------------------------------------------
+done: 20480 steps in 4.6 min (75 steps/s incl. training); model at runs/shop02_smoke/final.zip
