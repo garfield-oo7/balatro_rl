@@ -1,0 +1,31 @@
+shop01b_s1: num_timesteps=0 lr=0.0003 lr_sched0=0.0003 n_steps=512 batch=1024 ent=0.01 vf=0.5 gamma=0.99 gae=0.95 clip=0.2 epochs=10 target_kl=None max_grad=0.5 seed=1 n_envs=1 policy_kwargs={'offers': True} share_fe=True
+   menu_weights                            5 head=False
+   mlp_extractor.policy_net           252224 head=False
+   mlp_extractor.value_net            252224 head=False
+   action_net                          41600 head=False
+   value_net                              65 head=False
+   slot_head                            8833 head=False
+   key_emb                              2400 head=True
+   shop_row                             4480 head=True
+   shop_ctx                            27392 head=True
+   shop_mid                             4160 head=True
+   shop_out                               65 head=True
+   shop_offer                            272 head=True
+   optimizer: Adam groups 1 params in opt 27 of 27 lr 0.0003 state entries 0
+   features_extractor params: 0
+   mlp_extractor: MlpExtractor(
+  (policy_net): Sequential(
+    (0): Linear(in_features=3875, out_features=64, bias=True)
+    (1): Tanh()
+    (2): Linear(in_features=64, out_features=64, bias=True)
+    (3): Tanh()
+  )
+  (value_net): Sequential(
+    (0): Linear(in_features=3875, out_features=64, bias=True)
+    (1): Tanh()
+    (2): Linear(in_features=64, out_features=64, bias=True)
+    (3): Tanh()
+  )
+)
+shop01b_s2: num_timesteps=0 lr=0.0003 lr_sched0=0.0003 n_steps=512 batch=1024 ent=0.01 vf=0.5 gamma=0.99 gae=0.95 clip=0.2 epochs=10 target_kl=None max_grad=0.5 seed=2 n_envs=1 policy_kwargs={'offers': True} share_fe=True
+shop01b_s3: num_timesteps=0 lr=0.0003 lr_sched0=0.0003 n_steps=512 batch=1024 ent=0.01 vf=0.5 gamma=0.99 gae=0.95 clip=0.2 epochs=10 target_kl=None max_grad=0.5 seed=3 n_envs=1 policy_kwargs={'offers': True} share_fe=True
