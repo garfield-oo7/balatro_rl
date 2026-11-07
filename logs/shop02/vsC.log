@@ -1,0 +1,8 @@
+seed 1: own shop 13.07 vs + C 11.06; d +2.01 +/- 0.61 (CI +1.40 to +2.62); better 172 / worse 69 / same 59
+   wins: own [100060, 100236]; + C [100079, 100230, 100276, 100279]; new [100060, 100236]; lost [100079, 100230, 100276, 100279]; always-won seeds kept []
+seed 2: own shop 13.06 vs + C 11.24; d +1.83 +/- 0.55 (CI +1.27 to +2.38); better 164 / worse 75 / same 61
+   wins: own [100236]; + C [100079, 100279]; new [100236]; lost [100079, 100279]; always-won seeds kept []
+seed 3: own shop 13.60 vs + C 11.29; d +2.31 +/- 0.59 (CI +1.72 to +2.90); better 176 / worse 65 / same 59
+   wins: own [100078, 100261]; + C [100079, 100230, 100276, 100279]; new [100078, 100261]; lost [100079, 100230, 100276, 100279]; always-won seeds kept []
+copies-mean: +2.05 +/- 0.44 (CI +1.61 to +2.49)
+VERDICT (non-inferiority at -1.0): REACHES C

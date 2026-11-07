@@ -1,0 +1,1 @@
+{"check": "extend", "rise_750k_1M_over_500k_750k": {"runs/shop02_s1": 0.443, "runs/shop02_s2": 0.099, "runs/shop02_s3": 0.159}, "seeds_rising": 1, "rule": ">= 2 seeds with rise >= 0.2", "extend": false}

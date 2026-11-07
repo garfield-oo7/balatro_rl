@@ -1,0 +1,73 @@
+2026-11-07T07:27:07Z start train shop02_s1 from runs/shop01b_s1/final.zip to 1000000
+2026-11-07T08:06:30Z check trunk_s1_250000 passes
+2026-11-07T08:06:40Z check stop_s1_250000 passes
+2026-11-07T08:46:03Z check trunk_s1_500000 passes
+2026-11-07T08:46:11Z check stop_s1_500000 passes
+2026-11-07T09:25:35Z check trunk_s1_750000 passes
+2026-11-07T09:25:45Z check stop_s1_750000 passes
+2026-11-07T10:10:35Z done train shop02_s1: done: 1000000 steps in 163.4 min (102 steps/s incl. training); model at runs/shop02_s1/final.zip
+2026-11-07T10:10:39Z check trunk_s1_final passes
+2026-11-07T10:10:39Z start drift_s1_1M
+2026-11-07T10:10:46Z done drift_s1_1M: {"model": "runs/shop02_s1/final.zip", "accuracy": 0.6752720830169577, "nll": 1.011308496736388, "n": 15804, "hard": {"accuracy": 0.7666009204470743, "n": 4563}, "full_slot": {"auc": 0.9125011644611364, "n": 7526, "swap_sell": 493}, "games": 597, "seconds": 6}
+2026-11-07T10:10:47Z start train shop02_s2 from runs/shop01b_s2/final.zip to 1000000
+2026-11-07T11:00:13Z check trunk_s2_250000 passes
+2026-11-07T11:00:24Z check stop_s2_250000 passes
+2026-11-07T11:47:48Z check trunk_s2_500000 passes
+2026-11-07T11:47:59Z check stop_s2_500000 passes
+2026-11-07T12:33:23Z check trunk_s2_750000 passes
+2026-11-07T12:33:33Z check stop_s2_750000 passes
+2026-11-07T13:16:59Z done train shop02_s2: done: 1000000 steps in 186.1 min (90 steps/s incl. training); model at runs/shop02_s2/final.zip
+2026-11-07T13:17:03Z check trunk_s2_final passes
+2026-11-07T13:17:03Z start drift_s2_1M
+2026-11-07T13:17:10Z done drift_s2_1M: {"model": "runs/shop02_s2/final.zip", "accuracy": 0.6807573756054601, "nll": 1.0082622949691766, "n": 15897, "hard": {"accuracy": 0.7705767984445885, "n": 4629}, "full_slot": {"auc": 0.8958923992600248, "n": 7623, "swap_sell": 506}, "games": 597, "seconds": 5}
+2026-11-07T13:17:11Z start train shop02_s3 from runs/shop01b_s3/final.zip to 1000000
+2026-11-07T14:00:34Z check trunk_s3_250000 passes
+2026-11-07T14:00:43Z check stop_s3_250000 passes
+2026-11-07T14:38:06Z check trunk_s3_500000 passes
+2026-11-07T14:38:16Z check stop_s3_500000 passes
+2026-11-07T15:14:39Z check trunk_s3_750000 passes
+2026-11-07T15:14:48Z check stop_s3_750000 passes
+2026-11-07T15:50:33Z done train shop02_s3: done: 1000000 steps in 153.3 min (109 steps/s incl. training); model at runs/shop02_s3/final.zip
+2026-11-07T15:50:36Z check trunk_s3_final passes
+2026-11-07T15:50:36Z start drift_s3_1M
+2026-11-07T15:50:43Z done drift_s3_1M: {"model": "runs/shop02_s3/final.zip", "accuracy": 0.6627537453790777, "nll": 1.1058503434277516, "n": 15419, "hard": {"accuracy": 0.7973899579738996, "n": 4521}, "full_slot": {"auc": 0.8920918804722757, "n": 7357, "swap_sell": 502}, "games": 597, "seconds": 5}
+2026-11-07T15:50:43Z start extend
+2026-11-07T15:50:45Z done extend: {"check": "extend", "rise_750k_1M_over_500k_750k": {"runs/shop02_s1": 0.443, "runs/shop02_s2": 0.099, "runs/shop02_s3": 0.159}, "seeds_rising": 1, "rule": ">= 2 seeds with rise >= 0.2", "extend": false}
+2026-11-07T15:50:45Z start plain_s1
+2026-11-07T15:54:54Z done plain_s1: wrote /home/lostcase/personal_projects/balatro_rl/data/jackdaw_42404f6
+2026-11-07T15:54:54Z start panel_s1
+2026-11-07T15:56:20Z done panel_s1:   shop02_s1 A: {1: 10, 2: 19, 3: 19, 4: 48, 5: 104, 6: 68, 7: 27, 8: 3, 9: 2} | 0.160 | 0.29 | 30.8 | (Ante 1-2 11.9) | 2.44 | 2.43 | 0.72 | 0.000 | 0.000 | 0.000 | 0.000
+2026-11-07T15:56:20Z start derive_s1
+2026-11-07T15:56:23Z done derive_s1: runs/shop02c_s1/final.zip: runs/shop02_s1/final.zip with sell_rule=mass, 593720 parameters identical
+2026-11-07T15:56:23Z start derive3_s1
+2026-11-07T15:56:25Z done derive3_s1: runs/shop02c3_s1/final.zip: runs/shop02_s1/final.zip with sell_rule=ln3, 593720 parameters identical
+2026-11-07T15:56:25Z start plainc_s1
+2026-11-07T16:01:29Z done plainc_s1: wrote /home/lostcase/personal_projects/balatro_rl/data/jackdaw_42404f6
+2026-11-07T16:01:29Z start plain_s2
+2026-11-07T16:05:52Z done plain_s2: wrote /home/lostcase/personal_projects/balatro_rl/data/jackdaw_42404f6
+2026-11-07T16:05:52Z start panel_s2
+2026-11-07T16:07:14Z done panel_s2:   shop02_s2 A: {1: 17, 2: 14, 3: 14, 4: 50, 5: 100, 6: 70, 7: 31, 8: 3, 9: 1} | 0.167 | 0.26 | 27.7 | (Ante 1-2 12.8) | 2.37 | 2.79 | 0.66 | 0.000 | 0.000 | 0.000 | 0.000
+2026-11-07T16:07:14Z start derive_s2
+2026-11-07T16:07:17Z done derive_s2: runs/shop02c_s2/final.zip: runs/shop02_s2/final.zip with sell_rule=mass, 593720 parameters identical
+2026-11-07T16:07:17Z start derive3_s2
+2026-11-07T16:07:19Z done derive3_s2: runs/shop02c3_s2/final.zip: runs/shop02_s2/final.zip with sell_rule=ln3, 593720 parameters identical
+2026-11-07T16:07:19Z start plainc_s2
+2026-11-07T16:12:10Z done plainc_s2: wrote /home/lostcase/personal_projects/balatro_rl/data/jackdaw_42404f6
+2026-11-07T16:12:10Z start plain_s3
+2026-11-07T16:16:43Z done plain_s3: wrote /home/lostcase/personal_projects/balatro_rl/data/jackdaw_42404f6
+2026-11-07T16:16:43Z start panel_s3
+2026-11-07T16:18:11Z done panel_s3:   shop02_s3 A: {1: 7, 2: 16, 3: 15, 4: 39, 5: 106, 6: 82, 7: 31, 8: 2, 9: 2} | 0.130 | 0.29 | 33.0 | (Ante 1-2 12.4) | 2.61 | 2.01 | 0.75 | 0.000 | 0.000 | 0.000 | 0.000
+2026-11-07T16:18:11Z start derive_s3
+2026-11-07T16:18:13Z done derive_s3: runs/shop02c_s3/final.zip: runs/shop02_s3/final.zip with sell_rule=mass, 593720 parameters identical
+2026-11-07T16:18:13Z start derive3_s3
+2026-11-07T16:18:16Z done derive3_s3: runs/shop02c3_s3/final.zip: runs/shop02_s3/final.zip with sell_rule=ln3, 593720 parameters identical
+2026-11-07T16:18:16Z start plainc_s3
+2026-11-07T16:23:22Z done plainc_s3: wrote /home/lostcase/personal_projects/balatro_rl/data/jackdaw_42404f6
+2026-11-07T16:23:22Z start primary
+2026-11-07T16:23:22Z done primary: VERDICT (shop02 vs shop01b): HELPS
+2026-11-07T16:23:22Z start vsC
+2026-11-07T16:23:22Z done vsC: VERDICT (non-inferiority at -1.0): REACHES C
+2026-11-07T16:23:22Z start readouts
+2026-11-07T16:23:25Z done readouts: 6. Extension decision (training curves only): {"check": "extend", "rise_750k_1M_over_500k_750k": {"runs/shop02_s1": 0.443, "runs/shop02_s2": 0.099, "runs/shop02_s3": 0.159}, "seeds_rising": 1, "rule": ">= 2 seeds with rise >= 0.2", "extend": false}
+2026-11-07T16:23:25Z 1M pipeline finished: primary in data/shop02/primary.txt
+2026-11-07T16:23:25Z extension rule: no extension ({"check": "extend", "rise_750k_1M_over_500k_750k": {"runs/shop02_s1": 0.443, "runs/shop02_s2": 0.099, "runs/shop02_s3": 0.159}, "seeds_rising": 1, "rule": ">= 2 seeds with rise >= 0.2", "extend": false})

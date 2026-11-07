@@ -1,0 +1,1 @@
+{"model": "runs/shop02_s2/final.zip", "accuracy": 0.6807573756054601, "nll": 1.0082622949691766, "n": 15897, "hard": {"accuracy": 0.7705767984445885, "n": 4629}, "full_slot": {"auc": 0.8958923992600248, "n": 7623, "swap_sell": 506}, "games": 597, "seconds": 5}

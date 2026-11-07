@@ -1,0 +1,62 @@
+1. Own-shop decisions per game, shop and pack phases (arm A events); shop01b arm A and shop01b + C (arm C) beside
+         shop02_s1: SellJoker 2.64 BuyCard 7.87 Reroll 6.40 OpenBooster 1.75 PickPackCard 1.65 UseConsumable 1.64
+        shop01b_s1: SellJoker 0.39 BuyCard 4.18 Reroll 7.43 OpenBooster 1.21 PickPackCard 1.08 UseConsumable 0.16
+    shop01b_s1 + C: SellJoker 0.74 BuyCard 4.73 Reroll 8.10 OpenBooster 1.12 PickPackCard 0.99 UseConsumable 0.30
+                    dead ends 0; masked taken 0
+         shop02_s2: SellJoker 3.44 BuyCard 7.03 Reroll 7.28 OpenBooster 1.79 PickPackCard 1.66 UseConsumable 0.11
+        shop01b_s2: SellJoker 0.61 BuyCard 4.48 Reroll 7.54 OpenBooster 1.18 PickPackCard 1.06 UseConsumable 0.17
+    shop01b_s2 + C: SellJoker 0.80 BuyCard 4.79 Reroll 8.28 OpenBooster 1.17 PickPackCard 1.04 UseConsumable 0.29
+                    dead ends 0; masked taken 0
+         shop02_s3: SellJoker 3.07 BuyCard 8.76 Reroll 5.67 OpenBooster 1.51 PickPackCard 1.50 UseConsumable 1.78
+        shop01b_s3: SellJoker 0.41 BuyCard 4.21 Reroll 7.76 OpenBooster 1.19 PickPackCard 1.09 UseConsumable 0.06
+    shop01b_s3 + C: SellJoker 0.83 BuyCard 4.87 Reroll 8.35 OpenBooster 1.16 PickPackCard 1.03 UseConsumable 0.31
+                    dead ends 0; masked taken 0
+2. Deaths by ante 1-8 (arm A rows; games not won)
+         shop02_s1: [10, 19, 19, 48, 104, 68, 27, 3]
+        shop01b_s1: [19, 37, 30, 98, 86, 27, 3, 0]
+    shop01b_s1 + C: [18, 34, 44, 69, 73, 41, 13, 4]
+         shop02_s2: [17, 14, 14, 50, 100, 70, 31, 3]
+        shop01b_s2: [21, 33, 30, 97, 88, 25, 5, 0]
+    shop01b_s2 + C: [19, 30, 33, 74, 86, 42, 12, 2]
+         shop02_s3: [7, 16, 15, 39, 106, 82, 31, 2]
+        shop01b_s3: [13, 35, 28, 108, 80, 28, 8, 0]
+    shop01b_s3 + C: [13, 36, 36, 72, 74, 53, 11, 1]
+3. Drift readouts per checkpoint: held-out agreement with C's labels (597 games per seed), training curve (window 50k)
+  s1 start (shop01b): acc 0.926 nll 0.203 hard 0.816 BuyCard 0.860 SellJoker 0.263
+  s1 250k: acc 0.685 nll 0.792 hard 0.810 BuyCard 0.830 SellJoker 0.489 sell AUC 0.900; training blinds 10.65 (ref 9.59), steps/game 86.8, KL (all samples) 0.0017
+  s1 500k: acc 0.691 nll 0.898 hard 0.821 BuyCard 0.849 SellJoker 0.515 sell AUC 0.904; training blinds 11.23 (ref 9.59), steps/game 94.0, KL (all samples) 0.0018
+  s1 750k: acc 0.711 nll 0.943 hard 0.787 BuyCard 0.762 SellJoker 0.552 sell AUC 0.919; training blinds 11.84 (ref 9.59), steps/game 95.7, KL (all samples) 0.0016
+  s1 1000k: acc 0.675 nll 1.011 hard 0.767 BuyCard 0.745 SellJoker 0.543 sell AUC 0.913; training blinds 12.09 (ref 9.59), steps/game 99.4, KL (all samples) 0.0021
+  s2 start (shop01b): acc 0.926 nll 0.217 hard 0.836 BuyCard 0.884 SellJoker 0.318
+  s2 250k: acc 0.678 nll 0.871 hard 0.848 BuyCard 0.868 SellJoker 0.545 sell AUC 0.896; training blinds 10.15 (ref 9.62), steps/game 82.5, KL (all samples) 0.0017
+  s2 500k: acc 0.692 nll 0.930 hard 0.812 BuyCard 0.782 SellJoker 0.652 sell AUC 0.912; training blinds 11.26 (ref 9.62), steps/game 89.6, KL (all samples) 0.0016
+  s2 750k: acc 0.694 nll 0.966 hard 0.800 BuyCard 0.777 SellJoker 0.567 sell AUC 0.884; training blinds 10.99 (ref 9.62), steps/game 85.8, KL (all samples) 0.0021
+  s2 1000k: acc 0.681 nll 1.008 hard 0.771 BuyCard 0.726 SellJoker 0.553 sell AUC 0.896; training blinds 11.27 (ref 9.62), steps/game 91.9, KL (all samples) 0.0023
+  s3 start (shop01b): acc 0.929 nll 0.213 hard 0.818 BuyCard 0.865 SellJoker 0.279
+  s3 250k: acc 0.734 nll 0.641 hard 0.851 BuyCard 0.895 SellJoker 0.468 sell AUC 0.917; training blinds 11.06 (ref 9.98), steps/game 89.4, KL (all samples) 0.0018
+  s3 500k: acc 0.680 nll 0.890 hard 0.802 BuyCard 0.811 SellJoker 0.454 sell AUC 0.852; training blinds 11.30 (ref 9.98), steps/game 89.8, KL (all samples) 0.0019
+  s3 750k: acc 0.642 nll 1.239 hard 0.791 BuyCard 0.792 SellJoker 0.508 sell AUC 0.872; training blinds 11.92 (ref 9.98), steps/game 99.3, KL (all samples) 0.0020
+  s3 1000k: acc 0.663 nll 1.106 hard 0.797 BuyCard 0.797 SellJoker 0.460 sell AUC 0.892; training blinds 12.14 (ref 9.98), steps/game 95.5, KL (all samples) 0.0019
+4. Critic: train/explained_variance (window means), and training action shares at 50k and 1M
+  s1: explained variance 0-50k 0.762, 200-250k 0.775, 950k-1M 0.842
+     shares 0-50k: SellJoker 0.0096 BuyCard 0.0598 Reroll 0.0737 OpenBooster 0.0177 PickPackCard 0.0152 UseConsumable 0.0054 NextRound 0.1128
+     shares 950-1000k: SellJoker 0.0260 BuyCard 0.0745 Reroll 0.0576 OpenBooster 0.0178 PickPackCard 0.0170 UseConsumable 0.0125 NextRound 0.1173
+     steps/s (cumulative at the end) 102
+  s2: explained variance 0-50k 0.754, 200-250k 0.750, 950k-1M 0.799
+     shares 0-50k: SellJoker 0.0111 BuyCard 0.0624 Reroll 0.0714 OpenBooster 0.0175 PickPackCard 0.0145 UseConsumable 0.0054 NextRound 0.1128
+     shares 950-1000k: SellJoker 0.0351 BuyCard 0.0758 Reroll 0.0532 OpenBooster 0.0215 PickPackCard 0.0200 UseConsumable 0.0040 NextRound 0.1161
+     steps/s (cumulative at the end) 90
+  s3: explained variance 0-50k 0.784, 200-250k 0.789, 950k-1M 0.826
+     shares 0-50k: SellJoker 0.0121 BuyCard 0.0610 Reroll 0.0729 OpenBooster 0.0162 PickPackCard 0.0138 UseConsumable 0.0038 NextRound 0.1152
+     shares 950-1000k: SellJoker 0.0287 BuyCard 0.0806 Reroll 0.0524 OpenBooster 0.0173 PickPackCard 0.0172 UseConsumable 0.0121 NextRound 0.1215
+     steps/s (cumulative at the end) 109
+5. Sell-rule rows (secondary): shop02c / shop02c3 minus shop02, paired per panel seed
+  shop02c_s1: 13.13; d +0.057 +/- 0.086
+  shop02c_s2: 13.15; d +0.090 +/- 0.116
+  shop02c_s3: 13.61; d +0.007 +/- 0.134
+  shop02c copies-mean: +0.051 +/- 0.065 (CI -0.014 to +0.116)
+  shop02c3_s1: 13.20; d +0.123 +/- 0.184
+  shop02c3_s2: 13.05; d -0.013 +/- 0.190
+  shop02c3_s3: 13.47; d -0.127 +/- 0.218
+  shop02c3 copies-mean: -0.006 +/- 0.119 (CI -0.125 to +0.113)
+6. Extension decision (training curves only): {"check": "extend", "rise_750k_1M_over_500k_750k": {"runs/shop02_s1": 0.443, "runs/shop02_s2": 0.099, "runs/shop02_s3": 0.159}, "seeds_rising": 1, "rule": ">= 2 seeds with rise >= 0.2", "extend": false}
