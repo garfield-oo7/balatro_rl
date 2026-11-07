@@ -35,6 +35,10 @@ def sells(res: dict) -> str:
             f"BuyCard {buys / n:.2f}/game")
 
 
+def sell_rate(res: dict) -> float:
+    return sum(e["action"] == "SellJoker" and e["phase"] == "shop" for e in res["events"]) / len(res["rows"])
+
+
 def deaths(res: dict) -> list[int]:
     c = collections.Counter(int(x["ante"]) for x in res["rows"] if not x["won"])
     return [c[a] for a in range(1, 9)]
@@ -88,26 +92,38 @@ def main() -> None:
             if res:
                 lines.append(f"  {name:>18}: {deaths(res)}")
 
-    lines.append("4. Price of a false sell (MODELLED, low confidence): per seed, solve d_blinds(arm) = t * d_true(arm) + f * d_false(arm)")
-    lines.append("   for the two arms, d_true / d_false = the rule's extra true / false sells per held-out game over argmax (offline,")
-    lines.append("   C's states; own play visits other states), d_blinds = the arm's mean minus shop01b's (primary rows)")
+    lines.append("4. Blinds per extra own-shop sell, per arm and seed: (arm minus shop01b, mean and 95% CI of the primary rows) /")
+    lines.append("   (arm's minus shop01b_sK's shop-phase SellJoker per game, arm A events); the CI is the numerator's, carried through")
     off = offline(ROOT / "logs/shop01c/facts_rule_scope.log")
+    rhs_ci = {}
     for k in (1, 2, 3):
-        rows, rhs = [], []
+        base_res = arm_of(ROOT / f"runs/shop01b_s{k}_panel/results.json", f"shop01b_s{k}", "A")
+        base_sells = sell_rate(base_res) if base_res else None
         for arm in ARMS:
-            own, base = blinds.get(f"{arm}_s{k}"), blinds.get(f"shop01b_s{k}")
-            if not own or not base:
-                break
-            t0, f0 = off[(k, "argmax")]
-            t1, f1 = off[(k, RULE[arm])]
-            rows.append([t1 - t0, f1 - f0])
-            rhs.append(np.mean([own[s] - base[s] for s in sorted(base)]))
-        if len(rows) == 2:
-            t, f = np.linalg.solve(np.array(rows), np.array(rhs))
-            lines.append(f"  s{k}: d_true {rows[0][0]:.3f} / {rows[1][0]:.3f}, d_false {rows[0][1]:.3f} / {rows[1][1]:.3f}, "
-                         f"d_blinds {rhs[0]:+.3f} / {rhs[1]:+.3f} -> {t:+.2f} blinds per true sell, {f:+.2f} per false sell")
-        else:
-            lines.append(f"  s{k}: rows missing")
+            own, base, res = blinds.get(f"{arm}_s{k}"), blinds.get(f"shop01b_s{k}"), arm_of(panel, f"{arm}_s{k}", "A")
+            if not own or not base or res is None or base_sells is None:
+                lines.append(f"  s{k} {arm}: rows missing")
+                continue
+            d = np.array([own[s] - base[s] for s in sorted(base)])
+            m, h = float(d.mean()), 1.96 * float(d.std(ddof=1)) / np.sqrt(len(d))
+            rhs_ci[(k, arm)] = (m, h)
+            ds = sell_rate(res) - base_sells
+            slope = (f"{m / ds:+.2f} blinds per extra sell (CI {(m - h) / ds:+.2f} to {(m + h) / ds:+.2f})" if ds > 0
+                     else "no extra sells: slope undefined")
+            lines.append(f"  s{k} {arm}: d_blinds {m:+.3f} +/- {h:.3f}; extra sells {ds:+.3f}/game -> {slope}")
+    lines.append("   Appendix (review change 1): the 2x2 solve d_blinds = t x d_true + f x d_false over the two arms (offline")
+    lines.append("   extra true / false sells per held-out game over argmax), evaluated at every corner of the two arms' CIs:")
+    lines.append("   the range shows why it cannot price a false sell at 300 seeds")
+    for k in (1, 2, 3):
+        if (k, ARMS[0]) not in rhs_ci or (k, ARMS[1]) not in rhs_ci:
+            continue
+        t0, f0 = off[(k, "argmax")]
+        A = np.array([[off[(k, RULE[a])][0] - t0, off[(k, RULE[a])][1] - f0] for a in ARMS])
+        sols = np.array([np.linalg.solve(A, np.array([rhs_ci[(k, ARMS[0])][0] + i * rhs_ci[(k, ARMS[0])][1],
+                                                       rhs_ci[(k, ARMS[1])][0] + j * rhs_ci[(k, ARMS[1])][1]]))
+                         for i in (-1, 1) for j in (-1, 1)])
+        lines.append(f"  s{k}: condition number {np.linalg.cond(A):.1f}; t from {sols[:, 0].min():+.1f} to {sols[:, 0].max():+.1f}, "
+                     f"f from {sols[:, 1].min():+.1f} to {sols[:, 1].max():+.1f} blinds per sell")
 
     lines.append("5. Learning curve (BC s1, half the training games, same held-out games)")
     lc, full = ROOT / "runs/shop01c_lc_s1/bc_log.json", ROOT / "runs/shop01b_s1/bc_log.json"
@@ -115,11 +131,18 @@ def main() -> None:
         L, F = json.loads(lc.read_text()), json.loads(full.read_text())
         lines.append(f"  held-out seeds identical: {L['heldout_seeds'] == F['heldout_seeds']}; validation identical: {L['val_seeds'] == F['val_seeds']}; "
                      f"training decisions {L['train_decisions']} vs {F['train_decisions']} ({L['train_games_dropped']} games dropped)")
-        for key in ("BuyCard", "SellJoker", "Reroll", "NextRound"):
+        for key in ("BuyCard", "SellJoker", "Reroll", "NextRound"):     # chosen epoch (validation NLL), for reference
             x, y = L["final_heldout"]["by_type"].get(key, {}), F["final_heldout"]["by_type"].get(key, {})
             lines.append(f"  {key}: half {x.get('accuracy')} vs full {y.get('accuracy')} (n {y.get('n')})")
         for key in ("accuracy", "nll"):
             lines.append(f"  overall {key}: half {L['final_heldout'][key]} vs full {F['final_heldout'][key]}")
+        def last20(log, key):
+            return [e["heldout"]["by_type"].get(key, {}).get("accuracy") for e in log["epochs"][-20:]]
+        for key in ("BuyCard", "SellJoker"):
+            x, y = last20(L, key), last20(F, key)
+            lines.append(f"  {key} mean of the last 20 epochs (review change 2; the statistic): half {np.mean(x):.4f} "
+                         f"(sd {np.std(x, ddof=1):.4f}, epochs {len(L['epochs'])}) vs full {np.mean(y):.4f} (sd {np.std(y, ddof=1):.4f}, "
+                         f"epochs {len(F['epochs'])}); difference {np.mean(x) - np.mean(y):+.4f}")
         lines.append(f"  hard: half {L['final_heldout']['hard']['accuracy']} vs full {F['final_heldout']['hard']['accuracy']}; "
                      f"full-slot sell AUC half {L['final_heldout']['full_slot']['auc']} vs full {F['final_heldout']['full_slot']['auc']}; "
                      f"best epoch {L['best_epoch']} vs {F['best_epoch']}")
@@ -130,6 +153,18 @@ def main() -> None:
     smoke = ROOT / "logs/shop01c_smoke.log"
     fps = [int(x) for x in re.findall(r"fps\s+\|\s+(\d+)", smoke.read_text())] if smoke.exists() else []
     lines.append(f"  fps by rollout {fps}; last {fps[-1] if fps else None}" if fps else "  not run")
+
+    lines.append("7. Determinism (review suggestion 4): the panel's arm A rows on the seeds played in the pre-freeze tooling check")
+    for name, agent in (("shop01c_s1_8seeds.json", "shop01c_s1"), ("shop01c3_s1_20seeds.json", "shop01c3_s1")):
+        early = arm_of(ROOT / "logs/shop01c/tooling_check" / name, agent, "A")
+        res = arm_of(panel, agent, "A")
+        if early and res:
+            now = {r["seed"]: r for r in res["rows"]}
+            same = sum(all(str(now[r["seed"]][f]) == str(r[f]) for f in ("blinds", "steps", "jokers_at_end", "sell_rule_changed"))
+                       for r in early["rows"])
+            lines.append(f"  {agent}: {same} of {len(early['rows'])} rows identical")
+        else:
+            lines.append(f"  {agent}: not run")
 
     text = "\n".join(lines)
     print(text)

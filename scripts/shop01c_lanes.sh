@@ -39,7 +39,7 @@ run() {
   say "done $name: $(tail -n 1 "logs/shop01c_$name.log")"
 }
 
-# gate G ARGS...: run the check; exit 3 writes the .fired file and stops the unit
+# gate G ARGS...: run the check; exit 3 writes the .fired file and sets GATE_FIRED (the caller stops the unit)
 gate() {
   local g=$1; shift
   if [ -e "$RUNS/shop01c_gate_$g.waived" ]; then say "gate $g waived"; return 0; fi
@@ -50,17 +50,18 @@ gate() {
   if [ -n "${DRY:-}" ]; then echo "GATE $g FIRES: $msg"; exit 0; fi
   echo "$msg" > "$RUNS/shop01c_gate_$g.fired"
   say "GATE $g FIRED: $msg"
-  exit 0
+  GATE_FIRED=1                # every G2c gate reports before the unit stops (review suggestion 2)
 }
 
 for k in 1 2 3; do
   run "derive_s$k" "$RUNS/shop01c_s$k/final.zip" $PY scripts/derive_sell_rule.py "$RUNS/shop01b_s$k/final.zip" "$RUNS/shop01c_s$k/final.zip" --rule mass
   run "derive3_s$k" "$RUNS/shop01c3_s$k/final.zip" $PY scripts/derive_sell_rule.py "$RUNS/shop01b_s$k/final.zip" "$RUNS/shop01c3_s$k/final.zip" --rule ln3
 done
-# learning curve: shop01b_s1's BC command with --train-frac 0.5 (held-out and validation games unchanged)
+# learning curve: shop01b_s1's BC command with --train-frac 0.5 (held-out and validation games unchanged) and --epochs 120,
+# the full run's number of optimizer updates (review change 2; train_bc.py has no learning-rate schedule)
 run lc_s1 "$RUNS/shop01c_lc_s1/final.zip" $PY scripts/train_bc.py --data "$RUNS/shop01_labels_r0" "$RUNS/shop01_labels_r1" \
     "$RUNS/shop01_labels_r2" --policy shop --offers --init "$RUNS/ft01_s1/ckpt/ppo_1000000_steps.zip" --seed 1 --holdout 0.1 \
-    --epochs 60 --lr 3e-3 --batch 256 --val-frac 0.1 --train-frac 0.5 --torch-threads 2 --out "$RUNS/shop01c_lc_s1"
+    --epochs 120 --lr 3e-3 --batch 256 --val-frac 0.1 --train-frac 0.5 --torch-threads 2 --out "$RUNS/shop01c_lc_s1"
 # plain greedy rows (the primary's input); reevaluate rewrites data/jackdaw_42404f6/*.csv: nothing else may write there
 run plain "$RUNS/shop01c_plain.done" $PY scripts/reevaluate.py --agents "${AGENTS[@]}" --workers $WORKERS
 [ -n "${DRY:-}" ] || touch "$RUNS/shop01c_plain.done"
@@ -73,6 +74,7 @@ for ag in "${AGENTS[@]}"; do
   k=${ag##*_s}
   gate "G2c_$ag" g2c "$RUNS/shop01c_panel/results.json" "$ag" "$RUNS/shop01b_s${k}_panel/results.json" "shop01b_s$k"
 done
+if [ -n "${GATE_FIRED:-}" ]; then say "a G2c gate fired: stop before the primary"; exit 0; fi
 mkdir -p "$DATA"
 run primary "$DATA/primary.txt" $PY logs/shop01c_primary.py --arm shop01c --out "$DATA/primary.txt"
 run primary3 "$DATA/primary_shop01c3.txt" $PY logs/shop01c_primary.py --arm shop01c3 --out "$DATA/primary_shop01c3.txt"

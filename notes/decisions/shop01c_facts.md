@@ -49,7 +49,7 @@ here today.
   | s2 | logits + ln 3 | 0.690 (0.585) | 4.20 % (0.501) | 3 states | 1 state |
   | s3 | argmax | 0.361 (0.303) | 0.88 % (0.101) | 0 | 0 |
   | s3 | mass > best other | 0.474 (0.399) | 1.53 % (0.176) | 0 | 0 |
-  | s3 | logits + ln 3 | 0.604 (0.508) | 2.54 % (0.254) | 0 | 0 |
+  | s3 | logits + ln 3 | 0.604 (0.508) | 2.54 % (0.291; corrected 7 Nov, was 0.254) | 0 | 0 |
 
   s1 reproduces `diag3.log` exactly (0.385 / 1.04 %, 0.517 / 1.83 %, 0.651 / 3.44 %). Per-game counts here are over
   all held-out games (rounds 0-2), not r0 only, so they differ from the advisor's per-r0-game column.
