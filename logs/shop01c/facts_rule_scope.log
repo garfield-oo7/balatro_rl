@@ -1,0 +1,15 @@
+shop01b_s1: 597 held-out games, 15804 decisions; stratum sizes full pos 493, full neg 7033, shop notfull w/ sellrow 6830, pack w/ sellrow 419
+            argmax: full pos 0.3854 (190, 0.318/game) | full neg 0.0104 (73, 0.122/game) | shop notfull w/ sellrow 0.0000 (0, 0.000/game) | pack w/ sellrow 0.0000 (0, 0.000/game)
+   mass>best_other: full pos 0.5172 (255, 0.427/game) | full neg 0.0183 (129, 0.216/game) | shop notfull w/ sellrow 0.0000 (0, 0.000/game) | pack w/ sellrow 0.0000 (0, 0.000/game)
+         logit+ln3: full pos 0.6511 (321, 0.538/game) | full neg 0.0344 (242, 0.405/game) | shop notfull w/ sellrow 0.0000 (0, 0.000/game) | pack w/ sellrow 0.0000 (0, 0.000/game)
+shop01b_s2: 597 held-out games, 15897 decisions; stratum sizes full pos 506, full neg 7117, shop notfull w/ sellrow 6856, pack w/ sellrow 444
+            argmax: full pos 0.4506 (228, 0.382/game) | full neg 0.0164 (117, 0.196/game) | shop notfull w/ sellrow 0.0003 (2, 0.003/game) | pack w/ sellrow 0.0000 (0, 0.000/game)
+   mass>best_other: full pos 0.5672 (287, 0.481/game) | full neg 0.0253 (180, 0.302/game) | shop notfull w/ sellrow 0.0003 (2, 0.003/game) | pack w/ sellrow 0.0023 (1, 0.002/game)
+         logit+ln3: full pos 0.6897 (349, 0.585/game) | full neg 0.0420 (299, 0.501/game) | shop notfull w/ sellrow 0.0004 (3, 0.005/game) | pack w/ sellrow 0.0023 (1, 0.002/game)
+shop01b_s3: 597 held-out games, 15419 decisions; stratum sizes full pos 502, full neg 6855, shop notfull w/ sellrow 6615, pack w/ sellrow 449
+            argmax: full pos 0.3606 (181, 0.303/game) | full neg 0.0088 (60, 0.101/game) | shop notfull w/ sellrow 0.0000 (0, 0.000/game) | pack w/ sellrow 0.0000 (0, 0.000/game)
+   mass>best_other: full pos 0.4741 (238, 0.399/game) | full neg 0.0153 (105, 0.176/game) | shop notfull w/ sellrow 0.0000 (0, 0.000/game) | pack w/ sellrow 0.0000 (0, 0.000/game)
+         logit+ln3: full pos 0.6036 (303, 0.508/game) | full neg 0.0254 (174, 0.291/game) | shop notfull w/ sellrow 0.0000 (0, 0.000/game) | pack w/ sellrow 0.0000 (0, 0.000/game)
+	Command being timed: ".balatro/bin/python logs/shop01c/facts_rule_scope.py 1 2 3"
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:14.68
+	Maximum resident set size (kbytes): 1000976
