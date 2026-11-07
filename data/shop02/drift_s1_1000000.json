@@ -1,0 +1,52 @@
+{
+ "accuracy": 0.6752720830169577,
+ "nll": 1.011308496736388,
+ "n": 15804,
+ "hard": {
+  "accuracy": 0.7666009204470743,
+  "n": 4563
+ },
+ "by_type": {
+  "Reroll": {
+   "accuracy": 0.31756756756756754,
+   "n": 4736
+  },
+  "NextRound": {
+   "accuracy": 0.8803618780221494,
+   "n": 6411
+  },
+  "SkipPack": {
+   "accuracy": 0.2765957446808511,
+   "n": 94
+  },
+  "BuyCard": {
+   "accuracy": 0.7451564828614009,
+   "n": 2684
+  },
+  "SellJoker": {
+   "accuracy": 0.5434343434343434,
+   "n": 495
+  },
+  "UseConsumable": {
+   "accuracy": 0.9724770642201835,
+   "n": 109
+  },
+  "OpenBooster": {
+   "accuracy": 0.8968609865470852,
+   "n": 669
+  },
+  "PickPackCard": {
+   "accuracy": 0.863036303630363,
+   "n": 606
+  }
+ },
+ "full_slot": {
+  "auc": 0.9125011644611364,
+  "n": 7526,
+  "swap_sell": 493
+ },
+ "model": "runs/shop02_s1/final.zip",
+ "k": 1,
+ "games": 597,
+ "seconds": 6
+}
