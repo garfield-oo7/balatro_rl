@@ -29,7 +29,7 @@ Evidence: notebook entry 41; notes/decisions/advisor/shop01c_result.md section 6
 | 6 | Learning rate and entropy | refining | lr 3e-4 or 1e-4; entropy 0.01 | lr 1e-4, entropy 0.01; run10's reward unchanged | "go with the recommendations" (7 Nov 2026, comment on the round-2 reply) | lr 1e-4, entropy 0.01, run10's reward unchanged. |
 | 7 | Cap torch threads in panels from now on? | refining | Yes, after a 20-seed replay shows rows unchanged / no | Yes (shop01c's panels ran several times slower than alone) | "go with the recommendations" (7 Nov 2026, comment on the round-2 reply) | Cap torch threads in panel workers after a 20-seed replay shows rows unchanged (shop02 thread does the check). |
 | 8 | AGENTS.md line 44 (own-shop wins) | refining | Reword to: own-shop wins only on panel seed 100281 (shop01_s2, shop01b_s2, shop01c_s2, shop01c3_s2) | Yes | "go with the recommendations" (7 Nov 2026, comment on the round-2 reply) | AGENTS.md line 44 reworded (done at shop01c close-out). |
-| 9 | Close shop01c and start shop02 in a new thread? | blocking | Yes / no | Yes | "go with the recommendations" (7 Nov 2026, comment on the round-2 reply) | shop01c closed; shop02 thread launched (Opus 5.5 medium) after the trail review. |
+| 9 | Close shop01c and start shop02 in a new thread? | blocking | Yes / no | Yes | "go with the recommendations" (7 Nov 2026, comment on the round-2 reply) | shop01c closed; shop02 thread to be launched (Opus 5.5 medium) after the trail review; launch recorded in the campaign log. |
 
 ## Held items folded into round 2 above (7 Nov 2026)
 

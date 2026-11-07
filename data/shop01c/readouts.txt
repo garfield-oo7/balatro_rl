@@ -32,6 +32,10 @@
   s2 shop01c3: d_blinds +0.273 +/- 0.145; extra sells +0.350/game -> +0.78 blinds per extra sell (CI +0.37 to +1.19)
   s3 shop01c: d_blinds +0.197 +/- 0.137; extra sells +0.203/game -> +0.97 blinds per extra sell (CI +0.29 to +1.64)
   s3 shop01c3: d_blinds +0.310 +/- 0.177; extra sells +0.380/game -> +0.82 blinds per extra sell (CI +0.35 to +1.28)
+4b. Pooled over copies (added after the freeze at the trail review; NOT pre-registered): copies-mean d_blinds /
+    mean extra sells per game over the three copies, with the numerator's CI
+  shop01c: d_blinds +0.132 +/- 0.063; extra sells +0.172/game -> +0.77 blinds per extra sell (CI +0.40 to +1.14)
+  shop01c3: d_blinds +0.270 +/- 0.092; extra sells +0.361/game -> +0.75 blinds per extra sell (CI +0.49 to +1.00)
    Appendix (review change 1): the 2x2 solve d_blinds = t x d_true + f x d_false over the two arms (offline
    extra true / false sells per held-out game over argmax), evaluated at every corner of the two arms' CIs:
    the range shows why it cannot price a false sell at 300 seeds

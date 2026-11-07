@@ -111,6 +111,14 @@ def main() -> None:
             slope = (f"{m / ds:+.2f} blinds per extra sell (CI {(m - h) / ds:+.2f} to {(m + h) / ds:+.2f})" if ds > 0
                      else "no extra sells: slope undefined")
             lines.append(f"  s{k} {arm}: d_blinds {m:+.3f} +/- {h:.3f}; extra sells {ds:+.3f}/game -> {slope}")
+    lines.append("4b. Pooled over copies (added after the freeze at the trail review; NOT pre-registered): copies-mean d_blinds /")
+    lines.append("    mean extra sells per game over the three copies, with the numerator's CI")
+    for arm in ARMS:
+        if all(blinds.get(f"{arm}_s{k}") for k in (1, 2, 3)) and all(arm_of(panel, f"{arm}_s{k}", "A") for k in (1, 2, 3)):
+            d = np.mean([[blinds[f"{arm}_s{k}"][s] - blinds[f"shop01b_s{k}"][s] for s in sorted(blinds[f"shop01b_s{k}"])] for k in (1, 2, 3)], 0)
+            m, h = float(d.mean()), 1.96 * float(d.std(ddof=1)) / np.sqrt(len(d))
+            ds = np.mean([sell_rate(arm_of(panel, f"{arm}_s{k}", "A")) - sell_rate(arm_of(ROOT / f"runs/shop01b_s{k}_panel/results.json", f"shop01b_s{k}", "A")) for k in (1, 2, 3)])
+            lines.append(f"  {arm}: d_blinds {m:+.3f} +/- {h:.3f}; extra sells {ds:+.3f}/game -> {m / ds:+.2f} blinds per extra sell (CI {(m - h) / ds:+.2f} to {(m + h) / ds:+.2f})")
     lines.append("   Appendix (review change 1): the 2x2 solve d_blinds = t x d_true + f x d_false over the two arms (offline")
     lines.append("   extra true / false sells per held-out game over argmax), evaluated at every corner of the two arms' CIs:")
     lines.append("   the range shows why it cannot price a false sell at 300 seeds")
