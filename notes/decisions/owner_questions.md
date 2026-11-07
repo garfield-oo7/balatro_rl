@@ -30,6 +30,7 @@ Evidence: notebook entry 41; notes/decisions/advisor/shop01c_result.md section 6
 | 7 | Cap torch threads in panels from now on? | refining | Yes, after a 20-seed replay shows rows unchanged / no | Yes (shop01c's panels ran several times slower than alone) | | |
 | 8 | AGENTS.md line 44 (own-shop wins) | refining | Reword to: own-shop wins only on panel seed 100281 (shop01_s2, shop01b_s2, shop01c_s2, shop01c3_s2) | Yes | | |
 | 9 | Close shop01c and start shop02 in a new thread? | blocking | Yes / no | Yes | | |
+
 ## Held items folded into round 2 above (7 Nov 2026)
 
 | # | Question | Kind | Note |
