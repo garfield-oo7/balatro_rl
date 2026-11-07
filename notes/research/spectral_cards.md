@@ -143,8 +143,9 @@ opening every pack would give.
   239 of 249 were affordable when offered.
 - **Per ante**, the share of runs offered at least one Spectral pack during that ante: Ante 1 0.14 (43/297),
   Ante 2 0.23 (61/270), Ante 3 0.19 (44/236), Ante 4 0.21 (44/213), Ante 5 0.17 (25/148), Ante 6 0.10 (5/52),
-  Ante 7 3/11, Ante 8 1/1. About one ante in five, flat across the antes with enough runs; Ante 1 is lower
-  because its first shop has one slot fixed to Buffoon.
+  Ante 7 3/11, Ante 8 1/1. About one ante in five, flat across the antes with enough runs. The weights predict about 0.22 for an ante
+  with three shops (six slots at 0.041); Ante 1's 0.14 is below that, only partly explained by its first shop's slot
+  fixed to Buffoon (which predicts about 0.19).
 - **What the packs held**: 664 cards, the 16 ordinary Spectrals 36-49 times each (uniform, as the pool is),
   Black Hole 4 times and The Soul once.
 - **The Soul and Black Hole across all pack kinds.** Opening the first pack of each kind in each ante would have
@@ -156,8 +157,8 @@ opening every pack would give.
   measured); Spectral packs alone add about 0.7% each. Shop C reaches none of this: it opens no Spectral or
   Celestial pack, and C3 opens 0.79 Arcana packs per game (`README.md`, C3 row).
 - **Other sources never fired**: no run held Seance or Sixth Sense at any shop visit, no Spectral entered a
-  consumable slot, and no tag was awarded at all, because the hand-play networks never skip a blind (so the
-  Ethereal Tag cannot occur).
+  consumable slot, and no tag was awarded at all: shop01b_s1 skipped no blind in these 300 games, so the Ethereal Tag
+  never arose. (Other networks were not checked.)
 
 What this does and does not show: the frequencies are a property of the game's pack weights and of how far the
 runs get; a stronger agent reaching Ante 8 more often meets more packs, at about 0.077 per shop visit. They are not
@@ -197,7 +198,8 @@ network's own shop; C is shop C.
 - **shop01 and shop01b in their own shop open only Buffoon packs** (355-369 per 300 games, no other kind): the shop
   head was cloned from C and copied that habit.
 - **Older own-shop networks open Spectral packs at random-looking rates**: for example run10_s1 17 Spectral packs
-  in 300 games, run09m_s4 22, run07_s1 42 in 600 rows. Their picks are mostly the seal cards (Deja Vu, Talisman,
+  in 300 games, run09m_s4 22, run07_s1 42 in 600 rows. (Blank rows in `count_recorded.txt`, such as ft01, gapw01, run08 and slot01 arm A, mean that network opened no pack of
+  any kind in its own shop.) Their picks are mostly the seal cards (Deja Vu, Talisman,
   Trance, Medium), then Cryptid; Black Hole was taken 10 times in total across all jobs and The Soul
   never appears. These networks could not see what was in the pack (above), so the pick is not informed.
 
