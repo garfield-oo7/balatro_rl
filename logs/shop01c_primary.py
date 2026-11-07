@@ -25,6 +25,7 @@ def main() -> None:
     p = argparse.ArgumentParser()
     p.add_argument("--arm", default="shop01c")
     p.add_argument("--base", default="shop01b")
+    p.add_argument("--suffix", default="", help="checkpoint suffix of the arm's agents, e.g. @2M (shop02 extension); default none")
     p.add_argument("--out", default=None)
     p.add_argument("--data", default="data/jackdaw_42404f6/per_seed.csv")
     a = p.parse_args()
@@ -32,9 +33,9 @@ def main() -> None:
     for row in csv.DictReader(open(a.data)):
         if row["mode"] == "greedy":
             r[row["agent"]][int(row["seed"])] = float(row["blinds"])
-    lines, diffs = [f"{a.arm}_sK own shop minus {a.base}_sK own shop, paired per panel seed (greedy rows, {a.data})"], []
+    lines, diffs = [f"{a.arm}_sK{a.suffix} own shop minus {a.base}_sK own shop, paired per panel seed (greedy rows, {a.data})"], []
     for k in (1, 2, 3):
-        own, base = f"{a.arm}_s{k}", f"{a.base}_s{k}"
+        own, base = f"{a.arm}_s{k}{a.suffix}", f"{a.base}_s{k}"
         if own not in r:
             lines.append(f"seed {k}: no {own} row (stopped or not run)")
             continue

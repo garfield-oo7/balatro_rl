@@ -66,20 +66,45 @@ at_checkpoint() {
   check "stop_s${k}_$step" $PY scripts/shop02_checks.py stop "$dirs" "$step" || return 3
 }
 
-# train K RUN FROM TOTAL DIRS STEPS...: the trainer under a watcher that runs at_checkpoint at each STEP
+# first_ckpt RUN TARGET: the step of the first checkpoint at or past TARGET, or nothing. Checkpoints sit every 50k steps
+# from the run's start: 250000, ... in the 1M run, 1051472, ... in the extension (the 1M run ends at 1,001,472 =
+# 489 x 2,048; freeze review change 1), so the watcher takes the first one at or past each target
+first_ckpt() {
+  local f n best=""
+  for f in "$RUNS/$1"/ckpt/ppo_*_steps.zip; do
+    [ -e "$f" ] || continue
+    n=${f##*/ppo_}; n=${n%_steps.zip}
+    if [ "$n" -ge "$2" ] && { [ -z "$best" ] || [ "$n" -lt "$best" ]; }; then best=$n; fi
+  done
+  echo "$best"
+}
+
+# train K RUN FROM TOTAL DIRS TARGETS...: the trainer under a watcher that runs at_checkpoint at the first checkpoint
+# at or past each target step. A seed with checkpoints but no final.zip was interrupted: the unit refuses it (crash
+# recovery is by hand, protocol step 5, and a hand-run resume has no watcher: run shop02_checks.py trunk and stop by
+# hand and log them). A seed with a stopped folder is never trained again unless SHOP02_ALLOW_RESTART=1 (review change 3).
 train() {
   local k=$1 run=$2 from=$3 total=$4 dirs=$5; shift 5
-  local steps=("$@")
+  local targets=("$@")
   [ -e "$RUNS/$run/final.zip" ] && return 0
+  if compgen -G "$RUNS/${run}_stopped_*" > /dev/null && [ -z "${SHOP02_ALLOW_RESTART:-}" ]; then
+    say "$run has a stopped folder: not trained again without SHOP02_ALLOW_RESTART=1 and an amendment row"; exit 1
+  fi
+  if compgen -G "$RUNS/$run/ckpt/*.zip" > /dev/null; then
+    say "$run has checkpoints but no final.zip: interrupted; recover by hand (protocol step 5), then restart the unit"; exit 1
+  fi
   if [ -n "${DRY:-}" ]; then echo "next train $run: --resume $from --timesteps $total"; exit 0; fi
   say "start train $run from $from to $total"
   $PY scripts/train_ppo_baseline.py --resume "$from" $TRAIN --timesteps "$total" --seed "$k" --run-name "$run" \
       >> "logs/shop02/$run.log" 2>&1 &
-  local pid=$! i=0 fired=""
-  while kill -0 "$pid" 2>/dev/null || [ "$i" -lt "${#steps[@]}" ]; do
-    if [ "$i" -lt "${#steps[@]}" ] && [ -e "$RUNS/$run/ckpt/ppo_${steps[$i]}_steps.zip" ]; then
+  TRAINER=$!
+  local pid=$TRAINER i=0 fired="" n
+  trap 'kill "$TRAINER" 2>/dev/null; rmdir "$RUNS/shop02_lanes.lock" 2>/dev/null' EXIT    # review suggestion 7
+  while [ "$i" -lt "${#targets[@]}" ]; do
+    n=$(first_ckpt "$run" "${targets[$i]}")
+    if [ -n "$n" ]; then
       sleep 20                # the checkpoint file is written; let the save finish
-      if ! at_checkpoint "$k" "$run" "$dirs" "${steps[$i]}"; then fired=${steps[$i]}; break; fi
+      if ! at_checkpoint "$k" "$run" "$dirs" "$n"; then fired=$n; break; fi
       i=$((i + 1))
     elif ! kill -0 "$pid" 2>/dev/null; then break
     else sleep 60
@@ -92,7 +117,9 @@ train() {
     say "seed stopped: $run at $fired (folder ${run}_stopped_$fired); the unit stops for diagnosis"
     exit 0
   fi
+  if [ "$i" -lt "${#targets[@]}" ]; then say "watcher: the trainer ended before checkpoint ${targets[$i]}"; fi
   wait "$pid" || { say "train $run exited with an error: see logs/shop02/$run.log"; exit 1; }
+  trap 'rmdir "$RUNS/shop02_lanes.lock" 2>/dev/null' EXIT
   say "done train $run: $(tail -n 1 "logs/shop02/$run.log")"
 }
 
@@ -103,7 +130,8 @@ for k in 1 2 3; do
   [ -n "${DRY:-}" ] || $PY scripts/shop02_checks.py stop "$RUNS/shop02_s$k" 1000000 >> logs/shop02/checks.jsonl 2>> logs/shop02/checks.err || true   # readout at 1M, not a stop rule
 done
 # the extension decision: training curves only, written before the primary or any panel row is read
-run extend "$DATA/extend.json" bash -c "$PY scripts/shop02_checks.py extend $RUNS/shop02_s1 $RUNS/shop02_s2 $RUNS/shop02_s3 > $DATA/extend.json && cat $DATA/extend.json"
+# written to .tmp and moved on success, so a failed check leaves no marker (review change 4)
+run extend "$DATA/extend.json" bash -c "$PY scripts/shop02_checks.py extend $RUNS/shop02_s1 $RUNS/shop02_s2 $RUNS/shop02_s3 > $DATA/extend.json.tmp && mv $DATA/extend.json.tmp $DATA/extend.json && cat $DATA/extend.json"
 for k in 1 2 3; do
   # plain greedy rows; reevaluate and scripted_shop rewrite or read data/jackdaw_42404f6/*.csv: one at a time
   run "plain_s$k" "$RUNS/shop02_s${k}_plain.done" $PY scripts/reevaluate.py --agents "shop02_s$k" --workers 1 --worker-threads 1 --note "$ENTRY, shop02 (PPO on the shop head, trunk frozen)"
@@ -127,6 +155,7 @@ if [ -n "${DRY:-}" ] || grep -q '"extend": true' "$DATA/extend.json"; then
     run "plain2M_s$k" "$RUNS/shop02_s${k}_2M_plain.done" $PY scripts/reevaluate.py --agents "shop02_s$k@2M" --workers 1 --worker-threads 1 --note "$ENTRY, shop02 extension to 2M"
     [ -n "${DRY:-}" ] || touch "$RUNS/shop02_s${k}_2M_plain.done"
   done
+  run primary2M "$DATA/primary_2M.txt" $PY logs/shop01c_primary.py --arm shop02 --suffix @2M --base shop01b --out "$DATA/primary_2M.txt"
   say "2M extension finished"
 else
   say "extension rule: no extension ($(cat "$DATA/extend.json"))"

@@ -1,4 +1,4 @@
-# shop02 pre-registration: PPO on the shop head, hand play frozen (DRAFT, 7 Nov 2026)
+# shop02 pre-registration: PPO on the shop head, hand play frozen (FROZEN 7 Nov 2026)
 
 Experiment: the cloned shop (shop01b) plays 0.6-0.8 blinds below shop C with the same hand player (`ft01_sK@1M + C`).
 shop01c's sell rule closed about 0.13-0.27 of that gap. Its result review (`advisor/shop01c_result.md` section 6) found
@@ -7,8 +7,10 @@ flat. shop02 lets PPO train the shop head on game outcomes instead of on C's lab
 2026 (round 2, `notes/decisions/owner_questions.md`: "go with the recommendations"; all nine answers in force). Facts:
 `notes/decisions/shop02_facts.md`. Plan: the advisor tool (campaign log row "plan by the advisor tool", 7 Nov). Campaign
 log: `notes/decisions/shop01_campaign.tsv`. Simulator jackdaw 42404f6; comparisons only with `data/jackdaw_42404f6/`
-rows. A fresh Fable advisor freezes this file under the owner's standing instruction; the sha256 and commit go in the
-campaign log's freeze row.
+rows. Frozen under the owner's standing instruction by the fresh Fable reviewer's conditions
+(`advisor/shop02_preregistration_review.md`: FREEZE AFTER 5 CHANGES, all applied, no re-review needed since the
+extension keeps the nearest checkpoint at or past 1.25M / 1.5M / 1.75M; optional suggestions 1-7 applied, 8 kept as is).
+The sha256 and commit are in the campaign log's freeze row.
 
 ## Question and hypothesis
 **Question:** does PPO on game outcomes improve a cloned shop head beyond its teacher's labels, with hand play held
@@ -38,10 +40,12 @@ C. A null or a loss is the evidence for an anchor (KL/BC term) or for a longer b
     and the two branches are separate (facts section 1), so training the critic cannot move hand play. The optimizer is
     Adam over every tensor as built; torch's Adam skips tensors whose grad is None, so checkpoints keep the full
     optimizer state and resume like any other.
-  - **Reading of round 2 Q3, stated here:** "trunk frozen, only the shop head trains" is read as the actor: the value
-    branch trains too. Without it, PPO's advantages on shop states would come from ft01's critic. That critic never saw
+  - **The value branch trains: the approved design.** The recommendation the owner approved in round 2 ("go with the
+    recommendations") is `advisor/shop01c_result.md` section 6, line 210: "**Trunk frozen for the first run** (shop
+    head and value head trainable)"; the round-2 table's "only the shop head trains" is its one-line summary (freeze
+    review change 5). Without it, PPO's advantages on shop states would come from ft01's critic. That critic never saw
     a shop state as an agent step (ft01 trained with C in the loop) and values everything else under C's shop. The
-    reason the owner gave ("hand play stays ft01's, so any gain is the shop's") holds exactly. Round 3 asks it as a
+    reason the owner gave ("hand play stays ft01's, so any gain is the shop's") holds exactly. Round 3 confirms it as a
     refining question; it does not block.
   - **Hyperparameters:** lr 1e-4 (the zip carries 3e-4; `--resume-lr` reaches the schedule, verified in the smoke's
     TensorBoard `train/learning_rate` 0.0001); entropy 0.01; n_steps 512 x 4 envs = 2,048 per rollout, batch 1,024,
@@ -52,12 +56,13 @@ C. A null or a loss is the evidence for an anchor (KL/BC term) or for a longer b
   the loop.
 
 ## Evidence before the run
-- Tests: `tests/test_shop02.py` (8 passed): only the head and the value branch train; overrides reach the lr schedule;
+- Tests: `tests/test_shop02.py` (9 passed): only the head and the value branch train; overrides reach the lr schedule;
   an update moves the value branch and leaves the trunk `torch.equal`; a checkpoint resumes with Adam state; on
   `shop01b_s1` a 512-step update moves the head and keeps hand play bit for bit; the stop rules and the extension rule
-  fire on synthetic curves; the trunk gate passes a frozen update and fires on an unfrozen one. Related modules
+  fire on synthetic curves; S3 counts truncations across a counter reset at a resume and stale records of an
+  abandoned stretch are dropped; the trunk gate passes a frozen update and fires on an unfrozen one. Related modules
   (`test_run09_flags`, `test_machine_and_launch`, `test_shop_head`, `test_shop01b`, `test_shop01c`, `test_train_bc_shop`)
-  36 passed.
+  36 passed. Full suite: 220 passed (`logs/shop02/full_suite.log`, 13 min).
 - Second smoke (`logs/shop02/smoke2*.log`, frozen trunk, lr 1e-4): 30,720 steps each; 4 envs x 4 learner threads 113 steps/s (4.5 min), 5 envs x 4 threads 108 steps/s (4.7 min, no gain, so 4 envs); a frozen resume from smoke a's own final.zip (Adam state, 30,720 steps) ran 4,096 more steps at 117 steps/s with lr 1e-4, and the trunk gate still passes after it. First smoke, every parameter trainable, lr 3e-4, 1 thread: 75 steps/s. Trunk gate on `shop02_smoke2a` vs
   `shop01b_s1`: 11 frozen tensors equal; head and value branch moved. The smoke models are never evaluated.
 - Drift readout (`logs/shop02/drift_readout.py`) on `shop01b_s1/final.zip` reproduces the BC log's held-out numbers
@@ -78,9 +83,10 @@ per-panel-seed mean of the three differences, with its CI (`logs/shop01c_primary
 
 A seed stopped by a stop rule has no row: it is reported, counts against robustness, and HELPS then cannot be reached.
 
-**Detectability.** shop01c changed 15-20% of games. shop02 will change most of them. The nearest measured case is shop C
+**Detectability.** shop01c changed 10-13% of games (mass arm) and 18-23% (ln 3). shop02 will change most of them. The nearest measured case is shop C
 against the same heads (`shop01b_sK + C` minus `shop01b_sK`): per-seed sd 3.5-3.6, CI half-width 0.40 per seed and
-0.29 for the copies-mean, with 111-140 of 300 games unchanged. A copies-mean gain below about 0.3 will most likely read
+0.29 for the copies-mean, with 111-140 of 300 games unchanged. shop02 will leave fewer games unchanged, so that sd is a lower bound: a per-seed
+sd of 4-5 would give a copies-mean half-width of about 0.26-0.33 (freeze review suggestion 2). A copies-mean gain below about 0.3 will most likely read
 NO MEASURED READING. That outcome is then reported as the interval, not as "no effect".
 
 **Prediction (low confidence):** copies-mean +0.0 to +0.6 blinds. PPO at lr 1e-4 on 300k head decisions moves a 0.93
@@ -131,21 +137,33 @@ Decided mechanically by `shop02_checks.py extend` from the training curves alone
 **before** any panel row of shop02 is played (the lane writes `data/shop02/extend.json` first). Rule: extend all
 three seeds if at least two seeds' training blinds, mean over (750k, 1M], exceed the mean over (500k, 750k] by 0.2 or
 more. Each 250k window holds about 3,000 episodes, so 0.2 is about two standard errors of the difference. An extension
-resumes `runs/shop02_sK/final.zip` into `runs/shop02_sK_2M` (the 1M model stays as it is) with the same flags and the
-same stop rules at 1.25M / 1.5M / 1.75M. The 2M rows (`shop02_sK@2M`) are a pre-registered continuation, reported
-with the primary statistic. The verdict stays the 1M one.
+resumes `runs/shop02_sK/final.zip` into `runs/shop02_sK_2M` (the 1M model stays as it is) with the same flags. The 1M
+run ends at 1,001,472 steps (489 rollouts of 2,048; SB3 runs whole rollouts), so the extension's checkpoints fall at
+1,051,472 + 50k multiples; the stop rules and the trunk gate run at the first checkpoint at or past 1.25M, 1.5M and
+1.75M (1,251,472 / 1,501,472 / 1,751,472; freeze review change 1), and the extension ends at 2,000,000 or the first
+rollout past it. The 2M rows (`shop02_sK@2M`) are a pre-registered continuation, reported with the primary statistic
+(`logs/shop01c_primary.py --arm shop02 --suffix @2M --base shop01b`, written to `data/shop02/primary_2M.txt`). The
+verdict stays the 1M one.
 
 ## Gates and order (`scripts/shop02_lanes.sh`, one systemd unit)
 Per seed: train with the watcher; the trunk gate on final.zip; the drift readout at 1M. Then the extension decision.
 Then per seed: the plain greedy row (`reevaluate.py --agents shop02_sK --workers 1 --worker-threads 1`); the arm A panel
 (`scripted_shop.py --run shop02 --models shop02_sK --arms A --chunks 5 --workers 5 --worker-threads 1`, its built-in
 check that arm A equals the plain rows); derive and plain rows for shop02c / shop02c3. Then primary, vs C, readouts.
-Then the extension if the rule says so. A fired gate stops the unit (see the stop rules).
+Then the extension if the rule says so. A fired gate stops the unit (see the stop rules). `extend.json` is written to
+a temporary file and moved on success, so a failed check leaves no decision behind.
+**Restarts (freeze review change 3):** the unit refuses a seed whose folder has checkpoints but no final.zip (an
+interrupted run). Recovery is by hand (protocol step 5: `--resume` from the last checkpoint with the same flags and
+`--freeze-trunk`). A hand-run resume has no watcher, so the trunk gate and the stop rules for its remaining checkpoints
+run by hand and go in the log. The unit also refuses a seed with a `runs/shop02_sK_stopped_*` folder unless
+`SHOP02_ALLOW_RESTART=1` is set under an amendment row. If a check breaks (exit code other than 0 or 3), the unit stops
+and its exit trap kills the trainer.
 
 ## Cost (measured on this box)
 Training: 1M steps at 113 steps/s is about 2.5 h per seed, 7.4 h for three seeds one after another. The watcher's checks take seconds (the drift readout 5 s). Panels: plain rows about 4 min
 per agent at 1 worker; arm A 300 games at 5 workers about 5-10 min; about 25 min per seed. **About 9 h** for the 1M
-pipeline; the extension adds about 7 h. Budget: training is 4 env workers plus the learner's turn (5); panels 5;
+pipeline; the extension adds about 7 h. Budget: training is 4 env workers plus the learner's turn (5): the learner's 4 threads
+run while the env workers wait for the update, and during rollouts inference is a batch of 4 observations; panels 5;
 nothing else from this thread runs beside them. The unit runs with `RuntimeMaxSec=86400`.
 
 ## Schedule
@@ -155,6 +173,8 @@ seed's training, an advisor round (protocol step 6). After the verdict: an advis
 entry 42, README row, results page, then round 3 for the owner.
 
 ## Known limits, stated now
+- Every resume (the extension, a crash recovery) replays the training deals `TRAIN<K>x<i>` from game 0: the
+  env's episode counter starts again. The policy differs, so the games diverge; no panel seed is involved.
 - Training blinds are sampled-policy numbers on training deals. The stop rules use them only against the seed's own
   start, never as a result.
 - With the trunk frozen, hand play cannot adapt to a different shop. Whatever is gained is the shop's alone, and part of

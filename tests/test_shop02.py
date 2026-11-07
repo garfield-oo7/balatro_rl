@@ -147,3 +147,30 @@ def test_trunk_gate_passes_a_frozen_update_and_fires_on_an_unfrozen_one(tmp_path
         ok, info = sc.trunk(str(src), str(out))
         assert ok is expect, info
         assert "value_net" in info["moved"]
+
+
+def test_s3_sees_truncations_across_a_counter_reset_and_stale_records_are_dropped(tmp_path):
+    """Freeze review changes 2 and suggestion 4: balatro/episodes and /truncations restart at 0 in a resumed process; an
+    abandoned stretch's records past the resume step are dropped."""
+    run = tmp_path / "r"
+    first = _curve(lambda s: 9.5)
+    first = {t: [(st, v) for st, v in r if st <= 800_000] for t, r in first.items()}
+    _tb(run, first)
+    # crash at 800k, recovery from the 700k checkpoint: the second file starts at 702,048 with counters from 0,
+    # 5% of its episodes truncated, and blinds 2.0 lower (so a stale 9.5 stretch would mask S1 if it were kept)
+    steps = range(702_048, 1_000_001, 10_240)
+    from torch.utils.tensorboard import SummaryWriter
+    import time
+    time.sleep(1.1)                                     # a later event-file name
+    w = SummaryWriter(str(run / "tb" / "ppo_0"))
+    for st in steps:
+        e = (st - 702_048) / 80 + 1
+        w.add_scalar("balatro/mean_rounds_beaten", 7.5, st)
+        w.add_scalar("run/agent_steps", 80.0, st)
+        w.add_scalar("balatro/episodes", e, st)
+        w.add_scalar("balatro/truncations", 0.05 * e, st)
+    w.close()
+    ok, info = sc.stop(str(run), 750_000, prev=700_000)
+    assert not ok and any(f.startswith("S3") for f in info["fired"]) and any(f.startswith("S1") for f in info["fired"])
+    assert info["blinds"] == 7.5                        # no stale 9.5 records from 702k-750k left in the window
+    assert sc.increase([(1, 390.0), (2, 25.0), (3, 30.0)], 0, 3) == 30.0

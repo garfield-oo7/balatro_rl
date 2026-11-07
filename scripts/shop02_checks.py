@@ -35,27 +35,45 @@ EXTEND_SEEDS = 2                 # seeds that must rise by EXTEND_RISE
 
 
 def scalars(run_dir: str) -> dict[str, list[tuple[int, float]]]:
-    """Every scalar under RUN_DIR/tb; RUN_DIR may be "A,B" (the 2M extension's folder after the 1M run's)."""
+    """Every scalar under RUN_DIR/tb; RUN_DIR may be "A,B" (the 2M extension's folder after the 1M run's). Each resume
+    writes a new event file (files in name order = time order within a folder, folders in the order given); an earlier
+    file's records at or past the next file's first step belong to an abandoned stretch (a crash recovery resumes from
+    an older checkpoint) and are dropped (freeze review suggestion 4)."""
     from tensorboard.backend.event_processing.event_accumulator import EventAccumulator
-    out: dict[str, list[tuple[int, float]]] = {}
+    files = []
     for ev in [e for d in run_dir.split(",") for e in sorted(Path(d, "tb").rglob("events.out.tfevents.*"))]:
         acc = EventAccumulator(str(ev), size_guidance={"scalars": 0})
         acc.Reload()
-        for tag in acc.Tags()["scalars"]:
-            out.setdefault(tag, []).extend((e.step, e.value) for e in acc.Scalars(tag))
-    for tag in out:                  # a resume appends a new event file; the later record wins for a repeated step
+        recs = {tag: [(e.step, e.value) for e in acc.Scalars(tag)] for tag in acc.Tags()["scalars"]}
+        first = min((st for r in recs.values() for st, _ in r), default=None)
+        if first is not None:
+            files.append((first, recs))
+    out: dict[str, list[tuple[int, float]]] = {}
+    for i, (first, recs) in enumerate(files):
+        cut = min((f for f, _ in files[i + 1:]), default=None)
+        for tag, r in recs.items():
+            out.setdefault(tag, []).extend((st, v) for st, v in r if cut is None or st < cut)
+    for tag in out:
         out[tag] = sorted(dict(out[tag]).items())
     return out
+
+
+def increase(series: list[tuple[int, float]], lo: int, hi: int) -> float:
+    """Growth of a per-process cumulative counter (balatro/episodes, balatro/truncations) over (lo, hi]: the sum of its
+    increments between consecutive records, where a drop is a new process counting from 0 (freeze review change 2)."""
+    prev, total = None, 0.0
+    for st, v in series:
+        if st > hi:
+            break
+        if prev is not None and st > lo:
+            total += v - prev if v >= prev else v
+        prev = v
+    return total
 
 
 def window_mean(series: list[tuple[int, float]], lo: int, hi: int) -> float | None:
     v = [x for s, x in series if lo < s <= hi]
     return float(np.mean(v)) if v else None
-
-
-def last_at(series: list[tuple[int, float]], step: int) -> float | None:
-    v = [x for s, x in series if s <= step]
-    return v[-1] if v else None
 
 
 def trunk(a: str, b: str) -> tuple[bool, dict]:
@@ -84,8 +102,7 @@ def stop(run_dir: str, step: int, prev: int | None = None) -> tuple[bool, dict]:
     prev = step - 250_000 if prev is None else prev
     tr = s.get("balatro/truncations", [])
     ep = s.get("balatro/episodes", [])
-    d_tr = (last_at(tr, step) or 0) - (last_at(tr, prev) or 0)
-    d_ep = (last_at(ep, step) or 0) - (last_at(ep, prev) or 0)
+    d_tr, d_ep = increase(tr, prev, step), increase(ep, prev, step)
     fired = []
     if b < b0 - S1_DROP:
         fired.append(f"S1 training blinds {b:.2f} < reference {b0:.2f} - {S1_DROP}")
