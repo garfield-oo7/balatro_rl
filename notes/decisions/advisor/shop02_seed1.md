@@ -224,3 +224,117 @@ offers and the money, and PPO used them.
    explicitly (it found them through the observation it has). A KL or BC anchor is not indicated by seed 1: drift
    from C was the point and did not hurt. These are for the owner's round, not for this campaign.
 7. **Watch seeds 2 and 3 by the list in section 7**; the stop rules stand as frozen.
+
+---
+
+# Seed 2 (same advisor, 7 Nov 2026 13:30Z, after `shop02_s2` reached 1M)
+
+**Short answer.** Nothing in seed 2 changes the seed-1 reading: no loophole, bug or exploit sign, every check passed,
+and the head moved in the same direction. Seed 2 rose fast to 11.26 by 500k, dipped to 10.9-11.0 over 600-750k and
+recovered to 11.2-11.4 by 1M; its last-250k window is 11.18 (start 9.62), so +1.56 over its start against seed 1's
++2.45. The plateau has a visible cause in the action record: seed 2 learned two of seed 1's three levers (fewer rerolls,
+more sells, in fact more sells than seed 1) **but not the Planet lever**. Its consumable use ended at the start rate
+while seed 1 trebled it. That is copy variance in which strategy PPO found, within the project's known copy spread,
+not a malfunction. **No amendment** before seed 3 finishes and the panels run.
+
+Read-only; scratch under `logs/shop02/advisor_s2/` (the two TensorBoard readers copied from `advisor_s1/`). No pilot
+was run for seed 2: the TensorBoard record answers the questions, and `UseConsumable` is a clean proxy for Planet use
+(every consumable seed 1 used in the pilot was a Planet).
+
+## S2.1 Record and checks (`runs/shop02_s2/tb`, `logs/shop02/checks.jsonl`, `logs/shop02_lanes.log`)
+
+| window | s2 blinds | s2 steps/game | s2 steps/blind | s2 expl. var. | s2 value loss | s2 entropy loss | s1 blinds | s1 expl. var. |
+|---|---|---|---|---|---|---|---|---|
+| 20-50k (ref) | 9.62 | 79.0 | 8.21 | 0.77 | 1.89 | -0.89 | 9.59 | 0.76 |
+| 0-250k | 10.09 | 82.0 | 8.13 | 0.76 | 2.07 | -0.97 | 10.26 | 0.78 |
+| 250-500k | 10.90 | 88.0 | 8.07 | 0.78 | 1.97 | -0.96 | 10.98 | 0.80 |
+| 500-750k | 11.08 | 87.3 | 7.88 | 0.80 | 1.96 | -0.96 | 11.60 | 0.82 |
+| 750k-1M | 11.18 | 90.1 | 8.06 | 0.80 | 1.93 | -0.93 | 12.04 | 0.84 |
+
+- Trunk gate 4 of 4 (`trunk_s2_250000` to `trunk_s2_final`); stop rules pass at every checkpoint; truncations 0,
+  dead ends 0; no warning or traceback in `shop02_s2.log`; the run took 186 min at 90 steps/s against seed 1's 102; it was
+  already at 88-92 before my seed-1 pilot overlapped it for five minutes, so the pilot does not explain the difference.
+- Steps per blind 7.8 to 8.2, flat or slightly down: no loop. S2 (threshold about 119) never above 92.
+- approx_kl 0.002 all-sample (about 0.006 on head decisions), clip 0.011-0.012, as seed 1.
+- Entropy: `entropy_loss` -0.89 at the start, -0.99 at 100-200k, -0.92 at 1M: the all-sample entropy fell a little
+  over the plateau, and part of that is the state mix (hand play is frozen, so its share of the samples moves the mean);
+  seed 1 moved the same way from its 200k point (-1.09 to -1.00). No collapse (the ent_coef 0.01 term holds it).
+- Drift (`data/shop02/drift_s2_*.json`; start `runs/shop01b_s2/bc_log.json`): agreement 0.926 to 0.678 / 0.692 /
+  0.694 / 0.681; NLL 0.217 to 1.008; hard set 0.836 to 0.771; sell AUC 0.960 to 0.896. By type at 1M: Reroll 0.94 to
+  0.32, NextRound 0.98 to 0.89, BuyCard 0.88 to 0.73, SellJoker 0.32 to 0.55, SkipPack 0.95 to 0.18 (n 83), OpenBooster
+  0.93 to 0.98, PickPackCard 0.92 to 0.89, UseConsumable 0.99 to 0.92. The same pattern as seed 1 to two decimals on the
+  big types (seed 1 at 1M: Reroll 0.32, BuyCard 0.75, SellJoker 0.54, NextRound 0.88).
+
+## S2.2 Why seed 2 plateaued: the levers it found and the one it did not
+
+Action shares, start (20-50k) to the last 250k, both seeds; per game = share x steps per game.
+
+| lever | s2 start | s2 1M | s2 per game | s1 start | s1 1M | s1 per game |
+|---|---|---|---|---|---|---|
+| Reroll | 0.072 | 0.051 | 5.7 to 4.6 | 0.073 | 0.064 | 5.9 to 6.3 |
+| SellJoker | 0.013 | 0.034 | 1.0 to 3.1 | 0.011 | 0.025 | 0.9 to 2.5 |
+| BuyCard | 0.065 | 0.076 | 5.1 to 6.8 | 0.061 | 0.073 | 4.9 to 7.2 |
+| **UseConsumable** (Planets) | 0.006 | **0.004** | 0.5 to **0.36** | 0.007 | **0.011** | 0.6 to **1.1** |
+| OpenBooster / PickPackCard | 0.018 / 0.014 | 0.020 / 0.019 | | 0.017 / 0.015 | 0.018 / 0.017 | |
+
+- **The Planet lever is the difference between the copies.** Seed 1's consumable use rose steadily from 250k (0.005,
+  0.010, 0.008, 0.012 at the four checkpoints' windows); seed 2's fell from 0.009 at 50-100k to 0.002 over 500-750k and
+  ended at 0.004, the start rate. Section 4 showed that for seed 1 this lever was 1.4 Planet buys and 1.5 uses per
+  game, the hands the frozen player plays levelled up. Seed 2 cut rerolls harder and sold more, and opened slightly
+  more packs instead, which is a smaller gain.
+- **Two dips, both when rerolls were cut hardest.** First: blinds 10.70 (100-150k) to 10.36 to 10.15 (200-250k)
+  while the Reroll share fell to its run minimum, 0.029 / 0.033 / 0.026; recovery to 10.67 at 250-300k as rerolls
+  came back to 0.038. Second: 10.99 / 10.88 / 10.99 over 600-750k after 11.35 at 550-600k, with Reroll 0.036-0.044
+  and BuyCard (0.070) and UseConsumable (0.002) at their lowest; recovery at 750-800k with Reroll 0.048, and BuyCard
+  and SellJoker back to 0.076 / 0.035 by 950k-1M. Neither dip has an event behind it (no resume, nothing in the log):
+  the head under-shopped by rerolling too little, and blinds returned when the share returned toward 0.05. The
+  recovery to 11.27 in the last 50k and 11.43 in the final rollout says the curve is not falling.
+- **Critic.** Explained variance sits at 0.79-0.80 from 450k and value loss at 1.9-2.0, while seed 1 went on to 0.84
+  and 1.6 over the same span. In seed 1 the critic improved together with the blinds; in seed 2 both are flat. A
+  flat policy gives the critic a fixed return distribution and nothing new to explain, so this reads as an effect of
+  the plateau at least as much as a cause. It is not a malfunction: 0.80 is above ft01's 0.75-0.77 at 1M, and above
+  the pre-registration's smoke range (0.7-0.8).
+- **Is it variance?** Yes, by the project's own yardstick. ft01's three copies ended 10.14 / 10.18 / 10.47 under the
+  same sampling with shop C fixed; copies of one recipe have ranged from 0.43 to 2.06 blinds at 1M (AGENTS.md
+  glossary). Two
+  PPO copies finding different subsets of the same levers and ending 0.86 apart is inside that. Seed 2 is still
+  about +0.7 to +1.0 above the C-under-sampling reference (10.14 for ft01_s2) and +1.56 above its own start.
+- **Would 2M move it?** Unknown; the small KL and the recovery after the dip say the head is still moving slowly,
+  and the Planet lever is one seed 1 found only after 250k. That is exactly the question the frozen extension rule
+  decides from seed 3's vote, and the verdict stays the 1M one either way.
+
+## S2.3 Amendments before seed 3 and the panels: none
+
+- Stop rules, readouts and order stand. The extension vote is s1 +0.44, s2 +0.10; the rule needs seed 3 at +0.2 or
+  more over its 500-750k window. Seed 3 started 13:17Z and is running at about 102 steps/s, so 1M falls near 16:05Z
+  and the 1M primary near 17:20Z (01:20 SGT).
+- **A decision the owner may face after the panels, not now:** if seed 3 votes no, there is no extension even though
+  seed 1 was still rising at 1M. A 2M continuation written after the primary is read would be panel-informed. If the
+  owner wants that option, it should be a new pre-registered follow-up after the verdict (a continuation of the
+  recipe, reported as such), not an amendment to shop02. My recommendation is to let the rule decide and keep the
+  1M verdict clean.
+- The optional readout amendment (section 5) is now worth more, not less: Planet buys and consumable uses per visit on
+  the panel's arm A events would test the copy difference above directly for all three seeds.
+
+## S2.4 Watch list for seed 3 (adds to section 7)
+
+1. `actions/UseConsumable` after 250k: above about 0.008 says seed 3 found the Planet lever like seed 1; near 0.004
+   says it did not, like seed 2. Report it either way; it is the one share that separated the copies.
+2. A dip-and-recovery like seed 2's two (200-250k and 600-750k) is ordinary; the signature is a Reroll share below
+   about 0.035 while blinds drop. A dip that does not recover within two 50k windows is the under-shopping excursion
+   to describe in the write-up.
+3. Explained variance: flat at 0.80 goes with a flat curve; a rise toward 0.84 has so far gone with a rising one.
+4. Seed 3's extension vote (last 250k minus 500-750k), which now decides the extension on its own.
+5. As before: steps per blind near 8, truncations 0, the trunk gate at every checkpoint.
+
+## Recommendations (seed 2)
+
+8. **No amendment.** Continue seed 3 and the frozen panel order.
+9. **Report the copy difference plainly** to the owner: both seeds cut rerolls and sold more; only seed 1 learned to buy
+   and use Planets; seed 2 plateaued at about +1.6 over its start, seed 1 at about +2.45. The verdict is the
+   copies-mean on the panel, and the panel has not been played.
+10. **Keep the optional readout amendment on the owner's decision list** (write it before `readouts.py` runs, about
+    17:20Z); add "Planet buys and consumable uses per visit, per seed" to its field list, since that is what separates
+    the copies.
+11. **If the extension rule says no,** do not write a post-hoc extension; if the owner wants 2M anyway, pre-register it
+    as a follow-up after the verdict.
