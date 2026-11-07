@@ -1,0 +1,131 @@
+"""shop02 checks (notes/decisions/shop02_preregistration.md), run by scripts/shop02_lanes.sh. Exit 0 passes, 3 fires,
+anything else is a broken check. One line of JSON on stdout either way.
+
+    trunk A.zip B.zip                     hand play identical: every tensor outside the shop head and the value branch
+                                          torch.equal between A (shop01b_sK) and B (a shop02 checkpoint); fires otherwise
+    stop RUN_DIR[,RUN_DIR_2M] STEP        the pre-registered stop rules at a checkpoint, from RUN_DIR/tb (SB3 rollout logs):
+                                          S1 training blinds collapse, S2 episode-length runaway, S3 truncations
+    extend RUN_DIR [RUN_DIR ...]          the 2M extension rule from the training curves only (before any 1M panel)
+
+Training-curve numbers are SB3's rollout-end records: balatro/mean_rounds_beaten is the mean over the last 200 finished
+episodes (sampled policy, training deals), run/agent_steps the same window's mean agent steps per episode,
+balatro/truncations a cumulative count, balatro/episodes the cumulative episode count.
+
+Usage: .balatro/bin/python scripts/shop02_checks.py stop runs/shop02_s1 250000
+"""
+from __future__ import annotations
+
+import json
+import sys
+from pathlib import Path
+
+import numpy as np
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+FROZEN = ("menu_weights", "mlp_extractor.policy_net.", "action_net.", "slot_head.")
+TRAINABLE = ("mlp_extractor.value_net.", "value_net.", "key_emb.", "shop_row.", "shop_ctx.", "shop_mid.", "shop_out.", "shop_offer.")
+BASE = (20_000, 50_000)          # S1/S2 reference window: logged records with BASE[0] < step <= BASE[1]
+S1_DROP = 1.5                    # blinds below the seed's own reference
+S2_RATIO = 1.5                   # agent steps per episode above the reference
+S3_SHARE = 0.01                  # truncated episodes per episode since the previous check
+WINDOW = 50_000                  # S1/S2 read the records with STEP - WINDOW < step <= STEP
+EXTEND_RISE = 0.2                # blinds: mean over (750k, 1M] minus mean over (500k, 750k]
+EXTEND_SEEDS = 2                 # seeds that must rise by EXTEND_RISE
+
+
+def scalars(run_dir: str) -> dict[str, list[tuple[int, float]]]:
+    """Every scalar under RUN_DIR/tb; RUN_DIR may be "A,B" (the 2M extension's folder after the 1M run's)."""
+    from tensorboard.backend.event_processing.event_accumulator import EventAccumulator
+    out: dict[str, list[tuple[int, float]]] = {}
+    for ev in [e for d in run_dir.split(",") for e in sorted(Path(d, "tb").rglob("events.out.tfevents.*"))]:
+        acc = EventAccumulator(str(ev), size_guidance={"scalars": 0})
+        acc.Reload()
+        for tag in acc.Tags()["scalars"]:
+            out.setdefault(tag, []).extend((e.step, e.value) for e in acc.Scalars(tag))
+    for tag in out:                  # a resume appends a new event file; the later record wins for a repeated step
+        out[tag] = sorted(dict(out[tag]).items())
+    return out
+
+
+def window_mean(series: list[tuple[int, float]], lo: int, hi: int) -> float | None:
+    v = [x for s, x in series if lo < s <= hi]
+    return float(np.mean(v)) if v else None
+
+
+def last_at(series: list[tuple[int, float]], step: int) -> float | None:
+    v = [x for s, x in series if s <= step]
+    return v[-1] if v else None
+
+
+def trunk(a: str, b: str) -> tuple[bool, dict]:
+    from sb3_contrib import MaskablePPO
+    pa, pb = (MaskablePPO.load(x, device="cpu").policy.state_dict() for x in (a, b))
+    assert pa.keys() == pb.keys(), "different architectures"
+    frozen = [k for k in pa if not k.startswith(TRAINABLE)]
+    assert all(k.startswith(FROZEN) for k in frozen), [k for k in frozen if not k.startswith(FROZEN)]
+    differ = [k for k in frozen if not th_equal(pa[k], pb[k])]
+    moved = sorted({k.split(".")[0] for k in pa if k.startswith(TRAINABLE) and not th_equal(pa[k], pb[k])})
+    return not differ, {"check": "trunk", "a": a, "b": b, "frozen_tensors": len(frozen), "differ": differ, "moved": moved}
+
+
+def th_equal(x, y) -> bool:
+    import torch
+    return bool(torch.equal(x, y))
+
+
+def stop(run_dir: str, step: int, prev: int | None = None) -> tuple[bool, dict]:
+    s = scalars(run_dir)
+    blinds, length = s.get("balatro/mean_rounds_beaten", []), s.get("run/agent_steps", [])
+    b0, l0 = window_mean(blinds, *BASE), window_mean(length, *BASE)
+    b, ln = window_mean(blinds, step - WINDOW, step), window_mean(length, step - WINDOW, step)
+    if None in (b0, l0, b, ln):
+        raise SystemExit(f"stop check: missing records in {run_dir} (base {b0}, {l0}; window {b}, {ln})")
+    prev = step - 250_000 if prev is None else prev
+    tr = s.get("balatro/truncations", [])
+    ep = s.get("balatro/episodes", [])
+    d_tr = (last_at(tr, step) or 0) - (last_at(tr, prev) or 0)
+    d_ep = (last_at(ep, step) or 0) - (last_at(ep, prev) or 0)
+    fired = []
+    if b < b0 - S1_DROP:
+        fired.append(f"S1 training blinds {b:.2f} < reference {b0:.2f} - {S1_DROP}")
+    if ln > S2_RATIO * l0:
+        fired.append(f"S2 agent steps per episode {ln:.1f} > {S2_RATIO} x reference {l0:.1f}")
+    if d_ep > 0 and d_tr / d_ep > S3_SHARE:
+        fired.append(f"S3 truncations {d_tr:.0f} of {d_ep:.0f} episodes > {S3_SHARE:.0%}")
+    shares = {k.split("/")[1]: round(window_mean(v, step - WINDOW, step) or 0, 4) for k, v in s.items() if k.startswith("actions/")}
+    kl = window_mean(s.get("train/approx_kl", []), step - WINDOW, step)
+    return not fired, {"check": "stop", "run": run_dir, "step": step, "blinds_ref": round(b0, 3), "blinds": round(b, 3),
+                       "steps_ref": round(l0, 2), "steps": round(ln, 2), "truncated": d_tr, "episodes": d_ep,
+                       "approx_kl_all_samples": kl, "action_shares": shares, "fired": fired}
+
+
+def extend(run_dirs: list[str]) -> tuple[bool, dict]:
+    rises = {}
+    for d in run_dirs:
+        bl = scalars(d).get("balatro/mean_rounds_beaten", [])
+        late, early = window_mean(bl, 750_000, 1_000_000), window_mean(bl, 500_000, 750_000)
+        rises[d] = None if late is None or early is None else round(late - early, 3)
+    n = sum(r is not None and r >= EXTEND_RISE for r in rises.values())
+    return n >= EXTEND_SEEDS, {"check": "extend", "rise_750k_1M_over_500k_750k": rises, "seeds_rising": n,
+                               "rule": f">= {EXTEND_SEEDS} seeds with rise >= {EXTEND_RISE}", "extend": n >= EXTEND_SEEDS}
+
+
+def main() -> None:
+    cmd, *rest = sys.argv[1:]
+    if cmd == "trunk":
+        ok, info = trunk(*rest)
+    elif cmd == "stop":
+        ok, info = stop(rest[0], int(rest[1]))
+    elif cmd == "extend":
+        ok, info = extend(rest)
+        print(json.dumps(info))
+        sys.exit(0)                  # extend reports a decision, it never fires
+    else:
+        raise SystemExit(__doc__)
+    print(json.dumps(info))
+    sys.exit(0 if ok else 3)
+
+
+if __name__ == "__main__":
+    main()

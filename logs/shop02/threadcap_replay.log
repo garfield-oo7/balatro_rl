@@ -1,0 +1,12 @@
+plain rows (reevaluate.evaluate_row, 1 thread): IDENTICAL [11, 5, 14, 8, 3, 13, 11, 13, 11, 14, 2, 19, 13, 11, 17, 13, 11, 11, 13, 10] (18 s)
+12.75, "blinds_ci95": 2.0698, "mean_steps": 98.45, "visits": 255, "joker_buys_per_visit": 0.3882, "planet_buys_per_visit": 0.0353, "pack_picks_per_visit": 0.0784, "swaps_per_visit": 0.0706, "exceptions_per_visit": 0.0, "packs_opened_per_visit": 0.0824, "pack_estimates_per_visit": 0.0235, "packs_declined_per_visit": 0.0039, "econ_buys_per_visit": 0.0, "rerolls_per_visit": 0.7373, "reroll_spend_per_visit": 3.6863, "dollars_at_entry": 11.3137, "dollars_at_entry_ante12": 8.3737, "interest_per_round": 0.4863, "valuations_per_visit": 7.0588, "seconds_per_valuation": 0.0376, "seconds_per_visit": 0.2669, "seconds_per_run": 4.2616, "ante_hist": {"2": 2, "3": 1, "4": 6, "5": 5, "6": 4, "7": 1, "8": 1}, "ante5_plus": 0.55, "end_ante4": 0.3, "masked_taken": 0, "dead_ends": 0, "score_checks": 447, "score_matches": 438, "score_mismatch_random": 0, "score_mismatch_view": 9, "score_mismatch_unexplained": 0}
+arm A check shop01b_s1: identical (0 seeds differ)
+shop01b_s1 C - A: +1.60 +/- 2.19 blinds per panel seed
+readouts per (agent, arm): ante hist | end Ante 4 | xMult at end | $ at entry | interest/round | reroll $/visit | purchases/visit | swaps/visit | exceptions/visit | s/valuation | s/visit
+  shop01b_s1 A: {1: 1, 2: 2, 3: 1, 4: 7, 5: 7, 6: 1, 7: 1} | 0.350 | 0.10 | 11.7 | (Ante 1-2 8.4) | 0.63 | 3.63 | 0.49 | 0.000 | 0.000 | 0.000 | 0.000
+  shop01b_s1 C: {2: 2, 3: 1, 4: 6, 5: 5, 6: 4, 7: 1, 8: 1} | 0.300 | 0.15 | 11.3 | (Ante 1-2 8.4) | 0.49 | 3.69 | 0.50 | 0.071 | 0.000 | 0.038 | 0.267
+ 
+arm A vs shop01b_s1: IDENTICAL got [11, 5, 14, 8, 3, 13, 11, 13, 11, 14, 2, 19, 13, 11, 17, 13, 11, 11, 13, 10] exp [11, 5, 14, 8, 3, 13, 11, 13, 11, 14, 2, 19, 13, 11, 17, 13, 11, 11, 13, 10]
+arm C vs shop01b_s1+shopC: IDENTICAL got [4, 5, 14, 8, 14, 9, 11, 16, 11, 23, 17, 20, 13, 13, 17, 12, 11, 10, 17, 10] exp [4, 5, 14, 8, 14, 9, 11, 16, 11, 23, 17, 20, 13, 13, 17, 12, 11, 10, 17, 10]
+scripted_shop (87 s)
+VERDICT PASS: cap rows identical

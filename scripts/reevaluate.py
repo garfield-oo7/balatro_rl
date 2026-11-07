@@ -90,6 +90,16 @@ ROWS: list[tuple[str, str | None, str, dict]] = [
     # scripts/derive_sell_rule.py): shop01c mass vs best other row, shop01c3 SellJoker logits + ln 3
     *[(f"{run}_s{k}", f"runs/{run}_s{k}/final.zip", "greedy", {"honest_menu": True, "discard_menu": True, "actions": 640, "shop_actions": True})
       for run in ("shop01c", "shop01c3") for k in (1, 2, 3)],
+    # shop02 (shop02 pre-registration): PPO on shop01b_sK's shop head, trunk frozen (train_ppo_baseline --freeze-trunk);
+    # shop02c / shop02c3: the final weights with shop01c's mass / ln 3 sell rule (derive_sell_rule.py), secondary rows;
+    # shop02_sK@250k..@750k: checkpoints, secondary rows played after the 1M verdict only
+    *[(f"{run}_s{k}", f"runs/{run}_s{k}/final.zip", "greedy", {"honest_menu": True, "discard_menu": True, "actions": 640, "shop_actions": True})
+      for run in ("shop02", "shop02c", "shop02c3") for k in (1, 2, 3)],
+    *[(f"shop02_s{k}@{tag}", f"runs/shop02_s{k}/ckpt/ppo_{n}_steps.zip", "greedy", {"honest_menu": True, "discard_menu": True, "actions": 640, "shop_actions": True})
+      for tag, n in (("250k", 250_000), ("500k", 500_000), ("750k", 750_000)) for k in (1, 2, 3)],
+    # the pre-registered extension resumes shop02_sK/final.zip into runs/shop02_sK_2M (the 1M final.zip stays as it is)
+    *[(f"shop02_s{k}@2M", f"runs/shop02_s{k}_2M/final.zip", "greedy", {"honest_menu": True, "discard_menu": True, "actions": 640, "shop_actions": True})
+      for k in (1, 2, 3)],
 ]
 
 
@@ -176,6 +186,8 @@ def evaluate_row(row, n_seeds: int, seed_offset: int) -> tuple[str, str, dict]:
 def main() -> None:
     p = argparse.ArgumentParser()
     p.add_argument("--workers", type=int, default=None, help="processes (default: scripts/machine.py recommendation)")
+    p.add_argument("--worker-threads", type=int, default=0, help="torch threads per worker (0: torch default; shop02 Q7 caps at 1 "
+                   "after logs/shop02/threadcap_replay.py showed identical rows)")
     p.add_argument("--seeds", type=int, default=300)
     p.add_argument("--seed-offset", type=int, default=100_000)
     p.add_argument("--agents", nargs="*", default=None, help="only these rows (agent names, e.g. run07_s1 run07_s1@2M); "
@@ -184,7 +196,7 @@ def main() -> None:
                    "without --modes, sampled rows are left out")
     p.add_argument("--note", default="", help="note text for --agents rows (default: the re-evaluation note)")
     args = p.parse_args()
-    from machine import resolve_workers
+    from machine import cap_torch_threads, resolve_workers
     args.workers = resolve_workers(args.workers)
     commit = jackdaw_commit()
     out = data_dir(commit)
@@ -195,7 +207,7 @@ def main() -> None:
         print(f"skipped (no model): {r[0]} {r[2]} {r[1]}")
     if not rows:
         raise SystemExit("no rows to play")
-    with ProcessPoolExecutor(args.workers) as pool:
+    with ProcessPoolExecutor(args.workers, initializer=cap_torch_threads, initargs=(args.worker_threads,)) as pool:
         results = list(pool.map(evaluate_row, rows, [args.seeds] * len(rows), [args.seed_offset] * len(rows)))
     summary, hist, per_seed = [], [], []
     for (agent, mode, r), row in zip(results, rows):

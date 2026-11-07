@@ -22,6 +22,14 @@ PER_WORKER_GB = 0.75      # torch + one model + one env, with headroom over the 
 RESERVE_GB = 1.5          # left for the desktop, the parent process and the page cache
 
 
+def cap_torch_threads(n: int) -> None:
+    """ProcessPoolExecutor initializer for the panel scripts (--worker-threads, shop02 Q7): torch.set_num_threads(n)
+    in each worker; 0 leaves torch's default (one thread per core, which oversubscribes the box beside training)."""
+    if n > 0:
+        import torch
+        torch.set_num_threads(n)
+
+
 def physical_cores() -> int:
     """Physical cores (hyper-threads do not help: every worker is a busy Python interpreter)."""
     try:

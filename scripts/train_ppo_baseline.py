@@ -226,7 +226,49 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--shop-actions", action="store_true", help="shop02 smoke: add obs shop_actions (scripts/shop_view.py) for a "
                    "ShopHeadPolicy model given by --resume (shop01b)")
     p.add_argument("--n-epochs", type=int, default=10, help="PPO epochs per rollout (SB3 default 10; run09 diagnosis)")
+    # shop02 (notes/decisions/shop02_facts.md): PPO on the shop head of a shop01b clone, hand play frozen
+    p.add_argument("--freeze-trunk", action="store_true", help="shop02: with --resume and --shop-actions, train only the shop head "
+                   "and the value branch (hand play stays the zip's bit for bit); pass it again on every resume")
+    p.add_argument("--resume-lr", type=float, default=None, help="with --resume: train at this lr (default: the zip's; --lr is ignored on resume)")
+    p.add_argument("--resume-ent-coef", type=float, default=None, help="with --resume: this entropy coefficient (default: the zip's)")
     return p
+
+
+def check_args(p: argparse.ArgumentParser, args) -> None:
+    if (args.freeze_trunk or args.resume_lr is not None or args.resume_ent_coef is not None) and not args.resume:
+        p.error("--freeze-trunk, --resume-lr and --resume-ent-coef need --resume")
+    if args.freeze_trunk and not args.shop_actions:
+        p.error("--freeze-trunk is for a ShopHeadPolicy model: it needs --shop-actions")
+
+
+VALUE_BRANCH = ("mlp_extractor.value_net.", "value_net.")
+
+
+def freeze_trunk(policy) -> list[str]:
+    """shop02: requires_grad off on every parameter but the shop head's (ShopHeadPolicy.head_parameters) and the value
+    branch's (mlp_extractor.value_net, value_net). The features extractor has no parameters and the two MLP branches are
+    separate, so the critic trains while every logit outside the shop and pack phases stays the zip's. The optimizer is
+    left as built (Adam over every tensor, skipping those whose grad is None), so a checkpoint's optimizer state loads
+    into any later --resume. requires_grad is not saved: every resume must freeze again. Returns the trainable names."""
+    head = {id(q) for q in policy.head_parameters()}
+    trainable = []
+    for name, q in policy.named_parameters():
+        keep = id(q) in head or name.startswith(VALUE_BRANCH)
+        q.requires_grad_(keep)
+        if keep:
+            trainable.append(name)
+    return trainable
+
+
+def load_for_resume(path: str, env, *, device: str = "cpu", freeze: bool = False, tensorboard_log: str | None = None,
+                    verbose: int = 0, **overrides):
+    """MaskablePPO.load with hyperparameter overrides (learning_rate, ent_coef, ...). SB3 applies them before
+    _setup_model, so learning_rate reaches the lr schedule that train() applies to the optimizer every update."""
+    from sb3_contrib import MaskablePPO
+    model = MaskablePPO.load(path, env=env, device=device, tensorboard_log=tensorboard_log, verbose=verbose, **overrides)
+    if freeze:
+        freeze_trunk(model.policy)
+    return model
 
 
 def policy_kwargs_of(args) -> dict:
@@ -278,6 +320,7 @@ def main() -> None:
 
     p = build_parser()
     args = p.parse_args()
+    check_args(p, args)
 
     out = Path("runs") / args.run_name
     out.mkdir(parents=True, exist_ok=True)
@@ -309,9 +352,15 @@ def main() -> None:
     (out / "manifest.json").write_text(json.dumps(manifest, indent=2))
 
     if args.resume:
-        model = MaskablePPO.load(args.resume, env=env, tensorboard_log=str(out / "tb"), verbose=1, device=args.device)
+        overrides = {k: v for k, v in (("learning_rate", args.resume_lr), ("ent_coef", args.resume_ent_coef)) if v is not None}
+        model = load_for_resume(args.resume, env, device=args.device, freeze=args.freeze_trunk, tensorboard_log=str(out / "tb"),
+                                verbose=1, **overrides)
         remaining = args.timesteps - model.num_timesteps
-        print(f"resuming from {args.resume} at {model.num_timesteps} steps; {remaining} to go")
+        manifest["effective"] = {"learning_rate": model.lr_schedule(1.0), "ent_coef": model.ent_coef, "freeze_trunk": args.freeze_trunk,
+                                 "trainable": [n for n, q in model.policy.named_parameters() if q.requires_grad]}
+        (out / "manifest.json").write_text(json.dumps(manifest, indent=2))
+        print(f"resuming from {args.resume} at {model.num_timesteps} steps; {remaining} to go; lr {model.lr_schedule(1.0)}, "
+              f"ent {model.ent_coef}, frozen trunk {args.freeze_trunk}")
     else:
         policy = "MultiInputPolicy"
         if args.scored_menu or args.honest_menu:

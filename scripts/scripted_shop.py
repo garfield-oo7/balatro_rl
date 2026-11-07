@@ -918,7 +918,10 @@ RECIPE_FLAGS = {"run10": dict(discard_menu=True, actions=640), "run10diag1M": di
                 "shop01": dict(discard_menu=True, actions=640, shop_actions=True),
                 "shop01b": dict(discard_menu=True, actions=640, shop_actions=True),
                 "shop01c": dict(discard_menu=True, actions=640, shop_actions=True),     # shop01c: shop01b's weights + a greedy sell rule
-                "shop01c3": dict(discard_menu=True, actions=640, shop_actions=True)}  # shop01b: shop01's head also reading the offers  # shop01: ft01 with a cloned shop head (scripts/shop_head.py)  # ft01: PPO fine-tune of gapw01 with shop C in the loop; slot01: per-slot head; gapw01: plus the gap-weighted kind term   # evaluate.make_env flags a recipe's models need beyond honest_menu=True
+                "shop01c3": dict(discard_menu=True, actions=640, shop_actions=True),
+                "shop02": dict(discard_menu=True, actions=640, shop_actions=True),      # shop02: PPO on shop01b's head, trunk frozen
+                "shop02c": dict(discard_menu=True, actions=640, shop_actions=True),
+                "shop02c3": dict(discard_menu=True, actions=640, shop_actions=True)}  # shop01b: shop01's head also reading the offers  # shop01: ft01 with a cloned shop head (scripts/shop_head.py)  # ft01: PPO fine-tune of gapw01 with shop C in the loop; slot01: per-slot head; gapw01: plus the gap-weighted kind term   # evaluate.make_env flags a recipe's models need beyond honest_menu=True
 
 
 def recipe_flags(agent: str) -> dict:
@@ -1136,6 +1139,8 @@ def main() -> None:
     p.add_argument("--pilot", action="store_true", help=f"{PILOT['seeds']} non-panel seeds from {PILOT['offset']}")
     p.add_argument("--seeds", type=int, default=None)
     p.add_argument("--workers", type=int, default=None, help="processes (default: scripts/machine.py recommendation)")
+    p.add_argument("--worker-threads", type=int, default=0, help="torch threads per worker (0: torch default; shop02 Q7 caps at 1 "
+                   "after logs/shop02/threadcap_replay.py showed identical rows)")
     p.add_argument("--run", nargs="+", default=["run07"], help="model sets (model_set): run07, run08, run08@2M, run08@3.35M")
     p.add_argument("--models", nargs="*", default=None, help="subset of the sets' agents, e.g. run07_s1 run08_s2@2M")
     p.add_argument("--versus", default=None, help="also report each arm's rows minus this recorded recipe's rows with the same "
@@ -1147,7 +1152,7 @@ def main() -> None:
                    "parallel (shop01: a one-model panel otherwise runs on one worker); rows are identical")
     p.add_argument("--record", action="store_true", help="panel only: write arms B-D to data/ and check arm A against per_seed.csv")
     args = p.parse_args()
-    from machine import resolve_workers
+    from machine import cap_torch_threads, resolve_workers
     args.workers = resolve_workers(args.workers)
     cfg = PILOT if args.pilot else PANEL
     n = args.seeds or cfg["seeds"]
@@ -1158,7 +1163,7 @@ def main() -> None:
     th = asdict(base) if args.thresholds is None else {**asdict(base), **json.loads(args.thresholds)}
     models = [m for run in args.run for m in model_set(run) if args.models is None or m[0] in args.models]
     jobs = [(agent, path, arm, n, cfg["offset"], th) for agent, path in models for arm in args.arms]
-    with ProcessPoolExecutor(args.workers) as pool:
+    with ProcessPoolExecutor(args.workers, initializer=cap_torch_threads, initargs=(args.worker_threads,)) as pool:
         ckpt = str(Path(args.out) / "ckpt") if args.out else None      # --out also makes the run resumable
         results = merge_chunks(list(pool.map(_run_job_ckpt, [(j, ckpt, t) for j, t in chunk_jobs(jobs, args.chunks)])))
     out = Path(args.out) if args.out else None
