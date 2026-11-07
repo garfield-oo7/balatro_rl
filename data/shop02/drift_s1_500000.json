@@ -1,0 +1,52 @@
+{
+ "accuracy": 0.690584662110858,
+ "nll": 0.8983193225904044,
+ "n": 15804,
+ "hard": {
+  "accuracy": 0.8213894367740522,
+  "n": 4563
+ },
+ "by_type": {
+  "Reroll": {
+   "accuracy": 0.3450168918918919,
+   "n": 4736
+  },
+  "NextRound": {
+   "accuracy": 0.8532210263609421,
+   "n": 6411
+  },
+  "SkipPack": {
+   "accuracy": 0.6595744680851063,
+   "n": 94
+  },
+  "BuyCard": {
+   "accuracy": 0.849478390461997,
+   "n": 2684
+  },
+  "SellJoker": {
+   "accuracy": 0.5151515151515151,
+   "n": 495
+  },
+  "UseConsumable": {
+   "accuracy": 0.9724770642201835,
+   "n": 109
+  },
+  "OpenBooster": {
+   "accuracy": 0.8624813153961136,
+   "n": 669
+  },
+  "PickPackCard": {
+   "accuracy": 0.8745874587458746,
+   "n": 606
+  }
+ },
+ "full_slot": {
+  "auc": 0.904420164688693,
+  "n": 7526,
+  "swap_sell": 493
+ },
+ "model": "runs/shop02_s1/ckpt/ppo_500000_steps.zip",
+ "k": 1,
+ "games": 597,
+ "seconds": 6
+}
