@@ -1,0 +1,288 @@
+===== shop02_s1
+  blinds: 13.073333333333334
+  blind_ante_inconsistent: []
+  won: 2
+  blinds24: 2
+  dead_end: 0
+  masked: 0
+  score_mismatch_unexpl: 0
+  steps/game: 101.65
+  steps/blind: 7.775369709331973
+  max_steps: 177
+  per_game: {'BuyCard': 7.87, 'OpenBooster': 1.75, 'PickPackCard': 1.65, 'NextRound': 13.07, 'Reroll': 6.4, 'SkipPack': 0.19, 'SellJoker': 2.64, 'UseConsumable': 1.64}
+  buys_by_set: {'Joker': 6.23, 'Planet': 1.63, 'Tarot': 0.01}
+  uses_top: [('Planet:c_mercury', 152), ('Planet:c_uranus', 99), ('Planet:c_saturn', 97), ('Planet:c_pluto', 86), ('Planet:c_earth', 42), ('Planet:c_jupiter', 10), ('Planet:c_neptune', 4), ('Planet:c_venus', 2)]
+  sells_top: [('j_scholar', 41), ('j_walkie_talkie', 35), ('j_lusty_joker', 34), ('j_joker', 33), ('j_smiley', 32), ('j_greedy_joker', 29), ('j_scary_face', 26), ('j_even_steven', 25), ('j_odd_todd', 24), ('j_wrathful_joker', 23)]
+  joker_buys_top: [('j_ice_cream', 93), ('j_popcorn', 86), ('j_banner', 76), ('j_blue_joker', 73), ('j_abstract', 71), ('j_half', 70), ('j_misprint', 69), ('j_gros_michel', 61), ('j_swashbuckler', 57), ('j_odd_todd', 56)]
+  picks_by_set: {'Joker': 479, 'Spectral': 2, 'Enhanced': 6, 'Planet': 4, 'Default': 3}
+  vouchers: []
+  vouch_per_game: 0.0
+  end_jokers_top: [('j_banner', 89), ('j_abstract', 86), ('j_half', 80), ('j_blue_joker', 79), ('j_misprint', 78), ('j_ice_cream', 60), ('j_swashbuckler', 58), ('j_odd_todd', 41), ('j_jolly', 39), ('j_raised_fist', 38)]
+  n_jokers_end: 4.49
+  dollars_in_by_ante: {1: np.float64(9.1), 2: np.float64(13.8), 3: np.float64(24.0), 4: np.float64(39.0), 5: np.float64(52.2), 6: np.float64(67.7), 7: np.float64(87.0), 8: np.float64(78.5)}
+  interest/round: 2.44
+  interest_max: 5
+  interest_gt5: 0
+  dollars_max: 180
+  dollars_neg: 0
+  reroll/visit: 0.4895408163265306
+  reroll_spend/game: 31.743333333333332
+  sell_same_visit_bought: 39
+  deaths_by_ante: [10, 19, 19, 48, 104, 68, 27, 3]
+  reached: [300, 290, 271, 252, 204, 100, 32, 5]
+===== shop01b_s1
+  blinds: 10.273333333333333
+  blind_ante_inconsistent: []
+  won: 0
+  blinds24: 0
+  dead_end: 0
+  masked: 0
+  score_mismatch_unexpl: 0
+  steps/game: 80.81
+  steps/blind: 7.8659961064244
+  max_steps: 140
+  per_game: {'BuyCard': 4.18, 'OpenBooster': 1.21, 'PickPackCard': 1.08, 'NextRound': 10.27, 'Reroll': 7.43, 'UseConsumable': 0.16, 'SellJoker': 0.39, 'SkipPack': 0.15}
+  buys_by_set: {'Joker': 4.02, 'Planet': 0.16}
+  uses_top: [('Planet:c_uranus', 32), ('Planet:c_saturn', 8), ('Planet:c_mercury', 4), ('Planet:c_earth', 3), ('Planet:c_pluto', 1), ('Planet:c_jupiter', 1)]
+  sells_top: [('j_photograph', 8), ('j_wily', 7), ('j_zany', 7), ('j_joker', 7), ('j_devious', 6), ('j_greedy_joker', 6), ('j_crazy', 6), ('j_supernova', 6), ('j_juggler', 6), ('j_droll', 5)]
+  joker_buys_top: [('j_banner', 47), ('j_popcorn', 45), ('j_ice_cream', 44), ('j_blue_joker', 41), ('j_abstract', 39), ('j_joker', 39), ('j_gros_michel', 35), ('j_scholar', 34), ('j_lusty_joker', 34), ('j_smiley', 33)]
+  picks_by_set: {'Joker': 325}
+  vouchers: []
+  vouch_per_game: 0.0
+  end_jokers_top: [('j_banner', 59), ('j_abstract', 49), ('j_blue_joker', 47), ('j_half', 46), ('j_joker', 41), ('j_smiley', 40), ('j_lusty_joker', 40), ('j_clever', 38), ('j_scholar', 38), ('j_misprint', 38)]
+  n_jokers_end: 4.293333333333333
+  dollars_in_by_ante: {1: np.float64(8.2), 2: np.float64(8.6), 3: np.float64(10.3), 4: np.float64(13.9), 5: np.float64(20.4), 6: np.float64(30.4), 7: np.float64(26.5)}
+  interest/round: 0.52
+  interest_max: 5
+  interest_gt5: 0
+  dollars_max: 174
+  dollars_neg: 10
+  reroll/visit: 0.7229072031148605
+  reroll_spend/game: 37.06666666666667
+  sell_same_visit_bought: 1
+  deaths_by_ante: [19, 37, 30, 98, 86, 27, 3, 0]
+  reached: [300, 281, 244, 214, 116, 30, 3, 0]
+===== shop01b_s1+C
+  blinds: 11.063333333333333
+  blind_ante_inconsistent: []
+  won: 4
+  blinds24: 4
+  dead_end: 0
+  masked: 0
+  score_mismatch_unexpl: 0
+  steps/game: 86.26
+  steps/blind: 7.796926785176258
+  max_steps: 197
+  per_game: {'BuyCard': 4.73, 'OpenBooster': 1.12, 'PickPackCard': 0.99, 'NextRound': 11.05, 'Reroll': 8.1, 'UseConsumable': 0.3, 'SellJoker': 0.74, 'SkipPack': 0.16}
+  buys_by_set: {'Joker': 4.44, 'Planet': 0.3}
+  uses_top: [('Planet:c_uranus', 35), ('Planet:c_mercury', 34), ('Planet:c_jupiter', 6), ('Planet:c_saturn', 5), ('Planet:c_earth', 4), ('Planet:c_pluto', 3), ('Planet:c_venus', 2)]
+  sells_top: [('j_joker', 12), ('j_crazy', 10), ('j_photograph', 10), ('j_scholar', 9), ('j_odd_todd', 9), ('j_clever', 9), ('j_zany', 7), ('j_lusty_joker', 6), ('j_wrathful_joker', 6), ('j_ride_the_bus', 6)]
+  joker_buys_top: [('j_banner', 51), ('j_ice_cream', 51), ('j_popcorn', 51), ('j_blue_joker', 41), ('j_half', 40), ('j_hanging_chad', 39), ('j_odd_todd', 39), ('j_joker', 39), ('j_gros_michel', 38), ('j_abstract', 38)]
+  picks_by_set: {'Joker': 298}
+  vouchers: []
+  vouch_per_game: 0.0
+  end_jokers_top: [('j_banner', 58), ('j_half', 50), ('j_abstract', 45), ('j_misprint', 44), ('j_blue_joker', 43), ('j_hanging_chad', 39), ('j_smiley', 38), ('j_raised_fist', 36), ('j_odd_todd', 35), ('j_joker', 34)]
+  n_jokers_end: 4.22
+  dollars_in_by_ante: {1: np.float64(8.2), 2: np.float64(8.8), 3: np.float64(10.0), 4: np.float64(13.3), 5: np.float64(18.4), 6: np.float64(25.8), 7: np.float64(41.5), 8: np.float64(55.0)}
+  interest/round: 0.58
+  interest_max: 5
+  interest_gt5: 0
+  dollars_max: 185
+  dollars_neg: 2
+  reroll/visit: 0.7330316742081447
+  reroll_spend/game: 40.43333333333333
+  sell_same_visit_bought: 1
+  deaths_by_ante: [18, 34, 44, 69, 73, 41, 13, 4]
+  reached: [300, 282, 248, 204, 135, 62, 21, 8]
+===== shop02_s2
+  blinds: 13.063333333333333
+  blind_ante_inconsistent: []
+  won: 1
+  blinds24: 1
+  dead_end: 0
+  masked: 0
+  score_mismatch_unexpl: 0
+  steps/game: 100.41333333333333
+  steps/blind: 7.686654758867058
+  max_steps: 166
+  per_game: {'BuyCard': 7.03, 'OpenBooster': 1.79, 'PickPackCard': 1.66, 'NextRound': 13.06, 'Reroll': 7.28, 'SellJoker': 3.44, 'SkipPack': 0.19, 'UseConsumable': 0.11}
+  buys_by_set: {'Joker': 6.92, 'Planet': 0.11, 'Tarot': 0.0}
+  uses_top: [('Planet:c_saturn', 12), ('Planet:c_jupiter', 8), ('Planet:c_earth', 6), ('Planet:c_uranus', 3), ('Planet:c_mercury', 1), ('Planet:c_pluto', 1), ('Planet:c_venus', 1)]
+  sells_top: [('j_greedy_joker', 42), ('j_scholar', 40), ('j_joker', 37), ('j_gluttenous_joker', 36), ('j_smiley', 35), ('j_wrathful_joker', 35), ('j_lusty_joker', 35), ('j_even_steven', 30), ('j_zany', 28), ('j_scary_face', 28)]
+  joker_buys_top: [('j_ice_cream', 98), ('j_abstract', 84), ('j_blue_joker', 81), ('j_popcorn', 81), ('j_misprint', 79), ('j_banner', 77), ('j_gros_michel', 67), ('j_half', 64), ('j_odd_todd', 63), ('j_swashbuckler', 53)]
+  picks_by_set: {'Joker': 491, 'Default': 4, 'Enhanced': 3, 'Planet': 1}
+  vouchers: []
+  vouch_per_game: 0.0
+  end_jokers_top: [('j_abstract', 91), ('j_misprint', 85), ('j_banner', 80), ('j_blue_joker', 79), ('j_half', 64), ('j_ice_cream', 55), ('j_odd_todd', 50), ('j_swashbuckler', 46), ('j_jolly', 37), ('j_raised_fist', 33)]
+  n_jokers_end: 4.213333333333333
+  dollars_in_by_ante: {1: np.float64(9.4), 2: np.float64(15.2), 3: np.float64(21.0), 4: np.float64(31.7), 5: np.float64(44.9), 6: np.float64(60.1), 7: np.float64(76.3), 8: np.float64(109.6)}
+  interest/round: 2.37
+  interest_max: 8
+  interest_gt5: 1
+  dollars_max: 167
+  dollars_neg: 0
+  reroll/visit: 0.5576824910668708
+  reroll_spend/game: 36.39
+  sell_same_visit_bought: 64
+  deaths_by_ante: [17, 14, 14, 50, 100, 70, 31, 3]
+  reached: [300, 283, 269, 255, 205, 105, 35, 4]
+===== shop01b_s2
+  blinds: 10.436666666666667
+  blind_ante_inconsistent: []
+  won: 1
+  blinds24: 1
+  dead_end: 0
+  masked: 0
+  score_mismatch_unexpl: 0
+  steps/game: 82.52
+  steps/blind: 7.906739061002875
+  max_steps: 155
+  per_game: {'BuyCard': 4.48, 'OpenBooster': 1.18, 'PickPackCard': 1.06, 'NextRound': 10.43, 'Reroll': 7.54, 'SellJoker': 0.61, 'UseConsumable': 0.17, 'SkipPack': 0.15}
+  buys_by_set: {'Joker': 4.31, 'Planet': 0.17}
+  uses_top: [('Planet:c_uranus', 24), ('Planet:c_mercury', 13), ('Planet:c_saturn', 5), ('Planet:c_earth', 4), ('Planet:c_jupiter', 3), ('Planet:c_venus', 1), ('Planet:c_pluto', 1)]
+  sells_top: [('j_droll', 10), ('j_wrathful_joker', 9), ('j_joker', 8), ('j_photograph', 8), ('j_zany', 7), ('j_wily', 7), ('j_juggler', 7), ('j_scholar', 7), ('j_greedy_joker', 6), ('j_delayed_grat', 4)]
+  joker_buys_top: [('j_ice_cream', 48), ('j_popcorn', 47), ('j_banner', 46), ('j_misprint', 40), ('j_joker', 40), ('j_gros_michel', 39), ('j_blue_joker', 38), ('j_abstract', 37), ('j_jolly', 35), ('j_hanging_chad', 34)]
+  picks_by_set: {'Joker': 317}
+  vouchers: []
+  vouch_per_game: 0.0
+  end_jokers_top: [('j_banner', 53), ('j_abstract', 50), ('j_misprint', 45), ('j_blue_joker', 40), ('j_joker', 40), ('j_half', 39), ('j_ice_cream', 37), ('j_lusty_joker', 37), ('j_clever', 35), ('j_smiley', 35)]
+  n_jokers_end: 4.12
+  dollars_in_by_ante: {1: np.float64(8.2), 2: np.float64(8.7), 3: np.float64(10.2), 4: np.float64(13.8), 5: np.float64(19.8), 6: np.float64(27.9), 7: np.float64(29.1), 8: np.float64(69.7)}
+  interest/round: 0.5
+  interest_max: 8
+  interest_gt5: 2
+  dollars_max: 189
+  dollars_neg: 5
+  reroll/visit: 0.7223642172523962
+  reroll_spend/game: 37.53666666666667
+  sell_same_visit_bought: 1
+  deaths_by_ante: [21, 33, 30, 97, 88, 25, 5, 0]
+  reached: [300, 279, 246, 216, 119, 31, 6, 1]
+===== shop01b_s2+C
+  blinds: 11.236666666666666
+  blind_ante_inconsistent: []
+  won: 2
+  blinds24: 2
+  dead_end: 0
+  masked: 0
+  score_mismatch_unexpl: 0
+  steps/game: 87.77333333333333
+  steps/blind: 7.811331948976565
+  max_steps: 167
+  per_game: {'BuyCard': 4.79, 'OpenBooster': 1.17, 'PickPackCard': 1.04, 'NextRound': 11.23, 'Reroll': 8.28, 'UseConsumable': 0.29, 'SellJoker': 0.8, 'SkipPack': 0.16}
+  buys_by_set: {'Joker': 4.5, 'Planet': 0.29}
+  uses_top: [('Planet:c_uranus', 33), ('Planet:c_mercury', 26), ('Planet:c_earth', 9), ('Planet:c_jupiter', 9), ('Planet:c_saturn', 8), ('Planet:c_pluto', 1)]
+  sells_top: [('j_joker', 12), ('j_crazy', 11), ('j_zany', 10), ('j_lusty_joker', 10), ('j_walkie_talkie', 9), ('j_clever', 9), ('j_wrathful_joker', 9), ('j_supernova', 8), ('j_scholar', 7), ('j_juggler', 7)]
+  joker_buys_top: [('j_popcorn', 53), ('j_banner', 47), ('j_ice_cream', 47), ('j_abstract', 43), ('j_blue_joker', 43), ('j_gros_michel', 42), ('j_hanging_chad', 41), ('j_joker', 40), ('j_misprint', 37), ('j_swashbuckler', 35)]
+  picks_by_set: {'Joker': 311}
+  vouchers: []
+  vouch_per_game: 0.0
+  end_jokers_top: [('j_banner', 52), ('j_abstract', 50), ('j_blue_joker', 46), ('j_half', 39), ('j_hanging_chad', 39), ('j_misprint', 39), ('j_smiley', 37), ('j_swashbuckler', 33), ('j_joker', 33), ('j_sly', 29)]
+  n_jokers_end: 4.08
+  dollars_in_by_ante: {1: np.float64(8.2), 2: np.float64(8.7), 3: np.float64(10.0), 4: np.float64(13.5), 5: np.float64(18.8), 6: np.float64(27.7), 7: np.float64(47.7), 8: np.float64(77.4)}
+  interest/round: 0.59
+  interest_max: 5
+  interest_gt5: 0
+  dollars_max: 185
+  dollars_neg: 6
+  reroll/visit: 0.7376075986939745
+  reroll_spend/game: 41.3
+  sell_same_visit_bought: 2
+  deaths_by_ante: [19, 30, 33, 74, 86, 42, 12, 2]
+  reached: [300, 281, 251, 218, 144, 58, 16, 4]
+===== shop02_s3
+  blinds: 13.6
+  blind_ante_inconsistent: []
+  won: 2
+  blinds24: 2
+  dead_end: 0
+  masked: 0
+  score_mismatch_unexpl: 0
+  steps/game: 104.76333333333334
+  steps/blind: 7.703186274509804
+  max_steps: 184
+  per_game: {'OpenBooster': 1.51, 'PickPackCard': 1.5, 'BuyCard': 8.76, 'NextRound': 13.59, 'Reroll': 5.67, 'SellJoker': 3.07, 'UseConsumable': 1.78, 'SkipPack': 0.05}
+  buys_by_set: {'Joker': 6.99, 'Planet': 1.77, 'Tarot': 0.0}
+  uses_top: [('Planet:c_uranus', 141), ('Planet:c_mercury', 124), ('Planet:c_saturn', 114), ('Planet:c_pluto', 88), ('Planet:c_earth', 37), ('Planet:c_jupiter', 26), ('Tarot:c_temperance', 1), ('Planet:c_venus', 1)]
+  sells_top: [('j_wrathful_joker', 44), ('j_scholar', 41), ('j_lusty_joker', 40), ('j_greedy_joker', 35), ('j_walkie_talkie', 33), ('j_clever', 31), ('j_supernova', 28), ('j_shoot_the_moon', 28), ('j_gluttenous_joker', 28), ('j_even_steven', 25)]
+  joker_buys_top: [('j_ice_cream', 92), ('j_banner', 85), ('j_popcorn', 82), ('j_blue_joker', 76), ('j_abstract', 73), ('j_half', 73), ('j_misprint', 64), ('j_swashbuckler', 62), ('j_gros_michel', 60), ('j_odd_todd', 52)]
+  picks_by_set: {'Joker': 451}
+  vouchers: []
+  vouch_per_game: 0.0
+  end_jokers_top: [('j_banner', 94), ('j_half', 84), ('j_abstract', 83), ('j_blue_joker', 81), ('j_misprint', 76), ('j_swashbuckler', 65), ('j_ice_cream', 63), ('j_odd_todd', 52), ('j_jolly', 41), ('j_hanging_chad', 38)]
+  n_jokers_end: 4.66
+  dollars_in_by_ante: {1: np.float64(9.2), 2: np.float64(14.6), 3: np.float64(23.7), 4: np.float64(39.5), 5: np.float64(57.1), 6: np.float64(74.7), 7: np.float64(88.0), 8: np.float64(90.2)}
+  interest/round: 2.61
+  interest_max: 10
+  interest_gt5: 12
+  dollars_max: 168
+  dollars_neg: 0
+  reroll/visit: 0.4171162334477685
+  reroll_spend/game: 27.313333333333333
+  sell_same_visit_bought: 49
+  deaths_by_ante: [7, 16, 15, 39, 106, 82, 31, 2]
+  reached: [300, 293, 277, 262, 223, 117, 35, 4]
+===== shop01b_s3
+  blinds: 10.61
+  blind_ante_inconsistent: []
+  won: 0
+  blinds24: 0
+  dead_end: 0
+  masked: 0
+  score_mismatch_unexpl: 0
+  steps/game: 83.89666666666666
+  steps/blind: 7.90732013823437
+  max_steps: 156
+  per_game: {'BuyCard': 4.21, 'OpenBooster': 1.19, 'PickPackCard': 1.09, 'NextRound': 10.61, 'Reroll': 7.76, 'SellJoker': 0.41, 'SkipPack': 0.12, 'UseConsumable': 0.06}
+  buys_by_set: {'Joker': 4.15, 'Planet': 0.06}
+  uses_top: [('Planet:c_uranus', 9), ('Planet:c_saturn', 5), ('Planet:c_earth', 3), ('Planet:c_mercury', 1)]
+  sells_top: [('j_zany', 9), ('j_droll', 7), ('j_crazy', 6), ('j_devious', 5), ('j_wily', 5), ('j_wrathful_joker', 5), ('j_juggler', 4), ('j_gluttenous_joker', 4), ('j_walkie_talkie', 4), ('j_photograph', 4)]
+  joker_buys_top: [('j_blue_joker', 45), ('j_banner', 43), ('j_popcorn', 42), ('j_joker', 39), ('j_half', 36), ('j_smiley', 36), ('j_misprint', 35), ('j_abstract', 34), ('j_ice_cream', 34), ('j_hanging_chad', 33)]
+  picks_by_set: {'Joker': 326}
+  vouchers: []
+  vouch_per_game: 0.0
+  end_jokers_top: [('j_banner', 51), ('j_half', 50), ('j_blue_joker', 50), ('j_joker', 47), ('j_abstract', 46), ('j_smiley', 42), ('j_misprint', 41), ('j_hanging_chad', 37), ('j_lusty_joker', 37), ('j_clever', 36)]
+  n_jokers_end: 4.3566666666666665
+  dollars_in_by_ante: {1: np.float64(8.3), 2: np.float64(8.9), 3: np.float64(10.6), 4: np.float64(15.3), 5: np.float64(23.5), 6: np.float64(33.3), 7: np.float64(45.4)}
+  interest/round: 0.64
+  interest_max: 5
+  interest_gt5: 0
+  dollars_max: 180
+  dollars_neg: 7
+  reroll/visit: 0.7313854853911405
+  reroll_spend/game: 38.75
+  sell_same_visit_bought: 3
+  deaths_by_ante: [13, 35, 28, 108, 80, 28, 8, 0]
+  reached: [300, 287, 252, 224, 116, 36, 8, 0]
+===== shop01b_s3+C
+  blinds: 11.293333333333333
+  blind_ante_inconsistent: []
+  won: 4
+  blinds24: 4
+  dead_end: 0
+  masked: 0
+  score_mismatch_unexpl: 0
+  steps/game: 88.22
+  steps/blind: 7.811688311688312
+  max_steps: 176
+  per_game: {'BuyCard': 4.87, 'OpenBooster': 1.16, 'PickPackCard': 1.03, 'NextRound': 11.28, 'Reroll': 8.35, 'UseConsumable': 0.31, 'SellJoker': 0.83, 'SkipPack': 0.15}
+  buys_by_set: {'Joker': 4.56, 'Planet': 0.31}
+  uses_top: [('Planet:c_mercury', 36), ('Planet:c_uranus', 32), ('Planet:c_jupiter', 11), ('Planet:c_earth', 6), ('Planet:c_saturn', 6), ('Planet:c_pluto', 1)]
+  sells_top: [('j_joker', 12), ('j_clever', 12), ('j_crazy', 11), ('j_walkie_talkie', 8), ('j_lusty_joker', 8), ('j_wrathful_joker', 8), ('j_scholar', 8), ('j_zany', 7), ('j_wily', 7), ('j_mad', 6)]
+  joker_buys_top: [('j_ice_cream', 51), ('j_popcorn', 51), ('j_blue_joker', 49), ('j_banner', 47), ('j_abstract', 47), ('j_gros_michel', 43), ('j_misprint', 41), ('j_hanging_chad', 37), ('j_half', 37), ('j_joker', 37)]
+  picks_by_set: {'Joker': 310}
+  vouchers: []
+  vouch_per_game: 0.0
+  end_jokers_top: [('j_abstract', 55), ('j_banner', 53), ('j_blue_joker', 51), ('j_half', 48), ('j_misprint', 47), ('j_hanging_chad', 37), ('j_smiley', 35), ('j_joker', 34), ('j_swashbuckler', 33), ('j_raised_fist', 33)]
+  n_jokers_end: 4.2
+  dollars_in_by_ante: {1: np.float64(8.3), 2: np.float64(8.9), 3: np.float64(10.0), 4: np.float64(13.5), 5: np.float64(19.3), 6: np.float64(26.7), 7: np.float64(46.3), 8: np.float64(71.2)}
+  interest/round: 0.61
+  interest_max: 5
+  interest_gt5: 0
+  dollars_max: 188
+  dollars_neg: 12
+  reroll/visit: 0.7402482269503546
+  reroll_spend/game: 41.733333333333334
+  sell_same_visit_bought: 2
+  deaths_by_ante: [13, 36, 36, 72, 74, 53, 11, 1]
+  reached: [300, 287, 251, 215, 143, 69, 16, 5]

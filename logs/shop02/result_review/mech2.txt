@@ -1,0 +1,66 @@
+shop02_s1 arm A == per_seed.csv: True
+shop02_s2 arm A == per_seed.csv: True
+shop02_s3 arm A == per_seed.csv: True
+
+== sell gains (dollars_next - dollars_now, where next event follows in the same shop visit)
+shop02_s1        n  755 gain dist [(1, 71), (2, 547), (3, 97), (4, 29), (5, 8), (6, 1), (14, 1), (17, 1)] ratio mean 0.48 max 4.25
+shop01b_s1       n  115 gain dist [(1, 11), (2, 86), (3, 15), (5, 1), (7, 1), (14, 1)] ratio mean 0.50 max 3.50
+shop01b_s1+C     n  221 gain dist [(1, 26), (2, 149), (3, 37), (4, 5), (5, 3), (11, 1)] ratio mean 0.47 max 2.75
+shop02_s2        n  977 gain dist [(1, 100), (2, 708), (3, 128), (4, 37), (5, 2), (6, 1), (14, 1)] ratio mean 0.48 max 3.50
+shop01b_s2       n  178 gain dist [(1, 14), (2, 129), (3, 30), (4, 3), (8, 2)] ratio mean 0.48 max 2.00
+shop01b_s2+C     n  237 gain dist [(1, 26), (2, 168), (3, 38), (4, 3), (5, 1), (11, 1)] ratio mean 0.47 max 2.75
+shop02_s3        n  898 gain dist [(1, 72), (2, 651), (3, 117), (4, 43), (5, 7), (6, 1), (7, 2), (10, 1), (11, 1), (14, 2), (20, 1)] ratio mean 0.48 max 5.00
+shop01b_s3       n  118 gain dist [(1, 7), (2, 87), (3, 20), (4, 1), (5, 2), (14, 1)] ratio mean 0.50 max 3.50
+shop01b_s3+C     n  245 gain dist [(1, 25), (2, 173), (3, 40), (4, 4), (5, 2), (11, 1)] ratio mean 0.48 max 2.75
+
+== interest>5
+shop02_s2 100239 [0, 0, 0, 0, 1, 1, 2, 3, 1, 2, 2, 2, 3, 8] j_sly j_abstract j_fibonacci j_misprint j_to_the_moon
+shop01b_s2 100120 [0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 2, 0, 2, 2, 4, 6, 8] j_to_the_moon j_banner j_ramen j_abstract j_half
+shop02_s3 100239 [0, 0, 1, 2, 2, 2, 3, 1, 2, 3, 3, 4, 8, 10, 10] j_misprint j_fibonacci j_faceless j_to_the_moon j_ice_cream
+shop02_s3 100293 [0, 1, 0, 1, 3, 4, 5, 8, 10, 10, 10, 10, 10, 10, 10, 10] j_half j_to_the_moon j_even_steven j_blue_joker j_abstract
+
+== buy then sell same visit (shop02_s1,s2,s3): keys sold
+1 39 [('j_walkie_talkie', 5), ('j_credit_card', 4), ('j_stencil', 3), ('j_lusty_joker', 3), ('j_delayed_grat', 2), ('j_smiley', 2), ('j_red_card', 1), ('j_supernova', 1)]
+2 64 [('j_credit_card', 10), ('j_lusty_joker', 4), ('j_photograph', 3), ('j_faceless', 3), ('j_zany', 2), ('j_smiley', 2), ('j_scary_face', 2), ('j_odd_todd', 2)]
+3 49 [('j_wrathful_joker', 4), ('j_lusty_joker', 4), ('j_shoot_the_moon', 3), ('j_chaos', 3), ('j_faceless', 3), ('j_scholar', 3), ('j_credit_card', 2), ('j_ride_the_bus', 2)]
+
+== conditional pass rate per ante: of games reaching ante a, share that beat it
+shop02_s1        290/300=0.97 271/290=0.93 252/271=0.93 204/252=0.81 100/204=0.49 32/100=0.32 5/32=0.16 2/5=0.40
+shop01b_s1       281/300=0.94 244/281=0.87 214/244=0.88 116/214=0.54 30/116=0.26 3/30=0.10 0/3=0.00 0/0=0.00
+shop01b_s1+C     282/300=0.94 248/282=0.88 204/248=0.82 135/204=0.66 62/135=0.46 21/62=0.34 8/21=0.38 4/8=0.50
+shop02_s2        283/300=0.94 269/283=0.95 255/269=0.95 205/255=0.80 105/205=0.51 35/105=0.33 4/35=0.11 1/4=0.25
+shop01b_s2       279/300=0.93 246/279=0.88 216/246=0.88 119/216=0.55 31/119=0.26 6/31=0.19 1/6=0.17 1/1=1.00
+shop01b_s2+C     281/300=0.94 251/281=0.89 218/251=0.87 144/218=0.66 58/144=0.40 16/58=0.28 4/16=0.25 2/4=0.50
+shop02_s3        293/300=0.98 277/293=0.95 262/277=0.95 223/262=0.85 117/223=0.52 35/117=0.30 4/35=0.11 2/4=0.50
+shop01b_s3       287/300=0.96 252/287=0.88 224/252=0.89 116/224=0.52 36/116=0.31 8/36=0.22 0/8=0.00 0/0=0.00
+shop01b_s3+C     287/300=0.96 251/287=0.87 215/251=0.86 143/215=0.67 69/143=0.48 16/69=0.23 5/16=0.31 4/5=0.80
+
+== always-won-by-C seeds
+100079 shop02_s1:11/A4 shop01b_s1:16/A6 shop01b_s1+C:24/A9 shop02_s2:23/A8 shop01b_s2:17/A6 shop01b_s2+C:24/A9 shop02_s3:11/A4 shop01b_s3:16/A6 shop01b_s3+C:24/A9
+100279 shop02_s1:23/A8 shop01b_s1:17/A6 shop01b_s1+C:24/A9 shop02_s2:20/A7 shop01b_s2:20/A7 shop01b_s2+C:24/A9 shop02_s3:23/A8 shop01b_s3:19/A7 shop01b_s3+C:24/A9
+100230 shop02_s1:17/A6 shop01b_s1:10/A4 shop01b_s1+C:24/A9 shop02_s2:20/A7 shop01b_s2:8/A3 shop01b_s2+C:23/A8 shop02_s3:17/A6 shop01b_s3:11/A4 shop01b_s3+C:24/A9
+100276 shop02_s1:20/A7 shop01b_s1:18/A7 shop01b_s1+C:24/A9 shop02_s2:19/A7 shop01b_s2:13/A5 shop01b_s2+C:20/A7 shop02_s3:17/A6 shop01b_s3:17/A6 shop01b_s3+C:24/A9
+100281 shop02_s1:11/A4 shop01b_s1:17/A6 shop01b_s1+C:17/A6 shop02_s2:14/A5 shop01b_s2:24/A9 shop01b_s2+C:14/A5 shop02_s3:14/A5 shop01b_s3:14/A5 shop01b_s3+C:13/A5
+100236 shop02_s1:24/A9 shop01b_s1:10/A4 shop01b_s1+C:11/A4 shop02_s2:24/A9 shop01b_s2:11/A4 shop01b_s2+C:11/A4 shop02_s3:11/A4 shop01b_s3:13/A5 shop01b_s3+C:17/A6
+100060 shop02_s1:24/A9 shop01b_s1:12/A5 shop01b_s1+C:4/A2 shop02_s2:17/A6 shop01b_s2:10/A4 shop01b_s2+C:5/A2 shop02_s3:19/A7 shop01b_s3:10/A4 shop01b_s3+C:5/A2
+100078 shop02_s1:8/A3 shop01b_s1:13/A5 shop01b_s1+C:8/A3 shop02_s2:14/A5 shop01b_s2:8/A3 shop01b_s2+C:13/A5 shop02_s3:24/A9 shop01b_s3:11/A4 shop01b_s3+C:11/A4
+100261 shop02_s1:0/A1 shop01b_s1:0/A1 shop01b_s1+C:0/A1 shop02_s2:14/A5 shop01b_s2:12/A5 shop01b_s2+C:13/A5 shop02_s3:24/A9 shop01b_s3:8/A3 shop01b_s3+C:13/A5
+
+== share of visits entering with >=30 dollars, ante bands 1-2/3-4/5-6/7-8; and mean $ at visit
+shop02_s1        {1: (np.float64(0.01), np.float64(11.9), 1454), 2: (np.float64(0.45), np.float64(31.1), 1548), 3: (np.float64(0.81), np.float64(57.1), 826), 4: (np.float64(0.95), np.float64(85.7), 92)}
+shop01b_s1       {1: (np.float64(0.0), np.float64(8.5), 1405), 2: (np.float64(0.02), np.float64(11.9), 1330), 3: (np.float64(0.19), np.float64(22.5), 343), 4: (np.float64(0.5), np.float64(26.5), 4)}
+shop01b_s1+C     {1: (np.float64(0.0), np.float64(8.6), 1409), 2: (np.float64(0.01), np.float64(11.5), 1314), 3: (np.float64(0.15), np.float64(20.7), 512), 4: (np.float64(0.62), np.float64(45.4), 80)}
+shop02_s2        {1: (np.float64(0.01), np.float64(12.8), 1431), 2: (np.float64(0.31), np.float64(26.2), 1551), 3: (np.float64(0.79), np.float64(49.9), 839), 4: (np.float64(0.96), np.float64(80.1), 97)}
+shop01b_s2       {1: (np.float64(0.0), np.float64(8.5), 1402), 2: (np.float64(0.02), np.float64(11.8), 1337), 3: (np.float64(0.17), np.float64(21.6), 371), 4: (np.float64(0.65), np.float64(35.2), 20)}
+shop01b_s2+C     {1: (np.float64(0.0), np.float64(8.5), 1411), 2: (np.float64(0.02), np.float64(11.6), 1369), 3: (np.float64(0.18), np.float64(21.3), 536), 4: (np.float64(0.62), np.float64(54.4), 53)}
+shop02_s3        {1: (np.float64(0.01), np.float64(12.4), 1461), 2: (np.float64(0.45), np.float64(31.4), 1600), 3: (np.float64(0.88), np.float64(62.8), 922), 4: (np.float64(0.86), np.float64(88.3), 95)}
+shop01b_s3       {1: (np.float64(0.0), np.float64(8.7), 1431), 2: (np.float64(0.03), np.float64(12.7), 1365), 3: (np.float64(0.3), np.float64(25.7), 371), 4: (np.float64(0.69), np.float64(45.4), 16)}
+shop01b_s3+C     {1: (np.float64(0.0), np.float64(8.7), 1430), 2: (np.float64(0.02), np.float64(11.6), 1356), 3: (np.float64(0.18), np.float64(21.7), 548), 4: (np.float64(0.66), np.float64(53.7), 50)}
+
+== buys by ante (Ice Cream, Popcorn, Planet) per game reaching that ante
+shop02_s1        fading [0.04, 0.15, 0.15, 0.17, 0.13, 0.1, 0.03, 0.0] planet [0.14, 0.24, 0.4, 0.44, 0.46, 0.47, 0.47, 0.6]
+Traceback (most recent call last):
+  File "/home/lostcase/personal_projects/balatro_rl/logs/shop02/result_review/mech2.py", line 80, in <module>
+    print(f'{name:16s} fading', [round(ic[a]/reach[a],2) for a in range(1,9)], 'planet', [round(pl[a]/reach[a],2) for a in range(1,9)])
+                                       ~~~~~^~~~~~~~~
+ZeroDivisionError: division by zero

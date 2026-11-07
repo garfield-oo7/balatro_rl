@@ -1,0 +1,32 @@
+--- shop02_s2 100132
+ 77 ante 4 selecting_hand blind=The Manacle $24 SellJoker tgt=4 jokers=['j_raised_fist', 'j_odd_todd', 'j_zany', 'j_arrowhead', 'j_misprint']
+ 78 ante 4 selecting_hand blind=The Manacle $26 SellJoker tgt=3 jokers=['j_raised_fist', 'j_odd_todd', 'j_zany', 'j_arrowhead']
+ 79 ante 4 selecting_hand blind=The Manacle $29 SellJoker tgt=1 jokers=['j_raised_fist', 'j_odd_todd', 'j_zany']
+ 80 ante 4 selecting_hand blind=The Manacle $31 SellJoker tgt=1 jokers=['j_raised_fist', 'j_zany']
+ 81 ante 4 selecting_hand blind=The Manacle $35 SellJoker tgt=0 jokers=['j_raised_fist']
+END blinds 11 ante 4 won False steps 90
+sells by phase {'shop': 3, 'selecting_hand': 5}
+--- shop02_s2 100159
+ 82 ante 4 selecting_hand blind=The Manacle $16 SellJoker tgt=4 jokers=['j_even_steven', 'j_smiley', 'j_swashbuckler', 'j_sly', 'j_half']
+ 83 ante 4 selecting_hand blind=The Manacle $18 SellJoker tgt=1 jokers=['j_even_steven', 'j_smiley', 'j_swashbuckler', 'j_sly']
+ 84 ante 4 selecting_hand blind=The Manacle $20 SellJoker tgt=1 jokers=['j_even_steven', 'j_swashbuckler', 'j_sly']
+ 85 ante 4 selecting_hand blind=The Manacle $22 SellJoker tgt=1 jokers=['j_even_steven', 'j_sly']
+ 86 ante 4 selecting_hand blind=The Manacle $23 SellJoker tgt=0 jokers=['j_even_steven']
+END blinds 11 ante 4 won False steps 95
+sells by phase {'shop': 3, 'selecting_hand': 5}
+--- shop02_s2 100221
+ 87 ante 4 selecting_hand blind=The Window $17 SellJoker tgt=4 jokers=['j_arrowhead', 'j_ramen', 'j_shoot_the_moon', 'j_swashbuckler', 'j_burglar']
+ 88 ante 4 selecting_hand blind=The Window $22 SellJoker tgt=0 jokers=['j_arrowhead', 'j_ramen', 'j_shoot_the_moon', 'j_swashbuckler']
+ 89 ante 4 selecting_hand blind=The Window $25 SellJoker tgt=0 jokers=['j_ramen', 'j_shoot_the_moon', 'j_swashbuckler']
+ 90 ante 4 selecting_hand blind=The Window $28 SellJoker tgt=0 jokers=['j_shoot_the_moon', 'j_swashbuckler']
+ 91 ante 4 selecting_hand blind=The Window $30 SellJoker tgt=0 jokers=['j_swashbuckler']
+END blinds 11 ante 4 won False steps 99
+sells by phase {'shop': 4, 'selecting_hand': 5}
+--- shop02_s2 100071
+139 ante 7 selecting_hand blind=The Manacle $83 SellJoker tgt=0 jokers=['j_raised_fist', 'j_banner', 'j_abstract', 'j_stuntman', 'j_bull']
+140 ante 7 selecting_hand blind=The Manacle $85 SellJoker tgt=0 jokers=['j_banner', 'j_abstract', 'j_stuntman', 'j_bull']
+141 ante 7 selecting_hand blind=The Manacle $87 SellJoker tgt=0 jokers=['j_abstract', 'j_stuntman', 'j_bull']
+142 ante 7 selecting_hand blind=The Manacle $89 SellJoker tgt=0 jokers=['j_stuntman', 'j_bull']
+143 ante 7 selecting_hand blind=The Manacle $93 SellJoker tgt=0 jokers=['j_bull']
+END blinds 20 ante 7 won False steps 150
+sells by phase {'shop': 5, 'selecting_hand': 5}
