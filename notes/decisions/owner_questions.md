@@ -15,7 +15,22 @@ Side request in the same reply (7 Nov 2026): "explore the spectral cards yoursel
 Rule: a separate exploration thread ("Spectral cards: how they behave"), read-only, at most 1 core, output
 notes/research/spectral_cards.md. shop01c's thread budgets 5 workers so the total stays at 6.
 
-## Round 2: open, held for shop02's design (not yet asked)
+## Round 2: after shop01c, shop02's design (asked 7 Nov 2026, open)
+
+Evidence: notebook entry 41; notes/decisions/advisor/shop01c_result.md section 6 (ranking); data/shop01c/.
+
+| # | Question | Kind | Options | Recommendation | Owner's answer | Rule taken |
+|---|---|---|---|---|---|---|
+| 1 | Next experiment? | blocking | A. shop02: PPO trains the shop head on game outcomes. B. Class-weighted retrain of the clone (about 1.5 h). C. A stronger rule (ln 5), tuned on panel results. | A (B only as a fallback) | | |
+| 2 | shop02's start model | blocking | A. shop01b's weights, no rule. B. shop01c3's rule kept at evaluation | A; report a secondary row with the rule applied | | |
+| 3 | Freeze the hand-play network (trunk) in shop02? | blocking | A. Frozen, only the shop head learns. B. Everything learns | A (hand play stays ft01's, so any gain is the shop's) | | |
+| 4 | Anchor PPO to the clone (a KL or BC term)? | blocking | A. No anchor; drift readouts every 250k steps and a pre-registered stop rule. B. Add an anchor (new code) | A | | |
+| 5 | Budget | blocking | A. 3 seeds x 1M steps, pre-registered extension to 2M (about 11 h at 75 steps/s, one seed after another). B. 1 seed first | A, after a 5-minute second smoke with more learner threads (may halve the time) | | |
+| 6 | Learning rate and entropy | refining | lr 3e-4 or 1e-4; entropy 0.01 | lr 1e-4, entropy 0.01; run10's reward unchanged | | |
+| 7 | Cap torch threads in panels from now on? | refining | Yes, after a 20-seed replay shows rows unchanged / no | Yes (shop01c's panels ran several times slower than alone) | | |
+| 8 | AGENTS.md line 44 (own-shop wins) | refining | Reword to: own-shop wins only on panel seed 100281 (shop01_s2, shop01b_s2, shop01c_s2, shop01c3_s2) | Yes | | |
+| 9 | Close shop01c and start shop02 in a new thread? | blocking | Yes / no | Yes | | |
+## Held items folded into round 2 above (7 Nov 2026)
 
 | # | Question | Kind | Note |
 |---|---|---|---|

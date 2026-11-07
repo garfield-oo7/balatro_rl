@@ -1341,5 +1341,45 @@ scripts/sync_machines.sh pull user@mac --go                              # bring
   <li>A paired comparison against the previous recipe (same seeds, same data) can show a clear gain even when the headline verdict is unchanged.</li></ul>
 </div>
 
+<div class="entry" id="shop01c-sell-rule">
+  <div class="head"><span class="num">41</span><h2>A change in how the shop01b heads choose, with no retraining, makes them sell more and adds blinds: +0.13 &plusmn; 0.06 for the pre-registered rule, +0.27 &plusmn; 0.09 for a stronger push. Both now sit inside one blind of shop C, still about half a blind below it, with no win added.</h2><span class="date">7 Nov 2026</span></div>
+  <p class="note">shop01c, one change from shop01b (entry 40): a decision rule, no training. Decision log: notes/decisions/shop01_campaign.tsv; facts: notes/decisions/shop01c_facts.md; pre-registration: notes/decisions/shop01c_preregistration.md (frozen, sha256 ec4a1646&hellip;, commit 83d0fb1); advisor notes: notes/decisions/advisor/shop01c_preregistration_review.md, shop01c_result.md.</p>
+  <div class="files">scripts/shop_head.py (sell_rule, _predict) · scripts/derive_sell_rule.py · scripts/shop01_gates.py (g2c) · scripts/shop01c_lanes.sh · scripts/train_bc.py (--train-frac) · scripts/train_ppo_baseline.py (--shop-actions) · logs/shop01c_primary.py, shop01c_readouts.py · logs/shop01c/ · tests/test_shop01c.py · data/shop01c/ · rows shop01c_sK and shop01c3_sK in data/jackdaw_42404f6/</div>
+  <h3>Why</h3>
+  <p>shop01b's head ranks shop C's sell moments almost perfectly (AUC 0.96) but sells half as often as C. At full slots it can sell any of five jokers, so its sell probability is split five ways, and a greedy player takes the single most probable action: usually "reroll" or "leave". shop01c changes only that last step, on the same weights.</p>
+  <h3>What changed</h3>
+  <ul><li><b>Two rules, fixed before any panel game.</b> Both act only in the shop with five jokers held. <i>shop01c</i> (the primary arm): if all the "sell" actions together are more probable than any other action, sell the most probable joker. <i>shop01c3</i>: add ln 3 to every "sell" score (a sale counts three times as likely) before taking the top action.</li>
+  <li><b>Nothing else moves.</b> Same weights (checked number for number), same hand play, same 300 panel seeds. With the rule off the models predict exactly as before (tests).</li>
+  <li><b>A new identity gate.</b> The old check (G2) compared games where shop C runs the shop, so it could not see a shop rule. G2c compares each game with shop01b's own game: an unchanged game must end the same, and a changed game must first differ at a sale. All six passed: 207&ndash;256 games per agent identical, the rest changed by the rule.</li></ul>
+  <h3>Command</h3>
+  <pre>systemd-run --user --unit=shop01c-lanes --same-dir --property=RuntimeMaxSec=7200 scripts/shop01c_lanes.sh   # 1 h 26 min
+.balatro/bin/python logs/shop01c_primary.py --arm shop01c      # and --arm shop01c3
+.balatro/bin/python logs/shop01c_readouts.py</pre>
+  <h3>What was observed</h3>
+  <table><tr><th>300 panel seeds</th><th>shop01b</th><th>shop01c (rule)</th><th>shop01c3 (ln 3)</th><th>Shop C</th><th>shop01c minus shop01b</th><th>shop01c3 minus shop01b</th></tr>
+  <tr><td>Seed 1</td><td>10.27</td><td>10.36</td><td>10.50</td><td>11.06</td><td>+0.08 &plusmn; 0.11</td><td>+0.23 &plusmn; 0.14</td></tr>
+  <tr><td>Seed 2</td><td>10.44</td><td>10.55</td><td>10.71</td><td>11.24</td><td>+0.12 &plusmn; 0.10</td><td>+0.27 &plusmn; 0.15</td></tr>
+  <tr><td>Seed 3</td><td>10.61</td><td>10.81</td><td>10.92</td><td>11.29</td><td>+0.20 &plusmn; 0.14</td><td>+0.31 &plusmn; 0.18</td></tr>
+  <tr><td>Mean of the three copies</td><td colspan="4"></td><td>+0.13 &plusmn; 0.06</td><td>+0.27 &plusmn; 0.09</td></tr>
+  <tr><td>Sells per game</td><td>0.39 / 0.61 / 0.41</td><td>0.56 / 0.75 / 0.61</td><td>0.74 / 0.96 / 0.79</td><td>0.74 / 0.79 / 0.82</td><td colspan="2"></td></tr>
+  <tr><td>Ante-4 deaths</td><td>98 / 97 / 108</td><td>91 / 89 / 102</td><td>87 / 82 / 98</td><td>69 / 74 / 72</td><td colspan="2"></td></tr></table>
+  <ul><li><b>Verdict: the rule helps.</b> The interval for the mean of the copies, +0.07 to +0.20, is above zero. The stronger push helps about twice as much. A fresh advisor recomputed both from the raw rows and checked them with a bootstrap and a sign test.</li>
+  <li><b>Each extra sale is worth about three quarters of a blind</b> (0.77 for the rule, 0.75 for ln 3, pooled over copies; the per-copy interval for seed 1 of the rule includes zero). ln 3's extra sales include many that C would not have made, yet they are worth as much. So wrong sales are cheap on average here, or "C would not sell here" is a poor guide to a bad sale; this data cannot tell which.</li>
+  <li><b>Against shop C: inside the one-blind margin, not equal to C.</b> Own shop minus C is &minus;0.63 &plusmn; 0.29 for the rule and &minus;0.49 &plusmn; 0.28 for ln 3, so the campaign's rule from entry 39 says "reaches C" for both (predicted: no reading). That margin was set as "within one blind of the teacher". Both are still 0.5&ndash;0.6 blinds below C with intervals that exclude zero, and they win 1 seed against C's 4 / 2 / 4.</li>
+  <li><b>More of C's games would not fix the buys.</b> A copy trained on half the label games agrees with C's buys almost as often (last-20-epoch mean 0.857 vs 0.863, inside the pre-registered 0.015). Its probabilities are less sharp (held-out NLL 0.261 vs 0.218), so calibration still gains from data.</li>
+  <li><b>shop02 can afford PPO.</b> With the head running its own shop and C out of the loop, training runs at 75 steps/s on 4 environments (ft01 with C: 29). The PPO update takes about half of each cycle. 1M steps for three seeds is about 11 h one after the other.</li>
+  <li><b>Predictions.</b> Met: the rule's gain (+0.0 to +0.15); sells per game; Ante-4 deaths falling; the learning curve flat; smoke 60&ndash;150 steps/s; no dead ends; determinism (the 20 seeds seen before the freeze replayed exactly). Exceeded: ln 3's gain (predicted &minus;0.1 to +0.25). Missed: the vs-C reading (predicted no reading); the cost (1 h 26 min against 45&ndash;60 min: panel workers ran several times slower than alone, probably eight torch threads each).</li></ul>
+  <h3>What this does and does not mean</h3>
+  <ul><li>Part of shop01b's gap was the greedy choice, not what the head learned: a fixed rule recovered 0.13&ndash;0.27 blinds.</li>
+  <li>The remaining half blind is not the number of sales. ln 3 already sells about as often as C overall, but in other places: as often or more at Ante 3 (125 / 164 / 137 against C's 124 / 129 / 131), a third to two thirds as often from Ante 5 (5 / 9 / 5 against 15 / 12 / 12). The advisor's reading: what is left is decision quality (which joker, when, and the buys).</li>
+  <li>Twenty panel seeds were played in a tooling check before the freeze and disclosed; without them the ln 3 result is unchanged (+0.23).</li></ul>
+  <h3>What this suggests next</h3>
+  <p>The fresh advisor ranks shop02 first: reinforcement learning on the shop, starting from shop01b's weights with no rule (PPO samples its actions, and in the smoke the sampled head sold on 0.74&ndash;0.81% of actions, about the rule's rate in the panel), the hand-play network frozen, checkpoints every 250k steps checked for drift away from the clone, 3 seeds of 1M steps with a pre-registered extension. A class-weighted retrain is the fallback. A stronger rule (ln 5) would be tuned on panel results and caps out near +0.2. Collecting more of C's games: no. The design choices go to the owner (round 2).</p>
+  <h3>Learn</h3>
+  <ul class="learn"><li>Primer, the policy: a trained network gives probabilities; "greedy" means taking the top one. How you turn probabilities into one action is part of the agent, and changing it can matter as much as retraining.</li>
+  <li>A paired comparison on identical games is very sensitive: 85% of games end identically, so a difference of 0.13 blinds is measurable.</li>
+  <li>A non-inferiority margin answers "is it at most X worse", not "is it as good": passing a lenient margin while the interval excludes zero means "close, but still worse".</li></ul>
+</div>
+
 <p class="foot">Lab notebook · appended as the project moves · the repo is the source of truth when they disagree.</p>
 </div>
