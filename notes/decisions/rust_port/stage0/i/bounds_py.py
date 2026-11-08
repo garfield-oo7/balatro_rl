@@ -31,7 +31,8 @@ VARIANTS = [  # (name, joker keys, lucky cards in hand, oops count)
     ("bootstraps_lucky_n8", ["j_bootstraps"], 2, 3),
 ]
 out_path, max_states = sys.argv[1], int(sys.argv[2]); walks = sys.argv[3:]
-BOSS_MODE = os.environ.get("S0I_BOSS") == "1"   # Matador x boss fixtures: set the blind on the replayed state
+BOSS_MODE = os.environ.get("S0I_BOSS") == "1"
+BELL_ONLY = os.environ.get("S0I_BELL") == "1"   # Matador x boss fixtures: set the blind on the replayed state
 BOSSES = [("bl_tooth", None), ("bl_hook", None), ("bl_psychic", None), ("bl_eye", "Pair"), ("bl_eye", "High Card"),
           ("bl_mouth", "Pair"), ("bl_mouth", "High Card"), ("bl_club", None), ("bl_flint", None)]
 from jackdaw.engine.blind import Blind
@@ -48,11 +49,12 @@ for w in walks:
             vname, keys, n_lucky, oops = VARIANTS[n % len(VARIANTS)]
             raw = copy.deepcopy(gs)
             if BOSS_MODE:
-                bkey, arg = BOSSES[n % len(BOSSES)]
+                bkey, arg = ("bl_final_bell", None) if BELL_ONLY else BOSSES[n % len(BOSSES)]
                 vname, keys, n_lucky, oops = f"matador_{bkey}_{arg}", ["j_matador", "j_bootstraps"] if bkey == "bl_tooth" else ["j_matador"], 0, 0
                 b = Blind.create(bkey, raw["round_resets"]["ante"]); raw["blind"] = b
                 if bkey == "bl_eye": b.hands_used = {arg: True}
                 if bkey == "bl_mouth": b.only_hand = arg
+                if bkey == "bl_final_bell": raw["hand"][len(raw["hand"]) // 2].ability["forced_selection"] = True
                 raw["dollars"] = 10
             for k in keys + ["j_oops"] * oops:
                 j = create_joker(k); raw["jokers"] = list(raw["jokers"]) + [j]; j.add_to_deck(raw)

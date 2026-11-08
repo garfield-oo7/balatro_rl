@@ -14,7 +14,7 @@ Code: `notes/decisions/rust_port/stage0/`. Decision log: `notes/decisions/jackda
 | Item | What | Status | Result file |
 |---|---|---|---|
 | conv | Converter prototype `py_state_to_snapshot` (base: upstream b347a14 `py_export.py`); field audit; same-seed diff; load/re-export diff; `state_hash` stability | in progress | `stage0/convert.py`, `stage0/field_audit.md` |
-| (i) | Exact bounds by board edit vs `Scorer.bounds`, combo by combo, 200 transferred states; certain-effect cases; Lucky at `normal` 8; Bull/Bootstraps `dollar_buffer` reproducer; Matador x boss | **exact on every field** for 260 states (13 variants, 3,128 combos x low/high) and 90 Matador x boss fixtures; Lucky under Bull/Bootstraps at `normal` 8 exact by a `lucky_money` stream edit (the predicted owner question has a local route); `dollar_buffer` differences pass the gate (Lucky high 476/476, Tooth+Matador 14/14); Cerulean Bell not yet covered | `stage0/i/` |
+| (i) | Exact bounds by board edit vs `Scorer.bounds`, combo by combo, 200 transferred states; certain-effect cases; Lucky at `normal` 8; Bull/Bootstraps `dollar_buffer` reproducer; Matador x boss | **exact on every field** for 260 states (13 variants, 3,128 combos x low/high) and 90 Matador x boss fixtures; Lucky under Bull/Bootstraps at `normal` 8 exact by a `lucky_money` stream edit (the predicted owner question has a local route); `dollar_buffer` differences pass the gate (Lucky high 476/476, Tooth+Matador 14/14); Cerulean Bell 352/352 with the forced flag cleared (refused without the edit) | `stage0/i/` |
 | (ii) | `NOPEEK` boards vs Python `PseudoRandom` sequences; provenance test; scoring-path `pseudorandom` key audit | **exact**: 9 stream keys, hand-play and shop boards, 7,848 previews + 72 carried plays; `hashed_seed` 1,109/1,109; provenance 48/48 with a working control; key audit done. One rule-fix candidate: G22 `8ball` (stream only, score exact). Hook needs the plan's `disabled` edit (then exact) | `stage0/ii/report.md` |
 | (iii) | Shop-origin boards via `from_dict`; Hiker, debuffed, scaling, editioned, Planet levels; `_passives` by engine step, 150 jokers, add and remove | `_passives`: **exact 1,816/1,816**; shop C stage-1 boards (pad route): **192/200 boards exact, 27,440 previews; the 8 others are the Bull/Bootstraps `dollar_buffer` fix (33 combos exact with it switched off) plus 1 Lucky-money combo open (goes to (i))** | `stage0/iii/` |
 | (iv) | Frozen-context tally routes (swap, pad) per full-deck reader and per combination, every sampled-hand caller; `from_dict` recomputes `tally` | **pad** (shop C stage 1, `hand_pool` uses the same boards and seeds): exact, every reader alone and combined ((iii)); **swap** (lookahead, depth 1 and 2 nodes): exact 2,638/2,638 combos; **swap + low bound** (discard menu, honest counters): exact 2,587/2,587; `from_dict` derives the tallies from the areas (no stored tally; every edited deck scored right). Still open: `deck_value` (C3) and `BoardSequence` ((x)) | `stage0/iii/` |
@@ -127,8 +127,9 @@ rule-fix gate: a board with every chance effect on except `lucky_money` gives Py
 without Matador the totals equal Python's 14/14 (`i/matador_gate_result.txt`).
 Caveat, stated for the reviewers: "impossible" is `odds = 1e308` (or N = 1e-300), which fires only on a roll of exactly
 0.0 (probability 2^-52 per roll); the rolls are deterministic per board, so Stage 2 can assert none is 0.0.
-Not yet covered here: Cerulean Bell (an Ante 8 boss; needs a forced-selection fixture), Ancient/Idol-type boards, Oops at
-two copies with Lucky (normal 4). Cost: about 2 previews per combo on one `from_dict` board each; 25 s for 6,256
+Cerulean Bell (30 states, a forced card set, Matador held): 352/352 combos exact low and high with `forced_selection`
+cleared; without the edit Rust refuses a combo lacking the forced card (`IllegalActionError`), `i/bounds_result_bell.txt`.
+Not yet covered here: Oops at two copies with Lucky (normal 4). Cost: about 2 previews per combo on one `from_dict` board each; 25 s for 6,256
 previews including JSON.
 
 ### (iv) frozen-context routes (prototype result, 9 Nov)
