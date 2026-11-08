@@ -195,6 +195,17 @@ count`): exact when Python's count is 0 (`extra = 0`), otherwise only where the 
 board. Not yet prototyped against Python; Stage 3 counts the case
 on its parity inputs, and if it occurs it is an owner question (recorded below).
 
+## One open class: Python's frozen counts vs Rust's derived counts
+
+Python froze the deck counts (`steel_tally`, `stone_tally`, `enhanced_card_count`, `playing_cards_count`,
+`deck_cards_remaining`) when it built a scoring view; Rust derives them from the cards on the board every frame. Where
+the board's cards are the view's cards, pads and swaps make them equal (all exact above). Two callers change cards after
+the view is frozen: **`deck_value`** (C3; a Tarot changes enhancements, (iv)) and **`BoardSequence`** (stage 2; Vampire,
+Midas Mask, Strength-like effects change a card during the sequence, untested in (x)). Route: pads carrying the needed
+enhancements (exact while the changed cards hold no more of a category than the frozen count); otherwise the candidate
+joker-parameter route (scale the reading joker's `extra`), measured in `stage0/deckvalue/`. Any case left without a
+bit-equal route at Stage 3 becomes an owner question with its count.
+
 ## Proposed compatibility measure for the council
 
 **(e) Round-eval sell legality** (from (vi)): `CompatGymEnv` keeps 42404f6's round-eval table (no SellJoker /
