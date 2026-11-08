@@ -322,8 +322,8 @@ def main() -> None:
     args = p.parse_args()
     check_args(p, args)
 
-    out = Path("runs") / args.run_name
-    out.mkdir(parents=True, exist_ok=True)
+    from balatro_wrappers import run_dir  # runs/jackdaw_<version>/<name>/, refuses an existing folder (Stage 1, Q-R3)
+    out = run_dir(args.run_name)
 
     # Wrapped (default): our reward + idle masking; jackdaw's own reward is ignored.
     # Raw: jackdaw's env untouched, with its shaped (or sparse) reward.

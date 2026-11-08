@@ -18,7 +18,7 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from balatro_wrappers import RunWrapper, make_base_env  # noqa: E402
+from balatro_wrappers import RunWrapper, engine_label, make_base_env  # noqa: E402
 
 
 def make_env(max_steps: int = 600, mask_idle: bool = True, full_combos: bool = True, hand_features: bool = False,
@@ -106,6 +106,7 @@ def main() -> None:
     p.add_argument("--allow-idle", action="store_true", help="do not mask sort/swap actions (run01-style env)")
     args = p.parse_args()
     mask_idle = not args.allow_idle
+    print(f"engine: {engine_label()}")             # a run on one engine is not a record of another
 
     rng = np.random.default_rng(0)
 

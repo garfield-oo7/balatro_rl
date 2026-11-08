@@ -47,10 +47,13 @@ RunWrapper fixes three things found in run01 (see site/lab_notebook.html, entry 
    per-step `StateCache` (phase, ante, dollars, `won`/`done` from `game_state()`, the hand view at most once and only in
    hand play, the forced card from the engine's mask), rebuilt after every reset and every step, scripted ones included.
    `won` is `game_state().won`, never the raw `Game.won`: 0.2.3 sets the raw flag at an Ante 8 boss *loss* too (G260).
+   Run folders are versioned: `run_dir(name)` gives `runs/jackdaw_<version>/<name>/` and refuses an existing one;
+   `engine_label()` names the engine in script output without reading a git commit the wheel does not carry.
 """
 from __future__ import annotations
 
 from collections import Counter
+from pathlib import Path
 from typing import Any
 
 import gymnasium as gym
@@ -317,3 +320,36 @@ def make_env(seed_prefix: str = "TRAIN", max_steps: int = 600, full_combos: bool
         from hand_features import HandSummaryWrapper  # scripts/hand_features.py (notebook entry 17; Stage 2 on 0.2.3)
         env = HandSummaryWrapper(env)
     return env
+
+
+# ---------------------------------------------------------------- engine version label and versioned run folders
+RUNS_ROOT = "runs"
+
+
+def jackdaw_version() -> str:
+    """The installed jackdaw's package version ("0.2.3" for the official wheel). Read from the package metadata, so it
+    works on a wheel install; `reevaluate.jackdaw_commit()` reads `direct_url.json`'s `vcs_info`, which the wheel
+    lacks (KeyError, facts section 4). The full manifest (wheel hash, project commit) is a Stage 4 item."""
+    from importlib.metadata import version
+    return version("jackdaw")
+
+
+def engine_label() -> str:
+    """One line naming the engine for script output: `jackdaw 0.2.3 (ACTION_VERSION 2)`."""
+    try:
+        from jackdaw.env.action_space import ACTION_VERSION
+    except ImportError:                       # 42404f6 has no ACTION_VERSION (facts F11)
+        ACTION_VERSION = "none"  # noqa: N806
+    return f"jackdaw {jackdaw_version()} (ACTION_VERSION {ACTION_VERSION})"
+
+
+def run_dir(name: str, root: str | Path = RUNS_ROOT) -> Path:
+    """Create and return `<root>/jackdaw_<version>/<name>/` (plan section 8: runs on 0.2.3 never share a folder with
+    42404f6 runs). Refuses an existing folder (FileExistsError, from an exclusive mkdir) and a name that is not one
+    path segment."""
+    if not name or name in (".", "..") or "/" in name or "\\" in name:
+        raise ValueError(f"run name must be one path segment: {name!r}")
+    out = Path(root) / f"jackdaw_{jackdaw_version()}" / name
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.mkdir(exist_ok=False)
+    return out

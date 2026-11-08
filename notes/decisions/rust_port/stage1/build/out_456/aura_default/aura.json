@@ -1,0 +1,40 @@
+{
+ "counts": {
+  "states/held": 129,
+  "auras_per_state/1": 315,
+  "cut_states/held": 28,
+  "executed/held": 1075,
+  "states/arcana": 123,
+  "cut_states/arcana": 0,
+  "executed/arcana": 1000,
+  "states/spectral_relabelled": 11,
+  "cut_states/spectral_relabelled": 0,
+  "executed/spectral_relabelled": 88,
+  "states_without_entry": 48,
+  "states/spectral": 112,
+  "cut_states/spectral": 0,
+  "executed/spectral": 1026,
+  "auras_per_state/2": 12
+ },
+ "editions": {
+  "holo": 914,
+  "foil": 1764,
+  "polychrome": 511
+ },
+ "phase_after": {
+  "held->selecting_hand": 1075,
+  "arcana->shop": 984,
+  "spectral_relabelled->shop": 72,
+  "spectral->shop": 1026,
+  "arcana->pack_opening": 16,
+  "spectral_relabelled->pack_opening": 16
+ },
+ "cost_sell_cost": {
+  "('holo', (0, 4), (0, 2))": 914,
+  "('foil', (0, 3), (0, 1))": 1764,
+  "('polychrome', (0, 6), (0, 3))": 511
+ },
+ "oracle_mismatch": [],
+ "n_oracle_mismatch": 0,
+ "per_variant_limit": 2
+}

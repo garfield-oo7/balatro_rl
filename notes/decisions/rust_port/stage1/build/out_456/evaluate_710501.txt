@@ -1,0 +1,4 @@
+engine: jackdaw 0.2.3 (ACTION_VERSION 2)
+
+        random | n=   3 | ante 1.00 ± 0.00 (max 1) | rounds beaten 0.00 ± 0.00 (max 0) | win 0.0% ± 0.0 | len 10 | dead ends 0 | 0s
+                 blinds-beaten histogram: {0: 3}
