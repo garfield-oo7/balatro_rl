@@ -31,3 +31,13 @@ Same inputs on both machines, 8 parallel processes on the Mac:
 This is early evidence for Stage 4's "provenance verified on both machines; a representative parity subset on the
 MacBook"; Stage 4 repeats it on its own fixtures. Until then the Mac runs port diagnostics and parity batches only; no
 training (owner rule 7: training only through per-experiment pre-registration).
+
+## Added 9 Nov, 03:20 SGT (owner: Mac available all day)
+
+- `~/.cache/jdvenvs` on the Mac is a symlink to `~/jru/venvs`, so scripts that hardcode `~/.cache/jdvenvs` run unchanged.
+- `/tmp/jru/wb/` on the Mac holds the 43 walk tapes unzipped from `stage0/walks/tapes/` (regenerate after a reboot).
+- How work reaches the Mac: a helper thread on this box (T3 `delegate_task` or Agent) drives it over `ssh mac`, runs
+  batches under `nohup` with logs in `~/jru/<job>/`, and rsyncs results back to `notes/decisions/rust_port/mac_jobs/`.
+  The Mac's own T3 server (`~/.t3`, `t3 serve`) is a separate environment that this box's T3 tools cannot address, so
+  threads run here and the work runs there.
+- Mac job 01 (cross-machine rerun of the Stage 0 round-2/3 batches): brief `mac_job_01_brief.md`.
