@@ -3,16 +3,17 @@
 Reviewer: Claude Opus 5.5 (`claude-opus-5-5`). Brief: `stage1_brief_r2.md`. Reviewed commit **9ac7bd3** (code as of
 178c838). Linux, core 7 only (`taskset -c 7`, `OMP_NUM_THREADS=1`); `uptime` load 0.62 at the start. Game seeds: only the
 existing Stage 1 tapes and test seeds the suite uses (710001-710411, 711001-711005, `FIXR1_*`). No panel or pilot seed. I
-consulted the built-in advisor tool (Fable) once before writing and checked each of its points against code or output.
+consulted the built-in advisor tool (Fable) twice, before writing and before finishing, and checked each of its points
+against code or output.
 I ran no Fable sub-agents. Outputs went to `/tmp/opus_s1r2/` only.
 
 ## Verdict
 
-**AGREE.** None of my objections is still open, and I add no blocking one. Stage 1 meets its plan row with G182 and
-G12-obs admitted. Three refinements follow. None affects the gate. R1 is a one-line record fix that can land with the
+**AGREE.** No open objection. Stage 1 meets its plan row with G182 and G12-obs admitted. Three refinements follow;
+none is a condition on the gate. R1 is a one-line record fix that can land with the
 Stage 1 commit. R2 and R3 are Stage 3 notes.
 
-## Objections (all REFINEMENT, none blocking)
+## Refinements (no open objection)
 
 **R1. One stale G182 line remains.** `notes/decisions/rust_port/stage1/classify/report.md:47` still says "RULE FIX
 (Stage 0 O); unconfirmed against vanilla per Stage 0". `stage1.md:74`, `:118` and `stage0.md:164` are corrected.
@@ -20,7 +21,8 @@ Stage 1 commit. R2 and R3 are Stage 3 notes.
 11580aa `docs/parity/gaps.md:130`; see stage1.md:74)" to report.md:47.
 
 **R2. Stage 3 note: Chaos the Clown under Crimson Heart is upstream G15. It is not an obs_compat defect.** v0.2.3
-`cards.rs:49-77` (`set_debuff_at`) calls `remove_from_deck(id, true)` on a joker it debuffs, and `cards.rs:182-185`
+`blind.rs:411-430`: Crimson Heart frees every joker and debuffs one pick through `set_debuff`. `cards.rs:49-77`
+(`set_debuff_at`) calls `remove_from_deck(id, true)` on a joker it debuffs, and `cards.rs:182-185`
 then does `free_rerolls -= 1` and `calculate_reroll_cost` for Chaos. That is vanilla (card.lua:526-538). 42404f6
 `engine/card.py:418-419` `set_debuff` only sets the flag. Upstream lists this as **G15**
 (`11580aa:docs/parity/gaps.md:35`), and G11 covers Crimson Heart (`:31`). Effect: in an Ante 8 Crimson Heart round with
@@ -49,8 +51,8 @@ drift unnoticed. This makes no test weaker.
 | 8 t=76/77 | **Resolved** | `stage1.md:125`: t=76 is the action step, t=77 the state after it. |
 
 **The points the brief asks to settle:**
-- **G182: admit.** Upstream's evidence is enough. The same commit 11580aa withdrew an earlier, unbacked
-  "confirmed" claim (seed LSVZ27Z7) and replaced it with a check on 12 seeds. To Do List draws over the
+- **G182: admit.** Upstream's evidence is enough. The row at 11580aa records that an older oracle comment
+  claimed a live confirmation (seed LSVZ27Z7) with no capture behind it, and gives the 12-seed check in its place. To Do List draws over the
   12-hand order, so a wrong order would not match on 12 of 12 seeds. Two caveats belong in the record. First, the
   capture is upstream's, not ours. Second, our tapes exercise only `G182_todo_hand` and `G182_todo_payout`; the
   Orbital Tag and The Ox tie-break cases are backed by source only (the same `PAIRS_ORDER`). The $4 payout follows
@@ -95,7 +97,7 @@ None. I read the whole diff. The points below are correct behaviour, not bugs:
 
 ### 4. Verdict
 
-**AGREE.** Blocking: none. Refinements: R1 (record line), R2 (Stage 3 note on G15), R3 (optional count pin).
+**AGREE.** No open objection. Blocking: none. Refinements: R1 (record line), R2 (Stage 3 note on G15), R3 (optional count pin).
 
 ## What I verified
 
@@ -110,7 +112,7 @@ None. I read the whole diff. The points below are correct behaviour, not bugs:
   `v0.2.3:hand_eval.rs:55-70`.
 - 42404f6 sources: `env/observation.py:585-620, 860-956`; `engine/hand_eval.py:449-480`; `engine/card.py:418-419`
   and the Chaos lines at 779-787 and 849-853; the Crimson Heart lines in `engine/blind.py`.
-- v0.2.3 sources: `cards.rs:40-120, 170-190`; `free_rerolls` uses (`git grep`); Crimson Heart in `blind.rs`;
+- v0.2.3 sources: `cards.rs:40-120, 170-190`; `free_rerolls` uses (`git grep`); Crimson Heart in `blind.rs:405-430` (read);
   upstream gaps G11, G15, G139 and G261.
 - Read in full: `tests/test_rs_g12_obs.py`, the `scripts/` diff, and the diffs of `test_rs_p1_replay.py`,
   `test_rs_support.py`, `test_rs_run_wrapper.py` and `test_rs_scripts.py`. Also `obs_compat.py` (docstring,
