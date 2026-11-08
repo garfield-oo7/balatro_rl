@@ -1,5 +1,7 @@
 # Stage 0: spike and freeze (prototypes)
 
+**Gate: PASSED 9 Nov 2026 (council round 2: GPT-6.1-Sol AGREE `advisor/rust_port/stage0_sol_r2.md`; Claude Opus 5.5 AGREE `stage0_opus_r2.md`, refinements 1-6 recorded below as later-stage obligations).**
+
 Plan: `notes/decisions/advisor/jackdaw_rust_upgrade_plan.md` (frozen v4 + erratum, sha256 3ea36fa8...), section 2 row 0
 and section 3. **Everything here is a prototype.** A later stage's gate passes only through that stage's own tests.
 Engines: Python side `~/.cache/jdvenvs/py-42404f6` (jackdaw 42404f6) with project code from the frozen checkout
@@ -96,8 +98,7 @@ streams), every combo by `preview_play` on a clone.
 
 Reading: the pad route reproduces Python's frozen shop view for every full-deck reader tested, alone and combined, and
 the independent `NOPEEK` boards roll Python's values for Misprint, Bloodstone (with Oops), Space and Lucky mult. The Gold
-seal case is the pre-named rule fix (Rust: Bull and Bootstraps read `dollars + dollar_buffer`, `joker/batch_b.rs:72-75,
-165-169`; 42404f6: frozen money, `jokers.py:1078-1081, 1187-1196`) and passes the plan's gate (fixed effect switched off,
+seal case is the pre-named rule fix (Rust: Bull and Bootstraps read `dollars + dollar_buffer`, `joker/batch_b.rs:72-76` (buffer), `:165-170` (Bull), `:199-205` (Bootstraps); 42404f6: frozen money, `jokers.py:1076-1081, 1185-1196`) and passes the plan's gate (fixed effect switched off,
 totals bit-equal). The Lucky money case under Bull needs a route that turns off only `lucky_money`; it is tried in (i).
 Cost: about 1.7 ms per preview including one `from_dict` per sample (stage 1 boards would use the `debug_add` refill where
 (v) proves it exact).
@@ -164,6 +165,8 @@ discard fixtures include Bootstraps under The Tooth, as the plan requires).
 | G203: selling jokers and consumables at round eval (card.lua:1640-1653) | `crates/jackdaw-env/src/mask.rs:191-195` | `action_space.py:262-265` (CashOut and consumables only) | (vi) 700103 t=18 | the round-eval action table; **proposed handling: compatibility edit (e)** keeping 42404f6's round-eval legality (like edit (b) for G206), so tables stay equal entry for entry |
 | G206: idle swaps legal at more decision points | `mask.rs:169, 197, 237-238` | `action_space.py` legality | (vi) | handled by the plan's edit (b) |
 | Debuffed jokers counted by Joker Stencil and Swashbuckler (Lua `card.lua:4203-4207, 4240-4247`, no debuff test) | `cards.rs:333, 334-342` (count all) | `jokers.py:1123, 1995` (skip debuffed) | `readers/debuff_py.py`, `debuff_rs.py`: 22/22 combos differ per case, Rust = a Lua-rule patch of 42404f6 on all | reachable only through Crimson Heart (Ante 8 showdown boss) on the live-blind callers (lookahead, discard menu, honest/legacy views); not shop C, `hand_pool`, `deck_value`. Stage 2 fixture on a real Crimson Heart state |
+| Sixth Sense + Glass: Rust rolls `glass` for a non-debuffed Glass card even after a joker destroyed it (Lua 1.0.1o `functions/state_events.lua:957-968`) | `scoring.rs:586-602` | `scoring.py:931-958` (`if not destroyed`) | council r2 Opus, by source; fixture at Stage 3 | stream only: one extra `glass` draw shifts later Glass rolls; reachable in `BoardSequence` (route: restore the `glass` stream) and live play (Stage 1 lockstep) |
+| Sixth Sense on a debuffed six: Rust and Lua destroy it and make a Spectral (`card.lua:2604`, no debuff test) | `scoring.rs:586-602` | `scoring.py:931-958` (`if sc.debuff: continue`) | council r2 Opus, by source; Stage 1 lockstep fixture | live game flow only (Valuation plays `bl_small` with debuffs cleared, `scripted_shop.py:162-166`); score unaffected |
 | G22: 8 Ball rolls only with consumable room (b8e8bba; Lua `card.lua:3106-3120`) | `joker/batch_c.rs:183-187` | `jokers.py:2108` (always rolls) | (ii) HP4 | the `8ball` stream when slots are full; no score or dollars change |
 
 ### (ix) counts and costs (prototype estimate, 9 Nov)
@@ -180,7 +183,7 @@ samples (2,232 hands / 9), so about 30 s per visit against Python's 3.3 s; with 
 engine-only floor (12 loads of about 1.2 ms per sample) is about 3x Python (about 10 s per visit). The estimate line
 above (6.4 s) undercounts round-end boards and JSON conversion; (x)'s figure replaces it.
 
-### (iv) `deck_value` (C3): route and a predicted owner question (analysis, 9 Nov)
+### (iv) `deck_value` (C3): route, its domain, and owner decision 3 (9 Nov)
 
 `DeckValuation._score` scores the Tarot-changed pool cards on C's frozen view of the **live** state
 (`deck_value.py:140-155` builds `base._view(...)` from `self.raw`), so Python's tallies (`steel_tally`, `stone_tally`,
@@ -194,7 +197,7 @@ that category in the deck (often none) is in the sampled hand: Python's frozen c
 sees, and no board edit lowers a derived tally. ~~Driver's License is never affected (16 cards cannot be crossed by a hand of at most 14)~~ **Retracted in round 2:** C3's size is `min(hand_size, pool)` (`deck_value.py:112`, `scripted_shop.py:171, 308-315`; the `+ 6` never binds), hand size reaches 18 with distinct jokers and is unbounded with duplicates, so License can cross 16 (route: `extra = 1`, exact 3,862/3,862). Blue Joker and Erosion are adjusted by pads. Candidate local route for the failing case: scale the held
 joker's own `extra` on the board by Python's count over Rust's (Steel Joker `1 + extra x count`, Stone Joker `extra x
 count`): exact when Python's count is 0 (`extra = 0`), otherwise only where the float result is bit-equal, checked per
-board. Prototyped against Python below; its supported domain is being closed in round 2 (council r1 objection 2).
+board. Prototyped against Python below; its domain is closed by round 2 (owner decision 3 for the residual).
 
 **Measured (9 Nov, Opus 5.5 helper, `stage0/deckvalue/report.md`; seeds 700103-700105).** Pad route with enhanced pads: 30,444 boards, 134,892 combos before and after the Tarot, all bit-equal (7 Tarots x none / Steel / Stone / License / Blue / Erosion / all four together; an opened-pack variant with Python's deck count 38 under a pool of 46). Without the enhanced pads 1,653/34,546 differ (control). The frozen-count failure is real: 20 natural boards (Chariot, Tower, and also **Death copying a Stone card**, not predicted), plain route 0/96; built on purpose at Python counts 0-3, plain 0/550, joker-parameter route 550/550. Not exact in general: on the C3 line (Rust count = Python count + 1) the float result misses by 1 ulp at Steel 19, 37, 38 and Stone 18 (checked to 60); a neighbouring `extra` fixes Steel 19 and 38, nothing fixes Steel 37 or Stone 18, so Stage 2 checks the route per board (round 2 below). Real C3 play (greedy + C3, same seeds): 1,024 Tarot valuations (69 Chariot, 75 Tower), Steel and Stone Joker never held, so 0 occurrences. Cryptid is never valued (`apply_tarot` returns None). Citation fix: Rust sets the tallies in `crates/jackdaw-core/src/cards.rs:253-332` (v0.2.3); `game.rs:340-345` is the card list they are counted over.
 
@@ -225,7 +228,8 @@ Alternative: admit G203 (round-eval UseConsumable indices then shift). Coordinat
 3. **C3 frozen-count residual** (raised at this gate, answered 9 Nov): where neither the pads nor the joker-parameter
    route give Python's value (unfixable counts, e.g. Stone 18 / size 19), use a stand-in joker with a fixed effect at
    Python's exact value where its per-board check passes (no joker identity or rarity reader affected); otherwise use
-   Rust's value and log each case with its count. Applies at Stage 3's `deck_value` build; the stand-in's identity
+   Rust's value, meaning **the joker-parameter route's output** (on the failing board 13433 against Python's 13432; the
+   plain derived-tally board, 14098 there, is never used), and log each case with its count. Applies at Stage 3's `deck_value` build; the stand-in's identity
    caveats and the Steel analogue are Stage 3 tests.
 4. No from-scratch longer-training experiment after the port (not added to the backlog).
 
@@ -250,10 +254,13 @@ Alternative: admit G203 (round-eval UseConsumable indices then shift). Coordinat
 - `hand_pool` per-hand outputs in Stage 3's A gate (Opus ref 9).
 - (vii) is narrow (no jokers, Antes 1-2): Stage 1's T on 30 seeds and Stage 3's T (greedy + C, lookahead + C) are the
   real divergence tests (Opus ref 8).
-- (x) remaining: a Glass six destroyed by Sixth Sense (Rust order unchecked), Pareidolia + Midas, Satellite, 8 Ball (G22),
+- (x) remaining: a Glass six destroyed by Sixth Sense (order differs, see the rule-fix table; BS route: restore Rust's `glass` stream after such a play), Pareidolia + Midas, Satellite, 8 Ball (G22),
   Cavendish extinction, DNA's copy, a Negative joker, Blueprint copying Loyalty: Stage 3 fixtures; any mismatch is
   rebuilt, admitted as a proven rule fix, or blocks that gate.
-- Valuation's board cache keys on `(chips, mult)` only (`scripted_shop.py:202`); the port keeps it; Stage 3's A gate checks it.
+- Valuation's board cache keys on `(chips, mult)` only (`scripted_shop.py:202`); the port keeps it; Stage 3's A gate includes a board pair differing only in `played` counts (Card Sharp, Supernova) (Opus r2 ref 6).
+- Owner decision 3 stand-in check (Stage 3) also covers `sell_cost` (Swashbuckler, Temperance sum it: the stand-in carries Stone Joker's) and excludes any reader of `center` keys, next to Baseball Card and Blueprint/Brainstorm (Opus r2 ref 3). Stage 3's gate cites this file's "Owner decisions" 3 and the TSV row as the source of the allowed difference (the plan is hash-frozen) (Opus r2 ref 2).
+- BS round-end money readers (Stage 3 fixtures or argument): Delayed Gratification (`discards_left`, `discards_used`), Satellite (planet usage), interest (money, cap) and To the Moon; expected equal by construction (frozen view, the sequence never discards) (Opus r2 ref 4).
+- Sixth Sense fixtures: Glass six (Stage 3 BS, `glass` stream restore) and debuffed six (Stage 1 lockstep) (Opus r2 ref 1).
 
 ## Converter notes
 
