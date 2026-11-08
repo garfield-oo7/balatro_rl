@@ -37,6 +37,11 @@ Code: `notes/decisions/rust_port/stage0/`. Decision log: `notes/decisions/jackda
 | lookahead nodes (depth 1, 2), every full-deck and counter reader alone and combined | swap: deck = live deck + hand minus node hand; `hands_left + 1` | yes, 2,638/2,638 | (iv) | one `from_dict` per node (about 2.5 ms) |
 | discard menu (honest view, low bound) | swap + low-bound edits, live `hands_left` | yes, 2,587/2,587 | (iv) | as above plus the low edits |
 | `NOPEEK` independent boards: successive rolls, every scoring key | seed-only rng section (`rng.seed = run.seed = NOPEEK<n>`, Rust's own `hashed_seed`, empty streams) | yes; `8ball` stream differs with full consumable slots (G22, rule-fix candidate, score unaffected) | (ii) | no extra cost |
+| compatibility action table, every phase, budgets 218/200, 500/640 slots, oversized hands and tables, Bell | `CompatGymEnv` edits (a)-(d) (+ proposed (e)) | yes: 8,404/8,832 builds equal entry for entry incl. mask and generator state; 404 differ only by the Aura expansion; 24 by G203 (equal under (e)) | (vi) | about 1 ms per table (10 s for 8,832) |
+| `BoardSequence` (stage 2), every spec item 1-8 | `RustBoardSequence` prototype (re-edit per hand, real play, round-end neutralisation, stream restore) | yes: 1,584 hands, 528 rounds, dollars 176/176; means 171/176, the 5 others `dollar_buffer` (gate 7/7) | (x) | prototype 0.11-0.15 s per sample (Python 0.017 s) |
+| divergence depth, greedy and greedy-discard | same seed, same rule, copy-mode scoring | no divergence on 30/30 seeds each (narrow scope) | (vii) | - |
+| `won` at an Ante 8 loss | `game_state().won` / `.done`, never the raw flag | yes | (viii) | - |
+| shop visit counts and costs | (iii)/(v) boards; (x) sequences | measured and estimated | (ix) | C 0.12 s per visit est.; C2 see (ix) |
 | `_passives`, all 150 jokers, add and remove, editions, debuffed, decayed Turtle Bean, Oops with Oops, Eternal, crowded board | throwaway snapshot + `BuyCard` / in-place `SellCard`; clear `added_to_deck` and `eternal` on the throwaway | yes, 1,816/1,816 | (iii) below | about 5 ms per case (9.3 s / 1,816 incl. JSON) |
 
 ### (iii) `_passives` by engine step (prototype result, 9 Nov)
@@ -166,8 +171,11 @@ Rust primitives measured on the (iii) boards (`ix/rust_costs.txt`): `from_dict` 
 17 us, refill 29 us per hand; the prototype's own `shop_board` edit + load takes 5.4 ms because it deep-copies the whole
 base dict in Python, which the Stage 2 module should avoid. Stage 2 hands are costed as one load + previews + one real
 play (0.1 ms, assumed) plus one load per round end; (x) replaces that with a measurement. Speed is not a gate (plan
-section 10); the plan's forecast for C (0.12-0.5 s per visit) holds; C2 is about 2x slower than Python unless the
-sequence re-edit avoids a full load per hand.
+section 10); the plan's forecast for C (0.12-0.5 s per visit) holds. **C2, reconciled with (x)'s measurement:** the
+untuned (x) prototype takes 0.11-0.15 s per sample against Python's 0.017 s; a C2 visit holds about 248 sequence
+samples (2,232 hands / 9), so about 30 s per visit against Python's 3.3 s; with the Python `deepcopy` removed the
+engine-only floor (12 loads of about 1.2 ms per sample) is about 3x Python (about 10 s per visit). The estimate line
+above (6.4 s) undercounts round-end boards and JSON conversion; (x)'s figure replaces it.
 
 ### (iv) `deck_value` (C3): route and a predicted owner question (analysis, 9 Nov)
 
