@@ -1,458 +1,426 @@
-# Advisor plan: the move from jackdaw 42404f6 (Python engine) to Rust jackdaw 0.2.3
+# Advisor plan v2: the move from jackdaw 42404f6 (Python engine) to Rust jackdaw 0.2.3
 
-Written 8 Nov 2026, about 23:00-23:45 SGT, by a fresh Claude Fable advisor (Fable 5.1) that took no part in the facts.
-Input: `notes/decisions/jackdaw_rust_upgrade_facts.md` and its raw outputs (`rust_upgrade_023/`), the 31 Oct no-go
-(`advisor/rust_port_decision.md`), the last pin upgrade's facts and plan (`jackdaw_upgrade_facts.md` sections 6-8,
-`advisor/jackdaw_upgrade_plan.md`), `handoff.md`, `shop03_plan.md`, owner round 4, the Spectral answers
-(`notes/research/spectral_questions.md`, commit f815768), `spectral_cards.md` section 3, notebook entry 37, the
-project code named below, and the upstream source at `upstream/dev` (read only). Diagnostics run: about two minutes
-on two cores (`taskset -c 6,7`, load 0.4-3 on the box), game seeds `ADV*` only, nothing written but this file.
+**v2, 9 Nov 2026, about 00:10-00:50 SGT**, by the same fresh Claude Fable advisor (Fable 5.1) after council round 1
+(`advisor/council_r1_sol.md`: OBJECT, 11 objections; `advisor/council_r1_opus.md`: AGREE WITH CHANGES, 7 objections) and
+the coordinator's decisions for v2. v1 is commit `1e35014`. The response to every objection is in section 13. Inputs as
+v1 (the facts, the 31 Oct no-go, the 42404f6 plan, the handoff, shop03's plan, the Spectral answers, entry 37, the project
+code, `upstream/dev` read only) plus the two council notes, the coordinator's probes (`rust_upgrade_023/verify_r1.py`:
+exact bounds low 13 / high 318 / live 78 on VERR1A; `deal_py.py` / `deal_rs.py`: 8 of 8 first-deal cards equal on
+VERDEAL1 and VERDEAL2) and four more minutes of my own probes on two cores (`taskset -c 6,7`, game seeds `ADV*`, load
+0.5-3). Nothing written but this file.
 
-The owner has decided the direction (8 Nov): **move to Rust jackdaw, port everything, replay the baselines; Spectral
-work after.** Owner rules in force for the port (8 Nov, through the coordinator): the port is **one-to-one** (same
-behaviour) except the **listed Rust rule fixes** and the **Aura target improvement**, proven by parity checks; every
-stage (plan, each ported module, each parity check) is reviewed **in parallel by GPT-6.1-Sol and Claude Opus 5.5**
-and passes only when both agree; `main` switches to Rust only after the full port passes. This plan is shaped for
-those rules. It asks how, not whether.
+**Rules in force (owner, 8 Nov).** The port is **one-to-one**: every existing behaviour, script, CLI and test has a Rust
+equivalent that gives the same answer on the same state, proven by parity checks, with exactly two kinds of allowed
+difference: the **listed Rust rule fixes** (0.2.0's engine corrections, each named where it shows) and the **Aura target
+improvement**. Every stage is reviewed in parallel by GPT-6.1-Sol and Claude Opus 5.5 and passes only when both agree, up
+to **three rounds**, then the owner decides what is still open; council agreement is the owner's approval for process
+steps. `main` switches to Rust only after the full port has passed. Experiments (training, panels) keep their own
+pre-registration and owner process. shop03 runs on 42404f6 meanwhile (already approved).
 
-## Decision needed
+## Decision needed (owner)
 
-1. **When?** (a) Run shop03 on 42404f6 now, port in parallel (code stages on 1-2 cores), replays after shop03 closes;
-   (b) cancel shop03, first experiment on Rust. **Recommend (a).**
-2. **Hypothetical states:** (a) the empty-hand board route (snapshot per board, `clone` + `debug_add` + `preview_play`
-   per hand, no upstream change); (b) snapshot per hand (ms each); (c) wait for an upstream hand setter. **Recommend
-   (a)**, confirmed by the Stage 0 spike on shop C's real sampling.
-3. **Honest-menu bounds without upstream RNG modes:** (a) interim: exact where the board has no random effect, one
-   independent draw plus a `menu_random` flag where it has, `menu_high` = `menu`, a listed difference, true bounds as a
-   new recipe when upstream ships the modes; (b) block Stage 2 until then. **Recommend (a); needs your explicit approval.**
-4. **Which trained recipes are rebuilt (networks cannot be replayed):** (A) the whole chain, about 80-120 box-hours;
-   (B) the shortest chain to today's recipe (run07 from scratch, teacher data, gapw01's clone, ft01's fine-tune,
-   shop01b's head, shop02, shop03), about 30-40 box-hours. **Recommend (B).** Scripted players replay exactly in both.
-5. **Scope cuts and naming:** cut shop C stage 2 (C2/C2s/D2), C3's deck valuation, the legacy observation path,
-   `proto_discard_feature.py`, `nopeek_check.py`, `bounds_field_check.py` (kept in history, named in the entry); name
-   data and fixtures by version (`data/jackdaw_0.2.3/`, `tests/fixtures/0.2.3/`). Cut and version names / keep.
-   **Recommend cut and version names.**
-6. **Upstream (owner as garfield-oo7, council-reviewed before filing):** (a) now, an issue for `preview_play` RNG modes;
-   (b) after the freeze, the Aura PR; (c) after the port, runtime `GymEnv` table options and a `set_area` setup op.
-   **Recommend (a) and (b) now, (c) later.**
+1. **Retrain scope on Rust.** All recipe code is ported either way. (A) rebuild every historical trained recipe
+   (run07, run08, run09, run10, teacher01, slot01, gapw01, ft01, shop01, shop01b, shop01c, shop02, shop03 with their
+   extensions), about 80-120 box-hours; (B) rebuild the shortest chain to today's recipe first (run07 from scratch,
+   teacher data, gapw01's clone, ft01's fine-tune, shop01b's head, shop02, shop03), about 30-40 box-hours, the rest as a
+   recorded backlog. **Recommend (B) first, backlog kept.**
+2. **New upstream filings beyond the already-authorised Aura PR.** Candidates: (a) an issue for `preview_play` RNG modes
+   (with exact bounds by board edit it is no longer needed for the port; a community nice-to-have); (b) later, a
+   `set_area` setup op (hand and deck setter) and runtime `GymEnv` table options, which would make the exact per-hand route
+   microseconds and reopen the Rust fast path. File now / later / not. **Recommend: none now; (b) after the port, with
+   the measurements, as its own authorisation.**
 
 ### Reasons
 
-1. The code stages need one or two cores and their own venv, not the box; shop03 is about a day of box time and gives
-   the last comparable 42404f6 answer to "does unfreezing hand play help". Section 2.
-2. Measured tonight: about 35 us per sampled hand with a preview against about 1.4 ms on the Python engine; the ms cost
-   is per board, a few per shop visit. Section 3.
-3. `Scorer.bounds` (lowest and highest score the real play can give) cannot be computed on 0.2.3; the interim keeps the
-   exact score wherever today's menu is exact and loses the "contains the real score" guarantee only on random boards.
-   Every network retrains, so no trained network meets a changed definition. Section 3.
-4. The logits are per table index and the table is version 2; the deals differ. Option B gives the trained reference
-   (run07's recipe) and the current line's recipe with one pre-registration per step. Section 6.
-5. The cut arms measured no gain and were never carried to 42404f6; `jackdaw_commit()` reads `direct_url.json["vcs_info"]`,
-   which a wheel install does not have (verified), and a release is the unit upstream promises "plays the same runs"
-   for. Sections 1 and 7.
-6. (a) restores true bounds and per-hand independent rolls; (b) is the owner's rule for Aura; (c) would return us to the
-   Rust fast path (9x on random play) and microsecond boards. The port depends on none of them. Section 10.
+1. The logits are per table index and the table is version 2; no network transfers. (B) gives the trained-from-scratch
+   reference and the current line's recipe with one pre-registration per step; the owner's "every baseline" is then:
+   scripted players replayed exactly, (B)'s recipes retrained, the rest a dated backlog, not a redefinition. Section 7.
+2. Exact bounds and exact independent RNG are both reachable through snapshot edits (section 3), so no filing is a
+   prerequisite. The `set_area` op would remove the 2.5 ms per-hand load on random and Hiker-touched boards. Section 11.
 
-## 0. What changed tonight, in plain language
+## 0. What is settled and what changed since v1
 
-The 31 Oct no-go rested on one number: a "what if the hand were these cards" state cost about 1.8 ms on Rust against
-about 70 us on the Python engine, because no call sets the hand. The 8 Nov facts confirm the API has not changed. But the
-facts, like the 31 Oct measurement, timed the wrong unit. Our valuation does not need a fresh hand *state* per sample; it
-needs a fresh *hand* on a fixed *board*. On 0.2.3 that splits into two costs:
+Settled by the owner or the coordinator: full scope, no cuts (v1's decision 5 is gone); version names
+`data/jackdaw_0.2.3/`, `tests/fixtures/0.2.3/`; shop03 on 42404f6 meanwhile; Aura selectable; the council process.
 
-- **Per board** (a joker set, hand levels, a neutral blind, the deck): export the live game's snapshot, empty the hand,
-  edit the jokers and blind, reseed the random-effect RNG streams, load it into a clone. Measured here: **1.5 ms**
-  unseeded, **3.0 ms** with reseeding (2 cores, load 0.4-3). Shop C values a few boards per shop visit.
-- **Per sampled hand**: `clone()` the board (1.6 us), `debug_add("H_A", enhancement=..., seal=..., edition=...)` for
-  each card (about 2 us each; it does not touch the RNG streams), then `preview_play(combo)` per structural combo
-  (16-35 us). Measured: **17 us** for clone plus eight cards, **35 us** including one preview; the score of a refilled
-  hand equals the dealt hand's (120 = 120), a different hand on the same board scores as its own cards (Straight Flush
-  9,777), enhancements and seals come through (`m_glass`, Red seal).
+Changed by the council's evidence (all verified by the coordinator or by me):
+- **Exact bounds exist on 0.2.3.** Editing the board's `game.probabilities_normal` (1e9 for "high", 1e-9 for "low") and
+  the range fields (`ability.extra.min`/`max` of Misprint) reproduces `Scorer.bounds`: low 13, high 318, live 78 on
+  VERR1A (Bloodstone + Misprint). The bounds interim, `menu_random` and v1's listed difference 4 are gone.
+- **Exact independent RNG exists on 0.2.3.** A board whose `run.seed = rng.seed = "NOPEEK<n>"`, `hashed_seed =
+  pseudohash("NOPEEK<n>")` and `streams = {}` rolls what Python's `PseudoRandom("NOPEEK<n>")` rolls (Misprint 5 and 12
+  on two seeds, Opus's probe). Shop C's `set_rng_mode("independent", seed_base)` schedule (hand k gets
+  `NOPEEK{seed_base+k}`, every candidate board shares the hand's sequence) is reproduced exactly; v1's listed difference 6
+  and the stream list are gone.
+- **A seed deals the same opening on both engines** (8 of 8 first-deal cards on two seeds; Opus: same Ante 1 boss, deal and
+  first shop on four seeds). Both engines are LuaJIT-exact ports; games stay identical until a rule fix or a changed RNG
+  consumption. So **games pair by seed** until their divergence, and the parity design gains trajectory parity. Every "no
+  game pairs across the move" of v1 is replaced.
+- **`debug_add` does not carry per-card state** (`perma_bonus` and the other `ability` fields; Sol: 215 vs 15), and in the
+  shop it puts cards in the deck, not the hand; `replace_state` refuses a phase change; `Game.from_dict` loads an edited
+  snapshot into any phase (2.5 ms). So boards are built with `from_dict`, and the cheap `debug_add` refill is an
+  optimisation allowed only where proven exact (section 3).
+- Boss restrictions: Python's `score_hand` runs the blind's hand-debuff check itself (verified in `py-42404f6` on
+  ADVPY: a one-card play under The Psychic scores **0**, a repeated hand type under The Eye **0**, a non-`only_hand`
+  play under The Mouth **0**), and Rust's live preview gives the same 0, so those three need **no** board edit. Two
+  effects do: Python scored a Cerulean Bell combo without the forced card (16) where Rust refuses, so the board clears
+  `ability.forced_selection` (Rust then scores 16); and The Hook's two forced discards happen at press-play, outside
+  `score_hand`, so the board disables The Hook. `current_round.hands_left` edits reproduce the legacy view's unadjusted
+  count (Acrobat: 16 at 4 hands, 48 at 1) (probes ADVBOSS1 / ADVBELL1 / ADVACRO1 on 0.2.3, ADVPY on 42404f6). These
+  are the scoring compatibility layer's tools.
 
-So a hypothetical state costs about **100 us** with the 4-5 previews shop C makes per state, against about **1.4 ms** on
-the Python engine (70 us copy + 4.5 x 310 us), without any upstream change. The 31 Oct "go" condition 1 is met by a route
-nobody had tried. Everything else the facts say stands: the Python engine imports are gone, `raw_state` is gone, the
-action table is version 2, the Rust fast path ignores our table patches, every network retrains, no panel number pairs
-across the move.
+## 1. Scope: everything moves; the listed differences
 
-Two gaps the spike found, both solvable and both parity-harness items (section 3): the board's RNG must be reseeded for
-every stream a preview rolls (a real play on a board with Bloodstone, Misprint, Space Joker, Lucky and Glass cards
-touched `bloodstone`, `misprint`, `space`, `lucky_mult`, `lucky_money`, `glass` and four round-keyed streams), and the
-board must keep the **live deck**, not the whole composition (Blue Joker on a composition deck scored 120 against the
-real 104; on the live deck 104, exact).
+**Inventory.** Every module below gets a Rust equivalent, a parity gate and a review row; nothing is dropped. Sizes from
+`wc -l`. "Gate" names the parity part (section 5) that proves it.
 
-## 1. Scope: what moves, what is cut, what is a listed difference
+| Module (lines) | Rust route | Gate |
+|---|---|---|
+| `balatro_wrappers.py` (308) | composition adapter on jackdaw's Python-table path; `Game` reads; `_MASK_TABLE`; `game_state().won`; types 21/22 removed before subsampling; Aura expansion | A (masks, tables, rewards, terminals), T (trajectory) |
+| `pure_score.py` (355) -> `rust_score.py` | `Board` (from_dict-built, NOPEEK-seeded), `Scorer` (per-hand board or proven refill), `bounds` by board edit, `BoardSequence` by real play on the board (section 3), `score_guard` by `state_hash` | A (per-combo totals and bounds bit-equal) |
+| `hand_features.py` (326) both passes, `honest_view.py` (160), `discard_menu.py` (113) | legacy pass = copy mode (preview on a clone of the live game, `hands_left + 1` board); honest pass = exact bounds with the engine's pre-score state; face-down cards by a visible-only board whose derived fields are scattered back to the original rows | A (every observation key, shape, dtype, value), T |
+| `shop_view.py` (162), `shop_head.py` (183), `slot_head.py` (126) | rows from `Game` views + `center_key_id`; the encoder sub-rows (`encode_shop_item`, `encode_joker`, `encode_consumable`, `encode_playing_card`) **rebuilt from `observation_buffer()` of the live game**, never dropped | A (rows bit-equal), T |
+| `scripted_shop.py` (1,204) all arms A, B, C, D, C2, C2s, D2, C3, `hand_pool.py` (112), `record_shop_labels.py` (175), `shop_in_loop.py` (128) | `Valuation` stages 1 and 2 over `Board`; `_passives` applied to the board's `game` fields; `spendable_dollars`, `can_afford` reimplemented from the data tables | A (per-candidate `best` arrays bit-equal, decisions, events), T |
+| `deck_value.py` (221), `deck_precheck.py` (297) (C3) | Tarot effects by `UseConsumable` on a board clone (`debug_add` consumable + step); pack contents by opening the pack on a clone | A |
+| `baselines.py` (313), `train_bc.py` (445), `lookahead_shop_panel.py` (265), `diagnose_hand_play.py` (208) | lookahead over `Scorer` with its own board policy; `evaluate_hand(played).scoring_cards` by our own evaluator over `CardView`s (not `Game.scoring_cards`, which includes Stone and Splash) | A (options and labels bit-equal), T |
+| `train_ppo_baseline.py` (407), `evaluate.py` (135), `reevaluate.py` (243), `sim_smoke.py` | env factory; versioned paths and manifests (section 8) | suite, T |
+| `failure_analysis.py` (482), `board_matched.py` (248), `run_endings.py` (78), `shop_log.py` (88), `shop_analysis.py` (121), `shop_sample_size.py` (160), `diagnose_shop.py` (114), `facedown_play.py`, `bounds_field_check.py`, `nopeek_check.py`, `proto_discard_feature.py` (187), `export_tb_curves.py` | ported with the same CLI; each run once on a non-panel input in both engines and compared | A (outputs equal on transferred states) |
+| `build_results_page.py` (742) | new engine-move card (section 7) | page from fixture CSVs |
+| tests: 40 files, 25 import jackdaw, 6 import `jackdaw.engine`, 18 read `raw_state` (3,138 lines) | every behaviour test ported; 42404f6 fixtures stay as the record; 0.2.3 fixtures recorded on purpose | suite green in `py-rust023` |
 
-**Moves (in port order; sizes from `wc -l`):**
+**Listed differences (the complete list; anything else is a bug):**
+1. **The 0.2.0 rule fixes** (facts section 3; `notes/upstream/jackdaw_spectral_fixes.md` M1-M5 among them), each named at
+   the state where parity shows it, with the upstream source line.
+2. **Action table version 2 and sampler.** `RerollBoss` (21) and `BuyAndUse` (22) exist in Rust and not in Python: the
+   port **removes them from the type mask before enumeration** (so before budget and subsampling), which keeps every
+   Python route and index; a test proves the two are never legal through the wrapper and that no other row moves. Joker
+   reordering, the 10-free-move cap and refusal truncation exist upstream; the idle mask hides swaps and sorts, and a test
+   checks the dead-end counter records any refusal truncation (never reached in the parity runs, or it is a finding). The
+   table's subsampler is xoshiro256** instead of numpy: tables that exceed a budget (hand size above 8: 381 combos
+   against 218; tables past `MAX_ACTIONS`) keep a different subset. This is upstream's change, listed and measured (how
+   many steps in the trajectory runs hit a budget).
+3. **Aura gets a choosable target** (owner): one `UseConsumable(entity, card)` / `PickPackCard(entity, card)` per
+   editionless hand card, in hand play and inside Arcana and Spectral packs; the mask allows editionless targets only; no
+   extra default untargeted action. Vanilla 1.0.1o: `c_aura` config `{}` (game.lua:575), `can_use` needs exactly one
+   highlighted editionless card (card.lua Aura branch, about line 1512). Both engines offer Aura untargeted today
+   (verified on 0.2.3: `consumable_target_info` = `(0, 0, False)`, default target `[0]`).
+4. **Upstream's observation encoder.** `observation_buffer()` is the Rust encoder; its values for the same state differ
+   from 42404f6's in places. Classified field by field on at least 200 transferred or trajectory-matched states; the gate
+   is "every differing field explained by an upstream change with its source line".
 
-| Layer | Modules | Lines | What changes |
-|---|---|---|---|
-| Env | `balatro_wrappers.py` (308), `evaluate.py` (135), `train_ppo_baseline.py` (407), `shop_in_loop.py` (128), `sim_smoke.py` | about 1,000 | `raw_state` -> `Game` reads; the adapter seam (section 4); idle, Bell and dead-end masks over the Rust mask; win detection via `game_state(game).won` |
-| Scoring | `pure_score.py` (355) -> `rust_score.py` (new) | 355 | `Board` (snapshot-built, reseeded) and `Scorer` (clone + `debug_add` + `preview_play`); `bounds` replaced by the interim of decision 3; `score_guard` becomes a `state_hash` check |
-| Menus | `hand_features.py` (326, honest pass only), `honest_view.py` (160), `discard_menu.py` (113) | about 600 | scores from `Scorer`; face-down hiding by a board with those cards removed (only when a card is face down); `hide_in_base_obs` from `observation_buffer()` of that board |
-| Shop views and heads | `shop_view.py` (162), `shop_head.py` (183), `slot_head.py` (126) | 471 | rows from `Game` views (`CardView.key`, `cost`, `sell_cost`) + `center_key_id`; the encoder sub-rows (`encode_joker` etc.) rebuilt from `observation_buffer()` of the live game, or dropped in favour of the key embedding (a design choice for the Stage 3 review); types 21 and 22 masked (section 4) |
-| Shop C | `scripted_shop.py` (1,204: arms A and C, stage 1, hand pool), `hand_pool.py` (112), `record_shop_labels.py` (175) | about 1,500 | `Valuation` over `Board`/`Scorer`; `spendable_dollars`, `can_afford` reimplemented (small; `Game.dollars`, debt rules from the data tables); events as today |
-| Teachers | `baselines.py` (313), `train_bc.py` (445), `lookahead_shop_panel.py` (265) | about 1,000 | lookahead over `Scorer`; `evaluate_hand` replaced by `Game.scoring_cards` on the board clone (returns hand name and scoring positions) |
-| Tooling | `reevaluate.py` (243), `build_results_page.py` (742), `machine.py`, `golden.py`, fixtures | about 1,000 | version names (decision 7); a new upgrade card (section 7) |
-| Readouts | `failure_analysis.py` (482), `board_matched.py` (248), `run_endings.py`, `shop_log.py`, `shop_analysis.py`, `diagnose_*` | about 1,100 | after the core, as needed by the first Rust campaign's readouts |
-| Tests | 25 of 40 files import jackdaw; 6 import `jackdaw.engine`; 18 read `raw_state` | 3,138 | behaviour tests ported; bit-identical Python fixtures (`tests/fixtures/42404f6/`) stay as the record and are not expected to hold; new fixtures recorded on purpose under `tests/fixtures/0.2.3/` |
+Removed from v1's list: the bounds interim (exact now), `preview_play` raising on refused selections (board edits score
+them, section 3), per-board roll correlation (per-hand NOPEEK now). Anything not on this list that differs is a bug that
+stops its stage.
 
-**Cut (decision 5), kept in history:** `BoardSequence` and arms C2/C2s/D2; `deck_value.py`, `deck_precheck.py` (C3);
-the legacy (non-honest) hand-summary pass; `proto_discard_feature.py`; `nopeek_check.py`; `bounds_field_check.py`
-(its job moves into the parity harness).
+## 2. Stages, gates and the council process
 
-**Listed differences from the Python behaviour (the only ones allowed by the owner's rule; each named in the entry):**
-1. The 0.2.0 rule fixes (facts section 3; `notes/upstream/jackdaw_spectral_fixes.md` M1-M5 among them).
-2. Action table version 2: `RerollBoss` (21) and `BuyAndUse` (22) exist and are **masked** in the core port; jokers
-   reorderable (swaps are idle actions, masked as today); the 10-free-move cap and refusal truncation (never reached by
-   our agents: idle actions are masked; the dead-end counter records any that occurs).
-3. **Aura gets a choosable target** (owner, 8 Nov): one `UseConsumable` / `PickPackCard` action per editionless hand
-   card, in hand play and inside Arcana or Spectral packs; the mask allows editionless targets only. Vanilla 1.0.1o:
-   `c_aura` config `{}` (game.lua:575), `can_use` needs exactly one highlighted editionless card (card.lua Aura branch,
-   about line 1512). Both engines' tables offer Aura as one untargeted action today (verified in the 0.2.3 venv:
-   `consumable_target_info` = `(0, 0, False)`, default target `[0]`; the facts say 42404f6 does the same).
-4. The honest menu's bounds on random boards (decision 3).
-5. `preview_play` raises for a selection the rules refuse (Cerulean Bell's forced card, The Psychic's five cards);
-   `score_hand` scored anything. Those slots are masked anyway; their menu value becomes 0 instead of a score.
-6. Shop C's random-effect rolls: one reseeded stream state per board (all sampled hands on a board share the roll
-   sequence) instead of Python's fresh `NOPEEK` seed per hand. Unbiased, higher variance for random-joker candidates;
-   the number of reseeded boards per candidate set is a pre-registered parameter (default 1; each costs about 3 ms).
+**Council process.** Each stage ends with a report under `notes/decisions/rust_port/<stage>.md` (what was built, the parity
+tables, the tests, open items). Sol and Opus review it in parallel into `notes/decisions/advisor/rust_port/<stage>_<reviewer>.md`.
+Pass needs both. Up to three rounds; what is still open after three goes to the owner. The plan itself passes the same
+way (this is round 2). Decision log: `notes/decisions/jackdaw_rust_upgrade_campaign.tsv`.
 
-## 2. Stages, gates and the review rule
-
-**Review rule (owner, 8 Nov).** Each stage ends with a written report under `notes/decisions/rust_port/<stage>.md`
-(what was built, the parity table, the tests, the open items), reviewed in parallel by **GPT-6.1-Sol** (Codex, T3
-`delegate_task`) and **Claude Opus 5.5** (Agent tool), each writing `notes/decisions/advisor/rust_port/<stage>_<reviewer>.md`.
-The stage passes only when **both** say pass. A disagreement gets one reconciliation round (each reviewer reads the
-other's note); if it stays, the owner decides. Plan freeze: this plan itself goes to both reviewers first. Decision log:
-`notes/decisions/rust_port_campaign.tsv` (show-me-your-work).
-
-**Isolation.** `.balatro` stays on 42404f6 until Stage 6; every port test runs in `~/.cache/jdvenvs/py-rust023` from this
-worktree (`jackdaw-rust-upgrade`), so shop03's thread and the port never share an interpreter. Nothing of the port
-merges to `main` before Stage 6.
+**Isolation.** `.balatro` and `main` stay on 42404f6 until Stage 6. The port lives in this worktree against
+`~/.cache/jdvenvs/py-rust023`; the Python side of the parity harness runs in `~/.cache/jdvenvs/py-42404f6` from a
+**frozen checkout** of the pre-port commit (a tag `pre-rust-port` on `main`'s current head and a separate worktree at it),
+so the old suite and the old scorer are never run from a tree that is being ported. Candidate `requirements.txt` is
+prepared on the branch (Stage 4) and activated on `main` only at Stage 6.
 
 | # | Stage | Builds | Gate (all required) | Box | Agent time |
 |---|---|---|---|---|---|
-| 0 | **Spike and freeze** (now) | (i) the empty-hand route on shop C's **real** sampling: replay 20 recorded shop visits from `data/jackdaw_42404f6/shop_baseline/run07_s1+shopC/` (boards, hands, combos as `Valuation` draws them) on Rust-built boards; count boards and states per visit; time per board and per state; (ii) the stream-coverage check (preview on a clone, diff `rng.streams` keys) on boards with every random joker and Lucky, Glass, Steel and Stone cards; (iii) tally boards (Blue, Steel, Stone Joker, Hiker) live-deck vs real play; (iv) the `won` flag at an Ante 8 loss (verified tonight: `Game.won` is True after losing the Ante 8 boss, `game_state(game).won` is False); (v) the 20-decision lookahead count; (vi) draft the upstream issue of decision 6a | one table "cost per hypothetical state by route, faithful yes/no/partly"; the board-count arithmetic replaces the 52,000-states forecast; both reviewers pass; the owner's answers to the questions above | 2 cores, about half a day | 1-2 days |
-| 1 | **Env layer** | `balatro_wrappers.py` on Rust (section 4): the composition adapter, `RunWrapper` over `Game` with one state read per step, `_MASK_TABLE` rebound with `MAX_ACTIONS`, idle and Bell masks from `ActionMask.forced_card`, dead end, win via `game_state`, action counts; `evaluate.py`, `sim_smoke.py` | tests: mask invariants (idle types never legal, Bell keeps 99 of 218, no all-false mask), the stall episode, the dead end, "losing the Ante 8 boss is not a win", 640 slots with a table past 500; a 20k-step random smoke on both paths; a speed table (random play and the honest-menu env, one core, before/after); 2 reviewers | 1 core | 3-5 days |
-| 2 | **Scoring stack** | `rust_score.py` (`Board`, `Scorer`, interim bounds, guard), honest menu, discard menu, `hand_features` honest pass | parity harness part A (section 5): the 2,357 golden-walk states transferred to Rust, scores and menus compared, every difference classified (rule fix / listed / bug); the state-transfer converter's own tests; the score check in play (`score/matches` against the engine on 300 non-panel games, mismatches only of the listed kinds); 2 reviewers | 1-2 cores | 1 week |
-| 3 | **Shop C, lookahead, shop view, heads** | `scripted_shop.py` arms A and C, `hand_pool.py`, `baselines.py`, `shop_view.py`, `shop_head.py`, `slot_head.py`, `train_bc.py`, `record_shop_labels.py`, `lookahead_shop_panel.py`, `shop_in_loop.py`, `train_ppo_baseline.py` | parity part B: shop C's decisions on 100 transferred shop states (same visit, same offers) against the recorded Python decisions, differences classified; the lookahead's choice on 50 transferred hand states; the shop view's rows for the same states; a 30-game pilot of lookahead + C and greedy + C on game seeds 300000+; 2 reviewers | 2 cores | 1-2 weeks |
-| 4 | **Tooling and version break** | `jackdaw_version()`, `data/jackdaw_0.2.3/`, `tests/fixtures/0.2.3/`, `reevaluate.py` (skips networks of other versions, says so), `build_results_page.py`'s new card, `requirements.txt` with the two wheel URLs (section 8), `machine.py` unchanged, `golden.py` | full suite green in `py-rust023` (ported tests) and still green in `.balatro` on 42404f6 (untouched tests); the page builds from fixture CSVs; 2 reviewers | 1 core | 3 days |
-| 5 | **Scripted baselines replayed** (after shop03 closes) | random, greedy, greedy-discard, lookahead, greedy + C, lookahead + C on the 300 panel seeds; the step-0 panel for readouts | rows in `data/jackdaw_0.2.3/`; the entry's table (section 7); 2 reviewers of the report | 6 workers, about 2-4 h (forecast; Python took 6.2 h for the 4-arm step-0 panel) | 1 day |
-| 6 | **Pin switch and merge** (the move's "done") | `requirements.txt` pin, `.balatro` rebuilt on both machines, worktree rebased, `main` fast-forwarded, notebook entry, README, page | the full port has passed (Stages 1-5, both reviewers each); suite green in `.balatro` on 0.2.3 on both machines; `jackdaw_version()` = 0.2.3; the owner has the URLs; both reviewers pass the final report | - | 1 day |
-| 7 | **Retrain the chain** (decision 4; the first Rust campaigns, on `main`) | option B's recipes, each a pre-registration under `campaign_protocol.md`, each with its panel | the recipes' rows; "same recipe, Rust" comparisons unpaired; 2 reviewers per close-out | 6 workers, about 30-40 h (forecast) | 1-2 weeks elapsed |
-| 8 | **Follow-on** (not the core) | Spectral v1's four env needs (section 9), the Aura upstream PR, decision 6c | own pre-registrations | - | - |
+| 0 | **Spike and freeze** | (i) exact bounds by board edit against `Scorer.bounds` combo by combo on 200 transferred non-panel hand-play states, including certain effects (`probabilities_normal >= odds`), Lucky cards, one and two Oops! All 6s, Misprint, Space Joker; (ii) NOPEEK boards: several rolls on one stream, `lucky_mult`, `lucky_money`, `bloodstone`, `space`, on hand-play and shop-origin boards, against Python's `PseudoRandom` sequence; (iii) shop-origin boards built with `from_dict` (phase, blind, counters, candidate jokers as dicts, `_passives`, sort ids) with Hiker bonuses, debuffed cards, scaling and editioned jokers, Planet levels, Oops candidates; (iv) tally jokers (Blue, Steel, Stone, Erosion, Driver's License, plus the audit of 0.2.3's source for every full-deck reader) on the per-hand board; (v) the `debug_add` refill: on which boards it equals the per-hand board bit for bit; (vi) RNG audit: every `pseudorandom` call on the scoring path in `jackdaw-core`, with its key, and the test that a seeded board's streams contain no key or value of the live game; (vii) divergence depth: greedy and greedy-discard on 30 non-panel seeds in both engines, first divergent step and its cause; (viii) the `won` flag at an Ante 8 loss (verified); (ix) the board count and the cost per board and per hand on shop C's real sampling (20 non-panel shop visits regenerated on 42404f6, section 5) | one table "route x case: exact yes/no, cost"; every case exact by some route or listed with evidence; the counts replace v1's forecasts; both reviewers pass | 2 cores, about a day | 2-3 days |
+| 1 | **Env layer** | `balatro_wrappers.py`, `evaluate.py`, `sim_smoke.py`, the adapter, the type-mask filter, Aura expansion, the per-step state cache, `_MASK_TABLE`, `game_state().won`, versioned run paths (section 8) | tests: masks (idle, Bell 99 of 218, 21/22 never legal, no all-false mask), tables (full blocks at 500 and 640, index mapping vs Python on transferred states, oversized tables run), rewards and terminals (blind, ante, win at the Ante 8 boss, **loss at the Ante 8 boss is not a win**, truncation, dead end, scripted steps), cache invalidation on reset and on scripted steps, a count of `Game.hand` reads per step; Aura: capacity, pack and held use, no editionless target (masked), editioned first card, each target plays on a clone; trajectory parity T of the plain env (random policy with a fixed action tape) to the first divergence on 30 non-panel seeds; speed table of the **plain env only** | 1-2 cores | 1 week |
+| 2 | **Scoring stack** | `rust_score.py`, both `hand_features` passes, `honest_view.py`, `discard_menu.py`, the state-transfer converter and exporter (section 5) | parity A on the regenerated golden walks (2,357 + 2,353 states, non-panel seeds): per-combo totals, bounds, `mismatch_reasons`, menus, hand summary, `menu_hidden`, hidden-card rows and counts bit-equal except at listed rule fixes; converter round-trip invariants; hand-built fixtures for the rare cases (all-hidden hand, middle hidden card, forced hidden card, hidden held effect); part C in play on 300 non-panel games; the honest-menu speed table (here, not in Stage 1) | 2 cores | 1-2 weeks |
+| 3 | **Shop C (all arms), teachers, shop view, heads, C3, readouts** | the rest of the inventory | parity A on regenerated shop visits and teacher decisions: per-candidate `best` arrays, valuation vectors, decisions, events, labels, BC inputs, `shop_actions` rows bit-equal; T for greedy + C and lookahead + C on 30 non-panel seeds to the first divergence; every readout script run on both engines on the same non-panel input and compared | 2 cores | 2 weeks |
+| 4 | **Tooling, fixtures, candidate install** | `jackdaw_version()`, `data/jackdaw_0.2.3/`, `tests/fixtures/0.2.3/` recorded on purpose, `reevaluate.py` provenance rules, manifests, the page's engine-move card, candidate `requirements.txt` with hashed wheel URLs (section 8), scratch installs on both machines | full suite green in `py-rust023`; the old suite green in the frozen checkout; installed provenance verified on both machines (`version`, wheel hash); smoke and a representative parity subset on the MacBook | 1 core | 3-5 days |
+| 5 | **Scripted baselines replayed** (after shop03 closes) | random, greedy, greedy-discard, lookahead, greedy + C, lookahead + C on the 300 panel seeds; the step-0 panel for readouts | rows in `data/jackdaw_0.2.3/`; the paired-by-seed table with divergence depth (section 7); win-rate and blinds intervals; both reviewers | 6 workers, about 2-4 h (forecast) | 1 day |
+| 6 | **Activation: pin switch and merge** (the move's "done") | `requirements.txt` on `main`, `.balatro` rebuilt on both machines, worktree rebased, `main` fast-forwarded, notebook entry, README, page | Stages 0-5 passed by both reviewers; suite green in `.balatro` on 0.2.3 on both machines; provenance check; the owner has the URLs | - | 1 day |
+| 7 | **Retrain** (decision 1; the first Rust campaigns, on `main`) | each recipe its own pre-registration under `campaign_protocol.md` | the recipes' rows; both reviewers per close-out | 6 workers, 30-40 h (B) or 80-120 h (A), forecasts | weeks |
+| 8 | **Follow-on** (not the core) | Spectral v1's env needs (section 9), the Aura upstream PR, decision 2(b) | own authorisations | - | - |
 
-Stages 1-4 can overlap with shop03's training (the box has 8 cores; shop03 uses 6; the port uses at most 2 and no
-panel). Stage 5 waits for shop03's close (no two CSV writers; `data/jackdaw_0.2.3/` is a new folder, but the box is
-full). The "done" of the move is Stage 6: **the port has passed its parity gates, the six scripted players have rows on
-0.2.3, main is on the wheel, and the entry is published.** The owner's rule "main switches only after the full port
-passes" puts the switch after the parity stages and the baseline replay and before any training, so the retrain chain
-(Stage 7) runs on `main` as ordinary campaigns with their models under `runs/`, not from a scratch venv in a worktree.
-The owner's "every baseline replayed" is defined as: every scripted player replayed exactly (Stage 5); the trained
-recipes of option B retrained (Stage 7); everything else recorded on its own version only.
+Stages 0-4 overlap with shop03 (8 cores; shop03 uses 6; the port at most 2, no panel, no `data/` writes). Stage 5 waits
+for shop03's close. "Done" = Stage 6. "Every baseline replayed" = scripted players exactly (Stage 5) + decision 1's
+recipes (Stage 7) + the dated backlog.
 
-## 3. The hypothetical-state route (decision 2) and the bounds interim (decision 3)
+## 3. The hypothetical-state route: exact first, fast where proven
 
-**Design.** `rust_score.Board(game, jokers=..., blind="bl_small", levels=..., deck="live", seed=...)`: `game.to_dict()`
-(1.35 ms measured), set `areas.hand = []`, `areas.jokers` to the candidate set (joker cards copied from the snapshot's
-own joker entries: a joker's `ability` dict travels with it, so scaling jokers keep their values), `blind` to the neutral
-Small Blind at the ante (the snapshot's `blind` object is editable: `key`, `chips`, `mult`, `boss` verified), `game.hands`
-left as the live levels (Planets already applied), add every stream a preview can roll to `rng.streams` with values
-hashed from `(seed, key)` (import accepts new keys, verified), then `clone()` + `replace_state()`. Per hand:
-`Scorer(board).total(cards, combo)` = `board.clone()`, `debug_add` per card (front, enhancement, seal, edition), then
-`preview_play(combo).total`. `debug_add` appends in call order (verified: S_2, H_A, C_9 stay in that order), so combo
-indices are ours; the hand size is not enforced (11 cards accepted), so stage-1 hands of `hand_size` cards and the
-discard menu's drawn hands both work.
+**Board (`rust_score.Board`).** From the live `Game`: `to_dict()` (1.35 ms), edit, **`Game.from_dict`** (2.5 ms; works
+from any phase; `replace_state` is used only when the phase is unchanged, 1.5 ms). Edits, per caller policy (below):
+`phase = "selecting_hand"`; `blind` as the caller's view builds it (shop C: `bl_small` at the ante with `Blind.create`'s
+chips; honest and legacy views: the live blind, with `disabled = True` for The Hook only and `forced_selection` cleared
+for Cerulean Bell, so every combo scores as `score_hand` scored it; Psychic, Eye and Mouth stay live, because
+`score_hand` applied their debuff too); `current_round`
+counters as the view sets them (shop C: `hands_left = hands`, since the preview lowers it by one, `discards_left =
+discards`, `hands_played = 0`, `chips = 0`; honest view: live values, the engine's own pre-score state; legacy view:
+`hands_left + 1`); `areas.jokers` as the candidate set, **copied as dicts** from the live jokers, the shop's
+`shop_jokers` or the pack's cards (full `ability`, edition, stickers; new unique `sort_id`s, `next_sort_id` raised);
+`_passives` applied to the snapshot's `game` fields by the engine, not by a name table: `debug_add` the candidate on a
+throwaway clone, diff its `game` fields (`hand_size`, `probabilities_normal`, slots) against the clone's before, and apply
+the deltas to the board's snapshot, as `_passives` runs `add_to_deck` on a scratch dict today; `areas.hand` set
+to the **sampled cards as dicts** copied from the pool's own card entries (so `perma_bonus`, `base` history, seals,
+editions, enhancements all carry) with new sort ids; `areas.deck` and `areas.discard` per the policy; `run.seed = rng.seed
+= "NOPEEK{seed_base+k}"`, `hashed_seed = pseudohash(seed)` (the ten-line Lua hash, copied from 42404f6's `rng.py:269-290`
+into `rust_score`), `streams = {}` in independent mode; the live `rng` untouched in copy mode. Scores by
+`preview_play(combo)` on a `clone()` of the board; `Score.total`, `chips`, `mult`, `hand_type`, `dollars`.
 
-**Evidence (tonight, 2 cores, game seed ADVSPIKE, ante 3 boards):** board 1,478 us unseeded, 2,960 us reseeded; clone +
-8 adds 17 us; + one preview 35 us; `preview_play` 16 us (no jokers, ante 1) to 35 us; refilled = dealt (120 = 120); a
-live-RNG board previews exactly what the real play then rolls (12,646 = 12,646: the entry-20 leak, so reseeding is
-mandatory); six reseeded boards gave six different totals (10,230, 4,983, 9,588, 4,530, 10,834, 4,983); the same board
-twice gives the same total (listed difference 6). Blue Joker: composition deck 120 vs real 104; live deck 104.
+**RNG contract.** *Copy mode* (legacy pass, `nopeek_check`'s first arm): a clone of the live game carries the live RNG,
+so a preview rolls what the real play will roll, which is exactly Python's copy of `gs["rng"]`. *Independent mode*
+(shop C, `hand_pool`, `deck_value`, the discard menu, `nopeek_check`'s second arm): one board per sampled hand with its
+`NOPEEK` seed from the existing schedule; every candidate board of that hand shares the seed (as `set_rng_mode("independent",
+seed_base)` restarts the sequence per candidate), and the pool helpers get the same seeds as the serial path. Tests: hold
+the visible state and the hypothetical seed fixed and vary only the live RNG state and the run seed: independent predictions
+unchanged, copy predictions follow the live RNG; the seeded board's `streams` after a preview contain only keys the preview
+created and no value equal to a live stream's; the Stage 0 source audit lists every scoring-path `pseudorandom` key.
 
-**Forecast, to be replaced by Stage 0's count.** ft01's profile (ca0c061): shop C 136 s per 1,024 steps, 52,000 states,
-228k scored hands. If a shop visit values about 10-20 boards (the recorded run07 + C panel shows 11.2 visits per game and
-0.33 s of valuation per visit on 42404f6), the Rust cost is about 20 boards x 3 ms + 32 hands x 20 boards x 100 us =
-60 ms + 64 ms = **about 0.12 s per visit against 0.33 s**, and inside training (where ft01 spent 79% in shop C) a
-**3-5x** on the shop-in-the-loop recipes. The honest-menu recipes gain less than the 31 Oct 1.6-2x, which assumed the
-Rust fast path: on the Python-table path the plain env step is about 145 us against 440 us on 42404f6, and the
-per-decision menu work (about 30 previews plus one 185 us hand read) is the same order as today, so **about 1.2-1.6x,
-measured in Stage 1**. These are forecasts; Stages 0 and 1 replace them.
+**Bounds (`Scorer.bounds`).** Two boards per hand on boards with a chance effect: *high* = `probabilities_normal = 1e9`,
+range fields `min = max`; *low* = `probabilities_normal = 1e-9`, range fields `max = min`, and for every chance joker whose
+effect is **certain** at the live odds (`normal >= odds`, e.g. Bloodstone under Oops) its own `odds` set to a tiny value so
+it still fires. Lucky cards have fixed odds in code (5 and 15): certain only at three Oops; Stage 0 measures whether the
+low board can express it (if not, that case is listed with its count, exactly as the Python docstring lists its own
+limits). When the low pass requests no roll (deterministic board) `high = low`, as today: the classifier is the Stage 0
+audit's key list, and a test asserts that for every board classed deterministic the shared and per-hand results are
+bit-equal. Gate: `rust bounds == Scorer.bounds` per combo on the transferred states.
 
-**Gaps and how the plan closes them.**
-1. *Stream coverage.* Pre-seed every stream a preview can roll. Stage 0 builds the list by diffing `rng.streams` before
-   and after a real play on boards that hold every random joker and card kind; the list is a constant in `rust_score`
-   with a test that fails when a preview on a seeded board creates a new stream key (that is the leak detector).
-2. *Tallies.* The board keeps the live deck (Blue Joker exact). Steel and Stone tallies count all owned cards (deck, hand,
-   discard); on the board the emptied live hand's enhanced cards are gone and the sampled copies are present, so a board
-   with Steel or Stone Joker or Hiker is off by the difference. Stage 0 measures it on tally boards; if it exceeds a few
-   chips, those boards go through the slow snapshot-per-hand path (rare: Steel Joker 0 buys in 20,000 games per entry 38).
-3. *Roll correlation.* Listed difference 6, with the boards-per-candidate parameter.
-4. *Face-down cards (honest view).* A board with those cards removed from the hand, built only when one is face down
-   (the four bosses), 1.5 ms; its `observation_buffer()` gives the base observation without them (`hide_in_base_obs`).
+**Per-caller policies (Sol 5): which counts are frozen, which follow the hand.**
 
-**Bounds (decision 3).** No call rolls "every chance fires" or "none fires". Interim: when the board's jokers and the
-hand's cards carry no random effect (`RANDOM_JOKERS`, Lucky cards, read from keys), `low = high = preview` as today; when
-they do, `low = high = one independent preview` on the reseeded board and `menu_random[slot] = 1`. The honest menu's
-`menu_high` therefore equals `menu` and the hand summary's [46:60] upper-bound numbers equal their lower-bound twins; every
-network retrains, so no trained network meets a changed definition. The upstream ask (decision 6a) restores true bounds
-as a new recipe later. The alternative of K reseeded boards per decision for a min/max is about 3 ms per board per
-decision, ten times the honest-menu step: not for training.
+| Caller | Deck / discard on the board | Hand | Counters | Blind |
+|---|---|---|---|---|
+| Honest view (`score_bounds`) | live deck and discard | live hand minus face-down cards (visible-only board; combos mapped back through `visible`) | live (engine lowers `hands_left`; The Tooth charged by the real press-play, which is what the honest view patched in) | live; The Hook disabled; Bell flag cleared |
+| Legacy pass | live | live hand | `hands_left + 1`; The Tooth: the legacy view saw the pre-charge money, so the board's `dollars` is raised by `len(combo)` **before** the preview, so the charge lands on Python's value (Bootstraps reads money during scoring; a patch after the preview could not change a score already computed) | live, as above |
+| Shop C `Valuation` stage 1 | Python's `scoring_view` counted the **whole composition** (`playing_cards_count`, `steel_tally`, `stone_tally`, `enhanced_card_count` over deck + hand + discard) while `deck_cards_remaining = len(deck)`. On a shop-origin board the live hand is empty and the deck is the whole composition, so Python read 52 for Blue Joker and counted each card once in the tallies; a Rust board with the sampled cards added as copies counts them twice (Steel, Stone, Driver's License, enhanced count), and a deck rebuilt as composition minus the sampled cards reads 44 for Blue and `starting_deck_size - playing_cards_count` differently for Erosion. **No single board edit matches every reader in the shop**; in hand play the live deck happens to match both. Rule: Stage 0 (iv) produces a per-joker table (Blue, Steel, Stone, Erosion, Driver's License, and every other full-deck reader the source audit finds): for each, the board edit that makes its count equal Python's on shop-origin and hand-play boards (e.g. padding the deck with base dummy cards for Blue while the tallies see one copy, with Erosion's offset handled in the same row), or a **listed residual with its measured size** when two readers on one board cannot both be matched. No plan-level claim that "every count equals Python's" | sampled | shop C's view | `bl_small` at the ante |
+| Discard menu | the unseen deck's composition as Python draws it | kept + drawn | honest | honest |
+| Lookahead | the lookahead's own remaining deck per node | its hand per node | `prepare_state`'s | live |
+| `BoardSequence` (stage 2) | pool as Python | sequence hands | per round | `bl_small` |
 
-## 4. The env layer and the action table (facts section 1.2)
+Any non-zero difference that is not a listed rule fix takes the exact path; there is no chip tolerance anywhere.
 
-Measured tonight (2 cores, random play, 6,000 steps, non-panel seeds): the Rust fast path **61,000 steps/s**; jackdaw's
-**Python-table path 6,900 steps/s** (a composition adapter around `DirectAdapter`, not a subclass); the fast path with
-the reads our wrapper makes per step (`env.game` clone, phase, ante, won, `hand` view) **5,400 steps/s**. The Python
-engine's plain env was 2,269 steps/s on 42404f6 (entry 37). Primitive costs: `clone` 1.6 us, `action_mask` 0.3 us,
-`observation_buffer` 0.8 us, `env_view` 1.6 us, `jokers` view 1.5 us, **`hand` view 185 us** (JSON), `legal_actions`
-19 us, Rust `action_table` 49 us, `to_dict` 1,353 us.
+**The fast refill (`clone` + `debug_add`) is an optimisation only**, allowed on a board when Stage 0 (v) proves bit-equality
+with the per-hand `from_dict` board for that board class: deterministic (no scoring-path RNG key reachable), every sampled
+card's dict carries default per-card fields (no `perma_bonus`, default `base`), and no tally joker. Then one board per
+candidate set and 17 us per hand; otherwise 2.5 ms per hand. The gate test runs both routes on every parity board.
 
-**Recommendation: the Python-table path through a composition adapter, our table patches kept.** On that path
-`BalatroGymnasiumEnv` reads `MAX_ACTIONS`, `CARD_COMBO_BUDGET` and `_card_actions` from its module globals at every
-enumeration, exactly as 42404f6 did (`gymnasium_wrapper.py` on `dev`, lines 100-170, 512-570), so `set_combo_budget`,
-`set_action_space` and `install_full_card_table` work unchanged; `install_fast_enumeration` stays a no-op (upstream
-caches). The adapter is twenty lines: a class with `reset`, `step`, `get_legal_actions`, `game`, `done`, `won` that
-delegates to a `DirectAdapter` (`isinstance(adapter_factory(), DirectAdapter)` is what selects the fast path; a wrapper
-object is not a `DirectAdapter`). The live `Game` is `env._inner._adapter.game`, no clone per read. Cost: about 9x slower
-than the fast path in random play, still 3x faster than today's engine; and the fast path would cost us the 640-slot
-table, the 218-combo full blocks the slot head's `slot_layout` assumes, and the unfiltered Cerulean Bell table. An own
-env over `Game` (`action_mask` + `observation_buffer` + our enumeration) is the deep-module version of the same thing and
-the natural home for the Spectral needs; build it only if Stage 1's speed table shows the Python path limits a recipe.
-Decision 6c (runtime options on `GymEnv`) is the upstream route back to the fast path.
+**`BoardSequence` (shop C stage 2).** Real play on the board: `hands_left` set, each hand of the sequence placed as
+dicts by a snapshot re-edit (never the engine's own deal), played for real on the board (`step(PlayHand)`), and the round
+ended by the engine itself (the last play with the blind's `chips` set low enough to be beaten, so the engine runs its own
+end-of-round joker effects: Popcorn, Gros Michel, Golden Joker, Rocket, Cloud 9, Egg, Turtle Bean). The engine's round
+end also pays the blind reward, interest and the hands-left bonus, which Python's `end_round` never returned (joker
+payouts minus rentals only): the port reads the joker payouts from the step's record (`last_play` / the `dollars` delta
+minus the blind, interest and hands-left amounts, each known from the state) and compares that. The next round's hands
+come from the sequence's dicts through a re-edit, not from `SelectBlind`. Python modelled no card destruction or
+creation; the Rust board does them for real, so parity A compares `dollars`, removed jokers and mean score per hand and
+classifies each difference; where Python's shortcut differs from the engine, the port neutralises it on the board
+(removing created cards, restoring destroyed ones between hands) so the output equals Python's, or lists the residual
+with its reproducer.
 
-**Verified tonight on that path** (composition adapter, `_jw.MAX_ACTIONS = 640`, `_jw.CARD_COMBO_BUDGET = 218`,
-`_card_actions` replaced by the unfiltered one): `Discrete(640)`, and after `SelectBlind` an 8-card hand gives a
-452-entry table with full 218-combo play and discard blocks; the mask is 640 long with 452 legal. So the patches are
-honoured, not only implied by the globals. Random play with our table: 3,950 steps/s, but the box load jumped to 19
-during that run (another project), so take the 6,900 figure above as the Python path's order and let Stage 1 measure.
+**Scoring compatibility layer (Sol 6).** `preview_play` is a real play: it lowers `hands_left`, charges The Tooth,
+runs The Hook's discards, increments `times_played`, applies boss restrictions and refuses illegal selections.
+`score_hand` did some of that itself (the blind's hand-debuff check: Psychic, Eye, Mouth score 0 on both engines,
+verified in both venvs) and none of the rest. The layer, one item per effect, each with a transferred-state test:
+`hands_left` (above); The Tooth (the honest view wants the charge, the legacy view does not: `dollars + len(combo)` on the
+legacy board before the preview); The Hook (`disabled = True`: Python never modelled the discards; the honest view's
+`the_hook` mismatch reason stays as a label); Cerulean Bell (`forced_selection` cleared, verified: Python 16, Rust 16
+after the edit, refused before); Psychic, Eye, Mouth (no edit; a test asserts the 0s agree); `times_played` (no scoring
+reader in either engine; audited in Stage 0); post-scoring effects (Glass break, 8 Ball, card creation) happen on the
+clone and are discarded. `evaluate_hand(played).scoring_cards` (greedy-discard's keep set, `baselines.py:220`) is reimplemented over
+`CardView`s as the plain poker evaluator it was, not replaced by `Game.scoring_cards` (which includes Stone and Splash);
+a test covers Splash, Stone and hand-detection jokers (Four Fingers, Shortcut, Smeared) against the Python evaluator on
+transferred hands.
 
-**Required fixes on that path (facts corrections):**
-- `_MASK_TABLE` is sized from `MAX_ACTIONS` at import (`np.tri(MAX_ACTIONS + 1, MAX_ACTIONS, -1)`, line 61) and
-  `_output_mask()` calls the base env's own `action_masks()`, which indexes `_MASK_TABLE[min(n, MAX_ACTIONS)]`: with
-  `MAX_ACTIONS` rebound to 640 and a table **past 500 entries** that is an `IndexError` inside `reset`/`step`. The short
-  walk tonight never built a table past 500 (452 after the deal), so the error is latent, and it fires exactly in the
-  states the 640-slot table exists for (tables past 500: about 0.24% of run07's steps, `failure_analysis.py`). 42404f6
-  has no `_MASK_TABLE` (verified: no occurrence in the 42404f6 venv). `set_action_space` must rebind `_jw._MASK_TABLE`
-  too; the facts' "not a blocker" is wrong. One line plus a test that forces a table past 500 (Stage 1).
-- **One state read per step.** `RunWrapper`, `HandSummaryWrapper` and `ShopActionsWrapper` each read `raw_state` today.
-  On Rust, `phase`, `ante`, `won`, `dollars` are 0.5 us properties, but `hand` is 185 us. The wrapper reads the hand once
-  per step into a shared per-step cache (and only in hand play), and takes the Cerulean Bell card from
-  `ActionMask.forced_card` (0.3 us) instead of scanning the hand.
-- **`won`.** `Game.won` is the raw `G.GAME.won`, set for the Ante 8 boss before the game-over test, so losing that boss
-  sets it (verified: Ante 8 Hook lost with one hand -> `Game.won` True, `game_state(game).won` False). The wrapper uses
-  `game_state(game).won` (`env_state`, 1.6 us). A test fixes it: lose the Ante 8 boss, `run/won` is False.
-- **Types 21 and 22** (`RerollBoss`, `BuyAndUse`) are not in `shop_view`'s ten `SHOP_TYPES`; the core port masks them in
-  `RunWrapper.action_masks` (listed difference 2) so the head never sees an all-zero row for a legal action. Spectral v1
-  may unmask `BuyAndUse` with its own row.
-- `IDLE_ACTION_TYPES` 15-20 keep their names and ids on 0.2.3 (verified: the 23-member `ActionType`).
+## 4. The env layer and the action table
 
-## 5. Parity: what "one-to-one, proven" means when no seed plays the same game
+Measured (v1): fast path 61,000 steps/s random play; jackdaw's Python-table path through a **composition adapter**
+(`isinstance(adapter_factory(), DirectAdapter)` selects the fast path; a wrapper object is not a `DirectAdapter`)
+6,900 steps/s with upstream's defaults and `Discrete(640)` with 218 + 218 full blocks when our three patches are applied
+(verified); the Python engine 2,269 steps/s. Primitive costs: `clone` 1.6 us, `action_mask` 0.3, `observation_buffer`
+0.8, `env_view` 1.6, `hand` view 185 us, `to_dict` 1,353 us, `from_dict` about 2,500 us.
 
-Seeds deal different games on 0.2.3, so a panel replay cannot prove parity of *our* code. Parity is proven on **the same
-state**: a Python state is transferred to Rust and both stacks are asked the same question.
+**Design.** `make_base_env` passes `adapter_factory=PyAdapter` (delegates to a `DirectAdapter`); the live `Game` is
+`env._inner._adapter.game`. A subclass `CompatGymEnv(BalatroGymnasiumEnv)` overrides `_enumerate_actions(mask, info)`:
+clears `type_mask[21]` and `type_mask[22]` (the mask arrays are writable views), expands Aura (`UseConsumable` /
+`PickPackCard` whose consumable key is `c_aura`: one entry per editionless hand card, in place of the single entry, no
+default action), then calls the base enumeration, so budgets and the subsample see the compatibility table. `set_action_space`
+rebinds `_jw.MAX_ACTIONS` **and** `_jw._MASK_TABLE`. `RunWrapper` keeps one per-step `StateCache` (phase, ante, dollars,
+won via `game_state`, `hand` view read once and only in hand play, `forced_card` from `ActionMask`), invalidated on every
+`reset` and on every step including scripted ones; `HandSummaryWrapper` and `ShopActionsWrapper` read the cache. Terminal
+truth is `game_state(game).won` and `.done`.
 
-**Part A, the state transfer.** A converter `py_state_to_snapshot(raw_state) -> dict` in the harness (not in `scripts/`):
-the Python engine's `raw_state` fields map onto the snapshot schema (`docs/snapshot-schema.md`: `areas`, `blind`,
-`game`, `hands`, `rng.streams` as stream key -> value, `round_resets`, `current_round`); both engines are ports of the
-same Lua, so the names mostly match, and both RNGs are the Lua `pseudorandom` with per-key stream values, so the RNG
-state transfers too. `Game.from_dict` validates it (sort ids unique and ascending, seeds consistent). The inputs are
-**regenerated, not held**: `tests/fixtures/42404f6/*.npz` are golden observations, and the 2,357 and 2,353 walk states
-exist only while the Python engine replays the walks (`tests/test_pure_score.py`, `tests/test_honest_view.py`). So the
-harness runs in two venvs: `py-42404f6` replays the walks and exports each `raw_state` (and `pure_score`'s answers) as
-JSON-safe records; `py-rust023` runs the converter, `Game.from_dict` and the port. The converter therefore maps JSON-safe
-fields only, which fits the snapshot schema. Other inputs: the recorded shop C events and visits
-(`data/jackdaw_42404f6/shop_baseline/*/`, which carry the offers and decisions but not the full state, so their states
-are regenerated the same way from the recorded game seed), and the teacher01 decisions. For each transferred state: `pure_score` total vs `rust_score` total per combo (expected equal on
-deterministic boards unless a rule fix applies: each difference is classified by hand as rule fix, listed difference or
-bug, and a bug stops the stage); the honest menu arrays; the discard menu; the mask and the action table (same legal
-state -> same 452-entry blocks); the shop view's rows; shop C's decision at the visit; the lookahead's choice. The
-converter is the port's largest new piece of test code (a few hundred lines) and the thing that makes the owner's
-"proven" possible; if a field cannot be mapped (a `sim` runtime field), the state is skipped and the count reported.
+**Gates (Stage 1).** Masks: idle types never legal; Bell keeps the 99 combos with the forced card; no all-false mask;
+21/22 never legal and their removal moves no other row (index mapping against Python's table on transferred states, at
+500 and 640 slots, with oversized tables and forced selection); invalid masks never fall back to a suppressed action.
+Rewards and terminals: `r_blind`, `r_ante`, `r_win` at the Ante 8 boss (`end_on_win` and our wrapper agree), `r_loss`,
+`r_truncation`, dead end, `max_agent_steps`, scripted steps carry no step cost, action counts. Aura: capacity, held use,
+pack use, no editionless card (masked), editioned first card, each target executes on a clone and the resulting hand
+matches vanilla's rule; the shop view's row and the heads' cap handle the expanded entries. Cache: a test counts `Game.hand`
+reads per step (at most one) and checks invalidation after reset and scripted steps. Trajectory parity T (section 5) of
+the plain env. Speed table of the plain env only; the menu env's table belongs to Stage 2.
 
-**Part B, matched boards built independently** (the 31 Oct E.3 method): the same jokers, hand and blind built with
-`GameBuilder` on Rust and by injection on Python, scores compared; the fallback where the transfer cannot load a state,
-and the check that the transfer itself is honest.
+## 5. Parity: the acceptance contract
 
-**Part C, in play.** `score/checks` vs `score/matches` on 300 non-panel games of a ported recipe (the engine's actual
-score against the menu's prediction), mismatches only of the listed kinds; the dead-end and refusal counters at zero.
+Three parts; all three are required for the stages they cover; no feature may be "skipped and reported": an uncovered
+feature blocks its stage.
 
-Expected non-parity, stated in advance so the reviewers can check it: the rule fixes (facts section 3) on the states
-they touch (e.g. Blueprint/Brainstorm copies, Bootstraps, hand visibility, pack and shop counts); listed differences 2-6;
-jackdaw's own encoder (`observation_buffer`) against the Python encoder for the same state, which is upstream's parity
-claim, not ours, and is sampled (20 states) and reported, not gated.
+**T. Trajectory parity (same seed, both engines).** Both engines open identically on a seed (coordinator and Opus probes).
+For each scripted player (random with a fixed action tape, greedy, greedy-discard, lookahead, greedy + C, lookahead + C)
+and for the ported wrapper stack, run the same **non-panel** seeds (30 per player in Stages 1-3) on 42404f6 (frozen
+checkout, `py-42404f6`) and on 0.2.3, exporting per step: observation (every key), hand summary and menus, mask, table,
+reward, terminal and truncation flags, counters, the chosen action, shop C's valuation vectors and events, the lookahead's
+options. Compare step by step until the first divergence; classify it (listed rule fix with source line; listed difference
+2-4; bug). Report the divergence-depth distribution. A divergence not classified blocks the stage.
 
-## 6. Networks and the retrain chain (decision 4)
+**A. Transferred-state parity (the converter).** `py_state_to_snapshot(raw_state)` maps the Python engine's state onto
+`jackdaw.snapshot/1` (`areas`, `blind`, `game`, `hands`, `current_round`, `round_resets`, `rng.streams` as key -> value,
+`run`, `sim`); `Game.from_dict` validates it. Inputs are **regenerated, not held**: the golden walks' states exist only
+while `py-42404f6` replays them, so the harness exports each `raw_state` and every Python answer (scores, bounds,
+`mismatch_reasons`, menus, observations, masks, tables, valuations, decisions, labels) as JSON-safe records from the frozen
+checkout, and the port answers the same questions in `py-rust023`. Recorded trajectories are regenerated with the
+**original policy checkpoint, env flags and action tape**, never from the game seed alone (a learned hand player's game
+is not reproducible from the seed). Converter invariants: round-trip (`from_dict(to_dict(from_dict(x)))` stable), a
+field audit listing every source field and its target (unmapped fields are a stage finding, not a skip), `state_hash`
+stable across a no-op edit. Coverage is mandatory by feature and phase: every action type, every boss kind (debuff,
+restriction, face-down), face-down cards (middle position, all hidden, forced hidden, hidden held effect), every random
+joker and card, Oops, tally jokers, Hiker-touched decks, editioned and sticker jokers, full slots, Negative jokers, packs
+of every kind, vouchers, tags, Ante 8 wins and Ante 8 losses, dead ends, oversized tables. Hand-built fixtures fill what
+the walks do not reach. Gated outputs: per-combo totals and bounds, menus, hand summary, every observation key (shape,
+dtype, value, row identity, center-key mapping), masks and tables (order and index), rewards and terminals, sampled hands,
+per-candidate valuation vectors and `best` arrays, teacher options and labels, shop decisions and events, readout outputs.
 
-No trained network transfers: the logits are per table index, the table is version 2 (two new types, different
-legality rules), and the observation values differ even at equal shapes. Fine-tuning a 42404f6 network on Rust would
-measure a network acting in a changed action space, which the 31 Oct note and the facts both reject; the plan does not
-offer it.
+**B. Matched boards built independently** (`GameBuilder` on Rust, injection on Python): the converter's honesty check,
+20 boards including the random, tally and restriction cases.
 
-Option B's chain, with box-hour **forecasts** from the measured Python costs and the Stage 0/1 speed factors (to be
-replaced by measurements as each stage lands):
+**C. In play.** 300 non-panel games of each ported recipe env with the score check on: the engine's actual score inside
+the menu's bounds every time (`score/mismatch_unexplained = 0`), dead ends and refusals 0.
 
-| Step | Recipe | Python cost | Rust forecast |
-|---|---|---|---|
-| B1 | run07's recipe from scratch, 3 seeds x 5M (honest menu, 500 slots) | about 1.6 h per seed (859 steps/s, 8 envs) | 1.6-2x -> about 1 h per seed, **3 h** |
-| B2 | teacher data: lookahead + C decisions on non-panel seeds (29,198 decisions) and the step-0 panel | step-0 panel 6.2 h (4 arms) | shop C 3-5x, lookahead 2x -> **2-3 h** |
-| B3 | gapw01's recipe (BC + value gap) 3 seeds | about 1 h | **1 h** |
-| B4 | ft01's recipe (PPO fine-tune, shop C in the loop, 1M), 3 seeds | 15-32 steps/s -> 9-18 h per seed | 3-5x on shop C -> about 3 h per seed, **9 h** |
-| B5 | shop01b's recipe (DAgger, 3 rounds, 6,000 label games, BC) | about 6-8 h | **2-3 h** |
-| B6 | shop02's recipe (head PPO 1M, trunk frozen), 3 seeds | 2.6 h per seed | 1.5x -> **5-6 h** |
-| B7 | shop03's recipe (trunk unfrozen, 1M), 3 seeds | 2.8-3.5 h per seed | **6-8 h** |
-| | panels for each (plain + arm A/C where the recipe had them) | 20-30 min per model-panel | **3-4 h** |
-| | **Total** | | **about 30-40 h** (option A, the whole chain with the 5M and 2M rows: 80-120 h) |
+**No panel or pilot seed** (100000-100299, 200000-200029) is used by any port diagnostic or parity input; regenerated
+inputs use fresh non-panel seeds (Opus 7b).
 
-Each step is its own pre-registration (campaign protocol), judged within 0.2.3 by the usual rules; its Python twin's
-row is quoted beside it as "same recipe, Python engine, unpaired". The first Rust-trained recipe is B1, chosen because it
-is the cheapest trained reference and the one most readouts (run endings, failure analysis) were built on.
+## 6. Networks
 
-## 7. Baselines, the version break and how the move is reported (coordinator items 3 and 5)
+No trained network transfers (per-index logits, table version 2, different observation values). No fine-tuning of 42404f6
+networks on Rust. Option B's chain and its forecasts are v1's section 6 (about 30-40 box-hours; the whole chain 80-120);
+each step is its own pre-registration on `main` after activation, judged within 0.2.3, with the Python twin's row quoted
+unpaired beside it and the paired-by-seed scripted players as the shared reference.
 
-**Replayed exactly (Stage 5):** random, greedy, greedy-discard, lookahead (`baselines.py --out data/jackdaw_0.2.3/...`),
-greedy + C and lookahead + C (`lookahead_shop_panel.py --record`). These are the new reference rows every Rust recipe is
-judged against (the lookahead + C teacher at 13.09 +/- 0.49 on ca0c061 is the number the shop line has been chasing; its
-Rust value is the first thing the move reports).
+## 7. Baselines, the version break and reporting
 
-**The version break.** `reevaluate.jackdaw_commit()` and `golden.jackdaw_commit()` become `jackdaw_version()` =
-`importlib.metadata.version("jackdaw")` ("0.2.3"); folders `data/jackdaw_0.2.3/` and `tests/fixtures/0.2.3/`;
-`reevaluate.py` skips network rows whose recipe was trained on another version and lists them as "not replayable:
-trained on 42404f6"; `data_dir()` follows the installed version; the nine scripts that read `data/jackdaw_<x>/` follow
-`data_dir()` as the 42404f6 plan arranged. Old folders and fixtures stay untouched as the record.
+**Replayed exactly (Stage 5):** random, greedy, greedy-discard, lookahead, greedy + C, lookahead + C on the panel.
 
-**Reporting, modelled on entry 37 but honest about what differs.** Entry 37 could pair every game because 42404f6 dealt
-the same games; 0.2.3 does not. The entry ("The simulator moves to Rust jackdaw 0.2.3") therefore reports:
-1. *Why* (the owner's decision and reasons; the Python engine is unmaintained; 115 rule fixes; the Spectral M1-M5 among
-   them), *what changed* (sections 1 and 4; the listed differences), *checks before the replay* (the parity tables of
-   section 5 with their classified differences), *command*.
-2. *The scripted players, old vs new*: one table, agent x (42404f6 mean +/- CI, 0.2.3 mean +/- CI, unpaired difference
-   with its CI, wins before/after). Say plainly: **M1-M5 cannot be the cause of any move in these rows** (shop C never
-   opens a Spectral pack); the candidates are the Red Deck rule fixes of facts section 3 and the table's sampler, and
-   the entry names which fix each large per-row change is attributed to only when a transferred-state check shows it.
-3. *Speed*: the Stage 1 and Stage 3 tables (random play, honest-menu env, shop C per visit, PPO steps/s) beside entry 37's.
-4. *What it does and does not mean*: every recorded number stands on its version; comparisons stay within one version;
-   from now on everything trains and is measured on 0.2.3; the recipes not rebuilt are named.
-5. *Learn*: the two-cost lesson of section 0 (the per-board vs per-hand split), and "same shapes, different values".
+**Version break.** `jackdaw_version()` = `importlib.metadata.version("jackdaw")`; `data/jackdaw_0.2.3/`,
+`tests/fixtures/0.2.3/`; old folders, CSVs, checkpoints and fixtures immutable. `reevaluate.py`'s ROWS gains an
+engine-version column (provenance), and a model replays only when its recorded version equals the installed one;
+rows of other versions are listed as "recorded on <version>, not replayable"; a model without recorded provenance
+**fails** the run (no silent skip). Run manifests: section 8.
 
-**The results page.** `UPGRADES` is a list of version pairs rendered by `upgrade_table`, which pairs rows by agent and
-mode across `jackdaw_<old>/` and `jackdaw_<new>/`. A third pair `("42404f6", "0.2.3")` would pair nothing (no network has
-a row on both) except the scripted players, and would present unpaired means as if paired. The plan adds a new card
-kind, "Engine move: jackdaw 0.2.3 (Rust)", with the table of item 2 (unpaired, both CIs), a note stating that no game
-pairs across the move, and a link to the entry; the two existing upgrade cards stay. Shop recipes trained on Rust appear
-in the own-shop card as today with the version in the row.
+**Reporting, modelled on entry 37, with pairing where it exists.** Games open identically, so the scripted players pair
+**by seed**: the entry's table gives, per player, the 42404f6 mean and the 0.2.3 mean with CIs, the paired by-seed
+difference with its CI, wins before and after as seeds won and as games won with intervals, and the **divergence depth**
+(the step and blind at which the two games first differ, distribution per player, with the rule fix behind each class of
+divergence). The entry says plainly that M1-M5 cannot be the cause of any move in these rows (shop C never opens a
+Spectral pack); the candidates are the Red Deck rule fixes of facts section 3 and the sampler, and each attribution rests
+on a transferred-state check, not on inference. Speed tables from Stages 1-3 beside entry 37's. "Every recorded number
+stands on its version; new agents train and are measured on 0.2.3." The page gets a new card, "Engine move: jackdaw 0.2.3
+(Rust)", with that paired table and the divergence depth; the two existing upgrade cards stay; `UPGRADES` is not extended,
+because `upgrade_table` pairs trained agents by name and none has rows on both.
 
-## 8. Install on both machines (facts section 4)
+## 8. Install, provenance and versioned artefacts
 
-`requirements.txt` line 9 becomes two direct-URL requirements with environment markers (uv and pip accept both):
+`requirements.txt`:
 ```
-jackdaw @ https://github.com/TylerFlar/jackdaw-balatro/releases/download/v0.2.3/jackdaw-0.2.3-cp312-abi3-manylinux_2_28_x86_64.whl ; sys_platform == "linux"
-jackdaw @ https://github.com/TylerFlar/jackdaw-balatro/releases/download/v0.2.3/jackdaw-0.2.3-cp312-abi3-macosx_11_0_arm64.whl ; sys_platform == "darwin"
+jackdaw @ https://github.com/TylerFlar/jackdaw-balatro/releases/download/v0.2.3/jackdaw-0.2.3-cp312-abi3-manylinux_2_28_x86_64.whl#sha256=<hash> ; sys_platform == "linux"
+jackdaw @ https://github.com/TylerFlar/jackdaw-balatro/releases/download/v0.2.3/jackdaw-0.2.3-cp312-abi3-macosx_11_0_arm64.whl#sha256=<hash> ; sys_platform == "darwin"
 ```
-with the sha256 of each wheel in the comment (the Linux one is `07d093d1...1025a8` per the facts; record the macOS one
-when downloaded) and the line "never install `jackdaw` from PyPI: that name is an unrelated project". No Rust toolchain
-on either machine. Stage 4 installs it into `py-rust023`-style scratch venvs on both machines and runs the suite; Stage 6
-rebuilds `.balatro` on both. `tests/golden.py` and `reevaluate.py` read the version, not `vcs_info` (decision 7).
-`sync_machines.sh` is unchanged (`runs/`, `logs/`, skills).
+(the hash in the URL fragment is enforced by pip and uv; the Linux hash is `07d093d1...1025a8` per the facts, the macOS
+one recorded when downloaded; "never install `jackdaw` from PyPI"). Stage 4 installs into scratch venvs on both machines,
+verifies `version` and the wheel hash from `direct_url.json`, runs the suite, a smoke and a representative parity subset;
+Stage 6 activates on `main`. Versioned artefacts: new runs under `runs/jackdaw_0.2.3/<name>/`, logs under
+`logs/jackdaw_0.2.3/`, teacher data under `data/jackdaw_0.2.3/teacher/`; every run writes `manifest.json` (wheel URL and
+hash, engine version, `ACTION_VERSION`, observation layout version, project commit, env flags, source checkpoint and its
+version) and refuses to overwrite an existing folder. `reevaluate.py`, `scripted_shop.py --record` and the panel scripts
+read provenance from the manifest.
 
-## 9. Spectral v1 needs (facts section 6) and Aura: follow-on, not the core
+## 9. Aura and the Spectral v1 needs
 
-All four needs are met in our wrapper over `Game` views, which is the same rewrite the core port makes, so they cost
-little later and nothing now: (1) a pack view from `Game.pack_cards` keys (the Rust encoder shows a Spectral pack's cards
-as face-down playing cards, verified by the facts' probe); (2) a held-consumable row from `Game.consumables` keys; (3)
-targeted actions for the five Spectrals that already have them, and **Aura's selectable target as a listed difference of
-the core port** (section 1, item 3): `RunWrapper` or the env's enumeration adds one `UseConsumable(entity, card)` /
-`PickPackCard(entity, card)` per editionless hand card when the consumable is `c_aura` (`factored_to_engine_action`
-accepts explicit targets) and masks the rest; a test cites card.lua's Aura branch and plays each target on a clone; (4)
-masking `c_ectoplasm` by key through the table's `FactoredAction` entries. The core port builds (3) for Aura because the
-owner asked; (1), (2) and (4) are Spectral v1's. **Correction to `spectral_cards.md` section 3:** Aura is *not* one action
-per legal hand card on either engine (verified tonight on 0.2.3; the facts verified 42404f6).
+Aura is core (listed difference 3; section 4 gates). The Spectral v1 needs (pack-card identity from `Game.pack_cards`
+keys, held-consumable rows from `Game.consumables`, targeted actions for the five Spectrals that have them, Ectoplasm
+masking by key) are follow-on with their own pre-registration; the same `Game`-view wrapper serves them. **Correction to
+`spectral_cards.md` section 3:** Aura is one untargeted action on both engines today.
 
-**Upstream Aura PR** (decision 6b), after the plan is frozen: make Aura's target selectable in the Rust env (mask +
-enumeration via `consumable_target_info`, a regression test citing game.lua:575 and card.lua's Aura branch, the
-`ACTION_VERSION` bump CONTRIBUTING requires for "a mask allows a move it didn't"), council-reviewed before filing. Until it
-lands, our wrapper's version is the listed difference.
+**Upstream Aura PR** (authorised; filed when both reviewers agree): mask + enumeration through `consumable_target_info`,
+regression test citing game.lua:575 and card.lua's Aura branch, `ACTION_VERSION` bump per CONTRIBUTING.
 
-## 10. Upstream contributions (decision 6)
+## 10. Cost and risks
 
-| Ask | Why | Size | When |
-|---|---|---|---|
-| (a) `preview_play(cards, rng=...)` with `independent(seed)`, `low`, `high` | true bounds for the honest menu; independent rolls per hand instead of per board | an enum on the RNG draw path in `jackdaw-core` plus a `jackdaw-py` argument | issue now, PR if upstream agrees |
-| (b) Aura's target selectable in the env | the owner's rule; vanilla lets the player pick | mask + enumeration + test; `ACTION_VERSION` 3 | after the plan is frozen |
-| (c) `GymEnv` options for `MAX_ACTIONS`, `CARD_COMBO_BUDGET`, forced-card filtering off | lets us use the Rust fast path (9x on random play) with our table | runtime parameters where compile-time constants are today; the packed observation dtype depends on `MAX_ACTIONS` | after the port |
-| (d) a `set_area` setup op (hand, deck) | boards in microseconds instead of 1.5-3 ms | `debug.rs` `apply_setup_op`, in the spirit of `add` and `set` | after the port, if Stage 0 shows boards dominate |
+Agent time about 6-8 weeks for Stages 0-6 (full scope, exact routes, the converter and the parity exports are the long
+poles), plus up to three review rounds per stage. Box: Stages 0-4 at most 2 cores; Stage 5 about 2-4 h; Stage 7 per
+decision 1. Speed is **not** part of "done"; forecasts: shop C per visit about 0.12-0.4 s against 0.33 s today depending
+on the share of boards that take the exact per-hand path (Stage 0 (ix) measures it), honest-menu recipes about 1.2-1.6x
+on deterministic boards and slower on random boards (two extra loads per hand-play decision, about 5 ms), plain env 3x.
 
-Each is a reusable piece for the community (goal 3) and each is filed only with the owner's approval and a council review.
+Risks and their handling: the exact route is slower than today on random or Hiker-touched boards (accepted; decision
+2(b) is the remedy later); a converter gap (a stage finding; part B and hand-built fixtures fill it; the field audit shows
+what is unmapped); an unclassified difference (stops the stage; `diagnosing-bugs`; upstream report if the engine is wrong);
+reviewers disagree after three rounds (owner); shop03 and the port collide (separate venvs, worktrees, no `data/` writes,
+the campaign log says who holds the box); the Lucky-at-three-Oops low bound (listed with its count if Stage 0 cannot
+express it); `BoardSequence` residuals (listed with reproducers if neutralisation fails).
 
-## 11. Cost and risks
+## 11. Upstream contributions
 
-**Agent time:** about 4-6 weeks for Stages 0-6 (the parity converter and shop C are the long poles), plus the
-review rounds (two reviewers per stage, about half a day each). **Box time:** Stages 0-4 at most 2 cores; Stage 5 about
-2-4 h; Stage 7 about 30-40 h (option B). shop03 runs meanwhile (decision 1a).
+Authorised: the Aura PR (section 9). Needing the owner (decision 2): the `preview_play` RNG-modes issue (not needed by the
+port now), a `set_area` setup op (hand and deck setter; would turn the 2.5 ms per-hand load into microseconds), runtime
+`GymEnv` table options (would reopen the Rust fast path). Drafts and measurements can be prepared without filing.
 
-**Risks, with the mitigation in the plan:**
-- *The Stage 0 spike fails on real sampling* (stream coverage incomplete, tallies off, boards dominate): then the route
-  is the snapshot-per-hand path for the affected boards (slower, still faithful) and decision 6d moves up; the port
-  continues, the speed forecast drops. The gate is written so that this is found before Stage 2 is built.
-- *The state-transfer converter cannot load many states*: parity falls back to part B's matched boards (fewer states,
-  built by hand); the reviewers judge whether the sample suffices.
-- *An unclassified difference in parity*: a bug in the port or in an engine; the stage stops, `diagnosing-bugs`, an
-  upstream report if the Rust engine is wrong. No stage passes with an unexplained difference (the 42404f6 plan's
-  escalation rule, applied per stage).
-- *Two reviewers disagree*: one reconciliation round, then the owner.
-- *Speed below forecast*: the honest-menu recipes are already bounded at 1.6-2x; the shop-in-the-loop forecast rests on
-  Stage 0's count. Nothing in the plan's "done" depends on a speed number; the move is for correctness and maintenance.
-- *shop03's thread and the port collide*: separate venvs and worktrees; no `data/` writes by the port before Stage 5;
-  the campaign log says who holds the box.
-- *Upstream reshapes or declines the asks*: the port does not depend on any of them (decision 3's interim, decision 2's
-  route, the Python-table path).
-- *The `won` flag*: the headline metric; fixed by `game_state(game).won` and a test (section 4).
+## 12. Checks of the facts (v1's list stands; additions)
 
-## 12. Checks of the facts
+Verified in v1: no hand or RNG setter in the API; `apply_setup` ops; the fast path ignores module patches; the Python-table
+path honours our three patches (Discrete 640, 218 + 218 blocks); 42404f6 has no `_MASK_TABLE`; 23 action types, ids 0-20
+unchanged; wheel `direct_url.json` lacks `vcs_info`; Aura `(0, 0, False)`; CHANGELOG claims; the micro-timings.
 
-Verified against code or by running (what I checked and found right):
-- `Game`'s public API on `dev` has no hand setter and no RNG control; `apply_setup` ops are `force_boss`, `action`,
-  `add`, `set` (dollars, chips, hands_left, ante) (`debug.rs` lines 322-380); `preview_play` clones and runs a real
-  `PlayHand` (`game.py:334-342`). Right.
-- The fast path (`DirectAdapter`) runs the step in `_core.GymEnv`, `_inner` is None, the table is `RustActionTable`;
-  `MAX_ACTIONS` 500 and `CARD_COMBO_BUDGET` 200 are Rust constants (`gym.rs:14,16`); the Python-table path keeps the
-  module globals and the `_card_actions(..., required)` signature. Right; and the Python-table path *does* honour our
-  patches (verified: `Discrete(640)`, 218 + 218 full blocks after the deal with the three patches applied), at
-  6,900 steps/s random play with upstream's defaults (load about 3) and 3,950 with our table under a load spike of 19
-  (contaminated; Stage 1 measures).
-- 23 action types, ids 0-20 unchanged, 21 `RerollBoss`, 22 `BuyAndUse`; `ACTION_VERSION` 2. Right.
-- The release wheel for Linux installs into a venv and `direct_url.json` has no `vcs_info`. Right (and decision 7 follows).
-- Aura: `consumable_target_info` = `(0, 0, False)`, default target `[0]`, on 0.2.3. Right; `spectral_cards.md` section 3
-  is wrong on this point.
-- CHANGELOG: 0.2.1-0.2.3 play the same runs as 0.2.0; 0.2.3 is speed plus stricter snapshot import. Right.
-- `debug_add` on a clone about 4-10 us; `GameBuilder` board 40-80 us; `to_dict` about 1.3-3.4 ms. Right (my 2-core
-  numbers sit at the quiet end of the facts' loaded-box range: `preview_play` 16-35 us, `to_dict` 1.35 ms).
+Added in v2 (probes ADVBOSS1, ADVBELL1, ADVACRO1 on 0.2.3; ADVPY on 42404f6 through the project's own `pure_score`):
+Python's `score_hand` scores a one-card play under The Psychic 0, a repeated hand type under The Eye 0 and a non-`only_hand`
+play under The Mouth 0, as Rust's live preview does (Psychic 0), so those bosses need no edit, and `disabled = True` would
+have broken parity (it gives 22); Python scores a Cerulean Bell combo without the forced card (16) where Rust refuses, and
+clearing `ability.forced_selection` makes Rust score it (16); `current_round.hands_left` edits drive Acrobat (16 at 4, 48
+at 1), so the legacy view's `hands_left + 1` is a board edit. Coordinator's probes: exact bounds
+(13 / 318 / 78), same first deal (8 of 8 on two seeds). Council probes relied on: `perma_bonus` not carried by `debug_add`
+(215 vs 15), shop-phase `debug_add` goes to the deck, `replace_state` refuses a phase change, `from_dict` works (2.47 ms),
+NOPEEK boards roll Python's values (5, 12).
 
-Corrections and additions:
-1. **"The 31 Oct blocker has not moved" is right about the API and wrong about the consequence.** The ms cost is per
-   *board*, not per hypothetical *hand*: emptying the hand once by snapshot and refilling it with `debug_add` on a clone
-   costs about 35 us per hand with a preview (section 0). Shop C, the discard menu and the lookahead can run several
-   times faster than today without an upstream change. The facts' conclusion 1 and section 2's last paragraph should
-   say so.
-2. **`_MASK_TABLE` is a blocker for the 640-slot table on the Python path**, not "not a blocker": the base env's
-   `_output_mask()` calls its own `action_masks()`, which indexes a 501-row table (section 4). One-line fix.
-3. **`Game.won` is set when the Ante 8 boss is lost** (verified); the facts do not mention it, and a wrapper that reads
-   it as today would count a loss as a win. Use `game_state(game).won`.
-4. **`Game.hand` costs about 185 us per read** (JSON view); the facts list the view as "cheap" by implication. It shapes
-   the wrapper (one read per step) and the honest-menu speed forecast.
-5. **Shop visit counts for the forecast**: the recorded run07_s1 + C panel has 3,360 visits in 300 games (11.2 per game)
-   and 0.33 s of valuation per visit on 42404f6; the facts' 52,000-states figure is ft01's ca0c061 profile. Both are
-   quoted; Stage 0 replaces them.
-6. The facts' timing table was taken on a loaded box (they say so); the ratios hold, the microseconds are 1.5-2x high.
+Corrections to the facts (v1's 1-6 stand: per-board vs per-hand cost; `_MASK_TABLE`; `won` at an Ante 8 loss; the 185 us
+hand read; visit counts; loaded-box timings) plus: **"a seed deals a different game on 0.2.3" is wrong at the start of a
+game** (facts lines 28 and 187): the opening is identical; games diverge only where a rule fix or RNG consumption differs.
 
-RECOMMENDATION: GO, as the owner decided, in eight stages with two-reviewer gates: (0) a half-day spike that confirms
-the empty-hand board route on shop C's real sampling and settles the stream list, the tallies and the board count; (1) the
-env layer on jackdaw's Python-table path with our 640/218/unfiltered table, one state read per step, `game_state().won`
-and the `_MASK_TABLE` fix; (2) the scoring stack on `Board`/`Scorer` with the interim bounds (owner approval needed) and
-the state-transfer parity harness; (3) shop C arms A and C, the lookahead, the shop view and heads, with transferred-state
-parity; (4) version-named data and fixtures, the two wheel URLs, a new unpaired "engine move" card; (5) the six scripted
-players replayed after shop03 closes; (6) the pin switch and merge once the port has passed, which is the move's "done";
-(7) option B's chain retrained on `main`, each step pre-registered. shop03 runs on 42404f6 meanwhile. File the
-`preview_play` RNG-modes issue now and the Aura PR after the freeze, both council-reviewed; Spectral v1's needs stay
-follow-on.
+## 13. Response to council round 1
+
+| # | Objection (short) | Disposition | Change made (section) | Evidence for any rejection |
+|---|---|---|---|---|
+| Sol 1 | Restore full scope; no cuts; no encoder-row drop; inventory with gates incl. readouts | **Accepted** | decision 5 removed; section 1 inventory covers every module, CLI and test with a gate; encoder rows rebuilt only; readouts before activation | - |
+| Sol 2 | Remove the sampled-bounds interim; faithful low/high is a Stage 2 prerequisite | **Accepted** (resolved by Opus 1's route) | section 3 "Bounds": exact by board edit, gated combo by combo against `Scorer.bounds`; `menu_random` and decision 3 gone | - |
+| Sol 3 | Preserve the RNG contract: copy mode for legacy, independent `NOPEEK` per hand with the existing schedule; per-hand snapshot fallback; tests varying only live RNG and run seed; audit all read streams; delete the "unbiased, higher variance" claim | **Accepted** | section 3 "RNG contract" and "fast refill is an optimisation only"; Stage 0 (ii), (vi); the claim is gone | - |
+| Sol 4 | Boards from an actual shop with full card and candidate state via `from_dict`; restore `_view`'s inputs and `_passives`; candidates constructible from offers; Stage 0 on shop-origin boards | **Accepted** | section 3 "Board" (from_dict, dict-copied jokers and cards, counters, blind, passives, sort ids); Stage 0 (iii) | - |
+| Sol 5 | No "few chips" tolerance; per-caller tally semantics; test tally jokers incl. Driver's License and sampled cards elsewhere | **Accepted** | section 3 policy table and "no chip tolerance anywhere"; Stage 0 (iv) with the source audit of full-deck readers | - |
+| Sol 6 | Scoring compatibility layer for pre-score effects, Tooth, Hook, boss restrictions, times-played; keep scores of masked combos; own evaluator instead of `scoring_cards` | **Accepted** | section 3 "Scoring compatibility layer": Hook disabled, Bell flag cleared, Tooth pre-charged on the legacy board, `hands_left` edits; Psychic, Eye and Mouth need no edit because `score_hand` applied their debuff too (measured in both venvs: 0 and 0); own evaluator for the keep set; v1's listed difference 5 removed | - |
+| Sol 7 | Keep hidden-card observation positions; gate the whole observation contract; rare hidden cases | **Accepted** | section 1 (menus row), section 5 A coverage (middle, all-hidden, forced hidden, hidden held effect), listed difference 4 for upstream encoder values with field-by-field gate | - |
+| Sol 8 | Parity as an acceptance contract: mandatory coverage, converter invariants and field audits, regenerate with original checkpoints and tapes, gate rewards/terminals/wins/losses/tables/observations/valuations/labels, no "skip and report" | **Accepted** | section 5 rewritten (T, A, B, C; coverage list; invariants; regeneration rule; Ante 8 wins and losses) | - |
+| Sol 9 | Handle 21/22 before budget and subsampling; freeze enumeration semantics at 500 and 640; Aura tests; audit all 23 types | **Accepted** | section 4 (`CompatGymEnv._enumerate_actions` clears the type mask before enumeration; Aura expansion there; gates listed); listed difference 2 names the sampler change | - |
+| Sol 10 | Stage consistency; frozen old checkout; candidate vs activated requirements; versioned runs/logs/teacher data with manifests and overwrite refusal; provenance-based skipping with failure on unknown; hashes enforced; smoke and parity before activation; win-rate intervals | **Accepted** | section 2 isolation and stage table (honest-menu speed moved to Stage 2; Stage 4 = candidate, Stage 6 = activation); sections 7 and 8 | - |
+| Sol 11 | Three-round council rule; separate owner decisions from settled requirements; no re-permission for the Aura PR; one consolidated owner round on real choices | **Accepted** | header and section 2 (three rounds); decisions reduced to the two real choices; Aura filing stated as authorised | - |
+| Opus 1 | Exact bounds by board edit; edges (certain effects, Lucky, Space); Stage 2 equality gate; speed cost reported | **Accepted** | section 3 "Bounds" (odds edit for certain effects, Lucky limit measured, deterministic classifier gated); Stage 0 (i); section 10 cost | - |
+| Opus 2 | `NOPEEK` seeding per hand with empty streams; leak detector rewritten; `best` arrays bit-identical | **Accepted** | section 3 "RNG contract"; Stage 3 gate (`best` arrays bit-equal); `pseudohash` copied into `rust_score` | - |
+| Opus 3 | Same opening on both engines: divergence-depth run, trajectory parity, paired by-seed reporting; delete "no game pairs" | **Accepted** | Stage 0 (vii), section 5 T, section 7; the phrase is gone everywhere; facts correction added (section 12) | - |
+| Opus 4 | Shop-phase boards: `from_dict`, phase, blind, counters, candidate jokers as dicts, passives, sort ids, each with a Stage 0 test | **Accepted** | section 3 "Board"; Stage 0 (iii) | - |
+| Opus 5 | Tallies: name every full-deck reader; `perma_bonus` boards and tally boards take the exact path unconditionally; no tolerance | **Accepted** | section 3 policy table: `perma_bonus` and non-default card fields always take the per-hand `from_dict` path (cards as dicts); for the full-deck readers the plan states the shop-board conflict (no single deck edit matches Blue and the tallies at once) and requires Stage 0 (iv) to produce a per-joker table: an edit proven exact, or a listed residual with its measured size, as Opus proposed; no tolerance | - |
+| Opus 6 | (a) rebuild encoder rows only; (b) list and classify upstream encoder values on 200+ states; (c) score Bell slots the Python way, settle The Psychic | **Accepted** | (a) section 1; (b) listed difference 4; (c) section 3 compatibility layer: Bell scored by clearing the flag (Python 16 = Rust 16); The Psychic settled by measurement in both venvs (Python 0 = Rust 0, no edit) | - |
+| Opus 7 | (a) three rounds; (b) no panel seeds in Stage 0 or part A; (c) sha256 in the URL fragment | **Accepted** | header and section 2; section 5 last paragraph and Stage 0 (ix) regenerates non-panel visits; section 8 | - |
+
+Rejected: none. One item answered differently from a reviewer's wording: Opus Q5 item 5 recommended taking C2/C2s/D2
+and C3 to the owner as cuts; the coordinator's rule for v2 is "port everything", so they are ported (section 3
+`BoardSequence`, section 1 C3 row).
+
+RECOMMENDATION (v2): GO, one-to-one, in eight stages with Sol + Opus gates (three rounds, then the owner): (0) a one-day
+spike that proves, case by case, exact bounds by board edit, exact `NOPEEK` RNG per hand, `from_dict` shop boards with full
+card and candidate state, the tally and refill equalities, the RNG source audit, and the divergence depth of same-seed
+games; (1) the env layer on jackdaw's Python-table path with types 21/22 removed before enumeration, Aura expanded, one
+state read per step, `game_state().won` and `_MASK_TABLE`; (2) the scoring stack with exact bounds, both view passes and the
+state-transfer harness; (3) every shop C arm, the teachers, views, heads, C3 and the readouts; (4) version-named data,
+fixtures, provenance manifests and hashed wheel URLs prepared on the branch; (5) the six scripted players replayed and
+reported paired by seed with divergence depth; (6) activation on `main`; (7) the retrain chain per the owner's decision 1;
+Spectral v1 and further upstream filings follow on. Two owner questions remain: the retrain scope and any new upstream
+filing.
