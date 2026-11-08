@@ -177,7 +177,10 @@ exact whenever the changed hand holds no more cards of a category than the whole
 a held Steel Joker (or Stone Joker) meets a Tarot that adds that enhancement (The Chariot, The Tower) and every card of
 that category in the deck (often none) is in the sampled hand: Python's frozen count is then lower than the cards Rust
 sees, and no board edit lowers a derived tally. Driver's License is never affected (16 cards cannot be crossed by a hand
-of at most 14); Blue Joker and Erosion are adjusted by pads. Not yet prototyped against Python; Stage 3 counts the case
+of at most 14); Blue Joker and Erosion are adjusted by pads. Candidate local route for the failing case: scale the held
+joker's own `extra` on the board by Python's count over Rust's (Steel Joker `1 + extra x count`, Stone Joker `extra x
+count`): exact when Python's count is 0 (`extra = 0`), otherwise only where the float result is bit-equal, checked per
+board. Not yet prototyped against Python; Stage 3 counts the case
 on its parity inputs, and if it occurs it is an owner question (recorded below).
 
 ## Owner questions raised at this gate
@@ -186,7 +189,7 @@ Predicted, not yet raised (each becomes a question only if its stage's parity in
 
 1. **C3 deck valuation with Steel Joker or Stone Joker and The Chariot or The Tower** ((iv) above). Python valued the
    Tarot with the pre-Tarot Steel or Stone count; Rust counts the changed card. Options: (a) keep Python's value by
-   another route if one is found at Stage 3; (b) admit Rust's count for this case as a deliberate C3 change; (c) leave
+   the joker-parameter route above where it is bit-equal; (b) admit Rust's count for this case as a deliberate C3 change; (c) leave
    the case out of C3's valuation. Coordinator's recommendation, if it occurs: (b), with its count.
 
 ## Converter notes
