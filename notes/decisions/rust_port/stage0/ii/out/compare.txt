@@ -10,6 +10,13 @@
   MISMATCH HP4 ('0', [1, 2, 3, 4], {}, {'8ball': (0.3145654443263, 0.1044544024926)})
   MISMATCH HP4 ('0', [2, 3, 4, 5], {}, {'8ball': (0.3145654443263, 0.1044544024926)})
   MISMATCH HP4 ('0', [2, 3, 4, 6], {}, {'8ball': (0.3145654443263, 0.1044544024926)})
+| HP5 | hand-play | 1 | 6 | 1308 | 134 | 44 | 1308 | 6144 | hook (1308) |
+  MISMATCH HP5 ('0', [0], {'mult': (10.375, 9.25), 'total': (155, 138)}, {'parking': (0.8349000560949, 0.4939394317506)})
+  MISMATCH HP5 ('0', [1], {'mult': (10.375, 8.5), 'total': (155, 127)}, {'parking': (0.8349000560949, 0.4939394317506)})
+  MISMATCH HP5 ('0', [2], {'mult': (10.375, 9.25), 'total': (155, 138)}, {'parking': (0.8349000560949, 0.4939394317506)})
+  MISMATCH HP5 ('0', [3], {'mult': (10.375, 9.25), 'total': (155, 138)}, {'parking': (0.8349000560949, 0.4939394317506)})
+  MISMATCH HP5 ('0', [4], {'mult': (113.3125, 54.25), 'total': (1699, 813)}, {'parking': (0.8349000560949, 0.4939394317506)})
+| HP5d | hand-play | 1 | 6 | 1308 | 1308 | 1308 | 1308 | 6144 | - |
 | SO1 | shop-origin | 2 | 6 | 1308 | 1308 | 1308 | 1308 | 6000 | anc1 (722), cas1 (722), idol1 (722), mail1 (722) |
 | SO2 | shop-origin | 1 | 6 | 1308 | 1308 | 1308 | 1308 | 5688 | anc1 (466), cas1 (466), idol1 (466), mail1 (466) |
 
@@ -38,6 +45,7 @@
   STREAM DIFF HP4 700003 {'8ball': (0.6444695973105, 0.875720792075)}
   STREAM DIFF HP4 700003 {'8ball': (0.6444695973105, 0.875720792075)}
 | HP4 | 6 | 18 | 18 | 18 | 18 | 0 | 90 |
+| HP5 | 6 | 18 | 18 | 18 | 18 | 18 | 22 |
 
 ## P: provenance (live streams and run seed mutated before the build)
 | board | NOPEEK seed | rng section seed-only (dict, and after from_dict) | values copied from live | other sections equal | combos | board predictions changed | copy-mode predictions changed (control) |
@@ -66,6 +74,18 @@
 | HP4 | 700001 | True | 0 | True | 218 | 0 | 69 |
 | HP4 | 700002 | True | 0 | True | 218 | 0 | 69 |
 | HP4 | 700003 | True | 0 | True | 218 | 0 | 69 |
+| HP5 | 0 | True | 0 | True | 218 | 0 | 218 |
+| HP5 | 1 | True | 0 | True | 218 | 0 | 218 |
+| HP5 | 2 | True | 0 | True | 218 | 0 | 218 |
+| HP5 | 700001 | True | 0 | True | 218 | 0 | 218 |
+| HP5 | 700002 | True | 0 | True | 218 | 0 | 218 |
+| HP5 | 700003 | True | 0 | True | 218 | 0 | 218 |
+| HP5d | 0 | True | 0 | True | 218 | 0 | 218 |
+| HP5d | 1 | True | 0 | True | 218 | 0 | 218 |
+| HP5d | 2 | True | 0 | True | 218 | 0 | 218 |
+| HP5d | 700001 | True | 0 | True | 218 | 0 | 218 |
+| HP5d | 700002 | True | 0 | True | 218 | 0 | 218 |
+| HP5d | 700003 | True | 0 | True | 218 | 0 | 218 |
 | SO1 | 0 | True | 0 | True | 218 | 0 | 218 |
 | SO1 | 1 | True | 0 | True | 218 | 0 | 218 |
 | SO1 | 2 | True | 0 | True | 218 | 0 | 218 |

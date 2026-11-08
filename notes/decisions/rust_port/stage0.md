@@ -14,7 +14,7 @@ Code: `notes/decisions/rust_port/stage0/`. Decision log: `notes/decisions/jackda
 | Item | What | Status | Result file |
 |---|---|---|---|
 | conv | Converter prototype `py_state_to_snapshot` (base: upstream b347a14 `py_export.py`); field audit; same-seed diff; load/re-export diff; `state_hash` stability | in progress | `stage0/convert.py`, `stage0/field_audit.md` |
-| (i) | Exact bounds by board edit vs `Scorer.bounds`, combo by combo, 200 transferred states; certain-effect cases; Lucky at `normal` 8; Bull/Bootstraps `dollar_buffer` reproducer; Matador x boss | not started | |
+| (i) | Exact bounds by board edit vs `Scorer.bounds`, combo by combo, 200 transferred states; certain-effect cases; Lucky at `normal` 8; Bull/Bootstraps `dollar_buffer` reproducer; Matador x boss | **exact on every field** for 260 states (13 variants, 3,128 combos x low/high) and 90 Matador x boss fixtures; Lucky under Bull/Bootstraps at `normal` 8 exact by a `lucky_money` stream edit (the predicted owner question has a local route); `dollar_buffer` differences pass the gate (Lucky high 476/476, Tooth+Matador 14/14); Cerulean Bell not yet covered | `stage0/i/` |
 | (ii) | `NOPEEK` boards vs Python `PseudoRandom` sequences; provenance test; scoring-path `pseudorandom` key audit | not started | |
 | (iii) | Shop-origin boards via `from_dict`; Hiker, debuffed, scaling, editioned, Planet levels; `_passives` by engine step, 150 jokers, add and remove | `_passives`: **exact 1,816/1,816**; shop C stage-1 boards (pad route): **192/200 boards exact, 27,440 previews; the 8 others are the Bull/Bootstraps `dollar_buffer` fix (33 combos exact with it switched off) plus 1 Lucky-money combo open (goes to (i))** | `stage0/iii/` |
 | (iv) | Frozen-context tally routes (swap, pad) per full-deck reader and per combination, every sampled-hand caller; `from_dict` recomputes `tally` | pad route on shop C stage 1: exact for Blue, Steel, Stone, Erosion, Driver's License alone and combined (in the (iii) boards); swap route and the other callers: not started | `stage0/iii/` |
@@ -29,6 +29,10 @@ Code: `notes/decisions/rust_port/stage0/`. Decision log: `notes/decisions/jackda
 
 | Case | Route | Exact? | Evidence | Cost |
 |---|---|---|---|---|
+| bounds, chance jokers and Lucky at every Oops level, mixed, money fields | low/high board edits; per-joker odds; `lucky_money` stream edit at 5 <= normal < 15 | yes, every field (3,128 combos x 2) | (i) below | about 4 ms per combo (two loads + previews) |
+| Lucky under Bull/Bootstraps at normal 8 (predicted owner question) | low: stream edit; high: rule fix `dollar_buffer`, gate passes | yes (low exact; high gate 476/476) | (i) below | as above |
+| Matador x Tooth/Hook/Psychic/Eye/Mouth | caller edits (Hook disabled, Tooth pre-charge) | yes; Tooth+Bootstraps by the `dollar_buffer` gate (14/14) | (i) below | as above |
+| shop C stage-1 boards, every full-deck reader alone and combined | pad route | yes (192/200 boards; 8 = `dollar_buffer`, Gold seal gate 33/33, 1 Lucky open) | (iii) below | 1.7 ms per preview |
 | `_passives`, all 150 jokers, add and remove, editions, debuffed, decayed Turtle Bean, Oops with Oops, Eternal, crowded board | throwaway snapshot + `BuyCard` / in-place `SellCard`; clear `added_to_deck` and `eternal` on the throwaway | yes, 1,816/1,816 | (iii) below | about 5 ms per case (9.3 s / 1,816 incl. JSON) |
 
 ### (iii) `_passives` by engine step (prototype result, 9 Nov)
@@ -86,6 +90,42 @@ seal case is the pre-named rule fix (Rust: Bull and Bootstraps read `dollars + d
 totals bit-equal). The Lucky money case under Bull needs a route that turns off only `lucky_money`; it is tried in (i).
 Cost: about 1.7 ms per preview including one `from_dict` per sample (stage 1 boards would use the `debug_add` refill where
 (v) proves it exact).
+
+### (i) exact bounds by board edit (prototype result, 9 Nov)
+
+Python side (`stage0/i/bounds_py.py`): 260 `selecting_hand` states replayed from the walk tapes (seeds 700101-700143),
+each with one injected variant (table below); combos = structural + 8 random; 42404f6 `Scorer(prepare_state(raw),
+hand).bounds(combo)`, every returned field (total, chips, mult, hand type, dollars earned). Rust side
+(`stage0/i/bounds_rs.py`): the converted state as a board, caller edits for `prepare_state`'s unadjusted view
+(`hands_left + 1`; Hook disabled; Bell's forced selection cleared; Tooth: `dollars + len(combo)` before the preview).
+*High*: `probabilities_normal = 1e9`, Misprint `min = max`. *Low*: a global N from the Lucky constants (1e-300 if the
+live value is below 5; 5 if 5 <= live < 15; 1e9 if 15 or more); every chance joker with its own odds (Business,
+Space, 8 Ball, Bloodstone, Reserved Parking, Gros Michel, Cavendish, Hallucination) gets `odds = N` when Python's low
+roll would fire it (live >= odds) and `odds = 1e308` otherwise; Misprint `max = min`; at 5 <= live < 15 the
+`lucky_money` stream is set to a value whose next 12 rolls are all >= 5/15, found offline from the board's own seed hash
+with 42404f6's pseudorandom code (no live value copied).
+
+| Variant | live normal | low | high |
+|---|---|---|---|
+| Misprint + Bloodstone; Space; deterministic | 1 | exact | exact |
+| Bloodstone at one Oops (certain); Space at two Oops (certain) | 2, 4 | exact | exact |
+| Lucky cards in hand at normal 1, 8 (mult certain, money not), 16 (both certain) | 1, 8, 16 | exact | exact |
+| mixed: Misprint, Bloodstone, Space, Business, Lucky | 2 | exact | exact |
+| mixed: Bloodstone, Business, Reserved Parking, two Lucky | 8 | exact | exact |
+| Business + Reserved Parking (money only) | 1 | exact | exact |
+| Bull + Lucky; Bootstraps + Lucky | 8 | exact | 276 of 476 combos differ: `dollar_buffer` (below) |
+| Matador on Tooth (+ Bootstraps), Hook, Psychic, Eye (Pair, High Card used), Mouth (Pair, High Card), Club, Flint | 1 | exact except 7 Tooth combos | exact except 7 Tooth combos |
+
+Controls and gates: without the `lucky_money` edit the low bound differs on 171 combos (dollars; totals under Bull and
+Bootstraps), with it on none (`i/bounds_result_nolucky.txt`). The Bull/Bootstraps high differences pass the plan's
+rule-fix gate: a board with every chance effect on except `lucky_money` gives Python's total on 476/476 combos
+(`i/bounds_result_gate.txt`). The 7 Tooth differences are Matador's $8 read by Bootstraps under `dollar_buffer`; re-scored
+without Matador the totals equal Python's 14/14 (`i/matador_gate_result.txt`).
+Caveat, stated for the reviewers: "impossible" is `odds = 1e308` (or N = 1e-300), which fires only on a roll of exactly
+0.0 (probability 2^-52 per roll); the rolls are deterministic per board, so Stage 2 can assert none is 0.0.
+Not yet covered here: Cerulean Bell (an Ante 8 boss; needs a forced-selection fixture), Ancient/Idol-type boards, Oops at
+two copies with Lucky (normal 4). Cost: about 2 previews per combo on one `from_dict` board each; 25 s for 6,256
+previews including JSON.
 
 ## Owner questions raised at this gate
 

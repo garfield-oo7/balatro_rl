@@ -262,5 +262,50 @@
    "D_2",
    "C_3"
   ]
+ },
+ "HP5d": {
+  "seed": "S0II_4",
+  "jokers": [
+   "j_reserved_parking",
+   "j_baron",
+   "j_misprint"
+  ],
+  "boss": "bl_hook",
+  "hand": [
+   [
+    "H_K",
+    ""
+   ],
+   [
+    "S_K",
+    ""
+   ],
+   [
+    "D_K",
+    ""
+   ],
+   [
+    "C_K",
+    ""
+   ],
+   [
+    "H_Q",
+    "m_lucky"
+   ],
+   [
+    "S_Q",
+    ""
+   ],
+   [
+    "H_2",
+    ""
+   ],
+   [
+    "S_3",
+    ""
+   ]
+  ],
+  "normal": 1,
+  "edit": "blind.disabled = True"
  }
 }
