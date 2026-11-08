@@ -1,4 +1,4 @@
-# Stage 1: env layer (in progress)
+# Stage 1: env layer (report for the council)
 
 Plan row 1 (`notes/decisions/advisor/jackdaw_rust_upgrade_plan.md:158`), sections 4 and 5. Facts: `stage1/facts.md`;
 build plan: `stage1/plan_draft.md` (steps 0-9). Decision log: `notes/decisions/jackdaw_rust_upgrade_campaign.tsv`.
@@ -29,3 +29,77 @@ Taken by the coordinator after the advisor (9 Nov, built-in advisor tool); each 
    (G38, G22, Sixth Sense debuffed six, ...); classified first divergences pass, any unclassified one blocks.
 7. **Test-only plumbing:** installing a converted `Game` into upstream's adapter goes through one named test helper,
    commented as test-only and pinned to the 0.2.3 wheel; no production code reaches into upstream's private attributes.
+
+## What was built (branch `jackdaw-rust-upgrade`; code runs in `py-rust023`, the 0.2.3 wheel)
+
+| File | What |
+|---|---|
+| `scripts/compat_env.py` | `CompatGymEnv` on upstream's Python-table path (composition `PyAdapter` over `DirectAdapter`): edits (a) types 21/22 skipped, (b) idle legality (types 15-20) from 42404f6, (c) Aura expanded per editionless hand card, (d) 42404f6's numpy `_subsample`, (e) no SellJoker/SellConsumable at round eval; `info["not_ported"]` surfaced; last `GameActionMask` stashed for `forced_card`; `set_action_space` rebinds `MAX_ACTIONS` and `_MASK_TABLE`; `set_combo_budget` / `install_full_card_table` patch only the copy |
+| `scripts/balatro_wrappers.py` | `StateCache` (phase, ante, dollars, `won`/`done` via `game_state()`, one lazy `Game.hand` read in hand play); `RunWrapper` reads only the cache; `raw_state` removed (decision 3); `run_dir(name)` -> `runs/jackdaw_0.2.3/<name>/` refusing to overwrite; engine version label from package metadata |
+| `scripts/obs_compat.py` | decision 2 layer: per-episode last-round record + the D and A rules rebuild the `global` timing columns outside a round; the [21] reroll-price rule (G53); [34], [39], [44] (G35), [15] (G265), [123] (G12-obs) pass through |
+| `scripts/evaluate.py`, `scripts/sim_smoke.py`, `scripts/train_ppo_baseline.py` | engine line; two labelled speed lines (compat env, fast path); `run_dir` at lines 325-326 |
+| `tests/test_rs_*.py` | 87 tests (below); `tests/test_rs_support.py` holds the test-only `install_game` (decision 7) and the diff tools; `tests/test_rs_allowlist.py` the `(tape, t) -> class` allowlist |
+
+Pinned test tooling (decision 4): `notes/decisions/rust_port/stage0/convert.py` sha256 `9674e4de6e6c36e4...` (Stage 2 reruns
+the table gate with the final converter).
+
+## Results against the plan row's tests
+
+| Plan row test | Result | Evidence |
+|---|---|---|
+| Tables entry for entry vs 42404f6 (500/640 slots, budgets 200/218, oversized hands and tables, forced selection, Aura) | 12,067 states, 48,268 builds: 43,476 equal, 4,792 differ only by the Aura expansion (checked exactly), 0 other; round eval 2,056/2,056 equal with (e); `consumable_target_info` 10,335/10,335; types 21/22 0 times; no rule-fix mask change (Negative at full slots, stickers agree) | `stage1/build/notes_23.md`, `tests/test_rs_tables.py` |
+| Masks: idle never legal; Bell keeps the 99 of 218 with the forced card; no all-false mask; 21/22 never legal; fallback never reaches a suppressed action | pass (M1-M5) | `tests/test_rs_run_wrapper.py`, `test_rs_tables.py` |
+| Rewards and terminals: blind, ante, win at the Ante 8 boss, **loss at the Ante 8 boss is not a win** (raw `Game.won` True), truncation, dead end, `max_agent_steps`, scripted steps, action counts | pass (R1-R7), Ante 8 fixtures from the Stage 1 test data | `tests/test_rs_run_wrapper.py` |
+| Cap and refusal reachability with a fixed tape | pass (C1: 12 idle moves accepted with `max_free_moves=None`; refusal raises on both, run unchanged) | `tests/test_rs_cap_refusal.py` |
+| Cache invalidation on reset and scripted steps; at most one `Game.hand` read per step | pass (K1, K2); one documented exception: an Aura offered in `pack_opening` reads the hand once through the same memo for edit (c) | `test_rs_run_wrapper.py`, notes_23 open issue 5 |
+| Aura: capacity, pack and held use, no editionless target masked, editioned first card, each target executes and the hand matches vanilla's rule | 11,420 targeted Aura actions executed (held, Arcana, Spectral): edition and stream value equal 42404f6's `poll_edition` on the same state, negative control fails; all-editioned and first-editioned cases; table side of the `shop_view` row test (content at Stage 3) | `tests/test_rs_aura.py`, `build/notes_456.md` |
+| T of the plain env, fixed action tape, 30 non-panel seeds | three tape sets of 30 seeds x 4 configs (P1 710001-710030; deep 710031-710060; tapes3 710061-710090, policy never selling or skipping): 143 events, every first divergence and onset classified (allowlist, strict mode), 0 unexplained; gated steps 0 mismatches in mask, generator, reward, flags, `run/*`; observation 0 unexplained columns; 0 `not_ported` | `build/notes_7.md`, `classify/report.md`, `tests/test_rs_p1_replay.py` |
+| Base observation (decision 2) | encoders equal on 2,251/2,251 transferred states; lockstep 0 differing columns with the layer (463 without) | `obsdiff/report.md`, `tests/test_rs_obs_compat.py` |
+| `evaluate.py` | `run_panel` random policy equal on both engines for seeds 710001-710005 (shallow: 42 steps) | `tests/test_rs_scripts.py` |
+| Speed table of the plain env only | Linux 42404f6 2,771 vs compat 6,974 steps/s (2.5x); Mac 5,301 vs 17,155 (3.2x); fast path 41,354 / 107,088; same trajectories | `stage1/speed/report.md` |
+| Stage 0 obligations landing here | edit (e) table equality (above); Sixth Sense debuffed six: Rust destroys it and makes a Spectral, 42404f6 does not, score equal | `tests/test_rs_sixth_sense.py` |
+
+Tests: 87 pass in `py-rust023` with `JRU_P1_STRICT=1` (coordinator rerun). Counts by file: aura 7, cap_refusal 6, harness 6,
+obs_compat 7, p1_replay 1 (strict, three tape sets), run_wrapper 14, scripts 7, seams 8, sixth_sense 4, tables 3, plus the
+unchanged `test_fast_enumeration.py`. The six 42404f6 env-layer files pass unchanged in the frozen checkout (15 passed, 1
+skipped); the four old tests that read `raw_state` fail in `py-rust023` by design (decision 3) and stay the record.
+
+## Divergence classes found by T (all classified; Rust, 42404f6, Lua 1.0.1o lines and reproducers in `classify/report.md`, `build/notes_7.md`)
+
+| Class | Kind | Counts P1 / deep / tapes3 (events) |
+|---|---|---|
+| G38 Standard pick to the deck bottom; pack routing (+G60 Grim); bought playing card | rule fix | 15 / 13 / 19; 3 (2) / 0 / 0; 0 / 0 / 1 |
+| G50 suit tiebreak | rule fix | 10 / 8 / 11 (2 via Death) |
+| G57 The Hook discard order | rule fix | 8 / 16 / 0 |
+| G182 To Do List hand / payout | rule fix (unconfirmed against vanilla, Stage 0) | 4 / 9 / 12; payout 0 / 0 / 6 |
+| G13 re-debuff (discard only; after an enhancement change, score-reading on 710074) | rule fix | 4 / 0 / 1; 0 / 0 / 1 |
+| G41 `boss_rerolled`, G42 `shop_free`, G59 Loyalty countdown | rule fix or missing state, unread | 2 / 4 / 0; 3 / 0 / 0; 1 / 0 / 0 |
+| G35 secret-hand visibility (obs [34], [39], [44]) | rule fix | 1 / 0 / 0 |
+| G55 Marble Stone shuffle, G37 hand growth draws, G265 lost round's events (obs [15]) | rule fix | 0 / 1, 2, 1 / 0 |
+| G30 Death copies the whole ability | rule fix (upstream lists it fixed) | 0 / 0 / 1 |
+| K/A6 pack-card costs, G53 reroll price, I Investment Tag | conventions (unread, or rebuilt in obs) | in KNOWN_TIMING |
+| G12-obs (Luchador at blind select after a beaten boss, obs [123] one step) | rule fix, observation only (coordinator decision) | deep 710035 t=22 |
+
+**Rule-fix candidates up for admission at this gate** (each with Rust line, 42404f6 line, Lua line and a transferred-state
+reproducer, except G12-obs whose evidence is native only because the pinned converter lacks classes B and C): G13, G30,
+G35, G37, G38 (pick, pack routing, bought card), G41, G42, G50, G55, G57, G59, G60, G182, G265, G12-obs, Sixth Sense
+debuffed six. G203 is never admitted (edit (e)).
+
+## Open items and limits
+
+1. T reaches Ante 6 at most (tapes3: 83 of 120 runs end in Ante 1; median 1 blind); Antes 7-8 are covered only by the
+   hand-built Ante 8 win/loss fixtures. Stage 3's T (greedy + C, lookahead + C) is the deep divergence test.
+2. The strict replay flags an event only when the state matched just before; a new class starting while an earlier
+   divergence is still open is not caught (`notes_7.md` open item).
+3. Stage 2 converter obligations from T: class B (empty blind outside a round) and class C (chips 0 outside a round), so a
+   transferred state with a stale beaten boss cannot have a Luchador or Chicot sale end a finished round; `shop_free` from
+   tape memory.
+4. `train_ppo_baseline.py` still calls `reevaluate.jackdaw_commit()` in its manifest (raises on the wheel): Stage 4. Readers
+   of `runs/<name>/` do not yet know the `jackdaw_0.2.3/` level.
+5. The 22 later-stage readers of `raw_state` (facts F3) move with their stages (2 and 3).
+6. Not ported here: `test_wrapper_terminals.py`'s two `needs_model` tests and the curve-exporter test (Stage 3 consumers);
+   `test_run10_recipe.py`'s menu part (Stage 2).
+7. Linux core use: two overlaps of about 80 s on 2 cores (builder, steps 2-3) and short utility runs without `taskset`
+   (step 7 builder); otherwise one core per helper. Mac: up to 8 processes.
+8. Every helper report was saved by the coordinator where the helper harness refused the write; condensed copies keep every
+   number and line.
