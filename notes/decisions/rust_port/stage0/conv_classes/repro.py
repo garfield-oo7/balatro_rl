@@ -22,6 +22,8 @@ CASES = {
                  "G41: the Boss Tag's reroll sets boss_rerolled (Rust) vs not (42404f6)"),
     "suittie":  (700116, 2, ["changed_card"],
                  "G50: a suit-changed card keeps its creation suit tiebreak and loses original_value (Rust)"),
+    "addeddeck": (700103, 26, ["picked_card"],
+                 "G205: a Standard-pack pick is flagged added_to_deck (Rust) vs never (42404f6, converter writes false)"),
     "hook":     (700105, 24, ["areas.discard.front"],
                  "G57: The Hook discards its two cards in hand order (Rust) vs pick order (42404f6)"),
 }
@@ -48,6 +50,9 @@ def derived(snap, before, f):
         return [c["front"] for c in snap["areas"]["deck"][-3:]]      # draws take the last card (cardarea.lua:76-77)
     if f == "deck_bottom3":
         return [c["front"] for c in snap["areas"]["deck"][:3]]
+    if f == "picked_card":    # the Standard-pack card the pick put into the deck (C_5, Lucky)
+        return [{"front": c["front"], "center": c["center"], "added_to_deck": c["added_to_deck"]}
+                for c in snap["areas"]["deck"] if c["front"] == "C_5"]
     if f == "changed_card":   # every Ace of Spades after The World turned the targeted Ace of Hearts into one
         return [{k: c["base"][k] for k in ("suit", "value", "suit_nominal_original", "original_value")}
                 for a in snap["areas"].values() for c in a if c.get("front") == "S_A"]
