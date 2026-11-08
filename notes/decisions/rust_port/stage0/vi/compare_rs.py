@@ -29,7 +29,7 @@ def fa(a):
     return [int(a.action_type), a.entity_target, list(a.card_target) if a.card_target is not None else None]
 
 def group(variant):
-    if variant.startswith("held:c_aura") or variant.endswith(":c_aura"): return "aura:" + variant.split(":")[0]
+    if variant.startswith("held:c_aura") or variant.endswith(":c_aura"): return "aura:" + variant
     if variant.startswith("held:"): return "held_consumable"
     if variant.startswith("pack"): return variant.split(":")[0]
     return variant
@@ -82,12 +82,18 @@ for line in gzip.open(sys.argv[1], "rt"):
             only_rs = collections.Counter(e[0] for e in rs_tab if e not in py["table"])
             aura = key[1].startswith("aura")
             aura_ok = aura and rs_tab == aura_expected(py["table"], g)
+            aura_off_equal = None
+            if aura:  # the same table with edit (c) switched off must be 42404f6's, entry for entry and generator state
+                ce.AURA_EXPAND = False
+                rng2 = np.random.default_rng(py["K"]); tab2, _ = ce.table_for_game(env, g, rng2)
+                ce.AURA_EXPAND = True
+                aura_off_equal = [fa(a) for a in tab2] == py["table"] and str(rng2.bit_generator.state["state"]["state"]) == py["rng_after"]
             diffs.append({"id": c["id"], "seed": c["seed"], "t": c["t"], "variant": c["variant"], "phase": c["phase"],
                           "cfg": name, "len_py": len(py["table"]), "len_rs": len(rs_tab), "first_index": first,
                           "py_at": py["table"][first] if first < len(py["table"]) else None,
                           "rs_at": rs_tab[first] if first < len(rs_tab) else None,
                           "only_py_types": dict(only_py), "only_rs_types": dict(only_rs), "rng_equal": rng_eq,
-                          "aura_expansion_exact": aura_ok})
+                          "aura_expansion_exact": aura_ok, "aura_off_equal": aura_off_equal})
         if first_mask is None:
             first_mask = gm
     # mask parts the copy reads (the same for every config)

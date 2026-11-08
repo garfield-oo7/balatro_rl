@@ -49,6 +49,11 @@ SKIPPED_TYPES = frozenset({21, 22})                 # edit (a)
 IDLE_TYPES = frozenset({15, 16, 17, 18, 19, 20})    # edit (b)
 SWAP_J_L, SWAP_J_R, SWAP_H_L, SWAP_H_R, SORT_RANK, SORT_SUIT = 15, 16, 17, 18, 19, 20
 
+import os as _os
+# NOT a plan measure: probe only. 0.2.3 offers SellJoker/SellConsumable at round_eval (mask.rs:191-195, G203);
+# 42404f6 did not. VI_ROUND_EVAL_NO_SELL=1 drops them there, to show they are the only remaining difference.
+ROUND_EVAL_NO_SELL = _os.environ.get("VI_ROUND_EVAL_NO_SELL") == "1"
+AURA_EXPAND = True  # edit (c); False only in the parity check that the expansion is the sole difference
 # Measured, not corrected: (phase, type) -> count of states where the Rust mask's idle entries differ from 42404f6's.
 IDLE_DISAGREE: collections.Counter = collections.Counter()
 
@@ -218,6 +223,8 @@ class CompatGymEnv(_jw.BalatroGymnasiumEnv):
                 continue
             if not type_mask[t]:
                 continue
+            if ROUND_EVAL_NO_SELL and t in (9, 10) and _phase_str(game) == "round_eval":
+                continue
 
             if t in _SIMPLE_TYPES:
                 actions.append(_target_action(t))
@@ -249,7 +256,7 @@ class CompatGymEnv(_jw.BalatroGymnasiumEnv):
                             if legal_cards is None:
                                 legal_cards = tuple(np.nonzero(mask.card_mask)[0].tolist())
                             actions.extend(_card_actions(t, e_idx, legal_cards, min_cards, max_cards, rng))
-                        elif _is_aura(game, area, e_idx):    # edit (c)
+                        elif AURA_EXPAND and _is_aura(game, area, e_idx):    # edit (c)
                             for i, c in enumerate(game.hand):
                                 if c.edition is None:
                                     actions.append(FactoredAction(action_type=t, entity_target=e_idx, card_target=(i,)))

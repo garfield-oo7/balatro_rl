@@ -1,0 +1,32 @@
+== control no_gold
+   scaling {'state eq': 30, 'paid eq': 10, 'round state eq': 8, 'dollars eq': 2}
+   round_end_a {'state eq': 33, 'paid eq': 10, 'round state eq': 9, 'dollars eq': 2}
+   bull_plain ALL EQ
+   round_end_b ALL EQ
+   counters ALL EQ
+   rental_money {'state eq': 24, 'paid eq': 10, 'round state eq': 6, 'dollars eq': 2}
+   held_mime {'state eq': 18, 'paid eq': 9, 'round state eq': 3, 'dollars eq': 1}
+== control no_shatterproof
+   scaling {'mutations eq': 33}
+   round_end_a ALL EQ
+   bull_plain ALL EQ
+   round_end_b ALL EQ
+   counters ALL EQ
+   rental_money ALL EQ
+   held_mime {'score eq': 35, 'mutations eq': 34, 'mean eq': 3}
+== control live_cashout
+   scaling {'state eq': 12, 'paid eq': 0, 'round state eq': 0, 'dollars eq': 0}
+   round_end_a {'state eq': 12, 'paid eq': 0, 'round state eq': 0, 'dollars eq': 0}
+   bull_plain {'score eq': 12, 'state eq': 12, 'paid eq': 0, 'round state eq': 0, 'mean eq': 0, 'dollars eq': 0}
+   round_end_b {'state eq': 12, 'paid eq': 0, 'round state eq': 0, 'dollars eq': 0}
+   counters {'state eq': 12, 'paid eq': 0, 'round state eq': 0, 'dollars eq': 0}
+   rental_money {'state eq': 12, 'paid eq': 0, 'round state eq': 0, 'dollars eq': 0}
+   held_mime {'state eq': 12, 'paid eq': 0, 'round state eq': 0, 'dollars eq': 0}
+== control no_card_reset
+   scaling {'mutations eq': 0}
+   round_end_a {'mutations eq': 0}
+   bull_plain {'mutations eq': 0}
+   round_end_b {'mutations eq': 0}
+   counters {'mutations eq': 0}
+   rental_money {'mutations eq': 0}
+   held_mime {'mutations eq': 0}

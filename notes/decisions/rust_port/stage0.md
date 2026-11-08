@@ -19,11 +19,11 @@ Code: `notes/decisions/rust_port/stage0/`. Decision log: `notes/decisions/jackda
 | (iii) | Shop-origin boards via `from_dict`; Hiker, debuffed, scaling, editioned, Planet levels; `_passives` by engine step, 150 jokers, add and remove | `_passives`: **exact 1,816/1,816**; shop C stage-1 boards (pad route): **192/200 boards exact, 27,440 previews; the 8 others are the Bull/Bootstraps `dollar_buffer` fix (33 combos exact with it switched off) plus 1 Lucky-money combo open (goes to (i))** | `stage0/iii/` |
 | (iv) | Frozen-context tally routes (swap, pad) per full-deck reader and per combination, every sampled-hand caller; `from_dict` recomputes `tally` | **pad** (shop C stage 1, `hand_pool` uses the same boards and seeds): exact, every reader alone and combined ((iii)); **swap** (lookahead, depth 1 and 2 nodes): exact 2,638/2,638 combos; **swap + low bound** (discard menu, honest counters): exact 2,587/2,587; `from_dict` derives the tallies from the areas (no stored tally; every edited deck scored right). Still open: `deck_value` (C3) and `BoardSequence` ((x)) | `stage0/iii/` |
 | (v) | `debug_add` refill vs per-hand board: board classes where bit-equal | **measured**: refill equals the per-hand board on every combo when the sampled cards carry only default per-card fields (front, seal, edition, enhancement) and the board has no full-deck reader and no random effect; differs with Hiker `perma_bonus`, with Steel/Stone/Erosion/License/Wild readers, and on random boards (shared rng); 29 us vs 4.5 ms per hand | `stage0/v/refill_result.txt` |
-| (vi) | `CompatGymEnv` tables vs 42404f6 entry for entry on transferred states (oversized, forced selection) | not started | |
+| (vi) | `CompatGymEnv` tables vs 42404f6 entry for entry on transferred states (oversized, forced selection) | **equal** on 8,404/8,832 builds (2,208 states x budgets 218/200 x 500/640 slots; entries, mask, numpy generator state); 404 differ only by the Aura expansion (equal with it off); 24 by round-eval sells (G203, explained; proposed compatibility edit (e)); `consumable_target_info` 1,347/1,347; native lockstep 171/172 runs equal to game over with (e), the one left is G38 | `stage0/vi/report.md` |
 | (vii) | Divergence depth: greedy, greedy-discard, 30 non-panel seeds, both engines | **no divergence**: 30/30 seeds identical to game over for each player (1,081 steps, 162,512 combos equal); narrow scope (no jokers, Antes 1-2) | `stage0/vii/report.md` |
 | (viii) | `won` at an Ante 8 loss | **rechecked**: at an Ante 8 boss loss the raw `Game.won` and `run.won` are **True**; `game_state().won` is False, `.done` True; at a win `game_state().won` True. The plan's route (`game_state()`, never the raw flag) is right | `stage0/viii/won_result.txt` |
 | (ix) | Board and state counts and costs on 20 regenerated non-panel shop visits | **measured**: greedy + C, 34 visits (seeds 700201-700204): 7.7 boards and 247 hands per visit, 83% of hands refill-eligible; Python 0.30 s per visit, Rust estimated 0.12 s with the refill (0.52 s loading every hand). Greedy + C2 (stage 2), 22 visits: 2,232 hands per visit; Python 3.27 s, Rust estimated 6.4 s (one load per sequence hand) | `stage0/ix/cost_table.txt` |
-| (x) | `BoardSequence` on 10 regenerated stage-2 boards | not started | |
+| (x) | `BoardSequence` on 10 regenerated stage-2 boards | **exact** on 11 boards x 16 samples: winners, RNG on Python's streams, mutations, state 1,584/1,584 hands; payouts and round RNG 528/528; dollars 176/176; means 171/176, the 5 others `dollar_buffer` (gate 7/7); four negative controls each fail; untested cases listed | `stage0/x/report.md` |
 
 ## Case x route table (filled as results come in)
 
@@ -154,6 +154,8 @@ discard fixtures include Bootstraps under The Tooth, as the plan requires).
 |---|---|---|---|---|
 | Bull and Bootstraps read `dollars + dollar_buffer` (pre-named in the plan) | `joker/batch_b.rs:72-75, 165-169`, `joker/api.rs:155-158`, `card.rs:1046` | `jokers.py:1078-1081, 1187-1196` (frozen money) | Gold seal (iii), Lucky money (i), Matador on The Tooth (i) | totals of boards with Bull/Bootstraps and an in-hand dollar source; gate passes everywhere (switched off: bit-equal) |
 | Transfer-step classes O, M, Q, G, N, F, W, X (G182, G09, G39, G38, G50, G205, G57, G41) | see `conv_classes/report.md` | see there | `conv_classes/repro.py` | game flow after a play, sort, pack picks, round end; none changes a hand's score on a board |
+| G203: selling jokers and consumables at round eval (card.lua:1640-1653) | `crates/jackdaw-env/src/mask.rs:191-195` | `action_space.py:262-265` (CashOut and consumables only) | (vi) 700103 t=18 | the round-eval action table; **proposed handling: compatibility edit (e)** keeping 42404f6's round-eval legality (like edit (b) for G206), so tables stay equal entry for entry |
+| G206: idle swaps legal at more decision points | `mask.rs:169, 197, 237-238` | `action_space.py` legality | (vi) | handled by the plan's edit (b) |
 | G22: 8 Ball rolls only with consumable room (b8e8bba; Lua `card.lua:3106-3120`) | `joker/batch_c.rs:183-187` | `jokers.py:2108` (always rolls) | (ii) HP4 | the `8ball` stream when slots are full; no score or dollars change |
 
 ### (ix) counts and costs (prototype estimate, 9 Nov)
@@ -184,6 +186,13 @@ joker's own `extra` on the board by Python's count over Rust's (Steel Joker `1 +
 count`): exact when Python's count is 0 (`extra = 0`), otherwise only where the float result is bit-equal, checked per
 board. Not yet prototyped against Python; Stage 3 counts the case
 on its parity inputs, and if it occurs it is an owner question (recorded below).
+
+## Proposed compatibility measure for the council
+
+**(e) Round-eval sell legality** (from (vi)): `CompatGymEnv` keeps 42404f6's round-eval table (no SellJoker /
+SellConsumable at round eval), as edit (b) keeps 42404f6's idle legality. Reason: the one-to-one rule and table equality
+entry for entry; trained policies' indices keep their meaning. G203 stays recorded as a rule fix the policy cannot use.
+Alternative: admit G203 (round-eval UseConsumable indices then shift). Coordinator recommends (e).
 
 ## Owner questions raised at this gate
 

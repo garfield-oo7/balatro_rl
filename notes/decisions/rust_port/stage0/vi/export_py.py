@@ -121,6 +121,13 @@ for seed in range(lo, hi + 1):
                 emit(seed, t, "hand10_troubadour", h10, True)
                 emit(seed, t, "hand11_juggler_troubadour", bigger_hand(gs, ["j_juggler", "j_troubadour"], 3), True)
                 emit(seed, t, "hand12_jug_trou_turtle", bigger_hand(gs, ["j_juggler", "j_troubadour", "j_turtle_bean"], 4), True)
+                h12 = bigger_hand(gs, ["j_juggler", "j_troubadour", "j_turtle_bean"], 4)
+                h12["consumables"] = [create_consumable("c_star"), create_consumable("c_moon")]
+                emit(seed, t, "hand12_star_moon", h12, True)  # 4 x 218 entries: past 640 slots
+                h12a = bigger_hand(gs, ["j_juggler", "j_troubadour", "j_turtle_bean"], 4)
+                h12a["consumables"] = [create_consumable("c_star"), create_consumable("c_aura")]
+                emit(seed, t, "held:c_aura+c_star_hand12", h12a, True)
+                emit(seed, t, "bell12_star_moon", with_bell(h12, t + 5), True)
                 emit(seed, t, "bell8", with_bell(gs, t), True)
                 emit(seed, t, "bell10", with_bell(h10, t + 3), True)
             if p in ("selecting_hand", "shop", "blind_select") and done_sweep[p] < 3 and r["action"] is not None:
