@@ -1,0 +1,15 @@
+2026-11-09T05:03:24+08:00
+ 05:03:24 up  8:33,  1 user,  load average: 1.63, 1.41, 1.33
+governor cpu4: performance cur 4044157 kHz
+    PID PSR %CPU     ELAPSED COMMAND
+ 756474  12 35.7    04:30:43 Z:\home\lostcase\.local\share\Steam\steamapps\common\Balatro\Balatro.exe
+   2672   2  4.0    08:33:46 /home/lostcase/.t3/runtime/versions/0.1.1-nightly.20261020.3386/t3 serve
+ 756367   9  3.3    04:30:45 /home/lostcase/personal_projects/balatrollm-mastery/.venv/bin/python .venv/bin/balatrollm config/luna-train-pass3.yaml
+   5189  12  2.4    08:33:30 /opt/helium/helium --type=renderer --crashpad-handler-pid=5044 --enable-crash-reporter=,deb --change-stack-guard-on-fork=
+   2543   9  2.1    08:33:47 /usr/bin/gnome-shell --mode=ubuntu
+ 775190   4  2.1    04:25:12 /home/lostcase/.local/bin/claude --output-format stream-json --verbose --input-format stream-json --thinking adaptive --t
+ 756416   0  0.9    04:30:43 C:\windows\system32\winedevice.exe
+   4417  14  0.8    08:33:41 btop
+ 762462   6  0.7    04:29:01 /home/lostcase/.local/bin/claude --output-format stream-json --verbose --input-format stream-json --thinking adaptive --t
+   2221   8  0.6    08:33:48 /usr/bin/pipewire-pulse
+ 756386  10  0.5    04:30:44 /home/lostcase/.local/share/Steam/steamapps/common/Proton - Experimental/files/lib/wine/../../bin/wineserver
