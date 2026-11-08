@@ -71,7 +71,7 @@ skipped); the four old tests that read `raw_state` fail in `py-rust023` by desig
 | G38 Standard pick to the deck bottom; pack routing (+G60 Grim); bought playing card | rule fix | 15 / 13 / 19; 3 (2) / 0 / 0; 0 / 0 / 1 |
 | G50 suit tiebreak | rule fix | 10 / 8 / 11 (2 via Death) |
 | G57 The Hook discard order | rule fix | 8 / 16 / 0 |
-| G182 To Do List hand / payout | rule fix (unconfirmed against vanilla, Stage 0) | 4 / 9 / 12; payout 0 / 0 / 6 |
+| G182 To Do List hand / payout | rule fix (confirmed live upstream: 11580aa `docs/parity/gaps.md:130`, `v0.2.3:hand_eval.rs:62-66`; payout is its consequence) | 4 / 9 / 12; payout 0 / 0 / 6 |
 | G13 re-debuff (discard only; after an enhancement change, score-reading on 710074) | rule fix | 4 / 0 / 1; 0 / 0 / 1 |
 | G41 `boss_rerolled`, G42 `shop_free`, G59 Loyalty countdown | rule fix or missing state, unread | 2 / 4 / 0; 3 / 0 / 0; 1 / 0 / 0 |
 | G35 secret-hand visibility (obs [34], [39], [44]) | rule fix | 1 / 0 / 0 |
