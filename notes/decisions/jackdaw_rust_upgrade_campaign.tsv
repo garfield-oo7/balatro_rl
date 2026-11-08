@@ -1,0 +1,5 @@
+ts	phase	decision	why	evidence	result
+2026-11-08T15:07:25Z	start	jackdaw-rust-upgrade thread: facts-and-plan pass 42404f6 -> Rust 0.2.3	owner request 8 Nov ~23:30 SGT (relayed brief)	brief	facts committed 068c913
+2026-11-08T15:07:25Z	owner	GO: port to Rust (owner, ~23:10 SGT, relayed by Spectral thread)	upstream switched to Rust; Python engine bugs fixed in Rust	facts section 0	plan becomes a porting plan; 4ca7669
+2026-11-08T15:07:25Z	owner	Council rule: every stage reviewed in parallel by GPT-6.1-Sol (codex, high) and Claude Opus 5.5 (high); pass only when both agree; 3 rounds max then owner question; council agreement = owner approval; one-to-one port proven by parity; main switched only after full port passes	owner instruction relayed by Spectral thread, 8 Nov	relay message	pending: Fable plan in progress
+2026-11-08T15:07:25Z	process	Fable advisor (fresh sub-agent) planning; GO decision steered in mid-run	brief: facts -> fresh Fable advisor -> plan	advisor/jackdaw_rust_upgrade_plan.md (pending)	running
