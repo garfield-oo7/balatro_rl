@@ -90,6 +90,12 @@ Each was confirmed by running jackdaw (probe output in brackets) against the quo
   not been seen in the real game. Rare in practice: on White Stake the only thing that debuffs a joker is the
   Ante 8 showdown boss Crimson Heart (`game.lua:294`; Perishable stickers start at higher stakes), and Verdant Leaf
   debuffs playing cards, not jokers (`blind.lua:650`).
+  **Settled (8 Nov 2026):** the Ectoplasm wiki page (https://balatrowiki.org/w/Ectoplasm, quoted by the owner)
+  confirms the real game targets debuffed jokers, and reports a bug in the real game: Ectoplasm on a debuffed joker
+  (e.g. an expired Perishable) gives no slot, and selling it later loses a slot permanently. Cause in 1.0.1o:
+  `set_edition` grants the Negative slot only if `added_to_deck` (`card.lua:405-416`), which a debuffed joker lacks
+  (`card.lua:526-536`), while the removal paths still subtract later (`card.lua:686-697, 689, 4732-4737`). Whether
+  jackdaw should copy that bug is an open question for the owner.
 - **M6 (RNG order only, not checked by a probe). Immolate picks its five cards from a differently ordered list.**
   1.0.1o sorts the hand by `playing_card` id before `pseudoshuffle(temp_hand, pseudoseed('immolate'))`
   (`card.lua:1342-1344`); jackdaw shuffles the hand as held, rank-sorted (`consumables.py:1053-1054`). Counts and
