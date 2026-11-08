@@ -22,7 +22,7 @@ Code: `notes/decisions/rust_port/stage0/`. Decision log: `notes/decisions/jackda
 | (vi) | `CompatGymEnv` tables vs 42404f6 entry for entry on transferred states (oversized, forced selection) | not started | |
 | (vii) | Divergence depth: greedy, greedy-discard, 30 non-panel seeds, both engines | **no divergence**: 30/30 seeds identical to game over for each player (1,081 steps, 162,512 combos equal); narrow scope (no jokers, Antes 1-2) | `stage0/vii/report.md` |
 | (viii) | `won` at an Ante 8 loss | **rechecked**: at an Ante 8 boss loss the raw `Game.won` and `run.won` are **True**; `game_state().won` is False, `.done` True; at a win `game_state().won` True. The plan's route (`game_state()`, never the raw flag) is right | `stage0/viii/won_result.txt` |
-| (ix) | Board and state counts and costs on 20 regenerated non-panel shop visits | not started | |
+| (ix) | Board and state counts and costs on 20 regenerated non-panel shop visits | **measured**: greedy + C, 34 visits (seeds 700201-700204): 7.7 boards and 247 hands per visit, 83% of hands refill-eligible; Python 0.30 s per visit, Rust estimated 0.12 s with the refill (0.52 s loading every hand). Greedy + C2 (stage 2), 22 visits: 2,232 hands per visit; Python 3.27 s, Rust estimated 6.4 s (one load per sequence hand) | `stage0/ix/cost_table.txt` |
 | (x) | `BoardSequence` on 10 regenerated stage-2 boards | not started | |
 
 ## Case x route table (filled as results come in)
@@ -154,9 +154,40 @@ discard fixtures include Bootstraps under The Tooth, as the plan requires).
 | Bull and Bootstraps read `dollars + dollar_buffer` (pre-named in the plan) | `joker/batch_b.rs:72-75, 165-169`, `joker/api.rs:155-158`, `card.rs:1046` | `jokers.py:1078-1081, 1187-1196` (frozen money) | Gold seal (iii), Lucky money (i), Matador on The Tooth (i) | totals of boards with Bull/Bootstraps and an in-hand dollar source; gate passes everywhere (switched off: bit-equal) |
 | G22: 8 Ball rolls only with consumable room (b8e8bba; Lua `card.lua:3106-3120`) | `joker/batch_c.rs:183-187` | `jokers.py:2108` (always rolls) | (ii) HP4 | the `8ball` stream when slots are full; no score or dollars change |
 
+### (ix) counts and costs (prototype estimate, 9 Nov)
+
+Python: greedy + arm C and greedy + arm C2 through `scripted_shop.play_seed` on non-panel seeds 700201-700204
+(`ix/visits_py.py`, `Valuation._eval` and `Scorer.total` wrapped to count; refill eligibility per (v)'s class rule).
+Rust primitives measured on the (iii) boards (`ix/rust_costs.txt`): `from_dict` 2.0 ms, `clone` 9 us, `preview_play`
+17 us, refill 29 us per hand; the prototype's own `shop_board` edit + load takes 5.4 ms because it deep-copies the whole
+base dict in Python, which the Stage 2 module should avoid. Stage 2 hands are costed as one load + previews + one real
+play (0.1 ms, assumed) plus one load per round end; (x) replaces that with a measurement. Speed is not a gate (plan
+section 10); the plan's forecast for C (0.12-0.5 s per visit) holds; C2 is about 2x slower than Python unless the
+sequence re-edit avoids a full load per hand.
+
+### (iv) `deck_value` (C3): route and a predicted owner question (analysis, 9 Nov)
+
+`DeckValuation._score` scores the Tarot-changed pool cards on C's frozen view of the **live** state
+(`deck_value.py:140-155` builds `base._view(...)` from `self.raw`), so Python's tallies (`steel_tally`, `stone_tally`,
+`enhanced_card_count`, `playing_cards_count`, `deck_cards_remaining`; read by the jokers through the snapshot,
+42404f6 `scoring.py:475-480`) are the counts before the Tarot. Rust derives the tallies from the cards on the board each
+frame (`game.rs:340-345`). Route: the pad route with synthetic pads carrying the enhancements needed so that deck +
+hand reproduce the pre-Tarot counts (Steel, Stone, enhanced), deck length and `starting_deck_size` as in (iii). It is
+exact whenever the changed hand holds no more cards of a category than the whole pre-Tarot deck. It cannot be exact when
+a held Steel Joker (or Stone Joker) meets a Tarot that adds that enhancement (The Chariot, The Tower) and every card of
+that category in the deck (often none) is in the sampled hand: Python's frozen count is then lower than the cards Rust
+sees, and no board edit lowers a derived tally. Driver's License is never affected (16 cards cannot be crossed by a hand
+of at most 14); Blue Joker and Erosion are adjusted by pads. Not yet prototyped against Python; Stage 3 counts the case
+on its parity inputs, and if it occurs it is an owner question (recorded below).
+
 ## Owner questions raised at this gate
 
-None yet.
+Predicted, not yet raised (each becomes a question only if its stage's parity inputs contain the case):
+
+1. **C3 deck valuation with Steel Joker or Stone Joker and The Chariot or The Tower** ((iv) above). Python valued the
+   Tarot with the pre-Tarot Steel or Stone count; Rust counts the changed card. Options: (a) keep Python's value by
+   another route if one is found at Stage 3; (b) admit Rust's count for this case as a deliberate C3 change; (c) leave
+   the case out of C3's valuation. Coordinator's recommendation, if it occurs: (b), with its count.
 
 ## Converter notes
 
