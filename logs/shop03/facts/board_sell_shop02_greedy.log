@@ -1,0 +1,4 @@
+shop02_s1     arm A greedy  n=300 blinds 13.61 hand-phase sells/game 0.04 games with any 3 | board dumps in 3 games (3 at a boss) | end empty at ante>=4 2 | dump blinds {'The Manacle': 2, 'The Serpent': 1}
+shop02_s2     arm A greedy  n=300 blinds 13.80 hand-phase sells/game 0.20 games with any 22 | board dumps in 7 games (6 at a boss) | end empty at ante>=4 7 | dump blinds {'The Water': 1, 'Crimson Heart': 1, 'Small Blind': 1, 'The Serpent': 1, 'Amber Acorn': 1, 'The Fish': 1}
+shop02_s3     arm A greedy  n=300 blinds 13.52 hand-phase sells/game 0.07 games with any 8 | board dumps in 5 games (4 at a boss) | end empty at ante>=4 2 | dump blinds {'The Pillar': 1, 'The Goad': 1, 'Big Blind': 1, 'Amber Acorn': 1, 'The Serpent': 1}
+seconds 252

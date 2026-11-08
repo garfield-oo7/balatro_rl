@@ -1,0 +1,29 @@
+ft01_s1@1M C greedy:
+   seed 300029 ante 4 slot 2 The Manacle  sells 5 jokers before 5 -> ended here
+   seed 300059 ante 8 slot 2 Amber Acorn  sells 5 jokers before 5 -> ended here
+   seed 300112 ante 5 slot 2 The Serpent  sells 4 jokers before 5 -> ended here
+   seed 300147 ante 5 slot 2 The Serpent  sells 5 jokers before 5 -> ended here
+   seed 300201 ante 6 slot 2 The Serpent  sells 4 jokers before 5 -> ended here
+shop02_s1 A sampled:
+   seed 300170 ante 1 slot 2 The Manacle  sells 2 jokers before 2 -> survived (game ended at 11 blinds)
+ft01_s2@1M C sampled:
+   seed 300129 ante 7 slot 2 The Manacle  sells 5 jokers before 5 -> ended here
+ft01_s2@1M C greedy:
+   seed 300013 ante 5 slot 2 The Manacle  sells 5 jokers before 5 -> ended here
+   seed 300068 ante 3 slot 0 Small Blind  sells 3 jokers before 3 -> ended here
+   seed 300100 ante 8 slot 2 Violet Vessel sells 5 jokers before 5 -> ended here
+   seed 300169 ante 1 slot 2 The Hook     sells 2 jokers before 2 -> ended here
+   seed 300175 ante 6 slot 2 The Water    sells 5 jokers before 5 -> ended here
+ft01_s3@1M C sampled:
+   seed 300211 ante 8 slot 2 Amber Acorn  sells 5 jokers before 5 -> ended here
+   seed 300248 ante 2 slot 2 The Manacle  sells 2 jokers before 2 -> ended here
+ft01_s3@1M C greedy:
+   seed 300068 ante 3 slot 2 The Tooth    sells 3 jokers before 3 -> ended here
+   seed 300137 ante 3 slot 0 Small Blind  sells 4 jokers before 4 -> ended here
+   seed 300158 ante 1 slot 1 Big Blind    sells 2 jokers before 2 -> ended here
+   seed 300169 ante 1 slot 2 The Hook     sells 2 jokers before 2 -> ended here
+   seed 300211 ante 8 slot 2 Amber Acorn  sells 5 jokers before 5 -> ended here
+   seed 300219 ante 1 slot 1 Big Blind    sells 2 jokers before 2 -> ended here
+   seed 300226 ante 1 slot 2 The Window   sells 2 jokers before 2 -> ended here
+   seed 300253 ante 1 slot 2 The Goad     sells 2 jokers before 2 -> ended here
+   seed 300288 ante 3 slot 0 Small Blind  sells 2 jokers before 2 -> ended here

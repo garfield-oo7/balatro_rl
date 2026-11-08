@@ -29,6 +29,7 @@ def configs():
         yield (f"ft01_s{k}@1M", f"runs/ft01_s{k}/ckpt/ppo_1000000_steps.zip", "C", False, dict(discard_menu=True, actions=640))
         yield (f"ft01_s{k}@1M", f"runs/ft01_s{k}/ckpt/ppo_1000000_steps.zip", "C", True, dict(discard_menu=True, actions=640))
         yield (f"shop02_s{k}", f"runs/shop02_s{k}/final.zip", "A", False, dict(discard_menu=True, actions=640, shop_actions=True))
+        yield (f"shop02_s{k}", f"runs/shop02_s{k}/final.zip", "A", True, dict(discard_menu=True, actions=640, shop_actions=True))
 
 
 def job(args):
@@ -100,10 +101,12 @@ def main():
     p.add_argument("--workers", type=int, default=6)
     p.add_argument("--chunks", type=int, default=2)
     p.add_argument("--out", required=True)
+    p.add_argument("--only", nargs="*", default=None, help="keep configs whose 'agent:arm:mode' contains one of these strings")
     a = p.parse_args()
     seeds = list(range(OFFSET, OFFSET + a.games))
     step = -(-len(seeds) // a.chunks)
-    jobs = [(*c, seeds[i:i + step]) for c in configs() for i in range(0, len(seeds), step)]
+    keep = lambda c: a.only is None or any(o in f"{c[0]}:{c[2]}:{'greedy' if c[3] else 'sampled'}" for o in a.only)  # noqa: E731
+    jobs = [(*c, seeds[i:i + step]) for c in configs() if keep(c) for i in range(0, len(seeds), step)]
     t0 = time.perf_counter()
     with ProcessPoolExecutor(a.workers) as pool:
         parts = list(pool.map(job, jobs))

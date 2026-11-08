@@ -1,0 +1,19 @@
+ft01_s1@1M 300029 {"ante": 4, "blind": "The Manacle", "hands_left": 4, "discards_left": 4, "chips": 0, "target": 10000, "dollars": 7, "jokers": ["?", "?", "?", "?", "?"]} end blinds 11
+ft01_s1@1M 300059 {"ante": 8, "blind": "Amber Acorn", "hands_left": 4, "discards_left": 4, "chips": 0, "target": 100000, "dollars": 63, "jokers": ["?", "?", "?", "?", "?"]} end blinds 23
+ft01_s1@1M 300112 {"ante": 5, "blind": "The Serpent", "hands_left": 3, "discards_left": 3, "chips": 3162, "target": 22000, "dollars": 11, "jokers": ["?", "?", "?", "?"]} end blinds 14
+ft01_s1@1M 300147 {"ante": 5, "blind": "The Serpent", "hands_left": 2, "discards_left": 3, "chips": 7200, "target": 22000, "dollars": 4, "jokers": ["?", "?", "?", "?", "?"]} end blinds 14
+ft01_s1@1M 300201 {"ante": 6, "blind": "The Serpent", "hands_left": 1, "discards_left": 3, "chips": 21060, "target": 40000, "dollars": 22, "jokers": ["?", "?", "?", "?"]} end blinds 17
+ft01_s2@1M 300013 {"ante": 5, "blind": "The Manacle", "hands_left": 4, "discards_left": 2, "chips": 0, "target": 22000, "dollars": 8, "jokers": ["?", "?", "?", "?", "?"]} end blinds 14
+ft01_s2@1M 300068 {"ante": 3, "blind": "Small Blind", "hands_left": 4, "discards_left": 0, "chips": 0, "target": 2000, "dollars": 3, "jokers": ["?", "?", "?"]} end blinds 6
+ft01_s2@1M 300100 {"ante": 8, "blind": "Violet Vessel", "hands_left": 4, "discards_left": 4, "chips": 0, "target": 300000, "dollars": 29, "jokers": ["?", "?", "?", "?", "?"]} end blinds 23
+ft01_s2@1M 300169 {"ante": 1, "blind": "The Hook", "hands_left": 4, "discards_left": 0, "chips": 0, "target": 600, "dollars": 3, "jokers": ["?", "?"]} end blinds 2
+ft01_s2@1M 300175 {"ante": 6, "blind": "The Water", "hands_left": 4, "discards_left": 0, "chips": 0, "target": 40000, "dollars": 24, "jokers": ["?", "?", "?", "?", "?"]} end blinds 17
+ft01_s3@1M 300068 {"ante": 3, "blind": "The Tooth", "hands_left": 3, "discards_left": 0, "chips": 68, "target": 4000, "dollars": -5, "jokers": ["?", "?", "?"]} end blinds 8
+ft01_s3@1M 300137 {"ante": 3, "blind": "Small Blind", "hands_left": 1, "discards_left": 0, "chips": 348, "target": 2000, "dollars": 4, "jokers": ["?", "?", "?", "?"]} end blinds 6
+ft01_s3@1M 300158 {"ante": 1, "blind": "Big Blind", "hands_left": 3, "discards_left": 0, "chips": 66, "target": 450, "dollars": -4, "jokers": ["?", "?"]} end blinds 1
+ft01_s3@1M 300169 {"ante": 1, "blind": "The Hook", "hands_left": 4, "discards_left": 0, "chips": 0, "target": 600, "dollars": 3, "jokers": ["?", "?"]} end blinds 2
+ft01_s3@1M 300211 {"ante": 8, "blind": "Amber Acorn", "hands_left": 3, "discards_left": 0, "chips": 90585, "target": 100000, "dollars": 16, "jokers": ["?", "?", "?", "?", "?"]} end blinds 23
+ft01_s3@1M 300219 {"ante": 1, "blind": "Big Blind", "hands_left": 2, "discards_left": 0, "chips": 30, "target": 450, "dollars": 0, "jokers": ["?", "?"]} end blinds 1
+ft01_s3@1M 300226 {"ante": 1, "blind": "The Window", "hands_left": 1, "discards_left": 0, "chips": 282, "target": 600, "dollars": 3, "jokers": ["?", "?"]} end blinds 2
+ft01_s3@1M 300253 {"ante": 1, "blind": "The Goad", "hands_left": 3, "discards_left": 0, "chips": 40, "target": 600, "dollars": 2, "jokers": ["?", "?"]} end blinds 2
+ft01_s3@1M 300288 {"ante": 3, "blind": "Small Blind", "hands_left": 4, "discards_left": 0, "chips": 0, "target": 2000, "dollars": 6, "jokers": ["?", "?"]} end blinds 6

@@ -1,0 +1,10 @@
+ft01_s1@1M    arm C sampled n=300 blinds 10.77 hand-phase sells/game 0.02 games with any 2 | board dumps in 0 games (0 at a boss) | end empty at ante>=4 0 | dump blinds {}
+ft01_s1@1M    arm C greedy  n=300 blinds 11.45 hand-phase sells/game 0.08 games with any 5 | board dumps in 5 games (5 at a boss) | end empty at ante>=4 5 | dump blinds {'The Serpent': 3, 'The Manacle': 1, 'Amber Acorn': 1}
+shop02_s1     arm A sampled n=300 blinds 12.28 hand-phase sells/game 0.04 games with any 6 | board dumps in 1 games (1 at a boss) | end empty at ante>=4 0 | dump blinds {'The Manacle': 1}
+ft01_s2@1M    arm C sampled n=300 blinds 10.80 hand-phase sells/game 0.05 games with any 9 | board dumps in 1 games (1 at a boss) | end empty at ante>=4 1 | dump blinds {'The Manacle': 1}
+ft01_s2@1M    arm C greedy  n=300 blinds 11.79 hand-phase sells/game 0.19 games with any 26 | board dumps in 5 games (4 at a boss) | end empty at ante>=4 3 | dump blinds {'The Manacle': 1, 'Small Blind': 1, 'Violet Vessel': 1, 'The Hook': 1, 'The Water': 1}
+shop02_s2     arm A sampled n=300 blinds 11.83 hand-phase sells/game 0.09 games with any 14 | board dumps in 0 games (0 at a boss) | end empty at ante>=4 0 | dump blinds {}
+ft01_s3@1M    arm C sampled n=300 blinds 11.07 hand-phase sells/game 0.07 games with any 15 | board dumps in 2 games (2 at a boss) | end empty at ante>=4 1 | dump blinds {'Amber Acorn': 1, 'The Manacle': 1}
+ft01_s3@1M    arm C greedy  n=300 blinds 11.61 hand-phase sells/game 0.15 games with any 25 | board dumps in 9 games (5 at a boss) | end empty at ante>=4 1 | dump blinds {'Small Blind': 2, 'Big Blind': 2, 'The Tooth': 1, 'The Hook': 1, 'Amber Acorn': 1, 'The Window': 1}
+shop02_s3     arm A sampled n=300 blinds 12.67 hand-phase sells/game 0.03 games with any 7 | board dumps in 0 games (0 at a boss) | end empty at ante>=4 0 | dump blinds {}
+seconds 2081
