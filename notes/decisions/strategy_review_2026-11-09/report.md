@@ -3,7 +3,12 @@
 Coordinator: Claude Opus 5.5 (this thread). Inputs: `facts.md` (this folder), two independent reviews on the same brief,
 `review_sol.md` (GPT-6.1-Sol, high effort, via T3 delegate_task) and `review_opus.md` (Claude Opus 5.5, high effort, via
 T3 delegate_task; it consulted the built-in advisor tool twice). Every reviewer claim used below was checked against the
-files; section 4 lists the checks and the corrections. Nothing was trained, played or evaluated.
+files; section 4 lists the checks and the corrections. The built-in advisor tool (Claude Fable) reviewed this synthesis
+before it was sent. Nothing was trained, played or evaluated.
+
+Caveat on agreement: both briefs listed example directions (search, value function, Mac, curriculum, imitation, process).
+Where the reviewers agree on those, the agreement is partly anchored by the list and weaker than two blind convergences.
+The win-clustering finding and the Rust plan's own forecast were not in the brief.
 
 ## 1. Verdict
 
@@ -89,6 +94,8 @@ Corrected:
   `jackdaw_upgrade_campaign.tsv` 2026-11-01T03:10:48Z). It was deferred by decision, not forgotten.
 - Opus's "the wins come from lucky deals, not from skill" is too strong in wording: shop02 wins different deals than C, so
   policy matters. The fair reading is "today's skill wins only the easiest few percent of deals".
+- Opus's premise for 2a holds: the shop head reads item and joker encodings, costs and affordability, but no computed
+  value (`scripts/shop_view.py:1-30`).
 - Opus's Mac estimates (4-5x combined throughput; 3 seeds x 10M in 11-12 h) are unmeasured. The Mac is now doing Rust
   port helper jobs.
 
@@ -119,12 +126,17 @@ training-state choice, never as a reward term; evaluation stays the full-run pan
 4. **Put the MacBook back on training.** Both reviewers. A 10-minute smoke of shop02's recipe with 1, 2 and 3 runs side
    by side tells the real figure. Models replay identically across machines (README.md:133). The Rust helper jobs would
    have to yield it for those hours.
-5. **Rust port: scope it down (owner decision, Q2).** The port's own plan forecasts about 1x on shop C and 1.2-1.6x on the
-   honest-menu recipes, for 7-9 agent-weeks, with speed "not part of done". I recommend pausing after Stage 1 is gated,
-   and reopening it when recommendation 3 shows shop search pays and needs more simulations than Python gives (then a
-   native Rust search route with its own baselines), or when Blue Deck or a Rust-only rule fix needs it. Sol's middle
-   path (continue, add a real-workload speed gate, defer historical retrains) is the reasonable alternative. This review
-   does not steer the port thread; the owner decides.
+5. **Rust port: keep it, but let it not hold up the strategy work (owner decision, Q2).** The owner chose to port on
+   8 Nov because upstream moved to Rust and fixes Python-engine bugs only there (`jackdaw-rust-upgrade` campaign log,
+   2026-11-08T15:07:25Z). That is a maintenance and fidelity reason, and it stands; speed was not the reason. The port's own
+   plan forecasts about 1x on shop C and 1.2-1.6x on the honest-menu recipes for 7-9 agent-weeks, so it will not speed up
+   the next block either. Recommendation (Sol's middle path, chosen over Opus's "pause after Stage 1" because of the
+   owner's reason): the port continues at its own pace on at most 2 cores; the Mac and the box go to the strategy block
+   first; the historical retrain chain (owner decision 1, option B, 30-40 box-hours) waits until the new direction has a
+   result, so only recipes still in use are rebuilt; and the port records a speed table on real workloads (shop C visits,
+   lookahead decisions, game copies for search) as information, not a pass condition. If recommendation 3 shows shop
+   search pays and needs more simulations than Python gives, a native Rust search route becomes the reason to speed the
+   port up. This review does not steer the port thread.
 6. **Approve work in sequences, not single steps.** One owner round approves two or three experiments with pre-registered
    branch rules (for example: shop03; then 2a; if Ante 6-8 pass rates rise, 2b at 10M; else 3). Keep the fresh freeze
    review and the result review; make per-seed advisor rounds exception-only. Fix the stale Fable lines in AGENTS.md and
@@ -134,22 +146,26 @@ training-state choice, never as a reward term; evaluation stays the full-run pan
 shop budget; reading 300-seed win counts as evidence; justifying work by board-dump fixes (0.02 blinds per game);
 treating the plain-env 20x Rust number as a speedup for this project's recipes.
 
-**shop03:** run it as round 4 recommends, including the control arm, preferably with seeds and control side by side on
-the Mac if it is free. Treat it as the last single-change step on this recipe, and build recommendation 1 and 2a's
+**shop03:** run it as round 4 recommends, including the control arm. Running seeds and control side by side on the Mac
+is possible only if the 10-minute smoke shows it: README's "three runs cost about 10%" was measured on run07's recipe, not
+on shop03's 5 envs + 4 learner threads, and parallel lanes would change the owner's 6-worker budget (round 3 Q2). Treat it as the last single-change step on this recipe, and build recommendation 1 and 2a's
 tooling while it trains.
 
 ## 6. Questions for the owner (one round)
 
 1. Adopt the direction change (recommendations 1-3: win panel, scored shop + late-game curriculum, shop search) as the
    next block after shop03? A yes / B keep the single-change shop line / C other. Rec A.
-2. Rust port scope? A pause after Stage 1's gate, reopen on the conditions in 5 / B continue the full one-to-one port as
-   planned / C continue, add a real-workload speed gate, defer historical retrains. Rec A (C acceptable).
+2. Rust port pacing? A continue at its own pace, strategy block first on the Mac and box, historical retrains wait for the
+   new direction's result, a real-workload speed table recorded / B continue exactly as planned / C pause after Stage 1.
+   Rec A.
 3. MacBook for training: free it from Rust helper jobs for a 10-minute shop02-recipe speed smoke, then use it for shop03 and
    later runs? Yes / no. Rec yes.
 4. Add a 3,000-seed win panel for final candidates, with per-ante pass rates as a standing secondary? Yes / no. Rec yes.
-5. shop03: answer round 4 as recommended (control arm yes), run on the Mac in parallel if free? Yes / changes. Rec yes.
+5. shop03: answer round 4 as recommended (control arm yes); move it to the Mac only if the smoke supports it? Yes / changes.
+   Rec yes.
 6. Approve future work as sequences with branch rules; per-seed advisor rounds only on exceptions? Yes / no. Rec yes.
 7. Interim milestone: 5% wins on the 3,000-seed panel, keeping the 50% Blue Deck bar? Yes / other. Rec yes.
 8. Fix the stale lines in AGENTS.md / `campaign_protocol.md` (Fable sub-agents; "at L1"; own-shop wins)? Yes / no. Rec yes.
-9. File the upstream API request (cheap hand/deck setter, RNG-controlled previews), text shown to you first? Now / later.
-   Rec later, with recommendation 3's result as the measurement behind it.
+
+Not asked: upstream filings. The owner settled them on 9 Nov in the port thread ("none now beyond the Aura PR; any later
+filing needs its own measurement"). This review agrees; a shop-search result (recommendation 3) would be that measurement.

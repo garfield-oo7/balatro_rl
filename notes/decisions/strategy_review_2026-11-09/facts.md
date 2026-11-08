@@ -4,6 +4,14 @@ Gathered by the strategy-review thread (Claude Opus 5.5) from the files named in
 except reads of files, `systemctl --user list-units`, `uptime` and `git show`. Branch `analysis/strategy-review-2026-11-09`
 from local `main` at `38087c5`. Numbers are copied from the files; where a number is computed here, it says so.
 
+**Corrections (9 Nov, after the reviews; details in `report.md` section 4).** (1) The win-rate interval in sections 1
+and 7 is wrong: Wilson 95% for 3/300 is 0.34-2.90%, 4/300 0.52-3.38%, 5/900 0.24-1.29%; a 300-seed panel detects large
+jumps, not small changes near 1%. (2) Section 3 mixes definitions: 68% in reach is the full label; the 84/48/40% bands are
+the deterministic definition (62% overall). (3) Section 6 omits the reward's -0.02 per step (`scripts/balatro_wrappers.py:8,161`).
+(4) Section 5's plan path exists only on branch `jackdaw-rust-upgrade`. (5) Section 1: the survey gives "skilled human ~70%"
+(`02_research_survey.md:131`); makemake's 74.6% is a pylatro number with a full-state oracle. Also missing: only 15 of 300
+panel deals have ever been won by any agent.
+
 Conventions: "blinds" = mean blinds beaten per panel game (300 game seeds, 100000-100299); a win = 24 blinds. "± " on a
 single row is the 95% CI over the 300 panel games; "copies-mean" is the mean of paired per-game-seed differences over the
 3 training seeds with its CI. Rows on jackdaw 42404f6 are in `data/jackdaw_42404f6/eval_summary.csv`; earlier ones in
