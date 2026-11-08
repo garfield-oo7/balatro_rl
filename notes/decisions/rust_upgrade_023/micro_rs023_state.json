@@ -1,0 +1,38 @@
+{
+ "n": 300,
+ "to_dict": {
+  "best_us": 2548.956,
+  "median_us": 2613.357,
+  "spread_us": 124.75
+ },
+ "from_dict": {
+  "best_us": 3163.005,
+  "median_us": 3284.874,
+  "spread_us": 235.237
+ },
+ "clone + replace_state": {
+  "best_us": 3159.399,
+  "median_us": 3227.074,
+  "spread_us": 135.067
+ },
+ "swap hand (to_dict, edit, clone, replace_state)": {
+  "best_us": 5931.633,
+  "median_us": 6202.973,
+  "spread_us": 444.083
+ },
+ "clone + debug_add joker": {
+  "best_us": 8.223,
+  "median_us": 8.296,
+  "spread_us": 0.177
+ },
+ "new board (GameBuilder, select_blind, 5 jokers, build)": {
+  "best_us": 57.399,
+  "median_us": 57.965,
+  "spread_us": 0.928
+ },
+ "swap hand + preview_play flush": {
+  "best_us": 3180.29,
+  "median_us": 3183.072,
+  "spread_us": 1631.237
+ }
+}
