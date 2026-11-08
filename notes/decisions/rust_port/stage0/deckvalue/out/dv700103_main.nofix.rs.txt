@@ -1,0 +1,62 @@
+control nofix seed 700103 mode main frozen {'deck_cards_remaining': 46, 'playing_cards_count': 46, 'steel_tally': 2, 'stone_tally': 2, 'enhanced_card_count': 16, 'starting_deck_size': 52} conv_check [46, []]
+tarot          set      valued skip boards  combos   equal | infeas combos plain= naive= nudge=
+c_chariot      none          5    0    160     676     676 |      0      0      0      0      0
+c_tower        none          5    0    160     676     676 |      0      0      0      0      0
+c_strength     none          5    0    160     734     734 |      0      0      0      0      0
+c_hanged_man   none          5    0    160     714     714 |      0      0      0      0      0
+c_death        none          5    0    160     728     728 |      0      0      0      0      0
+c_empress      none          5    0    160     718     718 |      0      0      0      0      0
+c_star         none          5    0    160     690     690 |      0      0      0      0      0
+c_cryptid      none          0    5      0       0       0 |      0      0      0      0      0
+c_chariot      steel         5    0    159     673     408 |      1      3      0      3      3  MISMATCH e.g. ('after', 0, ([0, 2, 3, 5, 7], 663, 758), {'infeasible': [], 'fixed': True, 'rc': {'steel': 3, 'stone': 2, 'enh': 16}, 'hc': {'steel': 1, 'stone': 0, 'enh': 3}})
+c_tower        steel         5    0    160     676     606 |      0      0      0      0      0  MISMATCH e.g. ('after', 0, ([0, 1, 3, 4], 756, 647), {'infeasible': [], 'fixed': True, 'rc': {'steel': 1, 'stone': 3, 'enh': 16}, 'hc': {'steel': 1, 'stone': 1, 'enh': 3}})
+c_strength     steel         5    0    160     734     734 |      0      0      0      0      0
+c_hanged_man   steel         5    0    160     714     714 |      0      0      0      0      0
+c_death        steel         5    0    160     728     660 |      0      0      0      0      0  MISMATCH e.g. ('after', 2, ([2, 3], 78, 67), {'infeasible': [], 'fixed': True, 'rc': {'steel': 1, 'stone': 2, 'enh': 15}, 'hc': {'steel': 0, 'stone': 0, 'enh': 2}})
+c_empress      steel         5    0    160     718     647 |      0      0      0      0      0  MISMATCH e.g. ('after', 2, ([2, 3], 78, 67), {'infeasible': [], 'fixed': True, 'rc': {'steel': 1, 'stone': 2, 'enh': 17}, 'hc': {'steel': 0, 'stone': 0, 'enh': 4}})
+c_star         steel         5    0    160     690     690 |      0      0      0      0      0
+c_cryptid      steel         0    5      0       0       0 |      0      0      0      0      0
+c_chariot      stone         5    0    160     676     605 |      0      0      0      0      0  MISMATCH e.g. ('after', 0, ([0, 1, 2, 4], 224, 174), {'infeasible': [], 'fixed': True, 'rc': {'steel': 3, 'stone': 1, 'enh': 16}, 'hc': {'steel': 2, 'stone': 0, 'enh': 3}})
+c_tower        stone         5    0    160     676     409 |      0      0      0      0      0  MISMATCH e.g. ('after', 0, ([0, 1, 3, 4], 990, 1215), {'infeasible': [], 'fixed': True, 'rc': {'steel': 1, 'stone': 3, 'enh': 16}, 'hc': {'steel': 1, 'stone': 1, 'enh': 3}})
+c_strength     stone         5    0    160     734     734 |      0      0      0      0      0
+c_hanged_man   stone         5    0    160     714     714 |      0      0      0      0      0
+c_death        stone         5    0    160     728     698 |      0      0      0      0      0  MISMATCH e.g. ('after', 0, ([0], 95, 120), {'infeasible': [], 'fixed': True, 'rc': {'steel': 1, 'stone': 3, 'enh': 16}, 'hc': {'steel': 0, 'stone': 1, 'enh': 4}})
+c_empress      stone         5    0    160     718     684 |      0      0      0      0      0  MISMATCH e.g. ('after', 1, ([0, 1, 2, 5, 6], 1524, 1224), {'infeasible': [], 'fixed': True, 'rc': {'steel': 2, 'stone': 1, 'enh': 16}, 'hc': {'steel': 1, 'stone': 0, 'enh': 5}})
+c_star         stone         5    0    160     690     690 |      0      0      0      0      0
+c_cryptid      stone         0    5      0       0       0 |      0      0      0      0      0
+c_chariot      license       5    0    160     676     676 |      0      0      0      0      0
+c_tower        license       5    0    160     676     676 |      0      0      0      0      0
+c_strength     license       5    0    160     734     734 |      0      0      0      0      0
+c_hanged_man   license       5    0    160     714     714 |      0      0      0      0      0
+c_death        license       5    0    160     728     656 |      0      0      0      0      0  MISMATCH e.g. ('after', 2, ([2, 3], 168, 56), {'infeasible': [], 'fixed': True, 'rc': {'steel': 1, 'stone': 2, 'enh': 15}, 'hc': {'steel': 0, 'stone': 0, 'enh': 2}})
+c_empress      license       5    0    160     718     718 |      0      0      0      0      0
+c_star         license       5    0    160     690     690 |      0      0      0      0      0
+c_cryptid      license       0    5      0       0       0 |      0      0      0      0      0
+c_chariot      blue          5    0    160     676     676 |      0      0      0      0      0
+c_tower        blue          5    0    160     676     676 |      0      0      0      0      0
+c_strength     blue          5    0    160     734     734 |      0      0      0      0      0
+c_hanged_man   blue          5    0    160     714     714 |      0      0      0      0      0
+c_death        blue          5    0    160     728     728 |      0      0      0      0      0
+c_empress      blue          5    0    160     718     718 |      0      0      0      0      0
+c_star         blue          5    0    160     690     690 |      0      0      0      0      0
+c_cryptid      blue          0    5      0       0       0 |      0      0      0      0      0
+c_chariot      erosion       5    0    160     676     676 |      0      0      0      0      0
+c_tower        erosion       5    0    160     676     676 |      0      0      0      0      0
+c_strength     erosion       5    0    160     734     734 |      0      0      0      0      0
+c_hanged_man   erosion       5    0    160     714     714 |      0      0      0      0      0
+c_death        erosion       5    0    160     728     728 |      0      0      0      0      0
+c_empress      erosion       5    0    160     718     718 |      0      0      0      0      0
+c_star         erosion       5    0    160     690     690 |      0      0      0      0      0
+c_cryptid      erosion       0    5      0       0       0 |      0      0      0      0      0
+c_chariot      combo         5    0    159     673     408 |      1      3      0      3      3  MISMATCH e.g. ('after', 0, ([0, 2, 3, 5, 7], 7160, 7425), {'infeasible': [], 'fixed': True, 'rc': {'steel': 3, 'stone': 2, 'enh': 16}, 'hc': {'steel': 1, 'stone': 0, 'enh': 3}})
+c_tower        combo         5    0    160     676     409 |      0      0      0      0      0  MISMATCH e.g. ('after', 0, ([0, 1, 3, 4], 7393, 7899), {'infeasible': [], 'fixed': True, 'rc': {'steel': 1, 'stone': 3, 'enh': 16}, 'hc': {'steel': 1, 'stone': 1, 'enh': 3}})
+c_strength     combo         5    0    160     734     734 |      0      0      0      0      0
+c_hanged_man   combo         5    0    160     714     714 |      0      0      0      0      0
+c_death        combo         5    0    160     728     660 |      0      0      0      0      0  MISMATCH e.g. ('after', 2, ([2, 3], 4556, 4488), {'infeasible': [], 'fixed': True, 'rc': {'steel': 1, 'stone': 2, 'enh': 15}, 'hc': {'steel': 0, 'stone': 0, 'enh': 2}})
+c_empress      combo         5    0    160     718     613 |      0      0      0      0      0  MISMATCH e.g. ('after', 2, ([2, 3], 4556, 4488), {'infeasible': [], 'fixed': True, 'rc': {'steel': 1, 'stone': 2, 'enh': 17}, 'hc': {'steel': 0, 'stone': 0, 'enh': 4}})
+c_star         combo         5    0    160     690     690 |      0      0      0      0      0
+c_cryptid      combo         0    5      0       0       0 |      0      0      0      0      0
+TOTAL {'boards': 7838, 'combos': 34546, 'equal': 32893, 'inf_boards': 2, 'inf_combos': 6, 'plain_eq': 0, 'naive_eq': 6, 'nudge_eq': 6}
+INFEASIBLE {"key": ["c_chariot", "steel"], "phase": "after", "k": 8, "info": {"infeasible": ["steel"], "fixed": true, "rc": {"steel": 3, "stone": 2, "enh": 16}, "hc": {"steel": 3, "stone": 0, "enh": 3}}, "plain": [0, 3, [[0, 2, 3, 4, 6], 22, 25]], "steel": {"pc": 2, "rc": 3, "extra": 0.2, "naive": 0.13333333333333333, "naive_bit_equal_effect": true, "naive_effect_err": 0.0, "nudged": 0.13333333333333333}, "naive": [3, 3, null], "nudge": [3, 3, null]}
+INFEASIBLE {"key": ["c_chariot", "combo"], "phase": "after", "k": 8, "info": {"infeasible": ["steel"], "fixed": true, "rc": {"steel": 3, "stone": 2, "enh": 16}, "hc": {"steel": 3, "stone": 0, "enh": 3}}, "plain": [0, 3, [[0, 2, 3, 4, 6], 4013, 4044]], "steel": {"pc": 2, "rc": 3, "extra": 0.2, "naive": 0.13333333333333333, "naive_bit_equal_effect": true, "naive_effect_err": 0.0, "nudged": 0.13333333333333333}, "naive": [3, 3, null], "nudge": [3, 3, null]}
+previews 34552  44.9s
