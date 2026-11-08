@@ -59,6 +59,7 @@ Each was confirmed by running jackdaw (probe output in brackets) against the quo
   jackdaw sets `ecto_minus = 1` at run start (`run_init.py:94`) but never reads it; the handler returns
   `hand_size_mod=-1` (`consumables.py:1136`) and `game.py:2728-2729` applies it. Three uses: 8 → 7 → 6 → 5 in
   jackdaw, 8 → 7 → 5 → 2 in the real game. [probe 1] Effect: extra joker slots are much cheaper in jackdaw.
+  **Upstream (8 Nov 2026):** already fixed in the Rust jackdaw (0.2.0 onward), run on 0.2.2: 8 → 7 → 5 → 2. No PR filed; `notes/upstream/jackdaw_spectral_fixes.md`.
 - **M2. Ankh at full joker slots destroys every joker but one and makes no copy.** 1.0.1o refuses the use:
   `Card:check_use` (`card.lua:1581-1588`) (called from `G.FUNCS.use_card`, `button_callbacks.lua:2163`, which aborts the use) raises `alert_no_space` when `#G.jokers.cards >= G.jokers.config.card_limit`.
   jackdaw's gate (`consumables.py:460-461`: `len(jokers) > 0 and joker_limit > 1`) has no slot check, so the mask
@@ -77,10 +78,12 @@ Each was confirmed by running jackdaw (probe output in brackets) against the quo
   no Eternal test, and the Steamodded-patched game on this box has the same check (`lovely/game-dump/card.lua:1901-1908`,
   called at `button_callbacks.lua:2178`). Reading the code alone, the slot check wins; the comment looks like an earlier
   design. jackdaw matches neither reading (it destroys and makes no copy). M2 is cleared for an upstream report.
+  **Upstream (8 Nov 2026):** already fixed in the Rust jackdaw: refused by the mask and the executor at 5/5 (run on 0.2.2). No PR filed; `notes/upstream/jackdaw_spectral_fixes.md`.
 - **M3. Ankh's copy of a Negative joker stays Negative.** 1.0.1o strips the edition
   (`card.lua:1445-1449`: `copy_card(chosen_joker, nil, nil, nil, chosen_joker.edition and chosen_joker.edition.negative)`
   and `set_edition(nil)`). jackdaw deep-copies (`card_factory.py:636-638`). Result: two Negative jokers and the slot
   cap 6 → 7. [probe 3] A small free joker slot; a loophole candidate if an agent ever learns it.
+  **Upstream (8 Nov 2026):** already fixed in the Rust jackdaw: the copy has no edition, cap stays 6 (run on 0.2.2). No PR filed; `notes/upstream/jackdaw_spectral_fixes.md`.
 - **M4. Hex and Ectoplasm (and the Tarot The Wheel of Fortune) skip debuffed jokers.** jackdaw requires
   `not j.edition and not j.debuff` (`consumables.py:457, 1130, 1148`); 1.0.1o builds its candidate lists with only
   `v.ability.set == 'Joker' and (not v.edition)` (`card.lua:4210-4223`, the same test for Wheel of Fortune's list),
@@ -96,16 +99,19 @@ Each was confirmed by running jackdaw (probe output in brackets) against the quo
   `set_edition` grants the Negative slot only if `added_to_deck` (`card.lua:405-416`), which a debuffed joker lacks
   (`card.lua:526-536`), while the removal paths still subtract later (`card.lua:686-697, 689, 4732-4737`). Whether
   jackdaw should copy that bug is an open question for the owner.
+  **Upstream (8 Nov 2026):** the Rust jackdaw already targets debuffed jokers (Hex, Ectoplasm, Wheel of Fortune) and mirrors the vanilla slot bug exactly (option a; run on 0.2.2: lift then sell, net −1). Nothing to file; `notes/upstream/jackdaw_spectral_fixes.md`.
 - **M6 (RNG order only, not checked by a probe). Immolate picks its five cards from a differently ordered list.**
   1.0.1o sorts the hand by `playing_card` id before `pseudoshuffle(temp_hand, pseudoseed('immolate'))`
   (`card.lua:1342-1344`); jackdaw shuffles the hand as held, rank-sorted (`consumables.py:1053-1054`). Counts and
   money match (probe 8); which five cards burn on a given seed may differ from the real game.
+  **Dropped (8 Nov 2026): not a bug.** `pseudoshuffle` re-sorts by `sort_id` first (`misc_functions.lua:209-211`), and jackdaw 42404f6's `shuffle` does the same (`rng.py:467-471`); 30 of 30 probe seeds burn the same cards in any hand order. `notes/upstream/jackdaw_spectral_fixes.md`.
 - **M5. Cards made by Familiar, Grim, Incantation and Cryptid do not count as "added to the deck".** 1.0.1o calls
   `playing_card_joker_effects` after creating them (`card.lua:1217` for Cryptid, `:1338` for the other three; `misc_functions.lua:1580-1584` sends
   `playing_card_added`), which grows Hologram by X0.25 per card. jackdaw fires `playing_card_added` only for a
   playing card bought in the shop or taken from a Standard pack (`game.py:1279, 1731`). With Hologram held: Familiar
   adds 3 cards and Cryptid 2, Hologram stays X1. [probe 6, 7] This matters for the owner's Hologram plan
   (`notes/design_ideas.md`).
+  **Upstream (8 Nov 2026):** already fixed in the Rust jackdaw: Familiar and Cryptid grow Hologram to X1.75 then X2.25 (run on 0.2.2). No PR filed; `notes/upstream/jackdaw_spectral_fixes.md`.
 
 jackdaw's own scenario file says Familiar, Grim and Incantation are expected to differ from a Steamodded live game
 in RNG order (`jackdaw/cli/scenarios/spectrals.py:49-58`); that is a different issue from M5.
