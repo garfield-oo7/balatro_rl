@@ -98,7 +98,9 @@ Each was confirmed by running jackdaw (probe output in brackets) against the quo
   (e.g. an expired Perishable) gives no slot, and selling it later loses a slot permanently. Cause in 1.0.1o:
   `set_edition` grants the Negative slot only if `added_to_deck` (`card.lua:405-416`), which a debuffed joker lacks
   (`card.lua:526-536`), while the removal paths still subtract later (`card.lua:686-697, 689, 4732-4737`). Whether
-  jackdaw should copy that bug is an open question for the owner.
+  jackdaw should copy that bug: **owner's decision (8 Nov): copy it exactly, do not fix it.** Real-game evidence the
+  owner found: r/balatro post by u/timlil, "PSA: Ectoplasm does not give you an extra joker slot if it hits a
+  debuffed joker" (screenshot: joker row 6/6 with a Debuffed, Negative, Perishable Sixth Sense).
   **Upstream (8 Nov 2026):** the Rust jackdaw already targets debuffed jokers (Hex, Ectoplasm, Wheel of Fortune) and mirrors the vanilla slot bug exactly (option a; run on 0.2.2: lift then sell, net −1). Nothing to file; `notes/upstream/jackdaw_spectral_fixes.md`.
 - **M6 (RNG order only, not checked by a probe). Immolate picks its five cards from a differently ordered list.**
   1.0.1o sorts the hand by `playing_card` id before `pseudoshuffle(temp_hand, pseudoseed('immolate'))`
