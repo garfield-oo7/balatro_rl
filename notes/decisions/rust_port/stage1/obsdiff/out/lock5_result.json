@@ -1,0 +1,4542 @@
+{
+ "agg": {
+  "steps": 138,
+  "obs_equal": 86,
+  "state_equal": 28,
+  "obs_diff_state_equal": 5
+ },
+ "by_column": {
+  "global[13]": {
+   "steps": 42,
+   "examples": [
+    {
+     "seed": 700101,
+     "t": 0,
+     "phase": "blind_select",
+     "row": null,
+     "py": 0.0,
+     "rs": 0.4000000059604645,
+     "state_diff": {}
+    },
+    {
+     "seed": 700101,
+     "t": 9,
+     "phase": "shop",
+     "row": null,
+     "py": 0.0,
+     "rs": 0.4000000059604645,
+     "state_diff": {
+      "$.areas.shop_booster[*].ability.hands_played_at_create": [
+       "0 != 4",
+       "0 != 4"
+      ],
+      "$.areas.shop_vouchers[*].ability.hands_played_at_create": [
+       "0 != 4"
+      ],
+      "$.blind.chips": [
+       "300 != 0"
+      ],
+      "$.blind.dollars": [
+       "3 != 0"
+      ],
+      "$.blind.key": [
+       "\"bl_small\" != \"\""
+      ],
+      "$.blind.mult": [
+       "1 != 0"
+      ],
+      "$.blind.prepped": [
+       "false != true"
+      ],
+      "$.current_round.discards_left": [
+       "1 != 4"
+      ]
+     }
+    },
+    {
+     "seed": 700101,
+     "t": 10,
+     "phase": "shop",
+     "row": null,
+     "py": 0.0,
+     "rs": 0.4000000059604645,
+     "state_diff": {
+      "$.areas.shop_booster[*].ability.hands_played_at_create": [
+       "0 != 4",
+       "0 != 4"
+      ],
+      "$.areas.shop_vouchers[*].ability.hands_played_at_create": [
+       "0 != 4"
+      ],
+      "$.blind.chips": [
+       "300 != 0"
+      ],
+      "$.blind.dollars": [
+       "3 != 0"
+      ],
+      "$.blind.key": [
+       "\"bl_small\" != \"\""
+      ],
+      "$.blind.mult": [
+       "1 != 0"
+      ],
+      "$.blind.prepped": [
+       "false != true"
+      ],
+      "$.current_round.discards_left": [
+       "1 != 4"
+      ]
+     }
+    },
+    {
+     "seed": 700101,
+     "t": 11,
+     "phase": "blind_select",
+     "row": null,
+     "py": 0.0,
+     "rs": 0.4000000059604645,
+     "state_diff": {
+      "$.blind.chips": [
+       "300 != 0"
+      ],
+      "$.blind.dollars": [
+       "3 != 0"
+      ],
+      "$.blind.key": [
+       "\"bl_small\" != \"\""
+      ],
+      "$.blind.mult": [
+       "1 != 0"
+      ],
+      "$.blind.prepped": [
+       "false != true"
+      ],
+      "$.game.chips": [
+       "312 != 0"
+      ],
+      "$.rng.streams.ssjr1": [
+       "0.141840860678 != <missing>"
+      ]
+     }
+    },
+    {
+     "seed": 700102,
+     "t": 0,
+     "phase": "blind_select",
+     "row": null,
+     "py": 0.0,
+     "rs": 0.4000000059604645,
+     "state_diff": {}
+    },
+    {
+     "seed": 700102,
+     "t": 8,
+     "phase": "shop",
+     "row": null,
+     "py": 0.20000000298023224,
+     "rs": 0.4000000059604645,
+     "state_diff": {
+      "$.areas.shop_booster[*].ability.hands_played_at_create": [
+       "0 != 2",
+       "0 != 2"
+      ],
+      "$.areas.shop_vouchers[*].ability.hands_played_at_create": [
+       "0 != 2"
+      ],
+      "$.blind.chips": [
+       "300 != 0"
+      ],
+      "$.blind.dollars": [
+       "3 != 0"
+      ],
+      "$.blind.key": [
+       "\"bl_small\" != \"\""
+      ],
+      "$.blind.mult": [
+       "1 != 0"
+      ],
+      "$.blind.prepped": [
+       "false != true"
+      ],
+      "$.current_round.discards_left": [
+       "0 != 4"
+      ]
+     }
+    }
+   ]
+  },
+  "global[14]": {
+   "steps": 36,
+   "examples": [
+    {
+     "seed": 700101,
+     "t": 0,
+     "phase": "blind_select",
+     "row": null,
+     "py": 0.0,
+     "rs": 0.4000000059604645,
+     "state_diff": {}
+    },
+    {
+     "seed": 700101,
+     "t": 9,
+     "phase": "shop",
+     "row": null,
+     "py": 0.10000000149011612,
+     "rs": 0.4000000059604645,
+     "state_diff": {
+      "$.areas.shop_booster[*].ability.hands_played_at_create": [
+       "0 != 4",
+       "0 != 4"
+      ],
+      "$.areas.shop_vouchers[*].ability.hands_played_at_create": [
+       "0 != 4"
+      ],
+      "$.blind.chips": [
+       "300 != 0"
+      ],
+      "$.blind.dollars": [
+       "3 != 0"
+      ],
+      "$.blind.key": [
+       "\"bl_small\" != \"\""
+      ],
+      "$.blind.mult": [
+       "1 != 0"
+      ],
+      "$.blind.prepped": [
+       "false != true"
+      ],
+      "$.current_round.discards_left": [
+       "1 != 4"
+      ]
+     }
+    },
+    {
+     "seed": 700101,
+     "t": 10,
+     "phase": "shop",
+     "row": null,
+     "py": 0.10000000149011612,
+     "rs": 0.4000000059604645,
+     "state_diff": {
+      "$.areas.shop_booster[*].ability.hands_played_at_create": [
+       "0 != 4",
+       "0 != 4"
+      ],
+      "$.areas.shop_vouchers[*].ability.hands_played_at_create": [
+       "0 != 4"
+      ],
+      "$.blind.chips": [
+       "300 != 0"
+      ],
+      "$.blind.dollars": [
+       "3 != 0"
+      ],
+      "$.blind.key": [
+       "\"bl_small\" != \"\""
+      ],
+      "$.blind.mult": [
+       "1 != 0"
+      ],
+      "$.blind.prepped": [
+       "false != true"
+      ],
+      "$.current_round.discards_left": [
+       "1 != 4"
+      ]
+     }
+    },
+    {
+     "seed": 700101,
+     "t": 11,
+     "phase": "blind_select",
+     "row": null,
+     "py": 0.10000000149011612,
+     "rs": 0.4000000059604645,
+     "state_diff": {
+      "$.blind.chips": [
+       "300 != 0"
+      ],
+      "$.blind.dollars": [
+       "3 != 0"
+      ],
+      "$.blind.key": [
+       "\"bl_small\" != \"\""
+      ],
+      "$.blind.mult": [
+       "1 != 0"
+      ],
+      "$.blind.prepped": [
+       "false != true"
+      ],
+      "$.game.chips": [
+       "312 != 0"
+      ],
+      "$.rng.streams.ssjr1": [
+       "0.141840860678 != <missing>"
+      ]
+     }
+    },
+    {
+     "seed": 700102,
+     "t": 0,
+     "phase": "blind_select",
+     "row": null,
+     "py": 0.0,
+     "rs": 0.4000000059604645,
+     "state_diff": {}
+    },
+    {
+     "seed": 700102,
+     "t": 8,
+     "phase": "shop",
+     "row": null,
+     "py": 0.0,
+     "rs": 0.4000000059604645,
+     "state_diff": {
+      "$.areas.shop_booster[*].ability.hands_played_at_create": [
+       "0 != 2",
+       "0 != 2"
+      ],
+      "$.areas.shop_vouchers[*].ability.hands_played_at_create": [
+       "0 != 2"
+      ],
+      "$.blind.chips": [
+       "300 != 0"
+      ],
+      "$.blind.dollars": [
+       "3 != 0"
+      ],
+      "$.blind.key": [
+       "\"bl_small\" != \"\""
+      ],
+      "$.blind.mult": [
+       "1 != 0"
+      ],
+      "$.blind.prepped": [
+       "false != true"
+      ],
+      "$.current_round.discards_left": [
+       "0 != 4"
+      ]
+     }
+    }
+   ]
+  },
+  "global[124]": {
+   "steps": 44,
+   "examples": [
+    {
+     "seed": 700101,
+     "t": 8,
+     "phase": "round_eval",
+     "row": null,
+     "py": 0.25,
+     "rs": 0.0,
+     "state_diff": {
+      "$.blind.chips": [
+       "300 != 0"
+      ],
+      "$.blind.dollars": [
+       "3 != 0"
+      ],
+      "$.blind.key": [
+       "\"bl_small\" != \"\""
+      ],
+      "$.blind.mult": [
+       "1 != 0"
+      ],
+      "$.blind.prepped": [
+       "false != true"
+      ],
+      "$.current_round.ancient_card.suit": [
+       "\"Diamonds\" != \"Spades\""
+      ],
+      "$.current_round.castle_card.suit": [
+       "\"Hearts\" != \"Diamonds\""
+      ],
+      "$.current_round.idol_card.id": [
+       "11 != 2"
+      ]
+     }
+    },
+    {
+     "seed": 700101,
+     "t": 9,
+     "phase": "shop",
+     "row": null,
+     "py": 0.25,
+     "rs": 0.0,
+     "state_diff": {
+      "$.areas.shop_booster[*].ability.hands_played_at_create": [
+       "0 != 4",
+       "0 != 4"
+      ],
+      "$.areas.shop_vouchers[*].ability.hands_played_at_create": [
+       "0 != 4"
+      ],
+      "$.blind.chips": [
+       "300 != 0"
+      ],
+      "$.blind.dollars": [
+       "3 != 0"
+      ],
+      "$.blind.key": [
+       "\"bl_small\" != \"\""
+      ],
+      "$.blind.mult": [
+       "1 != 0"
+      ],
+      "$.blind.prepped": [
+       "false != true"
+      ],
+      "$.current_round.discards_left": [
+       "1 != 4"
+      ]
+     }
+    },
+    {
+     "seed": 700101,
+     "t": 10,
+     "phase": "shop",
+     "row": null,
+     "py": 0.25,
+     "rs": 0.0,
+     "state_diff": {
+      "$.areas.shop_booster[*].ability.hands_played_at_create": [
+       "0 != 4",
+       "0 != 4"
+      ],
+      "$.areas.shop_vouchers[*].ability.hands_played_at_create": [
+       "0 != 4"
+      ],
+      "$.blind.chips": [
+       "300 != 0"
+      ],
+      "$.blind.dollars": [
+       "3 != 0"
+      ],
+      "$.blind.key": [
+       "\"bl_small\" != \"\""
+      ],
+      "$.blind.mult": [
+       "1 != 0"
+      ],
+      "$.blind.prepped": [
+       "false != true"
+      ],
+      "$.current_round.discards_left": [
+       "1 != 4"
+      ]
+     }
+    },
+    {
+     "seed": 700101,
+     "t": 11,
+     "phase": "blind_select",
+     "row": null,
+     "py": 0.25,
+     "rs": 0.0,
+     "state_diff": {
+      "$.blind.chips": [
+       "300 != 0"
+      ],
+      "$.blind.dollars": [
+       "3 != 0"
+      ],
+      "$.blind.key": [
+       "\"bl_small\" != \"\""
+      ],
+      "$.blind.mult": [
+       "1 != 0"
+      ],
+      "$.blind.prepped": [
+       "false != true"
+      ],
+      "$.game.chips": [
+       "312 != 0"
+      ],
+      "$.rng.streams.ssjr1": [
+       "0.141840860678 != <missing>"
+      ]
+     }
+    },
+    {
+     "seed": 700102,
+     "t": 7,
+     "phase": "round_eval",
+     "row": null,
+     "py": 0.25,
+     "rs": 0.0,
+     "state_diff": {
+      "$.blind.chips": [
+       "300 != 0"
+      ],
+      "$.blind.dollars": [
+       "3 != 0"
+      ],
+      "$.blind.key": [
+       "\"bl_small\" != \"\""
+      ],
+      "$.blind.mult": [
+       "1 != 0"
+      ],
+      "$.blind.prepped": [
+       "false != true"
+      ],
+      "$.current_round.ancient_card.suit": [
+       "\"Diamonds\" != \"Hearts\""
+      ],
+      "$.current_round.castle_card.suit": [
+       "\"Clubs\" != \"Spades\""
+      ],
+      "$.current_round.idol_card.id": [
+       "3 != 8"
+      ]
+     }
+    },
+    {
+     "seed": 700102,
+     "t": 8,
+     "phase": "shop",
+     "row": null,
+     "py": 0.25,
+     "rs": 0.0,
+     "state_diff": {
+      "$.areas.shop_booster[*].ability.hands_played_at_create": [
+       "0 != 2",
+       "0 != 2"
+      ],
+      "$.areas.shop_vouchers[*].ability.hands_played_at_create": [
+       "0 != 2"
+      ],
+      "$.blind.chips": [
+       "300 != 0"
+      ],
+      "$.blind.dollars": [
+       "3 != 0"
+      ],
+      "$.blind.key": [
+       "\"bl_small\" != \"\""
+      ],
+      "$.blind.mult": [
+       "1 != 0"
+      ],
+      "$.blind.prepped": [
+       "false != true"
+      ],
+      "$.current_round.discards_left": [
+       "0 != 4"
+      ]
+     }
+    }
+   ]
+  },
+  "global[18]": {
+   "steps": 44,
+   "examples": [
+    {
+     "seed": 700101,
+     "t": 8,
+     "phase": "round_eval",
+     "row": null,
+     "py": 8.233619689941406,
+     "rs": 0.0,
+     "state_diff": {
+      "$.blind.chips": [
+       "300 != 0"
+      ],
+      "$.blind.dollars": [
+       "3 != 0"
+      ],
+      "$.blind.key": [
+       "\"bl_small\" != \"\""
+      ],
+      "$.blind.mult": [
+       "1 != 0"
+      ],
+      "$.blind.prepped": [
+       "false != true"
+      ],
+      "$.current_round.ancient_card.suit": [
+       "\"Diamonds\" != \"Spades\""
+      ],
+      "$.current_round.castle_card.suit": [
+       "\"Hearts\" != \"Diamonds\""
+      ],
+      "$.current_round.idol_card.id": [
+       "11 != 2"
+      ]
+     }
+    },
+    {
+     "seed": 700101,
+     "t": 9,
+     "phase": "shop",
+     "row": null,
+     "py": 8.233619689941406,
+     "rs": 0.0,
+     "state_diff": {
+      "$.areas.shop_booster[*].ability.hands_played_at_create": [
+       "0 != 4",
+       "0 != 4"
+      ],
+      "$.areas.shop_vouchers[*].ability.hands_played_at_create": [
+       "0 != 4"
+      ],
+      "$.blind.chips": [
+       "300 != 0"
+      ],
+      "$.blind.dollars": [
+       "3 != 0"
+      ],
+      "$.blind.key": [
+       "\"bl_small\" != \"\""
+      ],
+      "$.blind.mult": [
+       "1 != 0"
+      ],
+      "$.blind.prepped": [
+       "false != true"
+      ],
+      "$.current_round.discards_left": [
+       "1 != 4"
+      ]
+     }
+    },
+    {
+     "seed": 700101,
+     "t": 10,
+     "phase": "shop",
+     "row": null,
+     "py": 8.233619689941406,
+     "rs": 0.0,
+     "state_diff": {
+      "$.areas.shop_booster[*].ability.hands_played_at_create": [
+       "0 != 4",
+       "0 != 4"
+      ],
+      "$.areas.shop_vouchers[*].ability.hands_played_at_create": [
+       "0 != 4"
+      ],
+      "$.blind.chips": [
+       "300 != 0"
+      ],
+      "$.blind.dollars": [
+       "3 != 0"
+      ],
+      "$.blind.key": [
+       "\"bl_small\" != \"\""
+      ],
+      "$.blind.mult": [
+       "1 != 0"
+      ],
+      "$.blind.prepped": [
+       "false != true"
+      ],
+      "$.current_round.discards_left": [
+       "1 != 4"
+      ]
+     }
+    },
+    {
+     "seed": 700101,
+     "t": 11,
+     "phase": "blind_select",
+     "row": null,
+     "py": 8.233619689941406,
+     "rs": 0.0,
+     "state_diff": {
+      "$.blind.chips": [
+       "300 != 0"
+      ],
+      "$.blind.dollars": [
+       "3 != 0"
+      ],
+      "$.blind.key": [
+       "\"bl_small\" != \"\""
+      ],
+      "$.blind.mult": [
+       "1 != 0"
+      ],
+      "$.blind.prepped": [
+       "false != true"
+      ],
+      "$.game.chips": [
+       "312 != 0"
+      ],
+      "$.rng.streams.ssjr1": [
+       "0.141840860678 != <missing>"
+      ]
+     }
+    },
+    {
+     "seed": 700102,
+     "t": 7,
+     "phase": "round_eval",
+     "row": null,
+     "py": 8.233619689941406,
+     "rs": 0.0,
+     "state_diff": {
+      "$.blind.chips": [
+       "300 != 0"
+      ],
+      "$.blind.dollars": [
+       "3 != 0"
+      ],
+      "$.blind.key": [
+       "\"bl_small\" != \"\""
+      ],
+      "$.blind.mult": [
+       "1 != 0"
+      ],
+      "$.blind.prepped": [
+       "false != true"
+      ],
+      "$.current_round.ancient_card.suit": [
+       "\"Diamonds\" != \"Hearts\""
+      ],
+      "$.current_round.castle_card.suit": [
+       "\"Clubs\" != \"Spades\""
+      ],
+      "$.current_round.idol_card.id": [
+       "3 != 8"
+      ]
+     }
+    },
+    {
+     "seed": 700102,
+     "t": 8,
+     "phase": "shop",
+     "row": null,
+     "py": 8.233619689941406,
+     "rs": 0.0,
+     "state_diff": {
+      "$.areas.shop_booster[*].ability.hands_played_at_create": [
+       "0 != 2",
+       "0 != 2"
+      ],
+      "$.areas.shop_vouchers[*].ability.hands_played_at_create": [
+       "0 != 2"
+      ],
+      "$.blind.chips": [
+       "300 != 0"
+      ],
+      "$.blind.dollars": [
+       "3 != 0"
+      ],
+      "$.blind.key": [
+       "\"bl_small\" != \"\""
+      ],
+      "$.blind.mult": [
+       "1 != 0"
+      ],
+      "$.blind.prepped": [
+       "false != true"
+      ],
+      "$.current_round.discards_left": [
+       "0 != 4"
+      ]
+     }
+    }
+   ]
+  },
+  "global[20]": {
+   "steps": 44,
+   "examples": [
+    {
+     "seed": 700101,
+     "t": 8,
+     "phase": "round_eval",
+     "row": null,
+     "py": 0.10400000214576721,
+     "rs": 1.0,
+     "state_diff": {
+      "$.blind.chips": [
+       "300 != 0"
+      ],
+      "$.blind.dollars": [
+       "3 != 0"
+      ],
+      "$.blind.key": [
+       "\"bl_small\" != \"\""
+      ],
+      "$.blind.mult": [
+       "1 != 0"
+      ],
+      "$.blind.prepped": [
+       "false != true"
+      ],
+      "$.current_round.ancient_card.suit": [
+       "\"Diamonds\" != \"Spades\""
+      ],
+      "$.current_round.castle_card.suit": [
+       "\"Hearts\" != \"Diamonds\""
+      ],
+      "$.current_round.idol_card.id": [
+       "11 != 2"
+      ]
+     }
+    },
+    {
+     "seed": 700101,
+     "t": 9,
+     "phase": "shop",
+     "row": null,
+     "py": 0.10400000214576721,
+     "rs": 0.0,
+     "state_diff": {
+      "$.areas.shop_booster[*].ability.hands_played_at_create": [
+       "0 != 4",
+       "0 != 4"
+      ],
+      "$.areas.shop_vouchers[*].ability.hands_played_at_create": [
+       "0 != 4"
+      ],
+      "$.blind.chips": [
+       "300 != 0"
+      ],
+      "$.blind.dollars": [
+       "3 != 0"
+      ],
+      "$.blind.key": [
+       "\"bl_small\" != \"\""
+      ],
+      "$.blind.mult": [
+       "1 != 0"
+      ],
+      "$.blind.prepped": [
+       "false != true"
+      ],
+      "$.current_round.discards_left": [
+       "1 != 4"
+      ]
+     }
+    },
+    {
+     "seed": 700101,
+     "t": 10,
+     "phase": "shop",
+     "row": null,
+     "py": 0.10400000214576721,
+     "rs": 0.0,
+     "state_diff": {
+      "$.areas.shop_booster[*].ability.hands_played_at_create": [
+       "0 != 4",
+       "0 != 4"
+      ],
+      "$.areas.shop_vouchers[*].ability.hands_played_at_create": [
+       "0 != 4"
+      ],
+      "$.blind.chips": [
+       "300 != 0"
+      ],
+      "$.blind.dollars": [
+       "3 != 0"
+      ],
+      "$.blind.key": [
+       "\"bl_small\" != \"\""
+      ],
+      "$.blind.mult": [
+       "1 != 0"
+      ],
+      "$.blind.prepped": [
+       "false != true"
+      ],
+      "$.current_round.discards_left": [
+       "1 != 4"
+      ]
+     }
+    },
+    {
+     "seed": 700101,
+     "t": 11,
+     "phase": "blind_select",
+     "row": null,
+     "py": 0.10400000214576721,
+     "rs": 0.0,
+     "state_diff": {
+      "$.blind.chips": [
+       "300 != 0"
+      ],
+      "$.blind.dollars": [
+       "3 != 0"
+      ],
+      "$.blind.key": [
+       "\"bl_small\" != \"\""
+      ],
+      "$.blind.mult": [
+       "1 != 0"
+      ],
+      "$.blind.prepped": [
+       "false != true"
+      ],
+      "$.game.chips": [
+       "312 != 0"
+      ],
+      "$.rng.streams.ssjr1": [
+       "0.141840860678 != <missing>"
+      ]
+     }
+    },
+    {
+     "seed": 700102,
+     "t": 7,
+     "phase": "round_eval",
+     "row": null,
+     "py": 0.19200000166893005,
+     "rs": 1.0,
+     "state_diff": {
+      "$.blind.chips": [
+       "300 != 0"
+      ],
+      "$.blind.dollars": [
+       "3 != 0"
+      ],
+      "$.blind.key": [
+       "\"bl_small\" != \"\""
+      ],
+      "$.blind.mult": [
+       "1 != 0"
+      ],
+      "$.blind.prepped": [
+       "false != true"
+      ],
+      "$.current_round.ancient_card.suit": [
+       "\"Diamonds\" != \"Hearts\""
+      ],
+      "$.current_round.castle_card.suit": [
+       "\"Clubs\" != \"Spades\""
+      ],
+      "$.current_round.idol_card.id": [
+       "3 != 8"
+      ]
+     }
+    },
+    {
+     "seed": 700102,
+     "t": 8,
+     "phase": "shop",
+     "row": null,
+     "py": 0.19200000166893005,
+     "rs": 0.0,
+     "state_diff": {
+      "$.areas.shop_booster[*].ability.hands_played_at_create": [
+       "0 != 2",
+       "0 != 2"
+      ],
+      "$.areas.shop_vouchers[*].ability.hands_played_at_create": [
+       "0 != 2"
+      ],
+      "$.blind.chips": [
+       "300 != 0"
+      ],
+      "$.blind.dollars": [
+       "3 != 0"
+      ],
+      "$.blind.key": [
+       "\"bl_small\" != \"\""
+      ],
+      "$.blind.mult": [
+       "1 != 0"
+      ],
+      "$.blind.prepped": [
+       "false != true"
+      ],
+      "$.current_round.discards_left": [
+       "0 != 4"
+      ]
+     }
+    }
+   ]
+  },
+  "global[7]": {
+   "steps": 20,
+   "examples": [
+    {
+     "seed": 700101,
+     "t": 8,
+     "phase": "round_eval",
+     "row": null,
+     "py": 0.0,
+     "rs": 1.0,
+     "state_diff": {
+      "$.blind.chips": [
+       "300 != 0"
+      ],
+      "$.blind.dollars": [
+       "3 != 0"
+      ],
+      "$.blind.key": [
+       "\"bl_small\" != \"\""
+      ],
+      "$.blind.mult": [
+       "1 != 0"
+      ],
+      "$.blind.prepped": [
+       "false != true"
+      ],
+      "$.current_round.ancient_card.suit": [
+       "\"Diamonds\" != \"Spades\""
+      ],
+      "$.current_round.castle_card.suit": [
+       "\"Hearts\" != \"Diamonds\""
+      ],
+      "$.current_round.idol_card.id": [
+       "11 != 2"
+      ]
+     }
+    },
+    {
+     "seed": 700101,
+     "t": 9,
+     "phase": "shop",
+     "row": null,
+     "py": 0.0,
+     "rs": 1.0,
+     "state_diff": {
+      "$.areas.shop_booster[*].ability.hands_played_at_create": [
+       "0 != 4",
+       "0 != 4"
+      ],
+      "$.areas.shop_vouchers[*].ability.hands_played_at_create": [
+       "0 != 4"
+      ],
+      "$.blind.chips": [
+       "300 != 0"
+      ],
+      "$.blind.dollars": [
+       "3 != 0"
+      ],
+      "$.blind.key": [
+       "\"bl_small\" != \"\""
+      ],
+      "$.blind.mult": [
+       "1 != 0"
+      ],
+      "$.blind.prepped": [
+       "false != true"
+      ],
+      "$.current_round.discards_left": [
+       "1 != 4"
+      ]
+     }
+    },
+    {
+     "seed": 700101,
+     "t": 10,
+     "phase": "shop",
+     "row": null,
+     "py": 0.0,
+     "rs": 1.0,
+     "state_diff": {
+      "$.areas.shop_booster[*].ability.hands_played_at_create": [
+       "0 != 4",
+       "0 != 4"
+      ],
+      "$.areas.shop_vouchers[*].ability.hands_played_at_create": [
+       "0 != 4"
+      ],
+      "$.blind.chips": [
+       "300 != 0"
+      ],
+      "$.blind.dollars": [
+       "3 != 0"
+      ],
+      "$.blind.key": [
+       "\"bl_small\" != \"\""
+      ],
+      "$.blind.mult": [
+       "1 != 0"
+      ],
+      "$.blind.prepped": [
+       "false != true"
+      ],
+      "$.current_round.discards_left": [
+       "1 != 4"
+      ]
+     }
+    },
+    {
+     "seed": 700102,
+     "t": 7,
+     "phase": "round_eval",
+     "row": null,
+     "py": 0.0,
+     "rs": 1.0,
+     "state_diff": {
+      "$.blind.chips": [
+       "300 != 0"
+      ],
+      "$.blind.dollars": [
+       "3 != 0"
+      ],
+      "$.blind.key": [
+       "\"bl_small\" != \"\""
+      ],
+      "$.blind.mult": [
+       "1 != 0"
+      ],
+      "$.blind.prepped": [
+       "false != true"
+      ],
+      "$.current_round.ancient_card.suit": [
+       "\"Diamonds\" != \"Hearts\""
+      ],
+      "$.current_round.castle_card.suit": [
+       "\"Clubs\" != \"Spades\""
+      ],
+      "$.current_round.idol_card.id": [
+       "3 != 8"
+      ]
+     }
+    },
+    {
+     "seed": 700102,
+     "t": 8,
+     "phase": "shop",
+     "row": null,
+     "py": 0.0,
+     "rs": 1.0,
+     "state_diff": {
+      "$.areas.shop_booster[*].ability.hands_played_at_create": [
+       "0 != 2",
+       "0 != 2"
+      ],
+      "$.areas.shop_vouchers[*].ability.hands_played_at_create": [
+       "0 != 2"
+      ],
+      "$.blind.chips": [
+       "300 != 0"
+      ],
+      "$.blind.dollars": [
+       "3 != 0"
+      ],
+      "$.blind.key": [
+       "\"bl_small\" != \"\""
+      ],
+      "$.blind.mult": [
+       "1 != 0"
+      ],
+      "$.blind.prepped": [
+       "false != true"
+      ],
+      "$.current_round.discards_left": [
+       "0 != 4"
+      ]
+     }
+    },
+    {
+     "seed": 700102,
+     "t": 9,
+     "phase": "shop",
+     "row": null,
+     "py": 0.0,
+     "rs": 1.0,
+     "state_diff": {
+      "$.areas.shop_booster[*].ability.hands_played_at_create": [
+       "0 != 2",
+       "0 != 2"
+      ],
+      "$.areas.shop_vouchers[*].ability.hands_played_at_create": [
+       "0 != 2"
+      ],
+      "$.blind.chips": [
+       "300 != 0"
+      ],
+      "$.blind.dollars": [
+       "3 != 0"
+      ],
+      "$.blind.key": [
+       "\"bl_small\" != \"\""
+      ],
+      "$.blind.mult": [
+       "1 != 0"
+      ],
+      "$.blind.prepped": [
+       "false != true"
+      ],
+      "$.current_round.discards_left": [
+       "0 != 4"
+      ]
+     }
+    }
+   ]
+  },
+  "global[8]": {
+   "steps": 29,
+   "examples": [
+    {
+     "seed": 700101,
+     "t": 8,
+     "phase": "round_eval",
+     "row": null,
+     "py": 1.0,
+     "rs": 0.0,
+     "state_diff": {
+      "$.blind.chips": [
+       "300 != 0"
+      ],
+      "$.blind.dollars": [
+       "3 != 0"
+      ],
+      "$.blind.key": [
+       "\"bl_small\" != \"\""
+      ],
+      "$.blind.mult": [
+       "1 != 0"
+      ],
+      "$.blind.prepped": [
+       "false != true"
+      ],
+      "$.current_round.ancient_card.suit": [
+       "\"Diamonds\" != \"Spades\""
+      ],
+      "$.current_round.castle_card.suit": [
+       "\"Hearts\" != \"Diamonds\""
+      ],
+      "$.current_round.idol_card.id": [
+       "11 != 2"
+      ]
+     }
+    },
+    {
+     "seed": 700101,
+     "t": 9,
+     "phase": "shop",
+     "row": null,
+     "py": 1.0,
+     "rs": 0.0,
+     "state_diff": {
+      "$.areas.shop_booster[*].ability.hands_played_at_create": [
+       "0 != 4",
+       "0 != 4"
+      ],
+      "$.areas.shop_vouchers[*].ability.hands_played_at_create": [
+       "0 != 4"
+      ],
+      "$.blind.chips": [
+       "300 != 0"
+      ],
+      "$.blind.dollars": [
+       "3 != 0"
+      ],
+      "$.blind.key": [
+       "\"bl_small\" != \"\""
+      ],
+      "$.blind.mult": [
+       "1 != 0"
+      ],
+      "$.blind.prepped": [
+       "false != true"
+      ],
+      "$.current_round.discards_left": [
+       "1 != 4"
+      ]
+     }
+    },
+    {
+     "seed": 700101,
+     "t": 10,
+     "phase": "shop",
+     "row": null,
+     "py": 1.0,
+     "rs": 0.0,
+     "state_diff": {
+      "$.areas.shop_booster[*].ability.hands_played_at_create": [
+       "0 != 4",
+       "0 != 4"
+      ],
+      "$.areas.shop_vouchers[*].ability.hands_played_at_create": [
+       "0 != 4"
+      ],
+      "$.blind.chips": [
+       "300 != 0"
+      ],
+      "$.blind.dollars": [
+       "3 != 0"
+      ],
+      "$.blind.key": [
+       "\"bl_small\" != \"\""
+      ],
+      "$.blind.mult": [
+       "1 != 0"
+      ],
+      "$.blind.prepped": [
+       "false != true"
+      ],
+      "$.current_round.discards_left": [
+       "1 != 4"
+      ]
+     }
+    },
+    {
+     "seed": 700102,
+     "t": 7,
+     "phase": "round_eval",
+     "row": null,
+     "py": 1.0,
+     "rs": 0.0,
+     "state_diff": {
+      "$.blind.chips": [
+       "300 != 0"
+      ],
+      "$.blind.dollars": [
+       "3 != 0"
+      ],
+      "$.blind.key": [
+       "\"bl_small\" != \"\""
+      ],
+      "$.blind.mult": [
+       "1 != 0"
+      ],
+      "$.blind.prepped": [
+       "false != true"
+      ],
+      "$.current_round.ancient_card.suit": [
+       "\"Diamonds\" != \"Hearts\""
+      ],
+      "$.current_round.castle_card.suit": [
+       "\"Clubs\" != \"Spades\""
+      ],
+      "$.current_round.idol_card.id": [
+       "3 != 8"
+      ]
+     }
+    },
+    {
+     "seed": 700102,
+     "t": 8,
+     "phase": "shop",
+     "row": null,
+     "py": 1.0,
+     "rs": 0.0,
+     "state_diff": {
+      "$.areas.shop_booster[*].ability.hands_played_at_create": [
+       "0 != 2",
+       "0 != 2"
+      ],
+      "$.areas.shop_vouchers[*].ability.hands_played_at_create": [
+       "0 != 2"
+      ],
+      "$.blind.chips": [
+       "300 != 0"
+      ],
+      "$.blind.dollars": [
+       "3 != 0"
+      ],
+      "$.blind.key": [
+       "\"bl_small\" != \"\""
+      ],
+      "$.blind.mult": [
+       "1 != 0"
+      ],
+      "$.blind.prepped": [
+       "false != true"
+      ],
+      "$.current_round.discards_left": [
+       "0 != 4"
+      ]
+     }
+    },
+    {
+     "seed": 700102,
+     "t": 9,
+     "phase": "shop",
+     "row": null,
+     "py": 1.0,
+     "rs": 0.0,
+     "state_diff": {
+      "$.areas.shop_booster[*].ability.hands_played_at_create": [
+       "0 != 2",
+       "0 != 2"
+      ],
+      "$.areas.shop_vouchers[*].ability.hands_played_at_create": [
+       "0 != 2"
+      ],
+      "$.blind.chips": [
+       "300 != 0"
+      ],
+      "$.blind.dollars": [
+       "3 != 0"
+      ],
+      "$.blind.key": [
+       "\"bl_small\" != \"\""
+      ],
+      "$.blind.mult": [
+       "1 != 0"
+      ],
+      "$.blind.prepped": [
+       "false != true"
+      ],
+      "$.current_round.discards_left": [
+       "0 != 4"
+      ]
+     }
+    }
+   ]
+  },
+  "global[19]": {
+   "steps": 34,
+   "examples": [
+    {
+     "seed": 700101,
+     "t": 9,
+     "phase": "shop",
+     "row": null,
+     "py": 8.290019035339355,
+     "rs": 0.0,
+     "state_diff": {
+      "$.areas.shop_booster[*].ability.hands_played_at_create": [
+       "0 != 4",
+       "0 != 4"
+      ],
+      "$.areas.shop_vouchers[*].ability.hands_played_at_create": [
+       "0 != 4"
+      ],
+      "$.blind.chips": [
+       "300 != 0"
+      ],
+      "$.blind.dollars": [
+       "3 != 0"
+      ],
+      "$.blind.key": [
+       "\"bl_small\" != \"\""
+      ],
+      "$.blind.mult": [
+       "1 != 0"
+      ],
+      "$.blind.prepped": [
+       "false != true"
+      ],
+      "$.current_round.discards_left": [
+       "1 != 4"
+      ]
+     }
+    },
+    {
+     "seed": 700101,
+     "t": 10,
+     "phase": "shop",
+     "row": null,
+     "py": 8.290019035339355,
+     "rs": 0.0,
+     "state_diff": {
+      "$.areas.shop_booster[*].ability.hands_played_at_create": [
+       "0 != 4",
+       "0 != 4"
+      ],
+      "$.areas.shop_vouchers[*].ability.hands_played_at_create": [
+       "0 != 4"
+      ],
+      "$.blind.chips": [
+       "300 != 0"
+      ],
+      "$.blind.dollars": [
+       "3 != 0"
+      ],
+      "$.blind.key": [
+       "\"bl_small\" != \"\""
+      ],
+      "$.blind.mult": [
+       "1 != 0"
+      ],
+      "$.blind.prepped": [
+       "false != true"
+      ],
+      "$.current_round.discards_left": [
+       "1 != 4"
+      ]
+     }
+    },
+    {
+     "seed": 700101,
+     "t": 11,
+     "phase": "blind_select",
+     "row": null,
+     "py": 8.290019035339355,
+     "rs": 0.0,
+     "state_diff": {
+      "$.blind.chips": [
+       "300 != 0"
+      ],
+      "$.blind.dollars": [
+       "3 != 0"
+      ],
+      "$.blind.key": [
+       "\"bl_small\" != \"\""
+      ],
+      "$.blind.mult": [
+       "1 != 0"
+      ],
+      "$.blind.prepped": [
+       "false != true"
+      ],
+      "$.game.chips": [
+       "312 != 0"
+      ],
+      "$.rng.streams.ssjr1": [
+       "0.141840860678 != <missing>"
+      ]
+     }
+    },
+    {
+     "seed": 700102,
+     "t": 8,
+     "phase": "shop",
+     "row": null,
+     "py": 9.1724271774292,
+     "rs": 0.0,
+     "state_diff": {
+      "$.areas.shop_booster[*].ability.hands_played_at_create": [
+       "0 != 2",
+       "0 != 2"
+      ],
+      "$.areas.shop_vouchers[*].ability.hands_played_at_create": [
+       "0 != 2"
+      ],
+      "$.blind.chips": [
+       "300 != 0"
+      ],
+      "$.blind.dollars": [
+       "3 != 0"
+      ],
+      "$.blind.key": [
+       "\"bl_small\" != \"\""
+      ],
+      "$.blind.mult": [
+       "1 != 0"
+      ],
+      "$.blind.prepped": [
+       "false != true"
+      ],
+      "$.current_round.discards_left": [
+       "0 != 4"
+      ]
+     }
+    },
+    {
+     "seed": 700102,
+     "t": 9,
+     "phase": "shop",
+     "row": null,
+     "py": 9.1724271774292,
+     "rs": 0.0,
+     "state_diff": {
+      "$.areas.shop_booster[*].ability.hands_played_at_create": [
+       "0 != 2",
+       "0 != 2"
+      ],
+      "$.areas.shop_vouchers[*].ability.hands_played_at_create": [
+       "0 != 2"
+      ],
+      "$.blind.chips": [
+       "300 != 0"
+      ],
+      "$.blind.dollars": [
+       "3 != 0"
+      ],
+      "$.blind.key": [
+       "\"bl_small\" != \"\""
+      ],
+      "$.blind.mult": [
+       "1 != 0"
+      ],
+      "$.blind.prepped": [
+       "false != true"
+      ],
+      "$.current_round.discards_left": [
+       "0 != 4"
+      ]
+     }
+    },
+    {
+     "seed": 700102,
+     "t": 10,
+     "phase": "pack_opening",
+     "row": null,
+     "py": 9.1724271774292,
+     "rs": 0.0,
+     "state_diff": {
+      "$.areas.pack_cards[*].ability.to_do_poker_hand": [
+       "\"Straight\" != \"Straight Flush\""
+      ],
+      "$.areas.shop_booster[*].ability.hands_played_at_create": [
+       "0 != 2"
+      ],
+      "$.areas.shop_vouchers[*].ability.hands_played_at_create": [
+       "0 != 2"
+      ],
+      "$.blind.chips": [
+       "300 != 0"
+      ],
+      "$.blind.dollars": [
+       "3 != 0"
+      ],
+      "$.blind.key": [
+       "\"bl_small\" != \"\""
+      ],
+      "$.blind.mult": [
+       "1 != 0"
+      ],
+      "$.blind.prepped": [
+       "false != true"
+      ]
+     }
+    }
+   ]
+  },
+  "global[9]": {
+   "steps": 13,
+   "examples": [
+    {
+     "seed": 700102,
+     "t": 21,
+     "phase": "round_eval",
+     "row": null,
+     "py": 1.0,
+     "rs": 0.0,
+     "state_diff": {
+      "$.blind.chips": [
+       "450 != 0"
+      ],
+      "$.blind.dollars": [
+       "4 != 0"
+      ],
+      "$.blind.key": [
+       "\"bl_big\" != \"\""
+      ],
+      "$.blind.mult": [
+       "1.5 != 0"
+      ],
+      "$.blind.prepped": [
+       "false != true"
+      ],
+      "$.current_round.ancient_card.suit": [
+       "\"Hearts\" != \"Clubs\""
+      ],
+      "$.current_round.castle_card.suit": [
+       "\"Spades\" != \"Diamonds\""
+      ],
+      "$.current_round.idol_card.id": [
+       "8 != 12"
+      ]
+     }
+    },
+    {
+     "seed": 700102,
+     "t": 22,
+     "phase": "shop",
+     "row": null,
+     "py": 1.0,
+     "rs": 0.0,
+     "state_diff": {
+      "$.areas.shop_booster[*].ability.hands_played_at_create": [
+       "0 != 4",
+       "0 != 4"
+      ],
+      "$.blind.chips": [
+       "450 != 0"
+      ],
+      "$.blind.dollars": [
+       "4 != 0"
+      ],
+      "$.blind.key": [
+       "\"bl_big\" != \"\""
+      ],
+      "$.blind.mult": [
+       "1.5 != 0"
+      ],
+      "$.blind.prepped": [
+       "false != true"
+      ],
+      "$.current_round.discards_left": [
+       "0 != 4"
+      ],
+      "$.current_round.hands_left": [
+       "2 != 4"
+      ]
+     }
+    },
+    {
+     "seed": 700103,
+     "t": 19,
+     "phase": "round_eval",
+     "row": null,
+     "py": 1.0,
+     "rs": 0.0,
+     "state_diff": {
+      "$.blind.chips": [
+       "450 != 0"
+      ],
+      "$.blind.dollars": [
+       "4 != 0"
+      ],
+      "$.blind.key": [
+       "\"bl_big\" != \"\""
+      ],
+      "$.blind.mult": [
+       "1.5 != 0"
+      ],
+      "$.blind.prepped": [
+       "false != true"
+      ],
+      "$.current_round.ancient_card.suit": [
+       "\"Spades\" != \"Clubs\""
+      ],
+      "$.current_round.castle_card.suit": [
+       "\"Hearts\" != \"Clubs\""
+      ],
+      "$.current_round.idol_card.id": [
+       "6 != 2"
+      ]
+     }
+    },
+    {
+     "seed": 700103,
+     "t": 20,
+     "phase": "shop",
+     "row": null,
+     "py": 1.0,
+     "rs": 0.0,
+     "state_diff": {
+      "$.areas.shop_booster[*].ability.hands_played_at_create": [
+       "0 != 7",
+       "0 != 7"
+      ],
+      "$.areas.shop_vouchers[*].ability.hands_played_at_create": [
+       "0 != 7"
+      ],
+      "$.blind.chips": [
+       "450 != 0"
+      ],
+      "$.blind.dollars": [
+       "4 != 0"
+      ],
+      "$.blind.key": [
+       "\"bl_big\" != \"\""
+      ],
+      "$.blind.mult": [
+       "1.5 != 0"
+      ],
+      "$.blind.prepped": [
+       "false != true"
+      ],
+      "$.current_round.discards_left": [
+       "0 != 4"
+      ]
+     }
+    },
+    {
+     "seed": 700104,
+     "t": 9,
+     "phase": "round_eval",
+     "row": null,
+     "py": 1.0,
+     "rs": 0.0,
+     "state_diff": {
+      "$.blind.chips": [
+       "450 != 0"
+      ],
+      "$.blind.dollars": [
+       "4 != 0"
+      ],
+      "$.blind.key": [
+       "\"bl_big\" != \"\""
+      ],
+      "$.blind.mult": [
+       "1.5 != 0"
+      ],
+      "$.blind.prepped": [
+       "false != true"
+      ],
+      "$.current_round.ancient_card.suit": [
+       "\"Clubs\" != \"Diamonds\""
+      ],
+      "$.current_round.castle_card.suit": [
+       "\"Spades\" != \"Diamonds\""
+      ],
+      "$.current_round.idol_card.id": [
+       "8 != 5"
+      ]
+     }
+    },
+    {
+     "seed": 700104,
+     "t": 10,
+     "phase": "shop",
+     "row": null,
+     "py": 1.0,
+     "rs": 0.0,
+     "state_diff": {
+      "$.areas.shop_booster[*].ability.hands_played_at_create": [
+       "0 != 3",
+       "0 != 3"
+      ],
+      "$.areas.shop_vouchers[*].ability.hands_played_at_create": [
+       "0 != 3"
+      ],
+      "$.blind.chips": [
+       "450 != 0"
+      ],
+      "$.blind.dollars": [
+       "4 != 0"
+      ],
+      "$.blind.key": [
+       "\"bl_big\" != \"\""
+      ],
+      "$.blind.mult": [
+       "1.5 != 0"
+      ],
+      "$.blind.prepped": [
+       "false != true"
+      ],
+      "$.current_round.discards_left": [
+       "2 != 4"
+      ]
+     }
+    }
+   ]
+  },
+  "global[226]": {
+   "steps": 1,
+   "examples": [
+    {
+     "seed": 700103,
+     "t": 8,
+     "phase": "pack_opening",
+     "row": null,
+     "py": 0.39519646763801575,
+     "rs": 0.0,
+     "state_diff": {
+      "$.areas.shop_booster[*].ability.hands_played_at_create": [
+       "0 != 3"
+      ],
+      "$.areas.shop_vouchers[*].ability.hands_played_at_create": [
+       "0 != 3"
+      ],
+      "$.blind.chips": [
+       "300 != 0"
+      ],
+      "$.blind.dollars": [
+       "3 != 0"
+      ],
+      "$.blind.key": [
+       "\"bl_small\" != \"\""
+      ],
+      "$.blind.mult": [
+       "1 != 0"
+      ],
+      "$.blind.prepped": [
+       "false != true"
+      ],
+      "$.current_round.hands_left": [
+       "1 != 4"
+      ]
+     }
+    }
+   ]
+  },
+  "global[122]": {
+   "steps": 4,
+   "examples": [
+    {
+     "seed": 700104,
+     "t": 21,
+     "phase": "round_eval",
+     "row": null,
+     "py": 1.0,
+     "rs": 0.0,
+     "state_diff": {
+      "$.blind.boss": [
+       "true != false"
+      ],
+      "$.blind.chips": [
+       "600 != 0"
+      ],
+      "$.blind.dollars": [
+       "5 != 0"
+      ],
+      "$.blind.key": [
+       "\"bl_pillar\" != \"\""
+      ],
+      "$.blind.mult": [
+       "2 != 0"
+      ],
+      "$.blind.prepped": [
+       "false != true"
+      ],
+      "$.blind.triggered": [
+       "true != false"
+      ],
+      "$.current_round.ancient_card.suit": [
+       "\"Diamonds\" != \"Hearts\""
+      ]
+     }
+    },
+    {
+     "seed": 700105,
+     "t": 31,
+     "phase": "round_eval",
+     "row": null,
+     "py": 1.0,
+     "rs": 0.0,
+     "state_diff": {
+      "$.areas.deck[*].base.id": [
+       "2 != 6",
+       "6 != 2"
+      ],
+      "$.areas.deck[*].base.nominal": [
+       "2 != 6",
+       "6 != 2"
+      ],
+      "$.areas.deck[*].base.original_value": [
+       "\"2\" != \"6\"",
+       "\"6\" != \"2\""
+      ],
+      "$.areas.deck[*].base.value": [
+       "\"2\" != \"6\"",
+       "\"6\" != \"2\""
+      ],
+      "$.areas.deck[*].front": [
+       "\"D_2\" != \"D_6\"",
+       "\"D_6\" != \"D_2\""
+      ],
+      "$.areas.deck[*].sort_id": [
+       "13 != 17",
+       "17 != 13"
+      ],
+      "$.areas.deck[*].base.face_nominal": [
+       "0.0 != 0.1",
+       "0.1 != 0"
+      ],
+      "$.areas.deck[*].base.suit": [
+       "\"Hearts\" != \"Diamonds\"",
+       "\"Diamonds\" != \"Hearts\""
+      ]
+     }
+    },
+    {
+     "seed": 700105,
+     "t": 32,
+     "phase": "shop",
+     "row": null,
+     "py": 1.0,
+     "rs": 0.0,
+     "state_diff": {
+      "$.areas.shop_booster[*].ability.hands_played_at_create": [
+       "0 != 11",
+       "0 != 11"
+      ],
+      "$.areas.shop_vouchers[*].ability.hands_played_at_create": [
+       "0 != 11"
+      ],
+      "$.blind.boss": [
+       "true != false"
+      ],
+      "$.blind.chips": [
+       "600 != 0"
+      ],
+      "$.blind.dollars": [
+       "5 != 0"
+      ],
+      "$.blind.key": [
+       "\"bl_hook\" != \"\""
+      ],
+      "$.blind.mult": [
+       "2 != 0"
+      ],
+      "$.blind.prepped": [
+       "false != true"
+      ]
+     }
+    },
+    {
+     "seed": 700105,
+     "t": 33,
+     "phase": "blind_select",
+     "row": null,
+     "py": 1.0,
+     "rs": 0.0,
+     "state_diff": {
+      "$.blind.boss": [
+       "true != false"
+      ],
+      "$.blind.chips": [
+       "600 != 0"
+      ],
+      "$.blind.dollars": [
+       "5 != 0"
+      ],
+      "$.blind.key": [
+       "\"bl_hook\" != \"\""
+      ],
+      "$.blind.mult": [
+       "2 != 0"
+      ],
+      "$.blind.prepped": [
+       "false != true"
+      ],
+      "$.current_round.most_played_poker_hand": [
+       "\"High Card\" != \"Two Pair\""
+      ],
+      "$.game.chips": [
+       "661 != 0"
+      ]
+     }
+    }
+   ]
+  },
+  "global[130]": {
+   "steps": 3,
+   "examples": [
+    {
+     "seed": 700104,
+     "t": 21,
+     "phase": "round_eval",
+     "row": null,
+     "py": 1.0,
+     "rs": 0.0,
+     "state_diff": {
+      "$.blind.boss": [
+       "true != false"
+      ],
+      "$.blind.chips": [
+       "600 != 0"
+      ],
+      "$.blind.dollars": [
+       "5 != 0"
+      ],
+      "$.blind.key": [
+       "\"bl_pillar\" != \"\""
+      ],
+      "$.blind.mult": [
+       "2 != 0"
+      ],
+      "$.blind.prepped": [
+       "false != true"
+      ],
+      "$.blind.triggered": [
+       "true != false"
+      ],
+      "$.current_round.ancient_card.suit": [
+       "\"Diamonds\" != \"Hearts\""
+      ]
+     }
+    },
+    {
+     "seed": 700105,
+     "t": 31,
+     "phase": "round_eval",
+     "row": null,
+     "py": 1.0,
+     "rs": 0.0,
+     "state_diff": {
+      "$.areas.deck[*].base.id": [
+       "2 != 6",
+       "6 != 2"
+      ],
+      "$.areas.deck[*].base.nominal": [
+       "2 != 6",
+       "6 != 2"
+      ],
+      "$.areas.deck[*].base.original_value": [
+       "\"2\" != \"6\"",
+       "\"6\" != \"2\""
+      ],
+      "$.areas.deck[*].base.value": [
+       "\"2\" != \"6\"",
+       "\"6\" != \"2\""
+      ],
+      "$.areas.deck[*].front": [
+       "\"D_2\" != \"D_6\"",
+       "\"D_6\" != \"D_2\""
+      ],
+      "$.areas.deck[*].sort_id": [
+       "13 != 17",
+       "17 != 13"
+      ],
+      "$.areas.deck[*].base.face_nominal": [
+       "0.0 != 0.1",
+       "0.1 != 0"
+      ],
+      "$.areas.deck[*].base.suit": [
+       "\"Hearts\" != \"Diamonds\"",
+       "\"Diamonds\" != \"Hearts\""
+      ]
+     }
+    },
+    {
+     "seed": 700105,
+     "t": 32,
+     "phase": "shop",
+     "row": null,
+     "py": 1.0,
+     "rs": 0.0,
+     "state_diff": {
+      "$.areas.shop_booster[*].ability.hands_played_at_create": [
+       "0 != 11",
+       "0 != 11"
+      ],
+      "$.areas.shop_vouchers[*].ability.hands_played_at_create": [
+       "0 != 11"
+      ],
+      "$.blind.boss": [
+       "true != false"
+      ],
+      "$.blind.chips": [
+       "600 != 0"
+      ],
+      "$.blind.dollars": [
+       "5 != 0"
+      ],
+      "$.blind.key": [
+       "\"bl_hook\" != \"\""
+      ],
+      "$.blind.mult": [
+       "2 != 0"
+      ],
+      "$.blind.prepped": [
+       "false != true"
+      ]
+     }
+    }
+   ]
+  }
+ },
+ "runs": [
+  {
+   "seed": 700101,
+   "cfg": "b218_a500",
+   "py_end": "terminated",
+   "steps": [
+    {
+     "t": 0,
+     "phase": "blind_select",
+     "obs_equal": false,
+     "meta": [],
+     "cols": [
+      "global[13]",
+      "global[14]"
+     ],
+     "state_diff_keys": [],
+     "table_equal": true
+    },
+    {
+     "t": 1,
+     "phase": "selecting_hand",
+     "obs_equal": true,
+     "meta": [],
+     "cols": [],
+     "state_diff_keys": [],
+     "table_equal": true
+    },
+    {
+     "t": 2,
+     "phase": "selecting_hand",
+     "obs_equal": true,
+     "meta": [],
+     "cols": [],
+     "state_diff_keys": [],
+     "table_equal": true
+    },
+    {
+     "t": 3,
+     "phase": "selecting_hand",
+     "obs_equal": true,
+     "meta": [],
+     "cols": [],
+     "state_diff_keys": [],
+     "table_equal": true
+    },
+    {
+     "t": 4,
+     "phase": "selecting_hand",
+     "obs_equal": true,
+     "meta": [],
+     "cols": [],
+     "state_diff_keys": [],
+     "table_equal": true
+    },
+    {
+     "t": 5,
+     "phase": "selecting_hand",
+     "obs_equal": true,
+     "meta": [],
+     "cols": [],
+     "state_diff_keys": [],
+     "table_equal": true
+    },
+    {
+     "t": 6,
+     "phase": "selecting_hand",
+     "obs_equal": true,
+     "meta": [],
+     "cols": [],
+     "state_diff_keys": [],
+     "table_equal": true
+    },
+    {
+     "t": 7,
+     "phase": "selecting_hand",
+     "obs_equal": true,
+     "meta": [],
+     "cols": [],
+     "state_diff_keys": [],
+     "table_equal": true
+    },
+    {
+     "t": 8,
+     "phase": "round_eval",
+     "obs_equal": false,
+     "meta": [],
+     "cols": [
+      "global[124]",
+      "global[18]",
+      "global[20]",
+      "global[7]",
+      "global[8]"
+     ],
+     "state_diff_keys": [
+      "$.blind.chips",
+      "$.blind.dollars",
+      "$.blind.key",
+      "$.blind.mult",
+      "$.blind.prepped",
+      "$.current_round.ancient_card.suit",
+      "$.current_round.castle_card.suit",
+      "$.current_round.idol_card.id",
+      "$.current_round.idol_card.rank",
+      "$.current_round.idol_card.suit",
+      "$.current_round.mail_card.id",
+      "$.current_round.mail_card.rank"
+     ],
+     "table_equal": true
+    },
+    {
+     "t": 9,
+     "phase": "shop",
+     "obs_equal": false,
+     "meta": [],
+     "cols": [
+      "global[124]",
+      "global[13]",
+      "global[14]",
+      "global[18]",
+      "global[19]",
+      "global[20]",
+      "global[7]",
+      "global[8]"
+     ],
+     "state_diff_keys": [
+      "$.areas.shop_booster[*].ability.hands_played_at_create",
+      "$.areas.shop_vouchers[*].ability.hands_played_at_create",
+      "$.blind.chips",
+      "$.blind.dollars",
+      "$.blind.key",
+      "$.blind.mult",
+      "$.blind.prepped",
+      "$.current_round.discards_left",
+      "$.current_round.hands_left",
+      "$.game.blind_on_deck",
+      "$.game.chips",
+      "$.rng.streams.ssjr1"
+     ],
+     "table_equal": true
+    },
+    {
+     "t": 10,
+     "phase": "shop",
+     "obs_equal": false,
+     "meta": [],
+     "cols": [
+      "global[124]",
+      "global[13]",
+      "global[14]",
+      "global[18]",
+      "global[19]",
+      "global[20]",
+      "global[7]",
+      "global[8]"
+     ],
+     "state_diff_keys": [
+      "$.areas.shop_booster[*].ability.hands_played_at_create",
+      "$.areas.shop_vouchers[*].ability.hands_played_at_create",
+      "$.blind.chips",
+      "$.blind.dollars",
+      "$.blind.key",
+      "$.blind.mult",
+      "$.blind.prepped",
+      "$.current_round.discards_left",
+      "$.current_round.hands_left",
+      "$.game.blind_on_deck",
+      "$.game.chips",
+      "$.rng.streams.ssjr1"
+     ],
+     "table_equal": true
+    },
+    {
+     "t": 11,
+     "phase": "blind_select",
+     "obs_equal": false,
+     "meta": [],
+     "cols": [
+      "global[124]",
+      "global[13]",
+      "global[14]",
+      "global[18]",
+      "global[19]",
+      "global[20]"
+     ],
+     "state_diff_keys": [
+      "$.blind.chips",
+      "$.blind.dollars",
+      "$.blind.key",
+      "$.blind.mult",
+      "$.blind.prepped",
+      "$.game.chips",
+      "$.rng.streams.ssjr1"
+     ],
+     "table_equal": true
+    },
+    {
+     "t": 12,
+     "phase": "selecting_hand",
+     "obs_equal": true,
+     "meta": [],
+     "cols": [],
+     "state_diff_keys": [
+      "$.rng.streams.ssjr1"
+     ],
+     "table_equal": true
+    },
+    {
+     "t": 13,
+     "phase": "selecting_hand",
+     "obs_equal": true,
+     "meta": [],
+     "cols": [],
+     "state_diff_keys": [
+      "$.rng.streams.ssjr1"
+     ],
+     "table_equal": true
+    },
+    {
+     "t": 14,
+     "phase": "selecting_hand",
+     "obs_equal": true,
+     "meta": [],
+     "cols": [],
+     "state_diff_keys": [
+      "$.rng.streams.ssjr1"
+     ],
+     "table_equal": true
+    },
+    {
+     "t": 15,
+     "phase": "selecting_hand",
+     "obs_equal": true,
+     "meta": [],
+     "cols": [],
+     "state_diff_keys": [
+      "$.rng.streams.ssjr1"
+     ],
+     "table_equal": true
+    },
+    {
+     "t": 16,
+     "phase": "game_over",
+     "obs_equal": true,
+     "meta": [],
+     "cols": [],
+     "state_diff_keys": [
+      "$.rng.streams.ssjr1"
+     ],
+     "table_equal": true
+    }
+   ]
+  },
+  {
+   "seed": 700102,
+   "cfg": "b218_a500",
+   "py_end": "terminated",
+   "steps": [
+    {
+     "t": 0,
+     "phase": "blind_select",
+     "obs_equal": false,
+     "meta": [],
+     "cols": [
+      "global[13]",
+      "global[14]"
+     ],
+     "state_diff_keys": [],
+     "table_equal": true
+    },
+    {
+     "t": 1,
+     "phase": "selecting_hand",
+     "obs_equal": true,
+     "meta": [],
+     "cols": [],
+     "state_diff_keys": [],
+     "table_equal": true
+    },
+    {
+     "t": 2,
+     "phase": "selecting_hand",
+     "obs_equal": true,
+     "meta": [],
+     "cols": [],
+     "state_diff_keys": [],
+     "table_equal": true
+    },
+    {
+     "t": 3,
+     "phase": "selecting_hand",
+     "obs_equal": true,
+     "meta": [],
+     "cols": [],
+     "state_diff_keys": [],
+     "table_equal": true
+    },
+    {
+     "t": 4,
+     "phase": "selecting_hand",
+     "obs_equal": true,
+     "meta": [],
+     "cols": [],
+     "state_diff_keys": [],
+     "table_equal": true
+    },
+    {
+     "t": 5,
+     "phase": "selecting_hand",
+     "obs_equal": true,
+     "meta": [],
+     "cols": [],
+     "state_diff_keys": [],
+     "table_equal": true
+    },
+    {
+     "t": 6,
+     "phase": "selecting_hand",
+     "obs_equal": true,
+     "meta": [],
+     "cols": [],
+     "state_diff_keys": [],
+     "table_equal": true
+    },
+    {
+     "t": 7,
+     "phase": "round_eval",
+     "obs_equal": false,
+     "meta": [],
+     "cols": [
+      "global[124]",
+      "global[18]",
+      "global[20]",
+      "global[7]",
+      "global[8]"
+     ],
+     "state_diff_keys": [
+      "$.blind.chips",
+      "$.blind.dollars",
+      "$.blind.key",
+      "$.blind.mult",
+      "$.blind.prepped",
+      "$.current_round.ancient_card.suit",
+      "$.current_round.castle_card.suit",
+      "$.current_round.idol_card.id",
+      "$.current_round.idol_card.rank",
+      "$.current_round.idol_card.suit",
+      "$.current_round.mail_card.id",
+      "$.current_round.mail_card.rank"
+     ],
+     "table_equal": true
+    },
+    {
+     "t": 8,
+     "phase": "shop",
+     "obs_equal": false,
+     "meta": [],
+     "cols": [
+      "global[124]",
+      "global[13]",
+      "global[14]",
+      "global[18]",
+      "global[19]",
+      "global[20]",
+      "global[7]",
+      "global[8]"
+     ],
+     "state_diff_keys": [
+      "$.areas.shop_booster[*].ability.hands_played_at_create",
+      "$.areas.shop_vouchers[*].ability.hands_played_at_create",
+      "$.blind.chips",
+      "$.blind.dollars",
+      "$.blind.key",
+      "$.blind.mult",
+      "$.blind.prepped",
+      "$.current_round.discards_left",
+      "$.current_round.hands_left",
+      "$.game.blind_on_deck",
+      "$.game.chips",
+      "$.rng.streams.ssjr1"
+     ],
+     "table_equal": true
+    },
+    {
+     "t": 9,
+     "phase": "shop",
+     "obs_equal": false,
+     "meta": [],
+     "cols": [
+      "global[124]",
+      "global[13]",
+      "global[14]",
+      "global[18]",
+      "global[19]",
+      "global[20]",
+      "global[7]",
+      "global[8]"
+     ],
+     "state_diff_keys": [
+      "$.areas.shop_booster[*].ability.hands_played_at_create",
+      "$.areas.shop_vouchers[*].ability.hands_played_at_create",
+      "$.blind.chips",
+      "$.blind.dollars",
+      "$.blind.key",
+      "$.blind.mult",
+      "$.blind.prepped",
+      "$.current_round.discards_left",
+      "$.current_round.hands_left",
+      "$.game.blind_on_deck",
+      "$.game.chips",
+      "$.rng.streams.ssjr1"
+     ],
+     "table_equal": true
+    },
+    {
+     "t": 10,
+     "phase": "pack_opening",
+     "obs_equal": false,
+     "meta": [],
+     "cols": [
+      "global[124]",
+      "global[13]",
+      "global[14]",
+      "global[18]",
+      "global[19]",
+      "global[20]",
+      "global[7]",
+      "global[8]"
+     ],
+     "state_diff_keys": [
+      "$.areas.pack_cards[*].ability.to_do_poker_hand",
+      "$.areas.shop_booster[*].ability.hands_played_at_create",
+      "$.areas.shop_vouchers[*].ability.hands_played_at_create",
+      "$.blind.chips",
+      "$.blind.dollars",
+      "$.blind.key",
+      "$.blind.mult",
+      "$.blind.prepped",
+      "$.current_round.discards_left",
+      "$.current_round.hands_left",
+      "$.game.blind_on_deck",
+      "$.game.chips"
+     ],
+     "table_equal": true
+    },
+    {
+     "t": 11,
+     "phase": "shop",
+     "obs_equal": false,
+     "meta": [],
+     "cols": [
+      "global[124]",
+      "global[13]",
+      "global[14]",
+      "global[18]",
+      "global[19]",
+      "global[20]",
+      "global[7]",
+      "global[8]"
+     ],
+     "state_diff_keys": [
+      "$.areas.shop_booster[*].ability.hands_played_at_create",
+      "$.areas.shop_vouchers[*].ability.hands_played_at_create",
+      "$.blind.chips",
+      "$.blind.dollars",
+      "$.blind.key",
+      "$.blind.mult",
+      "$.blind.prepped",
+      "$.current_round.discards_left",
+      "$.current_round.hands_left",
+      "$.game.blind_on_deck",
+      "$.game.chips",
+      "$.rng.streams.packssjr1"
+     ],
+     "table_equal": true
+    },
+    {
+     "t": 12,
+     "phase": "shop",
+     "obs_equal": false,
+     "meta": [],
+     "cols": [
+      "global[124]",
+      "global[13]",
+      "global[14]",
+      "global[18]",
+      "global[19]",
+      "global[20]",
+      "global[7]",
+      "global[8]"
+     ],
+     "state_diff_keys": [
+      "$.areas.shop_booster[*].ability.hands_played_at_create",
+      "$.blind.chips",
+      "$.blind.dollars",
+      "$.blind.key",
+      "$.blind.mult",
+      "$.blind.prepped",
+      "$.current_round.discards_left",
+      "$.current_round.hands_left",
+      "$.game.blind_on_deck",
+      "$.game.chips",
+      "$.rng.streams.packssjr1",
+      "$.rng.streams.ssjr1"
+     ],
+     "table_equal": true
+    },
+    {
+     "t": 13,
+     "phase": "blind_select",
+     "obs_equal": false,
+     "meta": [],
+     "cols": [
+      "global[124]",
+      "global[13]",
+      "global[14]",
+      "global[18]",
+      "global[19]",
+      "global[20]"
+     ],
+     "state_diff_keys": [
+      "$.blind.chips",
+      "$.blind.dollars",
+      "$.blind.key",
+      "$.blind.mult",
+      "$.blind.prepped",
+      "$.game.chips",
+      "$.rng.streams.packssjr1",
+      "$.rng.streams.ssjr1"
+     ],
+     "table_equal": true
+    },
+    {
+     "t": 14,
+     "phase": "blind_select",
+     "obs_equal": false,
+     "meta": [],
+     "cols": [
+      "global[124]",
+      "global[13]",
+      "global[14]",
+      "global[18]",
+      "global[19]",
+      "global[20]"
+     ],
+     "state_diff_keys": [
+      "$.blind.chips",
+      "$.blind.dollars",
+      "$.blind.key",
+      "$.blind.mult",
+      "$.blind.prepped",
+      "$.game.chips",
+      "$.rng.streams.packssjr1",
+      "$.rng.streams.ssjr1"
+     ],
+     "table_equal": true
+    },
+    {
+     "t": 15,
+     "phase": "selecting_hand",
+     "obs_equal": true,
+     "meta": [],
+     "cols": [],
+     "state_diff_keys": [
+      "$.current_round.jokers_purchased",
+      "$.rng.streams.packssjr1",
+      "$.rng.streams.ssjr1"
+     ],
+     "table_equal": true
+    },
+    {
+     "t": 16,
+     "phase": "selecting_hand",
+     "obs_equal": true,
+     "meta": [],
+     "cols": [],
+     "state_diff_keys": [
+      "$.current_round.jokers_purchased",
+      "$.rng.streams.packssjr1",
+      "$.rng.streams.ssjr1"
+     ],
+     "table_equal": true
+    },
+    {
+     "t": 17,
+     "phase": "selecting_hand",
+     "obs_equal": true,
+     "meta": [],
+     "cols": [],
+     "state_diff_keys": [
+      "$.current_round.jokers_purchased",
+      "$.rng.streams.packssjr1",
+      "$.rng.streams.ssjr1"
+     ],
+     "table_equal": true
+    },
+    {
+     "t": 18,
+     "phase": "selecting_hand",
+     "obs_equal": true,
+     "meta": [],
+     "cols": [],
+     "state_diff_keys": [
+      "$.current_round.jokers_purchased",
+      "$.rng.streams.packssjr1",
+      "$.rng.streams.ssjr1"
+     ],
+     "table_equal": true
+    },
+    {
+     "t": 19,
+     "phase": "selecting_hand",
+     "obs_equal": true,
+     "meta": [],
+     "cols": [],
+     "state_diff_keys": [
+      "$.current_round.jokers_purchased",
+      "$.rng.streams.packssjr1",
+      "$.rng.streams.ssjr1"
+     ],
+     "table_equal": true
+    },
+    {
+     "t": 20,
+     "phase": "selecting_hand",
+     "obs_equal": true,
+     "meta": [],
+     "cols": [],
+     "state_diff_keys": [
+      "$.current_round.jokers_purchased",
+      "$.rng.streams.packssjr1",
+      "$.rng.streams.ssjr1"
+     ],
+     "table_equal": true
+    },
+    {
+     "t": 21,
+     "phase": "round_eval",
+     "obs_equal": false,
+     "meta": [],
+     "cols": [
+      "global[124]",
+      "global[18]",
+      "global[20]",
+      "global[8]",
+      "global[9]"
+     ],
+     "state_diff_keys": [
+      "$.blind.chips",
+      "$.blind.dollars",
+      "$.blind.key",
+      "$.blind.mult",
+      "$.blind.prepped",
+      "$.current_round.ancient_card.suit",
+      "$.current_round.castle_card.suit",
+      "$.current_round.idol_card.id",
+      "$.current_round.idol_card.rank",
+      "$.current_round.idol_card.suit",
+      "$.current_round.jokers_purchased",
+      "$.current_round.mail_card.id"
+     ],
+     "table_equal": true
+    },
+    {
+     "t": 22,
+     "phase": "shop",
+     "obs_equal": false,
+     "meta": [],
+     "cols": [
+      "global[124]",
+      "global[13]",
+      "global[14]",
+      "global[18]",
+      "global[19]",
+      "global[20]",
+      "global[8]",
+      "global[9]"
+     ],
+     "state_diff_keys": [
+      "$.areas.shop_booster[*].ability.hands_played_at_create",
+      "$.blind.chips",
+      "$.blind.dollars",
+      "$.blind.key",
+      "$.blind.mult",
+      "$.blind.prepped",
+      "$.current_round.discards_left",
+      "$.current_round.hands_left",
+      "$.game.blind_on_deck",
+      "$.game.chips",
+      "$.rng.streams.packssjr1",
+      "$.rng.streams.ssjr1"
+     ],
+     "table_equal": true
+    },
+    {
+     "t": 23,
+     "phase": "blind_select",
+     "obs_equal": false,
+     "meta": [],
+     "cols": [
+      "global[124]",
+      "global[13]",
+      "global[14]",
+      "global[18]",
+      "global[19]",
+      "global[20]"
+     ],
+     "state_diff_keys": [
+      "$.blind.chips",
+      "$.blind.dollars",
+      "$.blind.key",
+      "$.blind.mult",
+      "$.blind.prepped",
+      "$.game.chips",
+      "$.rng.streams.packssjr1",
+      "$.rng.streams.ssjr1"
+     ],
+     "table_equal": true
+    },
+    {
+     "t": 24,
+     "phase": "selecting_hand",
+     "obs_equal": true,
+     "meta": [],
+     "cols": [],
+     "state_diff_keys": [
+      "$.rng.streams.packssjr1",
+      "$.rng.streams.ssjr1",
+      "$.sim.last_blind_was_boss"
+     ],
+     "table_equal": true
+    },
+    {
+     "t": 25,
+     "phase": "selecting_hand",
+     "obs_equal": true,
+     "meta": [],
+     "cols": [],
+     "state_diff_keys": [
+      "$.rng.streams.packssjr1",
+      "$.rng.streams.ssjr1",
+      "$.sim.last_blind_was_boss"
+     ],
+     "table_equal": true
+    },
+    {
+     "t": 26,
+     "phase": "selecting_hand",
+     "obs_equal": true,
+     "meta": [],
+     "cols": [],
+     "state_diff_keys": [
+      "$.rng.streams.packssjr1",
+      "$.rng.streams.ssjr1",
+      "$.sim.last_blind_was_boss"
+     ],
+     "table_equal": true
+    },
+    {
+     "t": 27,
+     "phase": "selecting_hand",
+     "obs_equal": true,
+     "meta": [],
+     "cols": [],
+     "state_diff_keys": [
+      "$.rng.streams.packssjr1",
+      "$.rng.streams.ssjr1",
+      "$.sim.last_blind_was_boss"
+     ],
+     "table_equal": true
+    },
+    {
+     "t": 28,
+     "phase": "selecting_hand",
+     "obs_equal": true,
+     "meta": [],
+     "cols": [],
+     "state_diff_keys": [
+      "$.rng.streams.packssjr1",
+      "$.rng.streams.ssjr1",
+      "$.sim.last_blind_was_boss"
+     ],
+     "table_equal": true
+    },
+    {
+     "t": 29,
+     "phase": "game_over",
+     "obs_equal": true,
+     "meta": [],
+     "cols": [],
+     "state_diff_keys": [
+      "$.rng.streams.packssjr1",
+      "$.rng.streams.ssjr1",
+      "$.sim.last_blind_was_boss"
+     ],
+     "table_equal": true
+    }
+   ]
+  },
+  {
+   "seed": 700103,
+   "cfg": "b218_a500",
+   "py_end": "terminated",
+   "steps": [
+    {
+     "t": 0,
+     "phase": "blind_select",
+     "obs_equal": false,
+     "meta": [],
+     "cols": [
+      "global[13]",
+      "global[14]"
+     ],
+     "state_diff_keys": [],
+     "table_equal": true
+    },
+    {
+     "t": 1,
+     "phase": "selecting_hand",
+     "obs_equal": true,
+     "meta": [],
+     "cols": [],
+     "state_diff_keys": [],
+     "table_equal": true
+    },
+    {
+     "t": 2,
+     "phase": "selecting_hand",
+     "obs_equal": true,
+     "meta": [],
+     "cols": [],
+     "state_diff_keys": [],
+     "table_equal": true
+    },
+    {
+     "t": 3,
+     "phase": "selecting_hand",
+     "obs_equal": true,
+     "meta": [],
+     "cols": [],
+     "state_diff_keys": [],
+     "table_equal": true
+    },
+    {
+     "t": 4,
+     "phase": "round_eval",
+     "obs_equal": false,
+     "meta": [],
+     "cols": [
+      "global[124]",
+      "global[18]",
+      "global[20]",
+      "global[7]",
+      "global[8]"
+     ],
+     "state_diff_keys": [
+      "$.blind.chips",
+      "$.blind.dollars",
+      "$.blind.key",
+      "$.blind.mult",
+      "$.blind.prepped",
+      "$.current_round.ancient_card.suit",
+      "$.current_round.castle_card.suit",
+      "$.current_round.idol_card.id",
+      "$.current_round.idol_card.rank",
+      "$.current_round.idol_card.suit",
+      "$.current_round.mail_card.id",
+      "$.current_round.mail_card.rank"
+     ],
+     "table_equal": true
+    },
+    {
+     "t": 5,
+     "phase": "shop",
+     "obs_equal": false,
+     "meta": [],
+     "cols": [
+      "global[124]",
+      "global[13]",
+      "global[18]",
+      "global[19]",
+      "global[20]",
+      "global[7]",
+      "global[8]"
+     ],
+     "state_diff_keys": [
+      "$.areas.shop_booster[*].ability.hands_played_at_create",
+      "$.areas.shop_vouchers[*].ability.hands_played_at_create",
+      "$.blind.chips",
+      "$.blind.dollars",
+      "$.blind.key",
+      "$.blind.mult",
+      "$.blind.prepped",
+      "$.current_round.hands_left",
+      "$.game.blind_on_deck",
+      "$.game.chips",
+      "$.rng.streams.ssjr1",
+      "$.sets.used_jokers"
+     ],
+     "table_equal": true
+    },
+    {
+     "t": 6,
+     "phase": "shop",
+     "obs_equal": false,
+     "meta": [],
+     "cols": [
+      "global[124]",
+      "global[13]",
+      "global[18]",
+      "global[19]",
+      "global[20]",
+      "global[7]",
+      "global[8]"
+     ],
+     "state_diff_keys": [
+      "$.areas.shop_booster[*].ability.hands_played_at_create",
+      "$.areas.shop_vouchers[*].ability.hands_played_at_create",
+      "$.blind.chips",
+      "$.blind.dollars",
+      "$.blind.key",
+      "$.blind.mult",
+      "$.blind.prepped",
+      "$.current_round.hands_left",
+      "$.game.blind_on_deck",
+      "$.game.chips",
+      "$.rng.streams.ssjr1",
+      "$.sets.used_jokers"
+     ],
+     "table_equal": true
+    },
+    {
+     "t": 7,
+     "phase": "shop",
+     "obs_equal": false,
+     "meta": [],
+     "cols": [
+      "global[124]",
+      "global[13]",
+      "global[18]",
+      "global[19]",
+      "global[20]",
+      "global[7]",
+      "global[8]"
+     ],
+     "state_diff_keys": [
+      "$.areas.shop_booster[*].ability.hands_played_at_create",
+      "$.areas.shop_vouchers[*].ability.hands_played_at_create",
+      "$.blind.chips",
+      "$.blind.dollars",
+      "$.blind.key",
+      "$.blind.mult",
+      "$.blind.prepped",
+      "$.current_round.hands_left",
+      "$.game.blind_on_deck",
+      "$.game.chips",
+      "$.rng.streams.ssjr1",
+      "$.sets.used_jokers"
+     ],
+     "table_equal": true
+    },
+    {
+     "t": 8,
+     "phase": "pack_opening",
+     "obs_equal": false,
+     "meta": [],
+     "cols": [
+      "global[124]",
+      "global[13]",
+      "global[18]",
+      "global[19]",
+      "global[20]",
+      "global[226]",
+      "global[7]",
+      "global[8]"
+     ],
+     "state_diff_keys": [
+      "$.areas.shop_booster[*].ability.hands_played_at_create",
+      "$.areas.shop_vouchers[*].ability.hands_played_at_create",
+      "$.blind.chips",
+      "$.blind.dollars",
+      "$.blind.key",
+      "$.blind.mult",
+      "$.blind.prepped",
+      "$.current_round.hands_left",
+      "$.game.blind_on_deck",
+      "$.game.chips",
+      "$.game.pack_size",
+      "$.pack.dealt[*]"
+     ],
+     "table_equal": true
+    },
+    {
+     "t": 9,
+     "phase": "shop",
+     "obs_equal": false,
+     "meta": [],
+     "cols": [
+      "global[124]",
+      "global[13]",
+      "global[18]",
+      "global[19]",
+      "global[20]",
+      "global[7]",
+      "global[8]"
+     ],
+     "state_diff_keys": [
+      "$.areas.shop_booster[*].ability.hands_played_at_create",
+      "$.areas.shop_vouchers[*].ability.hands_played_at_create",
+      "$.blind.chips",
+      "$.blind.dollars",
+      "$.blind.key",
+      "$.blind.mult",
+      "$.blind.prepped",
+      "$.current_round.hands_left",
+      "$.game.blind_on_deck",
+      "$.game.chips",
+      "$.game.pack_size",
+      "$.rng.streams.ssjr1"
+     ],
+     "table_equal": true
+    },
+    {
+     "t": 10,
+     "phase": "blind_select",
+     "obs_equal": false,
+     "meta": [],
+     "cols": [
+      "global[124]",
+      "global[13]",
+      "global[18]",
+      "global[19]",
+      "global[20]"
+     ],
+     "state_diff_keys": [
+      "$.blind.chips",
+      "$.blind.dollars",
+      "$.blind.key",
+      "$.blind.mult",
+      "$.blind.prepped",
+      "$.game.chips",
+      "$.game.pack_size",
+      "$.rng.streams.ssjr1"
+     ],
+     "table_equal": true
+    },
+    {
+     "t": 11,
+     "phase": "selecting_hand",
+     "obs_equal": true,
+     "meta": [],
+     "cols": [],
+     "state_diff_keys": [
+      "$.current_round.jokers_purchased",
+      "$.game.pack_size",
+      "$.rng.streams.ssjr1"
+     ],
+     "table_equal": true
+    },
+    {
+     "t": 12,
+     "phase": "selecting_hand",
+     "obs_equal": true,
+     "meta": [],
+     "cols": [],
+     "state_diff_keys": [
+      "$.current_round.jokers_purchased",
+      "$.game.pack_size",
+      "$.rng.streams.ssjr1"
+     ],
+     "table_equal": true
+    },
+    {
+     "t": 13,
+     "phase": "selecting_hand",
+     "obs_equal": true,
+     "meta": [],
+     "cols": [],
+     "state_diff_keys": [
+      "$.current_round.jokers_purchased",
+      "$.game.pack_size",
+      "$.rng.streams.ssjr1"
+     ],
+     "table_equal": true
+    },
+    {
+     "t": 14,
+     "phase": "selecting_hand",
+     "obs_equal": true,
+     "meta": [],
+     "cols": [],
+     "state_diff_keys": [
+      "$.current_round.jokers_purchased",
+      "$.game.pack_size",
+      "$.rng.streams.ssjr1"
+     ],
+     "table_equal": true
+    },
+    {
+     "t": 15,
+     "phase": "selecting_hand",
+     "obs_equal": true,
+     "meta": [],
+     "cols": [],
+     "state_diff_keys": [
+      "$.current_round.jokers_purchased",
+      "$.game.pack_size",
+      "$.rng.streams.ssjr1"
+     ],
+     "table_equal": true
+    },
+    {
+     "t": 16,
+     "phase": "selecting_hand",
+     "obs_equal": true,
+     "meta": [],
+     "cols": [],
+     "state_diff_keys": [
+      "$.current_round.jokers_purchased",
+      "$.game.pack_size",
+      "$.rng.streams.ssjr1"
+     ],
+     "table_equal": true
+    },
+    {
+     "t": 17,
+     "phase": "selecting_hand",
+     "obs_equal": true,
+     "meta": [],
+     "cols": [],
+     "state_diff_keys": [
+      "$.current_round.jokers_purchased",
+      "$.game.pack_size",
+      "$.rng.streams.ssjr1"
+     ],
+     "table_equal": true
+    },
+    {
+     "t": 18,
+     "phase": "selecting_hand",
+     "obs_equal": true,
+     "meta": [],
+     "cols": [],
+     "state_diff_keys": [
+      "$.current_round.jokers_purchased",
+      "$.game.pack_size",
+      "$.rng.streams.ssjr1"
+     ],
+     "table_equal": true
+    },
+    {
+     "t": 19,
+     "phase": "round_eval",
+     "obs_equal": false,
+     "meta": [],
+     "cols": [
+      "global[124]",
+      "global[18]",
+      "global[20]",
+      "global[8]",
+      "global[9]"
+     ],
+     "state_diff_keys": [
+      "$.blind.chips",
+      "$.blind.dollars",
+      "$.blind.key",
+      "$.blind.mult",
+      "$.blind.prepped",
+      "$.current_round.ancient_card.suit",
+      "$.current_round.castle_card.suit",
+      "$.current_round.idol_card.id",
+      "$.current_round.idol_card.rank",
+      "$.current_round.idol_card.suit",
+      "$.current_round.jokers_purchased",
+      "$.current_round.mail_card.id"
+     ],
+     "table_equal": true
+    },
+    {
+     "t": 20,
+     "phase": "shop",
+     "obs_equal": false,
+     "meta": [],
+     "cols": [
+      "global[124]",
+      "global[13]",
+      "global[14]",
+      "global[18]",
+      "global[19]",
+      "global[20]",
+      "global[8]",
+      "global[9]"
+     ],
+     "state_diff_keys": [
+      "$.areas.shop_booster[*].ability.hands_played_at_create",
+      "$.areas.shop_vouchers[*].ability.hands_played_at_create",
+      "$.blind.chips",
+      "$.blind.dollars",
+      "$.blind.key",
+      "$.blind.mult",
+      "$.blind.prepped",
+      "$.current_round.discards_left",
+      "$.current_round.hands_left",
+      "$.game.blind_on_deck",
+      "$.game.chips",
+      "$.game.pack_size"
+     ],
+     "table_equal": true
+    },
+    {
+     "t": 21,
+     "phase": "blind_select",
+     "obs_equal": false,
+     "meta": [],
+     "cols": [
+      "global[124]",
+      "global[13]",
+      "global[14]",
+      "global[18]",
+      "global[19]",
+      "global[20]"
+     ],
+     "state_diff_keys": [
+      "$.blind.chips",
+      "$.blind.dollars",
+      "$.blind.key",
+      "$.blind.mult",
+      "$.blind.prepped",
+      "$.game.chips",
+      "$.game.pack_size",
+      "$.rng.streams.ssjr1"
+     ],
+     "table_equal": true
+    },
+    {
+     "t": 22,
+     "phase": "selecting_hand",
+     "obs_equal": true,
+     "meta": [],
+     "cols": [],
+     "state_diff_keys": [
+      "$.game.pack_size",
+      "$.rng.streams.ssjr1",
+      "$.sim.last_blind_was_boss"
+     ],
+     "table_equal": true
+    },
+    {
+     "t": 23,
+     "phase": "selecting_hand",
+     "obs_equal": true,
+     "meta": [],
+     "cols": [],
+     "state_diff_keys": [
+      "$.game.pack_size",
+      "$.rng.streams.ssjr1",
+      "$.sim.last_blind_was_boss"
+     ],
+     "table_equal": true
+    },
+    {
+     "t": 24,
+     "phase": "selecting_hand",
+     "obs_equal": true,
+     "meta": [],
+     "cols": [],
+     "state_diff_keys": [
+      "$.blind.triggered",
+      "$.game.pack_size",
+      "$.rng.streams.ssjr1",
+      "$.sim.last_blind_was_boss"
+     ],
+     "table_equal": true
+    },
+    {
+     "t": 25,
+     "phase": "selecting_hand",
+     "obs_equal": true,
+     "meta": [],
+     "cols": [],
+     "state_diff_keys": [
+      "$.blind.triggered",
+      "$.game.pack_size",
+      "$.rng.streams.ssjr1",
+      "$.sim.last_blind_was_boss"
+     ],
+     "table_equal": true
+    },
+    {
+     "t": 26,
+     "phase": "selecting_hand",
+     "obs_equal": true,
+     "meta": [],
+     "cols": [],
+     "state_diff_keys": [
+      "$.game.pack_size",
+      "$.rng.streams.ssjr1",
+      "$.sim.last_blind_was_boss"
+     ],
+     "table_equal": true
+    },
+    {
+     "t": 27,
+     "phase": "selecting_hand",
+     "obs_equal": true,
+     "meta": [],
+     "cols": [],
+     "state_diff_keys": [
+      "$.game.pack_size",
+      "$.rng.streams.ssjr1",
+      "$.sim.last_blind_was_boss"
+     ],
+     "table_equal": true
+    },
+    {
+     "t": 28,
+     "phase": "game_over",
+     "obs_equal": true,
+     "meta": [],
+     "cols": [],
+     "state_diff_keys": [
+      "$.game.pack_size",
+      "$.rng.streams.ssjr1",
+      "$.sim.last_blind_was_boss"
+     ],
+     "table_equal": true
+    }
+   ]
+  },
+  {
+   "seed": 700104,
+   "cfg": "b218_a500",
+   "py_end": "max_steps",
+   "steps": [
+    {
+     "t": 0,
+     "phase": "blind_select",
+     "obs_equal": false,
+     "meta": [],
+     "cols": [
+      "global[13]",
+      "global[14]"
+     ],
+     "state_diff_keys": [],
+     "table_equal": true
+    },
+    {
+     "t": 1,
+     "phase": "pack_opening",
+     "obs_equal": false,
+     "meta": [],
+     "cols": [
+      "global[13]",
+      "global[14]"
+     ],
+     "state_diff_keys": [
+      "$.current_round.discards_left",
+      "$.current_round.hands_left",
+      "$.game.pack_size",
+      "$.pack.dealt[*]"
+     ],
+     "table_equal": true
+    },
+    {
+     "t": 2,
+     "phase": "pack_opening",
+     "obs_equal": false,
+     "meta": [],
+     "cols": [
+      "global[13]",
+      "global[14]"
+     ],
+     "state_diff_keys": [
+      "$.current_round.discards_left",
+      "$.current_round.hands_left",
+      "$.game.pack_size",
+      "$.pack.dealt[*]"
+     ],
+     "table_equal": true
+    },
+    {
+     "t": 3,
+     "phase": "blind_select",
+     "obs_equal": false,
+     "meta": [],
+     "cols": [
+      "global[13]",
+      "global[14]"
+     ],
+     "state_diff_keys": [
+      "$.game.pack_size"
+     ],
+     "table_equal": true
+    },
+    {
+     "t": 4,
+     "phase": "selecting_hand",
+     "obs_equal": true,
+     "meta": [],
+     "cols": [],
+     "state_diff_keys": [
+      "$.game.pack_size"
+     ],
+     "table_equal": true
+    },
+    {
+     "t": 5,
+     "phase": "selecting_hand",
+     "obs_equal": true,
+     "meta": [],
+     "cols": [],
+     "state_diff_keys": [
+      "$.game.pack_size"
+     ],
+     "table_equal": true
+    },
+    {
+     "t": 6,
+     "phase": "selecting_hand",
+     "obs_equal": true,
+     "meta": [],
+     "cols": [],
+     "state_diff_keys": [
+      "$.game.pack_size"
+     ],
+     "table_equal": true
+    },
+    {
+     "t": 7,
+     "phase": "selecting_hand",
+     "obs_equal": true,
+     "meta": [],
+     "cols": [],
+     "state_diff_keys": [
+      "$.game.pack_size"
+     ],
+     "table_equal": true
+    },
+    {
+     "t": 8,
+     "phase": "selecting_hand",
+     "obs_equal": true,
+     "meta": [],
+     "cols": [],
+     "state_diff_keys": [
+      "$.game.pack_size"
+     ],
+     "table_equal": true
+    },
+    {
+     "t": 9,
+     "phase": "round_eval",
+     "obs_equal": false,
+     "meta": [],
+     "cols": [
+      "global[124]",
+      "global[18]",
+      "global[20]",
+      "global[8]",
+      "global[9]"
+     ],
+     "state_diff_keys": [
+      "$.blind.chips",
+      "$.blind.dollars",
+      "$.blind.key",
+      "$.blind.mult",
+      "$.blind.prepped",
+      "$.current_round.ancient_card.suit",
+      "$.current_round.castle_card.suit",
+      "$.current_round.idol_card.id",
+      "$.current_round.idol_card.rank",
+      "$.current_round.idol_card.suit",
+      "$.current_round.mail_card.id",
+      "$.current_round.mail_card.rank"
+     ],
+     "table_equal": true
+    },
+    {
+     "t": 10,
+     "phase": "shop",
+     "obs_equal": false,
+     "meta": [],
+     "cols": [
+      "global[124]",
+      "global[13]",
+      "global[14]",
+      "global[18]",
+      "global[19]",
+      "global[20]",
+      "global[8]",
+      "global[9]"
+     ],
+     "state_diff_keys": [
+      "$.areas.shop_booster[*].ability.hands_played_at_create",
+      "$.areas.shop_vouchers[*].ability.hands_played_at_create",
+      "$.blind.chips",
+      "$.blind.dollars",
+      "$.blind.key",
+      "$.blind.mult",
+      "$.blind.prepped",
+      "$.current_round.discards_left",
+      "$.current_round.hands_left",
+      "$.game.blind_on_deck",
+      "$.game.chips",
+      "$.game.pack_size"
+     ],
+     "table_equal": true
+    },
+    {
+     "t": 11,
+     "phase": "shop",
+     "obs_equal": false,
+     "meta": [],
+     "cols": [
+      "global[124]",
+      "global[13]",
+      "global[14]",
+      "global[18]",
+      "global[19]",
+      "global[20]",
+      "global[8]",
+      "global[9]"
+     ],
+     "state_diff_keys": [
+      "$.areas.shop_booster[*].ability.hands_played_at_create",
+      "$.areas.shop_vouchers[*].ability.hands_played_at_create",
+      "$.blind.chips",
+      "$.blind.dollars",
+      "$.blind.key",
+      "$.blind.mult",
+      "$.blind.prepped",
+      "$.current_round.discards_left",
+      "$.current_round.hands_left",
+      "$.game.blind_on_deck",
+      "$.game.chips",
+      "$.game.pack_size"
+     ],
+     "table_equal": true
+    },
+    {
+     "t": 12,
+     "phase": "shop",
+     "obs_equal": false,
+     "meta": [],
+     "cols": [
+      "global[124]",
+      "global[13]",
+      "global[14]",
+      "global[18]",
+      "global[19]",
+      "global[20]",
+      "global[8]",
+      "global[9]"
+     ],
+     "state_diff_keys": [
+      "$.areas.shop_booster[*].ability.hands_played_at_create",
+      "$.areas.shop_vouchers[*].ability.hands_played_at_create",
+      "$.blind.chips",
+      "$.blind.dollars",
+      "$.blind.key",
+      "$.blind.mult",
+      "$.blind.prepped",
+      "$.current_round.discards_left",
+      "$.current_round.hands_left",
+      "$.game.blind_on_deck",
+      "$.game.chips",
+      "$.game.pack_size"
+     ],
+     "table_equal": true
+    },
+    {
+     "t": 13,
+     "phase": "blind_select",
+     "obs_equal": false,
+     "meta": [],
+     "cols": [
+      "global[124]",
+      "global[13]",
+      "global[14]",
+      "global[18]",
+      "global[19]",
+      "global[20]"
+     ],
+     "state_diff_keys": [
+      "$.blind.chips",
+      "$.blind.dollars",
+      "$.blind.key",
+      "$.blind.mult",
+      "$.blind.prepped",
+      "$.game.chips",
+      "$.game.pack_size",
+      "$.rng.streams.ssjr1"
+     ],
+     "table_equal": true
+    },
+    {
+     "t": 14,
+     "phase": "selecting_hand",
+     "obs_equal": true,
+     "meta": [],
+     "cols": [],
+     "state_diff_keys": [
+      "$.current_round.jokers_purchased",
+      "$.game.pack_size",
+      "$.rng.streams.ssjr1",
+      "$.sim.last_blind_was_boss"
+     ],
+     "table_equal": true
+    },
+    {
+     "t": 15,
+     "phase": "selecting_hand",
+     "obs_equal": true,
+     "meta": [],
+     "cols": [],
+     "state_diff_keys": [
+      "$.current_round.jokers_purchased",
+      "$.game.pack_size",
+      "$.rng.streams.ssjr1",
+      "$.sim.last_blind_was_boss"
+     ],
+     "table_equal": true
+    },
+    {
+     "t": 16,
+     "phase": "selecting_hand",
+     "obs_equal": true,
+     "meta": [],
+     "cols": [],
+     "state_diff_keys": [
+      "$.current_round.jokers_purchased",
+      "$.game.pack_size",
+      "$.rng.streams.ssjr1",
+      "$.sim.last_blind_was_boss"
+     ],
+     "table_equal": true
+    },
+    {
+     "t": 17,
+     "phase": "selecting_hand",
+     "obs_equal": true,
+     "meta": [],
+     "cols": [],
+     "state_diff_keys": [
+      "$.current_round.jokers_purchased",
+      "$.game.pack_size",
+      "$.rng.streams.ssjr1",
+      "$.sim.last_blind_was_boss"
+     ],
+     "table_equal": true
+    },
+    {
+     "t": 18,
+     "phase": "selecting_hand",
+     "obs_equal": true,
+     "meta": [],
+     "cols": [],
+     "state_diff_keys": [
+      "$.current_round.jokers_purchased",
+      "$.game.pack_size",
+      "$.rng.streams.ssjr1",
+      "$.sim.last_blind_was_boss"
+     ],
+     "table_equal": true
+    },
+    {
+     "t": 19,
+     "phase": "selecting_hand",
+     "obs_equal": true,
+     "meta": [],
+     "cols": [],
+     "state_diff_keys": [
+      "$.current_round.jokers_purchased",
+      "$.game.pack_size",
+      "$.rng.streams.ssjr1",
+      "$.sim.last_blind_was_boss"
+     ],
+     "table_equal": true
+    },
+    {
+     "t": 20,
+     "phase": "selecting_hand",
+     "obs_equal": true,
+     "meta": [],
+     "cols": [],
+     "state_diff_keys": [
+      "$.blind.triggered",
+      "$.current_round.jokers_purchased",
+      "$.game.pack_size",
+      "$.rng.streams.ssjr1",
+      "$.sim.last_blind_was_boss"
+     ],
+     "table_equal": true
+    },
+    {
+     "t": 21,
+     "phase": "round_eval",
+     "obs_equal": false,
+     "meta": [],
+     "cols": [
+      "global[122]",
+      "global[124]",
+      "global[130]",
+      "global[18]",
+      "global[20]",
+      "global[7]",
+      "global[9]"
+     ],
+     "state_diff_keys": [
+      "$.blind.boss",
+      "$.blind.chips",
+      "$.blind.dollars",
+      "$.blind.key",
+      "$.blind.mult",
+      "$.blind.prepped",
+      "$.blind.triggered",
+      "$.current_round.ancient_card.suit",
+      "$.current_round.castle_card.suit",
+      "$.current_round.idol_card.id",
+      "$.current_round.idol_card.rank",
+      "$.current_round.idol_card.suit"
+     ],
+     "table_equal": false
+    }
+   ]
+  },
+  {
+   "seed": 700105,
+   "cfg": "b218_a500",
+   "py_end": "terminated",
+   "steps": [
+    {
+     "t": 0,
+     "phase": "blind_select",
+     "obs_equal": false,
+     "meta": [],
+     "cols": [
+      "global[13]",
+      "global[14]"
+     ],
+     "state_diff_keys": [],
+     "table_equal": true
+    },
+    {
+     "t": 1,
+     "phase": "selecting_hand",
+     "obs_equal": true,
+     "meta": [],
+     "cols": [],
+     "state_diff_keys": [],
+     "table_equal": true
+    },
+    {
+     "t": 2,
+     "phase": "selecting_hand",
+     "obs_equal": true,
+     "meta": [],
+     "cols": [],
+     "state_diff_keys": [],
+     "table_equal": true
+    },
+    {
+     "t": 3,
+     "phase": "selecting_hand",
+     "obs_equal": true,
+     "meta": [],
+     "cols": [],
+     "state_diff_keys": [],
+     "table_equal": true
+    },
+    {
+     "t": 4,
+     "phase": "selecting_hand",
+     "obs_equal": true,
+     "meta": [],
+     "cols": [],
+     "state_diff_keys": [],
+     "table_equal": true
+    },
+    {
+     "t": 5,
+     "phase": "selecting_hand",
+     "obs_equal": true,
+     "meta": [],
+     "cols": [],
+     "state_diff_keys": [],
+     "table_equal": true
+    },
+    {
+     "t": 6,
+     "phase": "selecting_hand",
+     "obs_equal": true,
+     "meta": [],
+     "cols": [],
+     "state_diff_keys": [],
+     "table_equal": true
+    },
+    {
+     "t": 7,
+     "phase": "selecting_hand",
+     "obs_equal": true,
+     "meta": [],
+     "cols": [],
+     "state_diff_keys": [],
+     "table_equal": true
+    },
+    {
+     "t": 8,
+     "phase": "round_eval",
+     "obs_equal": false,
+     "meta": [],
+     "cols": [
+      "global[124]",
+      "global[18]",
+      "global[20]",
+      "global[7]",
+      "global[8]"
+     ],
+     "state_diff_keys": [
+      "$.blind.chips",
+      "$.blind.dollars",
+      "$.blind.key",
+      "$.blind.mult",
+      "$.blind.prepped",
+      "$.current_round.ancient_card.suit",
+      "$.current_round.castle_card.suit",
+      "$.current_round.idol_card.id",
+      "$.current_round.idol_card.rank",
+      "$.current_round.idol_card.suit",
+      "$.current_round.mail_card.id",
+      "$.current_round.mail_card.rank"
+     ],
+     "table_equal": true
+    },
+    {
+     "t": 9,
+     "phase": "shop",
+     "obs_equal": false,
+     "meta": [],
+     "cols": [
+      "global[124]",
+      "global[13]",
+      "global[14]",
+      "global[18]",
+      "global[19]",
+      "global[20]",
+      "global[7]",
+      "global[8]"
+     ],
+     "state_diff_keys": [
+      "$.areas.shop_booster[*].ability.hands_played_at_create",
+      "$.areas.shop_vouchers[*].ability.hands_played_at_create",
+      "$.blind.chips",
+      "$.blind.dollars",
+      "$.blind.key",
+      "$.blind.mult",
+      "$.blind.prepped",
+      "$.current_round.discards_left",
+      "$.current_round.hands_left",
+      "$.game.blind_on_deck",
+      "$.game.chips",
+      "$.rng.streams.ssjr1"
+     ],
+     "table_equal": true
+    },
+    {
+     "t": 10,
+     "phase": "shop",
+     "obs_equal": false,
+     "meta": [],
+     "cols": [
+      "global[124]",
+      "global[13]",
+      "global[14]",
+      "global[18]",
+      "global[19]",
+      "global[20]",
+      "global[7]",
+      "global[8]"
+     ],
+     "state_diff_keys": [
+      "$.areas.shop_booster[*].ability.hands_played_at_create",
+      "$.areas.shop_vouchers[*].ability.hands_played_at_create",
+      "$.blind.chips",
+      "$.blind.dollars",
+      "$.blind.key",
+      "$.blind.mult",
+      "$.blind.prepped",
+      "$.current_round.discards_left",
+      "$.current_round.hands_left",
+      "$.game.blind_on_deck",
+      "$.game.chips",
+      "$.rng.streams.ssjr1"
+     ],
+     "table_equal": true
+    },
+    {
+     "t": 11,
+     "phase": "blind_select",
+     "obs_equal": false,
+     "meta": [],
+     "cols": [
+      "global[124]",
+      "global[13]",
+      "global[14]",
+      "global[18]",
+      "global[19]",
+      "global[20]"
+     ],
+     "state_diff_keys": [
+      "$.blind.chips",
+      "$.blind.dollars",
+      "$.blind.key",
+      "$.blind.mult",
+      "$.blind.prepped",
+      "$.game.chips",
+      "$.rng.streams.ssjr1"
+     ],
+     "table_equal": true
+    },
+    {
+     "t": 12,
+     "phase": "blind_select",
+     "obs_equal": false,
+     "meta": [],
+     "cols": [
+      "global[124]",
+      "global[13]",
+      "global[14]",
+      "global[18]",
+      "global[19]",
+      "global[20]"
+     ],
+     "state_diff_keys": [
+      "$.blind.chips",
+      "$.blind.dollars",
+      "$.blind.key",
+      "$.blind.mult",
+      "$.blind.prepped",
+      "$.game.chips",
+      "$.rng.streams.ssjr1"
+     ],
+     "table_equal": true
+    },
+    {
+     "t": 13,
+     "phase": "selecting_hand",
+     "obs_equal": true,
+     "meta": [],
+     "cols": [],
+     "state_diff_keys": [
+      "$.current_round.jokers_purchased",
+      "$.rng.streams.ssjr1"
+     ],
+     "table_equal": true
+    },
+    {
+     "t": 14,
+     "phase": "selecting_hand",
+     "obs_equal": true,
+     "meta": [],
+     "cols": [],
+     "state_diff_keys": [
+      "$.current_round.jokers_purchased",
+      "$.rng.streams.ssjr1"
+     ],
+     "table_equal": true
+    },
+    {
+     "t": 15,
+     "phase": "selecting_hand",
+     "obs_equal": true,
+     "meta": [],
+     "cols": [],
+     "state_diff_keys": [
+      "$.current_round.jokers_purchased",
+      "$.rng.streams.ssjr1"
+     ],
+     "table_equal": true
+    },
+    {
+     "t": 16,
+     "phase": "selecting_hand",
+     "obs_equal": true,
+     "meta": [],
+     "cols": [],
+     "state_diff_keys": [
+      "$.current_round.jokers_purchased",
+      "$.rng.streams.ssjr1"
+     ],
+     "table_equal": true
+    },
+    {
+     "t": 17,
+     "phase": "selecting_hand",
+     "obs_equal": true,
+     "meta": [],
+     "cols": [],
+     "state_diff_keys": [
+      "$.current_round.jokers_purchased",
+      "$.rng.streams.ssjr1"
+     ],
+     "table_equal": true
+    },
+    {
+     "t": 18,
+     "phase": "round_eval",
+     "obs_equal": false,
+     "meta": [],
+     "cols": [
+      "global[124]",
+      "global[18]",
+      "global[20]",
+      "global[8]",
+      "global[9]"
+     ],
+     "state_diff_keys": [
+      "$.blind.chips",
+      "$.blind.dollars",
+      "$.blind.key",
+      "$.blind.mult",
+      "$.blind.prepped",
+      "$.current_round.ancient_card.suit",
+      "$.current_round.castle_card.suit",
+      "$.current_round.idol_card.id",
+      "$.current_round.idol_card.rank",
+      "$.current_round.idol_card.suit",
+      "$.current_round.jokers_purchased",
+      "$.current_round.mail_card.id"
+     ],
+     "table_equal": true
+    },
+    {
+     "t": 19,
+     "phase": "shop",
+     "obs_equal": false,
+     "meta": [],
+     "cols": [
+      "global[124]",
+      "global[13]",
+      "global[14]",
+      "global[18]",
+      "global[19]",
+      "global[20]",
+      "global[8]",
+      "global[9]"
+     ],
+     "state_diff_keys": [
+      "$.areas.shop_booster[*].ability.hands_played_at_create",
+      "$.areas.shop_vouchers[*].ability.hands_played_at_create",
+      "$.blind.chips",
+      "$.blind.dollars",
+      "$.blind.key",
+      "$.blind.mult",
+      "$.blind.prepped",
+      "$.current_round.discards_left",
+      "$.current_round.hands_left",
+      "$.game.blind_on_deck",
+      "$.game.chips",
+      "$.rng.streams.ssjr1"
+     ],
+     "table_equal": true
+    },
+    {
+     "t": 20,
+     "phase": "shop",
+     "obs_equal": false,
+     "meta": [],
+     "cols": [
+      "global[124]",
+      "global[13]",
+      "global[14]",
+      "global[18]",
+      "global[19]",
+      "global[20]",
+      "global[8]",
+      "global[9]"
+     ],
+     "state_diff_keys": [
+      "$.areas.shop_booster[*].ability.hands_played_at_create",
+      "$.areas.shop_vouchers[*].ability.hands_played_at_create",
+      "$.blind.chips",
+      "$.blind.dollars",
+      "$.blind.key",
+      "$.blind.mult",
+      "$.blind.prepped",
+      "$.current_round.discards_left",
+      "$.current_round.hands_left",
+      "$.game.blind_on_deck",
+      "$.game.chips",
+      "$.rng.streams.ssjr1"
+     ],
+     "table_equal": true
+    },
+    {
+     "t": 21,
+     "phase": "blind_select",
+     "obs_equal": false,
+     "meta": [],
+     "cols": [
+      "global[124]",
+      "global[13]",
+      "global[14]",
+      "global[18]",
+      "global[19]",
+      "global[20]"
+     ],
+     "state_diff_keys": [
+      "$.blind.chips",
+      "$.blind.dollars",
+      "$.blind.key",
+      "$.blind.mult",
+      "$.blind.prepped",
+      "$.game.chips",
+      "$.rng.streams.ssjr1"
+     ],
+     "table_equal": true
+    },
+    {
+     "t": 22,
+     "phase": "blind_select",
+     "obs_equal": false,
+     "meta": [],
+     "cols": [
+      "global[124]",
+      "global[13]",
+      "global[14]",
+      "global[18]",
+      "global[19]",
+      "global[20]"
+     ],
+     "state_diff_keys": [
+      "$.blind.chips",
+      "$.blind.dollars",
+      "$.blind.key",
+      "$.blind.mult",
+      "$.blind.prepped",
+      "$.game.chips",
+      "$.rng.streams.ssjr1"
+     ],
+     "table_equal": true
+    },
+    {
+     "t": 23,
+     "phase": "selecting_hand",
+     "obs_equal": true,
+     "meta": [],
+     "cols": [],
+     "state_diff_keys": [
+      "$.current_round.jokers_purchased",
+      "$.rng.streams.ssjr1",
+      "$.sim.last_blind_was_boss"
+     ],
+     "table_equal": true
+    },
+    {
+     "t": 24,
+     "phase": "selecting_hand",
+     "obs_equal": true,
+     "meta": [],
+     "cols": [],
+     "state_diff_keys": [
+      "$.current_round.jokers_purchased",
+      "$.rng.streams.ssjr1",
+      "$.sim.last_blind_was_boss"
+     ],
+     "table_equal": true
+    },
+    {
+     "t": 25,
+     "phase": "selecting_hand",
+     "obs_equal": true,
+     "meta": [],
+     "cols": [],
+     "state_diff_keys": [
+      "$.current_round.jokers_purchased",
+      "$.rng.streams.ssjr1",
+      "$.sim.last_blind_was_boss"
+     ],
+     "table_equal": true
+    },
+    {
+     "t": 26,
+     "phase": "selecting_hand",
+     "obs_equal": true,
+     "meta": [],
+     "cols": [],
+     "state_diff_keys": [
+      "$.current_round.jokers_purchased",
+      "$.rng.streams.ssjr1",
+      "$.sim.last_blind_was_boss"
+     ],
+     "table_equal": true
+    },
+    {
+     "t": 27,
+     "phase": "selecting_hand",
+     "obs_equal": true,
+     "meta": [],
+     "cols": [],
+     "state_diff_keys": [
+      "$.current_round.jokers_purchased",
+      "$.rng.streams.ssjr1",
+      "$.sim.last_blind_was_boss"
+     ],
+     "table_equal": true
+    },
+    {
+     "t": 28,
+     "phase": "selecting_hand",
+     "obs_equal": true,
+     "meta": [],
+     "cols": [],
+     "state_diff_keys": [
+      "$.current_round.jokers_purchased",
+      "$.rng.streams.ssjr1",
+      "$.sim.last_blind_was_boss"
+     ],
+     "table_equal": true
+    },
+    {
+     "t": 29,
+     "phase": "selecting_hand",
+     "obs_equal": true,
+     "meta": [],
+     "cols": [],
+     "state_diff_keys": [
+      "$.areas.discard[*].base.id",
+      "$.areas.discard[*].base.nominal",
+      "$.areas.discard[*].base.original_value",
+      "$.areas.discard[*].base.value",
+      "$.areas.discard[*].front",
+      "$.areas.discard[*].sort_id",
+      "$.current_round.jokers_purchased",
+      "$.rng.streams.ssjr1",
+      "$.sim.last_blind_was_boss"
+     ],
+     "table_equal": true
+    },
+    {
+     "t": 30,
+     "phase": "selecting_hand",
+     "obs_equal": true,
+     "meta": [],
+     "cols": [],
+     "state_diff_keys": [
+      "$.areas.discard[*].base.id",
+      "$.areas.discard[*].base.nominal",
+      "$.areas.discard[*].base.original_value",
+      "$.areas.discard[*].base.value",
+      "$.areas.discard[*].front",
+      "$.areas.discard[*].sort_id",
+      "$.current_round.jokers_purchased",
+      "$.rng.streams.ssjr1",
+      "$.sim.last_blind_was_boss"
+     ],
+     "table_equal": true
+    },
+    {
+     "t": 31,
+     "phase": "round_eval",
+     "obs_equal": false,
+     "meta": [],
+     "cols": [
+      "global[122]",
+      "global[124]",
+      "global[130]",
+      "global[18]",
+      "global[20]",
+      "global[7]",
+      "global[9]"
+     ],
+     "state_diff_keys": [
+      "$.areas.deck[*].base.id",
+      "$.areas.deck[*].base.nominal",
+      "$.areas.deck[*].base.original_value",
+      "$.areas.deck[*].base.value",
+      "$.areas.deck[*].front",
+      "$.areas.deck[*].sort_id",
+      "$.areas.deck[*].base.face_nominal",
+      "$.areas.deck[*].base.suit",
+      "$.areas.deck[*].base.suit_nominal",
+      "$.areas.deck[*].base.suit_nominal_original",
+      "$.blind.boss",
+      "$.blind.chips"
+     ],
+     "table_equal": true
+    },
+    {
+     "t": 32,
+     "phase": "shop",
+     "obs_equal": false,
+     "meta": [],
+     "cols": [
+      "global[122]",
+      "global[124]",
+      "global[130]",
+      "global[13]",
+      "global[14]",
+      "global[18]",
+      "global[19]",
+      "global[20]"
+     ],
+     "state_diff_keys": [
+      "$.areas.shop_booster[*].ability.hands_played_at_create",
+      "$.areas.shop_vouchers[*].ability.hands_played_at_create",
+      "$.blind.boss",
+      "$.blind.chips",
+      "$.blind.dollars",
+      "$.blind.key",
+      "$.blind.mult",
+      "$.blind.prepped",
+      "$.current_round.discards_left",
+      "$.current_round.hands_left",
+      "$.current_round.most_played_poker_hand",
+      "$.game.chips"
+     ],
+     "table_equal": true
+    },
+    {
+     "t": 33,
+     "phase": "blind_select",
+     "obs_equal": false,
+     "meta": [],
+     "cols": [
+      "global[122]",
+      "global[124]",
+      "global[13]",
+      "global[14]",
+      "global[18]",
+      "global[19]",
+      "global[20]"
+     ],
+     "state_diff_keys": [
+      "$.blind.boss",
+      "$.blind.chips",
+      "$.blind.dollars",
+      "$.blind.key",
+      "$.blind.mult",
+      "$.blind.prepped",
+      "$.current_round.most_played_poker_hand",
+      "$.game.chips",
+      "$.rng.streams.ssjr1",
+      "$.rng.streams.ssjr2",
+      "$.sim.last_blind_was_boss"
+     ],
+     "table_equal": true
+    },
+    {
+     "t": 34,
+     "phase": "selecting_hand",
+     "obs_equal": true,
+     "meta": [],
+     "cols": [],
+     "state_diff_keys": [
+      "$.current_round.most_played_poker_hand",
+      "$.rng.streams.ssjr1",
+      "$.rng.streams.ssjr2",
+      "$.sim.last_blind_was_boss"
+     ],
+     "table_equal": true
+    },
+    {
+     "t": 35,
+     "phase": "selecting_hand",
+     "obs_equal": true,
+     "meta": [],
+     "cols": [],
+     "state_diff_keys": [
+      "$.current_round.most_played_poker_hand",
+      "$.rng.streams.ssjr1",
+      "$.rng.streams.ssjr2",
+      "$.sim.last_blind_was_boss"
+     ],
+     "table_equal": true
+    },
+    {
+     "t": 36,
+     "phase": "selecting_hand",
+     "obs_equal": true,
+     "meta": [],
+     "cols": [],
+     "state_diff_keys": [
+      "$.current_round.most_played_poker_hand",
+      "$.rng.streams.ssjr1",
+      "$.rng.streams.ssjr2",
+      "$.sim.last_blind_was_boss"
+     ],
+     "table_equal": true
+    },
+    {
+     "t": 37,
+     "phase": "selecting_hand",
+     "obs_equal": true,
+     "meta": [],
+     "cols": [],
+     "state_diff_keys": [
+      "$.current_round.most_played_poker_hand",
+      "$.rng.streams.ssjr1",
+      "$.rng.streams.ssjr2",
+      "$.sim.last_blind_was_boss"
+     ],
+     "table_equal": true
+    },
+    {
+     "t": 38,
+     "phase": "selecting_hand",
+     "obs_equal": true,
+     "meta": [],
+     "cols": [],
+     "state_diff_keys": [
+      "$.current_round.most_played_poker_hand",
+      "$.rng.streams.ssjr1",
+      "$.rng.streams.ssjr2",
+      "$.sim.last_blind_was_boss"
+     ],
+     "table_equal": true
+    },
+    {
+     "t": 39,
+     "phase": "game_over",
+     "obs_equal": true,
+     "meta": [],
+     "cols": [],
+     "state_diff_keys": [
+      "$.current_round.most_played_poker_hand",
+      "$.rng.streams.ssjr1",
+      "$.rng.streams.ssjr2",
+      "$.sim.last_blind_was_boss"
+     ],
+     "table_equal": true
+    }
+   ]
+  }
+ ]
+}
