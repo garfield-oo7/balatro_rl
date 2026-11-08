@@ -1,8 +1,14 @@
-# Advisor plan v3: the move from jackdaw 42404f6 (Python engine) to Rust jackdaw 0.2.3
+# Advisor plan v4: the move from jackdaw 42404f6 (Python engine) to Rust jackdaw 0.2.3
 
-**v3, 9 Nov 2026, about 01:00-01:40 SGT**, by the same fresh Claude Fable advisor (Fable 5.1) after council round 2
+**v4, 9 Nov 2026, about 02:00 SGT**, by the same fresh Claude Fable advisor (Fable 5.1) after council round 3
+(`advisor/council_r3_sol.md`: OBJECT, 2 blocking points; `advisor/council_r3_opus.md`: AGREE WITH CHANGES, 6
+non-blocking edits; the reviewers agree on content, Opus withdrawing its round-2 encoder class (ii), which is Sol's point
+1). v4 applies exactly those eight edits as the coordinator ruled, with no other design change; the responses are in
+section 15. v1 is commit `1e35014`, v2 `6ed4082`, v3 `e822d3e`. The v3 text below is kept where unchanged.
+
+**v3, 9 Nov 2026, about 01:00-01:40 SGT**, after council round 2
 (`advisor/council_r2_sol.md`: OBJECT, 5 objections; `advisor/council_r2_opus.md`: AGREE WITH CHANGES, 6 changes) and the
-coordinator's rulings for v3. v1 is commit `1e35014`, v2 is `6ed4082`. Round 3 is the last council round; what both
+coordinator's rulings for v3. Round 3 is the last council round; what both
 reviewers still object to after it goes to the owner. Responses: section 13 (round 1), section 14 (round 2 and the
 round-1 items marked PARTLY). Inputs as v2 plus the two round-2 notes and three short source reads (42404f6's
 `_subsample` and `reset` seeding at `gymnasium_wrapper.py:72-78, 238, 254`; `scripted_shop._passives` and `_size_of`
@@ -45,12 +51,23 @@ the full port has passed. shop03 runs on 42404f6 meanwhile (approved).
 Settled: full scope, no cuts; version names `data/jackdaw_0.2.3/`, `tests/fixtures/0.2.3/`; shop03 continues; Aura
 selectable; council process (three rounds); two owner questions.
 
+Changed in v4 (the eight round-3 edits, section 15): the encoder has no "wrong feature value" class (an encoder-only
+correction on the same game state is rebuilt to 42404f6's value or asked of the owner per field); bounds parity holds for
+**every field** `Scorer.bounds` returns, whether or not a current caller reads it; Bull's and Bootstraps's `dollar_buffer`
+is pre-named as a 0.2.0 rule-fix candidate with the gate for boards it changes, and the Lucky low-bound case under Bull or
+Bootstraps at three Oops! All 6s is a predicted owner question; the RNG contract covers the scripted players' single frozen
+live-RNG copy and `nopeek_check`'s process-wide `NOPEEK` counter; `BoardSequence` resets the Idol, Mail-In, Ancient and
+Castle targets before every hand, carries over an explicit allowlist and compares RNG only on the streams Python drew;
+`_passives` strips Eternal on the throwaway and sells a held joker in place; `CompatGymEnv` copies `_card_actions`,
+`_cached_card_actions` and the numpy `_subsample` with `_enumerate_actions`, the seams patch the copy, and Stage 1 compares
+consumable target info.
+
 Changed in v3 (coordinator rulings on the round-2 objections):
 - **The allowed-difference list is two items** (section 1). v2's "listed difference 2" (table version 2 and the
   xoshiro sampler) and "listed difference 4" (upstream encoder values) are gone. The table's subsampler is **reproduced**
   from 42404f6 (numpy `Generator.choice`, sorted, `default_rng()` at construction, `default_rng(seed)` at a seeded
-  reset); the encoder passes only a rule fix or a fix of a wrong feature value, with source lines, and every other
-  differing field is **rebuilt project-side** to 42404f6's value. Types 21/22 removal, the cap and refusal settings are
+  reset); the encoder passes only a field whose game state differs because of an admitted rule fix, and every other
+  differing field is **rebuilt project-side** to 42404f6's value (v4). Types 21/22 removal, the cap and refusal settings are
   **compatibility measures** that preserve Python's behaviour, each proven, not differences.
 - **No residual passes a gate.** The Lucky-bounds, tally and `BoardSequence` clauses of v2 are replaced by: exact route
   or the gate blocks and the owner gets a specific question (sections 3, 5).
@@ -97,6 +114,15 @@ parity part (section 5).
 1. **Named Rust game-rule fixes** (0.2.0's engine corrections; facts section 3; `notes/upstream/jackdaw_spectral_fixes.md`
    M1-M5 among them), each admitted **individually** at the state where parity shows it, with the upstream source line
    and a minimal reproducer on a transferred state. "It differs and upstream changed something" is not enough.
+   **Pre-named candidate (Opus r3-1): Bull and Bootstraps count `dollar_buffer`.** Rust reads `dollars + dollar_buffer`,
+   "money held plus money earned earlier in the hand being scored" (`crates/jackdaw-core/src/joker/batch_b.rs:72-75,
+   165-169`; the buffer is fed at `joker/api.rs:155-158` and `card.rs:1046`); 42404f6's Bootstraps reads the frozen
+   `ctx.game.money` (`jackdaw/engine/jokers.py:1078-1081, 1187-1196`), so money earned during the hand (a Gold seal's +3,
+   a Lucky card's +20, Business Card, Reserved Parking, Rough Gem) never reached it. The facts already list Bull and
+   Bootstraps among 0.2.0's fixes. Stage 0 reproducer: Bull with a Gold-seal card, scored on both engines. **The gate on a
+   board an admitted rule fix changes:** Python's value is reproduced with the fixed effect switched off (here: the same
+   board re-scored without the in-hand dollar sources), and the totals must be bit-equal; then Rust's own bounds must
+   contain Rust's real plays (part C) and equal the extreme board edits. The same pattern applies to every admitted fix.
 2. **Aura gets a choosable target** (owner): one `UseConsumable(entity, card)` / `PickPackCard(entity, card)` per
    editionless hand card, in hand play and in Arcana and Spectral packs; the mask allows editionless targets only; no extra
    default untargeted action. Vanilla 1.0.1o: `c_aura` config `{}` (game.lua:575), `can_use` needs exactly one highlighted
@@ -156,13 +182,22 @@ discards`, `hands_played = 0`, `chips = 0`; honest view: live values; legacy vie
 `base` history, seals, editions and enhancements carry); `areas.deck` and `areas.discard` per the frozen-context policy;
 RNG per the mode. Scores by `preview_play(combo)` on a `clone()`: `total`, `chips`, `mult`, `hand_type`, `dollars`.
 
-**RNG contract.** *Copy mode* (legacy pass, `nopeek_check`'s first arm): a clone of the live game carries the live RNG, so
+**RNG contract.** *Copy mode* (the module default, `pure_score.py:72`): a clone of the live game carries the live RNG, so
 a preview rolls what the real play will roll, exactly Python's copy of `gs["rng"]`; it keeps its historical future-roll
-information on purpose. *Independent mode* (shop C stage 1, `hand_pool`, `deck_value`, the discard menu, `nopeek_check`'s
-second arm): one board per sampled hand with `run.seed = rng.seed = "NOPEEK{seed_base+k}"`, `hashed_seed =
-pseudohash(seed)` (the hash copied from 42404f6's `rng.py:269-290`), `streams = {}`; every candidate board of hand k
-shares the seed (as `set_rng_mode("independent", seed_base)` restarts the sequence per candidate); pool helpers get the
-serial path's seeds. *Sequence mode* (`BoardSequence`): `SEQ{seed_base+k}`, carried across the whole sequence (below).
+information on purpose. Its consumers: the legacy pass; `nopeek_check`'s first arm; and **the scripted players and
+readouts: greedy, greedy-discard, lookahead (every node), menu-argmax, `failure_analysis` and `diagnose_hand_play`**, whose
+`best_play` builds `Scorer(gs, hand)` (`baselines.py:61`) on `prepare_state(raw)` and whose `_freeze` pickles `gs["rng"]`
+(`pure_score.py:181-184`), so every node and every combo is scored from **the same, never-advanced copy of the live
+RNG**; the board carries the live RNG, unadvanced, for every node and every combo. *Independent mode* (`nopeek_check`'s
+second arm; shop C stage 1, `hand_pool`, `deck_value`, the discard menu): a **process-wide counter** with Python's
+consumption points, one `NOPEEK<n>` per `Scorer` build, per `pure_score` call and per `best_low` call (`pure_score.py:184`;
+`discard_menu.py:66-67` consumes one only to keep the sequence aligned); `set_rng_mode(mode, base)` restarts it at `base`
+(`nopeek_check.py:75` passes no base, so its seeds start at 0); `seed_base + k` is the special case shop C stage 1,
+`hand_pool` and `deck_value` get from it. Each independent board has `run.seed = rng.seed = "NOPEEK<n>"`, `hashed_seed =
+pseudohash(seed)` (the hash copied from 42404f6's `rng.py:269-290`), `streams = {}`; every candidate board of hand k shares
+the seed (as `set_rng_mode("independent", seed_base)` restarts the sequence per candidate); pool helpers get the serial
+path's seeds. **Stage 2 test:** a `nopeek_check`-style run on non-panel seeds whose `NOPEEK` seed sequence matches
+Python's **call for call**. *Sequence mode* (`BoardSequence`): `SEQ{seed_base+k}`, carried across the whole sequence (below).
 Tests: hold the visible state and the hypothetical seed fixed and vary only the live RNG state and the run seed:
 independent and sequence predictions unchanged, copy predictions follow the live RNG; **provenance**: the seeded board's
 `rng` section is built from the seed alone (no field copied from the live snapshot), checked by construction and by a
@@ -171,16 +206,21 @@ test that mutates every live stream value before the build and sees no change; t
 
 **Bounds (`Scorer.bounds`).** Two boards per hand on boards with a chance effect: *high* = `probabilities_normal = 1e9`,
 range fields `min = max`; *low* = `probabilities_normal = 1e-9`, range fields `max = min`, and each chance joker whose
-effect is **certain** at the live odds keeps firing by setting its own `odds` to a tiny value. **Lucky cards, Stage 0
-(i), to verify rather than assume:** their odds are code constants (`card.rs:1004` mult 5, `:1057` money 15). If the Stage 0
-key audit confirms that the largest odds among **score-affecting** chance effects is Lucky mult's 5, then whenever the live
-`normal` is at least 5 every scoring roll is already certain and the low board is exact by **keeping `normal` at its live
-value** (no 1e-9 edit); below 5 the tiny-odds edit for certain jokers covers it. What would remain is `dollars` under
-`lucky_money` at 5 <= `normal` < 15; Stage 0 also verifies whether any consumer reads `dollars` from `Scorer.bounds`
-(`honest_view.py:107` and `discard_menu.best_low` take `.total` per the code read), so the gate compares `dollars` only
-where a consumer uses it. A combination that still has no snapshot route **blocks Stage 2's gate** and goes to the owner
-with its count on the parity inputs and the remedy (an RNG mode in the engine: upstream PR or a project-built wheel from a
-fork, both under decision 2). No sampled or approximate bound is used anywhere. Deterministic boards (no scoring-path key reachable, per the audit's key list) use `high = low =
+effect is **certain** at the live odds keeps firing by setting its own `odds` to a tiny value. **Parity holds for every
+field `Scorer.bounds` returns** (two `ScoreResult`s, `pure_score.py:240-247`: total, chips, mult, hand type, dollars
+earned and the rest), whether or not a current caller reads it; `_BoundRandom` forces the low roll near 1 for every chance
+key (`:89-95`), and Python's low pass never awards uncertain money. **Lucky cards, Stage 0 (i):** their odds are code
+constants (`card.rs:1004` mult 5, `:1057` money 15), so at 5 <= `normal` < 15 the mult roll is certain and the money roll is
+not, and no single `probabilities_normal` makes `lucky_mult` certain while keeping `lucky_money` impossible. For the
+`.total` of a board without Bull or Bootstraps, keeping `normal` at its live value is exact when every score-affecting roll
+is certain (to verify against the Stage 0 key audit, not assume). The `dollars` field at 5 <= `normal` < 15 and, under
+the admitted `dollar_buffer` fix, **the total itself when Bull or Bootstraps is held** (Opus r3-1: `lucky_money` then
+changes the score) have no `probabilities_normal` route; the only snapshot edit left is to the `lucky_money` stream state
+(a state whose next roll is at least `normal / 15`), which is fragile and must still pass the provenance test. Stage 0 (i)
+tries it, with the `normal` 8 Lucky fixture, Lucky with Bull or Bootstraps at three Oops! All 6s, and its count on the
+parity inputs; **this case is a predicted owner question** unless Stage 0 finds an exact stream edit or another local
+compatibility route (local compatibility work is in scope; an upstream filing is not the only remedy). Any combination
+without an exact route **blocks Stage 2's gate** and goes to the owner. No sampled or approximate bound is used anywhere. Deterministic boards (no scoring-path key reachable, per the audit's key list) use `high = low =
 preview`; a test asserts that for every board classed deterministic the shared and per-hand results are bit-equal.
 
 **Frozen scoring context per caller (Sol r2 3, Opus r2 2).** Python built **one** scoring view per decision and kept it
@@ -191,7 +231,8 @@ and changed only `hand`, the local `deck`, `hands_left`, `need` and `depth` as s
 229`); the discard menu scored `kept + drawn` against one `honest_scoring_view` (`discard_menu.py:93-109`). The Rust board
 must therefore reproduce the **frozen** fields at every node while the **search** state changes, and every reader of those
 fields (Blue Joker: deck remaining; Steel, Stone, Driver's License: tallies; Erosion: `starting_deck_size -
-playing_cards_count`; Acrobat, Dusk: `hands_left`; Bull, Bootstraps: money; Banner, Mystic Summit: discards; every other
+playing_cards_count`; Acrobat, Dusk: `hands_left`; Bull, Bootstraps: **Python's money, plus the in-hand earnings under
+the admitted `dollar_buffer` rule fix** (section 1, with its gate); Banner, Mystic Summit: discards; every other
 reader the Stage 0 audit finds) must read Python's value. Two candidate routes (Opus r2), both Stage 0 (iv) items, gated
 per reader **and per combination of readers on one board**, on every sampled-hand caller:
 
@@ -215,13 +256,19 @@ only (`_size_of`, `:308-315`), so probabilities stay at the live value when a he
 slots, discards or hands are returned. Implementation: a throwaway snapshot with the live `game` fields and the caller's
 baseline `hand_size`, with the preconditions Python's copy never checked but Rust's `BuyCard` / `SellJoker` do: phase
 `shop`, no open pack, `joker_slots` raised above the candidate count, `dollars` set high; the **actual candidate dict**
-placed in `areas.shop_jokers` (add: then `BuyCard`) or in `areas.jokers` (remove: then `SellJoker`), `from_dict`, step,
-read `game.hand_size` and `game.probabilities_normal`. The engine runs `add_to_deck` / `remove_from_deck` on that card's
-own fields (a decayed Turtle Bean's `h_size`, Oops's multiply and divide); no edition is polled (`debug_add` is not used);
-`SellJoker` side effects (Luchador, Diet Cola, Invisible Joker) stay on the throwaway and touch neither field; nothing
-escapes it. Python's fallback (the baseline on an exception from `add_to_deck` / `remove_from_deck`) is mirrored only for
-the cards on which Python's `_passives` itself fell back, as measured in `py-42404f6` (Opus r2's probe found none on a
-default dict); any other engine refusal is a mismatch that blocks, never a silent baseline. Gate (Stage 0 (iii), Stage 3): outputs equal `py-42404f6`'s `_passives` for all 150 jokers, add and remove,
+placed in `areas.shop_jokers` (add: then `BuyCard`), or, on the remove path, **the held joker sold in place** where it
+already sits in the live `areas.jokers` (never a second copy, which would duplicate its `sort_id`; then `SellJoker`),
+`from_dict`, step, read `game.hand_size` and `game.probabilities_normal`. **On the throwaway only, the `eternal` sticker
+is stripped before `SellJoker`** (Rust refuses to sell an Eternal joker; Python's `remove_from_deck` worked on it; the
+sticker reads neither output field). The engine runs `add_to_deck` / `remove_from_deck` on that card's own fields (a
+decayed Turtle Bean's `h_size`, Oops's multiply and divide); no edition is polled (`debug_add` is not used); `SellJoker`
+side effects (Luchador, Diet Cola, Invisible Joker) stay on the throwaway and touch neither field; nothing escapes it.
+**Debuffed and already-added (`added_to_deck`) candidates:** 42404f6's `add_to_deck` checked neither (`card.py:752-800`),
+Rust's guards may skip or double the passive; Stage 0 (iii) records Rust's result against Python's for both, and a
+difference is a mismatch that goes to the owner unless a named rule fix covers it (it is not an "engine refusal" case).
+Python's fallback (the baseline on an exception from `add_to_deck` / `remove_from_deck`) is mirrored only for the cards on
+which Python's `_passives` itself fell back, as measured in `py-42404f6` (Opus r2's probe found none on a default dict);
+any other engine refusal is a mismatch that blocks, never a silent baseline. Gate (Stage 0 (iii), Stage 3): outputs equal `py-42404f6`'s `_passives` for all 150 jokers, add and remove,
 with Negative, Foil, Holographic and Polychrome editions, debuffed candidates, a decayed Turtle Bean, and Oops bought or
 sold with another Oops held; sampled-hand sizes compared before scores.
 
@@ -237,7 +284,13 @@ Stage 3 parity test and a Stage 0 (x) prototype:
    RNG state, as the thawed copies did), the winner chosen as Python's `max` in caller order (first maximum), then **the
    winner alone played for real on the kept board**, advancing the RNG once.
 3. Card state carried from the board's post-play state into the next hand's re-edit, **mapped by `sort_id`** (Hiker's
-   `perma_bonus` and other mutations survive; the pool identity is the sort id).
+   `perma_bonus` and other mutations survive; the pool identity is the sort id). **The carried set is an explicit
+   allowlist: playing cards by `sort_id`, joker dicts, and Python's `SEQ` streams.** Before every hand the re-edit sets
+   every other field from the frozen view, in particular the `current_round` targets (Idol, Mail-In, Ancient, Castle),
+   which Rust's `end_round` re-rolls on their own streams (`crates/jackdaw-core/src/round.rs:214-217`) while Python's
+   `self.gs` kept `idol_card`, `ancient_suit` and `mail_card_id` frozen for the whole sequence (`pure_score.py:152-154`);
+   likewise `played_this_ante`, the temporary hand size, and the cards' `discarded` and `forced_selection` flags
+   (`round.rs:200-223`).
 4. `dollars` re-edited before every play to Python's running value (scoring dollars plus joker round-end payouts minus
    rentals); the engine's own blind reward, interest, hands-left bonus and any settlement cash are **removed** before the
    next hand so Bull and Bootstraps read Python's money.
@@ -245,18 +298,21 @@ Stage 3 parity test and a Stage 0 (x) prototype:
    ends the round itself; Stage 0 first confirms that nothing on the scoring path reads `blind.chips` in either engine (else
    this edit is not allowed and the round end needs another route, which blocks the gate). `hands_left` set per play to
    `hands - h` so the engine's decrement gives Python's `hands - 1 - h`; discards at the round end as Python sets them.
-6. Round end: the engine's joker round-end effects run on the board (Popcorn, Gros Michel, Golden Joker, Rocket, Cloud 9,
-   Egg, Turtle Bean); held-card round-end effects are neutralised because Python ran `end_round` with `hand: []`: the
+6. Round end: **every joker's `end_of_round` handler plus perishable and rental processing, as
+   `_joker_end_of_round_effects` ran them** (42404f6 `engine/game.py`, `on_end_of_round`, Gift Card's bump included; the
+   docstring's list Popcorn ... Turtle Bean is only examples); held-card round-end effects are neutralised because Python ran `end_round` with `hand: []`: the
    held cards must stay in hand for the final play's scoring (Steel, Baron), so the payout is corrected by the known Gold
    card amounts and a Blue seal's created Planet is removed from the consumables before the next hand; created cards
    removed and destroyed cards restored from the pool before the next hand; the engine's deal at the next round is
    **not** used (hands come from the sequence's dicts by re-edit).
 7. `jokers_removed` undo their passives on the board as `remove_from_deck(self.state)` did (hand size only).
 8. Gate: per hand the winner, score, RNG state after the play, card and joker mutations; per round the payout **and the
-   RNG state after the round end** (this is what catches settlement rolls interleaved differently from Python's `SEQ`
-   sequence, e.g. Gros Michel's and Cavendish's round-end rolls, so the route fails closed rather than by assumption); per
-   sample the mean score and `dollars` **bit-equal**, including a high-scoring early hand, random round-end jokers, and a
-   following Bull or Bootstraps hand.
+   RNG state after the round end, compared on the stream keys Python's `SEQ` generator drew** (this is what catches
+   settlement rolls interleaved differently from Python's `SEQ` sequence, e.g. Gros Michel's and Cavendish's round-end
+   rolls, so the route fails closed rather than by assumption); **any other stream the Rust round end touched is restored
+   before the next hand and listed with its source line** (the target re-rolls of item 3 among them), so a stream Python
+   never drew from cannot cause a spurious block; per sample the mean score and `dollars` **bit-equal**, including a
+   high-scoring early hand, random round-end jokers, and a following Bull or Bootstraps hand.
 
 **Scoring compatibility layer (Sol r1 6).** `preview_play` is a real play: it lowers `hands_left`, charges The Tooth,
 runs The Hook's discards, increments `times_played`, applies boss restrictions, refuses illegal selections, and runs
@@ -270,12 +326,16 @@ triggered and never through `press_play`, so the board's result must equal Pytho
 (Glass break, 8 Ball, card creation) happen on the clone and are discarded; the plain evaluator for `evaluate_hand`
 (Splash, Stone, Four Fingers, Shortcut, Smeared tested).
 
-**Compatibility encoder (Sol r2 1, Opus r2 1b).** Fields of `observation_buffer()` that differ from 42404f6 for the same
-state are classified field by field on at least 200 transferred or trajectory-matched states: (i) the game state itself
-differs because of an admitted rule fix (allowed, cited); (ii) upstream fixed a **wrong feature value** (allowed, with
-the source line and the wrong value shown); (iii) anything else (normalisation, order, clipping, a changed formula) is
-**rebuilt project-side** to 42404f6's value from `Game` views and the snapshot, as the shop encoder sub-rows are; a field
-that cannot be rebuilt is an owner question. Face-down handling keeps 42404f6's rows, positions and counts (the scatter).
+**Compatibility encoder (Sol r2 1, Sol r3-1, Opus r3-2).** Fields of `observation_buffer()` that differ from 42404f6 for
+the same state are classified field by field on at least 200 transferred or trajectory-matched states, with two outcomes
+only: (i) the game state itself differs because of an individually admitted game-rule fix, or the field is necessary for
+the authorised Aura change (exempt, cited); (ii) **anything else, including an upstream correction of a feature value that
+was wrong in 42404f6, is reproduced project-side to 42404f6's value, even if the old value was wrong**: an encoder-only
+correction on an unchanged game state changes what the policy sees and is neither a game-rule fix nor Aura. Any
+additional correction a stage report wants to keep needs an explicit owner amendment, asked per field at that stage's
+gate, before the gate can pass; a field that cannot be rebuilt is the same owner question. Field-by-field evidence and the
+full observation gates (every key, shape, dtype, value, row identity, center-key mapping) stay. Face-down handling keeps
+42404f6's rows, positions and counts (the scatter).
 
 ## 4. The env layer and the action table
 
@@ -293,8 +353,16 @@ enumerated under 42404f6's legality (as measured entry for entry; a no-op if the
 where upstream builds the single `_target_action`, before the whole-table budget; (d) the card budget and the whole-table
 budget applied with **42404f6's subsampler**: `rng.choice(len(items), size=budget, replace=False)`, sorted, order kept
 (42404f6 `gymnasium_wrapper.py:72-78`), on a `np.random.default_rng()` made at construction and replaced by
-`default_rng(seed)` at a seeded `reset` and kept at an unseeded one (`:238, 254`); the existing `install_full_card_table`
-seam (Bell filter off) and `set_combo_budget` stay. `set_action_space` rebinds `_jw.MAX_ACTIONS` **and** `_jw._MASK_TABLE`.
+`default_rng(seed)` at a seeded `reset` and kept at an unseeded one (`:238, 254`). **The copy takes its helpers with it
+(Opus r3-6):** `CompatGymEnv` also copies `_card_actions`, `_cached_card_actions` and 42404f6's `_subsample` onto the numpy
+generator (upstream's module-level `_card_actions` takes an `Xoshiro256` and calls upstream's `_subsample`, so the method
+copy alone would still sample card combos with the wrong generator); `install_full_card_table` (Bell filter off) and
+`set_combo_budget` **patch the globals the copy reads**, not `_jw`'s; the copy reads the forced card from the mask and its
+legal-card set must match 42404f6's; Python's `get_consumable_target_info(card)` becomes `game._g.consumable_target_info
+(area, e_idx)`, and **the Stage 1 table gate also compares `consumable_target_info` with 42404f6's
+`get_consumable_target_info` for every targeted consumable**. 42404f6's and upstream's `_enumerate_actions` match in
+structure and call sites (once at `reset`, once per non-terminal step: 42404f6 `:266, 284`, upstream `:356, 377`), so the
+copy reproduces 42404f6's call count and order. `set_action_space` rebinds `_jw.MAX_ACTIONS` **and** `_jw._MASK_TABLE`.
 `RunWrapper` keeps one per-step `StateCache` (phase, ante, dollars, `won`/`done` via `game_state`, `hand` view read once
 and only in hand play, `forced_card` from `ActionMask`), invalidated on every `reset` and every step including scripted
 ones; `HandSummaryWrapper` and `ShopActionsWrapper` read the cache.
@@ -456,13 +524,13 @@ Opus r1/r2); Rust tallies derived per frame (`game.rs:340-345`, `card.rs:614-618
 
 | # | Objection (short) | Disposition | Change made (section) | Evidence |
 |---|---|---|---|---|
-| Sol r2 1 | Sampler and encoder changes are unauthorised; reproduce the old sampler (init, advance, select, order, both budgets, 500/640); gate table identity on state and sampler state; Aura shifts stated narrowly; encoder differences reproduced unless a demonstrated rule correction | **Accepted** | section 1 (allowed list is two items; compat measures); section 4 (`CompatGymEnv` full override with 42404f6's `rng.choice` sorted subsampler and `default_rng` seeding; entry-for-entry gates at 500/640, 200/218, oversized, forced; Aura shift stated as n - 1 in Aura states only); section 3 compatibility encoder (rule fix or wrong-value fix with source line, else rebuilt) | 42404f6 `gymnasium_wrapper.py:72-78, 238, 254` (read); upstream `:95-97, 165, 168, 568-569` |
+| Sol r2 1 | Sampler and encoder changes are unauthorised; reproduce the old sampler (init, advance, select, order, both budgets, 500/640); gate table identity on state and sampler state; Aura shifts stated narrowly; encoder differences reproduced unless a demonstrated rule correction | **Accepted** | section 1 (allowed list is two items; compat measures); section 4 (`CompatGymEnv` full override with 42404f6's `rng.choice` sorted subsampler and `default_rng` seeding; entry-for-entry gates at 500/640, 200/218, oversized, forced; Aura shift stated as n - 1 in Aura states only); section 3 compatibility encoder (v3 admitted a "wrong-value fix" class; **removed in v4**: rule fix or Aura only, else rebuilt or owner) | 42404f6 `gymnasium_wrapper.py:72-78, 238, 254` (read); upstream `:95-97, 165, 168, 568-569` |
 | Sol r2 2 | "List the residual" bypasses exactness (bounds, tallies, sequence); gate combinations of readers; expand certain-effect tests (Lucky mult certain / money uncertain, both, mixed) | **Accepted** | header rule; Stage 0 (i) combinations incl. `dollars`; section 3 bounds (open Lucky case blocks Stage 2 and goes to the owner; no approximate bound); frozen-context table gated per reader and per combination; `BoardSequence` item 8; section 10 risks all end in owner questions | `card.rs:1004, 1057` (Sol r2) |
 | Sol r2 3 | Lookahead and discard menu change the frozen scoring context per node; separate search state from frozen fields; enumerate the fields; fixtures with Blue, Steel/Stone, Driver's License, Acrobat/Dusk, enhanced draws, intermediate values | **Accepted** | section 3 "Frozen scoring context per caller" (fields enumerated; swap route keeps deck length and multiset; counters fixed at live `hands_left + 1`, never per node); Stage 0 (iv), Stage 2 and 3 gates with intermediate scores, options, sampled hands | `baselines.py:124-169, 198, 229`; `discard_menu.py:84-111`; `pure_score.py:136-155` (read) |
 | Sol r2 4 | `BoardSequence`: persistent `SEQ` RNG, winner on clones, state restoration, no early completion, settlement cash removed, blind target preserved, per-hand gates | **Accepted** | section 3 `BoardSequence` items 1-8 (`SEQ` carried; clones share the current RNG; first-max tie order; `sort_id` carry-over; money reset to Python's running total; chips out of reach until the last play with the Stage 0 check that no scoring reader uses `blind.chips`, else the gate blocks; settlement cash removed; held-card round-end effects neutralised; no engine deal; per-hand winner, RNG state, mutations, payout, next-round input bit-equal) | `pure_score.py:289-345`; `scripted_shop.py:275-286`; `batch_b.rs:72-75, 165-169`, `flow.rs:613-627` (Sol r2) |
 | Sol r2 5 | `_passives` must use the actual card and both directions; fields; baseline; fixtures (Oops with Oops, decayed Turtle Bean, Negative, debuffed); no escape of mutations | **Accepted** | section 3 `_passives` (engine `BuyCard` / `SellJoker` of the actual dict on a throwaway `from_dict` snapshot with the caller's baseline; two fields on add, hand size on remove; fallback mirrored; all 150 jokers both directions with editions) | `scripted_shop.py:124-136, 296-316` (read); `debug.rs:125-155`, `cards.rs:120-122, 187-188` (Sol r2) |
 | Opus r2 1a | Sampler reproduced, not listed; Stage 1 oversized-table test | **Accepted** | as Sol r2 1 | same |
-| Opus r2 1b | Encoder: only rule fixes or wrong-value fixes pass; else rebuilt or owner | **Accepted** | section 3 compatibility encoder | - |
+| Opus r2 1b | Encoder: only rule fixes or wrong-value fixes pass; else rebuilt or owner | **Accepted in v3; the wrong-value class withdrawn by Opus in round 3 and removed in v4** | section 3 compatibility encoder (rule fix or Aura only) | - |
 | Opus r2 1c | No residual clauses; owner question at the gate | **Accepted** | header rule; sections 3, 5, 10 | - |
 | Opus r2 2 | Lookahead and discard rows wrong; tally problem on every sampled-hand caller; swap and pad routes; `from_dict` recomputes `tally` | **Accepted** | section 3 frozen-context table (swap for lookahead and discard menu, pad for shop-origin incl. `starting_deck_size` offset); Stage 0 (iv) incl. the derived-`tally` check | `game.rs:340-345`, `card.rs:614-618`, `batch_b.rs:154`, `snapshot.rs:870, 1399` (Opus r2) |
 | Opus r2 3 | `_passives` exactly two fields two directions; no slots; test all jokers with editions and decayed Turtle Bean | **Accepted** | section 3 `_passives`; Stage 0 (iii) | Opus r2 probe (six jokers change outputs) |
@@ -482,7 +550,23 @@ Opus r1/r2); Rust tallies derived per frame (`game.rs:340-345`, `card.rs:614-618
 
 Rejected: none.
 
-RECOMMENDATION (v3): GO, one-to-one with exactly two allowed differences (named Rust rule fixes with source lines; the
+## 15. Response to council round 3 (the eight edits the coordinator ruled; no other design change)
+
+| # | Objection (short) | Disposition | Change made (section) | Evidence |
+|---|---|---|---|---|
+| Sol r3-1 | Remove encoder class (ii) "upstream fix of a wrong feature value"; such fields are rebuilt to 42404f6's value or asked of the owner per field; only named game-rule fixes and Aura are exempt | **Accepted** | section 3 compatibility encoder rewritten (two outcomes: exempt by admitted rule fix or Aura, else rebuilt or owner amendment per field); section 0 and section 14 rows made consistent | Sol r3 evidence plan:12-16 vs :273-278; Opus r3-2 withdraws its r2 1b |
+| Sol r3-2 | Bounds dollars parity holds for every field `Scorer.bounds` returns, not only where a current caller reads it | **Accepted** | section 3 bounds: "parity holds for every field `Scorer.bounds` returns"; the consumer-conditioned clause deleted; the `normal` 8 Lucky fixture required; local compatibility routes named as in scope | `pure_score.py:240-247, 89-95`; `card.rs:1004, 1057` |
+| Opus r3-1 | Name Bull/Bootstraps `dollar_buffer` as a 0.2.0 rule-fix candidate with sources and a reproducer; define the per-combo gate on boards it changes; correct the Lucky low-bound text (Lucky with Bull or Bootstraps at three Oops is a predicted owner question unless Stage 0 finds an exact stream edit) | **Accepted** | section 1 allowed difference 1 (pre-named candidate, Bull + Gold-seal reproducer, gate: re-score with the fixed effect off, totals bit-equal, then Rust bounds contain Rust plays and equal the extreme edits); frozen-context reader line (money plus in-hand earnings under the fix); section 3 bounds (the predicted owner question with its count) | `batch_b.rs:72-75, 165-169`, `joker/api.rs:155-158`, `card.rs:1046`; 42404f6 `jokers.py:1078-1081, 1187-1196` (coordinator verified) |
+| Opus r3-2 | Same as Sol r3-1 | **Accepted** | as Sol r3-1 | - |
+| Opus r3-3 | RNG contract covers the scripted players' single frozen live-RNG copy and `nopeek_check`'s process-wide `NOPEEK` counter; Stage 2 test that the seed sequence matches Python call for call | **Accepted** | section 3 RNG contract (copy-mode consumers listed incl. every lookahead node and the readouts; independent mode as a process-wide counter with Python's three consumption points; `set_rng_mode(mode, base)`; `seed_base + k` as the special case; the Stage 2 call-for-call test) | `baselines.py:61`; `pure_score.py:72, 181-184`; `nopeek_check.py:75`; `discard_menu.py:66-67` |
+| Opus r3-4 | `BoardSequence` resets Idol/Mail-In/Ancient/Castle targets to frozen values before every hand; carries over only cards, joker dicts and Python's `SEQ` streams; compares RNG only on streams Python drew; item 6 becomes "every joker's end-of-round handler" | **Accepted** | section 3 `BoardSequence` items 3, 6 and 8 | `round.rs:200-223`; `pure_score.py:152-154, 340-355` |
+| Opus r3-5 | `_passives` buy/sell route: strip Eternal on the throwaway; on remove, sell the held joker in place; Stage 0 measures debuffed and already-added cases, any difference a mismatch | **Accepted** | section 3 `_passives` implementation | 42404f6 `card.py:752-800` |
+| Opus r3-6 | Copy `_card_actions`, `_cached_card_actions` and the numpy `_subsample` with `_enumerate_actions`; point `install_full_card_table` and `set_combo_budget` at the copy; compare consumable target info in Stage 1 | **Accepted** | section 4 design | 42404f6 `gymnasium_wrapper.py:329-385`; upstream `:512-571`; `balatro_wrappers.py:66-68, 106-121` |
+
+Rejected: none. Both reviewers' round-3 content agrees; the two blocking points (Sol r3-1, r3-2) are the content of Opus
+r3-2 and r3-1 respectively, so v4 closes both reviewers' lists with the same eight edits.
+
+RECOMMENDATION (v4): GO, one-to-one with exactly two allowed differences (named Rust rule fixes with source lines; the
 Aura target), in eight stages with Sol + Opus gates (three rounds, then the owner), where any unexplained mismatch blocks
 the gate and becomes a specific owner question. Stage 0 proves the exact routes case by case (bounds incl. Lucky and
 certain-effect combinations, `NOPEEK` and `SEQ` RNG, `from_dict` shop boards, engine-driven `_passives` on the actual
