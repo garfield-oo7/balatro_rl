@@ -1,8 +1,11 @@
 # Handoff (written 8 Nov 2026, about 02:30 SGT, by the shop02 thread at shop02's close)
 
-Follow `notes/campaign_protocol.md`. Next experiment: **decided by round 3** (`notes/decisions/owner_questions.md`, round 3,
-7 questions; the recommendation is shop03, hand play unfrozen from shop02's finals). If round 3 is not yet answered, ask it
-first and start nothing that depends on it. Campaign log: keep using `notes/decisions/shop01_campaign.tsv` (read its last 30 rows).
+Follow `notes/campaign_protocol.md`. Next experiment: **shop03** (round 3 answered 8 Nov 2026, "Yes to all recommendation",
+`notes/decisions/owner_questions.md`): hand play unfrozen, starting from `runs/shop02_sK/final.zip` with shop02's critic, lr 1e-4,
+3 seeds x 1M, own shop in the loop, + C rows played (not reused). Budget **6 workers**. This thread runs on Opus 5.5 at **high**
+reasoning effort (owner, 8 Nov). Flow (owner's global instructions): facts first, written up with evidence; the advisor plans;
+**the plan comes back to the owner for approval before anything is built**; a FRESH Fable advisor freezes the pre-registration;
+then build, test, launch. Campaign log: keep using `notes/decisions/shop01_campaign.tsv` (read its last 30 rows).
 
 ## What finished
 - **shop02 (PPO on the shop head of the shop01b clones, hand play frozen, 3 seeds x 1M), closed.** Frozen pre-registration
@@ -36,23 +39,18 @@ your thread, about 2 h, before the first long unit.
 Nothing of this campaign (only `balatro-site`). Another project (`balatrollm-mastery`, real Balatro under Proton) was seen
 running on the box on 7 Nov; it used little CPU. The Spectral-cards thread has finished.
 
-## Open decisions waiting on the owner (round 3, `owner_questions.md`)
-1. Next experiment: A shop03 (unfreeze hand play from shop02's finals and critic, lr 1e-4, 3 x 1M; + C rows played, not reused) /
-   B 2M head continuation as a new pre-registration / C both. Recommended A.
-2. Worker budget for shop03: 6 (recommended) or 5.
-3. Seed-2 board-selling: a cheap check of ft01_s1 / ft01_s3 under sampling on non-panel seeds, then a shop03 drift readout
-   (recommended), or its own investigation first.
-4. Interest-cap feature for the hoarding: wait for shop03 (recommended) or add it in shop03.
-5. Confirm the critic trained in shop02 (round 2 Q3's recorded rule says "only the shop head"; fix the rule text when answered).
-6. Results dashboard shop rows in a quiet hour: yes (recommended).
-7. Close shop02 and start the next experiment in a new thread: yes (recommended).
+## Owner decisions in force (round 3, answered 8 Nov 2026)
+1. shop03 next (A). 2. 6 workers. 3. Seed-2 board-selling: cheap check of ft01_s1 / ft01_s3 under sampling on non-panel seeds
+(in shop03's facts), then a shop03 hand-play drift readout. 4. No interest-cap feature in shop03. 5. shop02's critic trained:
+confirmed (round 2 Q3 rule text corrected). 6. Add shop01-shop02 rows to the results dashboard in a quiet hour (this thread,
+e.g. while training runs). 7. shop02 closed; this thread is shop03.
 
 ## Next steps, in order
-1. Record round 3's answers and the rules taken (fix round 2 Q3's rule text per Q5).
-2. Facts first for the chosen experiment. For shop03: how to unfreeze with `--resume` from shop02 (drop `--freeze-trunk`; the
+1. Facts first for the chosen experiment. For shop03: how to unfreeze with `--resume` from shop02 (drop `--freeze-trunk`; the
    optimizer state in shop02's zips covers every tensor), a hand-play drift readout (trunk `selecting_hand` argmax agreement with
    ft01 on held-out decisions), the + C panels now needed per seed, per-ante pass rates with the survivorship caveat, Ante 7 pass
    rate and wins as secondaries, the empty-board count for seed 2. Then the advisor plans; a FRESH Fable advisor freezes.
+2. Plan with the advisor, then **bring the plan to the owner for approval** (one round of questions if any).
 3. Reuse `scripts/shop02_lanes.sh` as the pattern; the trunk gate must not run once the trunk trains.
 
 ## Standing owner instructions
@@ -73,4 +71,7 @@ running on the box on 7 Nov; it used little CPU. The Spectral-cards thread has f
 - Panel seeds replayed in shop02 (all already recorded, disclosed): 100000-100019 (shop01b_s1, thread-cap check); 100079,
   100132, 100159, 100221, 100071 (shop02_s2) and 100168 (shop01b_s2) by the result reviewer. Pilot seeds 200000-200029 played once
   (shop02_s1, shop01b_s1, blinds hidden).
-- **Owed, fourth carry:** the results dashboard lists no shop recipe (`build_results_page.py` handles hand-play recipes only).
+- Spectral cards (`notes/research/spectral_cards.md`): jackdaw mismatches M1-M5 (Ectoplasm, Ankh) are loophole candidates if an
+  agent ever uses Spectrals; shop02 opened 2 Spectral packs in 900 panel games (Buffoon 1,480), so not yet. Upstream reports not
+  decided by the owner.
+- **Owed, fourth carry (round 3 Q6: do it):** the results dashboard lists no shop recipe (`build_results_page.py` handles hand-play recipes only).
