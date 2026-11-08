@@ -10,6 +10,12 @@ Upstream as of `git fetch upstream` on 8 Nov: `main` = `cb8bb1b` (Release 0.2.3,
 PR #44: the vector pool's idle spin and `RAYON_NUM_THREADS`; no engine or API change). Our pin: `42404f6`
 (`requirements.txt:9`), upstream's last Python-engine commit, 23 Oct SGT.
 
+**Owner decision, 8 Nov about 23:10 SGT (after these facts were gathered): GO.** "It is better to move to the Rust
+development of jackdaw-balatro rather than sticking to the Python implementation, since upstream has already switched over
+to Rust. We'll be better off porting all of our work from Python to Rust and working on that, rather than continuing on
+Python, which is filled with bugs that have now been fixed in the Rust development cycle." (voice transcription, cleaned
+up; relayed by the Spectral thread). Section 5's options are background now; the plan is a porting plan.
+
 ## 0. Summary in plain language
 
 1. **The 31 Oct blocker has not moved.** 0.2.3 is a speed release. Its public `Game` API is the same as 0.2.2's: no call
