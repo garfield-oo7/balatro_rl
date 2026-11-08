@@ -23,6 +23,23 @@ hand-play state's blind and blind columns, the post-round chips, hands and disca
 phases. Hand play and game over pass through (equal in the measurement). A state installed from outside (a transferred
 42404f6 state already carries 42404f6's timing fields) passes through until its first native round end.
 
+* G53 / RR, the [21] rule (Stage 1 step 7, `stage1/classify/report.md` investigation 3): 42404f6 clears the D6 Tag's
+  `temp_reroll_cost` at round start (run_init.py:414-417), Rust at round end (round.rs:211-213, Lua
+  state_events.lua:271), so Rust shows the shop's reroll price in the round. In hand play, and at a game over reached
+  from it (on a loss Rust returns before the clear, round.rs:37-40), while Rust's `round_resets.temp_reroll_cost` is not
+  null: [21] = (0 if `current_round.free_rerolls` > 0 else `round_resets.reroll_cost` +
+  `current_round.reroll_cost_increase`) / 10, 42404f6's `current_round.reroll_cost / 10` (observation.py:765). The three
+  fields are not in `game_state()`; the layer reads them with `Game.to_dict()` after a native SelectBlind step and after
+  a SellJoker in hand play (Chaos the Clown changes `free_rerolls`, card.lua:603/660), cached for the round. An
+  installed state never had a native SelectBlind, so the rule stays off until the next one.
+
+Passed through on purpose (rule fixes, not timing; the T test excuses them with their class, the layer does not copy
+42404f6): [34], [39], [44] secret-hand visibility (G35: Rust sets `visible` when a hand is played, Lua
+state_events.lua:578; 42404f6 when it is levelled), [15] at a game over after a lost round (G265: the lost round's
+queued events never run, round.rs:37-40) and [123] blind disabled (G12 rule part: 42404f6 keeps a beaten boss to the next
+select, so selling Luchador there disables it; Rust emptied the blind at defeat, blind.rs:543-545). [123] out of
+round stays the class B copy of the last hand-play row.
+
 The values are computed in float64 and stored into the float32 vector, as 42404f6 does.
 """
 from __future__ import annotations
@@ -36,6 +53,9 @@ OUT_OF_ROUND = frozenset({"round_eval", "shop", "pack_opening", "blind_select"})
 POST_ROUND = frozenset({"round_eval", "shop", "pack_opening"})     # rules D and A: until the next blind select
 HAND = "selecting_hand"
 REDEEM_VOUCHER = 12                                                 # ActionType.RedeemVoucher
+SELECT_BLIND = 2                                                    # ActionType.SelectBlind
+SELL_JOKER = 9                                                      # ActionType.SellJoker
+REROLL_COL = 21
 _BOD_INDEX = {None: 0, "Small": 1, "Big": 2, "Boss": 3}            # global[6 + i]
 _NEXT_BLIND = {"Small": "Big", "Big": "Boss", "Boss": "Small"}
 BLIND_COLS = (18, 122, 123, 124, 125, 126, 127, 128, 129)          # copied from the last hand-play row
@@ -83,6 +103,8 @@ class ObsCompat:
         self._post_round = False
         self._last_hand: tuple | None = None   # (blind columns, blind chips, blind_on_deck) of the last hand-play row
         self._prev: tuple | None = None        # (phase, hands_left, discards_left) of the previous out-of-round step
+        self._rr: float | None = None          # the [21] rule's value for this round (None: pass through)
+        self._rr_read = False                  # the round's fields were read after a native SelectBlind
 
     def installed(self) -> None:
         """A state from outside (a transferred 42404f6 state): pass through until its first native round end."""
@@ -91,12 +113,14 @@ class ObsCompat:
         self._post_round = False
         self._last_hand = None
         self._prev = None
+        self._rr, self._rr_read = None, False
 
     def apply(self, glob, game, prev_state=None, action_type: int | None = None) -> None:
         if not self.enabled:
             return
         st = game_state(game)
         phase = st.phase.value if hasattr(st.phase, "value") else str(st.phase)
+        self._reroll_rule(glob, game, phase, action_type)
         if phase == HAND:
             self._last_hand = (tuple(float(glob[c]) for c in BLIND_COLS), float(st.blind_chips), st.blind_on_deck)
             self._post_round = False
@@ -129,6 +153,24 @@ class ObsCompat:
         if not self._active:
             return
         self._rebuild(glob, phase)
+
+    def _reroll_rule(self, glob, game, phase: str, action_type: int | None) -> None:
+        """The [21] rule (module docstring, G53 / RR)."""
+        if phase == HAND:
+            if action_type == SELECT_BLIND or (action_type == SELL_JOKER and self._rr_read):
+                d = game.to_dict()
+                rr, cr = d["round_resets"], d["current_round"]
+                self._rr_read = True
+                self._rr = None
+                if rr.get("temp_reroll_cost") is not None:
+                    self._rr = (0 if cr.get("free_rerolls", 0) > 0
+                                else rr["reroll_cost"] + cr.get("reroll_cost_increase", 0)) / 10.0
+        elif phase != "game_over":
+            self._rr, self._rr_read = None, False
+        if self._rr is not None and phase in (HAND, "game_over"):
+            glob[REROLL_COL] = self._rr
+        if phase == "game_over":
+            self._rr, self._rr_read = None, False
 
     def _rebuild(self, v, phase: str) -> None:
         r = self._rec

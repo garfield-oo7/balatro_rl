@@ -148,3 +148,57 @@ def test_blind_on_deck_none_column_is_never_rebuilt_to():
     """[6] is 42404f6's `blind_on_deck` None. After a round end 42404f6 always names the next blind (game.py:2191-2215),
     so the layer writes [7]-[9] only; [6] stays Rust's (the round-end record never holds None)."""
     assert set(oc._NEXT_BLIND.values()) == {"Small", "Big", "Boss"}  # noqa: SLF001
+
+
+# ---------------------------------------------------------------- the [21] rule (G53 / RR timing, step 7 change 7)
+class _FakeGame:
+    """A stand-in with the two reads the layer makes: game_state (patched) and to_dict."""
+
+    def __init__(self, phase, temp, free=0, cost=5, inc=0):
+        self.phase, self.d = phase, {"round_resets": {"temp_reroll_cost": temp, "reroll_cost": cost},
+                                     "current_round": {"free_rerolls": free, "reroll_cost_increase": inc,
+                                                       "reroll_cost": 0}}
+        self.reads = 0
+
+    def to_dict(self):
+        self.reads += 1
+        return self.d
+
+
+def _patch_state(monkeypatch):
+    from types import SimpleNamespace
+    monkeypatch.setattr(oc, "game_state", lambda g: SimpleNamespace(
+        phase=g.phase, blind_chips=300, blind_on_deck="Small", hands_left=4, discards_left=3, chips=0))
+
+
+def _col21(layer, game, action_type, before=0.0):
+    v = np.zeros(235, dtype=np.float32)
+    v[21] = before
+    layer.apply(v, game, action_type=action_type)
+    return float(v[21])
+
+
+def test_rule_21_rebuilds_42404f6s_reroll_cost_in_hand_play(monkeypatch):
+    """42404f6 clears the D6 Tag's temp_reroll_cost at round start (run_init.py:414-417), Rust at round end
+    (round.rs:211-213, Lua state_events.lua:271): while Rust's is set, hand play shows 42404f6's
+    (0 if free_rerolls > 0 else reroll_cost + reroll_cost_increase) / 10 (classify report, rr_rule_check 25/25)."""
+    _patch_state(monkeypatch)
+    layer = oc.ObsCompat()
+    g = _FakeGame("selecting_hand", temp=0, cost=5, inc=1)
+    assert _col21(layer, g, oc.SELECT_BLIND) == pytest.approx(0.6)
+    assert _col21(layer, g, 0) == pytest.approx(0.6) and g.reads == 1           # cached for the round
+    g.d["current_round"]["free_rerolls"] = 1                                       # Chaos the Clown kept: 0
+    assert _col21(layer, g, oc.SELL_JOKER) == pytest.approx(0.0) and g.reads == 2  # re-read after a joker sale
+    over = _FakeGame("game_over", temp=0, cost=5)
+    over.d = g.d
+    assert _col21(layer, over, 0) == pytest.approx(0.0)                            # a loss from hand play
+    assert _col21(layer, _FakeGame("shop", temp=0), 4, before=0.3) == pytest.approx(0.3)   # out of round: Rust's
+
+
+def test_rule_21_passes_through_when_rusts_temp_is_null_or_installed(monkeypatch):
+    _patch_state(monkeypatch)
+    layer = oc.ObsCompat()
+    assert _col21(layer, _FakeGame("selecting_hand", temp=None), oc.SELECT_BLIND, before=0.5) == pytest.approx(0.5)
+    layer.installed()
+    g = _FakeGame("selecting_hand", temp=0)
+    assert _col21(layer, g, 0, before=0.0) == 0.0 and g.reads == 0                # no native SelectBlind: no read

@@ -278,11 +278,43 @@ IGNORE = [r"\$\.areas\.(deck|hand|discard|play)\[\*\]\.costs\.(cost|sell_cost)",
 BS_IGNORE = {"$.current_round.hands_left", "$.current_round.discards_left"}  # walk_rs.py: A7
 # Known timing conventions between the engines (stage0/conv_classes/report.md classes A, B, C, D, H, J, L and the
 # converter field audit): a state that differs only here is the same game. Anything else is a game-state divergence.
+# Class A's paths (the next ante's boss and tags) are not here: they are known timing only in class A's window
+# (round eval after a boss: 42404f6 advances them at round end, Rust at cash out), see `known_timing` (step 7 change 2).
 KNOWN_TIMING = re.compile(
     r"\$\.(blind\.|game\.chips|current_round\.(hands_left|discards_left|ancient_card|castle_card|idol_card|mail_card|"
-    r"most_played_poker_hand|jokers_purchased)|game\.blind_on_deck|round_resets\.(blind_states|blind_ante|"
-    r"blind_choices|blind_tags)|rng|sim\.last_blind_was_boss|game\.pack_size|sets\.(used_jokers|bosses_used))"
+    r"most_played_poker_hand|jokers_purchased)|game\.blind_on_deck|round_resets\.(blind_states|blind_ante)|rng|"
+    r"sim\.last_blind_was_boss|game\.pack_size|sets\.used_jokers)"
     r"|hands_played_at_create|original_value|added_to_deck|sort_id")
+# Conditional known timing (stage1/classify/report.md, proposed change 1; the class and its evidence in the comment):
+CLASS_A_PATHS = re.compile(r"\$\.(round_resets\.(blind_choices|blind_tags)(\..*)?|sets\.bosses_used(\..*)?)")
+# K / A6 (Stage 0 K, G122): a pack's playing card costs $1/$1 on Rust (card.rs:848-874, Lua card.lua:369-385) and
+# $0/$0 on 42404f6 (packs.py:242, no set_cost); read only for jokers and consumables and in shop areas, so unread for a
+# playing card. Only on a card with a `front` (a playing card), never on a joker or consumable.
+K_COSTS = re.compile(r"\$\.areas\.(pack_cards|deck|hand|discard|play)\[\*\]\.costs\.(cost|sell_cost|extra_cost)")
+# G53 / RR (timing convention): Rust clears the D6 Tag's `temp_reroll_cost` at round end (round.rs:211-213, Lua
+# state_events.lua:271), 42404f6 at round start (run_init.py:414-417). Only while Rust's `temp_reroll_cost` is set;
+# observation column [21] is rebuilt by obs_compat (the [21] rule).
+G53_PATHS = re.compile(r"\$\.(current_round\.reroll_cost|round_resets\.temp_reroll_cost)")
+# I (Stage 0 I): Investment Tag paid in evaluate_round on Rust (round.rs:349, tags.rs:120-133), at cash out on 42404f6
+# (game.py:1180-1189). Only at round eval after a boss.
+I_PATHS = re.compile(r"\$\.(sim\.pending_cashout|tags(\[\*\].*)?)")
+
+
+def known_timing(k: str, ctx: dict, card: dict | None = None) -> bool:
+    """`k` (a path with [*]) is a known timing convention in this state. ctx: phase_py, phase_rs, after_boss (42404f6 at
+    round eval with a boss blind kept, class B), rs_temp_reroll (Rust's round_resets.temp_reroll_cost is not null)."""
+    if KNOWN_TIMING.search(k):
+        return True
+    window_a = ctx["phase_py"] == "round_eval" and ctx["after_boss"]
+    if CLASS_A_PATHS.fullmatch(k):
+        return window_a
+    if I_PATHS.fullmatch(k):
+        return window_a
+    if G53_PATHS.fullmatch(k):
+        return ctx["rs_temp_reroll"]
+    if K_COSTS.fullmatch(k):
+        return card is not None and card.get("front") is not None
+    return False
 
 
 def norm_ids(d):
@@ -309,6 +341,101 @@ def state_diff(py_snap, rs_dict) -> dict:
     return g
 
 
+CARD_AREAS = ("deck", "hand", "discard", "play", "jokers", "consumables", "shop_jokers", "shop_vouchers", "shop_booster",
+              "pack_cards")
+
+
+def diff_context(py_snap: dict, rs_dict: dict) -> dict:
+    rs_rr = rs_dict.get("round_resets", {})
+    return {"phase_py": py_snap.get("phase"), "phase_rs": canon.to_json_compatible(rs_dict).get("phase"),
+            "after_boss": bool((py_snap.get("blind") or {}).get("boss")),
+            "rs_temp_reroll": rs_rr.get("temp_reroll_cost") is not None}
+
+
+def matched_diff(py_snap: dict, rs_dict: dict) -> dict[str, list]:
+    """The state difference outside IGNORE and the known timing conventions, with cards matched by sort_id rank (Stage
+    0 analyze.py), not by list position (step 7 change 4). Rust's `sim.pending_deck_bottom` (a Standard pick parked until
+    the pack closes) is read as the deck's bottom. Keys: "$.areas.<area>[*].<field>" for a field of the same card,
+    "MOVE:<py area>-><rs area>" for a card in another area, "ORDER:<area>" for the same cards in another order, and every
+    non-card path (with [*] for list indices). Values: up to a few "card: py != rs" strings."""
+    ctx = diff_context(py_snap, rs_dict)
+    a, b = norm_ids(py_snap), norm_ids(rs_dict)
+    for d in (a, b):
+        pend = d.get("sim", {}).get("pending_deck_bottom") or []
+        d["areas"]["deck"] = list(pend) + d["areas"]["deck"]     # bottom = index 0 (draws take the last card)
+        d.get("sim", {}).pop("pending_deck_bottom", None)
+    out: dict[str, list] = {}
+    bs = ctx["phase_py"] == "blind_select" and ctx["phase_rs"] == "blind_select"
+
+    def skip(k, card=None):
+        return (any(re.fullmatch(p, k) for p in IGNORE) or (bs and k in BS_IGNORE) or known_timing(k, ctx, card))
+
+    loc_a = {c["sort_id"]: (ar, c) for ar in CARD_AREAS for c in a["areas"].get(ar, [])}
+    loc_b = {c["sort_id"]: (ar, c) for ar in CARD_AREAS for c in b["areas"].get(ar, [])}
+    for sid in sorted(set(loc_a) | set(loc_b)):
+        ea, eb = loc_a.get(sid), loc_b.get(sid)
+        if ea is None or eb is None or ea[0] != eb[0]:
+            c = (ea or eb)[1]
+            out.setdefault(f"MOVE:{ea and ea[0]}->{eb and eb[0]}", []).append(f"{c.get('front') or c.get('center')}")
+            continue
+        for ln in canon.diff(ea[1], eb[1], path=f"$.areas.{ea[0]}[*]", limit=1000):
+            k, _, vals = ln.partition(": ")
+            k = re.sub(r"\[\d+\]", "[*]", k)
+            if not skip(k, ea[1]):
+                out.setdefault(k, []).append(f"{ea[1].get('front') or ea[1].get('center')}: {vals}")
+    for ar in CARD_AREAS:
+        sa = [c["sort_id"] for c in a["areas"].get(ar, [])]
+        sb = [c["sort_id"] for c in b["areas"].get(ar, [])]
+        if sa != sb and sorted(sa) == sorted(sb):
+            out[f"ORDER:{ar}"] = [len(sa)]
+    a2 = {k: v for k, v in a.items() if k != "areas"}
+    b2 = {k: v for k, v in b.items() if k != "areas"}
+    for ln in canon.diff(a2, b2, limit=100000):
+        k, _, vals = ln.partition(": ")
+        k = re.sub(r"\[\d+\]", "[*]", k)
+        if not skip(k):
+            out.setdefault(k, []).append(vals)
+    return out
+
+
+# Path classes (stage1/classify/report.md "Classes"; the Rust, 42404f6 and Lua lines and the reproducers are there).
+# kind: "unread" = the values differ but nothing reads the field before it is rewritten or the state reconverges, so
+# the step stays gated (tables, masks, generator, rewards, observation all compared); "rule_obs" = a named rule fix
+# whose only reachable effect is the listed observation columns, gated except those columns; "rule" = a named rule
+# fix or a different deal, the games differ: the step is not gated (counted, reported, classified by the allowlist).
+# A key matching no class (ORDER:, MOVE:, any other path) is kind "rule" and must be classified by the allowlist.
+CLASSES = [
+    ("G13_discard_debuff", "unread", r"\$\.areas\.discard\[\*\]\.debuff", None, ()),
+    ("G41_boss_rerolled", "unread", r"\$\.round_resets\.boss_rerolled", None, ()),
+    ("G42_shop_free", "unread", r"\$\.sim\.shop_free", None, ()),
+    ("G59_loyalty", "unread", r"\$\.areas\.jokers\[\*\]\.ability\.loyalty_remaining", None, ()),
+    ("G35_secret_visible", "rule_obs", r"\$\.hands\.(Five of a Kind|Flush Five|Flush House)\.visible", None,
+     (34, 39, 44)),
+    ("G265_lost_round_events", "rule_obs", r"\$\.game\.hand_size", "game_over", (15,)),
+    ("G182_todo_hand", "rule_obs", r"\$\.areas\.\w+\[\*\]\.ability\.to_do_poker_hand", None, ()),
+    ("G50_suit_tiebreak", "rule", r"\$\.areas\.\w+\[\*\]\.base\.suit_nominal_original", None, ()),
+]
+
+
+def classify_key(k: str, phase_py: str) -> tuple[str, str, tuple]:
+    """(class name, kind, excused observation columns) of one matched_diff key."""
+    for name, kind, rx, phase, cols in CLASSES:
+        if re.fullmatch(rx, k) and (phase is None or phase == phase_py):
+            return name, kind, cols
+    return k, "rule", ()
+
+
+def classify_diff(dv: dict, phase_py: str) -> dict:
+    """{"sig": sorted class names, "gated": no "rule" key, "obs_cols": excused global columns}."""
+    names, gated, cols = set(), True, set()
+    for k in dv:
+        name, kind, c = classify_key(k, phase_py)
+        names.add(name)
+        gated &= kind != "rule"
+        cols.update(c)
+    return {"sig": sorted(names), "gated": gated, "obs_cols": sorted(cols)}
+
+
 def divergence(py_snap, rs_dict) -> dict:
-    """The state difference outside the known timing conventions."""
-    return {k: v[:2] for k, v in state_diff(py_snap, rs_dict).items() if not KNOWN_TIMING.search(k)}
+    """The state difference outside the known timing conventions (cards matched by sort_id)."""
+    return {k: v[:2] for k, v in matched_diff(py_snap, rs_dict).items()}
