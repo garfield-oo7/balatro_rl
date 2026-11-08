@@ -1,0 +1,25 @@
+case pc size added | before combos/equal | after combos | rc | plain= | naive= naive_effect_bit_equal | nudge= | first naive miss (perm, combo, py, rs)
+steel_chariot 31 32 1 | 2400/2400 | 2400 (+0/0 feasible) | [32] | 0 | 2400 [True] | 2400 | None
+steel_chariot 32 33 1 | 2576/2576 | 2576 (+0/0 feasible) | [33] | 0 | 2576 [True] | 2576 | None
+steel_chariot 33 34 1 | 2880/2880 | 2880 (+0/0 feasible) | [34] | 0 | 2880 [True] | 2880 | None
+steel_chariot 34 35 1 | 3072/3072 | 3072 (+0/0 feasible) | [35] | 0 | 3072 [True] | 3072 | None
+steel_chariot 35 36 1 | 3088/3088 | 3088 (+0/0 feasible) | [36] | 0 | 3088 [True] | 3088 | None
+steel_chariot 36 37 1 | 3280/3280 | 3280 (+0/0 feasible) | [37] | 0 | 3280 [True] | 3280 | None
+steel_chariot 37 38 1 | 3296/3296 | 3296 (+0/0 feasible) | [38] | 0 | 3296 [False] | n/a | None
+steel_chariot 38 39 1 | 3488/3488 | 3488 (+0/0 feasible) | [39] | 0 | 3488 [False] | 3488 | None
+steel_chariot 39 40 1 | 3504/3504 | 3504 (+0/0 feasible) | [40] | 0 | 3504 [True] | 3504 | None
+steel_chariot 40 41 1 | 3520/3520 | 3520 (+0/0 feasible) | [41] | 0 | 3520 [True] | 3520 | None
+steel_chariot 41 42 1 | 3712/3712 | 3712 (+0/0 feasible) | [42] | 0 | 3712 [True] | 3712 | None
+steel_chariot 42 43 1 | 3728/3728 | 3728 (+0/0 feasible) | [43] | 0 | 3728 [True] | 3728 | None
+steel_chariot 43 44 1 | 3920/3920 | 3920 (+0/0 feasible) | [44] | 0 | 3920 [True] | 3920 | None
+steel_chariot 44 45 1 | 3936/3936 | 3936 (+0/0 feasible) | [45] | 0 | 3936 [True] | 3936 | None
+steel_chariot 45 46 1 | 4336/4336 | 4336 (+0/0 feasible) | [46] | 0 | 4336 [True] | 4336 | None
+steel_chariot 46 47 1 | 4544/4544 | 4544 (+0/0 feasible) | [47] | 0 | 4544 [True] | 4544 | None
+steel_chariot 47 48 1 | 4560/4560 | 4560 (+0/0 feasible) | [48] | 0 | 4560 [True] | 4560 | None
+steel_chariot 48 49 1 | 4576/4576 | 4576 (+0/0 feasible) | [49] | 0 | 4576 [True] | 4576 | None
+steel_chariot 49 50 1 | 4592/4592 | 4592 (+0/0 feasible) | [50] | 0 | 4592 [True] | 4592 | None
+steel_chariot 50 51 1 | 4608/4608 | 4608 (+0/0 feasible) | [51] | 0 | 4608 [True] | 4608 | None
+steel_chariot 51 52 1 | 4624/4624 | 4624 (+0/0 feasible) | [52] | 0 | 4624 [True] | 4624 | None
+steel_chariot 37 47 1 | 4400/4400 | 4400 (+0/0 feasible) | [38] | 0 | 4400 [False] | n/a | None
+steel_chariot 38 48 1 | 4488/4488 | 4488 (+0/0 feasible) | [39] | 0 | 4488 [False] | 4488 | None
+TOTAL {'before': [87128, 87128], 'after_feasible': [0, 0], 'inf': [87128, 0, 87128, 79432, 0]} 28.9s

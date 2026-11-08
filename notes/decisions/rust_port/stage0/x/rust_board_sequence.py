@@ -39,6 +39,15 @@ Round 2 routes (report_r2.md), each switched off by one S0X_CONTROL value:
     (jokers.py:1814, 2323; card.py:214-294: 0) and rebuild the ability dict (no `played_this_ante`); Rust stamps
     G.GAME.hands_played (card.rs:827). No reader on a playing card (only Loyalty Card reads its own, joker/mod.rs:396).
     Carried as Python's: 0 and the flags dropped, where the play changed the center or re-stamped the field.
+
+Round 3 routes (report_r3.md):
+ L. Loyalty Card's `loyalty_remaining` (`no_loyalty_reset`): Rust's joker_main writes it on every play
+    (joker/mod.rs:389-399, as card.lua:3632-3652); 42404f6's handler never writes it (jokers.py:1206-1223; only
+    set_ability seeds it, card.py:291). No reader besides the snapshot (snapshot.rs:341, 395). Carried as Python's:
+    the pre-play value restored on the carried joker.
+ Per-frame joker values (Stencil and Throwback x_mult, Swashbuckler mult, cards.rs:300-345) need no route: Rust
+    recomputes them after every event, and Python's checkpoint is exported in the converter's form for its own state
+    (seq_py.ex_jokers). Probe `stale_perframe`: the board gets Python's bare values (x_mult 1, mult 0); must stay equal.
 """
 from __future__ import annotations
 
@@ -159,6 +168,10 @@ class RustBoardSequence:
             p["sort_id"] = nid; nid += 1
         d["sim"]["next_sort_id"] = nid
         jokers = copy.deepcopy(self.jokers)
+        if CONTROL == "stale_perframe":                 # probe: the per-frame values are not inputs (recomputed)
+            for j in jokers:
+                if j["center"] in ("j_stencil", "j_throwback"): j["ability"]["x_mult"] = 1
+                if j["center"] == "j_swashbuckler": j["ability"]["mult"] = 0
         self.license_param = False
         if CONTROL != "no_frozen":                     # route F
             readers = {j["center"] for j in jokers}
@@ -283,9 +296,14 @@ class RustBoardSequence:
         now = {x["sort_id"] for x in a["areas"]["jokers"]}
         removed = [self.joker_index[j["sort_id"]] for j in self.jokers if j["sort_id"] not in now]
         old_extra = {j["sort_id"]: j["ability"].get("extra") for j in self.jokers if j["center"] == "j_drivers_license"}
+        old_loyal = {j["sort_id"]: j["ability"].get("loyalty_remaining") for j in self.jokers if j["center"] == "j_loyalty_card"}
         self.jokers = copy.deepcopy(a["areas"]["jokers"])
         for j in self.jokers:           # route F fallback: the board-only `extra` = 1 is not carried
             if j["sort_id"] in old_extra: j["ability"]["extra"] = old_extra[j["sort_id"]]
+            if j["sort_id"] in old_loyal and CONTROL != "no_loyalty_reset":     # route L
+                if j["ability"].get("loyalty_remaining") != old_loyal[j["sort_id"]]:
+                    self._count("Loyalty loyalty_remaining reset")
+                j["ability"]["loyalty_remaining"] = old_loyal[j["sort_id"]]
         self.levels = copy.deepcopy(a["hands"])
         self._carry_consumables(a)
         rng_prev = self.rng["streams"]

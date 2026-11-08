@@ -5,7 +5,7 @@ in Valuation.cards order, "max_size", "hands", "discards", "seq_rounds", "seq_ha
 Each sample: draws (sort ids, draw[:max_size] per hand), hands (per hand: ids, combos, winner, score fields, dollars
 earned, jokers removed, cards after, jokers after, consumables after, rng after, state after), rounds (paid, rng,
 jokers, state after end_round), mean, dollars. The logged loop is asserted equal to Valuation._eval.
-Usage: seq_py.py WALK.jsonl OUT.jsonl N_SAMPLES VARIANT(plain|rich) BOARD[,BOARD...]"""
+Usage: seq_py.py WALK.jsonl OUT.jsonl N_SAMPLES VARIANT(plain|rich|readers16|readers15|sixth|cloud9|license16|r3) BOARD[,BOARD...]"""
 import copy, dataclasses, json, os, pickle, sys, time
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path[:0] = [HERE, os.path.join(HERE, "upstream_0ca1802"), os.path.expanduser("~/.t3/worktrees/balatro_rl/pre-rust-port/scripts")]
@@ -69,6 +69,10 @@ elif variant in ("readers16", "readers15", "sixth", "cloud9", "license16"):   # 
     elif variant == "cloud9":
         for c in pick(["2", "3"] * 2, 4): c.change_rank("9")
         for c in [c for c in deck if rk(c) == "9"]: c.set_ability("m_glass")     # 8 Glass 9s
+elif variant == "r3":   # round 3 (report_r3.md): the context readers; pool unedited
+    raw["skips"] = 3                                                    # Throwback reads 1 + 3 x 0.25
+    raw["consumable_usage_total"] = {"tarot": 2, "planet": 0, "all": 2}  # Fortune Teller reads 2 (scoring_view)
+HP = int(raw.get("hands_played", 0))                                    # Loyalty reads the run-wide count from the view
 val = S.Valuation(raw, seed=seed, n_hands=n_samples, stage=2)
 pool_ids = [c.sort_id for c in val.cards]
 
@@ -79,6 +83,10 @@ def J(key, ed=None, rental=False, **ab):
         else: c.ability[k] = v
     if rental: c.rental = True
     return c
+
+def J3(key, ed=None, **ab):
+    """Round 3: J() plus set_cost() (create_joker leaves sell_cost 0, so Swashbuckler would read 0)."""
+    c = J(key, ed, **ab); c.set_cost(); return c
 
 def levels_up(n_by_type):
     lv = copy.deepcopy(raw["hand_levels"])
@@ -118,10 +126,45 @@ BOARDS = {
     "cloud9_glass": lambda: ([J("j_cloud_9"), J("j_oops"), J("j_hiker"), J("j_golden")], None),
     "cloud9_glassjoker": lambda: ([J("j_cloud_9"), J("j_oops"), J("j_glass"), J("j_hiker"), J("j_steel_joker")], None),
     "license_hand16": lambda: ([J("j_midas_mask"), J("j_drivers_license")], None),
+    # ---- round 3 (report_r3.md): the context readers on BoardSequence; each reader has a control without it ----
+    "r3_empty": lambda: ([], None),
+    "stencil": lambda: ([J3("j_stencil")], None),
+    "swash_egg": lambda: ([J3("j_swashbuckler"), J3("j_egg"), J3("j_joker")], None),        # Egg's sell value grows per round
+    "swash_ctrl": lambda: ([J3("j_egg"), J3("j_joker")], None),
+    "swash_gift": lambda: ([J3("j_swashbuckler"), J3("j_gift"), J3("j_egg")], None),         # Gift Card: +1 sell to every joker
+    "gift_ctrl": lambda: ([J3("j_gift"), J3("j_egg")], None),
+    "abstract": lambda: ([J3("j_abstract"), J3("j_gros_michel")], None),                     # Gros Michel can die at a round end
+    "abstract_ctrl": lambda: ([J3("j_gros_michel")], None),
+    "stencil_gros": lambda: ([J3("j_stencil"), J3("j_gros_michel"), J3("j_joker")], None),   # Stencil's X grows when Gros Michel dies
+    "stencil_gros_ctrl": lambda: ([J3("j_gros_michel"), J3("j_joker")], None),
+    "throwback": lambda: ([J3("j_throwback")], None),
+    "fortune": lambda: ([J3("j_fortune_teller")], None),
+    "loyalty_fires": lambda: ([J3("j_loyalty_card", hands_played_at_create=HP - 5)], None),  # (4 - 5) % 6 == 5: fires
+    "loyalty_early": lambda: ([J3("j_loyalty_card", hands_played_at_create=HP - 4)], None),  # a hand early: never fires
+    "loyalty_late": lambda: ([J3("j_loyalty_card", hands_played_at_create=HP - 6)], None),   # a hand late: never fires
+    "card_sharp": lambda: ([J3("j_card_sharp")], None),
+    "combined": lambda: ([J3("j_stencil"), J3("j_swashbuckler"), J3("j_throwback"), J3("j_fortune_teller"),
+                          J3("j_loyalty_card", hands_played_at_create=HP - 5)], None),           # 5 jokers: Stencil reads X1
+    "bp_bs": lambda: ([J3("j_stencil"), J3("j_blueprint"), J3("j_card_sharp"), J3("j_brainstorm")], None),  # BP copies Sharp, BS Stencil
+    "bp_bs_ctrl": lambda: ([J3("j_stencil"), J3("j_egg"), J3("j_card_sharp"), J3("j_egg")], None),
+    "bp_stencil": lambda: ([J3("j_blueprint"), J3("j_stencil"), J3("j_brainstorm")], None),  # BS copies BP copies Stencil
+    "bp_stencil_ctrl": lambda: ([J3("j_egg"), J3("j_stencil"), J3("j_egg")], None),
+    "stencil2_full": lambda: ([J3("j_stencil"), J3("j_stencil"), J3("j_joker"), J3("j_joker"), J3("j_joker")], None),  # probe: gate
     "held_mime": lambda: ([J("j_mime"), J("j_baron"), J("j_hiker"), J("j_ice_cream", extra={"chips": 10}), J("j_popcorn", mult=4)], None),   # Ice Cream melts in play, Popcorn at round 1 end
 }
 
 def ex_card(c, g=None): return canon.to_json_compatible(convert.export_card(c, g))
+
+def ex_jokers(seq, jidx):
+    """Jokers after a checkpoint. Round 3 exports them in the converter's form for the current state: Card:update's
+    per-frame values (convert._per_frame: Stencil and Throwback x_mult, Swashbuckler mult) from this sequence's jokers,
+    skips and joker slots, as a board built from Python's state would hold them. `jokers_after_raw` keeps the bare form
+    (control S0X_CONTROL=py_raw_jokers). Rounds 1-2 keep the bare form (no per-frame joker on their boards)."""
+    raw_form = [[jidx.get(j.sort_id), ex_card(j)] for j in seq.jokers]
+    if variant != "r3":
+        return {"jokers_after": raw_form}
+    g = {"jokers": seq.jokers, "skips": raw.get("skips", 0), "joker_slots": raw.get("joker_slots", 5)}
+    return {"jokers_after": [[jidx.get(j.sort_id), ex_card(j, g)] for j in seq.jokers], "jokers_after_raw": raw_form}
 
 class LoggedSequence(pure_score.BoardSequence):
     """BoardSequence with `play` copied verbatim from pure_score.py plus a capture of the winner."""
@@ -189,7 +232,7 @@ for bname in board_names:
                            "jokers_removed": [jidx.get(j.sort_id) for j in res.jokers_removed],
                            "cards_destroyed": [c.sort_id for c in getattr(res, "cards_destroyed", []) or []],
                            "cards_after": after, "cards_changed": sorted(s for s in after if after[s] != before[s]),
-                           "jokers_after": [[jidx.get(j.sort_id), ex_card(j)] for j in seq.jokers],
+                           **ex_jokers(seq, jidx),
                            "consumables_after": [ex_card(c) for c in seq.consumables],
                            "levels_after": canon.to_json_compatible(convert._export_hands(seq.levels)),
                            "rng_after": dict(convert._export_rng(seq.rng)["streams"]),
@@ -197,7 +240,7 @@ for bname in board_names:
                                            "normal": seq.state["probabilities"].get("normal", 1)}})
             paid = seq.end_round(hands_left=max(0, hands_per_round - S.SEQ_HANDS), discards_left=discards)
             rl.append({"r": r, "paid": paid, "rng_after": dict(convert._export_rng(seq.rng)["streams"]),
-                       "jokers_after": [[jidx.get(j.sort_id), ex_card(j)] for j in seq.jokers],
+                       **ex_jokers(seq, jidx),
                        "consumables_after": [ex_card(c) for c in seq.consumables],
                        "pool_flags": dict(seq.state.get("pool_flags") or {}),
                        "state_after": {"dollars": seq.state["dollars"], "hand_size": seq.state["hand_size"],

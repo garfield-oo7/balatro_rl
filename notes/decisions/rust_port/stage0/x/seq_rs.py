@@ -10,6 +10,8 @@ from rust_board_sequence import RustBoardSequence
 from jackdaw.core import Game
 
 SHOW = "--diffs" in sys.argv
+#: control py_raw_jokers: compare with Python's bare joker export (round 3 dumps; no per-frame values)
+JK = "jokers_after_raw" if os.environ.get("S0X_CONTROL") == "py_raw_jokers" else "jokers_after"
 lines = open(sys.argv[1]).read().splitlines()
 head = json.loads(lines[0]); base = canon.from_json_compatible(head["base"])
 #: fields compared per card / joker (the converter's snapshot form on both sides)
@@ -72,7 +74,7 @@ for ln in lines[1:]:
             c["rng eq"] += not bad
             for k in extra: c[f"rust-only stream after play: {k}"] += 1
             cd = [f"{sid}:{d}" for sid in ph["cards_after"] for d in card_diff(ph["cards_after"][sid], ro["cards_after"][int(sid)])]
-            jd = jokers_diff(ph["jokers_after"], ro["jokers_after"])
+            jd = jokers_diff(ph[JK if JK in ph else "jokers_after"], ro["jokers_after"])
             ld = diff(ph["levels_after"], ro["levels_after"])
             md = cd + jd + ld + diff([x["sort_id"] for x in ph["consumables_after"]], [x["sort_id"] for x in ro["consumables_after"]])
             c["mutations eq"] += not md
@@ -102,7 +104,7 @@ for ln in lines[1:]:
                 bad, extra = rng_diff(pr["rng_after"], rr_["rng_after"])
                 c["round rng eq"] += not bad
                 for k in extra: c[f"rust-only stream after round: {k}"] += 1
-                jd = jokers_diff(pr["jokers_after"], rr_["jokers_after"])
+                jd = jokers_diff(pr[JK if JK in pr else "jokers_after"], rr_["jokers_after"])
                 jd += diff([x["sort_id"] for x in pr["consumables_after"]], [x["sort_id"] for x in rr_["consumables_after"]])
                 c["round jokers eq"] += not jd
                 st = diff(pr["state_after"], rr_["state_after"])
