@@ -284,9 +284,7 @@ Stage 3 parity test and a Stage 0 (x) prototype:
    RNG state, as the thawed copies did), the winner chosen as Python's `max` in caller order (first maximum), then **the
    winner alone played for real on the kept board**, advancing the RNG once.
 3. Card state carried from the board's post-play state into the next hand's re-edit, **mapped by `sort_id`** (Hiker's
-   `perma_bonus` and other mutations survive; the pool identity is the sort id). **The carried set is an explicit
-   allowlist: playing cards by `sort_id`, joker dicts, and Python's `SEQ` streams.** Before every hand the re-edit sets
-   every other field from the frozen view, in particular the `current_round` targets (Idol, Mail-In, Ancient, Castle),
+   `perma_bonus` and other mutations survive; the pool identity is the sort id). **The carried set is exactly what Python's `BoardSequence` carries** (`pure_score.py:288-307`): playing cards by `sort_id`; `hand_levels` including `played` and `played_this_round` (never reset within the sequence); the blind copy; joker dicts; consumables; Python's `SEQ` streams; the `state` fields (`hand_size`, `dollars`, `probabilities`, `round_resets`, `current_round`, `pool_flags`, `used_jokers`, slots, rental, inflation, discount); and the hands-played-this-round counter. Before every hand the re-edit sets every other field from the frozen view, and it runs before items 4, 5 and 7's edits. Any Rust round-transition reset of a carried field (for example `flow.rs:95-97`) is undone and listed with its source line, as in item 8. [Freeze erratum, Opus freeze check, applied by the coordinator.] The frozen-view fields include the `current_round` targets (Idol, Mail-In, Ancient, Castle),
    which Rust's `end_round` re-rolls on their own streams (`crates/jackdaw-core/src/round.rs:214-217`) while Python's
    `self.gs` kept `idol_card`, `ancient_suit` and `mail_card_id` frozen for the whole sequence (`pure_score.py:152-154`);
    likewise `played_this_ante`, the temporary hand size, and the cards' `discarded` and `forced_selection` flags
@@ -578,3 +576,8 @@ view, head and readout; Stage 4 prepares version-named data, fixtures, provenanc
 replays the six scripted players paired by seed with divergence depth; Stage 6 activates `main`; Stage 7 retrains per the
 owner's decision 1. Two owner questions remain: retrain scope (recommend the shortest chain first, backlog dated) and any
 new upstream filing (recommend none now).
+
+
+## 16. Freeze record
+
+Frozen 9 Nov 2026 after both council reviewers said AGREE on v4: Sol (GPT-6.1-Sol) `council_freeze_sol.md`, Opus (Claude Opus 5.5) `council_freeze_opus.md`. One text erratum from Opus's freeze check applied by the coordinator (section 3 item 3: `BoardSequence` carries exactly Python's carried state, checked against `scripts/pure_score.py:270-307`). Non-blocking note kept for the build: the stage table rows (Stage 0 (i), (iii), (x)) do not cross-reference the tests section 3 assigns them; they bind through section 3. Owner rules in force: council agreement stands for owner approval of the plan; the owner gets a plain-language summary at freeze. Open owner questions: retrain scope; new upstream filings beyond the authorised Aura PR. Plan authorship after freeze: Opus 5.5 only (owner rule of 9 Nov: no Fable sub-agents).
