@@ -2,8 +2,9 @@
 
 Written 8 Nov 2026 by the spectral-fixes thread. The owner's brief asked for one upstream PR per Spectral bug (M1, M2,
 M3, M5, M6 from `notes/research/spectral_cards.md` section 1), each after a council review. This note records what
-the facts-first step found. **Result: every bug the PRs were meant to fix (M1, M2, M3, M5, and M4 once the owner added
-it) is already fixed upstream, run and confirmed on the Rust engine. M6 was never a bug. No PR was filed.** The bugs still exist in the jackdaw this project pins (42404f6).
+the facts-first step found. **Result: every bug the PRs were meant to fix (M1, M2, M3, M5, and M4's target rule) is already fixed upstream,
+run and confirmed on the Rust engine. M6 was never a bug. One tests-only PR was filed, for the M4 slot bug the owner
+chose to keep (option a): https://github.com/TylerFlar/jackdaw-balatro/pull/45 (section 5).** The bugs still exist in the jackdaw this project pins (42404f6).
 
 ## 1. Upstream state
 
@@ -220,7 +221,8 @@ consistently, (c) target rule only. The facts below make all three moot for upst
 
 ## 4. What this means for the project
 
-- **Upstream:** nothing to file. A PR needs a Python engine to patch, and upstream deleted it.
+- **Upstream:** no fix to file for M1-M6. A PR would need a Python engine to patch, and upstream deleted it.
+  The one PR filed (#45) only adds tests that pin the vanilla slot bug the owner chose to keep.
 - **Our agents:** they train on 42404f6, which still has M1, M2, M3, M4 and M5. Today this has no effect: shop C
   never opens a Spectral pack, and the own-shop networks that open one pick blind. If an agent ever learns to use
   Spectrals on the pin, M1 and M3 are loophole risks (cheap joker slots), M2 is a trap and M4 matters only under
@@ -230,9 +232,73 @@ consistently, (c) target rule only. The facts below make all three moot for upst
 
 ## 5. Council and PRs
 
-No council ran and no PR was filed. The council's rounds were meant to judge a diff, a test and a PR text, and no
-fix exists to review: upstream's code already does what each planned PR would have done. The same holds for M4's
-target rule and the slot options (a)-(c).
+**M1, M2, M3, M5, M6: no council and no PR.** The council's rounds were meant to judge a diff, a test and a PR
+text. No fix exists to review, because upstream's code already does what each planned PR would have done.
+
+**M4 slot bug: one tests-only PR.**
+
+The owner's decision (8 Nov, relayed by the parent thread) was option (a): copy the game's bug exactly, with vanilla's
+bookkeeping, and say so in the PR. Upstream already does this (section 2, M4). So the PR changes no engine
+behaviour. It adds regression tests for the whole lifecycle and a doc comment on `Card::set_edition` saying the bug
+is kept on purpose.
+
+- Branch `fix/ecto-debuffed-negative-slot`, from upstream `dev` 06b1ada, in the worktree
+  `~/personal_projects/jackdaw-wt/ecto-debuff-slot`. It touches two files: `tests/parity/test_audit_debuffed_jokers.py`
+  (three tests) and `crates/jackdaw-core/src/card.rs` (the comment).
+- The tests:
+  - `test_ectoplasm_on_a_debuffed_joker_costs_a_slot_once_sold`: Crimson Heart debuffs the joker, Ectoplasm adds no
+    slot, the defeat lifts the debuff, and the sale leaves one slot fewer.
+  - `test_ectoplasm_on_a_perished_joker_adds_no_slot`: perished first, then Ectoplasm. No slot is added and the
+    sale takes none.
+  - `test_ectoplasm_then_perishing_costs_a_slot_once_sold`: Ectoplasm during the debuff, the debuff lifts, the joker
+    perishes a round later (queued removal), and the sale leaves one slot fewer.
+- Strict test-first was not possible, because the engine already behaves this way. A mutation check stood in for
+  it: each run broke one vanilla guard, rebuilt, and recorded which tests failed.
+
+  | Mutation | Tests that fail |
+  |---|---|
+  | (a) `set_edition` ignores `added_to_deck` | all three new tests + upstream's adds-no-slot test |
+  | (b) `add_to_deck(from_debuff)` grants the slot | the two lift-then-lose tests |
+  | (c) the sale skips the subtraction | the lift-then-sell test |
+  | (d) `Card:remove` ignores the queued removal | perish-later + upstream's perished-Juggler test |
+
+  With the engine restored, all of them pass.
+- Checks on the final tree:
+  - upstream's full Python suite: 2,318 passed, 15 deselected (debug build, Python 3.14);
+  - ruff check and format: clean;
+  - `cargo fmt --check`: clean;
+  - clippy and `cargo test`: clippy `-D warnings` clean; `cargo test` 140 passed, 1 ignored, 0 failed.
+- Real-game evidence:
+  - the Balatro Wiki, Ectoplasm, Strategy section;
+  - the r/balatro post by u/timlil (screenshots from the owner; no URL found). Its 6/6 screenshot does not separate
+    the two readings on its own, because 5 base slots + 1 Negative also reads 6/6, so the PR cites it as a report.
+
+**Council round 1** (22:04-22:08 SGT). Both GPT-6.1-Sol (high) and Claude Opus 5.5 (high) said **OBJECT**. Brief:
+`/tmp/spectral_fix_probe/council_brief_r1.md`; answers: `council_r1_sol.md` and `council_r1_opus.md` beside it.
+Every objection was checked against the Lua and the code, then accepted:
+
+1. The draft claimed each test fails under either mutation (both reviewers). Wrong: the perished-first test can't
+   fail under (b). Replaced by the measured table above.
+2. The Checks boxes were ticked before the checks ran (both). They are now ticked only from real results.
+3. "Guard by guard" was too broad (both). The engine's `set_edition` tests `!had_edition`, where the Lua's
+   `if not self.edition` is always true after `self.edition = nil` (`card.lua:388, 406`). Ectoplasm's editionless
+   pool never reaches the difference. The wording is now scoped to this path. The difference itself (Negative added
+   to a card that already has an edition) is a possible separate report, not filed.
+4. The screenshot's "would read 6/7" was unsupported (both). Cut.
+5. The Perishable claim was too broad (Opus). Ectoplasm during a boss's debuff, then the lift, then perishing (which
+   queues the removal, `card.lua:687-689`), then a sale gives net −1. Added as the third test. It needs tally 2,
+   because the perish tick runs in `end_round` before the defeat lifts the debuff.
+6. A citation was off: `card.lua:686-697` should be `687-697` (Opus). Fixed.
+7. "Engine-driven" over-claimed, because the setup uses debug add and set (Sol). Reworded.
+
+**Council round 2** (22:40-22:50 SGT). Both said **AGREE**, with no open objection. Brief: `council_brief_r2.md`;
+answers: `council_r2_sol.md` and `council_r2_opus.md`. Both made filing conditional on every final check passing.
+Opus's two optional wording points went into the PR: the slot comes off when the joker leaves (sold or destroyed),
+and "nothing covered the loss in step 4". One further fix of mine: a sale also dissolves the joker
+(`card.lua:1609`).
+
+PR: **https://github.com/TylerFlar/jackdaw-balatro/pull/45** (filed 8 Nov 2026, about 23:10 SGT, from
+`garfield-oo7:fix/ecto-debuffed-negative-slot` into `dev`, commit `3717d24`; linked to this thread).
 
 ## 6. Review of this note
 

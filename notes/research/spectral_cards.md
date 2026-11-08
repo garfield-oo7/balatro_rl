@@ -101,7 +101,7 @@ Each was confirmed by running jackdaw (probe output in brackets) against the quo
   jackdaw should copy that bug: **owner's decision (8 Nov): copy it exactly, do not fix it.** Real-game evidence the
   owner found: r/balatro post by u/timlil, "PSA: Ectoplasm does not give you an extra joker slot if it hits a
   debuffed joker" (screenshot: joker row 6/6 with a Debuffed, Negative, Perishable Sixth Sense).
-  **Upstream (8 Nov 2026):** the Rust jackdaw already targets debuffed jokers (Hex, Ectoplasm, Wheel of Fortune) and mirrors the vanilla slot bug exactly (option a; run on 0.2.2: lift then sell, net −1). Nothing to file; `notes/upstream/jackdaw_spectral_fixes.md`.
+  **Upstream (8 Nov 2026):** the Rust jackdaw already targets debuffed jokers (Hex, Ectoplasm, Wheel of Fortune) and mirrors the vanilla slot bug exactly (option a; run on 0.2.2: lift then sell, net −1). The owner chose to keep the bug (option a); tests pinning it were filed as https://github.com/TylerFlar/jackdaw-balatro/pull/45; `notes/upstream/jackdaw_spectral_fixes.md`.
 - **M6 (RNG order only, not checked by a probe). Immolate picks its five cards from a differently ordered list.**
   1.0.1o sorts the hand by `playing_card` id before `pseudoshuffle(temp_hand, pseudoseed('immolate'))`
   (`card.lua:1342-1344`); jackdaw shuffles the hand as held, rank-sorted (`consumables.py:1053-1054`). Counts and
