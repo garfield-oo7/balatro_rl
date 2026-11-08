@@ -97,3 +97,18 @@ Facts the questions rest on:
 9. **No blind skipping**: not a mechanic to learn now.
 10. **Add a proper held-Spectral description in v1.**
 
+
+### Follow-ups (same round)
+- A. **The Rust move is its own piece of work, done first.** A separate thread gathers facts, gets an advisor plan,
+  and brings it to the owner for approval; Spectral work starts after the move and the baseline replays.
+- B. **17 cards: all but Ectoplasm** in v1.
+- C. **The teacher only opens Spectral packs; the network learns which card and which target by RL.** No scripted
+  pick rule, no one-hand scoring valuation for seals.
+
+### What the round settles
+1. Order: Rust jackdaw move (with baselines replayed) -> Spectral v1.
+2. Spectral v1: shop C opens Spectral packs (when and how much money still to be set by the plan, since the owner wants
+   no fixed rule from their play); the network picks the card and its target and learns from its own outcomes; 17
+   cards (Ectoplasm masked); a proper observation for held Spectrals; no blind skipping; Seance and Sixth Sense not
+   special.
+3. Judged by one pre-registered panel; "no measured difference" is an acceptable answer.
