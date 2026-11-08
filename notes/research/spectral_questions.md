@@ -79,6 +79,21 @@ Facts the questions rest on:
 
     Recommendation: (a).
 
-## Answers
+## Answers (owner, 8 Nov 2026, through pop-ups)
 
-(none yet)
+1. **Move to the Rust jackdaw** (not the recommended patch). Rule: Spectral work runs on Rust jackdaw; the move
+   comes first. Follow-up asked: confirm the scale (wrappers rewritten, baselines replayed).
+2. **Both at once**: a teacher and the network exploring by itself.
+3. **All 18 cards.** Conflicts with answer 7; follow-up asked.
+4. **Pre-registered panel**, "no measured difference" accepted.
+5. **No fixed rule**: "let the teacher and the network also explore by itself rather than me having to constrain its
+   behaviour; Balatro is a contextual game; I want to see how it explores and learns on its own."
+6. **It depends on the situation, and scoring alone cannot value seals.** Owner: a scoring test would never pick
+   Blue or Purple. Purple gives a Tarot on discard (can be powerful). Blue gives a Planet (can be game-winning). Red
+   retriggers, very strong on Steel or Lucky cards. Gold is economy. "Depends on what is offered and what is right
+   for the game." Rule: no one-hand scoring valuation for seals; they need a longer-horizon value or learning.
+7. **Never take Ectoplasm in v1.**
+8. **Ignore Seance and Sixth Sense** (a Straight Flush is too hard to play): no special valuation.
+9. **No blind skipping**: not a mechanic to learn now.
+10. **Add a proper held-Spectral description in v1.**
+
