@@ -1,5 +1,8 @@
 # Stage 1: env layer (report for the council)
 
+**Gate: PASSED 9 Nov 2026.** Council round 2: Sol AGREE (`../advisor/rust_port/stage1_sol_r2.md`), Opus AGREE
+(`../advisor/rust_port/stage1_opus_r2.md`); no open objection. G182 and G12-obs admitted.
+
 Plan row 1 (`notes/decisions/advisor/jackdaw_rust_upgrade_plan.md:158`), sections 4 and 5. Facts: `stage1/facts.md`;
 build plan: `stage1/plan_draft.md` (steps 0-9). Decision log: `notes/decisions/jackdaw_rust_upgrade_campaign.tsv`.
 
@@ -127,3 +130,19 @@ Sol: OBJECT (`advisor/rust_port/stage1_sol.md`); Opus: AGREE WITH CHANGES (`stag
 Admission after round 1: G12-obs now has its transferred-state reproducer (with the Stage 0 class B/C normalisation);
 G182 is confirmed live upstream. Both are proposed for admission with the rest of the list. New test dependency: four obs
 tests need the `py-42404f6` install (skip otherwise; override `JRU_PY42`, `JRU_PY42_HANDS`).
+
+## Council round 2 (9 Nov): both AGREE
+
+Sol and Opus each re-ran the gates independently (Sol: 72 tests, lockstep 1,054 steps with 0 differing columns, strict T
+on all three tape sets with 0 problems; Opus: full suite 101 passed, none skipped). Refinements carried forward:
+
+1. **Opus R1 (done):** the stale G182 "unconfirmed" line in `stage1/classify/report.md:47` now points to the correction.
+2. **Opus R2, Stage 3 obligation:** Chaos the Clown debuffed by Crimson Heart is upstream **G15** (`11580aa:docs/parity/gaps.md:35`;
+   v0.2.3 `cards.rs` `set_debuff_at` calls `remove_from_deck`, which takes away Chaos's free reroll; 42404f6
+   `engine/card.py:418-419` only sets the flag). Rust's [22] drops in such a round, 42404f6's does not. Not on the Stage 1
+   admission list and not reachable by the Stage 1 tapes; Stage 3's Ante 7-8 T must expect it as a G15 rule fix with a
+   reproducer (coordinator checked `gaps.md:35` and the `cards.rs` Chaos branch).
+3. **Opus R3, Stage 3 obligation:** pin the `in_stretch_new` totals (21 / 22 / 21) under `JRU_P1_STRICT=1` until
+   `IN_STRETCH_ALLOW` replaces them, so a change in the count fails the suite.
+4. **Sol note, standing rule for later gates:** tests that compare against 42404f6 skip when `py-42404f6` is absent; a
+   skipped comparison is not evidence of equality, so every gate run must provision it and report zero skips.
