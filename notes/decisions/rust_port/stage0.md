@@ -15,12 +15,12 @@ Code: `notes/decisions/rust_port/stage0/`. Decision log: `notes/decisions/jackda
 |---|---|---|---|
 | conv | Converter prototype `py_state_to_snapshot` (base: upstream b347a14 `py_export.py`); field audit; same-seed diff; load/re-export diff; `state_hash` stability | in progress | `stage0/convert.py`, `stage0/field_audit.md` |
 | (i) | Exact bounds by board edit vs `Scorer.bounds`, combo by combo, 200 transferred states; certain-effect cases; Lucky at `normal` 8; Bull/Bootstraps `dollar_buffer` reproducer; Matador x boss | **exact on every field** for 260 states (13 variants, 3,128 combos x low/high) and 90 Matador x boss fixtures; Lucky under Bull/Bootstraps at `normal` 8 exact by a `lucky_money` stream edit (the predicted owner question has a local route); `dollar_buffer` differences pass the gate (Lucky high 476/476, Tooth+Matador 14/14); Cerulean Bell not yet covered | `stage0/i/` |
-| (ii) | `NOPEEK` boards vs Python `PseudoRandom` sequences; provenance test; scoring-path `pseudorandom` key audit | not started | |
+| (ii) | `NOPEEK` boards vs Python `PseudoRandom` sequences; provenance test; scoring-path `pseudorandom` key audit | **exact**: 9 stream keys, hand-play and shop boards, 7,848 previews + 72 carried plays; `hashed_seed` 1,109/1,109; provenance 48/48 with a working control; key audit done. One rule-fix candidate: G22 `8ball` (stream only, score exact). Hook needs the plan's `disabled` edit (then exact) | `stage0/ii/report.md` |
 | (iii) | Shop-origin boards via `from_dict`; Hiker, debuffed, scaling, editioned, Planet levels; `_passives` by engine step, 150 jokers, add and remove | `_passives`: **exact 1,816/1,816**; shop C stage-1 boards (pad route): **192/200 boards exact, 27,440 previews; the 8 others are the Bull/Bootstraps `dollar_buffer` fix (33 combos exact with it switched off) plus 1 Lucky-money combo open (goes to (i))** | `stage0/iii/` |
 | (iv) | Frozen-context tally routes (swap, pad) per full-deck reader and per combination, every sampled-hand caller; `from_dict` recomputes `tally` | **pad** (shop C stage 1, `hand_pool` uses the same boards and seeds): exact, every reader alone and combined ((iii)); **swap** (lookahead, depth 1 and 2 nodes): exact 2,638/2,638 combos; **swap + low bound** (discard menu, honest counters): exact 2,587/2,587; `from_dict` derives the tallies from the areas (no stored tally; every edited deck scored right). Still open: `deck_value` (C3) and `BoardSequence` ((x)) | `stage0/iii/` |
 | (v) | `debug_add` refill vs per-hand board: board classes where bit-equal | **measured**: refill equals the per-hand board on every combo when the sampled cards carry only default per-card fields (front, seal, edition, enhancement) and the board has no full-deck reader and no random effect; differs with Hiker `perma_bonus`, with Steel/Stone/Erosion/License/Wild readers, and on random boards (shared rng); 29 us vs 4.5 ms per hand | `stage0/v/refill_result.txt` |
 | (vi) | `CompatGymEnv` tables vs 42404f6 entry for entry on transferred states (oversized, forced selection) | not started | |
-| (vii) | Divergence depth: greedy, greedy-discard, 30 non-panel seeds, both engines | not started | |
+| (vii) | Divergence depth: greedy, greedy-discard, 30 non-panel seeds, both engines | **no divergence**: 30/30 seeds identical to game over for each player (1,081 steps, 162,512 combos equal); narrow scope (no jokers, Antes 1-2) | `stage0/vii/report.md` |
 | (viii) | `won` at an Ante 8 loss | **rechecked**: at an Ante 8 boss loss the raw `Game.won` and `run.won` are **True**; `game_state().won` is False, `.done` True; at a win `game_state().won` True. The plan's route (`game_state()`, never the raw flag) is right | `stage0/viii/won_result.txt` |
 | (ix) | Board and state counts and costs on 20 regenerated non-panel shop visits | not started | |
 | (x) | `BoardSequence` on 10 regenerated stage-2 boards | not started | |
@@ -36,6 +36,7 @@ Code: `notes/decisions/rust_port/stage0/`. Decision log: `notes/decisions/jackda
 | `debug_add` refill (optimisation only) | clone + `debug_add` on an empty-hand board | yes only for: default per-card fields, no full-deck reader, deterministic board (Lucky cards in the sample count as random); else per-hand board | (v) | 29 us vs 4.5 ms per hand |
 | lookahead nodes (depth 1, 2), every full-deck and counter reader alone and combined | swap: deck = live deck + hand minus node hand; `hands_left + 1` | yes, 2,638/2,638 | (iv) | one `from_dict` per node (about 2.5 ms) |
 | discard menu (honest view, low bound) | swap + low-bound edits, live `hands_left` | yes, 2,587/2,587 | (iv) | as above plus the low edits |
+| `NOPEEK` independent boards: successive rolls, every scoring key | seed-only rng section (`rng.seed = run.seed = NOPEEK<n>`, Rust's own `hashed_seed`, empty streams) | yes; `8ball` stream differs with full consumable slots (G22, rule-fix candidate, score unaffected) | (ii) | no extra cost |
 | `_passives`, all 150 jokers, add and remove, editions, debuffed, decayed Turtle Bean, Oops with Oops, Eternal, crowded board | throwaway snapshot + `BuyCard` / in-place `SellCard`; clear `added_to_deck` and `eternal` on the throwaway | yes, 1,816/1,816 | (iii) below | about 5 ms per case (9.3 s / 1,816 incl. JSON) |
 
 ### (iii) `_passives` by engine step (prototype result, 9 Nov)
@@ -145,6 +146,13 @@ states skipped as Python skips them), `best_low`'s inner low pass per combo; rea
 Bootstraps + Matador, Space + Oops. Rust: the swap board with the live `hands_left` (the view pre-lowered it) and the
 (i) low-bound edits, Tooth pre-charge. **2,587/2,587 combos exact.** No Tooth state occurred in these walks (Stage 2's
 discard fixtures include Bootstraps under The Tooth, as the plan requires).
+
+## Rule-fix candidates found so far (each to be admitted individually where parity shows it)
+
+| Fix | Rust source | 42404f6 | Reproducer | Where it shows |
+|---|---|---|---|---|
+| Bull and Bootstraps read `dollars + dollar_buffer` (pre-named in the plan) | `joker/batch_b.rs:72-75, 165-169`, `joker/api.rs:155-158`, `card.rs:1046` | `jokers.py:1078-1081, 1187-1196` (frozen money) | Gold seal (iii), Lucky money (i), Matador on The Tooth (i) | totals of boards with Bull/Bootstraps and an in-hand dollar source; gate passes everywhere (switched off: bit-equal) |
+| G22: 8 Ball rolls only with consumable room (b8e8bba; Lua `card.lua:3106-3120`) | `joker/batch_c.rs:183-187` | `jokers.py:2108` (always rolls) | (ii) HP4 | the `8ball` stream when slots are full; no score or dollars change |
 
 ## Owner questions raised at this gate
 

@@ -48,10 +48,9 @@ def derived(snap, before, f):
         return [c["front"] for c in snap["areas"]["deck"][-3:]]      # draws take the last card (cardarea.lua:76-77)
     if f == "deck_bottom3":
         return [c["front"] for c in snap["areas"]["deck"][:3]]
-    if f == "changed_card":   # the hand card the pick targeted, wherever it ended up
-        sid = before["areas"]["hand"][0]["sort_id"]
-        c = next(c for a in snap["areas"].values() for c in a if c["sort_id"] == sid)
-        return {k: c["base"][k] for k in ("suit", "value", "suit_nominal_original", "original_value")}
+    if f == "changed_card":   # every Ace of Spades after The World turned the targeted Ace of Hearts into one
+        return [{k: c["base"][k] for k in ("suit", "value", "suit_nominal_original", "original_value")}
+                for a in snap["areas"].values() for c in a if c.get("front") == "S_A"]
     return get(snap, f)
 
 def run(case):
