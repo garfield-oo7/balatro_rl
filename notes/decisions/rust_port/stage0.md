@@ -213,6 +213,12 @@ SellConsumable at round eval), as edit (b) keeps 42404f6's idle legality. Reason
 entry for entry; trained policies' indices keep their meaning. G203 stays recorded as a rule fix the policy cannot use.
 Alternative: admit G203 (round-eval UseConsumable indices then shift). Coordinator recommends (e).
 
+## Owner decisions (9 Nov)
+
+1. Retrain scope: **B**, shortest chain first (run07 -> teacher data -> gapw01 -> ft01 -> shop01b -> shop02 -> shop03), the
+   rest a dated backlog. Applies at Stage 7.
+2. Upstream filings beyond the Aura PR: **none now**.
+
 ## Owner questions raised at this gate
 
 Predicted, not yet raised (each becomes a question only if its stage's parity inputs contain the case):
