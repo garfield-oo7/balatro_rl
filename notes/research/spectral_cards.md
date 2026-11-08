@@ -6,7 +6,8 @@ baselines.
 
 **Sources and trust.** Every claim below rests on one of three primary sources, in this order of trust:
 
-1. **Vanilla Balatro 1.0.1o source** (`VERSION = '1.0.1o'`, `globals.lua:1`), unpacked at `/tmp/balatro_src/`
+1. **Vanilla Balatro 1.0.1o source** (`VERSION = '1.0.1o'`, `globals.lua:1`), unpacked at `/tmp/balatro_src/` (re-extracted on 8 Nov to `/tmp/balatro_src_1.0.1o/` from
+   `steamapps/common/Balatro/Balatro.exe`, same version)
    (no Steamodded patches: `grep -c SMODS card.lua` = 0). `/tmp` is temporary, so the deciding Lua lines are quoted
    below. The lovely dump under the Steam prefix (`.../Mods/lovely/game-dump/card.lua`) is patched by Steamodded and
    has different line numbers; it is not used here. Line numbers are for `/tmp/balatro_src/card.lua` unless named.
@@ -65,14 +66,29 @@ Each was confirmed by running jackdaw (probe output in brackets) against the quo
   is skipped at full slots (`game.py:2770-2772`). With 5/5 jokers: 5 jokers → 1, no copy. [probe 2] An agent that uses
   Ankh at full slots loses four jokers for nothing, a trap the real game does not have. (In the real game Ankh is still a gamble: the surviving joker is random
   over all jokers, `card.lua:1434`.)
+  **Disputed by the owner (8 Nov 2026), awaiting a live test.** The owner's experience is that a full row of jokers
+  does not block Ankh: it keeps one joker plus a copy and leaves Eternal jokers alone, and Ankh is blocked only when
+  every joker is Eternal and no slot is free. The developer's comment inside Ankh's use code describes that design
+  (`card.lua:1427-1429`: "if there are max Jokers and all are eternal ... this isn't possible already; if there are
+  max Jokers and exactly 1 is not eternal, that joker cannot be the one selected"). But in 1.0.1o that branch is not
+  reached at full slots: `check_use` runs first and aborts on `#G.jokers.cards >= G.jokers.config.card_limit` with
+  no Eternal test, and the Steamodded-patched game on this box has the same check (`lovely/game-dump/card.lua:1901-1908`,
+  called at `button_callbacks.lua:2178`). Reading the code alone, the slot check wins; the comment looks like an earlier
+  design. jackdaw matches neither reading (it destroys and makes no copy). M2 is not to be filed until a test in the
+  real game settles which is right.
 - **M3. Ankh's copy of a Negative joker stays Negative.** 1.0.1o strips the edition
   (`card.lua:1445-1449`: `copy_card(chosen_joker, nil, nil, nil, chosen_joker.edition and chosen_joker.edition.negative)`
   and `set_edition(nil)`). jackdaw deep-copies (`card_factory.py:636-638`). Result: two Negative jokers and the slot
   cap 6 → 7. [probe 3] A small free joker slot; a loophole candidate if an agent ever learns it.
-- **M4. Hex and Ectoplasm skip debuffed jokers.** jackdaw requires `not j.edition and not j.debuff`
-  (`consumables.py:457, 1130, 1148`); 1.0.1o's `eligible_editionless_jokers` checks only `not v.edition`
-  (`card.lua:4218-4222`). With a single debuffed joker jackdaw refuses both cards; the real game allows them. [probe 5]
-  Rare in practice.
+- **M4. Hex and Ectoplasm (and the Tarot The Wheel of Fortune) skip debuffed jokers.** jackdaw requires
+  `not j.edition and not j.debuff` (`consumables.py:457, 1130, 1148`); 1.0.1o builds its candidate lists with only
+  `v.ability.set == 'Joker' and (not v.edition)` (`card.lua:4210-4223`, the same test for Wheel of Fortune's list),
+  checks them for use at `card.lua:1534, 1548`, and picks from them at `card.lua:1468-1469`. No debuff test appears
+  on that path, so in the real game a debuffed joker can be chosen. With a single debuffed joker jackdaw refuses both
+  cards [probe 5]. Asked by the owner (8 Nov) whether the real game really allows it: the code says yes, but it has
+  not been seen in the real game. Rare in practice: on White Stake the only thing that debuffs a joker is the
+  Ante 8 showdown boss Crimson Heart (`game.lua:294`; Perishable stickers start at higher stakes), and Verdant Leaf
+  debuffs playing cards, not jokers (`blind.lua:650`).
 - **M6 (RNG order only, not checked by a probe). Immolate picks its five cards from a differently ordered list.**
   1.0.1o sorts the hand by `playing_card` id before `pseudoshuffle(temp_hand, pseudoseed('immolate'))`
   (`card.lua:1342-1344`); jackdaw shuffles the hand as held, rank-sorted (`consumables.py:1053-1054`). Counts and
