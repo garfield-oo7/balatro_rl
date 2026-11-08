@@ -66,7 +66,9 @@ Each was confirmed by running jackdaw (probe output in brackets) against the quo
   is skipped at full slots (`game.py:2770-2772`). With 5/5 jokers: 5 jokers → 1, no copy. [probe 2] An agent that uses
   Ankh at full slots loses four jokers for nothing, a trap the real game does not have. (In the real game Ankh is still a gamble: the surviving joker is random
   over all jokers, `card.lua:1434`.)
-  **Disputed by the owner (8 Nov 2026), awaiting a live test.** The owner's experience is that a full row of jokers
+  **Settled (8 Nov 2026): the slot check is right.** The owner first disputed it, then confirmed it against the Balatro
+  wiki (https://balatrowiki.org/w/Ankh; the page could not be fetched from here, so this rests on the owner's reading).
+  The original dispute, kept for the record: The owner's experience is that a full row of jokers
   does not block Ankh: it keeps one joker plus a copy and leaves Eternal jokers alone, and Ankh is blocked only when
   every joker is Eternal and no slot is free. The developer's comment inside Ankh's use code describes that design
   (`card.lua:1427-1429`: "if there are max Jokers and all are eternal ... this isn't possible already; if there are
@@ -74,8 +76,7 @@ Each was confirmed by running jackdaw (probe output in brackets) against the quo
   reached at full slots: `check_use` runs first and aborts on `#G.jokers.cards >= G.jokers.config.card_limit` with
   no Eternal test, and the Steamodded-patched game on this box has the same check (`lovely/game-dump/card.lua:1901-1908`,
   called at `button_callbacks.lua:2178`). Reading the code alone, the slot check wins; the comment looks like an earlier
-  design. jackdaw matches neither reading (it destroys and makes no copy). M2 is not to be filed until a test in the
-  real game settles which is right.
+  design. jackdaw matches neither reading (it destroys and makes no copy). M2 is cleared for an upstream report.
 - **M3. Ankh's copy of a Negative joker stays Negative.** 1.0.1o strips the edition
   (`card.lua:1445-1449`: `copy_card(chosen_joker, nil, nil, nil, chosen_joker.edition and chosen_joker.edition.negative)`
   and `set_edition(nil)`). jackdaw deep-copies (`card_factory.py:636-638`). Result: two Negative jokers and the slot
