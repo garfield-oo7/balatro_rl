@@ -18,10 +18,10 @@ Code: `notes/decisions/rust_port/stage0/`. Decision log: `notes/decisions/jackda
 | (ii) | `NOPEEK` boards vs Python `PseudoRandom` sequences; provenance test; scoring-path `pseudorandom` key audit | not started | |
 | (iii) | Shop-origin boards via `from_dict`; Hiker, debuffed, scaling, editioned, Planet levels; `_passives` by engine step, 150 jokers, add and remove | `_passives`: **exact 1,816/1,816**; shop C stage-1 boards (pad route): **192/200 boards exact, 27,440 previews; the 8 others are the Bull/Bootstraps `dollar_buffer` fix (33 combos exact with it switched off) plus 1 Lucky-money combo open (goes to (i))** | `stage0/iii/` |
 | (iv) | Frozen-context tally routes (swap, pad) per full-deck reader and per combination, every sampled-hand caller; `from_dict` recomputes `tally` | pad route on shop C stage 1: exact for Blue, Steel, Stone, Erosion, Driver's License alone and combined (in the (iii) boards); swap route and the other callers: not started | `stage0/iii/` |
-| (v) | `debug_add` refill vs per-hand board: board classes where bit-equal | not started | |
+| (v) | `debug_add` refill vs per-hand board: board classes where bit-equal | **measured**: refill equals the per-hand board on every combo when the sampled cards carry only default per-card fields (front, seal, edition, enhancement) and the board has no full-deck reader and no random effect; differs with Hiker `perma_bonus`, with Steel/Stone/Erosion/License/Wild readers, and on random boards (shared rng); 29 us vs 4.5 ms per hand | `stage0/v/refill_result.txt` |
 | (vi) | `CompatGymEnv` tables vs 42404f6 entry for entry on transferred states (oversized, forced selection) | not started | |
 | (vii) | Divergence depth: greedy, greedy-discard, 30 non-panel seeds, both engines | not started | |
-| (viii) | `won` at an Ante 8 loss | verified in planning (facts / council r1-r2); recheck recorded here | |
+| (viii) | `won` at an Ante 8 loss | **rechecked**: at an Ante 8 boss loss the raw `Game.won` and `run.won` are **True**; `game_state().won` is False, `.done` True; at a win `game_state().won` True. The plan's route (`game_state()`, never the raw flag) is right | `stage0/viii/won_result.txt` |
 | (ix) | Board and state counts and costs on 20 regenerated non-panel shop visits | not started | |
 | (x) | `BoardSequence` on 10 regenerated stage-2 boards | not started | |
 
@@ -33,6 +33,7 @@ Code: `notes/decisions/rust_port/stage0/`. Decision log: `notes/decisions/jackda
 | Lucky under Bull/Bootstraps at normal 8 (predicted owner question) | low: stream edit; high: rule fix `dollar_buffer`, gate passes | yes (low exact; high gate 476/476) | (i) below | as above |
 | Matador x Tooth/Hook/Psychic/Eye/Mouth | caller edits (Hook disabled, Tooth pre-charge) | yes; Tooth+Bootstraps by the `dollar_buffer` gate (14/14) | (i) below | as above |
 | shop C stage-1 boards, every full-deck reader alone and combined | pad route | yes (192/200 boards; 8 = `dollar_buffer`, Gold seal gate 33/33, 1 Lucky open) | (iii) below | 1.7 ms per preview |
+| `debug_add` refill (optimisation only) | clone + `debug_add` on an empty-hand board | yes only for: default per-card fields, no full-deck reader, deterministic board (Lucky cards in the sample count as random); else per-hand board | (v) | 29 us vs 4.5 ms per hand |
 | `_passives`, all 150 jokers, add and remove, editions, debuffed, decayed Turtle Bean, Oops with Oops, Eternal, crowded board | throwaway snapshot + `BuyCard` / in-place `SellCard`; clear `added_to_deck` and `eternal` on the throwaway | yes, 1,816/1,816 | (iii) below | about 5 ms per case (9.3 s / 1,816 incl. JSON) |
 
 ### (iii) `_passives` by engine step (prototype result, 9 Nov)

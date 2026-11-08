@@ -1,0 +1,23 @@
+empty                                    default:eq=82  perma:NE=62  perma:eq=105
+plain                                    default:eq=82  perma:NE=62  perma:eq=105
+editioned                                default:eq=82  perma:NE=62  perma:eq=105
+scaling                                  default:eq=82  perma:NE=62  perma:eq=105
+held_effects                             default:eq=82  perma:NE=62  perma:eq=105
+deck_blue                                default:eq=82  perma:NE=62  perma:eq=105
+deck_steel_stone                         default:NE=27  default:eq=55  perma:NE=95  perma:eq=72
+deck_erosion_license                     default:NE=48  default:eq=34  perma:NE=112  perma:eq=55
+deck_cloud9                              default:eq=82  perma:NE=62  perma:eq=105
+deck_stone_joker_wild                    default:NE=48  default:eq=34  perma:NE=118  perma:eq=49
+deck_combo                               default:NE=54  default:eq=28  perma:NE=124  perma:eq=43
+hiker_photo                              default:eq=82  perma:NE=62  perma:eq=105
+random_misprint                          default:NE=77  default:eq=5  perma:NE=163  perma:eq=4
+random_bloodstone                        default:eq=82  perma:NE=62  perma:eq=105
+random_mixed                             default:NE=77  default:eq=5  perma:NE=165  perma:eq=2
+money_bull                               default:eq=82  perma:NE=62  perma:eq=105
+acrobat_dusk_banner                      default:eq=82  perma:NE=62  perma:eq=105
+shop_candidate_0_j_shoot_the_moon        default:eq=34  perma:NE=28  perma:eq=55
+shop_candidate_1_j_ancient               default:eq=34  perma:NE=28  perma:eq=55
+planet_pair_plus1                        default:eq=82  perma:NE=62  perma:eq=105
+shop_candidate_0_j_mystic_summit         default:eq=48  perma:NE=34  perma:eq=50
+shop_candidate_1_j_chaos                 default:eq=48  perma:NE=34  perma:eq=50
+refill 35 us/hand, per-hand board 5122 us/hand
