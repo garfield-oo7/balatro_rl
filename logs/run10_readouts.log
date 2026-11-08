@@ -1,0 +1,11 @@
+2026-10-23T21:27:39Z start readouts
+2026-10-23T21:27:39Z lane2 start run10@2M + C panel
+2026-10-23T21:27:39Z lane1 start arm B board-matched (resume)
+2026-10-23T23:29:26Z lane2 2M+C exit 0
+2026-10-23T23:43:34Z lane2 diagnostics done
+2026-10-23T23:43:34Z lane2 start run10 failure analysis
+2026-10-23T23:54:59Z lane1 arm B board-matched exit 0
+2026-10-23T23:54:59Z lane1 start run10 board-matched
+2026-10-24T07:16:09Z lane1 run10 board-matched exit 0
+2026-10-24T11:28:57Z lane2 run10 failure analysis exit 0
+2026-10-24T11:28:57Z all readouts done

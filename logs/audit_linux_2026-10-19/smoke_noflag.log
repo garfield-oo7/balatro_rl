@@ -1,0 +1,22 @@
+Using cpu device
+Logging to runs/smoke_audit_noflag/tb/ppo_1
+------------------------------------
+| balatro/              |          |
+|    dead_ends          | 0        |
+|    episodes           | 455      |
+|    max_ante_reached   | 1        |
+|    mean_ante_reached  | 1        |
+|    mean_rounds_beaten | 0.005    |
+|    win_rate           | 0        |
+| menu/                 |          |
+|    w_hidden           | 0        |
+|    w_high             | 0.5      |
+|    w_low              | 0.5      |
+| time/                 |          |
+|    fps                | 1353     |
+|    iterations         | 1        |
+|    steps_per_second   | 1.35e+03 |
+|    time_elapsed       | 3        |
+|    total_timesteps    | 4096     |
+------------------------------------
+done: 4096 steps in 0.1 min (982 steps/s incl. training); model at runs/smoke_audit_noflag/final.zip

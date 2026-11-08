@@ -1,0 +1,15 @@
+2026-10-31T08:21:51Z free: 10419 MB available
+2026-10-31T08:40:03Z plain rows exit 0
+2026-10-31T09:32:08Z +C 1M exit 0
+2026-10-31T10:21:23Z +C 500k s2 s3 exit 0
+2026-10-31T10:22:01Z batch2 s1@500k exit 0
+2026-10-31T10:22:37Z batch2 s1@1M exit 0
+2026-10-31T10:23:01Z hand play s1 exit 0
+2026-10-31T10:23:13Z batch2 s2@500k exit 0
+2026-10-31T10:23:49Z batch2 s2@1M exit 0
+2026-10-31T10:24:24Z batch2 s3@500k exit 0
+2026-10-31T10:24:37Z hand play s2 exit 0
+2026-10-31T10:25:01Z batch2 s3@1M exit 0
+2026-10-31T10:26:09Z hand play s3 exit 0
+2026-10-31T12:00:25Z failure analysis s1 exit 0
+2026-10-31T12:00:25Z ft01 1M evaluation done

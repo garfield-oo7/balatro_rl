@@ -1,0 +1,115 @@
+Using cpu device
+Logging to runs/smoke_audit_conc3_2/tb/ppo_1
+------------------------------------
+| balatro/              |          |
+|    dead_ends          | 0        |
+|    episodes           | 455      |
+|    max_ante_reached   | 1        |
+|    mean_ante_reached  | 1        |
+|    mean_rounds_beaten | 0.005    |
+|    win_rate           | 0        |
+| menu/                 |          |
+|    w_hidden           | 0        |
+|    w_high             | 0.5      |
+|    w_low              | 0.5      |
+| time/                 |          |
+|    fps                | 246      |
+|    iterations         | 1        |
+|    steps_per_second   | 247      |
+|    time_elapsed       | 16       |
+|    total_timesteps    | 4096     |
+------------------------------------
+--------------------------------------------
+| balatro/                   |             |
+|    dead_ends               | 0           |
+|    episodes                | 896         |
+|    max_ante_reached        | 2           |
+|    mean_ante_reached       | 1           |
+|    mean_rounds_beaten      | 0.015       |
+|    win_rate                | 0           |
+| menu/                      |             |
+|    w_hidden                | 0           |
+|    w_high                  | 0.509       |
+|    w_low                   | 0.509       |
+| time/                      |             |
+|    fps                     | 180         |
+|    iterations              | 2           |
+|    steps_per_second        | 181         |
+|    steps_per_second_window | 143         |
+|    time_elapsed            | 45          |
+|    total_timesteps         | 8192        |
+| train/                     |             |
+|    approx_kl               | 0.017050534 |
+|    clip_fraction           | 0.131       |
+|    clip_range              | 0.2         |
+|    entropy_loss            | -4.84       |
+|    explained_variance      | -0.951      |
+|    learning_rate           | 0.0003      |
+|    loss                    | -0.0721     |
+|    n_updates               | 10          |
+|    policy_gradient_loss    | -0.0208     |
+|    value_loss              | 0.0586      |
+--------------------------------------------
+--------------------------------------------
+| balatro/                   |             |
+|    dead_ends               | 0           |
+|    episodes                | 1354        |
+|    max_ante_reached        | 1           |
+|    mean_ante_reached       | 1           |
+|    mean_rounds_beaten      | 0.01        |
+|    win_rate                | 0           |
+| menu/                      |             |
+|    w_hidden                | 0           |
+|    w_high                  | 0.515       |
+|    w_low                   | 0.515       |
+| time/                      |             |
+|    fps                     | 156         |
+|    iterations              | 3           |
+|    steps_per_second        | 157         |
+|    steps_per_second_window | 124         |
+|    time_elapsed            | 78          |
+|    total_timesteps         | 12288       |
+| train/                     |             |
+|    approx_kl               | 0.016461194 |
+|    clip_fraction           | 0.127       |
+|    clip_range              | 0.2         |
+|    entropy_loss            | -4.7        |
+|    explained_variance      | -0.472      |
+|    learning_rate           | 0.0003      |
+|    loss                    | -0.0716     |
+|    n_updates               | 20          |
+|    policy_gradient_loss    | -0.0192     |
+|    value_loss              | 0.0157      |
+--------------------------------------------
+--------------------------------------------
+| balatro/                   |             |
+|    dead_ends               | 0           |
+|    episodes                | 1828        |
+|    max_ante_reached        | 1           |
+|    mean_ante_reached       | 1           |
+|    mean_rounds_beaten      | 0.03        |
+|    win_rate                | 0           |
+| menu/                      |             |
+|    w_hidden                | 0           |
+|    w_high                  | 0.524       |
+|    w_low                   | 0.525       |
+| time/                      |             |
+|    fps                     | 164         |
+|    iterations              | 4           |
+|    steps_per_second        | 165         |
+|    steps_per_second_window | 195         |
+|    time_elapsed            | 99          |
+|    total_timesteps         | 16384       |
+| train/                     |             |
+|    approx_kl               | 0.019726304 |
+|    clip_fraction           | 0.228       |
+|    clip_range              | 0.2         |
+|    entropy_loss            | -4.78       |
+|    explained_variance      | -0.00463    |
+|    learning_rate           | 0.0003      |
+|    loss                    | -0.077      |
+|    n_updates               | 30          |
+|    policy_gradient_loss    | -0.0229     |
+|    value_loss              | 0.00781     |
+--------------------------------------------
+done: 16384 steps in 1.7 min (161 steps/s incl. training); model at runs/smoke_audit_conc3_2/final.zip

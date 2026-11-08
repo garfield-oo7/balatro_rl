@@ -1,0 +1,8 @@
+states with a discard left and no clearing play: 183; with a lookahead discard preference: 166
+  mc_full      141.57 ms per decision (median 123.45)
+  mc_scaled     19.48 ms per decision (median 17.76)
+  hyper         11.61 ms per decision (median 7.14)
+  lookahead  16057.57 ms per decision (median 11151.89)
+  mc_full    best keep-set agrees with the lookahead's: 75/166
+  mc_scaled  best keep-set agrees with the lookahead's: 63/166
+  hyper      best keep-set agrees with the lookahead's: 56/166

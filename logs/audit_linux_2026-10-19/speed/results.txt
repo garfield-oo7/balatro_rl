@@ -1,0 +1,10 @@
+threads=8: per rollout of 4096 steps: collect 3.20s, train 1.01s, total 4.21s -> 972 steps/s
+  policy.predict batch 8: 0.75 ms per vector step
+threads=4: per rollout of 4096 steps: collect 3.14s, train 1.09s, total 4.22s -> 970 steps/s
+  policy.predict batch 8: 0.68 ms per vector step
+threads=2: per rollout of 4096 steps: collect 3.08s, train 1.44s, total 4.52s -> 906 steps/s
+  policy.predict batch 8: 0.80 ms per vector step
+single process: baseline 634 | combo cache 789 (identical True) | + FactoredAction cache 887 (identical True)
+obs bytes per env (pickled): 9319 | keys: {'consumable': (2, 7), 'entity_counts': (5,), 'global': (235,), 'hand_card': (8, 15), 'hand_summary': (61,), 'joker': (5, 15), 'menu': (500,), 'menu_hidden': (500,), 'menu_high': (500,), 'pack_card': (5, 15), 'shop_item': (10, 9)}
+subproc 8 envs, per vector step: env_method(action_masks) 0.30 ms, step 3.64 ms
+DONE

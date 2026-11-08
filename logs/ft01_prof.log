@@ -1,0 +1,109 @@
+resuming from runs/ft01_smoke_src/final.zip at 0 steps; 1024 to go
+Logging to runs/ft01_prof/tb/ppo_0
+------------------------------------
+| actions/              |          |
+|    BuyCard            | 0        |
+|    CashOut            | 0.187    |
+|    Discard            | 0.194    |
+|    NextRound          | 0        |
+|    OpenBooster        | 0        |
+|    PickPackCard       | 0        |
+|    PlayHand           | 0.402    |
+|    RedeemVoucher      | 0        |
+|    Reroll             | 0        |
+|    SelectBlind        | 0.213    |
+|    SellConsumable     | 0        |
+|    SellJoker          | 0.00404  |
+|    SkipBlind          | 0        |
+|    SkipPack           | 0        |
+|    UseConsumable      | 0        |
+| balatro/              |          |
+|    dead_ends          | 0        |
+|    episodes           | 10       |
+|    max_ante_reached   | 6        |
+|    mean_ante_reached  | 3.8      |
+|    mean_rounds_beaten | 9.9      |
+|    truncations        | 0        |
+|    win_rate           | 0        |
+| menu/                 |          |
+|    w_discard_p        | 0.0343   |
+|    w_discard_ratio    | 0.489    |
+|    w_hidden           | 0.191    |
+|    w_high             | 0.943    |
+|    w_low              | 1.07     |
+| run/                  |          |
+|    agent_steps        | 51.1     |
+|    blind_choices      | 10.9     |
+|    sells              | 0.3      |
+|    skips              | 0        |
+| shop/                 |          |
+|    fallbacks          | 0        |
+|    scripted_steps     | 25.1     |
+|    visits             | 9.9      |
+| time/                 |          |
+|    fps                | 6        |
+|    iterations         | 1        |
+|    steps_per_second   | 6.9      |
+|    time_elapsed       | 74       |
+|    total_timesteps    | 512      |
+------------------------------------
+--------------------------------------------
+| actions/                   |             |
+|    BuyCard                 | 0           |
+|    CashOut                 | 0.194       |
+|    Discard                 | 0.175       |
+|    NextRound               | 0           |
+|    OpenBooster             | 0           |
+|    PickPackCard            | 0           |
+|    PlayHand                | 0.413       |
+|    RedeemVoucher           | 0           |
+|    Reroll                  | 0           |
+|    SelectBlind             | 0.215       |
+|    SellConsumable          | 0           |
+|    SellJoker               | 0.00318     |
+|    SkipBlind               | 0           |
+|    SkipPack                | 0           |
+|    UseConsumable           | 0           |
+| balatro/                   |             |
+|    dead_ends               | 0           |
+|    episodes                | 17          |
+|    max_ante_reached        | 6           |
+|    mean_ante_reached       | 4.41        |
+|    mean_rounds_beaten      | 11.6        |
+|    truncations             | 0           |
+|    win_rate                | 0           |
+| menu/                      |             |
+|    w_discard_p             | 0.0363      |
+|    w_discard_ratio         | 0.49        |
+|    w_hidden                | 0.189       |
+|    w_high                  | 0.941       |
+|    w_low                   | 1.07        |
+| run/                       |             |
+|    agent_steps             | 58.4        |
+|    blind_choices           | 12.6        |
+|    sells                   | 0.235       |
+|    skips                   | 0           |
+| shop/                      |             |
+|    fallbacks               | 0           |
+|    scripted_steps          | 29.1        |
+|    visits                  | 11.6        |
+| time/                      |             |
+|    fps                     | 6           |
+|    iterations              | 2           |
+|    steps_per_second        | 6.09        |
+|    steps_per_second_window | 5.45        |
+|    time_elapsed            | 168         |
+|    total_timesteps         | 1024        |
+| train/                     |             |
+|    approx_kl               | 0.012762781 |
+|    clip_fraction           | 0.0801      |
+|    clip_range              | 0.2         |
+|    entropy_loss            | -1.06       |
+|    explained_variance      | 0.68        |
+|    learning_rate           | 0.0003      |
+|    loss                    | 2.9         |
+|    n_updates               | 10          |
+|    policy_gradient_loss    | -0.0218     |
+|    value_loss              | 7           |
+--------------------------------------------
+done: 1024 steps in 2.9 min (6 steps/s incl. training); model at runs/ft01_prof/final.zip

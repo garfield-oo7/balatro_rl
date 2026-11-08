@@ -1,0 +1,78 @@
+/home/lostcase/personal_projects/balatro_rl/scripts/train_bc.py:204: UserWarning: Converting a tensor with requires_grad=True to a scalar may lead to unexpected behavior.
+Consider using tensor.detach() first. (Triggered internally at /__w/pytorch/pytorch/torch/csrc/autograd/generated/python_variable_methods.cpp:820.)
+  kterm += float(term)
+epoch 1: loss 8.8377, train accuracy 0.647, held-out accuracy 0.631
+epoch 2: loss 6.3878, train accuracy 0.673, held-out accuracy 0.648
+epoch 3: loss 6.0304, train accuracy 0.663, held-out accuracy 0.643
+epoch 4: loss 5.7797, train accuracy 0.675, held-out accuracy 0.649
+epoch 5: loss 5.4856, train accuracy 0.672, held-out accuracy 0.656
+epoch 6: loss 5.2046, train accuracy 0.672, held-out accuracy 0.651
+epoch 7: loss 4.9785, train accuracy 0.681, held-out accuracy 0.658
+epoch 8: loss 4.8014, train accuracy 0.674, held-out accuracy 0.652
+epoch 9: loss 4.6786, train accuracy 0.693, held-out accuracy 0.668
+epoch 10: loss 4.6143, train accuracy 0.699, held-out accuracy 0.673
+epoch 11: loss 4.4195, train accuracy 0.689, held-out accuracy 0.663
+epoch 12: loss 4.3260, train accuracy 0.698, held-out accuracy 0.664
+epoch 13: loss 4.2292, train accuracy 0.719, held-out accuracy 0.687
+epoch 14: loss 4.1293, train accuracy 0.695, held-out accuracy 0.663
+epoch 15: loss 4.0199, train accuracy 0.719, held-out accuracy 0.681
+epoch 16: loss 3.9329, train accuracy 0.713, held-out accuracy 0.676
+epoch 17: loss 3.8669, train accuracy 0.715, held-out accuracy 0.674
+epoch 18: loss 3.7871, train accuracy 0.709, held-out accuracy 0.672
+epoch 19: loss 3.7851, train accuracy 0.723, held-out accuracy 0.673
+epoch 20: loss 3.7068, train accuracy 0.711, held-out accuracy 0.670
+epoch 21: loss 3.5698, train accuracy 0.727, held-out accuracy 0.674
+epoch 22: loss 3.6157, train accuracy 0.715, held-out accuracy 0.669
+epoch 23: loss 3.5282, train accuracy 0.725, held-out accuracy 0.675
+epoch 24: loss 3.5046, train accuracy 0.726, held-out accuracy 0.680
+epoch 25: loss 3.3813, train accuracy 0.738, held-out accuracy 0.680
+epoch 26: loss 3.3781, train accuracy 0.733, held-out accuracy 0.674
+epoch 27: loss 3.2908, train accuracy 0.737, held-out accuracy 0.671
+epoch 28: loss 3.2971, train accuracy 0.738, held-out accuracy 0.672
+epoch 29: loss 3.2407, train accuracy 0.733, held-out accuracy 0.674
+epoch 30: loss 3.1515, train accuracy 0.746, held-out accuracy 0.679
+epoch 31: loss 3.1158, train accuracy 0.729, held-out accuracy 0.669
+epoch 32: loss 3.0770, train accuracy 0.733, held-out accuracy 0.670
+epoch 33: loss 3.0489, train accuracy 0.744, held-out accuracy 0.669
+epoch 34: loss 2.9769, train accuracy 0.745, held-out accuracy 0.672
+epoch 35: loss 2.9906, train accuracy 0.750, held-out accuracy 0.677
+epoch 36: loss 2.9259, train accuracy 0.743, held-out accuracy 0.674
+epoch 37: loss 2.8742, train accuracy 0.753, held-out accuracy 0.671
+epoch 38: loss 2.8415, train accuracy 0.759, held-out accuracy 0.669
+epoch 39: loss 2.8399, train accuracy 0.752, held-out accuracy 0.670
+epoch 40: loss 2.7770, train accuracy 0.747, held-out accuracy 0.663
+epoch 41: loss 2.7734, train accuracy 0.750, held-out accuracy 0.677
+epoch 42: loss 2.7310, train accuracy 0.762, held-out accuracy 0.671
+epoch 43: loss 2.6836, train accuracy 0.764, held-out accuracy 0.670
+epoch 44: loss 2.6373, train accuracy 0.764, held-out accuracy 0.673
+epoch 45: loss 2.6265, train accuracy 0.759, held-out accuracy 0.670
+epoch 46: loss 2.6065, train accuracy 0.768, held-out accuracy 0.662
+epoch 47: loss 2.5959, train accuracy 0.753, held-out accuracy 0.661
+epoch 48: loss 2.5790, train accuracy 0.773, held-out accuracy 0.665
+epoch 49: loss 2.5433, train accuracy 0.762, held-out accuracy 0.666
+epoch 50: loss 2.4985, train accuracy 0.775, held-out accuracy 0.672
+epoch 51: loss 2.4990, train accuracy 0.774, held-out accuracy 0.669
+epoch 52: loss 2.4473, train accuracy 0.784, held-out accuracy 0.671
+epoch 53: loss 2.4374, train accuracy 0.782, held-out accuracy 0.673
+epoch 54: loss 2.3721, train accuracy 0.785, held-out accuracy 0.668
+epoch 55: loss 2.3624, train accuracy 0.785, held-out accuracy 0.667
+epoch 56: loss 2.3475, train accuracy 0.783, held-out accuracy 0.662
+epoch 57: loss 2.3475, train accuracy 0.769, held-out accuracy 0.671
+epoch 58: loss 2.4040, train accuracy 0.786, held-out accuracy 0.664
+epoch 59: loss 2.3253, train accuracy 0.786, held-out accuracy 0.665
+epoch 60: loss 2.3162, train accuracy 0.792, held-out accuracy 0.666
+epoch 61: loss 2.2719, train accuracy 0.800, held-out accuracy 0.667
+epoch 62: loss 2.2181, train accuracy 0.786, held-out accuracy 0.659
+epoch 63: loss 2.2876, train accuracy 0.798, held-out accuracy 0.662
+epoch 64: loss 2.2023, train accuracy 0.796, held-out accuracy 0.656
+epoch 65: loss 2.1959, train accuracy 0.806, held-out accuracy 0.668
+epoch 66: loss 2.1581, train accuracy 0.799, held-out accuracy 0.665
+epoch 67: loss 2.1684, train accuracy 0.798, held-out accuracy 0.666
+epoch 68: loss 2.2027, train accuracy 0.799, held-out accuracy 0.659
+epoch 69: loss 2.1481, train accuracy 0.808, held-out accuracy 0.657
+epoch 70: loss 2.1311, train accuracy 0.803, held-out accuracy 0.658
+keep-best: epoch 13, held-out hand-play agreement 0.489
+held-out blind_select: accuracy 1.000 on 593 decisions
+held-out selecting_hand: accuracy 0.489 on 1801 decisions
+held-out round_eval: accuracy 1.000 on 549 decisions
+saved runs/gapw01_l45_s1/final.zip

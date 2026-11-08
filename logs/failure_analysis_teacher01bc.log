@@ -1,0 +1,60 @@
+teacher01bc_s1: games 300, replay matches 300, wins 3, deaths 297
+  tables cut past MAX_ACTIONS in the panel game: 0 in 0 of 300 games
+  labels: in_reach 221 (74%), out_weak_board 63 (21%), out_strong_board 13 (4%)
+  actual replay cleared (should be 0): 0; at a boss 58%; share of target scored 0.55; >= 0.75 of target 35%
+  counterfactuals clear: greedy 35%, lookahead 73%, teacher01bc sampled any 34%, >= 2/8 18%, mean 0.88/8
+  deaths holding discards: 25% (75/297); lookahead clears 80% of those blinds
+  board: ceiling ratio median 1.02, P(clear random) mean 0.49; jokers 4.07, empty slots 0.93, xMult 0.18, dollars 9.4
+  fatal blind play: best combo played 34% of 1131 hands; a clearing combo was offered but not played in 9% of deaths; discards used 3.18, left unused 0.74
+  by ante (in / weak / strong): A1 32/2/0; A2 36/3/0; A3 35/3/0; A4 53/21/1; A5 48/18/5; A6 11/13/5; A7 4/3/2; A8 2/0/0
+  death rate per encounter (>= 20 encounters): The Needle 38% (17/45), The Eye 26% (7/27), The Manacle 24% (17/70), The Wall 23% (8/35), The Mark 22% (8/36), The House 21% (5/24), The Fish 19% (5/27), The Mouth 18% (9/49), The Window 18% (12/67), The Wheel 17% (7/42), The Water 15% (5/33), The Pillar 15% (11/74)
+teacher01bc_s2: games 300, replay matches 300, wins 2, deaths 298
+  tables cut past MAX_ACTIONS in the panel game: 0 in 0 of 300 games
+  labels: in_reach 227 (76%), out_weak_board 57 (19%), out_strong_board 14 (5%)
+  actual replay cleared (should be 0): 0; at a boss 54%; share of target scored 0.59; >= 0.75 of target 35%
+  counterfactuals clear: greedy 40%, lookahead 75%, teacher01bc sampled any 38%, >= 2/8 27%, mean 1.06/8
+  deaths holding discards: 21% (64/298); lookahead clears 80% of those blinds
+  board: ceiling ratio median 1.08, P(clear random) mean 0.52; jokers 3.95, empty slots 1.06, xMult 0.15, dollars 9.2
+  fatal blind play: best combo played 39% of 1157 hands; a clearing combo was offered but not played in 11% of deaths; discards used 3.25, left unused 0.65
+  by ante (in / weak / strong): A1 45/1/0; A2 35/4/0; A3 29/4/2; A4 51/14/3; A5 46/21/3; A6 18/10/3; A7 2/2/3; A8 1/1/0
+  death rate per encounter (>= 20 encounters): The Wall 28% (10/36), The Manacle 26% (17/65), The House 26% (7/27), The Needle 26% (10/39), The Water 21% (7/33), The Eye 21% (5/24), The Mouth 18% (8/45), The Psychic 17% (11/63), The Goad 17% (11/64), The Mark 17% (6/35), The Window 16% (9/58), The Wheel 15% (6/41)
+teacher01bc_s3: games 300, replay matches 300, wins 3, deaths 297
+  tables cut past MAX_ACTIONS in the panel game: 0 in 0 of 300 games
+  labels: in_reach 227 (76%), out_weak_board 56 (19%), out_strong_board 14 (5%)
+  actual replay cleared (should be 0): 0; at a boss 57%; share of target scored 0.58; >= 0.75 of target 34%
+  counterfactuals clear: greedy 35%, lookahead 74%, teacher01bc sampled any 34%, >= 2/8 21%, mean 0.80/8
+  deaths holding discards: 25% (75/297); lookahead clears 80% of those blinds
+  board: ceiling ratio median 1.01, P(clear random) mean 0.49; jokers 4.17, empty slots 0.83, xMult 0.17, dollars 9.9
+  fatal blind play: best combo played 38% of 1131 hands; a clearing combo was offered but not played in 8% of deaths; discards used 3.19, left unused 0.71
+  by ante (in / weak / strong): A1 27/1/0; A2 31/3/2; A3 35/3/1; A4 59/22/1; A5 47/16/5; A6 20/10/3; A7 6/1/2; A8 2/0/0
+  death rate per encounter (>= 20 encounters): The Needle 37% (17/46), The Mouth 26% (13/50), The Wheel 24% (11/46), The Manacle 23% (16/69), The Wall 22% (8/37), The Flint 20% (9/46), The Water 19% (7/36), The Eye 19% (5/26), The House 19% (5/27), The Tooth 17% (5/30), The Mark 16% (6/38), The Psychic 12% (8/66)
+all: games 900, replay matches 900, wins 8, deaths 892
+  tables cut past MAX_ACTIONS in the panel game: 0 in 0 of 900 games
+  labels: in_reach 675 (76%), out_weak_board 176 (20%), out_strong_board 41 (5%)
+  actual replay cleared (should be 0): 0; at a boss 57%; share of target scored 0.57; >= 0.75 of target 35%
+  counterfactuals clear: greedy 37%, lookahead 74%, teacher01bc sampled any 35%, >= 2/8 22%, mean 0.92/8
+  deaths holding discards: 24% (214/892); lookahead clears 80% of those blinds
+  board: ceiling ratio median 1.04, P(clear random) mean 0.50; jokers 4.06, empty slots 0.94, xMult 0.17, dollars 9.5
+  fatal blind play: best combo played 37% of 3419 hands; a clearing combo was offered but not played in 10% of deaths; discards used 3.21, left unused 0.70
+  by ante (in / weak / strong): A1 104/4/0; A2 102/10/2; A3 99/10/3; A4 163/57/5; A5 141/55/13; A6 49/33/11; A7 12/6/7; A8 5/1/0
+  death rate per encounter (>= 20 encounters): The Plant 39% (17/44), The Needle 34% (44/130), The Manacle 25% (50/204), The Wall 24% (26/108), The Eye 22% (17/77), The House 22% (17/78), The Mouth 21% (30/144), The Water 19% (19/102), The Wheel 19% (24/129), The Mark 18% (20/109), The Window 15% (29/193), The Fish 14% (11/76)
+sensitivity (all models):
+  in reach: all 76% of 892; without face-down bosses 75% of 820; at face-down bosses 79% of 72
+  greedy or lookahead alone 75% of 892; boss 73% of 504, non-boss 80% of 388
+  in reach by P(clear on random draws): [0, 0.1) 43% of 190; [0.1, 0.5) 75% of 267; [0.5, 1.01) 91% of 435
+  in-reach deaths scoring >= 75% of the target 41% of 675
+  A1: deaths 108, in reach 96%, weak board 4%, P(clear random) 0.64, xMult 0.06, empty slots 4.21, dollars 2.4
+  A2: deaths 114, in reach 89%, weak board 9%, P(clear random) 0.53, xMult 0.06, empty slots 2.28, dollars 2.2
+  A3: deaths 112, in reach 88%, weak board 9%, P(clear random) 0.60, xMult 0.05, empty slots 0.45, dollars 3.4
+  A4: deaths 225, in reach 72%, weak board 25%, P(clear random) 0.44, xMult 0.15, empty slots 0.19, dollars 7.4
+  A5: deaths 209, in reach 67%, weak board 26%, P(clear random) 0.45, xMult 0.23, empty slots 0.10, dollars 13.8
+  A6: deaths 93, in reach 53%, weak board 35%, P(clear random) 0.41, xMult 0.30, empty slots 0.09, dollars 22.4
+  A7: deaths 25, in reach 48%, weak board 24%, P(clear random) 0.55, xMult 0.36, empty slots 0.04, dollars 31.8
+  A8: deaths 6, in reach 83%, weak board 17%, P(clear random) 0.63, xMult 1.50, empty slots 0.00, dollars 27.7
+pre-registered bands (deaths | deterministic in reach +/- 95% CI | full label in reach | weak board | best combo in the fatal blind):
+  A1-3: 334 | 90% +/- 3% | 91% | 7% | 39% of 1261 hands
+  A4: 225 | 72% +/- 6% | 72% | 25% | 33% of 839 hands
+  A5: 209 | 67% +/- 6% | 67% | 26% | 37% of 830 hands
+  A6+: 124 | 53% +/- 9% | 53% | 32% | 38% of 489 hands
+  all: 892 | 75% +/- 3% | 76% | 20% | 37% of 3419 hands
+  death rate per encounter: The Serpent 82% (14/17), The Plant 39% (17/44)

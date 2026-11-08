@@ -1,0 +1,17 @@
+2026-10-22T00:22:50Z start plain rows run10_s4
+2026-10-22T00:30:56Z plain run10_s4 exit 0
+2026-10-22T00:30:56Z start +C panel run10_s4
+2026-10-22T01:16:36Z +C run10_s4 exit 0
+2026-10-22T01:46:36Z start plain rows run10_s3
+2026-10-22T01:55:45Z plain run10_s3 exit 0
+2026-10-22T01:55:45Z start +C panel run10_s3
+2026-10-22T02:39:11Z +C run10_s3 exit 0
+2026-10-23T19:52:16Z start plain rows run10_s6
+2026-10-23T19:58:43Z plain run10_s6 exit 0
+2026-10-23T19:58:43Z start +C panel run10_s6
+2026-10-23T20:34:09Z +C run10_s6 exit 0
+2026-10-23T20:46:09Z start plain rows run10_s5
+2026-10-23T20:52:06Z plain run10_s5 exit 0
+2026-10-23T20:52:06Z start +C panel run10_s5
+2026-10-23T21:24:14Z +C run10_s5 exit 0
+2026-10-23T21:26:14Z all remaining run10 seeds evaluated

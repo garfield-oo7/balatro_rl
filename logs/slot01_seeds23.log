@@ -1,0 +1,13 @@
+2026-10-28T10:15:48Z start
+2026-10-28T11:05:05Z clone s2 exit 0
+2026-10-28T11:05:11Z readout 2 s2 exit 0
+2026-10-28T11:05:16Z readout 2 baseline s2 exit 0
+2026-10-28T11:05:58Z readout 4 s2 exit 0
+2026-10-28T11:44:28Z clone s3 exit 0
+2026-10-28T11:44:34Z readout 2 s3 exit 0
+2026-10-28T11:44:38Z readout 2 baseline s3 exit 0
+2026-10-28T11:45:18Z readout 4 s3 exit 0
+2026-10-28T11:45:18Z slot01-s1-gate ended
+2026-10-28T11:46:50Z plain exit 0
+2026-10-28T12:17:46Z +C exit 0
+2026-10-28T12:17:46Z done

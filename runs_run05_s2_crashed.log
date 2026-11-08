@@ -1,0 +1,2040 @@
+Using cpu device
+Logging to runs/run05_s2/tb/ppo_1
+------------------------------------
+| balatro/              |          |
+|    dead_ends          | 0        |
+|    episodes           | 469      |
+|    max_ante_reached   | 1        |
+|    mean_ante_reached  | 1        |
+|    mean_rounds_beaten | 0        |
+|    win_rate           | 0        |
+| time/                 |          |
+|    fps                | 1738     |
+|    iterations         | 1        |
+|    steps_per_second   | 1.74e+03 |
+|    time_elapsed       | 2        |
+|    total_timesteps    | 4096     |
+------------------------------------
+-----------------------------------------
+| balatro/                |             |
+|    dead_ends            | 0           |
+|    episodes             | 910         |
+|    max_ante_reached     | 1           |
+|    mean_ante_reached    | 1           |
+|    mean_rounds_beaten   | 0           |
+|    win_rate             | 0           |
+| time/                   |             |
+|    fps                  | 1601        |
+|    iterations           | 2           |
+|    steps_per_second     | 1.6e+03     |
+|    time_elapsed         | 5           |
+|    total_timesteps      | 8192        |
+| train/                  |             |
+|    approx_kl            | 0.021957828 |
+|    clip_fraction        | 0.147       |
+|    clip_range           | 0.2         |
+|    entropy_loss         | -4.83       |
+|    explained_variance   | -0.835      |
+|    learning_rate        | 0.0003      |
+|    loss                 | -0.0862     |
+|    n_updates            | 10          |
+|    policy_gradient_loss | -0.0241     |
+|    value_loss           | 0.0871      |
+-----------------------------------------
+-----------------------------------------
+| balatro/                |             |
+|    dead_ends            | 0           |
+|    episodes             | 1362        |
+|    max_ante_reached     | 1           |
+|    mean_ante_reached    | 1           |
+|    mean_rounds_beaten   | 0.005       |
+|    win_rate             | 0           |
+| time/                   |             |
+|    fps                  | 1600        |
+|    iterations           | 3           |
+|    steps_per_second     | 1.6e+03     |
+|    time_elapsed         | 7           |
+|    total_timesteps      | 12288       |
+| train/                  |             |
+|    approx_kl            | 0.013967895 |
+|    clip_fraction        | 0.111       |
+|    clip_range           | 0.2         |
+|    entropy_loss         | -4.66       |
+|    explained_variance   | -2.54       |
+|    learning_rate        | 0.0003      |
+|    loss                 | -0.0777     |
+|    n_updates            | 20          |
+|    policy_gradient_loss | -0.0191     |
+|    value_loss           | 0.0135      |
+-----------------------------------------
+---------------------------------------
+| balatro/                |           |
+|    dead_ends            | 0         |
+|    episodes             | 1837      |
+|    max_ante_reached     | 1         |
+|    mean_ante_reached    | 1         |
+|    mean_rounds_beaten   | 0         |
+|    win_rate             | 0         |
+| time/                   |           |
+|    fps                  | 1618      |
+|    iterations           | 4         |
+|    steps_per_second     | 1.62e+03  |
+|    time_elapsed         | 10        |
+|    total_timesteps      | 16384     |
+| train/                  |           |
+|    approx_kl            | 0.0169929 |
+|    clip_fraction        | 0.154     |
+|    clip_range           | 0.2       |
+|    entropy_loss         | -4.77     |
+|    explained_variance   | -0.575    |
+|    learning_rate        | 0.0003    |
+|    loss                 | -0.0817   |
+|    n_updates            | 30        |
+|    policy_gradient_loss | -0.0218   |
+|    value_loss           | 0.00273   |
+---------------------------------------
+----------------------------------------
+| balatro/                |            |
+|    dead_ends            | 0          |
+|    episodes             | 2335       |
+|    max_ante_reached     | 1          |
+|    mean_ante_reached    | 1          |
+|    mean_rounds_beaten   | 0          |
+|    win_rate             | 0          |
+| time/                   |            |
+|    fps                  | 1645       |
+|    iterations           | 5          |
+|    steps_per_second     | 1.65e+03   |
+|    time_elapsed         | 12         |
+|    total_timesteps      | 20480      |
+| train/                  |            |
+|    approx_kl            | 0.01994252 |
+|    clip_fraction        | 0.249      |
+|    clip_range           | 0.2        |
+|    entropy_loss         | -4.86      |
+|    explained_variance   | -0.0556    |
+|    learning_rate        | 0.0003     |
+|    loss                 | -0.105     |
+|    n_updates            | 40         |
+|    policy_gradient_loss | -0.0379    |
+|    value_loss           | 0.000558   |
+----------------------------------------
+-----------------------------------------
+| balatro/                |             |
+|    dead_ends            | 0           |
+|    episodes             | 2857        |
+|    max_ante_reached     | 1           |
+|    mean_ante_reached    | 1           |
+|    mean_rounds_beaten   | 0.01        |
+|    win_rate             | 0           |
+| time/                   |             |
+|    fps                  | 1656        |
+|    iterations           | 6           |
+|    steps_per_second     | 1.66e+03    |
+|    time_elapsed         | 14          |
+|    total_timesteps      | 24576       |
+| train/                  |             |
+|    approx_kl            | 0.022901947 |
+|    clip_fraction        | 0.195       |
+|    clip_range           | 0.2         |
+|    entropy_loss         | -4.91       |
+|    explained_variance   | 0.0592      |
+|    learning_rate        | 0.0003      |
+|    loss                 | -0.0951     |
+|    n_updates            | 50          |
+|    policy_gradient_loss | -0.0259     |
+|    value_loss           | 0.00154     |
+-----------------------------------------
+-----------------------------------------
+| balatro/                |             |
+|    dead_ends            | 0           |
+|    episodes             | 3400        |
+|    max_ante_reached     | 1           |
+|    mean_ante_reached    | 1           |
+|    mean_rounds_beaten   | 0.005       |
+|    win_rate             | 0           |
+| time/                   |             |
+|    fps                  | 1660        |
+|    iterations           | 7           |
+|    steps_per_second     | 1.66e+03    |
+|    time_elapsed         | 17          |
+|    total_timesteps      | 28672       |
+| train/                  |             |
+|    approx_kl            | 0.015388215 |
+|    clip_fraction        | 0.101       |
+|    clip_range           | 0.2         |
+|    entropy_loss         | -4.99       |
+|    explained_variance   | 0.0518      |
+|    learning_rate        | 0.0003      |
+|    loss                 | -0.0739     |
+|    n_updates            | 60          |
+|    policy_gradient_loss | -0.0172     |
+|    value_loss           | 0.00337     |
+-----------------------------------------
+-----------------------------------------
+| balatro/                |             |
+|    dead_ends            | 0           |
+|    episodes             | 3965        |
+|    max_ante_reached     | 1           |
+|    mean_ante_reached    | 1           |
+|    mean_rounds_beaten   | 0.005       |
+|    win_rate             | 0           |
+| time/                   |             |
+|    fps                  | 1659        |
+|    iterations           | 8           |
+|    steps_per_second     | 1.66e+03    |
+|    time_elapsed         | 19          |
+|    total_timesteps      | 32768       |
+| train/                  |             |
+|    approx_kl            | 0.014050658 |
+|    clip_fraction        | 0.0917      |
+|    clip_range           | 0.2         |
+|    entropy_loss         | -4.97       |
+|    explained_variance   | 0.0364      |
+|    learning_rate        | 0.0003      |
+|    loss                 | -0.0666     |
+|    n_updates            | 70          |
+|    policy_gradient_loss | -0.0169     |
+|    value_loss           | 0.00445     |
+-----------------------------------------
+----------------------------------------
+| balatro/                |            |
+|    dead_ends            | 0          |
+|    episodes             | 4564       |
+|    max_ante_reached     | 1          |
+|    mean_ante_reached    | 1          |
+|    mean_rounds_beaten   | 0.015      |
+|    win_rate             | 0          |
+| time/                   |            |
+|    fps                  | 1657       |
+|    iterations           | 9          |
+|    steps_per_second     | 1.66e+03   |
+|    time_elapsed         | 22         |
+|    total_timesteps      | 36864      |
+| train/                  |            |
+|    approx_kl            | 0.01364091 |
+|    clip_fraction        | 0.103      |
+|    clip_range           | 0.2        |
+|    entropy_loss         | -4.96      |
+|    explained_variance   | 0.0296     |
+|    learning_rate        | 0.0003     |
+|    loss                 | -0.0735    |
+|    n_updates            | 80         |
+|    policy_gradient_loss | -0.017     |
+|    value_loss           | 0.00628    |
+----------------------------------------
+-----------------------------------------
+| balatro/                |             |
+|    dead_ends            | 0           |
+|    episodes             | 5181        |
+|    max_ante_reached     | 1           |
+|    mean_ante_reached    | 1           |
+|    mean_rounds_beaten   | 0.01        |
+|    win_rate             | 0           |
+| time/                   |             |
+|    fps                  | 1656        |
+|    iterations           | 10          |
+|    steps_per_second     | 1.66e+03    |
+|    time_elapsed         | 24          |
+|    total_timesteps      | 40960       |
+| train/                  |             |
+|    approx_kl            | 0.014821999 |
+|    clip_fraction        | 0.101       |
+|    clip_range           | 0.2         |
+|    entropy_loss         | -4.88       |
+|    explained_variance   | 0.0648      |
+|    learning_rate        | 0.0003      |
+|    loss                 | -0.0664     |
+|    n_updates            | 90          |
+|    policy_gradient_loss | -0.0177     |
+|    value_loss           | 0.00568     |
+-----------------------------------------
+-----------------------------------------
+| balatro/                |             |
+|    dead_ends            | 0           |
+|    episodes             | 5821        |
+|    max_ante_reached     | 1           |
+|    mean_ante_reached    | 1           |
+|    mean_rounds_beaten   | 0.005       |
+|    win_rate             | 0           |
+| time/                   |             |
+|    fps                  | 1652        |
+|    iterations           | 11          |
+|    steps_per_second     | 1.65e+03    |
+|    time_elapsed         | 27          |
+|    total_timesteps      | 45056       |
+| train/                  |             |
+|    approx_kl            | 0.013939017 |
+|    clip_fraction        | 0.11        |
+|    clip_range           | 0.2         |
+|    entropy_loss         | -4.82       |
+|    explained_variance   | 0.0464      |
+|    learning_rate        | 0.0003      |
+|    loss                 | -0.0647     |
+|    n_updates            | 100         |
+|    policy_gradient_loss | -0.0168     |
+|    value_loss           | 0.00728     |
+-----------------------------------------
+-----------------------------------------
+| balatro/                |             |
+|    dead_ends            | 0           |
+|    episodes             | 6474        |
+|    max_ante_reached     | 1           |
+|    mean_ante_reached    | 1           |
+|    mean_rounds_beaten   | 0.01        |
+|    win_rate             | 0           |
+| time/                   |             |
+|    fps                  | 1649        |
+|    iterations           | 12          |
+|    steps_per_second     | 1.65e+03    |
+|    time_elapsed         | 29          |
+|    total_timesteps      | 49152       |
+| train/                  |             |
+|    approx_kl            | 0.014172753 |
+|    clip_fraction        | 0.109       |
+|    clip_range           | 0.2         |
+|    entropy_loss         | -4.78       |
+|    explained_variance   | 0.00393     |
+|    learning_rate        | 0.0003      |
+|    loss                 | -0.0698     |
+|    n_updates            | 110         |
+|    policy_gradient_loss | -0.0151     |
+|    value_loss           | 0.00443     |
+-----------------------------------------
+-----------------------------------------
+| balatro/                |             |
+|    dead_ends            | 0           |
+|    episodes             | 7133        |
+|    max_ante_reached     | 1           |
+|    mean_ante_reached    | 1           |
+|    mean_rounds_beaten   | 0.03        |
+|    win_rate             | 0           |
+| time/                   |             |
+|    fps                  | 1635        |
+|    iterations           | 13          |
+|    steps_per_second     | 1.64e+03    |
+|    time_elapsed         | 32          |
+|    total_timesteps      | 53248       |
+| train/                  |             |
+|    approx_kl            | 0.014311607 |
+|    clip_fraction        | 0.105       |
+|    clip_range           | 0.2         |
+|    entropy_loss         | -4.66       |
+|    explained_variance   | 0.0692      |
+|    learning_rate        | 0.0003      |
+|    loss                 | -0.052      |
+|    n_updates            | 120         |
+|    policy_gradient_loss | -0.0133     |
+|    value_loss           | 0.023       |
+-----------------------------------------
+-----------------------------------------
+| balatro/                |             |
+|    dead_ends            | 0           |
+|    episodes             | 7811        |
+|    max_ante_reached     | 1           |
+|    mean_ante_reached    | 1           |
+|    mean_rounds_beaten   | 0.005       |
+|    win_rate             | 0           |
+| time/                   |             |
+|    fps                  | 1630        |
+|    iterations           | 14          |
+|    steps_per_second     | 1.63e+03    |
+|    time_elapsed         | 35          |
+|    total_timesteps      | 57344       |
+| train/                  |             |
+|    approx_kl            | 0.016906902 |
+|    clip_fraction        | 0.134       |
+|    clip_range           | 0.2         |
+|    entropy_loss         | -4.64       |
+|    explained_variance   | -0.00223    |
+|    learning_rate        | 0.0003      |
+|    loss                 | -0.0681     |
+|    n_updates            | 130         |
+|    policy_gradient_loss | -0.0179     |
+|    value_loss           | 0.0095      |
+-----------------------------------------
+-----------------------------------------
+| balatro/                |             |
+|    dead_ends            | 0           |
+|    episodes             | 8496        |
+|    max_ante_reached     | 1           |
+|    mean_ante_reached    | 1           |
+|    mean_rounds_beaten   | 0.015       |
+|    win_rate             | 0           |
+| time/                   |             |
+|    fps                  | 1628        |
+|    iterations           | 15          |
+|    steps_per_second     | 1.63e+03    |
+|    time_elapsed         | 37          |
+|    total_timesteps      | 61440       |
+| train/                  |             |
+|    approx_kl            | 0.012225747 |
+|    clip_fraction        | 0.1         |
+|    clip_range           | 0.2         |
+|    entropy_loss         | -4.6        |
+|    explained_variance   | 0.0047      |
+|    learning_rate        | 0.0003      |
+|    loss                 | -0.0627     |
+|    n_updates            | 140         |
+|    policy_gradient_loss | -0.0137     |
+|    value_loss           | 0.00469     |
+-----------------------------------------
+-----------------------------------------
+| balatro/                |             |
+|    dead_ends            | 0           |
+|    episodes             | 9177        |
+|    max_ante_reached     | 1           |
+|    mean_ante_reached    | 1           |
+|    mean_rounds_beaten   | 0.025       |
+|    win_rate             | 0           |
+| time/                   |             |
+|    fps                  | 1628        |
+|    iterations           | 16          |
+|    steps_per_second     | 1.63e+03    |
+|    time_elapsed         | 40          |
+|    total_timesteps      | 65536       |
+| train/                  |             |
+|    approx_kl            | 0.015735803 |
+|    clip_fraction        | 0.113       |
+|    clip_range           | 0.2         |
+|    entropy_loss         | -4.51       |
+|    explained_variance   | -0.0142     |
+|    learning_rate        | 0.0003      |
+|    loss                 | -0.0606     |
+|    n_updates            | 150         |
+|    policy_gradient_loss | -0.0155     |
+|    value_loss           | 0.00702     |
+-----------------------------------------
+-----------------------------------------
+| balatro/                |             |
+|    dead_ends            | 0           |
+|    episodes             | 9877        |
+|    max_ante_reached     | 1           |
+|    mean_ante_reached    | 1           |
+|    mean_rounds_beaten   | 0.035       |
+|    win_rate             | 0           |
+| time/                   |             |
+|    fps                  | 1627        |
+|    iterations           | 17          |
+|    steps_per_second     | 1.63e+03    |
+|    time_elapsed         | 42          |
+|    total_timesteps      | 69632       |
+| train/                  |             |
+|    approx_kl            | 0.022476697 |
+|    clip_fraction        | 0.232       |
+|    clip_range           | 0.2         |
+|    entropy_loss         | -4.38       |
+|    explained_variance   | 0.0303      |
+|    learning_rate        | 0.0003      |
+|    loss                 | -0.0658     |
+|    n_updates            | 160         |
+|    policy_gradient_loss | -0.0221     |
+|    value_loss           | 0.0181      |
+-----------------------------------------
+----------------------------------------
+| balatro/                |            |
+|    dead_ends            | 0          |
+|    episodes             | 10571      |
+|    max_ante_reached     | 1          |
+|    mean_ante_reached    | 1          |
+|    mean_rounds_beaten   | 0.025      |
+|    win_rate             | 0          |
+| time/                   |            |
+|    fps                  | 1627       |
+|    iterations           | 18         |
+|    steps_per_second     | 1.63e+03   |
+|    time_elapsed         | 45         |
+|    total_timesteps      | 73728      |
+| train/                  |            |
+|    approx_kl            | 0.01653425 |
+|    clip_fraction        | 0.185      |
+|    clip_range           | 0.2        |
+|    entropy_loss         | -4.28      |
+|    explained_variance   | 0.0525     |
+|    learning_rate        | 0.0003     |
+|    loss                 | -0.0628    |
+|    n_updates            | 170        |
+|    policy_gradient_loss | -0.0172    |
+|    value_loss           | 0.0131     |
+----------------------------------------
+-----------------------------------------
+| balatro/                |             |
+|    dead_ends            | 0           |
+|    episodes             | 11273       |
+|    max_ante_reached     | 1           |
+|    mean_ante_reached    | 1           |
+|    mean_rounds_beaten   | 0.04        |
+|    win_rate             | 0           |
+| time/                   |             |
+|    fps                  | 1627        |
+|    iterations           | 19          |
+|    steps_per_second     | 1.63e+03    |
+|    time_elapsed         | 47          |
+|    total_timesteps      | 77824       |
+| train/                  |             |
+|    approx_kl            | 0.018840987 |
+|    clip_fraction        | 0.199       |
+|    clip_range           | 0.2         |
+|    entropy_loss         | -4.18       |
+|    explained_variance   | 0.0169      |
+|    learning_rate        | 0.0003      |
+|    loss                 | -0.0613     |
+|    n_updates            | 180         |
+|    policy_gradient_loss | -0.0202     |
+|    value_loss           | 0.0159      |
+-----------------------------------------
+-----------------------------------------
+| balatro/                |             |
+|    dead_ends            | 0           |
+|    episodes             | 11968       |
+|    max_ante_reached     | 1           |
+|    mean_ante_reached    | 1           |
+|    mean_rounds_beaten   | 0.035       |
+|    win_rate             | 0           |
+| time/                   |             |
+|    fps                  | 1628        |
+|    iterations           | 20          |
+|    steps_per_second     | 1.63e+03    |
+|    time_elapsed         | 50          |
+|    total_timesteps      | 81920       |
+| train/                  |             |
+|    approx_kl            | 0.018298775 |
+|    clip_fraction        | 0.225       |
+|    clip_range           | 0.2         |
+|    entropy_loss         | -4.06       |
+|    explained_variance   | 0.0667      |
+|    learning_rate        | 0.0003      |
+|    loss                 | -0.0584     |
+|    n_updates            | 190         |
+|    policy_gradient_loss | -0.0194     |
+|    value_loss           | 0.0163      |
+-----------------------------------------
+-----------------------------------------
+| balatro/                |             |
+|    dead_ends            | 0           |
+|    episodes             | 12666       |
+|    max_ante_reached     | 1           |
+|    mean_ante_reached    | 1           |
+|    mean_rounds_beaten   | 0.035       |
+|    win_rate             | 0           |
+| time/                   |             |
+|    fps                  | 1629        |
+|    iterations           | 21          |
+|    steps_per_second     | 1.63e+03    |
+|    time_elapsed         | 52          |
+|    total_timesteps      | 86016       |
+| train/                  |             |
+|    approx_kl            | 0.017446257 |
+|    clip_fraction        | 0.241       |
+|    clip_range           | 0.2         |
+|    entropy_loss         | -3.91       |
+|    explained_variance   | 0.115       |
+|    learning_rate        | 0.0003      |
+|    loss                 | -0.0495     |
+|    n_updates            | 200         |
+|    policy_gradient_loss | -0.0207     |
+|    value_loss           | 0.0224      |
+-----------------------------------------
+-----------------------------------------
+| balatro/                |             |
+|    dead_ends            | 0           |
+|    episodes             | 13369       |
+|    max_ante_reached     | 1           |
+|    mean_ante_reached    | 1           |
+|    mean_rounds_beaten   | 0.05        |
+|    win_rate             | 0           |
+| time/                   |             |
+|    fps                  | 1630        |
+|    iterations           | 22          |
+|    steps_per_second     | 1.63e+03    |
+|    time_elapsed         | 55          |
+|    total_timesteps      | 90112       |
+| train/                  |             |
+|    approx_kl            | 0.016829353 |
+|    clip_fraction        | 0.211       |
+|    clip_range           | 0.2         |
+|    entropy_loss         | -3.78       |
+|    explained_variance   | 0.115       |
+|    learning_rate        | 0.0003      |
+|    loss                 | -0.055      |
+|    n_updates            | 210         |
+|    policy_gradient_loss | -0.0188     |
+|    value_loss           | 0.0242      |
+-----------------------------------------
+-----------------------------------------
+| balatro/                |             |
+|    dead_ends            | 0           |
+|    episodes             | 14053       |
+|    max_ante_reached     | 1           |
+|    mean_ante_reached    | 1           |
+|    mean_rounds_beaten   | 0.075       |
+|    win_rate             | 0           |
+| time/                   |             |
+|    fps                  | 1630        |
+|    iterations           | 23          |
+|    steps_per_second     | 1.63e+03    |
+|    time_elapsed         | 57          |
+|    total_timesteps      | 94208       |
+| train/                  |             |
+|    approx_kl            | 0.017021544 |
+|    clip_fraction        | 0.202       |
+|    clip_range           | 0.2         |
+|    entropy_loss         | -3.62       |
+|    explained_variance   | 0.0917      |
+|    learning_rate        | 0.0003      |
+|    loss                 | -0.0513     |
+|    n_updates            | 220         |
+|    policy_gradient_loss | -0.0174     |
+|    value_loss           | 0.0238      |
+-----------------------------------------
+-----------------------------------------
+| balatro/                |             |
+|    dead_ends            | 0           |
+|    episodes             | 14715       |
+|    max_ante_reached     | 2           |
+|    mean_ante_reached    | 1           |
+|    mean_rounds_beaten   | 0.105       |
+|    win_rate             | 0           |
+| time/                   |             |
+|    fps                  | 1631        |
+|    iterations           | 24          |
+|    steps_per_second     | 1.63e+03    |
+|    time_elapsed         | 60          |
+|    total_timesteps      | 98304       |
+| train/                  |             |
+|    approx_kl            | 0.014710686 |
+|    clip_fraction        | 0.172       |
+|    clip_range           | 0.2         |
+|    entropy_loss         | -3.38       |
+|    explained_variance   | 0.1         |
+|    learning_rate        | 0.0003      |
+|    loss                 | -0.0466     |
+|    n_updates            | 230         |
+|    policy_gradient_loss | -0.0187     |
+|    value_loss           | 0.0348      |
+-----------------------------------------
+-----------------------------------------
+| balatro/                |             |
+|    dead_ends            | 0           |
+|    episodes             | 15430       |
+|    max_ante_reached     | 1           |
+|    mean_ante_reached    | 1           |
+|    mean_rounds_beaten   | 0.055       |
+|    win_rate             | 0           |
+| time/                   |             |
+|    fps                  | 1631        |
+|    iterations           | 25          |
+|    steps_per_second     | 1.63e+03    |
+|    time_elapsed         | 62          |
+|    total_timesteps      | 102400      |
+| train/                  |             |
+|    approx_kl            | 0.014895397 |
+|    clip_fraction        | 0.137       |
+|    clip_range           | 0.2         |
+|    entropy_loss         | -3.15       |
+|    explained_variance   | 0.133       |
+|    learning_rate        | 0.0003      |
+|    loss                 | -0.018      |
+|    n_updates            | 240         |
+|    policy_gradient_loss | -0.0156     |
+|    value_loss           | 0.0944      |
+-----------------------------------------
+-----------------------------------------
+| balatro/                |             |
+|    dead_ends            | 0           |
+|    episodes             | 16101       |
+|    max_ante_reached     | 2           |
+|    mean_ante_reached    | 1           |
+|    mean_rounds_beaten   | 0.12        |
+|    win_rate             | 0           |
+| time/                   |             |
+|    fps                  | 1632        |
+|    iterations           | 26          |
+|    steps_per_second     | 1.63e+03    |
+|    time_elapsed         | 65          |
+|    total_timesteps      | 106496      |
+| train/                  |             |
+|    approx_kl            | 0.011133587 |
+|    clip_fraction        | 0.102       |
+|    clip_range           | 0.2         |
+|    entropy_loss         | -3.09       |
+|    explained_variance   | 0.124       |
+|    learning_rate        | 0.0003      |
+|    loss                 | -0.0175     |
+|    n_updates            | 250         |
+|    policy_gradient_loss | -0.0116     |
+|    value_loss           | 0.0559      |
+-----------------------------------------
+-----------------------------------------
+| balatro/                |             |
+|    dead_ends            | 0           |
+|    episodes             | 16754       |
+|    max_ante_reached     | 1           |
+|    mean_ante_reached    | 1           |
+|    mean_rounds_beaten   | 0.095       |
+|    win_rate             | 0           |
+| time/                   |             |
+|    fps                  | 1634        |
+|    iterations           | 27          |
+|    steps_per_second     | 1.63e+03    |
+|    time_elapsed         | 67          |
+|    total_timesteps      | 110592      |
+| train/                  |             |
+|    approx_kl            | 0.016351234 |
+|    clip_fraction        | 0.125       |
+|    clip_range           | 0.2         |
+|    entropy_loss         | -2.85       |
+|    explained_variance   | 0.163       |
+|    learning_rate        | 0.0003      |
+|    loss                 | -0.00717    |
+|    n_updates            | 260         |
+|    policy_gradient_loss | -0.0146     |
+|    value_loss           | 0.0903      |
+-----------------------------------------
+-----------------------------------------
+| balatro/                |             |
+|    dead_ends            | 0           |
+|    episodes             | 17421       |
+|    max_ante_reached     | 2           |
+|    mean_ante_reached    | 1.01        |
+|    mean_rounds_beaten   | 0.1         |
+|    win_rate             | 0           |
+| time/                   |             |
+|    fps                  | 1634        |
+|    iterations           | 28          |
+|    steps_per_second     | 1.63e+03    |
+|    time_elapsed         | 70          |
+|    total_timesteps      | 114688      |
+| train/                  |             |
+|    approx_kl            | 0.013828705 |
+|    clip_fraction        | 0.108       |
+|    clip_range           | 0.2         |
+|    entropy_loss         | -2.67       |
+|    explained_variance   | 0.258       |
+|    learning_rate        | 0.0003      |
+|    loss                 | 0.00878     |
+|    n_updates            | 270         |
+|    policy_gradient_loss | -0.013      |
+|    value_loss           | 0.106       |
+-----------------------------------------
+-----------------------------------------
+| balatro/                |             |
+|    dead_ends            | 0           |
+|    episodes             | 18073       |
+|    max_ante_reached     | 3           |
+|    mean_ante_reached    | 1.01        |
+|    mean_rounds_beaten   | 0.14        |
+|    win_rate             | 0           |
+| time/                   |             |
+|    fps                  | 1635        |
+|    iterations           | 29          |
+|    steps_per_second     | 1.64e+03    |
+|    time_elapsed         | 72          |
+|    total_timesteps      | 118784      |
+| train/                  |             |
+|    approx_kl            | 0.009235239 |
+|    clip_fraction        | 0.0678      |
+|    clip_range           | 0.2         |
+|    entropy_loss         | -2.6        |
+|    explained_variance   | 0.286       |
+|    learning_rate        | 0.0003      |
+|    loss                 | 0.0287      |
+|    n_updates            | 280         |
+|    policy_gradient_loss | -0.0117     |
+|    value_loss           | 0.142       |
+-----------------------------------------
+----------------------------------------
+| balatro/                |            |
+|    dead_ends            | 0          |
+|    episodes             | 18699      |
+|    max_ante_reached     | 1          |
+|    mean_ante_reached    | 1          |
+|    mean_rounds_beaten   | 0.15       |
+|    win_rate             | 0          |
+| time/                   |            |
+|    fps                  | 1635       |
+|    iterations           | 30         |
+|    steps_per_second     | 1.64e+03   |
+|    time_elapsed         | 75         |
+|    total_timesteps      | 122880     |
+| train/                  |            |
+|    approx_kl            | 0.00813332 |
+|    clip_fraction        | 0.0681     |
+|    clip_range           | 0.2        |
+|    entropy_loss         | -2.51      |
+|    explained_variance   | 0.296      |
+|    learning_rate        | 0.0003     |
+|    loss                 | 0.0325     |
+|    n_updates            | 290        |
+|    policy_gradient_loss | -0.0121    |
+|    value_loss           | 0.18       |
+----------------------------------------
+-----------------------------------------
+| balatro/                |             |
+|    dead_ends            | 0           |
+|    episodes             | 19310       |
+|    max_ante_reached     | 2           |
+|    mean_ante_reached    | 1           |
+|    mean_rounds_beaten   | 0.175       |
+|    win_rate             | 0           |
+| time/                   |             |
+|    fps                  | 1635        |
+|    iterations           | 31          |
+|    steps_per_second     | 1.64e+03    |
+|    time_elapsed         | 77          |
+|    total_timesteps      | 126976      |
+| train/                  |             |
+|    approx_kl            | 0.012078377 |
+|    clip_fraction        | 0.13        |
+|    clip_range           | 0.2         |
+|    entropy_loss         | -2.33       |
+|    explained_variance   | 0.242       |
+|    learning_rate        | 0.0003      |
+|    loss                 | 0.0456      |
+|    n_updates            | 300         |
+|    policy_gradient_loss | -0.014      |
+|    value_loss           | 0.195       |
+-----------------------------------------
+----------------------------------------
+| balatro/                |            |
+|    dead_ends            | 0          |
+|    episodes             | 19940      |
+|    max_ante_reached     | 3          |
+|    mean_ante_reached    | 1.01       |
+|    mean_rounds_beaten   | 0.125      |
+|    win_rate             | 0          |
+| time/                   |            |
+|    fps                  | 1635       |
+|    iterations           | 32         |
+|    steps_per_second     | 1.64e+03   |
+|    time_elapsed         | 80         |
+|    total_timesteps      | 131072     |
+| train/                  |            |
+|    approx_kl            | 0.00883629 |
+|    clip_fraction        | 0.102      |
+|    clip_range           | 0.2        |
+|    entropy_loss         | -2.3       |
+|    explained_variance   | 0.207      |
+|    learning_rate        | 0.0003     |
+|    loss                 | 0.037      |
+|    n_updates            | 310        |
+|    policy_gradient_loss | -0.0127    |
+|    value_loss           | 0.176      |
+----------------------------------------
+-----------------------------------------
+| balatro/                |             |
+|    dead_ends            | 0           |
+|    episodes             | 20539       |
+|    max_ante_reached     | 2           |
+|    mean_ante_reached    | 1.01        |
+|    mean_rounds_beaten   | 0.22        |
+|    win_rate             | 0           |
+| time/                   |             |
+|    fps                  | 1636        |
+|    iterations           | 33          |
+|    steps_per_second     | 1.64e+03    |
+|    time_elapsed         | 82          |
+|    total_timesteps      | 135168      |
+| train/                  |             |
+|    approx_kl            | 0.012067447 |
+|    clip_fraction        | 0.0873      |
+|    clip_range           | 0.2         |
+|    entropy_loss         | -2.29       |
+|    explained_variance   | 0.264       |
+|    learning_rate        | 0.0003      |
+|    loss                 | 0.0364      |
+|    n_updates            | 320         |
+|    policy_gradient_loss | -0.0143     |
+|    value_loss           | 0.163       |
+-----------------------------------------
+------------------------------------------
+| balatro/                |              |
+|    dead_ends            | 0            |
+|    episodes             | 21123        |
+|    max_ante_reached     | 4            |
+|    mean_ante_reached    | 1.02         |
+|    mean_rounds_beaten   | 0.24         |
+|    win_rate             | 0            |
+| time/                   |              |
+|    fps                  | 1637         |
+|    iterations           | 34           |
+|    steps_per_second     | 1.64e+03     |
+|    time_elapsed         | 85           |
+|    total_timesteps      | 139264       |
+| train/                  |              |
+|    approx_kl            | 0.0097367335 |
+|    clip_fraction        | 0.0804       |
+|    clip_range           | 0.2          |
+|    entropy_loss         | -2.22        |
+|    explained_variance   | 0.219        |
+|    learning_rate        | 0.0003       |
+|    loss                 | 0.0453       |
+|    n_updates            | 330          |
+|    policy_gradient_loss | -0.0128      |
+|    value_loss           | 0.19         |
+------------------------------------------
+----------------------------------------
+| balatro/                |            |
+|    dead_ends            | 0          |
+|    episodes             | 21688      |
+|    max_ante_reached     | 2          |
+|    mean_ante_reached    | 1.01       |
+|    mean_rounds_beaten   | 0.255      |
+|    win_rate             | 0          |
+| time/                   |            |
+|    fps                  | 1638       |
+|    iterations           | 35         |
+|    steps_per_second     | 1.64e+03   |
+|    time_elapsed         | 87         |
+|    total_timesteps      | 143360     |
+| train/                  |            |
+|    approx_kl            | 0.00841414 |
+|    clip_fraction        | 0.0531     |
+|    clip_range           | 0.2        |
+|    entropy_loss         | -2.04      |
+|    explained_variance   | 0.251      |
+|    learning_rate        | 0.0003     |
+|    loss                 | 0.0898     |
+|    n_updates            | 340        |
+|    policy_gradient_loss | -0.00945   |
+|    value_loss           | 0.297      |
+----------------------------------------
+------------------------------------------
+| balatro/                |              |
+|    dead_ends            | 0            |
+|    episodes             | 22209        |
+|    max_ante_reached     | 3            |
+|    mean_ante_reached    | 1.05         |
+|    mean_rounds_beaten   | 0.385        |
+|    win_rate             | 0            |
+| time/                   |              |
+|    fps                  | 1637         |
+|    iterations           | 36           |
+|    steps_per_second     | 1.64e+03     |
+|    time_elapsed         | 90           |
+|    total_timesteps      | 147456       |
+| train/                  |              |
+|    approx_kl            | 0.0074034315 |
+|    clip_fraction        | 0.0697       |
+|    clip_range           | 0.2          |
+|    entropy_loss         | -2.15        |
+|    explained_variance   | 0.255        |
+|    learning_rate        | 0.0003       |
+|    loss                 | 0.0993       |
+|    n_updates            | 350          |
+|    policy_gradient_loss | -0.0101      |
+|    value_loss           | 0.32         |
+------------------------------------------
+------------------------------------------
+| balatro/                |              |
+|    dead_ends            | 0            |
+|    episodes             | 22721        |
+|    max_ante_reached     | 3            |
+|    mean_ante_reached    | 1.02         |
+|    mean_rounds_beaten   | 0.335        |
+|    win_rate             | 0            |
+| time/                   |              |
+|    fps                  | 1639         |
+|    iterations           | 37           |
+|    steps_per_second     | 1.64e+03     |
+|    time_elapsed         | 92           |
+|    total_timesteps      | 151552       |
+| train/                  |              |
+|    approx_kl            | 0.0077752145 |
+|    clip_fraction        | 0.0512       |
+|    clip_range           | 0.2          |
+|    entropy_loss         | -2.06        |
+|    explained_variance   | 0.319        |
+|    learning_rate        | 0.0003       |
+|    loss                 | 0.184        |
+|    n_updates            | 360          |
+|    policy_gradient_loss | -0.00944     |
+|    value_loss           | 0.493        |
+------------------------------------------
+-----------------------------------------
+| balatro/                |             |
+|    dead_ends            | 0           |
+|    episodes             | 23193       |
+|    max_ante_reached     | 3           |
+|    mean_ante_reached    | 1.06        |
+|    mean_rounds_beaten   | 0.51        |
+|    win_rate             | 0           |
+| time/                   |             |
+|    fps                  | 1640        |
+|    iterations           | 38          |
+|    steps_per_second     | 1.64e+03    |
+|    time_elapsed         | 94          |
+|    total_timesteps      | 155648      |
+| train/                  |             |
+|    approx_kl            | 0.008732231 |
+|    clip_fraction        | 0.0847      |
+|    clip_range           | 0.2         |
+|    entropy_loss         | -1.96       |
+|    explained_variance   | 0.245       |
+|    learning_rate        | 0.0003      |
+|    loss                 | 0.148       |
+|    n_updates            | 370         |
+|    policy_gradient_loss | -0.0118     |
+|    value_loss           | 0.445       |
+-----------------------------------------
+------------------------------------------
+| balatro/                |              |
+|    dead_ends            | 0            |
+|    episodes             | 23680        |
+|    max_ante_reached     | 2            |
+|    mean_ante_reached    | 1.02         |
+|    mean_rounds_beaten   | 0.35         |
+|    win_rate             | 0            |
+| time/                   |              |
+|    fps                  | 1641         |
+|    iterations           | 39           |
+|    steps_per_second     | 1.64e+03     |
+|    time_elapsed         | 97           |
+|    total_timesteps      | 159744       |
+| train/                  |              |
+|    approx_kl            | 0.0059922026 |
+|    clip_fraction        | 0.0391       |
+|    clip_range           | 0.2          |
+|    entropy_loss         | -1.82        |
+|    explained_variance   | 0.302        |
+|    learning_rate        | 0.0003       |
+|    loss                 | 0.203        |
+|    n_updates            | 380          |
+|    policy_gradient_loss | -0.0082      |
+|    value_loss           | 0.583        |
+------------------------------------------
+------------------------------------------
+| balatro/                |              |
+|    dead_ends            | 0            |
+|    episodes             | 24132        |
+|    max_ante_reached     | 4            |
+|    mean_ante_reached    | 1.08         |
+|    mean_rounds_beaten   | 0.545        |
+|    win_rate             | 0            |
+| time/                   |              |
+|    fps                  | 1642         |
+|    iterations           | 40           |
+|    steps_per_second     | 1.64e+03     |
+|    time_elapsed         | 99           |
+|    total_timesteps      | 163840       |
+| train/                  |              |
+|    approx_kl            | 0.0063451845 |
+|    clip_fraction        | 0.0639       |
+|    clip_range           | 0.2          |
+|    entropy_loss         | -1.72        |
+|    explained_variance   | 0.179        |
+|    learning_rate        | 0.0003       |
+|    loss                 | 0.198        |
+|    n_updates            | 390          |
+|    policy_gradient_loss | -0.01        |
+|    value_loss           | 0.422        |
+------------------------------------------
+------------------------------------------
+| balatro/                |              |
+|    dead_ends            | 0            |
+|    episodes             | 24575        |
+|    max_ante_reached     | 3            |
+|    mean_ante_reached    | 1.07         |
+|    mean_rounds_beaten   | 0.54         |
+|    win_rate             | 0            |
+| time/                   |              |
+|    fps                  | 1643         |
+|    iterations           | 41           |
+|    steps_per_second     | 1.64e+03     |
+|    time_elapsed         | 102          |
+|    total_timesteps      | 167936       |
+| train/                  |              |
+|    approx_kl            | 0.0064924615 |
+|    clip_fraction        | 0.0719       |
+|    clip_range           | 0.2          |
+|    entropy_loss         | -1.7         |
+|    explained_variance   | 0.256        |
+|    learning_rate        | 0.0003       |
+|    loss                 | 0.274        |
+|    n_updates            | 400          |
+|    policy_gradient_loss | -0.0102      |
+|    value_loss           | 0.68         |
+------------------------------------------
+-----------------------------------------
+| balatro/                |             |
+|    dead_ends            | 0           |
+|    episodes             | 24980       |
+|    max_ante_reached     | 4           |
+|    mean_ante_reached    | 1.08        |
+|    mean_rounds_beaten   | 0.555       |
+|    win_rate             | 0           |
+| time/                   |             |
+|    fps                  | 1643        |
+|    iterations           | 42          |
+|    steps_per_second     | 1.64e+03    |
+|    time_elapsed         | 104         |
+|    total_timesteps      | 172032      |
+| train/                  |             |
+|    approx_kl            | 0.006494603 |
+|    clip_fraction        | 0.0482      |
+|    clip_range           | 0.2         |
+|    entropy_loss         | -1.62       |
+|    explained_variance   | 0.347       |
+|    learning_rate        | 0.0003      |
+|    loss                 | 0.229       |
+|    n_updates            | 410         |
+|    policy_gradient_loss | -0.00903    |
+|    value_loss           | 0.665       |
+-----------------------------------------
+-----------------------------------------
+| balatro/                |             |
+|    dead_ends            | 0           |
+|    episodes             | 25380       |
+|    max_ante_reached     | 4           |
+|    mean_ante_reached    | 1.12        |
+|    mean_rounds_beaten   | 0.75        |
+|    win_rate             | 0           |
+| time/                   |             |
+|    fps                  | 1643        |
+|    iterations           | 43          |
+|    steps_per_second     | 1.64e+03    |
+|    time_elapsed         | 107         |
+|    total_timesteps      | 176128      |
+| train/                  |             |
+|    approx_kl            | 0.007609508 |
+|    clip_fraction        | 0.0434      |
+|    clip_range           | 0.2         |
+|    entropy_loss         | -1.44       |
+|    explained_variance   | 0.301       |
+|    learning_rate        | 0.0003      |
+|    loss                 | 0.36        |
+|    n_updates            | 420         |
+|    policy_gradient_loss | -0.00876    |
+|    value_loss           | 0.896       |
+-----------------------------------------
+-----------------------------------------
+| balatro/                |             |
+|    dead_ends            | 0           |
+|    episodes             | 25775       |
+|    max_ante_reached     | 3           |
+|    mean_ante_reached    | 1.05        |
+|    mean_rounds_beaten   | 0.615       |
+|    win_rate             | 0           |
+| time/                   |             |
+|    fps                  | 1645        |
+|    iterations           | 44          |
+|    steps_per_second     | 1.65e+03    |
+|    time_elapsed         | 109         |
+|    total_timesteps      | 180224      |
+| train/                  |             |
+|    approx_kl            | 0.004467355 |
+|    clip_fraction        | 0.0236      |
+|    clip_range           | 0.2         |
+|    entropy_loss         | -1.41       |
+|    explained_variance   | 0.346       |
+|    learning_rate        | 0.0003      |
+|    loss                 | 0.527       |
+|    n_updates            | 430         |
+|    policy_gradient_loss | -0.00879    |
+|    value_loss           | 1.23        |
+-----------------------------------------
+-----------------------------------------
+| balatro/                |             |
+|    dead_ends            | 0           |
+|    episodes             | 26169       |
+|    max_ante_reached     | 3           |
+|    mean_ante_reached    | 1.09        |
+|    mean_rounds_beaten   | 0.69        |
+|    win_rate             | 0           |
+| time/                   |             |
+|    fps                  | 1645        |
+|    iterations           | 45          |
+|    steps_per_second     | 1.65e+03    |
+|    time_elapsed         | 112         |
+|    total_timesteps      | 184320      |
+| train/                  |             |
+|    approx_kl            | 0.005142593 |
+|    clip_fraction        | 0.0418      |
+|    clip_range           | 0.2         |
+|    entropy_loss         | -1.25       |
+|    explained_variance   | 0.316       |
+|    learning_rate        | 0.0003      |
+|    loss                 | 0.564       |
+|    n_updates            | 440         |
+|    policy_gradient_loss | -0.008      |
+|    value_loss           | 1.2         |
+-----------------------------------------
+------------------------------------------
+| balatro/                |              |
+|    dead_ends            | 0            |
+|    episodes             | 26541        |
+|    max_ante_reached     | 6            |
+|    mean_ante_reached    | 1.13         |
+|    mean_rounds_beaten   | 0.82         |
+|    win_rate             | 0            |
+| time/                   |              |
+|    fps                  | 1645         |
+|    iterations           | 46           |
+|    steps_per_second     | 1.65e+03     |
+|    time_elapsed         | 114          |
+|    total_timesteps      | 188416       |
+| train/                  |              |
+|    approx_kl            | 0.0042988667 |
+|    clip_fraction        | 0.0235       |
+|    clip_range           | 0.2          |
+|    entropy_loss         | -1.2         |
+|    explained_variance   | 0.323        |
+|    learning_rate        | 0.0003       |
+|    loss                 | 0.521        |
+|    n_updates            | 450          |
+|    policy_gradient_loss | -0.00734     |
+|    value_loss           | 1.07         |
+------------------------------------------
+------------------------------------------
+| balatro/                |              |
+|    dead_ends            | 0            |
+|    episodes             | 26894        |
+|    max_ante_reached     | 7            |
+|    mean_ante_reached    | 1.09         |
+|    mean_rounds_beaten   | 0.735        |
+|    win_rate             | 0            |
+| time/                   |              |
+|    fps                  | 1647         |
+|    iterations           | 47           |
+|    steps_per_second     | 1.65e+03     |
+|    time_elapsed         | 116          |
+|    total_timesteps      | 192512       |
+| train/                  |              |
+|    approx_kl            | 0.0062056994 |
+|    clip_fraction        | 0.0334       |
+|    clip_range           | 0.2          |
+|    entropy_loss         | -1.1         |
+|    explained_variance   | 0.334        |
+|    learning_rate        | 0.0003       |
+|    loss                 | 0.495        |
+|    n_updates            | 460          |
+|    policy_gradient_loss | -0.00751     |
+|    value_loss           | 1.11         |
+------------------------------------------
+-----------------------------------------
+| balatro/                |             |
+|    dead_ends            | 0           |
+|    episodes             | 27262       |
+|    max_ante_reached     | 4           |
+|    mean_ante_reached    | 1.12        |
+|    mean_rounds_beaten   | 0.815       |
+|    win_rate             | 0           |
+| time/                   |             |
+|    fps                  | 1647        |
+|    iterations           | 48          |
+|    steps_per_second     | 1.65e+03    |
+|    time_elapsed         | 119         |
+|    total_timesteps      | 196608      |
+| train/                  |             |
+|    approx_kl            | 0.005587093 |
+|    clip_fraction        | 0.0254      |
+|    clip_range           | 0.2         |
+|    entropy_loss         | -1.03       |
+|    explained_variance   | 0.331       |
+|    learning_rate        | 0.0003      |
+|    loss                 | 0.532       |
+|    n_updates            | 470         |
+|    policy_gradient_loss | -0.00595    |
+|    value_loss           | 1.25        |
+-----------------------------------------
+------------------------------------------
+| balatro/                |              |
+|    dead_ends            | 0            |
+|    episodes             | 27594        |
+|    max_ante_reached     | 3            |
+|    mean_ante_reached    | 1.1          |
+|    mean_rounds_beaten   | 0.78         |
+|    win_rate             | 0            |
+| time/                   |              |
+|    fps                  | 1647         |
+|    iterations           | 49           |
+|    steps_per_second     | 1.65e+03     |
+|    time_elapsed         | 121          |
+|    total_timesteps      | 200704       |
+| train/                  |              |
+|    approx_kl            | 0.0036717423 |
+|    clip_fraction        | 0.0446       |
+|    clip_range           | 0.2          |
+|    entropy_loss         | -0.931       |
+|    explained_variance   | 0.317        |
+|    learning_rate        | 0.0003       |
+|    loss                 | 0.521        |
+|    n_updates            | 480          |
+|    policy_gradient_loss | -0.00758     |
+|    value_loss           | 1.15         |
+------------------------------------------
+-----------------------------------------
+| balatro/                |             |
+|    dead_ends            | 0           |
+|    episodes             | 27941       |
+|    max_ante_reached     | 5           |
+|    mean_ante_reached    | 1.1         |
+|    mean_rounds_beaten   | 0.73        |
+|    win_rate             | 0           |
+| time/                   |             |
+|    fps                  | 1648        |
+|    iterations           | 50          |
+|    steps_per_second     | 1.65e+03    |
+|    time_elapsed         | 124         |
+|    total_timesteps      | 204800      |
+| train/                  |             |
+|    approx_kl            | 0.003156168 |
+|    clip_fraction        | 0.0276      |
+|    clip_range           | 0.2         |
+|    entropy_loss         | -0.829      |
+|    explained_variance   | 0.429       |
+|    learning_rate        | 0.0003      |
+|    loss                 | 0.683       |
+|    n_updates            | 490         |
+|    policy_gradient_loss | -0.00314    |
+|    value_loss           | 1.54        |
+-----------------------------------------
+------------------------------------------
+| balatro/                |              |
+|    dead_ends            | 0            |
+|    episodes             | 28301        |
+|    max_ante_reached     | 4            |
+|    mean_ante_reached    | 1.1          |
+|    mean_rounds_beaten   | 0.865        |
+|    win_rate             | 0            |
+| time/                   |              |
+|    fps                  | 1649         |
+|    iterations           | 51           |
+|    steps_per_second     | 1.65e+03     |
+|    time_elapsed         | 126          |
+|    total_timesteps      | 208896       |
+| train/                  |              |
+|    approx_kl            | 0.0028821495 |
+|    clip_fraction        | 0.0327       |
+|    clip_range           | 0.2          |
+|    entropy_loss         | -0.837       |
+|    explained_variance   | 0.382        |
+|    learning_rate        | 0.0003       |
+|    loss                 | 0.609        |
+|    n_updates            | 500          |
+|    policy_gradient_loss | -0.00539     |
+|    value_loss           | 1.44         |
+------------------------------------------
+------------------------------------------
+| balatro/                |              |
+|    dead_ends            | 0            |
+|    episodes             | 28645        |
+|    max_ante_reached     | 5            |
+|    mean_ante_reached    | 1.09         |
+|    mean_rounds_beaten   | 0.75         |
+|    win_rate             | 0            |
+| time/                   |              |
+|    fps                  | 1650         |
+|    iterations           | 52           |
+|    steps_per_second     | 1.65e+03     |
+|    time_elapsed         | 129          |
+|    total_timesteps      | 212992       |
+| train/                  |              |
+|    approx_kl            | 0.0023963694 |
+|    clip_fraction        | 0.0146       |
+|    clip_range           | 0.2          |
+|    entropy_loss         | -0.831       |
+|    explained_variance   | 0.268        |
+|    learning_rate        | 0.0003       |
+|    loss                 | 0.587        |
+|    n_updates            | 510          |
+|    policy_gradient_loss | -0.0044      |
+|    value_loss           | 1.29         |
+------------------------------------------
+------------------------------------------
+| balatro/                |              |
+|    dead_ends            | 1            |
+|    episodes             | 28989        |
+|    max_ante_reached     | 4            |
+|    mean_ante_reached    | 1.14         |
+|    mean_rounds_beaten   | 0.91         |
+|    win_rate             | 0            |
+| time/                   |              |
+|    fps                  | 1650         |
+|    iterations           | 53           |
+|    steps_per_second     | 1.65e+03     |
+|    time_elapsed         | 131          |
+|    total_timesteps      | 217088       |
+| train/                  |              |
+|    approx_kl            | 0.0028739693 |
+|    clip_fraction        | 0.0375       |
+|    clip_range           | 0.2          |
+|    entropy_loss         | -0.803       |
+|    explained_variance   | 0.308        |
+|    learning_rate        | 0.0003       |
+|    loss                 | 0.581        |
+|    n_updates            | 520          |
+|    policy_gradient_loss | -0.00653     |
+|    value_loss           | 1.29         |
+------------------------------------------
+------------------------------------------
+| balatro/                |              |
+|    dead_ends            | 1            |
+|    episodes             | 29327        |
+|    max_ante_reached     | 4            |
+|    mean_ante_reached    | 1.12         |
+|    mean_rounds_beaten   | 0.89         |
+|    win_rate             | 0            |
+| time/                   |              |
+|    fps                  | 1650         |
+|    iterations           | 54           |
+|    steps_per_second     | 1.65e+03     |
+|    time_elapsed         | 133          |
+|    total_timesteps      | 221184       |
+| train/                  |              |
+|    approx_kl            | 0.0024271267 |
+|    clip_fraction        | 0.0167       |
+|    clip_range           | 0.2          |
+|    entropy_loss         | -0.771       |
+|    explained_variance   | 0.307        |
+|    learning_rate        | 0.0003       |
+|    loss                 | 0.652        |
+|    n_updates            | 530          |
+|    policy_gradient_loss | -0.00451     |
+|    value_loss           | 1.4          |
+------------------------------------------
+------------------------------------------
+| balatro/                |              |
+|    dead_ends            | 1            |
+|    episodes             | 29672        |
+|    max_ante_reached     | 4            |
+|    mean_ante_reached    | 1.13         |
+|    mean_rounds_beaten   | 0.875        |
+|    win_rate             | 0            |
+| time/                   |              |
+|    fps                  | 1652         |
+|    iterations           | 55           |
+|    steps_per_second     | 1.65e+03     |
+|    time_elapsed         | 136          |
+|    total_timesteps      | 225280       |
+| train/                  |              |
+|    approx_kl            | 0.0020118146 |
+|    clip_fraction        | 0.0191       |
+|    clip_range           | 0.2          |
+|    entropy_loss         | -0.743       |
+|    explained_variance   | 0.282        |
+|    learning_rate        | 0.0003       |
+|    loss                 | 0.563        |
+|    n_updates            | 540          |
+|    policy_gradient_loss | -0.00565     |
+|    value_loss           | 1.3          |
+------------------------------------------
+------------------------------------------
+| balatro/                |              |
+|    dead_ends            | 1            |
+|    episodes             | 29982        |
+|    max_ante_reached     | 4            |
+|    mean_ante_reached    | 1.16         |
+|    mean_rounds_beaten   | 0.995        |
+|    win_rate             | 0            |
+| time/                   |              |
+|    fps                  | 1652         |
+|    iterations           | 56           |
+|    steps_per_second     | 1.65e+03     |
+|    time_elapsed         | 138          |
+|    total_timesteps      | 229376       |
+| train/                  |              |
+|    approx_kl            | 0.0030935104 |
+|    clip_fraction        | 0.0273       |
+|    clip_range           | 0.2          |
+|    entropy_loss         | -0.684       |
+|    explained_variance   | 0.354        |
+|    learning_rate        | 0.0003       |
+|    loss                 | 0.583        |
+|    n_updates            | 550          |
+|    policy_gradient_loss | -0.00621     |
+|    value_loss           | 1.35         |
+------------------------------------------
+-----------------------------------------
+| balatro/                |             |
+|    dead_ends            | 1           |
+|    episodes             | 30329       |
+|    max_ante_reached     | 6           |
+|    mean_ante_reached    | 1.16        |
+|    mean_rounds_beaten   | 0.96        |
+|    win_rate             | 0           |
+| time/                   |             |
+|    fps                  | 1652        |
+|    iterations           | 57          |
+|    steps_per_second     | 1.65e+03    |
+|    time_elapsed         | 141         |
+|    total_timesteps      | 233472      |
+| train/                  |             |
+|    approx_kl            | 0.001902804 |
+|    clip_fraction        | 0.0201      |
+|    clip_range           | 0.2         |
+|    entropy_loss         | -0.634      |
+|    explained_variance   | 0.399       |
+|    learning_rate        | 0.0003      |
+|    loss                 | 0.74        |
+|    n_updates            | 560         |
+|    policy_gradient_loss | -0.0042     |
+|    value_loss           | 1.56        |
+-----------------------------------------
+------------------------------------------
+| balatro/                |              |
+|    dead_ends            | 1            |
+|    episodes             | 30676        |
+|    max_ante_reached     | 4            |
+|    mean_ante_reached    | 1.11         |
+|    mean_rounds_beaten   | 0.835        |
+|    win_rate             | 0            |
+| time/                   |              |
+|    fps                  | 1652         |
+|    iterations           | 58           |
+|    steps_per_second     | 1.65e+03     |
+|    time_elapsed         | 143          |
+|    total_timesteps      | 237568       |
+| train/                  |              |
+|    approx_kl            | 0.0021342507 |
+|    clip_fraction        | 0.0159       |
+|    clip_range           | 0.2          |
+|    entropy_loss         | -0.634       |
+|    explained_variance   | 0.377        |
+|    learning_rate        | 0.0003       |
+|    loss                 | 0.603        |
+|    n_updates            | 570          |
+|    policy_gradient_loss | -0.0038      |
+|    value_loss           | 1.43         |
+------------------------------------------
+-----------------------------------------
+| balatro/                |             |
+|    dead_ends            | 1           |
+|    episodes             | 31020       |
+|    max_ante_reached     | 4           |
+|    mean_ante_reached    | 1.14        |
+|    mean_rounds_beaten   | 0.895       |
+|    win_rate             | 0           |
+| time/                   |             |
+|    fps                  | 1653        |
+|    iterations           | 59          |
+|    steps_per_second     | 1.65e+03    |
+|    time_elapsed         | 146         |
+|    total_timesteps      | 241664      |
+| train/                  |             |
+|    approx_kl            | 0.002291054 |
+|    clip_fraction        | 0.0166      |
+|    clip_range           | 0.2         |
+|    entropy_loss         | -0.592      |
+|    explained_variance   | 0.364       |
+|    learning_rate        | 0.0003      |
+|    loss                 | 0.575       |
+|    n_updates            | 580         |
+|    policy_gradient_loss | -0.00572    |
+|    value_loss           | 1.24        |
+-----------------------------------------
+-----------------------------------------
+| balatro/                |             |
+|    dead_ends            | 1           |
+|    episodes             | 31366       |
+|    max_ante_reached     | 5           |
+|    mean_ante_reached    | 1.19        |
+|    mean_rounds_beaten   | 1.05        |
+|    win_rate             | 0           |
+| time/                   |             |
+|    fps                  | 1651        |
+|    iterations           | 60          |
+|    steps_per_second     | 1.65e+03    |
+|    time_elapsed         | 148         |
+|    total_timesteps      | 245760      |
+| train/                  |             |
+|    approx_kl            | 0.004636243 |
+|    clip_fraction        | 0.0237      |
+|    clip_range           | 0.2         |
+|    entropy_loss         | -0.612      |
+|    explained_variance   | 0.292       |
+|    learning_rate        | 0.0003      |
+|    loss                 | 0.545       |
+|    n_updates            | 590         |
+|    policy_gradient_loss | -0.00438    |
+|    value_loss           | 1.19        |
+-----------------------------------------
+------------------------------------------
+| balatro/                |              |
+|    dead_ends            | 1            |
+|    episodes             | 31681        |
+|    max_ante_reached     | 6            |
+|    mean_ante_reached    | 1.21         |
+|    mean_rounds_beaten   | 1.17         |
+|    win_rate             | 0            |
+| time/                   |              |
+|    fps                  | 1651         |
+|    iterations           | 61           |
+|    steps_per_second     | 1.65e+03     |
+|    time_elapsed         | 151          |
+|    total_timesteps      | 249856       |
+| train/                  |              |
+|    approx_kl            | 0.0025380456 |
+|    clip_fraction        | 0.0369       |
+|    clip_range           | 0.2          |
+|    entropy_loss         | -0.592       |
+|    explained_variance   | 0.337        |
+|    learning_rate        | 0.0003       |
+|    loss                 | 0.62         |
+|    n_updates            | 600          |
+|    policy_gradient_loss | -0.0019      |
+|    value_loss           | 1.32         |
+------------------------------------------
+------------------------------------------
+| balatro/                |              |
+|    dead_ends            | 1            |
+|    episodes             | 31999        |
+|    max_ante_reached     | 4            |
+|    mean_ante_reached    | 1.15         |
+|    mean_rounds_beaten   | 0.985        |
+|    win_rate             | 0            |
+| time/                   |              |
+|    fps                  | 1651         |
+|    iterations           | 62           |
+|    steps_per_second     | 1.65e+03     |
+|    time_elapsed         | 153          |
+|    total_timesteps      | 253952       |
+| train/                  |              |
+|    approx_kl            | 0.0030227758 |
+|    clip_fraction        | 0.0228       |
+|    clip_range           | 0.2          |
+|    entropy_loss         | -0.579       |
+|    explained_variance   | 0.331        |
+|    learning_rate        | 0.0003       |
+|    loss                 | 0.737        |
+|    n_updates            | 610          |
+|    policy_gradient_loss | -0.00408     |
+|    value_loss           | 1.48         |
+------------------------------------------
+------------------------------------------
+| balatro/                |              |
+|    dead_ends            | 1            |
+|    episodes             | 32307        |
+|    max_ante_reached     | 6            |
+|    mean_ante_reached    | 1.17         |
+|    mean_rounds_beaten   | 1.05         |
+|    win_rate             | 0            |
+| time/                   |              |
+|    fps                  | 1652         |
+|    iterations           | 63           |
+|    steps_per_second     | 1.65e+03     |
+|    time_elapsed         | 156          |
+|    total_timesteps      | 258048       |
+| train/                  |              |
+|    approx_kl            | 0.0028065615 |
+|    clip_fraction        | 0.0209       |
+|    clip_range           | 0.2          |
+|    entropy_loss         | -0.583       |
+|    explained_variance   | 0.356        |
+|    learning_rate        | 0.0003       |
+|    loss                 | 0.649        |
+|    n_updates            | 620          |
+|    policy_gradient_loss | -0.00569     |
+|    value_loss           | 1.38         |
+------------------------------------------
+------------------------------------------
+| balatro/                |              |
+|    dead_ends            | 1            |
+|    episodes             | 32614        |
+|    max_ante_reached     | 4            |
+|    mean_ante_reached    | 1.15         |
+|    mean_rounds_beaten   | 1.08         |
+|    win_rate             | 0            |
+| time/                   |              |
+|    fps                  | 1652         |
+|    iterations           | 64           |
+|    steps_per_second     | 1.65e+03     |
+|    time_elapsed         | 158          |
+|    total_timesteps      | 262144       |
+| train/                  |              |
+|    approx_kl            | 0.0025688778 |
+|    clip_fraction        | 0.0203       |
+|    clip_range           | 0.2          |
+|    entropy_loss         | -0.558       |
+|    explained_variance   | 0.391        |
+|    learning_rate        | 0.0003       |
+|    loss                 | 0.741        |
+|    n_updates            | 630          |
+|    policy_gradient_loss | -0.00439     |
+|    value_loss           | 1.7          |
+------------------------------------------
+-----------------------------------------
+| balatro/                |             |
+|    dead_ends            | 1           |
+|    episodes             | 32909       |
+|    max_ante_reached     | 4           |
+|    mean_ante_reached    | 1.17        |
+|    mean_rounds_beaten   | 1.05        |
+|    win_rate             | 0           |
+| time/                   |             |
+|    fps                  | 1652        |
+|    iterations           | 65          |
+|    steps_per_second     | 1.65e+03    |
+|    time_elapsed         | 161         |
+|    total_timesteps      | 266240      |
+| train/                  |             |
+|    approx_kl            | 0.002655441 |
+|    clip_fraction        | 0.0246      |
+|    clip_range           | 0.2         |
+|    entropy_loss         | -0.563      |
+|    explained_variance   | 0.323       |
+|    learning_rate        | 0.0003      |
+|    loss                 | 0.835       |
+|    n_updates            | 640         |
+|    policy_gradient_loss | -0.00502    |
+|    value_loss           | 1.64        |
+-----------------------------------------
+------------------------------------------
+| balatro/                |              |
+|    dead_ends            | 1            |
+|    episodes             | 33200        |
+|    max_ante_reached     | 5            |
+|    mean_ante_reached    | 1.18         |
+|    mean_rounds_beaten   | 1.14         |
+|    win_rate             | 0            |
+| time/                   |              |
+|    fps                  | 1653         |
+|    iterations           | 66           |
+|    steps_per_second     | 1.65e+03     |
+|    time_elapsed         | 163          |
+|    total_timesteps      | 270336       |
+| train/                  |              |
+|    approx_kl            | 0.0020054854 |
+|    clip_fraction        | 0.0157       |
+|    clip_range           | 0.2          |
+|    entropy_loss         | -0.531       |
+|    explained_variance   | 0.371        |
+|    learning_rate        | 0.0003       |
+|    loss                 | 0.724        |
+|    n_updates            | 650          |
+|    policy_gradient_loss | -0.00502     |
+|    value_loss           | 1.56         |
+------------------------------------------
+-----------------------------------------
+| balatro/                |             |
+|    dead_ends            | 1           |
+|    episodes             | 33493       |
+|    max_ante_reached     | 7           |
+|    mean_ante_reached    | 1.18        |
+|    mean_rounds_beaten   | 1.16        |
+|    win_rate             | 0           |
+| time/                   |             |
+|    fps                  | 1653        |
+|    iterations           | 67          |
+|    steps_per_second     | 1.65e+03    |
+|    time_elapsed         | 165         |
+|    total_timesteps      | 274432      |
+| train/                  |             |
+|    approx_kl            | 0.002186341 |
+|    clip_fraction        | 0.0159      |
+|    clip_range           | 0.2         |
+|    entropy_loss         | -0.539      |
+|    explained_variance   | 0.292       |
+|    learning_rate        | 0.0003      |
+|    loss                 | 0.638       |
+|    n_updates            | 660         |
+|    policy_gradient_loss | -0.00475    |
+|    value_loss           | 1.52        |
+-----------------------------------------
+------------------------------------------
+| balatro/                |              |
+|    dead_ends            | 1            |
+|    episodes             | 33797        |
+|    max_ante_reached     | 4            |
+|    mean_ante_reached    | 1.16         |
+|    mean_rounds_beaten   | 1            |
+|    win_rate             | 0            |
+| time/                   |              |
+|    fps                  | 1653         |
+|    iterations           | 68           |
+|    steps_per_second     | 1.65e+03     |
+|    time_elapsed         | 168          |
+|    total_timesteps      | 278528       |
+| train/                  |              |
+|    approx_kl            | 0.0015981393 |
+|    clip_fraction        | 0.0105       |
+|    clip_range           | 0.2          |
+|    entropy_loss         | -0.489       |
+|    explained_variance   | 0.396        |
+|    learning_rate        | 0.0003       |
+|    loss                 | 0.658        |
+|    n_updates            | 670          |
+|    policy_gradient_loss | -0.00367     |
+|    value_loss           | 1.52         |
+------------------------------------------
+------------------------------------------
+| balatro/                |              |
+|    dead_ends            | 1            |
+|    episodes             | 34121        |
+|    max_ante_reached     | 4            |
+|    mean_ante_reached    | 1.11         |
+|    mean_rounds_beaten   | 0.98         |
+|    win_rate             | 0            |
+| time/                   |              |
+|    fps                  | 1653         |
+|    iterations           | 69           |
+|    steps_per_second     | 1.65e+03     |
+|    time_elapsed         | 170          |
+|    total_timesteps      | 282624       |
+| train/                  |              |
+|    approx_kl            | 0.0023394404 |
+|    clip_fraction        | 0.021        |
+|    clip_range           | 0.2          |
+|    entropy_loss         | -0.534       |
+|    explained_variance   | 0.442        |
+|    learning_rate        | 0.0003       |
+|    loss                 | 0.823        |
+|    n_updates            | 680          |
+|    policy_gradient_loss | -0.00497     |
+|    value_loss           | 1.75         |
+------------------------------------------
+-----------------------------------------
+| balatro/                |             |
+|    dead_ends            | 1           |
+|    episodes             | 34411       |
+|    max_ante_reached     | 6           |
+|    mean_ante_reached    | 1.19        |
+|    mean_rounds_beaten   | 1.12        |
+|    win_rate             | 0           |
+| time/                   |             |
+|    fps                  | 1653        |
+|    iterations           | 70          |
+|    steps_per_second     | 1.65e+03    |
+|    time_elapsed         | 173         |
+|    total_timesteps      | 286720      |
+| train/                  |             |
+|    approx_kl            | 0.003217035 |
+|    clip_fraction        | 0.0216      |
+|    clip_range           | 0.2         |
+|    entropy_loss         | -0.52       |
+|    explained_variance   | 0.345       |
+|    learning_rate        | 0.0003      |
+|    loss                 | 0.554       |
+|    n_updates            | 690         |
+|    policy_gradient_loss | -0.00336    |
+|    value_loss           | 1.3         |
+-----------------------------------------
+------------------------------------------
+| balatro/                |              |
+|    dead_ends            | 1            |
+|    episodes             | 34710        |
+|    max_ante_reached     | 4            |
+|    mean_ante_reached    | 1.13         |
+|    mean_rounds_beaten   | 0.89         |
+|    win_rate             | 0            |
+| time/                   |              |
+|    fps                  | 1653         |
+|    iterations           | 71           |
+|    steps_per_second     | 1.65e+03     |
+|    time_elapsed         | 175          |
+|    total_timesteps      | 290816       |
+| train/                  |              |
+|    approx_kl            | 0.0024801427 |
+|    clip_fraction        | 0.0192       |
+|    clip_range           | 0.2          |
+|    entropy_loss         | -0.531       |
+|    explained_variance   | 0.428        |
+|    learning_rate        | 0.0003       |
+|    loss                 | 0.799        |
+|    n_updates            | 700          |
+|    policy_gradient_loss | -0.00384     |
+|    value_loss           | 1.81         |
+------------------------------------------
+------------------------------------------
+| balatro/                |              |
+|    dead_ends            | 1            |
+|    episodes             | 34998        |
+|    max_ante_reached     | 5            |
+|    mean_ante_reached    | 1.19         |
+|    mean_rounds_beaten   | 1.15         |
+|    win_rate             | 0            |
+| time/                   |              |
+|    fps                  | 1652         |
+|    iterations           | 72           |
+|    steps_per_second     | 1.65e+03     |
+|    time_elapsed         | 178          |
+|    total_timesteps      | 294912       |
+| train/                  |              |
+|    approx_kl            | 0.0015511266 |
+|    clip_fraction        | 0.0151       |
+|    clip_range           | 0.2          |
+|    entropy_loss         | -0.503       |
+|    explained_variance   | 0.437        |
+|    learning_rate        | 0.0003       |
+|    loss                 | 0.732        |
+|    n_updates            | 710          |
+|    policy_gradient_loss | -0.00301     |
+|    value_loss           | 1.7          |
+------------------------------------------
+------------------------------------------
+| balatro/                |              |
+|    dead_ends            | 1            |
+|    episodes             | 35318        |
+|    max_ante_reached     | 5            |
+|    mean_ante_reached    | 1.16         |
+|    mean_rounds_beaten   | 1.04         |
+|    win_rate             | 0            |
+| time/                   |              |
+|    fps                  | 1652         |
+|    iterations           | 73           |
+|    steps_per_second     | 1.65e+03     |
+|    time_elapsed         | 180          |
+|    total_timesteps      | 299008       |
+| train/                  |              |
+|    approx_kl            | 0.0025094235 |
+|    clip_fraction        | 0.0213       |
+|    clip_range           | 0.2          |
+|    entropy_loss         | -0.543       |
+|    explained_variance   | 0.417        |
+|    learning_rate        | 0.0003       |
+|    loss                 | 0.877        |
+|    n_updates            | 720          |
+|    policy_gradient_loss | -0.00472     |
+|    value_loss           | 1.81         |
+------------------------------------------
+------------------------------------------
+| balatro/                |              |
+|    dead_ends            | 1            |
+|    episodes             | 35641        |
+|    max_ante_reached     | 4            |
+|    mean_ante_reached    | 1.13         |
+|    mean_rounds_beaten   | 0.885        |
+|    win_rate             | 0            |
+| time/                   |              |
+|    fps                  | 1652         |
+|    iterations           | 74           |
+|    steps_per_second     | 1.65e+03     |
+|    time_elapsed         | 183          |
+|    total_timesteps      | 303104       |
+| train/                  |              |
+|    approx_kl            | 0.0020188577 |
+|    clip_fraction        | 0.0191       |
+|    clip_range           | 0.2          |
+|    entropy_loss         | -0.509       |
+|    explained_variance   | 0.467        |
+|    learning_rate        | 0.0003       |
+|    loss                 | 0.872        |
+|    n_updates            | 730          |
+|    policy_gradient_loss | -0.00324     |
+|    value_loss           | 1.82         |
+------------------------------------------
+------------------------------------------
+| balatro/                |              |
+|    dead_ends            | 1            |
+|    episodes             | 35926        |
+|    max_ante_reached     | 5            |
+|    mean_ante_reached    | 1.2          |
+|    mean_rounds_beaten   | 1.19         |
+|    win_rate             | 0            |
+| time/                   |              |
+|    fps                  | 1651         |
+|    iterations           | 75           |
+|    steps_per_second     | 1.65e+03     |
+|    time_elapsed         | 186          |
+|    total_timesteps      | 307200       |
+| train/                  |              |
+|    approx_kl            | 0.0026241853 |
+|    clip_fraction        | 0.0287       |
+|    clip_range           | 0.2          |
+|    entropy_loss         | -0.56        |
+|    explained_variance   | 0.514        |
+|    learning_rate        | 0.0003       |
+|    loss                 | 0.693        |
+|    n_updates            | 740          |
+|    policy_gradient_loss | -0.0031      |
+|    value_loss           | 1.58         |
+------------------------------------------
+-----------------------------------------
+| balatro/                |             |
+|    dead_ends            | 1           |
+|    episodes             | 36211       |
+|    max_ante_reached     | 7           |
+|    mean_ante_reached    | 1.24        |
+|    mean_rounds_beaten   | 1.28        |
+|    win_rate             | 0           |
+| time/                   |             |
+|    fps                  | 1651        |
+|    iterations           | 76          |
+|    steps_per_second     | 1.65e+03    |
+|    time_elapsed         | 188         |
+|    total_timesteps      | 311296      |
+| train/                  |             |
+|    approx_kl            | 0.002456359 |
+|    clip_fraction        | 0.0154      |
+|    clip_range           | 0.2         |
+|    entropy_loss         | -0.545      |
+|    explained_variance   | 0.455       |
+|    learning_rate        | 0.0003      |
+|    loss                 | 0.833       |
+|    n_updates            | 750         |
+|    policy_gradient_loss | -0.00459    |
+|    value_loss           | 1.88        |
+-----------------------------------------
+------------------------------------------
+| balatro/                |              |
+|    dead_ends            | 1            |
+|    episodes             | 36497        |
+|    max_ante_reached     | 5            |
+|    mean_ante_reached    | 1.22         |
+|    mean_rounds_beaten   | 1.25         |
+|    win_rate             | 0            |
+| time/                   |              |
+|    fps                  | 1650         |
+|    iterations           | 77           |
+|    steps_per_second     | 1.65e+03     |
+|    time_elapsed         | 191          |
+|    total_timesteps      | 315392       |
+| train/                  |              |
+|    approx_kl            | 0.0031661761 |
+|    clip_fraction        | 0.02         |
+|    clip_range           | 0.2          |
+|    entropy_loss         | -0.515       |
+|    explained_variance   | 0.276        |
+|    learning_rate        | 0.0003       |
+|    loss                 | 0.842        |
+|    n_updates            | 760          |
+|    policy_gradient_loss | -0.00408     |
+|    value_loss           | 1.87         |
+------------------------------------------
+Traceback (most recent call last):
+  File "/Users/garfield007/personal_projects/balatro_rl/scripts/train_ppo_baseline.py", line 149, in <module>
+    main()
+    ~~~~^^
+  File "/Users/garfield007/personal_projects/balatro_rl/scripts/train_ppo_baseline.py", line 142, in main
+    model.learn(total_timesteps=remaining, callback=callbacks, tb_log_name="ppo", reset_num_timesteps=not args.resume)
+    ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/garfield007/personal_projects/balatro_rl/.balatro/lib/python3.13/site-packages/sb3_contrib/ppo_mask/ppo_mask.py", line 453, in learn
+    continue_training = self.collect_rollouts(self.env, callback, self.rollout_buffer, self.n_steps, use_masking)
+  File "/Users/garfield007/personal_projects/balatro_rl/.balatro/lib/python3.13/site-packages/sb3_contrib/ppo_mask/ppo_mask.py", line 233, in collect_rollouts
+    new_obs, rewards, dones, infos = env.step(actions)
+                                     ~~~~~~~~^^^^^^^^^
+  File "/Users/garfield007/personal_projects/balatro_rl/.balatro/lib/python3.13/site-packages/stable_baselines3/common/vec_env/base_vec_env.py", line 222, in step
+    return self.step_wait()
+           ~~~~~~~~~~~~~~^^
+  File "/Users/garfield007/personal_projects/balatro_rl/.balatro/lib/python3.13/site-packages/stable_baselines3/common/vec_env/dummy_vec_env.py", line 59, in step_wait
+    obs, self.buf_rews[env_idx], terminated, truncated, self.buf_infos[env_idx] = self.envs[env_idx].step(  # type: ignore[assignment]
+                                                                                  ~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        self.actions[env_idx]
+        ^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "/Users/garfield007/personal_projects/balatro_rl/scripts/hand_features.py", line 205, in step
+    obs, reward, term, trunc, info = self.env.step(action)
+                                     ~~~~~~~~~~~~~^^^^^^^^
+  File "/Users/garfield007/personal_projects/balatro_rl/scripts/balatro_wrappers.py", line 141, in step
+    obs, _, terminated, truncated, info = self.env.step(action)
+                                          ~~~~~~~~~~~~~^^^^^^^^
+  File "/Users/garfield007/personal_projects/balatro_rl/.balatro/lib/python3.13/site-packages/jackdaw/env/gymnasium_wrapper.py", line 180, in step
+    game_obs, terminated, truncated, game_mask, info = self._inner.step(factored)
+                                                       ~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "/Users/garfield007/personal_projects/balatro_rl/.balatro/lib/python3.13/site-packages/jackdaw/env/balatro_env.py", line 123, in step
+    self._adapter.step(engine_action)
+    ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^
+  File "/Users/garfield007/personal_projects/balatro_rl/.balatro/lib/python3.13/site-packages/jackdaw/env/game_interface.py", line 163, in step
+    engine_step(self._gs, action)
+    ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^
+  File "/Users/garfield007/personal_projects/balatro_rl/.balatro/lib/python3.13/site-packages/jackdaw/engine/game.py", line 64, in step
+    result = _dispatch(game_state, action)
+  File "/Users/garfield007/personal_projects/balatro_rl/.balatro/lib/python3.13/site-packages/jackdaw/engine/game.py", line 82, in _dispatch
+    return _handle_play_hand(game_state, indices)
+  File "/Users/garfield007/personal_projects/balatro_rl/.balatro/lib/python3.13/site-packages/jackdaw/engine/game.py", line 603, in _handle_play_hand
+    _require_forced_card(hand, indices)
+    ~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^
+  File "/Users/garfield007/personal_projects/balatro_rl/.balatro/lib/python3.13/site-packages/jackdaw/engine/game.py", line 853, in _require_forced_card
+    raise IllegalActionError("Forced card (Cerulean Bell) must be in the selection")
+jackdaw.engine.game.IllegalActionError: Forced card (Cerulean Bell) must be in the selection

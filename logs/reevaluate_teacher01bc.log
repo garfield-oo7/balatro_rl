@@ -1,0 +1,6 @@
+[machine] Linux x86_64, 8 physical cores (16 threads), 14.5 GB total, 8.1 GB available -> 8 workers; using 6 workers
+             agent     mode  e66de78  ca0c061
+    teacher01bc_s1   greedy        -     2.01
+    teacher01bc_s2   greedy        -     1.94
+    teacher01bc_s3   greedy        -     2.09
+wrote /home/lostcase/personal_projects/balatro_rl/data/jackdaw_ca0c061

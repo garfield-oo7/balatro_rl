@@ -1,0 +1,6 @@
+2026-10-29T06:36:06Z gate start: available 6401 MB, workers 2
+               total        used        free      shared  buff/cache   available
+Mem:           14819        8418        1470         172        5460        6401
+Swap:           4095          34        4061
+2026-10-29T06:42:35Z plain ft01_s1@500k exit 0
+2026-10-29T08:01:12Z +C ft01_s1@500k exit 0

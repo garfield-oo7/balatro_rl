@@ -1,0 +1,27 @@
+/home/lostcase/personal_projects/balatro_rl/scripts/train_bc.py:133: UserWarning: Converting a tensor with requires_grad=True to a scalar may lead to unexpected behavior.
+Consider using tensor.detach() first. (Triggered internally at /__w/pytorch/pytorch/torch/csrc/autograd/generated/python_variable_methods.cpp:820.)
+  tot, nb = tot + float(loss), nb + 1
+epoch 1: loss 13.0205, train accuracy 0.565, held-out accuracy 0.553
+epoch 2: loss 7.9583, train accuracy 0.507, held-out accuracy 0.499
+epoch 3: loss 6.8963, train accuracy 0.508, held-out accuracy 0.502
+epoch 4: loss 6.5295, train accuracy 0.515, held-out accuracy 0.509
+epoch 5: loss 6.3366, train accuracy 0.543, held-out accuracy 0.536
+epoch 6: loss 6.1961, train accuracy 0.553, held-out accuracy 0.545
+epoch 7: loss 6.1013, train accuracy 0.554, held-out accuracy 0.547
+epoch 8: loss 5.9529, train accuracy 0.575, held-out accuracy 0.563
+epoch 9: loss 5.8442, train accuracy 0.586, held-out accuracy 0.570
+epoch 10: loss 5.7364, train accuracy 0.588, held-out accuracy 0.572
+epoch 11: loss 5.6213, train accuracy 0.609, held-out accuracy 0.594
+epoch 12: loss 5.5088, train accuracy 0.614, held-out accuracy 0.598
+epoch 13: loss 5.4134, train accuracy 0.626, held-out accuracy 0.611
+epoch 14: loss 5.3095, train accuracy 0.641, held-out accuracy 0.626
+epoch 15: loss 5.1997, train accuracy 0.643, held-out accuracy 0.626
+epoch 16: loss 5.0892, train accuracy 0.652, held-out accuracy 0.632
+epoch 17: loss 5.0393, train accuracy 0.664, held-out accuracy 0.644
+epoch 18: loss 4.9564, train accuracy 0.666, held-out accuracy 0.647
+epoch 19: loss 4.8636, train accuracy 0.672, held-out accuracy 0.649
+epoch 20: loss 4.7801, train accuracy 0.678, held-out accuracy 0.651
+held-out blind_select: accuracy 1.000 on 593 decisions
+held-out selecting_hand: accuracy 0.429 on 1801 decisions
+held-out round_eval: accuracy 1.000 on 549 decisions
+saved runs/teacher01bc_s1/final.zip

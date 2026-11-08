@@ -1,0 +1,47 @@
+2026-10-20T01:06:38Z start run09m_s1
+2026-10-20T03:17:05Z done run09m_s1: done: 5000000 steps in 130.4 min (639 steps/s incl. training); model at runs/run09m_s1/final.zip
+2026-10-20T03:17:05Z start run09m_s2
+2026-10-20T05:29:32Z done run09m_s2: done: 5000000 steps in 132.4 min (629 steps/s incl. training); model at runs/run09m_s2/final.zip
+2026-10-20T05:29:32Z start run09m_s3
+2026-10-20T05:40:11Z note: run09m_s3 killed at 05:39Z by T3 service restart (upgrade); partial run moved to runs/run09m_s3.killed-by-t3-upgrade; relaunching campaign
+run09m_s1: final.zip exists, skipping
+run09m_s2: final.zip exists, skipping
+2026-10-20T05:40:11Z start run09m_s3
+2026-10-20T07:46:49Z done run09m_s3: done: 5000000 steps in 126.6 min (658 steps/s incl. training); model at runs/run09m_s3/final.zip
+2026-10-20T07:46:49Z start run09m_s4
+2026-10-20T10:02:03Z done run09m_s4: done: 5000000 steps in 135.2 min (616 steps/s incl. training); model at runs/run09m_s4/final.zip
+2026-10-20T10:02:03Z start run09m_s5
+2026-10-20T12:16:53Z done run09m_s5: done: 5000000 steps in 134.8 min (618 steps/s incl. training); model at runs/run09m_s5/final.zip
+2026-10-20T12:16:53Z start run09_s1
+2026-10-20T16:07:51Z done run09_s1: done: 5000000 steps in 230.9 min (361 steps/s incl. training); model at runs/run09_s1/final.zip
+2026-10-20T16:07:51Z start run09_s2
+2026-10-20T16:07:52Z note: amendment 2, old launcher stopped after run09_s1; run09_s2 start aborted
+run09m_s1: final.zip exists, skipping
+run09m_s2: final.zip exists, skipping
+run09m_s3: final.zip exists, skipping
+run09m_s4: final.zip exists, skipping
+run09m_s5: final.zip exists, skipping
+run09_s1: final.zip exists, skipping
+2026-10-20T16:07:57Z start run10_s1
+2026-10-21T01:09:08Z start run10_s2 (lane 2 4)
+2026-10-21T03:50:59Z note: run10_s2 stopped at ~1.01M by the pre-registered stop rule (blinds 2.47 < 3.0 at 1M); kept as runs/run10_s2_stopped_1M; lane B ended, seed 4 waits for the diagnosis
+2026-10-21T09:25:32Z start run10_s4 (lane 4)
+2026-10-21T11:23:15Z done run10_s1: done: 5000000 steps in 1154.8 min (72 steps/s incl. training); model at runs/run10_s1/final.zip (logged by the lane guard; old launcher was paused)
+2026-10-21T11:23:15Z start run10_s3 (lane 3 5)
+2026-10-22T00:21:11Z done run10_s4: done: 5000000 steps in 895.5 min (93 steps/s incl. training); model at runs/run10_s4/final.zip
+2026-10-22T00:21:54Z start run10_s6 (lane 6)
+2026-10-22T01:45:22Z done run10_s3: done: 5000000 steps in 862.0 min (97 steps/s incl. training); model at runs/run10_s3/final.zip
+2026-10-22T01:45:23Z start run10_s5 (lane 3 5)
+2026-10-23T15:46:16Z resume run10_s5 from runs/run10_s5/ckpt/ppo_3150000_steps.zip (reboot 2026-10-22T10:39Z)
+2026-10-23T15:46:16Z resume run10_s6 from runs/run10_s6/ckpt/ppo_3500000_steps.zip (reboot 2026-10-22T10:39Z)
+2026-10-23T19:51:44Z done run10_s6: done: 1500000 steps in 245.4 min (102 steps/s incl. training); model at runs/run10_s6/final.zip
+2026-10-23T20:45:36Z done run10_s5: done: 1850000 steps in 299.3 min (103 steps/s incl. training); model at runs/run10_s5/final.zip
+2026-10-28T21:45:34Z ft01_s1: from runs/gapw01_s1/final.zip (0 steps), ends at 1003520, last checkpoint ppo_1000000_steps.zip
+2026-10-28T21:45:34Z ft01_s2: from runs/gapw01_s2/final.zip (0 steps), ends at 1003520, last checkpoint ppo_1000000_steps.zip
+2026-10-28T21:45:34Z start ft01_s1 from runs/gapw01_s1/final.zip to 1000000
+2026-10-28T21:45:34Z start ft01_s2 from runs/gapw01_s2/final.zip to 1000000
+2026-10-28T21:45:34Z ft01_s3: from runs/gapw01_s3/final.zip (0 steps), ends at 1003520, last checkpoint ppo_1000000_steps.zip
+2026-10-28T21:45:34Z start ft01_s3 from runs/gapw01_s3/final.zip to 1000000
+2026-10-29T17:37:34Z done ft01_s2: FileNotFoundError: [Errno 2] No such file or directory: '/tmp/pymp-t_43iacw'
+2026-10-29T17:38:23Z done ft01_s1: FileNotFoundError: [Errno 2] No such file or directory: '/tmp/pymp-n6w9_zrn'
+2026-10-29T17:38:46Z done ft01_s3: FileNotFoundError: [Errno 2] No such file or directory: '/tmp/pymp-pa8flh5x'

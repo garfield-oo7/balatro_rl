@@ -1,0 +1,125 @@
+0 rows from the checkpoint, 900 games to play in 90 chunks
+0 rows from the checkpoint, 900 games to play in 90 chunks
+chunk 1/90 done
+chunk 2/90 done
+chunk 3/90 done
+chunk 4/90 done
+chunk 5/90 done
+chunk 6/90 done
+chunk 7/90 done
+chunk 8/90 done
+chunk 9/90 done
+chunk 10/90 done
+chunk 11/90 done
+chunk 12/90 done
+chunk 13/90 done
+chunk 14/90 done
+chunk 15/90 done
+chunk 16/90 done
+chunk 17/90 done
+chunk 18/90 done
+chunk 19/90 done
+chunk 20/90 done
+chunk 21/90 done
+chunk 22/90 done
+chunk 23/90 done
+chunk 24/90 done
+chunk 25/90 done
+chunk 26/90 done
+chunk 27/90 done
+chunk 28/90 done
+280 rows from the checkpoint, 620 games to play in 62 chunks
+chunk 1/62 done
+chunk 2/62 done
+chunk 3/62 done
+chunk 4/62 done
+chunk 5/62 done
+chunk 6/62 done
+chunk 7/62 done
+chunk 8/62 done
+chunk 9/62 done
+chunk 10/62 done
+chunk 11/62 done
+chunk 12/62 done
+chunk 13/62 done
+chunk 14/62 done
+chunk 15/62 done
+chunk 16/62 done
+chunk 17/62 done
+chunk 18/62 done
+chunk 19/62 done
+chunk 20/62 done
+chunk 21/62 done
+chunk 22/62 done
+chunk 23/62 done
+chunk 24/62 done
+chunk 25/62 done
+chunk 26/62 done
+chunk 27/62 done
+chunk 28/62 done
+chunk 29/62 done
+chunk 30/62 done
+chunk 31/62 done
+chunk 32/62 done
+chunk 33/62 done
+chunk 34/62 done
+chunk 35/62 done
+chunk 36/62 done
+chunk 37/62 done
+chunk 38/62 done
+chunk 39/62 done
+chunk 40/62 done
+chunk 41/62 done
+chunk 42/62 done
+chunk 43/62 done
+chunk 44/62 done
+chunk 45/62 done
+chunk 46/62 done
+chunk 47/62 done
+chunk 48/62 done
+chunk 49/62 done
+chunk 50/62 done
+chunk 51/62 done
+chunk 52/62 done
+chunk 53/62 done
+chunk 54/62 done
+chunk 55/62 done
+chunk 56/62 done
+chunk 57/62 done
+chunk 58/62 done
+chunk 59/62 done
+chunk 60/62 done
+chunk 61/62 done
+chunk 62/62 done
+games 900, replay matches 900, wins 10, fatal blinds 890; self check (the fatal agent greedy clears its own fatal blind; must be 0): 0
+players: run07: run07_s2 run07_s3 run07_s1; run08: run08_s2 run08_s3 run08_s1
+all (890 fatal blinds), share cleared run07 -> run08:
+  greedy   30.2% -> 30.3%, diff +0.1% +/- 2.2%
+  sampled  23.8% -> 20.5%, diff -3.3% +/- 1.0%
+  rule     42.0% -> 41.3%, diff -0.7% +/- 1.8%
+A1-3 (221 fatal blinds), share cleared run07 -> run08:
+  greedy   52.9% -> 51.8%, diff -1.1% +/- 4.9%
+  sampled  44.9% -> 40.0%, diff -4.9% +/- 2.3%
+  rule     67.6% -> 68.3%, diff +0.7% +/- 3.2%
+A4 (252 fatal blinds), share cleared run07 -> run08:
+  greedy   25.6% -> 27.8%, diff +2.2% +/- 3.9%
+  sampled  20.3% -> 16.7%, diff -3.6% +/- 1.7%
+  rule     39.7% -> 37.9%, diff -1.8% +/- 3.5%
+A5 (275 fatal blinds), share cleared run07 -> run08:
+  greedy   22.5% -> 22.5%, diff +0.0% +/- 3.9%
+  sampled  16.3% -> 12.8%, diff -3.5% +/- 1.7%
+  rule     33.1% -> 31.6%, diff -1.5% +/- 3.3%
+A6+ (142 fatal blinds), share cleared run07 -> run08:
+  greedy   18.0% -> 16.5%, diff -1.4% +/- 5.3%
+  sampled  11.6% -> 11.7%, diff +0.1% +/- 2.3%
+  rule     23.6% -> 23.9%, diff +0.4% +/- 4.5%
+per player model (the fatal blinds of the other two seeds): greedy share, sampled share
+  run08_s2: greedy 28.2% of 593 fatal blinds, sampled 19.0%
+  run08_s3: greedy 28.8% of 594 fatal blinds, sampled 19.6%
+  run07_s2: greedy 31.2% of 593 fatal blinds, sampled 25.3%
+  run07_s3: greedy 29.0% of 594 fatal blinds, sampled 21.8%
+  run08_s1: greedy 34.1% of 593 fatal blinds, sampled 22.9%
+  run07_s1: greedy 30.5% of 593 fatal blinds, sampled 24.2%
+on run08_s1's 297 fatal blinds: greedy 28.3% -> 27.8%, diff -0.5% +/- 3.7%; sampled 22.5% -> 18.2%, diff -4.3% +/- 1.9%
+on run08_s2's 297 fatal blinds: greedy 31.0% -> 32.7%, diff +1.7% +/- 3.9%; sampled 23.4% -> 21.5%, diff -1.9% +/- 1.4%
+on run08_s3's 296 fatal blinds: greedy 31.4% -> 30.6%, diff -0.8% +/- 3.9%; sampled 25.5% -> 21.7%, diff -3.8% +/- 1.8%

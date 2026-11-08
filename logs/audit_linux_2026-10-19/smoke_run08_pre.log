@@ -1,0 +1,31 @@
+Using cpu device
+Logging to runs/smoke_audit_run08_pre/tb/ppo_1
+------------------------------------
+| balatro/              |          |
+|    dead_ends          | 0        |
+|    episodes           | 460      |
+|    max_ante_reached   | 1        |
+|    mean_ante_reached  | 1        |
+|    mean_rounds_beaten | 0.025    |
+|    win_rate           | 0        |
+| menu/                 |          |
+|    w_hidden           | 0        |
+|    w_high             | 0.5      |
+|    w_low              | 0.5      |
+| run/                  |          |
+|    agent_steps        | 8.88     |
+|    blind_choices      | 1.78     |
+|    sells              | 0.025    |
+|    skips              | 0.755    |
+| shop/                 |          |
+|    fallbacks          | 0        |
+|    scripted_steps     | 0.155    |
+|    visits             | 0.025    |
+| time/                 |          |
+|    fps                | 878      |
+|    iterations         | 1        |
+|    steps_per_second   | 878      |
+|    time_elapsed       | 4        |
+|    total_timesteps    | 4096     |
+------------------------------------
+done: 4096 steps in 0.1 min (617 steps/s incl. training); model at runs/smoke_audit_run08_pre/final.zip

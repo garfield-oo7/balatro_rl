@@ -1,0 +1,22 @@
+[machine] Linux x86_64, 8 physical cores (16 threads), 14.5 GB total, 9.7 GB available -> 8 workers; using 8 workers
+seeds 100000..100299 (300), workers 8, draws 8, depth 2, wall 22309 s
+harness check: greedy+A against the recorded greedy baseline: 300 seeds compared, 0 differ -> identical
+greedy+A: games 300, blinds 0.99 +/- 0.11, Ante 1 cleared 7%, Ante 5+ 0.0%, wins 0, max 4, dead ends 0, steps/game 11, player s/decision 0.031, s/game 0.4
+greedy+C: games 300, blinds 5.41 +/- 0.72, Ante 1 cleared 46%, Ante 5+ 20.0%, wins 2, max 24, dead ends 0, steps/game 40, player s/decision 0.070, s/game 6.4
+lookahead+A: games 300, blinds 3.46 +/- 0.11, Ante 1 cleared 84%, Ante 5+ 0.0%, wins 0, max 6, dead ends 0, steps/game 35, player s/decision 3.255, s/game 115.3
+lookahead+C: games 300, blinds 13.09 +/- 0.49, Ante 1 cleared 98%, Ante 5+ 66.7%, wins 2, max 24, dead ends 0, steps/game 99, player s/decision 6.502, s/game 448.4
+  greedy+C minus run07_s1+shopC: -5.80 +/- 0.75 blinds per panel seed (5.41 vs 11.21)
+  greedy+C minus run07_s2+shopC: -6.33 +/- 0.71 blinds per panel seed (5.41 vs 11.74)
+  greedy+C minus run07_s3+shopC: -5.97 +/- 0.74 blinds per panel seed (5.41 vs 11.38)
+  greedy+C minus run08_s1+shopC: -6.13 +/- 0.72 blinds per panel seed (5.41 vs 11.54)
+  greedy+C minus run08_s2+shopC: -5.87 +/- 0.77 blinds per panel seed (5.41 vs 11.28)
+  greedy+C minus run08_s3+shopC: -5.94 +/- 0.73 blinds per panel seed (5.41 vs 11.35)
+  greedy+C minus greedy+A: +4.42 +/- 0.67 (what shop C adds to this player)
+  lookahead+C minus run07_s1+shopC: +1.88 +/- 0.49 blinds per panel seed (13.09 vs 11.21)
+  lookahead+C minus run07_s2+shopC: +1.35 +/- 0.45 blinds per panel seed (13.09 vs 11.74)
+  lookahead+C minus run07_s3+shopC: +1.71 +/- 0.51 blinds per panel seed (13.09 vs 11.38)
+  lookahead+C minus run08_s1+shopC: +1.55 +/- 0.48 blinds per panel seed (13.09 vs 11.54)
+  lookahead+C minus run08_s2+shopC: +1.81 +/- 0.44 blinds per panel seed (13.09 vs 11.28)
+  lookahead+C minus run08_s3+shopC: +1.74 +/- 0.47 blinds per panel seed (13.09 vs 11.35)
+  -> pre-registered rule (lookahead+C minus run07_sK+C >= +1.0 with the CI above zero on all three): MET: the lookahead is a teacher worth training on
+  lookahead+C minus lookahead+A: +9.63 +/- 0.49 (what shop C adds to this player)

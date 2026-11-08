@@ -1,0 +1,40 @@
+lookahead: games 300, replay matches 300, wins 2, deaths 298
+  tables cut past MAX_ACTIONS in the panel game: 0 in 0 of 300 games
+  labels: in_reach 77 (26%), out_weak_board 201 (67%), out_strong_board 20 (7%)
+  actual replay cleared (should be 0): 0; at a boss 57%; share of target scored 0.64; >= 0.75 of target 37%
+  counterfactuals clear: greedy 5%, lookahead 24%, sampled n/a
+  deaths holding discards: 44% (131/298); lookahead clears 5% of those blinds
+  board: ceiling ratio median 0.61, P(clear random) mean 0.16; jokers 4.49, empty slots 0.51, xMult 0.20, dollars 11.6
+  fatal blind play: best combo played 100% of 1163 hands; a clearing combo was offered but not played in 0% of deaths; discards used 2.67, left unused 1.14
+  by ante (in / weak / strong): A1 5/1/0; A2 6/11/0; A3 5/7/3; A4 19/39/4; A5 27/76/4; A6 10/47/7; A7 5/13/2; A8 0/7/0
+  death rate per encounter (>= 20 encounters): The Plant 52% (15/29), The Water 30% (14/47), The Wall 22% (11/50), The House 19% (8/43), The Eye 18% (7/38), The Mouth 17% (10/58), The Wheel 16% (10/61), The Fish 16% (7/43), The Goad 12% (9/72), The Tooth 12% (5/41), The Club 11% (11/101), The Pillar 11% (9/83)
+all: games 300, replay matches 300, wins 2, deaths 298
+  tables cut past MAX_ACTIONS in the panel game: 0 in 0 of 300 games
+  labels: in_reach 77 (26%), out_weak_board 201 (67%), out_strong_board 20 (7%)
+  actual replay cleared (should be 0): 0; at a boss 57%; share of target scored 0.64; >= 0.75 of target 37%
+  counterfactuals clear: greedy 5%, lookahead 24%, sampled n/a
+  deaths holding discards: 44% (131/298); lookahead clears 5% of those blinds
+  board: ceiling ratio median 0.61, P(clear random) mean 0.16; jokers 4.49, empty slots 0.51, xMult 0.20, dollars 11.6
+  fatal blind play: best combo played 100% of 1163 hands; a clearing combo was offered but not played in 0% of deaths; discards used 2.67, left unused 1.14
+  by ante (in / weak / strong): A1 5/1/0; A2 6/11/0; A3 5/7/3; A4 19/39/4; A5 27/76/4; A6 10/47/7; A7 5/13/2; A8 0/7/0
+  death rate per encounter (>= 20 encounters): The Plant 52% (15/29), The Water 30% (14/47), The Wall 22% (11/50), The House 19% (8/43), The Eye 18% (7/38), The Mouth 17% (10/58), The Wheel 16% (10/61), The Fish 16% (7/43), The Goad 12% (9/72), The Tooth 12% (5/41), The Club 11% (11/101), The Pillar 11% (9/83)
+sensitivity (all models):
+  in reach: all 26% of 298; without face-down bosses 25% of 269; at face-down bosses 34% of 29
+  greedy or lookahead alone 26% of 298; boss 22% of 170, non-boss 30% of 128
+  in reach by P(clear on random draws): [0, 0.1) 15% of 201; [0.1, 0.5) 45% of 55; [0.5, 1.01) 52% of 42
+  in-reach deaths scoring >= 75% of the target 60% of 77
+  A1: deaths 6, in reach 83%, weak board 17%, P(clear random) 0.63, xMult 0.00, empty slots 4.67, dollars 2.3
+  A2: deaths 17, in reach 35%, weak board 65%, P(clear random) 0.15, xMult 0.06, empty slots 3.65, dollars 2.5
+  A3: deaths 15, in reach 33%, weak board 47%, P(clear random) 0.34, xMult 0.00, empty slots 1.27, dollars 3.9
+  A4: deaths 62, in reach 31%, weak board 63%, P(clear random) 0.17, xMult 0.18, empty slots 0.26, dollars 6.2
+  A5: deaths 107, in reach 25%, weak board 71%, P(clear random) 0.13, xMult 0.14, empty slots 0.13, dollars 10.0
+  A6: deaths 64, in reach 16%, weak board 73%, P(clear random) 0.13, xMult 0.27, empty slots 0.20, dollars 16.1
+  A7: deaths 20, in reach 25%, weak board 65%, P(clear random) 0.17, xMult 0.35, empty slots 0.05, dollars 29.6
+  A8: deaths 7, in reach 0%, weak board 100%, P(clear random) 0.00, xMult 1.14, empty slots 0.00, dollars 37.4
+pre-registered bands (deaths | deterministic in reach +/- 95% CI | full label in reach | weak board | best combo in the fatal blind):
+  A1-3: 38 | 42% +/- 16% | 42% | 50% | 100% of 151 hands
+  A4: 62 | 31% +/- 11% | 31% | 63% | 100% of 240 hands
+  A5: 107 | 25% +/- 8% | 25% | 71% | 100% of 418 hands
+  A6+: 91 | 16% +/- 8% | 16% | 74% | 100% of 354 hands
+  all: 298 | 26% +/- 5% | 26% | 67% | 100% of 1163 hands
+  death rate per encounter: The Serpent 50% (5/10), The Plant 52% (15/29)

@@ -1,0 +1,11 @@
+auto_device rc=0 peak_pss_MB=3960 procs_at_peak=11 done: 16384 steps in 0.2 min (1094 steps/s incl. training); model at runs/smoke_audit_auto/final.zip device=Using cuda device
+cpu_default_threads rc=0 peak_pss_MB=3086 procs_at_peak=11 done: 16384 steps in 0.3 min (991 steps/s incl. training); model at runs/smoke_audit_cpu/final.zip device=Using cpu device
+cpu_1thread rc=0 peak_pss_MB=3086 procs_at_peak=11 done: 16384 steps in 0.3 min (850 steps/s incl. training); model at runs/smoke_audit_cpu1/final.zip device=Using cpu device
+cpu_dummyvec_1thread rc=0 peak_pss_MB=744 procs_at_peak=1 done: 16384 steps in 0.6 min (485 steps/s incl. training); model at runs/smoke_audit_dummy/final.zip device=Using cpu device
+run08_style_pool4 rc=0 peak_pss_MB=3817 procs_at_peak=43 done: 4096 steps in 0.1 min (589 steps/s incl. training); model at runs/smoke_audit_run08/final.zip device=Using cpu device
+ALLDONE
+PRELOAD_cpu_subproc rc=0 peak_pss_MB=1412 procs_at_peak=11 done: 16384 steps in 0.3 min (1021 steps/s incl. training); model at runs/smoke_audit_cpu_pre/final.zip device=Using cpu device
+PRELOAD_run08_style_pool4 rc=0 peak_pss_MB=1967 procs_at_peak=43 done: 4096 steps in 0.1 min (617 steps/s incl. training); model at runs/smoke_audit_run08_pre/final.zip device=Using cpu device
+noflag_auto_check rc=0 peak_pss_MB=1151 procs_at_peak=11 done: 4096 steps in 0.1 min (982 steps/s incl. training); model at runs/smoke_audit_noflag/final.zip device=Using cpu device
+ALLDONE2
+eval_worker_40seeds rc=0 peak_pss_MB=645 procs_at_peak=1  device=

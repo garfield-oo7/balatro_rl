@@ -1,0 +1,13 @@
+2026-10-27T16:09:46Z start
+2026-10-27T16:11:02Z sampled rows exit 0
+2026-10-27T16:48:03Z diag lookahead exit 0
+2026-10-27T16:48:47Z diag teacher01bc_s1 exit 0
+2026-10-27T16:49:29Z diag teacher01bc_s2 exit 0
+2026-10-27T16:50:13Z diag teacher01bc_s3 exit 0
+2026-10-27T16:51:01Z diag teacher01bca_s1 exit 0
+2026-10-27T18:55:50Z failure analysis teacher01bc exit 0
+2026-10-27T20:20:44Z matched states exit (see logs/teacher01_matched_s*.log)
+2026-10-27T21:08:36Z failure analysis teacher01bca exit 0
+2026-10-28T03:25:47Z recording batch 2 exit 0
+2026-10-28T09:06:31Z failure analysis lookahead exit 0
+2026-10-28T09:06:31Z done

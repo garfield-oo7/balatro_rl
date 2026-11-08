@@ -1,0 +1,95 @@
+resuming from /tmp/bc_smoke2/final.zip at 0 steps; 2048 to go
+Logging to runs/bc_finetune_smoke/tb/ppo_0
+------------------------------------
+| actions/              |          |
+|    BuyCard            | 0.000454 |
+|    CashOut            | 0.000454 |
+|    Discard            | 0.326    |
+|    NextRound          | 0.000454 |
+|    OpenBooster        | 0.000454 |
+|    PickPackCard       | 0.00744  |
+|    PlayHand           | 0.476    |
+|    RedeemVoucher      | 0        |
+|    Reroll             | 0        |
+|    SelectBlind        | 0.119    |
+|    SellConsumable     | 0        |
+|    SellJoker          | 0        |
+|    SkipBlind          | 0.0689   |
+|    SkipPack           | 0.000784 |
+|    UseConsumable      | 0        |
+| balatro/              |          |
+|    dead_ends          | 0        |
+|    episodes           | 116      |
+|    max_ante_reached   | 1        |
+|    mean_ante_reached  | 1        |
+|    mean_rounds_beaten | 0.00862  |
+|    truncations        | 0        |
+|    win_rate           | 0        |
+| menu/                 |          |
+|    w_discard_p        | -0.00116 |
+|    w_discard_ratio    | -0.00118 |
+|    w_hidden           | 0.00108  |
+|    w_high             | 0.501    |
+|    w_low              | 0.501    |
+| run/                  |          |
+|    agent_steps        | 8.78     |
+| time/                 |          |
+|    fps                | 71       |
+|    iterations         | 1        |
+|    steps_per_second   | 71.2     |
+|    time_elapsed       | 14       |
+|    total_timesteps    | 1024     |
+------------------------------------
+---------------------------------------------
+| actions/                   |              |
+|    BuyCard                 | 0.000513     |
+|    CashOut                 | 0.000776     |
+|    Discard                 | 0.322        |
+|    NextRound               | 0.000776     |
+|    OpenBooster             | 0.000776     |
+|    PickPackCard            | 0.00623      |
+|    PlayHand                | 0.48         |
+|    RedeemVoucher           | 0            |
+|    Reroll                  | 0            |
+|    SelectBlind             | 0.12         |
+|    SellConsumable          | 0.00025      |
+|    SellJoker               | 0.00025      |
+|    SkipBlind               | 0.0679       |
+|    SkipPack                | 0.000718     |
+|    UseConsumable           | 0            |
+| balatro/                   |              |
+|    dead_ends               | 0            |
+|    episodes                | 230          |
+|    max_ante_reached        | 1            |
+|    mean_ante_reached       | 1            |
+|    mean_rounds_beaten      | 0.015        |
+|    truncations             | 0            |
+|    win_rate                | 0            |
+| menu/                      |              |
+|    w_discard_p             | -3.13e-05    |
+|    w_discard_ratio         | 0.000918     |
+|    w_hidden                | 0.00108      |
+|    w_high                  | 0.504        |
+|    w_low                   | 0.504        |
+| run/                       |              |
+|    agent_steps             | 8.81         |
+| time/                      |              |
+|    fps                     | 71           |
+|    iterations              | 2            |
+|    steps_per_second        | 71.4         |
+|    steps_per_second_window | 71.5         |
+|    time_elapsed            | 28           |
+|    total_timesteps         | 2048         |
+| train/                     |              |
+|    approx_kl               | 0.0016730854 |
+|    clip_fraction           | 0            |
+|    clip_range              | 0.2          |
+|    entropy_loss            | -4.91        |
+|    explained_variance      | -0.36        |
+|    learning_rate           | 0.0003       |
+|    loss                    | 0.0387       |
+|    n_updates               | 10           |
+|    policy_gradient_loss    | -0.0113      |
+|    value_loss              | 1.08         |
+---------------------------------------------
+done: 2048 steps in 0.5 min (69 steps/s incl. training); model at runs/bc_finetune_smoke/final.zip

@@ -1,0 +1,16 @@
+[machine] Linux x86_64, 8 physical cores (16 threads), 14.5 GB total, 5.9 GB available -> 5 workers; using 2 workers
+             agent     mode  e66de78  ca0c061
+          run07_s1  sampled        -     6.87
+          run07_s2  sampled        -     6.46
+          run07_s3  sampled        -     6.73
+         run09m_s1  sampled        -     7.04
+         run09m_s2  sampled        -     6.92
+         run09m_s3  sampled        -     7.01
+         run09m_s4  sampled        -     6.94
+         run09m_s5  sampled        -     6.32
+          run10_s1  sampled        -     6.83
+          run10_s3  sampled        -     6.45
+          run10_s4  sampled        -     6.41
+          run10_s5  sampled        -     6.56
+          run10_s6  sampled        -     6.60
+wrote /home/lostcase/personal_projects/balatro_rl/data/jackdaw_ca0c061

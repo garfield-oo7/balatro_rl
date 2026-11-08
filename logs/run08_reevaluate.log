@@ -1,0 +1,11 @@
+             agent     mode  e66de78  ca0c061
+          run08_s1   greedy        -     2.99
+          run08_s2   greedy        -     2.79
+          run08_s3   greedy        -     2.95
+       run08_s1@2M   greedy        -     2.70
+       run08_s2@2M   greedy        -     2.62
+       run08_s3@2M   greedy        -     2.77
+    run08_s1@3.35M   greedy        -     2.94
+    run08_s2@3.35M   greedy        -     2.92
+    run08_s3@3.35M   greedy        -     2.85
+wrote /home/lostcase/personal_projects/balatro_rl/data/jackdaw_ca0c061
