@@ -75,3 +75,25 @@ def test_results_page_renders_one_upgrade_table_per_version_pair(tmp_path, monke
     html = page.upgrade_table("ca0c061", "42404f6")
     assert "7.87" in html and "7.80" in html and "-0.07" in html
     assert "7.00" in page.upgrade_table("e66de78", "ca0c061")
+
+
+def test_own_shop_rows_pair_each_copy_with_the_same_ft01_copy_plus_C(tmp_path, monkeypatch):
+    """The shop-recipe card: own shop minus ft01_sK@1M + C game by game (logs/shop01_primary.py's rule), greedy rows only."""
+    import math
+    import build_results_page as page
+    own, c = [10, 12, 24, 8], [11, 11, 20, 8]                  # differences -1, +1, +4, 0: mean +1, sd sqrt(14/3)
+    rows = [{"agent": "shop01_s1", "mode": "sampled", "seed": 100000 + i, "blinds": 0} for i in range(4)]
+    for k in (1, 2, 3):
+        rows += [{"agent": f"shop01_s{k}", "mode": "greedy", "seed": 100000 + i, "blinds": b} for i, b in enumerate(own)]
+        rows += [{"agent": f"ft01_s{k}@1M+shopC", "mode": "greedy", "seed": 100000 + i, "blinds": b} for i, b in enumerate(c)]
+    _write(tmp_path / "jackdaw_42404f6" / "per_seed.csv", rows)
+    monkeypatch.setattr(page, "DATA", tmp_path)
+    out = page.own_shop_vs_C()
+    assert [r["model"] for r in out] == ["shop01_s1", "shop01_s2", "shop01_s3", "shop01 copies-mean"]
+    s1, cm = out[0], out[-1]
+    assert s1["partner"] == "ft01_s1@1M" and s1["n"] == 4 and s1["wins"] == 1 and s1["c_wins"] == 0
+    assert math.isclose(s1["blinds"], 13.5) and math.isclose(s1["mean"], 1.0)
+    assert math.isclose(s1["ci"], 1.96 * math.sqrt(14 / 3) / 2, rel_tol=1e-5)
+    assert cm["n"] == 12 and cm["wins"] == 3 and math.isclose(cm["mean"], 1.0) and math.isclose(cm["ci"], s1["ci"], rel_tol=1e-5)
+    html = page.own_shop_table(out)
+    assert "+1.00 ± 2.12" in html and "1 of 4 (25.0%)" in html and "3 of 12" in html

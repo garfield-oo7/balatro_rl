@@ -116,6 +116,99 @@ def paired_read(rows: list[dict]) -> str:
                 "decisions into the same network landed below it.")
 
 
+SHOP_VERSION = "42404f6"     # jackdaw version the shop recipes (entries 39-42) trained and were measured on
+SHOP_RECIPES = (("shop01", "shop01: shop head cloned from shop C", "entry 39", "primary"),
+                ("shop01b", "shop01b: the shop head also reads the offered items", "entry 40", "primary"),
+                ("shop01c", "shop01c: shop01b plus a greedy sell rule, no training", "entry 41", "primary"),
+                ("shop01c3", "shop01c3: the same sell rule with ln 3 added to the sell scores", "entry 41", "primary"),
+                ("shop02", "shop02: PPO on shop01b's shop head, 1M steps, hand play frozen", "entry 42", "primary"),
+                ("shop02c", "shop02c: shop02 with shop01c's sell rule", "entry 42, secondary", "secondary"),
+                ("shop02c3", "shop02c3: shop02 with shop01c3's sell rule", "entry 42, secondary", "secondary"))
+
+
+def own_shop_vs_C() -> list[dict]:
+    """Each shop recipe's copy shop0x_sK playing its own shop, minus ft01_sK@1M + shop C (the same hand player with shop C),
+    paired per panel seed, from the greedy rows of jackdaw_<SHOP_VERSION>/per_seed.csv. The rule of logs/shop01_primary.py:
+    mean and 1.96 sd (ddof 1) / sqrt(n) per copy; the copies-mean row averages the three copies game by game first, then
+    takes the same interval over the panel seeds. A win is 24 blinds beaten."""
+    import math
+    import statistics as st
+    path = DATA / f"jackdaw_{SHOP_VERSION}" / "per_seed.csv"
+    if not path.exists():
+        return []
+    blinds: dict[str, dict[int, int]] = {}
+    for r in csv.DictReader(open(path)):
+        if r["mode"] == "greedy":
+            blinds.setdefault(r["agent"], {})[int(r["seed"])] = int(r["blinds"])
+
+    def ci(xs: list[float]) -> tuple[float, float]:
+        return st.mean(xs), 1.96 * st.stdev(xs) / math.sqrt(len(xs))
+
+    rows = []
+    for run, recipe, entry, role in SHOP_RECIPES:
+        copies = []
+        for k in (1, 2, 3):
+            own, base = blinds.get(f"{run}_s{k}"), blinds.get(f"ft01_s{k}@1M+shopC")
+            if not own or not base:
+                continue
+            seeds = sorted(set(own) & set(base))
+            if len(seeds) < 2:
+                continue
+            copies.append((k, seeds, own, base))
+        for k, seeds, own, base in copies:
+            m, h = ci([own[s] for s in seeds])
+            dm, dh = ci([own[s] - base[s] for s in seeds])
+            rows.append(dict(run=run, recipe=recipe, entry=entry, role=role, model=f"{run}_s{k}", partner=f"ft01_s{k}@1M",
+                             n=len(seeds), blinds=round(m, 6), blinds_ci=round(h, 6), wins=sum(own[s] >= 24 for s in seeds),
+                             c_wins=sum(base[s] >= 24 for s in seeds), mean=round(dm, 6), ci=round(dh, 6)))
+        if len(copies) == 3 and all(c[1] == copies[0][1] for c in copies):
+            seeds = copies[0][1]
+            m, h = ci([st.mean(c[2][s] for c in copies) for s in seeds])
+            dm, dh = ci([st.mean(c[2][s] - c[3][s] for c in copies) for s in seeds])
+            rows.append(dict(run=run, recipe=recipe, entry=entry, role=role, model=f"{run} copies-mean", partner="ft01 copies-mean",
+                             n=len(seeds) * 3, blinds=round(m, 6), blinds_ci=round(h, 6),
+                             wins=sum(c[2][s] >= 24 for c in copies for s in seeds),
+                             c_wins=sum(c[3][s] >= 24 for c in copies for s in seeds), mean=round(dm, 6), ci=round(dh, 6), copies=True))
+    return rows
+
+
+def own_shop_table(rows: list[dict]) -> str:
+    out = []
+    for r in rows:
+        games = r["n"]
+        cls = " class=best" if r.get("copies") else ""
+        out.append(f"<tr{cls}><td>{r['recipe']} ({r['entry']})</td><td>{r['model']}</td><td class=num>{r['blinds']:.2f} ± {r['blinds_ci']:.2f}</td>"
+                   f"<td class=num>{r['wins']} of {games} ({100 * r['wins'] / games:.1f}%)</td>"
+                   f"<td class=num>{r['c_wins']} of {games}</td><td class=num>{r['mean']:+.2f} ± {r['ci']:.2f}</td></tr>")
+    return "\n".join(out)
+
+
+def own_shop_read(rows: list[dict]) -> str:
+    cm = {r["run"]: r for r in rows if r.get("copies")}
+    if not all(k in cm for k in ("shop01", "shop01b", "shop02")):
+        return ""
+    s1, s1b, s2 = cm["shop01"], cm["shop01b"], cm["shop02"]
+    t = (f"Each row is one recipe&#39;s copy playing its own shop, minus the same hand player with shop C, game by game on the "
+         f"same 300 panel seeds. Zero means the learned shop does as well as C. shop01 copied C&#39;s decisions and ends "
+         f"{s1['mean']:+.2f} ± {s1['ci']:.2f} blinds per run against C. Reading the offered items (shop01b) brings it to "
+         f"{s1b['mean']:+.2f} ± {s1b['ci']:.2f}")
+    if "shop01c" in cm and "shop01c3" in cm:
+        t += (f", and the sell rules to {cm['shop01c']['mean']:+.2f} (shop01c) and {cm['shop01c3']['mean']:+.2f} (shop01c3)")
+    above = s2["mean"] - s2["ci"] > 0 and all(r["mean"] - r["ci"] <= 0 for k, r in cm.items() if k.startswith("shop01"))
+    t += (f". PPO on the shop head (shop02){' is the first learned shop above C' if above else ' reads'}: "
+          f"{s2['mean']:+.2f} ± {s2['ci']:.2f}, {s2['blinds']:.2f} blinds per run. ")
+    sec = [cm[k] for k in ("shop02c", "shop02c3") if k in cm]
+    if sec:
+        small = all(abs(r["mean"] - s2["mean"]) < 0.1 for r in sec)
+        t += ("Adding the sell rules to shop02 " + ("changes little: " if small else "gives ") +
+              " and ".join(f"{r['run']} {r['mean']:+.2f} ± {r['ci']:.2f}" for r in sec) + ". ")
+    t += (f"Wins are still rare. shop02 won {s2['wins']} of {s2['n']} games ({100 * s2['wins'] / s2['n']:.1f}%); "
+          f"the same hand player with C won {s2['c_wins']}. ")
+    if s2["wins"] < s2["c_wins"]:
+        t += "The learned shop gets further on average, but it wins fewer games than C."
+    return t
+
+
 PAGE_METRICS = ("mean_blinds_beaten", "entropy_loss", "explained_variance")
 
 
@@ -132,7 +225,9 @@ def main() -> None:
     summary2 = read(f"jackdaw_{RECORD}/eval_summary.csv") if (up / "eval_summary.csv").exists() else []
     hist2 = read(f"jackdaw_{RECORD}/eval_histogram.csv") if (up / "eval_histogram.csv").exists() else []
     paired = paired_vs_run07()
-    payload = json.dumps({"series": series, "summary": summary, "hist": hist, "runs": runs, "summary2": summary2, "hist2": hist2, "paired": paired},
+    own = own_shop_vs_C()
+    payload = json.dumps({"series": series, "summary": summary, "hist": hist, "runs": runs, "summary2": summary2, "hist2": hist2, "paired": paired,
+                          "ownshop": [r for r in own if not r.get("copies")]},
                          separators=(",", ":"))
     html = TEMPLATE
     for old, new in UPGRADES:
@@ -140,7 +235,8 @@ def main() -> None:
     html = html.replace("__UPGRADE_NOTE_42404f6__", UPGRADE_NOTE_42404f6).replace("__UPGRADE_READ_42404f6__", UPGRADE_READ_42404f6)
     html = (html.replace("__DATA__", payload).replace("__DATE__", date.today().strftime("%-d %b %Y"))
 
-            .replace("__PAIRED_ROWS__", paired_table(paired)).replace("__PAIRED_READ__", paired_read(paired)))
+            .replace("__PAIRED_ROWS__", paired_table(paired)).replace("__PAIRED_READ__", paired_read(paired))
+            .replace("__OWN_SHOP_ROWS__", own_shop_table(own)).replace("__OWN_SHOP_READ__", own_shop_read(own)))
     OUT.write_text(html)
     print(f"wrote {OUT} ({len(html)//1024} KB)")
 
@@ -304,6 +400,19 @@ tr.best td { background: var(--felt-soft); }
     <details><summary>Table view</summary><div class="tablewrap"><table><thead><tr><th>Recipe</th><th>Model</th><th>Paired with</th><th class="num">Blinds / run with C</th><th class="num">Difference ± 95% CI</th></tr></thead><tbody>
 __PAIRED_ROWS__
     </tbody></table></div></details>
+  </div>
+</div>
+
+<div class="grid one">
+  <div class="card" id="own-shop">
+    <h2>Own shop: the shop recipes (shop01 to shop02)</h2>
+    <p class="note">&ldquo;Own shop&rdquo; means a learned shop head, trained for the shop, makes every shop decision; no scripted shop helps. Each copy keeps ft01&#39;s hand player (training seeds 1 to 3, 1M steps), so every result on each of the 300 panel seeds is subtracted from ft01 at 1M with shop C, the same hand player with the same training seed (entries 39 to 42). A dot is the mean difference in blinds per run; the bar is its 95% interval. Copies-mean rows average the three copies game by game, so they cover 900 games; their &plusmn; is the 95% interval of that average across the 300 panel seeds. shop02c and shop02c3 are secondary rows: shop02 with the two sell rules of entry 41 added. Measured on jackdaw 42404f6, greedy play.</p>
+    <div class="chart" id="c-ownshop"><div class="tip"></div></div>
+    <div class="legend" id="l-ownshop"></div>
+    <div class="tablewrap"><table><thead><tr><th>Recipe</th><th>Copy</th><th class="num">Own shop: blinds / run &plusmn; 95% CI</th><th class="num">Wins</th><th class="num">ft01 + C wins</th><th class="num">Minus ft01 + C &plusmn; 95% CI</th></tr></thead><tbody>
+__OWN_SHOP_ROWS__
+    </tbody></table></div>
+    <p class="read"><b>How to read it.</b> __OWN_SHOP_READ__</p>
   </div>
 </div>
 
@@ -561,9 +670,10 @@ __PAIRED_ROWS__
     document.getElementById(legendId).innerHTML = agents.map(function (a, i) { return '<span><i style="background:' + cols[i] + (ops[i] != null ? ';opacity:' + ops[i] : '') + '"></i>' + a + '</span>'; }).join('');
   }
 
-  function pairedChart(id, legendId, rows) {
+  function pairedChart(id, legendId, rows, opts) {
+    opts = opts || {};
     var box = document.getElementById(id);
-    var C = { other: 'var(--muted)', run10: 'var(--pr-run10)', lookahead: 'var(--pr-look)', clone: 'var(--pr-clone)' };
+    var C = opts.colors || { other: 'var(--muted)', run10: 'var(--pr-run10)', lookahead: 'var(--pr-look)', clone: 'var(--pr-clone)' };
     var W = Math.max(box.clientWidth, 320), rh = 18, gap = 10, m = { l: 150, r: 14, t: 8, b: 34 };
     var y = m.t, pos = [], last = null;
     rows.forEach(function (r) { if (last !== null && r.recipe !== last) y += gap; pos.push(y + rh / 2); y += rh; last = r.recipe; });
@@ -575,19 +685,19 @@ __PAIRED_ROWS__
       svg.appendChild(el('line', { x1: X(v), x2: X(v), y1: m.t, y2: H - m.b, stroke: v === 0 ? 'var(--fg)' : 'var(--grid)', 'stroke-width': v === 0 ? 1.2 : 1 }));
       if (Math.abs(v - Math.round(v)) < 1e-9) svg.appendChild(el('text', { x: X(v), y: H - m.b + 16, 'text-anchor': 'middle', 'class': 'svgt' }, (v > 0 ? '+' : '') + v));
     }
-    svg.appendChild(el('text', { x: m.l + iw / 2, y: H - 4, 'text-anchor': 'middle', 'class': 'svgt' }, 'blinds per run minus the paired run07 copy, both with shop C'));
+    svg.appendChild(el('text', { x: m.l + iw / 2, y: H - 4, 'text-anchor': 'middle', 'class': 'svgt' }, opts.axis || 'blinds per run minus the paired run07 copy, both with shop C'));
     rows.forEach(function (r, i) {
       var cy = pos[i], col = C[r.role];
       svg.appendChild(el('text', { x: m.l - 8, y: cy + 4, 'text-anchor': 'end', 'class': 'svgt' }, r.model === 'lookahead' ? 'lookahead vs ' + r.partner : r.model));
       svg.appendChild(el('line', { x1: X(r.mean - r.ci), x2: X(r.mean + r.ci), y1: cy, y2: cy, stroke: col, 'stroke-width': 2, 'stroke-linecap': 'round' }));
       svg.appendChild(el('circle', { cx: X(r.mean), cy: cy, r: 4.5, fill: col, stroke: 'var(--panel)', 'stroke-width': 2 }));
       var hit = el('rect', { x: m.l, y: cy - rh / 2, width: iw, height: rh, fill: 'transparent' });
-      hit.addEventListener('mousemove', function (ev) { var b = svg.getBoundingClientRect(); tip(box, '<div style="color:var(--muted)">' + r.recipe + '</div><div><i style="background:' + col + '"></i>' + r.model + ' + C minus ' + r.partner + ' + C: ' + (r.mean > 0 ? '+' : '') + r.mean.toFixed(2) + ' ± ' + r.ci.toFixed(2) + '</div><div style="color:var(--muted)">' + r.blinds.toFixed(2) + ' blinds per run with C, ' + r.n + ' panel seeds</div>', ev.clientX - b.left, ev.clientY - b.top); });
+      hit.addEventListener('mousemove', function (ev) { var b = svg.getBoundingClientRect(); tip(box, '<div style="color:var(--muted)">' + r.recipe + '</div><div><i style="background:' + col + '"></i>' + (opts.tipLine ? opts.tipLine(r) : r.model + ' + C minus ' + r.partner + ' + C') + ': ' + (r.mean > 0 ? '+' : '') + r.mean.toFixed(2) + ' ± ' + r.ci.toFixed(2) + '</div><div style="color:var(--muted)">' + r.blinds.toFixed(2) + (opts.blindsLabel || ' blinds per run with C') + ', ' + r.n + ' panel seeds</div>', ev.clientX - b.left, ev.clientY - b.top); });
       hit.addEventListener('mouseleave', function () { untip(box); });
       svg.appendChild(hit);
     });
     box.insertBefore(svg, box.firstChild);
-    document.getElementById(legendId).innerHTML = [['run10', 'run10 (last PPO recipe)'], ['other', 'earlier PPO recipes'], ['clone', 'clones (teacher01, slot01, gapw01)'], ['lookahead', 'scripted lookahead']].map(function (p) { return '<span><i style="background:' + C[p[0]] + '"></i>' + p[1] + '</span>'; }).join('');
+    document.getElementById(legendId).innerHTML = (opts.legend || [['run10', 'run10 (last PPO recipe)'], ['other', 'earlier PPO recipes'], ['clone', 'clones (teacher01, slot01, gapw01)'], ['lookahead', 'scripted lookahead']]).map(function (p) { return '<span><i style="background:' + C[p[0]] + '"></i>' + p[1] + '</span>'; }).join('');
   }
 
   function draw() {
@@ -603,6 +713,12 @@ __PAIRED_ROWS__
   if ((D.hist2 || []).length) histChart('c-run07', 'l-run07', D.hist2, ['run06_s1 greedy', 'run07_s1 greedy', 'run06_s2 greedy', 'run07_s2 greedy', 'run06_s3 greedy', 'run07_s3 greedy'], ['var(--felt)', 'var(--gold)', 'var(--felt)', 'var(--gold)', 'var(--felt)', 'var(--gold)'], [0.45, 0.95, 0.45, 0.95, 0.45, 0.95]);
   if ((D.hist2 || []).some(function (r) { return /^run08_s\d\+shopC/.test(r.agent); })) histChart('c-run08', 'l-run08', D.hist2, ['run07_s1+shopC greedy', 'run08_s1+shopC greedy', 'run07_s2+shopC greedy', 'run08_s2+shopC greedy', 'run07_s3+shopC greedy', 'run08_s3+shopC greedy'], ['var(--s4)', 'var(--felt)', 'var(--s4)', 'var(--felt)', 'var(--s4)', 'var(--felt)'], [0.45, 0.95, 0.45, 0.95, 0.45, 0.95]);
   if ((D.paired || []).length) pairedChart('c-paired', 'l-paired', D.paired);
+  if ((D.ownshop || []).length) pairedChart('c-ownshop', 'l-ownshop', D.ownshop, {
+    colors: { primary: 'var(--felt)', secondary: 'var(--muted)' },
+    axis: 'blinds per run with its own shop minus the same copy of ft01 with shop C',
+    tipLine: function (r) { return r.model + ' own shop minus ' + r.partner + ' + C'; },
+    blindsLabel: ' blinds per run with its own shop',
+    legend: [['primary', 'shop recipes'], ['secondary', 'secondary rows (shop02c, shop02c3)']] });
   if ((D.hist2 || []).some(function (r) { return /\+shopC/.test(r.agent); })) histChart('c-shop', 'l-shop', D.hist2, ['run07_s1 greedy', 'run07_s1+shopC greedy', 'run07_s2 greedy', 'run07_s2+shopC greedy', 'run07_s3 greedy', 'run07_s3+shopC greedy'], ['var(--gold)', 'var(--s4)', 'var(--gold)', 'var(--s4)', 'var(--gold)', 'var(--s4)'], [0.45, 0.95, 0.45, 0.95, 0.45, 0.95]);
   histChart('c-menu', 'l-menu', D.hist, ['run05r_s1 greedy', 'run06_s1 greedy', 'run05r_s2 greedy', 'run06_s2 greedy', 'run05r_s3 greedy', 'run06_s3 greedy'], ['var(--s4)', 'var(--felt)', 'var(--s4)', 'var(--felt)', 'var(--s4)', 'var(--felt)'], [0.45, 0.95, 0.45, 0.95, 0.45, 0.95]);
   histChart('c-fix', 'l-fix', D.hist, ['run03_s1@2M greedy', 'run04_s1 greedy', 'run03_s2@2M greedy', 'run04_s2 greedy', 'run03_s3@2M greedy', 'run04_s3 greedy'], ['var(--s4)', 'var(--s3)', 'var(--s4)', 'var(--s3)', 'var(--s4)', 'var(--s3)'], [0.4, 1, 0.4, 1, 0.4, 1]);

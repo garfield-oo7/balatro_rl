@@ -1,0 +1,6 @@
+shop02_s1: num_timesteps=1001472 lr_sched=0.0001 ent=0.01 seed=1 n_envs=4 requires_grad_all=True opt_params=27/27 adam_state=16 no_state=11 adam_steps=[9780.0] lr_in_opt=0.0001
+   no Adam state: ['action_net', 'menu_weights', 'mlp_extractor.policy_net.0', 'mlp_extractor.policy_net.2', 'slot_head.0', 'slot_head.2']
+shop02_s2: num_timesteps=1001472 lr_sched=0.0001 ent=0.01 seed=2 n_envs=4 requires_grad_all=True opt_params=27/27 adam_state=16 no_state=11 adam_steps=[9780.0] lr_in_opt=0.0001
+   no Adam state: ['action_net', 'menu_weights', 'mlp_extractor.policy_net.0', 'mlp_extractor.policy_net.2', 'slot_head.0', 'slot_head.2']
+shop02_s3: num_timesteps=1001472 lr_sched=0.0001 ent=0.01 seed=3 n_envs=4 requires_grad_all=True opt_params=27/27 adam_state=16 no_state=11 adam_steps=[9780.0] lr_in_opt=0.0001
+   no Adam state: ['action_net', 'menu_weights', 'mlp_extractor.policy_net.0', 'mlp_extractor.policy_net.2', 'slot_head.0', 'slot_head.2']

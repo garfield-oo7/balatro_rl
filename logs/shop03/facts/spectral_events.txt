@@ -1,0 +1,3 @@
+shop02_s1 arm A: spectral packs opened 2 {'p_spectral_jumbo_1': 2}; spectral card events {('OpenBooster', 'p_spectral_jumbo_1'): 2, ('PickPackCard', 'c_familiar'): 1, ('PickPackCard', 'c_ouija'): 1}
+shop02_s2 arm A: spectral packs opened 0 {}; spectral card events {}
+shop02_s3 arm A: spectral packs opened 0 {}; spectral card events {}
