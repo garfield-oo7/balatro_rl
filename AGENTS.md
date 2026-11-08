@@ -143,6 +143,16 @@ Why each skill was adopted, and the project-specific skills still to write (`exp
 - **Panel**: the fixed set of evaluation seeds every agent plays (300 seeds, offset 100000),
   so results are paired. **Training seed**: the `--seed` that initialises the network and the
   episode streams; training never sees panel seeds.
+- **Two meanings of "seed"** (owner, 8 Nov 2026): always say which one.
+
+  | | Training seed (agent copy) | Game seed (deal) |
+  |---|---|---|
+  | What it is | One trained copy of a recipe: its starting weights and its stream of training deals | One game: deck order, shops, boss blinds |
+  | Typical count | 3 per recipe (seed 1, 2, 3) | about 12,000 training deals per copy at 1M steps (never reused); 300 panel deals per copy |
+  | Names | `_s1`, `_s2`, `_s3` | training `TRAIN<K>x<worker>_<episode>`; panel 100000-100299 |
+  | Shared between agents? | no | the panel is the same 300 deals for every agent |
+
+  A recipe's result is 3 copies x 300 panel games = 900 evaluation games, paired by panel seed.
 - **Greedy / sampled**: at evaluation, take the most probable action vs. draw from the policy.
 - **Recipe**: wrapper + reward table + hyperparameters + step budget. A **run** is one trained
   copy of a recipe; copies of the same recipe differ a lot (0.43 to 2.06 blinds at 1M steps),
