@@ -57,3 +57,19 @@ Evidence: notebook entry 42; notes/decisions/advisor/shop02_result.md sections 4
 | # | Question | Kind | Options | Recommendation | Owner's answer | Rule taken |
 |---|---|---|---|---|---|---|
 | L1 | Add economy fields (buys by set, Planets, consumables, cash at entry, interest, reroll spend, jokers at end) to shop02's readouts as a dated amendment before they ran? | refining | A. yes / B. no | A | No answer before the readouts ran at 00:23 SGT 8 Nov (asked in four heartbeat replies) | Closed: readouts ran as frozen; the economy numbers in entry 42 come from the result review, after the freeze (trail review flag 7) |
+
+## Round 4: shop03's plan (asked 8 Nov 2026)
+
+Evidence: `notes/decisions/shop03_facts.md`, `notes/decisions/shop03_plan.md` (planned by the advisor tool, Claude
+Fable); Spectral items from `notes/research/spectral_cards.md` section 4 (steer from the shop02 thread, 8 Nov).
+
+| # | Question | Kind | Options | Recommendation | Owner's answer | Rule taken |
+|---|---|---|---|---|---|---|
+| 1 | Add a control arm? shop03 minus shop02 mixes "hand play trains" with "the shop head trains 1M more". A control (shop02's head trained 1M more with hand play still frozen, after shop03's seeds, about 8 h more) separates them. This goes beyond round 3's option A | blocking | A. Yes, control after shop03. B. No, shop03 alone (attribution stays open) | A | | |
+| 2 | Report the jackdaw Spectral mismatches M1-M5 upstream (repro scripts and an issue; no compute)? M1 (Ectoplasm) and M3 (Ankh) could become loopholes once hand play trains | refining | Yes / no | Yes | | |
+| 3 | A scripted pack rule: always take The Soul or Black Hole when an open pack shows one? Effect too small to measure alone | refining | A. Only alongside another change, not in shop03. B. Now | A | | |
+| 4 | A Spectral-pack teacher arm (C3-style, about a day of work; C3's Arcana version measured no gain)? | refining | Not now / now | Not now | | |
+| 5 | A Spectral guard in shop03: panels also record selling and consumable use during blinds (today only shop-phase events are kept), with Ectoplasm-twice and Ankh-keeps-Negative as review triggers | refining | Yes / no | Yes | | |
+| 6 | Drop the sell-rule rows (shop03c / shop03c3)? On shop02 they measured +0.05 and -0.01 | refining | Drop / keep | Drop | | |
+| 7 | No pre-registered 2M extension for shop03 (a continuation would get its own pre-registration) | refining | Agree / extend rule as shop02 | Agree | | |
+| 8 | Approve shop03's plan (`shop03_plan.md`) for build, fresh-Fable freeze and launch? | blocking | Yes / changes | Yes | | |
