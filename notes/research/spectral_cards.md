@@ -204,6 +204,10 @@ a measure of what any agent gains from opening the packs.
   its config has no `max_highlighted`, so `get_consumable_target_info` returns no targets
   (`jackdaw/env/action_space.py:519-522`) and Aura is one action applied to the default card, the first editionless
   one (`default_use_targets`, `consumables.py:313-354`). The Rust 0.2.3 env behaves the same, per that thread.
+  This is an env gap, not game behaviour: in 1.0.1o the player picks Aura's card (`can_use_consumeable` requires
+  exactly one highlighted editionless card), and the 42404f6 engine applies a chosen target correctly
+  (`UseConsumable(card_index=0, target_indices=(5,))` put Foil on hand card 5). Owner, 8 Nov: the agent should
+  choose. Passed to the Rust-upgrade thread for the port and for an upstream PR.
   Cards without a choice (Familiar, Immolate, Sigil, The Soul, ...) are one action.
   `SellConsumable` (type 10) sells a held one.
 - **Masks.** Both the mask and the executor go through `consumable_block_reason` → `can_use_consumable`
