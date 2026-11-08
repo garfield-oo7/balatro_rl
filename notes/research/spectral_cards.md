@@ -198,9 +198,13 @@ a measure of what any agent gains from opening the packs.
 ## 3. How the environment exposes Spectral cards
 
 - **Actions.** Picking from an open pack is `PickPackCard` (type 14) and using a held one is `UseConsumable`
-  (type 11). For a card that targets one hand card (the four seals, Aura, Cryptid) jackdaw's flat action table lists
+  (type 11). For a card that targets one hand card (the four seals, Cryptid) jackdaw's flat action table lists
   one action per legal hand card (`jackdaw/env/gymnasium_wrapper.py:361-378`, using `get_consumable_target_info`), so
-  the agent chooses the target. Cards without a choice (Familiar, Immolate, Sigil, The Soul, ...) are one action.
+  the agent chooses the target. **Aura is the exception** (corrected 8 Nov, found by the Rust-upgrade thread):
+  its config has no `max_highlighted`, so `get_consumable_target_info` returns no targets
+  (`jackdaw/env/action_space.py:519-522`) and Aura is one action applied to the default card, the first editionless
+  one (`default_use_targets`, `consumables.py:313-354`). The Rust 0.2.3 env behaves the same, per that thread.
+  Cards without a choice (Familiar, Immolate, Sigil, The Soul, ...) are one action.
   `SellConsumable` (type 10) sells a held one.
 - **Masks.** Both the mask and the executor go through `consumable_block_reason` → `can_use_consumable`
   (`consumables.py:232-285, 397-478`), so an offered action never raises. Hand cards need a dealt hand: outside a
