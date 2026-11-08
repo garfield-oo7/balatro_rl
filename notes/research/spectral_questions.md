@@ -117,3 +117,6 @@ Facts the questions rest on:
 "Move to the Rust development of jackdaw-balatro rather than sticking to the Python implementation ... port all of our
 work from Python to Rust." The go/no-go is settled: GO. Relayed to the running Rust-upgrade thread
 (mcp:f39c3c4d-34db-4f61-bfed-001b214b9cfd), whose plan comes back to the owner before anything is built.
+Owner, same evening: every stage of the port reviewed by GPT-6.1-Sol and Claude Opus in parallel, both must agree;
+port one-to-one (only Rust's game-rule fixes differ, each listed); the council's joint agreement stands in for the
+owner's plan approval; then the project continues on Rust. Relayed to the upgrade thread.
