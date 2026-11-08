@@ -72,4 +72,4 @@ Fable); Spectral items from `notes/research/spectral_cards.md` section 4 (steer 
 | 5 | A Spectral guard in shop03: panels also record selling and consumable use during blinds (today only shop-phase events are kept), with Ectoplasm-twice and Ankh-keeps-Negative as review triggers | refining | Yes / no | Yes | | |
 | 6 | Drop the sell-rule rows (shop03c / shop03c3)? On shop02 they measured +0.05 and -0.01 | refining | Drop / keep | Drop | | |
 | 7 | No pre-registered 2M extension for shop03 (a continuation would get its own pre-registration) | refining | Agree / extend rule as shop02 | Agree | | |
-| 8 | Approve shop03's plan (`shop03_plan.md`) for build, fresh-Fable freeze and launch? | blocking | Yes / changes | Yes | | |
+| 8 | Approve shop03's plan (`shop03_plan.md`) for build, fresh Opus 5.5 freeze review and launch? | blocking | Yes / changes | Yes | | |

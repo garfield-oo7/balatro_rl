@@ -70,7 +70,7 @@ Registry rows (`reevaluate.py` ROWS, `scripted_shop.py` RECIPE_FLAGS) for shop03
 start offset, update-health and inverse-trunk checks, test-first; `scripts/shop03_lanes.sh` from shop02's lane
 (per seed: train with the watcher, panels plain + arms A and C, then primary and readouts; then the control arm);
 the hand-play drift recorder and readout; the events change with its identity replay. Tests, then a 5-minute
-steps/s measurement on a quiet box (the smoke's 47-70 steps/s was taken under load 9-10). Then the fresh Fable freeze.
+steps/s measurement on a quiet box (the smoke's 47-70 steps/s was taken under load 9-10). Then the fresh Opus 5.5 freeze.
 
 ## Cost
 Training 1M per seed at the planning figure 80-100 steps/s: 2.8-3.5 h, three seeds 8.5-10.5 h; panels about 20 min per
