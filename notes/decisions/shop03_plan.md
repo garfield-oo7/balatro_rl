@@ -1,8 +1,8 @@
 # shop03 plan (8 Nov 2026, for the owner's approval; nothing built yet)
 
 Planned by the advisor tool (Claude Fable) from `notes/decisions/shop03_facts.md`; each claim it relied on was checked
-against the code and logs (campaign log, 8 Nov). After the owner's answers (round 4, `owner_questions.md`), a FRESH
-Fable sub-agent reviews and freezes the pre-registration; then build, test, launch.
+against the code and logs (campaign log, 8 Nov). After the owner's answers (round 4, `owner_questions.md`), a FRESH Opus 5.5
+sub-agent (owner rule 9 Nov: no Fable sub-agents) reviews and freezes the pre-registration; then build, test, launch.
 
 ## Question
 Does training hand play (trunk unfrozen) from shop02's finals, with shop02's shop head and critic, lr 1e-4, its own
