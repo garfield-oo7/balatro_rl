@@ -97,6 +97,9 @@ debuffed six. G203 is never admitted (edit (e)).
 4. `train_ppo_baseline.py` still calls `reevaluate.jackdaw_commit()` in its manifest (raises on the wheel): Stage 4. Readers
    of `runs/<name>/` do not yet know the `jackdaw_0.2.3/` level.
 5. The 22 later-stage readers of `raw_state` (facts F3) move with their stages (2 and 3).
+   **Stage 6 obligation:** `pytest -q` on `main` must pass after activation, so the four old tests that read `raw_state`
+   (`test_forced_card.py`, `test_win_terminates.py`, `test_full_combo_table.py`, `test_wrapper_terminals.py`) are ported or
+   retired by then; until then they stay green in the frozen checkout as the record.
 6. Not ported here: `test_wrapper_terminals.py`'s two `needs_model` tests and the curve-exporter test (Stage 3 consumers);
    `test_run10_recipe.py`'s menu part (Stage 2).
 7. Linux core use: two overlaps of about 80 s on 2 cores (builder, steps 2-3) and short utility runs without `taskset`
