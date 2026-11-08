@@ -1,0 +1,85 @@
+# Stage 2: scoring stack (report for the council)
+
+Plan row 2 (`notes/decisions/advisor/jackdaw_rust_upgrade_plan.md:159`), sections 3 and 5. Facts: `stage2/facts.md`;
+build plan: `stage2/plan_draft.md` (steps 0-14). Decision log: `notes/decisions/jackdaw_rust_upgrade_campaign.tsv`.
+
+## Decisions taken before the build (council confirms at the gate)
+
+The coordinator took these on 9 Nov after consulting the built-in advisor tool. Each one can be objected to at the
+Stage 2 gate. Each was checked against the code as cited.
+
+1. **Q1, which `Scorer.bounds` fields are at parity: OWNER QUESTION (blocks step 4 only).**
+   - What the plan says: plan:209-211 requires parity for "every field `Scorer.bounds` returns ... whether or not a
+     current caller reads it".
+   - What each side has: 42404f6's `ScoreResult` has 12 fields (`py:engine/scoring.py:134-172`). Rust's `Score` has 6.
+     Two of the 12, `breakdown` (debug strings) and `saved` (Mr. Bones, `scoring.py:575-606`), have no Rust counterpart,
+     so the literal clause cannot be met.
+   - Readers, checked by grep over `scripts/` and `tests/`: no caller of `Scorer.bounds` reads `breakdown`, `saved`,
+     `joker_creates`, `scoring_cards` or `cards_destroyed`. The `scoring_cards` uses at `baselines.py:221` and
+     `proto_discard_feature.py:41` come from `evaluate_hand`, not from a `ScoreResult`. `jokers_removed` is read only by
+     `BoardSequence` (`pure_score.py:334`, Stage 3).
+   - Recommendation put to the owner:
+     - compare total, chips, mult, hand type, dollars and debuffed, plus `scoring_cards` (`Game.scoring_cards`);
+     - compare `jokers_removed`, `cards_destroyed` and `joker_creates` from a stepped clone;
+     - record `breakdown` and `saved` as not produced, with no reader.
+   - Steps 1-3 and 5 do not depend on Q1 and go ahead.
+2. **Q2, `hide_in_base_obs` on Rust: (A) the identity, gated.**
+   - 42404f6's encoder already drops face-down cards (`py:env/observation.py:340-348`). The helper's 80-state probe
+     found it a no-op.
+   - 0.2.3's encoder tests `facing == Back` too (`up: crates/jackdaw-env/src/observation.rs:840, 868, 931`).
+   - Step 7's A gate on `global`/`hand_card` checks every face-down kind of step 2.3. Any difference switches the port
+     to (B), the plan's visible-only board scatter (plan:103).
+3. **Q3, deck order: closed by Stage 1 evidence.** Stage 1's `matched_diff` reports `ORDER:<area>` whenever an area holds
+   the same cards in another order (`tests/test_rs_support.py:371-376`; harness test `tests/test_rs_harness.py:60`). The
+   strict T gate replayed about 10,000 steps through draws, discards and shuffles. Every `ORDER:deck` event was a named
+   class (G38 pack routing, `tests/test_rs_allowlist.py:23, 26`).
+   - The discard menu must read the deck from the same list order: the snapshot's `areas.deck`, bottom = index 0.
+   - Step 8 also asserts equal drawn cards per draw, so a different read path is caught there.
+4. **Q4, the policy for C's 300 games: (B) for all four envs, plus (D) for the honest and discard envs.**
+   - (B) is the `test_score_check` policy: the menu argmax half the time, otherwise random.
+   - (D) uses run07_s1 for the honest env and a run10 checkpoint for the discard env.
+   - A checkpoint only drives play: this is inference, not training. C compares nothing between agents, so it needs no
+     pre-registration under rule 6. No claim about any model follows from it.
+5. **Seeds.** Stage 2 uses a fresh block, 751001 upward. The helper's probes used 720001-720400. Stage 1's speed bench
+   used 720001-741777 (`stage1/speed/report.md:75`). The coordinator's `discards_left` probe used 750001-750015. The
+   draft's 720101+, 720301+ and 721001+ move into the new block. Every data file passes the seed check (panel
+   100000-100299, pilot 200000-200029).
+6. **Golden-walk counts: a reading, not an amendment.**
+   - The row's 2,357 + 2,353 are the panel-seed walks (`notes/decisions/jackdaw_upgrade_facts.md:109, 212`). The row
+     itself says "regenerated ... non-panel seeds", so the same protocol runs on other seeds and gives other counts.
+   - The minimums carried over are the frozen tests' assertions:
+     - at least 800 scored states (`tests/test_pure_score.py:98`);
+     - at least 50 states where the bounds differ (`tests/test_honest_view.py:172`);
+     - at least 4 face-down states (`:173`).
+7. **Q5-Q10, the helper's recommendations adopted.**
+   - Q5: converter and exporter in `tests/parity/`, not named `test_*.py`, run explicitly with `py-42404f6`, excluded
+     from collection on `main`.
+   - Q6: test that the static and dynamic deterministic classes agree.
+   - Q7: `BoardSequence` belongs to Stage 3.
+   - Q8: T for the hand-feature stacks (step 11), on fixed tapes.
+   - Q9: Part B's 20 matched boards run in step 1.
+   - Q10: Stage 2 compares against regenerated 42404f6 records; the native `tests/fixtures/0.2.3/` golden files are
+     Stage 4.
+   - R1-R5 adopted as written in `plan_draft.md`.
+
+## Finding for the owner (not a port change): the discard menu's out-of-date `discards_left`
+
+`discard_menu.compute_discard_menu` gates on the top-level `raw["discards_left"]` (`scripts/discard_menu.py:83`).
+42404f6 writes that key only inside a play (`py:engine/game.py:671`). The live counter is
+`current_round.discards_left`.
+
+Coordinator probe on 42404f6 (`make_env(discard_menu=True)`, random play, 15 games on seeds 750001-750015, one core):
+- of 104 hand-play states, 26 had no top-level key;
+- all 26 were the first hand of a game, and on each the discard menu was all zeros although discards were left;
+- 33 more held an out-of-date value.
+
+The helper's probe gave 184 of 320 states differing (`stage2/facts.md` section 4).
+
+Recipes affected: every recipe with `discard_menu: true` in `runs/*/config.json` on `main`:
+- run10;
+- ft01;
+- shop02;
+- the shop01 label, teacher01 and slot01 runs.
+
+The port keeps this behaviour exactly (owner rule 1: a per-episode memo reproduces it). Correcting it would be a
+recipe change, so it needs its own pre-registered experiment. It goes to the owner as a post-mortem item.
