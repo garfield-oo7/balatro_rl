@@ -33,6 +33,7 @@
 | 700030 | 700030 / 700030 | 9 / 9 | 1 | none | | | | | |
 
 identical to the end: 30 of 30; first divergent field: {}
+hand decisions with scores: 201; best score equal: 201; combos scored: 43422, combo and total equal: 43422
 Rust player notes: none
 
 ## greedy-discard (Rust file rs_greedy-discard.json)
@@ -70,5 +71,6 @@ Rust player notes: none
 | 700030 | 700030 / 700030 | 34 / 34 | 3 | none | | | | | |
 
 identical to the end: 30 of 30; first divergent field: {}
+hand decisions with scores: 559; best score equal: 559; combos scored: 119090, combo and total equal: 119090
 Rust player notes: none
 

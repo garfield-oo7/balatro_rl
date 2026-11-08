@@ -54,3 +54,19 @@ def shop_board(base: dict, spec: dict, ids: list, k: int) -> Game:
     d["game"]["blind_on_deck"] = "Small"
     seeded_rng(d, f"NOPEEK{spec['seed_base'] + k}")
     return Game.from_dict(d)
+
+def swap_board(live: dict, node_ids: list, extra_hands_left: int = 1) -> Game:
+    """Swap route (plan section 3, lookahead): hand = the node hand; deck = (live deck + live hand) minus the node hand,
+    so the deck length and the deck-plus-hand multiset are the live ones; counters fixed at live hands_left + 1; the
+    live rng (copy mode); The Hook disabled; Cerulean Bell's forced selection cleared."""
+    d = copy.deepcopy(live)
+    pool = {c["sort_id"]: c for a in ("deck", "hand") for c in d["areas"][a]}
+    ids = set(node_ids)
+    d["areas"]["hand"] = [pool[i] for i in node_ids]
+    d["areas"]["deck"] = [c for c in d["areas"]["deck"] + live["areas"]["hand"] if c["sort_id"] not in ids]
+    d["areas"]["deck"] = [pool[c["sort_id"]] for c in d["areas"]["deck"]]
+    d["current_round"]["hands_left"] += extra_hands_left
+    if d["blind"]["key"] == "bl_hook": d["blind"]["disabled"] = True
+    if d["blind"]["key"] == "bl_final_bell":
+        for c in d["areas"]["hand"]: c["ability"]["forced_selection"] = None
+    return Game.from_dict(d)

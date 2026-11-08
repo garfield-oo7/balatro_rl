@@ -17,7 +17,7 @@ Code: `notes/decisions/rust_port/stage0/`. Decision log: `notes/decisions/jackda
 | (i) | Exact bounds by board edit vs `Scorer.bounds`, combo by combo, 200 transferred states; certain-effect cases; Lucky at `normal` 8; Bull/Bootstraps `dollar_buffer` reproducer; Matador x boss | **exact on every field** for 260 states (13 variants, 3,128 combos x low/high) and 90 Matador x boss fixtures; Lucky under Bull/Bootstraps at `normal` 8 exact by a `lucky_money` stream edit (the predicted owner question has a local route); `dollar_buffer` differences pass the gate (Lucky high 476/476, Tooth+Matador 14/14); Cerulean Bell not yet covered | `stage0/i/` |
 | (ii) | `NOPEEK` boards vs Python `PseudoRandom` sequences; provenance test; scoring-path `pseudorandom` key audit | not started | |
 | (iii) | Shop-origin boards via `from_dict`; Hiker, debuffed, scaling, editioned, Planet levels; `_passives` by engine step, 150 jokers, add and remove | `_passives`: **exact 1,816/1,816**; shop C stage-1 boards (pad route): **192/200 boards exact, 27,440 previews; the 8 others are the Bull/Bootstraps `dollar_buffer` fix (33 combos exact with it switched off) plus 1 Lucky-money combo open (goes to (i))** | `stage0/iii/` |
-| (iv) | Frozen-context tally routes (swap, pad) per full-deck reader and per combination, every sampled-hand caller; `from_dict` recomputes `tally` | pad route on shop C stage 1: exact for Blue, Steel, Stone, Erosion, Driver's License alone and combined (in the (iii) boards); swap route and the other callers: not started | `stage0/iii/` |
+| (iv) | Frozen-context tally routes (swap, pad) per full-deck reader and per combination, every sampled-hand caller; `from_dict` recomputes `tally` | **pad** (shop C stage 1, `hand_pool` uses the same boards and seeds): exact, every reader alone and combined ((iii)); **swap** (lookahead, depth 1 and 2 nodes): exact 2,638/2,638 combos; **swap + low bound** (discard menu, honest counters): exact 2,587/2,587; `from_dict` derives the tallies from the areas (no stored tally; every edited deck scored right). Still open: `deck_value` (C3) and `BoardSequence` ((x)) | `stage0/iii/` |
 | (v) | `debug_add` refill vs per-hand board: board classes where bit-equal | **measured**: refill equals the per-hand board on every combo when the sampled cards carry only default per-card fields (front, seal, edition, enhancement) and the board has no full-deck reader and no random effect; differs with Hiker `perma_bonus`, with Steel/Stone/Erosion/License/Wild readers, and on random boards (shared rng); 29 us vs 4.5 ms per hand | `stage0/v/refill_result.txt` |
 | (vi) | `CompatGymEnv` tables vs 42404f6 entry for entry on transferred states (oversized, forced selection) | not started | |
 | (vii) | Divergence depth: greedy, greedy-discard, 30 non-panel seeds, both engines | not started | |
@@ -34,6 +34,8 @@ Code: `notes/decisions/rust_port/stage0/`. Decision log: `notes/decisions/jackda
 | Matador x Tooth/Hook/Psychic/Eye/Mouth | caller edits (Hook disabled, Tooth pre-charge) | yes; Tooth+Bootstraps by the `dollar_buffer` gate (14/14) | (i) below | as above |
 | shop C stage-1 boards, every full-deck reader alone and combined | pad route | yes (192/200 boards; 8 = `dollar_buffer`, Gold seal gate 33/33, 1 Lucky open) | (iii) below | 1.7 ms per preview |
 | `debug_add` refill (optimisation only) | clone + `debug_add` on an empty-hand board | yes only for: default per-card fields, no full-deck reader, deterministic board (Lucky cards in the sample count as random); else per-hand board | (v) | 29 us vs 4.5 ms per hand |
+| lookahead nodes (depth 1, 2), every full-deck and counter reader alone and combined | swap: deck = live deck + hand minus node hand; `hands_left + 1` | yes, 2,638/2,638 | (iv) | one `from_dict` per node (about 2.5 ms) |
+| discard menu (honest view, low bound) | swap + low-bound edits, live `hands_left` | yes, 2,587/2,587 | (iv) | as above plus the low edits |
 | `_passives`, all 150 jokers, add and remove, editions, debuffed, decayed Turtle Bean, Oops with Oops, Eternal, crowded board | throwaway snapshot + `BuyCard` / in-place `SellCard`; clear `added_to_deck` and `eternal` on the throwaway | yes, 1,816/1,816 | (iii) below | about 5 ms per case (9.3 s / 1,816 incl. JSON) |
 
 ### (iii) `_passives` by engine step (prototype result, 9 Nov)
@@ -127,6 +129,22 @@ Caveat, stated for the reviewers: "impossible" is `odds = 1e308` (or N = 1e-300)
 Not yet covered here: Cerulean Bell (an Ante 8 boss; needs a forced-selection fixture), Ancient/Idol-type boards, Oops at
 two copies with Lucky (normal 4). Cost: about 2 previews per combo on one `from_dict` board each; 25 s for 6,256
 previews including JSON.
+
+### (iv) frozen-context routes (prototype result, 9 Nov)
+
+Lookahead (`stage0/iv/swap_py.py`, `swap_rs.py`, `board.swap_board`): 80 `selecting_hand` states from the walk tapes,
+each with one reader group injected (Blue; Steel + Stone; Erosion; Driver's License; Acrobat + Dusk; Banner + Mystic
+Summit; all of them with Bull; plain), 5 Steel, 4 Stone and 11 Bonus cards in the deck and a Steel card in hand, and on
+every other state 6 deck cards destroyed so Erosion reads 52 - 46 (checked: Erosion changes the total on all 82 combos
+tried). Nodes as `Lookahead` builds them (play the best combo or discard a keep-set complement, refill from the local
+deck, then one more play: depth 1 and 2), each scored on the frozen `prepare_state` view in copy mode. Rust: hand =
+the node hand, deck = (live deck + live hand) minus the node hand, `hands_left + 1` fixed, live rng. **2,638/2,638
+combos exact.**
+Discard menu (same scripts, `S0IV_MODE=discard`): the honest view (`honest_scoring_view(player_view(raw))`, face-down
+states skipped as Python skips them), `best_low`'s inner low pass per combo; reader groups plus Bloodstone + Misprint,
+Bootstraps + Matador, Space + Oops. Rust: the swap board with the live `hands_left` (the view pre-lowered it) and the
+(i) low-bound edits, Tooth pre-charge. **2,587/2,587 combos exact.** No Tooth state occurred in these walks (Stage 2's
+discard fixtures include Bootstraps under The Tooth, as the plan requires).
 
 ## Owner questions raised at this gate
 
