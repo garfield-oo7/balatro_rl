@@ -1,0 +1,31 @@
+--- frozen:golden_walk
++++ golden_py:golden_walk
+@@ -1 +1 @@
+-def golden_walk(seeds: int = 120, steps: int = 200, record=None, env_factory=None):
++def golden_walk(seeds: int = 120, steps: int = 200, record=None, env_factory=None, seed_offset: int = 100_000):
+@@ -6 +6 @@
+-        obs, _ = env.reset(seed=100_000 + k)
++        obs, _ = env.reset(seed=seed_offset + k)
+@@ -12 +12 @@
+-                record(100_000 + k, step, env, obs)
++                record(seed_offset + k, step, env, obs)
+--- frozen:collect_obs
++++ golden_py:collect_obs
+@@ -1 +1 @@
+-def collect_obs(seeds: int = 120, steps: int = 200) -> dict[str, np.ndarray]:
++def collect_obs(seeds: int = 120, steps: int = 200, seed_offset: int = 100_000) -> dict[str, np.ndarray]:
+@@ -6 +6 @@
+-    golden_walk(seeds, steps, rec)
++    golden_walk(seeds, steps, rec, seed_offset=seed_offset)
+--- frozen:collect_honest_obs
++++ golden_py:collect_honest_obs
+@@ -1 +1 @@
+-def collect_honest_obs(seeds: int = 120, steps: int = 200) -> dict[str, np.ndarray]:
++def collect_honest_obs(seeds: int = 120, steps: int = 200, seed_offset: int = 100_000, swap_seeds=(100001, 100002, 100003, 100004)) -> dict[str, np.ndarray]:
+@@ -5 +4,0 @@
+-    from test_pure_score import golden_walk
+@@ -13,2 +12,2 @@
+-    golden_walk(seeds, steps, rec, env_factory=lambda: HandSummaryWrapper(RunWrapper(make_base_env(seed_prefix="GOLD")), scored_menu=True, honest=True))
+-    for seed in (100001, 100002, 100003, 100004):
++    golden_walk(seeds, steps, rec, env_factory=lambda: HandSummaryWrapper(RunWrapper(make_base_env(seed_prefix="GOLD")), scored_menu=True, honest=True), seed_offset=seed_offset)
++    for seed in swap_seeds:

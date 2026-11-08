@@ -1,0 +1,1 @@
+{"mode": "legacy", "seeds": 120, "states": 2147, "scored_states": 1158, "counter_moved_in_export": 0}

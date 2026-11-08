@@ -1,0 +1,1 @@
+{"actions": 500, "part": "stage2", "states": 202, "fixture_pick": 0, "nonzero": 133, "memo_absent": 41, "memo_stale": 71}
