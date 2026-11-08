@@ -19,8 +19,8 @@ Coverage-gap families (on the first state of the phase in each seed; G = gap):
   round eval:  stickered jokers held.
 Ids and generator seeds are functions of (seed, t, per-seed counter) only, so any seed sharding gives the same rows.
 Usage: cases_py.py OUT.jsonl.gz {p1|stage0} SEED_LO SEED_HI [TAPEDIR]"""
-import copy, json, os, sys, traceback
-from common import *  # noqa: F401,F403
+import copy, json, os, sys
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import common as C
 
 out_path, source, lo, hi = sys.argv[1], sys.argv[2], int(sys.argv[3]), int(sys.argv[4])
