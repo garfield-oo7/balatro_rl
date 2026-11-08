@@ -1,0 +1,9780 @@
+[
+ {
+  "tape": "p1_710001_b200_a500.jsonl.gz",
+  "seed": 710001,
+  "cfg": "b200_a500",
+  "steps": 7,
+  "last_t": 6,
+  "last_ante": 1,
+  "first_divergence": null,
+  "first_unclassified": null,
+  "first_rule": null,
+  "events": [],
+  "table_diff": null,
+  "hidden": []
+ },
+ {
+  "tape": "p1_710001_b200_a640.jsonl.gz",
+  "seed": 710001,
+  "cfg": "b200_a640",
+  "steps": 34,
+  "last_t": 33,
+  "last_ante": 1,
+  "first_divergence": null,
+  "first_unclassified": null,
+  "first_rule": null,
+  "events": [],
+  "table_diff": null,
+  "hidden": []
+ },
+ {
+  "tape": "p1_710001_b218_a500.jsonl.gz",
+  "seed": 710001,
+  "cfg": "b218_a500",
+  "steps": 6,
+  "last_t": 5,
+  "last_ante": 1,
+  "first_divergence": null,
+  "first_unclassified": null,
+  "first_rule": null,
+  "events": [],
+  "table_diff": null,
+  "hidden": []
+ },
+ {
+  "tape": "p1_710001_b218_a640.jsonl.gz",
+  "seed": 710001,
+  "cfg": "b218_a640",
+  "steps": 34,
+  "last_t": 33,
+  "last_ante": 1,
+  "first_divergence": {
+   "t": 22,
+   "phase": "pack_opening",
+   "ante": 1,
+   "after_action": [
+    "OpenBooster",
+    1
+   ],
+   "context": {
+    "blind": "bl_big",
+    "pack": null,
+    "jokers": []
+   },
+   "classes": {
+    "K_A6_card_costs|conv": [
+     [
+      "$.areas.pack_cards[*].costs.cost",
+      [
+       "S_T: 0 != 1",
+       "D_3: 0 != 1",
+       "H_A: 0 != 1"
+      ]
+     ],
+     [
+      "$.areas.pack_cards[*].costs.sell_cost",
+      [
+       "S_T: 0 != 1",
+       "D_3: 0 != 1",
+       "H_A: 0 != 1"
+      ]
+     ]
+    ]
+   },
+   "label": [
+    "K_A6_card_costs"
+   ]
+  },
+  "first_unclassified": null,
+  "first_rule": {
+   "t": 23,
+   "phase": "shop",
+   "ante": 1,
+   "after_action": [
+    "PickPackCard",
+    0,
+    null
+   ],
+   "context": {
+    "blind": "bl_big",
+    "pack": "Standard",
+    "jokers": [],
+    "picked": "c_base"
+   },
+   "classes": {
+    "ORDER_deck|order": [
+     [
+      "ORDER:deck",
+      [
+       53
+      ]
+     ]
+    ]
+   },
+   "label": [
+    "G38_standard_pick"
+   ]
+  },
+  "events": [
+   {
+    "t": 22,
+    "phase": "pack_opening",
+    "ante": 1,
+    "classes": [
+     "K_A6_card_costs|conv"
+    ],
+    "label": [
+     "K_A6_card_costs"
+    ]
+   },
+   {
+    "t": 23,
+    "phase": "shop",
+    "ante": 1,
+    "classes": [
+     "ORDER_deck|order"
+    ],
+    "label": [
+     "G38_standard_pick"
+    ]
+   },
+   {
+    "t": 24,
+    "phase": "blind_select",
+    "ante": 1,
+    "classes": [
+     "ORDER_deck|order"
+    ],
+    "label": [
+     "downstream:ORDER_deck"
+    ]
+   }
+  ],
+  "table_diff": null,
+  "hidden": [],
+  "reconverged": {
+   "t": 25,
+   "phase": "selecting_hand"
+  }
+ },
+ {
+  "tape": "p1_710002_b200_a500.jsonl.gz",
+  "seed": 710002,
+  "cfg": "b200_a500",
+  "steps": 28,
+  "last_t": 27,
+  "last_ante": 2,
+  "first_divergence": {
+   "t": 18,
+   "phase": "pack_opening",
+   "ante": 2,
+   "after_action": [
+    "OpenBooster",
+    1
+   ],
+   "context": {
+    "blind": "bl_pillar",
+    "pack": null,
+    "jokers": [
+     "j_clever",
+     "j_square",
+     "j_red_card"
+    ]
+   },
+   "classes": {
+    "K_A6_card_costs|conv": [
+     [
+      "$.areas.pack_cards[*].costs.cost",
+      [
+       "D_K: 0 != 1",
+       "H_8: 0 != 1",
+       "S_A: 0 != 1",
+       "C_7: 0 != 1"
+      ]
+     ],
+     [
+      "$.areas.pack_cards[*].costs.sell_cost",
+      [
+       "D_K: 0 != 1",
+       "H_8: 0 != 1",
+       "S_A: 0 != 1",
+       "C_7: 0 != 1"
+      ]
+     ],
+     [
+      "$.areas.pack_cards[*].costs.extra_cost",
+      [
+       "H_K: 0 != 5"
+      ]
+     ]
+    ]
+   },
+   "label": [
+    "K_A6_card_costs"
+   ]
+  },
+  "first_unclassified": null,
+  "first_rule": {
+   "t": 19,
+   "phase": "shop",
+   "ante": 2,
+   "after_action": [
+    "PickPackCard",
+    0,
+    null
+   ],
+   "context": {
+    "blind": "bl_pillar",
+    "pack": "Standard",
+    "jokers": [
+     "j_clever",
+     "j_square",
+     "j_red_card"
+    ],
+    "picked": "c_base"
+   },
+   "classes": {
+    "ORDER_deck|order": [
+     [
+      "ORDER:deck",
+      [
+       53
+      ]
+     ]
+    ]
+   },
+   "label": [
+    "G38_standard_pick"
+   ]
+  },
+  "events": [
+   {
+    "t": 18,
+    "phase": "pack_opening",
+    "ante": 2,
+    "classes": [
+     "K_A6_card_costs|conv"
+    ],
+    "label": [
+     "K_A6_card_costs"
+    ]
+   },
+   {
+    "t": 19,
+    "phase": "shop",
+    "ante": 2,
+    "classes": [
+     "ORDER_deck|order"
+    ],
+    "label": [
+     "G38_standard_pick"
+    ]
+   },
+   {
+    "t": 20,
+    "phase": "blind_select",
+    "ante": 2,
+    "classes": [
+     "ORDER_deck|order"
+    ],
+    "label": [
+     "downstream:ORDER_deck"
+    ]
+   }
+  ],
+  "table_diff": null,
+  "hidden": [],
+  "reconverged": {
+   "t": 21,
+   "phase": "selecting_hand"
+  }
+ },
+ {
+  "tape": "p1_710002_b200_a640.jsonl.gz",
+  "seed": 710002,
+  "cfg": "b200_a640",
+  "steps": 30,
+  "last_t": 29,
+  "last_ante": 2,
+  "first_divergence": {
+   "t": 17,
+   "phase": "pack_opening",
+   "ante": 2,
+   "after_action": [
+    "OpenBooster",
+    1
+   ],
+   "context": {
+    "blind": "bl_pillar",
+    "pack": null,
+    "jokers": []
+   },
+   "classes": {
+    "K_A6_card_costs|conv": [
+     [
+      "$.areas.pack_cards[*].costs.cost",
+      [
+       "D_K: 0 != 1",
+       "H_8: 0 != 1",
+       "S_A: 0 != 1",
+       "C_7: 0 != 1"
+      ]
+     ],
+     [
+      "$.areas.pack_cards[*].costs.sell_cost",
+      [
+       "D_K: 0 != 1",
+       "H_8: 0 != 1",
+       "S_A: 0 != 1",
+       "C_7: 0 != 1"
+      ]
+     ],
+     [
+      "$.areas.pack_cards[*].costs.extra_cost",
+      [
+       "H_K: 0 != 5"
+      ]
+     ]
+    ]
+   },
+   "label": [
+    "K_A6_card_costs"
+   ]
+  },
+  "first_unclassified": null,
+  "first_rule": {
+   "t": 18,
+   "phase": "shop",
+   "ante": 2,
+   "after_action": [
+    "PickPackCard",
+    0,
+    null
+   ],
+   "context": {
+    "blind": "bl_pillar",
+    "pack": "Standard",
+    "jokers": [],
+    "picked": "c_base"
+   },
+   "classes": {
+    "ORDER_deck|order": [
+     [
+      "ORDER:deck",
+      [
+       53
+      ]
+     ]
+    ]
+   },
+   "label": [
+    "G38_standard_pick"
+   ]
+  },
+  "events": [
+   {
+    "t": 17,
+    "phase": "pack_opening",
+    "ante": 2,
+    "classes": [
+     "K_A6_card_costs|conv"
+    ],
+    "label": [
+     "K_A6_card_costs"
+    ]
+   },
+   {
+    "t": 18,
+    "phase": "shop",
+    "ante": 2,
+    "classes": [
+     "ORDER_deck|order"
+    ],
+    "label": [
+     "G38_standard_pick"
+    ]
+   },
+   {
+    "t": 19,
+    "phase": "shop",
+    "ante": 2,
+    "classes": [
+     "ORDER_deck|order"
+    ],
+    "label": [
+     "downstream:ORDER_deck"
+    ]
+   },
+   {
+    "t": 20,
+    "phase": "blind_select",
+    "ante": 2,
+    "classes": [
+     "ORDER_deck|order"
+    ],
+    "label": [
+     "downstream:ORDER_deck"
+    ]
+   }
+  ],
+  "table_diff": null,
+  "hidden": [],
+  "reconverged": {
+   "t": 21,
+   "phase": "selecting_hand"
+  }
+ },
+ {
+  "tape": "p1_710002_b218_a500.jsonl.gz",
+  "seed": 710002,
+  "cfg": "b218_a500",
+  "steps": 27,
+  "last_t": 26,
+  "last_ante": 2,
+  "first_divergence": null,
+  "first_unclassified": null,
+  "first_rule": null,
+  "events": [],
+  "table_diff": null,
+  "hidden": []
+ },
+ {
+  "tape": "p1_710002_b218_a640.jsonl.gz",
+  "seed": 710002,
+  "cfg": "b218_a640",
+  "steps": 35,
+  "last_t": 34,
+  "last_ante": 2,
+  "first_divergence": {
+   "t": 16,
+   "phase": "pack_opening",
+   "ante": 1,
+   "after_action": [
+    "OpenBooster",
+    0
+   ],
+   "context": {
+    "blind": "bl_big",
+    "pack": null,
+    "jokers": []
+   },
+   "classes": {
+    "K_A6_card_costs|conv": [
+     [
+      "$.areas.pack_cards[*].costs.cost",
+      [
+       "H_T: 0 != 1",
+       "S_5: 0 != 1",
+       "D_9: 0 != 1"
+      ]
+     ],
+     [
+      "$.areas.pack_cards[*].costs.sell_cost",
+      [
+       "H_T: 0 != 1",
+       "S_5: 0 != 1",
+       "D_9: 0 != 1"
+      ]
+     ]
+    ]
+   },
+   "label": [
+    "K_A6_card_costs"
+   ]
+  },
+  "first_unclassified": null,
+  "first_rule": {
+   "t": 17,
+   "phase": "shop",
+   "ante": 1,
+   "after_action": [
+    "PickPackCard",
+    2,
+    null
+   ],
+   "context": {
+    "blind": "bl_big",
+    "pack": "Standard",
+    "jokers": [],
+    "picked": "c_base"
+   },
+   "classes": {
+    "ORDER_deck|order": [
+     [
+      "ORDER:deck",
+      [
+       53
+      ]
+     ]
+    ]
+   },
+   "label": [
+    "G38_standard_pick"
+   ]
+  },
+  "events": [
+   {
+    "t": 16,
+    "phase": "pack_opening",
+    "ante": 1,
+    "classes": [
+     "K_A6_card_costs|conv"
+    ],
+    "label": [
+     "K_A6_card_costs"
+    ]
+   },
+   {
+    "t": 17,
+    "phase": "shop",
+    "ante": 1,
+    "classes": [
+     "ORDER_deck|order"
+    ],
+    "label": [
+     "G38_standard_pick"
+    ]
+   },
+   {
+    "t": 18,
+    "phase": "blind_select",
+    "ante": 1,
+    "classes": [
+     "ORDER_deck|order"
+    ],
+    "label": [
+     "downstream:ORDER_deck"
+    ]
+   },
+   {
+    "t": 21,
+    "phase": "selecting_hand",
+    "ante": 1,
+    "classes": [
+     "DB_G13_discard_debuff|unread"
+    ],
+    "label": [
+     "DB_G13_discard_debuff"
+    ]
+   },
+   {
+    "t": 22,
+    "phase": "selecting_hand",
+    "ante": 1,
+    "classes": [
+     "DB_G13_discard_debuff|unread"
+    ],
+    "label": [
+     "DB_G13_discard_debuff"
+    ]
+   }
+  ],
+  "table_diff": null,
+  "hidden": [],
+  "reconverged": {
+   "t": 19,
+   "phase": "selecting_hand"
+  }
+ },
+ {
+  "tape": "p1_710003_b200_a500.jsonl.gz",
+  "seed": 710003,
+  "cfg": "b200_a500",
+  "steps": 30,
+  "last_t": 29,
+  "last_ante": 2,
+  "first_divergence": null,
+  "first_unclassified": null,
+  "first_rule": null,
+  "events": [],
+  "table_diff": null,
+  "hidden": []
+ },
+ {
+  "tape": "p1_710003_b200_a640.jsonl.gz",
+  "seed": 710003,
+  "cfg": "b200_a640",
+  "steps": 25,
+  "last_t": 24,
+  "last_ante": 1,
+  "first_divergence": null,
+  "first_unclassified": null,
+  "first_rule": null,
+  "events": [],
+  "table_diff": null,
+  "hidden": []
+ },
+ {
+  "tape": "p1_710003_b218_a500.jsonl.gz",
+  "seed": 710003,
+  "cfg": "b218_a500",
+  "steps": 28,
+  "last_t": 27,
+  "last_ante": 1,
+  "first_divergence": {
+   "t": 8,
+   "phase": "shop",
+   "ante": 1,
+   "after_action": [
+    "PickPackCard",
+    1,
+    [
+     3,
+     5,
+     7
+    ]
+   ],
+   "context": {
+    "blind": "bl_small",
+    "pack": "Arcana",
+    "jokers": [],
+    "picked": "c_world"
+   },
+   "classes": {
+    "N_G50_suit_tiebreak|rule": [
+     [
+      "$.areas.deck[*].base.suit_nominal_original",
+      [
+       "S_4: 0.004 != 0.002",
+       "S_5: 0.004 != 0.002",
+       "S_2: 0.004 != 0.003"
+      ]
+     ]
+    ]
+   },
+   "label": [
+    "N_G50_suit_tiebreak"
+   ]
+  },
+  "first_unclassified": null,
+  "first_rule": {
+   "t": 8,
+   "phase": "shop",
+   "ante": 1,
+   "after_action": [
+    "PickPackCard",
+    1,
+    [
+     3,
+     5,
+     7
+    ]
+   ],
+   "context": {
+    "blind": "bl_small",
+    "pack": "Arcana",
+    "jokers": [],
+    "picked": "c_world"
+   },
+   "classes": {
+    "N_G50_suit_tiebreak|rule": [
+     [
+      "$.areas.deck[*].base.suit_nominal_original",
+      [
+       "S_4: 0.004 != 0.002",
+       "S_5: 0.004 != 0.002",
+       "S_2: 0.004 != 0.003"
+      ]
+     ]
+    ]
+   },
+   "label": [
+    "N_G50_suit_tiebreak"
+   ]
+  },
+  "events": [
+   {
+    "t": 8,
+    "phase": "shop",
+    "ante": 1,
+    "classes": [
+     "N_G50_suit_tiebreak|rule"
+    ],
+    "label": [
+     "N_G50_suit_tiebreak"
+    ]
+   },
+   {
+    "t": 9,
+    "phase": "pack_opening",
+    "ante": 1,
+    "classes": [
+     "N_G50_suit_tiebreak|rule"
+    ],
+    "label": [
+     "N_G50_suit_tiebreak (downstream position)"
+    ]
+   },
+   {
+    "t": 10,
+    "phase": "shop",
+    "ante": 1,
+    "classes": [
+     "N_G50_suit_tiebreak|rule"
+    ],
+    "label": [
+     "N_G50_suit_tiebreak (downstream position)"
+    ]
+   },
+   {
+    "t": 11,
+    "phase": "blind_select",
+    "ante": 1,
+    "classes": [
+     "N_G50_suit_tiebreak|rule"
+    ],
+    "label": [
+     "N_G50_suit_tiebreak (downstream position)"
+    ]
+   },
+   {
+    "t": 12,
+    "phase": "selecting_hand",
+    "ante": 1,
+    "classes": [
+     "N_G50_suit_tiebreak|rule"
+    ],
+    "label": [
+     "N_G50_suit_tiebreak (downstream position)"
+    ]
+   },
+   {
+    "t": 13,
+    "phase": "selecting_hand",
+    "ante": 1,
+    "classes": [
+     "N_G50_suit_tiebreak|rule"
+    ],
+    "label": [
+     "N_G50_suit_tiebreak (downstream position)"
+    ]
+   },
+   {
+    "t": 14,
+    "phase": "round_eval",
+    "ante": 1,
+    "classes": [
+     "N_G50_suit_tiebreak|rule"
+    ],
+    "label": [
+     "N_G50_suit_tiebreak (downstream position)"
+    ]
+   },
+   {
+    "t": 15,
+    "phase": "shop",
+    "ante": 1,
+    "classes": [
+     "N_G50_suit_tiebreak|rule"
+    ],
+    "label": [
+     "N_G50_suit_tiebreak (downstream position)"
+    ]
+   },
+   {
+    "t": 16,
+    "phase": "pack_opening",
+    "ante": 1,
+    "classes": [
+     "K_A6_card_costs|conv",
+     "N_G50_suit_tiebreak|rule"
+    ],
+    "label": [
+     "N_G50_suit_tiebreak (downstream position)",
+     "K_A6_card_costs"
+    ]
+   },
+   {
+    "t": 17,
+    "phase": "shop",
+    "ante": 1,
+    "classes": [
+     "N_G50_suit_tiebreak|rule",
+     "ORDER_deck|order"
+    ],
+    "label": [
+     "N_G50_suit_tiebreak (downstream position)",
+     "G38_standard_pick"
+    ]
+   },
+   {
+    "t": 18,
+    "phase": "shop",
+    "ante": 1,
+    "classes": [
+     "N_G50_suit_tiebreak|rule",
+     "ORDER_deck|order"
+    ],
+    "label": [
+     "N_G50_suit_tiebreak (downstream position)",
+     "downstream:ORDER_deck"
+    ]
+   },
+   {
+    "t": 19,
+    "phase": "shop",
+    "ante": 1,
+    "classes": [
+     "N_G50_suit_tiebreak|rule",
+     "ORDER_deck|order"
+    ],
+    "label": [
+     "N_G50_suit_tiebreak (downstream position)",
+     "downstream:ORDER_deck"
+    ]
+   },
+   {
+    "t": 20,
+    "phase": "shop",
+    "ante": 1,
+    "classes": [
+     "N_G50_suit_tiebreak|rule",
+     "ORDER_deck|order"
+    ],
+    "label": [
+     "N_G50_suit_tiebreak (downstream position)",
+     "downstream:ORDER_deck"
+    ]
+   },
+   {
+    "t": 21,
+    "phase": "blind_select",
+    "ante": 1,
+    "classes": [
+     "N_G50_suit_tiebreak|rule",
+     "ORDER_deck|order"
+    ],
+    "label": [
+     "N_G50_suit_tiebreak (downstream position)",
+     "downstream:ORDER_deck"
+    ]
+   },
+   {
+    "t": 22,
+    "phase": "selecting_hand",
+    "ante": 1,
+    "classes": [
+     "N_G50_suit_tiebreak|rule"
+    ],
+    "label": [
+     "N_G50_suit_tiebreak (downstream position)"
+    ]
+   },
+   {
+    "t": 23,
+    "phase": "selecting_hand",
+    "ante": 1,
+    "classes": [
+     "N_G50_suit_tiebreak|rule"
+    ],
+    "label": [
+     "N_G50_suit_tiebreak (downstream position)"
+    ]
+   },
+   {
+    "t": 24,
+    "phase": "selecting_hand",
+    "ante": 1,
+    "classes": [
+     "N_G50_suit_tiebreak|rule"
+    ],
+    "label": [
+     "N_G50_suit_tiebreak (downstream position)"
+    ]
+   },
+   {
+    "t": 25,
+    "phase": "selecting_hand",
+    "ante": 1,
+    "classes": [
+     "N_G50_suit_tiebreak|rule"
+    ],
+    "label": [
+     "N_G50_suit_tiebreak (downstream position)"
+    ]
+   },
+   {
+    "t": 26,
+    "phase": "selecting_hand",
+    "ante": 1,
+    "classes": [
+     "N_G50_suit_tiebreak|rule"
+    ],
+    "label": [
+     "N_G50_suit_tiebreak (downstream position)"
+    ]
+   },
+   {
+    "t": 27,
+    "phase": "game_over",
+    "ante": 1,
+    "classes": [
+     "N_G50_suit_tiebreak|rule"
+    ],
+    "label": [
+     "N_G50_suit_tiebreak (downstream position)"
+    ]
+   }
+  ],
+  "table_diff": null,
+  "hidden": []
+ },
+ {
+  "tape": "p1_710003_b218_a640.jsonl.gz",
+  "seed": 710003,
+  "cfg": "b218_a640",
+  "steps": 17,
+  "last_t": 16,
+  "last_ante": 1,
+  "first_divergence": null,
+  "first_unclassified": null,
+  "first_rule": null,
+  "events": [],
+  "table_diff": null,
+  "hidden": []
+ },
+ {
+  "tape": "p1_710004_b200_a500.jsonl.gz",
+  "seed": 710004,
+  "cfg": "b200_a500",
+  "steps": 14,
+  "last_t": 13,
+  "last_ante": 1,
+  "first_divergence": null,
+  "first_unclassified": null,
+  "first_rule": null,
+  "events": [],
+  "table_diff": null,
+  "hidden": []
+ },
+ {
+  "tape": "p1_710004_b200_a640.jsonl.gz",
+  "seed": 710004,
+  "cfg": "b200_a640",
+  "steps": 10,
+  "last_t": 9,
+  "last_ante": 1,
+  "first_divergence": null,
+  "first_unclassified": null,
+  "first_rule": null,
+  "events": [],
+  "table_diff": null,
+  "hidden": []
+ },
+ {
+  "tape": "p1_710004_b218_a500.jsonl.gz",
+  "seed": 710004,
+  "cfg": "b218_a500",
+  "steps": 56,
+  "last_t": 55,
+  "last_ante": 2,
+  "first_divergence": {
+   "t": 31,
+   "phase": "shop",
+   "ante": 2,
+   "after_action": [
+    "PickPackCard",
+    0,
+    [
+     6
+    ]
+   ],
+   "context": {
+    "blind": "bl_psychic",
+    "pack": "Spectral",
+    "jokers": [],
+    "picked": "c_cryptid"
+   },
+   "classes": {
+    "ORDER_deck|order": [
+     [
+      "ORDER:deck",
+      [
+       54
+      ]
+     ]
+    ]
+   },
+   "label": [
+    "G38_pack_routing"
+   ]
+  },
+  "first_unclassified": {
+   "t": 32,
+   "phase": "pack_opening",
+   "ante": 2,
+   "after_action": [
+    "OpenBooster",
+    0
+   ],
+   "context": {
+    "blind": "bl_psychic",
+    "pack": null,
+    "jokers": []
+   },
+   "classes": {
+    "MOVE_deck->hand|none": [
+     [
+      "MOVE:deck->hand",
+      [
+       "D_2",
+       "H_9"
+      ]
+     ]
+    ],
+    "MOVE_hand->deck|none": [
+     [
+      "MOVE:hand->deck",
+      [
+       "C_4",
+       "C_4"
+      ]
+     ]
+    ],
+    "unclassified|none": [
+     [
+      "$.pack.dealt[*]",
+      [
+       "24 != 14",
+       "27 != 24",
+       "28 != 27",
+       "44 != 28"
+      ]
+     ]
+    ]
+   },
+   "label": [
+    "downstream:MOVE_deck->hand",
+    "downstream:MOVE_hand->deck",
+    "downstream:unclassified"
+   ]
+  },
+  "first_rule": {
+   "t": 31,
+   "phase": "shop",
+   "ante": 2,
+   "after_action": [
+    "PickPackCard",
+    0,
+    [
+     6
+    ]
+   ],
+   "context": {
+    "blind": "bl_psychic",
+    "pack": "Spectral",
+    "jokers": [],
+    "picked": "c_cryptid"
+   },
+   "classes": {
+    "ORDER_deck|order": [
+     [
+      "ORDER:deck",
+      [
+       54
+      ]
+     ]
+    ]
+   },
+   "label": [
+    "G38_pack_routing"
+   ]
+  },
+  "events": [
+   {
+    "t": 31,
+    "phase": "shop",
+    "ante": 2,
+    "classes": [
+     "ORDER_deck|order"
+    ],
+    "label": [
+     "G38_pack_routing"
+    ]
+   },
+   {
+    "t": 32,
+    "phase": "pack_opening",
+    "ante": 2,
+    "classes": [
+     "MOVE_deck->hand|none",
+     "MOVE_hand->deck|none",
+     "unclassified|none"
+    ],
+    "label": [
+     "downstream:MOVE_deck->hand",
+     "downstream:MOVE_hand->deck",
+     "downstream:unclassified"
+    ]
+   },
+   {
+    "t": 33,
+    "phase": "shop",
+    "ante": 2,
+    "classes": [
+     "ORDER_deck|order"
+    ],
+    "label": [
+     "downstream:ORDER_deck"
+    ]
+   },
+   {
+    "t": 34,
+    "phase": "shop",
+    "ante": 2,
+    "classes": [
+     "ORDER_deck|order"
+    ],
+    "label": [
+     "downstream:ORDER_deck"
+    ]
+   },
+   {
+    "t": 35,
+    "phase": "shop",
+    "ante": 2,
+    "classes": [
+     "ORDER_deck|order"
+    ],
+    "label": [
+     "downstream:ORDER_deck"
+    ]
+   },
+   {
+    "t": 36,
+    "phase": "shop",
+    "ante": 2,
+    "classes": [
+     "ORDER_deck|order"
+    ],
+    "label": [
+     "downstream:ORDER_deck"
+    ]
+   },
+   {
+    "t": 37,
+    "phase": "blind_select",
+    "ante": 2,
+    "classes": [
+     "ORDER_deck|order"
+    ],
+    "label": [
+     "downstream:ORDER_deck"
+    ]
+   }
+  ],
+  "table_diff": null,
+  "hidden": [],
+  "reconverged": {
+   "t": 38,
+   "phase": "selecting_hand"
+  }
+ },
+ {
+  "tape": "p1_710004_b218_a640.jsonl.gz",
+  "seed": 710004,
+  "cfg": "b218_a640",
+  "steps": 41,
+  "last_t": 40,
+  "last_ante": 2,
+  "first_divergence": null,
+  "first_unclassified": null,
+  "first_rule": null,
+  "events": [],
+  "table_diff": null,
+  "hidden": []
+ },
+ {
+  "tape": "p1_710005_b200_a500.jsonl.gz",
+  "seed": 710005,
+  "cfg": "b200_a500",
+  "steps": 34,
+  "last_t": 33,
+  "last_ante": 2,
+  "first_divergence": null,
+  "first_unclassified": null,
+  "first_rule": null,
+  "events": [],
+  "table_diff": null,
+  "hidden": []
+ },
+ {
+  "tape": "p1_710005_b200_a640.jsonl.gz",
+  "seed": 710005,
+  "cfg": "b200_a640",
+  "steps": 39,
+  "last_t": 38,
+  "last_ante": 2,
+  "first_divergence": {
+   "t": 24,
+   "phase": "shop",
+   "ante": 2,
+   "after_action": [
+    "PickPackCard",
+    2,
+    [
+     6
+    ]
+   ],
+   "context": {
+    "blind": "bl_pillar",
+    "pack": "Arcana",
+    "jokers": [
+     "j_misprint"
+    ],
+    "picked": "c_world"
+   },
+   "classes": {
+    "N_G50_suit_tiebreak|rule": [
+     [
+      "$.areas.deck[*].base.suit_nominal_original",
+      [
+       "S_4: 0.004 != 0.003"
+      ]
+     ]
+    ]
+   },
+   "label": [
+    "N_G50_suit_tiebreak"
+   ]
+  },
+  "first_unclassified": null,
+  "first_rule": {
+   "t": 24,
+   "phase": "shop",
+   "ante": 2,
+   "after_action": [
+    "PickPackCard",
+    2,
+    [
+     6
+    ]
+   ],
+   "context": {
+    "blind": "bl_pillar",
+    "pack": "Arcana",
+    "jokers": [
+     "j_misprint"
+    ],
+    "picked": "c_world"
+   },
+   "classes": {
+    "N_G50_suit_tiebreak|rule": [
+     [
+      "$.areas.deck[*].base.suit_nominal_original",
+      [
+       "S_4: 0.004 != 0.003"
+      ]
+     ]
+    ]
+   },
+   "label": [
+    "N_G50_suit_tiebreak"
+   ]
+  },
+  "events": [
+   {
+    "t": 24,
+    "phase": "shop",
+    "ante": 2,
+    "classes": [
+     "N_G50_suit_tiebreak|rule"
+    ],
+    "label": [
+     "N_G50_suit_tiebreak"
+    ]
+   },
+   {
+    "t": 25,
+    "phase": "shop",
+    "ante": 2,
+    "classes": [
+     "N_G50_suit_tiebreak|rule"
+    ],
+    "label": [
+     "N_G50_suit_tiebreak (downstream position)"
+    ]
+   },
+   {
+    "t": 26,
+    "phase": "pack_opening",
+    "ante": 2,
+    "classes": [
+     "N_G50_suit_tiebreak|rule"
+    ],
+    "label": [
+     "N_G50_suit_tiebreak (downstream position)"
+    ]
+   },
+   {
+    "t": 27,
+    "phase": "shop",
+    "ante": 2,
+    "classes": [
+     "N_G50_suit_tiebreak|rule"
+    ],
+    "label": [
+     "N_G50_suit_tiebreak (downstream position)"
+    ]
+   },
+   {
+    "t": 28,
+    "phase": "shop",
+    "ante": 2,
+    "classes": [
+     "N_G50_suit_tiebreak|rule"
+    ],
+    "label": [
+     "N_G50_suit_tiebreak (downstream position)"
+    ]
+   },
+   {
+    "t": 29,
+    "phase": "blind_select",
+    "ante": 2,
+    "classes": [
+     "N_G50_suit_tiebreak|rule"
+    ],
+    "label": [
+     "N_G50_suit_tiebreak (downstream position)"
+    ]
+   },
+   {
+    "t": 30,
+    "phase": "selecting_hand",
+    "ante": 2,
+    "classes": [
+     "N_G50_suit_tiebreak|rule"
+    ],
+    "label": [
+     "N_G50_suit_tiebreak (downstream position)"
+    ]
+   },
+   {
+    "t": 31,
+    "phase": "selecting_hand",
+    "ante": 2,
+    "classes": [
+     "N_G50_suit_tiebreak|rule"
+    ],
+    "label": [
+     "N_G50_suit_tiebreak (downstream position)"
+    ]
+   },
+   {
+    "t": 32,
+    "phase": "selecting_hand",
+    "ante": 2,
+    "classes": [
+     "N_G50_suit_tiebreak|rule"
+    ],
+    "label": [
+     "N_G50_suit_tiebreak (downstream position)"
+    ]
+   },
+   {
+    "t": 33,
+    "phase": "selecting_hand",
+    "ante": 2,
+    "classes": [
+     "N_G50_suit_tiebreak|rule"
+    ],
+    "label": [
+     "N_G50_suit_tiebreak (downstream position)"
+    ]
+   },
+   {
+    "t": 34,
+    "phase": "selecting_hand",
+    "ante": 2,
+    "classes": [
+     "N_G50_suit_tiebreak|rule"
+    ],
+    "label": [
+     "N_G50_suit_tiebreak (downstream position)"
+    ]
+   },
+   {
+    "t": 35,
+    "phase": "selecting_hand",
+    "ante": 2,
+    "classes": [
+     "N_G50_suit_tiebreak|rule"
+    ],
+    "label": [
+     "N_G50_suit_tiebreak (downstream position)"
+    ]
+   },
+   {
+    "t": 36,
+    "phase": "selecting_hand",
+    "ante": 2,
+    "classes": [
+     "N_G50_suit_tiebreak|rule"
+    ],
+    "label": [
+     "N_G50_suit_tiebreak (downstream position)"
+    ]
+   },
+   {
+    "t": 37,
+    "phase": "selecting_hand",
+    "ante": 2,
+    "classes": [
+     "N_G50_suit_tiebreak|rule"
+    ],
+    "label": [
+     "N_G50_suit_tiebreak (downstream position)"
+    ]
+   },
+   {
+    "t": 38,
+    "phase": "game_over",
+    "ante": 2,
+    "classes": [
+     "N_G50_suit_tiebreak|rule"
+    ],
+    "label": [
+     "N_G50_suit_tiebreak (downstream position)"
+    ]
+   }
+  ],
+  "table_diff": null,
+  "hidden": []
+ },
+ {
+  "tape": "p1_710005_b218_a500.jsonl.gz",
+  "seed": 710005,
+  "cfg": "b218_a500",
+  "steps": 28,
+  "last_t": 27,
+  "last_ante": 1,
+  "first_divergence": {
+   "t": 19,
+   "phase": "pack_opening",
+   "ante": 1,
+   "after_action": [
+    "OpenBooster",
+    0
+   ],
+   "context": {
+    "blind": "bl_big",
+    "pack": null,
+    "jokers": []
+   },
+   "classes": {
+    "K_A6_card_costs|conv": [
+     [
+      "$.areas.pack_cards[*].costs.cost",
+      [
+       "C_K: 0 != 1",
+       "H_3: 0 != 3",
+       "H_7: 0 != 1"
+      ]
+     ],
+     [
+      "$.areas.pack_cards[*].costs.sell_cost",
+      [
+       "C_K: 0 != 1",
+       "H_3: 0 != 1",
+       "H_7: 0 != 1"
+      ]
+     ],
+     [
+      "$.areas.pack_cards[*].costs.extra_cost",
+      [
+       "H_3: 0 != 2"
+      ]
+     ]
+    ]
+   },
+   "label": [
+    "K_A6_card_costs"
+   ]
+  },
+  "first_unclassified": null,
+  "first_rule": {
+   "t": 20,
+   "phase": "shop",
+   "ante": 1,
+   "after_action": [
+    "PickPackCard",
+    2,
+    null
+   ],
+   "context": {
+    "blind": "bl_big",
+    "pack": "Standard",
+    "jokers": [],
+    "picked": "c_base"
+   },
+   "classes": {
+    "ORDER_deck|order": [
+     [
+      "ORDER:deck",
+      [
+       53
+      ]
+     ]
+    ]
+   },
+   "label": [
+    "G38_standard_pick"
+   ]
+  },
+  "events": [
+   {
+    "t": 19,
+    "phase": "pack_opening",
+    "ante": 1,
+    "classes": [
+     "K_A6_card_costs|conv"
+    ],
+    "label": [
+     "K_A6_card_costs"
+    ]
+   },
+   {
+    "t": 20,
+    "phase": "shop",
+    "ante": 1,
+    "classes": [
+     "ORDER_deck|order"
+    ],
+    "label": [
+     "G38_standard_pick"
+    ]
+   },
+   {
+    "t": 21,
+    "phase": "blind_select",
+    "ante": 1,
+    "classes": [
+     "ORDER_deck|order"
+    ],
+    "label": [
+     "downstream:ORDER_deck"
+    ]
+   },
+   {
+    "t": 22,
+    "phase": "blind_select",
+    "ante": 1,
+    "classes": [
+     "ORDER_deck|order"
+    ],
+    "label": [
+     "downstream:ORDER_deck"
+    ]
+   }
+  ],
+  "table_diff": null,
+  "hidden": [],
+  "reconverged": {
+   "t": 23,
+   "phase": "selecting_hand"
+  }
+ },
+ {
+  "tape": "p1_710005_b218_a640.jsonl.gz",
+  "seed": 710005,
+  "cfg": "b218_a640",
+  "steps": 43,
+  "last_t": 42,
+  "last_ante": 2,
+  "first_divergence": {
+   "t": 23,
+   "phase": "selecting_hand",
+   "ante": 1,
+   "after_action": [
+    "UseConsumable",
+    0,
+    [
+     2,
+     7
+    ]
+   ],
+   "context": {
+    "blind": "bl_pillar",
+    "pack": null,
+    "jokers": [],
+    "used": "c_world"
+   },
+   "classes": {
+    "N_G50_suit_tiebreak|rule": [
+     [
+      "$.areas.hand[*].base.suit_nominal_original",
+      [
+       "S_2: 0.004 != 0.002",
+       "S_T: 0.004 != 0.001"
+      ]
+     ]
+    ],
+    "DB_G13_discard_debuff|unread": [
+     [
+      "$.areas.discard[*].debuff",
+      [
+       "D_Q: false != true",
+       "H_9: false != true",
+       "H_J: false != true"
+      ]
+     ]
+    ]
+   },
+   "label": [
+    "N_G50_suit_tiebreak",
+    "DB_G13_discard_debuff"
+   ]
+  },
+  "first_unclassified": null,
+  "first_rule": {
+   "t": 23,
+   "phase": "selecting_hand",
+   "ante": 1,
+   "after_action": [
+    "UseConsumable",
+    0,
+    [
+     2,
+     7
+    ]
+   ],
+   "context": {
+    "blind": "bl_pillar",
+    "pack": null,
+    "jokers": [],
+    "used": "c_world"
+   },
+   "classes": {
+    "N_G50_suit_tiebreak|rule": [
+     [
+      "$.areas.hand[*].base.suit_nominal_original",
+      [
+       "S_2: 0.004 != 0.002",
+       "S_T: 0.004 != 0.001"
+      ]
+     ]
+    ],
+    "DB_G13_discard_debuff|unread": [
+     [
+      "$.areas.discard[*].debuff",
+      [
+       "D_Q: false != true",
+       "H_9: false != true",
+       "H_J: false != true"
+      ]
+     ]
+    ]
+   },
+   "label": [
+    "N_G50_suit_tiebreak",
+    "DB_G13_discard_debuff"
+   ]
+  },
+  "events": [
+   {
+    "t": 23,
+    "phase": "selecting_hand",
+    "ante": 1,
+    "classes": [
+     "DB_G13_discard_debuff|unread",
+     "N_G50_suit_tiebreak|rule"
+    ],
+    "label": [
+     "N_G50_suit_tiebreak",
+     "DB_G13_discard_debuff"
+    ]
+   },
+   {
+    "t": 24,
+    "phase": "selecting_hand",
+    "ante": 1,
+    "classes": [
+     "DB_G13_discard_debuff|unread",
+     "N_G50_suit_tiebreak|rule"
+    ],
+    "label": [
+     "N_G50_suit_tiebreak (downstream position)",
+     "DB_G13_discard_debuff"
+    ]
+   },
+   {
+    "t": 25,
+    "phase": "selecting_hand",
+    "ante": 1,
+    "classes": [
+     "DB_G13_discard_debuff|unread",
+     "N_G50_suit_tiebreak|rule"
+    ],
+    "label": [
+     "N_G50_suit_tiebreak (downstream position)",
+     "DB_G13_discard_debuff"
+    ]
+   },
+   {
+    "t": 26,
+    "phase": "selecting_hand",
+    "ante": 1,
+    "classes": [
+     "DB_G13_discard_debuff|unread",
+     "N_G50_suit_tiebreak|rule"
+    ],
+    "label": [
+     "N_G50_suit_tiebreak (downstream position)",
+     "DB_G13_discard_debuff"
+    ]
+   },
+   {
+    "t": 27,
+    "phase": "round_eval",
+    "ante": 2,
+    "classes": [
+     "N_G50_suit_tiebreak|rule"
+    ],
+    "label": [
+     "N_G50_suit_tiebreak (downstream position)"
+    ]
+   },
+   {
+    "t": 28,
+    "phase": "shop",
+    "ante": 2,
+    "classes": [
+     "N_G50_suit_tiebreak|rule"
+    ],
+    "label": [
+     "N_G50_suit_tiebreak (downstream position)"
+    ]
+   },
+   {
+    "t": 29,
+    "phase": "shop",
+    "ante": 2,
+    "classes": [
+     "N_G50_suit_tiebreak|rule"
+    ],
+    "label": [
+     "N_G50_suit_tiebreak (downstream position)"
+    ]
+   },
+   {
+    "t": 30,
+    "phase": "shop",
+    "ante": 2,
+    "classes": [
+     "N_G50_suit_tiebreak|rule"
+    ],
+    "label": [
+     "N_G50_suit_tiebreak (downstream position)"
+    ]
+   },
+   {
+    "t": 31,
+    "phase": "shop",
+    "ante": 2,
+    "classes": [
+     "N_G50_suit_tiebreak|rule"
+    ],
+    "label": [
+     "N_G50_suit_tiebreak (downstream position)"
+    ]
+   },
+   {
+    "t": 32,
+    "phase": "blind_select",
+    "ante": 2,
+    "classes": [
+     "N_G50_suit_tiebreak|rule"
+    ],
+    "label": [
+     "N_G50_suit_tiebreak (downstream position)"
+    ]
+   },
+   {
+    "t": 33,
+    "phase": "pack_opening",
+    "ante": 2,
+    "classes": [
+     "N_G50_suit_tiebreak|rule"
+    ],
+    "label": [
+     "N_G50_suit_tiebreak (downstream position)"
+    ]
+   },
+   {
+    "t": 34,
+    "phase": "blind_select",
+    "ante": 2,
+    "classes": [
+     "N_G50_suit_tiebreak|rule"
+    ],
+    "label": [
+     "N_G50_suit_tiebreak (downstream position)"
+    ]
+   },
+   {
+    "t": 35,
+    "phase": "selecting_hand",
+    "ante": 2,
+    "classes": [
+     "N_G50_suit_tiebreak|rule"
+    ],
+    "label": [
+     "N_G50_suit_tiebreak (downstream position)"
+    ]
+   },
+   {
+    "t": 36,
+    "phase": "selecting_hand",
+    "ante": 2,
+    "classes": [
+     "N_G50_suit_tiebreak|rule"
+    ],
+    "label": [
+     "N_G50_suit_tiebreak (downstream position)"
+    ]
+   },
+   {
+    "t": 37,
+    "phase": "selecting_hand",
+    "ante": 2,
+    "classes": [
+     "N_G50_suit_tiebreak|rule"
+    ],
+    "label": [
+     "N_G50_suit_tiebreak (downstream position)"
+    ]
+   },
+   {
+    "t": 38,
+    "phase": "selecting_hand",
+    "ante": 2,
+    "classes": [
+     "N_G50_suit_tiebreak|rule"
+    ],
+    "label": [
+     "N_G50_suit_tiebreak (downstream position)"
+    ]
+   },
+   {
+    "t": 39,
+    "phase": "selecting_hand",
+    "ante": 2,
+    "classes": [
+     "N_G50_suit_tiebreak|rule"
+    ],
+    "label": [
+     "N_G50_suit_tiebreak (downstream position)"
+    ]
+   },
+   {
+    "t": 40,
+    "phase": "selecting_hand",
+    "ante": 2,
+    "classes": [
+     "N_G50_suit_tiebreak|rule"
+    ],
+    "label": [
+     "N_G50_suit_tiebreak (downstream position)"
+    ]
+   },
+   {
+    "t": 41,
+    "phase": "selecting_hand",
+    "ante": 2,
+    "classes": [
+     "N_G50_suit_tiebreak|rule"
+    ],
+    "label": [
+     "N_G50_suit_tiebreak (downstream position)"
+    ]
+   },
+   {
+    "t": 42,
+    "phase": "game_over",
+    "ante": 2,
+    "classes": [
+     "N_G50_suit_tiebreak|rule"
+    ],
+    "label": [
+     "N_G50_suit_tiebreak (downstream position)"
+    ]
+   }
+  ],
+  "table_diff": null,
+  "hidden": []
+ },
+ {
+  "tape": "p1_710006_b200_a500.jsonl.gz",
+  "seed": 710006,
+  "cfg": "b200_a500",
+  "steps": 28,
+  "last_t": 27,
+  "last_ante": 1,
+  "first_divergence": {
+   "t": 6,
+   "phase": "shop",
+   "ante": 1,
+   "after_action": [
+    "Reroll"
+   ],
+   "context": {
+    "blind": "bl_small",
+    "pack": null,
+    "jokers": []
+   },
+   "classes": {
+    "O_G182_todo_hand|rule": [
+     [
+      "$.areas.shop_jokers[*].ability.to_do_poker_hand",
+      [
+       "j_todo_list: \"High Card\" != \"Full House\""
+      ]
+     ]
+    ]
+   },
+   "label": [
+    "O_G182_todo_hand"
+   ]
+  },
+  "first_unclassified": null,
+  "first_rule": {
+   "t": 6,
+   "phase": "shop",
+   "ante": 1,
+   "after_action": [
+    "Reroll"
+   ],
+   "context": {
+    "blind": "bl_small",
+    "pack": null,
+    "jokers": []
+   },
+   "classes": {
+    "O_G182_todo_hand|rule": [
+     [
+      "$.areas.shop_jokers[*].ability.to_do_poker_hand",
+      [
+       "j_todo_list: \"High Card\" != \"Full House\""
+      ]
+     ]
+    ]
+   },
+   "label": [
+    "O_G182_todo_hand"
+   ]
+  },
+  "events": [
+   {
+    "t": 6,
+    "phase": "shop",
+    "ante": 1,
+    "classes": [
+     "O_G182_todo_hand|rule"
+    ],
+    "label": [
+     "O_G182_todo_hand"
+    ]
+   }
+  ],
+  "table_diff": null,
+  "hidden": [],
+  "reconverged": {
+   "t": 7,
+   "phase": "blind_select"
+  }
+ },
+ {
+  "tape": "p1_710006_b200_a640.jsonl.gz",
+  "seed": 710006,
+  "cfg": "b200_a640",
+  "steps": 18,
+  "last_t": 17,
+  "last_ante": 1,
+  "first_divergence": null,
+  "first_unclassified": null,
+  "first_rule": null,
+  "events": [],
+  "table_diff": null,
+  "hidden": []
+ },
+ {
+  "tape": "p1_710006_b218_a500.jsonl.gz",
+  "seed": 710006,
+  "cfg": "b218_a500",
+  "steps": 9,
+  "last_t": 8,
+  "last_ante": 1,
+  "first_divergence": null,
+  "first_unclassified": null,
+  "first_rule": null,
+  "events": [],
+  "table_diff": null,
+  "hidden": []
+ },
+ {
+  "tape": "p1_710006_b218_a640.jsonl.gz",
+  "seed": 710006,
+  "cfg": "b218_a640",
+  "steps": 22,
+  "last_t": 21,
+  "last_ante": 1,
+  "first_divergence": null,
+  "first_unclassified": null,
+  "first_rule": null,
+  "events": [],
+  "table_diff": null,
+  "hidden": []
+ },
+ {
+  "tape": "p1_710007_b200_a500.jsonl.gz",
+  "seed": 710007,
+  "cfg": "b200_a500",
+  "steps": 16,
+  "last_t": 15,
+  "last_ante": 1,
+  "first_divergence": null,
+  "first_unclassified": null,
+  "first_rule": null,
+  "events": [],
+  "table_diff": null,
+  "hidden": []
+ },
+ {
+  "tape": "p1_710007_b200_a640.jsonl.gz",
+  "seed": 710007,
+  "cfg": "b200_a640",
+  "steps": 47,
+  "last_t": 46,
+  "last_ante": 2,
+  "first_divergence": null,
+  "first_unclassified": null,
+  "first_rule": null,
+  "events": [],
+  "table_diff": null,
+  "hidden": []
+ },
+ {
+  "tape": "p1_710007_b218_a500.jsonl.gz",
+  "seed": 710007,
+  "cfg": "b218_a500",
+  "steps": 19,
+  "last_t": 18,
+  "last_ante": 1,
+  "first_divergence": null,
+  "first_unclassified": null,
+  "first_rule": null,
+  "events": [],
+  "table_diff": null,
+  "hidden": []
+ },
+ {
+  "tape": "p1_710007_b218_a640.jsonl.gz",
+  "seed": 710007,
+  "cfg": "b218_a640",
+  "steps": 42,
+  "last_t": 41,
+  "last_ante": 2,
+  "first_divergence": null,
+  "first_unclassified": null,
+  "first_rule": null,
+  "events": [],
+  "table_diff": null,
+  "hidden": []
+ },
+ {
+  "tape": "p1_710008_b200_a500.jsonl.gz",
+  "seed": 710008,
+  "cfg": "b200_a500",
+  "steps": 13,
+  "last_t": 12,
+  "last_ante": 1,
+  "first_divergence": null,
+  "first_unclassified": null,
+  "first_rule": null,
+  "events": [],
+  "table_diff": null,
+  "hidden": []
+ },
+ {
+  "tape": "p1_710008_b200_a640.jsonl.gz",
+  "seed": 710008,
+  "cfg": "b200_a640",
+  "steps": 32,
+  "last_t": 31,
+  "last_ante": 2,
+  "first_divergence": {
+   "t": 24,
+   "phase": "selecting_hand",
+   "ante": 2,
+   "after_action": [
+    "SelectBlind"
+   ],
+   "context": {
+    "blind": "bl_pillar",
+    "pack": null,
+    "jokers": [
+     "j_lusty_joker"
+    ]
+   },
+   "classes": {
+    "RR_G53_d6_reroll_cost|conv": [
+     [
+      "$.current_round.reroll_cost",
+      [
+       "5 != 0"
+      ]
+     ],
+     [
+      "$.round_resets.temp_reroll_cost",
+      [
+       "null != 0"
+      ]
+     ]
+    ]
+   },
+   "label": [
+    "RR_G53_d6_reroll_cost"
+   ]
+  },
+  "first_unclassified": null,
+  "first_rule": null,
+  "events": [
+   {
+    "t": 24,
+    "phase": "selecting_hand",
+    "ante": 2,
+    "classes": [
+     "RR_G53_d6_reroll_cost|conv"
+    ],
+    "label": [
+     "RR_G53_d6_reroll_cost"
+    ]
+   },
+   {
+    "t": 25,
+    "phase": "selecting_hand",
+    "ante": 2,
+    "classes": [
+     "RR_G53_d6_reroll_cost|conv"
+    ],
+    "label": [
+     "RR_G53_d6_reroll_cost"
+    ]
+   },
+   {
+    "t": 26,
+    "phase": "selecting_hand",
+    "ante": 2,
+    "classes": [
+     "RR_G53_d6_reroll_cost|conv"
+    ],
+    "label": [
+     "RR_G53_d6_reroll_cost"
+    ]
+   },
+   {
+    "t": 27,
+    "phase": "selecting_hand",
+    "ante": 2,
+    "classes": [
+     "RR_G53_d6_reroll_cost|conv"
+    ],
+    "label": [
+     "RR_G53_d6_reroll_cost"
+    ]
+   },
+   {
+    "t": 28,
+    "phase": "selecting_hand",
+    "ante": 2,
+    "classes": [
+     "RR_G53_d6_reroll_cost|conv"
+    ],
+    "label": [
+     "RR_G53_d6_reroll_cost"
+    ]
+   },
+   {
+    "t": 29,
+    "phase": "selecting_hand",
+    "ante": 2,
+    "classes": [
+     "RR_G53_d6_reroll_cost|conv"
+    ],
+    "label": [
+     "RR_G53_d6_reroll_cost"
+    ]
+   },
+   {
+    "t": 30,
+    "phase": "selecting_hand",
+    "ante": 2,
+    "classes": [
+     "RR_G53_d6_reroll_cost|conv"
+    ],
+    "label": [
+     "RR_G53_d6_reroll_cost"
+    ]
+   },
+   {
+    "t": 31,
+    "phase": "game_over",
+    "ante": 2,
+    "classes": [
+     "RR_G53_d6_reroll_cost|conv"
+    ],
+    "label": [
+     "RR_G53_d6_reroll_cost"
+    ]
+   }
+  ],
+  "table_diff": null,
+  "hidden": []
+ },
+ {
+  "tape": "p1_710008_b218_a500.jsonl.gz",
+  "seed": 710008,
+  "cfg": "b218_a500",
+  "steps": 31,
+  "last_t": 30,
+  "last_ante": 2,
+  "first_divergence": {
+   "t": 15,
+   "phase": "selecting_hand",
+   "ante": 1,
+   "after_action": [
+    "SellCard",
+    "jokers",
+    0
+   ],
+   "context": {
+    "blind": "bl_pillar",
+    "pack": null,
+    "jokers": [
+     "j_scholar"
+    ],
+    "sold": "j_scholar"
+   },
+   "classes": {
+    "DB_G13_discard_debuff|unread": [
+     [
+      "$.areas.discard[*].debuff",
+      [
+       "C_A: false != true",
+       "D_3: false != true",
+       "D_5: false != true",
+       "S_3: false != true"
+      ]
+     ]
+    ]
+   },
+   "label": [
+    "DB_G13_discard_debuff"
+   ]
+  },
+  "first_unclassified": null,
+  "first_rule": null,
+  "events": [
+   {
+    "t": 15,
+    "phase": "selecting_hand",
+    "ante": 1,
+    "classes": [
+     "DB_G13_discard_debuff|unread"
+    ],
+    "label": [
+     "DB_G13_discard_debuff"
+    ]
+   },
+   {
+    "t": 24,
+    "phase": "selecting_hand",
+    "ante": 2,
+    "classes": [
+     "RR_G53_d6_reroll_cost|conv"
+    ],
+    "label": [
+     "RR_G53_d6_reroll_cost"
+    ]
+   },
+   {
+    "t": 25,
+    "phase": "selecting_hand",
+    "ante": 2,
+    "classes": [
+     "RR_G53_d6_reroll_cost|conv"
+    ],
+    "label": [
+     "RR_G53_d6_reroll_cost"
+    ]
+   },
+   {
+    "t": 26,
+    "phase": "selecting_hand",
+    "ante": 2,
+    "classes": [
+     "RR_G53_d6_reroll_cost|conv"
+    ],
+    "label": [
+     "RR_G53_d6_reroll_cost"
+    ]
+   },
+   {
+    "t": 27,
+    "phase": "selecting_hand",
+    "ante": 2,
+    "classes": [
+     "RR_G53_d6_reroll_cost|conv"
+    ],
+    "label": [
+     "RR_G53_d6_reroll_cost"
+    ]
+   },
+   {
+    "t": 28,
+    "phase": "selecting_hand",
+    "ante": 2,
+    "classes": [
+     "RR_G53_d6_reroll_cost|conv"
+    ],
+    "label": [
+     "RR_G53_d6_reroll_cost"
+    ]
+   },
+   {
+    "t": 29,
+    "phase": "selecting_hand",
+    "ante": 2,
+    "classes": [
+     "RR_G53_d6_reroll_cost|conv"
+    ],
+    "label": [
+     "RR_G53_d6_reroll_cost"
+    ]
+   },
+   {
+    "t": 30,
+    "phase": "game_over",
+    "ante": 2,
+    "classes": [
+     "RR_G53_d6_reroll_cost|conv"
+    ],
+    "label": [
+     "RR_G53_d6_reroll_cost"
+    ]
+   }
+  ],
+  "table_diff": null,
+  "hidden": [],
+  "reconverged": {
+   "t": 16,
+   "phase": "round_eval"
+  }
+ },
+ {
+  "tape": "p1_710008_b218_a640.jsonl.gz",
+  "seed": 710008,
+  "cfg": "b218_a640",
+  "steps": 37,
+  "last_t": 36,
+  "last_ante": 2,
+  "first_divergence": {
+   "t": 27,
+   "phase": "blind_select",
+   "ante": 2,
+   "after_action": [
+    "SkipBlind"
+   ],
+   "context": {
+    "blind": "bl_pillar",
+    "pack": null,
+    "jokers": []
+   },
+   "classes": {
+    "X_G41_boss_rerolled|unread": [
+     [
+      "$.round_resets.boss_rerolled",
+      [
+       "false != true"
+      ]
+     ]
+    ]
+   },
+   "label": [
+    "X_G41_boss_rerolled"
+   ]
+  },
+  "first_unclassified": null,
+  "first_rule": null,
+  "events": [
+   {
+    "t": 27,
+    "phase": "blind_select",
+    "ante": 2,
+    "classes": [
+     "X_G41_boss_rerolled|unread"
+    ],
+    "label": [
+     "X_G41_boss_rerolled"
+    ]
+   },
+   {
+    "t": 28,
+    "phase": "selecting_hand",
+    "ante": 2,
+    "classes": [
+     "X_G41_boss_rerolled|unread"
+    ],
+    "label": [
+     "X_G41_boss_rerolled"
+    ]
+   },
+   {
+    "t": 29,
+    "phase": "selecting_hand",
+    "ante": 2,
+    "classes": [
+     "X_G41_boss_rerolled|unread"
+    ],
+    "label": [
+     "X_G41_boss_rerolled"
+    ]
+   },
+   {
+    "t": 30,
+    "phase": "selecting_hand",
+    "ante": 2,
+    "classes": [
+     "X_G41_boss_rerolled|unread"
+    ],
+    "label": [
+     "X_G41_boss_rerolled"
+    ]
+   },
+   {
+    "t": 31,
+    "phase": "selecting_hand",
+    "ante": 2,
+    "classes": [
+     "X_G41_boss_rerolled|unread"
+    ],
+    "label": [
+     "X_G41_boss_rerolled"
+    ]
+   },
+   {
+    "t": 32,
+    "phase": "selecting_hand",
+    "ante": 2,
+    "classes": [
+     "X_G41_boss_rerolled|unread"
+    ],
+    "label": [
+     "X_G41_boss_rerolled"
+    ]
+   },
+   {
+    "t": 33,
+    "phase": "selecting_hand",
+    "ante": 2,
+    "classes": [
+     "X_G41_boss_rerolled|unread"
+    ],
+    "label": [
+     "X_G41_boss_rerolled"
+    ]
+   },
+   {
+    "t": 34,
+    "phase": "selecting_hand",
+    "ante": 2,
+    "classes": [
+     "X_G41_boss_rerolled|unread"
+    ],
+    "label": [
+     "X_G41_boss_rerolled"
+    ]
+   },
+   {
+    "t": 35,
+    "phase": "selecting_hand",
+    "ante": 2,
+    "classes": [
+     "X_G41_boss_rerolled|unread"
+    ],
+    "label": [
+     "X_G41_boss_rerolled"
+    ]
+   },
+   {
+    "t": 36,
+    "phase": "game_over",
+    "ante": 2,
+    "classes": [
+     "X_G41_boss_rerolled|unread"
+    ],
+    "label": [
+     "X_G41_boss_rerolled"
+    ]
+   }
+  ],
+  "table_diff": null,
+  "hidden": []
+ },
+ {
+  "tape": "p1_710009_b200_a500.jsonl.gz",
+  "seed": 710009,
+  "cfg": "b200_a500",
+  "steps": 53,
+  "last_t": 52,
+  "last_ante": 2,
+  "first_divergence": null,
+  "first_unclassified": null,
+  "first_rule": null,
+  "events": [],
+  "table_diff": null,
+  "hidden": []
+ },
+ {
+  "tape": "p1_710009_b200_a640.jsonl.gz",
+  "seed": 710009,
+  "cfg": "b200_a640",
+  "steps": 45,
+  "last_t": 44,
+  "last_ante": 3,
+  "first_divergence": null,
+  "first_unclassified": null,
+  "first_rule": null,
+  "events": [],
+  "table_diff": null,
+  "hidden": []
+ },
+ {
+  "tape": "p1_710009_b218_a500.jsonl.gz",
+  "seed": 710009,
+  "cfg": "b218_a500",
+  "steps": 38,
+  "last_t": 37,
+  "last_ante": 2,
+  "first_divergence": null,
+  "first_unclassified": null,
+  "first_rule": null,
+  "events": [],
+  "table_diff": null,
+  "hidden": []
+ },
+ {
+  "tape": "p1_710009_b218_a640.jsonl.gz",
+  "seed": 710009,
+  "cfg": "b218_a640",
+  "steps": 24,
+  "last_t": 23,
+  "last_ante": 1,
+  "first_divergence": null,
+  "first_unclassified": null,
+  "first_rule": null,
+  "events": [],
+  "table_diff": null,
+  "hidden": []
+ },
+ {
+  "tape": "p1_710010_b200_a500.jsonl.gz",
+  "seed": 710010,
+  "cfg": "b200_a500",
+  "steps": 19,
+  "last_t": 18,
+  "last_ante": 1,
+  "first_divergence": null,
+  "first_unclassified": null,
+  "first_rule": null,
+  "events": [],
+  "table_diff": null,
+  "hidden": []
+ },
+ {
+  "tape": "p1_710010_b200_a640.jsonl.gz",
+  "seed": 710010,
+  "cfg": "b200_a640",
+  "steps": 22,
+  "last_t": 21,
+  "last_ante": 1,
+  "first_divergence": null,
+  "first_unclassified": null,
+  "first_rule": null,
+  "events": [],
+  "table_diff": null,
+  "hidden": []
+ },
+ {
+  "tape": "p1_710010_b218_a500.jsonl.gz",
+  "seed": 710010,
+  "cfg": "b218_a500",
+  "steps": 27,
+  "last_t": 26,
+  "last_ante": 1,
+  "first_divergence": {
+   "t": 16,
+   "phase": "shop",
+   "ante": 1,
+   "after_action": [
+    "PickPackCard",
+    0,
+    [
+     1,
+     6,
+     7
+    ]
+   ],
+   "context": {
+    "blind": "bl_big",
+    "pack": "Arcana",
+    "jokers": [],
+    "picked": "c_star"
+   },
+   "classes": {
+    "N_G50_suit_tiebreak|rule": [
+     [
+      "$.areas.deck[*].base.suit_nominal_original",
+      [
+       "D_9: 0.001 != 0.003",
+       "D_2: 0.001 != 0.004"
+      ]
+     ]
+    ]
+   },
+   "label": [
+    "N_G50_suit_tiebreak"
+   ]
+  },
+  "first_unclassified": null,
+  "first_rule": {
+   "t": 16,
+   "phase": "shop",
+   "ante": 1,
+   "after_action": [
+    "PickPackCard",
+    0,
+    [
+     1,
+     6,
+     7
+    ]
+   ],
+   "context": {
+    "blind": "bl_big",
+    "pack": "Arcana",
+    "jokers": [],
+    "picked": "c_star"
+   },
+   "classes": {
+    "N_G50_suit_tiebreak|rule": [
+     [
+      "$.areas.deck[*].base.suit_nominal_original",
+      [
+       "D_9: 0.001 != 0.003",
+       "D_2: 0.001 != 0.004"
+      ]
+     ]
+    ]
+   },
+   "label": [
+    "N_G50_suit_tiebreak"
+   ]
+  },
+  "events": [
+   {
+    "t": 16,
+    "phase": "shop",
+    "ante": 1,
+    "classes": [
+     "N_G50_suit_tiebreak|rule"
+    ],
+    "label": [
+     "N_G50_suit_tiebreak"
+    ]
+   },
+   {
+    "t": 17,
+    "phase": "shop",
+    "ante": 1,
+    "classes": [
+     "N_G50_suit_tiebreak|rule"
+    ],
+    "label": [
+     "N_G50_suit_tiebreak (downstream position)"
+    ]
+   },
+   {
+    "t": 18,
+    "phase": "blind_select",
+    "ante": 1,
+    "classes": [
+     "N_G50_suit_tiebreak|rule"
+    ],
+    "label": [
+     "N_G50_suit_tiebreak (downstream position)"
+    ]
+   },
+   {
+    "t": 19,
+    "phase": "blind_select",
+    "ante": 1,
+    "classes": [
+     "N_G50_suit_tiebreak|rule"
+    ],
+    "label": [
+     "N_G50_suit_tiebreak (downstream position)"
+    ]
+   },
+   {
+    "t": 20,
+    "phase": "selecting_hand",
+    "ante": 1,
+    "classes": [
+     "N_G50_suit_tiebreak|rule"
+    ],
+    "label": [
+     "N_G50_suit_tiebreak (downstream position)"
+    ]
+   },
+   {
+    "t": 21,
+    "phase": "selecting_hand",
+    "ante": 1,
+    "classes": [
+     "N_G50_suit_tiebreak|rule"
+    ],
+    "label": [
+     "N_G50_suit_tiebreak (downstream position)"
+    ]
+   },
+   {
+    "t": 22,
+    "phase": "selecting_hand",
+    "ante": 1,
+    "classes": [
+     "N_G50_suit_tiebreak|rule"
+    ],
+    "label": [
+     "N_G50_suit_tiebreak (downstream position)"
+    ]
+   },
+   {
+    "t": 23,
+    "phase": "selecting_hand",
+    "ante": 1,
+    "classes": [
+     "N_G50_suit_tiebreak|rule"
+    ],
+    "label": [
+     "N_G50_suit_tiebreak (downstream position)"
+    ]
+   },
+   {
+    "t": 24,
+    "phase": "selecting_hand",
+    "ante": 1,
+    "classes": [
+     "N_G50_suit_tiebreak|rule"
+    ],
+    "label": [
+     "N_G50_suit_tiebreak (downstream position)"
+    ]
+   },
+   {
+    "t": 25,
+    "phase": "selecting_hand",
+    "ante": 1,
+    "classes": [
+     "N_G50_suit_tiebreak|rule"
+    ],
+    "label": [
+     "N_G50_suit_tiebreak (downstream position)"
+    ]
+   },
+   {
+    "t": 26,
+    "phase": "game_over",
+    "ante": 1,
+    "classes": [
+     "N_G50_suit_tiebreak|rule"
+    ],
+    "label": [
+     "N_G50_suit_tiebreak (downstream position)"
+    ]
+   }
+  ],
+  "table_diff": null,
+  "hidden": []
+ },
+ {
+  "tape": "p1_710010_b218_a640.jsonl.gz",
+  "seed": 710010,
+  "cfg": "b218_a640",
+  "steps": 27,
+  "last_t": 26,
+  "last_ante": 1,
+  "first_divergence": null,
+  "first_unclassified": null,
+  "first_rule": null,
+  "events": [],
+  "table_diff": null,
+  "hidden": []
+ },
+ {
+  "tape": "p1_710011_b200_a500.jsonl.gz",
+  "seed": 710011,
+  "cfg": "b200_a500",
+  "steps": 34,
+  "last_t": 33,
+  "last_ante": 2,
+  "first_divergence": {
+   "t": 13,
+   "phase": "selecting_hand",
+   "ante": 1,
+   "after_action": [
+    "SellCard",
+    "jokers",
+    0
+   ],
+   "context": {
+    "blind": "bl_pillar",
+    "pack": null,
+    "jokers": [
+     "j_scary_face"
+    ],
+    "sold": "j_scary_face"
+   },
+   "classes": {
+    "DB_G13_discard_debuff|unread": [
+     [
+      "$.areas.discard[*].debuff",
+      [
+       "C_T: false != true",
+       "H_T: false != true",
+       "S_7: false != true"
+      ]
+     ]
+    ]
+   },
+   "label": [
+    "DB_G13_discard_debuff"
+   ]
+  },
+  "first_unclassified": null,
+  "first_rule": null,
+  "events": [
+   {
+    "t": 13,
+    "phase": "selecting_hand",
+    "ante": 1,
+    "classes": [
+     "DB_G13_discard_debuff|unread"
+    ],
+    "label": [
+     "DB_G13_discard_debuff"
+    ]
+   },
+   {
+    "t": 14,
+    "phase": "selecting_hand",
+    "ante": 1,
+    "classes": [
+     "DB_G13_discard_debuff|unread"
+    ],
+    "label": [
+     "DB_G13_discard_debuff"
+    ]
+   },
+   {
+    "t": 15,
+    "phase": "selecting_hand",
+    "ante": 1,
+    "classes": [
+     "DB_G13_discard_debuff|unread"
+    ],
+    "label": [
+     "DB_G13_discard_debuff"
+    ]
+   },
+   {
+    "t": 16,
+    "phase": "selecting_hand",
+    "ante": 1,
+    "classes": [
+     "DB_G13_discard_debuff|unread"
+    ],
+    "label": [
+     "DB_G13_discard_debuff"
+    ]
+   }
+  ],
+  "table_diff": null,
+  "hidden": [],
+  "reconverged": {
+   "t": 17,
+   "phase": "round_eval"
+  }
+ },
+ {
+  "tape": "p1_710011_b200_a640.jsonl.gz",
+  "seed": 710011,
+  "cfg": "b200_a640",
+  "steps": 7,
+  "last_t": 6,
+  "last_ante": 1,
+  "first_divergence": null,
+  "first_unclassified": null,
+  "first_rule": null,
+  "events": [],
+  "table_diff": null,
+  "hidden": []
+ },
+ {
+  "tape": "p1_710011_b218_a500.jsonl.gz",
+  "seed": 710011,
+  "cfg": "b218_a500",
+  "steps": 68,
+  "last_t": 67,
+  "last_ante": 2,
+  "first_divergence": {
+   "t": 52,
+   "phase": "pack_opening",
+   "ante": 2,
+   "after_action": [
+    "OpenBooster",
+    1
+   ],
+   "context": {
+    "blind": "bl_big",
+    "pack": null,
+    "jokers": [
+     "j_scholar",
+     "j_droll"
+    ]
+   },
+   "classes": {
+    "K_A6_card_costs|conv": [
+     [
+      "$.areas.pack_cards[*].costs.cost",
+      [
+       "C_7: 0 != 1",
+       "H_9: 0 != 1",
+       "H_9: 0 != 1"
+      ]
+     ],
+     [
+      "$.areas.pack_cards[*].costs.sell_cost",
+      [
+       "C_7: 0 != 1",
+       "H_9: 0 != 1",
+       "H_9: 0 != 1"
+      ]
+     ]
+    ]
+   },
+   "label": [
+    "K_A6_card_costs"
+   ]
+  },
+  "first_unclassified": null,
+  "first_rule": {
+   "t": 54,
+   "phase": "shop",
+   "ante": 2,
+   "after_action": [
+    "PickPackCard",
+    1,
+    null
+   ],
+   "context": {
+    "blind": "bl_big",
+    "pack": "Standard",
+    "jokers": [
+     "j_droll"
+    ],
+    "picked": "c_base"
+   },
+   "classes": {
+    "ORDER_deck|order": [
+     [
+      "ORDER:deck",
+      [
+       53
+      ]
+     ]
+    ]
+   },
+   "label": [
+    "G38_standard_pick"
+   ]
+  },
+  "events": [
+   {
+    "t": 52,
+    "phase": "pack_opening",
+    "ante": 2,
+    "classes": [
+     "K_A6_card_costs|conv"
+    ],
+    "label": [
+     "K_A6_card_costs"
+    ]
+   },
+   {
+    "t": 53,
+    "phase": "pack_opening",
+    "ante": 2,
+    "classes": [
+     "K_A6_card_costs|conv"
+    ],
+    "label": [
+     "K_A6_card_costs"
+    ]
+   },
+   {
+    "t": 54,
+    "phase": "shop",
+    "ante": 2,
+    "classes": [
+     "ORDER_deck|order"
+    ],
+    "label": [
+     "G38_standard_pick"
+    ]
+   },
+   {
+    "t": 55,
+    "phase": "shop",
+    "ante": 2,
+    "classes": [
+     "ORDER_deck|order"
+    ],
+    "label": [
+     "downstream:ORDER_deck"
+    ]
+   },
+   {
+    "t": 56,
+    "phase": "shop",
+    "ante": 2,
+    "classes": [
+     "ORDER_deck|order"
+    ],
+    "label": [
+     "downstream:ORDER_deck"
+    ]
+   },
+   {
+    "t": 57,
+    "phase": "shop",
+    "ante": 2,
+    "classes": [
+     "ORDER_deck|order"
+    ],
+    "label": [
+     "downstream:ORDER_deck"
+    ]
+   },
+   {
+    "t": 58,
+    "phase": "blind_select",
+    "ante": 2,
+    "classes": [
+     "ORDER_deck|order"
+    ],
+    "label": [
+     "downstream:ORDER_deck"
+    ]
+   }
+  ],
+  "table_diff": null,
+  "hidden": [],
+  "reconverged": {
+   "t": 59,
+   "phase": "selecting_hand"
+  }
+ },
+ {
+  "tape": "p1_710011_b218_a640.jsonl.gz",
+  "seed": 710011,
+  "cfg": "b218_a640",
+  "steps": 34,
+  "last_t": 33,
+  "last_ante": 1,
+  "first_divergence": {
+   "t": 24,
+   "phase": "pack_opening",
+   "ante": 1,
+   "after_action": [
+    "OpenBooster",
+    0
+   ],
+   "context": {
+    "blind": "bl_big",
+    "pack": null,
+    "jokers": []
+   },
+   "classes": {
+    "K_A6_card_costs|conv": [
+     [
+      "$.areas.pack_cards[*].costs.cost",
+      [
+       "D_T: 0 != 4",
+       "H_9: 0 != 1",
+       "H_T: 0 != 1"
+      ]
+     ],
+     [
+      "$.areas.pack_cards[*].costs.extra_cost",
+      [
+       "D_T: 0 != 3"
+      ]
+     ],
+     [
+      "$.areas.pack_cards[*].costs.sell_cost",
+      [
+       "D_T: 0 != 2",
+       "H_9: 0 != 1",
+       "H_T: 0 != 1"
+      ]
+     ]
+    ]
+   },
+   "label": [
+    "K_A6_card_costs"
+   ]
+  },
+  "first_unclassified": null,
+  "first_rule": null,
+  "events": [
+   {
+    "t": 24,
+    "phase": "pack_opening",
+    "ante": 1,
+    "classes": [
+     "K_A6_card_costs|conv"
+    ],
+    "label": [
+     "K_A6_card_costs"
+    ]
+   }
+  ],
+  "table_diff": null,
+  "hidden": [],
+  "reconverged": {
+   "t": 25,
+   "phase": "shop"
+  }
+ },
+ {
+  "tape": "p1_710012_b200_a500.jsonl.gz",
+  "seed": 710012,
+  "cfg": "b200_a500",
+  "steps": 26,
+  "last_t": 25,
+  "last_ante": 1,
+  "first_divergence": null,
+  "first_unclassified": null,
+  "first_rule": null,
+  "events": [],
+  "table_diff": null,
+  "hidden": []
+ },
+ {
+  "tape": "p1_710012_b200_a640.jsonl.gz",
+  "seed": 710012,
+  "cfg": "b200_a640",
+  "steps": 30,
+  "last_t": 29,
+  "last_ante": 1,
+  "first_divergence": null,
+  "first_unclassified": null,
+  "first_rule": null,
+  "events": [],
+  "table_diff": null,
+  "hidden": []
+ },
+ {
+  "tape": "p1_710012_b218_a500.jsonl.gz",
+  "seed": 710012,
+  "cfg": "b218_a500",
+  "steps": 33,
+  "last_t": 32,
+  "last_ante": 1,
+  "first_divergence": null,
+  "first_unclassified": null,
+  "first_rule": null,
+  "events": [],
+  "table_diff": null,
+  "hidden": []
+ },
+ {
+  "tape": "p1_710012_b218_a640.jsonl.gz",
+  "seed": 710012,
+  "cfg": "b218_a640",
+  "steps": 18,
+  "last_t": 17,
+  "last_ante": 1,
+  "first_divergence": null,
+  "first_unclassified": null,
+  "first_rule": null,
+  "events": [],
+  "table_diff": null,
+  "hidden": []
+ },
+ {
+  "tape": "p1_710013_b200_a500.jsonl.gz",
+  "seed": 710013,
+  "cfg": "b200_a500",
+  "steps": 10,
+  "last_t": 9,
+  "last_ante": 1,
+  "first_divergence": null,
+  "first_unclassified": null,
+  "first_rule": null,
+  "events": [],
+  "table_diff": null,
+  "hidden": []
+ },
+ {
+  "tape": "p1_710013_b200_a640.jsonl.gz",
+  "seed": 710013,
+  "cfg": "b200_a640",
+  "steps": 20,
+  "last_t": 19,
+  "last_ante": 1,
+  "first_divergence": {
+   "t": 9,
+   "phase": "shop",
+   "ante": 1,
+   "after_action": [
+    "CashOut"
+   ],
+   "context": {
+    "blind": "bl_big",
+    "pack": null,
+    "jokers": []
+   },
+   "classes": {
+    "O_G182_todo_hand|rule": [
+     [
+      "$.areas.shop_jokers[*].ability.to_do_poker_hand",
+      [
+       "j_todo_list: \"High Card\" != \"Full House\""
+      ]
+     ]
+    ]
+   },
+   "label": [
+    "O_G182_todo_hand"
+   ]
+  },
+  "first_unclassified": null,
+  "first_rule": {
+   "t": 9,
+   "phase": "shop",
+   "ante": 1,
+   "after_action": [
+    "CashOut"
+   ],
+   "context": {
+    "blind": "bl_big",
+    "pack": null,
+    "jokers": []
+   },
+   "classes": {
+    "O_G182_todo_hand|rule": [
+     [
+      "$.areas.shop_jokers[*].ability.to_do_poker_hand",
+      [
+       "j_todo_list: \"High Card\" != \"Full House\""
+      ]
+     ]
+    ]
+   },
+   "label": [
+    "O_G182_todo_hand"
+   ]
+  },
+  "events": [
+   {
+    "t": 9,
+    "phase": "shop",
+    "ante": 1,
+    "classes": [
+     "O_G182_todo_hand|rule"
+    ],
+    "label": [
+     "O_G182_todo_hand"
+    ]
+   },
+   {
+    "t": 10,
+    "phase": "shop",
+    "ante": 1,
+    "classes": [
+     "O_G182_todo_hand|rule"
+    ],
+    "label": [
+     "O_G182_todo_hand"
+    ]
+   },
+   {
+    "t": 11,
+    "phase": "blind_select",
+    "ante": 1,
+    "classes": [
+     "O_G182_todo_hand|rule"
+    ],
+    "label": [
+     "O_G182_todo_hand"
+    ]
+   },
+   {
+    "t": 12,
+    "phase": "selecting_hand",
+    "ante": 1,
+    "classes": [
+     "O_G182_todo_hand|rule"
+    ],
+    "label": [
+     "O_G182_todo_hand"
+    ]
+   },
+   {
+    "t": 13,
+    "phase": "selecting_hand",
+    "ante": 1,
+    "classes": [
+     "O_G182_todo_hand|rule"
+    ],
+    "label": [
+     "O_G182_todo_hand"
+    ]
+   },
+   {
+    "t": 14,
+    "phase": "selecting_hand",
+    "ante": 1,
+    "classes": [
+     "O_G182_todo_hand|rule"
+    ],
+    "label": [
+     "O_G182_todo_hand"
+    ]
+   },
+   {
+    "t": 15,
+    "phase": "selecting_hand",
+    "ante": 1,
+    "classes": [
+     "O_G182_todo_hand|rule"
+    ],
+    "label": [
+     "O_G182_todo_hand"
+    ]
+   },
+   {
+    "t": 16,
+    "phase": "selecting_hand",
+    "ante": 1,
+    "classes": [
+     "O_G182_todo_hand|rule"
+    ],
+    "label": [
+     "O_G182_todo_hand"
+    ]
+   }
+  ],
+  "table_diff": null,
+  "hidden": [],
+  "reconverged": {
+   "t": 17,
+   "phase": "selecting_hand"
+  }
+ },
+ {
+  "tape": "p1_710013_b218_a500.jsonl.gz",
+  "seed": 710013,
+  "cfg": "b218_a500",
+  "steps": 6,
+  "last_t": 5,
+  "last_ante": 1,
+  "first_divergence": null,
+  "first_unclassified": null,
+  "first_rule": null,
+  "events": [],
+  "table_diff": null,
+  "hidden": []
+ },
+ {
+  "tape": "p1_710013_b218_a640.jsonl.gz",
+  "seed": 710013,
+  "cfg": "b218_a640",
+  "steps": 22,
+  "last_t": 21,
+  "last_ante": 1,
+  "first_divergence": {
+   "t": 5,
+   "phase": "shop",
+   "ante": 1,
+   "after_action": [
+    "CashOut"
+   ],
+   "context": {
+    "blind": "bl_small",
+    "pack": null,
+    "jokers": []
+   },
+   "classes": {
+    "O_G182_todo_hand|rule": [
+     [
+      "$.areas.shop_jokers[*].ability.to_do_poker_hand",
+      [
+       "j_todo_list: \"High Card\" != \"Full House\""
+      ]
+     ]
+    ]
+   },
+   "label": [
+    "O_G182_todo_hand"
+   ]
+  },
+  "first_unclassified": null,
+  "first_rule": {
+   "t": 5,
+   "phase": "shop",
+   "ante": 1,
+   "after_action": [
+    "CashOut"
+   ],
+   "context": {
+    "blind": "bl_small",
+    "pack": null,
+    "jokers": []
+   },
+   "classes": {
+    "O_G182_todo_hand|rule": [
+     [
+      "$.areas.shop_jokers[*].ability.to_do_poker_hand",
+      [
+       "j_todo_list: \"High Card\" != \"Full House\""
+      ]
+     ]
+    ]
+   },
+   "label": [
+    "O_G182_todo_hand"
+   ]
+  },
+  "events": [
+   {
+    "t": 5,
+    "phase": "shop",
+    "ante": 1,
+    "classes": [
+     "O_G182_todo_hand|rule"
+    ],
+    "label": [
+     "O_G182_todo_hand"
+    ]
+   },
+   {
+    "t": 6,
+    "phase": "shop",
+    "ante": 1,
+    "classes": [
+     "O_G182_todo_hand|rule"
+    ],
+    "label": [
+     "O_G182_todo_hand"
+    ]
+   }
+  ],
+  "table_diff": null,
+  "hidden": [],
+  "reconverged": {
+   "t": 7,
+   "phase": "shop"
+  }
+ },
+ {
+  "tape": "p1_710014_b200_a500.jsonl.gz",
+  "seed": 710014,
+  "cfg": "b200_a500",
+  "steps": 7,
+  "last_t": 6,
+  "last_ante": 1,
+  "first_divergence": null,
+  "first_unclassified": null,
+  "first_rule": null,
+  "events": [],
+  "table_diff": null,
+  "hidden": []
+ },
+ {
+  "tape": "p1_710014_b200_a640.jsonl.gz",
+  "seed": 710014,
+  "cfg": "b200_a640",
+  "steps": 27,
+  "last_t": 26,
+  "last_ante": 2,
+  "first_divergence": {
+   "t": 13,
+   "phase": "selecting_hand",
+   "ante": 1,
+   "after_action": [
+    "PlayHand",
+    [
+     1,
+     2,
+     3,
+     4
+    ]
+   ],
+   "context": {
+    "blind": "bl_hook",
+    "pack": null,
+    "jokers": []
+   },
+   "classes": {
+    "ORDER_discard|order": [
+     [
+      "ORDER:discard",
+      [
+       13
+      ]
+     ]
+    ]
+   },
+   "label": [
+    "G57_hook_order"
+   ]
+  },
+  "first_unclassified": null,
+  "first_rule": {
+   "t": 13,
+   "phase": "selecting_hand",
+   "ante": 1,
+   "after_action": [
+    "PlayHand",
+    [
+     1,
+     2,
+     3,
+     4
+    ]
+   ],
+   "context": {
+    "blind": "bl_hook",
+    "pack": null,
+    "jokers": []
+   },
+   "classes": {
+    "ORDER_discard|order": [
+     [
+      "ORDER:discard",
+      [
+       13
+      ]
+     ]
+    ]
+   },
+   "label": [
+    "G57_hook_order"
+   ]
+  },
+  "events": [
+   {
+    "t": 13,
+    "phase": "selecting_hand",
+    "ante": 1,
+    "classes": [
+     "ORDER_discard|order"
+    ],
+    "label": [
+     "G57_hook_order"
+    ]
+   },
+   {
+    "t": 14,
+    "phase": "selecting_hand",
+    "ante": 1,
+    "classes": [
+     "ORDER_discard|order"
+    ],
+    "label": [
+     "downstream:ORDER_discard"
+    ]
+   },
+   {
+    "t": 15,
+    "phase": "selecting_hand",
+    "ante": 1,
+    "classes": [
+     "ORDER_discard|order"
+    ],
+    "label": [
+     "G57_hook_order"
+    ]
+   },
+   {
+    "t": 16,
+    "phase": "selecting_hand",
+    "ante": 1,
+    "classes": [
+     "ORDER_discard|order"
+    ],
+    "label": [
+     "downstream:ORDER_discard"
+    ]
+   },
+   {
+    "t": 17,
+    "phase": "round_eval",
+    "ante": 2,
+    "classes": [
+     "ORDER_deck|order"
+    ],
+    "label": [
+     "G57_hook_order"
+    ]
+   },
+   {
+    "t": 18,
+    "phase": "shop",
+    "ante": 2,
+    "classes": [
+     "O_G182_todo_hand|rule"
+    ],
+    "label": [
+     "O_G182_todo_hand"
+    ]
+   }
+  ],
+  "table_diff": null,
+  "hidden": [],
+  "reconverged": {
+   "t": 19,
+   "phase": "blind_select"
+  }
+ },
+ {
+  "tape": "p1_710014_b218_a500.jsonl.gz",
+  "seed": 710014,
+  "cfg": "b218_a500",
+  "steps": 11,
+  "last_t": 10,
+  "last_ante": 1,
+  "first_divergence": null,
+  "first_unclassified": null,
+  "first_rule": null,
+  "events": [],
+  "table_diff": null,
+  "hidden": []
+ },
+ {
+  "tape": "p1_710014_b218_a640.jsonl.gz",
+  "seed": 710014,
+  "cfg": "b218_a640",
+  "steps": 55,
+  "last_t": 54,
+  "last_ante": 2,
+  "first_divergence": {
+   "t": 21,
+   "phase": "pack_opening",
+   "ante": 1,
+   "after_action": [
+    "OpenBooster",
+    1
+   ],
+   "context": {
+    "blind": "bl_big",
+    "pack": null,
+    "jokers": [
+     "j_business"
+    ]
+   },
+   "classes": {
+    "K_A6_card_costs|conv": [
+     [
+      "$.areas.pack_cards[*].costs.cost",
+      [
+       "D_7: 0 != 1",
+       "S_8: 0 != 1",
+       "D_8: 0 != 1"
+      ]
+     ],
+     [
+      "$.areas.pack_cards[*].costs.sell_cost",
+      [
+       "D_7: 0 != 1",
+       "S_8: 0 != 1",
+       "D_8: 0 != 1"
+      ]
+     ]
+    ]
+   },
+   "label": [
+    "K_A6_card_costs"
+   ]
+  },
+  "first_unclassified": null,
+  "first_rule": {
+   "t": 22,
+   "phase": "shop",
+   "ante": 1,
+   "after_action": [
+    "PickPackCard",
+    1,
+    null
+   ],
+   "context": {
+    "blind": "bl_big",
+    "pack": "Standard",
+    "jokers": [
+     "j_business"
+    ],
+    "picked": "c_base"
+   },
+   "classes": {
+    "ORDER_deck|order": [
+     [
+      "ORDER:deck",
+      [
+       53
+      ]
+     ]
+    ]
+   },
+   "label": [
+    "G38_standard_pick"
+   ]
+  },
+  "events": [
+   {
+    "t": 21,
+    "phase": "pack_opening",
+    "ante": 1,
+    "classes": [
+     "K_A6_card_costs|conv"
+    ],
+    "label": [
+     "K_A6_card_costs"
+    ]
+   },
+   {
+    "t": 22,
+    "phase": "shop",
+    "ante": 1,
+    "classes": [
+     "ORDER_deck|order"
+    ],
+    "label": [
+     "G38_standard_pick"
+    ]
+   },
+   {
+    "t": 23,
+    "phase": "blind_select",
+    "ante": 1,
+    "classes": [
+     "ORDER_deck|order"
+    ],
+    "label": [
+     "downstream:ORDER_deck"
+    ]
+   },
+   {
+    "t": 30,
+    "phase": "shop",
+    "ante": 2,
+    "classes": [
+     "O_G182_todo_hand|rule"
+    ],
+    "label": [
+     "O_G182_todo_hand"
+    ]
+   },
+   {
+    "t": 31,
+    "phase": "pack_opening",
+    "ante": 2,
+    "classes": [
+     "K_A6_card_costs|conv",
+     "O_G182_todo_hand|rule"
+    ],
+    "label": [
+     "O_G182_todo_hand",
+     "K_A6_card_costs"
+    ]
+   },
+   {
+    "t": 32,
+    "phase": "shop",
+    "ante": 2,
+    "classes": [
+     "ORDER_deck|order",
+     "O_G182_todo_hand|rule"
+    ],
+    "label": [
+     "O_G182_todo_hand",
+     "G38_standard_pick"
+    ]
+   },
+   {
+    "t": 33,
+    "phase": "shop",
+    "ante": 2,
+    "classes": [
+     "ORDER_deck|order",
+     "O_G182_todo_hand|rule"
+    ],
+    "label": [
+     "O_G182_todo_hand",
+     "downstream:ORDER_deck"
+    ]
+   },
+   {
+    "t": 34,
+    "phase": "shop",
+    "ante": 2,
+    "classes": [
+     "ORDER_deck|order",
+     "O_G182_todo_hand|rule"
+    ],
+    "label": [
+     "O_G182_todo_hand",
+     "downstream:ORDER_deck"
+    ]
+   },
+   {
+    "t": 35,
+    "phase": "blind_select",
+    "ante": 2,
+    "classes": [
+     "ORDER_deck|order",
+     "O_G182_todo_hand|rule"
+    ],
+    "label": [
+     "O_G182_todo_hand",
+     "downstream:ORDER_deck"
+    ]
+   },
+   {
+    "t": 36,
+    "phase": "selecting_hand",
+    "ante": 2,
+    "classes": [
+     "O_G182_todo_hand|rule"
+    ],
+    "label": [
+     "O_G182_todo_hand"
+    ]
+   },
+   {
+    "t": 37,
+    "phase": "selecting_hand",
+    "ante": 2,
+    "classes": [
+     "O_G182_todo_hand|rule"
+    ],
+    "label": [
+     "O_G182_todo_hand"
+    ]
+   },
+   {
+    "t": 38,
+    "phase": "selecting_hand",
+    "ante": 2,
+    "classes": [
+     "O_G182_todo_hand|rule"
+    ],
+    "label": [
+     "O_G182_todo_hand"
+    ]
+   },
+   {
+    "t": 39,
+    "phase": "selecting_hand",
+    "ante": 2,
+    "classes": [
+     "O_G182_todo_hand|rule"
+    ],
+    "label": [
+     "O_G182_todo_hand"
+    ]
+   },
+   {
+    "t": 40,
+    "phase": "selecting_hand",
+    "ante": 2,
+    "classes": [
+     "O_G182_todo_hand|rule"
+    ],
+    "label": [
+     "O_G182_todo_hand"
+    ]
+   },
+   {
+    "t": 41,
+    "phase": "selecting_hand",
+    "ante": 2,
+    "classes": [
+     "O_G182_todo_hand|rule"
+    ],
+    "label": [
+     "O_G182_todo_hand"
+    ]
+   },
+   {
+    "t": 42,
+    "phase": "selecting_hand",
+    "ante": 2,
+    "classes": [
+     "O_G182_todo_hand|rule"
+    ],
+    "label": [
+     "O_G182_todo_hand"
+    ]
+   },
+   {
+    "t": 43,
+    "phase": "round_eval",
+    "ante": 2,
+    "classes": [
+     "O_G182_todo_hand|rule"
+    ],
+    "label": [
+     "O_G182_todo_hand"
+    ]
+   },
+   {
+    "t": 44,
+    "phase": "shop",
+    "ante": 2,
+    "classes": [
+     "O_G182_todo_hand|rule"
+    ],
+    "label": [
+     "O_G182_todo_hand"
+    ]
+   },
+   {
+    "t": 45,
+    "phase": "shop",
+    "ante": 2,
+    "classes": [
+     "O_G182_todo_hand|rule"
+    ],
+    "label": [
+     "O_G182_todo_hand"
+    ]
+   },
+   {
+    "t": 46,
+    "phase": "blind_select",
+    "ante": 2,
+    "classes": [
+     "O_G182_todo_hand|rule"
+    ],
+    "label": [
+     "O_G182_todo_hand"
+    ]
+   },
+   {
+    "t": 47,
+    "phase": "blind_select",
+    "ante": 2,
+    "classes": [
+     "O_G182_todo_hand|rule"
+    ],
+    "label": [
+     "O_G182_todo_hand"
+    ]
+   },
+   {
+    "t": 48,
+    "phase": "selecting_hand",
+    "ante": 2,
+    "classes": [
+     "O_G182_todo_hand|rule"
+    ],
+    "label": [
+     "O_G182_todo_hand"
+    ]
+   },
+   {
+    "t": 49,
+    "phase": "selecting_hand",
+    "ante": 2,
+    "classes": [
+     "O_G182_todo_hand|rule"
+    ],
+    "label": [
+     "O_G182_todo_hand"
+    ]
+   },
+   {
+    "t": 50,
+    "phase": "selecting_hand",
+    "ante": 2,
+    "classes": [
+     "O_G182_todo_hand|rule"
+    ],
+    "label": [
+     "O_G182_todo_hand"
+    ]
+   },
+   {
+    "t": 51,
+    "phase": "selecting_hand",
+    "ante": 2,
+    "classes": [
+     "O_G182_todo_hand|rule"
+    ],
+    "label": [
+     "O_G182_todo_hand"
+    ]
+   },
+   {
+    "t": 52,
+    "phase": "selecting_hand",
+    "ante": 2,
+    "classes": [
+     "O_G182_todo_hand|rule"
+    ],
+    "label": [
+     "O_G182_todo_hand"
+    ]
+   },
+   {
+    "t": 53,
+    "phase": "selecting_hand",
+    "ante": 2,
+    "classes": [
+     "O_G182_todo_hand|rule"
+    ],
+    "label": [
+     "O_G182_todo_hand"
+    ]
+   },
+   {
+    "t": 54,
+    "phase": "game_over",
+    "ante": 2,
+    "classes": [
+     "O_G182_todo_hand|rule"
+    ],
+    "label": [
+     "O_G182_todo_hand"
+    ]
+   }
+  ],
+  "table_diff": null,
+  "hidden": [],
+  "reconverged": {
+   "t": 24,
+   "phase": "selecting_hand"
+  }
+ },
+ {
+  "tape": "p1_710015_b200_a500.jsonl.gz",
+  "seed": 710015,
+  "cfg": "b200_a500",
+  "steps": 23,
+  "last_t": 22,
+  "last_ante": 1,
+  "first_divergence": null,
+  "first_unclassified": null,
+  "first_rule": null,
+  "events": [],
+  "table_diff": null,
+  "hidden": []
+ },
+ {
+  "tape": "p1_710015_b200_a640.jsonl.gz",
+  "seed": 710015,
+  "cfg": "b200_a640",
+  "steps": 20,
+  "last_t": 19,
+  "last_ante": 1,
+  "first_divergence": null,
+  "first_unclassified": null,
+  "first_rule": null,
+  "events": [],
+  "table_diff": null,
+  "hidden": []
+ },
+ {
+  "tape": "p1_710015_b218_a500.jsonl.gz",
+  "seed": 710015,
+  "cfg": "b218_a500",
+  "steps": 53,
+  "last_t": 52,
+  "last_ante": 2,
+  "first_divergence": {
+   "t": 17,
+   "phase": "shop",
+   "ante": 1,
+   "after_action": [
+    "PickPackCard",
+    1,
+    null
+   ],
+   "context": {
+    "blind": "bl_big",
+    "pack": "Celestial",
+    "jokers": [],
+    "picked": "c_black_hole"
+   },
+   "classes": {
+    "SH_G35_secret_visible|rule": [
+     [
+      "$.hands.Five of a Kind.visible",
+      [
+       "true != false"
+      ]
+     ],
+     [
+      "$.hands.Flush Five.visible",
+      [
+       "true != false"
+      ]
+     ],
+     [
+      "$.hands.Flush House.visible",
+      [
+       "true != false"
+      ]
+     ]
+    ]
+   },
+   "label": [
+    "SH_G35_secret_visible"
+   ]
+  },
+  "first_unclassified": null,
+  "first_rule": {
+   "t": 17,
+   "phase": "shop",
+   "ante": 1,
+   "after_action": [
+    "PickPackCard",
+    1,
+    null
+   ],
+   "context": {
+    "blind": "bl_big",
+    "pack": "Celestial",
+    "jokers": [],
+    "picked": "c_black_hole"
+   },
+   "classes": {
+    "SH_G35_secret_visible|rule": [
+     [
+      "$.hands.Five of a Kind.visible",
+      [
+       "true != false"
+      ]
+     ],
+     [
+      "$.hands.Flush Five.visible",
+      [
+       "true != false"
+      ]
+     ],
+     [
+      "$.hands.Flush House.visible",
+      [
+       "true != false"
+      ]
+     ]
+    ]
+   },
+   "label": [
+    "SH_G35_secret_visible"
+   ]
+  },
+  "events": [
+   {
+    "t": 17,
+    "phase": "shop",
+    "ante": 1,
+    "classes": [
+     "SH_G35_secret_visible|rule"
+    ],
+    "label": [
+     "SH_G35_secret_visible"
+    ]
+   },
+   {
+    "t": 18,
+    "phase": "shop",
+    "ante": 1,
+    "classes": [
+     "SH_G35_secret_visible|rule"
+    ],
+    "label": [
+     "SH_G35_secret_visible"
+    ]
+   },
+   {
+    "t": 19,
+    "phase": "shop",
+    "ante": 1,
+    "classes": [
+     "SH_G35_secret_visible|rule"
+    ],
+    "label": [
+     "SH_G35_secret_visible"
+    ]
+   },
+   {
+    "t": 20,
+    "phase": "blind_select",
+    "ante": 1,
+    "classes": [
+     "SH_G35_secret_visible|rule"
+    ],
+    "label": [
+     "SH_G35_secret_visible"
+    ]
+   },
+   {
+    "t": 21,
+    "phase": "selecting_hand",
+    "ante": 1,
+    "classes": [
+     "SH_G35_secret_visible|rule"
+    ],
+    "label": [
+     "SH_G35_secret_visible"
+    ]
+   },
+   {
+    "t": 22,
+    "phase": "selecting_hand",
+    "ante": 1,
+    "classes": [
+     "SH_G35_secret_visible|rule"
+    ],
+    "label": [
+     "SH_G35_secret_visible"
+    ]
+   },
+   {
+    "t": 23,
+    "phase": "selecting_hand",
+    "ante": 1,
+    "classes": [
+     "SH_G35_secret_visible|rule"
+    ],
+    "label": [
+     "SH_G35_secret_visible"
+    ]
+   },
+   {
+    "t": 24,
+    "phase": "selecting_hand",
+    "ante": 1,
+    "classes": [
+     "SH_G35_secret_visible|rule"
+    ],
+    "label": [
+     "SH_G35_secret_visible"
+    ]
+   },
+   {
+    "t": 25,
+    "phase": "selecting_hand",
+    "ante": 1,
+    "classes": [
+     "SH_G35_secret_visible|rule"
+    ],
+    "label": [
+     "SH_G35_secret_visible"
+    ]
+   },
+   {
+    "t": 26,
+    "phase": "round_eval",
+    "ante": 2,
+    "classes": [
+     "SH_G35_secret_visible|rule"
+    ],
+    "label": [
+     "SH_G35_secret_visible"
+    ]
+   },
+   {
+    "t": 27,
+    "phase": "shop",
+    "ante": 2,
+    "classes": [
+     "SH_G35_secret_visible|rule"
+    ],
+    "label": [
+     "SH_G35_secret_visible"
+    ]
+   },
+   {
+    "t": 28,
+    "phase": "pack_opening",
+    "ante": 2,
+    "classes": [
+     "SH_G35_secret_visible|rule"
+    ],
+    "label": [
+     "SH_G35_secret_visible"
+    ]
+   },
+   {
+    "t": 29,
+    "phase": "shop",
+    "ante": 2,
+    "classes": [
+     "SH_G35_secret_visible|rule"
+    ],
+    "label": [
+     "SH_G35_secret_visible"
+    ]
+   },
+   {
+    "t": 30,
+    "phase": "blind_select",
+    "ante": 2,
+    "classes": [
+     "SH_G35_secret_visible|rule"
+    ],
+    "label": [
+     "SH_G35_secret_visible"
+    ]
+   },
+   {
+    "t": 31,
+    "phase": "selecting_hand",
+    "ante": 2,
+    "classes": [
+     "SH_G35_secret_visible|rule"
+    ],
+    "label": [
+     "SH_G35_secret_visible"
+    ]
+   },
+   {
+    "t": 32,
+    "phase": "selecting_hand",
+    "ante": 2,
+    "classes": [
+     "SH_G35_secret_visible|rule"
+    ],
+    "label": [
+     "SH_G35_secret_visible"
+    ]
+   },
+   {
+    "t": 33,
+    "phase": "selecting_hand",
+    "ante": 2,
+    "classes": [
+     "SH_G35_secret_visible|rule"
+    ],
+    "label": [
+     "SH_G35_secret_visible"
+    ]
+   },
+   {
+    "t": 34,
+    "phase": "round_eval",
+    "ante": 2,
+    "classes": [
+     "SH_G35_secret_visible|rule"
+    ],
+    "label": [
+     "SH_G35_secret_visible"
+    ]
+   },
+   {
+    "t": 35,
+    "phase": "shop",
+    "ante": 2,
+    "classes": [
+     "SH_G35_secret_visible|rule"
+    ],
+    "label": [
+     "SH_G35_secret_visible"
+    ]
+   },
+   {
+    "t": 36,
+    "phase": "shop",
+    "ante": 2,
+    "classes": [
+     "SH_G35_secret_visible|rule"
+    ],
+    "label": [
+     "SH_G35_secret_visible"
+    ]
+   },
+   {
+    "t": 37,
+    "phase": "blind_select",
+    "ante": 2,
+    "classes": [
+     "SH_G35_secret_visible|rule"
+    ],
+    "label": [
+     "SH_G35_secret_visible"
+    ]
+   },
+   {
+    "t": 38,
+    "phase": "selecting_hand",
+    "ante": 2,
+    "classes": [
+     "SH_G35_secret_visible|rule"
+    ],
+    "label": [
+     "SH_G35_secret_visible"
+    ]
+   },
+   {
+    "t": 39,
+    "phase": "selecting_hand",
+    "ante": 2,
+    "classes": [
+     "SH_G35_secret_visible|rule"
+    ],
+    "label": [
+     "SH_G35_secret_visible"
+    ]
+   },
+   {
+    "t": 40,
+    "phase": "selecting_hand",
+    "ante": 2,
+    "classes": [
+     "SH_G35_secret_visible|rule"
+    ],
+    "label": [
+     "SH_G35_secret_visible"
+    ]
+   },
+   {
+    "t": 41,
+    "phase": "selecting_hand",
+    "ante": 2,
+    "classes": [
+     "SH_G35_secret_visible|rule"
+    ],
+    "label": [
+     "SH_G35_secret_visible"
+    ]
+   },
+   {
+    "t": 42,
+    "phase": "selecting_hand",
+    "ante": 2,
+    "classes": [
+     "SH_G35_secret_visible|rule"
+    ],
+    "label": [
+     "SH_G35_secret_visible"
+    ]
+   },
+   {
+    "t": 43,
+    "phase": "selecting_hand",
+    "ante": 2,
+    "classes": [
+     "SH_G35_secret_visible|rule"
+    ],
+    "label": [
+     "SH_G35_secret_visible"
+    ]
+   },
+   {
+    "t": 44,
+    "phase": "round_eval",
+    "ante": 2,
+    "classes": [
+     "SH_G35_secret_visible|rule"
+    ],
+    "label": [
+     "SH_G35_secret_visible"
+    ]
+   },
+   {
+    "t": 45,
+    "phase": "shop",
+    "ante": 2,
+    "classes": [
+     "SH_G35_secret_visible|rule"
+    ],
+    "label": [
+     "SH_G35_secret_visible"
+    ]
+   },
+   {
+    "t": 46,
+    "phase": "pack_opening",
+    "ante": 2,
+    "classes": [
+     "SH_G35_secret_visible|rule"
+    ],
+    "label": [
+     "SH_G35_secret_visible"
+    ]
+   },
+   {
+    "t": 47,
+    "phase": "shop",
+    "ante": 2,
+    "classes": [
+     "SH_G35_secret_visible|rule"
+    ],
+    "label": [
+     "SH_G35_secret_visible"
+    ]
+   },
+   {
+    "t": 48,
+    "phase": "shop",
+    "ante": 2,
+    "classes": [
+     "SH_G35_secret_visible|rule"
+    ],
+    "label": [
+     "SH_G35_secret_visible"
+    ]
+   },
+   {
+    "t": 49,
+    "phase": "shop",
+    "ante": 2,
+    "classes": [
+     "SH_G35_secret_visible|rule"
+    ],
+    "label": [
+     "SH_G35_secret_visible"
+    ]
+   },
+   {
+    "t": 50,
+    "phase": "blind_select",
+    "ante": 2,
+    "classes": [
+     "SH_G35_secret_visible|rule"
+    ],
+    "label": [
+     "SH_G35_secret_visible"
+    ]
+   },
+   {
+    "t": 51,
+    "phase": "selecting_hand",
+    "ante": 2,
+    "classes": [
+     "SH_G35_secret_visible|rule"
+    ],
+    "label": [
+     "SH_G35_secret_visible"
+    ]
+   },
+   {
+    "t": 52,
+    "phase": "game_over",
+    "ante": 2,
+    "classes": [
+     "SH_G35_secret_visible|rule"
+    ],
+    "label": [
+     "SH_G35_secret_visible"
+    ]
+   }
+  ],
+  "table_diff": null,
+  "hidden": []
+ },
+ {
+  "tape": "p1_710015_b218_a640.jsonl.gz",
+  "seed": 710015,
+  "cfg": "b218_a640",
+  "steps": 45,
+  "last_t": 44,
+  "last_ante": 2,
+  "first_divergence": null,
+  "first_unclassified": null,
+  "first_rule": null,
+  "events": [],
+  "table_diff": null,
+  "hidden": []
+ },
+ {
+  "tape": "p1_710016_b200_a500.jsonl.gz",
+  "seed": 710016,
+  "cfg": "b200_a500",
+  "steps": 6,
+  "last_t": 5,
+  "last_ante": 1,
+  "first_divergence": null,
+  "first_unclassified": null,
+  "first_rule": null,
+  "events": [],
+  "table_diff": null,
+  "hidden": []
+ },
+ {
+  "tape": "p1_710016_b200_a640.jsonl.gz",
+  "seed": 710016,
+  "cfg": "b200_a640",
+  "steps": 7,
+  "last_t": 6,
+  "last_ante": 1,
+  "first_divergence": null,
+  "first_unclassified": null,
+  "first_rule": null,
+  "events": [],
+  "table_diff": null,
+  "hidden": []
+ },
+ {
+  "tape": "p1_710016_b218_a500.jsonl.gz",
+  "seed": 710016,
+  "cfg": "b218_a500",
+  "steps": 47,
+  "last_t": 46,
+  "last_ante": 2,
+  "first_divergence": {
+   "t": 31,
+   "phase": "pack_opening",
+   "ante": 2,
+   "after_action": [
+    "OpenBooster",
+    0
+   ],
+   "context": {
+    "blind": "bl_psychic",
+    "pack": null,
+    "jokers": []
+   },
+   "classes": {
+    "K_A6_card_costs|conv": [
+     [
+      "$.areas.pack_cards[*].costs.cost",
+      [
+       "C_J: 0 != 1",
+       "S_Q: 0 != 1",
+       "D_T: 0 != 1"
+      ]
+     ],
+     [
+      "$.areas.pack_cards[*].costs.sell_cost",
+      [
+       "C_J: 0 != 1",
+       "S_Q: 0 != 1",
+       "D_T: 0 != 1"
+      ]
+     ]
+    ]
+   },
+   "label": [
+    "K_A6_card_costs"
+   ]
+  },
+  "first_unclassified": null,
+  "first_rule": {
+   "t": 32,
+   "phase": "shop",
+   "ante": 2,
+   "after_action": [
+    "PickPackCard",
+    2,
+    null
+   ],
+   "context": {
+    "blind": "bl_psychic",
+    "pack": "Standard",
+    "jokers": [],
+    "picked": "m_mult"
+   },
+   "classes": {
+    "ORDER_deck|order": [
+     [
+      "ORDER:deck",
+      [
+       53
+      ]
+     ]
+    ]
+   },
+   "label": [
+    "G38_standard_pick"
+   ]
+  },
+  "events": [
+   {
+    "t": 31,
+    "phase": "pack_opening",
+    "ante": 2,
+    "classes": [
+     "K_A6_card_costs|conv"
+    ],
+    "label": [
+     "K_A6_card_costs"
+    ]
+   },
+   {
+    "t": 32,
+    "phase": "shop",
+    "ante": 2,
+    "classes": [
+     "ORDER_deck|order"
+    ],
+    "label": [
+     "G38_standard_pick"
+    ]
+   },
+   {
+    "t": 33,
+    "phase": "pack_opening",
+    "ante": 2,
+    "classes": [
+     "ORDER_deck|order"
+    ],
+    "label": [
+     "downstream:ORDER_deck"
+    ]
+   },
+   {
+    "t": 34,
+    "phase": "shop",
+    "ante": 2,
+    "classes": [
+     "ORDER_deck|order"
+    ],
+    "label": [
+     "downstream:ORDER_deck"
+    ]
+   },
+   {
+    "t": 35,
+    "phase": "shop",
+    "ante": 2,
+    "classes": [
+     "ORDER_deck|order"
+    ],
+    "label": [
+     "downstream:ORDER_deck"
+    ]
+   },
+   {
+    "t": 36,
+    "phase": "shop",
+    "ante": 2,
+    "classes": [
+     "ORDER_deck|order"
+    ],
+    "label": [
+     "downstream:ORDER_deck"
+    ]
+   },
+   {
+    "t": 37,
+    "phase": "blind_select",
+    "ante": 2,
+    "classes": [
+     "ORDER_deck|order"
+    ],
+    "label": [
+     "downstream:ORDER_deck"
+    ]
+   }
+  ],
+  "table_diff": null,
+  "hidden": [],
+  "reconverged": {
+   "t": 38,
+   "phase": "selecting_hand"
+  }
+ },
+ {
+  "tape": "p1_710016_b218_a640.jsonl.gz",
+  "seed": 710016,
+  "cfg": "b218_a640",
+  "steps": 22,
+  "last_t": 21,
+  "last_ante": 1,
+  "first_divergence": null,
+  "first_unclassified": null,
+  "first_rule": null,
+  "events": [],
+  "table_diff": null,
+  "hidden": []
+ },
+ {
+  "tape": "p1_710017_b200_a500.jsonl.gz",
+  "seed": 710017,
+  "cfg": "b200_a500",
+  "steps": 37,
+  "last_t": 36,
+  "last_ante": 1,
+  "first_divergence": null,
+  "first_unclassified": null,
+  "first_rule": null,
+  "events": [],
+  "table_diff": null,
+  "hidden": []
+ },
+ {
+  "tape": "p1_710017_b200_a640.jsonl.gz",
+  "seed": 710017,
+  "cfg": "b200_a640",
+  "steps": 30,
+  "last_t": 29,
+  "last_ante": 1,
+  "first_divergence": {
+   "t": 7,
+   "phase": "shop",
+   "ante": 1,
+   "after_action": [
+    "PickPackCard",
+    1,
+    [
+     1,
+     5
+    ]
+   ],
+   "context": {
+    "blind": "bl_small",
+    "pack": "Arcana",
+    "jokers": [
+     "j_jolly"
+    ],
+    "picked": "c_star"
+   },
+   "classes": {
+    "N_G50_suit_tiebreak|rule": [
+     [
+      "$.areas.deck[*].base.suit_nominal_original",
+      [
+       "D_K: 0.001 != 0.004"
+      ]
+     ]
+    ]
+   },
+   "label": [
+    "N_G50_suit_tiebreak"
+   ]
+  },
+  "first_unclassified": null,
+  "first_rule": {
+   "t": 7,
+   "phase": "shop",
+   "ante": 1,
+   "after_action": [
+    "PickPackCard",
+    1,
+    [
+     1,
+     5
+    ]
+   ],
+   "context": {
+    "blind": "bl_small",
+    "pack": "Arcana",
+    "jokers": [
+     "j_jolly"
+    ],
+    "picked": "c_star"
+   },
+   "classes": {
+    "N_G50_suit_tiebreak|rule": [
+     [
+      "$.areas.deck[*].base.suit_nominal_original",
+      [
+       "D_K: 0.001 != 0.004"
+      ]
+     ]
+    ]
+   },
+   "label": [
+    "N_G50_suit_tiebreak"
+   ]
+  },
+  "events": [
+   {
+    "t": 7,
+    "phase": "shop",
+    "ante": 1,
+    "classes": [
+     "N_G50_suit_tiebreak|rule"
+    ],
+    "label": [
+     "N_G50_suit_tiebreak"
+    ]
+   },
+   {
+    "t": 8,
+    "phase": "blind_select",
+    "ante": 1,
+    "classes": [
+     "N_G50_suit_tiebreak|rule"
+    ],
+    "label": [
+     "N_G50_suit_tiebreak (downstream position)"
+    ]
+   },
+   {
+    "t": 9,
+    "phase": "selecting_hand",
+    "ante": 1,
+    "classes": [
+     "N_G50_suit_tiebreak|rule"
+    ],
+    "label": [
+     "N_G50_suit_tiebreak (downstream position)"
+    ]
+   },
+   {
+    "t": 10,
+    "phase": "selecting_hand",
+    "ante": 1,
+    "classes": [
+     "N_G50_suit_tiebreak|rule"
+    ],
+    "label": [
+     "N_G50_suit_tiebreak (downstream position)"
+    ]
+   },
+   {
+    "t": 11,
+    "phase": "selecting_hand",
+    "ante": 1,
+    "classes": [
+     "N_G50_suit_tiebreak|rule"
+    ],
+    "label": [
+     "N_G50_suit_tiebreak (downstream position)"
+    ]
+   },
+   {
+    "t": 12,
+    "phase": "selecting_hand",
+    "ante": 1,
+    "classes": [
+     "N_G50_suit_tiebreak|rule"
+    ],
+    "label": [
+     "N_G50_suit_tiebreak (downstream position)"
+    ]
+   },
+   {
+    "t": 13,
+    "phase": "round_eval",
+    "ante": 1,
+    "classes": [
+     "N_G50_suit_tiebreak|rule"
+    ],
+    "label": [
+     "N_G50_suit_tiebreak (downstream position)"
+    ]
+   },
+   {
+    "t": 14,
+    "phase": "shop",
+    "ante": 1,
+    "classes": [
+     "N_G50_suit_tiebreak|rule"
+    ],
+    "label": [
+     "N_G50_suit_tiebreak (downstream position)"
+    ]
+   },
+   {
+    "t": 15,
+    "phase": "shop",
+    "ante": 1,
+    "classes": [
+     "N_G50_suit_tiebreak|rule"
+    ],
+    "label": [
+     "N_G50_suit_tiebreak (downstream position)"
+    ]
+   },
+   {
+    "t": 16,
+    "phase": "shop",
+    "ante": 1,
+    "classes": [
+     "N_G50_suit_tiebreak|rule"
+    ],
+    "label": [
+     "N_G50_suit_tiebreak (downstream position)"
+    ]
+   },
+   {
+    "t": 17,
+    "phase": "pack_opening",
+    "ante": 1,
+    "classes": [
+     "N_G50_suit_tiebreak|rule"
+    ],
+    "label": [
+     "N_G50_suit_tiebreak (downstream position)"
+    ]
+   },
+   {
+    "t": 18,
+    "phase": "shop",
+    "ante": 1,
+    "classes": [
+     "N_G50_suit_tiebreak|rule"
+    ],
+    "label": [
+     "N_G50_suit_tiebreak (downstream position)"
+    ]
+   },
+   {
+    "t": 19,
+    "phase": "shop",
+    "ante": 1,
+    "classes": [
+     "N_G50_suit_tiebreak|rule"
+    ],
+    "label": [
+     "N_G50_suit_tiebreak (downstream position)"
+    ]
+   },
+   {
+    "t": 20,
+    "phase": "blind_select",
+    "ante": 1,
+    "classes": [
+     "N_G50_suit_tiebreak|rule"
+    ],
+    "label": [
+     "N_G50_suit_tiebreak (downstream position)"
+    ]
+   },
+   {
+    "t": 21,
+    "phase": "selecting_hand",
+    "ante": 1,
+    "classes": [
+     "N_G50_suit_tiebreak|rule"
+    ],
+    "label": [
+     "N_G50_suit_tiebreak (downstream position)"
+    ]
+   },
+   {
+    "t": 22,
+    "phase": "selecting_hand",
+    "ante": 1,
+    "classes": [
+     "N_G50_suit_tiebreak|rule"
+    ],
+    "label": [
+     "N_G50_suit_tiebreak (downstream position)"
+    ]
+   },
+   {
+    "t": 23,
+    "phase": "selecting_hand",
+    "ante": 1,
+    "classes": [
+     "N_G50_suit_tiebreak|rule"
+    ],
+    "label": [
+     "N_G50_suit_tiebreak (downstream position)"
+    ]
+   },
+   {
+    "t": 24,
+    "phase": "selecting_hand",
+    "ante": 1,
+    "classes": [
+     "N_G50_suit_tiebreak|rule"
+    ],
+    "label": [
+     "N_G50_suit_tiebreak (downstream position)"
+    ]
+   },
+   {
+    "t": 25,
+    "phase": "selecting_hand",
+    "ante": 1,
+    "classes": [
+     "N_G50_suit_tiebreak|rule"
+    ],
+    "label": [
+     "N_G50_suit_tiebreak (downstream position)"
+    ]
+   },
+   {
+    "t": 26,
+    "phase": "selecting_hand",
+    "ante": 1,
+    "classes": [
+     "N_G50_suit_tiebreak|rule"
+    ],
+    "label": [
+     "N_G50_suit_tiebreak (downstream position)"
+    ]
+   },
+   {
+    "t": 27,
+    "phase": "selecting_hand",
+    "ante": 1,
+    "classes": [
+     "N_G50_suit_tiebreak|rule"
+    ],
+    "label": [
+     "N_G50_suit_tiebreak (downstream position)"
+    ]
+   },
+   {
+    "t": 28,
+    "phase": "selecting_hand",
+    "ante": 1,
+    "classes": [
+     "N_G50_suit_tiebreak|rule"
+    ],
+    "label": [
+     "N_G50_suit_tiebreak (downstream position)"
+    ]
+   },
+   {
+    "t": 29,
+    "phase": "game_over",
+    "ante": 1,
+    "classes": [
+     "N_G50_suit_tiebreak|rule"
+    ],
+    "label": [
+     "N_G50_suit_tiebreak (downstream position)"
+    ]
+   }
+  ],
+  "table_diff": null,
+  "hidden": []
+ },
+ {
+  "tape": "p1_710017_b218_a500.jsonl.gz",
+  "seed": 710017,
+  "cfg": "b218_a500",
+  "steps": 14,
+  "last_t": 13,
+  "last_ante": 1,
+  "first_divergence": null,
+  "first_unclassified": null,
+  "first_rule": null,
+  "events": [],
+  "table_diff": null,
+  "hidden": []
+ },
+ {
+  "tape": "p1_710017_b218_a640.jsonl.gz",
+  "seed": 710017,
+  "cfg": "b218_a640",
+  "steps": 31,
+  "last_t": 30,
+  "last_ante": 1,
+  "first_divergence": null,
+  "first_unclassified": null,
+  "first_rule": null,
+  "events": [],
+  "table_diff": null,
+  "hidden": []
+ },
+ {
+  "tape": "p1_710018_b200_a500.jsonl.gz",
+  "seed": 710018,
+  "cfg": "b200_a500",
+  "steps": 53,
+  "last_t": 52,
+  "last_ante": 2,
+  "first_divergence": {
+   "t": 34,
+   "phase": "shop",
+   "ante": 2,
+   "after_action": [
+    "PickPackCard",
+    1,
+    null
+   ],
+   "context": {
+    "blind": "bl_window",
+    "pack": "Spectral",
+    "jokers": [],
+    "picked": "c_grim"
+   },
+   "classes": {
+    "unclassified|none": [
+     [
+      "$.areas.deck[*].base.suit",
+      [
+       "C_A: \"Clubs\" != \"Diamonds\"",
+       "H_A: \"Hearts\" != \"Clubs\""
+      ]
+     ],
+     [
+      "$.areas.deck[*].base.suit_nominal",
+      [
+       "C_A: 0.02 != 0.01",
+       "H_A: 0.03 != 0.02"
+      ]
+     ],
+     [
+      "$.areas.deck[*].front",
+      [
+       "C_A: \"C_A\" != \"D_A\"",
+       "H_A: \"H_A\" != \"C_A\""
+      ]
+     ]
+    ],
+    "N_G50_suit_tiebreak|rule": [
+     [
+      "$.areas.deck[*].base.suit_nominal_original",
+      [
+       "C_A: 0.002 != 0.001",
+       "H_A: 0.003 != 0.002"
+      ]
+     ]
+    ],
+    "ORDER_deck|order": [
+     [
+      "ORDER:deck",
+      [
+       53
+      ]
+     ]
+    ]
+   },
+   "label": [
+    "G38_pack_routing+G60_grim_suit",
+    "N_G50_suit_tiebreak",
+    "G38_pack_routing"
+   ]
+  },
+  "first_unclassified": {
+   "t": 34,
+   "phase": "shop",
+   "ante": 2,
+   "after_action": [
+    "PickPackCard",
+    1,
+    null
+   ],
+   "context": {
+    "blind": "bl_window",
+    "pack": "Spectral",
+    "jokers": [],
+    "picked": "c_grim"
+   },
+   "classes": {
+    "unclassified|none": [
+     [
+      "$.areas.deck[*].base.suit",
+      [
+       "C_A: \"Clubs\" != \"Diamonds\"",
+       "H_A: \"Hearts\" != \"Clubs\""
+      ]
+     ],
+     [
+      "$.areas.deck[*].base.suit_nominal",
+      [
+       "C_A: 0.02 != 0.01",
+       "H_A: 0.03 != 0.02"
+      ]
+     ],
+     [
+      "$.areas.deck[*].front",
+      [
+       "C_A: \"C_A\" != \"D_A\"",
+       "H_A: \"H_A\" != \"C_A\""
+      ]
+     ]
+    ],
+    "N_G50_suit_tiebreak|rule": [
+     [
+      "$.areas.deck[*].base.suit_nominal_original",
+      [
+       "C_A: 0.002 != 0.001",
+       "H_A: 0.003 != 0.002"
+      ]
+     ]
+    ],
+    "ORDER_deck|order": [
+     [
+      "ORDER:deck",
+      [
+       53
+      ]
+     ]
+    ]
+   },
+   "label": [
+    "G38_pack_routing+G60_grim_suit",
+    "N_G50_suit_tiebreak",
+    "G38_pack_routing"
+   ]
+  },
+  "first_rule": {
+   "t": 34,
+   "phase": "shop",
+   "ante": 2,
+   "after_action": [
+    "PickPackCard",
+    1,
+    null
+   ],
+   "context": {
+    "blind": "bl_window",
+    "pack": "Spectral",
+    "jokers": [],
+    "picked": "c_grim"
+   },
+   "classes": {
+    "unclassified|none": [
+     [
+      "$.areas.deck[*].base.suit",
+      [
+       "C_A: \"Clubs\" != \"Diamonds\"",
+       "H_A: \"Hearts\" != \"Clubs\""
+      ]
+     ],
+     [
+      "$.areas.deck[*].base.suit_nominal",
+      [
+       "C_A: 0.02 != 0.01",
+       "H_A: 0.03 != 0.02"
+      ]
+     ],
+     [
+      "$.areas.deck[*].front",
+      [
+       "C_A: \"C_A\" != \"D_A\"",
+       "H_A: \"H_A\" != \"C_A\""
+      ]
+     ]
+    ],
+    "N_G50_suit_tiebreak|rule": [
+     [
+      "$.areas.deck[*].base.suit_nominal_original",
+      [
+       "C_A: 0.002 != 0.001",
+       "H_A: 0.003 != 0.002"
+      ]
+     ]
+    ],
+    "ORDER_deck|order": [
+     [
+      "ORDER:deck",
+      [
+       53
+      ]
+     ]
+    ]
+   },
+   "label": [
+    "G38_pack_routing+G60_grim_suit",
+    "N_G50_suit_tiebreak",
+    "G38_pack_routing"
+   ]
+  },
+  "events": [
+   {
+    "t": 34,
+    "phase": "shop",
+    "ante": 2,
+    "classes": [
+     "N_G50_suit_tiebreak|rule",
+     "ORDER_deck|order",
+     "unclassified|none"
+    ],
+    "label": [
+     "G38_pack_routing+G60_grim_suit",
+     "N_G50_suit_tiebreak",
+     "G38_pack_routing"
+    ]
+   },
+   {
+    "t": 35,
+    "phase": "blind_select",
+    "ante": 2,
+    "classes": [
+     "N_G50_suit_tiebreak|rule",
+     "ORDER_deck|order",
+     "unclassified|none"
+    ],
+    "label": [
+     "downstream:unclassified",
+     "N_G50_suit_tiebreak (downstream position)",
+     "downstream:ORDER_deck"
+    ]
+   },
+   {
+    "t": 36,
+    "phase": "selecting_hand",
+    "ante": 2,
+    "classes": [
+     "N_G50_suit_tiebreak|rule",
+     "unclassified|none"
+    ],
+    "label": [
+     "downstream:unclassified",
+     "N_G50_suit_tiebreak (downstream position)"
+    ]
+   },
+   {
+    "t": 37,
+    "phase": "selecting_hand",
+    "ante": 2,
+    "classes": [
+     "N_G50_suit_tiebreak|rule",
+     "unclassified|none"
+    ],
+    "label": [
+     "downstream:unclassified",
+     "N_G50_suit_tiebreak (downstream position)"
+    ]
+   },
+   {
+    "t": 38,
+    "phase": "selecting_hand",
+    "ante": 2,
+    "classes": [
+     "N_G50_suit_tiebreak|rule",
+     "unclassified|none"
+    ],
+    "label": [
+     "downstream:unclassified",
+     "N_G50_suit_tiebreak (downstream position)"
+    ]
+   },
+   {
+    "t": 39,
+    "phase": "selecting_hand",
+    "ante": 2,
+    "classes": [
+     "N_G50_suit_tiebreak|rule",
+     "unclassified|none"
+    ],
+    "label": [
+     "downstream:unclassified",
+     "N_G50_suit_tiebreak (downstream position)"
+    ]
+   },
+   {
+    "t": 40,
+    "phase": "round_eval",
+    "ante": 2,
+    "classes": [
+     "N_G50_suit_tiebreak|rule",
+     "unclassified|none"
+    ],
+    "label": [
+     "downstream:unclassified",
+     "N_G50_suit_tiebreak (downstream position)"
+    ]
+   },
+   {
+    "t": 41,
+    "phase": "shop",
+    "ante": 2,
+    "classes": [
+     "N_G50_suit_tiebreak|rule",
+     "unclassified|none"
+    ],
+    "label": [
+     "downstream:unclassified",
+     "N_G50_suit_tiebreak (downstream position)"
+    ]
+   },
+   {
+    "t": 42,
+    "phase": "pack_opening",
+    "ante": 2,
+    "classes": [
+     "N_G50_suit_tiebreak|rule",
+     "unclassified|none"
+    ],
+    "label": [
+     "downstream:unclassified",
+     "N_G50_suit_tiebreak (downstream position)"
+    ]
+   },
+   {
+    "t": 43,
+    "phase": "shop",
+    "ante": 2,
+    "classes": [
+     "N_G50_suit_tiebreak|rule",
+     "unclassified|none"
+    ],
+    "label": [
+     "downstream:unclassified",
+     "N_G50_suit_tiebreak (downstream position)"
+    ]
+   },
+   {
+    "t": 44,
+    "phase": "blind_select",
+    "ante": 2,
+    "classes": [
+     "N_G50_suit_tiebreak|rule",
+     "unclassified|none"
+    ],
+    "label": [
+     "downstream:unclassified",
+     "N_G50_suit_tiebreak (downstream position)"
+    ]
+   },
+   {
+    "t": 45,
+    "phase": "blind_select",
+    "ante": 2,
+    "classes": [
+     "N_G50_suit_tiebreak|rule",
+     "unclassified|none"
+    ],
+    "label": [
+     "downstream:unclassified",
+     "N_G50_suit_tiebreak (downstream position)"
+    ]
+   },
+   {
+    "t": 46,
+    "phase": "selecting_hand",
+    "ante": 2,
+    "classes": [
+     "N_G50_suit_tiebreak|rule",
+     "unclassified|none"
+    ],
+    "label": [
+     "downstream:unclassified",
+     "N_G50_suit_tiebreak (downstream position)"
+    ]
+   },
+   {
+    "t": 47,
+    "phase": "selecting_hand",
+    "ante": 2,
+    "classes": [
+     "N_G50_suit_tiebreak|rule",
+     "unclassified|none"
+    ],
+    "label": [
+     "downstream:unclassified",
+     "N_G50_suit_tiebreak (downstream position)"
+    ]
+   },
+   {
+    "t": 48,
+    "phase": "selecting_hand",
+    "ante": 2,
+    "classes": [
+     "N_G50_suit_tiebreak|rule",
+     "unclassified|none"
+    ],
+    "label": [
+     "downstream:unclassified",
+     "N_G50_suit_tiebreak (downstream position)"
+    ]
+   },
+   {
+    "t": 49,
+    "phase": "selecting_hand",
+    "ante": 2,
+    "classes": [
+     "N_G50_suit_tiebreak|rule",
+     "unclassified|none"
+    ],
+    "label": [
+     "downstream:unclassified",
+     "N_G50_suit_tiebreak (downstream position)"
+    ]
+   },
+   {
+    "t": 50,
+    "phase": "selecting_hand",
+    "ante": 2,
+    "classes": [
+     "N_G50_suit_tiebreak|rule",
+     "unclassified|none"
+    ],
+    "label": [
+     "downstream:unclassified",
+     "N_G50_suit_tiebreak (downstream position)"
+    ]
+   },
+   {
+    "t": 51,
+    "phase": "selecting_hand",
+    "ante": 2,
+    "classes": [
+     "N_G50_suit_tiebreak|rule",
+     "ORDER_hand|order",
+     "unclassified|none"
+    ],
+    "label": [
+     "downstream:unclassified",
+     "N_G50_suit_tiebreak (downstream position)",
+     "downstream:ORDER_hand"
+    ]
+   },
+   {
+    "t": 52,
+    "phase": "game_over",
+    "ante": 2,
+    "classes": [
+     "MOVE_discard->hand|none",
+     "MOVE_hand->discard|none",
+     "N_G50_suit_tiebreak|rule",
+     "SH_G35_secret_visible|rule",
+     "unclassified|none"
+    ],
+    "label": [
+     "downstream:MOVE_discard->hand",
+     "downstream:unclassified",
+     "N_G50_suit_tiebreak (downstream position)",
+     "downstream:MOVE_hand->discard",
+     "SH_G35_secret_visible"
+    ]
+   }
+  ],
+  "table_diff": null,
+  "hidden": []
+ },
+ {
+  "tape": "p1_710018_b200_a640.jsonl.gz",
+  "seed": 710018,
+  "cfg": "b200_a640",
+  "steps": 16,
+  "last_t": 15,
+  "last_ante": 1,
+  "first_divergence": null,
+  "first_unclassified": null,
+  "first_rule": null,
+  "events": [],
+  "table_diff": null,
+  "hidden": []
+ },
+ {
+  "tape": "p1_710018_b218_a500.jsonl.gz",
+  "seed": 710018,
+  "cfg": "b218_a500",
+  "steps": 23,
+  "last_t": 22,
+  "last_ante": 1,
+  "first_divergence": {
+   "t": 13,
+   "phase": "blind_select",
+   "ante": 1,
+   "after_action": [
+    "SkipBlind"
+   ],
+   "context": {
+    "blind": "bl_small",
+    "pack": null,
+    "jokers": []
+   },
+   "classes": {
+    "X_G41_boss_rerolled|unread": [
+     [
+      "$.round_resets.boss_rerolled",
+      [
+       "false != true"
+      ]
+     ]
+    ]
+   },
+   "label": [
+    "X_G41_boss_rerolled"
+   ]
+  },
+  "first_unclassified": null,
+  "first_rule": null,
+  "events": [
+   {
+    "t": 13,
+    "phase": "blind_select",
+    "ante": 1,
+    "classes": [
+     "X_G41_boss_rerolled|unread"
+    ],
+    "label": [
+     "X_G41_boss_rerolled"
+    ]
+   },
+   {
+    "t": 14,
+    "phase": "selecting_hand",
+    "ante": 1,
+    "classes": [
+     "X_G41_boss_rerolled|unread"
+    ],
+    "label": [
+     "X_G41_boss_rerolled"
+    ]
+   },
+   {
+    "t": 15,
+    "phase": "selecting_hand",
+    "ante": 1,
+    "classes": [
+     "X_G41_boss_rerolled|unread"
+    ],
+    "label": [
+     "X_G41_boss_rerolled"
+    ]
+   },
+   {
+    "t": 16,
+    "phase": "selecting_hand",
+    "ante": 1,
+    "classes": [
+     "X_G41_boss_rerolled|unread"
+    ],
+    "label": [
+     "X_G41_boss_rerolled"
+    ]
+   },
+   {
+    "t": 17,
+    "phase": "selecting_hand",
+    "ante": 1,
+    "classes": [
+     "X_G41_boss_rerolled|unread"
+    ],
+    "label": [
+     "X_G41_boss_rerolled"
+    ]
+   },
+   {
+    "t": 18,
+    "phase": "selecting_hand",
+    "ante": 1,
+    "classes": [
+     "X_G41_boss_rerolled|unread"
+    ],
+    "label": [
+     "X_G41_boss_rerolled"
+    ]
+   },
+   {
+    "t": 19,
+    "phase": "selecting_hand",
+    "ante": 1,
+    "classes": [
+     "X_G41_boss_rerolled|unread"
+    ],
+    "label": [
+     "X_G41_boss_rerolled"
+    ]
+   },
+   {
+    "t": 20,
+    "phase": "selecting_hand",
+    "ante": 1,
+    "classes": [
+     "X_G41_boss_rerolled|unread"
+    ],
+    "label": [
+     "X_G41_boss_rerolled"
+    ]
+   },
+   {
+    "t": 21,
+    "phase": "selecting_hand",
+    "ante": 1,
+    "classes": [
+     "X_G41_boss_rerolled|unread"
+    ],
+    "label": [
+     "X_G41_boss_rerolled"
+    ]
+   },
+   {
+    "t": 22,
+    "phase": "game_over",
+    "ante": 1,
+    "classes": [
+     "X_G41_boss_rerolled|unread"
+    ],
+    "label": [
+     "X_G41_boss_rerolled"
+    ]
+   }
+  ],
+  "table_diff": null,
+  "hidden": []
+ },
+ {
+  "tape": "p1_710018_b218_a640.jsonl.gz",
+  "seed": 710018,
+  "cfg": "b218_a640",
+  "steps": 53,
+  "last_t": 52,
+  "last_ante": 2,
+  "first_divergence": {
+   "t": 24,
+   "phase": "shop",
+   "ante": 1,
+   "after_action": [
+    "PickPackCard",
+    1,
+    null
+   ],
+   "context": {
+    "blind": "bl_big",
+    "pack": "Spectral",
+    "jokers": [],
+    "picked": "c_grim"
+   },
+   "classes": {
+    "unclassified|none": [
+     [
+      "$.areas.deck[*].base.suit",
+      [
+       "C_A: \"Clubs\" != \"Diamonds\"",
+       "H_A: \"Hearts\" != \"Clubs\""
+      ]
+     ],
+     [
+      "$.areas.deck[*].base.suit_nominal",
+      [
+       "C_A: 0.02 != 0.01",
+       "H_A: 0.03 != 0.02"
+      ]
+     ],
+     [
+      "$.areas.deck[*].front",
+      [
+       "C_A: \"C_A\" != \"D_A\"",
+       "H_A: \"H_A\" != \"C_A\""
+      ]
+     ]
+    ],
+    "N_G50_suit_tiebreak|rule": [
+     [
+      "$.areas.deck[*].base.suit_nominal_original",
+      [
+       "C_A: 0.002 != 0.001",
+       "H_A: 0.003 != 0.002"
+      ]
+     ]
+    ],
+    "ORDER_deck|order": [
+     [
+      "ORDER:deck",
+      [
+       53
+      ]
+     ]
+    ]
+   },
+   "label": [
+    "G38_pack_routing+G60_grim_suit",
+    "N_G50_suit_tiebreak",
+    "G38_pack_routing"
+   ]
+  },
+  "first_unclassified": {
+   "t": 24,
+   "phase": "shop",
+   "ante": 1,
+   "after_action": [
+    "PickPackCard",
+    1,
+    null
+   ],
+   "context": {
+    "blind": "bl_big",
+    "pack": "Spectral",
+    "jokers": [],
+    "picked": "c_grim"
+   },
+   "classes": {
+    "unclassified|none": [
+     [
+      "$.areas.deck[*].base.suit",
+      [
+       "C_A: \"Clubs\" != \"Diamonds\"",
+       "H_A: \"Hearts\" != \"Clubs\""
+      ]
+     ],
+     [
+      "$.areas.deck[*].base.suit_nominal",
+      [
+       "C_A: 0.02 != 0.01",
+       "H_A: 0.03 != 0.02"
+      ]
+     ],
+     [
+      "$.areas.deck[*].front",
+      [
+       "C_A: \"C_A\" != \"D_A\"",
+       "H_A: \"H_A\" != \"C_A\""
+      ]
+     ]
+    ],
+    "N_G50_suit_tiebreak|rule": [
+     [
+      "$.areas.deck[*].base.suit_nominal_original",
+      [
+       "C_A: 0.002 != 0.001",
+       "H_A: 0.003 != 0.002"
+      ]
+     ]
+    ],
+    "ORDER_deck|order": [
+     [
+      "ORDER:deck",
+      [
+       53
+      ]
+     ]
+    ]
+   },
+   "label": [
+    "G38_pack_routing+G60_grim_suit",
+    "N_G50_suit_tiebreak",
+    "G38_pack_routing"
+   ]
+  },
+  "first_rule": {
+   "t": 24,
+   "phase": "shop",
+   "ante": 1,
+   "after_action": [
+    "PickPackCard",
+    1,
+    null
+   ],
+   "context": {
+    "blind": "bl_big",
+    "pack": "Spectral",
+    "jokers": [],
+    "picked": "c_grim"
+   },
+   "classes": {
+    "unclassified|none": [
+     [
+      "$.areas.deck[*].base.suit",
+      [
+       "C_A: \"Clubs\" != \"Diamonds\"",
+       "H_A: \"Hearts\" != \"Clubs\""
+      ]
+     ],
+     [
+      "$.areas.deck[*].base.suit_nominal",
+      [
+       "C_A: 0.02 != 0.01",
+       "H_A: 0.03 != 0.02"
+      ]
+     ],
+     [
+      "$.areas.deck[*].front",
+      [
+       "C_A: \"C_A\" != \"D_A\"",
+       "H_A: \"H_A\" != \"C_A\""
+      ]
+     ]
+    ],
+    "N_G50_suit_tiebreak|rule": [
+     [
+      "$.areas.deck[*].base.suit_nominal_original",
+      [
+       "C_A: 0.002 != 0.001",
+       "H_A: 0.003 != 0.002"
+      ]
+     ]
+    ],
+    "ORDER_deck|order": [
+     [
+      "ORDER:deck",
+      [
+       53
+      ]
+     ]
+    ]
+   },
+   "label": [
+    "G38_pack_routing+G60_grim_suit",
+    "N_G50_suit_tiebreak",
+    "G38_pack_routing"
+   ]
+  },
+  "events": [
+   {
+    "t": 24,
+    "phase": "shop",
+    "ante": 1,
+    "classes": [
+     "N_G50_suit_tiebreak|rule",
+     "ORDER_deck|order",
+     "unclassified|none"
+    ],
+    "label": [
+     "G38_pack_routing+G60_grim_suit",
+     "N_G50_suit_tiebreak",
+     "G38_pack_routing"
+    ]
+   },
+   {
+    "t": 25,
+    "phase": "blind_select",
+    "ante": 1,
+    "classes": [
+     "N_G50_suit_tiebreak|rule",
+     "ORDER_deck|order",
+     "unclassified|none"
+    ],
+    "label": [
+     "downstream:unclassified",
+     "N_G50_suit_tiebreak (downstream position)",
+     "downstream:ORDER_deck"
+    ]
+   },
+   {
+    "t": 26,
+    "phase": "selecting_hand",
+    "ante": 1,
+    "classes": [
+     "N_G50_suit_tiebreak|rule",
+     "unclassified|none"
+    ],
+    "label": [
+     "downstream:unclassified",
+     "N_G50_suit_tiebreak (downstream position)"
+    ]
+   },
+   {
+    "t": 27,
+    "phase": "selecting_hand",
+    "ante": 1,
+    "classes": [
+     "N_G50_suit_tiebreak|rule",
+     "unclassified|none"
+    ],
+    "label": [
+     "downstream:unclassified",
+     "N_G50_suit_tiebreak (downstream position)"
+    ]
+   },
+   {
+    "t": 28,
+    "phase": "selecting_hand",
+    "ante": 1,
+    "classes": [
+     "N_G50_suit_tiebreak|rule",
+     "ORDER_hand|order",
+     "unclassified|none"
+    ],
+    "label": [
+     "downstream:unclassified",
+     "N_G50_suit_tiebreak (downstream position)",
+     "downstream:ORDER_hand"
+    ]
+   },
+   {
+    "t": 29,
+    "phase": "selecting_hand",
+    "ante": 1,
+    "classes": [
+     "N_G50_suit_tiebreak|rule",
+     "ORDER_discard|order",
+     "unclassified|none"
+    ],
+    "label": [
+     "downstream:unclassified",
+     "N_G50_suit_tiebreak (downstream position)",
+     "downstream:ORDER_discard"
+    ]
+   },
+   {
+    "t": 30,
+    "phase": "selecting_hand",
+    "ante": 1,
+    "classes": [
+     "N_G50_suit_tiebreak|rule",
+     "ORDER_discard|order",
+     "unclassified|none"
+    ],
+    "label": [
+     "downstream:unclassified",
+     "N_G50_suit_tiebreak (downstream position)",
+     "downstream:ORDER_discard"
+    ]
+   },
+   {
+    "t": 31,
+    "phase": "round_eval",
+    "ante": 2,
+    "classes": [
+     "N_G50_suit_tiebreak|rule",
+     "ORDER_deck|order",
+     "unclassified|none"
+    ],
+    "label": [
+     "downstream:unclassified",
+     "N_G50_suit_tiebreak (downstream position)",
+     "downstream:ORDER_deck"
+    ]
+   },
+   {
+    "t": 32,
+    "phase": "shop",
+    "ante": 2,
+    "classes": [
+     "N_G50_suit_tiebreak|rule",
+     "unclassified|none"
+    ],
+    "label": [
+     "downstream:unclassified",
+     "N_G50_suit_tiebreak (downstream position)"
+    ]
+   },
+   {
+    "t": 33,
+    "phase": "pack_opening",
+    "ante": 2,
+    "classes": [
+     "N_G50_suit_tiebreak|rule",
+     "unclassified|none"
+    ],
+    "label": [
+     "downstream:unclassified",
+     "N_G50_suit_tiebreak (downstream position)"
+    ]
+   },
+   {
+    "t": 34,
+    "phase": "shop",
+    "ante": 2,
+    "classes": [
+     "N_G50_suit_tiebreak|rule",
+     "unclassified|none"
+    ],
+    "label": [
+     "downstream:unclassified",
+     "N_G50_suit_tiebreak (downstream position)"
+    ]
+   },
+   {
+    "t": 35,
+    "phase": "blind_select",
+    "ante": 2,
+    "classes": [
+     "N_G50_suit_tiebreak|rule",
+     "unclassified|none"
+    ],
+    "label": [
+     "downstream:unclassified",
+     "N_G50_suit_tiebreak (downstream position)"
+    ]
+   },
+   {
+    "t": 36,
+    "phase": "selecting_hand",
+    "ante": 2,
+    "classes": [
+     "N_G50_suit_tiebreak|rule",
+     "unclassified|none"
+    ],
+    "label": [
+     "downstream:unclassified",
+     "N_G50_suit_tiebreak (downstream position)"
+    ]
+   },
+   {
+    "t": 37,
+    "phase": "selecting_hand",
+    "ante": 2,
+    "classes": [
+     "N_G50_suit_tiebreak|rule",
+     "unclassified|none"
+    ],
+    "label": [
+     "downstream:unclassified",
+     "N_G50_suit_tiebreak (downstream position)"
+    ]
+   },
+   {
+    "t": 38,
+    "phase": "selecting_hand",
+    "ante": 2,
+    "classes": [
+     "N_G50_suit_tiebreak|rule",
+     "unclassified|none"
+    ],
+    "label": [
+     "downstream:unclassified",
+     "N_G50_suit_tiebreak (downstream position)"
+    ]
+   },
+   {
+    "t": 39,
+    "phase": "selecting_hand",
+    "ante": 2,
+    "classes": [
+     "N_G50_suit_tiebreak|rule",
+     "unclassified|none"
+    ],
+    "label": [
+     "downstream:unclassified",
+     "N_G50_suit_tiebreak (downstream position)"
+    ]
+   },
+   {
+    "t": 40,
+    "phase": "selecting_hand",
+    "ante": 2,
+    "classes": [
+     "N_G50_suit_tiebreak|rule",
+     "unclassified|none"
+    ],
+    "label": [
+     "downstream:unclassified",
+     "N_G50_suit_tiebreak (downstream position)"
+    ]
+   },
+   {
+    "t": 41,
+    "phase": "round_eval",
+    "ante": 2,
+    "classes": [
+     "N_G50_suit_tiebreak|rule",
+     "unclassified|none"
+    ],
+    "label": [
+     "downstream:unclassified",
+     "N_G50_suit_tiebreak (downstream position)"
+    ]
+   },
+   {
+    "t": 42,
+    "phase": "shop",
+    "ante": 2,
+    "classes": [
+     "N_G50_suit_tiebreak|rule",
+     "unclassified|none"
+    ],
+    "label": [
+     "downstream:unclassified",
+     "N_G50_suit_tiebreak (downstream position)"
+    ]
+   },
+   {
+    "t": 43,
+    "phase": "blind_select",
+    "ante": 2,
+    "classes": [
+     "N_G50_suit_tiebreak|rule",
+     "unclassified|none"
+    ],
+    "label": [
+     "downstream:unclassified",
+     "N_G50_suit_tiebreak (downstream position)"
+    ]
+   },
+   {
+    "t": 44,
+    "phase": "blind_select",
+    "ante": 2,
+    "classes": [
+     "N_G50_suit_tiebreak|rule",
+     "unclassified|none"
+    ],
+    "label": [
+     "downstream:unclassified",
+     "N_G50_suit_tiebreak (downstream position)"
+    ]
+   },
+   {
+    "t": 45,
+    "phase": "selecting_hand",
+    "ante": 2,
+    "classes": [
+     "N_G50_suit_tiebreak|rule",
+     "unclassified|none"
+    ],
+    "label": [
+     "downstream:unclassified",
+     "N_G50_suit_tiebreak (downstream position)"
+    ]
+   },
+   {
+    "t": 46,
+    "phase": "selecting_hand",
+    "ante": 2,
+    "classes": [
+     "N_G50_suit_tiebreak|rule",
+     "unclassified|none"
+    ],
+    "label": [
+     "downstream:unclassified",
+     "N_G50_suit_tiebreak (downstream position)"
+    ]
+   },
+   {
+    "t": 47,
+    "phase": "selecting_hand",
+    "ante": 2,
+    "classes": [
+     "N_G50_suit_tiebreak|rule",
+     "unclassified|none"
+    ],
+    "label": [
+     "downstream:unclassified",
+     "N_G50_suit_tiebreak (downstream position)"
+    ]
+   },
+   {
+    "t": 48,
+    "phase": "selecting_hand",
+    "ante": 2,
+    "classes": [
+     "N_G50_suit_tiebreak|rule",
+     "unclassified|none"
+    ],
+    "label": [
+     "downstream:unclassified",
+     "N_G50_suit_tiebreak (downstream position)"
+    ]
+   },
+   {
+    "t": 49,
+    "phase": "selecting_hand",
+    "ante": 2,
+    "classes": [
+     "N_G50_suit_tiebreak|rule",
+     "unclassified|none"
+    ],
+    "label": [
+     "downstream:unclassified",
+     "N_G50_suit_tiebreak (downstream position)"
+    ]
+   },
+   {
+    "t": 50,
+    "phase": "selecting_hand",
+    "ante": 2,
+    "classes": [
+     "N_G50_suit_tiebreak|rule",
+     "unclassified|none"
+    ],
+    "label": [
+     "downstream:unclassified",
+     "N_G50_suit_tiebreak (downstream position)"
+    ]
+   },
+   {
+    "t": 51,
+    "phase": "selecting_hand",
+    "ante": 2,
+    "classes": [
+     "N_G50_suit_tiebreak|rule",
+     "unclassified|none"
+    ],
+    "label": [
+     "downstream:unclassified",
+     "N_G50_suit_tiebreak (downstream position)"
+    ]
+   },
+   {
+    "t": 52,
+    "phase": "game_over",
+    "ante": 2,
+    "classes": [
+     "N_G50_suit_tiebreak|rule",
+     "unclassified|none"
+    ],
+    "label": [
+     "downstream:unclassified",
+     "N_G50_suit_tiebreak (downstream position)"
+    ]
+   }
+  ],
+  "table_diff": null,
+  "hidden": []
+ },
+ {
+  "tape": "p1_710019_b200_a500.jsonl.gz",
+  "seed": 710019,
+  "cfg": "b200_a500",
+  "steps": 22,
+  "last_t": 21,
+  "last_ante": 1,
+  "first_divergence": null,
+  "first_unclassified": null,
+  "first_rule": null,
+  "events": [],
+  "table_diff": null,
+  "hidden": []
+ },
+ {
+  "tape": "p1_710019_b200_a640.jsonl.gz",
+  "seed": 710019,
+  "cfg": "b200_a640",
+  "steps": 6,
+  "last_t": 5,
+  "last_ante": 1,
+  "first_divergence": null,
+  "first_unclassified": null,
+  "first_rule": null,
+  "events": [],
+  "table_diff": null,
+  "hidden": []
+ },
+ {
+  "tape": "p1_710019_b218_a500.jsonl.gz",
+  "seed": 710019,
+  "cfg": "b218_a500",
+  "steps": 11,
+  "last_t": 10,
+  "last_ante": 1,
+  "first_divergence": null,
+  "first_unclassified": null,
+  "first_rule": null,
+  "events": [],
+  "table_diff": null,
+  "hidden": []
+ },
+ {
+  "tape": "p1_710019_b218_a640.jsonl.gz",
+  "seed": 710019,
+  "cfg": "b218_a640",
+  "steps": 31,
+  "last_t": 30,
+  "last_ante": 1,
+  "first_divergence": null,
+  "first_unclassified": null,
+  "first_rule": null,
+  "events": [],
+  "table_diff": null,
+  "hidden": []
+ },
+ {
+  "tape": "p1_710020_b200_a500.jsonl.gz",
+  "seed": 710020,
+  "cfg": "b200_a500",
+  "steps": 48,
+  "last_t": 47,
+  "last_ante": 2,
+  "first_divergence": null,
+  "first_unclassified": null,
+  "first_rule": null,
+  "events": [],
+  "table_diff": null,
+  "hidden": []
+ },
+ {
+  "tape": "p1_710020_b200_a640.jsonl.gz",
+  "seed": 710020,
+  "cfg": "b200_a640",
+  "steps": 33,
+  "last_t": 32,
+  "last_ante": 1,
+  "first_divergence": null,
+  "first_unclassified": null,
+  "first_rule": null,
+  "events": [],
+  "table_diff": null,
+  "hidden": []
+ },
+ {
+  "tape": "p1_710020_b218_a500.jsonl.gz",
+  "seed": 710020,
+  "cfg": "b218_a500",
+  "steps": 42,
+  "last_t": 41,
+  "last_ante": 2,
+  "first_divergence": {
+   "t": 18,
+   "phase": "shop",
+   "ante": 2,
+   "after_action": [
+    "CashOut"
+   ],
+   "context": {
+    "blind": "bl_psychic",
+    "pack": null,
+    "jokers": []
+   },
+   "classes": {
+    "SF_G42_shop_free|unread": [
+     [
+      "$.sim.shop_free",
+      [
+       "false != true"
+      ]
+     ]
+    ]
+   },
+   "label": [
+    "SF_G42_shop_free"
+   ]
+  },
+  "first_unclassified": null,
+  "first_rule": {
+   "t": 21,
+   "phase": "shop",
+   "ante": 2,
+   "after_action": [
+    "PickPackCard",
+    1,
+    [
+     1,
+     5
+    ]
+   ],
+   "context": {
+    "blind": "bl_psychic",
+    "pack": "Arcana",
+    "jokers": [],
+    "picked": "c_moon"
+   },
+   "classes": {
+    "N_G50_suit_tiebreak|rule": [
+     [
+      "$.areas.deck[*].base.suit_nominal_original",
+      [
+       "C_9: 0.002 != 0.004"
+      ]
+     ]
+    ],
+    "SF_G42_shop_free|unread": [
+     [
+      "$.sim.shop_free",
+      [
+       "false != true"
+      ]
+     ]
+    ]
+   },
+   "label": [
+    "N_G50_suit_tiebreak",
+    "SF_G42_shop_free"
+   ]
+  },
+  "events": [
+   {
+    "t": 18,
+    "phase": "shop",
+    "ante": 2,
+    "classes": [
+     "SF_G42_shop_free|unread"
+    ],
+    "label": [
+     "SF_G42_shop_free"
+    ]
+   },
+   {
+    "t": 19,
+    "phase": "pack_opening",
+    "ante": 2,
+    "classes": [
+     "SF_G42_shop_free|unread"
+    ],
+    "label": [
+     "SF_G42_shop_free"
+    ]
+   },
+   {
+    "t": 20,
+    "phase": "pack_opening",
+    "ante": 2,
+    "classes": [
+     "SF_G42_shop_free|unread"
+    ],
+    "label": [
+     "SF_G42_shop_free"
+    ]
+   },
+   {
+    "t": 21,
+    "phase": "shop",
+    "ante": 2,
+    "classes": [
+     "N_G50_suit_tiebreak|rule",
+     "SF_G42_shop_free|unread"
+    ],
+    "label": [
+     "N_G50_suit_tiebreak",
+     "SF_G42_shop_free"
+    ]
+   },
+   {
+    "t": 22,
+    "phase": "shop",
+    "ante": 2,
+    "classes": [
+     "N_G50_suit_tiebreak|rule",
+     "SF_G42_shop_free|unread"
+    ],
+    "label": [
+     "N_G50_suit_tiebreak (downstream position)",
+     "SF_G42_shop_free"
+    ]
+   },
+   {
+    "t": 23,
+    "phase": "shop",
+    "ante": 2,
+    "classes": [
+     "N_G50_suit_tiebreak|rule",
+     "SF_G42_shop_free|unread"
+    ],
+    "label": [
+     "N_G50_suit_tiebreak (downstream position)",
+     "SF_G42_shop_free"
+    ]
+   },
+   {
+    "t": 24,
+    "phase": "pack_opening",
+    "ante": 2,
+    "classes": [
+     "N_G50_suit_tiebreak|rule",
+     "SF_G42_shop_free|unread"
+    ],
+    "label": [
+     "N_G50_suit_tiebreak (downstream position)",
+     "SF_G42_shop_free"
+    ]
+   },
+   {
+    "t": 25,
+    "phase": "shop",
+    "ante": 2,
+    "classes": [
+     "N_G50_suit_tiebreak|rule",
+     "SF_G42_shop_free|unread"
+    ],
+    "label": [
+     "N_G50_suit_tiebreak (downstream position)",
+     "SF_G42_shop_free"
+    ]
+   },
+   {
+    "t": 26,
+    "phase": "shop",
+    "ante": 2,
+    "classes": [
+     "N_G50_suit_tiebreak|rule",
+     "SF_G42_shop_free|unread"
+    ],
+    "label": [
+     "N_G50_suit_tiebreak (downstream position)",
+     "SF_G42_shop_free"
+    ]
+   },
+   {
+    "t": 27,
+    "phase": "shop",
+    "ante": 2,
+    "classes": [
+     "N_G50_suit_tiebreak|rule",
+     "SF_G42_shop_free|unread"
+    ],
+    "label": [
+     "N_G50_suit_tiebreak (downstream position)",
+     "SF_G42_shop_free"
+    ]
+   },
+   {
+    "t": 28,
+    "phase": "shop",
+    "ante": 2,
+    "classes": [
+     "N_G50_suit_tiebreak|rule",
+     "SF_G42_shop_free|unread"
+    ],
+    "label": [
+     "N_G50_suit_tiebreak (downstream position)",
+     "SF_G42_shop_free"
+    ]
+   },
+   {
+    "t": 29,
+    "phase": "shop",
+    "ante": 2,
+    "classes": [
+     "N_G50_suit_tiebreak|rule",
+     "SF_G42_shop_free|unread"
+    ],
+    "label": [
+     "N_G50_suit_tiebreak (downstream position)",
+     "SF_G42_shop_free"
+    ]
+   },
+   {
+    "t": 30,
+    "phase": "blind_select",
+    "ante": 2,
+    "classes": [
+     "N_G50_suit_tiebreak|rule",
+     "SF_G42_shop_free|unread"
+    ],
+    "label": [
+     "N_G50_suit_tiebreak (downstream position)",
+     "SF_G42_shop_free"
+    ]
+   },
+   {
+    "t": 31,
+    "phase": "blind_select",
+    "ante": 2,
+    "classes": [
+     "N_G50_suit_tiebreak|rule",
+     "SF_G42_shop_free|unread"
+    ],
+    "label": [
+     "N_G50_suit_tiebreak (downstream position)",
+     "SF_G42_shop_free"
+    ]
+   },
+   {
+    "t": 32,
+    "phase": "selecting_hand",
+    "ante": 2,
+    "classes": [
+     "N_G50_suit_tiebreak|rule",
+     "SF_G42_shop_free|unread"
+    ],
+    "label": [
+     "N_G50_suit_tiebreak (downstream position)",
+     "SF_G42_shop_free"
+    ]
+   },
+   {
+    "t": 33,
+    "phase": "selecting_hand",
+    "ante": 2,
+    "classes": [
+     "N_G50_suit_tiebreak|rule",
+     "SF_G42_shop_free|unread"
+    ],
+    "label": [
+     "N_G50_suit_tiebreak (downstream position)",
+     "SF_G42_shop_free"
+    ]
+   },
+   {
+    "t": 34,
+    "phase": "selecting_hand",
+    "ante": 2,
+    "classes": [
+     "N_G50_suit_tiebreak|rule",
+     "SF_G42_shop_free|unread"
+    ],
+    "label": [
+     "N_G50_suit_tiebreak (downstream position)",
+     "SF_G42_shop_free"
+    ]
+   },
+   {
+    "t": 35,
+    "phase": "selecting_hand",
+    "ante": 2,
+    "classes": [
+     "N_G50_suit_tiebreak|rule",
+     "SF_G42_shop_free|unread"
+    ],
+    "label": [
+     "N_G50_suit_tiebreak (downstream position)",
+     "SF_G42_shop_free"
+    ]
+   },
+   {
+    "t": 36,
+    "phase": "selecting_hand",
+    "ante": 2,
+    "classes": [
+     "N_G50_suit_tiebreak|rule",
+     "SF_G42_shop_free|unread"
+    ],
+    "label": [
+     "N_G50_suit_tiebreak (downstream position)",
+     "SF_G42_shop_free"
+    ]
+   },
+   {
+    "t": 37,
+    "phase": "selecting_hand",
+    "ante": 2,
+    "classes": [
+     "N_G50_suit_tiebreak|rule",
+     "SF_G42_shop_free|unread"
+    ],
+    "label": [
+     "N_G50_suit_tiebreak (downstream position)",
+     "SF_G42_shop_free"
+    ]
+   },
+   {
+    "t": 38,
+    "phase": "selecting_hand",
+    "ante": 2,
+    "classes": [
+     "N_G50_suit_tiebreak|rule",
+     "SF_G42_shop_free|unread"
+    ],
+    "label": [
+     "N_G50_suit_tiebreak (downstream position)",
+     "SF_G42_shop_free"
+    ]
+   },
+   {
+    "t": 39,
+    "phase": "selecting_hand",
+    "ante": 2,
+    "classes": [
+     "N_G50_suit_tiebreak|rule",
+     "SF_G42_shop_free|unread"
+    ],
+    "label": [
+     "N_G50_suit_tiebreak (downstream position)",
+     "SF_G42_shop_free"
+    ]
+   },
+   {
+    "t": 40,
+    "phase": "selecting_hand",
+    "ante": 2,
+    "classes": [
+     "N_G50_suit_tiebreak|rule",
+     "ORDER_hand|order",
+     "SF_G42_shop_free|unread"
+    ],
+    "label": [
+     "N_G50_suit_tiebreak (downstream position)",
+     "downstream:ORDER_hand",
+     "SF_G42_shop_free"
+    ]
+   },
+   {
+    "t": 41,
+    "phase": "game_over",
+    "ante": 2,
+    "classes": [
+     "N_G50_suit_tiebreak|rule",
+     "ORDER_discard|order",
+     "SF_G42_shop_free|unread"
+    ],
+    "label": [
+     "N_G50_suit_tiebreak (downstream position)",
+     "downstream:ORDER_discard",
+     "SF_G42_shop_free"
+    ]
+   }
+  ],
+  "table_diff": null,
+  "hidden": []
+ },
+ {
+  "tape": "p1_710020_b218_a640.jsonl.gz",
+  "seed": 710020,
+  "cfg": "b218_a640",
+  "steps": 27,
+  "last_t": 26,
+  "last_ante": 1,
+  "first_divergence": null,
+  "first_unclassified": null,
+  "first_rule": null,
+  "events": [],
+  "table_diff": null,
+  "hidden": []
+ },
+ {
+  "tape": "p1_710021_b200_a500.jsonl.gz",
+  "seed": 710021,
+  "cfg": "b200_a500",
+  "steps": 26,
+  "last_t": 25,
+  "last_ante": 1,
+  "first_divergence": null,
+  "first_unclassified": null,
+  "first_rule": null,
+  "events": [],
+  "table_diff": null,
+  "hidden": []
+ },
+ {
+  "tape": "p1_710021_b200_a640.jsonl.gz",
+  "seed": 710021,
+  "cfg": "b200_a640",
+  "steps": 56,
+  "last_t": 55,
+  "last_ante": 2,
+  "first_divergence": {
+   "t": 23,
+   "phase": "selecting_hand",
+   "ante": 1,
+   "after_action": [
+    "SellCard",
+    "jokers",
+    0
+   ],
+   "context": {
+    "blind": "bl_pillar",
+    "pack": null,
+    "jokers": [
+     "j_greedy_joker",
+     "j_drunkard"
+    ],
+    "sold": "j_greedy_joker"
+   },
+   "classes": {
+    "DB_G13_discard_debuff|unread": [
+     [
+      "$.areas.discard[*].debuff",
+      [
+       "C_K: false != true",
+       "D_K: false != true",
+       "H_2: false != true",
+       "S_K: false != true"
+      ]
+     ]
+    ]
+   },
+   "label": [
+    "DB_G13_discard_debuff"
+   ]
+  },
+  "first_unclassified": {
+   "t": 47,
+   "phase": "pack_opening",
+   "ante": 2,
+   "after_action": [
+    "OpenBooster",
+    0
+   ],
+   "context": {
+    "blind": "bl_big",
+    "pack": null,
+    "jokers": []
+   },
+   "classes": {
+    "MOVE_deck->hand|none": [
+     [
+      "MOVE:deck->hand",
+      [
+       "S_4"
+      ]
+     ]
+    ],
+    "MOVE_hand->deck|none": [
+     [
+      "MOVE:hand->deck",
+      [
+       "C_J"
+      ]
+     ]
+    ],
+    "unclassified|none": [
+     [
+      "$.pack.dealt[*]",
+      [
+       "44 != 42",
+       "47 != 44",
+       "52 != 47",
+       "80 != 52"
+      ]
+     ]
+    ]
+   },
+   "label": [
+    "downstream:MOVE_deck->hand",
+    "downstream:MOVE_hand->deck",
+    "downstream:unclassified"
+   ]
+  },
+  "first_rule": {
+   "t": 46,
+   "phase": "shop",
+   "ante": 2,
+   "after_action": [
+    "PickPackCard",
+    3,
+    null
+   ],
+   "context": {
+    "blind": "bl_big",
+    "pack": "Standard",
+    "jokers": [],
+    "picked": "c_base"
+   },
+   "classes": {
+    "ORDER_deck|order": [
+     [
+      "ORDER:deck",
+      [
+       53
+      ]
+     ]
+    ]
+   },
+   "label": [
+    "G38_standard_pick"
+   ]
+  },
+  "events": [
+   {
+    "t": 23,
+    "phase": "selecting_hand",
+    "ante": 1,
+    "classes": [
+     "DB_G13_discard_debuff|unread"
+    ],
+    "label": [
+     "DB_G13_discard_debuff"
+    ]
+   },
+   {
+    "t": 24,
+    "phase": "selecting_hand",
+    "ante": 1,
+    "classes": [
+     "DB_G13_discard_debuff|unread"
+    ],
+    "label": [
+     "DB_G13_discard_debuff"
+    ]
+   },
+   {
+    "t": 25,
+    "phase": "selecting_hand",
+    "ante": 1,
+    "classes": [
+     "DB_G13_discard_debuff|unread"
+    ],
+    "label": [
+     "DB_G13_discard_debuff"
+    ]
+   },
+   {
+    "t": 45,
+    "phase": "pack_opening",
+    "ante": 2,
+    "classes": [
+     "K_A6_card_costs|conv"
+    ],
+    "label": [
+     "K_A6_card_costs"
+    ]
+   },
+   {
+    "t": 46,
+    "phase": "shop",
+    "ante": 2,
+    "classes": [
+     "ORDER_deck|order"
+    ],
+    "label": [
+     "G38_standard_pick"
+    ]
+   },
+   {
+    "t": 47,
+    "phase": "pack_opening",
+    "ante": 2,
+    "classes": [
+     "MOVE_deck->hand|none",
+     "MOVE_hand->deck|none",
+     "unclassified|none"
+    ],
+    "label": [
+     "downstream:MOVE_deck->hand",
+     "downstream:MOVE_hand->deck",
+     "downstream:unclassified"
+    ]
+   },
+   {
+    "t": 48,
+    "phase": "shop",
+    "ante": 2,
+    "classes": [
+     "ORDER_deck|order",
+     "unclassified|none"
+    ],
+    "label": [
+     "downstream:unclassified",
+     "downstream:ORDER_deck"
+    ]
+   },
+   {
+    "t": 49,
+    "phase": "shop",
+    "ante": 2,
+    "classes": [
+     "ORDER_deck|order",
+     "unclassified|none"
+    ],
+    "label": [
+     "downstream:unclassified",
+     "downstream:ORDER_deck"
+    ]
+   },
+   {
+    "t": 50,
+    "phase": "blind_select",
+    "ante": 2,
+    "classes": [
+     "ORDER_deck|order",
+     "unclassified|none"
+    ],
+    "label": [
+     "downstream:unclassified",
+     "downstream:ORDER_deck"
+    ]
+   },
+   {
+    "t": 51,
+    "phase": "selecting_hand",
+    "ante": 2,
+    "classes": [
+     "unclassified|none"
+    ],
+    "label": [
+     "downstream:unclassified"
+    ]
+   },
+   {
+    "t": 52,
+    "phase": "selecting_hand",
+    "ante": 2,
+    "classes": [
+     "unclassified|none"
+    ],
+    "label": [
+     "downstream:unclassified"
+    ]
+   },
+   {
+    "t": 53,
+    "phase": "selecting_hand",
+    "ante": 2,
+    "classes": [
+     "unclassified|none"
+    ],
+    "label": [
+     "downstream:unclassified"
+    ]
+   },
+   {
+    "t": 54,
+    "phase": "selecting_hand",
+    "ante": 2,
+    "classes": [
+     "unclassified|none"
+    ],
+    "label": [
+     "downstream:unclassified"
+    ]
+   },
+   {
+    "t": 55,
+    "phase": "game_over",
+    "ante": 2,
+    "classes": [
+     "unclassified|none"
+    ],
+    "label": [
+     "downstream:unclassified"
+    ]
+   }
+  ],
+  "table_diff": {
+   "t": 47,
+   "phase": "pack_opening",
+   "len_py": 11,
+   "len_rs": 18
+  },
+  "hidden": [],
+  "reconverged": {
+   "t": 26,
+   "phase": "round_eval"
+  }
+ },
+ {
+  "tape": "p1_710021_b218_a500.jsonl.gz",
+  "seed": 710021,
+  "cfg": "b218_a500",
+  "steps": 28,
+  "last_t": 27,
+  "last_ante": 1,
+  "first_divergence": null,
+  "first_unclassified": null,
+  "first_rule": null,
+  "events": [],
+  "table_diff": null,
+  "hidden": []
+ },
+ {
+  "tape": "p1_710021_b218_a640.jsonl.gz",
+  "seed": 710021,
+  "cfg": "b218_a640",
+  "steps": 7,
+  "last_t": 6,
+  "last_ante": 1,
+  "first_divergence": null,
+  "first_unclassified": null,
+  "first_rule": null,
+  "events": [],
+  "table_diff": null,
+  "hidden": []
+ },
+ {
+  "tape": "p1_710022_b200_a500.jsonl.gz",
+  "seed": 710022,
+  "cfg": "b200_a500",
+  "steps": 47,
+  "last_t": 46,
+  "last_ante": 2,
+  "first_divergence": null,
+  "first_unclassified": null,
+  "first_rule": null,
+  "events": [],
+  "table_diff": null,
+  "hidden": []
+ },
+ {
+  "tape": "p1_710022_b200_a640.jsonl.gz",
+  "seed": 710022,
+  "cfg": "b200_a640",
+  "steps": 14,
+  "last_t": 13,
+  "last_ante": 1,
+  "first_divergence": null,
+  "first_unclassified": null,
+  "first_rule": null,
+  "events": [],
+  "table_diff": null,
+  "hidden": []
+ },
+ {
+  "tape": "p1_710022_b218_a500.jsonl.gz",
+  "seed": 710022,
+  "cfg": "b218_a500",
+  "steps": 34,
+  "last_t": 33,
+  "last_ante": 1,
+  "first_divergence": null,
+  "first_unclassified": null,
+  "first_rule": null,
+  "events": [],
+  "table_diff": null,
+  "hidden": []
+ },
+ {
+  "tape": "p1_710022_b218_a640.jsonl.gz",
+  "seed": 710022,
+  "cfg": "b218_a640",
+  "steps": 31,
+  "last_t": 30,
+  "last_ante": 1,
+  "first_divergence": null,
+  "first_unclassified": null,
+  "first_rule": null,
+  "events": [],
+  "table_diff": null,
+  "hidden": []
+ },
+ {
+  "tape": "p1_710023_b200_a500.jsonl.gz",
+  "seed": 710023,
+  "cfg": "b200_a500",
+  "steps": 16,
+  "last_t": 15,
+  "last_ante": 1,
+  "first_divergence": null,
+  "first_unclassified": null,
+  "first_rule": null,
+  "events": [],
+  "table_diff": null,
+  "hidden": []
+ },
+ {
+  "tape": "p1_710023_b200_a640.jsonl.gz",
+  "seed": 710023,
+  "cfg": "b200_a640",
+  "steps": 25,
+  "last_t": 24,
+  "last_ante": 1,
+  "first_divergence": null,
+  "first_unclassified": null,
+  "first_rule": null,
+  "events": [],
+  "table_diff": null,
+  "hidden": []
+ },
+ {
+  "tape": "p1_710023_b218_a500.jsonl.gz",
+  "seed": 710023,
+  "cfg": "b218_a500",
+  "steps": 23,
+  "last_t": 22,
+  "last_ante": 1,
+  "first_divergence": null,
+  "first_unclassified": null,
+  "first_rule": null,
+  "events": [],
+  "table_diff": null,
+  "hidden": []
+ },
+ {
+  "tape": "p1_710023_b218_a640.jsonl.gz",
+  "seed": 710023,
+  "cfg": "b218_a640",
+  "steps": 20,
+  "last_t": 19,
+  "last_ante": 1,
+  "first_divergence": null,
+  "first_unclassified": null,
+  "first_rule": null,
+  "events": [],
+  "table_diff": null,
+  "hidden": []
+ },
+ {
+  "tape": "p1_710024_b200_a500.jsonl.gz",
+  "seed": 710024,
+  "cfg": "b200_a500",
+  "steps": 45,
+  "last_t": 44,
+  "last_ante": 2,
+  "first_divergence": {
+   "t": 10,
+   "phase": "pack_opening",
+   "ante": 1,
+   "after_action": [
+    "OpenBooster",
+    1
+   ],
+   "context": {
+    "blind": "bl_big",
+    "pack": null,
+    "jokers": [
+     "j_riff_raff",
+     "j_raised_fist",
+     "j_sly"
+    ]
+   },
+   "classes": {
+    "K_A6_card_costs|conv": [
+     [
+      "$.areas.pack_cards[*].costs.cost",
+      [
+       "C_6: 0 != 1",
+       "D_5: 0 != 1",
+       "S_J: 0 != 1",
+       "S_T: 0 != 1"
+      ]
+     ],
+     [
+      "$.areas.pack_cards[*].costs.sell_cost",
+      [
+       "C_6: 0 != 1",
+       "D_5: 0 != 1",
+       "S_J: 0 != 1",
+       "S_T: 0 != 1"
+      ]
+     ]
+    ]
+   },
+   "label": [
+    "K_A6_card_costs"
+   ]
+  },
+  "first_unclassified": null,
+  "first_rule": {
+   "t": 11,
+   "phase": "shop",
+   "ante": 1,
+   "after_action": [
+    "PickPackCard",
+    3,
+    null
+   ],
+   "context": {
+    "blind": "bl_big",
+    "pack": "Standard",
+    "jokers": [
+     "j_riff_raff",
+     "j_raised_fist",
+     "j_sly"
+    ],
+    "picked": "m_gold"
+   },
+   "classes": {
+    "ORDER_deck|order": [
+     [
+      "ORDER:deck",
+      [
+       53
+      ]
+     ]
+    ]
+   },
+   "label": [
+    "G38_standard_pick"
+   ]
+  },
+  "events": [
+   {
+    "t": 10,
+    "phase": "pack_opening",
+    "ante": 1,
+    "classes": [
+     "K_A6_card_costs|conv"
+    ],
+    "label": [
+     "K_A6_card_costs"
+    ]
+   },
+   {
+    "t": 11,
+    "phase": "shop",
+    "ante": 1,
+    "classes": [
+     "ORDER_deck|order"
+    ],
+    "label": [
+     "G38_standard_pick"
+    ]
+   },
+   {
+    "t": 12,
+    "phase": "shop",
+    "ante": 1,
+    "classes": [
+     "ORDER_deck|order"
+    ],
+    "label": [
+     "downstream:ORDER_deck"
+    ]
+   },
+   {
+    "t": 13,
+    "phase": "shop",
+    "ante": 1,
+    "classes": [
+     "ORDER_deck|order"
+    ],
+    "label": [
+     "downstream:ORDER_deck"
+    ]
+   },
+   {
+    "t": 14,
+    "phase": "blind_select",
+    "ante": 1,
+    "classes": [
+     "ORDER_deck|order"
+    ],
+    "label": [
+     "downstream:ORDER_deck"
+    ]
+   },
+   {
+    "t": 21,
+    "phase": "pack_opening",
+    "ante": 2,
+    "classes": [
+     "K_A6_card_costs|conv"
+    ],
+    "label": [
+     "K_A6_card_costs"
+    ]
+   },
+   {
+    "t": 22,
+    "phase": "shop",
+    "ante": 2,
+    "classes": [
+     "K_A6_card_costs|conv",
+     "ORDER_deck|order"
+    ],
+    "label": [
+     "K_A6_card_costs",
+     "G38_standard_pick"
+    ]
+   },
+   {
+    "t": 23,
+    "phase": "blind_select",
+    "ante": 2,
+    "classes": [
+     "K_A6_card_costs|conv",
+     "ORDER_deck|order"
+    ],
+    "label": [
+     "K_A6_card_costs",
+     "downstream:ORDER_deck"
+    ]
+   },
+   {
+    "t": 24,
+    "phase": "selecting_hand",
+    "ante": 2,
+    "classes": [
+     "K_A6_card_costs|conv"
+    ],
+    "label": [
+     "K_A6_card_costs"
+    ]
+   },
+   {
+    "t": 25,
+    "phase": "selecting_hand",
+    "ante": 2,
+    "classes": [
+     "K_A6_card_costs|conv"
+    ],
+    "label": [
+     "K_A6_card_costs"
+    ]
+   },
+   {
+    "t": 26,
+    "phase": "round_eval",
+    "ante": 2,
+    "classes": [
+     "K_A6_card_costs|conv"
+    ],
+    "label": [
+     "K_A6_card_costs"
+    ]
+   },
+   {
+    "t": 27,
+    "phase": "shop",
+    "ante": 2,
+    "classes": [
+     "K_A6_card_costs|conv"
+    ],
+    "label": [
+     "K_A6_card_costs"
+    ]
+   },
+   {
+    "t": 28,
+    "phase": "pack_opening",
+    "ante": 2,
+    "classes": [
+     "K_A6_card_costs|conv"
+    ],
+    "label": [
+     "K_A6_card_costs"
+    ]
+   },
+   {
+    "t": 29,
+    "phase": "pack_opening",
+    "ante": 2,
+    "classes": [
+     "K_A6_card_costs|conv"
+    ],
+    "label": [
+     "K_A6_card_costs"
+    ]
+   },
+   {
+    "t": 30,
+    "phase": "shop",
+    "ante": 2,
+    "classes": [
+     "K_A6_card_costs|conv"
+    ],
+    "label": [
+     "K_A6_card_costs"
+    ]
+   },
+   {
+    "t": 31,
+    "phase": "shop",
+    "ante": 2,
+    "classes": [
+     "K_A6_card_costs|conv"
+    ],
+    "label": [
+     "K_A6_card_costs"
+    ]
+   },
+   {
+    "t": 32,
+    "phase": "shop",
+    "ante": 2,
+    "classes": [
+     "K_A6_card_costs|conv"
+    ],
+    "label": [
+     "K_A6_card_costs"
+    ]
+   },
+   {
+    "t": 33,
+    "phase": "blind_select",
+    "ante": 2,
+    "classes": [
+     "K_A6_card_costs|conv"
+    ],
+    "label": [
+     "K_A6_card_costs"
+    ]
+   },
+   {
+    "t": 34,
+    "phase": "pack_opening",
+    "ante": 2,
+    "classes": [
+     "K_A6_card_costs|conv"
+    ],
+    "label": [
+     "K_A6_card_costs"
+    ]
+   },
+   {
+    "t": 35,
+    "phase": "blind_select",
+    "ante": 2,
+    "classes": [
+     "K_A6_card_costs|conv"
+    ],
+    "label": [
+     "K_A6_card_costs"
+    ]
+   },
+   {
+    "t": 36,
+    "phase": "blind_select",
+    "ante": 2,
+    "classes": [
+     "K_A6_card_costs|conv"
+    ],
+    "label": [
+     "K_A6_card_costs"
+    ]
+   },
+   {
+    "t": 37,
+    "phase": "selecting_hand",
+    "ante": 2,
+    "classes": [
+     "K_A6_card_costs|conv"
+    ],
+    "label": [
+     "K_A6_card_costs"
+    ]
+   },
+   {
+    "t": 38,
+    "phase": "selecting_hand",
+    "ante": 2,
+    "classes": [
+     "K_A6_card_costs|conv"
+    ],
+    "label": [
+     "K_A6_card_costs"
+    ]
+   },
+   {
+    "t": 39,
+    "phase": "selecting_hand",
+    "ante": 2,
+    "classes": [
+     "K_A6_card_costs|conv"
+    ],
+    "label": [
+     "K_A6_card_costs"
+    ]
+   },
+   {
+    "t": 40,
+    "phase": "selecting_hand",
+    "ante": 2,
+    "classes": [
+     "K_A6_card_costs|conv"
+    ],
+    "label": [
+     "K_A6_card_costs"
+    ]
+   },
+   {
+    "t": 41,
+    "phase": "selecting_hand",
+    "ante": 2,
+    "classes": [
+     "K_A6_card_costs|conv"
+    ],
+    "label": [
+     "K_A6_card_costs"
+    ]
+   },
+   {
+    "t": 42,
+    "phase": "selecting_hand",
+    "ante": 2,
+    "classes": [
+     "K_A6_card_costs|conv"
+    ],
+    "label": [
+     "K_A6_card_costs"
+    ]
+   },
+   {
+    "t": 43,
+    "phase": "selecting_hand",
+    "ante": 2,
+    "classes": [
+     "K_A6_card_costs|conv"
+    ],
+    "label": [
+     "K_A6_card_costs"
+    ]
+   },
+   {
+    "t": 44,
+    "phase": "game_over",
+    "ante": 2,
+    "classes": [
+     "K_A6_card_costs|conv"
+    ],
+    "label": [
+     "K_A6_card_costs"
+    ]
+   }
+  ],
+  "table_diff": null,
+  "hidden": [],
+  "reconverged": {
+   "t": 15,
+   "phase": "selecting_hand"
+  }
+ },
+ {
+  "tape": "p1_710024_b200_a640.jsonl.gz",
+  "seed": 710024,
+  "cfg": "b200_a640",
+  "steps": 17,
+  "last_t": 16,
+  "last_ante": 1,
+  "first_divergence": null,
+  "first_unclassified": null,
+  "first_rule": null,
+  "events": [],
+  "table_diff": null,
+  "hidden": []
+ },
+ {
+  "tape": "p1_710024_b218_a500.jsonl.gz",
+  "seed": 710024,
+  "cfg": "b218_a500",
+  "steps": 21,
+  "last_t": 20,
+  "last_ante": 1,
+  "first_divergence": null,
+  "first_unclassified": null,
+  "first_rule": null,
+  "events": [],
+  "table_diff": null,
+  "hidden": []
+ },
+ {
+  "tape": "p1_710024_b218_a640.jsonl.gz",
+  "seed": 710024,
+  "cfg": "b218_a640",
+  "steps": 17,
+  "last_t": 16,
+  "last_ante": 1,
+  "first_divergence": {
+   "t": 7,
+   "phase": "pack_opening",
+   "ante": 1,
+   "after_action": [
+    "OpenBooster",
+    1
+   ],
+   "context": {
+    "blind": "bl_small",
+    "pack": null,
+    "jokers": []
+   },
+   "classes": {
+    "K_A6_card_costs|conv": [
+     [
+      "$.areas.pack_cards[*].costs.cost",
+      [
+       "C_6: 0 != 1",
+       "D_5: 0 != 1",
+       "S_J: 0 != 1",
+       "S_T: 0 != 1"
+      ]
+     ],
+     [
+      "$.areas.pack_cards[*].costs.sell_cost",
+      [
+       "C_6: 0 != 1",
+       "D_5: 0 != 1",
+       "S_J: 0 != 1",
+       "S_T: 0 != 1"
+      ]
+     ]
+    ]
+   },
+   "label": [
+    "K_A6_card_costs"
+   ]
+  },
+  "first_unclassified": null,
+  "first_rule": {
+   "t": 8,
+   "phase": "shop",
+   "ante": 1,
+   "after_action": [
+    "PickPackCard",
+    1,
+    null
+   ],
+   "context": {
+    "blind": "bl_small",
+    "pack": "Standard",
+    "jokers": [],
+    "picked": "c_base"
+   },
+   "classes": {
+    "ORDER_deck|order": [
+     [
+      "ORDER:deck",
+      [
+       53
+      ]
+     ]
+    ]
+   },
+   "label": [
+    "G38_standard_pick"
+   ]
+  },
+  "events": [
+   {
+    "t": 7,
+    "phase": "pack_opening",
+    "ante": 1,
+    "classes": [
+     "K_A6_card_costs|conv"
+    ],
+    "label": [
+     "K_A6_card_costs"
+    ]
+   },
+   {
+    "t": 8,
+    "phase": "shop",
+    "ante": 1,
+    "classes": [
+     "ORDER_deck|order"
+    ],
+    "label": [
+     "G38_standard_pick"
+    ]
+   },
+   {
+    "t": 9,
+    "phase": "blind_select",
+    "ante": 1,
+    "classes": [
+     "ORDER_deck|order"
+    ],
+    "label": [
+     "downstream:ORDER_deck"
+    ]
+   }
+  ],
+  "table_diff": null,
+  "hidden": [],
+  "reconverged": {
+   "t": 10,
+   "phase": "selecting_hand"
+  }
+ },
+ {
+  "tape": "p1_710025_b200_a500.jsonl.gz",
+  "seed": 710025,
+  "cfg": "b200_a500",
+  "steps": 8,
+  "last_t": 7,
+  "last_ante": 1,
+  "first_divergence": null,
+  "first_unclassified": null,
+  "first_rule": null,
+  "events": [],
+  "table_diff": null,
+  "hidden": []
+ },
+ {
+  "tape": "p1_710025_b200_a640.jsonl.gz",
+  "seed": 710025,
+  "cfg": "b200_a640",
+  "steps": 17,
+  "last_t": 16,
+  "last_ante": 1,
+  "first_divergence": null,
+  "first_unclassified": null,
+  "first_rule": null,
+  "events": [],
+  "table_diff": null,
+  "hidden": []
+ },
+ {
+  "tape": "p1_710025_b218_a500.jsonl.gz",
+  "seed": 710025,
+  "cfg": "b218_a500",
+  "steps": 35,
+  "last_t": 34,
+  "last_ante": 2,
+  "first_divergence": {
+   "t": 11,
+   "phase": "shop",
+   "ante": 1,
+   "after_action": [
+    "CashOut"
+   ],
+   "context": {
+    "blind": "bl_big",
+    "pack": null,
+    "jokers": []
+   },
+   "classes": {
+    "SF_G42_shop_free|unread": [
+     [
+      "$.sim.shop_free",
+      [
+       "false != true"
+      ]
+     ]
+    ]
+   },
+   "label": [
+    "SF_G42_shop_free"
+   ]
+  },
+  "first_unclassified": null,
+  "first_rule": null,
+  "events": [
+   {
+    "t": 11,
+    "phase": "shop",
+    "ante": 1,
+    "classes": [
+     "SF_G42_shop_free|unread"
+    ],
+    "label": [
+     "SF_G42_shop_free"
+    ]
+   },
+   {
+    "t": 12,
+    "phase": "shop",
+    "ante": 1,
+    "classes": [
+     "SF_G42_shop_free|unread"
+    ],
+    "label": [
+     "SF_G42_shop_free"
+    ]
+   },
+   {
+    "t": 13,
+    "phase": "shop",
+    "ante": 1,
+    "classes": [
+     "SF_G42_shop_free|unread"
+    ],
+    "label": [
+     "SF_G42_shop_free"
+    ]
+   },
+   {
+    "t": 14,
+    "phase": "blind_select",
+    "ante": 1,
+    "classes": [
+     "SF_G42_shop_free|unread"
+    ],
+    "label": [
+     "SF_G42_shop_free"
+    ]
+   },
+   {
+    "t": 15,
+    "phase": "selecting_hand",
+    "ante": 1,
+    "classes": [
+     "SF_G42_shop_free|unread"
+    ],
+    "label": [
+     "SF_G42_shop_free"
+    ]
+   },
+   {
+    "t": 16,
+    "phase": "selecting_hand",
+    "ante": 1,
+    "classes": [
+     "SF_G42_shop_free|unread"
+    ],
+    "label": [
+     "SF_G42_shop_free"
+    ]
+   },
+   {
+    "t": 17,
+    "phase": "selecting_hand",
+    "ante": 1,
+    "classes": [
+     "SF_G42_shop_free|unread"
+    ],
+    "label": [
+     "SF_G42_shop_free"
+    ]
+   },
+   {
+    "t": 18,
+    "phase": "selecting_hand",
+    "ante": 1,
+    "classes": [
+     "SF_G42_shop_free|unread"
+    ],
+    "label": [
+     "SF_G42_shop_free"
+    ]
+   },
+   {
+    "t": 19,
+    "phase": "selecting_hand",
+    "ante": 1,
+    "classes": [
+     "SF_G42_shop_free|unread"
+    ],
+    "label": [
+     "SF_G42_shop_free"
+    ]
+   },
+   {
+    "t": 20,
+    "phase": "round_eval",
+    "ante": 2,
+    "classes": [
+     "SF_G42_shop_free|unread"
+    ],
+    "label": [
+     "SF_G42_shop_free"
+    ]
+   }
+  ],
+  "table_diff": null,
+  "hidden": [],
+  "reconverged": {
+   "t": 21,
+   "phase": "shop"
+  }
+ },
+ {
+  "tape": "p1_710025_b218_a640.jsonl.gz",
+  "seed": 710025,
+  "cfg": "b218_a640",
+  "steps": 41,
+  "last_t": 40,
+  "last_ante": 2,
+  "first_divergence": {
+   "t": 16,
+   "phase": "pack_opening",
+   "ante": 1,
+   "after_action": [
+    "OpenBooster",
+    0
+   ],
+   "context": {
+    "blind": "bl_big",
+    "pack": null,
+    "jokers": [
+     "j_gros_michel"
+    ]
+   },
+   "classes": {
+    "K_A6_card_costs|conv": [
+     [
+      "$.areas.pack_cards[*].costs.cost",
+      [
+       "D_2: 0 != 1",
+       "D_6: 0 != 1",
+       "H_J: 0 != 1"
+      ]
+     ],
+     [
+      "$.areas.pack_cards[*].costs.sell_cost",
+      [
+       "D_2: 0 != 1",
+       "D_6: 0 != 1",
+       "H_J: 0 != 1"
+      ]
+     ]
+    ]
+   },
+   "label": [
+    "K_A6_card_costs"
+   ]
+  },
+  "first_unclassified": null,
+  "first_rule": {
+   "t": 17,
+   "phase": "shop",
+   "ante": 1,
+   "after_action": [
+    "PickPackCard",
+    1,
+    null
+   ],
+   "context": {
+    "blind": "bl_big",
+    "pack": "Standard",
+    "jokers": [
+     "j_gros_michel"
+    ],
+    "picked": "c_base"
+   },
+   "classes": {
+    "ORDER_deck|order": [
+     [
+      "ORDER:deck",
+      [
+       53
+      ]
+     ]
+    ]
+   },
+   "label": [
+    "G38_standard_pick"
+   ]
+  },
+  "events": [
+   {
+    "t": 16,
+    "phase": "pack_opening",
+    "ante": 1,
+    "classes": [
+     "K_A6_card_costs|conv"
+    ],
+    "label": [
+     "K_A6_card_costs"
+    ]
+   },
+   {
+    "t": 17,
+    "phase": "shop",
+    "ante": 1,
+    "classes": [
+     "ORDER_deck|order"
+    ],
+    "label": [
+     "G38_standard_pick"
+    ]
+   },
+   {
+    "t": 18,
+    "phase": "blind_select",
+    "ante": 1,
+    "classes": [
+     "ORDER_deck|order"
+    ],
+    "label": [
+     "downstream:ORDER_deck"
+    ]
+   }
+  ],
+  "table_diff": null,
+  "hidden": [],
+  "reconverged": {
+   "t": 19,
+   "phase": "selecting_hand"
+  }
+ },
+ {
+  "tape": "p1_710026_b200_a500.jsonl.gz",
+  "seed": 710026,
+  "cfg": "b200_a500",
+  "steps": 19,
+  "last_t": 18,
+  "last_ante": 1,
+  "first_divergence": null,
+  "first_unclassified": null,
+  "first_rule": null,
+  "events": [],
+  "table_diff": null,
+  "hidden": []
+ },
+ {
+  "tape": "p1_710026_b200_a640.jsonl.gz",
+  "seed": 710026,
+  "cfg": "b200_a640",
+  "steps": 53,
+  "last_t": 52,
+  "last_ante": 2,
+  "first_divergence": {
+   "t": 39,
+   "phase": "pack_opening",
+   "ante": 2,
+   "after_action": [
+    "OpenBooster",
+    1
+   ],
+   "context": {
+    "blind": "bl_small",
+    "pack": null,
+    "jokers": []
+   },
+   "classes": {
+    "K_A6_card_costs|conv": [
+     [
+      "$.areas.pack_cards[*].costs.cost",
+      [
+       "S_8: 0 != 1",
+       "C_J: 0 != 1",
+       "D_T: 0 != 1"
+      ]
+     ],
+     [
+      "$.areas.pack_cards[*].costs.sell_cost",
+      [
+       "S_8: 0 != 1",
+       "C_J: 0 != 1",
+       "D_T: 0 != 1"
+      ]
+     ]
+    ]
+   },
+   "label": [
+    "K_A6_card_costs"
+   ]
+  },
+  "first_unclassified": null,
+  "first_rule": {
+   "t": 41,
+   "phase": "shop",
+   "ante": 2,
+   "after_action": [
+    "PickPackCard",
+    0,
+    null
+   ],
+   "context": {
+    "blind": "bl_small",
+    "pack": "Standard",
+    "jokers": [],
+    "picked": "c_base"
+   },
+   "classes": {
+    "ORDER_deck|order": [
+     [
+      "ORDER:deck",
+      [
+       53
+      ]
+     ]
+    ]
+   },
+   "label": [
+    "G38_standard_pick"
+   ]
+  },
+  "events": [
+   {
+    "t": 39,
+    "phase": "pack_opening",
+    "ante": 2,
+    "classes": [
+     "K_A6_card_costs|conv"
+    ],
+    "label": [
+     "K_A6_card_costs"
+    ]
+   },
+   {
+    "t": 40,
+    "phase": "pack_opening",
+    "ante": 2,
+    "classes": [
+     "K_A6_card_costs|conv"
+    ],
+    "label": [
+     "K_A6_card_costs"
+    ]
+   },
+   {
+    "t": 41,
+    "phase": "shop",
+    "ante": 2,
+    "classes": [
+     "ORDER_deck|order"
+    ],
+    "label": [
+     "G38_standard_pick"
+    ]
+   },
+   {
+    "t": 42,
+    "phase": "blind_select",
+    "ante": 2,
+    "classes": [
+     "ORDER_deck|order"
+    ],
+    "label": [
+     "downstream:ORDER_deck"
+    ]
+   }
+  ],
+  "table_diff": null,
+  "hidden": [],
+  "reconverged": {
+   "t": 43,
+   "phase": "selecting_hand"
+  }
+ },
+ {
+  "tape": "p1_710026_b218_a500.jsonl.gz",
+  "seed": 710026,
+  "cfg": "b218_a500",
+  "steps": 20,
+  "last_t": 19,
+  "last_ante": 1,
+  "first_divergence": null,
+  "first_unclassified": null,
+  "first_rule": null,
+  "events": [],
+  "table_diff": null,
+  "hidden": []
+ },
+ {
+  "tape": "p1_710026_b218_a640.jsonl.gz",
+  "seed": 710026,
+  "cfg": "b218_a640",
+  "steps": 24,
+  "last_t": 23,
+  "last_ante": 1,
+  "first_divergence": null,
+  "first_unclassified": null,
+  "first_rule": null,
+  "events": [],
+  "table_diff": null,
+  "hidden": []
+ },
+ {
+  "tape": "p1_710027_b200_a500.jsonl.gz",
+  "seed": 710027,
+  "cfg": "b200_a500",
+  "steps": 20,
+  "last_t": 19,
+  "last_ante": 1,
+  "first_divergence": null,
+  "first_unclassified": null,
+  "first_rule": null,
+  "events": [],
+  "table_diff": null,
+  "hidden": []
+ },
+ {
+  "tape": "p1_710027_b200_a640.jsonl.gz",
+  "seed": 710027,
+  "cfg": "b200_a640",
+  "steps": 20,
+  "last_t": 19,
+  "last_ante": 1,
+  "first_divergence": null,
+  "first_unclassified": null,
+  "first_rule": null,
+  "events": [],
+  "table_diff": null,
+  "hidden": []
+ },
+ {
+  "tape": "p1_710027_b218_a500.jsonl.gz",
+  "seed": 710027,
+  "cfg": "b218_a500",
+  "steps": 14,
+  "last_t": 13,
+  "last_ante": 1,
+  "first_divergence": null,
+  "first_unclassified": null,
+  "first_rule": null,
+  "events": [],
+  "table_diff": null,
+  "hidden": []
+ },
+ {
+  "tape": "p1_710027_b218_a640.jsonl.gz",
+  "seed": 710027,
+  "cfg": "b218_a640",
+  "steps": 27,
+  "last_t": 26,
+  "last_ante": 1,
+  "first_divergence": null,
+  "first_unclassified": null,
+  "first_rule": null,
+  "events": [],
+  "table_diff": null,
+  "hidden": []
+ },
+ {
+  "tape": "p1_710028_b200_a500.jsonl.gz",
+  "seed": 710028,
+  "cfg": "b200_a500",
+  "steps": 18,
+  "last_t": 17,
+  "last_ante": 2,
+  "first_divergence": null,
+  "first_unclassified": null,
+  "first_rule": null,
+  "events": [],
+  "table_diff": null,
+  "hidden": []
+ },
+ {
+  "tape": "p1_710028_b200_a640.jsonl.gz",
+  "seed": 710028,
+  "cfg": "b200_a640",
+  "steps": 31,
+  "last_t": 30,
+  "last_ante": 1,
+  "first_divergence": null,
+  "first_unclassified": null,
+  "first_rule": null,
+  "events": [],
+  "table_diff": null,
+  "hidden": []
+ },
+ {
+  "tape": "p1_710028_b218_a500.jsonl.gz",
+  "seed": 710028,
+  "cfg": "b218_a500",
+  "steps": 24,
+  "last_t": 23,
+  "last_ante": 1,
+  "first_divergence": null,
+  "first_unclassified": null,
+  "first_rule": null,
+  "events": [],
+  "table_diff": null,
+  "hidden": []
+ },
+ {
+  "tape": "p1_710028_b218_a640.jsonl.gz",
+  "seed": 710028,
+  "cfg": "b218_a640",
+  "steps": 32,
+  "last_t": 31,
+  "last_ante": 1,
+  "first_divergence": {
+   "t": 23,
+   "phase": "selecting_hand",
+   "ante": 1,
+   "after_action": [
+    "PlayHand",
+    [
+     0,
+     1,
+     3,
+     4
+    ]
+   ],
+   "context": {
+    "blind": "bl_manacle",
+    "pack": null,
+    "jokers": [
+     "j_loyalty_card"
+    ]
+   },
+   "classes": {
+    "LY_G59_loyalty|unread": [
+     [
+      "$.areas.jokers[*].ability.loyalty_remaining",
+      [
+       "j_loyalty_card: 5 != 4"
+      ]
+     ]
+    ]
+   },
+   "label": [
+    "LY_G59_loyalty"
+   ]
+  },
+  "first_unclassified": null,
+  "first_rule": null,
+  "events": [
+   {
+    "t": 23,
+    "phase": "selecting_hand",
+    "ante": 1,
+    "classes": [
+     "LY_G59_loyalty|unread"
+    ],
+    "label": [
+     "LY_G59_loyalty"
+    ]
+   }
+  ],
+  "table_diff": null,
+  "hidden": [],
+  "reconverged": {
+   "t": 24,
+   "phase": "selecting_hand"
+  }
+ },
+ {
+  "tape": "p1_710029_b200_a500.jsonl.gz",
+  "seed": 710029,
+  "cfg": "b200_a500",
+  "steps": 22,
+  "last_t": 21,
+  "last_ante": 1,
+  "first_divergence": {
+   "t": 16,
+   "phase": "selecting_hand",
+   "ante": 1,
+   "after_action": [
+    "PlayHand",
+    [
+     3,
+     4,
+     5,
+     6,
+     7
+    ]
+   ],
+   "context": {
+    "blind": "bl_hook",
+    "pack": null,
+    "jokers": [
+     "j_baron"
+    ]
+   },
+   "classes": {
+    "ORDER_discard|order": [
+     [
+      "ORDER:discard",
+      [
+       11
+      ]
+     ]
+    ]
+   },
+   "label": [
+    "G57_hook_order"
+   ]
+  },
+  "first_unclassified": null,
+  "first_rule": {
+   "t": 16,
+   "phase": "selecting_hand",
+   "ante": 1,
+   "after_action": [
+    "PlayHand",
+    [
+     3,
+     4,
+     5,
+     6,
+     7
+    ]
+   ],
+   "context": {
+    "blind": "bl_hook",
+    "pack": null,
+    "jokers": [
+     "j_baron"
+    ]
+   },
+   "classes": {
+    "ORDER_discard|order": [
+     [
+      "ORDER:discard",
+      [
+       11
+      ]
+     ]
+    ]
+   },
+   "label": [
+    "G57_hook_order"
+   ]
+  },
+  "events": [
+   {
+    "t": 16,
+    "phase": "selecting_hand",
+    "ante": 1,
+    "classes": [
+     "ORDER_discard|order"
+    ],
+    "label": [
+     "G57_hook_order"
+    ]
+   },
+   {
+    "t": 17,
+    "phase": "selecting_hand",
+    "ante": 1,
+    "classes": [
+     "ORDER_discard|order"
+    ],
+    "label": [
+     "G57_hook_order"
+    ]
+   },
+   {
+    "t": 18,
+    "phase": "selecting_hand",
+    "ante": 1,
+    "classes": [
+     "ORDER_discard|order"
+    ],
+    "label": [
+     "downstream:ORDER_discard"
+    ]
+   },
+   {
+    "t": 19,
+    "phase": "selecting_hand",
+    "ante": 1,
+    "classes": [
+     "ORDER_discard|order"
+    ],
+    "label": [
+     "downstream:ORDER_discard"
+    ]
+   },
+   {
+    "t": 20,
+    "phase": "selecting_hand",
+    "ante": 1,
+    "classes": [
+     "ORDER_discard|order"
+    ],
+    "label": [
+     "G57_hook_order"
+    ]
+   },
+   {
+    "t": 21,
+    "phase": "game_over",
+    "ante": 1,
+    "classes": [
+     "ORDER_discard|order"
+    ],
+    "label": [
+     "G57_hook_order"
+    ]
+   }
+  ],
+  "table_diff": null,
+  "hidden": []
+ },
+ {
+  "tape": "p1_710029_b200_a640.jsonl.gz",
+  "seed": 710029,
+  "cfg": "b200_a640",
+  "steps": 51,
+  "last_t": 50,
+  "last_ante": 2,
+  "first_divergence": {
+   "t": 30,
+   "phase": "round_eval",
+   "ante": 2,
+   "after_action": [
+    "PlayHand",
+    [
+     0,
+     1,
+     2,
+     4,
+     5
+    ]
+   ],
+   "context": {
+    "blind": "bl_hook",
+    "pack": null,
+    "jokers": []
+   },
+   "classes": {
+    "ORDER_deck|order": [
+     [
+      "ORDER:deck",
+      [
+       52
+      ]
+     ]
+    ]
+   },
+   "label": [
+    "G57_hook_order"
+   ]
+  },
+  "first_unclassified": null,
+  "first_rule": {
+   "t": 30,
+   "phase": "round_eval",
+   "ante": 2,
+   "after_action": [
+    "PlayHand",
+    [
+     0,
+     1,
+     2,
+     4,
+     5
+    ]
+   ],
+   "context": {
+    "blind": "bl_hook",
+    "pack": null,
+    "jokers": []
+   },
+   "classes": {
+    "ORDER_deck|order": [
+     [
+      "ORDER:deck",
+      [
+       52
+      ]
+     ]
+    ]
+   },
+   "label": [
+    "G57_hook_order"
+   ]
+  },
+  "events": [
+   {
+    "t": 30,
+    "phase": "round_eval",
+    "ante": 2,
+    "classes": [
+     "ORDER_deck|order"
+    ],
+    "label": [
+     "G57_hook_order"
+    ]
+   },
+   {
+    "t": 35,
+    "phase": "shop",
+    "ante": 2,
+    "classes": [
+     "N_G50_suit_tiebreak|rule"
+    ],
+    "label": [
+     "N_G50_suit_tiebreak"
+    ]
+   },
+   {
+    "t": 36,
+    "phase": "blind_select",
+    "ante": 2,
+    "classes": [
+     "N_G50_suit_tiebreak|rule"
+    ],
+    "label": [
+     "N_G50_suit_tiebreak (downstream position)"
+    ]
+   },
+   {
+    "t": 37,
+    "phase": "selecting_hand",
+    "ante": 2,
+    "classes": [
+     "N_G50_suit_tiebreak|rule"
+    ],
+    "label": [
+     "N_G50_suit_tiebreak (downstream position)"
+    ]
+   },
+   {
+    "t": 38,
+    "phase": "selecting_hand",
+    "ante": 2,
+    "classes": [
+     "N_G50_suit_tiebreak|rule"
+    ],
+    "label": [
+     "N_G50_suit_tiebreak (downstream position)"
+    ]
+   },
+   {
+    "t": 39,
+    "phase": "selecting_hand",
+    "ante": 2,
+    "classes": [
+     "N_G50_suit_tiebreak|rule",
+     "ORDER_hand|order"
+    ],
+    "label": [
+     "N_G50_suit_tiebreak (downstream position)",
+     "downstream:ORDER_hand"
+    ]
+   },
+   {
+    "t": 40,
+    "phase": "round_eval",
+    "ante": 2,
+    "classes": [
+     "N_G50_suit_tiebreak|rule",
+     "ORDER_deck|order"
+    ],
+    "label": [
+     "N_G50_suit_tiebreak (downstream position)",
+     "downstream:ORDER_deck"
+    ]
+   },
+   {
+    "t": 41,
+    "phase": "shop",
+    "ante": 2,
+    "classes": [
+     "N_G50_suit_tiebreak|rule"
+    ],
+    "label": [
+     "N_G50_suit_tiebreak (downstream position)"
+    ]
+   },
+   {
+    "t": 42,
+    "phase": "shop",
+    "ante": 2,
+    "classes": [
+     "N_G50_suit_tiebreak|rule"
+    ],
+    "label": [
+     "N_G50_suit_tiebreak (downstream position)"
+    ]
+   },
+   {
+    "t": 43,
+    "phase": "blind_select",
+    "ante": 2,
+    "classes": [
+     "N_G50_suit_tiebreak|rule"
+    ],
+    "label": [
+     "N_G50_suit_tiebreak (downstream position)"
+    ]
+   },
+   {
+    "t": 44,
+    "phase": "selecting_hand",
+    "ante": 2,
+    "classes": [
+     "N_G50_suit_tiebreak|rule"
+    ],
+    "label": [
+     "N_G50_suit_tiebreak (downstream position)"
+    ]
+   },
+   {
+    "t": 45,
+    "phase": "selecting_hand",
+    "ante": 2,
+    "classes": [
+     "N_G50_suit_tiebreak|rule"
+    ],
+    "label": [
+     "N_G50_suit_tiebreak (downstream position)"
+    ]
+   },
+   {
+    "t": 46,
+    "phase": "selecting_hand",
+    "ante": 2,
+    "classes": [
+     "N_G50_suit_tiebreak|rule"
+    ],
+    "label": [
+     "N_G50_suit_tiebreak (downstream position)"
+    ]
+   },
+   {
+    "t": 47,
+    "phase": "selecting_hand",
+    "ante": 2,
+    "classes": [
+     "N_G50_suit_tiebreak|rule"
+    ],
+    "label": [
+     "N_G50_suit_tiebreak (downstream position)"
+    ]
+   },
+   {
+    "t": 48,
+    "phase": "selecting_hand",
+    "ante": 2,
+    "classes": [
+     "N_G50_suit_tiebreak|rule"
+    ],
+    "label": [
+     "N_G50_suit_tiebreak (downstream position)"
+    ]
+   },
+   {
+    "t": 49,
+    "phase": "selecting_hand",
+    "ante": 2,
+    "classes": [
+     "N_G50_suit_tiebreak|rule"
+    ],
+    "label": [
+     "N_G50_suit_tiebreak (downstream position)"
+    ]
+   },
+   {
+    "t": 50,
+    "phase": "game_over",
+    "ante": 2,
+    "classes": [
+     "N_G50_suit_tiebreak|rule"
+    ],
+    "label": [
+     "N_G50_suit_tiebreak (downstream position)"
+    ]
+   }
+  ],
+  "table_diff": null,
+  "hidden": [],
+  "reconverged": {
+   "t": 31,
+   "phase": "shop"
+  }
+ },
+ {
+  "tape": "p1_710029_b218_a500.jsonl.gz",
+  "seed": 710029,
+  "cfg": "b218_a500",
+  "steps": 25,
+  "last_t": 24,
+  "last_ante": 1,
+  "first_divergence": {
+   "t": 18,
+   "phase": "selecting_hand",
+   "ante": 1,
+   "after_action": [
+    "PlayHand",
+    [
+     4,
+     5,
+     6,
+     7
+    ]
+   ],
+   "context": {
+    "blind": "bl_hook",
+    "pack": null,
+    "jokers": []
+   },
+   "classes": {
+    "ORDER_discard|order": [
+     [
+      "ORDER:discard",
+      [
+       6
+      ]
+     ]
+    ]
+   },
+   "label": [
+    "G57_hook_order"
+   ]
+  },
+  "first_unclassified": null,
+  "first_rule": {
+   "t": 18,
+   "phase": "selecting_hand",
+   "ante": 1,
+   "after_action": [
+    "PlayHand",
+    [
+     4,
+     5,
+     6,
+     7
+    ]
+   ],
+   "context": {
+    "blind": "bl_hook",
+    "pack": null,
+    "jokers": []
+   },
+   "classes": {
+    "ORDER_discard|order": [
+     [
+      "ORDER:discard",
+      [
+       6
+      ]
+     ]
+    ]
+   },
+   "label": [
+    "G57_hook_order"
+   ]
+  },
+  "events": [
+   {
+    "t": 18,
+    "phase": "selecting_hand",
+    "ante": 1,
+    "classes": [
+     "ORDER_discard|order"
+    ],
+    "label": [
+     "G57_hook_order"
+    ]
+   },
+   {
+    "t": 19,
+    "phase": "selecting_hand",
+    "ante": 1,
+    "classes": [
+     "ORDER_discard|order"
+    ],
+    "label": [
+     "downstream:ORDER_discard"
+    ]
+   },
+   {
+    "t": 20,
+    "phase": "selecting_hand",
+    "ante": 1,
+    "classes": [
+     "ORDER_discard|order"
+    ],
+    "label": [
+     "G57_hook_order"
+    ]
+   },
+   {
+    "t": 21,
+    "phase": "selecting_hand",
+    "ante": 1,
+    "classes": [
+     "ORDER_discard|order"
+    ],
+    "label": [
+     "G57_hook_order"
+    ]
+   },
+   {
+    "t": 22,
+    "phase": "selecting_hand",
+    "ante": 1,
+    "classes": [
+     "ORDER_discard|order"
+    ],
+    "label": [
+     "downstream:ORDER_discard"
+    ]
+   },
+   {
+    "t": 23,
+    "phase": "selecting_hand",
+    "ante": 1,
+    "classes": [
+     "ORDER_discard|order"
+    ],
+    "label": [
+     "downstream:ORDER_discard"
+    ]
+   },
+   {
+    "t": 24,
+    "phase": "game_over",
+    "ante": 1,
+    "classes": [
+     "ORDER_discard|order"
+    ],
+    "label": [
+     "G57_hook_order"
+    ]
+   }
+  ],
+  "table_diff": null,
+  "hidden": []
+ },
+ {
+  "tape": "p1_710029_b218_a640.jsonl.gz",
+  "seed": 710029,
+  "cfg": "b218_a640",
+  "steps": 28,
+  "last_t": 27,
+  "last_ante": 2,
+  "first_divergence": {
+   "t": 11,
+   "phase": "selecting_hand",
+   "ante": 1,
+   "after_action": [
+    "PlayHand",
+    [
+     2,
+     3,
+     4
+    ]
+   ],
+   "context": {
+    "blind": "bl_hook",
+    "pack": null,
+    "jokers": []
+   },
+   "classes": {
+    "ORDER_discard|order": [
+     [
+      "ORDER:discard",
+      [
+       17
+      ]
+     ]
+    ]
+   },
+   "label": [
+    "G57_hook_order"
+   ]
+  },
+  "first_unclassified": {
+   "t": 23,
+   "phase": "selecting_hand",
+   "ante": 2,
+   "after_action": [
+    "PlayHand",
+    [
+     0,
+     2,
+     3,
+     5,
+     6
+    ]
+   ],
+   "context": {
+    "blind": "bl_big",
+    "pack": null,
+    "jokers": []
+   },
+   "classes": {
+    "MOVE_discard->hand|none": [
+     [
+      "MOVE:discard->hand",
+      [
+       "C_J"
+      ]
+     ]
+    ],
+    "MOVE_hand->discard|none": [
+     [
+      "MOVE:hand->discard",
+      [
+       "C_J"
+      ]
+     ]
+    ]
+   },
+   "label": [
+    "downstream:MOVE_discard->hand",
+    "downstream:MOVE_hand->discard"
+   ]
+  },
+  "first_rule": {
+   "t": 11,
+   "phase": "selecting_hand",
+   "ante": 1,
+   "after_action": [
+    "PlayHand",
+    [
+     2,
+     3,
+     4
+    ]
+   ],
+   "context": {
+    "blind": "bl_hook",
+    "pack": null,
+    "jokers": []
+   },
+   "classes": {
+    "ORDER_discard|order": [
+     [
+      "ORDER:discard",
+      [
+       17
+      ]
+     ]
+    ]
+   },
+   "label": [
+    "G57_hook_order"
+   ]
+  },
+  "events": [
+   {
+    "t": 11,
+    "phase": "selecting_hand",
+    "ante": 1,
+    "classes": [
+     "ORDER_discard|order"
+    ],
+    "label": [
+     "G57_hook_order"
+    ]
+   },
+   {
+    "t": 12,
+    "phase": "selecting_hand",
+    "ante": 1,
+    "classes": [
+     "ORDER_discard|order"
+    ],
+    "label": [
+     "downstream:ORDER_discard"
+    ]
+   },
+   {
+    "t": 13,
+    "phase": "round_eval",
+    "ante": 2,
+    "classes": [
+     "ORDER_deck|order"
+    ],
+    "label": [
+     "G57_hook_order"
+    ]
+   },
+   {
+    "t": 18,
+    "phase": "blind_select",
+    "ante": 2,
+    "classes": [
+     "N_G50_suit_tiebreak|rule"
+    ],
+    "label": [
+     "N_G50_suit_tiebreak"
+    ]
+   },
+   {
+    "t": 19,
+    "phase": "selecting_hand",
+    "ante": 2,
+    "classes": [
+     "N_G50_suit_tiebreak|rule"
+    ],
+    "label": [
+     "N_G50_suit_tiebreak (downstream position)"
+    ]
+   },
+   {
+    "t": 20,
+    "phase": "selecting_hand",
+    "ante": 2,
+    "classes": [
+     "N_G50_suit_tiebreak|rule"
+    ],
+    "label": [
+     "N_G50_suit_tiebreak (downstream position)"
+    ]
+   },
+   {
+    "t": 21,
+    "phase": "selecting_hand",
+    "ante": 2,
+    "classes": [
+     "N_G50_suit_tiebreak|rule"
+    ],
+    "label": [
+     "N_G50_suit_tiebreak (downstream position)"
+    ]
+   },
+   {
+    "t": 22,
+    "phase": "selecting_hand",
+    "ante": 2,
+    "classes": [
+     "N_G50_suit_tiebreak|rule",
+     "ORDER_hand|order"
+    ],
+    "label": [
+     "N_G50_suit_tiebreak (downstream position)",
+     "downstream:ORDER_hand"
+    ]
+   },
+   {
+    "t": 23,
+    "phase": "selecting_hand",
+    "ante": 2,
+    "classes": [
+     "MOVE_discard->hand|none",
+     "MOVE_hand->discard|none"
+    ],
+    "label": [
+     "downstream:MOVE_discard->hand",
+     "downstream:MOVE_hand->discard"
+    ]
+   },
+   {
+    "t": 24,
+    "phase": "selecting_hand",
+    "ante": 2,
+    "classes": [
+     "MOVE_discard->hand|none",
+     "MOVE_hand->discard|none"
+    ],
+    "label": [
+     "downstream:MOVE_discard->hand",
+     "downstream:MOVE_hand->discard"
+    ]
+   },
+   {
+    "t": 25,
+    "phase": "selecting_hand",
+    "ante": 2,
+    "classes": [
+     "N_G50_suit_tiebreak|rule",
+     "ORDER_discard|order"
+    ],
+    "label": [
+     "N_G50_suit_tiebreak (downstream position)",
+     "downstream:ORDER_discard"
+    ]
+   },
+   {
+    "t": 26,
+    "phase": "selecting_hand",
+    "ante": 2,
+    "classes": [
+     "N_G50_suit_tiebreak|rule",
+     "ORDER_discard|order"
+    ],
+    "label": [
+     "N_G50_suit_tiebreak (downstream position)",
+     "downstream:ORDER_discard"
+    ]
+   },
+   {
+    "t": 27,
+    "phase": "game_over",
+    "ante": 2,
+    "classes": [
+     "N_G50_suit_tiebreak|rule",
+     "ORDER_discard|order"
+    ],
+    "label": [
+     "N_G50_suit_tiebreak (downstream position)",
+     "downstream:ORDER_discard"
+    ]
+   }
+  ],
+  "table_diff": null,
+  "hidden": [],
+  "reconverged": {
+   "t": 14,
+   "phase": "shop"
+  }
+ },
+ {
+  "tape": "p1_710030_b200_a500.jsonl.gz",
+  "seed": 710030,
+  "cfg": "b200_a500",
+  "steps": 43,
+  "last_t": 42,
+  "last_ante": 2,
+  "first_divergence": {
+   "t": 23,
+   "phase": "selecting_hand",
+   "ante": 1,
+   "after_action": [
+    "PlayHand",
+    [
+     0,
+     1,
+     3,
+     4,
+     6
+    ]
+   ],
+   "context": {
+    "blind": "bl_hook",
+    "pack": null,
+    "jokers": [
+     "j_flash"
+    ]
+   },
+   "classes": {
+    "ORDER_discard|order": [
+     [
+      "ORDER:discard",
+      [
+       7
+      ]
+     ]
+    ]
+   },
+   "label": [
+    "G57_hook_order"
+   ]
+  },
+  "first_unclassified": null,
+  "first_rule": {
+   "t": 23,
+   "phase": "selecting_hand",
+   "ante": 1,
+   "after_action": [
+    "PlayHand",
+    [
+     0,
+     1,
+     3,
+     4,
+     6
+    ]
+   ],
+   "context": {
+    "blind": "bl_hook",
+    "pack": null,
+    "jokers": [
+     "j_flash"
+    ]
+   },
+   "classes": {
+    "ORDER_discard|order": [
+     [
+      "ORDER:discard",
+      [
+       7
+      ]
+     ]
+    ]
+   },
+   "label": [
+    "G57_hook_order"
+   ]
+  },
+  "events": [
+   {
+    "t": 23,
+    "phase": "selecting_hand",
+    "ante": 1,
+    "classes": [
+     "ORDER_discard|order"
+    ],
+    "label": [
+     "G57_hook_order"
+    ]
+   },
+   {
+    "t": 24,
+    "phase": "selecting_hand",
+    "ante": 1,
+    "classes": [
+     "ORDER_discard|order"
+    ],
+    "label": [
+     "downstream:ORDER_discard"
+    ]
+   },
+   {
+    "t": 25,
+    "phase": "selecting_hand",
+    "ante": 1,
+    "classes": [
+     "ORDER_discard|order"
+    ],
+    "label": [
+     "downstream:ORDER_discard"
+    ]
+   },
+   {
+    "t": 26,
+    "phase": "selecting_hand",
+    "ante": 1,
+    "classes": [
+     "ORDER_discard|order"
+    ],
+    "label": [
+     "downstream:ORDER_discard"
+    ]
+   },
+   {
+    "t": 27,
+    "phase": "selecting_hand",
+    "ante": 1,
+    "classes": [
+     "ORDER_discard|order"
+    ],
+    "label": [
+     "G57_hook_order"
+    ]
+   },
+   {
+    "t": 28,
+    "phase": "round_eval",
+    "ante": 2,
+    "classes": [
+     "ORDER_deck|order"
+    ],
+    "label": [
+     "G57_hook_order"
+    ]
+   }
+  ],
+  "table_diff": null,
+  "hidden": [],
+  "reconverged": {
+   "t": 29,
+   "phase": "shop"
+  }
+ },
+ {
+  "tape": "p1_710030_b200_a640.jsonl.gz",
+  "seed": 710030,
+  "cfg": "b200_a640",
+  "steps": 16,
+  "last_t": 15,
+  "last_ante": 1,
+  "first_divergence": null,
+  "first_unclassified": null,
+  "first_rule": null,
+  "events": [],
+  "table_diff": null,
+  "hidden": []
+ },
+ {
+  "tape": "p1_710030_b218_a500.jsonl.gz",
+  "seed": 710030,
+  "cfg": "b218_a500",
+  "steps": 38,
+  "last_t": 37,
+  "last_ante": 2,
+  "first_divergence": {
+   "t": 25,
+   "phase": "selecting_hand",
+   "ante": 1,
+   "after_action": [
+    "PlayHand",
+    [
+     0
+    ]
+   ],
+   "context": {
+    "blind": "bl_hook",
+    "pack": null,
+    "jokers": []
+   },
+   "classes": {
+    "ORDER_discard|order": [
+     [
+      "ORDER:discard",
+      [
+       13
+      ]
+     ]
+    ]
+   },
+   "label": [
+    "G57_hook_order"
+   ]
+  },
+  "first_unclassified": null,
+  "first_rule": {
+   "t": 25,
+   "phase": "selecting_hand",
+   "ante": 1,
+   "after_action": [
+    "PlayHand",
+    [
+     0
+    ]
+   ],
+   "context": {
+    "blind": "bl_hook",
+    "pack": null,
+    "jokers": []
+   },
+   "classes": {
+    "ORDER_discard|order": [
+     [
+      "ORDER:discard",
+      [
+       13
+      ]
+     ]
+    ]
+   },
+   "label": [
+    "G57_hook_order"
+   ]
+  },
+  "events": [
+   {
+    "t": 25,
+    "phase": "selecting_hand",
+    "ante": 1,
+    "classes": [
+     "ORDER_discard|order"
+    ],
+    "label": [
+     "G57_hook_order"
+    ]
+   },
+   {
+    "t": 26,
+    "phase": "selecting_hand",
+    "ante": 1,
+    "classes": [
+     "ORDER_discard|order"
+    ],
+    "label": [
+     "G57_hook_order"
+    ]
+   },
+   {
+    "t": 27,
+    "phase": "selecting_hand",
+    "ante": 1,
+    "classes": [
+     "ORDER_discard|order"
+    ],
+    "label": [
+     "downstream:ORDER_discard"
+    ]
+   },
+   {
+    "t": 28,
+    "phase": "round_eval",
+    "ante": 2,
+    "classes": [
+     "ORDER_deck|order"
+    ],
+    "label": [
+     "G57_hook_order"
+    ]
+   },
+   {
+    "t": 30,
+    "phase": "pack_opening",
+    "ante": 2,
+    "classes": [
+     "K_A6_card_costs|conv"
+    ],
+    "label": [
+     "K_A6_card_costs"
+    ]
+   }
+  ],
+  "table_diff": null,
+  "hidden": [],
+  "reconverged": {
+   "t": 29,
+   "phase": "shop"
+  }
+ },
+ {
+  "tape": "p1_710030_b218_a640.jsonl.gz",
+  "seed": 710030,
+  "cfg": "b218_a640",
+  "steps": 46,
+  "last_t": 45,
+  "last_ante": 2,
+  "first_divergence": {
+   "t": 30,
+   "phase": "round_eval",
+   "ante": 2,
+   "after_action": [
+    "PlayHand",
+    [
+     3,
+     4,
+     5
+    ]
+   ],
+   "context": {
+    "blind": "bl_hook",
+    "pack": null,
+    "jokers": []
+   },
+   "classes": {
+    "ORDER_deck|order": [
+     [
+      "ORDER:deck",
+      [
+       52
+      ]
+     ]
+    ]
+   },
+   "label": [
+    "G57_hook_order"
+   ]
+  },
+  "first_unclassified": null,
+  "first_rule": {
+   "t": 30,
+   "phase": "round_eval",
+   "ante": 2,
+   "after_action": [
+    "PlayHand",
+    [
+     3,
+     4,
+     5
+    ]
+   ],
+   "context": {
+    "blind": "bl_hook",
+    "pack": null,
+    "jokers": []
+   },
+   "classes": {
+    "ORDER_deck|order": [
+     [
+      "ORDER:deck",
+      [
+       52
+      ]
+     ]
+    ]
+   },
+   "label": [
+    "G57_hook_order"
+   ]
+  },
+  "events": [
+   {
+    "t": 30,
+    "phase": "round_eval",
+    "ante": 2,
+    "classes": [
+     "ORDER_deck|order"
+    ],
+    "label": [
+     "G57_hook_order"
+    ]
+   }
+  ],
+  "table_diff": null,
+  "hidden": [],
+  "reconverged": {
+   "t": 31,
+   "phase": "shop"
+  }
+ }
+]
