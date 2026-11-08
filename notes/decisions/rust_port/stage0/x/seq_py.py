@@ -38,6 +38,37 @@ if variant == "rich":   # synthetic pool edits (both engines see them through th
     deck[14].set_edition({"polychrome": True}); deck[15].set_edition({"foil": True})
     deck[16].seal = "Gold"; deck[17].seal = "Blue"; deck[18].seal = "Red"; deck[10].seal = "Red"; deck[19].set_ability("m_stone")
     deck[1].set_ability("m_glass"); deck[3].set_ability("m_glass")   # Hiker-touched Glass cards
+elif variant in ("readers16", "readers15", "sixth", "cloud9", "license16"):   # round 2 pools (report_r2.md)
+    deck = raw["deck"]; used = set()
+    def rk(c): return str(getattr(c.base.rank, "value", c.base.rank)) if hasattr(c.base, "rank") else str(c.base.value)
+    def pick(ranks, n):
+        out = []
+        for want in ranks:
+            for c in deck:
+                if id(c) not in used and rk(c) == want and c.center_key in ("", "c_base") and not c.seal and not c.edition:
+                    used.add(id(c)); out.append(c); break
+            if len(out) == n: break
+        assert len(out) == n, (ranks, n, len(out))
+        return out
+    if variant.startswith("readers"):
+        for c in pick(["3", "4", "5", "3", "4", "5"], 6): deck.remove(c)          # Erosion reads 52 - 46 = 6
+        for c, e in zip(pick(["King", "Queen", "10", "8", "7"], 5), ["m_steel"] * 5): c.set_ability(e)   # 2 Steel faces (Midas)
+        for c in pick(["2", "2", "3", "4"], 4): c.set_ability("m_stone")
+        for c, e in zip(pick(["10", "8", "7", "6", "6", "7"], 6), ["m_glass", "m_bonus", "m_bonus", "m_mult", "m_mult", "m_gold"]): c.set_ability(e)
+        if variant == "readers16": pick(["9"], 1)[0].set_ability("m_bonus")     # enhanced = 16 (Driver's License fires); 15 otherwise
+    elif variant == "sixth":
+        raw["hand_size"] = 1                                                      # every play is one card: Sixth Sense fires on a 6
+        for c in pick(["2", "3", "4"] * 4, 12): c.change_rank("6")
+        for c, e in zip([c for c in deck if rk(c) == "6"][:3], ["m_bonus", "m_steel", "m_mult"]): c.set_ability(e)
+    elif variant == "license16":   # a 16-card hand from a 17-card pool: the hand alone can hold more enhanced cards than frozen
+        raw["hand_size"] = 16
+        kings = pick(["King"] * 4, 4)
+        keep = pick(["2", "3", "4", "7", "8"] * 3, 13)                           # no straight; Four of a Kind Kings wins
+        for c in keep: c.set_ability("m_gold")                                    # no played effect: Midas golds the Kings
+        for c in [c for c in deck if id(c) not in used]: deck.remove(c)          # pool 17: 13 enhanced + 4 base Kings
+    elif variant == "cloud9":
+        for c in pick(["2", "3"] * 2, 4): c.change_rank("9")
+        for c in [c for c in deck if rk(c) == "9"]: c.set_ability("m_glass")     # 8 Glass 9s
 val = S.Valuation(raw, seed=seed, n_hands=n_samples, stage=2)
 pool_ids = [c.sort_id for c in val.cards]
 
@@ -68,6 +99,25 @@ BOARDS = {
     "random": lambda: ([J("j_misprint"), J("j_bloodstone"), J("j_space"), J("j_gros_michel"), J("j_business")], None),
     "rental_money": lambda: ([J("j_rocket"), J("j_golden", rental=True), J("j_gift"), J("j_egg", rental=True), J("j_joker", rental=True)], None),
     "counters": lambda: ([J("j_acrobat"), J("j_dusk"), J("j_dna"), J("j_banner"), J("j_mystic_summit")], None),   # hands/discards readers, DNA copies
+    # ---- round 2 (report_r2.md): full-deck readers, changed tallies, destruction by a joker, Cloud 9 ----
+    "blue": lambda: ([J("j_blue_joker")], None),
+    "steel": lambda: ([J("j_steel_joker")], None),
+    "stone": lambda: ([J("j_stone")], None),
+    "erosion": lambda: ([J("j_erosion")], None),
+    "license": lambda: ([J("j_drivers_license")], None),
+    "readers_all": lambda: ([J("j_blue_joker"), J("j_steel_joker"), J("j_stone"), J("j_erosion"), J("j_drivers_license")], None),
+    "readers_scaling": lambda: ([J("j_steel_joker"), J("j_stone"), J("j_erosion"), J("j_drivers_license"), J("j_hiker")], None),
+    "vamp_steel": lambda: ([J("j_vampire"), J("j_steel_joker"), J("j_hiker")], None),
+    "vamp_stone": lambda: ([J("j_vampire"), J("j_stone"), J("j_blue_joker")], None),
+    "vamp_license": lambda: ([J("j_vampire"), J("j_drivers_license"), J("j_erosion")], None),
+    "midas_steel": lambda: ([J("j_midas_mask"), J("j_steel_joker"), J("j_golden")], None),
+    "midas_license": lambda: ([J("j_midas_mask"), J("j_drivers_license"), J("j_hiker")], None),
+    "changed_all": lambda: ([J("j_vampire"), J("j_midas_mask"), J("j_steel_joker"), J("j_stone"), J("j_drivers_license")], None),
+    "sixth": lambda: ([J("j_sixth_sense"), J("j_hiker"), J("j_blue_joker"), J("j_cloud_9"), J("j_golden")], None),
+    "sixth_vamp": lambda: ([J("j_sixth_sense"), J("j_vampire"), J("j_hiker"), J("j_steel_joker"), J("j_glass")], None),
+    "cloud9_glass": lambda: ([J("j_cloud_9"), J("j_oops"), J("j_hiker"), J("j_golden")], None),
+    "cloud9_glassjoker": lambda: ([J("j_cloud_9"), J("j_oops"), J("j_glass"), J("j_hiker"), J("j_steel_joker")], None),
+    "license_hand16": lambda: ([J("j_midas_mask"), J("j_drivers_license")], None),
     "held_mime": lambda: ([J("j_mime"), J("j_baron"), J("j_hiker"), J("j_ice_cream", extra={"chips": 10}), J("j_popcorn", mult=4)], None),   # Ice Cream melts in play, Popcorn at round 1 end
 }
 
@@ -103,7 +153,9 @@ class LoggedSequence(pure_score.BoardSequence):
 out = open(out_path, "w")
 out.write(json.dumps({"base": canon.to_json_compatible(convert.py_state_to_snapshot(raw)), "seed": seed, "variant": variant,
                       "pool": pool_ids, "max_size": val.max_size, "hands": int(raw["round_resets"]["hands"]),
-                      "discards": int(raw["round_resets"]["discards"]), "seq_rounds": S.SEQ_ROUNDS, "seq_hands": S.SEQ_HANDS}) + "\n")
+                      "discards": int(raw["round_resets"]["discards"]), "seq_rounds": S.SEQ_ROUNDS, "seq_hands": S.SEQ_HANDS,
+                      "frozen": {k: pure_score.scoring_view(raw).get(k) for k in ("steel_tally", "stone_tally", "enhanced_card_count",
+                                 "playing_cards_count", "deck_cards_remaining", "starting_deck_size")}}) + "\n")
 t_all = time.perf_counter()
 for bname in board_names:
     jokers, levels = BOARDS[bname]()

@@ -1,0 +1,3 @@
+== 700103: mode main seed 700103 pool 46 size 8 valued targets 280 boards 560 ALL ASSERTS OK | TOTAL {'boards': 8960, 'combos': 38605, 'equal': 38605, 'inf_boards': 0, 'inf_combos': 0, 'plain_eq': 0, 'naive_eq': 0, 'nudge_eq': 0}
+== 700104: mode main seed 700104 pool 46 size 8 valued targets 245 boards 490 ALL ASSERTS OK | TOTAL {'boards': 7840, 'combos': 34972, 'equal': 34972, 'inf_boards': 0, 'inf_combos': 0, 'plain_eq': 0, 'naive_eq': 0, 'nudge_eq': 0}
+== 700105: mode main seed 700105 pool 46 size 8 valued targets 301 boards 602 ALL ASSERTS OK | TOTAL {'boards': 9632, 'combos': 42000, 'equal': 42000, 'inf_boards': 0, 'inf_combos': 0, 'plain_eq': 0, 'naive_eq': 0, 'nudge_eq': 0}

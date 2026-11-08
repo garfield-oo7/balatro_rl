@@ -1,0 +1,7 @@
+case pc size added | before combos/equal | after combos | rc | plain= | naive= naive_effect_bit_equal | nudge= | first naive miss (perm, combo, py, rs)
+license_empress 14 16 2 | 414/414 | 414 (+0/0 feasible) | [16] | 0 | 414 [True] | 414 | None
+license_empress 14 17 2 | 480/480 | 480 (+0/0 feasible) | [16] | 0 | 480 [True] | 480 | None
+license_empress 14 18 2 | 583/583 | 583 (+0/0 feasible) | [16] | 0 | 583 [True] | 583 | None
+license_empress 15 17 2 | 428/428 | 428 (+0/0 feasible) | [17] | 0 | 428 [True] | 428 | None
+license_empress 15 18 2 | 511/511 | 511 (+0/0 feasible) | [17] | 0 | 511 [True] | 511 | None
+TOTAL {'before': [2416, 2416], 'after_feasible': [0, 0], 'inf': [2416, 0, 2416, 2416, 0]} 2.8s

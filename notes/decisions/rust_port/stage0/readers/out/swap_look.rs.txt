@@ -1,0 +1,16 @@
+('j_acrobat+j_dusk', True) 178
+('j_banner+j_mystic_summit', True) 179
+('j_blue_joker', True) 198
+('j_blue_joker+j_steel_joker+j_stone+j_erosion+j_drivers_license+j_acrobat+j_bull', True) 156
+('j_blueprint+j_stencil+j_brainstorm', True) 200
+('j_drivers_license', True) 168
+('j_erosion', True) 158
+('j_idol+j_ancient', True) 176
+('j_joker', True) 162
+('j_loyalty_card', True) 160
+('j_steel_joker+j_stone', True) 186
+('j_stencil+j_stencil+j_joker', True) 169
+('j_stencil+j_swashbuckler+j_throwback+j_fortune_teller+j_loyalty_card+j_bull+j_abstract', True) 173
+('j_supernova+j_card_sharp+j_obelisk', True) 164
+('j_swashbuckler+j_abstract+j_egg', True) 153
+('j_throwback+j_fortune_teller', True) 174

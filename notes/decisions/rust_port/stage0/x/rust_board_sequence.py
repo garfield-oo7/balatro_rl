@@ -22,6 +22,23 @@ Route, per item:
     (discard_to_deck, round_eval) is never used.
  7. jokers removed by the engine lose their passives in the engine (hand size read back from the board).
  8. round-end streams Python never draws (idol/mail/anc/cas + ante, round.rs:276-320) are restored after the round.
+
+Round 2 routes (report_r2.md), each switched off by one S0X_CONTROL value:
+ F. frozen counts (`no_frozen`): Python's Steel, Stone and enhanced counts are frozen at view time (pure_score.scoring_view);
+    Rust derives them from the board's cards each frame (cards.rs:253-332). Every board's deck (pads first, then rest
+    cards, never re-centring a rank-9 card to or from Stone) is re-centred so that deck + hand hold the frozen counts.
+    Fallback for Driver's License when the hand alone holds more enhanced cards than the frozen count and the two counts
+    sit on different sides of 16: the joker's `extra` set to 1 (x1.0 is exact) (`no_license_param`).
+ D. destruction by Sixth Sense (`no_sixth_route`): the six's post-play dict from a scratch replay with every Sixth Sense
+    debuffed (the Glass route stays as in round 1). Any other destroyed card raises "no route".
+ C. Cloud 9 on the round's last play (`no_c9_route`): a 9 destroyed on that play is still in Python's pool when its
+    round-end step counts the nines (game.py:1977-1992); Rust has deleted it (scoring.rs:586-634). Route `nine_pad`
+    (default): one deck pad per such card takes that card's rank on the round-end board. Alternative
+    `S0X_C9=shatterproof`: the destroyed Glass cards' odds set out of reach on the round-end board.
+ H. set_ability in play (`no_hpac`): 42404f6's Vampire and Midas call set_ability without `hands_played`
+    (jokers.py:1814, 2323; card.py:214-294: 0) and rebuild the ability dict (no `played_this_ante`); Rust stamps
+    G.GAME.hands_played (card.rs:827). No reader on a playing card (only Loyalty Card reads its own, joker/mod.rs:396).
+    Carried as Python's: 0 and the flags dropped, where the play changed the center or re-stamped the field.
 """
 from __future__ import annotations
 
@@ -43,6 +60,43 @@ NOT_CARRIED = (("base", "times_played"), ("ability", "played_this_ante"), ("abil
 ROUND_END_STREAMS = ("idol", "mail", "anc", "cas")    # round.rs:282-320 via ante_seed (:276-279)
 #: negative controls (S0X_CONTROL): no_gold, no_shatterproof, live_cashout, no_card_reset; each must make the gate fail
 CONTROL = os.environ.get("S0X_CONTROL", "")
+C9_ROUTE = os.environ.get("S0X_C9", "nine_pad")
+HPAC_SENTINEL = -7.0
+ENH = lambda c: c["center"] not in ("", "c_base")
+STONE_SAFE = lambda c: c["base"].get("id") != 9      # re-centring to/from Stone changes get_id: never on a 9 (Cloud 9)
+
+
+def counts(cards) -> dict:
+    return {"steel": sum(c["center"] == "m_steel" for c in cards), "stone": sum(c["center"] == "m_stone" for c in cards),
+            "enh": sum(ENH(c) for c in cards)}
+
+
+def fix_deck(deck: list, want: dict) -> bool:
+    """Re-centre deck cards (never scored, never held) so the deck holds want[steel/stone/enh]; pads come last in `deck`
+    and are used first. False if impossible."""
+    order = list(reversed(deck))
+    ok = True
+    for cat, center in (("steel", "m_steel"), ("stone", "m_stone")):
+        cur = [c for c in order if c["center"] == center]
+        while len(cur) > want[cat]:
+            c = next((c for c in cur if cat != "stone" or STONE_SAFE(c)), None)
+            if c is None: ok = False; break
+            cur.remove(c); c["center"] = "m_bonus"
+        while len(cur) < want[cat]:
+            c = next((c for c in order if not ENH(c) and (cat != "stone" or STONE_SAFE(c))), None) or \
+                next((c for c in order if ENH(c) and c["center"] not in ("m_steel", "m_stone") and (cat != "stone" or STONE_SAFE(c))), None)
+            if c is None: ok = False; break
+            c["center"] = center; cur.append(c)
+    n = sum(ENH(c) for c in deck)
+    other = [c for c in order if ENH(c) and c["center"] not in ("m_steel", "m_stone")]
+    while n > want["enh"]:
+        if not other: ok = False; break
+        other.pop(0)["center"] = "c_base"; n -= 1
+    while n < want["enh"]:
+        c = next((c for c in order if not ENH(c)), None)
+        if c is None: ok = False; break
+        c["center"] = "m_bonus"; n += 1
+    return ok
 
 
 class RustBoardSequence:
@@ -70,7 +124,21 @@ class RustBoardSequence:
         self.dollars = 0                                # Python's seq.dollars: earned over the sequence
         self.pool_flags = copy.deepcopy(base["sets"]["pool_flags"])
         self.h = 0                                      # hands played this round
+        self.frozen = counts(pool)                      # Python's view tallies (scoring_view of the same state)
+        self.frozen_n = len(pool)
         self.undone: dict[str, int] = {}                # side effects undone, counted
+        self._pending: dict[str, int] = {}
+        self._c9_extra: dict[int, object] = {}
+
+    def _pend(self, what: str, n: int = 1) -> None:
+        """A count from building a board; flushed after the play (a final play restores `undone`)."""
+        if n:
+            self._pending[what] = self._pending.get(what, 0) + n
+
+    def _flush(self) -> None:
+        for k, v in self._pending.items():
+            self._count(k, v)
+        self._pending = {}
 
     def _count(self, what: str, n: int = 1) -> None:
         if n:
@@ -81,18 +149,39 @@ class RustBoardSequence:
         d = copy.deepcopy(self.base)
         ids = set(hand_ids)
         hand = [copy.deepcopy(self.pool[i]) for i in hand_ids]
+        if CONTROL != "no_hpac":
+            for c in hand:              # route H sentinel: only set_ability writes this field; no playing-card reader
+                c["ability"]["hands_played_at_create"] = HPAC_SENTINEL
         rest = [copy.deepcopy(c) for sid, c in self.pool.items() if sid not in ids]
         pads = [board.pad_card(hand[0]) for _ in hand]
         nid = self.next_id
         for p in pads:
             p["sort_id"] = nid; nid += 1
         d["sim"]["next_sort_id"] = nid
+        jokers = copy.deepcopy(self.jokers)
+        self.license_param = False
+        if CONTROL != "no_frozen":                     # route F
+            readers = {j["center"] for j in jokers}
+            hc = counts(hand)
+            want = {cat: self.frozen[cat] - hc[cat] for cat in hc}
+            infeasible = [cat for cat, jk in (("steel", "j_steel_joker"), ("stone", "j_stone")) if want[cat] < 0 and jk in readers]
+            if want["enh"] < 0 and "j_drivers_license" in readers and (hc["enh"] >= 16) != (self.frozen["enh"] >= 16):
+                if CONTROL != "no_license_param":
+                    for j in jokers:
+                        if j["center"] == "j_drivers_license": j["ability"]["extra"] = 1
+                    self.license_param = True; final or self._pend("Driver's License extra set to 1 (hand alone crosses 16)")
+            assert not infeasible, ("frozen-count route: no exact route", infeasible, hc, self.frozen)
+            want = {cat: max(0, v) for cat, v in want.items()}
+            want["enh"] = max(want["enh"], want["steel"] + want["stone"])
+            before_c = [c["center"] for c in rest + pads]
+            assert fix_deck(rest + pads, want), ("deck cannot hold the frozen counts", want)
+            final or self._pend("deck card re-centred (frozen counts)", sum(a != c["center"] for a, c in zip(before_c, rest + pads)))
         d["phase"] = "selecting_hand"; d["pack"] = None
         for a in ("shop_jokers", "shop_vouchers", "shop_booster", "pack_cards", "play", "discard"):
             d["areas"][a] = []
         d["areas"]["hand"] = hand
         d["areas"]["deck"] = rest + pads
-        d["areas"]["jokers"] = copy.deepcopy(self.jokers)
+        d["areas"]["jokers"] = jokers
         d["areas"]["consumables"] = copy.deepcopy(self.consumables)
         d["game"]["starting_deck_size"] += len(pads)
         g = d["game"]
@@ -162,20 +251,51 @@ class RustBoardSequence:
                "state_after": {"dollars": self.money, "hand_size": self.hand_size, "normal": self.normal},
                "totals": totals}
         self.h += 1
+        self._flush() if not final else None
         if final:
             self._restore(saved)        # the round end replays the same play from the same pre-play state
+            self._c9_route(d_final, a, hand_ids)
             out["round"] = self._round_end(d_final, hand_ids, winner, sc)
         return out
+
+    def _c9_route(self, d_final: dict, a: dict, hand_ids: list[int]) -> None:
+        """Route C: the nines the last play destroys stay countable at the round end (Python keeps them in the pool)."""
+        if CONTROL == "no_c9_route" or not any(j["center"] == "j_cloud_9" for j in d_final["areas"]["jokers"]):
+            return
+        alive = {c["sort_id"] for cards in a["areas"].values() for c in cards or []}
+        hand = {c["sort_id"]: c for c in d_final["areas"]["hand"]}
+        nines = [hand[s] for s in hand_ids if s not in alive and hand[s]["center"] != "m_stone" and hand[s]["base"].get("id") == 9]
+        if not nines:
+            return
+        self._count("Cloud 9: nine destroyed on the last play", len(nines))
+        if C9_ROUTE == "shatterproof":
+            for c in nines:
+                assert c["center"] == "m_glass"; self._c9_extra[c["sort_id"]] = c["ability"]["extra"]; c["ability"]["extra"] = 1e308
+            return
+        pads = [c for c in d_final["areas"]["deck"] if c["sort_id"] >= self.next_id and c["base"].get("id") != 9 and c["center"] != "m_stone"]
+        assert len(pads) >= len(nines), "Cloud 9 route: not enough pads"
+        for p, c in zip(pads, nines):
+            p["front"] = c["front"]; p["base"] = copy.deepcopy(c["base"]); p["base"]["times_played"] = 0
 
     def _apply(self, before: dict, a: dict, hand_ids: list[int], winner: list[int]):
         """Carry Python's set from the post-step dict `a` (item 3)."""
         cards_after, destroyed = self._carry_cards(before, a, hand_ids, winner)
         now = {x["sort_id"] for x in a["areas"]["jokers"]}
         removed = [self.joker_index[j["sort_id"]] for j in self.jokers if j["sort_id"] not in now]
+        old_extra = {j["sort_id"]: j["ability"].get("extra") for j in self.jokers if j["center"] == "j_drivers_license"}
         self.jokers = copy.deepcopy(a["areas"]["jokers"])
+        for j in self.jokers:           # route F fallback: the board-only `extra` = 1 is not carried
+            if j["sort_id"] in old_extra: j["ability"]["extra"] = old_extra[j["sort_id"]]
         self.levels = copy.deepcopy(a["hands"])
         self._carry_consumables(a)
+        rng_prev = self.rng["streams"]
         self.rng = copy.deepcopy(a["rng"])
+        if CONTROL != "no_sixth_stream":    # Sixth Sense's Spectral (create_card key 'Spectralsixth<ante>'); Python creates none
+            for k in [k for k in self.rng["streams"] if k.startswith("Spectralsixth")]:
+                if self.rng["streams"][k] != rng_prev.get(k):
+                    self._count("stream Spectralsixth<ante> restored")
+                    if k in rng_prev: self.rng["streams"][k] = rng_prev[k]
+                    else: del self.rng["streams"][k]
         self.hand_size = a["game"]["hand_size"]; self.normal = a["game"]["probabilities_normal"]
         self.pool_flags = copy.deepcopy(a["sets"]["pool_flags"])
         return removed, cards_after, destroyed
@@ -185,10 +305,21 @@ class RustBoardSequence:
         each such card's Glass odds (`ability.extra`, read only by the shatter roll, scoring.rs:598-605) set out of
         reach, so the card survives with every mutation the play gave it; `extra` is put back on the carried copy."""
         d = copy.deepcopy(before)
+        played = [d["areas"]["hand"][i] for i in winner]
         for c in d["areas"]["hand"]:
             if c["sort_id"] in sids:
-                assert c["center"] == "m_glass", ("destroyed card that is not Glass: no route", c["center"])
-                c["ability"]["extra"] = 1e308
+                sixth = (len(winner) == 1 and c is played[0] and c["center"] != "m_stone" and c["base"].get("id") == 6
+                         and d["current_round"]["hands_played"] == 0
+                         and any(j["center"] == "j_sixth_sense" and not j["debuff"] for j in d["areas"]["jokers"]))
+                if sixth:                                            # route D (control: the pre-play dict)
+                    if CONTROL != "no_sixth_route":
+                        for j in d["areas"]["jokers"]:
+                            if j["center"] == "j_sixth_sense": j["debuff"] = True
+                    self._count("Sixth Sense six restored (scratch replay, Sixth Sense debuffed)")
+                elif c["center"] == "m_glass":
+                    c["ability"]["extra"] = 1e308
+                else:
+                    raise AssertionError(("destroyed card: no route", c["center"], c["front"]))
         g = Game.from_dict(d)
         g.step(PlayHand(card_indices=tuple(winner)))
         a = g.to_dict()
@@ -196,6 +327,8 @@ class RustBoardSequence:
         old = {c["sort_id"]: c for c in before["areas"]["hand"]}
         out = {}
         for sid in sids:
+            if sid not in where:                     # control no_sixth_route: the pre-play dict (wrong on purpose)
+                out[sid] = copy.deepcopy(old[sid]); continue
             c = copy.deepcopy(where[sid]); c["ability"]["extra"] = old[sid]["ability"]["extra"]; out[sid] = c
         return out
 
@@ -215,6 +348,19 @@ class RustBoardSequence:
                     self._count(f"card {f} reset")
                     if f in src: dst[f] = src[f]
                     else: dst.pop(f, None)
+            if prev[sid]["center"] != new["center"]:
+                self._count(f"(seen) center changed in play {prev[sid]['center']}->{new['center']}")
+            hp = "hands_played_at_create"
+            if CONTROL != "no_hpac":
+                if new["ability"].get(hp) != HPAC_SENTINEL:
+                    # route H: set_ability ran in the play (only it writes the field, card.rs:820-830); Python's
+                    # set_ability rebuilds the ability dict (card.py:244-264): stamp 0, no played_this_ante / discarded
+                    self._count("card set_ability in play: hands_played_at_create 0, ante/discard flags dropped")
+                    new["ability"][hp] = 0
+                    for f in ("played_this_ante", "discarded"):
+                        new["ability"].pop(f, None)
+                else:
+                    new["ability"][hp] = self.pool[sid]["ability"].get(hp)
             self.pool[sid] = new
             out[sid] = new
         return out, destroyed
@@ -240,6 +386,10 @@ class RustBoardSequence:
         paid = a["sim"]["pending_cashout"] + delta - gold
         self._count("held Gold-card money subtracted ($)", gold)
         removed, _, _ = self._apply(before, a, hand_ids, winner)
+        for sid, x in self._c9_extra.items():      # route C, shatterproof variant: the carried card gets its odds back
+            self.pool[sid]["ability"]["extra"] = x
+        self._c9_extra = {}
+        self._flush()
         streams = self.rng["streams"]
         ante = self.base["round_resets"]["ante"]
         for key in ROUND_END_STREAMS:

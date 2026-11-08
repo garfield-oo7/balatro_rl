@@ -1,0 +1,10 @@
+case pc size added | before combos/equal | after combos | rc | plain= | naive= naive_effect_bit_equal | nudge= | first naive miss (perm, combo, py, rs)
+combo_tower 17 18 1 | 2039/2039 | 2039 (+0/0 feasible) | [18] | 0 | 2039 [True] | 2039 | None
+combo_tower 18 19 1 | 2295/2295 | 2295 (+0/0 feasible) | [19] | 0 | 2295 [False] | n/a | None
+combo_tower 18 19 1 | 2552/2552 | 2552 (+0/0 feasible) | [19] | 0 | 2552 [False] | n/a | None
+combo_tower 18 19 1 | 2679/2679 | 2679 (+0/0 feasible) | [19] | 0 | 2679 [False] | n/a | None
+combo_tower 18 19 1 | 2238/2238 | 2238 (+0/0 feasible) | [19] | 0 | 2238 [False] | n/a | None
+combo_tower 18 19 1 | 2289/2289 | 2289 (+0/0 feasible) | [19] | 0 | 2289 [False] | n/a | None
+combo_tower 18 24 1 | 4842/4842 | 4842 (+0/0 feasible) | [19] | 0 | 4842 [False] | n/a | None
+combo_tower 18 24 1 | 5166/5166 | 5166 (+0/0 feasible) | [19] | 0 | 5166 [False] | n/a | None
+TOTAL {'before': [24100, 24100], 'after_feasible': [0, 0], 'inf': [24100, 0, 24100, 2039, 0]} 31.0s
