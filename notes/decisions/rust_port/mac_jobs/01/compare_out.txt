@@ -1,0 +1,102 @@
+### stdout of batches (Linux stage0/x/out, stage0/readers/out vs Mac logs/)
+batch_r2_n16.txt	identical (timing masked)	84 lines, 32 differ only in timing
+batch_r3_n16.txt	identical (timing masked)	335 lines, 115 differ only in timing
+tally_r3_n16.txt	identical	10 lines
+dv_batch.txt	identical	3 lines
+sb_batch.txt	identical (timing masked)	6 lines, 6 differ only in timing
+swap_batch.txt	DIFFERS	length linux 4 mac 3
+### x/out/n16 logs
+seq700103_r3.py.log	identical (timing masked)	22 lines, 22 differ only in timing
+seq700103_r3.rs.log	identical (timing masked)	44 lines, 1 differ only in timing
+seq700103_readers16.py.log	identical (timing masked)	8 lines, 8 differ only in timing
+seq700103_readers16.rs.log	identical (timing masked)	16 lines, 1 differ only in timing
+seq700104_r3.py.log	identical (timing masked)	22 lines, 22 differ only in timing
+seq700104_r3.rs.log	identical (timing masked)	44 lines, 1 differ only in timing
+seq700104_sixth.py.log	identical (timing masked)	3 lines, 3 differ only in timing
+seq700104_sixth.rs.log	identical (timing masked)	6 lines, 1 differ only in timing
+seq700105_license16.py.log	identical (timing masked)	2 lines, 2 differ only in timing
+seq700105_license16.rs.log	identical (timing masked)	4 lines, 1 differ only in timing
+seq700105_r3.py.log	identical (timing masked)	22 lines, 22 differ only in timing
+seq700105_r3.rs.log	identical (timing masked)	44 lines, 1 differ only in timing
+seq700105_readers16.py.log	identical (timing masked)	6 lines, 6 differ only in timing
+seq700105_readers16.rs.log	identical (timing masked)	12 lines, 1 differ only in timing
+seq700106_cloud9.py.log	identical (timing masked)	3 lines, 3 differ only in timing
+seq700106_cloud9.rs.log	identical (timing masked)	6 lines, 1 differ only in timing
+seq700106_r3.py.log	identical (timing masked)	22 lines, 22 differ only in timing
+seq700106_r3.rs.log	identical (timing masked)	44 lines, 1 differ only in timing
+seq700107_r3.py.log	identical (timing masked)	22 lines, 22 differ only in timing
+seq700107_r3.rs.log	identical (timing masked)	44 lines, 1 differ only in timing
+seq700107_readers15.py.log	identical (timing masked)	4 lines, 4 differ only in timing
+seq700107_readers15.rs.log	identical (timing masked)	8 lines, 1 differ only in timing
+### readers/out logs
+debuff.py.log	identical	1 lines
+debuff.rs.txt	identical	6 lines
+dv700103_more.py.log	identical	4 lines
+dv700103_more.rs.txt	identical (timing masked)	60 lines, 1 differ only in timing
+dv700104_more.py.log	identical	4 lines
+dv700104_more.rs.txt	identical (timing masked)	60 lines, 1 differ only in timing
+dv700105_more.py.log	identical	4 lines
+dv700105_more.rs.txt	identical (timing masked)	60 lines, 1 differ only in timing
+sb700103_full.py.log	identical	1 lines
+sb700103_full.rs.log	identical (timing masked)	38 lines, 1 differ only in timing
+sb700103_thin.py.log	identical	1 lines
+sb700103_thin.rs.log	identical (timing masked)	38 lines, 1 differ only in timing
+sb700104_full.py.log	identical	1 lines
+sb700104_full.rs.log	identical (timing masked)	38 lines, 1 differ only in timing
+sb700104_thin.py.log	identical	1 lines
+sb700104_thin.rs.log	identical (timing masked)	38 lines, 1 differ only in timing
+sb700105_full.py.log	identical	1 lines
+sb700105_full.rs.log	identical (timing masked)	38 lines, 1 differ only in timing
+sb700105_thin.py.log	identical	1 lines
+sb700105_thin.rs.log	identical (timing masked)	38 lines, 1 differ only in timing
+swap_disc.py.log	identical	1 lines
+swap_disc.rs.txt	identical	18 lines
+swap_look.py.log	identical	1 lines
+swap_look.rs.txt	identical	16 lines
+### dumps: x/out/n16 *.jsonl.gz (Linux, gunzipped) vs Mac *.jsonl
+seq700103_r3.jsonl.gz	DIFFERS	line 2
+  linux: {"name": "r3_empty", "jokers": [], "levels": {"Flush Five": {"level": 1, "chips": 160, "mult": 16, "played": 0, "played_this_round": 0, "visible": false}, "Flush House": {"level": 1, "chips": 140, "mult": 14, "played": 0, "played_this_round": 0, "visible": false}, "Five of a Kind": {"level": 1, "chi
+  mac:   {"name": "r3_empty", "jokers": [], "levels": {"Flush Five": {"level": 1, "chips": 160, "mult": 16, "played": 0, "played_this_round": 0, "visible": false}, "Flush House": {"level": 1, "chips": 140, "mult": 14, "played": 0, "played_this_round": 0, "visible": false}, "Five of a Kind": {"level": 1, "chi
+seq700103_readers16.jsonl.gz	DIFFERS	line 2
+  linux: {"name": "blue", "jokers": [{"sort_id": 58, "center": "j_blue_joker", "front": null, "base": null, "ability": {"mult": 0, "h_mult": 0, "h_x_mult": 0, "h_dollars": 0, "p_dollars": 0, "t_mult": 0, "t_chips": 0, "x_mult": 1, "h_size": 0, "d_size": 0, "extra": 2, "extra_value": 0, "forced_selection": nu
+  mac:   {"name": "blue", "jokers": [{"sort_id": 58, "center": "j_blue_joker", "front": null, "base": null, "ability": {"mult": 0, "h_mult": 0, "h_x_mult": 0, "h_dollars": 0, "p_dollars": 0, "t_mult": 0, "t_chips": 0, "x_mult": 1, "h_size": 0, "d_size": 0, "extra": 2, "extra_value": 0, "forced_selection": nu
+seq700104_r3.jsonl.gz	DIFFERS	line 2
+  linux: {"name": "r3_empty", "jokers": [], "levels": {"Flush Five": {"level": 1, "chips": 160, "mult": 16, "played": 0, "played_this_round": 0, "visible": false}, "Flush House": {"level": 1, "chips": 140, "mult": 14, "played": 0, "played_this_round": 0, "visible": false}, "Five of a Kind": {"level": 1, "chi
+  mac:   {"name": "r3_empty", "jokers": [], "levels": {"Flush Five": {"level": 1, "chips": 160, "mult": 16, "played": 0, "played_this_round": 0, "visible": false}, "Flush House": {"level": 1, "chips": 140, "mult": 14, "played": 0, "played_this_round": 0, "visible": false}, "Five of a Kind": {"level": 1, "chi
+seq700104_sixth.jsonl.gz	DIFFERS	line 2
+  linux: {"name": "sixth", "jokers": [{"sort_id": 58, "center": "j_sixth_sense", "front": null, "base": null, "ability": {"mult": 0, "h_mult": 0, "h_x_mult": 0, "h_dollars": 0, "p_dollars": 0, "t_mult": 0, "t_chips": 0, "x_mult": 1, "h_size": 0, "d_size": 0, "extra": null, "extra_value": 0, "forced_selection
+  mac:   {"name": "sixth", "jokers": [{"sort_id": 58, "center": "j_sixth_sense", "front": null, "base": null, "ability": {"mult": 0, "h_mult": 0, "h_x_mult": 0, "h_dollars": 0, "p_dollars": 0, "t_mult": 0, "t_chips": 0, "x_mult": 1, "h_size": 0, "d_size": 0, "extra": null, "extra_value": 0, "forced_selection
+seq700105_license16.jsonl.gz	DIFFERS	line 2
+  linux: {"name": "license_hand16", "jokers": [{"sort_id": 58, "center": "j_midas_mask", "front": null, "base": null, "ability": {"mult": 0, "h_mult": 0, "h_x_mult": 0, "h_dollars": 0, "p_dollars": 0, "t_mult": 0, "t_chips": 0, "x_mult": 1, "h_size": 0, "d_size": 0, "extra": null, "extra_value": 0, "forced_s
+  mac:   {"name": "license_hand16", "jokers": [{"sort_id": 58, "center": "j_midas_mask", "front": null, "base": null, "ability": {"mult": 0, "h_mult": 0, "h_x_mult": 0, "h_dollars": 0, "p_dollars": 0, "t_mult": 0, "t_chips": 0, "x_mult": 1, "h_size": 0, "d_size": 0, "extra": null, "extra_value": 0, "forced_s
+seq700105_r3.jsonl.gz	DIFFERS	line 2
+  linux: {"name": "r3_empty", "jokers": [], "levels": {"Flush Five": {"level": 1, "chips": 160, "mult": 16, "played": 0, "played_this_round": 0, "visible": false}, "Flush House": {"level": 1, "chips": 140, "mult": 14, "played": 0, "played_this_round": 0, "visible": false}, "Five of a Kind": {"level": 1, "chi
+  mac:   {"name": "r3_empty", "jokers": [], "levels": {"Flush Five": {"level": 1, "chips": 160, "mult": 16, "played": 0, "played_this_round": 0, "visible": false}, "Flush House": {"level": 1, "chips": 140, "mult": 14, "played": 0, "played_this_round": 0, "visible": false}, "Five of a Kind": {"level": 1, "chi
+seq700105_readers16.jsonl.gz	DIFFERS	line 2
+  linux: {"name": "vamp_steel", "jokers": [{"sort_id": 58, "center": "j_vampire", "front": null, "base": null, "ability": {"mult": 0, "h_mult": 0, "h_x_mult": 0, "h_dollars": 0, "p_dollars": 0, "t_mult": 0, "t_chips": 0, "x_mult": 1, "h_size": 0, "d_size": 0, "extra": 0.1, "extra_value": 0, "forced_selection
+  mac:   {"name": "vamp_steel", "jokers": [{"sort_id": 58, "center": "j_vampire", "front": null, "base": null, "ability": {"mult": 0, "h_mult": 0, "h_x_mult": 0, "h_dollars": 0, "p_dollars": 0, "t_mult": 0, "t_chips": 0, "x_mult": 1, "h_size": 0, "d_size": 0, "extra": 0.1, "extra_value": 0, "forced_selection
+seq700106_cloud9.jsonl.gz	DIFFERS	line 2
+  linux: {"name": "cloud9_glass", "jokers": [{"sort_id": 58, "center": "j_cloud_9", "front": null, "base": null, "ability": {"mult": 0, "h_mult": 0, "h_x_mult": 0, "h_dollars": 0, "p_dollars": 0, "t_mult": 0, "t_chips": 0, "x_mult": 1, "h_size": 0, "d_size": 0, "extra": 1, "extra_value": 0, "forced_selection
+  mac:   {"name": "cloud9_glass", "jokers": [{"sort_id": 58, "center": "j_cloud_9", "front": null, "base": null, "ability": {"mult": 0, "h_mult": 0, "h_x_mult": 0, "h_dollars": 0, "p_dollars": 0, "t_mult": 0, "t_chips": 0, "x_mult": 1, "h_size": 0, "d_size": 0, "extra": 1, "extra_value": 0, "forced_selection
+seq700106_r3.jsonl.gz	DIFFERS	line 2
+  linux: {"name": "r3_empty", "jokers": [], "levels": {"Flush Five": {"level": 1, "chips": 160, "mult": 16, "played": 0, "played_this_round": 0, "visible": false}, "Flush House": {"level": 1, "chips": 140, "mult": 14, "played": 0, "played_this_round": 0, "visible": false}, "Five of a Kind": {"level": 1, "chi
+  mac:   {"name": "r3_empty", "jokers": [], "levels": {"Flush Five": {"level": 1, "chips": 160, "mult": 16, "played": 0, "played_this_round": 0, "visible": false}, "Flush House": {"level": 1, "chips": 140, "mult": 14, "played": 0, "played_this_round": 0, "visible": false}, "Five of a Kind": {"level": 1, "chi
+seq700107_r3.jsonl.gz	DIFFERS	line 2
+  linux: {"name": "r3_empty", "jokers": [], "levels": {"Flush Five": {"level": 1, "chips": 160, "mult": 16, "played": 0, "played_this_round": 0, "visible": false}, "Flush House": {"level": 1, "chips": 140, "mult": 14, "played": 0, "played_this_round": 0, "visible": false}, "Five of a Kind": {"level": 1, "chi
+  mac:   {"name": "r3_empty", "jokers": [], "levels": {"Flush Five": {"level": 1, "chips": 160, "mult": 16, "played": 0, "played_this_round": 0, "visible": false}, "Flush House": {"level": 1, "chips": 140, "mult": 14, "played": 0, "played_this_round": 0, "visible": false}, "Five of a Kind": {"level": 1, "chi
+seq700107_readers15.jsonl.gz	DIFFERS	line 2
+  linux: {"name": "midas_license", "jokers": [{"sort_id": 58, "center": "j_midas_mask", "front": null, "base": null, "ability": {"mult": 0, "h_mult": 0, "h_x_mult": 0, "h_dollars": 0, "p_dollars": 0, "t_mult": 0, "t_chips": 0, "x_mult": 1, "h_size": 0, "d_size": 0, "extra": null, "extra_value": 0, "forced_se
+  mac:   {"name": "midas_license", "jokers": [{"sort_id": 58, "center": "j_midas_mask", "front": null, "base": null, "ability": {"mult": 0, "h_mult": 0, "h_x_mult": 0, "h_dollars": 0, "p_dollars": 0, "t_mult": 0, "t_chips": 0, "x_mult": 1, "h_size": 0, "d_size": 0, "extra": null, "extra_value": 0, "forced_se
+### dumps: readers/out *.jsonl
+debuff.jsonl	identical	36 lines
+dv700103_more.jsonl	identical	281 lines
+dv700104_more.jsonl	identical	246 lines
+dv700105_more.jsonl	identical	302 lines
+sb700103_full.jsonl	identical	38 lines
+sb700103_thin.jsonl	identical	38 lines
+sb700104_full.jsonl	identical	38 lines
+sb700104_thin.jsonl	identical	38 lines
+sb700105_full.jsonl	identical	38 lines
+sb700105_thin.jsonl	identical	38 lines
+swap_disc.jsonl	identical	82 lines
+swap_look.jsonl	identical	82 lines
