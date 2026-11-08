@@ -1,0 +1,13 @@
+{'equal': 1338, ('gold_seal', 'off==py'): 32, ('lucky', 'off!=py'): 1, ('gold_seal+lucky', 'off==py'): 1}
+('sb700103_thin.jsonl', 6, [0, 1, 2, 3, 6], 365, 553, 3, 'gold_seal', 365)
+('sb700103_thin.jsonl', 6, [0, 3], 220, 350, 3, 'gold_seal', 220)
+('sb700103_thin.jsonl', 6, [0, 3, 6], 474, 671, 3, 'gold_seal', 474)
+('sb700104_full.jsonl', 23, [3, 4], 328, 528, 3, 'gold_seal', 328)
+('sb700104_thin.jsonl', 4, [0, 1, 3, 5], 568, 888, 3, 'gold_seal', 568)
+('sb700104_thin.jsonl', 4, [0, 5], 328, 528, 3, 'gold_seal', 328)
+('sb700105_full.jsonl', 3, [1, 2, 3, 5], 304, 492, 3, 'gold_seal', 304)
+('sb700105_full.jsonl', 3, [1, 2, 3, 5, 6], 304, 492, 3, 'gold_seal', 304)
+('sb700105_full.jsonl', 3, [3, 4, 5, 7], 280, 456, 3, 'gold_seal', 280)
+('sb700105_full.jsonl', 3, [3, 5], 184, 312, 3, 'gold_seal', 184)
+('sb700105_full.jsonl', 21, [0, 1, 2, 4, 6], 184, 312, 3, 'gold_seal', 184)
+('sb700105_full.jsonl', 21, [2], 93, 185, 3, 'gold_seal', 93)

@@ -1,0 +1,2 @@
+STATS {('add', True): 752, ('remove', True): 753, ('add_debuffed', True): 150, ('add_crowded', True): 150, ('remove_crowded', True): 5, ('add_flagged', True): 6}
+mismatches 0

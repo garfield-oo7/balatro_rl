@@ -1,0 +1,199 @@
+## T1: Scorer (independent) vs Rust NOPEEK board, every combo
+| board | kind | normal | NOPEEK seeds | combos x seeds | fields equal | scoring-stream states equal | combos with rolls | rolls compared | Rust-only streams after the play |
+|---|---|---|---|---|---|---|---|---|---|
+| HP1 | hand-play | 1 | 6 | 1308 | 1308 | 1308 | 1308 | 6984 | - |
+| HP2 | hand-play | 2 | 6 | 1308 | 1308 | 1308 | 1308 | 6984 | - |
+| HP3 | hand-play | 1 | 6 | 1308 | 1308 | 1308 | 1308 | 8976 | Tarot8ba1 (223) |
+| HP4 | hand-play | 4 | 6 | 1308 | 1308 | 1212 | 1308 | 8976 | Tarot8ba1 (582) |
+  MISMATCH HP4 ('0', [2, 3, 4], {}, {'8ball': (0.3145654443263, 0.1044544024926)})
+  MISMATCH HP4 ('0', [0, 2, 3, 4], {}, {'8ball': (0.3145654443263, 0.1044544024926)})
+  MISMATCH HP4 ('0', [1, 2, 3, 4], {}, {'8ball': (0.3145654443263, 0.1044544024926)})
+  MISMATCH HP4 ('0', [2, 3, 4, 5], {}, {'8ball': (0.3145654443263, 0.1044544024926)})
+  MISMATCH HP4 ('0', [2, 3, 4, 6], {}, {'8ball': (0.3145654443263, 0.1044544024926)})
+| SO1 | shop-origin | 2 | 6 | 1308 | 1308 | 1308 | 1308 | 6000 | anc1 (722), cas1 (722), idol1 (722), mail1 (722) |
+| SO2 | shop-origin | 1 | 6 | 1308 | 1308 | 1308 | 1308 | 5688 | anc1 (466), cas1 (466), idol1 (466), mail1 (466) |
+
+## T2: three successive real plays on one board (RNG carried), 42404f6 engine step vs Rust step
+| board | NOPEEK seeds | plays | score fields equal | game dollars after play equal | hand after play equal | full rng.streams equal | rolls in the plays (Python log) |
+|---|---|---|---|---|---|---|---|
+| HP1 | 6 | 18 | 18 | 18 | 18 | 18 | 144 |
+| HP2 | 6 | 18 | 18 | 18 | 18 | 18 | 144 |
+| HP3 | 6 | 18 | 18 | 18 | 18 | 18 | 90 |
+  STREAM DIFF HP4 0 {'8ball': (0.3145654443263, 0.1044544024926)}
+  STREAM DIFF HP4 0 {'8ball': (0.3145654443263, 0.1044544024926)}
+  STREAM DIFF HP4 0 {'8ball': (0.3145654443263, 0.1044544024926)}
+  STREAM DIFF HP4 1 {'8ball': (0.4903539562677, 0.7863427615015)}
+  STREAM DIFF HP4 1 {'8ball': (0.4903539562677, 0.7863427615015)}
+  STREAM DIFF HP4 1 {'8ball': (0.4903539562677, 0.7863427615015)}
+  STREAM DIFF HP4 2 {'8ball': (0.17448359951, 0.6031564851928)}
+  STREAM DIFF HP4 2 {'8ball': (0.17448359951, 0.6031564851928)}
+  STREAM DIFF HP4 2 {'8ball': (0.17448359951, 0.6031564851928)}
+  STREAM DIFF HP4 700001 {'8ball': (0.9334992720296, 0.463399712658)}
+  STREAM DIFF HP4 700001 {'8ball': (0.9334992720296, 0.463399712658)}
+  STREAM DIFF HP4 700001 {'8ball': (0.9334992720296, 0.463399712658)}
+  STREAM DIFF HP4 700002 {'8ball': (0.2776189697655, 0.6629689494796)}
+  STREAM DIFF HP4 700002 {'8ball': (0.2776189697655, 0.6629689494796)}
+  STREAM DIFF HP4 700002 {'8ball': (0.2776189697655, 0.6629689494796)}
+  STREAM DIFF HP4 700003 {'8ball': (0.6444695973105, 0.875720792075)}
+  STREAM DIFF HP4 700003 {'8ball': (0.6444695973105, 0.875720792075)}
+  STREAM DIFF HP4 700003 {'8ball': (0.6444695973105, 0.875720792075)}
+| HP4 | 6 | 18 | 18 | 18 | 18 | 0 | 90 |
+
+## P: provenance (live streams and run seed mutated before the build)
+| board | NOPEEK seed | rng section seed-only (dict, and after from_dict) | values copied from live | other sections equal | combos | board predictions changed | copy-mode predictions changed (control) |
+|---|---|---|---|---|---|---|---|
+| HP1 | 0 | True | 0 | True | 218 | 0 | 218 |
+| HP1 | 1 | True | 0 | True | 218 | 0 | 218 |
+| HP1 | 2 | True | 0 | True | 218 | 0 | 218 |
+| HP1 | 700001 | True | 0 | True | 218 | 0 | 218 |
+| HP1 | 700002 | True | 0 | True | 218 | 0 | 218 |
+| HP1 | 700003 | True | 0 | True | 218 | 0 | 218 |
+| HP2 | 0 | True | 0 | True | 218 | 0 | 218 |
+| HP2 | 1 | True | 0 | True | 218 | 0 | 218 |
+| HP2 | 2 | True | 0 | True | 218 | 0 | 218 |
+| HP2 | 700001 | True | 0 | True | 218 | 0 | 218 |
+| HP2 | 700002 | True | 0 | True | 218 | 0 | 218 |
+| HP2 | 700003 | True | 0 | True | 218 | 0 | 218 |
+| HP3 | 0 | True | 0 | True | 218 | 0 | 179 |
+| HP3 | 1 | True | 0 | True | 218 | 0 | 179 |
+| HP3 | 2 | True | 0 | True | 218 | 0 | 179 |
+| HP3 | 700001 | True | 0 | True | 218 | 0 | 179 |
+| HP3 | 700002 | True | 0 | True | 218 | 0 | 179 |
+| HP3 | 700003 | True | 0 | True | 218 | 0 | 179 |
+| HP4 | 0 | True | 0 | True | 218 | 0 | 69 |
+| HP4 | 1 | True | 0 | True | 218 | 0 | 69 |
+| HP4 | 2 | True | 0 | True | 218 | 0 | 69 |
+| HP4 | 700001 | True | 0 | True | 218 | 0 | 69 |
+| HP4 | 700002 | True | 0 | True | 218 | 0 | 69 |
+| HP4 | 700003 | True | 0 | True | 218 | 0 | 69 |
+| SO1 | 0 | True | 0 | True | 218 | 0 | 218 |
+| SO1 | 1 | True | 0 | True | 218 | 0 | 218 |
+| SO1 | 2 | True | 0 | True | 218 | 0 | 218 |
+| SO1 | 700001 | True | 0 | True | 218 | 0 | 218 |
+| SO1 | 700002 | True | 0 | True | 218 | 0 | 218 |
+| SO1 | 700003 | True | 0 | True | 218 | 0 | 218 |
+| SO2 | 0 | True | 0 | True | 218 | 0 | 218 |
+| SO2 | 1 | True | 0 | True | 218 | 0 | 218 |
+| SO2 | 2 | True | 0 | True | 218 | 0 | 218 |
+| SO2 | 700001 | True | 0 | True | 218 | 0 | 218 |
+| SO2 | 700002 | True | 0 | True | 218 | 0 | 218 |
+| SO2 | 700003 | True | 0 | True | 218 | 0 | 218 |
+
+## H: hashed_seed: copy == Rust for 1109 of 1109 seed strings
+   42404f6 pseudohash == Rust for 1109 of 1109
+   NOPEEK0: Rust 0x1.1e82442e00000p-7  copy 0x1.1e82442e00000p-7
+   NOPEEK1: Rust 0x1.94b2028bafe00p-1  copy 0x1.94b2028bafe00p-1
+   NOPEEK2: Rust 0x1.4f13e55a40000p-7  copy 0x1.4f13e55a40000p-7
+   NOPEEK700000: Rust 0x1.7e226eedce000p-1  copy 0x1.7e226eedce000p-1
+   NOPEEK700001: Rust 0x1.7f73a6dd3b800p-1  copy 0x1.7f73a6dd3b800p-1
+   NOPEEK700002: Rust 0x1.37c3e302cc600p-1  copy 0x1.37c3e302cc600p-1
+
+## Side by side: rolls of a few 5-card plays (Python log; Rust events and stream states)
+### HP1, NOPEEK0, combo [0, 1, 2, 3, 4]: Python total 15100 dollars 0; Rust total 15100 dollars 0
+| # | key | Python roll | fires (roll < normal/odds) | stream state after (Python) |
+|---|---|---|---|---|
+| 0 | space | 0.6997868210708569 | False | 0.9579849300834 |
+| 1 | lucky_mult | 0.08219162882382203 | True | 0.5824257782063 |
+| 2 | lucky_money | 0.7022982115000764 | False | 0.6656699164876 |
+| 3 | bloodstone | 0.7476042872450124 | False | 0.2909414988311 |
+| 4 | lucky_mult | 0.608915582162129 | False | 0.1387373856362 |
+| 5 | lucky_money | 0.5032840447254994 | False | 0.2822762805073 |
+| 6 | bloodstone | 0.734824408841011 | False | 0.6361274457936 |
+| 7 | lucky_mult | 0.8979445816075355 | False | 0.3736800152128 |
+| 8 | lucky_money | 0.9471738194879893 | False | 0.621185902909 |
+| 9 | bloodstone | 0.5347957026618779 | False | 0.2313358337356 |
+| 10 | lucky_mult | 0.424590568910274 | False | 0.7787944905838 |
+| 11 | lucky_money | 0.2253709157454764 | False | 0.205571946961 |
+| 12 | bloodstone | 0.07231866932704278 | True | 0.5333486619355 |
+| 13 | lucky_mult | 0.04063403357600026 | True | 0.4773383795787 |
+| 14 | lucky_money | 0.7557010239116746 | False | 0.4889236740437 |
+| 15 | bloodstone | 0.36335091474458836 | True | 0.0541131084389 |
+| 16 | misprint | 7 | - | 0.3938445237221 |
+Rust events (kind, card sort id, mult, x_mult, dollars): card 35 m=20.0 x=None $=None; joker 54 m=None x=1.5 $=None; card 39 m=20.0 x=None $=None; joker 54 m=None x=1.5 $=None; joker 53 m=7.0 x=None $=None
+Rust stream states after the play, Python's keys: space=0.9579849300834 (=), lucky_mult=0.4773383795787 (=), lucky_money=0.4889236740437 (=), bloodstone=0.0541131084389 (=), misprint=0.3938445237221 (=)
+
+### HP1, NOPEEK700001, combo [0, 1, 2, 3, 4]: Python total 8909 dollars 0; Rust total 8909 dollars 0
+| # | key | Python roll | fires (roll < normal/odds) | stream state after (Python) |
+|---|---|---|---|---|
+| 0 | space | 0.3803432375050444 | False | 0.3601892439035 |
+| 1 | lucky_mult | 0.2650998599610481 | False | 0.8385381344902 |
+| 2 | lucky_money | 0.9078813609564849 | False | 0.9288301634063 |
+| 3 | bloodstone | 0.6001246441858605 | False | 0.7661961893237 |
+| 4 | lucky_mult | 0.37068545808265685 | False | 0.580355082003 |
+| 5 | lucky_money | 0.9656527474528831 | False | 0.7360467416667 |
+| 6 | bloodstone | 0.6567803656612456 | False | 0.4556149732528 |
+| 7 | lucky_mult | 0.6943371899429978 | False | 0.1351668586205 |
+| 8 | lucky_money | 0.28795058055220735 | False | 0.4036279086137 |
+| 9 | bloodstone | 0.1041412078171251 | True | 0.9200759498096 |
+| 10 | lucky_mult | 0.13084680130588877 | True | 0.3675233114194 |
+| 11 | lucky_money | 0.32939858834041913 | False | 0.830434012732 |
+| 12 | bloodstone | 0.8725489254338468 | False | 0.7209517431349 |
+| 13 | lucky_mult | 0.04294906227037876 | True | 0.7681784102591 |
+| 14 | lucky_money | 0.14958925684562407 | False | 0.5663810448505 |
+| 15 | bloodstone | 0.6275098858479329 | False | 0.377599416373 |
+| 16 | misprint | 7 | - | 0.2149644835186 |
+Rust events (kind, card sort id, mult, x_mult, dollars): joker 54 m=None x=1.5 $=None; card 36 m=20.0 x=None $=None; card 39 m=20.0 x=None $=None; joker 53 m=7.0 x=None $=None
+Rust stream states after the play, Python's keys: space=0.3601892439035 (=), lucky_mult=0.7681784102591 (=), lucky_money=0.5663810448505 (=), bloodstone=0.377599416373 (=), misprint=0.2149644835186 (=)
+
+### HP2, NOPEEK0, combo [0, 1, 2, 3, 4]: Python total 37693 dollars 0; Rust total 37693 dollars 0
+| # | key | Python roll | fires (roll < normal/odds) | stream state after (Python) |
+|---|---|---|---|---|
+| 0 | space | 0.6997868210708569 | False | 0.9579849300834 |
+| 1 | lucky_mult | 0.08219162882382203 | True | 0.5824257782063 |
+| 2 | lucky_money | 0.7022982115000764 | False | 0.6656699164876 |
+| 3 | bloodstone | 0.7476042872450124 | True | 0.2909414988311 |
+| 4 | lucky_mult | 0.608915582162129 | False | 0.1387373856362 |
+| 5 | lucky_money | 0.5032840447254994 | False | 0.2822762805073 |
+| 6 | bloodstone | 0.734824408841011 | True | 0.6361274457936 |
+| 7 | lucky_mult | 0.8979445816075355 | False | 0.3736800152128 |
+| 8 | lucky_money | 0.9471738194879893 | False | 0.621185902909 |
+| 9 | bloodstone | 0.5347957026618779 | True | 0.2313358337356 |
+| 10 | lucky_mult | 0.424590568910274 | False | 0.7787944905838 |
+| 11 | lucky_money | 0.2253709157454764 | False | 0.205571946961 |
+| 12 | bloodstone | 0.07231866932704278 | True | 0.5333486619355 |
+| 13 | lucky_mult | 0.04063403357600026 | True | 0.4773383795787 |
+| 14 | lucky_money | 0.7557010239116746 | False | 0.4889236740437 |
+| 15 | bloodstone | 0.36335091474458836 | True | 0.0541131084389 |
+| 16 | misprint | 7 | - | 0.3938445237221 |
+Rust events (kind, card sort id, mult, x_mult, dollars): card 90 m=20.0 x=None $=None; joker 109 m=None x=1.5 $=None; joker 109 m=None x=1.5 $=None; joker 109 m=None x=1.5 $=None; joker 109 m=None x=1.5 $=None; card 94 m=20.0 x=None $=None; joker 109 m=None x=1.5 $=None; joker 108 m=7.0 x=None $=None
+Rust stream states after the play, Python's keys: space=0.9579849300834 (=), lucky_mult=0.4773383795787 (=), lucky_money=0.4889236740437 (=), bloodstone=0.0541131084389 (=), misprint=0.3938445237221 (=)
+
+### HP2, NOPEEK700001, combo [0, 1, 2, 3, 4]: Python total 81413 dollars 0; Rust total 81413 dollars 0
+| # | key | Python roll | fires (roll < normal/odds) | stream state after (Python) |
+|---|---|---|---|---|
+| 0 | space | 0.3803432375050444 | True | 0.3601892439035 |
+| 1 | lucky_mult | 0.2650998599610481 | True | 0.8385381344902 |
+| 2 | lucky_money | 0.9078813609564849 | False | 0.9288301634063 |
+| 3 | bloodstone | 0.6001246441858605 | True | 0.7661961893237 |
+| 4 | lucky_mult | 0.37068545808265685 | True | 0.580355082003 |
+| 5 | lucky_money | 0.9656527474528831 | False | 0.7360467416667 |
+| 6 | bloodstone | 0.6567803656612456 | True | 0.4556149732528 |
+| 7 | lucky_mult | 0.6943371899429978 | False | 0.1351668586205 |
+| 8 | lucky_money | 0.28795058055220735 | False | 0.4036279086137 |
+| 9 | bloodstone | 0.1041412078171251 | True | 0.9200759498096 |
+| 10 | lucky_mult | 0.13084680130588877 | True | 0.3675233114194 |
+| 11 | lucky_money | 0.32939858834041913 | False | 0.830434012732 |
+| 12 | bloodstone | 0.8725489254338468 | True | 0.7209517431349 |
+| 13 | lucky_mult | 0.04294906227037876 | True | 0.7681784102591 |
+| 14 | lucky_money | 0.14958925684562407 | False | 0.5663810448505 |
+| 15 | bloodstone | 0.6275098858479329 | True | 0.377599416373 |
+| 16 | misprint | 7 | - | 0.2149644835186 |
+Rust events (kind, card sort id, mult, x_mult, dollars): card 90 m=20.0 x=None $=None; joker 109 m=None x=1.5 $=None; card 92 m=20.0 x=None $=None; joker 109 m=None x=1.5 $=None; joker 109 m=None x=1.5 $=None; card 91 m=20.0 x=None $=None; joker 109 m=None x=1.5 $=None; card 94 m=20.0 x=None $=None; joker 109 m=None x=1.5 $=None; joker 108 m=7.0 x=None $=None
+Rust stream states after the play, Python's keys: space=0.3601892439035 (=), lucky_mult=0.7681784102591 (=), lucky_money=0.5663810448505 (=), bloodstone=0.377599416373 (=), misprint=0.2149644835186 (=)
+
+### HP3, NOPEEK0, combo [0, 1, 2, 3, 4]: Python total 1404 dollars 2; Rust total 1404 dollars 2
+| # | key | Python roll | fires (roll < normal/odds) | stream state after (Python) |
+|---|---|---|---|---|
+| 0 | 8ball | 0.9476766781744788 | False | 0.5625436592025 |
+| 1 | 8ball | 0.747330516470158 | False | 0.1044544024926 |
+| 2 | bloodstone | 0.7476042872450124 | False | 0.2909414988311 |
+| 3 | lucky_mult | 0.08219162882382203 | True | 0.5824257782063 |
+| 4 | lucky_money | 0.7022982115000764 | False | 0.6656699164876 |
+| 5 | 8ball | 0.011340375016478887 | True | 0.3145654443263 |
+| 6 | parking | 0.14528708784827815 | True | 0.3792634794911 |
+| 7 | parking | 0.8555642902454732 | False | 0.7884221269388 |
+| 8 | parking | 0.46482636888938367 | True | 0.4939394317506 |
+| 9 | glass | 0.3861894163641304 | False | 0.550410408144 |
+Rust events (kind, card sort id, mult, x_mult, dollars): card 131 m=None x=2.0 $=None; card 157 m=20.0 x=None $=None; joker 165 m=None x=None $=1.0; joker 165 m=None x=None $=1.0
+Rust stream states after the play, Python's keys: 8ball=0.3145654443263 (=), bloodstone=0.2909414988311 (=), lucky_mult=0.5824257782063 (=), lucky_money=0.6656699164876 (=), parking=0.4939394317506 (=), glass=0.550410408144 (=)
+
