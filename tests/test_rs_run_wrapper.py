@@ -150,8 +150,8 @@ def test_r1_r4_step_cap_truncation_is_not_a_loss_and_a_game_over_is():
 def test_r6_agent_step_cap_counts_only_agent_steps():
     env = RunWrapper(make_base_env(max_steps=600, seed_prefix="TEST"), max_agent_steps=5)
     rewards, term, trunc, info = _random_episode(env, np.random.default_rng(4), 710203)
-    assert trunc or term
-    assert info["run/agent_steps"] <= 5 and len(rewards) == info["run/agent_steps"]
+    assert trunc and not term                                  # game seed 710203 is still alive after 5 agent steps
+    assert info["run/agent_steps"] == 5 and len(rewards) == 5
 
 
 def test_r7_scripted_steps_cost_nothing_and_are_not_agent_steps():

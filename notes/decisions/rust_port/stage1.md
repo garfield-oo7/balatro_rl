@@ -106,3 +106,24 @@ debuffed six. G203 is never admitted (edit (e)).
    (step 7 builder); otherwise one core per helper. Mac: up to 8 processes.
 8. Every helper report was saved by the coordinator where the helper harness refused the write; condensed copies keep every
    number and line.
+
+## Council round 1 and the changes made (9 Nov)
+
+Sol: OBJECT (`advisor/rust_port/stage1_sol.md`); Opus: AGREE WITH CHANGES (`stage1_opus.md`). Changes
+(`stage1/fix_r1/notes.md`; suite 101 passed with `JRU_P1_STRICT=1`, coordinator rerun):
+
+| Objection | Change |
+|---|---|
+| Sol 1 (BLOCKING) obs [226]/[234] rebuilt from float32 logs | `_unlog` deleted; base score from the best hand's type ([211:223]) and its level (`Game.hand_levels`, 74 us, read only when a pack opens with a hand); oracle is 42404f6's installed `hands.py`; Sol's boundary case and a real pack-opening case (seed 711001: 0.44846144 fixed, 0.44846147 old) as regressions; no other lossy inverse in the layer |
+| Sol 2 (BLOCKING) G182 unconfirmed | record corrected: confirmed live upstream (11580aa `docs/parity/gaps.md:130`, ancestor of v0.2.3; `v0.2.3:hand_eval.rs:62-66`), as Opus 1 showed; the payout is its consequence (`build/out_7/repro_7.txt` `G182_payout_downstream`) |
+| Sol 3 (BLOCKING), Opus 2: G12-obs reproducer | `tests/test_rs_g12_obs.py`: transferred 710035 b218_a640 t=21 with only `blind` (class B) and `game.chips` (class C) normalised, audited; 42404f6 [123] = 1, Rust 0 and stays in blind select; controls: without normalisation Rust ends the round; with the stale boss kept Rust disables it |
+| Sol 4, Opus 5: overlapping divergences | replay now reports new classes inside ungated stretches (planted-class control catches it): 21 / 22 / 21 such onsets on the three sets, reported, not yet failing; labelling them is a **Stage 3 obligation** (design in `fix_r1/notes.md`) |
+| Sol 5, Opus 6: `install_game` | resets every counter `reset` clears and returns the observation through `_output`; test reuses an env after a won blind |
+| Opus 3: [21] with Chaos via a consumable | re-read after a used consumable; test written first, failed first (correction: Wraith and The Soul cannot make Chaos the Clown, which is Common; Judgement, Ankh add, Hex destroys) |
+| Opus 4: `run_dir` vs `--resume` | `run_dir(name, *, resume=False)`; resume requires the folder; `train_ppo_baseline.py` passes `resume=bool(args.resume)`; both branches tested |
+| Opus 7: weak assertions | `aura_exact` compares generator and mask; step-cap test asserts truncation at exactly 5 agent steps |
+| Opus 8: t=76/77 | t=76 is the step whose action is The Magician; t=77 the state after it |
+
+Admission after round 1: G12-obs now has its transferred-state reproducer (with the Stage 0 class B/C normalisation);
+G182 is confirmed live upstream. Both are proposed for admission with the rest of the list. New test dependency: four obs
+tests need the `py-42404f6` install (skip otherwise; override `JRU_PY42`, `JRU_PY42_HANDS`).

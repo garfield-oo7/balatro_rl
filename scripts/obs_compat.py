@@ -30,7 +30,9 @@ phases. Hand play and game over pass through (equal in the measurement). A state
   null: [21] = (0 if `current_round.free_rerolls` > 0 else `round_resets.reroll_cost` +
   `current_round.reroll_cost_increase`) / 10, 42404f6's `current_round.reroll_cost / 10` (observation.py:765). The three
   fields are not in `game_state()`; the layer reads them with `Game.to_dict()` after a native SelectBlind step and after
-  a SellJoker in hand play (Chaos the Clown changes `free_rerolls`, card.lua:603/660), cached for the round. An
+  a SellJoker or a UseConsumable in hand play (Chaos the Clown changes `free_rerolls`, card.lua:603/660; a consumable
+  can add it, Judgement or Ankh, or destroy it, Hex, and 42404f6 recomputes the price on every add and remove,
+  engine/card.py:779-787, 849-853; Stage 1 council round 1, Opus objection 3), cached for the round. An
   installed state never had a native SelectBlind, so the rule stays off until the next one.
 
 Passed through on purpose (rule fixes, not timing; the T test excuses them with their class, the layer does not copy
@@ -41,6 +43,16 @@ select, so selling Luchador there disables it; Rust emptied the blind at defeat,
 round stays the class B copy of the last hand-play row.
 
 The values are computed in float64 and stored into the float32 vector, as 42404f6 does.
+
+[226] and [234] use the best hand's base score as 42404f6 computes it (observation.py:870-904, 949-956): the hand type
+`get_best_hand` returns and `HAND_BASE[type].chips_at(level) * mult_at(level)` at the hand's current level, in exact
+integers. The hand type is the first set indicator of [211:223] in `HAND_ORDER` (42404f6 sets indicator j iff
+`full_results[_HAND_TYPES[j]]` is non-empty and takes the first non-empty type in HAND_ORDER, which is the same order;
+the indicators are 0.0 / 1.0, so reading them loses nothing, and both encoders' [211:223] are compared by every
+observation gate). The level is an integer read from `Game.hand_levels` (74 us), only when an indicator is set: out of
+round that is a pack opened with a hand (round eval, the shop and blind select have no hand). No lossy feature is
+inverted (Stage 1 council round 1, Sol objection 1: the earlier inverse of the float32 logs [223], [224] returned
+761,266 for 761,265).
 """
 from __future__ import annotations
 
@@ -55,6 +67,7 @@ HAND = "selecting_hand"
 REDEEM_VOUCHER = 12                                                 # ActionType.RedeemVoucher
 SELECT_BLIND = 2                                                    # ActionType.SelectBlind
 SELL_JOKER = 9                                                      # ActionType.SellJoker
+USE_CONSUMABLE = 11                                                 # ActionType.UseConsumable
 REROLL_COL = 21
 _BOD_INDEX = {None: 0, "Small": 1, "Big": 2, "Boss": 3}            # global[6 + i]
 _NEXT_BLIND = {"Small": "Big", "Big": "Boss", "Boss": "Small"}
@@ -73,9 +86,32 @@ def _finite(x: float) -> float:
     return x if math.isfinite(x) else 0.0
 
 
-def _unlog(v: float) -> int:
-    """Inverse of _log_scale for the integer base chips / mult stored in global[223], [224]."""
-    return int(round(2.0 ** float(v) - 1.0)) if v > 0 else 0
+# 42404f6 jackdaw/engine/data/hands.py:70-188: (s_chips, s_mult, l_chips, l_mult) in HAND_ORDER, which is also the
+# order of the hand-type indicators global[211:223] (observation.py:168, `_HAND_TYPES = list(HandType)`).
+HAND_BASE = {
+    "Flush Five": (160, 16, 50, 3), "Flush House": (140, 14, 40, 4), "Five of a Kind": (120, 12, 35, 3),
+    "Straight Flush": (100, 8, 40, 4), "Four of a Kind": (60, 7, 30, 3), "Full House": (40, 4, 25, 2),
+    "Flush": (35, 4, 15, 2), "Straight": (30, 4, 30, 3), "Three of a Kind": (30, 3, 20, 2),
+    "Two Pair": (20, 2, 20, 1), "Pair": (10, 2, 15, 1), "High Card": (5, 1, 10, 1),
+}
+HAND_ORDER = tuple(HAND_BASE)
+HAND_TYPE_COL = 211
+
+
+def base_score_at(name: str, level: int) -> int:
+    """42404f6 `HAND_BASE[name].chips_at(level) * mult_at(level)` (hands.py:56-62), integers."""
+    s_chips, s_mult, l_chips, l_mult = HAND_BASE[name]
+    return max(0, s_chips + l_chips * (level - 1)) * max(1, s_mult + l_mult * (level - 1))
+
+
+def best_hand_base_score(v, game) -> int:
+    """The best hand's base score as 42404f6's encoder computes it for [226] and [234] (module docstring): the first
+    set indicator of v[211:223] in HAND_ORDER, at its level in `game.hand_levels` (read only when one is set). 0 when
+    no hand type is formed (42404f6: best hand "" or "NULL", base 0)."""
+    for j, name in enumerate(HAND_ORDER):
+        if v[HAND_TYPE_COL + j] != 0.0:
+            return base_score_at(name, int(game.hand_levels[name].level))
+    return 0
 
 
 @dataclass
@@ -152,12 +188,12 @@ class ObsCompat:
             self._post_round = False
         if not self._active:
             return
-        self._rebuild(glob, phase)
+        self._rebuild(glob, phase, game)
 
     def _reroll_rule(self, glob, game, phase: str, action_type: int | None) -> None:
         """The [21] rule (module docstring, G53 / RR)."""
         if phase == HAND:
-            if action_type == SELECT_BLIND or (action_type == SELL_JOKER and self._rr_read):
+            if action_type == SELECT_BLIND or (action_type in (SELL_JOKER, USE_CONSUMABLE) and self._rr_read):
                 d = game.to_dict()
                 rr, cr = d["round_resets"], d["current_round"]
                 self._rr_read = True
@@ -172,7 +208,7 @@ class ObsCompat:
         if phase == "game_over":
             self._rr, self._rr_read = None, False
 
-    def _rebuild(self, v, phase: str) -> None:
+    def _rebuild(self, v, phase: str, game) -> None:
         r = self._rec
         bc, chips = r.blind_chips, r.chips
         v[13] = r.hands_left / 10.0                                  # H
@@ -181,7 +217,7 @@ class ObsCompat:
             v[c] = x
         v[19] = _log_scale(chips)                                    # C
         v[20] = min(chips / max(bc, 1), 10.0) / 10.0                 # B, C
-        base = _unlog(v[223]) * _unlog(v[224])                       # best hand's base score (both encoders: [223:226])
+        base = best_hand_base_score(v, game)                         # exact integers (module docstring)
         v[226] = 0.0
         if base > 0 and bc > 0:
             v[226] = min(math.log1p(base) / math.log1p(bc), 2.0) / 2.0

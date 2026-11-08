@@ -18,7 +18,9 @@ tape stops there (`aura_stop`).
 
 Classification (change 3): the tape's first divergence and every later onset (an ungated step after a gated one) is an
 event (t, class signature). With JRU_P1_STRICT=1 the events of every tape must equal test_rs_allowlist.ALLOWLIST and the
-excused observation differences test_rs_allowlist.OBS_ALLOW, both ways. Data: JRU_TAPES (default
+excused observation differences test_rs_allowlist.OBS_ALLOW, both ways. Reported, not strict (Stage 3 obligation,
+stage1/fix_r1/notes.md): `in_stretch_new`, each step inside an ungated stretch whose class signature has a name not
+seen since the stretch began (a new class the onset rule cannot see; 21 / 22 / 21 on the P1 / deep / tapes3 sets). Data: JRU_TAPES (default
 /tmp/jru/stage1_testdata/tapes); summary to JRU_OUT/p1_replay.json."""
 from __future__ import annotations
 
@@ -104,8 +106,9 @@ def replay(path: str) -> dict:
            "first_state_divergence": None, "events": [], "obs_after_divergence": 0, "mismatch": collections.Counter(),
            "after_divergence": collections.Counter(), "obs_cols": collections.Counter(), "obs_steps_differ": 0,
            "obs_excused": [], "examples": [], "last_ante": None, "blinds_beaten": None,
-           "path_counts": collections.Counter(), "aura_steps": 0, "aura_stop": None}
+           "path_counts": collections.Counter(), "aura_steps": 0, "aura_stop": None, "in_stretch_new": []}
     prev_gated, pending_rng = True, None
+    stretch: set = set()                               # class names seen since the current ungated stretch began
     for r in steps:
         t = r["t"]
         py = walk[t]["snap"]
@@ -120,6 +123,15 @@ def replay(path: str) -> dict:
             ev = "first"
         elif not gated and prev_gated:
             ev = "onset"
+        if not gated:
+            if prev_gated:
+                stretch = set(cl["sig"])
+            else:
+                new = sorted(set(cl["sig"]) - stretch)
+                if new:
+                    out["in_stretch_new"].append({"t": t, "new": new, "phase": py["phase"], "ante": out["last_ante"],
+                                                  "after_action": walk.get(t - 1, {}).get("action")})
+                stretch |= set(cl["sig"])
         if ev:
             e = {"t": t, "kind": ev, "sig": cl["sig"], "gated": gated, "phase": py["phase"], "ante": out["last_ante"],
                  "after_action": walk.get(t - 1, {}).get("action"),
@@ -239,6 +251,7 @@ def test_p1_tapes_replay_gated_and_classified():
            "obs_after_divergence": sum(r["obs_after_divergence"] for r in res),
            "obs_excused": sum(len(r["obs_excused"]) for r in res),
            "events": sum(len(r["events"]) for r in res),
+           "in_stretch_new": sum(len(r["in_stretch_new"]) for r in res),
            "aura_steps": sum(r["aura_steps"] for r in res),
            "aura_stops": [{"tape": r["tape"], **r["aura_stop"]} for r in res if r["aura_stop"]],
            "tapes_with_divergence": sum(1 for r in res if r["first_state_divergence"]),

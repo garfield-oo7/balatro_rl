@@ -148,8 +148,11 @@ def compare_case(env: ce.CompatGymEnv, c: dict, tables: dict, game: Game) -> dic
             off_equal = [fa(a) for a in tab2] == py["table"] and rng_word(rng2) == py["rng_after"]
             if off_equal:
                 exp = aura_expected(py["table"], game)
-                if rs == exp:
-                    cls = "aura_exact"            # later indices shift by n - 1, nothing else
+                exp_mask = np.zeros(slots, dtype=bool)
+                exp_mask[:len(exp)] = True
+                if rs == exp and rng_word(rng) == py["rng_after"] and np.array_equal(rs_mask, exp_mask):
+                    cls = "aura_exact"            # later indices shift by n - 1, nothing else (same generator draws,
+                    #                               every expanded entry legal in the MaskablePPO mask; Opus obj. 7a)
                 elif rs == _expanded_then_cut(env, game, py["K"], slots) and rng_word(rng) == _cut_rng:
                     cls = "aura_budget"           # expanded table over the slot count: the subsample draws differently
         res["cfg"][name] = cls
@@ -241,8 +244,14 @@ def install_game(env, game: Game) -> None:
     """Put `game` in place of the live run of `env` (a RunWrapper or a CompatGymEnv) and rebuild what `reset` builds
     from it: the engine summary, the free-move count, the action table, the stashed mask, the hand memo, the
     observation-compat record and RunWrapper's cache and counters (as if the episode had been reset into this state).
-    TEST-ONLY, pinned to the jackdaw 0.2.3 wheel: writes upstream's private `DirectAdapter._game`,
-    `BalatroEnvironment._state` and `_free_moves`. Returns the observation of the installed state."""
+    Every episode counter `reset` clears is cleared here too, so an env that has already played can be reused (Stage 1
+    council round 1, Sol refinement 5): upstream's `_step_count` (the step cap), `episode_length`, `episode_won`,
+    `episode_ante`; CompatGymEnv's `_episode_blinds_beaten` and `_episode_max_ante`; RunWrapper's `_blinds`,
+    `_agent_steps`, `_action_counts`, `_max_ante`, `_won`. Not cleared, as `reset` does not clear them: the env-lifetime
+    tallies `not_ported_count` and `hand_reads`, upstream's `_episode_count`, and the table generator `_np_rng` (an
+    unseeded reset keeps it too). TEST-ONLY, pinned to the jackdaw 0.2.3 wheel: writes upstream's private
+    `DirectAdapter._game`, `BalatroEnvironment._state`, `_free_moves` and `_step_count`. Returns the observation of the
+    installed state as reset and step hand it out (through `_output`: with copy=False, the env's buffer views)."""
     from jackdaw.env.balatro_env import _action_mask_to_game, _rust_view
     import balatro_wrappers as bw
     rw = env if isinstance(env, bw.RunWrapper) else None
@@ -250,6 +259,9 @@ def install_game(env, game: Game) -> None:
     inner = base._inner  # noqa: SLF001
     inner._adapter._inner._game = game  # noqa: SLF001  (PyAdapter -> DirectAdapter._game)
     inner._free_moves = 0  # noqa: SLF001
+    inner._step_count = 0  # noqa: SLF001
+    inner.episode_length = 0
+    inner.episode_won = False
     obs, mask, state, splits = _rust_view(game._g.env_view(inner._legality(), inner._free_moves_allowed()))  # noqa: SLF001
     inner._state = state  # noqa: SLF001
     inner.episode_ante = state.ante
@@ -259,7 +271,8 @@ def install_game(env, game: Game) -> None:
     base.obs_compat.installed()
     base._action_table = base._enumerate_actions(gmask, info)  # noqa: SLF001
     base._episode_max_ante = state.ante  # noqa: SLF001
-    o = base._build_obs(obs.to_game_observation())  # noqa: SLF001
+    base._episode_blinds_beaten = 0  # noqa: SLF001
+    o = base._output(base._build_obs(obs.to_game_observation()))  # noqa: SLF001  (as reset and step hand it out)
     base.obs_compat.apply(o["global"], game)
     if rw is not None:
         rw.cache.invalidate()
@@ -267,6 +280,9 @@ def install_game(env, game: Game) -> None:
         rw._prev_phase = rw._phase()  # noqa: SLF001
         rw._last_obs = o  # noqa: SLF001
         rw._won = False  # noqa: SLF001
+        rw._blinds = 0  # noqa: SLF001
+        rw._agent_steps = 0  # noqa: SLF001
+        rw._action_counts = collections.Counter()  # noqa: SLF001
     return o
 
 

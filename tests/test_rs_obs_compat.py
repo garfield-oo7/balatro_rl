@@ -104,13 +104,52 @@ def test_transferred_states_stay_equal_through_the_env():
 
 
 # ---------------------------------------------------------------- rules for columns the lockstep does not reach
-def _py_global_cols(rec, phase_post_round, v223, v224, bod_next, after_boss):
-    """42404f6 observation.py:742-956 for the rebuilt columns, written out from its source."""
+PY42 = os.environ.get("JRU_PY42", os.path.expanduser("~/.cache/jdvenvs/py-42404f6/bin/python"))   # as test_rs_scripts
+PY_HANDS = os.environ.get("JRU_PY42_HANDS", str(Path(PY42).absolute().parent.parent / "lib" / "python3.13" /
+                                                "site-packages" / "jackdaw" / "engine" / "data" / "hands.py"))
+
+
+def _py_hands():
+    """42404f6's own hand table (engine/data/hands.py, dataclasses and enum only), loaded from the installed py-42404f6
+    file: the oracle for the base score is 42404f6's code, not a copy of the layer's."""
+    import importlib.util
+    if not os.path.exists(PY_HANDS):
+        pytest.skip(f"no 42404f6 install at {PY_HANDS}")
+    spec = importlib.util.spec_from_file_location("py42404f6_hands", PY_HANDS)
+    mod = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = mod            # dataclasses resolves the module of the class
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def _py_base_score(name: str, level: int) -> int:
+    """42404f6 observation.py:893-904 (`base_score_val`): HAND_BASE[ht].chips_at(level) * mult_at(level)."""
+    h = _py_hands()
+    bd = h.HAND_BASE[h.HandType(name)]
+    return bd.chips_at(level) * bd.mult_at(level)
+
+
+class _Levels:
+    """A stand-in for `Game` with the one read the layer makes for [226] / [234]: `hand_levels[name].level`."""
+
+    def __init__(self, levels: dict | None = None):
+        from types import SimpleNamespace
+        self.reads = 0
+        self._levels = {n: SimpleNamespace(level=(levels or {}).get(n, 1)) for n in oc.HAND_ORDER}
+
+    @property
+    def hand_levels(self):
+        self.reads += 1
+        return self._levels
+
+
+def _py_global_cols(rec, phase_post_round, base, bod_next, after_boss):
+    """42404f6 observation.py:742-956 for the rebuilt columns, written out from its source; `base` is the integer
+    base score of the best hand (`_py_base_score`)."""
     v = {}
     v[13], v[14] = rec["hands"] / 10.0, rec["discards"] / 10.0
     v[19] = oc._log_scale(rec["chips"])  # noqa: SLF001
     v[20] = min(rec["chips"] / max(rec["bc"], 1), 10.0) / 10.0
-    base = round(2 ** v223 - 1) * round(2 ** v224 - 1)
     v[226] = min(math.log1p(base) / math.log1p(rec["bc"]), 2.0) / 2.0 if base > 0 and rec["bc"] > 0 else 0.0
     rem = max(rec["bc"] - rec["chips"], 0)
     v[234] = min(rem / (base * rec["hands"]), 5.0) / 5.0 if base > 0 and rec["hands"] > 0 else 0.0
@@ -123,6 +162,14 @@ def _py_global_cols(rec, phase_post_round, v223, v224, bod_next, after_boss):
     return v
 
 
+def _set_best(v, name: str, level: int, also=()) -> None:
+    """Indicators and [223]/[224] as an encoder writes them for a hand whose best type is `name` (plus lower types)."""
+    for n in (name, *also):
+        v[oc.HAND_TYPE_COL + oc.HAND_ORDER.index(n)] = 1.0
+    s_c, s_m, l_c, l_m = oc.HAND_BASE[name]
+    v[223], v[224] = oc._log_scale(s_c + l_c * (level - 1)), oc._log_scale(s_m + l_m * (level - 1))  # noqa: SLF001
+
+
 @pytest.mark.parametrize("chips,bc,hands", [(0.0, 300.0, 3), (250.0, 300.0, 2), (5000.0, 300.0, 1), (10.0, 0.0, 0)])
 def test_rebuilt_formulas_match_42404f6(chips, bc, hands):
     """Urgency [234] is 0 after every beaten blind (chips >= blind chips); a record with chips below the blind (not
@@ -133,15 +180,62 @@ def test_rebuilt_formulas_match_42404f6(chips, bc, hands):
                             discards_left=1, next_on_deck="Small", after_boss=True)
     layer._post_round = True  # noqa: SLF001
     v = np.zeros(235, dtype=np.float32)
-    v[223], v[224] = math.log2(1 + 30), math.log2(1 + 4)                        # a Pair-like base: 30 x 4
+    _set_best(v, "Pair", 3, also=("High Card",))                               # a Pair at level 3: 40 x 4
     v[131] = 1.0
-    layer._rebuild(v, "shop")  # noqa: SLF001
-    want = _py_global_cols({"hands": hands, "discards": 1, "chips": chips, "bc": bc}, True, float(v[223]),
-                           float(v[224]), "Small", True)
+    game = _Levels({"Pair": 3})
+    layer._rebuild(v, "shop", game)  # noqa: SLF001
+    want = _py_global_cols({"hands": hands, "discards": 1, "chips": chips, "bc": bc}, True,
+                           _py_base_score("Pair", 3), "Small", True)
     for c, x in want.items():
         assert v[c] == np.float32(x), (c, v[c], x)
     for c, x in zip(oc.BLIND_COLS, blind_cols):
         assert v[c] == np.float32(x)
+    assert game.reads == 1
+
+
+def test_hand_table_is_42404f6s():
+    """The layer's HAND_BASE / HAND_ORDER are 42404f6's (hands.py), in the indicator order of [211:223]
+    (observation.py:168 `_HAND_TYPES = list(HandType)`), and its base score is 42404f6's at every level checked."""
+    h = _py_hands()
+    assert oc.HAND_ORDER == tuple(t.value for t in h.HAND_ORDER) == tuple(t.value for t in h.HandType)
+    for t, bd in h.HAND_BASE.items():
+        assert oc.HAND_BASE[t.value] == (bd.s_chips, bd.s_mult, bd.l_chips, bd.l_mult)
+    levels = list(range(-3, 300)) + [76_127, 10 ** 6 + 7, 2 ** 31 - 1]
+    for name in oc.HAND_ORDER:
+        for lv in levels:
+            assert oc.base_score_at(name, lv) == _py_base_score(name, lv), (name, lv)
+
+
+def test_no_hand_type_means_no_base_score_and_no_level_read():
+    """42404f6: an empty hand (round eval, shop, blind select) gives best hand "" and a hand of no type "NULL": base 0,
+    [226] = [234] = 0. The layer then reads no hand levels."""
+    layer = oc.ObsCompat()
+    layer._rec = oc._Record(blind_chips=300.0, chips=0.0, hands_left=4)  # noqa: SLF001
+    v = np.zeros(235, dtype=np.float32)
+    v[223], v[224], v[226], v[234] = 3.0, 1.0, 0.7, 0.7                       # whatever Rust wrote
+    game = _Levels()
+    layer._rebuild(v, "shop", game)  # noqa: SLF001
+    assert v[226] == 0.0 and v[234] == 0.0 and game.reads == 0
+
+
+def test_base_score_boundary_is_exact():
+    """Sol's counterexample (stage1_sol.md objection 1): High Card at level 76,127 has base chips 761,265 and mult
+    76,127; the float32 log in [223] inverts to 761,266, which gave [226] 0.44846147 where 42404f6 writes 0.44846144.
+    Adapted to the new interface: the indicators and a hand-level source replace the inverse logs."""
+    c, m, bc = 761_265, 76_127, 1e12
+    assert _py_base_score("High Card", 76_127) == c * m
+    old_inverse = int(round(2.0 ** float(np.float32(math.log2(1 + c))) - 1.0))
+    assert old_inverse == 761_266                                              # the lossy inverse this replaces
+    layer = oc.ObsCompat()
+    layer._rec = oc._Record(blind_chips=bc, chips=bc - 10, hands_left=1)  # noqa: SLF001
+    v = np.zeros(235, dtype=np.float32)
+    _set_best(v, "High Card", 76_127)
+    layer._rebuild(v, "pack_opening", _Levels({"High Card": 76_127}))  # noqa: SLF001
+    want226 = np.float32(min(math.log1p(c * m) / math.log1p(bc), 2.0) / 2.0)
+    want234 = np.float32(min(10 / (c * m * 1), 5.0) / 5.0)
+    assert v[226] == want226 == np.float32(0.44846144), repr(v[226])
+    assert v[234] == want234, (repr(v[234]), repr(want234))
+    assert np.float32(min(math.log1p(old_inverse * m) / math.log1p(bc), 2.0) / 2.0) != want226
 
 
 def test_blind_on_deck_none_column_is_never_rebuilt_to():
@@ -202,3 +296,64 @@ def test_rule_21_passes_through_when_rusts_temp_is_null_or_installed(monkeypatch
     layer.installed()
     g = _FakeGame("selecting_hand", temp=0)
     assert _col21(layer, g, 0, before=0.0) == 0.0 and g.reads == 0                # no native SelectBlind: no read
+
+
+# levels at which the float32 log of the base chips or mult does not invert to the integer and the inverse moves [226]
+# at blind chips 1e12 (search: notes/decisions/rust_port/stage1/fix_r1/notes.md); High Card's is Sol's 76,127
+BOUNDARY_LEVELS = {"Flush Five": 76_129, "Flush House": 76_128, "Five of a Kind": 76_141, "Straight Flush": 76_145,
+                   "Four of a Kind": 76_127, "Full House": 76_129, "Flush": 76_138, "Straight": 76_127,
+                   "Three of a Kind": 76_133, "Two Pair": 76_131, "Pair": 76_130, "High Card": 76_127}
+
+
+def test_base_score_boundary_through_a_real_pack_opening():
+    """Sol's boundary through the env's own path. Off-panel game seed 711001: SelectBlind, then (test-only install) the
+    hand-play state with every hand at a boundary level, blind chips 1e12 and chips 1e12 - 1; a native PlayHand ends
+    the round (the layer's record: blind chips 1e12), CashOut, then OpenBooster on the shop's Arcana pack, which deals
+    a hand. 42404f6's [226] there is min(log1p(base) / log1p(1e12), 2) / 2 with base = chips_at * mult_at of the best
+    hand (High Card on this deal) at its level: 0.44846144. The inverse-log rebuild wrote 0.44846147."""
+    from jackdaw.core import Game
+    hb = _py_hands()
+
+    def pick(t, ent=None):
+        m = env.action_masks()
+        return next(i for i, a in enumerate(env.action_table)
+                    if int(a.action_type) == t and (ent is None or a.entity_target == ent) and m[i])
+
+    env = bw.RunWrapper(bw.make_base_env())
+    env.reset(seed=711001)
+    env.step(pick(oc.SELECT_BLIND))
+    d = env.unwrapped.live_game.to_dict()
+    for name, lv in BOUNDARY_LEVELS.items():
+        bd = hb.HAND_BASE[hb.HandType(name)]
+        d["hands"][name].update(level=lv, chips=bd.chips_at(lv), mult=bd.mult_at(lv))
+    d["blind"]["chips"], d["game"]["chips"] = 1e12, 1e12 - 1
+    S.install_game(env, Game.from_dict(d))
+    env.step(pick(0))                                                       # PlayHand: the round is won
+    assert env._phase() == "round_eval"  # noqa: SLF001
+    env.step(pick(4))                                                       # CashOut
+    g = env.unwrapped.live_game
+    k = next(j for j, b in enumerate(g.shop_boosters) if b.key.startswith("p_arcana"))
+    obs, *_ = env.step(pick(13, k))                                         # OpenBooster: Arcana deals a hand
+    bw.make_base_env()
+    v = obs["global"]
+    assert env._phase() == "pack_opening" and len(env.unwrapped.live_game.hand) > 0  # noqa: SLF001
+    best = next(t.value for j, t in enumerate(hb.HandType) if v[211 + j])     # 42404f6: first type in HAND_ORDER
+    assert best == "High Card"
+    base = _py_base_score(best, BOUNDARY_LEVELS[best])
+    assert v[226] == np.float32(min(math.log1p(base) / math.log1p(1e12), 2.0) / 2.0) == np.float32(0.44846144), \
+        repr(v[226])
+    assert v[234] == 0.0                                                    # chips beat the blind
+
+
+def test_rule_21_rereads_after_a_consumable_changes_the_jokers(monkeypatch):
+    """Opus objection 3: 42404f6 recomputes `current_round.reroll_cost` on every Chaos the Clown add or remove
+    (engine/card.py:779-787, 849-853, shop.calculate_reroll_cost), and in hand play a UseConsumable can add Chaos
+    (Judgement, Ankh; Wraith and The Soul make Rare / Legendary jokers, Chaos is Common) or destroy it (Hex). Stand-in: jokers [Joker, Chaos], free_rerolls 1, Rust's
+    temp_reroll_cost set; Hex destroys Chaos (free_rerolls 0): 42404f6's [21] goes 0 -> 0.5, so the layer must re-read."""
+    _patch_state(monkeypatch)
+    layer = oc.ObsCompat()
+    g = _FakeGame("selecting_hand", temp=0, free=1, cost=5, inc=0)
+    assert _col21(layer, g, oc.SELECT_BLIND) == pytest.approx(0.0) and g.reads == 1
+    g.d["current_round"]["free_rerolls"] = 0                                       # Hex destroyed Chaos the Clown
+    assert _col21(layer, g, oc.USE_CONSUMABLE) == pytest.approx(0.5) and g.reads == 2
+    assert _col21(layer, g, 0) == pytest.approx(0.5) and g.reads == 2              # a play: the cache holds

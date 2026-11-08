@@ -343,13 +343,18 @@ def engine_label() -> str:
     return f"jackdaw {jackdaw_version()} (ACTION_VERSION {ACTION_VERSION})"
 
 
-def run_dir(name: str, root: str | Path = RUNS_ROOT) -> Path:
+def run_dir(name: str, root: str | Path = RUNS_ROOT, *, resume: bool = False) -> Path:
     """Create and return `<root>/jackdaw_<version>/<name>/` (plan section 8: runs on 0.2.3 never share a folder with
-    42404f6 runs). Refuses an existing folder (FileExistsError, from an exclusive mkdir) and a name that is not one
-    path segment."""
+    42404f6 runs). A new run refuses an existing folder (FileExistsError, from an exclusive mkdir); `resume=True`
+    (`--resume` continues into the same run folder) requires the folder to exist (FileNotFoundError otherwise) and
+    returns it. Refuses a name that is not one path segment."""
     if not name or name in (".", "..") or "/" in name or "\\" in name:
         raise ValueError(f"run name must be one path segment: {name!r}")
     out = Path(root) / f"jackdaw_{jackdaw_version()}" / name
+    if resume:
+        if not out.is_dir():
+            raise FileNotFoundError(f"--resume into {out}: no such run folder")
+        return out
     out.parent.mkdir(parents=True, exist_ok=True)
     out.mkdir(exist_ok=False)
     return out

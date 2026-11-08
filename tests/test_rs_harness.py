@@ -9,6 +9,7 @@ import os
 import sys
 from pathlib import Path
 
+import numpy as np
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -114,3 +115,89 @@ def test_every_allowlist_label_is_a_documented_class():
         for e in evs:
             assert set(e["label"].split("+")) <= known, (tape, e)
             assert e["src"] in ("report", "notes_7")
+
+
+def test_install_game_after_real_steps_resets_every_episode_counter():
+    """Sol refinement 5: `install_game` on an env that has already played. Off-panel game seed 711003: SelectBlind and
+    three plays win the Small Blind (blinds 1, agent steps 4, base step count 4). Installing a new run must leave every
+    episode counter as `reset` leaves it, so the base env's step cap (8) counts from the install and the episode-end
+    `run/*` and `balatro/*` info count only the installed episode's steps."""
+    import balatro_wrappers as bw
+    from jackdaw.core import Game
+
+    def pick(t):
+        m = env.action_masks()
+        return max((len(a.card_target or ()), i) for i, a in enumerate(env.action_table)
+                   if int(a.action_type) == t and m[i])[1]
+
+    env = bw.RunWrapper(bw.make_base_env(max_steps=8))
+    env.reset(seed=711003)
+    env.step(pick(2))
+    while env._phase() == "selecting_hand":  # noqa: SLF001
+        env.step(pick(0))
+    base, inner = env.unwrapped, env.unwrapped._inner  # noqa: SLF001
+    before = (env._blinds, env._agent_steps, base._episode_blinds_beaten, inner._step_count)  # noqa: SLF001
+    assert before == (1, 4, 1, 4) and env._phase() == "round_eval", before  # noqa: SLF001
+    S.install_game(env, Game.new(seed="FIXR1_INSTALL"))
+    assert (env._blinds, env._agent_steps, dict(env._action_counts)) == (0, 0, {})  # noqa: SLF001
+    assert (base._episode_blinds_beaten, inner._step_count, inner.episode_length, inner.episode_won,  # noqa: SLF001
+            inner.episode_ante, base._episode_max_ante, env._max_ante) == (0, 0, 0, False, 1, 1, 1)  # noqa: SLF001
+    assert env._phase() == "blind_select"  # noqa: SLF001
+    steps, info, done = 0, {}, False
+    env.step(pick(2))
+    steps += 1
+    while not done:
+        _, _, term, trunc, info = env.step(pick(0))
+        steps += 1
+        done = term or trunc
+    bw.make_base_env()
+    assert steps <= 8 and not trunc, (steps, trunc)                     # the cap counts from the install
+    assert info["run/agent_steps"] == steps and sum(info["run/action_counts"].values()) == steps, info
+    # FIXR1_INSTALL loses its Small Blind in 5 steps; before the fix the old step count (4) hit the cap at the 4th
+    # step and the episode-end info counted 9 agent steps and 1 blind
+    assert (steps, env._phase(), term) == (5, "game_over", True)  # noqa: SLF001
+    assert info["run/blinds_beaten"] == info["balatro/rounds_beaten"] == 0, info
+
+
+def test_in_stretch_new_class_is_reported_planted_control(monkeypatch):
+    """Sol refinement 4 (reported, not strict; Stage 3 obligation in stage1/fix_r1/notes.md): a class that first appears
+    inside an ungated stretch is not an event (the allowlist cannot see it) but `in_stretch_new` lists it. Planted
+    control: P1 tape 710003 b218_a500 is ungated from its first divergence at t=8; a path planted at t=12 must show in
+    `in_stretch_new` at t=12 and must not change the events."""
+    path = os.path.join(S.TAPES, "p1_710003_b218_a500.jsonl.gz")
+    S.require(path)
+    base = R.replay(path)
+    assert [e["t"] for e in base["events"]] == [8]
+    assert not any("$.planted.new_class" in e["new"] for e in base["in_stretch_new"])
+    real, calls = S.matched_diff, {"n": 0}
+
+    def planted(py, rs):
+        out = real(py, rs)
+        calls["n"] += 1
+        if calls["n"] == 13:                           # the 13th compared state is t=12
+            out = {**out, "$.planted.new_class": ["planted"]}
+        return out
+    monkeypatch.setattr(S, "matched_diff", planted)
+    res = R.replay(path)
+    assert [e["t"] for e in res["events"]] == [8]                       # the onset rule alone misses it
+    hit = [e for e in res["in_stretch_new"] if "$.planted.new_class" in e["new"]]
+    assert [e["t"] for e in hit] == [12], res["in_stretch_new"]
+
+
+def test_install_game_hands_out_the_observation_as_step_does():
+    """Opus objection 6: `install_game` returns the observation through the env's `_output`, as reset and step do: with
+    copy=False that is the env's own buffer views (the next step overwrites them), with the same values a copy=True env
+    hands out for the same installed state, the compat layer applied."""
+    import balatro_wrappers as bw
+    from jackdaw.core import Game
+    bw.make_base_env()
+    env = S.ce.CompatGymEnv(back_keys=["b_red"], stakes=[1], copy=False)
+    env.reset(seed=711005)
+    ref = bw.make_base_env()
+    ref.reset(seed=711005)
+    g = Game.new(seed="FIXR1_OUTPUT")
+    o = S.install_game(env, g.clone())
+    want = S.install_game(ref, g.clone())
+    bw.make_base_env()
+    assert all(o[k] is env._obs_views[k] for k in o)  # noqa: SLF001
+    assert all(np.array_equal(o[k], want[k]) for k in want)

@@ -131,7 +131,22 @@ def test_run_dir_versioned_and_refuses_to_overwrite(tmp_path):
     assert bw.run_dir("s1_probe2", root=tmp_path).parent == d.parent
 
 
+def test_run_dir_resume_reuses_only_an_existing_folder(tmp_path):
+    """Opus objection 4: `--resume` continues into the same run folder (train_ppo_baseline.py:216, campaign protocol
+    crash recovery), so resume=True takes an existing folder and refuses a missing one; resume=False still refuses an
+    existing one."""
+    with pytest.raises(FileNotFoundError):
+        bw.run_dir("s1_resume", root=tmp_path, resume=True)              # nothing to resume into
+    d = bw.run_dir("s1_resume", root=tmp_path)
+    (d / "keep.txt").write_text("x")
+    assert bw.run_dir("s1_resume", root=tmp_path, resume=True) == d and (d / "keep.txt").read_text() == "x"
+    with pytest.raises(FileExistsError):
+        bw.run_dir("s1_resume", root=tmp_path, resume=False)
+    with pytest.raises(ValueError):
+        bw.run_dir("../x", root=tmp_path, resume=True)
+
+
 def test_train_ppo_baseline_uses_run_dir():
     src = (ROOT / "scripts" / "train_ppo_baseline.py").read_text()
-    assert "out = run_dir(args.run_name)" in src
+    assert "out = run_dir(args.run_name, resume=bool(args.resume))" in src
     assert 'Path("runs") / args.run_name' not in src
