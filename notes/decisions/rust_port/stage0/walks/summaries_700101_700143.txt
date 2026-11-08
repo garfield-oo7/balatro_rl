@@ -1,0 +1,43 @@
+SUMMARY 700101 {'xfer_steps': 5} native first diff: (0, 'blind_select')
+SUMMARY 700102 {'xfer_steps': 14, 'xfer_diff': 4} native first diff: (0, 'blind_select')
+SUMMARY 700103 {'xfer_steps': 36, 'xfer_diff': 19} native first diff: (0, 'blind_select')
+SUMMARY 700104 {'xfer_steps': 13, 'xfer_diff': 5} native first diff: (3, 'round_eval')
+SUMMARY 700105 {'xfer_steps': 28, 'xfer_diff': 13} native first diff: (6, 'round_eval')
+SUMMARY 700106 {'xfer_steps': 29, 'xfer_diff': 9} native first diff: (3, 'selecting_hand')
+SUMMARY 700107 {'xfer_steps': 21, 'xfer_diff': 4} native first diff: (9, 'round_eval')
+SUMMARY 700108 {'xfer_steps': 20, 'xfer_diff': 6} native first diff: (4, 'round_eval')
+SUMMARY 700109 {'xfer_steps': 15, 'xfer_diff': 4} native first diff: (6, 'round_eval')
+SUMMARY 700110 {'xfer_steps': 12, 'xfer_diff': 3} native first diff: (3, 'round_eval')
+SUMMARY 700111 {'xfer_steps': 6} native first diff: None
+SUMMARY 700112 {'xfer_steps': 5} native first diff: None
+SUMMARY 700113 {'xfer_steps': 14, 'xfer_diff': 5} native first diff: (3, 'selecting_hand')
+SUMMARY 700114 {'xfer_steps': 18, 'xfer_diff': 5} native first diff: (5, 'round_eval')
+SUMMARY 700115 {'xfer_steps': 5} native first diff: None
+SUMMARY 700116 {'xfer_steps': 15, 'xfer_diff': 5} native first diff: (1, 'pack_opening')
+SUMMARY 700117 {'xfer_steps': 24, 'xfer_diff': 7} native first diff: (8, 'round_eval')
+SUMMARY 700118 {'xfer_steps': 24, 'xfer_diff': 5} native first diff: (9, 'round_eval')
+SUMMARY 700119 {'xfer_steps': 5} native first diff: None
+SUMMARY 700120 {'xfer_steps': 19, 'xfer_diff': 5} native first diff: (4, 'round_eval')
+SUMMARY 700121 {'xfer_steps': 11, 'xfer_diff': 3} native first diff: (4, 'round_eval')
+SUMMARY 700122 {'xfer_steps': 8} native first diff: None
+SUMMARY 700123 {'xfer_steps': 6, 'xfer_diff': 1} native first diff: (3, 'selecting_hand')
+SUMMARY 700124 {'xfer_steps': 22, 'xfer_diff': 8} native first diff: (5, 'round_eval')
+SUMMARY 700125 {'xfer_steps': 48, 'xfer_diff': 18} native first diff: (2, 'round_eval')
+SUMMARY 700126 {'xfer_steps': 7} native first diff: None
+SUMMARY 700127 {'xfer_steps': 7} native first diff: None
+SUMMARY 700128 {'xfer_steps': 8, 'xfer_diff': 1} native first diff: (5, 'selecting_hand')
+SUMMARY 700129 {'xfer_steps': 25, 'xfer_diff': 7} native first diff: (7, 'round_eval')
+SUMMARY 700130 {'xfer_steps': 35, 'xfer_diff': 11} native first diff: (7, 'round_eval')
+SUMMARY 700131 {'xfer_steps': 36, 'xfer_diff': 14} native first diff: (3, 'round_eval')
+SUMMARY 700132 {'xfer_steps': 6} native first diff: None
+SUMMARY 700133 {'xfer_steps': 8} native first diff: None
+SUMMARY 700134 {'xfer_steps': 5} native first diff: None
+SUMMARY 700135 {'xfer_steps': 40, 'xfer_diff': 14} native first diff: (5, 'round_eval')
+SUMMARY 700136 {'xfer_steps': 5} native first diff: None
+SUMMARY 700137 {'xfer_steps': 22, 'xfer_diff': 7} native first diff: (3, 'round_eval')
+SUMMARY 700138 {'xfer_steps': 42, 'xfer_diff': 14} native first diff: (5, 'round_eval')
+SUMMARY 700139 {'xfer_steps': 5} native first diff: None
+SUMMARY 700140 {'xfer_steps': 5} native first diff: None
+SUMMARY 700141 {'xfer_steps': 15, 'xfer_diff': 5} native first diff: (3, 'round_eval')
+SUMMARY 700142 {'xfer_steps': 21, 'xfer_diff': 5} native first diff: (5, 'round_eval')
+SUMMARY 700143 {'xfer_steps': 5} native first diff: None
