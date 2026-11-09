@@ -62,3 +62,29 @@ against 42404f6's `round_earnings.interest`.
 ## Build log
 
 (steps follow `stage3/plan_draft.md`)
+
+### Steps 1-3 (9 Nov, builder notes `stage3/build/notes_123.md`)
+
+- **Built:**
+  - `scripts/rust_shop_state.py`: the snapshot adapter, one `to_dict` per decision memoised on `StateCache`. It also
+    holds the helpers, `SeenJokers`, `passives` and `size_of`.
+  - `rust_view.RsCard`: 11 defaulted fields added. `rust_score.py` is unchanged.
+- **Step 2 data** (`stage3/regen/MANIFEST.json`, 467 files with sha256): every target met. The visit counts were C 334,
+  D 118, C2 200, C2s 194, D2 130, E2 159, C3 383, run07_s1+C 328 and B 89. C3's Fortune Teller and Steel/Stone cases
+  needed injected states (seeds 794201+). The seed check passes, and its control fails. Linux and Mac give the same
+  content.
+- **Tests:**
+  - `test_rs_shop_state.py` (12) covers 4,972 decision states and 2,007 cash-outs. It includes the required `_seen`
+    refresh test.
+  - `test_rs_shop_passives.py` (6) covers 3,637 Stage 0 (iii) cases and 22,190 recorded `_passives` calls.
+  - Every control fails.
+  - The coordinator reran both on Linux: 18 passed. The Mac gate: 460 passed, 0 failed, 0 errors, 0 skipped, plus
+    `check_convert` 7 passed.
+- **Mismatches:** 0 unexplained.
+- **Carried to later steps:**
+  - the 2.4 fixtures (step 5 onward);
+  - `round_interest` with rentals, untested because White Stake has none;
+  - `BoardSequence` record depth, which may need deeper hooks for step 5's per-hand RNG checks;
+  - `SeenJokers`: a joker destroyed between two decisions. Step 6 either refreshes on hand-play steps or shows the case
+    never occurs;
+  - step 6 callers use `current_round`, `DiscardsLeftMemo` or `round_interest`, not 42404f6's scratch keys.

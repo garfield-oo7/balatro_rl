@@ -1,0 +1,8 @@
+      1 2 failed, 4 errors in 0.20s
+      4 E       AttributeError: module 'rust_shop_state' has no attribute 'FALLBACKS'
+      1 E           AttributeError: module 'rust_shop_state' has no attribute 'passives'
+      1 E                       AttributeError: module 'rust_shop_state' has no attribute 'passives'
+      2 tests/test_rs_shop_passives.py:100: AttributeError
+      1 tests/test_rs_shop_passives.py:148: AttributeError
+      2 tests/test_rs_shop_passives.py:163: AttributeError
+      1 tests/test_rs_shop_passives.py:235: AttributeError

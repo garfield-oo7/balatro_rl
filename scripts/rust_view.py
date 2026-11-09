@@ -10,7 +10,10 @@ names over a Rust card: a `CardView` (`Game.hand`, `Game.deck`...) or a snapshot
 - From a snapshot dict: `base` is read as the snapshot writes it (the converter copies 42404f6's base verbatim).
 tests/test_rs_score_cards.py checks both against 42404f6's base on every card of the 2.1 states and after Strength and
 Death (transferred and used natively on Rust). `ability` is the card's ability plus `"name"` from centers.json, which
-42404f6 keeps inside the ability dict (`Card.set_ability`).
+42404f6 keeps inside the ability dict (`Card.set_ability`). Stage 3 adds the cost and sticker fields (`cost`,
+`sell_cost`, `base_cost`, `extra_cost`, `edition`, `eternal`, `perishable`, `perish_tally`, `rental`, `pinned`,
+`added_to_deck`) with defaults, so Stage 2 callers are unchanged; `rust_shop_state.card` restores the other derived
+ability keys (`set`, `consumeable`, ...) for the shop code.
 
 Names. `center_name(key)` / `center_set(key)` from the installed `jackdaw/engine/data/centers.json` (equal to 42404f6's
 `ability["name"]` for every center, tested); `blind_name(key)` from blinds.json ("The Hook" for `bl_hook`).
@@ -92,6 +95,19 @@ class RsCard:
     seal: str | None
     debuff: bool
     source: Any
+    # Stage 3 (additive, defaults keep every Stage 2 caller unchanged): the cost and sticker fields the shop code reads.
+    # Filled from a snapshot dict by `adapt`; from a CardView where the view has them (base_cost / extra_cost: None).
+    cost: int | None = None
+    sell_cost: int | None = None
+    base_cost: int | None = None
+    extra_cost: int | None = None
+    edition: dict[str, Any] | None = None
+    eternal: bool = False
+    perishable: bool = False
+    perish_tally: int | None = None
+    rental: bool = False
+    pinned: bool = False
+    added_to_deck: bool = False
 
 
 def _base_from_rank(rank: str | None, suit: str | None) -> CardBase | None:
@@ -108,13 +124,23 @@ def adapt(card: Any) -> RsCard:
         b = card.get("base")
         base = None if not b else CardBase(id=int(b["id"]), suit=b["suit"], nominal=b["nominal"], value=b["value"])
         key = card["center"]
+        costs, st = card.get("costs") or {}, card.get("stickers") or {}
         return RsCard(sort_id=int(card["sort_id"]), center_key=key, card_key=card.get("front"), base=base,
                       ability={**(card.get("ability") or {}), "name": center_name(key)},
                       facing="back" if card.get("facing") == "back" else "front", seal=card.get("seal"),
-                      debuff=bool(card.get("debuff")), source=card)
+                      debuff=bool(card.get("debuff")), source=card,
+                      cost=costs.get("cost"), sell_cost=costs.get("sell_cost"), base_cost=costs.get("base_cost"),
+                      extra_cost=costs.get("extra_cost"), edition=card.get("edition"), eternal=bool(st.get("eternal")),
+                      perishable=bool(st.get("perishable")), perish_tally=st.get("perish_tally"),
+                      rental=bool(st.get("rental")), pinned=bool(st.get("pinned")),
+                      added_to_deck=bool(card.get("added_to_deck")))
     return RsCard(sort_id=int(card.sort_id), center_key=card.key, card_key=card.front,
                   base=_base_from_rank(card.rank, card.suit), ability={**dict(card.ability), "name": center_name(card.key)},
-                  facing="back" if card.face_down else "front", seal=card.seal, debuff=bool(card.debuff), source=card)
+                  facing="back" if card.face_down else "front", seal=card.seal, debuff=bool(card.debuff), source=card,
+                  cost=getattr(card, "cost", None), sell_cost=getattr(card, "sell_cost", None),
+                  edition=getattr(card, "edition", None), eternal=bool(getattr(card, "eternal", False)),
+                  perishable=bool(getattr(card, "perishable", False)), perish_tally=getattr(card, "perish_tally", None),
+                  rental=bool(getattr(card, "rental", False)), pinned=bool(getattr(card, "pinned", False)))
 
 
 def rank_id(c) -> int:
