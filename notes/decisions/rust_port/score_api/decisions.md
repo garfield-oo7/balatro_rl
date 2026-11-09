@@ -75,3 +75,15 @@ over to rust cause of the speed improvement".
 |---|---|---|
 | 16 | Option (a): a small Rust call returning the draw pile's rank and suit; and "Don't touch the jackdaw balatro python engine anymore" | Build plan_speed.md step 1 only. No further edits to jackdaw's Python package (`python/jackdaw/**`): the new call is Rust plus its PyO3 binding on `jackdaw._core.Game`, and our `hand_features.deck_features` reads it through `game._g`, keeping the old read as the fallback. Option (c) (native views in the wrapper) and any `_from_json` change are off the table. Steps 2-3 of plan_speed.md wait for a later decision |
 | 17 | Linux column: the recommended approach | The Mac column stands for decision 12 now; Linux is measured at fold-in |
+
+## Owner priority change A9, 10 Nov about 00:45 SGT (relayed by the coordinator; `plan_amendments.md` bac8e45 on `jackdaw-rust-upgrade`)
+
+The owner's words: "It's ok for the games to play out a little differently, what's more important is to implement all
+of the features and start training on rust. Optimisation and everything else can follow once we are actually
+retraining the seeds on rust."
+
+| # | Change | Rule taken from it |
+|---|---|---|
+| 18 | The speed gate (decisions 12 and 14) is no longer a precondition of training | Speed work is optional. plan_speed.md step 1 goes ahead in parallel because the owner said yes to it (decision 16); steps 2-3 wait |
+| 19 | The 42404f6/Rust trajectory splits do not block and are not diagnosed here | The coordinator routes 780004 step 44 into Stage 3 step 10 |
+| 20 | Order of this thread's remaining work | The upstream PR (one Sol round), the retraining forecast on the explainer page, then plan_speed.md step 1 |
