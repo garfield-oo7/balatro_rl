@@ -258,3 +258,35 @@ def test_lane_dry_run_waiver_and_recovery(tmp_path):
     out = run_rec().stdout
     assert "next recover shop02x_s1: --resume runs/jackdaw_0.2.3/shop02x_s1/ckpt/ppo_1051472_steps.zip" in out
     assert "--freeze-trunk" in out
+
+
+def test_lane_term_kills_the_trainer_group_and_unlocks(tmp_path):
+    """Recovery smoke finding (10 Nov): a TERM to the lane must kill the trainer's forkserver and workers at once and
+    remove the lock. A fake trainer starts two child sleeps, as SubprocVecEnv starts workers."""
+    import os
+    import shutil
+    import signal
+    import subprocess
+    import time
+    root = tmp_path / "wt"
+    (root / "scripts").mkdir(parents=True)
+    shutil.copy(LANE, root / "scripts" / LANE.name)
+    (root / "runs" / "shop02_s1").mkdir(parents=True)
+    (root / "runs" / "shop02_s1" / "final.zip").write_bytes(b"z")
+    fake = tmp_path / "fakepy"
+    fake.write_text("#!/usr/bin/env bash\nsleep 300 &\nsleep 301 &\nwait\n")
+    fake.chmod(0o755)
+    lane = subprocess.Popen(["bash", str(root / "scripts" / LANE.name), "shop03", "1"], cwd=root,
+                            env={**os.environ, "PY": str(fake)}, start_new_session=True)
+    lock = root / "runs" / "jackdaw_0.2.3" / "shop03_s1.lock"
+    for _ in range(50):
+        if (lock / "pid").exists() and subprocess.run(["pgrep", "-f", "sleep 30[01]"], capture_output=True).stdout:
+            break
+        time.sleep(0.2)
+    assert int((lock / "pid").read_text()) == lane.pid
+    os.kill(lane.pid, signal.SIGTERM)
+    lane.wait(timeout=20)
+    time.sleep(0.5)
+    left = subprocess.run(["pgrep", "-f", "sleep 30[01]"], capture_output=True, text=True).stdout.split()
+    assert not left, f"trainer children left running: {left}"
+    assert not lock.exists()

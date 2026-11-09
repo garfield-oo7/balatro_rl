@@ -23,13 +23,15 @@
 # refused unless RECOVER=1, which resumes its latest milestone checkpoint into the same run (the manifest keeps the
 # first launch and appends the recovery; shop02x keeps --freeze-trunk) and runs every gate not yet passed, including
 # gates at milestones before the checkpoint. Log the crash amendment row first.
-# Locks: runs/jackdaw_0.2.3/RUN_sK.lock (mkdir), so two lanes never train one seed; after a reboot remove stale locks.
-# Stopping the lane (TERM/INT) kills the trainer and its env workers. DRY=1 prints the next step and exits.
+# Locks: runs/jackdaw_0.2.3/RUN_sK.lock (mkdir, the lane's pid inside), so two lanes never train one seed; after a
+# reboot remove stale locks. Stopping the lane (kill -TERM <pid in the lock>) kills the trainer's whole process group. DRY=1 prints the next step and exits.
 #
 # Launch on the Mac (from the mirror's root); the Linux-side watcher reads the log:
 #   nohup caffeinate -i scripts/shop03_mac_lanes.sh shop03 1 3 > logs/first_campaign/lane_a.out 2>&1 &
 # Sizes: NENVS (default 5) env workers + TORCH_THREADS (default 2) learner threads per lane, from the step-4 measurement.
 set -euo pipefail
+set -m                              # job control: the trainer gets its own process group (its forkserver and env
+                                    # workers inherit it), so stopping the lane kills the whole tree
 cd "$(dirname "$0")/.."
 RUN=${1:?usage: shop03_mac_lanes.sh RUN K [K ...]}; shift
 [ "$#" -ge 1 ] || { echo "usage: shop03_mac_lanes.sh RUN K [K ...]"; exit 2; }
@@ -62,11 +64,16 @@ for f in "$RUNS"/${RUN}_gate_*.fired; do
   say "gate file $f present: stop ($(cat "$f"))"; exit 0
 done
 
-kill_tree() {                       # kill_tree PID: the trainer, its forkserver and env workers (children first)
-  local c
-  for c in $(pgrep -P "$1" 2>/dev/null); do kill_tree "$c"; done
-  kill "$1" 2>/dev/null || true
+kill_tree() {                       # kill_tree PID: the trainer's process group (forkserver, env workers, resource tracker)
+  kill -TERM -- "-$1" 2>/dev/null || true
+  local i=0
+  while kill -0 -- "-$1" 2>/dev/null && [ "$i" -lt 10 ]; do sleep 1; i=$((i + 1)); done
+  kill -KILL -- "-$1" 2>/dev/null || true
 }
+
+nap() { sleep "$1" & wait $! || true; }   # an interruptible sleep: a TERM to the lane runs its trap at once
+
+unlock() { rm -f "$RUNS/$1.lock/pid"; rmdir "$RUNS/$1.lock" 2>/dev/null || true; }
 
 fire() { echo "$2" > "$RUNS/${RUN}_gate_$1.fired"; say "GATE $1 FIRED: $2"; }
 
@@ -81,7 +88,7 @@ check() {                           # check NAME CMD...: 0 passes; 3 fires (retu
     if [ "$rc" -ne 4 ]; then break; fi
     tries=$((tries + 1))
     if [ "$tries" -gt 60 ]; then say "check $name: records still not flushed after 60 min"; exit 1; fi
-    sleep 60
+    nap 60
   done
   echo "$out" >> logs/first_campaign/checks.jsonl
   if [ "$rc" -eq 0 ]; then say "check $name passes"; touch "$GATES/$name.pass"; return 0; fi
@@ -111,7 +118,7 @@ stop_seed() {                       # stop_seed NAME DIR STEP: a gate fired
   if [ -n "${TRAINER:-}" ]; then kill_tree "$TRAINER"; wait "$TRAINER" 2>/dev/null || true; fi
   mv "$2" "$RUNS/${1}_stopped_$3"
   mv "$2.gates" "$RUNS/${1}_stopped_$3.gates" 2>/dev/null || true
-  rmdir "$RUNS/$1.lock" 2>/dev/null || true
+  unlock "$1"
   trap - EXIT INT TERM
   say "seed stopped: $1 at $3 (folder ${1}_stopped_$3); the lane stops for diagnosis"
   exit 0
@@ -151,9 +158,12 @@ train() {                           # train K: one seed under the watcher
     esac
     exit 0
   fi
-  if ! mkdir "$RUNS/$name.lock" 2>/dev/null; then say "$name locked by another lane: skip"; return 0; fi
+  if ! mkdir "$RUNS/$name.lock" 2>/dev/null; then
+    say "$name locked by another lane (pid $(cat "$RUNS/$name.lock/pid" 2>/dev/null)): skip"; return 0
+  fi
+  echo $$ > "$RUNS/$name.lock/pid"
   TRAINER=""
-  trap 'if [ -n "$TRAINER" ]; then kill_tree "$TRAINER"; fi; rmdir "$RUNS/'"$name"'.lock" 2>/dev/null' EXIT
+  trap 'if [ -n "$TRAINER" ]; then kill_tree "$TRAINER"; fi; unlock "'"$name"'"' EXIT
   trap 'exit 130' INT TERM
   if [ "$how" = fresh ]; then
     say "start train $name from $from to $TOTAL ($TRAIN)"
@@ -171,7 +181,7 @@ train() {                           # train K: one seed under the watcher
   for t in $((START + GATE_EVERY)) $((START + 2 * GATE_EVERY)) $((START + 3 * GATE_EVERY)); do
     while [ ! -e "$dir/ckpt/ppo_${t}_steps.json" ]; do
       if [ -z "$TRAINER" ] || ! kill -0 "$TRAINER" 2>/dev/null; then break; fi
-      sleep 60
+      nap 60
     done
     if [ ! -e "$dir/ckpt/ppo_${t}_steps.json" ]; then say "watcher: no checkpoint at $t (trainer ended)"; break; fi
     gates_at "$k" "$t" "$dir/ckpt/ppo_${t}_steps.zip" || stop_seed "$name" "$dir" "$t"
@@ -190,7 +200,7 @@ train() {                           # train K: one seed under the watcher
   if [ ! -e "$GATES/drift_final.done" ]; then drift "$k" "$dir/final.zip" final; touch "$GATES/drift_final.done"; fi
   $PY scripts/shop02_checks.py stop "$dir" "$TOTAL" "$START" >> logs/first_campaign/checks.jsonl 2>> logs/first_campaign/checks.err || true  # readout, not a stop rule
   touch "$GATES/lane_done"
-  rmdir "$RUNS/$name.lock" 2>/dev/null || true
+  unlock "$name"
   trap - EXIT INT TERM
   say "done $name"
 }
