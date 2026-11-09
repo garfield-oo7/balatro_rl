@@ -5,10 +5,10 @@ step 11's T met the difference at a game over under The Fish (760014 dm t=75: 42
 ruling: count in every phase, through the same per-step hand memo, so a step still makes at most one Game.hand read
 (`hand_features.any_phase_hand`; the one-read check is test_rs_feat_legacy's K2 test).
 
-Fixtures, each compared with 42404f6 (every honest key; `global` outside a round by test_rs_feat_support's
-obs_compat_installed rule, as in the honest A gate):
+Fixtures, each compared with 42404f6 on every honest key and element, `global` included with no column excluded
+(Follow-up 3, council round 1: each record is installed with its source state's obs_compat record, `obs_record`):
 - the 760014 state itself (step 11's tape and walk sidecar, JRU_T2_TAPES), in the run10 stack it was recorded in;
-- facedown_phases_py.py: every 2.1 honest-walk state outside hand play that holds a hand (43 pack openings, 120 game
+- facedown_phases_py.py (with `obs_record`, JRU_FD): every 2.1 honest-walk state outside hand play that holds a hand (43 pack openings, 120 game
   overs) with hand positions 0 and 3 turned face down on 42404f6, then transferred;
 - round eval, shop and blind select hold no hand in either engine: checked on every such 2.1 record and step 11 walk
   state (snapshot and transferred Rust game), so there is no face-down card to count there.
@@ -31,30 +31,24 @@ import honest_view as hv  # noqa: E402
 import obs_compat  # noqa: E402
 
 T2 = Path(os.environ.get("JRU_T2_TAPES", "/tmp/jru/stage2_1113/t11"))
-FD = F.S678 / "facedown_phases.jsonl.gz"
+FD = Path(os.environ.get("JRU_FD", "/tmp/jru/stage2_910/fd/facedown_phases_r1.jsonl.gz"))
 need_t2 = pytest.mark.skipif(not (T2 / "t2_760014_dm_a640.jsonl.gz").exists(), reason=f"step 11 tapes missing in {T2}")
 need_fd = pytest.mark.skipif(not FD.exists(), reason=f"{FD} missing (stage2/build/facedown_phases_py.py, notes_678.md)")
 NO_HAND_PHASES = ("round_eval", "shop", "blind_select")
 
 
 def _t2_record(t: int = 75) -> dict:
+    # A game over: the obs_compat layer rebuilds nothing there (`apply` passes game over through, natively too), so
+    # the step 11 walk needs no `obs_record` for it; t11_py.py is unchanged (Follow-up 3).
     tape = {r["t"]: r for r in F.lines(T2 / "t2_760014_dm_a640.jsonl.gz") if "t" in r}
     walk = {r["t"]: r for r in F.lines(T2 / "w760014_dm_a640.jsonl.gz") if "t" in r}
     return {**tape[t], "snap": walk[t]["snap"], "seed": 760014, "step": t}
 
 
 def _compare(env, rec) -> list[str]:
-    """The honest keys that differ, after the obs_compat rule for `global` outside a round."""
+    """The honest keys that differ (every key, no column excluded; installed with the record's `obs_record`)."""
     obs = F.transfer(env, rec)
-    bad = []
-    for k in F.HONEST_KEYS:
-        if F.same(rec, obs, k):
-            continue
-        if k == "global" and rec["phase"] in obs_compat.OUT_OF_ROUND \
-                and set(F.base_obs_diff(rec, obs, k)) <= set(obs_compat.REBUILT_COLS):
-            continue
-        bad.append(k)
-    return bad
+    return [k for k in F.HONEST_KEYS if not F.same(rec, obs, k)]
 
 
 @need_t2
@@ -79,6 +73,34 @@ def test_face_down_cards_outside_hand_play_every_phase_with_a_hand():
         frac = len(rec["facedown"]) / 8
         assert F.py_obs(rec, "hand_summary")[60] == np.float32(frac), rec["id"]
         assert _compare(env, rec) == [], rec["id"]
+
+
+@need_fd
+@pytest.mark.parametrize("what", ["column 13", "column 18", "column 7", "record chips", "record blind.chips",
+                                  "no record"])
+def test_mutation_controls_on_an_installed_pack_opening(what):
+    """Follow-up 3 mutation controls on a face-down pack opening opened from the shop (the layer rebuilds REBUILT_COLS
+    there): unmutated, every key is equal; one REBUILT_COLS value of 42404f6's `global`, one record field, or the record
+    withheld (the old pass-through) makes `global` differ."""
+    import copy
+    env = F.stack("honest")
+    cands = [r for r in F.lines(FD) if r["phase"] == "pack_opening" and r["obs_record"]["blind"] is not None
+             and (r["obs_record"]["pack_return_phase"] or "shop") == "shop"]
+    rec = next(r for r in cands if "global" in _compare(env, {**r, "obs_record": None}))
+    assert _compare(env, rec) == []
+    bad = copy.deepcopy(rec)
+    kind, _, name = what.partition(" ")
+    if kind == "column":
+        assert int(name) in obs_compat.REBUILT_COLS
+        bad["obs"]["global"][int(name)] += 0.5
+    elif kind == "record":
+        if name == "blind.chips":
+            bad["obs_record"]["blind"]["chips"] *= 2
+        else:
+            bad["obs_record"][name] += 1
+    else:
+        bad["obs_record"] = None
+    assert _compare(env, bad) == ["global"], what
 
 
 @need_fd

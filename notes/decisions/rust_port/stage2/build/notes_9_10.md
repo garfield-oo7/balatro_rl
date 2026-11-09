@@ -526,3 +526,24 @@ $P42 $B/s1obs_py.py /tmp/jru/stage2_910/obs/cases_obs_r1.jsonl.gz               
 for m in honest legacy; do $P42 $B/golden_obsrec_py.py /tmp/jru/stage2_testdata/golden /tmp/jru/stage2_910/obsrec $m; done
 JRU_P1_STRICT=1 taskset -c 6 env OMP_NUM_THREADS=1 $HOME/.cache/jdvenvs/py-rust023/bin/python -m pytest -q -p no:cacheprovider -rs tests/test_rs_*.py tests/test_fast_enumeration.py
 ```
+
+### Follow-up 3, item 9 closed: `test_rs_honest_facedown.py`
+
+- **Where the records come from:**
+  - The 163 face-down fixtures (43 pack openings, 120 game overs) are written by `stage2/build/facedown_phases_py.py`.
+    That script now also writes `obs_record` with each record. The output is
+    `/tmp/jru/stage2_910/fd/facedown_phases_r1.jsonl.gz` (sha256 c8143d8d519ee2a4; the test reads it through
+    `JRU_FD`). Apart from `obs_record`, its 163 records equal the old `/tmp/jru/stage2_678/facedown_phases.jsonl.gz`
+    field for field (0 differences). The walk check (equal to `honest_arrays_120.npz`) passes.
+  - The 760014 game over comes from step 11's walk, so `t11/t11_py.py` is unchanged. The layer rebuilds nothing at a
+    game over (`apply` passes it through, natively too), so that record is installed without a record, as the native
+    path behaves.
+- **Rule deleted:** `_compare` now compares every honest key and element. The REBUILT_COLS skip for out-of-round
+  `global` is gone; `F.transfer` installs each fixture with its `obs_record`.
+- **New mutation control:** `test_mutation_controls_on_an_installed_pack_opening` (6 cases). It runs on a face-down
+  pack opening opened from the shop, chosen so that it differs without the record. Unmutated, every key is equal. Each
+  mutation makes `global` differ: a REBUILT_COLS value of 42404f6's `global` ([13], [18] or [7]), a record field
+  (chips, blind chips), or the record withheld.
+- **Run:** `JRU_GATE=1 JRU_P1_STRICT=1 tests/test_rs_honest_facedown.py tests/test_rs_honest_gate.py`: **21 passed,
+  0 skipped** (4 min).
+- No test in the suite now excludes a `global` column on an installed state.

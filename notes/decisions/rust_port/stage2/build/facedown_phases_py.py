@@ -7,7 +7,8 @@ step hook, and at every recorded state outside hand play that holds a hand (pack
 and blind_select hold none in either engine, counted) it turns hand positions 0 and 3 face down (`facing = "back"`,
 as the frozen SWAP states do), records the converted state and 42404f6's full observation (the frozen test helper
 `_all_obs`), and turns them back before the walk's next step. The walk itself is checked unchanged: the walk's own
-observations equal honest_arrays_120.npz.
+observations equal honest_arrays_120.npz. Follow-up 3 (council round 1): each record also holds `obs_record`
+(exporter.obs_record, the source state's fields), which the Rust side passes to `install_game`.
 
 Usage: facedown_phases_py.py DATA_DIR OUT.jsonl.gz      (DATA_DIR = the 2.1 data, holding honest_arrays_120.npz)
 """
@@ -58,11 +59,12 @@ def main() -> None:
                 o = G._all_obs(env)  # noqa: SLF001
                 snap = X.snap(raw, tr.hist)
                 memo = X.memo(raw)
+                orec = X.obs_record(raw)        # Follow-up 3: the obs_compat installed-state record (state fields)
             finally:
                 for p in pos:
                     hand[p].facing = "front"
         rows.append({"id": f"fd_{phase}_{seed}_{t}", "seed": seed, "step": t, "phase": phase, "facedown": pos,
-                     "snap": snap, "table": X.table(env), "memo_discards_left": memo,
+                     "snap": snap, "obs_record": orec, "table": X.table(env), "memo_discards_left": memo,
                      "obs": {k: np.asarray(v, dtype=np.float32).ravel().tolist() for k, v in sorted(o.items())},
                      "obs_shapes": {k: list(np.asarray(v).shape) for k, v in sorted(o.items())}})
         counts[f"{phase}|recorded"] += 1
