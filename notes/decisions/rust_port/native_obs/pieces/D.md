@@ -93,8 +93,11 @@ from one test run on a shared machine with the queue's other jobs running, so tr
   the discard, also had 0 records.
 - **The Tooth** (the precharge money edit) and **Cerulean Bell** (the forced selection cleared on the board): no
   drawn hand. Both are in C's Scorer. The fixtures prove neither for the discard view.
-- The `FaceDown` gate fired on 16 records, so this gate is exercised. Piece A's note that no face-down hands occur
-  concerned column 232 of `global`, which is a different check.
+- The `FaceDown` gate fired on 16 records, so this gate is exercised. Every one of them has `flags.facedown = true`
+  and 1 to 4 face-down cards in an 8- or 9-card hand. All are in `run10_ckpt`: k=5 t=76, 77, 80, 81; k=7 t=63, 64,
+  65; k=9 t=57, 58, 59, 61; k=15 t=46, 47, 48, 49, 50 (the test prints them). **These appear to contradict piece A's
+  section 7** ("Face-down hands: none in the fixtures"; column 232 never differed). Pieces A and O should reconcile
+  this. These records are also natural face-down instances for G9.
 - Duplicate Discard `card_target`s in the table (where the later one wins), `draws == 0` (returns an error), a hand
   card without a base, and a non-ASCII name in the key: none of these occurred.
 - Errors raised inside a drawn-hand trial (Illegal or NotPorted) are propagated, but none occurred.
@@ -112,8 +115,9 @@ and `compute_discard_menu` with `cfg.discard_draws` after the bounds. These matc
 - Mac, `~/jru/native_obs/agents/D/`, Rust 1.98.1, release profile, default features (system allocator), jackdaw
   cb107f4 fetched from `~/jru/native_obs/jackdaw-src`. Fixtures: `~/jru/native_obs/data/fx1`.
 - Test binary `D_discard-84c9df77160ff460`, sha256
-  `06827c92c38e81e094f8b3437f479bb66b1a3fa21535f172160213ae5f256915`. Lib unit-test binary
-  `balatro_native-f223d3302d939e82`, sha256 `83d41e6e9c1a4df31d1cefe1c821fdfaf8cff4b6169dc5397848a50f68e56015`.
+  `a74896d0e6da08da0948337c8a21212fe4822681a99fb6c46539e242ea134fbc`. Lib unit-test binary (whole-crate run)
+  `balatro_native-732680e6b5849dc8`, sha256 `0c0fff9fde5f6e4481349c8601cb40c90f7e1af2a971678853701f613456fa6d`.
+  Both were built from the committed sources.
 - No `.so` was built: piece D has no Python binding of its own. The pytest ran in the shared venv
   `~/jru/native_obs/venv`, read only.
 - `cargo test --release` (the whole crate, with C merged): every test passes.

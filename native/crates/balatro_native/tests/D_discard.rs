@@ -237,6 +237,16 @@ fn g1_d_fixtures() {
                 }
             }
             *gates.entry(gate).or_default() += 1;
+            if gate == Gate::FaceDown {
+                let fd = game.gs.areas.hand().iter().filter(|c| c.facing == Facing::Back).count();
+                println!(
+                    "G1-D FaceDown gate: {name} k={} t={} ({fd} of {} hand cards face down, flags.facedown={})",
+                    rec.k,
+                    rec.t,
+                    game.gs.areas.hand().len(),
+                    rec.json["flags"]["facedown"]
+                );
+            }
             let tag = format!("{name} k={} t={}", rec.k, rec.t);
             if seed == rec.dseed() {
                 seed_eq += 1;
