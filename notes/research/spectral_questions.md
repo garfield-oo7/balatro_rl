@@ -120,3 +120,10 @@ work from Python to Rust." The go/no-go is settled: GO. Relayed to the running R
 Owner, same evening: every stage of the port reviewed by GPT-6.1-Sol and Claude Opus in parallel, both must agree;
 port one-to-one (only Rust's game-rule fixes differ, each listed); the council's joint agreement stands in for the
 owner's plan approval; then the project continues on Rust. Relayed to the upgrade thread.
+
+### Review rule change (owner, 9 Nov 2026, about 18:20 SGT, relayed by the Rust port coordinator)
+Every council or independent review is now one reviewer: GPT-6.1-Sol (T3 `delegate_task`, `codex`, `gpt-6.1-sol`,
+reasoningEffort high, serviceTier priority), read-only, a new task per round with the earlier findings. No Opus 5.5
+reviewer (finished Opus reviews stay on the record). Pass: Sol says AGREE with no open objection; at most 3 rounds, then
+the owner. Still: check every Sol claim against the code; the built-in advisor tool is allowed; no Fable sub-agents.
+Covers any further review of the Spectral work and PR #45.
