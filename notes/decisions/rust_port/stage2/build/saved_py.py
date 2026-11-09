@@ -42,6 +42,14 @@ class FxS(F.Fx):
         self.tracker.observe(self.raw)
         self.seed, self.notes = seed, []
 
+    def extra(self, joker_index, value):
+        self.raw["jokers"][joker_index].ability["extra"] = value
+        return self
+
+    def ability(self, joker_index, **kv):
+        self.raw["jokers"][joker_index].ability.update(kv)
+        return self
+
     def chips(self, v):
         self.raw["chips"] = v
         self.notes.append(f"round chips {v}, blind {self.raw['blind'].chips}")
@@ -176,10 +184,65 @@ def records():
                       lambda f: last(bones(f.select()).hand(lambda i, c: c.set_seal("Blue")), 0.4)))
     out.append(record("sv10_bones_popcorn", "Mr. Bones + Popcorn, last hand, 40%",
                       lambda f: last(bones(f.select()).joker("j_popcorn"), 0.4)))
-    # fail-closed probe: Acrobat reads the last hand, so the clone kept in the round by one more hand scores differently
-    out.append(record("sv11_bones_acrobat", "Mr. Bones + Acrobat, last hand, 40% (the in-round clone must refuse)",
+    # last-hand readers (Acrobat x3, Dusk's retrigger): the effect clone must stay on the last hand (council r1)
+    out.append(record("sv11_bones_acrobat", "Mr. Bones + Acrobat, last hand, 40%",
                       lambda f: last(bones(f.select()).joker("j_acrobat"), 0.4)))
+    # follow-up 1 (council r1), seeds 770023 on: Dusk; round-end jokers; scoring-time effects on a saved last hand
+    out.append(record("sv12_bones_dusk", "Mr. Bones + Dusk, last hand, 40%",
+                      lambda f: last(bones(f.select()).joker("j_dusk"), 0.4)))
+    out.append(record("sv12_bones_dusk_glass", "Mr. Bones + Dusk, Glass cards, two Oops (breaks certain), last hand, 40%",
+                      lambda f: last(bones(f.select()).joker("j_dusk").joker("j_oops").joker("j_oops")
+                                     .hand(lambda i, c: c.set_ability("m_glass") if i % 2 == 0 else None), 0.4)))
+    out.append(record("sv13_bones_turtle_bean", "Mr. Bones + Turtle Bean, last hand, 40% (round-end h_size decay)",
+                      lambda f: last(bones(f.select()).joker("j_turtle_bean"), 0.4)))
+    out.append(record("sv13_bones_all_round_end", "Mr. Bones + Gros Michel (odds 1) + Popcorn + Turtle Bean, Blue seals",
+                      lambda f: gros_odds1(last(bones(f.select()).joker("j_gros_michel").joker("j_popcorn")
+                                                .joker("j_turtle_bean").hand(lambda i, c: c.set_seal("Blue")), 0.4))))
+    out.append(record("sv14_bones_ice_cream", "Mr. Bones + Ice Cream at 5 chips (melts), last hand, 40%",
+                      lambda f: last(bones(f.select()).joker("j_ice_cream").extra(-1, {"chips": 5, "chip_mod": 5}), 0.4)))
+    out.append(record("sv14_bones_seltzer", "Mr. Bones + Seltzer with 1 use left, last hand, 40%",
+                      lambda f: last(bones(f.select()).joker("j_selzer").extra(-1, 1), 0.4)))
+    out.append(record("sv14_bones_sixth_sense", "Mr. Bones + Sixth Sense, first and last hand, a 6 in hand, 40%",
+                      lambda f: last(bones(f.select()).joker("j_sixth_sense")
+                                     .hand(lambda i, c: F_rank6(c) if i == 0 else None), 0.4)))
+    out.append(record("sv14_bones_dna", "Mr. Bones + DNA, first and last hand, 40%",
+                      lambda f: last(bones(f.select()).joker("j_dna"), 0.4)))
+    out.append(record("sv14_bones_8ball", "Mr. Bones + 8 Ball + two Oops (certain), 8s in hand, last hand, 40%",
+                      lambda f: last(bones(f.select()).joker("j_8_ball").joker("j_oops").joker("j_oops")
+                                     .hand(lambda i, c: F_rank8(c) if i < 3 else None), 0.4)))
+    out.append(record("sv14_bones_before_ice_cream", "Mr. Bones left of Ice Cream (melts), last hand, 40%: removal order",
+                      lambda f: last(bones(f.select()).joker("j_ice_cream").extra(-1, {"chips": 5, "chip_mod": 5}), 0.4)))
+    out.append(record("sv14_ice_cream_before_bones", "Ice Cream (melts) left of Mr. Bones, last hand, 40%: removal order",
+                      lambda f: last(bones(f.select().joker("j_ice_cream").extra(-1, {"chips": 5, "chip_mod": 5})), 0.4)))
+    # round-end self-destructions due this round: Popcorn at 4 mult (4 - 4 = 0), Turtle Bean at h_size 1
+    out.append(record("sv15_bones_popcorn_last", "Mr. Bones + Popcorn at 4 mult (destroyed at this round end), 40%",
+                      lambda f: last(bones(f.select()).joker("j_popcorn").ability(-1, mult=4), 0.4)))
+    out.append(record("sv15_bones_turtle_last", "Mr. Bones + Turtle Bean at h_size 1 (destroyed at this round end), 40%",
+                      lambda f: last(bones(f.select()).joker("j_turtle_bean").extra(-1, {"h_size": 1, "h_mod": 1}), 0.4)))
     return out
+
+
+def gros_odds1(f):
+    for j in f.raw["jokers"]:
+        if j.center_key == "j_gros_michel":
+            j.ability["extra"]["odds"] = 1
+    f.notes.append("Gros Michel odds 1")
+    return f
+
+
+def F_rank6(c):
+    _set_rank(c, 6)
+
+
+def F_rank8(c):
+    _set_rank(c, 8)
+
+
+def _set_rank(c, r):
+    from jackdaw.engine.card_factory import _card_key
+    from jackdaw.engine.data.enums import Rank
+    rank = {6: Rank.SIX, 8: Rank.EIGHT}[r]
+    c.set_base(_card_key(c.base.suit, rank), c.base.suit, rank)
 
 
 def main():

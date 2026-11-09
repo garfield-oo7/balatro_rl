@@ -554,8 +554,9 @@ class Scorer:
         -1e300 before the play) and must score exactly as the plain play did, else the route fails closed.
         `saved` is read off the plain play's clone (Mr. Bones' save is a round end). When that clone was saved, its
         round end also ran (Blue seals' Planets, Gros Michel's extinction roll...), so the effect fields come from a
-        second clone kept in the round by one more hand left, which must score exactly as the plain play did (Acrobat,
-        Dusk), else the route fails closed."""
+        second clone of the same last hand with round chips at -1e300: no save, game over, no round-end effect, and
+        hands_left untouched (Acrobat, Dusk). It must score exactly as the plain play did and end at game over, else
+        the route fails closed (council r1, follow-up 1 in notes_saved.md)."""
         combo = tuple(int(i) for i in combo)
         with _guarded(self.live):
             t = self._trial(board, combo)
@@ -572,10 +573,10 @@ class Scorer:
                 post = t.to_dict()
                 if full:
                     saved = self._saved(d, post)
-                if saved:
+                if saved:                      # the effect fields from the same last hand, lost (no round end runs)
                     saver = self._saver(d, post)
-                    hands = float(d["current_round"]["hands_left"]) + 1
-                    post = self._kept_in_round(board, combo, s, "one more hand", in_round=True, hands=hands).to_dict()
+                    post = self._kept_in_round(board, combo, s, "saved play at -1e300", game_over=True,
+                                               chips=-1e300).to_dict()
         if plan is not None:
             self._check_rolls(d, post, plan)
         out = RsScore(s)
@@ -588,10 +589,11 @@ class Scorer:
             out.saved = saved
         return out
 
-    def _kept_in_round(self, board: Game, combo, s, why: str, in_round: bool = False, **edit) -> Game:
+    def _kept_in_round(self, board: Game, combo, s, why: str, game_over: bool = False, **edit) -> Game:
         """The play on a clone edited (`debug_set(**edit)`) so that no round end runs its joker effects; its score must
-        equal `s`. `in_round`: the clone must also still be selecting a hand (a last hand at -1e300 ends at game
-        over, whose round end runs no effect, round.rs end_round_body G265)."""
+        equal `s`. A last hand at -1e300 ends at game over, whose round end runs no effect (round.rs end_round_body,
+        G265). `game_over`: the clone must have ended there (a saved play's effect clone: the save is undone, the
+        hand stays the last one, so Acrobat and Dusk score as on the plain play)."""
         t = self._trial(board, combo)
         t.debug_set(**edit)
         t.step(_PlayHand(card_indices=combo))
@@ -599,8 +601,8 @@ class Scorer:
         if (k.total, k.chips, k.mult, k.dollars, k.hand_type, k.debuffed) != \
                 (s.total, s.chips, s.mult, s.dollars, s.hand_type, s.debuffed):
             raise BoundsRouteError(f"keeping the clone in the round ({why}) changed the score of {combo}: {s} vs {k}")
-        if in_round and _phase_value(t.phase) != "selecting_hand":
-            raise BoundsRouteError(f"the clone kept in the round ({why}) left it on {combo}: {t.phase}")
+        if game_over and _phase_value(t.phase) != "game_over":
+            raise BoundsRouteError(f"the effect clone ({why}) is not at game over on {combo}: {t.phase}")
         return t
 
     @staticmethod
@@ -616,7 +618,7 @@ class Scorer:
         On Rust the save happens in the round end the stepped clone ran (round.rs end_round_body; Mr. Bones dissolves,
         joker/batch_d.rs mr_bones, ratio >= 0.25 as Lua card.lua:3047-3048): a non-debuffed Mr. Bones on the board is
         gone from the plain play's clone and that clone is not at game over. Called only for plays below the blind.
-        On a saved play the effect fields come from the clone kept in the round, plus the saving Mr. Bones in
+        On a saved play the effect fields come from the -1e300 clone of the same last hand, plus the saving Mr. Bones in
         `jokers_removed` (42404f6 scoring.py:1018-1019)."""
         if _phase_value(post["phase"]) == "game_over":
             return False

@@ -24,7 +24,12 @@ rs = T.rs
 SAVED = Path(os.environ.get("JRU_SAVEDDATA", "/tmp/jru/stage2_saved")) / "saved.jsonl.gz"
 pytestmark = pytest.mark.skipif(not SAVED.exists(), reason=f"saved fixtures missing ({SAVED}; saved_py.py)")
 QUARTER = 2500                 # saved_py.BLIND / 4
-FAIL_CLOSED = {"sv11_bones_acrobat"}
+
+
+NEW = ("sv12_bones_dusk", "sv12_bones_dusk_glass", "sv13_bones_turtle_bean", "sv13_bones_all_round_end",
+       "sv14_bones_ice_cream", "sv14_bones_seltzer", "sv14_bones_sixth_sense", "sv14_bones_dna", "sv14_bones_8ball",
+       "sv14_bones_before_ice_cream", "sv14_ice_cream_before_bones", "sv15_bones_popcorn_last",
+       "sv15_bones_turtle_last")     # follow-up 1 (council r1): saved last hands with scoring-time and round-end effects
 
 
 @functools.lru_cache(maxsize=None)
@@ -52,7 +57,7 @@ def test_fixtures_hold_their_claims_on_42404f6():
         assert not any(c["score"]["saved"] for c in r["legacy"]["combos"]), r["id"]
     for fid in ("sv01_last_ratio40", "sv05_psychic_above", "sv05_eye_above", "sv06_crimson_bones_control",
                 "sv06_hand_control", "sv10_bones_gros_michel", "sv10_bones_gros_michel_certain",
-                "sv10_bones_blue_seal", "sv10_bones_popcorn", "sv11_bones_acrobat"):
+                "sv10_bones_blue_seal", "sv10_bones_popcorn", "sv11_bones_acrobat", *NEW):
         assert all(py_saved(R[fid], "low")) and all(py_saved(R[fid], "high")), fid          # case 1
     for fid in ("sv02_last_ratio10", "sv04_not_last", "sv05_psychic_below", "sv05_eye_below",
                 "sv06_crimson_bones_debuffed", "sv06_hand_debuffed"):
@@ -98,7 +103,7 @@ def test_fixtures_hold_their_claims_on_42404f6():
     "sv04_not_last", "sv05_psychic_above", "sv05_psychic_below", "sv05_eye_above", "sv05_eye_below",
     "sv06_crimson_bones_debuffed", "sv06_crimson_bones_control", "sv06_hand_debuffed", "sv06_hand_control",
     "sv07_clears", "sv08_misprint_straddle", "sv08_lucky_straddle", "sv10_bones_gros_michel",
-    "sv10_bones_gros_michel_certain", "sv10_bones_blue_seal", "sv10_bones_popcorn"])
+    "sv10_bones_gros_michel_certain", "sv10_bones_blue_seal", "sv10_bones_popcorn", "sv11_bones_acrobat", *NEW])
 def test_every_compared_field_equal_on_rust(fid):
     """Cases 1-8 and the round-end probes: every COMPARED_FIELDS entry, `saved` included, equal per combo in the
     legacy score and the honest low and high; no class, no route error."""
@@ -124,40 +129,57 @@ def test_existing_e54_mr_bones_last_hand():
                              ("high", True, True): n}
 
 
-def test_saved_round_end_effects_kept_off_the_fields():
-    """A save is a round end on Rust: on the plain play's clone held Blue seals make Planets and a certain Gros Michel
-    goes extinct (42404f6's score_hand runs neither). The probes exercise that, and the effect fields come from the
-    clone kept in the round instead (equal to 42404f6 above)."""
+def test_last_hand_readers_saved_exact():
+    """Council r1 objection 1: Acrobat (x3 on the last hand) and Dusk (retriggers on the last hand) with a saved play.
+    The effect clone stays on the last hand (round chips -1e300), so every COMPARED_FIELDS entry is equal to 42404f6
+    under full=True, `saved` True, and the totals carry the last-hand effect (Acrobat's x3, Dusk's retrigger; Dusk
+    with Glass breaks certain: cards_destroyed equal)."""
     rs.set_rng_mode("copy")
-    for fid, seen in (("sv10_bones_blue_seal", "creates"), ("sv10_bones_gros_michel_certain", "removed")):
+    for fid in ("sv11_bones_acrobat", "sv12_bones_dusk", "sv12_bones_dusk_glass"):
+        rec = recs()[fid]
+        d = T.snap_of(rec)
+        sc = rs.Scorer(Game.from_dict(d), view="honest")
+        for cb in rec["honest"]["combos"]:
+            r = sc.score(cb["view_combo"], full=True)
+            assert r.saved is True and not T.diff_fields(cb["low"], r, sc._d), (fid, cb["view_combo"])  # noqa: SLF001
+    acro = recs()["sv11_bones_acrobat"]["honest"]["combos"][0]["low"]
+    assert float(acro["mult"]) == 3.0                                    # High Card 1 mult x3: the last hand is seen
+    assert any(c["low"]["cards_destroyed"] for c in recs()["sv12_bones_dusk_glass"]["honest"]["combos"])
+
+
+def test_round_end_effects_absent_on_saved_plays():
+    """Saved plays with round-end effects present (Blue seals held, Gros Michel at odds 1, Popcorn, Turtle Bean, and
+    Popcorn / Turtle Bean due to self-destruct this round end): the plain clone ran the round end (Planets made,
+    jokers gone), the effect clone (-1e300, game over) shows none of it, and the fields equal 42404f6 (test above).
+    Not compared and not asserted absent: Popcorn's mult and Turtle Bean's h_size decay do run in the game-over joker
+    loop (round.rs end_round_body), as on the clearing route; no ScoreResult field reads them."""
+    rs.set_rng_mode("copy")
+    for fid in ("sv10_bones_blue_seal", "sv10_bones_gros_michel_certain", "sv13_bones_all_round_end",
+                "sv15_bones_popcorn_last", "sv15_bones_turtle_last"):
         rec = recs()[fid]
         sc = rs.Scorer(Game.from_dict(T.snap_of(rec)), view="honest")
         board, d = sc._base()  # noqa: SLF001
-        combo = tuple(rec["honest"]["combos"][0]["view_combo"])
-        t = board.clone()
-        t.step(PlayHand(card_indices=combo))
-        post = t.to_dict()
-        assert str(t.phase) == "round_eval"
-        removed, _, creates = sc._effects(d, post, combo)  # noqa: SLF001
-        if seen == "creates":
-            assert creates and all(c == ("consumable", "Planet") for c in creates)
-        else:
-            assert len(removed) == 2                                       # Mr. Bones and Gros Michel
-        r = sc.score(combo, full=True)
-        assert r.saved is True and r.joker_creates == [] and r.jokers_removed == [0]
+        for cb in rec["honest"]["combos"]:
+            combo = tuple(cb["view_combo"])
+            plain = board.clone()
+            plain.step(PlayHand(card_indices=combo))
+            assert str(plain.phase) == "round_eval"
+            removed, _, creates = sc._effects(d, plain.to_dict(), combo)  # noqa: SLF001
+            assert len(removed) >= 2 or creates, (fid, combo)            # the round end acted beyond Mr. Bones
+            kept = board.clone()
+            kept.debug_set(chips=-1e300)
+            kept.step(PlayHand(card_indices=combo))
+            assert str(kept.phase) == "game_over"
+            assert sc._effects(d, kept.to_dict(), combo)[0::2] == ([], [])   # noqa: SLF001  nothing removed or made
+            r = sc.score(combo, full=True)
+            assert r.saved is True and r.jokers_removed == [0] and r.joker_creates == []
+            assert not T.diff_fields(cb["low"], r, sc._d)  # noqa: SLF001
 
 
-def test_acrobat_saved_play_fails_closed():
-    """Acrobat reads the last hand, so the clone kept in the round by one more hand scores differently: full=True
-    refuses (BoundsRouteError), never approximates; the plain score and `saved`-free fields still match 42404f6."""
-    rs.set_rng_mode("copy")
-    rec = recs()["sv11_bones_acrobat"]
-    sc = rs.Scorer(Game.from_dict(T.snap_of(rec)), view="honest")
-    for cb in rec["honest"]["combos"]:
-        with pytest.raises(rs.BoundsRouteError, match="one more hand"):
-            sc.score(cb["view_combo"], full=True)
-        assert float(sc.score(cb["view_combo"]).total) == float(cb["low"]["total"])
-        assert sc.score(cb["view_combo"]).saved is None
+def test_saver_order_in_jokers_removed():
+    """42404f6 lists the scoring removals first and the saving Mr. Bones last, whichever side Mr. Bones sits on."""
+    assert recs()["sv14_bones_before_ice_cream"]["honest"]["combos"][0]["low"]["jokers_removed"] == [1, 0]
+    assert recs()["sv14_ice_cream_before_bones"]["honest"]["combos"][0]["low"]["jokers_removed"] == [0, 1]
 
 
 def test_saved_needs_full():

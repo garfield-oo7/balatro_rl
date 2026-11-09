@@ -125,7 +125,7 @@ failed. Log: `/tmp/jru/stage2_saved/suite.log`.
 
 ## Open issues
 
-1. **Acrobat or Dusk with a Mr. Bones save fails closed under `full=True`.** Both jokers read the last hand, so the
+1. **(Superseded by follow-up 1: Acrobat and Dusk are now exact.)** Acrobat or Dusk with a Mr. Bones save failed closed under `full=True`. Both jokers read the last hand, so the
    clone with one more hand scores differently. Only tests and gates call `full=True`, and the golden and 2.3 data
    contain no such state. A gate state of that kind would surface as a route error, never as a wrong pass. I found no
    exact Rust edit that keeps the last hand and skips the round end: `flow.rs` ends the round whenever `hands_left`
@@ -142,3 +142,76 @@ failed. Log: `/tmp/jru/stage2_saved/suite.log`.
 5. **Rust source cited from a local checkout** (`~/personal_projects/jackdaw-wt/ecto-debuff-slot`, commit 3717d24).
    I did not confirm that it is byte-identical to the installed 0.2.3 wheel. The behaviour cited from it (save inside
    `end_round_body`, Mr. Bones' ratio, the win-ante quirk) is confirmed on the installed wheel by the tests above.
+
+## Follow-up 1 (council r1)
+
+The council objection (`notes/decisions/advisor/rust_port/stage2_sol.md`, objection 1): with Acrobat or Dusk, a
+`full=True` saved play refused, and the frozen plan (plan:209-225) needs an exact route. HEAD bd04de4, one core
+(`taskset -c 6`).
+
+**Route (the coordinator's suggestion, verified).** On a saved play, the effect fields (`jokers_removed`,
+`cards_destroyed`, `joker_creates`) now come from a clone of the same last hand with round chips at -1e300. This
+replaces the clone with one more hand left (it amends build decision 1).
+- At -1e300 Mr. Bones' ratio is negative, so there is no save. The last hand loses and the clone ends at `game_over`.
+- `hands_left` is untouched, so Acrobat and Dusk score as on the plain play.
+- `_kept_in_round(..., game_over=True)` requires the same score (total, chips, mult, dollars, hand type, debuffed) and
+  the `game_over` phase, else `BoundsRouteError`.
+- `saved` and the saver still come from the plain play. The saver is still appended to `jokers_removed` last.
+- The clearing route is unchanged.
+
+**What game over's round end does and does not run (checked on the installed 0.2.3).**
+- The joker loop in `end_round_body` still runs with `game_over` set. Popcorn's mult decay (20 to 16) and Turtle Bean's
+  h_size decay (5 to 4) happen on the -1e300 clone. No ScoreResult field reads them, and the clearing route has
+  always had the same property.
+- Everything queued does not run: Mr. Bones', Gros Michel's (odds 1), Popcorn's (mult 4 to 0) and Turtle Bean's
+  (h_size 1 to 0) self-destructions, and the held Blue seals' Planets (G265: the return comes before the hand-card
+  pass).
+- So no round-end removal or creation reaches the compared fields. Scoring-time effects (Glass breaks, Ice Cream,
+  Seltzer, DNA, 8 Ball) are present on the -1e300 clone and equal 42404f6.
+
+**New fixtures** (`saved_py.py`, seeds 770023-770035). I edited `saved_py.py` because the brief asked for a new Dusk
+fixture; that file is this helper's own script and was not in the edit list. All of them are saved on every honest
+combo on 42404f6:
+- `sv12_bones_dusk`; `sv12_bones_dusk_glass` (Dusk with Glass cards, two Oops, so breaks are certain);
+- `sv13_bones_turtle_bean`; `sv13_bones_all_round_end` (Gros Michel at odds 1, Popcorn, Turtle Bean, Blue seals);
+- `sv14_bones_ice_cream`, `_seltzer`, `_sixth_sense`, `_dna`, `_8ball`;
+- `sv14_bones_before_ice_cream` / `sv14_ice_cream_before_bones` (the order in `jokers_removed`: [1, 0] and [0, 1]);
+- `sv15_bones_popcorn_last` / `sv15_bones_turtle_last` (both due to self-destruct this round end).
+
+Data: `saved.jsonl.gz`, 35 records, sha256 `34822b70822b400d0c9f67c71b432ac585982dfed618fba2fba18e81f88ab171`. The
+first 22 records come from the same script on the same seeds.
+
+**Tests (`tests/test_rs_score_saved.py`, 47 pass).**
+- `test_acrobat_saved_play_fails_closed` is deleted. It is replaced by `test_last_hand_readers_saved_exact`:
+  - on Acrobat, Dusk, and Dusk with Glass, every compared field equals 42404f6 under `full=True`, with `saved` True;
+  - Acrobat's x3 is in the totals, and Dusk with Glass has destroyed cards on both engines.
+- `test_round_end_effects_absent_on_saved_plays` (it replaces `test_saved_round_end_effects_kept_off_the_fields`)
+  covers 5 fixtures with round-end effects:
+  - the plain clone ran the round end: Planets made, or jokers gone beyond Mr. Bones;
+  - the -1e300 clone removes and makes nothing;
+  - the result has `jokers_removed == [0]` and `joker_creates == []` and equals 42404f6.
+- `test_saver_order_in_jokers_removed` checks the saver-last order.
+- `test_every_compared_field_equal_on_rust` now covers 34 fixtures, all bit-equal on every compared field with no
+  class and no route error. Across the 35 records the `saved` counts (42404f6/Rust) are: low 120 True/True and
+  46 False/False; high 124 and 42; legacy 166 False/False. There are 0 mismatches, 0 classes and 0 route errors.
+- **Not exercised:** Sixth Sense's destruction. The fixture's hand holds three 6s, so no single-6 structural combo
+  exists, and Sixth Sense never fires on either engine. It still covers a saved play with Sixth Sense held.
+
+**Parity sweeps.** `test_rs_score_support.py` on the 2.1 / 2.3 data gives `parity_saved_f1.json`, identical to
+the pre-follow-up `parity_saved.json`: 2.1 has 0 saved combos; 2.3 has 3 True/True per honest bound; 0
+unexplained, 0 route errors.
+
+**Suite.**
+- `JRU_P1_STRICT=1 tests/test_rs_*.py tests/test_fast_enumeration.py`, run after the last code edit: **432 passed,
+  0 failed, 0 skipped** in 3,618 s on one core. Log: `/tmp/jru/stage2_saved/suite_f1b.log`. The total includes the
+  47 saved tests and the other helper's test files present at collection time.
+- An earlier attempt on the same code is unexplained. Its log (`suite_f1.log`) showed one `F` at about 25% before the
+  1-hour background limit killed the run at about 75%, so pytest never printed which test failed.
+- The full rerun passed every test. I cannot say which test failed or why: it may be a flaky test, or a file the
+  other helper changed between the two runs. My own changes did not change between the runs.
+- The suite now takes 60 minutes against 14 minutes earlier today: it holds 60 more tests, and
+  `test_rs_honest_gate.py::test_honest_A_gate_on_every_21_record` alone takes 437 s.
+
+**Still open:** issue 2 (an empty hand and deck lets Rust end the round with any `hands_left`). Issue 3 now costs one
+extra -1e300 clone per saved `full=True` combo, the same as before. Issue 4 (the roll check on a saved
+`full=False` low board reads the plain clone, which ran the round end) is unchanged.
