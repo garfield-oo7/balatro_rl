@@ -129,7 +129,7 @@ def main(out: str, seed0: int = 785901, ngames: int = 20, max_steps_short: int =
     A = 500
     counts = {"records": 0, "dead_end_probes": 0, "d6": 0, "facedown_edits": 0, "exceptions": 0}
     with gzip.open(out, "wt") as f:
-        f.write(json.dumps({"header": {"env": "run07", "prefix": "NOBSO", "max_steps": "per game (see k_max_steps)",
+        f.write(json.dumps({"header": {"env": "run07", "prefix": "NOBSO", "max_steps": "per game: fx.counters.max_steps",
                                        "seed0": seed0, "ngames": ngames, "generator": "tests/test_native_O_ref.py"},
                             "route": f"python:{'api' if rs.api_available() and rs._route != 'dict' else 'dict'}"}) + "\n")
 

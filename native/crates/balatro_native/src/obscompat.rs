@@ -389,7 +389,9 @@ pub fn best_hand_base_score(v: &[f32; D_GLOBAL], game: &Game) -> Result<i128, Ob
     for (j, h) in HandType::ALL.iter().enumerate() {
         if v[HAND_TYPE_COL + j] != 0.0 {
             let level = py_int_from_f64_i128(game.gs.hand(*h).level)?;
-            if level.unsigned_abs() > 1u128 << 60 {
+            // Python's ints are unbounded; |level| < 2^30 keeps the i128 product exact (chips and mult terms
+            // below 2^37 each). Real levels are tiny; a larger one is reported, not wrapped.
+            if level.unsigned_abs() >= 1u128 << 30 {
                 return Err(ObsError::Unsupported(format!("hand level {level} past the exact i128 product")));
             }
             return Ok(base_score_at(j, level));

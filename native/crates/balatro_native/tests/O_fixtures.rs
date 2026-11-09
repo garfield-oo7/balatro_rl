@@ -352,6 +352,20 @@ fn replay_record(
         } else if term || trunc {
             score_counters_info(&st.sc, &mut inf);
         }
+        // score/last is Python's nested tuple `((low, high), actual, reasons)` (the canon form cannot tell tuples
+        // from lists in fx1, so the type is checked here); run/action_counts a dict.
+        if let Some((_, v)) = inf.iter().find(|(k, _)| k == "score/last") {
+            let ok = matches!(v, InfoValue::Tuple(x) if x.len() == 3
+                && matches!(&x[0], InfoValue::Tuple(p) if p.len() == 2)
+                && matches!(x[1], InfoValue::Int(_)) && matches!(x[2], InfoValue::Str(_)));
+            if !ok {
+                t.diff(format!("{where_} score/last is not ((int, int), int, str): {v:?}"));
+            }
+            t.class("score/last written (nested tuple)");
+        }
+        if let Some((_, v)) = inf.iter().find(|(k, _)| k == "run/action_counts") {
+            assert!(matches!(v, InfoValue::Map(_)), "run/action_counts is a dict");
+        }
         info = inf;
         // reward, term, trunc
         let rec_r = parse_py_float(rec.reward.as_deref().unwrap());

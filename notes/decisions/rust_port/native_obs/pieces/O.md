@@ -72,6 +72,10 @@ int 0 when the difference is negative, so that branch takes int/int division. `i
   `((low, high), actual, ",".join(reasons))`. The wrapper should rebuild tuples, not lists.
 - The recorder's `canon` sorts dict keys, so **no fixture can verify key order**. The order above follows the
   Python code, and the Rust builds it the same way.
+- What the fixtures verify about types: dict vs Counter (`canon` keeps `__type__`; fxO checks it). Tuple vs list is
+  **not** checked by a fixture: fx1 writes tuples as lists, and the comparison reads both as sequences. The tuple
+  typing comes from the source (`hand_features.py:299`). G1-O also asserts that our `score/last` is
+  `Tuple(Tuple(Int, Int), Int, Str)` on all 674 checked plays, and that `run/action_counts` is a `Map`.
 
 ## 4. Tests and numbers (Mac, release, `q.sh O`, 10 Nov)
 
@@ -129,9 +133,11 @@ Libm coverage: `log2(1 + chips)`, `log1p(base)`, `log1p(bc)` matched on chips 0 
 and base 5 to 390 (fx1, out of round). This was on the Mac only. G6 (Linux) is still open.
 
 Provenance: jackdaw `third_party` at cb107f4d17a10c8e098233678f9c6dae4c020a44; rustc 1.98.1; default features (system
-allocator); test binary `O_fixtures-a42b691e3600d272` sha256 `e4c2ea44dbbdc08fe32cd42c9942ba857afec45b3f8453c35598b5034795dc45`.
+allocator); test binary `O_fixtures-a42b691e3600d272` sha256 `cbf70f884ef47d72e93b3832c334014e7a620f16558987f482889174b8b982c1`.
 Fixture files (sha256): run07_ckpt `93f3ba8d…d1ee`, run07_rand_chain `7fe283d2…834a`, run10_ckpt `2a649327…ede4`,
-run10_rand_chain `4155c20f…7f12`, fxO `o_ref.jsonl.gz` `3b661d5d…7e26` (at `~/jru/native_obs/agents/O/fxO/`). No `.so`
+run10_rand_chain `4155c20f…7f12`. fxO `o_ref.jsonl.gz` is at `~/jru/native_obs/agents/O/fxO/`. It is
+deterministic: two generations give the same decompressed sha256, `8dbe62b3ab05882fd0f8b5c1af2f964b5702aec9537c8a62ded71733b7b2077d`
+(the gzip header holds a timestamp, so the compressed hash varies). No `.so`
 was built or tested: piece O has no PyO3 surface of its own. The native env runs only once piece E lands.
 
 Commands (Mac):
@@ -164,6 +170,11 @@ NOBS_FX_DIR=~/jru/native_obs/agents/O/fxO ./q.sh O bash -c "cd agents/O/wt/nativ
 
 ## 6. Requests
 
+- **Shared-file change for piece A (`fixtures.rs`):** `FxReader::next` calls `json["t"].as_u64().unwrap()` on every
+  line. The current `record_steps.py` writes a `{"k": k, "game_seed": ...}` line after every reset record (no `t`),
+  so every piece's replay will panic on the first file recorded with today's script. fx1 predates that line, and fxO
+  does not write it. Proposed change: skip lines with neither `obs` nor `exc` (or make `t` optional).
+  `O_fixtures.rs` already skips them, but only after `FxReader` has parsed the line.
 - Shared files: **no change needed**. `native.rs` already calls the hooks in Python's order. Its dead end
   re-augments `last_base` (the previous base `global` after ObsCompat), as RunWrapper's `_last_obs`, and it skips the
   `score/*` copy when a pending check found no `last_score`. Both are correct.
