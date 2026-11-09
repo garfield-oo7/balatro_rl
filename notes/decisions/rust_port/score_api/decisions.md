@@ -28,3 +28,12 @@ wrapper at all." It is about the "worst luck" what-if boards.
 | # | Instruction | Rule taken from it |
 |---|---|---|
 | 10 | The what-if computation runs inside Rust; Python only receives the results | The proof in progress is not disturbed: gates 4.1 / 4.2 and the PR council finish as planned. Then the second-step plan (decision 9, the shop boards) adds a **batch call**: given a game and a list of combos, Rust returns every combo's low and high bound fields in one call; the same for the shop boards and the lookahead nodes where the facts allow. Additive (the current routes stay behind a capability check), bit-equal to the Stage 2 / 3 recorded outputs. Planned as facts, advisor, plan, then brought to the owner and the coordinator before building. The plan measures the Python-to-Rust crossings per decision left after each step (today's dict route, the score API route, the batch call) |
+
+## Owner instruction, 9 Nov about 18:20 SGT (relayed by the Rust port coordinator)
+
+The owner's words: "message everything that is using the council method currently to just switch over to the sol 6,1
+for the code review and not use opus anymore".
+
+| # | Instruction | Rule taken from it |
+|---|---|---|
+| 11 | Every council or independent review is one reviewer, GPT-6.1-Sol | T3 `delegate_task`, `providerInstanceId` `codex`, model `gpt-6.1-sol`, reasoningEffort high, serviceTier priority; read-only; a new `delegate_task` with a distinct `clientRequestId` per round, carrying the earlier findings. No Opus 5.5 reviewer (none was queued or started by this thread). Pass: Sol says AGREE with no open objection; at most 3 rounds, then the owner. Every Sol claim is checked against the code before acting. The score API's PR council before filing is Sol only (replaces plan section 8.3's two reviewers). The built-in advisor tool stays; no Fable sub-agents |
