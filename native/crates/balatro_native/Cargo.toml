@@ -1,0 +1,31 @@
+[package]
+name = "balatro_native"
+description = "The balatro_rl run07/run10 env (base layer, ObsCompat, table, honest and discard menus) on jackdaw's engine"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+publish = false
+
+[lib]
+name = "balatro_native"
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+# jackdaw cb107f4 (v0.2.3 + score API 597d581), fetched by native/fetch_jackdaw.sh. Never edited.
+jackdaw-core = { path = "../../third_party/jackdaw/crates/jackdaw-core" }
+jackdaw-data = { path = "../../third_party/jackdaw/crates/jackdaw-data" }
+jackdaw-env = { path = "../../third_party/jackdaw/crates/jackdaw-env" }
+# Same version and feature as jackdaw's workspace (`float_roundtrip` parses floats exactly).
+serde_json = { version = "1.0.154", features = ["float_roundtrip"] }
+serde = { version = "1", features = ["derive"] }
+sha2 = "0.10"
+num-bigint = "0.4"
+num-traits = "0.2"
+flate2 = "1"
+base64 = "0.22"
+mimalloc = { version = "0.1.52", default-features = false }
+pyo3 = { version = "0.30.1", features = ["abi3-py312"], optional = true }
+
+[features]
+# maturin builds with `python` (native/pyproject.toml); plain `cargo test` never links libpython.
+python = ["dep:pyo3"]
