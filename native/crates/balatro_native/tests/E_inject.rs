@@ -39,5 +39,5 @@ fn g1_e_injected_branches() {
         println!("E-inject {name}: table {} entries, forced {forced:?}, rng moved {}: equal", t.len(), c["rng_moved"]);
         n += 1;
     }
-    assert_eq!(n, 7);
+    assert_eq!(n, 8);
 }

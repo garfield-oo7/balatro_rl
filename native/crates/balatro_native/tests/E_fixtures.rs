@@ -88,6 +88,7 @@ fn g1_e_table_rng_masks() {
         let a = actions_for(&name);
         let mut prev_rng: Option<NpRngState> = None;
         let mut n_file = 0u64;
+        let mut overflow_file = 0u64;
         for rec in FxReader::open(path).unwrap() {
             c.records += 1;
             let at = format!("{name} k={} t={}", rec.k, rec.t);
@@ -184,6 +185,7 @@ fn g1_e_table_rng_masks() {
             }
             if sub.iter().any(|p| p.1 as usize == a) {
                 c.whole_table_subsample += 1;
+                overflow_file += 1;
             }
             if (rng.state() != before) != !sub.is_empty() {
                 note(&mut diffs, format!("{at}: RNG moved = {} but flags.subsample = {sub:?}", rng.state() != before));
@@ -224,7 +226,7 @@ fn g1_e_table_rng_masks() {
                 c.targeting_entries += targ;
             }
         }
-        println!("G1-E {name}: {n_file} records compared (A = {a})");
+        println!("G1-E {name}: {n_file} records compared (A = {a}), {overflow_file} whole-table overflows");
     }
     println!("G1-E counts: {c:#?}");
     println!("G1-E entries by type: {by_type:?}");

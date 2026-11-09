@@ -9,10 +9,11 @@ the authority.
 `table::enumerate` and `table::wrapper_mask` reproduce the Python table, the table RNG and both masks on every
 recorded point: **G1-E** 3,688 fixture records (3,588 enumerations and 100 episode ends), **0 differences** in the
 table (820,192 entries), the PCG64 state after the enumeration (including the buffered u32), the base prefix mask and
-RunWrapper's mask. The records include 154 hands of 9 or more cards (284 per-type draws) and 7 whole-table overflows.
-Seven **injected** states that the fixtures lack are also equal: Aura with and without editions, Cerulean Bell, Bell
+RunWrapper's mask. The records include 154 hands of 9 or more cards (284 per-type draws) and 7 whole-table overflows
+(all in run07_ckpt, A = 500; none at 640).
+Eight **injected** states that the fixtures lack are also equal: Aura with and without editions, Cerulean Bell, Bell
 with a 10-card hand and a whole-table overflow, an 11-card hand with The Star (all four draws of the RNG order in one
-table), and the idle-only fallback with and without Bell. A **live** side-by-side
+table) at A = 500 and at A = 640, and the idle-only fallback with and without Bell. A **live** side-by-side
 run of `NativeEnv` and the Python stack is equal at 1,561 points, with 52 live RNG draws. Cerulean Bell's forced
 card survives the snapshot. A median `enumerate` call takes 4.9 µs on an 8-card hand (452 entries).
 
@@ -81,7 +82,7 @@ the test checks for an empty `fx.table`, an unchanged RNG and a zero `raw_mask`.
 | Branch | Records |
 |---|---|
 | per-type subsample (hand of 9+ cards; 284 draws of 218) | 154 (hands of 9+: 154) |
-| whole-table subsample (overflow over A) | 7 |
+| whole-table subsample (overflow over A) | 7 (all run07_ckpt, A = 500; 0 at A = 640) |
 | records whose RNG moved | 156 (= records with `flags.subsample`) |
 | targeting consumables / pack cards (`needs` true) | 101 records, 5,159 entries |
 | Cerulean Bell | 0 (forced card None on all 3,588, agreeing with the snapshot) |
@@ -95,10 +96,10 @@ Entries by type: 0: 407,677; 1: 352,170; 9: 8,742; 17/18: 13,351/13,350; 15/16: 
 
 ### Injected branches (`tests/E_inject.rs`, reference from `tests/test_native_E_inject.py`)
 
-Each case starts from a seeded reset (seeds 785201-785207) and selects the blind with a real step. It then edits the
+Each case starts from a seeded reset (seeds 785201-785208) and selects the blind with a real step. It then edits the
 live Python game with jackdaw's debug setters: `apply_setup` force_boss `bl_final_bell` (Cerulean Bell's key),
 `debug_add`, `debug_set`, `debug_set_hand`. The real `_enumerate_actions` then runs from `default_rng(rng_seed)`, and
-the real `RunWrapper.action_masks()` builds the mask. The Rust side loads the snapshot. All seven cases are equal in
+the real `RunWrapper.action_masks()` builds the mask. The Rust side loads the snapshot. All eight cases are equal in
 table, RNG state, forced card and wrapper mask:
 
 | Case | A | Table | Forced | RNG drew | What it covers |
@@ -108,6 +109,7 @@ table, RNG state, forced card and wrapper mask:
 | bell | 500 | 452 | 3 | no | Bell filter on PlayHand/Discard |
 | bell_10cards_overflow | 500 | 500 | 4 | yes | Bell + 10 cards + two targeting Tarots (55 and 10 combos): per-type draws, then the whole-table draw |
 | star_11cards_all_draws | 500 | 500 | - | yes | The Star (1-3 cards) with an 11-card hand: draws 1023→218 (t=0), 1023→218 (t=1), 231→218 (the targeting entity), 677→500 (whole table), in that order |
+| star_11cards_640 | 640 | 640 | - | yes | the same at A = 640: 1023→218, 1023→218, 231→218, 677→640 (the only whole-table overflow at 640) |
 | idle_only_fallback | 500 | 16 | - | no | no hands or discards left: only idle entries, base mask restored |
 | idle_only_bell | 640 | 16 | 5 | no | fallback, then the Bell filter (types 0 and 1 absent, nothing more cleared) |
 
@@ -145,8 +147,8 @@ build, system allocator, one thread.
   itertools (`combinations(x, 0)` = `[()]`, recorded as `[]`) and has a unit test for it.
 - **The ValueError path of `consumable_target_info`**: unreachable, because the entity mask's length is the area's
   length.
-- **Whole-table overflow at A = 640 with Bell**: the overflow is covered at 500 (injected) and by 7 natural records.
-  The live run10 run drew only per-type samples.
+- **Natural whole-table overflow at A = 640**: 0 in the fixtures and 0 in the live run10 run. The injected
+  `star_11cards_640` case covers it.
 - **Natural Cerulean Bell and Aura**: 0 in the fixtures. These are covered by the injected cases only. A G9 scan
   should find natural instances.
 
@@ -158,6 +160,8 @@ build, system allocator, one thread.
    listed, and the stub is gone. With `"E"` removed, that test's `if` branch is skipped and the test passes. No other
    shared file needs a change: `native.rs` already calls `table::enumerate(game, mask, game.gs.phase, rng, A)` and
    `table::wrapper_mask(&table, base.mask().forced_card, A)` exactly as built.
+2. One new data file under `native/crates/balatro_native/tests/data/`: `E_inject.json` (the injected reference, E's
+   own). No existing file in that directory is touched.
 
 ## 6. Provenance
 

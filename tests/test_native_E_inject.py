@@ -132,6 +132,8 @@ CASES = [
     # The Star (1-3 cards) with an 11-card hand: 11 + 55 + 165 = 231 combos, so a targeting draw between t=1's and the
     # whole table's (218 + 218 + 218 + idle > 500): every draw of the RNG order in one table.
     ("star_11cards_all_draws", 500, 785207, [("step", 2), ("add", "c_star"), ("hand_plus_deck", 3)], 785207),
+    # The same at A = 640: 218 + 218 + 218 + 10 + 10 + 2 + 1 (SellConsumable) = 677 entries, so the whole-table draw at 640.
+    ("star_11cards_640", 640, 785208, [("step", 2), ("add", "c_star"), ("hand_plus_deck", 3)], 785208),
     # No hands and no discards left: only the idle types remain, so RunWrapper restores the base mask.
     ("idle_only_fallback", 500, 785205, [("step", 2), ("set", "hands", 0), ("set", "discards", 0)], 785205),
     # The idle-only fallback under Cerulean Bell (the Bell filter runs after the fallback).
@@ -158,6 +160,8 @@ def _check_branches(recs: list[dict]) -> None:
     st = by["star_11cards_all_draws"]
     assert st["n_hand"] == 11 and len(st["table"]) == 500
     assert st["draws"] == [[1023, 218], [1023, 218], [231, 218], [st["draws"][3][0], 500]], st["draws"]
+    s6 = by["star_11cards_640"]
+    assert s6["draws"] == [[1023, 218], [1023, 218], [231, 218], [677, 640]] and len(s6["table"]) == 640, s6["draws"]
     for n in ("idle_only_fallback", "idle_only_bell"):
         r = by[n]
         assert r["table"] and all(t in IDLE for t, _e, _c in r["table"]), n
