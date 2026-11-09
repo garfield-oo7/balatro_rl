@@ -141,3 +141,11 @@ against 42404f6's `round_earnings.interest`.
   between 42404f6 and Rust. One example is seed 780072, step 57, where the same play scores 2,580 on 42404f6 and 3,870
   on Rust (a factor of 1.5, consistent with an edition bonus, G26). Each first split gets classified to an admitted
   rule fix with its switched-off control, or it blocks. The four Rust arms play identical games.
+
+### Resolved: the per-frame joker fields in the base observation (10 Nov, first-campaign step 3 (d), 42ea6ab)
+
+`obs["joker"]` columns 10-11 already equal 42404f6's rule on Rust. On 118 rows holding Swashbuckler, Stencil or
+Throwback, through play and the shop, none differs (`first_campaign/build/probe_d2.log`). The control
+(`probe_d3.log`) shows the game state holding Lua's per-frame values while the observation shows the config value:
+0.2.3's base encoder does not read the per-frame field. No `obs_compat` change is needed. That is why the Stage 1 and
+2 observation gates saw no difference. Only the shop rows needed the `PER_FRAME_FIELDS` measure.
