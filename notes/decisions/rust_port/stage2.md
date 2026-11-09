@@ -8,7 +8,16 @@ build plan: `stage2/plan_draft.md` (steps 0-14). Decision log: `notes/decisions/
 The coordinator took these on 9 Nov after consulting the built-in advisor tool. Each one can be objected to at the
 Stage 2 gate. Each was checked against the code as cited.
 
-1. **Q1, which `Scorer.bounds` fields are at parity: OWNER QUESTION (blocks step 4 only).**
+1. **Q1, which `Scorer.bounds` fields are at parity: ANSWERED by the owner (9 Nov): option (A) with `saved` added.**
+   The owner's answer was "Yes match this as well". The comparison covers 11 of the 12 fields: total, chips, mult, hand
+   type, dollars, debuffed, `scoring_cards`, `jokers_removed`, `cards_destroyed`, `joker_creates` and **`saved`**.
+   `saved` is derived from the stepped clone: Mr. Bones removed and the run going on. In 42404f6 it is
+   `scoring.py:1000-1020` (and `:575-591` for a debuffed hand): the last hand, the blind not beaten, the cumulative
+   ratio at least 0.25 (`jokers.py:2591-2604`; Lua `card.lua:3047-3048`). `game.py:785-794` reads it to choose round
+   won or game over. Only `breakdown` (debug strings) is recorded as not produced; no project code reads it.
+   The coordinator's earlier statement that nothing reads `saved` was wrong: 42404f6's engine reads it itself. The
+   original question text follows.
+
    - What the plan says: plan:209-211 requires parity for "every field `Scorer.bounds` returns ... whether or not a
      current caller reads it".
    - What each side has: 42404f6's `ScoreResult` has 12 fields (`py:engine/scoring.py:134-172`). Rust's `Score` has 6.
