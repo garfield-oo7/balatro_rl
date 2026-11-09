@@ -93,3 +93,9 @@ retraining the seeds on rust."
 | # | Decision | Rule taken from it |
 |---|---|---|
 | 21 | "Ok build out the fully native rust build": our observation features (honest summary, play menus and their what-if boards, run10's discard menu, the 42404f6 layout fixes, and whatever else the training env computes in Python per step) move to Rust, so a step hands Python one finished float buffer, ideally inside a Rust vector env | Its own thread and worktree (branch `rust-native-obs`), under the owner's standing flow: facts, then the advisor, then a plan back to the owner before anything is built. Bit-identical observations to the current route, proved by the oracle. The deck call (plan_speed.md step 1) is parked on jackdaw branch `score-api/deck-call` (b09b3c9) and not built further. A9 still holds: this runs in parallel and blocks neither Stage 3 nor retraining. Seeds: the native thread takes 785001-789999; this build thread keeps 780001-784999 |
+
+## Owner instruction, 10 Nov 2026: build the native observation in parallel, no approval gate
+
+| # | Instruction | Rule taken from it |
+|---|---|---|
+| 22 | "Try to build using multiple subagents in parallel and see what can be done ... The main idea is to have everything rust native. No need to ask me for approval if there are no blocking questions" | The native thread (`rust-native-obs`) goes facts, advisor plan, build without waiting for the owner, unless a question blocks. It splits the build across parallel Opus 5.5 sub-agents (no Fable), each on its own piece in its own worktree, with an integration step and the bit-equality oracle as the gate. Machine limits stay: Mac at most 4 processes in total across all sub-agents (builds and runs serialized through one queue); no builds or runs on Linux (editing code there is fine). Reviews: GPT-6.1-Sol |
