@@ -38,6 +38,12 @@ critic training on the new rules (the control)?
   | time, all six copies | about 14 h | about 1.5-2 h with gates and drift readouts |
   | condition | none | Sol's native build review AGREE before the freeze; the native lane smoke passed (build_notes, 10 Nov: two health gates, a mid-training recovery) |
 
+  **Variant B launch rule (coordinator, 10 Nov, decision (a)):** the `--native` lanes launch from a git checkout on
+  the Mac at the frozen commit, never from an rsync mirror (a non-git copy records `repo_commit` and `native_tree` as
+  null). Made from a bundle, since the branch is not pushed: `git bundle create /tmp/jru.bundle jackdaw-rust-upgrade`
+  on Linux, scp to the Mac, `git clone -b jackdaw-rust-upgrade jru.bundle ~/jru/wt_launch`, check out the frozen sha.
+  Before launch, a manifest written there must name `repo_commit` and `native_tree` (not null).
+
   **Evaluation is the same in both variants:** every panel game is played on the official wheel's dict route and
   recorded in `data/jackdaw_0.2.3/`, where the step-5 base rows are (b4349b6). Variant B therefore needs one change
   before the panels: `reevaluate.ROWS` points shop03_sK and shop02x_sK at `runs/jackdaw_0.2.3+scoreapi.597d581/`
