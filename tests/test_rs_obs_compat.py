@@ -6,24 +6,24 @@
   steps differ in 16 global columns).
 * Transferred states (`obsdiff/obs_py.py`, 2,251 states: the (vi) cases and 43 game-over states): each Game installed
   into a make_base_env() env with the test-only helper, the observation taken from the env's own path (the layer
-  included) is compared with 42404f6's. The layer passes an installed state through until its first native round
-  end. Stage 1's converter kept 42404f6's out-of-round values, so 2,251 of 2,251 were equal. Stage 2 decision 11: the
-  states now come from the Stage 2 converter (tests/parity/convert.py, with the run history). Injected states come from
-  `stage2/build/s1obs_py.py`; regen_compare.py shows every field other than the snapshot equal to the Stage 1 file.
-  Walk states come from the Stage 2 re-export of the Stage 0 walks (test_rs_support.S0_WALKS). The converter writes
-  Rust's own out-of-round values, so 1,388 are equal. The other 863 differ only in the layer's REBUILT_COLS, the class
-  of stage2.md decision 10. The native lockstep reads no converted state.
+  included) equals 42404f6's. Stage 2 decision 11: the states come from the Stage 2 converter (tests/parity/convert.py,
+  with the run history): injected states from `stage2/build/s1obs_py.py` (regen_compare.py: every other field equals
+  the Stage 1 file), walk states from the Stage 2 re-export of the Stage 0 walks (test_rs_support.S0_WALKS). The
+  converter writes Rust's own out-of-round values, so the layer is given the context it has natively (council round
+  1, Sol objection 2): each case carries its source 42404f6 state's `obs_record` (exporter.obs_record, state fields),
+  `install_game` passes it to `ObsCompat.installed(record)`, and the layer seeds its last-round record from it. With
+  mutation controls (a record field, a rebuilt column) and the pass-through control. The native lockstep reads no
+  converted state.
 * Rule checks for columns the lockstep does not reach ([6] blind_on_deck None, [123] disabled, [129] face debuff,
   [131]/[132], [234] urgency): the layer's formulas against 42404f6's on synthetic records.
 Data: JRU_LOCK (default /tmp/jru/obsdiff/lock43.jsonl.gz), JRU_OBS_CASES (default
-/tmp/jru/stage2_910/obs/cases_obs.jsonl.gz)."""
+/tmp/jru/stage2_910/obs/cases_obs_r1.jsonl.gz)."""
 from __future__ import annotations
 
 import collections
 import json
 import math
 import os
-import re
 import sys
 from pathlib import Path
 
@@ -36,7 +36,7 @@ import balatro_wrappers as bw  # noqa: E402
 import obs_compat as oc  # noqa: E402
 
 LOCK = os.environ.get("JRU_LOCK", "/tmp/jru/obsdiff/lock43.jsonl.gz")
-OBS_CASES = os.environ.get("JRU_OBS_CASES", "/tmp/jru/stage2_910/obs/cases_obs.jsonl.gz")   # stage2/build/s1obs_py.py
+OBS_CASES = os.environ.get("JRU_OBS_CASES", "/tmp/jru/stage2_910/obs/cases_obs_r1.jsonl.gz")   # stage2/build/s1obs_py.py
 OUT = os.environ.get("JRU_OUT", "/tmp/jru/stage1_build")
 LOCK_HINT = "make it with stage1/obsdiff/lock_py.py OUT 700101 700143 40 (py-42404f6, tapes in /tmp/jru/wb)"
 
@@ -95,57 +95,89 @@ def test_lockstep_zero_differing_columns():
     assert r["agg"].get("differ", 0) == 0, r["cols"]
 
 
-OBS_CASES_S1 = os.environ.get("JRU_OBS_CASES_S1", "/tmp/jru/obsdiff/cases_obs.jsonl.gz")   # Stage 1 converter's states
-# The converter mappings that write the out-of-round fields the layer rebuilds (convert.py MAPPING_PATHS B, C, D, H,
-# CHIPS); the paths are copied from tests/parity/convert.py (it imports 42404f6's engine, so it is not imported here).
-LAYER_PATHS = re.compile(r"\$\.(blind\..*|game\.chips|game\.blind_on_deck|round_resets\.blind_states\..*|"
-                         r"current_round\.(hands_left|discards_left))")
-REBUILT = {f"global[{c}]" for c in oc.REBUILT_COLS}
+def _snap(c):
+    return c["snap"] if "snap" in c else S.tape_rows(os.path.join(S.S0_WALKS, f"w{c['seed']}.jsonl.gz"))[c["t"]]["snap"]
 
 
-def _snap(c, walks, ext):
-    return c["snap"] if "snap" in c else S.tape_rows(os.path.join(walks, f"w{c['seed']}.jsonl{ext}"))[c["t"]]["snap"]
-
-
-def test_transferred_states_stay_equal_through_the_env():
-    """Stage 2 decision 11, re-pointed to the final converter. Stage 1 counted 2,251 of 2,251 equal; the Stage 2
-    converter gives 1,388. Every column outside the layer's REBUILT_COLS stays equal on all 2,251. The other 863 differ
-    only in REBUILT_COLS: the converter now writes Rust's own out-of-round values (mappings B, C, D, H: the refill at
-    cash out, the emptied blind, chips 0, the blind on deck), and `ObsCompat.installed` passes an installed state
-    through until its first native round end (obs_compat.py:145-152), so the layer cannot rebuild 42404f6's values
-    for it. Attribution, paired with the Stage 1 file by (id, seed, t): every one of the 863 has a snapshot that
-    differs from Stage 1's on a B/C/D/H path, and no case with a snapshot equal to Stage 1's differs. This is the class
-    of stage2.md decision 10 (`global` outside a round on installed states); Stage 1's lockstep (the two tests above)
-    stays the evidence for those columns (notes_9_10.md, Follow-up 1)."""
-    import canon
+def _transferred(cases, record=True, edit=None):
+    """(n, equal, Counter of differing columns, ids that differ). Each case installed with its source state's
+    `obs_record` (record=True) or without it (the Stage 1 pass-through); `edit(c)` may change a case first."""
     env = bw.RunWrapper(bw.make_base_env())
     env.reset(seed=710002)
     n = equal = 0
-    bad = collections.Counter()
-    outside, unattributed = [], []
-    paired = os.path.exists(OBS_CASES_S1) and os.path.isdir(S.S0_TAPES)    # the attribution needs Stage 1's data
-    assert paired, f"attribution evidence missing: {OBS_CASES_S1} / {S.S0_TAPES} (a skipped check is not evidence)"
-    olds = S.lines(OBS_CASES_S1) if paired else None
-    for c in S.lines(S.require(OBS_CASES)):
-        o = next(olds) if paired else None
-        assert not paired or ((o["id"], o["seed"], o["t"]) == (c["id"], c["seed"], c["t"]) and o["obs"] == c["obs"])
-        snap = _snap(c, S.S0_WALKS, ".gz")
-        obs = S.install_game(env, S.game_from_snap(snap))
+    bad, ids = collections.Counter(), []
+    for c in cases:
+        if edit is not None:
+            c = edit(c)
+        obs = S.install_game(env, S.game_from_snap(_snap(c)), c["obs_record"] if record else None)
         d = diff_cols(c["obs"], c["shape"], c["dtype"], obs)
         n += 1
         equal += not d
         bad.update(d)
-        if set(d) - REBUILT:
-            outside.append((c["id"], sorted(set(d) - REBUILT)))
-        if paired and d and not any(LAYER_PATHS.fullmatch(p.split(":")[0].strip())
-                         for p in canon.diff(_snap(o, S.S0_TAPES, ""), snap)):
-            unattributed.append(c["id"])
+        if d:
+            ids.append(c["id"])
     bw.make_base_env()
-    assert n == 2251 and not outside, outside[:5]
-    assert not unattributed, unattributed[:5]
-    assert equal == 1388, (equal, dict(bad))
-    if not paired:
-        pytest.skip(f"attribution not checked: {OBS_CASES_S1} or {S.S0_TAPES} missing (Stage 1 obsdiff data)")
+    return n, equal, bad, ids
+
+
+def test_transferred_states_stay_equal_through_the_env():
+    """Stage 2 council round 1 (Sol objection 2): every one of the 2,251 transferred states, installed with the layer's
+    last-round record seeded from its source 42404f6 state (`obs_record`: state fields, never observation columns;
+    `ObsCompat.installed(record)`), gives 42404f6's observation exactly, every key and element."""
+    n, equal, bad, _ = _transferred(S.lines(S.require(OBS_CASES)))
+    assert n == 2251 and equal == n, dict(bad)
+
+
+def _out_of_round(k=40):
+    """The first k cases outside a round (where the layer rebuilds REBUILT_COLS)."""
+    out = []
+    for c in S.lines(S.require(OBS_CASES)):
+        if c["phase"] in oc.OUT_OF_ROUND:
+            out.append(c)
+            if len(out) == k:
+                break
+    return out
+
+
+def test_control_without_the_record_the_installed_state_is_passed_through():
+    """Control: the same cases installed without the record (the Stage 1 pass-through) differ, in REBUILT_COLS only:
+    the Stage 2 converter writes Rust's own out-of-round values, which the layer rebuilds only from a record."""
+    cases = _out_of_round()
+    n, equal, bad, _ = _transferred(cases, record=False)
+    assert equal < n and set(bad) <= {f"global[{c}]" for c in oc.REBUILT_COLS}, dict(bad)
+
+
+@pytest.mark.parametrize("field,value", [("chips", lambda v: v + 1), ("hands_left", lambda v: v + 1),
+                                         ("discards_left", lambda v: v + 1), ("blind.chips", lambda v: v * 2),
+                                         ("blind.boss", lambda v: not v), ("phase", lambda v: "blind_select")])
+def test_mutation_a_corrupted_record_field_is_caught(field, value):
+    """Mutation control: one record field changed on every out-of-round case that has a round behind it; each changed
+    field must make some case differ (the gate reads every field it is given)."""
+    def edit(c):
+        c = json.loads(json.dumps(c))
+        r = c["obs_record"]
+        if "." in field:
+            a, b = field.split(".")
+            r[a][b] = value(r[a][b])
+        else:
+            r[field] = value(r[field])
+        return c
+    cases = [c for c in _out_of_round(200) if c["obs_record"]["blind"] is not None
+             and (field != "phase" or c["phase"] == "shop")]
+    assert cases
+    n, equal, bad, _ = _transferred(cases, edit=edit)
+    assert equal < n, (field, n)
+
+
+@pytest.mark.parametrize("col", [13, 18, 19, 124, 7])
+def test_mutation_a_corrupted_rebuilt_column_is_caught(col):
+    """Mutation control: one REBUILT_COLS value of 42404f6's observation changed on an installed out-of-round state:
+    the comparison must fail on that column."""
+    c = next(c for c in _out_of_round(200) if c["obs_record"]["blind"] is not None and c["phase"] == "shop")
+    c = json.loads(json.dumps(c))
+    c["obs"]["global"][col] += 0.5
+    n, equal, bad, _ = _transferred([c])
+    assert equal == 0 and set(bad) == {f"global[{col}]"}, dict(bad)
 
 
 # ---------------------------------------------------------------- rules for columns the lockstep does not reach

@@ -1,4 +1,4 @@
-"""Stage 2 follow-up 1 (decision 11) COPY of stage1/obsdiff/obs_py.py: the same cases, `snap` from the Stage 2
+"""Stage 2 follow-up 1 (decision 11) and follow-up 3 (council r1: `obs_record` per case) COPY of stage1/obsdiff/obs_py.py: the same cases, `snap` from the Stage 2
 converter (tests/parity/convert.py) with the walk's history (exporter.Tracker); copy_diff_f1.txt lists the changes.
 
 Stage 1 Q2 obsdiff PROTOTYPE, Python side: a copy of stage0/vi/export_py.py (same states, same edits) that records
@@ -86,6 +86,7 @@ def emit(seed, t, variant, gs, with_snap):
            "obs": {k: v.tolist() for k, v in o.items()}, "dtype": {k: str(v.dtype) for k, v in o.items()},
            "shape": {k: list(v.shape) for k, v in o.items()}}
     if with_snap: rec["snap"] = snap_of(gs)
+    rec["obs_record"] = S1.X.obs_record(gs)   # council r1: the layer's installed-state record (state fields only)
     out.write(json.dumps(rec) + "\n"); nid += 1
     counts[variant] = counts.get(variant, 0) + 1
 

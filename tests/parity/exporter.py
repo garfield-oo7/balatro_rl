@@ -194,6 +194,27 @@ def snap(gs, hist: C.History | None, off=frozenset()) -> dict:
     return json.loads(json.dumps(canon.to_json_compatible(C.convert(gs, hist, off))))
 
 
+def obs_record(gs) -> dict:
+    """The 42404f6 state fields that seed the obs_compat layer's last-round record on an installed state (Stage 2
+    council round 1, Sol objection 2; scripts/obs_compat.py `ObsCompat.installed(record)`). State fields only, never an
+    observation column: the blind 42404f6 still holds out of round (it keeps the beaten blind to the next SelectBlind,
+    game.py:179) with the fields its encoder reads (observation.py:749-764, 802-813), the chips, hands and discards it
+    still holds (it resets them at SelectBlind, game.py:180, run_init.py:382-383), the phase and the pack's return
+    phase. JSON-safe (canon's non-finite float form)."""
+    b = gs.get("blind")
+    blind = None
+    if b is not None:
+        cfg = getattr(b, "debuff_config", {}) or {}
+        blind = {"key": b.key, "chips": b.chips, "mult": float(b.mult), "boss": bool(b.boss),
+                 "disabled": bool(b.disabled), "debuff_suit": cfg.get("suit"), "debuff_face": cfg.get("is_face") == "face"}
+    cr = gs.get("current_round", {})
+    ret = gs.get("shop_return_phase")
+    rec = {"phase": phase(gs), "blind": blind, "chips": gs.get("chips", 0), "hands_left": int(cr.get("hands_left", 0)),
+           "discards_left": int(cr.get("discards_left", 0)),
+           "pack_return_phase": None if ret is None else (ret.value if hasattr(ret, "value") else str(ret))}
+    return json.loads(json.dumps(canon.to_json_compatible(rec)))
+
+
 def memo(gs):
     v = gs.get("discards_left")
     return None if v is None else int(v)

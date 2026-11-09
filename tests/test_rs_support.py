@@ -264,7 +264,7 @@ def summarise(results: list[tuple[dict, dict]]) -> dict:
 
 
 # ---------------------------------------------------------------- TEST-ONLY: install a converted Game (decision 7)
-def install_game(env, game: Game) -> None:
+def install_game(env, game: Game, record: dict | None = None) -> None:
     """Put `game` in place of the live run of `env` (a RunWrapper or a CompatGymEnv) and rebuild what `reset` builds
     from it: the engine summary, the free-move count, the action table, the stashed mask, the hand memo, the
     observation-compat record and RunWrapper's cache and counters (as if the episode had been reset into this state).
@@ -275,7 +275,11 @@ def install_game(env, game: Game) -> None:
     tallies `not_ported_count` and `hand_reads`, upstream's `_episode_count`, and the table generator `_np_rng` (an
     unseeded reset keeps it too). TEST-ONLY, pinned to the jackdaw 0.2.3 wheel: writes upstream's private
     `DirectAdapter._game`, `BalatroEnvironment._state`, `_free_moves` and `_step_count`. Returns the observation of the
-    installed state as reset and step hand it out (through `_output`: with copy=False, the env's buffer views)."""
+    installed state as reset and step hand it out (through `_output`: with copy=False, the env's buffer views).
+    `record`: the source 42404f6 state's fields (tests/parity/exporter.py `obs_record`, written beside the converted
+    snapshot); with it the obs_compat layer's last-round record is seeded as the native path would have written it
+    (`ObsCompat.installed(record)`, Stage 2 council round 1). Without it the layer passes the state through until its
+    first native round end (Stage 1 behaviour)."""
     from jackdaw.env.balatro_env import _action_mask_to_game, _rust_view
     import balatro_wrappers as bw
     rw = env if isinstance(env, bw.RunWrapper) else None
@@ -292,7 +296,7 @@ def install_game(env, game: Game) -> None:
     info = {"game": game, "state": state, "shop_splits": splits, "observation": obs, "action_mask": mask}
     gmask = _action_mask_to_game(mask)
     base._hand_memo = None  # noqa: SLF001
-    base.obs_compat.installed()
+    base.obs_compat.installed(None if record is None else canon.from_json_compatible(record))
     base._action_table = base._enumerate_actions(gmask, info)  # noqa: SLF001
     base._episode_max_ante = state.ante  # noqa: SLF001
     base._episode_blinds_beaten = 0  # noqa: SLF001
@@ -398,12 +402,14 @@ def diff_context(py_snap: dict, rs_dict: dict) -> dict:
             "rs_temp_reroll": rs_rr.get("temp_reroll_cost") is not None}
 
 
-def matched_diff(py_snap: dict, rs_dict: dict) -> dict[str, list]:
+def matched_diff(py_snap: dict, rs_dict: dict, skip: bool = True) -> dict[str, list]:
     """The state difference outside IGNORE and the known timing conventions, with cards matched by sort_id rank (Stage
     0 analyze.py), not by list position (step 7 change 4). Rust's `sim.pending_deck_bottom` (a Standard pick parked until
     the pack closes) is read as the deck's bottom. Keys: "$.areas.<area>[*].<field>" for a field of the same card,
     "MOVE:<py area>-><rs area>" for a card in another area, "ORDER:<area>" for the same cards in another order, and every
-    non-card path (with [*] for list indices). Values: up to a few "card: py != rs" strings."""
+    non-card path (with [*] for list indices). Values: up to a few "card: py != rs" strings. skip=False: the raw
+    transfer difference, nothing skipped (no IGNORE, BS_IGNORE or known timing): test_rs_convert's `tdiff`, so the
+    suite has one comparison definition (Opus round 1, C3b)."""
     ctx = diff_context(py_snap, rs_dict)
     a, b = norm_ids(py_snap), norm_ids(rs_dict)
     for d in (a, b):
@@ -413,7 +419,9 @@ def matched_diff(py_snap: dict, rs_dict: dict) -> dict[str, list]:
     out: dict[str, list] = {}
     bs = ctx["phase_py"] == "blind_select" and ctx["phase_rs"] == "blind_select"
 
-    def skip(k, card=None):
+    def skip_key(k, card=None):
+        if not skip:
+            return False
         return (any(re.fullmatch(p, k) for p in IGNORE) or (bs and k in BS_IGNORE) or known_timing(k, ctx, card))
 
     loc_a = {c["sort_id"]: (ar, c) for ar in CARD_AREAS for c in a["areas"].get(ar, [])}
@@ -427,7 +435,7 @@ def matched_diff(py_snap: dict, rs_dict: dict) -> dict[str, list]:
         for ln in canon.diff(ea[1], eb[1], path=f"$.areas.{ea[0]}[*]", limit=1000):
             k, _, vals = ln.partition(": ")
             k = re.sub(r"\[\d+\]", "[*]", k)
-            if not skip(k, ea[1]):
+            if not skip_key(k, ea[1]):
                 out.setdefault(k, []).append(f"{ea[1].get('front') or ea[1].get('center')}: {vals}")
     for ar in CARD_AREAS:
         sa = [c["sort_id"] for c in a["areas"].get(ar, [])]
@@ -439,7 +447,7 @@ def matched_diff(py_snap: dict, rs_dict: dict) -> dict[str, list]:
     for ln in canon.diff(a2, b2, limit=100000):
         k, _, vals = ln.partition(": ")
         k = re.sub(r"\[\d+\]", "[*]", k)
-        if not skip(k):
+        if not skip_key(k):
             out.setdefault(k, []).append(vals)
     return out
 

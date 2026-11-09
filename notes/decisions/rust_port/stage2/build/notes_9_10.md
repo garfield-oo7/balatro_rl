@@ -405,3 +405,124 @@ HEAD cce519a. The limits were unchanged: 1 Linux core (`taskset -c 6`), no seeds
 
 - None from this follow-up. F1-1 (the obs compat count under decision 10) and F1-2 (callers must pass `next_action`)
   still stand.
+
+## Follow-up 3 (council r1)
+
+GPT-6.1-Sol's blocking objection 2 (`notes/decisions/advisor/rust_port/stage2_sol.md`): transferred-state
+observations were accepted through column exclusions. Those exclusions were the 1,388 / 2,251 in
+`test_rs_obs_compat` and the 860 `obs_compat_installed` classifications in the honest A gate. HEAD bd04de4. The limits
+were unchanged: 1 core (`taskset -c 6`), no new game seeds, and no commits. `scripts/rust_score.py` and
+`tests/test_rs_score_*` were not touched.
+
+### Result
+
+| Acceptance item | Result |
+|---|---|
+| `test_rs_obs_compat`: transferred states | **2,251 / 2,251 equal** on every key and element |
+| Native lockstep | Unchanged: 1,054 steps, 0 differing; with the layer off, 463 differ |
+| Honest A gate | `global` **2,151 / 2,151 equal**. 0 `obs_compat_installed`; the class is removed from `test_rs_feat_support.honest_record`. The other counts are unchanged (dna_held_copy 3, combos 5,286) |
+| Legacy A gate | Compares no `global` (keys `hand_summary`, `menu`), so it has 0 such classifications. Passes unchanged |
+| Mutation controls | `test_rs_obs_compat`: 6 record fields and 5 rebuilt columns, each caught. Honest gate: 3 columns, 3 record fields and the record withheld, each reported as `global` unexplained. The unmutated record is equal |
+| Pass-through control | Installed without the record (the Stage 1 behaviour), the same states differ, in REBUILT_COLS only |
+| Full strict suite | see "Suite" below |
+
+### The route
+
+The layer is given the context it has natively. Nothing copies an observation column.
+
+- **`tests/parity/exporter.py` `obs_record(gs)`** (42404f6 side). It reads the source 42404f6 state's fields:
+  - the blind it still holds out of round: `key`, `chips`, `mult`, `boss`, `disabled`, the debuff suit, and the face
+    debuff. 42404f6 keeps the beaten blind until the next SelectBlind (`game.py:179`);
+  - `chips`, and `current_round.hands_left` / `discards_left`. 42404f6 resets these at SelectBlind (`game.py:180`,
+    `run_init.py:382-383`); its own out-of-round changes to hands and discards are already in them;
+  - the phase and `shop_return_phase`.
+
+  The record is JSON-safe (canon form).
+- **`scripts/obs_compat.py`**: `ObsCompat.installed(record=None)` and `record_from_fields(f)`. These write the
+  last-round record and the post-round flag by the rules `apply` uses natively:
+  - **record:** the blind's BLIND_COLS values come from its fields with the encoder's formulas (`blind_cols_of`:
+    [18] `_log_scale(chips)`, [122] boss, [123] disabled, [124] mult / 4, [125]-[128] the debuff suit one-hot, [129]
+    the face debuff). These are the formulas whose output the native path copies from the last hand-play row. The
+    record's blind chips, chips, hands and discards come straight from the fields;
+  - **rule D:** `next_on_deck` = `_NEXT_BLIND` of the slot of the blind just played (`bl_small` Small, `bl_big` Big,
+    otherwise Boss);
+  - **rule A:** `after_boss` = that slot is Boss;
+  - **post-round:** set for round eval, the shop, or a pack opened from the shop. A pack opened from blind select (a
+    skip tag's pack) is not post-round, as natively;
+  - **no blind** (no round played yet): the run-start record, as `new_episode` writes it.
+
+  `installed()` with no record keeps the Stage 1 pass-through. The native path (`new_episode`, `apply`, `_rebuild`) is
+  not changed.
+- **`tests/test_rs_support.install_game(env, game, record=None)`** passes the record to `installed()` (decoded from
+  canon form).
+- **Data:**
+  - `stage2/build/s1obs_py.py` writes `obs_record` with every case. The output is
+    `/tmp/jru/stage2_910/obs/cases_obs_r1.jsonl.gz` (sha256 01c429cd5962b358). Apart from `obs_record`, its 2,251
+    records equal the Follow-up 1 file field for field (0 differences); snapshot drift 0.
+  - For the 2.1 golden records, `stage2/build/golden_obsrec_py.py` (new) writes a sidecar per seed:
+    `/tmp/jru/stage2_910/obsrec/{honest,legacy}/s*.jsonl.gz` (honest 2,151 records, legacy 2,147; sha256 of the
+    concatenation c55644334522b5ad).
+  - It replays golden_py's run 2 exactly (the same walk, hook and SWAP states, without the guarded Python answers).
+    On every state it asserts that the converted snapshot and every observation key equal the golden record's, and
+    that no golden record is left over.
+  - The golden files are not rewritten. `manifest.tsv` pins them, and they are shared with the other helpers' tests.
+    `test_rs_feat_support.obs_record_of(rec)` reads the record's own `obs_record`, or else the sidecar, checked
+    against the record's seed, step and phase. A missing sidecar fails; it does not skip.
+- Seed check: `check_seeds_910.py` on the new files gives 245 files, 6,549 records, seeds 700101-751204 (the existing
+  Stage 0 and golden seeds), 0 violations.
+
+Every installed state is now exact. No state needed an exclusion.
+
+### Not changed, for the coordinator
+
+- `tests/test_rs_honest_facedown.py` (not on this follow-up's edit list) still has its own copy of the old rule:
+  `global` outside a round, in REBUILT_COLS only, is skipped (`_compare`, lines 53-54). Its T2 records
+  (`/tmp/jru/stage2_1113/t11`) carry no `obs_record`, so `transfer` installs them with the pass-through. Making that
+  test exact needs two changes:
+  - `t11/t11_py.py` writes `obs_record` in its walk sidecar;
+  - the rule is deleted.
+- These tests still call `install_game` without a record: `test_rs_aura`, `test_rs_run_wrapper`,
+  `test_rs_cap_refusal`, `test_rs_sixth_sense`, `test_rs_g12_obs`, `test_rs_convert_g12`, `test_rs_feat_ported`,
+  `test_rs_harness` and `test_rs_score_saved`. They do not compare `global` with 42404f6 on an out-of-round installed
+  state, so the pass-through changes nothing they assert. All of them pass.
+
+### Opus round 1 items (R1, R3, C3b)
+
+- **R1:** the dead `pytest.skip` and the `if paired` branches in `test_rs_obs_compat.py` are gone. The Follow-up 1
+  attribution test (the Stage 1 pairing, `OBS_CASES_S1`, `LAYER_PATHS`) is replaced by the exact-equality test, its
+  mutation controls and the pass-through control. The one `pytest.skip` left in the file is `_py_hands` (no 42404f6
+  install); with `JRU_GATE=1` it would fail.
+- **R3:** `LAYER_PATHS` is removed, which leaves one copy of the mapping path regexes: `test_rs_convert.PATHS`.
+  `test_rs_convert.py::test_mapping_paths_pinned_to_convert_py` reads `MAPPING_PATHS` from the source of
+  `tests/parity/convert.py` and asserts:
+  - every class pattern equals the source, except B and I;
+  - B and I are the stated widenings (`WIDENED`: source pattern, widened pattern, added paths, reason). Each still
+    matches the source's sample paths and adds only `$.areas.deck[*].debuff` (B, class Z) and `$.game.dollars` (I);
+  - the source mappings not class-tested (`E`, `CHIPS`) are listed.
+
+  This pinning found one existing drift. `PATHS["F"]` lacked the source's `sim.pending_deck_bottom[*]` alternative,
+  which `tdiff` never emits, because it folds the pending cards into the deck. It is now the source pattern.
+- **C3b:** `test_rs_support.matched_diff(py, rs, skip=True)` has a `skip=False` mode: the raw transfer difference,
+  with no IGNORE, BS_IGNORE or known-timing skip. `test_rs_convert.tdiff(rs, py)` is now
+  `S.matched_diff(rs, py, skip=False)`, so the suite has one comparison definition.
+  - Equivalence: on all 3,811 transfer pairs of the class data (the full transfer, every one-mapping-off pair and the
+    history-cleared pairs), the old `tdiff` and the new one give the same key sets (0 differences). The tests read only
+    the keys. The values now use `matched_diff`'s "card: a != b" form.
+  - Result: `test_rs_convert.py`, `test_rs_convert_partb.py`, `test_rs_harness.py` and `test_rs_t2_replay.py` with
+    `JRU_GATE=1 JRU_P1_STRICT=1`: 62 passed. Every mapping class still shows with its mapping off and never with it on.
+
+### Suite
+
+`JRU_GATE=1 JRU_P1_STRICT=1 ... tests/test_rs_*.py tests/test_fast_enumeration.py` (core 6, shared with the saved
+helper; 73 min): **432 passed, 0 failed, 0 skipped** (`JRU_GATE=1` fails any skip), 1 warning (torch,
+`test_rs_feat_ported.py:160`). Log: `/tmp/jru/stage2_910/suite_f3/suite.log`. The slowest test is the honest A gate
+(414 s). The T tests (`test_rs_p1_replay`, `test_rs_t2_replay`) and the C tests pass unchanged.
+
+### Commands
+
+```bash
+B=notes/decisions/rust_port/stage2/build; P42="taskset -c 6 env OMP_NUM_THREADS=1 $HOME/.cache/jdvenvs/py-42404f6/bin/python -I"
+$P42 $B/s1obs_py.py /tmp/jru/stage2_910/obs/cases_obs_r1.jsonl.gz                       # 2,251 cases, drift 0
+for m in honest legacy; do $P42 $B/golden_obsrec_py.py /tmp/jru/stage2_testdata/golden /tmp/jru/stage2_910/obsrec $m; done
+JRU_P1_STRICT=1 taskset -c 6 env OMP_NUM_THREADS=1 $HOME/.cache/jdvenvs/py-rust023/bin/python -m pytest -q -p no:cacheprovider -rs tests/test_rs_*.py tests/test_fast_enumeration.py
+```

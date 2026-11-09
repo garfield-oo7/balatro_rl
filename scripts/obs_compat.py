@@ -125,6 +125,45 @@ class _Record:
     after_boss: bool = False             # rule A
 
 
+_SLOT_OF_KEY = {"bl_small": "Small", "bl_big": "Big"}                # every other blind is a boss (the Boss slot)
+
+
+def blind_cols_of(blind: dict | None) -> tuple:
+    """The BLIND_COLS values the native path copies from the last hand-play row, from the blind's fields: the base
+    encoder's formulas (42404f6 observation.py:762 [18] `_log_scale(blind chips)`, :802-813 [122] boss, [123] disabled,
+    [124] mult / 4, [125]-[128] the debuff suit one-hot in Hearts, Diamonds, Clubs, Spades order, [129] a face debuff;
+    the same formulas give 0 differing columns in hand play, Stage 1 lockstep). All zero without a blind."""
+    if blind is None:
+        return (0.0,) * len(BLIND_COLS)
+    suits = ("Hearts", "Diamonds", "Clubs", "Spades")
+    return (_log_scale(_finite(float(blind["chips"]))), float(bool(blind["boss"])), float(bool(blind["disabled"])),
+            float(blind["mult"]) / 4.0, *(float(blind.get("debuff_suit") == x) for x in suits),
+            float(bool(blind.get("debuff_face"))))
+
+
+def record_from_fields(f: dict) -> tuple["_Record", bool]:
+    """(last-round record, post-round flag) for an installed state, from its source state's fields (exporter
+    `obs_record`), by the rules `apply` writes them with natively:
+    * the record of the last round: that round's blind (42404f6 keeps it out of round), its columns
+      (`blind_cols_of`), the chips, hands and discards held (42404f6 keeps them to the next SelectBlind; its own
+      out-of-round changes to hands and discards are in them, as the H rule adds Rust's); no blind = no round played
+      yet = the run-start record (0, 0, no blind, chips 0), as `new_episode`;
+    * rule D: the next blind on deck after the blind played (`_NEXT_BLIND` of its slot); rule A: the blind was a boss;
+    * post-round: a round ended and no blind select since: round eval, the shop, or a pack opened from the shop (a pack
+      opened from blind select, a skip tag's, is not post-round: `apply` clears the flag at blind select). A missing
+      pack return phase is read as the shop, as the converter does (convert.py `shop_return_phase`)."""
+    blind = f.get("blind")
+    on_deck = None if blind is None else _SLOT_OF_KEY.get(blind["key"], "Boss")
+    bchips = 0.0 if blind is None else _finite(float(blind["chips"]))
+    rec = _Record(blind_cols=blind_cols_of(blind), blind_chips=bchips, chips=_finite(float(f["chips"])),
+                  hands_left=int(f["hands_left"]), discards_left=int(f["discards_left"]),
+                  next_on_deck=_NEXT_BLIND.get(on_deck), after_boss=on_deck == "Boss")
+    ph = f["phase"]
+    post = blind is not None and (ph in ("round_eval", "shop")
+                                  or (ph == "pack_opening" and (f.get("pack_return_phase") or "shop") == "shop"))
+    return rec, post
+
+
 class ObsCompat:
     """Rebuilds 42404f6's `global` timing columns. One per env; `new_episode` at reset, `installed` when a state is
     put in from outside, `apply` on every observation the env hands out (in place)."""
@@ -142,14 +181,20 @@ class ObsCompat:
         self._rr: float | None = None          # the [21] rule's value for this round (None: pass through)
         self._rr_read = False                  # the round's fields were read after a native SelectBlind
 
-    def installed(self) -> None:
-        """A state from outside (a transferred 42404f6 state): pass through until its first native round end."""
+    def installed(self, record: dict | None = None) -> None:
+        """A state from outside (a transferred 42404f6 state). Without `record`: pass through until its first native
+        round end. With `record` (the source state's fields, tests/parity/exporter.py `obs_record`): the last-round
+        record and the post-round flag are set as the native path would have set them (`record_from_fields`), and the
+        out-of-round columns are rebuilt from the first observation on."""
         self._rec = _Record()
         self._active = False
         self._post_round = False
         self._last_hand = None
         self._prev = None
         self._rr, self._rr_read = None, False
+        if record is not None:
+            self._rec, self._post_round = record_from_fields(record)
+            self._active = True
 
     def apply(self, glob, game, prev_state=None, action_type: int | None = None) -> None:
         if not self.enabled:

@@ -82,10 +82,37 @@ def game_of(rec) -> Game:
     return Game.from_dict(canon.from_json_compatible(rec["snap"]))
 
 
+# Council round 1 (Sol objection 2): the obs_compat layer's installed-state record (exporter.obs_record, the source
+# 42404f6 state's fields) for the 2.1 golden records, a sidecar per seed (stage2/build/golden_obsrec_py.py; the golden
+# files themselves are unchanged). Other records carry it as `obs_record` or hold no out-of-round state.
+OBSREC = Path(os.environ.get("JRU_S2OBSREC", "/tmp/jru/stage2_910/obsrec"))
+
+
+@functools.lru_cache(maxsize=None)
+def _golden_obsrec(mode: str, seed: int) -> dict:
+    p = OBSREC / mode / f"s{seed}.jsonl.gz"
+    if not p.exists():
+        raise FileNotFoundError(f"{p} missing: stage2/build/golden_obsrec_py.py (notes_9_10.md, Follow-up 3)")
+    return {r["step"]: r for r in lines(p)}
+
+
+def obs_record_of(rec) -> dict | None:
+    """The record's obs_compat installed-state record: its own `obs_record`, else the golden sidecar's (checked against
+    the record's seed, step and phase), else None (the Stage 1 pass-through)."""
+    if "obs_record" in rec:
+        return rec["obs_record"]
+    if rec.get("mode") in ("legacy", "honest") and "step" in rec and "seed" in rec:
+        r = _golden_obsrec(rec["mode"], rec["seed"])[rec["step"]]
+        assert r["phase"] == rec["phase"], (rec["seed"], rec["step"])
+        return r["obs_record"]
+    return None
+
+
 def transfer(env: HandSummaryWrapper, rec, game: Game | None = None) -> dict:
-    """Install the record's state into `env`, set the memo, and return the wrapper's observation."""
+    """Install the record's state into `env` (with its obs_compat record, `obs_record_of`), set the memo, and return
+    the wrapper's observation."""
     game = game_of(rec) if game is None else game
-    o = S.install_game(env.env, game)
+    o = S.install_game(env.env, game, obs_record_of(rec))
     env.memo.value = rec["memo_discards_left"]
     env.score_check = dict.fromkeys(env.SCORE_KEYS, 0)
     return env._augment(o)  # noqa: SLF001
@@ -313,15 +340,9 @@ def honest_record(env, rec, g: Gate, keys=HONEST_KEYS) -> dict:
             g.equal[key] += 1
             continue
         if key in ("global", "hand_card"):
+            # no class for `global` (council round 1: the `obs_compat_installed` class is removed; the layer is
+            # seeded with the source state's record on install, so every column must be equal)
             cols = base_obs_diff(rec, obs, key)
-            if key == "global" and rec["phase"] in obs_compat.OUT_OF_ROUND and set(cols) <= set(obs_compat.REBUILT_COLS):
-                # the base encoder's own output on an installed state (no Stage 2 code writes `global`): the
-                # obs_compat timing columns, which the layer rebuilds from its per-episode last-round record in native
-                # play (Stage 1 decision 2: 0 differing columns in lockstep) and passes through on an installed state
-                g.classified[key, "obs_compat_installed"] += 1
-                for c in cols:
-                    g.extra[f"global_col|{c}"] += 1
-                continue
             g.unexplained.append((T.rid(rec), key, {"phase": rec["phase"], "columns": cols[:40]}))
             continue
         if key == "hand_summary":

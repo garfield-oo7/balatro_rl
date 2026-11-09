@@ -10,12 +10,11 @@ the combo list, per combo low / high totals and every COMPARED_FIELDS field of b
   SWAP states included, and on every face-down 2.3 fixture (test_rs_discard_gate). Follow-up 1 found one column,
   [232], that differs when a face-down card and a debuffed card share a hand (test_rs_honest_facedown); the port
   scatters that column back.
-- Outside a round `global` differs on 860 installed states, only in obs_compat's rebuilt timing columns
-  (REBUILT_COLS: [7, 8, 9, 13, 14, 18, 19, 20, 122, 124, 127, 128, 130, 226]). No Stage 2 code writes `global`. On an
-  installed state the converter's B, C, D, H and A mappings put the state in Rust's timing and obs_compat passes it
-  through (it has no last-round record); in native play it rebuilds those columns to 42404f6's values (Stage 1 decision
-  2, 0 differing columns in lockstep; here the 2.2 native replay shows `global` equal on all 792 hand-play states).
-  Classified under plan:327-337 outcome (ii) as obs_compat's, reported in notes_678.md.
+- `global` is equal on every record, the 860 installed out-of-round states included (council round 1, Sol objection
+  2): the converter's B, C, D, H and A mappings put such a state in Rust's timing, and the obs_compat layer is seeded on
+  install with the source 42404f6 state's last-round record (exporter.obs_record, the golden sidecar from
+  stage2/build/golden_obsrec_py.py), as it would have written it natively; it then rebuilds those columns to 42404f6's
+  values. The former `obs_compat_installed` class is removed.
 """
 from __future__ import annotations
 
@@ -36,9 +35,10 @@ def test_honest_A_gate_on_every_21_record():
     for k in ("hand_summary", "menu", "menu_high"):
         assert g.equal[k] == 2148 and g.classified[k, "dna_held_copy"] == 3, k
     assert g.equal["menu_hidden"] == g.equal["hand_card"] == 2151
-    assert g.equal["global"] == 1291 and g.classified["global", "obs_compat_installed"] == 860
+    assert g.equal["global"] == 2151 and not any(k == "global" for k, _ in g.classified)
     assert set(g.classified) == {("hand_summary", "dna_held_copy"), ("menu", "dna_held_copy"),
-                                 ("menu_high", "dna_held_copy"), ("global", "obs_compat_installed")}
+                                 ("menu_high", "dna_held_copy")}
+    assert not any("obs_compat_installed" in k for k in g.extra)
     x = g.extra
     assert x["need_equal"] == x["visible_equal"] == x["combo_list_equal"] == x["honest_mismatch_reasons_equal"] == 1171
     assert x["combos"] == 5286 and x["combo_low_high_type_equal"] == 5283
@@ -73,8 +73,42 @@ def test_honest_score_check_replay_equals_42404f6():
     assert c["plays"] == 645 and c["checked_py"] == c["checked_rs"] == c["last_equal"] == 10
 
 
-def test_obs_compat_class_control():
-    """Control: the obs_compat class covers only out-of-round phases and only the rebuilt columns."""
+def _installed_shop_record():
+    """The first golden honest record in the shop after a round (the layer rebuilds REBUILT_COLS there)."""
+    for rec in F.golden_all("honest"):
+        if rec["phase"] == "shop" and F.obs_record_of(rec)["blind"] is not None:
+            return rec
+    raise AssertionError("no shop record")
+
+
+@need_s2
+@pytest.mark.parametrize("what", ["column 13", "column 18", "column 124", "record chips", "record hands_left",
+                                  "record blind.chips", "no record"])
+def test_mutation_controls_on_an_installed_state(what):
+    """Council round 1 mutation controls: on an installed out-of-round state, one REBUILT_COLS value of 42404f6's
+    `global`, one field of the obs_compat record, or the record withheld (the Stage 1 pass-through) must make the gate
+    report `global` unexplained; the unmutated record is equal."""
+    import copy
     import obs_compat
-    assert "selecting_hand" not in obs_compat.OUT_OF_ROUND
-    assert 211 not in obs_compat.REBUILT_COLS and 0 not in obs_compat.REBUILT_COLS
+    rec = _installed_shop_record()
+    env = F.stack("honest")
+    g = F.Gate(F.HONEST_KEYS)
+    F.honest_record(env, rec, g)
+    assert not g.unexplained and g.equal["global"] == 1
+    bad = copy.deepcopy(rec)
+    bad["obs_record"] = copy.deepcopy(F.obs_record_of(rec))
+    kind, name = what.split(" ", 1) if what != "no record" else ("none", "")
+    if kind == "column":
+        assert int(name) in obs_compat.REBUILT_COLS
+        bad["obs"]["global"][int(name)] += 0.5
+    elif kind == "record":
+        r = bad["obs_record"]
+        if name == "blind.chips":
+            r["blind"]["chips"] = r["blind"]["chips"] * 2
+        else:
+            r[name] = r[name] + 1
+    else:
+        bad["obs_record"] = None
+    g = F.Gate(F.HONEST_KEYS)
+    F.honest_record(env, bad, g)
+    assert [k for _, k, _ in g.unexplained] == ["global"], g.unexplained

@@ -32,7 +32,8 @@ HINT = ("make it with notes/decisions/rust_port/stage2/build/gen_classes.py (py-
         "point JRU_S2DATA at it")
 pytestmark = pytest.mark.skipif(len(CLASS_FILES) < 45, reason=f"class data missing in {DATA}: {HINT}")
 
-# = convert.MAPPING_PATHS (convert.py imports 42404f6 and cannot load here); I adds game.dollars, its visible effect.
+# = convert.MAPPING_PATHS (convert.py imports 42404f6 and cannot load here), pinned to the source by
+# test_mapping_paths_pinned_to_convert_py, except the two deliberate widenings in WIDENED.
 PATHS = {
     "B": r"\$\.(blind\..*|areas\.\w+\[\*\]\.debuff)",     # B and Z (deck debuffs re-applied under a stale boss)
     "C": r"\$\.game\.chips",
@@ -47,9 +48,17 @@ PATHS = {
     "R": r"\$\.rng\.streams\.(pack)?ssjr\d+",
     "P": r"\$\.areas\.(shop_vouchers|shop_booster|pack_cards)\[\*\]\.ability\.hands_played_at_create",
     "M": r"\$\.current_round\.most_played_poker_hand",
-    "F": r"\$\.areas\.(deck|hand|discard|play)\[\*\]\.added_to_deck",
+    "F": r"\$\.(areas\.(deck|hand|discard|play)\[\*\]|sim\.pending_deck_bottom\[\*\])\.added_to_deck",
     "SF": r"\$\.sim\.shop_free",
 }
+# The deliberate widenings: (convert.py's pattern, the pattern here, the paths it adds, the reason).
+WIDENED = {
+    "B": (r"\$\.blind\..*", r"\$\.(blind\..*|areas\.\w+\[\*\]\.debuff)", ["$.areas.deck[*].debuff"],
+          "Z: deck debuffs re-applied under a stale boss"),
+    "I": (r"\$\.(sim\.pending_cashout|tags(\[\*\].*)?)", r"\$\.(sim\.pending_cashout|tags(\[\*\].*)?|game\.dollars)",
+          ["$.game.dollars"], "the Investment Tag's money, its visible effect"),
+}
+NOT_CLASS_TESTED = {"E": "G26 bare editions (test_rs_rulefix_g26 and the A gates)", "CHIPS": "the path of C"}
 HISTORY = ("A", "M", "F", "SF")
 # What stays in a full transfer difference: the classes Stage 0 marked ignore or rule-fix candidate
 # (stage0/conv_classes/report.md table), each a known path; ORDER keys only with the action that names their class.
@@ -72,35 +81,39 @@ RESIDUAL = [
 ]
 
 
-def tdiff(rs: dict, py: dict) -> dict[str, list]:
-    """The transfer difference, cards matched by sort_id rank (S.matched_diff without its timing skips)."""
-    a, b = S.norm_ids(rs), S.norm_ids(py)
-    for d in (a, b):
-        pend = d["sim"].get("pending_deck_bottom") or []
-        d["areas"]["deck"] = list(pend) + d["areas"]["deck"]
-        d["sim"].pop("pending_deck_bottom", None)
-    out: dict[str, list] = collections.defaultdict(list)
-    la = {c["sort_id"]: (ar, c) for ar in S.CARD_AREAS for c in a["areas"].get(ar, [])}
-    lb = {c["sort_id"]: (ar, c) for ar in S.CARD_AREAS for c in b["areas"].get(ar, [])}
-    for sid in sorted(set(la) | set(lb)):
-        ea, eb = la.get(sid), lb.get(sid)
-        if ea is None or eb is None or ea[0] != eb[0]:
-            out[f"MOVE:{ea and ea[0]}->{eb and eb[0]}"].append(sid)
+def _source_mapping_paths() -> dict:
+    """convert.py's MAPPING_PATHS literal, read from the source (the module imports 42404f6's engine)."""
+    src = (Path(__file__).resolve().parent / "parity" / "convert.py").read_text()
+    m = re.search(r"^MAPPING_PATHS = (\{.*?^\})", src, re.S | re.M)
+    assert m, "MAPPING_PATHS not found in tests/parity/convert.py"
+    return eval(m.group(1), {})  # noqa: S307  (a literal dict of string literals)
+
+
+def test_mapping_paths_pinned_to_convert_py():
+    """Opus round 1, R3: this copy of the mapping path regexes cannot drift from convert.MAPPING_PATHS (the only other
+    copy, test_rs_obs_compat's LAYER_PATHS, is gone). Every class is the source pattern, except B and I, widened on
+    purpose (WIDENED): the source pattern is the stated one, the pattern here is the stated widening, it still matches
+    what the source matches (sample paths) and adds only the stated paths. The source mappings not class-tested here
+    are listed in NOT_CLASS_TESTED."""
+    src = _source_mapping_paths()
+    assert set(PATHS) | set(NOT_CLASS_TESTED) == set(src) and not set(PATHS) & set(NOT_CLASS_TESTED)
+    samples = {"B": ["$.blind.chips", "$.blind.key"], "I": ["$.sim.pending_cashout", "$.tags", "$.tags[*].key"]}
+    for k, pat in PATHS.items():
+        if k not in WIDENED:
+            assert pat == src[k], (k, pat, src[k])
             continue
-        for ln in canon.diff(ea[1], eb[1], path=f"$.areas.{ea[0]}[*]", limit=1000):
-            k, _, v = ln.partition(": ")
-            out[re.sub(r"\[\d+\]", "[*]", k)].append(v)
-    for ar in S.CARD_AREAS:
-        sa = [c["sort_id"] for c in a["areas"].get(ar, [])]
-        sb = [c["sort_id"] for c in b["areas"].get(ar, [])]
-        if sa != sb and sorted(sa) == sorted(sb):
-            out[f"ORDER:{ar}"].append(len(sa))
-    a2 = {k: v for k, v in a.items() if k != "areas"}
-    b2 = {k: v for k, v in b.items() if k != "areas"}
-    for ln in canon.diff(a2, b2, limit=100000):
-        k, _, v = ln.partition(": ")
-        out[re.sub(r"\[\d+\]", "[*]", k)].append(v)
-    return dict(out)
+        source, wide, added, _ = WIDENED[k]
+        assert src[k] == source and pat == wide, k
+        for x in samples[k]:
+            assert re.fullmatch(source, x) and re.fullmatch(wide, x), (k, x)
+        for x in added:
+            assert re.fullmatch(wide, x) and not re.fullmatch(source, x), (k, x)
+
+
+def tdiff(rs: dict, py: dict) -> dict[str, list]:
+    """The transfer difference, cards matched by sort_id rank: `test_rs_support.matched_diff` with nothing skipped
+    (one comparison definition; Opus round 1, C3b). Only the keys are read here."""
+    return S.matched_diff(rs, py, skip=False)
 
 
 def rust_step(src: dict, action) -> dict:
