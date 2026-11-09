@@ -182,6 +182,8 @@ need fewer envs each. This is a sizing question for the pre-registration, to be 
   (`score_api/build.md:109`). The score API wheel is a local build waiting on an upstream PR (score API decisions 18-20).
   Which wheel the campaign trains on is an owner question (the plan): training does not need the speed gate (A9 point
   2), but the wheel sets how long each seed takes.
+- **SUPERSEDED (10 Nov, build_notes.md step 4):** training on the Mac measured 62 against 251 steps/s, 4.0x slower,
+  so the 3.3x below was not an upper bound.
 - **Read the 3.3x as an upper bound on the training slowdown**, not a cost: env side only, inference with one thread,
   one core of a box at load 7. The real figure comes from the training smoke in the build.
 - **Same games, mostly.** The 1,000-step runs played the same 9 game seeds on both engines with the same network:
