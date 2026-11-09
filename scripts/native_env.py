@@ -5,11 +5,8 @@
 (keys, shapes, dtypes, Box bounds) and `Discrete(A)`, with the whole stack stepped inside `balatro_native`
 (built from `native/`, see `notes/decisions/rust_port/native_obs/pieces/A.md`).
 
-Status (piece A): the base layer is ported and proven (G0, A-fixture, A-replay). The pieces below are STUBS
-until they land and give zeros or nothing; do not train or evaluate on this env before they do:
-  E table + RunWrapper mask   -> reset/step raise UnsupportedError ("piece E not built yet")
-  O ObsCompat, [232], reward, run/* and score/* info -> pass-through / reward 0 / no keys
-  B hand_summary -> zeros;  C menu, menu_high, menu_hidden -> zeros;  D menu_discard, menu_discard_ratio -> zeros
+Status: pieces A-E and O are merged (each proven on its fixtures, pieces/*.md); the end-to-end gates
+(G2-G9, plan.md section 10) decide whether the env may be used. The shop rows (piece S) are not ported.
 
 Every array `reset`, `step` and `action_masks` return is freshly allocated (no buffer reused across calls).
 
@@ -25,7 +22,7 @@ import numpy as np
 
 import balatro_native as bn
 
-STUB_PIECES = ("B", "C", "D", "E", "O")   # remove a letter when its piece is merged
+STUB_PIECES: tuple[str, ...] = ()   # every piece (A-E, O) merged; integration gates in plan.md
 
 _MAX_COUNTS = [8, 5, 2, 10, 5]
 _ENTITIES = [("hand_card", 8, 15), ("joker", 5, 15), ("consumable", 2, 7), ("shop_item", 10, 9), ("pack_card", 5, 15)]

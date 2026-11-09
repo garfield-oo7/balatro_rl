@@ -190,8 +190,14 @@ impl Iterator for FxReader {
     type Item = FxRecord;
 
     fn next(&mut self) -> Option<FxRecord> {
-        let line = self.lines.next()?.expect("read error");
-        let json: Value = serde_json::from_str(&line).expect("bad record JSON");
+        // Observation records only: the recorder also writes per-game `game_seed` lines and `exc` lines.
+        let (line, json) = loop {
+            let line = self.lines.next()?.expect("read error");
+            let json: Value = serde_json::from_str(&line).expect("bad record JSON");
+            if json.get("obs").is_some() {
+                break (line, json);
+            }
+        };
         let np_rng = np_rng_from_text(&line);
         let seed_v = &json["seed"];
         let (seed, chain_reset) = match seed_v {
