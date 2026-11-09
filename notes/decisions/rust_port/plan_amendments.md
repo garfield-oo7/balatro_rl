@@ -36,3 +36,16 @@ The frozen plan file stays unchanged. Each amendment below names its source and 
   - The first part stays one upstream PR, as authorised. Whether the shop step joins that PR or becomes a follow-up PR
     is a question for the owner in the new plan.
 - **Relayed to:** the score API build thread (`mcp:9edc5e71…`), with steer `jru-owner-scoreapi-mac-shop-1`.
+
+## A4 (owner, 9 Nov 2026, about 18:10 SGT): the what-if computation entirely in Rust
+
+- **The owner's words:** "build this same mechanic onto rust so that, we don't have to call the python engine even our
+  own wrapper at all".
+- **What changes:** after the first part's proof and council, the score API grows a batch call. Given a game and a list
+  of combos (play menus, shop boards, lookahead nodes), Rust computes every what-if board and returns the fields, so
+  Python only passes the request and reads the answer.
+- **What does not change:**
+  - It is additive, with the old route kept behind a capability check.
+  - It must be bit-equal to Stage 2's and Stage 3's recorded outputs.
+  - It needs its own facts, advisor and plan, and the owner's approval before it is built.
+- **Relayed to:** the score API build thread (`mcp:9edc5e71…`), with steer `jru-owner-scoreapi-allrust-1`.
