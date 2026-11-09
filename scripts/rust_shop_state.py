@@ -336,21 +336,53 @@ class SeenJokers:
 
     AREAS = ("jokers", "shop_jokers", "pack_cards")
 
-    def __init__(self) -> None:
+    def __init__(self, leave_rule: bool = True) -> None:
         self._order: list[int] = []
         self._last: dict[int, rv.RsCard] = {}
+        self._held: set[int] = set()         # seen jokers in the jokers area at the last refresh
+        self.leave_rule = leave_rule         # False: tests' control only
 
     def offer(self, c: rv.RsCard) -> None:
         if c.sort_id not in self._last:
             self._order.append(c.sort_id)
             self._last[c.sort_id] = c
 
+    def _left(self, sids: Iterable[int]) -> None:
+        """Seen jokers that were held and left the game (sold, or destroyed in play): 42404f6's `remove_from_deck`
+        clears `added_to_deck` on the live object (notes_4567 open point 4: C/s790324, C/s790330, Gros Michel)."""
+        for sid in sids:
+            c = self._last[sid]
+            if self.leave_rule and c.added_to_deck:
+                self._last[sid] = dataclasses.replace(c, added_to_deck=False,
+                                                      source=dict(c.source, added_to_deck=False))
+        self._held -= set(sids)
+
     def refresh(self, snap: ShopSnapshot) -> None:
+        """Every decision's snapshot: each seen card's current dict wherever its sort_id now is."""
+        found = set()
         for a in self.AREAS:
             for d in snap.d["areas"][a]:
                 sid = int(d["sort_id"])
                 if sid in self._last:
                     self._last[sid] = card(d)
+                    found.add(sid)
+        self._left(self._held - found)
+        self._held = {int(d["sort_id"]) for d in snap.d["areas"]["jokers"] if int(d["sort_id"]) in self._last}
+
+    def refresh_held(self, joker_dicts: list[dict[str, Any]]) -> None:
+        """Every step in native play (hand play included), from the jokers view (`Game._g.view("jokers")`): the held
+        seen jokers' current dicts, so a joker destroyed in play keeps its state up to the step before its removal, as
+        42404f6's live object does (the jokers that are eaten test before they decrement, as Lua). Cheap when no seen
+        joker is held: the caller skips the view (`holds_seen`)."""
+        now = {int(d["sort_id"]): d for d in joker_dicts}
+        for sid in [s for s in self._held if s in now]:
+            self._last[sid] = card(now[sid])
+        self._left(self._held - set(now))
+        self._held |= {s for s in now if s in self._last}
+
+    @property
+    def holds_seen(self) -> bool:
+        return bool(self._held)
 
     def get(self, sort_id: int) -> rv.RsCard | None:
         return self._last.get(int(sort_id))

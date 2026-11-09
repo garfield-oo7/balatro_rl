@@ -1,0 +1,918 @@
+"""Shop C on jackdaw 0.2.3 (Rust): the port of 42404f6's `scripts/scripted_shop.py` (Stage 3 steps 4-7 of the port;
+plan_draft steps 4-6; notes/decisions/rust_port/stage3.md decision 3).
+
+`scripted_shop.py` stays the 42404f6 record in the frozen checkout. This module keeps its names, constants, thresholds
+and control flow line by line; what changed, and only this:
+
+- Input. Every method that read 42404f6's state dict `raw` reads a `rust_shop_state.ShopSnapshot` (`snap`; one
+  `Game.to_dict()` per decision): `snap.raw` is the 42404f6-shaped view (step 1), `snap.d` the snapshot dict the boards
+  are built from. Card identity is `sort_id`, never `id()` / `is` (decision 3): the board cache key, `_pending`, the
+  seen jokers, `_offer_vpd`.
+- Boards. `Valuation._eval` stage 1 builds one pad-route board per sampled hand (`rust_score.ShopBoard`, dict in,
+  scores out) instead of a `pure_score.Scorer` over `scoring_view`; sample k uses the RNG `NOPEEK{seed_base + k}`, the
+  seed 42404f6's `set_rng_mode("independent", seed_base)` gives its k-th Scorer. The cache key holds each hand
+  type's (chips, mult) only, as 42404f6's `levels.get(ht)` (O7).
+- Passives. `_passives(raw, card, add)` is `rust_shop_state.passives` (an engine step on a throwaway snapshot, step 3);
+  `_size_of` is `rust_shop_state.size_of`.
+- Helpers. `boss_target`, the Small Blind's chips, `HandLevels.level_up` / `most_played`, `spendable_dollars`,
+  `BOOSTERS[key].config` come from `rust_shop_state` (reimplemented from the data tables, step 1).
+- The helper pool is `rust_hand_pool` (a Rust `Game` does not pickle: helpers get the snapshot dicts).
+
+Tests: tests/test_rs_shop_valuation.py, test_rs_hand_pool.py (step 4), test_rs_board_sequence.py (step 5),
+test_rs_shop_decisions.py (step 6), test_rs_deck_value.py (step 7).
+"""
+from __future__ import annotations
+
+import copy
+import math
+import pickle
+import time
+from dataclasses import dataclass
+from typing import Any
+
+import numpy as np
+
+import rust_score as rs
+import rust_shop_state as rs3
+from hand_combos import structural_combos
+
+HAND_TYPES = ["High Card", "Pair", "Two Pair", "Three of a Kind", "Straight", "Flush", "Full House", "Four of a Kind",
+              "Straight Flush", "Five of a Kind", "Flush House", "Flush Five"]   # 42404f6 hand_features.HAND_TYPES
+SHOP_PHASES = ("shop", "pack_opening")
+ARMS = {"A": dict(scripted=False, money=False), "B": dict(scripted=False, money=True),
+        "C": dict(scripted=True, money=False), "D": dict(scripted=True, money=True),
+        # stage 2 valuation (forward simulation, round end, economy); E2: the reserve starts at Ante 3
+        "C2": dict(scripted=True, money=False, stage=2), "D2": dict(scripted=True, money=True, stage=2),
+        "E2": dict(scripted=True, money=True, stage=2, schedule="late"),
+        # C2s: stage 2 forward simulation alone (economy term off, stage 1's swap margin), entry 25's post-mortem
+        "C2s": dict(scripted=True, money=False, stage=2),
+        # C3: shop01 stage 1, C plus Arcana packs valued by the before/after deck test (rust_deck_value; amendment 1)
+        "C3": dict(scripted=True, money=False, deck=True)}
+SEQ_ROUNDS, SEQ_HANDS = 3, 3            # stage 2 sequence: 3 rounds x 3 hands, roughly the rest of an ante
+N_HANDS = 32
+# action type ids (jackdaw env/action_space.py; equal ids 0-20 on 0.2.3, stage1.md)
+REROLL, NEXT_ROUND, SKIP_PACK, BUY, SELL_JOKER, USE, REDEEM, OPEN, PICK = 5, 6, 7, 8, 9, 11, 12, 13, 14
+COSTED = {BUY: "shop_cards", OPEN: "shop_boosters", REDEEM: "shop_vouchers"}
+
+
+@dataclass(frozen=True)
+class Thresholds:
+    """Set on 30 pilot seeds (offset 200000) by rule firing rates, not blinds (shop_baseline.tsv, entry 24)."""
+    buy_bar: float = 0.01          # value per dollar a buy (or a Buffoon pack's expected pick) must clear
+    swap_margin: float = 0.3       # offered value (board without the weakest) minus the weakest's value
+    econ_discount: float = 0.5     # stage 2: projected dollars x (mean value per dollar of offers so far) x this
+
+
+THRESHOLDS = Thresholds()
+THRESHOLDS_STAGE2 = Thresholds(swap_margin=0.5, econ_discount=1.0)
+THRESHOLDS_C2S = Thresholds(swap_margin=0.3, econ_discount=0.0)
+ARM_THRESHOLDS = {"C": THRESHOLDS, "C3": THRESHOLDS, "D": THRESHOLDS, "C2": THRESHOLDS_STAGE2, "D2": THRESHOLDS_STAGE2,
+                  "E2": THRESHOLDS_STAGE2, "C2s": THRESHOLDS_C2S}
+MIN_SEEN, SEEN_CAP, PACK_DRAWS = 4, 12, 2000   # Buffoon pack estimate: offers needed, offers used, Monte Carlo draws
+
+
+def reserve(ante: int, visit: int, schedule: str = "rising") -> int:
+    """Dollars to keep after a purchase (scripted_shop.reserve)."""
+    if ante >= 3:
+        return 25
+    return min(4 * visit, 20) if schedule == "rising" else 0
+
+
+# --------------------------------------------------------------------------- valuation
+
+def _sid(c) -> int:
+    return int(c["sort_id"] if isinstance(c, dict) else c.sort_id)
+
+
+def _dict(c) -> dict[str, Any]:
+    return c if isinstance(c, dict) else c.source
+
+
+def _passives(snap: rs3.ShopSnapshot, card, add: bool, hand_size: int | None = None) -> tuple[int, dict]:
+    """scripted_shop._passives({**raw, "hand_size": hand_size}, card, add) (rust_shop_state.passives, step 3)."""
+    return rs3.passives(snap, card, add, hand_size=hand_size)
+
+
+def boss_target(raw: dict[str, Any]) -> float:
+    return rs3.boss_target(raw)
+
+
+class Valuation:
+    """Joker / Planet values for one shop visit (scripted_shop.Valuation). Every board is scored on the same sampled
+    hands with the same NOPEEK seeds, so with/without differences carry no sampling noise of their own.
+
+    `snap` is the current decision's snapshot (the controller sets it every decision, as 42404f6 sets `raw`); the pool
+    (`cards`, `card_dicts`) and the draws are the creating decision's. `pool` (a rust_hand_pool.HandPool; None =
+    serial) scores stage-1 boards in helper processes with the same seeds, so values are bit-identical."""
+
+    pool = None
+    _tokens = iter(range(1, 1 << 62))
+
+    def __init__(self, snap: rs3.ShopSnapshot, seed: int, n_hands: int = N_HANDS, stage: int = 1) -> None:
+        self.snap = snap
+        raw = snap.raw
+        self.target = boss_target(raw)
+        self.blind_chips = rs3.small_blind_chips(raw)
+        dicts = [copy.deepcopy(c) for a in ("deck", "hand", "discard") for c in snap.d["areas"][a]]
+        for c in dicts:
+            c["debuff"] = False
+            if c.get("facing", "front") == "back":
+                c["facing"] = "front"
+        self.card_dicts = dicts
+        self.cards = [rs3.card(c) for c in dicts]
+        rng = np.random.default_rng(seed)
+        self.max_size = min(len(dicts), int(raw.get("hand_size", 8)) + 6)
+        self.stage = stage
+        if stage == 1:
+            self.draws = [rng.permutation(len(dicts))[:self.max_size] for _ in range(n_hands)]
+        else:                                          # a sequence of hands per sample, each dealt from the full pool
+            self.draws = [[rng.permutation(len(dicts))[:self.max_size] for _ in range(SEQ_ROUNDS * SEQ_HANDS)] for _ in range(n_hands)]
+        self.seed_base = (seed % 1_000_000) * 1000
+        self.exchange = 0.0                            # stage 2: value per projected dollar (set by the controller)
+        self._boards: dict[tuple, tuple[np.ndarray, np.ndarray]] = {}
+        self.n_boards = 0
+        self.seconds = 0.0
+        self._token, self._visit_blob = next(Valuation._tokens), None
+        self._combos: dict[tuple, list] = {}
+        self._sb: tuple[Any, rs.ShopBoard] | None = None
+        self._control = None                           # tests: a board-dict edit (negative controls)
+        self._key_with_played = False                  # tests: O7's control key
+        self.switched = ()                             # gates: rule-fix routes switched off on every board they touch
+        self.record_seq, self.last_seqs, self.seq_control = False, None, ""   # tests: stage 2 records and controls
+        self.last_size, self.last_seeds = None, []
+
+    def fresh_copy(self) -> "Valuation":
+        """A Valuation with this one's pool, draws and seeds and an empty board cache (the gates re-score with it)."""
+        v = copy.copy(self)
+        v._boards, v.n_boards, v.seconds, v._sb = {}, 0, 0.0, None
+        v._token, v._visit_blob = next(Valuation._tokens), None
+        return v
+
+    @property
+    def raw(self) -> dict[str, Any]:
+        return self.snap.raw
+
+    def shop_board(self) -> rs.ShopBoard:
+        """The pad-route board factory on the current snapshot (42404f6's `_view` reads `self.raw`)."""
+        if self._sb is None or self._sb[0] is not self.snap:
+            self._sb = (self.snap, rs.ShopBoard(self.snap.d, self.card_dicts, self.blind_chips))
+        return self._sb[1]
+
+    def board_spec(self, jokers: list, levels, hand_size: int | None, probs: dict | None) -> dict[str, Any]:
+        """What `_view(jokers, levels, size, probs)` fixes, as dicts: the board's input to rust_score.ShopBoard."""
+        _, levels, hand_size, probs = self._key(jokers, levels, hand_size, probs)
+        return {"jokers": [_dict(j) for j in jokers], "hands": levels.hands, "size": max(1, min(hand_size, self.max_size)),
+                "normal": probs.get("normal", 1), "seed_base": self.seed_base}
+
+    def board(self, jokers: list, levels=None, hand_size: int | None = None, probs: dict | None = None) -> np.ndarray:
+        return self._eval(jokers, levels, hand_size, probs)[0]
+
+    def _key(self, jokers: list, levels, hand_size: int | None, probs: dict | None) -> tuple:
+        levels = self.raw.get("hand_levels") if levels is None else levels
+        hand_size = int(self.raw.get("hand_size", 8)) if hand_size is None else hand_size
+        probs = dict(self.raw.get("probabilities") or {"normal": 1}) if probs is None else probs
+        lv = tuple(levels.get(ht) for ht in HAND_TYPES)
+        if self._key_with_played:                      # control (O7): the played counts in the key
+            lv += tuple(levels.get_state(ht).played for ht in HAND_TYPES)
+        key = (tuple(_sid(j) for j in jokers), lv, hand_size, tuple(sorted(probs.items())))
+        return key, levels, hand_size, probs
+
+    def combos(self, k: int, size: int) -> list:
+        key = (k, size)
+        if key not in self._combos:
+            draw = self.draws[k] if self.stage == 1 else None
+            self._combos[key] = structural_combos([self.cards[i] for i in draw[:size]])
+        return self._combos[key]
+
+    def _route_for(self, jokers: list[dict]) -> str | None:
+        """The switched-off route for a board (gates only; `switched` names the classes, empty in play): dollar_buffer
+        on boards holding Bull or Bootstraps, g21 on boards holding Seeing Double and Smeared Joker."""
+        if not self.switched:
+            return None
+        cs = {j["center"] for j in jokers}
+        if "dollar_buffer" in self.switched and cs & {"j_bull", "j_bootstraps"}:
+            return "dollar_buffer"
+        if "g21" in self.switched and {"j_seeing_double", "j_smeared"} <= cs:
+            return "g21"
+        return None
+
+    def sample_best(self, jokers, levels, hand_size, probs, k: int, dollars_off: bool = False, route: str | None = None) -> int:
+        """Sample k of a stage-1 board alone. The gates re-score one sample on a switched-off board: `dollars_off` (or
+        route "dollar_buffer"), route "g21" (Seeing Double with 42404f6's suits); rust_score.ShopBoard."""
+        spec = self.board_spec(jokers, levels, hand_size, probs)
+        sb, idx, size = self.shop_board(), self.draws[k][:spec["size"]], spec["size"]
+        args = (idx, self.combos(k, size), spec["jokers"], spec["hands"], size, spec["normal"], f"NOPEEK{self.seed_base + k}")
+        route = "dollar_buffer" if dollars_off else route
+        if route == "dollar_buffer":
+            return sb.best_dollars_off(*args)
+        if route == "g21":
+            return sb.best_g21_off(*args)
+        return sb.best(*args)
+
+    def _eval(self, jokers: list, levels=None, hand_size: int | None = None, probs: dict | None = None) -> tuple[np.ndarray, np.ndarray]:
+        """(scores, dollars) per sample for this board (cached); dollars are 0 in stage 1."""
+        key, levels, hand_size, probs = self._key(jokers, levels, hand_size, probs)
+        if key in self._boards:
+            return self._boards[key]
+        if self.pool is not None and self.stage == 1:
+            self.prefetch([(jokers, levels, hand_size, probs)])
+            return self._boards[key]
+        t0 = time.perf_counter()
+        size = max(1, min(hand_size, self.max_size))
+        dollars = np.zeros(len(self.draws))
+        if self.stage == 1:
+            spec = self.board_spec(jokers, levels, hand_size, probs)
+            sb = self.shop_board()
+            best = np.empty(len(self.draws))
+            seeds = []
+            for k, draw in enumerate(self.draws):
+                seed = f"NOPEEK{self.seed_base + k}"
+                seeds.append(seed)
+                args = (draw[:size], self.combos(k, size), spec["jokers"], spec["hands"], size, spec["normal"], seed)
+                route = self._route_for(spec["jokers"])
+                best[k] = (sb.best(*args, self._control) if route is None else
+                           sb.best_dollars_off(*args) if route == "dollar_buffer" else sb.best_g21_off(*args))
+            self.last_seeds = seeds
+        else:
+            best = self._sequences(jokers, levels, size, probs, dollars)
+        self.last_size = size
+        self._boards[key] = (best, dollars)
+        self.n_boards += 1
+        self.seconds += time.perf_counter() - t0
+        return self._boards[key]
+
+    def prefetch(self, specs: list[tuple]) -> None:
+        """Pool only (stage 1): score every board in `specs` (jokers, levels, hand_size, probs) not yet cached as one
+        batch over the helpers (scripted_shop.Valuation.prefetch)."""
+        if self.pool is None or self.stage != 1:
+            return
+        todo, keys = [], []
+        for jokers, levels, hand_size, probs in specs:
+            key, levels, hand_size, probs = self._key(jokers, levels, hand_size, probs)
+            if key in self._boards or key in keys:
+                continue
+            keys.append(key)
+            todo.append((list(jokers), levels, hand_size, probs))
+        if not todo:
+            return
+        t0 = time.perf_counter()
+        n = len(self.draws)
+        if self._visit_blob is None:
+            self._visit_blob = pickle.dumps((self.card_dicts, [d.tolist() for d in self.draws]), protocol=5)
+        base_blob = pickle.dumps((self.snap.d, self.blind_chips), protocol=5)
+        boards = [pickle.dumps(self.board_spec(*t), protocol=5) for t in todo]
+        for key, vals in zip(keys, self.pool.eval_boards(self._token, self._visit_blob, base_blob, boards, n)):
+            best = np.empty(n)
+            best[:] = vals
+            self._boards[key] = (best, np.zeros(n))
+            self.n_boards += 1
+        self.seconds += time.perf_counter() - t0
+
+    def _sequences(self, jokers, levels, size, probs, dollars: np.ndarray) -> np.ndarray:
+        """Stage 2: per sample, play SEQ_ROUNDS rounds of SEQ_HANDS hands on one kept board (rust_score.BoardSequence)
+        with the engine's round end between rounds; mean score per hand (scripted_shop.Valuation._sequences).
+        `record_seq` (tests): every play and round end of every sample is kept in `last_seqs`."""
+        raw = self.raw
+        hands_per_round = int(raw["round_resets"].get("hands", 4))
+        discards = int(raw["round_resets"].get("discards", 3))
+        joker_dicts = [_dict(j) for j in jokers]
+        out = np.empty(len(self.draws))
+        self.last_seqs = [] if self.record_seq else None
+        for k, seq_draws in enumerate(self.draws):
+            seq = rs.BoardSequence(self.snap.d, self.card_dicts, joker_dicts, levels.hands, size, probs.get("normal", 1),
+                                   self.blind_chips, self.seed_base + k, hands_per_round=hands_per_round,
+                                   discards=discards, seq_hands=SEQ_HANDS, control=self.seq_control,
+                                   switched=self.switched)
+            log = [] if self.record_seq else None
+            total = 0.0
+            for r in range(SEQ_ROUNDS):
+                for h in range(SEQ_HANDS):
+                    hsize = max(1, min(seq.hand_size, self.max_size))
+                    idx = [int(i) for i in seq_draws[r * SEQ_HANDS + h][:hsize]]
+                    hand = [rs3.card(seq.pool[i]) for i in idx]
+                    res = seq.play(idx, structural_combos(hand))
+                    total += float(res["total"])
+                    if log is not None:
+                        log.append(dict(res, op="play", hand=idx, **_seq_state(seq, idx)))
+                paid = seq.end_round(hands_left=max(0, hands_per_round - SEQ_HANDS), discards_left=discards)
+                if log is not None:
+                    log.append(dict(seq.last_round, op="end_round", paid=paid, dollars=seq.dollars, **_seq_state(seq, [])))
+            out[k] = total / (SEQ_ROUNDS * SEQ_HANDS)
+            dollars[k] = seq.dollars
+            if log is not None:
+                self.last_seqs.append(log)
+        return out
+
+    def parts(self, with_: tuple, without: tuple) -> tuple[float, float]:
+        """(score gain per hand / boss target, projected dollar gain over the sequence)."""
+        return (float(np.mean(with_[0] - without[0])) / max(1.0, self.target), float(np.mean(with_[1] - without[1])))
+
+    def _gain(self, with_: tuple, without: tuple) -> float:
+        score, dollars = self.parts(with_, without)
+        return score + self.exchange * dollars
+
+    def add_parts(self, card, jokers: list | None = None) -> tuple[float, float]:
+        jokers = list(self.raw.get("jokers") or []) if jokers is None else jokers
+        size, probs = _passives(self.snap, card, add=True, hand_size=self._size_of(jokers))
+        return self.parts(self._eval(jokers + [card], hand_size=size, probs=probs), self._eval(jokers, hand_size=self._size_of(jokers)))
+
+    def add(self, card, jokers: list | None = None) -> float:
+        score, dollars = self.add_parts(card, jokers)
+        return score + self.exchange * dollars
+
+    def _size_of(self, jokers: list) -> int:
+        """Hand size of a sub-board of the held jokers: the live size minus removed jokers' passives."""
+        return rs3.size_of(self.snap, [_sid(j) for j in jokers])
+
+    def without(self, i: int) -> list:
+        held = list(self.raw.get("jokers") or [])
+        return held[:i] + held[i + 1:]
+
+    def remove(self, i: int) -> float:
+        held = list(self.raw.get("jokers") or [])
+        rest = self.without(i)
+        return self._gain(self._eval(held), self._eval(rest, hand_size=self._size_of(rest)))
+
+    def swap(self, i: int, card) -> float:
+        return self.add(card, self.without(i))
+
+    def crosses(self, card, jokers: list | None = None) -> bool:
+        held = list(self.raw.get("jokers") or [])
+        jokers = held if jokers is None else jokers
+        hands = int(self.raw["round_resets"].get("hands", 4))
+        size, probs = _passives(self.snap, card, add=True, hand_size=self._size_of(jokers))
+        before = float(np.mean(self.board(held))) * hands
+        after = float(np.mean(self.board(jokers + [card], hand_size=size, probs=probs))) * hands
+        return before < self.target <= after
+
+    def planet(self, hand_type: str) -> float:
+        held = list(self.raw.get("jokers") or [])
+        levels = copy.deepcopy(self.raw.get("hand_levels"))
+        levels.level_up(hand_type)
+        return self._gain(self._eval(held, levels=levels), self._eval(held))
+
+
+def _seq_state(seq, idx) -> dict[str, Any]:
+    """The carried state after a play or round end (references: BoardSequence replaces, never writes, these objects
+    after a checkpoint; the round end's stream restore writes the round end's own new dict)."""
+    return {"rng_after": seq.rng["streams"], "jokers_after": seq.jokers, "levels_after": seq.levels,
+            "cards": {i: seq.pool[i] for i in idx}, "consumables_after": [c["sort_id"] for c in seq.consumables],
+            "pool_flags": seq.pool_flags, "normal": seq.normal}
+
+
+def pack_estimate(val: Valuation, key: str, seen: list, free: int, seed: int) -> float | None:
+    """ShopController._pack_estimate's body (scripted_shop.py:632-645) after its `seen` filter (the jokers offered this
+    run, held ones excluded, the last SEEN_CAP): expected value of a Buffoon pack's pick(s); None with too few seen.
+    `seed` = episode_seed x 100 + visit."""
+    if len(seen) < MIN_SEEN:
+        return None
+    cfg = rs3.booster_config(key)
+    extra, choose = int(cfg.get("extra", 2)), min(int(cfg.get("choose", 1)), free)
+    values = np.maximum([val.add(c) for c in seen], 0.0)
+    rng = np.random.default_rng(seed)
+    draws = np.sort(rng.choice(values, size=(PACK_DRAWS, extra)), axis=1)[:, ::-1]
+    return float(draws[:, :choose].sum(axis=1).mean())
+
+
+# --------------------------------------------------------------------------- the controller (step 6)
+
+def _set(card) -> str:
+    return str((getattr(card, "ability", None) or {}).get("set", ""))
+
+
+def _is_negative(card) -> bool:
+    return bool(isinstance(getattr(card, "edition", None), dict) and card.edition.get("negative"))
+
+
+def _find(cards, sid: int) -> int | None:
+    return next((k for k, c in enumerate(cards) if c.sort_id == sid), None)
+
+
+TARGET_LIST = {"BuyCard": "shop_cards", "RedeemVoucher": "shop_vouchers", "OpenBooster": "shop_boosters",
+               "SellJoker": "jokers", "SellConsumable": "consumables", "UseConsumable": "consumables",
+               "PickPackCard": "pack_cards"}                         # shop_log.TARGET_LIST
+
+
+def item(card) -> tuple[str, str]:
+    """shop_log.item: (key, set) of a shop / joker / consumable / pack card."""
+    ability = getattr(card, "ability", None) or {}
+    key = getattr(card, "center_key", None) or ability.get("name") or type(card).__name__
+    kind = ability.get("set") or ("Booster" if str(key).startswith("p_") else "Voucher" if str(key).startswith("v_") else "?")
+    return str(key), str(kind)
+
+
+def _reroll_cost(raw: dict[str, Any]) -> int:
+    cr = raw.get("current_round", {}) or {}
+    return 0 if cr.get("free_rerolls", 0) > 0 else int(cr.get("reroll_cost", 5))
+
+
+@dataclass
+class VisitStats:
+    ante: int
+    dollars_in: int
+    reserve: int
+    joker_buys: int = 0
+    planet_buys: int = 0
+    pack_picks: int = 0
+    packs_opened: int = 0
+    swaps: int = 0
+    exceptions: int = 0
+    pack_estimates: int = 0
+    packs_declined: int = 0
+    rerolls: int = 0
+    reroll_spend: int = 0
+    valuations: int = 0
+    valuation_seconds: float = 0.0
+    decision_seconds: float = 0.0
+    decisions: int = 0
+    best_vpd: float = float("nan")
+    best_swap_delta: float = float("nan")
+    best_value: float = float("nan")
+    econ_buys: int = 0
+
+
+CONTROLS = ("pending_by_index", "no_leave_rule", "reserve_flat", "vpd_per_visit")   # tests' negative controls
+
+
+class ShopController:
+    """scripted_shop.ShopController on 0.2.3: tracks shop visits for every arm; masks (B) or decides (C, D, C2...).
+
+    Every method takes the decision's `rust_shop_state.ShopSnapshot` where 42404f6's took `raw`. Identity by sort_id:
+    `_pending` = (kind, sort_id, rule, set), `_seen` = `SeenJokers`, `_offer_vpd` keyed by sort_id. `native`: the
+    states are the engine's own (rentals already charged at the round end, `round_interest(rental_paid=True)`); False
+    for transferred 42404f6 states (the step 2.1 replay). `switched` (gates) is passed to every Valuation."""
+
+    def __init__(self, arm: str, thresholds: Thresholds | None = None, *, native: bool = True, control: str = "",
+                 switched=()) -> None:
+        if control and control not in CONTROLS:
+            raise ValueError(control)
+        self.arm, self.th = arm, ARM_THRESHOLDS.get(arm, THRESHOLDS) if thresholds is None else thresholds
+        self.scripted, self.money = ARMS[arm]["scripted"], ARMS[arm]["money"]
+        self.stage, self.schedule = ARMS[arm].get("stage", 1), ARMS[arm].get("schedule", "rising")
+        self.deck = ARMS[arm].get("deck", False)
+        self.native, self.control, self.switched = native, control, tuple(switched)
+        self._offer_vpd: dict[int, float] = {}
+        self.episode_seed = 0
+        self.visits: list[VisitStats] = []
+        self.interest: list[int] = []
+        self._last_phase = None
+        self._val: Valuation | None = None
+        self._val_key = None
+        self._pending: tuple | None = None
+        self.seen = rs3.SeenJokers(leave_rule=control != "no_leave_rule")
+        self._deck_key = None
+        self._deck_val = None
+        self._boards_total = 0
+        self.deck_log: list | None = None
+        self.deck_control = ""                     # tests: a rust_deck_value control on every DeckValuation
+
+    def start(self, seed: int) -> None:
+        self.__init__(self.arm, self.th, native=self.native, control=self.control, switched=self.switched)
+        self.episode_seed = seed
+
+    # ---- test readouts
+    def n_boards(self) -> int:
+        """Boards valued so far (every Valuation of the run, cache misses)."""
+        return self._boards_total + (self._val.n_boards if self._val is not None else 0)
+
+    def pending_record(self):
+        p = self._pending
+        return None if p is None else [p[0], p[1], p[2]]
+
+    def seen_ids(self) -> list[int]:
+        return list(self.seen._order)
+
+    def row_fields(self) -> dict[str, Any]:
+        from dataclasses import asdict
+        return {"shop_visits": len(self.visits), "dollars_at_shops": " ".join(str(v.dollars_in) for v in self.visits),
+                "interest": " ".join(map(str, self.interest)), "visits": [asdict(v) for v in self.visits]}
+
+    # ---- bookkeeping, every arm
+    def observe(self, snap: rs3.ShopSnapshot | None, phase: str, game=None) -> None:
+        """Every step. `snap` the decision's snapshot (None: a step whose state the caller did not read); `game` (native
+        play) refreshes the held seen jokers from the jokers view on every step (open point 4)."""
+        if snap is not None:
+            self.seen.refresh(snap)
+        elif game is not None and self.seen.holds_seen:
+            import json
+            self.seen.refresh_held(json.loads(game._g.view("jokers")))
+        if phase == "shop" and self._last_phase not in SHOP_PHASES:
+            raw = snap.raw
+            ante = int(raw["round_resets"]["ante"])
+            res = reserve(ante, len(self.visits), "late" if self.control == "reserve_flat" else self.schedule)
+            self.visits.append(VisitStats(ante=ante, dollars_in=int(raw.get("dollars", 0)),
+                                          reserve=res if self.money else 0))
+            self._drop_val()
+            self._pending = None
+        if phase == "pack_opening" and self._last_phase not in SHOP_PHASES:
+            self._pending = None
+            self._drop_val()
+        self._last_phase = phase
+
+    def _drop_val(self) -> None:
+        if self._val is not None:
+            self._boards_total += self._val.n_boards
+        self._val = None
+
+    def record_action(self, snap: rs3.ShopSnapshot, phase: str, fa, rule: str = "") -> None:
+        raw = snap.raw
+        t = int(fa.action_type)
+        if t == 4:                                       # CashOut: this round's interest
+            self.interest.append(rs3.round_interest(raw, rental_paid=self.native))
+        if phase not in SHOP_PHASES or not self.visits:
+            return
+        v = self.visits[-1]
+        if t == REROLL:
+            v.rerolls += 1
+            v.reroll_spend += _reroll_cost(raw)
+        elif t == BUY and fa.entity_target is not None:
+            card = raw["shop_cards"][fa.entity_target]
+            if _set(card) == "Joker":
+                v.joker_buys += 1
+            elif _set(card) == "Planet":
+                v.planet_buys += 1
+        elif t == PICK and fa.entity_target is not None and _set(raw["pack_cards"][fa.entity_target]) == "Joker":
+            v.pack_picks += 1
+        elif t == OPEN:
+            v.packs_opened += 1
+        if rule == "tarot_pick":                         # C3: the deck changed; value the board afresh
+            self._drop_val()
+            self._deck_key = None
+        if rule == "exception":
+            v.exceptions += 1
+        if rule == "swap_sell":
+            v.swaps += 1
+
+    def reserve_now(self) -> int:
+        return self.visits[-1].reserve if (self.money and self.visits) else 0
+
+    def rerolled(self) -> bool:
+        return bool(self.visits) and self.visits[-1].rerolls >= 1
+
+    # ---- arm B: run07's shop under the money rules
+    def restrict(self, snap: rs3.ShopSnapshot, phase: str, mask: np.ndarray, table: list) -> np.ndarray:
+        if self.scripted or not self.money or phase != "shop":
+            return mask
+        raw = snap.raw
+        spend, res = rs3.spendable_dollars(raw), self.reserve_now()
+        out = mask.copy()
+        for i, fa in enumerate(table):
+            if not out[i]:
+                continue
+            t = int(fa.action_type)
+            if t in COSTED and fa.entity_target is not None:
+                cost = int(raw[COSTED[t]][fa.entity_target].cost)
+                if cost > 0 and spend - cost < res:
+                    out[i] = False
+            elif t == REROLL:
+                cost = _reroll_cost(raw)
+                if self.rerolled() or (cost > 0 and spend - cost < res):
+                    out[i] = False
+        return out
+
+    # ---- arms C, D: the scripted shop
+    def _valuation(self, snap: rs3.ShopSnapshot) -> Valuation:
+        raw = snap.raw
+        key = (len(self.visits), len(raw.get("deck", [])) + len(raw.get("hand", [])) + len(raw.get("discard_pile", [])))
+        if self._val is None or self._val_key != key:
+            self._drop_val()
+            self._val = Valuation(snap, seed=self.episode_seed * 100 + len(self.visits), stage=self.stage)
+            self._val.switched = self.switched
+            self._val_key = key
+        self._val.snap = snap
+        if self.stage == 2:
+            rates = list(self._offer_vpd.values())
+            if self.control == "vpd_per_visit":
+                rates = rates[-3:]
+            self._val.exchange = (float(np.mean(rates)) if rates else 0.0) * self.th.econ_discount
+        return self._val
+
+    def act(self, snap: rs3.ShopSnapshot, phase: str, mask: np.ndarray, table: list) -> tuple[int, str] | None:
+        """(action index, rule) for the shop phases, or None to let the model act."""
+        if not self.scripted or phase not in SHOP_PHASES:
+            return None
+        t0 = time.perf_counter()
+        before = self._val, (self._val.n_boards, self._val.seconds) if self._val else (0, 0.0)
+        out = self._decide(snap, phase, mask, table)
+        if self.visits:
+            v = self.visits[-1]
+            if self._val is not None:
+                n0, s0 = before[1] if self._val is before[0] else (0, 0.0)
+                v.valuations += self._val.n_boards - n0
+                v.valuation_seconds += self._val.seconds - s0
+            v.decisions += 1
+            v.decision_seconds += time.perf_counter() - t0
+        return out
+
+    def _decide(self, snap: rs3.ShopSnapshot, phase: str, mask: np.ndarray, table: list) -> tuple[int, str]:
+        raw = snap.raw
+        legal: dict[tuple[int, int | None], int] = {}
+        for i, fa in enumerate(table):
+            if mask[i]:
+                legal.setdefault((int(fa.action_type), fa.entity_target), i)
+        if self.deck:
+            self._pick_index = {(fa.entity_target, tuple(sorted(fa.card_target))): i for i, fa in enumerate(table)
+                                if mask[i] and int(fa.action_type) == PICK and getattr(fa, "card_target", None)}
+
+        def first(t: int) -> int | None:
+            return next((i for (tt, _), i in legal.items() if tt == t), None)
+
+        # 1. pending step
+        if self._pending is not None:
+            kind, sid, rule, kset, idx0 = self._pending
+            self._pending = None
+            pool = raw.get("pack_cards" if kind == "pick" else "consumables" if kind == "use" else "shop_cards") or []
+            idx = idx0 if self.control == "pending_by_index" else _find(pool, sid)
+            t = {"buy": BUY, "pick": PICK, "use": USE}[kind]
+            if idx is not None and (t, idx) in legal:
+                if kind == "buy" and kset == "Planet":
+                    self._plan("use", pool[idx], "planet_use", raw)
+                return legal[(t, idx)], rule
+        spend, res = rs3.spendable_dollars(raw), self.reserve_now()
+        jokers = list(raw.get("jokers") or [])
+        visit = self.visits[-1] if self.visits else None
+        if phase == "pack_opening":
+            return self._decide_pack(snap, legal, first, jokers)
+
+        val = self._valuation(snap)
+        if val.pool is not None and val.stage == 1:
+            specs = []
+            for k, c in enumerate(raw.get("shop_cards") or []):
+                if _set(c) == "Joker" and (BUY, k) in legal:
+                    size, probs = _passives(snap, c, add=True, hand_size=val._size_of(jokers))
+                    specs += [(jokers + [c], None, size, probs), (jokers, None, val._size_of(jokers), None)]
+            val.prefetch(specs)
+        options = []
+        held_ht = raw["hand_levels"].most_played()
+        swap_offers = []
+        for k, c in enumerate(raw.get("shop_cards") or []):
+            cost = int(c.cost)
+            if _set(c) == "Joker":
+                self.seen.offer(c)
+                if (BUY, k) in legal:
+                    score_part, dollar_part = val.add_parts(c)
+                    v = score_part + val.exchange * dollar_part
+                    vpd = v / max(cost, 1)
+                    if self.stage == 2 and c.sort_id not in self._offer_vpd:
+                        self._offer_vpd[c.sort_id] = max(0.0, score_part) / max(cost, 1)
+                    if visit is not None:
+                        visit.best_vpd = vpd if math.isnan(visit.best_vpd) else max(vpd, visit.best_vpd)
+                        visit.best_value = v if math.isnan(visit.best_value) else max(v, visit.best_value)
+                    if vpd >= self.th.buy_bar:
+                        if spend - cost >= res:
+                            options.append((vpd, v, legal[(BUY, k)], "buy", c))
+                        elif cost <= spend and val.crosses(c):
+                            options.append((vpd, v, legal[(BUY, k)], "exception", c))
+                elif len(jokers) >= int(raw.get("joker_slots", 5)) and not _is_negative(c):
+                    swap_offers.append(c)
+            elif _set(c) == "Planet" and (BUY, k) in legal:
+                ht = str(((c.ability or {}).get("consumeable") or {}).get("hand_type", ""))
+                if ht == held_ht:
+                    v = val.planet(ht)
+                    vpd = v / max(cost, 1)
+                    if vpd >= self.th.buy_bar and spend - cost >= res:
+                        options.append((vpd, v, legal[(BUY, k)], "planet", c))
+        if options:
+            vpd, v, idx, rule, card = max(options, key=lambda o: (o[0], o[1]))
+            if self.stage == 2 and _set(card) == "Joker" and visit is not None:
+                score_part, dollar_part = val.add_parts(card)
+                visit.econ_buys += int(val.exchange * dollar_part > score_part)
+            if _set(card) == "Planet":
+                self._plan("use", card, "planet_use", raw)
+            return idx, rule
+        # 3. swap: slots full, sell the weakest for a clearly better offer
+        if swap_offers:
+            sellable = [i for i in range(len(jokers)) if (SELL_JOKER, i) in legal]
+            if sellable:
+                if val.pool is not None and val.stage == 1:
+                    val.prefetch([(jokers, None, None, None)] + [(val.without(i), None, val._size_of(val.without(i)), None) for i in sellable])
+                    rest = val.without(min(sellable, key=lambda i: val.remove(i)))
+                    val.prefetch([(rest + [c], None, *_passives(snap, c, add=True, hand_size=val._size_of(rest))) for c in swap_offers])
+                weak = min(sellable, key=lambda i: val.remove(i))
+                w = val.remove(weak)
+                sell_value = int(getattr(jokers[weak], "sell_cost", 0) or 0)
+                best = None
+                for c in swap_offers:
+                    s = val.swap(weak, c)
+                    delta = s - w
+                    if visit is not None and (math.isnan(visit.best_swap_delta) or delta > visit.best_swap_delta):
+                        visit.best_swap_delta = delta
+                    cost = int(c.cost)
+                    ok_money = spend + sell_value - cost >= res or (cost <= spend + sell_value and val.crosses(c, val.without(weak)))
+                    if delta >= self.th.swap_margin and ok_money and (best is None or delta > best[0]):
+                        best = (delta, c, "swap_buy" if spend + sell_value - cost >= res else "exception")
+                if best is not None:
+                    self._plan("buy", best[1], best[2], raw)
+                    return legal[(SELL_JOKER, weak)], "swap_sell"
+        # 4. Buffoon pack with a free slot, if its expected pick is worth the price
+        free = int(raw.get("joker_slots", 5)) - len(jokers)
+        if free > 0:
+            for k, b in enumerate(raw.get("shop_boosters") or []):
+                key = str(getattr(b, "center_key", ""))
+                if key.startswith("p_buffoon") and (OPEN, k) in legal and spend - int(b.cost) >= res:
+                    est = self._pack_estimate(val, key, jokers, free)
+                    if est is not None:
+                        visit.pack_estimates += 1
+                        if est / max(int(b.cost), 1) < self.th.buy_bar:
+                            visit.packs_declined += 1
+                            continue
+                    return legal[(OPEN, k)], "pack"
+        # 4b. C3: an Arcana pack if its expected pick is worth the price
+        if self.deck:
+            for k, b in enumerate(raw.get("shop_boosters") or []):
+                key = str(getattr(b, "center_key", ""))
+                if key.startswith("p_arcana") and (OPEN, k) in legal and spend - int(b.cost) >= res:
+                    if self._deck_valuation(snap, val).arcana_estimate(key) / max(int(b.cost), 1) >= self.th.buy_bar:
+                        return legal[(OPEN, k)], "arcana"
+        # 5. one reroll above the reserve
+        r = first(REROLL)
+        if r is not None and not self.rerolled():
+            if spend - _reroll_cost(raw) >= res:
+                return r, "reroll"
+        return first(NEXT_ROUND), "leave"
+
+    def _plan(self, kind: str, card, rule: str, raw: dict[str, Any]) -> None:
+        """`_pending` = (kind, sort_id, rule, set, the card's index now: the `pending_by_index` control's key)."""
+        pool = raw.get("shop_cards" if kind == "buy" else "consumables" if kind == "use" else "pack_cards") or []
+        self._pending = (kind, card.sort_id, rule, _set(card), _find(pool, card.sort_id))
+
+    def _pack_estimate(self, val: Valuation, key: str, jokers: list, free: int) -> float | None:
+        held = {j.sort_id for j in jokers}
+        seen = self.seen.cards(exclude=held)[-SEEN_CAP:]
+        return pack_estimate(val, key, seen, free, self.episode_seed * 100 + len(self.visits))
+
+    def _deck_valuation(self, snap: rs3.ShopSnapshot, val: Valuation):
+        """C3: deck-change values on this visit's board (step 7, rust_deck_value)."""
+        import rust_deck_value as dv
+        raw = snap.raw
+        key = (id(val), len(raw.get("deck", [])), len(raw.get("hand", [])), tuple(j.sort_id for j in raw.get("jokers") or []))
+        if self._deck_key != key:
+            self._deck_val = dv.DeckValuation(val, snap, seed=self.episode_seed * 100 + len(self.visits),
+                                              control=self.deck_control, switched=self.switched)
+            self._deck_key = key
+        self._deck_val.log = self.deck_log         # tests: the decision's deck operations (None in play)
+        return self._deck_val
+
+    def _decide_tarot(self, snap, legal, first) -> tuple[int, str]:
+        """C3 inside an Arcana pack (step 7, rust_deck_value)."""
+        import rust_deck_value as dv
+        return dv.decide_tarot(self, snap, legal, first)
+
+    def _decide_pack(self, snap, legal, first, jokers) -> tuple[int, str]:
+        raw = snap.raw
+        pack = raw.get("pack_cards") or []
+        if self.deck and any(_set(c) == "Tarot" for c in pack):
+            return self._decide_tarot(snap, legal, first)
+        if not any(_set(c) == "Joker" for c in pack):
+            return first(SKIP_PACK), "skip_pack"
+        val = self._valuation(snap)
+        best = None
+        for k, c in enumerate(pack):
+            if _set(c) == "Joker" and (PICK, k) in legal:
+                v = val.add(c)
+                if v > 0 and (best is None or v > best[0]):
+                    best = (v, legal[(PICK, k)])
+        if best is not None:
+            return best[1], "pick"
+        sellable = [i for i in range(len(jokers)) if (SELL_JOKER, i) in legal]
+        offers = [c for c in pack if _set(c) == "Joker" and len(jokers) >= int(raw.get("joker_slots", 5))]
+        if sellable and offers:
+            weak = min(sellable, key=lambda i: val.remove(i))
+            w = val.remove(weak)
+            scored = [(val.swap(weak, c) - w, c) for c in offers]
+            delta, c = max(scored, key=lambda s: s[0])
+            if delta >= self.th.swap_margin:
+                self._plan("pick", c, "swap_pick", raw)
+                return legal[(SELL_JOKER, weak)], "swap_sell"
+        return first(SKIP_PACK), "skip_pack"
+
+
+def event(snap: rs3.ShopSnapshot, phase: str, fa, seed: int, rule: str) -> dict:
+    """scripted_shop._event: one shop-log row."""
+    from jackdaw.env import ActionType
+    raw = snap.raw
+    name = ActionType(fa.action_type).name
+    key, kind, cost = "", "", ""
+    lst = TARGET_LIST.get(name)
+    if lst is not None and fa.entity_target is not None:
+        pool = raw.get(lst) or []
+        if fa.entity_target < len(pool):
+            key, kind = item(pool[fa.entity_target])
+            cost = getattr(pool[fa.entity_target], "cost", "")
+    if name == "Reroll":
+        cr = raw.get("current_round", {})
+        cost = 0 if cr.get("free_rerolls", 0) > 0 else cr.get("reroll_cost", 5)
+    return {"seed": seed, "ante": int(raw.get("round_resets", {}).get("ante", 0) or 0), "phase": phase, "action": name,
+            "key": key, "set": kind, "cost": cost, "dollars": int(raw.get("dollars", 0)), "rule": rule}
+
+
+# --------------------------------------------------------------------------- driver (scripted_shop.play_seed)
+
+SCORE_CHECK = ("checks", "matches", "mismatch_random", "mismatch_view", "mismatch_unexplained")
+
+
+class HandModel:
+    """lookahead_shop_panel.ScriptedHandModel on 0.2.3: a scripted hand player (rust_baselines.ScriptedPlayer, builder
+    B's step 8 port) behind the `predict` interface play_seed expects of a network."""
+
+    def __init__(self, kind: str, draws: int = 8, depth: int = 2) -> None:
+        from rust_baselines import ScriptedPlayer
+        self.kind = kind
+        self.player = ScriptedPlayer(kind, draws, depth, seed=0)
+        self.decisions, self.seconds = 0, 0.0
+
+    def bind(self, env) -> None:
+        from balatro_wrappers import run_wrapper_of
+        self.player.env = run_wrapper_of(env)
+
+    def start(self, seed: int) -> None:
+        if self.player.look is not None:
+            self.player.look.rng = np.random.default_rng(seed)
+        self.decisions, self.seconds = 0, 0.0
+
+    def predict(self, obs, action_masks=None, deterministic: bool = True):
+        t0 = time.perf_counter()
+        a = self.player.act()
+        self.seconds += time.perf_counter() - t0
+        self.decisions += 1
+        return a, None
+
+
+def play_seed(env, model, ctrl: ShopController, seed: int, events: list | None = None,
+              decisions: list | None = None) -> dict:
+    """scripted_shop.play_seed on 0.2.3: one game; the controller acts in the shop phases (C, D...) or restricts the
+    model's mask (B); the model acts everywhere else. Returns the run's row. The decision's snapshot is read once
+    (`snapshot_of` through the wrappers' StateCache) only where 42404f6's code read `raw`: the shop phases, the
+    cash-out, the C3 readouts; every other step the controller observes without one (the held seen jokers refresh from
+    the jokers view). `decisions` (tests): (step, phase, action index, rule) of every shop-phase step."""
+    from balatro_wrappers import run_wrapper_of
+    rw = run_wrapper_of(env)
+    obs, info = env.reset(seed=seed)
+    ctrl.start(seed)
+    pol = getattr(model, "policy", None)
+    ruled = getattr(pol, "sell_rule", None)
+    changed0 = getattr(pol, "sell_rule_changed", 0)
+    done, steps, masked_taken = False, 0, 0
+    hand_decisions, hand_over_8 = 0, 0
+    cards_over_8, table_full = 0, 0
+    deck_stats = {"steel_played": 0, "steel_held": 0, "first_arcana_visit": None}
+    while not done:
+        phase = rw._phase()  # noqa: SLF001
+        table = rw.action_table
+        snap = rs3.snapshot_of(rw.cache) if (phase in SHOP_PHASES or phase == "round_eval") else None
+        ctrl.observe(snap, phase, game=rw.cache.game)
+        mask = env.action_masks()
+        decision = ctrl.act(snap, phase, mask, table) if snap is not None else None
+        if decision is not None:
+            a, rule = decision
+            assert mask[a], f"scripted shop chose an illegal action {table[a]} at seed {seed}"
+        else:
+            rule = ""
+            m = ctrl.restrict(snap, phase, mask, table) if snap is not None else mask
+            a = int(model.predict(obs, action_masks=m, deterministic=True)[0])
+            masked_taken += int(not m[a])
+            if phase == "selecting_hand":
+                hand = rs3.snapshot_of(rw.cache).raw.get("hand") or []
+                hand_decisions += 1
+                hand_over_8 += int(round(float(obs["global"][15]) * 15) > 8)
+                cards_over_8 += int(round(float(obs["global"][15]) * 15) <= 8 and len(hand) > 8)
+                table_full += int(len(table) >= len(mask))
+        fa = table[int(a)] if int(a) < len(table) else None
+        if ctrl.deck and fa is not None:
+            if decision is None and phase == "selecting_hand" and int(fa.action_type) == 0 and fa.card_target:
+                hand = rs3.snapshot_of(rw.cache).raw.get("hand") or []
+                steel = [i for i, c in enumerate(hand) if getattr(c, "center_key", "") == "m_steel"]
+                deck_stats["steel_played"] += sum(1 for i in steel if i in fa.card_target)
+                deck_stats["steel_held"] += sum(1 for i in steel if i not in fa.card_target)
+            if rule == "arcana" and deck_stats["first_arcana_visit"] is None:
+                deck_stats["first_arcana_visit"] = len(ctrl.visits)
+        if fa is not None:
+            if phase in SHOP_PHASES:
+                if events is not None:
+                    events.append(event(snap, phase, fa, seed, rule))
+                if decisions is not None:
+                    decisions.append((steps, phase, int(a), rule))
+            if snap is not None:
+                ctrl.record_action(snap, phase, fa, rule)
+        obs, _, term, trunc, info = env.step(int(a))
+        steps += 1
+        done = term or trunc
+    end = rs3.snapshot_of(rw.cache).raw
+    jokers = [item(j)[0] for j in end.get("jokers") or []]
+    extra = {"sell_rule_changed": pol.sell_rule_changed - changed0} if ruled else {}
+    if ctrl.deck:
+        from collections import Counter
+        pool = list(end.get("deck") or []) + list(end.get("hand") or []) + list(end.get("discard_pile") or [])
+        enh = Counter(str(getattr(c, "center_key", "")) for c in pool if str(getattr(c, "center_key", "c_base")) != "c_base")
+        extra = {"pool_size_at_end": len(pool), "enhanced_at_end": sum(enh.values()),
+                 "enhancements_at_end": " ".join(f"{k}:{v}" for k, v in sorted(enh.items())), **deck_stats}
+    from dataclasses import asdict
+    return {"seed": seed, "blinds": int(info.get("run/blinds_beaten", 0)), "ante": int(info.get("run/ante", 1)),
+            "won": int(bool(info.get("run/won", False))), "steps": steps, "dead_end": int("run/dead_end" in info),
+            "masked_taken": masked_taken, "hand_decisions": hand_decisions, "hand_size_over_8": hand_over_8,
+            "hand_cards_over_8": cards_over_8, "hand_table_full": table_full, "jokers_at_end": " ".join(jokers),
+            "n_jokers_at_end": len(jokers), "shop_visits": len(ctrl.visits),
+            "dollars_at_shops": " ".join(str(v.dollars_in) for v in ctrl.visits),
+            "interest": " ".join(map(str, ctrl.interest)),
+            **{f"score_{k}": int(info.get(f"score/{k}", 0)) for k in SCORE_CHECK},
+            "visits": [asdict(v) for v in ctrl.visits], **extra}

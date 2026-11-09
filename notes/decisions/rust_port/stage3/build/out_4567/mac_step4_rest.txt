@@ -1,0 +1,38 @@
+counters_live {'games': 1, 'unexplained': 32}
+.no_pads {'games': 1, 'unexplained': 96}
+.no_start_size {'games': 1, 'unexplained': 32}
+.seed_shift {'games': 1, 'unexplained': 32}
+..{'estimates': 147, 'equal': 146} [('C/s790343.jsonl.gz', 32, 0.71332916015625, 0.7109144335937498)]
+F.............
+=================================== FAILURES ===================================
+______________________ test_every_recorded_pack_estimate _______________________
+
+    @need_visits
+    def test_every_recorded_pack_estimate():
+        """`_pack_estimate` call by call (stage-1 arms): the seen jokers as 42404f6's live objects were at the call (the
+        record), valued by the port's `Valuation.add` on the decision's board, then the numpy draws."""
+        n, bad = Counter(), []
+        for g in _games():
+            vals = {}
+            for r in g.decisions():
+                snap = rs3.ShopSnapshot(r["nsnap"])
+                for v in r.get("valuations") or []:
+                    vals[v["token"]] = rss.Valuation(snap, seed=v["seed"], n_hands=v["n_hands"], stage=v["stage"])
+                for pe in r.get("pack_estimates") or []:
+                    val = vals[max(vals)]                  # the visit's Valuation: the latest one created so far
+                    val.snap = snap
+                    seen = [rs3.card(d) for _, d, _ in pe["seen"]]
+                    est = rss.pack_estimate(val, pe["key"], seen, pe["free"], r["seed"] * 100 + r["visit"])
+                    n["estimates"] += 1
+                    n["equal"] += est == pe["estimate"]
+                    if est != pe["estimate"]:
+                        bad.append((g.name, r["step"], est, pe["estimate"]))
+        print(dict(n), bad[:5])
+        assert n["estimates"] >= (100 if EVERY == 1 else 1)
+>       assert not bad
+E       AssertionError: assert not [('C/s790343.jsonl.gz', 32, 0.71332916015625, 0.7109144335937498)]
+
+tests/test_rs_shop_valuation.py:254: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_rs_shop_valuation.py::test_every_recorded_pack_estimate - A...
+1 failed, 18 passed, 1 deselected in 61.04s (0:01:01)

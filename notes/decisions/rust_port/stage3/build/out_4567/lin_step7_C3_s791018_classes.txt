@@ -1,0 +1,14 @@
+== switched: []
+    ('C3/s791018.jsonl.gz', 20, 'score', [], [(9, 640.0, 1152.0), (28, 576.0, 1088.0)])
+    ('C3/s791018.jsonl.gz', 20, 'value', 0.0047016402714932124, 0.010433163650075414)
+    ('C3/s791018.jsonl.gz', 20, 'score', [], [(9, 240.0, 480.0)])
+    ('C3/s791018.jsonl.gz', 20, 'value', 0.009627168174962291, 0.010970493966817495)
+== switched: [dollar_buffer]
+s791018.jsonl.gz {'decisions': 9, 'decisions equal': 9, 'op apply_tarot': 110, 'apply_tarot ability.hands_played_at_create: unread field': 78, 'apply_tarot compared': 110, 'op score': 121, 'score equal': 121, 'op value': 110, 'value equal': 110, 'apply_tarot base.original_value: unread field': 114, 'apply_tarot base.suit_nominal_original: G50': 80, 'apply_tarot costs.cost: unread field': 8, 'apply
+== switched: [g50]
+    ('C3/s791018.jsonl.gz', 20, 'score', [], [(9, 640.0, 1152.0), (28, 576.0, 1088.0)])
+    ('C3/s791018.jsonl.gz', 20, 'value', 0.0047016402714932124, 0.010433163650075414)
+    ('C3/s791018.jsonl.gz', 20, 'score', [], [(9, 240.0, 480.0)])
+    ('C3/s791018.jsonl.gz', 20, 'value', 0.009627168174962291, 0.010970493966817495)
+
+[exited with code 0]

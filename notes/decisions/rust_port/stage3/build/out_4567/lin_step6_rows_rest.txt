@@ -1,0 +1,25 @@
+C2 790601 row equal | first divergence None 0 s
+C2 790602 row equal | first divergence None 11 s
+C2 790603 row differs ['steps: py=93 rs=94', 'hand_decisions: py=30 rs=33', 'jokers_at_end: py=j_sly j_todo_list j_banner j_walkie_talkie j_supernova rs=j_sly j_todo_list j_greedy_joker j_banner j_walkie_talkie', 'dollars_at_shops: py=8 9 9 6 8 11 8 9 11 13 15 18 20 22 rs=8 9 9 6 8 11 8 9 11 12 23 27 34 38'] | first divergence {'index': 21, 'py': (52, 'shop', 4, 'swap_sell', {'seed': 790603, 'ante': 4, 'phase': 'shop', 'action': 'SellJoker', 'key': 'j_greedy_joker', 'set': 'Joker', 'cost': 5, 'dollars': 6, 'rule': 'swap_sell'}), 'rs': (52, 'shop', 1, 'leave', {'seed': 790603, 'ante': 4, 'phase': 'shop', 'action': 'NextRound', 'key': '', 'set': '', 'cost': '', 'dollars': 6, 'rule': 'leave'})} 540 s
+C2 790604 row equal | first divergence None 300 s
+C2 790605 row equal | first divergence None 656 s
+D2 790801 row equal | first divergence None 0 s
+D2 790802 row equal | first divergence None 15 s
+D2 790803 row equal | first divergence None 365 s
+D2 790804 row equal | first divergence None 36 s
+D2 790805 row equal | first divergence None 70 s
+E2 790901 row equal | first divergence None 137 s
+E2 790902 row equal | first divergence None 16 s
+E2 790903 row equal | first divergence None 174 s
+E2 790904 row equal | first divergence None 0 s
+E2 790905 row equal | first divergence None 54 s
+run07_s1_C 790501 row equal | first divergence None 52 s
+run07_s1_C 790502 row equal | first divergence None 53 s
+run07_s1_C 790503 row equal | first divergence None 33 s
+run07_s1_C 790504 row equal | first divergence None 89 s
+run07_s1_C 790505 row equal | first divergence None 53 s
+run07_s1_B 790551 row equal | first divergence None 1 s
+run07_s1_B 790552 row equal | first divergence None 2 s
+run07_s1_B 790553 row equal | first divergence None 2 s
+run07_s1_B 790554 row equal | first divergence None 2 s
+run07_s1_B 790555 row equal | first divergence None 2 s

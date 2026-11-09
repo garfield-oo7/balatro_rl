@@ -1,0 +1,14 @@
+commit 5bd956f+builderA-uncommitted-steps4-7  shard 0 re-run as 6 shards + earlier shard_1  Tue Nov 10 02:55:21 +08 2026
+/Users/garfield007/jru/gate_A/5bd956f+buil/rerun0/shard_0.log: 26 passed in 834.47s (0:13:54)
+/Users/garfield007/jru/gate_A/5bd956f+buil/rerun0/shard_1.log: 31 passed in 6101.66s (1:41:41)
+/Users/garfield007/jru/gate_A/5bd956f+buil/rerun0/shard_2.log: 60 passed in 40.03s
+/Users/garfield007/jru/gate_A/5bd956f+buil/rerun0/shard_3.log: 54 passed in 105.90s (0:01:45)
+/Users/garfield007/jru/gate_A/5bd956f+buil/rerun0/shard_4.log: 27 passed in 7.34s
+/Users/garfield007/jru/gate_A/5bd956f+buil/rerun0/shard_5.log: 74 passed in 27.86s
+/Users/garfield007/jru/gate_A/5bd956f+buil/shard_1.log: 284 passed, 1 warning in 3167.16s (0:52:47)
+/Users/garfield007/jru/gate_A/5bd956f+buil/rerun0/check_convert.log: 7 passed in 5.87s
+--- failures / errors / skips
+none
+TOTAL {'passed': 556}
+
+[exited with code 0]

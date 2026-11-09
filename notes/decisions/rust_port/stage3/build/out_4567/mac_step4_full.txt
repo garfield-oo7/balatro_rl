@@ -1,0 +1,3 @@
+{'valuations': 1325, 'valuation pool equal': 1325, 'valuation max_size equal': 1325, 'valuation seed_base equal': 1325, 'valuation target equal': 1325, 'valuation bl_small equal': 1325, 'valuation draws equal': 1325, 'boards': 8235, 'boards with levels live': 8152, 'sizes equal': 8235, 'seeds call for call': 8235, 'dollars equal': 8235, 'samples': 263520, 'samples equal': 263217, 'boards equal': 8120, 'boards with levels level_up': 83, 'samples dollar_buffer (switched off: equal)': 279, 'boards with a dollar_buffer sample': 113, 'samples g21 (switched off: equal)': 24, 'boards with a g21 sample': 2}
+.
+1 passed, 10 deselected in 357.93s (0:05:57)

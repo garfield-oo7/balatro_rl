@@ -1,0 +1,93 @@
+C {'visits': 334, 'cashouts': 334, 'decisions': 836, 'decisions equal': 836, 'seen cards at estimates': 145, 'seen cards equal': 145, 'games equal with dollar_buffer+g21+g17+g22+g23+g182 switched off': 1}
+.D {'cashouts': 118, 'decisions': 248, 'decisions equal': 248, 'visits': 118, 'seen cards at estimates': 19, 'seen cards equal': 19}
+.C3 {'cashouts': 383, 'decisions': 978, 'decisions equal': 978, 'seen cards at estimates': 146, 'seen cards equal': 146, 'visits': 383, 'games equal with dollar_buffer+g21+g17+g22+g23+g182 switched off': 1}
+.Frun07_s1_C {'cashouts': 328, 'decisions': 802, 'decisions equal': 802, 'seen cards at estimates': 55, 'seen cards equal': 54, 'visits': 328, 'seen cards: per-frame export form': 1}
+.C2 {'visits': 200, 'cashouts': 200, 'decisions': 504, 'decisions equal': 502, 'games equal with dollar_buffer+g21+g17+g22+g23+g182 switched off': 3, 'seen cards at estimates': 46, 'seen cards equal': 45, 'seen cards: per-frame export form': 1}
+.C2s {'cashouts': 194, 'decisions': 475, 'decisions equal': 475, 'seen cards at estimates': 77, 'seen cards equal': 77, 'visits': 194}
+.D2 {'visits': 130, 'cashouts': 130, 'decisions': 281, 'decisions equal': 281, 'seen cards at estimates': 19, 'seen cards equal': 19, 'games equal with dollar_buffer+g21+g17+g22+g23+g182 switched off': 2}
+.E2 {'cashouts': 159, 'decisions': 363, 'decisions equal': 362, 'seen cards at estimates': 36, 'seen cards equal': 36, 'visits': 159, 'games equal with dollar_buffer+g21+g17+g22+g23+g182 switched off': 4}
+.run07_s1_B {'cashouts': 89, 'decisions': 288, 'masks equal': 288, 'B visits: pack_picks not in the records': 89, 'visits': 89}
+.....
+=================================== FAILURES ===================================
+___________________ test_recorded_shop_decisions[C3_inject] ____________________
+
+tag = 'C3_inject'
+
+    @need_visits
+    @pytest.mark.parametrize("tag", ALL_TAGS)
+    def test_recorded_shop_decisions(tag):
+>       n, bad = check((tag,))
+                 ^^^^^^^^^^^^^
+
+tests/test_rs_shop_decisions.py:203: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/test_rs_shop_decisions.py:186: in check
+    m, b = replay(p, control)
+           ^^^^^^^^^^^^^^^^^^
+tests/test_rs_shop_decisions.py:109: in replay
+    out = ctrl.act(snap, phase, mask, table)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+scripts/rust_scripted_shop.py:596: in act
+    out = self._decide(snap, phase, mask, table)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+scripts/rust_scripted_shop.py:725: in _decide
+    if self._deck_valuation(snap, val).arcana_estimate(key) / max(int(b.cost), 1) >= self.th.buy_bar:
+       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+scripts/rust_deck_value.py:352: in arcana_estimate
+    r = self.tarot(key, hand_idx, rng, cands.get(k)) if needs else None
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+scripts/rust_deck_value.py:324: in tarot
+    v = self.value(self.apply(key, list(tgt)), tuple(tgt))
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+scripts/rust_deck_value.py:297: in value
+    after = self._score(after_pool, perms, set(destroyed))
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+scripts/rust_deck_value.py:279: in _score
+    best[k] = self._sample(cards, idx, removed, k)
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+scripts/rust_deck_value.py:227: in _sample
+    return self._best(self.route_board(cards, idx, removed, k), combos)
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+scripts/rust_deck_value.py:231: in route_board
+    d, info = self.board_dict(cards, idx, removed, k)
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <rust_deck_value.DeckValuation object at 0x10ea8ed50>
+cards = [{'sort_id': 9, 'center': 'c_base', 'front': 'S_A', 'base': {'suit': 'Spades', 'value': 'Ace', 'id': 14, 'nominal': 11...enter': 'c_base', 'front': 'H_J', 'base': {'suit': 'Hearts', 'value': 'Jack', 'id': 11, 'nominal': 10, ...}, ...}, ...]
+idx = [2, 43, 33, 50, 4, 24, ...], removed = set(), k = 0, joker_extra = None
+stand_in = None
+
+    def board_dict(self, cards: list[dict[str, Any]], idx: list[int], removed: set[int], k: int,
+                   joker_extra: dict[int, Any] | None = None, stand_in: dict[int, dict] | None = None) -> tuple[dict, dict]:
+        """42404f6's frozen view for one permutation as a board dict, and the route info (rc counts, infeasible)."""
+        b = self.snap.d
+        ids = set(idx)
+        hand = [dict(cards[i], debuff=False, facing="front") for i in idx]
+        rest = [dict(c, debuff=False, facing="front") for i, c in enumerate(cards) if i not in ids and i not in removed]
+        n_pads = self.n_deck - len(rest)
+        while n_pads < 0:              # more live pool cards outside the hand than the live deck: drop plain ones
+            j = next(i for i in range(len(rest) - 1, -1, -1) if not rs._seq_enh(rest[i]))
+            del rest[j]
+            n_pads += 1
+        nid = int(b["sim"]["next_sort_id"])
+        pads = [dict(self._pad, sort_id=nid + i) for i in range(n_pads)]
+        deck = rest + pads
+        hc = rs.seq_counts(hand)
+        want = {cat: self.frozen[cat] - hc[cat] for cat in hc}
+        held = {READER[j["center"]] for j in self.joker_dicts if j["center"] in READER}
+        infeasible = [cat for cat in ("steel", "stone") if want[cat] < 0 and cat in held]
+        if "enh" in held and want["enh"] < 0 and (hc["enh"] >= 16) != (self.frozen["enh"] >= 16):
+            infeasible.append("enh")
+        if self.control != "no_pads":
+            want_c = {cat: max(0, v) for cat, v in want.items()}
+            want_c["enh"] = max(want_c["enh"], want_c["steel"] + want_c["stone"])
+            deck = [dict(c) for c in deck]
+            if not rs._fix_deck(deck, want_c):
+>               raise rs.PadRouteError(f"deck cannot hold the frozen counts {want_c}")
+E               rust_score.PadRouteError: deck cannot hold the frozen counts {'steel': 0, 'stone': 0, 'enh': 1}
+
+scripts/rust_deck_value.py:194: PadRouteError
+=========================== short test summary info ============================
+FAILED tests/test_rs_shop_decisions.py::test_recorded_shop_decisions[C3_inject]
+1 failed, 13 passed in 4841.76s (1:20:41)

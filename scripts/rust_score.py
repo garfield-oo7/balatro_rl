@@ -775,3 +775,808 @@ def mismatch_reasons(live: Any, played: list) -> list[str]:
     if b is not None and blind_name(b.key) == "The Hook":
         reasons.append("the_hook")
     return reasons
+
+
+# ================================================================================================ Stage 3: shop boards
+# Shop C's stage-1 boards on the pad route (Stage 3 step 4; plan section 3 table row "Shop C stage 1, hand_pool";
+# stage0.md (iii)/(iv); prototype stage0/board.py:shop_board). Additive: nothing above changed.
+SHOP_CLEARED_AREAS = ("shop_jokers", "shop_vouchers", "shop_booster", "pack_cards", "play", "discard")
+DOLLAR_OFF_ODDS = ("j_business", "j_reserved_parking")
+DOLLAR_OFF_EXTRA = ("j_matador", "j_golden_ticket", "j_rough_gem")
+
+
+class PadRouteError(RuntimeError):
+    """The pad route cannot hold 42404f6's frozen deck length (more cards outside the hand than the live deck)."""
+
+
+def pad_card(template: dict[str, Any]) -> dict[str, Any]:
+    """An inert pad (stage0/board.py:pad_card): a base 2 of Spades, unenhanced, no edition or seal, never scored (it
+    stays in the deck), so only the deck-length readers see it."""
+    import copy as _copy
+    p = _copy.deepcopy(template)
+    p.update(center="c_base", edition=None, seal=None, debuff=False, facing="front", front="S_2", added_to_deck=False)
+    p["base"].update(suit="Spades", value="2", original_value="2", id=2, nominal=2, face_nominal=0.0,
+                     suit_nominal=0.04, suit_nominal_original=0.004, times_played=0)
+    for k in ("bonus", "perma_bonus", "mult", "h_mult", "p_dollars", "h_dollars", "t_mult", "t_chips"):
+        p["ability"][k] = 0
+    p["ability"]["x_mult"] = 1
+    p["ability"]["h_x_mult"] = 0
+    p["ability"]["extra"] = None
+    return p
+
+
+def small_blind_dict(chips: float) -> dict[str, Any]:
+    """The neutral Small Blind 42404f6's Valuation scores against (`Blind.create("bl_small", ante, ...)`), in the
+    snapshot's blind form, with 42404f6's chips."""
+    return {"key": "bl_small", "chips": chips, "mult": 1, "dollars": 3, "boss": False, "disabled": False,
+            "triggered": False, "prepped": False, "eye_hands": [], "mouth_hand": None, "discards_sub": None,
+            "hands_sub": None}
+
+
+class ShopBoard:
+    """Boards for 42404f6's frozen shop view (`Valuation._view`): dict in, scores out.
+
+    `base` is the decision's snapshot dict (never written; `Valuation._view` reads the live state at each decision:
+    money, consumables, the deck length). `cards` is the Valuation's pool as snapshot card dicts in 42404f6's order
+    (deck + hand + discard), already copied with `debuff` cleared and face up (`Valuation.__init__`, ss:164-168); the
+    board dicts share them (from_dict does not write its input). `blind_chips` is the neutral Small Blind's chips.
+    `n_deck` is 42404f6's `deck_cards_remaining`, the live deck length (`scoring_view`); default: the base's.
+
+    One board per sampled hand (`board_dict`): phase selecting_hand, no pack, the shop and play areas empty; hand = the
+    sampled cards in draw order; deck = the other pool cards plus `n_deck - len(rest)` inert pads, so the deck length
+    is 42404f6's (Blue Joker); `starting_deck_size` + pads (Erosion: the pads cancel); jokers = the board's dicts with
+    fresh sort ids after the pads, `added_to_deck` set (the caller's hand size and odds already hold their passives);
+    hand levels, hand size, `probabilities_normal` as given; round counters at the start of a round (hands_left =
+    hands, as 42404f6's view holds hands - 1 after the engine's pre-score decrement; discards full; none played); the
+    neutral Small Blind; the RNG built from `seed` alone (NOPEEK<seed_base + k>, never the live RNG). A sample's best
+    is the highest `preview_play` total over the caller's combos (structural_combos of the hand)."""
+
+    def __init__(self, base: dict[str, Any], cards: list[dict[str, Any]], blind_chips: float,
+                 n_deck: int | None = None) -> None:
+        self.base, self.cards, self.blind_chips = base, cards, blind_chips
+        self.n_deck = len(base["areas"]["deck"]) if n_deck is None else int(n_deck)
+        self._pad = pad_card(cards[0]) if cards else None
+        rr = base["round_resets"]
+        self._cr = dict(base["current_round"], hands_left=rr["hands"], discards_left=rr["discards"], hands_played=0,
+                        discards_used=0)
+        self._areas = dict(base["areas"], **{a: [] for a in SHOP_CLEARED_AREAS})
+
+    def board_dict(self, idx, jokers: list[dict[str, Any]], hands: dict[str, Any], size: int, normal: float,
+                   seed: str, control: Callable[[dict[str, Any], dict[str, Any]], Any] | None = None) -> dict[str, Any]:
+        b = self.base
+        ids = {int(i) for i in idx}
+        hand = [self.cards[int(i)] for i in idx]
+        rest = [c for i, c in enumerate(self.cards) if i not in ids]
+        n_pads = self.n_deck - len(rest)
+        if n_pads < 0:
+            raise PadRouteError(f"deck length {self.n_deck} below the {len(rest)} pool cards outside the hand")
+        nid = int(b["sim"]["next_sort_id"])
+        pads = [dict(self._pad, sort_id=nid + i) for i in range(n_pads)]
+        jk = [dict(j, sort_id=nid + n_pads + i, added_to_deck=True) for i, j in enumerate(jokers)]
+        d = dict(b)
+        d["phase"], d["pack"] = "selecting_hand", None
+        d["areas"] = dict(self._areas, hand=hand, deck=rest + pads, jokers=jk)
+        d["sim"] = dict(b["sim"], next_sort_id=nid + n_pads + len(jk))
+        d["game"] = dict(b["game"], starting_deck_size=int(b["game"]["starting_deck_size"]) + n_pads, hand_size=int(size),
+                         probabilities_normal=normal, chips=0, blind_on_deck="Small")
+        d["hands"] = hands
+        d["current_round"] = self._cr
+        d["blind"] = small_blind_dict(self.blind_chips)
+        d["rng"] = fresh_rng(seed)
+        d["run"] = dict(b["run"], seed=seed)
+        if control is not None:
+            control(d, {"pads": n_pads})
+        return d
+
+    def best(self, idx, combos, jokers, hands, size, normal, seed, control=None) -> int:
+        g = Game.from_dict(self.board_dict(idx, jokers, hands, size, normal, seed, control))
+        return max(int(g.preview_play(tuple(c)).total) for c in combos)
+
+    def best_dollars_off(self, idx, combos, jokers, hands, size, normal, seed) -> int:
+        """The dollar_buffer gate (plan:117-125; stage0.md (i), (iii)) on a shop board: each combo on its own board with
+        every in-hand dollar source of that play switched off (Gold seals on the played cards, Lucky money missed by a
+        stream edit, Business Card and Reserved Parking out of reach, Matador, Golden Ticket and Rough Gem paying 0, To
+        Do List's dollars 0), every other effect as on the board. Under Bull / Bootstraps (Rust: dollars +
+        dollar_buffer, joker/batch_b.rs:72-76, 165-170, 199-205) this reproduces 42404f6's frozen-money total; a total-only
+        switched-effect control, as `Scorer.switched_off("base")`."""
+        import copy as _copy
+        out = None
+        for c in combos:
+            d = _copy.deepcopy(self.board_dict(idx, jokers, hands, size, normal, seed))
+            played = [d["areas"]["hand"][i] for i in c]
+            N = float(d["game"]["probabilities_normal"])
+            if any(x["center"] == "m_lucky" for x in played) and N / CONSTANT_ODDS["lucky_money"] > 1e-250:
+                d["rng"]["streams"]["lucky_money"] = stream_state_with_rolls_at_least(
+                    "lucky_money", d["rng"]["hashed_seed"], N / CONSTANT_ODDS["lucky_money"], lucky_roll_bound(d, played))
+            for j in d["areas"]["jokers"]:
+                if j["center"] in DOLLAR_OFF_ODDS:
+                    _set_odds(j, IMPOSSIBLE_ODDS)
+                elif j["center"] in DOLLAR_OFF_EXTRA:
+                    j["ability"]["extra"] = 0
+                elif j["center"] == "j_todo_list" and isinstance(j["ability"].get("extra"), dict):
+                    j["ability"]["extra"]["dollars"] = 0
+            for x in played:
+                if x.get("seal") == "Gold":
+                    x["seal"] = None
+            t = int(Game.from_dict(d).preview_play(tuple(c)).total)
+            out = t if out is None else max(out, t)
+        return out
+
+    def best_g21_off(self, idx, combos, jokers, hands, size, normal, seed) -> int:
+        """The switched-off control of rule-fix candidate G21 on a shop board: Seeing Double read with 42404f6's suits.
+        Rust (v0.2.3 joker/batch_b.rs:252-283) and Lua 1.0.1o (card.lua Seeing Double, `is_suit` 4064-4088: Smeared
+        Joker makes Hearts/Diamonds and Spades/Clubs interchangeable) count a smeared suit; 42404f6 (jokers.py:1156-1183)
+        calls `is_suit(s)` without `smeared` (card.py:515-563): base suits only. Per combo: the board's own scoring
+        cards (`Game.scoring_cards`), 42404f6's predicate on them; where it does not fire, Seeing Double's `extra` (its
+        X mult, read by `xmult_mod(g.extra(id))`) is set to 1 on that combo's board (x1.0 is exact); else unchanged."""
+        import copy as _copy
+        out = None
+        for c in combos:
+            d = self.board_dict(idx, jokers, hands, size, normal, seed)
+            g = Game.from_dict(d)
+            sc = g.scoring_cards(tuple(c))
+            scoring = [d["areas"]["hand"][int(i)] for i in (sc[1] if sc is not None else [])]
+            if not seeing_double_fires_42404f6(scoring):
+                d = _copy.deepcopy(d)
+                for j in d["areas"]["jokers"]:
+                    if j["center"] == "j_seeing_double":
+                        j["ability"]["extra"] = 1
+                g = Game.from_dict(d)
+            t = int(g.preview_play(tuple(c)).total)
+            out = t if out is None else max(out, t)
+        return out
+
+
+def seeing_double_fires_42404f6(scoring: list[dict[str, Any]]) -> bool:
+    """42404f6's Seeing Double test (jokers.py:1156-1183 with card.py `is_suit` non-flush, smeared off) on snapshot card
+    dicts: non-Wild cards counted by base suit (debuffed and Stone cards count none), then each Wild card fills the first
+    empty of Clubs, Diamonds, Spades, Hearts; fires on a Club and any other suit."""
+    n = {"Hearts": 0, "Diamonds": 0, "Spades": 0, "Clubs": 0}
+    for c in scoring:
+        if c["center"] != "m_wild" and not c.get("debuff") and c["center"] != "m_stone":
+            s = c["base"]["suit"]
+            if s in n:
+                n[s] += 1
+    for c in scoring:
+        if c["center"] == "m_wild" and not c.get("debuff"):
+            for s in ("Clubs", "Diamonds", "Spades", "Hearts"):
+                if n[s] == 0:
+                    n[s] += 1
+                    break
+    return n["Clubs"] > 0 and (n["Hearts"] > 0 or n["Diamonds"] > 0 or n["Spades"] > 0)
+
+
+# ================================================================================================ Stage 3: fast snapshot I/O
+def game_from_dict(d: dict[str, Any]) -> Game:
+    """`Game.from_dict(d)` without jackdaw's Python-side walk for non-finite floats (core/game.py `_to_json`) when the dict
+    holds none: `json.dumps(allow_nan=False)` raises on any non-finite float, and then the wheel's own route is taken.
+    Same bytes into `from_snapshot` either way (a finite float dumps identically)."""
+    import json as _json
+    from jackdaw import _core
+    try:
+        text = _json.dumps(d, allow_nan=False)
+    except ValueError:
+        return Game.from_dict(d)
+    return Game(_core.Game.from_snapshot(text))
+
+
+def game_to_dict(g: Game) -> dict[str, Any]:
+    """`g.to_dict()` without the walk (`_from_json`) when the snapshot text holds no `$f` marker."""
+    import json as _json
+    text = g._g.snapshot()
+    if '"$f"' in text:
+        return g.to_dict()
+    return _json.loads(text)
+
+
+# ================================================================================================ Stage 3: BoardSequence
+# Shop C stage 2's forward simulation (Stage 3 step 5; plan section 3 "BoardSequence" items 1-8; stage0.md (x) rounds
+# 1-3, prototype stage0/x/rust_board_sequence.py, promoted here with its routes). Additive: nothing above changed.
+SEQ_FAR = 1e300
+#: card fields a Rust play writes that 42404f6's score_hand never wrote; restored from the pre-play card after a play
+SEQ_NOT_CARRIED = (("base", "times_played"), ("ability", "played_this_ante"), ("ability", "discarded"),
+                   ("ability", "forced_selection"), (None, "facing"), (None, "debuff"))
+SEQ_ROUND_END_STREAMS = ("idol", "mail", "anc", "cas")       # round.rs:282-320 via ante_seed (:276-279)
+SEQ_HPAC_SENTINEL = -7.0
+SEQ_PAIRS_ORDER = ("Flush House", "Full House", "Flush", "Pair", "High Card", "Straight Flush", "Straight", "Two Pair",
+                   "Flush Five", "Five of a Kind", "Three of a Kind", "Four of a Kind")   # Rust v0.2.3 hand_eval.rs:67 (G182)
+SEQ_ORBITAL_ORDER = ("High Card", "Pair", "Two Pair", "Three of a Kind", "Straight", "Flush", "Full House",
+                     "Four of a Kind", "Straight Flush", "Five of a Kind", "Flush House", "Flush Five")  # 42404f6 tags.py:132
+SEQ_CONTROLS = ("no_gold", "no_shatterproof", "live_cashout", "no_card_reset", "no_frozen", "no_license_param",
+                "no_sixth_route", "no_c9_route", "no_hpac", "no_loyalty_reset", "no_sixth_stream", "no_glass_restore",
+                "gameover_checkpoint")
+
+
+def _seq_enh(c: dict[str, Any]) -> bool:
+    return c["center"] not in ("", "c_base")
+
+
+def _seq_stone_safe(c: dict[str, Any]) -> bool:
+    return c["base"].get("id") != 9      # re-centring to or from Stone changes get_id: never on a 9 (Cloud 9)
+
+
+def seq_counts(cards) -> dict[str, int]:
+    return {"steel": sum(c["center"] == "m_steel" for c in cards), "stone": sum(c["center"] == "m_stone" for c in cards),
+            "enh": sum(_seq_enh(c) for c in cards)}
+
+
+def _fix_deck(deck: list[dict[str, Any]], want: dict[str, int], stone_safe: bool = True) -> bool:
+    """Route F: re-centre deck cards (never scored, never held; the list holds this board's own copies) so the deck holds
+    want[steel / stone / enh]; pads come last in `deck` and are used first. False if impossible. `stone_safe` (the
+    sequence boards): never re-centre a 9 to or from Stone (Cloud 9 counts the deck's nines at the round end); the
+    deck-value boards score one hand and have no round end, so they pass False."""
+    order = list(reversed(deck))
+    _safe = _seq_stone_safe if stone_safe else (lambda c: True)
+    ok = True
+    for cat, center in (("steel", "m_steel"), ("stone", "m_stone")):
+        cur = [c for c in order if c["center"] == center]
+        while len(cur) > want[cat]:
+            c = next((c for c in cur if cat != "stone" or _safe(c)), None)
+            if c is None:
+                ok = False
+                break
+            cur.remove(c)
+            c["center"] = "m_bonus"
+        while len(cur) < want[cat]:
+            c = next((c for c in order if not _seq_enh(c) and (cat != "stone" or _safe(c))), None) or \
+                next((c for c in order if _seq_enh(c) and c["center"] not in ("m_steel", "m_stone")
+                      and (cat != "stone" or _safe(c))), None)
+            if c is None:
+                ok = False
+                break
+            c["center"] = center
+            cur.append(c)
+    n = sum(_seq_enh(c) for c in deck)
+    other = [c for c in order if _seq_enh(c) and c["center"] not in ("m_steel", "m_stone")]
+    while n > want["enh"]:
+        if not other:
+            ok = False
+            break
+        other.pop(0)["center"] = "c_base"
+        n -= 1
+    while n < want["enh"]:
+        c = next((c for c in order if not _seq_enh(c)), None)
+        if c is None:
+            ok = False
+            break
+        c["center"] = "m_bonus"
+        n += 1
+    return ok
+
+
+def _card_copy(c: dict[str, Any]) -> dict[str, Any]:
+    """A copy deep enough for the edits a board makes on a card (top level, ability, base)."""
+    out = dict(c)
+    out["ability"] = dict(c["ability"])
+    if c.get("base") is not None:
+        out["base"] = dict(c["base"])
+    return out
+
+
+class SeqRouteError(RuntimeError):
+    """A sequence state no route reproduces (a destroyed card other than a Glass card or Sixth Sense's six, a frozen
+    count no deck can hold): raised, never approximated."""
+
+
+class BoardSequence:
+    """42404f6's `pure_score.BoardSequence` on Rust: one board carried across SEQ rounds x hands of hypothetical plays.
+
+    Inputs as dicts: `base` the decision's snapshot (never written), `cards` the Valuation's pool dicts (pool index =
+    42404f6's `seq.cards` index), `jokers` the board's joker dicts (their own sort_ids kept: `jokers_removed` reports
+    them), `hands` the levels, `hand_size` (the clamped size the view holds), `normal`, `blind_chips` (the neutral Small
+    Blind), `seed` (SEQ<seed>, the seed-only RNG carried across the whole sequence), `hands_per_round` and `discards`
+    (round_resets). The carried state is exactly 42404f6's set (item 3): pool cards, hand levels, joker dicts,
+    consumables (its set only), the SEQ streams, hand size, odds, dollars, pool flags, the hands played this round.
+    Every hand's board is rebuilt from `base` plus that set (shallow copies; only the edited cards are copied).
+
+    Items (plan section 3; stage0/x/rust_board_sequence.py docstring): 2 every combo previewed, the first maximum played
+    for real; 4 dollars set before every play, blind reward, hands-left money and interest off on the board; 5 blind
+    chips out of reach except on the round's last play (0: the engine ends the round), counters at play h; 6 the
+    engine's own round end, held-card Gold money subtracted, created cards dropped, destroyed cards restored; 7 jokers
+    removed by the engine lose their passives there; 8 round-end streams 42404f6 never draws restored. Routes: F (frozen
+    deck counts, License fallback), D (Sixth Sense's six from a scratch replay), C (`nine_pad`, Cloud 9), H
+    (`set_ability` in play), L (Loyalty's `loyalty_remaining`), the `Spectralsixth<ante>` stream (Python creates no
+    Spectral), and O9: after Sixth Sense destroys a Glass six, Rust's extra `glass` roll (scoring.rs:586-602; 42404f6
+    scoring.py:953 skips it) is undone by restoring the `glass` stream. `control` switches one route off (SEQ_CONTROLS;
+    the tests' negative controls). `undone` counts every route that fired."""
+
+    def __init__(self, base: dict[str, Any], cards: list[dict[str, Any]], jokers: list[dict[str, Any]],
+                 hands: dict[str, Any], hand_size: int, normal: float, blind_chips: float, seed: int, *,
+                 hands_per_round: int | None = None, discards: int | None = None, seq_hands: int = 3,
+                 start_dollars: int | None = None, control: str = "", switched=()) -> None:
+        import copy as _copy
+        self.switched = tuple(switched)
+        if control and control not in SEQ_CONTROLS:
+            raise ValueError(control)
+        self.base, self.control = base, control
+        rr = base["round_resets"]
+        self.hands = int(rr["hands"] if hands_per_round is None else hands_per_round)
+        self.discards = int(rr["discards"] if discards is None else discards)
+        self.seq_hands = seq_hands
+        if self.hands < seq_hands:
+            raise SeqRouteError(f"{self.hands} hands per round: fewer than the {seq_hands} plays of a round")
+        self.pool = list(cards)                          # pool index -> dict (replaced on change, never written)
+        ids = [int(c["sort_id"]) for c in cards] + [int(j["sort_id"]) for j in jokers]
+        self.next_id = max([int(base["sim"]["next_sort_id"])] + [i + 1 for i in ids])
+        self.jokers = [dict(_copy.deepcopy(j), added_to_deck=True) for j in jokers]
+        self.levels = _copy.deepcopy(hands)
+        self.consumables = _copy.deepcopy(base["areas"]["consumables"])
+        self.rng = fresh_rng(f"SEQ{seed}")
+        self.hand_size, self.normal = int(hand_size), normal
+        self.money = int(base["game"]["dollars"] if start_dollars is None else start_dollars)
+        self.dollars = 0                                 # 42404f6's seq.dollars: earned over the sequence
+        self.pool_flags = {}            # 42404f6's sequence state starts with none (pure_score.py:302), not the game's
+        self.h = 0
+        live_pool = [c for a in ("deck", "hand", "discard") for c in base["areas"][a]]
+        self.frozen = seq_counts(live_pool)              # 42404f6's view tallies (scoring_view of the live state)
+        self.blind = small_blind_dict(blind_chips)
+        self.undone: dict[str, int] = {}
+        self._pending: dict[str, int] = {}
+        self._c9_nines: list[dict[str, Any]] = []
+        self._glass_six = False
+        self._g35: set[str] = set()
+        self._round = None
+        self._areas = dict(base["areas"], **{a: [] for a in SHOP_CLEARED_AREAS})
+        self._pad = pad_card(cards[0])
+        self.last_board = None
+
+    # ---- bookkeeping
+    def _pend(self, what: str, n: int = 1) -> None:
+        if n:
+            self._pending[what] = self._pending.get(what, 0) + n
+
+    def _flush(self) -> None:
+        for k, v in self._pending.items():
+            self._count(k, v)
+        self._pending = {}
+
+    def _count(self, what: str, n: int = 1) -> None:
+        if n:
+            self.undone[what] = self.undone.get(what, 0) + n
+
+    @property
+    def state(self) -> dict[str, Any]:
+        """42404f6's `seq.state` fields the callers read."""
+        return {"hand_size": self.hand_size, "dollars": self.money, "probabilities": {"normal": self.normal}}
+
+    # ---- the board (items 3-5, route F)
+    def board_dict(self, hand_idx: list[int], final: bool, extra_hand: int = 0) -> dict[str, Any]:
+        import copy as _copy
+        b = self.base
+        ids = {int(i) for i in hand_idx}
+        hand = [_card_copy(self.pool[i]) for i in hand_idx]
+        if self.control != "no_hpac":
+            for c in hand:              # route H sentinel: only set_ability writes this field; no playing-card reader
+                c["ability"]["hands_played_at_create"] = SEQ_HPAC_SENTINEL
+        rest = [c for i, c in enumerate(self.pool) if i not in ids]
+        nid = self.next_id
+        pads = [dict(self._pad, sort_id=nid + i) for i in range(len(hand))]
+        jokers = [dict(j, ability=dict(j["ability"])) for j in self.jokers]
+        if "g17" in self.switched:      # gate only: Satellite pays nothing, as 42404f6's (G17); not carried (_apply)
+            for j in jokers:
+                if j["center"] == "j_satellite":
+                    j["ability"]["extra"] = 0
+        if "g23" in self.switched:      # gate only: the round-end extinction roll at 1 / odds, as 42404f6's (G23)
+            for j in jokers:
+                if j["center"] in ("j_cavendish", "j_gros_michel") and isinstance(j["ability"].get("extra"), dict):
+                    ex = dict(j["ability"]["extra"])
+                    ex["odds"] = ex["odds"] * self.normal
+                    j["ability"]["extra"] = ex
+        self.license_param = False
+        if self.control != "no_frozen":                  # route F
+            readers = {j["center"] for j in jokers}
+            hc = seq_counts(hand)
+            want = {cat: self.frozen[cat] - hc[cat] for cat in hc}
+            infeasible = [cat for cat, jk in (("steel", "j_steel_joker"), ("stone", "j_stone"))
+                          if want[cat] < 0 and jk in readers]
+            if want["enh"] < 0 and "j_drivers_license" in readers and (hc["enh"] >= 16) != (self.frozen["enh"] >= 16):
+                if self.control != "no_license_param":
+                    for j in jokers:
+                        if j["center"] == "j_drivers_license":
+                            j["ability"]["extra"] = 1
+                    self.license_param = True
+                    final or self._pend("Driver's License extra set to 1 (hand alone crosses 16)")
+            if infeasible:
+                raise SeqRouteError(f"frozen-count route: no exact route {infeasible} {hc} {self.frozen}")
+            want = {cat: max(0, v) for cat, v in want.items()}
+            want["enh"] = max(want["enh"], want["steel"] + want["stone"])
+            deck = [dict(c) for c in rest] + pads        # top-level copies: route F writes `center` only
+            before_c = [c["center"] for c in deck]
+            if not _fix_deck(deck, want):
+                raise SeqRouteError(f"deck cannot hold the frozen counts {want}")
+            final or self._pend("deck card re-centred (frozen counts)", sum(a != c["center"] for a, c in zip(before_c, deck)))
+        else:
+            deck = rest + pads
+        d = dict(b)
+        d["phase"], d["pack"] = "selecting_hand", None
+        d["areas"] = dict(self._areas, hand=hand, deck=deck, jokers=jokers, consumables=list(self.consumables))
+        d["sim"] = dict(b["sim"], next_sort_id=nid + len(pads), pending_cashout=0)
+        d["game"] = dict(b["game"], starting_deck_size=int(b["game"]["starting_deck_size"]) + len(pads),
+                         hand_size=self.hand_size, probabilities_normal=self.normal, chips=0, dollars=self.money,
+                         blind_on_deck="Small")
+        if "g22" in self.switched:      # gate only: room for every 8 Ball roll, as 42404f6 rolls without a room test
+            d["game"]["consumable_slots"] = int(d["game"]["consumable_slots"]) + 1000
+        d["hands"] = self.levels
+        d["current_round"] = dict(b["current_round"], hands_left=self.hands - self.h + extra_hand, discards_left=self.discards,
+                                  hands_played=self.h, discards_used=0)
+        bl = dict(self.blind, chips=0 if final else SEQ_FAR)
+        if self.control != "live_cashout":
+            bl["dollars"] = 0
+            d["modifiers"] = dict(b["modifiers"], no_extra_hand_money=True, no_interest=True)
+        d["blind"] = bl
+        d["tags"] = []
+        d["sets"] = dict(b["sets"], pool_flags=self.pool_flags)
+        d["rng"] = self.rng             # from_dict does not write its input
+        d["run"] = dict(b["run"], seed=self.rng["seed"])
+        return d
+
+    def _gold_held(self, d: dict[str, Any], winner: list[int]) -> int:
+        """Money the engine's held-card round end pays (round.rs:85-125, 128-151): h_dollars x (1 + Red seal + Mime)."""
+        mimes = sum(1 for j in d["areas"]["jokers"] if j["center"] == "j_mime" and not j["debuff"])
+        held = [c for i, c in enumerate(d["areas"]["hand"]) if i not in set(winner)]
+        out = 0
+        for c in held:
+            hd = c["ability"].get("h_dollars") or 0
+            if hd > 0 and not c["debuff"]:
+                out += hd * (1 + (c["seal"] == "Red") + mimes)
+        return out
+
+    _CARRIED = ("pool", "jokers", "levels", "consumables", "rng", "hand_size", "normal", "pool_flags", "money",
+                "dollars", "undone", "_g35")
+
+    def _save(self):
+        """The carried set before the round's last play. Every carried object is replaced after a checkpoint, never
+        written (the round end's stream restore writes its own new dict), so references suffice; the pool list and
+        the counters are copied."""
+        st = {k: getattr(self, k) for k in self._CARRIED}
+        st["pool"], st["undone"], st["_g35"] = list(self.pool), dict(self.undone), set(self._g35)
+        return st
+
+    def _restore(self, st) -> None:
+        for k, v in st.items():
+            setattr(self, k, v)
+
+    # ---- a play (items 2, 3, 7)
+    def play(self, hand_idx: list[int], combos: list) -> dict[str, Any]:
+        """Play the best of `combos` (indices into the hand; the hand is pool indices). Returns the play's fields:
+        winner, total, chips, mult, hand_type, dollars_earned, jokers_removed (sort_ids)."""
+        if self._round is not None:
+            raise RuntimeError("end_round() first: the round's last play was made")
+        hand_idx = [int(i) for i in hand_idx]
+        final = self.h == self.seq_hands - 1
+        saved = self._save() if final else None
+        d = self.board_dict(hand_idx, final=False)
+        d_final = self.board_dict(hand_idx, final=True) if final else None
+        self.last_board = d
+        g = game_from_dict(d)
+        route = seq_switched_route(d["areas"]["jokers"], self.switched) if self.switched else None
+        if route is None:
+            pv = [g.preview_play(tuple(c)) for c in combos]
+        else:                           # the gate's switched-off previews (42404f6's totals); the real step below
+            edit = dollars_off_edit if route == "dollar_buffer" else g21_edit
+            pv = [game_from_dict(edit(d, c)).preview_play(tuple(c)) for c in combos]
+        totals = [int(x.total) for x in pv]
+        bi = max(range(len(combos)), key=lambda i: totals[i])          # first maximum, caller order
+        winner = [int(i) for i in combos[bi]]
+        before = d                      # the board dict equals the engine's snapshot of it (tested: s3 notes)
+        if final and self.hands - self.h == 1 and self.control != "gameover_checkpoint":
+            # hands per round = SEQ_HANDS (Troubadour): with the blind out of reach the last play would end the run,
+            # and the engine's game-over round end runs the jokers' end-of-round effects on the checkpoint (To Do
+            # List re-roll, extinction rolls). The checkpoint board holds one hand more; the only readers of
+            # hands_left in a play (Acrobat, Dusk) would change its score, which the step == preview test below and
+            # end_round's checkpoint == round-end test both catch.
+            self._count("last play's checkpoint with one hand more (hands per round = SEQ_HANDS)")
+            pend = dict(self._pending)  # the same play's board: its route-F counts are pended once (above)
+            gc = game_from_dict(self.board_dict(hand_idx, final=False, extra_hand=1))
+            self._pending = pend
+            gc.step(_PlayHand(card_indices=tuple(winner)))
+            a = game_to_dict(gc)
+        elif final:                     # after-play checkpoint on a clone with the blind out of reach
+            gc = g.clone()
+            gc.step(_PlayHand(card_indices=tuple(winner)))
+            a = game_to_dict(gc)
+        else:
+            g.step(_PlayHand(card_indices=tuple(winner)))
+            a = game_to_dict(g)
+        if a["phase"] != "selecting_hand" and not (self.control == "gameover_checkpoint" and a["phase"] == "game_over"):
+            raise SeqRouteError(f"play left the round: phase {a['phase']}")
+        sc_real = sc = a["sim"]["last_score"]
+        if route is None and sc["total"] != totals[bi]:
+            raise SeqRouteError(f"step {sc['total']} != preview {totals[bi]}")
+        if route is not None:
+            self._count(f"play scored with {route} switched off")
+            sc = dict(sc, total=totals[bi], chips=pv[bi].chips, mult=pv[bi].mult)
+        removed = self._apply(before, a, hand_idx, winner)
+        self.money += sc["dollars"]
+        self.dollars += sc["dollars"]
+        out = {"winner": winner, "total": sc["total"], "chips": sc["chips"], "mult": sc["mult"],
+               "hand_type": sc["hand_type"], "dollars_earned": sc["dollars"], "jokers_removed": removed,
+               "totals": totals, "state_dollars": self.money, "hand_size": self.hand_size}
+        self.h += 1
+        if not final:
+            self._flush()
+        else:
+            self._round = (saved, d_final, hand_idx, winner, sc_real, out)
+        return out
+
+    def end_round(self, hands_left: int = 0, discards_left: int = 0) -> int:
+        """The engine's own round end after the round's last play (42404f6: `_joker_end_of_round_effects` on the
+        copies); returns the dollars it pays minus rentals. The arguments are 42404f6's; the board already holds them
+        (hands_left = hands - SEQ_HANDS after the last play, discards untouched)."""
+        if self._round is None:
+            raise RuntimeError("end_round() before the round's last play")
+        saved, d_final, hand_idx, winner, sc_clone, out = self._round
+        self._round = None
+        after_play = {k: getattr(self, k) for k in ("money", "dollars")}
+        self._restore(saved)            # the round end replays the same play from the same pre-play state
+        self._c9_route(d_final, hand_idx)
+        rr = self._round_end(d_final, hand_idx, winner, sc_clone)
+        if self.money - rr["paid"] != after_play["money"]:
+            raise SeqRouteError("round end: dollars before the payout differ from the play's checkpoint")
+        self.last_round = rr
+        return rr["paid"]
+
+    def _c9_route(self, d_final: dict[str, Any], hand_idx: list[int]) -> None:
+        """Route C: the nines the last play destroys stay countable at the round end (42404f6 keeps them in the pool)."""
+        if self.control == "no_c9_route" or not any(j["center"] == "j_cloud_9" for j in d_final["areas"]["jokers"]):
+            return
+        nines = self._c9_nines          # the nines the last play destroyed on its clone checkpoint (_carry_cards)
+        if not nines:
+            return
+        self._count("Cloud 9: nine destroyed on the last play", len(nines))
+        pads = [c for c in d_final["areas"]["deck"] if c["sort_id"] >= self.next_id and c["base"].get("id") != 9
+                and c["center"] != "m_stone"]
+        if len(pads) < len(nines):
+            raise SeqRouteError("Cloud 9 route: not enough pads")
+        for p, c in zip(pads, nines):
+            p["front"] = c["front"]
+            p["base"] = dict(c["base"], times_played=0)
+
+    def _apply(self, before: dict[str, Any], a: dict[str, Any], hand_idx: list[int], winner: list[int]) -> list[int]:
+        """Carry 42404f6's set from the post-step dict `a` (item 3); returns the removed jokers' sort_ids."""
+        import copy as _copy
+        self._carry_cards(before, a, hand_idx, winner)
+        now = {x["sort_id"] for x in a["areas"]["jokers"]}
+        removed = [j["sort_id"] for j in self.jokers if j["sort_id"] not in now]
+        old_extra = {j["sort_id"]: j["ability"].get("extra") for j in self.jokers
+                     if j["center"] == "j_drivers_license" or (j["center"] == "j_satellite" and "g17" in self.switched)
+                     or (j["center"] in ("j_cavendish", "j_gros_michel") and "g23" in self.switched)}
+        old_loyal = {j["sort_id"]: j["ability"].get("loyalty_remaining") for j in self.jokers
+                     if j["center"] == "j_loyalty_card"}
+        self.jokers = a["areas"]["jokers"]                  # `a` is freshly parsed: no copy
+        for j in self.jokers:           # route F fallback: the board-only `extra` = 1 is not carried
+            if j["sort_id"] in old_extra:
+                j["ability"]["extra"] = old_extra[j["sort_id"]]
+            if j["sort_id"] in old_loyal and self.control != "no_loyalty_reset":     # route L
+                if j["ability"].get("loyalty_remaining") != old_loyal[j["sort_id"]]:
+                    self._count("Loyalty loyalty_remaining reset")
+                j["ability"]["loyalty_remaining"] = old_loyal[j["sort_id"]]
+        for h, x in a["hands"].items():  # G35 reveals (a played hand made visible without a level-up): g182 route
+            y = self.levels.get(h)
+            if y is None:
+                continue
+            if x["level"] != y["level"]:
+                self._g35.discard(h)
+            elif x["visible"] and not y["visible"]:
+                self._g35.add(h)
+        self.levels = a["hands"]
+        keep = {c["sort_id"] for c in self.consumables}
+        self._count("created consumable removed", sum(1 for c in a["areas"]["consumables"] if c["sort_id"] not in keep))
+        self.consumables = [c for c in a["areas"]["consumables"] if c["sort_id"] in keep]
+        rng_prev = self.rng["streams"]
+        self.rng = a["rng"]
+        if self.control != "no_sixth_stream":   # Sixth Sense's Spectral (`Spectralsixth<ante>`); 42404f6 creates none
+            for k in [k for k in self.rng["streams"] if k.startswith("Spectralsixth")]:
+                if self.rng["streams"][k] != rng_prev.get(k):
+                    self._count("stream Spectralsixth<ante> restored")
+                    if k in rng_prev:
+                        self.rng["streams"][k] = rng_prev[k]
+                    else:
+                        del self.rng["streams"][k]
+        if self._glass_six and self.control != "no_glass_restore":       # O9
+            self._count("stream glass restored (Sixth Sense destroyed a Glass six)")
+            if "glass" in rng_prev:
+                self.rng["streams"]["glass"] = rng_prev["glass"]
+            else:
+                self.rng["streams"].pop("glass", None)
+        self.hand_size = int(a["game"]["hand_size"])
+        self.normal = a["game"]["probabilities_normal"]
+        self.pool_flags = a["sets"]["pool_flags"]
+        return removed
+
+    def _shatter_proof(self, before: dict[str, Any], winner: list[int], sids: list[int]) -> dict[int, dict]:
+        """The destroyed cards' post-scoring dicts: the same play on a scratch copy of the pre-play board with each Glass
+        card's odds (`ability.extra`, read only by the shatter roll, scoring.rs:598-605) out of reach, or (route D)
+        every Sixth Sense debuffed for Sixth Sense's six; `extra` is put back on the carried copy."""
+        import copy as _copy
+        d = _copy.deepcopy(before)
+        played = [d["areas"]["hand"][i] for i in winner]
+        for c in d["areas"]["hand"]:
+            if c["sort_id"] in sids:
+                sixth = (len(winner) == 1 and c is played[0] and c["center"] != "m_stone" and c["base"].get("id") == 6
+                         and d["current_round"]["hands_played"] == 0
+                         and any(j["center"] == "j_sixth_sense" and not j["debuff"] for j in d["areas"]["jokers"]))
+                if sixth:                                            # route D
+                    if self.control != "no_sixth_route":
+                        for j in d["areas"]["jokers"]:
+                            if j["center"] == "j_sixth_sense":
+                                j["debuff"] = True
+                        if c["center"] == "m_glass":                 # O9: the six must not shatter in the replay
+                            c["ability"]["extra"] = 1e308
+                    self._count("Sixth Sense six restored (scratch replay, Sixth Sense debuffed)")
+                    if c["center"] == "m_glass":
+                        self._glass_six = True
+                elif c["center"] == "m_glass":
+                    c["ability"]["extra"] = 1e308
+                else:
+                    raise SeqRouteError(f"destroyed card: no route {c['center']} {c['front']}")
+        g = game_from_dict(d)
+        g.step(_PlayHand(card_indices=tuple(winner)))
+        a = game_to_dict(g)
+        where = {c["sort_id"]: c for cards in a["areas"].values() for c in cards or []}
+        old = {c["sort_id"]: c for c in before["areas"]["hand"]}
+        out = {}
+        for sid in sids:
+            if sid not in where:                     # control no_sixth_route: the pre-play dict (wrong on purpose)
+                out[sid] = _copy.deepcopy(old[sid])
+                continue
+            c = _copy.deepcopy(where[sid])
+            c["ability"]["extra"] = old[sid]["ability"]["extra"]
+            out[sid] = c
+        return out
+
+    def _carry_cards(self, before: dict[str, Any], a: dict[str, Any], hand_idx: list[int], winner: list[int]) -> None:
+        import copy as _copy
+        self._glass_six = False
+        where = {c["sort_id"]: c for cards in a["areas"].values() for c in cards or []}
+        prev = {c["sort_id"]: c for c in before["areas"]["hand"]}
+        sids = [int(self.pool[i]["sort_id"]) for i in hand_idx]
+        destroyed = [s for s in sids if s not in where]
+        self._c9_nines = [prev[s] for s in destroyed if prev[s]["center"] != "m_stone" and prev[s]["base"].get("id") == 9] \
+            if any(j["center"] == "j_cloud_9" for j in before["areas"]["jokers"]) else []
+        if destroyed:                               # 42404f6 keeps destroyed cards in the pool, with their mutations
+            self._count("destroyed card restored (shatter-proof replay)", len(destroyed))
+            where = {**where, **({s: prev[s] for s in destroyed} if self.control == "no_shatterproof"
+                                 else self._shatter_proof(before, winner, destroyed))}
+        for i, sid in zip(hand_idx, sids):
+            new = where[sid] if sid not in destroyed else _copy.deepcopy(where[sid])
+            for sec, f in (() if self.control == "no_card_reset" else SEQ_NOT_CARRIED):
+                src, dst = (prev[sid], new) if sec is None else (prev[sid][sec], new[sec])
+                if (f in dst) != (f in src) or dst.get(f) != src.get(f):
+                    self._count(f"card {f} reset")
+                    if f in src:
+                        dst[f] = src[f]
+                    else:
+                        dst.pop(f, None)
+            if prev[sid]["center"] != new["center"]:
+                self._count(f"(seen) center changed in play {prev[sid]['center']}->{new['center']}")
+            hp = "hands_played_at_create"
+            if self.control != "no_hpac":
+                if new["ability"].get(hp) != SEQ_HPAC_SENTINEL:
+                    # route H: set_ability ran in the play (only it writes the field, card.rs:820-830); 42404f6's
+                    # set_ability rebuilds the ability dict (card.py:244-264): stamp 0, no played_this_ante / discarded
+                    self._count("card set_ability in play: hands_played_at_create 0, ante/discard flags dropped")
+                    new["ability"][hp] = 0
+                    for f in ("played_this_ante", "discarded"):
+                        new["ability"].pop(f, None)
+                else:
+                    new["ability"][hp] = self.pool[i]["ability"].get(hp)
+            self.pool[i] = new
+
+    def _g182_route(self, before: dict[str, Any], a: dict[str, Any], rng_before: dict[str, Any]) -> None:
+        """Gate only (G182, admitted rule fix, stage1.md): To Do List's round-end re-roll draws its index from the
+        visible hands other than the current target, in Rust's `pairs` order (batch_d.rs:372-381) and in 42404f6's
+        `_ORBITAL_HANDS` order (card_factory.py:762-765). The route re-draws each roll from the `to_do` stream as it
+        stood before the round end (one pull per To Do List, joker order), checks that the same pull gives Rust's pick
+        on Rust's pool, and carries 42404f6's pick. 42404f6's visible set is Rust's without the G35 reveals (a hand
+        played on these boards and not levelled: `_g35`)."""
+        import rust_rng as rr
+        todo = [j for j in self.jokers if j["center"] == "j_todo_list" and not j["debuff"]]
+        if not todo:
+            return
+        old = {j["sort_id"]: j["ability"].get("to_do_poker_hand") for j in before["areas"]["jokers"]}
+        lv = before["hands"]            # visibility at the round end's play (the play itself reveals its type: G35)
+        played_type = a["sim"]["last_score"]["hand_type"]
+        rs_vis = {h for h in SEQ_PAIRS_ORDER if a["hands"][h]["visible"]}
+        g35 = set(self._g35)
+        if not lv[played_type]["visible"] and a["hands"][played_type]["level"] == lv[played_type]["level"]:
+            g35.add(played_type)
+        py_vis = rs_vis - g35
+        hs = float(before["rng"]["hashed_seed"])
+        s = rr.stream_start("to_do", rng_before.get("to_do"), before["rng"]["seed"])
+        for j in todo:
+            cur = old.get(j["sort_id"])
+            rs_pool = [h for h in SEQ_PAIRS_ORDER if h in rs_vis and h != cur]
+            py_pool = [h for h in SEQ_ORBITAL_ORDER if h in py_vis and h != cur]
+            s = rr.advance(s)
+            r = rr.roll_of(s, hs)
+            if rs_pool[int(math.floor(r * len(rs_pool)))] != j["ability"]["to_do_poker_hand"]:
+                raise SeqRouteError("g182 route: the re-drawn pull does not give Rust's To Do List pick")
+            pick = py_pool[int(math.floor(r * len(py_pool)))]
+            if pick != j["ability"]["to_do_poker_hand"]:
+                self._count("g182: To Do List round-end pick in 42404f6's hand order")
+            j["ability"]["to_do_poker_hand"] = pick
+
+    def _round_end(self, d: dict[str, Any], hand_idx: list[int], winner: list[int], sc_clone: dict) -> dict[str, Any]:
+        """The round's last play again, on the board with the blind reachable: the engine ends the round itself."""
+        import copy as _copy
+        rng_before = _copy.deepcopy(d["rng"]["streams"])
+        g = game_from_dict(d)
+        before = d                      # the board dict equals the engine's snapshot of it (tested: s3 notes)
+        g.step(_PlayHand(card_indices=tuple(winner)))
+        a = game_to_dict(g)
+        if a["phase"] != "round_eval":
+            raise SeqRouteError(f"round end: phase {a['phase']}")
+        sc = a["sim"]["last_score"]
+        if sc != sc_clone:
+            raise SeqRouteError("final play differs from its clone checkpoint")
+        gold = 0 if self.control == "no_gold" else self._gold_held(before, winner)
+        delta = a["game"]["dollars"] - before["game"]["dollars"] - sc["dollars"]
+        paid = a["sim"]["pending_cashout"] + delta - gold
+        self._count("held Gold-card money subtracted ($)", gold)
+        removed = self._apply(before, a, hand_idx, winner)
+        if "g182" in self.switched:
+            self._g182_route(before, a, rng_before)
+        self._flush()
+        streams = self.rng["streams"]
+        ante = self.base["round_resets"]["ante"]
+        for key in SEQ_ROUND_END_STREAMS:
+            kk = f"{key}{ante}"
+            if streams.get(kk) != rng_before.get(kk):
+                self._count(f"stream {key}<ante> restored")
+                if kk in rng_before:
+                    streams[kk] = rng_before[kk]
+                else:
+                    streams.pop(kk, None)
+        self.money += sc["dollars"] + paid
+        self.dollars += sc["dollars"] + paid
+        self.h = 0
+        return {"paid": paid, "cashout": a["sim"]["pending_cashout"], "eor_delta": delta, "gold_held": gold,
+                "jokers_removed": removed, "state_dollars": self.money, "hand_size": self.hand_size}
+
+
+def dollars_off_edit(d: dict[str, Any], combo) -> dict[str, Any]:
+    """A deep copy of board dict `d` with every in-hand dollar source of the play `combo` switched off (the
+    dollar_buffer gate's board, as ShopBoard.best_dollars_off)."""
+    import copy as _copy
+    d = _copy.deepcopy(d)
+    played = [d["areas"]["hand"][int(i)] for i in combo]
+    N = float(d["game"]["probabilities_normal"])
+    if any(x["center"] == "m_lucky" for x in played) and N / CONSTANT_ODDS["lucky_money"] > 1e-250:
+        d["rng"]["streams"]["lucky_money"] = stream_state_with_rolls_at_least(
+            "lucky_money", d["rng"]["hashed_seed"], N / CONSTANT_ODDS["lucky_money"], lucky_roll_bound(d, played))
+    for j in d["areas"]["jokers"]:
+        if j["center"] in DOLLAR_OFF_ODDS:
+            _set_odds(j, IMPOSSIBLE_ODDS)
+        elif j["center"] in DOLLAR_OFF_EXTRA:
+            j["ability"]["extra"] = 0
+        elif j["center"] == "j_todo_list" and isinstance(j["ability"].get("extra"), dict):
+            j["ability"]["extra"]["dollars"] = 0
+    for x in played:
+        if x.get("seal") == "Gold":
+            x["seal"] = None
+    return d
+
+
+def g21_edit(d: dict[str, Any], combo) -> dict[str, Any]:
+    """Board dict `d` with Seeing Double read with 42404f6's suits for the play `combo` (ShopBoard.best_g21_off): a
+    copy with Seeing Double's X mult 1 where 42404f6's test does not fire on the board's own scoring cards, else `d`."""
+    import copy as _copy
+    sc = game_from_dict(d).scoring_cards(tuple(combo))
+    scoring = [d["areas"]["hand"][int(i)] for i in (sc[1] if sc is not None else [])]
+    if seeing_double_fires_42404f6(scoring):
+        return d
+    d = _copy.deepcopy(d)
+    for j in d["areas"]["jokers"]:
+        if j["center"] == "j_seeing_double":
+            j["ability"]["extra"] = 1
+    return d
+
+
+def seq_switched_route(jokers: list[dict[str, Any]], switched) -> str | None:
+    cs = {j["center"] for j in jokers}
+    if "dollar_buffer" in switched and cs & {"j_bull", "j_bootstraps"}:
+        return "dollar_buffer"
+    if "g21" in switched and {"j_seeing_double", "j_smeared"} <= cs:
+        return "g21"
+    return None
