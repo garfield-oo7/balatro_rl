@@ -2,7 +2,7 @@
 
 **Gate: PASSED 9 Nov 2026.** Council round 2: Sol AGREE (`../advisor/rust_port/stage2_sol_r2.md`), Opus AGREE WITH
 CHANGES, wording only (`../advisor/rust_port/stage2_opus_r2.md`); both wording changes (W1, W2) are applied below and
-no objection is open. Eleven rule fixes admitted (the ten in the table plus G36, exhaustion part only). Gate run:
+no objection is open. Eleven rule fixes admitted (the table's eleven rows, G36 for its exhaustion part only). Gate run:
 440 passed, 0 failed, 0 errors, 0 skipped with `JRU_GATE=1 JRU_P1_STRICT=1`, plus `check_convert` 7 passed, on Linux
 (0f7f078) and on the Mac (85c7c28, same scripts and tests).
 
@@ -327,8 +327,9 @@ checked the Lua lines.
 - **Sol: AGREE** (`stage2_sol_r2.md`). Both round-1 blockers resolved; G36 admitted for the exhaustion trigger. Its
   switched-off control was added as `test_empty_hand_and_deck_switched_off_control` (df03a1d).
 - **Opus: AGREE WITH CHANGES, wording only** (`stage2_opus_r2.md`). W1 (decisions 10 and 14 superseded) and W2 (G36 row
-  scoped) are applied above; the coordinator also marked decision 15 superseded. Opus found that with `JRU_GATE=1` a
-  skip becomes an **error**, so the gate bar is "0 failed, 0 errors, 0 skipped"; the gate runs meet it.
+  scoped) are applied above; the coordinator also marked decision 15 superseded. Opus's probe found that with `JRU_GATE=1` a
+  `skipif` skip (setup phase) is reported as an **error**; a skip in the test body is reported as a failure. The gate
+  bar is therefore "0 failed, 0 errors, 0 skipped"; the gate runs meet it.
 - The coordinator checked the claims: `flow.rs:658-673` is the empty hand/deck/play round end; decisions 10 and 14 carried
   the old counts.
 
@@ -342,4 +343,7 @@ checked the Lua lines.
 - R8 (Opus): read 42404f6's existing panel dead-end logs (logs only, no seed played) for the G36 state, and record the
   incidence.
 - R9 (Opus): `tests/conftest.py` prints the gate switch in the pytest header.
+- G36 second half (Opus): game over at hand size 0 or less with an empty hand (Rust `flow.rs:152-161`, Lua
+  `state_events.lua:356-359`) is not admitted. Before admitting it, settle whether Rust's exclusion of `PlanetPack`
+  there matches Lua (which excludes only Tarot and Spectral packs) or is an upstream difference to report.
 - Sol: a firing saved-Sixth-Sense regression (Opus judges Dusk+Glass covers the path; kept as a refinement).
