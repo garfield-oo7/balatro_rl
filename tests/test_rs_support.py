@@ -363,6 +363,12 @@ def norm_ids(d):
     order = {sid: i for i, sid in enumerate(sorted({c["sort_id"] for c in cards}))}
     for c in cards:
         c["sort_id"] = order[c["sort_id"]]
+    # Stage 2 (notes_11_13.md point 5, moved here from stage2/build/t11/t11_rs.py): `pack.dealt` holds the dealt cards'
+    # absolute sort ids, so it is ranked with the same order (an id held by no card gets -1 - its position). Seen on
+    # 760002 ho t=46: the same 8 Arcana cards on both sides, ids 19 vs 20. Stage 1's tapes never reached this path.
+    pack = d.get("pack")
+    if pack and pack.get("dealt"):
+        pack["dealt"] = [order.get(x, -1 - i) for i, x in enumerate(pack["dealt"])]
     d.get("sim", {}).pop("next_sort_id", None)
     return d
 
@@ -449,6 +455,11 @@ CLASSES = [
     ("G41_boss_rerolled", "unread", r"\$\.round_resets\.boss_rerolled", None, ()),
     ("G42_shop_free", "unread", r"\$\.sim\.shop_free", None, ()),
     ("G59_loyalty", "unread", r"\$\.areas\.jokers\[\*\]\.ability\.loyalty_remaining", None, ()),
+    # Stage 2 (notes_11_13.md point 5, moved here from t11_rs.py): `couponed` on an owned joker or consumable is never
+    # read. Lua reads it only for a card in G.shop_jokers or G.shop_booster (card.lua:383, `Card:set_cost`); Rust 0.2.3
+    # only in the shop (card.rs:871, `ctx.in_shop && self.ability.couponed`); 42404f6 pops it at a Gift Card or Egg
+    # set_cost (engine/game.py:2025, 2042). Seen on 760029 dm t=11: equal costs, only the flag differed.
+    ("couponed_owned_unread", "unread", r"\$\.areas\.(jokers|consumables)\[\*\]\.ability\.couponed", None, ()),
     ("G35_secret_visible", "rule_obs", r"\$\.hands\.(Five of a Kind|Flush Five|Flush House)\.visible", None,
      (34, 39, 44)),
     ("G265_lost_round_events", "rule_obs", r"\$\.game\.hand_size", "game_over", (15,)),

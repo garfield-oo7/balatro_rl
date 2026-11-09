@@ -142,32 +142,11 @@ def classify_keys(stack: str, rec: dict, keys: list[str]) -> dict:
     return out
 
 
-# Stage 2 harness additions to Stage 1's diff (test_rs_support is not edited; each is argued in notes_11_13.md):
-# * `pack.dealt` holds absolute sort ids, which test_rs_support.norm_ids does not renumber (it renumbers the cards'
-#   own sort_id); both sides are put through their own sort_id rank first, as stage2/build/gen_classes.py's norm does.
-# * `couponed` on an owned joker or consumable is unread: Rust reads it only in a shop area (v0.2.3 card.rs:871,
-#   `ctx.in_shop && self.ability.couponed`), as Lua does (card.lua:383); 42404f6 pops it at a Gift Card or Egg
-#   set_cost (py:engine/game.py:2025, 2042). Kind "unread", class name `couponed_owned_unread`.
-COUPON_OWNED = re.compile(r"\$\.areas\.(jokers|consumables)\[\*\]\.ability\.couponed")
-
-
-def _rank_dealt(d: dict) -> dict:
-    d = json.loads(json.dumps(S.canon.to_json_compatible(d)))
-    pack = d.get("pack")
-    if pack and pack.get("dealt"):
-        cards = [c for a in d["areas"].values() for c in a] + list((d.get("sim") or {}).get("pending_deck_bottom") or [])
-        rank = {sid: i for i, sid in enumerate(sorted({c["sort_id"] for c in cards}))}
-        pack["dealt"] = [rank.get(x, -1 - i) for i, x in enumerate(pack["dealt"])]
-    return d
-
-
+# The two Stage 2 corrections to Stage 1's diff (`pack.dealt` ranked in norm_ids; the `couponed_owned_unread` unread
+# class) now live in tests/test_rs_support.py, the suite's one state-diff definition (notes_9_10.md, Follow-up 2).
 def state_diff(py: dict, rsd: dict) -> tuple[dict, dict]:
-    dv = S.matched_diff(_rank_dealt(py), _rank_dealt(rsd))
-    coupon = [k for k in dv if COUPON_OWNED.fullmatch(k)]
-    cl = S.classify_diff({k: v for k, v in dv.items() if k not in coupon}, py["phase"])
-    if coupon:
-        cl["sig"] = sorted(set(cl["sig"]) | {"couponed_owned_unread"})
-    return dv, cl
+    dv = S.matched_diff(py, rsd)
+    return dv, S.classify_diff(dv, py["phase"])
 
 
 def k2_facedown(stack: str, rec: dict, py_val: np.ndarray, rs_val: np.ndarray) -> bool:

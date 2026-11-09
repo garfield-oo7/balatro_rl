@@ -325,3 +325,83 @@ All are under `/tmp/jru/stage2_910/`.
   `/tmp/jru/stage2_910/rf/g40_which.py` lists them). The evidence is the other 13 rows.
 - Open issue 1 above (G40 panic) is settled by decision 8. Open issue 3 is settled by decision 9 and the rows above.
   Open issue 4 is settled by decision 11 (this section).
+
+## Follow-up 2
+
+HEAD cce519a. The limits were unchanged: 1 Linux core (`taskset -c 6`), no seeds outside 759001-759999 (one reset seed,
+759040, in a test), no `scripts/` edits, and no commits.
+
+### 1. The two step 11 diff corrections, moved into `tests/test_rs_support.py`
+
+- **(a) `pack.dealt`:** `norm_ids` now ranks `pack.dealt` with the same sort-id order it gives the cards (deck, hand,
+  areas, and Rust's pending deck bottom). An id that no card holds gets `-1 - position`, as `t11_rs._rank_dealt` did.
+  `norm_ids` is shared, so `state_diff`, `matched_diff`, and the `canon.diff(S.norm_ids(..))` residual checks
+  (`test_rs_convert`, `test_rs_convert_g12`, `test_rs_g12_obs`, `test_rs_rulefix_support`) all get the ranking.
+- **(b) `couponed_owned_unread`:** a new `CLASSES` row of kind "unread" for
+  `$.areas.(jokers|consumables)[*].ability.couponed`. The code comment cites Lua 1.0.1o `card.lua:383` (`Card:set_cost`:
+  `if self.area and self.ability.couponed and (self.area == G.shop_jokers or self.area == G.shop_booster)`) and Rust
+  v0.2.3 `card.rs:871` (`if ctx.in_shop && self.ability.couponed`); I read both lines again for this note. It also cites
+  42404f6 `engine/game.py:2025, 2042` (the flag is popped at a Gift Card or Egg `set_cost`).
+- `t11/t11_rs.py`: `_rank_dealt` and `COUPON_OWNED` are removed, and `state_diff` is now `S.matched_diff` plus
+  `S.classify_diff`. The suite has one state-diff definition. The behaviour is the same:
+  - t11 ranked over the same card set;
+  - t11 excluded the coupon keys from classification and added the class name, and the new `CLASSES` row gives the
+    same signature and the same gate.
+
+  `test_rs_t2_replay.py` (events equal `allowlist_t2.json` both ways) runs in the suite below.
+- New tests in `tests/test_rs_harness.py`, with controls:
+  - `test_matched_diff_ranks_pack_dealt`: shifted absolute ids give no difference; a swapped order and an id held by
+    another card are still `$.pack.dealt[*]`;
+  - `test_couponed_on_an_owned_card_is_unread`: the flag on an owned joker is unread and gated, on an owned consumable
+    too; the same flag on a shop joker is a rule difference.
+
+**Stage 1 strict P1, deep and tapes3, and the step 10 counts, rerun after the change: nothing moves.**
+
+| Set | steps | gated | events | in_stretch_new | obs differ / excused | strict problems |
+|---|---|---|---|---|---|---|
+| P1 tapes | 3,342 | 3,067 | 44 | 21 | 0 / 36 | 0 |
+| deep | 3,710 | 3,379 | 53 | 22 | 0 / 2 | 0 |
+| tapes3 | 3,175 | 2,828 | 44 | 23 | 0 / 0 | 0 |
+
+- Every per-tape record in the three `p1_replay.json` files is identical to the Follow-up 1 run (0 of 120 / 120 / 120
+  differ). Every other aggregate is equal too.
+- The 10 `tables_*.json` (step 10: states, builds, round eval, `consumable_target_info`) are identical.
+- `test_rs_tables.py` and `test_rs_g12_obs.py`: 16 passed.
+- The results are identical, so on these sets neither correction changes a diff: no compared Stage 1 state differs
+  in `pack.dealt` ids or in an owned card's `couponed` flag.
+- Outputs: `/tmp/jru/stage2_910/f2/{before,after}/`, compared by `f2/cmp.py`.
+
+### 2. G260 in `tests/test_rs_score_saved.py`
+
+- **Who is right:** the saved helper's "Rust 0.2.3 has no game_state()" is right about a method and wrong about a
+  function.
+  - `jackdaw.core.Game` has no `game_state` attribute; I checked with `hasattr` on py-rust023.
+  - 0.2.3 has the free function `jackdaw.env.game_interface.game_state(game)` (v0.2.3 `jackdaw/env/game_interface.py:98`,
+    `game_state_from_parts(game._g.env_state())`).
+  - That function is what Stage 1's RunWrapper reads: `scripts/balatro_wrappers.py:75` (import), `:132` (StateCache),
+    `:149` (`won`), `:291-293` (note 9: "game_state().won, which (unlike the raw flag) is False after a loss at that
+    boss").
+  - So stage1.md is right. The test docstring is corrected.
+- **What the tests show:**
+  - `test_real_play_debuffed_bones_loses_the_run` now also asserts, on all 4 rows, that `game_state(g).won` equals
+    42404f6's `won` and that `done` is set exactly on game over. On the lost Ante 8 Crimson Heart boss: raw `Game.won`
+    True, `game_state().won` False, `done` True.
+  - New: `test_g260_run_wrapper_ends_the_lost_ante8_boss_as_a_loss` (2 cases). The state is installed in a RunWrapper,
+    and the real play is the one PlayHand index in the action table.
+    - Loss row: terminated, not truncated, `run/won` False, `cache.won` False, `cache.done` True, the raw flag True,
+      reward r_loss + r_step = -1.02.
+    - Control (Mr. Bones live): `run/won` True, reward 11.98 (r_win + r_blind + r_ante + r_step).
+  - `test_rs_score_saved.py`: 32 passed.
+
+### 3. Full strict suite
+
+`JRU_P1_STRICT=1 ... tests/test_rs_*.py tests/test_fast_enumeration.py` (1 core, 13 min 33 s): **396 passed, 0 failed,
+0 skipped**, 1 warning (torch, `test_rs_feat_ported.py:157`). Log: `/tmp/jru/stage2_910/suite_f2/suite.log`.
+- The run started before the two new harness tests were written, so 398 tests are collected now. I reran
+  `tests/test_rs_harness.py` strict on its own afterwards: 11 passed, the 2 new tests included.
+- The run includes `test_rs_t2_replay.py` (step 11) on the moved diff definition, and the new G260 RunWrapper test.
+
+### Open issues (Follow-up 2)
+
+- None from this follow-up. F1-1 (the obs compat count under decision 10) and F1-2 (callers must pass `next_action`)
+  still stand.

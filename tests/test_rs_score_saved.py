@@ -18,6 +18,7 @@ import pytest
 import test_rs_score_support as T
 from jackdaw.core import Game
 from jackdaw.engine.actions import PlayHand
+from jackdaw.env.game_interface import game_state
 
 rs = T.rs
 SAVED = Path(os.environ.get("JRU_SAVEDDATA", "/tmp/jru/stage2_saved")) / "saved.jsonl.gz"
@@ -178,9 +179,12 @@ def test_saved_needs_full():
 def test_real_play_debuffed_bones_loses_the_run(fid, phase, won, bones_left):
     """The owner's case: Mr. Bones debuffed on the last hand, 50% of the blind scored, the blind not beaten: the real
     play (not the preview) ends the run on both engines, Mr. Bones stays; with Mr. Bones live (the control) the round
-    is saved and Mr. Bones is gone. `won` on Rust is Game.won (0.2.3 has no game_state()); on the ante-8 boss Rust
-    sets it even on the loss (G260: Lua state_events.lua:111-114 sets G.GAME.won before its game-over test;
-    42404f6 does not), so that one row checks the game-over phase and Rust's own Lua-faithful won."""
+    is saved and Mr. Bones is gone. `won` on Rust is first the raw Game.won: on the ante-8 boss Rust sets it even on
+    the loss (G260: Lua state_events.lua:111-114 sets G.GAME.won before its game-over test; 42404f6 does not), so that
+    one row checks the game-over phase and Rust's own Lua-faithful raw flag. Then the reading the wrapper uses:
+    0.2.3 has no `Game.game_state` method, but it has the free function `jackdaw.env.game_interface.game_state(game)`
+    (v0.2.3 jackdaw/env/game_interface.py:98), which RunWrapper's StateCache reads (scripts/balatro_wrappers.py:75,
+    132, 149, 291-293). Its `won` is False after the loss and `done` is True; on every row it equals 42404f6's won."""
     rec = recs()[fid]
     real = rec["real"]
     assert real["phase"] == phase and real["saved"] == (not bones_left)
@@ -194,3 +198,32 @@ def test_real_play_debuffed_bones_loses_the_run(fid, phase, won, bones_left):
         assert real["won"] is False and g.won is True
     else:
         assert real["won"] is won and g.won is won
+    st = game_state(g)                                # the wrapper's reading (StateCache)
+    assert st.won is real["won"] and st.done is (phase == "game_over")
+
+
+@pytest.mark.parametrize("fid,won", [("sv06_crimson_bones_debuffed", False), ("sv06_crimson_bones_control", True)])
+def test_g260_run_wrapper_ends_the_lost_ante8_boss_as_a_loss(fid, won):
+    """G260 through Stage 1's RunWrapper: the state installed, the real play taken from the action table. The lost
+    ante-8 boss (raw Game.won True) terminates as a loss: reward r_loss, `run/won` False, the cache's won False and
+    done True. Control: the saved round with Mr. Bones live wins (r_win, `run/won` True)."""
+    import balatro_wrappers as bw
+    import test_rs_support as S
+    rec = recs()[fid]
+    rw = bw.RunWrapper(bw.make_base_env())
+    rw.reset(seed=759040)
+    S.install_game(rw, Game.from_dict(T.snap_of(rec)))
+    want = sorted(rec["real"]["combo"])
+    idx = [i for i, a in enumerate(rw.env._action_table)  # noqa: SLF001
+           if int(a.action_type) == 0 and a.card_target is not None and sorted(a.card_target) == want]
+    assert len(idx) == 1
+    _, reward, terminated, truncated, info = rw.step(idx[0])
+    try:
+        assert terminated and not truncated
+        assert info["run/won"] is won and rw.cache.won is won
+        assert reward == pytest.approx((rw.r_win if won else rw.r_loss) + rw.r_step + (rw.r_blind if won else 0.0)
+                                       + (rw.r_ante if won else 0.0))
+        if not won:
+            assert rw.cache.game.won is True and rw.cache.done is True          # the raw flag set, the reading a loss
+    finally:
+        bw.make_base_env()

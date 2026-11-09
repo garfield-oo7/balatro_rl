@@ -60,6 +60,39 @@ def test_matched_diff_pairs_cards_by_sort_id(snap):
     assert S.matched_diff(snap, rs) == {"ORDER:deck": [len(d)]}
 
 
+def test_matched_diff_ranks_pack_dealt(snap):
+    """Follow-up 2 (a): `pack.dealt` holds absolute sort ids, ranked with the cards' own (norm_ids). Both sides list
+    the pack's cards with other absolute ids and the same ranks: no difference. Controls: another order, or an id held
+    by another card, is still a difference."""
+    py = copy.deepcopy(snap)
+    py["pack"]["dealt"] = [c["sort_id"] for c in py["areas"]["pack_cards"]]
+    rs = copy.deepcopy(py)
+    for ar in rs["areas"].values():
+        for c in ar:
+            c["sort_id"] += 1000
+    rs["pack"]["dealt"] = [x + 1000 for x in rs["pack"]["dealt"]]
+    assert S.matched_diff(py, rs) == {}
+    swapped = copy.deepcopy(rs)
+    swapped["pack"]["dealt"][:2] = swapped["pack"]["dealt"][1::-1]
+    assert list(S.matched_diff(py, swapped)) == ["$.pack.dealt[*]"]
+    other = copy.deepcopy(rs)
+    other["pack"]["dealt"][0] = other["areas"]["deck"][0]["sort_id"]
+    assert list(S.matched_diff(py, other)) == ["$.pack.dealt[*]"]
+
+
+def test_couponed_on_an_owned_card_is_unread(snap):
+    """Follow-up 2 (b): `couponed` on an owned joker is the unread class `couponed_owned_unread` (Lua card.lua:383 and
+    Rust card.rs:871 read it only in the shop). Control: the same flag on a shop joker is a rule difference."""
+    rs = copy.deepcopy(snap)
+    rs["areas"]["jokers"][0]["ability"]["couponed"] = not rs["areas"]["jokers"][0]["ability"].get("couponed", False)
+    dv = S.matched_diff(snap, rs)
+    assert list(dv) == ["$.areas.jokers[*].ability.couponed"]
+    assert S.classify_diff(dv, "pack_opening") == {"sig": ["couponed_owned_unread"], "gated": True, "obs_cols": []}
+    assert S.classify_diff({"$.areas.consumables[*].ability.couponed": []}, "shop")["gated"]
+    shop = S.classify_diff({"$.areas.shop_jokers[*].ability.couponed": []}, "shop")
+    assert shop["gated"] is False and shop["sig"] == ["$.areas.shop_jokers[*].ability.couponed"]
+
+
 def test_matched_diff_reads_pending_deck_bottom(snap):
     rs = copy.deepcopy(snap)
     bottom = rs["areas"]["deck"].pop(0)                                               # Rust parks a pick until close
