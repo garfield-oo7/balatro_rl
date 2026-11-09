@@ -107,7 +107,10 @@ masking hand-phase selling.
 ## OPEN before the freeze
 
 1. Engine route (Q10).
-2. Lane sizing and order, from the final speed readings (official wheel 2 x 5 envs; native readings if Q10).
-3. The step-5 baseline rows recorded and committed.
+2. Lane sizing and order, from the speed readings: dict route (official wheel) 58-63 steps/s per copy at 2 x 5
+   envs; native route 673 at 1 x 5 and 456-459 per copy at 3 x 5 (build_notes, 5123f3b). If Q10 is yes, the lane
+   needs an edit gated on Q10: `--native` in TRAIN (it ignores `--subproc`), and NENVS / TORCH_THREADS / native threads
+   re-sized for one process per copy.
+3. ~~The step-5 baseline rows~~ done: recorded and committed in b4349b6.
 4. ~~Sol code review of the build AGREE~~ done: round 3 AGREE on 0ea69e1 (`sol_code_review_r3.md`).
 5. Predictions checked by the freeze reviewer.
