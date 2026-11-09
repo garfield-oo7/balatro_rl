@@ -1,0 +1,329 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Why the Rust port's menus are slow, and how to fix it</title>
+<style>
+  :root {
+    --bg: #fbfaf7; --ink: #1d1d1f; --muted: #5f6368; --card: #ffffff; --line: #e3e0d8;
+    --py: #3b6fb6; --rs: #c4572b; --txt: #8a6d00; --ok: #2e7d4f; --warn: #b3261e;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #16171a; --ink: #ececec; --muted: #a3a6ab; --card: #1f2125; --line: #33363b;
+            --py: #79a6e8; --rs: #f08a5d; --txt: #e3c25a; --ok: #6cc28f; --warn: #f2867d; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+         font: 17px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 920px; margin: 0 auto; padding: 28px 20px 80px; }
+  h1 { font-size: 1.7rem; line-height: 1.25; margin: 0 0 6px; }
+  h2 { font-size: 1.25rem; margin: 44px 0 10px; }
+  p { margin: 10px 0; }
+  .sub { color: var(--muted); margin-bottom: 26px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 18px 20px; margin: 16px 0; }
+  .tldr li { margin: 6px 0; }
+  .py { color: var(--py); font-weight: 600; } .rs { color: var(--rs); font-weight: 600; }
+  .txt { color: var(--txt); font-weight: 600; } .ok { color: var(--ok); font-weight: 600; }
+  .warn { color: var(--warn); font-weight: 600; }
+  button { font: inherit; padding: 8px 16px; border-radius: 999px; border: 1px solid var(--line);
+           background: var(--ink); color: var(--bg); cursor: pointer; }
+  button.secondary { background: transparent; color: var(--ink); }
+  .controls { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin: 10px 0 4px; }
+  .note { color: var(--muted); font-size: .92rem; }
+  svg text { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; fill: var(--ink); }
+  .stage-label { font-size: .95rem; min-height: 2.8em; }
+  table { border-collapse: collapse; width: 100%; font-size: .95rem; }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  .race { margin: 12px 0; }
+  .lane { display: grid; grid-template-columns: 170px 1fr 92px; gap: 10px; align-items: center; margin: 8px 0; }
+  .track { height: 22px; background: color-mix(in srgb, var(--line) 60%, transparent); border-radius: 999px; overflow: hidden; }
+  .fill { height: 100%; width: 0%; border-radius: 999px; }
+  .lane .count { text-align: right; font-variant-numeric: tabular-nums; font-size: .9rem; color: var(--muted); }
+  .bars .row { display: grid; grid-template-columns: 230px 1fr 70px; gap: 10px; align-items: center; margin: 7px 0; font-size: .93rem; }
+  .bars .bar { height: 18px; border-radius: 4px; }
+  .fix { border-left: 4px solid var(--ok); }
+  .fix h3 { margin: 0 0 4px; font-size: 1.05rem; }
+  .pill { display: inline-block; font-size: .8rem; padding: 1px 9px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); margin-left: 6px; }
+  code { font-size: .88em; background: color-mix(in srgb, var(--line) 55%, transparent); padding: 1px 5px; border-radius: 5px; }
+  footer { margin-top: 50px; color: var(--muted); font-size: .85rem; }
+</style>
+</head>
+<body>
+<main>
+<h1>Why the Rust port's menus are slow, and how to make them fast</h1>
+<p class="sub">jackdaw Rust port, Stage 2. 9 Nov 2026. Numbers come from <code>stage2/build/notes_11_13.md</code> (speed
+table and profile) and <code>stage2/facts.md</code> (per-call costs).</p>
+
+<div class="card tldr">
+<strong>In short</strong>
+<ul>
+  <li>The <span class="rs">Rust game engine</span> is fast: a plain game runs 2.5 times faster than the old Python engine.</li>
+  <li>The agent's <b>menus</b> are slow on Rust. To fill a menu, the code asks "what would this play score?" on a
+      throwaway copy of the game: a <b>what-if board</b>.</li>
+  <li>To make each copy, the game travels <span class="rs">Rust</span> &rarr; <span class="txt">text</span> &rarr;
+      <span class="py">Python</span> &rarr; <span class="txt">text</span> &rarr; <span class="rs">Rust</span>, about
+      ten times per decision. That trip takes about 75% of the time.</li>
+  <li>So the run07 training env does 271 steps per second on Rust, against 1,067 on the old engine.</li>
+  <li>There are ways to skip most of the trip. Each one must be proven to give exactly the same menus before it is used.</li>
+</ul>
+</div>
+
+<h2>1. What is a "what-if board"?</h2>
+<p>When it is the agent's turn to play a hand, the observation includes a <b>menu</b>: for each possible play (up to
+about 200 card combinations), what it would score. The agent has not played yet, so the code cannot just look at the
+score. It has to <b>try the play on a copy of the game</b>, read the score, and throw the copy away. The real game is
+never touched.</p>
+<p>The honest menu needs more than one copy per decision. One has every chance effect set to <b>always miss</b> (the lowest
+score). The other has every chance effect set to <b>always hit</b> (the highest). It also applies small edits, for
+example "The Hook is switched off on the copy". Those are the <b>edits</b> in the animation below.</p>
+
+<div class="card">
+  <svg id="whatif" viewBox="0 0 860 250" width="100%" role="img" aria-label="A live game is copied into a what-if board, a play is tried on it, its score is read, and the board is thrown away">
+    <rect x="20" y="60" width="220" height="130" rx="14" fill="none" stroke="var(--ink)" stroke-width="2"/>
+    <text x="130" y="48" text-anchor="middle" font-weight="600">The real game</text>
+    <g id="hand"></g>
+    <rect id="board" x="320" y="60" width="220" height="130" rx="14" fill="none" stroke="var(--muted)" stroke-width="2" stroke-dasharray="7 6" opacity="0"/>
+    <text id="boardLabel" x="430" y="48" text-anchor="middle" font-weight="600" opacity="0">What-if board (a copy)</text>
+    <g id="boardHand" opacity="0"></g>
+    <text id="edit" x="430" y="212" text-anchor="middle" font-size="14" opacity="0" style="fill: var(--muted)">edit: chance effects set to "always miss"</text>
+    <rect x="620" y="60" width="220" height="130" rx="14" fill="none" stroke="var(--ink)" stroke-width="2"/>
+    <text x="730" y="48" text-anchor="middle" font-weight="600">The agent's menu</text>
+    <g id="menu"></g>
+    <text id="scorePop" x="430" y="125" text-anchor="middle" font-size="26" font-weight="700" opacity="0" style="fill: var(--ok)"></text>
+  </svg>
+  <div class="stage-label" id="whatifLabel">Press "Play" to watch one decision.</div>
+  <div class="controls">
+    <button id="whatifPlay">Play</button>
+    <span class="note">Each menu row is one play tried on a fresh copy.</span>
+  </div>
+</div>
+
+<h2>2. Where the time goes: the trip through text</h2>
+<p>In the <span class="py">old engine</span> the game lived as Python objects. Making a copy and editing it happened in
+memory, in the same language as the menu code. It took about <b>0.6 ms</b> per decision.</p>
+<p>In the <span class="rs">Rust engine</span> the game lives inside Rust, and the Python menu code cannot reach in and
+change a field directly. So for each edited copy, the code takes this trip:</p>
+
+<div class="card">
+  <svg id="trip" viewBox="0 0 860 300" width="100%" role="img" aria-label="Rust game to snapshot text, to a Python dictionary, edited, back to text, read by Rust">
+    <defs>
+      <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+        <path d="M0,0 L10,5 L0,10 z" fill="var(--muted)"/></marker>
+    </defs>
+    <rect x="20" y="40" width="150" height="80" rx="12" fill="none" stroke="var(--rs)" stroke-width="2.5"/>
+    <text x="95" y="75" text-anchor="middle" font-weight="600" style="fill: var(--rs)">Rust game</text>
+    <text x="95" y="98" text-anchor="middle" font-size="13">fast, compact</text>
+    <rect x="240" y="40" width="150" height="80" rx="12" fill="none" stroke="var(--txt)" stroke-width="2.5"/>
+    <text x="315" y="75" text-anchor="middle" font-weight="600" style="fill: var(--txt)">Text (JSON)</text>
+    <text x="315" y="98" text-anchor="middle" font-size="13">every card, every joker</text>
+    <rect x="460" y="40" width="150" height="80" rx="12" fill="none" stroke="var(--py)" stroke-width="2.5"/>
+    <text x="535" y="75" text-anchor="middle" font-weight="600" style="fill: var(--py)">Python dict</text>
+    <text x="535" y="98" text-anchor="middle" font-size="13">walked value by value</text>
+    <rect x="680" y="40" width="160" height="80" rx="12" fill="none" stroke="var(--ok)" stroke-width="2.5"/>
+    <text x="760" y="75" text-anchor="middle" font-weight="600" style="fill: var(--ok)">Edit</text>
+    <text x="760" y="98" text-anchor="middle" font-size="13">e.g. odds &rarr; "miss"</text>
+    <rect x="460" y="190" width="150" height="80" rx="12" fill="none" stroke="var(--py)" stroke-width="2.5"/>
+    <text x="535" y="225" text-anchor="middle" font-weight="600" style="fill: var(--py)">Python dict</text>
+    <text x="535" y="248" text-anchor="middle" font-size="13">walked again</text>
+    <rect x="240" y="190" width="150" height="80" rx="12" fill="none" stroke="var(--txt)" stroke-width="2.5"/>
+    <text x="315" y="225" text-anchor="middle" font-weight="600" style="fill: var(--txt)">Text (JSON)</text>
+    <text x="315" y="248" text-anchor="middle" font-size="13">written out again</text>
+    <rect x="20" y="190" width="150" height="80" rx="12" fill="none" stroke="var(--rs)" stroke-width="2.5"/>
+    <text x="95" y="225" text-anchor="middle" font-weight="600" style="fill: var(--rs)">What-if board</text>
+    <text x="95" y="248" text-anchor="middle" font-size="13">Rust reads it back in</text>
+    <path d="M170,80 L238,80" stroke="var(--muted)" stroke-width="2" marker-end="url(#arr)"/>
+    <path d="M390,80 L458,80" stroke="var(--muted)" stroke-width="2" marker-end="url(#arr)"/>
+    <path d="M610,80 L678,80" stroke="var(--muted)" stroke-width="2" marker-end="url(#arr)"/>
+    <path d="M760,120 L760,230 L612,230" fill="none" stroke="var(--muted)" stroke-width="2" marker-end="url(#arr)"/>
+    <path d="M460,230 L392,230" stroke="var(--muted)" stroke-width="2" marker-end="url(#arr)"/>
+    <path d="M240,230 L172,230" stroke="var(--muted)" stroke-width="2" marker-end="url(#arr)"/>
+    <circle id="packet" r="11" cx="95" cy="80" fill="var(--txt)" opacity="0"/>
+    <text id="tripCount" x="430" y="160" text-anchor="middle" font-size="15" style="fill: var(--muted)"></text>
+  </svg>
+  <div class="stage-label" id="tripLabel">Press "Play" to send one copy around the loop.</div>
+  <div class="controls">
+    <button id="tripPlay">Play one trip</button>
+    <button id="tripTen" class="secondary">Play a whole decision (about 10 trips)</button>
+  </div>
+  <p class="note">Measured costs per call on the Linux box (<code>stage2/facts.md</code> section 3): Rust game &rarr;
+  dict (<code>to_dict</code>) 1.35 ms; dict &rarr; new game (<code>from_dict</code>) 2.0-2.5 ms, or
+  <code>replace_state</code> 1.5 ms when the phase is unchanged. For comparison, copying the game inside Rust
+  (<code>clone</code>) takes 0.002-0.009 ms, and actually scoring a play on the copy (<code>preview_play</code>) 0.017
+  ms.</p>
+</div>
+
+<p>The expensive part is not Rust and not the scoring. It is the trip: Rust writes the whole game as text, then Python
+reads the text and walks <b>every value</b> one by one. The walk looks for the special numbers "infinity" and "not a
+number", which plain JSON cannot hold. Then the same happens backwards. The game holds hundreds of cards and fields, so
+each trip is a few thousand steps of plain Python.</p>
+
+<div class="card">
+  <strong>Where 23.1 seconds of a run07-env profile went</strong> <span class="note">(3,000 steps on Rust; <code>speed13/profile_rs_run07.txt</code>)</span>
+  <div class="bars" id="bars"></div>
+  <p class="note">The text trip (the first four rows) is about 16.5 s of 23.1 s. The Rust game step itself, the
+  part that was meant to be fast, is 0.085 s.</p>
+</div>
+
+<h2>3. What that does to training speed</h2>
+<p>Watch the three races. Each bar shows how many game steps one process gets through in the same amount of time.</p>
+<div class="card race">
+  <div class="controls"><button id="racePlay">Start the race</button>
+    <span class="note">Linux box, one core, random play, median of 3 runs.</span></div>
+  <div id="lanes"></div>
+</div>
+
+<table>
+  <thead><tr><th>Environment (steps per second, Linux)</th><th class="num">Old engine</th><th class="num">Rust port</th><th class="num">Rust / old</th></tr></thead>
+  <tbody>
+    <tr><td>Plain game (no menus), Stage 1</td><td class="num">2,771</td><td class="num">6,974</td><td class="num ok">2.5&times; faster</td></tr>
+    <tr><td>run07 env (honest menu)</td><td class="num">1,067</td><td class="num">271</td><td class="num warn">0.25&times;</td></tr>
+    <tr><td>run10 env (discard menu)</td><td class="num">158</td><td class="num">34.5</td><td class="num warn">0.22&times;</td></tr>
+    <tr><td>Legacy scored menu</td><td class="num">1,122</td><td class="num">273</td><td class="num warn">0.24&times;</td></tr>
+  </tbody>
+</table>
+<p class="note">The MacBook shows the same pattern: run07 env 1,833 vs 416, run10 env 276 vs 52.2. These are random-play
+speeds with no neural network. Real training also spends time on the network, so the training slowdown would be
+somewhat smaller than these ratios, but still large.</p>
+
+<h2>4. How to make it fast on Rust</h2>
+<p>All four ideas cut down the trip through text. None is built yet. Each would have to pass the same exact-match
+checks as the current code (every menu value bit-equal to the old engine, on the same recorded games) before it is
+used. The speed-ups below are estimates, not measurements.</p>
+
+<div class="card fix"><h3>A. One trip per decision instead of about ten <span class="pill">easiest</span></h3>
+<p>Take the game out to Python once per decision, and make every edited copy from that one dict. That removes most of
+the Rust &rarr; text &rarr; Python leg.</p></div>
+
+<div class="card fix"><h3>B. Skip the value-by-value walk <span class="pill">easy</span></h3>
+<p>The slow Python walk only exists to handle "infinity" and "not a number". Python's own JSON reader can do that
+itself with one setting, or the walk can run only where such numbers can appear. That removes most of the 13 seconds
+spent walking.</p></div>
+
+<div class="card fix"><h3>C. Edit the copy inside Rust, no text at all <span class="pill">biggest win</span></h3>
+<p>Copying a game inside Rust takes 0.002-0.009 ms, a hundred times or more cheaper than a trip through text. Where the Rust engine already
+lets Python change a field directly (money, for example, through <code>debug_set</code>), the code can copy inside
+Rust and set the field, with no text. This works only for edits Rust exposes, so some copies would still need the
+trip.</p></div>
+
+<div class="card fix"><h3>D. Ask jackdaw upstream for a "score with these edits" function <span class="pill">needs your OK</span></h3>
+<p>A small addition to jackdaw's Rust code could score a play under "always miss" or "always hit" luck directly, with
+no copy leaving Rust. That would likely be the fastest route, but it means filing a change upstream. Under your rules,
+that needs your approval.</p></div>
+
+<p>With A and B alone, the honest menu should get back to about the old engine's speed or better. With C as well, it
+should be clearly faster. These are estimates; the plan is to measure each route after building it.</p>
+
+<footer>Sources: <code>notes/decisions/rust_port/stage2/build/notes_11_13.md</code> (speed table, profile, routes),
+<code>stage2/facts.md</code> section 3 (per-call costs), <code>stage1/speed/report.md</code> (plain env). Engine code:
+jackdaw v0.2.3, <code>jackdaw/core/game.py</code> (<code>to_dict</code>, <code>from_dict</code>,
+<code>_to_json</code>, <code>_from_json</code>).</footer>
+</main>
+
+<script>
+const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const sleep = ms => new Promise(r => setTimeout(r, reduce ? 0 : ms));
+const NS = 'http://www.w3.org/2000/svg';
+function el(tag, attrs, parent) { const e = document.createElementNS(NS, tag);
+  for (const k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; }
+
+// ---------- 1. what-if board ----------
+const ranks = ['A','K','Q','J','10','9','8','2'];
+const hand = document.getElementById('hand'), boardHand = document.getElementById('boardHand');
+function drawCards(g, x0) { g.innerHTML = '';
+  ranks.forEach((r, i) => { const x = x0 + i * 25;
+    el('rect', {x, y: 95, width: 22, height: 32, rx: 3, fill: 'var(--card)', stroke: 'var(--muted)', 'data-i': i}, g);
+    const t = el('text', {x: x + 11, y: 116, 'text-anchor': 'middle', 'font-size': 11}, g); t.textContent = r; }); }
+drawCards(hand, 32); drawCards(boardHand, 332);
+const menu = document.getElementById('menu');
+const plays = [['A','K','Q','J','10'], ['A','A'], ['K','Q','J'], ['9','8'], ['2']];
+const scores = [228, 64, 105, 40, 12];
+function resetMenu() { menu.innerHTML = ''; }
+async function whatif() {
+  const btn = document.getElementById('whatifPlay'); btn.disabled = true; resetMenu();
+  const lab = document.getElementById('whatifLabel');
+  const board = document.getElementById('board'), bl = document.getElementById('boardLabel');
+  const edit = document.getElementById('edit'), pop = document.getElementById('scorePop');
+  for (let k = 0; k < plays.length; k++) {
+    lab.textContent = `Row ${k + 1}: make a fresh copy of the game.`;
+    [board, bl, boardHand].forEach(e => e.setAttribute('opacity', 1)); await sleep(700);
+    edit.setAttribute('opacity', 1); lab.textContent = 'Apply the edits (luck set to "always miss", The Hook off).'; await sleep(800);
+    lab.textContent = `Try the play ${plays[k].join(' ')} on the copy.`;
+    const sel = plays[k].map(r => ranks.indexOf(r));
+    boardHand.querySelectorAll('rect').forEach(r => r.setAttribute('stroke', sel.includes(+r.dataset.i) ? 'var(--ok)' : 'var(--muted)'));
+    await sleep(700);
+    pop.textContent = scores[k]; pop.setAttribute('opacity', 1); await sleep(700);
+    const t = el('text', {x: 640, y: 82 + k * 22, 'font-size': 14}, menu);
+    t.textContent = `${plays[k].join(' ').padEnd(14)}  →  ${scores[k]}`;
+    lab.textContent = 'Write the score into the menu, then throw the copy away.';
+    [board, bl, boardHand, edit, pop].forEach(e => e.setAttribute('opacity', 0));
+    boardHand.querySelectorAll('rect').forEach(r => r.setAttribute('stroke', 'var(--muted)'));
+    await sleep(600);
+  }
+  lab.textContent = 'Done. The real game was never touched. The real menu has up to about 200 rows; this shows 5.';
+  btn.disabled = false;
+}
+document.getElementById('whatifPlay').onclick = whatif;
+
+// ---------- 2. text trip ----------
+const pts = [[95,80,'Rust game: start a copy'],[315,80,'Rust writes the whole game out as text'],
+  [535,80,'Python reads the text and walks every value (slow)'],[760,80,'Make the edit (fast, tiny)'],
+  [535,230,'Python walks every value again (slow)'],[315,230,'Python writes the text out'],
+  [95,230,'Rust reads the text back in: the what-if board is ready']];
+const packet = document.getElementById('packet');
+async function oneTrip(fast) {
+  packet.setAttribute('opacity', 1);
+  for (let i = 0; i < pts.length; i++) {
+    const [x, y, msg] = pts[i]; if (!fast) document.getElementById('tripLabel').textContent = msg;
+    const [x0, y0] = i ? pts[i - 1] : pts[0]; const steps = fast ? 6 : 24;
+    for (let s = 1; s <= steps; s++) { packet.setAttribute('cx', x0 + (x - x0) * s / steps);
+      packet.setAttribute('cy', y0 + (y - y0) * s / steps); await sleep(fast ? 8 : 22); }
+    await sleep(fast ? 20 : ([2, 4].includes(i) ? 900 : 350));
+  }
+  packet.setAttribute('opacity', 0);
+}
+async function trips(n) {
+  const b1 = document.getElementById('tripPlay'), b2 = document.getElementById('tripTen'); b1.disabled = b2.disabled = true;
+  const c = document.getElementById('tripCount');
+  for (let k = 1; k <= n; k++) { c.textContent = n > 1 ? `trip ${k} of ${n}` : '';
+    await oneTrip(n > 1); }
+  document.getElementById('tripLabel').textContent = n > 1
+    ? 'One decision needs about 10 of these trips: about 3 ms on Rust, against 0.6 ms for the whole decision on the old engine. Scoring the plays themselves is a small fraction of it.'
+    : 'That was one copy. The edit in the corner is tiny; the walks through every value are what cost.';
+  b1.disabled = b2.disabled = false;
+}
+document.getElementById('tripPlay').onclick = () => trips(1);
+document.getElementById('tripTen').onclick = () => trips(10);
+
+// ---------- profile bars ----------
+const prof = [['Python reads and walks the text', 8.3, 'var(--py)'], ['Python walks and writes the text', 5.0, 'var(--py)'],
+  ['Rust reads the text back (replace_state)', 1.7, 'var(--rs)'], ['Rust writes the text (snapshot)', 1.5, 'var(--txt)'],
+  ['Everything else (menus, features, env)', 23.1 - 8.3 - 5.0 - 1.7 - 1.5 - 0.085, 'var(--muted)'],
+  ['The Rust game step itself', 0.085, 'var(--ok)']];
+const bars = document.getElementById('bars');
+prof.forEach(([name, s, col]) => { const row = document.createElement('div'); row.className = 'row';
+  row.innerHTML = `<span>${name}</span><div><div class="bar" style="width:${Math.max(0.4, s / 23.1 * 100)}%;background:${col}"></div></div><span class="count" style="text-align:right">${s < 0.1 ? s.toFixed(3) : s.toFixed(1)} s</span>`;
+  bars.appendChild(row); });
+
+// ---------- 3. race ----------
+const races = [['Plain game, old', 2771, 'var(--py)'], ['Plain game, Rust', 6974, 'var(--rs)'],
+  ['run07 env, old', 1067, 'var(--py)'], ['run07 env, Rust', 271, 'var(--rs)'],
+  ['run10 env, old', 158, 'var(--py)'], ['run10 env, Rust', 34.5, 'var(--rs)']];
+const lanes = document.getElementById('lanes');
+races.forEach(([name, , col], i) => { const d = document.createElement('div'); d.className = 'lane';
+  d.innerHTML = `<span>${name}</span><div class="track"><div class="fill" id="f${i}" style="background:${col}"></div></div><span class="count" id="c${i}">0</span>`;
+  lanes.appendChild(d); });
+let raceT = null;
+document.getElementById('racePlay').onclick = () => {
+  if (raceT) cancelAnimationFrame(raceT); const t0 = performance.now(); const dur = reduce ? 1 : 6000;
+  const frame = now => { const f = Math.min(1, (now - t0) / dur); const secs = 3 * f;
+    races.forEach(([name, sps], i) => { const pair = i - (i % 2); const top = Math.max(races[pair][1], races[pair + 1][1]);
+      document.getElementById('f' + i).style.width = (sps / top * 100 * f) + '%';
+      document.getElementById('c' + i).textContent = Math.round(sps * secs).toLocaleString() + ' steps'; });
+    if (f < 1) raceT = requestAnimationFrame(frame); };
+  raceT = requestAnimationFrame(frame);
+};
+</script>
+</body>
+</html>
