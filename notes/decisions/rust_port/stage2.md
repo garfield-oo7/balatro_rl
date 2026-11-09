@@ -4,7 +4,8 @@
 CHANGES, wording only (`../advisor/rust_port/stage2_opus_r2.md`); both wording changes (W1, W2) are applied below and
 no objection is open. Eleven rule fixes admitted (the table's eleven rows, G36 for its exhaustion part only). Gate run:
 440 passed, 0 failed, 0 errors, 0 skipped with `JRU_GATE=1 JRU_P1_STRICT=1`, plus `check_convert` 7 passed, on Linux
-(0f7f078) and on the Mac (85c7c28, same scripts and tests).
+(0f7f078) and on the Mac (85c7c28, same scripts and tests). At the passed code (e904003, with the two G36 control
+cases) the Mac gate gives 442 passed, 0 failed, 0 errors, 0 skipped, plus `check_convert` 7 passed.
 
 Plan row 2 (`notes/decisions/advisor/jackdaw_rust_upgrade_plan.md:159`), sections 3 and 5. Facts: `stage2/facts.md`;
 build plan: `stage2/plan_draft.md` (steps 0-14). Decision log: `notes/decisions/jackdaw_rust_upgrade_campaign.tsv`.
