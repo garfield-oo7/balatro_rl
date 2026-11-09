@@ -51,3 +51,13 @@ the code review and not use opus anymore".
 
 Unchanged: every Sol claim is checked against the code before it is acted on; the built-in advisor tool is still used;
 no Fable sub-agents or threads. The build thread (mcp:9edc5e71) received the same message from the coordinator.
+
+## Owner instruction, 9 Nov about 18:20 SGT (amendment A5, `plan_amendments.md` 81b5af3 on `jackdaw-rust-upgrade`)
+
+The owner's words: "ensure that at the very least match or even better outperform the old python engine ... I moved
+over to rust cause of the speed improvement".
+
+| # | Instruction | Rule taken from it |
+|---|---|---|
+| 12 | Speed is a gate before Stage 6: the Rust port matches or beats 42404f6 on the same machine and method | Main row: training-env steps/s on checkpoint-driven play (run07_s1, run10_s1 drivers, stage2/build/c12/); secondary rows: shop C cost per visit, lookahead cost per decision. This thread, in order: (1) finish the first part's gates undisturbed; (2) measure the main row before and after the API on the Mac and on Linux; (3) profile one checkpoint-driven run07 step end to end, with the share in the engine step, the what-if boards, observation and feature encoding, the wrapper and StateCache, and policy inference; (4) bring the profile with a plan for what to move into Rust next (the batch call of decision 10, the encoding, or other) to the owner and the coordinator. Nothing beyond the first part is built before the owner approves. The plan's own estimate (run07 about 550-650 steps/s against 1,067) says the first part alone will probably not meet the gate |
+| 13 | Fewer tests (amendment A6) | The proof stays the A / T / C bit-equal comparisons and the suite; no extra scaffolding |
