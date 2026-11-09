@@ -248,7 +248,17 @@ RUST_CARD = (
     '<p class="note">jackdaw rebuilt the game in Rust (0.2.3). A compatibility layer, checked number for number against '
     '42404f6 on thousands of recorded states, lets the existing networks play it unchanged, so the first Rust training '
     'continues shop02 (shop03, hand play unfrozen, and the control shop02x) instead of starting from scratch. No agent '
-    'has been evaluated on the Rust panel yet; every row below this card is still 42404f6 or older.</p>'
+    'has been trained on Rust yet; every row below this card is still 42404f6 or older.</p>'
+    '<div class="tablewrap"><table>'
+    '<tr><th>Same network, 300 panel seeds, own shop</th><th class=num>42404f6</th><th class=num>Rust 0.2.3</th>'
+    '<th class=num>Games that changed</th><th class=num>Wins</th></tr>'
+    '<tr><td>shop02_s1</td><td class=num>13.07</td><td class=num>13.08</td><td class=num>1 / 300</td><td class=num>2 &rarr; 2</td></tr>'
+    '<tr><td>shop02_s2</td><td class=num>13.06</td><td class=num>13.08</td><td class=num>3 / 300</td><td class=num>1 &rarr; 1</td></tr>'
+    '<tr><td>shop02_s3</td><td class=num>13.60</td><td class=num>13.59</td><td class=num>7 / 300</td><td class=num>2 &rarr; 2</td></tr>'
+    '</table></div>'
+    '<p class="read"><b>How to read it.</b> The engine change barely moves a trained network: 889 of 900 games end '
+    'after the same number of blinds. These Rust rows (<code>data/jackdaw_0.2.3/</code>) are the baseline shop03 is '
+    'compared with, game seed by game seed.</p>'
     '<div class="tablewrap"><table>'
     '<tr><th>Training speed, MacBook, warm start from shop02</th><th class=num>Steps/s per copy</th></tr>'
     '<tr><td>42404f6 (Python engine), 1 copy, 5 game workers</td><td class=num>251</td></tr>'
@@ -258,8 +268,7 @@ RUST_CARD = (
     '</table></div>'
     '<p class="read"><b>How to read it.</b> Rust trains 4.0&times; slower than the Python engine for this recipe, until '
     'the speed work (the score API and a native Rust observation) lands; every copy is above the 30 steps/s floor the '
-    'owner set. Next on this card: shop02 replayed on the Rust panel, the baseline shop03 is compared with game seed by '
-    'game seed.</p>')
+    'owner set.</p>')
 
 # Text of the 42404f6 upgrade card; written from the replay (notebook entry "The simulator moves to jackdaw 42404f6").
 UPGRADE_NOTE_42404f6 = ("On 31 Oct 2026 the project moves from jackdaw ca0c061 to 42404f6, upstream main's last Python-engine "
