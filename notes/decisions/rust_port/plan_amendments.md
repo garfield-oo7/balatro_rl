@@ -177,3 +177,24 @@ The frozen plan file stays unchanged. Each amendment below names its source and 
   4. **shop03 is not running** (fact, 10 Nov). It has waited since 8 Nov on owner question round 4 in the shop03 thread
      (`shop01_campaign.tsv`, last rows; only smoke folders in `runs/`). The earlier premise "shop03 keeps running in the
      main checkout" (rule 7, A2) was wrong. Nothing in the main checkout blocks Stage 6.
+
+## A10 (owner, 10 Nov 2026, about 02:10 SGT): the first Rust campaign runs from this branch
+
+- **The owner's answer** to the first-campaign plan round (`first_campaign/owner_answers.md`, b859c75): "Go with all
+  your recommendation, but do you want to wait for the native rust build first?"
+- **What changes:**
+  - Stage 7's "first Rust campaigns on `main`" is no longer required. The first campaign is shop03:
+    - a warm start from `shop02_s{1,2,3}/final.zip`;
+    - a shop02x control on Rust;
+    - a baseline of shop02_sK replayed on the Rust panel.
+  - It runs from branch `jackdaw-rust-upgrade` with `py-rust023` and the official 0.2.3 wheel. If the training smoke
+    measures below 30 steps/s per copy, the owner sees the number first.
+  - On the Mac, training takes what the port threads leave: about 2 copies side by side.
+  - shop03's round 4 (main checkout) is superseded. Its thread was told to stop.
+- **The native build:** the campaign does not wait for it. If piece S (the shop rows) has passed its gates by the
+  training smoke (plan step 4), the smoke is measured on both routes and the faster one is pre-registered. There is no
+  switch after launch.
+- **What does not change:**
+  - Stage 6 still switches `main` later.
+  - The campaign follows `notes/campaign_protocol.md`: pre-registration, a fresh GPT-6.1-Sol freeze review, stop
+    rules.
