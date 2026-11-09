@@ -344,3 +344,25 @@ if __name__ == "__main__":
     mode, name = sys.argv[1], sys.argv[2]
     res = {"pystack": main_pystack, "g2": main_g2, "g7": main_g7}[mode](name)
     print("RESULT " + json.dumps(res))
+
+
+# ---------------------------------------------------------------- G4 for shop03 (integration after pieces F and S)
+@pytest.mark.parametrize("cap", [6, 60])
+@pytest.mark.parametrize("n,threads", [(1, 1), (8, 3)])
+def test_G4_vec_shop03_equals_dummy_of_native_envs(n, threads, cap):
+    """The shop02/shop03 env (`shop_actions=True`, run10 menus, 640 actions) through NativeVecEnv equals DummyVecEnv of
+    single native envs (piece S proved the single env against the Python reference)."""
+    from stable_baselines3.common.vec_env import DummyVecEnv
+
+    from native_env import NativeEnv
+    from native_vec_env import NativeVecEnv
+    kw = dict(honest_menu=True, discard_menu=True, actions=640, max_steps=cap, shop_actions=True)
+    prefixes = [f"FVS{i}" for i in range(n)]
+    a = NativeVecEnv(prefixes, threads=threads, **kw)
+    b = DummyVecEnv([lambda p=p: NativeEnv(seed_prefix=p, **kw) for p in prefixes])
+    assert "shop_actions" in a.observation_space.spaces
+    st = lockstep(a, b, [785801, 785851, None], 90, f"shop03 n{n}")
+    print(st)
+    assert st["dones"] > 0
+    a.close()
+    b.close()
