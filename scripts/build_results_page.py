@@ -265,10 +265,13 @@ RUST_CARD = (
     '<tr><td>Rust 0.2.3, 1 copy, 5 game workers</td><td class=num>62</td></tr>'
     '<tr><td>Rust 0.2.3, 2 copies side by side, 5 workers each</td><td class=num>58, 63</td></tr>'
     '<tr><td>Rust 0.2.3, 3 copies side by side, 3 workers each</td><td class=num>49, 56, 50</td></tr>'
+    '<tr><td>Rust 0.2.3, native route (measurement only, under review), 1 copy, 5 game environments</td><td class=num>673</td></tr>'
+    '<tr><td>Rust 0.2.3, native route, 3 copies side by side, 5 each</td><td class=num>456, 459, 457</td></tr>'
     '</table></div>'
-    '<p class="read"><b>How to read it.</b> Rust trains 4.0&times; slower than the Python engine for this recipe, until '
-    'the speed work (the score API and a native Rust observation) lands; every copy is above the 30 steps/s floor the '
-    'owner set.</p>')
+    '<p class="read"><b>How to read it.</b> On the official release Rust trains 4.0&times; slower than the Python engine '
+    'for this recipe; every copy is above the 30 steps/s floor the owner set. The native route, which builds the '
+    'observation inside Rust, trains 2.7&times; faster than the Python engine and gave the same first 12 updates as the '
+    'official route; it is a measurement until its own code review passes.</p>')
 
 # Text of the 42404f6 upgrade card; written from the replay (notebook entry "The simulator moves to jackdaw 42404f6").
 UPGRADE_NOTE_42404f6 = ("On 31 Oct 2026 the project moves from jackdaw ca0c061 to 42404f6, upstream main's last Python-engine "
