@@ -16,8 +16,8 @@ PASS needs every check below; each failure is counted in `diff_fields` and named
 * per sequence (--seq): the sequence record (games, seeds, where the RNG was consumed).
 One exclusion, by construction: three fields of `ws_pre` at the first reset of a recording (k=0, t=0), the constructor's
 state before any reset, which no reset or step reads: `np_rng` (OS entropy on both routes), `game_seed` (no game yet:
-Python raises "call reset() first", native ""), `rw` (RunWrapper.__init__ sets `_max_ante = 1`, the native default
-is 0; `reset` overwrites it before any read). Their values are written into the result (`pre_first_excluded`). `--skip` fields and both headers' provenance are written into the result JSON.
+Python raises "call reset() first", native ""), `rw[1]` only (RunWrapper.__init__ sets `_max_ante = 1`, the native
+default is 0; `reset` overwrites it before any read). Their values are written into the result (`pre_first_excluded`). `--skip` fields and both headers' provenance are written into the result JSON.
 
 --corrupt MODE applies one deliberate change in memory (negative control: the comparison must fail):
   obs_bit obs_key mask table info reward term seed exc rng (round 1), and round 2: reset_seed ws_pre oc trunc_both
@@ -198,7 +198,7 @@ def integrity(R: Rec) -> list:
     if h is None:
         return p + ["no header"]
     if h.get("format") != 2:
-        p.append(f"format {h.get('format')} (format-1 recordings must be re-recorded)")
+        p.append(f"format {h.get('format', 1)} (format-1 recordings must be re-recorded)")
     if R.after_footer:
         p.append(f"{R.after_footer} lines after the footer")
     if not R.steps:
@@ -264,7 +264,11 @@ if hdr_diff:
     diff_fields["header"] += len(hdr_diff)
 
 SKIP = set(filter(None, args.skip.split(",")))
-PRE_FIRST_EXCLUDED = ("np_rng", "game_seed", "rw")
+PRE_FIRST_EXCLUDED = ("np_rng", "game_seed")   # and rw[1] (RunWrapper._max_ante) only
+
+
+def _drop_rw1(v):
+    return v[:1] + v[2:] if isinstance(v, list) and len(v) == 6 else v
 excluded_pre_first = None
 first: dict = {}
 n_cmp = 0
@@ -296,8 +300,9 @@ for key in sorted(set(A.steps) | set(B.steps), key=lambda x: (x[0] if x[0] is no
         if fld == "ws_pre" and key == (0, 0) and isinstance(va, dict) and isinstance(vb, dict):
             # the constructor's state, before any reset (PRE_FIRST_EXCLUDED); the values go into the result
             excluded_pre_first = {x: [va.get(x), vb.get(x)] for x in PRE_FIRST_EXCLUDED}
-            va = {x: y for x, y in va.items() if x not in PRE_FIRST_EXCLUDED}
-            vb = {x: y for x, y in vb.items() if x not in PRE_FIRST_EXCLUDED}
+            excluded_pre_first["rw[1]"] = [(va.get("rw") or [None, None])[1], (vb.get("rw") or [None, None])[1]]
+            va = {x: (_drop_rw1(y) if x == "rw" else y) for x, y in va.items() if x not in PRE_FIRST_EXCLUDED}
+            vb = {x: (_drop_rw1(y) if x == "rw" else y) for x, y in vb.items() if x not in PRE_FIRST_EXCLUDED}
         if va != vb:
             bad.append(fld)
             if fld in ("ws", "ws_pre") and isinstance(va, dict) and isinstance(vb, dict):
