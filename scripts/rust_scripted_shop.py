@@ -511,10 +511,22 @@ class ShopController:
             self._drop_val()
         self._last_phase = phase
 
-    def note_step(self, fa) -> None:
-        """Native play, before each `env.step`: the step's action type and card count, which the next `observe` hands
-        to `SeenJokers` (a seen joker the step changes and destroys keeps 42404f6's value; `_removal_value`)."""
-        self._step = None if fa is None else (int(fa.action_type), len(fa.card_target or ()))
+    def note_step(self, fa, game=None) -> None:
+        """Native play, before each `env.step`: the step's action type and the cards it sends through the joker
+        discard handler, which the next `observe` hands to `SeenJokers` (a seen joker the step changes and destroys
+        keeps 42404f6's value; `_removal_value`): a Discard's cards; a PlayHand's cards The Hook discards
+        (`SeenJokers.hook_discards` on `game`, the live game before the step); 0 otherwise."""
+        if fa is None:
+            self._step = None
+            return
+        t = int(fa.action_type)
+        if t == rs3.SeenJokers.DISCARD:
+            n = len(fa.card_target or ())
+        elif t == rs3.SeenJokers.PLAY and game is not None and self.seen.holds_seen:
+            n = self.seen.hook_discards(game, fa)
+        else:
+            n = 0
+        self._step = (t, n)
 
     def _drop_val(self) -> None:
         if self._val is not None:
@@ -901,7 +913,7 @@ def play_seed(env, model, ctrl: ShopController, seed: int, events: list | None =
                     decisions.append((steps, phase, int(a), rule))
             if snap is not None:
                 ctrl.record_action(snap, phase, fa, rule)
-        ctrl.note_step(fa)
+        ctrl.note_step(fa, rw.cache.game)
         obs, _, term, trunc, info = env.step(int(a))
         steps += 1
         done = term or trunc

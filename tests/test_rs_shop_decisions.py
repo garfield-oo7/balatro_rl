@@ -292,3 +292,87 @@ def test_seen_dagger_and_madness_keep_their_blind_select_mutation(keys, seed, vi
     c = seen.get(sid)
     assert c.ability[want[0]] == want[1] and c.ability[want[0]] != ab[want[0]]
     assert c.added_to_deck is False
+
+
+def _hook_game(blind: str, disabled: bool, x_mult: float = 1.015, seed: str = "794904"):
+    """Native 0.2.3 (probe seed 794904, Sol r2): the Small Blind set to `blind`, selected, a Ramen at `x_mult` held,
+    optionally the blind disabled. Returns (game, Ramen's sort_id)."""
+    from jackdaw.core import Game
+    from jackdaw.engine.actions import SelectBlind
+    g = Game.new(seed=seed)
+    d = g.to_dict()
+    d["round_resets"]["blind_choices"]["Small"] = blind
+    g = Game.from_dict(d)
+    g.step(SelectBlind())
+    sid = g.debug_add("j_ramen")
+    d = g.to_dict()
+    next(j for j in d["areas"]["jokers"] if j["sort_id"] == sid)["ability"]["x_mult"] = x_mult
+    if disabled:
+        d["blind"]["disabled"] = True
+    return Game.from_dict(d), sid
+
+
+def _play_one_through_controller(g, sid):
+    """Sol r2's controller path: offer the Ramen, a decision refresh, `note_step` on PlayHand((0,)), the step, then the
+    next off-shop `observe` (native: the jokers view). Returns (seen card, the joker dicts after the step)."""
+    import json
+    from jackdaw.env.action_space import ActionType, FactoredAction, factored_to_engine_action
+    ctrl = rss.ShopController("C")
+    ctrl.start(794904)
+    j = next(j for j in g.to_dict()["areas"]["jokers"] if j["sort_id"] == sid)
+    ctrl.seen.offer(rs3.card(j))
+    ctrl.seen.refresh(rs3.ShopSnapshot(g.to_dict()))
+    fa = FactoredAction(action_type=ActionType.PlayHand, card_target=(0,), entity_target=None)
+    ctrl.note_step(fa, g)
+    want = 2 if g.blind.key == "bl_hook" and not g.blind.disabled else 0      # min(2, cards left after the play)
+    assert ctrl._step == (int(ActionType.PlayHand), want)
+    g.step(factored_to_engine_action(fa, g))
+    ctrl.observe(None, "selecting_hand", game=g)
+    return ctrl.seen.get(sid), json.loads(g._g.view("jokers"))
+
+
+def test_seen_ramen_eaten_by_the_hook_keeps_42404f6_value():
+    """Sol r2 objection (stage3_sol_r2.md): The Hook's forced discard on a PlayHand runs Ramen's discard handler per
+    hooked card (42404f6 game.py:3306-3340 -> `_fire_discard_effects(hook=True)` 3232-3295; Lua blind.lua:482). Ramen
+    at 1.015, two hooked cards: 1.005, then removal at 1.005. Controller path (`note_step` -> `observe`)."""
+    g, sid = _hook_game("bl_hook", disabled=False)
+    c, now = _play_one_through_controller(g, sid)
+    assert all(x["sort_id"] != sid for x in now), "Ramen not eaten: the probe does not reach the case"
+    assert c.ability["x_mult"] == 1.015 - 0.01 and abs(c.ability["x_mult"] - 1.005) < 1e-12
+    assert c.added_to_deck is False
+
+
+@pytest.mark.parametrize("blind,disabled", [("bl_small", False), ("bl_hook", True)])
+def test_seen_ramen_unchanged_by_a_play_without_an_active_hook(blind, disabled):
+    """Control for the Hook rule: no Hook, or The Hook disabled (Chicot / Luchador). An ordinary play runs no discard
+    handler: Ramen stays held at 1.015 and the seen card is the post-step view's."""
+    g, sid = _hook_game(blind, disabled=disabled)
+    c, now = _play_one_through_controller(g, sid)
+    held = next(x for x in now if x["sort_id"] == sid)
+    assert held["ability"]["x_mult"] == 1.015 and c.ability["x_mult"] == 1.015 and c.added_to_deck is True
+
+
+def test_seen_ramen_eaten_by_the_hook_on_a_round_ending_play_snapshot_route():
+    """Sol r2's case on the other observe route: the Hook play also wins the blind (chips 1), so the next step is
+    round_eval and the controller refreshes from that decision's snapshot (`refresh(snap, step)`). The hooked cards
+    are back in the deck by then; the count still comes from the engine clone (`hook_discards`)."""
+    from jackdaw.core import Game
+    from jackdaw.env.action_space import ActionType, FactoredAction, factored_to_engine_action
+    g, sid = _hook_game("bl_hook", disabled=False)
+    d = g.to_dict()
+    d["blind"]["chips"] = 1
+    g = Game.from_dict(d)
+    ctrl = rss.ShopController("C")
+    ctrl.start(794904)
+    ctrl.seen.offer(rs3.card(next(j for j in d["areas"]["jokers"] if j["sort_id"] == sid)))
+    ctrl.seen.refresh(rs3.ShopSnapshot(g.to_dict()))
+    fa = FactoredAction(action_type=ActionType.PlayHand, card_target=(0,), entity_target=None)
+    ctrl.note_step(fa, g)
+    assert ctrl._step == (int(ActionType.PlayHand), 2)
+    g.step(factored_to_engine_action(fa, g))
+    snap = rs3.ShopSnapshot(g.to_dict())
+    assert snap.d["phase"] == "round_eval", "the play did not end the round: the probe does not reach the route"
+    assert all(x["sort_id"] != sid for x in snap.d["areas"]["jokers"]), "Ramen not eaten"
+    ctrl.observe(snap, "round_eval")
+    c = ctrl.seen.get(sid)
+    assert c.ability["x_mult"] == 1.015 - 0.01 and c.added_to_deck is False

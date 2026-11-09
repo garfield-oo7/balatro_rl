@@ -214,20 +214,36 @@ it), so `SeenJokers._removal_value` replays 42404f6's same-step changes from the
 (`ShopController.note_step`: action type, card count; the selected blind from the live game):
 - Ramen, Discard of n cards: the discard handler per card, testing before it decrements (`jokers.py:2571-2583`, Lua
   card.lua:2757-2787). Sol's reproducer (x_mult 1.025, 3 cards) is held at 1.005, not 1.025;
+- Ramen, PlayHand against an active The Hook (Sol r2): the forced discard runs the same handler per hooked card before
+  scoring (`game.py:3306-3340`, `_fire_discard_effects(hook=True)` 3232-3295; Lua blind.lua:482). The hooked count
+  comes from the engine (`SeenJokers.hook_discards`): a clone of the game whose seen Ramen holds x_mult 1000 steps
+  the same action, and its decrement over `extra` is the count. The live areas cannot give it: a play that ends the
+  round returns every card to the deck in the same step (probe: 2 hooked, round_eval, every card in the deck). Sol's
+  case (seed 794904, 1.015) is held at 1.005;
 - blind select: 42404f6 runs every `setting_blind` handler before it applies any destruction (`game.py:2303-2360`;
   it never sets `getting_sliced`), so a destroyed Madness took +`extra` x_mult on a non-boss blind
   (`jokers.py:1857-1866`) and a destroyed Ceremonial Dagger took +2x its right neighbour's sell cost
   (`jokers.py:1930-1955`). Either way the port only holds the pre-step value; on 0.2.3, as in Lua, a sliced joker runs
   no handler (seen in the seed-794901 probe: the sliced Madness destroyed nothing and Dagger kept its +6).
+The full sweep (every 42404f6 joker removal site, every action type and boss blind) is the table in section 7.
 Checked and needing no rule: Seltzer, Ice Cream, Popcorn, Turtle Bean test before they decrement and are destroyed
 by the same call (the pre-step value is 42404f6's); Gros Michel, Cavendish and Mr. Bones only roll or save; a sold
 joker takes no `selling_card` change (42404f6 fires it after removal, `game.py:1340-1345`), and the `selling_self`
 handlers do not change the seller; Hex and Ankh destroy jokers no handler changed in that step. Regressions:
 `test_seen_ramen_keeps_42404f6_value_when_a_discard_eats_it` and
 `test_seen_dagger_and_madness_keep_their_blind_select_mutation` (Dagger slices Madness, seed 794901; Madness's roll
-picks Dagger, seed 794903), probes on native 0.2.3 games. Runs after the fix: Linux core 4, `test_rs_shop_state.py`
+picks Dagger, seed 794903), `test_seen_ramen_eaten_by_the_hook_keeps_42404f6_value` (Sol r2's case through
+`note_step` -> `observe`, native-view route, the hooked count asserted 2),
+`test_seen_ramen_eaten_by_the_hook_on_a_round_ending_play_snapshot_route` (the Hook play also wins the blind: round_eval,
+`refresh(snap, step)`, every card back in the deck, count still 2) and the control
+`test_seen_ramen_unchanged_by_a_play_without_an_active_hook` (no Hook; Hook disabled), probes on native 0.2.3 games.
+Runs after the r1 fix: Linux core 4, `test_rs_shop_state.py`
 plus the non-replay tests of `test_rs_shop_decisions.py`, 15 passed; Mac `~/jru/wt_A`, all of
-`test_rs_shop_decisions.py` in 3 processes, 17 passed, 0 failed, 0 skipped (`out_4567/seenfix/`). The decision replay covers the leave rule (control `no_leave_rule` fails on C/s790324's Gros Michel); the per-step
+`test_rs_shop_decisions.py` in 3 processes, 17 passed, 0 failed, 0 skipped (`out_4567/seenfix/`). Runs after the r2
+fix (the Hook): Linux core 4, `test_rs_shop_state.py` plus the non-replay tests of `test_rs_shop_decisions.py`, 18
+passed, then the snapshot-route test added, `-k seen_` 7 passed; Mac `~/jru/wt_A`, all of `test_rs_shop_decisions.py`
+in 3 processes, 20 passed, then the snapshot-route test, 1 passed: 21 passed, 0 failed, 0 errors, 0 skipped
+(`out_4567/seenfix2/`). The decision replay covers the leave rule (control `no_leave_rule` fails on C/s790324's Gros Michel); the per-step
 refresh shows only in native games (the regenerated rows).
 
 ### The decision replay (`tests/test_rs_shop_decisions.py`)
@@ -354,7 +370,7 @@ Fixed during the replay (port errors, not classes):
    Double reads Smeared; step 4), G17 (Satellite pays in Rust only), G22 (8 Ball's room test before the roll), G23's
    end-of-round part (Gros Michel / Cavendish read Oops!). The gate decides their admission.
 2. (Resolved after Sol r1.) A seen joker changed and destroyed in one step now keeps 42404f6's value at removal
-   (section 4: Ramen on a discard; Madness and Ceremonial Dagger at blind select).
+   (section 4: Ramen on a discard or a Hook play; Madness and Ceremonial Dagger at blind select; sweep in section 7).
 3. Arm B's `pack_picks` cannot be rebuilt from the 2.1 records (the recorder did not write B's `pack_opening` steps);
    only the regenerated rows check it (5 / 5 equal).
 4. The deck-value boards re-centre a 9 to or from Stone (`stone_safe=False`): correct for one-hand scoring, would not
@@ -379,3 +395,24 @@ Fixed during the replay (port errors, not classes):
 | `rust_deck_value.apply_tarot` (every Tarot x target set valued) | one `from_dict` of a scratch board + one `UseConsumable` step + `to_dict` | a valued Tarot must act on pool cards that are not in the live hand | an engine call applying a consumable to given card dicts and returning them (no board) |
 | `rust_deck_value._score` (32 boards per value, before and after) | one `from_dict` per permutation, deck re-centred in the dict | as `ShopBoard`: no hand setter; the frozen counts need deck edits | the score API's hand setter on a base board per DeckValuation, with a tally override (or the A4 batch call) |
 | `SeenJokers._removal_value` (a seen joker destroyed in a step) | a per-joker rule table replaying 42404f6's same-step changes from the step's action | 0.2.3 returns no dict of a destroyed joker: no step event carries it and the pre-step view lacks the step's changes | the step's event log returning each destroyed card's dict at removal |
+| `SeenJokers.hook_discards` (PlayHand under an active The Hook with a seen Ramen held) | `to_dict` + `from_dict` clone with the seen Ramen at x_mult 1000, one engine step, the decrement read back | 0.2.3 reports no hooked-card count, and a play that ends the round returns every card to the deck in the same step | the hooked cards in the step's event log |
+
+### Seen jokers removed in a step: the sweep (Sol r1, r2)
+
+Every place 42404f6 removes a joker (`grep "jokers.remove(\|remove_from_deck("`: `game.py:731, 1038, 1335, 2009, 2341,
+2352, 2721, 3290`, `shop.py:794`), with every context that runs in the same step. A rule is needed only where a
+handler changes the removed joker's own fields in that step before it leaves. Lua lines are vanilla's as 42404f6 cites
+them in its handler docstrings and comments (the Lua on the boxes is a Lovely / Steamodded dump with other numbering).
+
+| Step and context | Jokers removed | 42404f6 | Lua | Rule, or why none |
+|---|---|---|---|---|
+| Discard: the discard handler per discarded card | Ramen (self) | `game.py:1000-1040`; `jokers.py:2571-2583` | `state_events.lua` discard_cards_from_highlighted; `card.lua:2757` | **rule**: x_mult -= extra per card while x_mult - extra > 1 (n = cards discarded) |
+| PlayHand: The Hook's forced discard in `press_play`, before scoring | Ramen (self) | `game.py:3306-3340` -> `3232-3295` | `blind.lua:482`; `state_events.lua:379-410` | **rule**: the same loop, n = cards hooked (engine clone, `hook_discards`); 0 when the blind is not The Hook or is disabled |
+| PlayHand: the `after` pass (also on a debuffed hand) | Seltzer, Ice Cream (self) | `scoring.py:982-991, 564-573`; `jokers.py:955-972, 1582-1599`; removal `game.py:731` | `card.lua:3601, 3571` | none: one call per step, tests before it decrements, no other handler changes them |
+| PlayHand: the game-over save | Mr. Bones (self) | `scoring.py:993-1018`; `jokers.py:2595-2605` | `card.lua:3047` | none: no field changes |
+| PlayHand that ends the round: `end_of_round` (wins and losses) | Popcorn, Turtle Bean (self, test before decrement); Gros Michel, Cavendish (self, roll only) | `game.py:1960-2015`; `jokers.py:1602-1618, 2618-2640, 2220-2258` | `state_events.lua:96-110`; `card.lua:2945, 2903, 3019` | none: no other handler of theirs changes a field in that step (their other context is `joker_main`, read only) |
+| SelectBlind: every `setting_blind` handler (debuffed jokers skipped, `game.py:2285-2286`), then the destructions | Madness's random pick; Ceremonial Dagger's right neighbour | `game.py:2266-2360`; `jokers.py:1857-1866, 1930-1955` | `card.lua:2503, 2561` | **rule**: a destroyed Madness keeps +extra x_mult (non-boss blind), a destroyed Dagger +2x its right neighbour's sell cost (pre-step order). The other `setting_blind` handlers (Burglar, Marble, Riff-raff, Cartomancer, Chicot) change no field of their own; Amber Acorn's shuffle runs after the pass (`game.py:209-212, 2460-2470`) |
+| SellJoker | the sold joker | `game.py:1295-1346`; `shop.py:785-794` | `card.lua:1599` | none: `selling_self` handlers (Luchador, Diet Cola, Invisible Joker) do not change the seller; `selling_card` (Campfire) fires after removal |
+| UseConsumable, or PickPackCard of a Spectral: Hex, Ankh | every other joker / all but one | `game.py:2716-2723` (in `_apply_consumable_result`), then `using_consumeable` `2537-2560`; `consumables.py` Hex, Ankh | `card.lua:1278, 1437`; `button_callbacks.lua:2219-2221` | none: the victims leave before `using_consumeable` (Constellation, Glass Joker) fires |
+| Other boss blinds | none removed | Crimson Heart, Verdant Leaf debuff (handlers skipped); Amber Acorn flips and shuffles | `blind.lua` set_blind / press_play | none: no boss removes a joker |
+| CashOut, Reroll, BuyCard, BuyAndUse (non-Hex/Ankh), OpenBooster, SkipPack, SkipBlind, NextRound, RedeemVoucher, SellConsumable, swaps, sorts, RerollBoss | none removed | no removal site on these paths | | none |

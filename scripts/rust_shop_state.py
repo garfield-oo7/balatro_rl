@@ -354,12 +354,45 @@ class SeenJokers:
     # jokers.py:955-972, Ice Cream 1582-1599, Popcorn 1602-1618, Ramen 2571-2583, Turtle Bean 2618-2640; Gros Michel,
     # Cavendish 2220-2258 and Mr. Bones 2595-2605 only roll or save), so the pre-step value is 42404f6's except where
     # the same step ran the handler more than once or ran another of its changes first:
-    # - Ramen, Discard of n cards: the discard handler per card (x_mult -= extra while x_mult - extra > 1);
+    # - Ramen, Discard of n cards: the discard handler per card (x_mult -= extra while x_mult - extra > 1); the same on a
+    #   PlayHand against an active The Hook, whose forced discard runs that handler per hooked card before scoring
+    #   (game.py:3306-3340 -> `_fire_discard_effects(hook=True)` 3232-3295; Lua blind.lua:482, state_events.lua:379-410);
+    #   n = the cards the engine hooked (`hook_discards`);
     # - blind select: 42404f6 runs every `setting_blind` handler before it applies any destruction (game.py:2303-2360;
     #   `getting_sliced` is never set), so a destroyed Madness took +extra x_mult on a non-boss blind
     #   (jokers.py:1857-1866) and a destroyed Ceremonial Dagger took +2x its right neighbour's sell cost
     #   (jokers.py:1930-1955; the neighbour not eternal). Debuffed jokers run no handler.
-    DISCARD, SELECT_BLIND = 1, 2           # jackdaw.env.action_space.ActionType
+    # The full sweep (every removal site, action type and boss blind): notes_4567 section 7.
+    PLAY, DISCARD, SELECT_BLIND = 0, 1, 2  # jackdaw.env.action_space.ActionType
+    HOOK_PROBE_X = 1000.0                  # the clone's Ramen x_mult: no hook count can eat it
+
+    def holds_seen_ramen(self) -> bool:
+        return any(self._last[s].source.get("center") == "j_ramen" for s in self._held
+                   if isinstance(self._last[s].source, dict))
+
+    def hook_discards(self, game: Any, fa: Any) -> int:
+        """Cards The Hook discards on the PlayHand `fa` about to be stepped on `game` (0 when the blind is not an active
+        Hook or no seen Ramen is held). Read from the engine's own post-step state, not a re-roll: a clone of the game
+        (snapshot round trip, RNG included) whose held seen Ramen hold x_mult HOOK_PROBE_X steps the same engine action;
+        Ramen's discard handler runs once per hooked card (Rust, as Lua: test, then decrement) and cannot eat it, so the
+        hooked count is the clone's decrement over `extra`. The Hook draws its cards in `press_play` before scoring
+        (blind.lua:482), so Ramen's value cannot change which cards it takes. The live areas cannot give the count:
+        a play that ends the round returns every card to the deck in the same step."""
+        b = game.blind
+        if b.key != "bl_hook" or b.disabled or not self.holds_seen_ramen():
+            return 0
+        from jackdaw.core import Game
+        from jackdaw.env.rust_env import factored_to_engine_action
+        d = game.to_dict()
+        probe = [j for j in d["areas"]["jokers"] if j["center"] == "j_ramen" and int(j["sort_id"]) in self._held]
+        for j in probe:
+            j["ability"]["x_mult"] = self.HOOK_PROBE_X
+        gc = Game.from_dict(d)
+        gc.step(factored_to_engine_action(fa, gc))
+        after = {int(j["sort_id"]): j for j in gc.to_dict()["areas"]["jokers"]}
+        j = probe[0]
+        x = after[int(j["sort_id"])]["ability"]["x_mult"]
+        return int(round((self.HOOK_PROBE_X - x) / float(j["ability"]["extra"])))
 
     def _removal_value(self, c: rv.RsCard, step: tuple[int, int] | None, game: Any, snap: Any) -> rv.RsCard:
         if step is None or not isinstance(c.source, dict) or c.source.get("debuff"):
@@ -367,7 +400,7 @@ class SeenJokers:
         kind, n = step
         d = c.source
         ab = dict(d.get("ability") or {})
-        if kind == self.DISCARD and d["center"] == "j_ramen":
+        if kind in (self.DISCARD, self.PLAY) and d["center"] == "j_ramen":     # PLAY: n = the hooked cards
             x, loss = ab.get("x_mult", 2), ab.get("extra", 0.01)
             for _ in range(int(n)):
                 if x - loss <= 1:
