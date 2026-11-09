@@ -124,3 +124,28 @@ The frozen plan file stays unchanged. Each amendment below names its source and 
     that would replace it. That list feeds the speed work (A4, A5).
 - **What does not change:** exactness (Q1), additive engine changes, and that each engine change is planned and
   approved before it is built.
+
+## A6b (owner, 9 Nov 2026, about 23:00 SGT): trim the suite to the essential tests
+
+- **The owner's words:** "trim the number of total test you are running to run only the most essential and necessary
+  test cases ... feel free to push back if you think all of them are necessary".
+- **Coordinator's position:** agree in part. The run time is not the cost (a full run takes about 2 minutes on 8 Mac
+  processes); the hours go into generating proof data. The real costs of a large suite are maintenance, review time,
+  and what lands on `main` at Stage 6. Some tests are essential: they are the only proof that the port matches
+  42404f6, or that an admitted rule fix is real.
+- **What happens:** one pruning pass after builder A finishes, before the steps 10-14 brief. An Opus helper does it;
+  the Stage 3 Sol review checks it. The pass sorts every test into one of three tiers:
+  1. **Gate (kept, runs at stage end and before the switch to `main`):**
+     - the parity comparisons on recorded data (A, T and C);
+     - one reproducer plus one switched-off control per admitted rule fix and per compat measure;
+     - one mutation control per comparison harness.
+  2. **Quick (a subset of the gate, a few minutes on 1 core):** what builders run while they work.
+  3. **Removed:**
+     - duplicate checks of the same thing;
+     - wall-clock and CPU-time assertions (they test the machine, not the port);
+     - the version-label tests;
+     - prototype and one-off diagnostic tests whose result is recorded in the notes;
+     - ported old tests already covered by a parity comparison.
+
+     Each removal is listed in one table: test, then reason, then the test that covers it.
+- **Not removed:** any check that is the only evidence for a gate item, a rule fix or a compat measure.
