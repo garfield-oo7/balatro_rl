@@ -271,10 +271,65 @@ def g40():
                      [A.SkipBlind()])]
 
 
+# ---------------------------------------------------------------------------------------------------- follow-up 1
+def g27():
+    """Two Ectoplasm uses on one state (decision 9): two editionless jokers, so both uses have a target."""
+    f = high_blind(Fx9(next(SEEDS)).select()).joker("j_joker").joker("j_greedy_joker")
+    f.consumable("c_ectoplasm").consumable("c_ectoplasm")
+    return [play_out(f, "g27_two_ectoplasm", "g27", "two Ectoplasm uses, Joker and Greedy Joker editionless",
+                     [A.UseConsumable(card_index=0, target_indices=None), A.UseConsumable(card_index=0, target_indices=None)])]
+
+
+def crimson_board(key):
+    """A real Crimson Heart state: Ante 8, three editionless jokers before the select, the engine debuffs one at
+    SelectBlind; then the two it spared get a Foil edition (set_edition, as fixtures_py edits), so the debuffed joker is
+    the only editionless one; `key` held."""
+    f = Fx9(next(SEEDS)).boss("bl_final_heart", ante=8).joker("j_joker").joker("j_greedy_joker").joker("j_lusty_joker")
+    f.select()
+    high_blind(f)
+    deb = [j.center_key for j in f.raw["jokers"] if j.debuff]
+    assert len(deb) == 1, deb
+    for j in f.raw["jokers"]:
+        if not j.debuff:
+            j.set_edition({"foil": True})
+    f.notes.append(f"engine-debuffed joker: {deb[0]}")
+    return f.consumable(key), deb[0]
+
+
+def debuffed_targets():
+    """Decision 9: Wheel of Fortune, Ectoplasm and Hex on a Crimson Heart state whose only editionless joker is the
+    debuffed one. Wheel: seeds searched for a hit on the board's own roll (< 1/4)."""
+    out = []
+    for key in ("c_ectoplasm", "c_hex", "c_wheel_of_fortune"):
+        tried = []
+        for _ in range(60):
+            f, deb = crimson_board(key)
+            r = wheel_roll(f.raw) if key == "c_wheel_of_fortune" else None
+            tried.append([f.seed, r])
+            if r is None or r < 0.25:
+                break
+            f.unhook()
+        else:
+            raise RuntimeError(f"no Wheel hit: {tried}")
+        k = len(f.raw["consumables"]) - 1
+        try:
+            rec = play_out(f, f"dbt_{key[2:]}", "debuffed_target", f"{key} on Crimson Heart, debuffed {deb} the only "
+                           "editionless joker", [A.UseConsumable(card_index=k, target_indices=None)],
+                           {"debuffed": deb, "wheel_roll": r, "seeds_tried": tried})
+        except Exception as e:  # noqa: BLE001  42404f6 may refuse the use: recorded
+            rec = {"id": f"dbt_{key[2:]}", "family": "debuffed_target", "seed": f.seed, "pre": X.snap(f.raw, f.tracker.hist),
+                   "pre_py": values(f.raw), "actions": [X.tape(A.UseConsumable(card_index=k, target_indices=None))],
+                   "py": [], "after": [], "py_error": f"{type(e).__name__}: {e}", "debuffed": deb, "wheel_roll": r,
+                   "seeds_tried": tried}
+            print(rec["id"], "42404f6 refused:", rec["py_error"], flush=True)
+        out.append(rec)
+    return out
+
+
 def main():
     out_path = sys.argv[1]
     recs = []
-    for fam in (g26, g23, g40, dna, lambda: parking("red_seal"), lambda: parking("mime"), ox, g12):
+    for fam in (g26, g23, g40, dna, lambda: parking("red_seal"), lambda: parking("mime"), ox, g12, g27, debuffed_targets):
         recs.extend(fam())
     with X.gz_writer(out_path) as f:
         for r in recs:

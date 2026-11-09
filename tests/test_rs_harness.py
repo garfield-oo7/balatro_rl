@@ -17,13 +17,13 @@ import test_rs_support as S  # noqa: E402
 import test_rs_allowlist as AL  # noqa: E402
 import test_rs_p1_replay as R  # noqa: E402
 
-WALK = os.path.join(S.TAPES, "w710002_b200_a500.jsonl.gz")
+WALK = S.walk_file(S.TAPES, "w710002_b200_a500.jsonl.gz")   # Stage 2 converter (s1plain re-export; decision 11)
 
 
 @pytest.fixture(scope="module")
 def snap():
     S.require(WALK)
-    s = {w["t"]: w for w in S.lines(WALK)}[18]["snap"]
+    s = {w["t"]: w for w in S.lines(WALK) if "t" in w}[18]["snap"]
     assert s["phase"] == "pack_opening" and s["pack"]["kind"] == "Standard"
     return s
 
@@ -114,7 +114,7 @@ def test_every_allowlist_label_is_a_documented_class():
     for tape, evs in AL.ALLOWLIST.items():
         for e in evs:
             assert set(e["label"].split("+")) <= known, (tape, e)
-            assert e["src"] in ("report", "notes_7")
+            assert e["src"] in ("report", "notes_7", "notes_9_10"), (tape, e)   # notes_9_10: the step-10 G42 update (allowlist_patch_10.diff)
 
 
 def test_install_game_after_real_steps_resets_every_episode_counter():

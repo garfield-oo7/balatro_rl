@@ -10,13 +10,20 @@
 
 What a transferred state can show (rulefix_py.py `g40_orbital_skip_small`: the Orbital Tag on the Small blind at
 Ante 2, the Small blind skipped): the converter writes `game.orbital_choices` empty (field audit A4, IGNORE), because
-42404f6 holds no roll. On that state Rust's skip panics ("an Orbital Tag carries its hand"): the transfer cannot
-represent the case at all. With 42404f6's own result written into `orbital_choices` Rust levels the same hand, so the
-two engines differ only in which roll picks the hand and when. The difference itself needs a native fixture (a run on
-both engines from reset); G40 stays unadmitted (notes_9_10.md)."""
+42404f6 holds no roll. On that state Rust's skip panics ("an Orbital Tag carries its hand"). With 42404f6's own result
+written into `orbital_choices` Rust levels the same hand, so the engines differ only in which roll picks the hand and
+when. Decision 8 (stage2.md, option b): the converter refuses that transfer (`convert(..., next_action=SkipBlind)` on a
+blind-select state whose skip awards an Orbital Tag raises RefusedTransfer and logs it in `convert.REFUSED`); the
+refusal and its controls run on 42404f6 (stage2/build/orbital_refusal_py.py), and the Stage 2 data hold no such
+transfer (15 states offer the tag, the tapes skip none). The difference itself: test_rs_rulefix_g40_native.py."""
 from __future__ import annotations
 
 import copy
+import glob
+import gzip
+import json
+import os
+import subprocess
 import sys
 from pathlib import Path
 
@@ -49,3 +56,43 @@ def test_with_42404f6s_hand_written_in_rust_levels_the_same_hand():
         d = copy.deepcopy(RS.plain(r["pre"]))
         d["game"]["orbital_choices"] = {"2": {"Small": h, "Big": other, "Boss": other}}
         assert levels(RS.run(d, r["actions"])[0]) == want
+
+
+PY42 = os.environ.get("JRU_PY42", os.path.expanduser("~/.cache/jdvenvs/py-42404f6/bin/python"))
+REFUSAL = RS.S.ROOT / "notes" / "decisions" / "rust_port" / "stage2" / "build" / "orbital_refusal_py.py"
+
+
+def test_converter_refuses_the_orbital_skip_transfer_and_logs_it():
+    """Decision 8: on 42404f6, convert(gs, hist, next_action=SkipBlind) on a blind-select state whose skip awards the
+    Orbital Tag raises RefusedTransfer with one REFUSED entry (tape form and action object). Controls: SelectBlind, no
+    next action, an Economy Tag on the blind, and the hand-play state after SelectBlind all convert, nothing logged."""
+    assert os.path.exists(PY42), f"py-42404f6 is required: {PY42}"
+    res = subprocess.run([PY42, "-I", str(REFUSAL)], capture_output=True, text=True, timeout=600,
+                         env=dict(os.environ, OMP_NUM_THREADS="1"))
+    assert res.returncode == 0, res.stdout[-2000:] + res.stderr[-2000:]
+    out = json.loads(res.stdout.strip().splitlines()[-1])
+    assert out["ok"] and out["slot"] == "Small"
+    assert out["refused"]["refused"] and out["refused"]["entry"]["tag"] == "tag_orbital"
+    assert "convert refused" in res.stderr                                  # logged
+    for k in ("control_select", "control_none", "control_tag", "control_phase"):
+        assert out[k] == {"refused": False, "logged": 0}, (k, out[k])
+
+
+def test_stage2_data_hold_no_orbital_skip_transfer():
+    """The Stage 2 re-exports (every walk sidecar row with its next action): 15 rows offer the Orbital Tag on the blind
+    on deck; none is followed by SkipBlind, so the refusal removes nothing from the Stage 2 data."""
+    files = glob.glob(os.path.join(RS.S.S2DATA, "s1plain", "*", "w*.jsonl.gz")) + \
+        glob.glob(os.path.join(RS.S.S2DATA, "classes", "w*.jsonl.gz"))
+    assert len(files) == 360 + 43, len(files)
+    offered = skipped = 0
+    for p in files:
+        with gzip.open(p, "rt") as f:
+            for r in map(json.loads, f):
+                s = r.get("snap")
+                if not s or s["phase"] != "blind_select":
+                    continue
+                slot = s["game"]["blind_on_deck"]
+                if slot in ("Small", "Big") and s["round_resets"]["blind_tags"].get(slot) == "tag_orbital":
+                    offered += 1
+                    skipped += r["action"] == ["SkipBlind"]
+    assert (offered, skipped) == (15, 0), (offered, skipped)

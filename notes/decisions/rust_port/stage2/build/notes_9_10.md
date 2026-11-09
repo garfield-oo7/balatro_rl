@@ -180,3 +180,148 @@ Data: `/tmp/jru/stage2_910/` (tmpfs: regenerate with the commands). The regenera
 8. **Correction to `stage0.md`'s Stencil/Swashbuckler row** (from the crimson reproducer): 42404f6's Stencil counts a
    debuffed non-Stencil joker, as Lua does (`joker_count = len(jokers)`, `state.py:430`). It skips only a debuffed
    Stencil. Swashbuckler differs whenever a joker is debuffed. Stencil differs only when the victim is a Stencil.
+
+## Follow-up 1
+
+The coordinator's decisions 8, 9 and 11 (`stage2.md`). The limits were unchanged: 1 Linux core (`taskset -c 6`), seeds
+from 759001-759999 only, and no edits to `scripts/`. Files changed: `tests/parity/convert.py`, `tests/test_rs_obs_compat.py`,
+`tests/test_rs_harness.py`, `tests/test_rs_rulefix_g40.py`, `stage2/build/rulefix_py.py` (new families appended; the
+first 12 records are byte-identical). New files: `stage2/build/{orbital_refusal_py, g40_native_py, s1obs_py}.py`,
+`copy_diff_f1.txt`, `tests/test_rs_rulefix_{g40_native, g27, debuffed_targets}.py`.
+
+### Result
+
+| Item | Result |
+|---|---|
+| Decision 8: G40 refusal | `convert(gs, hist, off, next_action=None)` raises `RefusedTransfer` and appends to `convert.REFUSED` (logger `convert`, WARNING). It does this when the state is a blind select, the Small or Big blind is on deck, that blind's tag is `tag_orbital`, and the caller's next action is SkipBlind (a list `["SkipBlind"]` or the engine action). Test with 4 controls: passes |
+| Decision 8: G40 native lockstep | Both engines play from reset on the tape's game seed to the row, then SkipBlind. 15 rows, 13 matched, **13 of 13 level different hands**. Switched off (42404f6's hand in Rust's `orbital_choices`): 13 of 13 level 42404f6's hand. **Proposed for admission** |
+| Decision 9: G27 | Two Ectoplasm uses: hand size 42404f6 8 -> 7 -> 6, Rust 8 -> 7 -> 5. Switched off: 6. **Proposed for admission** |
+| Decision 9: debuffed targets | Wheel, Ectoplasm and Hex on a real Crimson Heart state: 42404f6 refuses the use, and on Rust the debuffed joker gets the edition. Switched off: Rust refuses. **Proposed for admission** |
+| Decision 9: G23 | Admission row written. The probability line was verified at `card.lua:1470`. Reproducer as before (`test_rs_rulefix_g26.py::test_g23_found_...`). **Proposed for admission** |
+| Decision 11: harness | Re-pointed (`S.walk_file`). Same tests, same counts. One explained change: the allowlist `src` check accepts `notes_9_10` (the coordinator's G42 patch) |
+| Decision 11: obs compat | Lockstep unchanged: 1,054 steps, 0 differing; 463 with the layer off. Transferred states: **1,388 of 2,251 equal (Stage 1: 2,251)**. The 863 differ only in `REBUILT_COLS`, and every one is explained by mappings B/C/D/H. This is decision 10's class (below) |
+| Full strict suite | see "Suite" below |
+
+### Decision 8: the refusal, and the "0 such states" premise
+
+`stage2.md` decision 8 says that regeneration had 0 such states. That is true of transfers that are followed by a
+skip, but not of states that offer the tag. The Stage 2 data hold **15 blind-select rows with an Orbital Tag on the
+blind on deck**:
+- 1 in deep, 2 in tapes and 12 in tapes3 (s1plain, 360 files);
+- 0 in the Stage 0 classes (43 files).
+
+The tapes' own policy played SkipBlind on **none** of them. If the converter refused every state that offers the tag,
+those 15 compare-only states would be dropped. The refusal is therefore keyed to the caller's next action: a transfer
+that will be skipped is refused, and a state that is only compared still converts. Nothing in the Stage 2 data is
+refused. `test_stage2_data_hold_no_orbital_skip_transfer` pins 15 offered and 0 skipped. Callers that load a
+converted state and then drive it (Stage 3 transfers, C's drivers) must pass `next_action`. Without it, the refusal
+cannot fire (open issue F1-2).
+
+### Admission rows (same format as the step 9 table)
+
+| Fix | Rust 0.2.3 | 42404f6 | Lua 1.0.1o | Upstream | Reproducer (switched-off gate) | What it changes in live play |
+|---|---|---|---|---|---|---|
+| **G40** Orbital Tag hand (native) | `select.rs:53-71` (three `orbital` rolls per ante at the blind-select build, over the visible hands in PAIRS_ORDER, into `game.orbital_choices`); `tags.rs:167-170` levels that hand by 3 | `engine/tags.py:231-240`: rolled when the tag is applied, over every hand (visible or not) sorted by order | `functions/UI_definitions.lua:1506-1516` (`if v.visible`, `pseudorandom_element(_poker_hands, pseudoseed('orbital'))`); `tag.lua:104-112` (`set_ability` takes the screen's hand), `:191-197` (level +3) | G40 (02c7b2b) | `test_rs_rulefix_g40_native.py` (2), with 42404f6's side in `g40_native_py.py`. 15 rows: deep 710047 t92; tapes 710020 t40, t41; tapes3 710062 x3, 710085 x4, 710086 x4, 710087_b218_a640 t91. The game seeds are the tapes' own, 710020-710087. Rust is replayed natively from reset to row t. 13 rows match 42404f6's state (the other 2 diverged earlier through classified G50 and G38 events). On all 13, Rust levels its rolled hand (always visible) and 42404f6 another one. Switched off: 42404f6's hand written into `orbital_choices` with `replace_state`; Rust then levels 42404f6's hand and every hand level equals 42404f6's, 13 of 13. Transferred states: refused (decision 8, `test_rs_rulefix_g40.py`, 4 tests) | Every skip onto an Orbital Tag (Ante 2+). Rust levels a visible hand that is fixed at the blind-select screen; 42404f6 can level a hidden hand (Five of a Kind, Flush House, Flush Five) |
+| **G27** Ectoplasm's penalty grows | `consumables/run.rs:182-185` (`minus = ecto_minus`; hand size `-minus`; `ecto_minus = minus + 1`) | `consumables.py:1121-1138` returns `hand_size_mod=-1` on every use; `ecto_minus` is set to 1 at run start (`run_init.py:94`) and never changes | `card.lua:1494-1497` (`G.GAME.ecto_minus = G.GAME.ecto_minus or 1; G.hand:change_size(-G.GAME.ecto_minus); G.GAME.ecto_minus = G.GAME.ecto_minus + 1`) | G27 (gaps.md:47) | `test_rs_rulefix_g27.py` (1). `g27_two_ectoplasm`, seed 759023: two Ectoplasm and two editionless jokers. 42404f6: hand size 8 -> 7 -> 6, `ecto_minus` 1, 1. Rust: 8 -> 7 -> 5, `ecto_minus` 2, 3. After the first use the states differ only in `ecto_minus` and the target's costs (G26). Switched off (`ecto_minus` set back to 1 before the second use): 6 | The second and later Ectoplasm uses in a run: -2, -3 ... on Rust, -1 each on 42404f6 |
+| **Debuffed targets** of Wheel, Ectoplasm and Hex | `consumables.rs:309-320` (`editionless_jokers`, every editionless joker, no debuff test), read by the use gate (`:228`, `:251`) and the pick (`consumables/run.rs:160`) | gate `consumables.py:456-457` (`not j.edition and not j.debuff`); the handlers' pools skip debuffed jokers (`:745`, `:1131`, `:1148`) | pools `card.lua:4209-4224` (`Card:update`, no debuff test); gates `:1533-1534` (Wheel), `:1547-1548` (Ectoplasm, Hex); the pick draws from that pool `:1467-1474` | gaps.md:142-144 | `test_rs_rulefix_debuffed_targets.py` (3 + 1 control). Real Crimson Heart, Ante 8, seeds 759024, 759025 and 759030: three editionless jokers before SelectBlind; the engine debuffs one, and the two it spares then get Foil. 42404f6 refuses the use (`IllegalActionError ... cannot be used at this time`). Rust offers it, and the debuffed joker gets the edition: Ectoplasm Negative (victim `j_greedy_joker`); Hex Polychrome with the others destroyed (`j_joker`); Wheel an edition at roll 0.052 < 0.25 (`j_lusty_joker`). Switched off (the debuffed joker removed): Rust refuses too. Control: with the debuff cleared, Rust offers the use and Negative lands | Crimson Heart (Ante 8), or any debuffed joker, when it is the only editionless one. Rust may spend the consumable on it, and 42404f6 cannot use the consumable at all |
+| **G23** The Wheel's chance reads Oops! All 6s | `consumables/run.rs:58-68` (`use_edition_joker` -> `roll`); `joker/api.rs:140-148` (`roll` against `probabilities_normal`) | `consumables.py:737-742`: `prob = gs.get("probabilities_normal", 1)`. The state has no such key (the live value is `gs["probabilities"]["normal"]`, the converter's source, `convert.py:372`), so it is always 1 | `card.lua:1470` (`pseudorandom('wheel_of_fortune') < G.GAME.probabilities.normal/self.ability.extra`, verified for this row); pool `:1467-1468` | G23 (gaps.md:43) | `test_rs_rulefix_g26.py::test_g23_found_...`: two Oops, roll 0.61 (< 4/4). Rust hits and 42404f6 misses. Switched off (Rust board at `probabilities.normal` 1): misses, as 42404f6 does | The Wheel with Oops! All 6s: a chance of normal/4 on Rust and Lua, 1/4 on 42404f6 |
+
+### Decision 11: the obs compat count
+
+`test_transferred_states_stay_equal_through_the_env` is re-pointed:
+- its cases come from `s1obs_py.py`;
+- its walk rows come from `S0_WALKS`, the Stage 2 re-export.
+
+`regen_compare.py`: 2,251 records, and every field other than the snapshot is equal. 834 injected snapshots differ,
+in mapping paths only. `s1obs_py.py` differs from `obs_py.py` (`copy_diff_f1.txt`, 65 lines) in three ways:
+- the converter call;
+- the run history that call needs (a tracker on the walk);
+- a drift check, which writes nothing: with all mappings off, the drift from the Stage 1 snapshot is 0.
+
+**The count changes: 1,388 of 2,251 equal.** The 863 differing cases are 552 injected and 311 walk. By phase: 263
+blind select, 283 shop, 276 pack, 41 round eval. Attribution (pairing with the Stage 1 file by id, seed and t;
+`/tmp/jru/stage2_910/obs/attribution.json`, probe `obs/probe3.py`):
+- every differing column is in `obs_compat.REBUILT_COLS` (0 outside). The columns are [13] 822, [18] [20] [124] 705,
+  [19] 664, [8] 565, [7] 438, [14] 307, [226] 252, [9] 139, [122] 40, [130] 31, [125] 20, [127] 13, [126] 4;
+- every one of the 863 has a snapshot that differs from Stage 1's on a path of mapping B, C, D or H:
+  B+C+CHIPS+D+H 555, H 158, B+C+CHIPS+H 109, B+D 41;
+- 0 cases with a snapshot equal to Stage 1's differ.
+
+The mechanism: the Stage 2 converter writes Rust's own out-of-round values:
+- H: the hands and discards refilled at cash out;
+- B: the blind emptied at defeat;
+- C: chips 0;
+- D: the blind on deck.
+
+`ObsCompat.installed()` (called by `install_game`) passes an installed state through until its first native round
+end (`scripts/obs_compat.py:145-152`). Stage 1's converter kept 42404f6's own values in these fields, so the
+pass-through showed 42404f6's numbers. The Stage 2 converter shows Rust's numbers, which the layer rewrites only after
+it has seen a native hand.
+
+This is the class `stage2.md` decision 10 already records ("`global` outside a round on installed states differs only
+in the timing columns that `obs_compat` rebuilds in native play"; 860 there on notes_678's state set). The native
+lockstep stays the evidence for those columns and is unchanged.
+
+The test now asserts:
+- 2,251 cases, with no differing column outside `REBUILT_COLS`;
+- every difference is attributed to B, C, D or H;
+- equal == 1,388, pinned so that the gap stays visible.
+
+The attribution pairs each case with Stage 1's data (`/tmp/jru/obsdiff/cases_obs.jsonl.gz` and the `/tmp/jru/wb`
+walks, `JRU_OBS_CASES_S1` / `JRU_S0_TAPES`). If either is missing, the Stage 2 checks still run, and the test skips
+only after they pass. Once decision 10 is confirmed for this test, the pairing can be dropped and the Stage 1 data
+retired. A fix would be in `scripts/obs_compat.py` (out of scope here). For example, the converter could stash 42404f6's
+timing values in a side field that `installed()` reads.
+
+### Suite
+
+`JRU_P1_STRICT=1 ... tests/test_rs_*.py tests/test_fast_enumeration.py` (1 core, 12 min 09 s): **336 passed, 0 failed,
+0 skipped**, 1 warning (torch, `test_rs_feat_ported.py:157`). Log: `/tmp/jru/stage2_910/suite_f1/suite.log`. The suite
+ran on this worktree as it stands, with the other helper's `test_rs_feat_*` and `scripts/` edits. The run includes this follow-up's 11 tests:
+- `test_rs_rulefix_g40`, 4 (2 new);
+- `g40_native`, 2;
+- `g27`, 1;
+- `debuffed_targets`, 4.
+
+It also includes another helper's new, untracked `test_rs_t2_replay.py` (6 tests). The coordinator's earlier strict
+run had 327 tests. Before this follow-up's edits, the harness allowlist test was the one failure. After the suite run, the obs compat test changed (docstring, and the Stage 1 pairing made optional).
+`test_rs_obs_compat.py` and `test_rs_harness.py` were rerun strict: 24 passed. With `JRU_OBS_CASES_S1` missing, the
+transferred-state test runs its Stage 2 checks and then skips.
+
+### Commands
+
+```bash
+B=notes/decisions/rust_port/stage2/build; PY42=~/.cache/jdvenvs/py-42404f6/bin/python; RS=~/.cache/jdvenvs/py-rust023/bin/python
+taskset -c 6 env OMP_NUM_THREADS=1 $PY42 $B/orbital_refusal_py.py                       # ok true
+taskset -c 6 env OMP_NUM_THREADS=1 $PY42 $B/g40_native_py.py /tmp/jru/stage2_910/rf/g40_native.jsonl.gz
+taskset -c 6 env OMP_NUM_THREADS=1 $PY42 $B/rulefix_py.py /tmp/jru/stage2_910/rf/rulefix.jsonl.gz   # 16 records
+taskset -c 6 env OMP_NUM_THREADS=1 $PY42 $B/s1obs_py.py ...                             # 2,251 cases, drift 0
+taskset -c 6 $RS $B/regen_compare.py ...                                                  # ok, 0 other differences
+taskset -c 6 $RS $B/check_seeds_910.py /tmp/jru/stage2_910/rf/rulefix.jsonl.gz /tmp/jru/stage2_910/rf/g40_native.jsonl.gz /tmp/jru/stage2_910/obs/cases_obs.jsonl.gz
+#   files 3, records 2,282, seeds 700101-759030, violations 0; --control exits 1
+JRU_P1_STRICT=1 JRU_OUT=/tmp/jru/stage2_910/suite_f1 taskset -c 6 env OMP_NUM_THREADS=1 $RS -m pytest -q -p no:cacheprovider -rs tests/test_rs_*.py tests/test_fast_enumeration.py
+```
+
+Data (sha256, first 16 hex characters):
+- `rf/rulefix.jsonl.gz`: c49dc734450c6971 (16 records);
+- `rf/g40_native.jsonl.gz`: c62080236277fd6c (15);
+- `obs/cases_obs.jsonl.gz`: 9c866efde8880301 (2,251).
+
+All are under `/tmp/jru/stage2_910/`.
+
+### Open issues (Follow-up 1)
+
+- **F1-1.** The obs compat count is 1,388 of 2,251 (above). It is explained as decision 10's class, but it is still a
+  change from Stage 1's count. Confirmation needed (coordinator): does decision 10 extend to this test?
+  - (a) yes: accept it as decision 10's class (the test pins it); recommended;
+  - (b) teach `ObsCompat.installed()` to take 42404f6's timing values from the transfer (a `scripts/` change).
+- **F1-2.** The G40 refusal fires only when the caller passes `next_action`. Stage 3 transfer and replay code must
+  pass the action it will play; otherwise a skip of a refused state reaches Rust's panic at `tags.rs:168`.
+- **F1-3.** Two of the 15 G40 rows are not compared, because Rust's state at row t already differs from 42404f6's:
+  - deep 710047_b200_a640 t92: `deck[*].base.suit_nominal_original`;
+  - tapes3 710087_b218_a640 t91: `deck[*].seal` and the deck order.
+
+  These are earlier, classified Stage 1 events (attributed to G50 and G38 in the step 9 run;
+  `/tmp/jru/stage2_910/rf/g40_which.py` lists them). The evidence is the other 13 rows.
+- Open issue 1 above (G40 panic) is settled by decision 8. Open issue 3 is settled by decision 9 and the rows above.
+  Open issue 4 is settled by decision 11 (this section).

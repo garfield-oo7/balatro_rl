@@ -502,6 +502,35 @@ class UnauditedField(KeyError):
     """A 42404f6 state key or attribute that AUDIT does not list: a converter finding, never silently dropped."""
 
 
+class RefusedTransfer(ValueError):
+    """A 42404f6 state the converter will not transfer (Stage 2 decision 8: G40). Logged in REFUSED first."""
+
+
+# Every refusal, in order: {"reason", "phase", "ante", "slot", "tag", "next_action"} (stage2.md decision 8).
+REFUSED: list[dict] = []
+_log = __import__("logging").getLogger("convert")
+
+
+def orbital_skip_tag(gs: dict[str, Any]) -> str | None:
+    """G40: the blind-select slot whose skip would award an Orbital Tag (Small or Big on deck, its tag `tag_orbital`),
+    else None. Rust levels the hand it rolled when the blind-select screen was built (select.rs:53-71, read at
+    tags.rs:168); 42404f6 rolls at tag use (tags.py:231-240) and holds no roll, so `game.orbital_choices` is written
+    empty and Rust's skip panics ("an Orbital Tag carries its hand")."""
+    phase = gs.get("phase")
+    phase = phase.value if hasattr(phase, "value") else str(phase)
+    slot = gs.get("blind_on_deck")
+    if phase != "blind_select" or slot not in ("Small", "Big"):
+        return None
+    return slot if (gs["round_resets"].get("blind_tags") or {}).get(slot) == "tag_orbital" else None
+
+
+def _is_skip(action) -> bool:
+    if action is None:
+        return False
+    name = action[0] if isinstance(action, (list, tuple)) else type(action).__name__
+    return name == "SkipBlind"
+
+
 def in_round(snap: dict) -> bool:
     return "Current" in snap["round_resets"]["blind_states"].values()
 
@@ -568,12 +597,24 @@ def _renumber(s: dict) -> None:
     s["sim"]["next_sort_id"] = len(rank) + 1
 
 
-def convert(gs: dict[str, Any], hist: History | None = None, off=frozenset()) -> dict[str, Any]:
+def convert(gs: dict[str, Any], hist: History | None = None, off=frozenset(), next_action=None) -> dict[str, Any]:
     """jackdaw 42404f6 state -> jackdaw.snapshot/1 with the Stage 2 mappings. `hist` None = an empty history (the
-    history mappings then write what a state with no earlier states gives); `off` = mappings to leave out."""
+    history mappings then write what a state with no earlier states gives); `off` = mappings to leave out.
+    `next_action` (an engine action or its tape form, optional): the action the caller will play on the transferred
+    state. A SkipBlind from a blind-select state whose skip awards an Orbital Tag is refused (RefusedTransfer, logged
+    in REFUSED; Stage 2 decision 8, G40): the transfer cannot carry Rust's pre-rolled hand. Any other action, or none,
+    converts as before (the state itself is exact; only that skip cannot be played on it)."""
     bad = unaudited(gs)
     if bad:
         raise UnauditedField(bad)
+    slot = orbital_skip_tag(gs)
+    if slot is not None and _is_skip(next_action):
+        entry = {"reason": "G40: SkipBlind would award an Orbital Tag; the transfer holds no Orbital hand",
+                 "phase": "blind_select", "ante": gs["round_resets"].get("ante"), "slot": slot, "tag": "tag_orbital",
+                 "next_action": "SkipBlind"}
+        REFUSED.append(entry)
+        _log.warning("convert refused: %s", entry)
+        raise RefusedTransfer(entry["reason"])
     s = py_state_to_snapshot(gs)
     off = frozenset(off)
     h = hist if hist is not None else History(complete=False)

@@ -118,3 +118,18 @@ recipe change, so it needs its own pre-registered experiment. It goes to the own
 13. **`test_helper_bodies_byte_identical_to_42404f6`** now compares against the frozen checkout's `hand_features.py`,
     because this worktree's copy is ported in step 6. The frozen checkout is a required dependency: if it is absent, the
     test fails rather than skips.
+14. **Transferred observation cases: 1,388 of 2,251 equal, accepted as decision 10's class** (`notes_9_10.md`, Follow-up
+    1).
+    - **Why the count dropped.** On the final converter, the 863 other cases differ only in the layer's `REBUILT_COLS`.
+      The converter now writes Rust's own out-of-round values (mappings B, C, D, H), and `ObsCompat.installed` passes an
+      installed state through until its first native round end.
+    - **What the test asserts:**
+      - every column outside `REBUILT_COLS` is equal on all 2,251;
+      - each of the 863 traces to a B/C/D/H path, paired with the Stage 1 file;
+      - no case whose snapshot is unchanged differs.
+
+      The coordinator made that tracing evidence required: the test fails if the Stage 1 data is absent. Stage 1's native
+      lockstep (1,054 steps, 0 differing) remains the evidence for the rebuilt columns.
+    - **G40 refusal.** It is tied to the caller's next action: SkipBlind on an Orbital Tag blind. The data hold 15
+      states that offer the tag, none followed by a skip. **Stage 3 obligation:** every transfer-then-play caller passes
+      `next_action`.
