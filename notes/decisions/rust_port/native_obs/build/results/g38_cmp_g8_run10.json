@@ -1,0 +1,22 @@
+{
+ "a": "data/g38/g8_run10_python.jsonl.gz",
+ "b": "data/g38/g8_run10_native.jsonl.gz",
+ "route_a": "python:api",
+ "route_b": "native",
+ "corrupt": null,
+ "steps_compared": 13548,
+ "games": 200,
+ "games_differing": 0,
+ "diff_fields": {},
+ "first_diff": {},
+ "classes": {
+  "discard_menu_drawn": 3487,
+  "nondeterministic_board": 999,
+  "facedown_in_play": 246,
+  "bl_hook": 134,
+  "bl_tooth": 25,
+  "subsample": 285,
+  "exceptions": 0
+ },
+ "PASS": true
+}

@@ -1,0 +1,25 @@
+# balatro_native: the project's run07/run10 training env in Rust (native observation, decision 21).
+# Plan: notes/decisions/rust_port/native_obs/plan.md. Piece A: notes/decisions/rust_port/native_obs/pieces/A.md.
+[workspace]
+resolver = "3"
+members = ["crates/balatro_native"]
+# jackdaw's own workspace lives under third_party/ (fetch_jackdaw.sh); it is a path dependency, not a member.
+exclude = ["third_party"]
+
+# Copied from jackdaw's root Cargo.toml (cb107f4): a dependent workspace does not inherit these.
+[profile.release]
+lto = "fat"
+codegen-units = 1
+# PyO3 turns a panic into a Python exception instead of aborting the interpreter.
+panic = "unwind"
+debug = "line-tables-only"
+
+[profile.profiling]
+inherits = "release"
+debug = true
+
+[profile.dev]
+opt-level = 1
+
+[profile.dev.package."*"]
+opt-level = 3

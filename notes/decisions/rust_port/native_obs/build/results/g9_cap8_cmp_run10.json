@@ -1,0 +1,22 @@
+{
+ "a": "data/g9cap8/run10_python.jsonl.gz",
+ "b": "data/g9cap8/run10_native.jsonl.gz",
+ "route_a": "python:api",
+ "route_b": "native",
+ "corrupt": null,
+ "steps_compared": 3349,
+ "games": 400,
+ "games_differing": 0,
+ "diff_fields": {},
+ "first_diff": {},
+ "classes": {
+  "discard_menu_drawn": 1378,
+  "dead_end": 23,
+  "term_and_trunc": 34,
+  "nondeterministic_board": 3,
+  "subsample": 93,
+  "bl_hook": 74,
+  "exceptions": 0
+ },
+ "PASS": true
+}

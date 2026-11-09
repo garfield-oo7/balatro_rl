@@ -1,0 +1,45 @@
+== before rep 1 2026-11-10T03:21:54+0800
+ 3:21  up 14 days, 15:11, 1 user, load averages: 6.75 7.60 6.82
+ %CPU COMM
+100.0 /Users/garfield007/jru/venvs/py-rust023/bin/python
+ 99.9 /Users/garfield007/jru/venvs/py-rust023-sapi-patched/bin/python
+ 99.6 /Users/garfield007/jru/venvs/py-rust023-sapi-patched/bin/python
+ 99.4 /Users/garfield007/jru/venvs/py-rust023/bin/python
+ 71.6 /Users/garfield007/jru/venvs/py-rust023/bin/python
+ 18.1 /Users/garfield007/jru/venvs/py-rust023/bin/python
+ 15.4 /Users/garfield007/jru/venvs/py-rust023/bin/python
+s1
+== before rep 2 2026-11-10T03:24:11+0800
+ 3:24  up 14 days, 15:13, 1 user, load averages: 6.35 7.16 6.75
+ %CPU COMM
+100.0 /Users/garfield007/jru/venvs/py-rust023-sapi-patched/bin/python
+100.0 /Users/garfield007/jru/venvs/py-rust023/bin/python
+100.0 /Users/garfield007/jru/venvs/py-rust023-sapi-patched/bin/python
+ 99.0 /Users/garfield007/jru/venvs/py-rust023/bin/python
+ 41.9 /Users/garfield007/jru/venvs/py-rust023/bin/python
+ 13.7 /Users/garfield007/jru/venvs/py-rust023/bin/python
+ 12.3 /Users/garfield007/jru/venvs/py-rust023/bin/python
+s1
+== before rep 3 2026-11-10T03:26:27+0800
+ 3:26  up 14 days, 15:16, 1 user, load averages: 6.35 6.88 6.70
+ %CPU COMM
+100.0 /Users/garfield007/jru/venvs/py-rust023/bin/python
+100.0 /Users/garfield007/jru/venvs/py-rust023-sapi-patched/bin/python
+100.0 /Users/garfield007/jru/venvs/py-rust023/bin/python
+ 99.9 /Users/garfield007/jru/venvs/py-rust023-sapi-patched/bin/python
+ 41.2 /Users/garfield007/jru/venvs/py-rust023/bin/python
+ 21.0 /Users/garfield007/jru/venvs/py-rust023/bin/python
+  6.5 /Users/garfield007/jru/venvs/py-rust023/bin/python
+s1
+== after 2026-11-10T03:28:44+0800
+ 3:28  up 14 days, 15:18, 1 user, load averages: 6.83 6.89 6.73
+ %CPU COMM
+100.0 /Users/garfield007/jru/venvs/py-rust023/bin/python
+100.0 /Users/garfield007/jru/venvs/py-rust023-sapi-patched/bin/python
+100.0 /Users/garfield007/jru/venvs/py-rust023-sapi-patched/bin/python
+100.0 /Users/garfield007/jru/venvs/py-rust023/bin/python
+ 62.8 /Users/garfield007/jru/venvs/py-rust023/bin/python
+ 24.4 /Users/garfield007/jru/venvs/py-rust023/bin/python
+  8.4 /Users/garfield007/jru/venvs/py-rust023/bin/python
+s1
+DONE
