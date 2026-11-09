@@ -12,3 +12,10 @@ The owner approved every recommendation in `plan.md` ("Go with all the recommend
 | 5 | Scope | Stage 2 menus only | no `set_area` or shop-board primitive |
 | 6 | Python-only half to the coordinator | yes, after Stage 2's council | sent as a suggestion with the same bit-equality gate; not merged by this work |
 | 7 | When to file the PR | after the local bit-for-bit proof (plan 4.2) passes | council of two, both agree, then file and `link_pull_request` |
+
+## Owner decisions, 9 Nov about 17:50 SGT ("Yes to both", relayed by the Rust port coordinator)
+
+| # | Question | Answer | Rule taken from it |
+|---|---|---|---|
+| 8 | Mac install now (replaces answer 2) | approved now | rustup with Rust 1.98.1 (user level, `~/.cargo`) and maturin on the MacBook; control and patched wheels built there into new venvs under `~/jru/venvs`, sha256 recorded, the unpatched Mac build checked against the official macOS wheel's behaviour as on Linux. The heavy checks (gates, speed arms, the checkpoint-driven run07_s1 / run10_s1 rows) move to the Mac; the Linux core-5 rule stays. Mac budget: at most 4 processes, in this thread's own mirror `~/jru/wt_sapi` and its own data folder; never `~/jru/wt`, `~/jru/wt_A`, `~/jru/wt_B`. Seeds 780001-789999 only |
+| 9 | Extend the scope to the shop's what-if boards | yes, as a second step, once the first part is proven (gate 4.2 bit-equal plus its council) | plan it first (facts, advisor, plan) and bring the plan to the owner and the coordinator before building; additive (the `from_dict` pad route stays, a capability check selects the new route); its oracle is Stage 3's recorded shop-board, valuation, BoardSequence and lookahead outputs (Stage 3 notes_4567.md, notes_89.md when they exist); the main target is the lookahead teacher (about 3,700 board builds per decision, stage3/facts.md section 8). The first part's upstream PR stays one PR; whether the shop step joins it or goes in a follow-up PR is an owner question in that plan |
