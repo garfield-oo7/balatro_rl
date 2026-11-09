@@ -22,19 +22,32 @@ critic training on the new rules (the control)?
 | training seeds | 1, 2, 3 | 1, 2, 3 |
 | launcher | `scripts/shop03_mac_lanes.sh shop03 K...` | `scripts/shop03_mac_lanes.sh shop02x K...` |
 
-- **Engine (OPEN, owner Q10):** the official jackdaw 0.2.3 wheel (`requirements-rust.txt`, sha256 `cded1ff5…` on the
-  Mac) on the dict route; or the native route (balatro_native `<commit>` on jackdaw v0.2.3 + score API 597d581) if
-  owner Q10 is yes and the native training smoke and its Sol review pass before the freeze. The two routes are
-  bit-equal on observations (native-obs build: 0 differences on 35,195 shop03 env steps), so the choice changes speed,
-  not the experiment. Every training manifest records the engine (`engine_provenance`).
+- **Engine (OPEN, owner Q10): one of two variants, fixed at the freeze.** Both train the same recipe (5 envs, so a
+  rollout is 5 x 512 = 2,560 steps; 2 learner threads; the flags above); the routes are bit-equal on observations
+  (native-obs build: 0 differences on 35,195 shop03 env steps) and the native training smoke reproduced the dict
+  route's first 12 logged updates exactly. So the choice changes speed and the engine record, not the experiment.
+
+  | | Variant A: official release, dict route | Variant B: native route |
+  |---|---|---|
+  | engine | jackdaw 0.2.3 official wheel (`requirements-rust.txt`, Mac sha256 `cded1ff5…`) | balatro_native `<module sha256>` built from native/ tree `<tree>` (native-wire `<commit>`), jackdaw source cb107f4 = v0.2.3 + score API 597d581 |
+  | env | `--subproc`: 5 worker processes per copy | `--native --native-threads 4`: one process per copy |
+  | launcher | `scripts/shop03_mac_lanes.sh RUN K...` | `NATIVE=1 scripts/shop03_mac_lanes.sh RUN K...` (477bb87) |
+  | run folders | `runs/jackdaw_0.2.3/RUN_sK` | `runs/jackdaw_0.2.3+scoreapi.597d581/RUN_sK` |
+  | lanes | two lanes (owner answer Q6 A): lane A shop03 s1 then s3, lane B shop03 s2 then shop02x s1; then shop02x s2 and s3 | three lanes: `shop03 K` then `shop02x K`, K = 1, 2, 3 |
+  | speed (Mac, measured) | 58-63 steps/s per copy at 2 x 5 envs | 673 for one copy; 456-459 per copy at 3 x 5 envs |
+  | time, all six copies | about 14 h | about 1.5-2 h with gates and drift readouts |
+  | condition | none | Sol's native build review AGREE before the freeze; the native lane smoke passed (build_notes, 10 Nov: two health gates, a mid-training recovery) |
+
+  **Evaluation is the same in both variants:** every panel game is played on the official wheel's dict route and
+  recorded in `data/jackdaw_0.2.3/`, where the step-5 base rows are (b4349b6). Variant B therefore needs one change
+  before the panels: `reevaluate.ROWS` points shop03_sK and shop02x_sK at `runs/jackdaw_0.2.3+scoreapi.597d581/`
+  (a registry edit, reviewed with the freeze). Every training manifest records the engine (`engine_provenance`, or
+  `native_provenance` with the module hash on variant B).
 - **Training deals:** `TRAIN<K>x<i>` from game 0, the same names shop02_sK trained on; on Rust they play differently
   after the first rule difference. Both arms see the same deal names. No panel or pilot seed.
 - **Step counter:** continues from 1,001,472; checkpoints at the milestones 1,001,472 + k x 50k whatever the env
   count; 250k / 500k / 750k into the run are 1,251,472 / 1,501,472 / 1,751,472.
-- **Machine and workers (OPEN, from the step-4 measurement):** the MacBook. Two lanes of 5 env workers and 2 learner
-  threads (owner answer Q6 A): 58-63 steps/s per copy on the official wheel. Order: lane A shop03 s1 then s3, lane B
-  shop03 s2 then shop02x s1; then shop02x s2 and s3. About 4.5 h per copy, so about 14 h for all six on the official
-  wheel.
+- **Machine:** the MacBook in both variants; lanes, folders and timing per the engine table above.
 
 ## Primary verdict (shop02's rule, on Rust)
 
@@ -107,10 +120,8 @@ masking hand-phase selling.
 ## OPEN before the freeze
 
 1. Engine route (Q10).
-2. Lane sizing and order, from the speed readings: dict route (official wheel) 58-63 steps/s per copy at 2 x 5
-   envs; native route 673 at 1 x 5 and 456-459 per copy at 3 x 5 (build_notes, 5123f3b). If Q10 is yes, the lane
-   needs an edit gated on Q10: `--native` in TRAIN (it ignores `--subproc`), and NENVS / TORCH_THREADS / native threads
-   re-sized for one process per copy.
+2. ~~Lane sizing~~ done for both variants (engine table); the `NATIVE=1` opt-in is in the lane (477bb87). Variant B
+   still needs the registry edit and the native-route values (module sha256, tree, commit) filled in.
 3. ~~The step-5 baseline rows~~ done: recorded and committed in b4349b6.
 4. ~~Sol code review of the build AGREE~~ done: round 3 AGREE on 0ea69e1 (`sol_code_review_r3.md`).
 5. Predictions checked by the freeze reviewer.

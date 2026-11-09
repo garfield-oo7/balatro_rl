@@ -110,6 +110,25 @@ output under /tmp/jru/fc_native, never evaluated.
 - Still measurement only: Sol's native build review r1 is OBJECT (evidence gaps). The engine choice for shop03 is
   owner Q10 (pre-registration OPEN 1).
 
+### Lane smokes on the Mac after the r2 fixes (coordinator item 3b, 10 Nov; measurement only)
+
+Code: a throwaway merge of 477bb87 (this branch, with the `NATIVE=1` opt-in) and native-wire 1c6379c, not committed
+on either branch, mirrored to ~/jru/wt_nlane; scripts `build/nlane_smoke_mac.sh` and `build/lane_smoke2_mac.sh`.
+Gates every 50k. Sol r3's note (ii), "the sidecar health path has not run on the Mac", is closed by these.
+
+- **Native, to 1,101,472 (20:26-20:28 UTC):** every gate passed, `lane_done` written. Health read the last update
+  before each checkpoint from its sidecar (update ending at 1,050,112 for the 1,051,472 gate; 1,101,312 for 1,101,472).
+  The TERM arrived after training had already reached 1,101,472, so its RECOVER trained 0 steps: it proved the gate
+  persistence and lock cleanup, not a mid-training recovery.
+- **Native, TERM mid-training, to 1,151,472 (20:29-20:34 UTC):** TERM right after the first health gate, with only
+  the 1,051,472 checkpoint saved and its stop gate still pending: 0 trainers left, lock removed, no final.zip. RECOVER=1
+  ran the pending stop gate, trained 100,000 steps at 755 steps/s and passed untrunk, health and stop at 1,101,472
+  and 1,151,472, then the final gate; `lane_done`. Manifest: engine route native, module 715f9343…, init_from
+  7797fe76…, anchor 1,001,472, the recovery appended. The health reading at 1,101,472 after the recovery (approx_kl
+  0.004703, clip 0.032202, last update at 1,100,112) equals the dict-route recovery smoke's (round 2 above) to every
+  digit, across the native and dict routes.
+- **Dict route (official wheel), same TERM mid-training and recovery, to 1,101,472:** running; result below.
+
 ### Step 5: shop02 replayed on the Rust panel (b4349b6)
 
 Mac, ~/jru/wt_first (mirror of 0ea69e1), official wheel. (a) `reevaluate.py --agents shop02_s1 shop02_s2 shop02_s3
