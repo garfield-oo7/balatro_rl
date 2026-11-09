@@ -1,0 +1,4 @@
+agent,mode,n_seeds,mean_blinds,blinds_ci95,mean_ante,ante_ci95,max_blinds,max_ante,win_rate,mean_steps,note
+shop02_s1,greedy,300,13.08,0.51,4.86,0.17,24,9,0.0067,102,"re-evaluated on jackdaw 0.2.3, runs/shop02_s1/final.zip; 42404f6 row: 13.07 blinds; score check 7290/7318 (random 0, view 28, unexplained 0)"
+shop02_s2,greedy,300,13.08,0.53,4.87,0.18,24,9,0.0033,101,"re-evaluated on jackdaw 0.2.3, runs/shop02_s2/final.zip; 42404f6 row: 13.06 blinds; score check 7277/7300 (random 0, view 23, unexplained 0)"
+shop02_s3,greedy,300,13.59,0.49,5.04,0.16,24,9,0.0067,105,"re-evaluated on jackdaw 0.2.3, runs/shop02_s3/final.zip; 42404f6 row: 13.6 blinds; score check 7185/7206 (random 0, view 21, unexplained 0)"
