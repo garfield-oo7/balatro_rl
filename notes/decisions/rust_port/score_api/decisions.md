@@ -87,3 +87,9 @@ retraining the seeds on rust."
 | 18 | The speed gate (decisions 12 and 14) is no longer a precondition of training | Speed work is optional. plan_speed.md step 1 goes ahead in parallel because the owner said yes to it (decision 16); steps 2-3 wait |
 | 19 | The 42404f6/Rust trajectory splits do not block and are not diagnosed here | The coordinator routes 780004 step 44 into Stage 3 step 10 |
 | 20 | Order of this thread's remaining work | The upstream PR (one Sol round), the retraining forecast on the explainer page, then plan_speed.md step 1 |
+
+## Owner decision, 10 Nov 2026: the fully native observation
+
+| # | Decision | Rule taken from it |
+|---|---|---|
+| 21 | "Ok build out the fully native rust build": our observation features (honest summary, play menus and their what-if boards, run10's discard menu, the 42404f6 layout fixes, and whatever else the training env computes in Python per step) move to Rust, so a step hands Python one finished float buffer, ideally inside a Rust vector env | Its own thread and worktree (branch `rust-native-obs`), under the owner's standing flow: facts, then the advisor, then a plan back to the owner before anything is built. Bit-identical observations to the current route, proved by the oracle. The deck call (plan_speed.md step 1) is parked on jackdaw branch `score-api/deck-call` (b09b3c9) and not built further. A9 still holds: this runs in parallel and blocks neither Stage 3 nor retraining. Seeds: the native thread takes 785001-789999; this build thread keeps 780001-784999 |
