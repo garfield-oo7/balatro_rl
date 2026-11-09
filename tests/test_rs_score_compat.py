@@ -19,6 +19,15 @@ pytestmark = pytest.mark.skipif(not (T.S54 / "fixtures54.jsonl.gz").exists() or 
 CORE = ("total", "chips", "mult", "hand_type", "dollars", "debuffed")
 
 
+@pytest.fixture
+def dict_route():
+    """Pin Stage 2's dict route (to_dict + replace_state): the controls below edit its board snapshot or its luck edits.
+    The score API route has its own controls (test_rs_score_api.py)."""
+    prev = rs.set_route("dict")
+    yield
+    rs.set_route(prev)
+
+
 def rec_of(fid):
     return next(r for r in T.fixture_records() if r["id"] == fid)
 
@@ -113,7 +122,7 @@ def test_tooth_state_patch_accepted_only_as_the_honest_charge():
 
 
 # ------------------------------------------------------------------------------------------------- The Hook
-def test_hook_disabled_and_its_control():
+def test_hook_disabled_and_its_control(dict_route):
     """The Hook disabled on the board (42404f6's score_hand never discarded): parity, Matador unpaid as in 42404f6.
     Control: this fixture holds no held-card reader, so the control makes every hand card a Steel card (a held x1.5):
     with The Hook re-enabled, Rust's preview discards two held cards first and the totals drop."""
@@ -135,7 +144,7 @@ def test_hook_disabled_and_its_control():
 
 # ------------------------------------------------------------------------------------------------- Cerulean Bell
 @pytest.mark.parametrize("fid", ["boss_bell_8", "boss_bell_10", "boss_bell_12"])
-def test_bell_forced_selection_cleared_and_refused_without(fid):
+def test_bell_forced_selection_cleared_and_refused_without(fid, dict_route):
     """Cerulean Bell's `forced_selection` cleared on the board: every structural combo scores as 42404f6 (8, 10 and
     12 cards). Control: with the flag kept, Rust refuses a combo without the forced card."""
     rec = rec_of(fid)

@@ -87,6 +87,15 @@ def test_lucky_roll_bound_counts_retriggers():
     assert rs.lucky_roll_bound(d, hand) == (1 + 1 + 1 + 1) + (1 + 1 + 1) + 1
 
 
+@pytest.fixture
+def dict_route():
+    """Pin Stage 2's dict route (to_dict + replace_state): the controls below edit its board snapshot or its luck edits.
+    The score API route has its own controls (test_rs_score_api.py)."""
+    prev = rs.set_route("dict")
+    yield
+    rs.set_route(prev)
+
+
 # ------------------------------------------------------------------------------------------------- stream edits
 LUCKY_MONEY_IDS = {"bd_lucky_normal8", "bd_lucky_normal8+dm", "g54_glass_lucky_normal8", "g54_lucky_retrig_normal8",
                    "g54_lucky_bull_normal8", "g54_glass_lucky_normal4"}
@@ -106,7 +115,7 @@ def _low_parity(recs, monkeypatch=None):
 
 
 @need_s54
-def test_stream_edit_exact_and_its_control(monkeypatch):
+def test_stream_edit_exact_and_its_control(monkeypatch, dict_route):
     """With the stream edits the low bound is exact on every Lucky combo at normal 4 and 8 (parity tests); with the
     edit replaced by the live stream the roll check fails closed, and with the check also off the low bound differs."""
     recs = list(fx(LUCKY_MONEY_IDS))
@@ -122,7 +131,7 @@ def test_stream_edit_exact_and_its_control(monkeypatch):
 
 
 @need_s54
-def test_worst_case_bound_fails_closed_when_too_small(monkeypatch):
+def test_worst_case_bound_fails_closed_when_too_small(monkeypatch, dict_route):
     """The after-preview advance check: Lucky cards with Red seals and Hack at normal 8 roll lucky_money more than
     once per card; a bound of 1 must raise, never pass silently."""
     rec = next(fx({"g54_lucky_retrig_normal8"}))
@@ -134,7 +143,7 @@ def test_worst_case_bound_fails_closed_when_too_small(monkeypatch):
 
 
 @need_s54
-def test_zero_roll_check_fires(monkeypatch):
+def test_zero_roll_check_fires(monkeypatch, dict_route):
     """No roll of an 'impossible but positive' stream may be exactly 0.0 (N / 1e308 > 0 fires on 0.0); the check
     raises when one is (the copied PRNG is patched to return 0.0)."""
     rec = next(fx({"bd_random_jokers"}))

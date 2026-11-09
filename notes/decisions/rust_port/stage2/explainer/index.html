@@ -189,6 +189,8 @@ speeds with no neural network. Real training also spends time on the network, so
 somewhat smaller than these ratios, but still large.</p>
 
 <h2>4. How to make it fast on Rust</h2>
+<p class="note">Update, 10 Nov: route D is built and filed upstream as jackdaw PR #46, with the owner's OK. Section 5 has
+its measured speed. The owner then chose to move the whole observation into Rust, which goes further than A to D.</p>
 <p>All four ideas cut down the trip through text. None is built yet. Each would have to pass the same exact-match
 checks as the current code (every menu value bit-equal to the old engine, on the same recorded games) before it is
 used. The speed-ups below are estimates, not measurements.</p>
@@ -218,7 +220,53 @@ that needs your approval.</p></div>
 the old engine's speed or beyond needs C or D, which change how the boards are built. These are estimates; each route is
 measured after it is built.</p>
 
-<footer>Sources: <code>notes/decisions/rust_port/stage2/build/notes_11_13.md</code> (speed table, profile, routes),
+<h2>5. What retraining on Rust would cost (estimates)</h2>
+<p>The plan forecasts Stage 7, the retraining on Rust, at 30-40 box-hours for the shortest chain to today's recipe
+(scope B) and 80-120 for every historical recipe (scope A). Those hours assume the old engine's speed. This section
+scales them to Rust, from checkpoint-driven speeds measured on the MacBook on 9-10 Nov: a trained agent (run07_s1 or
+run10_s1) plays, and only the env and the policy's choice are timed.</p>
+
+<p><strong>How one training step splits.</strong> The MacBook trained run07 on the old engine at 1,150 steps per second
+in one process (<code>README.md</code>, "Throughput"), so one step took 0.87 ms. The run07 env alone runs 1,660 steps
+per second on the old engine (0.60 ms a step). That leaves 0.27 ms a step for the network: choosing actions and the
+PPO updates. The forecast keeps those 0.27 ms fixed and swaps in each route's env time.</p>
+
+<table>
+  <thead><tr><th>Route (MacBook, one process)</th><th class="num">run07 env, ms a step</th><th class="num">Training steps/s, run07 recipe</th><th class="num">run10 env, ms a step</th><th class="num">Training steps/s, run10 recipe</th></tr></thead>
+  <tbody>
+    <tr><td>Old engine (42404f6)</td><td class="num">0.60</td><td class="num">1,150 (measured)</td><td class="num">4.35</td><td class="num">217</td></tr>
+    <tr><td>Rust today</td><td class="num">2.66</td><td class="num warn">342</td><td class="num">21.1</td><td class="num warn">47</td></tr>
+    <tr><td>Rust with the score API (built, PR #46)</td><td class="num">1.15</td><td class="num warn">703</td><td class="num">3.15</td><td class="num ok">292</td></tr>
+    <tr><td>Rust with the observation in Rust (being built)</td><td class="num">0.1-0.3 (estimate)</td><td class="num ok">1,760-2,720</td><td class="num">0.1-0.3 (estimate)</td><td class="num ok">1,760-2,720</td></tr>
+  </tbody>
+</table>
+<p class="note">Env times: <code>score_api/build.md</code>, "Speed gate A5" (median of 3 runs of 10,000 steps). Training
+steps/s = 1 / (env time + 0.27 ms); only the old engine's run07 figure is measured. The last row's env time is an
+estimate from jackdaw's published costs (about 1-2 &micro;s a play) and about 30 what-if plays a step. The build
+measures it when it is done.</p>
+
+<p><strong>The forecast.</strong> The table below scales every plan hour as if it were run07's recipe. That reading
+errs high. Recipes on run10's env, such as ft01, come out faster than this, and behaviour cloning plays no env, so its
+hours do not change.</p>
+
+<table>
+  <thead><tr><th>Route</th><th class="num">Time per step vs old engine</th><th class="num">Scope B (plan: 30-40 h)</th><th class="num">Scope A (plan: 80-120 h)</th></tr></thead>
+  <tbody>
+    <tr><td>Rust today</td><td class="num warn">3.4&times;</td><td class="num">about 100-135 h</td><td class="num">about 270-400 h</td></tr>
+    <tr><td>Rust with the score API</td><td class="num warn">1.6&times;</td><td class="num">about 50-65 h</td><td class="num">about 130-200 h</td></tr>
+    <tr><td>Rust with the observation in Rust</td><td class="num ok">0.4-0.65&times;</td><td class="num">about 13-26 h</td><td class="num">about 35-80 h</td></tr>
+  </tbody>
+</table>
+<p class="note">All figures in this table are estimates. They assume one process per run, as the MacBook trained run07.
+With one process per env worker the env time spreads over the workers, so the network's share grows and every route
+moves closer to the old engine's hours. The plan's "6 workers" is not modelled here. Each recipe's real speed is
+recorded in <code>data/runs.csv</code> when it trains.</p>
+
+<p>The score API alone leaves run07-type training about 1.6 times slower than before, and run10-type
+training about 1.35 times faster. Once the observation is computed in Rust, the env becomes a small part of each step,
+and training should run faster than it did on the old engine for every recipe.</p>
+
+<footer>Sources: <code>notes/decisions/rust_port/score_api/build.md</code> (checkpoint-driven speeds, the profile; section 5), <code>README.md</code> "Throughput" (run07's training speed), <code>jackdaw_rust_upgrade_plan.md</code> Stage 7 (the plan's hours); <code>notes/decisions/rust_port/stage2/build/notes_11_13.md</code> (speed table, profile, routes),
 <code>stage2/facts.md</code> section 3 (per-call costs), <code>stage1/speed/report.md</code> (plain env). Engine code:
 jackdaw v0.2.3, <code>jackdaw/core/game.py</code> (<code>to_dict</code>, <code>from_dict</code>,
 <code>_to_json</code>, <code>_from_json</code>).</footer>

@@ -24,6 +24,17 @@ stepped clone: Mr. Bones gone and the run not over. COMPARED_FIELDS is the gate'
 `saved` too, stage2.md decision 1); only `breakdown` is NOT_PRODUCED and raises. `switched_off` is the dollar_buffer gate's
 board (a total-only switched-effect control). `low(combo)` is the lower bound alone (step 8: discard_menu.best_low).
 
+Routes (score_api/plan.md, Stage 2b). BALATRO_SCORE_ROUTE or `set_route`: "auto" (default) uses the score API when
+the jackdaw wheel has it (`api_available()`: Game.roll_bound and the analysis setters, a `0.2.3+scoreapi.<commit>`
+build), else the dict route. The API route builds the base board as `live.clone()` and edits it in the dict route's
+order: `debug_set_hand` (the swap), `debug_set(hands=...)`, `debug_set_blind_disabled` (The Hook),
+`debug_clear_forced_selection` (Cerulean Bell, on the resulting hand); the high and low boards are clones of it with
+`roll_bound = "high"` / `"low"` (every chance roll at its extreme, no stream drawn), so no luck edit, stream search or
+roll check runs. The dict route (Stage 2: `to_dict`, the edits on the dict, `replace_state`) stays for the independent
+RNG, a phase other than selecting_hand, a face-down hand card the view drops, a swap the setter refuses, and a caller
+that assigns `_d`. `Scorer.route` says which one a Scorer took; `_d` is built on first use on the API route. The two
+routes give equal results (score_api/build.md: the oracle recording of Stage 2's outputs, tests/test_rs_score_api.py).
+
 Board. A hypothetical state is a Rust `Game` built from the live one:
 - no edit, copy mode: `live.clone()` (route "clone");
 - otherwise: `live.to_dict()`, the caller's edit on the snapshot dict, the RNG section per the mode, then
@@ -73,6 +84,11 @@ SCORE_ROLL_KEYS = frozenset({"misprint", "lucky_mult", "bloodstone", "space"})  
 
 _guard = os.environ.get("BALATRO_SCORE_GUARD", "") not in ("", "0")
 
+ROUTES = ("auto", "dict", "api")
+_route = os.environ.get("BALATRO_SCORE_ROUTE", "auto")
+if _route not in ROUTES:
+    raise ValueError(f"BALATRO_SCORE_ROUTE={_route!r}, expected one of {ROUTES}")
+
 RNG_MODES = ("copy", "independent")
 _rng_mode = os.environ.get("BALATRO_SCORE_RNG", "copy")
 if _rng_mode not in RNG_MODES:
@@ -96,6 +112,27 @@ def set_rng_mode(mode: str, seed_base: int = 0) -> str:
 
 def rng_mode() -> str:
     return _rng_mode
+
+
+def set_route(route: str) -> str:
+    """Choose how Scorer builds its boards: "auto" (the score API when the wheel has it, else the dict route), "dict"
+    (always `to_dict` + `replace_state`, Stage 2's route) or "api" (the score API, falling back per Scorer where it
+    does not apply). Returns the previous setting."""
+    global _route
+    if route not in ROUTES:
+        raise ValueError(f"route {route!r}, expected one of {ROUTES}")
+    prev, _route = _route, route
+    return prev
+
+
+def score_route() -> str:
+    return _route
+
+
+def api_available() -> bool:
+    """The jackdaw wheel has the score API (roll_bound and the three analysis setters; score_api/plan.md 2.1)."""
+    return all(hasattr(Game, n) for n in ("roll_bound", "debug_set_hand", "debug_set_blind_disabled",
+                                          "debug_clear_forced_selection"))
 
 
 def take_seed() -> str | None:
@@ -475,9 +512,20 @@ class Scorer:
         self.view = VIEWS[view] if isinstance(view, str) else view
         g = _live_game(live)
         self.seed = take_seed()
-        with _guarded(live):
+        self._boards: dict[Any, tuple[Game, dict[str, Any]]] = {}
+        self._phase = _phase_value(g.phase)
+        self.route = "dict"
+        if _route != "dict" and api_available() and self._init_api(g, hand):
+            self.route = "api"
+            return
+        self._init_dict(g, hand)
+
+    # ---- the dict route (Stage 2): one snapshot per Scorer, edited, then replace_state per board
+    def _edited_dict(self, g: Game, hand: list | None) -> dict[str, Any]:
+        """The board snapshot: `g.to_dict()` with the view's edits (the swap, the counters, The Hook, Cerulean Bell,
+        the NOPEEK seed)."""
+        with _guarded(self.live):
             d = g.to_dict()
-        self.live_dollars = int(d["game"]["dollars"])
         live_hand = d["areas"]["hand"]
         if self.view.drop_face_down:
             kept = [c for c in live_hand if c.get("facing") != "back"]
@@ -499,17 +547,83 @@ class Scorer:
         if b.get("key") == "bl_final_bell":
             for c in d["areas"]["hand"]:
                 c["ability"]["forced_selection"] = None
-        self.tooth = b.get("key") == "bl_tooth" and not b.get("disabled")
         if self.seed is not None:
             rng = fresh_rng(self.seed)
             d["rng"] = rng
             d["run"]["seed"] = rng["seed"]
-        self._d = d
+        return d
+
+    def _init_dict(self, g: Game, hand: list | None) -> None:
+        d = self._edited_dict(g, hand)
+        self.live_dollars = int(d["game"]["dollars"])
+        b = d.get("blind") or {}
+        self.tooth = b.get("key") == "bl_tooth" and not b.get("disabled")
+        self.__d = d
         from rust_view import adapt
         self.hand = [adapt(c) for c in d["areas"]["hand"]]
         self.deterministic = is_static_deterministic(d)
-        self._boards: dict[Any, tuple[Game, dict[str, Any]]] = {}
-        self._phase = _phase_value(g.phase)
+
+    @property
+    def _d(self) -> dict[str, Any]:
+        """The board snapshot of the dict route. On the API route it is built on first use, from a clone of the live
+        game taken at construction (the gate tests and full=True read it; production scoring does not)."""
+        try:
+            return self.__d
+        except AttributeError:
+            self.__d = self._edited_dict(self._frozen, self._hand_arg)
+            return self.__d
+
+    @_d.setter
+    def _d(self, d: dict[str, Any]) -> None:
+        """A caller's own board snapshot: this Scorer builds its boards from it, on the dict route."""
+        self.__d = d
+        self.route = "dict"
+
+    # ---- the API route (score_api/plan.md 2.1, 3): the boards are clones edited by the analysis setters
+    def _init_api(self, g: Game, hand: list | None) -> bool:
+        """Build the base board on `g.clone()` with the view's edits in _edited_dict's order (the swap, the counters,
+        The Hook, then Cerulean Bell on the resulting hand), or return False where the API does not apply: the
+        independent RNG, a phase other than selecting_hand, a face-down hand card the view drops, or a refused swap."""
+        if self.seed is not None or self._phase != "selecting_hand":
+            return False
+        with _guarded(self.live):
+            if self.view.drop_face_down and any(c.get("facing") == "back" for c in g._view("hand")):  # noqa: SLF001
+                return False
+            frozen = g.clone()
+            board = g.clone()
+            ids = None if hand is None else [_sid(c) for c in hand]
+            if ids is not None:
+                try:
+                    board.debug_set_hand(ids)
+                except Exception:
+                    return False             # the dict route raises what it raised before (KeyError on an unknown id)
+            if self.view.hands_left_extra:
+                board.debug_set(hands=float(g._g.hands_left) + self.view.hands_left_extra)  # noqa: SLF001
+            blind = board._view("blind") or {}  # noqa: SLF001
+            if blind.get("key") == "bl_hook":
+                board.debug_set_blind_disabled(True)
+                blind = board._view("blind")  # noqa: SLF001
+            if blind.get("key") == "bl_final_bell":
+                board.debug_clear_forced_selection()
+            hand_dicts = board._view("hand")  # noqa: SLF001
+            jokers = board._view("jokers")  # noqa: SLF001
+            self.live_dollars = int(g._g.dollars)  # noqa: SLF001
+        self._frozen, self._hand_arg = frozen, (None if hand is None else list(hand))
+        self.tooth = blind.get("key") == "bl_tooth" and not blind.get("disabled")
+        from rust_view import adapt
+        self.hand = [adapt(c) for c in hand_dicts]
+        self.deterministic = is_static_deterministic({"areas": {"jokers": jokers, "hand": hand_dicts}})
+        self._api = {"base": board}
+        return True
+
+    def _api_board(self, which: str) -> Game:
+        """The API route's base, high ("high" roll bound) or low ("low") board."""
+        if which not in self._api:
+            with _guarded(self.live):
+                b = self._api["base"].clone()
+                b.roll_bound = which
+            self._api[which] = b
+        return self._api[which]
 
     # ---- boards
     def _board(self, key, edit=None) -> tuple[Game, dict[str, Any]]:
@@ -528,13 +642,35 @@ class Scorer:
             self._boards[key] = (board, d)
         return self._boards[key]
 
+    # The board accessors keep the dict route's contract for callers outside the class: (board, its snapshot dict[,
+    # the low plan]); on the API route the dict is the base snapshot, built on first use (the effect fields read only
+    # its jokers, hand, chips and blind, which the luck edits do not touch). The scoring calls use the _pair forms,
+    # which hand the API route's boards over with no dict, so production scoring decodes nothing.
     def _base(self):
-        return self._board("base")
+        board, d = self._base_pair()
+        return board, (self._d if d is None else d)
 
     def _high(self):
-        return self._board("high", _apply_high)
+        board, d = self._high_pair()
+        return board, (self._d if d is None else d)
 
     def _low(self, combo):
+        board, d, plan = self._low_pair(combo)
+        return board, (self._d if d is None else d), plan
+
+    def _base_pair(self):
+        if self.route == "api":
+            return self._api["base"], None
+        return self._board("base")
+
+    def _high_pair(self):
+        if self.route == "api":
+            return self._api_board("high"), None
+        return self._board("high", _apply_high)
+
+    def _low_pair(self, combo):
+        if self.route == "api":
+            return self._api_board("low"), None, None
         plan = _LowPlan(self._d, [self._d["areas"]["hand"][i] for i in combo])
         board, d = self._board(("low", plan.key), lambda dd: _apply_low(dd, plan))
         return board, d, plan
@@ -564,6 +700,8 @@ class Scorer:
             s = t.last_score
             if not (full or (plan is not None and not self.deterministic)):
                 return RsScore(s)
+            if d is None:
+                d = self._d                    # the API route: the snapshot only for the effect fields
             saved, saver = None, None
             if float(d["game"]["chips"]) + float(s.total) >= float(d["blind"]["chips"]):
                 t = self._kept_in_round(board, combo, s, "round chips", chips=-1e300)
@@ -656,7 +794,7 @@ class Scorer:
     # ---- the public calls (pure_score.Scorer's names)
     def score(self, combo, full: bool = False) -> RsScore:
         """The view's result for `combo` (copy mode: the live RNG's own roll)."""
-        board, d = self._base()
+        board, d = self._base_pair()
         return self._play(board, d, combo, full)
 
     def total(self, combo) -> int:
@@ -674,9 +812,9 @@ class Scorer:
         if self.deterministic:
             s = self.score(combo, full)
             return s, s
-        low_board, low_d, plan = self._low(combo)
+        low_board, low_d, plan = self._low_pair(combo)
         low = self._play(low_board, low_d, combo, full, plan)
-        high_board, high_d = self._high()
+        high_board, high_d = self._high_pair()
         return low, self._play(high_board, high_d, combo, full)
 
     def low(self, combo, full: bool = False) -> RsScore:
@@ -684,13 +822,13 @@ class Scorer:
         `_BoundRandom("low")` pass, step 8): deterministic boards take the shared preview, others the low board."""
         if self.deterministic:
             return self.score(combo, full)
-        low_board, low_d, plan = self._low(combo)
+        low_board, low_d, plan = self._low_pair(combo)
         return self._play(low_board, low_d, combo, full, plan)
 
     def bounds_per_hand(self, combo, full: bool = False) -> tuple[RsScore, RsScore]:
         """Both edited boards even where the board is deterministic (the shortcut's test, Q6)."""
-        low_board, low_d, plan = self._low(combo)
-        high_board, high_d = self._high()
+        low_board, low_d, plan = self._low_pair(combo)
+        high_board, high_d = self._high_pair()
         return (self._play(low_board, low_d, combo, full, plan), self._play(high_board, high_d, combo, full))
 
     def switched_off(self, combo, which: str) -> RsScore:

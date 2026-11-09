@@ -1,0 +1,35 @@
+== before rep 1 2026-11-09T23:40:24+0800
+23:40  up 14 days, 11:29, 1 user, load averages: 2.27 2.19 2.08
+ %CPU COMM
+100.0 /Users/garfield007/jru/venvs/py-rust023/bin/python
+100.0 /Users/garfield007/jru/venvs/py-rust023/bin/python
+  4.5 /usr/libexec/opendirectoryd
+  2.0 /Library/SystemExtensions/F32125C7-D306-4882-AB7F-2A1D86BC687A/io.tailscale.ipn.macsys.network-extension.systemextension/Contents/MacOS/io.tailscale.ipn.macsys.network-extension
+  1.6 /System/Library/DriverExtensions/AppleCentauriAlpha.dext/AppleCentauriAlpha
+== traj_split diagnostic start 2026-11-09T23:43:20+0800 (one extra process)
+== traj_split diagnostic end 2026-11-09T23:43:48+0800
+== before rep 2 2026-11-09T23:54:53+0800
+23:54  up 14 days, 11:44, 1 user, load averages: 3.22 3.10 2.74
+ %CPU COMM
+100.0 /Users/garfield007/jru/venvs/py-rust023/bin/python
+ 98.2 /Users/garfield007/jru/venvs/py-rust023/bin/python
+  0.5 /sbin/launchd
+  0.2 /usr/libexec/runningboardd
+  0.0 bash
+== before rep 3 2026-11-10T00:09:17+0800
+ 0:09  up 14 days, 11:58, 1 user, load averages: 3.08 3.12 2.96
+ %CPU COMM
+100.0 /Users/garfield007/jru/venvs/py-rust023/bin/python
+100.0 /Users/garfield007/jru/venvs/py-rust023/bin/python
+  0.0 /System/Library/Frameworks/CoreServices.framework/Versions/A/Frameworks/Metadata.framework/Versions/A/Support/mdworker_shared
+  0.0 /System/Library/PrivateFrameworks/CoreParsec.framework/parsec-fbf
+  0.0 bash
+== after 2026-11-10T00:23:47+0800
+ 0:23  up 14 days, 12:13, 1 user, load averages: 2.32 2.68 2.88
+ %CPU COMM
+100.0 /Users/garfield007/jru/venvs/py-rust023/bin/python
+  0.0 ps
+  0.0 /System/Library/Frameworks/CoreServices.framework/Versions/A/Frameworks/Metadata.framework/Versions/A/Support/mdworker_shared
+  0.0 /System/Library/PrivateFrameworks/AOSKit.framework/Versions/A/XPCServices/com.apple.iCloudHelper.xpc/Contents/MacOS/com.apple.iCloudHelper
+  0.0 /System/Library/PrivateFrameworks/CoreParsec.framework/parsec-fbf
+DONE
