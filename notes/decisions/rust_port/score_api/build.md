@@ -74,6 +74,53 @@ Wall times of the recordings (with the tap writing every call, so not a speed me
 `dm D` took 9:38 on the reference and 2:50 on 4.2, and the whole of T and C 13:55 against 5:02. The speed gate (A5)
 is measured separately, without the tap.
 
+## Speed gate A5, main row, Mac (9-10 Nov, 23:40-00:24 SGT)
+
+Checkpoint-driven play (`build/bench_driver.py` via `build/speed_mac.sh`): run07_s1 drives the run07 env, run10_s1 the
+run10 env; `MaskablePPO.load(..., device="cpu")`, `predict(deterministic=True)`, torch 1 thread, inference only. Reset
+seeds 780001 onwards, 10,000 env steps per row (the last game finished), 3 repeats, the five arms interleaved inside each
+repeat, one process at a time. Apple M5 Pro (5 + 10 cores); load average 2.3-3.2 throughout, from the coordinator's two
+processes (`build/speed_a5_mac/load.txt`). Rows: `build/speed_a5_mac/speed.jsonl`; seed check clean (80 seeds, control
+refused). "With policy" counts env step time plus `predict` time; "env only" counts `env.step` alone.
+
+| Driver | Arm | Steps/s with policy, median (min-max) | Env only | vs 42404f6 | vs arm 1 |
+|---|---|---|---|---|---|
+| run07_s1 | 42404f6 (Python engine) | 1,272 (1,247-1,280) | 1,660 | 1 | |
+| run07_s1 | 1 official 0.2.3 | 351 (349-354) | 376 | 0.28 | 1 |
+| run07_s1 | 2 local unpatched | 352 (350-354) | 379 | 0.28 | 1.01 |
+| run07_s1 | 3 local patched, old route | 354 (351-354) | 381 | 0.28 | 1.01 |
+| run07_s1 | 4 patched, API route | **747** (740-764) | 866 | **0.59** | 2.13 |
+| run10_s1 | 42404f6 (Python engine) | 219 (219-220) | 230 | 1 | |
+| run10_s1 | 1 official 0.2.3 | 46.9 (46.4-47.0) | 47.4 | 0.21 | 1 |
+| run10_s1 | 2 local unpatched | 47.6 (47.1-47.7) | 48.1 | 0.22 | 1.01 |
+| run10_s1 | 3 local patched, old route | 47.5 (47.2-47.6) | 48.0 | 0.22 | 1.01 |
+| run10_s1 | 4 patched, API route | **297** (293-297) | 317 | **1.35** | 6.33 |
+
+Env step cost per hand-play decision, by board class (first repeat; classes from `Scorer(...).deterministic`):
+
+| Driver | Arm | Deterministic boards: n, mean ms | Random boards: n, mean ms | Other steps, mean ms |
+|---|---|---|---|---|
+| run07_s1 | 1 | 3,502, 2.42 | 1,017, 7.85 | 1.86 |
+| run07_s1 | 4 | 3,502, 1.11 | 1,017, 1.21 | 1.19 |
+| run10_s1 | 1 | 3,634, 18.5 | 976, 80.9 | 12.0 |
+| run10_s1 | 4 | 3,634, 3.97 | 976, 5.19 | 2.33 |
+
+What it shows:
+- **The gate is met on run10 and not on run07.** The API route is 1.35 times 42404f6 on run10 and 0.59 times on run07.
+  Decision 14: the gate is a precondition of Stage 7, so retraining does not start on this alone. The plan's estimate
+  for run07 was 550-650 steps/s; the measurement is 747.
+- Arms 2 and 3 are within 1% of arm 1: neither the local build nor the unused patch changes speed. The PGO of the
+  official wheel makes no measurable difference here.
+- The API route removes most of the random boards' cost (run07 7.85 to 1.21 ms; run10 80.9 to 5.19 ms).
+- Arm 4 still builds 174 (run07) and 210 (run10) scorers on the dict route, the fallbacks of `_init_api`.
+- **Trajectories.** All four Rust arms give the same trajectory hash and game count per driver (run07 `38fdb9c0…`, 128
+  games; run10 `7f18ffd5…`, 141 games), as plan addendum 1 requires. 42404f6 plays different games (run07 129 games,
+  run10 140). `build/traj_split.py` on the first 130 run07 games: 20 split, at a step where an observation key, the
+  mask or the score of the same play differs (for example seed 780072 step 57: 2,580 on 42404f6, 3,870 on Rust);
+  `build/speed_a5_mac/traj_split_run07.jsonl`. These are engine differences between 42404f6 and Rust 0.2.3 (Stage 1
+  classified such splits as named rule fixes, `stage1.md:70-84`); each split here is not yet classified. So the
+  42404f6 column times near-identical games, not identical ones.
+
 ## Later opportunity (not built): Stage 3's lookahead and shop boards
 
 Stage 3 builds on the current `rust_score` route (`stage3.md` decision 2). Its lookahead makes about 3,700 board builds
