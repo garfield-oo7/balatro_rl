@@ -42,6 +42,7 @@ ap.add_argument("--chain", type=int, default=1)
 ap.add_argument("--port", default=str(Path(__file__).resolve().parents[5]))
 ap.add_argument("--reuse", default=None)
 ap.add_argument("--raw-every", type=int, default=20)
+ap.add_argument("--tape", default=None, help="replay the actions of an earlier recording instead of a driver")
 args = ap.parse_args()
 
 sys.path.insert(0, str(Path(args.port) / "scripts"))
@@ -68,20 +69,22 @@ def arr_hash(key: str, a: np.ndarray) -> str:
 
 
 def canon(v):
-    """JSON-able canonical form; arrays by dtype/shape/hash."""
+    """JSON-able canonical form that keeps Python types: arrays by dtype/shape/hash, numpy scalars with their dtype,
+    floats by repr, tuples apart from lists, dict subclasses (Counter) by type name."""
     if isinstance(v, np.ndarray):
         return {"__nd__": [v.dtype.str, list(v.shape), arr_hash("", v)]}
-    if isinstance(v, (np.integer,)):
-        return int(v)
-    if isinstance(v, (np.floating,)):
-        return {"__f__": repr(float(v))}
+    if isinstance(v, np.generic):
+        return {"__np__": [v.dtype.str, repr(v.item())]}
     if isinstance(v, float):
         return {"__f__": repr(v)}
     if isinstance(v, (bool, int, str)) or v is None:
         return v
     if isinstance(v, dict):
-        return {str(k): canon(v[k]) for k in sorted(v, key=str)}
-    if isinstance(v, (list, tuple)):
+        d = {str(k): canon(v[k]) for k in sorted(v, key=str)}
+        return d if type(v) is dict else {"__type__": type(v).__name__, "items": d}
+    if isinstance(v, tuple):
+        return {"__tuple__": [canon(x) for x in v]}
+    if isinstance(v, list):
         return [canon(x) for x in v]
     if dataclasses.is_dataclass(v):
         return {"__dc__": type(v).__name__, **{f.name: canon(getattr(v, f.name)) for f in dataclasses.fields(v)}}
@@ -147,12 +150,21 @@ if args.driver.startswith(("ckpt:", "sampled:")):
     torch.manual_seed(args.seed0)
     model = MaskablePPO.load(args.driver.split(":", 1)[1], device="cpu")
     deterministic = args.driver.startswith("ckpt:")
+elif args.driver == "tape":
+    assert args.tape, "--tape FILE"
+    _tape: dict = {}
+    for _l in gzip.open(args.tape, "rt"):
+        _r = json.loads(_l)
+        if "obs" in _r and _r.get("a") is not None:
+            _tape.setdefault(_r["k"], []).append(_r["a"])
 else:
     assert args.driver == "random"
     drv_rng = np.random.default_rng(args.seed0)
 
 
 def choose(obs, mask) -> int:
+    if args.driver == "tape":
+        return _tape[cur["k"]][cur["t"]]
     if model is not None:
         a, _ = model.predict(obs, action_masks=mask, deterministic=deterministic)
         return int(a)
@@ -202,6 +214,7 @@ def flags_and_fixture(want_fixture: bool) -> tuple[dict, dict]:
                           "ep_max_ante": base._episode_max_ante, "ep_blinds": base._episode_blinds_beaten,
                           "rw_blinds": rw._blinds, "rw_max_ante": rw._max_ante, "rw_prev_phase": rw._prev_phase,
                           "rw_won": rw._won, "rw_agent_steps": rw._agent_steps,
+                          "rw_action_counts": dict(rw._action_counts), "not_ported_count": base.not_ported_count,
                           "score_check": dict(env.score_check),
                           "scored": [[list(k), list(v)] for k, v in env._scored.items()]}
         fx["state"] = canon(st)
@@ -229,11 +242,41 @@ def record(f, k, t, seed, a, obs, mask, r, term, trunc, info, raw: bool):
     f.write(json.dumps(rec, separators=(",", ":")) + "\n")
 
 
+# ---------------------------------------------------------------- provenance
+def provenance() -> dict:
+    import importlib.metadata as md
+    import platform
+    pv = {"platform": platform.platform(), "python": platform.python_version()}
+    for pkg in ("numpy", "gymnasium", "torch", "stable_baselines3", "sb3_contrib", "jackdaw", "balatro_native"):
+        try:
+            pv[pkg] = md.version(pkg)
+        except Exception:  # noqa: BLE001
+            pv[pkg] = None
+    for mod in ("jackdaw._core", "balatro_native._native"):
+        try:
+            import importlib
+            m = importlib.import_module(mod)
+            pv[mod + ".sha256"] = h(Path(m.__file__).read_bytes())
+        except Exception:  # noqa: BLE001
+            pass
+    cf = Path(args.port) / "COMMIT"
+    pv["port_commit"] = cf.read_text().strip() if cf.exists() else None
+    return pv
+
+
+def game_seed() -> str | None:
+    try:
+        return rw.cache.game.seed if rw is not None else env.game_seed()
+    except Exception as e:  # noqa: BLE001
+        return f"<err {e!r}>"
+
+
+cur = {"k": 0, "t": 0}
 # ---------------------------------------------------------------- main loop
 out = Path(args.out)
 out.parent.mkdir(parents=True, exist_ok=True)
 with gzip.open(out, "wt") as f:
-    f.write(json.dumps({"header": vars(args), "route": route_label}) + "\n")
+    f.write(json.dumps({"header": vars(args), "route": route_label, "provenance": provenance()}) + "\n")
     k = 0
     for c in range(args.ngames):
         seed = check_seed(args.seed0 + c)
@@ -242,12 +285,18 @@ with gzip.open(out, "wt") as f:
             obs, info = env.reset(seed=seed) if j == 0 else env.reset()
             raw = (k % args.raw_every == 0)
             record(f, k, 0, seed if j == 0 else f"chain{j}", None, obs, env.action_masks(), None, False, False, info, raw)
+            f.write(json.dumps({"k": k, "game_seed": game_seed()}) + "\n")
             t, done = 0, False
             while not done:
                 mask = env.action_masks()
+                cur.update(k=k, t=t)
                 a = choose(obs, mask)
                 cap.update(bounds=None, dseed=None, subsample=[])
-                obs, r, term, trunc, info = env.step(a)
+                try:
+                    obs, r, term, trunc, info = env.step(a)
+                except Exception as e:  # noqa: BLE001 (recorded: the native route must raise the same)
+                    f.write(json.dumps({"k": k, "t": t + 1, "a": a, "exc": [type(e).__name__, str(e)[:500]]}) + "\n")
+                    break
                 t += 1
                 done = term or trunc
                 record(f, k, t, None, a, obs, env.action_masks() if not done else np.zeros(1, bool), r, term, trunc, info, raw)
