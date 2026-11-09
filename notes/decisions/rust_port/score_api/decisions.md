@@ -61,3 +61,10 @@ over to rust cause of the speed improvement".
 |---|---|---|
 | 12 | Speed is a gate before Stage 6: the Rust port matches or beats 42404f6 on the same machine and method | Main row: training-env steps/s on checkpoint-driven play (run07_s1, run10_s1 drivers, stage2/build/c12/); secondary rows: shop C cost per visit, lookahead cost per decision. This thread, in order: (1) finish the first part's gates undisturbed; (2) measure the main row before and after the API on the Mac and on Linux; (3) profile one checkpoint-driven run07 step end to end, with the share in the engine step, the what-if boards, observation and feature encoding, the wrapper and StateCache, and policy inference; (4) bring the profile with a plan for what to move into Rust next (the batch call of decision 10, the encoding, or other) to the owner and the coordinator. Nothing beyond the first part is built before the owner approves. The plan's own estimate (run07 about 550-650 steps/s against 1,067) says the first part alone will probably not meet the gate |
 | 13 | Fewer tests (amendment A6) | The proof stays the A / T / C bit-equal comparisons and the suite; no extra scaffolding |
+
+## Owner answers, 9 Nov about 18:40 SGT (`plan_amendments.md` 8c771cb on `jackdaw-rust-upgrade`)
+
+| # | Answer | Rule taken from it |
+|---|---|---|
+| 14 | The speed gate (decision 12) does not block Stage 6 | Stage 6 (main switches to Rust) does not wait for it; the gate is a precondition of Stage 7: no retraining starts until checkpoint-driven run07_s1 / run10_s1 steps/s match or beat 42404f6. This thread's measurement and profile work is unchanged and sits on the path to retraining |
+| 15 | A8: built for Rust, not copied from Python | Outputs stay bit-equal; where our layer copies a Python-engine pattern (whole-state dicts, edit-and-reload, per-board decode), the target is Rust's native route. The next-step plan uses the Stage 3 builders' lists of kept Python-shaped patterns (stage3/build/notes_4567.md, notes_89.md) together with this thread's profile |
