@@ -1,25 +1,125 @@
-//! PIECE E (stub from piece A; interface frozen): the project's action table and RunWrapper's mask.
+//! PIECE E: the project's action table and RunWrapper's mask.
 //!
 //! Replaces `CompatGymEnv._enumerate_actions` (`scripts/compat_env.py:263-325`) with `_card_actions` →
-//! `_unfiltered_card_actions` / `_orig_card_actions` (`:97-118`), `_subsample` (`:67-73`, `rng.choice` then sorted),
-//! `py_idle_entries` (`:166-177`), `_is_aura` and the Aura expansion (edit c), `set_combo_budget(True)` (218),
-//! and `RunWrapper.action_masks` (`scripts/balatro_wrappers.py:214-230`). Spec: `scratch/wrappers.md` 3.1-3.2.
+//! `_unfiltered_card_actions` / `_orig_card_actions` (`:97-118`, the forced-card filter dropped by
+//! `install_full_card_table`), `_card_combos` / `_cached_card_actions` (`:76-94`, same output with or without the
+//! cache), `_subsample` (`:67-73`, `rng.choice` then sorted), `py_idle_entries` (`:166-177`), `_is_aura` (`:336-340`)
+//! and the Aura expansion (edit c), `set_combo_budget(True)` (218), the whole-table subsample to `_jw.MAX_ACTIONS`,
+//! upstream's `_selection_sizes` (`jd:env/gymnasium_wrapper.py:100-104`) and type sets (`:70-92`), the TARGETED
+//! path's `game._g.consumable_target_info(area, e)` (`jackdaw-py/src/lib.rs:321-330`:
+//! `jackdaw_env::action::consumable_target_info` of the area's card, a ValueError when there is none), and
+//! `RunWrapper.action_masks` (`scripts/balatro_wrappers.py:214-230`, mask_idle=True) over the base prefix mask
+//! `_MASK_TABLE[min(len, A)]`. Spec: `scratch/wrappers.md` 3.1-3.2.
+//!
+//! The mask is `env_view("vanilla", True)`'s (`jd:env/balatro_env.py:177-178`, `:273-282`): `ActionMask::compute`
+//! with `Legality::Vanilla`, never `forbid_free_moves` (`max_free_moves=None`). Python's `t in mask.entity_masks`
+//! is `ActionMask::entity_mask(t).is_some()` (`jackdaw-py/src/env.rs` `mask_to_py` writes exactly those types).
 //!
 //! RNG contract (Sol amendment 3b): the env owns one [`NpRng`] (`BaseEnv::np_rng`, numpy's `_np_rng`), passed
 //! `&mut` here; its state persists across steps and unseeded resets. Draw order inside a call: t=0's combos,
 //! t=1's, then each targeting entity in order, then the whole-table subsample.
 
+use jackdaw_core::area::AreaId;
 use jackdaw_core::game::Game;
 use jackdaw_core::state::Phase;
+use jackdaw_env::action::{ActionType, NUM_ACTION_TYPES, consumable_target_info};
 use jackdaw_env::mask::ActionMask;
 
 use crate::nprng::NpRng;
 use crate::types::{ObsError, TableEntry};
 
+/// `compat_env.FULL_COMBO_BUDGET` (`set_combo_budget(True)`, every run07/run10 env).
+pub const CARD_COMBO_BUDGET: usize = 218;
+/// Edit (a): RerollBoss, BuyAndUse.
+const SKIPPED: [u8; 2] = [21, 22];
+/// Edit (b): SwapJokersLeft/Right, SwapHandLeft/Right, SortHandRank/Suit (also RunWrapper's IDLE_ACTION_TYPES).
+const SWAP_J_L: u8 = 15;
+const SWAP_J_R: u8 = 16;
+const SWAP_H_L: u8 = 17;
+const SWAP_H_R: u8 = 18;
+const SORT_RANK: u8 = 19;
+const SORT_SUIT: u8 = 20;
+const AURA_KEY: &str = "c_aura";
+
+/// `_jw._SIMPLE_TYPES` (no entity, no cards).
+fn is_simple(t: u8) -> bool {
+    matches!(t, 2..=7 | 19 | 20 | 21)
+}
+
+/// `_jw._ENTITY_ONLY_TYPES`.
+fn is_entity_only(t: u8) -> bool {
+    matches!(t, 8 | 9 | 10 | 12 | 13 | 15..=18 | 22)
+}
+
+/// `_jw._CARD_ONLY_TYPES` (PlayHand, Discard; also RunWrapper's CARD_SELECT_TYPES).
+fn is_card_only(t: u8) -> bool {
+    t <= 1
+}
+
+/// `_jw._TARGETED_ENTITY_SOURCES`.
+fn targeted_area(t: u8) -> Option<AreaId> {
+    match t {
+        11 => Some(AreaId::Consumables),
+        14 => Some(AreaId::PackCards),
+        _ => None,
+    }
+}
+
+/// RunWrapper's IDLE_ACTION_TYPES.
+pub fn is_idle(t: u8) -> bool {
+    (SWAP_J_L..=SORT_SUIT).contains(&t)
+}
+
+/// `_subsample(items, budget, rng)`: the items if within budget, else `rng.choice(len, budget, replace=False)`,
+/// sorted, the items at those indices.
+fn subsample<T>(items: Vec<T>, budget: usize, rng: &mut NpRng) -> Vec<T> {
+    if items.len() <= budget {
+        return items;
+    }
+    let mut idx = rng.choice(items.len(), budget);
+    idx.sort_unstable();
+    let mut slots: Vec<Option<T>> = items.into_iter().map(Some).collect();
+    idx.into_iter().map(|i| slots[i].take().expect("distinct indices")).collect()
+}
+
+/// `itertools.combinations(pool, k)` for `k` in `first..stop`, each in lexicographic order (`_card_combos` with
+/// `required=None`), appended to `out` as `(t, e, combo)` entries. `k = 0` gives one empty selection.
+fn push_combos(out: &mut Vec<TableEntry>, t: u8, e: Option<u32>, pool: &[u32], first: usize, stop: usize) {
+    let n = pool.len();
+    let mut idx: Vec<usize> = Vec::with_capacity(n);
+    for k in first..stop {
+        if k > n {
+            break;
+        }
+        idx.clear();
+        idx.extend(0..k);
+        loop {
+            out.push(TableEntry { action_type: t, entity: e, cards: Some(idx.iter().map(|&i| pool[i]).collect()) });
+            // Next combination (itertools' algorithm): the rightmost index not at its maximum.
+            let Some(i) = (0..k).rev().find(|&i| idx[i] != i + n - k) else { break };
+            idx[i] += 1;
+            for j in i + 1..k {
+                idx[j] = idx[j - 1] + 1;
+            }
+        }
+    }
+}
+
+/// `_card_actions(t, e, legal_cards, min_select, max_select, rng)` (the unfiltered form): every combo of sizes
+/// `_selection_sizes(n, min, max)`, subsampled to `CARD_COMBO_BUDGET` when there are more.
+fn card_actions(t: u8, e: Option<u32>, legal: &[u32], min_select: usize, max_select: usize, rng: &mut NpRng)
+    -> Vec<TableEntry> {
+    let upper = legal.len().min(max_select);
+    let lower = min_select.min(upper);
+    let mut v = Vec::new();
+    push_combos(&mut v, t, e, legal, lower, upper + 1);
+    subsample(v, CARD_COMBO_BUDGET, rng)
+}
+
 /// `_enumerate_actions(mask, info)` for the live `game` at `phase`, with the vanilla `mask` of that state
 /// (`env_view`'s mask, legality "vanilla", free moves allowed), drawing from `rng`, capped at `max_actions`
-/// (500 or 640; `_jw.MAX_ACTIONS`). Errors propagate as Python's would (e.g. a `consumable_target_info` failure
-/// other than the caught ValueError).
+/// (500 or 640; `_jw.MAX_ACTIONS`). Python's only caught error (the ValueError of `consumable_target_info` for a
+/// missing card) skips the entity, as in Python; nothing else here can fail.
 pub fn enumerate(
     game: &Game,
     mask: &ActionMask,
@@ -27,15 +127,168 @@ pub fn enumerate(
     rng: &mut NpRng,
     max_actions: usize,
 ) -> Result<Vec<TableEntry>, ObsError> {
-    let _ = (game, mask, phase, rng, max_actions);
-    Err(ObsError::Unsupported("table::enumerate: piece E not built yet".into()))
+    let areas = &game.gs.areas;
+    let n_hand = mask.card_mask.len();
+    let n_jokers = areas.jokers().len();
+    // py_idle_entries(phase, len(mask.card_mask), len(game.jokers))
+    let hand_idle = phase == Phase::SelectingHand && n_hand > 1;
+    let joker_idle = matches!(phase, Phase::SelectingHand | Phase::Shop) && n_jokers > 1;
+    let mut legal_cards: Option<Vec<u32>> = None;
+    let legal_of = |m: &ActionMask| -> Vec<u32> {
+        m.card_mask.iter().enumerate().filter(|(_, b)| **b).map(|(i, _)| i as u32).collect()
+    };
+    let mut actions: Vec<TableEntry> = Vec::with_capacity(512);
+
+    for ti in 0..NUM_ACTION_TYPES {
+        let t = ti as u8;
+        if SKIPPED.contains(&t) {
+            continue;
+        }
+        if is_idle(t) {
+            // Edit (b): the type mask is ignored.
+            match t {
+                SORT_RANK | SORT_SUIT if hand_idle => actions.push(TableEntry::new(t, None, None)),
+                SWAP_H_L if hand_idle => actions.extend((1..n_hand).map(|i| TableEntry::new(t, Some(i as u32), None))),
+                SWAP_H_R if hand_idle => {
+                    actions.extend((0..n_hand - 1).map(|i| TableEntry::new(t, Some(i as u32), None)));
+                }
+                SWAP_J_L if joker_idle => {
+                    actions.extend((1..n_jokers).map(|i| TableEntry::new(t, Some(i as u32), None)));
+                }
+                SWAP_J_R if joker_idle => {
+                    actions.extend((0..n_jokers - 1).map(|i| TableEntry::new(t, Some(i as u32), None)));
+                }
+                _ => {}
+            }
+            continue;
+        }
+        if !mask.type_mask[ti] {
+            continue;
+        }
+        if (t == 9 || t == 10) && phase == Phase::RoundEval {
+            continue; // edit (e)
+        }
+        let at = ActionType::from_index(ti).expect("type index < NUM_ACTION_TYPES");
+
+        if is_simple(t) {
+            actions.push(TableEntry::new(t, None, None));
+        } else if is_entity_only(t) {
+            if let Some(em) = mask.entity_mask(at) {
+                actions.extend(em.iter().enumerate().filter(|(_, b)| **b).map(|(i, _)| TableEntry::new(t, Some(i as u32), None)));
+            }
+        } else if is_card_only(t) {
+            let legal = legal_cards.get_or_insert_with(|| legal_of(mask));
+            let v = card_actions(t, None, legal, mask.min_card_select, mask.max_card_select, rng);
+            actions.extend(v);
+        } else if let Some(area) = targeted_area(t) {
+            let Some(em) = mask.entity_mask(at) else { continue };
+            let cards = areas.get(area);
+            for e in em.iter().enumerate().filter(|(_, b)| **b).map(|(i, _)| i) {
+                // game._g.consumable_target_info(area, e): ValueError ("no card") skips the entity.
+                let Some(card) = cards.get(e) else { continue };
+                let (min_cards, max_cards, needs) = consumable_target_info(card);
+                if needs {
+                    let legal = legal_cards.get_or_insert_with(|| legal_of(mask));
+                    let v = card_actions(t, Some(e as u32), legal, min_cards, max_cards, rng);
+                    actions.extend(v);
+                } else if card.center.key() == AURA_KEY {
+                    // Edit (c): `_is_aura` (e < len(cards) holds: the card exists), then one entry per editionless
+                    // hand card of the live hand view.
+                    for (i, c) in areas.hand().iter().enumerate() {
+                        if c.edition.is_none() {
+                            actions.push(TableEntry::new(t, Some(e as u32), Some(vec![i as u32])));
+                        }
+                    }
+                } else {
+                    actions.push(TableEntry::new(t, Some(e as u32), None));
+                }
+            }
+        }
+    }
+
+    Ok(subsample(actions, max_actions, rng))
 }
 
 /// `RunWrapper.action_masks()` (mask_idle=True): the prefix mask of `table` (length `max_actions`), idle types
 /// 15..20 cleared (restored if nothing is left), then with Cerulean Bell's `forced_card` (the current state's
-/// `ActionMask::forced_card`) every PlayHand/Discard entry without it cleared.
+/// `ActionMask::forced_card`, RunWrapper's `cache.forced_card` = `last_mask.forced_card`) every PlayHand/Discard
+/// entry without it cleared.
 pub fn wrapper_mask(table: &[TableEntry], forced_card: Option<usize>, max_actions: usize) -> Vec<bool> {
-    let _ = (table, forced_card);
-    // STUB (piece E): returns the base prefix mask only.
-    crate::env::prefix_mask(table.len(), max_actions)
+    let base = crate::env::prefix_mask(table.len(), max_actions);
+    let mut mask = base.clone();
+    for (i, fa) in table.iter().enumerate().take(max_actions) {
+        if is_idle(fa.action_type) {
+            mask[i] = false;
+        }
+    }
+    if !mask.iter().any(|&b| b) {
+        mask = base;
+    }
+    if let Some(f) = forced_card {
+        for (i, fa) in table.iter().enumerate().take(max_actions) {
+            if is_card_only(fa.action_type) && !fa.cards.as_ref().is_some_and(|c| c.iter().any(|&x| x as usize == f)) {
+                mask[i] = false;
+            }
+        }
+    }
+    mask
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn combos(n: u32, first: usize, stop: usize) -> Vec<Vec<u32>> {
+        let pool: Vec<u32> = (0..n).collect();
+        let mut v = Vec::new();
+        push_combos(&mut v, 0, None, &pool, first, stop);
+        v.into_iter().map(|e| e.cards.unwrap()).collect()
+    }
+
+    #[test]
+    fn combos_match_itertools() {
+        // C(8,1..5) = 8 + 28 + 56 + 70 + 56 = 218; C(9,1..5) = 381.
+        assert_eq!(combos(8, 1, 6).len(), 218);
+        assert_eq!(combos(9, 1, 6).len(), 381);
+        assert_eq!(combos(4, 2, 3), vec![vec![0, 1], vec![0, 2], vec![0, 3], vec![1, 2], vec![1, 3], vec![2, 3]]);
+        assert_eq!(combos(0, 0, 1), vec![Vec::<u32>::new()]);
+        assert_eq!(combos(3, 0, 2), vec![vec![], vec![0], vec![1], vec![2]]);
+        assert_eq!(combos(3, 3, 4), vec![vec![0, 1, 2]]);
+        assert_eq!(combos(2, 3, 4), Vec::<Vec<u32>>::new());
+        let c = combos(6, 3, 4);
+        assert_eq!(c.first().unwrap(), &vec![0, 1, 2]);
+        assert_eq!(c.last().unwrap(), &vec![3, 4, 5]);
+        let mut s = c.clone();
+        s.sort();
+        assert_eq!(s, c, "lexicographic");
+    }
+
+    #[test]
+    fn subsample_draws_only_over_budget() {
+        let mut r = NpRng::default_rng(0);
+        let st = r.state();
+        let v: Vec<u32> = (0..218).collect();
+        assert_eq!(subsample(v.clone(), 218, &mut r), v);
+        assert_eq!(r.state(), st);
+        let w: Vec<u32> = (0..381).collect();
+        let mut r2 = NpRng::default_rng(0);
+        let mut idx = r2.choice(381, 218);
+        idx.sort_unstable();
+        let s = subsample(w, 218, &mut r);
+        assert_eq!(s, idx.iter().map(|&i| i as u32).collect::<Vec<_>>());
+    }
+
+    #[test]
+    fn wrapper_mask_rules() {
+        let e = |t: u8, c: Option<Vec<u32>>| TableEntry::new(t, None, c);
+        // idle-only table: restored
+        let t = vec![e(19, None), e(20, None)];
+        assert_eq!(wrapper_mask(&t, None, 4), vec![true, true, false, false]);
+        // idle cleared, Bell filtering
+        let t = vec![e(0, Some(vec![0])), e(0, Some(vec![1])), e(1, Some(vec![0, 1])), e(19, None), e(3, None)];
+        assert_eq!(wrapper_mask(&t, Some(1), 6), vec![false, true, true, false, true, false]);
+        // idle-only fallback then Bell (types 0/1 absent: nothing more cleared)
+        let t = vec![e(17, None)];
+        assert_eq!(wrapper_mask(&t, Some(0), 2), vec![true, false]);
+    }
 }
