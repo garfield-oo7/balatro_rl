@@ -1,0 +1,21 @@
+04:35:15 maturin rc=0
+04:35:15 install rc=0
+04:35:15 so 85ddeed42a620530bb70de89073d05e611d19b2b48c5d6e54b8a033434234e3f  venv/lib/python3.13/site-packages/balatro_native/_native.abi3.so
+04:35:19 lane3 inject rc=0
+04:35:54 lane3 natural rc=0
+04:35:59 lane3 win s1 787811 rc=0
+04:36:05 lane3 win s2 787629 rc=0
+04:36:11 lane3 win s2 787691 rc=0
+04:36:17 lane3 win s2 787727 rc=0
+04:36:22 lane3 win s3 787629 rc=0
+04:36:27 lane3 win s3 787864 rc=0
+04:36:33 lane3 win s3 787891 rc=0
+04:36:42 lane3 cap run07 c8 rc=0
+04:36:52 lane3 cap run07 c40 rc=0
+04:37:10 lane3 cap run10 c8 rc=0
+04:37:31 lane1 cargo_test rc=0
+04:37:32 lane3 cap run10 c40 rc=0
+04:38:23 lane1 pytest_native rc=0
+04:38:26 lane1 pytest_all rc=2
+05:07:02 lane2 w1_round2 done rc=0
+05:07:02 ALLDONE

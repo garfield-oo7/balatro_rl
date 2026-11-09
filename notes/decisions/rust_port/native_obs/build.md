@@ -37,7 +37,7 @@ deliberate corruptions (float bit, obs key, mask, table, info, reward, term, see
 | G9 natural | sampled, run07 786001-787000, run10 788001-789000 | 2,000 | 134,744 | 0 |
 | G9 wins | shop03 env (S), shop02_s1-s3 deterministic, the 7 wins found in 787601-787999 | 7 | | 0 |
 | G9 cap / dead end | random driver with out-of-table actions, caps 40 and 8, 789001-789400 | 1,600 | 14,522 | 0 |
-| S end to end | shop03 env vs the 9a990be reference (jackdaw-rust-upgrade), shop02_s1, 787101-787400; plus chained resets | 310 | 35,195 | 0 |
+| S end to end | shop03 env vs the 9a990be reference (jackdaw-rust-upgrade), shop02_s1, 787101-787400; plus chained resets | 330 | 35,195 | 0 |
 | G4 | NativeVecEnv vs DummyVecEnv of native envs (n 1/8, A 500/640, threads 1/3/8, caps 6/60; shop03 too) and vs DummyVecEnv of the Python stack (n 4) | | 36,720 + 2,880 + shop03 | 0 |
 | G2 | run07_s1, run10_s1 load and predict on NativeEnv/NativeVecEnv; shop02_s1-s3 on the shop03 env | | | spaces equal, same actions |
 | G7 | one real MaskablePPO rollout + update, Python stack vs native: rollout buffer and parameters | | | bit-equal |
@@ -57,6 +57,54 @@ stream search on face-down Oops! All 6s boards (C, 1,440 searches); the discard 
 not found anywhere). **Not exercised: NotPorted.** jackdaw 0.2.3 raises it only for an unknown tag or joker key
 (`jackdaw-core/src/tags.rs:172,196,262,290`, `joker/mod.rs:172,338`); no recorded step in any gate hit it; the native
 path mirrors `balatro_env.py:215-248` and A's transactional step. Vetoed is unreachable (no LiveAdapter).
+
+## Round 2 (after Sol build review r1, `advisor/sol_build_r1.md`)
+
+Fixes: W1 (recorder format 2 with the full carried state before and after every step, typed values, exception state,
+the `--seq` G8 driver, a hardened comparator; `pieces/W1.md`), W2 (exact Python integers on the score path, `PyInt`;
+`pieces/W2.md`), W3 (the G9 whole-stack harness `build/inject_steps.py`; `pieces/W3.md`), 13f7e7a (a non-finite ante
+raises instead of panicking), e767d44 (`RunWrapperState` defaults `_max_ante` to 1 as `RunWrapper.__init__`; the
+comparator no longer excludes it).
+
+**Final acceptance run** (`build/results/round2/final/`, script `final_run.sh`): source native-wire e767d44, module
+sha256 `85ddeed42a620530bb70de89073d05e611d19b2b48c5d6e54b8a033434234e3f`, one build, all lanes on that binary.
+Merging jackdaw-rust-upgrade 6ffe355 afterwards (75a8149) changed nothing under `native/`.
+
+| Lane | Result |
+|---|---|
+| cargo test (crate) | 54 passed, 0 failed |
+| `pytest tests/test_native_*.py` | 64 passed, 0 skipped |
+| G3, three routes (dict, API, native) pairwise, run07_s1 / run10_s1 | 23,347 + 23,149 steps per pair, 0 games differing |
+| G8, `--seq` chains, run07 / run10 / shop03, workers 0-3, three routes pairwise | 46,078 steps per pair (run07 12,754, run10 11,816, shop03 21,508), 0 games differing |
+| Comparator controls | 19 of 19 negative controls fail; the positive control (`inject_exc`) passes |
+| W3 injected cases (`inject_steps.py --cases all`) | 66 PASS, 0 FAIL |
+| W3 natural lockstep, shop03 ckpt shop02_s1, 789130, 20 games | 2,126 steps, PASS |
+| G9 wins, the 7 shop03 wins | 1,090 steps, 0 differing |
+| G9 cap / dead end, run07 / run10, caps 8 and 40 | 14,522 steps, 0 differing |
+| G5, the whole existing suite | see below |
+
+**G5.** The whole suite cannot load on the Rust wheel: 17 modules import the pure-Python engine
+(`jackdaw.engine.card`, `.blind`, `.card_factory`). The same 17 fail on jackdaw-rust-upgrade. So G5 is a comparison:
+`pytest --continue-on-collection-errors tests` in the same venv on native-wire and on jackdaw-rust-upgrade 6ffe355
+(2 h 26 min each). native-wire e767d44: 35 failed, 710 passed, 19 skipped; 6ffe355: 34 failed, 659 passed, 12 skipped.
+The failing tests differ in three: `test_rs_lookahead` (two tests) fails only on e767d44, because native-wire was
+branched before jackdaw-rust-upgrade's API-route lookahead fix (2bd4fba); `test_lane_fails_closed_when_a_required_milestone_is_missing`
+exists only on 6ffe355. After merging 6ffe355 into native-wire (75a8149), the only code outside `native/` and the
+`test_native_*` files that differs from 6ffe355 is `train_ppo_baseline.py` (the `--native` flag) and `.gitignore`.
+On the merged tree, in the same venv, the 3 differing tests plus every module that imports the trainer or the native
+env (`test_rs_lookahead`, `test_rs_first_campaign`, `test_machine_and_launch`, `test_rs_discard_recipe`,
+`test_rs_scripts`, `test_run10_recipe`, `test_run09_flags`, `test_shop02`, `test_wrapper_terminals`,
+`test_shop_in_loop`, and on native-wire `test_native_*`): **the same 8 failures and collection errors on 75a8149 and
+6ffe355** (5 `test_rs_first_campaign` tests that need the official wheel or a git checkout, 3 modules that import the
+Python engine); `test_rs_lookahead` passes. The 7 extra skips on 75a8149 are `test_native_*` tests that need
+`NOBS_FX_DIR` / `NOBS_E_CKPT_DIR`, set in the native lane above (64 passed, 0 skipped). Logs: `final/g5_*.log`,
+`final/g5b_*.log`.
+
+**Branches.** Bell filtering after the idle-only mask fallback: no observation exists, because the fallback in hand play
+needs `hands_left == 0`, and there both routes raise the same `IllegalActionError` at the refresh (W3 case
+`idle_only_fallback_bell`, 3 records). With an empty hand the Bell has no forced card (`idle_only_fallback_bell_empty_hand`,
+PASS). NotPorted: unreachable on this jackdaw; all 150 jokers and 24 tags are ported (`tests/W3_not_ported.rs`).
+Vetoed: unreachable (no LiveAdapter).
 
 ## Speed (Mac, `build/speed_native_mac.sh`, 10,000 steps x 3 repeats, arms interleaved, one process; load 6-7 from other threads)
 
@@ -81,10 +129,15 @@ Training throughput also pays the PPO update, which this work does not change; n
   `DummyVecEnv` stops at the failing env. Training never sends illegal actions.
 - Allocator: system allocator. mimalloc v3 in both our module and `jackdaw._core` crashes a process that loads both
   (macOS TLS slots; A.md section 6); mimalloc v2 is an opt-in feature, 10-27% faster at 1-4 threads (F.md).
-- Score fields are i128: a score of 2^127 or more errors where Python would continue (unreachable at White Stake).
+- **Dict-route face-down guards (owner question Q11, open).** On face-down hands the dict route raises
+  `BoundsRouteError` from `_check_rolls` / `_kept_in_round`; the native route, like the API route, has no such guard.
+  No gate step reached them. Options: A accept (recommended), B port the two checks. Sent to the coordinator.
+- **Manifest provenance from a copied tree.** `repo_commit` and `native_tree` are read with git; the wiring check ran
+  from a `git archive` copy and recorded them as null. The module sha256 then ties a run to a build, and this report maps
+  `85ddeed4…` to e767d44. Run `--native` from a git checkout to get both commits in the manifest.
+- `pieces/C.md` describes the i128 score bound before W2; W2 replaced it with `PyInt` (no bound).
 - G6 (Linux libm, run07 and run10) not run: no Linux runs are allowed now; a precondition before Linux trains on
   the native route.
 - The shop reference is jackdaw-rust-upgrade 9a990be (dict route for the hand-play keys, equal to the API route on
   every step). Items (d) and (e) of the first campaign changed nothing (coordinator, 10 Nov).
-- Not integrated into `train_ppo_baseline.py`/`evaluate.py` (a separate, small change: a `--native` flag choosing
-  `make_native_vec_env`); not done here.
+- Integrated into `train_ppo_baseline.py` only (`--native`, branch native-wire); `evaluate.py` has no native route.
