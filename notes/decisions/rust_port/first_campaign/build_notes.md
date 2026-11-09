@@ -55,8 +55,31 @@ The lane recovery smoke (after the Sol r1 fixes) is below.
 
 ## Step 8: the "+ C" panel driver
 
-Waits on builder A's commit of steps 4-7 (`rust_scripted_shop.py` is still untracked). Does not gate the launch.
+**Built** (cc677db): `scripts/rust_shop_panel.py --agents ... --arms A C [--seeds N --seed-offset O] [--chunks K]
+[--out DIR] [--record --entry "entry NN"]`, the port of `scripted_shop.py`'s command line over builder A's
+`rust_scripted_shop.play_seed` (7f60076).
+- Agents resolve through `reevaluate.ROWS` (greedy rows), so arm A plays exactly the plain row's game and the arm A
+  check can compare them seed for seed; `--record` refuses to write anything if arm A differs or has no plain row.
+- Resumable per-game checkpoint (`--out`), seed chunks merged in seed order, rows `<agent>+shopC` merged into
+  `data/jackdaw_<version>/` like `reevaluate.py`, events under `shop_baseline/` (arm A's under `<agent>+ownshop`).
+- **Spectral guard** (round 4 Q5): `HandEventWrapper` logs SellJoker and UseConsumable taken during `selecting_hand`
+  (key, edition, ante, boss) into `hand_events.csv`; it passes every call through.
+- Tests `tests/test_rs_shop_panel.py` (5, Linux core 5, seeds 796501-796521): chunking and merging; registry
+  resolution; the wrapper logs a hand-phase sale of a joker; arm A resumes from its checkpoint with the same rows and
+  equals `play_seed` without the wrapper (identity); arm C acts in the shop and records `shop02_s1+shopC`; the arm A
+  check fails on a mismatching recorded row. Arm C took about 44 s for one game, arm A about 30 s for two, on one core.
+- Not ported: `--pilot`, `--versus`, the stage-2 report (the verdict scripts are `logs/shop01c_primary.py` and
+  `logs/shop01_primary.py`, which take `--data data/jackdaw_0.2.3/per_seed.csv`).
 
 ## Open points
 
-OPEN
+1. **Recovery smoke** (lane on the Mac, kill mid-run, `RECOVER=1`): running; result below when it ends.
+2. **Sol code review round 2** on the fixes (e80d0aa, dd014c9) and step 8 (cc677db): after the recovery smoke.
+3. **Drift readout subsets are small.** 20 games per seed give 779-845 hand decisions, but only 0-6 where shop02 sold a
+   joker or used a consumable, so those two splits are anecdotes, not rates. More games (or seeds 796401+) would cost
+   about 3 min per 20 games per seed on one core.
+4. **The 3-copy reading ran beside 2 native-obs processes**; the 2-copy reading had none. Both are single readings.
+5. **Worker plan for the pre-registration (row 6, campaign thread):** two lanes of 5 envs within owner answer Q6 A;
+   three lanes of 3 envs is about 28% more throughput in total but needs the port threads off the Mac (Q6 B).
+6. **`requirements-rust.txt` pins jackdaw by hash, not the whole dependency set** (Sol r1, "Other checks"), the same
+   as `requirements.txt`.
