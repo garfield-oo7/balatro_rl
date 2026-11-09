@@ -24,8 +24,9 @@ here). Evidence files: `build/results/`. Mac only; every job through the 4-slot 
 Recorder `build/record_steps.py`, comparator `build/compare_steps.py`: per step every observation key (sha256 of
 key|dtype|shape|bytes; raw arrays on a sample), `action_masks()`, the action table, the action, reward repr,
 term, trunc, typed info, exceptions, resolved game seeds, and the carried state (game seed, episode and step counters,
-full PCG64 state with the buffered u32, discard memo, RunWrapper fields, score counters). Negative controls: 10 of 10
-deliberate corruptions (float bit, obs key, mask, table, info, reward, term, seed, exception, RNG state) fail.
+full PCG64 state with the buffered u32, discard memo, RunWrapper fields, score counters). Round 1 negative controls:
+10 of 10 deliberate corruptions (float bit, obs key, mask, table, info, reward, term, seed, exception, RNG state) fail.
+The table below is round 1 (binary before W1-W3); round 2, on the accepted binary, is in the next section.
 
 | Gate | Run | Games | Steps | Differences |
 |---|---|---|---|---|
@@ -76,11 +77,12 @@ Merging jackdaw-rust-upgrade 6ffe355 afterwards (75a8149) changed nothing under 
 | `pytest tests/test_native_*.py` | 64 passed, 0 skipped |
 | G3, three routes (dict, API, native) pairwise, run07_s1 / run10_s1 | 23,347 + 23,149 steps per pair, 0 games differing |
 | G8, `--seq` chains, run07 / run10 / shop03, workers 0-3, three routes pairwise | 46,078 steps per pair (run07 12,754, run10 11,816, shop03 21,508), 0 games differing |
-| Comparator controls | 19 of 19 negative controls fail; the positive control (`inject_exc`) passes |
+| Comparator controls | 19 of 19 negative controls fail; the positive control (`inject_exc`) passes. W1's 20th control (`ctl_format1`, refusing a format-1 file, in `round2/`) needs a format-1 recording and was not part of this run |
 | W3 injected cases (`inject_steps.py --cases all`) | 66 PASS, 0 FAIL |
-| W3 natural lockstep, shop03 ckpt shop02_s1, 789130, 20 games | 2,126 steps, PASS |
+| W3 natural lockstep, shop03 ckpt shop02_s1, 789130, 20 games | 2,126 steps, PASS (W3's other 4 natural runs, `round2/g9/`, ran on the W3 build, not on 85ddeed4) |
 | G9 wins, the 7 shop03 wins | 1,090 steps, 0 differing |
 | G9 cap / dead end, run07 / run10, caps 8 and 40 | 14,522 steps, 0 differing |
+| G7-style `--native` wiring check (shop03 warm start from shop02_s1, one rollout + update, `train_ppo_baseline.py` `--subproc` vs `--native`), from a git clone of native-wire d1977ed | 27/27 tensors and the Adam state bit-equal; 26 changed by the update; manifest: module `85ddeed4…`, repo d1977ed, `native/` tree 12dde6f (= e767d44's), not dirty, jackdaw cb107f4 (`final/wire2/`) |
 | G5, the whole existing suite | see below |
 
 **G5.** The whole suite cannot load on the Rust wheel: 17 modules import the pure-Python engine
@@ -99,6 +101,12 @@ env (`test_rs_lookahead`, `test_rs_first_campaign`, `test_machine_and_launch`, `
 Python engine); `test_rs_lookahead` passes. The 7 extra skips on 75a8149 are `test_native_*` tests that need
 `NOBS_FX_DIR` / `NOBS_E_CKPT_DIR`, set in the native lane above (64 passed, 0 skipped). Logs: `final/g5_*.log`,
 `final/g5b_*.log`.
+
+**The merged lookahead fix (2bd4fba) does not reach the env.** It adds one exit to `rust_score.Scorer._init_api`
+(`getattr(g, "dict_only", False)`, `scripts/rust_score.py:590`). Only `rust_baselines._NodeGame` carries `dict_only`
+(`scripts/rust_baselines.py:123,131`), built by the scripted lookahead player (`rust_baselines`, `rust_scripted_shop`);
+the env's observation path passes the live jackdaw `Game`, which has no such attribute. The Python reference the
+equality lanes recorded is therefore unchanged by the merge.
 
 **Branches.** Bell filtering after the idle-only mask fallback: no observation exists, because the fallback in hand play
 needs `hands_left == 0`, and there both routes raise the same `IllegalActionError` at the refresh (W3 case
@@ -132,9 +140,11 @@ Training throughput also pays the PPO update, which this work does not change; n
 - **Dict-route face-down guards (owner question Q11, open).** On face-down hands the dict route raises
   `BoundsRouteError` from `_check_rolls` / `_kept_in_round`; the native route, like the API route, has no such guard.
   No gate step reached them. Options: A accept (recommended), B port the two checks. Sent to the coordinator.
-- **Manifest provenance from a copied tree.** `repo_commit` and `native_tree` are read with git; the wiring check ran
-  from a `git archive` copy and recorded them as null. The module sha256 then ties a run to a build, and this report maps
-  `85ddeed4…` to e767d44. Run `--native` from a git checkout to get both commits in the manifest.
+- **Manifest provenance from a copied tree.** `repo_commit` and `native_tree` are read with git; the first wiring check
+  ran from a `git archive` copy and recorded them as null; the round-2 check from a git clone records both. The
+  campaign lane (`shop03_mac_lanes.sh`, NATIVE=1) runs from a mirror copy, so its manifests would hold null: either
+  launch from a git checkout or have the mirror write a sidecar the trainer reads (coordinator's decision). The module
+  sha256 is recorded either way, and this report maps `85ddeed4…` to e767d44.
 - `pieces/C.md` describes the i128 score bound before W2; W2 replaced it with `PyInt` (no bound).
 - G6 (Linux libm, run07 and run10) not run: no Linux runs are allowed now; a precondition before Linux trains on
   the native route.
