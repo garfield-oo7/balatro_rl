@@ -1,6 +1,6 @@
 # Source me: the Stage 2 test inputs from the copy (~/.cache/jru_score_api/oracle/jru, MANIFEST.sha256), never /tmp.
 # Usage: OUT=<dir> . oracle_env.sh   (JRU_OUT gets the tests' own outputs)
-O=$HOME/.cache/jru_score_api/oracle/jru
+O=${ORACLE:-$HOME/.cache/jru_score_api/oracle/jru}       # ORACLE: another copy (the 612cb85 one)
 export JRU_TESTDATA=$O/stage1_testdata JRU_TAPES=$O/stage1_testdata/tapes JRU_S0_TAPES=$O/wb
 export JRU_S2DATA=$O/stage2_testdata JRU_S0_WALKS=$O/stage2_testdata/classes JRU_S54DATA=$O/stage2_54
 export JRU_S678DATA=$O/stage2_678 JRU_S2REGEN=$O/stage2_910/regen JRU_FIXTURES=$O/stage2_910/regen/fixtures.jsonl.gz

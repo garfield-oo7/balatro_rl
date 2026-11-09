@@ -11,7 +11,7 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 mkdir -p "$OUT"
 OUT=$OUT/testout . "$HERE/oracle_env.sh"
 export JRU_PORT=$PORT PYTHONPATH=$HERE PYTHONHASHSEED=0
-O=$HOME/.cache/jru_score_api/oracle/jru
+O=${ORACLE:-$HOME/.cache/jru_score_api/oracle/jru}
 R="taskset -c $CORE $PY"
 cd "$PORT"
 {

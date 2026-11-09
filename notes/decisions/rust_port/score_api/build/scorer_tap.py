@@ -11,6 +11,7 @@ Records (one JSON object per line, `json.dumps(sort_keys=True)`, floats by repr,
     deterministic board calls score: one record).
   {"k": "reset" | "step", "node", "a": action, "obs": sha256 of the observation (keys sorted; dtype, shape and bytes
    per key), "r": reward, "term", "trunc"}  for envs made by `evaluate.make_env` after install.
+Unseeded env table generators get a fixed seed per env build (see install), so the oversized-hand subsample repeats.
 `node` is the running pytest test (PYTEST_CURRENT_TEST without the phase), or "" outside pytest.
 
 Install: `install(path)`. As a pytest plugin: `JRU_TAP=<path> python -m pytest -p scorer_tap ...` with this folder on
@@ -135,6 +136,21 @@ def install(path: str | os.PathLike) -> None:
         setattr(S, name, f)
     for m in METHODS:
         wrap(m)
+
+    # The env's table generator (compat_env.py:192, `np.random.default_rng()`, as 42404f6) is unseeded until a seeded
+    # reset; the fixture gates install states without one, so their oversized-hand table subsample (and the drawn
+    # hands after it) changed from run to run. Every env built after install gets a fixed seed, by build order.
+    import compat_env
+    import numpy as np
+    real_ce_init = compat_env.CompatGymEnv.__init__
+    built = [0]
+
+    @functools.wraps(real_ce_init)
+    def ce_init(self, *a, **k):
+        real_ce_init(self, *a, **k)
+        built[0] += 1
+        self._np_rng = np.random.default_rng([0x5A91, built[0]])
+    compat_env.CompatGymEnv.__init__ = ce_init
 
     import evaluate
     real_make = evaluate.make_env
