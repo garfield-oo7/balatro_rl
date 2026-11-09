@@ -1425,5 +1425,39 @@ scripts/sync_machines.sh pull user@mac --go                              # bring
   <li>A prediction that misses by a factor of four is a reason to look harder for a bug or loophole before believing the result; here the look found none.</li></ul>
 </div>
 
+<div class="entry" id="rust-port-first-campaign">
+  <div class="head"><span class="num">43</span><h2>Moving to jackdaw's Rust engine: the old networks load and play on it unchanged, so the first Rust training continues shop02 instead of starting from scratch. The engine is about three times slower for our setup until the speed work lands. (Interim: updated as the training test's numbers arrive.)</h2><span class="date">10 Nov 2026</span></div>
+  <p class="note">The jackdaw Rust 0.2.3 port, Stages 0&ndash;3, and the first Rust training campaign (shop03 as a warm start). Branch <code>jackdaw-rust-upgrade</code> (not yet on <code>main</code>). Decision log: notes/decisions/jackdaw_rust_upgrade_campaign.tsv; plan and amendments: notes/decisions/advisor/jackdaw_rust_upgrade_plan.md, notes/decisions/rust_port/plan_amendments.md (A2&ndash;A10); stage reports: notes/decisions/rust_port/stage0.md &ndash; stage3.md; this campaign: notes/decisions/rust_port/first_campaign/ (facts.md, plan.md, owner_answers.md, build_notes.md).</p>
+  <div class="files">scripts/compat_env.py, obs_compat.py, rust_score.py, rust_view.py, rust_shop_state.py, rust_shop_view.py, rust_baselines.py (the port) · scripts/train_ppo_baseline.py (--init-from), evaluate.py, reevaluate.py, balatro_wrappers.py (engine_provenance), shop02_checks.py (health, untrunk, start offset), shop03_mac_lanes.sh, hand_drift.py · requirements-rust.txt · tests/test_rs_*.py, test_shop03_checks.py</div>
+  <h3>Why</h3>
+  <p>jackdaw, the simulator the project trains in, stopped developing its Python engine on 23 Oct (commit 42404f6, entry 37) and rebuilt the game in Rust, closer to the real game's rules. Staying on 42404f6 means training on an engine nobody fixes. Moving means every number so far was measured on a different engine, so the move is done in stages, each checked against 42404f6 before the next one starts.</p>
+  <h3>What changed</h3>
+  <ul><li><b>Stages 0&ndash;2 (passed 9 Nov, each reviewed by GPT-6.1-Sol and Claude Opus 5.5).</b> A compatibility layer makes the Rust engine look, to our agents, exactly like 42404f6: the same list of moves in the same order (<code>CompatGymEnv</code>), the same observation, the same hand scores and menus. Every one of these was compared on thousands of recorded game states, number for number. The only differences allowed are named rule fixes where Rust follows the real game and 42404f6 did not (each named, with the line of the real game it follows and a test that switches it off), and one owner-approved improvement: Aura, a Spectral card, can now target a specific card.</li>
+  <li><b>Stage 3 (in progress).</b> The scripted shop C, the lookahead player, the shop's view for the network, and the shop head are ported and checked the same way: 16,533 shop rows and 1.5 million lookahead positions equal 42404f6's.</li>
+  <li><b>Owner decisions on 10 Nov (A9, A10).</b> Training on Rust comes first; games may play out a little differently; speed work continues alongside instead of gating training. "Not from scratch": the existing trained networks continue on Rust (a <i>warm start</i>: training resumes from a saved network instead of random weights). The first campaign is shop03: shop02's three copies trained 1M more steps with hand play unfrozen, plus a control (shop02x: the same, hand play still frozen), compared with shop02 itself replayed on Rust.</li>
+  <li><b>Built for the first campaign (10 Nov, 02:20&ndash;03:00 SGT).</b> The three things that stopped a launch are fixed: training and evaluation use the ported shop view; a run records the Rust package and its file hash (it crashed looking for a git commit); <code>--init-from</code> starts a warm start in a new run folder and keeps the step counter. shop03's stop rules now count from the warm start's first step; ft01's update-size rule and a check that hand play really moved are added; a Mac launch script and a hand-play drift readout are written. 26 tests pass.</li></ul>
+  <h3>Command</h3>
+  <pre>taskset -c 5 py-rust023/bin/python notes/decisions/rust_port/first_campaign/smoke.py . shop02_s{1,2,3}_final.zip   # load and act
+ssh mac 'nohup caffeinate -i ~/jru/wt_first/smoke_mac.sh one'                                                    # training test (running)</pre>
+  <h3>What was observed</h3>
+  <table><tr><th>Check</th><th>Result</th></tr>
+  <tr><td>shop02's three networks in the Rust env: what they see and the moves they may pick</td><td>exactly the shapes they were trained with; 200 legal moves each on non-panel games</td></tr>
+  <tr><td>Same network, same 9 non-panel games, old engine vs Rust</td><td>8 of 9 games beat the same number of blinds; one beat 20 on 42404f6 and 14 on Rust</td></tr>
+  <tr><td>Joker columns that Rust updates every frame (Swashbuckler, Stencil, Throwback)</td><td>the observation already shows 42404f6's values: 0 of 118 differ</td></tr>
+  <tr><td>A game where the two engines allowed different moves (seed 780004, step 44)</td><td>the approved Aura change, not a bug</td></tr>
+  <tr><td>Speed of shop03's setup, game side only, one core (steps per second)</td><td>42404f6 55, Rust 16.7: <b>3.3&times; slower</b>; the worst case for training, since network updates take the same time on both</td></tr>
+  <tr><td>Training on Rust (Mac, warm start from shop02_s1)</td><td>running; filled in when it finishes</td></tr></table>
+  <h3>What this does and does not mean</h3>
+  <ul><li>A warm start is possible because the compatibility layer kept the meaning of every move slot. The port plan of 9 Nov had ruled reuse out before that layer existed.</li>
+  <li>shop02's old panel numbers (13.07 / 13.06 / 13.60 blinds) are not the baseline on Rust: the rules differ, so the same network plays different games. shop03 will be compared with shop02 replayed on the Rust panel, game seed by game seed.</li>
+  <li>On Rust, shop03 also gains from simply adjusting to the new rules. The shop02x control adjusts the same way with hand play frozen, so shop03 minus shop02x is what unfreezing hand play adds.</li>
+  <li>No result yet: nothing has trained past a smoke test, and no panel has been played on Rust.</li></ul>
+  <h3>What this suggests next</h3>
+  <p>The Mac training test gives the real speed and how many copies run side by side; below 30 steps per second per copy, the number comes back to the owner before the pre-registration is frozen. Then: shop02 replayed on the Rust panel (the baseline), the pre-registration with a fresh GPT-6.1-Sol review, and the launch. The faster native-Rust observation is being built in parallel; if its shop part is ready by the training test, it is measured too.</p>
+  <h3>Learn</h3>
+  <ul class="learn"><li>Primer, the action space: a network outputs one score per move slot. It can be reused on a new engine only if each slot still means the same move.</li>
+  <li>A warm start continues the optimizer as well as the weights, so training picks up where it stopped; the update-size rule watches for the first updates being too large after the rules changed underneath the network.</li></ul>
+</div>
+
 <p class="foot">Lab notebook · appended as the project moves · the repo is the source of truth when they disagree.</p>
 </div>
