@@ -12,8 +12,9 @@
 #            waits until the update metrics are flushed), stop rules S1-S3 from the run's own reference window
 #   shop02x: the shop02 trunk gate (fires if hand play moved), stop rules S1-S3
 #   both:    the hand-play drift readout (monitoring only, scripts/hand_drift.py)
-# Each passed gate leaves RUN_sK/gates/<name>.pass, so a gate never runs twice and never gets skipped. A seed is done only
-# when its final gates pass (RUN_sK/lane_done), not merely when final.zip exists.
+# Each passed gate leaves runs/jackdaw_0.2.3/RUN_sK.gates/<name>.pass (beside the run folder, which only the trainer
+# creates), so a gate never runs twice and never gets skipped. A seed is done only when its final gates pass
+# (RUN_sK.gates/lane_done), not merely when final.zip exists.
 #
 # Fired gate: writes runs/jackdaw_0.2.3/RUN_gate_<name>.fired, renames the seed folder RUN_sK_stopped_<step> and stops
 # the lane. After an amendment row, add RUN_gate_<name>.waived beside the .fired file (both are kept as the record);
@@ -109,6 +110,7 @@ gates_at() {                        # gates_at K STEP ZIP: the run's gates for o
 stop_seed() {                       # stop_seed NAME DIR STEP: a gate fired
   if [ -n "${TRAINER:-}" ]; then kill_tree "$TRAINER"; wait "$TRAINER" 2>/dev/null || true; fi
   mv "$2" "$RUNS/${1}_stopped_$3"
+  mv "$2.gates" "$RUNS/${1}_stopped_$3.gates" 2>/dev/null || true
   rmdir "$RUNS/$1.lock" 2>/dev/null || true
   trap - EXIT INT TERM
   say "seed stopped: $1 at $3 (folder ${1}_stopped_$3); the lane stops for diagnosis"
@@ -127,7 +129,7 @@ latest_ckpt() {                     # latest_ckpt DIR: the highest milestone wit
 
 train() {                           # train K: one seed under the watcher
   local k=$1 name="${RUN}_s$1" dir="$RUNS/${RUN}_s$1" from="runs/shop02_s$1/final.zip" how ck t
-  if [ -e "$dir/lane_done" ]; then say "$name done: skip"; return 0; fi
+  if [ -e "$dir.gates/lane_done" ]; then say "$name done: skip"; return 0; fi
   if compgen -G "$RUNS/${name}_stopped_*" > /dev/null && [ -z "${ALLOW_RESTART:-}" ]; then
     say "$name has a stopped folder: not trained again without ALLOW_RESTART=1 and an amendment row"; exit 1
   fi
@@ -164,8 +166,8 @@ train() {                           # train K: one seed under the watcher
         --run-name "$name" >> "logs/first_campaign/$name.resume.log" 2>&1 &
     TRAINER=$!
   fi
-  mkdir -p "$dir/gates"
-  GATES="$dir/gates"
+  mkdir -p "$dir.gates"
+  GATES="$dir.gates"
   for t in $((START + GATE_EVERY)) $((START + 2 * GATE_EVERY)) $((START + 3 * GATE_EVERY)); do
     while [ ! -e "$dir/ckpt/ppo_${t}_steps.json" ]; do
       if [ -z "$TRAINER" ] || ! kill -0 "$TRAINER" 2>/dev/null; then break; fi
@@ -187,7 +189,7 @@ train() {                           # train K: one seed under the watcher
   fi
   if [ ! -e "$GATES/drift_final.done" ]; then drift "$k" "$dir/final.zip" final; touch "$GATES/drift_final.done"; fi
   $PY scripts/shop02_checks.py stop "$dir" "$TOTAL" "$START" >> logs/first_campaign/checks.jsonl 2>> logs/first_campaign/checks.err || true  # readout, not a stop rule
-  touch "$dir/lane_done"
+  touch "$GATES/lane_done"
   rmdir "$RUNS/$name.lock" 2>/dev/null || true
   trap - EXIT INT TERM
   say "done $name"
