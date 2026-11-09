@@ -219,7 +219,47 @@ def records():
                       lambda f: last(bones(f.select()).joker("j_popcorn").ability(-1, mult=4), 0.4)))
     out.append(record("sv15_bones_turtle_last", "Mr. Bones + Turtle Bean at h_size 1 (destroyed at this round end), 40%",
                       lambda f: last(bones(f.select()).joker("j_turtle_bean").extra(-1, {"h_size": 1, "h_mod": 1}), 0.4)))
+    # follow-up 1, issue 9a (seeds 770036 on): the play empties the hand, the deck is empty, hands are left
+    out.append(empty_record("sv16_empty_bones", "Mr. Bones, deck empty, 5-card hand played whole, 3 hands left, 40%",
+                            True))
+    out.append(empty_record("sv16_empty_no_bones", "no joker, deck empty, 5-card hand played whole, 3 hands left, 40%",
+                            False))
     return out
+
+
+def empty_build(f, with_bones):
+    f.select()
+    if with_bones:
+        bones(f)
+    raw = f.raw
+    raw.setdefault("discard_pile", []).extend(raw["deck"])
+    raw["deck"].clear()
+    raw["discard_pile"].extend(raw["hand"][5:])
+    del raw["hand"][5:]
+    f.notes.append("deck moved to the discard pile, hand cut to 5 (rest to the discard pile)")
+    return last(f, 0.4, hands_left=3)
+
+
+def empty_record(fid, note, with_bones):
+    """Record, then 42404f6's honest preview of the whole-hand combo (not always a structural combo), then the real
+    play of the whole hand through the env."""
+    import honest_view as hv
+    from hand_features import PLAYING_PHASE  # noqa: F401
+    from pure_score import Scorer
+    f = empty_build(FxS(next(SEEDS)), with_bones)
+    rec = f.record(fid, "saved", note)
+    raw = f.raw
+    with X.Guard(raw):
+        view, visible = hv.player_view(raw)
+        gs = hv.honest_scoring_view(view)
+        combo = tuple(range(len(view["hand"])))
+        lo, hi = Scorer(gs, view["hand"]).bounds(combo)
+        rec["whole_hand"] = {"view_combo": list(combo), "low": X.score_json(lo, view["hand"], gs.get("jokers") or []),
+                             "high": X.score_json(hi, view["hand"], gs.get("jokers") or [])}
+    rec["real"] = f.real_play(combo)
+    rec["real"].update(hand_after=len(raw["hand"]), deck_after=len(raw["deck"]),
+                       hands_left_after=raw["current_round"]["hands_left"], chips_after=raw.get("chips"))
+    return rec
 
 
 def gros_odds1(f):

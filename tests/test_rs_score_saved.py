@@ -249,3 +249,33 @@ def test_g260_run_wrapper_ends_the_lost_ante8_boss_as_a_loss(fid, won):
             assert rw.cache.game.won is True and rw.cache.done is True          # the raw flag set, the reading a loss
     finally:
         bw.make_base_env()
+
+
+@pytest.mark.parametrize("fid,rs_phase,rs_saved", [("sv16_empty_bones", "round_eval", True),
+                                                   ("sv16_empty_no_bones", "game_over", False)])
+def test_empty_hand_and_deck_rule_fix_candidate(fid, rs_phase, rs_saved):
+    """Follow-up 1, issue 9a: the play empties the hand, the deck is empty, 2 hands are left after it, the blind is not
+    beaten, round chips 40%. Rust follows Lua (game.lua:3056-3058, 3063-3064, update_selecting_hand: hand and deck
+    empty -> end_round; Rust flow.rs update_selecting_hand) and ends the round: Mr. Bones saves (round_eval, Mr. Bones
+    gone), without him the run is over. 42404f6 decides only on beaten / hands_left (game.py:784-797; score_hand's
+    save needs hands_left == 0, scoring.py:1000-1005), so it stays in selecting_hand with an empty hand and says not
+    saved. A rule-fix candidate (not patched): pinned here on both engines, preview and real step."""
+    rs.set_rng_mode("copy")
+    rec = recs()[fid]
+    wh, real = rec["whole_hand"], rec["real"]
+    assert wh["view_combo"] == [0, 1, 2, 3, 4] and real["combo"] == wh["view_combo"]
+    # 42404f6: not saved, the round goes on with nothing to play
+    assert wh["low"]["saved"] is False and wh["high"]["saved"] is False and wh["low"]["jokers_removed"] == []
+    assert real["phase"] == "selecting_hand" and real["hand_after"] == 0 and real["deck_after"] == 0
+    assert real["hands_left_after"] == 2 and real["chips_after"] < 10000 and real["saved"] is False
+    # Rust: the preview and the real step end the round
+    d = T.snap_of(rec)
+    sc = rs.Scorer(Game.from_dict(d), view="honest")
+    lo, hi = sc.bounds(wh["view_combo"], full=True)
+    for r, py in ((lo, wh["low"]), (hi, wh["high"])):
+        assert r.saved is rs_saved
+        assert T.diff_fields(py, r, sc._d) == (["jokers_removed", "saved"] if rs_saved else [])  # noqa: SLF001
+    g = Game.from_dict(d)
+    g.step(PlayHand(card_indices=tuple(wh["view_combo"])))
+    assert str(g.phase) == rs_phase and g.won is False and int(g.last_score.total) == real["total"]
+    assert ("j_mr_bones" in [j.key for j in g.jokers]) is False

@@ -297,3 +297,14 @@ Sol confirmed decisions 2-9, 11-13 and 16-18, and supports all ten admissions.
 - R4: a Stage 3 note. The weak attribution form is not to be reused as evidence for a new class.
 
 Opus also asks that the owner be told what G26 means: run07 and run10 learned with bare editions; Stage 7 retrains.
+
+**Round-1 follow-up: a new rule-fix candidate, G36** (empty hand and deck end the round). Lua `game.lua:3056-3058`
+and `3063-3064` call `end_round()` when the hand, deck and play are empty; Rust `flow.rs` does the same; 42404f6 picks
+the next phase only from "blind beaten" or `hands_left <= 0` (`game.py:784-797`), so the play soft-locks in
+`selecting_hand` with an empty hand. Upstream lists it as G36 (`11580aa:docs/parity/gaps.md:56`). The coordinator
+checked the Lua lines.
+- Fixtures 770036-770037: the deck is empty and the play is the whole hand, with Mr. Bones and with no joker.
+- Rust saves (with Mr. Bones) and ends the round; 42404f6 says not saved and stays stuck in hand play.
+- Totals are equal; only `saved` and `jokers_removed` differ.
+- `tests/test_rs_score_saved.py::test_empty_hand_and_deck_rule_fix_candidate` pins both engines, preview and real step.
+- Proposed for admission in round 2. In live play, 42404f6's soft-lock shows as a dead end, and Rust ends the round.

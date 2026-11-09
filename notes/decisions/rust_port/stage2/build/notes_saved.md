@@ -215,3 +215,48 @@ unexplained, 0 route errors.
 **Still open:** issue 2 (an empty hand and deck lets Rust end the round with any `hands_left`). Issue 3 now costs one
 extra -1e300 clone per saved `full=True` combo, the same as before. Issue 4 (the roll check on a saved
 `full=False` low board reads the plain clone, which ran the round end) is unchanged.
+
+### Follow-up 1, issue 9a: empty hand and empty deck (settled by fixture; the engines differ)
+
+**Fixtures.** `saved_py.py` builds two fixtures on seeds 770036 and 770037. In both, the whole deck goes to the
+discard pile, the hand is cut to 5 cards, and the play is the whole hand. Before the play there are 3 hands left, the
+round chips are 4,000 of a 10,000 blind, and the play does not beat the blind.
+- `sv16_empty_bones` holds Mr. Bones; `sv16_empty_no_bones` holds no joker.
+- Each record also carries 42404f6's honest preview of the whole-hand combo (`whole_hand`) and the real play through
+  42404f6's env (`real`).
+- Data: 37 records, sha256 `c82a97916d6384454e122d799b990ec35ff3b91d5df4a66a8129b1b1786501ac`. The first 35
+  records come from the same script on the same seeds.
+
+**Result.** The two engines differ.
+
+| | 42404f6 | Rust 0.2.3 |
+|---|---|---|
+| Preview, Mr. Bones (`full=True`) | `saved` False, `jokers_removed` [] | `saved` True, `jokers_removed` [0] (legacy, low and high) |
+| Real step, Mr. Bones | `selecting_hand`, hand 0, deck 0, 2 hands left, chips 4,180, Mr. Bones kept | `round_eval`, Mr. Bones gone, `won` False |
+| Real step, no joker | `selecting_hand`, empty hand, 2 hands left: nothing left to play | `game_over`, `won` False |
+
+All other fields are equal (total 180 and 15 on both engines). In the no-joker fixture the preview fields are all
+equal, and only the real step differs.
+
+**Lines.**
+- **Lua** `game.lua:3056-3058` and `:3063-3064`, `Game:update_selecting_hand`: `if #G.hand.cards < 1 and
+  #G.deck.cards < 1 [and #G.play.cards < 1] then end_round() end`. The trigger lives in `game.lua`, not in
+  `state_events.lua`. `end_round` (state_events.lua:87-114) then runs the game-over test and Mr. Bones' save.
+- **Rust** `flow.rs` `update_selecting_hand`: the same two checks call `end_round()` (local checkout 3717d24; the
+  behaviour above is from the installed wheel).
+- **42404f6** `game.py:784-797` chooses the next phase only from "blind beaten" or "`hands_left <= 0`", and otherwise
+  draws (nothing) and stays in `selecting_hand`. `scoring.py:1000-1005` (`score_hand`) saves only when
+  `hands_left == 0`.
+
+**Reading.** This is a rule-fix candidate (call it `empty_hand_deck`); I have not patched it. Rust follows Lua.
+42404f6 leaves a stuck state: an empty hand with hands left, which the project's wrapper would see as a dead end.
+- In the scorer, only `saved` and `jokers_removed` differ, and only on a play that empties the hand with the deck
+  empty.
+- In live play (the C and T gates), the difference is the round's ending: game over, or Mr. Bones' save, instead of
+  42404f6's stuck `selecting_hand`.
+- The admission row needs these Lua, Rust and 42404f6 lines, the two fixtures, and a check of whether 42404f6's
+  dead-end count in the panel data ever hit this state.
+
+**Test.** `test_empty_hand_and_deck_rule_fix_candidate` (2 cases) pins both engines, preview and real step. The
+parity sweep does not include the two fixtures. `tests/test_rs_score_saved.py`: 49 passed. I did not rerun the full
+suite for this test-only addition, because `scripts/rust_score.py` is unchanged since the 432-pass run.
