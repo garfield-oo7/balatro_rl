@@ -356,6 +356,18 @@ impl PyNativeEnv {
     fn set_np_rng_state(&mut self, t: RngTuple) {
         self.inner.base.np_rng.set_state(rng_from_tuple(t));
     }
+
+    /// Read-out for the oracle (W1): `BalatroEnvironment.episode_ante` (not in `wrapper_state_json`).
+    #[getter]
+    fn episode_ante(&self) -> f64 {
+        self.inner.base.episode_ante
+    }
+
+    /// Read-out for the oracle (W1): `ShopActionsWrapper.over_cap` as `(shop, pack_opening)` (per episode).
+    #[getter]
+    fn over_cap(&self) -> (i64, i64) {
+        (self.inner.over_cap.shop, self.inner.over_cap.pack_opening)
+    }
 }
 
 /// numpy `default_rng(seed).choice(n, k, replace=False)` sequences (tests): returns the outputs and the state.
