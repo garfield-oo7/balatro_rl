@@ -60,18 +60,47 @@ def test_stop_without_start_on_a_warm_start_is_a_broken_check_not_a_pass(tmp_pat
         raise AssertionError("absolute reference window must not silently pass on a warm start")
 
 
+ROLLOUT = 2560
+
+
 def test_update_health_passes_a_calm_run_and_fires_on_kl_or_clip(tmp_path):
-    ok, info = sc.health(_tb(tmp_path / "a", _warm_curve()), START + 250_000, start=START)
+    ok, info = sc.health(_tb(tmp_path / "a", _warm_curve()), START + 250_000, START, ROLLOUT)
     assert ok and info["approx_kl"] == 0.006 and info["n_rollouts"] == 12
-    ok, info = sc.health(_tb(tmp_path / "b", _warm_curve(late_kl=0.03)), START + 400_000, start=START)
+    ok, info = sc.health(_tb(tmp_path / "b", _warm_curve(late_kl=0.03)), START + 400_000, START, ROLLOUT)
     assert not ok and any("approx_kl" in f for f in info["fired"])
-    ok, info = sc.health(_tb(tmp_path / "c", _warm_curve(clip=0.2)), START + 250_000, start=START)
+    ok, info = sc.health(_tb(tmp_path / "c", _warm_curve(clip=0.2)), START + 250_000, START, ROLLOUT)
     assert not ok and any("clip" in f for f in info["fired"])
 
 
 def test_update_health_applies_in_the_first_500k_only(tmp_path):
-    ok, info = sc.health(_tb(tmp_path / "b", _warm_curve(late_kl=0.03)), START + 750_000, start=START)
+    ok, info = sc.health(_tb(tmp_path / "b", _warm_curve(late_kl=0.03)), START + 750_000, START, ROLLOUT)
     assert ok and info["applies"] is False
+
+
+def test_health_reads_the_update_logged_one_rollout_late_and_waits_for_it(tmp_path):
+    """SB3 stamps an update's train/ metrics at the next rollout's end (Sol r1 finding 6): the update finished by STEP
+    is the record in (STEP, STEP + ROLLOUT]; before it is flushed the check says not ready."""
+    step = START + 500_000
+    kl = [(START + i * ROLLOUT, 0.005) for i in range(1, 196)]          # ... up to START + 499,200
+    run = _tb(tmp_path / "early", {"train/approx_kl": kl, "train/clip_fraction": [(s, 0.03) for s, _ in kl]})
+    try:
+        sc.health(run, step, START, ROLLOUT)
+    except sc.NotReady:
+        pass
+    else:
+        raise AssertionError("the latest update is not flushed yet: must be NotReady, not a verdict")
+    kl2 = kl + [(START + 196 * ROLLOUT, 0.30)]                           # the late-stamped last update, a big one
+    run2 = _tb(tmp_path / "late", {"train/approx_kl": kl2, "train/clip_fraction": [(s, 0.03) for s, _ in kl2]})
+    ok, info = sc.health(run2, step, START, ROLLOUT)
+    assert not ok and info["approx_kl"] > 0.02
+
+
+def test_s3_counts_first_rollout_truncations_and_a_restart_without_a_drop(tmp_path):
+    """Sol r1 finding 5: with the trainer's zero record at each process start, early truncations count and a new
+    process whose first count is higher than the old one's last is still seen as a restart."""
+    assert sc.increase([(START, 0), (START + 2560, 20), (START + 5120, 20)], START, START + 250_000) == 20
+    assert sc.increase([(START + 249_000, 1), (START + 250_000, 0), (START + 252_000, 2)],
+                       START + 250_000, START + 500_000) == 2
 
 
 def _zips(tmp_path, move_trunk: bool):

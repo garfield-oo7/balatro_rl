@@ -127,6 +127,14 @@ def stats_callback(window: int = 200, dead_end_log: Path | None = None):
             self._t0 = time.perf_counter()
             self._last = (self._t0, 0)                 # (time, num_timesteps) at the previous rollout end
 
+        def _on_training_start(self) -> None:
+            # the per-process cumulative counters start at 0 here, written at the start step, so the stop rules see a
+            # truncation in the first rollout and a restarted process even when its first count is not a drop
+            # (shop02_checks.increase; first Rust campaign, Sol code review r1 finding 5)
+            self.logger.record("balatro/episodes", 0)
+            self.logger.record("balatro/truncations", 0)
+            self.logger.dump(self.num_timesteps)
+
         def _on_step(self) -> bool:
             for info in self.locals.get("infos", []):
                 if info.get("TimeLimit.truncated", False) and "run/dead_end" not in info:
@@ -187,6 +195,34 @@ def stats_callback(window: int = 200, dead_end_log: Path | None = None):
                 self.logger.record("menu/w", float(policy.menu_weight))
 
     return BalatroStatsCallback(window, dead_end_log)
+
+
+MILESTONE = 50_000
+
+
+def milestone_callback(save_dir: Path, anchor: int, every: int = MILESTONE):
+    """Checkpoints at the campaign's milestones anchor + k * every, named by the milestone, whatever the env count
+    (a warm start's anchor is the start zip's counter, 1,001,472 for shop02). SB3's CheckpointCallback saves every
+    floor(every / n_envs) calls, so with 3, 6 or 7 envs its names drift off the milestones (first Rust campaign, Sol code
+    review r1 finding 1). The save happens at the first step at or past the milestone; the actual counter goes in
+    ppo_<milestone>_steps.json beside the zip."""
+    from stable_baselines3.common.callbacks import BaseCallback
+
+    class MilestoneCheckpoint(BaseCallback):
+        def _on_training_start(self) -> None:
+            self.next = anchor + ((self.num_timesteps - anchor) // every + 1) * every
+            save_dir.mkdir(parents=True, exist_ok=True)
+
+        def _on_step(self) -> bool:
+            if self.num_timesteps >= self.next:
+                self.model.save(str(save_dir / f"ppo_{self.next}_steps"))
+                (save_dir / f"ppo_{self.next}_steps.json").write_text(
+                    json.dumps({"milestone": self.next, "num_timesteps": self.num_timesteps, "anchor": anchor}))
+                while self.next <= self.num_timesteps:
+                    self.next += every
+            return True
+
+    return MilestoneCheckpoint()
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -363,11 +399,15 @@ def main() -> None:
     else:
         env = DummyVecEnv(fns)
     manifest = run_manifest(args)
+    old_manifest = None
+    if args.resume and (out / "manifest.json").exists():
+        old_manifest = json.loads((out / "manifest.json").read_text())   # kept: a recovery appends, never overwrites
     if args.init_from:
         manifest["init_from"] = {"path": args.init_from, "sha256": zip_sha256(args.init_from)}
     if args.shop != "none" and not manifest["git_commit"]:
         p.error("--shop runs must be launched from the repository (the manifest pins the git commit)")
-    (out / "manifest.json").write_text(json.dumps(manifest, indent=2))
+    if old_manifest is None:
+        (out / "manifest.json").write_text(json.dumps(manifest, indent=2))
 
     start = args.resume or args.init_from
     if start:
@@ -377,6 +417,12 @@ def main() -> None:
         remaining = args.timesteps - model.num_timesteps
         manifest["effective"] = {"learning_rate": model.lr_schedule(1.0), "ent_coef": model.ent_coef, "freeze_trunk": args.freeze_trunk,
                                  "trainable": [n for n, q in model.policy.named_parameters() if q.requires_grad]}
+        if args.init_from:
+            manifest["milestone_anchor"] = model.num_timesteps
+        if old_manifest is not None:              # crash recovery: the first launch's record stays; this one is appended
+            manifest["checkpoint"] = {"path": args.resume, "sha256": zip_sha256(args.resume), "num_timesteps": model.num_timesteps}
+            old_manifest.setdefault("recoveries", []).append(manifest)
+            manifest = old_manifest
         (out / "manifest.json").write_text(json.dumps(manifest, indent=2))
         print(f"{'resuming' if args.resume else 'warm start'} from {start} at {model.num_timesteps} steps; {remaining} to go; lr {model.lr_schedule(1.0)}, "
               f"ent {model.ent_coef}, frozen trunk {args.freeze_trunk}")
@@ -403,8 +449,10 @@ def main() -> None:
         remaining = args.timesteps
     callbacks = [
         stats_callback(dead_end_log=out / "dead_ends.jsonl"),
-        CheckpointCallback(save_freq=max(50_000 // args.n_envs, 1), save_path=str(out / "ckpt"), name_prefix="ppo"),
     ]
+    anchor = manifest.get("milestone_anchor")                # set by --init-from, kept through recoveries
+    callbacks.append(milestone_callback(out / "ckpt", anchor) if anchor is not None else
+                     CheckpointCallback(save_freq=max(50_000 // args.n_envs, 1), save_path=str(out / "ckpt"), name_prefix="ppo"))
     t0 = time.perf_counter()
     try:
         model.learn(total_timesteps=remaining, callback=callbacks, tb_log_name="ppo", reset_num_timesteps=not start)

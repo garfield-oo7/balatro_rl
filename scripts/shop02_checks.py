@@ -9,8 +9,11 @@ anything else is a broken check. One line of JSON on stdout either way.
 
 shop03 (first Rust campaign, warm start from shop02_sK at 1,001,472 steps; shop03_plan.md "Stop rules"):
     stop RUN_DIR STEP START               as above with the reference window START + (20k, 50k]
-    health RUN_DIR STEP START             ft01's update-health rule: mean approx_kl of the last 12 rollouts above 0.02,
-                                          or mean clip fraction above 0.15, while STEP - START <= 500k
+    health RUN_DIR STEP START ROLLOUT     ft01's update-health rule: mean approx_kl of the last 12 updates finished by
+                                          STEP above 0.02, or mean clip fraction above 0.15, while STEP - START <= 500k.
+                                          SB3 logs an update's train/ metrics at the NEXT rollout's end, so the updates
+                                          finished by STEP are the records stamped at or before STEP + ROLLOUT (n_envs x
+                                          n_steps); exit 4 = not logged yet (TensorBoard flushes late), try again
     untrunk A.zip B.zip                   inverse trunk gate: fires if every hand-play tensor of B still equals A's
                                           (a silent freeze; B is a shop03 checkpoint, A its shop02 start)
     first RUN_DIR                         the run's first logged step (prints it; START for the checks above)
@@ -122,7 +125,7 @@ def stop(run_dir: str, step: int, prev: int | None = None, start: int = 0) -> tu
     b, ln = window_mean(blinds, step - WINDOW, step), window_mean(length, step - WINDOW, step)
     if None in (b0, l0, b, ln):
         raise SystemExit(f"stop check: missing records in {run_dir} (base {b0}, {l0}; window {b}, {ln})")
-    prev = step - 250_000 if prev is None else prev
+    prev = max(start, step - 250_000) if prev is None else prev
     tr = s.get("balatro/truncations", [])
     ep = s.get("balatro/episodes", [])
     d_tr, d_ep = increase(tr, prev, step), increase(ep, prev, step)
@@ -140,13 +143,22 @@ def stop(run_dir: str, step: int, prev: int | None = None, start: int = 0) -> tu
                        "approx_kl_all_samples": kl, "action_shares": shares, "fired": fired}
 
 
-def health(run_dir: str, step: int, start: int) -> tuple[bool, dict]:
-    """ft01's update-health rule, for shop03 now that hand play trains: the means of the last HEALTH_N rollouts' approx_kl
-    and clip_fraction (SB3 train/ records at or before STEP) against HEALTH_KL and HEALTH_CLIP, in the first HEALTH_SPAN
-    steps after START. Outside that span it reports and passes."""
+class NotReady(Exception):
+    """The records a check needs are not in the TensorBoard files yet (exit 4: the caller waits and retries)."""
+
+
+def health(run_dir: str, step: int, start: int, rollout: int) -> tuple[bool, dict]:
+    """ft01's update-health rule, for shop03 now that hand play trains: the means of the last HEALTH_N updates' approx_kl
+    and clip_fraction against HEALTH_KL and HEALTH_CLIP, in the first HEALTH_SPAN steps after START; outside that span it
+    reports and passes. SB3's learn() dumps the logs at a rollout's end before train(), so an update's train/ metrics
+    carry the step of the rollout after it: the updates finished by STEP are the records at or before STEP + ROLLOUT
+    (Sol code review r1 finding 6). Until a train/ record past STEP exists, the latest one is not flushed: NotReady."""
     s = scalars(run_dir)
-    kl = [v for st, v in s.get("train/approx_kl", []) if st <= step][-HEALTH_N:]
-    clip = [v for st, v in s.get("train/clip_fraction", []) if st <= step][-HEALTH_N:]
+    kl_all, clip_all = s.get("train/approx_kl", []), s.get("train/clip_fraction", [])
+    if not kl_all or max(st for st, _ in kl_all) <= step:
+        raise NotReady(f"no train/approx_kl record past {step} in {run_dir} yet")
+    kl = [v for st, v in kl_all if st <= step + rollout][-HEALTH_N:]
+    clip = [v for st, v in clip_all if st <= step + rollout][-HEALTH_N:]
     if len(kl) < HEALTH_N or len(clip) < HEALTH_N:
         raise SystemExit(f"health check: {len(kl)} approx_kl / {len(clip)} clip_fraction records before {step} in {run_dir}")
     m_kl, m_clip = round(float(np.mean(kl)), 6), round(float(np.mean(clip)), 6)
@@ -156,7 +168,7 @@ def health(run_dir: str, step: int, start: int) -> tuple[bool, dict]:
         fired.append(f"update health: approx_kl {m_kl} > {HEALTH_KL} (mean of the last {HEALTH_N} rollouts)")
     if applies and m_clip > HEALTH_CLIP:
         fired.append(f"update health: clip fraction {m_clip} > {HEALTH_CLIP} (mean of the last {HEALTH_N} rollouts)")
-    return not fired, {"check": "health", "run": run_dir, "step": step, "start": start, "applies": applies,
+    return not fired, {"check": "health", "run": run_dir, "step": step, "start": start, "rollout": rollout, "applies": applies,
                        "n_rollouts": len(kl), "approx_kl": m_kl, "clip_fraction": m_clip, "fired": fired}
 
 
@@ -193,7 +205,11 @@ def main() -> None:
     elif cmd == "stop":
         ok, info = stop(rest[0], int(rest[1]), start=int(rest[2]) if len(rest) > 2 else 0)
     elif cmd == "health":
-        ok, info = health(rest[0], int(rest[1]), int(rest[2]))
+        try:
+            ok, info = health(rest[0], int(rest[1]), int(rest[2]), int(rest[3]))
+        except NotReady as e:
+            print(json.dumps({"check": "health", "not_ready": str(e)}))
+            sys.exit(4)
     elif cmd == "untrunk":
         ok, info = untrunk(*rest)
     elif cmd == "first":

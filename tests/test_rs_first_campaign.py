@@ -171,3 +171,90 @@ def test_drift_readout_of_the_start_model_on_its_own_states_agrees_fully(tmp_pat
     res = hand_drift.readout(str(zp), 1, states=states)
     assert res["all"]["n"] > 10 and res["all"]["agree"] == 1.0
     assert hand_drift.SELL_JOKER == 9 and hand_drift.USE_CONSUMABLE == 11
+
+
+# ---------------------------------------------------------------- Sol code review r1 fixes
+OFFICIAL_LINUX = "jackdaw-0.2.3-cp312-abi3-manylinux_2_28_x86_64.whl"
+URL = "https://github.com/TylerFlar/jackdaw-balatro/releases/download/v0.2.3/" + OFFICIAL_LINUX
+
+
+def test_provenance_of_a_url_install_reads_the_install_record(monkeypatch):
+    """Finding 3: an install from requirements-rust.txt's URL has no local file; the hash is in archive_info."""
+    import balatro_wrappers as bw
+    sha = bw.OFFICIAL_WHEELS[OFFICIAL_LINUX]
+    for archive in ({"hashes": {"sha256": sha}}, {"hash": f"sha256={sha}"}):
+        monkeypatch.setattr(bw, "_direct_url", lambda a=archive: {"url": URL, "archive_info": a})
+        p = bw.engine_provenance()
+        assert p["wheel"] == OFFICIAL_LINUX and p["wheel_sha256"] == sha and p["official"] is True
+        assert p["hash_source"] == "install record"
+    monkeypatch.setattr(bw, "_direct_url", lambda: {"url": URL, "archive_info": {"hashes": {"sha256": "0" * 64}}})
+    assert bw.engine_provenance()["official"] is False
+    monkeypatch.setattr(bw, "_direct_url", lambda: {"url": "file:///gone/" + OFFICIAL_LINUX, "archive_info": {}})
+    p = bw.engine_provenance()                       # a local wheel deleted after the install: no hash, not official
+    assert p["wheel_sha256"] is None and p["official"] is False
+
+
+def test_milestone_checkpoints_are_named_by_milestone_whatever_the_env_count(tmp_path):
+    """Finding 1: with 3 envs SB3's CheckpointCallback would save at +49,998; the milestones stay START + k x 50k."""
+    import train_ppo_baseline as t
+
+    class FakeModel:
+        def save(self, path):
+            Path(str(path) + ".zip").write_bytes(b"z")
+
+    cb = t.milestone_callback(tmp_path / "ckpt", anchor=1_001_472)
+    cb.model, cb.num_timesteps = FakeModel(), 1_001_472
+    cb._on_training_start()
+    for n in range(1_001_472 + 3, 1_160_000, 3):     # 3 envs: the counter moves by 3
+        cb.num_timesteps = n
+        cb._on_step()
+    names = sorted(p.name for p in (tmp_path / "ckpt").glob("*.zip"))
+    assert names == ["ppo_1051472_steps.zip", "ppo_1101472_steps.zip", "ppo_1151472_steps.zip"]
+    side = json.loads((tmp_path / "ckpt" / "ppo_1051472_steps.json").read_text())
+    assert side["milestone"] == 1_051_472 and 1_051_472 <= side["num_timesteps"] < 1_051_475
+    cb2 = t.milestone_callback(tmp_path / "ckpt", anchor=1_001_472)    # a recovery from 1,101,474 continues the grid
+    cb2.model, cb2.num_timesteps = FakeModel(), 1_101_474
+    cb2._on_training_start()
+    assert cb2.next == 1_151_472
+
+
+LANE = ROOT / "scripts" / "shop03_mac_lanes.sh"
+
+
+def _lane(tmp_path, *args, **env):
+    import os
+    import shutil
+    import subprocess
+    root = tmp_path / "wt"
+    (root / "scripts").mkdir(parents=True)
+    shutil.copy(LANE, root / "scripts" / LANE.name)
+    (root / "runs" / "shop02_s1").mkdir(parents=True)
+    (root / "runs" / "shop02_s1" / "final.zip").write_bytes(b"z")
+    return root, lambda: subprocess.run(["bash", str(root / "scripts" / LANE.name), *args], capture_output=True, text=True,
+                                        env={**os.environ, "PY": "/bin/true", "DRY": "1", **env})
+
+
+def test_lane_dry_run_waiver_and_recovery(tmp_path):
+    root, run = _lane(tmp_path, "shop03", "1")
+    assert "next train shop03_s1: --init-from runs/shop02_s1/final.zip --timesteps 2001472" in run().stdout
+    runs = root / "runs" / "jackdaw_0.2.3"
+    runs.mkdir(parents=True, exist_ok=True)
+    (runs / "shop03_gate_stop_s1_1251472.fired").write_text("{}")
+    assert "present: stop" in run().stdout                       # a fired gate stops the lane
+    (runs / "shop03_gate_stop_s1_1251472.waived").write_text("amendment row")
+    assert "next train" in run().stdout                          # finding 7: fired + waived continues, both kept
+    ck = runs / "shop03_s1" / "ckpt"
+    ck.mkdir(parents=True)
+    (ck / "ppo_1501472_steps.zip").write_bytes(b"z")
+    (ck / "ppo_1501472_steps.json").write_text("{}")
+    r = run()
+    assert "interrupted" in r.stdout and r.returncode == 1        # refused without RECOVER=1
+    _, run_rec = _lane(tmp_path / "b", "shop02x", "1", RECOVER="1")
+    ck2 = tmp_path / "b" / "wt" / "runs" / "jackdaw_0.2.3" / "shop02x_s1" / "ckpt"
+    ck2.mkdir(parents=True)
+    for n in (1051472, 1101472):
+        (ck2 / f"ppo_{n}_steps.zip").write_bytes(b"z")
+    (ck2 / "ppo_1051472_steps.json").write_text("{}")             # 1101472 has no .json: its save did not finish
+    out = run_rec().stdout
+    assert "next recover shop02x_s1: --resume runs/jackdaw_0.2.3/shop02x_s1/ckpt/ppo_1051472_steps.zip" in out
+    assert "--freeze-trunk" in out

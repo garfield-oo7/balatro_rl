@@ -111,13 +111,15 @@ def test_sim_smoke_measure_survives_an_empty_table():
 
 
 # ---------------------------------------------------------------- versioned run folders, version label
-def test_version_label_from_metadata_and_the_commit_reader_raises_on_the_wheel():
+def test_version_label_from_metadata_and_the_commit_reader_names_the_wheel_version():
     assert bw.jackdaw_version() == "0.2.3"
     assert bw.engine_label() == "jackdaw 0.2.3 (ACTION_VERSION 2)"
     sys.path.insert(0, str(ROOT / "scripts"))
     import reevaluate
-    with pytest.raises(KeyError):                      # control: the wheel's direct_url.json has no vcs_info
-        reevaluate.jackdaw_commit()
+    # the wheel's direct_url.json has no vcs_info: the reader gives the package version (first Rust campaign, 9a990be;
+    # it raised KeyError before, which crashed every training launch)
+    assert reevaluate.jackdaw_commit() == "0.2.3"
+    assert reevaluate.data_dir().name == "jackdaw_0.2.3"
 
 
 def test_run_dir_versioned_and_refuses_to_overwrite(tmp_path):
@@ -148,5 +150,7 @@ def test_run_dir_resume_reuses_only_an_existing_folder(tmp_path):
 
 def test_train_ppo_baseline_uses_run_dir():
     src = (ROOT / "scripts" / "train_ppo_baseline.py").read_text()
-    assert "out = run_dir(args.run_name, resume=bool(args.resume))" in src
+    # through output_dir since --init-from (first Rust campaign): run_dir(..., resume=bool(args.resume))
+    assert "return run_dir(args.run_name, root if root is not None else RUNS_ROOT, resume=bool(args.resume))" in src
+    assert "out = output_dir(args)" in src
     assert 'Path("runs") / args.run_name' not in src

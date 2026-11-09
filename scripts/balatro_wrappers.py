@@ -342,28 +342,45 @@ OFFICIAL_WHEELS = {
 }
 
 
-def _wheel_path() -> Path | None:
-    """The file the installed jackdaw came from (`direct_url.json`'s file:// URL), or None (a git or index install)."""
+def _direct_url() -> dict:
+    """The installed jackdaw's `direct_url.json` (PEP 610), or {} for an index install."""
     import json
     from importlib.metadata import distribution
-    from urllib.parse import unquote, urlparse
     try:
-        url = json.loads(distribution("jackdaw").read_text("direct_url.json") or "{}").get("url", "")
+        return json.loads(distribution("jackdaw").read_text("direct_url.json") or "{}")
     except FileNotFoundError:
-        return None
-    u = urlparse(url)
+        return {}
+
+
+def _wheel_path() -> Path | None:
+    """The local file the installed jackdaw came from (a file:// URL), or None."""
+    from urllib.parse import unquote, urlparse
+    u = urlparse(_direct_url().get("url", ""))
     return Path(unquote(u.path)) if u.scheme == "file" and u.path.endswith(".whl") else None
 
 
 def engine_provenance() -> dict:
-    """What a run or a panel was played on: version, label, the wheel file and its sha256, and whether that hash is an
-    official release wheel (`OFFICIAL_WHEELS`). A local build (e.g. the score API wheel) reads official False."""
+    """What a run or a panel was played on: version, label, the wheel's file name and sha256, and whether that is an
+    official release wheel (`OFFICIAL_WHEELS`). The hash comes from the install record (`archive_info.hashes` or the
+    legacy `hash`, written for a URL install with a #sha256 fragment, as requirements-rust.txt does) and, for a local
+    file still on disk, from the file; the two must agree (Sol code review r1 finding 3). A local build (the score API
+    wheel) reads official False."""
     import hashlib
+    from urllib.parse import unquote, urlparse
+    info = _direct_url()
+    u = urlparse(info.get("url", ""))
+    name = Path(unquote(u.path)).name if u.path.endswith(".whl") else None
+    archive = info.get("archive_info", {}) or {}
+    recorded = (archive.get("hashes") or {}).get("sha256")
+    if recorded is None and str(archive.get("hash", "")).startswith("sha256="):
+        recorded = archive["hash"].split("=", 1)[1]
     path = _wheel_path()
-    sha = hashlib.sha256(path.read_bytes()).hexdigest() if path is not None and path.exists() else None
-    name = path.name if path is not None else None
+    on_disk = hashlib.sha256(path.read_bytes()).hexdigest() if path is not None and path.exists() else None
+    sha = recorded or on_disk
+    consistent = recorded is None or on_disk is None or recorded == on_disk
     return {"version": jackdaw_version(), "label": engine_label(), "wheel": name, "wheel_sha256": sha,
-            "official": name in OFFICIAL_WHEELS and OFFICIAL_WHEELS[name] == sha}
+            "hash_source": "install record" if recorded else ("file" if on_disk else None),
+            "official": bool(consistent and name in OFFICIAL_WHEELS and OFFICIAL_WHEELS[name] == sha)}
 
 
 def engine_label() -> str:
