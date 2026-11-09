@@ -33,7 +33,9 @@ setters unused, the engine runs exactly as before.
      `rt.highlighted`. This is the filter at `lib.rs:166-183`; without it the Bell's refusal stays;
    - `debug_set_hand(sort_ids)`: the hand becomes the given cards in that order, taken from the hand or the deck. The
      deck becomes the old deck minus the taken cards, followed by the old hand cards not taken, in hand order. This is
-     Stage 2's formula (`rust_score.py:489-494`). Cards are moved as they are: no flip and no `attach`.
+     Stage 2's formula (`rust_score.py:489-494`). Cards are moved as they are: no flip and no `attach`. A deck card
+     lands face up, because the snapshot stores deck cards as `facing: "front"` (probe on `py-rust023`, seed 780001,
+     after SelectBlind: 44 of 44 deck cards and 8 of 8 hand cards `front`).
      `rt.highlighted` is filtered as `replace_state` filters it. Then the `perma_debuff` pass and `update_cards()` run,
      as in `from_state` (`game.rs:239-248`). An unknown or repeated id, or a phase other than `selecting_hand`, is an
      error and leaves the game unchanged.
@@ -56,8 +58,14 @@ pad route, candidate jokers) are out of scope; a `set_area` primitive for them i
 The new route is chosen per `Scorer` when the wheel has the API (a capability check, `hasattr(Game, "roll_bound")`).
 Otherwise, or for a fallback case, the current route runs unchanged.
 
-- base board: `live.clone()`. Then `debug_set(hands=...)` for the legacy view, `debug_set_blind_disabled(True)` under
-  The Hook, `debug_clear_forced_selection()` under the Bell, and `debug_set_hand(ids)` for the discard swap;
+- base board: `live.clone()`, then the edits **in `Scorer.__init__`'s order** (`rust_score.py:486-501`):
+  1. `debug_set_hand(ids)` for the discard swap;
+  2. `debug_set(hands=...)` for the legacy view;
+  3. `debug_set_blind_disabled(True)` under The Hook;
+  4. `debug_clear_forced_selection()` under the Bell, on the resulting hand only.
+
+  On Stage 2's route, a forced card that the swap sends to the deck keeps its flag. Any other order would change
+  `state_hash` on those boards;
 - high board: the base board with `roll_bound = "high"`; low board: `roll_bound = "low"`. One low board per Scorer is
   enough, because the low edit no longer depends on the combo;
 - `_LowPlan`, the stream search and `_check_rolls` are not used on the new route. The checks guarded against two
@@ -123,7 +131,9 @@ Misprint and 8 Ball. Any difference stops the work. It is diagnosed and goes to 
 ### 4.4 Equivalence tests (new; also go upstream)
 
 For each setter, the setter on a clone and `replace_state` of the matching edited snapshot must give the same
-`state_hash`, the same highlighted cards and the same `preview_play` on every combo. These run on boards from upstream's
+`state_hash`, the same highlighted cards and the same `preview_play` on every combo. `rt.highlighted` is not in the
+snapshot, so `state_hash` does not check it. It is checked through `bot_view` and by behaviour: a play without the
+formerly forced card is accepted on both boards. These run on boards from upstream's
 own fixtures, and in the port on the 2.1/2.3 states.
 
 ### 4.5 Upstream's own checks
@@ -147,7 +157,13 @@ clone carrying the bound, and `state_hash` unchanged by the bound.
   - the patched build.
 - Label: the Python distribution version becomes `0.2.3+scoreapi.<commit>` (a PEP 440 local version) in
   `pyproject.toml` only. `Cargo.toml` stays `0.2.3`, so no Rust code or `_build_info()` output changes. `scripts/check_version.py`
-  is an upstream CI check and is not run on the local branch.
+  is an upstream CI check and is not run on the local branch. Two checks before 4.1:
+  - Confirm that maturin builds with the two versions different. If it refuses, the label goes in the wheel's
+    `MANIFEST` only and the version stays `0.2.3`.
+  - Grep `tests/` and `scripts/` for readers of jackdaw's version or dist metadata, so that a failure caused only by
+    the label is classified before anyone reads it as a regression. Known reader: `tests/golden.py:18-19` reads
+    `direct_url.json`'s commit. It is a main-suite helper, not used by `tests/test_rs_*.py`. The step 13 bench labels
+    engines from package metadata, which is wanted.
 - Stored in `~/.cache/jdrust/wheel023_scoreapi/` with a `MANIFEST` listing:
   - the jackdaw commit and its diff hash;
   - rustc and maturin versions;
@@ -254,3 +270,7 @@ the random-play rows suggest. The measured numbers (section 6) replace this tabl
 The agent time is about 1-2 days. The largest unknown is step 4: if a setter does not reproduce `replace_state`
 exactly, that case moves to the fallback route and goes to the owner as a finding. Steps 1-6 need no install. Step 7
 needs the Mac install.
+
+**Who builds it.** After the owner approves, a new build thread is started from this plan (the owner's standing
+orchestration rule). It gets its own worktree, and its run thread watches the speed arms. This facts-and-plan thread
+builds nothing.
