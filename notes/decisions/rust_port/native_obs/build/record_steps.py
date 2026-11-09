@@ -45,6 +45,8 @@ ap.add_argument("--reuse", default=None)
 ap.add_argument("--raw-every", type=int, default=20)
 ap.add_argument("--factory", choices=["eval", "train"], default="eval", help="train: train_ppo_baseline.make_env, reward_shaping=True, prefix f'{prefix}{index}'")
 ap.add_argument("--index", type=int, default=0)
+ap.add_argument("--max-steps", type=int, default=600, help="the base env's step cap (G9: a short cap exercises truncation)")
+ap.add_argument("--dead-prob", type=float, default=0.0, help="random driver: chance of an out-of-table action (G9 dead end)")
 ap.add_argument("--tape", default=None, help="replay the actions of an earlier recording instead of a driver")
 args = ap.parse_args()
 
@@ -148,9 +150,9 @@ if args.route == "python":
     rs.set_rng_mode("copy")
     if args.factory == "train":
         import train_ppo_baseline as tpb
-        env = tpb.make_env(args.index, True, 600, wrapped=True, seed_prefix=args.prefix, **FLAGS[args.env])()
+        env = tpb.make_env(args.index, True, args.max_steps, wrapped=True, seed_prefix=args.prefix, **FLAGS[args.env])()
     else:
-        env = make_env(seed_prefix=args.prefix, **FLAGS[args.env])
+        env = make_env(seed_prefix=args.prefix, max_steps=args.max_steps, **FLAGS[args.env])
     rw = run_wrapper_of(env)
     base = rw.env
     hs = env.env if SHOP else env    # the HandSummaryWrapper (gymnasium 1.x wrappers do not forward attributes)
@@ -158,7 +160,7 @@ if args.route == "python":
     route_label = f"python:{'api' if getattr(rs, 'api_available', lambda: False)() and rs._route != 'dict' else 'dict'}"
 else:
     from native_env import make_native_env  # noqa: E402
-    env = make_native_env(seed_prefix=args.prefix + (str(args.index) if args.factory == "train" else ""), **FLAGS[args.env])
+    env = make_native_env(seed_prefix=args.prefix + (str(args.index) if args.factory == "train" else ""), max_steps=args.max_steps, **FLAGS[args.env])
     rw = base = hs = None
     route_label = "native"
 
@@ -189,6 +191,8 @@ def choose(obs, mask) -> int:
     if model is not None:
         a, _ = model.predict(obs, action_masks=mask, deterministic=deterministic)
         return int(a)
+    if args.dead_prob and drv_rng.random() < args.dead_prob:
+        return int(np.flatnonzero(mask).max() + 1 + drv_rng.integers(0, 3)) % len(mask)
     return int(drv_rng.choice(np.flatnonzero(mask)))
 
 
