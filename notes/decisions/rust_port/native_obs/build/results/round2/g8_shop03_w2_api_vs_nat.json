@@ -1,0 +1,162 @@
+{
+ "a": "data/round2/g8_shop03_w2_api.jsonl.gz",
+ "b": "data/round2/g8_shop03_w2_nat.jsonl.gz",
+ "route_a": "python:api",
+ "route_b": "native",
+ "corrupt": null,
+ "inject_exc": false,
+ "skip": [],
+ "format": [
+  2,
+  2
+ ],
+ "steps_compared": 6306,
+ "games": [
+  57,
+  57
+ ],
+ "games_differing": 0,
+ "integrity": {
+  "A": [],
+  "B": []
+ },
+ "header_diff": {},
+ "diff_fields": {},
+ "first_diff": {},
+ "classes": {
+  "seeded_resets": 8,
+  "discard_menu_drawn": 1473,
+  "shop_phase": 2182,
+  "bl_hook": 49,
+  "nondeterministic_board": 646,
+  "subsample": 84,
+  "facedown_in_play": 89,
+  "unseeded_resets": 49,
+  "bl_tooth": 45,
+  "over_cap_nonzero_steps": 272,
+  "exceptions": 0
+ },
+ "sequences": {
+  "sequences": 4,
+  "rng_consumed": 4,
+  "consumed_at": [
+   0,
+   20,
+   1,
+   12
+  ],
+  "not_consumed_within_cap": []
+ },
+ "pre_first_excluded": {
+  "np_rng": [
+   [
+    "246073493775564856123996948711334432883",
+    "252115450363077119874476197075672560409",
+    0,
+    0
+   ],
+   [
+    "174643102638816938553332646331064823491",
+    "103799982692946297100870705709410746993",
+    0,
+    0
+   ]
+  ],
+  "game_seed": [
+   "<err RuntimeError('DirectAdapter: call reset() first')>",
+   ""
+  ],
+  "rw": [
+   [
+    0,
+    1,
+    "",
+    {
+     "__bool__": false
+    },
+    0,
+    []
+   ],
+   [
+    0,
+    0,
+    "",
+    {
+     "__bool__": false
+    },
+    0,
+    []
+   ]
+  ]
+ },
+ "header_a": {
+  "route": "python",
+  "env": "shop03",
+  "driver": "sampled:/Users/garfield007/jru/native_obs/ckpt/shop02_s1_final.zip",
+  "seed0": 789641,
+  "ngames": 4,
+  "out": "data/round2/g8_shop03_w2_api.jsonl.gz",
+  "fixtures": false,
+  "prefix": "TRAIN7x",
+  "chain": 1,
+  "port": "wt",
+  "reuse": null,
+  "raw_every": 20,
+  "factory": "train",
+  "index": 2,
+  "max_steps": 600,
+  "dead_prob": 0.0,
+  "seq": 3,
+  "search_max": 25,
+  "tape": null
+ },
+ "header_b": {
+  "route": "native",
+  "env": "shop03",
+  "driver": "sampled:/Users/garfield007/jru/native_obs/ckpt/shop02_s1_final.zip",
+  "seed0": 789641,
+  "ngames": 4,
+  "out": "data/round2/g8_shop03_w2_nat.jsonl.gz",
+  "fixtures": false,
+  "prefix": "TRAIN7x",
+  "chain": 1,
+  "port": "wt",
+  "reuse": null,
+  "raw_every": 20,
+  "factory": "train",
+  "index": 2,
+  "max_steps": 600,
+  "dead_prob": 0.0,
+  "seq": 3,
+  "search_max": 25,
+  "tape": null
+ },
+ "provenance_a": {
+  "platform": "macOS-27.0.1-arm64-arm-64bit-Mach-O",
+  "python": "3.13.14",
+  "numpy": "2.5.4",
+  "gymnasium": "1.4.0",
+  "torch": "2.14.1",
+  "stable_baselines3": "2.9.0",
+  "sb3_contrib": "2.9.0",
+  "jackdaw": "0.2.3+scoreapi.597d581",
+  "balatro_native": null,
+  "jackdaw._core.sha256": "1daf75106262c651f88d4eacf842d02f86b79778b11e8a4071c24a61e16915c3",
+  "port_commit": "1c6379c3a94e5f01ccaccb619581015cc041f4a1 + W1 working tree (py.rs getters)"
+ },
+ "provenance_b": {
+  "platform": "macOS-27.0.1-arm64-arm-64bit-Mach-O",
+  "python": "3.13.14",
+  "numpy": "2.5.4",
+  "gymnasium": "1.4.0",
+  "torch": "2.14.1",
+  "stable_baselines3": "2.9.0",
+  "sb3_contrib": "2.9.0",
+  "jackdaw": "0.2.3+scoreapi.597d581",
+  "balatro_native": "0.1.0",
+  "jackdaw._core.sha256": "1daf75106262c651f88d4eacf842d02f86b79778b11e8a4071c24a61e16915c3",
+  "balatro_native._native.sha256": "5c9143a4444c43df0f1ad4f0d6c55eee59b808380c63485788c9400e4461a8ad",
+  "port_commit": "1c6379c3a94e5f01ccaccb619581015cc041f4a1 + W1 working tree (py.rs getters)"
+ },
+ "PASS": true
+}
