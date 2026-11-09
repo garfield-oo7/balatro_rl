@@ -1,5 +1,11 @@
 # Stage 2: scoring stack (report for the council)
 
+**Gate: PASSED 9 Nov 2026.** Council round 2: Sol AGREE (`../advisor/rust_port/stage2_sol_r2.md`), Opus AGREE WITH
+CHANGES, wording only (`../advisor/rust_port/stage2_opus_r2.md`); both wording changes (W1, W2) are applied below and
+no objection is open. Eleven rule fixes admitted (the ten in the table plus G36, exhaustion part only). Gate run:
+440 passed, 0 failed, 0 errors, 0 skipped with `JRU_GATE=1 JRU_P1_STRICT=1`, plus `check_convert` 7 passed, on Linux
+(0f7f078) and on the Mac (85c7c28, same scripts and tests).
+
 Plan row 2 (`notes/decisions/advisor/jackdaw_rust_upgrade_plan.md:159`), sections 3 and 5. Facts: `stage2/facts.md`;
 build plan: `stage2/plan_draft.md` (steps 0-14). Decision log: `notes/decisions/jackdaw_rust_upgrade_campaign.tsv`.
 
@@ -116,7 +122,9 @@ recipe change, so it needs its own pre-registered experiment. It goes to the own
 10. **Two difference classes in the A gates that are not scoring rule fixes** (`stage2/build/notes_678.md` item 5):
     - **Action tables:** on hands over 8 cards (43 + 8 states) the tables differ by the subsampler's draw, and on 2
       states by the Aura expansion. On those states the menus are compared on 42404f6's own slots.
-    - **`global` outside a round on installed states** (860) differs only in the timing columns that `obs_compat`
+    - **`global` outside a round on installed states** (860). *Superseded in council round 1 (W1, Opus r2): with
+      `ObsCompat.installed(record)` the honest A gate now asserts `global` equal on 2,151 / 2,151; no class remains.*
+      The original text: it differed only in the timing columns that `obs_compat`
       rebuilds in native play. No Stage 2 code writes `global`, and Stage 1's lockstep is the evidence for those columns.
 11. **Two converters in the suite.** `tests/test_rs_obs_compat.py` and `tests/test_rs_harness.py` still load states from
     the pinned Stage 0 prototype converter. Both pass. They are re-pointed with the obsdiff regeneration before the gate,
@@ -127,7 +135,9 @@ recipe change, so it needs its own pre-registered experiment. It goes to the own
 13. **`test_helper_bodies_byte_identical_to_42404f6`** now compares against the frozen checkout's `hand_features.py`,
     because this worktree's copy is ported in step 6. The frozen checkout is a required dependency: if it is absent, the
     test fails rather than skips.
-14. **Transferred observation cases: 1,388 of 2,251 equal, accepted as decision 10's class** (`notes_9_10.md`, Follow-up
+14. *Superseded in council round 1 (W1, Opus r2): `test_rs_obs_compat` now asserts 2,251 / 2,251 equal on every
+    key, with no accepted class (`notes_9_10.md` Follow-up 3). The original text follows.*
+    **Transferred observation cases: 1,388 of 2,251 equal, accepted as decision 10's class** (`notes_9_10.md`, Follow-up
     1).
     - **Why the count dropped.** On the final converter, the 863 other cases differ only in the layer's `REBUILT_COLS`.
       The converter now writes Rust's own out-of-round values (mappings B, C, D, H), and `ObsCompat.installed` passes an
@@ -142,7 +152,9 @@ recipe change, so it needs its own pre-registered experiment. It goes to the own
     - **G40 refusal.** It is tied to the caller's next action: SkipBlind on an Orbital Tag blind. The data hold 15
       states that offer the tag, none followed by a skip. **Stage 3 obligation:** every transfer-then-play caller passes
       `next_action`.
-15. **`saved` and the round end** (`stage2/build/notes_saved.md`, build decision 1; ratified by the coordinator).
+15. *Superseded in council round 1: the effect fields on a saved play now come from a last-hand clone at round chips
+    -1e300 that must end at `game_over` (`notes_saved.md` Follow-up 1), not from a clone given one more hand.*
+    **`saved` and the round end** (`stage2/build/notes_saved.md`, build decision 1; ratified by the coordinator).
     - On Rust, Mr. Bones' save happens inside the round end, so stepping a saved play also runs Blue seals' Planets and
       Gros Michel's extinction roll. 42404f6's `score_hand` never runs a round end.
     - On saved plays, `joker_creates` and `jokers_removed` are therefore read from a second clone given one more hand,
@@ -234,6 +246,7 @@ switched-off board gives 42404f6's values. The Lua lines were checked by the coo
 | G23: Wheel of Fortune reads Oops! All 6s | G23 | `test_rs_rulefix_g26.py::test_g23_*` | fixture only |
 | G27: Ectoplasm's hand-size penalty grows | G27 | `test_rs_rulefix_g27.py` (8, 7, 6 vs 8, 7, 5) | T (after-state) |
 | Wheel, Ectoplasm and Hex may target a debuffed joker | gaps.md:142-144 | `test_rs_rulefix_debuffed_targets.py`, real Crimson Heart | fixture only |
+| G36 (exhaustion part only): an empty hand, deck and play end the round (Rust `v0.2.3 flow.rs:658-673`, Lua `game.lua:3056-3058, 3063-3064`, 42404f6 `game.py:784-797`). Not admitted: upstream G36's other half, game over at hand size 0 or less, which no data exercises | G36 | `test_rs_score_saved.py::test_empty_hand_and_deck_rule_fix_candidate`, switched-off control `::test_empty_hand_and_deck_switched_off_control` | fixtures 770036-770037 only |
 | G40: Orbital Tag hands rolled at blind select | G40 | `test_rs_rulefix_g40_native.py` (native lockstep 13 / 13); the converter refuses the transfer (decision 8) | fixture only |
 
 `dollar_buffer` was pre-named in plan section 1, and its gate is reproduced (44 / 44).
@@ -308,3 +321,25 @@ checked the Lua lines.
 - Totals are equal; only `saved` and `jokers_removed` differ.
 - `tests/test_rs_score_saved.py::test_empty_hand_and_deck_rule_fix_candidate` pins both engines, preview and real step.
 - Proposed for admission in round 2. In live play, 42404f6's soft-lock shows as a dead end, and Rust ends the round.
+
+## Council round 2 (9 Nov) and the result
+
+- **Sol: AGREE** (`stage2_sol_r2.md`). Both round-1 blockers resolved; G36 admitted for the exhaustion trigger. Its
+  switched-off control was added as `test_empty_hand_and_deck_switched_off_control` (df03a1d).
+- **Opus: AGREE WITH CHANGES, wording only** (`stage2_opus_r2.md`). W1 (decisions 10 and 14 superseded) and W2 (G36 row
+  scoped) are applied above; the coordinator also marked decision 15 superseded. Opus found that with `JRU_GATE=1` a
+  skip becomes an **error**, so the gate bar is "0 failed, 0 errors, 0 skipped"; the gate runs meet it.
+- The coordinator checked the claims: `flow.rs:658-673` is the empty hand/deck/play round end; decisions 10 and 14 carried
+  the old counts.
+
+### Stage 3 obligations from the round-2 refinements
+
+- R6 (Opus): note in `record_from_fields`'s docstring that after Luchador is sold outside a round on the previous boss
+  the installed record would hide G12 in column [123]; pin the count of such records (0 in four data sets, 2,626
+  out-of-round records) in a test.
+- R7 (Opus): the 2,251 result tests the layer's formulas, not its timing rules; Stage 1's lockstep stays the timing
+  evidence. Stage 3 callers do not cite the 2,251 as timing evidence.
+- R8 (Opus): read 42404f6's existing panel dead-end logs (logs only, no seed played) for the G36 state, and record the
+  incidence.
+- R9 (Opus): `tests/conftest.py` prints the gate switch in the pytest header.
+- Sol: a firing saved-Sixth-Sense regression (Opus judges Dusk+Glass covers the path; kept as a refinement).
