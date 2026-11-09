@@ -299,6 +299,6 @@ with gzip.open(out, "wt") as f:
                     break
                 t += 1
                 done = term or trunc
-                record(f, k, t, None, a, obs, env.action_masks() if not done else np.zeros(1, bool), r, term, trunc, info, raw)
+                record(f, k, t, None, a, obs, env.action_masks(), r, term, trunc, info, raw)
             k += 1
 print(json.dumps({"out": str(out), "games": k, "route": route_label}))

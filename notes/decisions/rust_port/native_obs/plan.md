@@ -35,7 +35,7 @@ Where the two Python routes disagree on a recorded step, that step is an owner f
 - **Python surface:**
   1. `scripts/native_env.py: NativeEnv(gymnasium.Env)`, single env: `reset(seed)`, `step`, `action_masks`, the
      **identical** `gymnasium.spaces.Dict` (same keys, shapes, dtypes, bounds) and `Discrete(500|640)`; observation
-     arrays are views into one Rust-written buffer. Exists from piece A on, so the oracle can drive it.
+     arrays are freshly allocated on every call (superseded wording; see §10.1). Exists from piece A on, so the oracle can drive it.
   2. `NativeVecEnv(VecEnv)` (piece F): N envs stepped in Rust on a thread pool (our copy of jackdaw's `pool.rs`
      pattern, MIT), GIL released, zero-copy into numpy; **SB3's protocol**: same-step autoreset with
      `info["terminal_observation"]`, `seed(s)` seeding worker i's first reset with `s+i` and later resets unseeded
@@ -77,7 +77,7 @@ sequence.
 | G1 per piece | the piece's fixture test on the fixture set | 0 differences |
 | G2 spaces | `NativeEnv.observation_space == python.observation_space`, `action_space` equal; `MaskablePPO.load(run07_s1, env=native)`, `(run10_s1, env=native)` load and predict | equal, load |
 | G3 end to end | recorder on Python (both wheels) and native, run07_s1 and run10_s1 driving, 300 games each, seeds 785001-785300; plus sampled play 300 games each, 785301-785600; plus the oracle's recorded inputs (C's 761001-761300 replay, T tapes) as a reuse | every step equal on every recorded field; class counts reported |
-| G3 coverage | minimum exercised counts: face-down hand in play ≥ 50 decisions, non-deterministic boards ≥ 500, discard menu active ≥ 2,000 steps, The Hook ≥ 20, Cerulean Bell ≥ 20, The Tooth ≥ 20, 9+ card subsample ≥ 20, dead end and NotPorted as they occur | a class below its count gets more seeds (785601+); a class still at 0 is reported as unproven, never as passed |
+| G3 coverage (supplementary; acceptance is G9, §10.4) | minimum exercised counts: face-down hand in play ≥ 50 decisions, non-deterministic boards ≥ 500, discard menu active ≥ 2,000 steps, The Hook ≥ 20, Cerulean Bell ≥ 20, The Tooth ≥ 20, 9+ card subsample ≥ 20, dead end and NotPorted as they occur | a class below its count gets more seeds (785601+); a class still at 0 is reported as unproven, never as passed |
 | G4 vector | `NativeVecEnv(n=8)` vs `DummyVecEnv([NativeEnv]*8)` with a fixed action script over autoresets, and vs `SubprocVecEnv` of the Python stack | equal obs, masks, rewards, dones, infos incl. `terminal_observation` |
 | G5 suite | existing `pytest` (Rust-route tests) still pass; new tests pass | pass |
 | G6 libm (precondition for Linux training only) | the G3 run07 subset on Linux once Linux runs are allowed again | equal |
@@ -139,10 +139,10 @@ inference and the PPO update, which this work does not change.
 |---|---|
 | Dict vs API route differ on a recorded step | owner finding (§1) |
 | Face-down low board differs from the stream search | stop, owner (§2) |
-| A rare class unexercised | G3 coverage counts; reported as unproven |
+| A rare class unexercised | G9 named branches, injection, owner scope question (§10.4) |
 | Snapshot fixture not equal to the live state (runtime fields: highlights, roll bound) | G1 is a development aid; G3 is the judge |
 | libm differs across machines | G6 before Linux trains |
-| Python int/int division vs f64 | equal below 2^53, which holds through Ante 8; asserted in Rust (panic, never silent) |
+| Python int/int division vs f64 | exact port with big-integer fallback (§10.7) |
 | `MAX_ACTIONS` process-global in Python | the native env carries A per instance; the Python reference still runs one A per process |
 | Parallel sub-agents conflict | interfaces fixed by piece A first; each piece owns separate modules |
 | The Mac's other users (coordinator processes) | the 4-slot queue; speed rows record the load |
