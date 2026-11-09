@@ -88,3 +88,44 @@ against 42404f6's `round_earnings.interest`.
   - `SeenJokers`: a joker destroyed between two decisions. Step 6 either refreshes on hand-play steps or shows the case
     never occurs;
   - step 6 callers use `current_round`, `DiscardsLeftMemo` or `round_interest`, not 42404f6's scratch keys.
+
+### Steps 8-9, builder B (9 Nov; notes `stage3/build/notes_89.md`)
+
+- **Built:**
+  - `scripts/rust_baselines.py`: the greedy, greedy-discard, lookahead and menu-argmax players; the plain evaluator;
+    the CLI, with the worker-chunk RNG replayed.
+  - `scripts/rust_shop_view.py`: the four encoders rebuilt field by field, `describe`, and the consumable gate.
+  - Five test files, plus `tests/test_rs_players_support.py`.
+  - `rust_score.py` and `rust_shop_state.py` are untouched.
+- **Data:** 273 files on seeds 793001+ (`stage3/regen/MANIFEST_B.json`). The seed check passes, and its control fails.
+  Linux and the Mac give equal content on 9 of 9 games.
+- **Step 8, bit-equal:**
+  - 1,504,954 lookahead nodes over 678 decisions;
+  - 1,215 greedy, greedy-discard and menu-argmax decisions;
+  - the plain evaluator on 369,535 played combos and 5,000 synthetic hands.
+- **Step 9, bit-equal:**
+  - 16,533 shop rows on 1,059 states;
+  - 2,705 consumable-gate answers;
+  - both heads' forward passes.
+  - The 36 Aura states differ only by the allowed expansion, and are equal with it switched off.
+- **Mismatch classes:** 0 unexplained. Two compat measures, each with a switched-off control:
+  - `PER_FRAME_FIELDS`: Swashbuckler `mult`, and Stencil and Throwback `x_mult`. 42404f6 never updates them, while
+    Rust holds Lua's per-frame value. The measure restores 42404f6's value in the shop rows; switched off, 176 states
+    differ.
+  - `SHORT_NODE_FIX`: 42404f6 scores lookahead nodes with the live deck count. Switched off, 4,503 nodes differ, all
+    with Blue Joker held.
+  - One test-harness measure: 42404f6's table generator is replayed for tables subsampled on 9+ card hands.
+- **A8:** one snapshot per decision, so there is no `to_dict` per node. A node costs 9.5 ms instead of 15.6 ms. The rest
+  is `clone` + `replace_state` (about 8 ms), because no engine call sets the hand and deck. This is a score API
+  candidate, listed under "Python-shaped patterns kept".
+- **Coordinator check:** `test_rs_shop_view.py` spot-checked on the Mac, 8 passed. The Mac mirror's files are
+  sha256-equal to the worktree's.
+- **Carried to the steps 10-14 brief:**
+  - **Required:** the per-frame fields in the base observation. `obs["joker"]` columns 10-11 read `ability.mult` and
+    `x_mult` (42404f6 `env/observation.py:468-469, 1092-1093`). On Rust these hold Lua's per-frame value for
+    Swashbuckler, Stencil and Throwback, so the agent's observation may differ from 42404f6's whenever one of them is
+    held. Check this on states holding them. If they differ, apply the same measure in `obs_compat`, and record why
+    the Stage 1 and 2 observation gates did not see it.
+  - No Cerulean Bell decision in the data.
+  - Step 10 wires `rust_shop_view.ShopActionsWrapper` into `evaluate.make_env`.
+  - A latent 42404f6 crash on very short decks (`baselines.py:60`), kept as it is.
