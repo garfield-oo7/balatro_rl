@@ -190,3 +190,61 @@ recipe change, so it needs its own pre-registered experiment. It goes to the own
       route. Every other column in [211:235], and `hand_card`, is the identity.
     - **Coverage.** No single boss both hides and debuffs cards, so in this data the case appears only on injected
       game-over states. Round eval, shop and blind select hold no hand on either engine (757 records checked).
+
+## What was built (branch `jackdaw-rust-upgrade`; code runs in `py-rust023`)
+
+| Module | Role | Notes |
+|---|---|---|
+| `tests/parity/convert.py`, `exporter.py`, `check_convert.py` | Final converter (every field-audit mapping, plus E and SF), tape-aware exporter with run history, 42404f6-side checks | `notes_12.md`, `notes_9_10.md` |
+| `scripts/rust_score.py` | `Board`, the RNG modes, the NOPEEK counter, `score_guard`, `Scorer`/`bounds` (low/high edits, the `lucky_money` stream edit failing closed, `dollar_buffer` gate, compatibility layer), `COMPARED_FIELDS` (11 fields, with `saved`) | `notes_3.md`, `notes_54.md`, `notes_saved.md` |
+| `scripts/rust_view.py`, `hand_combos.py`, `rust_rng.py` | Card adapter and names; `structural_combos`/`draw_gaps`/`keep_sets` byte-identical to 42404f6; RNG helpers | `notes_54.md` |
+| `scripts/hand_features.py`, `honest_view.py`, `discard_menu.py`, `discard_fixture.py` | Legacy pass, honest pass, discard menu on `StateCache`; the stale `discards_left` memo | `notes_678.md` |
+
+## Results against the plan row's tests
+
+| Gate (plan:159) | Result |
+|---|---|
+| A, golden walks (non-panel 751001-751120, 2,147 legacy / 2,151 honest; minimums 800 / 50 / 4 met: 1,158 / 305 / 4) | Legacy `hand_summary` + `menu` 2,144 / 2,147; honest 2,148 / 2,151. The 3 others in each are `dna_held_copy`. `mismatch_reasons` 5,275 / 5,275. Per-combo fields over 5,275 + 5,286 + 5,286 combos: only `dna_held_copy` (3+3+3) and `red_seal_held` (7, dollars only). 0 unexplained |
+| A, discard menu (2.2 walks, 640 and 500 tables) | 396 / 396 states in native lockstep, every key and every intermediate (seeds, draws, drawn cards, 27,129 low totals, `best_low`). Committed `discard_menu.pkl` random part 133 / 133. NOPEEK 912 + 756 calls equal |
+| Discard-menu fixtures (Blue, Steel/Stone, Driver's License, Acrobat/Dusk, enhanced draws) and the other hand-built rare cases (2.3, 131 records) | Differences only from `dollar_buffer` (gate reproduced 44 / 44), `ox_matador` and `crimson_stencil`. 0 unexplained |
+| Converter round-trip and field audit | 19,203 / 19,203 load and re-export. 0 unaudited keys. Every mapping class has a test with a failing control. Part B: 20 / 20 matched boards (apart from A6 costs and A4 Orbital). Drift 0 on 11,313 replayed rows. Mac and Linux byte-identical |
+| C, in play | 1,800 games (four envs x 300 on driver B, plus run07_s1 on the honest env and run10_s1 on the discard env): 14,464 checked plays, `score/mismatch_unexplained` 0, 0 dead ends, 0 refusals, 0 `not_ported` |
+| T for the hand-feature stacks (decision 7/Q8) | 120 tapes on 760001-760030: 2,689 matched steps with every key equal (after decision 18); deck order equal; 42 divergences, all named classes |
+| Stage 1 table gate on the final converter | 12,067 states / 48,268 builds, 0 other differences; round eval 2,056; `consumable_target_info` 10,335; strict P1/deep/tapes3 gated 3,067 / 3,379 / 2,828, events 44 / 53 / 44, `in_stretch_new` 21 / 22 / 23, each change explained |
+| Honest-menu speed table | Measured and not a gate: 0.19-0.25x 42404f6 (decision 16). The speed-up is planned in its own thread, branch `jackdaw-score-api` |
+
+## Rule fixes proposed for admission (Rust follows Lua 1.0.1o; full rows in `stage2/build/notes_9_10.md`)
+
+Each row cites the Rust, 42404f6 and Lua lines and the upstream gap id, and has a transferred-state reproducer whose
+switched-off board gives 42404f6's values. The Lua lines were checked by the coordinator in `/tmp/balatro_src_1.0.1o`.
+
+| Fix | Upstream | Reproducer | Seen in Stage 2 data |
+|---|---|---|---|
+| G26: bare editions from Wheel, Aura, Ectoplasm, Hex (no bonus, no repricing in 42404f6) | G26 | `test_rs_rulefix_g26.py` | 2.1 (16 cards, transferred via mapping E), T (after an Ectoplasm) |
+| `crimson_stencil`: Swashbuckler always, and Stencil when a Stencil is debuffed (`stage0.md` row corrected) | (gaps.md debuff rows) | `test_rs_rulefix_crimson.py`, real Crimson Heart states | 2.3 fixtures only |
+| `dna_held_copy`: DNA's copy is held while the hand scores | G30 | `test_rs_rulefix_dna.py` | 2.1 (3 states) |
+| `red_seal_held` and Mime: a held card retriggers only after an effect | G20 | `test_rs_rulefix_held.py` | 2.1 (7 combos) |
+| `ox_matador`, with Bull and Bootstraps: The Ox takes the money during scoring | G09 | `test_rs_rulefix_ox.py` | 2.3 fixtures only |
+| G12 rule part: the beaten boss is reset at defeat | G12 | `test_rs_rulefix_g12.py` | Stage 1 G12-obs |
+| G23: Wheel of Fortune reads Oops! All 6s | G23 | `test_rs_rulefix_g26.py::test_g23_*` | fixture only |
+| G27: Ectoplasm's hand-size penalty grows | G27 | `test_rs_rulefix_g27.py` (8, 7, 6 vs 8, 7, 5) | T (after-state) |
+| Wheel, Ectoplasm and Hex may target a debuffed joker | gaps.md:142-144 | `test_rs_rulefix_debuffed_targets.py`, real Crimson Heart | fixture only |
+| G40: Orbital Tag hands rolled at blind select | G40 | `test_rs_rulefix_g40_native.py` (native lockstep 13 / 13); the converter refuses the transfer (decision 8) | fixture only |
+
+`dollar_buffer` was pre-named in plan section 1, and its gate is reproduced (44 / 44).
+
+## Open items and limits
+
+1. **Speed (decision 16).** The owner is deciding whether to add an optimisation step before retraining. The
+   score-with-edits API is planned in the thread on branch `jackdaw-score-api`; it is a plan amendment, folded in after
+   this gate.
+2. **Stage 3 obligations from Stage 2:**
+   - every transfer-then-play caller passes `next_action` (G40 refusal);
+   - the memo sees only plays stepped through `HandSummaryWrapper`;
+   - renamed or raising names for Stage 3 callers (`scoring_view`, `honest_scoring_view`, `player_view`'s return);
+   - delete the dead `known_timing` A/I windows (decision 12);
+   - pin `in_stretch_new` at 21 / 22 / 23;
+   - `roll_counts`, for `nopeek_check`;
+   - the Acrobat/Dusk refusal on saved `full=True` plays.
+3. **C coverage:** driver B played one game set, Antes 1-2; the checkpoint drivers reach Ante 6 at most (decision 17).
+4. The obs-compat transferred cases are 1,388 / 2,251 equal under decision 14.
