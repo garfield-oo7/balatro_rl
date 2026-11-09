@@ -129,3 +129,15 @@ against 42404f6's `round_earnings.interest`.
   - No Cerulean Bell decision in the data.
   - Step 10 wires `rust_shop_view.ShopActionsWrapper` into `evaluate.make_env`.
   - A latent 42404f6 crash on very short decks (`baselines.py:60`), kept as it is.
+
+### Carried from the score API thread (10 Nov, 00:15 SGT)
+
+- **Score API first part, gates 4.1 and 4.2: passed on the Mac.** The suite, T (36,252 calls) and C (1,131,155 calls)
+  are byte-identical, or for 4.2's suite equal in content, against the Stage 2 Mac reference (`score_api/build.md`,
+  65b0846 on branch `jackdaw-score-api`).
+- **First speed reading** (run07_s1 driver, one repeat, steps/s with the policy): 42404f6 1,247; Rust today about 350;
+  Rust with the API 740.
+- **Required for the steps 10-14 brief:** in the checkpoint-driven speed games, 20 of the first 130 games split
+  between 42404f6 and Rust. One example is seed 780072, step 57, where the same play scores 2,580 on 42404f6 and 3,870
+  on Rust (a factor of 1.5, consistent with an edition bonus, G26). Each first split gets classified to an admitted
+  rule fix with its switched-off control, or it blocks. The four Rust arms play identical games.
