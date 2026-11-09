@@ -107,7 +107,7 @@ recipe change, so it needs its own pre-registered experiment. It goes to the own
      native play.
 9. **G23, G27 and the debuffed-joker targets of Wheel, Ectoplasm and Hex are council admissions, not owner questions.**
    Owner rule 1 allows a named Rust rule fix that has a source line and a reproducer. Rust follows Lua for all three:
-   - Lua `card.lua:1467-1474` is the shared Wheel/Ectoplasm/Hex target pool;
+   - Lua `card.lua:1467-1474` is where Wheel, Ectoplasm and Hex use their target pool, and `card.lua:4209-4224` builds it, with no debuff test (Opus r1 C3);
    - upstream lists G23 and G27 (`11580aa:docs/parity/gaps.md:43, 47`).
 
    G23 is reproduced. G27 (two Ectoplasm uses on one state) and the debuffed targets (the Crimson Heart state plus a
@@ -209,7 +209,7 @@ recipe change, so it needs its own pre-registered experiment. It goes to the own
 
 | Gate (plan:159) | Result |
 |---|---|
-| A, golden walks (non-panel 751001-751120, 2,147 legacy / 2,151 honest; minimums 800 / 50 / 4 met: 1,158 / 305 / 4) | Legacy `hand_summary` + `menu` 2,144 / 2,147; honest 2,148 / 2,151. The 3 others in each are `dna_held_copy`. `mismatch_reasons` 5,275 / 5,275. Per-combo fields over 5,275 + 5,286 + 5,286 combos: only `dna_held_copy` (3+3+3) and `red_seal_held` (7, dollars only). 0 unexplained |
+| A, golden walks (non-panel 751001-751120, 2,147 legacy / 2,151 honest; minimums 800 / 50 / 4 met: 1,158 / 305 / 4). The 4 face-down states are the injected SWAP states (751201-751204); the regenerated walks hold **0** natural face-down hand states (the frozen panel walk had 5). Natural face-down evidence: the engine-chosen 2.3 fixtures (Wheel, House, Mark, Fish), step 11 T at 760014, decision 18's 120 game-over fixtures (Opus r1 C2) | Legacy `hand_summary` + `menu` 2,144 / 2,147; honest 2,148 / 2,151. The 3 others in each are `dna_held_copy`. `mismatch_reasons` 5,275 / 5,275. Per-combo fields over 5,275 + 5,286 + 5,286 combos: only `dna_held_copy` (3+3+3) and `red_seal_held` (7, dollars only). 0 unexplained |
 | A, discard menu (2.2 walks, 640 and 500 tables) | 396 / 396 states in native lockstep, every key and every intermediate (seeds, draws, drawn cards, 27,129 low totals, `best_low`). Committed `discard_menu.pkl` random part 133 / 133. NOPEEK 912 + 756 calls equal |
 | Discard-menu fixtures (Blue, Steel/Stone, Driver's License, Acrobat/Dusk, enhanced draws) and the other hand-built rare cases (2.3, 131 records) | Differences only from `dollar_buffer` (gate reproduced 44 / 44), `ox_matador` and `crimson_stencil`. 0 unexplained |
 | Converter round-trip and field audit | 19,203 / 19,203 load and re-export. 0 unaudited keys. Every mapping class has a test with a failing control. Part B: 20 / 20 matched boards (apart from A6 costs and A4 Orbital). Drift 0 on 11,313 replayed rows. Mac and Linux byte-identical |
@@ -273,3 +273,27 @@ admissions.
    - the Acrobat/Dusk refusal on saved `full=True` plays.
 3. **C coverage:** driver B played one game set, Antes 1-2; the checkpoint drivers reach Ante 6 at most (decision 17).
 4. The obs-compat transferred cases are 1,388 / 2,251 equal under decision 14.
+
+## Council round 1 (9 Nov) and the changes made
+
+**Sol: OBJECT** (`../advisor/rust_port/stage2_sol.md`), two blocking objections. Both are being fixed (`notes_saved.md`
+Follow-up 1, `notes_9_10.md` Follow-up 3):
+1. Saved Acrobat/Dusk plays refuse under `full=True`. The fix is an exact route: a clone kept at the last hand with
+   round chips -1e300, which ends in game over, and game over's round end runs no joker effect.
+2. Transferred observations at 1,388 / 2,251. The fix seeds `ObsCompat`'s last-round record from the 42404f6 state at
+   install, with 2,251 / 2,251 and mutation controls required.
+
+Sol confirmed decisions 2-9, 11-13 and 16-18, and supports all ten admissions.
+
+**Opus: AGREE WITH CHANGES** (`../advisor/rust_port/stage2_opus.md`). Admit all ten. Changes:
+- C1: done. `tests/conftest.py` makes a skipped `test_rs_*` or `test_fast_enumeration` test fail under `JRU_GATE=1`.
+  Its probe control fails with the switch on and skips with it off. Gate runs use `JRU_GATE=1 JRU_P1_STRICT=1`.
+- C2: done. The face-down coverage is restated in the results table.
+- C3: done for the decision 9 Lua citation. The `tdiff` fold-in is sent to the helper.
+- R5: done. `test_feature_cost_is_small` uses CPU time with a 50 ms sanity bound; the speed table is the measurement.
+- R1 and R3 are sent to the helper.
+- R2: before the owner's retrain decision, measure the speed table on checkpoint-driven trajectories, and put the
+  Stage 7 cost on the owner page. This belongs to the score-with-edits thread's measurement step.
+- R4: a Stage 3 note. The weak attribution form is not to be reused as evidence for a new class.
+
+Opus also asks that the owner be told what G26 means: run07 and run10 learned with bare editions; Stage 7 retrains.
