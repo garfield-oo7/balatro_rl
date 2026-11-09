@@ -19,8 +19,9 @@ preview the stepped clone's streams are checked (advances <= n, no roll exactly 
 any failure raises BoundsRouteError (fail closed, never approximated). Boards the key audit classes deterministic
 use high = low = the plain preview (Q6 tested against 42404f6's dynamic class). `full=True` adds the fields read off a
 stepped clone (scoring_cards, jokers_removed, cards_destroyed, joker_creates); the clone is kept inside the round when
-the play would clear the blind (42404f6's score_hand ran no round end). COMPARED_FIELDS is the gate's field list (Q1,
-owner question open); `breakdown` and `saved` are NOT_PRODUCED and raise. `switched_off` is the dollar_buffer gate's
+the play would clear the blind (42404f6's score_hand ran no round end). `saved` (Mr. Bones) is read off the same
+stepped clone: Mr. Bones gone and the run not over. COMPARED_FIELDS is the gate's field list (Q1, owner: compare
+`saved` too, stage2.md decision 1); only `breakdown` is NOT_PRODUCED and raises. `switched_off` is the dollar_buffer gate's
 board (a total-only switched-effect control). `low(combo)` is the lower bound alone (step 8: discard_menu.best_low).
 
 Board. A hypothetical state is a Rust `Game` built from the live one:
@@ -193,12 +194,13 @@ class Board:
 
 # ================================================================================================ step 4: Scorer, bounds
 # The scoring compatibility layer and the bounds edits (plan section 3, plan:207-225, 315-326; stage0.md (i), (iv)).
-# Q1 (owner question, open): which ScoreResult fields the gate compares. Everything Rust can produce is built and
-# compared; the list the gate reads is this one constant, so the owner's answer changes one line.
+# Q1 (owner, 9 Nov; stage2.md decision 1): the gate compares every field Rust can produce, `saved` included; the list
+# the gate reads is this one constant. `saved` is last so that slices of the first fields keep their meaning.
 COMPARED_FIELDS = ("total", "chips", "mult", "hand_type", "dollars", "debuffed", "scoring_cards",
-                   "jokers_removed", "cards_destroyed", "joker_creates")
-NOT_PRODUCED = ("breakdown", "saved")              # 42404f6 ScoreResult fields with no Rust counterpart (Q1)
-EFFECT_FIELDS = ("jokers_removed", "cards_destroyed", "joker_creates")   # from a stepped clone (full=True)
+                   "jokers_removed", "cards_destroyed", "joker_creates", "saved")
+NOT_PRODUCED = ("breakdown",)                      # 42404f6 ScoreResult fields with no Rust counterpart (Q1)
+EFFECT_FIELDS = ("jokers_removed", "cards_destroyed", "joker_creates", "saved")   # from a stepped clone (full=True)
+MR_BONES = "j_mr_bones"
 
 PLAY_HAND_TYPE = 0
 CONSTANT_ODDS = {"glass": 4.0, "lucky_mult": 5.0, "lucky_money": 15.0}   # code constants: card.rs:1004, :1057; scoring.rs:602
@@ -220,22 +222,22 @@ class BoundsRouteError(RuntimeError):
 
 
 class NotProducedError(AttributeError):
-    """A 42404f6 ScoreResult field Rust does not produce (Q1: `breakdown`, `saved`)."""
+    """A 42404f6 ScoreResult field Rust does not produce (Q1: `breakdown`)."""
 
 
 class RsScore:
     """One hypothetical play's result with 42404f6's ScoreResult field names. `dollars_earned` is Rust's `dollars`.
     `scoring_cards` and `cards_destroyed` are positions in the Scorer's hand, `jokers_removed` positions in the live
-    jokers, `joker_creates` normalised dicts (`creates_from_rust`); these four are None unless scored with full=True.
-    `breakdown` and `saved` raise NotProducedError."""
+    jokers, `joker_creates` normalised dicts (`creates_from_rust`), `saved` a bool (Mr. Bones saved the run); these
+    five are None unless scored with full=True. `breakdown` raises NotProducedError."""
 
     __slots__ = ("hand_type", "chips", "mult", "total", "dollars", "debuffed", "scoring_cards", "jokers_removed",
-                 "cards_destroyed", "joker_creates")
+                 "cards_destroyed", "joker_creates", "saved")
 
     def __init__(self, s, **extra) -> None:
         self.hand_type, self.chips, self.mult = str(s.hand_type), s.chips, s.mult
         self.total, self.dollars, self.debuffed = s.total, s.dollars, bool(s.debuffed)
-        self.scoring_cards = self.jokers_removed = self.cards_destroyed = self.joker_creates = None
+        self.scoring_cards = self.jokers_removed = self.cards_destroyed = self.joker_creates = self.saved = None
         for k, v in extra.items():
             setattr(self, k, v)
 
@@ -246,10 +248,6 @@ class RsScore:
     @property
     def breakdown(self):
         raise NotProducedError("breakdown is not produced on Rust (Q1)")
-
-    @property
-    def saved(self):
-        raise NotProducedError("saved is not produced on Rust (Q1)")
 
     def fields(self) -> dict[str, Any]:
         return {k: getattr(self, k) for k in COMPARED_FIELDS}
@@ -553,7 +551,11 @@ class Scorer:
         With full=True, or on a low board with chance effects, the stepped clone's state is read too: the effect fields
         and the low-board roll checks. A play that clears the blind would run Rust's round end (Gros Michel, Popcorn,
         Mr. Bones...), which 42404f6's score_hand never ran, so that clone is kept in the round (round chips set to
-        -1e300 before the play) and must score exactly as the plain play did, else the route fails closed."""
+        -1e300 before the play) and must score exactly as the plain play did, else the route fails closed.
+        `saved` is read off the plain play's clone (Mr. Bones' save is a round end). When that clone was saved, its
+        round end also ran (Blue seals' Planets, Gros Michel's extinction roll...), so the effect fields come from a
+        second clone kept in the round by one more hand left, which must score exactly as the plain play did (Acrobat,
+        Dusk), else the route fails closed."""
         combo = tuple(int(i) for i in combo)
         with _guarded(self.live):
             t = self._trial(board, combo)
@@ -561,15 +563,19 @@ class Scorer:
             s = t.last_score
             if not (full or (plan is not None and not self.deterministic)):
                 return RsScore(s)
+            saved, saver = None, None
             if float(d["game"]["chips"]) + float(s.total) >= float(d["blind"]["chips"]):
-                t = self._trial(board, combo)
-                t.debug_set(chips=-1e300)
-                t.step(_PlayHand(card_indices=combo))
-                k = t.last_score
-                if (k.total, k.chips, k.mult, k.dollars, k.hand_type, k.debuffed) != \
-                        (s.total, s.chips, s.mult, s.dollars, s.hand_type, s.debuffed):
-                    raise BoundsRouteError(f"keeping the clone in the round changed the score of {combo}: {s} vs {k}")
-            post = t.to_dict()
+                t = self._kept_in_round(board, combo, s, "round chips", chips=-1e300)
+                post = t.to_dict()
+                saved = False                  # round chips at -1e300: no save (42404f6 saves only below the blind)
+            else:
+                post = t.to_dict()
+                if full:
+                    saved = self._saved(d, post)
+                if saved:
+                    saver = self._saver(d, post)
+                    hands = float(d["current_round"]["hands_left"]) + 1
+                    post = self._kept_in_round(board, combo, s, "one more hand", in_round=True, hands=hands).to_dict()
         if plan is not None:
             self._check_rolls(d, post, plan)
         out = RsScore(s)
@@ -577,7 +583,46 @@ class Scorer:
             sc = board.scoring_cards(combo)
             out.scoring_cards = [] if sc is None else list(sc[1])
             out.jokers_removed, out.cards_destroyed, out.joker_creates = self._effects(d, post, combo)
+            if saver is not None:              # 42404f6 appends the saving Mr. Bones after the scoring removals
+                out.jokers_removed = [i for i in out.jokers_removed if i != saver] + [saver]
+            out.saved = saved
         return out
+
+    def _kept_in_round(self, board: Game, combo, s, why: str, in_round: bool = False, **edit) -> Game:
+        """The play on a clone edited (`debug_set(**edit)`) so that no round end runs its joker effects; its score must
+        equal `s`. `in_round`: the clone must also still be selecting a hand (a last hand at -1e300 ends at game
+        over, whose round end runs no effect, round.rs end_round_body G265)."""
+        t = self._trial(board, combo)
+        t.debug_set(**edit)
+        t.step(_PlayHand(card_indices=combo))
+        k = t.last_score
+        if (k.total, k.chips, k.mult, k.dollars, k.hand_type, k.debuffed) != \
+                (s.total, s.chips, s.mult, s.dollars, s.hand_type, s.debuffed):
+            raise BoundsRouteError(f"keeping the clone in the round ({why}) changed the score of {combo}: {s} vs {k}")
+        if in_round and _phase_value(t.phase) != "selecting_hand":
+            raise BoundsRouteError(f"the clone kept in the round ({why}) left it on {combo}: {t.phase}")
+        return t
+
+    @staticmethod
+    def _saver(d, post) -> int:
+        """The position of the Mr. Bones that saved the run (the first non-debuffed one gone from the clone)."""
+        after = {j["sort_id"] for j in post["areas"]["jokers"]}
+        return next(i for i, j in enumerate(d["areas"]["jokers"])
+                    if j["center"] == MR_BONES and not j.get("debuff") and j["sort_id"] not in after)
+
+    @staticmethod
+    def _saved(d, post) -> bool:
+        """42404f6's ScoreResult.saved (py:engine/scoring.py:1000-1020, debuffed hand :575-591): Mr. Bones saved the run.
+        On Rust the save happens in the round end the stepped clone ran (round.rs end_round_body; Mr. Bones dissolves,
+        joker/batch_d.rs mr_bones, ratio >= 0.25 as Lua card.lua:3047-3048): a non-debuffed Mr. Bones on the board is
+        gone from the plain play's clone and that clone is not at game over. Called only for plays below the blind.
+        On a saved play the effect fields come from the clone kept in the round, plus the saving Mr. Bones in
+        `jokers_removed` (42404f6 scoring.py:1018-1019)."""
+        if _phase_value(post["phase"]) == "game_over":
+            return False
+        after = {j["sort_id"] for j in post["areas"]["jokers"]}
+        return any(j["center"] == MR_BONES and not j.get("debuff") and j["sort_id"] not in after
+                   for j in d["areas"]["jokers"])
 
     def _effects(self, d, post, combo):
         after_jokers = {c["sort_id"] for c in post["areas"]["jokers"]}

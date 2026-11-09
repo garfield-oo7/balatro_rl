@@ -1,0 +1,15 @@
+2026-11-09T10:32:17+08:00
+ 10:32:17 up 14:02,  1 user,  load average: 2.04, 1.71, 1.48
+governor cpu5: performance cur 1095891 kHz
+    PID PSR %CPU     ELAPSED COMMAND
+2452023   4 91.4       03:30 /home/lostcase/.cache/jdvenvs/py-rust023/bin/python -m pytest -q -p no:cacheprovider tests/test_rs_obs_compat.py tests/te
+   2672  12  3.1    14:02:39 /home/lostcase/.t3/runtime/versions/0.1.1-nightly.20261020.3386/t3 serve
+2457033   7  2.1       01:39 /home/lostcase/.local/bin/claude --output-format stream-json --verbose --input-format stream-json --thinking adaptive --t
+   5189  11  1.9    14:02:23 /opt/helium/helium --type=renderer --crashpad-handler-pid=5044 --enable-crash-reporter=,deb --change-stack-guard-on-fork=
+ 775190   2  1.8    09:54:05 /home/lostcase/.local/bin/claude --output-format stream-json --verbose --input-format stream-json --thinking adaptive --t
+   2543   9  1.5    14:02:40 /usr/bin/gnome-shell --mode=ubuntu
+   4417   9  0.8    14:02:34 btop
+   3647   6  0.6    14:02:37 ptyxis --new-window --maximize -T btop -- env BTOP_MONITOR=1 bash -c btop; exec bash
+   3339   0  0.4    14:02:37 /bin/sh /home/lostcase/.local/bin/btop-keeper
+   2221   4  0.4    14:02:41 /usr/bin/pipewire-pulse
+   2498   3  0.3    14:02:41 /home/lostcase/personal_projects/f1-companion/backend/.venv/bin/python /home/lostcase/personal_projects/f1-companion/back

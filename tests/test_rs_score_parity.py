@@ -1,6 +1,6 @@
 """Stage 2 step 4 on jackdaw 0.2.3 (py-rust023): field parity of `rust_score.Scorer` against 42404f6, combo by combo,
 on the 2.1 golden states (legacy score; honest low and high) and the 2.3 fixtures (fixtures_py.py plus this build's
-export54_py.py). Every compared field (COMPARED_FIELDS, Q1 open) is equal or the difference is in one named class with
+export54_py.py). Every compared field (COMPARED_FIELDS, Q1 decided: `saved` included) is equal or the difference is in one named class with
 its own reproduction (test_rs_score_support.classify); an unexplained difference fails. The per-field tables go into
 notes_54.md (`python tests/test_rs_score_support.py` writes them)."""
 from __future__ import annotations
@@ -27,11 +27,11 @@ def fixtures():
 
 
 def test_compared_field_list_is_one_constant():
-    """Q1: the gate's field list is one constant; breakdown and saved are reported as not produced, and reading them
-    on a Rust result fails rather than giving a value."""
+    """Q1 (owner, stage2.md decision 1): the gate's field list is one constant with `saved` last; only breakdown is
+    reported as not produced, and reading it on a Rust result fails rather than giving a value."""
     assert rs.COMPARED_FIELDS == ("total", "chips", "mult", "hand_type", "dollars", "debuffed", "scoring_cards",
-                                  "jokers_removed", "cards_destroyed", "joker_creates")
-    assert rs.NOT_PRODUCED == ("breakdown", "saved")
+                                  "jokers_removed", "cards_destroyed", "joker_creates", "saved")
+    assert rs.NOT_PRODUCED == ("breakdown",)
     assert set(rs.EFFECT_FIELDS) <= set(rs.COMPARED_FIELDS)
 
     class S:
@@ -53,9 +53,11 @@ def test_field_parity_on_every_21_golden_combo():
     assert p.states == 2338 and p.combos["legacy"] == 5275 and p.combos["low"] == p.combos["high"] == 5286
     assert dict(p.classes) == {("legacy", "dna_held_copy"): 3, ("legacy", "red_seal_held"): 7,
                                ("low", "dna_held_copy"): 3, ("high", "dna_held_copy"): 3}
-    for f in ("hand_type", "debuffed", "scoring_cards", "jokers_removed", "cards_destroyed", "joker_creates", "chips"):
+    for f in ("hand_type", "debuffed", "scoring_cards", "jokers_removed", "cards_destroyed", "joker_creates", "chips",
+              "saved"):
         for pas in ("legacy", "low", "high"):
             assert p.fields[pas, f, False] == 0, (pas, f)
+    assert {k: n for k, n in p.saved.items() if n} == {(pas, False, False): p.combos[pas] for pas in ("legacy", "low", "high")}
 
 
 @need_s2
@@ -81,9 +83,11 @@ def test_field_parity_on_every_23_fixture_combo():
              "g54_glass_lucky_normal4", "g54_glass_lucky_normal8", "g54_lucky_retrig_normal8", "bd_lucky_normal4",
              "bd_lucky_normal8", "bd_lucky_normal16", "bd_lucky_hack", "bd_lucky_blueprint_brainstorm"}
     assert not clean & {rec.replace("+dm", "") for (rec, _, _) in p.by_record}
-    for f in ("hand_type", "debuffed", "scoring_cards", "jokers_removed", "cards_destroyed", "joker_creates"):
+    for f in ("hand_type", "debuffed", "scoring_cards", "jokers_removed", "cards_destroyed", "joker_creates", "saved"):
         for pas in ("legacy", "low", "high"):
             assert p.fields[pas, f, False] == 0, (pas, f)
+    assert p.saved["low", True, True] == p.saved["high", True, True] == 3          # e54_mr_bones_last_hand
+    assert p.saved["legacy", True, True] == 0 and p.saved["legacy", False, False] == p.combos["legacy"]
 
 
 @need_s54

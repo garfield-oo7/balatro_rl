@@ -7,10 +7,11 @@ Records (42404f6 side): 2.1 golden walks (`answers`: legacy `score` per combo, h
 and this build's export54_py.py. Python's ScoreResult fields come as tests/parity/exporter.py `score_json` writes
 them: cards as positions in the hand the Scorer froze, jokers as positions in the live jokers.
 
-Field comparison (rust_score.COMPARED_FIELDS; Q1 is open, see notes_54.md): numbers by value (42404f6 writes chips and
+Field comparison (rust_score.COMPARED_FIELDS; Q1 decided, stage2.md decision 1): numbers by value (42404f6 writes chips and
 mult as floats, Rust's Score as JSON numbers), hand type as a string, `cards_destroyed` as a set of positions (42404f6
 lists them in scoring order, the stepped clone in combo order), `joker_creates` through `creates_from_python` /
-`creates_from_rust`. `breakdown` and `saved` are not produced (NOT_PRODUCED) and are reported apart.
+`creates_from_rust`, `saved` as a bool (a Rust result without it, full=False, never equals). `breakdown` is not
+produced (NOT_PRODUCED) and is reported apart.
 
 Every difference must fall in one named class with its own reproduction, else it is "unexplained":
   dollar_buffer   Bull / Bootstraps held: the pre-named rule fix (plan:117-125). Reproduced when the same board with
@@ -91,6 +92,8 @@ def field_eq(f: str, py: dict, r: rs.RsScore, d: dict) -> bool:
         return str(a) == str(b)
     if f == "debuffed":
         return bool(a) == bool(b)
+    if f == "saved":
+        return isinstance(b, bool) and bool(a) == b
     if f == "cards_destroyed":
         return sorted(a) == sorted(b)
     if f == "joker_creates":
@@ -183,11 +186,13 @@ class Parity:
         self.unexplained: list = []
         self.route_errors: list = []
         self.combos = collections.Counter()      # pass -> combos compared
+        self.saved = collections.Counter()       # (pass, 42404f6 saved, Rust saved) -> combos
         self.states = 0
 
     def add(self, rec, sc, passname, which, combo, py, r, d) -> None:
         self.combos[passname] += 1
         bad = diff_fields(py, r, d)
+        self.saved[passname, bool(py["saved"]), r.saved] += 1
         for f in rs.COMPARED_FIELDS:
             self.fields[passname, f, f not in bad] += 1
         if bad:
@@ -223,7 +228,8 @@ class Parity:
         for p in ("legacy", "low", "high"):
             out[p] = {"combos": self.combos[p],
                       **{f: [self.fields[p, f, True], self.fields[p, f, False]] for f in rs.COMPARED_FIELDS},
-                      "classes": {c: self.classes[p, c] for c in CLASSES if self.classes[p, c]}}
+                      "classes": {c: self.classes[p, c] for c in CLASSES if self.classes[p, c]},
+                      "saved_py_rs": {f"{a}/{b}": self.saved[p, a, b] for a in (True, False) for b in (True, False)}}
         out["not_produced"] = list(rs.NOT_PRODUCED)
         out["states"] = self.states
         out["unexplained"] = self.unexplained
