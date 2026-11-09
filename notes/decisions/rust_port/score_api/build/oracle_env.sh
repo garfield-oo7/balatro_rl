@@ -1,13 +1,15 @@
-# Source me: the Stage 2 test inputs from the copy (~/.cache/jru_score_api/oracle/jru, MANIFEST.sha256), never /tmp.
-# Usage: OUT=<dir> . oracle_env.sh   (JRU_OUT gets the tests' own outputs)
-O=${ORACLE:-$HOME/.cache/jru_score_api/oracle/jru}       # ORACLE: another copy (the 612cb85 one)
-export JRU_TESTDATA=$O/stage1_testdata JRU_TAPES=$O/stage1_testdata/tapes JRU_S0_TAPES=$O/wb
-export JRU_S2DATA=$O/stage2_testdata JRU_S0_WALKS=$O/stage2_testdata/classes JRU_S54DATA=$O/stage2_54
-export JRU_S678DATA=$O/stage2_678 JRU_S2REGEN=$O/stage2_910/regen JRU_FIXTURES=$O/stage2_910/regen/fixtures.jsonl.gz
-export JRU_S9DATA=$O/stage2_910/rf/rulefix.jsonl.gz JRU_S9G40=$O/stage2_910/rf/g40_native.jsonl.gz
-export JRU_OBS_CASES=$O/stage2_910/obs/cases_obs.jsonl.gz JRU_OBS_CASES_S1=$O/obsdiff/cases_obs.jsonl.gz
-export JRU_LOCK=$O/obsdiff/lock43.jsonl.gz JRU_SAVEDDATA=$O/stage2_saved JRU_C2_DATA=$O/stage2_1113
-export JRU_T2_TAPES=$O/stage2_1113/t11
+# Source me: point every Stage 2 test input at the data copy, never /tmp/jru.
+# Usage: JRU_PORT=<checkout> OUT=<dir> [ORACLE=<copy>/jru] . oracle_env.sh
+# The variables come from the checkout's own defaults: each `os.environ.get("JRU_X", "/tmp/jru/<rest>")` in its tests,
+# scripts and Stage 2 build notes becomes JRU_X=$ORACLE/<rest>, so a later commit's new inputs (e.g. 612cb85's
+# JRU_S2OBSREC, JRU_FD, cases_obs_r1) are covered. Defaults derived in code (JRU_FIXTURES, JRU_S0_WALKS, JRU_TAPES)
+# follow their bases. JRU_OUT gets the tests' own outputs.
+O=${ORACLE:-$HOME/.cache/jru_score_api/oracle/jru}
+while read -r name rest; do
+  export "$name=$O/$rest"
+done < <(grep -rhoE 'environ\.get\("JRU_[A-Z0-9_]+", *"/tmp/jru/[^"]*"' "${JRU_PORT:?set JRU_PORT}/tests" "$JRU_PORT/scripts" \
+           "$JRU_PORT/notes/decisions/rust_port/stage2/build" 2>/dev/null \
+         | sed -E 's/environ\.get\("(JRU_[A-Z0-9_]+)", *"\/tmp\/jru\/([^"]*)"/\1 \2/' | sort -u)
 export JRU_OUT=${OUT:?set OUT}
 mkdir -p "$JRU_OUT"
 export JRU_P1_STRICT=1 OMP_NUM_THREADS=1

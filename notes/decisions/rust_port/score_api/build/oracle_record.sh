@@ -1,6 +1,6 @@
 #!/bin/bash
 # Score API oracle: record every Scorer call and env step of the Stage 2 runs (plan 4.0), through scorer_tap.py.
-# Usage: oracle_record.sh VENV_PYTHON PORT_CHECKOUT OUTDIR CORE [PARTS]
+# Usage: oracle_record.sh VENV_PYTHON PORT_CHECKOUT OUTDIR CORE [PARTS]   (CORE "-": no taskset, e.g. on the Mac)
 #   PARTS: any of suite t c (default "suite t c"). Inputs from the oracle copy (oracle_env.sh), never /tmp.
 #   suite  JRU_P1_STRICT=1 pytest tests/test_rs_*.py with the tap as a plugin -> suite.tap.jsonl, suite.log
 #   t      t11_rs.py on the T tapes (stage2_1113/t11)                        -> t.tap.jsonl, t11_replay.json
@@ -9,15 +9,15 @@ set -u
 PY=$1; PORT=$2; OUT=$3; CORE=$4; PARTS=${5:-suite t c}
 HERE=$(cd "$(dirname "$0")" && pwd)
 mkdir -p "$OUT"
-OUT=$OUT/testout . "$HERE/oracle_env.sh"
 export JRU_PORT=$PORT PYTHONPATH=$HERE PYTHONHASHSEED=0
+OUT=$OUT/testout . "$HERE/oracle_env.sh"
 O=${ORACLE:-$HOME/.cache/jru_score_api/oracle/jru}
-R="taskset -c $CORE $PY"
+if [ "$CORE" = "-" ]; then R="$PY"; else R="taskset -c $CORE $PY"; fi    # "-": no pinning (the Mac)
 cd "$PORT"
 {
   echo "port $(cat "$PORT/COMMIT" 2>/dev/null || git -C "$PORT" rev-parse HEAD) python $PY core $CORE parts $PARTS"
   $PY -c "import jackdaw, jackdaw._core as c; from importlib.metadata import version; print('jackdaw', version('jackdaw'), c._build_info(), jackdaw.__file__)"
-  date -Is
+  date "+%FT%T%z"
 } > "$OUT/RUN.txt"
 for part in $PARTS; do
   case $part in
@@ -40,7 +40,7 @@ for part in $PARTS; do
     done
     ;;
   esac
-  echo "$part done $(date -Is)" >> "$OUT/RUN.txt"
+  echo "$part done $(date "+%FT%T%z")" >> "$OUT/RUN.txt"
 done
-( cd "$OUT" && sha256sum *.tap.jsonl > TAP.sha256 )
+( cd "$OUT" && if command -v sha256sum >/dev/null; then sha256sum *.tap.jsonl; else shasum -a 256 *.tap.jsonl; fi > TAP.sha256 )
 echo ALLDONE >> "$OUT/RUN.txt"
