@@ -1,17 +1,40 @@
-//! PIECE D (stub from piece A; interface frozen): run10's discard menu (`menu_discard`, `menu_discard_ratio`)
-//! and the `discards_left` memo.
+//! PIECE D: run10's discard menu (`menu_discard`, `menu_discard_ratio`) and the `discards_left` memo.
 //!
-//! Replaces `discard_menu.compute_discard_menu` (`scripts/discard_menu.py:89-`), `_state_seed`
-//! (`:58`, `repr(...)` then `zlib.crc32` → `nprng::crc32`), `best_low` (`:69`, a `bounds::Scorer` with
-//! `View::Discard` and a hand of sort ids), `hand_combos.keep_sets` (`scripts/hand_combos.py:79-`) and
-//! `rust_view.DiscardsLeftMemo` (`scripts/rust_view.py:125-142`). Spec: `scratch/wrappers.md` 2.6, 5.2-5.3, 7.
-//! RNG (Sol amendment 3b): a fresh `NpRng::default_rng(u128::from(crc))` per decision, `choice(len(deck), k)`
-//! in numpy's (unsorted) order.
+//! Replaces, exactly:
+//! - `discard_menu.compute_discard_menu` (`scripts/discard_menu.py:89-124`) with every gate, in Python's
+//!   short-circuit order ([`Gate`]);
+//! - `_state_seed` (`:58-61`): `zlib.crc32(repr((hand_keys, len(deck), need, hands_left, discards_left)))`;
+//! - `best_low` (`:69-79`): one `bounds::Scorer` (`View::Discard`, a hand of sort ids: kept cards, then the
+//!   drawn ones in `choice` order) per drawn hand, the max of `int(low.total)` over `structural_combos` of the
+//!   board hand;
+//! - `_memo_value` (`:82-86`) and `rust_view.DiscardsLeftMemo` (`scripts/rust_view.py:125-142`), updated as
+//!   `HandSummaryWrapper.step` does (`scripts/hand_features.py:317-322`: before the env step, on a PlayHand
+//!   entry; the menu of the same step reads the updated value);
+//! - `hand_combos.keep_sets` (`scripts/hand_combos.py:79-119`).
+//!
+//! Spec: `scratch/wrappers.md` 2.6, 5.2-5.3, 7. RNG (Sol amendment 3b): a fresh `NpRng::default_rng(crc)` per
+//! decision, shared by the keep sets in their sorted order, `choice(len(deck), k)` in numpy's (unsorted) order;
+//! a keep set that is skipped draws nothing.
 
+use std::collections::HashMap;
+use std::fmt::Write as _;
+
+use jackdaw_core::card::{Card, Facing};
 use jackdaw_core::game::Game;
 use jackdaw_core::state::Phase;
 
-use crate::types::{Bounds, ObsError, TableEntry};
+use crate::nprng::{NpRng, crc32};
+use crate::pyint::{py_int_from_f64_i128, py_truediv_i128};
+use crate::types::{Bounds, CardKey, ObsError, SUITS, TableEntry, View};
+
+/// jackdaw `ActionType.Discard`.
+pub const DISCARD_TYPE: u8 = 1;
+/// jackdaw `ActionType.PlayHand`.
+pub const PLAY_HAND_TYPE: u8 = 0;
+/// `discard_menu.DEFAULT_DRAWS`.
+pub const DEFAULT_DRAWS: usize = 6;
+/// `hand_combos.MAX_DISCARD` (`baselines.MAX_DISCARD`).
+pub const MAX_DISCARD: usize = 5;
 
 /// `DiscardsLeftMemo`: 42404f6's top-level `discards_left`; None until the episode's first PlayHand.
 #[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -30,9 +53,9 @@ impl DiscardsLeftMemo {
     }
 
     /// `before_step(game, action)`: on a PlayHand (type 0) entry, `value = int(game.discards_left)` read before
-    /// the step.
+    /// the step. The caller calls it only for `action < len(table)` (`hand_features.py:320`).
     pub fn before_step(&mut self, game: &Game, entry: &TableEntry) -> Result<(), ObsError> {
-        if entry.action_type == 0 {
+        if entry.action_type == PLAY_HAND_TYPE {
             let v = crate::pyint::py_int_from_f64(game.gs.current_round.discards_left)?;
             self.value = Some(i64::try_from(v).map_err(|_| ObsError::Unsupported("discards_left beyond i64".into()))?);
         }
@@ -40,9 +63,189 @@ impl DiscardsLeftMemo {
     }
 }
 
-/// `compute_discard_menu(cache, phase, bounds, table, size, draws, memo)`: fills `p` (`menu_discard`) and
-/// `ratio` (`menu_discard_ratio`), both length A and zeroed by the caller. Returns the crc32 seed when the menu
-/// drew (the recorder's `fx.dseed`), None when a gate kept it off.
+/// Where `compute_discard_menu` stopped, in Python's short-circuit order (`discard_menu.py:92-107`). Every gate
+/// but `Drawn` leaves both arrays zero and draws nothing.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub enum Gate {
+    /// `phase != "selecting_hand"`.
+    Phase,
+    /// `bounds is None`.
+    NoBounds,
+    /// `not bounds[1]`.
+    NoEntries,
+    /// `_memo_value(memo) <= 0`.
+    Memo,
+    /// A hand card is face down.
+    FaceDown,
+    /// `best_s >= need`: a play already clears.
+    Clears,
+    /// `deck` is empty.
+    EmptyDeck,
+    /// The seed was computed and the keep sets ran (some may still have been skipped: no slot).
+    Drawn,
+}
+
+/// `adapt(card)` as `_state_seed` and `keep_sets` read it (`rust_view.py:103-122`): `base.id`, `base.suit`,
+/// `base.nominal`, `facing`. A card without a base has no `base.id` (Python raises AttributeError in `rank_id`).
+/// D's own copy until piece C's `combos::card_key` lands; the coordinator swaps it in (they must agree).
+fn hand_key(card: &Card) -> Result<CardKey, ObsError> {
+    let base = card
+        .base
+        .as_ref()
+        .ok_or_else(|| ObsError::Unsupported(format!("hand card {} has no base (rank_id raises)", card.sort_id)))?;
+    let suit = SUITS
+        .iter()
+        .position(|s| *s == base.suit.name())
+        .ok_or_else(|| ObsError::Unsupported(format!("suit {:?}", base.suit)))? as u8;
+    Ok(CardKey {
+        sort_id: card.sort_id,
+        rank_id: base.value.id(),
+        suit,
+        nominal: base.value.nominal() as u8,
+        face_down: card.facing == Facing::Back,
+    })
+}
+
+/// Python's `repr(str)` for the names in the seed key (printable ASCII; quotes as Python picks them).
+fn py_repr_str(out: &mut String, s: &str) -> Result<(), ObsError> {
+    if !s.bytes().all(|b| (0x20..0x7f).contains(&b)) {
+        return Err(ObsError::Unsupported(format!("non-ASCII name in the discard seed key: {s:?}")));
+    }
+    let q = if s.contains('\'') && !s.contains('"') { '"' } else { '\'' };
+    out.push(q);
+    for ch in s.chars() {
+        if ch == '\\' || ch == q {
+            out.push('\\');
+        }
+        out.push(ch);
+    }
+    out.push(q);
+    Ok(())
+}
+
+/// The `repr` key of `_state_seed` (`discard_menu.py:59-60`):
+/// `([(rank_id, str(base.suit), ability["name"]), ...], len(deck), need, hands_left, discards_left)`.
+pub fn state_seed_key(hand: &[&Card], deck_len: usize, need: i128, hands_left: i128, discards_left: i128) -> Result<String, ObsError> {
+    let mut k = String::with_capacity(32 * hand.len() + 32);
+    k.push_str("([");
+    for (i, c) in hand.iter().enumerate() {
+        let key = hand_key(c)?;
+        if i > 0 {
+            k.push_str(", ");
+        }
+        let _ = write!(k, "({}, ", key.rank_id);
+        py_repr_str(&mut k, SUITS[usize::from(key.suit)])?;
+        k.push_str(", ");
+        py_repr_str(&mut k, c.name())?;
+        k.push(')');
+    }
+    let _ = write!(k, "], {deck_len}, {need}, {hands_left}, {discards_left})");
+    Ok(k)
+}
+
+/// `_state_seed(hand, deck, need, gs)`: `zlib.crc32(key.encode())`.
+pub fn state_seed(hand: &[&Card], deck_len: usize, need: i128, hands_left: i128, discards_left: i128) -> Result<u32, ObsError> {
+    Ok(crc32(state_seed_key(hand, deck_len, need, hands_left, discards_left)?.as_bytes()))
+}
+
+/// Indices `0..n` sorted by `-nominal`, stable (Python's `sorted(..., key=lambda i: -nominal(i))`).
+fn by_nominal_desc(hand: &[CardKey], idx: &[usize]) -> Vec<usize> {
+    let mut v = idx.to_vec();
+    v.sort_by_key(|&i| std::cmp::Reverse(hand[i].nominal));
+    v
+}
+
+fn sorted_unique(mut v: Vec<usize>) -> Vec<usize> {
+    v.sort_unstable();
+    v.dedup();
+    v
+}
+
+/// `hand_combos.keep_sets(hand, best)` (`scripts/hand_combos.py:79-119`): the candidate keep sets, sorted unique
+/// index tuples (lexicographic, as Python sorts tuples).
+pub fn keep_sets(hand: &[CardKey], best: &[usize]) -> Vec<Vec<usize>> {
+    let n = hand.len();
+    // dicts in insertion order (first appearance in hand order)
+    let mut by_rank: Vec<(u8, Vec<usize>)> = Vec::new();
+    let mut by_suit: Vec<(u8, Vec<usize>)> = Vec::new();
+    for (i, c) in hand.iter().enumerate() {
+        match by_rank.iter_mut().find(|(r, _)| *r == c.rank_id) {
+            Some((_, v)) => v.push(i),
+            None => by_rank.push((c.rank_id, vec![i])),
+        }
+        match by_suit.iter_mut().find(|(s, _)| *s == c.suit) {
+            Some((_, v)) => v.push(i),
+            None => by_suit.push((c.suit, vec![i])),
+        }
+    }
+    let mut cands: Vec<Vec<usize>> = Vec::new();
+    if best.len() >= 2 {
+        cands.push(sorted_unique(best.to_vec()));
+    }
+    let paired: Vec<usize> = by_rank.iter().filter(|(_, idx)| idx.len() >= 2).flat_map(|(_, idx)| idx.iter().copied()).collect();
+    if !paired.is_empty() {
+        let mut p = paired;
+        p.sort_unstable();
+        cands.push(p);
+    }
+    // ranks[r] = the first card of rank r by -nominal (stable): its first index in hand order
+    let mut ranks: HashMap<u8, usize> = by_rank.iter().map(|(r, idx)| (*r, by_nominal_desc(hand, idx)[0])).collect();
+    if let Some(&a) = ranks.get(&14) {
+        ranks.insert(1, a);
+    }
+    for low in 1u8..11 {
+        let have: Vec<usize> = (low..low + 5).filter_map(|r| ranks.get(&r).copied()).collect();
+        if have.len() >= 4 {
+            cands.push(sorted_unique(have));
+        }
+    }
+    for (_, idx) in &by_suit {
+        if idx.len() >= 4 {
+            let mut top5 = by_nominal_desc(hand, idx);
+            top5.truncate(5);
+            cands.push(sorted_unique(top5));
+        }
+    }
+    let all: Vec<usize> = (0..n).collect();
+    let top = by_nominal_desc(hand, &all);
+    let m = 3.max(n.saturating_sub(MAX_DISCARD)).min(n);
+    cands.push(sorted_unique(top[..m].to_vec()));
+    let mut out: Vec<Vec<usize>> = Vec::new();
+    for k in cands {
+        if n < k.len() + 1 {
+            continue;
+        }
+        let k = if n - k.len() > MAX_DISCARD {
+            let need = n - k.len() - MAX_DISCARD;
+            let extra: Vec<usize> = top.iter().copied().filter(|i| !k.contains(i)).take(need).collect();
+            sorted_unique(k.into_iter().chain(extra).collect())
+        } else {
+            k
+        };
+        out.push(k);
+    }
+    out.sort();
+    out.dedup();
+    out
+}
+
+/// `best_low(live, hand)` on piece C's Scorer: `Scorer(live, hand=ids, view="discard")`, the max of
+/// `int(scorer.low(c).total)` over `structural_combos(scorer.hand)`; Python's `max()` of an empty sequence
+/// raises ValueError.
+pub fn best_low(game: &Game, ids: &[u32]) -> Result<i128, ObsError> {
+    let mut scorer = crate::bounds::Scorer::new(game, View::Discard, Some(ids))?;
+    let combos = crate::combos::structural_combos(scorer.hand());
+    let mut best: Option<i128> = None;
+    for c in &combos {
+        let t = py_int_from_f64_i128(scorer.low(c)?.total)?;
+        best = Some(best.map_or(t, |b| b.max(t)));
+    }
+    best.ok_or_else(|| ObsError::Value("max() arg is an empty sequence".into()))
+}
+
+/// `compute_discard_menu(cache, phase, bounds, table, size, draws, memo=memo)`: fills `p` (`menu_discard`) and
+/// `ratio` (`menu_discard_ratio`), both of length A (`size`) and zeroed by the caller. Returns the crc32 seed when
+/// the menu got past every gate (the recorder's `fx.dseed`), None when a gate kept it off.
 #[allow(clippy::too_many_arguments)]
 pub fn compute_discard_menu(
     game: &Game,
@@ -54,7 +257,153 @@ pub fn compute_discard_menu(
     p: &mut [f32],
     ratio: &mut [f32],
 ) -> Result<Option<u32>, ObsError> {
-    let _ = (game, phase, bounds, table, draws, memo, p, ratio);
-    // STUB (piece D): all zeros, no draw.
-    Ok(None)
+    let (_, seed) = compute_discard_menu_with(game, phase, bounds, table, draws, memo, p, ratio, &mut best_low)?;
+    Ok(seed)
+}
+
+/// [`compute_discard_menu`] with the drawn-hand scorer passed in (`best_low(game, sort_ids) -> int`), and the gate
+/// it stopped at. The fixture tests inject a scorer here until piece C's Scorer lands; production passes
+/// [`best_low`].
+#[allow(clippy::too_many_arguments)]
+pub fn compute_discard_menu_with(
+    game: &Game,
+    phase: Phase,
+    bounds: Option<&Bounds>,
+    table: &[TableEntry],
+    draws: usize,
+    memo: &DiscardsLeftMemo,
+    p: &mut [f32],
+    ratio: &mut [f32],
+    best_low: &mut dyn FnMut(&Game, &[u32]) -> Result<i128, ObsError>,
+) -> Result<(Gate, Option<u32>), ObsError> {
+    let size = p.len();
+    debug_assert_eq!(ratio.len(), size);
+    if phase != Phase::SelectingHand {
+        return Ok((Gate::Phase, None));
+    }
+    let Some(bounds) = bounds else {
+        return Ok((Gate::NoBounds, None));
+    };
+    if bounds.entries.is_empty() {
+        return Ok((Gate::NoEntries, None));
+    }
+    if memo.get(0) <= 0 {
+        return Ok((Gate::Memo, None));
+    }
+    let hand_cards: Vec<&Card> = game.gs.areas.hand().iter().collect();
+    if hand_cards.iter().any(|c| c.facing == Facing::Back) {
+        return Ok((Gate::FaceDown, None));
+    }
+    let need = bounds.need;
+    // max(..., key=lo): the first maximal entry in bounds order
+    let mut best_e = &bounds.entries[0];
+    for e in &bounds.entries[1..] {
+        if e.low > best_e.low {
+            best_e = e;
+        }
+    }
+    if best_e.low >= need {
+        return Ok((Gate::Clears, None));
+    }
+    let hands_left = 0i128.max(py_int_from_f64_i128(game.gs.current_round.hands_left)? - 1);
+    let discards_left = py_int_from_f64_i128(game.gs.current_round.discards_left)?;
+    let deck: Vec<u32> = game.gs.areas.deck().iter().map(|c| c.sort_id).collect();
+    if deck.is_empty() {
+        return Ok((Gate::EmptyDeck, None));
+    }
+    // {tuple(card_target): i} over Discard entries of table[:size]; a later duplicate wins
+    let mut slots: HashMap<&[u32], usize> = HashMap::new();
+    for (i, e) in table.iter().take(size).enumerate() {
+        if e.action_type == DISCARD_TYPE {
+            let cards = e
+                .cards
+                .as_deref()
+                .ok_or_else(|| ObsError::Value("Discard table entry with card_target None (tuple(None))".into()))?;
+            slots.insert(cards, i);
+        }
+    }
+    let seed = state_seed(&hand_cards, deck.len(), need, hands_left, discards_left)?;
+    let mut rng = NpRng::default_rng(u128::from(seed));
+    let keys: Vec<CardKey> = hand_cards.iter().map(|c| hand_key(c)).collect::<Result<_, _>>()?;
+    let best: Vec<usize> = best_e.combo.iter().map(|&i| i as usize).collect();
+    let n = keys.len();
+    if draws == 0 {
+        // hits / draws with draws == 0 raises ZeroDivisionError once a keep set is scored; draws is 6 in run10
+        return Err(ObsError::Value("discard draws must be positive".into()));
+    }
+    let draws_i = i128::try_from(draws).map_err(|_| ObsError::Value("draws".into()))?;
+    let mut ids: Vec<u32> = Vec::with_capacity(n + MAX_DISCARD);
+    for keep in keep_sets(&keys, &best) {
+        let disc: Vec<u32> = (0..n).filter(|i| !keep.contains(i)).map(|i| i as u32).collect();
+        let Some(&slot) = slots.get(disc.as_slice()) else {
+            continue;
+        };
+        if disc.is_empty() {
+            continue;
+        }
+        let k = disc.len().min(deck.len());
+        let (mut hits, mut total) = (0i128, 0.0f64);
+        for _ in 0..draws {
+            let idx = rng.choice(deck.len(), k);
+            ids.clear();
+            ids.extend(keep.iter().map(|&j| keys[j].sort_id));
+            ids.extend(idx.iter().map(|&j| deck[j]));
+            let s = best_low(game, &ids)?;
+            hits += i128::from(s >= need);
+            let r = py_truediv_i128(s, need)?;
+            total += if r < 3.0 { r } else { 3.0 }; // min(3.0, r): 3.0 unless r < 3.0
+        }
+        p[slot] = py_truediv_i128(hits, draws_i)? as f32;
+        ratio[slot] = (total / draws as f64) as f32;
+    }
+    Ok((Gate::Drawn, Some(seed)))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn ck(rank: u8, suit: u8) -> CardKey {
+        let nominal = match rank {
+            11..=13 => 10,
+            14 => 11,
+            r => r,
+        };
+        CardKey { sort_id: 0, rank_id: rank, suit, nominal, face_down: false }
+    }
+
+    #[test]
+    fn seed_vector_from_the_spec() {
+        // wrappers.md 2.6: the key below gives crc32 2714800363, default_rng(it).choice(41, 2) = [7, 28]
+        let key = "([(14, 'Spades', 'Default Base'), (13, 'Hearts', 'Glass Card'), (10, 'Clubs', 'Default Base')], 41, 285, 2, 3)";
+        assert_eq!(crc32(key.as_bytes()), 2_714_800_363);
+        let mut rng = NpRng::default_rng(2_714_800_363);
+        assert_eq!(rng.choice(41, 2), vec![7, 28]);
+    }
+
+    #[test]
+    fn repr_quotes_as_python() {
+        let mut s = String::new();
+        py_repr_str(&mut s, "Default Base").unwrap();
+        py_repr_str(&mut s, "it's").unwrap();
+        py_repr_str(&mut s, "a'b\"c").unwrap();
+        assert_eq!(s, r#"'Default Base'"it's"'a\'b"c'"#);
+    }
+
+    #[test]
+    fn keep_sets_small_cases() {
+        // hand: A♠ A♥ K♣ 9♦ 2♠ 3♠ 4♠ 5♥ ; best = the pair of aces
+        let hand = [ck(14, 0), ck(14, 1), ck(13, 2), ck(9, 3), ck(2, 0), ck(3, 0), ck(4, 0), ck(5, 1)];
+        let ks = keep_sets(&hand, &[0, 1]);
+        // best and paired (0,1) padded to 3 cards with K; straights A-5 and 2-5 (ace as index 0); spade flush
+        // draw (0,4,5,6); top 3 (0,1,2)
+        assert_eq!(ks, vec![vec![0, 1, 2], vec![0, 4, 5, 6], vec![0, 4, 5, 6, 7], vec![4, 5, 6, 7]]);
+        // memo semantics
+        let mut m = DiscardsLeftMemo::default();
+        assert_eq!(m.get(0), 0);
+        m.value = Some(3);
+        assert_eq!(m.get(0), 3);
+        m.reset();
+        assert_eq!(m.value, None);
+    }
 }
