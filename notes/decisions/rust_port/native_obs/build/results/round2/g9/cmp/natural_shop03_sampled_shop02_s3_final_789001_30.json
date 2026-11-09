@@ -1,0 +1,17 @@
+{
+ "a": "out/natural/natural_shop03_sampled_shop02_s3_final_789001_30_python.jsonl.gz",
+ "b": "out/natural/natural_shop03_sampled_shop02_s3_final_789001_30_native.jsonl.gz",
+ "route_a": "python:inject",
+ "route_b": "native",
+ "corrupt": null,
+ "steps_compared": 3241,
+ "games": 30,
+ "games_differing": 0,
+ "diff_fields": {},
+ "first_diff": {},
+ "classes": {
+  "subsample": 11,
+  "exceptions": 0
+ },
+ "PASS": true
+}

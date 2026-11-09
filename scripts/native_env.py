@@ -84,6 +84,11 @@ class NativeEnv(gym.Env):
     def action_masks(self) -> np.ndarray:
         return np.frombuffer(self._env.action_masks(), dtype=np.uint8).astype(bool)
 
+    def inject_snapshot(self, text: str) -> dict:
+        """G9 injection only (`notes/decisions/rust_port/native_obs/build/inject_steps.py`): `replace_state(text)` on the
+        live game, then the stack's refresh (`NativeEnv::inject_snapshot`); returns the refreshed observation."""
+        return bn.as_arrays(self._env.inject_snapshot(text), self._shapes)
+
     def table_tuples(self) -> list:
         return [[t, e, None if c is None else list(c)] for t, e, c in self._env.table_tuples()]
 

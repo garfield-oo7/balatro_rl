@@ -1,0 +1,55 @@
+{
+ "provenance": {
+  "platform": "macOS-27.0.1-arm64-arm-64bit-Mach-O",
+  "python": "3.13.14",
+  "numpy": "2.5.4",
+  "gymnasium": "1.4.0",
+  "torch": "2.14.1",
+  "stable_baselines3": "2.9.0",
+  "sb3_contrib": "2.9.0",
+  "jackdaw": "0.2.3+scoreapi.597d581",
+  "balatro_native": "0.1.0",
+  "jackdaw._core.sha256": "1daf75106262c651f88d4eacf842d02f86b79778b11e8a4071c24a61e16915c3",
+  "balatro_native._native.sha256": "cd09b0d1a5240d33e653e7ae3bf0d479b883eea2fd5c72d2e11902e3daf2864f",
+  "port_commit": null
+ },
+ "results": [
+  {
+   "case": "natural_shop03_sampled_shop02_s3_final_789001_30",
+   "env": "shop03",
+   "driver": "sampled:/Users/garfield007/jru/native_obs/ckpt/shop02_s3_final.zip",
+   "seeds": [
+    789001,
+    789030
+   ],
+   "games": 30,
+   "result": "PASS",
+   "diffs": [],
+   "steps_compared": 3241,
+   "max_episode_steps": 163,
+   "branches": {
+    "memo_absent": 72,
+    "phase:blind_select->selecting_hand": 453,
+    "phase:selecting_hand->round_eval": 424,
+    "score_check": 651,
+    "phase:round_eval->shop": 423,
+    "phase:shop->pack_opening": 44,
+    "phase:pack_opening->shop": 44,
+    "phase:shop->blind_select": 423,
+    "memo_positive": 1125,
+    "memo_stale_across_blind": 604,
+    "discard_menu_drawn": 693,
+    "discard_tied_best": 281,
+    "facedown_in_play": 44,
+    "all_facedown": 6,
+    "memo_zero": 75,
+    "phase:selecting_hand->game_over": 29,
+    "game_over": 29,
+    "jokers_over_5_rows_dropped": 205,
+    "facedown_outside_play:game_over": 1,
+    "shop_table_over_cap:pack_opening": 1
+   },
+   "seconds": 42.3
+  }
+ ]
+}

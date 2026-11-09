@@ -1,0 +1,17 @@
+{
+ "a": "out/natural/natural_shop03_ckpt_shop02_s2_final_789370_20_python.jsonl.gz",
+ "b": "out/natural/natural_shop03_ckpt_shop02_s2_final_789370_20_native.jsonl.gz",
+ "route_a": "python:inject",
+ "route_b": "native",
+ "corrupt": null,
+ "steps_compared": 1936,
+ "games": 20,
+ "games_differing": 0,
+ "diff_fields": {},
+ "first_diff": {},
+ "classes": {
+  "subsample": 8,
+  "exceptions": 0
+ },
+ "PASS": true
+}

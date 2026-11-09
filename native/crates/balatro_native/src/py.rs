@@ -319,6 +319,18 @@ impl PyNativeEnv {
         Ok((obs_dict(py, &s.obs)?, s.reward, s.terminated, s.truncated, info_dict(py, &s.info)?))
     }
 
+    /// G9 injection (W3, additive; `NativeEnv::inject_snapshot`): `replace_state(text)` on the live game, then the
+    /// stack's refresh; returns the refreshed observation.
+    fn inject_snapshot<'py>(&mut self, py: Python<'py>, text: &str) -> PyResult<Bound<'py, PyDict>> {
+        let o = self.inner.inject_snapshot(text).map_err(err)?;
+        obs_dict(py, &o)
+    }
+
+    /// `over_cap` counts `(shop, pack_opening)` of ShopActionsWrapper (piece S; not in `wrapper_state_json`).
+    fn over_cap_counts(&self) -> (i64, i64) {
+        (self.inner.over_cap.shop, self.inner.over_cap.pack_opening)
+    }
+
     /// RunWrapper's `action_masks()`, a fresh bytearray of 0/1.
     fn action_masks<'py>(&self, py: Python<'py>) -> Bound<'py, PyByteArray> {
         bool_bytes(py, &self.inner.action_masks())
