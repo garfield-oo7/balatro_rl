@@ -28,7 +28,7 @@ No shared file changed. `native.rs` already zeroes the array and calls `hand_sum
 | Python | Rust |
 |---|---|
 | `scripts/honest_view.py:126-145` `compute_honest_features` | `hand_summary` |
-| `scripts/hand_features.py:83-91` `any_phase_hand` | `game.gs.areas.hand()` in every phase (`Game.hand` is the snapshot's `"hand"` area, `jackdaw/core/game.py:278`) |
+| `scripts/hand_features.py:90-98` `any_phase_hand` | `game.gs.areas.hand()` in every phase (`Game.hand` is the snapshot's `"hand"` area, `jackdaw/core/game.py:278`) |
 | `scripts/hand_features.py:137-161` `features_from` | the `bounds.is_some()` block of `hand_summary` |
 | `scripts/hand_features.py:118-134` `_rank_suit`, `deck_features` | `rank_suit`, `deck_features` |
 | `scripts/hand_combos.py:66-76` `draw_gaps` | `draw_gaps`, read straight from the face-up hand cards (piece C's `card_key` not used) |

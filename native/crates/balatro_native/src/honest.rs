@@ -2,7 +2,7 @@
 //!
 //! Replaces, exactly (spec `scratch/wrappers.md` 2.3 and 10; the Python source is the authority):
 //! - `honest_view.compute_honest_features(live, phase, bounds)` (`scripts/honest_view.py:126-145`), with
-//!   `hand_features.any_phase_hand` (`scripts/hand_features.py:83-91`): the hand area in every phase;
+//!   `hand_features.any_phase_hand` (`scripts/hand_features.py:90-98`): the hand area in every phase;
 //! - `hand_features.features_from` (`scripts/hand_features.py:137-161`) and `deck_features` (`:125-134`);
 //! - `hand_combos.draw_gaps` (`scripts/hand_combos.py:66-76`), read here straight from the hand cards
 //!   (piece C's `card_key` is not used).
