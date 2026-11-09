@@ -146,3 +146,15 @@ def test_warm_start_keeps_the_step_counter_and_weights(tmp_path):
     for (n, a), (_, b) in zip(m.policy.state_dict().items(), loaded.policy.state_dict().items()):
         assert np.array_equal(a.numpy(), b.numpy()), n
     assert t.zip_sha256(zp) == t.zip_sha256(zp) and len(t.zip_sha256(zp)) == 64
+
+
+# ---------------------------------------------------------------- registry rows
+def test_shop03_and_control_rows_are_registered_on_the_rust_run_folder():
+    import reevaluate
+    rows = {r[0]: r for r in reevaluate.ROWS}
+    for run in ("shop03", "shop02x"):
+        for k in (1, 2, 3):
+            agent, path, mode, flags = rows[f"{run}_s{k}"]
+            assert path == f"runs/jackdaw_0.2.3/{run}_s{k}/final.zip" and mode == "greedy"
+            assert flags == rows[f"shop02_s{k}"][3]                       # the same evaluation stack as the baseline
+            assert rows[f"{run}_s{k}@250k"][1].endswith("ppo_1251472_steps.zip")

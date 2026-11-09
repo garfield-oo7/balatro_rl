@@ -100,6 +100,15 @@ ROWS: list[tuple[str, str | None, str, dict]] = [
     # the pre-registered extension resumes shop02_sK/final.zip into runs/shop02_sK_2M (the 1M final.zip stays as it is)
     *[(f"shop02_s{k}@2M", f"runs/shop02_s{k}_2M/final.zip", "greedy", {"honest_menu": True, "discard_menu": True, "actions": 640, "shop_actions": True})
       for k in (1, 2, 3)],
+    # first Rust campaign (notes/decisions/rust_port/first_campaign/plan.md): on jackdaw 0.2.3 the shop02_sK rows above
+    # are the baseline (the same zips re-played, rows in data/jackdaw_0.2.3/); shop03_sK warm-starts from shop02_sK with
+    # hand play unfrozen, shop02x_sK is the control (trunk still frozen). Runs live in runs/jackdaw_0.2.3/ (run_dir) and
+    # count steps from 1,001,472, so 250k into the run is checkpoint 1,251,472.
+    *[(f"{run}_s{k}", f"runs/jackdaw_0.2.3/{run}_s{k}/final.zip", "greedy", {"honest_menu": True, "discard_menu": True, "actions": 640, "shop_actions": True})
+      for run in ("shop03", "shop02x") for k in (1, 2, 3)],
+    *[(f"{run}_s{k}@{tag}", f"runs/jackdaw_0.2.3/{run}_s{k}/ckpt/ppo_{1_001_472 + n}_steps.zip", "greedy",
+       {"honest_menu": True, "discard_menu": True, "actions": 640, "shop_actions": True})
+      for run in ("shop03", "shop02x") for tag, n in (("250k", 250_000), ("500k", 500_000), ("750k", 750_000)) for k in (1, 2, 3)],
 ]
 
 
