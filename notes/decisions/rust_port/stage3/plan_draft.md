@@ -269,8 +269,8 @@ ported (for example, a test of panel rows becomes a regenerated non-panel compar
 
 Per visit and per decision on both machines: greedy + C, lookahead + C, C2, C3, against 42404f6 (facts section 8 is the
 42404f6 side). Report `stage3.md` in the Stage 2 format (decisions, rule fixes proposed, obligations landed, open
-items); gate run with `JRU_GATE=1 JRU_P1_STRICT=1` on Linux (1 core) and the Mac, 0 failed, 0 errors, 0 skipped; two
-reviewers (Sol, Opus).
+items); gate run with `JRU_GATE=1 JRU_P1_STRICT=1` on Linux (1 core) and the Mac, 0 failed, 0 errors, 0 skipped; one
+reviewer, GPT-6.1-Sol (amendment A7).
 
 ## Open questions
 
