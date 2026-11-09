@@ -9,6 +9,7 @@
 //!   check hooks). B: `honest` (hand_summary). C: `combos`, `bounds`, `menus` (what-if boards and menus).
 //!   D: `discard` (run10 discard menu and memo).
 
+#[cfg(feature = "mimalloc")]
 #[global_allocator]
 static GLOBAL: mimalloc::MiMalloc = mimalloc::MiMalloc;
 
