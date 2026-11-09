@@ -142,3 +142,32 @@ recipe change, so it needs its own pre-registered experiment. It goes to the own
     - **G40 refusal.** It is tied to the caller's next action: SkipBlind on an Orbital Tag blind. The data hold 15
       states that offer the tag, none followed by a skip. **Stage 3 obligation:** every transfer-then-play caller passes
       `next_action`.
+15. **`saved` and the round end** (`stage2/build/notes_saved.md`, build decision 1; ratified by the coordinator).
+    - On Rust, Mr. Bones' save happens inside the round end, so stepping a saved play also runs Blue seals' Planets and
+      Gros Michel's extinction roll. 42404f6's `score_hand` never runs a round end.
+    - On saved plays, `joker_creates` and `jokers_removed` are therefore read from a second clone given one more hand,
+      so the round does not end. That clone must score exactly as the plain play and still be selecting a hand,
+      otherwise `BoundsRouteError` is raised.
+    - **Known gap:** with Acrobat or Dusk, a saved play under `full=True` refuses (the extra hand changes their score).
+      The answer is never wrong, and no golden or 2.3 state reaches it. `saved` is filled only with `full=True`; no
+      production code reads it.
+    - The owner's case (9 Nov) passes on both engines: a debuffed Mr. Bones on the last hand, with about 50% of the
+      blind scored, does not save the run. The debuff is engine-chosen, by Crimson Heart with Mr. Bones as the only
+      joker. The control, the same state without the debuff, is saved.
+    - The G260 pin (`Game.won` True on a lost Ante 8 boss, Lua `state_events.lua:111-114`) is asserted next to the
+      wrapper's own terminal reading: done, and not won.
+16. **Speed (step 13, not part of "done") missed the plan's forecast.**
+    - Plan section 10 forecast honest-menu recipes at about 1.2-1.6x 42404f6. Measured on random play: **0.19-0.25x**.
+      Linux run07 env: 271 vs 1,067 steps/s. run10 env: 34.5 vs 158. The plain env is 2.5x faster (Stage 1).
+    - About 75% of the time is upstream's snapshot codec (`jackdaw/core/game.py`: `_from_json`, `_to_json`, `json`),
+      at about 10 `to_dict` per hand-play decision. The plan's per-decision cost assumed one or two.
+    - The call sites are being counted (`notes_11_13.md`, Follow-up 1). Reads that the plan's own design can share are a
+      Stage 2 fix. Routes beyond that (A-D in `notes_11_13.md`; the owner page at
+      https://lostcase.taile462c1.ts.net:10040/) are an amendment: an optimisation step after Stage 2, gated bit-equal
+      to Stage 2's recorded A/T/C outputs, before retraining. That goes to the owner. Route D, an upstream API, also
+      needs the owner's approval to file.
+17. **C coverage.**
+    - Driver B played one set of 300 games for all four envs, all in Antes 1-2. The checkpoint drivers (run07_s1,
+      run10_s1) are the deep coverage, reaching Ante 6 at most.
+    - Not reached in play: G40 (a skip with an Orbital Tag), G23, a second Ectoplasm (G27), The Ox, Crimson Heart.
+      Their evidence is the step 9 reproducers.
