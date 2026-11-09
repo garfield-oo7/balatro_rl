@@ -232,6 +232,7 @@ def main() -> None:
     html = TEMPLATE
     for old, new in UPGRADES:
         html = html.replace(f"__UPGRADE_ROWS_{old}_{new}__", upgrade_table(old, new))
+    html = html.replace("__RUST_CARD__", RUST_CARD)
     html = html.replace("__UPGRADE_NOTE_42404f6__", UPGRADE_NOTE_42404f6).replace("__UPGRADE_READ_42404f6__", UPGRADE_READ_42404f6)
     html = (html.replace("__DATA__", payload).replace("__DATE__", date.today().strftime("%-d %b %Y"))
 
@@ -240,6 +241,25 @@ def main() -> None:
     OUT.write_text(html)
     print(f"wrote {OUT} ({len(html)//1024} KB)")
 
+
+# The Rust card (notebook entry 43; branch jackdaw-rust-upgrade, notes/decisions/rust_port/first_campaign/). Static text
+# until the first Rust panel rows exist (data/jackdaw_0.2.3/ on the branch); then its table comes from those rows.
+RUST_CARD = (
+    '<p class="note">jackdaw rebuilt the game in Rust (0.2.3). A compatibility layer, checked number for number against '
+    '42404f6 on thousands of recorded states, lets the existing networks play it unchanged, so the first Rust training '
+    'continues shop02 (shop03, hand play unfrozen, and the control shop02x) instead of starting from scratch. No agent '
+    'has been evaluated on the Rust panel yet; every row below this card is still 42404f6 or older.</p>'
+    '<div class="tablewrap"><table>'
+    '<tr><th>Training speed, MacBook, warm start from shop02</th><th class=num>Steps/s per copy</th></tr>'
+    '<tr><td>42404f6 (Python engine), 1 copy, 5 game workers</td><td class=num>251</td></tr>'
+    '<tr><td>Rust 0.2.3, 1 copy, 5 game workers</td><td class=num>62</td></tr>'
+    '<tr><td>Rust 0.2.3, 2 copies side by side, 5 workers each</td><td class=num>58, 63</td></tr>'
+    '<tr><td>Rust 0.2.3, 3 copies side by side, 3 workers each</td><td class=num>49, 56, 50</td></tr>'
+    '</table></div>'
+    '<p class="read"><b>How to read it.</b> Rust trains 4.0&times; slower than the Python engine for this recipe, until '
+    'the speed work (the score API and a native Rust observation) lands; every copy is above the 30 steps/s floor the '
+    'owner set. Next on this card: shop02 replayed on the Rust panel, the baseline shop03 is compared with game seed by '
+    'game seed.</p>')
 
 # Text of the 42404f6 upgrade card; written from the replay (notebook entry "The simulator moves to jackdaw 42404f6").
 UPGRADE_NOTE_42404f6 = ("On 31 Oct 2026 the project moves from jackdaw ca0c061 to 42404f6, upstream main's last Python-engine "
@@ -333,6 +353,13 @@ tr.best td { background: var(--felt-soft); }
 </header>
 
 <div class="tiles" id="tiles"></div>
+
+<div class="grid one">
+  <div class="card" id="rust-0.2.3">
+    <h2>Simulator move in progress: jackdaw 0.2.3 (Rust)</h2>
+    __RUST_CARD__
+  </div>
+</div>
 
 <div class="grid one">
   <div class="card" id="upgrade-42404f6">

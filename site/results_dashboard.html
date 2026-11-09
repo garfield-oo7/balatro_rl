@@ -69,13 +69,20 @@ tr.best td { background: var(--felt-soft); }
 
 <div class="wrap">
 <header>
-  <div class="eyebrow">Balatro RL · Results · updated 8 Nov 2026</div>
+  <div class="eyebrow">Balatro RL · Results · updated 10 Nov 2026</div>
   <h1>What the agents have done so far</h1>
   <p class="take" id="take"></p>
   <p class="crumbs">Every number comes from <code>data/*.csv</code>, produced by <code>scripts/evaluate.py</code> and the TensorBoard logs. Rebuild with <code>scripts/build_results_page.py</code>. Companions: <a href="lab_notebook.html">lab notebook</a> · <a href="https://claude.ai/artifact/Srch9S8XhU41Qm9qrNv2CE">project map</a> · <a href="https://claude.ai/artifact/AeNegG3AcgUxvGq4E2E5iA">RL primer</a>.</p>
 </header>
 
 <div class="tiles" id="tiles"></div>
+
+<div class="grid one">
+  <div class="card" id="rust-0.2.3">
+    <h2>Simulator move in progress: jackdaw 0.2.3 (Rust)</h2>
+    <p class="note">jackdaw rebuilt the game in Rust (0.2.3). A compatibility layer, checked number for number against 42404f6 on thousands of recorded states, lets the existing networks play it unchanged, so the first Rust training continues shop02 (shop03, hand play unfrozen, and the control shop02x) instead of starting from scratch. No agent has been evaluated on the Rust panel yet; every row below this card is still 42404f6 or older.</p><div class="tablewrap"><table><tr><th>Training speed, MacBook, warm start from shop02</th><th class=num>Steps/s per copy</th></tr><tr><td>42404f6 (Python engine), 1 copy, 5 game workers</td><td class=num>251</td></tr><tr><td>Rust 0.2.3, 1 copy, 5 game workers</td><td class=num>62</td></tr><tr><td>Rust 0.2.3, 2 copies side by side, 5 workers each</td><td class=num>58, 63</td></tr><tr><td>Rust 0.2.3, 3 copies side by side, 3 workers each</td><td class=num>49, 56, 50</td></tr></table></div><p class="read"><b>How to read it.</b> Rust trains 4.0&times; slower than the Python engine for this recipe, until the speed work (the score API and a native Rust observation) lands; every copy is above the 30 steps/s floor the owner set. Next on this card: shop02 replayed on the Rust panel, the baseline shop03 is compared with game seed by game seed.</p>
+  </div>
+</div>
 
 <div class="grid one">
   <div class="card" id="upgrade-42404f6">
