@@ -7,7 +7,8 @@ discard_menu=True, actions=640), seed_prefix "SAPI". Whole games from reset seed
 780001-789999, never panel or pilot) until STEPS env steps have been taken (the last game is finished).
 Per step: wall time of env.step only (the policy's predict and the mask read are timed apart). Each hand-play
 decision is classed deterministic or random by rust_score.Scorer(live.clone(), view="honest").deterministic, outside
-the timers. Trajectory hash: sha256 of the action sequence (equal on every arm when the observations are bit-equal).
+the timers (Rust checkouts only; on the frozen 42404f6 checkout, which has no rust_score, every step is "other").
+Trajectory hash: sha256 of the action sequence (equal on every arm when the observations are bit-equal).
 Usage: bench_driver.py PORT ENV CKPT SEED0 STEPS [OUT.json]"""
 from __future__ import annotations
 
@@ -25,8 +26,12 @@ sys.path.insert(0, str(port / "scripts"))
 import torch  # noqa: E402
 from sb3_contrib import MaskablePPO  # noqa: E402
 
-import rust_score as rs  # noqa: E402
 from evaluate import make_env  # noqa: E402
+
+try:
+    import rust_score as rs  # noqa: E402
+except ImportError:  # the 42404f6 checkout: Python engine, no Scorer
+    rs = None
 
 torch.set_num_threads(1)
 FLAGS = {"run07": dict(honest_menu=True), "run10": dict(honest_menu=True, discard_menu=True, actions=640)}
@@ -38,7 +43,8 @@ def check_seed(s: int) -> int:
 
 
 from importlib.metadata import version  # noqa: E402
-rs.set_rng_mode("copy")
+if rs is not None:
+    rs.set_rng_mode("copy")
 env = make_env(seed_prefix="SAPI", **FLAGS[kind])
 model = MaskablePPO.load(ckpt, device="cpu")
 h = hashlib.sha256()
@@ -54,9 +60,9 @@ while n < steps:
     games += 1
     done = False
     while not done:
-        g = env.cache.game
         cls = "other"
-        if (g.phase.value if hasattr(g.phase, "value") else str(g.phase)) == "selecting_hand":
+        g = env.cache.game if rs is not None else None
+        if g is not None and (g.phase.value if hasattr(g.phase, "value") else str(g.phase)) == "selecting_hand":
             sc = rs.Scorer(g.clone(), view="honest")
             cls = "det" if sc.deterministic else "random"
             routes[getattr(sc, "route", "dict")] = routes.get(getattr(sc, "route", "dict"), 0) + 1
@@ -83,10 +89,15 @@ def summ(xs):
 
 
 env_s = sum(sum(v) for v in t_step.values())
-row = {"engine": f"jackdaw {version('jackdaw')}", "env": kind, "ckpt": Path(ckpt).name, "steps": n, "games": games,
+try:
+    from reevaluate import jackdaw_commit  # the 42404f6 checkout labels its engine by commit
+    engine = f"jackdaw {version('jackdaw')} ({jackdaw_commit()[:7]})" if rs is None else f"jackdaw {version('jackdaw')}"
+except Exception:  # noqa: BLE001
+    engine = f"jackdaw {version('jackdaw')}"
+row = {"engine": engine, "env": kind, "ckpt": Path(ckpt).name, "steps": n, "games": games,
        "seeds": [seeds[0], seeds[-1]], "traj": h.hexdigest()[:16], "wall_s": round(wall, 2),
        "env_steps_per_s": round(n / env_s, 1), "steps_per_s_with_policy": round(n / (env_s + t_pred), 1),
-       "predict_s": round(t_pred, 2), "route_setting": getattr(rs, "score_route", lambda: "head")(), "scorers": routes,
+       "predict_s": round(t_pred, 2), "route_setting": getattr(rs, "score_route", lambda: "head" if rs is not None else "python")(), "scorers": routes,
        **{k: summ(v) for k, v in t_step.items()}}
 print(json.dumps(row))
 if out:
