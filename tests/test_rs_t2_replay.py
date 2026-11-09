@@ -70,6 +70,9 @@ def test_t2_tapes_replay_gated_classified_and_deck_order_equal():
     assert agg["obs_steps_differ"] == 0, agg["obs_cols"]
     assert not [d for d in agg["first_table_diffs"] if d["gated"]], agg["first_table_diffs"]
     assert agg["key_unexplained"] == [], agg["key_unexplained"][:5]
+    # Stage 2 decision 18: the face-down fraction is counted in every phase, so the class that held 760014 is gone
+    assert not [k for k, n in agg["key_classified"].items() if k.endswith("|K2_facedown_outside_hand_play") and n], \
+        agg["key_classified"]
     assert agg["deck"]["gated_fronts_equal"] == agg["deck"]["gated_steps"] == agg["gated_steps"]
     assert agg["hand_play_gated"] >= 1000, agg["hand_play_gated"]
     # every Stage 2 key was compared on many gated steps

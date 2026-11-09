@@ -170,7 +170,12 @@ recipe change, so it needs its own pre-registered experiment. It goes to the own
     - **Measured costs:** `to_dict` 1.26 ms, `replace_state` 1.54 ms. The plan's forecast underestimated the cost of one
       board build relative to 42404f6's in-memory copy.
     - **Estimate for sharing the avoidable reads** (not measured): about 320 and 50 steps/s. That is a small Stage 2
-      fix within the design. Routes beyond that (A-D in `notes_11_13.md`; the owner page at
+      fix within the design.
+    - **Owner decision (9 Nov), after the explainer page.** The owner authorised a score-with-edits addition to jackdaw's
+      Rust code: in a locally built wheel now, and as one upstream PR against `dev`, council-reviewed before filing. The
+      thread on branch `jackdaw-score-api` is gathering facts and planning; the plan goes to the owner before anything is
+      built. The patched wheel is a plan amendment, folded in after this gate. Sharing the avoidable reads is not built in
+      Stage 2; it is superseded by that work. Routes beyond that (A-D in `notes_11_13.md`; the owner page at
       https://lostcase.taile462c1.ts.net:10040/) are an amendment: an optimisation step after Stage 2, gated bit-equal
       to Stage 2's recorded A/T/C outputs, before retraining. That goes to the owner. Route D, an upstream API, also
       needs the owner's approval to file.
@@ -232,6 +237,26 @@ switched-off board gives 42404f6's values. The Lua lines were checked by the coo
 | G40: Orbital Tag hands rolled at blind select | G40 | `test_rs_rulefix_g40_native.py` (native lockstep 13 / 13); the converter refuses the transfer (decision 8) | fixture only |
 
 `dollar_buffer` was pre-named in plan section 1, and its gate is reproduced (44 / 44).
+
+## Obligations from Stages 0 and 1 that land here
+
+| Obligation (source) | Evidence |
+|---|---|
+| `lucky_money` stream search sized to the worst-case roll count; after-preview advance check; no relevant roll exactly 0.0; fail closed (`stage0.md` obligations) | `notes_54.md` "Stream edits"; `tests/test_rs_score_bounds.py::test_lucky_roll_bound_counts_retriggers`, `::test_stream_edit_exact_and_its_control` |
+| Two-Oops Lucky fixture (`normal` 4) and retrigger cases (Red seal, Dusk, Seltzer, Hack, Sock and Buskin, Chad, Blueprint/Brainstorm) | 2.3 bounds family (30 records: Lucky at `normal` 1, 4, 8, 16, the retrigger cases; `notes_54.md`:190-199) |
+| The (i) `dollars` overwrite labelled a total-only switched-effect control | `notes_54.md` (`dollar_buffer` gate), 44 / 44 |
+| Stencil/Swashbuckler on a real Crimson Heart state | `tests/test_rs_rulefix_crimson.py`; `stage0.md` row corrected |
+| G12 and G40 evidence rows | admission table; `test_rs_rulefix_g12.py`, `test_rs_rulefix_g40*.py` (decision 8) |
+| `blind.prepped` with Fish and Crimson Heart (field audit A3) | `notes_12.md` item 9 (first play after the deal, both engines equal) |
+| Converter classes B and C; `shop_free` from tape memory; G12-obs without test-local normalisation | `tests/test_rs_convert*.py`, `test_rs_convert_g12.py`; P1 G42 events 46 -> 44 |
+| Stage 1 table gate rerun on the final converter | step 10 counts above, unchanged |
+| `test_run10_recipe.py` menu part | `tests/test_rs_discard_recipe.py` |
+| The Stage 2 `raw_state` readers (`hand_features.py`, `discard_fixture.py`) | both read `StateCache`; `raw_state` is gone (`hand_features.py:32, 230`) |
+| Zero skips at gate runs (Sol, Stage 1) | the final strict run with `-rfEs`: 398 passed, no SKIPPED line (decision log, commit 69b623b) |
+
+The "Follow-up" sections of the build notes supersede their original tables where they differ. For example, G23, G27
+and the debuffed targets in `notes_9_10.md`'s first table read "owner questions"; decision 9 rules them to be council
+admissions.
 
 ## Open items and limits
 
