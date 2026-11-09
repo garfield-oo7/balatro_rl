@@ -1,0 +1,854 @@
+{
+ "provenance": {
+  "platform": "macOS-27.0.1-arm64-arm-64bit-Mach-O",
+  "python": "3.13.14",
+  "numpy": "2.5.4",
+  "gymnasium": "1.4.0",
+  "torch": "2.14.1",
+  "stable_baselines3": "2.9.0",
+  "sb3_contrib": "2.9.0",
+  "jackdaw": "0.2.3+scoreapi.597d581",
+  "balatro_native": "0.1.0",
+  "jackdaw._core.sha256": "1daf75106262c651f88d4eacf842d02f86b79778b11e8a4071c24a61e16915c3",
+  "balatro_native._native.sha256": "cd09b0d1a5240d33e653e7ae3bf0d479b883eea2fd5c72d2e11902e3daf2864f",
+  "port_commit": null
+ },
+ "results": [
+  {
+   "case": "idle_only_fallback",
+   "env": "run10",
+   "seed": 789001,
+   "result": "PASS",
+   "steps_compared": 9,
+   "branches": {
+    "memo_absent": 6,
+    "phase:blind_select->selecting_hand": 2,
+    "idle_only_fallback": 1,
+    "memo_positive": 3,
+    "discard_menu_drawn": 2
+   },
+   "notes": [
+    {
+     "t": 2,
+     "inject": "hand cards moved to the discard pile + 2 eternal jokers: only SwapJokers entries (idle), hands left 4"
+    }
+   ],
+   "seconds": 0.11
+  },
+  {
+   "case": "idle_hands0_discards0",
+   "env": "run10",
+   "seed": 789031,
+   "result": "PASS",
+   "steps_compared": 2,
+   "branches": {
+    "memo_absent": 2,
+    "phase:blind_select->selecting_hand": 1
+   },
+   "notes": [
+    {
+     "t": 2,
+     "inject": "hands_left = discards_left = 0 (hand kept)",
+     "exception_both": [
+      "IllegalActionError",
+      "no hands left"
+     ]
+    }
+   ],
+   "seconds": 0.02
+  },
+  {
+   "case": "idle_only_fallback_bell",
+   "env": "run10",
+   "seed": 789002,
+   "result": "PASS",
+   "steps_compared": 3,
+   "branches": {
+    "memo_absent": 3,
+    "bell_forced_card": 1,
+    "phase:blind_select->selecting_hand": 1
+   },
+   "notes": [
+    {
+     "t": 1,
+     "inject": "boss up next: Cerulean Bell"
+    },
+    {
+     "t": 3,
+     "inject": "hands_left = discards_left = 0 under the Bell (forced card kept)",
+     "exception_both": [
+      "IllegalActionError",
+      "no hands left"
+     ]
+    }
+   ],
+   "seconds": 0.03
+  },
+  {
+   "case": "idle_only_fallback_bell_empty_hand",
+   "env": "run10",
+   "seed": 789032,
+   "result": "PASS",
+   "steps_compared": 5,
+   "branches": {
+    "memo_absent": 5,
+    "bell_forced_card": 1,
+    "phase:blind_select->selecting_hand": 2,
+    "dead_end:selecting_hand": 1
+   },
+   "notes": [
+    {
+     "t": 1,
+     "inject": "boss up next: Cerulean Bell"
+    },
+    {
+     "t": 3,
+     "inject": "hand emptied under the Bell: empty table (dead end next)"
+    }
+   ],
+   "seconds": 0.05
+  },
+  {
+   "case": "bell_natural_play",
+   "env": "run10",
+   "seed": 789003,
+   "result": "PASS",
+   "steps_compared": 10,
+   "branches": {
+    "memo_absent": 6,
+    "bell_forced_card": 7,
+    "phase:blind_select->selecting_hand": 1,
+    "memo_positive": 3,
+    "discard_menu_drawn": 3,
+    "phase:selecting_hand->game_over": 1,
+    "game_over": 1
+   },
+   "notes": [
+    {
+     "t": 1,
+     "inject": "boss up next: Cerulean Bell"
+    }
+   ],
+   "seconds": 0.11
+  },
+  {
+   "case": "aura_consumable_without_editions",
+   "env": "run10",
+   "seed": 789004,
+   "result": "PASS",
+   "steps_compared": 11,
+   "branches": {
+    "memo_absent": 7,
+    "phase:blind_select->selecting_hand": 2,
+    "aura_consumable_without_editions": 1,
+    "memo_positive": 3,
+    "discard_menu_drawn": 2,
+    "discard_tied_best": 1,
+    "phase:selecting_hand->game_over": 1,
+    "game_over": 1
+   },
+   "notes": [
+    {
+     "t": 2,
+     "inject": "debug_add c_aura (hand has no editions)"
+    }
+   ],
+   "seconds": 0.14
+  },
+  {
+   "case": "aura_consumable_with_editions",
+   "env": "run10",
+   "seed": 789005,
+   "result": "PASS",
+   "steps_compared": 11,
+   "branches": {
+    "memo_absent": 7,
+    "phase:blind_select->selecting_hand": 2,
+    "aura_consumable_with_editions": 1,
+    "memo_positive": 3,
+    "discard_menu_drawn": 3,
+    "phase:selecting_hand->game_over": 1,
+    "game_over": 1
+   },
+   "notes": [
+    {
+     "t": 2,
+     "inject": "debug_add c_aura + foil H_A + holo S_K into hand"
+    }
+   ],
+   "seconds": 0.15
+  },
+  {
+   "case": "aura_pack_without_editions",
+   "env": "run10",
+   "seed": 789006,
+   "result": "PASS",
+   "steps_compared": 13,
+   "branches": {
+    "memo_absent": 9,
+    "phase:blind_select->pack_opening": 2,
+    "aura_pack_without_editions": 1,
+    "phase:pack_opening->blind_select": 1,
+    "phase:blind_select->selecting_hand": 1,
+    "memo_positive": 3,
+    "discard_menu_drawn": 3,
+    "discard_tied_best": 2,
+    "phase:selecting_hand->game_over": 1,
+    "game_over": 1
+   },
+   "notes": [
+    {
+     "t": 1,
+     "inject": "Small blind tag = tag_ethereal"
+    },
+    {
+     "t": 3,
+     "inject": "pack card 0 -> c_aura"
+    }
+   ],
+   "seconds": 0.13
+  },
+  {
+   "case": "aura_pack_with_editions",
+   "env": "run10",
+   "seed": 789007,
+   "result": "PASS",
+   "steps_compared": 13,
+   "branches": {
+    "memo_absent": 9,
+    "phase:blind_select->pack_opening": 2,
+    "aura_pack_with_editions": 1,
+    "phase:pack_opening->blind_select": 1,
+    "phase:blind_select->selecting_hand": 1,
+    "memo_positive": 3,
+    "discard_menu_drawn": 3,
+    "phase:selecting_hand->game_over": 1,
+    "game_over": 1
+   },
+   "notes": [
+    {
+     "t": 1,
+     "inject": "Small blind tag = tag_ethereal"
+    },
+    {
+     "t": 3,
+     "inject": "pack card 0 -> c_aura; hand cards 0-1 polychrome"
+    }
+   ],
+   "seconds": 0.15
+  },
+  {
+   "case": "whole_table_subsample_640",
+   "env": "run10",
+   "seed": 789008,
+   "result": "PASS",
+   "steps_compared": 9,
+   "branches": {
+    "memo_absent": 6,
+    "phase:blind_select->selecting_hand": 2,
+    "table_over_640_subsample": 1,
+    "memo_positive": 3,
+    "discard_menu_drawn": 2,
+    "discard_tied_best": 1
+   },
+   "notes": [
+    {
+     "t": 2,
+     "inject": "11-card hand (3 cards moved from the deck) + c_star"
+    }
+   ],
+   "seconds": 0.09
+  },
+  {
+   "case": "whole_table_subsample_500_run07",
+   "env": "run07",
+   "seed": 789009,
+   "result": "PASS",
+   "steps_compared": 9,
+   "branches": {
+    "memo_absent": 6,
+    "phase:blind_select->selecting_hand": 2,
+    "memo_positive": 3
+   },
+   "notes": [
+    {
+     "t": 2,
+     "inject": "11-card hand + c_star (run07, A=500)"
+    }
+   ],
+   "seconds": 0.1
+  },
+  {
+   "case": "facedown_debuffed_232",
+   "env": "run10",
+   "seed": 789010,
+   "result": "PASS",
+   "steps_compared": 11,
+   "branches": {
+    "memo_absent": 7,
+    "phase:blind_select->selecting_hand": 2,
+    "facedown_in_play": 4,
+    "facedown_plus_faceup_debuffed_232": 4,
+    "memo_positive": 3,
+    "discard_menu_drawn": 3,
+    "discard_tied_best": 1,
+    "phase:selecting_hand->game_over": 1,
+    "game_over": 1
+   },
+   "notes": [
+    {
+     "t": 1,
+     "inject": "boss up next: The Club (clubs debuffed)"
+    },
+    {
+     "t": 3,
+     "inject": "two non-club hand cards face down under The Club"
+    }
+   ],
+   "seconds": 0.14
+  },
+  {
+   "case": "discard_short_deck",
+   "env": "run10",
+   "seed": 789011,
+   "result": "PASS",
+   "steps_compared": 9,
+   "branches": {
+    "memo_absent": 2,
+    "phase:blind_select->selecting_hand": 1,
+    "memo_positive": 6,
+    "score_check": 4,
+    "discard_menu_drawn": 1,
+    "discard_short_deck": 1,
+    "discard_empty_deck": 4,
+    "phase:selecting_hand->game_over": 1,
+    "game_over": 1
+   },
+   "notes": [
+    {
+     "t": 3,
+     "inject": "deck cut to 3 cards (rest to the discard pile), blind chips 100000 (no play clears)"
+    }
+   ],
+   "seconds": 0.08
+  },
+  {
+   "case": "discard_empty_deck",
+   "env": "run10",
+   "seed": 789012,
+   "result": "PASS",
+   "steps_compared": 8,
+   "branches": {
+    "memo_absent": 2,
+    "phase:blind_select->selecting_hand": 1,
+    "memo_positive": 5,
+    "discard_menu_drawn": 1,
+    "score_check": 3,
+    "discard_empty_deck": 4,
+    "phase:selecting_hand->game_over": 1,
+    "game_over": 1
+   },
+   "notes": [
+    {
+     "t": 3,
+     "inject": "deck emptied into the discard pile, blind chips 100000"
+    }
+   ],
+   "seconds": 0.06
+  },
+  {
+   "case": "consumables_over_2",
+   "env": "run10",
+   "seed": 789013,
+   "result": "PASS",
+   "steps_compared": 10,
+   "branches": {
+    "memo_absent": 6,
+    "phase:blind_select->selecting_hand": 2,
+    "consumables_over_2_rows_dropped": 8,
+    "memo_positive": 3,
+    "discard_menu_drawn": 3,
+    "phase:selecting_hand->game_over": 1,
+    "game_over": 1,
+    "score_check": 1
+   },
+   "notes": [
+    {
+     "t": 2,
+     "inject": "4 planets: consumables 4 > 2 rows"
+    }
+   ],
+   "seconds": 0.11
+  },
+  {
+   "case": "pack_cards_over_5",
+   "env": "run10",
+   "seed": 789014,
+   "result": "PASS",
+   "steps_compared": 10,
+   "branches": {
+    "memo_absent": 8,
+    "phase:blind_select->pack_opening": 2,
+    "pack_cards_over_5_rows_dropped": 1,
+    "phase:pack_opening->blind_select": 1,
+    "phase:blind_select->selecting_hand": 1,
+    "memo_positive": 2,
+    "discard_menu_drawn": 2,
+    "score_check": 1
+   },
+   "notes": [
+    {
+     "t": 1,
+     "inject": "Small blind tag = tag_ethereal"
+    },
+    {
+     "t": 3,
+     "inject": "pack cards extended to > 5 (5 spectral cards made by debug_add)"
+    }
+   ],
+   "seconds": 0.1
+  },
+  {
+   "case": "shop_over_cap_shop_phase",
+   "env": "shop03",
+   "seed": 789015,
+   "result": "PASS",
+   "steps_compared": 16,
+   "branches": {
+    "memo_absent": 3,
+    "phase:blind_select->selecting_hand": 3,
+    "phase:selecting_hand->round_eval": 1,
+    "score_check": 1,
+    "phase:round_eval->shop": 2,
+    "jokers_over_5_rows_dropped": 11,
+    "shop_table_over_cap:shop": 3,
+    "phase:shop->blind_select": 1,
+    "memo_positive": 3,
+    "memo_stale_across_blind": 1,
+    "discard_menu_drawn": 2,
+    "discard_tied_best": 2
+   },
+   "notes": [
+    {
+     "t": 2,
+     "inject": "chips = blind chips"
+    },
+    {
+     "t": 5,
+     "inject": "10 negative jokers + 2 planets + $500 in the shop"
+    }
+   ],
+   "seconds": 0.2
+  },
+  {
+   "case": "shop_over_cap_pack_phase",
+   "env": "shop03",
+   "seed": 789016,
+   "result": "PASS",
+   "steps_compared": 9,
+   "branches": {
+    "memo_absent": 7,
+    "shop_table_over_cap:pack_opening": 1,
+    "phase:blind_select->pack_opening": 1,
+    "phase:pack_opening->blind_select": 1,
+    "phase:blind_select->selecting_hand": 1,
+    "memo_positive": 2,
+    "discard_menu_drawn": 2
+   },
+   "notes": [
+    {
+     "t": 1,
+     "inject": "Small blind tag = tag_charm (Mega Arcana pack)"
+    }
+   ],
+   "seconds": 0.1
+  },
+  {
+   "case": "shop03_dead_end_in_shop",
+   "env": "shop03",
+   "seed": 789017,
+   "result": "PASS",
+   "steps_compared": 6,
+   "branches": {
+    "memo_absent": 3,
+    "phase:blind_select->selecting_hand": 2,
+    "phase:selecting_hand->round_eval": 1,
+    "score_check": 1,
+    "phase:round_eval->shop": 1,
+    "dead_end:shop": 1
+   },
+   "notes": [
+    {
+     "t": 2,
+     "inject": "chips = blind chips"
+    }
+   ],
+   "seconds": 0.05
+  },
+  {
+   "case": "shop03_dead_end_in_pack",
+   "env": "shop03",
+   "seed": 789018,
+   "result": "PASS",
+   "steps_compared": 4,
+   "branches": {
+    "memo_absent": 4,
+    "phase:blind_select->pack_opening": 1,
+    "dead_end:pack_opening": 1
+   },
+   "notes": [
+    {
+     "t": 1,
+     "inject": "tag_charm"
+    }
+   ],
+   "seconds": 0.03
+  },
+  {
+   "case": "rr21_free_reroll_zero",
+   "env": "run10",
+   "seed": 789019,
+   "result": "PASS",
+   "steps_compared": 7,
+   "branches": {
+    "memo_absent": 6,
+    "phase:blind_select->selecting_hand": 1,
+    "rr21_zero_free_reroll": 5,
+    "memo_positive": 1
+   },
+   "notes": [
+    {
+     "t": 1,
+     "inject": "temp_reroll_cost = 0 (a D6 Tag fired) + Chaos the Clown (free reroll at SelectBlind)"
+    }
+   ],
+   "seconds": 0.06
+  },
+  {
+   "case": "rr21_positive",
+   "env": "run10",
+   "seed": 789020,
+   "result": "PASS",
+   "steps_compared": 7,
+   "branches": {
+    "memo_absent": 6,
+    "phase:blind_select->selecting_hand": 1,
+    "rr21_written": 5,
+    "memo_positive": 1,
+    "discard_menu_drawn": 1,
+    "discard_tied_best": 1
+   },
+   "notes": [
+    {
+     "t": 1,
+     "inject": "temp_reroll_cost = 0, no Chaos"
+    }
+   ],
+   "seconds": 0.07
+  },
+  {
+   "case": "rr21_game_over",
+   "env": "run10",
+   "seed": 789021,
+   "result": "PASS",
+   "steps_compared": 5,
+   "branches": {
+    "memo_absent": 4,
+    "phase:blind_select->selecting_hand": 2,
+    "rr21_written": 2,
+    "phase:selecting_hand->game_over": 1,
+    "game_over": 1,
+    "score_check": 1
+   },
+   "notes": [
+    {
+     "t": 1,
+     "inject": "temp_reroll_cost = 0"
+    },
+    {
+     "t": 3,
+     "inject": "one hand left"
+    }
+   ],
+   "seconds": 0.05
+  },
+  {
+   "case": "chance_blueprint_bloodstone_lucky_redseal",
+   "env": "run10",
+   "seed": 789022,
+   "result": "PASS",
+   "steps_compared": 10,
+   "branches": {
+    "memo_absent": 3,
+    "phase:blind_select->selecting_hand": 2,
+    "phase:selecting_hand->round_eval": 1,
+    "fired:joker:j_blueprint(on c_base):x_mult": 1,
+    "fired:joker:j_bloodstone(on c_base):x_mult": 1,
+    "fired:card:m_lucky+Red:chips": 2,
+    "fired:card:m_lucky+Red:mult": 2,
+    "fired:card:m_lucky+Red:dollars": 2,
+    "fired:joker:j_blueprint(on m_lucky+Red):x_mult": 2,
+    "fired:joker:j_bloodstone(on m_lucky+Red):x_mult": 2,
+    "fired:retrigger:m_lucky+Red->m_lucky+Red": 1,
+    "fired:card:m_glass:chips": 1,
+    "fired:card:m_glass:x_mult": 1,
+    "fired:joker:j_blueprint(on m_glass):x_mult": 1,
+    "fired:joker:j_bloodstone(on m_glass):x_mult": 1,
+    "fired:destroyed:m_glass": 1,
+    "phase:round_eval->shop": 1,
+    "phase:shop->pack_opening": 1,
+    "phase:pack_opening->shop": 1
+   },
+   "notes": [
+    {
+     "t": 2,
+     "inject": "jokers ['j_blueprint', 'j_bloodstone'], cards [('H_5', {'seal': 'Red', 'enhancement': 'm_lucky'}), ('H_5', {'enhancement': 'm_glass'})], probabilities_normal 1000"
+    }
+   ],
+   "seconds": 0.09
+  },
+  {
+   "case": "chance_brainstorm_space_hack_glass",
+   "env": "run10",
+   "seed": 789023,
+   "result": "PASS",
+   "steps_compared": 10,
+   "branches": {
+    "memo_absent": 3,
+    "phase:blind_select->selecting_hand": 2,
+    "phase:selecting_hand->round_eval": 1,
+    "score_check": 1,
+    "fired:level_up:j_space": 1,
+    "fired:level_up:j_brainstorm": 1,
+    "fired:card:m_lucky:chips": 2,
+    "fired:card:m_lucky:mult": 2,
+    "fired:card:m_lucky:dollars": 2,
+    "fired:retrigger:j_hack->m_lucky": 1,
+    "fired:card:m_glass:chips": 2,
+    "fired:card:m_glass:x_mult": 2,
+    "fired:retrigger:j_hack->m_glass": 1,
+    "fired:destroyed:m_glass": 1,
+    "phase:round_eval->shop": 1,
+    "phase:shop->pack_opening": 1,
+    "phase:pack_opening->shop": 1
+   },
+   "notes": [
+    {
+     "t": 2,
+     "inject": "jokers ['j_space', 'j_brainstorm', 'j_hack'], cards [('S_3', {'enhancement': 'm_lucky'}), ('D_3', {'enhancement': 'm_glass'})], probabilities_normal 1000"
+    }
+   ],
+   "seconds": 0.08
+  },
+  {
+   "case": "chance_dusk_business_reserved_8ball",
+   "env": "run10",
+   "seed": 789024,
+   "result": "PASS",
+   "steps_compared": 10,
+   "branches": {
+    "memo_absent": 3,
+    "phase:blind_select->selecting_hand": 2,
+    "phase:selecting_hand->round_eval": 1,
+    "fired:card:m_lucky:chips": 2,
+    "fired:card:m_lucky:mult": 2,
+    "fired:card:m_lucky:dollars": 2,
+    "fired:joker:j_business(on m_lucky):dollars": 2,
+    "fired:retrigger:j_dusk->m_lucky": 1,
+    "fired:joker:j_reserved_parking(on c_base):dollars": 1,
+    "fired:joker:j_misprint:mult": 1,
+    "phase:round_eval->shop": 1,
+    "phase:shop->pack_opening": 1
+   },
+   "notes": [
+    {
+     "t": 2,
+     "inject": "final hand; Dusk, Business Card, Reserved Parking, 8 Ball, Misprint; lucky K, glass 8, Q"
+    }
+   ],
+   "seconds": 0.08
+  },
+  {
+   "case": "chance_natural_odds_lucky_glass",
+   "env": "run10",
+   "seed": 789025,
+   "result": "PASS",
+   "steps_compared": 10,
+   "branches": {
+    "memo_absent": 3,
+    "phase:blind_select->selecting_hand": 2,
+    "memo_positive": 4,
+    "fired:joker:j_misprint:mult": 2,
+    "phase:selecting_hand->round_eval": 1,
+    "phase:round_eval->shop": 1
+   },
+   "notes": [
+    {
+     "t": 2,
+     "inject": "jokers ['j_blueprint', 'j_bloodstone', 'j_misprint'], cards [('H_5', {'seal': 'Red', 'enhancement': 'm_lucky'}), ('H_6', {'enhancement': 'm_lucky'}), ('H_7', {'enhancement': 'm_glass'})], probabilities_normal None"
+    }
+   ],
+   "seconds": 0.08
+  },
+  {
+   "case": "chance_8ball_blueprint",
+   "env": "run10",
+   "seed": 789033,
+   "result": "PASS",
+   "steps_compared": 10,
+   "branches": {
+    "memo_absent": 3,
+    "phase:blind_select->selecting_hand": 2,
+    "memo_positive": 6,
+    "score_check": 1,
+    "fired:consumable_created:c_fool,c_emperor": 1,
+    "discard_menu_drawn": 5,
+    "discard_tied_best": 5,
+    "phase:selecting_hand->game_over": 1,
+    "game_over": 1
+   },
+   "notes": [
+    {
+     "t": 2,
+     "inject": "Blueprint (copies 8 Ball), 8 Ball, Oops! All 6s; two 8s added; probabilities_normal 1000"
+    }
+   ],
+   "seconds": 0.19
+  },
+  {
+   "case": "wheel_facedown_draws",
+   "env": "run10",
+   "seed": 789026,
+   "result": "PASS",
+   "steps_compared": 10,
+   "branches": {
+    "memo_absent": 6,
+    "facedown_in_play": 2,
+    "phase:blind_select->selecting_hand": 1,
+    "memo_positive": 3,
+    "discard_menu_drawn": 3,
+    "discard_tied_best": 2,
+    "phase:selecting_hand->game_over": 1,
+    "game_over": 1
+   },
+   "notes": [
+    {
+     "t": 1,
+     "inject": "boss up next: The Wheel"
+    }
+   ],
+   "seconds": 0.13
+  },
+  {
+   "case": "memo_stale_across_blind",
+   "env": "run10",
+   "seed": 789027,
+   "result": "PASS",
+   "steps_compared": 12,
+   "branches": {
+    "memo_absent": 2,
+    "phase:blind_select->selecting_hand": 2,
+    "memo_positive": 7,
+    "discard_menu_drawn": 6,
+    "score_check": 3,
+    "phase:selecting_hand->round_eval": 1,
+    "phase:round_eval->shop": 1,
+    "phase:shop->blind_select": 1,
+    "memo_stale_across_blind": 4,
+    "discard_tied_best": 4
+   },
+   "notes": [
+    {
+     "t": 3,
+     "inject": "chips = blind chips"
+    }
+   ],
+   "seconds": 0.16
+  },
+  {
+   "case": "memo_zero",
+   "env": "run10",
+   "seed": 789028,
+   "result": "PASS",
+   "steps_compared": 7,
+   "branches": {
+    "memo_absent": 3,
+    "phase:blind_select->selecting_hand": 2,
+    "memo_zero": 3,
+    "score_check": 1,
+    "phase:selecting_hand->game_over": 1,
+    "game_over": 1
+   },
+   "notes": [
+    {
+     "t": 2,
+     "inject": "discards_left = 0 before the first play"
+    }
+   ],
+   "seconds": 0.06
+  },
+  {
+   "case": "voucher_and_shop_transitions",
+   "env": "shop03",
+   "seed": 789029,
+   "result": "PASS",
+   "steps_compared": 16,
+   "branches": {
+    "memo_absent": 3,
+    "phase:blind_select->selecting_hand": 3,
+    "phase:selecting_hand->round_eval": 1,
+    "score_check": 1,
+    "phase:round_eval->shop": 2,
+    "voucher_redeemed": 1,
+    "phase:shop->pack_opening": 1,
+    "phase:pack_opening->shop": 1,
+    "phase:shop->blind_select": 1,
+    "memo_positive": 4,
+    "memo_stale_across_blind": 2,
+    "discard_menu_drawn": 3,
+    "discard_tied_best": 1,
+    "phase:selecting_hand->game_over": 1,
+    "game_over": 1
+   },
+   "notes": [
+    {
+     "t": 2,
+     "inject": "chips = blind chips"
+    },
+    {
+     "t": 5,
+     "inject": "$200 in the shop"
+    }
+   ],
+   "seconds": 0.18
+  },
+  {
+   "case": "facedown_outside_play_game_over",
+   "env": "run10",
+   "seed": 789030,
+   "result": "PASS",
+   "steps_compared": 5,
+   "branches": {
+    "memo_absent": 4,
+    "facedown_in_play": 2,
+    "all_facedown": 2,
+    "phase:blind_select->selecting_hand": 2,
+    "facedown_outside_play:game_over": 1,
+    "all_facedown:game_over": 1,
+    "phase:selecting_hand->game_over": 1,
+    "game_over": 1
+   },
+   "notes": [
+    {
+     "t": 1,
+     "inject": "boss up next: The House (first hand face down)"
+    },
+    {
+     "t": 3,
+     "inject": "one hand left"
+    }
+   ],
+   "seconds": 0.04
+  }
+ ]
+}

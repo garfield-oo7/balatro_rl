@@ -200,6 +200,31 @@ impl NativeEnv {
         Ok(StepOut { obs, reward, terminated, truncated, info })
     }
 
+    /// G9 injection (W3, `build/inject_steps.py`, additive): replace the live game's state with `snapshot_text` the
+    /// way `_core.Game.replace_state(text)` does (same phase required; the runtime kept), then refresh the stack with
+    /// the calls the Python side's `py_refresh` makes after its own `replace_state`:
+    /// BalatroEnvironment `_state = env_view(...)` (here `BaseEnv::set_game`: mask and `StateSummary`), CompatGymEnv
+    /// `_enumerate_actions` (table RNG draws), `_build_obs`, `obs_compat.apply(glob, game)` with the reset defaults
+    /// (`prev_state=None, action_type=None`), RunWrapper `_last_obs = obs`, HandSummaryWrapper `_augment`,
+    /// ShopActionsWrapper `_augment`. Counters, the episode stats, RunWrapper's fields, the memo, the score check and
+    /// `over_cap`'s earlier counts are left as they are (the over-cap counter may count this observation, as `_augment`
+    /// does). Not a training path.
+    pub fn inject_snapshot(&mut self, snapshot_text: &str) -> Result<Obs, ObsError> {
+        let v: serde_json::Value =
+            serde_json::from_str(snapshot_text).map_err(|e| ObsError::Value(format!("snapshot: bad JSON: {e}")))?;
+        let mut g = self.base.game()?.clone();
+        crate::engine::replace_state(&mut g, &v)?;
+        self.base.set_game(g);
+        self.enumerate(false)?;
+        let mut obs = BaseObs::default();
+        self.base.encode(&mut obs)?;
+        self.ws.obs_compat.apply(&mut obs.global, self.base.game()?, None, None)?;
+        self.last_base = obs;
+        let mut out = self.augment()?;
+        self.augment_shop(&mut out)?;
+        Ok(out)
+    }
+
     /// `_augment_honest(obs, cache, phase)` on the last base observation.
     fn augment(&mut self) -> Result<Obs, ObsError> {
         let a = self.cfg.actions;
