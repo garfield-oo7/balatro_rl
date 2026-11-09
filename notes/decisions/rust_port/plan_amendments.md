@@ -18,3 +18,21 @@ The frozen plan file stays unchanged. Each amendment below names its source and 
   - No CSV-writing script (`scripted_shop.py --record`, `reevaluate.py`) runs while shop03's main checkout is writing
     its own CSVs, unless the two write different files. This is checked before Stage 5 launches.
   - shop03 and `main` are not touched.
+
+## A3 (owner, 9 Nov 2026, about 17:50 SGT): score API on the Mac now; scope extended to shop boards
+
+- **The owner's answer:** "Yes to both". The two questions:
+  1. install Rust on the Mac now and move the score API's heavy checks there;
+  2. extend the score API to the shop's what-if boards, as a second step once the first part is proven.
+- **What changes:**
+  - The Mac install no longer waits for the fold-in. The score API build thread gets at most 4 Mac processes, in its
+    own mirror `~/jru/wt_sapi`.
+  - The score API scope grows from the Stage 2 menus to the Stage 3 shop boards (Valuation, `BoardSequence`,
+    lookahead) as a second step. That step needs its own facts, advisor and plan, and the owner's approval before it is
+    built.
+- **What does not change:**
+  - The shop-board step is additive: the `from_dict` pad route stays, and a capability check selects the new route.
+  - Its oracle is Stage 3's recorded outputs.
+  - The first part stays one upstream PR, as authorised. Whether the shop step joins that PR or becomes a follow-up PR
+    is a question for the owner in the new plan.
+- **Relayed to:** the score API build thread (`mcp:9edc5e71…`), with steer `jru-owner-scoreapi-mac-shop-1`.
