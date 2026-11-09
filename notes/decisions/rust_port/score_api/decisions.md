@@ -100,4 +100,8 @@ retraining the seeds on rust."
 |---|---|---|
 | 22 | "Try to build using multiple subagents in parallel and see what can be done ... The main idea is to have everything rust native. No need to ask me for approval if there are no blocking questions" | The native thread (`rust-native-obs`) goes facts, advisor plan, build without waiting for the owner, unless a question blocks. It splits the build across parallel Opus 5.5 sub-agents (no Fable), each on its own piece in its own worktree, with an integration step and the bit-equality oracle as the gate. Machine limits stay: Mac at most 4 processes in total across all sub-agents (builds and runs serialized through one queue); no builds or runs on Linux (editing code there is fine). Reviews: GPT-6.1-Sol |
 
+## Owner instruction, 10 Nov 2026: Sol reviews in fast mode
+
+| # | Instruction | Rule taken from it |
+|---|---|---|
 | 23 | "all sol reviews to run in fast mode" (owner, 10 Nov) | Every GPT-6.1-Sol review uses `serviceTier: priority` (T3's "Fast", 2x speed) with reasoningEffort high; already the case for the PR review round 1 (`sapi-pr-sol-r1`), and sent to the native thread |

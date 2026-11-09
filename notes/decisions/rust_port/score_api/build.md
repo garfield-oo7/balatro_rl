@@ -1,6 +1,7 @@
-# Score API: build report (in progress, 9 Nov 2026)
+# Score API: build report (final, 10 Nov 2026)
 
-Opus 5.5 build thread on `jackdaw-score-api`. This file grows as the gates finish; the final version replaces it.
+Opus 5.5 build thread on `jackdaw-score-api`. Gates 4.1-4.5 pass; the upstream PR is filed (#46); the speed gate
+is measured and, under A9, no longer gates training. Open items are at the end.
 
 ## Provenance of the control wheel and `py-rust023-local` (owner question, via the coordinator, 13:20 SGT)
 
@@ -65,6 +66,14 @@ Comparison with the reference (`build/oracle_compare.py`):
 | T: replay of the T tapes (36,252 records) | byte-identical | byte-identical | byte-identical |
 | C: 6 configs x 300 games, seeds 761001-761300 (1,131,155 records) | byte-identical | byte-identical | byte-identical |
 | T and C outputs (`t11_replay.json`, six `c_*.jsonl.gz`) | identical | identical | identical |
+
+Gates 4.3 and 4.4 run inside the 4.2 suite (`tests/test_rs_score_api.py`, 12 tests, all passed on the Mac at 90b9564):
+4.3's negative controls are `test_control_low_board_without_the_bound_differs`, `test_control_hook_left_enabled_drops_totals`,
+`test_control_bell_flag_kept_refuses` and `test_control_swap_deck_order_is_the_written_one`; 4.4's equivalence is
+`test_setters_equal_replace_state_of_the_edited_snapshot` (each setter against `replace_state` of the edited snapshot on
+the 2.1/2.3 states: state hash, highlights, every combo's preview), with `test_api_route_equals_dict_route_on_every_23_fixture`
+and `test_api_route_swap_boards_equal_the_dict_route`. Upstream's side of 4.4 is the Rust tests in `debug.rs` and
+`tests/test_core_analysis.py`. Gate 4.5 (upstream's own checks) is in "Upstream PR" below.
 
 The 2 failures in 4.1 and 4.2 are the label tests classified before the run (`test_rs_scripts.py`: they expect the
 version string `0.2.3` and read `0.2.3+scoreapi.597d581`). The 4.2 suite has 12 more tests, the new API tests, all
@@ -201,3 +210,20 @@ This thread: game seeds 780001-789999 only. The seed checks (`build/check_seeds_
 in `bench_driver.py`, `bench_speed_sapi.py`, `precheck_layer1.py`) refuse the panel 100000-100299, the pilot
 200000-200029 and Stage 3's block 790001-799999. The oracle replays Stage 2's own inputs (C's 761001-761300, the 2.1-2.3
 states, the T tapes); those are passed as `--reuse` ranges, never new games.
+
+## Open items (10 Nov)
+
+- **PR #46** is open upstream. Its `debug_set_hand` docstring in `jackdaw/core/game.py` still says the deck length is
+  unchanged (Sol nit 1); the owner decides whether this PR may fix that one sentence (decision 16 bars new edits to
+  jackdaw's Python package).
+- **Label tests.** `tests/test_rs_scripts.py`'s two version-label tests fail under any local wheel labelled
+  `0.2.3+scoreapi.*` and pass on the official wheel; at fold-in they pass again once an upstream release ships the API,
+  or the coordinator makes the assertion label-tolerant.
+- **Fold-in re-gate (A1).** Stage 2b re-gates Stage 2's and Stage 3's recorded A and T outputs on the API route when it
+  lands.
+- **Speed rows not run** (A9 made speed optional): random play (`bench_speed_sapi.py`), the cost-per-call row
+  (`cost_installed.py`), and the Linux column (decision 17: at fold-in).
+- **Trajectory splits** between 42404f6 and Rust under a checkpoint driver: not diagnosed here (decision 19); the
+  coordinator routes 780004 step 44 into Stage 3 step 10.
+- **The native observation** (decision 21) is built in its own thread on `rust-native-obs`; it supersedes the deck
+  call (parked on jackdaw branch `score-api/deck-call`, b09b3c9) and the layer 1 Python-only suggestion.

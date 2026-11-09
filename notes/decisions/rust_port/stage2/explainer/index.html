@@ -189,6 +189,8 @@ speeds with no neural network. Real training also spends time on the network, so
 somewhat smaller than these ratios, but still large.</p>
 
 <h2>4. How to make it fast on Rust</h2>
+<p class="note">Update, 10 Nov: route D is built and filed upstream as jackdaw PR #46, with the owner's OK. Section 5 has
+its measured speed. The owner then chose to move the whole observation into Rust, which goes further than A to D.</p>
 <p>All four ideas cut down the trip through text. None is built yet. Each would have to pass the same exact-match
 checks as the current code (every menu value bit-equal to the old engine, on the same recorded games) before it is
 used. The speed-ups below are estimates, not measurements.</p>
