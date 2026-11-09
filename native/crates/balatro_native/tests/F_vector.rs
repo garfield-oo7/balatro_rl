@@ -85,3 +85,55 @@ fn F_vector_equals_independent_envs() {
         }
     }
 }
+
+/// Speed of the Rust part alone (no Python): `NativeVecEnv(8)` stepped with the script's hash-picked actions, 5,000
+/// vector steps after a seeded reset, threads 1, 2, 4, 8. Run with
+/// `cargo test --release --test F_vector -- --ignored --nocapture F_speed`; `NOBS_F_THREADS=1,2,4` picks the rows.
+#[test]
+#[ignore]
+fn F_speed_rust_only() {
+    let rows: Vec<usize> = std::env::var("NOBS_F_THREADS")
+        .map(|s| s.split(',').map(|x| x.parse().unwrap()).collect())
+        .unwrap_or_else(|_| vec![1, 2, 4, 8]);
+    for (name, cfg) in [("run07", EnvConfig::run07("FB")), ("run10", EnvConfig::run10("FB"))] {
+        for &threads in &rows {
+            let envs = (0..8).map(|i| make(&cfg, i, 600)).collect();
+            let mut vec = NativeVecEnv::new(envs, threads).unwrap();
+            let seeds: Vec<Option<u128>> = (0..8).map(|i| Some(785881 + i as u128)).collect();
+            vec.reset(&seeds);
+            let idx: Vec<usize> = (0..8).collect();
+            let (mut in_step, mut dones) = (std::time::Duration::ZERO, 0);
+            // per vector step: the sum and the max of the envs' own step times (the max bounds a parallel step)
+            let (mut sum_env, mut max_env) = (0.0f64, 0.0f64);
+            let t0 = std::time::Instant::now();
+            for t in 0..5000 {
+                let masks = vec.action_masks(&idx);
+                let acts: Vec<usize> = (0..8).map(|i| pick(&masks[i], i, t)).collect();
+                let ta = std::time::Instant::now();
+                // `NativeVecEnv::step`'s body, timed per env
+                let out = vec.map(&|i, env| {
+                    let te = std::time::Instant::now();
+                    let s = env.step(acts[i]).unwrap();
+                    let done = s.terminated || s.truncated;
+                    if done {
+                        env.reset(None).unwrap();
+                    }
+                    (done, te.elapsed().as_secs_f64())
+                });
+                in_step += ta.elapsed();
+                dones += out.iter().filter(|r| r.0).count();
+                sum_env += out.iter().map(|r| r.1).sum::<f64>();
+                max_env += out.iter().map(|r| r.1).fold(0.0, f64::max);
+            }
+            let dt = t0.elapsed().as_secs_f64();
+            println!(
+                "F-speed {name} threads={threads}: 40000 env steps in {dt:.3} s ({:.0} env steps/s; {:.3} s in step; \
+                 envs' own step time: sum {sum_env:.3} s, per-step max summed {max_env:.3} s, so at most {:.2}x \
+                 from parallelism), {dones} episodes ended",
+                40000.0 / dt,
+                in_step.as_secs_f64(),
+                sum_env / max_env
+            );
+        }
+    }
+}
