@@ -274,3 +274,27 @@ needs the Mac install.
 **Who builds it.** After the owner approves, a new build thread is started from this plan (the owner's standing
 orchestration rule). It gets its own worktree, and its run thread watches the speed arms. This facts-and-plan thread
 builds nothing.
+
+## Addendum 1 (9 Nov 2026, 13:30 SGT): checkpoint-driven speed rows and the retraining forecast
+
+From the Stage 2 council (Opus round 1, R2, `notes/decisions/advisor/rust_port/stage2_opus.md`), forwarded by the
+coordinator. It adds to section 6 and changes nothing else.
+
+**Why.** Step 13 measured random Ante 1 play, which met 2 random boards in 3,942 decisions. On Rust a random board costs
+13.3 ms against 0.76 ms on 42404f6, so random-play rows understate both today's cost and the API's gain.
+
+1. **Checkpoint-driven rows**, before and after the API (`score_api/build/bench_driver.py`):
+   - drivers run07_s1 and run10_s1 (`runs/run07_s1/final.zip` sha256 `252968ae...`, `runs/run10_s1/final.zip`
+     `668c6fcb...`; read from the oracle copy, equal bytes), `MaskablePPO.load(..., device="cpu")` and
+     `predict(deterministic=True)` only: inference, not training;
+   - arms 1 and 4 at least, 2 and 3 if they fit;
+   - steps/s, and the cost per decision split into deterministic and random boards, with their counts;
+   - reset seeds from 780001-789999, each asserted;
+   - each driver must give the same trajectory hash on every arm; a difference is a finding, not noise;
+   - Linux now, one process at a time on core 5 (the coordinator's CPU limit); the Mac column at fold-in, with no Mac
+     install before the owner's OK.
+2. **Retraining forecast on the owner explainer page** (`notes/decisions/rust_port/stage2/explainer/index.html`): Stage 7
+   at today's measured speed and with the API, from the checkpoint-driven numbers, against the plan's 30-40 h (scope B)
+   and 80-120 h (scope A) (`jackdaw_rust_upgrade_plan.md:164`). The arithmetic is shown (steps per recipe, the env's
+   share of wall time, 6 workers) and both figures are labelled estimates. Edited on this branch only, through the
+   `technical-writing` and `unslop` skills, not republished from here; the coordinator merges it.

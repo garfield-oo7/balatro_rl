@@ -5,7 +5,9 @@ Per file: byte-equal or not (sha256), record counts by kind, and when the bytes 
   env records keyed by (node, kind, ordinal within that node);
 so a difference reads as "only in A", "only in B", or "same key, different output" (the first few printed).
 Fields in IGNORE are left out of the comparison. Exit 0 when every file is byte-equal.
-Usage: oracle_compare.py DIR_A DIR_B [--ignore field,field] [--json OUT]"""
+--skip-node PREFIX leaves out the records of tests whose node id starts with PREFIX (repeatable; e.g. a test file
+only one side has); the files are then compared by content only.
+Usage: oracle_compare.py DIR_A DIR_B [--ignore field,field] [--skip-node PREFIX]... [--json OUT]"""
 from __future__ import annotations
 
 import collections
@@ -16,12 +18,15 @@ from pathlib import Path
 
 a_dir, b_dir = Path(sys.argv[1]), Path(sys.argv[2])
 ignore = set()
+skip_nodes: list[str] = []
 out_json = None
 args = sys.argv[3:]
 while args:
     k = args.pop(0)
     if k == "--ignore":
         ignore = set(args.pop(0).split(","))
+    elif k == "--skip-node":
+        skip_nodes.append(args.pop(0))
     elif k == "--json":
         out_json = args.pop(0)
 
@@ -34,6 +39,8 @@ def records(p: Path):
     with open(p) as f:
         for ln in f:
             r = json.loads(ln)
+            if skip_nodes and r.get("node", "").startswith(tuple(skip_nodes)):
+                continue
             for k in ignore:
                 r.pop(k, None)
             yield r
@@ -73,7 +80,7 @@ for name in names:
         continue
     row["sha_a"], row["sha_b"] = sha(pa), sha(pb)
     row["byte_equal"] = row["sha_a"] == row["sha_b"]
-    if row["byte_equal"] and not ignore:
+    if row["byte_equal"] and not ignore and not skip_nodes:
         n = sum(1 for _ in open(pa))
         row["records"] = n
         print(f"{name}: byte-equal, {n} records, sha256 {row['sha_a'][:16]}")
