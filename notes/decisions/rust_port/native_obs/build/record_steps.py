@@ -14,7 +14,8 @@ random (uniform over the mask, numpy default_rng(SEED0)). --chain K: reset(seed)
 (training's pattern: game seeds f"{prefix}_{n}", the table RNG continuing).
 
 Usage: record_steps.py ROUTE ENV DRIVER SEED0 NGAMES OUT.jsonl.gz [--fixtures] [--prefix P] [--chain K] [--port DIR]
-  ROUTE python|native; ENV run07|run10. Seeds asserted in 785001-789999 (never panel, pilot, 780001-784999, 790001+),
+  ROUTE python|native; ENV run07|run10|shop03 (shop03 = run10 + shop_actions, piece S: the Python route needs --port at
+  a checkout whose scripts/ has rust_shop_view.py, e.g. the jackdaw-rust-upgrade 9a990be export). Seeds asserted in 785001-789999 (never panel, pilot, 780001-784999, 790001+),
   or --reuse LO-HI for recorded inputs (e.g. C's 761001-761300)."""
 from __future__ import annotations
 
@@ -31,7 +32,7 @@ import numpy as np
 
 ap = argparse.ArgumentParser()
 ap.add_argument("route", choices=["python", "native"])
-ap.add_argument("env", choices=["run07", "run10"])
+ap.add_argument("env", choices=["run07", "run10", "shop03"])
 ap.add_argument("driver")
 ap.add_argument("seed0", type=int)
 ap.add_argument("ngames", type=int)
@@ -48,7 +49,10 @@ ap.add_argument("--tape", default=None, help="replay the actions of an earlier r
 args = ap.parse_args()
 
 sys.path.insert(0, str(Path(args.port) / "scripts"))
-FLAGS = {"run07": dict(honest_menu=True), "run10": dict(honest_menu=True, discard_menu=True, actions=640)}
+FLAGS = {"run07": dict(honest_menu=True), "run10": dict(honest_menu=True, discard_menu=True, actions=640),
+         "shop03": dict(honest_menu=True, discard_menu=True, actions=640, shop_actions=True)}
+SHOP = FLAGS[args.env].get("shop_actions", False)
+SHOP_PHASES = ("shop", "pack_opening")
 
 
 def check_seed(s: int) -> int:
@@ -132,6 +136,15 @@ if args.route == "python":
             cap["subsample"].append([len(items), budget])
         return _sub(items, budget, rng)
     compat_env._subsample = _subsample
+    if SHOP:                      # piece S: count rows where PER_FRAME_FIELDS changed an encoded joker (observational)
+        import rust_shop_view
+        _ab = rust_shop_view._ability
+
+        def _ability(card):
+            if card.center_key in rust_shop_view.PER_FRAME_FIELDS:
+                cap.setdefault("perframe", []).append(card.center_key)
+            return _ab(card)
+        rust_shop_view._ability = _ability
     rs.set_rng_mode("copy")
     if args.factory == "train":
         import train_ppo_baseline as tpb
@@ -140,11 +153,13 @@ if args.route == "python":
         env = make_env(seed_prefix=args.prefix, **FLAGS[args.env])
     rw = run_wrapper_of(env)
     base = rw.env
-    route_label = f"python:{'api' if rs.api_available() and rs._route != 'dict' else 'dict'}"
+    hs = env.env if SHOP else env    # the HandSummaryWrapper (gymnasium 1.x wrappers do not forward attributes)
+    # the 9a990be reference's rust_score has the dict route only (no api_available)
+    route_label = f"python:{'api' if getattr(rs, 'api_available', lambda: False)() and rs._route != 'dict' else 'dict'}"
 else:
     from native_env import make_native_env  # noqa: E402
     env = make_native_env(seed_prefix=args.prefix + (str(args.index) if args.factory == "train" else ""), **FLAGS[args.env])
-    rw = base = None
+    rw = base = hs = None
     route_label = "native"
 
 # ---------------------------------------------------------------- driver
@@ -204,6 +219,11 @@ def flags_and_fixture(want_fixture: bool) -> tuple[dict, dict]:
         fl["discard_drawn"] = True
     if cap["subsample"]:
         fl["subsample"] = cap["subsample"]
+    if SHOP and phase in SHOP_PHASES:
+        fl["shop"] = phase
+        fl["shop_table"] = len(base._action_table)
+        if cap.get("perframe"):
+            fl["perframe"] = sorted(cap["perframe"])
     fx = {}
     if want_fixture:
         try:
@@ -219,7 +239,7 @@ def flags_and_fixture(want_fixture: bool) -> tuple[dict, dict]:
         fx["dseed"] = cap["dseed"]
         oc = base.obs_compat
         fx["obs_compat"] = canon({k: getattr(oc, k) for k in vars(oc)})
-        fx["memo"] = env.memo.value
+        fx["memo"] = hs.memo.value
         fx["np_rng"] = canon(base._np_rng.bit_generator.state)
         inner = base._inner
         fx["counters"] = {"episode_count": inner._episode_count, "step_count": inner._step_count,
@@ -227,8 +247,8 @@ def flags_and_fixture(want_fixture: bool) -> tuple[dict, dict]:
                           "rw_blinds": rw._blinds, "rw_max_ante": rw._max_ante, "rw_prev_phase": rw._prev_phase,
                           "rw_won": rw._won, "rw_agent_steps": rw._agent_steps,
                           "rw_action_counts": dict(rw._action_counts), "not_ported_count": base.not_ported_count,
-                          "score_check": dict(env.score_check),
-                          "scored": [[list(k), list(v)] for k, v in env._scored.items()]}
+                          "score_check": dict(hs.score_check),
+                          "scored": [[list(k), list(v)] for k, v in hs._scored.items()]}
         fx["state"] = canon(st)
     return fl, fx
 
@@ -240,9 +260,9 @@ def wstate() -> dict:
         inner = base._inner
         return {"game_seed": game_seed(), "episode_count": int(inner._episode_count), "step_count": int(inner._step_count),
                 "np_rng": [str(st["state"]["state"]), str(st["state"]["inc"]), int(st["has_uint32"]), int(st["uinteger"])],
-                "memo": env.memo.value, "rw": [rw._blinds, rw._max_ante, rw._prev_phase, bool(rw._won), rw._agent_steps,
+                "memo": hs.memo.value, "rw": [rw._blinds, rw._max_ante, rw._prev_phase, bool(rw._won), rw._agent_steps,
                                                sorted(dict(rw._action_counts).items())],
-                "score_check": dict(env.score_check)}
+                "score_check": dict(hs.score_check)}
     n = env.native
     w = json.loads(n.wrapper_state_json())
     rs_ = w["wrapper"]["run"]
@@ -314,7 +334,7 @@ with gzip.open(out, "wt") as f:
     for c in range(args.ngames):
         seed = check_seed(args.seed0 + c)
         for j in range(args.chain):
-            cap.update(bounds=None, dseed=None, subsample=[])
+            cap.update(bounds=None, dseed=None, subsample=[], perframe=[])
             obs, info = env.reset(seed=seed) if j == 0 else env.reset()
             raw = (k % args.raw_every == 0)
             record(f, k, 0, seed if j == 0 else f"chain{j}", None, obs, env.action_masks(), None, False, False, info, raw)
@@ -324,7 +344,7 @@ with gzip.open(out, "wt") as f:
                 mask = env.action_masks()
                 cur.update(k=k, t=t)
                 a = choose(obs, mask)
-                cap.update(bounds=None, dseed=None, subsample=[])
+                cap.update(bounds=None, dseed=None, subsample=[], perframe=[])
                 try:
                     obs, r, term, trunc, info = env.step(a)
                 except Exception as e:  # noqa: BLE001 (recorded: the native route must raise the same)

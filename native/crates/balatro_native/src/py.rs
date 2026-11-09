@@ -80,6 +80,9 @@ fn obs_dict<'py>(py: Python<'py>, o: &Obs) -> PyResult<Bound<'py, PyDict>> {
     if let Some(v) = &o.menu_discard_ratio {
         d.set_item("menu_discard_ratio", f32_bytes(py, v))?;
     }
+    if let Some(v) = &o.shop_actions {
+        d.set_item("shop_actions", f32_bytes(py, v))?;
+    }
     Ok(d)
 }
 
@@ -248,7 +251,8 @@ pub struct PyNativeEnv {
 #[pymethods]
 impl PyNativeEnv {
     #[new]
-    #[pyo3(signature = (seed_prefix="EVAL", actions=500, max_steps=600, honest_menu=true, discard_menu=false, discard_draws=6, rng_seed=None))]
+    #[pyo3(signature = (seed_prefix="EVAL", actions=500, max_steps=600, honest_menu=true, discard_menu=false, discard_draws=6, rng_seed=None, shop_actions=false, shop_cap=None))]
+    #[allow(clippy::too_many_arguments)]
     fn new(
         seed_prefix: &str,
         actions: usize,
@@ -257,11 +261,22 @@ impl PyNativeEnv {
         discard_menu: bool,
         discard_draws: usize,
         rng_seed: Option<u128>,
+        shop_actions: bool,
+        shop_cap: Option<usize>,
     ) -> PyResult<Self> {
         if !honest_menu {
             return Err(PyValueError::new_err("only honest_menu=True (run07/run10) is ported"));
         }
-        let cfg = EnvConfig { seed_prefix: seed_prefix.into(), actions, max_steps, honest_menu, discard_menu, discard_draws };
+        let cfg = EnvConfig {
+            seed_prefix: seed_prefix.into(),
+            actions,
+            max_steps,
+            honest_menu,
+            discard_menu,
+            discard_draws,
+            shop_actions,
+            shop_cap,
+        };
         let base = make_base(seed_prefix, max_steps, rng_seed);
         Ok(PyNativeEnv { inner: NativeEnv::with_base(cfg, base) })
     }

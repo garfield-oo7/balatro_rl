@@ -1,12 +1,14 @@
 """The run07/run10 env on the native Rust route (decision 21, `notes/decisions/rust_port/native_obs/plan.md`).
 
 `make_native_env(...)` mirrors `evaluate.make_env(honest_menu=True)` (run07, 500 actions) and
-`evaluate.make_env(honest_menu=True, discard_menu=True, actions=640)` (run10): the same `gymnasium.spaces.Dict`
+`evaluate.make_env(honest_menu=True, discard_menu=True, actions=640)` (run10), and with `shop_actions=True` (and
+`shop_cap`) shop02/shop03's `evaluate.make_env(..., shop_actions=True)` (piece S: `obs["shop_actions"]` as
+`rust_shop_view.ShopActionsWrapper` on `jackdaw-rust-upgrade` 9a990be builds it): the same `gymnasium.spaces.Dict`
 (keys, shapes, dtypes, Box bounds) and `Discrete(A)`, with the whole stack stepped inside `balatro_native`
 (built from `native/`, see `notes/decisions/rust_port/native_obs/pieces/A.md`).
 
 Status: pieces A-E and O are merged (each proven on its fixtures, pieces/*.md); the end-to-end gates
-(G2-G9, plan.md section 10) decide whether the env may be used. The shop rows (piece S) are not ported.
+(G2-G9, plan.md section 10) decide whether the env may be used. The shop rows: piece S (pieces/S.md).
 
 Every array `reset`, `step` and `action_masks` return is freshly allocated (no buffer reused across calls).
 
@@ -25,12 +27,14 @@ import balatro_native as bn
 STUB_PIECES: tuple[str, ...] = ()   # every piece (A-E, O) merged; integration gates in plan.md
 
 _MAX_COUNTS = [8, 5, 2, 10, 5]
+SHOP_ROWS, SHOP_FEATURES = 32, 62     # shop_view.N_ROWS, N_FEATURES
 _ENTITIES = [("hand_card", 8, 15), ("joker", 5, 15), ("consumable", 2, 7), ("shop_item", 10, 9), ("pack_card", 5, 15)]
 
 
-def observation_space(actions: int, discard_menu: bool) -> gym.spaces.Dict:
+def observation_space(actions: int, discard_menu: bool, shop_rows: int | None = None) -> gym.spaces.Dict:
     """The Python stack's observation space: CompatGymEnv's (`jd env/gymnasium_wrapper.py`) plus
-    HandSummaryWrapper's keys (`scripts/hand_features.py:209-221`)."""
+    HandSummaryWrapper's keys (`scripts/hand_features.py:209-221`), plus ShopActionsWrapper's `shop_actions`
+    (`shop_rows` rows of 62) when `shop_rows` is not None."""
     s: dict[str, gym.spaces.Space] = {"global": gym.spaces.Box(-np.inf, np.inf, shape=(235,), dtype=np.float32)}
     for name, n, w in _ENTITIES:
         s[name] = gym.spaces.Box(-np.inf, np.inf, shape=(n, w), dtype=np.float32)
@@ -43,6 +47,8 @@ def observation_space(actions: int, discard_menu: bool) -> gym.spaces.Dict:
     if discard_menu:
         s["menu_discard"] = gym.spaces.Box(low=0.0, high=1.0, shape=(actions,), dtype=np.float32)
         s["menu_discard_ratio"] = gym.spaces.Box(low=0.0, high=3.0, shape=(actions,), dtype=np.float32)
+    if shop_rows is not None:
+        s["shop_actions"] = gym.spaces.Box(low=-np.inf, high=np.inf, shape=(shop_rows, SHOP_FEATURES), dtype=np.float32)
     return gym.spaces.Dict(s)
 
 
@@ -53,14 +59,17 @@ class NativeEnv(gym.Env):
     metadata = {"render_modes": []}
 
     def __init__(self, seed_prefix: str = "EVAL", honest_menu: bool = True, discard_menu: bool = False,
-                 actions: int = 500, max_steps: int = 600, discard_draws: int = 6, rng_seed: int | None = None):
+                 actions: int = 500, max_steps: int = 600, discard_draws: int = 6, rng_seed: int | None = None,
+                 shop_actions: bool = False, shop_cap: int | None = None):
         super().__init__()
         if not honest_menu:
             raise ValueError("only honest_menu=True (the run07/run10 envs) is ported")
-        self._env = bn.NativeEnv(seed_prefix, actions, max_steps, honest_menu, discard_menu, discard_draws, rng_seed)
-        self.observation_space = observation_space(actions, discard_menu)
+        rows = (shop_cap or SHOP_ROWS) if shop_actions else None     # evaluate.make_env: cap=shop_cap or N_ROWS
+        self._env = bn.NativeEnv(seed_prefix, actions, max_steps, honest_menu, discard_menu, discard_draws, rng_seed,
+                                 shop_actions, rows)
+        self.observation_space = observation_space(actions, discard_menu, rows)
         self.action_space = gym.spaces.Discrete(actions)
-        self._shapes = bn.shapes(actions, discard_menu)
+        self._shapes = bn.shapes(actions, discard_menu, rows)
         self.seed_prefix = seed_prefix
 
     def reset(self, *, seed: int | None = None, options=None):
@@ -85,6 +94,7 @@ class NativeEnv(gym.Env):
 
 
 def make_native_env(seed_prefix: str = "EVAL", honest_menu: bool = True, discard_menu: bool = False,
-                    actions: int = 500, max_steps: int = 600) -> NativeEnv:
+                    actions: int = 500, max_steps: int = 600, shop_actions: bool = False,
+                    shop_cap: int | None = None) -> NativeEnv:
     return NativeEnv(seed_prefix=seed_prefix, honest_menu=honest_menu, discard_menu=discard_menu, actions=actions,
-                     max_steps=max_steps)
+                     max_steps=max_steps, shop_actions=shop_actions, shop_cap=shop_cap)
