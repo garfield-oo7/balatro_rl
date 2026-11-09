@@ -187,6 +187,12 @@ def flags_and_fixture(want_fixture: bool) -> tuple[dict, dict]:
         hand = g._view("hand") or []
         fl["n_hand"] = len(hand)
         fl["facedown"] = any(c.get("facing") == "back" for c in hand)
+        fl["all_facedown"] = bool(hand) and all(c.get("facing") == "back" for c in hand)
+        fl["hand_enh"] = sorted({str(c.get("center")) for c in hand if c.get("center") in ("m_lucky", "m_glass")})
+        try:
+            fl["jokers"] = sorted(str(j.get("center")) for j in (g._view("jokers") or []))
+        except Exception as e:  # noqa: BLE001
+            fl["jokers_err"] = repr(e)
         bl = g._view("blind")
         if bl:
             fl["blind"] = bl.get("key")
