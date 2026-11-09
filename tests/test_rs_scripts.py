@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -111,20 +112,25 @@ def test_sim_smoke_measure_survives_an_empty_table():
 
 
 # ---------------------------------------------------------------- versioned run folders, version label
+# the official wheel is "0.2.3"; the score API build is "0.2.3+scoreapi.<commit>" (score_api/plan.md; folded in 82d8c86)
+WHEEL_VERSION = re.compile(r"0\.2\.3(\+scoreapi\.[0-9a-f]+)?")
+
+
 def test_version_label_from_metadata_and_the_commit_reader_names_the_wheel_version():
-    assert bw.jackdaw_version() == "0.2.3"
-    assert bw.engine_label() == "jackdaw 0.2.3 (ACTION_VERSION 2)"
+    v = bw.jackdaw_version()
+    assert WHEEL_VERSION.fullmatch(v), v
+    assert bw.engine_label() == f"jackdaw {v} (ACTION_VERSION 2)"
     sys.path.insert(0, str(ROOT / "scripts"))
     import reevaluate
     # the wheel's direct_url.json has no vcs_info: the reader gives the package version (first Rust campaign, 9a990be;
     # it raised KeyError before, which crashed every training launch)
-    assert reevaluate.jackdaw_commit() == "0.2.3"
-    assert reevaluate.data_dir().name == "jackdaw_0.2.3"
+    assert reevaluate.jackdaw_commit() == v
+    assert reevaluate.data_dir().name == f"jackdaw_{v}"
 
 
 def test_run_dir_versioned_and_refuses_to_overwrite(tmp_path):
     d = bw.run_dir("s1_probe", root=tmp_path)
-    assert d == tmp_path / "jackdaw_0.2.3" / "s1_probe" and d.is_dir()
+    assert d == tmp_path / f"jackdaw_{bw.jackdaw_version()}" / "s1_probe" and d.is_dir()
     with pytest.raises(FileExistsError):
         bw.run_dir("s1_probe", root=tmp_path)
     for bad in ("", ".", "..", "a/b", "../x"):
