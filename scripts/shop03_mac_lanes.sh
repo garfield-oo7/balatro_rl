@@ -29,6 +29,12 @@
 # Launch on the Mac (from the mirror's root); the Linux-side watcher reads the log:
 #   nohup caffeinate -i scripts/shop03_mac_lanes.sh shop03 1 3 > logs/first_campaign/lane_a.out 2>&1 &
 # Sizes: NENVS (default 5) env workers + TORCH_THREADS (default 2) learner threads per lane, from the step-4 measurement.
+# NENVS is part of the recipe (a rollout is NENVS x 512 steps): keep 5 on both routes.
+# NATIVE=1 (opt-in; owner Q10): the native Rust env (--native, one process per copy, NATIVE_THREADS stepping threads,
+# default 4) instead of --subproc workers; PY defaults to the native venv (~/jru/native_obs/int/venv) and must import
+# balatro_native. Runs then go to runs/jackdaw_<installed jackdaw version>/ (0.2.3+scoreapi.597d581 on that venv), the
+# trainer's own folder; the drift states stay in runs/jackdaw_0.2.3/drift_states. Measured (build_notes): 673 steps/s
+# for one copy, 456-459 per copy for three side by side, at 5 envs, 2 learner threads, 4 native threads.
 set -euo pipefail
 set -m                              # job control: the trainer gets its own process group (its forkserver and env
                                     # workers inherit it), so stopping the lane kills the whole tree
@@ -36,6 +42,8 @@ cd "$(dirname "$0")/.."
 RUN=${1:?usage: shop03_mac_lanes.sh RUN K [K ...]}; shift
 [ "$#" -ge 1 ] || { echo "usage: shop03_mac_lanes.sh RUN K [K ...]"; exit 2; }
 case "$RUN" in shop03|shop02x) ;; *) echo "RUN must be shop03 or shop02x"; exit 2 ;; esac
+NATIVE=${NATIVE:-}
+if [ -n "$NATIVE" ] && [ -z "${PY:-}" ]; then PY="$HOME/jru/native_obs/int/venv/bin/python"; fi
 if [ -z "${PY:-}" ]; then
   for p in "$HOME/jru/venvs/py-rust023/bin/python" "$HOME/.cache/jdvenvs/py-rust023/bin/python"; do
     if [ -x "$p" ]; then PY=$p; break; fi
@@ -43,13 +51,19 @@ if [ -z "${PY:-}" ]; then
 fi
 : "${PY:?no py-rust023 interpreter found; set PY}"
 RUNS=runs/jackdaw_0.2.3
+DRIFT_STATES=runs/jackdaw_0.2.3/drift_states    # recorded once on the official wheel, read on either route
+if [ -n "$NATIVE" ]; then
+  "$PY" -c "import balatro_native" 2> /dev/null || { echo "NATIVE=1 but $PY cannot import balatro_native"; exit 2; }
+  RUNS="runs/jackdaw_$("$PY" -c 'from importlib.metadata import version; print(version("jackdaw"))')"
+fi
 START=1001472                       # shop02's finals: 489 rollouts of 2,048 (shop03_facts.md section 1)
 TOTAL=${LANE_TOTAL:-2001472}       # LANE_TOTAL and GATE_EVERY: acceptance smoke only (shorter run, gates every 50k)
 GATE_EVERY=${GATE_EVERY:-250000}
 LOG=logs/first_campaign/${RUN}_lanes.log
 NENVS=${NENVS:-5}
 TORCH_THREADS=${TORCH_THREADS:-2}
-TRAIN="--shop-actions --discard-menu --actions 640 --seed-in-prefix --subproc --resume-lr 1e-4 --resume-ent-coef 0.01 --n-envs $NENVS --torch-threads $TORCH_THREADS"
+if [ -n "$NATIVE" ]; then VEC="--native --native-threads ${NATIVE_THREADS:-4}"; else VEC="--subproc"; fi
+TRAIN="--shop-actions --discard-menu --actions 640 --seed-in-prefix $VEC --resume-lr 1e-4 --resume-ent-coef 0.01 --n-envs $NENVS --torch-threads $TORCH_THREADS"
 if [ "$RUN" = shop02x ]; then TRAIN="$TRAIN --freeze-trunk"; fi
 mkdir -p logs/first_campaign "$RUNS"
 export OMP_NUM_THREADS=1            # env workers single-threaded; the learner's threads come from --torch-threads
@@ -95,7 +109,7 @@ check() {                           # check NAME CMD...: 0 passes; 3 fires (retu
 }
 
 drift() {                           # drift K MODEL TAG: monitoring only, never stops the lane
-  [ -e "$RUNS/drift_states/s$1.npz" ] || return 0
+  [ -e "$DRIFT_STATES/s$1.npz" ] || return 0
   $PY scripts/hand_drift.py --model "$2" --k "$1" --out "logs/first_campaign/drift_${RUN}_s$1_$3.json" \
       >> logs/first_campaign/drift.log 2>&1 || say "drift readout s$1 $3 failed (monitoring only)"
 }

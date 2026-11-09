@@ -351,3 +351,25 @@ def test_lane_fails_closed_when_a_required_milestone_is_missing(tmp_path):
             assert r.returncode == 1 and not done and "required milestone 1501472" in log, log
         else:
             assert r.returncode == 0 and done and "done shop03_s1" in log, log
+
+
+def test_lane_native_opt_in_swaps_the_vec_env_and_uses_the_interpreters_run_folder(tmp_path):
+    """NATIVE=1 (owner Q10 opt-in): --native instead of --subproc, the same 5 envs (the rollout size is part of the
+    recipe), runs under the installed jackdaw's folder; an interpreter without balatro_native is refused."""
+    fake = tmp_path / "fakepy"
+    fake.write_text('#!/usr/bin/env bash\ncase "$*" in *version*) echo "0.2.3+scoreapi.597d581";; esac\nexit 0\n')
+    fake.chmod(0o755)
+    root, run = _lane(tmp_path / "n", "shop02x", "2", NATIVE="1", PY=str(fake))
+    (root / "runs" / "shop02_s2").mkdir(parents=True)
+    (root / "runs" / "shop02_s2" / "final.zip").write_bytes(b"z")
+    out = run().stdout
+    assert "--native --native-threads 4" in out and "--subproc" not in out and "--n-envs 5" in out, out
+    assert "--freeze-trunk" in out and (root / "runs" / "jackdaw_0.2.3+scoreapi.597d581").is_dir()
+    no_native = tmp_path / "nopy"
+    no_native.write_text("#!/usr/bin/env bash\nexit 1\n")
+    no_native.chmod(0o755)
+    _, run2 = _lane(tmp_path / "m", "shop03", "1", NATIVE="1", PY=str(no_native))
+    r = run2()
+    assert r.returncode == 2 and "cannot import balatro_native" in r.stdout
+    _, run3 = _lane(tmp_path / "d", "shop03", "1")
+    assert "--subproc" in run3().stdout                                 # the default is unchanged
