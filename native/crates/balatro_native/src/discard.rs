@@ -24,7 +24,7 @@ use jackdaw_core::game::Game;
 use jackdaw_core::state::Phase;
 
 use crate::nprng::{NpRng, crc32};
-use crate::pyint::{py_int_from_f64_i128, py_truediv_i128};
+use crate::pyint::PyInt;
 use crate::types::{Bounds, CardKey, ObsError, SUITS, TableEntry, View};
 
 /// jackdaw `ActionType.Discard`.
@@ -39,7 +39,8 @@ pub const MAX_DISCARD: usize = 5;
 /// `DiscardsLeftMemo`: 42404f6's top-level `discards_left`; None until the episode's first PlayHand.
 #[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct DiscardsLeftMemo {
-    pub value: Option<i64>,
+    /// `int(game.discards_left)`: a Python int (unbounded).
+    pub value: Option<PyInt>,
 }
 
 impl DiscardsLeftMemo {
@@ -48,16 +49,15 @@ impl DiscardsLeftMemo {
     }
 
     /// `get(default)`.
-    pub fn get(&self, default: i64) -> i64 {
-        self.value.unwrap_or(default)
+    pub fn get(&self, default: i64) -> PyInt {
+        self.value.clone().unwrap_or(PyInt::from(default))
     }
 
     /// `before_step(game, action)`: on a PlayHand (type 0) entry, `value = int(game.discards_left)` read before
     /// the step. The caller calls it only for `action < len(table)` (`hand_features.py:320`).
     pub fn before_step(&mut self, game: &Game, entry: &TableEntry) -> Result<(), ObsError> {
         if entry.action_type == PLAY_HAND_TYPE {
-            let v = crate::pyint::py_int_from_f64(game.gs.current_round.discards_left)?;
-            self.value = Some(i64::try_from(v).map_err(|_| ObsError::Unsupported("discards_left beyond i64".into()))?);
+            self.value = Some(PyInt::from_f64(game.gs.current_round.discards_left)?);
         }
         Ok(())
     }
@@ -112,7 +112,13 @@ fn py_repr_str(out: &mut String, s: &str) -> Result<(), ObsError> {
 
 /// The `repr` key of `_state_seed` (`discard_menu.py:59-60`):
 /// `([(rank_id, str(base.suit), ability["name"]), ...], len(deck), need, hands_left, discards_left)`.
-pub fn state_seed_key(hand: &[&Card], deck_len: usize, need: i128, hands_left: i128, discards_left: i128) -> Result<String, ObsError> {
+pub fn state_seed_key(
+    hand: &[&Card],
+    deck_len: usize,
+    need: &PyInt,
+    hands_left: &PyInt,
+    discards_left: &PyInt,
+) -> Result<String, ObsError> {
     let mut k = String::with_capacity(32 * hand.len() + 32);
     k.push_str("([");
     for (i, c) in hand.iter().enumerate() {
@@ -131,7 +137,13 @@ pub fn state_seed_key(hand: &[&Card], deck_len: usize, need: i128, hands_left: i
 }
 
 /// `_state_seed(hand, deck, need, gs)`: `zlib.crc32(key.encode())`.
-pub fn state_seed(hand: &[&Card], deck_len: usize, need: i128, hands_left: i128, discards_left: i128) -> Result<u32, ObsError> {
+pub fn state_seed(
+    hand: &[&Card],
+    deck_len: usize,
+    need: &PyInt,
+    hands_left: &PyInt,
+    discards_left: &PyInt,
+) -> Result<u32, ObsError> {
     Ok(crc32(state_seed_key(hand, deck_len, need, hands_left, discards_left)?.as_bytes()))
 }
 
@@ -219,13 +231,16 @@ pub fn keep_sets(hand: &[CardKey], best: &[usize]) -> Vec<Vec<usize>> {
 /// `best_low(live, hand)` on piece C's Scorer: `Scorer(live, hand=ids, view="discard")`, the max of
 /// `int(scorer.low(c).total)` over `structural_combos(scorer.hand)`; Python's `max()` of an empty sequence
 /// raises ValueError.
-pub fn best_low(game: &Game, ids: &[u32]) -> Result<i128, ObsError> {
+pub fn best_low(game: &Game, ids: &[u32]) -> Result<PyInt, ObsError> {
     let mut scorer = crate::bounds::Scorer::new(game, View::Discard, Some(ids))?;
     let combos = crate::combos::structural_combos(scorer.hand());
-    let mut best: Option<i128> = None;
+    let mut best: Option<PyInt> = None;
     for c in &combos {
-        let t = py_int_from_f64_i128(scorer.low(c)?.total)?;
-        best = Some(best.map_or(t, |b| b.max(t)));
+        let t = PyInt::from_f64(scorer.low(c)?.total)?;
+        best = Some(match best {
+            None => t,
+            Some(b) => b.py_max(t),
+        });
     }
     best.ok_or_else(|| ObsError::Value("max() arg is an empty sequence".into()))
 }
@@ -261,7 +276,7 @@ pub fn compute_discard_menu_with(
     memo: &DiscardsLeftMemo,
     p: &mut [f32],
     ratio: &mut [f32],
-    best_low: &mut dyn FnMut(&Game, &[u32]) -> Result<i128, ObsError>,
+    best_low: &mut dyn FnMut(&Game, &[u32]) -> Result<PyInt, ObsError>,
 ) -> Result<(Gate, Option<u32>), ObsError> {
     let size = p.len();
     debug_assert_eq!(ratio.len(), size);
@@ -274,14 +289,14 @@ pub fn compute_discard_menu_with(
     if bounds.entries.is_empty() {
         return Ok((Gate::NoEntries, None));
     }
-    if memo.get(0) <= 0 {
+    if !memo.get(0).is_positive() {
         return Ok((Gate::Memo, None));
     }
     let hand_cards: Vec<&Card> = game.gs.areas.hand().iter().collect();
     if hand_cards.iter().any(|c| c.facing == Facing::Back) {
         return Ok((Gate::FaceDown, None));
     }
-    let need = bounds.need;
+    let need = &bounds.need;
     // max(..., key=lo): the first maximal entry in bounds order
     let mut best_e = &bounds.entries[0];
     for e in &bounds.entries[1..] {
@@ -289,11 +304,12 @@ pub fn compute_discard_menu_with(
             best_e = e;
         }
     }
-    if best_e.low >= need {
+    if best_e.low >= *need {
         return Ok((Gate::Clears, None));
     }
-    let hands_left = 0i128.max(py_int_from_f64_i128(game.gs.current_round.hands_left)? - 1);
-    let discards_left = py_int_from_f64_i128(game.gs.current_round.discards_left)?;
+    // max(0, int(game.hands_left) - 1), int(game.discards_left): unbounded ints
+    let hands_left = PyInt::ZERO.py_max(PyInt::from_f64(game.gs.current_round.hands_left)?.sub(&PyInt::from(1i64)));
+    let discards_left = PyInt::from_f64(game.gs.current_round.discards_left)?;
     let deck: Vec<u32> = game.gs.areas.deck().iter().map(|c| c.sort_id).collect();
     if deck.is_empty() {
         return Ok((Gate::EmptyDeck, None));
@@ -309,7 +325,7 @@ pub fn compute_discard_menu_with(
             slots.insert(cards, i);
         }
     }
-    let seed = state_seed(&hand_cards, deck.len(), need, hands_left, discards_left)?;
+    let seed = state_seed(&hand_cards, deck.len(), need, &hands_left, &discards_left)?;
     let mut rng = NpRng::default_rng(u128::from(seed));
     let keys: Vec<CardKey> = hand_cards.iter().map(|c| hand_key(c)).collect::<Result<_, _>>()?;
     let best: Vec<usize> = best_e.combo.iter().map(|&i| i as usize).collect();
@@ -318,7 +334,7 @@ pub fn compute_discard_menu_with(
         // hits / draws with draws == 0 raises ZeroDivisionError once a keep set is scored; draws is 6 in run10
         return Err(ObsError::Value("discard draws must be positive".into()));
     }
-    let draws_i = i128::try_from(draws).map_err(|_| ObsError::Value("draws".into()))?;
+    let draws_i = PyInt::from(draws);
     let mut ids: Vec<u32> = Vec::with_capacity(n + MAX_DISCARD);
     for keep in keep_sets(&keys, &best) {
         let disc: Vec<u32> = (0..n).filter(|i| !keep.contains(i)).map(|i| i as u32).collect();
@@ -329,18 +345,18 @@ pub fn compute_discard_menu_with(
             continue;
         }
         let k = disc.len().min(deck.len());
-        let (mut hits, mut total) = (0i128, 0.0f64);
+        let (mut hits, mut total) = (0usize, 0.0f64);
         for _ in 0..draws {
             let idx = rng.choice(deck.len(), k);
             ids.clear();
             ids.extend(keep.iter().map(|&j| keys[j].sort_id));
             ids.extend(idx.iter().map(|&j| deck[j]));
             let s = best_low(game, &ids)?;
-            hits += i128::from(s >= need);
-            let r = py_truediv_i128(s, need)?;
+            hits += usize::from(s >= *need);
+            let r = s.truediv(need)?;
             total += if r < 3.0 { r } else { 3.0 }; // min(3.0, r): 3.0 unless r < 3.0
         }
-        p[slot] = py_truediv_i128(hits, draws_i)? as f32;
+        p[slot] = PyInt::from(hits).truediv(&draws_i)? as f32;
         ratio[slot] = (total / draws as f64) as f32;
     }
     Ok((Gate::Drawn, Some(seed)))
@@ -387,9 +403,9 @@ mod tests {
         assert_eq!(ks, vec![vec![0, 1, 2], vec![0, 4, 5, 6], vec![0, 4, 5, 6, 7], vec![4, 5, 6, 7]]);
         // memo semantics
         let mut m = DiscardsLeftMemo::default();
-        assert_eq!(m.get(0), 0);
-        m.value = Some(3);
-        assert_eq!(m.get(0), 3);
+        assert_eq!(m.get(0), PyInt::from(0i64));
+        m.value = Some(PyInt::from(3i64));
+        assert_eq!(m.get(0), PyInt::from(3i64));
         m.reset();
         assert_eq!(m.value, None);
     }

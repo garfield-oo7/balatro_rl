@@ -2,12 +2,11 @@
 //!
 //! Replaces `honest_view.compute_honest_menus(table, bounds, live_hand(cache), size)`
 //! (`scripts/honest_view.py:148-164`). Spec: `scratch/wrappers.md` 2.5. `low[i] = min(3.0, lo / need)` with
-//! Python int/int division (`pyint::py_truediv_i128`), then f32 (numpy's assignment: round to nearest even).
+//! Python int/int division (`PyInt::truediv`, unbounded), then f32 (numpy's assignment: round to nearest even).
 
 use jackdaw_core::card::Facing;
 use jackdaw_core::game::Game;
 
-use crate::pyint::py_truediv_i128;
 use crate::types::{Bounds, ObsError, TableEntry};
 
 /// `PLAY_HAND_TYPE`.
@@ -59,8 +58,8 @@ pub fn compute_honest_menus(
     }
     for e in &bounds.entries {
         if let Some(&i) = slot.get(e.combo.as_slice()) {
-            low[i] = cap3(py_truediv_i128(e.low, bounds.need)?) as f32;
-            high[i] = cap3(py_truediv_i128(e.high, bounds.need)?) as f32;
+            low[i] = cap3(e.low.truediv(&bounds.need)?) as f32;
+            high[i] = cap3(e.high.truediv(&bounds.need)?) as f32;
         }
     }
     Ok(())

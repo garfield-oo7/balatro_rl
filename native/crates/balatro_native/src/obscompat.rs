@@ -30,7 +30,7 @@ use jackdaw_core::hand_eval::HandType;
 use jackdaw_core::state::{BlindSlot, Phase};
 use jackdaw_env::reward::StateSummary;
 
-use crate::pyint::{py_int_from_f64_i128, py_truediv_i128};
+use crate::pyint::PyInt;
 use crate::types::{D_GLOBAL, Info, InfoValue, ObsError, TableEntry, info_set};
 
 // ---------------------------------------------------------------- constants (obs_compat.py:64-98)
@@ -107,10 +107,12 @@ pub fn log_scale(x: f64) -> f64 {
     if x >= 0.0 { (1.0 + x).log2() } else { -(1.0 - x).log2() }
 }
 
-/// `int(x)` of a Python float as i64 (hands, discards, ante: small numbers; Python raises on inf/nan).
+/// `int(x)` of a Python float as i64 (the ante: a small number; Python raises on inf/nan).
 fn py_int_i64(x: f64) -> Result<i64, ObsError> {
-    let v = py_int_from_f64_i128(x)?;
-    i64::try_from(v).map_err(|_| ObsError::Unsupported(format!("int({x}) does not fit 64 bits")))
+    match PyInt::from_f64(x)?.as_i128().map(i64::try_from) {
+        Some(Ok(v)) => Ok(v),
+        _ => Err(ObsError::Unsupported(format!("int({x}) does not fit 64 bits"))),
+    }
 }
 
 /// The blind slot of `st.blind_on_deck`, as ObsCompat stores it.
@@ -176,9 +178,9 @@ pub struct Record {
     pub blind_cols: [f64; 9],
     pub blind_chips: f64,
     pub chips: f64,
-    /// Python ints.
-    pub hands_left: i64,
-    pub discards_left: i64,
+    /// Python ints (unbounded).
+    pub hands_left: PyInt,
+    pub discards_left: PyInt,
     /// Rule D (None: no round ended yet).
     pub next_on_deck: Option<Slot>,
     /// Rule A.
@@ -197,8 +199,8 @@ pub struct LastHand {
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Prev {
     pub phase: String,
-    pub hands: i64,
-    pub discards: i64,
+    pub hands: PyInt,
+    pub discards: PyInt,
 }
 
 /// `ObsCompat`'s fields (`obs_compat.py:175-182`). `enabled` is always True in the envs ported.
@@ -269,18 +271,18 @@ impl ObsCompat {
             self.prev = None;
             return Ok(());
         }
-        let hands = py_int_i64(st.hands_left)?;
-        let discards = py_int_i64(st.discards_left)?;
+        let hands = PyInt::from_f64(st.hands_left)?;
+        let discards = PyInt::from_f64(st.discards_left)?;
         if self.last_hand.is_none()
             && let Some(p) = &self.prev
             && action_type != Some(REDEEM_VOUCHER)
             && !(p.phase == "round_eval" && phase == Phase::Shop)
         {
             // H outside the refill (obs_compat.py:214-222).
-            self.rec.hands_left += hands - p.hands;
-            self.rec.discards_left += discards - p.discards;
+            self.rec.hands_left = self.rec.hands_left.add(&hands.sub(&p.hands));
+            self.rec.discards_left = self.rec.discards_left.add(&discards.sub(&p.discards));
         }
-        self.prev = Some(Prev { phase: phase.name().to_owned(), hands, discards });
+        self.prev = Some(Prev { phase: phase.name().to_owned(), hands: hands.clone(), discards: discards.clone() });
         if let Some(lh) = self.last_hand.take() {
             // The first out-of-round step after hand play: the round ended.
             self.rec = Record {
@@ -336,11 +338,12 @@ impl ObsCompat {
     }
 
     /// `_rebuild` (`obs_compat.py:256-277`).
-    fn rebuild(&self, v: &mut [f32; D_GLOBAL], phase: Phase, game: &Game) -> Result<(), ObsError> {
+    pub fn rebuild(&self, v: &mut [f32; D_GLOBAL], phase: Phase, game: &Game) -> Result<(), ObsError> {
         let r = &self.rec;
         let (bc, chips) = (r.blind_chips, r.chips);
-        v[13] = (r.hands_left as f64 / 10.0) as f32; // H
-        v[14] = (r.discards_left as f64 / 10.0) as f32;
+        // int / float: float(int) (OverflowError past f64), then the float division
+        v[13] = (r.hands_left.to_f64()? / 10.0) as f32; // H
+        v[14] = (r.discards_left.to_f64()? / 10.0) as f32;
         for (c, x) in BLIND_COLS.iter().zip(r.blind_cols) {
             v[*c] = x as f32; // B
         }
@@ -348,15 +351,17 @@ impl ObsCompat {
         v[20] = (py_min(chips / py_max(bc, 1.0), 10.0) / 10.0) as f32; // B, C
         let base = best_hand_base_score(v, game)?;
         v[226] = 0.0;
-        if base > 0 && bc > 0.0 {
-            v[226] = (py_min((base as f64).ln_1p() / bc.ln_1p(), 2.0) / 2.0) as f32;
+        if base.is_positive() && bc > 0.0 {
+            // math.log1p(int): float(int) first (OverflowError past f64)
+            v[226] = (py_min(base.to_f64()?.ln_1p() / bc.ln_1p(), 2.0) / 2.0) as f32;
         }
         v[234] = 0.0;
-        if base > 0 && r.hands_left > 0 {
+        if base.is_positive() && r.hands_left.is_positive() {
             let num = bc - chips;
-            let prod = base * i128::from(r.hands_left);
-            // `max(bc - chips, 0)` is the int 0 when bc - chips < 0: int / int true division; else float / int.
-            let q = if 0.0 > num { py_truediv_i128(0, prod)? } else { num / prod as f64 };
+            let prod = base.mul(&r.hands_left);
+            // `max(bc - chips, 0)` is the int 0 when bc - chips < 0: int / int true division; else float / int
+            // (float(prod), OverflowError past f64).
+            let q = if 0.0 > num { PyInt::ZERO.truediv(&prod)? } else { num / prod.to_f64()? };
             v[234] = (py_min(q, 5.0) / 5.0) as f32;
         }
         if self.post_round
@@ -377,27 +382,26 @@ impl ObsCompat {
     }
 }
 
-/// `base_score_at(name, level)` (`obs_compat.py:101-104`), exact integers.
-pub fn base_score_at(j: usize, level: i128) -> i128 {
-    let [s_chips, s_mult, l_chips, l_mult] = HAND_BASE[j].1;
-    (s_chips + l_chips * (level - 1)).max(0) * (s_mult + l_mult * (level - 1)).max(1)
+/// `base_score_at(name, level)` (`obs_compat.py:101-104`), exact (unbounded) integers.
+pub fn base_score_at(j: usize, level: impl Into<PyInt>) -> PyInt {
+    let level: PyInt = level.into();
+    let [s_chips, s_mult, l_chips, l_mult] = HAND_BASE[j].1.map(PyInt::from);
+    let lm1 = level.sub(&PyInt::from(1i64));
+    let chips = PyInt::ZERO.py_max(s_chips.add(&l_chips.mul(&lm1)));
+    let mult = PyInt::from(1i64).py_max(s_mult.add(&l_mult.mul(&lm1)));
+    chips.mul(&mult)
 }
 
 /// `best_hand_base_score(v, game)` (`obs_compat.py:107-114`): the first set indicator of `v[211:223]` in
 /// `HAND_ORDER`, at `int(game.hand_levels[name].level)`; 0 when none is set.
-pub fn best_hand_base_score(v: &[f32; D_GLOBAL], game: &Game) -> Result<i128, ObsError> {
+pub fn best_hand_base_score(v: &[f32; D_GLOBAL], game: &Game) -> Result<PyInt, ObsError> {
     for (j, h) in HandType::ALL.iter().enumerate() {
         if v[HAND_TYPE_COL + j] != 0.0 {
-            let level = py_int_from_f64_i128(game.gs.hand(*h).level)?;
-            // Python's ints are unbounded; |level| < 2^30 keeps the i128 product exact (chips and mult terms
-            // below 2^37 each). Real levels are tiny; a larger one is reported, not wrapped.
-            if level.unsigned_abs() >= 1u128 << 30 {
-                return Err(ObsError::Unsupported(format!("hand level {level} past the exact i128 product")));
-            }
+            let level = PyInt::from_f64(game.gs.hand(*h).level)?;
             return Ok(base_score_at(j, level));
         }
     }
-    Ok(0)
+    Ok(PyInt::ZERO)
 }
 
 // ---------------------------------------------------------------- the [232] fix
@@ -419,7 +423,7 @@ pub fn hide_in_base_obs(glob: &mut [f32; D_GLOBAL], game: &Game) {
             }
         }
     }
-    let share = if up > 0 { py_truediv_i128(debuffed, up).expect("nonzero, small") } else { 0.0 };
+    let share = if up > 0 { PyInt::from(debuffed).truediv(&PyInt::from(up)).expect("nonzero, small") } else { 0.0 };
     glob[DEBUFFED_SHARE_COL] = share as f32;
 }
 
@@ -468,11 +472,11 @@ impl RunWrapperState {
 
     /// `_episode_end_info(info, won)` (`balatro_wrappers.py:244-250`).
     fn episode_end_info(&self, info: &mut Info, won: bool) {
-        info_set(info, "run/blinds_beaten", InfoValue::Int(i128::from(self.blinds)));
-        info_set(info, "run/ante", InfoValue::Int(i128::from(self.max_ante)));
+        info_set(info, "run/blinds_beaten", InfoValue::int(self.blinds));
+        info_set(info, "run/ante", InfoValue::int(self.max_ante));
         info_set(info, "run/won", InfoValue::Bool(won));
-        info_set(info, "run/agent_steps", InfoValue::Int(i128::from(self.agent_steps)));
-        let counts = self.action_counts.iter().map(|(k, v)| (k.clone(), InfoValue::Int(i128::from(*v)))).collect();
+        info_set(info, "run/agent_steps", InfoValue::int(self.agent_steps));
+        let counts = self.action_counts.iter().map(|(k, v)| (k.clone(), InfoValue::int(*v))).collect();
         info_set(info, "run/action_counts", InfoValue::Map(counts));
     }
 
@@ -513,18 +517,31 @@ impl RunWrapperState {
     /// The dead end (`a >= len(table)`, `balatro_wrappers.py:270-274`): reward `r_step`, `(terminated, truncated)`
     /// = `(False, True)` (the caller sets them), and `info` = `{"run/dead_end": record}` plus the episode-end keys
     /// with `won = False`. No `action_mask` key; no counter changes. `base` supplies the counters the record reads.
-    pub fn dead_end(&mut self, game: &Game, action: usize, table_len: usize, base: &crate::env::BaseEnv) -> (f64, Info) {
-        let mut info: Info = vec![("run/dead_end".to_owned(), dead_end_record(game, action, table_len, base))];
+    pub fn dead_end(
+        &mut self,
+        game: &Game,
+        action: usize,
+        table_len: usize,
+        base: &crate::env::BaseEnv,
+    ) -> Result<(f64, Info), ObsError> {
+        let mut info: Info = vec![("run/dead_end".to_owned(), dead_end_record(game, action, table_len, base)?)];
         self.episode_end_info(&mut info, false);
-        (R_STEP, info)
+        Ok((R_STEP, info))
     }
 }
 
 /// `_dead_end_record(action)` (`balatro_wrappers.py:252-267`), keys in Python's order.
-pub fn dead_end_record(game: &Game, action: usize, table_len: usize, base: &crate::env::BaseEnv) -> InfoValue {
+pub fn dead_end_record(
+    game: &Game,
+    action: usize,
+    table_len: usize,
+    base: &crate::env::BaseEnv,
+) -> Result<InfoValue, ObsError> {
     let st = StateSummary::of(game);
     let gs = &game.gs;
-    let int = |x: f64| InfoValue::Int(py_int_from_f64_i128(x).expect("finite counter"));
+    // int(x): unbounded; int(nan) / int(inf) raise as in Python (`_ante()` is the cached int of the ante)
+    let int = |x: f64| -> Result<InfoValue, ObsError> { Ok(InfoValue::Int(PyInt::from_f64(x)?)) };
+    let (ante, dollars, hand_size) = (int(st.ante)?, int(st.dollars)?, int(st.hand_size)?);
     let blind = match &gs.blind {
         None => "None".to_owned(),
         Some(b) => b.key.map_or("", |k| k.key()).to_owned(),
@@ -532,23 +549,23 @@ pub fn dead_end_record(game: &Game, action: usize, table_len: usize, base: &crat
     let keys = |cards: jackdaw_core::area::Cards<'_>| {
         InfoValue::List(cards.iter().map(|c| InfoValue::Str(c.center.key().to_owned())).collect())
     };
-    InfoValue::Map(vec![
-        ("action".into(), InfoValue::Int(action as i128)),
-        ("table_len".into(), InfoValue::Int(table_len as i128)),
+    Ok(InfoValue::Map(vec![
+        ("action".into(), InfoValue::int(action)),
+        ("table_len".into(), InfoValue::int(table_len)),
         ("phase".into(), InfoValue::Str(st.phase.name().to_owned())),
-        ("ante".into(), int(st.ante)),
+        ("ante".into(), ante),
         ("blind_on_deck".into(), InfoValue::Str(st.blind_on_deck.map_or("None", |b| b.name()).to_owned())),
         ("blind".into(), InfoValue::Str(blind)),
-        ("dollars".into(), int(st.dollars)),
-        ("hand".into(), InfoValue::Int(gs.areas.hand().len() as i128)),
-        ("hand_size".into(), int(st.hand_size)),
+        ("dollars".into(), dollars),
+        ("hand".into(), InfoValue::int(gs.areas.hand().len())),
+        ("hand_size".into(), hand_size),
         ("jokers".into(), keys(gs.areas.jokers())),
         ("consumables".into(), keys(gs.areas.consumables())),
-        ("shop".into(), InfoValue::Int(gs.areas.shop_jokers().len() as i128)),
+        ("shop".into(), InfoValue::int(gs.areas.shop_jokers().len())),
         ("seed_prefix".into(), InfoValue::Str(base.seed_prefix.clone())),
-        ("episode_count".into(), InfoValue::Int(i128::from(base.episode_count))),
-        ("step_count".into(), InfoValue::Int(i128::from(base.step_count))),
-    ])
+        ("episode_count".into(), InfoValue::int(base.episode_count)),
+        ("step_count".into(), InfoValue::int(base.step_count)),
+    ]))
 }
 
 // ---------------------------------------------------------------- the score check
@@ -572,13 +589,13 @@ impl ScoreCheck {
 
 /// `_scored`: live-hand combo → `(low, high)`, in the bounds' order (a dict in Python: a repeated combo keeps
 /// its first position and its last value; lookups here search from the end).
-pub type Scored = Vec<(Vec<u32>, (i128, i128))>;
+pub type Scored = Vec<(Vec<u32>, (PyInt, PyInt))>;
 
 /// `_pending_check(a)`'s result: the predicted `(low, high)` and `honest_mismatch_reasons(cache)` read before
 /// the step.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PendingCheck {
-    pub predicted: (i128, i128),
+    pub predicted: (PyInt, PyInt),
     pub reasons: Vec<String>,
 }
 
@@ -612,7 +629,7 @@ pub fn pending_check(scored: &Scored, table: &[TableEntry], action: usize, game:
     }
     let combo: &[u32] = fa.cards.as_deref().unwrap_or(&[]);
     let (_, predicted) = scored.iter().rev().find(|(k, _)| k.as_slice() == combo)?;
-    Some(PendingCheck { predicted: *predicted, reasons: honest_mismatch_reasons(game) })
+    Some(PendingCheck { predicted: predicted.clone(), reasons: honest_mismatch_reasons(game) })
 }
 
 /// `_record_check(pending, info)` after the step (`hand_features.py:285-304`, honest branch): nothing when
@@ -624,9 +641,9 @@ pub fn record_check(pending: &PendingCheck, game: &Game, sc: &mut ScoreCheck, in
         return Ok(());
     };
     sc.checks += 1;
-    let actual = py_int_from_f64_i128(result.total)?;
-    let (low, high) = pending.predicted;
-    if low <= actual && actual <= high {
+    let actual = PyInt::from_f64(result.total)?;
+    let (low, high) = &pending.predicted;
+    if *low <= actual && actual <= *high {
         sc.matches += 1;
     } else if !pending.reasons.is_empty() {
         sc.mismatch_view += 1;
@@ -634,7 +651,7 @@ pub fn record_check(pending: &PendingCheck, game: &Game, sc: &mut ScoreCheck, in
         sc.mismatch_unexplained += 1;
     }
     let last = InfoValue::Tuple(vec![
-        InfoValue::Tuple(vec![InfoValue::Int(low), InfoValue::Int(high)]),
+        InfoValue::Tuple(vec![InfoValue::Int(low.clone()), InfoValue::Int(high.clone())]),
         InfoValue::Int(actual),
         InfoValue::Str(pending.reasons.join(",")),
     ]);
@@ -646,7 +663,7 @@ pub fn record_check(pending: &PendingCheck, game: &Game, sc: &mut ScoreCheck, in
 /// The five `score/*` counters into `info` in `SCORE_KEYS` order (`hand_features.py:301-302`, `:325-327`).
 pub fn score_counters_info(sc: &ScoreCheck, info: &mut Info) {
     for (k, v) in SCORE_KEYS.iter().zip(sc.values()) {
-        info_set(info, &format!("score/{k}"), InfoValue::Int(i128::from(v)));
+        info_set(info, &format!("score/{k}"), InfoValue::int(v));
     }
 }
 
@@ -662,15 +679,26 @@ mod tests {
     }
 
     #[test]
+    fn base_score_at_huge_level_is_exact() {
+        // Python: base_score_at("Flush Five", int(1e300)) is an exact big int; float() of it overflows
+        let level = PyInt::from_f64(1e300).unwrap();
+        let b = base_score_at(0, level.clone());
+        let lm1 = level.sub(&PyInt::from(1i64));
+        let want = PyInt::from(160i64).add(&PyInt::from(50i64).mul(&lm1)).mul(&PyInt::from(16i64).add(&PyInt::from(3i64).mul(&lm1)));
+        assert_eq!(b, want);
+        assert_eq!(b.to_f64(), Err(crate::pyint::PyNumError::IntToFloat));
+    }
+
+    #[test]
     fn base_score_at_levels() {
         // Pair level 1: 10 * 2; level 3: (10 + 30) * (2 + 2).
-        assert_eq!(base_score_at(10, 1), 20);
-        assert_eq!(base_score_at(10, 3), 160);
+        assert_eq!(base_score_at(10, 1i64), PyInt::from(20i64));
+        assert_eq!(base_score_at(10, 3i64), PyInt::from(160i64));
         // Level 0 and below: chips floored at 0, mult at 1 (High Card level 0: max(0, 5-10) * max(1, 1-1) = 0;
         // Flush Five level 0: max(0, 160-50) * max(1, 16-3) = 1430; level -10: 0 * max(1, 16-33) = 0).
-        assert_eq!(base_score_at(11, 0), 0);
-        assert_eq!(base_score_at(0, 0), 1430);
-        assert_eq!(base_score_at(0, -10), 0);
+        assert_eq!(base_score_at(11, 0i64), PyInt::from(0i64));
+        assert_eq!(base_score_at(0, 0i64), PyInt::from(1430i64));
+        assert_eq!(base_score_at(0, -10i64), PyInt::from(0i64));
     }
 
     #[test]
@@ -706,10 +734,11 @@ mod tests {
     #[test]
     fn scored_lookup_keeps_the_last_value() {
         let game = crate::engine::new_run("b_red", 1, "785001").unwrap();
-        let scored: Scored = vec![(vec![0, 1], (1, 2)), (vec![0, 1], (3, 4))];
+        let i = |v: i64| PyInt::from(v);
+        let scored: Scored = vec![(vec![0, 1], (i(1), i(2))), (vec![0, 1], (i(3), i(4)))];
         let table = vec![TableEntry::new(0, None, Some(vec![0, 1]))];
         let p = pending_check(&scored, &table, 0, &game).unwrap();
-        assert_eq!(p.predicted, (3, 4));
+        assert_eq!(p.predicted, (i(3), i(4)));
         assert!(pending_check(&scored, &table, 1, &game).is_none());
         assert!(pending_check(&Vec::new(), &table, 0, &game).is_none());
         let discard = vec![TableEntry::new(1, None, Some(vec![0, 1]))];
@@ -722,7 +751,7 @@ mod tests {
         // No play yet: last_score is None, nothing is written or counted.
         let mut sc = ScoreCheck::default();
         let mut info = Info::new();
-        record_check(&PendingCheck { predicted: (1, 2), reasons: vec![] }, &game, &mut sc, &mut info).unwrap();
+        record_check(&PendingCheck { predicted: (PyInt::from(1i64), PyInt::from(2i64)), reasons: vec![] }, &game, &mut sc, &mut info).unwrap();
         assert!(info.is_empty());
         assert_eq!(sc, ScoreCheck::default());
         score_counters_info(&sc, &mut info);

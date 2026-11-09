@@ -4,7 +4,7 @@
 use jackdaw_core::state::Phase;
 use jackdaw_env::action::{ActionType, FactoredAction, Selection};
 
-use crate::pyint::PyNumError;
+use crate::pyint::{PyInt, PyNumError};
 
 /// Action-space sizes in use: run07 (500) and run10 (640).
 pub const ACTIONS_RUN07: usize = 500;
@@ -96,8 +96,8 @@ impl From<PyNumError> for ObsError {
 pub enum InfoValue {
     None,
     Bool(bool),
-    /// A Python int (scores can pass 2^63, so i128).
-    Int(i128),
+    /// A Python int of any size (`score/last` carries `int(total)` of any finite float).
+    Int(PyInt),
     Float(f64),
     Str(String),
     /// A numpy bool array (`info["action_mask"]`).
@@ -108,6 +108,13 @@ pub enum InfoValue {
     Tuple(Vec<InfoValue>),
     /// A Python dict, in insertion order.
     Map(Vec<(String, InfoValue)>),
+}
+
+impl InfoValue {
+    /// `InfoValue::Int` of any integer.
+    pub fn int(v: impl Into<PyInt>) -> InfoValue {
+        InfoValue::Int(v.into())
+    }
 }
 
 /// A Python `info` dict in insertion order.
@@ -173,8 +180,8 @@ pub struct Score {
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct BoundEntry {
     pub combo: Vec<u32>,
-    pub low: i128,
-    pub high: i128,
+    pub low: PyInt,
+    pub high: PyInt,
     pub low_type: String,
 }
 
@@ -182,6 +189,6 @@ pub struct BoundEntry {
 /// The recorder's `fx.bounds` is `[need, [[combo, low, high, type], ...]]`.
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Bounds {
-    pub need: i128,
+    pub need: PyInt,
     pub entries: Vec<BoundEntry>,
 }

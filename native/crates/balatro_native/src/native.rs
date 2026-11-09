@@ -168,7 +168,7 @@ impl NativeEnv {
         // RunWrapper.step
         let (reward, terminated, truncated, mut info) = if a >= self.table.len() {
             let table_len = self.table.len();
-            let (r, info) = self.ws.run.dead_end(self.base.game()?, a, table_len, &self.base);
+            let (r, info) = self.ws.run.dead_end(self.base.game()?, a, table_len, &self.base)?;
             (r, false, true, info)
         } else {
             let entry = self.table[a].clone();
@@ -194,8 +194,8 @@ impl NativeEnv {
         let mut obs = self.augment()?;
         // ShopActionsWrapper.step: _augment, then the over-cap counts at the episode end.
         if self.augment_shop(&mut obs)? && (terminated || truncated) {
-            info_set(&mut info, "shop/table_over_cap/shop", InfoValue::Int(i128::from(self.over_cap.shop)));
-            info_set(&mut info, "shop/table_over_cap/pack_opening", InfoValue::Int(i128::from(self.over_cap.pack_opening)));
+            info_set(&mut info, "shop/table_over_cap/shop", InfoValue::int(self.over_cap.shop));
+            info_set(&mut info, "shop/table_over_cap/pack_opening", InfoValue::int(self.over_cap.pack_opening));
         }
         Ok(StepOut { obs, reward, terminated, truncated, info })
     }
@@ -212,7 +212,7 @@ impl NativeEnv {
         let bounds = bounds::score_bounds(game, phase)?;
         self.ws.scored = bounds
             .as_ref()
-            .map(|b| b.entries.iter().map(|e| (e.combo.clone(), (e.low, e.high))).collect())
+            .map(|b| b.entries.iter().map(|e| (e.combo.clone(), (e.low.clone(), e.high.clone()))).collect())
             .unwrap_or_default();
         let mut hand_summary = [0.0f32; N_HONEST];
         honest::hand_summary(game, phase, bounds.as_ref(), &mut hand_summary)?;

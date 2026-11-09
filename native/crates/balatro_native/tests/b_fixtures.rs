@@ -160,12 +160,12 @@ fn b_face_down_variants() {
                     continue;
                 }
                 assert!(game.gs.areas.hand().iter().all(|c| c.facing == Facing::Back));
-                let empty = Bounds { need: b.need, entries: vec![] };
+                let empty = Bounds { need: b.need.clone(), entries: vec![] };
                 hand_summary(&game, phase, Some(&empty), &mut out).unwrap();
                 let mut exp = want.clone();
                 exp[0..28].fill(0.0);
                 exp[46..60].fill(0.0);
-                let m = -1.0f64 / b.need as f64; // |-1| and need < 2^53: exact as Python's int/int
+                let m = -1.0f64 / b.need.to_f64().unwrap(); // |-1| and need < 2^53 here: exact as Python's int/int
                 exp[0] = (if m < 3.0 { m } else { 3.0 }) as f32;
                 exp[2] = 1.0;
                 exp[26] = 1.0;

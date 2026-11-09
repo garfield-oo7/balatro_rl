@@ -16,7 +16,7 @@ use std::time::Instant;
 
 use balatro_native::discard::{self, DiscardsLeftMemo, Gate, compute_discard_menu_with, keep_sets};
 use balatro_native::fixtures::{FxReader, fixture_files};
-use balatro_native::pyint::py_int_from_f64_i128;
+use balatro_native::pyint::PyInt;
 use balatro_native::types::{CardKey, ObsError, SUITS};
 use jackdaw_core::action::Action;
 use jackdaw_core::card::{Card, Facing};
@@ -118,7 +118,7 @@ fn se(e: jackdaw_core::game::StepError) -> ObsError {
 }
 
 /// SCAFFOLDING: `best_low(live, hand)` on the API route (`Scorer(live, hand=ids, view="discard")`).
-fn scratch_best_low(game: &Game, ids: &[u32]) -> Result<i128, ObsError> {
+fn scratch_best_low(game: &Game, ids: &[u32]) -> Result<PyInt, ObsError> {
     let mut board = game.clone();
     board.debug_set_hand(ids).map_err(se)?;
     let bkey = |g: &Game| g.gs.blind.as_ref().and_then(|b| b.key).map(|k| k.key());
@@ -129,7 +129,7 @@ fn scratch_best_low(game: &Game, ids: &[u32]) -> Result<i128, ObsError> {
         board.debug_clear_forced_selection();
     }
     let tooth = bkey(&board) == Some("bl_tooth") && !board.gs.blind.as_ref().unwrap().disabled;
-    let live_dollars = py_int_from_f64_i128(game.gs.dollars)?;
+    let live_dollars = PyInt::from_f64(game.gs.dollars)?;
     let hand: Vec<CardKey> = board.gs.areas.hand().iter().map(key_of).collect();
     let deterministic = !board.gs.areas.jokers().iter().any(|j| CHANCE_JOKERS.contains(&j.center().key))
         && !board.gs.areas.hand().iter().any(|c| CHANCE_CARDS.contains(&c.center().key));
@@ -140,16 +140,19 @@ fn scratch_best_low(game: &Game, ids: &[u32]) -> Result<i128, ObsError> {
         b.set_roll_bound(Some(RollBound::Low));
         Some(b)
     };
-    let mut best: Option<i128> = None;
+    let mut best: Option<PyInt> = None;
     for c in scratch_structural_combos(&hand) {
         let mut t = low_board.as_ref().unwrap_or(&board).clone();
         if tooth {
-            t.debug_set(SetField::Money((live_dollars + c.len() as i128) as f64));
+            t.debug_set(SetField::Money(live_dollars.add(&PyInt::from(c.len())).to_f64()?));
         }
         t.step(&Action::PlayHand(c.clone())).map_err(se)?;
         let total = t.gs.sim.last_score.as_ref().expect("last_score after a play").total;
-        let v = py_int_from_f64_i128(total)?;
-        best = Some(best.map_or(v, |b| b.max(v)));
+        let v = PyInt::from_f64(total)?;
+        best = Some(match best {
+            None => v,
+            Some(b) => b.py_max(v),
+        });
     }
     best.ok_or_else(|| ObsError::Value("max() arg is an empty sequence".into()))
 }
@@ -189,7 +192,7 @@ fn g1_d_fixtures() {
             let game = Game::from_snapshot(&value).unwrap();
             let table = rec.table().unwrap();
             let bounds = rec.bounds();
-            let memo = DiscardsLeftMemo { value: rec.memo() };
+            let memo = DiscardsLeftMemo { value: rec.memo().map(PyInt::from) };
             let mut p = vec![0f32; p_rec.len()];
             let mut r = vec![0f32; r_rec.len()];
             let hands_before = cover.get("drawn hands scored").copied().unwrap_or(0);
@@ -314,7 +317,7 @@ fn memo_replay() {
             } else {
                 let (k, g, table, pv) = prev.take().expect("a step record follows a record of the same game");
                 assert_eq!(k, rec.k);
-                let mut m = DiscardsLeftMemo { value: pv };
+                let mut m = DiscardsLeftMemo { value: pv.map(PyInt::from) };
                 let a = rec.a.unwrap();
                 if a < table.len() {
                     if table[a].action_type == discard::PLAY_HAND_TYPE {
@@ -322,7 +325,7 @@ fn memo_replay() {
                     }
                     m.before_step(g.as_ref().expect("previous snapshot"), &table[a]).unwrap();
                 }
-                m.value
+                m.value.map(|v| v.as_i128().and_then(|x| i64::try_from(x).ok()).expect("small memo"))
             };
             if got != want {
                 bad.push(format!("{name} k={} t={}: ours={got:?} recorded={want:?}", rec.k, rec.t));

@@ -12,7 +12,7 @@ use crate::engine;
 use crate::env::{BaseEnv, BaseObs};
 use crate::native::{EnvConfig, NativeEnv, Obs};
 use crate::nprng::{NpRng, NpRngState};
-use crate::pyint::PyNumError;
+use crate::pyint::{PyInt, PyNumError};
 use crate::state;
 use crate::types::{ENTITY_KEYS, InfoValue, ObsError, TableEntry};
 
@@ -35,11 +35,31 @@ pub(crate) fn err(e: ObsError) -> PyErr {
         ObsError::Illegal(m) => IllegalActionError::new_err(m),
         ObsError::NotPorted(m) => NotPortedError::new_err(m),
         ObsError::Value(m) => PyValueError::new_err(m),
-        ObsError::Num(PyNumError::ZeroDivision) => PyZeroDivisionError::new_err("division by zero"),
-        ObsError::Num(PyNumError::NonFinite(m)) => PyOverflowError::new_err(m),
-        ObsError::Num(n) => PyOverflowError::new_err(n.to_string()),
+        ObsError::Num(n) => num_err(&n),
         ObsError::Unsupported(m) => UnsupportedError::new_err(m),
         ObsError::State(m) => PyRuntimeError::new_err(m),
+    }
+}
+
+/// A Python arithmetic exception with Python's type and message (`pyint::PyNumError`).
+pub(crate) fn num_err(n: &PyNumError) -> PyErr {
+    match n {
+        PyNumError::NanToInt => PyValueError::new_err(n.message()),
+        PyNumError::ZeroDivision => PyZeroDivisionError::new_err(n.message()),
+        PyNumError::InfToInt | PyNumError::DivOverflow | PyNumError::IntToFloat => PyOverflowError::new_err(n.message()),
+    }
+}
+
+/// A [`PyInt`] as a Python int (a `Big` through `int.from_bytes`, no digit limit).
+pub(crate) fn py_int_obj<'py>(py: Python<'py>, v: &PyInt) -> PyResult<Bound<'py, PyAny>> {
+    match v {
+        PyInt::Small(i) => Ok(i.into_pyobject(py)?.into_any()),
+        PyInt::Big(b) => {
+            let bytes = pyo3::types::PyBytes::new(py, &b.to_signed_bytes_le());
+            let kw = PyDict::new(py);
+            kw.set_item("signed", true)?;
+            py.get_type::<pyo3::types::PyInt>().getattr("from_bytes")?.call((bytes, "little"), Some(&kw))
+        }
     }
 }
 
@@ -92,7 +112,7 @@ fn info_value<'py>(py: Python<'py>, v: &InfoValue) -> PyResult<Bound<'py, PyAny>
     Ok(match v {
         InfoValue::None => py.None().into_bound(py),
         InfoValue::Bool(b) => b.into_pyobject(py)?.to_owned().into_any(),
-        InfoValue::Int(i) => i.into_pyobject(py)?.into_any(),
+        InfoValue::Int(i) => py_int_obj(py, i)?,
         InfoValue::Float(f) => f.into_pyobject(py)?.into_any(),
         InfoValue::Str(s) => s.into_pyobject(py)?.into_any(),
         InfoValue::BoolArray(b) => bool_bytes(py, b).into_any(),
@@ -373,6 +393,9 @@ mod _native {
     use super::{IllegalActionError, NotPortedError, PyNativeBase, PyNativeEnv, UnsupportedError, _np_choices};
     #[pymodule_export]
     use crate::py_vec::PyNativeVecEnv;
+    // W2: Python-int arithmetic and the score consumers on constructed values (tests/test_native_W2.py)
+    #[pymodule_export]
+    use crate::py_w2::{_w2_discard, _w2_honest, _w2_int, _w2_obscompat_rebuild, _w2_record_check, _w2_to_float, _w2_truediv};
 
     #[allow(non_upper_case_globals)]
     #[pymodule_export]

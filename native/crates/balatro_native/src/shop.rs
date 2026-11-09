@@ -186,12 +186,14 @@ fn get_num(d: &Value, key: &str, default: f64) -> Result<f64, ObsError> {
     }
 }
 
-/// Python `int(x)` of a number (truncation; inf/nan raise).
-fn py_int(x: f64, what: &str) -> Result<i64, ObsError> {
-    if !x.is_finite() {
-        return Err(bad(format!("int({x}) for {what}")));
-    }
-    Ok(x.trunc() as i64)
+/// Python `int(x)` of a number, held as the integral f64 `trunc(x)`: every `int(finite float)` is exactly an f64,
+/// and Python compares an int with a float exactly and converts it to float exactly, so the f64 is that Python int
+/// for every use here (`cost > 0`, `cost <= dollars - bankrupt_at`, `float(cost)`, `id / 14.0`, `id in (11, 12,
+/// 13)`). `int(nan)` raises ValueError and `int(inf)` OverflowError, as in Python (`pyint::PyNumError`).
+fn py_int(x: f64, what: &str) -> Result<f64, ObsError> {
+    let _ = what;
+    crate::pyint::PyInt::from_f64(x)?;
+    Ok(x.trunc())
 }
 
 /// `_log_scale` (`math.log2`, libm).
@@ -378,7 +380,7 @@ fn encode_playing_card(c: &CardV, position: u32, out: &mut [f32]) -> Result<(), 
         _ => 0.0,
     };
     let debuff = c.debuff();
-    v[0] = (id as f64 / 14.0) as f32;
+    v[0] = (id / 14.0) as f32;
     v[1] = (suit_idx / 3.0) as f32;
     v[2] = (rank_chips / 11.0) as f32;
     v[3] = (enh / 8.0) as f32;
@@ -386,7 +388,7 @@ fn encode_playing_card(c: &CardV, position: u32, out: &mut [f32]) -> Result<(), 
     v[5] = (seal / 4.0) as f32;
     v[6] = f32::from(u8::from(debuff));
     v[7] = 0.0;
-    v[8] = f32::from(u8::from(matches!(id, 11..=13)));
+    v[8] = f32::from(u8::from(id == 11.0 || id == 12.0 || id == 13.0));
     // `bool(raw.get("splash", 0)) or not card.debuff`: the snapshot's game section has no "splash" key.
     v[9] = f32::from(u8::from(!debuff));
     v[10] = log_scale(c.ab_num("bonus", 0.0)? + c.ab_num("perma_bonus", 0.0)?) as f32;
@@ -594,9 +596,9 @@ fn can_use_consumable(c: &CardV, highlighted: &[&Value], raw: &Raw) -> Result<bo
 }
 
 /// `_selection_size(card)`.
-fn selection_size(c: &CardV) -> Result<Option<i64>, ObsError> {
+fn selection_size(c: &CardV) -> Result<Option<f64>, ObsError> {
     if c.center == "c_aura" {
-        return Ok(Some(1));
+        return Ok(Some(1.0));
     }
     let empty = Map::new();
     let cfg = c.consumeable().unwrap_or(&empty); // `_config(card)`
@@ -605,7 +607,7 @@ fn selection_size(c: &CardV) -> Result<Option<i64>, ObsError> {
         if m.fract() != 0.0 {
             return Err(bad(format!("min_highlighted {m} is not an int")));
         }
-        return Ok(Some(m as i64));
+        return Ok(Some(m)); // an integral value (Python's int from centers.json), compared exactly below
     }
     Ok(None)
 }
@@ -638,16 +640,16 @@ fn next_combination(idx: &mut [usize], n: usize) -> bool {
 fn default_use_targets(c: &CardV, raw: &Raw) -> Result<Option<Vec<usize>>, ObsError> {
     let Some(min_h) = selection_size(c)? else { return Ok(None) };
     let n = raw.area("hand").len();
-    if (n as i64) < min_h {
+    if (n as f64) < min_h {
         return Ok(None);
     }
     // range(min_h) for min_h <= 0 is empty; combinations(range(n), r < 0) raises, never reached (default first).
-    let k = min_h.max(0) as usize;
+    let k = if min_h > 0.0 { min_h as usize } else { 0 }; // min_h <= n here
     let default: Vec<usize> = (0..k).collect();
     if ok_sel(c, raw, &default)? {
         return Ok(Some(default));
     }
-    if min_h < 0 {
+    if min_h < 0.0 {
         return Err(bad("combinations with a negative size"));
     }
     let mut sel: Vec<usize> = (0..k).collect();
@@ -675,24 +677,24 @@ fn can_use(c: &CardV, raw: &Raw) -> Result<bool, ObsError> {
 
 // ------------------------------------------------------------------------------------------------ the rows
 /// `_cost(raw, t, card)`.
-fn row_cost(raw: &Raw, t: u8, card: Option<&CardV>) -> Result<i64, ObsError> {
+fn row_cost(raw: &Raw, t: u8, card: Option<&CardV>) -> Result<f64, ObsError> {
     if matches!(t, BUY | REDEEM | OPEN)
         && let Some(c) = card
     {
         // int(getattr(card, "cost", 0) or 0)
         return match c.cost_field("cost") {
             Some(v) if truthy(v) => py_int(num(v, "cost")?, "cost"),
-            _ => Ok(0),
+            _ => Ok(0.0),
         };
     }
     if t == REROLL {
         let cr = if truthy(raw.current_round) { raw.current_round } else { &Value::Null };
         if get_num(cr, "free_rerolls", 0.0)? > 0.0 {
-            return Ok(0);
+            return Ok(0.0);
         }
         return py_int(get_num(cr, "reroll_cost", 5.0)?, "reroll_cost");
     }
-    Ok(0)
+    Ok(0.0)
 }
 
 /// `describe(raw, phase, table, cap)` on a snapshot: `cap * N_FEATURES` floats, row-major.
@@ -717,8 +719,8 @@ pub fn describe(snap: &Value, phase: Phase, table: &[TableEntry], cap: usize) ->
         };
         let cost = row_cost(&raw, t, card.as_ref())?;
         // cost_feature: np.float32(np.log1p(max(float(dollars), 0.0)))
-        row[COST] = py_min_max0(cost as f64).ln_1p() as f32;
-        row[AFFORD] = if cost > 0 { f32::from(u8::from(raw.can_afford(cost as f64)?)) } else { 1.0 };
+        row[COST] = py_min_max0(cost).ln_1p() as f32;
+        row[AFFORD] = if cost > 0.0 { f32::from(u8::from(raw.can_afford(cost)?)) } else { 1.0 };
         if let Some(c) = &card {
             let e = e.expect("a card has an entity");
             let s = c.set();

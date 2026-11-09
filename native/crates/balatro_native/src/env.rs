@@ -88,7 +88,7 @@ pub fn encode_base(encoder: &mut Encoder, game: &Game, out: &mut BaseObs) {
 /// Python as an int when it is a whole number below 9e15, else as a float.
 pub fn num_info(x: f64) -> InfoValue {
     if x.is_finite() && x.fract() == 0.0 && x.abs() < 9.0e15 {
-        InfoValue::Int(x as i128)
+        InfoValue::int(x as i128)
     } else {
         InfoValue::Float(x)
     }
@@ -273,7 +273,7 @@ impl BaseEnv {
         }
         if st.terminated || st.truncated {
             info.push(("balatro/ante_reached".into(), num_info(self.ep_max_ante)));
-            info.push(("balatro/rounds_beaten".into(), InfoValue::Int(i128::from(self.ep_blinds))));
+            info.push(("balatro/rounds_beaten".into(), InfoValue::int(self.ep_blinds)));
             info.push(("balatro/won".into(), InfoValue::Bool(self.episode_won)));
         }
         info

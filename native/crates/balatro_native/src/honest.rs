@@ -15,7 +15,7 @@
 //!   rank and suit tallies: `f[i] += 0.25` and `f[i] += 1/13` on a float32 array under numpy 2.x (NEP 50: the
 //!   Python float is weak, so it is rounded to float32 and added in float32), one card at a time in list order.
 //! - `score / need`, `gap / 5`, `len(deck) / 52`, `hidden / 8` are Python int/int true division
-//!   (`pyint::py_truediv_i128`, correctly rounded for any size).
+//!   (`PyInt::truediv`, correctly rounded for any size).
 //! - `min(3.0, x)` returns `x` when `x < 3.0`, else `3.0` (Python's `min` keeps the first of equal items).
 //! - First-maximum ties: `best_score`/`best_type` and `best_per_type` change only on a strictly greater score,
 //!   in the combo order of `bounds` (sorted by `structural_combos`).
@@ -34,7 +34,7 @@ use jackdaw_core::card::{Card, Facing};
 use jackdaw_core::game::Game;
 use jackdaw_core::state::Phase;
 
-use crate::pyint::py_truediv_i128;
+use crate::pyint::PyInt;
 use crate::types::{Bounds, N_HONEST, ObsError, SUITS};
 
 /// `hand_features.N_FEATURES`.
@@ -66,8 +66,13 @@ fn min3(x: f64) -> f64 {
 }
 
 /// `min(3.0, a / b)` with Python int/int true division.
-fn ratio3(a: i128, b: i128) -> Result<f32, ObsError> {
-    Ok(min3(py_truediv_i128(a, b)?) as f32)
+fn ratio3(a: &PyInt, b: &PyInt) -> Result<f32, ObsError> {
+    Ok(min3(a.truediv(b)?) as f32)
+}
+
+/// `a / b` for small ints (counts).
+fn div(a: i128, b: i128) -> Result<f64, ObsError> {
+    Ok(PyInt::from(a).truediv(&PyInt::from(b))?)
 }
 
 /// `(rank_id, SUITS index)` of a card: `RANK_ID[c.rank]` (2..14, ace 14) and `SUITS.index(c.suit)`.
@@ -93,7 +98,7 @@ fn deck_features(f: &mut [f32; N_HONEST], game: &Game) -> Result<(), ObsError> {
         }
         f[41 + s] += thirteenth;
     }
-    f[45] = py_truediv_i128(deck.len() as i128, 52)? as f32;
+    f[45] = div(deck.len() as i128, 52)? as f32;
     Ok(())
 }
 
@@ -124,13 +129,14 @@ pub fn hand_summary(game: &Game, phase: Phase, bounds: Option<&Bounds>, out: &mu
     // ---- features_from(game.deck, view, low)  [0:46]
     deck_features(f, game)?;
     if let Some(b) = bounds {
-        let need = b.need;
+        let need = &b.need;
+        let minus1 = PyInt::from(-1i64);
         // best over the low bounds: first maximum, keyed by the low hand type
-        let mut best_per_type: Vec<(&str, i128)> = Vec::new();
-        let (mut best_score, mut best_type): (i128, &str) = (-1, "High Card");
+        let mut best_per_type: Vec<(&str, &PyInt)> = Vec::new();
+        let (mut best_score, mut best_type): (&PyInt, &str) = (&minus1, "High Card");
         for e in &b.entries {
             let t = e.low_type.as_str();
-            let score = e.low;
+            let score = &e.low;
             match best_per_type.iter_mut().find(|(k, _)| *k == t) {
                 Some(slot) => {
                     if score > slot.1 {
@@ -138,7 +144,7 @@ pub fn hand_summary(game: &Game, phase: Phase, bounds: Option<&Bounds>, out: &mu
                     }
                 }
                 None => {
-                    if score > -1 {
+                    if *score > minus1 {
                         best_per_type.push((t, score));
                     }
                 }
@@ -159,26 +165,28 @@ pub fn hand_summary(game: &Game, phase: Phase, bounds: Option<&Bounds>, out: &mu
             }
         }
         let (gs_short, fl_short) = draw_gaps(hand.iter().filter(|c| c.facing != Facing::Back))?;
-        f[26] = py_truediv_i128(gs_short, 5)? as f32;
-        f[27] = py_truediv_i128(fl_short, 5)? as f32;
+        f[26] = div(gs_short, 5)? as f32;
+        f[27] = div(fl_short, 5)? as f32;
     }
 
     // ---- [60]: face-down cards in hand, every phase (any_phase_hand)
     let hidden = hand.iter().filter(|c| c.facing == Facing::Back).count() as i128;
-    f[60] = py_truediv_i128(hidden, 8)? as f32;
+    f[60] = div(hidden, 8)? as f32;
 
     // ---- [46:60]: the high bounds, when there is at least one combo
     let Some(b) = bounds else { return Ok(()) };
     if b.entries.is_empty() {
         return Ok(());
     }
-    let need = b.need;
-    let mut best_per_type: Vec<(&str, i128)> = Vec::new();
+    let need = &b.need;
+    let minus1 = PyInt::from(-1i64);
+    // best_per_type[htype] = max(high, best_per_type.get(htype, -1)): equal ints are interchangeable
+    let mut best_per_type: Vec<(&str, &PyInt)> = Vec::new();
     for e in &b.entries {
         let t = e.low_type.as_str();
         match best_per_type.iter_mut().find(|(k, _)| *k == t) {
-            Some(slot) => slot.1 = slot.1.max(e.high),
-            None => best_per_type.push((t, e.high.max(-1))),
+            Some(slot) => slot.1 = slot.1.max(&e.high),
+            None => best_per_type.push((t, (&e.high).max(&minus1))),
         }
     }
     let best = best_per_type.iter().map(|&(_, h)| h).max().expect("non-empty");

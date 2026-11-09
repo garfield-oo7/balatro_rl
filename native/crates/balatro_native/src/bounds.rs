@@ -34,13 +34,11 @@ use jackdaw_core::debug::SetField;
 use jackdaw_core::game::{Game, StepError};
 use jackdaw_core::rng::RollBound;
 use jackdaw_core::state::Phase;
-use num_bigint::BigInt;
-use num_traits::ToPrimitive;
 use serde_json::Value;
 
 use crate::combos::{structural_combos, try_card_key};
 use crate::engine;
-use crate::pyint::{PyNumError, py_int_from_f64, py_int_from_f64_i128};
+use crate::pyint::PyInt;
 use crate::types::{BoundEntry, Bounds, CardKey, ObsError, Score, View};
 
 /// `rust_score.CHANCE_JOKERS`.
@@ -81,8 +79,8 @@ pub struct Scorer {
     hand: Vec<CardKey>,
     deterministic: bool,
     tooth: bool,
-    /// `int(g._g.dollars)` of the live game.
-    live_dollars: i128,
+    /// `int(g._g.dollars)` of the live game (a Python int).
+    live_dollars: PyInt,
 }
 
 impl Scorer {
@@ -114,7 +112,7 @@ impl Scorer {
         if blind_key(&board) == Some("bl_final_bell") {
             board.debug_clear_forced_selection();
         }
-        let live_dollars = py_int_from_f64_i128(game.gs.dollars)?;
+        let live_dollars = PyInt::from_f64(game.gs.dollars)?;
         Self::finish(view, Route::Api, board, live_dollars).map(Some)
     }
 
@@ -123,7 +121,7 @@ impl Scorer {
         let mut d = game.snapshot();
         edit_dict(&mut d, hand)?;
         // `live_dollars = int(d["game"]["dollars"])` (the same value as the live gs.dollars).
-        let live_dollars = py_int_from_f64_i128(game.gs.dollars)?;
+        let live_dollars = PyInt::from_f64(game.gs.dollars)?;
         let same_phase = d.get("phase").and_then(Value::as_str) == Some(game.gs.phase.name());
         let board = if same_phase {
             let mut b = game.clone();
@@ -135,7 +133,7 @@ impl Scorer {
         Self::finish(view, Route::Dict, board, live_dollars)
     }
 
-    fn finish(view: View, route: Route, base: Game, live_dollars: i128) -> Result<Scorer, ObsError> {
+    fn finish(view: View, route: Route, base: Game, live_dollars: PyInt) -> Result<Scorer, ObsError> {
         let tooth = base.gs.blind.as_ref().is_some_and(|b| !b.disabled) && blind_key(&base) == Some("bl_tooth");
         let mut hand = Vec::with_capacity(base.gs.areas.hand().len());
         for c in base.gs.areas.hand().iter() {
@@ -169,8 +167,8 @@ impl Scorer {
     }
 
     /// `scorer.live_dollars`.
-    pub fn live_dollars(&self) -> i128 {
-        self.live_dollars
+    pub fn live_dollars(&self) -> &PyInt {
+        &self.live_dollars
     }
 
     /// `_api_board(which)`: a clone of the base board with the roll bound set, built once.
@@ -188,11 +186,12 @@ impl Scorer {
     }
 
     /// `_play(board, d, combo, full=False)` → `_trial` + `PlayHand` + `last_score`.
-    fn play(view: View, tooth: bool, live_dollars: i128, board: &Game, combo: &[usize]) -> Result<Score, ObsError> {
+    fn play(view: View, tooth: bool, live_dollars: &PyInt, board: &Game, combo: &[usize]) -> Result<Score, ObsError> {
         let mut t = board.clone();
         if tooth_precharge(view) && tooth {
-            // debug_set(money=live_dollars + len(combo)): Python's float(int), round to nearest even.
-            t.debug_set(SetField::Money((live_dollars + combo.len() as i128) as f64));
+            // debug_set(money=live_dollars + len(combo)): Python's float(int), round to nearest even (OverflowError
+            // past f64).
+            t.debug_set(SetField::Money(live_dollars.add(&PyInt::from(combo.len())).to_f64()?));
         }
         let action = Action::from_json(&serde_json::json!(["PlayHand", combo])).map_err(ObsError::Value)?;
         t.step_in_place(&action).map_err(step_err)?;
@@ -201,13 +200,13 @@ impl Scorer {
     }
 
     fn play_base(&self, combo: &[usize]) -> Result<Score, ObsError> {
-        Self::play(self.view, self.tooth, self.live_dollars, &self.base, combo)
+        Self::play(self.view, self.tooth, &self.live_dollars, &self.base, combo)
     }
 
     fn play_bound(&mut self, which: RollBound, combo: &[usize]) -> Result<Score, ObsError> {
-        let (view, tooth, dollars) = (self.view, self.tooth, self.live_dollars);
+        let (view, tooth, dollars) = (self.view, self.tooth, self.live_dollars.clone());
         let board = self.bound_board(which);
-        Self::play(view, tooth, dollars, board, combo)
+        Self::play(view, tooth, &dollars, board, combo)
     }
 
     /// `scorer.score(combo)`: the base board's play.
@@ -291,10 +290,6 @@ fn edit_dict(d: &mut Value, hand: Option<&[u32]>) -> Result<(), ObsError> {
     Ok(())
 }
 
-fn num_err(e: PyNumError) -> ObsError {
-    ObsError::Num(e)
-}
-
 /// `score_bounds(live, phase)`: None unless `phase == selecting_hand`, the hand is non-empty and there is a blind.
 pub fn score_bounds(game: &Game, phase: Phase) -> Result<Option<Bounds>, ObsError> {
     if phase != Phase::SelectingHand {
@@ -314,32 +309,32 @@ pub fn score_bounds(game: &Game, phase: Phase) -> Result<Option<Bounds>, ObsErro
         .map(|(i, _)| i as u32)
         .collect();
     // need = max(1, int(blind.chips) - int(game.chips))
-    let diff: BigInt = py_int_from_f64(blind.chips).map_err(num_err)? - py_int_from_f64(game.gs.chips).map_err(num_err)?;
-    let need: i128 = if diff < BigInt::from(1) { 1 } else { diff.to_i128().ok_or(ObsError::Num(PyNumError::Overflow))? };
+    let need = PyInt::from(1i64).py_max(PyInt::from_f64(blind.chips)?.sub(&PyInt::from_f64(game.gs.chips)?));
     if visible.is_empty() {
         return Ok(Some(Bounds { need, entries: Vec::new() }));
     }
     let mut scorer = Scorer::new(game, View::Honest, None)?;
     let tooth = blind.key.map_or("", jackdaw_data::BlindId::key) == "bl_tooth" && !blind.disabled;
-    let money = py_int_from_f64_i128(game.gs.dollars)?; // int(game.dollars)
+    let money = PyInt::from_f64(game.gs.dollars)?; // int(game.dollars)
     let combos = structural_combos(scorer.hand());
     let mut entries = Vec::with_capacity(combos.len());
     for combo in combos {
         if tooth {
             // The patch {"dollars"/"money": money - len(combo)} is only validated (`bounds` :807-811).
-            let want = scorer.live_dollars() - combo.len() as i128;
-            if !scorer.tooth() || money - combo.len() as i128 != want {
+            let n = PyInt::from(combo.len());
+            let want = scorer.live_dollars().sub(&n);
+            let patch = money.sub(&n);
+            if !scorer.tooth() || patch != want {
                 return Err(ObsError::Unsupported(format!(
-                    "BoundsRouteError: state_patch {} is not the honest Tooth charge ({want})",
-                    money - combo.len() as i128
+                    "BoundsRouteError: state_patch {patch} is not the honest Tooth charge ({want})"
                 )));
             }
         }
         let (low, high) = scorer.bounds(&combo)?;
         entries.push(BoundEntry {
             combo: combo.iter().map(|&i| visible[i]).collect(),
-            low: py_int_from_f64_i128(low.total)?,
-            high: py_int_from_f64_i128(high.total)?,
+            low: PyInt::from_f64(low.total)?,
+            high: PyInt::from_f64(high.total)?,
             low_type: low.hand_type,
         });
     }

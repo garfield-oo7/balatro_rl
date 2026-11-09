@@ -133,14 +133,14 @@ pub fn table_entry(v: &Value) -> TableEntry {
     }
 }
 
-fn json_int(v: &Value) -> i128 {
+fn json_int(v: &Value) -> crate::pyint::PyInt {
     if let Some(i) = v.as_i64() {
-        return i128::from(i);
+        return i.into();
     }
     if let Some(u) = v.as_u64() {
-        return i128::from(u);
+        return u.into();
     }
-    panic!("not an int that fits 64 bits: {v}")
+    panic!("not an int that fits 64 bits: {v} (serde_json without arbitrary_precision reads larger literals as floats)")
 }
 
 /// The integer literal after `"key":` at or after `from` in `text`.

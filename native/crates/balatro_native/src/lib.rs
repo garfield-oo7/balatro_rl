@@ -41,3 +41,5 @@ pub mod shop;
 mod py;
 #[cfg(feature = "python")]
 mod py_vec;
+#[cfg(feature = "python")]
+mod py_w2;

@@ -9,7 +9,7 @@ use std::collections::HashMap;
 use balatro_native::bounds::{Route, Scorer, score_bounds};
 use balatro_native::combos::structural_combos;
 use balatro_native::fixtures::{FxReader, fixture_files};
-use balatro_native::pyint::py_int_from_f64_i128;
+use balatro_native::pyint::PyInt;
 use balatro_native::types::{Bounds, ObsError, View};
 use jackdaw_core::game::Game;
 use serde_json::{Value, json};
@@ -100,7 +100,7 @@ fn edit(d: &mut Value, variant: &str) {
 fn bounds_json(b: &Option<Bounds>) -> Value {
     match b {
         None => Value::Null,
-        Some(b) => json!([b.need as i64, b.entries.iter().map(|e| json!([e.combo, e.low as i64, e.high as i64, e.low_type])).collect::<Vec<_>>()]),
+        Some(b) => json!([b.need, b.entries.iter().map(|e| json!([e.combo, e.low, e.high, e.low_type])).collect::<Vec<_>>()]),
     }
 }
 
@@ -109,7 +109,7 @@ fn discard_json(game: &Game, ids: &[u32]) -> Result<Value, ObsError> {
     let mut out = Vec::new();
     for combo in structural_combos(sc.hand()) {
         let s = sc.low(&combo)?;
-        out.push(json!([combo, py_int_from_f64_i128(s.total)? as i64, s.hand_type]));
+        out.push(json!([combo, PyInt::from_f64(s.total)?, s.hand_type]));
     }
     let route = if sc.route() == Route::Api { "api" } else { "dict" };
     Ok(json!([route, sc.deterministic(), out]))

@@ -81,8 +81,11 @@ fn bool_arr_hash(m: &[bool]) -> String {
     h.finalize().iter().map(|b| format!("{b:02x}")).collect()
 }
 
-fn int_tok(i: i128) -> Value {
-    if let Ok(x) = i64::try_from(i) { json!(x) } else { Value::String(format!("i:{i}")) }
+fn int_tok(i: &balatro_native::pyint::PyInt) -> Value {
+    match i.as_i128().map(i64::try_from) {
+        Some(Ok(x)) => json!(x),
+        _ => Value::String(format!("i:{i}")),
+    }
 }
 
 /// Our `InfoValue` in the same normal form.
@@ -90,7 +93,7 @@ fn norm_info_value(v: &InfoValue) -> Value {
     match v {
         InfoValue::None => Value::Null,
         InfoValue::Bool(b) => json!(b),
-        InfoValue::Int(i) => int_tok(*i),
+        InfoValue::Int(i) => int_tok(i),
         InfoValue::Float(f) => ftok(*f),
         InfoValue::Str(s) => json!(s),
         InfoValue::BoolArray(m) => json!({"__nd__": ["|b1", [m.len()], bool_arr_hash(m)]}),
@@ -170,7 +173,7 @@ fn scored_of(c: &Value) -> Scored {
         .map(|e| {
             let combo = e[0].as_array().unwrap().iter().map(|x| x.as_u64().unwrap() as u32).collect();
             let lh = &e[1];
-            ((combo), (i128::from(lh[0].as_i64().unwrap()), i128::from(lh[1].as_i64().unwrap())))
+            ((combo), (lh[0].as_i64().unwrap().into(), lh[1].as_i64().unwrap().into()))
         })
         .collect()
 }
@@ -307,7 +310,7 @@ fn replay_record(
             base.set_game(prev_game.clone());
             base.episode_count = prev_counters["episode_count"].as_u64().unwrap();
             base.step_count = prev_counters["step_count"].as_u64().unwrap();
-            let (r, i) = st.run.dead_end(&prev_game, a, prev_table.len(), &base);
+            let (r, i) = st.run.dead_end(&prev_game, a, prev_table.len(), &base).unwrap();
             (reward, term, trunc, inf) = (r, false, true, i);
             glob = st.last_base;
         } else {
@@ -448,7 +451,7 @@ fn classify_transition(
                 t.class("H: round_eval -> shop refill skipped");
             } else if action_type == 12 {
                 t.class("H: RedeemVoucher skipped");
-            } else if (before.rec.hands_left, before.rec.discards_left) != (after.rec.hands_left, after.rec.discards_left) {
+            } else if (&before.rec.hands_left, &before.rec.discards_left) != (&after.rec.hands_left, &after.rec.discards_left) {
                 t.class("H: drift applied (record changed)");
             } else {
                 t.class("H: drift applied (no change)");
@@ -464,7 +467,7 @@ fn classify_transition(
             let r = &after.rec;
             t.chips = (t.chips.0.min(r.chips), t.chips.1.max(r.chips));
             t.bc = (t.bc.0.min(r.blind_chips), t.bc.1.max(r.blind_chips));
-            if let Ok(b) = best_hand_base_score(glob, game) {
+            if let Ok(b) = best_hand_base_score(glob, game).map(|b| b.as_i128().expect("small in the fixtures")) {
                 if b > 0 {
                     t.class("[226]/[234] with a hand type set (pack with a hand)");
                     t.base = (t.base.0.min(b), t.base.1.max(b));
