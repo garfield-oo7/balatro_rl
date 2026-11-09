@@ -15,6 +15,7 @@ equals the Python reference stack (`evaluate.make_env(..., shop_actions=True)` o
 | G1-S (`tests/S_fixtures.rs`) | 20 games 787001-787020, shop02_s1 driving, `--fixtures`: `shop_actions` from `Game::from_snapshot(fx.snap)` (live path, the game's own `snapshot()`) and from the parsed snapshot, vs the recorded raw array | 2,204 records, **0 differences**; 749 shop-phase records (718 shop, 31 pack), 1,455 all-zero outside the shop. Control: the reversed table changes the rows on all 749 shop records |
 | G3-S fixture seeds | the same 20 games, Python vs native, `compare_steps.py` | 2,204 steps, 0 differing games |
 | **G3-S end to end** | 300 games 787101-787400, shop02_s1 driving (deterministic), Python reference (dict route, patched wheel) vs native; every obs key incl. `shop_actions`, mask, table, reward, term, trunc, info, carried state `ws`, game seeds | **32,081 steps, 0 differing games**, 0 exceptions |
+| G3-S training factory | 10 chains x 3 games (`--factory train --index 2 --chain 3`, seeds 787501-787510: `train_ppo_baseline.make_env`, `reward_shaping=True`, prefix `NOBS2`, unseeded resets in between), Python vs native | 3,114 steps, 30 games, 0 differing |
 | Negative controls | `--corrupt` obs_bit, obs_key, mask, table, info, reward, term, seed, rng on the native copy | each fails the comparison |
 | **G2-S** (`build/g2_shop.py`) | spaces `==` (Dict and Discrete); `MaskablePPO.load(shop02_s{1,2,3}_final.zip, env=...)` on both envs, **no `custom_objects`**, policy `ShopHeadPolicy`; one game each (787901-787903) with predictions on both envs | spaces equal; all three load and predict; 104/94/113 steps, every observation and every predicted action equal |
 | G5 | `cargo test --release` (all files), `pytest tests/test_native_base.py test_native_spaces.py test_native_E_live.py` | all pass (13 passed, 2 skipped) |
@@ -79,6 +80,8 @@ not carry it; its effect is checked through the episode-end info).
 - Playing-card rows (Standard packs): 5 rows in the fixtures (more in the 300 games, not counted per block there).
 - Face-down shop jokers or pack cards, perishable/rental stickers (White Stake has none), non-finite `extra` values,
   `shop_cap` other than 32: code paths follow the Python, not exercised by a recorded step.
+- `shop/table_over_cap/shop` > 0 never occurred (all 3 over-cap tables were pack openings); a dead end with
+  `shop_actions` on never occurred (piece A lists the same gap).
 - Integer arithmetic is f64; equal to Python's ints below 2^53 (every value seen is far below).
 - Speed not measured: the shop rows take one `snapshot()` per shop-phase step.
 
@@ -98,4 +101,7 @@ agents/S/venv/bin/python $B/compare_steps.py agents/S/data/g3/py.jsonl.gz agents
 agents/S/venv/bin/python $B/g2_shop.py ~/jru/native_obs/ref_upgrade_9a990be ~/jru/native_obs/ckpt
 ```
 
-Seeds used: 787001-787020, 787101-787400, 787901-787903.
+Seeds used: 787001-787020, 787101-787400, 787501-787510, 787901-787903.
+
+Rule touch: the first Python-route run wrote `~/jru/native_obs/ref_upgrade_9a990be/scripts/__pycache__/` (created
+02:36, bytecode only; later runs set `PYTHONDONTWRITEBYTECODE=1`). Left in place; the coordinator may delete it.
