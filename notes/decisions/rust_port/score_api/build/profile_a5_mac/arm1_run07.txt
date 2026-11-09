@@ -1,0 +1,117 @@
+steps 5066 wall_s 34.50 steps_per_s_profiled 146.8
+         161593553 function calls (120181189 primitive calls) in 34.032 seconds
+
+   Ordered by: cumulative time
+   List reduced from 435 to 60 due to restriction <60>
+
+   ncalls  tottime  percall  cumtime  percall filename:lineno(function)
+        1    0.017    0.017   34.502   34.502 /Users/garfield007/jru/wt_sapi/tools/profile_step.py:35(loop)
+     5066    0.015    0.000   31.790    0.006 /Users/garfield007/jru/wt_sapi/port_612/scripts/hand_features.py:317(step)
+     5134    0.006    0.000   29.385    0.006 /Users/garfield007/jru/wt_sapi/port_612/scripts/hand_features.py:243(_augment)
+     5134    0.086    0.000   29.365    0.006 /Users/garfield007/jru/wt_sapi/port_612/scripts/hand_features.py:330(_augment_honest)
+     5134    0.034    0.000   20.261    0.004 /Users/garfield007/jru/wt_sapi/port_612/scripts/honest_view.py:99(score_bounds)
+    10588    0.043    0.000   15.620    0.001 /Users/garfield007/jru/wt_sapi/port_612/scripts/rust_score.py:665(bounds)
+27168977/38279    8.489    0.000   11.363    0.000 /Users/garfield007/jru/venvs/py-rust023/lib/python3.13/site-packages/jackdaw/core/game.py:59(_from_json)
+    12667    0.013    0.000   11.033    0.001 /Users/garfield007/jru/wt_sapi/port_612/scripts/rust_score.py:515(_board)
+     4952    0.062    0.000    9.418    0.002 /Users/garfield007/jru/venvs/py-rust023/lib/python3.13/site-packages/jackdaw/core/game.py:99(to_dict)
+    15755    0.048    0.000    9.011    0.001 /Users/garfield007/jru/venvs/py-rust023/lib/python3.13/site-packages/jackdaw/core/game.py:240(_cards)
+     5134    0.061    0.000    8.155    0.002 /Users/garfield007/jru/wt_sapi/port_612/scripts/honest_view.py:126(compute_honest_features)
+     5134    0.002    0.000    7.687    0.001 /Users/garfield007/jru/venvs/py-rust023/lib/python3.13/site-packages/jackdaw/core/game.py:256(deck)
+    33327    0.066    0.000    7.529    0.000 /Users/garfield007/jru/venvs/py-rust023/lib/python3.13/site-packages/jackdaw/core/game.py:237(_view)
+     2712    0.034    0.000    6.605    0.002 /Users/garfield007/jru/venvs/py-rust023/lib/python3.13/site-packages/jackdaw/core/game.py:103(replace_state)
+     8509    0.008    0.000    4.706    0.001 /Users/garfield007/jru/wt_sapi/port_612/scripts/rust_score.py:657(score)
+5354570/5942    2.465    0.000    4.635    0.001 /Users/garfield007/.local/share/uv/python/cpython-3.13.14-macos-aarch64-none/lib/python3.13/copy.py:119(deepcopy)
+291830/5942    0.724    0.000    4.623    0.001 /Users/garfield007/.local/share/uv/python/cpython-3.13.14-macos-aarch64-none/lib/python3.13/copy.py:218(_deepcopy_dict)
+    12667    0.048    0.000    4.517    0.000 /Users/garfield007/jru/wt_sapi/port_612/scripts/rust_score.py:549(_play)
+8016610/2712    3.106    0.000    4.469    0.002 /Users/garfield007/jru/venvs/py-rust023/lib/python3.13/site-packages/jackdaw/core/game.py:49(_to_json)
+     8509    0.003    0.000    4.429    0.001 /Users/garfield007/jru/wt_sapi/port_612/scripts/rust_score.py:531(_base)
+     2274    0.021    0.000    4.399    0.002 /Users/garfield007/jru/wt_sapi/port_612/scripts/rust_score.py:473(__init__)
+76116539/75822711    3.983    0.000    4.148    0.000 {built-in method builtins.isinstance}
+    15768    0.016    0.000    3.862    0.000 /Users/garfield007/.local/share/uv/python/cpython-3.13.14-macos-aarch64-none/lib/python3.13/copy.py:192(_deepcopy_list)
+     2079    0.003    0.000    3.328    0.002 /Users/garfield007/jru/wt_sapi/port_612/scripts/rust_score.py:537(_low)
+     2079    0.001    0.000    3.295    0.002 /Users/garfield007/jru/wt_sapi/port_612/scripts/rust_score.py:534(_high)
+     5066    0.015    0.000    2.494    0.000 /Users/garfield007/jru/venvs/py-rust023/lib/python3.13/site-packages/sb3_contrib/ppo_mask/ppo_mask.py:286(predict)
+     5066    0.030    0.000    2.479    0.000 /Users/garfield007/jru/venvs/py-rust023/lib/python3.13/site-packages/sb3_contrib/common/maskable/policies.py:269(predict)
+     5066    0.026    0.000    2.430    0.000 /Users/garfield007/jru/wt_sapi/port_612/scripts/balatro_wrappers.py:269(step)
+     5066    0.034    0.000    2.357    0.000 /Users/garfield007/jru/wt_sapi/port_612/scripts/compat_env.py:225(step)
+    43347    0.032    0.000    2.134    0.000 /Users/garfield007/.local/share/uv/python/cpython-3.13.14-macos-aarch64-none/lib/python3.13/json/__init__.py:304(loads)
+     4952    2.097    0.000    2.097    0.000 {method 'snapshot' of 'jackdaw._core.Game' objects}
+    43347    0.052    0.000    2.092    0.000 /Users/garfield007/.local/share/uv/python/cpython-3.13.14-macos-aarch64-none/lib/python3.13/json/decoder.py:340(decode)
+    43347    2.005    0.000    2.005    0.000 /Users/garfield007/.local/share/uv/python/cpython-3.13.14-macos-aarch64-none/lib/python3.13/json/decoder.py:351(raw_decode)
+   278796    0.102    0.000    1.629    0.000 /Users/garfield007/jru/venvs/py-rust023/lib/python3.13/site-packages/jackdaw/core/game.py:241(<genexpr>)
+   263041    0.755    0.000    1.527    0.000 /Users/garfield007/jru/venvs/py-rust023/lib/python3.13/site-packages/jackdaw/core/views.py:48(from_snapshot)
+     2712    1.487    0.001    1.487    0.001 {method 'replace_state' of 'jackdaw._core.Game' objects}
+    33327    1.246    0.000    1.246    0.000 {method 'view' of 'jackdaw._core.Game' objects}
+     5134    0.026    0.000    1.196    0.000 /Users/garfield007/jru/wt_sapi/port_612/scripts/obs_compat.py:199(apply)
+ 16158047    1.162    0.000    1.162    0.000 {method 'get' of 'dict' objects}
+     5066    0.004    0.000    1.126    0.000 /Users/garfield007/jru/venvs/py-rust023/lib/python3.13/site-packages/sb3_contrib/common/maskable/policies.py:253(_predict)
+     5134    0.003    0.000    1.120    0.000 /Users/garfield007/jru/wt_sapi/port_612/scripts/obs_compat.py:238(_reroll_rule)
+     5066    0.009    0.000    1.070    0.000 /Users/garfield007/jru/wt_sapi/port_612/scripts/scored_menu.py:66(get_distribution)
+     5066    0.012    0.000    1.006    0.000 /Users/garfield007/jru/venvs/py-rust023/lib/python3.13/site-packages/sb3_contrib/common/maskable/policies.py:355(get_distribution)
+     5066    0.059    0.000    0.796    0.000 /Users/garfield007/jru/wt_sapi/port_612/scripts/compat_env.py:263(_enumerate_actions)
+     5134    0.005    0.000    0.729    0.000 /Users/garfield007/jru/wt_sapi/port_612/scripts/honest_view.py:82(hide_in_base_obs)
+    10268    0.006    0.000    0.719    0.000 /Users/garfield007/jru/wt_sapi/port_612/scripts/hand_features.py:90(any_phase_hand)
+     5066    0.004    0.000    0.715    0.000 /Users/garfield007/jru/venvs/py-rust023/lib/python3.13/site-packages/stable_baselines3/common/policies.py:203(set_training_mode)
+    18317    0.005    0.000    0.713    0.000 /Users/garfield007/jru/wt_sapi/port_612/scripts/compat_env.py:208(hand_view)
+136782/5066    0.119    0.000    0.711    0.000 /Users/garfield007/jru/venvs/py-rust023/lib/python3.13/site-packages/torch/nn/modules/module.py:2894(train)
+     5134    0.001    0.000    0.705    0.000 /Users/garfield007/jru/venvs/py-rust023/lib/python3.13/site-packages/jackdaw/core/game.py:243(hand)
+    20644    0.009    0.000    0.669    0.000 /Users/garfield007/.local/share/uv/python/cpython-3.13.14-macos-aarch64-none/lib/python3.13/json/__init__.py:185(dumps)
+    20644    0.020    0.000    0.661    0.000 /Users/garfield007/.local/share/uv/python/cpython-3.13.14-macos-aarch64-none/lib/python3.13/json/encoder.py:185(encode)
+    20644    0.634    0.000    0.634    0.000 /Users/garfield007/.local/share/uv/python/cpython-3.13.14-macos-aarch64-none/lib/python3.13/json/encoder.py:207(iterencode)
+     5066    0.002    0.000    0.589    0.000 /Users/garfield007/jru/venvs/py-rust023/lib/python3.13/site-packages/jackdaw/core/game.py:248(jokers)
+     5066    0.085    0.000    0.569    0.000 /Users/garfield007/jru/venvs/py-rust023/lib/python3.13/site-packages/stable_baselines3/common/policies.py:236(obs_to_tensor)
+   146914    0.173    0.000    0.473    0.000 /Users/garfield007/jru/venvs/py-rust023/lib/python3.13/site-packages/torch/nn/modules/module.py:1976(__setattr__)
+     5066    0.006    0.000    0.371    0.000 /Users/garfield007/jru/wt_sapi/port_612/scripts/scored_menu.py:85(_get_action_dist_from_latent)
+     5066    0.004    0.000    0.345    0.000 /Users/garfield007/jru/venvs/py-rust023/lib/python3.13/site-packages/stable_baselines3/common/policies.py:122(extract_features)
+    15198    0.051    0.000    0.341    0.000 /Users/garfield007/jru/venvs/py-rust023/lib/python3.13/site-packages/torch/distributions/categorical.py:56(__init__)
+91188/15198    0.043    0.000    0.324    0.000 /Users/garfield007/jru/venvs/py-rust023/lib/python3.13/site-packages/torch/nn/modules/module.py:1779(_wrapped_call_impl)
+
+
+         161593553 function calls (120181189 primitive calls) in 34.032 seconds
+
+   Ordered by: internal time
+   List reduced from 435 to 40 due to restriction <40>
+
+   ncalls  tottime  percall  cumtime  percall filename:lineno(function)
+27168977/38279    8.489    0.000   11.363    0.000 /Users/garfield007/jru/venvs/py-rust023/lib/python3.13/site-packages/jackdaw/core/game.py:59(_from_json)
+76116539/75822711    3.983    0.000    4.148    0.000 {built-in method builtins.isinstance}
+8016610/2712    3.106    0.000    4.469    0.002 /Users/garfield007/jru/venvs/py-rust023/lib/python3.13/site-packages/jackdaw/core/game.py:49(_to_json)
+5354570/5942    2.465    0.000    4.635    0.001 /Users/garfield007/.local/share/uv/python/cpython-3.13.14-macos-aarch64-none/lib/python3.13/copy.py:119(deepcopy)
+     4952    2.097    0.000    2.097    0.000 {method 'snapshot' of 'jackdaw._core.Game' objects}
+    43347    2.005    0.000    2.005    0.000 /Users/garfield007/.local/share/uv/python/cpython-3.13.14-macos-aarch64-none/lib/python3.13/json/decoder.py:351(raw_decode)
+     2712    1.487    0.001    1.487    0.001 {method 'replace_state' of 'jackdaw._core.Game' objects}
+    33327    1.246    0.000    1.246    0.000 {method 'view' of 'jackdaw._core.Game' objects}
+ 16158047    1.162    0.000    1.162    0.000 {method 'get' of 'dict' objects}
+   263041    0.755    0.000    1.527    0.000 /Users/garfield007/jru/venvs/py-rust023/lib/python3.13/site-packages/jackdaw/core/views.py:48(from_snapshot)
+291830/5942    0.724    0.000    4.623    0.001 /Users/garfield007/.local/share/uv/python/cpython-3.13.14-macos-aarch64-none/lib/python3.13/copy.py:218(_deepcopy_dict)
+    20644    0.634    0.000    0.634    0.000 /Users/garfield007/.local/share/uv/python/cpython-3.13.14-macos-aarch64-none/lib/python3.13/json/encoder.py:207(iterencode)
+  6041566    0.314    0.000    0.314    0.000 {built-in method builtins.id}
+  4346036    0.310    0.000    0.310    0.000 {method 'items' of 'dict' objects}
+  4991246    0.223    0.000    0.223    0.000 /Users/garfield007/.local/share/uv/python/cpython-3.13.14-macos-aarch64-none/lib/python3.13/copy.py:173(_deepcopy_atomic)
+  3241511    0.175    0.000    0.175    0.000 {built-in method builtins.len}
+   146914    0.173    0.000    0.473    0.000 /Users/garfield007/jru/venvs/py-rust023/lib/python3.13/site-packages/torch/nn/modules/module.py:1976(__setattr__)
+     5134    0.126    0.000    0.216    0.000 /Users/garfield007/jru/wt_sapi/port_612/scripts/hand_features.py:125(deck_features)
+136782/5066    0.119    0.000    0.711    0.000 /Users/garfield007/jru/venvs/py-rust023/lib/python3.13/site-packages/torch/nn/modules/module.py:2894(train)
+   363324    0.103    0.000    0.155    0.000 /Users/garfield007/.local/share/uv/python/cpython-3.13.14-macos-aarch64-none/lib/python3.13/copy.py:232(_keep_alive)
+   278796    0.102    0.000    1.629    0.000 /Users/garfield007/jru/venvs/py-rust023/lib/python3.13/site-packages/jackdaw/core/game.py:241(<genexpr>)
+    17932    0.101    0.000    0.101    0.000 {method 'step' of 'jackdaw._core.Game' objects}
+    15198    0.095    0.000    0.095    0.000 {method 'logsumexp' of 'torch._C.TensorBase' objects}
+     5134    0.095    0.000    0.117    0.000 /Users/garfield007/jru/wt_sapi/port_612/scripts/honest_view.py:148(compute_honest_menus)
+    36158    0.088    0.000    0.177    0.000 /Users/garfield007/jru/wt_sapi/port_612/scripts/rust_view.py:103(adapt)
+     5134    0.086    0.000   29.365    0.006 /Users/garfield007/jru/wt_sapi/port_612/scripts/hand_features.py:330(_augment_honest)
+     5066    0.085    0.000    0.569    0.000 /Users/garfield007/jru/venvs/py-rust023/lib/python3.13/site-packages/stable_baselines3/common/policies.py:236(obs_to_tensor)
+   268498    0.076    0.000    0.103    0.000 /Users/garfield007/jru/venvs/py-rust023/lib/python3.13/site-packages/torch/nn/modules/module.py:2794(named_children)
+91188/15198    0.070    0.000    0.314    0.000 /Users/garfield007/jru/venvs/py-rust023/lib/python3.13/site-packages/torch/nn/modules/module.py:1787(_call_impl)
+60792/5066    0.067    0.000    0.165    0.000 /Users/garfield007/jru/venvs/py-rust023/lib/python3.13/site-packages/stable_baselines3/common/preprocessing.py:91(preprocess_obs)
+    33327    0.066    0.000    7.529    0.000 /Users/garfield007/jru/venvs/py-rust023/lib/python3.13/site-packages/jackdaw/core/game.py:237(_view)
+   146914    0.063    0.000    0.093    0.000 /Users/garfield007/jru/venvs/py-rust023/lib/python3.13/site-packages/torch/nn/parameter.py:21(__instancecheck__)
+     2274    0.063    0.000    0.134    0.000 /Users/garfield007/jru/wt_sapi/port_612/scripts/hand_combos.py:24(structural_combos)
+     4952    0.062    0.000    9.418    0.002 /Users/garfield007/jru/venvs/py-rust023/lib/python3.13/site-packages/jackdaw/core/game.py:99(to_dict)
+   268498    0.061    0.000    0.164    0.000 /Users/garfield007/jru/venvs/py-rust023/lib/python3.13/site-packages/torch/nn/modules/module.py:2785(children)
+     5134    0.061    0.000    8.155    0.002 /Users/garfield007/jru/wt_sapi/port_612/scripts/honest_view.py:126(compute_honest_features)
+     5066    0.059    0.000    0.796    0.000 /Users/garfield007/jru/wt_sapi/port_612/scripts/compat_env.py:263(_enumerate_actions)
+   146914    0.057    0.000    0.084    0.000 /Users/garfield007/jru/venvs/py-rust023/lib/python3.13/site-packages/torch/nn/parameter.py:240(__instancecheck__)
+    15198    0.056    0.000    0.056    0.000 {built-in method torch._C._nn.linear}
+   590985    0.056    0.000    0.056    0.000 {method 'append' of 'list' objects}
+
+

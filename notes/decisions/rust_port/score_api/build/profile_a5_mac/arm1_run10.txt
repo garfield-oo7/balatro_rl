@@ -1,0 +1,117 @@
+steps 5054 wall_s 246.76 steps_per_s_profiled 20.5
+         1222456955 function calls (893846664 primitive calls) in 245.997 seconds
+
+   Ordered by: cumulative time
+   List reduced from 544 to 60 due to restriction <60>
+
+   ncalls  tottime  percall  cumtime  percall filename:lineno(function)
+        1    0.020    0.020  246.760  246.760 /Users/garfield007/jru/wt_sapi/tools/profile_step.py:35(loop)
+     5054    0.015    0.000  243.742    0.048 /Users/garfield007/jru/wt_sapi/port_612/scripts/hand_features.py:317(step)
+     5121    0.007    0.000  241.185    0.047 /Users/garfield007/jru/wt_sapi/port_612/scripts/hand_features.py:243(_augment)
+     5121    0.111    0.000  241.164    0.047 /Users/garfield007/jru/wt_sapi/port_612/scripts/hand_features.py:330(_augment_honest)
+     5121    0.973    0.000  211.063    0.041 /Users/garfield007/jru/wt_sapi/port_612/scripts/discard_menu.py:89(compute_discard_menu)
+    25716    0.139    0.000  208.058    0.008 /Users/garfield007/jru/wt_sapi/port_612/scripts/discard_menu.py:69(best_low)
+   133229    0.069    0.000  156.204    0.001 /Users/garfield007/jru/wt_sapi/port_612/scripts/discard_menu.py:64(_low_total)
+   133229    0.560    0.000  156.135    0.001 /Users/garfield007/jru/wt_sapi/port_612/scripts/rust_score.py:682(low)
+    60730    0.735    0.000  115.855    0.002 /Users/garfield007/jru/venvs/py-rust023/lib/python3.13/site-packages/jackdaw/core/game.py:99(to_dict)
+   146286    0.117    0.000  104.398    0.001 /Users/garfield007/jru/wt_sapi/port_612/scripts/rust_score.py:515(_board)
+199659542/230526   61.309    0.000   82.346    0.000 /Users/garfield007/jru/venvs/py-rust023/lib/python3.13/site-packages/jackdaw/core/game.py:59(_from_json)
+    28491    0.347    0.000   69.326    0.002 /Users/garfield007/jru/venvs/py-rust023/lib/python3.13/site-packages/jackdaw/core/game.py:103(replace_state)
+   146286    0.512    0.000   66.954    0.000 /Users/garfield007/jru/wt_sapi/port_612/scripts/rust_score.py:549(_play)
+   112102    0.094    0.000   55.486    0.000 /Users/garfield007/jru/wt_sapi/port_612/scripts/rust_score.py:657(score)
+    28025    0.417    0.000   54.757    0.002 /Users/garfield007/jru/wt_sapi/port_612/scripts/rust_score.py:473(__init__)
+   112102    0.033    0.000   52.142    0.000 /Users/garfield007/jru/wt_sapi/port_612/scripts/rust_score.py:531(_base)
+    32070    0.044    0.000   48.945    0.002 /Users/garfield007/jru/wt_sapi/port_612/scripts/rust_score.py:537(_low)
+84801654/28491   32.673    0.000   47.015    0.002 /Users/garfield007/jru/venvs/py-rust023/lib/python3.13/site-packages/jackdaw/core/game.py:49(_to_json)
+41477009/11855   18.727    0.000   35.038    0.003 /Users/garfield007/.local/share/uv/python/cpython-3.13.14-macos-aarch64-none/lib/python3.13/copy.py:119(deepcopy)
+2262413/11855    5.529    0.000   35.015    0.003 /Users/garfield007/.local/share/uv/python/cpython-3.13.14-macos-aarch64-none/lib/python3.13/copy.py:218(_deepcopy_dict)
+626278130/625964782   32.297    0.000   32.475    0.000 {built-in method builtins.isinstance}
+   122418    0.135    0.000   30.502    0.000 /Users/garfield007/.local/share/uv/python/cpython-3.13.14-macos-aarch64-none/lib/python3.13/copy.py:192(_deepcopy_list)
+    60730   25.755    0.000   25.755    0.000 {method 'snapshot' of 'jackdaw._core.Game' objects}
+     5121    0.036    0.000   20.888    0.004 /Users/garfield007/jru/wt_sapi/port_612/scripts/honest_view.py:99(score_bounds)
+    10943    0.044    0.000   16.143    0.001 /Users/garfield007/jru/wt_sapi/port_612/scripts/rust_score.py:665(bounds)
+   235582    0.162    0.000   15.456    0.000 /Users/garfield007/.local/share/uv/python/cpython-3.13.14-macos-aarch64-none/lib/python3.13/json/__init__.py:304(loads)
+    28491   15.376    0.001   15.376    0.001 {method 'replace_state' of 'jackdaw._core.Game' objects}
+   235582    0.267    0.000   15.244    0.000 /Users/garfield007/.local/share/uv/python/cpython-3.13.14-macos-aarch64-none/lib/python3.13/json/decoder.py:340(decode)
+   235582   14.793    0.000   14.793    0.000 /Users/garfield007/.local/share/uv/python/cpython-3.13.14-macos-aarch64-none/lib/python3.13/json/decoder.py:351(raw_decode)
+    17089    0.056    0.000   10.737    0.001 /Users/garfield007/jru/venvs/py-rust023/lib/python3.13/site-packages/jackdaw/core/game.py:240(_cards)
+   169796    0.170    0.000   10.191    0.000 /Users/garfield007/jru/venvs/py-rust023/lib/python3.13/site-packages/jackdaw/core/game.py:237(_view)
+     6435    0.002    0.000    9.357    0.001 /Users/garfield007/jru/venvs/py-rust023/lib/python3.13/site-packages/jackdaw/core/game.py:256(deck)
+     5121    0.063    0.000    8.206    0.002 /Users/garfield007/jru/wt_sapi/port_612/scripts/honest_view.py:126(compute_honest_features)
+   181576    0.068    0.000    6.990    0.000 /Users/garfield007/.local/share/uv/python/cpython-3.13.14-macos-aarch64-none/lib/python3.13/json/__init__.py:185(dumps)
+   181576    0.157    0.000    6.922    0.000 /Users/garfield007/.local/share/uv/python/cpython-3.13.14-macos-aarch64-none/lib/python3.13/json/encoder.py:185(encode)
+   181576    6.711    0.000    6.711    0.000 /Users/garfield007/.local/share/uv/python/cpython-3.13.14-macos-aarch64-none/lib/python3.13/json/encoder.py:207(iterencode)
+ 91187334    6.123    0.000    6.123    0.000 {method 'get' of 'dict' objects}
+     2114    0.001    0.000    3.539    0.002 /Users/garfield007/jru/wt_sapi/port_612/scripts/rust_score.py:534(_high)
+     5054    0.017    0.000    2.794    0.001 /Users/garfield007/jru/venvs/py-rust023/lib/python3.13/site-packages/sb3_contrib/ppo_mask/ppo_mask.py:286(predict)
+     5054    0.031    0.000    2.777    0.001 /Users/garfield007/jru/venvs/py-rust023/lib/python3.13/site-packages/sb3_contrib/common/maskable/policies.py:269(predict)
+     5054    0.029    0.000    2.579    0.001 /Users/garfield007/jru/wt_sapi/port_612/scripts/balatro_wrappers.py:269(step)
+     5054    0.036    0.000    2.501    0.000 /Users/garfield007/jru/wt_sapi/port_612/scripts/compat_env.py:225(step)
+ 46334336    2.389    0.000    2.389    0.000 {built-in method builtins.id}
+ 33634184    2.291    0.000    2.291    0.000 {method 'items' of 'dict' objects}
+   329813    0.123    0.000    1.930    0.000 /Users/garfield007/jru/venvs/py-rust023/lib/python3.13/site-packages/jackdaw/core/game.py:241(<genexpr>)
+   312724    0.898    0.000    1.807    0.000 /Users/garfield007/jru/venvs/py-rust023/lib/python3.13/site-packages/jackdaw/core/views.py:48(from_snapshot)
+   153085    0.123    0.000    1.757    0.000 /Users/garfield007/jru/venvs/py-rust023/lib/python3.13/site-packages/jackdaw/core/game.py:121(step)
+ 39026476    1.739    0.000    1.739    0.000 /Users/garfield007/.local/share/uv/python/cpython-3.13.14-macos-aarch64-none/lib/python3.13/copy.py:173(_deepcopy_atomic)
+   149195    0.081    0.000    1.684    0.000 /Users/garfield007/jru/venvs/py-rust023/lib/python3.13/site-packages/jackdaw/core/game.py:299(last_score)
+   169796    1.606    0.000    1.606    0.000 {method 'view' of 'jackdaw._core.Game' objects}
+    28025    0.717    0.000    1.575    0.000 /Users/garfield007/jru/wt_sapi/port_612/scripts/hand_combos.py:24(structural_combos)
+     5121    0.027    0.000    1.276    0.000 /Users/garfield007/jru/wt_sapi/port_612/scripts/obs_compat.py:199(apply)
+     5054    0.004    0.000    1.267    0.000 /Users/garfield007/jru/venvs/py-rust023/lib/python3.13/site-packages/sb3_contrib/common/maskable/policies.py:253(_predict)
+   258344    0.625    0.000    1.239    0.000 /Users/garfield007/jru/wt_sapi/port_612/scripts/rust_view.py:103(adapt)
+ 23344211    1.213    0.000    1.213    0.000 {built-in method builtins.len}
+     5054    0.010    0.000    1.206    0.000 /Users/garfield007/jru/wt_sapi/port_612/scripts/scored_menu.py:66(get_distribution)
+     5121    0.003    0.000    1.197    0.000 /Users/garfield007/jru/wt_sapi/port_612/scripts/obs_compat.py:238(_reroll_rule)
+     5054    0.013    0.000    1.123    0.000 /Users/garfield007/jru/venvs/py-rust023/lib/python3.13/site-packages/sb3_contrib/common/maskable/policies.py:355(get_distribution)
+  2450533    0.652    0.000    0.993    0.000 /Users/garfield007/.local/share/uv/python/cpython-3.13.14-macos-aarch64-none/lib/python3.13/copy.py:232(_keep_alive)
+     5054    0.062    0.000    0.839    0.000 /Users/garfield007/jru/wt_sapi/port_612/scripts/compat_env.py:263(_enumerate_actions)
+
+
+         1222456955 function calls (893846664 primitive calls) in 245.997 seconds
+
+   Ordered by: internal time
+   List reduced from 544 to 40 due to restriction <40>
+
+   ncalls  tottime  percall  cumtime  percall filename:lineno(function)
+199659542/230526   61.309    0.000   82.346    0.000 /Users/garfield007/jru/venvs/py-rust023/lib/python3.13/site-packages/jackdaw/core/game.py:59(_from_json)
+84801654/28491   32.673    0.000   47.015    0.002 /Users/garfield007/jru/venvs/py-rust023/lib/python3.13/site-packages/jackdaw/core/game.py:49(_to_json)
+626278130/625964782   32.297    0.000   32.475    0.000 {built-in method builtins.isinstance}
+    60730   25.755    0.000   25.755    0.000 {method 'snapshot' of 'jackdaw._core.Game' objects}
+41477009/11855   18.727    0.000   35.038    0.003 /Users/garfield007/.local/share/uv/python/cpython-3.13.14-macos-aarch64-none/lib/python3.13/copy.py:119(deepcopy)
+    28491   15.376    0.001   15.376    0.001 {method 'replace_state' of 'jackdaw._core.Game' objects}
+   235582   14.793    0.000   14.793    0.000 /Users/garfield007/.local/share/uv/python/cpython-3.13.14-macos-aarch64-none/lib/python3.13/json/decoder.py:351(raw_decode)
+   181576    6.711    0.000    6.711    0.000 /Users/garfield007/.local/share/uv/python/cpython-3.13.14-macos-aarch64-none/lib/python3.13/json/encoder.py:207(iterencode)
+ 91187334    6.123    0.000    6.123    0.000 {method 'get' of 'dict' objects}
+2262413/11855    5.529    0.000   35.015    0.003 /Users/garfield007/.local/share/uv/python/cpython-3.13.14-macos-aarch64-none/lib/python3.13/copy.py:218(_deepcopy_dict)
+ 46334336    2.389    0.000    2.389    0.000 {built-in method builtins.id}
+ 33634184    2.291    0.000    2.291    0.000 {method 'items' of 'dict' objects}
+ 39026476    1.739    0.000    1.739    0.000 /Users/garfield007/.local/share/uv/python/cpython-3.13.14-macos-aarch64-none/lib/python3.13/copy.py:173(_deepcopy_atomic)
+   169796    1.606    0.000    1.606    0.000 {method 'view' of 'jackdaw._core.Game' objects}
+ 23344211    1.213    0.000    1.213    0.000 {built-in method builtins.len}
+     5121    0.973    0.000  211.063    0.041 /Users/garfield007/jru/wt_sapi/port_612/scripts/discard_menu.py:89(compute_discard_menu)
+   312724    0.898    0.000    1.807    0.000 /Users/garfield007/jru/venvs/py-rust023/lib/python3.13/site-packages/jackdaw/core/views.py:48(from_snapshot)
+   153085    0.767    0.000    0.767    0.000 {method 'step' of 'jackdaw._core.Game' objects}
+    60730    0.735    0.000  115.855    0.002 /Users/garfield007/jru/venvs/py-rust023/lib/python3.13/site-packages/jackdaw/core/game.py:99(to_dict)
+    28025    0.717    0.000    1.575    0.000 /Users/garfield007/jru/wt_sapi/port_612/scripts/hand_combos.py:24(structural_combos)
+  2450533    0.652    0.000    0.993    0.000 /Users/garfield007/.local/share/uv/python/cpython-3.13.14-macos-aarch64-none/lib/python3.13/copy.py:232(_keep_alive)
+   258344    0.625    0.000    1.239    0.000 /Users/garfield007/jru/wt_sapi/port_612/scripts/rust_view.py:103(adapt)
+   133229    0.560    0.000  156.135    0.001 /Users/garfield007/jru/wt_sapi/port_612/scripts/rust_score.py:682(low)
+   146286    0.512    0.000   66.954    0.000 /Users/garfield007/jru/wt_sapi/port_612/scripts/rust_score.py:549(_play)
+    28025    0.417    0.000   54.757    0.002 /Users/garfield007/jru/wt_sapi/port_612/scripts/rust_score.py:473(__init__)
+    28491    0.347    0.000   69.326    0.002 /Users/garfield007/jru/venvs/py-rust023/lib/python3.13/site-packages/jackdaw/core/game.py:103(replace_state)
+   176522    0.345    0.000    0.345    0.000 {method 'clone' of 'jackdaw._core.Game' objects}
+  3711393    0.324    0.000    0.324    0.000 {method 'append' of 'list' objects}
+   686019    0.303    0.000    0.577    0.000 {built-in method builtins.sorted}
+  5118076    0.281    0.000    0.281    0.000 {built-in method math.isfinite}
+   235582    0.267    0.000   15.244    0.000 /Users/garfield007/.local/share/uv/python/cpython-3.13.14-macos-aarch64-none/lib/python3.13/json/decoder.py:340(decode)
+   258344    0.221    0.000    0.221    0.000 <string>:2(__init__)
+   238062    0.216    0.000    0.216    0.000 /Users/garfield007/jru/wt_sapi/port_612/scripts/rust_rng.py:44(_tw223_step)
+   156674    0.188    0.000    0.509    0.000 /Users/garfield007/jru/venvs/py-rust023/lib/python3.13/site-packages/torch/nn/modules/module.py:1976(__setattr__)
+   153085    0.187    0.000    0.466    0.000 /Users/garfield007/jru/venvs/py-rust023/lib/python3.13/site-packages/jackdaw/engine/actions.py:337(encode_action)
+   169796    0.170    0.000   10.191    0.000 /Users/garfield007/jru/venvs/py-rust023/lib/python3.13/site-packages/jackdaw/core/game.py:237(_view)
+   235582    0.162    0.000   15.456    0.000 /Users/garfield007/.local/share/uv/python/cpython-3.13.14-macos-aarch64-none/lib/python3.13/json/__init__.py:304(loads)
+   181576    0.157    0.000    6.922    0.000 /Users/garfield007/.local/share/uv/python/cpython-3.13.14-macos-aarch64-none/lib/python3.13/json/encoder.py:185(encode)
+    25716    0.139    0.000  208.058    0.008 /Users/garfield007/jru/wt_sapi/port_612/scripts/discard_menu.py:69(best_low)
+   153085    0.138    0.000    0.217    0.000 /Users/garfield007/.local/share/uv/python/cpython-3.13.14-macos-aarch64-none/lib/python3.13/dataclasses.py:1356(fields)
+
+
