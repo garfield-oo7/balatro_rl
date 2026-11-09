@@ -42,6 +42,8 @@ ap.add_argument("--chain", type=int, default=1)
 ap.add_argument("--port", default=str(Path(__file__).resolve().parents[5]))
 ap.add_argument("--reuse", default=None)
 ap.add_argument("--raw-every", type=int, default=20)
+ap.add_argument("--factory", choices=["eval", "train"], default="eval", help="train: train_ppo_baseline.make_env, reward_shaping=True, prefix f'{prefix}{index}'")
+ap.add_argument("--index", type=int, default=0)
 ap.add_argument("--tape", default=None, help="replay the actions of an earlier recording instead of a driver")
 args = ap.parse_args()
 
@@ -131,13 +133,17 @@ if args.route == "python":
         return _sub(items, budget, rng)
     compat_env._subsample = _subsample
     rs.set_rng_mode("copy")
-    env = make_env(seed_prefix=args.prefix, **FLAGS[args.env])
+    if args.factory == "train":
+        import train_ppo_baseline as tpb
+        env = tpb.make_env(args.index, True, 600, wrapped=True, seed_prefix=args.prefix, **FLAGS[args.env])()
+    else:
+        env = make_env(seed_prefix=args.prefix, **FLAGS[args.env])
     rw = run_wrapper_of(env)
     base = rw.env
     route_label = f"python:{'api' if rs.api_available() and rs._route != 'dict' else 'dict'}"
 else:
     from native_env import make_native_env  # noqa: E402
-    env = make_native_env(seed_prefix=args.prefix, **FLAGS[args.env])
+    env = make_native_env(seed_prefix=args.prefix + (str(args.index) if args.factory == "train" else ""), **FLAGS[args.env])
     rw = base = None
     route_label = "native"
 
@@ -221,13 +227,34 @@ def flags_and_fixture(want_fixture: bool) -> tuple[dict, dict]:
     return fl, fx
 
 
+def wstate() -> dict:
+    """Carried state in one normalized form on both routes (G8)."""
+    if args.route == "python":
+        st = base._np_rng.bit_generator.state
+        inner = base._inner
+        return {"game_seed": game_seed(), "episode_count": int(inner._episode_count), "step_count": int(inner._step_count),
+                "np_rng": [str(st["state"]["state"]), str(st["state"]["inc"]), int(st["has_uint32"]), int(st["uinteger"])],
+                "memo": env.memo.value, "rw": [rw._blinds, rw._max_ante, rw._prev_phase, bool(rw._won), rw._agent_steps,
+                                               sorted(dict(rw._action_counts).items())],
+                "score_check": dict(env.score_check)}
+    n = env.native
+    w = json.loads(n.wrapper_state_json())
+    rs_ = w["wrapper"]["run"]
+    t = n.np_rng_state
+    return {"game_seed": n.game_seed, "episode_count": int(n.episode_count), "step_count": int(n.step_count),
+            "np_rng": [str(t[0]), str(t[1]), int(t[2]), int(t[3])], "memo": w["wrapper"]["memo"].get("value"),
+            "rw": [rs_.get("blinds"), rs_.get("max_ante"), rs_.get("prev_phase"), bool(rs_.get("won")), rs_.get("agent_steps"),
+                   sorted((k, v) for k, v in rs_.get("action_counts", []))],
+            "score_check": w["wrapper"]["score_check"]}
+
+
 def record(f, k, t, seed, a, obs, mask, r, term, trunc, info, raw: bool):
     keys = sorted(obs)
     rec = {"k": k, "t": t, "seed": seed, "a": a,
            "obs": {key: arr_hash(key, obs[key]) for key in keys},
            "mask": h(np.ascontiguousarray(mask, dtype=bool).tobytes()),
            "r": None if r is None else repr(float(r)), "term": bool(term), "trunc": bool(trunc),
-           "info": canon(info)}
+           "info": canon(info), "ws": canon(wstate())}
     if args.route == "python":
         rec["table_h"] = h(json.dumps([fa_tuple(fa) for fa in base._action_table]).encode())
         rec["flags"], fx = flags_and_fixture(args.fixtures)

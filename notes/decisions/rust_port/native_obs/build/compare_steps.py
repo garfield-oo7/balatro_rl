@@ -21,6 +21,7 @@ ap = argparse.ArgumentParser()
 ap.add_argument("a")
 ap.add_argument("b")
 ap.add_argument("--corrupt", default=None)
+ap.add_argument("--skip", default="", help="comma list of fields not compared (e.g. ws when one side predates it)")
 ap.add_argument("--json", default=None)
 args = ap.parse_args()
 
@@ -73,6 +74,8 @@ def corrupt(mode):
     elif mode == "seed":
         k0 = sorted(SB)[len(SB) // 2]
         SB[k0] = str(SB[k0]) + "x"
+    elif mode == "rng":
+        tgt["ws"]["np_rng"][3] = int(tgt["ws"]["np_rng"][3]) ^ 1
     elif mode == "exc":
         EB[keys[0][0]] = {"k": keys[0][0], "t": 1, "exc": ["RuntimeError", "corrupt"]}
     else:
@@ -82,7 +85,8 @@ def corrupt(mode):
 if args.corrupt:
     corrupt(args.corrupt)
 
-FIELDS = ("a", "mask", "table_h", "r", "term", "trunc", "info")
+SKIP = set(filter(None, args.skip.split(",")))
+FIELDS = ("a", "mask", "table_h", "r", "term", "trunc", "info", "ws")
 first: dict[int, dict] = {}
 diff_fields = collections.Counter()
 n_cmp = 0
@@ -103,6 +107,8 @@ for key in sorted(set(A) | set(B)):
             if ra["raw"][ok] != rb["raw"].get(ok):
                 bad.append("raw." + ok)
     for fld in FIELDS:
+        if fld in SKIP:
+            continue
         if ra.get(fld) != rb.get(fld):
             bad.append(fld)
     for b in bad:
