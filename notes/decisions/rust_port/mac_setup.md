@@ -41,3 +41,10 @@ training (owner rule 7: training only through per-experiment pre-registration).
   The Mac's own T3 server (`~/.t3`, `t3 serve`) is a separate environment that this box's T3 tools cannot address, so
   threads run here and the work runs there.
 - Mac job 01 (cross-machine rerun of the Stage 0 round-2/3 batches): brief `mac_job_01_brief.md`.
+
+## Added 9 Nov, 15:35 SGT: Stage 2 gate on the Mac
+
+- `mac_gate.sh 8` at mirror commit 85c7c28 (scripts and tests identical to 0f7f078, the Linux gate run): **440 passed,
+  0 failed, 0 skipped**, plus `check_convert` 7 passed. The same totals as Linux, with no machine-specific failures.
+- Wall time about 1 m 45 s on 8 shards, against about 13 min on one Linux core.
+- `/tmp/jru` on the Mac is a symlink to `~/jru/tmpdata`, which survives a reboot; the script recreates the link.
