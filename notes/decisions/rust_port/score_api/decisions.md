@@ -37,3 +37,17 @@ for the code review and not use opus anymore".
 | # | Instruction | Rule taken from it |
 |---|---|---|
 | 11 | Every council or independent review is one reviewer, GPT-6.1-Sol | T3 `delegate_task`, `providerInstanceId` `codex`, model `gpt-6.1-sol`, reasoningEffort high, serviceTier priority; read-only; a new `delegate_task` with a distinct `clientRequestId` per round, carrying the earlier findings. No Opus 5.5 reviewer (none was queued or started by this thread). Pass: Sol says AGREE with no open objection; at most 3 rounds, then the owner. Every Sol claim is checked against the code before acting. The score API's PR council before filing is Sol only (replaces plan section 8.3's two reviewers). The built-in advisor tool stays; no Fable sub-agents |
+
+## Review rule changed (owner, 9 Nov about 18:20 SGT, relayed by the Rust port coordinator)
+
+Owner's words: "message everything that is using the council method currently to just switch over to the sol 6,1 for
+the code review and not use opus anymore".
+
+| Before | From now on |
+|---|---|
+| Upstream PR council of two (GPT-6.1-Sol and Opus 5.5), both agreeing (plan section 8, step 3) | **One reviewer: GPT-6.1-Sol** through T3 `delegate_task` (`providerInstanceId` `codex`, model `gpt-6.1-sol`, reasoningEffort high, serviceTier priority), read-only; a new `delegate_task` with a distinct `clientRequestId` and the earlier findings each round |
+| Pass: both reviewers agree | **Pass: Sol says AGREE with no open objection**; at most 3 rounds, then the owner |
+| Opus 5.5 reviewer | **none**; Opus reviews already finished stay on the record |
+
+Unchanged: every Sol claim is checked against the code before it is acted on; the built-in advisor tool is still used;
+no Fable sub-agents or threads. The build thread (mcp:9edc5e71) received the same message from the coordinator.
