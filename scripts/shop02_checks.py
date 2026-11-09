@@ -7,6 +7,14 @@ anything else is a broken check. One line of JSON on stdout either way.
                                           S1 training blinds collapse, S2 episode-length runaway, S3 truncations
     extend RUN_DIR [RUN_DIR ...]          the 2M extension rule from the training curves only (before any 1M panel)
 
+shop03 (first Rust campaign, warm start from shop02_sK at 1,001,472 steps; shop03_plan.md "Stop rules"):
+    stop RUN_DIR STEP START               as above with the reference window START + (20k, 50k]
+    health RUN_DIR STEP START             ft01's update-health rule: mean approx_kl of the last 12 rollouts above 0.02,
+                                          or mean clip fraction above 0.15, while STEP - START <= 500k
+    untrunk A.zip B.zip                   inverse trunk gate: fires if every hand-play tensor of B still equals A's
+                                          (a silent freeze; B is a shop03 checkpoint, A its shop02 start)
+    first RUN_DIR                         the run's first logged step (prints it; START for the checks above)
+
 Training-curve numbers are SB3's rollout-end records: balatro/mean_rounds_beaten is the mean over the last 200 finished
 episodes (sampled policy, training deals), run/agent_steps the same window's mean agent steps per episode,
 balatro/truncations a cumulative count, balatro/episodes the cumulative episode count.
@@ -32,6 +40,10 @@ S3_SHARE = 0.01                  # truncated episodes per episode since the prev
 WINDOW = 50_000                  # S1/S2 read the records with STEP - WINDOW < step <= STEP
 EXTEND_RISE = 0.2                # blinds: mean over (750k, 1M] minus mean over (500k, 750k]
 EXTEND_SEEDS = 2                 # seeds that must rise by EXTEND_RISE
+HEALTH_KL = 0.02                 # ft01_preregistration.md gate (a): mean approx_kl of the last HEALTH_N rollouts
+HEALTH_CLIP = 0.15               # ... or mean clip fraction
+HEALTH_N = 12
+HEALTH_SPAN = 500_000            # the rule applies in the first 500k steps after the start
 
 
 def scalars(run_dir: str) -> dict[str, list[tuple[int, float]]]:
@@ -92,10 +104,21 @@ def th_equal(x, y) -> bool:
     return bool(torch.equal(x, y))
 
 
-def stop(run_dir: str, step: int, prev: int | None = None) -> tuple[bool, dict]:
+def first_step(run_dir: str) -> int:
+    """The first logged step of a run (a warm start from shop02 logs from 1,001,472 + one rollout)."""
+    steps = [st for series in scalars(run_dir).values() for st, _ in series]
+    if not steps:
+        raise SystemExit(f"first: no records in {run_dir}")
+    return min(steps)
+
+
+def stop(run_dir: str, step: int, prev: int | None = None, start: int = 0) -> tuple[bool, dict]:
+    """The shop02 stop rules; `start` shifts the reference window to START + BASE (shop03 starts at 1,001,472). With
+    start 0 on a warm-started run the window is empty and the check exits as broken, never as a pass."""
     s = scalars(run_dir)
     blinds, length = s.get("balatro/mean_rounds_beaten", []), s.get("run/agent_steps", [])
-    b0, l0 = window_mean(blinds, *BASE), window_mean(length, *BASE)
+    base = (start + BASE[0], start + BASE[1])
+    b0, l0 = window_mean(blinds, *base), window_mean(length, *base)
     b, ln = window_mean(blinds, step - WINDOW, step), window_mean(length, step - WINDOW, step)
     if None in (b0, l0, b, ln):
         raise SystemExit(f"stop check: missing records in {run_dir} (base {b0}, {l0}; window {b}, {ln})")
@@ -112,9 +135,44 @@ def stop(run_dir: str, step: int, prev: int | None = None) -> tuple[bool, dict]:
         fired.append(f"S3 truncations {d_tr:.0f} of {d_ep:.0f} episodes > {S3_SHARE:.0%}")
     shares = {k.split("/")[1]: round(window_mean(v, step - WINDOW, step) or 0, 4) for k, v in s.items() if k.startswith("actions/")}
     kl = window_mean(s.get("train/approx_kl", []), step - WINDOW, step)
-    return not fired, {"check": "stop", "run": run_dir, "step": step, "blinds_ref": round(b0, 3), "blinds": round(b, 3),
+    return not fired, {"check": "stop", "run": run_dir, "step": step, "start": start, "blinds_ref": round(b0, 3), "blinds": round(b, 3),
                        "steps_ref": round(l0, 2), "steps": round(ln, 2), "truncated": d_tr, "episodes": d_ep,
                        "approx_kl_all_samples": kl, "action_shares": shares, "fired": fired}
+
+
+def health(run_dir: str, step: int, start: int) -> tuple[bool, dict]:
+    """ft01's update-health rule, for shop03 now that hand play trains: the means of the last HEALTH_N rollouts' approx_kl
+    and clip_fraction (SB3 train/ records at or before STEP) against HEALTH_KL and HEALTH_CLIP, in the first HEALTH_SPAN
+    steps after START. Outside that span it reports and passes."""
+    s = scalars(run_dir)
+    kl = [v for st, v in s.get("train/approx_kl", []) if st <= step][-HEALTH_N:]
+    clip = [v for st, v in s.get("train/clip_fraction", []) if st <= step][-HEALTH_N:]
+    if len(kl) < HEALTH_N or len(clip) < HEALTH_N:
+        raise SystemExit(f"health check: {len(kl)} approx_kl / {len(clip)} clip_fraction records before {step} in {run_dir}")
+    m_kl, m_clip = round(float(np.mean(kl)), 6), round(float(np.mean(clip)), 6)
+    applies = step - start <= HEALTH_SPAN
+    fired = []
+    if applies and m_kl > HEALTH_KL:
+        fired.append(f"update health: approx_kl {m_kl} > {HEALTH_KL} (mean of the last {HEALTH_N} rollouts)")
+    if applies and m_clip > HEALTH_CLIP:
+        fired.append(f"update health: clip fraction {m_clip} > {HEALTH_CLIP} (mean of the last {HEALTH_N} rollouts)")
+    return not fired, {"check": "health", "run": run_dir, "step": step, "start": start, "applies": applies,
+                       "n_rollouts": len(kl), "approx_kl": m_kl, "clip_fraction": m_clip, "fired": fired}
+
+
+def untrunk_dicts(a: dict, b: dict) -> tuple[bool, dict]:
+    """Inverse trunk gate on two state dicts: passes if at least one hand-play tensor (outside TRAINABLE) differs."""
+    assert a.keys() == b.keys(), "different architectures"
+    trunk_keys = [k for k in a if not k.startswith(TRAINABLE)]
+    moved = [k for k in trunk_keys if not th_equal(a[k], b[k])]
+    return bool(moved), {"check": "untrunk", "trunk_tensors": len(trunk_keys), "moved_trunk": moved}
+
+
+def untrunk(a: str, b: str) -> tuple[bool, dict]:
+    from sb3_contrib import MaskablePPO
+    pa, pb = (MaskablePPO.load(x, device="cpu").policy.state_dict() for x in (a, b))
+    ok, info = untrunk_dicts(pa, pb)
+    return ok, {**info, "a": a, "b": b}
 
 
 def extend(run_dirs: list[str]) -> tuple[bool, dict]:
@@ -133,7 +191,14 @@ def main() -> None:
     if cmd == "trunk":
         ok, info = trunk(*rest)
     elif cmd == "stop":
-        ok, info = stop(rest[0], int(rest[1]))
+        ok, info = stop(rest[0], int(rest[1]), start=int(rest[2]) if len(rest) > 2 else 0)
+    elif cmd == "health":
+        ok, info = health(rest[0], int(rest[1]), int(rest[2]))
+    elif cmd == "untrunk":
+        ok, info = untrunk(*rest)
+    elif cmd == "first":
+        print(first_step(rest[0]))
+        sys.exit(0)
     elif cmd == "extend":
         ok, info = extend(rest)
         print(json.dumps(info))
