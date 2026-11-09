@@ -86,24 +86,11 @@ pub enum Gate {
 }
 
 /// `adapt(card)` as `_state_seed` and `keep_sets` read it (`rust_view.py:103-122`): `base.id`, `base.suit`,
-/// `base.nominal`, `facing`. A card without a base has no `base.id` (Python raises AttributeError in `rank_id`).
-/// D's own copy until piece C's `combos::card_key` lands; the coordinator swaps it in (they must agree).
+/// `base.nominal`, `facing`: piece C's `combos::try_card_key`. A card without a base has no `base.id`: Python
+/// raises AttributeError in `rank_id`, here an error.
 fn hand_key(card: &Card) -> Result<CardKey, ObsError> {
-    let base = card
-        .base
-        .as_ref()
-        .ok_or_else(|| ObsError::Unsupported(format!("hand card {} has no base (rank_id raises)", card.sort_id)))?;
-    let suit = SUITS
-        .iter()
-        .position(|s| *s == base.suit.name())
-        .ok_or_else(|| ObsError::Unsupported(format!("suit {:?}", base.suit)))? as u8;
-    Ok(CardKey {
-        sort_id: card.sort_id,
-        rank_id: base.value.id(),
-        suit,
-        nominal: base.value.nominal() as u8,
-        face_down: card.facing == Facing::Back,
-    })
+    crate::combos::try_card_key(card)
+        .ok_or_else(|| ObsError::Unsupported(format!("hand card {} has no base (rank_id raises AttributeError)", card.sort_id)))
 }
 
 /// Python's `repr(str)` for the names in the seed key (printable ASCII; quotes as Python picks them).
@@ -264,7 +251,7 @@ pub fn compute_discard_menu(
 /// [`compute_discard_menu`] with the drawn-hand scorer passed in (`best_low(game, sort_ids) -> int`), and the gate
 /// it stopped at. The fixture tests inject a scorer here until piece C's Scorer lands; production passes
 /// [`best_low`].
-#[allow(clippy::too_many_arguments)]
+#[allow(clippy::too_many_arguments, clippy::type_complexity)]
 pub fn compute_discard_menu_with(
     game: &Game,
     phase: Phase,

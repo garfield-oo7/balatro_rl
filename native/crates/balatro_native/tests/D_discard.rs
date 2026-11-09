@@ -4,12 +4,11 @@
 //!
 //! Run: `cargo test --release --test D_discard -- --nocapture --test-threads 1`.
 //!
-//! TEST SCAFFOLDING (piece D, until piece C's Scorer lands): `scratch_best_low` and `scratch_structural_combos`
-//! below are a private stand-in for `discard::best_low` (= `bounds::Scorer::new(game, View::Discard, Some(ids))`,
-//! `combos::structural_combos`, `Scorer::low`), written from `rust_score.Scorer._init_api`/`low`/`_trial`/`_play`
-//! (`scripts/rust_score.py:592-638, 820-826, 666-702`) and `hand_combos.structural_combos` (`:24-63`). They exist
-//! only to get the arrays bit-equal before C lands; the coordinator re-runs `g1_d_fixtures` with
-//! `NOBS_D_REAL_SCORER=1` (production `discard::best_low`) at integration.
+//! G1-D uses production `discard::best_low` (piece C's `bounds::Scorer` with `View::Discard`) by default.
+//! TEST SCAFFOLDING: `scratch_best_low` and `scratch_structural_combos` below are an independent stand-in for
+//! it, written before C landed from `rust_score.Scorer._init_api`/`low`/`_trial`/`_play` (`scripts/rust_score.py`)
+//! and `hand_combos.structural_combos` (`:24-63`); `NOBS_D_SCRATCH_SCORER=1` runs G1-D on them. Both gave 0
+//! differences (pieces/D.md).
 #![allow(non_snake_case)]
 
 use std::collections::BTreeMap;
@@ -168,7 +167,7 @@ fn g1_d_fixtures() {
         println!("G1-D SKIPPED: no run10 fixture files");
         return;
     }
-    let real = std::env::var("NOBS_D_REAL_SCORER").is_ok_and(|v| v == "1");
+    let real = !std::env::var("NOBS_D_SCRATCH_SCORER").is_ok_and(|v| v == "1");
     println!("G1-D scorer: {}", if real { "discard::best_low (piece C's Scorer)" } else { "SCAFFOLDING scratch_best_low" });
     let mut gates: BTreeMap<Gate, u64> = BTreeMap::new();
     let mut diffs: Vec<String> = Vec::new();
@@ -285,6 +284,7 @@ fn g1_d_fixtures() {
 /// The memo's update (`hand_features.py:317-322`) replayed over every fixture file: record t's `fx.memo` equals
 /// record t-1's after `before_step(game_{t-1}, table_{t-1}[a_t])` (a reset sets None).
 #[test]
+#[allow(clippy::type_complexity)]
 fn memo_replay() {
     let files = fixture_files();
     if files.is_empty() {
