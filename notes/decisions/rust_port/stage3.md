@@ -1,5 +1,21 @@
 # Stage 3: shop C (all arms), teachers, shop view, heads, C3, readouts (report for the council)
 
+**Gate: PASSED 10 Nov 2026** (GPT-6.1-Sol, round 3 of 3, AGREE with no open objection;
+`notes/decisions/advisor/rust_port/stage3_sol.md`, `stage3_sol_r2.md`, `stage3_sol_r3.md`).
+- **Evidence:**
+  - builder A Mac gate: 556 + 7 (`stage3/build/out_4567/mac_gate_A_SUMMARY.txt`);
+  - two-route gate after the score API fold-in (`stage3/gate_coord/`): dict route 577, plus 1 environment skip rerun and passed; API route 568, with its 2 lookahead failures fixed in 2bd4fba and the 8-test file rerun;
+  - SeenJokers fixes: cda143e and 0d8bd7c. `test_rs_shop_decisions.py` gives 21 passed on the Mac.
+- **Admitted rule fixes, within round 1's source-bounded scopes and controls:**
+  - G21: Seeing Double reads Smeared;
+  - G17: Satellite counts distinct used Planets;
+  - G22: 8 Ball tests room before it rolls;
+  - G23's end-of-round part: the Gros Michel / Cavendish odds read probabilities normal. 42404f6's cause is `engine/game.py:1983-1994`, which builds the round-end snapshot without probabilities_normal.
+- **Accepted limits:**
+  - arm B `pack_picks` are covered by the regenerated complete rows only;
+  - Stone re-centring is restricted to one-hand deck-value boards without a round end.
+- **Not certified by this gate:** the deferred items (T replays, readouts, BC, A6b pruning; amendment A9), or activation of `main`.
+
 Plan row 3 (`notes/decisions/advisor/jackdaw_rust_upgrade_plan.md:160`). Facts: `stage3/facts.md`; build plan:
 `stage3/plan_draft.md` (steps 0-14); cost measurements: `stage3/cost/`. Decision log:
 `notes/decisions/jackdaw_rust_upgrade_campaign.tsv`.
