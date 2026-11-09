@@ -8,6 +8,7 @@
 //! - E: `table` (action table and masks). O: `obscompat` (ObsCompat, [232] fix, RunWrapper reward/info, score
 //!   check hooks). B: `honest` (hand_summary). C: `combos`, `bounds`, `menus` (what-if boards and menus).
 //!   D: `discard` (run10 discard menu and memo). F: `pool`, `vector`, `py_vec` (the vector env).
+//!   S: `shop` (`obs["shop_actions"]`, shop02/shop03).
 
 #[cfg(feature = "mimalloc")]
 #[global_allocator]
@@ -33,6 +34,8 @@ pub mod table;
 // piece F (vector env)
 pub mod pool;
 pub mod vector;
+// piece S (shop02/shop03's shop rows)
+pub mod shop;
 
 #[cfg(feature = "python")]
 mod py;

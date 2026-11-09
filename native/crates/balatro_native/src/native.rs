@@ -10,6 +10,7 @@ use crate::env::{BaseEnv, BaseObs, prefix_mask};
 use crate::honest;
 use crate::menus;
 use crate::obscompat::{self, hide_in_base_obs};
+use crate::shop::{self, OverCap};
 use crate::state::WrapperState;
 use crate::table;
 use crate::types::{Bounds, D_GLOBAL, Info, InfoValue, N_HONEST, ObsError, TableEntry, info_set};
@@ -26,6 +27,10 @@ pub struct EnvConfig {
     /// run10: `discard_menu=True`, `discard_draws=6`.
     pub discard_menu: bool,
     pub discard_draws: usize,
+    /// shop02/shop03 (piece S): `shop_actions=True` adds `obs["shop_actions"]` (`rust_shop_view.ShopActionsWrapper`).
+    pub shop_actions: bool,
+    /// `shop_cap` (None: `N_ROWS` = 32, `evaluate.make_env`'s `shop_cap or N_ROWS`).
+    pub shop_cap: Option<usize>,
 }
 
 impl EnvConfig {
@@ -37,11 +42,26 @@ impl EnvConfig {
             honest_menu: true,
             discard_menu: false,
             discard_draws: 6,
+            shop_actions: false,
+            shop_cap: None,
         }
     }
 
     pub fn run10(seed_prefix: &str) -> EnvConfig {
         EnvConfig { actions: 640, discard_menu: true, ..EnvConfig::run07(seed_prefix) }
+    }
+
+    /// shop02/shop03: run10 plus `shop_actions=True`.
+    pub fn shop03(seed_prefix: &str) -> EnvConfig {
+        EnvConfig { shop_actions: true, ..EnvConfig::run10(seed_prefix) }
+    }
+
+    /// The shop rows' cap: `shop_cap or N_ROWS` (Python's `or`: 0 also means the default).
+    pub fn shop_rows(&self) -> usize {
+        match self.shop_cap {
+            Some(c) if c > 0 => c,
+            _ => shop::N_ROWS,
+        }
     }
 }
 
@@ -56,6 +76,8 @@ pub struct Obs {
     pub menu_hidden: Vec<f32>,
     pub menu_discard: Option<Vec<f32>>,
     pub menu_discard_ratio: Option<Vec<f32>>,
+    /// `shop_actions` (`shop_rows() * 62`, row-major), present only with `shop_actions`.
+    pub shop_actions: Option<Vec<f32>>,
 }
 
 /// One step's result: `(obs, reward, terminated, truncated, info)`.
@@ -79,6 +101,8 @@ pub struct NativeEnv {
     pub bounds: Option<Bounds>,
     /// The discard menu's crc32 seed when it drew for the current observation.
     pub dseed: Option<u32>,
+    /// `ShopActionsWrapper.over_cap` (piece S; per episode).
+    pub over_cap: OverCap,
 }
 
 impl NativeEnv {
@@ -96,6 +120,7 @@ impl NativeEnv {
             last_base: BaseObs::default(),
             bounds: None,
             dseed: None,
+            over_cap: OverCap::default(),
         }
     }
 
@@ -126,7 +151,10 @@ impl NativeEnv {
         // HandSummaryWrapper.reset
         self.ws.score_check = obscompat::ScoreCheck::default();
         self.ws.memo.reset();
-        let out = self.augment()?;
+        let mut out = self.augment()?;
+        // ShopActionsWrapper.reset: the counter cleared after the inner reset, then _augment.
+        self.over_cap = OverCap::default();
+        self.augment_shop(&mut out)?;
         Ok((out, info))
     }
 
@@ -163,7 +191,12 @@ impl NativeEnv {
         } else if terminated || truncated {
             obscompat::score_counters_info(&self.ws.score_check, &mut info);
         }
-        let obs = self.augment()?;
+        let mut obs = self.augment()?;
+        // ShopActionsWrapper.step: _augment, then the over-cap counts at the episode end.
+        if self.augment_shop(&mut obs)? && (terminated || truncated) {
+            info_set(&mut info, "shop/table_over_cap/shop", InfoValue::Int(i128::from(self.over_cap.shop)));
+            info_set(&mut info, "shop/table_over_cap/pack_opening", InfoValue::Int(i128::from(self.over_cap.pack_opening)));
+        }
         Ok(StepOut { obs, reward, terminated, truncated, info })
     }
 
@@ -203,7 +236,22 @@ impl NativeEnv {
             mr = Some(r);
         }
         self.bounds = bounds;
-        Ok(Obs { base, hand_summary, menu, menu_high, menu_hidden, menu_discard: md, menu_discard_ratio: mr })
+        Ok(Obs { base, hand_summary, menu, menu_high, menu_hidden, menu_discard: md, menu_discard_ratio: mr, shop_actions: None })
+    }
+
+    /// `ShopActionsWrapper._augment` (piece S): count an over-cap shop table, then `obs["shop_actions"]` from the live
+    /// game and table. Returns whether the wrapper is on.
+    fn augment_shop(&mut self, obs: &mut Obs) -> Result<bool, ObsError> {
+        if !self.cfg.shop_actions {
+            return Ok(false);
+        }
+        let cap = self.cfg.shop_rows();
+        let game = self.base.game()?;
+        if shop::SHOP_PHASES.contains(&game.gs.phase) {
+            self.over_cap.observe(game.gs.phase, self.table.len(), cap);
+        }
+        obs.shop_actions = Some(shop::shop_actions(game, &self.table, cap)?);
+        Ok(true)
     }
 
     /// `env.action_masks()` (RunWrapper's).

@@ -78,7 +78,7 @@ impl PyNativeVecEnv {
     /// Env i is `NativeEnv(seed_prefixes[i], actions, max_steps, honest_menu, discard_menu, discard_draws,
     /// rng_seeds[i])`; `threads` threads step them (1: all on the calling thread).
     #[new]
-    #[pyo3(signature = (seed_prefixes, actions=500, max_steps=600, honest_menu=true, discard_menu=false, discard_draws=6, threads=1, rng_seeds=None))]
+    #[pyo3(signature = (seed_prefixes, actions=500, max_steps=600, honest_menu=true, discard_menu=false, discard_draws=6, threads=1, rng_seeds=None, shop_actions=false, shop_cap=None))]
     #[allow(clippy::too_many_arguments)]
     fn new(
         seed_prefixes: Vec<String>,
@@ -89,6 +89,8 @@ impl PyNativeVecEnv {
         discard_draws: usize,
         threads: usize,
         rng_seeds: Option<Vec<Option<u128>>>,
+        shop_actions: bool,
+        shop_cap: Option<usize>,
     ) -> PyResult<Self> {
         if !honest_menu {
             return Err(PyValueError::new_err("only honest_menu=True (run07/run10) is ported"));
@@ -104,7 +106,7 @@ impl PyNativeVecEnv {
             .iter()
             .zip(&rng_seeds)
             .map(|(p, &s)| {
-                let cfg = EnvConfig { seed_prefix: p.clone(), actions, max_steps, honest_menu, discard_menu, discard_draws };
+                let cfg = EnvConfig { seed_prefix: p.clone(), actions, max_steps, honest_menu, discard_menu, discard_draws, shop_actions, shop_cap };
                 NativeEnv::with_base(cfg, make_base(p, max_steps, s))
             })
             .collect();

@@ -27,11 +27,14 @@ BASE_SHAPES = {
 }
 
 
-def shapes(actions: int, discard_menu: bool) -> dict[str, tuple[int, ...]]:
+def shapes(actions: int, discard_menu: bool, shop_rows: int | None = None) -> dict[str, tuple[int, ...]]:
+    """`shop_rows`: the shop_actions cap when the env has the key (piece S), else None."""
     s = dict(BASE_SHAPES)
     s["hand_summary"] = (61,)
     for k in ("menu", "menu_high", "menu_hidden") + (("menu_discard", "menu_discard_ratio") if discard_menu else ()):
         s[k] = (actions,)
+    if shop_rows is not None:
+        s["shop_actions"] = (shop_rows, 62)
     return s
 
 

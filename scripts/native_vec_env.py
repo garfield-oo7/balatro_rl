@@ -37,7 +37,7 @@ from stable_baselines3.common.vec_env.util import obs_space_info
 
 import balatro_native as bn
 from balatro_native import _native
-from native_env import NativeEnv
+from native_env import SHOP_ROWS, NativeEnv
 
 
 class _EnvRef:
@@ -112,14 +112,16 @@ class NativeVecEnv(VecEnv):
 
     def __init__(self, seed_prefixes: Sequence[str], honest_menu: bool = True, discard_menu: bool = False,
                  actions: int = 500, max_steps: int = 600, discard_draws: int = 6, threads: int | None = None,
-                 rng_seeds: Sequence[int | None] | None = None):
+                 rng_seeds: Sequence[int | None] | None = None, shop_actions: bool = False, shop_cap: int | None = None):
         n = len(seed_prefixes)
         if threads is None:
             threads = max(1, min(n, os.cpu_count() or 1))
         self._vec = _native.NativeVecEnv(list(seed_prefixes), actions, max_steps, honest_menu, discard_menu,
-                                         discard_draws, threads, None if rng_seeds is None else list(rng_seeds))
+                                         discard_draws, threads, None if rng_seeds is None else list(rng_seeds),
+                                         shop_actions, (shop_cap or SHOP_ROWS) if shop_actions else None)
         self.envs = [NativeEnvSlot(self._vec, i, seed_prefix=p, honest_menu=honest_menu, discard_menu=discard_menu,
-                                   actions=actions, max_steps=max_steps, discard_draws=discard_draws)
+                                   actions=actions, max_steps=max_steps, discard_draws=discard_draws,
+                                   shop_actions=shop_actions, shop_cap=shop_cap)
                      for i, p in enumerate(seed_prefixes)]
         env = self.envs[0]
         super().__init__(n, env.observation_space, env.action_space)
@@ -201,8 +203,10 @@ class NativeVecEnv(VecEnv):
 
 
 def make_native_vec_env(n_envs: int, seed_prefix: str = "TRAIN", honest_menu: bool = True, discard_menu: bool = False,
-                        actions: int = 500, max_steps: int = 600, threads: int | None = None) -> NativeVecEnv:
+                        actions: int = 500, max_steps: int = 600, threads: int | None = None,
+                        shop_actions: bool = False, shop_cap: int | None = None) -> NativeVecEnv:
     """The training factory's envs (`train_ppo_baseline.make_env(i, ...)`: env i plays prefix `f"{seed_prefix}{i}"`;
     pass `seed_prefix=f"TRAIN{seed}x"` for `--seed-in-prefix`)."""
     return NativeVecEnv([f"{seed_prefix}{i}" for i in range(n_envs)], honest_menu=honest_menu, discard_menu=discard_menu,
-                        actions=actions, max_steps=max_steps, threads=threads)
+                        actions=actions, max_steps=max_steps, threads=threads, shop_actions=shop_actions,
+                        shop_cap=shop_cap)
