@@ -642,17 +642,33 @@ class Scorer:
             self._boards[key] = (board, d)
         return self._boards[key]
 
+    # The board accessors keep the dict route's contract for callers outside the class: (board, its snapshot dict[,
+    # the low plan]); on the API route the dict is the base snapshot, built on first use (the effect fields read only
+    # its jokers, hand, chips and blind, which the luck edits do not touch). The scoring calls use the _pair forms,
+    # which hand the API route's boards over with no dict, so production scoring decodes nothing.
     def _base(self):
+        board, d = self._base_pair()
+        return board, (self._d if d is None else d)
+
+    def _high(self):
+        board, d = self._high_pair()
+        return board, (self._d if d is None else d)
+
+    def _low(self, combo):
+        board, d, plan = self._low_pair(combo)
+        return board, (self._d if d is None else d), plan
+
+    def _base_pair(self):
         if self.route == "api":
             return self._api["base"], None
         return self._board("base")
 
-    def _high(self):
+    def _high_pair(self):
         if self.route == "api":
             return self._api_board("high"), None
         return self._board("high", _apply_high)
 
-    def _low(self, combo):
+    def _low_pair(self, combo):
         if self.route == "api":
             return self._api_board("low"), None, None
         plan = _LowPlan(self._d, [self._d["areas"]["hand"][i] for i in combo])
@@ -778,7 +794,7 @@ class Scorer:
     # ---- the public calls (pure_score.Scorer's names)
     def score(self, combo, full: bool = False) -> RsScore:
         """The view's result for `combo` (copy mode: the live RNG's own roll)."""
-        board, d = self._base()
+        board, d = self._base_pair()
         return self._play(board, d, combo, full)
 
     def total(self, combo) -> int:
@@ -796,9 +812,9 @@ class Scorer:
         if self.deterministic:
             s = self.score(combo, full)
             return s, s
-        low_board, low_d, plan = self._low(combo)
+        low_board, low_d, plan = self._low_pair(combo)
         low = self._play(low_board, low_d, combo, full, plan)
-        high_board, high_d = self._high()
+        high_board, high_d = self._high_pair()
         return low, self._play(high_board, high_d, combo, full)
 
     def low(self, combo, full: bool = False) -> RsScore:
@@ -806,13 +822,13 @@ class Scorer:
         `_BoundRandom("low")` pass, step 8): deterministic boards take the shared preview, others the low board."""
         if self.deterministic:
             return self.score(combo, full)
-        low_board, low_d, plan = self._low(combo)
+        low_board, low_d, plan = self._low_pair(combo)
         return self._play(low_board, low_d, combo, full, plan)
 
     def bounds_per_hand(self, combo, full: bool = False) -> tuple[RsScore, RsScore]:
         """Both edited boards even where the board is deterministic (the shortcut's test, Q6)."""
-        low_board, low_d, plan = self._low(combo)
-        high_board, high_d = self._high()
+        low_board, low_d, plan = self._low_pair(combo)
+        high_board, high_d = self._high_pair()
         return (self._play(low_board, low_d, combo, full, plan), self._play(high_board, high_d, combo, full))
 
     def switched_off(self, combo, which: str) -> RsScore:
