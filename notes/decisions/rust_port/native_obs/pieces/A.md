@@ -172,6 +172,8 @@ only picks the interpreter maturin inspects, so it is harmless.
 | A-replay | 100 games, 3,688 records, 3,588 steps (chains: 10 x 3 per rand file) | 0 |
 | nprng (`tests/nprng_vectors.rs` + unit) | 15 seeds (0 to 2^127+3, incl. crc-size 2714800363, 2^32-1, 2^32): generate_state, init state, 5 raw draws, 18 mixed `choice` calls each (incl. (381,218), (700,640), (10000,640), tail shuffle (20000,500), (12000,12000)), 7 `integers`, state round trip with a pending high half, crc32 | 0 |
 | pyint | 400 true divisions + 50 `int(float)` from Python | 0 |
+| fixture reader (`fixture_reader_accessors`) | 3,688 records: `raw_mask` vs the recorded mask hash, `base_mask` vs the table length, `np_rng` = `default_rng(seed)` at 60 seeded resets and carried at 40 chain resets; coverage: bounds on 1,889 records (8,648 entries), dseed on 577, memo set on 3,361 | 0 |
+| `fetch_jackdaw.sh` | from `~/jru/native_obs/jackdaw-src` and from `jd_cb107f4.bundle` (into a scratch copy, then removed); rerun on an existing clean copy is a no-op | sha cb107f4 both |
 | pytest | 11 tests (`test_native_base.py` 9, `test_native_spaces.py` 2: Dict and Discrete `==` the Python stack for run07 and run10, key order, bounds and dtypes) | all pass |
 
 Excluded `global` columns (ObsCompat and the [232] fix, wrappers.md 2.2): 6-9, 13, 14, 18-21, 122-133, 226, 232, 234.
@@ -184,16 +186,27 @@ Records where they differ (informational; piece O's job): 7: 575, 8: 925, 9: 514
 With `#[global_allocator] mimalloc` in `balatro_native` (as briefed) and jackdaw's `_core` (built with mimalloc) in
 the same Python process, interleaved use of both engines corrupts memory: 20 alternating `reset` /
 `_core.Game.new` calls ended in `panicked at crates/jackdaw-core/src/select.rs:172:40: a boss` (jackdaw's own copy)
-and `Segmentation fault: 11`; pytest saw the same panic from our copy. The same script with our module built
-without mimalloc gives 0 mismatches, and `test_two_engines_in_one_process` (steps on both engines) passes. Our module
-alone with mimalloc worked. I did not find the mechanism (both copies are mimalloc 0.1.52 / libmimalloc-sys 0.1.49
-without `override`; only `PyInit_*` is exported).
+and `Segmentation fault: 11`; pytest saw the same panic from our copy. Our module alone with mimalloc worked.
 
-What I did: mimalloc is an opt-in cargo feature (`maturin build --features mimalloc`); the default build uses the
-system allocator. Options: (a) keep the default (safe everywhere; slower allocation, which matters most for piece F's
-threads); (b) build with mimalloc only for training processes that never import `jackdaw._core` (the oracle,
-`evaluate.py`-style scripts and these tests import both, so they must use the default build). Recommendation: (a)
-until piece F measures the difference, then (b) for training if it pays.
+**Mechanism** (named by a debug build, `libmimalloc-sys/debug`: `mimalloc: assertion failed: at
+"c_src/mimalloc/v3/include/mimalloc/internal.h":804, mi_page_queue`, then `Abort trap: 6`): libmimalloc-sys 0.1.49
+builds mimalloc **v3**, which on macOS arm64 keeps the thread's default heap in **fixed TLS slots 108/109**
+(`v3/include/mimalloc/prim.h:373-378`, `MI_TLS_MODEL_FIXED_SLOT`) even without `override`. Two mimalloc copies in one
+process share those slots, so each allocator picks up the other's heap. Linux uses a `thread_local` there (prim.h
+`MI_TLS_MODEL_THREAD_LOCAL`), so the clash should be macOS-only (not tested on Linux: no runs there).
+
+Three builds of the same mixed-process script (`agents/A/crash.py`): mimalloc v3 crashes; no mimalloc: 0 mismatches;
+**mimalloc v2** (`mimalloc/v2`: a `__thread` heap, no fixed slot): 0 mismatches and the 11 pytest tests pass.
+
+What I did: mimalloc is an opt-in cargo feature; the default build uses the system allocator (the tested .so above).
+Features: `mimalloc` (v3, as jackdaw) and `mimalloc_v2`. With maturin, a CLI `--features` list replaces pyproject's,
+so write `--features python,mimalloc_v2`.
+
+**Decision needed (coordinator):** which allocator the native module ships with. (a) System allocator (current
+default; safe everywhere; slower allocation, which matters most for piece F's threads). (b) mimalloc v2 (passed the
+mixed-process test; a different mimalloc major than jackdaw's, allocator only, no effect on results). (c) mimalloc v3
+only in processes that never import `jackdaw._core` (the oracle, `evaluate.py`-style scripts and these tests import
+both). Recommendation: (a) now; (b) once piece F measures that the allocator matters.
 
 ## 7. Not proven here
 
@@ -202,6 +215,8 @@ until piece F measures the difference, then (b) for training if it pays.
 - **Dead end** (`a >= len(table)`): no recorded case; the orchestration follows RunWrapper, untested.
 - **600-step cap**: tested on a short cap (`test_step_max_steps_truncates`), not on a recorded 600-step game.
 - **Face-down hands**: none in the fixtures (column 232 never differed).
+- **Amendment 2 test scope**: the aliasing test covers `NativeBase.obs()`; `NativeEnv.reset/step` and
+  `action_masks` use the same fresh-bytearray path (`f32_bytes`, `bool_bytes`) but cannot run until piece E lands.
 - `NativeEnv` (the full stack) is wired in Python's call order but cannot run until piece E's table lands
   (`reset` raises `UnsupportedError`); its reward, info and observation beyond the base keys are stubs.
 - `table_tuples()` gives `[t, e, cards]`; the recorder hashes `json.dumps` of that list, so `cards` must be lists

@@ -87,6 +87,58 @@ fn a_fixture_base_encoder() {
     assert!(diffs.is_empty(), "{} differences", diffs.len());
 }
 
+/// The fixture reader's accessors against what the records themselves imply, on every record: the mask hash vs
+/// `raw_mask`, `base_mask` vs the table length, `np_rng` (the text parser) vs `default_rng(seed)` at seeded resets
+/// and vs the previous record at chain resets, and that bounds/dseed/memo/obs_compat parse. Prints coverage.
+#[test]
+fn fixture_reader_accessors() {
+    use sha2::{Digest, Sha256};
+    let files = fixture_files();
+    if files.is_empty() {
+        println!("fixture reader SKIPPED: no fixture files");
+        return;
+    }
+    let (mut n, mut n_bounds, mut n_entries, mut n_dseed, mut n_memo, mut n_rng_seeded, mut n_rng_chain) = (0u64, 0u64, 0u64, 0u64, 0u64, 0u64, 0u64);
+    for path in &files {
+        let name = path.file_name().unwrap().to_string_lossy().to_string();
+        let reader = FxReader::open(path).unwrap();
+        let a = if reader.header["header"]["env"] == "run10" { 640 } else { 500 };
+        let mut prev_rng = None;
+        for rec in reader {
+            let at = format!("{name} k={} t={}", rec.k, rec.t);
+            let done = rec.term || rec.trunc;
+            let mask = rec.raw_mask(if done { 1 } else { a }).unwrap();
+            let bytes: Vec<u8> = mask.iter().map(|&b| u8::from(b)).collect();
+            let h: String = Sha256::digest(&bytes).iter().map(|b| format!("{b:02x}")).collect();
+            assert_eq!(h, rec.json["mask"].as_str().unwrap(), "{at}: raw_mask vs mask hash");
+            let table = rec.table().unwrap();
+            assert_eq!(rec.base_mask().unwrap(), balatro_native::env::prefix_mask(table.len(), a), "{at}: base_mask");
+            let rng = rec.np_rng().expect("np_rng parses");
+            if rec.t == 0 && !rec.chain_reset {
+                // the reset table (blind select: two entries) draws nothing
+                assert_eq!(table.len(), 2, "{at}");
+                assert_eq!(rng, NpRng::default_rng(rec.seed.unwrap()).state(), "{at}: np_rng at a seeded reset");
+                n_rng_seeded += 1;
+            } else if rec.t == 0 {
+                assert_eq!(Some(rng), prev_rng, "{at}: np_rng carried over an unseeded reset");
+                n_rng_chain += 1;
+            }
+            prev_rng = Some(rng);
+            if let Some(b) = rec.bounds() {
+                n_bounds += 1;
+                n_entries += b.entries.len() as u64;
+            }
+            n_dseed += u64::from(rec.dseed().is_some());
+            n_memo += u64::from(rec.memo().is_some());
+            assert!(rec.obs_compat().is_some_and(|v| v.is_object()), "{at}: obs_compat");
+            n += 1;
+        }
+    }
+    println!(
+        "fixture reader: {n} records; mask hash, base_mask ok; np_rng = default_rng(seed) at {n_rng_seeded} seeded resets, carried at {n_rng_chain} chain resets; bounds on {n_bounds} records ({n_entries} entries), dseed on {n_dseed}, memo set on {n_memo}"
+    );
+}
+
 #[test]
 fn a_replay_states() {
     let files = fixture_files();

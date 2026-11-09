@@ -115,7 +115,8 @@ impl FxRecord {
         Some(bytes.chunks_exact(4).map(|c| f32::from_le_bytes([c[0], c[1], c[2], c[3]])).collect())
     }
 
-    /// `raw_mask`: `action_masks()` unpacked (numpy packbits order), or all False at the episode end.
+    /// `raw_mask`: RunWrapper's `action_masks()` unpacked (numpy packbits order), length A. At an episode end
+    /// (`term or trunc`) the recorder stores `np.zeros(1, bool)`: ask for `len = 1` there.
     pub fn raw_mask(&self, len: usize) -> Option<Vec<bool>> {
         let h = self.json.get("raw_mask")?.as_str()?;
         let bytes = hex_bytes(h);

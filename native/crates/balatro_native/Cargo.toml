@@ -29,8 +29,11 @@ pyo3 = { version = "0.30.1", features = ["abi3-py312"], optional = true }
 [features]
 # maturin builds with `python` (native/pyproject.toml); plain `cargo test` never links libpython.
 python = ["dep:pyo3"]
-# mimalloc as the global allocator (jackdaw-py's choice). OFF by default: with mimalloc in both this module and
-# jackdaw._core, a process that uses both engines corrupts memory on macOS (pieces/A.md, "mimalloc"). Enable it
-# (`maturin build --features mimalloc`) only for processes that never load jackdaw._core.
+# mimalloc as the global allocator (jackdaw-py's choice). OFF by default: mimalloc v3 (the default of
+# libmimalloc-sys 0.1.49) keeps its thread heap in fixed macOS TLS slots 108/109, so with it in both this module and
+# jackdaw._core a process that uses both engines corrupts memory (pieces/A.md section 6). `mimalloc` (v3) only for
+# processes that never load jackdaw._core; `mimalloc_v2` (thread_local heap, no shared slot) passed the mixed test.
+# maturin: `--features python,mimalloc_v2` (a CLI --features list replaces pyproject's).
 mimalloc = ["dep:mimalloc"]
+mimalloc_v2 = ["mimalloc", "mimalloc/v2"]
 default = []
