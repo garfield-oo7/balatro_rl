@@ -158,3 +158,16 @@ def test_shop03_and_control_rows_are_registered_on_the_rust_run_folder():
             assert path == f"runs/jackdaw_0.2.3/{run}_s{k}/final.zip" and mode == "greedy"
             assert flags == rows[f"shop02_s{k}"][3]                       # the same evaluation stack as the baseline
             assert rows[f"{run}_s{k}@250k"][1].endswith("ppo_1251472_steps.zip")
+
+
+# ---------------------------------------------------------------- hand-play drift readout
+def test_drift_readout_of_the_start_model_on_its_own_states_agrees_fully(tmp_path):
+    """Control: shop02_s1 read on the decisions it made itself agrees 1.0 everywhere (1 game, seed 796990)."""
+    zp = ROOT / "runs" / "shop02_s1" / "final.zip"
+    if not zp.exists():
+        pytest.skip("runs/shop02_s1/final.zip not copied into this checkout")
+    import hand_drift
+    states = hand_drift.record(1, games=1, seed0=796990, out=tmp_path / "s1.npz")
+    res = hand_drift.readout(str(zp), 1, states=states)
+    assert res["all"]["n"] > 10 and res["all"]["agree"] == 1.0
+    assert hand_drift.SELL_JOKER == 9 and hand_drift.USE_CONSUMABLE == 11
