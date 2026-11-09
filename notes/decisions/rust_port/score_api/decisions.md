@@ -68,3 +68,10 @@ over to rust cause of the speed improvement".
 |---|---|---|
 | 14 | The speed gate (decision 12) does not block Stage 6 | Stage 6 (main switches to Rust) does not wait for it; the gate is a precondition of Stage 7: no retraining starts until checkpoint-driven run07_s1 / run10_s1 steps/s match or beat 42404f6. This thread's measurement and profile work is unchanged and sits on the path to retraining |
 | 15 | A8: built for Rust, not copied from Python | Outputs stay bit-equal; where our layer copies a Python-engine pattern (whole-state dicts, edit-and-reload, per-board decode), the target is Rust's native route. The next-step plan uses the Stage 3 builders' lists of kept Python-shaped patterns (stage3/build/notes_4567.md, notes_89.md) together with this thread's profile |
+
+## Owner answers, 10 Nov 2026 (to the build thread's A5 step 4 questions)
+
+| # | Answer | Rule taken from it |
+|---|---|---|
+| 16 | Option (a): a small Rust call returning the draw pile's rank and suit; and "Don't touch the jackdaw balatro python engine anymore" | Build plan_speed.md step 1 only. No further edits to jackdaw's Python package (`python/jackdaw/**`): the new call is Rust plus its PyO3 binding on `jackdaw._core.Game`, and our `hand_features.deck_features` reads it through `game._g`, keeping the old read as the fallback. Option (c) (native views in the wrapper) and any `_from_json` change are off the table. Steps 2-3 of plan_speed.md wait for a later decision |
+| 17 | Linux column: the recommended approach | The Mac column stands for decision 12 now; Linux is measured at fold-in |
