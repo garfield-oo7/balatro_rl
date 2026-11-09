@@ -239,8 +239,10 @@ boards with jokers, for example the C checkpoint games or the 2.1 golden states.
 1. **Limiter.** cProfile of the 0.2.3 run07 env (`speed13/profile_rs_run07.txt`, 3,000 steps, not used for the table):
    - about 75% of the time is the snapshot JSON codec in `jackdaw/core/game.py` (`_from_json` 8.3 s, `_to_json` 5.0 s
      of 23.1 s), plus `replace_state` 1.7 s and `snapshot` 1.5 s;
-   - about 10 `to_dict` decodes and one `replace_state` per hand-play decision. These are the Scorer's boards (the live
-     snapshot, the board edits, then `replace_state`), not the engine step (`Game.step` 0.085 s);
+   - one `to_dict`, one `replace_state` and about 8 JSON views per hand-play decision: the Scorer's one board plus the
+     views (`last_score` per trial, `deck`, `hand`, `blind`). **Corrected in follow-up 1**: this line first said "about
+     10 `to_dict` decodes"; that count was the `_from_json` calls, which views share with `to_dict`. It is not the
+     engine step (`Game.step` 0.085 s);
    - 42404f6 scores on its own Python objects with no codec.
 2. **Tuning.** Both sides run the same factory arguments, wrapper, slots, budget, reset seeds and action stream, and
    play the same trajectory. Not tuned: the port has no faster scoring route yet (see the routes below). This is
@@ -270,7 +272,7 @@ boards with jokers, for example the C checkpoint games or the 2.1 golden states.
 
 **Optimisation routes** (listed only; none built, each needs its own bit-equality proof against the step 6-8 A gates and
 this step's T):
-- one `to_dict` per decision, shared by the Scorer's boards (today about 10 per hand-play state);
+- one live `to_dict` per decision shared by the discard menu's Scorers (today about 12.7 per hand-play state on run10; 1 on run07, as designed; follow-up 1);
 - `Game.clone()` plus `debug_set` on the clone instead of a dict edit and `replace_state`;
 - for the discard menu: one swap board per keep-set, refilled per draw (`replace_state` of the hand part only), instead
   of a Scorer per drawn hand;
@@ -341,3 +343,105 @@ Small outputs in this folder: `t11/allowlist_t2.json`, `c12/c12_tables.json`, `s
      each fail detection when the record is changed (checked).
    - The convert.py under test is the working-tree copy with the other helper's uncommitted edits (sha256 above).
 
+
+## Follow-up 1: to_dict call sites
+
+Coordinator follow-up, HEAD cce519a; a diagnosis only, with no change to `scripts/` or `tests/`. Linux core 5
+(`taskset -c 5`, `OMP_NUM_THREADS=1`). Resets 762001-762044.
+
+**Answer: the "about 10 `to_dict` per decision" in step 13 was my misreading of the profile, now corrected above.**
+- `jackdaw/core/game.py` uses one decoder, `_from_json`, for both `to_dict` and the JSON views (`Game.hand`, `.deck`,
+  `.jokers`, `.blind`, `.last_score`).
+- The profile's 24,931 `_from_json` calls are about 1 `to_dict` plus about 9 views per decision.
+- On run07's env with a deterministic board, the probe counts exactly **1 `to_dict` and 1 `replace_state` per
+  decision**, as plan section 3 designs.
+- Extra `to_dict` calls come from two places:
+  - the discard menu, one Scorer per drawn hand: 12.7 live decodes per decision;
+  - random boards, one stepped-clone read per low-board combo, for `_check_rolls`.
+
+### Probe
+
+`speed13/probe_todict.py` wraps `Game.to_dict`, `Game.from_dict`, `replace_state`, `clone` and `_view` in this
+process only.
+- **Call site:** the first frame in this worktree's `scripts/`, plus the jackdaw property for a view.
+- **Native part:** random play. Each `env.step` is one bucket, attributed to the phase of the state it produces. Hand
+  play is split by `Scorer(live, view="honest").deterministic`, computed with the counters off.
+- **Random part:** random play reached one random board in 300 hand-play states. So the 2.1 golden honest records were
+  installed with the counters off (284 random and 100 deterministic hand-play states), and only the wrapper's
+  `_augment` was counted.
+- **Outputs:** `speed13/probe_run07.json` and `probe_run10.json`.
+- **Overhead:** the probe adds a stack walk to every counted call. The run10 deterministic step measures 45.5 ms here,
+  against the bench's derived 36 ms. Shares are reliable; absolute ms are inflated.
+
+Per hand-play decision, on Linux:
+
+| Env, boards (decisions) | Method, call site | Calls / decision | ms / decision | Share | Mark |
+|---|---|---:|---:|---:|---|
+| run07, deterministic native (299), 4.84 ms | `replace_state`, rust_score.py:525 `_board` | 1.00 | 1.63 | 34% | **needed** (the board build) |
+| | `to_dict`, rust_score.py:479 `Scorer.__init__` | 1.00 | 1.35 | 28% | **needed** (the board's one read) |
+| | view `deck`, honest_view.py:114 `compute_honest_features` | 1.00 | 0.64 | 13% | **avoidable**: the Scorer's dict already holds `areas.deck`, and `adapt` reads dict cards |
+| | `to_dict`, obs_compat.py:197 `_reroll_rule` | 0.15 | 0.20 | 4% | Stage 1's [21] rule (after SelectBlind); could share the Scorer's read in hand play |
+| | view `hand`, compat_env.py:212 `hand_view` | 1.00 | 0.18 | 4% | needed (Stage 1's one K2 read, for the table and mask); the Scorer could read it, not the reverse |
+| | view `last_score`, rust_score.py:563 `_play` (one per trial) | 4.68 | 0.04 | 1% | needed, cheap |
+| | `clone` (trials and board) | 5.7 | 0.02 | <1% | needed |
+| | everything else (`blind`, `jokers` views) | 1.5 | 0.02 | <1% | needed, cheap |
+| run07, random boards (284 installed), 22.5 ms | `to_dict`, rust_score.py:572 and 569 `_play` (`post = t.to_dict()`) | 4.29 | 8.48 | 38% | needed by `_check_rolls`: it reads `rng.streams` after the play, and 0.2.3 has no `rng` view (`_view("rng")` raises). Avoidable only with a narrower upstream read, or by dropping the fail-closed check (a design change) |
+| | `replace_state`, `_board` (low and high boards) | 2.00 | 4.75 | 21% | needed (two boards by design) |
+| | `to_dict`, `Scorer.__init__` | 1.00 | 1.99 | 9% | needed |
+| | view `deck`, `compute_honest_features` | 1.00 | 0.97 | 4% | avoidable (as above) |
+| run10, deterministic native (299), 45.5 ms | `replace_state`, `_board` (one swap board per drawn hand) | 12.70 | 20.78 | 46% | **needed** (one board per drawn hand: the discard menu's design, plan:240-246) |
+| | `to_dict`, `Scorer.__init__` | 12.70 | 17.70 | 39% | **1 needed, 11.7 avoidable**: each drawn hand's Scorer decodes the same unchanged live state again |
+| | view `deck`, `compute_honest_features` + discard_menu.py:105 | 1.62 | 1.03 | 2% | avoidable (the first Scorer's dict) |
+| | view `last_score` (64.6 trials) and `clone` | 77 | 0.81 | 2% | needed, cheap |
+| | `to_dict`, `_play` (`_check_rolls`, drawn hands holding a chance card) | 0.19 | 0.25 | 1% | needed by the check (as above) |
+| run10, random boards (284 installed), 150.5 ms | `to_dict`, `_play` (`_check_rolls`) | 42.2 | 74.9 | 50% | needed by the check (as above) |
+| | `replace_state`, `_board` | 11.78 | 24.89 | 17% | needed |
+| | `to_dict`, `Scorer.__init__` | 10.78 | 19.22 | 13% | 1 needed, 9.8 avoidable (as above) |
+
+On installed deterministic run10 states, the `_play` reads are 20.8 per decision: the drawn hands bring chance cards
+that the live hand lacked.
+
+Calls that make no decode (checked):
+- the card adapter (`rust_view.adapt` over the Scorer's dict cards);
+- the deterministic classification (`is_static_deterministic(d)` on the same dict);
+- the memo (`DiscardsLeftMemo.before_step` reads the `Game.discards_left` property);
+- `from_dict`: 0 calls on these paths, since every board is the same phase, so `replace_state`.
+
+Where a decode's time goes (one hand-play state, 200 repeats, 40 kB snapshot):
+
+| Piece | ms |
+|---|---:|
+| `to_dict` | 1.26 |
+| of which: Rust `snapshot()` | 0.57 |
+| of which: `json.loads` | 0.31 |
+| of which: `_from_json` | 0.37 |
+| `replace_state` | 1.54 |
+| of which: `_to_json` | 0.53 |
+| of which: `json.dumps` | 0.25 |
+| of which: Rust | 0.71 |
+| a pickle round trip of the decoded dict (a way to share one decode) | 0.20 |
+| `copy.deepcopy` (slower than a fresh decode) | 1.42 |
+
+### Estimate (labelled: an estimate from the probe's shares, not a measurement)
+
+Sharing the avoidable reads within the same design:
+- one live `to_dict` per decision, copied per drawn hand by a pickle round trip (0.2 ms instead of 1.3 ms);
+- the deck read from the Scorer's dict;
+- obs_compat's read shared in hand play.
+
+On the bench's numbers (hand play is 79% of steps; non-hand steps about 1.1 ms):
+- **run07 env:** hand-play step 4.4 ms, minus about 17% (deck view and obs_compat read), is about 3.65 ms. That gives
+  about **3.1 ms per step, about 320 steps/s** against 271 measured. 42404f6: 1,067.
+- **run10 env:** hand-play step 36 ms, minus about 33% (11.7 decodes at 1.2 ms saved each, plus the deck views), is
+  about 24 ms. That gives about **19.6 ms per step, about 50 steps/s** against 34.5 measured. 42404f6: 158.
+- The remainder is the design itself: one `replace_state` per board (1.5 ms, half of it the Python `_to_json` and
+  `json.dumps`) and one decode per decision. Getting near 42404f6 needs routes outside this design:
+  - `clone()` plus `debug_set` instead of a dict edit and `replace_state`, where the edit is only counters and flags;
+  - for the discard menu, one swap board per keep-set refilled per draw;
+  - an upstream `rng` view, or a dict-level `replace_state`, without the JSON round trip.
+
+  Each needs its own bit-equality proof.
+
+Command:
+`taskset -c 5 env OMP_NUM_THREADS=1 ~/.cache/jdvenvs/py-rust023/bin/python speed13/probe_todict.py run07 300 100 /tmp/jru/stage2_1113/probe/run07.json`
+(and `run10`), 13 s and 69 s.

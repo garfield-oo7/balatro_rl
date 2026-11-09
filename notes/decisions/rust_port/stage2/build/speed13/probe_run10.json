@@ -1,0 +1,416 @@
+{
+ "env": "run10",
+ "native": {
+  "other_phase": {
+   "decisions": 88,
+   "ms_per_decision_wall": 1.144,
+   "rows": [
+    {
+     "method": "view:deck",
+     "site": "honest_view.py:115 compute_honest_features [deck]",
+     "calls_per_decision": 1.0,
+     "ms_per_decision": 0.742,
+     "share_of_time": 0.6485
+    },
+    {
+     "method": "view:hand",
+     "site": "compat_env.py:212 hand_view [hand]",
+     "calls_per_decision": 1.0,
+     "ms_per_decision": 0.062,
+     "share_of_time": 0.0538
+    },
+    {
+     "method": "view:pack_cards",
+     "site": "compat_env.py:337 _is_aura [pack_cards]",
+     "calls_per_decision": 0.057,
+     "ms_per_decision": 0.005,
+     "share_of_time": 0.0041
+    },
+    {
+     "method": "view:jokers",
+     "site": "compat_env.py:271 _enumerate_actions [jokers]",
+     "calls_per_decision": 0.511,
+     "ms_per_decision": 0.003,
+     "share_of_time": 0.0023
+    },
+    {
+     "method": "view:hands",
+     "site": "obs_compat.py:113 best_hand_base_score [hand_levels]",
+     "calls_per_decision": 0.023,
+     "ms_per_decision": 0.001,
+     "share_of_time": 0.0008
+    }
+   ]
+  },
+  "hand_det": {
+   "decisions": 299,
+   "ms_per_decision_wall": 45.528,
+   "rows": [
+    {
+     "method": "replace_state",
+     "site": "rust_score.py:525 _board",
+     "calls_per_decision": 12.699,
+     "ms_per_decision": 20.779,
+     "share_of_time": 0.4564
+    },
+    {
+     "method": "to_dict",
+     "site": "rust_score.py:479 __init__",
+     "calls_per_decision": 12.699,
+     "ms_per_decision": 17.695,
+     "share_of_time": 0.3887
+    },
+    {
+     "method": "view:deck",
+     "site": "honest_view.py:115 compute_honest_features [deck]",
+     "calls_per_decision": 1.0,
+     "ms_per_decision": 0.651,
+     "share_of_time": 0.0143
+    },
+    {
+     "method": "view:last_score",
+     "site": "rust_score.py:563 _play [last_score]",
+     "calls_per_decision": 64.582,
+     "ms_per_decision": 0.514,
+     "share_of_time": 0.0113
+    },
+    {
+     "method": "view:deck",
+     "site": "discard_menu.py:105 compute_discard_menu [deck]",
+     "calls_per_decision": 0.619,
+     "ms_per_decision": 0.374,
+     "share_of_time": 0.0082
+    },
+    {
+     "method": "to_dict",
+     "site": "rust_score.py:572 _play",
+     "calls_per_decision": 0.191,
+     "ms_per_decision": 0.25,
+     "share_of_time": 0.0055
+    },
+    {
+     "method": "clone",
+     "site": "rust_score.py:544 _trial",
+     "calls_per_decision": 64.582,
+     "ms_per_decision": 0.215,
+     "share_of_time": 0.0047
+    },
+    {
+     "method": "to_dict",
+     "site": "obs_compat.py:197 _reroll_rule",
+     "calls_per_decision": 0.147,
+     "ms_per_decision": 0.204,
+     "share_of_time": 0.0045
+    },
+    {
+     "method": "view:hand",
+     "site": "compat_env.py:212 hand_view [hand]",
+     "calls_per_decision": 1.0,
+     "ms_per_decision": 0.182,
+     "share_of_time": 0.004
+    },
+    {
+     "method": "clone",
+     "site": "rust_score.py:524 _board",
+     "calls_per_decision": 12.699,
+     "ms_per_decision": 0.079,
+     "share_of_time": 0.0017
+    },
+    {
+     "method": "view:blind",
+     "site": "honest_view.py:89 score_bounds [blind]",
+     "calls_per_decision": 1.0,
+     "ms_per_decision": 0.017,
+     "share_of_time": 0.0004
+    },
+    {
+     "method": "view:jokers",
+     "site": "compat_env.py:271 _enumerate_actions [jokers]",
+     "calls_per_decision": 1.0,
+     "ms_per_decision": 0.005,
+     "share_of_time": 0.0001
+    },
+    {
+     "method": "view:blind",
+     "site": "honest_view.py:155 honest_mismatch_reasons [blind]",
+     "calls_per_decision": 0.01,
+     "ms_per_decision": 0.0,
+     "share_of_time": 0.0
+    },
+    {
+     "method": "view:last_score",
+     "site": "hand_features.py:287 _record_check [last_score]",
+     "calls_per_decision": 0.01,
+     "ms_per_decision": 0.0,
+     "share_of_time": 0.0
+    }
+   ]
+  },
+  "hand_random": {
+   "decisions": 1,
+   "ms_per_decision_wall": 280.083,
+   "rows": [
+    {
+     "method": "to_dict",
+     "site": "rust_score.py:572 _play",
+     "calls_per_decision": 96.0,
+     "ms_per_decision": 131.808,
+     "share_of_time": 0.4706
+    },
+    {
+     "method": "replace_state",
+     "site": "rust_score.py:525 _board",
+     "calls_per_decision": 32.0,
+     "ms_per_decision": 53.044,
+     "share_of_time": 0.1894
+    },
+    {
+     "method": "to_dict",
+     "site": "rust_score.py:479 __init__",
+     "calls_per_decision": 31.0,
+     "ms_per_decision": 43.168,
+     "share_of_time": 0.1541
+    },
+    {
+     "method": "view:last_score",
+     "site": "rust_score.py:563 _play [last_score]",
+     "calls_per_decision": 170.0,
+     "ms_per_decision": 1.583,
+     "share_of_time": 0.0057
+    },
+    {
+     "method": "clone",
+     "site": "rust_score.py:544 _trial",
+     "calls_per_decision": 170.0,
+     "ms_per_decision": 0.732,
+     "share_of_time": 0.0026
+    },
+    {
+     "method": "view:deck",
+     "site": "honest_view.py:115 compute_honest_features [deck]",
+     "calls_per_decision": 1.0,
+     "ms_per_decision": 0.55,
+     "share_of_time": 0.002
+    },
+    {
+     "method": "view:deck",
+     "site": "discard_menu.py:105 compute_discard_menu [deck]",
+     "calls_per_decision": 1.0,
+     "ms_per_decision": 0.539,
+     "share_of_time": 0.0019
+    },
+    {
+     "method": "clone",
+     "site": "rust_score.py:524 _board",
+     "calls_per_decision": 32.0,
+     "ms_per_decision": 0.214,
+     "share_of_time": 0.0008
+    },
+    {
+     "method": "view:hand",
+     "site": "compat_env.py:212 hand_view [hand]",
+     "calls_per_decision": 1.0,
+     "ms_per_decision": 0.176,
+     "share_of_time": 0.0006
+    },
+    {
+     "method": "view:blind",
+     "site": "honest_view.py:89 score_bounds [blind]",
+     "calls_per_decision": 1.0,
+     "ms_per_decision": 0.016,
+     "share_of_time": 0.0001
+    },
+    {
+     "method": "view:jokers",
+     "site": "compat_env.py:271 _enumerate_actions [jokers]",
+     "calls_per_decision": 1.0,
+     "ms_per_decision": 0.005,
+     "share_of_time": 0.0
+    }
+   ]
+  }
+ },
+ "native_last_seed": 762044,
+ "transfer": {
+  "transfer_random": {
+   "decisions": 284,
+   "ms_per_decision_wall": 150.485,
+   "rows": [
+    {
+     "method": "to_dict",
+     "site": "rust_score.py:572 _play",
+     "calls_per_decision": 36.637,
+     "ms_per_decision": 65.097,
+     "share_of_time": 0.4326
+    },
+    {
+     "method": "replace_state",
+     "site": "rust_score.py:525 _board",
+     "calls_per_decision": 11.782,
+     "ms_per_decision": 24.887,
+     "share_of_time": 0.1654
+    },
+    {
+     "method": "to_dict",
+     "site": "rust_score.py:479 __init__",
+     "calls_per_decision": 10.782,
+     "ms_per_decision": 19.222,
+     "share_of_time": 0.1277
+    },
+    {
+     "method": "to_dict",
+     "site": "rust_score.py:569 _play",
+     "calls_per_decision": 5.542,
+     "ms_per_decision": 9.787,
+     "share_of_time": 0.065
+    },
+    {
+     "method": "view:deck",
+     "site": "honest_view.py:115 compute_honest_features [deck]",
+     "calls_per_decision": 1.0,
+     "ms_per_decision": 0.793,
+     "share_of_time": 0.0053
+    },
+    {
+     "method": "view:last_score",
+     "site": "rust_score.py:563 _play [last_score]",
+     "calls_per_decision": 56.345,
+     "ms_per_decision": 0.729,
+     "share_of_time": 0.0048
+    },
+    {
+     "method": "view:deck",
+     "site": "discard_menu.py:105 compute_discard_menu [deck]",
+     "calls_per_decision": 0.468,
+     "ms_per_decision": 0.419,
+     "share_of_time": 0.0028
+    },
+    {
+     "method": "clone",
+     "site": "rust_score.py:544 _trial",
+     "calls_per_decision": 61.887,
+     "ms_per_decision": 0.393,
+     "share_of_time": 0.0026
+    },
+    {
+     "method": "view:hand",
+     "site": "compat_env.py:212 hand_view [hand]",
+     "calls_per_decision": 1.0,
+     "ms_per_decision": 0.208,
+     "share_of_time": 0.0014
+    },
+    {
+     "method": "clone",
+     "site": "rust_score.py:524 _board",
+     "calls_per_decision": 11.782,
+     "ms_per_decision": 0.104,
+     "share_of_time": 0.0007
+    },
+    {
+     "method": "view:last_score",
+     "site": "rust_score.py:598 _kept_in_round [last_score]",
+     "calls_per_decision": 5.542,
+     "ms_per_decision": 0.057,
+     "share_of_time": 0.0004
+    },
+    {
+     "method": "view:blind",
+     "site": "honest_view.py:89 score_bounds [blind]",
+     "calls_per_decision": 1.0,
+     "ms_per_decision": 0.018,
+     "share_of_time": 0.0001
+    }
+   ]
+  },
+  "transfer_det": {
+   "decisions": 100,
+   "ms_per_decision_wall": 86.687,
+   "rows": [
+    {
+     "method": "to_dict",
+     "site": "rust_score.py:572 _play",
+     "calls_per_decision": 18.96,
+     "ms_per_decision": 28.761,
+     "share_of_time": 0.3318
+    },
+    {
+     "method": "replace_state",
+     "site": "rust_score.py:525 _board",
+     "calls_per_decision": 10.96,
+     "ms_per_decision": 21.241,
+     "share_of_time": 0.245
+    },
+    {
+     "method": "to_dict",
+     "site": "rust_score.py:479 __init__",
+     "calls_per_decision": 10.96,
+     "ms_per_decision": 18.297,
+     "share_of_time": 0.2111
+    },
+    {
+     "method": "to_dict",
+     "site": "rust_score.py:569 _play",
+     "calls_per_decision": 1.83,
+     "ms_per_decision": 3.052,
+     "share_of_time": 0.0352
+    },
+    {
+     "method": "view:deck",
+     "site": "honest_view.py:115 compute_honest_features [deck]",
+     "calls_per_decision": 1.0,
+     "ms_per_decision": 0.792,
+     "share_of_time": 0.0091
+    },
+    {
+     "method": "view:last_score",
+     "site": "rust_score.py:563 _play [last_score]",
+     "calls_per_decision": 55.96,
+     "ms_per_decision": 0.577,
+     "share_of_time": 0.0067
+    },
+    {
+     "method": "view:deck",
+     "site": "discard_menu.py:105 compute_discard_menu [deck]",
+     "calls_per_decision": 0.48,
+     "ms_per_decision": 0.358,
+     "share_of_time": 0.0041
+    },
+    {
+     "method": "clone",
+     "site": "rust_score.py:544 _trial",
+     "calls_per_decision": 57.79,
+     "ms_per_decision": 0.274,
+     "share_of_time": 0.0032
+    },
+    {
+     "method": "view:hand",
+     "site": "compat_env.py:212 hand_view [hand]",
+     "calls_per_decision": 1.0,
+     "ms_per_decision": 0.204,
+     "share_of_time": 0.0024
+    },
+    {
+     "method": "clone",
+     "site": "rust_score.py:524 _board",
+     "calls_per_decision": 10.96,
+     "ms_per_decision": 0.113,
+     "share_of_time": 0.0013
+    },
+    {
+     "method": "view:blind",
+     "site": "honest_view.py:89 score_bounds [blind]",
+     "calls_per_decision": 1.0,
+     "ms_per_decision": 0.017,
+     "share_of_time": 0.0002
+    },
+    {
+     "method": "view:last_score",
+     "site": "rust_score.py:598 _kept_in_round [last_score]",
+     "calls_per_decision": 1.83,
+     "ms_per_decision": 0.016,
+     "share_of_time": 0.0002
+    }
+   ]
+  }
+ }
+}

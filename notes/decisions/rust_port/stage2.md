@@ -159,10 +159,18 @@ recipe change, so it needs its own pre-registered experiment. It goes to the own
 16. **Speed (step 13, not part of "done") missed the plan's forecast.**
     - Plan section 10 forecast honest-menu recipes at about 1.2-1.6x 42404f6. Measured on random play: **0.19-0.25x**.
       Linux run07 env: 271 vs 1,067 steps/s. run10 env: 34.5 vs 158. The plain env is 2.5x faster (Stage 1).
-    - About 75% of the time is upstream's snapshot codec (`jackdaw/core/game.py`: `_from_json`, `_to_json`, `json`),
-      at about 10 `to_dict` per hand-play decision. The plan's per-decision cost assumed one or two.
-    - The call sites are being counted (`notes_11_13.md`, Follow-up 1). Reads that the plan's own design can share are a
-      Stage 2 fix. Routes beyond that (A-D in `notes_11_13.md`; the owner page at
+    - About 75% of the time is upstream's snapshot codec (`jackdaw/core/game.py`: `_from_json`, `_to_json`, `json`).
+      The step 13 note's "about 10 `to_dict` per decision" was a misreading: the same decoder serves the JSON views.
+    - **Call-site count** (`notes_11_13.md`, Follow-up 1):
+      - run07, deterministic boards: exactly 1 `to_dict` and 1 `replace_state` per decision, as plan section 3 designs.
+        Together they are 62% of 4.8 ms. The `deck` view (13%) and obs_compat's read (4%) can share the snapshot.
+      - run10: 12.7 `to_dict` and 12.7 `replace_state` per decision, one board per drawn hand. 11.7 of the `to_dict`
+        re-decode the unchanged live state.
+      - Random boards: the stepped-clone reads for `_check_rolls` are 38% / 50%. They are needed: there is no `rng` view.
+    - **Measured costs:** `to_dict` 1.26 ms, `replace_state` 1.54 ms. The plan's forecast underestimated the cost of one
+      board build relative to 42404f6's in-memory copy.
+    - **Estimate for sharing the avoidable reads** (not measured): about 320 and 50 steps/s. That is a small Stage 2
+      fix within the design. Routes beyond that (A-D in `notes_11_13.md`; the owner page at
       https://lostcase.taile462c1.ts.net:10040/) are an amendment: an optimisation step after Stage 2, gated bit-equal
       to Stage 2's recorded A/T/C outputs, before retraining. That goes to the owner. Route D, an upstream API, also
       needs the owner's approval to file.

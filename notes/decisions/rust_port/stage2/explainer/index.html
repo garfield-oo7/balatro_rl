@@ -54,7 +54,7 @@
 <main>
 <h1>Why the Rust port's menus are slow, and how to make them fast</h1>
 <p class="sub">jackdaw Rust port, Stage 2. 9 Nov 2026. Numbers come from <code>stage2/build/notes_11_13.md</code> (speed
-table and profile) and <code>stage2/facts.md</code> (per-call costs).</p>
+table, profile and the call-site count) and <code>stage2/facts.md</code> (per-call costs).</p>
 
 <div class="card tldr">
 <strong>In short</strong>
@@ -63,8 +63,9 @@ table and profile) and <code>stage2/facts.md</code> (per-call costs).</p>
   <li>The agent's <b>menus</b> are slow on Rust. To fill a menu, the code asks "what would this play score?" on a
       throwaway copy of the game: a <b>what-if board</b>.</li>
   <li>To make each copy, the game travels <span class="rs">Rust</span> &rarr; <span class="txt">text</span> &rarr;
-      <span class="py">Python</span> &rarr; <span class="txt">text</span> &rarr; <span class="rs">Rust</span>, about
-      ten times per decision. That trip takes about 75% of the time.</li>
+      <span class="py">Python</span> &rarr; <span class="txt">text</span> &rarr; <span class="rs">Rust</span>. In the honest menu (run07) that is one full
+      trip per decision, plus several smaller text reads of the hand and the deck. In the discard menu (run10) it is
+      about 13 full trips per decision. The text work takes about 75% of the time.</li>
   <li>So the run07 training env does 271 steps per second on Rust, against 1,067 on the old engine.</li>
   <li>There are ways to skip most of the trip. Each one must be proven to give exactly the same menus before it is used.</li>
 </ul>
@@ -145,10 +146,10 @@ change a field directly. So for each edited copy, the code takes this trip:</p>
   <div class="stage-label" id="tripLabel">Press "Play" to send one copy around the loop.</div>
   <div class="controls">
     <button id="tripPlay">Play one trip</button>
-    <button id="tripTen" class="secondary">Play a whole decision (about 10 trips)</button>
+    <button id="tripTen" class="secondary">Play one discard-menu decision (about 13 trips)</button>
   </div>
-  <p class="note">Measured costs per call on the Linux box (<code>stage2/facts.md</code> section 3): Rust game &rarr;
-  dict (<code>to_dict</code>) 1.35 ms; dict &rarr; new game (<code>from_dict</code>) 2.0-2.5 ms, or
+  <p class="note">Measured costs per call on the Linux box (<code>speed13/</code> call-site probe and
+  <code>stage2/facts.md</code> section 3): Rust game &rarr; dict (<code>to_dict</code>) 1.26 ms; dict &rarr; new game (<code>from_dict</code>) 2.0-2.5 ms, or
   <code>replace_state</code> 1.5 ms when the phase is unchanged. For comparison, copying the game inside Rust
   (<code>clone</code>) takes 0.002-0.009 ms, and actually scoring a play on the copy (<code>preview_play</code>) 0.017
   ms.</p>
@@ -192,14 +193,15 @@ somewhat smaller than these ratios, but still large.</p>
 checks as the current code (every menu value bit-equal to the old engine, on the same recorded games) before it is
 used. The speed-ups below are estimates, not measurements.</p>
 
-<div class="card fix"><h3>A. One trip per decision instead of about ten <span class="pill">easiest</span></h3>
-<p>Take the game out to Python once per decision, and make every edited copy from that one dict. That removes most of
-the Rust &rarr; text &rarr; Python leg.</p></div>
+<div class="card fix"><h3>A. Read the game once and share it <span class="pill">easiest, small gain</span></h3>
+<p>In the discard menu, 11.7 of the 13 reads per decision decode the same unchanged game again. The honest menu also
+re-reads the deck, which the first read already holds. Sharing these reads is within the plan's own design. Estimated
+gain (not measured): run07 env from 271 to about 320 steps/s, run10 env from 34.5 to about 50.</p></div>
 
 <div class="card fix"><h3>B. Skip the value-by-value walk <span class="pill">easy</span></h3>
 <p>The slow Python walk only exists to handle "infinity" and "not a number". Python's own JSON reader can do that
-itself with one setting, or the walk can run only where such numbers can appear. That removes most of the 13 seconds
-spent walking.</p></div>
+itself with one setting, or the walk can run only where such numbers can appear. The walk is about 0.37 ms of the 1.26 ms
+each read costs, so this saves roughly a third of every read.</p></div>
 
 <div class="card fix"><h3>C. Edit the copy inside Rust, no text at all <span class="pill">biggest win</span></h3>
 <p>Copying a game inside Rust takes 0.002-0.009 ms, a hundred times or more cheaper than a trip through text. Where the Rust engine already
@@ -212,8 +214,9 @@ trip.</p></div>
 no copy leaving Rust. That would likely be the fastest route, but it means filing a change upstream. Under your rules,
 that needs your approval.</p></div>
 
-<p>With A and B alone, the honest menu should get back to about the old engine's speed or better. With C as well, it
-should be clearly faster. These are estimates; the plan is to measure each route after building it.</p>
+<p>A and B help, but they leave the one full trip that each board needs, which is most of the cost. Getting back to
+the old engine's speed or beyond needs C or D, which change how the boards are built. These are estimates; each route is
+measured after it is built.</p>
 
 <footer>Sources: <code>notes/decisions/rust_port/stage2/build/notes_11_13.md</code> (speed table, profile, routes),
 <code>stage2/facts.md</code> section 3 (per-call costs), <code>stage1/speed/report.md</code> (plain env). Engine code:
@@ -289,12 +292,12 @@ async function trips(n) {
   for (let k = 1; k <= n; k++) { c.textContent = n > 1 ? `trip ${k} of ${n}` : '';
     await oneTrip(n > 1); }
   document.getElementById('tripLabel').textContent = n > 1
-    ? 'One decision needs about 10 of these trips: about 3 ms on Rust, against 0.6 ms for the whole decision on the old engine. Scoring the plays themselves is a small fraction of it.'
+    ? 'A discard-menu decision makes about 13 of these trips, one per drawn hand: about 33 ms on Rust, against 7 ms on the old engine. 11.7 of them read the same unchanged game again, so they could share one read.'
     : 'That was one copy. The edit in the corner is tiny; the walks through every value are what cost.';
   b1.disabled = b2.disabled = false;
 }
 document.getElementById('tripPlay').onclick = () => trips(1);
-document.getElementById('tripTen').onclick = () => trips(10);
+document.getElementById('tripTen').onclick = () => trips(13);
 
 // ---------- profile bars ----------
 const prof = [['Python reads and walks the text', 8.3, 'var(--py)'], ['Python walks and writes the text', 5.0, 'var(--py)'],
