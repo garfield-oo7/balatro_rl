@@ -32,7 +32,7 @@ def make_env(max_steps: int = 600, mask_idle: bool = True, full_combos: bool = T
         env = HandSummaryWrapper(env, scored_menu=scored_menu or honest_menu or discard_menu, honest=honest_menu or discard_menu,
                                  discard_menu=discard_menu, discard_draws=discard_draws)
     if shop_actions:                 # shop01: obs["shop_actions"], every other key unchanged (scripts/shop_view.py)
-        from shop_view import N_ROWS, ShopActionsWrapper
+        from rust_shop_view import N_ROWS, ShopActionsWrapper   # 0.2.3 (first-campaign plan 3a); shop_view stays the 42404f6 record
         env = ShopActionsWrapper(env, cap=shop_cap or N_ROWS)
     return env
 

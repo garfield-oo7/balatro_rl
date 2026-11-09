@@ -122,12 +122,17 @@ def merge_rows(name: str, old: list[dict], new: list[dict]) -> list[dict]:
 
 
 def jackdaw_commit() -> str:
-    return json.loads(distribution("jackdaw").read_text("direct_url.json"))["vcs_info"]["commit_id"][:7]
+    """The simulator's name in data folders: the git commit for a git install (42404f6), the package version for a
+    wheel install, which has no `vcs_info` (jackdaw 0.2.3: "0.2.3", so rows go to data/jackdaw_0.2.3/)."""
+    info = json.loads(distribution("jackdaw").read_text("direct_url.json") or "{}")
+    if "vcs_info" in info:
+        return info["vcs_info"]["commit_id"][:7]
+    return distribution("jackdaw").version
 
 
 # Simulator versions in the order the project used them; data/eval_summary.csv holds e66de78's rows, every later
 # version has data/jackdaw_<commit>/. A replay compares with the nearest older version that has the row.
-VERSIONS = ["e66de78", "ca0c061", "42404f6"]
+VERSIONS = ["e66de78", "ca0c061", "42404f6", "0.2.3"]
 
 
 def data_dir(commit: str | None = None, root: Path = ROOT) -> Path:

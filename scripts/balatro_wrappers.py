@@ -334,6 +334,38 @@ def jackdaw_version() -> str:
     return version("jackdaw")
 
 
+# The official jackdaw 0.2.3 release wheels (downloaded independently on both machines; the release publishes no
+# digests: notes/decisions/rust_port/mac_setup.md). First-campaign plan step 3 (b): a training manifest names the wheel.
+OFFICIAL_WHEELS = {
+    "jackdaw-0.2.3-cp312-abi3-manylinux_2_28_x86_64.whl": "07d093d1ec1669cf76fe2cc6966fb33e35671fc591f442737412ffd16f1025a8",
+    "jackdaw-0.2.3-cp312-abi3-macosx_11_0_arm64.whl": "cded1ff536fd55edd5ef2499b4710f5123916c282f1970b669793437c17c4cd1",
+}
+
+
+def _wheel_path() -> Path | None:
+    """The file the installed jackdaw came from (`direct_url.json`'s file:// URL), or None (a git or index install)."""
+    import json
+    from importlib.metadata import distribution
+    from urllib.parse import unquote, urlparse
+    try:
+        url = json.loads(distribution("jackdaw").read_text("direct_url.json") or "{}").get("url", "")
+    except FileNotFoundError:
+        return None
+    u = urlparse(url)
+    return Path(unquote(u.path)) if u.scheme == "file" and u.path.endswith(".whl") else None
+
+
+def engine_provenance() -> dict:
+    """What a run or a panel was played on: version, label, the wheel file and its sha256, and whether that hash is an
+    official release wheel (`OFFICIAL_WHEELS`). A local build (e.g. the score API wheel) reads official False."""
+    import hashlib
+    path = _wheel_path()
+    sha = hashlib.sha256(path.read_bytes()).hexdigest() if path is not None and path.exists() else None
+    name = path.name if path is not None else None
+    return {"version": jackdaw_version(), "label": engine_label(), "wheel": name, "wheel_sha256": sha,
+            "official": name in OFFICIAL_WHEELS and OFFICIAL_WHEELS[name] == sha}
+
+
 def engine_label() -> str:
     """One line naming the engine for script output: `jackdaw 0.2.3 (ACTION_VERSION 2)`."""
     try:

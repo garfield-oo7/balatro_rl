@@ -49,7 +49,7 @@ def make_env(index: int, reward_shaping: bool, max_steps: int, wrapped: bool, fu
             from shop_in_loop import ScriptedShopWrapper
             env = ScriptedShopWrapper(env, index=index, arm=shop, pool=shop_pool)
         if shop_actions:                         # shop02 smoke: obs["shop_actions"] for a ShopHeadPolicy (evaluate.make_env's order)
-            from shop_view import ShopActionsWrapper
+            from rust_shop_view import ShopActionsWrapper   # 0.2.3: rows from the step's snapshot (first-campaign plan 3a)
             env = ShopActionsWrapper(env)
         return env
 
@@ -214,6 +214,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--device", default="cpu", help="torch device for the learner (default cpu: SB3's 'auto' would pick the Linux box's GPU, "
                    "which measured no faster for this MLP and would split the history between CPU and CUDA numerics)")
     p.add_argument("--resume", default=None, help="continue from this checkpoint .zip up to --timesteps total (same run folder and TensorBoard log)")
+    p.add_argument("--init-from", default=None, help="warm start: a NEW run folder that starts from this checkpoint .zip (weights, optimizer, "
+                   "step counter), trained up to --timesteps total; the zip's sha256 goes in the manifest (first Rust campaign, shop03)")
     # run09 (training-process audit item 6): the network behind the menu head
     p.add_argument("--net-arch", type=int, nargs="+", default=None, help="hidden layer widths for both policy and value nets (SB3 default: 64 64)")
     p.add_argument("--activation", choices=["tanh", "relu"], default="tanh", help="hidden activation (SB3 default: tanh)")
@@ -235,10 +237,24 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def check_args(p: argparse.ArgumentParser, args) -> None:
-    if (args.freeze_trunk or args.resume_lr is not None or args.resume_ent_coef is not None) and not args.resume:
-        p.error("--freeze-trunk, --resume-lr and --resume-ent-coef need --resume")
+    if args.resume and args.init_from:
+        p.error("--resume (crash recovery, same run folder) and --init-from (warm start, new run folder) exclude each other")
+    if (args.freeze_trunk or args.resume_lr is not None or args.resume_ent_coef is not None) and not (args.resume or args.init_from):
+        p.error("--freeze-trunk, --resume-lr and --resume-ent-coef need --resume or --init-from")
     if args.freeze_trunk and not args.shop_actions:
         p.error("--freeze-trunk is for a ShopHeadPolicy model: it needs --shop-actions")
+
+
+def output_dir(args, root=None):
+    """The run folder: `--resume` continues in an existing one (a mistyped name fails: Stage 1 Q-R3); a new run and a
+    `--init-from` warm start make a new one and refuse an existing folder."""
+    from balatro_wrappers import RUNS_ROOT, run_dir
+    return run_dir(args.run_name, root if root is not None else RUNS_ROOT, resume=bool(args.resume))
+
+
+def zip_sha256(path) -> str:
+    import hashlib
+    return hashlib.sha256(Path(path).read_bytes()).hexdigest()
 
 
 VALUE_BRANCH = ("mlp_extractor.value_net.", "value_net.")
@@ -297,10 +313,11 @@ def run_manifest(args) -> dict:
 
     import torch
 
+    from balatro_wrappers import engine_provenance
     from reevaluate import jackdaw_commit
     run = lambda *cmd: subprocess.run(cmd, capture_output=True, text=True).stdout.strip()  # noqa: E731
     m = {"args": vars(args), "git_commit": run("git", "rev-parse", "HEAD"),
-         "scripts_dirty": bool(run("git", "status", "--porcelain", "scripts")), "jackdaw_commit": jackdaw_commit(),
+         "scripts_dirty": bool(run("git", "status", "--porcelain", "scripts")), "jackdaw_commit": jackdaw_commit(), "engine": engine_provenance(),
          "device": args.device, "torch_threads": args.torch_threads or torch.get_num_threads(),
          "vec_env": "SubprocVecEnv" if args.subproc else "DummyVecEnv",
          "fast_enum": os.environ.get("BALATRO_FAST_ENUM", "1") not in ("", "0"),
@@ -322,8 +339,7 @@ def main() -> None:
     args = p.parse_args()
     check_args(p, args)
 
-    from balatro_wrappers import run_dir  # runs/jackdaw_<version>/<name>/: a new run refuses an existing folder,
-    out = run_dir(args.run_name, resume=bool(args.resume))  # --resume needs it (Stage 1, Q-R3; Opus objection 4)
+    out = output_dir(args)  # runs/jackdaw_<version>/<name>/: --resume needs it, a new run or --init-from refuses it
 
     # Wrapped (default): our reward + idle masking; jackdaw's own reward is ignored.
     # Raw: jackdaw's env untouched, with its shaped (or sparse) reward.
@@ -347,19 +363,22 @@ def main() -> None:
     else:
         env = DummyVecEnv(fns)
     manifest = run_manifest(args)
+    if args.init_from:
+        manifest["init_from"] = {"path": args.init_from, "sha256": zip_sha256(args.init_from)}
     if args.shop != "none" and not manifest["git_commit"]:
         p.error("--shop runs must be launched from the repository (the manifest pins the git commit)")
     (out / "manifest.json").write_text(json.dumps(manifest, indent=2))
 
-    if args.resume:
+    start = args.resume or args.init_from
+    if start:
         overrides = {k: v for k, v in (("learning_rate", args.resume_lr), ("ent_coef", args.resume_ent_coef)) if v is not None}
-        model = load_for_resume(args.resume, env, device=args.device, freeze=args.freeze_trunk, tensorboard_log=str(out / "tb"),
+        model = load_for_resume(start, env, device=args.device, freeze=args.freeze_trunk, tensorboard_log=str(out / "tb"),
                                 verbose=1, **overrides)
         remaining = args.timesteps - model.num_timesteps
         manifest["effective"] = {"learning_rate": model.lr_schedule(1.0), "ent_coef": model.ent_coef, "freeze_trunk": args.freeze_trunk,
                                  "trainable": [n for n, q in model.policy.named_parameters() if q.requires_grad]}
         (out / "manifest.json").write_text(json.dumps(manifest, indent=2))
-        print(f"resuming from {args.resume} at {model.num_timesteps} steps; {remaining} to go; lr {model.lr_schedule(1.0)}, "
+        print(f"{'resuming' if args.resume else 'warm start'} from {start} at {model.num_timesteps} steps; {remaining} to go; lr {model.lr_schedule(1.0)}, "
               f"ent {model.ent_coef}, frozen trunk {args.freeze_trunk}")
     else:
         policy = "MultiInputPolicy"
@@ -388,7 +407,7 @@ def main() -> None:
     ]
     t0 = time.perf_counter()
     try:
-        model.learn(total_timesteps=remaining, callback=callbacks, tb_log_name="ppo", reset_num_timesteps=not args.resume)
+        model.learn(total_timesteps=remaining, callback=callbacks, tb_log_name="ppo", reset_num_timesteps=not start)
         dt = time.perf_counter() - t0
         model.save(str(out / "final"))
     finally:
