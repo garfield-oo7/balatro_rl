@@ -52,7 +52,7 @@ SEED0, SEED_MAX = 780001, 789999
 
 
 def check_seed(s):
-    assert SEED0 <= s <= SEED_MAX and not (100000 <= s <= 100299 or 200000 <= s <= 200029), s
+    assert SEED0 <= s <= SEED_MAX and not (100000 <= s <= 100299 or 200000 <= s <= 200029 or 790001 <= s <= 799999), s
     return s
 
 

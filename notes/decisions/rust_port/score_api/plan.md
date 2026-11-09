@@ -81,8 +81,8 @@ Stage 2 code change for the coordinator, gated the same way. The wheel is needed
 and the discard menu's swaps. Section 7 gives the two layers separate estimates.
 
 **Where the code lives.** The Python route change is committed on this thread's branch `jackdaw-score-api`, as its own
-commits on top of the Stage 2 gate commit. The coordinator folds it into `jackdaw-rust-upgrade` after Stage 2 passes
-its council (section 9).
+commits on top of the Stage 2 gate commit (612cb85). The coordinator folds it into `jackdaw-rust-upgrade`; Stage 2b
+re-gates Stage 2's and Stage 3's recorded A and T outputs when it lands (section 9).
 
 ## 4. Tests
 
@@ -98,7 +98,9 @@ its council (section 9).
    - C's 300 games per config (trajectory hash plus per-step menus).
 
    This recording is the bit-for-bit oracle. The 42404f6 comparison tests stay as a second check.
-3. Recording at 6f77ea2 now is a dry run. The final recording is redone at Stage 2's gate commit.
+3. Recording at 6f77ea2 now is a dry run. The final recording is redone at Stage 2's gate commit, 612cb85
+   (Stage 2 passed its council there), and Stage 3's recorded A and T outputs are re-gated at Stage 3's own gate
+   commit.
 
 ### 4.1 The patched wheel adds capability only
 
@@ -232,14 +234,15 @@ the random-play rows suggest. The measured numbers (section 6) replace this tabl
 
 > **Amendment A1 (score API), proposed 9 Nov 2026, approved by the owner on <date>.** Section 10 says speed is not part
 > of "done". Stage 2 measured the honest-menu recipes at 0.19-0.25x of 42404f6 (`stage2.md` decision 16). This
-> amendment adds an optimisation step, **Stage 2b**. It runs after Stage 2 passes its council and before Stage 3 builds
-> on `rust_score`. It does not block Stage 2.
+> amendment adds an optimisation step, **Stage 2b**. Stage 2b re-gates Stage 2's and Stage 3's recorded A and T outputs
+> when it lands. It blocks neither stage: Stage 3 builds on the current `rust_score` route (`stage3.md` decision 2).
 >
 > - **What changes.** `rust_score.Scorer` builds its boards on `clone()` with a patched jackdaw wheel's bound roll mode
 >   and setters (`score_api/plan.md` section 2). The current route stays for the cases the setters do not cover, and
 >   whenever the API is absent.
-> - **Gate.** Bit-equality to the outputs Stage 2's route recorded at its gate commit: the A gates (2.1/2.2/2.3), the T
->   replays and C, every compared field. Plus:
+> - **Gate.** Bit-equality, on the new route, to the outputs recorded on the current route: Stage 2's at its gate commit
+>   612cb85 (the A gates 2.1/2.2/2.3, the T replays and C, every compared field) and Stage 3's recorded A and T outputs,
+>   taken at Stage 3's own gate commit. Plus:
 >   - the whole port suite unchanged on the patched wheel with the old route;
 >   - the same suite with the new route;
 >   - both reviewers.
@@ -298,3 +301,14 @@ coordinator. It adds to section 6 and changes nothing else.
    and 80-120 h (scope A) (`jackdaw_rust_upgrade_plan.md:164`). The arithmetic is shown (steps per recipe, the env's
    share of wall time, 6 workers) and both figures are labelled estimates. Edited on this branch only, through the
    `technical-writing` and `unslop` skills, not republished from here; the coordinator merges it.
+
+## Addendum 2 (9 Nov 2026, coordinator): Stage 2 passed; Stage 3 does not wait
+
+Stage 2 passed its council (`stage2.md` header, 612cb85 on `jackdaw-rust-upgrade`). Stage 3 builds on the current
+`rust_score` route and does not wait for the API (`stage3.md` decision 2). So:
+- Stage 2b re-gates Stage 2's and Stage 3's recorded A and T outputs when it lands (wording changed in sections 3, 4.0
+  and 9). The fold-in gate adds Stage 3's A and T records, taken at Stage 3's gate commit, on the new route.
+- The final oracle recording is at 612cb85, with the route commits moved onto it.
+- The API stays additive: the old route stays, `api_available()` and `BALATRO_SCORE_ROUTE` choose the new one.
+- Seeds: Stage 3 holds 790001-799999. This thread stays in 780001-789999, and its seed checks reject 790001-799999 as
+  well as the panel and the pilot.

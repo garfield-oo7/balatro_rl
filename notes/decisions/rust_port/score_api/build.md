@@ -40,3 +40,18 @@ From 12:58 to 13:20 SGT this thread ran two recordings in parallel on CPUs 10 an
 I counted that as "two physical cores", but with Balatro.exe on about 4 cores the box went to load 9-10. From 13:20,
 per the coordinator: one process at a time, `taskset -c 5`, `OMP_NUM_THREADS=1`, no builds during a recording; parallel
 work only on the Mac.
+
+## Later opportunity (not built): Stage 3's lookahead and shop boards
+
+Stage 3 builds on the current `rust_score` route (`stage3.md` decision 2). Its lookahead makes about 3,700 board builds
+per decision (`stage3/facts.md` section 8, on `jackdaw-rust-upgrade`), so it is the largest user the API could serve.
+Its shop boards go through `Game.from_dict`, outside this API: the scope is Stage 2's menus (owner answer 5), and a
+`set_area` or shop-board primitive is a later decision. Nothing here is built for it. When Stage 2b lands it re-gates
+Stage 3's recorded A and T outputs on the new route (plan addendum 2).
+
+## Seeds
+
+This thread: game seeds 780001-789999 only. The seed checks (`build/check_seeds_sapi.py` on data files; `check_seed`
+in `bench_driver.py`, `bench_speed_sapi.py`, `precheck_layer1.py`) refuse the panel 100000-100299, the pilot
+200000-200029 and Stage 3's block 790001-799999. The oracle replays Stage 2's own inputs (C's 761001-761300, the 2.1-2.3
+states, the T tapes); those are passed as `--reuse` ranges, never new games.

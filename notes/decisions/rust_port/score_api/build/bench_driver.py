@@ -33,7 +33,7 @@ FLAGS = {"run07": dict(honest_menu=True), "run10": dict(honest_menu=True, discar
 
 
 def check_seed(s: int) -> int:
-    assert 780001 <= s <= 789999 and not (100000 <= s <= 100299 or 200000 <= s <= 200029), s
+    assert 780001 <= s <= 789999 and not (100000 <= s <= 100299 or 200000 <= s <= 200029 or 790001 <= s <= 799999), s
     return s
 
 
