@@ -6,24 +6,29 @@ pre-registration is drafted only after the owner approves this plan; a fresh GPT
 
 ## Decision needed
 
-1. **What "not from scratch" means.** A: keep training the existing trained copies on Rust from their checkpoints
+1. (blocking) **What "not from scratch" means.** A: keep training the existing trained copies on Rust from their checkpoints
    (warm start), starting with shop02's three copies. B: rebuild the chain from run07 trained from scratch, as owner
    decision 1 chose on 9 Nov. **Recommend A.**
-2. **First campaign = shop03 on Rust** (shop02 + 1M steps, hand play unfrozen, lr 1e-4, own shop, 3 copies).
+2. (blocking) **First campaign = shop03 on Rust** (shop02 + 1M steps, hand play unfrozen, lr 1e-4, own shop, 3 copies).
    Alternative: the plain continuation shop02x alone. **Recommend shop03.**
-3. **Baseline and control.** Re-play shop02's three copies on the Rust panel as the comparison point, and add the
+3. (blocking) **Baseline and control.** Re-play shop02's three copies on the Rust panel as the comparison point, and add the
    shop02x control (shop02 + 1M steps with hand play still frozen, on Rust). **Recommend yes to both.** This answers
    shop03's round 4 Q1 too.
-4. **Which engine build to train on.** A: the official jackdaw 0.2.3 release. B: our local build with the score API
-   (faster, not yet accepted upstream). **Recommend A** for the first launch; switch builds only between campaigns.
-5. **Run the campaign from the `jackdaw-rust-upgrade` branch with its own environment**, without switching `main`
+4. (blocking) **Which engine build to train on.** A: the official jackdaw 0.2.3 release, unless the step-4 training
+   smoke measures below 30 steps/s per copy (more than about 9 h per 1M steps); then the measured number comes back to
+   you before the freeze, with the score API build as the option. B: our local score API build from the start
+   (faster, not yet accepted upstream). **Recommend A with that floor.** Once launched, builds change only between
+   campaigns.
+5. (blocking) **Run the campaign from the `jackdaw-rust-upgrade` branch with its own environment**, without switching `main`
    first. **Recommend yes.**
-6. **Train on the MacBook**: all three copies there, as many processes as a measurement says fit, at most 12 of
-   its 15 cores. The Linux box only for short checks. **Recommend yes.**
-7. **shop03's other round 4 questions (2-7)**, as recommended on 8 Nov: report the Spectral bugs upstream (yes); no
+6. (refining) **Train on the MacBook, which is shared.** The score API thread may use up to 4 Mac processes (A3)
+   and builder A 2. A: training gets what is left (about 9 of 15 cores: two copies side by side). B: training takes
+   priority and the port threads move to the Linux box while it runs (12 cores: three copies). **Recommend A**; B if
+   you want shop03 sooner.
+7. (refining) **shop03's other round 4 questions (2-7)**, as recommended on 8 Nov: report the Spectral bugs upstream (yes); no
    Soul / Black Hole pack rule now; no Spectral teacher now; keep the Spectral guard (yes); drop the sell-rule rows;
    no pre-set 2M extension. **Recommend accepting all six as they are.**
-8. **Approve this plan** (the steps below) for building, testing, the Sol freeze review and launch. **Recommend yes.**
+8. (blocking) **Approve this plan** (the steps below) for building, testing, the Sol freeze review and launch. **Recommend yes.**
 
 ## Reasons
 
@@ -53,8 +58,8 @@ pre-registration is drafted only after the owner approves this plan; a fresh GPT
    Stage 6.
 6. **The Mac.** You said it is free for training. The Linux box is shared and has about 7 free workers. The Mac has
    no systemd, so jobs run under `nohup` with `caffeinate`, and a watcher on the Linux box checks them over `ssh`.
-   Two copies side by side fit for certain (2 x (5 env workers + 2 learner threads)). Three fit if each uses fewer
-   workers; the build step measures which is faster.
+   The port threads already use up to 6 Mac processes (A3, builder A). Two copies side by side need about
+   2 x (5 env workers + 2 learner threads); three need fewer workers each or the port threads moved.
 7. These were recommendations from 8 Nov that are still open. One note: the Ectoplasm bug (M1) does not exist on
    Rust, which already fixes that rule (G27). The Ankh bug (M3) has not been checked on Rust.
 
@@ -67,12 +72,16 @@ measured there.
 |---|---|---|---|---|
 | 1 | Your answers to questions 1-8, recorded in this folder with the rule taken from each | coordinator | answers logged; A10 amendment written for "warm start" and "from the branch" | 10 Nov morning |
 | 2 | Builder A commits Stage 3 steps 4-7 (shop C, `BoardSequence`, controller, C3) | builder A | commit on the branch | 10 Nov |
-| 3 | **Build**, one Opus 5.5 builder thread, test-first where a test is cheap. Reduced step 10: (a) both `make_env`s use `rust_shop_view.ShopActionsWrapper`; (b) provenance without `vcs_info`: manifest records `jackdaw_version()`, wheel sha256, engine label; `data_dir()` gives `data/jackdaw_0.2.3/`; (c) warm start into a new run folder, a flag such as `--init-from ZIP` that keeps `--resume`'s guard against a mistyped name; (d) per-frame joker fields in `obs["joker"]` cols 10-11 checked on states holding Swashbuckler, Stencil or Throwback, `obs_compat` fix if they differ; (e) the 780004 step 44 mask case classified, fixed if it is a port bug. shop03's own items, never built: registry rows (shop02 on Rust, shop03, shop02x); `shop02_checks.py` start offset, update-health rule (approx_kl 0.02 / clip 0.15, last 12 rollouts, first 500k) and inverse trunk gate; a Mac lanes script (`nohup` + `caffeinate`, lock per seed, skip if `final.zip` exists, watcher at 250k / 500k / 750k); the hand-play drift recorder and readout. Minimal Stage 4: candidate `requirements.txt` with the hashed wheel URL, `data/jackdaw_0.2.3/`, Mac venv checked against it | builder thread | its own tests pass; one Sol code review round (A9) | 11 Nov |
+| 3 | **Build**, one Opus 5.5 builder thread, test-first where a test is cheap. Reduced step 10: (a) both `make_env`s use `rust_shop_view.ShopActionsWrapper`; (b) provenance without `vcs_info`: manifest records `jackdaw_version()`, wheel sha256, engine label; `data_dir()` gives `data/jackdaw_0.2.3/`; (c) warm start into a new run folder, a flag such as `--init-from ZIP` that keeps `--resume`'s guard against a mistyped name; the step counter continues from the zip (1,001,472), so 1M more steps is `--timesteps 2001472`, as in shop03's plan; (d) per-frame joker fields in `obs["joker"]` cols 10-11 checked on states holding Swashbuckler, Stencil or Throwback, `obs_compat` fix if they differ; (e) the 780004 step 44 mask case classified, fixed if it is a port bug. shop03's own items, never built: registry rows (shop02 on Rust, shop03, shop02x); `shop02_checks.py` start offset, update-health rule (approx_kl 0.02 / clip 0.15, last 12 rollouts, first 500k) and inverse trunk gate; a Mac lanes script (`nohup` + `caffeinate`, lock per seed, skip if `final.zip` exists, watcher at 250k / 500k / 750k); the hand-play drift recorder and readout. Minimal Stage 4: candidate `requirements.txt` with the hashed wheel URL, `data/jackdaw_0.2.3/`, Mac venv checked against it | builder thread | its own tests pass; one Sol code review round (A9) | 11 Nov |
 | 4 | **Acceptance on the Mac**: a 30k-step training smoke from shop02_s1 (non-panel training deals, output under `/tmp`, never evaluated): it runs with `--subproc`, approx_kl and clip fraction in range, a checkpoint resumes. The **steps/s with 1, 2 and 3 copies side by side** sets the worker plan and the dates. Plus the old-engine reference on the same Mac | builder thread | numbers in the build notes | 11 Nov |
 | 5 | **Baseline rows**: shop02_s1-s3 own shop, greedy, on the Rust panel (300 game seeds each), to `data/jackdaw_0.2.3/`. A Stage 5-kind panel replay; only after your yes to Q3 | campaign thread | rows committed, with the per-seed "same network, old engine vs Rust" table | 11-12 Nov |
 | 6 | **Pre-registration** of shop03 on Rust (recipe, primary verdict shop03_sK minus shop02_sK on Rust, control shop02x, stop rules, readouts, cost from step 4), then the **fresh Sol freeze review** (at most 3 rounds) | campaign thread | sha256 and commit logged | 12 Nov |
 | 7 | **Launch** shop03 seeds on the Mac, heartbeat armed, then shop02x after them | campaign thread | first checkpoint at 1,051,472 seen | 12 Nov |
 | 8 | In parallel with training: the "+ C" panel driver (a CLI over builder A's `play_seed`: arms A and C, events, CSV rows); then the ft01_sK@1M + C rows on Rust for the "+ C" readout | builder thread | driver test passes; rows recorded after shop03's verdict | before shop03's panels |
+
+**One thread owns shop03.** The shop03 thread in the main checkout holds round 4 with its heartbeat paused. This round
+supersedes round 4; the coordinator steers that thread so that it stops acting on shop03 (campaign protocol step 8.3),
+and the campaign thread of step 5 owns it from then on.
 
 **How long training takes.** On the old engine shop03 was planned at 80-100 steps/s, 2.8-3.5 h per 1M-step copy.
 On the official Rust build, the worst case from the env-side reading is 3.3x that: 9-12 h per copy. With two or
