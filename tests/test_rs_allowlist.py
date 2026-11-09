@@ -96,8 +96,7 @@ ALLOWLIST: dict[str, list[dict]] = {
         {"t": 24, "sig": ["$.areas.deck[*].base.suit", "$.areas.deck[*].base.suit_nominal", "$.areas.deck[*].front", "G50_suit_tiebreak", "ORDER:deck"], "label": 'G60_grim_suit+G50_suit_tiebreak+G38_pack_routing', "src": 'report'},
     ],
     'p1_710020_b218_a500': [
-        {"t": 18, "sig": ["G42_shop_free"], "label": 'G42_shop_free', "src": 'report'},
-        {"t": 21, "sig": ["G42_shop_free", "G50_suit_tiebreak"], "label": 'G42_shop_free+G50_suit_tiebreak', "src": 'notes_7'},
+        {"t": 21, "sig": ["G50_suit_tiebreak"], "label": 'G50_suit_tiebreak', "src": 'notes_9_10'},
     ],
     'p1_710021_b200_a640': [
         {"t": 23, "sig": ["G13_discard_debuff"], "label": 'G13_discard_debuff', "src": 'report'},
@@ -109,9 +108,6 @@ ALLOWLIST: dict[str, list[dict]] = {
     ],
     'p1_710024_b218_a640': [
         {"t": 8, "sig": ["ORDER:deck"], "label": 'G38_standard_pick', "src": 'notes_7'},
-    ],
-    'p1_710025_b218_a500': [
-        {"t": 11, "sig": ["G42_shop_free"], "label": 'G42_shop_free', "src": 'report'},
     ],
     'p1_710025_b218_a640': [
         {"t": 17, "sig": ["ORDER:deck"], "label": 'G38_standard_pick', "src": 'notes_7'},

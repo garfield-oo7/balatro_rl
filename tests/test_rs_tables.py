@@ -1,6 +1,7 @@
 """Stage 1 gate A, tables (plan section 4; plan draft T1-T8, M4), jackdaw 0.2.3 vs 42404f6 on transferred states.
 
-Each case file holds 42404f6 states (converted with the pinned stage0/convert.py) and 42404f6's table under the four
+Each case file holds 42404f6 states (converted by the Stage 2 converter tests/parity/convert.py with the run history;
+Stage 2 step 10, test_rs_support's docstring) and 42404f6's table under the four
 configs (budget 218/200 x 500/640 slots) with `default_rng(K)`. Per state and config CompatGymEnv's table must equal
 42404f6's entry for entry (type, entity, card target, order), with the numpy generator state after the call and the
 MaskablePPO mask (T1-T5: forced selection, oversized hands, tables past MAX_ACTIONS are in the case families), or,

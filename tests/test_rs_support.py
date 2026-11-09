@@ -1,7 +1,15 @@
 """Test support for the Stage 1 port tests (jackdaw 0.2.3, py-rust023). No tests here.
 
-* Case files (42404f6 side, built by `notes/decisions/rust_port/stage1/testdata/` and `stage0/vi/export_py.py`): paths
-  from environment variables with the Linux defaults; a missing file skips the test with the command that makes it.
+* Case files (42404f6 side): paths from environment variables with the Linux defaults; a missing file skips the test
+  with the command that makes it. Stage 2 step 10: every converted 42404f6 state comes from the Stage 2 converter
+  (`tests/parity/convert.py`, every mapping, with the run history), not from the pinned Stage 0 prototype:
+  - injected states (`snap` in a case or fixture record): the Stage 1 / Stage 0 case writers rerun with the converter
+    call swapped (`notes/decisions/rust_port/stage2/build/s1cases_py.py`, `s0vi_py.py`, `s1fixtures_py.py`; every
+    other field of every record equals the Stage 1 file, `regen_compare.py`), in JRU_S2REGEN;
+  - walk states (a case pointing at a tape row, and the P1 replay's 42404f6 states): the Stage 2 re-export of the same
+    tapes (`stage2/build/gen_classes.py` `p1plain` for the Stage 1 sidecars, `stage0` for the Stage 0 walks), in
+    JRU_S2DATA `s1plain/` and `classes/`. The recorded P1 tapes themselves (tables, masks, observations: 42404f6's
+    own outputs, no converter) stay in JRU_TESTDATA.
 * `compare_case`: one transferred state's CompatGymEnv tables against 42404f6's, entry for entry (T1-T6, T8, M4).
 * `install_game`: TEST-ONLY (Stage 1 decision 7). Installs a converted `Game` into upstream's adapter. Pinned to the
   official 0.2.3 wheel: it writes upstream's private attributes (`DirectAdapter._game`, `BalatroEnvironment._state` and
@@ -30,13 +38,21 @@ import compat_env as ce  # noqa: E402
 from jackdaw.core import Game  # noqa: E402
 
 TESTDATA = os.environ.get("JRU_TESTDATA", "/tmp/jru/stage1_testdata")
-CASES_GLOB = os.environ.get("JRU_CASES", f"{TESTDATA}/cases/p1_*.jsonl.gz:{TESTDATA}/cases/s0gap_*.jsonl.gz:"
-                                         "/tmp/jru/stage1_build/cases_vi.jsonl.gz")
-FIXTURES = os.environ.get("JRU_FIXTURES", f"{TESTDATA}/cases/fixtures.jsonl.gz")
+S2DATA = os.environ.get("JRU_S2DATA", "/tmp/jru/stage2_testdata")     # Stage 2 steps 1-2 data (s1plain/, classes/)
+S2REGEN = os.environ.get("JRU_S2REGEN", "/tmp/jru/stage2_910/regen")   # Stage 2 step 10 re-exported case files
+CASES_GLOB = os.environ.get("JRU_CASES", f"{S2REGEN}/p1_*.jsonl.gz:{S2REGEN}/s0gap_*.jsonl.gz:"
+                                         f"{S2REGEN}/cases_vi.jsonl.gz")
+FIXTURES = os.environ.get("JRU_FIXTURES", f"{S2REGEN}/fixtures.jsonl.gz")
 TAPES = os.environ.get("JRU_TAPES", f"{TESTDATA}/tapes")
-S0_TAPES = os.environ.get("JRU_S0_TAPES", "/tmp/jru/wb")       # Stage 0 walk tapes (unzipped from stage0/walks/tapes)
-GEN_HINT = ("make it with notes/decisions/rust_port/stage1/testdata/ (report.md, Commands) or stage0/vi/export_py.py "
-            "(py-42404f6) and point JRU_CASES / JRU_FIXTURES / JRU_TAPES at it")
+S0_WALKS = os.environ.get("JRU_S0_WALKS", f"{S2DATA}/classes")     # Stage 0 walks, Stage 2 converter (gen_classes stage0)
+# The Stage 0 walk tapes with the prototype's snapshots (unzipped from stage0/walks/tapes). Not read here any more; kept
+# for test_rs_obs_compat.py's OBS_CASES, which is outside step 10's list (notes_9_10.md, open issues).
+S0_TAPES = os.environ.get("JRU_S0_TAPES", "/tmp/jru/wb")
+# The Stage 2 re-export of each Stage 1 tape directory's walk sidecars (gen_classes.py p1plain), by directory name.
+S1PLAIN = {"tapes": "tapes", "deep_tapes": "deep", "tapes3": "tapes3"}
+GEN_HINT = ("make it with notes/decisions/rust_port/stage2/build/ (notes_9_10.md, Commands: s1cases_py.py, s0vi_py.py, "
+            "s1fixtures_py.py; notes_12.md for s1plain/ and classes/) in py-42404f6 and point JRU_S2REGEN / JRU_S2DATA "
+            "/ JRU_TAPES at it")
 CFGS = {"b218_a500": (True, 500), "b218_a640": (True, 640), "b200_a500": (False, 500), "b200_a640": (False, 640)}
 PANEL = range(100000, 100300)
 PILOT = range(200000, 200030)
@@ -70,16 +86,24 @@ _tape_cache: dict[str, dict[int, dict]] = {}
 def tape_rows(path: str) -> dict[int, dict]:
     if path not in _tape_cache:
         _tape_cache.clear()
-        _tape_cache[path] = {r["t"]: r for r in lines(path)}
+        _tape_cache[path] = {r["t"]: r for r in lines(require(path)) if "t" in r}   # the re-export has a header row
     return _tape_cache[path]
+
+
+def walk_file(tapedir: str, name: str) -> str:
+    """The Stage 2 re-export (s1plain) of the walk sidecar `name` recorded in the Stage 1 tape directory `tapedir`."""
+    sub = S1PLAIN.get(Path(tapedir.rstrip("/")).name)
+    if sub is None:
+        pytest.fail(f"no Stage 2 re-export known for tape directory {tapedir} (S1PLAIN)")
+    return os.path.join(S2DATA, "s1plain", sub, name)
 
 
 def case_snap(c: dict) -> dict:
     if "snap" in c:
         return c["snap"]
     if "tape" in c:
-        return tape_rows(os.path.join(TAPES, c["tape"]))[c["t"]]["snap"]
-    return tape_rows(os.path.join(S0_TAPES, f"w{c['seed']}.jsonl"))[c["t"]]["snap"]
+        return tape_rows(walk_file(TAPES, c["tape"]))[c["t"]]["snap"]
+    return tape_rows(os.path.join(S0_WALKS, f"w{c['seed']}.jsonl.gz"))[c["t"]]["snap"]
 
 
 def game_from_snap(snap: dict) -> Game:

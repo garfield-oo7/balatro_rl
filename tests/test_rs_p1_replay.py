@@ -1,8 +1,9 @@
 """Stage 1: P1-format tapes (42404f6 RunWrapper(make_base_env), four configs; the P1 set 710001-710030, the deeper set
 710031-710060 and tapes3 710061-710090) replayed on RunWrapper(CompatGymEnv), the T test.
 
-At every step the game state is compared first (step 7 change 6): the 42404f6 state (the walk sidecar's converted
-snapshot) against the live Rust state, cards matched by sort_id with Rust's pending deck bottom read as the deck's bottom
+At every step the game state is compared first (step 7 change 6): the 42404f6 state (the walk sidecar's state converted
+by the Stage 2 converter with the run history: the s1plain re-export, test_rs_support.walk_file; Stage 2 step 10)
+against the live Rust state, cards matched by sort_id with Rust's pending deck bottom read as the deck's bottom
 (change 4), outside the known timing conventions (test_rs_support.known_timing, changes 1-2). Each differing path gets
 its class (test_rs_support.CLASSES). A step is **gated** when its state agrees or differs only in unread fields or in a
 rule fix whose only effect is named observation columns; at a gated step the table entry for entry, the RunWrapper mask
@@ -101,7 +102,8 @@ def replay(path: str) -> dict:
     obs_allow = AL.OBS_ALLOW.get(tape, {})
     env = bw.RunWrapper(bw.make_base_env(full_combos=head["full_combos"], actions=head["actions"]))
     obs, info = env.reset(seed=head["seed"])
-    walk = {w["t"]: w for w in S.lines(os.path.join(os.path.dirname(path), f"w{head['seed']}_{head['cfg']}.jsonl.gz"))}
+    walk = {w["t"]: w for w in S.lines(S.require(S.walk_file(os.path.dirname(path), f"w{head['seed']}_{head['cfg']}.jsonl.gz")))
+            if "t" in w}
     out = {"tape": tape, "steps": 0, "gated_steps": 0, "last_t": steps[-1]["t"], "first_table_diff": None,
            "first_state_divergence": None, "events": [], "obs_after_divergence": 0, "mismatch": collections.Counter(),
            "after_divergence": collections.Counter(), "obs_cols": collections.Counter(), "obs_steps_differ": 0,

@@ -1,7 +1,8 @@
 """Stage 1 step 6: Sixth Sense on a debuffed six (rule-fix candidate, `stage0.md:169`; Opus r2 refinement 1),
 jackdaw 0.2.3, py-rust023.
 
-Fixtures (`stage1/testdata/fixtures_py.py`, made on 42404f6 and converted with the pinned `stage0/convert.py`): Sixth
+Fixtures (`stage1/testdata/fixtures_py.py`, made on 42404f6; Stage 2 step 10: the copy `stage2/build/s1fixtures_py.py`
+writes the same records with the state converted by the Stage 2 converter `tests/parity/convert.py`): Sixth
 Sense held, the six of clubs debuffed by The Club, The Pillar (six marked `played_this_ante`) or Verdant Leaf, played
 alone as the round's first hand; and the control, the six not debuffed at the Small blind.
 
@@ -16,7 +17,7 @@ alone as the round's first hand; and the control, the six not debuffed at the Sm
 
 Expected and checked: Rust destroys the six and makes one Spectral; 42404f6 (the fixture's `py_result`) does neither;
 chips, phase, ante and blind on deck are equal. The control: both engines destroy it and make the same Spectral
-(`c_grim`, the `sixth` stream). The reproducer check reruns `fixtures_py.py` on 42404f6 and gets the same records."""
+(`c_grim`, the `sixth` stream). The reproducer check reruns `s1fixtures_py.py` on 42404f6 and gets the same records."""
 from __future__ import annotations
 
 import gzip
@@ -37,7 +38,7 @@ from jackdaw.env.game_interface import game_state  # noqa: E402
 DEBUFFED = ["sixth_sense_bl_club", "sixth_sense_bl_pillar", "sixth_sense_bl_final_leaf"]
 CONTROL = "sixth_sense_no_boss_control"
 PY42 = os.environ.get("JRU_PY42", os.path.expanduser("~/.cache/jdvenvs/py-42404f6/bin/python"))
-TESTDATA_SCRIPTS = S.ROOT / "notes" / "decisions" / "rust_port" / "stage1" / "testdata"
+FIXTURE_SCRIPT = S.ROOT / "notes" / "decisions" / "rust_port" / "stage2" / "build" / "s1fixtures_py.py"   # step 10
 
 
 def _all_sort_ids(game) -> set[int]:
@@ -111,13 +112,14 @@ def test_debuffed_spectral_equals_the_controls_card():
 
 
 def test_reproducer_fixtures_rerun_on_42404f6_give_the_same_records(tmp_path):
-    """The 42404f6 side is reproducible: fixtures_py.py rerun in py-42404f6 writes the same four Sixth Sense records."""
+    """The 42404f6 side is reproducible: s1fixtures_py.py rerun in py-42404f6 writes the same four Sixth Sense
+    records."""
     tapes = os.path.join(S.TESTDATA, "tapes")
     if not os.path.exists(PY42) or not os.path.exists(os.path.join(tapes, "w710002_b218_a500.jsonl.gz")):
         pytest.skip("py-42404f6 or the step-1 tapes are missing")
     out = tmp_path / "fixtures.jsonl.gz"
     env = dict(os.environ, OMP_NUM_THREADS="1", OPENBLAS_NUM_THREADS="1")
-    res = subprocess.run([PY42, "-I", str(TESTDATA_SCRIPTS / "fixtures_py.py"), str(out), "710002", tapes],
+    res = subprocess.run([PY42, "-I", str(FIXTURE_SCRIPT), str(out), "710002", tapes],
                          capture_output=True, text=True, env=env, timeout=600)
     assert res.returncode == 0, res.stderr[-3000:]
     with gzip.open(out, "rt") as f:
