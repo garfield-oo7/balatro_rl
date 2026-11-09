@@ -46,11 +46,9 @@ RUNS=runs/jackdaw_0.2.3
 START=1001472                       # shop02's finals: 489 rollouts of 2,048 (shop03_facts.md section 1)
 TOTAL=${LANE_TOTAL:-2001472}       # LANE_TOTAL and GATE_EVERY: acceptance smoke only (shorter run, gates every 50k)
 GATE_EVERY=${GATE_EVERY:-250000}
-NSTEPS=512                          # rollout length per env, from shop02's zips (a resume keeps the zip's value)
 LOG=logs/first_campaign/${RUN}_lanes.log
 NENVS=${NENVS:-5}
 TORCH_THREADS=${TORCH_THREADS:-2}
-ROLLOUT=$((NENVS * NSTEPS))
 TRAIN="--shop-actions --discard-menu --actions 640 --seed-in-prefix --subproc --resume-lr 1e-4 --resume-ent-coef 0.01 --n-envs $NENVS --torch-threads $TORCH_THREADS"
 if [ "$RUN" = shop02x ]; then TRAIN="$TRAIN --freeze-trunk"; fi
 mkdir -p logs/first_campaign "$RUNS"
@@ -106,7 +104,7 @@ gates_at() {                        # gates_at K STEP ZIP: the run's gates for o
   local k=$1 step=$2 ck=$3 base="runs/shop02_s$1/final.zip" dir="$RUNS/${RUN}_s$1"
   if [ "$RUN" = shop03 ]; then
     check "untrunk_s${k}_$step" $PY scripts/shop02_checks.py untrunk "$base" "$ck" || return 3
-    check "health_s${k}_$step" $PY scripts/shop02_checks.py health "$dir" "$step" "$START" "$ROLLOUT" || return 3
+    check "health_s${k}_$step" $PY scripts/shop02_checks.py health "$dir" "$step" "$START" || return 3
   else
     check "trunk_s${k}_$step" $PY scripts/shop02_checks.py trunk "$base" "$ck" || return 3
   fi
@@ -163,27 +161,35 @@ train() {                           # train K: one seed under the watcher
   fi
   echo $$ > "$RUNS/$name.lock/pid"
   TRAINER=""
+  TLOG="logs/first_campaign/$name.log"
+  [ "$how" = recover ] && TLOG="logs/first_campaign/$name.resume.log"
   trap 'if [ -n "$TRAINER" ]; then kill_tree "$TRAINER"; fi; unlock "'"$name"'"' EXIT
   trap 'exit 130' INT TERM
   if [ "$how" = fresh ]; then
     say "start train $name from $from to $TOTAL ($TRAIN)"
     $PY scripts/train_ppo_baseline.py --init-from "$from" $TRAIN --timesteps "$TOTAL" --seed "$k" --run-name "$name" \
-        >> "logs/first_campaign/$name.log" 2>&1 &
+        >> "$TLOG" 2>&1 &
     TRAINER=$!
   elif [ "$how" = recover ]; then
     say "RECOVER $name from $dir/ckpt/ppo_${ck}_steps.zip to $TOTAL ($TRAIN)"
     $PY scripts/train_ppo_baseline.py --resume "$dir/ckpt/ppo_${ck}_steps.zip" $TRAIN --timesteps "$TOTAL" --seed "$k" \
-        --run-name "$name" >> "logs/first_campaign/$name.resume.log" 2>&1 &
+        --run-name "$name" >> "$TLOG" 2>&1 &
     TRAINER=$!
   fi
   mkdir -p "$dir.gates"
   GATES="$dir.gates"
+  local required=""                 # the milestone gates this run must pass: every target at or below TOTAL
   for t in $((START + GATE_EVERY)) $((START + 2 * GATE_EVERY)) $((START + 3 * GATE_EVERY)); do
+    if [ "$t" -le "$TOTAL" ]; then required="$required $t"; fi
+  done
+  for t in $required; do
     while [ ! -e "$dir/ckpt/ppo_${t}_steps.json" ]; do
       if [ -z "$TRAINER" ] || ! kill -0 "$TRAINER" 2>/dev/null; then break; fi
       nap 60
     done
-    if [ ! -e "$dir/ckpt/ppo_${t}_steps.json" ]; then say "watcher: no checkpoint at $t (trainer ended)"; break; fi
+    if [ ! -e "$dir/ckpt/ppo_${t}_steps.json" ]; then    # fail closed: a required gate that cannot run is not a pass
+      say "$name: no checkpoint at required milestone $t; its gates cannot run (Sol r2 finding 1)"; exit 1
+    fi
     gates_at "$k" "$t" "$dir/ckpt/ppo_${t}_steps.zip" || stop_seed "$name" "$dir" "$t"
   done
   if [ -n "$TRAINER" ]; then
@@ -191,7 +197,7 @@ train() {                           # train K: one seed under the watcher
     TRAINER=""
   fi
   [ -e "$dir/final.zip" ] || { say "$name: no final.zip after training"; exit 1; }
-  say "trained $name: $(tail -n 1 "logs/first_campaign/$name.log" 2>/dev/null)"
+  say "trained $name: $(tail -n 1 "$TLOG" 2>/dev/null)"
   if [ "$RUN" = shop03 ]; then
     check "untrunk_s${k}_final" $PY scripts/shop02_checks.py untrunk "$from" "$dir/final.zip" || stop_seed "$name" "$dir" final
   else
@@ -199,6 +205,21 @@ train() {                           # train K: one seed under the watcher
   fi
   if [ ! -e "$GATES/drift_final.done" ]; then drift "$k" "$dir/final.zip" final; touch "$GATES/drift_final.done"; fi
   $PY scripts/shop02_checks.py stop "$dir" "$TOTAL" "$START" >> logs/first_campaign/checks.jsonl 2>> logs/first_campaign/checks.err || true  # readout, not a stop rule
+  local g missing=""                # lane_done only with every required gate's pass record
+  for t in $required final; do
+    if [ "$RUN" = shop03 ]; then
+      for g in untrunk health stop; do
+        if [ "$t" = final ] && [ "$g" != untrunk ]; then continue; fi
+        [ -e "$GATES/${g}_s${k}_$t.pass" ] || missing="$missing ${g}_s${k}_$t"
+      done
+    else
+      for g in trunk stop; do
+        if [ "$t" = final ] && [ "$g" != trunk ]; then continue; fi
+        [ -e "$GATES/${g}_s${k}_$t.pass" ] || missing="$missing ${g}_s${k}_$t"
+      done
+    fi
+  done
+  if [ -n "$missing" ]; then say "$name: gates without a pass record:$missing; not done"; exit 1; fi
   touch "$GATES/lane_done"
   unlock "$name"
   trap - EXIT INT TERM

@@ -3,6 +3,7 @@ the run's first record (a warm start's records begin at 1,001,472), ft01's updat
 gate (fires if hand play did not move). Synthetic TensorBoard logs; engine-free."""
 from __future__ import annotations
 
+import json
 import sys
 from pathlib import Path
 
@@ -60,39 +61,42 @@ def test_stop_without_start_on_a_warm_start_is_a_broken_check_not_a_pass(tmp_pat
         raise AssertionError("absolute reference window must not silently pass on a warm start")
 
 
-ROLLOUT = 2560
+def _sidecar(run_dir: Path, step: int, kl: list[float], clip: float = 0.03) -> str:
+    """A milestone sidecar as the trainer writes it: [n_updates, num_timesteps, approx_kl, clip_fraction] per update."""
+    (run_dir / "ckpt").mkdir(parents=True, exist_ok=True)
+    ups = [[i, step - (len(kl) - i) * 2560, k, clip] for i, k in enumerate(kl, 1)]
+    (run_dir / "ckpt" / f"ppo_{step}_steps.json").write_text(json.dumps({"milestone": step, "updates": ups}))
+    return str(run_dir)
 
 
 def test_update_health_passes_a_calm_run_and_fires_on_kl_or_clip(tmp_path):
-    ok, info = sc.health(_tb(tmp_path / "a", _warm_curve()), START + 250_000, START, ROLLOUT)
-    assert ok and info["approx_kl"] == 0.006 and info["n_rollouts"] == 12
-    ok, info = sc.health(_tb(tmp_path / "b", _warm_curve(late_kl=0.03)), START + 400_000, START, ROLLOUT)
+    ok, info = sc.health(_sidecar(tmp_path / "a", START + 250_000, [0.006] * 30), START + 250_000, START)
+    assert ok and info["approx_kl"] == 0.006 and info["n_updates"] == 12
+    ok, info = sc.health(_sidecar(tmp_path / "b", START + 400_000, [0.006] * 20 + [0.03] * 12), START + 400_000, START)
     assert not ok and any("approx_kl" in f for f in info["fired"])
-    ok, info = sc.health(_tb(tmp_path / "c", _warm_curve(clip=0.2)), START + 250_000, START, ROLLOUT)
+    ok, info = sc.health(_sidecar(tmp_path / "c", START + 250_000, [0.006] * 12, clip=0.2), START + 250_000, START)
     assert not ok and any("clip" in f for f in info["fired"])
 
 
 def test_update_health_applies_in_the_first_500k_only(tmp_path):
-    ok, info = sc.health(_tb(tmp_path / "b", _warm_curve(late_kl=0.03)), START + 750_000, START, ROLLOUT)
+    ok, info = sc.health(_sidecar(tmp_path / "b", START + 750_000, [0.03] * 12), START + 750_000, START)
     assert ok and info["applies"] is False
 
 
-def test_health_reads_the_update_logged_one_rollout_late_and_waits_for_it(tmp_path):
-    """SB3 stamps an update's train/ metrics at the next rollout's end (Sol r1 finding 6): the update finished by STEP
-    is the record in (STEP, STEP + ROLLOUT]; before it is flushed the check says not ready."""
-    step = START + 500_000
-    kl = [(START + i * ROLLOUT, 0.005) for i in range(1, 196)]          # ... up to START + 499,200
-    run = _tb(tmp_path / "early", {"train/approx_kl": kl, "train/clip_fraction": [(s, 0.03) for s, _ in kl]})
-    try:
-        sc.health(run, step, START, ROLLOUT)
-    except sc.NotReady:
-        pass
-    else:
-        raise AssertionError("the latest update is not flushed yet: must be NotReady, not a verdict")
-    kl2 = kl + [(START + 196 * ROLLOUT, 0.30)]                           # the late-stamped last update, a big one
-    run2 = _tb(tmp_path / "late", {"train/approx_kl": kl2, "train/clip_fraction": [(s, 0.03) for s, _ in kl2]})
-    ok, info = sc.health(run2, step, START, ROLLOUT)
+def test_health_reads_the_last_update_from_the_sidecar_and_never_passes_on_too_few(tmp_path):
+    """Sol r2 finding 2: the last update before the checkpoint must count, recoveries included; a sidecar that is
+    missing or holds fewer than 12 updates is a broken check (SystemExit), never a pass."""
+    ok, info = sc.health(_sidecar(tmp_path / "a", START + 500_000, [0.005] * 11 + [0.30]), START + 500_000, START)
     assert not ok and info["approx_kl"] > 0.02
+    for run, kl in (("short", [0.005] * 11), ("none", None)):
+        d = tmp_path / run
+        if kl is not None:
+            _sidecar(d, START + 500_000, kl)
+        try:
+            sc.health(str(d), START + 500_000, START)
+        except SystemExit:
+            continue
+        raise AssertionError(f"{run}: must be a broken check")
 
 
 def test_s3_counts_first_rollout_truncations_and_a_restart_without_a_drop(tmp_path):

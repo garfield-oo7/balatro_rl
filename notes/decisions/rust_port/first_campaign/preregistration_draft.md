@@ -81,7 +81,8 @@ of shop and critic training on the same engine (both arms absorb the adjustment 
 - **S1-S3** as shop02, read from the run's own reference window (start + 20k-50k): training blinds 1.5 below the
   reference; agent steps per episode above 1.5x; truncations above 1% of episodes since the previous check.
 - **Update health** (shop03 only, first 500k): mean approx_kl of the last 12 updates finished by the checkpoint above
-  0.02, or mean clip fraction above 0.15 (the lane waits until those updates are logged).
+  0.02, or mean clip fraction above 0.15 (read from the checkpoint's sidecar, which the trainer fills from
+  SB3's logger and carries across a crash recovery; fewer than 12 recorded updates is a broken check, never a pass).
 - **Inverse trunk gate** (shop03): fires if no hand-play tensor differs from shop02_sK's (a silent freeze).
 - **Trunk gate** (shop02x): fires if any hand-play tensor differs from shop02_sK's.
 - A fired rule stops the seed (`*_stopped_<step>`), then diagnosis, an advisor round and the owner. Crash recovery
@@ -108,5 +109,5 @@ masking hand-phase selling.
 1. Engine route (Q10).
 2. Lane sizing and order, from the final speed readings (official wheel 2 x 5 envs; native readings if Q10).
 3. The step-5 baseline rows recorded and committed.
-4. Sol code review round 2 of the build (fixes e80d0aa-ed3a05e, driver cc677db) AGREE.
+4. Sol code review of the build AGREE (r1 and r2 OBJECT; r2's four findings fixed, round 3 pending).
 5. Predictions checked by the freeze reviewer.

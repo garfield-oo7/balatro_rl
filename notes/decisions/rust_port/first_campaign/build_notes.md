@@ -51,7 +51,39 @@ Mac (15 cores), mirror `~/jru/wt_first` at 5e569b7, official wheel (`cded1ff5…
   would finish shop03 in about 5.6 h.
 - Learner threads were 2 in every Rust reading; the old-engine reading uses the same flags.
 
-The lane recovery smoke (after the Sol r1 fixes) is below.
+### Lane recovery smoke (Mac, ~/jru/wt_fc_smoke, code ed3a05e, LANE_TOTAL 1,101,472, GATE_EVERY 50k)
+
+- **Round 1 (TERM test), passed:** a TERM to the lane during training killed the trainer's process group (0 workers
+  left), removed the lock and left the 1,051,472 milestone with its sidecar. The manifest kept `init_from`
+  (sha256 7797fe76…, shop02_s1) and the anchor 1,001,472.
+- **Round 2 (RECOVER=1), passed, 9 Nov 19:34-19:48 UTC:** the lane resumed from `ppo_1051472_steps.zip` under the
+  watcher, trained to 1,101,472 at 63 steps/s, and passed untrunk, health (approx_kl 0.0047, clip 0.032 over 12
+  updates) and stop (training blinds 12.21 against the reference 12.08) at 1,101,472, then the final untrunk gate;
+  drift readouts ran at both milestones and the final. It wrote `lane_done`, left 0 processes, and appended the
+  recovery to the manifest. Its "trained shop03_s1: EOFError" line was the round-1 log's last line (the TERM test
+  killed the workers on purpose): the lane read `<name>.log` after a recovery that writes `<name>.resume.log`. Fixed
+  with the r2 fixes below; cosmetic only.
+- Round 2 ran the pre-r2 code. The r2 changes (fail-closed `lane_done`, health from the sidecar) are covered by tests,
+  not by a second Mac smoke.
+
+### Sol code review round 2: OBJECT, 4 findings, all fixed
+
+1. **Missing milestone could still give `lane_done`.** The lane now computes the required milestones (targets at or
+   below TOTAL), exits 1 if a required sidecar is missing, and writes `lane_done` only when every required gate has a
+   pass record. Test: a finished folder without the 500k sidecar exits 1 with no `lane_done`; a complete one is done.
+2. **Recovery could drop the last update from the health gate.** The trainer's milestone callback now records each
+   update's approx_kl and clip fraction (read from SB3's logger at the next rollout's start, where they sit before the
+   late dump) and writes the last 12 into each milestone sidecar; a recovery reloads that history. `health` reads the
+   sidecar and treats a missing one or fewer than 12 updates as a broken check. Tests: the last update before the
+   checkpoint counts and fires; a recovery keeps the history across the boundary.
+3. **Panel cache not bound to model or engine.** Each cached game stores an identity (model zip sha256, engine wheel
+   and hash, flags); a cache with another or no identity is refused, chunks with different identities do not merge,
+   and the identity goes into `results.json`, `shop_baseline/<agent>/identity.json` and the summary note.
+4. **Stale event files.** `events.csv`, `hand_events.csv` and `visits.csv` are rewritten on every recording, header-only
+   when empty. Test: a second recording with no events leaves no rows from the first.
+
+Tests: 41 passed across `test_rs_shop_panel.py`, `test_shop03_checks.py`, `test_rs_first_campaign.py` and
+`test_rs_scripts.py` (Linux core 5).
 
 ## Step 8: the "+ C" panel driver
 
@@ -73,8 +105,8 @@ The lane recovery smoke (after the Sol r1 fixes) is below.
 
 ## Open points
 
-1. **Recovery smoke** (lane on the Mac, kill mid-run, `RECOVER=1`): running; result below when it ends.
-2. **Sol code review round 2** on the fixes (e80d0aa, dd014c9) and step 8 (cc677db): after the recovery smoke.
+1. **Recovery smoke:** passed (above).
+2. **Sol code review:** r1 and r2 OBJECT, all findings fixed; round 3 pending.
 3. **Drift readout subsets are small.** 20 games per seed give 779-845 hand decisions, but only 0-6 where shop02 sold a
    joker or used a consumable, so those two splits are anecdotes, not rates. More games (or seeds 796401+) would cost
    about 3 min per 20 games per seed on one core.

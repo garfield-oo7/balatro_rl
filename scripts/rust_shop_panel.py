@@ -84,6 +84,20 @@ def agent_row(agent: str) -> tuple[str, dict]:
     raise SystemExit(f"{agent}: no greedy row in reevaluate.ROWS")
 
 
+EVENT_COLUMNS = ("seed", "ante", "phase", "action", "key", "set", "cost", "dollars", "rule")
+HAND_EVENT_COLUMNS = ("seed", "ante", "phase", "action", "key", "edition", "dollars", "boss")
+
+
+def identity(model_path: str, flags: dict) -> dict:
+    """What a cached game depends on besides the seed and the thresholds: the model file's sha256, the engine (wheel
+    and hash) and the evaluate.make_env flags. A checkpoint line is reused only when it matches (Sol r2 finding 3)."""
+    import hashlib
+    from balatro_wrappers import engine_provenance
+    eng = engine_provenance()
+    return {"model_sha256": hashlib.sha256((ROOT / model_path).read_bytes()).hexdigest(),
+            "engine": {k: eng[k] for k in ("version", "wheel", "wheel_sha256")}, "flags": dict(sorted(flags.items()))}
+
+
 def run_job(job: tuple, ckpt: str | None = None, tag: str = "") -> dict:
     """One (agent, arm) over a seed range, in order, on a fresh env. With `ckpt`, each finished game is appended to
     <ckpt>/<agent>_<arm><tag>.jsonl and a restarted job skips the seeds already there (each game is seeded by its own
@@ -92,6 +106,8 @@ def run_job(job: tuple, ckpt: str | None = None, tag: str = "") -> dict:
     import rust_scripted_shop as rss
     from evaluate import make_env
     from sb3_contrib import MaskablePPO
+    model_path, flags = agent_row(agent)
+    ident = identity(model_path, flags)
     done: dict[int, dict] = {}
     path = None
     if ckpt:
@@ -101,9 +117,10 @@ def run_job(job: tuple, ckpt: str | None = None, tag: str = "") -> dict:
             for line in open(path):
                 if line.strip():
                     d = json.loads(line)
-                    if d.get("thresholds") == th:
+                    if d.get("thresholds") == th and d.get("identity") == ident:
                         done[d["row"]["seed"]] = d
-    model_path, flags = agent_row(agent)
+                    elif d.get("thresholds") == th:
+                        raise SystemExit(f"{path}: cached games from another model, engine or flags; use a new --out")
     model = MaskablePPO.load(str(ROOT / model_path), device="cpu")
     env = HandEventWrapper(make_env(**flags))
     ctrl = rss.ShopController(arm, rss.Thresholds(**th))
@@ -124,9 +141,9 @@ def run_job(job: tuple, ckpt: str | None = None, tag: str = "") -> dict:
         hand_events += env.events
         if path is not None:
             with open(path, "a") as f:
-                f.write(json.dumps({"thresholds": th, "row": rows[-1], "events": ev, "hand_events": env.events,
+                f.write(json.dumps({"thresholds": th, "identity": ident, "row": rows[-1], "events": ev, "hand_events": env.events,
                                     "seconds": time.perf_counter() - t1}) + "\n")
-    return {"agent": agent, "arm": arm, "model": model_path, "rows": rows, "events": events, "hand_events": hand_events,
+    return {"agent": agent, "arm": arm, "model": model_path, "identity": ident, "rows": rows, "events": events, "hand_events": hand_events,
             "seconds": seconds + time.perf_counter() - t0}
 
 
@@ -158,6 +175,8 @@ def merge_chunks(results: list[dict]) -> list[dict]:
             merged[key] = {**r, "rows": list(r["rows"]), "events": list(r["events"]), "hand_events": list(r["hand_events"])}
         else:
             m = merged[key]
+            if m.get("identity") != r.get("identity"):
+                raise SystemExit(f"{key}: chunks played by different models, engines or flags")
             m["rows"] += r["rows"]
             m["events"] += r["events"]
             m["hand_events"] += r["hand_events"]
@@ -193,9 +212,11 @@ def summarize(res: dict) -> dict:
     }
 
 
-def _write_csv(path: Path, rows: list[dict]) -> None:
+def _write_csv(path: Path, rows: list[dict], columns: tuple = ()) -> None:
+    """Always (re)writes the file: an empty stream gives a header-only file, so no earlier recording's rows survive
+    (Sol r2 finding 4)."""
     with open(path, "w", newline="") as f:
-        w = csv.DictWriter(f, fieldnames=list(dict.fromkeys(k for r in rows for k in r)))
+        w = csv.DictWriter(f, fieldnames=list(dict.fromkeys([*columns, *(k for r in rows for k in r)])) or ["seed"])
         w.writeheader()
         w.writerows(rows)
 
@@ -214,10 +235,10 @@ def record(results: list[dict], th: dict, entry: str, out: Path | None = None) -
         d.mkdir(parents=True, exist_ok=True)
         runs = [{k: v for k, v in x.items() if k != "visits"} for x in r["rows"]]
         visits = [{"seed": x["seed"], **v} for x in r["rows"] for v in x["visits"]]
-        for name, rows in (("events.csv", r["events"]), ("hand_events.csv", r["hand_events"]), ("runs.csv", runs),
-                           ("visits.csv", visits)):
-            if rows:
-                _write_csv(d / name, rows)
+        for name, rows, cols in (("events.csv", r["events"], EVENT_COLUMNS), ("hand_events.csv", r["hand_events"], HAND_EVENT_COLUMNS),
+                                 ("runs.csv", runs, ()), ("visits.csv", visits, ("seed",))):
+            _write_csv(d / name, rows, cols)
+        (d / "identity.json").write_text(json.dumps({"model": r["model"], **r["identity"], "thresholds": th}, indent=1) + "\n")
         if r["arm"] == "A":
             continue
         s = summarize(r)
@@ -229,7 +250,7 @@ def record(results: list[dict], th: dict, entry: str, out: Path | None = None) -
                         "max_blinds": max(b), "max_ante": max(ante),
                         "win_rate": round(float(np.mean([x["won"] for x in r["rows"]])), 4), "mean_steps": round(s["mean_steps"]),
                         "note": f"scripted shop arm {r['arm']} ({entry}) with {r['model']} hand play, honest menu, "
-                                f"{engine_label()}; thresholds {th}"})
+                                f"{engine_label()}, model sha256 {r['identity']['model_sha256'][:12]}; thresholds {th}"})
         hist += [{"agent": f"{agent} greedy", "blinds_beaten": k, "seeds": c} for k, c in sorted(Counter(b).items())]
         per_seed += [{"agent": agent, "mode": "greedy", "seed": x["seed"], "blinds": x["blinds"]} for x in r["rows"]]
     if summary:

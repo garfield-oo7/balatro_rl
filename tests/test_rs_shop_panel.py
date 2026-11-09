@@ -86,3 +86,39 @@ def test_arm_c_records_plus_c_rows_and_arm_a_events(tmp_path):
     with open(per_seed, "a") as f:                              # arm A check: a recorded plain row that differs fails
         f.write(f"shop02_s1,greedy,796521,{res[0]['rows'][0]['blinds'] + 1}\n")
     assert panel.arm_a_check(res, per_seed)
+
+
+def test_a_cache_from_another_model_engine_or_flags_is_refused_before_any_game(tmp_path, monkeypatch):
+    """Sol r2 finding 3: cached games count only for the model zip, engine and flags that played them."""
+    import json
+    th = {"t": 1}
+    monkeypatch.setattr(panel, "agent_row", lambda a: ("runs/x/final.zip", {"shop_actions": True}))
+    monkeypatch.setattr(panel, "identity", lambda path, flags: {"model_sha256": "new", "engine": {}, "flags": flags})
+    for name, ident in (("other_model", {"model_sha256": "old", "engine": {}, "flags": {"shop_actions": True}}),
+                        ("unidentified", None)):
+        ck = tmp_path / name
+        ck.mkdir()
+        line = {"thresholds": th, "row": {"seed": 796531}, **({"identity": ident} if ident else {})}
+        (ck / "a_A.jsonl").write_text(json.dumps(line) + "\n")
+        with pytest.raises(SystemExit, match="another model"):
+            panel.run_job(("a", "A", 1, 796531, th), str(ck))
+    with pytest.raises(SystemExit, match="different models"):
+        panel.merge_chunks([{"agent": "a", "arm": "C", "identity": {"model_sha256": m}, "rows": [], "events": [],
+                             "hand_events": [], "seconds": 0.0} for m in ("x", "y")])
+
+
+def test_a_second_recording_with_no_events_replaces_the_first_ones_files(tmp_path):
+    """Sol r2 finding 4: every event file is rewritten on every recording, header-only when the stream is empty."""
+    ident = {"model_sha256": "f" * 64, "engine": {}, "flags": {}}
+    row = {"seed": 796541, "blinds": 3, "ante": 2, "won": False, "steps": 50, "visits": []}
+    first = {"agent": "a", "arm": "A", "model": "m.zip", "identity": ident, "rows": [row], "seconds": 1.0,
+             "events": [{"seed": 796541, "action": "Buy"}], "hand_events": [{"seed": 796541, "action": "SellJoker"}]}
+    out = tmp_path / "jackdaw_0.2.3"
+    panel.record([first], {}, "t", out=out)
+    d = out / "shop_baseline" / "a+ownshop"
+    assert len(list(csv.DictReader(open(d / "hand_events.csv")))) == 1
+    panel.record([{**first, "events": [], "hand_events": []}], {}, "t", out=out)
+    for name in ("events.csv", "hand_events.csv", "visits.csv"):
+        text = open(d / name).read()
+        assert text.strip() and list(csv.DictReader(open(d / name))) == [], name
+    assert '"model_sha256": "fff' in (d / "identity.json").read_text()
