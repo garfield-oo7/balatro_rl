@@ -293,7 +293,7 @@ def provenance() -> dict:
 
 def game_seed() -> str | None:
     try:
-        return rw.cache.game.seed if rw is not None else env.game_seed()
+        return rw.cache.game.seed if rw is not None else env.native.game_seed
     except Exception as e:  # noqa: BLE001
         return f"<err {e!r}>"
 
