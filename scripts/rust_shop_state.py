@@ -340,6 +340,7 @@ class SeenJokers:
         self._order: list[int] = []
         self._last: dict[int, rv.RsCard] = {}
         self._held: set[int] = set()         # seen jokers in the jokers area at the last refresh
+        self._pre: list[dict[str, Any]] = []  # every joker dict at the last refresh (the next step's pre-step board)
         self.leave_rule = leave_rule         # False: tests' control only
 
     def offer(self, c: rv.RsCard) -> None:
@@ -347,18 +348,63 @@ class SeenJokers:
             self._order.append(c.sort_id)
             self._last[c.sort_id] = c
 
-    def _left(self, sids: Iterable[int]) -> None:
+    # Seen jokers destroyed in a step that also changed them (Sol r1, stage3_sol.md point 1). 0.2.3 returns no dict of a
+    # destroyed joker, so the held value is the pre-step one; these rules replay 42404f6's same-step changes on it.
+    # Every 42404f6 self-destroying joker tests before it decrements and the removing call changes nothing (Seltzer
+    # jokers.py:955-972, Ice Cream 1582-1599, Popcorn 1602-1618, Ramen 2571-2583, Turtle Bean 2618-2640; Gros Michel,
+    # Cavendish 2220-2258 and Mr. Bones 2595-2605 only roll or save), so the pre-step value is 42404f6's except where
+    # the same step ran the handler more than once or ran another of its changes first:
+    # - Ramen, Discard of n cards: the discard handler per card (x_mult -= extra while x_mult - extra > 1);
+    # - blind select: 42404f6 runs every `setting_blind` handler before it applies any destruction (game.py:2303-2360;
+    #   `getting_sliced` is never set), so a destroyed Madness took +extra x_mult on a non-boss blind
+    #   (jokers.py:1857-1866) and a destroyed Ceremonial Dagger took +2x its right neighbour's sell cost
+    #   (jokers.py:1930-1955; the neighbour not eternal). Debuffed jokers run no handler.
+    DISCARD, SELECT_BLIND = 1, 2           # jackdaw.env.action_space.ActionType
+
+    def _removal_value(self, c: rv.RsCard, step: tuple[int, int] | None, game: Any, snap: Any) -> rv.RsCard:
+        if step is None or not isinstance(c.source, dict) or c.source.get("debuff"):
+            return c
+        kind, n = step
+        d = c.source
+        ab = dict(d.get("ability") or {})
+        if kind == self.DISCARD and d["center"] == "j_ramen":
+            x, loss = ab.get("x_mult", 2), ab.get("extra", 0.01)
+            for _ in range(int(n)):
+                if x - loss <= 1:
+                    break
+                x = x - loss
+            ab["x_mult"] = x
+        elif kind == self.SELECT_BLIND and d["center"] == "j_madness":
+            boss = bool(snap.d["blind"].get("boss")) if snap is not None else bool(game.blind.boss)
+            if boss:
+                return c
+            ab["x_mult"] = ab.get("x_mult", 1) + ab.get("extra", 0.5)
+        elif kind == self.SELECT_BLIND and d["center"] == "j_ceremonial":
+            i = find(self._pre, c.sort_id)
+            if i is None or i + 1 >= len(self._pre) or (self._pre[i + 1].get("stickers") or {}).get("eternal"):
+                return c
+            ab["mult"] = ab.get("mult", 0) + self._pre[i + 1]["costs"]["sell_cost"] * 2
+        else:
+            return c
+        return card(dict(d, ability=ab))
+
+    def _left(self, sids: Iterable[int], step: tuple[int, int] | None = None, game: Any = None,
+              snap: Any = None) -> None:
         """Seen jokers that were held and left the game (sold, or destroyed in play): 42404f6's `remove_from_deck`
-        clears `added_to_deck` on the live object (notes_4567 open point 4: C/s790324, C/s790330, Gros Michel)."""
+        clears `added_to_deck` on the live object (notes_4567 open point 4: C/s790324, C/s790330, Gros Michel); a joker
+        the same step changed before destroying it gets 42404f6's value at removal (`_removal_value`)."""
         for sid in sids:
+            if self.leave_rule:
+                self._last[sid] = self._removal_value(self._last[sid], step, game, snap)
             c = self._last[sid]
             if self.leave_rule and c.added_to_deck:
                 self._last[sid] = dataclasses.replace(c, added_to_deck=False,
                                                       source=dict(c.source, added_to_deck=False))
         self._held -= set(sids)
 
-    def refresh(self, snap: ShopSnapshot) -> None:
-        """Every decision's snapshot: each seen card's current dict wherever its sort_id now is."""
+    def refresh(self, snap: ShopSnapshot, step: tuple[int, int] | None = None) -> None:
+        """Every decision's snapshot: each seen card's current dict wherever its sort_id now is. `step` = (action type,
+        cards) of the step that led here, None when unknown (transferred states)."""
         found = set()
         for a in self.AREAS:
             for d in snap.d["areas"][a]:
@@ -366,19 +412,23 @@ class SeenJokers:
                 if sid in self._last:
                     self._last[sid] = card(d)
                     found.add(sid)
-        self._left(self._held - found)
+        self._left(self._held - found, step, snap=snap)
         self._held = {int(d["sort_id"]) for d in snap.d["areas"]["jokers"] if int(d["sort_id"]) in self._last}
+        self._pre = list(snap.d["areas"]["jokers"])
 
-    def refresh_held(self, joker_dicts: list[dict[str, Any]]) -> None:
+    def refresh_held(self, joker_dicts: list[dict[str, Any]], step: tuple[int, int] | None = None,
+                     game: Any = None) -> None:
         """Every step in native play (hand play included), from the jokers view (`Game._g.view("jokers")`): the held
         seen jokers' current dicts, so a joker destroyed in play keeps its state up to the step before its removal, as
-        42404f6's live object does (the jokers that are eaten test before they decrement, as Lua). Cheap when no seen
-        joker is held: the caller skips the view (`holds_seen`)."""
+        42404f6's live object does (the jokers that are eaten test before they decrement, as Lua), plus the same-step
+        changes `_removal_value` replays from `step` = (action type, cards) of the step just taken; `game` the live
+        game (the selected blind). Cheap when no seen joker is held: the caller skips the view (`holds_seen`)."""
         now = {int(d["sort_id"]): d for d in joker_dicts}
         for sid in [s for s in self._held if s in now]:
             self._last[sid] = card(now[sid])
-        self._left(self._held - set(now))
+        self._left(self._held - set(now), step, game=game)
         self._held |= {s for s in now if s in self._last}
+        self._pre = list(joker_dicts)
 
     @property
     def holds_seen(self) -> bool:

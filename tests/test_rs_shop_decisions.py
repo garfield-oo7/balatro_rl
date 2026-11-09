@@ -222,3 +222,73 @@ def test_shop_decision_controls_fail(control):
     n, bad = check((CONTROLS[control],), control)
     assert n["decisions"] > 0
     assert bad, f"control {control} passed: the check cannot see it"
+
+
+# ------------------------------------------------------------------------------------- seen joker removed in a step
+def _seen_game(keys, before_blind: bool, seed: str = "794901"):
+    """A native 0.2.3 game (probe seeds 794901-794999) holding `keys`, each offered to a fresh SeenJokers as an
+    off-shop observe would hold it (refresh_held from the jokers view)."""
+    import json
+    from jackdaw.core import Game
+    from jackdaw.engine.actions import SelectBlind
+    g = Game.new(seed=seed)
+    if not before_blind:
+        g.step(SelectBlind())
+    sids = [g.debug_add(k) for k in keys]
+    return g, sids, json
+
+
+def test_seen_ramen_keeps_42404f6_value_when_a_discard_eats_it():
+    """Sol r1 objection (stage3_sol.md point 1): a seen Ramen at x_mult 1.025 (extra 0.01) eaten by a 3-card discard.
+    42404f6 (`engine/jokers.py:2571-2583`, Lua card.lua:2757-2787) runs the discard handler per card, testing before
+    it decrements: 1.015, 1.005, then removal at 1.005. The port's pre-step view holds 1.025."""
+    from jackdaw.core import Game
+    from jackdaw.engine.actions import Discard
+    from jackdaw.env.action_space import ActionType
+    g, (sid,), json = _seen_game(["j_ramen"], before_blind=False)
+    d = g.to_dict()
+    j = next(j for j in d["areas"]["jokers"] if j["sort_id"] == sid)
+    j["ability"]["x_mult"] = 1.025
+    g = Game.from_dict(d)
+    seen = rs3.SeenJokers()
+    seen.offer(rs3.card(j))
+    seen.refresh_held(json.loads(g._g.view("jokers")))
+    g.step(Discard(card_indices=(0, 1, 2)))
+    now = json.loads(g._g.view("jokers"))
+    assert all(x["sort_id"] != sid for x in now), "Ramen not eaten: the probe does not reach the case"
+    seen.refresh_held(now, step=(int(ActionType.Discard), 3), game=g)
+    c = seen.get(sid)
+    assert c.ability["x_mult"] == 1.025 - 0.01 - 0.01 and abs(c.ability["x_mult"] - 1.005) < 1e-12
+    assert c.added_to_deck is False
+
+
+@pytest.mark.parametrize("keys,seed,victim", [
+    (["j_ceremonial", "j_madness"], "794901", "j_madness"),          # Dagger slices Madness
+    (["j_madness", "j_ceremonial", "j_joker"], "794903", "j_ceremonial"),   # Madness's roll picks Dagger
+])
+def test_seen_dagger_and_madness_keep_their_blind_select_mutation(keys, seed, victim):
+    """42404f6 runs every `setting_blind` handler before it applies the destructions (`game.py:2303-2360`; it never sets
+    `getting_sliced`): Ceremonial Dagger (`jokers.py:1930-1955`) adds twice its right neighbour's sell cost to its mult
+    and Madness (`jokers.py:1857-1866`) adds `extra` to its x_mult on a non-boss blind, both before either is
+    destroyed. On 0.2.3 (as Lua) the sliced joker runs no handler, so the pre-step view lacks the change. Small Blind:
+    the destroyed seen joker is held at 42404f6's removal value."""
+    from jackdaw.engine.actions import SelectBlind
+    from jackdaw.env.action_space import ActionType
+    g, sids, json = _seen_game(keys, before_blind=True, seed=seed)
+    pre = json.loads(g._g.view("jokers"))
+    seen = rs3.SeenJokers()
+    for x in pre:
+        seen.offer(rs3.card(x))
+    seen.refresh_held(pre)
+    g.step(SelectBlind())
+    now = json.loads(g._g.view("jokers"))
+    sid = next(s for s, k in zip(sids, keys) if k == victim)
+    assert all(x["sort_id"] != sid for x in now), f"{victim} not destroyed: the probe does not reach the case"
+    seen.refresh_held(now, step=(int(ActionType.SelectBlind), 0), game=g)
+    i = next(i for i, x in enumerate(pre) if x["sort_id"] == sid)
+    ab = pre[i]["ability"]
+    want = (("x_mult", ab["x_mult"] + ab["extra"]) if victim == "j_madness"
+            else ("mult", ab["mult"] + 2 * pre[i + 1]["costs"]["sell_cost"]))
+    c = seen.get(sid)
+    assert c.ability[want[0]] == want[1] and c.ability[want[0]] != ab[want[0]]
+    assert c.added_to_deck is False

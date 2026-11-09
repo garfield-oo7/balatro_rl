@@ -206,10 +206,28 @@ Scan of every 2.1 pack estimate (232 estimates, 548 seen cards; the seen order e
 Native play also refreshes the held seen jokers on every step from the jokers view (`Game._g.view("jokers")`,
 `SeenJokers.refresh_held`, skipped when no seen joker is held), so a joker destroyed in play keeps its state up to the
 step before its removal, as 42404f6's live object does: the jokers that are eaten (Popcorn, Ice Cream, Turtle Bean,
-Ramen, Seltzer) test before they decrement in 42404f6 (`jokers.py:1582-1620, 2571-2640, 955-970`), as in Lua. Limit:
-Ramen loses x_mult per discarded card, so a multi-card discard can decrement it and then eat it in one step; the
-pre-step view then misses the decrements. The greedy drivers never discard; arm B's model does. Not reached in 2.1.
-The decision replay covers the leave rule (control `no_leave_rule` fails on C/s790324's Gros Michel); the per-step
+Ramen, Seltzer) test before they decrement in 42404f6 (`jokers.py:1582-1620, 2571-2640, 955-970`), as in Lua.
+
+**Fixed after Sol r1 (stage3_sol.md point 1): a seen joker that the step changes and then destroys.** The pre-step
+view misses changes the destroying step made first. 0.2.3 returns no dict for a destroyed joker (no event carries
+it), so `SeenJokers._removal_value` replays 42404f6's same-step changes from the step's action
+(`ShopController.note_step`: action type, card count; the selected blind from the live game):
+- Ramen, Discard of n cards: the discard handler per card, testing before it decrements (`jokers.py:2571-2583`, Lua
+  card.lua:2757-2787). Sol's reproducer (x_mult 1.025, 3 cards) is held at 1.005, not 1.025;
+- blind select: 42404f6 runs every `setting_blind` handler before it applies any destruction (`game.py:2303-2360`;
+  it never sets `getting_sliced`), so a destroyed Madness took +`extra` x_mult on a non-boss blind
+  (`jokers.py:1857-1866`) and a destroyed Ceremonial Dagger took +2x its right neighbour's sell cost
+  (`jokers.py:1930-1955`). Either way the port only holds the pre-step value; on 0.2.3, as in Lua, a sliced joker runs
+  no handler (seen in the seed-794901 probe: the sliced Madness destroyed nothing and Dagger kept its +6).
+Checked and needing no rule: Seltzer, Ice Cream, Popcorn, Turtle Bean test before they decrement and are destroyed
+by the same call (the pre-step value is 42404f6's); Gros Michel, Cavendish and Mr. Bones only roll or save; a sold
+joker takes no `selling_card` change (42404f6 fires it after removal, `game.py:1340-1345`), and the `selling_self`
+handlers do not change the seller; Hex and Ankh destroy jokers no handler changed in that step. Regressions:
+`test_seen_ramen_keeps_42404f6_value_when_a_discard_eats_it` and
+`test_seen_dagger_and_madness_keep_their_blind_select_mutation` (Dagger slices Madness, seed 794901; Madness's roll
+picks Dagger, seed 794903), probes on native 0.2.3 games. Runs after the fix: Linux core 4, `test_rs_shop_state.py`
+plus the non-replay tests of `test_rs_shop_decisions.py`, 15 passed; Mac `~/jru/wt_A`, all of
+`test_rs_shop_decisions.py` in 3 processes, 17 passed, 0 failed, 0 skipped (`out_4567/seenfix/`). The decision replay covers the leave rule (control `no_leave_rule` fails on C/s790324's Gros Michel); the per-step
 refresh shows only in native games (the regenerated rows).
 
 ### The decision replay (`tests/test_rs_shop_decisions.py`)
@@ -335,8 +353,8 @@ Fixed during the replay (port errors, not classes):
 1. Rule-fix candidates without Stage 2 admission, each with its reproducer and switched-off control: G21 (Seeing
    Double reads Smeared; step 4), G17 (Satellite pays in Rust only), G22 (8 Ball's room test before the roll), G23's
    end-of-round part (Gros Michel / Cavendish read Oops!). The gate decides their admission.
-2. `SeenJokers.refresh_held` limit: Ramen eaten by a multi-card discard in one step keeps its pre-step `x_mult` (no
-   2.1 game reaches it; arm B's model discards).
+2. (Resolved after Sol r1.) A seen joker changed and destroyed in one step now keeps 42404f6's value at removal
+   (section 4: Ramen on a discard; Madness and Ceremonial Dagger at blind select).
 3. Arm B's `pack_picks` cannot be rebuilt from the 2.1 records (the recorder did not write B's `pack_opening` steps);
    only the regenerated rows check it (5 / 5 equal).
 4. The deck-value boards re-centre a 9 to or from Stone (`stone_safe=False`): correct for one-hand scoring, would not
@@ -360,3 +378,4 @@ Fixed during the replay (port errors, not classes):
 | `ShopController` (every shop decision) | one `to_dict` per decision (`snapshot_of`), cards as `RsCard`s | 42404f6's rules read card fields the views do not all carry (`ability` sets, costs, editions) | `CardView` with the shop fields; then `Game.shop_jokers` / `jokers` views suffice |
 | `rust_deck_value.apply_tarot` (every Tarot x target set valued) | one `from_dict` of a scratch board + one `UseConsumable` step + `to_dict` | a valued Tarot must act on pool cards that are not in the live hand | an engine call applying a consumable to given card dicts and returning them (no board) |
 | `rust_deck_value._score` (32 boards per value, before and after) | one `from_dict` per permutation, deck re-centred in the dict | as `ShopBoard`: no hand setter; the frozen counts need deck edits | the score API's hand setter on a base board per DeckValuation, with a tally override (or the A4 batch call) |
+| `SeenJokers._removal_value` (a seen joker destroyed in a step) | a per-joker rule table replaying 42404f6's same-step changes from the step's action | 0.2.3 returns no dict of a destroyed joker: no step event carries it and the pre-step view lacks the step's changes | the step's event log returning each destroyed card's dict at removal |

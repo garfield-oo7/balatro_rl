@@ -456,6 +456,7 @@ class ShopController:
         self.visits: list[VisitStats] = []
         self.interest: list[int] = []
         self._last_phase = None
+        self._step: tuple[int, int] | None = None   # (action type, cards) of the step taken since the last observe
         self._val: Valuation | None = None
         self._val_key = None
         self._pending: tuple | None = None
@@ -491,11 +492,12 @@ class ShopController:
     def observe(self, snap: rs3.ShopSnapshot | None, phase: str, game=None) -> None:
         """Every step. `snap` the decision's snapshot (None: a step whose state the caller did not read); `game` (native
         play) refreshes the held seen jokers from the jokers view on every step (open point 4)."""
+        step, self._step = self._step, None
         if snap is not None:
-            self.seen.refresh(snap)
+            self.seen.refresh(snap, step)
         elif game is not None and self.seen.holds_seen:
             import json
-            self.seen.refresh_held(json.loads(game._g.view("jokers")))
+            self.seen.refresh_held(json.loads(game._g.view("jokers")), step, game)
         if phase == "shop" and self._last_phase not in SHOP_PHASES:
             raw = snap.raw
             ante = int(raw["round_resets"]["ante"])
@@ -508,6 +510,11 @@ class ShopController:
             self._pending = None
             self._drop_val()
         self._last_phase = phase
+
+    def note_step(self, fa) -> None:
+        """Native play, before each `env.step`: the step's action type and card count, which the next `observe` hands
+        to `SeenJokers` (a seen joker the step changes and destroys keeps 42404f6's value; `_removal_value`)."""
+        self._step = None if fa is None else (int(fa.action_type), len(fa.card_target or ()))
 
     def _drop_val(self) -> None:
         if self._val is not None:
@@ -894,6 +901,7 @@ def play_seed(env, model, ctrl: ShopController, seed: int, events: list | None =
                     decisions.append((steps, phase, int(a), rule))
             if snap is not None:
                 ctrl.record_action(snap, phase, fa, rule)
+        ctrl.note_step(fa)
         obs, _, term, trunc, info = env.step(int(a))
         steps += 1
         done = term or trunc
