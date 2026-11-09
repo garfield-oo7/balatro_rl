@@ -12,5 +12,23 @@
 #[global_allocator]
 static GLOBAL: mimalloc::MiMalloc = mimalloc::MiMalloc;
 
+// piece A
+pub mod engine;
+pub mod env;
+pub mod fixtures;
+pub mod native;
 pub mod nprng;
 pub mod pyint;
+pub mod state;
+pub mod types;
+// pieces B-E, O (stubs with frozen signatures until each piece lands)
+pub mod bounds;
+pub mod combos;
+pub mod discard;
+pub mod honest;
+pub mod menus;
+pub mod obscompat;
+pub mod table;
+
+#[cfg(feature = "python")]
+mod py;

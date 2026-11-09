@@ -118,10 +118,24 @@ const PCG_MULT: u128 = 0x2360_ed05_1fc6_5da4_4385_df64_9fcc_f645;
 /// numpy's `bit_generator.state` for PCG64: `{"state": {"state", "inc"}, "has_uint32", "uinteger"}`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct NpRngState {
+    #[serde(with = "hex128")]
     pub state: u128,
+    #[serde(with = "hex128")]
     pub inc: u128,
     pub has_uint32: bool,
     pub uinteger: u32,
+}
+
+/// u128 as a "0x..." hex string in JSON (serde_json numbers stop at 64 bits).
+mod hex128 {
+    pub fn serialize<S: serde::Serializer>(v: &u128, s: S) -> Result<S::Ok, S::Error> {
+        s.serialize_str(&format!("{v:#x}"))
+    }
+
+    pub fn deserialize<'de, D: serde::Deserializer<'de>>(d: D) -> Result<u128, D::Error> {
+        let t: String = serde::Deserialize::deserialize(d)?;
+        u128::from_str_radix(t.trim_start_matches("0x"), 16).map_err(serde::de::Error::custom)
+    }
 }
 
 /// numpy `Generator(PCG64(seed_seq))`: the bit generator with its 32-bit buffer, and the

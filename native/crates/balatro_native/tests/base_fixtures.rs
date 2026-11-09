@@ -1,0 +1,189 @@
+//! A-fixture and A-replay against the recorder's fixture files ($NOBS_FX_DIR, default ~/jru/native_obs/data/fx1).
+//! Run: `NOBS_FX_DIR=... cargo test --release --test base_fixtures -- --nocapture`. With no fixture files the
+//! tests print SKIPPED (they do not pass silently in the report: the count printed is 0).
+use balatro_native::engine;
+use balatro_native::env::{BaseEnv, BaseObs, encode_base};
+use balatro_native::fixtures::{FxReader, fixture_files};
+use balatro_native::nprng::NpRng;
+use balatro_native::types::{ENTITY_KEYS, TableEntry};
+use jackdaw_env::observation::Encoder;
+
+/// `global` columns ObsCompat or the [232] fix may change (wrappers.md 2.2; brief: 6-9, 13, 14, 18-21, 122-133,
+/// 226, 232, 234).
+fn excluded(c: usize) -> bool {
+    matches!(c, 6..=9 | 13 | 14 | 18..=21 | 122..=133 | 226 | 232 | 234)
+}
+
+#[test]
+fn a_fixture_base_encoder() {
+    let files = fixture_files();
+    if files.is_empty() {
+        println!("A-fixture SKIPPED: no fixture files");
+        return;
+    }
+    let mut total = 0u64;
+    let mut diffs: Vec<String> = Vec::new();
+    let mut excl_diffs = std::collections::BTreeMap::<usize, u64>::new();
+    let mut snap_errs = 0u64;
+    let mut no_raw = 0u64;
+    let mut checked_roundtrip = false;
+    for path in &files {
+        let name = path.file_name().unwrap().to_string_lossy().to_string();
+        let mut n_file = 0u64;
+        for rec in FxReader::open(path).unwrap() {
+            let Some(snap) = rec.snap() else {
+                if rec.snap_err().is_some() {
+                    snap_errs += 1;
+                }
+                continue;
+            };
+            let Some(glob_rec) = rec.raw("global") else {
+                no_raw += 1;
+                continue;
+            };
+            let value: serde_json::Value = serde_json::from_str(snap).unwrap();
+            let game = jackdaw_core::game::Game::from_snapshot(&value).unwrap();
+            if !checked_roundtrip {
+                // "compute it the same way": digest of the recorded snapshot == digest of the imported game's export
+                assert_eq!(jackdaw_core::canon::digest(&value), engine::state_hash(&game), "snapshot round trip digest");
+                checked_roundtrip = true;
+            }
+            let mut enc = Encoder::new();
+            let mut obs = BaseObs::default();
+            encode_base(&mut enc, &game, &mut obs);
+            let mut cmp = |key: &str, ours: &[f32], rec_v: &[f32], is_global: bool| {
+                assert_eq!(ours.len(), rec_v.len(), "{key} length");
+                for (i, (a, b)) in ours.iter().zip(rec_v).enumerate() {
+                    if a.to_bits() != b.to_bits() {
+                        if is_global && excluded(i) {
+                            *excl_diffs.entry(i).or_default() += 1;
+                        } else if diffs.len() < 200 {
+                            diffs.push(format!("{name} k={} t={} {key}[{i}] recorded={b:?} ours={a:?}", rec.k, rec.t));
+                        } else {
+                            diffs.push(String::new());
+                        }
+                    }
+                }
+            };
+            cmp("global", &obs.global, &glob_rec, true);
+            for (k, key) in ENTITY_KEYS.iter().enumerate() {
+                cmp(key, obs.entity(k), &rec.raw(key).unwrap(), false);
+            }
+            cmp("entity_counts", &obs.entity_counts, &rec.raw("entity_counts").unwrap(), false);
+            n_file += 1;
+        }
+        println!("A-fixture {name}: {n_file} records compared");
+        total += n_file;
+    }
+    println!(
+        "A-fixture: {total} records, {} differences outside the excluded columns; snap_err {snap_errs}, no raw {no_raw}",
+        diffs.len()
+    );
+    println!("A-fixture: differences at excluded global columns (ObsCompat/[232], informational): {excl_diffs:?}");
+    for d in diffs.iter().filter(|d| !d.is_empty()).take(50) {
+        println!("  DIFF {d}");
+    }
+    assert!(total > 0);
+    assert!(diffs.is_empty(), "{} differences", diffs.len());
+}
+
+#[test]
+fn a_replay_states() {
+    let files = fixture_files();
+    if files.is_empty() {
+        println!("A-replay SKIPPED: no fixture files");
+        return;
+    }
+    let mut grand = (0u64, 0u64, 0u64); // records, steps, games
+    let mut fails: Vec<String> = Vec::new();
+    for path in &files {
+        let name = path.file_name().unwrap().to_string_lossy().to_string();
+        let reader = FxReader::open(path).unwrap();
+        let prefix = reader.header["header"]["prefix"].as_str().unwrap_or("NOBS").to_owned();
+        let max_steps = 600;
+        // One env for the whole file, as the recorder built one env.
+        let mut env = BaseEnv::with_rng(&prefix, max_steps, NpRng::default_rng(0));
+        let mut prev_table: Vec<TableEntry> = Vec::new();
+        let (mut n_rec, mut n_steps, mut n_games, mut n_dead) = (0u64, 0u64, 0u64, 0u64);
+        for rec in reader {
+            if fails.len() > 50 {
+                break;
+            }
+            let at = format!("{name} k={} t={}", rec.k, rec.t);
+            if rec.t == 0 {
+                let seed = if rec.chain_reset { None } else { Some(rec.seed.expect("seeded reset")) };
+                env.reset(seed).unwrap();
+                n_games += 1;
+            } else {
+                let a = rec.a.unwrap();
+                if a >= prev_table.len() {
+                    // RunWrapper's dead end: no base step.
+                    n_dead += 1;
+                    if !rec.trunc || rec.term {
+                        fails.push(format!("{at}: dead end but recorded term={} trunc={}", rec.term, rec.trunc));
+                    }
+                } else {
+                    match env.step(&prev_table[a]) {
+                        Ok(st) => {
+                            if st.terminated != rec.term || st.truncated != rec.trunc {
+                                fails.push(format!(
+                                    "{at}: term/trunc ours {}/{} recorded {}/{}",
+                                    st.terminated, st.truncated, rec.term, rec.trunc
+                                ));
+                            }
+                            let np_info = rec.json["info"].get("not_ported").and_then(|v| v.as_str()).map(str::to_owned);
+                            if st.not_ported != np_info {
+                                fails.push(format!("{at}: not_ported ours {:?} recorded {np_info:?}", st.not_ported));
+                            }
+                        }
+                        Err(e) => fails.push(format!("{at}: step error {e:?} on {:?}", prev_table[a])),
+                    }
+                    n_steps += 1;
+                }
+            }
+            if let Some(snap) = rec.snap() {
+                let value: serde_json::Value = serde_json::from_str(snap).unwrap();
+                let want = jackdaw_core::canon::digest(&value);
+                let got = engine::state_hash(env.game().unwrap());
+                if want != got {
+                    fails.push(format!("{at}: state hash differs (game seed {})", env.game_seed));
+                }
+            }
+            if let Some(c) = rec.counters() {
+                let ec = c["episode_count"].as_u64().unwrap();
+                let sc = c["step_count"].as_u64().unwrap();
+                if ec != env.episode_count || sc != env.step_count {
+                    fails.push(format!(
+                        "{at}: counters ours ({}, {}) recorded ({ec}, {sc})",
+                        env.episode_count, env.step_count
+                    ));
+                }
+                if c["ep_max_ante"].as_f64() != Some(env.ep_max_ante) || c["ep_blinds"].as_u64() != Some(env.ep_blinds) {
+                    fails.push(format!(
+                        "{at}: episode stats ours ({}, {}) recorded ({}, {})",
+                        env.ep_max_ante, env.ep_blinds, c["ep_max_ante"], c["ep_blinds"]
+                    ));
+                }
+            }
+            if rec.fx().is_some() && rec.forced_card() != env.mask().forced_card {
+                fails.push(format!("{at}: forced_card ours {:?} recorded {:?}", env.mask().forced_card, rec.forced_card()));
+            }
+            if rec.chain_reset && rec.t == 0 {
+                // the unseeded game seed is f"{prefix}_{count before this reset}"
+                assert_eq!(env.game_seed, format!("{prefix}_{}", env.episode_count - 1), "{at}");
+            }
+            prev_table = rec.table().unwrap_or_default();
+            n_rec += 1;
+        }
+        println!("A-replay {name}: {n_games} games, {n_rec} records, {n_steps} steps replayed, {n_dead} dead ends");
+        grand.0 += n_rec;
+        grand.1 += n_steps;
+        grand.2 += n_games;
+    }
+    println!("A-replay: {} games, {} records, {} steps; {} failures", grand.2, grand.0, grand.1, fails.len());
+    for f in fails.iter().take(50) {
+        println!("  FAIL {f}");
+    }
+    assert!(grand.0 > 0);
+    assert!(fails.is_empty());
+}
