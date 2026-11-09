@@ -115,9 +115,14 @@ from processes outside the queue. Raw rows: `~/jru/native_obs/agents/F/bench_all
 | `NativeVecEnv(8)`, 8 threads | 36,475 | 8,902 | 14,315 | 6,174 |
 | best native / Subproc | 13.3x | 13.4x | 6.6x | 9.4x |
 
-With the checkpoint in the loop the policy's forward pass takes about half the time at 4-8 threads (ckpt run07, 8
-threads: 1.34 s of 2.79 s inside `step`). The Python half of `step` (building the info dicts and arrays) costs about
-0.1-0.15 ms per vector step.
+Verdict: faster, a ballpark from one run per row (benchmark checklist: not repeated, so no range; quote the ratios
+as "about 7-13x"). Same work on every route: each driver ended the same number of episodes on every route (random
+4,522, ckpt run07 531, ckpt run10 559), as it must when the games are equal; no row raised. Both sides ran as
+training runs them (8 envs, the training factory, `SubprocVecEnv` with the forkserver preload). With the checkpoint
+in the loop, `step` is about half the time at 4-8 threads (ckpt run07, 8 threads: 1.34 s of 2.79 s inside `step`;
+the forward pass and `get_action_masks` take the other 1.45 s). The Python half of `step` (info dicts and arrays)
+costs roughly 0.05-0.15 ms per vector step (Python `step` time minus the Rust-only time below; different action
+scripts, so approximate).
 
 **Why 8 threads are no faster than 4** (Rust only, `F_speed_rust_only`, same script for all rows; no other queue job held a
 slot at its start or end):
@@ -143,6 +148,10 @@ mixed-process test). The `SubprocVecEnv` comparison is one run per row under a b
 on an idle machine before quoting the ratio as a result.
 
 ## 6. Notes for the coordinator
+
+- `threads` default: `make_native_vec_env(threads=None)` uses min(N, cpu count). The data above says 4 threads equal
+  8 and allocator contention grows with threads; for training on the Linux box (8 cores, shared with the learner's
+  torch threads) pass `threads=4` until the imbalance ceiling is addressed.
 
 - Commit: see the final reply (this file is in it).
 - The Mac folder holds `agents/F/{wt,venv,target,dist,uvcache,bench_le4.json,bench_all.json,bench_probe.json}`;
