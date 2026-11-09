@@ -146,7 +146,7 @@ impl NativeEnv {
         self.ws.obs_compat.apply(&mut obs.global, self.base.game()?, None, None)?;
         let info: Info = vec![("action_mask".into(), InfoValue::BoolArray(prefix_mask(self.table.len(), self.cfg.actions)))];
         // RunWrapper.reset
-        self.ws.run.reset(self.base.game()?);
+        self.ws.run.reset(self.base.game()?)?;
         self.last_base = obs;
         // HandSummaryWrapper.reset
         self.ws.score_check = obscompat::ScoreCheck::default();
@@ -182,7 +182,7 @@ impl NativeEnv {
             self.ws.obs_compat.apply(&mut obs.global, self.base.game()?, prev.as_ref(), Some(entry.action_type))?;
             let mut info = self.base.step_info(&st, prefix_mask(self.table.len(), self.cfg.actions));
             self.last_base = obs;
-            let (r, term, trunc) = self.ws.run.after_step(self.base.game()?, st.terminated, st.truncated, &mut info);
+            let (r, term, trunc) = self.ws.run.after_step(self.base.game()?, st.terminated, st.truncated, &mut info)?;
             (r, term, trunc, info)
         };
         // HandSummaryWrapper: the score check, or the counters at the episode end.

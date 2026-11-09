@@ -270,7 +270,7 @@ fn replay_record(
         if let Err(e) = st.oc.apply(&mut glob, &game, None, None) {
             t.diff(format!("{where_} apply error {e:?}"));
         }
-        st.run.reset(&game);
+        st.run.reset(&game).expect("reset");
         st.sc = ScoreCheck::default();
         st.last_base = glob;
         info = vec![("action_mask".into(), InfoValue::BoolArray(prefix_mask(table.len(), actions)))];
@@ -341,7 +341,7 @@ fn replay_record(
             base.step_count = step_count;
             let bs = BaseStep { terminated: b_term, truncated: b_trunc, not_ported };
             inf = base.step_info(&bs, prefix_mask(table.len(), actions));
-            let (r, te, tr) = st.run.after_step(&game, b_term, b_trunc, &mut inf);
+            let (r, te, tr) = st.run.after_step(&game, b_term, b_trunc, &mut inf).expect("after_step");
             (reward, term, trunc) = (r, te, tr);
         }
         // HandSummaryWrapper: the score check (this record's last_score) or the counters at the episode end.

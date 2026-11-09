@@ -444,10 +444,10 @@ pub struct RunWrapperState {
 impl RunWrapperState {
     /// `RunWrapper.reset` after the base reset: `_blinds = 0`, `_max_ante = cache.ante`,
     /// `_prev_phase = cache.phase`, `_won = False`, `_agent_steps = 0`, `_action_counts = Counter()`.
-    pub fn reset(&mut self, game: &Game) {
+    pub fn reset(&mut self, game: &Game) -> Result<(), ObsError> {
         let st = StateSummary::of(game);
-        // int(state.ante): the engine's ante is a small whole number (an inf/nan would raise in Python).
-        let ante = py_int_i64(st.ante).expect("ante is finite");
+        // int(state.ante): the engine's ante is a whole number; an inf/nan raises as Python's int() does.
+        let ante = py_int_i64(st.ante)?;
         *self = RunWrapperState {
             blinds: 0,
             max_ante: ante,
@@ -456,6 +456,7 @@ impl RunWrapperState {
             agent_steps: 0,
             action_counts: Vec::new(),
         };
+        Ok(())
     }
 
     /// Before the base step on a table entry (not a dead end; `scripted` is never set in the envs ported):
@@ -483,10 +484,10 @@ impl RunWrapperState {
     /// After the base step (`balatro_wrappers.py:278-305`): the reward (`-0.02`, blind `+1`, ante `+1 x`, win `+10`
     /// / loss `-1`, truncation 0), the win check (`cache.won` = `game_state().won`), the episode-end `run/*` keys
     /// into `info`, `_prev_phase`. Returns `(reward, terminated, truncated)`.
-    pub fn after_step(&mut self, game: &Game, terminated: bool, truncated: bool, info: &mut Info) -> (f64, bool, bool) {
+    pub fn after_step(&mut self, game: &Game, terminated: bool, truncated: bool, info: &mut Info) -> Result<(f64, bool, bool), ObsError> {
         let st = StateSummary::of(game);
         let phase = st.phase;
-        let ante = py_int_i64(st.ante).expect("ante is finite");
+        let ante = py_int_i64(st.ante)?;
         let mut terminated = terminated;
         let mut reward = R_STEP;
         if self.prev_phase == "selecting_hand" && !matches!(phase, Phase::SelectingHand | Phase::GameOver) {
@@ -511,7 +512,7 @@ impl RunWrapperState {
             self.episode_end_info(info, won);
         }
         self.prev_phase = phase.name().to_owned();
-        (reward, terminated, truncated)
+        Ok((reward, terminated, truncated))
     }
 
     /// The dead end (`a >= len(table)`, `balatro_wrappers.py:270-274`): reward `r_step`, `(terminated, truncated)`
