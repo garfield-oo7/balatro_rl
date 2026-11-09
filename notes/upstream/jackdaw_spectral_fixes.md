@@ -307,6 +307,20 @@ nothing to file, no council needed. It suggested running the Rust engine from a 
 (done, section 3) and correcting an unverified CI claim (removed). The M4 slot facts were added after that review,
 on the owner's update. I checked them against the Lua and the 0.2.2 run in section 2.
 
+## 7. Review rules from 9 Nov 2026 (owner)
+
+- **No Fable sub-agents** (owner, 9 Nov; `~/.claude/AGENTS.md`, "No Fable sub-agents"). Fable is used only through
+  the built-in advisor tool. Independent reviews were moved to Opus 5.5.
+- **The council is now one reviewer, GPT-6.1-Sol** (owner, 9 Nov, about 18:20 SGT, relayed by the Rust port
+  coordinator): "message everything that is using the council method currently to just switch over to the sol 6,1
+  for the code review and not use opus anymore". For any further review round on this Spectral work or PR #45:
+  - Call T3 `delegate_task` with provider `codex`, model `gpt-6.1-sol`, `reasoningEffort` high and `serviceTier`
+    priority. The reviewer is read-only.
+  - Each round is a new task with a distinct `clientRequestId` and carries the earlier findings.
+  - No Opus 5.5 reviewer. The Opus rounds already done (section 5) stay on the record.
+  - Pass rule: Sol says AGREE with no open objection. After at most 3 rounds, the question goes to the owner.
+  - Check every Sol claim against the code. The built-in advisor tool is still allowed.
+
 ## Appendix: probe scripts
 
 The probe scripts live in `/tmp/spectral_fix_probe/` (`probe_m6_immolate.py` for the pin;
