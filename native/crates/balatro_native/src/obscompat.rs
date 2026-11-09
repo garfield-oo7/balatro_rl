@@ -430,7 +430,7 @@ pub fn hide_in_base_obs(glob: &mut [f32; D_GLOBAL], game: &Game) {
 // ---------------------------------------------------------------- RunWrapper
 
 /// RunWrapper's carried fields (`balatro_wrappers.py:189-195`, reset `:232-242`).
-#[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct RunWrapperState {
     pub blinds: i64,
     pub max_ante: i64,
@@ -439,6 +439,14 @@ pub struct RunWrapperState {
     pub agent_steps: i64,
     /// `Counter` in first-seen order: `ActionType(t).name` → count. `run/action_counts` is `dict(...)` of it.
     pub action_counts: Vec<(String, i64)>,
+}
+
+impl Default for RunWrapperState {
+    /// `RunWrapper.__init__` (`balatro_wrappers.py:189-195`): `_blinds = 0`, `_max_ante = 1`, `_prev_phase = ""`,
+    /// `_won = False`, `_agent_steps = 0`, `_action_counts = Counter()` (before the first reset).
+    fn default() -> Self {
+        RunWrapperState { blinds: 0, max_ante: 1, prev_phase: String::new(), won: false, agent_steps: 0, action_counts: Vec::new() }
+    }
 }
 
 impl RunWrapperState {
