@@ -127,7 +127,12 @@ Gates every 50k. Sol r3's note (ii), "the sidecar health path has not run on the
   7797fe76…, anchor 1,001,472, the recovery appended. The health reading at 1,101,472 after the recovery (approx_kl
   0.004703, clip 0.032202, last update at 1,100,112) equals the dict-route recovery smoke's (round 2 above) to every
   digit, across the native and dict routes.
-- **Dict route (official wheel), same TERM mid-training and recovery, to 1,101,472:** running; result below.
+- **Dict route (official wheel), same TERM mid-training and recovery, to 1,101,472 (20:34-21:03 UTC):** TERM after
+  the first health gate with only the 1,051,472 checkpoint: 0 trainers left, lock removed, no final.zip. RECOVER=1 ran
+  the pending stop gate, trained 50,000 steps at 63 steps/s, passed every gate at 1,101,472 and the final gate;
+  `lane_done`. Its two health readings equal the native run's to every digit (1,051,472: approx_kl 0.004376, clip
+  0.028147; 1,101,472 after the recovery: 0.004703, 0.032202). Both routes and the recovery path are now proven on
+  the Mac with the r2 code.
 
 ### Step 5: shop02 replayed on the Rust panel (b4349b6)
 
