@@ -44,6 +44,9 @@ fn stacked_obs<'py>(py: Python<'py>, rows: &[&Obs]) -> PyResult<Bound<'py, PyDic
         d.set_item("menu_discard", stacked(py, rows, |o| o.menu_discard.as_deref().expect("discard menu")))?;
         d.set_item("menu_discard_ratio", stacked(py, rows, |o| o.menu_discard_ratio.as_deref().expect("discard menu")))?;
     }
+    if rows.first().is_some_and(|o| o.shop_actions.is_some()) {
+        d.set_item("shop_actions", stacked(py, rows, |o| o.shop_actions.as_deref().expect("shop rows")))?;
+    }
     Ok(d)
 }
 
