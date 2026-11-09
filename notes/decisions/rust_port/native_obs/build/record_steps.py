@@ -9,6 +9,20 @@ Python route only: class flags (face-down in play, non-deterministic board, disc
 observation arrays, the table, both masks, the honest bounds, the discard seed, and the state carried across steps
 (ObsCompat, discard memo, numpy table RNG, episode/step counters, RunWrapper fields), for the pieces' Rust tests.
 
+Format 2 (W1, round 2; Sol build r1 findings 2 and 4): the header carries "format": 2; `canon` tags bools apart from
+ints (and int/str subclasses by type name); every record carries the full normalized carried state before (`ws_pre`)
+and after (`ws`) the reset or step: base counters and episode stats, the table RNG (PCG64 + buffered u32), ObsCompat's
+fields, the discard memo, `_scored`, the score counters, RunWrapper's fields, not_ported_count, and for shop03 the
+over-cap counters (floats by their bits, `float.hex`). An exception record carries the action, `ws_pre` and the state
+after the exception. A footer `{"end": true, "games": N}` closes a complete recording. Format-1 recordings (everything
+before round 2) must be re-recorded: the comparator refuses to mix formats.
+
+--seq U (G8, plan 10.3): per sequence c (seeds s1 = SEED0+2c, s2 = SEED0+2c+1): reset(seed=s1) and play; while the
+table RNG has not been consumed in an episode (state at the episode end != state at its start: default_rng(s1) for the
+seeded reset, the pre-reset state for an unseeded one), unseeded resets and play, at most --search-max episodes; then
+U unseeded resets, each played to the end; then reset(seed=s2) (explicit reseed) and one unseeded reset, played. A
+`{"seq": c, ...}` record lists the games and where the RNG was consumed (None: not within the cap).
+
 Drivers: ckpt:<path> (MaskablePPO deterministic), sampled:<path> (deterministic=False, torch.manual_seed(SEED0)),
 random (uniform over the mask, numpy default_rng(SEED0)). --chain K: reset(seed) then K-1 unseeded resets per chain
 (training's pattern: game seeds f"{prefix}_{n}", the table RNG continuing).
@@ -47,6 +61,8 @@ ap.add_argument("--factory", choices=["eval", "train"], default="eval", help="tr
 ap.add_argument("--index", type=int, default=0)
 ap.add_argument("--max-steps", type=int, default=600, help="the base env's step cap (G9: a short cap exercises truncation)")
 ap.add_argument("--dead-prob", type=float, default=0.0, help="random driver: chance of an out-of-table action (G9 dead end)")
+ap.add_argument("--seq", type=int, default=0, help="G8 sequence mode: U unseeded resets after the RNG-consuming episode")
+ap.add_argument("--search-max", type=int, default=25, help="--seq: episodes searched for RNG consumption")
 ap.add_argument("--tape", default=None, help="replay the actions of an earlier recording instead of a driver")
 args = ap.parse_args()
 
@@ -83,10 +99,15 @@ def canon(v):
         return {"__nd__": [v.dtype.str, list(v.shape), arr_hash("", v)]}
     if isinstance(v, np.generic):
         return {"__np__": [v.dtype.str, repr(v.item())]}
-    if isinstance(v, float):
+    if type(v) is bool:                 # format 2: True != 1 (Sol build r1 finding 4)
+        return {"__bool__": v}
+    if type(v) is float:
         return {"__f__": repr(v)}
-    if isinstance(v, (bool, int, str)) or v is None:
+    if type(v) in (int, str) or v is None:
         return v
+    if isinstance(v, (int, float, str)) and not (hasattr(v, "value") and type(v).__module__.startswith("enum")):
+        kind = int if isinstance(v, int) else float if isinstance(v, float) else str
+        return {"__sub__": [type(v).__name__, canon(kind(v))]}
     if isinstance(v, dict):
         d = {str(k): canon(v[k]) for k in sorted(v, key=str)}
         return d if type(v) is dict else {"__type__": type(v).__name__, "items": d}
@@ -257,34 +278,96 @@ def flags_and_fixture(want_fixture: bool) -> tuple[dict, dict]:
     return fl, fx
 
 
+def fb(x):
+    """A float by its bits (float.hex), None kept."""
+    return None if x is None else float(x).hex()
+
+
+def pint(v):
+    """A Python int as itself; any other type tagged so a type change shows."""
+    return v if type(v) is int or v is None else {"__type__": type(v).__name__, "v": repr(v)}
+
+
+def pstr(v):
+    return v if v is None or type(v) is str else {"__type__": type(v).__name__, "v": str(v)}
+
+
+def rng_list(st) -> list:
+    return [str(st["state"]["state"]), str(st["state"]["inc"]), int(st["has_uint32"]), int(st["uinteger"])]
+
+
 def wstate() -> dict:
-    """Carried state in one normalized form on both routes (G8)."""
+    """Carried state in one normalized form on both routes (G8, plan 10.3; Sol build r1 finding 2). Not included:
+    ObsCompat.enabled (always True), BalatroEnvironment.episode_length/_free_moves (Python only; step_count is),
+    RunWrapper._last_obs (an observation: returned, and compared, as the dead-end observation)."""
     if args.route == "python":
-        st = base._np_rng.bit_generator.state
         inner = base._inner
-        return {"game_seed": game_seed(), "episode_count": int(inner._episode_count), "step_count": int(inner._step_count),
-                "np_rng": [str(st["state"]["state"]), str(st["state"]["inc"]), int(st["has_uint32"]), int(st["uinteger"])],
-                "memo": hs.memo.value, "rw": [rw._blinds, rw._max_ante, rw._prev_phase, bool(rw._won), rw._agent_steps,
-                                               sorted(dict(rw._action_counts).items())],
-                "score_check": dict(hs.score_check)}
+        oc = base.obs_compat
+        r = oc._rec
+        lh, pv = oc._last_hand, oc._prev
+        out = {"game_seed": game_seed(), "episode_count": pint(inner._episode_count), "step_count": pint(inner._step_count),
+               "np_rng": rng_list(base._np_rng.bit_generator.state),
+               "ep_max_ante": fb(base._episode_max_ante), "ep_blinds": pint(base._episode_blinds_beaten),
+               "episode_ante": fb(inner.episode_ante), "episode_won": inner.episode_won,
+               "not_ported_count": pint(base.not_ported_count),
+               "oc": {"rec": [[fb(x) for x in r.blind_cols], fb(r.blind_chips), fb(r.chips), pint(r.hands_left),
+                              pint(r.discards_left), pstr(r.next_on_deck), r.after_boss],
+                      "active": oc._active, "post_round": oc._post_round,
+                      "last_hand": None if lh is None else [[fb(x) for x in lh[0]], fb(lh[1]), pstr(lh[2])],
+                      "prev": None if pv is None else [pstr(pv[0]), pint(pv[1]), pint(pv[2])],
+                      "rr": fb(oc._rr), "rr_read": oc._rr_read},
+               "memo": pint(hs.memo.value),
+               "scored": [[[pint(i) for i in c], [pint(v[0]), pint(v[1])]] for c, v in hs._scored.items()],
+               "score_check": [[k_, pint(v)] for k_, v in hs.score_check.items()],
+               "rw": [pint(rw._blinds), pint(rw._max_ante), pstr(rw._prev_phase), rw._won, pint(rw._agent_steps),
+                      [[k_, pint(v)] for k_, v in getattr(rw, "_action_counts", {}).items()]]}
+        if SHOP:
+            oc_ = env.over_cap
+            out["over_cap"] = [pint(oc_["shop"]), pint(oc_["pack_opening"]), sorted(set(oc_) - {"shop", "pack_opening"})]
+        return canon(out)
     n = env.native
     w = json.loads(n.wrapper_state_json())
-    rs_ = w["wrapper"]["run"]
+    b, wr = w["base"], w["wrapper"]
+    oc, rs_ = wr["obs_compat"], wr["run"]
+    r, lh, pv = oc["rec"], oc["last_hand"], oc["prev"]
     t = n.np_rng_state
-    return {"game_seed": n.game_seed, "episode_count": int(n.episode_count), "step_count": int(n.step_count),
-            "np_rng": [str(t[0]), str(t[1]), int(t[2]), int(t[3])], "memo": w["wrapper"]["memo"].get("value"),
-            "rw": [rs_.get("blinds"), rs_.get("max_ante"), rs_.get("prev_phase"), bool(rs_.get("won")), rs_.get("agent_steps"),
-                   sorted((k, v) for k, v in rs_.get("action_counts", []))],
-            "score_check": w["wrapper"]["score_check"]}
+    out = {"game_seed": n.game_seed, "episode_count": b["episode_count"], "step_count": b["step_count"],
+           "np_rng": [str(t[0]), str(t[1]), int(t[2]), int(t[3])],
+           "ep_max_ante": fb(b["ep_max_ante"]), "ep_blinds": b["ep_blinds"], "episode_ante": fb(n.episode_ante),
+           "episode_won": b["episode_won"], "not_ported_count": b["not_ported_count"],
+           "oc": {"rec": [[fb(x) for x in r["blind_cols"]], fb(r["blind_chips"]), fb(r["chips"]), r["hands_left"],
+                          r["discards_left"], r["next_on_deck"], r["after_boss"]],
+                  "active": oc["active"], "post_round": oc["post_round"],
+                  "last_hand": None if lh is None else [[fb(x) for x in lh["cols"]], fb(lh["blind_chips"]), lh["on_deck"]],
+                  "prev": None if pv is None else [pv["phase"], pv["hands"], pv["discards"]],
+                  "rr": fb(oc["rr"]), "rr_read": oc["rr_read"]},
+           "memo": wr["memo"]["value"],
+           # Python's _scored is a dict: a repeated combo keeps its first position and its last value
+           "scored": [[list(c), list(v)] for c, v in dict((tuple(c), tuple(v)) for c, v in wr["scored"]).items()],
+           "score_check": [[k_, wr["score_check"][k_]] for k_ in ("checks", "matches", "mismatch_random", "mismatch_view",
+                                                                   "mismatch_unexplained")],
+           "rw": [rs_["blinds"], rs_["max_ante"], rs_["prev_phase"], rs_["won"], rs_["agent_steps"],
+                  [[k_, v] for k_, v in rs_["action_counts"]]]}
+    if SHOP:
+        s_, p_ = n.over_cap
+        out["over_cap"] = [s_, p_, []]
+    return canon(out)
 
 
-def record(f, k, t, seed, a, obs, mask, r, term, trunc, info, raw: bool):
+def wstate_safe() -> dict:
+    try:
+        return wstate()
+    except Exception as e:  # noqa: BLE001 (recorded; a difference between routes then shows)
+        return {"__err__": f"{type(e).__name__}: {e}"[:300]}
+
+
+def record(f, k, t, seed, a, obs, mask, r, term, trunc, info, raw: bool, ws_pre=None):
     keys = sorted(obs)
     rec = {"k": k, "t": t, "seed": seed, "a": a,
            "obs": {key: arr_hash(key, obs[key]) for key in keys},
            "mask": h(np.ascontiguousarray(mask, dtype=bool).tobytes()),
            "r": None if r is None else repr(float(r)), "term": bool(term), "trunc": bool(trunc),
-           "info": canon(info), "ws": canon(wstate())}
+           "info": canon(info), "ws_pre": ws_pre, "ws": wstate_safe()}
     if args.route == "python":
         rec["table_h"] = h(json.dumps([fa_tuple(fa) for fa in base._action_table]).encode())
         rec["flags"], fx = flags_and_fixture(args.fixtures)
@@ -329,33 +412,76 @@ def game_seed() -> str | None:
 
 
 cur = {"k": 0, "t": 0}
+
+
+def rng_now() -> list:
+    if args.route == "python":
+        return rng_list(base._np_rng.bit_generator.state)
+    t = env.native.np_rng_state
+    return [str(t[0]), str(t[1]), int(t[2]), int(t[3])]
+
+
+def play(f, k: int, seed, label) -> bool:
+    """One reset (seeded when `seed` is given) and its episode to the end or an exception. Returns whether the table
+    RNG was consumed in it (start: default_rng(seed) for a seeded reset, the pre-reset state otherwise)."""
+    cap.update(bounds=None, dseed=None, subsample=[], perframe=[])
+    pre = wstate_safe()
+    start = rng_list(np.random.default_rng(seed).bit_generator.state) if seed is not None else rng_now()
+    obs, info = env.reset(seed=seed) if seed is not None else env.reset()
+    raw = (k % args.raw_every == 0)
+    record(f, k, 0, label, None, obs, env.action_masks(), None, False, False, info, raw, ws_pre=pre)
+    f.write(json.dumps({"k": k, "game_seed": game_seed()}) + "\n")
+    t, done = 0, False
+    while not done:
+        mask = env.action_masks()
+        cur.update(k=k, t=t)
+        a = choose(obs, mask)
+        cap.update(bounds=None, dseed=None, subsample=[], perframe=[])
+        pre = wstate_safe()
+        try:
+            obs, r, term, trunc, info = env.step(a)
+        except Exception as e:  # noqa: BLE001 (recorded: the native route must raise the same)
+            f.write(json.dumps({"k": k, "t": t + 1, "a": a, "exc": [type(e).__name__, str(e)[:500]],
+                                "ws_pre": pre, "ws": wstate_safe()}) + "\n")
+            break
+        t += 1
+        done = term or trunc
+        record(f, k, t, None, a, obs, env.action_masks(), r, term, trunc, info, raw, ws_pre=pre)
+    return rng_now() != start
+
+
 # ---------------------------------------------------------------- main loop
 out = Path(args.out)
 out.parent.mkdir(parents=True, exist_ok=True)
 with gzip.open(out, "wt") as f:
-    f.write(json.dumps({"header": vars(args), "route": route_label, "provenance": provenance()}) + "\n")
+    f.write(json.dumps({"header": vars(args), "format": 2, "route": route_label, "provenance": provenance()}) + "\n")
     k = 0
-    for c in range(args.ngames):
-        seed = check_seed(args.seed0 + c)
-        for j in range(args.chain):
-            cap.update(bounds=None, dseed=None, subsample=[], perframe=[])
-            obs, info = env.reset(seed=seed) if j == 0 else env.reset()
-            raw = (k % args.raw_every == 0)
-            record(f, k, 0, seed if j == 0 else f"chain{j}", None, obs, env.action_masks(), None, False, False, info, raw)
-            f.write(json.dumps({"k": k, "game_seed": game_seed()}) + "\n")
-            t, done = 0, False
-            while not done:
-                mask = env.action_masks()
-                cur.update(k=k, t=t)
-                a = choose(obs, mask)
-                cap.update(bounds=None, dseed=None, subsample=[], perframe=[])
-                try:
-                    obs, r, term, trunc, info = env.step(a)
-                except Exception as e:  # noqa: BLE001 (recorded: the native route must raise the same)
-                    f.write(json.dumps({"k": k, "t": t + 1, "a": a, "exc": [type(e).__name__, str(e)[:500]]}) + "\n")
-                    break
-                t += 1
-                done = term or trunc
-                record(f, k, t, None, a, obs, env.action_masks(), r, term, trunc, info, raw)
-            k += 1
+    if args.seq:
+        for c in range(args.ngames):
+            s1, s2 = check_seed(args.seed0 + 2 * c), check_seed(args.seed0 + 2 * c + 1)
+            games, cons = [], []
+
+            def run(seed, label):
+                global k
+                games.append(k)
+                cons.append(play(f, k, seed, label))
+                k += 1
+            run(s1, s1)
+            i = 0
+            while not cons[-1] and i < args.search_max:
+                i += 1
+                run(None, f"search{i}")
+            at = i if cons[-1] else None
+            for j in range(args.seq):
+                run(None, f"unseeded{j + 1}")
+            run(s2, s2)
+            run(None, "after_reseed")
+            f.write(json.dumps({"seq": c, "seeds": [s1, s2], "games": games, "consumed_at": at, "consumed": cons}) + "\n")
+    else:
+        for c in range(args.ngames):
+            seed = check_seed(args.seed0 + c)
+            for j in range(args.chain):
+                play(f, k, seed if j == 0 else None, seed if j == 0 else f"chain{j}")
+                k += 1
+    f.write(json.dumps({"end": True, "games": k}) + "\n")
 print(json.dumps({"out": str(out), "games": k, "route": route_label}))
