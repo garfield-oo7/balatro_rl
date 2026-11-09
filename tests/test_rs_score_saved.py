@@ -279,3 +279,26 @@ def test_empty_hand_and_deck_rule_fix_candidate(fid, rs_phase, rs_saved):
     g.step(PlayHand(card_indices=tuple(wh["view_combo"])))
     assert str(g.phase) == rs_phase and g.won is False and int(g.last_score.total) == real["total"]
     assert ("j_mr_bones" in [j.key for j in g.jokers]) is False
+
+
+@pytest.mark.parametrize("fid", ["sv16_empty_bones", "sv16_empty_no_bones"])
+def test_empty_hand_and_deck_switched_off_control(fid):
+    """G36's switched-off control (Stage 2 council round 2, Sol): move one discarded card back into the hand so the play
+    no longer exhausts hand and deck, keep the empty deck and the same five-card combo. Neither board has a held-card
+    scoring effect (Mr. Bones only, or no joker), so the combo's score is unchanged. Rust then equals 42404f6's original
+    fixture on all 11 fields with `saved` False, and the real step stays in hand play with one card left. This isolates
+    the exhaustion trigger as the only cause of the G36 difference."""
+    import copy
+    rs.set_rng_mode("copy")
+    rec = recs()[fid]
+    d = copy.deepcopy(T.snap_of(rec))
+    d["areas"]["hand"].append(d["areas"]["discard"].pop())
+    g = Game.from_dict(d)
+    sc = rs.Scorer(g, view="honest")
+    cb = rec["whole_hand"]
+    lo, hi = sc.bounds(cb["view_combo"], full=True)
+    for name, got in (("low", lo), ("high", hi)):
+        assert not T.diff_fields(cb[name], got, sc._d), (name, T.diff_fields(cb[name], got, sc._d))
+        assert got.saved is False
+    g.step(PlayHand(card_indices=tuple(cb["view_combo"])))
+    assert str(g.phase) == "selecting_hand" and len(g.hand) == 1
