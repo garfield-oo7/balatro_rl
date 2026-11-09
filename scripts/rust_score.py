@@ -583,8 +583,11 @@ class Scorer:
     def _init_api(self, g: Game, hand: list | None) -> bool:
         """Build the base board on `g.clone()` with the view's edits in _edited_dict's order (the swap, the counters,
         The Hook, then Cerulean Bell on the resulting hand), or return False where the API does not apply: the
-        independent RNG, a phase other than selecting_hand, a face-down hand card the view drops, or a refused swap."""
+        independent RNG, a phase other than selecting_hand, a node holder marked `dict_only`, a face-down hand card the
+        view drops, or a refused swap."""
         if self.seed is not None or self._phase != "selecting_hand":
+            return False
+        if getattr(g, "dict_only", False):  # a lookahead node whose board deck is edited in its dict (SHORT_NODE_FIX)
             return False
         with _guarded(self.live):
             if self.view.drop_face_down and any(c.get("facing") == "back" for c in g._view("hand")):  # noqa: SLF001

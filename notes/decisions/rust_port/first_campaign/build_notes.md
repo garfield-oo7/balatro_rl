@@ -51,7 +51,107 @@ Mac (15 cores), mirror `~/jru/wt_first` at 5e569b7, official wheel (`cded1ff5…
   would finish shop03 in about 5.6 h.
 - Learner threads were 2 in every Rust reading; the old-engine reading uses the same flags.
 
-The lane recovery smoke (after the Sol r1 fixes) is below.
+### Lane recovery smoke (Mac, ~/jru/wt_fc_smoke, code ed3a05e, LANE_TOTAL 1,101,472, GATE_EVERY 50k)
+
+- **Round 1 (TERM test), passed:** a TERM to the lane during training killed the trainer's process group (0 workers
+  left), removed the lock and left the 1,051,472 milestone with its sidecar. The manifest kept `init_from`
+  (sha256 7797fe76…, shop02_s1) and the anchor 1,001,472.
+- **Round 2 (RECOVER=1), passed, 9 Nov 19:34-19:48 UTC:** the lane resumed from `ppo_1051472_steps.zip` under the
+  watcher, trained to 1,101,472 at 63 steps/s, and passed untrunk, health (approx_kl 0.0047, clip 0.032 over 12
+  updates) and stop (training blinds 12.21 against the reference 12.08) at 1,101,472, then the final untrunk gate;
+  drift readouts ran at both milestones and the final. It wrote `lane_done`, left 0 processes, and appended the
+  recovery to the manifest. Its "trained shop03_s1: EOFError" line was the round-1 log's last line (the TERM test
+  killed the workers on purpose): the lane read `<name>.log` after a recovery that writes `<name>.resume.log`. Fixed
+  with the r2 fixes below; cosmetic only.
+- Round 2 ran the pre-r2 code. The r2 changes (fail-closed `lane_done`, health from the sidecar) are covered by tests,
+  not by a second Mac smoke.
+
+### Sol code review round 2: OBJECT, 4 findings, all fixed
+
+1. **Missing milestone could still give `lane_done`.** The lane now computes the required milestones (targets at or
+   below TOTAL), exits 1 if a required sidecar is missing, and writes `lane_done` only when every required gate has a
+   pass record. Test: a finished folder without the 500k sidecar exits 1 with no `lane_done`; a complete one is done.
+2. **Recovery could drop the last update from the health gate.** The trainer's milestone callback now records each
+   update's approx_kl and clip fraction (read from SB3's logger at the next rollout's start, where they sit before the
+   late dump) and writes the last 12 into each milestone sidecar; a recovery reloads that history. `health` reads the
+   sidecar and treats a missing one or fewer than 12 updates as a broken check. Tests: the last update before the
+   checkpoint counts and fires; a recovery keeps the history across the boundary.
+3. **Panel cache not bound to model or engine.** Each cached game stores an identity (model zip sha256, engine wheel
+   and hash, flags); a cache with another or no identity is refused, chunks with different identities do not merge,
+   and the identity goes into `results.json`, `shop_baseline/<agent>/identity.json` and the summary note.
+4. **Stale event files.** `events.csv`, `hand_events.csv` and `visits.csv` are rewritten on every recording, header-only
+   when empty. Test: a second recording with no events leaves no rows from the first.
+
+Tests: 41 passed across `test_rs_shop_panel.py`, `test_shop03_checks.py`, `test_rs_first_campaign.py` and
+`test_rs_scripts.py` (Linux core 5).
+
+### Native-route training smoke (measurement only; coordinator, 10 Nov)
+
+Mac, 9 Nov 20:15-20:19 UTC, `build/native_smoke_mac.sh` (f1da1a3) in ~/jru/wt_native_smoke (copy of the native
+thread's mirror at 3db33a7; 1c6379c adds notes only), python `~/jru/native_obs/int/venv`. Each run's manifest records `route: native`, module sha256 715f9343…, jackdaw
+source cb107f4 and 4 native threads (repo_commit and native_tree are null from a non-git copy); the native thread
+states that module was built from native/ tree e0a29841, the same in 1c6379c. jackdaw 0.2.3+scoreapi.597d581. Same flags as
+the dict-route smoke (5 envs, 2 learner threads, warm start from shop02_sK) plus `--native`; 30,720 steps per copy;
+output under /tmp/jru/fc_native, never evaluated.
+
+| Native route | steps/s per copy (incl. training) | dict route, same layout |
+|---|---|---|
+| 1 copy, 5 envs | **673** | 62 |
+| 3 copies side by side, 5 envs each | 456, 459, 457 (1,372 in total) | not measured at 3 x 5 (3 x 3: 49, 56, 50; 2 x 5: 58, 63) |
+
+- **Same training, bit for bit as far as the log shows:** all 12 logged rows of the native 1-copy run equal the dict
+  route's (`/tmp/jru/fc/one/one.log`, seed 1) on approx_kl, clip fraction, value loss, episodes and agent steps,
+  first update included (approx_kl 0.004725212, clip 0.0298). In the 3-copy run, s1's 12 rows equal the 1-copy run's;
+  s2 and s3 match none of them (their own seeds and start models).
+- **Mac load:** 1-minute load 5.6-7.8 during the runs, with other threads' jobs (3 pytest gates and a native
+  record_steps job) already running before.
+- About 10.9x the dict route and 2.7x the old Python engine (251). A 1M-step copy would take about 25 min alone, or
+  about 37 min with three side by side.
+- Still measurement only: Sol's native build review r1 is OBJECT (evidence gaps). The engine choice for shop03 is
+  owner Q10 (pre-registration OPEN 1).
+
+### Lane smokes on the Mac after the r2 fixes (coordinator item 3b, 10 Nov; measurement only)
+
+Code: a throwaway merge of 477bb87 (this branch, with the `NATIVE=1` opt-in) and native-wire 1c6379c, not committed
+on either branch, mirrored to ~/jru/wt_nlane; scripts `build/nlane_smoke_mac.sh` and `build/lane_smoke2_mac.sh`.
+Gates every 50k. Sol r3's note (ii), "the sidecar health path has not run on the Mac", is closed by these.
+
+- **Native, to 1,101,472 (20:26-20:28 UTC):** every gate passed, `lane_done` written. Health read the last update
+  before each checkpoint from its sidecar (update ending at 1,050,112 for the 1,051,472 gate; 1,101,312 for 1,101,472).
+  The TERM arrived after training had already reached 1,101,472, so its RECOVER trained 0 steps: it proved the gate
+  persistence and lock cleanup, not a mid-training recovery.
+- **Native, TERM mid-training, to 1,151,472 (20:29-20:34 UTC):** TERM right after the first health gate, with only
+  the 1,051,472 checkpoint saved and its stop gate still pending: 0 trainers left, lock removed, no final.zip. RECOVER=1
+  ran the pending stop gate, trained 100,000 steps at 755 steps/s and passed untrunk, health and stop at 1,101,472
+  and 1,151,472, then the final gate; `lane_done`. Manifest: engine route native, module 715f9343…, init_from
+  7797fe76…, anchor 1,001,472, the recovery appended. The health reading at 1,101,472 after the recovery (approx_kl
+  0.004703, clip 0.032202, last update at 1,100,112) equals the dict-route recovery smoke's (round 2 above) to every
+  digit, across the native and dict routes.
+- **Dict route (official wheel), same TERM mid-training and recovery, to 1,101,472 (20:34-21:03 UTC):** TERM after
+  the first health gate with only the 1,051,472 checkpoint: 0 trainers left, lock removed, no final.zip. RECOVER=1 ran
+  the pending stop gate, trained 50,000 steps at 63 steps/s, passed every gate at 1,101,472 and the final gate;
+  `lane_done`. Its two health readings equal the native run's to every digit (1,051,472: approx_kl 0.004376, clip
+  0.028147; 1,101,472 after the recovery: 0.004703, 0.032202). Both routes and the recovery path are now proven on
+  the Mac with the r2 code.
+
+### Step 5: shop02 replayed on the Rust panel (b4349b6)
+
+Mac, ~/jru/wt_first (mirror of 0ea69e1), official wheel. (a) `reevaluate.py --agents shop02_s1 shop02_s2 shop02_s3
+--workers 3 --worker-threads 1`, 15 min; then (b) `rust_shop_panel.py ... --arms A --chunks 2 --workers 6 --record`.
+
+| copy | 42404f6 | Rust 0.2.3 | paired diff (95% CI) | seeds unchanged | wins old/new |
+|---|---|---|---|---|---|
+| shop02_s1 | 13.07 | 13.08 | +0.00 (±0.01) | 299/300 | 2/2 |
+| shop02_s2 | 13.06 | 13.08 | +0.02 (±0.05) | 297/300 | 1/1 |
+| shop02_s3 | 13.60 | 13.59 | −0.01 (±0.08) | 293/300 | 2/2 |
+
+- The score check in the summary notes (7290/7318 etc.) compares the observation's own scored-hand summary with the
+  Rust engine's result in the same game, not the old engine with the new; the "view" cases are the documented ones
+  (Acrobat/Dusk read hands left; The Hook discards first), 0 unexplained. (Corrects the first owner message, which
+  called it agreement with the old engine.)
+- Arm A equals the plain rows on all 900 games. Ectoplasm appears in no event at all (shop, packs or blinds) in the
+  900 games; hand-phase events 12 / 96 / 24, nearly all SellJoker.
+- data/ hashes before and after: only new files under data/jackdaw_0.2.3/.
 
 ## Step 8: the "+ C" panel driver
 
@@ -73,8 +173,12 @@ The lane recovery smoke (after the Sol r1 fixes) is below.
 
 ## Open points
 
-1. **Recovery smoke** (lane on the Mac, kill mid-run, `RECOVER=1`): running; result below when it ends.
-2. **Sol code review round 2** on the fixes (e80d0aa, dd014c9) and step 8 (cc677db): after the recovery smoke.
+1. **Recovery smoke:** passed (above).
+2. **Sol code review: round 3 AGREE** (`sol_code_review_r3.md`, on 0ea69e1): all r1 and r2 findings resolved. Two
+   non-blocking notes kept here: (i) the panel cache identity covers model, engine and flags, not the driver's own
+   code, so after any code change a resumable `--out` folder must be new; (ii) the sidecar history was checked by tests
+   and synthetic SB3 logger runs, not by a Mac smoke, and a sidecar from before 0ea69e1 (no history) fails closed, so it
+   is not a production recovery point.
 3. **Drift readout subsets are small.** 20 games per seed give 779-845 hand decisions, but only 0-6 where shop02 sold a
    joker or used a consumable, so those two splits are anecdotes, not rates. More games (or seeds 796401+) would cost
    about 3 min per 20 games per seed on one core.

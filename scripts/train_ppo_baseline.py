@@ -200,24 +200,40 @@ def stats_callback(window: int = 200, dead_end_log: Path | None = None):
 MILESTONE = 50_000
 
 
+HEALTH_HISTORY = 12                  # updates kept in each milestone sidecar (shop03's update-health rule)
+
+
 def milestone_callback(save_dir: Path, anchor: int, every: int = MILESTONE):
     """Checkpoints at the campaign's milestones anchor + k * every, named by the milestone, whatever the env count
     (a warm start's anchor is the start zip's counter, 1,001,472 for shop02). SB3's CheckpointCallback saves every
     floor(every / n_envs) calls, so with 3, 6 or 7 envs its names drift off the milestones (first Rust campaign, Sol code
-    review r1 finding 1). The save happens at the first step at or past the milestone; the actual counter goes in
-    ppo_<milestone>_steps.json beside the zip."""
+    review r1 finding 1). The save happens at the first step at or past the milestone; the sidecar
+    ppo_<milestone>_steps.json is written after the zip and holds the actual counter and the last HEALTH_HISTORY updates
+    finished before the save: [n_updates, num_timesteps, approx_kl, clip_fraction], read from SB3's logger when the next
+    rollout starts (train() records them there; TensorBoard only gets them one rollout later). A recovery reloads the
+    history of the checkpoint it resumes, so no update is lost at the boundary (Sol r2 finding 2)."""
     from stable_baselines3.common.callbacks import BaseCallback
 
     class MilestoneCheckpoint(BaseCallback):
         def _on_training_start(self) -> None:
             self.next = anchor + ((self.num_timesteps - anchor) // every + 1) * every
             save_dir.mkdir(parents=True, exist_ok=True)
+            prev = save_dir / f"ppo_{self.next - every}_steps.json"
+            self.history = json.loads(prev.read_text()).get("updates", []) if prev.exists() else []
+
+        def _on_rollout_start(self) -> None:
+            v = self.model.logger.name_to_value
+            n = int(getattr(self.model, "_n_updates", 0))
+            if "train/approx_kl" in v and (not self.history or self.history[-1][0] != n):
+                self.history.append([n, int(self.num_timesteps), float(v["train/approx_kl"]), float(v["train/clip_fraction"])])
+                self.history = self.history[-HEALTH_HISTORY:]
 
         def _on_step(self) -> bool:
             if self.num_timesteps >= self.next:
                 self.model.save(str(save_dir / f"ppo_{self.next}_steps"))
                 (save_dir / f"ppo_{self.next}_steps.json").write_text(
-                    json.dumps({"milestone": self.next, "num_timesteps": self.num_timesteps, "anchor": anchor}))
+                    json.dumps({"milestone": self.next, "num_timesteps": self.num_timesteps, "anchor": anchor,
+                                "updates": self.history}))
                 while self.next <= self.num_timesteps:
                     self.next += every
             return True

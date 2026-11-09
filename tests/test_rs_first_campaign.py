@@ -218,6 +218,47 @@ def test_milestone_checkpoints_are_named_by_milestone_whatever_the_env_count(tmp
     assert cb2.next == 1_151_472
 
 
+def test_milestone_sidecars_carry_the_update_history_across_a_recovery(tmp_path):
+    """Sol r2 finding 2: each update's approx_kl and clip fraction are read at the next rollout's start (SB3 logs them
+    one rollout late) and saved with the milestone; a recovery reloads that history, so the update finished just before
+    the checkpoint is never lost to the restarted logger."""
+    import types
+    import train_ppo_baseline as t
+
+    class FakeModel:
+        def __init__(self):
+            self.logger, self._n_updates = types.SimpleNamespace(name_to_value={}), 0
+
+        def save(self, path):
+            Path(str(path) + ".zip").write_bytes(b"z")
+
+    def run(cb, steps, kl_of):
+        for n in steps:
+            cb.num_timesteps = n
+            if (n - 1_001_472) % 2560 == 0:                        # a rollout ends, an update runs, the next starts
+                cb.model._n_updates += 1
+                cb.model.logger.name_to_value = {"train/approx_kl": kl_of(cb.model._n_updates), "train/clip_fraction": 0.03}
+                cb._on_rollout_start()
+            cb._on_step()
+
+    cb = t.milestone_callback(tmp_path / "ckpt", anchor=1_001_472)
+    cb.model, cb.num_timesteps = FakeModel(), 1_001_472
+    cb._on_training_start()
+    run(cb, range(1_001_477, 1_052_000, 5), lambda u: 0.30 if u == 19 else 0.005)    # update 19 is the last one in
+    side = json.loads((tmp_path / "ckpt" / "ppo_1051472_steps.json").read_text())
+    assert [u[0] for u in side["updates"]] == list(range(8, 20)) and side["updates"][-1][2] == 0.30
+    cb2 = t.milestone_callback(tmp_path / "ckpt", anchor=1_001_472)  # recovery from that checkpoint: a fresh logger
+    m = FakeModel()
+    m._n_updates = 19
+    cb2.model, cb2.num_timesteps = m, side["num_timesteps"]
+    cb2._on_training_start()
+    cb2._on_rollout_start()                                        # nothing logged yet: no new entry
+    assert cb2.history == side["updates"]
+    run(cb2, range(side["num_timesteps"] + 5, 1_102_000, 5), lambda u: 0.005)
+    later = json.loads((tmp_path / "ckpt" / "ppo_1101472_steps.json").read_text())["updates"]
+    assert len(later) == 12 and later[0][0] > 19
+
+
 LANE = ROOT / "scripts" / "shop03_mac_lanes.sh"
 
 
@@ -290,3 +331,45 @@ def test_lane_term_kills_the_trainer_group_and_unlocks(tmp_path):
     left = subprocess.run(["pgrep", "-f", "sleep 30[01]"], capture_output=True, text=True).stdout.split()
     assert not left, f"trainer children left running: {left}"
     assert not lock.exists()
+
+
+def test_lane_fails_closed_when_a_required_milestone_is_missing(tmp_path):
+    """Sol r2 finding 1: a folder with final.zip but no 500k sidecar must not be marked done; with every milestone
+    present and every check passing, it is."""
+    for case, have in (("missing", (1251472, 1751472)), ("complete", (1251472, 1501472, 1751472))):
+        root, run = _lane(tmp_path / case, "shop03", "1", DRY="")
+        d = root / "runs" / "jackdaw_0.2.3" / "shop03_s1"
+        (d / "ckpt").mkdir(parents=True)
+        (d / "final.zip").write_bytes(b"z")
+        for n in have:
+            (d / "ckpt" / f"ppo_{n}_steps.zip").write_bytes(b"z")
+            (d / "ckpt" / f"ppo_{n}_steps.json").write_text("{}")
+        r = run()
+        log = (root / "logs" / "first_campaign" / "shop03_lanes.log").read_text()
+        done = (root / "runs" / "jackdaw_0.2.3" / "shop03_s1.gates" / "lane_done").exists()
+        if case == "missing":
+            assert r.returncode == 1 and not done and "required milestone 1501472" in log, log
+        else:
+            assert r.returncode == 0 and done and "done shop03_s1" in log, log
+
+
+def test_lane_native_opt_in_swaps_the_vec_env_and_uses_the_interpreters_run_folder(tmp_path):
+    """NATIVE=1 (owner Q10 opt-in): --native instead of --subproc, the same 5 envs (the rollout size is part of the
+    recipe), runs under the installed jackdaw's folder; an interpreter without balatro_native is refused."""
+    fake = tmp_path / "fakepy"
+    fake.write_text('#!/usr/bin/env bash\ncase "$*" in *version*) echo "0.2.3+scoreapi.597d581";; esac\nexit 0\n')
+    fake.chmod(0o755)
+    root, run = _lane(tmp_path / "n", "shop02x", "2", NATIVE="1", PY=str(fake))
+    (root / "runs" / "shop02_s2").mkdir(parents=True)
+    (root / "runs" / "shop02_s2" / "final.zip").write_bytes(b"z")
+    out = run().stdout
+    assert "--native --native-threads 4" in out and "--subproc" not in out and "--n-envs 5" in out, out
+    assert "--freeze-trunk" in out and (root / "runs" / "jackdaw_0.2.3+scoreapi.597d581").is_dir()
+    no_native = tmp_path / "nopy"
+    no_native.write_text("#!/usr/bin/env bash\nexit 1\n")
+    no_native.chmod(0o755)
+    _, run2 = _lane(tmp_path / "m", "shop03", "1", NATIVE="1", PY=str(no_native))
+    r = run2()
+    assert r.returncode == 2 and "cannot import balatro_native" in r.stdout
+    _, run3 = _lane(tmp_path / "d", "shop03", "1")
+    assert "--subproc" in run3().stdout                                 # the default is unchanged

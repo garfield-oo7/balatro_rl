@@ -118,22 +118,24 @@ class DecisionLive:
             areas["hand"] = [c for c in areas["hand"] if c["sort_id"] not in gone]
             areas["discard"] = list(areas["discard"]) + out
         d["areas"] = areas
-        return _NodeLive(self.game, d)
+        # the deck edit above lives in the node's dict only: the score API route (rust_score.Scorer._init_api) builds
+        # its board on the live game's clone and would not see it, so a short node takes the dict route
+        return _NodeLive(self.game, d, dict_only=SHORT_NODE_FIX and short > 0)
 
 
 class _NodeLive:
     """`rust_score._live_game(holder)` is `holder.game`: here the live game with `to_dict()` answered by the node copy
     (taken once, by the Scorer's build)."""
 
-    def __init__(self, game: Any, d: dict) -> None:
-        self.game = _NodeGame(game, d)
+    def __init__(self, game: Any, d: dict, dict_only: bool = False) -> None:
+        self.game = _NodeGame(game, d, dict_only)
 
 
 class _NodeGame:
-    __slots__ = ("_g", "_d")
+    __slots__ = ("_g", "_d", "dict_only")
 
-    def __init__(self, g: Any, d: dict) -> None:
-        self._g, self._d = g, d
+    def __init__(self, g: Any, d: dict, dict_only: bool = False) -> None:
+        self._g, self._d, self.dict_only = g, d, dict_only
 
     def to_dict(self) -> dict:
         d, self._d = self._d, None
