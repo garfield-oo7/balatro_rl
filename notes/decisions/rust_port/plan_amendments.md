@@ -49,3 +49,51 @@ The frozen plan file stays unchanged. Each amendment below names its source and 
   - It must be bit-equal to Stage 2's and Stage 3's recorded outputs.
   - It needs its own facts, advisor and plan, and the owner's approval before it is built.
 - **Relayed to:** the score API build thread (`mcp:9edc5e71…`), with steer `jru-owner-scoreapi-allrust-1`.
+
+## A5 (owner, 9 Nov 2026, about 18:20 SGT): the port must match or beat 42404f6's speed
+
+- **The owner's words:** "ensure that at the very least match or even better outperform the old python engine, because
+  in addition to being faithful to the game I moved over to rust cause of the speed improvement that comes with rust".
+- **What changes:** speed becomes a gate. The frozen plan said speed is not part of "done" (decision 16 in
+  `stage2.md`). Now Stage 6 (switching `main`) requires the Rust port to match or beat 42404f6 on the same machine and
+  with the same method:
+  - **Main row:** steps per second of the training environments on checkpoint-driven play, using the run07_s1 and
+    run10_s1 drivers from `stage2/build/c12/`. Random play does not count; it meets almost no random boards (Opus r1
+    R2).
+  - **Secondary rows:** shop C cost per visit and lookahead cost per decision. Stages 5 and 7 pay these.
+- **Known gap:** the score API thread estimates run07 at about 550-650 steps/s after the first part, against 1,067 on
+  42404f6. A5 is therefore not met by the first part alone. After the first part's gates, a checkpoint-driven run07 step
+  is profiled end to end, to choose the next piece to move into Rust: the A4 batch call, the observation and feature
+  encoding, or the wrapper.
+
+## A6 (owner, 9 Nov 2026, about 18:20 SGT): fewer tests and less scaffolding
+
+- **The owner's words:** "reduce the number of smoke tests and everything that you are doing, we have a lot of
+  scaffolding and tests that we run, reduce the number of testing".
+- **Cuts decided by the coordinator** (these remove duplication; no check of correctness is lost):
+  1. One full gate run per stage, on the Mac. No Linux duplicate, and no coordinator rerun of a helper's full tests:
+     the coordinator reads the Mac gate log and spot-checks one file.
+  2. Builders run only their own test files before finishing. The full gate runs once, at stage end.
+  3. A failing negative control written before each helper or unit test is no longer required. The mutation controls
+     on the gate comparisons stay, because they stop a comparison from passing vacuously.
+  4. Stage 3 step 13: the 26 old Stage 3 test files are not all ported. Only behaviour that no A or T gate covers is
+     ported, with one table "old test -> covered by".
+  5. Stage 3 step 12: lookahead + C T on 10 seeds instead of 30 (about 2.4 h per engine saved). Greedy + C stays at 30.
+  6. Stage 4: the wrong-hash install check runs once per machine with one installer, and the Mac smoke test is a subset.
+  7. The speed table becomes a gate deliverable (A5), not a footnote.
+- **Not cut without the owner's answer:** rule 1, the exact match against 42404f6 on the A and T gates (owner question
+  round, 9 Nov).
+- Builders A and B keep their current briefs; their remaining test cost is minutes. The cuts apply from the steps 10-14
+  brief and Stage 4.
+
+## A7 (owner, 9 Nov 2026, about 18:20 SGT): reviews by GPT-6.1-Sol only
+
+- **The owner's words:** "message everything that is using the council method currently to just switch over to the sol
+  6,1 for the code review and not use opus anymore".
+- **What changes:** owner rule 2 (two reviewers, both AGREE) becomes one reviewer, GPT-6.1-Sol (delegate_task `codex`,
+  `gpt-6.1-sol`, reasoningEffort high, serviceTier priority). A stage passes when Sol says AGREE with no open
+  objection. At most 3 rounds, then the owner. Finished Opus reviews stay on the record.
+- **Reading applied:** every council and independent review, not only code reviews. The owner can narrow this.
+- **Threads told** (9 Nov, about 18:25 SGT): the score API planning thread `mcp:e5c8a687…`, the score API build thread
+  `mcp:9edc5e71…`, and the Spectral threads `mcp:ea9d8f15…` and `mcp:ccd17125…` (PR #45). This coordinator applies it
+  from Stage 3's gate on.
