@@ -30,7 +30,7 @@ pyo3::create_exception!(
 );
 pyo3::create_exception!(_native, UnsupportedError, PyRuntimeError, "A state the native port does not reproduce.");
 
-fn err(e: ObsError) -> PyErr {
+pub(crate) fn err(e: ObsError) -> PyErr {
     match e {
         ObsError::Illegal(m) => IllegalActionError::new_err(m),
         ObsError::NotPorted(m) => NotPortedError::new_err(m),
@@ -53,7 +53,7 @@ fn f32_bytes<'py>(py: Python<'py>, v: &[f32]) -> Bound<'py, PyByteArray> {
     .expect("bytearray")
 }
 
-fn bool_bytes<'py>(py: Python<'py>, v: &[bool]) -> Bound<'py, PyByteArray> {
+pub(crate) fn bool_bytes<'py>(py: Python<'py>, v: &[bool]) -> Bound<'py, PyByteArray> {
     let b: Vec<u8> = v.iter().map(|&x| u8::from(x)).collect();
     PyByteArray::new(py, &b)
 }
@@ -67,7 +67,7 @@ fn base_obs_dict<'py>(py: Python<'py>, o: &BaseObs, d: &Bound<'py, PyDict>) -> P
     Ok(())
 }
 
-fn obs_dict<'py>(py: Python<'py>, o: &Obs) -> PyResult<Bound<'py, PyDict>> {
+pub(crate) fn obs_dict<'py>(py: Python<'py>, o: &Obs) -> PyResult<Bound<'py, PyDict>> {
     let d = PyDict::new(py);
     base_obs_dict(py, &o.base, &d)?;
     d.set_item("hand_summary", f32_bytes(py, &o.hand_summary))?;
@@ -111,7 +111,7 @@ fn info_value<'py>(py: Python<'py>, v: &InfoValue) -> PyResult<Bound<'py, PyAny>
     })
 }
 
-fn info_dict<'py>(py: Python<'py>, info: &[(String, InfoValue)]) -> PyResult<Bound<'py, PyDict>> {
+pub(crate) fn info_dict<'py>(py: Python<'py>, info: &[(String, InfoValue)]) -> PyResult<Bound<'py, PyDict>> {
     let d = PyDict::new(py);
     for (k, v) in info {
         d.set_item(k, info_value(py, v)?)?;
@@ -123,7 +123,7 @@ fn entry(t: u8, e: Option<u32>, cards: Option<Vec<u32>>) -> TableEntry {
     TableEntry::new(t, e, cards)
 }
 
-fn table_list<'py>(py: Python<'py>, table: &[TableEntry]) -> PyResult<Bound<'py, PyList>> {
+pub(crate) fn table_list<'py>(py: Python<'py>, table: &[TableEntry]) -> PyResult<Bound<'py, PyList>> {
     let items: Vec<_> = table
         .iter()
         .map(|t| (t.action_type, t.entity, t.cards.clone()).into_pyobject(py).map(Bound::into_any))
@@ -131,17 +131,17 @@ fn table_list<'py>(py: Python<'py>, table: &[TableEntry]) -> PyResult<Bound<'py,
     PyList::new(py, items)
 }
 
-type RngTuple = (u128, u128, bool, u32);
+pub(crate) type RngTuple = (u128, u128, bool, u32);
 
-fn rng_tuple(s: NpRngState) -> RngTuple {
+pub(crate) fn rng_tuple(s: NpRngState) -> RngTuple {
     (s.state, s.inc, s.has_uint32, s.uinteger)
 }
 
-fn rng_from_tuple(t: RngTuple) -> NpRngState {
+pub(crate) fn rng_from_tuple(t: RngTuple) -> NpRngState {
     NpRngState { state: t.0, inc: t.1, has_uint32: t.2, uinteger: t.3 }
 }
 
-fn make_base(seed_prefix: &str, max_steps: u64, rng_seed: Option<u128>) -> BaseEnv {
+pub(crate) fn make_base(seed_prefix: &str, max_steps: u64, rng_seed: Option<u128>) -> BaseEnv {
     match rng_seed {
         Some(s) => BaseEnv::with_rng(seed_prefix, max_steps, NpRng::default_rng(s)),
         None => BaseEnv::new(seed_prefix, max_steps),
@@ -356,6 +356,8 @@ fn _np_choices(seed: u128, calls: Vec<(usize, usize)>) -> (Vec<Vec<usize>>, RngT
 mod _native {
     #[pymodule_export]
     use super::{IllegalActionError, NotPortedError, PyNativeBase, PyNativeEnv, UnsupportedError, _np_choices};
+    #[pymodule_export]
+    use crate::py_vec::PyNativeVecEnv;
 
     #[allow(non_upper_case_globals)]
     #[pymodule_export]
