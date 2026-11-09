@@ -10,7 +10,7 @@ question blocks; build with parallel Opus 5.5 sub-agents; the gate is unchanged.
 the action table, the mask, the reward, term, trunc and the info keys the stack produces, equal to the current Rust
 route's (the Python stack of `evaluate.make_env(honest_menu=True)` for run07 and
 `(honest_menu=True, discard_menu=True, actions=640)` for run10, plus the training stack's `TRAIN` prefix and
-`reward_shaping=True`, which RunWrapper discards). Only that keeps run07, run10 and shop02 checkpoints usable. If any
+`reward_shaping=True`, which RunWrapper discards). Only that keeps the trained checkpoints usable: run07 and run10 at this milestone, shop02/shop03 once piece S (the shop rows, §10.5) passes. If any
 field cannot be reproduced, the build stops and the owner is asked before a different vector exists anywhere.
 
 The reference is the Python stack on **both** wheels (official 0.2.3, dict route; patched 0.2.3+scoreapi, API route).
@@ -45,7 +45,7 @@ Where the two Python routes disagree on a recorded step, that step is an owner f
   then the same edits and `roll_bound` boards as the API route. If the oracle shows a difference against the dict
   route's stream-searched low board, the build stops: which "low" is right is an owner question. Porting the stream
   search is a decision, not a patch.
-- **Out of scope:** the legacy summaries (`hand_features=True`, `scored_menu`), `full_combos=False`,
+- **Shop rows: piece S, in scope, after run10 passes** (§10.5). **Out of scope:** the legacy summaries (`hand_features=True`, `scored_menu`), `full_combos=False`,
   `mask_idle=False`. **Milestone boundary, said plainly:** run07/run10 native does **not** yet serve shop03's warm
   start. shop03 trains on `--shop-actions --discard-menu --actions 640` with its own shop in the loop, so it also needs
   the shop rows (`rust_shop_view.py`, `PER_FRAME_FIELDS`), the shop actions and the shop-in-loop natively; those live
@@ -157,3 +157,79 @@ Agent time, estimate: Phase 1 half a day; Phase 2 one day in parallel; integrati
 None blocking now. Two things the owner and the coordinator should know: (1) the native env serves run07/run10-style
 training first; shop03's warm start needs the shop follow-up; (2) any case where the two Python routes, or the
 face-down low board, disagree will come back as a "Decision needed".
+
+## 10. Amendments after the Sol review, round 1 (`advisor/sol_plan_r1.md`; every point checked against the code)
+
+These override the sections above where they differ.
+
+1. **Returned arrays are owned (Sol 1, blocking).** `NativeEnv` and `NativeVecEnv` return freshly allocated numpy
+   arrays on every `reset`/`step`/`action_masks` (Rust may write straight into the new allocation); no buffer that a
+   later call overwrites is ever handed out. MaskablePPO stores `_last_obs` after the next `env.step`
+   (`sb3_contrib/ppo_mask/ppo_mask.py:233, 262-270`) and DummyVecEnv keeps the terminal observation by reference.
+   Tests: retained results unchanged after later steps, resets and close; terminal observation through DummyVecEnv;
+   a short real MaskablePPO rollout (G7) whose rollout buffer (observations, masks, rewards, returns, advantages) is
+   compared between the Python stack and the native env.
+2. **Transactional live step (Sol 2, blocking; verified `jackdaw-core/src/action.rs:196-227`,
+   `jd:env/balatro_env.py:215-248`).** The live game uses `Game::step` (commit on success). NotPorted and Vetoed leave
+   the game unchanged, still advance the counters and truncate; Illegal raises. Trial boards may step in place on
+   discarded clones and propagate errors as Python does. An error-path test with a constructed refusal is required.
+3. **Sequence gate G8 (Sol 3, blocking).** For run07 and run10, on both wheels, and on the training factory
+   (`train_ppo_baseline.make_env`, `reward_shaping=True`, prefix `TRAIN<k>x<w>`): explicit reset → steps that consume the
+   table RNG (9+ card hands, table overflow) → several unseeded resets → explicit reseed → unseeded reset; several
+   worker prefixes; compared after every boundary: resolved game seed, episode and step counters, the full PCG64
+   state including the buffered u32, ObsCompat's fields, the memo, `_scored`, `score_check`, RunWrapper's fields.
+   The recorder records the full wrapper state before and after each step (pre/post tagged); stateful pieces replay from
+   an episode reset, never from a snapshot plus partial state. The memo cases (absent, positive, zero, stale across a
+   blind) and the ObsCompat transitions (shop, pack, voucher, the [21] reroll rule, game over) are named branches of G9.
+4. **Branch gate G9 replaces the coverage counts as the acceptance rule (Sol 4, blocking).** A list of named branches
+   (from `scratch/wrappers.md` and Sol 4: all cards face down; face-down debuffed ratio; face-down outside play;
+   oversized entity rows; Aura with and without edition; per-type and whole-table subsample; idle-only fallback and
+   Bell filtering after it; every early return of the discard menu, short and empty deck, tied best plays, skipped
+   slots; each chance family (Lucky, Glass, Misprint, Bloodstone, Space Joker, Business Card, Reserved Parking,
+   8 Ball, The Wheel) and copy/retrigger combinations seen; Hook, Bell, Tooth; win, loss, the 600 cap, term and trunc
+   together, dead end, NotPorted, Vetoed). Each branch needs at least one passing Python-vs-native step. Instances
+   come from natural play first: the native env scans seeds 785001-789999 for each branch (cheap once it runs) and
+   the Python reference is recorded on the seeds found. A branch with no natural instance gets an injected state
+   (the same debug-setter sequence applied to the live game on both routes, the whole stack re-run). **Acceptance
+   needs every applicable branch passing; a branch that can be neither found nor injected goes to the owner as a
+   scope question before the milestone ships.** Counts stay as supplementary evidence.
+5. **Shop rows: piece S (Sol 5, blocking).** The plan no longer claims shop02 compatibility from run10 equality.
+   Decision 21 covers "whatever else the training env computes in Python per step", and shop02/shop03 train on
+   `--shop-actions --discard-menu --actions 640`, so the `shop_actions` key (`rust_shop_view.py` on
+   `jackdaw-rust-upgrade`, with `PER_FRAME_FIELDS`) is piece S, built after run10 passes G3, against Stage 3's
+   reference stack (its scripts read from `jackdaw-rust-upgrade`, not changed) with its own G2 (`shop02_s1/final.zip`
+   loads and predicts on the native env) and G3/G9. The shop-in-loop and scripted shop drivers stay Python policy
+   code unless the profile says otherwise. No owner question: this is ordering, not a scope cut.
+6. **Face-down boards (Sol 6).** The board is built as the dict route builds it: `clone` + a port of jackdaw-py's
+   `replace_state` (keeps the runtime, rebuilds highlights; `crates/jackdaw-py/src/lib.rs:146-201`, MIT) when the
+   phase is unchanged, else `from_snapshot`. Fixtures exercise the live path (G3 from a live reset), not only
+   snapshot imports. The dict route's `BoundsRouteError` is part of the contract: the reference records exceptions;
+   a native step must raise where Python raises. A step where the dict and API routes differ (score or exception)
+   stops the build for the owner.
+7. **Exact integer arithmetic (Sol 7).** `int(total)` and int/int true division are ported exactly: a fast path when
+   both operands are below 2^53, otherwise correctly rounded big-integer division; inf/nan raise as Python raises.
+   Large-value and rounding-boundary unit tests. G6 (Linux libm) covers run07 and run10.
+8. **SB3 contract (Sol 8).** `NativeVecEnv` implements: same-step autoreset with `terminal_observation`,
+   `TimeLimit.truncated = truncated and not terminated`, `reset_infos`, `seed(s)` applying to the next explicit reset
+   (`s+i` per env), reset options, `env_method`/`get_attr`/`set_attr`/`has_attr` with indices (sb3-contrib's
+   `get_action_masks` calls `has_attr` then `env_method`), `step_async`/`step_wait`, `close`; independent env
+   instances. G4 tests n=1 and n=8, both action counts, forced term/trunc combinations, repeated reseeds, varied
+   worker completion order; G2 load/predict through `NativeVecEnv`; G7 the rollout check with callbacks
+   (`train_ppo_baseline.py:130-133`) before any speed work. Versions pinned (SB3, sb3-contrib, numpy, gymnasium, torch
+   from the Mac venv's freeze).
+9. **Ownership before fan-out (Sol 9).** Piece A freezes: engine, base observation and counters (A); the RNG (A's
+   `nprng`; the table RNG owned by the env and passed to E; D seeds its own per decision); the scorer, structural
+   combos and the ordered bounds records (C; D consumes them); the pre-action hooks (pending check, mismatch reasons,
+   memo) and post-step counters (O); a serializable `WrapperState`. D develops against recorded draws and scores but
+   its G1 reruns on C's and E's real code. Each piece builds and installs into its own venv; the tested `.so` sha256 is
+   recorded. Integration reruns every G1 on the real implementations.
+10. **Oracle hardening (Sol 10).** The recorder adds: Python container and scalar types in info (`score/last` is a
+    tuple), exception records (type, message) per step, pre/post tags for tables and state, resolved game seeds,
+    provenance (repo commit, crate and wheel sha256, numpy/SB3/torch versions), action tapes with a separately seeded
+    driver for sampled play, and only observational hooks (it never calls `_enumerate_actions` or the augmentation
+    again). Historical tapes are inputs; their richer reference output is regenerated. **Negative controls:** one
+    float bit, one mask bit, table order, an info field, the reward, a term/trunc flag, the reset seed and the buffered
+    RNG state are corrupted in turn in a copy of a native recording; each must fail the comparison.
+
+Updated gate list: G0, G1, G2, G3 (natural play, both wheels), G4, G5, G6 (Linux, before Linux trains), G7 (rollout
+buffer), G8 (sequences), G9 (branches), and piece S's G2/G3/G9 for the shop rows.
