@@ -8,7 +8,8 @@ Spec: `../scratch/wrappers.md` 2.3 and 10; authority: the Python source.
 `honest::hand_summary(game, phase, bounds, out)` reproduces the recorded `hand_summary` **bit for bit on all 3,688
 fx1 records (0 differences)**, with the bounds taken from `fx.bounds` and the phase from `fx.state`. The records
 cover bounds null (1,799), empty (3), and non-empty (1,886, of which 101 have low != high); a face-down hand card
-(59 records: 56 in hand play, 53 of them with scored combos, 3 at game over); all hand cards face down (5); a
+(59 records: 56 in hand play, matching the recorder's `flags.facedown` count of 56 (37 run07_ckpt + 19
+run10_ckpt); 53 of them with scored combos; 3 at game over); all hand cards face down (5); a
 negative `f[0]` (3); and 393 records where the float32 suit tally differs from one rounding of `count/13`, so the
 NEP 50 accumulation is tested, not assumed. A second test derives 2,008 face-down variants from the records (every
 hand-play record with all its cards turned face down; every non-hand-play record with 1 to 8 cards turned face
@@ -73,10 +74,11 @@ The variant test's expected value: with every card face down, Python's `score_bo
 Python, not from running it.
 
 Full `cargo test --release` on the B worktree: all suites pass (lib 2, b_fixtures 2, base_fixtures 3, base_g0 2,
-nprng_vectors 1). Clippy: no finding in B's files.
+nprng_vectors 1). `cargo clippy --release --all-targets` finished; none of its warnings is in B's files (the
+two it reports are in the lib, outside B).
 
 Provenance: test binary `agents/B/target/release/deps/b_fixtures-f4c39ea6ceefc7c0`, sha256
-`6ba246052cf545cf449f13a58c37afd8e048ad9fa9cf95574cea9d71640a6253`, rustc 1.98.1, jackdaw cb107f4d17. No `.so` was
+`6ba246052cf545cf449f13a58c37afd8e048ad9fa9cf95574cea9d71640a6253`, rustc 1.98.1, jackdaw cb107f4d17, rebuilt from commit 24c2439 (same hash as 35ede9c). No `.so` was
 built: B has no Python surface of its own, and `NativeEnv` cannot run until piece E's table lands, so no
 `tests/test_native_B*.py` was written.
 
