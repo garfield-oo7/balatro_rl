@@ -97,3 +97,30 @@ The frozen plan file stays unchanged. Each amendment below names its source and 
 - **Threads told** (9 Nov, about 18:25 SGT): the score API planning thread `mcp:e5c8a687…`, the score API build thread
   `mcp:9edc5e71…`, and the Spectral threads `mcp:ea9d8f15…` and `mcp:ccd17125…` (PR #45). This coordinator applies it
   from Stage 3's gate on.
+
+## Owner answers, 9 Nov 2026, about 18:40 SGT (the A5-A7 question round)
+
+- **Q3, speed gate timing: no wait.** "I say no to this, since I need to progress with this project as well."
+  - A5 is amended: Stage 6 (switching `main`) does not wait for the speed gate.
+  - The speed gate (match or beat 42404f6 on checkpoint-driven run07_s1/run10_s1 steps/s) becomes a precondition of
+    Stage 7: no retraining campaign starts until it is met, or the owner waives it.
+- **Q2, instruction files: yes.**
+  - `~/.claude/AGENTS.md`, advisor option 2 and the no-Fable rule, now name GPT-6.1-Sol as the only reviewer.
+  - The project `AGENTS.md` ("The advisor") and `notes/campaign_protocol.md` (step 2) say the same. These two are edited
+    on this branch, so they reach `main` at Stage 6.
+- **Q1, exact match: yes, with A8 below.** Rule 1 stays: bit-for-bit against 42404f6 on the A and T gates, and an
+  unexplained mismatch blocks.
+
+## A8 (owner, 9 Nov 2026, about 18:40 SGT): built for Rust, not copied from Python
+
+- **The owner's words:** "ensure that the new engine that we are building for rust is optimised for rust and not
+  copying everything over from python if something was written in a way that is only optimised for python".
+- **What changes:** the port's code may take a different route from 42404f6's, as long as the outputs stay bit-equal.
+  - Where 42404f6's code was shaped by the Python engine (whole-state dicts, deep copies, edit-and-reload), the port
+    uses Rust's native routes: `clone()`, `preview_play`, the score API and its batch call, views over the live game.
+  - Stage 3 decision 3 (one snapshot adapter per decision, close to 42404f6 line by line) is kept for code already
+    built and for code where no native route exists yet. New code prefers native routes.
+  - Each builder lists every place where it had to keep a Python-shaped pattern, with the reason and the native route
+    that would replace it. That list feeds the speed work (A4, A5).
+- **What does not change:** exactness (Q1), additive engine changes, and that each engine change is planned and
+  approved before it is built.

@@ -104,10 +104,12 @@ it yourself, unasked, when:
 Use the **advisor tool** (https://code.claude.com/docs/en/advisor): it is on by default in every Claude Code session,
 because the owner's `~/.claude/settings.json` sets `"advisorModel": "fable"`. Call it yourself at the moments above;
 never ask the owner to run `/advisor`. It reads the whole conversation, so it suits quick checks mid-task. Use a
-**fresh Claude Fable sub-agent** (Claude Code: Agent tool with `model: fable`; Codex: T3 `delegate_task` with the
-Claude Fable model) wherever the protocol asks for a *fresh* advisor (freezes, close-outs, independent reviews) and
-whenever there is no advisor tool. Brief it with file paths, the question, its limits (read-only, at most 2 cores of
-small diagnostics) and an output path under `notes/decisions/advisor/`. Check every claim against the code or data
+**fresh GPT-6.1-Sol reviewer** (owner, 9 Nov 2026; T3 `delegate_task` with providerInstanceId `codex`, model
+`gpt-6.1-sol`, reasoningEffort high, serviceTier priority) wherever the protocol asks for a *fresh* advisor (councils,
+freezes, close-outs, independent and code reviews) and whenever there is no advisor tool. A council is this one
+reviewer: it passes on AGREE with no open objection, at most 3 rounds, then the owner. Brief it with file paths, the
+question, its limits (read-only, at most 2 cores of small diagnostics) and an output path under
+`notes/decisions/advisor/`. Check every claim against the code or data
 before you relay it.
 
 ## Which skill for which task
