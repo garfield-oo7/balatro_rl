@@ -121,6 +121,63 @@ What it shows:
   classified such splits as named rule fixes, `stage1.md:70-84`); each split here is not yet classified. So the
   42404f6 column times near-identical games, not identical ones.
 
+## Where a step's time goes (A5 step 3, Mac, 10 Nov)
+
+Two measurements of the same checkpoint-driven loop, 5,000 steps per row, reset seeds 780001 onwards:
+- **cProfile** (`build/profile_step.py`, `build/profile_a5_mac/*.txt`): every function, but its per-call overhead
+  falls on the many small Python calls, so arm 4 on run07 ran at 303 steps/s profiled against 747 measured. Its
+  shares are upper bounds.
+- **Plain timers** (`build/timer_step.py`, `build/profile_a5_mac/arm*_run*.json`): `perf_counter` around eight
+  functions, no profiler. Speed with the timers: 735 and 293 steps/s on arm 4 (747 and 297 in the speed table), so the
+  shares below are close to the real ones. Arms 1 and 4 give the same trajectory hash per driver.
+
+Unprofiled share of `env.step` time (rows overlap: a row includes the rows it calls), with calls per step:
+
+| Function | run07 arm 1 | run07 arm 4 | run10 arm 1 | run10 arm 4 |
+|---|---|---|---|---|
+| env.step + predict, s for 5,000 steps | 13.06 + 0.99 | 5.93 + 0.96 | 102.6 + 1.2 | 16.2 + 1.1 |
+| `Game._view` (Rust view to JSON text, `json.loads`, the recursive `_from_json`) | 25% (6.6) | **61%** (8.3) | 4% (33.6) | **64%** (55.4) |
+| `Game.deck` (44-odd `CardView`s through `_view`) | 25% (1.0) | **52%** (1.0) | 4% (1.3) | 23% (1.3) |
+| `compute_honest_features` (contains the deck read) | 26% | 56% | 3% | 21% |
+| `score_bounds` (the run07 what-if boards) | 62% | 19% | 8% | 9% |
+| `compute_discard_menu` (run10's draws) | | | 87% | 61% |
+| `Scorer.__init__` | 16% (0.45) | 11% (0.45) | 25% (5.55) | 45% (5.55) |
+| `Game.to_dict` | 34% (0.98) | 11% (0.15) | 53% (12.0) | 5% (0.18) |
+| `Game.replace_state` | 23% (0.54) | 2% (0.02) | 31% (5.6) | 1% (0.03) |
+
+From cProfile: the Rust engine's own `step` is 1% of the time on run07 (0.22 s of 16.7 s) and 4% on run10; policy
+`predict` is 0.96-1.2 s per 5,000 steps unprofiled, the same on 42404f6. On 42404f6 the cost is the Python engine's
+scoring (`score_hand`, 29 s of 47 s profiled on run10, almost all in the discard menu's draws).
+
+Python to Rust crossings per env step (cProfile call counts of `jackdaw._core.Game` methods; decision 10):
+
+| | Total | Largest |
+|---|---|---|
+| run07 arm 1 | 19.9 | view 6.6, step 3.5, clone 3.1, env_state 3.0, snapshot 1.0 |
+| run07 arm 4 | 20.7 | view 8.3, step 3.5, clone 3.5, env_state 3.0 |
+| run10 arm 1 | 122.1 | clone 34.9, view 33.6, step 30.3, snapshot 12.0, replace_state 5.6 |
+| run10 arm 4 | 137.4 | view 55.4, clone 41.3, step 29.9, debug_set_hand 5.1 |
+
+The API route has slightly more crossings than the dict route, but each is cheap: the cost is not the number of
+crossings but what crosses (a JSON document per view, decoded in Python).
+
+**Reading.** After the API, the time is no longer in scoring or in the engine. It is in reading game state into
+Python: `Game._view` serializes an area to JSON in Rust, and the jackdaw wrapper decodes it with `json.loads` and walks
+every nested value in Python (`_from_json`, 16.6 million calls in 5,066 run07 steps) before building `CardView`s.
+- run07: one read of the draw pile per step, for 19 numbers of the honest summary (`hand_features.deck_features`:
+  rank counts, suit counts, pile size; `_rank_suit` reads only each card's rank id and suit), is 52% of the step.
+- run10: the discard menu builds 5.55 Scorers per step, each reading the hand, jokers and blind views of a board whose
+  jokers and blind equal the live game's (55 views per step).
+
+These map onto the patterns Stage 3 kept (`stage3/build/notes_89.md` section 7, on `jackdaw-rust-upgrade`): the deck
+read is the **per-board decode** pattern (whole cards decoded to read two fields; Stage 3's row for `HandState` asks
+for `CardView` fields instead of the dict), and the per-draw Scorer is the **one board per what-if, decoded in
+Python** pattern that decision 10's batch call replaces.
+
+**Estimate (not a measurement).** Removing the deck read's cost on run07 arm 4 (3.11 of 6.89 s per 5,000 steps,
+unprofiled) would leave about 3.8 s, about 1,300 steps/s with the policy, against 42404f6's 1,272. So the run07 gate
+probably needs only that one change. Run10 already passes; its batch call would add speed, not meet the gate.
+
 ## Later opportunity (not built): Stage 3's lookahead and shop boards
 
 Stage 3 builds on the current `rust_score` route (`stage3.md` decision 2). Its lookahead makes about 3,700 board builds
