@@ -83,3 +83,38 @@ Recipes affected: every recipe with `discard_menu: true` in `runs/*/config.json`
 
 The port keeps this behaviour exactly (owner rule 1: a per-episode memo reproduces it). Correcting it would be a
 recipe change, so it needs its own pre-registered experiment. It goes to the owner as a post-mortem item.
+
+## Decisions taken during the build (council confirms at the gate)
+
+8. **G40, the Orbital Tag on transferred states: refuse and log (option b).**
+   - The problem: the converter writes `game.orbital_choices` empty, because 42404f6 holds no roll at that point (that
+     is G40 itself). Rust panics on a transferred blind-select state that skips a blind with an Orbital Tag
+     (`tags.rs:168`). Rolling the hands in the converter would build a state neither engine ever had.
+   - The converter instead refuses such a state, logs it, and a test asserts that the refusal fires. Regeneration had 0
+     such states, so no coverage is lost.
+   - Stage 0's "G40 transferred-state reproducer" obligation cannot be met by construction. It becomes a **native
+     lockstep reproducer**: the same game seed on both engines, as Stage 1's T did.
+   - This is needed in Stage 2: SkipBlind (type 3) is in the action table, so C's checkpoint drivers can reach G40 in
+     native play.
+9. **G23, G27 and the debuffed-joker targets of Wheel, Ectoplasm and Hex are council admissions, not owner questions.**
+   Owner rule 1 allows a named Rust rule fix that has a source line and a reproducer. Rust follows Lua for all three:
+   - Lua `card.lua:1467-1474` is the shared Wheel/Ectoplasm/Hex target pool;
+   - upstream lists G23 and G27 (`11580aa:docs/parity/gaps.md:43, 47`).
+
+   G23 is reproduced. G27 (two Ectoplasm uses on one state) and the debuffed targets (the Crimson Heart state plus a
+   Wheel) get fixtures in Stage 2, because C's checkpoint drivers reach real shops. Only a case where Rust does not
+   follow Lua, or an unexplained mismatch, goes to the owner.
+10. **Two difference classes in the A gates that are not scoring rule fixes** (`stage2/build/notes_678.md` item 5):
+    - **Action tables:** on hands over 8 cards (43 + 8 states) the tables differ by the subsampler's draw, and on 2
+      states by the Aura expansion. On those states the menus are compared on 42404f6's own slots.
+    - **`global` outside a round on installed states** (860) differs only in the timing columns that `obs_compat`
+      rebuilds in native play. No Stage 2 code writes `global`, and Stage 1's lockstep is the evidence for those columns.
+11. **Two converters in the suite.** `tests/test_rs_obs_compat.py` and `tests/test_rs_harness.py` still load states from
+    the pinned Stage 0 prototype converter. Both pass. They are re-pointed with the obsdiff regeneration before the gate,
+    or the report says why not.
+12. **Dead code to clean up.** The `known_timing` class-A and class-I windows can no longer open under mapping B. Mappings
+    A and I replace them: the gated steps are unchanged with the windows closed. The only case the closed windows let
+    through is a real G182 interest difference (tapes3 710071 t=22). Cleanup is a Stage 3 obligation, keeping that case.
+13. **`test_helper_bodies_byte_identical_to_42404f6`** now compares against the frozen checkout's `hand_features.py`,
+    because this worktree's copy is ported in step 6. The frozen checkout is a required dependency: if it is absent, the
+    test fails rather than skips.

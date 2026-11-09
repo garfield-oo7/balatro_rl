@@ -21,7 +21,7 @@ use high = low = the plain preview (Q6 tested against 42404f6's dynamic class). 
 stepped clone (scoring_cards, jokers_removed, cards_destroyed, joker_creates); the clone is kept inside the round when
 the play would clear the blind (42404f6's score_hand ran no round end). COMPARED_FIELDS is the gate's field list (Q1,
 owner question open); `breakdown` and `saved` are NOT_PRODUCED and raise. `switched_off` is the dollar_buffer gate's
-board (a total-only switched-effect control).
+board (a total-only switched-effect control). `low(combo)` is the lower bound alone (step 8: discard_menu.best_low).
 
 Board. A hypothetical state is a Rust `Game` built from the live one:
 - no edit, copy mode: `live.clone()` (route "clone");
@@ -631,6 +631,14 @@ class Scorer:
         low = self._play(low_board, low_d, combo, full, plan)
         high_board, high_d = self._high()
         return low, self._play(high_board, high_d, combo, full)
+
+    def low(self, combo, full: bool = False) -> RsScore:
+        """The lower bound alone, `bounds(combo)[0]` without the high board (42404f6 discard_menu.best_low's
+        `_BoundRandom("low")` pass, step 8): deterministic boards take the shared preview, others the low board."""
+        if self.deterministic:
+            return self.score(combo, full)
+        low_board, low_d, plan = self._low(combo)
+        return self._play(low_board, low_d, combo, full, plan)
 
     def bounds_per_hand(self, combo, full: bool = False) -> tuple[RsScore, RsScore]:
         """Both edited boards even where the board is deterministic (the shortcut's test, Q6)."""

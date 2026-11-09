@@ -2,7 +2,7 @@
 the way the scored menu is one for PlayHand actions (entry 20).
 
 At a hand-play decision where no structural play clears the blind and a discard is left, each keep-set
-the lookahead player considers (baselines.keep_sets: the best play's cards, all paired cards, 4-card
+the lookahead player considers (keep_sets: the best play's cards, all paired cards, 4-card
 straight and flush draws, the three highest cards) is valued by a depth-one Monte Carlo estimate: draw
 the discarded count of cards `draws` times from the unseen deck's COMPOSITION (the deck view a player
 has; never its order), score each drawn hand's best structural play with the honest scorer (jokers,
@@ -17,39 +17,39 @@ outside hand play, or when a card in hand is face down (its identity is unknown 
 
 The draws come from a generator seeded by the visible state (hand, deck size, chips needed, hands
 and discards left), so the observation is a pure function of what the player sees, the same for the
-same state, and never reads the game's own random generator (the no-peek rule of entry 20). The honest
-scorer copies everything it writes (entry 19); tests check the live game is untouched.
+same state, and never reads the game's own random generator (the no-peek rule of entry 20). The
+scorer works on copies (entry 19); tests check the live game is untouched. Each drawn hand's best
+play needs only the LOW bound (`best_low`). In "independent" rng mode a NOPEEK seed is consumed per
+drawn hand, as 42404f6's best_low did.
 
-Speed (notes/decisions/advisor/run10_speedup_plan.md, bit-identical by tests/fixtures/discard_menu.pkl): each
-drawn hand's best play needs only the LOW bound, so `best_low` scores each combo once with the low stand-in
-rng instead of `Scorer.bounds`, which ran a second, high pass whenever a random effect rolled; the frozen
-blob leaves out the game rng, which the stand-in replaces on every thaw; and Suit, Rank and HandType pickle
-by name (same singleton members back, without the by-value constructor call). In "independent" rng mode a
-NOPEEK seed is still consumed per drawn hand, as `Scorer`'s freeze did.
+jackdaw 0.2.3 (Stage 2 step 8 of the Rust port; the 42404f6 version stays the record in the frozen checkout):
+- Input: `live`, the wrapper stack's `StateCache` or a `Game` (hand_features docstring).
+- "No discard is left" reads 42404f6's top-level `discards_left`, which is stale (absent before an episode's first
+  play, then the counter as of the last play; stage2.md "Finding for the owner"). The port reproduces it from the
+  per-episode memo, `memo=` (HandSummaryWrapper.memo, or the value itself; None: absent, read as 0).
+- `best_low(live, hand)` builds one `rust_score.Scorer(live, hand=..., view="discard")` per drawn hand: the swap
+  board (the drawn cards leave the live deck, the discarded ones take their places, so deck length and the deck +
+  hand multiset stay the live ones), the honest counters (the preview lowers hands_left itself), the pre-charge money
+  under The Tooth (42404f6 passed no Tooth patch here), The Hook disabled, Cerulean Bell's flag cleared; each combo's
+  low total by `Scorer.low`. One Scorer build is the NOPEEK consumption point (one seed per call in independent mode).
+- The deck is `Game.deck` in its list order (the snapshot's `areas.deck`, stage2.md decision 3); draws index it.
+- `_state_seed` keeps 42404f6's body over adapted cards (`rust_view.adapt`: rank id, suit string, center name);
+  `gs` carries the honest view's `hands_left` (live - 1, at least 0) and the live `discards_left`.
+- The copyreg pickling of 42404f6's enums is gone (nothing on Rust pickles cards).
+A gate against 42404f6: tests/test_rs_discard_gate.py.
 """
 from __future__ import annotations
 
-import copyreg
-import pickle
 import zlib
 from typing import Any
 
 import numpy as np
-from jackdaw.engine.data.enums import Rank, Suit
-from jackdaw.engine.data.hands import HandType
 
-from baselines import keep_sets
-from hand_features import PLAYING_PHASE, rank_id, structural_combos
-from honest_view import honest_scoring_view, player_view
-import pure_score
-
-
-def _by_name(member):
-    return getattr, (type(member), member.name)
-
-
-for _enum in (Suit, Rank, HandType):
-    copyreg.pickle(_enum, _by_name)
+from hand_combos import keep_sets, rank_id, structural_combos  # noqa: F401 (rank_id: 42404f6's name)
+from hand_features import PLAYING_PHASE, _game, live_hand
+from honest_view import is_hidden
+from rust_score import Scorer
+from rust_view import adapt
 
 DISCARD_TYPE = 1          # jackdaw ActionType.Discard
 DEFAULT_DRAWS = 6
@@ -61,37 +61,48 @@ def _state_seed(hand: list, deck: list, need: int, gs: dict[str, Any]) -> int:
     return zlib.crc32(key.encode())
 
 
-def best_low(gs: dict[str, Any], hand: list) -> int:
-    """max over structural combos of Scorer(gs, hand).bounds(c)[0].total, computed with the low pass only."""
-    if pure_score._rng_mode != "copy":                       # noqa: SLF001  Scorer's freeze took a NOPEEK seed
-        next(pure_score._nopeek_seeds)                       # noqa: SLF001
-    blob = pickle.dumps((list(hand), gs.get("hand_levels"), gs["blind"], gs.get("jokers", []), None, gs.get("consumables", [])),
-                        protocol=pickle.HIGHEST_PROTOCOL)
+def _low_total(scorer: Scorer, combo) -> int:
+    """One combo's low total on a drawn hand's board."""
+    return int(scorer.low(tuple(combo)).total)
+
+
+def best_low(live, hand: list) -> int:
+    """max over structural combos of the low bound of playing them from `hand` (cards from the live hand and deck),
+    on the discard view's swap board."""
+    scorer = Scorer(live, hand=list(hand), view="discard")      # the one NOPEEK consumption point per call
     best = None
-    for c in structural_combos(hand):
-        with pure_score.score_guard(gs) if pure_score._guard else pure_score._nullcontext():  # noqa: SLF001
-            total = int(pure_score._score_frozen(gs, blob, tuple(c), pure_score._BoundRandom("low")).total)  # noqa: SLF001
+    for c in structural_combos(scorer.hand):
+        total = _low_total(scorer, c)
         best = total if best is None else max(best, total)
     if best is None:
         raise ValueError("max() arg is an empty sequence")
     return best
 
 
-def compute_discard_menu(raw: dict[str, Any], phase: str, bounds, table: list, size: int,
-                         draws: int = DEFAULT_DRAWS) -> tuple[np.ndarray, np.ndarray]:
+def _memo_value(memo) -> int:
+    """42404f6's `raw.get("discards_left", 0)` from the memo object or value."""
+    if hasattr(memo, "get"):
+        return int(memo.get(0))
+    return 0 if memo is None else int(memo)
+
+
+def compute_discard_menu(live, phase: str, bounds, table: list, size: int,
+                         draws: int = DEFAULT_DRAWS, *, memo=None) -> tuple[np.ndarray, np.ndarray]:
     p, ratio = np.zeros(size, dtype=np.float32), np.zeros(size, dtype=np.float32)
-    if phase != PLAYING_PHASE or bounds is None or not bounds[1] or int(raw.get("discards_left", 0)) <= 0:
+    if phase != PLAYING_PHASE or bounds is None or not bounds[1] or _memo_value(memo) <= 0:
         return p, ratio
-    hand = raw.get("hand") or []
-    view, visible = player_view(raw)
+    views = live_hand(live)
+    hand = [adapt(c) for c in views]
+    visible = [i for i, c in enumerate(views) if not is_hidden(c)]
     if len(visible) != len(hand):                     # a face-down card: its identity is not the player's to use
         return p, ratio
     need, combos = bounds
     best, best_s = max(((c, lo) for c, lo, _, _ in combos), key=lambda x: x[1])
     if best_s >= need:                                # a play clears: the play menu carries that
         return p, ratio
-    gs = honest_scoring_view(view)
-    deck = list(gs.get("deck") or [])
+    game = _game(live)
+    gs = {"hands_left": max(0, int(game.hands_left) - 1), "discards_left": int(game.discards_left)}
+    deck = list(game.deck)
     if not deck:
         return p, ratio
     slots = {tuple(fa.card_target): i for i, fa in enumerate(table[:size]) if int(fa.action_type) == DISCARD_TYPE}
@@ -106,7 +117,7 @@ def compute_discard_menu(raw: dict[str, Any], phase: str, bounds, table: list, s
         hits, total = 0, 0.0
         for _ in range(draws):
             idx = rng.choice(len(deck), size=min(len(disc), len(deck)), replace=False)
-            s = best_low(gs, kept + [deck[j] for j in idx])
+            s = best_low(live, kept + [deck[j] for j in idx])
             hits += int(s >= need)
             total += min(3.0, s / need)
         p[i], ratio[i] = hits / draws, total / draws

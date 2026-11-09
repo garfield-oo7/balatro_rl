@@ -145,14 +145,13 @@ def _body(src: str, name: str) -> str:
 @pytest.mark.parametrize("name, home", [("structural_combos", "hand_features.py"), ("draw_gaps", "hand_features.py"),
                                         ("keep_sets", "baselines.py")])
 def test_helper_bodies_byte_identical_to_42404f6(name, home):
-    """The ported helpers' source, def line to end, is byte-identical to the 42404f6 versions (scripts/hand_features.py
-    and scripts/baselines.py are unchanged from the frozen checkout); only the card they read is the adapter."""
-    frozen = (ROOT / "scripts" / home).read_text()
-    ported = (ROOT / "scripts" / "hand_combos.py").read_text()
-    assert _body(ported, name) == _body(frozen, name)
+    """The ported helpers' source, def line to end, is byte-identical to the 42404f6 versions in the frozen checkout
+    (this worktree's hand_features.py is itself ported in step 6, so it is not the reference); only the card they read
+    is the adapter. The frozen checkout is a required evidence dependency: absent, the test fails rather than skips."""
     frozen_ck = Path.home() / ".t3/worktrees/balatro_rl/pre-rust-port/scripts" / home
-    if frozen_ck.exists():
-        assert _body(frozen_ck.read_text(), name) == _body(frozen, name)
+    assert frozen_ck.exists(), f"frozen 42404f6 checkout missing: {frozen_ck}"
+    ported = (ROOT / "scripts" / "hand_combos.py").read_text()
+    assert _body(ported, name) == _body(frozen_ck.read_text(), name)
     assert hc.MAX_DISCARD == 5
 
 

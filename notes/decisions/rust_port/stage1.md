@@ -142,7 +142,7 @@ on all three tape sets with 0 problems; Opus: full suite 101 passed, none skippe
    `engine/card.py:418-419` only sets the flag). Rust's [22] drops in such a round, 42404f6's does not. Not on the Stage 1
    admission list and not reachable by the Stage 1 tapes; Stage 3's Ante 7-8 T must expect it as a G15 rule fix with a
    reproducer (coordinator checked `gaps.md:35` and the `cards.rs` Chaos branch).
-3. **Opus R3, Stage 3 obligation:** pin the `in_stretch_new` totals (21 / 22 / 21) under `JRU_P1_STRICT=1` until
+3. **Opus R3, Stage 3 obligation:** pin the `in_stretch_new` totals (21 / 22 / 21; **now 21 / 22 / 23** on the final converter, tapes3 710071 t=22 a G182 interest difference that the old class-A window no longer hides; `stage2/build/notes_9_10.md` open issues 2 and 7) under `JRU_P1_STRICT=1` until
    `IN_STRETCH_ALLOW` replaces them, so a change in the count fails the suite.
 4. **Sol note, standing rule for later gates:** tests that compare against 42404f6 skip when `py-42404f6` is absent; a
    skipped comparison is not evidence of equality, so every gate run must provision it and report zero skips.
