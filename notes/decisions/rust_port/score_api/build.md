@@ -178,6 +178,15 @@ Python** pattern that decision 10's batch call replaces.
 unprofiled) would leave about 3.8 s, about 1,300 steps/s with the policy, against 42404f6's 1,272. So the run07 gate
 probably needs only that one change. Run10 already passes; its batch call would add speed, not meet the gate.
 
+## Upstream PR (10 Nov)
+
+Filed as https://github.com/TylerFlar/jackdaw-balatro/pull/46 (base `dev` at 06b1ada, one squashed commit 7293700
+on `garfield-oo7:score-api/dev`). Upstream CI's steps all passed on the Mac before filing: ruff check and format,
+`scripts/check_version.py`, cargo fmt, clippy `-D warnings` (with `PYO3_PYTHON` set to the project's 3.13 venv; the first
+attempt picked the system Python 3.9 and failed in the PyO3 build script), `cargo xtask codegen --check`, `cargo test
+--workspace --exclude jackdaw-py --locked`, `uv run pytest` (2,323 passed, 15 deselected). One GPT-6.1-Sol round (fast
+mode): AGREE with three nits, handled as recorded in `review_pr_sol_r1.md`.
+
 ## Later opportunity (not built): Stage 3's lookahead and shop boards
 
 Stage 3 builds on the current `rust_score` route (`stage3.md` decision 2). Its lookahead makes about 3,700 board builds
