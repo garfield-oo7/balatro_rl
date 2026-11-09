@@ -85,6 +85,29 @@ Mac (15 cores), mirror `~/jru/wt_first` at 5e569b7, official wheel (`cded1ff5…
 Tests: 41 passed across `test_rs_shop_panel.py`, `test_shop03_checks.py`, `test_rs_first_campaign.py` and
 `test_rs_scripts.py` (Linux core 5).
 
+### Native-route training smoke (measurement only; coordinator, 10 Nov)
+
+Mac, 9 Nov 20:15-20:19 UTC, `build/native_smoke_mac.sh` (f1da1a3) in ~/jru/wt_native_smoke (copy of the native
+thread's mirror at 3db33a7; 1c6379c adds notes only), python `~/jru/native_obs/int/venv` (balatro_native
+`_native.abi3.so` sha256 715f9343…, native/ tree e0a29841 = 1c6379c's; jackdaw 0.2.3+scoreapi.597d581). Same flags as
+the dict-route smoke (5 envs, 2 learner threads, warm start from shop02_sK) plus `--native`; 30,720 steps per copy;
+output under /tmp/jru/fc_native, never evaluated.
+
+| Native route | steps/s per copy (incl. training) | dict route, same layout |
+|---|---|---|
+| 1 copy, 5 envs | **673** | 62 |
+| 3 copies side by side, 5 envs each | 456, 459, 457 (1,372 in total) | (2 x 5: 58, 63) |
+
+- **Same training, bit for bit as far as the log shows:** all 12 logged rows of the native 1-copy run equal the dict
+  route's (`/tmp/jru/fc/one/one.log`, seed 1) on approx_kl, clip fraction, value loss, episodes and agent steps,
+  first update included (approx_kl 0.004725212, clip 0.0298). The 3-copy run's s1 equals the 1-copy run's.
+- **Mac load:** 1-minute load 5.6-7.8 during the runs, with other threads' jobs (3 pytest gates and a native
+  record_steps job) already running before.
+- About 10.9x the dict route and 2.7x the old Python engine (251). A 1M-step copy would take about 25 min alone, or
+  about 37 min with three side by side.
+- Still measurement only: Sol's native build review r1 is OBJECT (evidence gaps). The engine choice for shop03 is
+  owner Q10 (pre-registration OPEN 1).
+
 ## Step 8: the "+ C" panel driver
 
 **Built** (cc677db): `scripts/rust_shop_panel.py --agents ... --arms A C [--seeds N --seed-offset O] [--chunks K]
