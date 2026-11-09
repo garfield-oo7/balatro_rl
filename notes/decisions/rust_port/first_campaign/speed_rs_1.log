@@ -1,0 +1,10 @@
+engine: jackdaw 0.2.3 (ACTION_VERSION 2) mode: rust_view
+== shop02_s1_final.zip
+  observation_space: EQUAL
+  action_space: EQUAL
+  policy_class: <class 'shop_head.ShopHeadPolicy'> num_timesteps: 1001472
+  played 1000 steps, 9 finished games (blinds [17, 5, 14, 19, 4, 14, 19, 20, 15]), seeds 796001-796010, 16.6 steps/s
+  phases {'blind_select': 149, 'selecting_hand': 349, 'round_eval': 139, 'shop': 348, 'pack_opening': 15}
+  action types {'2': 149, '0': 275, '4': 139, '8': 85, '13': 15, '14': 13, '6': 139, '9': 21, '11': 25, '5': 63, '1': 74, '7': 2}
+  non-finite obs arrays: 0; over_cap {}
+  RESULT spaces_equal=True
