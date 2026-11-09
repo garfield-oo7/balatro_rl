@@ -106,7 +106,11 @@ Tests: 41 passed across `test_rs_shop_panel.py`, `test_shop03_checks.py`, `test_
 ## Open points
 
 1. **Recovery smoke:** passed (above).
-2. **Sol code review:** r1 and r2 OBJECT, all findings fixed; round 3 pending.
+2. **Sol code review: round 3 AGREE** (`sol_code_review_r3.md`, on 0ea69e1): all r1 and r2 findings resolved. Two
+   non-blocking notes kept here: (i) the panel cache identity covers model, engine and flags, not the driver's own
+   code, so after any code change a resumable `--out` folder must be new; (ii) the sidecar history was checked by tests
+   and synthetic SB3 logger runs, not by a Mac smoke, and a sidecar from before 0ea69e1 (no history) fails closed, so it
+   is not a production recovery point.
 3. **Drift readout subsets are small.** 20 games per seed give 779-845 hand decisions, but only 0-6 where shop02 sold a
    joker or used a consumable, so those two splits are anecdotes, not rates. More games (or seeds 796401+) would cost
    about 3 min per 20 games per seed on one core.

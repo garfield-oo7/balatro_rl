@@ -109,5 +109,5 @@ masking hand-phase selling.
 1. Engine route (Q10).
 2. Lane sizing and order, from the final speed readings (official wheel 2 x 5 envs; native readings if Q10).
 3. The step-5 baseline rows recorded and committed.
-4. Sol code review of the build AGREE (r1 and r2 OBJECT; r2's four findings fixed, round 3 pending).
+4. ~~Sol code review of the build AGREE~~ done: round 3 AGREE on 0ea69e1 (`sol_code_review_r3.md`).
 5. Predictions checked by the freeze reviewer.
