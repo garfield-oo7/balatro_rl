@@ -21,7 +21,11 @@ fn set_blind(d: &mut Value, key: &str) {
 
 /// Hand card 0 becomes `key` with the center's config in its ability (`ENHANCE` in the generator).
 fn enhance(d: &mut Value, key: &str) {
-    let c = &mut d["areas"]["hand"][0];
+    enhance_at(d, 0, key);
+}
+
+fn enhance_at(d: &mut Value, i: usize, key: &str) {
+    let c = &mut d["areas"]["hand"][i];
     c["center"] = json!(key);
     if key == "m_lucky" {
         c["ability"]["mult"] = json!(20);
@@ -76,6 +80,18 @@ fn edit(d: &mut Value, variant: &str) {
         "fd_misprint" => {
             misprint(d);
             face_down(d);
+        }
+        // probabilities_normal >= 4: the dict route's stream search runs on the Python side
+        "oops5_lucky" | "fd_oops5_lucky" | "oops4_lucky_glass" | "fd_oops4_lucky_glass" => {
+            let n = if variant.contains("oops5") { 5 } else { 4 };
+            d["game"]["probabilities_normal"] = json!(n);
+            enhance(d, "m_lucky");
+            if variant.contains("glass") {
+                enhance_at(d, 2, "m_glass");
+            }
+            if variant.starts_with("fd_") {
+                face_down(d);
+            }
         }
         v => panic!("unknown variant {v}"),
     }

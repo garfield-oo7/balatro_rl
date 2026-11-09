@@ -23,6 +23,18 @@ from hand_combos import structural_combos  # noqa: E402
 
 rs.set_rng_mode("copy")
 EVERY = 8
+STREAM = {"calls": 0, "by_variant": {}}            # proof that the dict route's stream search ran
+_sswrl = rs.stream_state_with_rolls_at_least
+
+
+def _counted_search(*a, **k):
+    STREAM["calls"] += 1
+    STREAM["by_variant"][CUR["v"]] = STREAM["by_variant"].get(CUR["v"], 0) + 1
+    return _sswrl(*a, **k)
+
+
+rs.stream_state_with_rolls_at_least = _counted_search
+CUR = {"v": None}
 
 
 def face_down(d):
@@ -60,6 +72,14 @@ def joker_misprint(d):
         js[0]["ability"]["extra"] = {"min": 0, "max": 23}
 
 
+def oops(n):
+    """probabilities_normal = n (Oops! All 6s doubles it): at >= 4 a Lucky/Glass odds becomes certain, so the dict
+    route's _LowPlan has N >= 4 and runs the stream search (stream_state_with_rolls_at_least) and _check_rolls."""
+    def f(d):
+        d["game"]["probabilities_normal"] = n
+    return f
+
+
 VARIANTS = {
     "plain": [],
     "tooth": [blind("bl_tooth")],
@@ -74,6 +94,10 @@ VARIANTS = {
     "fd_bell": [bell, face_down],
     "misprint": [joker_misprint],
     "fd_misprint": [joker_misprint, face_down],
+    "oops5_lucky": [oops(5), center(0, "m_lucky")],
+    "fd_oops5_lucky": [oops(5), center(0, "m_lucky"), face_down],
+    "oops4_lucky_glass": [oops(4), center(0, "m_lucky"), center(2, "m_glass")],
+    "fd_oops4_lucky_glass": [oops(4), center(0, "m_lucky"), center(2, "m_glass"), face_down],
 }
 
 
@@ -113,6 +137,7 @@ for f in sorted(Path(sys.argv[2]).glob("*.jsonl.gz")):
         if len(base["areas"]["hand"]) < 3 or len(base["areas"]["deck"]) < 2:
             continue
         for name, edits in VARIANTS.items():
+            CUR["v"] = name
             d = json.loads(fx["snap"])
             for e in edits:
                 e(d)
@@ -126,6 +151,6 @@ for f in sorted(Path(sys.argv[2]).glob("*.jsonl.gz")):
             ids = hand_ids[:3] + deck_ids[-2:]          # kept cards first, then "drawn" ones
             cases.append({"file": f.name, "k": r["k"], "t": r["t"], "variant": name, "ids": ids,
                           "bounds": run(lambda: bounds_out(g)), "discard": run(lambda: discard_out(g, ids))})
-json.dump({"generator": "gen_c_injected.py", "every": EVERY, "variants": list(VARIANTS), "cases": cases},
-          open(sys.argv[3], "w"), separators=(",", ":"))
-print(len(cases), "cases")
+json.dump({"generator": "gen_c_injected.py", "every": EVERY, "variants": list(VARIANTS), "stream_search": STREAM,
+           "cases": cases}, open(sys.argv[3], "w"), separators=(",", ":"))
+print(len(cases), "cases; stream search calls", STREAM)

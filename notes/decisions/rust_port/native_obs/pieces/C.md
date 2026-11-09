@@ -9,12 +9,13 @@
 **G1-C** 3,688 fixture records, `score_bounds` equal to `fx.bounds` (need, combo order, low, high, low_type) on
 the game imported from `fx.snap` **and** on the live game of a replay from the reset seed, 0 differences either way;
 `menu`, `menu_high`, `menu_hidden` bit-equal to the recorded raw arrays on all 3,688 records. **Combos** 5,200
-generated hands vs Python's `structural_combos`, 0 differences. **Injected branches** 3,055 cases (235 recorded states
-x 13 edits: The Tooth, The Hook, Cerulean Bell, Lucky, Glass, Misprint, a face-down card on each, and the discard
-view with a hand of sort ids) vs the Python stack, 0 differences. The face-down boards use `roll_bound` low/high
-boards instead of the dict route's stream search and `_apply_high`: **no difference found** (8 natural records, 1,113
-injected entries with low != high). The dict route raised **no `BoundsRouteError`** on any of the 1,889 fixture
-states with bounds. Median `score_bounds` time per hand-play record: **17.6 us** (Mac, release).
+generated hands vs Python's `structural_combos`, 0 differences. **Injected branches** 3,995 cases (235 recorded states
+x 17 edits: The Tooth, The Hook, Cerulean Bell, Lucky, Glass, Misprint, `probabilities_normal` 4 and 5, a face-down
+card on each, and the discard view with a hand of sort ids) vs the Python stack, 0 differences. The face-down boards
+use `roll_bound` low/high boards instead of the dict route's own low board (`_LowPlan`: odds edits, and at
+`probabilities_normal >= 4` the stream search) and high board (`_apply_high`): **no difference found**, including
+1,440 dict-route stream searches (section 3). The dict route raised **no `BoundsRouteError`** on any of the 1,889
+fixture states with bounds. Median `score_bounds` time per hand-play record: **17.6 us** (Mac, release).
 
 ## 1. What was built
 
@@ -68,7 +69,7 @@ How each route is built (module doc of `bounds.rs`):
 | G1-C bounds, live replay route | same records, game replayed with piece A's `BaseEnv` | 0 |
 | G1-C menus (`menu`, `menu_high`, `menu_hidden` bytes vs `raw`) | 3,688 records, from `fx.table` and our live bounds | 0 |
 | G1-C `det` flag vs `Scorer::deterministic` | 1,886 records with a face-up card | 0 |
-| `c_injected` | 3,055 cases (below) | 0 |
+| `c_injected` | 3,995 cases (below) | 0 |
 | `test_native_C_dict_route.py` (Python only) | 1,889 fixture states, route forced to "dict" (1,886 dict-route Scorers built) | 0 differences from the recorded bounds; 0 `BoundsRouteError` |
 | piece A's tests, rerun in this tree | unit, base_fixtures (3), base_g0 (2), nprng | pass |
 
@@ -89,21 +90,37 @@ ids).low(combo)` over `structural_combos(scorer.hand)`):
 | plain, tooth, hook, bell | 235 each | 64, 69, 69, 69 | 8 each (natural face-down) |
 | lucky (Lucky with its config: mult 20, p_dollars 20), glass (x_mult 2, extra 4), misprint (joker 0, 0-23) | 235 each | 491, 64, 752 | 8 each |
 | fd, fd_tooth, fd_bell, fd_lucky, fd_glass, fd_misprint (hand card 1 face down) | 235 each | 50, 53, 53, 346, 50, 561 | 235 each |
+| oops5_lucky, oops4_lucky_glass (`game.probabilities_normal` 5 / 4, Lucky on card 0, Glass on card 2) | 235 each | 64, 491 | 8 each |
+| fd_oops5_lucky, fd_oops4_lucky_glass | 235 each | 50, 346 | 235 each |
 
-All 3,055: 0 differences, 0 Python exceptions, 0 import refusals. fd_lucky and fd_misprint are the direct test of
-the brief's question: the dict route's stream-searched low board and `_apply_high` high board against our
-`roll_bound` boards, 907 entries with low != high, all equal.
+All 3,995: 0 differences, 0 Python exceptions, 0 import refusals.
+
+Which dict-route boards these compare against (`_LowPlan`, `rust_score.py:405-441`): at `probabilities_normal = 1`
+(every fx1 state and the first 13 variants) no Lucky/Glass odds is certain, so `N = 1e-300`, every threshold
+`N / c` is below `1e-250`, `plan.edits` stays empty and the **stream search never runs**; the low board there is
+`probabilities_normal = 1e-300`, per-joker odds `1e308`, Misprint `max = min`. The stream search
+(`stream_state_with_rolls_at_least`) runs only once a played Lucky/Glass odds becomes certain, i.e.
+`probabilities_normal >= 4` (Glass) or `>= 5` (Lucky mult), which needs Oops! All 6s. The `oops*` variants force
+that: the generator counted **1,440 stream-search calls** (fd_oops4_lucky_glass 934, fd_oops5_lucky 467, and 39 on the
+natural face-down states of the non-fd oops variants); `_check_rolls` checked every edited roll. In
+`oops4_lucky_glass` the searched stream is `lucky_mult` (threshold 0.8), which moves the score: 346 face-down entries
+with low != high, all equal to our `roll_bound` boards. At 5, the searched stream is `lucky_money` (dollars only).
 
 **Speed** (`score_bounds` on the live replay game, 1,889 hand-play records, one thread, test binary, other pieces'
 jobs possibly in the queue's other slots): median 17.6 us, p90 37.0 us, max 961 us.
 
 ## 3. Findings for the owner and the coordinator
 
-1. **roll_bound vs the dict route's low/high boards: no difference found.** 8 natural face-down non-deterministic
-   records and 1,113 injected face-down entries with low != high (Lucky, Misprint; Glass changes determinism only).
-   This is evidence on these cases, not a proof; G3/G9 should keep the face-down + chance class.
+1. **roll_bound vs the dict route's low/high boards: no difference found.** Natural: 8 face-down non-deterministic
+   fx1 records, where the dict route's low board is the odds-only board (`N = 1e-300`, no stream search, section 2).
+   Injected: 1,509 face-down entries with low != high, of which 346 on a board where the dict route ran its
+   stream search on a score-moving stream (`lucky_mult`, `probabilities_normal = 4`). Evidence on these cases, not a
+   proof; G3/G9 should keep the face-down + chance class, and a natural Oops! All 6s + face-down + Lucky/Glass state
+   would be the strongest instance (fixture request to the coordinator).
 2. **`BoundsRouteError` on the fixture states: none.** The dict route (forced) ran on all 1,889 states with bounds and
-   gave the recorded bounds; on the 3,055 injected cases the face-down ones took the dict route and raised nothing.
+   gave the recorded bounds; that ran `_check_rolls` after every low play and `_kept_in_round` on every clearing low play of the 137
+   non-deterministic states, the two raise sites reachable at `probabilities_normal = 1`. On the 3,995 injected cases
+   the face-down ones took the dict route (incl. 1,440 stream searches) and raised nothing.
 3. **Python ints are unbounded, `BoundEntry.low/high` are i128**: `int(total) >= 2^127` returns `Err(Num(Overflow))`
    here where Python continues. Unreachable at White Stake through Ante 8; the frozen type is left as is.
 
@@ -136,11 +153,11 @@ None needed. Optional, for a Python-level test of this piece: a `py.rs` function
 
 ## 7. Provenance
 
-Code commit 88afc9e (tests and sources); this note is the commit after it. Mac build: rustc 1.98.1, jackdaw
+Sources: commit 88afc9e; tests and this note: the commit that adds the `oops*` variants (after 474ac50). Mac build: rustc 1.98.1, jackdaw
 cb107f4 (`native/fetch_jackdaw.sh ~/jru/native_obs/jackdaw-src`), default features (system allocator),
 `CARGO_TARGET_DIR=~/jru/native_obs/agents/C/target`. Test binaries (sha256):
 `c_fixtures` 11f81400972296f635d678a96e104c6c647f3597febd7cac5af5b5416f217321,
-`c_injected` 0bc5310e29df7025a78b0fbe717ad7a8ae8e9d40a2f891d9f5eb6c674a280203,
+`c_injected` 405f7a7d2f6f68f349ecd75c09805250ccdbeaef6d0760b2e7840f75c6e42298,
 `c_combos` 0e6f53fff1cd0e3c7643316ea3caa6c5fff4de4bd4d533783012c6ac48c39bc4. Python references (combos vectors,
 injected cases, dict-route check) ran in the shared `~/jru/native_obs/venv` (jackdaw `0.2.3+scoreapi.597d581`);
 no `balatro_native` wheel was built for this piece (no Python binding of its own; section 5).
