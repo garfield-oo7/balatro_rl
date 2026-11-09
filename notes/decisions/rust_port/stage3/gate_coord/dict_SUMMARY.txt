@@ -1,0 +1,8 @@
+commit 2972d27f0f3e-coord route dict jackdaw 0.2.3 shards 3 Tue Nov 10 05:43:12 +08 2026
+check_convert.log: 7 passed in 7.51s
+shard_0.log: 210 passed in 9304.13s (2:35:04)
+shard_1.log: 193 passed in 715.44s (0:11:55)
+shard_2.log: 1 failed, 167 passed, 1 warning in 1511.20s (0:25:11)
+--- failures / errors / skips
+FAILED tests/test_rs_first_campaign.py::test_drift_readout_of_the_start_model_on_its_own_states_agrees_fully
+TOTAL {'passed': 577, 'failed': 1}
