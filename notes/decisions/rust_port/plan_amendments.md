@@ -149,3 +149,31 @@ The frozen plan file stays unchanged. Each amendment below names its source and 
 
      Each removal is listed in one table: test, then reason, then the test that covers it.
 - **Not removed:** any check that is the only evidence for a gate item, a rule fix or a compat measure.
+
+## A9 (owner, 10 Nov 2026, about 00:40 SGT): training on Rust first; optimisation and the rest follow
+
+- **The owner's words:** "It's ok for the games to play out a little differently, what's more important is to
+  implement all of the features and start training on rust. Optimisation and everything else can follow once we are
+  actually retraining the seeds on rust. What's more important was to not start from scratch on the rust engine".
+- **Taken as follows** (the reading of "not from scratch" is owner question Q1, 10 Nov):
+  1. **Game-level divergence does not block.**
+     - T replays, the checkpoint-driven splits (20 of 130 run07_s1 games) and Stage 3 step 12 are logged and
+       classified later, after the first Rust training launch.
+     - The per-decision A gates already built stay as they are. They pass and are cheap, and they are what lets an
+       existing checkpoint see the same inputs on Rust.
+     - One cheap check stays inside step 10: score API finding 780004 step 44, the same observation with a different
+       action mask. A mask bug would change what the agent may do in training.
+  2. **The speed gate is no longer a Stage 7 precondition** (A5 superseded). Speed work continues in parallel on the
+     owner's yes (`score_api/plan_speed.md` step 1).
+  3. **Cut to the first launch:**
+     - builder A finishes steps 4-7 (shop C is needed);
+     - step 10 is reduced to what the first campaign's recipe needs;
+     - readouts are reduced to `evaluate.py` and the export scripts;
+     - steps 11-13 (rest), step 12 (T) and the step 14 speed table are deferred;
+     - the Stage 3 Sol review is one round;
+     - Stage 4 is minimal;
+     - A6b pruning is deferred to after the first launch;
+     - Stage 5 (panel baselines) runs in parallel with the first campaign, not before it.
+  4. **shop03 is not running** (fact, 10 Nov). It has waited since 8 Nov on owner question round 4 in the shop03 thread
+     (`shop01_campaign.tsv`, last rows; only smoke folders in `runs/`). The earlier premise "shop03 keeps running in the
+     main checkout" (rule 7, A2) was wrong. Nothing in the main checkout blocks Stage 6.
