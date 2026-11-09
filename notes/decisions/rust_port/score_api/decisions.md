@@ -19,3 +19,12 @@ The owner approved every recommendation in `plan.md` ("Go with all the recommend
 |---|---|---|---|
 | 8 | Mac install now (replaces answer 2) | approved now | rustup with Rust 1.98.1 (user level, `~/.cargo`) and maturin on the MacBook; control and patched wheels built there into new venvs under `~/jru/venvs`, sha256 recorded, the unpatched Mac build checked against the official macOS wheel's behaviour as on Linux. The heavy checks (gates, speed arms, the checkpoint-driven run07_s1 / run10_s1 rows) move to the Mac; the Linux core-5 rule stays. Mac budget: at most 4 processes, in this thread's own mirror `~/jru/wt_sapi` and its own data folder; never `~/jru/wt`, `~/jru/wt_A`, `~/jru/wt_B`. Seeds 780001-789999 only |
 | 9 | Extend the scope to the shop's what-if boards | yes, as a second step, once the first part is proven (gate 4.2 bit-equal plus its council) | plan it first (facts, advisor, plan) and bring the plan to the owner and the coordinator before building; additive (the `from_dict` pad route stays, a capability check selects the new route); its oracle is Stage 3's recorded shop-board, valuation, BoardSequence and lookahead outputs (Stage 3 notes_4567.md, notes_89.md when they exist); the main target is the lookahead teacher (about 3,700 board builds per decision, stage3/facts.md section 8). The first part's upstream PR stays one PR; whether the shop step joins it or goes in a follow-up PR is an owner question in that plan |
+
+## Owner instruction, 9 Nov about 18:10 SGT (relayed by the Rust port coordinator)
+
+The owner's words: "build this same mechanic onto rust so that, we don't have to call the python engine even our own
+wrapper at all." It is about the "worst luck" what-if boards.
+
+| # | Instruction | Rule taken from it |
+|---|---|---|
+| 10 | The what-if computation runs inside Rust; Python only receives the results | The proof in progress is not disturbed: gates 4.1 / 4.2 and the PR council finish as planned. Then the second-step plan (decision 9, the shop boards) adds a **batch call**: given a game and a list of combos, Rust returns every combo's low and high bound fields in one call; the same for the shop boards and the lookahead nodes where the facts allow. Additive (the current routes stay behind a capability check), bit-equal to the Stage 2 / 3 recorded outputs. Planned as facts, advisor, plan, then brought to the owner and the coordinator before building. The plan measures the Python-to-Rust crossings per decision left after each step (today's dict route, the score API route, the batch call) |
