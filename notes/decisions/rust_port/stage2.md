@@ -179,3 +179,14 @@ recipe change, so it needs its own pre-registered experiment. It goes to the own
       run10_s1) are the deep coverage, reaching Ante 6 at most.
     - Not reached in play: G40 (a skip with an Orbital Tag), G23, a second Ectoplasm (G27), The Ox, Crimson Heart.
       Their evidence is the step 9 reproducers.
+18. **Face-down cards outside hand play** (`stage2/build/notes_678.md`, Follow-up 1).
+    - **The fraction.** The honest face-down fraction [60] is now counted in every phase, as 42404f6 does.
+      `any_phase_hand` reads the hand through the per-step memo, so there is still at most one `Game.hand` read per
+      step (K2). The step 11 T difference at 760014 is gone: `K2_facedown_outside_hand_play` went from 1 to 0, with 0
+      unexplained.
+    - **Decision 2 applied, for one column.** On 28 of 120 injected game-over fixtures, a face-down card plus a debuffed
+      face-up card differ in `global[232]`, the debuffed share. 42404f6 divides by the face-up count; the 0.2.3 encoder
+      divides by the whole hand. As decision 2 provides, `hide_in_base_obs` now writes back that one column, the scatter
+      route. Every other column in [211:235], and `hand_card`, is the identity.
+    - **Coverage.** No single boss both hides and debuffs cards, so in this data the case appears only on injected
+      game-over states. Round eval, shop and blind select hold no hand on either engine (757 records checked).

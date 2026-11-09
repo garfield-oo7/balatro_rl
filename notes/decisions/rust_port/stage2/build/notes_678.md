@@ -235,7 +235,7 @@ score-check logs; `JRU_RUNS` (default `~/personal_projects/balatro_rl/runs`) for
 3. **The memo sees only plays stepped through `HandSummaryWrapper`.** 42404f6 wrote the key in `play_hand` for every
    caller. A Stage 3 controller that steps the inner env (`shop_in_loop`, baselines) must step through the wrapper or
    call `memo.before_step`.
-4. **Face-down count outside hand play.** `StateCache.hand` is empty there (K2), while 42404f6 read `raw["hand"]` in
+4. **(Fixed in follow-up 1.) Face-down count outside hand play.** `StateCache.hand` is empty there (K2), while 42404f6 read `raw["hand"]` in
    every phase. This is equal on all 2.1 records (no face-down card outside hand play), but a face-down card in hand at
    game over or in a pack opening would differ. Not reached.
 5. **Stage 3 names.**
@@ -261,3 +261,66 @@ score-check logs; `JRU_RUNS` (default `~/personal_projects/balatro_rl/runs`) for
    - The bodies still equal the frozen checkout's (`~/.t3/worktrees/balatro_rl/pre-rust-port/scripts/hand_features.py`):
      checked for `structural_combos` and `draw_gaps`.
    - Fix for the coordinator: read `frozen` from the frozen checkout for `hand_features.py`.
+
+## Follow-up 1: the face-down fraction outside hand play (coordinator ruling, 9 Nov)
+
+This follow-up started from HEAD cce519a. Linux, one core (`taskset -c 5`). No commit, no install.
+
+### What changed
+
+1. **`hand_summary[60]` in every phase.**
+   - Step 11's T found a difference at 760014 dm t=75: a game over under The Fish with 7 face-down cards. 42404f6
+     gave 0.875 and Rust gave 0 (open issue 4 above).
+   - The fix: new `hand_features.any_phase_hand(live)` returns the hand through the env's per-step memo
+     (`CompatGymEnv.hand_view`). That is the same read `StateCache.hand` makes in hand play, so a step still makes at
+     most one `Game.hand` read.
+   - `honest_view.compute_honest_features` counts face-down cards from it in every phase, as 42404f6 did.
+2. **`hide_in_base_obs` is no longer the identity for one column, [232].**
+   - The new fixtures turned up the case: a face-down card and a debuffed face-up card in one hand, here at game over
+     after a debuffing boss.
+   - Column [232] is the debuffed share. Both encoders count the face-up debuffed cards.
+     - 42404f6's honest view divided by the number of face-up cards. Its `encode_global_context` ran on
+       `player_view`'s hand (py:env/observation.py:937-941).
+     - 0.2.3's encoder divides by the whole hand (up: observation.rs:835-842).
+   - Every other column in [211:235], and `hand_card`, reads only face-up cards in both encoders. So [232] is the only
+     place 42404f6's recomputation differs.
+   - Decision 2 says any difference switches the port to the scatter. The port now scatters that one column back with
+     a card face down: face-up debuffed over face-up count, 0 when none is face up. **For the council:** this
+     replaces decision 2's identity reading. It is reached only when face-down and debuffed cards share a hand; no
+     single boss does both. In this data it appears only on the injected game-over fixtures.
+   - `hide_in_base_obs` now runs on every observation and returns it unchanged when no card is face down.
+3. **The K2 test.** `test_rs_feat_legacy::test_k2_...[legacy, honest, dm]` still asserts at most one read per step on
+   every step. The legacy pass still reads none outside hand play. The honest and run10 stacks now read outside hand
+   play (asserted > 0), still one per step.
+
+### Fixtures
+
+- **New 42404f6-side export:** `stage2/build/facedown_phases_py.py`.
+  - It reruns the 2.1 honest walk with the exporter's hook.
+  - At every state outside hand play that holds a hand (43 pack openings, 120 game overs), it turns hand positions 0
+    and 3 face down and records the snapshot and 42404f6's full observation (`_all_obs`), then turns them back.
+  - The walk's own observations are checked bit-equal to `honest_arrays_120.npz`.
+  - Output: `/tmp/jru/stage2_678/facedown_phases.jsonl.gz`, 163 records, sha256 `fe8445d76590...`.
+- **Round eval, shop and blind select** hold no hand in either engine, so no face-down card can be counted there.
+  Checked on all 757 such 2.1 records (snapshot and transferred Rust game) and on every such state of the step 11
+  walks.
+
+### Tests (`tests/test_rs_honest_facedown.py`, all pass)
+
+| Test | Checks | Result |
+|---|---|---|
+| `test_760014_game_over_under_the_fish_equals_42404f6` | the 760014 t=75 state from step 11's tape and walk, in the run10 stack: every honest key and both discard keys equal; [60] = 0.875 | pass |
+| `test_face_down_cards_outside_hand_play_every_phase_with_a_hand` | 43 pack-opening and 120 game-over fixtures: [60] = 2/8 on 42404f6, every honest key equal (`global` outside a round under the obs_compat rule, as in the A gate) | pass |
+| `test_control_hand_play_only_read_differs` | control: the old hand-play-only read makes `hand_summary` differ | pass |
+| `test_round_eval_shop_and_blind_select_hold_no_hand_in_either_engine` | 757 2.1 records plus the step 11 walk states | pass |
+| `test_debuffed_share_scatter_and_its_control` | with the identity, exactly 28 game-over fixtures differ, in `global[232]` only; with the scatter, none | pass |
+
+### Reruns
+
+- The honest A gate, the K2 tests, the step 8 discard gates, the ported honest tests and this file: **28 passed**
+  (221 s). The honest A gate counts are unchanged: 2,148 / 2,151 plus 3 `dna_held_copy`; `global` 1,291 plus 860
+  `obs_compat_installed`; 0 unexplained.
+- **Step 11 T** (`tests/test_rs_t2_replay.py`, helper Z's file, not edited), with `JRU_P1_STRICT=1`: **6 passed**.
+  Rerunning `t11_rs.replay` over all 120 tapes gives `K2_facedown_outside_hand_play` **0** (it was 1) and 0
+  unexplained key differences. **The remaining difference is gone.** The T test did not fail when the case
+  disappeared, so it does not pin that count; whether it should is for helper Z.

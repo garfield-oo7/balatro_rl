@@ -11,8 +11,9 @@ expansions in an Arcana pack, Stage 1 edit (c)); their menus are compared on 424
 Score check: the walk's own plays (scorecheck_py.py log), stepped from the transferred pre-state through the ported
 wrapper: `score/last` and the counter that moved equal 42404f6's on every checked play.
 
-K2 (Stage 1 rule): with the legacy, honest and run10 stacks, at most one Game.hand read per step, none outside hand
-play."""
+K2 (Stage 1 rule): with the legacy, honest and run10 stacks, at most one Game.hand read per step. The legacy pass reads
+none outside hand play; the honest summary's face-down count reads the hand in every phase through the same per-step
+memo (follow-up 1, coordinator ruling)."""
 from __future__ import annotations
 
 import numpy as np
@@ -89,4 +90,10 @@ def test_k2_at_most_one_hand_read_per_step_through_the_feature_stacks(mode, monk
             obs, _, term, trunc, _ = env.step(int(rng.choice(np.flatnonzero(env.action_masks()))))
             steps += 1
             done = term or trunc
-    assert steps > 30 and scored > 5 and max(per_step) <= 1 and outside == 0, (steps, scored, max(per_step), outside)
+    assert steps > 30 and scored > 5 and max(per_step) <= 1, (steps, scored, max(per_step))
+    # outside hand play the legacy pass reads no hand; the honest summary's face-down count ([60]) reads it in every
+    # phase, as 42404f6 did, through the same per-step memo (follow-up 1), so still at most one read per step
+    if mode == "legacy":
+        assert outside == 0, outside
+    else:
+        assert outside > 0, outside

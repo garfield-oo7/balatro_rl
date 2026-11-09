@@ -31,10 +31,11 @@ jackdaw 0.2.3 (Stage 2 step 7 of the Rust port; the 42404f6 version stays the re
   from the hand (not moved to the deck, so the tallies do not count them), no counter edit (the preview's real play
   lowers hands_left and charges The Tooth itself, as 42404f6's honest view had them), The Hook disabled and Cerulean
   Bell's flag cleared. Combos index the face-up cards and map back through `visible`, as before.
-- `hide_in_base_obs` is the identity (stage2.md decision 2). 42404f6's version recomputed `global[211:235]` and
-  `hand_card` over the face-up cards; 42404f6's own encoder already dropped face-down cards from that analysis
-  (py:env/observation.py:340-348), and 0.2.3's encoder tests `facing == Back` too. Gated on every face-down kind
-  (tests/test_rs_honest_gate.py): any difference switches the port to the visible-only board scatter (plan:103).
+- `hide_in_base_obs` (stage2.md decision 2). 42404f6's version recomputed `global[211:235]` and `hand_card` over the
+  face-up cards; 42404f6's own encoder already dropped face-down cards from that analysis (py:env/observation.py:
+  340-348), and 0.2.3's encoder tests `facing == Back` too, so on every hand-play face-down kind the identity held.
+  Follow-up 1 found the one exception, [232] (the debuffed share's denominator), on face-down states that also hold a
+  debuffed card (game over after a debuffing boss): the port scatters that column back to 42404f6's value.
 - `player_view(live)` returns (the face-up CardViews, their hand indices); `honest_scoring_view` has no Rust
   counterpart (the honest board is `rust_score.VIEWS["honest"]`) and raises with a pointer.
 """
@@ -45,7 +46,8 @@ from typing import Any
 import numpy as np
 
 from hand_combos import structural_combos
-from hand_features import HAND_TYPES, MENU_SIZE, N_FEATURES, PLAY_HAND_TYPE, PLAYING_PHASE, _game, features_from, live_hand
+from hand_features import (HAND_TYPES, MENU_SIZE, N_FEATURES, PLAY_HAND_TYPE, PLAYING_PHASE, _game, any_phase_hand,
+                           features_from, live_hand)
 from rust_score import Scorer
 from rust_view import adapt, blind_name
 
@@ -74,8 +76,23 @@ def honest_scoring_view(view):  # noqa: ARG001
 GLOBAL_HAND_FEATURES = slice(211, 235)     # jackdaw observation.py:269-283, computed from the hand
 
 
-def hide_in_base_obs(obs: dict, live) -> dict:  # noqa: ARG001
-    """The identity on jackdaw 0.2.3 (module docstring, stage2.md decision 2)."""
+DEBUFFED_SHARE_COL = 232                   # global[232]: face-up debuffed hand cards / hand size
+
+
+def hide_in_base_obs(obs: dict, live) -> dict:
+    """42404f6's recomputation over the face-up cards, as a scatter of the one column where it differs from 0.2.3's
+    encoder (follow-up 1, notes_678.md). Both encoders already analyse only the face-up cards for [211:235] and
+    `hand_card`; the one difference is [232], the debuffed share: both count face-up debuffed cards, but 42404f6's
+    honest view divided by the face-up count (its `hand` was the view's: py:env/observation.py:937-941 over
+    player_view's hand), while 0.2.3's encoder divides by the whole hand (up: observation.rs:835-842). So with a card
+    face down: [232] = face-up debuffed / face-up cards (0 when none is face up), in float64 stored to float32."""
+    hand = any_phase_hand(live)
+    if "global" not in obs or not any(map(is_hidden, hand)):
+        return obs
+    up = [c for c in hand if not is_hidden(c)]
+    g = np.array(obs["global"], dtype=np.float32, copy=True)
+    g[DEBUFFED_SHARE_COL] = (sum(1 for c in up if c.debuff) / len(up)) if up else 0.0
+    obs["global"] = g
     return obs
 
 
@@ -107,10 +124,10 @@ def score_bounds(live, phase: str):
 
 
 def compute_honest_features(live, phase: str, bounds) -> np.ndarray:
-    hand = live_hand(live)
-    view = [adapt(c) for c in hand if not is_hidden(c)]
+    hand = any_phase_hand(live)                       # [60] counts face-down cards in every phase, as 42404f6 did
     f = np.zeros(N_HONEST, dtype=np.float32)
     low = None if bounds is None else (bounds[0], [(c, lo, t) for c, lo, _, t in bounds[1]])
+    view = [adapt(c) for c in hand if not is_hidden(c)] if low is not None else []
     f[:N_FEATURES] = features_from(_game(live).deck, view, low)
     f[60] = sum(map(is_hidden, hand)) / 8
     if not bounds or not bounds[1]:

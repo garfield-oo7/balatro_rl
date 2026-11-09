@@ -42,8 +42,9 @@ record in the frozen checkout. What changed, and only this:
   at reset. It sees only the plays stepped through this wrapper (42404f6 wrote the key inside `play_hand` for any
   caller).
 - `scoring_view` has no Rust counterpart (the views are `rust_score.VIEWS`); the name raises with a pointer.
-- Outside hand play `StateCache.hand` is empty (Stage 1 rule K2), so the honest pass's face-down count reads no hand
-  there; 42404f6 read `raw["hand"]` in every phase (equal on every 2.1 record: no face-down card outside hand play).
+- The honest pass's face-down count ([60]) reads the hand in every phase, as 42404f6 did (`any_phase_hand`): outside
+  hand play `StateCache.hand` is empty (Stage 1 rule K2), so it goes through the env's per-step hand memo, still one
+  `Game.hand` read per step (follow-up 1, notes_678.md; found by step 11's T at a game over under The Fish).
 The A gate against 42404f6: tests/test_rs_feat_legacy.py (notes_678.md).
 """
 from __future__ import annotations
@@ -83,6 +84,16 @@ def _game(live):
 
 def live_hand(live) -> tuple:
     """The live hand's CardViews: `StateCache.hand` (one memoised read per step, () outside hand play) or `Game.hand`."""
+    return tuple(live.hand)
+
+
+def any_phase_hand(live) -> tuple:
+    """The live hand in any phase, for the honest summary's face-down count ([60]), which 42404f6 read from
+    `raw["hand"]` in every phase. Through the env's per-step hand memo (`CompatGymEnv.hand_view`, the read
+    `StateCache.hand` makes in hand play), so a step still makes at most one `Game.hand` read."""
+    env = getattr(live, "_env", None)                # StateCache (balatro_wrappers): its env's memoised hand view
+    if env is not None:
+        return tuple(env.hand_view())
     return tuple(live.hand)
 
 
@@ -318,8 +329,7 @@ class HandSummaryWrapper(gym.Wrapper):
 
     def _augment_honest(self, obs: dict, cache, phase: str) -> dict:
         from honest_view import compute_honest_features, compute_honest_menus, hide_in_base_obs, score_bounds
-        if "global" in obs:
-            obs = hide_in_base_obs(obs, cache)
+        obs = hide_in_base_obs(obs, cache)
         bounds = score_bounds(cache, phase)
         self._scored = {combo: (low, high) for combo, low, high, _ in bounds[1]} if bounds else {}
         obs["hand_summary"] = compute_honest_features(cache, phase, bounds)

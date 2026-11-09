@@ -6,8 +6,10 @@ states) plus the four SWAP face-down states (751201-751204), transferred into th
 the combo list, per combo low / high totals and every COMPARED_FIELDS field of both bounds, honest_mismatch_reasons.
 
 - The Stage 2 keys differ only by dna_held_copy (751043, 3 states; low and high, 3 combos each).
-- `hide_in_base_obs` is the identity (stage2.md decision 2): `global` and `hand_card` are equal on every hand-play
-  state, the four SWAP states included, and on every face-down 2.3 fixture (test_rs_discard_gate) -> no scatter.
+- `hide_in_base_obs` (stage2.md decision 2): `global` and `hand_card` are equal on every hand-play state, the four
+  SWAP states included, and on every face-down 2.3 fixture (test_rs_discard_gate). Follow-up 1 found one column,
+  [232], that differs when a face-down card and a debuffed card share a hand (test_rs_honest_facedown); the port
+  scatters that column back.
 - Outside a round `global` differs on 860 installed states, only in obs_compat's rebuilt timing columns
   (REBUILT_COLS: [7, 8, 9, 13, 14, 18, 19, 20, 122, 124, 127, 128, 130, 226]). No Stage 2 code writes `global`. On an
   installed state the converter's B, C, D, H and A mappings put the state in Rust's timing and obs_compat passes it
