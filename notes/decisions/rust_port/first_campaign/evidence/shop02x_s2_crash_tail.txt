@@ -1,0 +1,46 @@
+# Excerpt (last 45 lines) of ~/jru/wt_launch/logs/first_campaign/shop02x_s2.log on the Mac, copied 10 Nov 2026 06:34Z; full file: 9374 lines, sha256 1325931df2c3e63e
+|    w_discard_p             | 0.249        |
+|    w_discard_ratio         | 0.676        |
+|    w_hidden                | 0.185        |
+|    w_high                  | 1.23         |
+|    w_low                   | 1.4          |
+| run/                       |              |
+|    agent_steps             | 91.4         |
+| time/                      |              |
+|    fps                     | 747          |
+|    iterations              | 180          |
+|    steps_per_second        | 2.37e+03     |
+|    steps_per_second_window | 751          |
+|    time_elapsed            | 616          |
+|    total_timesteps         | 1462272      |
+| train/                     |              |
+|    approx_kl               | 0.0017073163 |
+|    clip_fraction           | 0.0144       |
+|    clip_range              | 0.2          |
+|    entropy_loss            | -0.902       |
+|    explained_variance      | 0.792        |
+|    learning_rate           | 0.0001       |
+|    loss                    | 0.851        |
+|    n_updates               | 6680         |
+|    policy_gradient_loss    | -0.00283     |
+|    value_loss              | 1.99         |
+---------------------------------------------
+Traceback (most recent call last):
+  File "/Users/garfield007/jru/wt_launch/scripts/train_ppo_baseline.py", line 528, in <module>
+    main()
+    ~~~~^^
+  File "/Users/garfield007/jru/wt_launch/scripts/train_ppo_baseline.py", line 512, in main
+    model.learn(total_timesteps=remaining, callback=callbacks, tb_log_name="ppo", reset_num_timesteps=not start)
+    ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/garfield007/jru/native_obs/campaign/venv/lib/python3.13/site-packages/sb3_contrib/ppo_mask/ppo_mask.py", line 453, in learn
+    continue_training = self.collect_rollouts(self.env, callback, self.rollout_buffer, self.n_steps, use_masking)
+  File "/Users/garfield007/jru/native_obs/campaign/venv/lib/python3.13/site-packages/sb3_contrib/ppo_mask/ppo_mask.py", line 233, in collect_rollouts
+    new_obs, rewards, dones, infos = env.step(actions)
+                                     ~~~~~~~~^^^^^^^^^
+  File "/Users/garfield007/jru/native_obs/campaign/venv/lib/python3.13/site-packages/stable_baselines3/common/vec_env/base_vec_env.py", line 222, in step
+    return self.step_wait()
+           ~~~~~~~~~~~~~~^^
+  File "/Users/garfield007/jru/wt_launch/scripts/native_vec_env.py", line 157, in step_wait
+    raw, rewards, term, trunc, infos, terminal, reset_infos = self._vec.step(acts)
+                                                              ~~~~~~~~~~~~~~^^^^^^
+_native.IllegalActionError: the consumable can't be used now
