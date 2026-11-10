@@ -279,8 +279,10 @@ not independent confirmation on unseen deals.
   manifests: module c3ba9118, native tree 3407e4f1, not dirty, guard 1, `init_from` = the shop04c_sK hash, shop05m with
   `search_layer` (cap 5). **Observed in the shop05m smoke** (training, sampled actions, about 100k steps from the shop04c
   finals): 14.7 rule-bound actions per episode, of which rerolls 6.6, buys 4.1, joker sales 2.6, uses 1.1, pack openings
-  0.3, in 4.7 bound visits. Joker sales while bound are the review trigger above; they are reported with step 1's
-  readouts and examined before any branch decision. Smoke runs live only in the smoke clone; none supplies weights or a
+  0.3, in 4.7 bound visits. Joker sales while bound are the review trigger above, and the aggregate flag has
+  already fired in this smoke (2.6 of 14.7, about 18% of bound actions, above 10%; sampled training, not the greedy
+  step-1 panel). Step 1's readouts say so, examine and report the sales game by game and the loophole risk before any
+  branch decision is acted on, and never describe AM as rerolls alone. Smoke runs live only in the smoke clone; none supplies weights or a
   row to any result (their deal names `TRAIN<K>x*` are the production ones; the production copies replay them from
   counter 0).
 
