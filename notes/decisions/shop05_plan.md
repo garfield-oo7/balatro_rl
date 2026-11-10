@@ -4,7 +4,7 @@ Written 11 Nov 2026 by the round-6 questions thread (mcp:b29a43f5). Sources: own
 `notes/decisions/owner_questions.md` (all recommendations, plus the correction block of 11 Nov); facts
 `notes/decisions/shop05_facts.md` (letters below refer to its sections); shop04 results `notes/decisions/rust_port/shop04/`.
 Approval: the owner delegated plan approval to a fresh GPT-6.1-Sol council (AGREE, at most 3 rounds, else back to the
-owner). Reviews: `notes/decisions/advisor/rust_port/shop05_plan_sol_r*.md`.
+owner). Reviews: `notes/decisions/advisor/rust_port/shop05_plan_sol_r*.md`. **Approved: Sol r2 AGREE (11 Nov 2026).**
 
 ## 1. Question and hypothesis
 
@@ -142,6 +142,15 @@ of step 2 is clean (both arms carry the guard); secondary "control minus shop04c
   wake signal plus the heartbeat.
 - Carry-forward (r1.7): passive Spectral recording in every panel; the corrected bug draft reviewed by Sol before the
   owner posts it; no pushes.
+
+- From Sol plan r2 (non-blocking, before freeze): (a) disclose that step 1 tests AM at inference on existing copies, that
+  a failure does not show a trained AM cannot help, and that step 2 is a gate-selected continuation on reused panel deals,
+  not independent confirmation; (b) freeze the row mapping M_on `shop05m_sK+shopAM`, M_off `shop05m_sK`, C_on
+  `shop05c_sK+shopAM`, C_off `shop05c_sK` (plus checkpoint identifiers and mask modes) and validate that each contrast
+  reads the intended rows; (c) keep the old shop04c comparison files, specify the compared gameplay and ordered event
+  fields (excluding only documented timing/provenance), and check new against old before any baseline row is
+  overwritten; "900 unique deals" = 900 (copy, deal) pairs, each copy exactly 100000-100299; (d) the budget enumerates
+  primary, attribution, checkpoint and win-panel jobs plus gates and the throughput smoke; actual costs recorded.
 
 ## 5. Threads
 
