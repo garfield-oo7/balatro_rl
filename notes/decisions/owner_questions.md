@@ -140,3 +140,49 @@ the Q8 sub-answers stand.
 |---|---|---|---|---|---|---|
 | 1r | Next pass, after the interest-cap arm was withdrawn | blocking | A. Plain continuation (control) + Spectral arm. B. Scored shop now (multi-day native build). C. Redundant money copy arm | A | "Q1r go with A" | Pass 2 = two arms from shop03_sK finals, 3 seeds x 1M: plain continuation (control) and continuation + Spectral nudge + pack rules (Soul always; Black Hole from Celestial packs always), judged against the continuation |
 | 3r | Role of the shop-offers check | blocking | A. Runs first; diagnoses hoarding; decides the pass after this one (scored shop if good affordable jokers were left unbought). B. Skip | A | "Q3r A" | Offers check first; its result decides the following pass, not this one |
+
+## Round 6: after shop04 (asked 11 Nov 2026, about 01:45 SGT)
+
+Owner of the round: the round-6 questions thread (mcp:b29a43f5). Evidence: lab-notebook entry 44 (main
+`site/lab_notebook.html`, id `shop04-spectral-nudge`), `notes/decisions/rust_port/shop04/results/`,
+`.../shop04/offers_check/`, `.../shop04/crash/`, Sol reviews `notes/decisions/advisor/rust_port/shop04_{results,closeout}_sol_r*.md`,
+handoff 0811b2b.
+
+### Facts that frame the round
+
+| Fact | Evidence |
+|---|---|
+| Primary: the Spectral recipe minus the plain continuation = +0.10 +/- 0.28 blinds per game: NO MEASURED READING. Secondary: the plain continuation minus shop03 = +0.37 +/- 0.32: HELPS (these copies, this panel; wins did not move) | `results/verdicts.txt` |
+| Panel wins 8 of 900 for shop03, shop04c and shop04s alike. 3,000-deal win panel per copy: shop04c 0.97 / 1.20 / 0.87%, shop04s 1.20 / 0.67 / 1.53%, shop03 0.53 / 0.60 / 1.10%. Copies of one recipe differ more than recipes do; the win panel never chooses a model (round 5 Q5) | `results/win_panel.txt` |
+| Checkpoint rows: 5 of 6 copies end above where they started; shop04c_s2 peaked at 750k (14.45, final 14.17); shop04s_s3 ends slightly below its start (14.22 -> 14.06) | `results/checkpoint_rows.txt` |
+| About 60% of games end at Antes 5-6 (shop03 58.6%, shop04c 60.4%, shop04s 61.2%). shop04c's gain over shop03 is mostly at Antes 4-5 | `results/failure_readouts.txt` |
+| Money still sits: mean money at shop entry, Ante 5: $62.8 (shop04c), $65.9 (shop04s); Ante 7: $98.4, $100.1. Interest stops growing at $25. shop04c already rerolls more per visit than shop03 at Antes 5-7 (0.72 / 0.83 / 0.92 vs 0.57 / 0.67 / 0.74) | `results/failure_readouts.txt` |
+| Shop-offers check (on shop03 finals, panel deals, Antes 4-7, visits with more than $25): shop C, judging the offers on display, would buy an affordable upgrade in 25-27% of those visits; when it would, the agent bought it 86-92% of the time (it missed one in 2.1-3.7% of rich visits). Share of all Ante 4-7 visits with any reroll: agent 27 / 57 / 65%, shop C 96%; but C arrives with about $18, the agent with $62-67 (not like for like). **Limitation: the check sees only the offers the agent's own choices displayed; what extra rerolls would have shown was never measured** | `offers_check/report.txt`, `c_vs_own.txt`; percentages reproduced in `advisor/rust_port/shop04_closeout_sol_r2.md` B1 |
+| Spectral: exposure worked (about 1 nudged pack per nudged game; bar 0.1). In training the agent picked Spectral cards inside opened packs thousands of times (e.g. copy 2: Incantation 400, Ectoplasm 351, Sigil 335). It did not learn to buy Spectral packs itself: 63 / 177 / 7 own opens in about 10,000 training games per copy, 1 / 6 / 0 in 300 test games. Pack rules fired 0 times in 1,800 test games; in training The Soul was taken 22 / 26 / 11 times | `results/spectral_use.txt`, `training_spectral.txt` |
+| Crash: shop04c_s2 stopped at about 2.6M steps: the action mask offered a card target for a consumable that the engine refuses under the boss The Cerulean Bell (it forces one card to stay selected). Proven by replay; resumed from 2,552,432 under the frozen rule (about 46k steps lost; copy 2's training history differs). shop02x_s2 crashed last pass with the same error and code line (state not captured then, so the same bug is likely, not proven) | `shop04/crash/`, round 5 facts |
+| Open: the one Ankh pick (shop04s_s2, deal 100153, Ante 5): whether the joker slots were full and whether a Negative edition was kept cannot be read from saved files. Not done: board dumps; entropy and critic curves for shop04 | entry 44 "Status of every pre-registered readout" |
+| Tools exist to replay a saved game state (`Game.from_snapshot`) and to play a scripted rule on top of the agent's shop (the shopAS layer, `scripts/spectral_layer.py`) | `shop04/crash/upstream_issue_draft.md`, `scripts/` |
+
+### Already answered: not asked again
+
+| Item | Earlier answer | Status now |
+|---|---|---|
+| Scored shop as the pass after the offers check | Round 5 Q1 (planned next) and Q3r: "the offers check decides the following pass: scored shop **if** good affordable jokers were left unbought" | **Not triggered by that rule**: the agent bought 86-92% of the upgrades C would buy among the offers it saw. Listed in Q1 only as option D, with this said |
+| Ghost Deck arm | Round 5 Q8e: only if the nudge gave too little exposure | Condition not met (exposure about 1 pack per nudged game) |
+| A continuation is its own pre-registration | Round 4 Q7 | Applies to Q3 |
+| Win panel never chooses; 5% interim milestone; advisor round after every run, branch rules allowed; port backlog parked | Round 5 Q5, Q6, Q7, Q9 | In force |
+| Bug-report policy: the owner sees the draft first; Sol reviews before filing | Round 5 Q4 (i) | The draft now exists; Q6 asks only whether and who posts |
+| Sol close-out wording refinements (drift comparator, shop04s_s3 wording) | n/a | Already applied in entry 44 (main e91213e) |
+
+### Questions
+
+| # | Question | Kind | Options | Recommendation | Owner's answer | Rule taken |
+|---|---|---|---|---|---|---|
+| 1 | Direction of the next pass | blocking | A. Shop search: test whether spending spare money (above the $25 interest cap) on rerolls in Ante 4-7 shops finds upgrades that help, measured first (Q2), then, if it passes, a pre-registered money-aware shop-search arm against an equally trained plain continuation. B. Plain continuation only (more training of shop04c). C. Late-game training starts (episodes begin from saved Ante 4-7 states). D. Scored shop anyway, though the round-5 branch rule did not trigger it | A (Sol's hypothesis, results r1; it targets the Antes 5-6 wall and the idle money) | | |
+| 2 | How to measure the search idea before any training (and the branch rule fixed now) | blocking | A. Test-time rule, no training: play shop04c finals on the 300-deal panel with a scripted rule "in Ante 4-7 shops, while money stays above $25 + the reroll price, reroll before leaving (capped per visit); the agent still chooses every buy", paired against the same finals without the rule; record every offer shown. Branch: HELPS under the usual paired rule -> pre-register the search arm; NO MEASURED READING or HURTS -> stop and bring it back. B. Observation only: at rich late shops, copy the game state, reroll in the copy, count affordable upgrades shop C would rate; branch on a share fixed in the plan. C. Skip the measurement, go straight to a trained arm | A (measures the outcome, blinds, not a proxy; about 11 min of panel time per row on the Mac) | | |
+| 3 | Starting models and the control for the next pass | blocking | A. Start from shop04c finals; the control arm is their plain continuation for 1M more steps (this is the "continue shop04c" candidate, own pre-registration). B. Start from shop04s finals. C. Back to shop03 finals | A (shop04c is the clean line; shop04s was not measurably different, and the win panel may not choose) | | |
+| 4 | The Spectral arm's future | blocking | A. Drop it as an arm (this also drops its training pack rules: Soul always, Black Hole from Celestial packs always); the passive Spectral recorder stays in every panel. B. Keep it as a side arm continuing shop04s with the nudge. C. Something else the owner names | A (the agent saw and used Spectral cards thousands of times in training but did not learn to buy the packs; another 1M of the same is unlikely to change that) | | |
+| 5 | Guard against the Cerulean Bell crash in the next pass | blocking | A. A small fix in our wrapper, identical in every arm: under a forced-selection boss, remove consumable targets that leave out the forced card (the engine refuses them anyway); blast-radius check and a regression test first. B. Keep only the recovery rule (resume from the last 50k save) | A (two passes, two crashes of this kind; recovery changes a copy's training history) | | |
+| 6 | The jackdaw bug report (draft: `notes/decisions/rust_port/shop04/crash/upstream_issue_draft.md`) | refining | A. Sol reviews the draft, then the owner posts it. A2. Sol reviews, then the agent posts it with the owner's go. B. Keep it as a draft. C. Never post | A or A2, owner's choice of who posts (round 5 Q4 (i)) | | |
+| 7 | The open Ankh case and board dumps | refining | A. The build thread decides it in its facts step by replaying one game (shop04s_s2, deal 100153) with full board snapshots around the Ankh pick; board dumps in every panel only if a Spectral arm continues. B. Board dumps in every panel from now on. C. Leave it open | A | | |
+| 8 | Housekeeping, one approval | refining | (a) Review shop04's entropy and critic curves in the next pass's facts step. (b) Standing rule: after every pass, once its files are on this branch, restore the Mac `~/jru/wt_launch` checkout (CSVs back, panel folders to `~/jru/attic/`), as round 5 Q10 (a) did once. Yes to both / pick | Yes to both | | |
