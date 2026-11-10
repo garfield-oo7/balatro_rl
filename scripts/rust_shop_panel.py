@@ -90,14 +90,21 @@ EVENT_COLUMNS = ("seed", "ante", "phase", "action", "key", "set", "cost", "dolla
 HAND_EVENT_COLUMNS = ("seed", "ante", "phase", "action", "key", "edition", "dollars", "boss")
 
 
-def identity(model_path: str, flags: dict) -> dict:
+def identity(model_path: str, flags: dict, arm: str = "A") -> dict:
     """What a cached game depends on besides the seed and the thresholds: the model file's sha256, the engine (wheel
-    and hash) and the evaluate.make_env flags. A checkpoint line is reused only when it matches (Sol r2 finding 3)."""
+    and hash) and the evaluate.make_env flags; for an arm with pack rules (shop04's AS) also the rules' version and
+    configuration (shop04 plan R4). A checkpoint line is reused only when it matches (Sol r2 finding 3)."""
     import hashlib
+
+    import rust_scripted_shop as rss
     from balatro_wrappers import engine_provenance
     eng = engine_provenance()
-    return {"model_sha256": hashlib.sha256((ROOT / model_path).read_bytes()).hexdigest(),
-            "engine": {k: eng[k] for k in ("version", "wheel", "wheel_sha256")}, "flags": dict(sorted(flags.items()))}
+    out = {"model_sha256": hashlib.sha256((ROOT / model_path).read_bytes()).hexdigest(),
+           "engine": {k: eng[k] for k in ("version", "wheel", "wheel_sha256")}, "flags": dict(sorted(flags.items()))}
+    if rss.ARMS[arm].get("pack_rules"):
+        import spectral_layer as sl
+        out["pack_rules"] = sl.RULES_CONFIG
+    return out
 
 
 def run_job(job: tuple, ckpt: str | None = None, tag: str = "") -> dict:
@@ -110,7 +117,7 @@ def run_job(job: tuple, ckpt: str | None = None, tag: str = "") -> dict:
     from evaluate import make_env
     from sb3_contrib import MaskablePPO
     model_path, flags = agent_row(agent)
-    ident = identity(model_path, flags)
+    ident = identity(model_path, flags, arm)
     done: dict[int, dict] = {}
     path = None
     if ckpt:

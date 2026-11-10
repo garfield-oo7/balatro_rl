@@ -47,7 +47,10 @@ ARMS = {"A": dict(scripted=False, money=False), "B": dict(scripted=False, money=
         # C2s: stage 2 forward simulation alone (economy term off, stage 1's swap margin), entry 25's post-mortem
         "C2s": dict(scripted=True, money=False, stage=2),
         # C3: shop01 stage 1, C plus Arcana packs valued by the before/after deck test (rust_deck_value; amendment 1)
-        "C3": dict(scripted=True, money=False, deck=True)}
+        "C3": dict(scripted=True, money=False, deck=True),
+        # AS: shop04's Spectral arm in test games: arm A (the model plays its own shop) plus the pack rules
+        # (spectral_layer.pack_rule: The Soul from any pack, Black Hole from a Celestial pack, when legal)
+        "AS": dict(scripted=False, money=False, pack_rules=True)}
 SEQ_ROUNDS, SEQ_HANDS = 3, 3            # stage 2 sequence: 3 rounds x 3 hands, roughly the rest of an ante
 N_HANDS = 32
 # action type ids (jackdaw env/action_space.py; equal ids 0-20 on 0.2.3, stage1.md)
@@ -450,6 +453,8 @@ class ShopController:
         self.scripted, self.money = ARMS[arm]["scripted"], ARMS[arm]["money"]
         self.stage, self.schedule = ARMS[arm].get("stage", 1), ARMS[arm].get("schedule", "rising")
         self.deck = ARMS[arm].get("deck", False)
+        self.pack_rules = ARMS[arm].get("pack_rules", False)
+        self.rule_counts: dict[str, int] = {}
         self.native, self.control, self.switched = native, control, tuple(switched)
         self._offer_vpd: dict[int, float] = {}
         self.episode_seed = 0
@@ -980,6 +985,13 @@ def play_seed(env, model, ctrl: ShopController, seed: int, events: list | None =
                 offers += shadow_offers(shadow, snap, mask, table, seed, steps)
                 assert isolation_state(rw) == iso, f"the shadow valuation changed the game or a generator (seed {seed}, step {steps})"
         decision = ctrl.act(snap, phase, mask, table) if snap is not None else None
+        if decision is None and ctrl.pack_rules and phase == "pack_opening":
+            import spectral_layer as sl
+            a_rule, rule_name = sl.pack_rule(snap.d, sl.table_tuples(table), mask)
+            if rule_name:
+                ctrl.rule_counts[rule_name] = ctrl.rule_counts.get(rule_name, 0) + 1
+            if a_rule is not None:
+                decision = (a_rule, rule_name)
         if decision is not None:
             a, rule = decision
             assert mask[a], f"scripted shop chose an illegal action {table[a]} at seed {seed}"
@@ -1043,4 +1055,6 @@ def play_seed(env, model, ctrl: ShopController, seed: int, events: list | None =
             "dollars_at_shops": " ".join(str(v.dollars_in) for v in ctrl.visits),
             "interest": " ".join(map(str, ctrl.interest)),
             **{f"score_{k}": int(info.get(f"score/{k}", 0)) for k in SCORE_CHECK},
-            "visits": [asdict(v) for v in ctrl.visits], **extra}
+            "visits": [asdict(v) for v in ctrl.visits], **extra,
+            **({f"pack_rule_{k}": ctrl.rule_counts.get(k, 0) for k in ("soul", "black_hole", "soul_illegal", "black_hole_illegal")}
+               if ctrl.pack_rules else {})}

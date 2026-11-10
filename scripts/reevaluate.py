@@ -114,6 +114,16 @@ ROWS: list[tuple[str, str | None, str, dict]] = [
     *[(f"{run}_s{k}@{tag}", f"{SHOP03_RUNS}/{run}_s{k}/ckpt/ppo_{1_001_472 + n}_steps.zip", "greedy",
        {"honest_menu": True, "discard_menu": True, "actions": 640, "shop_actions": True})
       for run in ("shop03", "shop02x") for tag, n in (("250k", 250_000), ("500k", 500_000), ("750k", 750_000)) for k in (1, 2, 3)],
+    # shop04 (notes/decisions/shop04_plan.md; pre-registration notes/decisions/rust_port/shop04/preregistration.md): both arms
+    # warm-start from shop03_sK/final.zip (2,002,432 steps) for 1M more on the native route (campaign module c25bdbf6);
+    # shop04c = shop03's recipe, shop04s = + the Spectral layer (nudge p 0.25 in training, pack rules). Evaluated on the
+    # official 0.2.3 wheel: shop04c with arm A, shop04s with arm AS (the pack rules on; rust_shop_panel.py). Checkpoint
+    # milestones count from 2,002,432.
+    *[(f"{run}_s{k}", f"{SHOP03_RUNS}/{run}_s{k}/final.zip", "greedy", {"honest_menu": True, "discard_menu": True, "actions": 640, "shop_actions": True})
+      for run in ("shop04c", "shop04s") for k in (1, 2, 3)],
+    *[(f"{run}_s{k}@{tag}", f"{SHOP03_RUNS}/{run}_s{k}/ckpt/ppo_{2_002_432 + n}_steps.zip", "greedy",
+       {"honest_menu": True, "discard_menu": True, "actions": 640, "shop_actions": True})
+      for run in ("shop04c", "shop04s") for tag, n in (("250k", 250_000), ("500k", 500_000), ("750k", 750_000)) for k in (1, 2, 3)],
 ]
 
 

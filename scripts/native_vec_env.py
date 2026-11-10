@@ -39,7 +39,7 @@ from stable_baselines3.common.vec_env.util import obs_space_info
 import balatro_native as bn
 from balatro_native import _native
 from native_env import SHOP_ROWS, NativeEnv
-from crash_capture import step_vec_captured
+from crash_capture import step_one_captured, step_vec_captured
 
 
 class _EnvRef:
@@ -167,6 +167,34 @@ class NativeVecEnv(VecEnv):
             out_infos.append(info)
         dones = np.array([t or u for t, u in zip(term, trunc)], dtype=bool)
         return self._stacked(raw), np.array(rewards, dtype=np.float32), dones, out_infos
+
+    # ------------------------------------------------------------------ env i alone (the shop04 Spectral layer)
+    def phase_of(self, i: int) -> str:
+        return self._vec.phase(i)
+
+    def snapshot_of(self, i: int) -> dict:
+        import json
+        return json.loads(self._vec.snapshot(i))
+
+    def table_of(self, i: int) -> list[tuple]:
+        return [(t, e, None if c is None else tuple(c)) for t, e, c in self._vec.table_tuples_one(i)]
+
+    def mask_of(self, i: int) -> np.ndarray:
+        return np.frombuffer(self._vec.action_masks_one(i), dtype=np.uint8).astype(bool)
+
+    def game_seed_of(self, i: int) -> str:
+        return self._vec.game_seed(i)
+
+    def step_one_arrays(self, i: int, a: int, context: dict | None = None):
+        """Env i alone, no autoreset (`step_one`), with the crash capture: (obs arrays, reward, terminated, truncated,
+        info), the arrays freshly allocated."""
+        raw, r, term, trunc, info = step_one_captured(self._vec, i, int(a), "NativeVecEnv.step_one_arrays", context)
+        return bn.as_arrays(raw, self.envs[i]._shapes), float(r), bool(term), bool(trunc), bn.as_info(info)
+
+    def reset_one_arrays(self, i: int):
+        """`reset_one(i, None)`: what the vector's own autoreset does (vector.rs `step`)."""
+        raw, info = self._vec.reset_one(i, None)
+        return bn.as_arrays(raw, self.envs[i]._shapes), bn.as_info(info)
 
     def action_masks(self, indices: VecEnvIndices = None) -> np.ndarray:
         """The masks of the selected envs, stacked `(len, A)` bool, freshly allocated."""

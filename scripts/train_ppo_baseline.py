@@ -57,6 +57,10 @@ def make_env(index: int, reward_shaping: bool, max_steps: int, wrapped: bool, fu
 
 
 SHOP_KEYS = ("shop/visits", "shop/scripted_steps", "shop/fallbacks", "run/skips", "run/blind_choices", "run/sells", "run/agent_steps")
+# shop04's Spectral layer (scripts/spectral_layer.py): per-episode readouts, present only when the layer runs
+SHOP_KEYS += ("spectral/nudged", "spectral/nudge_opens", "spectral/soul", "spectral/black_hole", "spectral/soul_illegal",
+              "spectral/black_hole_illegal", "spectral/agent_opened_spectral", "spectral/agent_spectral_picks",
+              "spectral/policy_steps", "spectral/sim_steps")
 # per-phase action shares logged every rollout (audit item 14): share of the agent's steps by jackdaw action type
 ACTION_SHARE_TYPES = ("PlayHand", "Discard", "SelectBlind", "SkipBlind", "CashOut", "Reroll", "NextRound", "SkipPack", "BuyCard",
                       "SellJoker", "SellConsumable", "UseConsumable", "RedeemVoucher", "OpenBooster", "PickPackCard")
@@ -203,7 +207,7 @@ MILESTONE = 50_000
 HEALTH_HISTORY = 12                  # updates kept in each milestone sidecar (shop03's update-health rule)
 
 
-def milestone_callback(save_dir: Path, anchor: int, every: int = MILESTONE):
+def milestone_callback(save_dir: Path, anchor: int, every: int = MILESTONE, layer=None):
     """Checkpoints at the campaign's milestones anchor + k * every, named by the milestone, whatever the env count
     (a warm start's anchor is the start zip's counter, 1,001,472 for shop02). SB3's CheckpointCallback saves every
     floor(every / n_envs) calls, so with 3, 6 or 7 envs its names drift off the milestones (first Rust campaign, Sol code
@@ -211,7 +215,9 @@ def milestone_callback(save_dir: Path, anchor: int, every: int = MILESTONE):
     ppo_<milestone>_steps.json is written after the zip and holds the actual counter and the last HEALTH_HISTORY updates
     finished before the save: [n_updates, num_timesteps, approx_kl, clip_fraction], read from SB3's logger when the next
     rollout starts (train() records them there; TensorBoard only gets them one rollout later). A recovery reloads the
-    history of the checkpoint it resumes, so no update is lost at the boundary (Sol r2 finding 2)."""
+    history of the checkpoint it resumes, so no update is lost at the boundary (Sol r2 finding 2). With a Spectral
+    `layer` (shop04), its sidecar ppo_<milestone>_steps.layer.json (the nudge counters) is written after the zip and
+    before the .json, so every finished checkpoint has one (shop04 plan section 10 item 4)."""
     from stable_baselines3.common.callbacks import BaseCallback
 
     class MilestoneCheckpoint(BaseCallback):
@@ -231,6 +237,9 @@ def milestone_callback(save_dir: Path, anchor: int, every: int = MILESTONE):
         def _on_step(self) -> bool:
             if self.num_timesteps >= self.next:
                 self.model.save(str(save_dir / f"ppo_{self.next}_steps"))
+                if layer is not None:
+                    import spectral_layer as sl
+                    sl.write_sidecar(layer, save_dir / f"ppo_{self.next}_steps.zip")
                 (save_dir / f"ppo_{self.next}_steps.json").write_text(
                     json.dumps({"milestone": self.next, "num_timesteps": self.num_timesteps, "anchor": anchor,
                                 "updates": self.history}))
@@ -291,6 +300,11 @@ def build_parser() -> argparse.ArgumentParser:
                    "and the value branch (hand play stays the zip's bit for bit); pass it again on every resume")
     p.add_argument("--resume-lr", type=float, default=None, help="with --resume: train at this lr (default: the zip's; --lr is ignored on resume)")
     p.add_argument("--resume-ent-coef", type=float, default=None, help="with --resume: this entropy coefficient (default: the zip's)")
+    # shop04 (notes/decisions/shop04_plan.md): the Spectral layer around the native vector (scripts/spectral_layer.py)
+    p.add_argument("--spectral-nudge", type=float, default=0.0, help="shop04s: share of training games in which every "
+                   "affordable Spectral pack is opened for the agent (0: off); needs --native")
+    p.add_argument("--pack-rules", action="store_true", help="shop04s: The Soul from any pack and Black Hole from a "
+                   "Celestial pack are taken when legal; needs --native")
     return p
 
 
@@ -303,6 +317,10 @@ def check_args(p: argparse.ArgumentParser, args) -> None:
             p.error(f"--native ports only the honest-menu recipes; not with {', '.join(bad)}")
         if not (args.honest_menu or args.discard_menu):
             p.error("--native needs --honest-menu or --discard-menu (the run07/run10/shop03 recipes)")
+    if (args.spectral_nudge or args.pack_rules) and not args.native:
+        p.error("--spectral-nudge and --pack-rules wrap the native vector: they need --native")
+    if not 0.0 <= args.spectral_nudge <= 1.0:
+        p.error("--spectral-nudge is a probability")
     if args.resume and args.init_from:
         p.error("--resume (crash recovery, same run folder) and --init-from (warm start, new run folder) exclude each other")
     if (args.freeze_trunk or args.resume_lr is not None or args.resume_ent_coef is not None) and not (args.resume or args.init_from):
@@ -441,18 +459,28 @@ def main() -> None:
         p.error("--shop-actions is for a policy that plays its own shop; --shop C takes the shop phases")
     if args.shop_pool and not args.subproc:
         p.error("--shop-pool needs --subproc (one pool per env worker)")
+    layer = None
     if args.native:                                # the whole env in Rust (build.md); fns above are never called
         from native_vec_env import NativeVecEnv
         prefix = f"TRAIN{args.seed}x" if args.seed_in_prefix else "TRAIN"
         env = NativeVecEnv([f"{prefix}{i}" for i in range(args.n_envs)], honest_menu=True, discard_menu=args.discard_menu,
                            actions=args.actions, max_steps=args.max_steps, discard_draws=args.discard_draws,
                            threads=args.native_threads or min(args.n_envs, 4), shop_actions=args.shop_actions)
+        if args.spectral_nudge or args.pack_rules:
+            import spectral_layer as sl
+            env = layer = sl.SpectralLayer(env, nudge_p=args.spectral_nudge, pack_rules=args.pack_rules,
+                                           train_seed=args.seed, log_path=out / "spectral_layer.jsonl")
+            if args.resume:                        # the nudge counters of the checkpoint, before the first draw
+                sl.load_sidecar(layer, args.resume)
     elif args.subproc:
         preload_forkserver()                       # SB3 picks forkserver where available (Linux and macOS)
         env = nondaemon_subproc_vec_env(fns) if args.shop_pool else SubprocVecEnv(fns)
     else:
         env = DummyVecEnv(fns)
     manifest = run_manifest(args)
+    if layer is not None:
+        import spectral_layer as sl
+        manifest["spectral_layer"] = {**layer.config(), "module_sha256": zip_sha256(Path(sl.__file__))}
     old_manifest = None
     if args.resume and (out / "manifest.json").exists():
         old_manifest = json.loads((out / "manifest.json").read_text())   # kept: a recovery appends, never overwrites
@@ -505,13 +533,16 @@ def main() -> None:
         stats_callback(dead_end_log=out / "dead_ends.jsonl"),
     ]
     anchor = manifest.get("milestone_anchor")                # set by --init-from, kept through recoveries
-    callbacks.append(milestone_callback(out / "ckpt", anchor) if anchor is not None else
+    callbacks.append(milestone_callback(out / "ckpt", anchor, layer=layer) if anchor is not None else
                      CheckpointCallback(save_freq=max(50_000 // args.n_envs, 1), save_path=str(out / "ckpt"), name_prefix="ppo"))
     t0 = time.perf_counter()
     try:
         model.learn(total_timesteps=remaining, callback=callbacks, tb_log_name="ppo", reset_num_timesteps=not start)
         dt = time.perf_counter() - t0
         model.save(str(out / "final"))
+        if layer is not None:
+            import spectral_layer as sl
+            sl.write_sidecar(layer, out / "final.zip")
     finally:
         # ends the workers and their hand pools, also after a crash: non-daemon workers would
         # otherwise keep a crashed run alive with no progress (run08 review, A1)
