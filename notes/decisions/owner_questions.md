@@ -109,6 +109,16 @@ preserve", port backlog `notes/decisions/rust_port/port_backlog.md`.
 | Strategy review #3 (Mac speed test), #5 (shop03 with control) | Covered by the first Rust campaign | Closed |
 | Strategy review #2 (port priority) | Overtaken by A9-A12 | Re-asked as Q9 for the parked port work |
 
+### Correction found while planning (10 Nov 2026, about 17:30 SGT)
+
+Round 5 Q1 and Q2 (and round 3 Q4, the shop03 plan and entry 43 proposal (a)) assumed the shop head cannot see how far its
+money is above the $25 interest cap. **That premise is false.** The jackdaw 0.2.3 global row carries [229] the interest
+bracket (interest / max interest) and [233] log(1 + dollars - 5 x interest), which at the cap is log of money above $25
+(`jackdaw-wt/score-api-023/crates/jackdaw-env/src/observation.rs:807-810,845-847`). Neither column is rebuilt or zeroed
+(`scripts/obs_compat.py:75` REBUILT_COLS; no override in obscompat.rs), and the shop head reads the whole global row
+(`scripts/shop_head.py:83,123`). The interest-cap arm is withdrawn; Q1/Q2 go back to the owner as Q1r/Q2r. Q4-Q10 and
+the Q8 sub-answers stand.
+
 ### Questions
 
 | # | Question | Kind | Options | Recommendation | Owner's answer | Rule taken |
