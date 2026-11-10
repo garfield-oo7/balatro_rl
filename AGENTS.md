@@ -39,10 +39,12 @@ explain what changes for Blue Deck before training on it.
 
 Training runs in the `jackdaw` simulator with MaskablePPO; the real game (via balatrobot) is
 for validation later. Problem levels: **L1** hand play only, **L2** antes with a scripted shop,
-**L3** the full run including the economy. The project is at L1. Wins so far are rare, and
-almost all of them come with the scripted shop: about 1% of panel games (11 in 3,600 for
-run07 with shop C), against own-shop wins only on panel seed 100281 in the corrected simulator (shop01_s2, shop01b_s2, shop01c_s2, shop01c3_s2). A steady win rate needs the shop learned
-(L2, L3).
+**L3** the full run including the economy. The agents now play the full run with their own
+shop (L3: shop02 and shop03 on the Rust engine, entry 43). Wins are still rare, about 1% of
+panel games, and the agent's own shop now wins about as often as the scripted shop C: shop03
+won 8 of 900 own-shop games on 6 deals (100060, 100065, 100154, 100230, 100236, 100261),
+shop03 + C 10 of 900 (`notes/decisions/rust_port/first_campaign/results/per_ante.txt`).
+A steady win rate needs a better learned shop and economy.
 
 ## Setup
 
