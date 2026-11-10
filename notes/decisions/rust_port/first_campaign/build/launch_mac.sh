@@ -11,12 +11,15 @@
 # Lane K = `shop03_mac_lanes.sh shop03 K && shop02x K` in one wrapper under nohup + caffeinate. The wrapper's environment
 # is set here explicitly: NATIVE=1, PY = the campaign interpreter (absolute), RECOVER only when given; the smoke-only
 # overrides LANE_TOTAL, GATE_EVERY, NENVS, TORCH_THREADS, NATIVE_THREADS, ALLOW_RESTART and DRY are removed. The
-# wrapper prints `LANE_EXIT <status>` in logs/first_campaign/lane_K.out and exits with that status (B2).
+# wrapper prints `LANE_EXIT <status>` and exits with that status (B2).
+# One output file per launch attempt (Sol freeze r2): logs/first_campaign/lane_K_<attempt>.out, attempt = UTC time
+# stamp, created new (an existing file stops the launch); earlier attempts' files stay as evidence. launch.txt gets one
+# line per lane: "lane K attempt <attempt> pid <pid> out <file>". A watcher binds to that attempt's file and pid only.
 #
 # The end marker is written when the lane script returns (normal end, a fired gate, a broken check, a trainer error,
 # a TERM to the lane PID in its lock, which is the supported way to stop a lane). It is NOT written if the wrapper
-# itself is killed, on SIGKILL, a crash or a reboot: the watcher therefore also ends when the wrapper PID (in
-# launch.txt) is gone without a marker. LANE_EXIT 0 does not mean the copies trained: the outcome is read from
+# itself is killed, on SIGKILL, a crash or a reboot: the watcher therefore also ends when that attempt's pid (in
+# launch.txt; the env/nohup/caffeinate supervisor, not the trainer's process group) is gone without a marker. LANE_EXIT 0 does not mean the copies trained: the outcome is read from
 # RUN_sK.gates/lane_done, RUN_gate_*.fired and RUN_sK_stopped_* in runs/jackdaw_0.2.3+scoreapi.597d581/.
 set -euo pipefail
 FROZEN=${1:?frozen commit sha}; shift
@@ -37,12 +40,14 @@ for k in $LANES; do
   done
 done
 mkdir -p logs/first_campaign
-{ echo "launch $(date -u +%FT%TZ) lanes $LANES recover ${RECOVER:-no} repo $(git rev-parse HEAD) native_tree $(git rev-parse HEAD:native) module $GOT load $(sysctl -n vm.loadavg)"
+ATTEMPT=$(date -u +%Y%m%dT%H%M%SZ)
+for k in $LANES; do [ ! -e "logs/first_campaign/lane_${k}_$ATTEMPT.out" ] || { echo "lane_${k}_$ATTEMPT.out exists"; exit 1; }; done
+{ echo "launch $ATTEMPT lanes $LANES recover ${RECOVER:-no} repo $(git rev-parse HEAD) native_tree $(git rev-parse HEAD:native) module $GOT load $(sysctl -n vm.loadavg)"
   shasum -a 256 runs/shop02_s{1,2,3}/final.zip; } >> logs/first_campaign/launch.txt
 for k in $LANES; do
   env -u LANE_TOTAL -u GATE_EVERY -u NENVS -u TORCH_THREADS -u NATIVE_THREADS -u ALLOW_RESTART -u DRY -u RECOVER \
       NATIVE=1 PY="$PY" K="$k" ${RECOVER:+RECOVER="$RECOVER"} \
       nohup caffeinate -i bash -c 'rc=0; scripts/shop03_mac_lanes.sh shop03 "$K" && scripts/shop03_mac_lanes.sh shop02x "$K" || rc=$?; echo "LANE_EXIT $rc"; exit "$rc"' \
-      >> "logs/first_campaign/lane_$k.out" 2>&1 &
-  echo "lane $k wrapper pid $!" | tee -a logs/first_campaign/launch.txt
+      > "logs/first_campaign/lane_${k}_$ATTEMPT.out" 2>&1 &
+  echo "lane $k attempt $ATTEMPT pid $! out logs/first_campaign/lane_${k}_$ATTEMPT.out" | tee -a logs/first_campaign/launch.txt
 done

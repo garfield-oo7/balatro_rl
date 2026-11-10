@@ -83,18 +83,25 @@ the evaluation engine.
   `bash -c 'rc=0; scripts/shop03_mac_lanes.sh shop03 "$K" && scripts/shop03_mac_lanes.sh shop02x "$K" || rc=$?; echo "LANE_EXIT $rc"; exit "$rc"'`,
   with its environment set by `env`: `NATIVE=1`, `PY` = the campaign interpreter, `K`, and `RECOVER` only on a recovery;
   `LANE_TOTAL`, `GATE_EVERY`, `NENVS`, `TORCH_THREADS`, `NATIVE_THREADS`, `ALLOW_RESTART` and `DRY` removed, so
-  the lane runs its defaults (2,001,472 steps, gates every 250k, 5 envs, 2 learner and 4 native threads). Output:
-  `logs/first_campaign/lane_K.out`; wrapper PIDs in `logs/first_campaign/launch.txt`.
+  the lane runs its defaults (2,001,472 steps, gates every 250k, 5 envs, 2 learner and 4 native threads).
+- **One output file per launch attempt:** `logs/first_campaign/lane_K_<attempt>.out` (attempt = the launch's UTC time
+  stamp), always a new file; earlier attempts' files are kept as evidence. `logs/first_campaign/launch.txt` gets one
+  line per lane: `lane K attempt <attempt> pid <pid> out <file>`. The pid is the env/nohup/caffeinate supervisor of
+  that attempt: a lifetime marker, not the trainer's process group.
 - **After launch** the launch thread reads each shop03 manifest (engine `module_sha256` c25bdbf6, `repo_commit` the
   frozen commit, `native_tree` 12dde6fc, `native_dirty` false, `init_from` the shop02_sK sha256). A mismatch stops
   the lanes at once (TERM to the lane PIDs in the locks), an amendment row, and the advisor and the owner; the
   stopped copies are not results. The runs thread checks the same fields in each shop02x manifest when it starts.
 - **End of a lane and the watcher.** The lane log `logs/first_campaign/<RUN>_lanes.log` is shared by the three lanes
-  of one RUN; each line names the seed. `LANE_EXIT <status>` in `lane_K.out` (the wrapper exits with the same status)
+  of one RUN; each line names the seed. `LANE_EXIT <status>` in the attempt's output file (the wrapper exits with the
+  same status)
   is written whenever the lane script returns: normal end, a fired gate, a broken check, a trainer error, or a TERM to
   the lane PID in its lock, which is the supported way to stop a lane. It is not written if the wrapper itself is
-  killed, on SIGKILL, a crash or a reboot. The runs thread's watcher for lane K therefore ends on `LANE_EXIT` in
-  `lane_K.out` or on the wrapper PID gone without it, and a heartbeat covers a lost connection. `LANE_EXIT 0` does not
+  killed, on SIGKILL, a crash or a reboot. The runs thread's watcher for an attempt of lane K is bound to that
+  attempt's output file and pid (from `launch.txt`) and ends on `LANE_EXIT` in that file or on that pid gone without
+  it; an earlier attempt's marker never ends it (`build/watch_lane.sh K [ATTEMPT]`, run on the Linux box in the
+  background; tested on stubs: a stale marker with a live new attempt, a pid gone without a marker, a lost connection). A heartbeat covers a lost connection. After a recovery launch the
+  watcher is re-armed on the new attempt's line. `LANE_EXIT 0` does not
   mean the copies trained: the outcome per copy is read from `RUN_sK.gates/lane_done`, `RUN_gate_*.fired` and
   `RUN_sK_stopped_*`.
 - **Measured speed** (`build_notes.md`): 456-459 steps/s per copy with three copies side by side (673 for one copy);
