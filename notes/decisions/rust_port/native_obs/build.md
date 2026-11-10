@@ -158,3 +158,23 @@ Training throughput also pays the PPO update, which this work does not change; n
 - The shop reference is jackdaw-rust-upgrade 9a990be (dict route for the hand-play keys, equal to the API route on
   every step). Items (d) and (e) of the first campaign changed nothing (coordinator, 10 Nov).
 - Integrated into `train_ppo_baseline.py` only (`--native`, branch native-wire); `evaluate.py` has no native route.
+
+## Campaign module (after the merge, 10 Nov)
+
+jackdaw-rust-upgrade 7b436e5 merged native-wire 4f2beff; its `native/` tree is 12dde6fc, the accepted build's. One build
+from a git clone of 7b436e5 (from a bundle, clean) with the same recipe, into `~/jru/native_obs/campaign/venv`
+(`build/results/campaign_module/build.sh`, `STATUS`): module sha256
+`c25bdbf64279fcc49a1dde7e916b897f9662ad02d405bc7a24252e8e2e4dddf7`, jackdaw `_core` 1daf7510… (the same file), jackdaw
+source cb107f4. The build is not byte-reproducible: same tree, same toolchain, a different digest (the two `.so` files
+have identical strings and differ by 16 bytes in size; probably macOS build metadata, not investigated further). So the
+new binary got a spot check against the accepted run's API-route recordings, same comparator (`campaign_module/spot/`):
+
+| Run | Steps | Games differing |
+|---|---|---|
+| G3 run07_s1, 785001-785300 | 23,347 | 0 |
+| G3 run10_s1, 785001-785300 | 23,149 | 0 |
+| G8 run10 worker 0 (`--seq 3`) | 2,207 | 0 |
+| G8 shop03 worker 0 (`--seq 3`) | 6,053 | 0 |
+
+Every recording's provenance names `c25bdbf6…`. Map: `85ddeed4…` = e767d44 (acceptance), `c25bdbf6…` = 7b436e5 (campaign);
+both from native/ tree 12dde6fc.
