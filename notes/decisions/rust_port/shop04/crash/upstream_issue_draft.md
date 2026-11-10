@@ -1,5 +1,8 @@
 # DRAFT, not posted (owner round 5 Q4 (i), round 6 Q6: Sol reviews this draft, then the owner posts it; no agent posts)
 
+Sol review r2 AGREE (`notes/decisions/advisor/rust_port/shop05_bugdraft_sol_r2.md`); its optional Death test line added.
+Ready for the owner to post.
+
 Revision 3, 11 Nov 2026 (shop05 build thread), after Sol review r1 (`notes/decisions/advisor/rust_port/shop05_bugdraft_sol_r1.md`):
 the fix now points at the engine's own check (`Game::usable_with`) and states the effective maximum as
 `min(max_highlighted, 5)`; the reproduction shows the upstream action table; the test requires the legal entries to
@@ -73,7 +76,9 @@ accepted, and subsampling may have removed the equivalent set that includes the 
 target set per consumable (`legal.rs:227-232`; on this snapshot only `["UseConsumable", 0, [2]]` and
 `["UseConsumable", 1, [2]]`). Since that check alone passes if every consumable entry were removed, also assert what
 must stay: The Tower on the forced card and Strength on one non-forced card are offered; The Tower on a non-forced card,
-Strength on two non-forced cards and Death on two non-forced cards are not; an untargeted consumable stays offered.
+Strength on two non-forced cards and Death on two non-forced cards are not; Death on the forced card plus one other
+card stays offered, and no Death entry with fewer than two effective highlighted cards is offered; an untargeted
+consumable stays offered.
 
 Aura is outside this report: its target info is `(0, 0, false)`, so it is offered without targets, and under the Bell
 the forced card alone fills the highlight (accepted when that card has no edition, `consumables.rs:241-249`).
