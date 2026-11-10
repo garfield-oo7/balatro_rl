@@ -13,6 +13,8 @@ checkpoint, `summarize`, `--record`, the arm A check) over builder A's `rust_scr
 - Hand-phase events (shop03 round 4 Q5, the Spectral guard): `HandEventWrapper` also logs SellJoker and UseConsumable
   taken during `selecting_hand` (key of the sold joker or the used consumable), which `play_seed` (shop phases only)
   does not. It reads the state and passes every call through unchanged.
+- Crash capture (shop04 plan R5): `crash_capture.CrashCaptureWrapper` sits under `HandEventWrapper`; on a refused
+  action it writes a capture file and the original exception continues (no behaviour change).
 - The default seed range is the panel (100000-100299): run it only under a pre-registration. Tests use 796xxx.
 - Not ported: `--pilot`, `--versus`, the stage-2 report; the shop recipes' verdicts use logs/shop01c_primary.py.
 """
@@ -104,6 +106,7 @@ def run_job(job: tuple, ckpt: str | None = None, tag: str = "") -> dict:
     seed, so a resumed job gives the same rows)."""
     agent, arm, n_seeds, offset, th = job
     import rust_scripted_shop as rss
+    from crash_capture import CrashCaptureWrapper
     from evaluate import make_env
     from sb3_contrib import MaskablePPO
     model_path, flags = agent_row(agent)
@@ -122,7 +125,7 @@ def run_job(job: tuple, ckpt: str | None = None, tag: str = "") -> dict:
                     elif d.get("thresholds") == th:
                         raise SystemExit(f"{path}: cached games from another model, engine or flags; use a new --out")
     model = MaskablePPO.load(str(ROOT / model_path), device="cpu")
-    env = HandEventWrapper(make_env(**flags))
+    env = HandEventWrapper(CrashCaptureWrapper(make_env(**flags), source=f"rust_shop_panel {agent} {arm}"))
     ctrl = rss.ShopController(arm, rss.Thresholds(**th))
     rows, events, hand_events = [], [], []
     t0 = time.perf_counter()

@@ -17,7 +17,8 @@
   call writes into it, and it outlives `close()` (plan amendment 1).
 
 Errors: an engine error in any env raises (the lowest env index's) after all envs were stepped; DummyVecEnv would
-have stopped at the failing env.
+have stopped at the failing env. Before it propagates, `crash_capture` writes the failing candidates' state to a capture
+file (shop04 plan R5); the exception itself is unchanged.
 
 Usage:
     from native_vec_env import make_native_vec_env
@@ -38,6 +39,7 @@ from stable_baselines3.common.vec_env.util import obs_space_info
 import balatro_native as bn
 from balatro_native import _native
 from native_env import SHOP_ROWS, NativeEnv
+from crash_capture import step_vec_captured
 
 
 class _EnvRef:
@@ -154,7 +156,7 @@ class NativeVecEnv(VecEnv):
 
     def step_wait(self) -> VecEnvStepReturn:
         acts = [int(self.actions[i]) for i in range(self.num_envs)]
-        raw, rewards, term, trunc, infos, terminal, reset_infos = self._vec.step(acts)
+        raw, rewards, term, trunc, infos, terminal, reset_infos = step_vec_captured(self._vec, acts, "NativeVecEnv.step_wait")
         out_infos = []
         for i in range(self.num_envs):
             info = bn.as_info(infos[i])
