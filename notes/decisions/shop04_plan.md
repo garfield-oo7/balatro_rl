@@ -22,6 +22,9 @@ they never tried one, so the network has no estimate of what they are worth (an 
 affordable Spectral packs for the agent in a share of training games, while it still chooses which card to take and
 when to use it, lets it learn their value. Expected effect on blinds: small and uncertain (Spectral packs are rare
 and many Spectral cards carry a cost); the pass is also worth running for the Spectral use readouts and the guard.
+In nudged games the agent never decides *whether* to open a Spectral pack, only what to do inside it; the buy
+decision is learned only from the un-nudged games. So the hypothesis can fail even if the agent learns to use the
+cards well: the headline readout is how often the agent opens Spectral packs **by itself** in test games.
 
 **Secondary question.** Does 1M more steps of shop03's own recipe still help (copy 3 was still climbing:
 13.66 / 13.74 / 13.95 / 14.22 at 250k / 500k / 750k / final)?
@@ -45,11 +48,15 @@ Python route, 10 Nov):
 2. **Pack rules, training AND evaluation** (owner 8c, 8d = A, 8f): when an opened pack shows **The Soul**, it is
    taken (any pack). When a **Celestial** pack shows **Black Hole**, it is taken. Every other choice, including Black
    Hole in a Spectral pack, Immolate, Trance and Medium, is the agent's. If The Soul and Black Hole are both shown
-   (only possible in a Spectral pack), The Soul is taken (Black Hole in a Spectral pack is the agent's).
+   (only possible in a Spectral pack), The Soul is taken (Black Hole in a Spectral pack is the agent's). A rule fires
+   only when its pick is legal (The Soul needs a free joker slot: `shop.rs:537`, `rust_shop_view.py:205`); when it
+   is not, the agent chooses among the legal picks, and the case is logged.
 3. **Bookkeeping**: a scripted step is an environment step (its reward goes to the agent's next transition; the agent
    gets no gradient for the scripted action). Scripted steps count toward the 600-step cap, which is enforced inside
    the Rust module (`env.rs:240`); shop03's games used at most 185 steps, so the cap is not expected to bind. The
-   pre-registration states this difference from the old Python-stack wrapper.
+   pre-registration states this difference from the old Python-stack wrapper. Each scripted step also carries the
+   per-step reward of -0.02 (`obscompat.rs:78`); accepted as is (about 0.02-0.06 per nudge) and stated in the
+   pre-registration, not added back.
 4. **Test games**: the agent plays fully on its own except for the two pack rules. No nudge.
 
 ## 3. Readouts
@@ -62,7 +69,11 @@ Both arms are played through the same evaluation code path: shop04s with its pac
 
 **Secondary:**
 1. shop04c minus shop03 (does 1M more help), same rule, reported as its interval.
-2. Spectral use per arm: packs opened by the agent itself (test games), cards taken by name, cards used by name,
+1a. **Attribution replays (no training):** (a) shop04c with the pack rules on, minus shop04c (the rules' test-time
+   effect alone); (b) shop04s with the pack rules off, minus shop04s with them on (how much the trained agent
+   depends on the rules). Read with the primary: a HELPS that (a) also shows is the rules, not learning.
+2. Spectral use per arm (headline: Spectral packs opened by the agent itself in test games; near zero means the
+   hypothesis failed whatever the primary says): cards taken by name, cards used by name,
    rule fires (Soul, Black Hole), and in training the nudge rate (nudged games, nudges per nudged game, Spectral
    picks).
 3. Spectral guard (round 4 Q5, unchanged): Ectoplasm used twice or more in a game, Ankh used at full joker slots,
@@ -84,8 +95,10 @@ Both arms are played through the same evaluation code path: shop04s with its pac
    chosen action's table entry and mask bit, and the state hash to a capture file, then re-raise (no behaviour
    change; shop03's crash rule applies unchanged). Training: around `self._vec.step` in `native_vec_env.py:157`; find
    the failing env by comparing per-env step counts or state hashes (a refused step leaves its game unchanged).
-   Evaluation route: same capture around the wheel's step. Then at most 1 h, at most 2 cores, of random legal play
-   on non-panel deals (a fresh numeric range, logged) trying to trigger it. If a state is captured: a minimal repro
+   Evaluation route: same capture around the wheel's step. Then at most 1 h, at most 2 cores, trying to trigger it
+   by playing the actual models (shop02x_s2, the copy that crashed, and shop03 finals) on fresh non-panel deals (a
+   numeric range clear of section 4 step 4's list, logged) through the evaluation route with the hook armed; model
+   play reaches the late antes and full consumable slots far more often than random play. If a state is captured: a minimal repro
    on the official 0.2.3 wheel and an issue draft for jackdaw, **shown to the owner before anything is posted** (Q4 (i)).
 2. **Shop-offers check** (Q3r = A; runs before the pass, decides the pass after it): extend `rust_scripted_shop.py`
    arm A to record every offer at every shop visit (key, set, cost, affordable, dollars held) and shop C's
@@ -100,7 +113,8 @@ Both arms are played through the same evaluation code path: shop04s with its pac
    fixture set. blast-radius before, review-diff after.
 4. **Win panel**: the seed range 400000-402999 checked against every numeric seed in use (fact report: 0-5999,
    10000+, 100000-100299, 200000-200049, 300000-300299, 700001-797000, 900000-900103, 987654; confirm with a grep and
-   the Mac logs) and written into the pre-registration.
+   the Mac logs) and written into the pre-registration. shop03's win-panel rows depend on nothing in the build: once
+   the range is confirmed, they may run while the layer is built (one CSV writer at a time).
 5. **Smoke on the Mac** (short, non-panel): steps/s per copy with and without the layer; nudge rate (Spectral packs
    on sale and affordable per 100 training games); steps per game against the 600 cap. **If nudged training games
    see fewer than about 1 Spectral pack opened per 10 games, stop and ask the owner** (the Ghost Deck is the noted
