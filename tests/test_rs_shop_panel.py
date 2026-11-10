@@ -93,7 +93,7 @@ def test_a_cache_from_another_model_engine_or_flags_is_refused_before_any_game(t
     import json
     th = {"t": 1}
     monkeypatch.setattr(panel, "agent_row", lambda a: ("runs/x/final.zip", {"shop_actions": True}))
-    monkeypatch.setattr(panel, "identity", lambda path, flags: {"model_sha256": "new", "engine": {}, "flags": flags})
+    monkeypatch.setattr(panel, "identity", lambda path, flags, arm="A": {"model_sha256": "new", "engine": {}, "flags": flags})
     for name, ident in (("other_model", {"model_sha256": "old", "engine": {}, "flags": {"shop_actions": True}}),
                         ("unidentified", None)):
         ck = tmp_path / name
