@@ -198,3 +198,22 @@ The frozen plan file stays unchanged. Each amendment below names its source and 
   - Stage 6 still switches `main` later.
   - The campaign follows `notes/campaign_protocol.md`: pre-registration, a fresh GPT-6.1-Sol freeze review, stop
     rules.
+
+## A11 (owner, 10 Nov 2026): Q11 answered A, the native env keeps going where the dict route's face-down checks would stop
+
+- **The owner's answer**, given in the native-obs thread: "let's just stick to this", meaning option A, accept.
+- **The question.** On a face-down hand (The House, The Wheel, The Mark, The Fish), the Python dict route runs
+  `_check_rolls` and `_kept_in_round` (`scripts/rust_score.py`) after each trial play and raises `BoundsRouteError` if
+  either check fails. The native env builds those boards with `set_roll_bound`, as it does for every hand, so it has
+  nothing for those checks to verify.
+- **The evidence.** The checks never fired:
+  - 0 times in about 300,000 recorded steps, 4,115 of them face-down hand-play steps;
+  - 0 times in 3,995 injected edge states.
+  Wherever both routes produce a score, the scores are identical, including 1,440 injected low-roll searches.
+- **The rule taken.** The native env's contract is "bit-equal wherever the Python route returns an observation". The
+  checks are not ported. Recorded in `native_obs/build.md` (de2405d) and in the first campaign's pre-registration,
+  variant B.
+- **jackdaw 0.2.4** (upstream #47, #48) does not affect this campaign:
+  - the native crate is pinned to cb107f4, and the campaign module c25bdbf6 is not rebuilt;
+  - the official 0.2.3 wheel is not upgraded;
+  - any upgrade comes after the campaign, with its own equality check.
