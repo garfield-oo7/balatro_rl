@@ -29,10 +29,14 @@ STATE = Path(__file__).resolve().parent / "data" / "shop05_ante5_shop.json.gz"
 class Install(gym.Wrapper):
     """Resets into the stored shop state (dollars overridden)."""
 
-    def __init__(self, env: RunWrapper, dollars: int) -> None:
+    def __init__(self, env: RunWrapper, dollars: int, **current_round) -> None:
         super().__init__(env)
         self.snap = json.load(gzip.open(STATE, "rt"))
         self.snap["game"]["dollars"] = dollars
+        if current_round.pop("d6", False):            # the D6 Tag's event: temp_reroll_cost 0 (jd tags.rs:377-380)
+            self.snap["round_resets"]["temp_reroll_cost"] = 0
+            current_round["reroll_cost"] = 0
+        self.snap["current_round"].update(current_round)
 
     def action_masks(self):
         return self.env.action_masks()
@@ -58,9 +62,9 @@ class Leaver:
         return np.array(legal[0]), None
 
 
-def play(arm: str, dollars: int, offer_log: list | None = None, trace: list | None = None):
+def play(arm: str, dollars: int, offer_log: list | None = None, trace: list | None = None, **current_round):
     rw = RunWrapper(make_base_env())
-    env = Install(rw, dollars)
+    env = Install(rw, dollars, **current_round)
     ev: list = []
     row = rss.play_seed(env, Leaver(rw), rss.ShopController(arm), 796961, ev, offer_log=offer_log, trace=trace)
     first = [(e["action"], e["rule"], int(e["dollars"])) for e in ev if e["ante"] == 5]
@@ -96,7 +100,7 @@ def test_ar_swaps_nextround_for_reroll_up_to_the_cap():
     assert poor == [("NextRound", "", 29)]
 
 
-@pytest.mark.parametrize("arm", ["A", "AM"])
+@pytest.mark.parametrize("arm", ["A", "AM", "AR"])
 def test_offer_log_on_off_gives_the_same_game(arm):
     t_off, t_on, offers = [], [], []
     row_off, ev_off, _ = play(arm, 100, trace=t_off)
@@ -115,3 +119,18 @@ def test_offer_log_records_what_each_rule_reroll_showed():
     assert afters[1:] == [f"{sr.REROLL}:AM"] * sr.CAP
     ids = [tuple(sorted(o["sort_id"] for o in v1 if o["step"] == s)) for s in steps]
     assert len(set(ids)) == len(ids)                    # a reroll shows new cards (new sort_ids)
+
+
+def test_engine_free_reroll_binds_at_25_and_not_below():
+    """Chaos the Clown's free reroll in the engine state: price 0, so $25 binds; the free reroll costs nothing."""
+    _, _, first = play("AM", 25, free_rerolls=1)
+    assert first[0] == ("Reroll", "AM", 25)
+    _, _, poor = play("AM", 24, free_rerolls=1)
+    assert poor[0] == ("NextRound", "", 24)
+
+
+def test_engine_d6_zero_base_then_rising_prices():
+    """D6 Tag in the engine state: this shop's reroll base 0 (reroll_cost 0, temp_reroll_cost 0), then +1 per reroll."""
+    _, _, first = play("AM", 27, d6=True)
+    # prices 0, 1, 2 (cards.rs:403-420: temp base 0 + increments): 27-0 and 27-1 >= 25 bound; 26-2 = 24 released
+    assert first == [("Reroll", "AM", 27), ("Reroll", "AM", 27), ("NextRound", "", 26)]

@@ -259,10 +259,11 @@ pub fn wrapper_mask(table: &[TableEntry], forced_card: Option<usize>, max_action
             let mut distinct = cards.clone();
             distinct.sort_unstable();
             distinct.dedup();
-            if let Some(&max) = cons_max.get(e as usize) {
-                if distinct.len() + 1 > max {
-                    mask[i] = false;
-                }
+            // `cons_max` holds every consumable of the live game, and table entities index it (enumerate reads the same
+            // area); a missing entry would be a table/game mismatch, so it fails loudly, as the Python twin does.
+            let max = cons_max[e as usize];
+            if distinct.len() + 1 > max {
+                mask[i] = false;
             }
         }
     }

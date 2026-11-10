@@ -840,14 +840,16 @@ def shop_offers(snap: rs3.ShopSnapshot, seed: int, step: int, visit: int, after:
     number and the action that led here (`after`, "<type>:<rule>", e.g. "5:AM" after a rule-bound reroll). Reads the
     decision's snapshot only; no valuation, no game call (the shadow C valuation of `offers=` is not run)."""
     raw = snap.raw
-    out = []
-    for area in OFFER_AREAS:
-        for j, c in enumerate(raw.get(area) or []):
-            ed = getattr(c, "edition", None)
-            out.append({"seed": seed, "step": step, "visit": visit, "area": area, "slot": j, "key": item(c)[0],
-                        "set": _set(c), "cost": int(c.cost or 0), "sort_id": int(c.sort_id),
-                        "edition": "" if not ed else str(ed.get("type", ed) if isinstance(ed, dict) else ed), "after": after})
-    return out
+    return [shop_offer_row(c, seed, step, visit, area, j, after) for area in OFFER_AREAS for j, c in enumerate(raw.get(area) or [])]
+
+
+def shop_offer_row(c, seed: int, step: int, visit: int, area: str, slot: int, after: str) -> dict:
+    """One offer-log row (OFFER_COLUMNS). A "bought" row (area "bought") is the shop card the step buys, its `after`
+    the "<type>:<rule>" of the buy itself."""
+    ed = getattr(c, "edition", None)
+    return {"seed": seed, "step": step, "visit": visit, "area": area, "slot": slot, "key": item(c)[0], "set": _set(c),
+            "cost": int(c.cost or 0), "sort_id": int(c.sort_id),
+            "edition": "" if not ed else str(ed.get("type", ed) if isinstance(ed, dict) else ed), "after": after}
 
 
 def event(snap: rs3.ShopSnapshot, phase: str, fa, seed: int, rule: str) -> dict:
@@ -1087,9 +1089,7 @@ def play_seed(env, model, ctrl: ShopController, seed: int, events: list | None =
             last_action = f"{int(fa.action_type)}:{rule}"
             if phase == "shop" and int(fa.action_type) == BUY and fa.entity_target is not None:
                 c = snap.raw["shop_cards"][fa.entity_target]
-                offer_log.append({"seed": seed, "step": steps, "visit": len(ctrl.visits), "area": "bought", "slot": fa.entity_target,
-                                  "key": item(c)[0], "set": _set(c), "cost": int(c.cost), "sort_id": int(c.sort_id),
-                                  "edition": "", "after": rule})
+                offer_log.append(shop_offer_row(c, seed, steps, len(ctrl.visits), "bought", fa.entity_target, last_action))
         if shadow is not None:
             shadow.note_step(fa, rw.cache.game)
         obs, _, term, trunc, info = env.step(int(a))

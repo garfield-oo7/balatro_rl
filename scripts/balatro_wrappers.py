@@ -81,7 +81,8 @@ PLAYING_PHASE = "selecting_hand"
 GAME_OVER_PHASE = "game_over"
 
 USE_CONSUMABLE_TYPE = 11
-# shop05 crash guard (shop05 plan section 3; native twin `table::bell_guard`). Version 1: under a forced card, a
+# shop05 crash guard (shop05 plan section 3; native twin: the guard loop in `table::wrapper_mask`, version
+# `balatro_native.BELL_GUARD_VERSION`). Version 1: under a forced card, a
 # card-targeted UseConsumable entry whose targets leave the forced card out is refused when len(targets) + 1 > max.
 BELL_GUARD = True
 BELL_GUARD_VERSION = 1
@@ -105,7 +106,8 @@ def bell_guard(mask: np.ndarray, table, forced: int, game) -> None:
     entries (card_target None: The Hermit, Planets, ...) are never touched; the table is unchanged."""
     maxes: dict[int, int] = {}
     for i, fa in enumerate(table):
-        if i >= len(mask) or not mask[i] or int(fa.action_type) != USE_CONSUMABLE_TYPE or not fa.card_target:
+        if i >= len(mask) or not mask[i] or int(fa.action_type) != USE_CONSUMABLE_TYPE or not fa.card_target \
+                or fa.entity_target is None:
             continue
         targets = tuple(fa.card_target)
         if forced in targets:

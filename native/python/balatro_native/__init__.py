@@ -5,6 +5,7 @@ from __future__ import annotations
 import numpy as np
 
 from balatro_native._native import (  # noqa: F401
+    BELL_GUARD_VERSION,
     JACKDAW_SHA,
     IllegalActionError,
     NativeBase,

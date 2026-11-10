@@ -432,8 +432,11 @@ def run_manifest(args) -> dict:
          "vec_env": "NativeVecEnv" if getattr(args, "native", False) else ("SubprocVecEnv" if args.subproc else "DummyVecEnv"),
          "fast_enum": os.environ.get("BALATRO_FAST_ENUM", "1") not in ("", "0"),
          "torch": torch.__version__, "python": platform.python_version(), "platform": platform.platform()}
-    import balatro_wrappers as bw                      # shop05: the crash guard (Python route; the native route's twin
-    m["bell_guard"] = bw.BELL_GUARD_VERSION if bw.BELL_GUARD else 0   # is in the module, its sha256 under engine)
+    import balatro_wrappers as bw                      # shop05: the crash guard version the env applies
+    m["bell_guard"] = bw.BELL_GUARD_VERSION if bw.BELL_GUARD else 0
+    if getattr(args, "native", False):                # the native route applies the module's own guard
+        import balatro_native as bn
+        m["bell_guard"] = int(getattr(bn, "BELL_GUARD_VERSION", 0))
     if getattr(args, "native", False):                # the native route: crate commit and jackdaw source, not the wheel
         m["engine"] = native_provenance(args)
     if args.shop != "none":                            # pin the training shop on disk next to the model

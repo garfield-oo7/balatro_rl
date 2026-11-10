@@ -323,9 +323,12 @@ def main() -> None:
     p.add_argument("--out", default=None, help="directory for the resumable checkpoint and results.json")
     p.add_argument("--record", action="store_true", help="write the rows to data/jackdaw_<version>/ (after the arm A check)")
     p.add_argument("--entry", default="", help="notebook entry named in recorded rows' notes")
+    p.add_argument("--fresh", action="store_true", help="refuse an --out that already exists (acceptance: no cached games)")
     p.add_argument("--offer-log", action="store_true", help="shop05: log every shop decision's offers (keys, costs, "
                    "sort_ids; no valuation) into results and offers.csv")
     args = p.parse_args()
+    if args.fresh and (not args.out or Path(args.out).exists()):
+        raise SystemExit(f"--fresh needs a new --out directory ({args.out} exists or is not given)")
     import rust_scripted_shop as rss
     from machine import cap_torch_threads, resolve_workers
     args.workers = resolve_workers(args.workers)

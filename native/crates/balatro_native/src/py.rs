@@ -429,4 +429,8 @@ mod _native {
     #[allow(non_upper_case_globals)]
     #[pymodule_export]
     const JACKDAW_SHA: &str = "cb107f4d17a10c8e098233678f9c6dae4c020a44";
+
+    /// shop05 crash guard version applied by `action_masks` (`table::wrapper_mask`); 0 would mean no guard.
+    #[pymodule_export]
+    const BELL_GUARD_VERSION: u32 = crate::table::BELL_GUARD_VERSION;
 }

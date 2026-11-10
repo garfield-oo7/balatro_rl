@@ -112,14 +112,14 @@ def main() -> None:
     p = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     p.add_argument("--results", required=True)
     p.add_argument("--baseline", required=True)
-    p.add_argument("--agents", nargs="+", default=None)
+    p.add_argument("--agents", nargs="+", required=True, help="every copy to check; a copy missing from results fails")
     p.add_argument("--arm", default="A")
     p.add_argument("--seeds", type=int, default=300)
     p.add_argument("--seed-offset", type=int, default=100_000)
     a = p.parse_args()
     res = json.load(open(a.results))["results"]
     seeds = range(a.seed_offset, a.seed_offset + a.seeds)
-    agents = a.agents or sorted({r["agent"] for r in res if r["arm"] == a.arm})
+    agents = a.agents
     failed = False
     for agent in agents:
         jobs = [r for r in res if r["agent"] == agent and r["arm"] == a.arm]
