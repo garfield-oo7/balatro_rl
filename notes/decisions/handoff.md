@@ -4,7 +4,9 @@ Supersedes the shop02 close-out of 8 Nov (git history: 77faf46). Next experiment
 native route** (owner Q10 = native, amendment A12). Thread structure from the owner-approved audit
 `notes/decisions/advisor/thread_audit_2026-11-10.md` (GPT-6.1-Sol, commit 40b1657):
 **shop03 freeze and launch** (next) -> **shop03 runs and results** -> **questions and next plan** after the pass.
-The rest of the Rust port is parked in `notes/decisions/rust_port/port_backlog.md` (written by the port coordinator).
+The rest of the Rust port is parked in `notes/decisions/rust_port/port_backlog.md` (port coordinator, e06c060: 12 items with dependencies; c25bdbf6 never rebuilt or upgraded during the campaign).
+Thread cleanup done 10 Nov: 98 old threads settled (nothing deleted); open are the port coordinator (paused, heartbeat on
+idle checks until the runs thread watches the training) and this hand-over.
 
 ## The experiment (owner-approved, not yet frozen)
 - Plan and answers: `notes/decisions/rust_port/first_campaign/plan.md` (approved; owner Q1-Q8 in `owner_answers.md`,
