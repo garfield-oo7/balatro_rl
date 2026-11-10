@@ -825,6 +825,90 @@ def event(snap: rs3.ShopSnapshot, phase: str, fa, seed: int, rule: str) -> dict:
             "key": key, "set": kind, "cost": cost, "dollars": int(raw.get("dollars", 0)), "rule": rule}
 
 
+# --------------------------------------------------------------------------- shop-offers check (shop04 plan step 2, R3)
+
+OFFERS_VERSION = 1
+
+
+def shadow_offers(shadow: "ShopController", snap: rs3.ShopSnapshot, mask: np.ndarray, table: list, seed: int,
+                  step: int) -> list[dict]:
+    """Every offer of one shop decision, with shop C's own judgement of each joker offer from a SHADOW controller that
+    never acts (shop04 plan R3, "missed opportunities according to shop C"). `shadow` is a `ShopController("C")` fed the
+    same observe / record_action / note_step calls as the playing controller, so its visit count, valuation seed
+    (episode seed x 100 + visits) and stage are those of shop C's panel rows; its reserve is shop C's (0: arm C has
+    money=False). The judgement is `_decide`'s joker rules, line for line, without acting:
+    - direct buy (BuyCard legal): value v = score part (stage 1: no economy term), vpd = v / max(cost, 1); C would buy
+      when vpd >= buy_bar and (spend - cost >= reserve, or cost <= spend and the buy crosses the boss target);
+    - replacement (slots full, not Negative, a sellable joker): C sells its weakest sellable joker `weak`
+      (min val.remove); delta = val.swap(weak, c) - val.remove(weak); C would swap when delta >= swap_margin and the
+      money works with the sale (spend + sale - cost >= reserve, or affordable and crossing).
+    Only the Valuation cache changes; the caller asserts the live game and every RNG unchanged around this call."""
+    raw = snap.raw
+    legal: dict[tuple[int, int | None], int] = {}
+    for i, fa in enumerate(table):
+        if mask[i]:
+            legal.setdefault((int(fa.action_type), fa.entity_target), i)
+    spend, res = rs3.spendable_dollars(raw), shadow.reserve_now()
+    jokers = list(raw.get("jokers") or [])
+    slots = int(raw.get("joker_slots", 5))
+    visit = len(shadow.visits)
+    ante = int((raw.get("round_resets") or {}).get("ante", 0) or 0)
+    base = {"seed": seed, "step": step, "visit": visit, "ante": ante, "dollars": int(raw.get("dollars", 0)),
+            "spend": spend, "jokers_held": len(jokers), "joker_slots": slots}
+    out = []
+    val = None
+    sellable = [i for i in range(len(jokers)) if (SELL_JOKER, i) in legal]
+    weak = w = None
+    for k, c in enumerate(raw.get("shop_cards") or []):
+        key, kind = item(c)
+        cost = int(c.cost)
+        rec = {**base, "area": "shop_cards", "slot": k, "key": key, "set": kind, "cost": cost, "sort_id": int(c.sort_id),
+               "affordable": bool(rs3.can_afford(raw, cost)), "buy_legal": (BUY, k) in legal, "route": "",
+               "value": None, "vpd": None, "delta": None, "weak_key": "", "sale": None, "c_upgrade": False}
+        if kind == "Joker":
+            if val is None:
+                val = shadow._valuation(snap)                       # noqa: SLF001
+            if (BUY, k) in legal:
+                score_part, dollar_part = val.add_parts(c)
+                v = score_part + val.exchange * dollar_part
+                vpd = v / max(cost, 1)
+                ok = spend - cost >= res or (cost <= spend and val.crosses(c))
+                rec.update(route="direct", value=v, vpd=vpd, c_upgrade=bool(vpd >= shadow.th.buy_bar and ok))
+            elif len(jokers) >= slots and not _is_negative(c) and sellable:
+                if weak is None:
+                    weak = min(sellable, key=lambda i: val.remove(i))
+                    w = val.remove(weak)
+                delta = val.swap(weak, c) - w
+                sale = int(getattr(jokers[weak], "sell_cost", 0) or 0)
+                ok = spend + sale - cost >= res or (cost <= spend + sale and val.crosses(c, val.without(weak)))
+                rec.update(route="swap", delta=delta, sale=sale, weak_key=item(jokers[weak])[0],
+                           c_upgrade=bool(delta >= shadow.th.swap_margin and ok))
+            else:
+                rec["route"] = "none"
+        out.append(rec)
+    for k, b in enumerate(raw.get("shop_boosters") or []):
+        key, kind = item(b)
+        out.append({**base, "area": "shop_boosters", "slot": k, "key": key, "set": kind, "cost": int(b.cost),
+                    "sort_id": int(b.sort_id), "affordable": bool(rs3.can_afford(raw, int(b.cost))),
+                    "buy_legal": (OPEN, k) in legal})
+    return out
+
+
+def isolation_state(rw) -> tuple:
+    """What a shadow valuation must leave unchanged: the live game's state hash, the env's table/menu generator, the
+    global numpy, Python and torch generators, and the RunWrapper's counters (shop04 plan R3)."""
+    import hashlib
+    import random
+
+    import torch
+    inner = rw.env
+    g = np.random.get_state()
+    return (rw.cache.game.state_hash(), repr(inner._np_rng.bit_generator.state),                  # noqa: SLF001
+            hashlib.sha256(g[1].tobytes()).hexdigest() + str(g[2:]), hash(random.getstate()),
+            hashlib.sha256(torch.random.get_rng_state().numpy().tobytes()).hexdigest(),
+            rw._agent_steps, rw._blinds, rw._max_ante, rw._prev_phase)                           # noqa: SLF001
+
+
 # --------------------------------------------------------------------------- driver (scripted_shop.play_seed)
 
 SCORE_CHECK = ("checks", "matches", "mismatch_random", "mismatch_view", "mismatch_unexplained")
@@ -858,16 +942,24 @@ class HandModel:
 
 
 def play_seed(env, model, ctrl: ShopController, seed: int, events: list | None = None,
-              decisions: list | None = None) -> dict:
+              decisions: list | None = None, offers: list | None = None, trace: list | None = None) -> dict:
     """scripted_shop.play_seed on 0.2.3: one game; the controller acts in the shop phases (C, D...) or restricts the
     model's mask (B); the model acts everywhere else. Returns the run's row. The decision's snapshot is read once
     (`snapshot_of` through the wrappers' StateCache) only where 42404f6's code read `raw`: the shop phases, the
     cash-out, the C3 readouts; every other step the controller observes without one (the held seen jokers refresh from
-    the jokers view). `decisions` (tests): (step, phase, action index, rule) of every shop-phase step."""
+    the jokers view). `decisions` (tests): (step, phase, action index, rule) of every shop-phase step.
+    `offers` (shop-offers check, shop04 plan R3): a shadow shop C (`shadow_offers`) values every shop decision's offers
+    and never acts; rows go to `offers` (plus one "bought" row per joker the player buys, by sort_id), with the live
+    game and every generator asserted unchanged around each valuation. `trace` (tests): (step, action, state hash after
+    the step) of every step, for the logging on / off identity check."""
     from balatro_wrappers import run_wrapper_of
     rw = run_wrapper_of(env)
     obs, info = env.reset(seed=seed)
     ctrl.start(seed)
+    shadow = None
+    if offers is not None:
+        shadow = ShopController("C")
+        shadow.start(seed)
     pol = getattr(model, "policy", None)
     ruled = getattr(pol, "sell_rule", None)
     changed0 = getattr(pol, "sell_rule_changed", 0)
@@ -881,6 +973,12 @@ def play_seed(env, model, ctrl: ShopController, seed: int, events: list | None =
         snap = rs3.snapshot_of(rw.cache) if (phase in SHOP_PHASES or phase == "round_eval") else None
         ctrl.observe(snap, phase, game=rw.cache.game)
         mask = env.action_masks()
+        if shadow is not None:
+            shadow.observe(snap, phase, game=rw.cache.game)
+            if phase == "shop":
+                iso = isolation_state(rw)
+                offers += shadow_offers(shadow, snap, mask, table, seed, steps)
+                assert isolation_state(rw) == iso, f"the shadow valuation changed the game or a generator (seed {seed}, step {steps})"
         decision = ctrl.act(snap, phase, mask, table) if snap is not None else None
         if decision is not None:
             a, rule = decision
@@ -913,8 +1011,18 @@ def play_seed(env, model, ctrl: ShopController, seed: int, events: list | None =
                     decisions.append((steps, phase, int(a), rule))
             if snap is not None:
                 ctrl.record_action(snap, phase, fa, rule)
+                if shadow is not None:
+                    shadow.record_action(snap, phase, fa, "")
+                    if phase == "shop" and int(fa.action_type) == BUY and fa.entity_target is not None:
+                        c = snap.raw["shop_cards"][fa.entity_target]
+                        offers.append({"seed": seed, "step": steps, "visit": len(shadow.visits), "area": "bought",
+                                       "key": item(c)[0], "set": _set(c), "sort_id": int(c.sort_id), "cost": int(c.cost)})
         ctrl.note_step(fa, rw.cache.game)
+        if shadow is not None:
+            shadow.note_step(fa, rw.cache.game)
         obs, _, term, trunc, info = env.step(int(a))
+        if trace is not None:
+            trace.append((steps, int(a), rw.cache.game.state_hash()))
         steps += 1
         done = term or trunc
     end = rs3.snapshot_of(rw.cache).raw
