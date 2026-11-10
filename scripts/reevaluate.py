@@ -31,6 +31,8 @@ LEGACY = {"legacy_encoding": True}
 # Run folder of the first Rust campaign (shop03, shop02x): the native trainer names it after the installed jackdaw,
 # 0.2.3+scoreapi.597d581 in the campaign venv (scripts/shop03_mac_lanes.sh with NATIVE=1; amendment A12).
 SHOP03_RUNS = "runs/jackdaw_0.2.3+scoreapi.597d581"
+SHOP05_START = {1: 3_003_392, 2: 3_002_992, 3: 3_003_392}   # step counters of shop04c_sK/final.zip (shop05 start models)
+
 ROWS: list[tuple[str, str | None, str, dict]] = [
     ("random", None, "n/a", {}),
     ("run01", "runs/run01/final.zip", "greedy", {**LEGACY, "allow_idle": True}),
@@ -126,6 +128,17 @@ ROWS: list[tuple[str, str | None, str, dict]] = [
     *[(f"{run}_s{k}@{tag}", f"{SHOP03_RUNS}/{run}_s{k}/ckpt/ppo_{2_002_432 + n}_steps.zip", "greedy",
        {"honest_menu": True, "discard_menu": True, "actions": 640, "shop_actions": True})
       for run in ("shop04c", "shop04s") for tag, n in (("250k", 250_000), ("500k", 500_000), ("750k", 750_000)) for k in (1, 2, 3)],
+    # shop05 step 2 (notes/decisions/shop05_plan.md; pre-registration notes/decisions/rust_port/shop05/preregistration.md):
+    # both arms warm-start from shop04c_sK/final.zip for 1M more on the native route (shop05 module c3ba9118, guard in);
+    # shop05c = shop04c's recipe continued, shop05m = + the AM rule in the training mask (--am-rule). Milestones count
+    # from each start zip's own counter (SHOP05_START: shop04c_s2's crash recovery left it 400 steps short). Evaluated on
+    # the official 0.2.3 wheel. PLAIN rows below = arm A (C_off for shop05c, M_off for shop05m); the AM rows
+    # shop05{c,m}_sK+shopAM (C_on, M_on) come from rust_shop_panel.py --arms AM --record.
+    *[(f"{run}_s{k}", f"{SHOP03_RUNS}/{run}_s{k}/final.zip", "greedy", {"honest_menu": True, "discard_menu": True, "actions": 640, "shop_actions": True})
+      for run in ("shop05c", "shop05m") for k in (1, 2, 3)],
+    *[(f"{run}_s{k}@{tag}", f"{SHOP03_RUNS}/{run}_s{k}/ckpt/ppo_{SHOP05_START[k] + n}_steps.zip", "greedy",
+       {"honest_menu": True, "discard_menu": True, "actions": 640, "shop_actions": True})
+      for run in ("shop05c", "shop05m") for tag, n in (("250k", 250_000), ("500k", 500_000), ("750k", 750_000)) for k in (1, 2, 3)],
 ]
 
 
