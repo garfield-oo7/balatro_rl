@@ -1,0 +1,6 @@
+Dollars at shop entry by ante (visits.csv dollars_in, mean over visits), arm A own shop vs + C; interest caps at $5 per round from $25 held
+arm                 A1      A2      A3      A4      A5      A6      A7      A8   share >$25 (A4-8)
+shop02+ownshop     9.2    14.5    22.9    36.8    51.6    67.8    82.8    91.5                0.79
+shop03+ownshop     9.1    14.7    27.4    48.7    69.0    89.1   102.8   100.8                0.93
+shop03+shopC       8.3     8.9    10.0    13.3    18.5    26.4    41.1    64.5                0.16
+ft01@1M+shopC      8.3     8.8    10.0    13.4    18.8    26.6    44.5    66.1                0.16
