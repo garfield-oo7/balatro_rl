@@ -247,8 +247,22 @@ def main() -> None:
 RUST_CARD = (
     '<p class="note">jackdaw rebuilt the game in Rust (0.2.3). A compatibility layer, checked number for number against '
     '42404f6 on thousands of recorded states, lets the existing networks play it unchanged, so the first Rust training '
-    'continues shop02 (shop03, hand play unfrozen, and the control shop02x) instead of starting from scratch. No agent '
-    'has been trained on Rust yet; every row below this card is still 42404f6 or older.</p>'
+    'continues shop02 (shop03, hand play unfrozen, and the control shop02x) instead of starting from scratch. '
+    'shop03 is the first agent trained on Rust (10 Nov, entry 43); every row below this card is still 42404f6 or older.</p>'
+    '<div class="tablewrap"><table>'
+    '<tr><th>shop03 pass 1, Rust 0.2.3, 300 panel seeds, own shop</th><th class=num>shop02</th><th class=num>shop02x (control)</th>'
+    '<th class=num>shop03</th><th class=num>shop03 &minus; shop02</th><th class=num>shop03 &minus; shop02x</th></tr>'
+    '<tr><td>Training seed 1</td><td class=num>13.08</td><td class=num>13.48</td><td class=num>13.55</td><td class=num>+0.47 &plusmn; 0.51</td><td class=num>+0.07 &plusmn; 0.50</td></tr>'
+    '<tr><td>Training seed 2 (control restarted after a crash)</td><td class=num>13.08</td><td class=num>13.12</td><td class=num>13.60</td><td class=num>+0.51 &plusmn; 0.55</td><td class=num>+0.48 &plusmn; 0.53</td></tr>'
+    '<tr><td>Training seed 3</td><td class=num>13.59</td><td class=num>14.11</td><td class=num>14.22</td><td class=num>+0.62 &plusmn; 0.52</td><td class=num>+0.11 &plusmn; 0.53</td></tr>'
+    '<tr><td><b>Mean of the copies</b></td><td class=num>13.25</td><td class=num>13.57</td><td class=num>13.79</td><td class=num><b>+0.54 &plusmn; 0.33 HELPS</b></td><td class=num><b>+0.22 &plusmn; 0.31 no measured reading</b></td></tr>'
+    '</table></div>'
+    '<p class="read"><b>How to read it.</b> Blinds per game, paired game seed by game seed, &plusmn; the 95% interval. '
+    'Another 1M steps on Rust raises shop02 by about half a blind (the pre-registered HELPS), but the control, trained the '
+    'same steps with hand play frozen, gets most of that too; what unfreezing hand play adds (+0.22) is unresolved. '
+    'Wins: 8 of 900 games for shop03, 5 for shop02 and for the control. The control of seed 2 crashed once and restarted '
+    'from its last checkpoint; the restart replayed training deals it had already seen, with an effect nobody can measure '
+    'from these games. Secondary readouts (+ C, per ante, hand-play drift) are still to come.</p>'
     '<div class="tablewrap"><table>'
     '<tr><th>Same network, 300 panel seeds, own shop</th><th class=num>42404f6</th><th class=num>Rust 0.2.3</th>'
     '<th class=num>Games that changed</th><th class=num>Wins</th></tr>'
@@ -265,13 +279,14 @@ RUST_CARD = (
     '<tr><td>Rust 0.2.3, 1 copy, 5 game workers</td><td class=num>62</td></tr>'
     '<tr><td>Rust 0.2.3, 2 copies side by side, 5 workers each</td><td class=num>58, 63</td></tr>'
     '<tr><td>Rust 0.2.3, 3 copies side by side, 3 workers each</td><td class=num>49, 56, 50</td></tr>'
-    '<tr><td>Rust 0.2.3, native route (measurement only, under review), 1 copy, 5 game environments</td><td class=num>673</td></tr>'
+    '<tr><td>Rust 0.2.3, native route, 1 copy, 5 game environments</td><td class=num>673</td></tr>'
     '<tr><td>Rust 0.2.3, native route, 3 copies side by side, 5 each</td><td class=num>456, 459, 457</td></tr>'
+    '<tr><td>shop03 pass 1 (native route, 3 copies side by side, whole run incl. checks)</td><td class=num>about 555</td></tr>'
     '</table></div>'
     '<p class="read"><b>How to read it.</b> On the official release Rust trains 4.0&times; slower than the Python engine '
     'for this recipe; every copy is above the 30 steps/s floor the owner set. The native route, which builds the '
     'observation inside Rust, trains 2.7&times; faster than the Python engine and gave the same first 12 updates as the '
-    'official route; it is a measurement until its own code review passes.</p>')
+    'official route; shop03 trained on it (owner decision A12), and every panel game is played on the official release.</p>')
 
 # Text of the 42404f6 upgrade card; written from the replay (notebook entry "The simulator moves to jackdaw 42404f6").
 UPGRADE_NOTE_42404f6 = ("On 31 Oct 2026 the project moves from jackdaw ca0c061 to 42404f6, upstream main's last Python-engine "
