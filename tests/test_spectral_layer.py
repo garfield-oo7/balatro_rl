@@ -629,3 +629,19 @@ def test_cache_identity_names_the_rules_only_for_rule_arms():
     path, flags = agent_row("shop02_s1")
     a, s = identity(path, flags, "A"), identity(path, flags, "AS")
     assert "pack_rules" not in a and s["pack_rules"] == sl.RULES_CONFIG and {k: v for k, v in s.items() if k != "pack_rules"} == a
+
+
+def test_a_continuing_macro_transition_returns_the_last_scripted_steps_info():
+    """Sol code r1 finding 2: the returned info describes the returned state (the last scripted step's keys win)."""
+    games = [FakeGame()]
+    orig = games[0].step
+
+    def step(a, kind):
+        o, r, term, trunc, info = orig(a, kind)
+        return o, r, term, trunc, {**info, "action_mask": f"{kind}:{games[0].steps}"}
+    games[0].step = step
+    layer = sl.SpectralLayer(FakeNativeVec(games), nudge_p=1.0, pack_rules=True, train_seed=1)
+    layer.reset()
+    for _ in range(3):
+        _, _, d, info = layer.step(np.zeros(1, dtype=int))
+    assert not d[0] and info[0]["action_mask"] == "script:5"      # play x3 (policy), open + pick (scripts): step 5

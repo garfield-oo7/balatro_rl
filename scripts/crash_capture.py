@@ -86,11 +86,27 @@ def _exc_info(exc: BaseException) -> dict:
 
 def native_pre(vec, actions, indices=None) -> dict[int, dict]:
     """Pre-step identifiers of envs `indices` (default all) of a `_native.NativeVecEnv`. Cheap: counters and the
-    wrapper state JSON (kept as text; parsed only on a capture)."""
-    idx = range(vec.num_envs) if indices is None else indices
-    return {i: {"episode_count": vec.episode_count(i), "step_count": vec.step_count(i), "game_seed": vec.game_seed(i),
-                "phase": vec.phase(i), "wrapper_state": vec.wrapper_state_json(i), "action": int(actions[i])}
-            for i in idx}
+    wrapper state JSON (kept as text; parsed only on a capture).
+    Best effort (Sol code r1 finding 1): a failed read is recorded in the context and never prevents the step; the
+    candidate test then treats that env as unknown."""
+    try:
+        idx = list(range(vec.num_envs) if indices is None else indices)
+    except Exception:                                  # noqa: BLE001
+        _warn("pre-step read failed (env count)")
+        return {}
+    out: dict[int, dict] = {}
+    for i in idx:
+        row: dict[str, Any] = {}
+        for name, fn in (("action", lambda: int(actions[i])), ("episode_count", lambda: vec.episode_count(i)),
+                         ("step_count", lambda: vec.step_count(i)), ("game_seed", lambda: vec.game_seed(i)),
+                         ("phase", lambda: vec.phase(i)), ("wrapper_state", lambda: vec.wrapper_state_json(i))):
+            try:
+                row[name] = fn()
+            except Exception:                          # noqa: BLE001
+                row[name] = None
+                row[f"{name}_error"] = traceback.format_exc()
+        out[i] = row
+    return out
 
 
 def capture_native(vec, pre: dict[int, dict], exc: BaseException, source: str, context: dict | None = None) -> Path | None:
@@ -102,7 +118,8 @@ def capture_native(vec, pre: dict[int, dict], exc: BaseException, source: str, c
             try:
                 now = (vec.episode_count(i), vec.step_count(i))
                 row["now"] = {"episode_count": now[0], "step_count": now[1]}
-                row["candidate"] = now == (p["episode_count"], p["step_count"])
+                pre_ids = (p.get("episode_count"), p.get("step_count"))
+                row["candidate"] = None if None in pre_ids else now == pre_ids
             except Exception:                          # noqa: BLE001
                 row["candidate"], row["read_error"] = None, traceback.format_exc()
             envs.append(row)
@@ -110,14 +127,14 @@ def capture_native(vec, pre: dict[int, dict], exc: BaseException, source: str, c
                 candidates.append(i)
         detail = []
         for i in candidates:
-            p, a = pre[i], pre[i]["action"]
+            p, a = pre[i], pre[i].get("action")
             c: dict[str, Any] = {"index": i, "action": a, "game_seed": p["game_seed"], "phase": p["phase"]}
             for name, fn in (("table_entry", lambda: _entry(vec.table_tuples_one(i), a)),
                              ("table_len", lambda: len(vec.table_tuples_one(i))),
                              ("mask_bit", lambda: bool(vec.action_masks_one(i)[a])),
                              ("mask_legal_count", lambda: int(sum(vec.action_masks_one(i)))),
                              ("state_hash", lambda: vec.state_hash(i)),
-                             ("wrapper_state_pre", lambda: json.loads(p["wrapper_state"])),
+                             ("wrapper_state_pre", lambda: json.loads(p["wrapper_state"]) if p.get("wrapper_state") else None),
                              ("wrapper_state_now", lambda: json.loads(vec.wrapper_state_json(i))),
                              ("snapshot", lambda: json.loads(vec.snapshot(i)))):
                 try:
@@ -143,7 +160,8 @@ def _entry(table, a: int):
 
 
 def step_vec_captured(vec, actions: list[int], source: str, context: dict | None = None):
-    """`vec.step(actions)` with the capture on failure (the original exception is re-raised unchanged)."""
+    """`vec.step(actions)` with the capture on failure (the original exception is re-raised unchanged). The step runs
+    exactly once whatever the diagnostics do."""
     pre = native_pre(vec, actions)
     try:
         return vec.step(actions)

@@ -89,7 +89,13 @@ def play(args) -> None:
     with ProcessPoolExecutor(resolve_workers(args.workers), initializer=cap_torch_threads, initargs=(1,)) as pool:
         list(pool.map(_job, jobs))
     print(f"played {len(args.agents)} agents in {(time.time() - t0) / 60:.1f} min")
-    proofs(args)
+    if not all(proof_passes(r, args.trace_seeds) for r in proofs(args).values()):
+        raise SystemExit("a proof failed (proofs.json): the offers readout is not valid")
+
+
+def proof_passes(r: dict, trace_seeds: int) -> bool:
+    return bool(r["row_identity"] and r["full_row_identity"] and r["events_identity"] and r["trace_identity"]
+                and r["trace_games"] == trace_seeds)
 
 
 def load(out: Path, agent: str) -> list[dict]:
@@ -165,6 +171,11 @@ def visits_of(games: list[dict]) -> list[dict]:
 
 def report(args) -> None:
     out = Path(args.out)
+    pf = out / "proofs.json"
+    res = json.loads(pf.read_text()) if pf.exists() else {}
+    bad = [a for a in args.agents if a not in res or not proof_passes(res[a], args.trace_seeds)]
+    if bad:
+        raise SystemExit(f"no passing proofs for {bad} ({pf}): run `play` (or `proofs`) first; no report from unproven games")
     lines = ["Shop-offers check: missed opportunities according to shop C (shadow valuation; a heuristic, not proof the "
              "shop head is wrong). Arm A, greedy, official 0.2.3 wheel, panel deals 100000-100299.",
              f"A visit counts at Antes 4-7 when the player held more than ${MONEY} at some decision in it; 'C upgrade' = a joker "

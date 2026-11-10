@@ -295,6 +295,9 @@ class SpectralLayer(VecEnvWrapper):
                 self._start_episode(i)
                 return
             self._splice(obs, i, o)
+            # a continuing macro transition: the returned info describes the returned state (Sol code r1 finding 2):
+            # the last scripted step's keys (action_mask, ...) over the policy step's; the scripts are in the layer log
+            infos[i] = {**infos[i], **info}
 
     @staticmethod
     def _splice(obs: dict, i: int, row: dict) -> None:

@@ -181,3 +181,56 @@ def test_native_step_one_failure_is_captured(_capture_dir, monkeypatch):
         cc.step_one_captured(Refuse(v._vec), 1, a, "test-one", context={"why": "layer"})
     (rec,) = _files(_capture_dir)
     assert rec["candidates"] == [1] and rec["context"] == {"why": "layer"} and rec["detail"][0]["action"] == a
+
+
+# --------------------------------------------------------------------------- Sol code r1 finding 1: diagnostics never block the step
+
+class _DiagFails:
+    """A one-env vector whose diagnostic reads fail (wrapper_state_json raises) and whose steps count their calls."""
+
+    num_envs = 1
+
+    def __init__(self, step_error=None):
+        self.calls, self.step_error = 0, step_error
+
+    def episode_count(self, i):
+        return 0
+
+    def step_count(self, i):
+        return 0
+
+    def game_seed(self, i):
+        return "X"
+
+    def phase(self, i):
+        return "shop"
+
+    def wrapper_state_json(self, i):
+        raise RuntimeError("diagnostic serialization failed")
+
+    def _step(self):
+        self.calls += 1
+        if self.step_error is not None:
+            raise self.step_error
+        return "ok"
+
+    def step(self, actions):
+        return self._step()
+
+    def step_one(self, i, a):
+        return self._step()
+
+
+def test_a_failed_pre_read_never_prevents_the_step(_capture_dir):
+    for call in (lambda v: cc.step_vec_captured(v, [0], "t"), lambda v: cc.step_one_captured(v, 0, 0, "t")):
+        v = _DiagFails()
+        assert call(v) == "ok" and v.calls == 1
+
+
+def test_a_failed_pre_read_keeps_the_original_exception(_capture_dir):
+    for call in (lambda v: cc.step_vec_captured(v, [0], "t"), lambda v: cc.step_one_captured(v, 0, 0, "t")):
+        err = ValueError("the consumable can't be used now")
+        v = _DiagFails(step_error=err)
+        with pytest.raises(ValueError) as got:
+            call(v)
+        assert got.value is err and v.calls == 1
