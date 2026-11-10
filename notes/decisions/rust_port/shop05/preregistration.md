@@ -209,8 +209,25 @@ not independent confirmation on unseen deals.
 - **Build** (plan step 1): blast radius (`blast_radius.md`); tests first; review-diff (`review_diff_r1.md`, fixes 66d562b);
   Sol code review r1 AGREE (`advisor/rust_port/shop05_code_sol_r1.md`, two hardening items fixed in 7f63346). Linux:
   shop05 tests and cargo pass; Mac (trial module = the shop05 module): natural fixtures 0 differences, 151 native tests pass.
-- **Acceptance** (plan step 2): FILLED IN BELOW BEFORE THE FREEZE.
-- **Throughput smoke** (4b): FILLED IN BELOW BEFORE THE FREEZE.
+- **Acceptance** (plan step 2; campaign log 21:05:13Z): PASSED. `~/jru/wt_launch` at 7f63346 (clean), 12 workers,
+  900 games in about 5 min (21:00:09-21:05:13Z). `panel_compare.py`: IDENTICAL for shop04c_s1, s2, s3 (21 runs columns,
+  all event and hand-event columns in order, 19 visit columns; exactly the 300 deals once each; `rule_actions` 0;
+  model, engine and flags equal; new identity key `bell_guard` 1). Mean blinds 13.92 / 14.17 / 14.37, wins 4 / 3 / 1, as
+  recorded. With the offer log on (47,766 / 52,234 / 50,259 offer rows), so logging changes no game. Output:
+  Mac `~/jru/shop05_work/acceptance/armA_20261110T210009Z/`.
+- **Throughput and lane smoke** (4b; 21:05:59-21:13:24Z): the step-2 lanes from a separate clone at fb019fb
+  (`~/jru/shop05_work/smoke/wt`, start models linked read-only, hashes checked), three lanes side by side, both arms,
+  102,400 steps per copy, gates every 50k (`LANE_STEPS=102400 GATE_EVERY=50000`). shop05c 573 / 589 / 583 steps/s,
+  shop05m 528 / 535 / 533 (the layer costs about 9%); about 30-32 min per 1M-step copy, about 1 h 5 min per lane (two
+  arms) plus gates. All six copies: every gate passed (untrunk, health, stop at both milestones, untrunk final),
+  `lane_done`; milestones named from each copy's own anchor (s1, s3 3,053,392 / 3,103,392; s2 3,052,992 / 3,102,992);
+  manifests: module c3ba9118, native tree 3407e4f1, not dirty, guard 1, `init_from` = the shop04c_sK hash, shop05m with
+  `search_layer` (cap 5). **Observed in the shop05m smoke** (training, sampled actions, about 100k steps from the shop04c
+  finals): 14.7 rule-bound actions per episode, of which rerolls 6.6, buys 4.1, joker sales 2.6, uses 1.1, pack openings
+  0.3, in 4.7 bound visits. Joker sales while bound are the review trigger above; they are reported with step 1's
+  readouts and examined before any branch decision. Smoke runs live only in the smoke clone; none supplies weights or a
+  row to any result (their deal names `TRAIN<K>x*` are the production ones; the production copies replay them from
+  counter 0).
 
 ## Not in this experiment
 
@@ -223,5 +240,5 @@ of the bug report by an agent, Fable sub-agents.
   direction (shop04 results); step 2 reuses them.
 - Build games: AM/AR tests used one injected Ante 5 shop state (from shop04s_s2 deal 100153's replay) with stub policies,
   seeds 796961 and 796981-796982; a Linux training smoke of 8,192 steps from shop02_s1 with `--am-rule` (deal names
-  `TRAIN9x*`, run moved to `/tmp/shop05_smoke/`); none supplies weights or a row to any result. The acceptance replay
-  played the panel deals with arm A only.
+  `TRAIN9x*`, run moved to `/tmp/shop05_smoke/`); the Mac lane smoke above; none supplies weights or a row to any
+  result. The acceptance replay played the panel deals with arm A only.
