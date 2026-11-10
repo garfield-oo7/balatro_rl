@@ -41,13 +41,22 @@ computed on dollars; facts H3), `k` = number of actions the agent has taken in t
 
 ## 3. Crash guard (both routes, every arm)
 
-Under a forced-selection boss (The Cerulean Bell), drop a UseConsumable mask entry when the forced card is not among its
-targets **and** `len(targets) + 1 > max_cards` of the consumable; Aura's maximum is 1 (target info returns 0 for it;
-take the maximum from the table's own enumeration or special-case Aura). Panel route `balatro_wrappers.py:225-229`;
+Scope (Sol r1 finding 2): only **card-targeted UseConsumable entries** (ordinary `needs_targets` entries and the
+explicitly expanded Aura entries). Untargeted entries (The Hermit, Planets, Temperance, Black Hole, ...) are never touched.
+Rule, under a forced-selection boss (The Cerulean Bell): drop a card-targeted entry when the forced card is not among its
+targets **and** `len(targets) + 1 > max` of that consumable. The engine prepends the forced card and deduplicates, then
+accepts `min <= count <= max` (jd `action.rs:255-278`, `consumables.rs:278-285`). `max` comes from the per-entity target
+metadata (`mod_num` / `max_highlighted`), never inferred from the table (tables are subsampled, `table.rs:73-82,108-116`).
+Aura: max 1 by special case (its metadata says 0; engine needs exactly one editionless card, `consumables.rs:241-249`).
+No table regeneration and no RNG draws to get the metadata.
+Where: panel route `scripts/balatro_wrappers.py:225-229` (next to the existing forced-card filter for play/discard);
 training route Rust `native/crates/balatro_native/src/table.rs:216 wrapper_mask`; rebuild the campaign module (new hash);
-the four cross-route tests change together (facts D, H1). Regression test: the crash snapshot
-(`notes/decisions/rust_port/shop04/crash/crash_*.json`) gives a mask with no refused UseConsumable entry, and for every
-masked-in UseConsumable entry under Bell states `step` accepts it.
+the four cross-route tests change together (facts D, H1).
+Regression tests, both routes: one-target consumable without the forced card refused; multi-target without the forced
+card below max accepted; multi-target without it at max refused; any set containing the forced card accepted; Aura with
+and without the forced card; an untargeted consumable stays legal under Bell; masks and table indices with no forced
+card unchanged; the crash snapshot (`notes/decisions/rust_port/shop04/crash/crash_*.json`) has no refused entry left; for
+every masked-in card-targeted entry in Bell states, `step` accepts it.
 Disclosure: the control is no longer bit-for-bit shop04c's recipe; it differs only in Bell states (Ante 8). The primary
 of step 2 is clean (both arms carry the guard); secondary "control minus shop04c" mixes 1M more steps with the guard.
 
@@ -98,6 +107,41 @@ of step 2 is clean (both arms carry the guard); secondary "control minus shop04c
    - Stop rules and monitoring copied from the shop04 pre-registration (KL and clip in the first 500k, gates at 250k),
      plus a heartbeat (`schedule_task`, bound to the run thread, about 2 h).
 6. Close-out per campaign protocol step 7; lab-notebook entry 45; README row; handoff; next questions round.
+
+## 4b. Requirements carried from Sol plan r1 (non-blocking findings; the pre-registration and build must meet them)
+
+- Naming (r1.1): AM is "a bounded requirement to take another shop action", not "forced rerolls". A HELPS is not proof
+  that rerolls alone helped; the action-kind readout stays.
+- Counter semantics (r1.3): `k` resets once per real shop visit; survives shop -> pack_opening -> shop; OpenBooster
+  counts once, nothing binds or counts inside the pack; survives money dropping below eligibility and rising again; same
+  semantics in Python, native training, autoreset and crash recovery; independent per vector env. Tests: five zero-cost
+  actions, sells, pack return, parallel envs. Ordinary rewards and step accounting for every executed action. Free
+  rerolls: Chaos the Clown and D6 Tag tested separately; never test eligibility with `price > 0` or divide by price.
+- Disclosures (r1.3): the money test guarantees the *available reroll* keeps $25, not that every allowed buy does
+  (buys may go below $25 or into Credit Card debt); $25 is the fixed default interest cap, not raised by vouchers.
+  Every rule-bound joker sale is a review trigger; the >10% share is an extra aggregate flag. Action kinds, packs, dead
+  ends and truncations are reviewed before acting on HELPS; a gain through an engine loophole does not count.
+- Step-1 test (r1.4): freeze AM, cap, branch and statistic before any AM row; exactly one row per deal 100000-100299
+  per copy and arm (add input validation to the verdict tool: duplicates, wrong deals); all three copy pairs needed for
+  HELPS, missing-copy rule inherited from shop04; report per-copy differences and the copies-mean interval as
+  uncertainty over panel deals for these copies; disclose repeated use of this panel. No cap change and no promotion of
+  AR if AM fails.
+- Step-2 attribution (r1.5): name cells M_on / M_off / C_on / C_off; freeze C_on-C_off, M_on-C_on, M_off-C_off,
+  M_on-M_off and the per-deal interaction (M_on-M_off)-(C_on-C_off), each with the copies-mean interval; compute the
+  interaction (shop04's `attribution.py:25` hard-coded zero). Win panel: M_on and C_off, deals 400000-402999, per-copy
+  Wilson, pooled descriptive, never `--record` into the 300-deal CSV. Checkpoint rows state their mask mode. Nothing
+  selects a copy or checkpoint.
+- Acceptance and provenance (r1.6): the arm-A replay runs into a new output and cache directory (no cached games),
+  checks all 900 unique deals and compares gameplay fields and events, not only blinds; guard version in every arm's
+  identity, AM/AR settings in theirs. Offers as keys and costs need a new light logging path (passing `offers=` runs the
+  shadow C valuation, `rust_scripted_shop.py:967-988`); prove logging on/off gives identical traces; offer records carry
+  visit, step and offer identity. No claim of "upgrades found" from keys and costs alone.
+- Costs and provenance (r1.6): size from `scripts/machine.py`; a short throughput smoke after the module rebuild; record
+  actual costs. The freeze spells out milestone counters, per-copy start hashes and history (shop04c_s2's recovery),
+  stop and recovery rules and the new module hash. Advisor round after each finished run and evaluation; a completion
+  wake signal plus the heartbeat.
+- Carry-forward (r1.7): passive Spectral recording in every panel; the corrected bug draft reviewed by Sol before the
+  owner posts it; no pushes.
 
 ## 5. Threads
 
