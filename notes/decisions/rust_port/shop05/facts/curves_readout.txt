@@ -1,0 +1,30 @@
+shop04 entropy and critic curves vs shop03 (shop05 plan step 0; round 6 Q8a). 11 Nov 2026, build thread mcp:cafed2a4.
+
+Source: TensorBoard event files copied from the Mac (~/jru/wt_launch/runs/jackdaw_0.2.3+scoreapi.597d581/<run>/tb/ppo_0/),
+read by notes/decisions/rust_port/shop05/facts/curves.py; every point in curves.csv; window means in curves_windows.txt.
+Each run is its own 1M steps (shop03 1.0M-2.0M from the shop02 finals; shop04 2.0M-3.0M from the shop03 finals), cut
+into five equal windows.
+
+Terms. Entropy: how spread the policy's choice is (higher = more exploring); SB3 logs entropy_loss = minus the mean
+entropy, so a value rising toward 0 would mean the policy is collapsing onto single actions. Explained variance: how
+much of the spread in returns the critic (the value network) predicts; 1 = perfect, 0 = no better than a constant.
+
+Readout (first window -> last window, ranges over the three copies):
+  entropy_loss        shop03 -0.96..-0.73 -> -0.69..-0.64   shop04c -0.72..-0.61 -> -0.73..-0.61   shop04s -0.71..-0.62 -> -0.67..-0.63
+  explained_variance  shop03 0.83..0.84 -> 0.84..0.87       shop04c 0.83..0.88 -> 0.85..0.86       shop04s 0.83..0.86 -> 0.85..0.86
+  value_loss          shop03 1.64..1.69 -> 1.43..1.71       shop04c 1.36..1.80 -> 1.55..1.67       shop04s 1.47..1.80 -> 1.49..1.70
+  approx_kl           0.0041-0.0053 in every window of every run
+  clip_fraction       0.025-0.032 in every window of every run
+  training blinds     shop04 copies end at 13.0-13.3 (shop03 12.5-13.0); the training panel mixes the nudge in shop04s
+
+What it shows:
+  - No entropy collapse. shop03 lost entropy over its 1M (about 0.96 -> 0.64 nats for copy 1); shop04 starts where
+    shop03 ended and stays flat at about 0.61-0.78. The policy still explores at about the same level as at shop04's start.
+  - The critic is steady: explained variance 0.83-0.88 throughout, the same band as shop03; value loss has no trend.
+  - Updates are small and steady (KL about 0.005, clip about 3%), the same as shop03; none near the stop rules.
+  - Nothing in these curves explains the late-game ceiling; they argue against "the policy has frozen" and against
+    "the critic cannot read the state" as reasons the rows stopped rising.
+What it does not show: whether the critic is accurate at the rare late-game states (explained variance is a mean over
+all steps, dominated by early antes), or how entropy is spread across shop vs hand decisions.
+Note: shop04c_s2 has 407 points, not 390: its crash file and its resume file both cover about 2.55M-2.60M at
+different step numbers (the resume restarted from the 2,552,432 checkpoint), so both sets of points stay.

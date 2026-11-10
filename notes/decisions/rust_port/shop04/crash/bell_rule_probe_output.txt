@@ -1,0 +1,18 @@
+== jackdaw 0.2.3 wheel, Linux venv ~/.cache/jdvenvs/py-rust023, _core sha256 db408f98b248..., 11 Nov 2026
+c_tower consumable_target_info (1, 1, True)
+  targets [1]: REFUSED IllegalActionError: the consumable can't be used now
+  targets [2]: ACCEPTED
+  targets [2, 1]: REFUSED IllegalActionError: the consumable can't be used now
+c_strength consumable_target_info (1, 2, True)
+  targets [1]: ACCEPTED
+  targets [1, 3]: REFUSED IllegalActionError: the consumable can't be used now
+  targets [2, 1]: ACCEPTED
+  targets [2]: ACCEPTED
+c_death consumable_target_info (2, 2, True)
+  targets [1, 3]: REFUSED IllegalActionError: the consumable can't be used now
+  targets [2, 1]: ACCEPTED
+c_aura consumable_target_info (0, 0, False)
+  targets [1]: REFUSED IllegalActionError: the consumable can't be used now
+  targets [2]: ACCEPTED
+c_mars consumable_target_info (0, 0, False)
+  targets None: ACCEPTED
