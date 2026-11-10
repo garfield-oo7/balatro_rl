@@ -134,6 +134,14 @@ Gates every 50k. Sol r3's note (ii), "the sidecar health path has not run on the
   0.028147; 1,101,472 after the recovery: 0.004703, 0.032202). Both routes and the recovery path are now proven on
   the Mac with the r2 code.
 
+- **Campaign module c25bdbf6, from a bundle clone (10 Nov 00:08-00:12 UTC, `build/launch_smoke_native_mac.sh`,
+  ~/jru/wt_launch_smoke at 7f178a6):** the loaded module matched c25bdbf6 before the start. TERM after the first health
+  gate; by then the trainer had also saved 1,101,472 (no final.zip; 0 trainers left, lock removed), so RECOVER=1 ran
+  the pending gates and trained the last 50,000 steps from 1,101,472 at 799 steps/s; every gate passed to 1,151,472
+  and the final gate; `lane_done`. Manifest: route native, module_sha256 c25bdbf6…, repo_commit 7f178a6, native_tree
+  12dde6fc, native_dirty false, init_from 7797fe76…, anchor 1,001,472, 1 recovery. Health at 1,051,472 and 1,101,472
+  equals the e0a29841 module's (0.004376 / 0.028147 and 0.004954 / 0.032346).
+
 ### Step 5: shop02 replayed on the Rust panel (b4349b6)
 
 Mac, ~/jru/wt_first (mirror of 0ea69e1), official wheel. (a) `reevaluate.py --agents shop02_s1 shop02_s2 shop02_s3

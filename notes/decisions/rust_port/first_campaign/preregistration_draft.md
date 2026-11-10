@@ -29,7 +29,7 @@ critic training on the new rules (the control)?
 
   | | Variant A: official release, dict route | Variant B: native route |
   |---|---|---|
-  | engine | jackdaw 0.2.3 official wheel (`requirements-rust.txt`, Mac sha256 `cded1ff5…`) | balatro_native `<module sha256>` built from native/ tree `<tree>` (native-wire `<commit>`), jackdaw source cb107f4 = v0.2.3 + score API 597d581 |
+  | engine | jackdaw 0.2.3 official wheel (`requirements-rust.txt`, Mac sha256 `cded1ff5…`) | the campaign module: balatro_native `_native.abi3.so` sha256 `c25bdbf64279fcc49a1dde7e916b897f9662ad02d405bc7a24252e8e2e4dddf7`, venv `~/jru/native_obs/campaign/venv` (jackdaw 0.2.3+scoreapi.597d581, jackdaw source cb107f4 = v0.2.3 + score API 597d581) |
   | env | `--subproc`: 5 worker processes per copy | `--native --native-threads 4`: one process per copy |
   | launcher | `scripts/shop03_mac_lanes.sh RUN K...` | `NATIVE=1 scripts/shop03_mac_lanes.sh RUN K...` (477bb87) |
   | run folders | `runs/jackdaw_0.2.3/RUN_sK` | `runs/jackdaw_0.2.3+scoreapi.597d581/RUN_sK` |
@@ -37,6 +37,19 @@ critic training on the new rules (the control)?
   | speed (Mac, measured) | 58-63 steps/s per copy at 2 x 5 envs | 673 for one copy; 456-459 per copy at 3 x 5 envs |
   | time, all six copies | about 14 h | about 1.5-2 h with gates and drift readouts |
   | condition | none | Sol's native build review AGREE before the freeze; the native lane smoke passed (build_notes, 10 Nov: two health gates, a mid-training recovery) |
+
+  **Variant B module and its source (Sol's native review: the checkout's tree alone does not prove the binary).**
+  c25bdbf6 = built from a bundle clone of 7b436e5, native/ tree 12dde6fc, jackdaw `_core` 1daf7510…, source cb107f4.
+  The acceptance build 85ddeed4 = e767d44, the same tree; the build is not byte-reproducible (16 bytes of macOS
+  metadata), so c25bdbf6 was cleared by a spot check against the accepted recordings: 0 games differ on G3 run07
+  (23,347 steps), G3 run10 (23,149), G8 run10 w0 (2,207) and G8 shop03 w0 (6,053) (`native_obs/build.md` "Campaign
+  module", c66685b). The venv is not rebuilt during the campaign; a rebuild gives a new digest and needs its own spot
+  check. Every training manifest records the loaded module's sha256, which must be c25bdbf6.
+
+  **Variant B lane smoke on the campaign module (10 Nov, passed):** a bundle clone at 7f178a6, `NATIVE=1`, that venv;
+  gates every 50k to 1,151,472, TERM during training, then RECOVER=1. Every gate passed, `lane_done` written; the
+  manifest names repo_commit 7f178a6, native_tree 12dde6fc, module c25bdbf6, native_dirty false; 799 steps/s
+  (build_notes).
 
   **Variant B launch rule (coordinator, 10 Nov, decision (a)):** the `--native` lanes launch from a git checkout on
   the Mac at the frozen commit, never from an rsync mirror (a non-git copy records `repo_commit` and `native_tree` as
@@ -127,7 +140,7 @@ masking hand-phase selling.
 
 1. Engine route (Q10).
 2. ~~Lane sizing~~ done for both variants (engine table); the `NATIVE=1` opt-in is in the lane (477bb87). Variant B
-   still needs the registry edit and the native-route values (module sha256, tree, commit) filled in.
+   still needs the registry edit (module, source and smoke filled in, 10 Nov).
 3. ~~The step-5 baseline rows~~ done: recorded and committed in b4349b6.
 4. ~~Sol code review of the build AGREE~~ done: round 3 AGREE on 0ea69e1 (`sol_code_review_r3.md`).
 5. Predictions checked by the freeze reviewer.
