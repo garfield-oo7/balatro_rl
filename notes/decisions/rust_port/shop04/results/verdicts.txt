@@ -1,0 +1,19 @@
+shop04s_sK+shopAS own shop minus shop04c_sK own shop, paired per panel seed (greedy rows, data/jackdaw_0.2.3/per_seed.csv)
+seed 1: 14.66 vs 13.92; d +0.737 +/- 0.499 (CI +0.238 to +1.235); better 121 / worse 77 / same 102; sd 4.41
+   wins: shop04s_s1+shopAS [100056, 100060, 100236]; shop04c_s1 [100056, 100154, 100236, 100279]; new [100060]; lost [100154, 100279]
+seed 2: 14.05 vs 14.17; d -0.120 +/- 0.495 (CI -0.615 to +0.375); better 96 / worse 97 / same 107; sd 4.37
+   wins: shop04s_s2+shopAS [100124, 100279]; shop04c_s2 [100231, 100236, 100279]; new [100124]; lost [100231, 100236]
+seed 3: 14.06 vs 14.37; d -0.303 +/- 0.473 (CI -0.776 to +0.169); better 96 / worse 98 / same 106; sd 4.18
+   wins: shop04s_s3+shopAS [100236, 100261, 100279]; shop04c_s3 [100138]; new [100236, 100261, 100279]; lost [100138]
+copies-mean over 3 seeds: +0.104 +/- 0.276 (CI -0.172 to +0.381)
+VERDICT (shop04s vs shop04c): NO MEASURED READING
+
+shop04c_sK own shop minus shop03_sK own shop, paired per panel seed (greedy rows, data/jackdaw_0.2.3/per_seed.csv)
+seed 1: 13.92 vs 13.55; d +0.373 +/- 0.501 (CI -0.128 to +0.875); better 115 / worse 91 / same 94; sd 4.43
+   wins: shop04c_s1 [100056, 100154, 100236, 100279]; shop03_s1 [100060, 100236]; new [100056, 100154, 100279]; lost [100060]
+seed 2: 14.17 vs 13.60; d +0.573 +/- 0.505 (CI +0.068 to +1.078); better 121 / worse 81 / same 98; sd 4.46
+   wins: shop04c_s2 [100231, 100236, 100279]; shop03_s2 [100236]; new [100231, 100279]; lost []
+seed 3: 14.37 vs 14.22; d +0.150 +/- 0.556 (CI -0.406 to +0.706); better 94 / worse 95 / same 111; sd 4.91
+   wins: shop04c_s3 [100138]; shop03_s3 [100060, 100065, 100154, 100230, 100261]; new [100138]; lost [100060, 100065, 100154, 100230, 100261]
+copies-mean over 3 seeds: +0.366 +/- 0.316 (CI +0.049 to +0.682)
+VERDICT (shop04c vs shop03): HELPS

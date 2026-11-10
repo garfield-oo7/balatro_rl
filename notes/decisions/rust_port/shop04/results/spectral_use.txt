@@ -1,0 +1,16 @@
+Spectral use in test games (frozen secondary 3), 300 panel deals per row, from data/jackdaw_0.2.3/shop_baseline/<row>/events.csv and hand_events.csv
+row | Spectral packs opened by the agent (OpenBooster p_spectral*) | pack-rule fires (events.csv rule column non-empty) | Spectral cards picked, by name
+shop03_s1+ownshop | 1 | 0 | c_familiar x1 
+shop03_s2+ownshop | 1 | 0 | c_grim x1 
+shop03_s3+ownshop | 0 | 0 | none
+shop04c_s1+ownshop | 1 | 0 | none
+shop04c_s2+ownshop | 2 | 0 | c_grim x1 c_wraith x1 
+shop04c_s3+ownshop | 0 | 0 | none
+shop04c_s1+shopAS | 1 | 0 | none
+shop04c_s2+shopAS | 2 | 0 | c_grim x1 c_wraith x1 
+shop04c_s3+shopAS | 0 | 0 | none
+shop04s_s1+shopAS | 1 | 0 | none
+shop04s_s2+shopAS | 6 | 0 | c_ankh x1 c_incantation x1 c_sigil x1 c_wraith x2 
+shop04s_s3+shopAS | 0 | 0 | none
+
+Training (shop04s, spectral_layer.jsonl, whole run; notes/decisions/rust_port/shop04/exposure_check.py): nudged games 2448 / 2155 / 2405 of 9685 / 8404 / 9880; nudge opens per nudged game 1.064 / 0.982 / 1.006; Soul taken 22 / 19 / 11; Black Hole (Celestial) 7 / 17 / 0; Soul illegal 9 / 12 / 12; Spectral packs the agent opened itself 0 / 0 / 0.
