@@ -1,0 +1,9 @@
+Per-ante pass rates (preregistration secondary 3), data/jackdaw_0.2.3/per_seed.csv, greedy, 300 panel seeds per copy, pooled over 3 copies (900 games).
+Mapping: blinds beaten b; Ante A is cleared when b >= 3A; reached when b >= 3(A-1). Pass rate at A = cleared / reached (conditional:
+survivorship caveat, each ante's rate is over the games that got there, so arms that reach an ante with weaker boards are not comparable like for like).
+arm                   A4 reach   pass  A5 reach   pass  A7 reach   pass  wins  win seeds (distinct)
+shop02 (own shop)          769  0.822       632  0.516       102  0.127     5                     4
+shop02x (own shop)         794  0.830       659  0.505       100  0.180     5                     3
+shop03 (own shop)          807  0.798       644  0.514       117  0.274     8                     6
+shop03 + C                 660  0.683       451  0.443        64  0.328    10                     4
+ft01@1M + C                638  0.666       425  0.447        53  0.321     9                     4
