@@ -94,7 +94,8 @@ versions, `data/jackdaw_*/shop_baseline/*+shopC/events.csv`, checked by GPT-6.1-
   dealt, take Black Hole (it levels every poker hand); otherwise Immolate can be better, because it thins the deck
   (destroys 5 random hand cards) and gives money. The example is one case, not the rule: the choice depends on the run.
   The owner's rule of thumb, as stated: "we don't always take Black hole except when in a celestial pack or when there
-  is immoluate or soul in the spectral pack" (exact cases confirmed in round 5). Choices left open stay the agent's
+  is immoluate or soul in the spectral pack" (confirmed in round 5: Black Hole always taken from a Celestial pack; in a Spectral pack the agent decides). Other
+  good Spectral cards named by the owner: Trance (Blue Seal) and Medium (Purple Seal). Choices left open stay the agent's
   learned decision, never a reward term.
 - **Ghost Deck for more Spectral exposure**: Spectral cards can appear in the base shop with the Ghost Deck, and it
   starts with a Hex. A training-only exposure source; the project's target stays Red Deck, White Stake.
