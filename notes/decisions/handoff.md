@@ -1,3 +1,17 @@
+# Handoff (updated 11 Nov 2026 by the round-6 questions thread mcp:b29a43f5)
+
+## Current: shop05 build (plan approved)
+- Round 6 answered (owner: all recommendations; plan approval delegated to a Sol council): `notes/decisions/owner_questions.md`
+  round 6, including "Correction found while planning".
+- Plan: `notes/decisions/shop05_plan.md` (approved by Sol r2 AGREE, commit 082a69e); facts `notes/decisions/shop05_facts.md`;
+  reviews `notes/decisions/advisor/rust_port/shop05_plan_sol_r{1,2}.md`. Section 4b is a binding checklist for the code and
+  freeze reviews.
+- Next: the shop05 build thread runs plan section 4, steps 0-4 (facts step, build, acceptance, pre-registration and freeze,
+  step-1 panels), then the branch. Nothing runs on either machine yet. Heartbeat: none (the run thread arms its own).
+- Open owner item: who posts the jackdaw bug report after Sol reviews the corrected draft (recorded default: the owner).
+
+The shop04 handoff follows, unchanged.
+
 # Handoff (written 11 Nov 2026 by the shop04 runs-and-results thread mcp:4aa5a50a)
 
 Supersedes the handoff of 10 Nov (87ab642). **shop04 is trained, evaluated, reviewed and written up. Nothing runs on
