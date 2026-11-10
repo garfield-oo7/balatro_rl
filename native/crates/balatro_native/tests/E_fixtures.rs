@@ -160,13 +160,13 @@ fn g1_e_table_rng_masks() {
                 note(&mut diffs, format!("{at}: forced card from the snapshot {:?}, recorded {fx_forced:?}", mask.forced_card));
             }
             // wrapper mask (with the recorded forced card)
-            let wm = table::wrapper_mask(&table, fx_forced, a);
+            let wm = table::wrapper_mask(&table, fx_forced, a, &table::consumable_maxes(&game));
             let rm = rec.raw_mask(a).unwrap();
             if wm != rm {
                 let i = wm.iter().zip(&rm).position(|(x, y)| x != y).unwrap();
                 note(&mut diffs, format!("{at}: wrapper mask differs first at {i}: ours {} recorded {}", wm[i], rm[i]));
             }
-            if table::wrapper_mask(&table, mask.forced_card, a) != wm {
+            if table::wrapper_mask(&table, mask.forced_card, a, &table::consumable_maxes(&game)) != wm {
                 note(&mut diffs, format!("{at}: wrapper mask with the snapshot's forced card differs"));
             }
 

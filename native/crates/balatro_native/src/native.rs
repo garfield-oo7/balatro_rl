@@ -281,7 +281,13 @@ impl NativeEnv {
 
     /// `env.action_masks()` (RunWrapper's).
     pub fn action_masks(&self) -> Vec<bool> {
-        table::wrapper_mask(&self.table, self.base.mask().forced_card, self.cfg.actions)
+        let forced = self.base.mask().forced_card;
+        // shop05 crash guard: the consumables' maxima, read only when a card is forced (Cerulean Bell)
+        let cons_max = match (forced, self.base.game()) {
+            (Some(_), Ok(game)) => table::consumable_maxes(game),
+            _ => Vec::new(),
+        };
+        table::wrapper_mask(&self.table, forced, self.cfg.actions, &cons_max)
     }
 
     /// `(t, e, cards)` per table entry.

@@ -27,6 +27,7 @@ from jackdaw._core import Game as CoreGame  # noqa: E402
 ROOT = Path(__file__).resolve().parents[1]
 CRASH = ROOT / "notes/decisions/rust_port/shop04/crash/crash_20261110T132657.814700Z_69321_0.json"
 USE = 11
+EXTRA = {"c_talisman": "Gold", "c_deja_vu": "Red", "c_trance": "Blue", "c_medium": "Purple", "c_cryptid": 2}
 FORCED = 2
 
 
@@ -34,6 +35,8 @@ def snapshot(center: str | None = None, forced: bool = True) -> dict:
     snap = json.loads(CRASH.read_text())["detail"][0]["snapshot"]
     if center is not None:
         snap["areas"]["consumables"][0]["center"] = center
+        if center in EXTRA:   # the swapped card keeps The Tower's ability block; these read ability.extra
+            snap["areas"]["consumables"][0]["ability"]["extra"] = EXTRA[center]
     if not forced:
         for c in snap["areas"]["hand"]:
             c["ability"]["forced_selection"] = None
@@ -79,7 +82,12 @@ def old_mask(env) -> np.ndarray:
     return mask
 
 
-@pytest.mark.parametrize("center", [None, "c_strength", "c_death", "c_aura", "c_mars", "c_moon", "c_hanged_man"])
+TARGETED = ["c_magician", "c_empress", "c_heirophant", "c_lovers", "c_chariot", "c_justice", "c_strength",
+            "c_hanged_man", "c_death", "c_devil", "c_tower", "c_star", "c_moon", "c_sun", "c_world",
+            "c_talisman", "c_deja_vu", "c_trance", "c_medium", "c_cryptid", "c_aura"]
+
+
+@pytest.mark.parametrize("center", [None, "c_mars", *TARGETED])
 def test_mask_bit_equals_engine_acceptance_for_every_use_entry(center):
     snap = snapshot(center)
     env = env_at(snap)

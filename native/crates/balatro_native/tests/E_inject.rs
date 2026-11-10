@@ -34,7 +34,7 @@ fn g1_e_injected_branches() {
                    "{name}: buffered u32");
         let forced = c["forced_card"].as_u64().map(|v| v as usize);
         assert_eq!(mask.forced_card, forced, "{name}: forced card from the snapshot");
-        let wm: String = table::wrapper_mask(&t, mask.forced_card, a).iter().map(|&b| if b { '1' } else { '0' }).collect();
+        let wm: String = table::wrapper_mask(&t, mask.forced_card, a, &table::consumable_maxes(&game)).iter().map(|&b| if b { '1' } else { '0' }).collect();
         assert_eq!(wm, c["wrapper_mask"].as_str().unwrap(), "{name}: wrapper mask");
         println!("E-inject {name}: table {} entries, forced {forced:?}, rng moved {}: equal", t.len(), c["rng_moved"]);
         n += 1;

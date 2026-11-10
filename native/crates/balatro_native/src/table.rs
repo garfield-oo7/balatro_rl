@@ -209,11 +209,29 @@ pub fn enumerate(
     Ok(subsample(actions, max_actions, rng))
 }
 
+/// shop05 crash guard version (`balatro_wrappers.BELL_GUARD_VERSION`).
+pub const BELL_GUARD_VERSION: u32 = 1;
+const USE_CONSUMABLE: u8 = 11;
+
+/// `balatro_wrappers.consumable_max` for every consumable of `game`, in area order: how many highlighted cards it
+/// accepts, `consumable_target_info`'s max capped at 5 (the engine's `min(max_highlighted, 5)`), Aura 1 (its
+/// metadata says 0; the engine needs exactly one card, jd consumables.rs:241-249). Reads the cards only.
+pub fn consumable_maxes(game: &Game) -> Vec<usize> {
+    game.gs
+        .areas
+        .consumables()
+        .iter()
+        .map(|c| if c.center.key() == AURA_KEY { 1 } else { consumable_target_info(c).1.min(5) })
+        .collect()
+}
+
 /// `RunWrapper.action_masks()` (mask_idle=True): the prefix mask of `table` (length `max_actions`), idle types
 /// 15..20 cleared (restored if nothing is left), then with Cerulean Bell's `forced_card` (the current state's
 /// `ActionMask::forced_card`, RunWrapper's `cache.forced_card` = `last_mask.forced_card`) every PlayHand/Discard
-/// entry without it cleared.
-pub fn wrapper_mask(table: &[TableEntry], forced_card: Option<usize>, max_actions: usize) -> Vec<bool> {
+/// entry without it cleared, and the shop05 crash guard (`balatro_wrappers.bell_guard`): a card-targeted
+/// UseConsumable entry without the forced card cleared when its distinct targets + 1 exceed that consumable's max
+/// (`cons_max`, from `consumable_maxes`; only read when a card is forced). Untargeted entries are never touched.
+pub fn wrapper_mask(table: &[TableEntry], forced_card: Option<usize>, max_actions: usize, cons_max: &[usize]) -> Vec<bool> {
     let base = crate::env::prefix_mask(table.len(), max_actions);
     let mut mask = base.clone();
     for (i, fa) in table.iter().enumerate().take(max_actions) {
@@ -228,6 +246,23 @@ pub fn wrapper_mask(table: &[TableEntry], forced_card: Option<usize>, max_action
         for (i, fa) in table.iter().enumerate().take(max_actions) {
             if is_card_only(fa.action_type) && !fa.cards.as_ref().is_some_and(|c| c.iter().any(|&x| x as usize == f)) {
                 mask[i] = false;
+            }
+        }
+        for (i, fa) in table.iter().enumerate().take(max_actions) {
+            if !mask[i] || fa.action_type != USE_CONSUMABLE {
+                continue;
+            }
+            let (Some(cards), Some(e)) = (fa.cards.as_ref(), fa.entity) else { continue };
+            if cards.is_empty() || cards.iter().any(|&x| x as usize == f) {
+                continue;
+            }
+            let mut distinct = cards.clone();
+            distinct.sort_unstable();
+            distinct.dedup();
+            if let Some(&max) = cons_max.get(e as usize) {
+                if distinct.len() + 1 > max {
+                    mask[i] = false;
+                }
             }
         }
     }
@@ -283,12 +318,19 @@ mod tests {
         let e = |t: u8, c: Option<Vec<u32>>| TableEntry::new(t, None, c);
         // idle-only table: restored
         let t = vec![e(19, None), e(20, None)];
-        assert_eq!(wrapper_mask(&t, None, 4), vec![true, true, false, false]);
+        assert_eq!(wrapper_mask(&t, None, 4, &[]), vec![true, true, false, false]);
         // idle cleared, Bell filtering
         let t = vec![e(0, Some(vec![0])), e(0, Some(vec![1])), e(1, Some(vec![0, 1])), e(19, None), e(3, None)];
-        assert_eq!(wrapper_mask(&t, Some(1), 6), vec![false, true, true, false, true, false]);
+        assert_eq!(wrapper_mask(&t, Some(1), 6, &[]), vec![false, true, true, false, true, false]);
         // idle-only fallback then Bell (types 0/1 absent: nothing more cleared)
         let t = vec![e(17, None)];
-        assert_eq!(wrapper_mask(&t, Some(0), 2), vec![true, false]);
+        assert_eq!(wrapper_mask(&t, Some(0), 2, &[]), vec![true, false]);
+        // shop05 crash guard, forced card 2; consumable 0 max 1 (Tower), 1 max 2 (Strength)
+        let u = |e: u32, c: Option<Vec<u32>>| TableEntry::new(11, Some(e), c);
+        let t = vec![u(0, Some(vec![1])), u(0, Some(vec![2])), u(1, Some(vec![1])), u(1, Some(vec![1, 3])),
+                     u(1, Some(vec![1, 2])), u(2, None), e(3, None)];
+        assert_eq!(wrapper_mask(&t, Some(2), 8, &[1, 2, 0]), vec![false, true, true, false, true, true, true, false]);
+        // no forced card: nothing cleared, whatever the maxima
+        assert_eq!(wrapper_mask(&t, None, 7, &[0, 0, 0]), vec![true; 7]);
     }
 }
