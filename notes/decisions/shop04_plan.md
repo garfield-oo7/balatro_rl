@@ -24,7 +24,8 @@ when to use it, lets it learn their value. Expected effect on blinds: small and 
 and many Spectral cards carry a cost); the pass is also worth running for the Spectral use readouts and the guard.
 In nudged games the agent never decides *whether* to open a Spectral pack, only what to do inside it; the buy
 decision is learned only from the un-nudged games. So the hypothesis can fail even if the agent learns to use the
-cards well: the headline readout is how often the agent opens Spectral packs **by itself** in test games.
+cards well: the headline mechanism readout is how often the agent opens Spectral packs **by itself** in test games
+(a mechanism readout, not proof that what it does with them is good).
 
 **Secondary question.** Does 1M more steps of shop03's own recipe still help (copy 3 was still climbing:
 13.66 / 13.74 / 13.95 / 14.22 at 250k / 500k / 750k / final)?
@@ -69,9 +70,13 @@ Both arms are played through the same evaluation code path: shop04s with its pac
 
 **Secondary:**
 1. shop04c minus shop03 (does 1M more help), same rule, reported as its interval.
-1a. **Attribution replays (no training):** (a) shop04c with the pack rules on, minus shop04c (the rules' test-time
-   effect alone); (b) shop04s with the pack rules off, minus shop04s with them on (how much the trained agent
-   depends on the rules). Read with the primary: a HELPS that (a) also shows is the rules, not learning.
+1a. **Attribution replays (no training)** (Sol r1 finding 2). Four cells per copy, paired over the same deals:
+   S_on (shop04s, rules on: the primary's treatment), S_off (shop04s, rules off), C_on (shop04c, rules on), C_off
+   (shop04c, rules off: the primary's control). Report the primary S_on - C_off split as (C_on - C_off), the rules'
+   test-time effect on the control agent, plus (S_on - C_on), the training bundle at fixed rules; also S_off - C_off
+   and the interaction (S_on - S_off) - (C_on - C_off). Limitation stated in the pre-registration: the shop04s arm is
+   the owner-approved *recipe bundle* (training nudge + training pack rules + test pack rules); these cells separate
+   test-time help from training, but cannot separate the training nudge from the training pack rules.
 2. Spectral use per arm (headline: Spectral packs opened by the agent itself in test games; near zero means the
    hypothesis failed whatever the primary says): cards taken by name, cards used by name,
    rule fires (Soul, Black Hole), and in training the nudge rate (nudged games, nudges per nudged game, Spectral
@@ -165,3 +170,55 @@ questions thread. Stop rules: shop03's (KL and clip in the first 500k; blinds at
 A money feature (withdrawn); the scored shop (candidate for the following pass, decided by the offers check); late-game
 starts; the Ghost Deck (8e = A: later, only if the nudge gives too little exposure); any Rust change or module rebuild;
 the parked port backlog (Q9 = A); a change to the advisor cadence (Q7 = A keeps it, with branch rules allowed).
+
+## 9. Revision after Sol plan review r1 (OBJECT; `notes/decisions/advisor/rust_port/shop04_plan_sol_r1.md`)
+
+Each item below supersedes the plan text it names; all are specification, none changes the owner's arms, seeds,
+rules or verdict rule.
+
+**R1 (finding 1, rollout boundary).** Scripts run only *after* an executed policy action and *before* its resulting
+observation is returned to PPO: the layer drains every mandatory scripted step for that env (nudge pack-open, pack
+rules) with `step_one`, then returns the state where the agent next decides. PPO never sees a state the script
+replaces, and no scripted action or log-probability is ever stored in the rollout. The scripted steps' rewards are
+summed into that same policy transition (one macro transition per policy decision; discounting stays per policy
+decision; disclosed: a nudged decision spans several simulator steps). The layer records both policy steps and
+simulator steps per episode. Required in the build: batch-row replacement for every observation key and a fresh
+mask after a script; terminal and truncation from a scripted step (cap truncation at 600 engine steps) set
+`done`, `terminal_observation`, `TimeLimit.truncated`, episode stats and the env's `reset_one` / reset info, with no
+reward crossing into the next episode; rollout-level tests for a scripted step that ends at the cap and for a
+normal script, plus the disabled-layer identity test. The -0.02 per engine step and the engine-step cap are kept
+and disclosed (not a strategy reward). The same layer contract applies at the start of an episode (scripts can run
+before the first policy decision only if a pack is open then; otherwise not).
+
+**R2 (finding 2).** Section 3 1a rewritten (four cells, decomposition, stated limitation). The false sentence "a HELPS
+that (a) also shows is the rules, not learning" is removed.
+
+**R3 (finding 3, offers check).** "C rates as an upgrade" is defined as C's own buy decision logic run as a shadow
+that never acts, frozen at the pre-registration: C's stage, thresholds, reserve policy and valuation seed as in shop
+C's panel rows; per offer the log holds free slots, legal sale candidates, direct-buy value per dollar or the
+feasible replacement delta (C's sellability and replacement logic, `rust_scripted_shop.py:667-725`), cost and sale
+proceeds, and whether the agent bought that same offer (by sort id) before it left the shop. Visits are counted once
+per (deal, ante, blind) shop; the denominator is visits at Antes 4-7 with money above $25. The readout is named
+"missed opportunities according to shop C", a heuristic, not a conclusive diagnosis of the head. Isolation proof:
+before/after assertions on the live game's state hash and the wrapper/table RNG state around every shadow valuation,
+and an action/state-trace identity check with logging on vs off, in addition to the 900-game arm-A row identity.
+
+**R4 (finding 4).** The nudge's random stream is derived from (training seed, env index, episode counter) with its own
+generator, independent of the game, table/menu and policy streams; on a crash recovery it continues from the
+recovered episode counters (stated). With two affordable Spectral packs, the nudge opens the leftmost. Pack kind is
+read from the originating booster's metadata (its key), not from the card sets inside. One pure pack-rule selector is
+shared by training and evaluation, tested for legal and illegal Soul, Celestial vs Spectral Black Hole, both special
+cards in one pack and multi-pick packs. Evaluation counts scripted steps the same way. The evaluation cache identity
+adds the rule version and configuration (`rust_shop_panel.py:91-98` today holds only model, engine and flags).
+
+**R5 (finding 5, crash hook).** Before each vector step the hook keeps every env's pre-step identifiers (episode
+counter, step count, state hash, wrapper state) and the actions; on the error it captures all envs whose state hash
+did not change (the lowest such index is the reported one) with their pre-step context. A failure inside the
+capture never replaces the original exception, which is re-raised unchanged. No retry, skip or partial-batch use.
+Hunt deals come from a reserved, logged numeric range that excludes the win panel 400000-402999 and every range in
+section 4 step 4.
+
+**R6 (finding 6).** Win rates on the 3,000-deal panel are reported with a Wilson 95% interval per copy; pooled counts
+across copies are shown as descriptive only (repeated deals are not independent trials). The Mac-log seed check stays
+a pre-freeze gate. Stop gates are mapped to two unfrozen arms (shop03's shop03-arm gates, not shop02x's frozen-trunk
+check) in the pre-registration.
