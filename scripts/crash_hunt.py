@@ -10,7 +10,7 @@ and the greedy panels (several thousand games) never hit it.
     crash_hunt.py --route native --minutes 55 --prefix HUNT6x       --out logs/crash_hunt/native.jsonl (campaign venv)
 
 - eval: one env through `evaluate.make_env` (the panel's flags), `CrashCaptureWrapper`; game seeds seed-offset + k
-  (the reserved hunt range 600000-600999, logged in the campaign log; clear of every range in use).
+  (the reserved hunt range 600000-604999, logged in the campaign log; clear of every range in use).
 - native: one `NativeVecEnv` of --n-envs envs (the hook in step_wait), deals `<prefix><i>_<episode>`; a prefix no
   other job uses. After a failure the vector is rebuilt with the next prefix generation.
 - Models rotate per game (eval) or per vector (native): shop02x_s2 (the copy that crashed) and the shop03 finals.
@@ -32,7 +32,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 
 AGENTS = ("shop02x_s2", "shop03_s1", "shop03_s2", "shop03_s3")
-HUNT_RANGE = (600_000, 600_999)
+HUNT_RANGE = (600_000, 604_999)
 
 
 def _write(out: Path, row: dict) -> None:
