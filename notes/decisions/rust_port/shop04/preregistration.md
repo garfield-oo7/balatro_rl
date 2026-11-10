@@ -110,8 +110,8 @@ separate the training nudge from the training pack rules. HELPS is never describ
   `init_from` sha256 = the shop03_sK hash); the runs thread checks each shop04s manifest the same way plus
   `spectral_layer` (p 0.25, rules on, training seed K). A mismatch stops the lanes (TERM to the lane PIDs in the locks),
   an amendment row, the advisor and the owner.
-- **Watching:** the runs thread arms a watcher per lane attempt bound to its output file and pid (shop03's
-  `build/watch_lane.sh` pattern) and a T3 heartbeat; `LANE_EXIT 0` does not mean the copies trained (outcome from
+- **Watching:** the runs thread arms a watcher per lane attempt bound to its output file and pid (`notes/decisions/rust_port/shop04/build/watch_lane.sh K [ATTEMPT]`, shop03's watcher
+  reading `logs/shop04/launch.txt`) and a T3 heartbeat; `LANE_EXIT 0` does not mean the copies trained (outcome from
   `RUN_sK.gates/lane_done`, `RUN_gate_*.fired`, `RUN_sK_stopped_*`).
 - **Measured speed** (lane smoke, 10 Nov 20:30-20:44 SGT, three lanes side by side, 153,600 steps per copy; campaign
   log 12:42:10Z): shop04c 567-572 steps/s per copy, shop04s 541-549 (the layer costs about 4%). About 30 min per 1M-step
