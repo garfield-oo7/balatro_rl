@@ -87,3 +87,13 @@ versions, `data/jackdaw_*/shop_baseline/*+shopC/events.csv`, checked by GPT-6.1-
 - Phase 2: scripted shop = economy floor rules + with/without joker valuation.
 - Phase 3: synergy graph from jokers.py + learned joker embeddings as features; economy via
   the value function; BC from the scripted bot, then PPO.
+
+## Spectral cards (owner, 10 Nov 2026, round 5 Q8)
+- **The Soul: always take it** when an opened pack shows it.
+- **Black Hole vs Immolate is a judgement call**, "a toss of a coin sometimes". When the run plays Four of a Kind of
+  Kings and most hands dealt are Kings, take Black Hole (levels every poker hand). Immolate thins the deck (destroys
+  5 random hand cards) and gives money. The choice depends on the deck plan and the hands being dealt, so it stays the
+  agent's learned choice (a feature candidate: deck composition / hand concentration), never a reward term.
+- **Ghost Deck for more Spectral exposure**: Spectral cards can appear in the base shop with the Ghost Deck, and it
+  starts with a Hex. A training-only exposure source; the project's target stays Red Deck, White Stake.
+
