@@ -126,3 +126,8 @@ Deals 100079 and 100279 (shop C wins them; the agent's own shop does not), every
   shop03_s3 100279 visit 21 ante 8 max $168 C upgrades - (-) bought False (blinds 23)
   shop03_s3 100279 visit 22 ante 8 max $177 C upgrades - (-) bought False (blinds 23)
   shop03_s3 100279 visit 23 ante 8 max $186 C upgrades - (-) bought False (blinds 23)
+
+Limitation of the shadow: it values only the offers the agent's own choices put on display. Shop C's own rows, same
+deals (c_vs_own.txt): at Antes 4-7 C arrives with about $18 (the agent $62-67), rerolls in 96-97% of visits (the agent
+28-66%) and buys 0.10 jokers per visit (the agent 0.30-0.31). So the remaining asymmetry is how many offers the agent
+generates (rerolls) and when it spends, not unbought good jokers.

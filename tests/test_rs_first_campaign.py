@@ -426,3 +426,27 @@ def test_control_verdict_still_refuses_a_partial_panel(tmp_path):
     full = {f"{run}_s{k}": 0.0 for run in ("shop03", "shop02x") for k in (1, 2, 3)}
     out = _verdict(tmp_path, full, partial="shop02x_s1")
     assert out.returncode != 0 and "rows must cover the same 300 panel seeds" in out.stderr
+
+
+def test_shop04_primary_with_the_arm_suffix_pairs_and_leaves_out_a_stopped_copy(tmp_path):
+    """shop04's primary (pre-registration "Primary verdict"): --arm shop04s --suffix +shopAS --base shop04c pairs
+    shop04s_sK+shopAS with shop04c_sK; the stopped-copy rule holds with the suffix."""
+    import subprocess
+    path = tmp_path / "per_seed.csv"
+
+    def run(agents):
+        with open(path, "w") as f:
+            f.write("agent,mode,seed,blinds\n")
+            for agent, add in agents.items():
+                for s in range(796701, 797001):
+                    f.write(f"{agent},greedy,{s},{10 + add + (s % 7) * 0.1}\n")
+        return subprocess.run([sys.executable, str(ROOT / "logs" / "shop01c_primary.py"), "--arm", "shop04s", "--suffix",
+                               "+shopAS", "--base", "shop04c", "--data", str(path)], capture_output=True, text=True)
+    full = {**{f"shop04s_s{k}+shopAS": 1.0 for k in (1, 2, 3)}, **{f"shop04c_s{k}": 0.0 for k in (1, 2, 3)},
+            **{f"shop04s_s{k}": -5.0 for k in (1, 2, 3)}}                  # plain shop04s rows (S_off) must not be used
+    out = run(full)
+    assert out.returncode == 0, out.stderr
+    assert "VERDICT (shop04s vs shop04c): HELPS" in out.stdout and "copies-mean over 3 seeds: +1.000" in out.stdout
+    del full["shop04s_s2+shopAS"]                                   # the treatment copy s2 stopped by its own gate
+    out = run(full)
+    assert "pair left out" in out.stdout and "NO MEASURED READING (fewer than three seeds)" in out.stdout

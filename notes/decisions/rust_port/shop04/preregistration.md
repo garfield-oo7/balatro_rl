@@ -128,7 +128,9 @@ separate the training nudge from the training pack rules. HELPS is never describ
 Per training seed K, **shop04s_sK minus shop04c_sK**, both played greedy with their own shop on jackdaw 0.2.3's official
 wheel, paired per panel deal (300 deals, 100000-100299); copies-mean with 95% CI, shop03's rule and tool:
 `~/jru/venvs/py-rust023/bin/python logs/shop01c_primary.py --arm shop04s --suffix +shopAS --base shop04c --data data/jackdaw_0.2.3/per_seed.csv`
-(the tool pairs `shop04s_sK+shopAS` with `shop04c_sK`, `logs/shop01c_primary.py:40`). **HELPS:** all three pairs present and the CI above 0. **HURTS:** CI below 0.
+(the tool pairs `shop04s_sK+shopAS` with `shop04c_sK`, `logs/shop01c_primary.py:40`; the suffix path and the
+stopped-copy rule with a suffix are tested in `tests/test_rs_first_campaign.py`, and a dry run on existing rows paired
+and reported). **HELPS:** all three pairs present and the CI above 0. **HURTS:** CI below 0.
 Otherwise **NO MEASURED READING**, reported as its interval. Same stopped-copy rule as shop03 (a stopped copy's pair is
 left out and named; HELPS needs all three pairs; a partial or mismatched panel is an error, never a verdict).
 
@@ -160,10 +162,12 @@ left out and named; HELPS needs all three pairs; a partial or mismatched panel i
 5. **Win panel** (round 5 Q5 = A): 3,000 deals 400000-402999, final models of shop03, shop04c (arm A) and shop04s (arm
    AS); win rate with a **Wilson 95% interval per copy**, blinds per game; pooled counts across copies are descriptive
    only (repeated deals are not independent trials). Never used to choose between models. Interim milestone (Q6): 5%
-   wins on this panel. shop03's rows were played during the build (campaign log 11:26Z) from the same tool
-   (`rust_shop_panel.py --arms A --seeds 3000 --seed-offset 400000`, never `--record`; results in
-   `~/jru/shop04_work/win_panel/shop03/`); the run thread writes all win-panel rows to
-   `data/jackdaw_0.2.3/win_panel.csv` (agent, arm, seed, blinds, won), separate from the 300-deal CSVs.
+   wins on this panel. Played with `~/jru/venvs/py-rust023/bin/python scripts/rust_shop_panel.py --agents <copies>
+   --arms A|AS --seeds 3000 --seed-offset 400000 --out <new folder>` (never `--record`: no plain rows exist for these
+   deals and `record()` would merge into the 300-deal CSVs), then exported with `scripts/export_win_panel.py <folder>`
+   to `data/jackdaw_0.2.3/win_panel.csv` (agent, arm, seed, blinds, won; exactly deals 400000-402999 per agent and arm;
+   it prints the per-copy Wilson intervals). shop03's rows were played during the build (campaign log 12:29:29Z;
+   `~/jru/shop04_work/win_panel/shop03/`) and are in that CSV: 16, 18 and 33 wins in 3,000 (0.53%, 0.60%, 1.10%).
 6. Per-ante pass rates, money at shop entry by ante, board dumps, hand-play drift against shop02 (monitoring),
    checkpoint rows, training diagnostics, as in shop03.
 
@@ -179,8 +183,9 @@ Both arms train hand play unfrozen, so both get **shop03's gates** (plan R6; sho
   exits 0 after a fired gate, so lane K's shop04s still starts after a fired shop04c gate (as shop03, accepted).
 - **Crash recovery:** after a log row, `RECOVER=1` for that lane resumes the last milestone checkpoint into the same run
   (for shop04s with its layer sidecar, refused without it) and runs every gate not yet passed.
-- **Spectral exposure** (monitoring, not a stop rule): if at the 250k checkpoint a shop04s copy shows fewer than 0.1
-  Spectral packs opened per nudged game, the runs thread reports it to the owner.
+- **Spectral exposure** (monitoring, not a stop rule; it carries plan section 4 step 5's stop-and-ask bar into the run):
+  if at the 250k checkpoint a shop04s copy shows fewer than 0.1 Spectral packs opened per nudged game
+  (`<run>/spectral_layer.jsonl`), the runs thread reports it to the owner.
 
 ## Work before the freeze (plan section 4) and what it found
 
@@ -189,8 +194,14 @@ Both arms train hand play unfrozen, so both get **shop03's gates** (plan R6; sho
   actions; shop02x_s2 and shop03 finals; 924 on the official wheel, seeds 601000-601923, 33,150 on the native route),
   0 refusals: the refused-consumable state was not reproduced, so there is no repro and no jackdaw issue draft
   (campaign log 12:22:04Z). The hook stays armed in training and every panel.
-- **Shop-offers check** (step 2): TO FILL (result and recommendation go to the owner; they decide the following pass,
-  not this one).
+- **Shop-offers check** (step 2; `offers_check/report.txt`, `c_vs_own.txt`, `proofs.json`; campaign log 12:57:48Z):
+  proofs pass (900/900 games identical to the recorded arm-A rows and events; 30 games traced identical with logging
+  on and off; the isolation asserts never fired). At Antes 4-7, in visits with more than $25 held, shop C would have
+  bought or swapped in an affordable joker in 25-27% of visits, and the agent bought that same joker in 86-92% of them;
+  missed opportunities according to C: 2.1-3.7% of rich visits. The plan's branch rule for the scored shop (good
+  affordable jokers left unbought) is not met. Limitation: the shadow values only what the agent's own choices put on
+  display; shop C itself rerolls in 96-97% of these visits (the agent 28-66%) and arrives with about $18 (the agent
+  $62-67). The result and a recommendation go to the owner and decide the following pass, not this one.
 - **Spectral layer** (step 3): blast radius `blast_radius_layer.md`; tests first (`tests/test_spectral_layer.py`,
   `test_crash_capture.py`, `test_shop_offers.py`: Linux and Mac against c25bdbf6); review-diff (standards and spec
   sub-agents; fixes in 02223ca).
