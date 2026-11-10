@@ -73,3 +73,53 @@ Fable); Spectral items from `notes/research/spectral_cards.md` section 4 (steer 
 | 6 | Drop the sell-rule rows (shop03c / shop03c3)? On shop02 they measured +0.05 and -0.01 | refining | Drop / keep | Drop | | |
 | 7 | No pre-registered 2M extension for shop03 (a continuation would get its own pre-registration) | refining | Agree / extend rule as shop02 | Agree | | |
 | 8 | Approve shop03's plan (`shop03_plan.md`) for build, fresh-Fable freeze and launch? | blocking | Yes / changes | Yes | | |
+
+## Round 5: after shop03 pass 1 on the Rust engine (asked 10 Nov 2026, about 16:45 SGT)
+
+Owner of the round: the questions-and-next-plan thread (mcp:2634a544). Evidence: lab notebook entry 43 (main
+`site/lab_notebook.html`), `notes/decisions/rust_port/first_campaign/results/`, crash evidence in
+`.../first_campaign/evidence/`, Sol reviews `notes/decisions/advisor/rust_port/shop03_{results,closeout}_sol_r*.md`,
+strategy review `analysis/strategy-review-2026-11-09:notes/decisions/strategy_review_2026-11-09/report.md` (8c3e3cd),
+open proposals `notes/decisions/advisor/strategy_review_open_proposals.md`, thread audit "Strategy questions to
+preserve", port backlog `notes/decisions/rust_port/port_backlog.md`.
+
+### Facts that frame the round
+
+| Fact | Evidence |
+|---|---|
+| Compute is now cheap: one pass of 6 copies x 1M steps trained in about 1 h on the Mac (3 lanes, 707-723 steps/s per copy); a 900-game panel takes about 11 min at 10 workers. The limit on progress is the approval and review cycle, not compute | campaign log 05:49Z-06:47Z and 06:49Z-07:00Z on 10 Nov |
+| shop03 beats shop02 by +0.54 blinds (HELPS); +0.22 over the control is unresolved; 8 wins in 900 games (6 deals) | `results/primary_*.txt`, `control_*.txt` |
+| Money still sits unused: $69 at the Ante 5 shop, $103 at Ante 7 (shop02 $52, $83); interest stops at $25 | `results/dollars_by_ante.txt` |
+| Ante 5 is a shared wall: about 51% of games that reach it end there, for every own-shop arm | `results/per_ante.txt` |
+| The game records hold the shop's actions (buys, rerolls, sells) but not what each shop offered | `data/jackdaw_0.2.3/shop_baseline/*/events.csv` header |
+| The owner's own idea: "the PPO critic must carry money at ante k ... needs money, interest cap, reroll cost, shop contents as features" | `notes/design_ideas.md:24` |
+| shop02x_s2 crashed: the action mask offered a consumable use the engine refused (`IllegalActionError`, action.rs:554). Exact state unknown | `first_campaign/evidence/` |
+| The Spectral loopholes (Ectoplasm M1, Ankh M2/M3, Hologram M5) are fixed in the Rust engine with upstream tests; agents used no Ectoplasm or Ankh in 900 games | `notes/upstream/jackdaw_spectral_fixes.md`; `results/ownshop_readouts.txt` |
+| Mac `~/jru/wt_launch` is dirty, but every dirty file is byte-identical to this branch (3 CSVs, 9 folders) | campaign log row 2026-11-10T08:30:33Z |
+| Win rates near 1% need many games: 3/300 has a 95% interval of 0.34-2.90% | strategy review section 4 |
+
+### Already answered: not asked again
+
+| Item | Earlier answer | Status now |
+|---|---|---|
+| Report the Spectral mismatches upstream | Round 4 Q2 = yes | Done in effect: all fixed upstream; one tests-only PR (#45) filed. Nothing more to file |
+| A 2M continuation is its own pre-registration | Round 4 Q7 = agree; frozen pre-registration line 200-201 | Applied: Q2 below is that pre-registration's design |
+| Control arm for shop03 | Round 4 Q1 = yes | Done (shop02x) |
+| Interest-cap feature | Round 3 Q4 = "wait: first see whether shop03's hand play can use the money" | shop03 has run and the money is still unused, so this is the revisit that answer asked for (Q1, Q2) |
+| Strategy review #3 (Mac speed test), #5 (shop03 with control) | Covered by the first Rust campaign | Closed |
+| Strategy review #2 (port priority) | Overtaken by A9-A12 | Re-asked as Q9 for the parked port work |
+
+### Questions
+
+| # | Question | Kind | Options | Recommendation | Owner's answer | Rule taken |
+|---|---|---|---|---|---|---|
+| 1 | Direction of the next pass | blocking | A. One more step on shop03's line: test the money-hoarding fix (interest-cap feature, Q2). B. Change in kind now: a "scored shop" (the shop head also reads shop C's value for each offered joker). C. Late-game training starts (episodes start from saved Ante 4-7 states with a fresh random stream) | A now, B as the planned pass after it | | |
+| 2 | Design of the pass, if Q1 = A | blocking | A. Two arms from shop03_sK finals, 3 seeds x 1M each: plain continuation (control) and continuation + the feature; primary = feature arm minus continuation, secondary = continuation minus shop03. B. Feature arm only, against shop03. C. Continuation only | A | | |
+| 3 | Shop-offers check before the pass | blocking | A. Yes, first, with a branch rule fixed now: replay shop03 finals on the panel recording every shop's offers at Antes 4-7; if surplus money usually met an affordable joker shop C rates as an upgrade, run Q2; if not, stop and bring the result back. B. Skip it. C. Run it after the pass | A | | |
+| 4 | The refused-consumable crash | blocking | A. Capture hook: on the error, save state, mask and action to a file, then crash as today (no behaviour change), plus up to 1 h of random play on non-panel deals to try to trigger it. B. Capture and end the game as a dead end (changes training). C. Nothing. Upstream issue once a state is captured: (i) show the owner the draft first, (ii) file after a Sol review | A, and (i) | | |
+| 5 | 3,000-deal win panel | blocking | A. Build it now; play shop03 finals and the next pass's finals on it as a secondary win readout, never used to choose. B. Only for final candidates, later. C. No | A | | |
+| 6 | Interim win target | refining | A. 5% wins on the 3,000-deal panel as a milestone; the 50% Blue Deck bar stays. B. No interim target | A | | |
+| 7 | Review cadence (strategy review #6) | refining | A. Keep the advisor round after every run and evaluation, and allow branch rules fixed in a pre-registration (like Q3). B. Advisor only when something unexpected happens. C. Keep exactly as now, no branch rules | A | | |
+| 8 | Spectral guard | refining | A. Keep it as a passive recorder, no extra work. B. Add a 1 h scripted rule check on the official wheel (Ectoplasm twice, Ankh on a Negative joker). C. Build an arm that forces Spectral use | A | | |
+| 9 | Parked Rust-port work | refining | A. Stay parked until the owner asks. B. Stage 5 scripted baselines on the Rust panel in idle Mac time between passes. C. G6, so Linux can train on the native route. D. Stage 6, switch `main` to Rust | A | | |
+| 10 | Housekeeping, one approval | refining | (a) Mac `~/jru/wt_launch`: restore the 3 CSVs, move the 9 untracked folders to `~/jru/attic/wt_launch_20261110/`; (b) AGENTS.md: "project is at L1" and "own-shop wins only on 100281" are stale; (c) port backlog item 11b: Ankh M3 is fixed upstream. Yes to all / pick | Yes to all | | |
