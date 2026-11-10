@@ -1,0 +1,6 @@
+shop02_s1: 35.19 decisions per game; by phase pack_opening 1.84, shop 33.35; by action NextRound 13.07, BuyCard 7.87, Reroll 6.38, SellJoker 2.65, OpenBooster 1.75, PickPackCard 1.65, UseConsumable 1.64, SkipPack 0.19
+shop02_s2: 34.63 decisions per game; by phase pack_opening 1.87, shop 32.76; by action NextRound 13.08, Reroll 7.32, BuyCard 7.04, SellJoker 3.45, OpenBooster 1.79, PickPackCard 1.66, SkipPack 0.19, UseConsumable 0.11
+shop02_s3: 35.84 decisions per game; by phase pack_opening 1.58, shop 34.26; by action NextRound 13.59, BuyCard 8.73, Reroll 5.64, SellJoker 3.05, UseConsumable 1.78, OpenBooster 1.50, PickPackCard 1.50, SkipPack 0.05
+shop03_s1: 34.62 decisions per game; by phase pack_opening 1.91, shop 32.71; by action NextRound 13.54, BuyCard 9.17, SellJoker 2.94, Reroll 2.71, UseConsumable 2.55, OpenBooster 1.80, PickPackCard 1.78, SkipPack 0.12
+shop03_s2: 31.64 decisions per game; by phase pack_opening 1.70, shop 29.94; by action NextRound 13.59, BuyCard 6.81, Reroll 4.95, SellJoker 2.69, OpenBooster 1.64, PickPackCard 1.52, UseConsumable 0.26, SkipPack 0.17
+shop03_s3: 38.21 decisions per game; by phase pack_opening 1.84, shop 36.37; by action NextRound 14.20, BuyCard 9.16, Reroll 6.04, SellJoker 2.98, UseConsumable 2.41, OpenBooster 1.67, PickPackCard 1.62, SkipPack 0.12
