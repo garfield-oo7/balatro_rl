@@ -80,6 +80,43 @@ CARD_SELECT_TYPES = frozenset({0, 1})  # PlayHand, Discard
 PLAYING_PHASE = "selecting_hand"
 GAME_OVER_PHASE = "game_over"
 
+USE_CONSUMABLE_TYPE = 11
+# shop05 crash guard (shop05 plan section 3; native twin `table::bell_guard`). Version 1: under a forced card, a
+# card-targeted UseConsumable entry whose targets leave the forced card out is refused when len(targets) + 1 > max.
+BELL_GUARD = True
+BELL_GUARD_VERSION = 1
+AURA_KEY = "c_aura"
+
+
+def consumable_max(game, e: int) -> int:
+    """How many highlighted cards consumable `e` accepts: `consumable_target_info`'s max (min(mod_num, 5) as the
+    engine's `can_use_consumeable` reads it), Aura 1 (its metadata says 0; the engine needs exactly one card,
+    jd consumables.rs:241-249). A pure query of the card (jd jackdaw-py lib.rs:321-330): no RNG draw."""
+    cards = game.consumables
+    if e < len(cards) and cards[e].key == AURA_KEY:
+        return 1
+    return min(int(game._g.consumable_target_info("consumables", e)[1]), 5)  # noqa: SLF001
+
+
+def bell_guard(mask: np.ndarray, table, forced: int, game) -> None:
+    """Clear (in place) every card-targeted UseConsumable entry the engine refuses under a forced card: the engine
+    prepends the forced card, skips repeats and accepts min <= count <= max (jd action.rs:255-278,
+    consumables.rs:276-287), so a set without the forced card is refused when len(targets) + 1 > max. Untargeted
+    entries (card_target None: The Hermit, Planets, ...) are never touched; the table is unchanged."""
+    maxes: dict[int, int] = {}
+    for i, fa in enumerate(table):
+        if i >= len(mask) or not mask[i] or int(fa.action_type) != USE_CONSUMABLE_TYPE or not fa.card_target:
+            continue
+        targets = tuple(fa.card_target)
+        if forced in targets:
+            continue
+        e = int(fa.entity_target)
+        if e not in maxes:
+            maxes[e] = consumable_max(game, e)
+        if len(set(targets)) + 1 > maxes[e]:
+            mask[i] = False
+
+
 _orig_card_combos = _jw._card_combos  # noqa: SLF001
 _orig_factored_action = _jw.FactoredAction
 
@@ -227,6 +264,8 @@ class RunWrapper(gym.Wrapper):
             for i, fa in enumerate(table):
                 if fa.action_type in CARD_SELECT_TYPES and forced not in tuple(fa.card_target or ()):
                     mask[i] = False
+            if BELL_GUARD:
+                bell_guard(mask, table, forced, self.cache.game)
         return mask
 
     def reset(self, **kwargs):
