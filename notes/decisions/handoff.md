@@ -5,7 +5,7 @@ results to the "shop04 Rust — runs and results" thread.** Times in SGT for the
 
 ## The experiment
 - Pre-registration (frozen): `notes/decisions/rust_port/shop04/preregistration.md`, sha256 and freeze commit in
-  `notes/decisions/rust_port/shop04/preregistration.sha256` (FROZEN_SHA below). Plan: `notes/decisions/shop04_plan.md`
+  `notes/decisions/rust_port/shop04/preregistration.sha256` (frozen commit b1fe1a4). Plan: `notes/decisions/shop04_plan.md`
   (c660775). Owner answers: `notes/decisions/owner_questions.md` "Round 5" to the end.
 - Campaign log: `notes/decisions/jackdaw_rust_upgrade_campaign.tsv` (rows from 2026-11-10T11:08:39Z are this pass).
 - Reviews: plan `notes/decisions/advisor/rust_port/shop04_plan_sol_r{1,2}.md`; code `..._code_sol_r{1,2}.md` (AGREE);
@@ -14,8 +14,8 @@ results to the "shop04 Rust — runs and results" thread.** Times in SGT for the
   interval about 2 h; log the id).
 
 ## What runs (launched by the build thread; details in the launch rows of the campaign log)
-- Mac `~/jru/wt_launch` at FROZEN_SHA (clean). Launch: `bash notes/decisions/rust_port/shop04/build/launch_mac.sh
-  FROZEN_SHA` (lanes 1 2 3). `logs/shop04/launch.txt` has one line per lane: `lane K attempt <A> pid <P> out
+- Mac `~/jru/wt_launch` at b1fe1a43b8f497dbfac5beb8d61fbc1ef3f0de20 (clean). Launch: `bash notes/decisions/rust_port/shop04/build/launch_mac.sh
+  b1fe1a43b8f497dbfac5beb8d61fbc1ef3f0de20` (lanes 1 2 3). `logs/shop04/launch.txt` has one line per lane: `lane K attempt <A> pid <P> out
   logs/shop04/lane_K_<A>.out`. Lane K = `shop04_mac_lanes.sh shop04c K && shop04_mac_lanes.sh shop04s K`: each
   shop04s copy follows its own lane's control; nothing waits for other lanes. Lane log `logs/shop04/<RUN>_lanes.log`,
   trainer logs `logs/shop04/<RUN>_sK.log` (`.resume.log` after a recovery), gate output `logs/shop04/checks.jsonl`,
@@ -33,7 +33,7 @@ results to the "shop04 Rust — runs and results" thread.** Times in SGT for the
 2. Arm the heartbeat and one completion watcher per lane attempt **before** anything else ends:
    `bash notes/decisions/rust_port/shop04/build/watch_lane.sh K <ATTEMPT>` (Bash `run_in_background`, on this Linux
    box; it ends on LANE_EXIT / GONE / SSH_FAIL). Re-arm on a recovery's new attempt line.
-3. Check each manifest when its trainer starts: `engine.module_sha256` c25bdbf6…, `repo_commit` = FROZEN_SHA,
+3. Check each manifest when its trainer starts: `engine.module_sha256` c25bdbf6…, `repo_commit` = b1fe1a43b8f497dbfac5beb8d61fbc1ef3f0de20,
    `native_dirty` false, `init_from.sha256` = the shop03_sK hash in `start_models.sha256`; shop04s also
    `spectral_layer` (p 0.25, pack_rules true, train_seed K, n_envs 5). A mismatch: TERM the lane PIDs (in the locks),
    amendment row, advisor, owner. The build thread checks the shop04c manifests and the first checkpoints at launch.
@@ -43,7 +43,7 @@ results to the "shop04 Rust — runs and results" thread.** Times in SGT for the
 ## Rules in force (pre-registration; do not change without an amendment row, and substance needs the owner)
 - Stop rules S1-S3, update health (first 500k), inverse trunk gate, for both arms; a fired gate stops that seed
   (folder renamed), then diagnosis, advisor and the owner; never replace a seed quietly. Crash: `RECOVER=1 bash
-  .../launch_mac.sh FROZEN_SHA K` after the amendment row; shop04s refuses a resume without its layer sidecar. A crash
+  .../launch_mac.sh b1fe1a43b8f497dbfac5beb8d61fbc1ef3f0de20 K` after the amendment row; shop04s refuses a resume without its layer sidecar. A crash
   capture file in `logs/crash_capture/` (Mac, `~/jru/wt_launch`) is evidence: keep it; an upstream issue draft goes to
   the owner before anything is posted (round 5 Q4 (i)).
 - One CSV writer at a time for `data/jackdaw_0.2.3/`. Panels on the official wheel `~/jru/venvs/py-rust023` on the Mac,
@@ -84,7 +84,7 @@ results to the "shop04 Rust — runs and results" thread.** Times in SGT for the
 - The crash hunt did not reproduce the refused-consumable state (34,074 games); the hook stays armed.
 
 ## On the machines
-- Mac: `~/jru/wt_launch` at FROZEN_SHA with the lanes; build scratch under `~/jru/shop04_work/` (hunt, win panel,
+- Mac: `~/jru/wt_launch` at b1fe1a43b8f497dbfac5beb8d61fbc1ef3f0de20 with the lanes; build scratch under `~/jru/shop04_work/` (hunt, win panel,
   offers check, smokes: not results except the offers check and shop03's win panel); `~/jru/wt_shop04` is the build
   checkout (`runs` there is a symlink to `~/jru/wt_launch/runs`). Campaign venv (module c25bdbf6) untouched.
 - Linux: no job.
