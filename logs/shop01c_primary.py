@@ -30,11 +30,17 @@ def main() -> None:
     p.add_argument("--suffix", default="", help="checkpoint suffix of the arm's agents, e.g. @2M (shop02 extension); default none")
     p.add_argument("--out", default=None)
     p.add_argument("--data", default="data/jackdaw_42404f6/per_seed.csv")
+    p.add_argument("--panel-offset", type=int, default=100_000, help="the panel's first deal; rows must be exactly "
+                   "deals offset..offset+299, one each (shop05 plan 4b, Sol plan r1.4)")
     a = p.parse_args()
     r = collections.defaultdict(dict)
+    dup = collections.Counter()
     for row in csv.DictReader(open(a.data)):
         if row["mode"] == "greedy":
+            if int(row["seed"]) in r[row["agent"]]:
+                dup[row["agent"]] += 1
             r[row["agent"]][int(row["seed"])] = float(row["blinds"])
+    panel = list(range(a.panel_offset, a.panel_offset + 300))
     lines, diffs = [f"{a.arm}_sK{a.suffix} own shop minus {a.base}_sK own shop, paired per panel seed (greedy rows, {a.data})"], []
     for k in (1, 2, 3):
         own, base = f"{a.arm}_s{k}{a.suffix}", f"{a.base}_s{k}"
@@ -44,6 +50,9 @@ def main() -> None:
             continue
         seeds = sorted(r[base])
         assert sorted(r[own]) == seeds and len(seeds) == 300, "rows must cover the same 300 panel seeds"
+        for n in (own, base):           # input validation (shop05): one row per deal, exactly the panel's deals
+            assert not dup[n], f"{n}: {dup[n]} duplicate deal rows in {a.data}"
+            assert sorted(r[n]) == panel, f"{n}: rows are not exactly deals {panel[0]}..{panel[-1]}"
         x, y = np.array([r[own][s] for s in seeds]), np.array([r[base][s] for s in seeds])
         d = x - y
         diffs.append(d)

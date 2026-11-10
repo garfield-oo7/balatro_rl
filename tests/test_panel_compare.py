@@ -1,0 +1,86 @@
+"""scripts/panel_compare.py (shop05 acceptance): a fresh arm A job equals its own recording; one changed field in any
+compared file, a missing deal, a duplicate deal, or a changed identity is reported. Seeds 796981-796982, shop02_s1."""
+from __future__ import annotations
+
+import copy
+import csv
+import sys
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "scripts"))
+pytest.importorskip("jackdaw.env.action_space", reason="needs jackdaw 0.2.3")
+MODEL = ROOT / "runs" / "shop02_s1" / "final.zip"
+pytestmark = pytest.mark.skipif(not MODEL.exists(), reason="runs/shop02_s1/final.zip not in this checkout")
+
+SEEDS = range(796981, 796983)
+
+
+@pytest.fixture(scope="module")
+def recorded(tmp_path_factory):
+    from dataclasses import asdict
+
+    import panel_compare as pc  # noqa: F401
+    import rust_scripted_shop as rss
+    import rust_shop_panel as panel
+    th = asdict(rss.THRESHOLDS)
+    job = panel.run_job(("shop02_s1", "A", len(SEEDS), SEEDS.start, th))
+    out = tmp_path_factory.mktemp("rec")
+    panel.record([job], th, "test", out=out)
+    return job, out / "shop_baseline" / "shop02_s1+ownshop"
+
+
+def test_identical_to_its_own_recording(recorded):
+    import panel_compare as pc
+    job, folder = recorded
+    assert pc.compare_job(job, folder, SEEDS) == []
+
+
+def _rewrite(folder: Path, name: str, row: int, col: str, value: str) -> None:
+    rows = list(csv.DictReader(open(folder / name)))
+    rows[row][col] = value
+    with open(folder / name, "w", newline="") as f:
+        w = csv.DictWriter(f, fieldnames=list(rows[0]))
+        w.writeheader()
+        w.writerows(rows)
+
+
+@pytest.mark.parametrize("name,col", [("runs.csv", "blinds"), ("events.csv", "key"), ("visits.csv", "rerolls"),
+                                      ("runs.csv", "dollars_at_shops")])
+def test_one_changed_field_is_reported(recorded, tmp_path, name, col):
+    import shutil
+
+    import panel_compare as pc
+    job, folder = recorded
+    f2 = tmp_path / "b"
+    shutil.copytree(folder, f2)
+    _rewrite(f2, name, 0, col, "999")
+    bad = pc.compare_job(job, f2, SEEDS)
+    assert bad and col in bad[0], bad
+
+
+def test_timing_fields_are_not_compared(recorded, tmp_path):
+    import shutil
+
+    import panel_compare as pc
+    job, folder = recorded
+    f2 = tmp_path / "b"
+    shutil.copytree(folder, f2)
+    _rewrite(f2, "visits.csv", 0, "decision_seconds", "123.0")
+    assert pc.compare_job(job, f2, SEEDS) == []
+
+
+def test_missing_duplicate_deal_and_identity(recorded):
+    import panel_compare as pc
+    job, folder = recorded
+    j = copy.deepcopy(job)
+    j["rows"] = j["rows"][:1]
+    assert any("missing" in b for b in pc.compare_job(j, folder, SEEDS))
+    j = copy.deepcopy(job)
+    j["rows"].append(j["rows"][0])
+    assert any("duplicate" in b for b in pc.compare_job(j, folder, SEEDS))
+    j = copy.deepcopy(job)
+    j["identity"]["model_sha256"] = "x"
+    assert any("model_sha256" in b for b in pc.compare_job(j, folder, SEEDS))

@@ -104,10 +104,15 @@ def identity(model_path: str, flags: dict, arm: str = "A") -> dict:
     if rss.ARMS[arm].get("pack_rules"):
         import spectral_layer as sl
         out["pack_rules"] = sl.RULES_CONFIG
+    import balatro_wrappers as bw
+    out["bell_guard"] = bw.BELL_GUARD_VERSION if bw.BELL_GUARD else 0     # shop05 crash guard, every arm
+    if rss.ARMS[arm].get("search"):
+        import shop_search_rule as sr
+        out["search"] = {"form": rss.ARMS[arm]["search"], **sr.CONFIG}
     return out
 
 
-def run_job(job: tuple, ckpt: str | None = None, tag: str = "") -> dict:
+def run_job(job: tuple, ckpt: str | None = None, tag: str = "", offer_log: bool = False) -> dict:
     """One (agent, arm) over a seed range, in order, on a fresh env. With `ckpt`, each finished game is appended to
     <ckpt>/<agent>_<arm><tag>.jsonl and a restarted job skips the seeds already there (each game is seeded by its own
     seed, so a resumed job gives the same rows)."""
@@ -128,13 +133,15 @@ def run_job(job: tuple, ckpt: str | None = None, tag: str = "") -> dict:
                 if line.strip():
                     d = json.loads(line)
                     if d.get("thresholds") == th and d.get("identity") == ident:
+                        if offer_log and "offers" not in d:
+                            raise SystemExit(f"{path}: cached games without the offer log; use a new --out")
                         done[d["row"]["seed"]] = d
                     elif d.get("thresholds") == th:
                         raise SystemExit(f"{path}: cached games from another model, engine or flags; use a new --out")
     model = MaskablePPO.load(str(ROOT / model_path), device="cpu")
     env = HandEventWrapper(CrashCaptureWrapper(make_env(**flags), source=f"rust_shop_panel {agent} {arm}"))
     ctrl = rss.ShopController(arm, rss.Thresholds(**th))
-    rows, events, hand_events = [], [], []
+    rows, events, hand_events, offers = [], [], [], []
     t0 = time.perf_counter()
     seconds = sum(d.get("seconds", 0.0) for d in done.values())
     for k in range(n_seeds):
@@ -143,18 +150,21 @@ def run_job(job: tuple, ckpt: str | None = None, tag: str = "") -> dict:
             rows.append(done[seed]["row"])
             events += done[seed]["events"]
             hand_events += done[seed].get("hand_events", [])
+            offers += done[seed].get("offers", [])
             continue
         t1, ev = time.perf_counter(), []
+        of = [] if offer_log else None
         env.events = []
-        rows.append(rss.play_seed(env, model, ctrl, seed, ev))
+        rows.append(rss.play_seed(env, model, ctrl, seed, ev, offer_log=of))
         events += ev
         hand_events += env.events
+        offers += of or []
         if path is not None:
             with open(path, "a") as f:
                 f.write(json.dumps({"thresholds": th, "identity": ident, "row": rows[-1], "events": ev, "hand_events": env.events,
-                                    "seconds": time.perf_counter() - t1}) + "\n")
+                                    **({"offers": of} if offer_log else {}), "seconds": time.perf_counter() - t1}) + "\n")
     return {"agent": agent, "arm": arm, "model": model_path, "identity": ident, "rows": rows, "events": events, "hand_events": hand_events,
-            "seconds": seconds + time.perf_counter() - t0}
+            "offers": offers, "seconds": seconds + time.perf_counter() - t0}
 
 
 def _run_job_ckpt(args: tuple) -> dict:
@@ -182,7 +192,8 @@ def merge_chunks(results: list[dict]) -> list[dict]:
     for r in results:
         key = (r["agent"], r["arm"])
         if key not in merged:
-            merged[key] = {**r, "rows": list(r["rows"]), "events": list(r["events"]), "hand_events": list(r["hand_events"])}
+            merged[key] = {**r, "rows": list(r["rows"]), "events": list(r["events"]), "hand_events": list(r["hand_events"]),
+                           "offers": list(r.get("offers", []))}
         else:
             m = merged[key]
             if m.get("identity") != r.get("identity"):
@@ -190,12 +201,14 @@ def merge_chunks(results: list[dict]) -> list[dict]:
             m["rows"] += r["rows"]
             m["events"] += r["events"]
             m["hand_events"] += r["hand_events"]
+            m["offers"] += r.get("offers", [])
             m["seconds"] += r["seconds"]
     for m in merged.values():
         order = {x["seed"]: i for i, x in enumerate(sorted(m["rows"], key=lambda x: x["seed"]))}
         m["rows"].sort(key=lambda x: x["seed"])
         m["events"].sort(key=lambda e: order.get(e["seed"], 0))
         m["hand_events"].sort(key=lambda e: order.get(e["seed"], 0))
+        m["offers"].sort(key=lambda e: order.get(e["seed"], 0))
     return list(merged.values())
 
 
@@ -248,6 +261,9 @@ def record(results: list[dict], th: dict, entry: str, out: Path | None = None) -
         for name, rows, cols in (("events.csv", r["events"], EVENT_COLUMNS), ("hand_events.csv", r["hand_events"], HAND_EVENT_COLUMNS),
                                  ("runs.csv", runs, ()), ("visits.csv", visits, ("seed",))):
             _write_csv(d / name, rows, cols)
+        if r.get("offers"):                              # shop05 light offer log (--offer-log)
+            import rust_scripted_shop as rss
+            _write_csv(d / "offers.csv", r["offers"], rss.OFFER_COLUMNS)
         (d / "identity.json").write_text(json.dumps({"model": r["model"], **r["identity"], "thresholds": th}, indent=1) + "\n")
         if r["arm"] == "A":
             continue
@@ -307,6 +323,8 @@ def main() -> None:
     p.add_argument("--out", default=None, help="directory for the resumable checkpoint and results.json")
     p.add_argument("--record", action="store_true", help="write the rows to data/jackdaw_<version>/ (after the arm A check)")
     p.add_argument("--entry", default="", help="notebook entry named in recorded rows' notes")
+    p.add_argument("--offer-log", action="store_true", help="shop05: log every shop decision's offers (keys, costs, "
+                   "sort_ids; no valuation) into results and offers.csv")
     args = p.parse_args()
     import rust_scripted_shop as rss
     from machine import cap_torch_threads, resolve_workers
@@ -318,7 +336,7 @@ def main() -> None:
     jobs = [(agent, arm, args.seeds, args.seed_offset, th) for agent in args.agents for arm in args.arms]
     ckpt = str(Path(args.out) / "ckpt") if args.out else None
     with ProcessPoolExecutor(args.workers, initializer=cap_torch_threads, initargs=(args.worker_threads,)) as pool:
-        results = merge_chunks(list(pool.map(_run_job_ckpt, [(j, ckpt, t) for j, t in chunk_jobs(jobs, args.chunks)])))
+        results = merge_chunks(list(pool.map(_run_job_ckpt, [(j, ckpt, t, args.offer_log) for j, t in chunk_jobs(jobs, args.chunks)])))
     if args.out:
         Path(args.out).mkdir(parents=True, exist_ok=True)
         json.dump({"thresholds": th, "seed_offset": args.seed_offset, "n": args.seeds, "results": results},

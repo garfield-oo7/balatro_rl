@@ -34,6 +34,7 @@ import numpy as np
 
 import rust_score as rs
 import rust_shop_state as rs3
+import shop_search_rule as sr
 from hand_combos import structural_combos
 
 HAND_TYPES = ["High Card", "Pair", "Two Pair", "Three of a Kind", "Straight", "Flush", "Full House", "Four of a Kind",
@@ -50,7 +51,12 @@ ARMS = {"A": dict(scripted=False, money=False), "B": dict(scripted=False, money=
         "C3": dict(scripted=True, money=False, deck=True),
         # AS: shop04's Spectral arm in test games: arm A (the model plays its own shop) plus the pack rules
         # (spectral_layer.pack_rule: The Soul from any pack, Black Hole from a Celestial pack, when legal)
-        "AS": dict(scripted=False, money=False, pack_rules=True)}
+        "AS": dict(scripted=False, money=False, pack_rules=True),
+        # shop05 (shop05_plan.md section 2; shop_search_rule): arm A plus the money-aware search rule. AM: NextRound
+        # masked while the rule binds (the trainable form, drives the branch); AR: the model's NextRound swapped for a
+        # Reroll (test time only, descriptive)
+        "AM": dict(scripted=False, money=False, search="AM"),
+        "AR": dict(scripted=False, money=False, search="AR")}
 SEQ_ROUNDS, SEQ_HANDS = 3, 3            # stage 2 sequence: 3 rounds x 3 hands, roughly the rest of an ante
 N_HANDS = 32
 # action type ids (jackdaw env/action_space.py; equal ids 0-20 on 0.2.3, stage1.md)
@@ -432,6 +438,7 @@ class VisitStats:
     best_swap_delta: float = float("nan")
     best_value: float = float("nan")
     econ_buys: int = 0
+    rule_actions: int = 0                         # shop05: actions taken while AM bound (AM) or AR swaps (AR)
 
 
 CONTROLS = ("pending_by_index", "no_leave_rule", "reserve_flat", "vpd_per_visit")   # tests' negative controls
@@ -454,6 +461,9 @@ class ShopController:
         self.stage, self.schedule = ARMS[arm].get("stage", 1), ARMS[arm].get("schedule", "rising")
         self.deck = ARMS[arm].get("deck", False)
         self.pack_rules = ARMS[arm].get("pack_rules", False)
+        self.search = ARMS[arm].get("search", "")
+        self.rule_visits = sr.VisitCounter()           # shop05: k (AM) or r (AR) per shop visit
+        self.last_bound = False
         self.rule_counts: dict[str, int] = {}
         self.native, self.control, self.switched = native, control, tuple(switched)
         self._offer_vpd: dict[int, float] = {}
@@ -503,6 +513,8 @@ class ShopController:
         elif game is not None and self.seen.holds_seen:
             import json
             self.seen.refresh_held(json.loads(game._g.view("jokers")), step, game)
+        self.rule_visits.observe(phase)
+        self.last_bound = False
         if phase == "shop" and self._last_phase not in SHOP_PHASES:
             raw = snap.raw
             ante = int(raw["round_resets"]["ante"])
@@ -566,6 +578,9 @@ class ShopController:
             v.exceptions += 1
         if rule == "swap_sell":
             v.swaps += 1
+        if rule in ("AM", "AR"):
+            v.rule_actions += 1
+            self.rule_visits.took(t)
 
     def reserve_now(self) -> int:
         return self.visits[-1].reserve if (self.money and self.visits) else 0
@@ -575,6 +590,10 @@ class ShopController:
 
     # ---- arm B: run07's shop under the money rules
     def restrict(self, snap: rs3.ShopSnapshot, phase: str, mask: np.ndarray, table: list) -> np.ndarray:
+        if self.search == "AM":                          # shop05: NextRound masked while the rule binds
+            types = [int(fa.action_type) for fa in table]
+            self.last_bound = sr.am_binds(phase, snap.d, self.rule_visits.k, types, mask)
+            return sr.am_mask(mask, types, True) if self.last_bound else mask
         if self.scripted or not self.money or phase != "shop":
             return mask
         raw = snap.raw
@@ -811,6 +830,26 @@ class ShopController:
         return first(SKIP_PACK), "skip_pack"
 
 
+OFFER_AREAS = ("shop_cards", "shop_boosters", "shop_vouchers")
+OFFER_COLUMNS = ("seed", "step", "visit", "area", "slot", "key", "set", "cost", "sort_id", "edition", "after")
+
+
+def shop_offers(snap: rs3.ShopSnapshot, seed: int, step: int, visit: int, after: str) -> list[dict]:
+    """shop05 light offer log (plan section 2, Sol r1.6): every card, pack and voucher a shop decision shows, as key,
+    set, cost and sort_id (offer identity: a re-offered key gets a new sort_id), with the decision's step, the visit
+    number and the action that led here (`after`, "<type>:<rule>", e.g. "5:AM" after a rule-bound reroll). Reads the
+    decision's snapshot only; no valuation, no game call (the shadow C valuation of `offers=` is not run)."""
+    raw = snap.raw
+    out = []
+    for area in OFFER_AREAS:
+        for j, c in enumerate(raw.get(area) or []):
+            ed = getattr(c, "edition", None)
+            out.append({"seed": seed, "step": step, "visit": visit, "area": area, "slot": j, "key": item(c)[0],
+                        "set": _set(c), "cost": int(c.cost or 0), "sort_id": int(c.sort_id),
+                        "edition": "" if not ed else str(ed.get("type", ed) if isinstance(ed, dict) else ed), "after": after})
+    return out
+
+
 def event(snap: rs3.ShopSnapshot, phase: str, fa, seed: int, rule: str) -> dict:
     """scripted_shop._event: one shop-log row."""
     from jackdaw.env import ActionType
@@ -949,7 +988,8 @@ class HandModel:
 
 
 def play_seed(env, model, ctrl: ShopController, seed: int, events: list | None = None,
-              decisions: list | None = None, offers: list | None = None, trace: list | None = None) -> dict:
+              decisions: list | None = None, offers: list | None = None, trace: list | None = None,
+              offer_log: list | None = None) -> dict:
     """scripted_shop.play_seed on 0.2.3: one game; the controller acts in the shop phases (C, D...) or restricts the
     model's mask (B); the model acts everywhere else. Returns the run's row. The decision's snapshot is read once
     (`snapshot_of` through the wrappers' StateCache) only where 42404f6's code read `raw`: the shop phases, the
@@ -971,6 +1011,7 @@ def play_seed(env, model, ctrl: ShopController, seed: int, events: list | None =
     ruled = getattr(pol, "sell_rule", None)
     changed0 = getattr(pol, "sell_rule_changed", 0)
     done, steps, masked_taken = False, 0, 0
+    last_action = ""                                 # offer_log: "<type>:<rule>" of the step that led here
     hand_decisions, hand_over_8 = 0, 0
     cards_over_8, table_full = 0, 0
     deck_stats = {"steel_played": 0, "steel_held": 0, "first_arcana_visit": None}
@@ -980,6 +1021,8 @@ def play_seed(env, model, ctrl: ShopController, seed: int, events: list | None =
         snap = rs3.snapshot_of(rw.cache) if (phase in SHOP_PHASES or phase == "round_eval") else None
         ctrl.observe(snap, phase, game=rw.cache.game)
         mask = env.action_masks()
+        if offer_log is not None and phase == "shop":    # shop05: what this decision shows (keys and costs only)
+            offer_log += shop_offers(snap, seed, steps, len(ctrl.visits), last_action)
         if shadow is not None:
             shadow.observe(snap, phase, game=rw.cache.game)
             if phase == "shop":
@@ -1002,6 +1045,14 @@ def play_seed(env, model, ctrl: ShopController, seed: int, events: list | None =
             m = ctrl.restrict(snap, phase, mask, table) if snap is not None else mask
             a = int(model.predict(obs, action_masks=m, deterministic=True)[0])
             masked_taken += int(not m[a])
+            if ctrl.last_bound:
+                rule = "AM"
+            elif ctrl.search == "AR" and snap is not None:
+                types = [int(fa.action_type) for fa in table]
+                r_idx = sr.ar_swap(phase, snap.d, ctrl.rule_visits.k, types[a] if a < len(types) else -1, types, m)
+                if r_idx is not None:
+                    a, rule = r_idx, "AR"
+
             if phase == "selecting_hand":
                 hand = rs3.snapshot_of(rw.cache).raw.get("hand") or []
                 hand_decisions += 1
@@ -1032,6 +1083,13 @@ def play_seed(env, model, ctrl: ShopController, seed: int, events: list | None =
                         offers.append({"seed": seed, "step": steps, "visit": len(shadow.visits), "area": "bought",
                                        "key": item(c)[0], "set": _set(c), "sort_id": int(c.sort_id), "cost": int(c.cost)})
         ctrl.note_step(fa, rw.cache.game)
+        if offer_log is not None and fa is not None:
+            last_action = f"{int(fa.action_type)}:{rule}"
+            if phase == "shop" and int(fa.action_type) == BUY and fa.entity_target is not None:
+                c = snap.raw["shop_cards"][fa.entity_target]
+                offer_log.append({"seed": seed, "step": steps, "visit": len(ctrl.visits), "area": "bought", "slot": fa.entity_target,
+                                  "key": item(c)[0], "set": _set(c), "cost": int(c.cost), "sort_id": int(c.sort_id),
+                                  "edition": "", "after": rule})
         if shadow is not None:
             shadow.note_step(fa, rw.cache.game)
         obs, _, term, trunc, info = env.step(int(a))
@@ -1059,4 +1117,5 @@ def play_seed(env, model, ctrl: ShopController, seed: int, events: list | None =
             **{f"score_{k}": int(info.get(f"score/{k}", 0)) for k in SCORE_CHECK},
             "visits": [asdict(v) for v in ctrl.visits], **extra,
             **({f"pack_rule_{k}": ctrl.rule_counts.get(k, 0) for k in ("soul", "black_hole", "soul_illegal", "black_hole_illegal")}
-               if ctrl.pack_rules else {})}
+               if ctrl.pack_rules else {}),
+            **({k.replace("/", "_"): v for k, v in ctrl.rule_visits.readout(ctrl.search.lower()).items()} if ctrl.search else {})}

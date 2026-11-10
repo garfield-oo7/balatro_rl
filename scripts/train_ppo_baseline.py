@@ -61,6 +61,9 @@ SHOP_KEYS = ("shop/visits", "shop/scripted_steps", "shop/fallbacks", "run/skips"
 SHOP_KEYS += ("spectral/nudged", "spectral/nudge_opens", "spectral/soul", "spectral/black_hole", "spectral/soul_illegal",
               "spectral/black_hole_illegal", "spectral/agent_opened_spectral", "spectral/agent_spectral_picks",
               "spectral/policy_steps", "spectral/sim_steps")
+# shop05's AM search rule (scripts/shop_search_rule.SearchLayer): per-episode readouts, present only when the rule runs
+SHOP_KEYS += ("am/bound", "am/visits_bound", "am/reroll", "am/buy", "am/sell_joker", "am/sell_consumable", "am/use",
+              "am/open", "am/other")
 # per-phase action shares logged every rollout (audit item 14): share of the agent's steps by jackdaw action type
 ACTION_SHARE_TYPES = ("PlayHand", "Discard", "SelectBlind", "SkipBlind", "CashOut", "Reroll", "NextRound", "SkipPack", "BuyCard",
                       "SellJoker", "SellConsumable", "UseConsumable", "RedeemVoucher", "OpenBooster", "PickPackCard")
@@ -305,6 +308,9 @@ def build_parser() -> argparse.ArgumentParser:
                    "affordable Spectral pack is opened for the agent (0: off); needs --native")
     p.add_argument("--pack-rules", action="store_true", help="shop04s: The Soul from any pack and Black Hole from a "
                    "Celestial pack are taken when legal; needs --native")
+    # shop05 (notes/decisions/shop05_plan.md section 2): the AM search rule in the training mask
+    p.add_argument("--am-rule", action="store_true", help="shop05m: in Ante 4-7 shops, while dollars - reroll price >= 25, "
+                   "NextRound is masked for up to 5 actions per visit (scripts/shop_search_rule.py); needs --native")
     return p
 
 
@@ -319,6 +325,10 @@ def check_args(p: argparse.ArgumentParser, args) -> None:
             p.error("--native needs --honest-menu or --discard-menu (the run07/run10/shop03 recipes)")
     if (args.spectral_nudge or args.pack_rules) and not args.native:
         p.error("--spectral-nudge and --pack-rules wrap the native vector: they need --native")
+    if args.am_rule and not args.native:
+        p.error("--am-rule wraps the native vector: it needs --native")
+    if args.am_rule and (args.spectral_nudge or args.pack_rules):
+        p.error("--am-rule and the Spectral layer are not combined (shop05 drops the Spectral arm)")
     if not 0.0 <= args.spectral_nudge <= 1.0:
         p.error("--spectral-nudge is a probability")
     if args.resume and args.init_from:
@@ -422,6 +432,8 @@ def run_manifest(args) -> dict:
          "vec_env": "NativeVecEnv" if getattr(args, "native", False) else ("SubprocVecEnv" if args.subproc else "DummyVecEnv"),
          "fast_enum": os.environ.get("BALATRO_FAST_ENUM", "1") not in ("", "0"),
          "torch": torch.__version__, "python": platform.python_version(), "platform": platform.platform()}
+    import balatro_wrappers as bw                      # shop05: the crash guard (Python route; the native route's twin
+    m["bell_guard"] = bw.BELL_GUARD_VERSION if bw.BELL_GUARD else 0   # is in the module, its sha256 under engine)
     if getattr(args, "native", False):                # the native route: crate commit and jackdaw source, not the wheel
         m["engine"] = native_provenance(args)
     if args.shop != "none":                            # pin the training shop on disk next to the model
@@ -472,6 +484,9 @@ def main() -> None:
                                            train_seed=args.seed, log_path=out / "spectral_layer.jsonl")
             if args.resume:                        # the nudge counters of the checkpoint, before the first draw
                 sl.load_sidecar(layer, args.resume)
+        if args.am_rule:                           # per-visit counters only: a recovery restarts episodes, no sidecar
+            import shop_search_rule as sr
+            env = sr.SearchLayer(env)
     elif args.subproc:
         preload_forkserver()                       # SB3 picks forkserver where available (Linux and macOS)
         env = nondaemon_subproc_vec_env(fns) if args.shop_pool else SubprocVecEnv(fns)
@@ -481,6 +496,9 @@ def main() -> None:
     if layer is not None:
         import spectral_layer as sl
         manifest["spectral_layer"] = {**layer.config(), "module_sha256": zip_sha256(Path(sl.__file__))}
+    if args.am_rule:
+        import shop_search_rule as sr
+        manifest["search_layer"] = {**sr.CONFIG, "module_sha256": zip_sha256(Path(sr.__file__))}
     old_manifest = None
     if args.resume and (out / "manifest.json").exists():
         old_manifest = json.loads((out / "manifest.json").read_text())   # kept: a recovery appends, never overwrites
