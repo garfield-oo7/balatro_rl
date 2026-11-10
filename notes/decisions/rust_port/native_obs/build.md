@@ -144,7 +144,7 @@ Training throughput also pays the PPO update, which this work does not change; n
   `DummyVecEnv` stops at the failing env. Training never sends illegal actions.
 - Allocator: system allocator. mimalloc v3 in both our module and `jackdaw._core` crashes a process that loads both
   (macOS TLS slots; A.md section 6); mimalloc v2 is an opt-in feature, 10-27% faster at 1-4 threads (F.md).
-- **Dict-route face-down guards (owner question Q11, open).** On face-down hands the dict route raises
+- **Dict-route face-down guards (owner question Q11: answered A, accept, 10 Nov).** On face-down hands the dict route raises
   `BoundsRouteError` from `_check_rolls` / `_kept_in_round`; the native route, like the API route, has no such guard.
   No gate step reached them. Options: A accept (recommended), B port the two checks. Sent to the coordinator.
 - **Manifest provenance from a copied tree.** `repo_commit` and `native_tree` are read with git; the first wiring check
@@ -178,3 +178,19 @@ new binary got a spot check against the accepted run's API-route recordings, sam
 
 Every recording's provenance names `c25bdbf6…`. Map: `85ddeed4…` = e767d44 (acceptance), `c25bdbf6…` = 7b436e5 (campaign);
 both from native/ tree 12dde6fc.
+
+## jackdaw 0.2.4 (PRs #47 and #48 on TylerFlar/jackdaw-balatro, 10 Nov)
+
+The crate is pinned to cb107f4 (`native/fetch_jackdaw.sh` refuses any other commit), so neither PR changes this build.
+If the project moves to 0.2.4: the engine diff cb107f4..v0.2.4 (`crates/jackdaw-core`, `crates/jackdaw-env`) is comments,
+a refactor of `DeckTemplate::made_with` with the same result, and two pool/vector changes; the analysis API (#46) equals
+our 597d581. No rule or observation change ("a seed plays the same run").
+- #47 `replace_state` keeps the roll bound (`crates/jackdaw-py/src/lib.rs`, the Python binding only). Neither our crate
+  (`bounds.rs:126-129` replace_state on the base board, `:180-183` the bound on its clones) nor the Python reference
+  (`scripts/rust_score.py:622-628`) calls `replace_state` on a board with a bound set, so the fix changes no value here.
+- #48 pool: an idle worker that joined a job while spinning kept the wakeup and spun a second time before it slept.
+  `native/crates/balatro_native/src/pool.rs` is a copy of jackdaw's pool at cb107f4 and has the same behaviour: idle
+  CPU only (a core held about one spin longer after each job), no effect on any output. Porting the fix
+  (`thread::park_timeout(Duration::ZERO)` before the last poll) changes the binary, so it waits for a moment when a new
+  module sha and spot check are acceptable (not during a campaign).
+- #48 `num_threads=0` reads `RAYON_NUM_THREADS`: jackdaw's own VectorEnv only; NativeVecEnv takes an explicit thread count.
