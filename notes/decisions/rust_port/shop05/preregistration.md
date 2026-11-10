@@ -97,14 +97,26 @@ sha256, engine and flags equal. Result: see "Work before the freeze". Any differ
   copies*. A failure does not show that a trained AM cannot help.
 - **Deals and route:** panel deals 100000-100299, greedy, jackdaw 0.2.3 official wheel (`~/jru/venvs/py-rust023`), from
   `~/jru/wt_launch` at the frozen commit (clean). Arms: A (the accepted replay, recorded as the plain rows' equal), AM, AR.
-- **Commands** (after the freeze; one job per copy and arm, 12 workers from `scripts/machine.py`):
-  `~/jru/venvs/py-rust023/bin/python scripts/rust_shop_panel.py --agents shop04c_s1 shop04c_s2 shop04c_s3 --arms A AM AR
-  --workers 12 --worker-threads 1 --chunks 4 --out runs/shop05_panels/step1_<stamp> --fresh --offer-log --record
-  --entry "entry 45"`. `--record` first runs the existing arm-A check (blinds equal to the plain rows on all 900) and
-  writes `shop04c_sK+shopAM`, `shop04c_sK+shopAR` rows into `data/jackdaw_0.2.3/` (per_seed, eval_summary,
-  eval_histogram) and events, visits, runs, hand events and offers under `shop_baseline/`. Before it overwrites
-  `shop_baseline/shop04c_sK+ownshop/`, the arm-A job is compared with the kept files by `panel_compare.py` (as in
-  acceptance); a difference stops the pass.
+- **Commands** (after the freeze; 12 workers from `scripts/machine.py`; from `~/jru/wt_launch` at the frozen commit,
+  clean). Two passes, because `--record` itself runs only the blinds-level arm-A check:
+  1. Play: `~/jru/venvs/py-rust023/bin/python scripts/rust_shop_panel.py --agents shop04c_s1 shop04c_s2 shop04c_s3
+     --arms A AM AR --workers 12 --worker-threads 1 --chunks 4 --out runs/shop05_panels/step1_<stamp> --fresh
+     --offer-log` (no `--record`; one job per copy and arm, 2,700 games).
+  2. Check arm A: `scripts/panel_compare.py --results runs/shop05_panels/step1_<stamp>/results.json --baseline
+     data/jackdaw_0.2.3/shop_baseline --agents shop04c_s1 shop04c_s2 shop04c_s3 --arm A` against the recorded shop04c
+     files (as in acceptance). Any difference stops the pass (no recording) and goes to the owner.
+  3. Record: the same command as pass 1 without `--fresh`, with `--record --entry "entry 45"`. Every game is taken from
+     pass 1's checkpoint lines (identity equal, offers included) and none is played (tested:
+     `tests/test_panel_compare.py::test_record_pass_resumes_every_game_with_its_offers_and_plays_nothing`). `--record`
+     runs the existing arm-A check (blinds equal to the plain rows on all 900), then writes rows `shop04c_sK+shopAM`
+     and `shop04c_sK+shopAR` into `data/jackdaw_0.2.3/` (per_seed, eval_summary, eval_histogram) and events, visits,
+     runs, hand events and offers (`offers.csv`) for every arm under `shop_baseline/`.
+  The old `shop_baseline/shop04c_sK+ownshop/` files are rewritten by pass 3 (same rows, plus the new `rule_actions` visit
+  column and `offers.csv`); the originals stay in git at 7f63346 (and every earlier commit since shop04's results) and
+  were proven equal to the new arm A in acceptance and in pass 2.
+- **Passive recording continues in every panel** (Sol plan r1.7): events.csv keeps every shop-phase action with its key
+  (OpenBooster, PickPackCard of Spectral packs included), `HandEventWrapper` keeps hand-phase SellJoker / UseConsumable
+  with keys and editions, crash capture stays armed. Nothing of shop04's recording was removed.
 - **Primary (decides the branch):** AM minus A, paired per deal within copy, copies-mean with 95% CI 1.96 x sd /
   sqrt(300): `~/jru/venvs/py-rust023/bin/python logs/shop01c_primary.py --arm shop04c --suffix +shopAM --base shop04c
   --data data/jackdaw_0.2.3/per_seed.csv --out notes/decisions/rust_port/shop05/results/step1_primary.txt`. Rows:
@@ -124,6 +136,8 @@ sha256, engine and flags equal. Result: see "Work before the freeze". Any differ
   not count.
 - **Branch rule.** Primary HELPS -> step 2 (after the review triggers are reported). NO MEASURED READING or HURTS -> stop,
   write up, bring it to the owner; no training. AR, the cap and the antes are not changed after seeing step-1 results.
+- **Heartbeat and wake:** before pass 1 starts, a T3 heartbeat (`schedule_task`, about 2 h, bound to the thread that
+  runs step 1) and a completion wake signal on the panel's exit; the heartbeat is deleted when step 1 is written up.
 - Advisor round on the result (campaign protocol step 6); lab-notebook entry 45 interim.
 
 ## Step 2 (only on step-1 HELPS): trained AM vs plain continuation
@@ -179,8 +193,11 @@ not independent confirmation on unseen deals.
   `shop05c_sK`. Contrasts, each with the copies-mean CI: C_on - C_off (test-time rule on the control), M_on - C_on
   (training at fixed rule), M_off - C_off (training without the rule at test), M_on - M_off (the rule on the trained
   copy), and the per-deal interaction (M_on - M_off) - (C_on - C_off), computed, not assumed zero. A small script
-  (`results/attribution.py`, written before any step-2 row) reads per_seed.csv and asserts each contrast reads the
-  intended agent names and exactly deals 100000-100299 per copy.
+  (`results/attribution.py`) reads per_seed.csv and asserts each contrast reads the
+  intended agent names and exactly deals 100000-100299 per copy, duplicates refused. Frozen with this file:
+  `notes/decisions/rust_port/shop05/results/attribution.py`; on shop04's rows (`--m shop04s --c shop04c --rule +shopAS`)
+  it reproduces `shop04/results/attribution.txt` number for number and computes an interaction of 0 on every deal
+  (`results/attribution_proof_shop04.txt`).
 - **Other secondaries:** shop05c minus shop04c (arm A; "more training", guard disclosed); checkpoint rows at 250k / 500k /
   750k: `shop05c_sK@<tag>` plain (mask mode off) and `shop05m_sK@<tag>` plain (off) plus `+shopAM` (on), stated per row;
   **win panel** on deals 400000-402999 for M_on and C_off finals (rust_shop_panel `--arms AM` / `--arms A`, `--out` a new
@@ -209,6 +226,10 @@ not independent confirmation on unseen deals.
 - **Build** (plan step 1): blast radius (`blast_radius.md`); tests first; review-diff (`review_diff_r1.md`, fixes 66d562b);
   Sol code review r1 AGREE (`advisor/rust_port/shop05_code_sol_r1.md`, two hardening items fixed in 7f63346). Linux:
   shop05 tests and cargo pass; Mac (trial module = the shop05 module): natural fixtures 0 differences, 151 native tests pass.
+- **Regression suites for the other arms** (the ShopController and play_seed hooks run for every arm):
+  `tests/test_rs_shop_panel.py`, `test_shop_offers.py`, `test_spectral_layer.py`, `test_rs_shop_decisions.py`,
+  `test_rs_scripts.py`, `test_rs_first_campaign.py` on Linux (systemd unit `shop05-oldsuites`): RESULT APPENDED BEFORE
+  THE SHA256 IS TAKEN.
 - **Acceptance** (plan step 2; campaign log 21:05:13Z): PASSED. `~/jru/wt_launch` at 7f63346 (clean), 12 workers,
   900 games in about 5 min (21:00:09-21:05:13Z). `panel_compare.py`: IDENTICAL for shop04c_s1, s2, s3 (21 runs columns,
   all event and hand-event columns in order, 19 visit columns; exactly the 300 deals once each; `rule_actions` 0;
