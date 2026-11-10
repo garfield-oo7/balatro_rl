@@ -51,6 +51,10 @@ critic training on the new rules (the control)?
   manifest names repo_commit 7f178a6, native_tree 12dde6fc, module c25bdbf6, native_dirty false; 799 steps/s
   (build_notes).
 
+  **Native env contract:** bit-equal wherever the Python route returns an observation. The dict route's face-down
+  checks (`_check_rolls`, `_kept_in_round`) are not ported (owner Q11 = A, amendment A11). jackdaw 0.2.4 (upstream
+  #47, #48) does not affect the pinned module c25bdbf6; nothing is upgraded during the campaign.
+
   **Variant B launch rule (coordinator, 10 Nov, decision (a)):** the `--native` lanes launch from a git checkout on
   the Mac at the frozen commit, never from an rsync mirror (a non-git copy records `repo_commit` and `native_tree` as
   null). Made from a bundle, since the branch is not pushed: `git bundle create /tmp/jru.bundle jackdaw-rust-upgrade`
