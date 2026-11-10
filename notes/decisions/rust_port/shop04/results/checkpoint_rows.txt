@@ -1,0 +1,9 @@
+Checkpoint rows (frozen secondary 6): own-shop plain greedy rows, 300 panel deals, mean blinds per game (data/jackdaw_0.2.3/per_seed.csv). Steps counted from the shop03 start (2,002,432). Monitoring, not used to choose a model.
+copy          start     250k     500k     750k    final
+shop04c_s1    13.55    13.76    13.67    13.83    13.92
+shop04c_s2    13.60    13.74    13.49    14.45    14.17
+shop04c_s3    14.22    13.71    14.07    14.31    14.37
+shop04s_s1    13.55    13.73    13.89    14.20    14.66
+shop04s_s2    13.60    13.70    13.85    14.06    14.05
+shop04s_s3    14.22    13.94    14.06    14.32    14.06
+start = shop03_sK (the warm-start model). shop04s rows here are rules off (plain); its rules-on final equals the plain final on every deal.

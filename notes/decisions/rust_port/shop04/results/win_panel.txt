@@ -8,3 +8,8 @@ shop04s_s3 arm AS: 46/3000 wins = 1.53% (Wilson 95% 1.15-2.04%), 14.11 blinds pe
 pooled (descriptive) shop03: 67/9000 = 0.74% wins, 13.57 blinds per game
 pooled (descriptive) shop04c: 91/9000 = 1.01% wins, 14.14 blinds per game
 pooled (descriptive) shop04s: 102/9000 = 1.13% wins, 14.16 blinds per game
+
+shop03 baseline (rows from the build thread, same deals; added after Sol close-out r1 B3):
+shop03_s1 arm A: 16/3000 wins = 0.53% (Wilson 95% 0.33-0.86%), 13.66 blinds per game
+shop03_s2 arm A: 18/3000 wins = 0.60% (Wilson 95% 0.38-0.95%), 13.15 blinds per game
+shop03_s3 arm A: 33/3000 wins = 1.10% (Wilson 95% 0.78-1.54%), 13.90 blinds per game
