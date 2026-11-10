@@ -78,12 +78,19 @@ Merging jackdaw-rust-upgrade 6ffe355 afterwards (75a8149) changed nothing under 
 | G3, three routes (dict, API, native) pairwise, run07_s1 / run10_s1 | 23,347 + 23,149 steps per pair, 0 games differing |
 | G8, `--seq` chains, run07 / run10 / shop03, workers 0-3, three routes pairwise | 46,078 steps per pair (run07 12,754, run10 11,816, shop03 21,508), 0 games differing |
 | Comparator controls | 19 of 19 negative controls fail; the positive control (`inject_exc`) passes. W1's 20th control (`ctl_format1`, refusing a format-1 file, in `round2/`) needs a format-1 recording and was not part of this run |
-| W3 injected cases (`inject_steps.py --cases all`) | 66 PASS, 0 FAIL |
-| W3 natural lockstep, shop03 ckpt shop02_s1, 789130, 20 games | 2,126 steps, PASS (W3's other 4 natural runs, `round2/g9/`, ran on the W3 build, not on 85ddeed4) |
+| W3 injected cases (`inject_steps.py --cases all`) | 33 distinct cases, all PASS, 297 records compared (`final/w3/out/final/cases_all.json`: provenance names module `85ddeed4…` and e767d44; the log prints each result twice) |
+| W3 natural lockstep, shop03 ckpt shop02_s1, 789130, 20 games | 2,126 steps, PASS (`final/w3/out/natural/`, same provenance) (W3's other 4 natural runs, `round2/g9/`, ran on the W3 build, not on 85ddeed4) |
 | G9 wins, the 7 shop03 wins | 1,090 steps, 0 differing |
 | G9 cap / dead end, run07 / run10, caps 8 and 40 | 14,522 steps, 0 differing |
 | G7-style `--native` wiring check (shop03 warm start from shop02_s1, one rollout + update, `train_ppo_baseline.py` `--subproc` vs `--native`), from a git clone of native-wire d1977ed | 27/27 tensors and the Adam state bit-equal; 26 changed by the update; manifest: module `85ddeed4…`, repo d1977ed, `native/` tree 12dde6f (= e767d44's), not dirty, jackdaw cb107f4 (`final/wire2/`) |
 | G5, the whole existing suite | see below |
+
+W3's harness returned 0 even with a DIFF or ERROR result (Sol build r2 finding 3), so `final/STATUS`'s `lane3 inject
+rc=0` alone did not certify W3; the result JSONs above do. The harness now exits 1 unless every case returns its
+expected result (PASS; DIFF for the negative control `negctl_inline_dollars`). Check on 85ddeed4
+(`final/w3/failclosed/rc.txt`): the negative control in the default mode exits 0 (DIFF as expected), the same with
+`--expect pass` exits 1, and a real case (`memo_zero`) exits 0. The logs are committed with `git add -f` (`.gitignore`
+excludes `*.log`).
 
 **G5.** The whole suite cannot load on the Rust wheel: 17 modules import the pure-Python engine
 (`jackdaw.engine.card`, `.blind`, `.card_factory`). The same 17 fail on jackdaw-rust-upgrade. So G5 is a comparison:

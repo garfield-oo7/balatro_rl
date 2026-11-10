@@ -1,0 +1,193 @@
+   Compiling version_check v0.9.5
+   Compiling typenum v1.20.1
+   Compiling libc v0.2.191
+   Compiling proc-macro2 v1.0.107
+   Compiling generic-array v0.14.7
+   Compiling serde_core v1.0.229
+   Compiling quote v1.0.47
+   Compiling autocfg v1.5.1
+   Compiling unicode-ident v1.0.27
+   Compiling zmij v1.0.23
+   Compiling cfg-if v1.0.5
+   Compiling num-traits v0.2.19
+   Compiling block-buffer v0.10.4
+   Compiling crypto-common v0.1.7
+   Compiling serde_json v1.0.154
+   Compiling cpufeatures v0.2.17
+   Compiling digest v0.10.7
+   Compiling crc32fast v1.5.4
+   Compiling itoa v1.0.18
+   Compiling memchr v2.8.3
+   Compiling sha2 v0.10.9
+   Compiling syn v3.0.9
+   Compiling simd-adler32 v0.3.10
+   Compiling jackdaw-data v0.2.3 (/Users/garfield007/jru/native_obs/final/wt/native/third_party/jackdaw/crates/jackdaw-data)
+   Compiling serde v1.0.229
+   Compiling adler2 v2.0.1
+   Compiling miniz_oxide v0.9.1
+   Compiling jackdaw-core v0.2.3 (/Users/garfield007/jru/native_obs/final/wt/native/third_party/jackdaw/crates/jackdaw-core)
+   Compiling serde_derive v1.0.229
+   Compiling num-integer v0.1.47
+   Compiling num-bigint v0.4.8
+   Compiling flate2 v1.1.11
+   Compiling jackdaw-env v0.2.3 (/Users/garfield007/jru/native_obs/final/wt/native/third_party/jackdaw/crates/jackdaw-env)
+   Compiling base64 v0.22.1
+   Compiling balatro_native v0.1.0 (/Users/garfield007/jru/native_obs/final/wt/native/crates/balatro_native)
+    Finished `release` profile [optimized + debuginfo] target(s) in 1m 32s
+     Running unittests src/lib.rs (/Users/garfield007/jru/native_obs/final/target/release/deps/balatro_native-732680e6b5849dc8)
+
+running 30 tests
+test combos::tests::empty_and_single ... ok
+test discard::tests::keep_sets_small_cases ... ok
+test obscompat::tests::base_score_at_levels ... ok
+test discard::tests::seed_vector_from_the_spec ... ok
+test obscompat::tests::new_episode_is_the_run_start_record ... ok
+test combos::tests::ties_keep_lower_index ... ok
+test obscompat::tests::log_scale_branches ... ok
+test discard::tests::repr_quotes_as_python ... ok
+test obscompat::tests::py_min_max_first_argument_semantics ... ok
+test obscompat::tests::hand_base_order_is_handtype_all ... ok
+test obscompat::tests::action_counts_first_seen_order ... ok
+test nprng::tests::wrappers_md_vectors ... ok
+test obscompat::tests::base_score_at_huge_level_is_exact ... ok
+test pool::tests::a_late_worker_holds_nothing_up ... ok
+test pool::tests::the_spin_is_capped ... ok
+test pool::tests::worker_dies_outside_a_job ... ok
+test pyint::tests::small_and_large ... ok
+test shop::tests::combinations_match_itertools_order ... ok
+test shop::tests::log_scale_signs ... ok
+test table::tests::wrapper_mask_rules ... ok
+test table::tests::subsample_draws_only_over_budget ... ok
+test table::tests::combos_match_itertools ... ok
+test obscompat::tests::scored_lookup_keeps_the_last_value ... ok
+test obscompat::tests::score_info_order_and_types ... ok
+test shop::tests::centers_table ... ok
+test pool::tests::a_worker_panic_reaches_the_caller_after_the_job ... ok
+test pool::tests::every_item_is_done_once_whoever_joins ... ok
+test pool::tests::a_worker_dying_outside_a_job_aborts ... ok
+test pool::tests::workers_join_jobs ... ok
+test pool::tests::workers_keep_running_jobs_after_a_long_spin ... ok
+
+test result: ok. 30 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.06s
+
+     Running tests/D_discard.rs (/Users/garfield007/jru/native_obs/final/target/release/deps/D_discard-84c9df77160ff460)
+
+running 3 tests
+test keep_sets_python_vectors ... ok
+test g1_d_fixtures ... ok
+test memo_replay ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.69s
+
+     Running tests/E_fixtures.rs (/Users/garfield007/jru/native_obs/final/target/release/deps/E_fixtures-f21f6f8745a2b282)
+
+running 2 tests
+test speed_enumerate_8_cards ... ok
+test g1_e_table_rng_masks ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.30s
+
+     Running tests/E_inject.rs (/Users/garfield007/jru/native_obs/final/target/release/deps/E_inject-34454fea7addab0c)
+
+running 1 test
+test g1_e_injected_branches ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/F_vector.rs (/Users/garfield007/jru/native_obs/final/target/release/deps/F_vector-d64859b381312e2a)
+
+running 2 tests
+test F_speed_rust_only ... ignored
+test F_vector_equals_independent_envs ... ok
+
+test result: ok. 1 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 3.25s
+
+     Running tests/O_fixtures.rs (/Users/garfield007/jru/native_obs/final/target/release/deps/O_fixtures-a42b691e3600d272)
+
+running 1 test
+test g1_o_fixture_replay ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.48s
+
+     Running tests/S_fixtures.rs (/Users/garfield007/jru/native_obs/final/target/release/deps/S_fixtures-fc437db7aaded1ff)
+
+running 1 test
+test s_fixture_shop_actions ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.16s
+
+     Running tests/W2_pyint.rs (/Users/garfield007/jru/native_obs/final/target/release/deps/W2_pyint-e3a9e9c67e8fa337)
+
+running 1 test
+test pyint_w2_vectors ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/W3_not_ported.rs (/Users/garfield007/jru/native_obs/final/target/release/deps/W3_not_ported-63c4a43bd6722e64)
+
+running 3 tests
+test every_tag_type_and_name_has_an_arm ... ok
+test every_joker_center_has_a_ported_dispatch ... ok
+test every_tag_awarded_by_a_skip_steps_without_unported ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+     Running tests/b_fixtures.rs (/Users/garfield007/jru/native_obs/final/target/release/deps/b_fixtures-f4c39ea6ceefc7c0)
+
+running 2 tests
+test b_fixture_hand_summary ... ok
+test b_face_down_variants ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.92s
+
+     Running tests/base_fixtures.rs (/Users/garfield007/jru/native_obs/final/target/release/deps/base_fixtures-f1d121c52f4eeb0f)
+
+running 3 tests
+test fixture_reader_accessors ... ok
+test a_fixture_base_encoder ... ok
+test a_replay_states ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.07s
+
+     Running tests/base_g0.rs (/Users/garfield007/jru/native_obs/final/target/release/deps/base_g0-32fd53f5b41aa3e8)
+
+running 2 tests
+test pyint_vectors ... ok
+test g0_new_run_digest ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.07s
+
+     Running tests/c_combos.rs (/Users/garfield007/jru/native_obs/final/target/release/deps/c_combos-19d8c6f5ab1dde0e)
+
+running 1 test
+test c_combos_vectors ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+
+     Running tests/c_fixtures.rs (/Users/garfield007/jru/native_obs/final/target/release/deps/c_fixtures-f6837fbf2fcc82c4)
+
+running 1 test
+test g1_c_bounds_and_menus ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.65s
+
+     Running tests/c_injected.rs (/Users/garfield007/jru/native_obs/final/target/release/deps/c_injected-d32ee45a50279908)
+
+running 1 test
+test c_injected_branches ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 7.51s
+
+     Running tests/nprng_vectors.rs (/Users/garfield007/jru/native_obs/final/target/release/deps/nprng_vectors-19df39e3adf57067)
+
+running 1 test
+test numpy_vectors ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+   Doc-tests balatro_native
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+

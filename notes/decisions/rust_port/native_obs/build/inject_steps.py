@@ -51,6 +51,8 @@ ap.add_argument("--port", default=str(Path(__file__).resolve().parents[5]))
 ap.add_argument("--list", action="store_true")
 ap.add_argument("--scan", default=None, help="native only, ENV:DRIVER:SEED0:N: episode lengths (the 600 cap search)")
 ap.add_argument("--keep-going", action="store_true", help="natural: continue after a differing game")
+ap.add_argument("--expect", choices=("auto", "pass"), default="auto",
+                help="auto: a case passes as PASS, a negative control (NEGCTL) as DIFF; pass: every case must PASS (the fail-closed exit's own check). Exit 1 when any result is not the expected one (Sol build r2 finding 3)")
 args = ap.parse_args()
 
 sys.path.insert(0, str(Path(args.port) / "scripts"))
@@ -1335,6 +1337,14 @@ def main():
     out = OUT / f"{tag[:120]}.json"
     json.dump({"provenance": provenance(), "results": results}, open(out, "w"), indent=1, default=str)
     print(json.dumps([{k: r.get(k) for k in ("case", "result", "steps_compared")} for r in results], indent=0))
+    bad = [r["case"] for r in results if r.get("result") != expected(r["case"])]
+    if bad:
+        print(f"FAIL: {len(bad)} of {len(results)} results not as expected: {bad}", file=sys.stderr)
+        sys.exit(1)
+
+
+def expected(case: str) -> str:
+    return "DIFF" if args.expect == "auto" and case in NEGCTL else "PASS"
 
 
 if __name__ == "__main__":

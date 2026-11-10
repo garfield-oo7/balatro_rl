@@ -1,0 +1,200 @@
+{"case": "idle_only_fallback", "result": "PASS", "steps_compared": 9}
+{"case": "idle_hands0_discards0", "result": "PASS", "steps_compared": 2}
+{"case": "idle_only_fallback_bell", "result": "PASS", "steps_compared": 3}
+{"case": "idle_only_fallback_bell_empty_hand", "result": "PASS", "steps_compared": 5}
+{"case": "bell_natural_play", "result": "PASS", "steps_compared": 10}
+{"case": "aura_consumable_without_editions", "result": "PASS", "steps_compared": 11}
+{"case": "aura_consumable_with_editions", "result": "PASS", "steps_compared": 11}
+{"case": "aura_pack_without_editions", "result": "PASS", "steps_compared": 13}
+{"case": "aura_pack_with_editions", "result": "PASS", "steps_compared": 13}
+{"case": "whole_table_subsample_640", "result": "PASS", "steps_compared": 9}
+{"case": "whole_table_subsample_500_run07", "result": "PASS", "steps_compared": 9}
+{"case": "facedown_debuffed_232", "result": "PASS", "steps_compared": 11}
+{"case": "discard_short_deck", "result": "PASS", "steps_compared": 9}
+{"case": "discard_empty_deck", "result": "PASS", "steps_compared": 8}
+{"case": "consumables_over_2", "result": "PASS", "steps_compared": 10}
+{"case": "pack_cards_over_5", "result": "PASS", "steps_compared": 10}
+{"case": "shop_over_cap_shop_phase", "result": "PASS", "steps_compared": 16}
+{"case": "shop_over_cap_pack_phase", "result": "PASS", "steps_compared": 9}
+{"case": "shop03_dead_end_in_shop", "result": "PASS", "steps_compared": 6}
+{"case": "shop03_dead_end_in_pack", "result": "PASS", "steps_compared": 4}
+{"case": "rr21_free_reroll_zero", "result": "PASS", "steps_compared": 7}
+{"case": "rr21_positive", "result": "PASS", "steps_compared": 7}
+{"case": "rr21_game_over", "result": "PASS", "steps_compared": 5}
+{"case": "chance_blueprint_bloodstone_lucky_redseal", "result": "PASS", "steps_compared": 10}
+{"case": "chance_brainstorm_space_hack_glass", "result": "PASS", "steps_compared": 10}
+{"case": "chance_dusk_business_reserved_8ball", "result": "PASS", "steps_compared": 10}
+{"case": "chance_natural_odds_lucky_glass", "result": "PASS", "steps_compared": 10}
+{"case": "chance_8ball_blueprint", "result": "PASS", "steps_compared": 10}
+{"case": "wheel_facedown_draws", "result": "PASS", "steps_compared": 10}
+{"case": "memo_stale_across_blind", "result": "PASS", "steps_compared": 12}
+{"case": "memo_zero", "result": "PASS", "steps_compared": 7}
+{"case": "voucher_and_shop_transitions", "result": "PASS", "steps_compared": 16}
+{"case": "facedown_outside_play_game_over", "result": "PASS", "steps_compared": 5}
+[
+{
+"case": "idle_only_fallback",
+"result": "PASS",
+"steps_compared": 9
+},
+{
+"case": "idle_hands0_discards0",
+"result": "PASS",
+"steps_compared": 2
+},
+{
+"case": "idle_only_fallback_bell",
+"result": "PASS",
+"steps_compared": 3
+},
+{
+"case": "idle_only_fallback_bell_empty_hand",
+"result": "PASS",
+"steps_compared": 5
+},
+{
+"case": "bell_natural_play",
+"result": "PASS",
+"steps_compared": 10
+},
+{
+"case": "aura_consumable_without_editions",
+"result": "PASS",
+"steps_compared": 11
+},
+{
+"case": "aura_consumable_with_editions",
+"result": "PASS",
+"steps_compared": 11
+},
+{
+"case": "aura_pack_without_editions",
+"result": "PASS",
+"steps_compared": 13
+},
+{
+"case": "aura_pack_with_editions",
+"result": "PASS",
+"steps_compared": 13
+},
+{
+"case": "whole_table_subsample_640",
+"result": "PASS",
+"steps_compared": 9
+},
+{
+"case": "whole_table_subsample_500_run07",
+"result": "PASS",
+"steps_compared": 9
+},
+{
+"case": "facedown_debuffed_232",
+"result": "PASS",
+"steps_compared": 11
+},
+{
+"case": "discard_short_deck",
+"result": "PASS",
+"steps_compared": 9
+},
+{
+"case": "discard_empty_deck",
+"result": "PASS",
+"steps_compared": 8
+},
+{
+"case": "consumables_over_2",
+"result": "PASS",
+"steps_compared": 10
+},
+{
+"case": "pack_cards_over_5",
+"result": "PASS",
+"steps_compared": 10
+},
+{
+"case": "shop_over_cap_shop_phase",
+"result": "PASS",
+"steps_compared": 16
+},
+{
+"case": "shop_over_cap_pack_phase",
+"result": "PASS",
+"steps_compared": 9
+},
+{
+"case": "shop03_dead_end_in_shop",
+"result": "PASS",
+"steps_compared": 6
+},
+{
+"case": "shop03_dead_end_in_pack",
+"result": "PASS",
+"steps_compared": 4
+},
+{
+"case": "rr21_free_reroll_zero",
+"result": "PASS",
+"steps_compared": 7
+},
+{
+"case": "rr21_positive",
+"result": "PASS",
+"steps_compared": 7
+},
+{
+"case": "rr21_game_over",
+"result": "PASS",
+"steps_compared": 5
+},
+{
+"case": "chance_blueprint_bloodstone_lucky_redseal",
+"result": "PASS",
+"steps_compared": 10
+},
+{
+"case": "chance_brainstorm_space_hack_glass",
+"result": "PASS",
+"steps_compared": 10
+},
+{
+"case": "chance_dusk_business_reserved_8ball",
+"result": "PASS",
+"steps_compared": 10
+},
+{
+"case": "chance_natural_odds_lucky_glass",
+"result": "PASS",
+"steps_compared": 10
+},
+{
+"case": "chance_8ball_blueprint",
+"result": "PASS",
+"steps_compared": 10
+},
+{
+"case": "wheel_facedown_draws",
+"result": "PASS",
+"steps_compared": 10
+},
+{
+"case": "memo_stale_across_blind",
+"result": "PASS",
+"steps_compared": 12
+},
+{
+"case": "memo_zero",
+"result": "PASS",
+"steps_compared": 7
+},
+{
+"case": "voucher_and_shop_transitions",
+"result": "PASS",
+"steps_compared": 16
+},
+{
+"case": "facedown_outside_play_game_over",
+"result": "PASS",
+"steps_compared": 5
+}
+]

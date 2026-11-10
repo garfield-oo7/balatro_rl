@@ -1,0 +1,51 @@
+third_party/jackdaw at cb107f4d17a10c8e098233678f9c6dae4c020a44
+🍹 Building a mixed python/rust project
+🐍 Found CPython 3.13 at /Users/garfield007/jru/native_obs/final/wt/native/../../venv/bin/python
+🔗 Found pyo3 bindings with abi3-py3.12 support
+📡 Using build options features from pyproject.toml
+💻 Using `MACOSX_DEPLOYMENT_TARGET=11.0` for aarch64-apple-darwin by default
+   Compiling proc-macro2 v1.0.107
+   Compiling target-lexicon v0.13.5
+   Compiling version_check v0.9.5
+   Compiling quote v1.0.47
+   Compiling generic-array v0.14.7
+   Compiling libc v0.2.191
+   Compiling unicode-ident v1.0.27
+   Compiling typenum v1.20.1
+   Compiling pyo3-build-config v0.30.1
+   Compiling serde_core v1.0.229
+   Compiling syn v3.0.9
+   Compiling cfg-if v1.0.5
+   Compiling zmij v1.0.23
+   Compiling autocfg v1.5.1
+   Compiling pyo3-ffi v0.30.1
+   Compiling num-traits v0.2.19
+   Compiling block-buffer v0.10.4
+   Compiling crypto-common v0.1.7
+   Compiling serde_json v1.0.154
+   Compiling pyo3-macros-backend v0.30.1
+   Compiling digest v0.10.7
+   Compiling cpufeatures v0.2.17
+   Compiling heck v0.5.0
+   Compiling crc32fast v1.5.4
+   Compiling itoa v1.0.18
+   Compiling memchr v2.8.3
+   Compiling sha2 v0.10.9
+   Compiling pyo3 v0.30.1
+   Compiling serde v1.0.229
+   Compiling jackdaw-data v0.2.3 (/Users/garfield007/jru/native_obs/final/wt/native/third_party/jackdaw/crates/jackdaw-data)
+   Compiling adler2 v2.0.1
+   Compiling simd-adler32 v0.3.10
+   Compiling jackdaw-core v0.2.3 (/Users/garfield007/jru/native_obs/final/wt/native/third_party/jackdaw/crates/jackdaw-core)
+   Compiling miniz_oxide v0.9.1
+   Compiling num-integer v0.1.47
+   Compiling serde_derive v1.0.229
+   Compiling pyo3-macros v0.30.1
+   Compiling once_cell v1.21.4
+   Compiling flate2 v1.1.11
+   Compiling num-bigint v0.4.8
+   Compiling jackdaw-env v0.2.3 (/Users/garfield007/jru/native_obs/final/wt/native/third_party/jackdaw/crates/jackdaw-env)
+   Compiling base64 v0.22.1
+   Compiling balatro_native v0.1.0 (/Users/garfield007/jru/native_obs/final/wt/native/crates/balatro_native)
+    Finished `release` profile [optimized + debuginfo] target(s) in 34.54s
+📦 Built wheel for abi3 Python ≥ 3.12 to ../../dist/balatro_native-0.1.0-cp312-abi3-macosx_11_0_arm64.whl

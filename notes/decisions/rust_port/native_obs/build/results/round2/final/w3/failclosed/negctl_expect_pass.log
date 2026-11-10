@@ -1,0 +1,9 @@
+{"case": "negctl_inline_dollars", "result": "DIFF", "steps_compared": 3}
+FAIL: 1 of 1 results not as expected: ['negctl_inline_dollars']
+[
+{
+"case": "negctl_inline_dollars",
+"result": "DIFF",
+"steps_compared": 3
+}
+]

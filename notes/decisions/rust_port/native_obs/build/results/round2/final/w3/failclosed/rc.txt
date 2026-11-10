@@ -1,0 +1,5 @@
+negctl auto rc=0
+negctl --expect pass rc=1
+memo_zero auto rc=0
+}
+]
