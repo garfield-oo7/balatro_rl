@@ -222,3 +222,23 @@ section 4 step 4.
 across copies are shown as descriptive only (repeated deals are not independent trials). The Mac-log seed check stays
 a pre-freeze gate. Stop gates are mapped to two unfrozen arms (shop03's shop03-arm gates, not shop02x's frozen-trunk
 check) in the pre-registration.
+
+## 10. Carried from Sol plan review r2 (AGREE; `notes/decisions/advisor/rust_port/shop04_plan_sol_r2.md`)
+
+Plan review closed at round 2. These are pre-freeze build requirements (non-blocking for the plan, required before
+the pre-registration freezes):
+1. Rollout tests assert the stored action, mask and log-probability, the summed reward, the next observation and the
+   numeric returns for: a normal script, a true termination (no bootstrap), and a cap truncation (exactly one
+   bootstrap from the final scripted state), keeping the `truncated and not terminated` convention
+   (`native_vec_env.py:161-164`).
+2. The pre-registration carries the four-cell contrasts and the stated limitation; HELPS is never described as proof
+   of the nudge alone.
+3. The offers check's shadow-state and action-trace identity checks are implemented; final-row identity alone does
+   not count.
+4. **Nudge stream across a crash recovery:** per-env logical nudge counters (Python-owned), versioned and saved beside
+   each checkpoint, restored before the first resumed draw; in-flight episodes at the crash are abandoned; a missing or
+   mismatched sidecar refuses the resume; a test shows recovery does not replay the initial nudge sequence. (Native
+   episode counters restart at zero, `env.rs:156`; the trainer builds fresh envs before loading, `train_ppo_baseline.py:444-470`.)
+5. The crash hook also covers scripted `step_one` failures; unchanged-hash envs are recorded as *candidates*, not proven
+   culprits.
+6. Pre-freeze gates and attribution limits from section 9 stay in the pre-registration.
