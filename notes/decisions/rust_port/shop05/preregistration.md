@@ -26,7 +26,41 @@ check saw only the offers the agent's own choices displayed. This pass measures 
 may satisfy it with a buy, a sale, a consumable use or a pack. A HELPS is not proof that rerolls alone helped; the
 action-kind readout stays. Never a reward term: the rule is an action-mask constraint, disclosed as part of the recipe.
 
-## The rule (copied from the plan, section 2; version 1, `scripts/shop_search_rule.py`)
+## The rule
+
+### Verbatim from the plan (`notes/decisions/shop05_plan.md` section 2, lines 22-40, as approved at 082a69e)
+
+<!-- BEGIN VERBATIM shop05_plan.md section 2 -->
+Define for a shop decision: `ante in 4..7`, `price` = the current reroll price (base $5, +$1 per paid reroll this
+round; 0 when a free reroll is available), `rich` = `dollars - price >= 25` (dollars, not spendable dollars: interest is
+computed on dollars; facts H3), `k` = number of actions the agent has taken in this shop visit while the rule bound.
+
+- **AM, mask form (drives the branch).** The rule binds when `ante in 4..7 and rich and k < 5`. While it binds,
+  NextRound (leave shop) is masked out; every other legal action stays legal. The agent picks freely (reroll, buy, sell,
+  use, open a pack). Each action taken while it binds increments `k`. With `k = 5` the rule releases for the rest of the
+  visit. Not active in pack_opening. If NextRound is the only legal action, the rule does not bind (no dead end).
+- **AR, swap form (secondary, descriptive).** At test time only: when the model picks NextRound while
+  `ante in 4..7 and rich and r < 5` (`r` = rule rerolls this visit), a Reroll is executed instead. Hook after
+  `model.predict` (`scripts/rust_scripted_shop.py:1003`, facts A3, H2). Cannot be trained (PPO would store an action
+  that never ran), so it never drives a decision.
+- Cap 5: from $63 at the $25 floor, money allows exactly 5 rerolls at base price ($5+6+7+8+9); from $100, 8 (facts H3).
+  One cap for every row; no second cap.
+- Review triggers (not stop rules) in AM rows: sells of jokers taken while the rule binds; more than 10% of rule-bound
+  actions being sells is reported and examined game by game before any branch decision is acted on.
+- Recording: every rule-bound action in the events.csv `rule` column (`AM` / `AR`), a per-visit count of rule-bound
+  actions, the rule's parameters in `identity()`, and the offers shown after every reroll as keys and costs only
+  (`offers=` passed to `play_seed`; facts B; not valued by shop C, which would cost 2.7x a panel).
+<!-- END VERBATIM -->
+
+### Clarifications of the implementation (version 1, `scripts/shop_search_rule.py`; tested; none changes the rule)
+
+- The `offers=` hook named in the verbatim text is historical: `offers=` runs the shadow shop C valuation
+  (`rust_scripted_shop.py:967-988`). Production uses the tested light path `--offer-log` / `offer_log=` (keys, costs,
+  sort_ids; no valuation), as Sol plan r1.6 required. AR swaps only when a Reroll is legal; otherwise the model's
+  NextRound stands. AM also does not bind when NextRound is not offered at all (nothing to mask). The review trigger is
+  applied as stated under step 1 below: every rule-bound joker sale is examined and reported, and the 10% share is an
+  extra aggregate flag (Sol plan r1.3).
+- The rule as the code implements it, restated in full (same rule, with the implementation's details):
 
 For a shop decision: `ante in 4..7`; `price` = the current reroll price (base $5, +$1 per paid reroll this round; 0 while
 a free reroll is available, `current_round.free_rerolls > 0`; D6 Tag's reduced base is read from `current_round.reroll_cost`);
