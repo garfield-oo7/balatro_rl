@@ -113,7 +113,10 @@ separate the training nudge from the training pack rules. HELPS is never describ
 - **Watching:** the runs thread arms a watcher per lane attempt bound to its output file and pid (shop03's
   `build/watch_lane.sh` pattern) and a T3 heartbeat; `LANE_EXIT 0` does not mean the copies trained (outcome from
   `RUN_sK.gates/lane_done`, `RUN_gate_*.fired`, `RUN_sK_stopped_*`).
-- **Measured speed** (lane smoke, TO FILL).
+- **Measured speed** (lane smoke, 10 Nov 20:30-20:44 SGT, three lanes side by side, 153,600 steps per copy; campaign
+  log 12:42:10Z): shop04c 567-572 steps/s per copy, shop04s 541-549 (the layer costs about 4%). About 30 min per 1M-step
+  copy; about 1 h per lane (two arms) plus gates and drift readouts. All six smoke copies passed every gate (lane_done
+  6/6); manifests as required above; a layer sidecar at every milestone.
 - **Crash capture** (plan R5): on an engine error in a vector step or a scripted `step_one`, `scripts/crash_capture.py`
   writes the candidate envs' snapshot, action table entry, mask bit and wrapper state to
   `logs/crash_capture/crash_*.json`, then the original exception continues unchanged (shop03's crash rule applies: the
@@ -181,8 +184,23 @@ Both arms train hand play unfrozen, so both get **shop03's gates** (plan R6; sho
 
 ## Work before the freeze (plan section 4) and what it found
 
-TO FILL: crash hunt result; shop-offers check result and recommendation (for the following pass); smoke numbers; Sol
-code review rounds; review-diff.
+- **Housekeeping** (Q10): done (campaign log 11:09Z).
+- **Crash capture and hunt** (step 1): hook on both routes; 55 min on 2 cores, 34,074 model-played games (sampled
+  actions; shop02x_s2 and shop03 finals; 924 on the official wheel, seeds 601000-601923, 33,150 on the native route),
+  0 refusals: the refused-consumable state was not reproduced, so there is no repro and no jackdaw issue draft
+  (campaign log 12:22:04Z). The hook stays armed in training and every panel.
+- **Shop-offers check** (step 2): TO FILL (result and recommendation go to the owner; they decide the following pass,
+  not this one).
+- **Spectral layer** (step 3): blast radius `blast_radius_layer.md`; tests first (`tests/test_spectral_layer.py`,
+  `test_crash_capture.py`, `test_shop_offers.py`: Linux and Mac against c25bdbf6); review-diff (standards and spec
+  sub-agents; fixes in 02223ca).
+- **Seed ranges** (step 4): 400000-402999 (win panel) and 600000-604999 (hunt) used by nothing else on either machine
+  (campaign log 11:24:04Z and the hunt-range re-check).
+- **Smoke** (step 5): see "Measured speed". Spectral exposure in training: 0.95-1.05 Spectral packs opened per nudged
+  game (369-416 nudged games per copy), far above the stop-and-ask bar of about 0.1; Soul fires 3-4 per copy, Celestial
+  Black Hole 0-5; the longest game 208 engine steps; 1.002-1.003 engine steps per policy step.
+- **Sol code review** (step 6): r1 OBJECT (one blocking: the native pre-step read could block the step; fixed in
+  d8f28cf with two non-blocking fixes), r2 AGREE (`notes/decisions/advisor/rust_port/shop04_code_sol_r{1,2}.md`).
 
 ## Not in this experiment
 
