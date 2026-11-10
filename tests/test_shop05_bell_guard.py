@@ -151,3 +151,52 @@ def test_guard_changes_only_use_consumable_bits():
     diff = np.flatnonzero(new != old)
     assert len(diff) and all(int(env.action_table[i].action_type) == USE for i in diff)
     assert not (new & ~old).any()                           # the guard only removes
+
+
+# --------------------------------------------------------------------------- native route (table::bell_guard)
+
+def _native_at(snap: dict):
+    pytest.importorskip("balatro_native", reason="needs the native module (a scratch build or the campaign venv)")
+    from native_env import make_native_env
+    ne = make_native_env(seed_prefix="BELLG", honest_menu=True, discard_menu=True, actions=640, shop_actions=True)
+    seed, rng = 796951, np.random.default_rng(5)
+    ne.reset(seed=seed)
+    while ne.native.phase != "selecting_hand":               # the injection needs the same phase
+        _, _, term, trunc, _ = ne.step(int(rng.choice(np.flatnonzero(ne.action_masks()))))
+        if term or trunc:
+            seed += 1
+            ne.reset(seed=seed)
+    ne.inject_snapshot(json.dumps(snap))
+    return ne
+
+
+class _FA:   # a table tuple as the acceptance helper reads it
+    def __init__(self, t, e, c):
+        self.action_type, self.entity_target, self.card_target = t, e, c
+
+
+@pytest.mark.parametrize("center", [None, "c_mars", *TARGETED])
+def test_native_mask_bit_equals_engine_acceptance(center):
+    snap = snapshot(center)
+    ne = _native_at(snap)
+    mask, table = ne.action_masks(), ne.table_tuples()
+    uses = [(i, _FA(t, e, c)) for i, (t, e, c) in enumerate(table) if t == USE]
+    assert uses
+    for i, fa in uses:
+        assert bool(mask[i]) == accepted(snap, fa), (center, (fa.entity_target, fa.card_target), bool(mask[i]))
+
+
+@pytest.mark.parametrize("center", [None, "c_strength", "c_aura", "c_mars"])
+@pytest.mark.parametrize("forced", [True, False])
+def test_routes_agree_entry_by_entry(center, forced):
+    """Same state on both routes: every table entry the two tables share gets the same mask bit (the tables' order and
+    subsample come from different RNG streams, so entries are matched by (type, entity, cards))."""
+    snap = snapshot(center, forced=forced)
+    ne = _native_at(snap)
+    nat = {(t, e, None if c is None else tuple(c)): bool(b) for (t, e, c), b in zip(ne.table_tuples(), ne.action_masks())}
+    env = env_at(snap)
+    py = {(int(fa.action_type), fa.entity_target, None if fa.card_target is None else tuple(fa.card_target)): bool(b)
+          for fa, b in zip(env.action_table, env.action_masks())}
+    shared = set(nat) & set(py)
+    assert any(k[0] == USE for k in shared)
+    assert all(nat[k] == py[k] for k in shared), [k for k in shared if nat[k] != py[k]][:5]
