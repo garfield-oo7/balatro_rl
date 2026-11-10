@@ -1,0 +1,38 @@
+{
+ "shop03_s1": {
+  "games": 300,
+  "row_identity": true,
+  "rows_differ": [],
+  "full_row_identity": true,
+  "full_rows_differ": [],
+  "events_identity": true,
+  "events_differ": [],
+  "trace_games": 10,
+  "trace_identity": true,
+  "trace_steps": 981
+ },
+ "shop03_s2": {
+  "games": 300,
+  "row_identity": true,
+  "rows_differ": [],
+  "full_row_identity": true,
+  "full_rows_differ": [],
+  "events_identity": true,
+  "events_differ": [],
+  "trace_games": 10,
+  "trace_identity": true,
+  "trace_steps": 999
+ },
+ "shop03_s3": {
+  "games": 300,
+  "row_identity": true,
+  "rows_differ": [],
+  "full_row_identity": true,
+  "full_rows_differ": [],
+  "events_identity": true,
+  "events_differ": [],
+  "trace_games": 10,
+  "trace_identity": true,
+  "trace_steps": 979
+ }
+}

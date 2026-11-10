@@ -1,0 +1,128 @@
+Shop-offers check: missed opportunities according to shop C (shadow valuation; a heuristic, not proof the shop head is wrong). Arm A, greedy, official 0.2.3 wheel, panel deals 100000-100299.
+A visit counts at Antes 4-7 when the player held more than $25 at some decision in it; 'C upgrade' = a joker offer C would buy (direct) or swap in (replacement), affordable (with the sale for a swap), at such a decision.
+
+agent        ante visits>$25  with C upgrade  share bought it  share
+shop03_s1       4        727             226  0.311       196  0.867
+shop03_s1       5        567             144  0.254       121  0.840
+shop03_s1       6        254              34  0.134        29  0.853
+shop03_s1       7         66               5  0.076         4  0.800
+shop03_s1     4-7       1614             409  0.253       350  0.856
+shop03_s2       4        712             242  0.340       217  0.897
+shop03_s2       5        578             141  0.244       123  0.872
+shop03_s2       6        271              56  0.207        49  0.875
+shop03_s2       7         93              10  0.108         9  0.900
+shop03_s2     4-7       1654             449  0.271       398  0.886
+shop03_s3       4        683             231  0.338       209  0.905
+shop03_s3       5        581             132  0.227       125  0.947
+shop03_s3       6        348              54  0.155        48  0.889
+shop03_s3       7        138              15  0.109        14  0.933
+shop03_s3     4-7       1750             432  0.247       396  0.917
+
+Direct buys vs replacements among the C-upgrade visits (Antes 4-7, more than $25):
+  shop03_s1: direct only 356, swap only 15, both 38
+  shop03_s2: direct only 385, swap only 10, both 54
+  shop03_s3: direct only 352, swap only 16, both 64
+
+Deals 100079 and 100279 (shop C wins them; the agent's own shop does not), every visit:
+  shop03_s1 100079 visit  1 ante 1 max $ 10 C upgrades - (-) bought False (blinds 17)
+  shop03_s1 100079 visit  2 ante 1 max $  9 C upgrades - (-) bought False (blinds 17)
+  shop03_s1 100079 visit  3 ante 2 max $ 18 C upgrades - (-) bought False (blinds 17)
+  shop03_s1 100079 visit  4 ante 2 max $ 30 C upgrades - (-) bought False (blinds 17)
+  shop03_s1 100079 visit  5 ante 2 max $ 45 C upgrades ['j_blue_joker', 'j_devious'] (direct) bought True (blinds 17)
+  shop03_s1 100079 visit  6 ante 3 max $ 58 C upgrades - (-) bought False (blinds 17)
+  shop03_s1 100079 visit  7 ante 3 max $ 73 C upgrades ['j_idol'] (direct) bought False (blinds 17)
+  shop03_s1 100079 visit  8 ante 3 max $ 88 C upgrades ['j_droll', 'j_gluttenous_joker'] (direct) bought False (blinds 17)
+  shop03_s1 100079 visit  9 ante 4 max $102 C upgrades ['j_juggler', 'j_sly', 'j_troubadour'] (direct) bought False (blinds 17)
+  shop03_s1 100079 visit 10 ante 4 max $102 C upgrades ['j_shoot_the_moon'] (direct) bought False (blinds 17)
+  shop03_s1 100079 visit 11 ante 4 max $115 C upgrades ['j_abstract', 'j_supernova'] (direct) bought True (blinds 17)
+  shop03_s1 100079 visit 12 ante 5 max $117 C upgrades - (-) bought False (blinds 17)
+  shop03_s1 100079 visit 13 ante 5 max $129 C upgrades ['j_ramen'] (direct) bought True (blinds 17)
+  shop03_s1 100079 visit 14 ante 5 max $142 C upgrades ['j_bootstraps'] (swap) bought False (blinds 17)
+  shop03_s1 100079 visit 15 ante 6 max $157 C upgrades - (-) bought False (blinds 17)
+  shop03_s1 100079 visit 16 ante 6 max $172 C upgrades - (-) bought False (blinds 17)
+  shop03_s1 100079 visit 17 ante 6 max $174 C upgrades - (-) bought False (blinds 17)
+  shop03_s1 100279 visit  1 ante 1 max $  9 C upgrades - (-) bought False (blinds 20)
+  shop03_s1 100279 visit  2 ante 1 max $  7 C upgrades - (-) bought False (blinds 20)
+  shop03_s1 100279 visit  3 ante 2 max $ 16 C upgrades - (-) bought False (blinds 20)
+  shop03_s1 100279 visit  4 ante 2 max $ 13 C upgrades - (-) bought False (blinds 20)
+  shop03_s1 100279 visit  5 ante 2 max $ 15 C upgrades - (-) bought False (blinds 20)
+  shop03_s1 100279 visit  6 ante 3 max $ 23 C upgrades - (-) bought False (blinds 20)
+  shop03_s1 100279 visit  7 ante 3 max $ 27 C upgrades ['j_odd_todd'] (direct) bought True (blinds 20)
+  shop03_s1 100279 visit  8 ante 3 max $ 34 C upgrades - (-) bought False (blinds 20)
+  shop03_s1 100279 visit  9 ante 4 max $ 49 C upgrades ['j_card_sharp'] (direct,swap) bought True (blinds 20)
+  shop03_s1 100279 visit 10 ante 4 max $ 56 C upgrades ['j_juggler', 'j_swashbuckler'] (direct,swap) bought True (blinds 20)
+  shop03_s1 100279 visit 11 ante 4 max $ 64 C upgrades - (-) bought False (blinds 20)
+  shop03_s1 100279 visit 12 ante 5 max $ 76 C upgrades - (-) bought False (blinds 20)
+  shop03_s1 100279 visit 13 ante 5 max $ 86 C upgrades ['j_bull'] (swap) bought False (blinds 20)
+  shop03_s1 100279 visit 14 ante 5 max $ 97 C upgrades ['j_baseball'] (swap) bought False (blinds 20)
+  shop03_s1 100279 visit 15 ante 6 max $103 C upgrades - (-) bought False (blinds 20)
+  shop03_s1 100279 visit 16 ante 6 max $109 C upgrades - (-) bought False (blinds 20)
+  shop03_s1 100279 visit 17 ante 6 max $119 C upgrades - (-) bought False (blinds 20)
+  shop03_s1 100279 visit 18 ante 7 max $127 C upgrades - (-) bought False (blinds 20)
+  shop03_s1 100279 visit 19 ante 7 max $136 C upgrades - (-) bought False (blinds 20)
+  shop03_s1 100279 visit 20 ante 7 max $142 C upgrades - (-) bought False (blinds 20)
+  shop03_s2 100079 visit  1 ante 1 max $ 10 C upgrades - (-) bought False (blinds 11)
+  shop03_s2 100079 visit  2 ante 1 max $  9 C upgrades - (-) bought False (blinds 11)
+  shop03_s2 100079 visit  3 ante 2 max $ 18 C upgrades - (-) bought False (blinds 11)
+  shop03_s2 100079 visit  4 ante 2 max $ 30 C upgrades - (-) bought False (blinds 11)
+  shop03_s2 100079 visit  5 ante 2 max $ 38 C upgrades ['j_devious'] (direct) bought True (blinds 11)
+  shop03_s2 100079 visit  6 ante 3 max $ 47 C upgrades - (-) bought False (blinds 11)
+  shop03_s2 100079 visit  7 ante 3 max $ 65 C upgrades - (-) bought False (blinds 11)
+  shop03_s2 100079 visit  8 ante 3 max $ 85 C upgrades - (-) bought False (blinds 11)
+  shop03_s2 100079 visit  9 ante 4 max $ 90 C upgrades ['j_sly', 'j_troubadour'] (direct) bought True (blinds 11)
+  shop03_s2 100079 visit 10 ante 4 max $ 97 C upgrades - (-) bought False (blinds 11)
+  shop03_s2 100079 visit 11 ante 4 max $103 C upgrades ['j_shoot_the_moon'] (direct) bought True (blinds 11)
+  shop03_s2 100279 visit  1 ante 1 max $  9 C upgrades - (-) bought False (blinds 20)
+  shop03_s2 100279 visit  2 ante 1 max $  7 C upgrades - (-) bought False (blinds 20)
+  shop03_s2 100279 visit  3 ante 2 max $ 16 C upgrades - (-) bought False (blinds 20)
+  shop03_s2 100279 visit  4 ante 2 max $ 24 C upgrades - (-) bought False (blinds 20)
+  shop03_s2 100279 visit  5 ante 2 max $ 26 C upgrades ['j_hallucination', 'j_sixth_sense'] (direct) bought False (blinds 20)
+  shop03_s2 100279 visit  6 ante 3 max $ 39 C upgrades ['j_gros_michel', 'j_todo_list'] (direct) bought True (blinds 20)
+  shop03_s2 100279 visit  7 ante 3 max $ 45 C upgrades ['j_odd_todd'] (direct) bought True (blinds 20)
+  shop03_s2 100279 visit  8 ante 3 max $ 53 C upgrades - (-) bought False (blinds 20)
+  shop03_s2 100279 visit  9 ante 4 max $ 68 C upgrades ['j_card_sharp'] (direct,swap) bought True (blinds 20)
+  shop03_s2 100279 visit 10 ante 4 max $ 73 C upgrades ['j_swashbuckler'] (swap) bought False (blinds 20)
+  shop03_s2 100279 visit 11 ante 4 max $ 87 C upgrades ['j_misprint', 'j_zany'] (direct) bought True (blinds 20)
+  shop03_s2 100279 visit 12 ante 5 max $ 96 C upgrades - (-) bought False (blinds 20)
+  shop03_s2 100279 visit 13 ante 5 max $107 C upgrades - (-) bought False (blinds 20)
+  shop03_s2 100279 visit 14 ante 5 max $118 C upgrades ['j_baseball'] (swap) bought False (blinds 20)
+  shop03_s2 100279 visit 15 ante 6 max $120 C upgrades - (-) bought False (blinds 20)
+  shop03_s2 100279 visit 16 ante 6 max $125 C upgrades - (-) bought False (blinds 20)
+  shop03_s2 100279 visit 17 ante 6 max $136 C upgrades - (-) bought False (blinds 20)
+  shop03_s2 100279 visit 18 ante 7 max $142 C upgrades - (-) bought False (blinds 20)
+  shop03_s2 100279 visit 19 ante 7 max $151 C upgrades - (-) bought False (blinds 20)
+  shop03_s2 100279 visit 20 ante 7 max $156 C upgrades - (-) bought False (blinds 20)
+  shop03_s3 100079 visit  1 ante 1 max $ 10 C upgrades - (-) bought False (blinds 11)
+  shop03_s3 100079 visit  2 ante 1 max $  9 C upgrades - (-) bought False (blinds 11)
+  shop03_s3 100079 visit  3 ante 2 max $ 18 C upgrades - (-) bought False (blinds 11)
+  shop03_s3 100079 visit  4 ante 2 max $ 30 C upgrades - (-) bought False (blinds 11)
+  shop03_s3 100079 visit  5 ante 2 max $ 37 C upgrades ['j_blue_joker', 'j_devious'] (direct) bought True (blinds 11)
+  shop03_s3 100079 visit  6 ante 3 max $ 45 C upgrades - (-) bought False (blinds 11)
+  shop03_s3 100079 visit  7 ante 3 max $ 60 C upgrades - (-) bought False (blinds 11)
+  shop03_s3 100079 visit  8 ante 3 max $ 80 C upgrades - (-) bought False (blinds 11)
+  shop03_s3 100079 visit  9 ante 4 max $ 99 C upgrades ['j_sly', 'j_troubadour'] (direct) bought True (blinds 11)
+  shop03_s3 100079 visit 10 ante 4 max $107 C upgrades - (-) bought False (blinds 11)
+  shop03_s3 100079 visit 11 ante 4 max $128 C upgrades - (-) bought False (blinds 11)
+  shop03_s3 100279 visit  1 ante 1 max $  9 C upgrades - (-) bought False (blinds 23)
+  shop03_s3 100279 visit  2 ante 1 max $  7 C upgrades - (-) bought False (blinds 23)
+  shop03_s3 100279 visit  3 ante 2 max $ 16 C upgrades - (-) bought False (blinds 23)
+  shop03_s3 100279 visit  4 ante 2 max $ 24 C upgrades - (-) bought False (blinds 23)
+  shop03_s3 100279 visit  5 ante 2 max $ 26 C upgrades ['j_hallucination', 'j_sixth_sense'] (direct) bought False (blinds 23)
+  shop03_s3 100279 visit  6 ante 3 max $ 39 C upgrades ['j_gros_michel', 'j_todo_list'] (direct) bought True (blinds 23)
+  shop03_s3 100279 visit  7 ante 3 max $ 45 C upgrades ['j_odd_todd'] (direct) bought True (blinds 23)
+  shop03_s3 100279 visit  8 ante 3 max $ 53 C upgrades - (-) bought False (blinds 23)
+  shop03_s3 100279 visit  9 ante 4 max $ 68 C upgrades ['j_card_sharp'] (direct,swap) bought True (blinds 23)
+  shop03_s3 100279 visit 10 ante 4 max $ 75 C upgrades ['j_juggler', 'j_swashbuckler'] (direct) bought True (blinds 23)
+  shop03_s3 100279 visit 11 ante 4 max $ 85 C upgrades ['j_misprint', 'j_zany'] (direct) bought True (blinds 23)
+  shop03_s3 100279 visit 12 ante 5 max $ 94 C upgrades - (-) bought False (blinds 23)
+  shop03_s3 100279 visit 13 ante 5 max $105 C upgrades - (-) bought False (blinds 23)
+  shop03_s3 100279 visit 14 ante 5 max $113 C upgrades - (-) bought False (blinds 23)
+  shop03_s3 100279 visit 15 ante 6 max $114 C upgrades - (-) bought False (blinds 23)
+  shop03_s3 100279 visit 16 ante 6 max $124 C upgrades - (-) bought False (blinds 23)
+  shop03_s3 100279 visit 17 ante 6 max $135 C upgrades - (-) bought False (blinds 23)
+  shop03_s3 100279 visit 18 ante 7 max $146 C upgrades - (-) bought False (blinds 23)
+  shop03_s3 100279 visit 19 ante 7 max $155 C upgrades - (-) bought False (blinds 23)
+  shop03_s3 100279 visit 20 ante 7 max $161 C upgrades - (-) bought False (blinds 23)
+  shop03_s3 100279 visit 21 ante 8 max $168 C upgrades - (-) bought False (blinds 23)
+  shop03_s3 100279 visit 22 ante 8 max $177 C upgrades - (-) bought False (blinds 23)
+  shop03_s3 100279 visit 23 ante 8 max $186 C upgrades - (-) bought False (blinds 23)
