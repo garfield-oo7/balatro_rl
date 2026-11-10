@@ -858,11 +858,12 @@ def shadow_offers(shadow: "ShopController", snap: rs3.ShopSnapshot, mask: np.nda
     slots = int(raw.get("joker_slots", 5))
     visit = len(shadow.visits)
     ante = int((raw.get("round_resets") or {}).get("ante", 0) or 0)
+    sellable = [i for i in range(len(jokers)) if (SELL_JOKER, i) in legal]
     base = {"seed": seed, "step": step, "visit": visit, "ante": ante, "dollars": int(raw.get("dollars", 0)),
-            "spend": spend, "jokers_held": len(jokers), "joker_slots": slots}
+            "spend": spend, "jokers_held": len(jokers), "joker_slots": slots, "free_slots": max(slots - len(jokers), 0),
+            "sale_candidates": [item(jokers[i])[0] for i in sellable]}
     out = []
     val = None
-    sellable = [i for i in range(len(jokers)) if (SELL_JOKER, i) in legal]
     weak = w = None
     for k, c in enumerate(raw.get("shop_cards") or []):
         key, kind = item(c)
@@ -891,11 +892,12 @@ def shadow_offers(shadow: "ShopController", snap: rs3.ShopSnapshot, mask: np.nda
             else:
                 rec["route"] = "none"
         out.append(rec)
-    for k, b in enumerate(raw.get("shop_boosters") or []):
-        key, kind = item(b)
-        out.append({**base, "area": "shop_boosters", "slot": k, "key": key, "set": kind, "cost": int(b.cost),
-                    "sort_id": int(b.sort_id), "affordable": bool(rs3.can_afford(raw, int(b.cost))),
-                    "buy_legal": (OPEN, k) in legal})
+    for area, t in (("shop_boosters", OPEN), ("shop_vouchers", REDEEM)):
+        for k, b in enumerate(raw.get(area) or []):
+            key, kind = item(b)
+            out.append({**base, "area": area, "slot": k, "key": key, "set": kind, "cost": int(b.cost),
+                        "sort_id": int(b.sort_id), "affordable": bool(rs3.can_afford(raw, int(b.cost))),
+                        "buy_legal": (t, k) in legal})
     return out
 
 

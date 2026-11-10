@@ -149,7 +149,7 @@ left out and named; HELPS needs all three pairs; a partial or mismatched panel i
    `--base` takes no suffix). Limitation as stated under "Recipe".
 3. **Spectral use per arm.** Headline: Spectral packs opened by the agent itself in test games (events.csv OpenBooster
    rows with a `p_spectral` key, per game; near zero means the hypothesis failed whatever the primary says). Also cards
-   taken by name, cards used by name, rule fires (Soul, Black Hole) and illegal cases; in training (shop04s): nudged
+   taken by name, cards used by name, rule fires (Soul, Black Hole) and illegal cases (counted per agent decision in such a pack, on both routes); in training (shop04s): nudged
    games, nudge opens per nudged game, the agent's picks in Spectral packs, Spectral packs it opened itself
    (`spectral_layer.jsonl`).
 4. **Spectral guard** (round 4 Q5, unchanged): Ectoplasm used twice or more in a game, Ankh used at full joker slots,

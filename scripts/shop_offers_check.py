@@ -8,7 +8,8 @@ money unspent while shop C, valuing the same offers, would have bought a joker?
 `rust_scripted_shop.play_seed(..., offers=...)`: a shadow shop C values every shop decision's offers and never acts
 (`shadow_offers`; live game and every generator asserted unchanged around each valuation). Resumable per game
 (`DIR/ckpt/<agent>_partK.jsonl`). Proofs, written to `DIR/proofs.json`:
-  1. row identity: every game's blinds equal the agent's recorded plain greedy row (data/jackdaw_0.2.3/per_seed.csv);
+  1. row identity: every game's blinds equal the agent's recorded plain greedy row (data/jackdaw_0.2.3/per_seed.csv),
+     and the whole run row and every shop event equal shop03's recorded arm-A replay (shop_baseline/<agent>+ownshop);
   2. trace identity: the first --trace-seeds deals of each agent replayed with logging off and on give the same
      (step, action, state hash) trace;
   3. isolation: the assertions inside play_seed (any failure stops the job).
@@ -112,9 +113,24 @@ def proofs(args) -> dict:
         games = load(out, a)
         diff = [g["row"]["seed"] for g in games if rec[a].get(g["row"]["seed"]) != g["row"]["blinds"]]
         tr = [g["trace"] for g in games if g.get("trace")]
+        # the whole run row and every shop event against shop03's recorded arm-A replay (shop_baseline/<agent>+ownshop)
+        rdir = ROOT / "data" / "jackdaw_0.2.3" / "shop_baseline" / f"{a}+ownshop"
+        full_diff, ev_diff = None, None
+        if (rdir / "runs.csv").exists():
+            recorded = {int(r["seed"]): r for r in csv.DictReader(open(rdir / "runs.csv"))}
+            full_diff = [g["row"]["seed"] for g in games
+                         if {k: str(v) for k, v in g["row"].items() if k in recorded.get(g["row"]["seed"], {})}
+                         != {k: v for k, v in recorded.get(g["row"]["seed"], {}).items()}]
+            rec_ev = defaultdict(list)
+            for e in csv.DictReader(open(rdir / "events.csv")):
+                rec_ev[int(e["seed"])].append(e)
+            ev_diff = [g["row"]["seed"] for g in games
+                       if [{k: str(v) for k, v in e.items()} for e in g["events"]] != rec_ev.get(g["row"]["seed"], [])]
         res[a] = {"games": len(games), "row_identity": len(games) == PANEL[1] and not diff and len(rec[a]) == PANEL[1],
-                  "rows_differ": diff, "trace_games": len(tr), "trace_identity": bool(tr) and all(t["identical"] for t in tr),
-                  "trace_steps": sum(t["steps"] for t in tr)}
+                  "rows_differ": diff, "full_row_identity": full_diff == [] and len(games) == PANEL[1],
+                  "full_rows_differ": full_diff, "events_identity": ev_diff == [] and len(games) == PANEL[1],
+                  "events_differ": ev_diff, "trace_games": len(tr),
+                  "trace_identity": bool(tr) and all(t["identical"] for t in tr), "trace_steps": sum(t["steps"] for t in tr)}
         print(f"{a}: {res[a]}")
     (out / "proofs.json").write_text(json.dumps(res, indent=1))
     return res

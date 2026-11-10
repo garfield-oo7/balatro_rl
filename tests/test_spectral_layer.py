@@ -588,13 +588,16 @@ def _eval_setup():
 
 def test_arm_as_is_arm_a_when_no_rule_fires():
     rss, env, model = _eval_setup()
-    for seed in (796920, 796921):
+    checked = 0
+    for seed in (796920, 796921, 796922, 796923):
         ta, ts = [], []
         ra = rss.play_seed(env, model, rss.ShopController("A"), seed, trace=ta)
         rs = rss.play_seed(env, model, rss.ShopController("AS"), seed, trace=ts)
         if rs["pack_rule_soul"] or rs["pack_rule_black_hole"]:
             continue                                               # a rule fired: the games may differ
         assert ta == ts and ra == {k: v for k, v in rs.items() if not k.startswith("pack_rule_")}
+        checked += 1
+    assert checked >= 1
 
 
 def test_arm_as_executes_a_rule_and_logs_it(monkeypatch):
