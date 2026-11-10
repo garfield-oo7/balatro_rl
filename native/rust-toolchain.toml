@@ -1,0 +1,5 @@
+[toolchain]
+# Same pin as jackdaw cb107f4.
+channel = "1.98.1"
+components = ["rustfmt", "clippy"]
+profile = "minimal"

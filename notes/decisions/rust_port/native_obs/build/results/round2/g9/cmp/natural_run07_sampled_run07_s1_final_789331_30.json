@@ -1,0 +1,17 @@
+{
+ "a": "out/natural/natural_run07_sampled_run07_s1_final_789331_30_python.jsonl.gz",
+ "b": "out/natural/natural_run07_sampled_run07_s1_final_789331_30_native.jsonl.gz",
+ "route_a": "python:inject",
+ "route_b": "native",
+ "corrupt": null,
+ "steps_compared": 1967,
+ "games": 30,
+ "games_differing": 0,
+ "diff_fields": {},
+ "first_diff": {},
+ "classes": {
+  "subsample": 93,
+  "exceptions": 0
+ },
+ "PASS": true
+}

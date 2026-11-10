@@ -1,0 +1,293 @@
+//! The base layer (piece A): `BalatroEnvironment` (`jd env/balatro_env.py:50-270`) with `PyAdapter` on the
+//! Python-table path, and the base part of `CompatGymEnv` (`scripts/compat_env.py:185-333`): the seed strings and
+//! episode counter, the table RNG's seeding, the transactional live step, the 600-step cap, NotPorted →
+//! truncated, refusal → error, end on win, `_build_obs` (`jd env/gymnasium_wrapper.py:494-510`), the episode
+//! stats behind `balatro/*`, and the base `info`. Everything above (ObsCompat, the table, the summary, the
+//! menus, RunWrapper) lives in the other pieces and in `native.rs`.
+
+use jackdaw_core::game::Game;
+use jackdaw_core::state::Phase;
+use jackdaw_env::mask::{ActionMask, Legality};
+use jackdaw_env::observation::Encoder;
+use jackdaw_env::reward::StateSummary;
+
+use crate::engine::{self, LiveStep};
+use crate::nprng::NpRng;
+use crate::types::{D_GLOBAL, ENTITY_WIDTHS, Info, InfoValue, MAX_COUNTS, ObsError, TableEntry};
+
+/// The base observation keys, padded and truncated exactly as `_build_obs`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct BaseObs {
+    pub global: [f32; D_GLOBAL],
+    pub hand_card: [f32; 8 * 15],
+    pub joker: [f32; 5 * 15],
+    pub consumable: [f32; 2 * 7],
+    pub shop_item: [f32; 10 * 9],
+    pub pack_card: [f32; 5 * 15],
+    pub entity_counts: [f32; 5],
+}
+
+impl Default for BaseObs {
+    fn default() -> BaseObs {
+        BaseObs {
+            global: [0.0; D_GLOBAL],
+            hand_card: [0.0; 120],
+            joker: [0.0; 75],
+            consumable: [0.0; 14],
+            shop_item: [0.0; 90],
+            pack_card: [0.0; 75],
+            entity_counts: [0.0; 5],
+        }
+    }
+}
+
+impl BaseObs {
+    /// Entity array `k` in `ENTITY_KEYS` order, row-major `MAX_COUNTS[k] x ENTITY_WIDTHS[k]`.
+    pub fn entity(&self, k: usize) -> &[f32] {
+        match k {
+            0 => &self.hand_card,
+            1 => &self.joker,
+            2 => &self.consumable,
+            3 => &self.shop_item,
+            4 => &self.pack_card,
+            _ => panic!("entity {k}"),
+        }
+    }
+
+    pub fn entity_mut(&mut self, k: usize) -> &mut [f32] {
+        match k {
+            0 => &mut self.hand_card,
+            1 => &mut self.joker,
+            2 => &mut self.consumable,
+            3 => &mut self.shop_item,
+            4 => &mut self.pack_card,
+            _ => panic!("entity {k}"),
+        }
+    }
+}
+
+/// `_build_obs(game_obs)` of the encoder v1 observation of `game` (`Encoder::encode`, which `env_view` calls):
+/// `global` as is, each entity array's first `MAX_COUNTS[k]` rows (rows past the cap dropped, zeros after
+/// the area's cards), `entity_counts[k] = min(rows, cap)`.
+pub fn encode_base(encoder: &mut Encoder, game: &Game, out: &mut BaseObs) {
+    let obs = encoder.encode(&game.gs);
+    out.global.copy_from_slice(obs.global());
+    let rows = obs.rows();
+    for k in 0..5 {
+        let w = ENTITY_WIDTHS[k];
+        let n = rows[k].min(MAX_COUNTS[k]);
+        let src = &obs.entity(k)[..n * w];
+        let dst = out.entity_mut(k);
+        dst[..n * w].copy_from_slice(src);
+        dst[n * w..].fill(0.0);
+        out.entity_counts[k] = n as f32;
+    }
+}
+
+/// `jackdaw._core`'s `Num` (`jd crates/jackdaw-py/src/gym.rs:86-98`): a `GameState` number arrives in
+/// Python as an int when it is a whole number below 9e15, else as a float.
+pub fn num_info(x: f64) -> InfoValue {
+    if x.is_finite() && x.fract() == 0.0 && x.abs() < 9.0e15 {
+        InfoValue::int(x as i128)
+    } else {
+        InfoValue::Float(x)
+    }
+}
+
+/// The outcome of one base step.
+#[derive(Clone, Debug, PartialEq)]
+pub struct BaseStep {
+    pub terminated: bool,
+    pub truncated: bool,
+    /// `info["not_ported"]`: the NotPortedError message.
+    pub not_ported: Option<String>,
+}
+
+/// BalatroEnvironment + CompatGymEnv's base state. One per env.
+#[derive(Clone, Debug)]
+pub struct BaseEnv {
+    game: Option<Game>,
+    encoder: Encoder,
+    /// The vanilla mask of the current state (`env_view`'s mask; Python's `last_mask` and the table's input).
+    mask: ActionMask,
+    pub seed_prefix: String,
+    pub max_steps: u64,
+    pub end_on_win: bool,
+    /// `BalatroEnvironment._episode_count`: resets so far (seeded ones included).
+    pub episode_count: u64,
+    /// `BalatroEnvironment._step_count`.
+    pub step_count: u64,
+    /// The game seed string of the current episode.
+    pub game_seed: String,
+    /// `CompatGymEnv._np_rng`: the table RNG (piece E draws from it).
+    pub np_rng: NpRng,
+    /// `BalatroEnvironment._state`: the summary of the current state (the next step's `prev_state`).
+    state: Option<StateSummary>,
+    /// `info["prev_state"]` of the last step.
+    pub prev_state: Option<StateSummary>,
+    /// `CompatGymEnv._episode_max_ante` (Python int when whole; kept as f64, see [`num_info`]).
+    pub ep_max_ante: f64,
+    /// `CompatGymEnv._episode_blinds_beaten` (`Transition.blind_beaten`: selecting_hand → round_eval).
+    pub ep_blinds: u64,
+    /// `BalatroEnvironment.episode_won` / `episode_ante`.
+    pub episode_won: bool,
+    pub episode_ante: f64,
+    /// `int(factored.action_type)` of the last step (ObsCompat's `action_type`); None after a reset.
+    pub last_action_type: Option<u8>,
+    /// `CompatGymEnv.not_ported_count`.
+    pub not_ported_count: u64,
+}
+
+impl BaseEnv {
+    /// `CompatGymEnv(back_keys=["b_red"], stakes=[1], max_steps, seed_prefix, end_on_win=True,
+    /// max_free_moves=None, on_refusal="raise")`: the table RNG from OS entropy (`np.random.default_rng()`).
+    pub fn new(seed_prefix: &str, max_steps: u64) -> BaseEnv {
+        BaseEnv::with_rng(seed_prefix, max_steps, NpRng::from_os_entropy())
+    }
+
+    pub fn with_rng(seed_prefix: &str, max_steps: u64, np_rng: NpRng) -> BaseEnv {
+        BaseEnv {
+            game: None,
+            encoder: Encoder::new(),
+            mask: ActionMask::new(),
+            seed_prefix: seed_prefix.to_owned(),
+            max_steps,
+            end_on_win: true,
+            episode_count: 0,
+            step_count: 0,
+            game_seed: String::new(),
+            np_rng,
+            state: None,
+            prev_state: None,
+            ep_max_ante: 1.0,
+            ep_blinds: 0,
+            episode_won: false,
+            episode_ante: 1.0,
+            last_action_type: None,
+            not_ported_count: 0,
+        }
+    }
+
+    /// The live game (`CompatGymEnv.live_game`).
+    pub fn game(&self) -> Result<&Game, ObsError> {
+        self.game.as_ref().ok_or_else(|| ObsError::State("BalatroEnvironment: call reset() first".into()))
+    }
+
+    /// The game, its mask and the table RNG at once (the table builder's inputs).
+    pub fn table_inputs(&mut self) -> Result<(&Game, &ActionMask, &mut NpRng), ObsError> {
+        let game = self.game.as_ref().ok_or_else(|| ObsError::State("call reset() first".into()))?;
+        Ok((game, &self.mask, &mut self.np_rng))
+    }
+
+    /// The current state's vanilla action mask (`last_mask`).
+    pub fn mask(&self) -> &ActionMask {
+        &self.mask
+    }
+
+    /// `BalatroEnvironment._state`.
+    pub fn state(&self) -> Option<&StateSummary> {
+        self.state.as_ref()
+    }
+
+    pub fn phase(&self) -> Result<Phase, ObsError> {
+        Ok(self.game()?.gs.phase)
+    }
+
+    /// `CompatGymEnv.reset(seed)` down to BalatroEnvironment (`compat_env.py:216-223`,
+    /// `jd env/gymnasium_wrapper.py:333-358`, `jd env/balatro_env.py:151-188`): a seeded reset reseeds the
+    /// table RNG with `default_rng(seed)` and plays the game seed `str(seed)`; an unseeded one keeps the RNG and
+    /// plays `f"{seed_prefix}_{episode_count}"`. The counter counts every reset.
+    pub fn reset(&mut self, seed: Option<u128>) -> Result<(), ObsError> {
+        if let Some(s) = seed {
+            self.np_rng = NpRng::default_rng(s);
+        }
+        let game_seed = match seed {
+            Some(s) => s.to_string(),
+            None => format!("{}_{}", self.seed_prefix, self.episode_count),
+        };
+        self.episode_count += 1;
+        self.step_count = 0;
+        self.episode_won = false;
+        self.episode_ante = 1.0;
+        let game = engine::new_run("b_red", 1, &game_seed)?;
+        self.mask.compute(&game, Legality::Vanilla);
+        self.state = Some(StateSummary::of(&game));
+        self.prev_state = None;
+        self.game = Some(game);
+        self.game_seed = game_seed;
+        self.ep_max_ante = self.episode_ante;
+        self.ep_blinds = 0;
+        self.last_action_type = None;
+        Ok(())
+    }
+
+    /// `CompatGymEnv.step` → `BalatroEnvironment.step` for one table entry, base part
+    /// (`compat_env.py:225-260`, `jd env/balatro_env.py:190-261`). An `Err` leaves everything unchanged
+    /// (Illegal: the engine refused; Value: no engine form).
+    pub fn step(&mut self, entry: &TableEntry) -> Result<BaseStep, ObsError> {
+        let game = self.game.as_mut().ok_or_else(|| ObsError::State("BalatroEnvironment: call reset() first".into()))?;
+        let action = engine::engine_action(entry, game)?;
+        let action = engine::engine_action_roundtrip(&action)?;
+        let not_ported = match engine::step_live(game, &action)? {
+            LiveStep::Done => None,
+            LiveStep::NotPorted(m) => Some(m),
+        };
+        self.mask.compute(game, Legality::Vanilla);
+        let curr = StateSummary::of(game);
+        let prev = self.state.replace(curr);
+        self.prev_state = prev;
+        self.step_count += 1;
+        let terminated = curr.done || (self.end_on_win && curr.won);
+        let truncated = self.step_count >= self.max_steps || not_ported.is_some();
+        self.episode_ante = curr.ante;
+        self.episode_won = curr.won;
+        // CompatGymEnv's episode stats (Transition.from_step).
+        if curr.ante > self.ep_max_ante {
+            self.ep_max_ante = curr.ante;
+        }
+        if prev.is_some_and(|p| p.phase == Phase::SelectingHand) && curr.phase == Phase::RoundEval {
+            self.ep_blinds += 1;
+        }
+        self.last_action_type = Some(entry.action_type);
+        if not_ported.is_some() {
+            self.not_ported_count += 1;
+        }
+        Ok(BaseStep { terminated, truncated, not_ported })
+    }
+
+    /// The base observation of the current state.
+    pub fn encode(&mut self, out: &mut BaseObs) -> Result<(), ObsError> {
+        let game = self.game.as_ref().ok_or_else(|| ObsError::State("call reset() first".into()))?;
+        encode_base(&mut self.encoder, game, out);
+        Ok(())
+    }
+
+    /// CompatGymEnv's step `info` (`compat_env.py:250-259`): `action_mask` (the base prefix mask, given by the
+    /// caller from the table length), `not_ported`, and at the episode end `balatro/ante_reached`,
+    /// `balatro/rounds_beaten`, `balatro/won` (`balatro/refused` cannot occur with on_refusal="raise"; there is
+    /// no `vetoed` key: no LiveAdapter).
+    pub fn step_info(&self, st: &BaseStep, base_mask: Vec<bool>) -> Info {
+        let mut info: Info = vec![("action_mask".into(), InfoValue::BoolArray(base_mask))];
+        if let Some(m) = &st.not_ported {
+            info.push(("not_ported".into(), InfoValue::Str(m.clone())));
+        }
+        if st.terminated || st.truncated {
+            info.push(("balatro/ante_reached".into(), num_info(self.ep_max_ante)));
+            info.push(("balatro/rounds_beaten".into(), InfoValue::int(self.ep_blinds)));
+            info.push(("balatro/won".into(), InfoValue::Bool(self.episode_won)));
+        }
+        info
+    }
+
+    /// Replace the live game (tests: start from a recorded snapshot). Recomputes the mask and the summary.
+    pub fn set_game(&mut self, game: Game) {
+        self.mask.compute(&game, Legality::Vanilla);
+        self.state = Some(StateSummary::of(&game));
+        self.game = Some(game);
+    }
+}
+
+/// The prefix mask `_MASK_TABLE[min(n, A)]` (`jd env/gymnasium_wrapper.py:391-394`).
+pub fn prefix_mask(n: usize, a: usize) -> Vec<bool> {
+    (0..a).map(|i| i < n.min(a)).collect()
+}

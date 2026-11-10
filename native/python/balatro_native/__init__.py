@@ -1,0 +1,56 @@
+"""balatro_native: the project's run07/run10 env in Rust (decision 21). The gymnasium wrapper is
+`scripts/native_env.py` in the balatro_rl repo; this package holds the extension and array helpers."""
+from __future__ import annotations
+
+import numpy as np
+
+from balatro_native._native import (  # noqa: F401
+    JACKDAW_SHA,
+    IllegalActionError,
+    NativeBase,
+    NativeEnv,
+    NotPortedError,
+    UnsupportedError,
+    __version__,
+    _np_choices,
+)
+
+# Observation shapes (gymnasium Dict keys of `evaluate.make_env(honest_menu=True[, discard_menu=True, actions=640])`).
+BASE_SHAPES = {
+    "global": (235,),
+    "hand_card": (8, 15),
+    "joker": (5, 15),
+    "consumable": (2, 7),
+    "shop_item": (10, 9),
+    "pack_card": (5, 15),
+    "entity_counts": (5,),
+}
+
+
+def shapes(actions: int, discard_menu: bool, shop_rows: int | None = None) -> dict[str, tuple[int, ...]]:
+    """`shop_rows`: the shop_actions cap when the env has the key (piece S), else None."""
+    s = dict(BASE_SHAPES)
+    s["hand_summary"] = (61,)
+    for k in ("menu", "menu_high", "menu_hidden") + (("menu_discard", "menu_discard_ratio") if discard_menu else ()):
+        s[k] = (actions,)
+    if shop_rows is not None:
+        s["shop_actions"] = (shop_rows, 62)
+    return s
+
+
+def as_arrays(raw: dict, shape_of: dict) -> dict[str, np.ndarray]:
+    """Each fresh bytearray as a float32 array of its shape (np.frombuffer: no copy, the bytearray is new per call)."""
+    return {k: np.frombuffer(v, dtype=np.float32).reshape(shape_of[k]) for k, v in raw.items()}
+
+
+def as_info(info: dict) -> dict:
+    """bytearray values (masks) as numpy bool arrays, recursively."""
+    out = {}
+    for k, v in info.items():
+        if isinstance(v, bytearray):
+            out[k] = np.frombuffer(v, dtype=np.uint8).astype(bool)
+        elif isinstance(v, dict):
+            out[k] = as_info(v)
+        else:
+            out[k] = v
+    return out

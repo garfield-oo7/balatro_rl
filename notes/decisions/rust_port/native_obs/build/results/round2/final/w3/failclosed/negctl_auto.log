@@ -1,0 +1,8 @@
+{"case": "negctl_inline_dollars", "result": "DIFF", "steps_compared": 3}
+[
+{
+"case": "negctl_inline_dollars",
+"result": "DIFF",
+"steps_compared": 3
+}
+]

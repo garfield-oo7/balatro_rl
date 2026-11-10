@@ -276,6 +276,12 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--discard-menu", action="store_true", help="run10: per-slot discard values on the Discard actions (scripts/discard_menu.py); implies --honest-menu")
     p.add_argument("--discard-draws", type=int, default=6, help="draws per keep-set for the discard menu")
     p.add_argument("--actions", type=int, default=500, help="size of the flat action space (jackdaw MAX_ACTIONS; 640 stops the subsample past 500, audit item 1)")
+    p.add_argument("--native", action="store_true",
+                   help="native Rust env (balatro_native.NativeVecEnv; notes/decisions/rust_port/native_obs/build.md): the whole "
+                        "per-step env in Rust, bit-equal to the Python stack (G3-G9). Replaces --subproc/DummyVecEnv; only the "
+                        "honest-menu recipes (run07, run10, shop02/shop03 --shop-actions). Mac only: Linux stays off this route "
+                        "until the libm check G6 has run there")
+    p.add_argument("--native-threads", type=int, default=0, help="--native: threads stepping the envs (0: min(n_envs, 4))")
     p.add_argument("--seed-in-prefix", action="store_true", help="deal each training seed its own games (seed prefix TRAIN<seed>x<worker>; audit item 9)")
     p.add_argument("--shop-actions", action="store_true", help="shop02 smoke: add obs shop_actions (scripts/shop_view.py) for a "
                    "ShopHeadPolicy model given by --resume (shop01b)")
@@ -289,6 +295,14 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def check_args(p: argparse.ArgumentParser, args) -> None:
+    if args.native:
+        bad = [f for f, on in (("--raw", args.raw), ("--legacy-encoding", args.legacy_encoding), ("--hand-features", args.hand_features),
+                                ("--scored-menu", args.scored_menu), ("--shop C", args.shop != "none"), ("--shop-pool", bool(args.shop_pool)))
+               if on]
+        if bad:
+            p.error(f"--native ports only the honest-menu recipes; not with {', '.join(bad)}")
+        if not (args.honest_menu or args.discard_menu):
+            p.error("--native needs --honest-menu or --discard-menu (the run07/run10/shop03 recipes)")
     if args.resume and args.init_from:
         p.error("--resume (crash recovery, same run folder) and --init-from (warm start, new run folder) exclude each other")
     if (args.freeze_trunk or args.resume_lr is not None or args.resume_ent_coef is not None) and not (args.resume or args.init_from):
@@ -354,6 +368,22 @@ def policy_kwargs_of(args) -> dict:
     return kw
 
 
+def native_provenance(args) -> dict:
+    """--native: what the env ran on: the balatro_native module (its file sha256), the repository commit and the tree
+    hash of native/ it was built from (and whether native/ has local changes), and the jackdaw source commit the crate
+    is pinned to (cb107f4 = v0.2.3 + score API 597d581, native/fetch_jackdaw.sh)."""
+    import hashlib
+    import subprocess
+
+    import balatro_native as bn
+    from balatro_native import _native
+    run = lambda *cmd: subprocess.run(cmd, capture_output=True, text=True).stdout.strip()  # noqa: E731
+    return {"route": "native", "module_version": bn.__version__, "module_sha256": hashlib.sha256(Path(_native.__file__).read_bytes()).hexdigest(),
+            "repo_commit": run("git", "rev-parse", "HEAD") or None, "native_tree": run("git", "rev-parse", "HEAD:native") or None,
+            "native_dirty": bool(run("git", "status", "--porcelain", "native")), "jackdaw_source_commit": bn.JACKDAW_SHA,
+            "threads": args.native_threads or min(args.n_envs, 4)}
+
+
 def run_manifest(args) -> dict:
     """What this run was made with, next to the model (training-process audit, 19 Oct 2026): the flags,
     the git and jackdaw commits, and the things that change the trajectory without being flags: device,
@@ -371,9 +401,11 @@ def run_manifest(args) -> dict:
     m = {"args": vars(args), "git_commit": run("git", "rev-parse", "HEAD"),
          "scripts_dirty": bool(run("git", "status", "--porcelain", "scripts")), "jackdaw_commit": jackdaw_commit(), "engine": engine_provenance(),
          "device": args.device, "torch_threads": args.torch_threads or torch.get_num_threads(),
-         "vec_env": "SubprocVecEnv" if args.subproc else "DummyVecEnv",
+         "vec_env": "NativeVecEnv" if getattr(args, "native", False) else ("SubprocVecEnv" if args.subproc else "DummyVecEnv"),
          "fast_enum": os.environ.get("BALATRO_FAST_ENUM", "1") not in ("", "0"),
          "torch": torch.__version__, "python": platform.python_version(), "platform": platform.platform()}
+    if getattr(args, "native", False):                # the native route: crate commit and jackdaw source, not the wheel
+        m["engine"] = native_provenance(args)
     if args.shop != "none":                            # pin the training shop on disk next to the model
         from dataclasses import asdict
 
@@ -409,7 +441,13 @@ def main() -> None:
         p.error("--shop-actions is for a policy that plays its own shop; --shop C takes the shop phases")
     if args.shop_pool and not args.subproc:
         p.error("--shop-pool needs --subproc (one pool per env worker)")
-    if args.subproc:
+    if args.native:                                # the whole env in Rust (build.md); fns above are never called
+        from native_vec_env import NativeVecEnv
+        prefix = f"TRAIN{args.seed}x" if args.seed_in_prefix else "TRAIN"
+        env = NativeVecEnv([f"{prefix}{i}" for i in range(args.n_envs)], honest_menu=True, discard_menu=args.discard_menu,
+                           actions=args.actions, max_steps=args.max_steps, discard_draws=args.discard_draws,
+                           threads=args.native_threads or min(args.n_envs, 4), shop_actions=args.shop_actions)
+    elif args.subproc:
         preload_forkserver()                       # SB3 picks forkserver where available (Linux and macOS)
         env = nondaemon_subproc_vec_env(fns) if args.shop_pool else SubprocVecEnv(fns)
     else:

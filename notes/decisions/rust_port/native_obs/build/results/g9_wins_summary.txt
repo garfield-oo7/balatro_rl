@@ -1,0 +1,7 @@
+s1 787811 rc=0 won=1 bell_steps=4 last=('11.98', True, False, True)
+s2 787629 rc=0 won=1 bell_steps=0 last=('11.98', True, False, True)
+s2 787691 rc=0 won=1 bell_steps=5 last=('11.98', True, False, True)
+s2 787727 rc=0 won=1 bell_steps=0 last=('11.98', True, False, True)
+s3 787629 rc=0 won=1 bell_steps=0 last=('11.98', True, False, True)
+s3 787864 rc=0 won=1 bell_steps=3 last=('11.98', True, False, True)
+s3 787891 rc=0 won=1 bell_steps=0 last=('11.98', True, False, True)

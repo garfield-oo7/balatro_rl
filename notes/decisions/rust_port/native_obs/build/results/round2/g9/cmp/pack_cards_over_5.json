@@ -1,0 +1,16 @@
+{
+ "a": "out/final/pack_cards_over_5_python.jsonl.gz",
+ "b": "out/final/pack_cards_over_5_native.jsonl.gz",
+ "route_a": "python:inject",
+ "route_b": "native",
+ "corrupt": null,
+ "steps_compared": 10,
+ "games": 1,
+ "games_differing": 0,
+ "diff_fields": {},
+ "first_diff": {},
+ "classes": {
+  "exceptions": 0
+ },
+ "PASS": true
+}

@@ -1,0 +1,20 @@
+{
+ "a": "data/wincmp/s2_787691_python.jsonl.gz",
+ "b": "data/wincmp/s2_787691_native.jsonl.gz",
+ "route_a": "python:dict",
+ "route_b": "native",
+ "corrupt": null,
+ "steps_compared": 174,
+ "games": 1,
+ "games_differing": 0,
+ "diff_fields": {},
+ "first_diff": {},
+ "classes": {
+  "discard_menu_drawn": 38,
+  "bl_hook": 3,
+  "facedown_in_play": 4,
+  "bl_final_bell": 5,
+  "exceptions": 0
+ },
+ "PASS": true
+}

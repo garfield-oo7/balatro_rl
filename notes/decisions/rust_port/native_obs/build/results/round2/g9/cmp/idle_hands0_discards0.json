@@ -1,0 +1,16 @@
+{
+ "a": "out/final/idle_hands0_discards0_python.jsonl.gz",
+ "b": "out/final/idle_hands0_discards0_native.jsonl.gz",
+ "route_a": "python:inject",
+ "route_b": "native",
+ "corrupt": null,
+ "steps_compared": 2,
+ "games": 1,
+ "games_differing": 0,
+ "diff_fields": {},
+ "first_diff": {},
+ "classes": {
+  "exceptions": 1
+ },
+ "PASS": true
+}

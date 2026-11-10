@@ -1,0 +1,296 @@
+//! `NativeEnv`: the run07/run10 wrapper stack in Python's call order (`evaluate.make_env(honest_menu=True)` and
+//! `(honest_menu=True, discard_menu=True, actions=640)`), wiring the base layer (piece A) to the table (E),
+//! ObsCompat/reward/info (O), the summary (B), the bounds and menus (C) and the discard menu (D). Thin by design:
+//! every computation is in its piece; this file only reproduces the order of the Python layers
+//! (`scripts/hand_features.py:260-342`, `scripts/balatro_wrappers.py:214-305`, `scripts/compat_env.py:216-260`).
+
+use crate::bounds;
+use crate::discard;
+use crate::env::{BaseEnv, BaseObs, prefix_mask};
+use crate::honest;
+use crate::menus;
+use crate::obscompat::{self, hide_in_base_obs};
+use crate::shop::{self, OverCap};
+use crate::state::WrapperState;
+use crate::table;
+use crate::types::{Bounds, D_GLOBAL, Info, InfoValue, N_HONEST, ObsError, TableEntry, info_set};
+
+/// `make_env` flags for the two envs in scope.
+#[derive(Clone, Debug, PartialEq)]
+pub struct EnvConfig {
+    pub seed_prefix: String,
+    /// A: 500 (run07) or 640 (run10).
+    pub actions: usize,
+    pub max_steps: u64,
+    /// run07 and run10 both: `honest_menu=True` (scored menu + honest summary).
+    pub honest_menu: bool,
+    /// run10: `discard_menu=True`, `discard_draws=6`.
+    pub discard_menu: bool,
+    pub discard_draws: usize,
+    /// shop02/shop03 (piece S): `shop_actions=True` adds `obs["shop_actions"]` (`rust_shop_view.ShopActionsWrapper`).
+    pub shop_actions: bool,
+    /// `shop_cap` (None: `N_ROWS` = 32, `evaluate.make_env`'s `shop_cap or N_ROWS`).
+    pub shop_cap: Option<usize>,
+}
+
+impl EnvConfig {
+    pub fn run07(seed_prefix: &str) -> EnvConfig {
+        EnvConfig {
+            seed_prefix: seed_prefix.into(),
+            actions: 500,
+            max_steps: 600,
+            honest_menu: true,
+            discard_menu: false,
+            discard_draws: 6,
+            shop_actions: false,
+            shop_cap: None,
+        }
+    }
+
+    pub fn run10(seed_prefix: &str) -> EnvConfig {
+        EnvConfig { actions: 640, discard_menu: true, ..EnvConfig::run07(seed_prefix) }
+    }
+
+    /// shop02/shop03: run10 plus `shop_actions=True`.
+    pub fn shop03(seed_prefix: &str) -> EnvConfig {
+        EnvConfig { shop_actions: true, ..EnvConfig::run10(seed_prefix) }
+    }
+
+    /// The shop rows' cap: `shop_cap or N_ROWS` (Python's `or`: 0 also means the default).
+    pub fn shop_rows(&self) -> usize {
+        match self.shop_cap {
+            Some(c) if c > 0 => c,
+            _ => shop::N_ROWS,
+        }
+    }
+}
+
+/// One full observation. `menu_discard*` are present only with `discard_menu`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Obs {
+    /// Base keys; `global` after ObsCompat and the [232] fix.
+    pub base: BaseObs,
+    pub hand_summary: [f32; N_HONEST],
+    pub menu: Vec<f32>,
+    pub menu_high: Vec<f32>,
+    pub menu_hidden: Vec<f32>,
+    pub menu_discard: Option<Vec<f32>>,
+    pub menu_discard_ratio: Option<Vec<f32>>,
+    /// `shop_actions` (`shop_rows() * 62`, row-major), present only with `shop_actions`.
+    pub shop_actions: Option<Vec<f32>>,
+}
+
+/// One step's result: `(obs, reward, terminated, truncated, info)`.
+pub struct StepOut {
+    pub obs: Obs,
+    pub reward: f64,
+    pub terminated: bool,
+    pub truncated: bool,
+    pub info: Info,
+}
+
+pub struct NativeEnv {
+    pub cfg: EnvConfig,
+    pub base: BaseEnv,
+    pub ws: WrapperState,
+    /// `CompatGymEnv._action_table`.
+    pub table: Vec<TableEntry>,
+    /// RunWrapper `_last_obs`: the base observation after ObsCompat, before the [232] fix.
+    last_base: BaseObs,
+    /// The bounds behind the current observation (fixtures, the oracle).
+    pub bounds: Option<Bounds>,
+    /// The discard menu's crc32 seed when it drew for the current observation.
+    pub dseed: Option<u32>,
+    /// `ShopActionsWrapper.over_cap` (piece S; per episode).
+    pub over_cap: OverCap,
+}
+
+impl NativeEnv {
+    pub fn new(cfg: EnvConfig) -> NativeEnv {
+        let base = BaseEnv::new(&cfg.seed_prefix, cfg.max_steps);
+        NativeEnv::with_base(cfg, base)
+    }
+
+    pub fn with_base(cfg: EnvConfig, base: BaseEnv) -> NativeEnv {
+        NativeEnv {
+            cfg,
+            base,
+            ws: WrapperState::default(),
+            table: Vec::new(),
+            last_base: BaseObs::default(),
+            bounds: None,
+            dseed: None,
+            over_cap: OverCap::default(),
+        }
+    }
+
+    fn enumerate(&mut self, done: bool) -> Result<(), ObsError> {
+        self.table = if done {
+            Vec::new()
+        } else {
+            let actions = self.cfg.actions;
+            let (game, mask, rng) = self.base.table_inputs()?;
+            table::enumerate(game, mask, game.gs.phase, rng, actions)?
+        };
+        Ok(())
+    }
+
+    /// `env.reset(seed=...)` through the whole stack.
+    pub fn reset(&mut self, seed: Option<u128>) -> Result<(Obs, Info), ObsError> {
+        // CompatGymEnv.reset: RNG (inside BaseEnv::reset), obs_compat.new_episode, base reset, table, obs, apply.
+        self.ws.obs_compat.new_episode();
+        self.base.reset(seed)?;
+        self.enumerate(false)?;
+        let mut obs = BaseObs::default();
+        self.base.encode(&mut obs)?;
+        self.ws.obs_compat.apply(&mut obs.global, self.base.game()?, None, None)?;
+        let info: Info = vec![("action_mask".into(), InfoValue::BoolArray(prefix_mask(self.table.len(), self.cfg.actions)))];
+        // RunWrapper.reset
+        self.ws.run.reset(self.base.game()?)?;
+        self.last_base = obs;
+        // HandSummaryWrapper.reset
+        self.ws.score_check = obscompat::ScoreCheck::default();
+        self.ws.memo.reset();
+        let mut out = self.augment()?;
+        // ShopActionsWrapper.reset: the counter cleared after the inner reset, then _augment.
+        self.over_cap = OverCap::default();
+        self.augment_shop(&mut out)?;
+        Ok((out, info))
+    }
+
+    /// `env.step(a)` through the whole stack.
+    pub fn step(&mut self, a: usize) -> Result<StepOut, ObsError> {
+        // HandSummaryWrapper.step: the pending check and the memo, before the step.
+        let pending = obscompat::pending_check(&self.ws.scored, &self.table, a, self.base.game()?);
+        if a < self.table.len() {
+            self.ws.memo.before_step(self.base.game()?, &self.table[a])?;
+        }
+        // RunWrapper.step
+        let (reward, terminated, truncated, mut info) = if a >= self.table.len() {
+            let table_len = self.table.len();
+            let (r, info) = self.ws.run.dead_end(self.base.game()?, a, table_len, &self.base)?;
+            (r, false, true, info)
+        } else {
+            let entry = self.table[a].clone();
+            self.ws.run.before_step(&entry);
+            // CompatGymEnv.step
+            let st = self.base.step(&entry)?;
+            self.enumerate(st.terminated || st.truncated)?;
+            let mut obs = BaseObs::default();
+            self.base.encode(&mut obs)?;
+            let prev = self.base.prev_state;
+            self.ws.obs_compat.apply(&mut obs.global, self.base.game()?, prev.as_ref(), Some(entry.action_type))?;
+            let mut info = self.base.step_info(&st, prefix_mask(self.table.len(), self.cfg.actions));
+            self.last_base = obs;
+            let (r, term, trunc) = self.ws.run.after_step(self.base.game()?, st.terminated, st.truncated, &mut info)?;
+            (r, term, trunc, info)
+        };
+        // HandSummaryWrapper: the score check, or the counters at the episode end.
+        if let Some(p) = &pending {
+            obscompat::record_check(p, self.base.game()?, &mut self.ws.score_check, &mut info)?;
+        } else if terminated || truncated {
+            obscompat::score_counters_info(&self.ws.score_check, &mut info);
+        }
+        let mut obs = self.augment()?;
+        // ShopActionsWrapper.step: _augment, then the over-cap counts at the episode end.
+        if self.augment_shop(&mut obs)? && (terminated || truncated) {
+            info_set(&mut info, "shop/table_over_cap/shop", InfoValue::int(self.over_cap.shop));
+            info_set(&mut info, "shop/table_over_cap/pack_opening", InfoValue::int(self.over_cap.pack_opening));
+        }
+        Ok(StepOut { obs, reward, terminated, truncated, info })
+    }
+
+    /// G9 injection (W3, `build/inject_steps.py`, additive): replace the live game's state with `snapshot_text` the
+    /// way `_core.Game.replace_state(text)` does (same phase required; the runtime kept), then refresh the stack with
+    /// the calls the Python side's `py_refresh` makes after its own `replace_state`:
+    /// BalatroEnvironment `_state = env_view(...)` (here `BaseEnv::set_game`: mask and `StateSummary`), CompatGymEnv
+    /// `_enumerate_actions` (table RNG draws), `_build_obs`, `obs_compat.apply(glob, game)` with the reset defaults
+    /// (`prev_state=None, action_type=None`), RunWrapper `_last_obs = obs`, HandSummaryWrapper `_augment`,
+    /// ShopActionsWrapper `_augment`. Counters, the episode stats, RunWrapper's fields, the memo, the score check and
+    /// `over_cap`'s earlier counts are left as they are (the over-cap counter may count this observation, as `_augment`
+    /// does). Not a training path.
+    pub fn inject_snapshot(&mut self, snapshot_text: &str) -> Result<Obs, ObsError> {
+        let v: serde_json::Value =
+            serde_json::from_str(snapshot_text).map_err(|e| ObsError::Value(format!("snapshot: bad JSON: {e}")))?;
+        let mut g = self.base.game()?.clone();
+        crate::engine::replace_state(&mut g, &v)?;
+        self.base.set_game(g);
+        self.enumerate(false)?;
+        let mut obs = BaseObs::default();
+        self.base.encode(&mut obs)?;
+        self.ws.obs_compat.apply(&mut obs.global, self.base.game()?, None, None)?;
+        self.last_base = obs;
+        let mut out = self.augment()?;
+        self.augment_shop(&mut out)?;
+        Ok(out)
+    }
+
+    /// `_augment_honest(obs, cache, phase)` on the last base observation.
+    fn augment(&mut self) -> Result<Obs, ObsError> {
+        let a = self.cfg.actions;
+        let game = self.base.game()?;
+        let phase = game.gs.phase;
+        let mut base = self.last_base.clone();
+        let mut glob: [f32; D_GLOBAL] = base.global;
+        hide_in_base_obs(&mut glob, game);
+        base.global = glob;
+        let bounds = bounds::score_bounds(game, phase)?;
+        self.ws.scored = bounds
+            .as_ref()
+            .map(|b| b.entries.iter().map(|e| (e.combo.clone(), (e.low.clone(), e.high.clone()))).collect())
+            .unwrap_or_default();
+        let mut hand_summary = [0.0f32; N_HONEST];
+        honest::hand_summary(game, phase, bounds.as_ref(), &mut hand_summary)?;
+        let (mut menu, mut menu_high, mut menu_hidden) = (vec![0.0f32; a], vec![0.0f32; a], vec![0.0f32; a]);
+        menus::compute_honest_menus(&self.table, bounds.as_ref(), game, &mut menu, &mut menu_high, &mut menu_hidden)?;
+        let (mut md, mut mr) = (None, None);
+        self.dseed = None;
+        if self.cfg.discard_menu {
+            let (mut p, mut r) = (vec![0.0f32; a], vec![0.0f32; a]);
+            self.dseed = discard::compute_discard_menu(
+                game,
+                phase,
+                bounds.as_ref(),
+                &self.table,
+                self.cfg.discard_draws,
+                &self.ws.memo,
+                &mut p,
+                &mut r,
+            )?;
+            md = Some(p);
+            mr = Some(r);
+        }
+        self.bounds = bounds;
+        Ok(Obs { base, hand_summary, menu, menu_high, menu_hidden, menu_discard: md, menu_discard_ratio: mr, shop_actions: None })
+    }
+
+    /// `ShopActionsWrapper._augment` (piece S): count an over-cap shop table, then `obs["shop_actions"]` from the live
+    /// game and table. Returns whether the wrapper is on.
+    fn augment_shop(&mut self, obs: &mut Obs) -> Result<bool, ObsError> {
+        if !self.cfg.shop_actions {
+            return Ok(false);
+        }
+        let cap = self.cfg.shop_rows();
+        let game = self.base.game()?;
+        if shop::SHOP_PHASES.contains(&game.gs.phase) {
+            self.over_cap.observe(game.gs.phase, self.table.len(), cap);
+        }
+        obs.shop_actions = Some(shop::shop_actions(game, &self.table, cap)?);
+        Ok(true)
+    }
+
+    /// `env.action_masks()` (RunWrapper's).
+    pub fn action_masks(&self) -> Vec<bool> {
+        table::wrapper_mask(&self.table, self.base.mask().forced_card, self.cfg.actions)
+    }
+
+    /// `(t, e, cards)` per table entry.
+    pub fn table_tuples(&self) -> &[TableEntry] {
+        &self.table
+    }
+}
+
+/// Insert or replace one info key (re-exported for the pieces).
+pub fn set_info(info: &mut Info, key: &str, v: InfoValue) {
+    info_set(info, key, v);
+}

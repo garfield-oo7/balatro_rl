@@ -1,0 +1,139 @@
+...........FF.F.F..s.....F..........................s........s.          [100%]
+==================================== ERRORS ====================================
+_________________ ERROR collecting tests/test_run10_recipe.py __________________
+ImportError while importing test module '/Users/garfield007/jru/native_obs/final/wt_jru/tests/test_run10_recipe.py'.
+Hint: make sure your test modules/packages have valid Python names.
+Traceback:
+../../../../.local/share/uv/python/cpython-3.13.14-macos-aarch64-none/lib/python3.13/importlib/__init__.py:88: in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_run10_recipe.py:17: in <module>
+    import pure_score  # noqa: E402
+    ^^^^^^^^^^^^^^^^^
+scripts/pure_score.py:61: in <module>
+    from jackdaw.engine import card as _card_module
+E   ImportError: cannot import name 'card' from 'jackdaw.engine' (/Users/garfield007/jru/native_obs/final/venv/lib/python3.13/site-packages/jackdaw/engine/__init__.py)
+__________________ ERROR collecting tests/test_run09_flags.py __________________
+ImportError while importing test module '/Users/garfield007/jru/native_obs/final/wt_jru/tests/test_run09_flags.py'.
+Hint: make sure your test modules/packages have valid Python names.
+Traceback:
+../../../../.local/share/uv/python/cpython-3.13.14-macos-aarch64-none/lib/python3.13/importlib/__init__.py:88: in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_run09_flags.py:14: in <module>
+    import scripted_shop as ss  # noqa: E402
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^
+scripts/scripted_shop.py:66: in <module>
+    import pure_score  # noqa: E402
+    ^^^^^^^^^^^^^^^^^
+scripts/pure_score.py:61: in <module>
+    from jackdaw.engine import card as _card_module
+E   ImportError: cannot import name 'card' from 'jackdaw.engine' (/Users/garfield007/jru/native_obs/final/venv/lib/python3.13/site-packages/jackdaw/engine/__init__.py)
+_________________ ERROR collecting tests/test_shop_in_loop.py __________________
+ImportError while importing test module '/Users/garfield007/jru/native_obs/final/wt_jru/tests/test_shop_in_loop.py'.
+Hint: make sure your test modules/packages have valid Python names.
+Traceback:
+../../../../.local/share/uv/python/cpython-3.13.14-macos-aarch64-none/lib/python3.13/importlib/__init__.py:88: in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_shop_in_loop.py:17: in <module>
+    import scripted_shop as ss  # noqa: E402
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^
+scripts/scripted_shop.py:66: in <module>
+    import pure_score  # noqa: E402
+    ^^^^^^^^^^^^^^^^^
+scripts/pure_score.py:61: in <module>
+    from jackdaw.engine import card as _card_module
+E   ImportError: cannot import name 'card' from 'jackdaw.engine' (/Users/garfield007/jru/native_obs/final/venv/lib/python3.13/site-packages/jackdaw/engine/__init__.py)
+=================================== FAILURES ===================================
+_______ test_jackdaw_commit_names_the_wheel_version_and_the_data_folder ________
+
+    def test_jackdaw_commit_names_the_wheel_version_and_the_data_folder():
+        import reevaluate
+>       assert reevaluate.jackdaw_commit() == "0.2.3"
+E       AssertionError: assert '0.2.3+scoreapi.597d581' == '0.2.3'
+E         
+E         - 0.2.3
+E         + 0.2.3+scoreapi.597d581
+
+tests/test_rs_first_campaign.py:71: AssertionError
+_____________ test_engine_provenance_names_a_known_official_wheel ______________
+
+    def test_engine_provenance_names_a_known_official_wheel():
+        from balatro_wrappers import OFFICIAL_WHEELS, engine_provenance
+        p = engine_provenance()
+>       assert p["version"] == "0.2.3" and p["label"].startswith("jackdaw 0.2.3")
+E       AssertionError: assert ('0.2.3+scoreapi.597d581' == '0.2.3'
+E         
+E         - 0.2.3
+E         + 0.2.3+scoreapi.597d581)
+
+tests/test_rs_first_campaign.py:79: AssertionError
+_____________________ test_run_manifest_runs_on_the_wheel ______________________
+
+    def test_run_manifest_runs_on_the_wheel():
+        import train_ppo_baseline as t
+        args = t.build_parser().parse_args(["--shop-actions", "--discard-menu", "--actions", "640"])
+        m = t.run_manifest(args)
+>       assert m["jackdaw_commit"] == "0.2.3"
+E       AssertionError: assert '0.2.3+scoreapi.597d581' == '0.2.3'
+E         
+E         - 0.2.3
+E         + 0.2.3+scoreapi.597d581
+
+tests/test_rs_first_campaign.py:98: AssertionError
+___________ test_output_folder_new_for_init_from_existing_for_resume ___________
+
+tmp_path = PosixPath('/private/var/folders/4w/1l_dhjc55dn9cmg8b_h1y27r0000gn/T/pytest-of-garfield007/pytest-47/test_output_folder_new_for_ini0')
+
+    def test_output_folder_new_for_init_from_existing_for_resume(tmp_path):
+        import train_ppo_baseline as t
+        out = t.output_dir(argparse.Namespace(run_name="w1", resume=None, init_from="a.zip"), root=tmp_path)
+>       assert out.is_dir() and out.parent.name == "jackdaw_0.2.3"
+E       AssertionError: assert (True and 'jackdaw_0.2....reapi.597d581' == 'jackdaw_0.2.3'
+E        +  where True = is_dir()
+E        +    where is_dir = PosixPath('/private/var/folders/4w/1l_dhjc55dn9cmg8b_h1y27r0000gn/T/pytest-of-garfield007/pytest-47/test_output_folder_new_for_ini0/jackdaw_0.2.3+scoreapi.597d581/w1').is_dir
+E         
+E         - jackdaw_0.2.3
+E         + jackdaw_0.2.3+scoreapi.597d581)
+
+tests/test_rs_first_campaign.py:125: AssertionError
+_________ test_lane_fails_closed_when_a_required_milestone_is_missing __________
+
+tmp_path = PosixPath('/private/var/folders/4w/1l_dhjc55dn9cmg8b_h1y27r0000gn/T/pytest-of-garfield007/pytest-47/test_lane_fails_closed_when_a_0')
+
+    def test_lane_fails_closed_when_a_required_milestone_is_missing(tmp_path):
+        """Sol r2 finding 1: a folder with final.zip but no 500k sidecar must not be marked done; with every milestone
+        present and every check passing, it is."""
+        for case, have in (("missing", (1251472, 1751472)), ("complete", (1251472, 1501472, 1751472))):
+            root, run = _lane(tmp_path / case, "shop03", "1", DRY="")
+            d = root / "runs" / "jackdaw_0.2.3" / "shop03_s1"
+            (d / "ckpt").mkdir(parents=True)
+            (d / "final.zip").write_bytes(b"z")
+            for n in have:
+                (d / "ckpt" / f"ppo_{n}_steps.zip").write_bytes(b"z")
+                (d / "ckpt" / f"ppo_{n}_steps.json").write_text("{}")
+            r = run()
+            log = (root / "logs" / "first_campaign" / "shop03_lanes.log").read_text()
+            done = (root / "runs" / "jackdaw_0.2.3" / "shop03_s1.gates" / "lane_done").exists()
+            if case == "missing":
+>               assert r.returncode == 1 and not done and "required milestone 1501472" in log, log
+E               AssertionError: 2026-11-09T23:53:53Z [shop03 101] check untrunk_s1_1251472 broken (exit 127): 
+E                 
+E               assert (1 == 1 and not False and 'required milestone 1501472' in '2026-11-09T23:53:53Z [shop03 101] check untrunk_s1_1251472 broken (exit 127): \n')
+E                +  where 1 = CompletedProcess(args=['bash', '/private/var/folders/4w/1l_dhjc55dn9cmg8b_h1y27r0000gn/T/pytest-of-garfield007/pytest-...lane_fails_closed_when_a_0/missing/wt/scripts/shop03_mac_lanes.sh', 'shop03', '1'], returncode=1, stdout='', stderr='').returncode
+
+tests/test_rs_first_campaign.py:351: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_rs_first_campaign.py::test_jackdaw_commit_names_the_wheel_version_and_the_data_folder
+FAILED tests/test_rs_first_campaign.py::test_engine_provenance_names_a_known_official_wheel
+FAILED tests/test_rs_first_campaign.py::test_run_manifest_runs_on_the_wheel
+FAILED tests/test_rs_first_campaign.py::test_output_folder_new_for_init_from_existing_for_resume
+FAILED tests/test_rs_first_campaign.py::test_lane_fails_closed_when_a_required_milestone_is_missing
+ERROR tests/test_run10_recipe.py
+ERROR tests/test_run09_flags.py
+ERROR tests/test_shop_in_loop.py
+SKIPPED [1] tests/test_rs_first_campaign.py:168: runs/shop02_s1/final.zip not copied into this checkout
+SKIPPED [1] tests/test_shop02.py:78: runs/shop01b_s1 not present (runs/ is git-ignored)
+SKIPPED [1] tests/test_wrapper_terminals.py:69: run07_s1 model not present (runs/ is git-ignored)
+5 failed, 55 passed, 3 skipped, 3 errors in 959.30s (0:15:59)

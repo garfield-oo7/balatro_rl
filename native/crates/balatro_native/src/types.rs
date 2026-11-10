@@ -1,0 +1,194 @@
+//! Shared types every piece builds against (piece A owns this file; other pieces do not edit it, they ask
+//! the coordinator for a change). Frozen interface, Sol amendment 3.
+
+use jackdaw_core::state::Phase;
+use jackdaw_env::action::{ActionType, FactoredAction, Selection};
+
+use crate::pyint::{PyInt, PyNumError};
+
+/// Action-space sizes in use: run07 (500) and run10 (640).
+pub const ACTIONS_RUN07: usize = 500;
+pub const ACTIONS_RUN10: usize = 640;
+/// `max_steps` of `make_base_env` (`scripts/balatro_wrappers.py:92`).
+pub const DEFAULT_MAX_STEPS: u64 = 600;
+/// Entity rows kept per array (`jd:env/balatro_spec.py:33-67`; `jackdaw_env::env::MAX_COUNTS`).
+pub const MAX_COUNTS: [usize; 5] = [8, 5, 2, 10, 5];
+/// Entity keys in `_ENTITY_INFO` order (hand, jokers, consumables, shop, pack).
+pub const ENTITY_KEYS: [&str; 5] = ["hand_card", "joker", "consumable", "shop_item", "pack_card"];
+/// Entity row widths (`jackdaw_env::observation::ENTITY_WIDTHS`).
+pub const ENTITY_WIDTHS: [usize; 5] = jackdaw_env::observation::ENTITY_WIDTHS;
+/// `global` length.
+pub const D_GLOBAL: usize = jackdaw_env::observation::D_GLOBAL;
+/// `hand_summary` length (`honest_view.N_HONEST`).
+pub const N_HONEST: usize = 61;
+
+/// One entry of the project's action table: Python's `FactoredAction(action_type, entity_target,
+/// card_target)` as `compat_env._enumerate_actions` builds it (`scripts/compat_env.py:263-325`). `cards` are
+/// hand (or pack) indices in the order Python holds them.
+#[derive(Clone, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
+pub struct TableEntry {
+    pub action_type: u8,
+    pub entity: Option<u32>,
+    pub cards: Option<Vec<u32>>,
+}
+
+impl TableEntry {
+    pub fn new(action_type: u8, entity: Option<u32>, cards: Option<Vec<u32>>) -> TableEntry {
+        TableEntry { action_type, entity, cards }
+    }
+
+    /// The jackdaw-env factored action (`jd crates/jackdaw-py/src/env.rs` `factored_from_py`): an unknown type
+    /// or a selection that does not fit is a `ValueError` in Python.
+    pub fn to_factored(&self) -> Result<FactoredAction, ObsError> {
+        let t = ActionType::from_index(usize::from(self.action_type))
+            .ok_or_else(|| ObsError::Value(format!("Unknown action type: {}", self.action_type)))?;
+        let card_target = match &self.cards {
+            None => None,
+            Some(c) => {
+                let idx: Vec<usize> = c.iter().map(|&i| i as usize).collect();
+                Some(Selection::new(&idx).ok_or_else(|| ObsError::Value(format!("card_target {c:?}")))?)
+            }
+        };
+        Ok(FactoredAction { action_type: t, entity_target: self.entity, card_target })
+    }
+
+    /// `ActionType(t).name` (RunWrapper's `run/action_counts` key).
+    pub fn type_name(&self) -> &'static str {
+        ActionType::from_index(usize::from(self.action_type)).map_or("?", ActionType::name)
+    }
+}
+
+/// Every error a reset or step can raise. Python raises the matching exception and the env state is as
+/// Python leaves it at that point; nothing is caught or patched around.
+#[derive(Clone, Debug, PartialEq)]
+pub enum ObsError {
+    /// `jackdaw._core.IllegalActionError` from the live step (on_refusal="raise"): the game is unchanged.
+    Illegal(String),
+    /// `NotPortedError` raised where Python does not catch it (a trial board step inside a Scorer).
+    NotPorted(String),
+    /// A `ValueError` (bad factored action, `factored_to_engine` with no engine form, a bad seed).
+    Value(String),
+    /// Python int semantics (inf/nan to int, division by zero, overflow).
+    Num(PyNumError),
+    /// A state the port does not reproduce (reported, never approximated).
+    Unsupported(String),
+    /// Called out of order (step before reset, a step on an ended episode).
+    State(String),
+}
+
+impl std::fmt::Display for ObsError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{self:?}")
+    }
+}
+
+impl std::error::Error for ObsError {}
+
+impl From<PyNumError> for ObsError {
+    fn from(e: PyNumError) -> ObsError {
+        ObsError::Num(e)
+    }
+}
+
+/// A Python `info` value, kept typed so ints and floats stay apart (the recorder writes ints bare and
+/// floats as `{"__f__": repr}`).
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+pub enum InfoValue {
+    None,
+    Bool(bool),
+    /// A Python int of any size (`score/last` carries `int(total)` of any finite float).
+    Int(PyInt),
+    Float(f64),
+    Str(String),
+    /// A numpy bool array (`info["action_mask"]`).
+    BoolArray(Vec<bool>),
+    /// A Python list.
+    List(Vec<InfoValue>),
+    /// A Python tuple (`score/last`).
+    Tuple(Vec<InfoValue>),
+    /// A Python dict, in insertion order.
+    Map(Vec<(String, InfoValue)>),
+}
+
+impl InfoValue {
+    /// `InfoValue::Int` of any integer.
+    pub fn int(v: impl Into<PyInt>) -> InfoValue {
+        InfoValue::Int(v.into())
+    }
+}
+
+/// A Python `info` dict in insertion order.
+pub type Info = Vec<(String, InfoValue)>;
+
+/// Set or replace `key` in an info dict, keeping Python's insertion order.
+pub fn info_set(info: &mut Info, key: &str, v: InfoValue) {
+    if let Some(slot) = info.iter_mut().find(|(k, _)| k == key) {
+        slot.1 = v;
+    } else {
+        info.push((key.to_owned(), v));
+    }
+}
+
+/// A hand card as `rust_view.adapt` gives `structural_combos`, `keep_sets` and `draw_gaps`
+/// (`scripts/rust_view.py:103-117`): `base.id` (2..14, ace 14), `base.suit`, `base.nominal` (2-10, J/Q/K 10,
+/// A 11). A Stone card keeps its rank and suit. Built by piece C (`combos::card_key`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
+pub struct CardKey {
+    pub sort_id: u32,
+    /// `base.id`.
+    pub rank_id: u8,
+    /// Index into `SUITS` = ["Spades", "Hearts", "Clubs", "Diamonds"] (`scripts/hand_features.py`).
+    pub suit: u8,
+    /// `base.nominal`.
+    pub nominal: u8,
+    /// `facing == "back"`.
+    pub face_down: bool,
+}
+
+/// Python's suit order for the deck features and `_state_seed` (`scripts/hand_features.py`).
+pub const SUITS: [&str; 4] = ["Spades", "Hearts", "Clubs", "Diamonds"];
+
+/// `game.phase` as the wrappers read it (the snapshot name, e.g. "selecting_hand").
+pub fn phase_name(p: Phase) -> &'static str {
+    p.name()
+}
+
+// ---------------------------------------------------------------- what-if scores (piece C produces, B/C/D read)
+
+/// Which board a `Scorer` builds (`scripts/rust_score.py:310-314`, `View`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum View {
+    /// `View("honest", hands_left_extra=0, tooth_precharge=False, drop_face_down=True)`: summary and menus.
+    Honest,
+    /// `View("discard", hands_left_extra=0, tooth_precharge=True, drop_face_down=True)`: `best_low` of the
+    /// discard menu.
+    Discard,
+}
+
+/// One trial play's score, as `RsScore(last_score)` (`rust_score.py`): `total`, `chips`, `mult` (floats from the
+/// engine) and the hand type name.
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct Score {
+    pub total: f64,
+    pub chips: f64,
+    pub mult: f64,
+    pub hand_type: String,
+}
+
+/// One entry of `score_bounds`' list: `(tuple(visible[i] for i in combo), int(low.total), int(high.total),
+/// str(low.hand_type))` (`scripts/honest_view.py:99-123`). `combo` holds **live hand** indices.
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct BoundEntry {
+    pub combo: Vec<u32>,
+    pub low: PyInt,
+    pub high: PyInt,
+    pub low_type: String,
+}
+
+/// `score_bounds(cache, phase)`: `(need, [entries])`; `need = max(1, int(blind.chips) - int(game.chips))`.
+/// The recorder's `fx.bounds` is `[need, [[combo, low, high, type], ...]]`.
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct Bounds {
+    pub need: PyInt,
+    pub entries: Vec<BoundEntry>,
+}

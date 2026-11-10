@@ -1,0 +1,21 @@
+{
+ "a": "data/g9/run07_0_python.jsonl.gz",
+ "b": "data/g9/run07_0_native.jsonl.gz",
+ "route_a": "python:api",
+ "route_b": "native",
+ "corrupt": null,
+ "steps_compared": 33043,
+ "games": 500,
+ "games_differing": 0,
+ "diff_fields": {},
+ "first_diff": {},
+ "classes": {
+  "bl_hook": 371,
+  "subsample": 745,
+  "facedown_in_play": 592,
+  "nondeterministic_board": 2388,
+  "bl_tooth": 84,
+  "exceptions": 0
+ },
+ "PASS": true
+}
