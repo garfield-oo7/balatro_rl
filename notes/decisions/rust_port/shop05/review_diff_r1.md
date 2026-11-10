@@ -1,6 +1,6 @@
 # shop05 build: review-diff round 1 (11 Nov 2026, two independent Opus 5.5 sub-agents, read-only)
 
-Range e69df2c...HEAD at 4cfa6ba-era HEAD (before the fixes below). Spec: shop05_plan.md sections 2, 3, 4 step 1, 4b.
+Range e69df2c...HEAD at 1880b89 plus the blast-radius commit (before the fixes in 66d562b). Spec: shop05_plan.md sections 2, 3, 4 step 1, 4b.
 
 ## Standards (summary of the sub-agent's report)
 1. HARD: the trainer manifest's `bell_guard` came from the Python constant for a native run. FIXED: the module exports
