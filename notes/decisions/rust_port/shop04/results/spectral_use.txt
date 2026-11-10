@@ -13,4 +13,16 @@ shop04s_s1+shopAS | 1 | 0 | none
 shop04s_s2+shopAS | 6 | 0 | c_ankh x1 c_incantation x1 c_sigil x1 c_wraith x2 
 shop04s_s3+shopAS | 0 | 0 | none
 
-Training (shop04s, spectral_layer.jsonl, whole run; notes/decisions/rust_port/shop04/exposure_check.py): nudged games 2448 / 2155 / 2405 of 9685 / 8404 / 9880; nudge opens per nudged game 1.064 / 0.982 / 1.006; Soul taken 22 / 19 / 11; Black Hole (Celestial) 7 / 17 / 0; Soul illegal 9 / 12 / 12; Spectral packs the agent opened itself 0 / 0 / 0.
+Training (shop04s, spectral_layer.jsonl episode_end lines, whole run, in-flight episodes at the end not counted;
+notes/decisions/rust_port/shop04/exposure_check.py v2, output in results/training_spectral.txt). SUPERSEDES the first
+version, which counted agent-opened Spectral packs in nudged games only (Sol results r1):
+copy | games | nudged | nudge opens per nudged game | Spectral packs the agent opened itself (all / nudged / unnudged) | Soul taken | Black Hole (Celestial) | Soul illegal
+s1 | 9,685 | 2,448 | 1.064 | 63 / 0 / 63 | 22 | 7 | 9
+s2 | 9,990 | 2,554 | 1.000 | 177 / 0 / 177 | 26 | 28 | 19
+s3 | 9,880 | 2,405 | 1.006 | 7 / 0 / 7 | 11 | 0 | 12
+Agent opens per training game: s1 0.65%, s2 1.77%, s3 0.07%. Test games (above): 0.33%, 2.0%, 0% of 300.
+Agent picks in Spectral packs, all training games (top): s1 Aura 280, Incantation 279, Ectoplasm 263, Grim 231, Sigil 217;
+s2 Incantation 400, Ectoplasm 351, Sigil 335, Grim 225, Wraith 166; s3 Incantation 322, Familiar 314, Ectoplasm 311,
+Grim 204, Immolate 192, Ankh 178 (full lists in training_spectral.txt).
+The 250k line is the first episode whose cumulative completed policy steps reach 250,000, an approximation of the
+checkpoint, not an exact snapshot.

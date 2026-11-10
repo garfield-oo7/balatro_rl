@@ -1,0 +1,12 @@
+shop04s_s1 250k {'games': 2471, 'nudged': 604, 'opens': 643, 'agent_all': 13, 'agent_nudged': 0, 'agent_unnudged': 13, 'soul': 4, 'bh': 1, 'soul_ill': 1, 'bh_ill': 0} nudge opens per nudged game 1.065
+shop04s_s1 all {'games': 9685, 'nudged': 2448, 'opens': 2605, 'agent_all': 63, 'agent_nudged': 0, 'agent_unnudged': 63, 'soul': 22, 'bh': 7, 'soul_ill': 9, 'bh_ill': 0} nudge opens per nudged game 1.064
+shop04s_s1 agent picks in Spectral packs (all games, by card): {'c_aura': 280, 'c_incantation': 279, 'c_ectoplasm': 263, 'c_grim': 231, 'c_sigil': 217, 'c_familiar': 165, 'c_ouija': 145, 'c_wraith': 47, 'c_ankh': 20, 'c_hex': 15, 'c_black_hole': 6, 'c_immolate': 1}
+shop04s_s2 250k {'games': 2657, 'nudged': 686, 'opens': 645, 'agent_all': 37, 'agent_nudged': 0, 'agent_unnudged': 37, 'soul': 4, 'bh': 6, 'soul_ill': 4, 'bh_ill': 0} nudge opens per nudged game 0.940
+shop04s_s2 all {'games': 9990, 'nudged': 2554, 'opens': 2553, 'agent_all': 177, 'agent_nudged': 0, 'agent_unnudged': 177, 'soul': 26, 'bh': 28, 'soul_ill': 19, 'bh_ill': 0} nudge opens per nudged game 1.000
+shop04s_s2 agent picks in Spectral packs (all games, by card): {'c_incantation': 400, 'c_ectoplasm': 351, 'c_sigil': 335, 'c_grim': 225, 'c_wraith': 166, 'c_ankh': 86, 'c_immolate': 69, 'c_hex': 64, 'c_aura': 38, 'c_familiar': 17, 'c_ouija': 14, 'c_talisman': 7, 'c_cryptid': 6, 'c_deja_vu': 6, 'c_trance': 5, 'c_medium': 4, 'c_black_hole': 3}
+shop04s_s3 250k {'games': 2478, 'nudged': 630, 'opens': 651, 'agent_all': 0, 'agent_nudged': 0, 'agent_unnudged': 0, 'soul': 5, 'bh': 0, 'soul_ill': 4, 'bh_ill': 0} nudge opens per nudged game 1.033
+shop04s_s3 all {'games': 9880, 'nudged': 2405, 'opens': 2419, 'agent_all': 7, 'agent_nudged': 0, 'agent_unnudged': 7, 'soul': 11, 'bh': 0, 'soul_ill': 12, 'bh_ill': 0} nudge opens per nudged game 1.006
+shop04s_s3 agent picks in Spectral packs (all games, by card): {'c_incantation': 322, 'c_familiar': 314, 'c_ectoplasm': 311, 'c_grim': 204, 'c_immolate': 192, 'c_ankh': 178, 'c_sigil': 173, 'c_aura': 15, 'c_hex': 12, 'c_talisman': 5, 'c_black_hole': 5, 'c_medium': 2, 'c_wraith': 1}
+runs/jackdaw_0.2.3+scoreapi.597d581/shop04s_s1/spectral_layer.jsonl:12328
+runs/jackdaw_0.2.3+scoreapi.597d581/shop04s_s2/spectral_layer.jsonl:12619
+runs/jackdaw_0.2.3+scoreapi.597d581/shop04s_s3/spectral_layer.jsonl:12323
