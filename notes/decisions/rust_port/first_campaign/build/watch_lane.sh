@@ -11,7 +11,7 @@
 # Checks in between print nothing; one check every POLL seconds (default 60). WT and SSH can be overridden (tests).
 set -u
 K=${1:?lane K}; ATTEMPT=${2:-}
-WT=${WT:-'~/jru/wt_launch'}; SSH=${SSH:-ssh mac}; POLL=${POLL:-60}
+WT=${WT:-'~/jru/wt_launch'}; SSH=${SSH:-ssh -o ConnectTimeout=15 -o ServerAliveInterval=30 -o ServerAliveCountMax=4 mac}; POLL=${POLL:-60}
 remote() { $SSH "cd $WT && $1"; }
 line=$(remote "grep '^lane $K attempt ${ATTEMPT:-}' logs/first_campaign/launch.txt | tail -n 1") || { echo "SSH_FAIL reading launch.txt"; exit 1; }
 [ -n "$line" ] || { echo "NO_ATTEMPT lane $K ${ATTEMPT:-latest} in launch.txt"; exit 1; }

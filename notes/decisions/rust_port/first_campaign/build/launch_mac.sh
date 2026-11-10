@@ -15,6 +15,11 @@
 # One output file per launch attempt (Sol freeze r2): logs/first_campaign/lane_K_<attempt>.out, attempt = UTC time
 # stamp, created new (an existing file stops the launch); earlier attempts' files stay as evidence. launch.txt gets one
 # line per lane: "lane K attempt <attempt> pid <pid> out <file>". A watcher binds to that attempt's file and pid only.
+# One launcher at a time (Sol freeze r3): an atomic lock logs/first_campaign/launch.lock (mkdir) is held across the
+# preflight, the attempt allocation and the backgrounding; a second launcher fails before starting anything. Each
+# attempt's file is created by this script with noclobber before its wrapper starts, so a collision fails before any
+# wrapper starts or any launch.txt line is written. Stale lock (only after a reboot, and only when no launch_mac.sh
+# process exists): rmdir logs/first_campaign/launch.lock.
 #
 # The end marker is written when the lane script returns (normal end, a fired gate, a broken check, a trainer error,
 # a TERM to the lane PID in its lock, which is the supported way to stop a lane). It is NOT written if the wrapper
@@ -27,6 +32,9 @@ LANES=${*:-1 2 3}
 MODULE=c25bdbf64279fcc49a1dde7e916b897f9662ad02d405bc7a24252e8e2e4dddf7
 PY=$HOME/jru/native_obs/campaign/venv/bin/python
 cd ~/jru/wt_launch
+mkdir -p logs/first_campaign
+mkdir logs/first_campaign/launch.lock 2>/dev/null || { echo "another launcher is running (logs/first_campaign/launch.lock)"; exit 1; }
+trap 'rmdir logs/first_campaign/launch.lock' EXIT
 [ "$(git rev-parse HEAD)" = "$(git rev-parse "$FROZEN^{commit}")" ] || { echo "HEAD $(git rev-parse HEAD) is not $FROZEN"; exit 1; }
 [ -z "$(git status --porcelain)" ] || { echo "checkout not clean"; git status --porcelain; exit 1; }
 GOT=$("$PY" -c 'import hashlib; from balatro_native import _native; print(hashlib.sha256(open(_native.__file__,"rb").read()).hexdigest())')
@@ -39,15 +47,16 @@ for k in $LANES; do
     [ ! -e "$RUNS/${run}_s$k.lock" ] || { echo "$RUNS/${run}_s$k.lock exists (pid $(cat "$RUNS/${run}_s$k.lock/pid" 2>/dev/null))"; exit 1; }
   done
 done
-mkdir -p logs/first_campaign
 ATTEMPT=$(date -u +%Y%m%dT%H%M%SZ)
-for k in $LANES; do [ ! -e "logs/first_campaign/lane_${k}_$ATTEMPT.out" ] || { echo "lane_${k}_$ATTEMPT.out exists"; exit 1; }; done
+set -C                              # noclobber: creating an attempt file that exists fails
+for k in $LANES; do : > "logs/first_campaign/lane_${k}_$ATTEMPT.out" || { echo "lane_${k}_$ATTEMPT.out exists"; exit 1; }; done
+set +C
 { echo "launch $ATTEMPT lanes $LANES recover ${RECOVER:-no} repo $(git rev-parse HEAD) native_tree $(git rev-parse HEAD:native) module $GOT load $(sysctl -n vm.loadavg)"
   shasum -a 256 runs/shop02_s{1,2,3}/final.zip; } >> logs/first_campaign/launch.txt
 for k in $LANES; do
   env -u LANE_TOTAL -u GATE_EVERY -u NENVS -u TORCH_THREADS -u NATIVE_THREADS -u ALLOW_RESTART -u DRY -u RECOVER \
       NATIVE=1 PY="$PY" K="$k" ${RECOVER:+RECOVER="$RECOVER"} \
       nohup caffeinate -i bash -c 'rc=0; scripts/shop03_mac_lanes.sh shop03 "$K" && scripts/shop03_mac_lanes.sh shop02x "$K" || rc=$?; echo "LANE_EXIT $rc"; exit "$rc"' \
-      > "logs/first_campaign/lane_${k}_$ATTEMPT.out" 2>&1 &
+      >> "logs/first_campaign/lane_${k}_$ATTEMPT.out" 2>&1 &
   echo "lane $k attempt $ATTEMPT pid $! out logs/first_campaign/lane_${k}_$ATTEMPT.out" | tee -a logs/first_campaign/launch.txt
 done

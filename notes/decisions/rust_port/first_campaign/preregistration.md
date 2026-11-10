@@ -87,7 +87,9 @@ the evaluation engine.
 - **One output file per launch attempt:** `logs/first_campaign/lane_K_<attempt>.out` (attempt = the launch's UTC time
   stamp), always a new file; earlier attempts' files are kept as evidence. `logs/first_campaign/launch.txt` gets one
   line per lane: `lane K attempt <attempt> pid <pid> out <file>`. The pid is the env/nohup/caffeinate supervisor of
-  that attempt: a lifetime marker, not the trainer's process group.
+  that attempt: a lifetime marker, not the trainer's process group. One launcher at a time: `launch_mac.sh` holds an
+  atomic lock (`logs/first_campaign/launch.lock`) across preflight, attempt allocation and start, and creates each
+  attempt file with noclobber before its wrapper starts, so two launches never share a file (Sol freeze r3).
 - **After launch** the launch thread reads each shop03 manifest (engine `module_sha256` c25bdbf6, `repo_commit` the
   frozen commit, `native_tree` 12dde6fc, `native_dirty` false, `init_from` the shop02_sK sha256). A mismatch stops
   the lanes at once (TERM to the lane PIDs in the locks), an amendment row, and the advisor and the owner; the
