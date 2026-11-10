@@ -67,6 +67,15 @@ def compare_job(job: dict, folder: Path, seeds: range) -> list[str]:
         for c in cols:
             if _s(n.get(c)) != r[c]:
                 note(f"runs deal {r['seed']} {c}: new {_s(n.get(c))!r} recorded {r[c]!r}")
+    rec_v = _by_seed(_csv(folder / "visits.csv"))
+    new_v = {int(r["seed"]): r["visits"] for r in job["rows"]}
+    for name, rec_side, new_side in (("events.csv", _by_seed(_csv(folder / "events.csv")), _by_seed(job["events"])),
+                                     ("hand_events.csv", _by_seed(_csv(folder / "hand_events.csv")), _by_seed(job["hand_events"])),
+                                     ("visits.csv", rec_v, new_v)):
+        for side, keys in (("new", set(new_side)), ("recorded", set(rec_side))):
+            stray = sorted(keys - want)
+            if stray:
+                note(f"{side} {name}: rows for deals outside the range, e.g. {stray[:3]}")
     for name, key in (("events.csv", "events"), ("hand_events.csv", "hand_events")):
         rec = _by_seed(_csv(folder / name))
         new = _by_seed(job[key])
@@ -81,7 +90,6 @@ def compare_job(job: dict, folder: Path, seeds: range) -> list[str]:
                 if diff:
                     note(f"{name} deal {s} row {k}: {diff[0]} new {_s(x.get(diff[0]))!r} recorded {y[diff[0]]!r}")
                     break
-    rec_v = _by_seed(_csv(folder / "visits.csv"))
     vcols = [c for c in (list(next(iter(rec_v.values()))[0]) if rec_v else []) if c not in TIMING and c != "seed"]
     for s in want:
         a = new_runs[s]["visits"] if s in new_runs else []

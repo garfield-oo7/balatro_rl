@@ -84,3 +84,31 @@ def test_missing_duplicate_deal_and_identity(recorded):
     j = copy.deepcopy(job)
     j["identity"]["model_sha256"] = "x"
     assert any("model_sha256" in b for b in pc.compare_job(j, folder, SEEDS))
+
+
+def test_stray_event_or_visit_rows_outside_the_range_are_reported(recorded):
+    import panel_compare as pc
+    job, folder = recorded
+    j = copy.deepcopy(job)
+    j["events"].append({**j["events"][0], "seed": 999999})
+    assert any("outside the range" in b for b in pc.compare_job(j, folder, SEEDS))
+    j = copy.deepcopy(job)
+    extra = copy.deepcopy(j["rows"][0])
+    extra["seed"] = 999999
+    j["rows"].append(extra)
+    assert any("outside the range" in b or "extra" in b for b in pc.compare_job(j, folder, SEEDS))
+
+
+def test_recording_without_the_offer_log_removes_a_stale_offers_file(recorded, tmp_path):
+    from dataclasses import asdict
+
+    import rust_scripted_shop as rss
+    import rust_shop_panel as panel
+    job, _ = recorded
+    th = asdict(rss.THRESHOLDS)
+    with_log = {**copy.deepcopy(job), "offer_log": True, "offers": []}
+    panel.record([with_log], th, "test", out=tmp_path)
+    f = tmp_path / "shop_baseline" / "shop02_s1+ownshop" / "offers.csv"
+    assert f.exists() and f.read_text().startswith("seed,step,visit")      # header-only when nothing was logged
+    panel.record([{**copy.deepcopy(job), "offer_log": False}], th, "test", out=tmp_path)
+    assert not f.exists()

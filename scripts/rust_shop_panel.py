@@ -164,7 +164,7 @@ def run_job(job: tuple, ckpt: str | None = None, tag: str = "", offer_log: bool 
                 f.write(json.dumps({"thresholds": th, "identity": ident, "row": rows[-1], "events": ev, "hand_events": env.events,
                                     **({"offers": of} if offer_log else {}), "seconds": time.perf_counter() - t1}) + "\n")
     return {"agent": agent, "arm": arm, "model": model_path, "identity": ident, "rows": rows, "events": events, "hand_events": hand_events,
-            "offers": offers, "seconds": seconds + time.perf_counter() - t0}
+            "offers": offers, "offer_log": offer_log, "seconds": seconds + time.perf_counter() - t0}
 
 
 def _run_job_ckpt(args: tuple) -> dict:
@@ -261,9 +261,11 @@ def record(results: list[dict], th: dict, entry: str, out: Path | None = None) -
         for name, rows, cols in (("events.csv", r["events"], EVENT_COLUMNS), ("hand_events.csv", r["hand_events"], HAND_EVENT_COLUMNS),
                                  ("runs.csv", runs, ()), ("visits.csv", visits, ("seed",))):
             _write_csv(d / name, rows, cols)
-        if r.get("offers"):                              # shop05 light offer log (--offer-log)
-            import rust_scripted_shop as rss
+        if r.get("offer_log"):                           # shop05 light offer log (--offer-log): always (re)written,
+            import rust_scripted_shop as rss              # header-only when nothing was shown
             _write_csv(d / "offers.csv", r["offers"], rss.OFFER_COLUMNS)
+        elif (d / "offers.csv").exists():                # no offer log in this recording: no stale file beside it
+            (d / "offers.csv").unlink()
         (d / "identity.json").write_text(json.dumps({"model": r["model"], **r["identity"], "thresholds": th}, indent=1) + "\n")
         if r["arm"] == "A":
             continue
