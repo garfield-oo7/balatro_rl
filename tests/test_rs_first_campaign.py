@@ -149,15 +149,34 @@ def test_warm_start_keeps_the_step_counter_and_weights(tmp_path):
 
 
 # ---------------------------------------------------------------- registry rows
-def test_shop03_and_control_rows_are_registered_on_the_rust_run_folder():
+def test_shop03_and_control_rows_are_registered_on_the_native_run_folder():
+    """A12: shop03 and shop02x train on the native route (campaign venv, jackdaw 0.2.3+scoreapi.597d581), so their run
+    folders are runs/jackdaw_0.2.3+scoreapi.597d581/; their panel rows are still played on the official wheel and
+    written to data/jackdaw_0.2.3/."""
     import reevaluate
+    assert reevaluate.SHOP03_RUNS == "runs/jackdaw_0.2.3+scoreapi.597d581"
     rows = {r[0]: r for r in reevaluate.ROWS}
     for run in ("shop03", "shop02x"):
         for k in (1, 2, 3):
             agent, path, mode, flags = rows[f"{run}_s{k}"]
-            assert path == f"runs/jackdaw_0.2.3/{run}_s{k}/final.zip" and mode == "greedy"
+            assert path == f"runs/jackdaw_0.2.3+scoreapi.597d581/{run}_s{k}/final.zip" and mode == "greedy"
             assert flags == rows[f"shop02_s{k}"][3]                       # the same evaluation stack as the baseline
-            assert rows[f"{run}_s{k}@250k"][1].endswith("ppo_1251472_steps.zip")
+            for tag, step in (("250k", 1251472), ("500k", 1501472), ("750k", 1751472)):
+                assert rows[f"{run}_s{k}@{tag}"][1] == (
+                    f"runs/jackdaw_0.2.3+scoreapi.597d581/{run}_s{k}/ckpt/ppo_{step}_steps.zip")
+                assert rows[f"{run}_s{k}@{tag}"][2:] == ("greedy", flags)
+    for k in (1, 2, 3):                                                   # the baseline stays where step 5 played it
+        assert rows[f"shop02_s{k}"][1] == f"runs/shop02_s{k}/final.zip"
+
+
+def test_the_native_run_folder_is_the_lanes_and_the_panel_rows_go_to_the_wheels_folder():
+    """The lane's NATIVE=1 folder is runs/jackdaw_<installed jackdaw version>; the evaluation venv (official wheel,
+    no vcs_info) reports "0.2.3", so reevaluate writes data/jackdaw_0.2.3/, never the native version's folder."""
+    import reevaluate
+    assert reevaluate.SHOP03_RUNS == "runs/jackdaw_" + "0.2.3+scoreapi.597d581"
+    assert reevaluate.data_dir("0.2.3", ROOT) == ROOT / "data" / "jackdaw_0.2.3"
+    lane = (ROOT / "scripts" / "shop03_mac_lanes.sh").read_text()
+    assert """RUNS="runs/jackdaw_$("$PY" -c 'from importlib.metadata import version; print(version("jackdaw"))')\"""" in lane
 
 
 # ---------------------------------------------------------------- hand-play drift readout

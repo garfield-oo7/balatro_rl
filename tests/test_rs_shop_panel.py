@@ -33,7 +33,7 @@ def test_chunks_cover_the_range_and_merge_back_in_seed_order():
 def test_agents_resolve_through_the_plain_rows_registry():
     path, flags = panel.agent_row("shop02_s1")
     assert path == "runs/shop02_s1/final.zip" and flags["shop_actions"] and flags["discard_menu"]
-    assert panel.agent_row("shop03_s2")[0] == "runs/jackdaw_0.2.3/shop03_s2/final.zip"
+    assert panel.agent_row("shop03_s2")[0] == "runs/jackdaw_0.2.3+scoreapi.597d581/shop03_s2/final.zip"
     with pytest.raises(SystemExit):
         panel.agent_row("no_such_agent")
 
