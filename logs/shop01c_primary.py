@@ -5,6 +5,8 @@ per-panel-seed mean of the three differences, with its CI.
   HELPS               all three seeds present and the copies-mean CI entirely above 0
   HURTS               the copies-mean CI entirely below 0 (over the seeds present)
   NO MEASURED READING otherwise
+A pair with either copy absent (stopped by its own gate, or not run) is left out and named; a partial or mismatched
+panel (rows present but not the same 300 seeds) still fails. No pairs: NO MEASURED READING.
 The primary arm is shop01c (mass rule); --arm shop01c3 (SellJoker logits + ln 3) prints the same statistic for the
 secondary arm. Beside it: games changed (row differs from shop01b's), wins per copy paired with shop01b's (new, lost).
 Usage: .balatro/bin/python logs/shop01c_primary.py [--arm shop01c3] [--out data/shop01c/primary.txt]"""
@@ -36,8 +38,9 @@ def main() -> None:
     lines, diffs = [f"{a.arm}_sK{a.suffix} own shop minus {a.base}_sK own shop, paired per panel seed (greedy rows, {a.data})"], []
     for k in (1, 2, 3):
         own, base = f"{a.arm}_s{k}{a.suffix}", f"{a.base}_s{k}"
-        if own not in r:
-            lines.append(f"seed {k}: no {own} row (stopped or not run)")
+        missing = [n for n in (own, base) if n not in r]
+        if missing:     # a copy stopped by its own gate (either side): that pair is absent, reported, never a pass
+            lines.append(f"seed {k}: no {' / '.join(missing)} row (stopped or not run); pair left out")
             continue
         seeds = sorted(r[base])
         assert sorted(r[own]) == seeds and len(seeds) == 300, "rows must cover the same 300 panel seeds"

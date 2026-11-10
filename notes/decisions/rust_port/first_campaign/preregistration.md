@@ -2,8 +2,9 @@
 
 Written 10 Nov 2026 by the shop03 freeze-and-launch thread from the draft of the first-campaign thread (git history of
 `preregistration_draft.md`). Sources: `plan.md` (approved), `owner_answers.md` (Q1-Q8), amendments A10, A11 and A12
-(`../plan_amendments.md`), the shop03 plan of 8 Nov (folded in by owner Q7) and the build (`build_notes.md`). Frozen by
-a fresh GPT-6.1-Sol review; this file's sha256 and commit are in `preregistration.sha256` and in the campaign log
+(`../plan_amendments.md`), the shop03 plan of 8 Nov (folded in by owner Q7) and the build (`build_notes.md`). To be frozen by
+a fresh GPT-6.1-Sol review (reviews in `notes/decisions/advisor/rust_port/shop03_freeze_sol_r*.md`); at the freeze
+this file's sha256 and commit are in `preregistration.sha256` and in the campaign log
 (`notes/decisions/jackdaw_rust_upgrade_campaign.tsv`). Every later change is a dated amendment row, written before it
 takes effect.
 
@@ -31,7 +32,7 @@ critic training on the new rules (the control)?
   threads, 2 learner threads.
 - **Module provenance** (Sol's native review: a checkout's tree alone does not prove the binary). c25bdbf6 was built
   from a bundle clone of 7b436e5 (native/ tree 12dde6fc, jackdaw `_core` 1daf7510…). The accepted build 85ddeed4
-  (e767d44) has the same tree; builds are not byte-reproducible (16 bytes of macOS metadata), so c25bdbf6 was cleared
+  (e767d44) has the same tree; builds are not byte-reproducible (a 16-byte difference, probably macOS build metadata, not investigated), so c25bdbf6 was cleared
   by a spot check against the accepted recordings: 0 games differ on G3 run07 (23,347 steps), G3 run10 (23,149),
   G8 run10 worker 0 (2,207) and G8 shop03 worker 0 (6,053) (`../native_obs/build.md` "Campaign module", c66685b).
 - **No rebuild, no upgrade.** The campaign venv is not rebuilt or upgraded during the campaign; jackdaw 0.2.4
@@ -45,10 +46,14 @@ critic training on the new rules (the control)?
   agree to every digit (`build_notes.md`).
 - **Every training manifest** records the loaded module's sha256 (must be c25bdbf6), `repo_commit` (the frozen
   commit), `native_tree` 12dde6fc and `native_dirty` false. A manifest that differs stops the launch.
-- **Training deals:** `TRAIN<K>x<i>` from game 0, the same names shop02_sK trained on; on Rust they play differently
-  after the first rule difference. Both arms see the same deal names. No panel or pilot seed.
+- **Training deals:** the native env's `--seed-in-prefix` scheme: the model's setup seeds env i with the number K + i,
+  and each later unseeded reset deals the next `TRAIN<K>x<i>_<counter>` deal of that env. Both arms of seed K use the
+  same scheme and the same names; on Rust these deals play differently from shop02's after the first rule
+  difference. No panel or pilot seed.
 - **Step counter:** continues from 1,001,472; checkpoints at the milestones 1,001,472 + k x 50k; 250k / 500k / 750k
-  into the run are 1,251,472 / 1,501,472 / 1,751,472.
+  into the run are 1,251,472 / 1,501,472 / 1,751,472. "1M more steps" is the target `--timesteps 2001472`: PPO
+  finishes whole rollouts of 2,560 steps, so an uninterrupted copy ends at 2,002,432 (1,000,960 new steps). The
+  results record each copy's actual final counter, including any change from a recovery.
 
 Disclosure: the official 0.2.3 wheel's dict route (`--subproc`, 5 worker processes per copy) was measured as the
 alternative engine (58-63 steps/s per copy at 2 x 5 envs, about 14 h for six copies) and was not chosen; it remains
@@ -66,14 +71,32 @@ the evaluation engine.
   an rsync mirror would record `repo_commit` and `native_tree` as null). `runs/shop02_s{1,2,3}` and
   `runs/jackdaw_0.2.3/drift_states` (hand-play drift states, recorded once on the official wheel and read on either
   route) are copied in from `~/jru/wt_first`.
-- **Lane command** (from `~/jru/wt_launch`, `PY=~/jru/native_obs/campaign/venv/bin/python`):
-
-  ```
-  nohup caffeinate -i bash -c 'NATIVE=1 PY=$PY scripts/shop03_mac_lanes.sh shop03 K && NATIVE=1 PY=$PY scripts/shop03_mac_lanes.sh shop02x K; echo "LANE_EXIT $?"' > logs/first_campaign/lane_K.out 2>&1 &
-  ```
-
-  The lane log `logs/first_campaign/<RUN>_lanes.log` is shared by the three lanes of one RUN; each line names the seed.
-  `LANE_EXIT` in `lane_K.out` marks the end of lane K, whatever the reason.
+- **Launch command:** `bash notes/decisions/rust_port/first_campaign/build/launch_mac.sh <frozen sha>` from
+  `~/jru/wt_launch` (crash recovery of lane K: `RECOVER=1 bash .../launch_mac.sh <frozen sha> K`, after the
+  amendment row). It is the only supported launch.
+- **Preflight, before any trainer starts** (`launch_mac.sh`; any failure starts nothing): HEAD is the frozen commit and
+  `git status --porcelain` is empty; the campaign interpreter (`~/jru/native_obs/campaign/venv/bin/python`, absolute)
+  loads balatro_native with sha256 c25bdbf6; its run folder is `runs/jackdaw_0.2.3+scoreapi.597d581`; the start
+  models and drift states are present; the lane's seeds hold no lock. The lane itself checks only that balatro_native
+  imports, so this preflight is the module check.
+- **Lane K** is one wrapper under `nohup caffeinate -i`:
+  `bash -c 'rc=0; scripts/shop03_mac_lanes.sh shop03 "$K" && scripts/shop03_mac_lanes.sh shop02x "$K" || rc=$?; echo "LANE_EXIT $rc"; exit "$rc"'`,
+  with its environment set by `env`: `NATIVE=1`, `PY` = the campaign interpreter, `K`, and `RECOVER` only on a recovery;
+  `LANE_TOTAL`, `GATE_EVERY`, `NENVS`, `TORCH_THREADS`, `NATIVE_THREADS`, `ALLOW_RESTART` and `DRY` removed, so
+  the lane runs its defaults (2,001,472 steps, gates every 250k, 5 envs, 2 learner and 4 native threads). Output:
+  `logs/first_campaign/lane_K.out`; wrapper PIDs in `logs/first_campaign/launch.txt`.
+- **After launch** the launch thread reads each shop03 manifest (engine `module_sha256` c25bdbf6, `repo_commit` the
+  frozen commit, `native_tree` 12dde6fc, `native_dirty` false, `init_from` the shop02_sK sha256). A mismatch stops
+  the lanes at once (TERM to the lane PIDs in the locks), an amendment row, and the advisor and the owner; the
+  stopped copies are not results. The runs thread checks the same fields in each shop02x manifest when it starts.
+- **End of a lane and the watcher.** The lane log `logs/first_campaign/<RUN>_lanes.log` is shared by the three lanes
+  of one RUN; each line names the seed. `LANE_EXIT <status>` in `lane_K.out` (the wrapper exits with the same status)
+  is written whenever the lane script returns: normal end, a fired gate, a broken check, a trainer error, or a TERM to
+  the lane PID in its lock, which is the supported way to stop a lane. It is not written if the wrapper itself is
+  killed, on SIGKILL, a crash or a reboot. The runs thread's watcher for lane K therefore ends on `LANE_EXIT` in
+  `lane_K.out` or on the wrapper PID gone without it, and a heartbeat covers a lost connection. `LANE_EXIT 0` does not
+  mean the copies trained: the outcome per copy is read from `RUN_sK.gates/lane_done`, `RUN_gate_*.fired` and
+  `RUN_sK_stopped_*`.
 - **Measured speed** (`build_notes.md`): 456-459 steps/s per copy with three copies side by side (673 for one copy);
   about 37 min per 1M-step copy, about 1.5-2 h for all six copies with gates and drift readouts.
 
@@ -83,7 +106,16 @@ Per training seed K, shop03_sK own shop minus shop02_sK own shop, **both played 
 (dict route), greedy rows, paired per panel seed (300 seeds, 100000-100299); copies-mean with 95% CI:
 `logs/shop01c_primary.py --arm shop03 --base shop02 --data data/jackdaw_0.2.3/per_seed.csv`.
 **HELPS:** all three seeds present and the copies-mean CI above 0. **HURTS:** CI below 0. Otherwise
-**NO MEASURED READING**, reported as its interval.
+**NO MEASURED READING**, reported as its interval. Run with the official wheel:
+`~/jru/venvs/py-rust023/bin/python logs/shop01c_primary.py --arm shop03 --base shop02 --data data/jackdaw_0.2.3/per_seed.csv`.
+
+- **Stopped copies (both verdicts).** A copy stopped by its own gate has no panel row. The pair of that training seed
+  is left out and named (`no <agent> row (stopped or not run); pair left out`), the stopped copy is reported and
+  counts against robustness, and the rule is applied to the pairs present: HELPS needs all three pairs, HURTS is the
+  CI below 0 over the pairs present, otherwise NO MEASURED READING; no pairs is NO MEASURED READING. A partial or
+  mismatched panel (rows present but not the same 300 seeds) is an error, never a verdict (`logs/shop01c_primary.py`,
+  tested in `tests/test_rs_first_campaign.py`). The CI is over the paired panel games of these trained copies, not
+  over future training copies; the per-copy results stay in the report.
 
 - **Evaluation route.** Every panel game is played on the official wheel (`~/jru/venvs/py-rust023` on the Mac;
   `reevaluate.data_dir()` gives `data/jackdaw_0.2.3/` there, checked 10 Nov) and recorded in `data/jackdaw_0.2.3/`.
@@ -100,15 +132,17 @@ Per training seed K, shop03_sK own shop minus shop02_sK own shop, **both played 
 
 shop03_sK minus shop02x_sK, paired per panel seed, copies-mean CI: what unfreezing hand play adds beyond 1M more steps
 of shop and critic training on the same engine (both arms absorb the adjustment to Rust's rules). Same rule words
-(HELPS / HURTS / NO MEASURED READING), with `logs/shop01c_primary.py --arm shop03 --base shop02x --data
-data/jackdaw_0.2.3/per_seed.csv`. **Prediction (low confidence):** 0 to +0.6.
+(HELPS / HURTS / NO MEASURED READING) and the same stopped-copy rule, with
+`~/jru/venvs/py-rust023/bin/python logs/shop01c_primary.py --arm shop03 --base shop02x --data data/jackdaw_0.2.3/per_seed.csv`. **Prediction (low confidence):** 0 to +0.6.
 
 ## Secondary readouts (all played, none reused)
 
-1. **+ C:** shop03_sK + C minus ft01_sK@1M + C, both on Rust (`scripts/rust_shop_panel.py --arms C`; hand play under
-   the same scripted shop). Played after the primary verdict (plan row 8).
-2. **vs C** (non-inferiority at -1.0 blinds): shop03_sK own shop minus ft01_sK@1M + C, `logs/shop01_primary.py`
-   with `--data data/jackdaw_0.2.3/per_seed.csv`.
+1. **+ C:** shop03_sK + C minus ft01_sK@1M + C, both on Rust (hand play under the same scripted shop), played after
+   the primary verdict (plan row 8): `~/jru/venvs/py-rust023/bin/python scripts/rust_shop_panel.py --agents shop03_s1
+   shop03_s2 shop03_s3 ft01_s1@1M ft01_s2@1M ft01_s3@1M --arms C --out <new folder> --record`, the stopped copies left
+   out of `--agents` and disclosed.
+2. **vs C** (non-inferiority at -1.0 blinds): shop03_sK own shop minus ft01_sK@1M + C,
+   `~/jru/venvs/py-rust023/bin/python logs/shop01_primary.py --run shop03 --data data/jackdaw_0.2.3/per_seed.csv`.
 3. **Per-ante pass rates** at Antes 4, 5 and 7, with the survivorship caveat; wins as game seeds won and as wins in
    games, paired by game seed with shop02 on Rust and C on Rust.
 4. **Transfer readout (descriptive, not a verdict):** shop02_sK on Rust minus shop02_sK on 42404f6 per panel seed:
@@ -117,7 +151,9 @@ data/jackdaw_0.2.3/per_seed.csv`. **Prediction (low confidence):** 0 to +0.6.
    play (= ft01_sK's) on 779-845 fixed hand decisions per seed (seeds 796301-796320), overall and at bosses. The
    sell-joker and consumable splits are too small (0-6 decisions) to read as rates (build open point 3).
 6. **Board dumps** (owner round 3 Q3): blinds in which the agent sells two or more jokers during `selecting_hand` and
-   ends with none, from the panel's hand-phase events (`hand_events.csv`), against shop02 on Rust.
+   ends with none, from the panel's hand-phase events (`hand_events.csv`), against shop02 on Rust. The events record
+   sales and uses; the final joker count (and, for item 7, an Ankh copy's edition) may need a trace of the game state
+   in the readout. Items 6 and 7 are review triggers, never a substitute for the verdicts.
 7. **Spectral guard** (owner round 4 Q5): hand-phase and pack events; review triggers, not stop rules: Ectoplasm used
    twice or more in a game (M1 is fixed on Rust, G27, so this checks the fix), an Ankh copy that keeps Negative (M3,
    not checked on Rust), any Ankh used at full joker slots (M2).

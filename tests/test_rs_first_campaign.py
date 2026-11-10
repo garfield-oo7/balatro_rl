@@ -392,3 +392,37 @@ def test_lane_native_opt_in_swaps_the_vec_env_and_uses_the_interpreters_run_fold
     assert r.returncode == 2 and "cannot import balatro_native" in r.stdout
     _, run3 = _lane(tmp_path / "d", "shop03", "1")
     assert "--subproc" in run3().stdout                                 # the default is unchanged
+
+
+# ---------------------------------------------------------------- verdict with a stopped copy (Sol freeze r1 B3)
+def _verdict(tmp_path, agents, partial=None):
+    """Run logs/shop01c_primary.py on fabricated rows (identifiers 796701-797000, never panel games)."""
+    import subprocess
+    path = tmp_path / "per_seed.csv"
+    with open(path, "w") as f:
+        f.write("agent,mode,seed,blinds\n")
+        for agent, add in agents.items():
+            seeds = range(796701, 797001) if agent != partial else range(796701, 796900)
+            for s in seeds:
+                f.write(f"{agent},greedy,{s},{10 + add + (s % 7) * 0.1}\n")
+    return subprocess.run([sys.executable, str(ROOT / "logs" / "shop01c_primary.py"), "--arm", "shop03", "--base",
+                           "shop02x", "--data", str(path)], capture_output=True, text=True)
+
+
+def test_control_verdict_leaves_out_a_pair_whose_control_stopped(tmp_path):
+    full = {f"{run}_s{k}": (1.0 if run == "shop03" else 0.0) for run in ("shop03", "shop02x") for k in (1, 2, 3)}
+    assert "VERDICT (shop03 vs shop02x): HELPS" in _verdict(tmp_path, full).stdout
+    del full["shop02x_s2"]                                        # the control copy s2 stopped by its own gate
+    out = _verdict(tmp_path, full)
+    assert out.returncode == 0, out.stderr
+    assert "seed 2: no shop02x_s2 row (stopped or not run); pair left out" in out.stdout
+    assert "copies-mean over 2 seeds" in out.stdout
+    assert "NO MEASURED READING (fewer than three seeds)" in out.stdout   # never HELPS without all three pairs
+    del full["shop02x_s1"], full["shop02x_s3"]
+    assert "NO MEASURED READING (no rows)" in _verdict(tmp_path, full).stdout
+
+
+def test_control_verdict_still_refuses_a_partial_panel(tmp_path):
+    full = {f"{run}_s{k}": 0.0 for run in ("shop03", "shop02x") for k in (1, 2, 3)}
+    out = _verdict(tmp_path, full, partial="shop02x_s1")
+    assert out.returncode != 0 and "rows must cover the same 300 panel seeds" in out.stderr
