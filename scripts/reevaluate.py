@@ -118,7 +118,9 @@ ROWS: list[tuple[str, str | None, str, dict]] = [
     # warm-start from shop03_sK/final.zip (2,002,432 steps) for 1M more on the native route (campaign module c25bdbf6);
     # shop04c = shop03's recipe, shop04s = + the Spectral layer (nudge p 0.25 in training, pack rules). Evaluated on the
     # official 0.2.3 wheel: shop04c with arm A, shop04s with arm AS (the pack rules on; rust_shop_panel.py). Checkpoint
-    # milestones count from 2,002,432.
+    # milestones count from 2,002,432. The PLAIN rows below (no pack rules) are shop04c's primary control (C_off) and
+    # shop04s's rules-off attribution cell (S_off) only; shop04s's primary treatment is the row shop04s_sK+shopAS that
+    # rust_shop_panel.py --arms AS --record writes (pre-registration "Primary verdict").
     *[(f"{run}_s{k}", f"{SHOP03_RUNS}/{run}_s{k}/final.zip", "greedy", {"honest_menu": True, "discard_menu": True, "actions": 640, "shop_actions": True})
       for run in ("shop04c", "shop04s") for k in (1, 2, 3)],
     *[(f"{run}_s{k}@{tag}", f"{SHOP03_RUNS}/{run}_s{k}/ckpt/ppo_{2_002_432 + n}_steps.zip", "greedy",
