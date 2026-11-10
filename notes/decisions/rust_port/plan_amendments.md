@@ -217,3 +217,15 @@ The frozen plan file stays unchanged. Each amendment below names its source and 
   - the native crate is pinned to cb107f4, and the campaign module c25bdbf6 is not rebuilt;
   - the official 0.2.3 wheel is not upgraded;
   - any upgrade comes after the campaign, with its own equality check.
+
+## A12 (owner, 10 Nov 2026): Q10 answered: shop03 trains on the native route
+
+- **The owner's answer**, relayed verbatim by the first-campaign thread: "Ok yes let's stick to the native".
+- **The rule taken.** The first campaign uses the pre-registration's variant B:
+  - shop03 and shop02x train with `--native`, on campaign module c25bdbf6 (`~/jru/native_obs/campaign/venv`, built from 7b436e5, native/ tree 12dde6fc);
+  - each lane launches from a git bundle clone at the frozen sha;
+  - the module is not rebuilt during the campaign.
+- **Evaluation is unchanged:** the panels run on the official 0.2.3 wheel's dict route into `data/jackdaw_0.2.3/`.
+- **This replaces Q4's engine choice for this campaign.** The official wheel stays the evaluation engine and the
+  fallback. Linux stays off the native route until G6.
+- **Next:** the `reevaluate.ROWS` edit, the fresh Sol freeze review, then the launch (campaign thread).
