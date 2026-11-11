@@ -206,3 +206,13 @@ Evidence: `notes/decisions/shop05_facts.md` H1, H2.
    cannot be trained by PPO (it would learn from an action that never ran). The branch therefore tests the trainable
    form: while the rule binds, "leave shop" is not offered, and the agent picks any other legal action (reroll, buy,
    sell, ...). The swap form is played as a secondary row. Details in `notes/decisions/shop05_plan.md`.
+
+## shop05 step-1 close-out answers (owner, 11 Nov 2026, in the shop05 build thread)
+1. What next after step 1 (AM no measured reading)? **Owner: the recommendation**: close AM as no measured reading
+   (a), and the next pass studies how the shop head chooses what to buy in Antes 4-7 (c). AR is not pursued now (b not
+   taken). -> rule: the next pass is planned facts -> advisor -> plan, and comes back to the owner for approval.
+2. Override the frozen branch rule and train AM (step 2)? **Owner: no** (the recommendation). -> no step 2.
+3. The jackdaw bug report: **owner: post it** (overrides the earlier "the owner posts"; the agent posted on the owner's
+   instruction): https://github.com/TylerFlar/jackdaw-balatro/issues/49, snapshot (paths stripped, repro rechecked on
+   the 0.2.3 wheel) at https://gist.github.com/garfield-oo7/2331a205c81d6aea8b78d4a220a862e7. **Also: a new thread works on
+   the upstream fix.**

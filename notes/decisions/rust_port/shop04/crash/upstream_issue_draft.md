@@ -1,4 +1,4 @@
-# DRAFT, not posted (owner round 5 Q4 (i), round 6 Q6: Sol reviews this draft, then the owner posts it; no agent posts)
+# POSTED 11 Nov 2026 on the owner's instruction: https://github.com/TylerFlar/jackdaw-balatro/issues/49 (snapshot gist https://gist.github.com/garfield-oo7/2331a205c81d6aea8b78d4a220a862e7; version line changed to "tag v0.2.3, also current main")
 
 Sol review r2 AGREE (`notes/decisions/advisor/rust_port/shop05_bugdraft_sol_r2.md`); its optional Death test line added.
 Ready for the owner to post.
