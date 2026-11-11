@@ -107,7 +107,7 @@ decision, on whatever board the agent left (`rust_scripted_shop.py:1121-1132`).
 **Scope of that statement (Sol facts r1 finding 1).** At eligible exits AO forces the final board into the S-maximal,
 minimum-P set. Direct final-order differences can survive within that set (the M/R tie-break depends on the incoming
 order, so AO does not restore one canonical order), on AO no-op boards and outside scope; their scoring value is
-unmeasured. `n_max` counts S ties only; the number of S-and-P ties that survive AO is smaller and not counted here.
+unmeasured. `n_max` counts S ties only; the number of S-and-P ties that can survive AO is no larger, may be equal, and is not counted separately here (Sol r2 finding 3).
 A continuation-trained agent also changes more than order: training updates the whole model
 (`train_ppo_baseline.py:518-522`, `freeze_trunk` false by default; `shop05_mac_lanes.sh:50-51` passes no freeze flag), so
 buys, sales, exit timing, hand play and the boards AO receives can all improve or worsen. A paired treatment/control
