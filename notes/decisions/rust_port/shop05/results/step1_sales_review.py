@@ -9,7 +9,8 @@ Each rule-bound sale (events.csv rule "AM", action SellJoker) is classified by w
 Checks on every sale, any hit listed as an exception:
   rebuy_same_key    the same joker key enters again later in the visit
   round_trip        the sold joker was bought earlier in the same visit
-  round_trip_gain   a round trip whose sale proceeds > what was paid for it (a pack pick counts the pack's price) (the only way a sell/buy cycle can make money)
+  round_trip_gain   a round trip whose sale proceeds > what was paid for it (a pack pick counts the pack's price;
+                    a grouped check also sums the proceeds of every pick sold from one pack against its price) (the only way a per-joker sell/buy cycle can show a profit)
   proceeds          the money change from the sale (dollars of the next event minus dollars at the sale); a sale that
                     raises money by more than $10 is listed (sell values are about half the price, so this flags unusual
                     values such as a grown Egg or Gift Card effects)
@@ -40,6 +41,7 @@ def bought(e):
 
 
 games, exceptions, totals = [], [], collections.Counter()
+pack_sales = {}   # (copy, seed, visit, pack event) -> (pack price, summed proceeds of its picks sold in the visit)
 for k in (1, 2, 3):
     ev = list(csv.DictReader(open(f"{DATA}/shop_baseline/shop04c_s{k}+shopAM/events.csv")))
     by = collections.defaultdict(list)
@@ -85,6 +87,12 @@ for k in (1, 2, 3):
                         j = earlier.index(src) if src in earlier else i
                         packs = [x for x in earlier[:j] if x["action"] == "OpenBooster"]
                         paid = int(packs[-1]["cost"]) if packs else 0
+                    if proceeds is not None and proceeds == paid:
+                        g["round_trip_even"] += 1
+                    if src["action"] == "PickPackCard" and packs:  # grouped pack check (Sol results r2 A)
+                        pack_sales[(k, s, vn, id(packs[-1]))] = (int(packs[-1]["cost"]),
+                                                                 pack_sales.get((k, s, vn, id(packs[-1])), (0, 0))[1]
+                                                                 + (proceeds or 0))
                     if proceeds is not None and proceeds > paid:
                         g["round_trip_gain"] += 1
                         exc.append(f"round_trip_gain: {tag}; paid {paid}, proceeds {proceeds}")
@@ -121,12 +129,17 @@ for c in ("joker_replaced", "other_purchase", "no_purchase"):
     p(f"  {c}: {totals[c]} ({totals[c] / n:.1%})")
 for c in ("rebuy_same_key", "round_trip", "round_trip_gain", "big_proceeds"):
     p(f"  check {c}: {totals[c]}")
+p(f"  round trips: {totals['round_trip']} = {totals['round_trip'] - totals['round_trip_even'] - totals['round_trip_gain']} "
+  f"losses + {totals['round_trip_even']} break-even + {totals['round_trip_gain']} gains")
+gain_packs = [key for key, (price, got) in pack_sales.items() if got > price]
+p(f"  grouped pack check: {len(pack_sales)} packs with a rule-bound sale of a joker picked from them; packs whose summed "
+  f"same-visit sale proceeds exceed the pack's price: {len(gain_packs)}")
 p(f"copy-deals: all sales replaced by a joker {totals['all_replaced']}, mixed without exception "
   f"{totals['mixed_no_exception']}, with at least one exception {totals['exception']}")
 p(f"money in visits with a rule-bound sale: mean at start ${sum(g['mean_money_visit_start'] for g in games) / len(games):.1f}, "
   f"at the visit's end ${sum(g['mean_money_visit_end'] for g in games) / len(games):.1f} (per-game means, averaged)")
-p("Conclusion rules: a money loophole needs a sell/buy cycle that gains money (round_trip_gain) or repeated unusual "
-  "proceeds; the counts above say whether any occurred. This does not judge whether replacements were good choices.")
+p("Scope: these checks cover immediate same-visit trading around rule-bound sales (per joker, and grouped per pack). "
+  "They do not clear every possible money mechanism, and they do not judge whether replacements were good choices.")
 p(f"\nEvery exception ({len(exceptions)}):")
 out += [f"  {x}" for x in exceptions]
 text = "\n".join(out) + "\n"

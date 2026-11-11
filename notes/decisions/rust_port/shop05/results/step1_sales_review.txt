@@ -6,9 +6,11 @@ AM rule-bound joker sales examined: 3324 sales in 707 copy-deals (of 900); every
   check round_trip: 591
   check round_trip_gain: 0
   check big_proceeds: 0
+  round trips: 591 = 579 losses + 12 break-even + 0 gains
+  grouped pack check: 48 packs with a rule-bound sale of a joker picked from them; packs whose summed same-visit sale proceeds exceed the pack's price: 0
 copy-deals: all sales replaced by a joker 252, mixed without exception 103, with at least one exception 352
 money in visits with a rule-bound sale: mean at start $43.3, at the visit's end $31.6 (per-game means, averaged)
-Conclusion rules: a money loophole needs a sell/buy cycle that gains money (round_trip_gain) or repeated unusual proceeds; the counts above say whether any occurred. This does not judge whether replacements were good choices.
+Scope: these checks cover immediate same-visit trading around rule-bound sales (per joker, and grouped per pack). They do not clear every possible money mechanism, and they do not judge whether replacements were good choices.
 
 Every exception (605):
   round_trip: s1 deal 100000 ante 5 visit 13 sold j_scary_face at $35; paid 4, proceeds 2

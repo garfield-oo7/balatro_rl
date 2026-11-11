@@ -8,14 +8,14 @@
 - Step 1 (no training; shop04c_s1-3 x arms A, AM, AR on panel deals 100000-100299; Mac 08:39-08:57 SGT): primary AM minus A
   +0.031 +/- 0.169 (CI -0.138 to +0.200), NO MEASURED READING -> no step 2. AR minus A +0.201 +/- 0.168 is descriptive.
   Arm A identical to the recorded shop04c games on 900. Joker-sale review flag fired (20.4%); every sale examined by
-  script (`results/step1_sales_review.*`): no money-making sell/buy cycle, 18% round trips that lose money.
+  script (`results/step1_sales_review.*`): no same-visit sell/buy trade made money (per joker and grouped per pack);
+  591 round trips (18%): 579 losses, 12 break-even.
 - Results: `notes/decisions/rust_port/shop05/results/` (step1_primary, step1_secondary_AR, step1_readouts, step1_am_sales,
   step1_sales_review, step1_logs). Data: `data/jackdaw_0.2.3/` (per_seed, eval_summary, eval_histogram,
   shop_baseline/shop04c_s*+{ownshop,shopAM,shopAR}, offers.csv).
-- Write-up: lab-notebook entry 45 (main `site/lab_notebook.html`, id `shop05-shop-search-step1`, interim until the
-  results review agrees), Rust card on the results page, README row "shop05 step 1".
+- Write-up: lab-notebook entry 45 (main `site/lab_notebook.html`, id `shop05-shop-search-step1`, final, main eb7b6c9), Rust card on the results page, README row "shop05 step 1".
 - Reviews: results `notes/decisions/advisor/rust_port/shop05_step1_results_sol_r1.md` (OBJECT: sales examination and
-  wording; both fixed), r2 pending.
+  wording; both fixed), `shop05_step1_results_sol_r2.md` (AGREE; two non-blocking wording/check items applied).
 - Heartbeat: deleted (shop05-step1-heartbeat, 11 Nov). Nothing runs on either machine. Mac `~/jru/wt_launch` clean.
 - Open owner items: (1) what next: close AM (recommended) / pre-register AR on new deals / study the shop head's buying in
   Antes 4-7 (recommended next pass); (2) override the branch rule and train AM anyway (recommended: no); (3) post the
