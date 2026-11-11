@@ -1,3 +1,36 @@
+# Handoff (updated 11 Nov 2026 by the shop06 build thread mcp:38af4b58)
+
+## Current: shop06 CLOSED (HURTS); next pass in a questions thread
+- Pre-registration (frozen): `notes/decisions/rust_port/shop06/preregistration.md` (sha256 b5a9fedd..., freeze commit 4bfe3b3,
+  Sol freeze r1 AGREE). Plan `notes/decisions/shop06_plan.md` (owner-approved at 142e065). Campaign log
+  `notes/decisions/jackdaw_rust_upgrade_campaign.tsv` (this pass from 2026-11-11T07:20Z, phase tags start/build/test/review/freeze/...).
+- Result: AF (no Popcorn / Ice Cream acquisitions in Antes 4-7) minus A = -0.29 +/- 0.10 (CI -0.40 to -0.19), **HURTS**,
+  every copy negative; exposure 74/74/84 games (MET). Mostly interrupted sell-then-buy swaps (60/63/72 affected games
+  start with a block right after a five-joker sale): rejects the restriction, does not value the two jokers. G1 recorder
+  (shop04c_s1): every loss on the last hand; Ante 4-7 losing blinds at a median 0.70-0.86 of target, full boards,
+  0.9-2.4 discards unused. Results `notes/decisions/rust_port/shop06/results/`; data `data/jackdaw_0.2.3/`
+  (per_seed rows shop04c_sK+shopAF; shop_baseline/shop04c_s1+ownshopG1, shop04c_sK+shopAF with blinds/hands/game_end CSVs,
+  about 64 MB in git, local only).
+- New tools: `scripts/blind_recorder.py` (in every arm of rust_shop_panel.py from now on; cache identity `recorder` v1),
+  `scripts/fading_ban_rule.py` (arm AF), `scripts/shop06_check.py` (gates / exposure / readout); `record()` now refuses to
+  overwrite a shop_baseline folder without `--overwrite`; `--ownshop-name`.
+- Reviews: code `advisor/rust_port/shop06_code_sol_r{1,2}.md` (OBJECT fixed, AGREE); freeze `shop06_freeze_sol_r1.md`
+  (AGREE); results `shop06_results_sol_r1.md` (AGREE with wording corrections, applied). review-diff
+  `rust_port/shop06/build/review_diff_r1.md`.
+- Write-up: entry 46 (main `site/lab_notebook.html`, id `shop06-fading-ban`), shop06 table on the Rust card, main 4141859;
+  README row "shop06". Published: http://lostcase.taile462c1.ts.net:8080/lab_notebook.html and
+  http://lostcase.taile462c1.ts.net:8080/results_dashboard.html
+- Machines: nothing runs. Mac `~/jru/wt_launch` clean at 9edf123 (local branch shop06); panel caches
+  `runs/shop06_panels/{g1_20261111T0811Z,af_20261111T0815Z}` there; scratch `~/jru/shop06_work/` (test clones, timing,
+  page build); attic `~/jru/attic/wt_launch_20261111_shop06`. Linux: busy with other work (owner): git and edits only.
+- Heartbeat: deleted by the run thread ("shop06 runs" mcp:19b48c7e, settled). Nothing pushed.
+- Next: the questions thread for the next pass (launched by the build thread; one round; facts -> advisor -> plan ->
+  owner approval). Candidates: joker reordering in the shop (owner round 7 Q6: next pass); a branching sell-and-buy vs
+  keep test; why discards go unused late; whether the 64 MB of recorder CSVs stay in git.
+- Not ours: the jackdaw #49 upstream fix (thread "jackdaw #49 fix", mcp:5a294d7d).
+
+The shop06 planning handoff follows, unchanged.
+
 # Handoff (updated 11 Nov 2026 by the shop06 planning thread mcp:d4977a47)
 
 ## Current: shop06 approved; build thread next (waits for the owner's "Mac is up")
