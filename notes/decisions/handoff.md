@@ -1,3 +1,21 @@
+# Handoff (updated 11 Nov 2026 by the shop06 planning thread mcp:d4977a47)
+
+## Current: shop06 approved; build thread next (waits for the owner's "Mac is up")
+- Plan (approved by the owner, "1 a 2 b"): `notes/decisions/shop06_plan.md` (142e065). Facts `notes/decisions/shop06_facts.md`;
+  readouts `notes/decisions/rust_port/shop06/facts/`. Reviews: facts `advisor/rust_port/shop06_facts_sol_r{1,2}.md`
+  (OBJECT, AGREE); plan `shop06_plan_sol_r{1,2,3}.md` (OBJECT, AGREE, AGREE on the amendment).
+- Owner answers: `notes/decisions/owner_questions.md` round 7, its follow-up (G2 bans Popcorn and Ice Cream only;
+  Gros Michel not banned) and "shop06 plan approval".
+- **Machines (owner):** everything on the Mac, code and tests included. The Linux dev box is busy with other work: no
+  runs, builds or tests on it (git and file edits only). Nothing runs before the owner says the Mac is up.
+- Next: the build thread "shop06 build" follows plan section 4 (steps 0-7); the run thread it launches owns step 5.
+- Campaign log: `notes/decisions/jackdaw_rust_upgrade_campaign.tsv` (this pass from 2026-11-11, phase tags shop06-*).
+- Not ours: the jackdaw #49 upstream fix (thread "jackdaw #49 fix", mcp:5a294d7d).
+- Next pass candidates (recorded): unmask joker reordering in the shop (owner round 7 Q6; Blueprint); owner's late buys
+  in `notes/design_ideas.md`.
+
+The shop05 handoff follows, unchanged.
+
 # Handoff (updated 11 Nov 2026 by the shop05 build thread)
 
 ## Current: shop05 closed (step 1 NO MEASURED READING; owner chose no training); next pass in planning

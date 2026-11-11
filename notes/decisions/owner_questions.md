@@ -265,3 +265,8 @@ Plan approval is on hold until these are answered; any change is a plan amendmen
 | 7b | Gros Michel | blocking | A. Drop it from G2 (the owner endorses it when no xMult joker is held, and it unlocks Cavendish when it dies); record the conditional rule for a later pass. B. Conditional: block Gros Michel only while an xMult joker is held | A (keeps G2 one clean question; the conditional rule needs the xMult list frozen and tested) | "go with both your recommendations" (11 Nov 2026) | Gros Michel removed from G2 (it may unlock Cavendish); conditional rule kept in design_ideas.md for later |
 
 Round 7 follow-up closed. Owner: no runs yet; the Mac is back in about 40 min and runs go there, on the owner's go-ahead.
+
+### shop06 plan approval (owner, 11 Nov 2026)
+"1 a 2 b": the plan (`notes/decisions/shop06_plan.md` at 142e065; Sol plan r1 OBJECT fixed, r2 AGREE, amendment r3 AGREE)
+is **approved** as written. **All work runs on the Mac, code and tests included**; the Linux dev box is busy with other
+work and is not used. Nothing runs before the owner says the Mac is up (about 40 min after the approval).
