@@ -270,3 +270,41 @@ Round 7 follow-up closed. Owner: no runs yet; the Mac is back in about 40 min an
 "1 a 2 b": the plan (`notes/decisions/shop06_plan.md` at 142e065; Sol plan r1 OBJECT fixed, r2 AGREE, amendment r3 AGREE)
 is **approved** as written. **All work runs on the Mac, code and tests included**; the Linux dev box is busy with other
 work and is not used. Nothing runs before the owner says the Mac is up (about 40 min after the approval).
+
+## Round 8: shop07, joker order (asked 11 Nov 2026, about 17:00 SGT)
+
+Owner of the round: the shop07 questions thread (mcp:c3624158). Evidence: `notes/decisions/shop07_facts.md` (Sol facts
+r1 OBJECT, fixed; r2 AGREE: `advisor/rust_port/shop07_facts_sol_r{1,2}.md`). Nothing is built or run until the owner
+approves the plan (`notes/decisions/shop07_plan.md`, written after this round, then a Sol council).
+
+### Correction found while planning
+Round 7 Q6 chose "unmask joker swaps in the shop" as if it were a mask change. It is not enough on its own: the shop
+head describes every swap with the same blank row, so all swaps get the same score (facts section 6.1). With the mask
+removed the agent could learn *when* to swap, but not *which* joker to move or which way. Learned reordering needs swap
+descriptions in the shop rows, a migration of the shop04c models (checked with the old mask: same actions), a Rust +
+Python build, a shop-only option and a cap on swaps per visit. Its effort is not measured; it is larger than a scripted
+rule.
+
+### Facts that frame the round
+| Fact | Evidence |
+|---|---|
+| shop06 closed: the Popcorn / Ice Cream ban HURTS (-0.29 +/- 0.10) | facts section 0 |
+| Late losses: 56% of losing blinds keep a discard; those are the close ones (median 0.85 of target). The same hand types score far less per hand in lost blinds (Pair 0.42 vs 0.19 of target): the board is weak for the target, not only the hand choice | facts section 2 |
+| Joker order (key-only proxy): on late boards holding both kinds, an xMult joker sits left of a +Mult joker 50% of the time; a random order would give 66%. Score effect of a better order: not measured | facts section 3 |
+| Copy jokers are rare: Blueprint / Brainstorm on 2% of late boards; bought 4 of 40 / 5 of 27 affordable offers | facts section 3 |
+| Money: about $68 left at the end of a typical losing late blind | facts section 4 |
+| Cost on the Mac: a two-arm training pass (3 + 3 copies x 1M steps) about 1 hour; a 3-copy panel with the recorder about 7 minutes | facts section 7 |
+| Recorder files: 81 MB on disk, 4.5 MB inside git's packs; about 7-11 MB packed per pass | facts section 8 |
+
+### Defaults (not asked)
+shop06 closed as HURTS; all compute on the Mac (Linux: git and edits only); start models = the shop04c finals; no reward
+terms; greedy play on the 300 panel deals; the plan goes to a Sol council and then to the owner.
+
+### Questions
+| # | Question | Kind | Options | Recommendation | Owner's answer | Rule taken |
+|---|---|---|---|---|---|---|
+| 1 | What form of joker reordering this pass | blocking | A. Scripted order rule first, no training: when the agent leaves a shop in Antes 3-8, a fixed rule puts its jokers in a good order (Q3); shop04c finals with and without the rule on the same 300 deals, paired. Then come back with the result before building learned reordering. B. Learned reordering now: swap descriptions, model migration, shop-only swaps with a cap, +1M training vs a plain +1M continuation, 3 copies each. C. Both: A first, then B is built whatever A shows (A is the reference). D. Remove the mask only (the agent learns when, not which) | A (small build, answers in an evening whether order matters on these boards; B is a larger build whose payoff is unknown, and Blueprint is rarely bought) | | |
+| 2 | Verdict rule for the scripted rule, fixed before any result | blocking | A. The usual: deal-paired copies-mean difference with a 95% interval over 3 copies x 300 deals; first an exposure gate, at least 30 games per copy where the rule changed the order. HELPS -> plan learned reordering and/or keep the rule in every arm, back to you; NO MEASURED READING -> report; learned reordering only if you still want it for Blueprint; HURTS -> drop the rule. B. Same, but HELPS adds the rule to every later arm at once without asking | A | | |
+| 3 | The order rule (your Balatro knowledge) | refining | Proposed default, left to right: chip and +Mult jokers first, then xMult jokers (editions count: a polychrome joker acts as xMult); Blueprint directly left of the strongest joker it can copy; with Brainstorm, the strongest copyable joker leftmost; Ceremonial Dagger rightmost unless the joker to its right is meant to be eaten; economy jokers anywhere. Accept, or change it (free answer); and do you reorder in your own play at other times (e.g. before a boss)? | Accept the default, add your changes | | |
+| 4 | Side measurements this pass (no training) | refining | A. None; record both for later. B. Late hand play: the scripted lookahead plays the hands from Ante 5 on while the agent keeps its own shop, to see whether better hand play rescues the close losses; the build thread times one row first and runs it only if it fits a Mac evening. C. Branching test: from the same saved shop state, a full sell-and-buy swap vs keeping the old joker (needs a clone-replay proof and a randomness design first). D. B and C | B (it answers "is hand play or the board the limit?" directly, for the pass after; C needs more design) | | |
+| 5 | Recorder CSVs in git | refining | A. Keep them in git as now (4.5 MB packed for shop06; about 7-11 MB per pass); revisit before any push. B. Compress the large board columns. C. Move recorder folders out of git (runs/, synced between machines); commit summaries only | A | | |
