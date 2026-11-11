@@ -1602,5 +1602,48 @@ logs/shop01c_primary.py --arm shop04c --suffix +shopAM --base shop04c           
   <li>A secondary readout that looks good is not a finding: the pre-registration decides in advance which number decides.</li></ul>
 </div>
 
+<div class="entry" id="shop06-fading-ban">
+  <div class="head"><span class="num">46</span><h2>shop06: blocking Popcorn and Ice Cream in Antes 4&ndash;7 made the shop04c agents worse (&minus;0.29 blinds per game, 95% CI &minus;0.40 to &minus;0.19), mostly because it cut planned sell-then-buy swaps in half. A new per-blind recorder shows how games end: on the last hand, 14&ndash;30% short of the target, with a full board.</h2><span class="date">11 Nov 2026</span></div>
+  <p class="note">Reviewed: Sol results review r1 AGREE, with wording corrections applied here (notes/decisions/advisor/rust_port/shop06_results_sol_r1.md). Code reviews r1 OBJECT (fixed), r2 AGREE; freeze review r1 AGREE. Branch <code>jackdaw-rust-upgrade</code>. Frozen pre-registration: notes/decisions/rust_port/shop06/preregistration.md (sha256 b5a9fedd&hellip;, freeze commit 4bfe3b3). Plan approved by the owner: notes/decisions/shop06_plan.md. Decision log: notes/decisions/jackdaw_rust_upgrade_campaign.tsv (rows from 11 Nov 07:20Z). Results: notes/decisions/rust_port/shop06/results/ (primary.txt, exposure.txt, af_review.{py,txt}, g1_readout.txt, af_readout.txt, run_logs/). The 300 panel deals are the same reused panel as every entry since 1.</p>
+  <div class="files">scripts/blind_recorder.py, fading_ban_rule.py, rust_scripted_shop.py (arm AF), rust_shop_panel.py, shop06_check.py · data/jackdaw_0.2.3/{per_seed,eval_summary,eval_histogram}.csv, shop_baseline/shop04c_s1+ownshopG1, shop04c_s*+shopAF</div>
+  <h3>Why</h3>
+  <p>The facts behind this pass: in Antes 4&ndash;7 the agent buys Ice Cream and Popcorn almost whenever it can afford them (92% and 83% of affordable offers). Both are <i>fading jokers</i>: strong when bought, weaker every hand or round. The owner's question: does the shop head's late buying limit the late game? This pass tests one narrow piece of it, with no training: forbid those two buys and see whether the same agents beat more blinds. It also adds a recorder, because no file said how far short the agent falls when it loses.</p>
+  <h3>What changed</h3>
+  <ul><li><b>G1, the per-blind recorder</b> (passive: it only reads the game). One row per blind: ante, which blind, the target score, the score reached, hands and discards left, money, and the jokers in order with their editions and live values; one row per hand played; the final board. Replaying shop04c_s1 with it gave the recorded games exactly, all 300.</li>
+  <li><b>G2, arm AF</b> (a mask rule, at test time only). In Antes 4&ndash;7, buying or picking Popcorn or Ice Cream is not allowed, in the shop and in packs. Gros Michel stays allowed (the owner's choice: when it dies it unlocks Cavendish). Everything else, including selling, stays the agent's own choice. For each blocked decision we record what the agent would have done and what it did instead.</li></ul>
+  <h3>Command</h3>
+  <pre>python scripts/rust_shop_panel.py --agents shop04c_s1 --arms A --workers 9 --worker-threads 1 --chunks 4 \
+    --out runs/shop06_panels/g1_20261111T0811Z --fresh --offer-log                         # Mac, 300 games, 3.4 min
+python scripts/panel_compare.py ... --agents shop04c_s1 --arm A; python scripts/shop06_check.py gates ...  # IDENTICAL; PASS
+python scripts/rust_shop_panel.py --agents shop04c_s1 shop04c_s2 shop04c_s3 --arms AF ... --fresh --offer-log   # 900 games, 7.3 min
+(record passes: --record --ownshop-name +ownshopG1; --record --entry "entry 46"; they replay nothing)
+python scripts/shop06_check.py exposure; logs/shop01c_primary.py --arm shop04c --suffix +shopAF --base shop04c \
+    --data data/jackdaw_0.2.3/per_seed.csv</pre>
+  <h3>What was observed</h3>
+  <ul><li><b>Primary: HURTS.</b> AF minus A: &minus;0.29 / &minus;0.32 / &minus;0.27 blinds per game for copies 1&ndash;3; mean &minus;0.29 &plusmn; 0.10 (CI &minus;0.40 to &minus;0.19). Deals worse / better: 40/10, 34/7, 39/17. Wins unchanged (4, 3, 1, on the same deals).</li>
+  <li><b>Exposure was enough.</b> The ban changed the agent's choice in 74 / 74 / 84 of 300 games per copy (the frozen minimum was 30); 209 / 147 / 169 changed decisions. Games it never touched played identically.</li>
+  <li><b>What the ban interrupted.</b> In 60 / 63 / 72 of the affected games, the first blocked decision came right after the agent sold a joker from a full board of five, in the same shop visit: it was making room for the Ice Cream or Popcorn. Example: copy 1, deal 100003, Ante 4: the agent sells Splash and buys Ice Cream; under AF it sells Splash, the buy is blocked, and it rerolls. Rerolling was the most frequent replacement (71 / 76 / 98 of the changed decisions); others left the shop, opened a pack or bought another card.</li>
+  <li><b>Fewer jokers afterwards.</b> Copy 1, at the next blind after a blocked decision: 4.24 jokers on average under AF against 5.06 on the same deals without the ban.</li>
+  <li><b>Where the loss sits</b> (descriptive groups chosen by what the ban did, not separate estimates): deals with a sale before a blocked buy carry &minus;85 / &minus;94 / &minus;74 blinds in total; the other affected deals &minus;1 / &minus;3 / &minus;6.</li>
+  <li>No dead ends, no step-asides (the ban never left the agent without a legal move), no game cut by the step cap.</li></ul>
+  <h3>What the recorder shows (G1, copy 1, as trained)</h3>
+  <ul><li>296 of 300 games are lost, every one on the last hand of a blind (no hands left).</li>
+  <li>At Antes 4&ndash;7 the losing blind ends at a median of 0.70&ndash;0.86 of the target score, with a full board (about 4.8&ndash;5.1 jokers) and, on average, 0.9&ndash;2.4 discards unused.</li>
+  <li>Of blinds reached, the agent clears 94% at Ante 4, 84% at Ante 5, 75% at Antes 6&ndash;8. Money at the shop rises from $48 (Ante 4) to $115 (Ante 7).</li>
+  <li>Hands played shift to Pair and High Card in the late antes (Pair 26% at Ante 4, 43% at Ante 7).</li></ul>
+  <h3>What this does and does not mean</h3>
+  <ul><li><b>It rejects this restriction for these three copies on this panel.</b> Blocking these two buys, while leaving sales allowed, cost about 0.3 blinds per game.</li>
+  <li><b>It does not show that Popcorn and Ice Cream are good buys.</b> The ban mostly cut a sell-and-replace swap in half, leaving an empty slot. The result measures that whole treatment (the sale, the blocked buy, what the agent did instead), not the value of the two jokers. "Making room" is an inference from the order of events, not a read of the agent's intent.</li>
+  <li><b>The recorder's findings are descriptions.</b> Full boards, unused discards and idle money point to places to look; none of them proves that the shop or the hand play is the bottleneck, or that more discards would have saved a game.</li>
+  <li>Under the frozen rule a HURTS means no training proposal. The intervals describe these three copies over the 300 panel deals, not new training seeds.</li></ul>
+  <h3>How the agent fails</h3>
+  <p>Late games end with the agent about a fifth short of the target on its last hand, holding five jokers and some unused discards; mostly Pair and High Card hands by Ante 6&ndash;7. It plans swaps in the shop (sell, then buy), and it turns out to depend on completing them.</p>
+  <h3>What this suggests next</h3>
+  <p>Proposals for the owner, not a plan: (a) close the ban as HURTS; (b) to judge the buys themselves, compare from the same saved shop state the full sell-and-buy swap against keeping the old joker (a branching test, its own pre-registration); (c) unmask joker reordering in the shop (owner round 7, next pass), with this recorder as its baseline; (d) look at why discards go unused and Pair / High Card dominate late, now that the recorder can show it.</p>
+  <h3>Learn</h3>
+  <ul class="learn"><li>Primer, the action mask: removing one move changes everything after it. Here the agent's earlier move (the sale) assumed the later one (the buy); taking the later one away cost more than the buy alone could explain.</li>
+  <li>A pre-registered HURTS is a clean answer to the question asked (this restriction), not to a nearby one (are these cards good).</li></ul>
+</div>
+
 <p class="foot">Lab notebook · appended as the project moves · the repo is the source of truth when they disagree.</p>
 </div>
