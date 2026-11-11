@@ -86,7 +86,8 @@ late blinds, the agent's own shop) is buildable; it has not been run on these mo
   AM no measured reading (handoff, shop05 section).
 
 ## 5. Sell-and-buy swaps: the population for a branching test (`g1_facts.txt` F)
-- Strict definition: a joker sale from a 5-joker board immediately followed by a joker buy or Buffoon-pack pick. G1,
+- Strict definition: a joker sale from a 5-joker board immediately followed by a joker shop buy (a pack pick can never
+  follow a sale immediately, because OpenBooster comes between, so the strict count is shop buys only). G1,
   Antes 4-7: 504 swaps in 215 of 300 games (Ante 4 239, Ante 5 181, Ante 6 68, Ante 7 16). Looser upper bound (any later
   joker buy in the visit after a sale): 579. Board size is tracked from the preceding blind's end board; it misaligns
   only in the 4 won games (no shop after the last blind).
@@ -134,12 +135,18 @@ Full report with file:line: `rust_port/shop07/facts/reorder_code_facts.md` (read
 **Consequence for the plan.** Two different things are called "reordering": (a) a scripted order rule applied at shop
 exit (no action-space change, no training, testable at once on the shop04c finals); (b) a learned reorder action (new
 features, head surgery, a Rust + Python build, a swap cap, training). (b) is a multi-day build; (a) would also measure
-how much order is worth before (b) is built.
+how much order is worth before (b) is built. Limits of (a): it needs a small build too, since the panel driver asserts
+that a scripted decision is legal under the mask (`scripts/rust_scripted_shop.py`, `assert mask[a]` in the decision
+loop) and swaps are masked, so the rule's own swaps need an exception, and the arm needs its own entry in the panel
+cache identity (`scripts/rust_shop_panel.py` `identity()`, the pattern AF and AM use). A sort also changes the joker rows
+the policy observes, so it measures "order plus the policy's reaction to the new order", not scoring order alone.
+Neither (a) nor (b) delivers Blueprint value while the agent buys Blueprint 4 of 40 affordable times.
 
 ## 7. Cost on the Mac
-- Training: shop04 trained 6 copies x 750k steps in 3 lanes side by side at 558-593 steps/s per lane (campaign log rows
-  2026-11-10T14:09:01Z, 14:12:48Z): about 1 hour wall for the 6 copies, crash recovery excluded. A pass of two arms x 3
-  copies x 1M steps is about 1.5 hours wall on the same layout, before panels.
+- Training: shop04 trained 6 copies x 1,000,960 new steps (from 2,002,432 to 3,003,392; shop04 pre-registration
+  "Step counter") in 3 lanes side by side at 558-593 steps/s per lane (campaign rows 2026-11-10T13:09-14:12Z): about
+  1 hour wall for the 6 copies, one crash recovery included. A two-arm pass of 3 copies x 1M each is about 1 hour wall
+  on the same layout, before panels and before any new feature's speed cost.
 - Panels: shop06's AF play, 3 copies x 300 deals with the recorder on, took 436 s wall (campaign row 2026-11-11T08:23:54Z);
   round 7 Q4 had estimated about 11 minutes per row.
 
