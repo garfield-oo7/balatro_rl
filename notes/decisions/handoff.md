@@ -12,7 +12,7 @@
   branch shop06) at pick-up; scratch `~/jru/shop07_facts/` (readout scripts only).
 - Campaign log: `notes/decisions/jackdaw_rust_upgrade_campaign.tsv` (this pass from 2026-11-11T08:32Z).
 - Nothing pushed. Not ours: the jackdaw #49 upstream fix (thread "jackdaw #49 fix", mcp:5a294d7d).
-- Next: build thread "shop07 build" follows plan section 6 (steps 0-7); its run thread owns the runs.
+- Next: build thread "shop07 build" (mcp:f0d3f959-b28f-4116-afae-cf8cf5c593ad, Opus 5.5 medium, this worktree) follows plan section 6 (steps 0-7); its run thread owns the runs.
 
 The shop06 build handoff follows, unchanged.
 
