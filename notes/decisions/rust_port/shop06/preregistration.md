@@ -164,18 +164,26 @@ G1 recorder (`scripts/blind_recorder.py`, VERSION 1, every arm of `rust_shop_pan
 All on the Mac, in scratch clones of `~/jru/wt_launch` (d7b0e73) plus a bundle of this branch, interpreter
 `~/jru/venvs/py-rust023` (official 0.2.3 wheel), models through a `runs/` symlink; `~/jru/wt_launch` itself untouched.
 Script: `notes/decisions/rust_port/shop06/build/mac_tests.sh`. Logs: Mac `~/jru/shop06_work/`.
-- **Tests** at 53cce76: `test_shop06_check.py`, `test_shop06_af.py`, `test_shop06_recorder.py` and the affected suites
+- **Tests** at a690e6d (after Sol code r1): `test_shop06_check.py`, `test_shop06_af.py`, `test_shop06_recorder.py` and the affected suites
   (`test_rs_shop_panel.py`, `test_panel_compare.py`, `test_shop05_panel_arms.py`, `test_shop05_search_rule.py`,
-  `test_spectral_layer.py`, `test_shop_offers.py`): **129 passed, 4 skipped** (the known "needs the native module"
-  skips, `test_spectral_layer.py` 438 and 549, as in shop05), exit 0 (`tests_53cce76.out`). Covered: recorder on/off on
+  `test_spectral_layer.py`, `test_shop_offers.py`): **136 passed, 4 skipped** (the known "needs the native module"
+  skips, `test_spectral_layer.py` 438 and 549, as in shop05), exit 0 (`tests_a690e6d.out`). Covered: recorder on/off on
   ten 796xxx deals with shop04c_s1 (same (step, action, state hash) traces, rows, events, hand events); every recorded
-  field against a fresh `to_dict()` of the step it names (entry identity, pre-CashOut end values, a beaten Boss whose
-  ante has already moved on, hands from `last_score`, game-end keys = `jokers_at_end`), truncation by the cap in a
-  shop and in a blind, dead ends in a blind and in a shop; AF on real Popcorn / Ice Cream / Gros Michel cards in the
-  stored Ante 5 shop and in an opened Buffoon pack, ante 3 / 4 / 7 / 8, a prior sale; `greedy_pair` equal to two
+  scalar field against a fresh `to_dict()` of the step it names (entry identity, pre-CashOut end values, a beaten Boss
+  whose ante has already moved on, hands from `last_score`, game-end keys = `jokers_at_end`) on six shop04c_s1 games;
+  entry, end and game-end boards in full (key, edition, sell value, stickers, nested ability) against boards built
+  independently in the test, on forced games with a foil Popcorn and an eternal holo Ice Cream (whose live ability
+  values change on the recorded boards); a forced loss on the last hand (hands left 0, chips below target) and a
+  forced win (Ante 8 Small, Big, Boss = blinds 22-24 beaten, game end "won", gates pass); truncation by the cap in a
+  shop and in a blind, dead ends in a blind and in a shop; an AF job resumed from its checkpoint returns all five
+  streams and the AF counters unchanged and plays nothing; AF on real Popcorn / Ice Cream / Gros Michel cards in the
+  stored Ante 5 shop and in an opened Buffoon pack, ante 3 / 4 / 7 / 8, a prior sale, changed decisions whose AF
+  choice is a sale or a pack opening logged with that card's key; `greedy_pair` equal to two
   `predict` calls on every decision of three 796xxx games with shop04c_s1 (RNG and training mode unchanged) and on tie
   cases; exposure exit codes; merge, resume refusal and the no-overwrite guard.
-- **Found by the Mac tests and fixed before review:** at 908bdf6 a step cap landing on the SelectBlind step left the
+- **Found and fixed before the freeze:** Sol code r1 (OBJECT): changed-decision logs now name the key of any targeted
+  AF or baseline choice (sell, use, redeem, open, buy, pick), not only acquisitions; the recorder's boards, loss and
+  win are checked as above. Mac tests: at 908bdf6 a step cap landing on the SelectBlind step left the
   entered blind without a row; since 53cce76 a blind entered on the game's last step gets its row (closed as truncated).
 - **Gates on real games:** `shop06_check.py gates` on the 20 timing games (796801-796820, one win): PASS (304 blind
   rows, 632 hand rows).
