@@ -1,3 +1,21 @@
+# Handoff (updated 11 Nov 2026 by the shop07 questions thread mcp:c3624158)
+
+## Current: shop07 approved; build thread next
+- Plan (owner-approved, "yes approved proceed with the build"): `notes/decisions/shop07_plan.md` (40ffae1). Facts
+  `notes/decisions/shop07_facts.md` (readouts `rust_port/shop07/facts/`). Reviews: facts `advisor/rust_port/shop07_facts_sol_r{1,2}.md`
+  (OBJECT, AGREE); plan `shop07_plan_sol_r{1,2,3}.md` (OBJECT x3; r3's blocking points were on withdrawn alternatives).
+- Owner answers: `notes/decisions/owner_questions.md` round 8 and "shop07 plan approval".
+- What it is: arm AO, a test-time joker-order rule at shop exit (Antes 3-8) on the shop04c finals, no training, paired vs
+  a recorded arm-A replay (G0) on the 300 panel deals x 3 copies; side arm LH (lookahead hand play from Ante 5, honest
+  view, timing-gated <= 4 h). Plan sections 3-6 are the build spec; section 4 the decision procedure.
+- Machines: everything on the Mac; the Linux box gets git and file edits only. Mac `~/jru/wt_launch` clean at 9edf123 (local
+  branch shop06) at pick-up; scratch `~/jru/shop07_facts/` (readout scripts only).
+- Campaign log: `notes/decisions/jackdaw_rust_upgrade_campaign.tsv` (this pass from 2026-11-11T08:32Z).
+- Nothing pushed. Not ours: the jackdaw #49 upstream fix (thread "jackdaw #49 fix", mcp:5a294d7d).
+- Next: build thread "shop07 build" follows plan section 6 (steps 0-7); its run thread owns the runs.
+
+The shop06 build handoff follows, unchanged.
+
 # Handoff (updated 11 Nov 2026 by the shop06 build thread mcp:38af4b58)
 
 ## Current: shop06 CLOSED (HURTS; Sol close-out r1 AGREE); next pass in a questions thread
