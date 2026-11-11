@@ -12,6 +12,7 @@
   "honest_menu": true,
   "shop_actions": true
  },
+ "bell_guard": 1,
  "thresholds": {
   "buy_bar": 0.01,
   "swap_margin": 0.3,
