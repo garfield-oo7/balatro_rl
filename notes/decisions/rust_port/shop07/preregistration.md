@@ -250,8 +250,19 @@ interpreter `~/jru/venvs/py-rust023` (official 0.2.3 wheel, sha256 cded1ff5...),
   and with this code: all 9 recorded CSV files byte-identical (`shop07_check.py same`).
 - **AO smoke** (shop04c_s1, the same 20 non-panel deals): 188 firings, 13 changed the board (8 games), 35 swaps, 6
   Baseball no-ops, 0 unreadable values, masked_taken 0, 0 dead ends, 0 truncations; about 2.2 CPU-s per game.
-- **Tests:** TO FILL at the tested commit (AO, LH0, the affected suites).
-- **Code review:** TO FILL (review-diff; Sol code council).
+- **Tests:** at 9190abb (Mac, scratch clone `~/jru/shop07_work/dev`): `test_shop07_ao.py` + `test_shop07_lh.py` 119 passed, 11
+  skipped (the 11 VALUES keys no crafted hand triggers), exit 0 (`tests_r3.out`). Affected suites at 92cafce-equivalent
+  files: `test_shop06_check.py`, `test_shop06_af.py`, `test_shop06_recorder.py`, `test_rs_shop_panel.py`,
+  `test_panel_compare.py`, `test_shop05_panel_arms.py`, `test_shop05_search_rule.py`, `test_spectral_layer.py`,
+  `test_shop_offers.py`, `test_rs_lookahead.py`: 143 passed, 1 failed, 4 skipped; the failure
+  (`test_af_resume_returns_every_stream_and_counter_unchanged`: an AF job no longer returned the new AO/LH stream keys)
+  was fixed (`run_job` returns every stream key) and passed with `test_rs_lookahead.py` (124 passed together with the
+  shop07 files). Final: all of these suites again in a clean clone at the freeze candidate (result in the freeze row).
+- **Code review:** review-diff r1 (`notes/decisions/rust_port/shop07/build/review_diff_r1.md`; fixes in 92cafce). Fresh
+  GPT-6.1-Sol council: r1 OBJECT (LH fallback to the network's choice; job counts instead of the exact copy set),
+  both fixed in 9190abb; r2 AGREE with no open objection (`notes/decisions/advisor/rust_port/shop07_code_sol_r{1,2}.md`).
+  r2's optional test strengthening (a forced LH-differs case) not taken: the driver assigns the LH index directly
+  and the shadow test pins the substitution.
 
 ## The runs (plan step 6; the run thread "shop07 runs"; Mac)
 
