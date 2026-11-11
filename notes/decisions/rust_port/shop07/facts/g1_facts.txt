@@ -20,7 +20,7 @@ C. hands at Antes 5-8 by blind outcome: type share, mean score (total) / target
    step check, (end_step - entry_step) - hands_played - discards_used over all blinds: 0: 4471, 1: 1, 5: 1
    LOST Ante 5-8 blinds, Pair/High Card hands, discards still available (a lower bound): other blinds n 359: 0: 94, 1: 15, 2+: 250 -> >=1 265/359 (74%); constraining bosses n 52: 0: 22, 1: 2, 2+: 28
    last hand of losing Ante 5-8 blinds (n 215): Two Pair 68/215 (32%), Pair 57/215 (27%), High Card 48/215 (22%), Straight 14/215 (7%), Three of a Kind 12/215 (6%)
-D. Antes 4-8 blind-entry boards 1864: copy jokers held 37 ({'j_brainstorm': 30, 'j_blueprint': 7}), Blueprint rightmost (copies nothing) 3; boards with both a joker_main xMult and a joker_main +Mult joker 666, of which an xMult sits left of a +Mult 333/666 (50%) (333/1864 (18%) of all boards)
+D. Antes 4-8 blind-entry boards 1864: copy jokers held 37 ({'j_brainstorm': 30, 'j_blueprint': 7}), Blueprint rightmost (copies nothing) 3; boards with both a joker_main xMult and a joker_main +Mult joker 658, of which an xMult sits left of a +Mult 329/658 (50%) (329/1864 (18%) of all boards); expected under a uniform random order given each board's counts 433 (66%) (boards repeat within games: not independent)
    losing Ante 4-8 blinds whose entry board has an xMult left of a +Mult: 61/265 (23%)
 E. money at shop entry by ante: mean, share > $25, share > $50 (visits)
    ante 1: n 595  $8.8  >$25 0%  >$50 0%  rerolls/visit 0.09
@@ -57,7 +57,7 @@ C. hands at Antes 5-8 by blind outcome: type share, mean score (total) / target
    step check, (end_step - entry_step) - hands_played - discards_used over all blinds: 0: 4384, 1: 2, 4: 1
    LOST Ante 5-8 blinds, Pair/High Card hands, discards still available (a lower bound): other blinds n 335: 0: 100, 1: 20, 2+: 215 -> >=1 235/335 (70%); constraining bosses n 45: 0: 17, 1: 2, 2+: 26
    last hand of losing Ante 5-8 blinds (n 202): Two Pair 58/202 (29%), Pair 57/202 (28%), High Card 44/202 (22%), Straight 15/202 (7%), Full House 10/202 (5%)
-D. Antes 4-8 blind-entry boards 1778: copy jokers held 36 ({'j_brainstorm': 29, 'j_blueprint': 7}), Blueprint rightmost (copies nothing) 3; boards with both a joker_main xMult and a joker_main +Mult joker 662, of which an xMult sits left of a +Mult 320/662 (48%) (320/1778 (18%) of all boards)
+D. Antes 4-8 blind-entry boards 1778: copy jokers held 36 ({'j_brainstorm': 29, 'j_blueprint': 7}), Blueprint rightmost (copies nothing) 3; boards with both a joker_main xMult and a joker_main +Mult joker 653, of which an xMult sits left of a +Mult 316/653 (48%) (316/1778 (18%) of all boards); expected under a uniform random order given each board's counts 431 (66%) (boards repeat within games: not independent)
    losing Ante 4-8 blinds whose entry board has an xMult left of a +Mult: 56/265 (21%)
 E. money at shop entry by ante: mean, share > $25, share > $50 (visits)
    ante 1: n 595  $8.8  >$25 0%  >$50 0%  rerolls/visit 0.09
@@ -94,8 +94,8 @@ C. hands at Antes 5-8 by blind outcome: type share, mean score (total) / target
    step check, (end_step - entry_step) - hands_played - discards_used over all blinds: 0: 4448, 1: 1, 3: 1, 5: 1
    LOST Ante 5-8 blinds, Pair/High Card hands, discards still available (a lower bound): other blinds n 407: 0: 89, 1: 17, 2+: 301 -> >=1 318/407 (78%); constraining bosses n 61: 0: 32, 1: 0, 2+: 29
    last hand of losing Ante 5-8 blinds (n 218): Pair 74/218 (34%), Two Pair 55/218 (25%), High Card 40/218 (18%), Straight 21/218 (10%), Three of a Kind 14/218 (6%)
-D. Antes 4-8 blind-entry boards 1843: copy jokers held 29 ({'j_brainstorm': 28, 'j_blueprint': 1}), Blueprint rightmost (copies nothing) 1; boards with both a joker_main xMult and a joker_main +Mult joker 622, of which an xMult sits left of a +Mult 317/622 (51%) (317/1843 (17%) of all boards)
-   losing Ante 4-8 blinds whose entry board has an xMult left of a +Mult: 54/270 (20%)
+D. Antes 4-8 blind-entry boards 1843: copy jokers held 29 ({'j_brainstorm': 28, 'j_blueprint': 1}), Blueprint rightmost (copies nothing) 1; boards with both a joker_main xMult and a joker_main +Mult joker 618, of which an xMult sits left of a +Mult 316/618 (51%) (316/1843 (17%) of all boards); expected under a uniform random order given each board's counts 397 (64%) (boards repeat within games: not independent)
+   losing Ante 4-8 blinds whose entry board has an xMult left of a +Mult: 53/270 (20%)
 E. money at shop entry by ante: mean, share > $25, share > $50 (visits)
    ante 1: n 590  $9.1  >$25 0%  >$50 0%  rerolls/visit 0.09
    ante 2: n 870  $14.2  >$25 3%  >$50 0%  rerolls/visit 0.30
@@ -131,8 +131,8 @@ C. hands at Antes 5-8 by blind outcome: type share, mean score (total) / target
    step check, (end_step - entry_step) - hands_played - discards_used over all blinds: 0: 4512, 1: 7, 2: 1, 4: 2, 5: 7
    LOST Ante 5-8 blinds, Pair/High Card hands, discards still available (a lower bound): other blinds n 515: 0: 60, 1: 11, 2+: 444 -> >=1 455/515 (88%); constraining bosses n 61: 0: 19, 1: 2, 2+: 40
    last hand of losing Ante 5-8 blinds (n 221): Pair 80/221 (36%), High Card 59/221 (27%), Two Pair 36/221 (16%), Straight 17/221 (8%), Three of a Kind 12/221 (5%)
-D. Antes 4-8 blind-entry boards 1912: copy jokers held 71 ({'j_brainstorm': 48, 'j_blueprint': 23}), Blueprint rightmost (copies nothing) 6; boards with both a joker_main xMult and a joker_main +Mult joker 656, of which an xMult sits left of a +Mult 324/656 (49%) (324/1912 (17%) of all boards)
-   losing Ante 4-8 blinds whose entry board has an xMult left of a +Mult: 52/270 (19%)
+D. Antes 4-8 blind-entry boards 1912: copy jokers held 71 ({'j_brainstorm': 48, 'j_blueprint': 23}), Blueprint rightmost (copies nothing) 6; boards with both a joker_main xMult and a joker_main +Mult joker 648, of which an xMult sits left of a +Mult 315/648 (49%) (315/1912 (16%) of all boards); expected under a uniform random order given each board's counts 418 (64%) (boards repeat within games: not independent)
+   losing Ante 4-8 blinds whose entry board has an xMult left of a +Mult: 49/270 (18%)
 E. money at shop entry by ante: mean, share > $25, share > $50 (visits)
    ante 1: n 596  $9.2  >$25 0%  >$50 0%  rerolls/visit 0.08
    ante 2: n 871  $15.0  >$25 5%  >$50 0%  rerolls/visit 0.25

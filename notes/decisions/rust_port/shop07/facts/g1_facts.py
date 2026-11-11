@@ -22,6 +22,7 @@ import json
 import sys
 from collections import Counter, defaultdict
 from pathlib import Path
+from math import comb
 from statistics import mean, median
 
 csv.field_size_limit(10**9)
@@ -33,8 +34,9 @@ ROWS = [("G1 s1 (arm A)", "shop04c_s1+ownshopG1")] + [(f"AF s{k}", f"shop04c_s{k
 MAIN_XMULT = {"j_cavendish", "j_card_sharp", "j_madness", "j_vampire", "j_hologram", "j_obelisk", "j_lucky_cat",
               "j_ramen", "j_campfire", "j_acrobat", "j_throwback", "j_glass", "j_flower_pot", "j_seeing_double",
               "j_hit_the_road", "j_duo", "j_trio", "j_family", "j_order", "j_tribe", "j_drivers_license",
-              "j_constellation", "j_blackboard", "j_stencil", "j_caino", "j_yorick", "j_loyalty_card", "j_steel_joker",
-              "j_baseball"}
+              "j_constellation", "j_blackboard", "j_stencil", "j_caino", "j_yorick", "j_loyalty_card", "j_steel_joker"}
+# Baseball Card is left out: the engine applies it at each other Uncommon joker's position (Sol facts r1.4,
+# jackdaw-core joker/batch_c.rs:473-481). Editions (+Mult before, xMult after each joker) are not read: keys only.
 # bosses that limit hand choice or discards (The Needle: 1 hand; The Water: 0 discards; The Hook: discards 2 random
 # cards per hand; The Psychic: 5 cards; The Eye / The Mouth: hand-type limits; Cerulean Bell / Verdant Leaf / Plant /
 # Head / Club / Goad / Window: debuffs or forced cards). This script's grouping.
@@ -143,7 +145,7 @@ for label, folder in ROWS:
 
     # D
     ent = [b for b in blinds if 4 <= int(b["ante"]) <= 8]
-    n_copy = n_bp_right = n_bad = n_both = 0; copy_keys = Counter()
+    n_copy = n_bp_right = n_bad = n_both = 0; exp_bad = 0.0; copy_keys = Counter()
     for b in ent:
         ks = keys(b["entry_board"])
         for i, k in enumerate(ks):
@@ -155,11 +157,15 @@ for label, folder in ROWS:
         pi = [i for i, k in enumerate(ks) if k in MAIN_PLUS_MULT]
         if xi and pi:
             n_both += 1
+            # uniform random order of these x + p labelled jokers: P(some xMult left of some +Mult) = 1 - 1/C(x+p, x)
+            exp_bad += 1 - 1 / comb(len(xi) + len(pi), len(xi))
             if min(xi) < max(pi):
                 n_bad += 1
     print(f"D. Antes 4-8 blind-entry boards {len(ent)}: copy jokers held {n_copy} ({dict(copy_keys)}), Blueprint rightmost "
           f"(copies nothing) {n_bp_right}; boards with both a joker_main xMult and a joker_main +Mult joker {n_both}, of which "
-          f"an xMult sits left of a +Mult {pct(n_bad, n_both)} ({pct(n_bad, len(ent))} of all boards)")
+          f"an xMult sits left of a +Mult {pct(n_bad, n_both)} ({pct(n_bad, len(ent))} of all boards); expected under a "
+          f"uniform random order given each board's counts {exp_bad:.0f} ({100 * exp_bad / n_both:.0f}%) "
+          f"(boards repeat within games: not independent)")
     lost_late = [b for b in lost if 4 <= int(b["ante"]) <= 8]
     nb = sum(1 for b in lost_late for ks in [keys(b["entry_board"])]
              if any(k in MAIN_XMULT for k in ks) and any(k in MAIN_PLUS_MULT for k in ks)
