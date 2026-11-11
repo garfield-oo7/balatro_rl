@@ -1,3 +1,37 @@
+# Handoff (updated 11 Nov 2026 by the shop07 build thread mcp:f0d3f959)
+
+## Current: shop07 AO done (HELPS; Sol results r1 AGREE); LH held for the owner; round 9 in a questions thread
+- Pre-registration (frozen): `notes/decisions/rust_port/shop07/preregistration.md` (sha256 9370d132..., all frozen hashes in
+  `rust_port/shop07/freeze.sha256`, freeze commit c65f1ac). Plan `notes/decisions/shop07_plan.md` (owner-approved, 40ffae1).
+  Campaign log `notes/decisions/jackdaw_rust_upgrade_campaign.tsv` (this pass from 2026-11-11T09:14Z).
+- Result: AO (joker-order rule at shop exit, Antes 3-8, no training) minus A = +0.311 +/- 0.106 (CI +0.205 to +0.417),
+  **HELPS**, every copy positive (+0.337 / +0.277 / +0.320); exposure 96/91/98 games (MET); 486 of 8,608 firings changed
+  the order (917 swaps; 26 equal-S P tie-breaks); wins 10 vs 8 (no win-rate claim). G0 replay identical to the recorded
+  games on all 900 (no DIAG lines). Mechanism: AO plus the policy's reaction, not pure scoring (Sol results r1).
+  Results `notes/decisions/rust_port/shop07/results/`; data `data/jackdaw_0.2.3/` (per_seed rows shop04c_sK+shopAO;
+  shop_baseline/shop04c_sK+ownshopG0, shop04c_sK+shopAO with ao_firings.csv).
+- LH (lookahead hand play from Ante 5): built, tested, frozen; NOT run. Timing pilot (shop04c_s1, deals 900000-900019,
+  W=10): T = 340.42 s > 320 s, projection 4.26 h > 4 h -> owner decision (round 9 Q1). If approved: pass 7 of the
+  pre-registration's runs section at c65f1ac, W=10, `--chunks 30`, validity with `--control runs/shop07_panels/g0_20261111T1219Z/results.json`.
+- Deviation disclosed: G0/AO ran with W=10 (frozen at the pilot) where the runs text says machine.py at launch (11);
+  operational, immaterial (Sol results r1.2).
+- New tools: `scripts/joker_order_rule.py` (AO v1), `scripts/lookahead_hand_rule.py` (LH v1), `scripts/shop07_check.py`
+  (g0 / validity / exposure / readouts), `rust_score.rng_context`, `Lookahead(scorer=)`; arms AO, LH in rust_scripted_shop.py.
+- Reviews: code `advisor/rust_port/shop07_code_sol_r{1,2}.md` (OBJECT fixed, AGREE); freeze `shop07_freeze_sol_r{1,2}.md`
+  (OBJECT fixed: G0 gates only the plan's comparisons; AGREE); results `shop07_results_sol_r1.md` (AGREE). review-diff
+  `rust_port/shop07/build/review_diff_r1*.md`.
+- Write-up: entry 47 (main `site/lab_notebook.html`, id `shop07-joker-order`), shop07 table on the Rust card, main 08c41ab
+  (local, not pushed); README row "shop07" on this branch. Published: http://lostcase.taile462c1.ts.net:8080/lab_notebook.html
+  and http://lostcase.taile462c1.ts.net:8080/results_dashboard.html
+- Machines: nothing runs. Mac `~/jru/wt_launch` on local branch shop07 at c65f1ac, working tree DIRTY with the recorded
+  CSVs and +ownshopG0/+shopAO folders (copied to this branch byte-identical); kept so LH can run there at the frozen
+  commit; restore (attic + clean checkout) after LH is run or dropped. Panel caches `runs/shop07_panels/{g0_20261111T1219Z,
+  ao_20261111T1227Z,lh_pilot_20261111T121247Z}`; scratch `~/jru/shop07_work/` (dev, old, freeze, freeze2 clones; fz_tests; page).
+- Threads: run thread "shop07 runs (G0 + AO)" mcp:7ed58dd9 (settled). Next: questions thread for round 9 (launched by the
+  build thread). Not ours: the jackdaw #49 upstream fix (thread "jackdaw #49 fix", mcp:5a294d7d).
+
+The shop07 questions-thread handoff follows, unchanged.
+
 # Handoff (updated 11 Nov 2026 by the shop07 questions thread mcp:c3624158)
 
 ## Current: shop07 approved; build thread next
