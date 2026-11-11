@@ -43,16 +43,16 @@ Otherwise, with no pinned joker, every ordering is reachable by adjacent swaps.
 
 **Target order: one total, deterministic choice** among all n! orderings (n <= 6, at most 720) of the board, compared by
 these keys in order (lexicographic):
-1. **Highest score surrogate S** (below; exact comparison on rationals or a fixed tolerance of 1e-9 relative).
+1. **Highest score surrogate S** (below). Exact comparison: S is computed in exact rationals (Python `fractions`) from
+   the frozen values; candidates are enumerated in lexicographic order of current indices, and only candidates whose S
+   equals the global maximum go on to key 2.
 2. **Owner's Polychrome preference P** (lower is better): the sum of the positions (0 = leftmost) of the Polychrome
-   jokers that are not copy jokers. Among orderings with equal S this moves Polychrome jokers left; among pure
-   multipliers this costs nothing. **Owner trade-off, asked with the approval (section 10 Q3):** "score first" (this
-   order of keys 1-2) or "Polychrome first" (key 2 before key 1, i.e. Polychrome jokers as far left as possible among the
-   multipliers even when S drops).
+   jokers that are not copy jokers. Among orderings with the maximum S this moves Polychrome jokers left; among pure
+   multipliers this costs nothing ("score first", section 10 Q3).
 3. **Fewest moves M**: the Kendall distance (adjacent swaps) from the current order.
 4. **Rank tuple R**: the tuple of each joker's current index, read in the new order; the lexicographically smallest
    wins (a total order on permutations; ids are only used to track jokers).
-The current order is always a candidate, so a board already best by keys 1-4 gets no swaps. Jokers may move under any
+The current order is always a candidate (no constraint removes it in the default), so a board already best by keys 1-4 gets no swaps. Jokers may move under any
 key; key 3 keeps moves to those keys 1-2 ask for.
 
 **The score surrogate S** (main scoring stage only; frozen with a value table and tests). Start at mult 4; walk the
@@ -68,17 +68,11 @@ Conditional jokers (e.g. The Duo) are valued as if they trigger. **Out of scope,
 held-in-hand stages (e.g. Photograph and Smiley Face, applied in joker order, `scoring.rs:349-413`; Baron), chips,
 money, debuffs.
 
-**Owner contingencies (section 10), each a fixed rule:**
-- Q1 "loosen": both readings (copy jokers may break the +Mult-before-xMult order; a Polychrome copy joker goes where it
-  copies best) hold by construction (S places copies; P excludes copy jokers). If the owner confirms only reading (ii),
-  i.e. copies must **not** break the order, the candidates are restricted to orderings where no +Mult or Holographic
-  non-copy joker sits right of an xMult or Polychrome non-copy joker; keys 1-4 unchanged.
-- Q2 Brainstorm: option B is key 1 as written. Option A adds, when Brainstorm is held, a constraint: the leftmost joker
-  is B* = the `blueprint_compat` non-copy joker whose copy at Brainstorm's position gives the highest S (ties by key 4's
-  rank rule); keys 1-4 then choose among the remaining orderings.
-- Q3 score-first vs Polychrome-first: as in key 2.
-The answers are recorded and the chosen variant written into the pre-registration before the freeze; nothing else
-changes.
+**Owner answers (section 10): the plan specifies only the default** (Sol plan r3.1-r3.2 found the offered alternatives
+under-specified): Q1 both readings (copy jokers may break the +Mult-before-xMult order; a Polychrome copy joker goes
+where it copies best; S places copies, P excludes copy jokers); Q2 option B (key 1 as written); Q3 score first (keys
+1-2 as written). Choosing any other variant is a written plan amendment with its own Sol review before the freeze; the
+build thread does not invent one.
 
 **How it moves jokers.** Through ordinary engine swap actions (types 15/16) as a scripted controller step, at most
 n(n-1)/2 swaps per firing (10 for 5 jokers, 15 for 6). Executor rules (acceptance-tested): re-read the action table
@@ -141,8 +135,8 @@ Decision procedure, in this order; a later step is read only if every earlier on
   draws independent of the live future (a test that changes the live future rolls leaves the choice unchanged);
   **no hidden information**: the choice is unchanged when the hidden deck order is permuted or face-down cards' identities
   are changed (the lookahead reads the deck as its visible composition in a canonical order, rank then suit then
-  enhancement, so `Lookahead.draw`, `rust_baselines.py:314-325`, cannot depend on deck order; unknown cards are treated
-  as unknown), at both the search input and the scoring path; deterministic seeding of hypothetical draws and score
+  enhancement, then seal, edition and every other visible scoring attribute, so `Lookahead.draw`, `rust_baselines.py:314-325`, cannot depend on deck order; unknown cards are treated
+  as unknown, through a deterministic unknown-card representation the build freezes and the freeze review checks), at both the search input and the scoring path, with legal hand indices preserved; deterministic seeding of hypothetical draws and score
   previews from (deal, decision index), independent of chunk, worker and resume order; Antes 1-4 of every LH game
   identical to arm A's. All of this is in the LH cache identity.
 - **Timing gate (owner: "run only if it fits a Mac evening"):** after the freeze, one pilot batch of the 20 non-panel
@@ -196,7 +190,7 @@ Decision procedure, in this order; a later step is read only if every earlier on
 - Value-table errors: per-key tests; unreadable values counted and reported.
 - LH slowness: the timing gate.
 
-## 10. Owner follow-ups (asked with round 8; answers go into the pre-registration before the freeze)
+## 10. Owner follow-ups (asked with round 8). The plan implements the recommendations (1 both, 2 B, 3 A); any other answer is a plan amendment with a Sol review
 1. **What "loosen this rule when it is on Brainstorm or Blueprint" covers.** (i) copy jokers may break the
    +Mult-before-xMult order to copy the best joker; (ii) a Polychrome edition on Blueprint / Brainstorm does not pull it
    to the front. Recommendation: both (the default). Reading (ii) only: section 3 contingency.
@@ -222,3 +216,8 @@ Decision procedure, in this order; a later step is read only if every earlier on
   removed; each owner answer has a fixed variant; score-first vs Polychrome-first asked (section 10 Q3); 5 (projection)
   -> 45 x T, parallelism once, W frozen; 6 (LH hidden information, seeding) -> LH0; 7 (NextRound re-resolved, primary
   command, G0 invalid, rescue denominator) -> sections 3, 4, 5.
+- r3 (final round, OBJECT; to the owner with the plan): 1-2 (the offered alternatives Q1 (ii)-only, Q2 A and Q3
+  Polychrome-first were not total, and Polychrome-first would also move Polychrome jokers ahead of ordinary +Mult
+  jokers) -> withdrawn; the plan specifies only the default (section 3 "Owner answers"); another choice is an amendment
+  with a Sol review. 3 (tolerance not transitive) -> exact rationals, global maximum first. 4 (LH canonical key,
+  unknown cards) -> LH0 wording; settled at build and freeze.
