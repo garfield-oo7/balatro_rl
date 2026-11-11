@@ -1,8 +1,10 @@
-# shop06 plan: how far short the agent falls, and a ban on late fading jokers
+# shop06 plan: how far short the agent falls, and a ban on late Popcorn and Ice Cream
 
 Written 11 Nov 2026 by the shop06 planning thread (mcp:d4977a47). Inputs: facts `notes/decisions/shop06_facts.md` (Sol
 facts r1 OBJECT, fixed; r2 AGREE: `notes/decisions/advisor/rust_port/shop06_facts_sol_r{1,2}.md`); owner round 7
-(`notes/decisions/owner_questions.md`, all recommendations taken, 11 Nov about 22:30 SGT). **Status: draft for the
+(`notes/decisions/owner_questions.md`, all recommendations taken, 11 Nov about 22:30 SGT). **Amendment (owner, round 7 follow-up 7a/7b): G2 bans Popcorn and Ice Cream only; Gros Michel is not banned (when it
+dies it unlocks Cavendish, a good buy when no xMult joker is held). The ban is a measurement; if it HELPS, training would
+discourage these buys through a teacher or feature, never a reward term.** **Status: draft for the
 owner's approval (Sol plan r1 OBJECT fixed; r2 AGREE, `advisor/rust_port/shop06_plan_sol_r2.md`). Nothing is built or run before the owner approves it.**
 
 ## 1. Question and hypothesis
@@ -12,7 +14,7 @@ owner's approval (Sol plan r1 OBJECT fixed; r2 AGREE, `advisor/rust_port/shop06_
   look like.
 - **G1 (description, no hypothesis).** When a game ends, how far short of the blind's target does the agent fall, with
   what hands and discards left, and what board? No file records this today (facts gap 1).
-- **G2 hypothesis.** In Antes 4-7 the agent acquires fading jokers (Ice Cream 92%, Popcorn 83%, Gros Michel 68% of the
+- **G2 hypothesis.** In Antes 4-7 the agent acquires the fading jokers Ice Cream and Popcorn (92% and 83% of the
   affordable offers it saw; facts 1d). If those buys cost blinds, forbidding them (everything else its own choice) raises
   blinds per game on the paired panel. A NO MEASURED READING or HURTS does **not** show that hand play or the deal is the
   limit; it only rejects this restriction (Sol r1.8).
@@ -57,7 +59,7 @@ every row of this pass (G1 and the AF rows).
 
 **The rule (frozen in the pre-registration).** In Antes 4-7, ante read as `round_resets.ante` exactly as shop05's rule
 (so the shop after the Ante 3 Boss is in, the shop after the Ante 7 Boss is out; both boundaries tested), in the `shop`
-and `pack_opening` phases, mask every action that would acquire `j_popcorn`, `j_ice_cream` or `j_gros_michel`:
+and `pack_opening` phases, mask every action that would acquire `j_popcorn` or `j_ice_cream`:
 BuyCard of such a shop card and PickPackCard of such a pack card. If the mask would leave no legal action, the rule steps
 aside for that decision: the original legal mask is used unchanged and the step-aside is counted (an originally empty
 mask is a dead end, counted separately). Everything else (selling, buying anything else, rerolls, leaving) stays
@@ -109,7 +111,7 @@ alone. Recording A for s2/s3 would be a budget change and is not in this pass.
 0. **Pick-up.** Read this plan, the facts, round 7, `notes/campaign_protocol.md`; campaign-log `start` row.
 1. **Build** (tests first, `tdd` skill; `blast-radius` before touching `rust_shop_panel.py` / `rust_scripted_shop.py`):
    the recorder wrapper, the AF rule and its counters, `blinds.csv` / `hands.csv` writers, a readout script. Unit tests
-   on 796xxx deals: recorder pass-through identity, one row per blind, gates 2-4; AF masks only the three keys, only in
+   on 796xxx deals: recorder pass-through identity, one row per blind, gates 2-4; AF masks only the two keys, only in
    Antes 4-7 (both boundaries), only acquisitions, steps aside when nothing else is legal; changed-choice computed by
    one forward pass with no policy or RNG side effect, checked against the actual deterministic `predict` (eval mode,
    no-grad, tie handling; Sol plan r2.4); counters correct on hand-built states.
