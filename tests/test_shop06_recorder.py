@@ -3,7 +3,7 @@ notes/decisions/shop06_plan.md section 2 (gates 1-4) and section 4 step 1 (prove
 
 Model tests use shop04c_s1 when its final.zip is in runs/ (the Mac), else shop02_s1; they skip without either.
 The oracle: a wrapper ABOVE the recorder keeps, after the reset and after every step, a fresh
-`canon.to_json_compatible(game.to_dict())`, the phase, the step's action type and its info. Every recorded field is
+`game.to_dict()` (jackdaw's decoded snapshot), the phase, the step's action type and its info. Every recorded field is
 checked against the oracle's snapshot of the step it claims to come from (gate 4), including the boundary cases:
 a beaten Boss (the ante has already moved on at the end step, so the identity must be the entry's), CashOut (resets
 hands, discards and chips: the recorded end values are the pre-CashOut ones), a loss on the last hand, truncation by
@@ -28,8 +28,7 @@ pytest.importorskip("jackdaw.env.action_space", reason="needs jackdaw 0.2.3")
 import blind_recorder as br  # noqa: E402
 import rust_shop_panel as panel  # noqa: E402
 
-MODELS = [("shop04c_s1", ROOT / "runs" / "jackdaw_0.2.3+scoreapi.597d581" / "shop04c_s1" / "final.zip"),
-          ("shop02_s1", ROOT / "runs" / "shop02_s1" / "final.zip")]
+MODELS = [("shop04c_s1", ROOT / "runs" / "jackdaw_0.2.3+scoreapi.597d581" / "shop04c_s1" / "final.zip")]   # the pass's model only
 DEALS = list(range(796601, 796611))                 # the plan's ten traced non-panel games
 
 
@@ -37,7 +36,7 @@ DEALS = list(range(796601, 796611))                 # the plan's ten traced non-
 def trained():
     hit = next(((a, p) for a, p in MODELS if p.exists()), None)
     if hit is None:
-        pytest.skip("no shop04c_s1 / shop02_s1 model in runs/")
+        pytest.skip("no shop04c_s1 model in runs/")
     from sb3_contrib import MaskablePPO
     return MaskablePPO.load(str(hit[1]), device="cpu"), panel.agent_row(hit[0])[1]
 
@@ -53,11 +52,9 @@ class Oracle(gym.Wrapper):
         return self.env.action_masks()
 
     def _read(self, t, info, term, trunc):
-        import test_rs_support  # noqa: F401  (puts canon, the snapshot JSON codec, on the path)
-        import canon
         from balatro_wrappers import run_wrapper_of
         rw = run_wrapper_of(self.env)
-        d = json.loads(json.dumps(canon.to_json_compatible(rw.cache.game.to_dict())))
+        d = rw.cache.game.to_dict()                 # a fresh decoded snapshot, not the recorder's memo
         self.log.append({"step": len(self.log), "phase": rw._phase(), "d": d, "type": t, "info": dict(info),  # noqa: SLF001
                          "term": term, "trunc": trunc})
 
@@ -111,7 +108,6 @@ def test_recorder_on_and_off_play_the_same_ten_games(trained):
 # ------------------------------------------------------------------------------------------------ gates 2-4 (oracle)
 @pytest.fixture(scope="module")
 def recorded(trained):
-    import test_rs_support  # noqa: F401  (canon on the path)
     model, flags = trained
     env, rec, orc = stack(flags, oracle=True)
     games = []

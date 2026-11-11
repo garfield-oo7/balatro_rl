@@ -376,7 +376,7 @@ def test_engine_pack_pick_of_popcorn_is_banned(eng):
 
 
 # ------------------------------------------------------------------------------------------------ 3. trained model
-MODELS = [ROOT / "runs" / "jackdaw_0.2.3+scoreapi.597d581" / "shop04c_s1" / "final.zip", ROOT / "runs" / "shop02_s1" / "final.zip"]
+MODELS = [ROOT / "runs" / "jackdaw_0.2.3+scoreapi.597d581" / "shop04c_s1" / "final.zip"]        # the pass's model only
 
 
 @pytest.fixture(scope="module")
@@ -384,11 +384,12 @@ def trained():
     pytest.importorskip("jackdaw.env.action_space", reason="needs jackdaw 0.2.3")
     path = next((p for p in MODELS if p.exists()), None)
     if path is None:
-        pytest.skip("no shop04c_s1 / shop02_s1 model in runs/")
+        pytest.skip("no shop04c_s1 model in runs/")
     from rust_shop_panel import agent_row
     from sb3_contrib import MaskablePPO
-    agent = "shop04c_s1" if "shop04c" in str(path) else "shop02_s1"
-    return MaskablePPO.load(str(path), device="cpu"), agent_row(agent)[1]
+    model = MaskablePPO.load(str(path), device="cpu")
+    assert getattr(model.policy, "sell_rule", None) is None, "shop04c_s1 carries a sell rule: greedy_pair would refuse it"
+    return model, agent_row("shop04c_s1")[1]
 
 
 def test_greedy_pair_equals_two_predicts_on_real_states_without_side_effects(trained):
@@ -423,3 +424,42 @@ def test_greedy_pair_equals_two_predicts_on_real_states_without_side_effects(tra
             obs, _, term, trunc, _ = env.step(a)
             done = term or trunc
     assert checked > 100 and differ > 50
+
+
+def test_greedy_pair_breaks_ties_exactly_as_predict():
+    """Sol plan r2.4 (tie handling): equal logits everywhere and in blocks; the pair equals two predict calls."""
+    pytest.importorskip("sb3_contrib")
+    import torch as th
+    from sb3_contrib.common.maskable.distributions import MaskableCategoricalDistribution
+
+    class Flat:
+        sell_rule, training = None, True
+
+        def __init__(self, logits):
+            self.l = logits
+
+        def set_training_mode(self, m):
+            self.training = m
+
+        def obs_to_tensor(self, obs):
+            return obs, False
+
+        def get_distribution(self, obs, action_masks=None):
+            d = MaskableCategoricalDistribution(len(self.l))
+            d.proba_distribution(th.tensor([self.l], dtype=th.float32))
+            d.apply_masking(action_masks)
+            return d
+
+    def predict(pol, m):
+        return int(pol.get_distribution(None, m).get_actions(deterministic=True)[0])
+
+    rng = np.random.default_rng(0)
+    for logits in ([0.0] * 8, [1.0, 1.0, 0.0, 1.0, 2.0, 2.0, 0.0, 2.0], [-1e8 + 1, 3.0, 3.0, 3.0, -2.0, 3.0, 0.0, 0.0]):
+        pol = Flat(logits)
+        for _ in range(50):
+            base = rng.random(8) < 0.7
+            base[rng.integers(8)] = True
+            eff = base & (rng.random(8) < 0.6)
+            if not eff.any():
+                eff = base.copy()
+            assert fbr.greedy_pair(NS(policy=pol), None, base, eff) == (predict(pol, base), predict(pol, eff))

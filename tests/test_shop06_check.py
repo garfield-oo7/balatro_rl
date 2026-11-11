@@ -53,3 +53,31 @@ def test_each_broken_invariant_fails(edit, msg):
     j = copy.deepcopy(job())
     edit(j)
     assert any(msg in b for b in chk.gates(j, SEEDS)), chk.gates(j, SEEDS)
+
+
+def _af_folder(base, agent, changed_games, n=300, offset=100_000):
+    import csv as _csv
+    d = base / f"{agent}+shopAF"
+    d.mkdir(parents=True)
+    cols = ["seed"] + [f"af_{k}" for k in chk.__import__("fading_ban_rule").Tracker.COLUMNS]
+    with open(d / "runs.csv", "w", newline="") as f:
+        w = _csv.DictWriter(f, fieldnames=cols)
+        w.writeheader()
+        for i in range(n):
+            w.writerow({"seed": offset + i, **{c: 0 for c in cols[1:]}, "af_changed": int(i < changed_games)})
+
+
+@pytest.mark.parametrize("counts,code", [((30, 31, 90), 0), ((29, 31, 90), 1)])
+def test_exposure_gate_at_30_games_per_copy(tmp_path, counts, code):
+    import argparse
+    for k, c in zip((1, 2, 3), counts):
+        _af_folder(tmp_path, f"shop04c_s{k}", c)
+    a = argparse.Namespace(baseline=str(tmp_path), agents=[f"shop04c_s{k}" for k in (1, 2, 3)], seeds=300, seed_offset=100_000)
+    assert chk.cmd_exposure(a) == code
+
+
+def test_exposure_refuses_an_incomplete_copy(tmp_path):
+    import argparse
+    _af_folder(tmp_path, "shop04c_s1", 50, n=299)
+    a = argparse.Namespace(baseline=str(tmp_path), agents=["shop04c_s1"], seeds=300, seed_offset=100_000)
+    assert chk.cmd_exposure(a) == 2

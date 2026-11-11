@@ -21,8 +21,9 @@ removed, changed, step-asides, dead ends, prior sales and invariant violations.
 
 **readout** (descriptive; decides nothing): for the blind that ends each game (a lost / truncated / dead-end blind
 row), chips / target by ante and Boss vs not, hands and discards left, jokers held; the same for blinds beaten
-narrowly (chips / target below 1.25); the played-hand mix by ante; board composition (jokers, xMult, copy jokers) at
-blind entry by ante, with board_facts.py's labels. `--pair-with` (s1 only, plan section 3 secondary): the same deals
+narrowly (chips / target below NARROW = 1.25, a descriptive cut); the played-hand mix by ante; board composition (jokers, xMult, copy jokers) at
+blind entry by ante, with board_facts.py's labels; per-ante pass rates, money at shop entry by ante, wins; for AF,
+what the AF choice was on changed decisions (replacements). `--pair-with` (s1 only, plan section 3 secondary): the same deals
 in arm A (G1) beside AF.
 """
 from __future__ import annotations
@@ -39,6 +40,7 @@ import numpy as np
 ROOT = Path(__file__).resolve().parents[1]
 FACTS = ROOT / "notes" / "decisions" / "rust_port" / "shop06" / "facts" / "board_facts.py"
 SLOTS = {"Small": 1, "Big": 2, "Boss": 3}
+NARROW = 1.25                # "passed narrowly" (plan section 2 readout): a descriptive cut, chosen before any G1 row
 
 
 def labels() -> tuple[set, set]:
@@ -123,19 +125,29 @@ def cmd_gates(a) -> int:
     return 1 if bad else 0
 
 
+EXPOSURE_GAMES = 30          # pre-registration / plan section 3: a copy is exposed at >= 30 of its 300 games
+
+
 def cmd_exposure(a) -> int:
-    keys = ("removed", "changed", "step_asides", "dead_ends", "prior_sales", "invariant_violations")
+    """Exit 0 when every copy is exposed, 1 otherwise (INADEQUATE EXPOSURE), 2 when a copy's row is incomplete."""
+    import fading_ban_rule as fbr
+    keys = fbr.Tracker.COLUMNS
     verdict_ok = True
+    seeds = set(range(a.seed_offset, a.seed_offset + a.seeds))
     for agent in a.agents:
-        rows = list(csv.DictReader(open(Path(a.baseline) / f"{agent}+shopAF" / "runs.csv")))
+        f = Path(a.baseline) / f"{agent}+shopAF" / "runs.csv"
+        rows = list(csv.DictReader(open(f))) if f.exists() else []
+        if sorted(int(r["seed"]) for r in rows) != sorted(seeds):
+            print(f"{agent}+shopAF: {len(rows)} rows, not exactly the {len(seeds)} panel deals: no exposure reading")
+            return 2
         n = sum(int(r["af_changed"]) > 0 for r in rows)
         tot = {k: sum(int(r[f"af_{k}"]) for r in rows) for k in keys}
-        ok = n >= 30
+        ok = n >= EXPOSURE_GAMES
         verdict_ok &= ok
         print(f"{agent}+shopAF: games with a changed decision {n}/{len(rows)} ({'exposed' if ok else 'BELOW 30'}); "
               + ", ".join(f"{k} {v}" for k, v in tot.items()))
     print("exposure gate:", "MET on every copy" if verdict_ok else "NOT MET -> G2 verdict INADEQUATE EXPOSURE")
-    return 0
+    return 0 if verdict_ok else 1
 
 
 def _ratio(r) -> float:
@@ -158,9 +170,26 @@ def readout(job: dict, xm: set, cp: set) -> list[str]:
         out.append(f"  ante {ante} {'Boss' if boss else 'S/B '}  n {len(rs):4d}  {q[1]:.2f} [{q[0]:.2f}, {q[2]:.2f}]  "
                    f"hands {np.mean([float(r['hands_left']) for r in rs]):.2f}  discards {np.mean([float(r['discards_left']) for r in rs]):.2f}  "
                    f"jokers {np.mean([int(r['n_jokers_end']) for r in rs]):.2f}")
-    narrow = [r for r in job["blinds"] if r["outcome"] == "beaten" and _ratio(r) < 1.25]
-    out.append(f"blinds beaten narrowly (chips/target < 1.25): {len(narrow)} of {sum(r['outcome'] == 'beaten' for r in job['blinds'])}; "
-               f"below 1 (a joker saved the run): {sum(_ratio(r) < 1 for r in narrow)}")
+    narrow = [r for r in job["blinds"] if r["outcome"] == "beaten" and _ratio(r) < NARROW]
+    out.append(f"blinds beaten narrowly (chips/target < {NARROW}, a descriptive cut): {len(narrow)} of "
+               f"{sum(r['outcome'] == 'beaten' for r in job['blinds'])}; below 1 (a joker saved the run): "
+               f"{sum(_ratio(r) < 1 for r in narrow)}")
+    if narrow:
+        out.append(f"  narrow: hands left {np.mean([float(r['hands_left']) for r in narrow]):.2f}, discards left "
+                   f"{np.mean([float(r['discards_left']) for r in narrow]):.2f}, jokers {np.mean([int(r['n_jokers_end']) for r in narrow]):.2f}, "
+                   f"xMult {np.mean([sum(x['key'] in xm for x in json.loads(r['end_board'])) for r in narrow]):.2f}")
+    out.append("per-ante pass rates (blind rows entered, beaten) and money at shop entry by ante (visits):")
+    ent_b = collections.Counter((int(r["ante"]), r["outcome"] == "beaten") for r in job["blinds"])
+    money = collections.defaultdict(list)
+    for row in job["rows"]:
+        for v in row.get("visits", []):
+            money[int(v["ante"])].append(int(v["dollars_in"]))
+    for ante in sorted({k[0] for k in ent_b}):
+        n_in, n_ok = ent_b[(ante, True)] + ent_b[(ante, False)], ent_b[(ante, True)]
+        m = money.get(ante, [])
+        out.append(f"  ante {ante}: entered {n_in}, beaten {n_ok} ({n_ok / max(1, n_in):.1%}); "
+                   f"$ at shop entry {np.mean(m) if m else float('nan'):.1f} over {len(m)} visits")
+    out.append(f"wins {sum(int(r['won']) for r in job['rows'])}")
     mix = collections.defaultdict(collections.Counter)
     for h in job["hands"]:
         mix[h["ante"]][h["hand_type"] or "(none)"] += 1
@@ -196,6 +225,19 @@ def cmd_readout(a) -> int:
             dif = [sum(r["outcome"] == "beaten" for r in fb[s]) - sum(r["outcome"] == "beaten" for r in fa[s]) for s in both]
             lines.append(f"== paired {job['agent']}: AF minus A blinds per deal over {len(both)} deals: mean {np.mean(dif):+.3f}; "
                          f"deals changed {sum(d != 0 for d in dif)}")
+            short = [(s, fa[s][-1], fb[s][-1]) for s in both if fa[s] and fb[s] and fa[s][-1]["outcome"] != "beaten"
+                     and fb[s][-1]["outcome"] != "beaten"]
+            lines.append(f"   deals ending inside a blind in both arms: {len(short)}; final chips/target median A "
+                         f"{np.nanmedian([_ratio(x[1]) for x in short]) if short else float('nan'):.2f}, AF "
+                         f"{np.nanmedian([_ratio(x[2]) for x in short]) if short else float('nan'):.2f}; same final blind index "
+                         f"{sum(x[1]['blind_index'] == x[2]['blind_index'] for x in short)}")
+    if any(j["arm"] == "AF" for j in load(a.results)):
+        lines.append("== AF replacements: the AF choice on changed decisions (key or action type), per copy")
+        for job in load(a.results):
+            if job["arm"] != "AF":
+                continue
+            c = collections.Counter(x["af_key"] or f"type {x['af_type']}" for x in job["af_changes"])
+            lines.append(f"  {job['agent']}: {sum(c.values())} changed; " + ", ".join(f"{k} {v}" for k, v in c.most_common(10)))
     text = "\n".join(lines)
     print(text)
     if a.out:
@@ -213,6 +255,8 @@ def main() -> None:
     e = sub.add_parser("exposure")
     e.add_argument("--baseline", default=str(ROOT / "data" / "jackdaw_0.2.3" / "shop_baseline"))
     e.add_argument("--agents", nargs="+", default=["shop04c_s1", "shop04c_s2", "shop04c_s3"])
+    e.add_argument("--seeds", type=int, default=300)
+    e.add_argument("--seed-offset", type=int, default=100_000)
     r = sub.add_parser("readout")
     r.add_argument("--results", required=True)
     r.add_argument("--pair-with", default=None)
