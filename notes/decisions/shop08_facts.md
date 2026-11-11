@@ -19,7 +19,7 @@ finals, 3 copies per arm, no reward terms; AO on in every later arm at evaluatio
 |---|---|---|
 | Trainer | `scripts/train_ppo_baseline.py`, native route: `NativeVecEnv` (Rust env, Python SB3 learner) | `train_ppo_baseline.py:481`; shop04 prereg `rust_port/shop04/preregistration.md:32` |
 | shop04c recipe | `--init-from runs/jackdaw_0.2.3+scoreapi.597d581/shop03_sK/final.zip --shop-actions --discard-menu --actions 640 --seed-in-prefix --native --native-threads 4 --resume-lr 1e-4 --resume-ent-coef 0.01 --n-envs 5 --torch-threads 2 --timesteps 3002432 --seed K --run-name shop04c_sK`; trains trunk, shop head and critic. Launched by `scripts/shop04_mac_lanes.sh` (trainer call at `:162`) | `shop04/preregistration.md:31-32` |
-| +1M continuation, ready-made | `scripts/shop05_mac_lanes.sh RUN K...` (RUN `shop05c` = plain continuation of shop04c, `shop05m` = + `--am-rule`). It reads each start zip's step counter (s1 3,003,392; s2 3,002,992; s3 3,003,392), sets `--timesteps START+1000000`, gates at START + 250k/500k/750k and final (untrunk, health, stop rules S1-S3), crash recovery `RECOVER=1`. Never run in production: shop05 step 2 was not run | `shop05_mac_lanes.sh:10-21, 42-51`; `shop05/preregistration.md:183-188`; handoff "shop05 closed" |
+| +1M continuation, existing template to adapt for shop08 (Sol r1 finding 7) | `scripts/shop05_mac_lanes.sh RUN K...` (RUN `shop05c` = plain continuation of shop04c, `shop05m` = + `--am-rule`). It reads each start zip's step counter (s1 3,003,392; s2 3,002,992; s3 3,003,392), sets `--timesteps START+1000000`, gates at START + 250k/500k/750k and final (untrunk, health, stop rules S1-S3), crash recovery `RECOVER=1`. Never run in production: shop05 step 2 was not run | `shop05_mac_lanes.sh:10-21, 42-51`; `shop05/preregistration.md:183-188`; handoff "shop05 closed" |
 | Warm start mechanics | `--init-from` makes a new run folder, loads with `MaskablePPO.load(path, env=env, **overrides)`, sets `milestone_anchor` = the zip's counter; `--resume` is crash recovery in the same folder | `train_ppo_baseline.py:373-381, 518-524, 556` |
 | Training-time layers | Python `VecEnvWrapper`s around `NativeVecEnv`: `SpectralLayer` (shop04s) and `SearchLayer` (shop05m, AM) | `train_ppo_baseline.py:486, 492` |
 | Models | shop04c finals at `runs/jackdaw_0.2.3+scoreapi.597d581/shop04c_s{1,2,3}/final.zip` on the Mac (`~/jru/wt_launch`), sha256 4ef81db9 / a7967a0a / 1da68d9e. Not on Linux | `rust_port/shop05/start_models.sha256`; shop07 prereg lines 269-271 |
@@ -102,8 +102,16 @@ order. A board already S- and P-best is left as it is. What a learned shop order
 AO changed the order on 155 / 158 / 173 firings, 5.5-5.9% of firings. Source: `awk -F, 'NR>1 {n++; r[$6]++;
 if($8==1) ch++; if($12!="" && $12>1) nm++} ...'` over `data/jackdaw_0.2.3/shop_baseline/shop04c_sK+shopAO/ao_firings.csv`
 (columns 6 reason, 8 changed, 12 n_max), matching `ao_play.txt`. In AO's driver the rule fires after the agent's own
-decision, on whatever board the agent left (`rust_scripted_shop.py:1121-1132`). If the treatment arm keeps AO on, the
-agent's S-suboptimal orders are overwritten at exit.
+decision, on whatever board the agent left (`rust_scripted_shop.py:1121-1132`).
+
+**Scope of that statement (Sol facts r1 finding 1).** At eligible exits AO forces the final board into the S-maximal,
+minimum-P set. Direct final-order differences can survive within that set (the M/R tie-break depends on the incoming
+order, so AO does not restore one canonical order), on AO no-op boards and outside scope; their scoring value is
+unmeasured. `n_max` counts S ties only; the number of S-and-P ties that survive AO is smaller and not counted here.
+A continuation-trained agent also changes more than order: training updates the whole model
+(`train_ppo_baseline.py:518-522`, `freeze_trunk` false by default; `shop05_mac_lanes.sh:50-51` passes no freeze flag), so
+buys, sales, exit timing, hand play and the boards AO receives can all improve or worsen. A paired treatment/control
+result measures the complete trained recipe, not isolated ordering skill.
 
 ## 3. AO inside training
 
@@ -159,8 +167,8 @@ agent's S-suboptimal orders are overwritten at exit.
   (`runs/shop07_panels/lh_pilot_20261111T121247Z`). **Estimate only:** arm A plays about 13.8 Ante 5+ PlayHand/Discard
   decisions per game (4,137 in 300 G1 games). Command: `awk -F, 'NR>1 && $3>=5 {h+=$18; dsc+=$20} ...'` on
   `shop_baseline/shop04c_s1+ownshopG1/blinds.csv`; column check: 4,473 rows and `hands_played` sum 9,479, equal to
-  the 9,479 rows of hands.csv. That gives roughly 7 CPU-s per routed decision. The pilot deals are not the panel, and LH
-  changes game length. The `seconds` column of `lh_decisions.csv` from the LH run settles it
+  the 9,479 rows of hands.csv. That gives roughly 7 CPU-s per routed decision: an illustrative extrapolation (different policy and deals), not a capacity budget. The pilot deals are not the panel, and LH
+  changes game length. The `seconds` column of `lh_decisions.csv` is elapsed latency (`time.perf_counter`), not CPU time; budget branch C from whole-job elapsed/user/system time plus routed-label counts and the chosen teacher rollout policy (Sol r1 finding 4)
   (`lookahead_hand_rule.py:47-48`, `:195-209`).
 - No `+shopLH` folder has landed in `data/jackdaw_0.2.3/shop_baseline/` at ece861e. LH was launched 14:29:55Z
   (`runs/shop07_panels/lh_20261111T1430Z`, campaign row 415).
@@ -225,7 +233,7 @@ moves the trunk and so the shop head's context.
 - Lookahead as teacher: `design_ideas.md:11-17` ("The oracle is the Level-1 reference and teacher; PPO's job is to
   approximate it without rollouts").
 - Honesty: Sol code r1 finding 1 (`advisor/rust_port/shop07_code_sol_r1.md:3`) states the network sees "legacy previews of
-  hidden card identities and live future rolls" (citing `hand_features.py:33-35,110`, `rust_score.py:47-49,325-327`; not re-checked here). If true, the student network and the LH teacher see different information.
+  hidden card identities and live future rolls" (citing `hand_features.py:33-35,110`, `rust_score.py:47-49,325-327`; not re-checked here). Verified by code inspection (Sol facts r1 finding 9: `hand_features.py:100-114` uses a legacy Scorer; `rust_score.py:46-52,326-329` live-copy future rolls and no face-down removal; LH uses its sanitised view, `lookahead_hand_rule.py:91-100,166-190`): the student network and the LH teacher see different information.
 
 ## Costs and risks per branch
 
@@ -234,7 +242,7 @@ moves the trunk and so the shop head's context.
 | Build components | (1) swap row description, Python + Rust, parity test; (2) shop-only unmask flag in `RunWrapper`, `wrapper_mask`/`EnvConfig`/py_vec, `make_env`, `reevaluate.ROWS`, panel identity; (3) per-visit swap cap, both routes; (4) shop04c weight migration + gates (i) and (ii); (5) swap action-share logging; (6) Mac module rebuild + E_fixtures/cargo/native suites; (7) about six mask tests, new flag-on tests; (8) primary tool base suffix. Optional: AO-in-training layer (section 3) | (1) Rust-route teacher recorder (LH labels, DAgger beta) on non-panel deals; (2) BC from shop04c finals on hand decisions with the shop head kept (new train_bc mode, or port item 3); (3) +1M PPO continuation (existing lanes); (4) combined AO+LH-trained evaluation via `--arms AO`; (5) primary tool base suffix. No Rust rebuild if BC stays in Python |
 | Mac training | about 1 h 5 min for 2 arms x 3 copies x 1M plus gates (section 1), plus any feature slowdown (AM layer: 9%) | label generation dominates: about 103 CPU-s per LH game. At teacher01's size (29,198 decisions) and the estimate of about 7 CPU-s per decision: about 57 CPU-h. The pilot got 2,066.6 / 340.42 = about 6 busy workers out of 10, so about 6 h (all 10 busy) to 9.5 h (pilot efficiency) of wall time (estimate). BC epochs: not measured on this network. Then about 1 h of PPO |
 | Mac evaluation | plain rows (about 5 min per 3 copies, shop05 acceptance) + AO arm about 8 min per 3 copies, per arm | same; plus LH-only diagnostics at 2.6-4.3 h each if repeated |
-| Main risks | AO on at evaluation overwrites S-suboptimal learned orders (section 2); the measurable gain is confined to S ties, no-op boards, Antes 1-2. Swap loops up to the 600 cap without a per-visit cap. -0.02 per swap makes swaps cost reward. Duplicate exchange entries double swap mass. Swap rows past row 32 unmeasured. Order pays off only in the next blind (sparse signal). Copy jokers rarely bought. Migration identity under the old mask | Earlier lookahead clones (teacher01, slot01, gapw01) were worse than PPO + C. 29% tied labels. Slot head off at hand size > 8. Hand BC moves the shared trunk and so the shop head. LH's view differs from the network's inputs. LH's measured gain is without AO (no LH+AO arm), so it may not add to AO's. An online teacher inside native training is not feasible at about 570 steps/s (LH needs wheel `Game` objects) |
+| Main risks | AO at evaluation forces exits into its S-maximal, minimum-P set, so direct learned-order gains survive only within that set, on no-op boards and outside scope (section 2); the result measures the whole trained recipe, not ordering skill alone. Swap loops up to the 600 cap without a per-visit cap. -0.02 per swap makes swaps cost reward. Duplicate exchange entries double swap mass. Swap rows past row 32 unmeasured. Order pays off only in the next blind (sparse signal). Copy jokers rarely bought. Migration identity under the old mask | Earlier lookahead clones (teacher01, slot01, gapw01) were worse than PPO + C. 29% tied labels. Slot head off at hand size > 8. Hand BC moves the shared trunk and so the shop head. LH's view differs from the network's inputs. LH's measured gain is without AO (no LH+AO arm), so it may not add to AO's. An online teacher inside native training is not feasible at about 570 steps/s (LH needs wheel `Game` objects) |
 
 ## Open unknowns
 
@@ -242,13 +250,13 @@ moves the trunk and so the shop head's context.
    `shop04c_sK+shopAO` rows. Q3 option A describes "+1M training vs a plain +1M continuation, both evaluated with AO on".
    These are different controls: the first confounds the change with 1M more steps. Settle with the owner or the plan
    (a plain continuation costs one more 3-copy training arm, about 30 min in parallel lanes).
-2. **Blocking for A: does AO fire after the agent's own swaps in the treatment arm?** If yes, learned order is
-   overwritten except in the residue of section 2. If no, the treatment arm drops a measured +0.311 aid. Settle in the
+2. **Blocking for A: does AO fire after the agent's own swaps in the treatment arm?** If yes, direct learned order
+   survives only as described in section 2 (scope paragraph). If no, the treatment arm drops a measured +0.311 aid. Settle in the
    plan before any build.
 3. Whether AO also runs inside training (round 9 Q4 "follows Q3"): open for both branches.
 4. Whether `step_one` executes a masked swap on the native route, and whether the native snapshot and the wheel
    `to_dict()` give AO the same target. Settle with two Mac tests.
-5. LH cost per decision and per panel game: `seconds` in `lh_decisions.csv` of `lh_20261111T1430Z`.
+5. LH cost per panel game: whole-job elapsed/user/system time of `lh_20261111T1430Z` and its routed-label count (`seconds` in `lh_decisions.csv` is latency only).
 6. Starting swap probability of the shop04c heads on an all-zero row (needs one forward pass on recorded shop states).
 7. Whether any real shop table puts swap rows past row 32 (`shop/table_over_cap/shop` readouts; not summarised).
 8. Whether `record_teacher.py` / `train_bc.py` import on the py-rust023 venv.
@@ -256,3 +264,44 @@ moves the trunk and so the shop head's context.
 10. How much score sits in what the surrogate S does not model (S ties, per-card and held-in-hand stages, chips): the
     room a learned shop order has under AO. Not measured.
 11. Whether `~/jru/shop05_work/module/venv` (module c3ba9118) still exists on the Mac: not checked (Linux box only).
+
+## Additions from Sol facts r1 (`advisor/rust_port/shop08_facts_sol_r1.md`)
+
+Finding 1 (blocking) is applied in section 2 ("Scope of that statement") and the risks table. Findings 4, 7 and 9 are
+applied in place. The rest are requirements the plan must meet:
+
+- **Swap rows (finding 2).** Every represented swap row is the same all-zero row, but only table rows 0-31 reach the shop
+  head; actions at index 32 or more get NEG (`shop_head.py:115-141`). The plan specifies how tables longer than 32 rows
+  are treated and checks that the needed swaps stay usable. The sixth joker is absent from `obs['joker']`, not from the
+  whole observation: shop rows can describe its SellJoker action (`rust_shop_view.py:332-349`).
+- **AO inside training (finding 3).** Section 3 describes the existing APIs, not a tested AO-training layer. Such a layer
+  must handle a swap truncating the game, the terminal observation and reset, reward aggregation and a missing NextRound
+  at the cap. The two Mac parity tests stay.
+- **Hand-BC warm start (finding 5).** `train_bc.py` allows `--init` only for `--policy shop` (`:333-350`); its hand path
+  builds a fresh model (`:369`). Branch C needs a tested hand-BC warm start that keeps shop04c's policy class,
+  observation schema, other weights and PPO continuation metadata. It also needs these choices fixed: teacher rollout
+  policy and beta, data size, non-panel seed ranges, game-level train/validation/test splits, tie handling, which
+  parameters train, loss and critic targets, epoch selection and the post-BC PPO step counter. Freezing the shop-head
+  tensors alone does not keep shop decisions when the shared trunk changes (`shop_head.py:123-125`).
+- **Evaluation tooling (finding 6).** `logs/shop01c_primary.py` needs independent arm and base suffixes, with tests for
+  300-deal coverage, duplicates and all three copies. A combined LH+AO arm would also need stream-recording changes
+  (`rust_shop_panel.py:106-111,334-339`). Plain-row panels are optional for AO-only recording.
+- **Launcher (finding 7).** `shop05_mac_lanes.sh` accepts only shop05c/shop05m (`:28`) and hard-codes names, logs, start
+  models and checks; it defaults to the official-wheel interpreter (`:30-39`), so training needs an explicit PY for a
+  validated native-module venv. +1M ends at START+1,000,960 with these rollouts (shop05 preregistration `:189-196`).
+- **Migration and seed streams (finding 8).** `shop_head.py:166-183` is a SlotHead-to-ShopHead precedent, not a widening
+  of an existing shop_row tensor: the plan maps old columns, keeps all old parameters, initialises new columns on
+  purpose, defines optimizer-state handling and load compatibility. Old-mask equality and new-mask exposure gates stay.
+  Continuation does not restore env episode counters: fresh envs with the same TRAIN prefixes revisit earlier training
+  deals (`train_ppo_baseline.py:480-483,515-524`; `env.rs:148-156,196-208`). The plan keeps the existing convention or
+  sets a new stream namespace for every arm alike; teacher and training deals never overlap the panel.
+
+**Open unknowns 1-2: settled for the plan (Sol r1 design recommendations).**
+1. Primary control for a training treatment: a plain +1M continuation (3 copies, same starts, budget, hyperparameters,
+   module and panel), evaluated with AO on (round 9 Q3). The recorded `shop04c_sK+shopAO` rows stay as a secondary,
+   frozen baseline: "better than today's system" (round 9 Q4). The frozen-only difference is never called the treatment
+   effect.
+2. AO keeps firing after the branch-A agent's own swaps, at the same exits, in treatment and control (round 9 Q4).
+   Bypassing it would be a new treatment needing the owner. Branch A is learned decisions on top of AO; agent swaps and
+   AO swaps are logged separately. AO inside training is a separate factor: it is chosen and pre-registered explicitly,
+   or left out.
