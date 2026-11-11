@@ -471,7 +471,7 @@ def test_target_key_areas_equal_the_event_log_areas():
     pytest.importorskip("jackdaw.env.action_space", reason="needs jackdaw 0.2.3")
     import rust_scripted_shop as rss
     from jackdaw.env import ActionType
-    assert {int(ActionType[n]): a for n, a in rss.TARGET_LIST.items()} == fbr.TARGET_AREA
+    assert {int(ActionType[n].value): a for n, a in rss.TARGET_LIST.items()} == fbr.TARGET_AREA
 
 
 def test_changed_log_names_the_key_of_a_non_acquisition_replacement():
