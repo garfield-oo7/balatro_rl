@@ -1,6 +1,7 @@
 # shop06 on jackdaw 0.2.3: pre-registration (per-blind recorder G1; Popcorn / Ice Cream ban AF)
 
-**DRAFT, not frozen.** Written 11 Nov 2026 by the shop06 build thread (mcp:38af4b58) from the plan
+Status: frozen when its sha256 and commit are in `preregistration.sha256` and the campaign log (after the Sol freeze
+review); until then a draft. Written 11 Nov 2026 by the shop06 build thread (mcp:38af4b58) from the plan
 `notes/decisions/shop06_plan.md`, approved by the owner as written at 142e065 ("1 a 2 b", 11 Nov 2026;
 `notes/decisions/owner_questions.md` "shop06 plan approval"; Sol plan reviews r1 OBJECT fixed, r2 AGREE, r3 AGREE on the
 amendment, `notes/decisions/advisor/rust_port/shop06_plan_sol_r{1,2,3}.md`), the facts `notes/decisions/shop06_facts.md`
@@ -189,7 +190,10 @@ Script: `notes/decisions/rust_port/shop06/build/mac_tests.sh`. Logs: Mac `~/jru/
   rows, 632 hand rows).
 - **Models:** shop04c_s1-3 `final.zip` match `notes/decisions/rust_port/shop05/start_models.sha256`; all three are
   `ShopHeadPolicy` with `sell_rule` None (so `greedy_pair` applies).
-- Code review: SOL_CODE_PLACEHOLDER
+- **Code review:** fresh GPT-6.1-Sol council: r1 OBJECT (two blocking: changed-decision keys; full-board and forced
+  loss/win acceptance), both fixed in f1e047b / a690e6d; r2 AGREE with no open objection on d2089fe
+  (`notes/decisions/advisor/rust_port/shop06_code_sol_r{1,2}.md`). Earlier read-only review-diff:
+  `notes/decisions/rust_port/shop06/build/review_diff_r1.md`. Only documentation changed after the tested a690e6d.
 
 ## The runs (plan step 5; owned by the run thread "shop06 runs"; Mac, official 0.2.3 wheel)
 
