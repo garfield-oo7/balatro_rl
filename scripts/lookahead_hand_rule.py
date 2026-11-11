@@ -21,7 +21,7 @@ context instead of the legacy one:
   indices through the face-up positions. When the hand holds no face-up card, LH keeps the network's choice
   (counted, `no_visible`).
 - **Independent previews**: rust_score's "independent" RNG mode around each decision, its NOPEEK counter started at
-  `seed_base(deal, k)`; every board gets a fresh RNG built from its seed string alone, never from the live game's
+  `seed_base(deal, k)` = deal x 10^12 + k x 10^7 (a decision taking 10^7 seeds or more stops the run); every board gets a fresh RNG built from its seed string alone, never from the live game's
   streams. The hypothetical draws use `np.random.default_rng([deal, k])`. `k` is the game's count of lookahead calls,
   so a choice depends on (deal, k) and the visible state only, not on the chunk, the worker or the resume order.
   The module's previous RNG mode and counter are restored in `finally`, so the network's own menus (copy mode)
@@ -48,7 +48,7 @@ DECISION_COLUMNS = ("seed", "step", "k", "ante", "blind_key", "net_type", "net_t
 
 def config() -> dict[str, Any]:
     return {"version": VERSION, "from_ante": FROM_ANTE, "draws": DRAWS, "depth": DEPTH, "view": "honest",
-            "rng": "independent, NOPEEK base deal*10^9 + k*10^5; draws default_rng([deal, k])",
+            "rng": "independent, NOPEEK base deal*10^12 + k*10^7 (span asserted); draws default_rng([deal, k])",
             "deck": "canonical_key order", "face_down": "removed from the lookahead's copy (absent)",
             "routing": "network first; its PlayHand/Discard replaced; other actions kept",
             "no_visible": "network's choice kept"}
@@ -73,8 +73,11 @@ def player_view(d: dict[str, Any]) -> tuple[dict[str, Any], list[int]]:
     return v, visible
 
 
+SEED_SPAN = 10**7                      # NOPEEK seeds reserved per decision (asserted)
+
+
 def seed_base(deal: int, k: int) -> int:
-    return int(deal) * 10**9 + int(k) * 10**5
+    return int(deal) * 10**12 + int(k) * SEED_SPAN
 
 
 class ViewLive:
@@ -104,60 +107,9 @@ def honest_best_play(live: Any, hand: list, combos: list[tuple[int, ...]]) -> tu
 
 
 def honest_lookahead(draws: int, depth: int, seed: int = 0):
-    """rust_baselines.Lookahead whose searches score with `honest_best_play` (the bodies are rust_baselines' own;
-    only the scoring call differs)."""
+    """`rust_baselines.Lookahead` (its own search code) scoring every node with `honest_best_play`."""
     import rust_baselines as rb
-    from hand_combos import keep_sets, structural_combos
-
-    class HonestLookahead(rb.Lookahead):
-        def greedy_playout(self, live, hand, deck, hands_left, need):
-            while hands_left > 0:
-                c, s = honest_best_play(live, hand, structural_combos(hand))
-                need -= s
-                if need <= 0:
-                    return 1.0
-                hands_left -= 1
-                if hands_left == 0:
-                    break
-                new, deck = self.draw(deck, len(c))
-                hand = [h for i, h in enumerate(hand) if i not in c] + new
-            return 0.0
-
-        def value(self, live, hand, deck, hands_left, discards_left, need, depth):
-            best, s = honest_best_play(live, hand, structural_combos(hand))
-            if s >= need:
-                return 1.0
-            if hands_left == 0:
-                return 0.0
-            if depth == 0:
-                return self.greedy_playout(live, hand, deck, hands_left, need)
-            return max(v for _, v in self.options(live, hand, deck, hands_left, discards_left, need, depth, best, s))
-
-        def options(self, live, hand, deck, hands_left, discards_left, need, depth, best, s):
-            acts = []
-            if hands_left - 1 == 0:
-                v = 1.0 if s >= need else 0.0
-            else:
-                v = 0.0
-                for _ in range(self.draws):
-                    new, rest = self.draw(deck, len(best))
-                    nh = [h for i, h in enumerate(hand) if i not in best] + new
-                    v += self.value(live, nh, rest, hands_left - 1, discards_left, need - s, depth - 1)
-                v /= self.draws
-            acts.append((("play", best), v))
-            if discards_left > 0:
-                for keep in keep_sets(hand, best):
-                    disc = tuple(i for i in range(len(hand)) if i not in keep)
-                    v = 0.0
-                    for _ in range(self.draws):
-                        new, rest = self.draw(deck, len(disc))
-                        nh = [hand[i] for i in keep] + new
-                        v += self.value(live, nh, rest, hands_left, discards_left - 1, need, depth - 1)
-                    v /= self.draws
-                    acts.append((("discard", disc), v))
-            return acts
-
-    return HonestLookahead(draws, depth, seed)
+    return rb.Lookahead(draws, depth, seed, scorer=honest_best_play)
 
 
 class LookaheadHand:
@@ -206,20 +158,18 @@ class LookaheadHand:
             self.counts["no_visible"] += 1
             return None
         live = ViewLive(rw.cache.game, view)
-        prev_mode, prev_counter = rs._rng_mode, rs._nopeek_seeds  # noqa: SLF001
-        rs.set_rng_mode("independent", seed_base(self.deal, k))
         self.look.rng = np.random.default_rng([self.deal, k])
-        try:
+        with rs.rng_context("independent", seed_base(self.deal, k)) as used:
             best, s = honest_best_play(live, hand, list(offered_play))
             if s >= need or discards_left == 0:
-                return offered_play[best]
-            acts = self.look.options(live, hand, deck, hands_left, discards_left, need, self.look.depth, best, s)
-            (kind, target), _ = max(acts, key=lambda kv: (kv[1], kv[0][0] == "play"))
-            if kind == "play":
-                return offered_play[best]
-            return ScriptedPlayer.pick_discard(offered_disc, target, offered_play, best)
-        finally:
-            rs._rng_mode, rs._nopeek_seeds = prev_mode, prev_counter  # noqa: SLF001
+                out = offered_play[best]
+            else:
+                acts = self.look.options(live, hand, deck, hands_left, discards_left, need, self.look.depth, best, s)
+                (kind, target), _ = max(acts, key=lambda kv: (kv[1], kv[0][0] == "play"))
+                out = offered_play[best] if kind == "play" else ScriptedPlayer.pick_discard(offered_disc, target, offered_play, best)
+        assert used["used"] < SEED_SPAN, f"LH: {used['used']} preview seeds in one decision (span {SEED_SPAN})"
+        self.seeds_used = used["used"]
+        return out
 
     def note(self, seed: int, step: int, k: int, d: dict, table: list, a_net: int, a_lh: int | None, n_visible: int,
              seconds: float) -> None:

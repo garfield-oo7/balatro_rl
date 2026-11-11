@@ -376,15 +376,21 @@ def fire(env, rw, seed: int, step: int, visit: int, null: bool = False) -> Firin
         choice = None if reason else target(board)
         plan = [] if choice is None else [("L", i) for i in swap_plan(choice.perm)]
     rec.reason = reason
+    moves, cur = [], [j.sid for j in board]                          # (direction, sort_id of the joker that moves)
+    for direction, i in plan:
+        moves.append((direction, cur[i]))
+        j = i - 1 if direction == "L" else i + 1
+        cur[i], cur[j] = cur[j], cur[i]
     inner = rw.env._inner                                            # noqa: SLF001
     prev = rw.scripted
     rw.scripted = True
     try:
-        for direction, i in plan:
+        for direction, moving in moves:
             table = rw.action_table
-            g = rs3.snapshot_of(rw.cache).d["areas"]["jokers"]
+            g = [int(c["sort_id"]) for c in rs3.snapshot_of(rw.cache).d["areas"]["jokers"]]
+            assert g.count(moving) == 1, f"AO: joker {moving} not on the board (seed {seed}, step {step})"
+            i = g.index(moving)                                      # the swap is chosen by the moving joker's id
             t = SWAP_LEFT if direction == "L" else SWAP_RIGHT
-            moving = int(g[i]["sort_id"])
             idx = [k for k, fa in enumerate(table) if int(fa.action_type) == t and fa.entity_target == i]
             assert len(idx) == 1, f"AO: swap entry {t}:{i} not in the table (seed {seed}, step {step})"
             a = idx[0]

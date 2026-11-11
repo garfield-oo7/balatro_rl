@@ -270,3 +270,18 @@ def test_antes_1_to_4_equal_arm_a_and_a_shadow_lh_plays_arm_as_game(trained, mon
     first = lh["lh_log"][0]["step"] if lh["lh_log"] else len(tr_l)
     assert tr_l[:first] == tr_a[:first]               # identical up to the first replaced decision (Antes 1-4 included)
     assert lh["lh_decisions"] >= lh["lh_replaced"] > 0 and lh["masked_taken"] == 0 and lh["agent_steps"] == lh["steps"]
+
+
+def test_rng_context_restores_after_an_exception():
+    import rust_score as rs
+    mode, counter = rs.rng_mode(), rs._nopeek_seeds  # noqa: SLF001
+    with pytest.raises(RuntimeError):
+        with rs.rng_context("independent", 5) as used:
+            assert rs.take_seed() == "NOPEEK5"
+            raise RuntimeError("x")
+    assert used["used"] == 1 and rs.rng_mode() == mode and rs._nopeek_seeds is counter  # noqa: SLF001
+
+
+def test_seed_span_is_respected(ref):
+    _, _, lh = ref
+    assert 0 < lh.seeds_used < lhr.SEED_SPAN

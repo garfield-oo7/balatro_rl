@@ -312,8 +312,9 @@ def evaluate_hand(played: list) -> HandEval:
 
 # --- lookahead -------------------------------------------------------------
 class Lookahead:
-    def __init__(self, draws: int = 6, depth: int = 2, seed: int = 0):
+    def __init__(self, draws: int = 6, depth: int = 2, seed: int = 0, scorer=None):
         self.draws, self.depth = draws, depth
+        self.scorer = scorer               # shop07 LH: another best_play (the honest view); None = best_play
         self.rng = np.random.default_rng(seed)
 
     def _draw_idx(self, n: int, k: int) -> np.ndarray:
@@ -327,7 +328,7 @@ class Lookahead:
 
     def greedy_playout(self, live, hand: list, deck: list, hands_left: int, need: int) -> float:
         while hands_left > 0:
-            c, s = best_play(live, hand, structural_combos(hand))
+            c, s = (self.scorer or best_play)(live, hand, structural_combos(hand))
             need -= s
             if need <= 0:
                 return 1.0
@@ -339,7 +340,7 @@ class Lookahead:
         return 0.0
 
     def value(self, live, hand: list, deck: list, hands_left: int, discards_left: int, need: int, depth: int) -> float:
-        best, s = best_play(live, hand, structural_combos(hand))
+        best, s = (self.scorer or best_play)(live, hand, structural_combos(hand))
         if s >= need:
             return 1.0
         if hands_left == 0:

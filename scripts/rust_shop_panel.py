@@ -207,7 +207,8 @@ def run_job(job: tuple, ckpt: str | None = None, tag: str = "", offer_log: bool 
                 f.write(json.dumps({"thresholds": th, "identity": ident, "row": rows[-1], "events": ev, "hand_events": env.events,
                                     **({"offers": of} if offer_log else {}), **got, "seconds": time.perf_counter() - t1}) + "\n")
     return {"agent": agent, "arm": arm, "model": model_path, "identity": ident, "rows": rows, "events": events, "hand_events": hand_events,
-            "offers": offers, "offer_log": offer_log, **extra, "seconds": seconds + time.perf_counter() - t0}
+            "offers": offers, "offer_log": offer_log,
+            **{k: [] for k in (*AO_STREAMS, *LH_STREAMS)}, **extra, "seconds": seconds + time.perf_counter() - t0}
 
 
 def _run_job_ckpt(args: tuple) -> dict:
@@ -253,6 +254,7 @@ def merge_chunks(results: list[dict]) -> list[dict]:
 
 
 def summarize(res: dict) -> dict:
+    import joker_order_rule as jor
     import rust_scripted_shop as rss
     rows = res["rows"]
     b = np.array([r["blinds"] for r in rows])
@@ -276,14 +278,12 @@ def summarize(res: dict) -> dict:
                                                                      "prior_sales", "invariant_violations")}
            if res["arm"] == "AF" else {}),
         **({"af_games_changed": sum(1 for r in rows if r.get("af_changed", 0) > 0)} if res["arm"] == "AF" else {}),
-        **({f"ao_{k}": sum(r.get(f"ao_{k}", 0) for r in rows) for k in ("firings", "changing_firings", "swaps", "unreadable",
-                                                                     "noop_lt2", "noop_gt6", "noop_pinned", "noop_dagger",
-                                                                     "noop_baseball")}
+        **({f"ao_{k}": sum(r.get(f"ao_{k}", 0) for r in rows) for k in jor.Tracker.COLUMNS}
            if res["arm"] == "AO" else {}),
         **({"ao_games_changed": sum(1 for r in rows if r.get("ao_changing_firings", 0) > 0),
             "truncated": sum(1 for g in res.get("game_end", []) if g.get("outcome") == "truncated")}
            if res["arm"] in ("AO", "LH") else {}),
-        **({f"lh_{k}": sum(r.get(f"lh_{k}", 0) for r in rows) for k in ("decisions", "replaced", "changed")}
+        **({f"lh_{k}": sum(r.get(f"lh_{k}", 0) for r in rows) for k in ("decisions", "replaced", "changed", "no_visible")}
            if res["arm"] == "LH" else {}),
         **{f"score_{k}": sum(r.get(f"score_{k}", 0) for r in rows) for k in rss.SCORE_CHECK},
     }

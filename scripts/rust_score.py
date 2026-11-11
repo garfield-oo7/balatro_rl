@@ -135,6 +135,22 @@ def api_available() -> bool:
                                           "debug_clear_forced_selection"))
 
 
+@contextmanager
+def rng_context(mode: str, seed_base: int = 0):
+    """A block in RNG `mode` with the NOPEEK counter started at `seed_base`; the previous mode and counter object are
+    restored afterwards, whatever happens (shop07 LH: independent previews around one decision while the network's own
+    menus keep their mode). Yields a dict that holds `used`, the seeds taken in the block, once the block has ended."""
+    global _rng_mode, _nopeek_seeds
+    prev = (_rng_mode, _nopeek_seeds)
+    info: dict[str, int] = {}
+    set_rng_mode(mode, seed_base)
+    try:
+        yield info
+    finally:
+        info["used"] = next(_nopeek_seeds) - seed_base
+        _rng_mode, _nopeek_seeds = prev
+
+
 def take_seed() -> str | None:
     """The consumption point: in independent mode the next "NOPEEK<n>" (the counter advances); in copy mode None."""
     if _rng_mode == "copy":

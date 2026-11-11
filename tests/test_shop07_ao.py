@@ -518,6 +518,7 @@ SETS = [
     [("j_blueprint", None), ("j_brainstorm", None), ("j_joker", None), ("j_cavendish", "holo")],
     [("j_brainstorm", "polychrome"), ("j_blueprint", "holo"), ("j_gros_michel", None), ("j_cavendish", None)],
     [("j_swashbuckler", None), ("j_stencil", None), ("j_abstract", "holo"), ("j_blueprint", None), ("j_joker", None)],
+    [("j_gros_michel", None), ("j_brainstorm", None), ("j_gros_michel", None), ("j_cavendish", None)],   # plan Q2 board
 ]
 
 
@@ -585,3 +586,46 @@ def test_engine_copies_and_reader_per_key(eng, key):
     got = certify(key)
     if not got:
         pytest.skip(f"{key}: no crafted hand triggers it (reader from the source table only)")
+
+
+def test_engine_plan_q2_layout_choice(eng):
+    """Plan section 10 Q2 with the engine (base mult 1 on a one-card High Card): Brainstorm copying a +15 beats the
+    x3-leftmost layout, and the search picks a layout the engine scores as its best of all 24."""
+    import rust_score as rs
+    g0 = round_game()
+    spec = [("j_cavendish", None), ("j_gros_michel", None), ("j_gros_michel", None), ("j_brainstorm", None)]
+    by_engine = {}
+    for perm in itertools.permutations(range(4)):
+        g = engine_board(g0, [spec[i] for i in perm])
+        by_engine[perm] = F(repr(g.preview_play((0,)).mult))
+    assert by_engine[(1, 3, 2, 0)] == (1 + 15 + 15 + 15) * 3 and by_engine[(0, 1, 2, 3)] == (3 + 30) * 3
+    d = rs.game_to_dict(engine_board(g0, spec))
+    board = [jor.classify(c, jor.board_ctx(d)) for c in d["areas"]["jokers"]]
+    assert by_engine[jor.target(board).perm] == max(by_engine.values())
+
+
+# ------------------------------------------------------------------------------------------------ 5. check script
+def test_check_script_paths_on_real_games(trained, tmp_path):
+    """shop07_check on two non-panel deals per arm: same (A vs A), validity and exposure (AO), readout-ao run and
+    report; validity fails on an incomplete panel, as it must."""
+    import json
+    from argparse import Namespace as NS
+    from dataclasses import asdict
+
+    import rust_scripted_shop as rss
+    import rust_shop_panel as panel
+    import shop07_check as chk
+    th = asdict(rss.THRESHOLDS)
+    res = {}
+    for arm in ("A", "AO"):
+        r = panel.merge_chunks([panel.run_job(("shop04c_s1", arm, 2, 797013, th))])
+        res[arm] = tmp_path / f"{arm}.json"
+        json.dump({"thresholds": th, "seed_offset": 797013, "n": 2, "results": r}, open(res[arm], "w"))
+    assert chk.cmd_same(NS(results=str(res["A"]), other=str(res["A"]))) == 0
+    assert chk.cmd_validity(NS(results=str(res["AO"]), seeds=2, seed_offset=797013, control=None)) == 1   # one job of three
+    job = json.load(open(res["AO"]))["results"][0]
+    assert chk.validity(job, range(797013, 797015)) == []
+    assert chk.validity(job, range(797013, 797016))                                                  # a missing deal fails
+    assert chk.cmd_exposure(NS(results=str(res["AO"]))) == 2                                         # 2 games < 30
+    assert chk.cmd_readout_ao(NS(results=str(res["AO"]), control=str(res["A"]), out=str(tmp_path / "r.txt"))) == 0
+    assert "AO minus A" in (tmp_path / "r.txt").read_text()

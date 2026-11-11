@@ -157,8 +157,17 @@ def cmd_validity(a) -> int:
     seeds = range(a.seed_offset, a.seed_offset + a.seeds)
     bad = []
     js = [j for j in res["results"] if j["arm"] in ("AO", "LH")]
+    ctl = {j["agent"]: j for j in jobs(load(a.control), "A")} if a.control else {}
     for job in js:
         b = validity(job, seeds)
+        if job["arm"] == "LH" and ctl:                   # plan section 5 LH0: Antes 1-4 identical to arm A's
+            mine, theirs = by_seed(job["blinds"]), by_seed(ctl[job["agent"]]["blinds"])
+            early = lambda rows: [r for r in rows if int(r["ante"]) <= 4]  # noqa: E731
+            diff = [s for s in mine if early(mine[s]) != early(theirs.get(s, []))]
+            print(f"{job['agent']}/LH: Antes 1-4 blind rows equal to G0's on {len(mine) - len(diff)} of {len(mine)} deals")
+            b += [f"{job['agent']}/LH deal {s}: Ante 1-4 blind rows differ from G0's" for s in diff]
+        elif job["arm"] == "LH":
+            b.append(f"{job['agent']}/LH: --control (G0 results) is required for the Antes 1-4 check")
         print(f"{job['agent']}/{job['arm']}: {'valid' if not b else f'{len(b)} failures'}; games {len(job['rows'])}, "
               f"masked_taken {sum(r['masked_taken'] for r in job['rows'])}, dead ends {sum(r['dead_end'] for r in job['rows'])}, "
               f"truncated {sum(1 for g in job['game_end'] if g['outcome'] == 'truncated')}")
@@ -230,8 +239,17 @@ def cmd_readout_ao(a) -> int:
             k[f"noop_{f['reason']}" if f["reason"] else "ran"] += 1
             if f["s_before"]:
                 k["s_up"] += int(Fraction(f["s_after"]) > Fraction(f["s_before"]))
+        reached = collections.Counter()                  # games with a shop exit in scope at each ante
+        for s, fs in by_seed(log).items():
+            for ante in {int(f["ante"]) for f in fs}:
+                reached[ante] += 1
         for ante, k in sorted(by_ante.items()):
-            out.append(f"  ante {ante}: " + ", ".join(f"{x} {v}" for x, v in sorted(k.items())))
+            out.append(f"  ante {ante}: " + ", ".join(f"{x} {v}" for x, v in sorted(k.items()))
+                       + f"; per game with a firing at this ante ({reached[ante]}): firings {k['firings'] / reached[ante]:.2f}, "
+                       f"swaps {k['swaps'] / reached[ante]:.2f}")
+        trans = collections.Counter((f["copies_before"], f["copies_after"]) for f in log if f["copies_before"] and int(f["changed"]))
+        for (b, x), n in trans.most_common(10):
+            out.append(f"  copy targets changed ({n}x): {b}  =>  {x}")
         ran = [f for f in log if not f["reason"] and f["s_before"]]
         if ran:
             gain = [float(Fraction(f["s_after"]) / Fraction(f["s_before"])) for f in ran if Fraction(f["s_before"]) > 0]
@@ -320,6 +338,7 @@ def main() -> None:
     v.add_argument("--results", required=True)
     v.add_argument("--seeds", type=int, default=300)
     v.add_argument("--seed-offset", type=int, default=100_000)
+    v.add_argument("--control", default=None, help="G0 results.json (required for LH: the Antes 1-4 check)")
     e = sub.add_parser("exposure")
     e.add_argument("--results", required=True)
     for name in ("readout-ao", "readout-lh"):
