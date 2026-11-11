@@ -59,7 +59,8 @@ def _af_folder(base, agent, changed_games, n=300, offset=100_000):
     import csv as _csv
     d = base / f"{agent}+shopAF"
     d.mkdir(parents=True)
-    cols = ["seed"] + [f"af_{k}" for k in chk.__import__("fading_ban_rule").Tracker.COLUMNS]
+    import fading_ban_rule as fbr
+    cols = ["seed"] + [f"af_{k}" for k in fbr.Tracker.COLUMNS]
     with open(d / "runs.csv", "w", newline="") as f:
         w = _csv.DictWriter(f, fieldnames=cols)
         w.writeheader()
