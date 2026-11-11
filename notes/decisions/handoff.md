@@ -1,3 +1,28 @@
+# Handoff (updated 11 Nov 2026 by the shop05 build thread)
+
+## Current: shop05 step 1 done, NO MEASURED READING; stopped by the frozen branch rule, waiting on the owner
+- Pre-registration (frozen): `notes/decisions/rust_port/shop05/preregistration.md` (sha256 1dbf1015..., freeze commit
+  370ac66, Sol freeze r2 AGREE standing in for the owner's approval). Plan `notes/decisions/shop05_plan.md`.
+- Campaign log: `notes/decisions/jackdaw_rust_upgrade_campaign.tsv` (this pass: rows from 2026-11-10; step 1 from
+  2026-11-11T00:39:44Z).
+- Step 1 (no training; shop04c_s1-3 x arms A, AM, AR on panel deals 100000-100299; Mac 08:39-08:57 SGT): primary AM minus A
+  +0.031 +/- 0.169 (CI -0.138 to +0.200), NO MEASURED READING -> no step 2. AR minus A +0.201 +/- 0.168 is descriptive.
+  Arm A identical to the recorded shop04c games on 900. Joker-sale review flag fired (20.4%); every sale examined by
+  script (`results/step1_sales_review.*`): no money-making sell/buy cycle, 18% round trips that lose money.
+- Results: `notes/decisions/rust_port/shop05/results/` (step1_primary, step1_secondary_AR, step1_readouts, step1_am_sales,
+  step1_sales_review, step1_logs). Data: `data/jackdaw_0.2.3/` (per_seed, eval_summary, eval_histogram,
+  shop_baseline/shop04c_s*+{ownshop,shopAM,shopAR}, offers.csv).
+- Write-up: lab-notebook entry 45 (main `site/lab_notebook.html`, id `shop05-shop-search-step1`, interim until the
+  results review agrees), Rust card on the results page, README row "shop05 step 1".
+- Reviews: results `notes/decisions/advisor/rust_port/shop05_step1_results_sol_r1.md` (OBJECT: sales examination and
+  wording; both fixed), r2 pending.
+- Heartbeat: deleted (shop05-step1-heartbeat, 11 Nov). Nothing runs on either machine. Mac `~/jru/wt_launch` clean.
+- Open owner items: (1) what next: close AM (recommended) / pre-register AR on new deals / study the shop head's buying in
+  Antes 4-7 (recommended next pass); (2) override the branch rule and train AM anyway (recommended: no); (3) post the
+  jackdaw bug report (`notes/decisions/rust_port/shop04/crash/upstream_issue_draft.md`, Sol r2 AGREE) with the snapshot.
+
+The round-6 handoff follows, unchanged.
+
 # Handoff (updated 11 Nov 2026 by the round-6 questions thread mcp:b29a43f5)
 
 ## Current: shop05 build (plan approved)
