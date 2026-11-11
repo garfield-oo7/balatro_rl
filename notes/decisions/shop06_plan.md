@@ -5,7 +5,7 @@ facts r1 OBJECT, fixed; r2 AGREE: `notes/decisions/advisor/rust_port/shop06_fact
 (`notes/decisions/owner_questions.md`, all recommendations taken, 11 Nov about 22:30 SGT). **Amendment (owner, round 7 follow-up 7a/7b): G2 bans Popcorn and Ice Cream only; Gros Michel is not banned (when it
 dies it unlocks Cavendish, a good buy when no xMult joker is held). The ban is a measurement; if it HELPS, training would
 discourage these buys through a teacher or feature, never a reward term.** **Status: draft for the
-owner's approval (Sol plan r1 OBJECT fixed; r2 AGREE, `advisor/rust_port/shop06_plan_sol_r2.md`). Nothing is built or run before the owner approves it.**
+owner's approval (Sol plan r1 OBJECT fixed; r2 AGREE; amendment reviewed in r3 AGREE, `advisor/rust_port/shop06_plan_sol_r3.md`). Nothing is built or run before the owner approves it.**
 
 ## 1. Question and hypothesis
 
@@ -111,7 +111,7 @@ alone. Recording A for s2/s3 would be a budget change and is not in this pass.
 0. **Pick-up.** Read this plan, the facts, round 7, `notes/campaign_protocol.md`; campaign-log `start` row.
 1. **Build** (tests first, `tdd` skill; `blast-radius` before touching `rust_shop_panel.py` / `rust_scripted_shop.py`):
    the recorder wrapper, the AF rule and its counters, `blinds.csv` / `hands.csv` writers, a readout script. Unit tests
-   on 796xxx deals: recorder pass-through identity, one row per blind, gates 2-4; AF masks only the two keys, only in
+   on 796xxx deals: recorder pass-through identity, one row per blind, gates 2-4; AF masks only the two keys (and otherwise-legal Gros Michel acquisitions stay available in shop and pack phases; Sol plan r3.3), only in
    Antes 4-7 (both boundaries), only acquisitions, steps aside when nothing else is legal; changed-choice computed by
    one forward pass with no policy or RNG side effect, checked against the actual deterministic `predict` (eval mode,
    no-grad, tie handling; Sol plan r2.4); counters correct on hand-built states.
