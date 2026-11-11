@@ -1,0 +1,19 @@
+AGREE
+
+1. **Non-blocking — r1.1 is resolved; no approved comparison is lost.** Approved `notes/decisions/shop07_plan.md:93-97` requires each copy's recorded game results and copy 1's six G1 files. `scripts/shop07_check.py:47-56,125-147` now compares every copy by deal on seed/blinds/ante/won/steps/dead_end, retains copy 1's six byte comparisons, and adds copies 2–3's extra differences only to `diag`, never `bad`; the return code depends only on `bad`. Outcome as ante/won/dead_end is faithful to the existing recorded runs-row contract: those fields come directly from terminal info (`scripts/rust_scripted_shop.py:1181-1182`), and the original copies 2–3 runs.csv headers contain no separate outcome field. `won` also preserves the per-deal win comparison. Copy 1 additionally retains explicit recorder outcomes through game_end.csv. Inspection of all six headers under `data/jackdaw_0.2.3/shop_baseline/shop04c_s1+ownshopG1/` confirms no timing column; byte equality preserves every required non-timing column. The preregistration describes precisely this split (`notes/decisions/rust_port/shop07/preregistration.md:280-286`).
+
+   Wanted: retain these gating and diagnostic boundaries; no corrective change required.
+
+2. **Non-blocking — the regression fixture covers the reported fix; one stale docstring remains.** `tests/test_shop07_ao.py:652-694` checks clean PASS, an events-only diagnostic difference still passing, a copy-3 steps difference failing, and a copy-1 hands difference failing. I inspected but did not execute it; the Mac pass is recorded at `notes/decisions/jackdaw_rust_upgrade_campaign.tsv:392`. The previous review-diff disposition is explicitly superseded (`notes/decisions/rust_port/shop07/build/review_diff_r1.md:70-76`). However, `scripts/shop07_check.py:11-15` still describes all copies' extra byte comparisons as gating. This is stale documentation, not executable behaviour or an ambiguity in the frozen procedure.
+
+   Wanted: optionally update that module docstring to match cmd_g0; do not change the gate.
+
+3. **Non-blocking — approved rule, commands and verdict order remain intact.** Comparing plan sections 3–5 at `40ffae1` with `preregistration.md:21-145` yields identical text after heading-depth normalisation. AO still selects the exact S maximum, then P/M/R (`scripts/joker_order_rule.py:290-297`); LH still uses the fixed placeholder and unconditional routed substitution (`scripts/lookahead_hand_rule.py:71-100,160-193`; `scripts/rust_scripted_shop.py:1096-1106`). Run flags/defaults, chunking and recorder names agree with `scripts/rust_shop_panel.py:218-253,301-339,394-405`. Exact-copy validation, validity/completeness and distinct-deal exposure remain in `scripts/shop07_check.py:70-83,172-254`. The written G0 → validity/completeness → exposure → primary order (`preregistration.md:309-318`) precedes the explicit primary command; its names and copies-mean interval agree with `logs/shop01c_primary.py:28-34,43-73`. No new researcher choice or blocking discrepancy found.
+
+   Wanted: enforce the written ordering before interpreting statistics; preserve INVALID RUN/amendment handling and the frozen verdict rules.
+
+4. **Non-blocking — LH timing and remaining freeze prerequisites are explicit.** `preregistration.md:125-139,273-277,296-305` preserves the frozen 20 non-panel deals, W, startup-inclusive timing, 45×T ≤ 4 hours, repeat-at-new-W requirement and no-panel fallback. Final clean-clone acceptance remains an operational prerequisite, explicitly assigned to the freeze row (`:253-260`), not evidence supplied by this review.
+
+   Wanted: record green final acceptance, then sha256 + commit before the timing pilot or any panel game. No further blocking objection to freezing this preregistration.
+
+Reviewed HEAD `97c17d9f7840770b52f9310ea59e8d4e86206f1f`, including its delta and surrounding contracts. Static review only: no Python, tests, builds or games; only this report written.

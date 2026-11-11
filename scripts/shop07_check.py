@@ -8,11 +8,12 @@
     shop07_check.py readout-ao --results AO/results.json --control G0/results.json
     shop07_check.py readout-lh --results LH/results.json --control G0/results.json
 
-**g0** (decision procedure step 1): each copy's arm A replay equals its recorded games: copy 1 equals the G1 folder
-(`shop04c_s1+ownshopG1`) in runs.csv, events.csv, hand_events.csv, blinds.csv, hands.csv and game_end.csv; copies 2
-and 3 equal `shop04c_sK+ownshop` in runs.csv, events.csv, hand_events.csv and visits.csv. The replay is written with
-the recording code (`rust_shop_panel.record`, into a temporary folder) and compared file by file, byte for byte (none
-of these files holds a timing column). Exit 1 on any difference.
+**g0** (decision procedure step 1): each copy's arm A replay, written with the recording code (`rust_shop_panel.record`,
+into a temporary folder), equals its recorded games. Gating: every copy's runs.csv matches deal for deal on
+G0_RUN_COLUMNS (blinds, outcome = ante/won/dead_end, steps, wins), and copy 1 equals the G1 folder
+(`shop04c_s1+ownshopG1`) byte for byte in runs.csv, events.csv, hand_events.csv, blinds.csv, hands.csv and game_end.csv
+(none holds a timing column). Not gating (Sol freeze r1.1): copies 2-3 against `shop04c_sK+ownshop` byte for byte in
+runs.csv, events.csv, hand_events.csv and visits.csv, printed as DIAG lines. Exit 1 on a gating difference.
 
 **Every command first requires exactly one job of the intended arm for each of shop04c_s1-s3 and nothing else
 (missing, duplicate, unknown or other-arm jobs fail: INVALID RUN), for the treatment and for the G0 control.
