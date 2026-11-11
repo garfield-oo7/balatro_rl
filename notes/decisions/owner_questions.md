@@ -253,3 +253,13 @@ design deferred; any training proposal comes back to the owner.
 
 
 Round 7 closed (11 Nov 2026, about 22:30 SGT): all recommendations taken; Q5 answered in full. Next: `notes/decisions/shop06_plan.md`, Sol plan review, then the owner's approval before any build.
+
+### Round 7 follow-up: the G2 mechanic (owner, 11 Nov 2026, after the plan's Sol r2 AGREE)
+Owner: "I am [not] sure if ban is the right mechanic ... if you don't already have an x mult then taking gros michel is a
+decent idea since after it expires it unlocks cavendish. But do discourage purchase of popcorn and ice cream."
+Plan approval is on hold until these are answered; any change is a plan amendment with one more Sol round (r3).
+
+| # | Question | Kind | Options | Recommendation | Owner's answer | Rule taken |
+|---|---|---|---|---|---|---|
+| 7a | How G2 treats Popcorn and Ice Cream in Antes 4-7 (test time only, no training) | blocking | A. Ban (they cannot be taken), as a measurement: "would the agent do better without these buys?" If HELPS, a later training pass teaches the shop head to avoid them (teacher or feature, never a reward term). B. Discourage: lower the agent's preference for taking them by a fixed amount (a logit penalty, e.g. ln 10, frozen before results; the shop01c3 sell rule used ln 3 the same way); it still takes them when it prefers them strongly. Smaller effect, so the 30-game exposure gate may fail. C. Both, as two arms, A primary and B descriptive (about 11 more Mac minutes per copy) | A (clearest yes/no on whether these buys cost blinds; "discourage" is what training would do afterwards) | | |
+| 7b | Gros Michel | blocking | A. Drop it from G2 (the owner endorses it when no xMult joker is held, and it unlocks Cavendish when it dies); record the conditional rule for a later pass. B. Conditional: block Gros Michel only while an xMult joker is held | A (keeps G2 one clean question; the conditional rule needs the xMult list frozen and tested) | | |

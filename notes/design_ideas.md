@@ -113,3 +113,7 @@ Asked: in Antes 4-7, holding a Pair/Two Pair board of flat jokers, which of the 
 Facts behind the question: `notes/decisions/shop06_facts.md` section 1 (agent buys Constellation 0/45, Campfire 0/29,
 Baseball Card 2/33 of affordable Ante 4-7 offers; Ice Cream 92%, Popcorn 83%). Use: candidate test-time rules, teacher
 labels or features for a later pass, never reward terms.
+
+- **Gros Michel (owner, 11 Nov): a decent buy when no xMult joker is held**: when it dies (1 in 6 per round) it
+  unlocks Cavendish (X3 mult) in the shop pool (`centers.json` `yes_pool_flag: gros_michel_extinct`). The agent buys
+  Cavendish 20 of 20 times when offered late (shop06 facts F9). **Discourage Popcorn and Ice Cream** late (owner).
