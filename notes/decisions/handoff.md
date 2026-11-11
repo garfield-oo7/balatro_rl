@@ -1,6 +1,6 @@
 # Handoff (updated 11 Nov 2026 by the shop06 build thread mcp:38af4b58)
 
-## Current: shop06 CLOSED (HURTS); next pass in a questions thread
+## Current: shop06 CLOSED (HURTS; Sol close-out r1 AGREE); next pass in a questions thread
 - Pre-registration (frozen): `notes/decisions/rust_port/shop06/preregistration.md` (sha256 b5a9fedd..., freeze commit 4bfe3b3,
   Sol freeze r1 AGREE). Plan `notes/decisions/shop06_plan.md` (owner-approved at 142e065). Campaign log
   `notes/decisions/jackdaw_rust_upgrade_campaign.tsv` (this pass from 2026-11-11T07:11Z, phase tags start/build/test/review/freeze/...).
@@ -17,14 +17,14 @@
 - Reviews: code `advisor/rust_port/shop06_code_sol_r{1,2}.md` (OBJECT fixed, AGREE); freeze `shop06_freeze_sol_r1.md`
   (AGREE); results `shop06_results_sol_r1.md` (AGREE with wording corrections, applied). review-diff
   `rust_port/shop06/build/review_diff_r1.md`.
-- Write-up: entry 46 (main `site/lab_notebook.html`, id `shop06-fading-ban`), shop06 table on the Rust card, main 4141859;
+- Write-up: entry 46 (main `site/lab_notebook.html`, id `shop06-fading-ban`), shop06 table on the Rust card, main 4141859, wording corrections a7396dc and later;
   README row "shop06". Published: http://lostcase.taile462c1.ts.net:8080/lab_notebook.html and
   http://lostcase.taile462c1.ts.net:8080/results_dashboard.html
 - Machines: nothing runs. Mac `~/jru/wt_launch` clean at 9edf123 (local branch shop06); panel caches
   `runs/shop06_panels/{g1_20261111T0811Z,af_20261111T0815Z}` there; scratch `~/jru/shop06_work/` (test clones, timing,
   page build); attic `~/jru/attic/wt_launch_20261111_shop06`. Linux: busy with other work (owner): git and edits only.
 - Heartbeat: deleted by the run thread ("shop06 runs" mcp:19b48c7e, settled). Nothing pushed.
-- Next: the questions thread for the next pass (launched by the build thread; one round; facts -> advisor -> plan ->
+- Next: the questions thread "shop07 questions" (mcp:c3624158-4065-4cae-8f25-b1a43f898a7d; launched by the build thread; one round; facts -> advisor -> plan ->
   owner approval). Candidates: joker reordering in the shop (owner round 7 Q6: next pass); a branching sell-and-buy vs
   keep test; why discards go unused late; whether the 64 MB of recorder CSVs stay in git.
 - Not ours: the jackdaw #49 upstream fix (thread "jackdaw #49 fix", mcp:5a294d7d).
