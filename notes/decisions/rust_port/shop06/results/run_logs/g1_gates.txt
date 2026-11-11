@@ -1,0 +1,7 @@
+== gate 1
+  shop04c_s1 A: runs columns compared 21 (new only: []); event columns compared; visit columns compared 20 (timing excluded: ['decision_seconds', 'valuation_seconds']); new identity keys ['recorder'] = [{'version': 1, 'streams': ['blinds', 'hands', 'game_end']}]
+shop04c_s1 A vs data/jackdaw_0.2.3/shop_baseline/shop04c_s1+ownshop: IDENTICAL (300 deals)
+GATE1_EXIT 0
+== gates 2-3
+shop04c_s1/A: 300 games, 4473 blind rows, 9479 hand rows: PASS
+GATES23_EXIT 0

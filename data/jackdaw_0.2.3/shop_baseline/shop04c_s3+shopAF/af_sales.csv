@@ -1,0 +1,162 @@
+seed,step,visit,sold,n_jokers,offers,changed_step
+100003,74,11,j_clever,5,j_supernova j_ice_cream,75
+100003,77,11,j_joker,5,j_supernova j_ice_cream j_clever j_raised_fist j_superposition,80
+100003,79,11,j_scholar,5,j_supernova j_ice_cream,80
+100003,81,11,j_supernova,5,j_ice_cream,82
+100006,45,9,j_greedy_joker,5,j_misprint j_ice_cream,48
+100006,47,9,j_bloodstone,5,j_ice_cream,48
+100014,124,17,j_selzer,5,j_hallucination j_popcorn,125
+100014,126,17,j_hallucination,5,j_popcorn,127
+100017,81,11,j_greedy_joker,5,c_high_priestess j_chaos j_even_steven j_burglar j_obelisk j_popcorn,82
+100018,73,12,j_stencil,6,j_invisible j_lusty_joker,79
+100018,75,12,j_invisible,6,j_lusty_joker,79
+100018,78,12,j_even_steven,6,c_venus j_popcorn,79
+100018,79,12,j_hanging_chad,5,c_venus j_popcorn,80
+100021,88,14,j_clever,5,j_hologram j_ice_cream,89
+100028,97,15,j_scholar,5,j_ice_cream c_saturn,98
+100029,61,10,j_even_steven,5,j_popcorn j_ice_cream,62
+100037,61,10,j_joker,5,j_ice_cream j_mime,62
+100043,78,13,j_ramen,5,j_pareidolia j_ice_cream,79
+100043,81,13,j_turtle_bean,5,j_pareidolia j_ice_cream,82
+100045,93,13,j_mystic_summit,6,j_ice_cream c_hanged_man,94
+100045,94,13,j_blackboard,5,j_ice_cream c_hanged_man,95
+100051,52,10,j_even_steven,5,j_popcorn j_ramen,53
+100051,54,10,j_ramen,5,j_popcorn,55
+100051,79,14,j_sock_and_buskin,5,j_ice_cream,80
+100053,60,11,j_scary_face,5,j_banner j_popcorn,63
+100053,62,11,j_blue_joker,5,j_popcorn,63
+100057,79,13,j_photograph,5,j_splash j_popcorn,80
+100057,81,13,j_splash,5,j_popcorn,82
+100058,82,14,j_even_steven,5,j_acrobat j_popcorn,83
+100059,88,13,j_hanging_chad,5,j_gros_michel j_ice_cream,89
+100059,96,14,j_swashbuckler,5,j_acrobat j_popcorn,97
+100062,51,9,j_smiley,5,j_ice_cream j_sixth_sense,52
+100062,53,9,j_sixth_sense,5,j_ice_cream,54
+100069,130,18,j_seeing_double,5,j_ice_cream c_earth,131
+100073,68,9,j_greedy_joker,5,j_stuntman j_ice_cream,71
+100073,70,9,j_lusty_joker,5,j_ice_cream,71
+100073,73,9,j_blackboard,5,j_ice_cream,74
+100073,98,13,j_splash,5,j_popcorn j_rocket,99
+100074,68,10,j_clever,5,j_popcorn j_red_card,69
+100074,117,16,j_scholar,5,j_popcorn j_droll,118
+100074,119,16,j_droll,5,j_popcorn,120
+100085,111,16,j_seeing_double,5,j_raised_fist j_duo,117
+100085,113,16,j_bull,5,j_duo,117
+100085,116,16,j_duo,5,j_seance j_popcorn,117
+100088,72,12,j_raised_fist,5,c_venus j_popcorn,73
+100088,75,12,j_crazy,5,c_venus j_popcorn,76
+100091,83,13,j_ramen,5,c_jupiter j_ice_cream,84
+100097,111,13,j_even_steven,5,j_gros_michel j_diet_cola,115
+100097,114,13,j_seeing_double,5,j_joker j_ice_cream,115
+100097,116,13,j_joker,5,j_ice_cream,117
+100098,78,12,j_square,6,j_ice_cream j_smeared,79
+100098,80,12,j_smeared,6,j_ice_cream,81
+100098,81,12,j_shoot_the_moon,5,j_ice_cream,82
+100101,90,13,j_seeing_double,5,j_delayed_grat j_popcorn,91
+100101,92,13,j_delayed_grat,5,j_popcorn,93
+100104,104,16,j_ramen,5,j_ice_cream j_mail,105
+100104,106,16,j_mail,5,j_ice_cream,107
+100105,75,13,j_bull,5,j_ancient j_ice_cream,76
+100105,77,13,j_ancient,5,j_ice_cream,78
+100105,102,16,j_scary_face,5,j_rough_gem j_popcorn,103
+100109,74,12,j_sly,5,j_matador j_popcorn,75
+100111,97,15,j_hanging_chad,5,j_abstract j_popcorn,98
+100111,99,15,j_swashbuckler,5,j_popcorn,100
+100111,117,17,j_blue_joker,5,j_wily j_popcorn,118
+100111,119,17,j_wily,5,j_popcorn,120
+100112,72,10,j_erosion,5,j_popcorn j_crazy,73
+100112,74,10,j_crazy,5,j_popcorn,75
+100117,60,9,j_merry_andy,5,j_joker j_ice_cream,61
+100117,62,9,j_joker,5,j_ice_cream,63
+100117,65,9,j_business,5,j_ice_cream,66
+100117,82,11,j_scholar,5,j_hallucination j_popcorn,83
+100117,85,11,j_mad,5,j_hallucination j_popcorn,86
+100117,87,11,j_hallucination,5,j_popcorn,88
+100117,119,15,j_trousers,5,c_mars j_ice_cream,120
+100120,80,14,j_half,5,j_red_card j_ice_cream,81
+100121,82,12,j_gros_michel,5,j_fortune_teller j_ice_cream,83
+100126,67,9,j_devious,5,j_ice_cream j_hallucination,68
+100128,117,16,j_ride_the_bus,5,j_gluttenous_joker j_ice_cream,118
+100128,119,16,j_gluttenous_joker,5,j_ice_cream,120
+100128,122,16,j_photograph,5,j_ice_cream,123
+100142,98,14,j_smiley,5,j_popcorn j_trio,99
+100143,58,9,j_astronomer,5,j_ice_cream j_devious,59
+100143,60,9,j_devious,5,j_ice_cream,61
+100147,119,14,j_bull,5,j_merry_andy j_popcorn,120
+100147,121,14,j_merry_andy,5,j_popcorn,122
+100149,62,9,j_joker,5,j_half j_popcorn,63
+100149,64,9,j_scholar,5,j_popcorn,65
+100149,75,10,j_smiley,5,j_credit_card j_ice_cream,76
+100151,102,17,j_onyx_agate,5,j_ice_cream j_constellation,103
+100156,62,9,j_lusty_joker,5,j_popcorn,63
+100160,68,11,j_gluttenous_joker,5,j_ice_cream j_dusk,69
+100160,117,17,j_odd_todd,5,j_popcorn j_even_steven,118
+100160,119,17,j_even_steven,5,j_popcorn,120
+100162,62,9,j_clever,5,j_ice_cream j_sixth_sense,63
+100163,82,13,j_shoot_the_moon,5,j_splash j_popcorn,83
+100163,84,13,j_splash,5,j_popcorn,85
+100163,87,13,j_raised_fist,5,j_popcorn,88
+100163,108,16,j_devious,5,j_ice_cream,109
+100165,67,13,j_raised_fist,5,j_popcorn c_empress,68
+100166,88,11,j_mad,5,j_acrobat j_ice_cream,89
+100166,90,11,j_acrobat,5,j_ice_cream,91
+100170,63,10,j_hanging_chad,5,j_popcorn c_hanged_man,64
+100170,66,10,j_jolly,5,j_popcorn c_hanged_man j_zany j_clever j_superposition,69
+100170,68,10,j_clever,5,j_popcorn c_hanged_man,69
+100184,100,13,j_photograph,5,c_saturn j_popcorn,101
+100185,83,14,j_odd_todd,5,j_rough_gem j_ice_cream,84
+100185,133,19,j_blue_joker,5,j_popcorn j_greedy_joker,134
+100185,135,19,j_greedy_joker,5,j_popcorn,136
+100185,138,19,j_gros_michel,5,j_popcorn j_even_steven j_8_ball j_juggler,141
+100185,140,19,j_even_steven,5,j_popcorn,141
+100190,118,19,j_abstract,6,j_popcorn c_fool,119
+100199,83,12,j_ramen,5,c_strength j_ice_cream,84
+100199,112,14,j_flower_pot,5,c_magician j_vagabond j_swashbuckler j_acrobat j_ice_cream j_wrathful_joker,113
+100201,84,14,j_swashbuckler,5,j_fortune_teller j_ice_cream,85
+100201,86,14,j_fortune_teller,5,j_ice_cream,87
+100204,79,13,j_supernova,5,j_ice_cream j_odd_todd,80
+100204,81,13,j_onyx_agate,5,j_ice_cream,82
+100204,91,14,j_odd_todd,5,j_popcorn j_hallucination,92
+100206,93,13,j_devious,5,j_family j_popcorn,94
+100207,73,11,j_scholar,5,j_oops j_popcorn,74
+100210,92,14,j_baseball,5,j_popcorn j_photograph,93
+100210,94,14,j_photograph,5,j_popcorn,95
+100211,61,12,j_droll,5,j_fortune_teller j_popcorn,62
+100213,88,14,j_odd_todd,5,j_banner j_droll,92
+100213,91,14,j_misprint,5,c_fool j_popcorn,92
+100215,64,10,j_joker,5,j_credit_card j_ice_cream,65
+100215,94,13,j_seeing_double,5,c_neptune j_chaos j_mail j_joker j_popcorn j_merry_andy,95
+100218,71,13,j_shoot_the_moon,5,j_marble j_ice_cream,72
+100222,128,17,j_seeing_double,5,c_venus j_ice_cream,129
+100226,99,16,j_scholar,5,j_popcorn j_supernova,100
+100226,101,16,j_supernova,5,j_popcorn,102
+100232,64,10,j_stencil,5,j_popcorn j_runner,65
+100235,84,13,j_mystic_summit,5,j_ice_cream,85
+100238,70,10,j_arrowhead,5,c_hermit j_ice_cream,71
+100238,95,13,j_blue_joker,5,j_ice_cream c_neptune,96
+100239,99,14,j_misprint,5,c_earth j_ice_cream,100
+100239,102,14,j_gluttenous_joker,5,c_earth j_ice_cream,103
+100241,77,12,j_scary_face,6,j_shoot_the_moon j_ice_cream,78
+100241,79,12,j_shoot_the_moon,6,j_ice_cream,80
+100246,100,16,j_raised_fist,5,j_certificate j_popcorn,101
+100249,94,15,j_ramen,5,j_popcorn j_trio,95
+100252,72,11,j_scholar,5,j_erosion j_ice_cream,73
+100263,86,14,j_ice_cream,5,j_banner j_popcorn,89
+100263,88,14,j_arrowhead,5,j_popcorn,89
+100265,54,9,j_smiley,5,j_ramen,58
+100265,57,9,j_mad,5,j_juggler j_ice_cream,58
+100268,55,9,j_sly,5,j_popcorn j_hanging_chad,56
+100268,57,9,j_photograph,5,j_popcorn,58
+100270,99,14,j_stencil,5,c_hanged_man j_ice_cream,100
+100274,105,14,j_ramen,5,j_drunkard j_popcorn,106
+100287,66,10,j_odd_todd,5,j_ice_cream j_bootstraps,67
+100287,68,10,j_card_sharp,5,j_ice_cream,69
+100287,122,16,j_walkie_talkie,5,j_arrowhead j_ring_master,127
+100287,126,16,j_bootstraps,6,j_ice_cream,127
+100287,127,16,j_arrowhead,5,j_ice_cream,128
+100289,123,17,j_jolly,5,j_ice_cream,124
+100294,60,9,j_gluttenous_joker,5,j_ice_cream,61
+100295,111,17,j_jolly,5,j_hanging_chad j_popcorn,112
+100295,113,17,j_hanging_chad,5,j_popcorn,114
+100297,72,12,j_ancient,5,j_droll j_popcorn,73
+100297,74,12,j_droll,5,j_popcorn,75

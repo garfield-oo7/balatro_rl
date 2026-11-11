@@ -1,0 +1,52 @@
+{
+ "model": "runs/jackdaw_0.2.3+scoreapi.597d581/shop04c_s3/final.zip",
+ "model_sha256": "1da68d9e67e31c8310180e896582313df9cb8bdd2daf90e1a0f1432b273aa6ed",
+ "engine": {
+  "version": "0.2.3",
+  "wheel": "jackdaw-0.2.3-cp312-abi3-macosx_11_0_arm64.whl",
+  "wheel_sha256": "cded1ff536fd55edd5ef2499b4710f5123916c282f1970b669793437c17c4cd1"
+ },
+ "flags": {
+  "actions": 640,
+  "discard_menu": true,
+  "honest_menu": true,
+  "shop_actions": true
+ },
+ "bell_guard": 1,
+ "af": {
+  "version": 1,
+  "keys": [
+   "j_ice_cream",
+   "j_popcorn"
+  ],
+  "antes": [
+   4,
+   5,
+   6,
+   7
+  ],
+  "phases": [
+   "shop",
+   "pack_opening"
+  ],
+  "actions": [
+   "BuyCard",
+   "PickPackCard"
+  ],
+  "ante_source": "round_resets.ante",
+  "fallback": "original mask when nothing else is legal (step-aside)"
+ },
+ "recorder": {
+  "version": 1,
+  "streams": [
+   "blinds",
+   "hands",
+   "game_end"
+  ]
+ },
+ "thresholds": {
+  "buy_bar": 0.01,
+  "swap_margin": 0.3,
+  "econ_discount": 0.5
+ }
+}
