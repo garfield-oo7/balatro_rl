@@ -260,7 +260,7 @@ RUST_CARD = (
     '</table></div>'
     '<p class="read"><b>How to read it (entry 46).</b> Blinds per game, paired game seed by game seed, &plusmn; the 95% interval. '
     'No training: the three shop04c networks play the panel with buying or picking Popcorn and Ice Cream blocked in Antes 4&ndash;7 (Gros Michel and selling still allowed). '
-    'The ban made them worse. In most affected games it blocked the second half of a swap: the agent had just sold a joker from a full board to make room, so it entered the next blind a joker short. '
+    'The ban made them worse. In most affected games the first decision it changed came right after the agent sold a joker from a full board, consistent with interrupting a sell-then-buy swap; in copy 1 the agent often entered the next blind with fewer jokers. '
     'This rejects the restriction; it does not show that the two jokers are good buys. '
     'A new per-blind recorder (copy 1) shows late games lost on the last hand at a median 0.70&ndash;0.86 of the target, with five jokers and some discards unused.</p>'
     '<div class="tablewrap"><table>'
