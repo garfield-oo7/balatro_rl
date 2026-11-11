@@ -1,0 +1,9 @@
+shop04c_sK+shopAO own shop minus shop04c_sK own shop, paired per panel seed (greedy rows, data/jackdaw_0.2.3/per_seed.csv)
+seed 1: 14.26 vs 13.92; d +0.337 +/- 0.128 (CI +0.209 to +0.464); better 42 / worse 5 / same 253; sd 1.13
+   wins: shop04c_s1+shopAO [100056, 100060, 100154, 100236, 100279]; shop04c_s1 [100056, 100154, 100236, 100279]; new [100060]; lost []
+seed 2: 14.45 vs 14.17; d +0.277 +/- 0.179 (CI +0.098 to +0.455); better 39 / worse 11 / same 250; sd 1.58
+   wins: shop04c_s2+shopAO [100231, 100236, 100279]; shop04c_s2 [100231, 100236, 100279]; new []; lost []
+seed 3: 14.69 vs 14.37; d +0.320 +/- 0.160 (CI +0.160 to +0.480); better 45 / worse 9 / same 246; sd 1.41
+   wins: shop04c_s3+shopAO [100178, 100279]; shop04c_s3 [100138]; new [100178, 100279]; lost [100138]
+copies-mean over 3 seeds: +0.311 +/- 0.106 (CI +0.205 to +0.417)
+VERDICT (shop04c vs shop04c): HELPS

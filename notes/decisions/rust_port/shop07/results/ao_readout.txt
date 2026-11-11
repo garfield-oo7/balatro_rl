@@ -1,0 +1,61 @@
+shop04c_s1: AO minus A +0.337 +/- 0.128 (CI +0.209 to +0.464); games changed 47, better 42, worse 5; wins AO [100056, 100060, 100154, 100236, 100279] vs A [100056, 100154, 100236, 100279]
+  ante 3: changed 54, firings 836, noop_baseball 18, noop_dagger 3, ran 815, s_up 51, swaps 100; per game with a firing at this ante (280): firings 2.99, swaps 0.36
+  ante 4: changed 38, firings 800, noop_baseball 15, noop_dagger 3, ran 782, s_up 38, swaps 69; per game with a firing at this ante (269): firings 2.97, swaps 0.26
+  ante 5: changed 38, firings 636, noop_baseball 12, noop_dagger 2, noop_lt2 1, ran 621, s_up 35, swaps 71; per game with a firing at this ante (226): firings 2.81, swaps 0.31
+  ante 6: changed 19, firings 348, noop_baseball 6, ran 342, s_up 18, swaps 32; per game with a firing at this ante (129): firings 2.70, swaps 0.25
+  ante 7: changed 6, firings 135, noop_baseball 3, ran 132, s_up 6, swaps 11; per game with a firing at this ante (50): firings 2.70, swaps 0.22
+  ante 8: changed 0, firings 45, ran 45, s_up 0, swaps 0; per game with a firing at this ante (16): firings 2.81, swaps 0.00
+  copy targets changed (1x): j_brainstorm@4->j_supernova  =>  j_brainstorm@4->j_swashbuckler
+  copy targets changed (1x): j_brainstorm@3->j_swashbuckler  =>  j_brainstorm@3->j_supernova
+  copy targets changed (1x): j_brainstorm@1->j_swashbuckler  =>  j_brainstorm@2->j_popcorn
+  copy targets changed (1x): j_blueprint@4->-  =>  j_blueprint@3->j_swashbuckler
+  copy targets changed (1x): j_blueprint@2->j_swashbuckler  =>  j_blueprint@3->j_ramen
+  copy targets changed (1x): j_brainstorm@4->-  =>  j_brainstorm@4->j_misprint
+  copy targets changed (1x): j_brainstorm@4->-  =>  j_brainstorm@4->j_half
+  copy targets changed (1x): j_brainstorm@4->-  =>  j_brainstorm@4->j_ramen
+  copy targets changed (1x): j_brainstorm@4->-  =>  j_brainstorm@4->j_jolly
+  surrogate after / before over 2737 firings that ran: mean 1.023, median 1.000, share raised 0.054
+  copy jokers: 50 firings with one; copying nothing before 9, after 4
+  pass rate per blind entered, ante: AO vs A: 1 890/895 vs 890/895; 2 863/878 vs 863/878; 3 825/836 vs 825/836; 4 757/800 vs 749/799; 5 539/636 vs 510/611; 6 269/348 vs 236/316; 7 101/135 vs 77/102; 8 34/45 vs 27/36
+  first blind after a changing firing: 155; AO chips/target median 1.252, beaten 141; same blind in A reached 140, median 1.268, beaten 130
+shop04c_s2: AO minus A +0.277 +/- 0.179 (CI +0.098 to +0.455); games changed 50, better 39, worse 11; wins AO [100231, 100236, 100279] vs A [100231, 100236, 100279]
+  ante 3: changed 53, firings 848, noop_baseball 6, ran 842, s_up 50, swaps 116; per game with a firing at this ante (283): firings 3.00, swaps 0.41
+  ante 4: changed 41, firings 807, noop_baseball 7, ran 800, s_up 40, swaps 74; per game with a firing at this ante (271): firings 2.98, swaps 0.27
+  ante 5: changed 37, firings 655, noop_baseball 7, ran 648, s_up 34, swaps 79; per game with a firing at this ante (235): firings 2.79, swaps 0.34
+  ante 6: changed 16, firings 379, ran 379, s_up 15, swaps 27; per game with a firing at this ante (139): firings 2.73, swaps 0.19
+  ante 7: changed 7, firings 134, ran 134, s_up 7, swaps 13; per game with a firing at this ante (52): firings 2.58, swaps 0.25
+  ante 8: changed 4, firings 48, ran 48, s_up 4, swaps 6; per game with a firing at this ante (17): firings 2.82, swaps 0.35
+  copy targets changed (1x): j_brainstorm@0->-  =>  j_brainstorm@1->j_half
+  copy targets changed (1x): j_brainstorm@4->j_supernova  =>  j_brainstorm@4->j_swashbuckler
+  copy targets changed (1x): j_brainstorm@1->-  =>  j_brainstorm@2->j_abstract
+  copy targets changed (1x): j_brainstorm@1->j_abstract  =>  j_brainstorm@2->j_gros_michel
+  copy targets changed (1x): j_brainstorm@2->j_misprint  =>  j_brainstorm@2->j_abstract
+  copy targets changed (1x): j_blueprint@4->-  =>  j_blueprint@3->j_gros_michel
+  copy targets changed (1x): j_brainstorm@4->j_ride_the_bus  =>  j_brainstorm@3->j_misprint
+  copy targets changed (1x): j_brainstorm@4->-  =>  j_brainstorm@4->j_gros_michel
+  copy targets changed (1x): j_brainstorm@2->-  =>  j_brainstorm@3->j_abstract
+  surrogate after / before over 2851 firings that ran: mean 1.026, median 1.000, share raised 0.053
+  copy jokers: 46 firings with one; copying nothing before 6, after 1
+  pass rate per blind entered, ante: AO vs A: 1 883/890 vs 883/890; 2 860/870 vs 860/870; 3 836/848 vs 838/848; 4 771/807 vs 768/811; 5 559/655 vs 537/635; 6 292/379 vs 266/356; 7 99/134 vs 75/106; 8 34/48 vs 24/32
+  first blind after a changing firing: 158; AO chips/target median 1.316, beaten 150; same blind in A reached 144, median 1.250, beaten 128
+shop04c_s3: AO minus A +0.320 +/- 0.160 (CI +0.160 to +0.480); games changed 54, better 45, worse 9; wins AO [100178, 100279] vs A [100138]
+  ante 3: changed 71, firings 851, noop_baseball 17, ran 834, s_up 66, swaps 142; per game with a firing at this ante (284): firings 3.00, swaps 0.50
+  ante 4: changed 41, firings 807, noop_baseball 18, ran 789, s_up 41, swaps 64; per game with a firing at this ante (271): firings 2.98, swaps 0.24
+  ante 5: changed 32, firings 666, noop_baseball 9, noop_gt6 1, ran 656, s_up 30, swaps 57; per game with a firing at this ante (233): firings 2.86, swaps 0.24
+  ante 6: changed 23, firings 405, noop_gt6 1, ran 404, s_up 20, swaps 44; per game with a firing at this ante (149): firings 2.72, swaps 0.30
+  ante 7: changed 6, firings 163, noop_baseball 1, noop_gt6 2, ran 160, s_up 5, swaps 12; per game with a firing at this ante (62): firings 2.63, swaps 0.19
+  ante 8: changed 0, firings 45, ran 45, s_up 0, swaps 0; per game with a firing at this ante (17): firings 2.65, swaps 0.00
+  copy targets changed (2x): j_blueprint@2->j_card_sharp  =>  j_blueprint@3->j_card_sharp
+  copy targets changed (1x): j_brainstorm@4->-  =>  j_brainstorm@4->j_abstract
+  copy targets changed (1x): j_brainstorm@1->-  =>  j_brainstorm@2->j_joker
+  copy targets changed (1x): j_brainstorm@1->j_joker  =>  j_brainstorm@2->j_half
+  copy targets changed (1x): j_brainstorm@4->-  =>  j_brainstorm@3->j_half
+  copy targets changed (1x): j_blueprint@4->-  =>  j_blueprint@3->j_ramen
+  copy targets changed (1x): j_blueprint@3->-  =>  j_blueprint@2->j_swashbuckler
+  copy targets changed (1x): j_blueprint@2->-  =>  j_blueprint@1->j_misprint
+  copy targets changed (1x): j_blueprint@2->-  =>  j_blueprint@2->j_card_sharp
+  copy targets changed (1x): j_blueprint@1->j_card_sharp  =>  j_blueprint@2->j_card_sharp
+  surrogate after / before over 2888 firings that ran: mean 1.025, median 1.000, share raised 0.056
+  copy jokers: 102 firings with one; copying nothing before 17, after 5
+  pass rate per blind entered, ante: AO vs A: 1 891/896 vs 891/896; 2 860/871 vs 860/871; 3 838/851 vs 837/850; 4 769/807 vs 765/807; 5 582/666 vs 550/646; 6 318/405 vs 284/362; 7 118/163 vs 100/141; 8 30/45 vs 23/36
+  first blind after a changing firing: 173; AO chips/target median 1.458, beaten 167; same blind in A reached 162, median 1.304, beaten 153
