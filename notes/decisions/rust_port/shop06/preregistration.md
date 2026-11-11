@@ -190,7 +190,7 @@ Script: `notes/decisions/rust_port/shop06/build/mac_tests.sh`. Logs: Mac `~/jru/
   recorded rows and shop05 step 1). Models: `runs/jackdaw_0.2.3+scoreapi.597d581/shop04c_s{1,2,3}/final.zip`, sha256
   checked against `notes/decisions/rust_port/shop05/start_models.sha256` before each pass.
 - **Commands** (after the freeze; from `~/jru/wt_launch` at the frozen commit, clean; PY =
-  `~/jru/venvs/py-rust023/bin/python`; W workers from `scripts/machine.py`, shop05 used 12, `--worker-threads 1
+  `~/jru/venvs/py-rust023/bin/python`; W workers from `scripts/machine.py` at launch (9 on 11 Nov), `--worker-threads 1
   --chunks 4`). Two passes per row, as shop05 step 1, because `--record` itself runs only the blinds-level arm-A check:
   1. **G1 play:** `$PY scripts/rust_shop_panel.py --agents shop04c_s1 --arms A --workers W --worker-threads 1 --chunks 4
      --out runs/shop06_panels/g1_<stamp> --fresh --offer-log` (300 games, no `--record`).
