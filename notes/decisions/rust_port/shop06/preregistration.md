@@ -161,7 +161,27 @@ G1 recorder (`scripts/blind_recorder.py`, VERSION 1, every arm of `rust_shop_pan
 
 ## Acceptance before any panel row (plan steps 1-2; done before the freeze)
 
-ACCEPTANCE_PLACEHOLDER
+All on the Mac, in scratch clones of `~/jru/wt_launch` (d7b0e73) plus a bundle of this branch, interpreter
+`~/jru/venvs/py-rust023` (official 0.2.3 wheel), models through a `runs/` symlink; `~/jru/wt_launch` itself untouched.
+Script: `notes/decisions/rust_port/shop06/build/mac_tests.sh`. Logs: Mac `~/jru/shop06_work/`.
+- **Tests** at 53cce76: `test_shop06_check.py`, `test_shop06_af.py`, `test_shop06_recorder.py` and the affected suites
+  (`test_rs_shop_panel.py`, `test_panel_compare.py`, `test_shop05_panel_arms.py`, `test_shop05_search_rule.py`,
+  `test_spectral_layer.py`, `test_shop_offers.py`): **129 passed, 4 skipped** (the known "needs the native module"
+  skips, `test_spectral_layer.py` 438 and 549, as in shop05), exit 0 (`tests_53cce76.out`). Covered: recorder on/off on
+  ten 796xxx deals with shop04c_s1 (same (step, action, state hash) traces, rows, events, hand events); every recorded
+  field against a fresh `to_dict()` of the step it names (entry identity, pre-CashOut end values, a beaten Boss whose
+  ante has already moved on, hands from `last_score`, game-end keys = `jokers_at_end`), truncation by the cap in a
+  shop and in a blind, dead ends in a blind and in a shop; AF on real Popcorn / Ice Cream / Gros Michel cards in the
+  stored Ante 5 shop and in an opened Buffoon pack, ante 3 / 4 / 7 / 8, a prior sale; `greedy_pair` equal to two
+  `predict` calls on every decision of three 796xxx games with shop04c_s1 (RNG and training mode unchanged) and on tie
+  cases; exposure exit codes; merge, resume refusal and the no-overwrite guard.
+- **Found by the Mac tests and fixed before review:** at 908bdf6 a step cap landing on the SelectBlind step left the
+  entered blind without a row; since 53cce76 a blind entered on the game's last step gets its row (closed as truncated).
+- **Gates on real games:** `shop06_check.py gates` on the 20 timing games (796801-796820, one win): PASS (304 blind
+  rows, 632 hand rows).
+- **Models:** shop04c_s1-3 `final.zip` match `notes/decisions/rust_port/shop05/start_models.sha256`; all three are
+  `ShopHeadPolicy` with `sell_rule` None (so `greedy_pair` applies).
+- Code review: SOL_CODE_PLACEHOLDER
 
 ## The runs (plan step 5; owned by the run thread "shop06 runs"; Mac, official 0.2.3 wheel)
 
@@ -210,7 +230,11 @@ ACCEPTANCE_PLACEHOLDER
 
 ## Budget (measured; actual costs recorded)
 
-BUDGET_PLACEHOLDER
+- Measured (step 2; 20 non-panel deals 796801-796820, shop04c_s1 arm A, 10 workers): with the recorder (53cce76)
+  14.0 s wall, 78.1 s CPU; without it (d7b0e73) 13.7 s, 73.5 s: the recorder costs about 6% CPU and changed no game
+  (same summaries). About 3.9 CPU-s per game.
+- Expected at 9 workers (`scripts/machine.py` on the Mac, 11 Nov): G1 play about 3 min; AF play (900 games) about
+  8-10 min; record passes play nothing (seconds). Under the plan's 44-minute estimate. Actual times go in the log.
 
 ## Not in this experiment
 
