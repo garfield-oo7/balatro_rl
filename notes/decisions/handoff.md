@@ -1,6 +1,11 @@
-# Handoff (updated 11 Nov 2026 by the shop07 build thread mcp:f0d3f959)
+# Handoff (updated 12 Nov 2026 by the shop07 build thread mcp:f0d3f959)
 
-## Current: shop07 AO done (HELPS; Sol results r1 AGREE); LH held for the owner; round 9 in a questions thread
+## Current: shop07 CLOSED: AO HELPS (+0.311); LH descriptive (+0.346; LH minus AO +0.034 [-0.119, +0.188]); round 9 in the questions thread
+- LH update (12 Nov): run on the owner's round 9 Q1 A past the timing gate; paused at 336/900 and resumed per game
+  (amendment rows); validity PASS; readout `results/lh_readout.txt`, `results/lh_minus_ao_descriptive.txt`; Sol
+  `advisor/rust_port/shop07_results_lh_sol_r1.md` (xhigh, AGREE); entry 47 updated, main e4e1818 pushed. Mac
+  `~/jru/wt_launch` restored clean at c65f1ac (records in `~/jru/attic/wt_launch_20261112_shop07`). Sol reviews now run at
+  xhigh + priority (owner, 12 Nov). The lines below about LH waiting and the dirty Mac checkout are superseded.
 - Pre-registration (frozen): `notes/decisions/rust_port/shop07/preregistration.md` (sha256 9370d132..., all frozen hashes in
   `rust_port/shop07/freeze.sha256`, freeze commit c65f1ac). Plan `notes/decisions/shop07_plan.md` (owner-approved, 40ffae1).
   Campaign log `notes/decisions/jackdaw_rust_upgrade_campaign.tsv` (this pass from 2026-11-11T09:14Z).
