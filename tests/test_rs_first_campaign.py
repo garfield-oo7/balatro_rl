@@ -406,7 +406,7 @@ def _verdict(tmp_path, agents, partial=None):
             for s in seeds:
                 f.write(f"{agent},greedy,{s},{10 + add + (s % 7) * 0.1}\n")
     return subprocess.run([sys.executable, str(ROOT / "logs" / "shop01c_primary.py"), "--arm", "shop03", "--base",
-                           "shop02x", "--data", str(path)], capture_output=True, text=True)
+                           "shop02x", "--data", str(path), "--panel-offset", "796701"], capture_output=True, text=True)
 
 
 def test_control_verdict_leaves_out_a_pair_whose_control_stopped(tmp_path):
@@ -441,7 +441,8 @@ def test_shop04_primary_with_the_arm_suffix_pairs_and_leaves_out_a_stopped_copy(
                 for s in range(796701, 797001):
                     f.write(f"{agent},greedy,{s},{10 + add + (s % 7) * 0.1}\n")
         return subprocess.run([sys.executable, str(ROOT / "logs" / "shop01c_primary.py"), "--arm", "shop04s", "--suffix",
-                               "+shopAS", "--base", "shop04c", "--data", str(path)], capture_output=True, text=True)
+                               "+shopAS", "--base", "shop04c", "--data", str(path), "--panel-offset", "796701"],
+                              capture_output=True, text=True)
     full = {**{f"shop04s_s{k}+shopAS": 1.0 for k in (1, 2, 3)}, **{f"shop04c_s{k}": 0.0 for k in (1, 2, 3)},
             **{f"shop04s_s{k}": -5.0 for k in (1, 2, 3)}}                  # plain shop04s rows (S_off) must not be used
     out = run(full)

@@ -262,8 +262,19 @@ not independent confirmation on unseen deals.
   shop05 tests and cargo pass; Mac (trial module = the shop05 module): natural fixtures 0 differences, 151 native tests pass.
 - **Regression suites for the other arms** (the ShopController and play_seed hooks run for every arm):
   `tests/test_rs_shop_panel.py`, `test_shop_offers.py`, `test_spectral_layer.py`, `test_rs_shop_decisions.py`,
-  `test_rs_scripts.py`, `test_rs_first_campaign.py` on Linux (systemd unit `shop05-oldsuites`): RESULT APPENDED BEFORE
-  THE SHA256 IS TAKEN.
+  `test_rs_scripts.py`, `test_rs_first_campaign.py`. Run on the Mac (Linux took over 3 h on the shop-decisions file
+  alone; its partial results agree: shop_panel 7, shop_offers 3, spectral_layer 26 passed, then stopped) from a clean clone
+  at d24145f with the official-wheel venv `~/jru/venvs/py-rust023` (Python 3.13), 23:04:42-00:27:18Z, logs in Mac
+  `~/jru/shop05_work/suites/`. Per-file pytest summaries: rs_scripts 8 passed; spectral_layer 22 passed, 4 skipped
+  (expected: "needs the native module (Mac campaign venv)", lines 438 and 549; all 26 pass on Linux, above); shop_offers
+  3 passed; rs_shop_panel 7 passed; rs_shop_decisions 21 passed (1h22m); rs_first_campaign 3 failed, 20 passed.
+  Diagnosis of the 3 failures: (a) two (`test_control_verdict_leaves_out_a_pair_whose_control_stopped`,
+  `test_shop04_primary_with_the_arm_suffix_pairs_and_leaves_out_a_stopped_copy`) were caused by this build: the new
+  exact-deal-range check in `logs/shop01c_primary.py` (default `--panel-offset 100000`) refused those tests' deliberately
+  non-panel identifiers 796701-797000. Fix: the two tests pass `--panel-offset 796701`; no script change. (b) one
+  (`test_lane_fails_closed_when_a_required_milestone_is_missing`) predates this build and is Mac-only: the test sets
+  `PY=/bin/true`, which macOS does not have (`/usr/bin/true` only), so the check exits 127. After the fix: Mac 22 passed,
+  1 failed (that test only); Linux (`~/.cache/jdvenvs/py-rust023`) 23 passed.
 - **Acceptance** (plan step 2; campaign log 21:05:13Z): PASSED. `~/jru/wt_launch` at 7f63346 (clean), 12 workers,
   900 games in about 5 min (21:00:09-21:05:13Z). `panel_compare.py`: IDENTICAL for shop04c_s1, s2, s3 (21 runs columns,
   all event and hand-event columns in order, 19 visit columns; exactly the 300 deals once each; `rule_actions` 0;
