@@ -1,0 +1,16 @@
+shop04c_s1: LH minus A +0.353 +/- 0.167 (CI +0.187 to +0.520); games changed 105, better 76, worse 29; wins LH [100236, 100279] vs A [100056, 100154, 100236, 100279]
+  rescue: arm A's close late losses 105: cleared 53, lost 42, never reached 10; LH wins 0 of those 105 deals
+  LH: discards used per Ante 5-8 blind 0.84 over 1173 blinds
+  A: discards used per Ante 5-8 blind 0.82 over 1065 blinds
+  LH decisions 4559, replaced 4559, changed 2900, decisions with a face-down card 188; seconds per replaced decision mean 6.88
+shop04c_s2: LH minus A +0.380 +/- 0.162 (CI +0.218 to +0.542); games changed 96, better 76, worse 20; wins LH [100113, 100231, 100236, 100287] vs A [100231, 100236, 100279]
+  rescue: arm A's close late losses 96: cleared 51, lost 39, never reached 6; LH wins 1 of those 96 deals
+  LH: discards used per Ante 5-8 blind 0.81 over 1242 blinds
+  A: discards used per Ante 5-8 blind 0.71 over 1129 blinds
+  LH decisions 4703, replaced 4703, changed 2735, decisions with a face-down card 185; seconds per replaced decision mean 4.74
+shop04c_s3: LH minus A +0.303 +/- 0.191 (CI +0.112 to +0.495); games changed 92, better 66, worse 26; wins LH [100138, 100194, 100236] vs A [100138]
+  rescue: arm A's close late losses 111: cleared 45, lost 53, never reached 13; LH wins 1 of those 111 deals
+  LH: discards used per Ante 5-8 blind 0.77 over 1274 blinds
+  A: discards used per Ante 5-8 blind 0.59 over 1185 blinds
+  LH decisions 4793, replaced 4793, changed 2877, decisions with a face-down card 188; seconds per replaced decision mean 4.17
+copies-mean LH minus A +0.346 +/- 0.113 (CI +0.233 to +0.458); descriptive
