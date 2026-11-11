@@ -112,12 +112,13 @@ def test_a_second_recording_with_no_events_replaces_the_first_ones_files(tmp_pat
     ident = {"model_sha256": "f" * 64, "engine": {}, "flags": {}}
     row = {"seed": 796541, "blinds": 3, "ante": 2, "won": False, "steps": 50, "visits": []}
     first = {"agent": "a", "arm": "A", "model": "m.zip", "identity": ident, "rows": [row], "seconds": 1.0,
-             "events": [{"seed": 796541, "action": "Buy"}], "hand_events": [{"seed": 796541, "action": "SellJoker"}]}
+             "events": [{"seed": 796541, "action": "Buy"}], "hand_events": [{"seed": 796541, "action": "SellJoker"}],
+             **{k: [] for k in (*panel.RECORDER_STREAMS, *panel.AF_STREAMS)}}
     out = tmp_path / "jackdaw_0.2.3"
     panel.record([first], {}, "t", out=out)
     d = out / "shop_baseline" / "a+ownshop"
     assert len(list(csv.DictReader(open(d / "hand_events.csv")))) == 1
-    panel.record([{**first, "events": [], "hand_events": []}], {}, "t", out=out)
+    panel.record([{**first, "events": [], "hand_events": []}], {}, "t", out=out, overwrite=True)   # shop06: explicit
     for name in ("events.csv", "hand_events.csv", "visits.csv"):
         text = open(d / name).read()
         assert text.strip() and list(csv.DictReader(open(d / name))) == [], name

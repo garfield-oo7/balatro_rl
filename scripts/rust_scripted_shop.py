@@ -34,6 +34,7 @@ import numpy as np
 
 import rust_score as rs
 import rust_shop_state as rs3
+import fading_ban_rule as fbr
 import shop_search_rule as sr
 from hand_combos import structural_combos
 
@@ -56,7 +57,10 @@ ARMS = {"A": dict(scripted=False, money=False), "B": dict(scripted=False, money=
         # masked while the rule binds (the trainable form, drives the branch); AR: the model's NextRound swapped for a
         # Reroll (test time only, descriptive)
         "AM": dict(scripted=False, money=False, search="AM"),
-        "AR": dict(scripted=False, money=False, search="AR")}
+        "AR": dict(scripted=False, money=False, search="AR"),
+        # shop06 (shop06_plan.md section 3; fading_ban_rule): arm A plus the ban on acquiring Popcorn and Ice Cream in
+        # Antes 4-7 (shop buys and pack picks), the rest the model's own greedy choice
+        "AF": dict(scripted=False, money=False, af=True)}
 SEQ_ROUNDS, SEQ_HANDS = 3, 3            # stage 2 sequence: 3 rounds x 3 hands, roughly the rest of an ante
 N_HANDS = 32
 # action type ids (jackdaw env/action_space.py; equal ids 0-20 on 0.2.3, stage1.md)
@@ -462,6 +466,8 @@ class ShopController:
         self.deck = ARMS[arm].get("deck", False)
         self.pack_rules = ARMS[arm].get("pack_rules", False)
         self.search = ARMS[arm].get("search", "")
+        self.af = ARMS[arm].get("af", False)
+        self.af_tracker = fbr.Tracker()                # shop06: AF counters per game (reset by start)
         self.rule_visits = sr.VisitCounter()           # shop05: k (AM) or r (AR) per shop visit
         self.last_bound = False
         self.rule_counts: dict[str, int] = {}
@@ -1022,6 +1028,8 @@ def play_seed(env, model, ctrl: ShopController, seed: int, events: list | None =
         table = rw.action_table
         snap = rs3.snapshot_of(rw.cache) if (phase in SHOP_PHASES or phase == "round_eval") else None
         ctrl.observe(snap, phase, game=rw.cache.game)
+        if ctrl.af:
+            ctrl.af_tracker.observe(phase)
         mask = env.action_masks()
         if offer_log is not None and phase == "shop":    # shop05: what this decision shows (keys and costs only)
             offer_log += shop_offers(snap, seed, steps, len(ctrl.visits), last_action)
@@ -1045,7 +1053,17 @@ def play_seed(env, model, ctrl: ShopController, seed: int, events: list | None =
         else:
             rule = ""
             m = ctrl.restrict(snap, phase, mask, table) if snap is not None else mask
-            a = int(model.predict(obs, action_masks=m, deterministic=True)[0])
+            af = fbr.apply(phase, snap.raw if snap is not None else None, table, m) if ctrl.af else None
+            if af is not None and af.status == fbr.REMOVED:  # shop06 AF: both greedy choices from one forward pass
+                a_base, a = fbr.greedy_pair(model, obs, m, af.mask)
+                ctrl.af_tracker.decided(af, seed, steps, phase, snap.raw, table, a_base, a)
+                m = af.mask
+                if a != a_base:
+                    rule = "AF"
+            else:                                        # every other decision: the model's ordinary predict
+                if af is not None:
+                    ctrl.af_tracker.decided(af, seed, steps, phase, snap.raw if snap is not None else None, table)
+                a = int(model.predict(obs, action_masks=m, deterministic=True)[0])
             masked_taken += int(not m[a])
             if ctrl.last_bound:
                 rule = "AM"
@@ -1077,6 +1095,8 @@ def play_seed(env, model, ctrl: ShopController, seed: int, events: list | None =
                 if decisions is not None:
                     decisions.append((steps, phase, int(a), rule))
             if snap is not None:
+                if ctrl.af and phase in SHOP_PHASES and int(fa.action_type) == SELL_JOKER:
+                    ctrl.af_tracker.note_sale(seed, steps, snap.raw, fa)
                 ctrl.record_action(snap, phase, fa, rule)
                 if shadow is not None:
                     shadow.record_action(snap, phase, fa, "")
@@ -1118,4 +1138,6 @@ def play_seed(env, model, ctrl: ShopController, seed: int, events: list | None =
             "visits": [asdict(v) for v in ctrl.visits], **extra,
             **({f"pack_rule_{k}": ctrl.rule_counts.get(k, 0) for k in ("soul", "black_hole", "soul_illegal", "black_hole_illegal")}
                if ctrl.pack_rules else {}),
-            **({k.replace("/", "_"): v for k, v in ctrl.rule_visits.readout(ctrl.search.lower()).items()} if ctrl.search else {})}
+            **({k.replace("/", "_"): v for k, v in ctrl.rule_visits.readout(ctrl.search.lower()).items()} if ctrl.search else {}),
+            **({**ctrl.af_tracker.row_fields(), "af_changes": ctrl.af_tracker.changes, "af_sales": ctrl.af_tracker.sales}
+               if ctrl.af else {})}

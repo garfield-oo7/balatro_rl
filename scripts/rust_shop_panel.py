@@ -16,6 +16,11 @@ checkpoint, `summarize`, `--record`, the arm A check) over builder A's `rust_scr
 - Crash capture (shop04 plan R5): `crash_capture.CrashCaptureWrapper` sits under `HandEventWrapper`; on a refused
   action it writes a capture file and the original exception continues (no behaviour change).
 - The default seed range is the panel (100000-100299): run it only under a pre-registration. Tests use 796xxx.
+- Per-blind recorder (shop06 plan section 2, G1): `blind_recorder.BlindRecorder` sits under `HandEventWrapper` in
+  every arm; its streams (`blinds`, `hands`, `game_end`) and arm AF's (`af_changes`, `af_sales`) are written to the
+  JSONL checkpoint, merged across chunks and exported as CSVs. The recorder's schema version (and AF's rule config) is in
+  the cache identity, and a cached line without the streams is refused. `record()` never overwrites an existing
+  shop_baseline folder unless `--overwrite` is given; `--ownshop-name` names arm A's folder (G1: `+ownshopG1`).
 - Not ported: `--pilot`, `--versus`, the stage-2 report; the shop recipes' verdicts use logs/shop01c_primary.py.
 """
 from __future__ import annotations
@@ -88,6 +93,12 @@ def agent_row(agent: str) -> tuple[str, dict]:
 
 EVENT_COLUMNS = ("seed", "ante", "phase", "action", "key", "set", "cost", "dollars", "rule")
 HAND_EVENT_COLUMNS = ("seed", "ante", "phase", "action", "key", "edition", "dollars", "boss")
+AF_CHANGE_COLUMNS = ("seed", "step", "visit", "phase", "ante", "dollars", "base_action", "base_type", "base_key",
+                     "af_action", "af_type", "af_key", "removed")
+AF_SALE_COLUMNS = ("seed", "step", "visit", "sold", "n_jokers", "offers", "changed_step")
+RECORDER_STREAMS = ("blinds", "hands", "game_end")     # shop06 G1, every arm
+AF_STREAMS = ("af_changes", "af_sales")                 # shop06 AF (empty for other arms)
+STREAMS = ("events", "hand_events", "offers", *RECORDER_STREAMS, *AF_STREAMS)
 
 
 def identity(model_path: str, flags: dict, arm: str = "A") -> dict:
@@ -109,6 +120,11 @@ def identity(model_path: str, flags: dict, arm: str = "A") -> dict:
     if rss.ARMS[arm].get("search"):
         import shop_search_rule as sr
         out["search"] = {"form": rss.ARMS[arm]["search"], **sr.CONFIG}
+    if rss.ARMS[arm].get("af"):
+        import fading_ban_rule as fbr
+        out["af"] = fbr.CONFIG
+    import blind_recorder as br
+    out["recorder"] = br.CONFIG                                          # shop06 G1, every arm
     return out
 
 
@@ -135,13 +151,18 @@ def run_job(job: tuple, ckpt: str | None = None, tag: str = "", offer_log: bool 
                     if d.get("thresholds") == th and d.get("identity") == ident:
                         if offer_log and "offers" not in d:
                             raise SystemExit(f"{path}: cached games without the offer log; use a new --out")
+                        if any(k not in d for k in (*RECORDER_STREAMS, *AF_STREAMS)):
+                            raise SystemExit(f"{path}: cached games without the recorder streams; use a new --out")
                         done[d["row"]["seed"]] = d
                     elif d.get("thresholds") == th:
                         raise SystemExit(f"{path}: cached games from another model, engine or flags; use a new --out")
     model = MaskablePPO.load(str(ROOT / model_path), device="cpu")
-    env = HandEventWrapper(CrashCaptureWrapper(make_env(**flags), source=f"rust_shop_panel {agent} {arm}"))
+    from blind_recorder import BlindRecorder
+    rec = BlindRecorder(CrashCaptureWrapper(make_env(**flags), source=f"rust_shop_panel {agent} {arm}"))
+    env = HandEventWrapper(rec)
     ctrl = rss.ShopController(arm, rss.Thresholds(**th))
     rows, events, hand_events, offers = [], [], [], []
+    extra: dict[str, list] = {k: [] for k in (*RECORDER_STREAMS, *AF_STREAMS)}
     t0 = time.perf_counter()
     seconds = sum(d.get("seconds", 0.0) for d in done.values())
     for k in range(n_seeds):
@@ -151,20 +172,26 @@ def run_job(job: tuple, ckpt: str | None = None, tag: str = "", offer_log: bool 
             events += done[seed]["events"]
             hand_events += done[seed].get("hand_events", [])
             offers += done[seed].get("offers", [])
+            for k in extra:
+                extra[k] += done[seed][k]                 # present: checked when the cache was read
             continue
         t1, ev = time.perf_counter(), []
         of = [] if offer_log else None
         env.events = []
-        rows.append(rss.play_seed(env, model, ctrl, seed, ev, offer_log=of))
+        row = rss.play_seed(env, model, ctrl, seed, ev, offer_log=of)
+        got = {**rec.streams(), **{k: row.pop(k, []) for k in AF_STREAMS}}
+        rows.append(row)
         events += ev
         hand_events += env.events
         offers += of or []
+        for k in extra:
+            extra[k] += got[k]
         if path is not None:
             with open(path, "a") as f:
                 f.write(json.dumps({"thresholds": th, "identity": ident, "row": rows[-1], "events": ev, "hand_events": env.events,
-                                    **({"offers": of} if offer_log else {}), "seconds": time.perf_counter() - t1}) + "\n")
+                                    **({"offers": of} if offer_log else {}), **got, "seconds": time.perf_counter() - t1}) + "\n")
     return {"agent": agent, "arm": arm, "model": model_path, "identity": ident, "rows": rows, "events": events, "hand_events": hand_events,
-            "offers": offers, "offer_log": offer_log, "seconds": seconds + time.perf_counter() - t0}
+            "offers": offers, "offer_log": offer_log, **extra, "seconds": seconds + time.perf_counter() - t0}
 
 
 def _run_job_ckpt(args: tuple) -> dict:
@@ -192,23 +219,20 @@ def merge_chunks(results: list[dict]) -> list[dict]:
     for r in results:
         key = (r["agent"], r["arm"])
         if key not in merged:
-            merged[key] = {**r, "rows": list(r["rows"]), "events": list(r["events"]), "hand_events": list(r["hand_events"]),
-                           "offers": list(r.get("offers", []))}
+            merged[key] = {**r, "rows": list(r["rows"]), **{k: list(r.get(k, [])) for k in STREAMS}}
         else:
             m = merged[key]
             if m.get("identity") != r.get("identity"):
                 raise SystemExit(f"{key}: chunks played by different models, engines or flags")
             m["rows"] += r["rows"]
-            m["events"] += r["events"]
-            m["hand_events"] += r["hand_events"]
-            m["offers"] += r.get("offers", [])
+            for k in STREAMS:                            # every stream, so a later chunk's rows never vanish
+                m[k] += r.get(k, [])
             m["seconds"] += r["seconds"]
     for m in merged.values():
         order = {x["seed"]: i for i, x in enumerate(sorted(m["rows"], key=lambda x: x["seed"]))}
         m["rows"].sort(key=lambda x: x["seed"])
-        m["events"].sort(key=lambda e: order.get(e["seed"], 0))
-        m["hand_events"].sort(key=lambda e: order.get(e["seed"], 0))
-        m["offers"].sort(key=lambda e: order.get(e["seed"], 0))
+        for k in STREAMS:                                # stable: a game's rows keep their order
+            m[k].sort(key=lambda e: order.get(e["seed"], 0))
     return list(merged.values())
 
 
@@ -231,6 +255,11 @@ def summarize(res: dict) -> dict:
         "ante_hist": dict(sorted(ante.items())), "masked_taken": sum(r["masked_taken"] for r in rows),
         "dead_ends": sum(r["dead_end"] for r in rows),
         "hand_phase_events": {f"{a} {k}": c for (a, k), c in sorted(hand.items())},
+        "blind_rows": len(res.get("blinds", [])), "hand_rows": len(res.get("hands", [])),
+        **({f"af_{k}": sum(r.get(f"af_{k}", 0) for r in rows) for k in ("removed", "changed", "step_asides", "dead_ends",
+                                                                     "prior_sales", "invariant_violations")}
+           if res["arm"] == "AF" else {}),
+        **({"af_games_changed": sum(1 for r in rows if r.get("af_changed", 0) > 0)} if res["arm"] == "AF" else {}),
         **{f"score_{k}": sum(r.get(f"score_{k}", 0) for r in rows) for k in rss.SCORE_CHECK},
     }
 
@@ -244,22 +273,38 @@ def _write_csv(path: Path, rows: list[dict], columns: tuple = ()) -> None:
         w.writerows(rows)
 
 
-def record(results: list[dict], th: dict, entry: str, out: Path | None = None) -> Path:
+def baseline_folder(out: Path, agent: str, arm: str, ownshop: str = "+ownshop") -> Path:
+    """The shop_baseline folder of one (agent, arm): `<agent><ownshop>` for arm A, `<agent>+shop<arm>` otherwise."""
+    return out / "shop_baseline" / (f"{agent}{ownshop}" if arm == "A" else f"{agent}+shop{arm}")
+
+
+def record(results: list[dict], th: dict, entry: str, out: Path | None = None, ownshop: str = "+ownshop",
+           overwrite: bool = False) -> Path:
     """Arms other than A as rows <agent>+shop<arm> in data/jackdaw_<version>/ (eval_summary, eval_histogram, per_seed,
-    merged by agent as reevaluate.py merges); every arm's events (shop phases and hand phase) under shop_baseline/."""
+    merged by agent as reevaluate.py merges); every arm's events (shop phases and hand phase), the recorder's streams
+    and AF's logs under shop_baseline/. An existing shop_baseline folder is refused unless `overwrite` (shop06 plan
+    step 1: recording must not overwrite evidence); every folder is checked before anything is written."""
     import reevaluate
     from balatro_wrappers import engine_label
     out = out or reevaluate.data_dir()
     out.mkdir(parents=True, exist_ok=True)
+    taken = [str(f) for r in results if (f := baseline_folder(out, r["agent"], r["arm"], ownshop)).exists()]
+    if taken and not overwrite:
+        raise SystemExit("refusing to overwrite recorded evidence (use a new --ownshop-name, or --overwrite): " + ", ".join(taken))
     summary, hist, per_seed = [], [], []
     for r in results:
         agent = r["agent"] if r["arm"] == "A" else f"{r['agent']}+shop{r['arm']}"
-        d = out / "shop_baseline" / (agent if r["arm"] != "A" else f"{agent}+ownshop")
+        d = baseline_folder(out, r["agent"], r["arm"], ownshop)
         d.mkdir(parents=True, exist_ok=True)
         runs = [{k: v for k, v in x.items() if k != "visits"} for x in r["rows"]]
         visits = [{"seed": x["seed"], **v} for x in r["rows"] for v in x["visits"]]
+        import blind_recorder as br
         for name, rows, cols in (("events.csv", r["events"], EVENT_COLUMNS), ("hand_events.csv", r["hand_events"], HAND_EVENT_COLUMNS),
-                                 ("runs.csv", runs, ()), ("visits.csv", visits, ("seed",))):
+                                 ("runs.csv", runs, ()), ("visits.csv", visits, ("seed",)),
+                                 ("blinds.csv", r["blinds"], br.BLIND_COLUMNS), ("hands.csv", r["hands"], br.HAND_COLUMNS),
+                                 ("game_end.csv", r["game_end"], br.GAME_END_COLUMNS),
+                                 ("af_changes.csv", r["af_changes"], AF_CHANGE_COLUMNS),
+                                 ("af_sales.csv", r["af_sales"], AF_SALE_COLUMNS)):
             _write_csv(d / name, rows, cols)
         if r.get("offer_log"):                           # shop05 light offer log (--offer-log): always (re)written,
             import rust_scripted_shop as rss              # header-only when nothing was shown
@@ -326,6 +371,8 @@ def main() -> None:
     p.add_argument("--record", action="store_true", help="write the rows to data/jackdaw_<version>/ (after the arm A check)")
     p.add_argument("--entry", default="", help="notebook entry named in recorded rows' notes")
     p.add_argument("--fresh", action="store_true", help="refuse an --out that already exists (acceptance: no cached games)")
+    p.add_argument("--ownshop-name", default="+ownshop", help="suffix of arm A's shop_baseline folder (shop06 G1: +ownshopG1)")
+    p.add_argument("--overwrite", action="store_true", help="allow --record to replace existing shop_baseline folders")
     p.add_argument("--offer-log", action="store_true", help="shop05: log every shop decision's offers (keys, costs, "
                    "sort_ids; no valuation) into results and offers.csv")
     args = p.parse_args()
@@ -355,7 +402,7 @@ def main() -> None:
         bad = arm_a_check(results, reevaluate.data_dir() / "per_seed.csv")
         if bad:
             raise SystemExit("nothing recorded: " + "; ".join(bad))
-        print(f"wrote {record(results, th, args.entry)}")
+        print(f"wrote {record(results, th, args.entry, ownshop=args.ownshop_name, overwrite=args.overwrite)}")
 
 
 if __name__ == "__main__":

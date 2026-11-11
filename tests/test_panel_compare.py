@@ -110,7 +110,7 @@ def test_recording_without_the_offer_log_removes_a_stale_offers_file(recorded, t
     panel.record([with_log], th, "test", out=tmp_path)
     f = tmp_path / "shop_baseline" / "shop02_s1+ownshop" / "offers.csv"
     assert f.exists() and f.read_text().startswith("seed,step,visit")      # header-only when nothing was logged
-    panel.record([{**copy.deepcopy(job), "offer_log": False}], th, "test", out=tmp_path)
+    panel.record([{**copy.deepcopy(job), "offer_log": False}], th, "test", out=tmp_path, overwrite=True)   # shop06: explicit
     assert not f.exists()
 
 
