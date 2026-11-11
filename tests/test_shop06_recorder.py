@@ -173,7 +173,12 @@ def test_outcomes_match_the_wrappers_blind_count_and_the_game_end(recorded):
         assert all(r["outcome"] == "beaten" for r in rows[:-1])
         end = g["game_end"]
         assert len(end) == 1 and end[0]["keys"] == row["jokers_at_end"], g["seed"]           # gate 3 (keys only)
-        assert end[0]["outcome"] == ("won" if row["won"] else "dead_end" if row["dead_end"] else end[0]["outcome"])
+        if row["won"]:
+            assert end[0]["outcome"] == "won"
+        elif row["dead_end"]:
+            assert end[0]["outcome"] == "dead_end"
+        else:
+            assert end[0]["outcome"] in ("lost", "truncated")
         if row["won"]:
             assert rows[-1]["blind_index"] == 24 and rows[-1]["outcome"] == "beaten"
         if end[0]["outcome"] == "lost":
@@ -326,3 +331,121 @@ def test_gate_script_passes_on_the_recorded_games(recorded):
     job = {"agent": "t", "arm": "A", "rows": [g["row"] for g in recorded],
            **{k: [x for g in recorded for x in g[k]] for k in ("blinds", "hands", "game_end")}}
     assert chk.gates(job, range(DEALS[0], DEALS[0] + len(recorded))) == []
+
+
+# ------------------------------------------------------------------------------------------------ Sol code r1.2
+def expected_board(d: dict) -> list[dict]:
+    """The ordered board written out here independently of blind_recorder.board (Sol code r1.2)."""
+    out = []
+    for c in d["areas"]["jokers"]:
+        ed = c["edition"]
+        out.append({"key": c["center"], "edition": ed["type"] if ed else "", "sell_cost": c["costs"]["sell_cost"],
+                    "stickers": c["stickers"], "ability": c["ability"]})
+    return json.loads(json.dumps(out, sort_keys=True))
+
+
+class Seeded(gym.Wrapper):
+    """Below the recorder, on a bare RunWrapper: after each reset adds a foil Popcorn and a holo Ice Cream (eternal),
+    optionally moves the run to Ante 8, and rebuilds the env's view of the game (test_rs_support.install_game)."""
+
+    def __init__(self, env, ante8: bool = False):
+        super().__init__(env)
+        self.ante8 = ante8
+
+    def action_masks(self):
+        return self.env.action_masks()
+
+    def reset(self, **kw):
+        import test_rs_support as S
+        from balatro_wrappers import run_wrapper_of
+        _, info = self.env.reset(**kw)
+        rw = run_wrapper_of(self.env)
+        g = rw.cache.game
+        g.debug_add("j_popcorn", edition="foil")
+        g.debug_add("j_ice_cream", edition="holo", eternal=True)
+        if self.ante8:
+            g.debug_set(ante=8)
+        return S.install_game(rw, g), info
+
+
+class Scripted:
+    """Select the blind, cash out, leave the shop, skip packs, play the first legal hand; `win`: before each hand, set
+    chips far above any target (the blind is beaten by that hand)."""
+
+    def __init__(self, rw, win: bool):
+        self.rw, self.win = rw, win
+
+    def predict(self, obs, action_masks=None, deterministic=True):
+        table = self.rw.action_table
+        legal = [int(i) for i in np.flatnonzero(action_masks) if i < len(table)]
+        types = [int(table[i].action_type) for i in legal]
+        for want in (2, 4, 6, 7, 0):                    # SelectBlind, CashOut, NextRound, SkipPack, PlayHand
+            if want in types:
+                if want == 0 and self.win:
+                    self.rw.cache.game.debug_set(chips=1e12)
+                return np.array(legal[types.index(want)]), None
+        return np.array(legal[0]), None
+
+
+def forced(win: bool, seed: int):
+    import rust_scripted_shop as rss
+    from balatro_wrappers import RunWrapper, make_base_env, run_wrapper_of
+    rec = br.BlindRecorder(Seeded(RunWrapper(make_base_env()), ante8=win))
+    orc = Oracle(rec)
+    env = panel.HandEventWrapper(orc)
+    row = rss.play_seed(env, Scripted(run_wrapper_of(env), win), rss.ShopController("A"), seed)
+    return row, rec.streams(), orc.log
+
+
+def _check_boards(s, log):
+    for r in s["blinds"]:
+        assert json.loads(r["entry_board"]) == expected_board(log[r["entry_step"]]["d"])
+        assert json.loads(r["end_board"]) == expected_board(log[r["end_step"]]["d"])
+    assert json.loads(s["game_end"][0]["board"]) == expected_board(log[-1]["d"])
+
+
+def test_forced_loss_on_the_last_hand_with_non_default_boards():
+    row, s, log = forced(False, 796721)
+    assert row["won"] == 0 and s["game_end"][0]["outcome"] == "lost"
+    last = s["blinds"][-1]
+    assert last["outcome"] == "lost" and last["hands_left"] == 0 and last["end_step"] == len(log) - 1
+    assert last["chips"] < last["target"] and log[-1]["phase"] == "game_over"
+    _check_boards(s, log)
+    first = {x["key"]: x for x in json.loads(s["blinds"][0]["entry_board"])}
+    assert first["j_popcorn"]["edition"] == "foil" and first["j_ice_cream"]["edition"] == "holo"
+    assert first["j_ice_cream"]["stickers"]["eternal"] is True and first["j_popcorn"]["sell_cost"] > 0
+    assert first["j_popcorn"]["ability"]["mult"] == 20
+    ends = [{x["key"]: x for x in json.loads(r["end_board"])} for r in s["blinds"]]
+    assert any(e.get("j_ice_cream", {}).get("ability") != first["j_ice_cream"]["ability"] for e in ends), \
+        "Ice Cream's live ability values never changed on a recorded board"
+
+
+def test_forced_win_ends_on_blind_24_beaten():
+    row, s, log = forced(True, 796722)
+    assert row["won"] == 1 and s["game_end"][0]["outcome"] == "won" and s["game_end"][0]["blind_open"] == 0
+    assert [(r["ante"], r["slot"], r["blind_index"], r["outcome"]) for r in s["blinds"]] == [
+        (8, "Small", 22, "beaten"), (8, "Big", 23, "beaten"), (8, "Boss", 24, "beaten")]
+    assert row["blinds"] == 3 and all(r["chips"] >= 1e12 for r in s["blinds"])
+    _check_boards(s, log)
+    import shop06_check as chk
+    job = {"agent": "t", "arm": "A", "rows": [row], **{k: s[k] for k in ("blinds", "hands", "game_end")}}
+    assert chk.gates(job, range(796722, 796723)) == []
+
+
+def test_af_resume_returns_every_stream_and_counter_unchanged(tmp_path, monkeypatch, trained):
+    """Sol code r1.5: a resumed AF job reads all five streams and the AF counters back from the checkpoint and plays
+    nothing."""
+    from dataclasses import asdict
+
+    import rust_scripted_shop as rss
+    th = asdict(rss.THRESHOLDS)
+    job = ("shop04c_s1", "AF", 3, 796731, th)
+    first = panel.run_job(job, ckpt=str(tmp_path))
+
+    def boom(*a, **k):
+        raise AssertionError("the resumed job played a game")
+    monkeypatch.setattr(rss, "play_seed", boom)
+    second = panel.run_job(job, ckpt=str(tmp_path))
+    for k in ("rows", *panel.STREAMS):
+        assert json.dumps(second[k], sort_keys=True) == json.dumps(first[k], sort_keys=True), k
+    assert first["blinds"] and first["game_end"] and all("af_changed" in r for r in first["rows"])

@@ -215,8 +215,9 @@ class PrefPolicy:
 
     sell_rule = None
 
-    def __init__(self, rw, sell_first: bool = False) -> None:
+    def __init__(self, rw, sell_first: bool = False, extra: dict | None = None) -> None:
         self.rw, self.sell_first, self.training, self.calls = rw, sell_first, True, 0
+        self.extra = extra or {}                  # action type -> score, over the defaults below
 
     def set_training_mode(self, mode: bool) -> None:
         self.training = mode
@@ -242,7 +243,7 @@ class PrefPolicy:
             elif t == SELL and self.sell_first and len(held) == 4 and not set(held) & set(pref):
                 out.append(20.0)
             else:
-                out.append({NEXT: 3.0, SKIP: 1.0, 2: 2.0, 4: 2.0, 0: 2.0}.get(t, 0.0))
+                out.append({NEXT: 3.0, SKIP: 1.0, 2: 2.0, 4: 2.0, 0: 2.0, **self.extra}.get(t, 0.0))
         return out
 
     def get_distribution(self, obs, action_masks=None):
@@ -463,3 +464,34 @@ def test_greedy_pair_breaks_ties_exactly_as_predict():
             if not eff.any():
                 eff = base.copy()
             assert fbr.greedy_pair(NS(policy=pol), None, base, eff) == (predict(pol, base), predict(pol, eff))
+
+
+# ------------------------------------------------------------------------------------------------ Sol code r1.1
+def test_target_key_areas_equal_the_event_log_areas():
+    pytest.importorskip("jackdaw.env.action_space", reason="needs jackdaw 0.2.3")
+    import rust_scripted_shop as rss
+    from jackdaw.env import ActionType
+    assert {int(ActionType[n]): a for n, a in rss.TARGET_LIST.items()} == fbr.TARGET_AREA
+
+
+def test_changed_log_names_the_key_of_a_non_acquisition_replacement():
+    r = {**raw(), "jokers": [card("j_egg"), card("j_joker")], "shop_boosters": [card("p_buffoon_normal_1")],
+         "shop_vouchers": [card("v_overstock_norm")], "consumables": [card("c_mars")]}
+    table = SHOP_TABLE + [fa(13, 0), fa(12, 0), fa(10, 0), fa(SELL, 1)]
+    d = fbr.apply("shop", r, table, np.ones(len(table), dtype=bool))
+    t = fbr.Tracker()
+    t.observe("shop")
+    for a_eff, key in ((6, "p_buffoon_normal_1"), (7, "v_overstock_norm"), (8, "c_mars"), (9, "j_joker"), (5, "")):
+        t.decided(d, 7, a_eff, "shop", r, table, a_base=0, a_eff=a_eff)
+        assert (t.changes[-1]["af_key"], t.changes[-1]["base_key"]) == (key, POP)
+
+
+@pytest.mark.parametrize("pref,atype", [(SELL, SELL), (OPEN, OPEN)])
+def test_engine_replacement_by_a_sale_or_a_pack_keeps_its_key(eng, pref, atype):
+    """Popcorn and Ice Cream both banned; the next preference is selling a held joker or opening a pack."""
+    import rust_shop_state as rs3
+    snap = with_cards(eng, base_shop(dollars=60), "shop_jokers", [POP, ICE])
+    row, ev, first, _ = play(eng, "AF", snap, extra={pref: 4.0})
+    c = row["af_changes"][0]
+    assert c["base_key"] in fbr.KEYS and c["af_type"] == atype and c["af_key"], c
+    assert first[0][2] == "AF" and first[0][1] == c["af_key"]          # events.csv names the same card

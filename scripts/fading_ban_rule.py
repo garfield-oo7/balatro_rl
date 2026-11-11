@@ -31,6 +31,9 @@ ANTES = (4, 5, 6, 7)
 PHASES = ("shop", "pack_opening")
 BUY, SELL_JOKER, PICK = 8, 9, 14
 AREA = {BUY: "shop_cards", PICK: "pack_cards"}              # 42404f6 area names of ShopSnapshot.raw
+# every card-targeted action's area (rust_scripted_shop.TARGET_LIST by type id): describes changed decisions only
+TARGET_AREA = {BUY: "shop_cards", SELL_JOKER: "jokers", 10: "consumables", 11: "consumables", 12: "shop_vouchers",
+               13: "shop_boosters", PICK: "pack_cards"}
 CONFIG = {"version": VERSION, "keys": list(KEYS), "antes": list(ANTES), "phases": list(PHASES),
           "actions": ["BuyCard", "PickPackCard"], "ante_source": "round_resets.ante",
           "fallback": "original mask when nothing else is legal (step-aside)"}
@@ -53,6 +56,17 @@ def acquisition_key(raw: dict[str, Any], fa) -> str | None:
     pool = raw.get(AREA[t]) or []
     e = int(fa.entity_target)
     return card_key(pool[e]) if e < len(pool) else None
+
+
+def target_key(raw: dict[str, Any], fa) -> str:
+    """The key of the card any card-targeted entry acts on (buy, sell, use, redeem, open, pick), "" for untargeted
+    actions (Reroll, NextRound, SkipPack). For the changed-decision log only; the mask uses `acquisition_key`."""
+    t = int(fa.action_type)
+    if t not in TARGET_AREA or fa.entity_target is None:
+        return ""
+    pool = raw.get(TARGET_AREA[t]) or []
+    e = int(fa.entity_target)
+    return card_key(pool[e]) if e < len(pool) else ""
 
 
 def in_scope(phase: str, raw: dict[str, Any]) -> bool:
@@ -158,7 +172,7 @@ class Tracker:
         self.counts["changed"] += 1
         if a_base not in d.removed:
             self.counts["invariant_violations"] += 1
-        desc = lambda i: (int(table[i].action_type), acquisition_key(raw, table[i]) or "")  # noqa: E731
+        desc = lambda i: (int(table[i].action_type), target_key(raw, table[i]))  # noqa: E731
         self.changes.append({"seed": seed, "step": step, "visit": self.visit, "phase": phase,
                              "ante": int(raw["round_resets"]["ante"]), "dollars": int(raw.get("dollars", 0)),
                              "base_action": a_base, "base_type": desc(a_base)[0], "base_key": desc(a_base)[1],
