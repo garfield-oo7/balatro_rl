@@ -1,6 +1,6 @@
 # Handoff (updated 11 Nov 2026 by the shop05 build thread)
 
-## Current: shop05 step 1 done, NO MEASURED READING; stopped by the frozen branch rule, waiting on the owner
+## Current: shop05 closed (step 1 NO MEASURED READING; owner chose no training); next pass in planning
 - Pre-registration (frozen): `notes/decisions/rust_port/shop05/preregistration.md` (sha256 1dbf1015..., freeze commit
   370ac66, Sol freeze r2 AGREE standing in for the owner's approval). Plan `notes/decisions/shop05_plan.md`.
 - Campaign log: `notes/decisions/jackdaw_rust_upgrade_campaign.tsv` (this pass: rows from 2026-11-10; step 1 from
@@ -17,9 +17,10 @@
 - Reviews: results `notes/decisions/advisor/rust_port/shop05_step1_results_sol_r1.md` (OBJECT: sales examination and
   wording; both fixed), `shop05_step1_results_sol_r2.md` (AGREE; two non-blocking wording/check items applied).
 - Heartbeat: deleted (shop05-step1-heartbeat, 11 Nov). Nothing runs on either machine. Mac `~/jru/wt_launch` clean.
-- Open owner items: (1) what next: close AM (recommended) / pre-register AR on new deals / study the shop head's buying in
-  Antes 4-7 (recommended next pass); (2) override the branch rule and train AM anyway (recommended: no); (3) post the
-  jackdaw bug report (`notes/decisions/rust_port/shop04/crash/upstream_issue_draft.md`, Sol r2 AGREE) with the snapshot.
+- Owner answered (11 Nov): close AM; no AM training; next pass studies the shop head's buying in Antes 4-7 (planning
+  thread "shop06 plan", mcp:d4977a47-5e2a-43ad-a149-68ffc59c540b: facts -> advisor -> questions -> plan -> owner approval).
+  jackdaw issue posted: https://github.com/TylerFlar/jackdaw-balatro/issues/49; the upstream fix runs in thread
+  "jackdaw #49 fix" (mcp:5a294d7d-ab70-4617-9cbf-a152f90d3836; asks the owner before any push or PR).
 
 The round-6 handoff follows, unchanged.
 
