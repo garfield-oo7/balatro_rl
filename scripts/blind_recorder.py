@@ -154,10 +154,10 @@ class BlindRecorder(gym.Wrapper):
         if self._open is not None and not dead:
             if (self._prev_phase == PLAYING and phase not in (PLAYING, GAME_OVER)) or won:
                 self._close("beaten", phase)
+        if self._open is None and phase == PLAYING and not dead:
+            self._enter()                            # also on a final step: a blind entered on the cap gets its row
         if self._open is not None and done:
             self._close("dead_end" if dead else "truncated" if (trunc and not term) else "lost", phase)
-        if self._open is None and not done and phase == PLAYING:
-            self._enter()
         if done:
             d = self._snap()
             b = board(d)
