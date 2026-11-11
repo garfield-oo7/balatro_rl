@@ -368,3 +368,8 @@ was the questions thread's wording, written before any LH result, not the owner'
 | # | Question | Kind | Options | Recommendation | Owner's answer | Rule taken |
 |---|---|---|---|---|---|---|
 | 3a | Next pass when LH falls between the two thresholds | blocking (build launch only; the plan draft and its Sol rounds go ahead for A) | A. Learned reordering, by the "otherwise A" clause fixed before the LH result. C. Teach hand play from the lookahead (facts cover it; plan C written instead) | A (follows the rule fixed before the result; choosing on the result now would be the post-hoc choice the rule prevents) | | |
+
+### shop08 plan approval (asked 12 Nov 2026)
+Plan `notes/decisions/shop08_plan.md` (Sol plan r1 OBJECT fixed, r2 AGREE). Asked together with 3a; the plan's
+"Decisions for the owner" (S2 without agent swaps, cap 10, exposure 30, AO-off cells, AO out of training) are part
+of the approval. Owner's answer: (pending)

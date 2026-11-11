@@ -7,7 +7,7 @@ Written 12 Nov 2026 by a planning sub-agent of the shop08 questions thread (mcp:
 Revision 2 answers Sol plan r1 (`advisor/rust_port/shop08_plan_sol_r1.md`, OBJECT, 4 blocking); section 11 maps each
 finding to its answer.
 
-**Status: revised draft for Sol plan r2, then the owner's approval.** **The build waits for two owner answers:**
+**Status: Sol plan r1 OBJECT (fixed), r2 AGREE; awaiting the owner's approval.** **The build waits for two owner answers:**
 (1) round 9 follow-up 3a (`owner_questions.md:370`, still unanswered: branch A by the "otherwise A" clause fixed before
 the LH result; LH's lower CI end +0.233 is not above +0.311, `shop08_facts.md:319-320`); (2) approval of this plan.
 Nothing is built, trained or played before both.

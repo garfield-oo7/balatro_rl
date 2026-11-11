@@ -1,3 +1,21 @@
+# Handoff (updated 12 Nov 2026 by the shop08 questions thread mcp:6420cdba)
+
+## Current: shop08 plan ready (Sol r2 AGREE); waiting for the owner (follow-up 3a + plan approval)
+- Round 9 answered (all recommendations) and its follow-up 3a asked: `notes/decisions/owner_questions.md` round 9.
+  LH landed between the thresholds (LH-A +0.346 [+0.233, +0.458]); branch A by the pre-fixed "otherwise A" clause,
+  which the owner confirms.
+- Facts `notes/decisions/shop08_facts.md` (Sol `advisor/rust_port/shop08_facts_sol_r{1,2}.md`: OBJECT fixed, AGREE).
+- Plan `notes/decisions/shop08_plan.md` (branch A: shop-only Left joker swaps with a SWAP column, cap 10 per visit,
+  +1M continuation `shop08r` vs plain +1M `shop08c`, both evaluated with AO on; AO out of training). Sol plan
+  `shop08_plan_sol_r{1,2}.md` (xhigh: OBJECT 4 blocking fixed; AGREE). Section 6 is the build spec.
+- Done in round 9: main pushed (now pushed after every write-up); `.gitattributes` marks recorder CSVs -diff; in-blind
+  copy switching added to `design_ideas.md`. shop07 build thread settled.
+- Next, after the owner approves: launch the build thread "shop08 build" (Opus 5.5 medium, this worktree) from plan
+  section 6; it launches its own run thread. Nothing runs on either machine; Mac `~/jru/wt_launch` clean at c65f1ac.
+- Not ours: the jackdaw #49 upstream fix (thread "jackdaw #49 fix", mcp:5a294d7d).
+
+The shop07 build handoff follows, unchanged.
+
 # Handoff (updated 12 Nov 2026 by the shop07 build thread mcp:f0d3f959)
 
 ## Current: shop07 CLOSED: AO HELPS (+0.311); LH descriptive (+0.346; LH minus AO +0.034 [-0.119, +0.188]); round 9 in the questions thread
