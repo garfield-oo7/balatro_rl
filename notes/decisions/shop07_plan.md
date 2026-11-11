@@ -32,48 +32,65 @@ Why it moves toward wins: about 60% of games end at Antes 5-6 with full boards, 
 jokers into the target order, then executes that same NextRound (the original leave-shop intent; no new policy
 decision, no second firing). Pack openings and blinds are untouched; Antes 1-2 are left alone.
 
-**Target order: one total, deterministic choice.** The rule considers every ordering of the board (at most 6! = 720)
-and picks the best by these keys, compared in this order (lexicographic):
-1. **Fewest jokers fed to Ceremonial Dagger** (owner: "Dagger rightmost unless meant to be eaten"; the rule never chooses
-   to feed). A joker is fed when it is directly right of a Dagger and is not Eternal (engine `joker/batch_d.rs:99-136`).
-   Any board can put one Dagger rightmost; with two Daggers the count is minimised, not zeroed.
-2. **Highest score surrogate** (below).
-3. **Owner's Polychrome preference** as a tie-break: among orderings equal so far, the one with a Polychrome multiplier
-   furthest left within the multiplier block. (Among pure multipliers the order is score-neutral, so this costs
-   nothing; where it would cost score, key 2 wins and the owner is told so.)
-4. **Fewest moves**: smallest number of adjacent swaps from the current order (Kendall distance), so jokers whose place
-   does not matter stay put and the policy sees as little change as possible.
-5. Final tie-break: lexicographic on the engine's persistent joker instance ids (current order first).
+**Scope: when the rule does nothing.** A firing is a **no-op** (no swaps, reason counted and reported per copy) when the
+board has: fewer than 2 jokers; more than 6 jokers (Negative editions can raise the slot count); any pinned joker
+(engine `action.rs:395-416` refuses swaps across it; pinned jokers are not expected at White Stake); a Ceremonial
+Dagger (its sliced chain, `joker/batch_d.rs:99-136`, is a survival rule this surrogate does not model; on 9 of 2,700
+Ante 3-8 G1 boards); or Baseball Card, held or reachable by a copy (its x1.5 is an OtherJoker effect at every
+Uncommon's slot, also from copies, `scoring.rs:549-570`, `joker/batch_c.rs:473-481`; on 54 of 2,700 boards). This is a
+narrower rule than the owner's default: Dagger and Baseball boards are left alone (stated in the approval request).
+Otherwise, with no pinned joker, every ordering is reachable by adjacent swaps.
 
-**The score surrogate** (main scoring stage only; frozen with a value table and tests). Start at mult 4; walk the
+**Target order: one total, deterministic choice** among all n! orderings (n <= 6, at most 720) of the board, compared by
+these keys in order (lexicographic):
+1. **Highest score surrogate S** (below; exact comparison on rationals or a fixed tolerance of 1e-9 relative).
+2. **Owner's Polychrome preference P** (lower is better): the sum of the positions (0 = leftmost) of the Polychrome
+   jokers that are not copy jokers. Among orderings with equal S this moves Polychrome jokers left; among pure
+   multipliers this costs nothing. **Owner trade-off, asked with the approval (section 10 Q3):** "score first" (this
+   order of keys 1-2) or "Polychrome first" (key 2 before key 1, i.e. Polychrome jokers as far left as possible among the
+   multipliers even when S drops).
+3. **Fewest moves M**: the Kendall distance (adjacent swaps) from the current order.
+4. **Rank tuple R**: the tuple of each joker's current index, read in the new order; the lexicographically smallest
+   wins (a total order on permutations; ids are only used to track jokers).
+The current order is always a candidate, so a board already best by keys 1-4 gets no swaps. Jokers may move under any
+key; key 3 keeps moves to those keys 1-2 ask for.
+
+**The score surrogate S** (main scoring stage only; frozen with a value table and tests). Start at mult 4; walk the
 board left to right: a Holographic edition adds +10 before its joker; the joker's main effect applies (+Mult adds its
-current value, xMult multiplies by its current value); a Polychrome edition multiplies by 1.5 after its joker; while
-Baseball Card is held, each other Uncommon joker multiplies by 1.5 at its own position (`joker/batch_c.rs:473-481`).
+current value, xMult multiplies by its current value); a Polychrome edition multiplies by 1.5 after its joker.
 Blueprint applies the main effect of the joker directly to its right, Brainstorm that of the leftmost joker, each at its
-own position, only for `blueprint_compat` jokers (`centers.json`), resolving chains as the engine does
-(`joker/mod.rs:299-321`); a chain that loops or ends on a non-copyable joker copies nothing. The engine test suite for
-the rule checks the copy and chain cases. Values: the joker's current value read from its `ability` (grown values
-included) by a per-key table the build thread freezes with tests; a joker whose value the table cannot read uses a
-class default (xMult 1.5, +Mult 4), counted and reported. Conditional jokers (e.g. The Duo) are valued as if they
-trigger. **Out of scope, stated as a limitation:** per-card and held-in-hand stages (e.g. Photograph and Smiley Face,
-whose effects are applied in joker order, `scoring.rs:349-413`; Baron), chips, and money; the rule does not optimise them
-and they keep their place unless keys 1-2 move them.
+own position, only when the resolved target is `blueprint_compat` (`centers.json`), resolving chains as the engine does
+(`joker/mod.rs:299-321`); a chain that loops or ends on a non-copyable joker copies nothing. Engine tests check the copy
+and chain cases and that S ranks a set of hand-built boards in the same order as the engine scorer on a fixed hand.
+Values: the joker's current value read from its `ability` (grown values included) by a per-key table the build thread
+freezes with tests; a joker the table cannot read uses a class default (xMult 1.5, +Mult 4), counted and reported.
+Conditional jokers (e.g. The Duo) are valued as if they trigger. **Out of scope, stated as limitations:** per-card and
+held-in-hand stages (e.g. Photograph and Smiley Face, applied in joker order, `scoring.rs:349-413`; Baron), chips,
+money, debuffs.
 
-This covers both readings of the owner's "loosen this rule when it is on Brainstorm or Blueprint" (section 10, Q1) and
-the Brainstorm layout (Q2, option B) by construction: copy jokers go wherever the surrogate scores highest, even if that
-breaks the +Mult-before-xMult order. If the owner chooses Q2 option A (always the best copyable joker leftmost with
-Brainstorm), it is added as a constraint before key 2 and the plan is amended before the freeze.
+**Owner contingencies (section 10), each a fixed rule:**
+- Q1 "loosen": both readings (copy jokers may break the +Mult-before-xMult order; a Polychrome copy joker goes where it
+  copies best) hold by construction (S places copies; P excludes copy jokers). If the owner confirms only reading (ii),
+  i.e. copies must **not** break the order, the candidates are restricted to orderings where no +Mult or Holographic
+  non-copy joker sits right of an xMult or Polychrome non-copy joker; keys 1-4 unchanged.
+- Q2 Brainstorm: option B is key 1 as written. Option A adds, when Brainstorm is held, a constraint: the leftmost joker
+  is B* = the `blueprint_compat` non-copy joker whose copy at Brainstorm's position gives the highest S (ties by key 4's
+  rank rule); keys 1-4 then choose among the remaining orderings.
+- Q3 score-first vs Polychrome-first: as in key 2.
+The answers are recorded and the chosen variant written into the pre-registration before the freeze; nothing else
+changes.
 
 **How it moves jokers.** Through ordinary engine swap actions (types 15/16) as a scripted controller step, at most
 n(n-1)/2 swaps per firing (10 for 5 jokers, 15 for 6). Executor rules (acceptance-tested): re-read the action table
 after every swap and choose the swap by the moving joker's instance id; check each swap against the engine's legal set
 (the agent's swaps stay masked; the driver's `assert mask[a]` gets an exception for the rule's own swaps only); a
 refused swap stops the run (section 4). `RunWrapper.scripted = True` around the swaps and restored in `finally` before
-the NextRound, so the swaps are not agent steps and NextRound is. **The swaps must not consume the agent cap or the
+the NextRound, so the swaps are not agent steps and NextRound is. NextRound is re-resolved from the final action table
+(not its original index) and executed without another policy call. **The swaps must not consume the agent cap or the
 600-step cap**: the build proves this or extends the cap by exactly the scripted step count, and logs engine steps,
-scripted swaps and agent steps separately per game. Cases tested: 0, 1, 5 and 6 jokers, duplicates of one key, Eternal
-and pinned jokers (a pinned joker is never moved), already-best boards (no swaps), the Dagger and copy counterexamples of
-Sol plan r1.1-r1.2.
+scripted swaps and agent steps separately per game. Cases tested: 0, 1, 5, 6 and 7 jokers, duplicates of one key,
+pinned, Dagger and Baseball boards (no-ops), already-best boards (no swaps), the copy counterexamples of Sol plan r1.1,
+each owner contingency variant.
 
 **Identity.** Its own entry in `rust_shop_panel.identity()` (rule version, value table hash), the pattern AF and AM use.
 
@@ -82,7 +99,8 @@ Decision procedure, in this order; a later step is read only if every earlier on
 1. **G0, identity and recorded control:** with the rule's code present and switched off, replay arm A with the recorder
    on all 300 deals for all three copies. Each copy must match the recorded `shop04c_sK` rows deal for deal (blinds,
    outcome, steps, wins) and copy 1 must match the G1 folder in `runs.csv`, `events.csv`, `hand_events.csv`,
-   `blinds.csv`, `hands.csv`, `game_end.csv` (every non-timing column). These replays are the control rows.
+   `blinds.csv`, `hands.csv`, `game_end.csv` (every non-timing column). These replays are the control rows. A G0
+   failure is an INVALID RUN (step 2's handling).
 2. **Validity of AO:** 0 refused swaps, 0 rule assertion failures, every firing ends in the target order (asserted
    live), 0 dead ends, agent `masked_taken` 0, and 0 AO games truncated at a step cap (logged engine / scripted / agent
    steps; any truncation is an invalid run, not a result). **Completeness:** 300 unique deals per copy in both arms.
@@ -94,7 +112,8 @@ Decision procedure, in this order; a later step is read only if every earlier on
    statistics descriptive, no verdict.
 4. **Primary:** AO minus A, blinds beaten per game, paired by deal; per deal the mean of the three copies' differences,
    then mean +/- 1.96 x sd / sqrt(300) (the shop06 formula; `logs/shop01c_primary.py` with
-   `--data data/jackdaw_0.2.3/per_seed.csv` given explicitly). Wording from the shop06 pre-registration (lines 99-104):
+   `--data data/jackdaw_0.2.3/per_seed.csv` and the AO arm, suffix and A base names given explicitly; the full
+   command is frozen in the pre-registration, since the tool's defaults name old arms). Wording from the shop06 pre-registration (lines 99-104):
    - **HELPS:** exposure met on all three copies, all three pairs present, CI above 0, review clean -> write up; bring
      the next step to the owner (learned reordering and/or the rule in every later arm).
    - **HURTS:** CI below 0 -> drop the rule; write up.
@@ -103,7 +122,8 @@ Decision procedure, in this order; a later step is read only if every earlier on
    - The interval is over these 300 deals for these three copies, not future copies. No other rule is tried on the panel
      in this pass, and the rule is not changed after results.
 - **Secondary readouts (descriptive):** firings and swaps per game by ante; surrogate value before and after; copy
-  jokers' targets before and after; Dagger feeds; per-ante pass rates; wins (same deals or not); chips/target of the first
+  jokers' targets before and after; no-op firings by reason (fewer than 2 / more than 6 jokers, pinned, Dagger,
+  Baseball); per-ante pass rates; wins (same deals or not); chips/target of the first
   blind after a changing firing.
 
 ## 5. LH, late hand play (owner round 8 Q4 B), descriptive
@@ -118,16 +138,25 @@ Decision procedure, in this order; a later step is read only if every earlier on
   is limited to what a player can see (hand, deck composition, not deck order). Arm A and the network's own observation
   are not changed. The full LH configuration goes into the cache identity.
 - **Acceptance (LH0):** live game state and random streams unchanged by every lookahead call (isolation check); preview
-  draws independent of the live future (a test that changes the live future rolls leaves the choice unchanged); Antes
-  1-4 of every LH game identical to arm A's.
-- **Timing gate (owner: "run only if it fits a Mac evening"):** a pilot on non-panel deals 900000-900019, copy
-  shop04c_s1, the frozen configuration, the worker count `machine.py` gives for the full run. Projection = (pilot wall
-  per game x 900 / workers) x 1.2. If at most 4 hours, LH runs on the panel after the freeze; otherwise report the
-  projection to the owner, no run. Pilot games are never rows. Only timing is read from the pilot; a change after it
-  needs an amendment and a Sol review before any panel game.
-- **Readout (descriptive):** LH minus A per copy and the copies-mean with a 95% interval; among arm A's losing blinds at
-  Antes 5-8 with chips >= 0.80 of target (identified by deal and blind index), the share LH clears and, separately, the
-  share of those games LH wins; discards used per late blind. Later blinds are affected by earlier divergence; said so.
+  draws independent of the live future (a test that changes the live future rolls leaves the choice unchanged);
+  **no hidden information**: the choice is unchanged when the hidden deck order is permuted or face-down cards' identities
+  are changed (the lookahead reads the deck as its visible composition in a canonical order, rank then suit then
+  enhancement, so `Lookahead.draw`, `rust_baselines.py:314-325`, cannot depend on deck order; unknown cards are treated
+  as unknown), at both the search input and the scoring path; deterministic seeding of hypothetical draws and score
+  previews from (deal, decision index), independent of chunk, worker and resume order; Antes 1-4 of every LH game
+  identical to arm A's. All of this is in the LH cache identity.
+- **Timing gate (owner: "run only if it fits a Mac evening"):** after the freeze, one pilot batch of the 20 non-panel
+  deals 900000-900019 on copy shop04c_s1 with the frozen configuration and W workers, W = the number `machine.py` gives
+  for the full run, frozen at the pilot. Timed: the batch's elapsed wall time T, from launch to the last game's end,
+  startup included. Projection = 45 x T (900 games are 45 such batches; startup is counted 45 times, which is
+  conservative; parallelism enters once, through T). If the projection is at most 4 hours, LH runs on the panel with W
+  workers; otherwise the projection goes to the owner, no run. If W cannot be used at run time, the pilot is repeated
+  at the new W. Pilot games are never rows; only T is read; a change after it needs an amendment and a Sol review.
+- **Readout (descriptive):** LH minus A per copy and the copies-mean with a 95% interval. Rescue: the denominator is the
+  fixed set of arm A's losing blinds at Antes 5-8 with chips >= 0.80 of target, matched by copy, deal and blind index;
+  for each, LH either cleared that blind, lost it, or never reached it (reported as a separate count, not dropped);
+  separately the share of those deals LH wins. Discards used per late blind. Later blinds are affected by earlier
+  divergence; said so.
 
 ## 6. Build steps (the build thread)
 0. Pick up (campaign protocol step 1): start row, Mac state, `git log`. Blast-radius check (skill `blast-radius`) on the
@@ -167,19 +196,29 @@ Decision procedure, in this order; a later step is read only if every earlier on
 - Value-table errors: per-key tests; unreadable values counted and reported.
 - LH slowness: the timing gate.
 
-## 10. Owner follow-ups (asked with round 8)
+## 10. Owner follow-ups (asked with round 8; answers go into the pre-registration before the freeze)
 1. **What "loosen this rule when it is on Brainstorm or Blueprint" covers.** (i) copy jokers may break the
-   +Mult-before-xMult order to copy the best joker; (ii) a Polychrome edition on Blueprint / Brainstorm does not pull it to
-   the front. The surrogate (section 3) does both. Recommendation: confirm both.
+   +Mult-before-xMult order to copy the best joker; (ii) a Polychrome edition on Blueprint / Brainstorm does not pull it
+   to the front. Recommendation: both (the default). Reading (ii) only: section 3 contingency.
 2. **Brainstorm layout.** A. Always the best copyable joker leftmost. B. Whichever layout scores higher (the surrogate).
    Recommendation: B (example: two +15 jokers and an x3, base mult 4: 147 with Brainstorm copying a +15 vs 126 with the
    x3 leftmost; hand arithmetic, the build checks it with the engine scorer).
+3. **Score first or Polychrome first.** Among pure xMult jokers the Polychrome-first order never changes the score.
+   Where it would (mixed boards), A. score first: Polychrome jokers go left only among equal-scoring orders; B.
+   Polychrome first even when the surrogate score drops. Recommendation: A.
+4. **Narrower than the default** (for information): the rule leaves boards with Ceremonial Dagger or Baseball Card alone
+   (9 and 54 of 2,700 late boards in copy 1's games), because their effects (Dagger's sacrifice chain; Baseball's x1.5 at
+   every Uncommon joker, also through copies) are not modelled. Pinned jokers and boards above 6 jokers are also left
+   alone.
 
-## 11. Sol plan r1 findings and where they are answered
-1 (infeasible constraints) -> section 3: one lexicographic choice over all orderings, neutral jokers may move when keys
-1-2 need it; copies, chains, duplicates and no-target cases defined. 2 (Dagger) -> key 1, never chooses to feed; Eternal
-handled. 3 (sensitivity scope, mixed effects) -> surrogate with editions, Baseball and copies; per-card stages explicitly
-out of scope, not called neutral; Polychrome preference only as a tie-break. 4 (LH view, randomness, routing) ->
-section 5. 5 (pilot) -> non-panel deals, frozen before, projection rule, timing only. 6 (validity order, truncation,
-recovery, instance ids) -> section 4 steps 1-3, section 3 executor. 7 (executor details, G0 fields) -> section 3, section
-4 step 1. 8 (formula, LH wording) -> section 4 step 4, section 5.
+## 11. Sol plan findings and where they are answered
+- r1: 1 (infeasible constraints) -> section 3, one lexicographic choice; 2 (Dagger) -> Dagger boards are no-ops; 3
+  (sensitivity, mixed effects) -> surrogate S, per-card stages out of scope; 4 (LH) -> section 5; 5 (pilot) -> section 5;
+  6 (validity order) -> section 4 steps 1-3; 7 (executor, G0 fields) -> section 3, section 4 step 1; 8 (formula, LH
+  wording) -> section 4 step 4, section 5.
+- r2: 1 (reachable orders, n > 6) -> no-op scope (pinned, n > 6); with no pinned joker every order is reachable; 2
+  (Dagger feeds) -> Dagger boards are no-ops, no adjacency proxy; 3 (Baseball OtherJoker, copies) -> Baseball boards,
+  held or copy-reachable, are no-ops; 4 (tie keys, contingencies) -> keys P, M, R defined exactly; the stay-put promise
+  removed; each owner answer has a fixed variant; score-first vs Polychrome-first asked (section 10 Q3); 5 (projection)
+  -> 45 x T, parallelism once, W frozen; 6 (LH hidden information, seeding) -> LH0; 7 (NextRound re-resolved, primary
+  command, G0 invalid, rescue denominator) -> sections 3, 4, 5.
