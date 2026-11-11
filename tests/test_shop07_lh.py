@@ -22,18 +22,25 @@ import lookahead_hand_rule as lhr  # noqa: E402
 
 
 # ------------------------------------------------------------------------------------------------ pure
-def test_canonical_view_sorts_the_deck_and_drops_face_down_cards():
-    def c(sid, rank, suit, facing="front", center="c_base"):
+def test_view_replaces_face_down_cards_by_the_placeholder_and_sorts_the_deck():
+    def c(sid, rank, suit, facing="front", center="c_base", forced=None):
         return {"sort_id": sid, "base": {"id": rank, "suit": suit}, "center": center, "seal": None, "edition": None,
-                "facing": facing}
-    d = {"areas": {"hand": [c(1, 5, "Hearts"), c(2, 9, "Spades", "back"), c(3, 2, "Clubs")],
+                "facing": facing, "ability": {"forced_selection": forced}}
+    d = {"areas": {"hand": [c(1, 5, "Hearts"), c(2, 9, "Spades", "back", "m_gold", True), c(3, 2, "Clubs")],
                    "deck": [c(4, 14, "Hearts"), c(5, 2, "Spades"), c(6, 2, "Clubs", center="m_steel")]}}
-    v, visible = lhr.player_view(d)
-    assert visible == [0, 2] and [x["sort_id"] for x in v["areas"]["hand"]] == [1, 3]
+    v, n_down = lhr.player_view(d)
+    assert n_down == 1 and [x["sort_id"] for x in v["areas"]["hand"]] == [1, 2, 3]
+    p = v["areas"]["hand"][1]
+    assert p == {**lhr.PLACEHOLDER, "sort_id": 2, "ability": {**lhr.PLACEHOLDER["ability"], "forced_selection": True}}
     assert [x["sort_id"] for x in v["areas"]["deck"]] == [6, 5, 4]       # rank, then suit, then the rest
     v2, _ = lhr.player_view({"areas": {"hand": d["areas"]["hand"], "deck": list(reversed(d["areas"]["deck"]))}})
     assert v2["areas"]["deck"] == v["areas"]["deck"]
-    assert len(d["areas"]["hand"]) == 3                                   # input unchanged
+    assert d["areas"]["hand"][1]["center"] == "m_gold"                   # input unchanged
+
+
+def test_placeholder_refuses_unknown_card_fields():
+    with pytest.raises(ValueError):
+        lhr.placeholder({"sort_id": 1, "facing": "back", "secret": 3})
 
 
 def test_routing_only_ante_5_plays_and_discards():
@@ -94,8 +101,8 @@ def choice(S, snap, deal=797201, k=0):
     d = rs3.snapshot_of(rw.cache).d
     a = lh.choose(rw, d, rw.action_table, env.action_masks())
     assert rss.isolation_state(rw) == iso, "the lookahead changed the live game or a generator"
-    fa = rw.action_table[a] if a is not None else None
-    return a, (int(fa.action_type), tuple(fa.card_target)) if fa is not None else None, lh
+    fa = rw.action_table[a]
+    return a, (int(fa.action_type), tuple(fa.card_target)), lh
 
 
 @pytest.fixture(scope="module")
@@ -174,25 +181,81 @@ def face_down(snap, idx):
     return s
 
 
-def test_face_down_identities_do_not_change_the_choice(S, snap0):
-    """Two hand cards face down; their hidden identities replaced by other cards' (the deck, the face-up cards, the
-    hand indices and the table stay the same): same choice, and no face-down card is in the lookahead's action."""
-    base = face_down(snap0, (0, 1))
+def other_identities(snap, idx, j):
+    """`snap` with the face-down cards at `idx` given other hidden identities (deck cards' from position j on); the
+    deck, the face-up cards, the hand indices, the forced flag and the table stay the same."""
+    s = copy.deepcopy(snap)
+    hand, deck = s["areas"]["hand"], s["areas"]["deck"]
+    for n, i in enumerate(idx):
+        keep = {k: hand[i][k] for k in ("sort_id", "facing")}
+        forced = hand[i]["ability"].get("forced_selection")
+        hand[i] = {**copy.deepcopy(deck[j + n]), **keep}
+        hand[i]["ability"]["forced_selection"] = forced
+    return s
+
+
+@pytest.mark.parametrize("idx", [(0, 1), "all"])
+def test_face_down_identities_do_not_change_the_choice(S, snap0, idx):
+    """Some or all hand cards face down; their hidden identities replaced by others': the same action, always one of
+    the lookahead's own (no fallback)."""
+    idx = tuple(range(len(snap0["areas"]["hand"]))) if idx == "all" else idx
+    base = face_down(snap0, idx)
+    a0, act0, lh = choice(S, base)
+    assert act0[0] in (lhr.PLAY, lhr.DISCARD) and lh.n_face_down == len(idx)
+    for j in (0, 9):
+        assert choice(S, other_identities(base, idx, j))[1] == act0, j
+
+
+def bell(snap, forced):
+    """`snap` under Cerulean Bell with hand card `forced` raised (forced_selection)."""
+    s = copy.deepcopy(snap)
+    s["blind"]["key"] = "bl_final_bell"
+    for c in s["areas"]["hand"]:
+        c["ability"]["forced_selection"] = None
+    s["areas"]["hand"][forced]["ability"]["forced_selection"] = True
+    return s
+
+
+def test_forced_face_down_card_is_played_and_identity_free(S, snap0):
+    base = face_down(bell(snap0, 1), (1, 2))
+    env, rw = install(S, base)
+    assert rw.forced_card_index() == 1
     a0, act0, _ = choice(S, base)
-    assert act0 is not None and not {0, 1} & set(act0[1])
-    for j in (0, 5, 17):
-        s = copy.deepcopy(base)
-        hand, deck = s["areas"]["hand"], s["areas"]["deck"]
-        for i in (0, 1):
-            keep = {k: hand[i][k] for k in ("sort_id", "facing")}
-            hand[i] = {**copy.deepcopy(deck[j + i]), **keep}     # another identity, the deck untouched
-        assert choice(S, s)[1] == act0, j
+    assert 1 in act0[1]                                   # the forced card is in the lookahead's action
+    for j in (0, 9):
+        assert choice(S, other_identities(base, (1, 2), j))[1] == act0, j
 
 
-def test_all_face_down_keeps_the_networks_choice(S, snap0):
-    s = face_down(snap0, range(len(snap0["areas"]["hand"])))
-    a, act, lh = choice(S, s)
-    assert a is None and lh.counts["no_visible"] == 1
+def executed(S, snap):
+    """The action `play_seed` (arm LH) executes at the installed Ante 5 decision: one step (the base env's cap is 1),
+    the network replaced by a preference policy that plays."""
+    import rust_scripted_shop as rss
+    import test_shop06_af as t6
+    from balatro_wrappers import RunWrapper, make_base_env
+    s = copy.deepcopy(snap)
+    s["round_resets"]["ante"] = 5
+    rw = RunWrapper(make_base_env(max_steps=1))
+    env = t6.Install(rw, s, S)
+    trace = []
+    row = rss.play_seed(env, t6.PrefModel(rw), rss.ShopController("LH"), 797201, trace=trace)
+    assert row["lh_replaced"] == 1 and row["steps"] == 1
+    fa = row["lh_log"][0]
+    return fa["lh_type"], fa["lh_targets"], trace[0][1]
+
+
+@pytest.mark.parametrize("case", ["all_down", "forced_down"])
+def test_executed_action_is_identity_free_through_play_seed(S, snap0, case):
+    """Sol code r1.1: the action play_seed executes under LH, with every card face down or a face-down forced card,
+    is the same whatever the face-down cards hide."""
+    if case == "all_down":
+        idx = tuple(range(len(snap0["areas"]["hand"])))
+        base = face_down(snap0, idx)
+    else:
+        idx = (1, 2)
+        base = face_down(bell(snap0, 1), idx)
+    e0 = executed(S, base)
+    for j in (0, 9):
+        assert executed(S, other_identities(base, idx, j)) == e0, j
 
 
 def test_seeding_depends_on_deal_and_k_only(S, snap0, ref):
@@ -218,13 +281,14 @@ def test_note_logs_replacements():
     from types import SimpleNamespace as NS
     lh = lhr.LookaheadHand()
     lh.start(1)
+    lh.n_face_down, lh.seeds_used = 2, 77
     table = [NS(action_type=0, card_target=(0, 1)), NS(action_type=1, card_target=(2,))]
     d = {"round_resets": {"ante": 5}, "blind": {"key": "bl_small", "chips": 900}, "game": {"chips": 100},
          "current_round": {"hands_left": 3, "discards_left": 2}, "areas": {"hand": [{}] * 8}}
-    lh.note(1, 10, 0, d, table, 0, 1, 8, 0.5)
-    lh.note(1, 11, 1, d, table, 0, None, 0, 0.0)
-    assert lh.row_fields() == {"lh_decisions": 2, "lh_replaced": 1, "lh_changed": 1, "lh_no_visible": 0}
-    assert set(lh.log[0]) == set(lhr.DECISION_COLUMNS) and lh.log[0]["need"] == 800
+    lh.note(1, 10, 0, d, table, 0, 1, 0.5)
+    lh.note(1, 11, 1, d, table, 0, 0, 0.0)
+    assert lh.row_fields() == {"lh_decisions": 2, "lh_replaced": 2, "lh_changed": 1, "lh_face_down": 2}
+    assert set(lh.log[0]) == set(lhr.DECISION_COLUMNS) and lh.log[0]["need"] == 800 and lh.log[0]["seeds"] == 77
 
 
 # ------------------------------------------------------------------------------------------------ model games
@@ -240,13 +304,25 @@ def trained():
     return MaskablePPO.load(str(MODEL), device="cpu"), panel.agent_row("shop04c_s1")[1]
 
 
-def play(trained, arm, seed):
+class Recording:
+    """The model, remembering its last greedy action (the shadow test's network choice)."""
+
+    def __init__(self, model) -> None:
+        self.model, self.last = model, None
+
+    def predict(self, obs, action_masks=None, deterministic=True):
+        out = self.model.predict(obs, action_masks=action_masks, deterministic=deterministic)
+        self.last = int(out[0])
+        return out
+
+
+def play(trained, arm, seed, model=None):
     import rust_scripted_shop as rss
     from test_shop07_ao import stack
-    model, flags = trained
+    m, flags = trained
     env, rec = stack(flags)
     trace = []
-    row = rss.play_seed(env, model, rss.ShopController(arm), seed, trace=trace)
+    row = rss.play_seed(env, model or m, rss.ShopController(arm), seed, trace=trace)
     return row, trace
 
 
@@ -257,19 +333,20 @@ def test_antes_1_to_4_equal_arm_a_and_a_shadow_lh_plays_arm_as_game(trained, mon
     a, tr_a = play(trained, "A", LATE_DEAL)
     assert a["ante"] >= 5, "pick a deal that reaches Ante 5"
     real = lhr.LookaheadHand.choose
+    net = Recording(trained[0])
     calls = []
 
     def shadow(self, rw, d, table, mask):
-        calls.append(real(self, rw, d, table, mask))   # the full search runs, its answer is dropped
-        return None
+        calls.append(real(self, rw, d, table, mask))   # the full search runs; the network's own choice is returned
+        return net.last
     monkeypatch.setattr(lhr.LookaheadHand, "choose", shadow)
-    s, tr_s = play(trained, "LH", LATE_DEAL)
-    assert calls and tr_s == tr_a and s["blinds"] == a["blinds"] and s["lh_replaced"] == 0
+    s, tr_s = play(trained, "LH", LATE_DEAL, model=net)
+    assert calls and tr_s == tr_a and s["blinds"] == a["blinds"] and s["lh_changed"] == 0
     monkeypatch.undo()
     lh, tr_l = play(trained, "LH", LATE_DEAL)
     first = lh["lh_log"][0]["step"] if lh["lh_log"] else len(tr_l)
     assert tr_l[:first] == tr_a[:first]               # identical up to the first replaced decision (Antes 1-4 included)
-    assert lh["lh_decisions"] >= lh["lh_replaced"] > 0 and lh["masked_taken"] == 0 and lh["agent_steps"] == lh["steps"]
+    assert lh["lh_decisions"] == lh["lh_replaced"] > 0 and lh["masked_taken"] == 0 and lh["agent_steps"] == lh["steps"]
 
 
 def test_rng_context_restores_after_an_exception():

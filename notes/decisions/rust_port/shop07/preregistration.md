@@ -203,30 +203,40 @@ jokers, `notes/decisions/rust_port/shop07/build/joker_main_table.md`, file:line 
   crafted hands lack; their readers come from the source table (Swashbuckler is certified in the board sets).
 
 **LH, implementation of plan section 5.**
-1. Routing: at `selecting_hand` with `round_resets.ante >= 5`, after the network's `predict`; only a PlayHand (0) or
-   Discard (1) choice is replaced. The replacement must be legal under the agent's mask (Cerulean Bell included):
-   asserted, else the run stops. The LH log has one row per replaced decision (`lh_decisions.csv`).
-2. The lookahead is `rust_baselines.Lookahead`'s search (draws 8, depth 2; `options`, `value`, `greedy_playout`,
-   `keep_sets`, `structural_combos`, `ScriptedPlayer.pick_discard`, play when the best play clears or no discard is
-   left, ties to "play"), with every scoring call `rust_score.Scorer(..., view="honest")` instead of the legacy view.
+1. Routing: at `selecting_hand` with `round_resets.ante >= 5`, after the network's `predict`; a PlayHand (0) or
+   Discard (1) choice is **always** replaced by the lookahead's (no fallback to the network's choice; Sol code r1.1).
+   The replacement must be legal under the agent's mask (Cerulean Bell included): asserted, else the run stops. The
+   LH log has one row per replaced decision (`lh_decisions.csv`, with face-down count and preview seeds used).
+2. The lookahead is `rust_baselines.Lookahead`'s own search code (draws 8, depth 2; `options`, `value`,
+   `greedy_playout`; `Lookahead(..., scorer=honest_best_play)`, a parameter whose default leaves every other caller
+   unchanged) with `ScriptedPlayer.hand_action`'s rules (play when the best play clears or no discard is left, else the
+   best option, ties to play; `ScriptedPlayer.pick_discard`), every scoring call `rust_score.Scorer(..., view="honest")`.
 3. **The lookahead's input is its own copy of the decision snapshot (`player_view`)**: every face-down hand card is
-   removed, the deck is sorted by `canonical_key` = (rank id, suit, enhancement center, seal, edition JSON, the card's
-   whole dict without its sort id as sorted JSON), a total order on visible attributes. The search's hand is the
-   face-up hand; the draws come from the canonical deck; each Scorer builds its board from the copy
-   (`DecisionLive`-style node dicts; in independent mode rust_score always takes the dict route, so the live game is
-   used only for `clone()` + `replace_state(copy)`).
-4. **Unknown cards are absent**: a face-down card is never in the search's plays, discards or scored boards and is not
-   counted in any tally (the honest view's own treatment). A choice maps back to live hand indices through the
-   face-up positions; table entries touching a face-down card are not offered to the search. If no face-up card (or
-   no offered face-up play) exists, the network's choice is kept (counted `lh_no_visible`).
-5. **Previews**: around each decision rust_score's RNG mode is "independent" with its NOPEEK counter started at
-   `deal x 10^9 + k x 10^5` (k = the game's count of lookahead calls, from 0); every board's RNG is built from its
-   seed string alone. The hypothetical draws use `np.random.default_rng([deal, k])`. The module's previous mode and
-   counter object are restored in `finally` (the network's menus keep copy mode).
+   replaced by `placeholder(card)`, and the deck is sorted by `canonical_key` = (rank id, suit, enhancement center,
+   seal, edition JSON, the card's whole dict without its sort id as sorted JSON), a total order on visible attributes.
+   The draws come from the canonical deck; each Scorer builds its board from the copy (`DecisionLive`-style node
+   dicts; in independent mode rust_score always takes the dict route, so the live game is used only for `clone()` +
+   `replace_state(copy)`).
+4. **Unknown cards, the frozen representation:** `PLACEHOLDER`, one fixed card built from constants (a base 2 of
+   Spades: no enhancement, edition or seal; inert ability values; plain costs; no stickers; face up). A face-down
+   card's copy keeps only its sort id and its forced-selection flag (Cerulean Bell raises the forced card visibly);
+   a card dict with any field the template does not know raises (it could carry hidden information). The hand keeps
+   its live size and indices, so every legal table entry is open to the search, plays and discards may include a
+   face-down card, and a choice is a live table index directly. Tested: the executed action through `play_seed` (all
+   cards face down; a face-down forced card) and the lookahead's choice (two face-down cards) are unchanged when the
+   hidden identities change.
+5. **Previews**: `rust_score.rng_context("independent", deal x 10^12 + k x 10^7)` around each decision (k = the game's
+   count of lookahead calls, from 0); every board's RNG is built from its seed string alone; a decision that takes
+   10^7 seeds or more raises (the run stops), so seed ranges never overlap. The hypothetical draws use
+   `np.random.default_rng([deal, k])`. The previous RNG mode and counter object are restored afterwards, also after an
+   exception (the network's menus keep copy mode).
 6. Isolation, asserted live at every call: the live state hash, the env's table generator, the global numpy / Python
    / torch generators and the RunWrapper counters are unchanged (`rust_scripted_shop.isolation_state`).
 7. Cache identity of LH: `lhr.config()` (version, from-ante, draws, depth, view, RNG and seeding rule, canonical deck,
-   face-down rule, routing, fallback).
+   the placeholder card, routing).
+8. Plan wording kept by this reading: "the lookahead replaces it with its own PlayHand or Discard" (every routed
+   decision); "unknown cards are treated as unknown, through a deterministic unknown-card representation" (the fixed
+   placeholder: the search plays it as a known 2 of Spades, a limitation of this lookahead stated here).
 
 ## Acceptance before any panel game (plan steps 1-3; done before the freeze)
 
@@ -262,14 +272,18 @@ interpreter `~/jru/venvs/py-rust023` (official 0.2.3 wheel, sha256 cded1ff5...),
    blinds-level arm-A check against per_seed.csv runs again) -> `shop_baseline/shop04c_sK+ownshopG0`.
 4. **AO play:** `$PY scripts/rust_shop_panel.py --agents shop04c_s1 shop04c_s2 shop04c_s3 --arms AO --workers W
    --worker-threads 1 --chunks 4 --out runs/shop07_panels/ao_<stamp> --fresh`.
-5. **AO validity, then exposure:** `$PY scripts/shop07_check.py validity --results runs/shop07_panels/ao_<stamp>/results.json`
+5. **AO validity, then exposure:** `$PY scripts/shop07_check.py validity --arm AO --results runs/shop07_panels/ao_<stamp>/results.json`
    (fail: INVALID RUN, stop); `$PY scripts/shop07_check.py exposure --results ...` (any copy below 30: INADEQUATE
    EXPOSURE, statistics descriptive).
 6. **AO record:** the pass-4 command without `--fresh`, plus `--record --entry "entry 47"` -> rows
    `shop04c_sK+shopAO` in `data/jackdaw_0.2.3/` and folders `shop_baseline/shop04c_sK+shopAO` (with ao_firings.csv).
 7. **LH** (only if the timing gate passed): play, validity, record as passes 4-6 with `--arms LH`, `--chunks 30` (90 chunks of 10
    games, so the load spreads over the W workers as in the pilot; G0 and AO keep `--chunks 4`) and
-   `runs/shop07_panels/lh_<stamp>` (folders `+shopLH` with lh_decisions.csv).
+   `runs/shop07_panels/lh_<stamp>` (folders `+shopLH` with lh_decisions.csv); its validity command is
+   `$PY scripts/shop07_check.py validity --arm LH --results runs/shop07_panels/lh_<stamp>/results.json --control
+   runs/shop07_panels/g0_<stamp>/results.json` (also checks every deal's Ante 1-4 blind rows against G0). Every
+   shop07_check command first requires exactly one job of the intended arm for each of shop04c_s1-s3 (treatment and
+   control); a missing, duplicate, unknown or other-arm job is an INVALID RUN.
 - **Heartbeat and wake:** a completion wake on each pass's exit (run thread); `--out` resumes per game after a crash; a
   resume is an amendment row (no substance change). A crash capture or a refused swap stops the pass (INVALID if it
   is a rule failure).

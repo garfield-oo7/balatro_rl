@@ -283,7 +283,7 @@ def summarize(res: dict) -> dict:
         **({"ao_games_changed": sum(1 for r in rows if r.get("ao_changing_firings", 0) > 0),
             "truncated": sum(1 for g in res.get("game_end", []) if g.get("outcome") == "truncated")}
            if res["arm"] in ("AO", "LH") else {}),
-        **({f"lh_{k}": sum(r.get(f"lh_{k}", 0) for r in rows) for k in ("decisions", "replaced", "changed", "no_visible")}
+        **({f"lh_{k}": sum(r.get(f"lh_{k}", 0) for r in rows) for k in ("decisions", "replaced", "changed", "face_down")}
            if res["arm"] == "LH" else {}),
         **{f"score_{k}": sum(r.get(f"score_{k}", 0) for r in rows) for k in rss.SCORE_CHECK},
     }

@@ -606,8 +606,10 @@ def test_engine_plan_q2_layout_choice(eng):
 
 # ------------------------------------------------------------------------------------------------ 5. check script
 def test_check_script_paths_on_real_games(trained, tmp_path):
-    """shop07_check on two non-panel deals per arm: same (A vs A), validity and exposure (AO), readout-ao run and
-    report; validity fails on an incomplete panel, as it must."""
+    """shop07_check on two non-panel deals per arm, the one real job copied under the three copies' names: same (A vs
+    A), validity and exposure (AO) and readout-ao run; the exact copy set is enforced (Sol code r1.2): a missing,
+    duplicate or other-arm job fails every command; an incomplete panel fails validity."""
+    import copy
     import json
     from argparse import Namespace as NS
     from dataclasses import asdict
@@ -616,16 +618,32 @@ def test_check_script_paths_on_real_games(trained, tmp_path):
     import rust_shop_panel as panel
     import shop07_check as chk
     th = asdict(rss.THRESHOLDS)
-    res = {}
-    for arm in ("A", "AO"):
-        r = panel.merge_chunks([panel.run_job(("shop04c_s1", arm, 2, 797013, th))])
-        res[arm] = tmp_path / f"{arm}.json"
-        json.dump({"thresholds": th, "seed_offset": 797013, "n": 2, "results": r}, open(res[arm], "w"))
-    assert chk.cmd_same(NS(results=str(res["A"]), other=str(res["A"]))) == 0
-    assert chk.cmd_validity(NS(results=str(res["AO"]), seeds=2, seed_offset=797013, control=None)) == 1   # one job of three
-    job = json.load(open(res["AO"]))["results"][0]
-    assert chk.validity(job, range(797013, 797015)) == []
-    assert chk.validity(job, range(797013, 797016))                                                  # a missing deal fails
-    assert chk.cmd_exposure(NS(results=str(res["AO"]))) == 2                                         # 2 games < 30
-    assert chk.cmd_readout_ao(NS(results=str(res["AO"]), control=str(res["A"]), out=str(tmp_path / "r.txt"))) == 0
+    one = {arm: panel.merge_chunks([panel.run_job(("shop04c_s1", arm, 2, 797013, th))])[0] for arm in ("A", "AO")}
+
+    def write(name, js):
+        p = tmp_path / f"{name}.json"
+        json.dump({"thresholds": th, "seed_offset": 797013, "n": 2, "results": js}, open(p, "w"))
+        return str(p)
+
+    def as_copies(job, agents=chk.COPIES):
+        return [{**copy.deepcopy(job), "agent": a} for a in agents]
+    A, AO = write("A", as_copies(one["A"])), write("AO", as_copies(one["AO"]))
+    assert chk.cmd_same(NS(results=A, other=A)) == 0
+    assert chk.cmd_validity(NS(results=AO, arm="AO", seeds=2, seed_offset=797013, control=None)) == 0
+    assert chk.cmd_validity(NS(results=AO, arm="AO", seeds=3, seed_offset=797013, control=None)) == 1   # a missing deal
+    assert chk.cmd_exposure(NS(results=AO)) == 2                                                     # 2 games < 30
+    assert chk.cmd_readout_ao(NS(results=AO, control=A, out=str(tmp_path / "r.txt"))) == 0
     assert "AO minus A" in (tmp_path / "r.txt").read_text()
+    bad = {"missing": as_copies(one["AO"], chk.COPIES[:2]),
+           "duplicate": as_copies(one["AO"], (*chk.COPIES[:2], chk.COPIES[0])),
+           "unknown": as_copies(one["AO"], (*chk.COPIES[:2], "shop04c_s9")),
+           "mixed": as_copies(one["AO"], chk.COPIES[:2]) + [{**copy.deepcopy(one["A"]), "agent": chk.COPIES[2]}],
+           "extra": as_copies(one["AO"]) + [{**copy.deepcopy(one["A"]), "agent": chk.COPIES[0]}]}
+    for name, js in bad.items():
+        p = write(name, js)
+        assert chk.copy_set(json.load(open(p)), "AO")[1], name
+        assert chk.cmd_validity(NS(results=p, arm="AO", seeds=2, seed_offset=797013, control=None)) == 1, name
+        assert chk.cmd_exposure(NS(results=p)) == 1, name
+        assert chk.cmd_readout_ao(NS(results=p, control=A, out=None)) == 1, name
+    assert chk.cmd_readout_ao(NS(results=AO, control=write("ctl", as_copies(one["A"], chk.COPIES[:2])), out=None)) == 1
+    assert chk.cmd_g0(NS(results=write("g0bad", as_copies(one["A"], chk.COPIES[:2])), baseline=str(tmp_path))) == 1

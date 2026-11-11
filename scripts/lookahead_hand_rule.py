@@ -1,31 +1,33 @@
-"""shop07 arm LH: lookahead hand play from Ante 5 (notes/decisions/shop07_plan.md section 5; Sol plan r2.6, r3.4).
+"""shop07 arm LH: lookahead hand play from Ante 5 (notes/decisions/shop07_plan.md section 5; Sol plan r2.6, r3.4; Sol
+code r1.1).
 
 **Routing** (in `rust_scripted_shop.play_seed`): at every `selecting_hand` decision with `round_resets.ante >= 5` the
 network decides first, as in arm A. If its choice is a PlayHand or a Discard, the lookahead's own PlayHand or Discard
-replaces it; any other choice (a consumable, a joker sale) is executed as the network chose. Those steps stay agent
-steps. Antes 1-4 and every shop and pack decision are the network's. The replacement must be legal under the agent's
-mask (Cerulean Bell's forced card included); anything else raises (an invalid run).
+replaces it, always (no fallback to the network's choice); any other choice (a consumable, a joker sale) is executed
+as the network chose. Those steps stay agent steps. Antes 1-4 and every shop and pack decision are the network's. The
+replacement must be legal under the agent's mask (Cerulean Bell's forced card included); anything else raises (an
+invalid run).
 
-**The lookahead** is `rust_baselines.ScriptedPlayer("lookahead")`'s decision (draws 8, depth 2; the same `options`
-search, `keep_sets`, `pick_discard` and the play-if-it-clears / play-without-discards rules) with an LH-specific scoring
-context instead of the legacy one:
-- **Honest view** (`rust_score.Scorer(view="honest")`): no counter edit, The Tooth charged by the engine, no
-  face-down cards on the board.
-- **Its own copy of the decision** (`player_view`): the decision's snapshot with (1) every face-down hand card removed
-  and (2) the deck sorted by `canonical_key` (rank, suit, enhancement, seal, edition, then the card's whole visible
-  dict without its sort id). This copy is the only input of the search and of every board: the root hand is the
-  face-up hand, `Lookahead.draw` draws from the canonical deck, and each Scorer builds its board from the copy (the
+**The lookahead** is `rust_baselines.Lookahead`'s search (draws 8, depth 2; `options`, `value`, `greedy_playout`) with
+`ScriptedPlayer.hand_action`'s decision rules (play when the best play clears or no discard is left, else the best
+option, ties to play; `pick_discard`), scored with an LH-specific context instead of the legacy one:
+- **Its own copy of the decision** (`player_view`), the only input of the search and of every board: the decision's
+  snapshot with (1) every face-down hand card replaced by `placeholder(card)`, a fixed card built from constants (a
+  base 2 of Spades, no enhancement, edition or seal, inert ability values, plain costs and stickers, face up) that keeps
+  only the card's sort id and its visible forced-selection flag (Cerulean Bell raises the forced card visibly); and
+  (2) the deck sorted by `canonical_key` (rank, suit, enhancement, seal, edition, then the card's whole visible dict
+  without its sort id). **Unknown cards** are therefore the same known placeholder whatever they hide: the search may
+  play or discard them, scores them as the placeholder, and the hand keeps its live size and indices, so every table
+  entry is open to the search and a choice is a live table index directly.
+- **Honest view** (`rust_score.Scorer(view="honest")`): no counter edit, The Tooth charged by the engine (no
+  face-down card is left in the copy for the view to drop). Each Scorer builds its board from the copy (the
   independent RNG forces rust_score's dict route; the API route, which would clone the live game, is never taken).
-  **Unknown cards** are therefore absent: a face-down card is never played or discarded by the search, never scored,
-  and not counted in any tally, the honest view's own treatment. A play or discard is mapped back to live hand
-  indices through the face-up positions. When the hand holds no face-up card, LH keeps the network's choice
-  (counted, `no_visible`).
-- **Independent previews**: rust_score's "independent" RNG mode around each decision, its NOPEEK counter started at
-  `seed_base(deal, k)` = deal x 10^12 + k x 10^7 (a decision taking 10^7 seeds or more stops the run); every board gets a fresh RNG built from its seed string alone, never from the live game's
-  streams. The hypothetical draws use `np.random.default_rng([deal, k])`. `k` is the game's count of lookahead calls,
-  so a choice depends on (deal, k) and the visible state only, not on the chunk, the worker or the resume order.
-  The module's previous RNG mode and counter are restored in `finally`, so the network's own menus (copy mode)
-  are untouched.
+- **Independent previews**: `rust_score.rng_context("independent", seed_base(deal, k))` around each decision, with
+  `seed_base(deal, k)` = deal x 10^12 + k x 10^7 (a decision taking 10^7 seeds or more stops the run); every board gets
+  a fresh RNG built from its seed string alone, never from the live game's streams. The hypothetical draws use
+  `np.random.default_rng([deal, k])`. `k` is the game's count of lookahead calls (from 0), so a choice depends on
+  (deal, k) and the visible state only, not on the chunk, the worker or the resume order. The previous RNG mode and
+  counter are restored afterwards, so the network's own menus (copy mode) are untouched.
 - **Isolation**: the live game's state hash, the env's table generator, the global numpy / Python / torch generators
   and the RunWrapper's counters are asserted unchanged around every call (`rust_scripted_shop.isolation_state`).
 """
@@ -43,15 +45,39 @@ DRAWS, DEPTH = 8, 2
 PLAY, DISCARD = 0, 1
 PHASE = "selecting_hand"
 DECISION_COLUMNS = ("seed", "step", "k", "ante", "blind_key", "net_type", "net_targets", "lh_type", "lh_targets",
-                    "changed", "need", "hands_left", "discards_left", "n_visible", "n_hand", "seconds")
+                    "changed", "need", "hands_left", "discards_left", "n_face_down", "n_hand", "seeds", "seconds")
+CARD_KEYS = frozenset({"ability", "added_to_deck", "base", "center", "costs", "debuff", "edition", "facing", "front",
+                       "seal", "sort_id", "stickers"})
+PLACEHOLDER = {
+    "ability": {"bonus": 0, "d_size": 0, "extra": None, "extra_value": 0, "forced_selection": None, "h_dollars": 0,
+                "h_mult": 0, "h_size": 0, "h_x_mult": 0, "hands_played_at_create": 0, "mult": 0, "p_dollars": 0,
+                "perma_bonus": 0, "t_chips": 0, "t_mult": 0, "x_mult": 1},
+    "added_to_deck": True,
+    "base": {"face_nominal": 0, "id": 2, "nominal": 2, "original_value": "2", "suit": "Spades", "suit_nominal": 0.04,
+             "suit_nominal_original": 0.004, "times_played": 0, "value": "2"},
+    "center": "c_base", "costs": {"base_cost": 1, "cost": 1, "extra_cost": 0, "sell_cost": 1}, "debuff": False,
+    "edition": None, "facing": "front", "front": "S_2", "seal": None,
+    "stickers": {"eternal": False, "perish_tally": None, "perishable": False, "pinned": False, "rental": False}}
 
 
 def config() -> dict[str, Any]:
     return {"version": VERSION, "from_ante": FROM_ANTE, "draws": DRAWS, "depth": DEPTH, "view": "honest",
             "rng": "independent, NOPEEK base deal*10^12 + k*10^7 (span asserted); draws default_rng([deal, k])",
-            "deck": "canonical_key order", "face_down": "removed from the lookahead's copy (absent)",
-            "routing": "network first; its PlayHand/Discard replaced; other actions kept",
-            "no_visible": "network's choice kept"}
+            "deck": "canonical_key order", "face_down": "fixed placeholder (base 2 of Spades), sort id and forced flag kept",
+            "placeholder": json.dumps(PLACEHOLDER, sort_keys=True),
+            "routing": "network first; its PlayHand/Discard always replaced; other actions kept"}
+
+
+def placeholder(c: dict[str, Any]) -> dict[str, Any]:
+    """The fixed stand-in for a face-down hand card: only its sort id and visible forced-selection flag are kept. A card
+    dict with a field this template does not know raises (it could carry hidden information)."""
+    extra = set(c) - CARD_KEYS
+    if extra:
+        raise ValueError(f"LH placeholder: unknown card fields {sorted(extra)}")
+    p = copy.deepcopy(PLACEHOLDER)
+    p["sort_id"] = c["sort_id"]
+    p["ability"]["forced_selection"] = (c.get("ability") or {}).get("forced_selection")
+    return p
 
 
 def canonical_key(c: dict[str, Any]) -> tuple:
@@ -62,15 +88,16 @@ def canonical_key(c: dict[str, Any]) -> tuple:
             json.dumps(c.get("edition"), sort_keys=True), json.dumps(rest, sort_keys=True, default=str))
 
 
-def player_view(d: dict[str, Any]) -> tuple[dict[str, Any], list[int]]:
-    """(the lookahead's copy of snapshot `d`, the live hand indices of its hand cards): face-down hand cards removed,
-    the deck in canonical order. `d` is not changed."""
+def player_view(d: dict[str, Any]) -> tuple[dict[str, Any], int]:
+    """(the lookahead's copy of snapshot `d`, the number of face-down hand cards): face-down hand cards replaced by
+    `placeholder`, the deck in canonical order. `d` is not changed."""
     v = copy.deepcopy(d)
     hand = v["areas"]["hand"]
-    visible = [i for i, c in enumerate(hand) if c.get("facing") != "back"]
-    v["areas"]["hand"] = [hand[i] for i in visible]
+    down = [i for i, c in enumerate(hand) if c.get("facing") == "back"]
+    for i in down:
+        hand[i] = placeholder(hand[i])
     v["areas"]["deck"] = sorted(v["areas"]["deck"], key=canonical_key)
-    return v, visible
+    return v, len(down)
 
 
 SEED_SPAN = 10**7                      # NOPEEK seeds reserved per decision (asserted)
@@ -117,8 +144,8 @@ class LookaheadHand:
 
     def __init__(self, draws: int = DRAWS, depth: int = DEPTH) -> None:
         self.look = honest_lookahead(draws, depth)
-        self.deal, self.k = 0, 0
-        self.counts = {"decisions": 0, "replaced": 0, "changed": 0, "no_visible": 0}
+        self.deal, self.k, self.seeds_used = 0, 0, 0
+        self.counts = {"decisions": 0, "replaced": 0, "changed": 0, "face_down": 0}
         self.log: list[dict] = []
 
     def start(self, deal: int) -> None:
@@ -130,33 +157,27 @@ class LookaheadHand:
     def routed(phase: str, d: dict[str, Any] | None, net_type: int) -> bool:
         return phase == PHASE and d is not None and int(d["round_resets"]["ante"]) >= FROM_ANTE and net_type in (PLAY, DISCARD)
 
-    def choose(self, rw, d: dict[str, Any], table: list, mask) -> int | None:
-        """The lookahead's table index for this decision (None: no face-up card, keep the network's). Pure with
-        respect to the live game: everything is read from `d` (the decision snapshot) through `player_view`."""
+    def choose(self, rw, d: dict[str, Any], table: list, mask) -> int:
+        """The lookahead's table index for this decision. Pure with respect to the live game: everything is read from
+        `d` (the decision snapshot) through `player_view`; the live game is cloned for boards only."""
         import rust_score as rs
         from rust_baselines import ScriptedPlayer
-        view, visible = player_view(d)
+        from rust_shop_state import card
+        view, n_down = player_view(d)
         k = self.k
         self.k += 1
-        if not visible:
-            self.counts["no_visible"] += 1
-            return None
-        from rust_shop_state import card
+        self.n_face_down = n_down
         hand = [card(c) for c in view["areas"]["hand"]]
         deck = [card(c) for c in view["areas"]["deck"]]
         need = int(view["blind"]["chips"]) - int(view["game"].get("chips", 0))
         cr = view["current_round"]
         hands_left, discards_left = int(cr.get("hands_left", 0)), int(cr.get("discards_left", 0))
-        pos = {li: vi for vi, li in enumerate(visible)}                 # live hand index -> view hand index
         forced = rw.forced_card_index()
-        ok = lambda t: (forced is None or forced in tuple(t.card_target)) and all(i in pos for i in t.card_target)  # noqa: E731
-        offered_play = {tuple(pos[i] for i in t.card_target): j for j, t in enumerate(table)
-                        if int(t.action_type) == PLAY and mask[j] and ok(t)}
-        offered_disc = {tuple(pos[i] for i in t.card_target): j for j, t in enumerate(table)
-                        if int(t.action_type) == DISCARD and mask[j] and ok(t)}
+        ok = lambda t: forced is None or forced in tuple(t.card_target)  # noqa: E731
+        offered_play = {tuple(t.card_target): j for j, t in enumerate(table) if int(t.action_type) == PLAY and mask[j] and ok(t)}
+        offered_disc = {tuple(t.card_target): j for j, t in enumerate(table) if int(t.action_type) == DISCARD and mask[j] and ok(t)}
         if not offered_play:
-            self.counts["no_visible"] += 1
-            return None
+            raise AssertionError("LH: no legal PlayHand at a routed decision")
         live = ViewLive(rw.cache.game, view)
         self.look.rng = np.random.default_rng([self.deal, k])
         with rs.rng_context("independent", seed_base(self.deal, k)) as used:
@@ -171,14 +192,12 @@ class LookaheadHand:
         self.seeds_used = used["used"]
         return out
 
-    def note(self, seed: int, step: int, k: int, d: dict, table: list, a_net: int, a_lh: int | None, n_visible: int,
-             seconds: float) -> None:
+    def note(self, seed: int, step: int, k: int, d: dict, table: list, a_net: int, a_lh: int, seconds: float) -> None:
         t = lambda i: (int(table[i].action_type), " ".join(map(str, table[i].card_target or ())))  # noqa: E731
         self.counts["decisions"] += 1
-        if a_lh is None:
-            return
         self.counts["replaced"] += 1
         self.counts["changed"] += int(a_lh != a_net)
+        self.counts["face_down"] += int(self.n_face_down > 0)
         cr = d["current_round"]
         self.log.append({"seed": seed, "step": step, "k": k, "ante": int(d["round_resets"]["ante"]),
                          "blind_key": (d.get("blind") or {}).get("key", ""), "net_type": t(a_net)[0],
@@ -186,7 +205,8 @@ class LookaheadHand:
                          "changed": int(a_lh != a_net),
                          "need": int(d["blind"]["chips"]) - int(d["game"].get("chips", 0)),
                          "hands_left": int(cr.get("hands_left", 0)), "discards_left": int(cr.get("discards_left", 0)),
-                         "n_visible": n_visible, "n_hand": len(d["areas"]["hand"]), "seconds": round(seconds, 3)})
+                         "n_face_down": self.n_face_down, "n_hand": len(d["areas"]["hand"]), "seeds": self.seeds_used,
+                         "seconds": round(seconds, 3)})
 
     def row_fields(self) -> dict[str, int]:
         return {f"lh_{k}": v for k, v in self.counts.items()}

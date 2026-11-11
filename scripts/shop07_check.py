@@ -2,7 +2,8 @@
 `rust_shop_panel.py --out DIR` and recorded shop_baseline folders; plays nothing, writes only its report.
 
     shop07_check.py g0       --results G0/results.json [--baseline data/jackdaw_0.2.3/shop_baseline]
-    shop07_check.py validity --results AO/results.json [--seeds 300 --seed-offset 100000]
+    shop07_check.py validity --arm AO --results AO/results.json [--seeds 300 --seed-offset 100000]
+    shop07_check.py validity --arm LH --results LH/results.json --control G0/results.json
     shop07_check.py exposure --results AO/results.json
     shop07_check.py readout-ao --results AO/results.json --control G0/results.json
     shop07_check.py readout-lh --results LH/results.json --control G0/results.json
@@ -13,12 +14,15 @@ and 3 equal `shop04c_sK+ownshop` in runs.csv, events.csv, hand_events.csv and vi
 the recording code (`rust_shop_panel.record`, into a temporary folder) and compared file by file, byte for byte (none
 of these files holds a timing column). Exit 1 on any difference.
 
+**Every command first requires exactly one job of the intended arm for each of shop04c_s1-s3 and nothing else
+(missing, duplicate, unknown or other-arm jobs fail: INVALID RUN), for the treatment and for the G0 control.
+
 **validity** (step 2, arm AO or LH): exactly the panel deals once each per copy; masked_taken 0; dead ends 0; no game
 truncated by a step cap (game_end outcome); per game engine steps = agent steps + rule swaps, rule swaps = AO's swap
 count, firings = firing-log rows; every logged firing in scope (Antes 3-8), its swaps = 0 for a no-op. Refused swaps
 and rule assertion failures stop the run (no results.json), so a complete results.json has none. Exit 1 on failure.
 
-**exposure** (step 3): per copy, games with at least one firing that changed the board's relative order; >= 30 per
+**exposure** (step 3): per copy, distinct deals with at least one firing that changed the board's relative order; >= 30 per
 copy, else INADEQUATE EXPOSURE.
 
 **readout-ao / readout-lh**: the secondary readouts (descriptive; plan sections 4 and 5).
@@ -53,6 +57,30 @@ def jobs(res: dict, arm: str | None = None) -> list[dict]:
     return [j for j in res["results"] if arm is None or j["arm"] == arm]
 
 
+COPIES = ("shop04c_s1", "shop04c_s2", "shop04c_s3")
+
+
+def copy_set(res: dict, arm: str) -> tuple[dict[str, dict], list[str]]:
+    """The jobs of `res` as {agent: job} when they are exactly one job of `arm` for each of COPIES and nothing else (Sol
+    code r1.2: no missing, duplicate, unknown or other-arm job); else ({}, the reasons)."""
+    bad = []
+    other = sorted({j["arm"] for j in res["results"]} - {arm})
+    if other:
+        bad.append(f"jobs of other arms present: {other}")
+    agents = [j["agent"] for j in res["results"] if j["arm"] == arm]
+    dup = sorted({x for x in agents if agents.count(x) > 1})
+    if dup:
+        bad.append(f"duplicate {arm} jobs: {dup}")
+    if sorted(set(agents)) != sorted(COPIES):
+        bad.append(f"{arm} copies {sorted(set(agents))}, expected exactly {list(COPIES)}")
+    return ({} if bad else {j["agent"]: j for j in res["results"]}), bad
+
+
+def fail_set(what: str, bad: list[str]) -> int:
+    print("\n".join(f"FAIL {what}: {b}" for b in bad) + f"\n{what}: FAIL (incomplete or mixed results; INVALID RUN)")
+    return 1
+
+
 def by_seed(rows: list[dict]) -> dict[int, list[dict]]:
     d: dict[int, list[dict]] = collections.defaultdict(list)
     for r in rows:
@@ -69,30 +97,29 @@ def ci(x) -> tuple[float, float]:
 def cmd_g0(a) -> int:
     import rust_shop_panel as panel
     res = load(a.results)
+    js, bad = copy_set(res, "A")
+    if bad:
+        return fail_set("G0", bad)
     base = Path(a.baseline)
-    bad, lines = [], []
+    lines = []
     with tempfile.TemporaryDirectory() as tmp:
-        for job in jobs(res, "A"):
-            if job["agent"] not in G0_FILES:
-                bad.append(f"{job['agent']}: not a shop04c copy")
-                continue
-            suffix, files = G0_FILES[job["agent"]]
-            out = Path(tmp) / job["agent"]
+        for agent in COPIES:
+            job = js[agent]
+            suffix, files = G0_FILES[agent]
+            out = Path(tmp) / agent
             panel.record([job], res["thresholds"], "G0", out=out, ownshop="+ownshopG0")
-            mine = out / "shop_baseline" / f"{job['agent']}+ownshopG0"
-            ref = base / f"{job['agent']}{suffix}"
+            mine = out / "shop_baseline" / f"{agent}+ownshopG0"
+            ref = base / f"{agent}{suffix}"
             for f in files:
                 x, y = (mine / f).read_bytes(), (ref / f).read_bytes()
                 if x == y:
-                    lines.append(f"{job['agent']} {f}: identical ({len(x.splitlines()) - 1} rows) to {ref.name}")
+                    lines.append(f"{agent} {f}: identical ({len(x.splitlines()) - 1} rows) to {ref.name}")
                     continue
                 xl, yl = x.decode().splitlines(), y.decode().splitlines()
                 first = next((i for i in range(min(len(xl), len(yl))) if xl[i] != yl[i]), min(len(xl), len(yl)))
-                bad.append(f"{job['agent']} {f}: DIFFERS from {ref.name} (rows {len(xl) - 1} vs {len(yl) - 1}; first "
+                bad.append(f"{agent} {f}: DIFFERS from {ref.name} (rows {len(xl) - 1} vs {len(yl) - 1}; first "
                            f"differing line {first}: {xl[first][:160] if first < len(xl) else '<end>'!r} vs "
                            f"{yl[first][:160] if first < len(yl) else '<end>'!r})")
-    if len(jobs(res, "A")) != 3:
-        bad.append(f"{len(jobs(res, 'A'))} arm A jobs, expected 3")
     print("\n".join(lines + [f"FAIL {b}" for b in bad] + [f"G0: {'PASS' if not bad else 'FAIL (INVALID RUN)'}"]))
     return 1 if bad else 0
 
@@ -155,25 +182,29 @@ def validity(job: dict, seeds: range) -> list[str]:
 def cmd_validity(a) -> int:
     res = load(a.results)
     seeds = range(a.seed_offset, a.seed_offset + a.seeds)
-    bad = []
-    js = [j for j in res["results"] if j["arm"] in ("AO", "LH")]
-    ctl = {j["agent"]: j for j in jobs(load(a.control), "A")} if a.control else {}
-    for job in js:
+    js, bad = copy_set(res, a.arm)
+    if bad:
+        return fail_set("validity", bad)
+    ctl = {}
+    if a.arm == "LH":                                    # plan section 5 LH0: Antes 1-4 identical to arm A's
+        if not a.control:
+            return fail_set("validity", ["--control (G0 results) is required for LH"])
+        ctl, cbad = copy_set(load(a.control), "A")
+        if cbad:
+            return fail_set("validity (control)", cbad)
+    for agent in COPIES:
+        job = js[agent]
         b = validity(job, seeds)
-        if job["arm"] == "LH" and ctl:                   # plan section 5 LH0: Antes 1-4 identical to arm A's
-            mine, theirs = by_seed(job["blinds"]), by_seed(ctl[job["agent"]]["blinds"])
+        if a.arm == "LH":
+            mine, theirs = by_seed(job["blinds"]), by_seed(ctl[agent]["blinds"])
             early = lambda rows: [r for r in rows if int(r["ante"]) <= 4]  # noqa: E731
             diff = [s for s in mine if early(mine[s]) != early(theirs.get(s, []))]
-            print(f"{job['agent']}/LH: Antes 1-4 blind rows equal to G0's on {len(mine) - len(diff)} of {len(mine)} deals")
-            b += [f"{job['agent']}/LH deal {s}: Ante 1-4 blind rows differ from G0's" for s in diff]
-        elif job["arm"] == "LH":
-            b.append(f"{job['agent']}/LH: --control (G0 results) is required for the Antes 1-4 check")
-        print(f"{job['agent']}/{job['arm']}: {'valid' if not b else f'{len(b)} failures'}; games {len(job['rows'])}, "
+            print(f"{agent}/LH: Antes 1-4 blind rows equal to G0's on {len(mine) - len(diff)} of {len(mine)} deals")
+            b += [f"{agent}/LH deal {s}: Ante 1-4 blind rows differ from G0's" for s in diff]
+        print(f"{agent}/{a.arm}: {'valid' if not b else f'{len(b)} failures'}; games {len(job['rows'])}, "
               f"masked_taken {sum(r['masked_taken'] for r in job['rows'])}, dead ends {sum(r['dead_end'] for r in job['rows'])}, "
               f"truncated {sum(1 for g in job['game_end'] if g['outcome'] == 'truncated')}")
         bad += b
-    if len(js) != 3:
-        bad.append(f"{len(js)} AO/LH jobs, expected 3")
     print("\n".join(f"FAIL {b}" for b in bad[:40]))
     print(f"validity: {'PASS' if not bad else 'FAIL (INVALID RUN)'}")
     return 1 if bad else 0
@@ -181,17 +212,20 @@ def cmd_validity(a) -> int:
 
 # ------------------------------------------------------------------------------------------------ exposure
 def cmd_exposure(a) -> int:
-    res = load(a.results)
+    js, bad = copy_set(load(a.results), "AO")
+    if bad:
+        return fail_set("exposure", bad)
     ok = True
-    for job in jobs(res, "AO"):
-        n = sum(1 for r in job["rows"] if r["ao_changing_firings"] > 0)
+    for agent in COPIES:
+        job = js[agent]
+        n = len({int(r["seed"]) for r in job["rows"] if r["ao_changing_firings"] > 0})   # distinct deals
         tot = collections.Counter()
         for r in job["rows"]:
             for k, v in r.items():
                 if k.startswith("ao_") and isinstance(v, int):
                     tot[k] += v
         ok &= n >= EXPOSURE_MIN
-        print(f"{job['agent']}: exposed games {n} of {len(job['rows'])} ({'MET' if n >= EXPOSURE_MIN else 'BELOW'} {EXPOSURE_MIN}); "
+        print(f"{agent}: exposed games {n} of {len(job['rows'])} ({'MET' if n >= EXPOSURE_MIN else 'BELOW'} {EXPOSURE_MIN}); "
               + ", ".join(f"{k} {v}" for k, v in sorted(tot.items())))
     print(f"exposure: {'MET on every copy' if ok else 'INADEQUATE EXPOSURE'}")
     return 0 if ok else 2
@@ -224,9 +258,11 @@ def paired(job: dict, ctl: dict) -> list[str]:
 
 
 def cmd_readout_ao(a) -> int:
-    res, ctl = load(a.results), {j["agent"]: j for j in jobs(load(a.control), "A")}
+    (js, bad), (ctl, cbad) = copy_set(load(a.results), "AO"), copy_set(load(a.control), "A")
+    if bad or cbad:
+        return fail_set("readout", bad + cbad)
     out = []
-    for job in jobs(res, "AO"):
+    for job in (js[x] for x in COPIES):
         c = ctl[job["agent"]]
         out += paired(job, c)
         log = job["ao_log"]
@@ -288,9 +324,11 @@ def cmd_readout_ao(a) -> int:
 
 
 def cmd_readout_lh(a) -> int:
-    res, ctl = load(a.results), {j["agent"]: j for j in jobs(load(a.control), "A")}
+    (js, bad), (ctl, cbad) = copy_set(load(a.results), "LH"), copy_set(load(a.control), "A")
+    if bad or cbad:
+        return fail_set("readout", bad + cbad)
     out, diffs = [], []
-    for job in jobs(res, "LH"):
+    for job in (js[x] for x in COPIES):
         c = ctl[job["agent"]]
         out += paired(job, c)
         t = {int(r["seed"]): r["blinds"] for r in job["rows"]}
@@ -314,7 +352,7 @@ def cmd_readout_lh(a) -> int:
         rows = job["rows"]
         secs = [float(x["seconds"]) for x in job["lh_log"]]
         out.append(f"  LH decisions {sum(r['lh_decisions'] for r in rows)}, replaced {sum(r['lh_replaced'] for r in rows)}, "
-                   f"changed {sum(r['lh_changed'] for r in rows)}, no face-up card {sum(r['lh_no_visible'] for r in rows)}; "
+                   f"changed {sum(r['lh_changed'] for r in rows)}, decisions with a face-down card {sum(r['lh_face_down'] for r in rows)}; "
                    f"seconds per replaced decision mean {np.mean(secs) if secs else 0:.2f}")
     if len(diffs) == 3:
         m, h = ci(np.mean(np.array(diffs), axis=0))
@@ -339,6 +377,7 @@ def main() -> None:
     v.add_argument("--seeds", type=int, default=300)
     v.add_argument("--seed-offset", type=int, default=100_000)
     v.add_argument("--control", default=None, help="G0 results.json (required for LH: the Antes 1-4 check)")
+    v.add_argument("--arm", required=True, choices=("AO", "LH"))
     e = sub.add_parser("exposure")
     e.add_argument("--results", required=True)
     for name in ("readout-ao", "readout-lh"):

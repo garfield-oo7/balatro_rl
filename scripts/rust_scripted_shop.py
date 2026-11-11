@@ -1099,13 +1099,11 @@ def _play_seed(env, model, ctrl: ShopController, seed: int, events: list | None 
                     iso, t_lh, k_lh = isolation_state(rw), time.perf_counter(), ctrl.lh_player.k
                     a_lh = ctrl.lh_player.choose(rw, d_lh, table, m)
                     assert isolation_state(rw) == iso, f"LH changed the live game or a generator (seed {seed}, step {steps})"
-                    n_vis = sum(1 for c in d_lh["areas"]["hand"] if c.get("facing") != "back")
-                    ctrl.lh_player.note(seed, steps, k_lh, d_lh, table, int(a), a_lh, n_vis, time.perf_counter() - t_lh)
-                    if a_lh is not None:
-                        assert m[a_lh], f"LH chose an action outside the agent's mask (seed {seed}, step {steps})"
-                        if a_lh != int(a):
-                            rule = "LH"
-                        a = a_lh
+                    assert m[a_lh], f"LH chose an action outside the agent's mask (seed {seed}, step {steps})"
+                    ctrl.lh_player.note(seed, steps, k_lh, d_lh, table, int(a), a_lh, time.perf_counter() - t_lh)
+                    if a_lh != int(a):
+                        rule = "LH"
+                    a = a_lh
             if ctrl.last_bound:
                 rule = "AM"
             elif ctrl.search == "AR" and snap is not None:
