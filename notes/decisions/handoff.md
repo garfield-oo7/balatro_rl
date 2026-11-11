@@ -8,7 +8,7 @@
   Gros Michel not banned) and "shop06 plan approval".
 - **Machines (owner):** everything on the Mac, code and tests included. The Linux dev box is busy with other work: no
   runs, builds or tests on it (git and file edits only). Nothing runs before the owner says the Mac is up.
-- Next: the build thread "shop06 build" follows plan section 4 (steps 0-7); the run thread it launches owns step 5.
+- Next: the build thread "shop06 build" (mcp:38af4b58-ca18-4d72-8b3a-a200e6c67e58) follows plan section 4 (steps 0-7); the run thread it launches owns step 5.
 - Campaign log: `notes/decisions/jackdaw_rust_upgrade_campaign.tsv` (this pass from 2026-11-11, phase tags shop06-*).
 - Not ours: the jackdaw #49 upstream fix (thread "jackdaw #49 fix", mcp:5a294d7d).
 - Next pass candidates (recorded): unmask joker reordering in the shop (owner round 7 Q6; Blueprint); owner's late buys
