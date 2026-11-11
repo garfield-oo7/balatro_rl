@@ -53,7 +53,8 @@ class Oracle(gym.Wrapper):
         return self.env.action_masks()
 
     def _read(self, t, info, term, trunc):
-        import canon  # noqa: F401  (tests/parity path set by test_rs_support)
+        import test_rs_support  # noqa: F401  (puts canon, the snapshot JSON codec, on the path)
+        import canon
         from balatro_wrappers import run_wrapper_of
         rw = run_wrapper_of(self.env)
         d = json.loads(json.dumps(canon.to_json_compatible(rw.cache.game.to_dict())))
