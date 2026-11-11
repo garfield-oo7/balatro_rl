@@ -108,7 +108,8 @@ Asked: in Antes 4-7, holding a Pair/Two Pair board of flat jokers, which of the 
   when a slot is free, or consumables). It resets after each Boss, so buy and sell more aggressively early in each ante.
 - **Baseball Card: yes**, as a source of xMult (X1.5 per other uncommon joker held).
 - **Sell Ice Cream and Popcorn to make room for these: yes.**
-- Blueprint (cannot be moved left in our wrapper): open, owner asked when the case arises.
+- **Blueprint: yes**, "one of the most powerful cards in the game, if not the most powerful". To use it the agent must
+  be able to move jokers; our wrapper masks joker swaps (since the run01 stall fix). Owner: unmask in the next pass.
 Facts behind the question: `notes/decisions/shop06_facts.md` section 1 (agent buys Constellation 0/45, Campfire 0/29,
 Baseball Card 2/33 of affordable Ante 4-7 offers; Ice Cream 92%, Popcorn 83%). Use: candidate test-time rules, teacher
 labels or features for a later pass, never reward terms.
