@@ -3,10 +3,10 @@
 ## Current: shop06 CLOSED (HURTS); next pass in a questions thread
 - Pre-registration (frozen): `notes/decisions/rust_port/shop06/preregistration.md` (sha256 b5a9fedd..., freeze commit 4bfe3b3,
   Sol freeze r1 AGREE). Plan `notes/decisions/shop06_plan.md` (owner-approved at 142e065). Campaign log
-  `notes/decisions/jackdaw_rust_upgrade_campaign.tsv` (this pass from 2026-11-11T07:20Z, phase tags start/build/test/review/freeze/...).
+  `notes/decisions/jackdaw_rust_upgrade_campaign.tsv` (this pass from 2026-11-11T07:11Z, phase tags start/build/test/review/freeze/...).
 - Result: AF (no Popcorn / Ice Cream acquisitions in Antes 4-7) minus A = -0.29 +/- 0.10 (CI -0.40 to -0.19), **HURTS**,
-  every copy negative; exposure 74/74/84 games (MET). Mostly interrupted sell-then-buy swaps (60/63/72 affected games
-  start with a block right after a five-joker sale): rejects the restriction, does not value the two jokers. G1 recorder
+  every copy negative; exposure 74/74/84 games (MET). Consistent with interrupted sell-then-buy swaps (in 60/63/72 affected
+  games the first changed decision follows a five-joker sale): rejects the restriction, does not value the two jokers. G1 recorder
   (shop04c_s1): every loss on the last hand; Ante 4-7 losing blinds at a median 0.70-0.86 of target, full boards,
   0.9-2.4 discards unused. Results `notes/decisions/rust_port/shop06/results/`; data `data/jackdaw_0.2.3/`
   (per_seed rows shop04c_sK+shopAF; shop_baseline/shop04c_s1+ownshopG1, shop04c_sK+shopAF with blinds/hands/game_end CSVs,
