@@ -117,3 +117,10 @@ labels or features for a later pass, never reward terms.
 - **Gros Michel (owner, 11 Nov): a decent buy when no xMult joker is held**: when it dies (1 in 6 per round) it
   unlocks Cavendish (X3 mult) in the shop pool (`centers.json` `yes_pool_flag: gros_michel_extinct`). The agent buys
   Cavendish 20 of 20 times when offered late (shop06 facts F9). **Discourage Popcorn and Ice Cream** late (owner).
+
+## In-blind copy switching (owner, round 8 Q3, 11 Nov 2026)
+With Blueprint or Brainstorm, the owner moves jokers during a blind: while discarding, the copy joker copies a
+money-on-discard joker (e.g. Mail-In Rebate); before the scoring hand it is moved to copy the scoring joker. This
+needs joker swaps during `selecting_hand`, which the wrapper masks (shop-only reordering would not cover it). A
+candidate for a later pass after shop reordering; never a reward term. Recorded here because round 8 Q3 said so and it
+was missing (shop08 facts section 6).

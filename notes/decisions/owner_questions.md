@@ -357,3 +357,14 @@ Round 9 closed (11 Nov 2026, about 21:00 SGT): all recommendations taken. Q1 ste
 which runs LH and steers the LH readout back to this thread. main pushed (a65a965..08c41ab). Next: facts for both Q3
 branches (git and file reads only; nothing on the Mac while LH runs), then the branch choice by the Q3 rule once LH
 reads out, then `notes/decisions/shop08_plan.md`, a Sol council and the owner's approval.
+
+### Round 9 follow-up: LH landed between the two branches (asked 12 Nov 2026)
+LH minus A = +0.346 (CI +0.233 to +0.458), descriptive; LH minus AO (not pre-registered) = +0.034 (CI -0.119 to +0.188)
+(`rust_port/shop07/results/lh_readout.txt`, `lh_minus_ao_descriptive.txt`; Sol `shop07_results_lh_sol_r1.md` finding 6).
+The owner accepted "A if LH's gain is smaller than AO's, C if LH clearly beats it". LH's gain is not smaller (+0.346 vs
++0.311) and does not clearly beat it (lower end +0.233 < +0.311). The recorded rule above adds "otherwise A": that clause
+was the questions thread's wording, written before any LH result, not the owner's. So the owner confirms.
+
+| # | Question | Kind | Options | Recommendation | Owner's answer | Rule taken |
+|---|---|---|---|---|---|---|
+| 3a | Next pass when LH falls between the two thresholds | blocking (build launch only; the plan draft and its Sol rounds go ahead for A) | A. Learned reordering, by the "otherwise A" clause fixed before the LH result. C. Teach hand play from the lookahead (facts cover it; plan C written instead) | A (follows the rule fixed before the result; choosing on the result now would be the post-hoc choice the rule prevents) | | |

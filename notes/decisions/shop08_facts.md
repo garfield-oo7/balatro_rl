@@ -305,3 +305,16 @@ applied in place. The rest are requirements the plan must meet:
    Bypassing it would be a new treatment needing the owner. Branch A is learned decisions on top of AO; agent swaps and
    AO swaps are logged separately. AO inside training is a separate factor: it is chosen and pre-registered explicitly,
    or left out.
+
+## Addendum, 12 Nov 2026: the LH result
+- LH minus A (descriptive, frozen readout): +0.346 +/- 0.113 (CI +0.233 to +0.458); copies +0.353 / +0.380 / +0.303;
+  better/worse deals 76/29, 76/20, 66/26; wins LH 9, A 8, AO 10 (`rust_port/shop07/results/lh_readout.txt`).
+- LH minus AO (not pre-registered, paired by deal): +0.034 +/- 0.153 (CI -0.119 to +0.188): neither better nor shown
+  equal (`lh_minus_ao_descriptive.txt`; Sol `shop07_results_lh_sol_r1.md` finding 6).
+- LH was measured without AO (no LH+AO arm), so a plan must not assume the two gains add.
+- Cost, measured: about 5 s per routed decision (build thread readout); 8,512 of 14,055 hand decisions changed; the
+  900 games took about 2.2 h at W=10 (paused once). This replaces the 7 CPU-s estimate in section 4 for planning C.
+- Disclosures: owner override of the timing gate; pause at 336/900 and per-game resume (the 336 games before the pause
+  were not replayed to verify). Validity PASS (Antes 1-4 identical to G0 on every deal; 0 dead ends, masked, truncated).
+- Branch under the recorded rule (`owner_questions.md` line 351): lower end +0.233 is not above +0.311, so "otherwise A".
+  The owner confirms that clause (round 9 follow-up 3a).
