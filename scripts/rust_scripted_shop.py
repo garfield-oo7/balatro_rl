@@ -35,6 +35,8 @@ import numpy as np
 import rust_score as rs
 import rust_shop_state as rs3
 import fading_ban_rule as fbr
+import joker_order_rule as jor
+import lookahead_hand_rule as lhr
 import shop_search_rule as sr
 from hand_combos import structural_combos
 
@@ -60,7 +62,11 @@ ARMS = {"A": dict(scripted=False, money=False), "B": dict(scripted=False, money=
         "AR": dict(scripted=False, money=False, search="AR"),
         # shop06 (shop06_plan.md section 3; fading_ban_rule): arm A plus the ban on acquiring Popcorn and Ice Cream in
         # Antes 4-7 (shop buys and pack picks), the rest the model's own greedy choice
-        "AF": dict(scripted=False, money=False, af=True)}
+        "AF": dict(scripted=False, money=False, af=True),
+        # shop07 (shop07_plan.md sections 3 and 5): AO = arm A plus the joker-order rule at shop exit, Antes 3-8
+        # (joker_order_rule); LH = arm A with the lookahead's PlayHand / Discard from Ante 5 (lookahead_hand_rule)
+        "AO": dict(scripted=False, money=False, ao=True),
+        "LH": dict(scripted=False, money=False, lh=True)}
 SEQ_ROUNDS, SEQ_HANDS = 3, 3            # stage 2 sequence: 3 rounds x 3 hands, roughly the rest of an ante
 N_HANDS = 32
 # action type ids (jackdaw env/action_space.py; equal ids 0-20 on 0.2.3, stage1.md)
@@ -468,6 +474,10 @@ class ShopController:
         self.search = ARMS[arm].get("search", "")
         self.af = ARMS[arm].get("af", False)
         self.af_tracker = fbr.Tracker()                # shop06: AF counters per game (reset by start)
+        self.ao = ARMS[arm].get("ao", False)
+        self.ao_tracker = jor.Tracker()                # shop07: AO counters and firings per game (reset by start)
+        self.lh = ARMS[arm].get("lh", False)
+        self.lh_player = lhr.LookaheadHand() if self.lh else None   # shop07: LH decisions per game (start reseeds)
         self.rule_visits = sr.VisitCounter()           # shop05: k (AM) or r (AR) per shop visit
         self.last_bound = False
         self.rule_counts: dict[str, int] = {}
@@ -491,6 +501,8 @@ class ShopController:
     def start(self, seed: int) -> None:
         self.__init__(self.arm, self.th, native=self.native, control=self.control, switched=self.switched)
         self.episode_seed = seed
+        if self.lh_player is not None:
+            self.lh_player.start(seed)
 
     # ---- test readouts
     def n_boards(self) -> int:
@@ -997,7 +1009,22 @@ class HandModel:
 
 def play_seed(env, model, ctrl: ShopController, seed: int, events: list | None = None,
               decisions: list | None = None, offers: list | None = None, trace: list | None = None,
-              offer_log: list | None = None) -> dict:
+              offer_log: list | None = None, ao_null: bool = False) -> dict:
+    """One game (`_play_seed`); the inner env's step cap, which AO's swaps raise by one each, is restored afterwards
+    whatever happens (shop07 plan section 3: rule swaps never consume the 600-step cap). `ao_null` (tests only): the
+    AO firing points swap joker 0 right then back left instead of the rule (the blast-radius identity check)."""
+    from balatro_wrappers import run_wrapper_of
+    inner = run_wrapper_of(env).env._inner  # noqa: SLF001
+    cap = inner._max_steps  # noqa: SLF001
+    try:
+        return _play_seed(env, model, ctrl, seed, events, decisions, offers, trace, offer_log, ao_null)
+    finally:
+        inner._max_steps = cap  # noqa: SLF001
+
+
+def _play_seed(env, model, ctrl: ShopController, seed: int, events: list | None = None,
+               decisions: list | None = None, offers: list | None = None, trace: list | None = None,
+               offer_log: list | None = None, ao_null: bool = False) -> dict:
     """scripted_shop.play_seed on 0.2.3: one game; the controller acts in the shop phases (C, D...) or restricts the
     model's mask (B); the model acts everywhere else. Returns the run's row. The decision's snapshot is read once
     (`snapshot_of` through the wrappers' StateCache) only where 42404f6's code read `raw`: the shop phases, the
@@ -1023,6 +1050,7 @@ def play_seed(env, model, ctrl: ShopController, seed: int, events: list | None =
     hand_decisions, hand_over_8 = 0, 0
     cards_over_8, table_full = 0, 0
     deck_stats = {"steel_played": 0, "steel_held": 0, "first_arcana_visit": None}
+    rule_swaps = 0                                   # shop07 AO: scripted swap steps (not agent steps)
     while not done:
         phase = rw._phase()  # noqa: SLF001
         table = rw.action_table
@@ -1065,6 +1093,19 @@ def play_seed(env, model, ctrl: ShopController, seed: int, events: list | None =
                     ctrl.af_tracker.decided(af, seed, steps, phase, snap.raw if snap is not None else None, table)
                 a = int(model.predict(obs, action_masks=m, deterministic=True)[0])
             masked_taken += int(not m[a])
+            if ctrl.lh and phase == "selecting_hand" and int(a) < len(table):   # shop07 LH: Ante 5+ PlayHand / Discard
+                d_lh = rs3.snapshot_of(rw.cache).d
+                if lhr.LookaheadHand.routed(phase, d_lh, int(table[int(a)].action_type)):
+                    iso, t_lh, k_lh = isolation_state(rw), time.perf_counter(), ctrl.lh_player.k
+                    a_lh = ctrl.lh_player.choose(rw, d_lh, table, m)
+                    assert isolation_state(rw) == iso, f"LH changed the live game or a generator (seed {seed}, step {steps})"
+                    n_vis = sum(1 for c in d_lh["areas"]["hand"] if c.get("facing") != "back")
+                    ctrl.lh_player.note(seed, steps, k_lh, d_lh, table, int(a), a_lh, n_vis, time.perf_counter() - t_lh)
+                    if a_lh is not None:
+                        assert m[a_lh], f"LH chose an action outside the agent's mask (seed {seed}, step {steps})"
+                        if a_lh != int(a):
+                            rule = "LH"
+                        a = a_lh
             if ctrl.last_bound:
                 rule = "AM"
             elif ctrl.search == "AR" and snap is not None:
@@ -1079,6 +1120,18 @@ def play_seed(env, model, ctrl: ShopController, seed: int, events: list | None =
                 hand_over_8 += int(round(float(obs["global"][15]) * 15) > 8)
                 cards_over_8 += int(round(float(obs["global"][15]) * 15) <= 8 and len(hand) > 8)
                 table_full += int(len(table) >= len(mask))
+        if (ctrl.ao or ao_null) and decision is None and snap is not None and int(a) < len(table) \
+                and int(table[int(a)].action_type) == NEXT_ROUND and jor.in_scope(phase, snap.d):
+            fired = jor.fire(env, rw, seed, steps, len(ctrl.visits), null=ao_null)   # shop07 AO: one firing per exit
+            ctrl.ao_tracker.add(fired)
+            steps += fired.swaps
+            rule_swaps += fired.swaps
+            if trace is not None:
+                trace += [(None, sa, h) for sa, h in fired.trace]
+            if fired.swaps:                              # NextRound re-resolved from the final table, no policy call
+                table = rw.action_table
+                snap = rs3.snapshot_of(rw.cache)
+                a = jor.next_round_index(table, env.action_masks())
         fa = table[int(a)] if int(a) < len(table) else None
         if ctrl.deck and fa is not None:
             if decision is None and phase == "selecting_hand" and int(fa.action_type) == 0 and fa.card_target:
@@ -1140,4 +1193,9 @@ def play_seed(env, model, ctrl: ShopController, seed: int, events: list | None =
                if ctrl.pack_rules else {}),
             **({k.replace("/", "_"): v for k, v in ctrl.rule_visits.readout(ctrl.search.lower()).items()} if ctrl.search else {}),
             **({**ctrl.af_tracker.row_fields(), "af_changes": ctrl.af_tracker.changes, "af_sales": ctrl.af_tracker.sales}
-               if ctrl.af else {})}
+               if ctrl.af else {}),
+            **({**ctrl.ao_tracker.row_fields(), "engine_steps": steps, "rule_swaps": rule_swaps,
+                "agent_steps": int(info.get("run/agent_steps", -1)), "ao_log": ctrl.ao_tracker.firings}
+               if (ctrl.ao or ao_null) else {}),
+            **({**ctrl.lh_player.row_fields(), "agent_steps": int(info.get("run/agent_steps", -1)),
+                "lh_decisions": ctrl.lh_player.log} if ctrl.lh else {})}

@@ -98,7 +98,17 @@ AF_CHANGE_COLUMNS = ("seed", "step", "visit", "phase", "ante", "dollars", "base_
 AF_SALE_COLUMNS = ("seed", "step", "visit", "sold", "n_jokers", "offers", "changed_step")
 RECORDER_STREAMS = ("blinds", "hands", "game_end")     # shop06 G1, every arm
 AF_STREAMS = ("af_changes", "af_sales")                 # shop06 AF (empty for other arms)
-STREAMS = ("events", "hand_events", "offers", *RECORDER_STREAMS, *AF_STREAMS)
+AO_STREAMS = ("ao_log",)                                # shop07 AO only (written for arm AO alone)
+LH_STREAMS = ("lh_decisions",)                          # shop07 LH only (written for arm LH alone)
+STREAMS = ("events", "hand_events", "offers", *RECORDER_STREAMS, *AF_STREAMS, *AO_STREAMS, *LH_STREAMS)
+
+
+def arm_streams(arm: str) -> tuple[str, ...]:
+    """The streams one arm's games carry: the recorder's and AF's in every arm (shop06), AO's / LH's only in theirs, so
+    every earlier arm's checkpoint lines and CSVs stay as they were."""
+    import rust_scripted_shop as rss
+    return (*RECORDER_STREAMS, *AF_STREAMS, *(AO_STREAMS if rss.ARMS[arm].get("ao") else ()),
+            *(LH_STREAMS if rss.ARMS[arm].get("lh") else ()))
 
 
 def identity(model_path: str, flags: dict, arm: str = "A") -> dict:
@@ -125,6 +135,12 @@ def identity(model_path: str, flags: dict, arm: str = "A") -> dict:
         out["af"] = fbr.CONFIG
     import blind_recorder as br
     out["recorder"] = br.CONFIG                                          # shop06 G1, every arm
+    if rss.ARMS[arm].get("ao"):                                          # shop07 AO: rule version and value table
+        import joker_order_rule as jor
+        out["ao"] = jor.config()
+    if rss.ARMS[arm].get("lh"):                                          # shop07 LH: the full lookahead configuration
+        import lookahead_hand_rule as lhr
+        out["lh"] = lhr.config()
     return out
 
 
@@ -151,7 +167,7 @@ def run_job(job: tuple, ckpt: str | None = None, tag: str = "", offer_log: bool 
                     if d.get("thresholds") == th and d.get("identity") == ident:
                         if offer_log and "offers" not in d:
                             raise SystemExit(f"{path}: cached games without the offer log; use a new --out")
-                        if any(k not in d for k in (*RECORDER_STREAMS, *AF_STREAMS)):
+                        if any(k not in d for k in arm_streams(arm)):
                             raise SystemExit(f"{path}: cached games without the recorder streams; use a new --out")
                         done[d["row"]["seed"]] = d
                     elif d.get("thresholds") == th:
@@ -162,7 +178,7 @@ def run_job(job: tuple, ckpt: str | None = None, tag: str = "", offer_log: bool 
     env = HandEventWrapper(rec)
     ctrl = rss.ShopController(arm, rss.Thresholds(**th))
     rows, events, hand_events, offers = [], [], [], []
-    extra: dict[str, list] = {k: [] for k in (*RECORDER_STREAMS, *AF_STREAMS)}
+    extra: dict[str, list] = {k: [] for k in arm_streams(arm)}
     t0 = time.perf_counter()
     seconds = sum(d.get("seconds", 0.0) for d in done.values())
     for k in range(n_seeds):
@@ -179,7 +195,7 @@ def run_job(job: tuple, ckpt: str | None = None, tag: str = "", offer_log: bool 
         of = [] if offer_log else None
         env.events = []
         row = rss.play_seed(env, model, ctrl, seed, ev, offer_log=of)
-        got = {**rec.streams(), **{k: row.pop(k, []) for k in AF_STREAMS}}
+        got = {**rec.streams(), **{k: row.pop(k, []) for k in arm_streams(arm) if k not in RECORDER_STREAMS}}
         rows.append(row)
         events += ev
         hand_events += env.events
@@ -260,6 +276,15 @@ def summarize(res: dict) -> dict:
                                                                      "prior_sales", "invariant_violations")}
            if res["arm"] == "AF" else {}),
         **({"af_games_changed": sum(1 for r in rows if r.get("af_changed", 0) > 0)} if res["arm"] == "AF" else {}),
+        **({f"ao_{k}": sum(r.get(f"ao_{k}", 0) for r in rows) for k in ("firings", "changing_firings", "swaps", "unreadable",
+                                                                     "noop_lt2", "noop_gt6", "noop_pinned", "noop_dagger",
+                                                                     "noop_baseball")}
+           if res["arm"] == "AO" else {}),
+        **({"ao_games_changed": sum(1 for r in rows if r.get("ao_changing_firings", 0) > 0),
+            "truncated": sum(1 for g in res.get("game_end", []) if g.get("outcome") == "truncated")}
+           if res["arm"] in ("AO", "LH") else {}),
+        **({f"lh_{k}": sum(r.get(f"lh_{k}", 0) for r in rows) for k in ("decisions", "replaced", "changed")}
+           if res["arm"] == "LH" else {}),
         **{f"score_{k}": sum(r.get(f"score_{k}", 0) for r in rows) for k in rss.SCORE_CHECK},
     }
 
@@ -306,6 +331,12 @@ def record(results: list[dict], th: dict, entry: str, out: Path | None = None, o
                                  ("af_changes.csv", r["af_changes"], AF_CHANGE_COLUMNS),
                                  ("af_sales.csv", r["af_sales"], AF_SALE_COLUMNS)):
             _write_csv(d / name, rows, cols)
+        if r["arm"] == "AO":                             # shop07: AO's firing log, its arm only
+            import joker_order_rule as jor
+            _write_csv(d / "ao_firings.csv", r["ao_log"], jor.FIRING_COLUMNS)
+        if r["arm"] == "LH":                             # shop07: LH's decision log, its arm only
+            import lookahead_hand_rule as lhr
+            _write_csv(d / "lh_decisions.csv", r["lh_decisions"], lhr.DECISION_COLUMNS)
         if r.get("offer_log"):                           # shop05 light offer log (--offer-log): always (re)written,
             import rust_scripted_shop as rss              # header-only when nothing was shown
             _write_csv(d / "offers.csv", r["offers"], rss.OFFER_COLUMNS)
