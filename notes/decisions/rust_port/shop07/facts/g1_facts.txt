@@ -32,8 +32,8 @@ E. money at shop entry by ante: mean, share > $25, share > $50 (visits)
    ante 7: n 102  $115.0  >$25 100%  >$50 100%  rerolls/visit 0.84
    ante 8: n 36  $134.4  >$25 100%  >$50 100%  rerolls/visit 0.81
    money held at the end of losing Ante 4-8 blinds: median $68, mean $69.8, >$25 242/265 (91%)
-F. upper bound: a joker sale followed later in the same visit by a joker buy/pick, Antes 4-7: 579 over 1828 visits (1.93 per game); by ante 1: 5, 2: 77, 3: 247, 4: 277, 5: 209, 6: 74, 7: 19, 8: 6
-   strict: a sale from a 5-joker board immediately followed by a joker buy/pick, Antes 4-7: 504 (215 games); by ante 1: 0, 2: 66, 3: 226, 4: 239, 5: 181, 6: 68, 7: 16, 8: 6; seeds where visits != beaten blinds (board size alignment off): 4
+F. tracked count: a joker sale followed later in the same visit by a joker buy/pick, Antes 4-7: 579 over 1828 visits (1.93 per game); by ante 1: 5, 2: 77, 3: 247, 4: 277, 5: 209, 6: 74, 7: 19, 8: 6
+   strict: a sale from a 5-joker board immediately followed by a joker buy/pick, Antes 4-7: 504 (215 games); by ante 1: 0, 2: 66, 3: 226, 4: 239, 5: 181, 6: 68, 7: 16, 8: 6; seeds where visits != beaten blinds (visit-count check only; does not validate sizes): 4
 
 ===== AF s1 (shop04c_s1+shopAF): 4387 blinds, 9296 hands
 A. losing blinds 296: discards left 0: 138, 1: 25, 2: 33, 3: 37, 4: 60, 5: 1, 7: 2
@@ -69,8 +69,8 @@ E. money at shop entry by ante: mean, share > $25, share > $50 (visits)
    ante 7: n 99  $109.5  >$25 98%  >$50 96%  rerolls/visit 0.81
    ante 8: n 29  $132.3  >$25 100%  >$50 100%  rerolls/visit 0.86
    money held at the end of losing Ante 4-8 blinds: median $65, mean $66.6, >$25 234/265 (88%)
-F. upper bound: a joker sale followed later in the same visit by a joker buy/pick, Antes 4-7: 575 over 1749 visits (1.92 per game); by ante 1: 5, 2: 77, 3: 247, 4: 284, 5: 202, 6: 72, 7: 17, 8: 5
-   strict: a sale from a 5-joker board immediately followed by a joker buy/pick, Antes 4-7: 447 (206 games); by ante 1: 0, 2: 66, 3: 226, 4: 221, 5: 152, 6: 62, 7: 12, 8: 5; seeds where visits != beaten blinds (board size alignment off): 4
+F. tracked count: a joker sale followed later in the same visit by a joker buy/pick, Antes 4-7: 575 over 1749 visits (1.92 per game); by ante 1: 5, 2: 77, 3: 247, 4: 284, 5: 202, 6: 72, 7: 17, 8: 5
+   strict: a sale from a 5-joker board immediately followed by a joker buy/pick, Antes 4-7: 447 (206 games); by ante 1: 0, 2: 66, 3: 226, 4: 221, 5: 152, 6: 62, 7: 12, 8: 5; seeds where visits != beaten blinds (visit-count check only; does not validate sizes): 4
 
 ===== AF s2 (shop04c_s2+shopAF): 4451 blinds, 9218 hands
 A. losing blinds 297: discards left 0: 117, 1: 23, 2: 36, 3: 53, 4: 66, 5: 1, 6: 1
@@ -106,8 +106,8 @@ E. money at shop entry by ante: mean, share > $25, share > $50 (visits)
    ante 7: n 102  $75.8  >$25 88%  >$50 82%  rerolls/visit 1.09
    ante 8: n 26  $97.9  >$25 92%  >$50 92%  rerolls/visit 1.08
    money held at the end of losing Ante 4-8 blinds: median $50.5, mean $50.0, >$25 211/270 (78%)
-F. upper bound: a joker sale followed later in the same visit by a joker buy/pick, Antes 4-7: 579 over 1817 visits (1.93 per game); by ante 1: 0, 2: 45, 3: 271, 4: 294, 5: 180, 6: 88, 7: 17, 8: 7
-   strict: a sale from a 5-joker board immediately followed by a joker buy/pick, Antes 4-7: 460 (209 games); by ante 1: 0, 2: 43, 3: 245, 4: 246, 5: 140, 6: 62, 7: 12, 8: 5; seeds where visits != beaten blinds (board size alignment off): 3
+F. tracked count: a joker sale followed later in the same visit by a joker buy/pick, Antes 4-7: 579 over 1817 visits (1.93 per game); by ante 1: 0, 2: 45, 3: 271, 4: 294, 5: 180, 6: 88, 7: 17, 8: 7
+   strict: a sale from a 5-joker board immediately followed by a joker buy/pick, Antes 4-7: 460 (209 games); by ante 1: 0, 2: 43, 3: 245, 4: 246, 5: 140, 6: 62, 7: 12, 8: 5; seeds where visits != beaten blinds (visit-count check only; does not validate sizes): 3
 
 ===== AF s3 (shop04c_s3+shopAF): 4529 blinds, 9372 hands
 A. losing blinds 299: discards left 0: 81, 1: 21, 2: 36, 3: 41, 4: 117, 5: 3
@@ -143,6 +143,6 @@ E. money at shop entry by ante: mean, share > $25, share > $50 (visits)
    ante 7: n 124  $105.0  >$25 100%  >$50 98%  rerolls/visit 0.89
    ante 8: n 35  $115.6  >$25 100%  >$50 100%  rerolls/visit 0.83
    money held at the end of losing Ante 4-8 blinds: median $59.0, mean $64.5, >$25 239/270 (89%)
-F. upper bound: a joker sale followed later in the same visit by a joker buy/pick, Antes 4-7: 549 over 1877 visits (1.83 per game); by ante 1: 1, 2: 52, 3: 268, 4: 249, 5: 195, 6: 81, 7: 24, 8: 5
-   strict: a sale from a 5-joker board immediately followed by a joker buy/pick, Antes 4-7: 413 (199 games); by ante 1: 0, 2: 46, 3: 240, 4: 204, 5: 134, 6: 65, 7: 10, 8: 3; seeds where visits != beaten blinds (board size alignment off): 1
+F. tracked count: a joker sale followed later in the same visit by a joker buy/pick, Antes 4-7: 549 over 1877 visits (1.83 per game); by ante 1: 1, 2: 52, 3: 268, 4: 249, 5: 195, 6: 81, 7: 24, 8: 5
+   strict: a sale from a 5-joker board immediately followed by a joker buy/pick, Antes 4-7: 413 (199 games); by ante 1: 0, 2: 46, 3: 240, 4: 204, 5: 134, 6: 65, 7: 10, 8: 3; seeds where visits != beaten blinds (visit-count check only; does not validate sizes): 1
 

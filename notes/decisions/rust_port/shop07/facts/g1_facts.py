@@ -11,7 +11,7 @@ Sections:
     available when a Pair or High Card was played (entry discards minus every non-hand step taken earlier in the
     blind; non-hand steps include discards and any other in-blind action, so the true count is >= the bound).
  D. board order at blind entry, Antes 4-8: copy jokers and their position; boards where a joker_main xMult joker sits
-    LEFT of a joker_main +Mult joker (this script's own lists; a ceiling on how often reordering could change a score).
+    LEFT of a joker_main +Mult joker (this script's own lists; a key-only proxy, with false positives and negatives).
  E. money: at shop entry by ante, share above $25 (the interest cap) and above $50; money at the losing blind's end.
  F. shop joker swaps (a joker sale followed by a joker buy in the same visit) at Antes 4-7: count, per game.
 """
@@ -191,7 +191,7 @@ for label, folder in ROWS:
     for e in events:
         by_seed[e["seed"]].append(e)
     # board size at shop entry = the preceding beaten blind's end board (visit k follows beaten blind k of the seed);
-    # inside the visit +1 per joker bought or picked, -1 per joker sold (engine-destroyed jokers do not occur in a shop)
+    # inside the visit +1 per joker bought or picked, -1 per joker sold (other joker creation or destruction is not tracked; sizes are inferred)
     beaten_by_seed = defaultdict(list)
     for b in sorted(blinds, key=lambda b: (b["seed"], int(b["blind_no"]))):
         if b["outcome"] == "beaten":
@@ -222,11 +222,11 @@ for label, folder in ROWS:
             misaligned += 1
     s47 = sum(swaps[a] for a in range(4, 8))
     i47 = sum(imm[a] for a in range(4, 8))
-    print(f"F. upper bound: a joker sale followed later in the same visit by a joker buy/pick, Antes 4-7: {s47} over "
+    print(f"F. tracked count: a joker sale followed later in the same visit by a joker buy/pick, Antes 4-7: {s47} over "
           f"{sum(n_visits[a] for a in range(4, 8))} visits ({s47 / 300:.2f} per game); by ante "
           + ", ".join(f"{a}: {swaps[a]}" for a in range(1, 9)))
     print(f"   strict: a sale from a 5-joker board immediately followed by a joker buy/pick, Antes 4-7: {i47} "
           f"({len(set().union(*[imm_games[a] for a in range(4, 8)]))} games); by ante "
           + ", ".join(f"{a}: {imm[a]}" for a in range(1, 9))
-          + f"; seeds where visits != beaten blinds (board size alignment off): {misaligned}")
+          + f"; seeds where visits != beaten blinds (visit-count check only; does not validate sizes): {misaligned}")
     print()

@@ -1,3 +1,7 @@
+> **Superseded in part (11 Nov 2026, Sol facts r1/r2):** read `notes/decisions/shop07_facts.md` section 6 for the
+> corrected claims. Equal swap logits hold only within the first 32 rows; a new feature need not change the input shape
+> (other encodings exist); Baseball Card acts at each other Uncommon joker's position, not its own main step.
+
 # shop07 facts: unmasking joker reordering in the shop (code facts, read-only)
 
 Gathered 11 Nov 2026 on the Linux box from branch `jackdaw-rust-upgrade` (HEAD bffd3d8). I only read files: no Python,

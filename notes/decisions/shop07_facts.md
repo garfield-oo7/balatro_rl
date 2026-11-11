@@ -73,9 +73,9 @@ late blinds, the agent's own shop) is buildable; it has not been run on these mo
   engine applies it at each other Uncommon joker's position; editions, which add Mult before and xMult after their
   joker, not read): 658 Ante 4-8 boards hold both kinds; on 329 (50%) an xMult joker sits left of a +Mult joker (18% of
   all late boards; 21-23% of losing late blinds' entry boards). A uniform random order of the same jokers would give
-  about 433 (66%), given each board's counts (boards repeat within a game, so these are not independent). So the order is
-  not random: something (for example buying xMult jokers later, onto the right end) already puts it on the better side
-  more often than chance. The proxy has false positives and negatives; how much score a better order adds is not
+  about 433 (66%), given each board's counts (boards repeat within a game, so these are not independent). The observed
+  proxy rate is below this uniform-order expectation; the order in which jokers are bought and sold (new ones land on
+  the right end) is a plausible explanation, not tested. The proxy has false positives and negatives; how much score a better order adds is not
   measured.
 - The gain from order therefore has at least four parts: scoring order (common, size unknown), editions, survival
   (Ceremonial Dagger destroys the joker to its right) and copy jokers. Copy jokers are rare today: the agent takes
@@ -163,7 +163,7 @@ board directly would be a different intervention needing its own parity proof. N
 joker value while the agent buys Blueprint 4 of 40 and Brainstorm 5 of 27 affordable times.
 
 ## 7. Cost on the Mac
-- Training: shop04 trained 6 copies x 1,000,960 new steps (from 2,002,432 to 3,003,392; shop04 pre-registration
+- Training: shop04 trained 6 copies x about 1M new steps (from 2,002,432 to 3,003,392 uninterrupted; the recovered shop04c_s2 ended at 3,002,992; shop04 pre-registration
   "Step counter") in 3 lanes side by side at 558-593 steps/s per lane (campaign rows 2026-11-10T13:09-14:12Z): about
   1 hour wall for the 6 copies, one crash recovery included. A two-arm pass of 3 copies x 1M each is about 1 hour wall
   on the same layout, before panels and before any new feature's speed cost.
