@@ -273,8 +273,10 @@ pre-registration.
   separately reported denominators per copy: shop states with 2 or more jokers; shop states with at least one
   represented agent-legal Left entry (index below 32); shop states with 2 or more jokers but no represented swap. On the
   second set: mean legal swap probability mass; share of states where the greedy action changes from shop04c's; ties,
-  exact (equal top logits) and near (top two legal logits within 1e-4 of each other). An empty denominator is reported
-  as empty and fails A3 for that copy; it never passes silently.
+  exact (equal top logits) and near (top two legal logits within 1e-4 of each other). The first two sets must be
+  nonempty (they are the A3/A4 denominators); an empty one fails A3 for that copy and never passes silently. The third
+  set is reported as a count and share of the first and may be zero; any metric conditioned on it is N/A when it is
+  empty, never a numerical pass (Sol plan r2 finding 5). Injected overflow and fallback cases stay in A5.
 - **A3b Untrained greedy rollouts.** Each migrated copy plays the same 20 non-panel deals greedily with the new mask and
   cap, no training, AO off: visits that reach the cap, immediate undos, agent swaps per visit, invariant failures (must be
   0), truncations.
@@ -519,3 +521,9 @@ Neighbour description block; AO inside training; hand-phase swaps and in-blind c
 | 9 costs as projections; 12 cells / 3,600 games; data volume | section 7 |
 | 10 per-run advisor checkpoints, settling, close-out, main push | section 5; section 6 steps 9-11 |
 | Answers 1-8 to the open points | section 9 |
+
+- Revision at d26b8aa. **Sol plan r2 AGREE** (`advisor/rust_port/shop08_plan_sol_r2.md`): no blocking finding; ready for
+  the owner. Applied: finding 5 (A3 third set may be empty, metrics on it N/A). Carried to the pre-registration and the
+  `shop08_check.py` interface (finding 2): E is read on the treatment's AO-on games, and the authoritative interval uses
+  only the valid pairs defined in P; an ungated interval over unexposed pairs is never reused as the verdict's interval.
+  Implementation review enforces both halt conditions of the flag-on mask rule (finding 1).
