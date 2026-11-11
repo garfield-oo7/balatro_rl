@@ -44,9 +44,16 @@ import numpy as np
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 EXPOSURE_MIN = 30
+# G0 (plan section 4 step 1). Gating: every copy's recorded runs.csv rows match deal for deal on G0_RUN_COLUMNS
+# (blinds, outcome = ante/won/dead_end, steps, wins), and copy 1's six G1 files are byte-identical (no timing columns
+# exist in them, so byte identity = every non-timing column). Not gating (Sol freeze r1.1): the byte comparison of
+# copies 2-3's other recorded files, printed as DIAG lines only.
+G0_RUN_COLUMNS = ("seed", "blinds", "ante", "won", "steps", "dead_end")
 G0_FILES = {"shop04c_s1": ("+ownshopG1", ("runs.csv", "events.csv", "hand_events.csv", "blinds.csv", "hands.csv", "game_end.csv")),
-            "shop04c_s2": ("+ownshop", ("runs.csv", "events.csv", "hand_events.csv", "visits.csv")),
-            "shop04c_s3": ("+ownshop", ("runs.csv", "events.csv", "hand_events.csv", "visits.csv"))}
+            "shop04c_s2": ("+ownshop", ()),
+            "shop04c_s3": ("+ownshop", ())}
+G0_DIAG_FILES = {"shop04c_s1": (), "shop04c_s2": ("runs.csv", "events.csv", "hand_events.csv", "visits.csv"),
+                 "shop04c_s3": ("runs.csv", "events.csv", "hand_events.csv", "visits.csv")}
 
 
 def load(path: str) -> dict:
@@ -101,26 +108,42 @@ def cmd_g0(a) -> int:
     if bad:
         return fail_set("G0", bad)
     base = Path(a.baseline)
-    lines = []
+    lines, diag = [], []
+
+    def compare(mine: Path, ref: Path, f: str) -> str | None:
+        """None when byte-identical (logs the line), else the difference."""
+        x, y = (mine / f).read_bytes(), (ref / f).read_bytes()
+        if x == y:
+            lines.append(f"{mine.name} {f}: identical ({len(x.splitlines()) - 1} rows) to {ref.name}")
+            return None
+        xl, yl = x.decode().splitlines(), y.decode().splitlines()
+        first = next((i for i in range(min(len(xl), len(yl))) if xl[i] != yl[i]), min(len(xl), len(yl)))
+        return (f"{mine.name} {f}: DIFFERS from {ref.name} (rows {len(xl) - 1} vs {len(yl) - 1}; first differing line "
+                f"{first}: {xl[first][:160] if first < len(xl) else '<end>'!r} vs "
+                f"{yl[first][:160] if first < len(yl) else '<end>'!r})")
+
+    def run_cols(path: Path) -> dict[str, tuple]:
+        return {r["seed"]: tuple(r[c] for c in G0_RUN_COLUMNS) for r in csv.DictReader(open(path))}
+
     with tempfile.TemporaryDirectory() as tmp:
         for agent in COPIES:
-            job = js[agent]
             suffix, files = G0_FILES[agent]
             out = Path(tmp) / agent
-            panel.record([job], res["thresholds"], "G0", out=out, ownshop="+ownshopG0")
+            panel.record([js[agent]], res["thresholds"], "G0", out=out, ownshop="+ownshopG0")
             mine = out / "shop_baseline" / f"{agent}+ownshopG0"
             ref = base / f"{agent}{suffix}"
-            for f in files:
-                x, y = (mine / f).read_bytes(), (ref / f).read_bytes()
-                if x == y:
-                    lines.append(f"{agent} {f}: identical ({len(x.splitlines()) - 1} rows) to {ref.name}")
-                    continue
-                xl, yl = x.decode().splitlines(), y.decode().splitlines()
-                first = next((i for i in range(min(len(xl), len(yl))) if xl[i] != yl[i]), min(len(xl), len(yl)))
-                bad.append(f"{agent} {f}: DIFFERS from {ref.name} (rows {len(xl) - 1} vs {len(yl) - 1}; first "
-                           f"differing line {first}: {xl[first][:160] if first < len(xl) else '<end>'!r} vs "
-                           f"{yl[first][:160] if first < len(yl) else '<end>'!r})")
-    print("\n".join(lines + [f"FAIL {b}" for b in bad] + [f"G0: {'PASS' if not bad else 'FAIL (INVALID RUN)'}"]))
+            x, y = run_cols(mine / "runs.csv"), run_cols(ref / "runs.csv")
+            off = sorted(set(x) ^ set(y)) + sorted(s for s in set(x) & set(y) if x[s] != y[s])
+            if off:
+                s = off[0]
+                bad.append(f"{agent} runs.csv {'/'.join(G0_RUN_COLUMNS[1:])}: {len(off)} deals differ from {ref.name} "
+                           f"(deals {len(x)} vs {len(y)}; first {s}: {x.get(s)} vs {y.get(s)})")
+            else:
+                lines.append(f"{agent} runs.csv {'/'.join(G0_RUN_COLUMNS[1:])}: all {len(x)} deals match {ref.name}")
+            bad += [d for f in files if (d := compare(mine, ref, f))]
+            diag += [d for f in G0_DIAG_FILES[agent] if (d := compare(mine, ref, f))]
+    print("\n".join(lines + [f"DIAG (not gating) {d}" for d in diag] + [f"FAIL {b}" for b in bad]
+                    + [f"G0: {'PASS' if not bad else 'FAIL (INVALID RUN)'}"]))
     return 1 if bad else 0
 
 

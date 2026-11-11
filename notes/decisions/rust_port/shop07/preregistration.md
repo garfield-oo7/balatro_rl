@@ -277,7 +277,12 @@ interpreter `~/jru/venvs/py-rust023` (official 0.2.3 wheel, sha256 cded1ff5...),
   projection goes to the owner and LH does not run.
 1. **G0 play:** `$PY scripts/rust_shop_panel.py --agents shop04c_s1 shop04c_s2 shop04c_s3 --arms A --workers W
    --worker-threads 1 --chunks 4 --out runs/shop07_panels/g0_<stamp> --fresh`.
-2. **G0 gate:** `$PY scripts/shop07_check.py g0 --results runs/shop07_panels/g0_<stamp>/results.json`. Any difference:
+2. **G0 gate:** `$PY scripts/shop07_check.py g0 --results runs/shop07_panels/g0_<stamp>/results.json`. It gates on
+   exactly the plan's comparisons (Sol freeze r1.1): for every copy, the recorded `runs.csv` rows (`shop04c_s1+ownshopG1`,
+   `shop04c_s2+ownshop`, `shop04c_s3+ownshop`) match deal for deal on blinds, outcome (ante, won, dead_end), steps and
+   wins; for copy 1, the six G1 files are byte-identical (they hold no timing column, so this is every non-timing
+   column). Copies 2-3's full `runs.csv`, `events.csv`, `hand_events.csv` and `visits.csv` are compared too, printed as
+   `DIAG (not gating)` lines, reported in the entry and never used to pass or fail G0. A gating difference (exit 1):
    INVALID RUN, the pass stops, nothing is recorded, the owner is told.
 3. **G0 record:** the pass-1 command without `--fresh`, plus `--record --ownshop-name +ownshopG0` (plays nothing; the
    blinds-level arm-A check against per_seed.csv runs again) -> `shop_baseline/shop04c_sK+ownshopG0`.

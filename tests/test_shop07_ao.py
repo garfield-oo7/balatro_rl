@@ -647,3 +647,48 @@ def test_check_script_paths_on_real_games(trained, tmp_path):
         assert chk.cmd_readout_ao(NS(results=p, control=A, out=None)) == 1, name
     assert chk.cmd_readout_ao(NS(results=AO, control=write("ctl", as_copies(one["A"], chk.COPIES[:2])), out=None)) == 1
     assert chk.cmd_g0(NS(results=write("g0bad", as_copies(one["A"], chk.COPIES[:2])), baseline=str(tmp_path))) == 1
+
+
+def test_g0_gates_only_the_approved_comparisons(trained, tmp_path, capsys):
+    """Sol freeze r1.1: G0 fails on runs.csv blinds/outcome/steps/wins per deal (every copy) and on copy 1's six G1 files;
+    a difference only in copies 2-3's other files is a DIAG line and G0 still passes."""
+    import copy
+    import csv
+    import json
+    from argparse import Namespace as NS
+    from dataclasses import asdict
+
+    import rust_scripted_shop as rss
+    import rust_shop_panel as panel
+    import shop07_check as chk
+    th = asdict(rss.THRESHOLDS)
+    job = panel.merge_chunks([panel.run_job(("shop04c_s1", "A", 2, 797013, th))])[0]
+    js = [{**copy.deepcopy(job), "agent": a} for a in chk.COPIES]
+    res = tmp_path / "g0.json"
+    json.dump({"thresholds": th, "seed_offset": 797013, "n": 2, "results": js}, open(res, "w"))
+    base = tmp_path / "base"
+    for j in js:
+        panel.record([j], th, "G0", out=base, ownshop=chk.G0_FILES[j["agent"]][0])
+    folder = {a: base / "shop_baseline" / f"{a}{chk.G0_FILES[a][0]}" for a in chk.COPIES}
+    g0 = NS(results=str(res), baseline=str(base / "shop_baseline"))
+    assert chk.cmd_g0(g0) == 0
+
+    def edit(path, col, new):
+        rows = list(csv.DictReader(open(path)))
+        old = rows[0][col]
+        rows[0][col] = new
+        w = csv.DictWriter(open(path, "w", newline=""), fieldnames=list(rows[0]))
+        w.writeheader()
+        w.writerows(rows)
+        return old
+    capsys.readouterr()
+    old = edit(folder["shop04c_s2"] / "events.csv", "key", "j_not_a_joker")              # non-gating trace file
+    assert chk.cmd_g0(g0) == 0
+    out = capsys.readouterr().out
+    assert "DIAG (not gating)" in out and "G0: PASS" in out
+    edit(folder["shop04c_s2"] / "events.csv", "key", old)
+    old = edit(folder["shop04c_s3"] / "runs.csv", "steps", "999999")                       # gating column, copy 3
+    assert chk.cmd_g0(g0) == 1
+    edit(folder["shop04c_s3"] / "runs.csv", "steps", old)
+    edit(folder["shop04c_s1"] / "hands.csv", "mult", "-1")                                  # copy 1's G1 file
+    assert chk.cmd_g0(g0) == 1

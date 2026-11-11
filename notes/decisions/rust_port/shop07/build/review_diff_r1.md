@@ -67,6 +67,10 @@ Fixed:
 - `test_af_resume...` regression (my stream change): `run_job` again returns every stream key (AO/LH logs empty for
   other arms); checkpoint lines and CSVs stay arm-specific.
 
+**Superseded (freeze candidate):** the unknown-card item below was replaced by the placeholder card and no fallback
+(Sol code r1, fixed in 9190abb); the G0 item by gating on the plan's comparisons only, extra files as non-gating
+diagnostics (Sol freeze r1.1).
+
 Kept, for the freeze review: unknown cards represented as absent (face-down cards never played or discarded by LH;
 network kept when nothing face-up is offered) - documented in the pre-registration; G0 stricter than the plan for
 copies 2-3 (extra files compared byte for byte); S follows the engine, not the `blueprint_compat` flag (equal on every
