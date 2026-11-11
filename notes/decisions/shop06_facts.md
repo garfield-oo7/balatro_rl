@@ -16,12 +16,13 @@ for and against it. No training, no replays: every number below comes from CSVs 
 
 ## 1. What the agent buys, and what it passes up
 
-**1a. It reliably buys xMult jokers that work at once, and almost never buys jokers that grow or need a plan** (F9;
+**1a. It reliably buys a short list of strong jokers that work at once, and rarely buys jokers that grow or need a
+particular board or hand** (F9;
 shop04c arm A, Ante 4-7 offers the agent could afford, pooled over 3 copies):
 
 | Bought nearly always | Bought rarely or never |
 |---|---|
-| Card Sharp 54/55, Cavendish 20/20, Stuntman 20/21, Duo 32/34, Ramen 61/66, Seeing Double 42/58 | Hologram 0/65, Bloodstone 0/64, Constellation 0/45, Vampire 0/35, Campfire 0/29, The Tribe 1/54, The Family 1/44, Obelisk 2/48, Baron 3/42, Blueprint 4/40, Brainstorm 5/27, Photograph 26/202, Acrobat 3/69, Throwback 2/68 |
+| Card Sharp 54/55, Cavendish 20/20, Duo 32/34, Ramen 61/66, Seeing Double 42/58 (xMult); Stuntman 20/21 (+250 chips, not xMult) | Hologram 0/65, Bloodstone 0/64, Constellation 0/45, Vampire 0/35, Campfire 0/29, The Tribe 1/54, The Family 1/44, Obelisk 2/48, Baron 3/42, Baseball Card 2/33, Blueprint 4/40, Brainstorm 5/27, Photograph 26/202, Acrobat 3/69, Throwback 2/68 |
 
 **1b. Shop C buys the same short list** (F6 and the shop03+shopC event counts in this thread): Card Sharp, Banner, Ramen,
 Popcorn, Abstract, Ice Cream, Blue Joker, Cavendish lead C's Ante 4-7 buys; C never bought Hologram, Constellation,
@@ -31,44 +32,53 @@ shop03 offers check found it buys 86-92% of the upgrades C would buy from the sa
 hand on today's board (owner's note, `notes/design_ideas.md` "Shop C's horizon"), which gives growing jokers little or
 no value.
 
-**1c. The skipped jokers fall into three groups, and only one says anything about buying judgement on its own.**
+**1c. The skipped jokers, grouped by what they need to pay off.** These groups are hypotheses about fit, not findings:
+how much any of these jokers is worth to *this* player, in the states it actually reaches, is **not measured**
+(Sol facts r1, finding 2).
 
 | Group | Jokers | What the data says |
 |---|---|---|
-| (a) Value at once, no plan needed | Card Sharp, Cavendish, Ramen, Stuntman; Photograph (first face card X2), Acrobat (last hand X3), Loyalty Card (every 6th hand X4), Brainstorm (copies the leftmost joker) | The first four are bought 92-100%. Photograph 13%, Acrobat 4%, Loyalty Card 11%, Brainstorm 19% are the only possible misses here, and each has a condition (face cards played, reaching the last hand, timing) |
-| (b) Needs a hand type | The Tribe (Flush), The Family (Four of a Kind), The Order (Straight), The Trio, Duo | Matches the agent's own play. Planet cards it used (F12, a proxy): Two Pair 41%, Pair 30%, Straight 14%, Flush 1%, Four of a Kind 1%. It buys Duo (Pair) 94%, Trio 34%, Order 12%, Tribe 2%, Family 2% |
-| (c) Needs deck building or another plan | Vampire (enhanced cards), Hologram (cards added), Constellation (Planets used), Campfire (cards sold), Obelisk (varied hands), Baron (Kings held), Lucky Cat / Glass / Steel Joker (never appear: the shop offers them only when the deck has that enhancement) | The agent does not build its deck, so these are weak for *this* agent. Skipping them is consistent with its strategy; whether a different strategy would win more is a separate question |
+| (a) Value soon, with a mild condition | Card Sharp (a hand type played twice in a round), Cavendish, Ramen (fades with discards); Photograph (first face card X2), Acrobat (last hand X3), Loyalty Card (every 6th hand X4), Brainstorm (copies a useful leftmost joker) | The first three are bought 92-100%. Photograph 13%, Acrobat 4%, Loyalty Card 11%, Brainstorm 19%: possible misses, each with a condition whose frequency in this player's games is unmeasured |
+| (b) Needs a hand type or a board | The Tribe (Flush), The Family (Four of a Kind), The Order (Straight), The Trio, Duo; Baseball Card (X1.5 per other uncommon joker held) | Buy rates line up with the Planet cards it used (F12): Two Pair 41%, Pair 30%, Straight 14%, Flush 1%, Four of a Kind 1%; Duo 94%, Trio 34%, Order 12%, Tribe 2%, Family 2%. Planet use is not the played-hand mix (no CSV records played hands), so this is a weak check. Baseball Card 2/33: whether uncommon jokers were held at those offers is not yet counted |
+| (c) Grow from events | Constellation (Planets used), Campfire (cards sold; resets after each Boss), Obelisk (hands other than the most played), Hologram (cards added), Vampire (enhanced cards), Baron (Kings held); Lucky Cat / Glass / Steel Joker never appear (offered only when the deck has that enhancement) | Mixed. Hologram, Vampire and Baron need deck building the agent does not do. **Constellation and Campfire grow from things it already does**: 932 Planets used over 900 games (F12), 1,820 Ante 4-7 joker sales (F6). So "it cannot use them" is not shown for those two; their late value to this player is unmeasured |
 
-Checked: the growing jokers do grow in the engine. jackdaw v0.2.3's Rust source ports each one from the game's code
-(`crates/jackdaw-core/src/joker/batch_{b,c,d,e}.rs`, e.g. Vampire, Obelisk, Hologram, Constellation, Campfire), so the
-skips are not an engine artefact.
+Checked: the growing jokers do grow in the engine. jackdaw tag v0.2.3 (commit ec7a49f) has Rust handlers ported from the
+game's code for each (`crates/jackdaw-core/src/joker/batch_{b,c,d,e}.rs`: Vampire, Obelisk, Hologram, Constellation,
+Campfire; read with `git show v0.2.3:<path>` in the local jackdaw clone). Sol could not open that clone from its sandbox
+and confirmed the semantics in the installed Python engine (`engine/jokers.py`) instead; Rust parity per joker was not
+tested.
 
 **Blueprint**: our wrapper masks joker reordering (SwapJokersLeft/Right are masked as idle actions,
 `scripts/balatro_wrappers.py` line 5). Blueprint copies the joker to its right; a bought joker joins at the right end.
 A Blueprint bought onto a full board after a sale sits at the right end and copies nothing until another joker is
-bought after it. Its 4/40 buy rate may therefore be sound. Joker order also matters for scoring (+mult before xMult),
-and the agent cannot change it.
+bought after it. That can explain the skips but the CSVs do not show it does. Joker order also matters for scoring
+(+mult before xMult), and the agent cannot change it. A Negative joker adds a slot, so a full board does not always
+need a sale.
 
 **1d. Fading jokers are its top late buys** (F6, F9): in Antes 4-7 it bought Ice Cream at 148 of 161 affordable offers
 (92%), Popcorn 132/160 (83%), Gros Michel 66/97 (68%). Ice Cream and Popcorn are its two most acquired jokers there.
 The owner's view (1 Nov) is that these are bridge jokers, not useful past Ante 2-3. Measured: they are bought at the same
 rate as Card Sharp; whether buying them at Ante 5 costs blinds is **not measured**.
 
-## 2. Spending more did not change the board
+## 2. Spending more did not shift the coarse board composition
 
-**2a. Boards look the same in every arm** (F3; reconstructed board before the Ante 5 Boss, mean per game that reached it):
+**2a. Coarse board counts look the same in every arm** (F3; reconstructed board before the Ante 5 Boss, mean per game that reached it):
 
 | | xMult jokers | rare or legendary | uncommon |
 |---|---|---|---|
-| shop04c A (own shop) | 0.52 | 0.26 | 0.79 |
-| shop04c AM (forced to spend) | 0.51 | 0.25 | 0.80 |
-| shop04c AR (forced rerolls) | 0.50 | 0.25 | 0.77 |
-| shop03 A | 0.50 | 0.24 | 0.76 |
-| shop03 + shop C | 0.54 | 0.25 | 0.79 |
+| shop04c A (own shop) | 0.53 | 0.26 | 0.79 |
+| shop04c AM (forced to spend) | 0.52 | 0.25 | 0.80 |
+| shop04c AR (forced rerolls) | 0.51 | 0.25 | 0.77 |
+| shop03 A | 0.51 | 0.24 | 0.76 |
+| shop03 + shop C | 0.56 | 0.25 | 0.79 |
 
-**2b. Paired by deal, AM's board before the Ante 5 Boss differs from A's by -0.07 to +0.05 xMult jokers per game** (F4,
+Sensitivity (Sol r1, finding 3): with the food-joker inference switched off, the A / AM / AR xMult means are .531 / .514
+/ .516 instead of about .52 / .51 / .50 (Baseball Card not yet counted then): the similarity holds either way.
+
+**2b. Paired by deal, AM's board before the Ante 5 Boss differs from A's by -0.07 to +0.04 xMult jokers per game** (F4,
 per copy), although AM bought about twice the jokers in Antes 4-7 (4,243 vs 2,200 acquisitions, F6) and sold about as
-many (3,946 vs 1,820). The extra money went into swapping one common joker for another. Under AM, the agent sometimes
+many (3,946 vs 1,820). Only 19-29% of paired boards were identical (F4), so the boards did change; what did not move is
+these coarse counts. They ignore editions, a joker's grown value, order and fit. Under AM, the agent sometimes
 sold an xMult joker for a flat one (F14, e.g. deal 100060 s1: Card Sharp sold for Banner, Ramen for The Trio; deal 100279
 s2: Card Sharp sold for Square Joker).
 
@@ -110,49 +120,64 @@ a great deal.
 Stuntman (+250 chips, rare) is on 4 of the 8 winning boards; Green Joker on 5; Card Sharp, Duo, Ramen or Cavendish on all 8.
 The same pattern holds for shop03 and shop C wins.
 
-**4c. Holding an xMult joker goes with passing later Boss blinds** (F2, shop04c A, before the Boss; confounded by deal
-luck and hand play, so not a cause): Ante 6 Boss beaten 40% with no xMult or copy joker (61/151) vs 57% with one
-(55/97); Ante 7 28% (11/39) vs 65% (24/37). At the Ante 5 Boss the gap is small (66% vs 72%).
+**4c. Holding an xMult joker goes with passing later Boss blinds, but not in a steady dose-response** (F2, shop04c A,
+before the Boss; an association among the games that got there, confounded by deal luck and hand play, not a cause).
+Beaten / reached by xMult+copy jokers held, 0 / 1 / 2 / 3+: Ante 6 Boss 61/151, 53/95, 19/34, 2/7 (40 / 56 / 56 / 29%);
+Ante 7 Boss 11/39, 24/37, 3/8, 0/1. At the Ante 5 Boss the gap is small (66% with none vs 72% with one).
 
-**4d. On the same deal, rows that win and rows that lose often differ by one or two swaps** (F14). Deal 100279: s1 A won
+**4d. On the same deal, winning and losing rows took different shop paths** (F14). Deal 100279: s1 A won
 holding Card Sharp, Stuntman, Abstract, Misprint; s1 AM made many more swaps in Antes 4-6, sold Green Joker and Abstract, and lost
 at 16 blinds. Deal 100060: s2 AM and s2 AR won after swapping Ramen for Reserved Parking and later Smiley; s2 A sold Green
-Joker for Seltzer and lost at 17. These are single games: anecdotes that show the size of a swap's effect, not a rate.
+Joker for Seltzer and lost at 17. These are single games whose paths differ in many actions and random draws: illustrations, not evidence of what one
+swap is worth.
 
-## 5. Evidence on the other side: hand play also limits
+## 5. Evidence on the other side: hand play and the deal may limit too
 
-- ft01 (hand play trained with shop C) scored -1.89 +/- 0.46 blinds per game against the lookahead hand player with the
-  same shop C (README, entry 36; older engine ca0c061, so not directly comparable to the Rust numbers). The hand player
-  had room to improve then; nothing since has measured how much is left.
-- The board composition before the Ante 5 Boss is the same in arm A and shop C (section 2a), yet arm A beats that Boss
-  more often (F2, pooled: 383/563 = 68% vs 200/326 = 61%). Board composition alone does not explain the pass rate.
+- Historical: ft01 (hand play trained with shop C) scored -1.89 +/- 0.46 blinds per game against the lookahead hand
+  player with the same shop C (README, entry 36; older engine ca0c061). The hand player had room to improve then; nothing
+  since has measured how much is left on the Rust engine.
+- Weak: arm A beats the Ante 5 Boss more often than shop03 + shop C (F2, pooled: 383/563 = 68% vs 200/326 = 61%) with
+  similar coarse board counts. The populations differ (different survivors, shops and hand-player copies), so this does
+  not isolate hand skill.
+- F11: of 543 shop04c A games ending at Antes 5-6, 77 saw no affordable xMult, copy or rare offer at all in Antes 4+;
+  and the "strong" label includes jokers that may not fit this player.
+- shop05's AM result (+0.031 +/- 0.169) is no measured reading; it neither shows that spending is worthless nor rules out
+  a worthwhile effect.
 
 ## 6. What the files cannot tell us (gaps)
 
-1. **How far short the agent falls at the blind that ends its game.** No CSV records the chips scored against the target.
-   A near miss (90% of the target) points to a small upgrade; a big gap (40%) points to missing multipliers or hand play.
-   This is the readout that would separate "buying limits" from "hand play limits" from "the deal gave nothing".
-   Cheapest source: one recorded arm-A panel row with a per-blind score log (about 11 min of panel time on the Mac).
+1. **How far short the agent falls at the blind that ends its game.** No CSV records the chips scored against the target,
+   the hands and discards used, or the board in order with editions and grown values. This describes the failures; it
+   does **not** on its own separate "buying limits" from "hand play limits" from "the deal gave nothing", since each can
+   produce a small or a large gap (Sol r1, finding 4). Cheapest source: one recorded arm-A panel row with a per-blind log
+   (about 11 min of panel time per row on the Mac with many workers; snapshot overhead unmeasured).
 2. **Whether a stronger board would help this hand player.** No experiment has given the agent a better board and watched
    what happens. A test-time rule (no training) or a replay from saved Ante 5 states could measure it.
 3. **Mid-game boards are reconstructed, not recorded.** The engine creates and destroys jokers without logging them
    (food jokers dying, Madness, Riff-Raff). After inferring food-joker deaths, the end board matches `runs.csv` exactly in
-   77-88% of games (F1); 822 buys at a full board stay unexplained (Negative editions or unlogged destruction). Section 2
-   and 4c use the reconstruction.
+   77-88% of games (F1), but that checks the end only, not the boards in between. The food inference removes the first
+   food joker held, not the one that died, and ignores Negative slots; hand-phase sales (68 in shop04c A) are applied at
+   the ante's first shop exit, which can be early. Good for rough counts; F5 and F13's full-board split are the most
+   exposed. The next recording should log actual ordered boards rather than refine this inference.
 4. **Affordability** uses the money at the start of the visit, not at the moment of the decision.
 5. **Shop C cannot judge growing or plan-dependent jokers** (section 1b), so a shadow-C replay of shop04c's offers would
    repeat the shop03 offers check (86-92% agreement) and add little. It stays an option, not a recommended fact.
-6. **Hand-type mix** is read from Planet use only (F12), a proxy that mixes preference with what was offered.
+6. **Hand-type mix** is read from Planet use only (F12), a proxy that mixes preference with what was offered; no CSV
+   records played hands.
+7. **Not yet counted** (cheap, CSV only, for the plan's build step): Baseball Card offers with the uncommon jokers held;
+   F9 split by ante and copy; visits where an affordable immediate multiplier was offered while a fading joker was held;
+   Planet use and sales after a Constellation or Campfire offer.
 
 ## 7. Summary for the plan
 
-- The agent's late buying matches shop C, its teacher, on what C can judge, and it buys the immediate xMult jokers
-  almost every time it can afford them.
-- What it skips is mostly what its own strategy (Pair/Two Pair hands, no deck building, no joker reordering) cannot use.
-  "Buying judgement" in the narrow sense (pick the best card on offer) has little evidence against it. The open
-  questions are wider: (i) fading jokers bought late, (ii) 64% of full-board visits with a strong offer end without a
-  sale, (iii) strategy-level limits (no deck plan, no reordering), and (iv) how much a better board is worth to this
-  hand player at all (gap 2).
-- Forcing more spending (AM) bought more of the same commons and did not change the board.
-- The next measurement should say how far short the agent falls (gap 1) and what a better board is worth (gap 2) before
-  any training targets the shop head.
+- The agent's late buying matches shop C, its teacher, on what C can judge, and it buys a short list of strong
+  immediate jokers (Card Sharp, Cavendish, Duo, Ramen, Stuntman) almost every time it can afford them.
+- It rarely buys jokers that grow or need a particular hand or board. Some of those need things it never does (deck
+  building, reordering); others (Constellation, Campfire, Baseball Card) fit what it already does. Their value to this
+  player is unmeasured, so "buying judgement limits the late game" is **still untested**, neither supported nor refuted.
+- Concrete candidates: (i) fading jokers (Ice Cream 92%, Popcorn 83%, Gros Michel 68% of affordable late offers bought);
+  (ii) 64% of full-board visits with a strong offer end without a sale; (iii) strategy-level limits (no deck plan, no
+  reordering); (iv) how much a better board is worth to this hand player at all (gap 2).
+- Forcing more spending (AM) bought more commons and churned them; the coarse board counts did not move.
+- A first measurement can describe the failures (gap 1); only an intervention (a test-time rule or saved-state
+  continuations) can say whether a buying change is worth blinds.

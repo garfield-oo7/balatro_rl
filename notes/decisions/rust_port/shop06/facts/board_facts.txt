@@ -27,41 +27,41 @@ Blind b (0-based): Ante = b//3 + 1, kind = Small/Big/Boss. Board = reconstructio
 Rows: Ante 4-7 Boss blinds, split by the number of xMult(+copy) jokers held; columns: reached, beaten, share.
 
 -- shop04c ownshop
-  Ante 4 Boss  by xMult+copy count  x0 :  404/ 473 0.854  x1 :  209/ 246 0.850  x2 :   55/  64 0.859  x3+:   10/  10 1.000
+  Ante 4 Boss  by xMult+copy count  x0 :  400/ 468 0.855  x1 :  207/ 244 0.848  x2 :   61/  71 0.859  x3+:   10/  10 1.000
   Ante 4 Boss  by joker count       n0: 0/2 0.000  n2: 0/2 0.000  n3: 1/1 1.000  n4: 13/18 0.722  n5: 641/746 0.859  n6: 22/22 1.000  n7: 0/1 0.000  n13: 1/1 1.000
-  Ante 5 Boss  by xMult+copy count  x0 :  219/ 334 0.656  x1 :  117/ 163 0.718  x2 :   38/  55 0.691  x3+:    9/  11 0.818
+  Ante 5 Boss  by xMult+copy count  x0 :  219/ 333 0.658  x1 :  114/ 161 0.708  x2 :   41/  58 0.707  x3+:    9/  11 0.818
   Ante 5 Boss  by joker count       n1: 0/2 0.000  n3: 1/2 0.500  n4: 3/4 0.750  n5: 363/535 0.679  n6: 15/18 0.833  n8: 1/1 1.000  n14: 0/1 0.000
-  Ante 6 Boss  by xMult+copy count  x0 :   61/ 151 0.404  x1 :   55/  97 0.567  x2 :   17/  32 0.531  x3+:    2/   7 0.286
+  Ante 6 Boss  by xMult+copy count  x0 :   61/ 151 0.404  x1 :   53/  95 0.558  x2 :   19/  34 0.559  x3+:    2/   7 0.286
   Ante 6 Boss  by joker count       n1: 0/1 0.000  n2: 0/2 0.000  n3: 0/1 0.000  n4: 3/6 0.500  n5: 123/261 0.471  n6: 9/16 0.562
   Ante 7 Boss  by xMult+copy count  x0 :   11/  39 0.282  x1 :   24/  37 0.649  x2 :    3/   8 0.375  x3+:    0/   1 0.000
   Ante 7 Boss  by joker count       n4: 1/2 0.500  n5: 36/75 0.480  n6: 1/8 0.125
 
 -- shop03 ownshop
-  Ante 4 Boss  by xMult+copy count  x0 :  390/ 480 0.812  x1 :  206/ 248 0.831  x2 :   44/  51 0.863  x3+:    4/   4 1.000
+  Ante 4 Boss  by xMult+copy count  x0 :  386/ 476 0.811  x1 :  210/ 249 0.843  x2 :   44/  54 0.815  x3+:    4/   4 1.000
   Ante 4 Boss  by joker count       n0: 0/1 0.000  n3: 1/2 0.500  n4: 13/20 0.650  n5: 600/725 0.828  n6: 29/34 0.853  n11: 1/1 1.000
-  Ante 5 Boss  by xMult+copy count  x0 :  185/ 305 0.607  x1 :  117/ 185 0.632  x2 :   25/  36 0.694  x3+:    4/   6 0.667
+  Ante 5 Boss  by xMult+copy count  x0 :  184/ 302 0.609  x1 :  117/ 187 0.626  x2 :   26/  37 0.703  x3+:    4/   6 0.667
   Ante 5 Boss  by joker count       n0: 0/1 0.000  n1: 0/1 0.000  n3: 0/3 0.000  n4: 2/9 0.222  n5: 311/496 0.627  n6: 16/20 0.800  n8: 1/1 1.000  n9: 1/1 1.000
-  Ante 6 Boss  by xMult+copy count  x0 :   45/ 121 0.372  x1 :   59/  96 0.615  x2 :   11/  23 0.478  x3+:    2/   3 0.667
+  Ante 6 Boss  by xMult+copy count  x0 :   44/ 120 0.367  x1 :   60/  97 0.619  x2 :   10/  22 0.455  x3+:    3/   4 0.750
   Ante 6 Boss  by joker count       n0: 0/1 0.000  n4: 0/4 0.000  n5: 107/221 0.484  n6: 9/16 0.562  n9: 1/1 1.000
-  Ante 7 Boss  by xMult+copy count  x0 :    8/  26 0.308  x1 :   23/  39 0.590  x2 :    1/   7 0.143
+  Ante 7 Boss  by xMult+copy count  x0 :    8/  26 0.308  x1 :   23/  39 0.590  x2 :    1/   6 0.167  x3+:    0/   1 0.000
   Ante 7 Boss  by joker count       n2: 0/1 0.000  n5: 26/62 0.419  n6: 5/8 0.625  n9: 1/1 1.000
 
 -- shop03 shopC
-  Ante 4 Boss  by xMult+copy count  x0 :  264/ 376 0.702  x1 :  158/ 196 0.806  x2 :   29/  37 0.784  x3+:    0/   1 0.000
+  Ante 4 Boss  by xMult+copy count  x0 :  261/ 373 0.700  x1 :  154/ 191 0.806  x2 :   36/  45 0.800  x3+:    0/   1 0.000
   Ante 4 Boss  by joker count       n1: 0/1 0.000  n3: 2/2 1.000  n4: 8/15 0.533  n5: 437/588 0.743  n6: 4/4 1.000
-  Ante 5 Boss  by xMult+copy count  x0 :  101/ 172 0.587  x1 :   81/ 126 0.643  x2 :   18/  28 0.643
+  Ante 5 Boss  by xMult+copy count  x0 :  100/ 170 0.588  x1 :   77/ 123 0.626  x2 :   23/  33 0.697
   Ante 5 Boss  by joker count       n0: 0/3 0.000  n3: 0/2 0.000  n4: 3/5 0.600  n5: 196/312 0.628  n6: 1/4 0.250
-  Ante 6 Boss  by xMult+copy count  x0 :   21/  59 0.356  x1 :   29/  54 0.537  x2 :   11/  13 0.846  x3+:    3/   3 1.000
+  Ante 6 Boss  by xMult+copy count  x0 :   20/  58 0.345  x1 :   25/  50 0.500  x2 :   16/  18 0.889  x3+:    3/   3 1.000
   Ante 6 Boss  by joker count       n0: 0/2 0.000  n4: 2/3 0.667  n5: 62/124 0.500
-  Ante 7 Boss  by xMult+copy count  x0 :    7/  13 0.538  x1 :    7/  22 0.318  x2 :    6/   8 0.750  x3+:    1/   3 0.333
+  Ante 7 Boss  by xMult+copy count  x0 :    7/  12 0.583  x1 :    6/  20 0.300  x2 :    7/  11 0.636  x3+:    1/   3 0.333
   Ante 7 Boss  by joker count       n0: 0/1 0.000  n4: 0/1 0.000  n5: 21/44 0.477
 
 -- shop04c shopAM
-  Ante 4 Boss  by xMult+copy count  x0 :  396/ 467 0.848  x1 :  223/ 252 0.885  x2 :   49/  55 0.891  x3+:   10/  11 0.909
+  Ante 4 Boss  by xMult+copy count  x0 :  395/ 464 0.851  x1 :  217/ 247 0.879  x2 :   56/  63 0.889  x3+:   10/  11 0.909
   Ante 4 Boss  by joker count       n0: 0/2 0.000  n3: 2/2 1.000  n4: 59/76 0.776  n5: 592/679 0.872  n6: 23/23 1.000  n7: 1/2 0.500  n13: 1/1 1.000
-  Ante 5 Boss  by xMult+copy count  x0 :  223/ 341 0.654  x1 :  140/ 202 0.693  x2 :   22/  38 0.579  x3+:    8/  10 0.800
+  Ante 5 Boss  by xMult+copy count  x0 :  222/ 340 0.653  x1 :  138/ 198 0.697  x2 :   25/  43 0.581  x3+:    8/  10 0.800
   Ante 5 Boss  by joker count       n0: 0/2 0.000  n1: 0/5 0.000  n3: 1/3 0.333  n4: 16/35 0.457  n5: 361/527 0.685  n6: 14/17 0.824  n9: 1/1 1.000  n14: 0/1 0.000
-  Ante 6 Boss  by xMult+copy count  x0 :   73/ 171 0.427  x1 :   47/  96 0.490  x2 :   13/  25 0.520  x3+:    3/   5 0.600
+  Ante 6 Boss  by xMult+copy count  x0 :   72/ 170 0.424  x1 :   48/  96 0.500  x2 :   13/  26 0.500  x3+:    3/   5 0.600
   Ante 6 Boss  by joker count       n0: 0/1 0.000  n1: 0/1 0.000  n2: 0/2 0.000  n3: 0/2 0.000  n4: 2/11 0.182  n5: 125/262 0.477  n6: 9/17 0.529  n10: 0/1 0.000
   Ante 7 Boss  by xMult+copy count  x0 :   11/  40 0.275  x1 :   16/  33 0.485  x2 :    2/   7 0.286  x3+:    1/   2 0.500
   Ante 7 Boss  by joker count       n2: 0/1 0.000  n3: 0/2 0.000  n5: 28/73 0.384  n6: 2/6 0.333
@@ -69,31 +69,31 @@ Rows: Ante 4-7 Boss blinds, split by the number of xMult(+copy) jokers held; col
 ====================================================================================================
 F3. Board at the Ante 5 Small blind and Ante 5 Boss (mean per game that reached it), by arm, pooled copies
 ====================================================================================================
-shop04c  ownshop  A5 Small games  678  jokers 5.01  xMult 0.51  copy 0.03  rare+ 0.23  uncommon 0.82  econ 0.18
-shop04c  ownshop  A5 Boss  games  563  jokers 5.02  xMult 0.52  copy 0.03  rare+ 0.26  uncommon 0.79  econ 0.18
+shop04c  ownshop  A5 Small games  678  jokers 5.01  xMult 0.53  copy 0.03  rare+ 0.23  uncommon 0.82  econ 0.18
+shop04c  ownshop  A5 Boss  games  563  jokers 5.02  xMult 0.53  copy 0.03  rare+ 0.26  uncommon 0.79  econ 0.18
 shop04c  ownshop  A6 Boss  games  287  jokers 4.99  xMult 0.62  copy 0.02  rare+ 0.34  uncommon 0.78  econ 0.17
-shop04c  shopAM   A5 Small games  678  jokers 4.88  xMult 0.49  copy 0.04  rare+ 0.22  uncommon 0.81  econ 0.17
-shop04c  shopAM   A5 Boss  games  591  jokers 4.93  xMult 0.51  copy 0.02  rare+ 0.25  uncommon 0.80  econ 0.17
-shop04c  shopAM   A6 Boss  games  297  jokers 4.97  xMult 0.54  copy 0.01  rare+ 0.32  uncommon 0.84  econ 0.20
-shop04c  shopAR   A5 Small games  700  jokers 4.96  xMult 0.50  copy 0.03  rare+ 0.23  uncommon 0.79  econ 0.17
-shop04c  shopAR   A5 Boss  games  609  jokers 4.96  xMult 0.50  copy 0.03  rare+ 0.25  uncommon 0.77  econ 0.18
+shop04c  shopAM   A5 Small games  678  jokers 4.88  xMult 0.50  copy 0.04  rare+ 0.22  uncommon 0.81  econ 0.17
+shop04c  shopAM   A5 Boss  games  591  jokers 4.93  xMult 0.52  copy 0.02  rare+ 0.25  uncommon 0.80  econ 0.17
+shop04c  shopAM   A6 Boss  games  297  jokers 4.97  xMult 0.55  copy 0.01  rare+ 0.32  uncommon 0.84  econ 0.20
+shop04c  shopAR   A5 Small games  700  jokers 4.96  xMult 0.52  copy 0.03  rare+ 0.23  uncommon 0.79  econ 0.17
+shop04c  shopAR   A5 Boss  games  609  jokers 4.96  xMult 0.51  copy 0.03  rare+ 0.25  uncommon 0.77  econ 0.18
 shop04c  shopAR   A6 Boss  games  285  jokers 4.96  xMult 0.64  copy 0.02  rare+ 0.34  uncommon 0.78  econ 0.17
-shop03   ownshop  A5 Small games  644  jokers 4.99  xMult 0.46  copy 0.02  rare+ 0.20  uncommon 0.73  econ 0.17
-shop03   ownshop  A5 Boss  games  532  jokers 5.01  xMult 0.50  copy 0.02  rare+ 0.24  uncommon 0.76  econ 0.19
-shop03   ownshop  A6 Boss  games  243  jokers 5.05  xMult 0.61  copy 0.01  rare+ 0.34  uncommon 0.83  econ 0.16
-shop03   shopC    A5 Small games  451  jokers 4.92  xMult 0.47  copy 0.02  rare+ 0.19  uncommon 0.71  econ 0.11
-shop03   shopC    A5 Boss  games  326  jokers 4.94  xMult 0.54  copy 0.02  rare+ 0.25  uncommon 0.79  econ 0.12
-shop03   shopC    A6 Boss  games  129  jokers 4.90  xMult 0.67  copy 0.02  rare+ 0.43  uncommon 0.89  econ 0.08
+shop03   ownshop  A5 Small games  644  jokers 4.99  xMult 0.47  copy 0.02  rare+ 0.20  uncommon 0.73  econ 0.17
+shop03   ownshop  A5 Boss  games  532  jokers 5.01  xMult 0.51  copy 0.02  rare+ 0.24  uncommon 0.76  econ 0.19
+shop03   ownshop  A6 Boss  games  243  jokers 5.05  xMult 0.62  copy 0.01  rare+ 0.34  uncommon 0.83  econ 0.16
+shop03   shopC    A5 Small games  451  jokers 4.92  xMult 0.49  copy 0.02  rare+ 0.19  uncommon 0.71  econ 0.11
+shop03   shopC    A5 Boss  games  326  jokers 4.94  xMult 0.56  copy 0.02  rare+ 0.25  uncommon 0.79  econ 0.12
+shop03   shopC    A6 Boss  games  129  jokers 4.90  xMult 0.71  copy 0.02  rare+ 0.43  uncommon 0.89  econ 0.08
 
 ====================================================================================================
 F4. Paired by deal (shop04c, AM vs A): board before the Ante 5 and Ante 6 Boss, games where both arms reached it
 ====================================================================================================
-  A5 Boss s1: both reached 150; AM minus A per game: jokers -0.05  xMult +0.05  copy +0.00  rare+ +0.00  uncommon +0.11  econ -0.04; identical board 29 (0.193)
+  A5 Boss s1: both reached 150; AM minus A per game: jokers -0.05  xMult +0.04  copy +0.00  rare+ +0.00  uncommon +0.11  econ -0.04; identical board 29 (0.193)
   A5 Boss s2: both reached 179; AM minus A per game: jokers -0.07  xMult -0.07  copy -0.01  rare+ -0.01  uncommon -0.02  econ +0.02; identical board 52 (0.291)
-  A5 Boss s3: both reached 178; AM minus A per game: jokers -0.13  xMult -0.05  copy -0.02  rare+ +0.00  uncommon +0.01  econ +0.02; identical board 36 (0.202)
-  A6 Boss s1: both reached 62; AM minus A per game: jokers -0.06  xMult +0.05  copy +0.00  rare+ -0.02  uncommon +0.26  econ +0.00; identical board 8 (0.129)
+  A5 Boss s3: both reached 178; AM minus A per game: jokers -0.13  xMult -0.04  copy -0.02  rare+ +0.00  uncommon +0.01  econ +0.02; identical board 36 (0.202)
+  A6 Boss s1: both reached 62; AM minus A per game: jokers -0.06  xMult +0.03  copy +0.00  rare+ -0.02  uncommon +0.26  econ +0.00; identical board 8 (0.129)
   A6 Boss s2: both reached 74; AM minus A per game: jokers -0.03  xMult -0.14  copy +0.00  rare+ +0.01  uncommon -0.07  econ +0.03; identical board 22 (0.297)
-  A6 Boss s3: both reached 77; AM minus A per game: jokers +0.01  xMult -0.10  copy -0.03  rare+ +0.03  uncommon +0.12  econ +0.04; identical board 10 (0.130)
+  A6 Boss s3: both reached 77; AM minus A per game: jokers +0.01  xMult -0.09  copy -0.03  rare+ +0.03  uncommon +0.12  econ +0.04; identical board 10 (0.130)
 
 ====================================================================================================
 F5. Joker offers shown vs bought in Ante 4-7 shops (offers.csv; one offer = one sort_id; arm A and AM)
@@ -121,11 +121,11 @@ F5. Joker offers shown vs bought in Ante 4-7 shops (offers.csv; one offer = one 
   tag econ                                 2664    106 0.040
   tag econ & board full                    2562    100 0.039
   tag econ & slot free                      102      6 0.059
-  tag other                                9326   1705 0.183
-  tag other & board full                   9022   1598 0.177
+  tag other                                9293   1703 0.183
+  tag other & board full                   8989   1596 0.178
   tag other & slot free                     304    107 0.352
-  tag xmult                                1480    301 0.203
-  tag xmult & board full                   1438    287 0.200
+  tag xmult                                1513    303 0.200
+  tag xmult & board full                   1471    289 0.196
   tag xmult & slot free                      42     14 0.333
 
 -- shop04c shopAM: affordable joker offers in Ante 4-7 shops, pooled copies: shown, bought, share
@@ -149,21 +149,21 @@ F5. Joker offers shown vs bought in Ante 4-7 shops (offers.csv; one offer = one 
   tag econ                                 3808    210 0.055
   tag econ & board full                    3383    176 0.052
   tag econ & slot free                      425     34 0.080
-  tag other                               13052   3311 0.254
-  tag other & board full                  11701   2753 0.235
-  tag other & slot free                    1351    558 0.413
-  tag xmult                                2083    490 0.235
-  tag xmult & board full                   1855    426 0.230
-  tag xmult & slot free                     228     64 0.281
+  tag other                               13009   3306 0.254
+  tag other & board full                  11662   2749 0.236
+  tag other & slot free                    1347    557 0.414
+  tag xmult                                2126    495 0.233
+  tag xmult & board full                   1894    430 0.227
+  tag xmult & slot free                     232     65 0.280
 
 ====================================================================================================
 F6. Ante 4-7 joker acquisitions and sales by key (shop04c arm A pooled): top 25 bought, with sold count
 ====================================================================================================
 
--- ownshop: acquisitions 2200, sales 1820; by tag acquired {'other': 1761, 'econ': 113, 'xmult': 317, 'copy': 9}; by rarity acquired {1: 1707, 2: 387, 3: 106}
+-- ownshop: acquisitions 2200, sales 1820; by tag acquired {'other': 1758, 'econ': 113, 'xmult': 320, 'copy': 9}; by rarity acquired {1: 1707, 2: 387, 3: 106}
   ice_cream 150/44, popcorn 134/29, abstract 125/8, banner 121/0, blue_joker 109/7, half 89/10, misprint 87/23, gros_michel 69/9, odd_todd 64/71, ramen 62/20, swashbuckler 61/20, card_sharp 54/7, seeing_double 45/39, raised_fist 42/55, hanging_chad 39/52, duo 32/18, smiley 31/82, fibonacci 29/0, photograph 28/43, shoot_the_moon 27/73, scholar 27/73, scary_face 26/60, clever 26/61, even_steven 26/63, jolly 26/55
 
--- shopAM: acquisitions 4243, sales 3946; by tag acquired {'other': 3481, 'econ': 228, 'xmult': 508, 'copy': 26}; by rarity acquired {1: 3317, 2: 738, 3: 188}
+-- shopAM: acquisitions 4243, sales 3946; by tag acquired {'other': 3474, 'econ': 228, 'xmult': 515, 'copy': 26}; by rarity acquired {1: 3317, 2: 738, 3: 188}
   ice_cream 196/141, popcorn 194/89, abstract 174/62, banner 161/6, blue_joker 154/13, half 130/52, odd_todd 128/160, misprint 125/60, gros_michel 121/20, swashbuckler 114/90, hanging_chad 90/123, raised_fist 89/122, card_sharp 84/35, ramen 83/48, shoot_the_moon 79/125, smiley 75/142, even_steven 74/127, scary_face 72/121, jolly 71/110, clever 68/115, sly 66/104, scholar 65/129, seeing_double 59/57, walkie_talkie 56/87, wrathful_joker 55/65
 
 ====================================================================================================
@@ -178,15 +178,15 @@ shop04c ownshop  win       games    8: jokers 5.00 xMult 1.50 copy 0.00 rare+ 0.
      s2 deal 100236: green_joker runner abstract ramen blue_joker
      s2 deal 100279: stuntman abstract card_sharp swashbuckler cavendish
      s3 deal 100138: bootstraps banner joker cavendish blue_joker
-shop04c ownshop  A7-8 end  games  127: jokers 5.04 xMult 0.65 copy 0.02 rare+ 0.43 uncommon 0.84 econ 0.16
-shop04c ownshop  A5-6 end  games  543: jokers 4.87 xMult 0.50 copy 0.03 rare+ 0.21 uncommon 0.74 econ 0.21
+shop04c ownshop  A7-8 end  games  127: jokers 5.04 xMult 0.66 copy 0.02 rare+ 0.43 uncommon 0.84 econ 0.16
+shop04c ownshop  A5-6 end  games  543: jokers 4.87 xMult 0.51 copy 0.03 rare+ 0.21 uncommon 0.74 econ 0.21
 shop04c shopAM   win       games    4: jokers 5.00 xMult 1.25 copy 0.00 rare+ 1.00 uncommon 0.75 econ 0.25
      s1 deal 100236: green_joker duo ramen blue_joker banner
      s2 deal 100060: green_joker card_sharp jolly smiley blue_joker
      s2 deal 100231: green_joker stuntman banner hallucination duo
      s3 deal 100069: banner stuntman misprint half card_sharp
-shop04c shopAM   A7-8 end  games  132: jokers 4.90 xMult 0.58 copy 0.00 rare+ 0.42 uncommon 0.82 econ 0.17
-shop04c shopAM   A5-6 end  games  542: jokers 4.71 xMult 0.50 copy 0.03 rare+ 0.19 uncommon 0.77 econ 0.19
+shop04c shopAM   A7-8 end  games  132: jokers 4.90 xMult 0.59 copy 0.00 rare+ 0.42 uncommon 0.82 econ 0.17
+shop04c shopAM   A5-6 end  games  542: jokers 4.71 xMult 0.51 copy 0.03 rare+ 0.19 uncommon 0.77 econ 0.19
 shop04c shopAR   win       games    9: jokers 5.22 xMult 0.89 copy 0.00 rare+ 0.89 uncommon 0.89 econ 0.44
      s1 deal 100230: stuntman flash egg banner card_sharp abstract
      s1 deal 100236: green_joker duo abstract ramen banner
@@ -198,7 +198,7 @@ shop04c shopAR   win       games    9: jokers 5.22 xMult 0.89 copy 0.00 rare+ 0.
      s3 deal 100185: mail green_joker abstract hanging_chad stuntman
      s3 deal 100230: stuntman flash egg smiley card_sharp banner
 shop04c shopAR   A7-8 end  games  141: jokers 4.97 xMult 0.70 copy 0.00 rare+ 0.43 uncommon 0.70 econ 0.15
-shop04c shopAR   A5-6 end  games  550: jokers 4.75 xMult 0.49 copy 0.02 rare+ 0.18 uncommon 0.77 econ 0.19
+shop04c shopAR   A5-6 end  games  550: jokers 4.75 xMult 0.50 copy 0.02 rare+ 0.18 uncommon 0.77 econ 0.19
 shop03 ownshop  win       games    8: jokers 5.38 xMult 1.25 copy 0.00 rare+ 0.38 uncommon 1.62 econ 0.00
      s1 deal 100060: flash jolly ramen smiley banner
      s1 deal 100236: green_joker acrobat runner ramen odd_todd mad
@@ -208,8 +208,8 @@ shop03 ownshop  win       games    8: jokers 5.38 xMult 1.25 copy 0.00 rare+ 0.3
      s3 deal 100154: banner green_joker cavendish stuntman swashbuckler
      s3 deal 100230: stuntman flash banner card_sharp abstract popcorn
      s3 deal 100261: misprint bull obelisk bootstraps scary_face seeing_double
-shop03 ownshop  A7-8 end  games  109: jokers 4.98 xMult 0.74 copy 0.00 rare+ 0.43 uncommon 0.87 econ 0.17
-shop03 ownshop  A5-6 end  games  527: jokers 4.83 xMult 0.45 copy 0.03 rare+ 0.19 uncommon 0.67 econ 0.19
+shop03 ownshop  A7-8 end  games  109: jokers 4.98 xMult 0.76 copy 0.00 rare+ 0.43 uncommon 0.87 econ 0.17
+shop03 ownshop  A5-6 end  games  527: jokers 4.83 xMult 0.46 copy 0.03 rare+ 0.19 uncommon 0.67 econ 0.19
 shop03 shopC    win       games   10: jokers 5.00 xMult 1.00 copy 0.00 rare+ 0.90 uncommon 0.90 econ 0.00
      s1 deal 100079: stuntman blue_joker bootstraps banner half
      s1 deal 100230: supernova stuntman raised_fist ramen card_sharp
@@ -221,8 +221,8 @@ shop03 shopC    win       games   10: jokers 5.00 xMult 1.00 copy 0.00 rare+ 0.9
      s3 deal 100079: stuntman blue_joker bootstraps banner half
      s3 deal 100230: supernova stuntman raised_fist ramen card_sharp
      s3 deal 100279: stuntman green_joker misprint abstract cavendish
-shop03 shopC    A7-8 end  games   54: jokers 4.65 xMult 0.89 copy 0.02 rare+ 0.46 uncommon 0.91 econ 0.07
-shop03 shopC    A5-6 end  games  387: jokers 4.66 xMult 0.42 copy 0.02 rare+ 0.15 uncommon 0.63 econ 0.11
+shop03 shopC    A7-8 end  games   54: jokers 4.65 xMult 1.00 copy 0.02 rare+ 0.46 uncommon 0.91 econ 0.07
+shop03 shopC    A5-6 end  games  387: jokers 4.66 xMult 0.43 copy 0.02 rare+ 0.15 uncommon 0.63 econ 0.11
 
 ====================================================================================================
 F8. Unforced churn (arm A): joker sales in Ante 4-7 shops, and round trips (sold in the visit it was acquired)
@@ -266,7 +266,7 @@ key (rarity, tag): shown, bought, share
   madness            r2 xmult   34    1 0.029
   duo                r3 xmult   34   32 0.941
   order              r3 xmult   33    4 0.121
-  baseball           r3 other   33    2 0.061
+  baseball           r3 xmult   33    2 0.061
   dna                r3 other   29    0 0.000
   campfire           r3 xmult   29    0 0.000
   vagabond           r3 econ    27    0 0.000

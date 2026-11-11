@@ -31,7 +31,7 @@ XMULT = {"j_loyalty_card", "j_steel_joker", "j_cavendish", "j_card_sharp", "j_ma
          "j_baron", "j_obelisk", "j_photograph", "j_lucky_cat", "j_ancient", "j_ramen", "j_campfire", "j_acrobat",
          "j_throwback", "j_bloodstone", "j_glass", "j_flower_pot", "j_idol", "j_seeing_double", "j_hit_the_road",
          "j_duo", "j_trio", "j_family", "j_order", "j_tribe", "j_drivers_license", "j_constellation", "j_blackboard",
-         "j_stencil", "j_caino", "j_triboulet", "j_yorick"}
+         "j_stencil", "j_caino", "j_triboulet", "j_yorick", "j_baseball"}
 COPY = {"j_blueprint", "j_brainstorm"}
 ECON = {"j_credit_card", "j_delayed_grat", "j_business", "j_egg", "j_faceless", "j_todo_list", "j_cloud_9",
         "j_rocket", "j_gift", "j_reserved_parking", "j_mail", "j_to_the_moon", "j_golden", "j_trading", "j_ticket",
