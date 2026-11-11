@@ -3,7 +3,7 @@
 Written 11 Nov 2026 by the shop06 planning thread (mcp:d4977a47). Inputs: facts `notes/decisions/shop06_facts.md` (Sol
 facts r1 OBJECT, fixed; r2 AGREE: `notes/decisions/advisor/rust_port/shop06_facts_sol_r{1,2}.md`); owner round 7
 (`notes/decisions/owner_questions.md`, all recommendations taken, 11 Nov about 22:30 SGT). **Status: draft for the
-owner's approval (Sol plan r1 OBJECT fixed; r2 pending). Nothing is built or run before the owner approves it.**
+owner's approval (Sol plan r1 OBJECT fixed; r2 AGREE, `advisor/rust_port/shop06_plan_sol_r2.md`). Nothing is built or run before the owner approves it.**
 
 ## 1. Question and hypothesis
 
@@ -111,7 +111,8 @@ alone. Recording A for s2/s3 would be a budget change and is not in this pass.
    the recorder wrapper, the AF rule and its counters, `blinds.csv` / `hands.csv` writers, a readout script. Unit tests
    on 796xxx deals: recorder pass-through identity, one row per blind, gates 2-4; AF masks only the three keys, only in
    Antes 4-7 (both boundaries), only acquisitions, steps aside when nothing else is legal; changed-choice computed by
-   one forward pass with no policy or RNG side effect; counters correct on hand-built states.
+   one forward pass with no policy or RNG side effect, checked against the actual deterministic `predict` (eval mode,
+   no-grad, tie handling; Sol plan r2.4); counters correct on hand-built states.
    **Provenance:** the new streams go into the JSONL checkpoints and survive resume, chunk merge and CSV export; the AF
    config and the recorder schema version join the cache identity, and a cache without the new streams or with another
    version is refused. Recording must not overwrite or delete existing evidence: `shop_baseline/shop04c_s1+ownshop`
