@@ -22,7 +22,7 @@ case $WHAT in
 tests)
   OUT=$W/tests_${COMMIT:0:7}.out
   { echo "commit $(git rev-parse HEAD) start $(date -u +%FT%TZ) load $(sysctl -n vm.loadavg)"
-    $PY -m pytest -q -p no:cacheprovider tests/test_shop06_check.py tests/test_shop06_af.py tests/test_shop06_recorder.py \
+    $PY -m pytest -q -rs -p no:cacheprovider tests/test_shop06_check.py tests/test_shop06_af.py tests/test_shop06_recorder.py \
       tests/test_rs_shop_panel.py tests/test_panel_compare.py tests/test_shop05_panel_arms.py tests/test_shop05_search_rule.py \
       tests/test_spectral_layer.py tests/test_shop_offers.py 2>&1
     echo "PYTEST_EXIT $? end $(date -u +%FT%TZ)"; } > "$OUT" 2>&1
