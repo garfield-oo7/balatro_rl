@@ -114,8 +114,19 @@ for arm in ARMS:
                 elif o["area"] == "bought":
                     bought[key].add(o["sort_id"])
             hit = sum(1 for key in shown if shown[key] & bought[key])
-            p(f"   visits with a rule reroll whose shown card was later bought: {hit} of {len(shown)} "
-              f"({hit / max(1, len(shown)):.1%})")
+            # the registered denominator: rule-bound visits (visits.csv rule_actions > 0), numbered per seed from 1 as
+            # offers.csv's `visit` (len(ctrl.visits) at the decision)
+            nth = collections.Counter()
+            bound_keys = set()
+            for v in vi:
+                nth[v["seed"]] += 1
+                if int(v.get("rule_actions") or 0) > 0:
+                    bound_keys.add((v["seed"], str(nth[v["seed"]])))
+            hit_b = sum(1 for key in bound_keys if shown.get(key, set()) & bought.get(key, set()))   # .get: no defaultdict growth
+            p(f"   REGISTERED: rule-bound visits where a card shown after a rule reroll was bought: {hit_b} of "
+              f"{len(bound_keys)} ({hit_b / max(1, len(bound_keys)):.1%}); [visits with a rule reroll: {hit} of "
+              f"{len(shown)} ({hit / max(1, len(shown)):.1%}); rule-reroll visits outside the bound set "
+              f"{len(set(shown) - bound_keys)}]")
         tot.update({"rule": n_rule, "sell": rule["SellJoker"], "games": len(ru), "wins": wins, "trunc": trunc,
                     "dead": dead, "opens": opens, "allsell": sells["SellJoker"]})
         if arm == "AM":
@@ -155,6 +166,10 @@ if sales_rows:
     p(f"followed by a BuyCard later in the same visit: {then_buy} ({then_buy / n:.1%}); the same joker key bought back "
       f"in that visit: {reb} ({reb / n:.1%})")
     p("most-sold keys: " + ", ".join(f"{k_} {c}" for k_, c in keys.most_common(12)))
+    for k in (1, 2, 3):
+        wa = sorted(s for s, b in blinds[AGENT["A"].format(k)].items() if b >= 24)
+        wm = sorted(s for s, b in blinds[AGENT["AM"].format(k)].items() if b >= 24)
+        p(f"wins s{k}: A {wa}, AM {wm}; lost under AM {sorted(set(wa) - set(wm))}, new {sorted(set(wm) - set(wa))}")
     p(f"AM - A blinds on copy-deals with a rule-bound sale: mean {sum(d_sold) / len(d_sold):+.3f} (n {len(d_sold)}); "
       f"on the other copy-deals: {sum(d_other) / len(d_other):+.3f} (n {len(d_other)}). Descriptive; selected subgroups.")
     with open(f"{OUT}/step1_am_sales.csv", "w", newline="") as fh:
