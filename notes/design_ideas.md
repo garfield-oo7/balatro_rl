@@ -100,3 +100,15 @@ versions, `data/jackdaw_*/shop_baseline/*+shopC/events.csv`, checked by GPT-6.1-
 - **Ghost Deck for more Spectral exposure**: Spectral cards can appear in the base shop with the Ghost Deck, and it
   starts with a Hex. A training-only exposure source; the project's target stays Red Deck, White Stake.
 
+
+## Owner's late-game buys (round 7 Q5, 11 Nov 2026)
+Asked: in Antes 4-7, holding a Pair/Two Pair board of flat jokers, which of the jokers the agent skips would you buy?
+- **Constellation: yes.**
+- **Campfire: yes, with a condition.** It needs an economy that can pay for buying and selling cards to grow it (a joker
+  when a slot is free, or consumables). It resets after each Boss, so buy and sell more aggressively early in each ante.
+- **Baseball Card: yes**, as a source of xMult (X1.5 per other uncommon joker held).
+- **Sell Ice Cream and Popcorn to make room for these: yes.**
+- Blueprint (cannot be moved left in our wrapper): open, owner asked when the case arises.
+Facts behind the question: `notes/decisions/shop06_facts.md` section 1 (agent buys Constellation 0/45, Campfire 0/29,
+Baseball Card 2/33 of affordable Ante 4-7 offers; Ice Cream 92%, Popcorn 83%). Use: candidate test-time rules, teacher
+labels or features for a later pass, never reward terms.
