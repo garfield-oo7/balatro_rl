@@ -216,3 +216,37 @@ Evidence: `notes/decisions/shop05_facts.md` H1, H2.
    instruction): https://github.com/TylerFlar/jackdaw-balatro/issues/49, snapshot (paths stripped, repro rechecked on
    the 0.2.3 wheel) at https://gist.github.com/garfield-oo7/2331a205c81d6aea8b78d4a220a862e7. **Also: a new thread works on
    the upstream fix.**
+
+## Round 7: shop06, the shop head's late buying (asked 11 Nov 2026, about 21:30 SGT)
+
+Owner of the round: the shop06 planning thread (mcp:d4977a47). Evidence: `notes/decisions/shop06_facts.md` (readouts
+`rust_port/shop06/facts/board_facts.{py,txt}`), Sol facts reviews `advisor/rust_port/shop06_facts_sol_r1.md` (OBJECT,
+fixed) and `shop06_facts_sol_r2.md` (AGREE). Nothing is built or run until the owner approves the plan
+(`notes/decisions/shop06_plan.md`, written after this round).
+
+### Facts that frame the round
+| Fact | Evidence |
+|---|---|
+| In Antes 4-7 the agent buys a short list of strong jokers almost whenever it can afford them: Card Sharp 54/55, Duo 32/34, Ramen 61/66, Cavendish 20/20, Stuntman 20/21 | facts 1a (F9) |
+| It rarely buys jokers that grow or need a particular hand or board: Hologram 0/65, Constellation 0/45, Campfire 0/29, The Tribe 1/54, Baseball Card 2/33, Blueprint 4/40. Some need things it never does (deck building, joker reordering, which our wrapper masks); Constellation and Campfire grow from things it already does (Planets, sales). Their value to this player is unmeasured | facts 1c |
+| Its top late buys are fading jokers: Ice Cream 148/161 affordable offers (92%), Popcorn 132/160 (83%), Gros Michel 66/97 (68%) | facts 1d |
+| Shop C (its teacher) buys the same list and cannot judge growing jokers, so it cannot referee this question | facts 1b |
+| Forcing spending (shop05 AM) doubled joker buys but left the coarse board counts unchanged (about 0.5 xMult jokers before the Ante 5 Boss in every arm) | facts 2 |
+| At a full board with a strong affordable offer, it left without selling in 64% of visits | facts 3 |
+| Wins: 39 wins fall on 14 deals; winning boards hold about 1.5 xMult jokers vs 0.5 in games ending at Antes 5-6 | facts 4 |
+| No file records how far short the agent falls at its last blind, or its exact board mid-game | facts 6 |
+| "Buying judgement limits the late game" is still untested: neither supported nor refuted | facts 7, Sol r2 |
+
+### Questions
+| # | Question | Kind | Options | Recommendation | Owner's answer | Rule taken |
+|---|---|---|---|---|---|---|
+| 1 | What the next pass measures (no training in any option) | blocking | A. Two steps: G1, one recorded panel run of shop04c_s1 on its own shop (300 deals) logging each blind's target, chips scored, hands/discards used, boss, and the exact board in order with editions and grown values; then G2, a play-time rule: in Antes 4-7 the agent may not acquire Popcorn, Ice Cream or Gros Michel, everything else its own choice, all three shop04c copies, paired against their normal play on the same 300 deals. B. G1, then instead a rule that, at a full board, sells the weakest flat or fading joker and buys an affordable immediate xMult joker. C. G1, then saved-game continuations: replay from saved Ante 5 states with a stronger board, to measure what a better board is worth to this hand player (larger build). D. G1 only, then come back | A (Sol r1/r2: narrowest rule with a clear yes/no; B forces sales that can destroy a grown joker and recreate shop05's churn; C is stronger evidence but a bigger build, kept for later) | | |
+| 2 | Verdict rules for G2, fixed before any result | blocking | A. shop05's rule: deal-paired copies-mean difference with a 95% interval; a positive verdict needs all three copies; an exposure gate first: at least 30 games per copy where the ban actually changed the agent's choice, else "inadequate exposure", no verdict. Interval above zero + clean loophole review -> HELPS: propose training or teacher work, back to you. Below zero -> HURTS: reject the ban. Includes zero -> NO MEASURED READING: stop this arm, report. G1 gate: G1's games must match the recorded arm-A games deal for deal (identity) and log every blind reached; a failure means fixing the recorder, no strategy reading. B. Same, with a different exposure gate (name it) | A | | |
+| 3 | Scope of the ban in G2 | refining | A. Antes 4-7; both shop buys and picks from Buffoon packs; if the ban would leave the agent no legal action, the rule steps aside. B. Shop buys only. C. Start at Ante 3 (your 1 Nov note: "not useful past Ante 2-3"). D. Add or remove a joker from the list (Popcorn, Ice Cream, Gros Michel) | A (Ante 4-7 is the pass's question; a pack pick is the same acquisition) | | |
+| 4 | Budget and machine | refining | A. Mac, one G1 row then three G2 rows: about 44 minutes of panel time at shop05's speed plus the recorder's build and tests (the build thread measures the real cost first); the existing arm-A rows are reused only if identity holds. B. Linux box, at most 2 cores (much slower). | A | | |
+| 5 | Your own play, for later passes (no effect on this pass) | refining | In Antes 4-7, holding a typical Pair/Two Pair board of flat jokers, would you buy: Constellation? Campfire? Baseball Card (with 1-2 uncommon jokers)? Blueprint, if it cannot be moved left? Would you sell Ice Cream or Popcorn for them? Free answer | Your answers go to `notes/design_ideas.md` as candidate features, teachers or test-time rules (never reward terms) | | |
+| 6 | Joker reordering | refining | A. Leave it masked this pass; record "unmask joker swaps in the shop" as a candidate for a later pass (it changes the action space, so its own pre-registration and blast-radius check). B. Unmask it in this pass | A (one change at a time; this pass trains nothing) | | |
+
+Defaults stated in the plan, not asked: greedy play; the existing shop04c finals; the original panel deals 100000-100299;
+passive recording; no reward changes; no rule tuning on the panel; the saved-state study and a board x hand-player
+design deferred; any training proposal comes back to the owner.

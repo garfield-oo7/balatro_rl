@@ -12,7 +12,7 @@ for and against it. No training, no replays: every number below comes from CSVs 
 - Terms. **xMult joker**: a joker that multiplies the mult (Card Sharp X3, Duo X2, Ramen X2, ...); flat jokers add chips
   or mult. **Growing joker**: starts weak and gains value from events (Hologram, Constellation, Vampire, Campfire,
   Obelisk). **Fading joker**: starts strong and loses value (Popcorn, Ice Cream; Gros Michel can die). **Full board**:
-  5 jokers held; a new joker needs a sale first.
+  5 jokers held on an ordinary five-slot board; a new joker needs a sale first unless it is Negative (an extra slot).
 
 ## 1. What the agent buys, and what it passes up
 
@@ -44,9 +44,8 @@ how much any of these jokers is worth to *this* player, in the states it actuall
 
 Checked: the growing jokers do grow in the engine. jackdaw tag v0.2.3 (commit ec7a49f) has Rust handlers ported from the
 game's code for each (`crates/jackdaw-core/src/joker/batch_{b,c,d,e}.rs`: Vampire, Obelisk, Hologram, Constellation,
-Campfire; read with `git show v0.2.3:<path>` in the local jackdaw clone). Sol could not open that clone from its sandbox
-and confirmed the semantics in the installed Python engine (`engine/jokers.py`) instead; Rust parity per joker was not
-tested.
+Campfire; read with `git show v0.2.3:<path>` in the local jackdaw clone). Sol r2 checked the same handlers at that tag (`batch_e.rs:67-100,166-190`, `batch_b.rs:456-480,542-565`,
+`batch_c.rs:473-483` for Baseball Card). This verifies handlers and conditions, not runtime parity or value.
 
 **Blueprint**: our wrapper masks joker reordering (SwapJokersLeft/Right are masked as idle actions,
 `scripts/balatro_wrappers.py` line 5). Blueprint copies the joker to its right; a bought joker joins at the right end.
@@ -77,7 +76,7 @@ Sensitivity (Sol r1, finding 3): with the food-joker inference switched off, the
 
 **2b. Paired by deal, AM's board before the Ante 5 Boss differs from A's by -0.07 to +0.04 xMult jokers per game** (F4,
 per copy), although AM bought about twice the jokers in Antes 4-7 (4,243 vs 2,200 acquisitions, F6) and sold about as
-many (3,946 vs 1,820). Only 19-29% of paired boards were identical (F4), so the boards did change; what did not move is
+many (3,946 vs 1,820). Only 19-29% of paired boards held the same jokers (F4; same keys, ignoring order, edition and grown value), so the boards did change; what did not move is
 these coarse counts. They ignore editions, a joker's grown value, order and fit. Under AM, the agent sometimes
 sold an xMult joker for a flat one (F14, e.g. deal 100060 s1: Card Sharp sold for Banner, Ramen for The Trio; deal 100279
 s2: Card Sharp sold for Square Joker).
@@ -86,7 +85,7 @@ s2: Card Sharp sold for Square Joker).
 visit (shop04c 6.1 / 6.3 / 9.8%), against 18% of AM's rule-bound sales (`shop05/results/step1_sales_review.txt`). The
 round trips are mostly a product of the AM rule, not of the agent's own play.
 
-## 3. The full board turns every late buy into a sell decision
+## 3. A full board turns almost every late buy into a sell decision
 
 At Ante 4-7, 97% of the affordable joker offers the agent saw came at a full board (F5: 9,108 of 9,417 common offers,
 697 of 714 rare). At a full board the game shows no BuyCard action for an offered joker until a joker is sold
@@ -127,8 +126,8 @@ Ante 7 Boss 11/39, 24/37, 3/8, 0/1. At the Ante 5 Boss the gap is small (66% wit
 
 **4d. On the same deal, winning and losing rows took different shop paths** (F14). Deal 100279: s1 A won
 holding Card Sharp, Stuntman, Abstract, Misprint; s1 AM made many more swaps in Antes 4-6, sold Green Joker and Abstract, and lost
-at 16 blinds. Deal 100060: s2 AM and s2 AR won after swapping Ramen for Reserved Parking and later Smiley; s2 A sold Green
-Joker for Seltzer and lost at 17. These are single games whose paths differ in many actions and random draws: illustrations, not evidence of what one
+at 16 blinds. Deal 100060: s2 AM won after selling Ramen for Reserved Parking (later Smiley); s2 AR won after selling Flash for
+Reserved Parking and keeping Ramen; s2 A sold Green Joker for Seltzer and lost at 17. These are single games whose paths differ in many actions and random draws: illustrations, not evidence of what one
 swap is worth.
 
 ## 5. Evidence on the other side: hand play and the deal may limit too
@@ -173,7 +172,7 @@ swap is worth.
 - The agent's late buying matches shop C, its teacher, on what C can judge, and it buys a short list of strong
   immediate jokers (Card Sharp, Cavendish, Duo, Ramen, Stuntman) almost every time it can afford them.
 - It rarely buys jokers that grow or need a particular hand or board. Some of those need things it never does (deck
-  building, reordering); others (Constellation, Campfire, Baseball Card) fit what it already does. Their value to this
+  building, reordering); others (Constellation, Campfire) fit what it already does, and Baseball Card may fit, depending on the uncommon jokers held. Their value to this
   player is unmeasured, so "buying judgement limits the late game" is **still untested**, neither supported nor refuted.
 - Concrete candidates: (i) fading jokers (Ice Cream 92%, Popcorn 83%, Gros Michel 68% of affordable late offers bought);
   (ii) 64% of full-board visits with a strong offer end without a sale; (iii) strategy-level limits (no deck plan, no
