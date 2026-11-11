@@ -314,3 +314,41 @@ terms; greedy play on the 300 panel deals; the plan goes to a Sol council and th
 r1 OBJECT, r2 OBJECT, r3 OBJECT at the round limit; r3's two blocking findings concerned the offered alternatives, which
 were withdrawn). Follow-ups taken at the recommendations: Q1 both readings of "loosen"; Q2 B (the higher-scoring
 Brainstorm layout); Q3 A (score first); Dagger and Baseball boards are no-ops this pass. Everything runs on the Mac.
+
+## Round 9: shop08, after shop07 (asked 11 Nov 2026, about 20:50 SGT)
+
+Owner of the round: the shop08 questions thread (mcp:6420cdba). Evidence: `notes/decisions/rust_port/shop07/results/`
+(ao_primary, ao_readout, ao_exposure), lab-notebook entry 47 (`shop07-joker-order`), Sol results review
+`advisor/rust_port/shop07_results_sol_r1.md` (AGREE), the LH timing pilot (campaign log 2026-11-11T12:18:46Z) and the
+frozen pre-registration `rust_port/shop07/preregistration.md` (timing gate, lines 134-139 and 273-277; pass 7, line 296).
+Nothing for shop08 is built or run until the owner approves the plan (`notes/decisions/shop08_plan.md`, written after
+this round, then a Sol council). Q1 needs no plan: the build thread "shop07 build" (mcp:f0d3f959) acts on it.
+
+### Facts that frame the round
+| Fact | Evidence |
+|---|---|
+| AO (joker-order rule at shop exit, Antes 3-8, shop04c finals, no training) minus A = +0.311 +/- 0.106 blinds/game (CI +0.205 to +0.417): HELPS; every copy positive (+0.337, +0.277, +0.320); wins 10 vs 8 (too few for a win-rate claim) | `results/ao_primary.txt`; Sol results r1 AGREE |
+| The gain is the rule plus the policy's reaction to the reordered board, not pure scoring | Sol results r1 |
+| LH (lookahead hand play from Ante 5, honest view) is built, tested and frozen but not run. Pilot: T = 340.42 s for 20 games at W=10 (CPU 2,066.6 s); projection 45 x T = 4.26 h > the 4 h gate. The frozen text says LH then "does not run" and the projection goes to the owner | campaign log 12:18:46Z; prereg lines 134-139, 273-277 |
+| LH run time estimate: 2.6 h if all 10 workers stay busy (CPU time / 10), 4.3 h by the frozen projection; the Mac is busy for that whole time | pilot numbers above |
+| Recorder CSVs: `data/jackdaw_0.2.3/shop_baseline` holds 251 files, 251 MB raw at HEAD (largest file 17 MB); the whole repository packs to 75 MB. shop07 added 114 MB raw but only about 5 MB packed (2.5 MB G0, 2.8 MB AO). The branch is already on GitHub (pushed 11 Nov at the owner's request; repository private), so round 8 Q5's "revisit before any push" is overtaken | `git ls-tree -l`, `git cat-file --batch-check`, `git count-objects` (11 Nov) |
+| main (lab notebook, results page) is 46 commits ahead of `origin/main` (a65a965, 8 Nov): entries 43-47 and their page changes are local only. The site is served on the tailnet from disk, so pushing is a backup, not publishing | `git rev-list --count origin/main..main`; `git ls-remote origin main` |
+| The owner's "no training" (11 Nov, 11:15Z) covered shop07 only. A two-arm training pass (3 + 3 copies x 1M steps) costs about 1 h on the Mac | campaign log 11:15:55Z; `shop07_facts.md` section 7 |
+
+### Defaults (not asked)
+- Verdict rule as in rounds 7-8: deal-paired copies-mean difference, 95% CI, 3 copies x 300 panel deals, exposure gate
+  first; HELPS / HURTS / NO MEASURED READING; every outcome back to the owner. No reward terms ever.
+- Compute on the Mac; the Linux box gets git and file edits only. Facts that need the Mac wait until LH (if run) ends.
+- Mac `~/jru/wt_launch` (dirty at c65f1ac with the shop07 records, already copied to git byte-identical): the build
+  thread restores it (attic copy, then a clean checkout) after LH is run or dropped, as after shop06.
+- The plan goes to a fresh GPT-6.1-Sol council (at most 3 rounds), then to the owner for approval.
+
+### Questions
+| # | Question | Kind | Options | Recommendation | Owner's answer | Rule taken |
+|---|---|---|---|---|---|---|
+| 1 | Run LH (lookahead hand play from Ante 5) although its projection is 4.26 h, over the frozen 4 h gate? | blocking, now | A. Run it as frozen: code, configuration, W=10 and the 900 panel games unchanged; your yes is recorded as a disclosed deviation from the gate ("does not run"). Mac busy about 2.6-4.3 h from launch (start about 21:00 SGT -> done between about 23:40 and 01:20 SGT). B. Skip LH this pass; report AO only. C. Change the setup (fewer games or a different W): amendment, new pilot, Sol review | A (6% over; the projection counts startup 45 times; LH answers "is hand play or the board the limit?", which Q3 needs) | | |
+| 2 | Is training allowed in the next pass? | blocking | A. Yes: pre-registered continuation training of the shop04c finals (+1M steps per copy, 3 copies per arm, about 1 h on the Mac for two arms), no reward terms. B. No: test-time rules only again | A (AO shows order is worth about +0.3 blinds at test time; the next gains need the agent itself to change) | | |
+| 3 | What the next pass does, and when to choose | blocking | A. Learned reordering: describe each swap in the shop rows, migrate the shop04c models (same actions under the old mask, checked), shop-only swaps with a cap per visit, +1M training vs a plain +1M continuation, both evaluated with AO on; AO is the bar to beat; opens Blueprint/Brainstorm. Larger build. B. Train with AO in the loop (no action-space change): +1M continuation with AO firing at every shop exit vs a plain +1M continuation, both evaluated with AO on; tests whether the shop learns to buy for ordered boards. Small build. C. Late hand play: only if LH shows a large rescue; teach the hand head from the lookahead (teacher, not reward). D. A test-time rule from your own buys (Constellation, Campfire, Baseball Card; sell Popcorn / Ice Cream for them), no training. Timing: (i) choose now; (ii) choose after LH reads out tonight | (ii), then A if LH's gain is smaller than AO's, C if LH clearly beats it. A is what you asked for in round 7 Q6, and AO gives it a fair bar | | |
+| 4 | AO in later arms | blocking | A. AO on in every later arm at evaluation (treatment and control); the control becomes the recorded `shop04c_sK+shopAO` rows; whether AO also runs inside training follows Q3. B. AO only as its own arm; later controls stay plain arm A | A (it is a measured, free gain; later results then build on it) | | |
+| 5 | Recorder CSVs in git (the 1.7M-line diffs) | refining | A. Keep them in git; add a `.gitattributes` line marking `data/*/shop_baseline/**/*.csv` as `-diff linguist-generated`, so diffs and GitHub show "binary file changed" instead of millions of lines. B. From now on commit recorder files gzip-compressed (readers changed and tested). C. Move recorder folders out of git (runs/, synced between machines), commit summaries and sha256 manifests only. D. Git LFS. Existing files stay as they are in every option: removing them means rewriting a pushed branch, a separate decision | A (packed growth is about 5 MB per pass; the problem is the diff noise, which A removes with one line) | | |
+| 6 | Push main (entries 43-47, 46 commits, private repo) to GitHub | refining | A. Push now (fast-forward; a backup of the write-ups), and push main after each write-up from now on. B. Keep main local | A | | |
