@@ -99,7 +99,7 @@ AF_SALE_COLUMNS = ("seed", "step", "visit", "sold", "n_jokers", "offers", "chang
 RECORDER_STREAMS = ("blinds", "hands", "game_end")     # shop06 G1, every arm
 AF_STREAMS = ("af_changes", "af_sales")                 # shop06 AF (empty for other arms)
 AO_STREAMS = ("ao_log",)                                # shop07 AO only (written for arm AO alone)
-LH_STREAMS = ("lh_decisions",)                          # shop07 LH only (written for arm LH alone)
+LH_STREAMS = ("lh_log",)                                # shop07 LH only (written for arm LH alone)
 STREAMS = ("events", "hand_events", "offers", *RECORDER_STREAMS, *AF_STREAMS, *AO_STREAMS, *LH_STREAMS)
 
 
@@ -336,7 +336,7 @@ def record(results: list[dict], th: dict, entry: str, out: Path | None = None, o
             _write_csv(d / "ao_firings.csv", r["ao_log"], jor.FIRING_COLUMNS)
         if r["arm"] == "LH":                             # shop07: LH's decision log, its arm only
             import lookahead_hand_rule as lhr
-            _write_csv(d / "lh_decisions.csv", r["lh_decisions"], lhr.DECISION_COLUMNS)
+            _write_csv(d / "lh_decisions.csv", r["lh_log"], lhr.DECISION_COLUMNS)
         if r.get("offer_log"):                           # shop05 light offer log (--offer-log): always (re)written,
             import rust_scripted_shop as rss              # header-only when nothing was shown
             _write_csv(d / "offers.csv", r["offers"], rss.OFFER_COLUMNS)

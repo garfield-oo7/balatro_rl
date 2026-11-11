@@ -1198,4 +1198,4 @@ def _play_seed(env, model, ctrl: ShopController, seed: int, events: list | None 
                 "agent_steps": int(info.get("run/agent_steps", -1)), "ao_log": ctrl.ao_tracker.firings}
                if (ctrl.ao or ao_null) else {}),
             **({**ctrl.lh_player.row_fields(), "agent_steps": int(info.get("run/agent_steps", -1)),
-                "lh_decisions": ctrl.lh_player.log} if ctrl.lh else {})}
+                "lh_log": ctrl.lh_player.log} if ctrl.lh else {})}
