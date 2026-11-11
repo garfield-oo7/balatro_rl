@@ -322,3 +322,10 @@ def test_record_refuses_before_writing_any_folder(tmp_path):
     with pytest.raises(SystemExit, match="refusing"):
         panel.record([_job(arm="AF"), _job(arm="A")], {}, "t", out=out)
     assert not (out / "shop_baseline" / "a+shopAF").exists()
+
+
+def test_gate_script_passes_on_the_recorded_games(recorded):
+    import shop06_check as chk
+    job = {"agent": "t", "arm": "A", "rows": [g["row"] for g in recorded],
+           **{k: [x for g in recorded for x in g[k]] for k in ("blinds", "hands", "game_end")}}
+    assert chk.gates(job, range(DEALS[0], DEALS[0] + len(recorded))) == []
