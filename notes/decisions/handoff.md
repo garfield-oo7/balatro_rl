@@ -15,9 +15,10 @@
 - Evidence: `notes/decisions/rust_port/shop08/results/` (training/{control,treatment}_arm_summary.md; eval/RESULTS.md,
   verdict.txt, readouts.txt, primary_ungated.txt, secondary_*.txt, V.json, E.json). Data `data/jackdaw_0.2.3/` (per_seed
   shop08{c,r}_sK and +shopAO; shop_baseline/shop08{c,r}_sK+ownshop, +shopAO with swaps.csv). Reviews
-  `advisor/rust_port/shop08_*` (facts, plan, A3 escalation, code, freeze, runs control / treatment / eval; all closed AGREE).
+  `advisor/rust_port/shop08_*` (facts, plan, code, freeze: OBJECT fixed, then AGREE; A3 escalation r1: RECOMMEND B, which became AM1; runs control /
+  treatment / eval r1: AGREE).
 - Write-up: entry 48 (main `site/lab_notebook.html`, id `shop08-learned-order`), shop08 table on the Rust card (main
-  `scripts/build_results_page.py`, page rebuilt on the Mac, only the card line changed), main 32b7057 (local, not pushed:
+  `scripts/build_results_page.py`, page rebuilt on the Mac, only the card line changed), main 32b7057 and wording fix 288bf2c (local, not pushed:
   the build thread pushes after the close-out review). README row "shop08" on this branch. Published:
   http://lostcase.taile462c1.ts.net:8080/lab_notebook.html and http://lostcase.taile462c1.ts.net:8080/results_dashboard.html
 - Open: Sol close-out review of the write-up; then a questions round for the next pass (plan step 11). Entry 48's
