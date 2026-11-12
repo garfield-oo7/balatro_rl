@@ -265,6 +265,7 @@ def test_head_bias_only_on_swap_policies():
     """A 62-column ShopHeadPolicy has no scalar (flag-off identity); a 63-column one adds it in logit space to SWAP rows
     only, and lists it in head_parameters."""
     pytest.importorskip("sb3_contrib")
+    pytest.importorskip("balatro_native")          # native_env (observation_space) needs the module venv
     import gymnasium as gym
     import torch
     from sb3_contrib import MaskablePPO

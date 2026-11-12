@@ -446,6 +446,7 @@ def test_af_resume_returns_every_stream_and_counter_unchanged(tmp_path, monkeypa
         raise AssertionError("the resumed job played a game")
     monkeypatch.setattr(rss, "play_seed", boom)
     second = panel.run_job(job, ckpt=str(tmp_path))
-    for k in ("rows", *panel.STREAMS):
+    for k in ("rows", *(s for s in panel.STREAMS if s not in panel.SWAP_STREAMS)):   # shop08: no swap_log flag off
         assert json.dumps(second[k], sort_keys=True) == json.dumps(first[k], sort_keys=True), k
+    assert not set(panel.SWAP_STREAMS) & (set(first) | set(second)), "a flag-off job carries a shop08 swap stream"
     assert first["blinds"] and first["game_end"] and all("af_changed" in r for r in first["rows"])
