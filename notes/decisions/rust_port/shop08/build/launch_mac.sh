@@ -9,7 +9,7 @@
 # and MODULE its frozen balatro_native digest (both from the pre-registration, section 3.9: the acceptance module built
 # once from a clean clone of 5093ba5); PY, MODULE_SHA256 and SHOP08R_INIT_DIR are passed to every lane (the lane
 # requires the first two and checks the migrated start models itself); the frozen hashes in
-# notes/decisions/rust_port/shop08/freeze.sha256 are verified if that file is present; the shop04c finals and drift
+# notes/decisions/rust_port/shop08/freeze.sha256 are required (a missing or empty file refuses the launch) and verified; the shop04c finals and drift
 # states are checked against notes/decisions/rust_port/shop05/start_models.sha256 (plan 3.1) and the migrated start
 # models shop08r_init_sK.zip against notes/decisions/rust_port/shop08/start_models.sha256 (sha and parent = the
 # shop04c_sK final's sha); locks shop08c_sK / shop08r_sK; logs, attempt files, launch.txt and launch.lock under
@@ -30,9 +30,9 @@ GOT=$("$PY" -c 'import hashlib; from balatro_native import _native; print(hashli
 [ "$GOT" = "$MODULE" ] || { echo "module $GOT is not $MODULE"; exit 1; }
 RUNS="runs/jackdaw_$("$PY" -c 'from importlib.metadata import version; print(version("jackdaw"))')"
 [ "$RUNS" = "runs/jackdaw_0.2.3+scoreapi.597d581" ] || { echo "run folder $RUNS is not the registered one"; exit 1; }
-if [ -e notes/decisions/rust_port/shop08/freeze.sha256 ]; then
-  shasum -a 256 -c notes/decisions/rust_port/shop08/freeze.sha256 || { echo "files differ from the frozen hashes (shop08/freeze.sha256)"; exit 1; }
-fi
+FZ=notes/decisions/rust_port/shop08/freeze.sha256
+[ -s "$FZ" ] || { echo "$FZ is missing or empty: the pre-registration is not frozen"; exit 1; }
+shasum -a 256 -c "$FZ" || { echo "files differ from the frozen hashes ($FZ)"; exit 1; }
 shasum -a 256 -c notes/decisions/rust_port/shop05/start_models.sha256 || { echo "start models or drift states differ from the frozen hashes"; exit 1; }
 for k in $LANES; do                 # the migrated start models: <sha256>  shop08r_init_sK.zip  parent <shop04c sha256>
   f="shop08r_init_s$k.zip"
