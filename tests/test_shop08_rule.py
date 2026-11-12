@@ -223,3 +223,73 @@ def test_swap_layer_on_native_vector():
     assert ends > 0 and all(set(r) == set(ssr.READOUT_KEYS) for r in readouts)
     # random play rarely reaches a shop with two jokers; the layer's swap path is covered by the parity tests
     assert sum(r["swap/agent_swaps"] for r in readouts) <= swaps
+
+
+# ------------------------------------------------------------------ AM1: untrunk with the swap-logit scalar
+def _sd(**extra):
+    import torch
+    d = {"mlp_extractor.policy_net.0.weight": torch.zeros(2, 2), "action_net.weight": torch.zeros(3, 2),
+         "shop_row.weight": torch.zeros(4, 69), "shop_out.bias": torch.zeros(1)}
+    d.update(extra)
+    return d
+
+
+def test_untrunk_accepts_exactly_the_swap_scalar():
+    import torch
+    a = _sd()
+    b = _sd(**{"shop_row.weight": torch.ones(4, 70), "shop_swap_bias": torch.tensor(-3.0)})
+    ok, info = sc.untrunk_dicts(a, b)                      # migration: only head tensors differ -> no trunk moved
+    assert not ok and info["moved_trunk"] == []
+    b["shop_swap_bias"] = torch.tensor(5.0)                # only the scalar moved: never satisfies untrunk
+    assert not sc.untrunk_dicts(a, b)[0]
+    b["action_net.weight"] = torch.ones(3, 2)              # a hand-play tensor moved: passes
+    ok, info = sc.untrunk_dicts(a, b)
+    assert ok and info["moved_trunk"] == ["action_net.weight"]
+
+
+def test_untrunk_refuses_other_extra_or_reshaped_keys():
+    import torch
+    with pytest.raises(AssertionError, match="different architectures"):
+        sc.untrunk_dicts(_sd(), _sd(**{"shop_other": torch.zeros(1)}))
+    b = _sd()
+    del b["action_net.weight"]
+    with pytest.raises(AssertionError, match="different architectures"):
+        sc.untrunk_dicts(_sd(), b)
+    b = _sd(**{"action_net.weight": torch.zeros(4, 2)})
+    with pytest.raises(AssertionError, match="missing or reshaped"):
+        sc.untrunk_dicts(_sd(), b)
+
+
+def test_head_bias_only_on_swap_policies():
+    """A 62-column ShopHeadPolicy has no scalar (flag-off identity); a 63-column one adds it in logit space to SWAP rows
+    only, and lists it in head_parameters."""
+    pytest.importorskip("sb3_contrib")
+    import gymnasium as gym
+    import torch
+    from sb3_contrib import MaskablePPO
+
+    import shop_head
+    from native_env import observation_space
+    for swaps in (False, True):
+        sp = observation_space(640, True, 32, swaps)
+
+        class _E(gym.Env):
+            observation_space, action_space = sp, gym.spaces.Discrete(640)
+        m = MaskablePPO(shop_head.ShopHeadPolicy, _E(), n_steps=64, batch_size=64, device="cpu")
+        pol = m.policy
+        assert hasattr(pol, "shop_swap_bias") == swaps
+        assert ("shop_swap_bias" in pol.state_dict()) == swaps
+        if not swaps:
+            continue
+        assert any(p is pol.shop_swap_bias for p in pol.head_parameters())
+        assert any(p is pol.shop_swap_bias for g in pol.optimizer.param_groups for p in g["params"])
+        obs = {k: torch.as_tensor(v.sample()[None]) for k, v in sp.spaces.items()}
+        obs["shop_actions"] = torch.zeros(1, 32, 63)
+        obs["shop_actions"][0, 3, 62] = 1.0
+        latent = torch.zeros(1, pol.mlp_extractor.latent_dim_pi)
+        z0 = pol.shop_logits(obs, latent)
+        with torch.no_grad():
+            pol.shop_swap_bias.fill_(-2.5)
+        z1 = pol.shop_logits(obs, latent)
+        diff = (z1 - z0)[0]
+        assert torch.allclose(diff[3], torch.tensor(-2.5)) and torch.all(diff[torch.arange(32) != 3] == 0)

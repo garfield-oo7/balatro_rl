@@ -33,7 +33,9 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 FROZEN = ("menu_weights", "mlp_extractor.policy_net.", "action_net.", "slot_head.")
-TRAINABLE = ("mlp_extractor.value_net.", "value_net.", "key_emb.", "shop_row.", "shop_ctx.", "shop_mid.", "shop_out.", "shop_offer.")
+TRAINABLE = ("mlp_extractor.value_net.", "value_net.", "key_emb.", "shop_row.", "shop_ctx.", "shop_mid.", "shop_out.", "shop_offer.",
+             "shop_swap_bias")
+SWAP_BIAS_KEY = "shop_swap_bias"   # shop08 AM1: the swap-logit scalar (scripts/shop_head.py), head only
 BASE = (20_000, 50_000)          # S1/S2 reference window: logged records with BASE[0] < step <= BASE[1]
 S1_DROP = 1.5                    # blinds below the seed's own reference
 S2_RATIO = 1.5                   # agent steps per episode above the reference
@@ -197,8 +199,13 @@ def health(run_dir: str, step: int, start: int) -> tuple[bool, dict]:
 
 def untrunk_dicts(a: dict, b: dict) -> tuple[bool, dict]:
     """Inverse trunk gate on two state dicts: passes if at least one hand-play tensor (outside TRAINABLE) differs."""
-    assert a.keys() == b.keys(), "different architectures"
+    # shop08 AM1 (Sol A3 escalation r1 finding 6): a shop08r model may carry exactly one extra key, the shop head's
+    # swap-logit scalar, beside a 62-column parent; every other key must match. The scalar is head (TRAINABLE), so
+    # moving it (or the widened shop_row) never satisfies this gate.
+    extra = (set(a) ^ set(b)) - {SWAP_BIAS_KEY}
+    assert not extra, f"different architectures: {sorted(extra)}"
     trunk_keys = [k for k in a if not k.startswith(TRAINABLE)]
+    assert all(k in b and a[k].shape == b[k].shape for k in trunk_keys), "a hand-play tensor is missing or reshaped"
     moved = [k for k in trunk_keys if not th_equal(a[k], b[k])]
     return bool(moved), {"check": "untrunk", "trunk_tensors": len(trunk_keys), "moved_trunk": moved}
 
