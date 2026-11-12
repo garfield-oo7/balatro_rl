@@ -466,7 +466,20 @@ training step and no panel game was played before the freeze.
   native snapshot and the wheel `to_dict()`. **Training layer** (`tests/test_shop08_layer.py`, Sol code r1 finding 1):
   the real `SwapLayer` over a 2-slot `NativeVecEnv` in lockstep with one `RunWrapper` per slot through swaps to the cap,
   pack excursions, new visits and autoreset (equal masks via `get_action_masks`, rows, counters, readouts, rewards).
-- **A6 Lane smoke:** SMOKE_RESULT.
+- **A6 Lane smoke: PASS** (attempt 2; 06:01:42-06:08:02Z, 14:01-14:08 SGT): separate clone at `96f0c8f`
+  (`~/jru/shop08_work/smoke2/wt`, shop04c finals and drift states linked read-only, hashes checked), module venv a29e497e,
+  three lanes side by side, both arms, 102,400 steps per copy, gates every 50k (`LANE_STEPS=102400 GATE_EVERY=50000`).
+  shop08c 790 / 786 / 786 steps/s, shop08r 683 / 692 / 687 (the swap layer and the wider head cost about 13%). Every gate
+  passed in both arms (21 per arm: untrunk, health, stop S2 at both milestones, untrunk final); `LANE_EXIT 0` x 3.
+  Manifests: module a29e497e, native tree 2f88e84b, not dirty, guard 1, `init_from` = the shop04c_sK hash (control) or the
+  AM1 start model hash (treatment), `swap_layer` (version 1, cap 10, type 15, max index 32, native rule version 1).
+  Treatment readouts at the final gate (sampled training, about 100k steps): agent swaps per episode 1.01 / 1.14 / 0.63,
+  swap share of shop actions 2.3% / 2.9% / 1.6%, undo share 16% / 13% / 19%, cap-hit visits per episode 0.018 / 0.010 /
+  0.017, over-cap 0, `swap/bias` -22.20 / -15.66 / -21.33 (start -22.20 / -15.67 / -21.33), no early-warning sign.
+  **Attempt 1** (05:55:57-06:00:07Z, clone `27e9f44`) failed in the treatment arm before any training step: the trainer
+  read `balatro_native.SWAP_RULE_VERSION`, which only `balatro_native._native` exports (no test ran the trainer with
+  `--shop-swaps`); fixed in `96f0c8f` (Python only, no module rebuild); its logs are kept in
+  `~/jru/shop08_work/smoke/attempt1/`. Smoke runs live only in the smoke clones; none supplies weights, rows or results.
 - **Code review:** review-diff r1 (`build/review_diff_r1_{standards,spec,disposition}.md`; 14 findings, 10 fixed, 4 kept
   or disclosed). Fresh GPT-6.1-Sol council: r1 OBJECT (SwapLayer lifecycle not tested; acquisition_changes at the
   endpoints only), both fixed; r2 AGREE with no open objection (`advisor/rust_port/shop08_code_sol_r{1,2}.md`).
@@ -523,7 +536,7 @@ training step and no panel game was played before the freeze.
 
 | Item | Measured / projected |
 |---|---|
-| Training, 6 copies x 1M, 3 lanes side by side | SMOKE_BUDGET |
+| Training, 6 copies x 1M, 3 lanes side by side | about 21 min per shop08c copy (790 steps/s) and 24-25 min per shop08r copy (about 690 steps/s): about 50 min per lane (two arms in sequence) plus gates, three lanes side by side (A6) |
 | Plain rows (6 finals) and the panel (2 arms x 6 finals, 3,600 games) | about 30-40 min (shop07 AO about 2.2 CPU-s per game; agent swaps add decisions) |
 | Validity, exposure, verdict, readouts | minutes |
 
