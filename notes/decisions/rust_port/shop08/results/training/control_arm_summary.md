@@ -1,6 +1,6 @@
 # shop08 control arm (shop08c_s1-s3): training finished, every gate passed
 
-Source: Mac `~/jru/wt_launch` at b30a44a, launch attempt 20261112T072027Z; files in this folder copied from
+Source: Mac `~/jru/wt_launch` at b30a44a, launch attempt 20261112T072027Z; files in this folder copied from (`.log` files renamed `.txt` so git keeps them; manifests and finals_shop08c.sha256 added after Sol control r1)
 `logs/shop08/` (checks.jsonl, shop08c_lanes.log, launch.txt, drift jsons, trainer log head and tail). Times UTC.
 
 | Copy | Trained | Steps/s (incl. training) | Final counter | final.zip sha256 |
@@ -24,6 +24,6 @@ Stop readouts (training blinds and agent steps per episode over the completed-ep
 S1 fires at blinds 1.5 below blinds_ref (lowest margin: s2 at +750k, 12.55 vs 13.79, 1.24 below); S2 at 1.5x steps_ref;
 S3 above 1% truncations. Control agent swaps 0 in every record (S2 check sound).
 
-Health (first 500k; fires at approx_kl > 0.02 or clip fraction > 0.15): approx_kl 0.0045-0.0055, clip fraction 0.029-0.032.
+Health (first 500k; fires at approx_kl > 0.02 or clip fraction > 0.15; values are last-12-update gate means): approx_kl 0.00452-0.00554, clip fraction 0.0288-0.0316. Monitoring (not stop rules): OpenBooster share above the protocol 2% early-warning line at s2 +250k (2.08%), s3 +750k (2.05%), s2 final (2.20%); no separate +300k record exists (gates read +250k/+500k/+750k).
 
 Untrunk: 11 trunk tensors listed as moved against the shop04c final, as expected for a continuation (gate passed).
