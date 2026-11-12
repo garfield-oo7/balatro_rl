@@ -1007,6 +1007,11 @@ class HandModel:
         return a, None
 
 
+def _sids(snap) -> list[int] | None:
+    """shop08: the board's joker sort_ids from a decision snapshot (None when the step read none)."""
+    return None if snap is None else [int(c["sort_id"]) for c in (snap.d.get("areas") or {}).get("jokers") or []]
+
+
 def play_seed(env, model, ctrl: ShopController, seed: int, events: list | None = None,
               decisions: list | None = None, offers: list | None = None, trace: list | None = None,
               offer_log: list | None = None, ao_null: bool = False) -> dict:
@@ -1051,6 +1056,10 @@ def _play_seed(env, model, ctrl: ShopController, seed: int, events: list | None 
     cards_over_8, table_full = 0, 0
     deck_stats = {"steel_played": 0, "steel_held": 0, "first_arcana_visit": None}
     rule_swaps = 0                                   # shop07 AO: scripted swap steps (not agent steps)
+    swr = None                                       # shop08: agent-swap readouts (flag on only; flag-off rows unchanged)
+    if rw.swaps is not None:
+        import shop_swap_rule as ssr
+        swr = ssr.SwapReadout()
     while not done:
         phase = rw._phase()  # noqa: SLF001
         table = rw.action_table
@@ -1058,6 +1067,10 @@ def _play_seed(env, model, ctrl: ShopController, seed: int, events: list | None 
         ctrl.observe(snap, phase, game=rw.cache.game)
         if ctrl.af:
             ctrl.af_tracker.observe(phase)
+        if swr is not None:
+            swr.observe(phase, _sids(snap), len(ctrl.visits))
+            if phase == "shop":
+                assert rw.swaps.visit == len(ctrl.visits), f"shop08: visit counters disagree (seed {seed}, step {steps})"
         mask = env.action_masks()
         if offer_log is not None and phase == "shop":    # shop05: what this decision shows (keys and costs only)
             offer_log += shop_offers(snap, seed, steps, len(ctrl.visits), last_action)
@@ -1118,10 +1131,15 @@ def _play_seed(env, model, ctrl: ShopController, seed: int, events: list | None 
                 hand_over_8 += int(round(float(obs["global"][15]) * 15) > 8)
                 cards_over_8 += int(round(float(obs["global"][15]) * 15) <= 8 and len(hand) > 8)
                 table_full += int(len(table) >= len(mask))
+        if swr is not None and decision is None and phase == "shop" and int(a) < len(table) \
+                and int(table[int(a)].action_type) == NEXT_ROUND:
+            swr.exit(_sids(snap))                        # shop08: the agent's exit order, before AO
         if (ctrl.ao or ao_null) and decision is None and snap is not None and int(a) < len(table) \
                 and int(table[int(a)].action_type) == NEXT_ROUND and jor.in_scope(phase, snap.d):
             fired = jor.fire(env, rw, seed, steps, len(ctrl.visits), null=ao_null)   # shop07 AO: one firing per exit
             ctrl.ao_tracker.add(fired)
+            if swr is not None:
+                swr.ao(fired.changed)
             steps += fired.swaps
             rule_swaps += fired.swaps
             if trace is not None:
@@ -1163,9 +1181,15 @@ def _play_seed(env, model, ctrl: ShopController, seed: int, events: list | None 
                 offer_log.append(shop_offer_row(c, seed, steps, len(ctrl.visits), "bought", fa.entity_target, last_action))
         if shadow is not None:
             shadow.note_step(fa, rw.cache.game)
+        swapped = swr is not None and decision is None and fa is not None and int(fa.action_type) == ssr.SWAP_LEFT
+        if swapped:
+            swr.swap_before(seed, steps, len(ctrl.visits), int(snap.d["round_resets"]["ante"]), int(fa.entity_target),
+                            _sids(snap))
         obs, _, term, trunc, info = env.step(int(a))
         if trace is not None:
             trace.append((steps, int(a), rw.cache.game.state_hash()))
+        if swapped:
+            swr.swap_after(_sids(rs3.snapshot_of(rw.cache)), rw.last_swap_undo)
         steps += 1
         done = term or trunc
     end = rs3.snapshot_of(rw.cache).raw
@@ -1178,6 +1202,9 @@ def _play_seed(env, model, ctrl: ShopController, seed: int, events: list | None 
         extra = {"pool_size_at_end": len(pool), "enhanced_at_end": sum(enh.values()),
                  "enhancements_at_end": " ".join(f"{k}:{v}" for k, v in sorted(enh.items())), **deck_stats}
     from dataclasses import asdict
+    visits = [asdict(v) for v in ctrl.visits]
+    if swr is not None:                              # shop08: per-visit agent swaps, cap, undos and the exit readout
+        visits = [{**v, **f} for v, f in zip(visits, swr.visit_fields(rw.swaps, len(visits)))]
     return {"seed": seed, "blinds": int(info.get("run/blinds_beaten", 0)), "ante": int(info.get("run/ante", 1)),
             "won": int(bool(info.get("run/won", False))), "steps": steps, "dead_end": int("run/dead_end" in info),
             "masked_taken": masked_taken, "hand_decisions": hand_decisions, "hand_size_over_8": hand_over_8,
@@ -1186,7 +1213,7 @@ def _play_seed(env, model, ctrl: ShopController, seed: int, events: list | None 
             "dollars_at_shops": " ".join(str(v.dollars_in) for v in ctrl.visits),
             "interest": " ".join(map(str, ctrl.interest)),
             **{f"score_{k}": int(info.get(f"score/{k}", 0)) for k in SCORE_CHECK},
-            "visits": [asdict(v) for v in ctrl.visits], **extra,
+            "visits": visits, **extra,
             **({f"pack_rule_{k}": ctrl.rule_counts.get(k, 0) for k in ("soul", "black_hole", "soul_illegal", "black_hole_illegal")}
                if ctrl.pack_rules else {}),
             **({k.replace("/", "_"): v for k, v in ctrl.rule_visits.readout(ctrl.search.lower()).items()} if ctrl.search else {}),
@@ -1196,4 +1223,6 @@ def _play_seed(env, model, ctrl: ShopController, seed: int, events: list | None 
                 "agent_steps": int(info.get("run/agent_steps", -1)), "ao_log": ctrl.ao_tracker.firings}
                if (ctrl.ao or ao_null) else {}),
             **({**ctrl.lh_player.row_fields(), "agent_steps": int(info.get("run/agent_steps", -1)),
-                "lh_log": ctrl.lh_player.log} if ctrl.lh else {})}
+                "lh_log": ctrl.lh_player.log} if ctrl.lh else {}),
+            **({**swr.game_fields(rw.swaps), "engine_steps": steps, "rule_swaps": rule_swaps,
+                "agent_steps": int(info.get("run/agent_steps", -1)), "swap_log": swr.log} if swr is not None else {})}

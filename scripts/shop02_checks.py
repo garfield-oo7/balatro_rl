@@ -113,11 +113,38 @@ def first_step(run_dir: str) -> int:
     return min(steps)
 
 
-def stop(run_dir: str, step: int, prev: int | None = None, start: int = 0) -> tuple[bool, dict]:
+def stop(run_dir: str, step: int, prev: int | None = None, start: int = 0, s2_noswap: str | None = None) -> tuple[bool, dict]:
     """The shop02 stop rules; `start` shifts the reference window to START + BASE (shop03 starts at 1,001,472). With
-    start 0 on a warm-started run the window is empty and the check exits as broken, never as a pass."""
+    start 0 on a warm-started run the window is empty and the check exits as broken, never as a pass.
+
+    `s2_noswap` (shop08 plan section 4 T; "control" or "treatment"): S2 reads `run/agent_steps_noswap` (agent steps
+    minus agent joker swaps per episode, averaged over the same completed-episode buffer as `run/agent_steps`) in both
+    the reference and the check window, with the same 1.5x threshold. Every `run/agent_swaps` and
+    `run/agent_steps_noswap` record from the reference window on must be nonnegative, and in the control every
+    `run/agent_swaps` record must be 0; otherwise the check exits as broken. S2 then no longer detects swap churn: the
+    swap readouts (agent swaps, total agent steps, cap-hit visits, undos, swap reward cost) are reported beside it."""
     s = scalars(run_dir)
-    blinds, length = s.get("balatro/mean_rounds_beaten", []), s.get("run/agent_steps", [])
+    blinds = s.get("balatro/mean_rounds_beaten", [])
+    length = s.get("run/agent_steps_noswap" if s2_noswap else "run/agent_steps", [])
+    swap_readout = None
+    if s2_noswap is not None:
+        if s2_noswap not in ("control", "treatment"):
+            raise SystemExit(f"stop check: --s2-noswap takes control or treatment, not {s2_noswap!r}")
+        lo = start + BASE[0]
+        sw = [(st, v) for st, v in s.get("run/agent_swaps", []) if lo < st <= step]
+        ns = [(st, v) for st, v in length if lo < st <= step]
+        if not sw or not ns:
+            raise SystemExit(f"stop check: no run/agent_swaps or run/agent_steps_noswap records in {run_dir}")
+        if any(v < 0 for _, v in sw + ns):
+            raise SystemExit(f"stop check: negative swap or no-swap step records in {run_dir}")
+        if s2_noswap == "control" and any(v != 0 for _, v in sw):
+            raise SystemExit(f"stop check: control {run_dir} logged agent swaps (the check is broken)")
+        swap_readout = {"arm": s2_noswap,
+                        **{k: window_mean(s.get(k, []), step - WINDOW, step)
+                           for k in ("run/agent_swaps", "run/agent_steps", "swap/visits_at_cap", "swap/undos",
+                                     "swap/over_cap", "actions/SwapJokersLeft")}}
+        a = swap_readout["run/agent_swaps"]
+        swap_readout["swap_reward_cost"] = None if a is None else round(0.02 * a, 4)
     base = (start + BASE[0], start + BASE[1])
     b0, l0 = window_mean(blinds, *base), window_mean(length, *base)
     b, ln = window_mean(blinds, step - WINDOW, step), window_mean(length, step - WINDOW, step)
@@ -131,14 +158,16 @@ def stop(run_dir: str, step: int, prev: int | None = None, start: int = 0) -> tu
     if b < b0 - S1_DROP:
         fired.append(f"S1 training blinds {b:.2f} < reference {b0:.2f} - {S1_DROP}")
     if ln > S2_RATIO * l0:
-        fired.append(f"S2 agent steps per episode {ln:.1f} > {S2_RATIO} x reference {l0:.1f}")
+        what = "agent steps without swaps" if s2_noswap else "agent steps"
+        fired.append(f"S2 {what} per episode {ln:.1f} > {S2_RATIO} x reference {l0:.1f}")
     if d_ep > 0 and d_tr / d_ep > S3_SHARE:
         fired.append(f"S3 truncations {d_tr:.0f} of {d_ep:.0f} episodes > {S3_SHARE:.0%}")
     shares = {k.split("/")[1]: round(window_mean(v, step - WINDOW, step) or 0, 4) for k, v in s.items() if k.startswith("actions/")}
     kl = window_mean(s.get("train/approx_kl", []), step - WINDOW, step)
     return not fired, {"check": "stop", "run": run_dir, "step": step, "start": start, "blinds_ref": round(b0, 3), "blinds": round(b, 3),
                        "steps_ref": round(l0, 2), "steps": round(ln, 2), "truncated": d_tr, "episodes": d_ep,
-                       "approx_kl_all_samples": kl, "action_shares": shares, "fired": fired}
+                       "approx_kl_all_samples": kl, "action_shares": shares, "fired": fired,
+                       **({"s2": "noswap", "swaps": swap_readout} if s2_noswap else {})}
 
 
 def health(run_dir: str, step: int, start: int) -> tuple[bool, dict]:
@@ -197,7 +226,11 @@ def main() -> None:
     if cmd == "trunk":
         ok, info = trunk(*rest)
     elif cmd == "stop":
-        ok, info = stop(rest[0], int(rest[1]), start=int(rest[2]) if len(rest) > 2 else 0)
+        s2 = None
+        if "--s2-noswap" in rest:                  # shop08: stop RUN STEP START --s2-noswap control|treatment
+            i = rest.index("--s2-noswap")
+            s2, rest = rest[i + 1], rest[:i] + rest[i + 2:]
+        ok, info = stop(rest[0], int(rest[1]), start=int(rest[2]) if len(rest) > 2 else 0, s2_noswap=s2)
     elif cmd == "health":
         ok, info = health(rest[0], int(rest[1]), int(rest[2]))
     elif cmd == "untrunk":

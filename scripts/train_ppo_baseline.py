@@ -66,7 +66,14 @@ SHOP_KEYS += ("am/bound", "am/visits_bound", "am/reroll", "am/buy", "am/sell_jok
               "am/open", "am/other")
 # per-phase action shares logged every rollout (audit item 14): share of the agent's steps by jackdaw action type
 ACTION_SHARE_TYPES = ("PlayHand", "Discard", "SelectBlind", "SkipBlind", "CashOut", "Reroll", "NextRound", "SkipPack", "BuyCard",
-                      "SellJoker", "SellConsumable", "UseConsumable", "RedeemVoucher", "OpenBooster", "PickPackCard")
+                      "SellJoker", "SellConsumable", "UseConsumable", "RedeemVoucher", "OpenBooster", "PickPackCard"
+# shop08 (scripts/shop_swap_rule.py): joker swap shares, and per-episode agent swaps / agent steps without swaps, from
+# run/action_counts in every run (one completed-episode buffer with run/agent_steps; S2 reads agent_steps_noswap,
+# shop02_checks.stop --s2-noswap); the swap layer's own readouts are present only when it runs
+ACTION_SHARE_TYPES += ("SwapJokersLeft", "SwapJokersRight")
+SWAP_TYPE_NAMES = ("SwapJokersLeft", "SwapJokersRight")
+SHOP_KEYS += ("run/agent_swaps", "run/agent_steps_noswap", "swap/agent_swaps", "swap/visits_with_swaps", "swap/visits_at_cap",
+              "swap/undos", "swap/over_cap")
 
 
 FORKSERVER_PRELOAD = ["__main__", "stable_baselines3.common.vec_env.subproc_vec_env"]
@@ -164,6 +171,10 @@ def stats_callback(window: int = 200, dead_end_log: Path | None = None):
                         n = max(sum(counts.values()), 1)
                         for k in ACTION_SHARE_TYPES:
                             self.action_shares[k].append(counts.get(k, 0) / n)
+                    if counts is not None and "run/agent_steps" in info:   # shop08: S2 without swaps, same buffer
+                        sw = sum(int(counts.get(k, 0)) for k in SWAP_TYPE_NAMES)
+                        self.shop["run/agent_swaps"].append(sw)
+                        self.shop["run/agent_steps_noswap"].append(int(info["run/agent_steps"]) - sw)
                 elif "balatro/ante_reached" in info:     # jackdaw's own (rounds *reached*)
                     self.antes.append(int(info["balatro/ante_reached"]))
                     self.rounds.append(int(info["balatro/rounds_beaten"]))
@@ -311,6 +322,10 @@ def build_parser() -> argparse.ArgumentParser:
     # shop05 (notes/decisions/shop05_plan.md section 2): the AM search rule in the training mask
     p.add_argument("--am-rule", action="store_true", help="shop05m: in Ante 4-7 shops, while dollars - reroll price >= 25, "
                    "NextRound is masked for up to 5 actions per visit (scripts/shop_search_rule.py); needs --native")
+    # shop08 (notes/decisions/shop08_plan.md 3.2): agent SwapJokersLeft in the shop, capped per visit, the SWAP column
+    p.add_argument("--shop-swaps", action="store_true", help="shop08r: SwapJokersLeft legal in the shop (index < 32, at most "
+                   "10 agent swaps per visit, scripts/shop_swap_rule.py) and a 63rd SWAP column in obs shop_actions; needs "
+                   "--native and --shop-actions; a flag-on mask that fails closed halts the run")
     return p
 
 
@@ -329,6 +344,10 @@ def check_args(p: argparse.ArgumentParser, args) -> None:
         p.error("--am-rule wraps the native vector: it needs --native")
     if args.am_rule and (args.spectral_nudge or args.pack_rules):
         p.error("--am-rule and the Spectral layer are not combined (shop05 drops the Spectral arm)")
+    if args.shop_swaps and not (args.native and args.shop_actions):
+        p.error("--shop-swaps needs --native and --shop-actions (the rule and the SWAP column live there)")
+    if args.shop_swaps and (args.am_rule or args.spectral_nudge or args.pack_rules):
+        p.error("--shop-swaps is not combined with --am-rule or the Spectral layer (shop08 changes one thing)")
     if not 0.0 <= args.spectral_nudge <= 1.0:
         p.error("--spectral-nudge is a probability")
     if args.resume and args.init_from:
@@ -480,7 +499,8 @@ def main() -> None:
         prefix = f"TRAIN{args.seed}x" if args.seed_in_prefix else "TRAIN"
         env = NativeVecEnv([f"{prefix}{i}" for i in range(args.n_envs)], honest_menu=True, discard_menu=args.discard_menu,
                            actions=args.actions, max_steps=args.max_steps, discard_draws=args.discard_draws,
-                           threads=args.native_threads or min(args.n_envs, 4), shop_actions=args.shop_actions)
+                           threads=args.native_threads or min(args.n_envs, 4), shop_actions=args.shop_actions,
+                           shop_swaps=args.shop_swaps)
         if args.spectral_nudge or args.pack_rules:
             import spectral_layer as sl
             env = layer = sl.SpectralLayer(env, nudge_p=args.spectral_nudge, pack_rules=args.pack_rules,
@@ -490,6 +510,9 @@ def main() -> None:
         if args.am_rule:                           # per-visit counters only: a recovery restarts episodes, no sidecar
             import shop_search_rule as sr
             env = sr.SearchLayer(env)
+        if args.shop_swaps:                        # per-visit counters only: a recovery restarts episodes, no sidecar
+            import shop_swap_rule as ssr
+            env = ssr.SwapLayer(env)
     elif args.subproc:
         preload_forkserver()                       # SB3 picks forkserver where available (Linux and macOS)
         env = nondaemon_subproc_vec_env(fns) if args.shop_pool else SubprocVecEnv(fns)
@@ -502,6 +525,11 @@ def main() -> None:
     if args.am_rule:
         import shop_search_rule as sr
         manifest["search_layer"] = {**sr.CONFIG, "module_sha256": zip_sha256(Path(sr.__file__))}
+    if args.shop_swaps:
+        import balatro_native as bn
+        import shop_swap_rule as ssr
+        manifest["swap_layer"] = {**ssr.CONFIG, "module_sha256": zip_sha256(Path(ssr.__file__)),
+                                  "native_swap_rule_version": int(bn.SWAP_RULE_VERSION), "native_max_index": int(bn.SWAP_MAX_INDEX)}
     old_manifest = None
     if args.resume and (out / "manifest.json").exists():
         old_manifest = json.loads((out / "manifest.json").read_text())   # kept: a recovery appends, never overwrites

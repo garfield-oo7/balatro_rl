@@ -100,15 +100,17 @@ RECORDER_STREAMS = ("blinds", "hands", "game_end")     # shop06 G1, every arm
 AF_STREAMS = ("af_changes", "af_sales")                 # shop06 AF (empty for other arms)
 AO_STREAMS = ("ao_log",)                                # shop07 AO only (written for arm AO alone)
 LH_STREAMS = ("lh_log",)                                # shop07 LH only (written for arm LH alone)
-STREAMS = ("events", "hand_events", "offers", *RECORDER_STREAMS, *AF_STREAMS, *AO_STREAMS, *LH_STREAMS)
+SWAP_STREAMS = ("swap_log",)                            # shop08: agent swaps, every arm of a shop_swaps agent (swaps.csv)
+STREAMS = ("events", "hand_events", "offers", *RECORDER_STREAMS, *AF_STREAMS, *AO_STREAMS, *LH_STREAMS, *SWAP_STREAMS)
 
 
-def arm_streams(arm: str) -> tuple[str, ...]:
+def arm_streams(arm: str, flags: dict | None = None) -> tuple[str, ...]:
     """The streams one arm's games carry: the recorder's and AF's in every arm (shop06), AO's / LH's only in theirs, so
-    every earlier arm's checkpoint lines and CSVs stay as they were."""
+    every earlier arm's checkpoint lines and CSVs stay as they were. shop08: a `shop_swaps` agent's games
+    also carry the agent-swap log, in every arm (flag-off agents' streams unchanged)."""
     import rust_scripted_shop as rss
     return (*RECORDER_STREAMS, *AF_STREAMS, *(AO_STREAMS if rss.ARMS[arm].get("ao") else ()),
-            *(LH_STREAMS if rss.ARMS[arm].get("lh") else ()))
+            *(LH_STREAMS if rss.ARMS[arm].get("lh") else ()), *(SWAP_STREAMS if (flags or {}).get("shop_swaps") else ()))
 
 
 def identity(model_path: str, flags: dict, arm: str = "A") -> dict:
@@ -170,7 +172,7 @@ def run_job(job: tuple, ckpt: str | None = None, tag: str = "", offer_log: bool 
                     if d.get("thresholds") == th and d.get("identity") == ident:
                         if offer_log and "offers" not in d:
                             raise SystemExit(f"{path}: cached games without the offer log; use a new --out")
-                        if any(k not in d for k in arm_streams(arm)):
+                        if any(k not in d for k in arm_streams(arm, flags)):
                             raise SystemExit(f"{path}: cached games without the recorder streams; use a new --out")
                         done[d["row"]["seed"]] = d
                     elif d.get("thresholds") == th:
@@ -181,7 +183,7 @@ def run_job(job: tuple, ckpt: str | None = None, tag: str = "", offer_log: bool 
     env = HandEventWrapper(rec)
     ctrl = rss.ShopController(arm, rss.Thresholds(**th))
     rows, events, hand_events, offers = [], [], [], []
-    extra: dict[str, list] = {k: [] for k in arm_streams(arm)}
+    extra: dict[str, list] = {k: [] for k in arm_streams(arm, flags)}
     t0 = time.perf_counter()
     seconds = sum(d.get("seconds", 0.0) for d in done.values())
     for k in range(n_seeds):
@@ -198,7 +200,7 @@ def run_job(job: tuple, ckpt: str | None = None, tag: str = "", offer_log: bool 
         of = [] if offer_log else None
         env.events = []
         row = rss.play_seed(env, model, ctrl, seed, ev, offer_log=of)
-        got = {**rec.streams(), **{k: row.pop(k, []) for k in arm_streams(arm) if k not in RECORDER_STREAMS}}
+        got = {**rec.streams(), **{k: row.pop(k, []) for k in arm_streams(arm, flags) if k not in RECORDER_STREAMS}}
         rows.append(row)
         events += ev
         hand_events += env.events
@@ -211,7 +213,7 @@ def run_job(job: tuple, ckpt: str | None = None, tag: str = "", offer_log: bool 
                                     **({"offers": of} if offer_log else {}), **got, "seconds": time.perf_counter() - t1}) + "\n")
     return {"agent": agent, "arm": arm, "model": model_path, "identity": ident, "rows": rows, "events": events, "hand_events": hand_events,
             "offers": offers, "offer_log": offer_log,
-            **{k: [] for k in (*AO_STREAMS, *LH_STREAMS)}, **extra, "seconds": seconds + time.perf_counter() - t0}
+            **{k: [] for k in (*AO_STREAMS, *LH_STREAMS, *SWAP_STREAMS)}, **extra, "seconds": seconds + time.perf_counter() - t0}
 
 
 def _run_job_ckpt(args: tuple) -> dict:
@@ -340,6 +342,9 @@ def record(results: list[dict], th: dict, entry: str, out: Path | None = None, o
         if r["arm"] == "LH":                             # shop07: LH's decision log, its arm only
             import lookahead_hand_rule as lhr
             _write_csv(d / "lh_decisions.csv", r["lh_log"], lhr.DECISION_COLUMNS)
+        if r["identity"]["flags"].get("shop_swaps"):    # shop08: the agent-swap log, shop_swaps agents only
+            import shop_swap_rule as ssr
+            _write_csv(d / "swaps.csv", r["swap_log"], ssr.SWAP_COLUMNS)
         if r.get("offer_log"):                           # shop05 light offer log (--offer-log): always (re)written,
             import rust_scripted_shop as rss              # header-only when nothing was shown
             _write_csv(d / "offers.csv", r["offers"], rss.OFFER_COLUMNS)

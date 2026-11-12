@@ -222,6 +222,73 @@ def order_readout(entry: list[int], exit_: list[int], acquired: list[int]) -> di
             "acquired_moved": moved}
 
 
+SWAP_COLUMNS = ("seed", "step", "visit", "ante", "entity", "sid_a", "sid_b", "undo", "board_before", "board_after")
+VISIT_FIELDS = ("agent_swaps", "swap_cap_reached", "swap_undos", "exit_seen", "acquisition_changes", "net_reorder",
+                "acquired_moved", "ao_fired", "ao_changed_exit")
+GAME_FIELDS = ("agent_swaps", "visits_with_swaps", "visits_at_cap", "swap_undos", "swap_over_cap", "net_reorder_exits")
+
+
+class SwapReadout:
+    """Evaluation readouts of plan 3.4 for one game (`rust_scripted_shop.play_seed` with `shop_swaps`): the per-swap
+    log (`swaps.csv`), per-visit fields joined onto `visits.csv` rows, and per-game fields for `runs.csv`. Fed the
+    board's sort_ids at every shop decision (`observe`), each agent swap before and after its step (`swap_before`,
+    `swap_after`), the agent's NextRound in the shop before AO (`exit`) and AO's firing there (`ao`)."""
+
+    def __init__(self) -> None:
+        self.log: list[dict] = []
+        self.exits: dict[int, dict] = {}
+        self._last_phase: str | None = None
+        self._entry: list[int] = []
+        self._acquired: list[int] = []
+        self._visit = 0
+        self._pending: dict | None = None
+
+    def observe(self, phase: str, sids: list[int] | None, visit: int) -> None:
+        if phase == PHASE and self._last_phase not in SHOP_PHASES:
+            self._entry, self._acquired, self._visit = list(sids or []), [], visit
+        if phase in SHOP_PHASES and sids is not None:
+            known = set(self._entry) | set(self._acquired)
+            self._acquired += [s for s in sids if s not in known]
+        self._last_phase = phase
+
+    def swap_before(self, seed: int, step: int, visit: int, ante: int, j: int, sids: list[int]) -> None:
+        a, b = left_pair(sids, j)
+        self._pending = {"seed": seed, "step": step, "visit": visit, "ante": ante, "entity": j, "sid_a": a, "sid_b": b,
+                         "board_before": " ".join(map(str, sids))}
+
+    def swap_after(self, sids: list[int], undo: bool) -> None:
+        row, self._pending = self._pending, None
+        assert row is not None, "swap_after without swap_before"
+        row.update({"undo": int(undo), "board_after": " ".join(map(str, sids))})
+        self.log.append({k: row[k] for k in SWAP_COLUMNS})
+
+    def exit(self, sids: list[int]) -> None:
+        r = order_readout(self._entry, list(sids), self._acquired)
+        self.exits[self._visit] = {"exit_seen": 1, **r, "ao_fired": 0, "ao_changed_exit": 0}
+
+    def ao(self, changed: bool) -> None:
+        e = self.exits.get(self._visit)
+        if e is not None:
+            e["ao_fired"], e["ao_changed_exit"] = 1, int(changed)
+
+    def visit_fields(self, counter: SwapCounter, n_visits: int) -> list[dict]:
+        by = {v.visit: v for v in counter.visits}
+        out = []
+        for i in range(1, n_visits + 1):
+            v = by.get(i)
+            e = self.exits.get(i, {"exit_seen": 0, "acquisition_changes": "", "net_reorder": "", "acquired_moved": "",
+                                   "ao_fired": 0, "ao_changed_exit": 0})
+            out.append({"agent_swaps": v.swaps if v else 0, "swap_cap_reached": v.at_cap if v else 0,
+                        "swap_undos": v.undos if v else 0, **e})
+        return out
+
+    def game_fields(self, counter: SwapCounter) -> dict:
+        c = counter.readout("swap")
+        return {"agent_swaps": c["swap/agent_swaps"], "visits_with_swaps": c["swap/visits_with_swaps"],
+                "visits_at_cap": c["swap/visits_at_cap"], "swap_undos": c["swap/undos"], "swap_over_cap": c["swap/over_cap"],
+                "net_reorder_exits": sum(int(e["net_reorder"] or 0) for e in self.exits.values())}
+
+
 # ------------------------------------------------------------------------------------------------ training layer
 def _vec_env_wrapper():
     from stable_baselines3.common.vec_env.base_vec_env import VecEnvWrapper
