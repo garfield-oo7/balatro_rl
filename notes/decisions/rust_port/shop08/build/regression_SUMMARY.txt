@@ -1,0 +1,27 @@
+start 2026-11-12T06:17:16Z commit c661ee4271569e9c3c3fd045230ea17ca55db1cd dirty 0 module a29e497e503d99ea
+whl_shop06_check rc=0 13 passed in 0.10s
+whl_shop05_search_rule rc=0 21 passed in 1.26s
+whl_rs_scripts rc=0 8 passed in 2.09s
+whl_shop05_panel_arms rc=0 10 passed in 1.86s
+whl_shop06_af rc=0 32 passed in 5.77s
+whl_panel_compare rc=0 10 passed in 6.98s
+mod_masks rc=0 32 passed, 1 skipped in 15.39s
+whl_spectral_layer rc=0 22 passed, 4 skipped in 16.75s
+whl_shop_offers rc=0 3 passed in 18.72s
+whl_rs_shop_panel rc=0 7 passed in 19.69s
+whl_shop08 rc=1 1 failed, 138 passed, 1 skipped, 1 warning in 22.33s
+mod_native rc=0 151 passed, 5 warnings in 42.94s
+mod_shop08 rc=0 219 passed, 1 warning in 44.74s
+whl_shop07_ao rc=0 102 passed, 11 skipped in 47.51s
+whl_rs_first_campaign rc=1 1 failed, 22 passed in 61.61s (0:01:01)
+whl_shop06_recorder rc=1 1 failed, 17 passed in 65.54s (0:01:05)
+whl_shop07_lh rc=0 18 passed in 404.01s (0:06:44)
+whl_rs_lookahead rc=0 8 passed in 1598.47s (0:26:38)
+whl_rs_shop_decisions rc=0 21 passed in 3322.31s (0:55:22)
+end 2026-11-12T07:12:39Z
+REGRESS_DONE
+rerun at 48d1d98 dirty 0
+SKIPPED [1] tests/test_shop08_rule.py:198: needs the native module
+SKIPPED [1] tests/test_shop08_rule.py:268: could not import 'balatro_native': No module named 'balatro_native'
+156 passed, 2 skipped, 1 warning in 69.00s (0:01:08)
+14 passed in 2.25s

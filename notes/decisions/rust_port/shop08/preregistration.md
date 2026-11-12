@@ -490,8 +490,29 @@ training step and no panel game was played before the freeze.
   endpoints only), both fixed; r2 AGREE with no open objection (`advisor/rust_port/shop08_code_sol_r{1,2}.md`).
 - **Full suite** (Mac, dev module, file by file): 14 files fail identically at the pre-shop08 commit 3161179 (legacy
   Python-jackdaw imports, `RunWrapper.raw_state`, older lane scripts); none is caused by shop08. The slow simulator files
-  `test_rs_board_sequence`, `test_rs_deck_value`, `test_rs_lookahead`, `test_rs_shop_valuation` pass;
-  `test_rs_shop_decisions`: RS_DECISIONS.
+  `test_rs_board_sequence`, `test_rs_deck_value`, `test_rs_lookahead`, `test_rs_shop_valuation` pass. (The dev-venv
+  `test_rs_shop_decisions` run was stopped unfinished; the formal run below replaces it.)
+- **Clean-clone regression at the freeze candidate** (plan step 8; Sol freeze r1 finding 1;
+  `build/regression_run.sh`, `build/regression_SUMMARY.txt`; Mac `~/jru/shop08_work/regress/`, logs per file in
+  `logs/`): clean clone of `c661ee4` (dirty 0), 06:17:16-07:12:39Z (14:17-15:12 SGT), one process per file,
+  `OMP_NUM_THREADS=1`, `JRU_S3_EVERY=1` (every recorded game file). Module venv (a29e497e): native + shop05 native-layer
+  suites 151 passed; the six mask tests 32 passed, 1 skipped; shop08 suites + `test_shop01c_primary_suffix` +
+  `test_shop03_checks` 219 passed. Official wheel venv: `test_rs_shop_decisions` **21 passed, 0 skipped** (55 min; as
+  shop05's 21), `test_rs_lookahead` 8, `test_shop07_lh` 18, `test_shop07_ao` 102 passed 11 skipped (the VALUES keys no
+  crafted hand triggers, as shop07), `test_rs_shop_panel` 7, `test_shop_offers` 3, `test_spectral_layer` 22 passed 4
+  skipped (needs the native module, as shop05), `test_panel_compare` 10, `test_shop06_af` 32, `test_shop06_check` 13,
+  `test_shop05_panel_arms` 10, `test_shop05_search_rule` 21, `test_rs_scripts` 8. Three failures, each diagnosed:
+  (a) `test_rs_first_campaign::test_lane_fails_closed_when_a_required_milestone_is_missing` (22 passed, 1 failed): the
+  Mac-only failure shop05 recorded (`rust_port/shop05/preregistration.md:273-276`: the test sets `PY=/bin/true`, absent
+  on macOS, exit 127); not caused by shop08. (b) `test_shop06_recorder::test_af_resume_returns_every_stream_and_counter_unchanged`
+  (17 passed, 1 failed, `KeyError: 'swap_log'`): caused by this build's review-r1 change that keeps flag-off results
+  free of `swap_log`; the test now compares every other stream and asserts no swap stream on a flag-off job. (c)
+  `test_shop08_rule::test_head_bias_only_on_swap_policies` on the wheel venv (138 passed, 1 failed, `No module named
+  'balatro_native'`): it builds the native observation space; it now skips without the module (it passes on the module
+  venv). Both fixes are test-only (`48d1d98`); in a clean clone of `48d1d98` the affected files rerun: wheel venv
+  `test_shop06_recorder` + the shop08 Python suites + `test_shop01c_primary_suffix` + `test_shop03_checks` 156 passed,
+  2 skipped (the two native-only tests); module venv `test_shop08_rule` 14 passed. No file under `~/jru/wt_launch/runs`
+  changed during the regression.
 
 ## The runs (plan step 9; the run thread "shop08 runs"; Mac)
 
