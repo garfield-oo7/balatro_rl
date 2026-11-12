@@ -58,10 +58,12 @@ def base_mask(n_table: int, n_actions: int) -> np.ndarray:
     return out
 
 
-def _diag(why: str, phase: str, types, k: int, mask=None) -> str:
+def _diag(why: str, phase: str, types, k: int, mask=None, ctx: str = "") -> str:
+    """The fail-closed message (plan 3.2: deal, step, phase, table, base mask, counter); `ctx` names the deal and step."""
     t = _types(types).tolist()
     m = None if mask is None else np.flatnonzero(np.asarray(mask, dtype=bool)).tolist()
-    return f"shop08 swap mask fails closed: {why} (phase {phase}, counter {k}, table types {t}, mask true at {m})"
+    return (f"shop08 swap mask fails closed: {why} ({ctx + ', ' if ctx else ''}phase {phase}, counter {k}, table types {t}, "
+            f"base mask true at 0..{len(t) - 1}, mask true at {m})")
 
 
 def eligible(types, n_actions: int, phase: str, k: int) -> np.ndarray:
@@ -75,7 +77,7 @@ def eligible(types, n_actions: int, phase: str, k: int) -> np.ndarray:
     return out
 
 
-def stateless_mask(flag_off: np.ndarray, types, phase: str) -> np.ndarray:
+def stateless_mask(flag_off: np.ndarray, types, phase: str, k: int = -1, ctx: str = "") -> np.ndarray:
     """`table::swap_mask` (Rust) in Python: the flag-off mask with types 15-20 cleared and the eligible Left entries
     set, ignoring the cap. Raises `SwapMaskError` when today's idle fallback fired or the result is empty."""
     t = _types(types)
@@ -84,12 +86,12 @@ def stateless_mask(flag_off: np.ndarray, types, phase: str) -> np.ndarray:
     idle = np.zeros(n_actions, dtype=bool)
     idle[:n] = (t[:n] >= IDLE_LO) & (t[:n] <= IDLE_HI)
     if not (base_mask(len(t), n_actions) & ~idle).any():
-        raise SwapMaskError(_diag("only idle entries are legal (flag-off fallback)", phase, types, -1, flag_off))
+        raise SwapMaskError(_diag("only idle entries are legal (flag-off fallback)", phase, types, k, flag_off, ctx))
     out = np.asarray(flag_off, dtype=bool).copy()
     out[idle] = False
     out |= eligible(types, n_actions, phase, 0)
     if not out.any():
-        raise SwapMaskError(_diag("no legal action", phase, types, -1, out))
+        raise SwapMaskError(_diag("no legal action", phase, types, k, out, ctx))
     return out
 
 
@@ -103,25 +105,25 @@ def cap_filter(mask: np.ndarray, types, k: int) -> np.ndarray:
     return out
 
 
-def check_invariant(mask: np.ndarray, types, phase: str, k: int) -> None:
+def check_invariant(mask: np.ndarray, types, phase: str, k: int, ctx: str = "") -> None:
     """The agent-mask invariant (module docstring); raises `SwapMaskError` on any breach or an empty mask."""
     m = np.asarray(mask, dtype=bool)
     t = _types(types)
     n = min(len(t), len(m))
     if m[n:].any():
-        raise SwapMaskError(_diag("an entry past the table is legal", phase, types, k, m))
+        raise SwapMaskError(_diag("an entry past the table is legal", phase, types, k, m, ctx))
     idle = (t[:n] >= IDLE_LO) & (t[:n] <= IDLE_HI)
     allowed = eligible(types, len(m), phase, k)[:n]
     if (m[:n] & idle & ~allowed).any():
-        raise SwapMaskError(_diag("a forbidden idle entry is legal", phase, types, k, m))
+        raise SwapMaskError(_diag("a forbidden idle entry is legal", phase, types, k, m, ctx))
     if not m.any():
-        raise SwapMaskError(_diag("no legal action", phase, types, k, m))
+        raise SwapMaskError(_diag("no legal action", phase, types, k, m, ctx))
 
 
-def agent_mask(flag_off: np.ndarray, types, phase: str, k: int) -> np.ndarray:
+def agent_mask(flag_off: np.ndarray, types, phase: str, k: int, ctx: str = "") -> np.ndarray:
     """The whole flag-on rule (evaluation route): stateless mask, cap filter, invariant."""
-    out = cap_filter(stateless_mask(flag_off, types, phase), types, k)
-    check_invariant(out, types, phase, k)
+    out = cap_filter(stateless_mask(flag_off, types, phase, k, ctx), types, k)
+    check_invariant(out, types, phase, k, ctx)
     return out
 
 
@@ -326,12 +328,25 @@ class SwapLayer(_vec_env_wrapper()):
             self._decide(i)
         return obs
 
+    def _ctx(self, i: int) -> str:
+        v = self.venv._vec  # noqa: SLF001
+        return f"env {i}, deal {v.game_seed(i)}, episode {v.episode_count(i)}, engine step {v.step_count(i)}"
+
     def action_masks(self) -> np.ndarray:
-        masks = self.venv.action_masks()                 # Rust swap_mask: raises (fails closed) before any cap filter
+        try:
+            masks = self.venv.action_masks()             # Rust swap_mask: raises (fails closed) before any cap filter
+        except RuntimeError as e:                        # name the env(s) that failed, with the plan 3.2 diagnostics
+            bad = []
+            for i in range(self.num_envs):
+                try:
+                    self.venv._vec.action_masks_one(i)  # noqa: SLF001
+                except RuntimeError as ei:
+                    bad.append(f"[{self._ctx(i)}, counter {self.counters[i].k}] {ei}")
+            raise SwapMaskError("; ".join(bad) or str(e)) from e
         for i in range(self.num_envs):
             k = self.counters[i].k
             masks[i] = cap_filter(masks[i], self._types[i], k)
-            check_invariant(masks[i], self._types[i], self._phase[i], k)
+            check_invariant(masks[i], self._types[i], self._phase[i], k, self._ctx(i))
         return masks
 
     def env_method(self, method_name: str, *method_args, indices=None, **method_kwargs):

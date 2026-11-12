@@ -280,7 +280,11 @@ class RunWrapper(gym.Wrapper):
                 bell_guard(mask, table, forced, self.cache.game)
         if self.swaps is not None:                    # shop08: the flag-on rule; fails closed (raises)
             import shop_swap_rule as ssr
-            mask = ssr.agent_mask(mask, [int(fa.action_type) for fa in table], self._phase(), self.swaps.k)
+            inner = self.env._inner  # noqa: SLF001 (the diagnostics _dead_end_record reads too)
+            ctx = (f"deal {getattr(self.cache.game, 'seed', None)} (prefix {getattr(inner, '_seed_prefix', None)}), "
+                   f"episode {getattr(inner, '_episode_count', None)}, engine step {getattr(inner, '_step_count', None)}, "
+                   f"agent step {self._agent_steps}")
+            mask = ssr.agent_mask(mask, [int(fa.action_type) for fa in table], self._phase(), self.swaps.k, ctx)
         return mask
 
     def _observe_swaps(self) -> None:
