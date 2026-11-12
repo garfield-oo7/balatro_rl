@@ -379,3 +379,13 @@ Rule taken: plan approved with cap 10 (a raise is a later-pass change, read from
 mid-pass). The other four decisions were not named in the answer and stand as recommended (S2 without agent swaps,
 exposure 30, AO-off cells, AO out of training); the owner can change any of them before the pre-registration freeze,
 after which they are frozen.
+
+## shop08 A3 escalation (asked 12 Nov 2026, build thread "shop08 build"; blocking)
+The pre-registered A3 check fired on all three migrated treatment start models: untrained, they pick a joker swap
+greedily on 85% / 66% / 70% of shop states that offer one (limit 25%) and swap back and forth about 9 times per visit
+(`rust_port/shop08/build/a3_escalation.md`). Plan 4 A3: the owner decides; B and C need a prospective amendment.
+1. How should the treatment start? A run as planned; **B (recommended by the build thread and by Sol escalation r1):
+   one learnable swap-only logit offset per treatment copy, its starting value set by a frozen rule to 2.00% mean swap
+   probability on that copy's non-panel acceptance states (deals 797500-797519), then A2-A4 rerun**; C negative SWAP-column
+   init; D stop and replan. Sub-choice for B: the 2.00% target (Sol's proposal) or another value fixed now.
+Answer: (pending)
