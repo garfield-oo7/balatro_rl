@@ -1,3 +1,35 @@
+# Handoff (updated 12 Nov 2026 by the shop08 build thread mcp:3abfd0a1, write-up)
+
+## Current: shop08 run and written up: NO MEASURED READING (-0.040 [-0.345, +0.265]); close-out review, then the next questions round
+- What ran: learned joker reordering. shop08r_s1-s3 (shop-only SwapJokersLeft, cap 10 per visit, SWAP column 62, AM1
+  swap-logit offset) against shop08c_s1-s3 (plain +1M continuation), both from the shop04c finals, both evaluated greedy
+  with AO on (primary) and off. Frozen pre-registration `notes/decisions/rust_port/shop08/preregistration.md` (sha256
+  1975e480..., freeze commit ffe0599, amendment AM1 owner-approved before production). Plan `notes/decisions/shop08_plan.md`
+  (owner-approved, 3161179). Campaign log: this pass from 2026-11-11T12:42Z.
+- Result (order T -> V -> E -> P): T pass x6; V pass (12 cells x 300, no masks taken, dead ends or truncations; control 0
+  swaps); E met (169 / 122 / 45 AO-on games with an agent swap; bar 30); primary shop08r+AO minus shop08c+AO = -0.040
+  [-0.345, +0.265], per copy +0.410 / -0.353 / -0.177: **NO MEASURED READING** (not evidence of no effect). Descriptive:
+  AO off -0.029 [-0.317, +0.259]; AO effect r +0.302, c +0.313, interaction -0.011; vs shop04c+AO r +0.126, c +0.166.
+  Wins AO-on 16 vs 12 of 900. Swap readouts: undo shares 41 / 33 / 34% (greedy panel; training 20 / 13 / 7%, not matched),
+  cap-hit visits 67 / 22 / 9 hold 58.6 / 44.4 / 50.6% of swaps; ante rise is s1 only (Sol eval r1 finding 6).
+- Evidence: `notes/decisions/rust_port/shop08/results/` (training/{control,treatment}_arm_summary.md; eval/RESULTS.md,
+  verdict.txt, readouts.txt, primary_ungated.txt, secondary_*.txt, V.json, E.json). Data `data/jackdaw_0.2.3/` (per_seed
+  shop08{c,r}_sK and +shopAO; shop_baseline/shop08{c,r}_sK+ownshop, +shopAO with swaps.csv). Reviews
+  `advisor/rust_port/shop08_*` (facts, plan, A3 escalation, code, freeze, runs control / treatment / eval; all closed AGREE).
+- Write-up: entry 48 (main `site/lab_notebook.html`, id `shop08-learned-order`), shop08 table on the Rust card (main
+  `scripts/build_results_page.py`, page rebuilt on the Mac, only the card line changed), main 32b7057 (local, not pushed:
+  the build thread pushes after the close-out review). README row "shop08" on this branch. Published:
+  http://lostcase.taile462c1.ts.net:8080/lab_notebook.html and http://lostcase.taile462c1.ts.net:8080/results_dashboard.html
+- Open: Sol close-out review of the write-up; then a questions round for the next pass (plan step 11). Entry 48's
+  proposal for that round (not a decision): read the cap-hit and undo traces first (Sol eval r1 finding 7), no training;
+  if they show undirected churn, consider a swap-row feature scoring the board after the move (for example AO's S),
+  with AO on at evaluation. No cap increase proposed, no reward term.
+- Machines: nothing runs. Mac `~/jru/wt_launch` clean at 4bbcc87; panel `runs/shop08_panels/panel_20261112T0809Z`; scratch
+  `~/jru/shop08_work/` (module, migrated_am1, smoke, smoke2, regress, eval, page). Run thread "shop08 runs" mcp:41623056
+  handed back (row 2026-11-12T08:41:12Z).
+
+The shop08 questions-thread handoff follows, unchanged.
+
 # Handoff (updated 12 Nov 2026 by the shop08 questions thread mcp:6420cdba)
 
 ## Current: shop08 plan OWNER-APPROVED (12 Nov 2026: 3a = A, cap 10); build thread "shop08 build" mcp:3abfd0a1 launched
