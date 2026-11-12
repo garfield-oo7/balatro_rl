@@ -367,9 +367,15 @@ was the questions thread's wording, written before any LH result, not the owner'
 
 | # | Question | Kind | Options | Recommendation | Owner's answer | Rule taken |
 |---|---|---|---|---|---|---|
-| 3a | Next pass when LH falls between the two thresholds | blocking (build launch only; the plan draft and its Sol rounds go ahead for A) | A. Learned reordering, by the "otherwise A" clause fixed before the LH result. C. Teach hand play from the lookahead (facts cover it; plan C written instead) | A (follows the rule fixed before the result; choosing on the result now would be the post-hoc choice the rule prevents) | | |
+| 3a | Next pass when LH falls between the two thresholds | blocking (build launch only; the plan draft and its Sol rounds go ahead for A) | A. Learned reordering, by the "otherwise A" clause fixed before the LH result. C. Teach hand play from the lookahead (facts cover it; plan C written instead) | A (follows the rule fixed before the result; choosing on the result now would be the post-hoc choice the rule prevents) | "I agree with the recommended approach for question 1 you proposed" (12 Nov 2026) | Branch A: learned joker reordering (shop08 plan); plan C not written |
 
 ### shop08 plan approval (asked 12 Nov 2026)
 Plan `notes/decisions/shop08_plan.md` (Sol plan r1 OBJECT fixed, r2 AGREE). Asked together with 3a; the plan's
 "Decisions for the owner" (S2 without agent swaps, cap 10, exposure 30, AO-off cells, AO out of training) are part
-of the approval. Owner's answer: (pending)
+of the approval. The owner asked why the cap is 10 (answered: 10 adjacent swaps reach every order of five jokers;
+jackdaw's own free-move limit; 15 would leave 549 of 600 steps in the worst case). Owner's answer (12 Nov 2026): "ok let's
+start with 10, increase it later on if required and I agree with the recommended approach for question 1 you proposed".
+Rule taken: plan approved with cap 10 (a raise is a later-pass change, read from the cap-hit and undo logs, never
+mid-pass). The other four decisions were not named in the answer and stand as recommended (S2 without agent swaps,
+exposure 30, AO-off cells, AO out of training); the owner can change any of them before the pre-registration freeze,
+after which they are frozen.
