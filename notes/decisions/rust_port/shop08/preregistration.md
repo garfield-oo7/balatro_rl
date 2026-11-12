@@ -1,6 +1,9 @@
 # shop08 on jackdaw 0.2.3: pre-registration (learned joker reordering in the shop, +1M continuation; branch A)
 
-DRAFT (build thread "shop08 build", mcp:3abfd0a1). Not frozen. Written from the owner-approved plan
+FROZEN 12 Nov 2026 (build thread "shop08 build", mcp:3abfd0a1) after the fresh GPT-6.1-Sol freeze council: r1 OBJECT
+(`advisor/rust_port/shop08_freeze_sol_r1.md`, every finding fixed), r2 AGREE with no open objection
+(`advisor/rust_port/shop08_freeze_sol_r2.md`). Hashes in `freeze.sha256`; commit and this file's sha256 in the campaign-log
+freeze row. Written from the owner-approved plan
 `notes/decisions/shop08_plan.md` (Sol plan r1 OBJECT fixed, r2 AGREE; owner approval 12 Nov 2026 with follow-up 3a = A and
 cap 10; `notes/decisions/owner_questions.md` "shop08 plan approval"), the facts `notes/decisions/shop08_facts.md`, and the
 Sol plan r2 interface notes (`notes/decisions/advisor/rust_port/shop08_plan_sol_r2.md` findings 1, 2). At the freeze this
