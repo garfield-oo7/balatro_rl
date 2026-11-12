@@ -209,19 +209,26 @@ READOUT_KEYS = tuple(SwapCounter().readout().keys())
 
 
 # ------------------------------------------------------------------------------------------------ order readout
-def order_readout(entry: list[int], exit_: list[int], acquired: list[int]) -> dict[str, Any]:
+def board_changes(before: list[int], after: list[int]) -> int:
+    """Jokers added plus jokers removed between two consecutive boards (by sort_id); a pure reorder is 0."""
+    return sum(1 for s in after if s not in before) + sum(1 for s in before if s not in after)
+
+
+def order_readout(entry: list[int], exit_: list[int], acquired: list[int], changes: int | None = None) -> dict[str, Any]:
     """Per shop exit (plan 3.4), from sort_id sequences at visit entry and at the agent's exit decision (before AO):
-    (a) `acquisition_changes`: jokers gained plus jokers gone; (b) `net_reorder`: the relative order of the jokers
-    present at both entry and exit differs; (c) `acquired_moved`: jokers acquired during the visit whose exit position
-    differs from the no-swap shadow order (entry order, removals deleted, additions appended in acquisition order)."""
+    (a) `acquisition_changes`: jokers bought, sold or gained during the visit, i.e. the additions plus removals summed
+    over every observed board transition of the visit (`changes`, kept by SwapReadout, so a joker bought and sold in
+    the same visit counts 2); without `changes`, the entry/exit difference (a lower bound); (b) `net_reorder`: the
+    relative order of the jokers present at both entry and exit differs; (c) `acquired_moved`: jokers acquired during
+    the visit whose exit position differs from the no-swap shadow order (entry order, removals deleted, additions
+    appended in acquisition order)."""
     kept_entry = [s for s in entry if s in exit_]
     kept_exit = [s for s in exit_ if s in entry]
     gained = [s for s in exit_ if s not in entry]
-    gone = [s for s in entry if s not in exit_]
     shadow = kept_entry + [s for s in acquired if s in gained] + [s for s in gained if s not in acquired]
     moved = sum(1 for s in gained if shadow.index(s) != exit_.index(s))
-    return {"acquisition_changes": len(gained) + len(gone), "net_reorder": int(kept_entry != kept_exit),
-            "acquired_moved": moved}
+    return {"acquisition_changes": board_changes(entry, exit_) if changes is None else changes,
+            "net_reorder": int(kept_entry != kept_exit), "acquired_moved": moved}
 
 
 SWAP_COLUMNS = ("seed", "step", "visit", "ante", "index", "entity", "sid_a", "sid_b", "undo", "board_before", "board_after")
@@ -242,15 +249,20 @@ class SwapReadout:
         self._last_phase: str | None = None
         self._entry: list[int] = []
         self._acquired: list[int] = []
+        self._prev: list[int] = []          # the last observed board of the current visit
+        self._changes = 0                   # additions + removals over the visit's board transitions so far
         self._visit = 0
         self._pending: dict | None = None
 
     def observe(self, phase: str, sids: list[int] | None, visit: int) -> None:
         if phase == PHASE and self._last_phase not in SHOP_PHASES:
             self._entry, self._acquired, self._visit = list(sids or []), [], visit
+            self._prev, self._changes = list(sids or []), 0
         if phase in SHOP_PHASES and sids is not None:
             known = set(self._entry) | set(self._acquired)
             self._acquired += [s for s in sids if s not in known]
+            self._changes += board_changes(self._prev, list(sids))
+            self._prev = list(sids)
         self._last_phase = phase
 
     def swap_before(self, seed: int, step: int, visit: int, ante: int, index: int, j: int, sids: list[int]) -> None:
@@ -265,7 +277,8 @@ class SwapReadout:
         self.log.append({k: row[k] for k in SWAP_COLUMNS})
 
     def exit(self, sids: list[int]) -> None:
-        r = order_readout(self._entry, list(sids), self._acquired)
+        changes = self._changes + board_changes(self._prev, list(sids))   # 0 when exit follows its own observe
+        r = order_readout(self._entry, list(sids), self._acquired, changes)
         self.exits[self._visit] = {"exit_seen": 1, **r, "ao_fired": 0, "ao_changed_exit": 0}
 
     def ao(self, changed: bool) -> None:

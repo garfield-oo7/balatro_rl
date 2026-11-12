@@ -106,3 +106,28 @@ def test_order_readout_cases():
     assert r == {"acquisition_changes": 2, "net_reorder": 0, "acquired_moved": 0}
     r = ssr.order_readout([1, 2], [4, 1, 2], [4])                      # bought 4 then moved it to the front
     assert r == {"acquisition_changes": 1, "net_reorder": 0, "acquired_moved": 1}
+
+
+def _visit(boards: list[tuple[str, list[int]]], exit_board: list[int]) -> dict:
+    """SwapReadout over one visit: (phase, board) observations from the shop entry, then the exit decision."""
+    swr = ssr.SwapReadout()
+    swr.observe("blind_select", [9], 0)
+    for phase, b in boards:
+        swr.observe(phase, b, 1)
+    swr.exit(exit_board)
+    return swr.exits[1]
+
+
+def test_acquisition_changes_count_every_transition_of_the_visit():
+    # Sol code r1 finding 2: bought 3 then sold 3 in the same visit -> 2 changes, though entry == exit
+    e = _visit([("shop", [1, 2]), ("shop", [1, 2, 3]), ("shop", [1, 2])], [1, 2])
+    assert (e["acquisition_changes"], e["net_reorder"], e["acquired_moved"]) == (2, 0, 0)
+    # a pack excursion: gained 5 in the pack, sold 1 back in the shop -> 2 changes
+    e = _visit([("shop", [1, 2]), ("pack_opening", [1, 2]), ("pack_opening", [1, 2, 5]), ("shop", [2, 5])], [2, 5])
+    assert (e["acquisition_changes"], e["net_reorder"], e["acquired_moved"]) == (2, 0, 0)
+    # swaps only: reorders are not acquisitions
+    e = _visit([("shop", [1, 2, 3]), ("shop", [2, 1, 3]), ("shop", [2, 3, 1])], [2, 3, 1])
+    assert (e["acquisition_changes"], e["net_reorder"], e["acquired_moved"]) == (0, 1, 0)
+    # an exit board not yet observed still counts its transition
+    e = _visit([("shop", [1, 2])], [1, 2, 7])
+    assert e["acquisition_changes"] == 1
