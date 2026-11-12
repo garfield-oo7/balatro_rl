@@ -9,7 +9,13 @@ A pair with either copy absent (stopped by its own gate, or not run) is left out
 panel (rows present but not the same 300 seeds) still fails. No pairs: NO MEASURED READING.
 The primary arm is shop01c (mass rule); --arm shop01c3 (SellJoker logits + ln 3) prints the same statistic for the
 secondary arm. Beside it: games changed (row differs from shop01b's), wins per copy paired with shop01b's (new, lost).
-Usage: .balatro/bin/python logs/shop01c_primary.py [--arm shop01c3] [--out data/shop01c/primary.txt]"""
+--base-suffix (shop08 plan section 4 P): the base agents' suffix, e.g. +shopAO, so ARM_sK{suffix} is paired against
+BASE_sK{base-suffix}; default empty (every earlier command prints the same output). --label-ungated (shop08): the output
+is an UNGATED STATISTIC (no evaluation validity or exposure gate; every pair present is used); the authoritative verdict
+and interval come from scripts/shop08_check.py verdict.
+Usage: .balatro/bin/python logs/shop01c_primary.py [--arm shop01c3] [--out data/shop01c/primary.txt]
+       .balatro/bin/python logs/shop01c_primary.py --arm shop08r --suffix +shopAO --base shop08c --base-suffix +shopAO \
+           --data data/jackdaw_0.2.3/per_seed.csv --label-ungated"""
 import argparse
 import collections
 import csv
@@ -28,6 +34,8 @@ def main() -> None:
     p.add_argument("--arm", default="shop01c")
     p.add_argument("--base", default="shop01b")
     p.add_argument("--suffix", default="", help="checkpoint suffix of the arm's agents, e.g. @2M (shop02 extension); default none")
+    p.add_argument("--base-suffix", default="", help="suffix of the base agents, e.g. +shopAO (shop08); default none")
+    p.add_argument("--label-ungated", action="store_true", help="shop08: label the output an ungated statistic, not a verdict")
     p.add_argument("--out", default=None)
     p.add_argument("--data", default="data/jackdaw_42404f6/per_seed.csv")
     p.add_argument("--panel-offset", type=int, default=100_000, help="the panel's first deal; rows must be exactly "
@@ -41,9 +49,9 @@ def main() -> None:
                 dup[row["agent"]] += 1
             r[row["agent"]][int(row["seed"])] = float(row["blinds"])
     panel = list(range(a.panel_offset, a.panel_offset + 300))
-    lines, diffs = [f"{a.arm}_sK{a.suffix} own shop minus {a.base}_sK own shop, paired per panel seed (greedy rows, {a.data})"], []
+    lines, diffs = [f"{a.arm}_sK{a.suffix} own shop minus {a.base}_sK{a.base_suffix} own shop, paired per panel seed (greedy rows, {a.data})"], []
     for k in (1, 2, 3):
-        own, base = f"{a.arm}_s{k}{a.suffix}", f"{a.base}_s{k}"
+        own, base = f"{a.arm}_s{k}{a.suffix}", f"{a.base}_s{k}{a.base_suffix}"
         missing = [n for n in (own, base) if n not in r]
         if missing:     # a copy stopped by its own gate (either side): that pair is absent, reported, never a pass
             lines.append(f"seed {k}: no {' / '.join(missing)} row (stopped or not run); pair left out")
@@ -73,7 +81,13 @@ def main() -> None:
             verdict = "NO MEASURED READING" + ("" if len(diffs) == 3 else " (fewer than three seeds)")
     else:
         verdict = "NO MEASURED READING (no rows)"
-    lines.append(f"VERDICT ({a.arm} vs {a.base}): {verdict}")
+    if a.label_ungated:         # shop08 plan 4 P: no V / E gate here; shop08_check.py verdict is authoritative
+        lines.insert(0, "UNGATED STATISTIC (shop08 plan 4 P): no evaluation-validity or exposure gate, every pair present "
+                        "is used; not the verdict, which (with its interval over the valid pairs only) comes from "
+                        "scripts/shop08_check.py verdict")
+        lines.append(f"UNGATED READING, not a verdict ({a.arm} vs {a.base}): {verdict}")
+    else:
+        lines.append(f"VERDICT ({a.arm} vs {a.base}): {verdict}")
     text = "\n".join(lines)
     print(text)
     if a.out:
