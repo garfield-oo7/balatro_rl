@@ -375,8 +375,49 @@ the declared stopped copies, and gives the verdict:
 - **Both halt conditions of the flag-on mask rule are enforced** (finding 1): a flag-off idle fallback, and an empty mask,
   each raise (fail closed) on both routes, including a fallback that would otherwise leave an eligible Left action.
 
+## Amendment AM1 (owner-approved 12 Nov 2026, before any production training or panel game)
+Before production, the predeclared A3 escalation fired for all three zero-SWAP-column initializers (greedy swap on 85.45% /
+65.86% / 70.24% of A3a set 2; `rust_port/shop08/build/a3_escalation.md`, `a2_a4_20261112T0257Z.json`). Following
+owner-approved amendment B ("go with the recommended approach", `owner_questions.md` "shop08 A3 escalation"; specification
+`advisor/rust_port/shop08_a3_escalation_sol_r1.md` findings 2-9), we retained the mapped zero input column and every
+inherited weight and optimizer state, and added one learnable swap-only output-logit scalar per treatment copy
+(`shop_swap_bias`, `scripts/shop_head.py`: `z_i = shop_out(...) + shop_swap_bias * shop_actions[i, 62]` inside
+`shop_logits`, so sampling, PPO evaluation and greedy prediction use it alike; ordinary head optimizer settings; fresh Adam
+state). Its initial value was determined by the same frozen rule for every copy, targeting 2.00% mean total legal swap
+mass on that parent's fixed non-panel acceptance states (A3a set 2, game deals 797500-797519; `scripts/shop08_calibrate.py`);
+the three values, state and code hashes and the repeated A2-A4 results are recorded below. These states were used for
+calibration, not strength evaluation. The plain continuation control was unchanged. The result tests this amended whole
+recipe with AO at evaluation; it does not isolate ordering skill or the scalar's effect. No production or panel outcome
+selected the initializer. `untrunk` accepts exactly this one extra key and never passes on a moved scalar or row alone
+(`scripts/shop02_checks.py`). The superseded zero-bias zips and reports are kept, not overwritten.
+
 ## Clarifications of the implementation (version 1; tested; none changes the plan's rule or verdict)
-TO FILL.
+1. **Rust stateless rule** `table::swap_mask` (`SWAP_RULE_VERSION` 1, `SWAP_MAX_INDEX` 32): today's `wrapper_mask` (untouched;
+   flag off calls only it), then types 15-20 cleared, then type-15 entries set in phase `shop` at index < 32 within the
+   prefix mask; an error (Python `RuntimeError`) when the flag-off idle fallback would fire or the result is empty.
+   `NativeEnv::action_masks` returns a `Result`; flag off is infallible as before.
+2. **The cap** lives in Python (`scripts/shop_swap_rule.py`): `SwapCounter` (visit semantics of shop05's `VisitCounter`),
+   `cap_filter`, `check_invariant` (raises `SwapMaskError`). Training: `SwapLayer` around `NativeVecEnv(shop_swaps=True)`
+   reads each env's phase and table types (`table_types_one`, a new read-only accessor) at every decision, applies the cap
+   and the invariant to every env's mask at every `action_masks` call, and raises naming the env, deal, episode, engine
+   step, phase, counter, table types and base mask. Evaluation: `RunWrapper(shop_swaps=True)` runs the same functions
+   (`agent_mask`); its counter is advanced only in `reset` and `step` (never by `action_masks`), and only for non-scripted
+   steps, so AO's swaps never count; AO reads the base mask (`rw.env.action_masks()`) as in shop07.
+3. **Undo** is an agent swap exchanging the same two sort_ids as the agent's immediately previous action in the same visit.
+4. **Flag-on `action_masks()` at game over raises** (an empty table); no driver asks for a mask after the episode ends.
+5. **S2 records in every run**: the trainer's callback derives `run/agent_swaps` (SwapJokersLeft + SwapJokersRight from
+   `run/action_counts`) and `run/agent_steps_noswap` per completed episode, in the same buffer as `run/agent_steps`, in both
+   arms; `shop02_checks.py stop RUN STEP START --s2-noswap control|treatment` reads them (control: any nonzero swap record,
+   or no record, breaks the check). The old `stop` command is unchanged.
+6. **Evaluation streams** (flag-on agents only; flag-off rows and files byte-identical, A1): `swaps.csv` (`SWAP_COLUMNS`),
+   per-visit `agent_swaps, swap_cap_reached, swap_undos, exit_seen, acquisition_changes, net_reorder, acquired_moved,
+   ao_fired, ao_changed_exit` joined onto `visits.csv` rows, per-game `agent_swaps, visits_with_swaps, visits_at_cap,
+   swap_undos, swap_over_cap, net_reorder_exits, engine_steps, rule_swaps, agent_steps` in `runs.csv`. The exit readout is
+   taken at the agent's NextRound decision, before AO.
+7. **AO-off cells** are evaluated twice: `reevaluate.py` plain rows (per_seed.csv, `shop08{c,r}_sK`) and arm A of
+   `rust_shop_panel.py --arms A AO` (the recorded streams for V); `arm_a_check` ties the two.
+8. **Panel identity** gains `swaps: shop_swap_rule.CONFIG` for flag-on agents only; flag-off identities unchanged.
+9. **`hand_drift.py`** pads a zero SWAP column for a 63-column model (drift states are hand-phase; asserted all-zero rows).
 
 ## Acceptance before the freeze (A1-A6; non-panel deals 797500-797519)
 TO FILL.
