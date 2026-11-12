@@ -25,8 +25,10 @@ plan 3.5). Numbers checked against the JSON by the build thread.
 
 **Reading.** The zero-initialised SWAP column does not control the starting swap logit (plan 3.5 said so): a swap row is
 a SellJoker row of the same joker without its type bit, and the shop head scores it far above the other shop actions. The
-untrained policy swaps a pair back and forth until the cap, then plays on as shop04c (blinds about unchanged; the cap and
-the AO-free play keep the games within the 600-step cap). The rule itself held: no forbidden swap, no swap at index >= 32,
+untrained policy swaps a pair back and forth until the cap, then continues with the inherited weights (no truncations
+were observed in these rollouts; neither the cap nor the absence of AO guarantees that for a continued policy, and the
+20-deal blinds are not evidence of strength: no matched shop04c comparison). Swaps per visit: 9.16 / 7.41 / 7.37 over all
+visits, 9.90 / 9.60 / 9.19 over visits with swaps. Superseded wording corrected after Sol escalation r1 finding 10. The rule itself held: no forbidden swap, no swap at index >= 32,
 no visit above 10.
 
 **Options (each needs the owner; B and C need a prospective amendment and a re-run of A2-A4 before production).**
@@ -39,7 +41,7 @@ no visit above 10.
   with the head. Its initial value is fixed before production on the A3a states (non-panel 797500-797519) so that each
   copy's mean legal swap mass sits well inside the A3 band, e.g. near 2% (A3 band: 0.5% to 25% greedy). The treatment
   then starts from shop04c's behaviour (greedy almost unchanged) and PPO can raise swaps where they pay. Costs: about 1-2 h
-  (code, tests, migration re-run, A2-A4 re-run, Sol), one more trainable scalar in the treatment only.
+  (unmeasured projection: code, tests, optimizer remapping, untrunk compatibility, migration and A2-A4 re-run, A6, review), one more trainable scalar in the treatment only.
 - **C. Initialise the SWAP column weight negative** (instead of zero). Acts through tanh and two layers, so the starting
   mass is harder to set and differs by state; same re-run costs as B.
 - **D. Stop shop08 and replan** (for example a different reorder design). Not recommended: the rule and plumbing work.
