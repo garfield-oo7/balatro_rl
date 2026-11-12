@@ -1,6 +1,6 @@
-# Handoff (updated 12 Nov 2026 by the shop08 build thread mcp:3abfd0a1, write-up)
+# Handoff (updated 12 Nov 2026 by the shop08 build thread mcp:3abfd0a1, close)
 
-## Current: shop08 run and written up: NO MEASURED READING (-0.040 [-0.345, +0.265]); close-out review, then the next questions round
+## Current: shop08 CLOSED: NO MEASURED READING (-0.040 [-0.345, +0.265]); next: the questions round for the next pass
 - What ran: learned joker reordering. shop08r_s1-s3 (shop-only SwapJokersLeft, cap 10 per visit, SWAP column 62, AM1
   swap-logit offset) against shop08c_s1-s3 (plain +1M continuation), both from the shop04c finals, both evaluated greedy
   with AO on (primary) and off. Frozen pre-registration `notes/decisions/rust_port/shop08/preregistration.md` (sha256
@@ -18,10 +18,10 @@
   `advisor/rust_port/shop08_*` (facts, plan, code, freeze: OBJECT fixed, then AGREE; A3 escalation r1: RECOMMEND B, which became AM1; runs control /
   treatment / eval r1: AGREE).
 - Write-up: entry 48 (main `site/lab_notebook.html`, id `shop08-learned-order`), shop08 table on the Rust card (main
-  `scripts/build_results_page.py`, page rebuilt on the Mac, only the card line changed), main 32b7057 and wording fix 288bf2c (local, not pushed:
-  the build thread pushes after the close-out review). README row "shop08" on this branch. Published:
+  `scripts/build_results_page.py`, page rebuilt on the Mac, only the card line changed), main 32b7057, wording fix 288bf2c, recorder correction d2f585f (Sol close-out r1 F1), card scope 6ca1464 (r1 F2); pushed
+  after Sol close-out r2 AGREE. README row "shop08" on this branch. Published:
   http://lostcase.taile462c1.ts.net:8080/lab_notebook.html and http://lostcase.taile462c1.ts.net:8080/results_dashboard.html
-- Open: Sol close-out review of the write-up; then a questions round for the next pass (plan step 11). Entry 48's
+- Closed: Sol close-out r1 OBJECT (fixed), r2 AGREE (`advisor/rust_port/shop08_closeout_sol_r{1,2}.md`); build heartbeat deleted. Open: the questions round for the next pass, owned by thread "shop09 questions (round 10)" mcp:183d8574-24df-4513-945c-d0496a59a522. Entry 48's
   proposal for that round (not a decision): read the cap-hit and undo traces first (Sol eval r1 finding 7), no training;
   if they show undirected churn, consider a swap-row feature scoring the board after the move (for example AO's S),
   with AO on at evaluation. No cap increase proposed, no reward term.
