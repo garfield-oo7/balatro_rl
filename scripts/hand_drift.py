@@ -69,6 +69,12 @@ def readout(model_path: str, k: int, states: Path | None = None) -> dict:
     d = np.load(states or STATES / f"s{k}.npz")
     obs = {key[5:]: d[key] for key in d.files if key.startswith("obs__")}
     model = _model(model_path)
+    want = model.observation_space["shop_actions"].shape[1]
+    have = obs["shop_actions"].shape[-1]
+    if want > have:            # shop08r (63 columns): the kept decisions are hand-phase states, whose shop rows are all
+        assert not obs["shop_actions"].any(), "drift states with nonzero shop rows"   # zero, so a zero SWAP column is exact
+        obs["shop_actions"] = np.concatenate([obs["shop_actions"], np.zeros((*obs["shop_actions"].shape[:-1], want - have),
+                                                                             dtype=obs["shop_actions"].dtype)], -1)
     pred = np.empty(len(d["action"]), dtype=np.int64)
     for i in range(0, len(pred), 256):           # batches: the policy takes a leading batch axis
         sl = slice(i, i + 256)
