@@ -388,4 +388,4 @@ greedily on 85% / 66% / 70% of shop states that offer one (limit 25%) and swap b
    one learnable swap-only logit offset per treatment copy, its starting value set by a frozen rule to 2.00% mean swap
    probability on that copy's non-panel acceptance states (deals 797500-797519), then A2-A4 rerun**; C negative SWAP-column
    init; D stop and replan. Sub-choice for B: the 2.00% target (Sol's proposal) or another value fixed now.
-Answer: (pending)
+Answer (owner, 12 Nov 2026): "go with the recommended approach" = B with the 2.00% target, as specified by Sol escalation r1 (`advisor/rust_port/shop08_a3_escalation_sol_r1.md` findings 2-9). Rule taken: amendment AM1 in the campaign log and the pre-registration.
