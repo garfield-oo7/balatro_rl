@@ -389,3 +389,41 @@ greedily on 85% / 66% / 70% of shop states that offer one (limit 25%) and swap b
    probability on that copy's non-panel acceptance states (deals 797500-797519), then A2-A4 rerun**; C negative SWAP-column
    init; D stop and replan. Sub-choice for B: the 2.00% target (Sol's proposal) or another value fixed now.
 Answer (owner, 12 Nov 2026): "go with the recommended approach" = B with the 2.00% target, as specified by Sol escalation r1 (`advisor/rust_port/shop08_a3_escalation_sol_r1.md` findings 2-9). Rule taken: amendment AM1 in the campaign log and the pre-registration.
+
+## Round 10: after shop08, the next pass (asked 12 Nov 2026, about 17:50 SGT)
+
+Owner of the round: the questions thread for the pass after shop08 (launched by "shop08 build", mcp:3abfd0a1). Evidence:
+`notes/decisions/shop09_facts.md` (section numbers below), entry 48 (`shop08-learned-order`), `rust_port/shop08/results/eval/`.
+Advisor for the questions: the built-in advisor tool (Fable). Nothing is built or run until the owner approves a plan
+(`notes/decisions/shop09_plan.md`, written after this round, then a fresh Sol council).
+
+### Facts that frame the round
+| Fact | Evidence |
+|---|---|
+| shop08 closed: learned reordering minus plain continuation, both with AO, -0.04 [-0.35, +0.27], NO MEASURED READING; AO added +0.30 / +0.31 to both arms alike | facts 0 |
+| The swap loops: every undo (470 / 163 / 60) sits in a visit that hit the cap of 10. There the agent makes 2-3 moves, then swaps the same pair back and forth until the cap. The swap row shows no swap count and no last move, and greedy play has no memory, so only the cap ends a loop. A higher cap would only lengthen it | facts 1a-1b |
+| Kept moves are not directed by AO's yardstick: in visits without buys, 84-100% of the agent's net reorders were orders AO scores equally, 0-16% ones AO had to repair; with AO on, learned order has almost nothing left to add in Antes 3-8 | facts 1c |
+| Runs end the same way in every arm: one blind lost on score with no hands left at about 0.7 of the target, mostly with 5 jokers, about 60% on a Boss, holding $60-65 on average | facts 2 |
+| Already tried against that: spend idle money (shop05, no reading), better joker buys (offers check: it already buys 86-92% of what shop C would), Popcorn/Ice Cream ban (HURTS), Spectral nudge (no reading), +1M training (+0.17, no reading) | facts 3 |
+| Two test-time gains exist, each about +0.3 blinds: AO (joker order) and LH (lookahead hand play from Ante 5). They were never run together | facts 3 |
+| Win ceiling: every policy we have (learned, AO, LH, scripted shop C) wins 1-2% of panel games; agents average 14-15 of 24 blinds | facts 4 |
+| Resolution: a test-time rule on the same models reads to about +/-0.11 blinds; two trained arms only to about +/-0.31, so training gains under about 0.3 come back unreadable | facts 5 |
+| The network's hand previews see hidden cards and future rolls (legacy observation). You have not been asked about it before | facts 6 |
+| Mac cost: two-arm training about 1 h; 12-cell panel about 22 min; LH on 900 games 2.6-4.3 h | facts 7 |
+
+### Defaults (not asked)
+Verdict rule as in rounds 7-9 (deal-paired copies-mean difference, 95% CI, 3 copies x 300 panel deals, exposure gate
+first; HELPS / HURTS / NO MEASURED READING; every outcome back to you). AO on in every arm at evaluation (round 9 Q4). No
+reward terms. Compute on the Mac; the Linux box gets git and file edits only. The plan goes to a fresh GPT-6.1-Sol council
+(at most 3 rounds), then to you.
+
+### Questions
+| # | Question | Kind | Options | Recommendation | Owner's answer | Rule taken |
+|---|---|---|---|---|---|---|
+| 1 | What the next pass does | blocking | A. **Measure LH + AO together, no training**: the frozen lookahead hand play (Ante 5 on) plus the joker-order rule on the shop08c finals, paired with their recorded AO games on the same 300 deals; about 3-4.5 h of Mac time. It answers whether better hand play adds to the order rule; if it does, the pass after teaches hand play from LH (teacher, not reward). B. **Learned reordering v2**: mask the immediate undo, add a feature on each swap row scoring the board after the move (AO's S), +1M vs a plain +1M. C. **Late-game training starts**: training games begin from saved Ante 4-7 states, where runs end; build cost not yet estimated. D. **Teach hand play from LH now** (labels about 6-9.5 h; earlier lookahead clones did worse than PPO + C). E. **Longer plain training** (+3M per copy) to test the plateau | A (cheap, reads to about +/-0.11, and decides between D and the rest; B's ceiling sits below what a training pass can read; C is the most direct attack on the wall but needs a cost estimate first, which A's plan can include) | | |
+| 2 | Learned joker reordering and the cap ("start with 10, increase it later on if required") | blocking | A. Park learned reordering; AO stays on at evaluation; no cap raise (the cap visits are two-state loops, which a higher cap would lengthen); undo mask + S feature kept as a later candidate. B. Keep working on it in the next training pass (Q1 B). C. Raise the cap | A | | |
+| 3 | Base models for the next pass | refining | A. shop08c finals (newest plain continuation; their AO games are already recorded, so Q1 A needs only the new arm). B. shop04c finals (the base of shop05-shop08; LH and AO were measured on them) | A | | |
+| 4 | Training in the pass after the measurement (round 9's permission covered shop08 only) | refining now, blocking if Q1 is B, C, D or E | A. Allowed: pre-registered continuation training, 3 copies per arm (or Q5's count), no reward terms. B. Ask again each time | A | | |
+| 5 | Copies per arm in future training comparisons | refining | A. Keep 3 (reads to about +/-0.31). B. 5 per arm (about +/-0.24 estimated; about 40 min more Mac time per pass). C. A larger 600-deal panel (about +/-0.22; changes the fixed panel, earlier agents not paired on the new deals) | B | | |
+| 6 | The network sees hidden cards (hand previews use the real face-down cards and future rolls) | refining | A. Fix it as its own build pass soon, before any win-rate claim (honest view in the features on both routes, then a continuation). B. Fix it only before real-game validation or the Blue Deck bar. C. Measure first how much the current agents rely on it (evaluate with honest previews swapped in, no training) | C, then A if the drop is large (a win through peeking would not count, AGENTS.md goal 2) | | |
+| 7 | Your own play in the typical losing spot: Ante 5-6, Boss Blind next, five jokers (Pair / Two Pair board), about $60 in the shop, your hands scoring about 0.7 of the target. What do you do in the shops before it (level one hand type with Planets, reroll for xMult, sell an economy joker, change the hand you build around, something else)? | refining | Free answer. Used as features, baselines or teacher rules, never reward | Your answer | | |
