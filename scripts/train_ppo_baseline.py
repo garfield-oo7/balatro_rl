@@ -528,7 +528,7 @@ def main() -> None:
         import shop_search_rule as sr
         manifest["search_layer"] = {**sr.CONFIG, "module_sha256": zip_sha256(Path(sr.__file__))}
     if args.shop_swaps:
-        import balatro_native as bn
+        from balatro_native import _native as bn      # the swap constants live in the extension (not re-exported)
         import shop_swap_rule as ssr
         manifest["swap_layer"] = {**ssr.CONFIG, "module_sha256": zip_sha256(Path(ssr.__file__)),
                                   "native_swap_rule_version": int(bn.SWAP_RULE_VERSION), "native_max_index": int(bn.SWAP_MAX_INDEX)}
