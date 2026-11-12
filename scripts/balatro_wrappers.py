@@ -324,7 +324,7 @@ class RunWrapper(gym.Wrapper):
         info["run/won"] = won
         info["run/agent_steps"] = self._agent_steps
         info["run/action_counts"] = dict(self._action_counts)   # agent steps by jackdaw action type name
-        if self.swaps is not None:                    # shop08: the episode's agent-swap counts (flag on only)
+        if getattr(self, "swaps", None) is not None:  # shop08: the episode's agent-swap counts (flag on only)
             info.update(self.swaps.readout("swap"))
         return info
 

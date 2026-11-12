@@ -108,7 +108,7 @@ fn s_fixture_shop_actions() {
             // control: the table reversed must change the rows when two shop rows differ
             let mut rev = table.clone();
             rev.reverse();
-            let r = shop_actions(&game, &rev, N_ROWS).unwrap();
+            let r = shop_actions(&game, &rev, N_ROWS, false).unwrap();
             if rev != table && !ndiff(&r, &want).is_empty() {
                 controls += 1;
             }
