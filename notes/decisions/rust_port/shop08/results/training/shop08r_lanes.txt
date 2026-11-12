@@ -1,0 +1,42 @@
+2026-11-12T07:42:18Z [shop08r 48570] start train shop08r_s3 from /Users/garfield007/jru/shop08_work/migrated_am1/shop08r_init_s3.zip to 4003392 (--shop-actions --discard-menu --actions 640 --seed-in-prefix --native --native-threads 4 --resume-lr 1e-4 --resume-ent-coef 0.01 --n-envs 5 --torch-threads 2 --shop-swaps)
+2026-11-12T07:42:24Z [shop08r 48627] start train shop08r_s2 from /Users/garfield007/jru/shop08_work/migrated_am1/shop08r_init_s2.zip to 4002992 (--shop-actions --discard-menu --actions 640 --seed-in-prefix --native --native-threads 4 --resume-lr 1e-4 --resume-ent-coef 0.01 --n-envs 5 --torch-threads 2 --shop-swaps)
+2026-11-12T07:42:27Z [shop08r 48671] start train shop08r_s1 from /Users/garfield007/jru/shop08_work/migrated_am1/shop08r_init_s1.zip to 4003392 (--shop-actions --discard-menu --actions 640 --seed-in-prefix --native --native-threads 4 --resume-lr 1e-4 --resume-ent-coef 0.01 --n-envs 5 --torch-threads 2 --shop-swaps)
+2026-11-12T07:48:19Z [shop08r 48570] check untrunk_s3_3253392 passes
+2026-11-12T07:48:19Z [shop08r 48570] check health_s3_3253392 passes
+2026-11-12T07:48:21Z [shop08r 48570] check stop_s3_3253392 passes
+2026-11-12T07:48:26Z [shop08r 48627] check untrunk_s2_3252992 passes
+2026-11-12T07:48:26Z [shop08r 48627] check health_s2_3252992 passes
+2026-11-12T07:48:27Z [shop08r 48627] check stop_s2_3252992 passes
+2026-11-12T07:48:28Z [shop08r 48671] check untrunk_s1_3253392 passes
+2026-11-12T07:48:28Z [shop08r 48671] check health_s1_3253392 passes
+2026-11-12T07:48:30Z [shop08r 48671] check stop_s1_3253392 passes
+2026-11-12T07:53:23Z [shop08r 48570] check untrunk_s3_3503392 passes
+2026-11-12T07:53:23Z [shop08r 48570] check health_s3_3503392 passes
+2026-11-12T07:53:24Z [shop08r 48570] check stop_s3_3503392 passes
+2026-11-12T07:53:29Z [shop08r 48627] check untrunk_s2_3502992 passes
+2026-11-12T07:53:29Z [shop08r 48627] check health_s2_3502992 passes
+2026-11-12T07:53:30Z [shop08r 48627] check stop_s2_3502992 passes
+2026-11-12T07:53:31Z [shop08r 48671] check untrunk_s1_3503392 passes
+2026-11-12T07:53:31Z [shop08r 48671] check health_s1_3503392 passes
+2026-11-12T07:53:33Z [shop08r 48671] check stop_s1_3503392 passes
+2026-11-12T07:58:26Z [shop08r 48570] check untrunk_s3_3753392 passes
+2026-11-12T07:58:26Z [shop08r 48570] check health_s3_3753392 passes
+2026-11-12T07:58:28Z [shop08r 48570] check stop_s3_3753392 passes
+2026-11-12T07:58:32Z [shop08r 48627] check untrunk_s2_3752992 passes
+2026-11-12T07:58:32Z [shop08r 48627] check health_s2_3752992 passes
+2026-11-12T07:58:34Z [shop08r 48627] check stop_s2_3752992 passes
+2026-11-12T07:58:34Z [shop08r 48671] check untrunk_s1_3753392 passes
+2026-11-12T07:58:34Z [shop08r 48671] check health_s1_3753392 passes
+2026-11-12T07:58:36Z [shop08r 48671] check stop_s1_3753392 passes
+2026-11-12T08:02:59Z [shop08r 48570] trained shop08r_s3: done: 1000000 steps in 20.7 min (807 steps/s incl. training); model at runs/jackdaw_0.2.3+scoreapi.597d581/shop08r_s3/final.zip
+2026-11-12T08:03:00Z [shop08r 48570] check untrunk_s3_final passes
+2026-11-12T08:03:02Z [shop08r 48570] done shop08r_s3
+2026-11-12T08:03:02Z [shop08r 48570] lane finished: shop08r seeds 3
+2026-11-12T08:03:17Z [shop08r 48627] trained shop08r_s2: done: 1000000 steps in 20.9 min (799 steps/s incl. training); model at runs/jackdaw_0.2.3+scoreapi.597d581/shop08r_s2/final.zip
+2026-11-12T08:03:18Z [shop08r 48627] check untrunk_s2_final passes
+2026-11-12T08:03:20Z [shop08r 48627] done shop08r_s2
+2026-11-12T08:03:20Z [shop08r 48627] lane finished: shop08r seeds 2
+2026-11-12T08:03:20Z [shop08r 48671] trained shop08r_s1: done: 1000000 steps in 20.9 min (799 steps/s incl. training); model at runs/jackdaw_0.2.3+scoreapi.597d581/shop08r_s1/final.zip
+2026-11-12T08:03:21Z [shop08r 48671] check untrunk_s1_final passes
+2026-11-12T08:03:22Z [shop08r 48671] done shop08r_s1
+2026-11-12T08:03:22Z [shop08r 48671] lane finished: shop08r seeds 1
