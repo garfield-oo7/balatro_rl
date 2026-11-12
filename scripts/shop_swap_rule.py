@@ -1,0 +1,302 @@
+"""shop08's agent joker swaps in the shop (notes/decisions/shop08_plan.md 3.2-3.4; owner round 9 and follow-up 3a).
+
+One implementation of the rule, shared by evaluation (`balatro_wrappers.RunWrapper(shop_swaps=True)`) and training
+(`SwapLayer` below, around `native_vec_env.NativeVecEnv(shop_swaps=True)`, whose Rust mask is `table::swap_mask`).
+
+**The rule (flag on).** The agent may take SwapJokersLeft (type 15; Left(j) moves joker j to slot j-1) only in phase
+`shop`, only at a table index below `MAX_INDEX` (32, the shop head's rows; later indices get a -1e8 logit), and only
+while it has made fewer than `CAP` (10) agent swaps in the current shop visit. SwapJokersRight (16) and the hand idle
+types (17-20) stay masked everywhere, as do type-15 entries outside the shop.
+
+**The agent-mask invariant.** After every filter: every entry of types 15-20 is false, except a type-15 entry that is
+in the base (prefix) mask, in phase `shop`, at an index below 32, while the visit counter is below `CAP`. The mask is
+built as today's flag-off mask (idle fallback and Cerulean Bell filtering included), then every type 15-20 entry
+cleared, then the eligible type-15 entries set, then the cap filter. It **fails closed**: when today's idle fallback
+fired (only idle entries were legal) or when nothing is left, `SwapMaskError` is raised with diagnostics; a forbidden
+idle action is never restored. A raise halts acceptance or the production run.
+
+**Visit and counter semantics (shop05's `VisitCounter`).** A visit starts when the phase enters `shop` from outside
+`shop`/`pack_opening`; the counter resets then and only then (it survives shop -> pack_opening -> shop); it resets at
+every new episode. Only executed agent swaps count: a step is scripted by `RunWrapper.scripted`, never by its type, so
+AO's swaps never count and the agent mask never restricts AO (AO reads the base mask).
+
+**Undo.** An agent swap is an immediate undo when it exchanges the same two jokers (by sort_id) as the agent's previous
+action in the same visit (a swap with no action between). `took` with a non-swap action clears that memory.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from typing import Any
+
+import numpy as np
+
+VERSION = 1
+CAP = 10                                 # agent swaps per shop visit (owner, 12 Nov 2026)
+SWAP_LEFT, SWAP_RIGHT = 15, 16
+IDLE_LO, IDLE_HI = 15, 20                # RunWrapper's IDLE_ACTION_TYPES
+PHASE = "shop"
+MAX_INDEX = 32                           # shop_view.N_ROWS: the shop head scores table rows 0-31 only
+SHOP_PHASES = ("shop", "pack_opening")
+CONFIG = {"version": VERSION, "cap": CAP, "type": SWAP_LEFT, "phase": PHASE, "max_index": MAX_INDEX,
+          "visit": "starts on entering shop from outside shop/pack_opening; resets per episode",
+          "fail_closed": "raise on idle fallback or empty mask"}
+
+
+class SwapMaskError(RuntimeError):
+    """The flag-on agent mask failed closed (plan 3.2): halt, diagnose, owner."""
+
+
+def _types(types) -> np.ndarray:
+    return np.frombuffer(bytes(types), dtype=np.uint8) if isinstance(types, (bytes, bytearray)) else \
+        np.asarray([int(t) for t in types], dtype=np.int64)
+
+
+def base_mask(n_table: int, n_actions: int) -> np.ndarray:
+    """The prefix mask: entry i is in the base mask when i < len(table) (and < the action space)."""
+    out = np.zeros(n_actions, dtype=bool)
+    out[:min(n_table, n_actions)] = True
+    return out
+
+
+def _diag(why: str, phase: str, types, k: int, mask=None) -> str:
+    t = _types(types).tolist()
+    m = None if mask is None else np.flatnonzero(np.asarray(mask, dtype=bool)).tolist()
+    return f"shop08 swap mask fails closed: {why} (phase {phase}, counter {k}, table types {t}, mask true at {m})"
+
+
+def eligible(types, n_actions: int, phase: str, k: int) -> np.ndarray:
+    """Entries the agent may take as a swap: type 15, in the base mask, phase `shop`, index < MAX_INDEX, k < CAP."""
+    t = _types(types)
+    out = np.zeros(n_actions, dtype=bool)
+    if phase != PHASE or k >= CAP:
+        return out
+    n = min(len(t), n_actions, MAX_INDEX)
+    out[:n] = t[:n] == SWAP_LEFT
+    return out
+
+
+def stateless_mask(flag_off: np.ndarray, types, phase: str) -> np.ndarray:
+    """`table::swap_mask` (Rust) in Python: the flag-off mask with types 15-20 cleared and the eligible Left entries
+    set, ignoring the cap. Raises `SwapMaskError` when today's idle fallback fired or the result is empty."""
+    t = _types(types)
+    n_actions = len(flag_off)
+    n = min(len(t), n_actions)
+    idle = np.zeros(n_actions, dtype=bool)
+    idle[:n] = (t[:n] >= IDLE_LO) & (t[:n] <= IDLE_HI)
+    if not (base_mask(len(t), n_actions) & ~idle).any():
+        raise SwapMaskError(_diag("only idle entries are legal (flag-off fallback)", phase, types, -1, flag_off))
+    out = np.asarray(flag_off, dtype=bool).copy()
+    out[idle] = False
+    out |= eligible(types, n_actions, phase, 0)
+    if not out.any():
+        raise SwapMaskError(_diag("no legal action", phase, types, -1, out))
+    return out
+
+
+def cap_filter(mask: np.ndarray, types, k: int) -> np.ndarray:
+    """A fresh mask with every type-15 entry cleared once the visit has `CAP` agent swaps."""
+    out = np.asarray(mask, dtype=bool).copy()
+    if k >= CAP:
+        t = _types(types)
+        n = min(len(t), len(out))
+        out[:n] &= t[:n] != SWAP_LEFT
+    return out
+
+
+def check_invariant(mask: np.ndarray, types, phase: str, k: int) -> None:
+    """The agent-mask invariant (module docstring); raises `SwapMaskError` on any breach or an empty mask."""
+    m = np.asarray(mask, dtype=bool)
+    t = _types(types)
+    n = min(len(t), len(m))
+    if m[n:].any():
+        raise SwapMaskError(_diag("an entry past the table is legal", phase, types, k, m))
+    idle = (t[:n] >= IDLE_LO) & (t[:n] <= IDLE_HI)
+    allowed = eligible(types, len(m), phase, k)[:n]
+    if (m[:n] & idle & ~allowed).any():
+        raise SwapMaskError(_diag("a forbidden idle entry is legal", phase, types, k, m))
+    if not m.any():
+        raise SwapMaskError(_diag("no legal action", phase, types, k, m))
+
+
+def agent_mask(flag_off: np.ndarray, types, phase: str, k: int) -> np.ndarray:
+    """The whole flag-on rule (evaluation route): stateless mask, cap filter, invariant."""
+    out = cap_filter(stateless_mask(flag_off, types, phase), types, k)
+    check_invariant(out, types, phase, k)
+    return out
+
+
+def over_index(types, phase: str, n_actions: int) -> int:
+    """Type-15 entries in the base mask excluded only because their index is MAX_INDEX or more (`swap_over_cap`)."""
+    if phase != PHASE:
+        return 0
+    t = _types(types)[:n_actions]
+    return int((t[MAX_INDEX:] == SWAP_LEFT).sum())
+
+
+def left_pair(sort_ids: list[int], j: int) -> tuple[int, int]:
+    """The two sort_ids Left(j) exchanges (joker j and joker j-1), ordered."""
+    a, b = int(sort_ids[j - 1]), int(sort_ids[j])
+    return (a, b) if a < b else (b, a)
+
+
+@dataclass
+class VisitSwaps:
+    visit: int
+    swaps: int = 0
+    at_cap: int = 0
+    undos: int = 0
+
+
+@dataclass
+class SwapCounter:
+    """Per env (or per game on the evaluation route). `observe(phase, types)` once per decision state (after reset and
+    after every step, scripted steps included); `took(action_type, pair)` for each executed agent action, before the
+    step; `reset()` at every new episode. Never touched by `action_masks`."""
+    k: int = 0
+    visit: int = 0
+    last_phase: str | None = None
+    agent_swaps: int = 0
+    undos: int = 0
+    over_cap: int = 0
+    visits: list[VisitSwaps] = field(default_factory=list)
+    _last_pair: tuple[int, int] | None = None
+
+    def reset(self) -> None:
+        self.k, self.visit, self.last_phase = 0, 0, None
+        self.agent_swaps, self.undos, self.over_cap = 0, 0, 0
+        self.visits = []
+        self._last_pair = None
+
+    def observe(self, phase: str, types=None, n_actions: int | None = None) -> None:
+        if phase == PHASE and self.last_phase not in SHOP_PHASES:
+            self.k, self.visit, self._last_pair = 0, self.visit + 1, None
+        self.last_phase = phase
+        if phase == PHASE and types is not None:
+            self.over_cap += over_index(types, phase, n_actions if n_actions is not None else len(types))
+
+    def took(self, action_type: int, pair: tuple[int, int] | None = None) -> bool:
+        """Count one executed agent action. Returns whether it was an immediate undo."""
+        if int(action_type) != SWAP_LEFT:
+            self._last_pair = None
+            return False
+        if self.last_phase != PHASE:
+            raise SwapMaskError(f"an agent swap outside the shop (phase {self.last_phase})")
+        if self.k >= CAP:
+            raise SwapMaskError(f"an agent swap past the cap (counter {self.k})")
+        if not self.visits or self.visits[-1].visit != self.visit:
+            self.visits.append(VisitSwaps(self.visit))
+        v = self.visits[-1]
+        self.k += 1
+        self.agent_swaps += 1
+        v.swaps += 1
+        undo = pair is not None and pair == self._last_pair
+        self.undos += int(undo)
+        v.undos += int(undo)
+        if self.k == CAP:
+            v.at_cap = 1
+        self._last_pair = pair
+        return undo
+
+    def readout(self, prefix: str = "swap") -> dict[str, int]:
+        return {f"{prefix}/agent_swaps": self.agent_swaps, f"{prefix}/visits_with_swaps": len(self.visits),
+                f"{prefix}/visits_at_cap": sum(v.at_cap for v in self.visits), f"{prefix}/undos": self.undos,
+                f"{prefix}/over_cap": self.over_cap}
+
+
+READOUT_KEYS = tuple(SwapCounter().readout().keys())
+
+
+# ------------------------------------------------------------------------------------------------ order readout
+def order_readout(entry: list[int], exit_: list[int], acquired: list[int]) -> dict[str, Any]:
+    """Per shop exit (plan 3.4), from sort_id sequences at visit entry and at the agent's exit decision (before AO):
+    (a) `acquisition_changes`: jokers gained plus jokers gone; (b) `net_reorder`: the relative order of the jokers
+    present at both entry and exit differs; (c) `acquired_moved`: jokers acquired during the visit whose exit position
+    differs from the no-swap shadow order (entry order, removals deleted, additions appended in acquisition order)."""
+    kept_entry = [s for s in entry if s in exit_]
+    kept_exit = [s for s in exit_ if s in entry]
+    gained = [s for s in exit_ if s not in entry]
+    gone = [s for s in entry if s not in exit_]
+    shadow = kept_entry + [s for s in acquired if s in gained] + [s for s in gained if s not in acquired]
+    moved = sum(1 for s in gained if shadow.index(s) != exit_.index(s))
+    return {"acquisition_changes": len(gained) + len(gone), "net_reorder": int(kept_entry != kept_exit),
+            "acquired_moved": moved}
+
+
+# ------------------------------------------------------------------------------------------------ training layer
+def _vec_env_wrapper():
+    from stable_baselines3.common.vec_env.base_vec_env import VecEnvWrapper
+    return VecEnvWrapper
+
+
+class SwapLayer(_vec_env_wrapper()):
+    """The rule in training: a VecEnvWrapper around `NativeVecEnv(shop_swaps=True)` whose Rust mask is the stateless
+    rule (`table::swap_mask`, failing closed). Per env: one `SwapCounter`; each decision state reads `phase_of` and the
+    table types (`table_types_one`), and the cap filter and the invariant check run on every env's mask at every
+    `action_masks` call (MaskablePPO asks through `env_method("action_masks")`). The mask is applied before the policy
+    samples, so the stored action and log-probability are those executed. A swap taken reads the snapshot once for the
+    exchanged sort_ids (undo). At an episode end `info` carries `swap/*` readouts; rewards, dones and observations pass
+    through unchanged."""
+
+    def __init__(self, venv) -> None:
+        super().__init__(venv)
+        self.counters = [SwapCounter() for _ in range(self.num_envs)]
+        self._phase: list[str] = [""] * self.num_envs
+        self._types: list[np.ndarray] = [np.zeros(0, dtype=np.uint8)] * self.num_envs
+        self.n_actions = int(self.action_space.n)
+
+    def config(self) -> dict:
+        return {"swaps": CONFIG}
+
+    def _decide(self, i: int) -> None:
+        self._phase[i] = self.venv.phase_of(i)
+        self._types[i] = np.frombuffer(bytes(self.venv._vec.table_types_one(i)), dtype=np.uint8)  # noqa: SLF001
+        self.counters[i].observe(self._phase[i], self._types[i], self.n_actions)
+
+    def reset(self):
+        obs = self.venv.reset()
+        for i in range(self.num_envs):
+            self.counters[i].reset()
+            self._decide(i)
+        return obs
+
+    def action_masks(self) -> np.ndarray:
+        masks = self.venv.action_masks()                 # Rust swap_mask: raises (fails closed) before any cap filter
+        for i in range(self.num_envs):
+            k = self.counters[i].k
+            masks[i] = cap_filter(masks[i], self._types[i], k)
+            check_invariant(masks[i], self._types[i], self._phase[i], k)
+        return masks
+
+    def env_method(self, method_name: str, *method_args, indices=None, **method_kwargs):
+        if method_name == "action_masks" and not method_args and not method_kwargs:
+            idx = list(self.venv._get_indices(indices))  # noqa: SLF001
+            m = self.action_masks()
+            return [m[i] for i in idx]
+        return self.venv.env_method(method_name, *method_args, indices=indices, **method_kwargs)
+
+    def step_async(self, actions: np.ndarray) -> None:
+        acts = np.asarray(actions)
+        for i in range(self.num_envs):
+            a, types = int(acts[i]), self._types[i]
+            t = int(types[a]) if a < len(types) else -1
+            pair = None
+            if t == SWAP_LEFT:
+                c = self.counters[i]
+                if not eligible(types, self.n_actions, self._phase[i], c.k)[a]:
+                    raise SwapMaskError(_diag(f"env {i}: an ineligible swap {a} was taken", self._phase[i], types, c.k))
+                j = int(self.venv.table_of(i)[a][1])
+                sids = [int(x["sort_id"]) for x in self.venv.snapshot_of(i)["areas"]["jokers"]]
+                pair = left_pair(sids, j)
+            elif IDLE_LO <= t <= IDLE_HI:
+                raise SwapMaskError(_diag(f"env {i}: idle type {t} taken", self._phase[i], types, self.counters[i].k))
+            self.counters[i].took(t, pair)
+        self.venv.step_async(acts)
+
+    def step_wait(self):
+        obs, rewards, dones, infos = self.venv.step_wait()
+        for i in range(self.num_envs):
+            if dones[i]:
+                infos[i].update(self.counters[i].readout("swap"))
+                self.counters[i].reset()
+            self._decide(i)
+        return obs, rewards, dones, infos

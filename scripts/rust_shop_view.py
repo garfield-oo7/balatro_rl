@@ -47,9 +47,11 @@ import numpy as np
 
 from jackdaw.env.observation import NUM_CENTER_KEYS, center_key_id
 from rust_shop_state import _centers, can_afford, snapshot_of
+
+SWAP_LEFT = 15                       # SwapJokersLeft (shop08: described only with swaps=True)
 from shop_view import (AFFORD, BUY, CARD, CONS, CONSUMABLE_SETS, COST, ENTITY, JOKER, KEY, N_FEATURES, N_ROWS,  # noqa: F401
                        NCARDS, OPEN, PICK, PLAYING_SETS, REDEEM, REROLL, SELL_CONS, SELL_JOKER, SHOP, SHOP_PHASES,
-                       SHOP_TYPES, TARGET_LISTS, TYPE, USE, VALID, cost_feature)
+                       SHOP_TYPES, SWAP, TARGET_LISTS, TYPE, USE, VALID, cost_feature, n_features)
 
 D_PLAYING_CARD, D_JOKER, D_CONSUMABLE, D_SHOP = 15, 15, 7, 9
 
@@ -318,13 +320,26 @@ def _cost(raw: dict[str, Any], t: int, card) -> int:
     return 0
 
 
-def describe(raw: dict[str, Any], phase: str, table: list, cap: int = N_ROWS) -> np.ndarray:
-    """shop_view.describe on the snapshot view (module docstring)."""
-    out = np.zeros((cap, N_FEATURES), dtype=np.float32)
+def describe(raw: dict[str, Any], phase: str, table: list, cap: int = N_ROWS, swaps: bool = False) -> np.ndarray:
+    """shop_view.describe on the snapshot view (module docstring). `swaps` (shop08 plan 3.3): rows of 63; a
+    SwapJokersLeft row in phase `shop` describes the moving joker j (JOKER, KEY, ENTITY (j + 1) / 10, AFFORD 1, VALID 1,
+    SWAP 1; every other column 0). Native twin: shop.rs `describe`."""
+    out = np.zeros((cap, n_features(swaps)), dtype=np.float32)
     if phase not in SHOP_PHASES:
         return out
     for i, fa in enumerate(table[:cap]):
         t = int(fa.action_type)
+        if swaps and t == SWAP_LEFT and phase == "shop":
+            j = fa.entity_target
+            card = (raw.get("jokers") or [])[j]
+            row = out[i]
+            row[JOKER] = encode_joker(card, j, raw)
+            row[KEY] = float(center_key_id(card.center_key))
+            row[ENTITY] = (j + 1) / 10
+            row[AFFORD] = 1.0
+            row[VALID] = 1.0
+            row[SWAP] = 1.0
+            continue
         if t not in SHOP_TYPES:
             continue
         row = out[i]
@@ -355,12 +370,13 @@ def describe(raw: dict[str, Any], phase: str, table: list, cap: int = N_ROWS) ->
 class ShopActionsWrapper(gym.Wrapper):
     """shop_view.ShopActionsWrapper on the Rust stack: obs["shop_actions"] from the step's one snapshot."""
 
-    def __init__(self, env: gym.Env, cap: int = N_ROWS) -> None:
+    def __init__(self, env: gym.Env, cap: int = N_ROWS, swaps: bool = False) -> None:
         super().__init__(env)
         self.cap = cap
+        self.swaps = swaps                 # shop08: 63-column rows with the SWAP column
         self.over_cap: Counter[str] = Counter()
         spaces = dict(env.observation_space.spaces)
-        spaces["shop_actions"] = gym.spaces.Box(low=-np.inf, high=np.inf, shape=(cap, N_FEATURES), dtype=np.float32)
+        spaces["shop_actions"] = gym.spaces.Box(low=-np.inf, high=np.inf, shape=(cap, n_features(swaps)), dtype=np.float32)
         self.observation_space = gym.spaces.Dict(spaces)
 
     def action_masks(self) -> np.ndarray:
@@ -389,9 +405,9 @@ class ShopActionsWrapper(gym.Wrapper):
         if phase in SHOP_PHASES and len(table) > self.cap:
             self.over_cap[phase] += 1
         if phase in SHOP_PHASES:
-            obs["shop_actions"] = describe(snapshot_of(self.env.cache).raw, phase, table, self.cap)
+            obs["shop_actions"] = describe(snapshot_of(self.env.cache).raw, phase, table, self.cap, self.swaps)
         else:
-            obs["shop_actions"] = np.zeros((self.cap, N_FEATURES), dtype=np.float32)
+            obs["shop_actions"] = np.zeros((self.cap, n_features(self.swaps)), dtype=np.float32)
         return obs
 
     def reset(self, **kwargs):

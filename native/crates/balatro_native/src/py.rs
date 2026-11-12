@@ -271,7 +271,7 @@ pub struct PyNativeEnv {
 #[pymethods]
 impl PyNativeEnv {
     #[new]
-    #[pyo3(signature = (seed_prefix="EVAL", actions=500, max_steps=600, honest_menu=true, discard_menu=false, discard_draws=6, rng_seed=None, shop_actions=false, shop_cap=None))]
+    #[pyo3(signature = (seed_prefix="EVAL", actions=500, max_steps=600, honest_menu=true, discard_menu=false, discard_draws=6, rng_seed=None, shop_actions=false, shop_cap=None, shop_swaps=false))]
     #[allow(clippy::too_many_arguments)]
     fn new(
         seed_prefix: &str,
@@ -283,6 +283,7 @@ impl PyNativeEnv {
         rng_seed: Option<u128>,
         shop_actions: bool,
         shop_cap: Option<usize>,
+        shop_swaps: bool,
     ) -> PyResult<Self> {
         if !honest_menu {
             return Err(PyValueError::new_err("only honest_menu=True (run07/run10) is ported"));
@@ -296,6 +297,7 @@ impl PyNativeEnv {
             discard_draws,
             shop_actions,
             shop_cap,
+            shop_swaps,
         };
         let base = make_base(seed_prefix, max_steps, rng_seed);
         Ok(PyNativeEnv { inner: NativeEnv::with_base(cfg, base) })
@@ -332,8 +334,8 @@ impl PyNativeEnv {
     }
 
     /// RunWrapper's `action_masks()`, a fresh bytearray of 0/1.
-    fn action_masks<'py>(&self, py: Python<'py>) -> Bound<'py, PyByteArray> {
-        bool_bytes(py, &self.inner.action_masks())
+    fn action_masks<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyByteArray>> {
+        Ok(bool_bytes(py, &self.inner.action_masks().map_err(err)?))
     }
 
     /// The action table as `[(t, e, cards), ...]`.
@@ -433,4 +435,12 @@ mod _native {
     /// shop05 crash guard version applied by `action_masks` (`table::wrapper_mask`); 0 would mean no guard.
     #[pymodule_export]
     const BELL_GUARD_VERSION: u32 = crate::table::BELL_GUARD_VERSION;
+
+    /// shop08 swap rule version of `action_masks` with `shop_swaps=True` (`table::swap_mask`; `shop_swap_rule.CONFIG`).
+    #[pymodule_export]
+    const SWAP_RULE_VERSION: u32 = crate::table::SWAP_RULE_VERSION;
+
+    /// `table::SWAP_MAX_INDEX`: SwapJokersLeft entries at this index or later stay masked.
+    #[pymodule_export]
+    const SWAP_MAX_INDEX: usize = crate::table::SWAP_MAX_INDEX;
 }

@@ -45,7 +45,7 @@ import gymnasium as gym
 import torch as th
 from stable_baselines3.common.torch_layers import CombinedExtractor
 
-from shop_view import KEY, N_FEATURES, SELL_JOKER, SHOP_TYPES, TYPE
+from shop_view import KEY, SELL_JOKER, SHOP_TYPES, TYPE
 from slot_head import SlotHeadPolicy
 
 G_PHASE_SHOP, G_PHASE_PACK = 3, 4          # obs["global"] phase one-hot (jackdaw observation.py _PHASE_IDX)
@@ -82,7 +82,8 @@ class ShopHeadPolicy(SlotHeadPolicy):
         latent = self.mlp_extractor.latent_dim_pi
         ctx = latent + sp["global"].shape[0] + int(th.tensor(sp["joker"].shape).prod()) + int(th.tensor(sp["consumable"].shape).prod()) + EMB + (2 * OFFER if offers else 0)
         self.key_emb = th.nn.Embedding(NUM_CENTER_KEYS + 1, EMB, padding_idx=0)
-        self.shop_row = th.nn.Linear(N_FEATURES - 1 + EMB, HIDDEN)
+        # the row width comes from the space: 62 for every model before shop08, 63 with the SWAP column (shop08r)
+        self.shop_row = th.nn.Linear(sp["shop_actions"].shape[1] - 1 + EMB, HIDDEN)
         self.shop_ctx = th.nn.Linear(ctx, HIDDEN, bias=False)
         self.shop_mid = th.nn.Linear(HIDDEN, HIDDEN)
         self.shop_out = th.nn.Linear(HIDDEN, 1)

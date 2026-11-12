@@ -139,6 +139,15 @@ ROWS: list[tuple[str, str | None, str, dict]] = [
     *[(f"{run}_s{k}@{tag}", f"{SHOP03_RUNS}/{run}_s{k}/ckpt/ppo_{SHOP05_START[k] + n}_steps.zip", "greedy",
        {"honest_menu": True, "discard_menu": True, "actions": 640, "shop_actions": True})
       for run in ("shop05c", "shop05m") for tag, n in (("250k", 250_000), ("500k", 500_000), ("750k", 750_000)) for k in (1, 2, 3)],
+    # shop08 (notes/decisions/shop08_plan.md; pre-registration notes/decisions/rust_port/shop08/preregistration.md): +1M
+    # from shop04c_sK/final.zip on the native route (shop08 module). shop08c = plain continuation (swaps masked);
+    # shop08r = + agent SwapJokersLeft in the shop, cap 10 per visit, the SWAP column (from the migrated
+    # shop08r_init_sK.zip). PLAIN rows = AO off (descriptive cells); the primary rows shop08{c,r}_sK+shopAO come from
+    # rust_shop_panel.py --arms AO --record. The six finals only (plan 6 step 3).
+    *[(f"shop08c_s{k}", f"{SHOP03_RUNS}/shop08c_s{k}/final.zip", "greedy",
+       {"honest_menu": True, "discard_menu": True, "actions": 640, "shop_actions": True}) for k in (1, 2, 3)],
+    *[(f"shop08r_s{k}", f"{SHOP03_RUNS}/shop08r_s{k}/final.zip", "greedy",
+       {"honest_menu": True, "discard_menu": True, "actions": 640, "shop_actions": True, "shop_swaps": True}) for k in (1, 2, 3)],
 ]
 
 
@@ -223,7 +232,7 @@ def evaluate_row(row, n_seeds: int, seed_offset: int) -> tuple[str, str, dict]:
             return int(model.predict(obs, action_masks=mask, deterministic=mode != "sampled")[0])
     res = run_panel(policy, n_seeds, seed_offset, agent, mask_idle, full, flags.get("hand_features", False), flags.get("scored_menu", False),
                     flags.get("honest_menu", False), flags.get("discard_menu", False), flags.get("actions", 500),
-                    shop_actions=flags.get("shop_actions", False))
+                    shop_actions=flags.get("shop_actions", False), shop_swaps=flags.get("shop_swaps", False))
     return agent, mode, res
 
 

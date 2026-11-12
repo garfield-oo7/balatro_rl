@@ -81,7 +81,7 @@ impl PyNativeVecEnv {
     /// Env i is `NativeEnv(seed_prefixes[i], actions, max_steps, honest_menu, discard_menu, discard_draws,
     /// rng_seeds[i])`; `threads` threads step them (1: all on the calling thread).
     #[new]
-    #[pyo3(signature = (seed_prefixes, actions=500, max_steps=600, honest_menu=true, discard_menu=false, discard_draws=6, threads=1, rng_seeds=None, shop_actions=false, shop_cap=None))]
+    #[pyo3(signature = (seed_prefixes, actions=500, max_steps=600, honest_menu=true, discard_menu=false, discard_draws=6, threads=1, rng_seeds=None, shop_actions=false, shop_cap=None, shop_swaps=false))]
     #[allow(clippy::too_many_arguments)]
     fn new(
         seed_prefixes: Vec<String>,
@@ -94,6 +94,7 @@ impl PyNativeVecEnv {
         rng_seeds: Option<Vec<Option<u128>>>,
         shop_actions: bool,
         shop_cap: Option<usize>,
+        shop_swaps: bool,
     ) -> PyResult<Self> {
         if !honest_menu {
             return Err(PyValueError::new_err("only honest_menu=True (run07/run10) is ported"));
@@ -109,7 +110,7 @@ impl PyNativeVecEnv {
             .iter()
             .zip(&rng_seeds)
             .map(|(p, &s)| {
-                let cfg = EnvConfig { seed_prefix: p.clone(), actions, max_steps, honest_menu, discard_menu, discard_draws, shop_actions, shop_cap };
+                let cfg = EnvConfig { seed_prefix: p.clone(), actions, max_steps, honest_menu, discard_menu, discard_draws, shop_actions, shop_cap, shop_swaps };
                 NativeEnv::with_base(cfg, make_base(p, max_steps, s))
             })
             .collect();
@@ -194,7 +195,7 @@ impl PyNativeVecEnv {
         for &i in &indices {
             self.index(i)?;
         }
-        let masks = self.vec()?.action_masks(&indices);
+        let masks = self.vec()?.action_masks(&indices).map_err(err)?;
         let flat: Vec<bool> = masks.into_iter().flatten().collect();
         Ok(bool_bytes(py, &flat))
     }
@@ -225,9 +226,17 @@ impl PyNativeVecEnv {
         Ok((obs_dict(py, &s.obs)?, s.reward, s.terminated, s.truncated, info_dict(py, &s.info)?))
     }
 
+    /// shop08: the action type of every table entry of env i, one byte each (a fresh bytearray; the shop swap layer's
+    /// invariant check reads it every decision, `table_tuples_one` only when it needs entities).
+    fn table_types_one<'py>(&self, py: Python<'py>, i: usize) -> PyResult<Bound<'py, PyByteArray>> {
+        let i = self.index(i)?;
+        let types: Vec<u8> = self.vec()?.env(i).table_tuples().iter().map(|e| e.action_type).collect();
+        Ok(PyByteArray::new(py, &types))
+    }
+
     fn action_masks_one<'py>(&self, py: Python<'py>, i: usize) -> PyResult<Bound<'py, PyByteArray>> {
         let i = self.index(i)?;
-        Ok(bool_bytes(py, &self.vec()?.env(i).action_masks()))
+        Ok(bool_bytes(py, &self.vec()?.env(i).action_masks().map_err(err)?))
     }
 
     fn table_tuples_one<'py>(&self, py: Python<'py>, i: usize) -> PyResult<Bound<'py, PyList>> {

@@ -53,6 +53,14 @@ CONS = slice(36, 43)
 CARD = slice(43, 58)
 KEY, ENTITY, NCARDS, VALID = 58, 59, 60, 61
 N_FEATURES = 62
+# shop08 (`shop_swaps=True`, scripts/shop_swap_rule.py): one more column marking a SwapJokersLeft row; the width is 63
+# only under the flag (rust_shop_view.describe, native shop.rs `n_features`).
+SWAP = 62
+N_FEATURES_SWAPS = 63
+
+
+def n_features(swaps: bool = False) -> int:
+    return N_FEATURES_SWAPS if swaps else N_FEATURES
 
 
 def cost_feature(dollars: float) -> np.float32:

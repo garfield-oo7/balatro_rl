@@ -111,7 +111,7 @@ impl NativeVecEnv {
     }
 
     /// Every env's `action_masks()` in env order (`indices` select and order them).
-    pub fn action_masks(&self, indices: &[usize]) -> Vec<Vec<bool>> {
+    pub fn action_masks(&self, indices: &[usize]) -> Result<Vec<Vec<bool>>, ObsError> {
         indices.iter().map(|&i| self.env(i).action_masks()).collect()
     }
 }

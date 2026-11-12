@@ -42,10 +42,10 @@ fn run(cfg: EnvConfig, n: usize, threads: usize, steps: usize) -> (usize, usize,
             assert_eq!(g.unwrap(), want, "reset round {round} env {i}");
         }
         for t in 0..steps {
-            let acts: Vec<usize> = (0..n).map(|i| pick(&solo[i].action_masks(), i, t)).collect();
-            let vm = vec.action_masks(&(0..n).collect::<Vec<_>>());
+            let acts: Vec<usize> = (0..n).map(|i| pick(&solo[i].action_masks().unwrap(), i, t)).collect();
+            let vm = vec.action_masks(&(0..n).collect::<Vec<_>>()).unwrap();
             for i in 0..n {
-                assert_eq!(vm[i], solo[i].action_masks(), "mask t {t} env {i}");
+                assert_eq!(vm[i], solo[i].action_masks().unwrap(), "mask t {t} env {i}");
             }
             let got = vec.step(&acts);
             for (i, g) in got.into_iter().enumerate() {
@@ -107,7 +107,7 @@ fn F_speed_rust_only() {
             let (mut sum_env, mut max_env) = (0.0f64, 0.0f64);
             let t0 = std::time::Instant::now();
             for t in 0..5000 {
-                let masks = vec.action_masks(&idx);
+                let masks = vec.action_masks(&idx).unwrap();
                 let acts: Vec<usize> = (0..8).map(|i| pick(&masks[i], i, t)).collect();
                 let ta = std::time::Instant::now();
                 // `NativeVecEnv::step`'s body, timed per env

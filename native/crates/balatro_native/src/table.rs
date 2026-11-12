@@ -270,9 +270,77 @@ pub fn wrapper_mask(table: &[TableEntry], forced_card: Option<usize>, max_action
     mask
 }
 
+/// shop08 swap rule (`scripts/shop_swap_rule.py` CONFIG; plan `notes/decisions/shop08_plan.md` 3.2): the agent may take
+/// SwapJokersLeft (type 15) in phase `shop` at a table index below `SWAP_MAX_INDEX` (the shop head's rows). The per-visit
+/// cap is applied by the Python layer that owns the counter (`shop_swap_rule.SwapLayer`); this is the stateless part.
+pub const SWAP_RULE_VERSION: u32 = 1;
+pub const SWAP_MAX_INDEX: usize = 32;
+
+/// The flag-on agent mask before the per-visit cap (`shop_swap_rule.stateless_mask`): today's mask (`wrapper_mask`,
+/// fallback and Bell filtering included), every type 15-20 entry cleared, then every type-15 entry set that is in the
+/// prefix (base) mask, in phase `shop`, at an index below `SWAP_MAX_INDEX`. Fails closed (an error with diagnostics)
+/// when today's idle fallback fired (only idle entries were legal) or when the result has no legal action: a forbidden
+/// idle action is never restored.
+pub fn swap_mask(table: &[TableEntry], forced_card: Option<usize>, max_actions: usize, cons_max: &[usize], phase: Phase)
+    -> Result<Vec<bool>, String> {
+    let base = crate::env::prefix_mask(table.len(), max_actions);
+    let fallback = !table.iter().enumerate().take(max_actions).any(|(i, fa)| base[i] && !is_idle(fa.action_type));
+    let diag = |why: &str| {
+        let types: Vec<u8> = table.iter().map(|fa| fa.action_type).collect();
+        format!("shop08 swap mask fails closed: {why} (phase {phase:?}, table types {types:?}, forced {forced_card:?})")
+    };
+    if fallback {
+        return Err(diag("only idle entries are legal (flag-off fallback)"));
+    }
+    let mut mask = wrapper_mask(table, forced_card, max_actions, cons_max);
+    for (i, fa) in table.iter().enumerate().take(max_actions) {
+        if is_idle(fa.action_type) {
+            mask[i] = false;
+        }
+    }
+    if phase == Phase::Shop {
+        for (i, fa) in table.iter().enumerate().take(max_actions.min(SWAP_MAX_INDEX)) {
+            if fa.action_type == SWAP_J_L && base[i] {
+                mask[i] = true;
+            }
+        }
+    }
+    if !mask.iter().any(|&b| b) {
+        return Err(diag("no legal action"));
+    }
+    Ok(mask)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn swap_mask_rules() {
+        let e = |t: u8, ent: Option<u32>| TableEntry::new(t, ent, None);
+        // shop: NextRound, a Left at 1 and 2, a Right, nothing idle legal but Left
+        let t = vec![e(6, None), e(15, Some(1)), e(15, Some(2)), e(16, Some(0)), e(16, Some(1))];
+        assert_eq!(swap_mask(&t, None, 8, &[], Phase::Shop).unwrap(), vec![true, true, true, false, false, false, false, false]);
+        // the same table outside the shop: no swap
+        assert_eq!(swap_mask(&t, None, 8, &[], Phase::SelectingHand).unwrap(), vec![true, false, false, false, false, false, false, false]);
+        // a Left past the head's rows stays masked
+        let mut long: Vec<TableEntry> = (0..32).map(|_| e(8, Some(0))).collect();
+        long.push(e(15, Some(1)));
+        let m = swap_mask(&long, None, 640, &[], Phase::Shop).unwrap();
+        assert!(!m[32] && m[31]);
+        // ... and a Left at 31 is legal
+        let mut edge: Vec<TableEntry> = (0..31).map(|_| e(8, Some(0))).collect();
+        edge.push(e(15, Some(1)));
+        assert!(swap_mask(&edge, None, 640, &[], Phase::Shop).unwrap()[31]);
+        // idle-only table: today's fallback would fire -> fails closed, in the shop too (a Left is eligible there)
+        let idle = vec![e(15, Some(1)), e(16, Some(0)), e(19, None)];
+        assert!(swap_mask(&idle, None, 4, &[], Phase::Shop).is_err());
+        assert!(swap_mask(&idle, None, 4, &[], Phase::SelectingHand).is_err());
+        // an empty table: fails closed
+        assert!(swap_mask(&[], None, 4, &[], Phase::Shop).is_err());
+        // flag-off mask unchanged by the new function's existence
+        assert_eq!(wrapper_mask(&t, None, 8, &[]), vec![true, false, false, false, false, false, false, false]);
+    }
 
     fn combos(n: u32, first: usize, stop: usize) -> Vec<Vec<u32>> {
         let pool: Vec<u32> = (0..n).collect();

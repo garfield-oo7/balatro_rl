@@ -31,6 +31,9 @@ pub struct EnvConfig {
     pub shop_actions: bool,
     /// `shop_cap` (None: `N_ROWS` = 32, `evaluate.make_env`'s `shop_cap or N_ROWS`).
     pub shop_cap: Option<usize>,
+    /// shop08 (`shop_swaps=True`): SwapJokersLeft legal in the shop (`table::swap_mask`) and a 63rd `SWAP` column in
+    /// the shop rows (`shop::describe`). Off: every mask and row as before.
+    pub shop_swaps: bool,
 }
 
 impl EnvConfig {
@@ -44,6 +47,7 @@ impl EnvConfig {
             discard_draws: 6,
             shop_actions: false,
             shop_cap: None,
+            shop_swaps: false,
         }
     }
 
@@ -275,19 +279,24 @@ impl NativeEnv {
         if shop::SHOP_PHASES.contains(&game.gs.phase) {
             self.over_cap.observe(game.gs.phase, self.table.len(), cap);
         }
-        obs.shop_actions = Some(shop::shop_actions(game, &self.table, cap)?);
+        obs.shop_actions = Some(shop::shop_actions(game, &self.table, cap, self.cfg.shop_swaps)?);
         Ok(true)
     }
 
-    /// `env.action_masks()` (RunWrapper's).
-    pub fn action_masks(&self) -> Vec<bool> {
+    /// `env.action_masks()` (RunWrapper's). With `shop_swaps` the shop08 rule (`table::swap_mask`, before the Python
+    /// layer's per-visit cap); it fails closed with an error, never with a restored idle action.
+    pub fn action_masks(&self) -> Result<Vec<bool>, ObsError> {
         let forced = self.base.mask().forced_card;
         // shop05 crash guard: the consumables' maxima, read only when a card is forced (Cerulean Bell)
         let cons_max = match forced {
             Some(_) => table::consumable_maxes(self.base.game().expect("a forced card implies a live game")),
             None => Vec::new(),
         };
-        table::wrapper_mask(&self.table, forced, self.cfg.actions, &cons_max)
+        if !self.cfg.shop_swaps {
+            return Ok(table::wrapper_mask(&self.table, forced, self.cfg.actions, &cons_max));
+        }
+        let phase = self.base.game()?.gs.phase;
+        table::swap_mask(&self.table, forced, self.cfg.actions, &cons_max, phase).map_err(ObsError::State)
     }
 
     /// `(t, e, cards)` per table entry.

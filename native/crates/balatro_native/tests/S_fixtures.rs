@@ -52,10 +52,10 @@ fn s_fixture_shop_actions() {
             total += 1;
             let table = rec.table().expect("fx.table");
             let game = from_snapshot_text(snap).expect("from_snapshot");
-            let live = shop_actions(&game, &table, N_ROWS).expect("shop_actions");
+            let live = shop_actions(&game, &table, N_ROWS, false).expect("shop_actions");
             let sv: Value = serde_json::from_str(snap).unwrap();
             let phase = Phase::from_name(sv["phase"].as_str().unwrap()).unwrap();
-            let via_snap = describe(&sv, phase, &table, N_ROWS).expect("describe");
+            let via_snap = describe(&sv, phase, &table, N_ROWS, false).expect("describe");
             assert_eq!(want.len(), N_ROWS * N_FEATURES);
             let d1 = ndiff(&live, &want);
             let d2 = ndiff(&via_snap, &want);

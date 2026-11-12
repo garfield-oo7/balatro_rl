@@ -31,10 +31,11 @@ SHOP_ROWS, SHOP_FEATURES = 32, 62     # shop_view.N_ROWS, N_FEATURES
 _ENTITIES = [("hand_card", 8, 15), ("joker", 5, 15), ("consumable", 2, 7), ("shop_item", 10, 9), ("pack_card", 5, 15)]
 
 
-def observation_space(actions: int, discard_menu: bool, shop_rows: int | None = None) -> gym.spaces.Dict:
+def observation_space(actions: int, discard_menu: bool, shop_rows: int | None = None,
+                      shop_swaps: bool = False) -> gym.spaces.Dict:
     """The Python stack's observation space: CompatGymEnv's (`jd env/gymnasium_wrapper.py`) plus
     HandSummaryWrapper's keys (`scripts/hand_features.py:209-221`), plus ShopActionsWrapper's `shop_actions`
-    (`shop_rows` rows of 62) when `shop_rows` is not None."""
+    (`shop_rows` rows of 62, of 63 with `shop_swaps`, shop08) when `shop_rows` is not None."""
     s: dict[str, gym.spaces.Space] = {"global": gym.spaces.Box(-np.inf, np.inf, shape=(235,), dtype=np.float32)}
     for name, n, w in _ENTITIES:
         s[name] = gym.spaces.Box(-np.inf, np.inf, shape=(n, w), dtype=np.float32)
@@ -48,7 +49,8 @@ def observation_space(actions: int, discard_menu: bool, shop_rows: int | None = 
         s["menu_discard"] = gym.spaces.Box(low=0.0, high=1.0, shape=(actions,), dtype=np.float32)
         s["menu_discard_ratio"] = gym.spaces.Box(low=0.0, high=3.0, shape=(actions,), dtype=np.float32)
     if shop_rows is not None:
-        s["shop_actions"] = gym.spaces.Box(low=-np.inf, high=np.inf, shape=(shop_rows, SHOP_FEATURES), dtype=np.float32)
+        s["shop_actions"] = gym.spaces.Box(low=-np.inf, high=np.inf, shape=(shop_rows, SHOP_FEATURES + int(shop_swaps)),
+                                          dtype=np.float32)
     return gym.spaces.Dict(s)
 
 
@@ -60,16 +62,19 @@ class NativeEnv(gym.Env):
 
     def __init__(self, seed_prefix: str = "EVAL", honest_menu: bool = True, discard_menu: bool = False,
                  actions: int = 500, max_steps: int = 600, discard_draws: int = 6, rng_seed: int | None = None,
-                 shop_actions: bool = False, shop_cap: int | None = None):
+                 shop_actions: bool = False, shop_cap: int | None = None, shop_swaps: bool = False):
         super().__init__()
+        if shop_swaps and not shop_actions:
+            raise ValueError("shop_swaps needs shop_actions (the SWAP column lives in the shop rows)")
         if not honest_menu:
             raise ValueError("only honest_menu=True (the run07/run10 envs) is ported")
         rows = (shop_cap or SHOP_ROWS) if shop_actions else None     # evaluate.make_env: cap=shop_cap or N_ROWS
         self._env = bn.NativeEnv(seed_prefix, actions, max_steps, honest_menu, discard_menu, discard_draws, rng_seed,
-                                 shop_actions, rows)
-        self.observation_space = observation_space(actions, discard_menu, rows)
+                                 shop_actions, rows, shop_swaps)
+        self.observation_space = observation_space(actions, discard_menu, rows, shop_swaps)
         self.action_space = gym.spaces.Discrete(actions)
-        self._shapes = bn.shapes(actions, discard_menu, rows)
+        self._shapes = bn.shapes(actions, discard_menu, rows, shop_swaps)
+        self.shop_swaps = shop_swaps
         self.seed_prefix = seed_prefix
 
     def reset(self, *, seed: int | None = None, options=None):
@@ -100,6 +105,6 @@ class NativeEnv(gym.Env):
 
 def make_native_env(seed_prefix: str = "EVAL", honest_menu: bool = True, discard_menu: bool = False,
                     actions: int = 500, max_steps: int = 600, shop_actions: bool = False,
-                    shop_cap: int | None = None) -> NativeEnv:
+                    shop_cap: int | None = None, shop_swaps: bool = False) -> NativeEnv:
     return NativeEnv(seed_prefix=seed_prefix, honest_menu=honest_menu, discard_menu=discard_menu, actions=actions,
-                     max_steps=max_steps, shop_actions=shop_actions, shop_cap=shop_cap)
+                     max_steps=max_steps, shop_actions=shop_actions, shop_cap=shop_cap, shop_swaps=shop_swaps)

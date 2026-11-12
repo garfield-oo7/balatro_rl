@@ -141,6 +141,9 @@ def identity(model_path: str, flags: dict, arm: str = "A") -> dict:
     if rss.ARMS[arm].get("lh"):                                          # shop07 LH: the full lookahead configuration
         import lookahead_hand_rule as lhr
         out["lh"] = lhr.config()
+    if flags.get("shop_swaps"):                                         # shop08: the agent swap rule (flag on only)
+        import shop_swap_rule as ssr
+        out["swaps"] = ssr.CONFIG
     return out
 
 

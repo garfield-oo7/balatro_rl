@@ -27,6 +27,15 @@ use crate::types::{ObsError, TableEntry};
 /// `shop_view.N_ROWS` (the default cap) and `N_FEATURES`.
 pub const N_ROWS: usize = 32;
 pub const N_FEATURES: usize = 62;
+/// shop08 (`shop_swaps`): one more column, `SWAP` (index 62), marking a SwapJokersLeft row (`shop_view.SWAP`).
+pub const N_FEATURES_SWAPS: usize = 63;
+const SWAP: usize = 62;
+const SWAP_J_L: u8 = 15;
+
+/// The row width: 63 with `shop_swaps`, else 62.
+pub fn n_features(swaps: bool) -> usize {
+    if swaps { N_FEATURES_SWAPS } else { N_FEATURES }
+}
 /// `shop_view.SHOP_PHASES`.
 pub const SHOP_PHASES: [Phase; 2] = [Phase::Shop, Phase::PackOpening];
 
@@ -697,19 +706,35 @@ fn row_cost(raw: &Raw, t: u8, card: Option<&CardV>) -> Result<f64, ObsError> {
     Ok(0.0)
 }
 
-/// `describe(raw, phase, table, cap)` on a snapshot: `cap * N_FEATURES` floats, row-major.
-pub fn describe(snap: &Value, phase: Phase, table: &[TableEntry], cap: usize) -> Result<Vec<f32>, ObsError> {
-    let mut out = vec![0.0f32; cap * N_FEATURES];
+/// `describe(raw, phase, table, cap, swaps)` on a snapshot: `cap * n_features(swaps)` floats, row-major. With `swaps`
+/// (shop08 plan 3.3) a SwapJokersLeft row in phase `shop` describes the moving joker j: `JOKER` = `encode_joker` of
+/// joker j, `KEY` its center key id, `ENTITY` (j + 1) / 10, `AFFORD` 1, `VALID` 1, `SWAP` 1; every other column 0.
+pub fn describe(snap: &Value, phase: Phase, table: &[TableEntry], cap: usize, swaps: bool) -> Result<Vec<f32>, ObsError> {
+    let nf = n_features(swaps);
+    let mut out = vec![0.0f32; cap * nf];
     if !SHOP_PHASES.contains(&phase) {
         return Ok(out);
     }
     let raw = Raw::new(snap)?;
     for (i, fa) in table.iter().take(cap).enumerate() {
         let t = fa.action_type;
+        if swaps && t == SWAP_J_L && phase == Phase::Shop {
+            let row = &mut out[i * nf..(i + 1) * nf];
+            let j = fa.entity.ok_or_else(|| bad("a SwapJokersLeft entry without an entity"))?;
+            let jokers = raw.area("jokers");
+            let c = CardV::new(jokers.get(j as usize).ok_or_else(|| bad("a SwapJokersLeft entry past the jokers"))?)?;
+            encode_joker(&c, j, &mut row[JOKER0..JOKER0 + D_JOKER])?;
+            row[KEY] = center_key_id(c.center) as f32;
+            row[ENTITY] = ((f64::from(j) + 1.0) / 10.0) as f32;
+            row[AFFORD] = 1.0;
+            row[VALID] = 1.0;
+            row[SWAP] = 1.0;
+            continue;
+        }
         if !(REROLL..=PICK).contains(&t) {
             continue;
         }
-        let row = &mut out[i * N_FEATURES..(i + 1) * N_FEATURES];
+        let row = &mut out[i * nf..(i + 1) * nf];
         row[TYPE0 + usize::from(t - REROLL)] = 1.0;
         let e = fa.entity;
         let pool = target_area(t).map_or(&[][..], |a| raw.area(a));
@@ -753,12 +778,12 @@ fn py_min_max0(x: f64) -> f64 {
 
 /// `ShopActionsWrapper._augment`'s key for the live game: `describe(snapshot_of(cache).raw, ...)` in the shop
 /// phases (one snapshot), zeros elsewhere (no snapshot taken).
-pub fn shop_actions(game: &Game, table: &[TableEntry], cap: usize) -> Result<Vec<f32>, ObsError> {
+pub fn shop_actions(game: &Game, table: &[TableEntry], cap: usize, swaps: bool) -> Result<Vec<f32>, ObsError> {
     let phase = game.gs.phase;
     if !SHOP_PHASES.contains(&phase) {
-        return Ok(vec![0.0f32; cap * N_FEATURES]);
+        return Ok(vec![0.0f32; cap * n_features(swaps)]);
     }
-    describe(&game.snapshot(), phase, table, cap)
+    describe(&game.snapshot(), phase, table, cap, swaps)
 }
 
 /// `ShopActionsWrapper.over_cap` (per episode): shop-phase observations whose table is longer than the cap.

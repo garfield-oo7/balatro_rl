@@ -217,6 +217,7 @@ class RunWrapper(gym.Wrapper):
         r_step: float = -0.02,
         r_truncation: float = 0.0,
         max_agent_steps: int | None = None,
+        shop_swaps: bool = False,
     ) -> None:
         super().__init__(env)
         self.mask_idle = mask_idle
@@ -232,6 +233,15 @@ class RunWrapper(gym.Wrapper):
         self._last_obs = None
         self._agent_steps = 0
         self._action_counts: Counter[str] = Counter()
+        # shop08 (scripts/shop_swap_rule.py): agent SwapJokersLeft in the shop, capped per visit; None with the flag off
+        self.shop_swaps = shop_swaps
+        self.swaps = None
+        self.last_swap_undo = False
+        if shop_swaps:
+            import shop_swap_rule as ssr
+            if not mask_idle:
+                raise ValueError("shop_swaps needs mask_idle (the rule replaces the idle masking)")
+            self.swaps = ssr.SwapCounter()
 
     # --- state helpers -------------------------------------------------
     def _ante(self) -> int:
@@ -268,7 +278,30 @@ class RunWrapper(gym.Wrapper):
                     mask[i] = False
             if BELL_GUARD:
                 bell_guard(mask, table, forced, self.cache.game)
+        if self.swaps is not None:                    # shop08: the flag-on rule; fails closed (raises)
+            import shop_swap_rule as ssr
+            mask = ssr.agent_mask(mask, [int(fa.action_type) for fa in table], self._phase(), self.swaps.k)
         return mask
+
+    def _observe_swaps(self) -> None:
+        """shop08: the visit counter sees every decision state (after reset and after every step, scripted ones too)."""
+        if self.swaps is not None:
+            phase = self._phase()
+            types = [int(fa.action_type) for fa in self.env._action_table] if phase == "shop" else None  # noqa: SLF001
+            self.swaps.observe(phase, types, int(self.action_space.n))
+
+    def _took_swap(self, action: int) -> None:
+        """shop08: count the agent's action (scripted steps never reach here); a Left reads the exchanged sort_ids."""
+        if self.swaps is None:
+            return
+        import shop_swap_rule as ssr
+        fa = self.env._action_table[int(action)]  # noqa: SLF001
+        pair = None
+        if int(fa.action_type) == ssr.SWAP_LEFT:
+            import rust_shop_state as rs3
+            sids = [int(c["sort_id"]) for c in rs3.snapshot_of(self.cache).d["areas"]["jokers"]]
+            pair = ssr.left_pair(sids, int(fa.entity_target))
+        self.last_swap_undo = self.swaps.took(int(fa.action_type), pair)
 
     def reset(self, **kwargs):
         obs, info = self.env.reset(**kwargs)
@@ -280,6 +313,9 @@ class RunWrapper(gym.Wrapper):
         self._won = False
         self._agent_steps = 0
         self._action_counts = Counter()
+        if self.swaps is not None:
+            self.swaps.reset()
+            self._observe_swaps()
         return obs, info
 
     def _episode_end_info(self, info: dict[str, Any], won: bool) -> dict[str, Any]:
@@ -288,6 +324,8 @@ class RunWrapper(gym.Wrapper):
         info["run/won"] = won
         info["run/agent_steps"] = self._agent_steps
         info["run/action_counts"] = dict(self._action_counts)   # agent steps by jackdaw action type name
+        if self.swaps is not None:                    # shop08: the episode's agent-swap counts (flag on only)
+            info.update(self.swaps.readout("swap"))
         return info
 
     def _dead_end_record(self, action: int) -> dict[str, Any]:
@@ -314,10 +352,12 @@ class RunWrapper(gym.Wrapper):
             info = self._episode_end_info({"run/dead_end": self._dead_end_record(int(action))}, False)
             return self._last_obs, float(self.r_step), False, True, info
         if not self.scripted:                          # note 8: the agent's own decision
+            self._took_swap(action)
             self._agent_steps += 1
             self._action_counts[ActionType(int(self.env._action_table[int(action)].action_type)).name] += 1  # noqa: SLF001
         obs, _, terminated, truncated, info = self.env.step(action)
         self.cache.invalidate()
+        self._observe_swaps()
         self._last_obs = obs
         phase, ante = self._phase(), self._ante()
         reward = 0.0 if self.scripted else self.r_step

@@ -114,16 +114,17 @@ class NativeVecEnv(VecEnv):
 
     def __init__(self, seed_prefixes: Sequence[str], honest_menu: bool = True, discard_menu: bool = False,
                  actions: int = 500, max_steps: int = 600, discard_draws: int = 6, threads: int | None = None,
-                 rng_seeds: Sequence[int | None] | None = None, shop_actions: bool = False, shop_cap: int | None = None):
+                 rng_seeds: Sequence[int | None] | None = None, shop_actions: bool = False, shop_cap: int | None = None,
+                 shop_swaps: bool = False):
         n = len(seed_prefixes)
         if threads is None:
             threads = max(1, min(n, os.cpu_count() or 1))
         self._vec = _native.NativeVecEnv(list(seed_prefixes), actions, max_steps, honest_menu, discard_menu,
                                          discard_draws, threads, None if rng_seeds is None else list(rng_seeds),
-                                         shop_actions, (shop_cap or SHOP_ROWS) if shop_actions else None)
+                                         shop_actions, (shop_cap or SHOP_ROWS) if shop_actions else None, shop_swaps)
         self.envs = [NativeEnvSlot(self._vec, i, seed_prefix=p, honest_menu=honest_menu, discard_menu=discard_menu,
                                    actions=actions, max_steps=max_steps, discard_draws=discard_draws,
-                                   shop_actions=shop_actions, shop_cap=shop_cap)
+                                   shop_actions=shop_actions, shop_cap=shop_cap, shop_swaps=shop_swaps)
                      for i, p in enumerate(seed_prefixes)]
         env = self.envs[0]
         super().__init__(n, env.observation_space, env.action_space)
