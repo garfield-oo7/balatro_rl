@@ -66,7 +66,7 @@ SHOP_KEYS += ("am/bound", "am/visits_bound", "am/reroll", "am/buy", "am/sell_jok
               "am/open", "am/other")
 # per-phase action shares logged every rollout (audit item 14): share of the agent's steps by jackdaw action type
 ACTION_SHARE_TYPES = ("PlayHand", "Discard", "SelectBlind", "SkipBlind", "CashOut", "Reroll", "NextRound", "SkipPack", "BuyCard",
-                      "SellJoker", "SellConsumable", "UseConsumable", "RedeemVoucher", "OpenBooster", "PickPackCard"
+                      "SellJoker", "SellConsumable", "UseConsumable", "RedeemVoucher", "OpenBooster", "PickPackCard")
 # shop08 (scripts/shop_swap_rule.py): joker swap shares, and per-episode agent swaps / agent steps without swaps, from
 # run/action_counts in every run (one completed-episode buffer with run/agent_steps; S2 reads agent_steps_noswap,
 # shop02_checks.stop --s2-noswap); the swap layer's own readouts are present only when it runs
