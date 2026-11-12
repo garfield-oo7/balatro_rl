@@ -15,14 +15,14 @@ the Linux box only; no Python, training or panel games. `D/` = `data/jackdaw_0.2
 - Entry 48's proposal (main `site/lab_notebook.html:1736-1737`, not a decision): read the cap-hit and undo traces first,
   with no training. If they show undirected churn, a later pass could give each swap row a feature that scores the board
   after the move (for example AO's S), as a feature, not a reward, with AO on at evaluation. No higher cap.
-- The owner's shop08 approval: "start with 10, increase it later on if required" (`owner_questions.md:378`). A raise
+- The owner's shop08 approval: "start with 10, increase it later on if required" (`owner_questions.md:377`). A raise
   is a later-pass change, read from the cap-hit and undo logs.
 
 ## 1. The trace read entry 48 asked for (done here with awk; no training)
 
 Source: `D/shop08r_sK+shopAO/swaps.csv` (one row per agent swap) and `visits.csv` (columns from
 `scripts/shop_swap_rule.py:235-236`; `acquisition_changes` = joker additions and removals during the visit,
-`net_reorder` = the jokers kept through the visit leave in a different order, `:218-231`).
+`net_reorder` = the jokers kept through the visit leave in a different order, `:217-231`).
 
 **1a. Every undo is in a cap-hit visit, and every cap-hit visit ends in a two-state loop.**
 
@@ -40,32 +40,35 @@ rows for seed 100004 at steps 108-117): one move, then Left at the same index ni
 `visits.csv` records net_reorder 0 for that visit.
 
 **1b. Why a loop can only end at the cap.** An undo is the same Left(j) taken twice: Left(j) is its own inverse
-(`scripts/shop_swap_rule.py:23-24`; `shop08_plan.md:91-93`). The swap row describes only the moving joker, its
+(`scripts/shop_swap_rule.py:23-24`; `shop08_plan.md:81-84`). The swap row describes only the moving joker, its
 slot and key (`shop08_plan.md:128-137`), with no neighbour block (`:143-147`). Nothing in the row or the mask shows how
 many swaps the visit has used or what the last action was (the counter lives in the wrapper and only masks at 10:
-`scripts/balatro_wrappers.py:236-244, 291-296`). The policy has no memory, and greedy play takes the top action each
+`scripts/balatro_wrappers.py:236-244, 280-290`). The policy has no memory, and greedy play takes the top action each
 time. If the head ranks "move the right-hand joker of this pair left" first in both orders of the pair, greedy play
 alternates until the mask closes. Sampled training play breaks such loops by chance, which fits the lower training undo
 shares (20 / 13 / 7%; not a matched comparison, `R/readouts.txt` and `R/RESULTS.md`).
 So the loop is a property of a memoryless greedy policy with no counter. It shows the head does not judge the board after
 the move. It is not evidence that a larger cap would help: a larger cap only makes the loop longer.
 
-**1c. Were the kept moves directed?** With AO on, AO ordered the board at the previous exit (Antes 3-8), so a visit
-with no joker bought or sold enters already in an order AO scores highest. A net reorder in such a visit can only keep
-S (a tie) or lower it. AO-fired exits, `visits.csv`, by group:
+**1c. Were the kept moves directed?** With AO on, AO usually ordered the board at the previous exit (Antes 3-8), so a
+visit with no joker bought or sold usually enters in an order AO scores highest. Not always: in visits with neither
+swaps nor buys AO still raised S at 1% of exits (scaling jokers change S between visits; Ante 3's first visit follows
+no AO exit). AO-fired exits from `ao_firings.csv` (`changed`, `s_before`, `s_after`), joined on deal and visit to
+`visits.csv` (visit = row number within the deal; all firings matched):
 
-| AO changed the order at exit / AO-fired exits | s1 | s2 | s3 |
+| AO at exit: changed with S raised / changed at equal S (tie-break) / AO-fired exits | s1 | s2 | s3 |
 |---|---|---|---|
-| No agent swap, no acquisition | 22 / 1796 (1.2%) | 17 / 1709 (1.0%) | 20 / 1831 (1.1%) |
-| Agent net reorder, no acquisition | 15 / 122 (12%) | 17 / 106 (16%) | 0 / 20 (0%) |
-| No agent swap, with acquisition | 131 / 912 (14%) | 111 / 854 (13%) | 133 / 1056 (13%) |
-| Agent net reorder, with acquisition | 13 / 87 (15%) | 8 / 35 (23%) | 5 / 20 (25%) |
+| No agent swap, no acquisition | 21 / 1 / 1796 | 17 / 0 / 1709 | 20 / 0 / 1831 |
+| Agent net reorder, no acquisition | 10 / 5 / 122 | 13 / 4 / 106 | 0 / 0 / 20 |
+| No agent swap, with acquisition | 124 / 7 / 912 | 106 / 5 / 854 | 126 / 7 / 1056 |
+| Agent net reorder, with acquisition | 11 / 2 / 87 | 8 / 0 / 35 | 5 / 0 / 20 |
 
-Reading: in visits without buys or sales, 84-100% of the agent's net reorders moved between orders AO scores equally
-(S-neutral), and 0-16% left an order AO had to repair (S-lower). By AO's yardstick the kept moves are not directed;
-with AO on they have nothing to add in Antes 3-8. Whether the moves were directed with AO off (Antes 1-2, the r_off
-cells) needs S computed from the boards: the swaps.csv boards are sort_ids only, so that read needs a replay on the Mac
-(not done). The r_off minus c_off contrast is -0.029 [-0.317, +0.259] (`R/readouts.txt:29`).
+AO never lowered S. Reading: in visits without buys or sales, the agent's net reorders left an order with a lower S
+than AO's best at 8% / 12% / 0% of exits, against about 1% without agent swaps; the rest were already at AO's best S.
+By AO's yardstick the kept moves did not raise S, and with AO on they had nothing to add in Antes 3-8; a few lowered
+it, and AO repaired those. Whether the moves were directed with AO off (Antes 1-2, the r_off cells) needs S computed from
+the boards: the swaps.csv boards are sort_ids only, so that read needs a replay on the Mac (not done). The r_off minus
+c_off contrast is -0.029 [-0.317, +0.259] (`R/readouts.txt:29`).
 
 **1d. Not read here.** Nearby buys and sales around cap visits beyond the counts above; whether the looping pair is a
 tie under S. Neither changes 1a-1c.
@@ -75,11 +78,12 @@ tie under S. Neither changes 1a-1c.
 - Lost blinds (`D/shop08{c,r}_sK+shopAO/blinds.csv`, outcome not beaten; Sol close-out r2 finding 1 reproduces these):
   each copy loses one blind in 293-297 of 300 games, always with no hands left, at a mean 0.68-0.71 of the target;
   233-262 with at least five jokers; 180-196 on a Boss (about 60%).
-- Money at the loss (awk, lost blinds, column `dollars_end`): mean $60-65; at least $25 in 245-255 of about 295, at
-  least $50 in 186-196. Interest stops at $25 (`shop07_facts.md:86`).
+- Money at the loss (awk, lost blinds, column `dollars_end`, all six AO cells): mean $60 / $65 / $64 (control) and
+  $65 / $80 / $73 (treatment); at least $25 in 245-268 of about 295, at least $50 in 186-240. Interest stops at $25
+  (`shop07_facts.md:86`).
 - Shop money and spending per visit (control s1, `visits.csv`): money in $49 / $67 / $80 / $98 / $109 at Antes 4-8;
   rerolls 0.5-1.3 per visit; joker buys fall from 0.40 to 0.21 per visit; planet buys 0.08-0.28 per visit; packs opened
-  0.02-0.06 per visit from Ante 3 on. Offers are not logged, so these have no denominator.
+  0.00-0.06 per visit from Ante 3 on (0.00 at Ante 8). Offers are not logged, so these have no denominator.
 - Hand mix, Antes 5-8 (shop07 G1, `shop07_facts.md` section 2): Pair 32-34%, High Card 17-28%, Two Pair 20-30% in
   beaten and lost blinds alike; each type scores far less per hand in lost blinds (Pair 0.42 vs 0.19 of the target).
   Losses keep 1.3-2.1 discards on average (awk, `discards_left`, shop08 cells).
@@ -124,6 +128,10 @@ cannot reach the 50% Blue Deck bar on its own.
 - So a training pass whose true gain is below about 0.3 blinds will very likely come back NO MEASURED READING again.
   Five copies per arm would narrow it to roughly 0.24 (sqrt(3/5) scaling, an estimate); a 600-deal panel to roughly
   0.22 (it changes the fixed panel; earlier agents are not paired on the new deals).
+- Where copies come from: every Rust-era copy K continues one lineage, ft01_sK (pre-Rust hand play) -> shop01/shop01b
+  (DAgger clone of shop C) -> shop02 -> shop03 -> shop04c -> shop08c (README rows shop01-shop04, shop08). Copies 4 and 5
+  would need either new lineages rebuilt from ft01 (pre-Rust DAgger tooling, not ported: `shop08_facts.md:176-184`) or
+  extra training seeds branched from the same three parents (cheap, but not independent copies). Neither is costed.
 
 ## 6. Open items from earlier rounds
 
@@ -146,7 +154,14 @@ cannot reach the 50% Blue Deck bar on its own.
 - Two-arm training pass, 3 + 3 copies x 1M steps, with gates: about 1 h 5 min (`shop08_facts.md:243`; shop08 trained
   07:20-08:03Z).
 - 12-cell panel with the recorder (A and AO, six models): about 22 min (`R/RESULTS.md`, 08:10-08:32Z).
-- LH on 900 games: 2.6-4.3 h with the Mac busy (round 9 facts; pilot 340 s per 20 games at W=10). An LH+AO arm reuses
-  the frozen LH and AO code; its cost is LH's plus AO's small overhead (estimate).
+- LH on 900 games: 2.6-4.3 h with the Mac busy (round 9 facts; pilot 340 s per 20 games at W=10).
+- An LH+AO arm does not exist. Arms are flag sets (`scripts/rust_scripted_shop.py:46, 68-69`: `AO` = `ao=True`, `LH` =
+  `lh=True`), and the player reads both flags (`:477-480`), so a combined arm is a small build: an `ARMS` entry, tests
+  that the two rules do not interfere (AO at shop exits, LH in hands from Ante 5), a pre-registration and a Sol review.
+  Its run costs about LH's (estimate).
+- **On the shop04c finals the other three cells of a 2x2 are already recorded**: arm A (`shop04c_sK+ownshopG0`),
+  AO (`shop04c_sK+shopAO`), LH (`shop04c_sK+shopLH`) in `D/`. One new LH+AO cell there gives LH+AO minus AO, LH+AO minus
+  LH and the LH x AO interaction. On the shop08c finals only A and AO are recorded (`D/shop08c_sK+{ownshop,shopAO}`), so
+  the same readout would also need a new LH cell (a second 2.6-4.3 h run).
 - Late-game starts, honest observation, LH teacher labels: build or label cost not measured (labels about 6-9.5 h wall,
   section 3).

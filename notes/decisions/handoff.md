@@ -1,3 +1,19 @@
+# Handoff (updated 12 Nov 2026 by the shop09 questions thread)
+
+## Current: round 10 asked, waiting on the owner; nothing built or run
+- shop08 is CLOSED (section below). This thread owns plan step 11: facts -> one round -> plan -> Sol council -> owner
+  approval -> launch a build thread.
+- Facts: `notes/decisions/shop09_facts.md` (swap-trace read with awk: every undo is in a cap-hit visit, each one a
+  two-state loop that only the cap ends; kept moves never raised AO's S; failure profile; levers tried; win ceiling 1-2%;
+  resolution +/-0.11 test-time vs +/-0.31 trained; LH+AO 2x2 on the shop04c finals needs one new cell).
+- Round 10 (7 questions): `notes/decisions/owner_questions.md` "Round 10". Recommendations: Q1 A (LH+AO measurement, no
+  training), Q2 A (park learned reordering, no cap raise), Q3 A (shop04c finals), Q4 A, Q5 D, Q6 C, Q7 free answer.
+  Questions advisor: built-in advisor tool (Fable).
+- Next: record answers; write `notes/decisions/shop09_plan.md` if a pass is chosen; fresh Sol plan council; owner
+  approval; then launch the build thread (Opus 5.5 medium). Machines: nothing runs; Mac `~/jru/wt_launch` clean at 4bbcc87.
+
+The shop08 build-thread handoff follows, unchanged.
+
 # Handoff (updated 12 Nov 2026 by the shop08 build thread mcp:3abfd0a1, close)
 
 ## Current: shop08 CLOSED: NO MEASURED READING (-0.040 [-0.345, +0.265]); next: the questions round for the next pass
