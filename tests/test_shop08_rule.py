@@ -221,7 +221,8 @@ def test_swap_layer_on_native_vector():
                 ends += 1
                 readouts.append({k: infos[i][k] for k in ssr.READOUT_KEYS})
     assert ends > 0 and all(set(r) == set(ssr.READOUT_KEYS) for r in readouts)
-    # random play rarely reaches a shop with two jokers; the layer's swap path is covered by the parity tests
+    # random play rarely reaches a shop with two jokers; the layer's swap path against RunWrapper (cap, pack
+    # excursion, new visit, autoreset, exact readouts) is tests/test_shop08_layer.py
     assert sum(r["swap/agent_swaps"] for r in readouts) <= swaps
 
 
