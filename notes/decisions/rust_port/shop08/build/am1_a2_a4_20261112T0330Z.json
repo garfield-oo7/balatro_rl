@@ -1,0 +1,2711 @@
+{
+ "plan": "notes/decisions/shop08_plan.md section 4 A2, A3a, A3b, A4",
+ "created_utc": "2026-11-12T03:31:55Z",
+ "thresholds": {
+  "m1_logit_tol": 1e-05,
+  "near_tie": 0.0001,
+  "mass_escalate_below": 0.005,
+  "greedy_swap_escalate_above_pct": 25,
+  "a4_amendment_above_pct": 5,
+  "calibration_target": 0.02,
+  "calibration_tol": 1e-05
+ },
+ "attention": [],
+ "summary": {
+  "s1": {
+   "A2_pass": true,
+   "A3a_fail": [],
+   "A3_escalate": [],
+   "A3b_fail": false,
+   "A4_amendment": false
+  },
+  "s2": {
+   "A2_pass": true,
+   "A3a_fail": [],
+   "A3_escalate": [],
+   "A3b_fail": false,
+   "A4_amendment": false
+  },
+  "s3": {
+   "A2_pass": true,
+   "A3a_fail": [],
+   "A3_escalate": [],
+   "A3b_fail": false,
+   "A4_amendment": false
+  }
+ },
+ "verdicts": {
+  "s1": {
+   "A2": {
+    "m0_ok": true,
+    "states": 2285,
+    "action_mismatches": 0,
+    "max_legal_logit_diff": 0.0,
+    "max_legal_logprob_diff": 0.0,
+    "lockstep_complete": true,
+    "hash_mismatches": 0,
+    "invariant_failures": 0,
+    "mask_relation_breaks": 0,
+    "obs_breaks": 0,
+    "swap_col_breaks": 0,
+    "other_failures": 0,
+    "pass": true
+   },
+   "A3a": {
+    "shop_states": 762,
+    "set1_2plus_jokers": 701,
+    "set2_represented_swap": 701,
+    "set3_2plus_no_swap": 0,
+    "set3_share_of_set1": 0.0,
+    "set2_mean_swap_mass": 0.019999996506495688,
+    "set2_mass": {
+     "mean": 0.019999996506495688,
+     "median": 4.350493822025268e-06,
+     "min": 3.469396133177984e-21,
+     "max": 0.9999517733375324,
+     "exact_zero": 0,
+     "below_1e-12": 22,
+     "below_1e-6": 295,
+     "quantiles": {
+      "q0": 3.469396133177984e-21,
+      "q0.01": 4.11281573952197e-14,
+      "q0.05": 5.7575263232093025e-12,
+      "q0.1": 6.284063238532858e-11,
+      "q0.25": 8.016303016028879e-09,
+      "q0.5": 4.350493822025268e-06,
+      "q0.75": 0.00011489381254605025,
+      "q0.9": 0.0032867971988277023,
+      "q0.95": 0.029918544586104927,
+      "q0.99": 0.8518144104431473,
+      "q1": 0.9999517733375324
+     },
+     "margin_swap_vs_best_other_quantiles": {
+      "q0": -47.11030292510986,
+      "q0.01": -30.895151138305664,
+      "q0.05": -25.995277404785156,
+      "q0.1": -23.597888946533203,
+      "q0.25": -18.586219787597656,
+      "q0.5": -12.576717376708984,
+      "q0.75": -9.184268951416016,
+      "q0.9": -5.871805191040039,
+      "q0.95": -3.434406280517578,
+      "q0.99": 1.9972572326660156,
+      "q1": 10.525581359863281
+     },
+     "margin_no_other_legal": 0,
+     "mean_legal_swaps_per_state": 3.4165477888730384
+    },
+    "greedy_changed": 11,
+    "greedy_changed_share": 0.015691868758915834,
+    "greedy_swap": 11,
+    "greedy_swap_share": 0.015691868758915834,
+    "exact_ties": 0,
+    "near_ties_1e-4": 0,
+    "argmax_vs_predict_new": 0,
+    "set3_metrics": "N/A (set 3 empty)",
+    "jokers_hist_set1": {
+     "2": 49,
+     "3": 44,
+     "4": 174,
+     "5": 434
+    },
+    "fail": [],
+    "calibration_target": 0.02,
+    "calibration_abs_error": 3.4935043122241716e-09,
+    "escalate": []
+   },
+   "A4": {
+    "set1": 701,
+    "over_32": 0,
+    "share": 0.0,
+    "amendment": false
+   },
+   "A3b": {
+    "games": 20,
+    "games_complete": 20,
+    "invariant_failures": 0,
+    "truncations": 0,
+    "dead_ends": 0,
+    "wins": 0,
+    "blinds_mean": 15.2,
+    "blinds": [
+     14,
+     22,
+     14,
+     14,
+     11,
+     16,
+     17,
+     14,
+     19,
+     17,
+     12,
+     16,
+     13,
+     14,
+     13,
+     17,
+     14,
+     16,
+     17,
+     14
+    ],
+    "steps_mean": 117.15,
+    "steps_max": 164,
+    "shop_visits": 304,
+    "agent_swaps": 66,
+    "visits_with_swaps": 11,
+    "visits_at_cap": 6,
+    "undos": 38,
+    "swaps_per_visit_all": 0.21710526315789475,
+    "swaps_per_visit_with_swaps": 6.0,
+    "max_swaps_in_a_visit": 10,
+    "games_with_a_swap": 8,
+    "over_cap_rows": 0,
+    "forbidden_swaps_taken": 0,
+    "swaps_at_index_32_plus": 0,
+    "fail": false
+   }
+  },
+  "s2": {
+   "A2": {
+    "m0_ok": true,
+    "states": 2192,
+    "action_mismatches": 0,
+    "max_legal_logit_diff": 0.0,
+    "max_legal_logprob_diff": 0.0,
+    "lockstep_complete": true,
+    "hash_mismatches": 0,
+    "invariant_failures": 0,
+    "mask_relation_breaks": 0,
+    "obs_breaks": 0,
+    "swap_col_breaks": 0,
+    "other_failures": 0,
+    "pass": true
+   },
+   "A3a": {
+    "shop_states": 765,
+    "set1_2plus_jokers": 706,
+    "set2_represented_swap": 706,
+    "set3_2plus_no_swap": 0,
+    "set3_share_of_set1": 0.0,
+    "set2_mean_swap_mass": 0.01999999954627526,
+    "set2_mass": {
+     "mean": 0.01999999954627526,
+     "median": 5.19949552779503e-06,
+     "min": 2.4098566028574415e-16,
+     "max": 0.9904316054997336,
+     "exact_zero": 0,
+     "below_1e-12": 37,
+     "below_1e-6": 297,
+     "quantiles": {
+      "q0": 2.4098566028574415e-16,
+      "q0.01": 4.0862227395847624e-15,
+      "q0.05": 8.217490440165063e-13,
+      "q0.1": 2.12653166217418e-11,
+      "q0.25": 1.308846640754854e-08,
+      "q0.5": 5.19949552779503e-06,
+      "q0.75": 0.00019510416247724092,
+      "q0.9": 0.0043799425229798135,
+      "q0.95": 0.039911765187897685,
+      "q0.99": 0.8171024835937641,
+      "q1": 0.9904316054997336
+     },
+     "margin_swap_vs_best_other_quantiles": {
+      "q0": -36.51941680908203,
+      "q0.01": -32.989868354797366,
+      "q0.05": -27.93778419494629,
+      "q0.1": -24.85807228088379,
+      "q0.25": -18.4674711227417,
+      "q0.5": -12.327384948730469,
+      "q0.75": -8.576525688171387,
+      "q0.9": -5.5540313720703125,
+      "q0.95": -3.0799925327301025,
+      "q0.99": 1.6179832458496266,
+      "q1": 4.647468566894531
+     },
+     "margin_no_other_legal": 0,
+     "mean_legal_swaps_per_state": 3.4376770538243626
+    },
+    "greedy_changed": 13,
+    "greedy_changed_share": 0.018413597733711047,
+    "greedy_swap": 13,
+    "greedy_swap_share": 0.018413597733711047,
+    "exact_ties": 0,
+    "near_ties_1e-4": 0,
+    "argmax_vs_predict_new": 0,
+    "set3_metrics": "N/A (set 3 empty)",
+    "jokers_hist_set1": {
+     "2": 49,
+     "3": 57,
+     "4": 150,
+     "5": 436,
+     "6": 14
+    },
+    "fail": [],
+    "calibration_target": 0.02,
+    "calibration_abs_error": 4.5372474180571665e-10,
+    "escalate": []
+   },
+   "A4": {
+    "set1": 706,
+    "over_32": 0,
+    "share": 0.0,
+    "amendment": false
+   },
+   "A3b": {
+    "games": 20,
+    "games_complete": 20,
+    "invariant_failures": 0,
+    "truncations": 0,
+    "dead_ends": 0,
+    "wins": 0,
+    "blinds_mean": 14.75,
+    "blinds": [
+     15,
+     9,
+     19,
+     14,
+     16,
+     14,
+     13,
+     14,
+     19,
+     17,
+     13,
+     15,
+     14,
+     14,
+     16,
+     17,
+     11,
+     15,
+     17,
+     13
+    ],
+    "steps_mean": 109.1,
+    "steps_max": 140,
+    "shop_visits": 295,
+    "agent_swaps": 20,
+    "visits_with_swaps": 9,
+    "visits_at_cap": 0,
+    "undos": 0,
+    "swaps_per_visit_all": 0.06779661016949153,
+    "swaps_per_visit_with_swaps": 2.2222222222222223,
+    "max_swaps_in_a_visit": 4,
+    "games_with_a_swap": 9,
+    "over_cap_rows": 0,
+    "forbidden_swaps_taken": 0,
+    "swaps_at_index_32_plus": 0,
+    "fail": false
+   }
+  },
+  "s3": {
+   "A2": {
+    "m0_ok": true,
+    "states": 2261,
+    "action_mismatches": 0,
+    "max_legal_logit_diff": 0.0,
+    "max_legal_logprob_diff": 0.0,
+    "lockstep_complete": true,
+    "hash_mismatches": 0,
+    "invariant_failures": 0,
+    "mask_relation_breaks": 0,
+    "obs_breaks": 0,
+    "swap_col_breaks": 0,
+    "other_failures": 0,
+    "pass": true
+   },
+   "A3a": {
+    "shop_states": 771,
+    "set1_2plus_jokers": 709,
+    "set2_represented_swap": 709,
+    "set3_2plus_no_swap": 0,
+    "set3_share_of_set1": 0.0,
+    "set2_mean_swap_mass": 0.02000000337790111,
+    "set2_mass": {
+     "mean": 0.02000000337790111,
+     "median": 1.2484304220602881e-08,
+     "min": 1.256627371653656e-23,
+     "max": 0.9938059334823544,
+     "exact_zero": 0,
+     "below_1e-12": 31,
+     "below_1e-6": 520,
+     "quantiles": {
+      "q0": 1.256627371653656e-23,
+      "q0.01": 7.071413882768649e-18,
+      "q0.05": 1.6132430076950918e-12,
+      "q0.1": 1.2756788440387322e-11,
+      "q0.25": 4.092238055158757e-10,
+      "q0.5": 1.2484304220602881e-08,
+      "q0.75": 1.3432977734568284e-06,
+      "q0.9": 0.0006837859433170844,
+      "q0.95": 0.04576271363765673,
+      "q0.99": 0.7925646616805153,
+      "q1": 0.9938059334823544
+     },
+     "margin_swap_vs_best_other_quantiles": {
+      "q0": -52.73102569580078,
+      "q0.01": -39.45756383895874,
+      "q0.05": -27.477151107788085,
+      "q0.1": -25.485039520263673,
+      "q0.25": -22.019128799438477,
+      "q0.5": -18.37413740158081,
+      "q0.75": -13.741506099700928,
+      "q0.9": -7.227184581756591,
+      "q0.95": -3.1591918945312494,
+      "q0.99": 1.0732126617431512,
+      "q1": 5.105295181274414
+     },
+     "margin_no_other_legal": 0,
+     "mean_legal_swaps_per_state": 3.464033850493653
+    },
+    "greedy_changed": 11,
+    "greedy_changed_share": 0.015514809590973202,
+    "greedy_swap": 11,
+    "greedy_swap_share": 0.015514809590973202,
+    "exact_ties": 0,
+    "near_ties_1e-4": 0,
+    "argmax_vs_predict_new": 0,
+    "set3_metrics": "N/A (set 3 empty)",
+    "jokers_hist_set1": {
+     "2": 43,
+     "3": 58,
+     "4": 150,
+     "5": 443,
+     "6": 15
+    },
+    "fail": [],
+    "calibration_target": 0.02,
+    "calibration_abs_error": 3.377901108131409e-09,
+    "escalate": []
+   },
+   "A4": {
+    "set1": 709,
+    "over_32": 0,
+    "share": 0.0,
+    "amendment": false
+   },
+   "A3b": {
+    "games": 20,
+    "games_complete": 20,
+    "invariant_failures": 0,
+    "truncations": 0,
+    "dead_ends": 0,
+    "wins": 0,
+    "blinds_mean": 14.95,
+    "blinds": [
+     17,
+     4,
+     16,
+     14,
+     17,
+     15,
+     17,
+     14,
+     20,
+     17,
+     13,
+     11,
+     13,
+     17,
+     14,
+     23,
+     11,
+     15,
+     17,
+     14
+    ],
+    "steps_mean": 114.8,
+    "steps_max": 159,
+    "shop_visits": 299,
+    "agent_swaps": 35,
+    "visits_with_swaps": 9,
+    "visits_at_cap": 2,
+    "undos": 11,
+    "swaps_per_visit_all": 0.11705685618729098,
+    "swaps_per_visit_with_swaps": 3.888888888888889,
+    "max_swaps_in_a_visit": 10,
+    "games_with_a_swap": 7,
+    "over_cap_rows": 0,
+    "forbidden_swaps_taken": 0,
+    "swaps_at_index_32_plus": 0,
+    "fail": false
+   }
+  }
+ },
+ "env": {
+  "python": "/Users/garfield007/jru/venvs/py-rust023/bin/python",
+  "platform": "macOS-27.0.1-arm64-arm-64bit-Mach-O",
+  "packages": {
+   "jackdaw": "0.2.3",
+   "stable-baselines3": "2.9.0",
+   "sb3-contrib": "2.9.0",
+   "torch": "2.14.1",
+   "gymnasium": "1.4.0",
+   "numpy": "2.5.4"
+  },
+  "code_sha256": {
+   "shop08_acceptance.py": "bcd98fff90c39432608b89c084d3ee173f9681a833537d520c17a1ffa90dcd5c",
+   "shop08_migrate.py": "74ada432a3c5be5f61f2048a6602bcc88daf1a7fdc542ffa478a7ee3a5334567",
+   "shop08_calibrate.py": "89bbb98ddac733e0e0504faa0519d7fbd24032052b9a71f04eb86a87d3479f0e",
+   "shop02_checks.py": "566cc42349c640007a460799ee0cfa813fd918cd9a57954937ea1204e751a62b",
+   "shop_swap_rule.py": "fb388ca7c4251e59955dd672a6a61e62cd6775f1cb6c1ae1d9c78b71bb97341c",
+   "balatro_wrappers.py": "dea081e54dbf911702bc0140271062f9528f0230e9478f086a57de4ed447ed2a",
+   "rust_shop_view.py": "509ff4c90741d00b31bb95a144523855f14bd4b0a53ff744b259aff7831ab985",
+   "shop_view.py": "691028cf2e5098f5af94d659a6359e207ca1142f534f3748f3a7123812e39ab2",
+   "shop_head.py": "a40de26ad6edcb090b094c02de774628a46f3d60ceac8d9fb5f1ae48d9351415",
+   "evaluate.py": "56ef80245c8ec899a0e4219c363f13f92af5102cd418d1ce77f5db5bdd49b356"
+  }
+ },
+ "copies": [
+  {
+   "copy": 1,
+   "old": {
+    "path": "/Users/garfield007/jru/wt_launch/runs/jackdaw_0.2.3+scoreapi.597d581/shop04c_s1/final.zip",
+    "sha256": "4ef81db9d98a15b6ad6b5d63a0e314de22be1ab450bafdd36059186e34ba0dea"
+   },
+   "new": {
+    "path": "/Users/garfield007/jru/shop08_work/migrated_am1/shop08r_init_s1.zip",
+    "sha256": "f8cfc4936ac351af8bee7eedc41cb7075f7a660c30557badb44fe10bb8407f85"
+   },
+   "deals": [
+    797500,
+    797501,
+    797502,
+    797503,
+    797504,
+    797505,
+    797506,
+    797507,
+    797508,
+    797509,
+    797510,
+    797511,
+    797512,
+    797513,
+    797514,
+    797515,
+    797516,
+    797517,
+    797518,
+    797519
+   ],
+   "m0": {
+    "ok": true,
+    "num_timesteps": 3003392,
+    "start_expected": 3003392,
+    "optimizer_states": [
+     27,
+     28
+    ],
+    "n_params": [
+     27,
+     28
+    ],
+    "untrunk": {
+     "trunk_tensors": 11,
+     "moved_trunk": []
+    },
+    "swap_bias": {
+     "value": -22.20113182067871,
+     "float32_hex": "c1b19beb",
+     "adam_state": {
+      "step": 0.0,
+      "exp_avg": 0.0,
+      "exp_avg_sq": 0.0
+     }
+    },
+    "group_sizes": [
+     [
+      27
+     ],
+     [
+      28
+     ]
+    ],
+    "optimizer_index_of_shop_row": [
+     18,
+     19
+    ],
+    "optimizer_index_of_swap_bias": 1,
+    "zip_diff_differences": [
+     [
+      "data",
+      "observation_space.shop_actions",
+      true
+     ],
+     [
+      "policy.pth",
+      "<keys>",
+      true
+     ],
+     [
+      "policy.pth",
+      "shop_row.weight",
+      true
+     ],
+     [
+      "policy.pth",
+      "shop_swap_bias",
+      true
+     ],
+     [
+      "policy.optimizer.pth",
+      "param_groups[0].params",
+      true
+     ],
+     [
+      "policy.optimizer.pth",
+      "state indices",
+      true
+     ],
+     [
+      "policy.optimizer.pth",
+      "state[shop_row.weight].exp_avg",
+      true
+     ],
+     [
+      "policy.optimizer.pth",
+      "state[shop_row.weight].exp_avg_sq",
+      true
+     ],
+     [
+      "policy.optimizer.pth",
+      "state[shop_swap_bias]",
+      true
+     ]
+    ],
+    "zip_diff_unexpected": []
+   },
+   "swap_bias": {
+    "float32": -22.20113182067871,
+    "float32_hex": "c1b19beb"
+   },
+   "lockstep_seconds": 77.0,
+   "a3b_games": [
+    {
+     "deal": 797500,
+     "steps": 106,
+     "invariant_failure": null,
+     "bad_swaps": 0,
+     "swaps_at_32_plus": 0,
+     "truncated": false,
+     "won": false,
+     "blinds": 14,
+     "dead_end": false,
+     "agent_steps": 106,
+     "shop_visits": 14,
+     "agent_swaps": 0,
+     "visits_with_swaps": 0,
+     "visits_at_cap": 0,
+     "undos": 0,
+     "over_cap": 0,
+     "swaps_per_visit_with_swaps": []
+    },
+    {
+     "deal": 797501,
+     "steps": 152,
+     "invariant_failure": null,
+     "bad_swaps": 0,
+     "swaps_at_32_plus": 0,
+     "truncated": false,
+     "won": false,
+     "blinds": 22,
+     "dead_end": false,
+     "agent_steps": 152,
+     "shop_visits": 22,
+     "agent_swaps": 1,
+     "visits_with_swaps": 1,
+     "visits_at_cap": 0,
+     "undos": 0,
+     "over_cap": 0,
+     "swaps_per_visit_with_swaps": [
+      1
+     ]
+    },
+    {
+     "deal": 797502,
+     "steps": 100,
+     "invariant_failure": null,
+     "bad_swaps": 0,
+     "swaps_at_32_plus": 0,
+     "truncated": false,
+     "won": false,
+     "blinds": 14,
+     "dead_end": false,
+     "agent_steps": 100,
+     "shop_visits": 14,
+     "agent_swaps": 0,
+     "visits_with_swaps": 0,
+     "visits_at_cap": 0,
+     "undos": 0,
+     "over_cap": 0,
+     "swaps_per_visit_with_swaps": []
+    },
+    {
+     "deal": 797503,
+     "steps": 137,
+     "invariant_failure": null,
+     "bad_swaps": 0,
+     "swaps_at_32_plus": 0,
+     "truncated": false,
+     "won": false,
+     "blinds": 14,
+     "dead_end": false,
+     "agent_steps": 137,
+     "shop_visits": 14,
+     "agent_swaps": 10,
+     "visits_with_swaps": 1,
+     "visits_at_cap": 1,
+     "undos": 5,
+     "over_cap": 0,
+     "swaps_per_visit_with_swaps": [
+      10
+     ]
+    },
+    {
+     "deal": 797504,
+     "steps": 75,
+     "invariant_failure": null,
+     "bad_swaps": 0,
+     "swaps_at_32_plus": 0,
+     "truncated": false,
+     "won": false,
+     "blinds": 11,
+     "dead_end": false,
+     "agent_steps": 75,
+     "shop_visits": 11,
+     "agent_swaps": 0,
+     "visits_with_swaps": 0,
+     "visits_at_cap": 0,
+     "undos": 0,
+     "over_cap": 0,
+     "swaps_per_visit_with_swaps": []
+    },
+    {
+     "deal": 797505,
+     "steps": 149,
+     "invariant_failure": null,
+     "bad_swaps": 0,
+     "swaps_at_32_plus": 0,
+     "truncated": false,
+     "won": false,
+     "blinds": 16,
+     "dead_end": false,
+     "agent_steps": 149,
+     "shop_visits": 16,
+     "agent_swaps": 10,
+     "visits_with_swaps": 1,
+     "visits_at_cap": 1,
+     "undos": 8,
+     "over_cap": 0,
+     "swaps_per_visit_with_swaps": [
+      10
+     ]
+    },
+    {
+     "deal": 797506,
+     "steps": 164,
+     "invariant_failure": null,
+     "bad_swaps": 0,
+     "swaps_at_32_plus": 0,
+     "truncated": false,
+     "won": false,
+     "blinds": 17,
+     "dead_end": false,
+     "agent_steps": 164,
+     "shop_visits": 17,
+     "agent_swaps": 30,
+     "visits_with_swaps": 3,
+     "visits_at_cap": 3,
+     "undos": 19,
+     "over_cap": 0,
+     "swaps_per_visit_with_swaps": [
+      10,
+      10,
+      10
+     ]
+    },
+    {
+     "deal": 797507,
+     "steps": 105,
+     "invariant_failure": null,
+     "bad_swaps": 0,
+     "swaps_at_32_plus": 0,
+     "truncated": false,
+     "won": false,
+     "blinds": 14,
+     "dead_end": false,
+     "agent_steps": 105,
+     "shop_visits": 14,
+     "agent_swaps": 0,
+     "visits_with_swaps": 0,
+     "visits_at_cap": 0,
+     "undos": 0,
+     "over_cap": 0,
+     "swaps_per_visit_with_swaps": []
+    },
+    {
+     "deal": 797508,
+     "steps": 149,
+     "invariant_failure": null,
+     "bad_swaps": 0,
+     "swaps_at_32_plus": 0,
+     "truncated": false,
+     "won": false,
+     "blinds": 19,
+     "dead_end": false,
+     "agent_steps": 149,
+     "shop_visits": 19,
+     "agent_swaps": 0,
+     "visits_with_swaps": 0,
+     "visits_at_cap": 0,
+     "undos": 0,
+     "over_cap": 0,
+     "swaps_per_visit_with_swaps": []
+    },
+    {
+     "deal": 797509,
+     "steps": 114,
+     "invariant_failure": null,
+     "bad_swaps": 0,
+     "swaps_at_32_plus": 0,
+     "truncated": false,
+     "won": false,
+     "blinds": 17,
+     "dead_end": false,
+     "agent_steps": 114,
+     "shop_visits": 17,
+     "agent_swaps": 0,
+     "visits_with_swaps": 0,
+     "visits_at_cap": 0,
+     "undos": 0,
+     "over_cap": 0,
+     "swaps_per_visit_with_swaps": []
+    },
+    {
+     "deal": 797510,
+     "steps": 94,
+     "invariant_failure": null,
+     "bad_swaps": 0,
+     "swaps_at_32_plus": 0,
+     "truncated": false,
+     "won": false,
+     "blinds": 12,
+     "dead_end": false,
+     "agent_steps": 94,
+     "shop_visits": 12,
+     "agent_swaps": 0,
+     "visits_with_swaps": 0,
+     "visits_at_cap": 0,
+     "undos": 0,
+     "over_cap": 0,
+     "swaps_per_visit_with_swaps": []
+    },
+    {
+     "deal": 797511,
+     "steps": 151,
+     "invariant_failure": null,
+     "bad_swaps": 0,
+     "swaps_at_32_plus": 0,
+     "truncated": false,
+     "won": false,
+     "blinds": 16,
+     "dead_end": false,
+     "agent_steps": 151,
+     "shop_visits": 16,
+     "agent_swaps": 0,
+     "visits_with_swaps": 0,
+     "visits_at_cap": 0,
+     "undos": 0,
+     "over_cap": 0,
+     "swaps_per_visit_with_swaps": []
+    },
+    {
+     "deal": 797512,
+     "steps": 88,
+     "invariant_failure": null,
+     "bad_swaps": 0,
+     "swaps_at_32_plus": 0,
+     "truncated": false,
+     "won": false,
+     "blinds": 13,
+     "dead_end": false,
+     "agent_steps": 88,
+     "shop_visits": 13,
+     "agent_swaps": 0,
+     "visits_with_swaps": 0,
+     "visits_at_cap": 0,
+     "undos": 0,
+     "over_cap": 0,
+     "swaps_per_visit_with_swaps": []
+    },
+    {
+     "deal": 797513,
+     "steps": 106,
+     "invariant_failure": null,
+     "bad_swaps": 0,
+     "swaps_at_32_plus": 0,
+     "truncated": false,
+     "won": false,
+     "blinds": 14,
+     "dead_end": false,
+     "agent_steps": 106,
+     "shop_visits": 14,
+     "agent_swaps": 2,
+     "visits_with_swaps": 1,
+     "visits_at_cap": 0,
+     "undos": 0,
+     "over_cap": 0,
+     "swaps_per_visit_with_swaps": [
+      2
+     ]
+    },
+    {
+     "deal": 797514,
+     "steps": 89,
+     "invariant_failure": null,
+     "bad_swaps": 0,
+     "swaps_at_32_plus": 0,
+     "truncated": false,
+     "won": false,
+     "blinds": 13,
+     "dead_end": false,
+     "agent_steps": 89,
+     "shop_visits": 13,
+     "agent_swaps": 0,
+     "visits_with_swaps": 0,
+     "visits_at_cap": 0,
+     "undos": 0,
+     "over_cap": 0,
+     "swaps_per_visit_with_swaps": []
+    },
+    {
+     "deal": 797515,
+     "steps": 101,
+     "invariant_failure": null,
+     "bad_swaps": 0,
+     "swaps_at_32_plus": 0,
+     "truncated": false,
+     "won": false,
+     "blinds": 17,
+     "dead_end": false,
+     "agent_steps": 101,
+     "shop_visits": 17,
+     "agent_swaps": 1,
+     "visits_with_swaps": 1,
+     "visits_at_cap": 0,
+     "undos": 0,
+     "over_cap": 0,
+     "swaps_per_visit_with_swaps": [
+      1
+     ]
+    },
+    {
+     "deal": 797516,
+     "steps": 119,
+     "invariant_failure": null,
+     "bad_swaps": 0,
+     "swaps_at_32_plus": 0,
+     "truncated": false,
+     "won": false,
+     "blinds": 14,
+     "dead_end": false,
+     "agent_steps": 119,
+     "shop_visits": 14,
+     "agent_swaps": 2,
+     "visits_with_swaps": 2,
+     "visits_at_cap": 0,
+     "undos": 0,
+     "over_cap": 0,
+     "swaps_per_visit_with_swaps": [
+      1,
+      1
+     ]
+    },
+    {
+     "deal": 797517,
+     "steps": 122,
+     "invariant_failure": null,
+     "bad_swaps": 0,
+     "swaps_at_32_plus": 0,
+     "truncated": false,
+     "won": false,
+     "blinds": 16,
+     "dead_end": false,
+     "agent_steps": 122,
+     "shop_visits": 16,
+     "agent_swaps": 0,
+     "visits_with_swaps": 0,
+     "visits_at_cap": 0,
+     "undos": 0,
+     "over_cap": 0,
+     "swaps_per_visit_with_swaps": []
+    },
+    {
+     "deal": 797518,
+     "steps": 130,
+     "invariant_failure": null,
+     "bad_swaps": 0,
+     "swaps_at_32_plus": 0,
+     "truncated": false,
+     "won": false,
+     "blinds": 17,
+     "dead_end": false,
+     "agent_steps": 130,
+     "shop_visits": 17,
+     "agent_swaps": 10,
+     "visits_with_swaps": 1,
+     "visits_at_cap": 1,
+     "undos": 6,
+     "over_cap": 0,
+     "swaps_per_visit_with_swaps": [
+      10
+     ]
+    },
+    {
+     "deal": 797519,
+     "steps": 92,
+     "invariant_failure": null,
+     "bad_swaps": 0,
+     "swaps_at_32_plus": 0,
+     "truncated": false,
+     "won": false,
+     "blinds": 14,
+     "dead_end": false,
+     "agent_steps": 92,
+     "shop_visits": 14,
+     "agent_swaps": 0,
+     "visits_with_swaps": 0,
+     "visits_at_cap": 0,
+     "undos": 0,
+     "over_cap": 0,
+     "swaps_per_visit_with_swaps": []
+    }
+   ],
+   "a3b_seconds": 37.5,
+   "set2_records_sha256": "3f79dbb4d9b8d603361ecd9c942473ef04a01c16d61d3cd8e9427b0b2ed003df",
+   "lockstep": {
+    "games": [
+     {
+      "deal": 797500,
+      "steps": 106,
+      "hash_mismatch": null,
+      "end": "terminated"
+     },
+     {
+      "deal": 797501,
+      "steps": 151,
+      "hash_mismatch": null,
+      "end": "terminated"
+     },
+     {
+      "deal": 797502,
+      "steps": 100,
+      "hash_mismatch": null,
+      "end": "terminated"
+     },
+     {
+      "deal": 797503,
+      "steps": 123,
+      "hash_mismatch": null,
+      "end": "terminated"
+     },
+     {
+      "deal": 797504,
+      "steps": 75,
+      "hash_mismatch": null,
+      "end": "terminated"
+     },
+     {
+      "deal": 797505,
+      "steps": 141,
+      "hash_mismatch": null,
+      "end": "terminated"
+     },
+     {
+      "deal": 797506,
+      "steps": 136,
+      "hash_mismatch": null,
+      "end": "terminated"
+     },
+     {
+      "deal": 797507,
+      "steps": 105,
+      "hash_mismatch": null,
+      "end": "terminated"
+     },
+     {
+      "deal": 797508,
+      "steps": 149,
+      "hash_mismatch": null,
+      "end": "terminated"
+     },
+     {
+      "deal": 797509,
+      "steps": 114,
+      "hash_mismatch": null,
+      "end": "terminated"
+     },
+     {
+      "deal": 797510,
+      "steps": 94,
+      "hash_mismatch": null,
+      "end": "terminated"
+     },
+     {
+      "deal": 797511,
+      "steps": 151,
+      "hash_mismatch": null,
+      "end": "terminated"
+     },
+     {
+      "deal": 797512,
+      "steps": 88,
+      "hash_mismatch": null,
+      "end": "terminated"
+     },
+     {
+      "deal": 797513,
+      "steps": 105,
+      "hash_mismatch": null,
+      "end": "terminated"
+     },
+     {
+      "deal": 797514,
+      "steps": 89,
+      "hash_mismatch": null,
+      "end": "terminated"
+     },
+     {
+      "deal": 797515,
+      "steps": 107,
+      "hash_mismatch": null,
+      "end": "terminated"
+     },
+     {
+      "deal": 797516,
+      "steps": 119,
+      "hash_mismatch": null,
+      "end": "terminated"
+     },
+     {
+      "deal": 797517,
+      "steps": 122,
+      "hash_mismatch": null,
+      "end": "terminated"
+     },
+     {
+      "deal": 797518,
+      "steps": 118,
+      "hash_mismatch": null,
+      "end": "terminated"
+     },
+     {
+      "deal": 797519,
+      "steps": 92,
+      "hash_mismatch": null,
+      "end": "terminated"
+     }
+    ],
+    "fail": [],
+    "invariant_failures": [],
+    "mask_relation_breaks": [],
+    "obs_breaks": [],
+    "swap_col_breaks": [],
+    "m1_states": 2285,
+    "m1_action_mismatch": [],
+    "m1_argmax_vs_predict": 0,
+    "m1_max_legal_logit_diff": 0.0,
+    "m1_max_at": null,
+    "m1_max_legal_logprob_diff": 0.0,
+    "shop_states": 762,
+    "set1": 701,
+    "set2": 701,
+    "set3": 0,
+    "a4_over": 0,
+    "greedy_changed": 11,
+    "greedy_swap": 11,
+    "argmax_vs_predict_new": 0,
+    "exact_ties": 0,
+    "near_ties": 0,
+    "jokers_hist": {
+     "2": 49,
+     "3": 44,
+     "4": 174,
+     "5": 434
+    }
+   },
+   "mass_stats": {
+    "mean": 0.019999996506495688,
+    "median": 4.350493822025268e-06,
+    "min": 3.469396133177984e-21,
+    "max": 0.9999517733375324,
+    "exact_zero": 0,
+    "below_1e-12": 22,
+    "below_1e-6": 295,
+    "quantiles": {
+     "q0": 3.469396133177984e-21,
+     "q0.01": 4.11281573952197e-14,
+     "q0.05": 5.7575263232093025e-12,
+     "q0.1": 6.284063238532858e-11,
+     "q0.25": 8.016303016028879e-09,
+     "q0.5": 4.350493822025268e-06,
+     "q0.75": 0.00011489381254605025,
+     "q0.9": 0.0032867971988277023,
+     "q0.95": 0.029918544586104927,
+     "q0.99": 0.8518144104431473,
+     "q1": 0.9999517733375324
+    },
+    "margin_swap_vs_best_other_quantiles": {
+     "q0": -47.11030292510986,
+     "q0.01": -30.895151138305664,
+     "q0.05": -25.995277404785156,
+     "q0.1": -23.597888946533203,
+     "q0.25": -18.586219787597656,
+     "q0.5": -12.576717376708984,
+     "q0.75": -9.184268951416016,
+     "q0.9": -5.871805191040039,
+     "q0.95": -3.434406280517578,
+     "q0.99": 1.9972572326660156,
+     "q1": 10.525581359863281
+    },
+    "margin_no_other_legal": 0,
+    "mean_legal_swaps_per_state": 3.4165477888730384
+   },
+   "calibration_check": {
+    "calibration": "/Users/garfield007/jru/shop08_work/am1_results/calibration_s1.json",
+    "records_sha256_equal": true,
+    "states_equal": true,
+    "zip_sha256_equal": true,
+    "parent_sha256_equal": true,
+    "scalar_bits_equal": true,
+    "ok": true
+   },
+   "seconds": 114.5,
+   "env": {
+    "python": "/Users/garfield007/jru/venvs/py-rust023/bin/python",
+    "platform": "macOS-27.0.1-arm64-arm-64bit-Mach-O",
+    "packages": {
+     "jackdaw": "0.2.3",
+     "stable-baselines3": "2.9.0",
+     "sb3-contrib": "2.9.0",
+     "torch": "2.14.1",
+     "gymnasium": "1.4.0",
+     "numpy": "2.5.4"
+    },
+    "code_sha256": {
+     "shop08_acceptance.py": "bcd98fff90c39432608b89c084d3ee173f9681a833537d520c17a1ffa90dcd5c",
+     "shop08_migrate.py": "74ada432a3c5be5f61f2048a6602bcc88daf1a7fdc542ffa478a7ee3a5334567",
+     "shop08_calibrate.py": "89bbb98ddac733e0e0504faa0519d7fbd24032052b9a71f04eb86a87d3479f0e",
+     "shop02_checks.py": "566cc42349c640007a460799ee0cfa813fd918cd9a57954937ea1204e751a62b",
+     "shop_swap_rule.py": "fb388ca7c4251e59955dd672a6a61e62cd6775f1cb6c1ae1d9c78b71bb97341c",
+     "balatro_wrappers.py": "dea081e54dbf911702bc0140271062f9528f0230e9478f086a57de4ed447ed2a",
+     "rust_shop_view.py": "509ff4c90741d00b31bb95a144523855f14bd4b0a53ff744b259aff7831ab985",
+     "shop_view.py": "691028cf2e5098f5af94d659a6359e207ca1142f534f3748f3a7123812e39ab2",
+     "shop_head.py": "a40de26ad6edcb090b094c02de774628a46f3d60ceac8d9fb5f1ae48d9351415",
+     "evaluate.py": "56ef80245c8ec899a0e4219c363f13f92af5102cd418d1ce77f5db5bdd49b356"
+    }
+   }
+  },
+  {
+   "copy": 2,
+   "old": {
+    "path": "/Users/garfield007/jru/wt_launch/runs/jackdaw_0.2.3+scoreapi.597d581/shop04c_s2/final.zip",
+    "sha256": "a7967a0a8e1be269200cdcea9253be0a6057d86b1a70b0b0900da0cfa51d0bc4"
+   },
+   "new": {
+    "path": "/Users/garfield007/jru/shop08_work/migrated_am1/shop08r_init_s2.zip",
+    "sha256": "41ae63664413e044827a02b54c250bf57e514da69353a0e907c86c064cfabcd8"
+   },
+   "deals": [
+    797500,
+    797501,
+    797502,
+    797503,
+    797504,
+    797505,
+    797506,
+    797507,
+    797508,
+    797509,
+    797510,
+    797511,
+    797512,
+    797513,
+    797514,
+    797515,
+    797516,
+    797517,
+    797518,
+    797519
+   ],
+   "m0": {
+    "ok": true,
+    "num_timesteps": 3002992,
+    "start_expected": 3002992,
+    "optimizer_states": [
+     27,
+     28
+    ],
+    "n_params": [
+     27,
+     28
+    ],
+    "untrunk": {
+     "trunk_tensors": 11,
+     "moved_trunk": []
+    },
+    "swap_bias": {
+     "value": -15.667777061462402,
+     "float32_hex": "c17aaf37",
+     "adam_state": {
+      "step": 0.0,
+      "exp_avg": 0.0,
+      "exp_avg_sq": 0.0
+     }
+    },
+    "group_sizes": [
+     [
+      27
+     ],
+     [
+      28
+     ]
+    ],
+    "optimizer_index_of_shop_row": [
+     18,
+     19
+    ],
+    "optimizer_index_of_swap_bias": 1,
+    "zip_diff_differences": [
+     [
+      "data",
+      "observation_space.shop_actions",
+      true
+     ],
+     [
+      "policy.pth",
+      "<keys>",
+      true
+     ],
+     [
+      "policy.pth",
+      "shop_row.weight",
+      true
+     ],
+     [
+      "policy.pth",
+      "shop_swap_bias",
+      true
+     ],
+     [
+      "policy.optimizer.pth",
+      "param_groups[0].params",
+      true
+     ],
+     [
+      "policy.optimizer.pth",
+      "state indices",
+      true
+     ],
+     [
+      "policy.optimizer.pth",
+      "state[shop_row.weight].exp_avg",
+      true
+     ],
+     [
+      "policy.optimizer.pth",
+      "state[shop_row.weight].exp_avg_sq",
+      true
+     ],
+     [
+      "policy.optimizer.pth",
+      "state[shop_swap_bias]",
+      true
+     ]
+    ],
+    "zip_diff_unexpected": []
+   },
+   "swap_bias": {
+    "float32": -15.667777061462402,
+    "float32_hex": "c17aaf37"
+   },
+   "lockstep_seconds": 70.5,
+   "a3b_games": [
+    {
+     "deal": 797500,
+     "steps": 113,
+     "invariant_failure": null,
+     "bad_swaps": 0,
+     "swaps_at_32_plus": 0,
+     "truncated": false,
+     "won": false,
+     "blinds": 15,
+     "dead_end": false,
+     "agent_steps": 113,
+     "shop_visits": 15,
+     "agent_swaps": 0,
+     "visits_with_swaps": 0,
+     "visits_at_cap": 0,
+     "undos": 0,
+     "over_cap": 0,
+     "swaps_per_visit_with_swaps": []
+    },
+    {
+     "deal": 797501,
+     "steps": 69,
+     "invariant_failure": null,
+     "bad_swaps": 0,
+     "swaps_at_32_plus": 0,
+     "truncated": false,
+     "won": false,
+     "blinds": 9,
+     "dead_end": false,
+     "agent_steps": 69,
+     "shop_visits": 9,
+     "agent_swaps": 0,
+     "visits_with_swaps": 0,
+     "visits_at_cap": 0,
+     "undos": 0,
+     "over_cap": 0,
+     "swaps_per_visit_with_swaps": []
+    },
+    {
+     "deal": 797502,
+     "steps": 134,
+     "invariant_failure": null,
+     "bad_swaps": 0,
+     "swaps_at_32_plus": 0,
+     "truncated": false,
+     "won": false,
+     "blinds": 19,
+     "dead_end": false,
+     "agent_steps": 134,
+     "shop_visits": 19,
+     "agent_swaps": 0,
+     "visits_with_swaps": 0,
+     "visits_at_cap": 0,
+     "undos": 0,
+     "over_cap": 0,
+     "swaps_per_visit_with_swaps": []
+    },
+    {
+     "deal": 797503,
+     "steps": 102,
+     "invariant_failure": null,
+     "bad_swaps": 0,
+     "swaps_at_32_plus": 0,
+     "truncated": false,
+     "won": false,
+     "blinds": 14,
+     "dead_end": false,
+     "agent_steps": 102,
+     "shop_visits": 14,
+     "agent_swaps": 4,
+     "visits_with_swaps": 1,
+     "visits_at_cap": 0,
+     "undos": 0,
+     "over_cap": 0,
+     "swaps_per_visit_with_swaps": [
+      4
+     ]
+    },
+    {
+     "deal": 797504,
+     "steps": 112,
+     "invariant_failure": null,
+     "bad_swaps": 0,
+     "swaps_at_32_plus": 0,
+     "truncated": false,
+     "won": false,
+     "blinds": 16,
+     "dead_end": false,
+     "agent_steps": 112,
+     "shop_visits": 16,
+     "agent_swaps": 0,
+     "visits_with_swaps": 0,
+     "visits_at_cap": 0,
+     "undos": 0,
+     "over_cap": 0,
+     "swaps_per_visit_with_swaps": []
+    },
+    {
+     "deal": 797505,
+     "steps": 126,
+     "invariant_failure": null,
+     "bad_swaps": 0,
+     "swaps_at_32_plus": 0,
+     "truncated": false,
+     "won": false,
+     "blinds": 14,
+     "dead_end": false,
+     "agent_steps": 126,
+     "shop_visits": 14,
+     "agent_swaps": 0,
+     "visits_with_swaps": 0,
+     "visits_at_cap": 0,
+     "undos": 0,
+     "over_cap": 0,
+     "swaps_per_visit_with_swaps": []
+    },
+    {
+     "deal": 797506,
+     "steps": 94,
+     "invariant_failure": null,
+     "bad_swaps": 0,
+     "swaps_at_32_plus": 0,
+     "truncated": false,
+     "won": false,
+     "blinds": 13,
+     "dead_end": false,
+     "agent_steps": 94,
+     "shop_visits": 13,
+     "agent_swaps": 0,
+     "visits_with_swaps": 0,
+     "visits_at_cap": 0,
+     "undos": 0,
+     "over_cap": 0,
+     "swaps_per_visit_with_swaps": []
+    },
+    {
+     "deal": 797507,
+     "steps": 109,
+     "invariant_failure": null,
+     "bad_swaps": 0,
+     "swaps_at_32_plus": 0,
+     "truncated": false,
+     "won": false,
+     "blinds": 14,
+     "dead_end": false,
+     "agent_steps": 109,
+     "shop_visits": 14,
+     "agent_swaps": 1,
+     "visits_with_swaps": 1,
+     "visits_at_cap": 0,
+     "undos": 0,
+     "over_cap": 0,
+     "swaps_per_visit_with_swaps": [
+      1
+     ]
+    },
+    {
+     "deal": 797508,
+     "steps": 140,
+     "invariant_failure": null,
+     "bad_swaps": 0,
+     "swaps_at_32_plus": 0,
+     "truncated": false,
+     "won": false,
+     "blinds": 19,
+     "dead_end": false,
+     "agent_steps": 140,
+     "shop_visits": 19,
+     "agent_swaps": 1,
+     "visits_with_swaps": 1,
+     "visits_at_cap": 0,
+     "undos": 0,
+     "over_cap": 0,
+     "swaps_per_visit_with_swaps": [
+      1
+     ]
+    },
+    {
+     "deal": 797509,
+     "steps": 122,
+     "invariant_failure": null,
+     "bad_swaps": 0,
+     "swaps_at_32_plus": 0,
+     "truncated": false,
+     "won": false,
+     "blinds": 17,
+     "dead_end": false,
+     "agent_steps": 122,
+     "shop_visits": 17,
+     "agent_swaps": 2,
+     "visits_with_swaps": 1,
+     "visits_at_cap": 0,
+     "undos": 0,
+     "over_cap": 0,
+     "swaps_per_visit_with_swaps": [
+      2
+     ]
+    },
+    {
+     "deal": 797510,
+     "steps": 98,
+     "invariant_failure": null,
+     "bad_swaps": 0,
+     "swaps_at_32_plus": 0,
+     "truncated": false,
+     "won": false,
+     "blinds": 13,
+     "dead_end": false,
+     "agent_steps": 98,
+     "shop_visits": 13,
+     "agent_swaps": 0,
+     "visits_with_swaps": 0,
+     "visits_at_cap": 0,
+     "undos": 0,
+     "over_cap": 0,
+     "swaps_per_visit_with_swaps": []
+    },
+    {
+     "deal": 797511,
+     "steps": 128,
+     "invariant_failure": null,
+     "bad_swaps": 0,
+     "swaps_at_32_plus": 0,
+     "truncated": false,
+     "won": false,
+     "blinds": 15,
+     "dead_end": false,
+     "agent_steps": 128,
+     "shop_visits": 15,
+     "agent_swaps": 0,
+     "visits_with_swaps": 0,
+     "visits_at_cap": 0,
+     "undos": 0,
+     "over_cap": 0,
+     "swaps_per_visit_with_swaps": []
+    },
+    {
+     "deal": 797512,
+     "steps": 103,
+     "invariant_failure": null,
+     "bad_swaps": 0,
+     "swaps_at_32_plus": 0,
+     "truncated": false,
+     "won": false,
+     "blinds": 14,
+     "dead_end": false,
+     "agent_steps": 103,
+     "shop_visits": 14,
+     "agent_swaps": 1,
+     "visits_with_swaps": 1,
+     "visits_at_cap": 0,
+     "undos": 0,
+     "over_cap": 0,
+     "swaps_per_visit_with_swaps": [
+      1
+     ]
+    },
+    {
+     "deal": 797513,
+     "steps": 105,
+     "invariant_failure": null,
+     "bad_swaps": 0,
+     "swaps_at_32_plus": 0,
+     "truncated": false,
+     "won": false,
+     "blinds": 14,
+     "dead_end": false,
+     "agent_steps": 105,
+     "shop_visits": 14,
+     "agent_swaps": 4,
+     "visits_with_swaps": 1,
+     "visits_at_cap": 0,
+     "undos": 0,
+     "over_cap": 0,
+     "swaps_per_visit_with_swaps": [
+      4
+     ]
+    },
+    {
+     "deal": 797514,
+     "steps": 114,
+     "invariant_failure": null,
+     "bad_swaps": 0,
+     "swaps_at_32_plus": 0,
+     "truncated": false,
+     "won": false,
+     "blinds": 16,
+     "dead_end": false,
+     "agent_steps": 114,
+     "shop_visits": 16,
+     "agent_swaps": 0,
+     "visits_with_swaps": 0,
+     "visits_at_cap": 0,
+     "undos": 0,
+     "over_cap": 0,
+     "swaps_per_visit_with_swaps": []
+    },
+    {
+     "deal": 797515,
+     "steps": 99,
+     "invariant_failure": null,
+     "bad_swaps": 0,
+     "swaps_at_32_plus": 0,
+     "truncated": false,
+     "won": false,
+     "blinds": 17,
+     "dead_end": false,
+     "agent_steps": 99,
+     "shop_visits": 17,
+     "agent_swaps": 3,
+     "visits_with_swaps": 1,
+     "visits_at_cap": 0,
+     "undos": 0,
+     "over_cap": 0,
+     "swaps_per_visit_with_swaps": [
+      3
+     ]
+    },
+    {
+     "deal": 797516,
+     "steps": 86,
+     "invariant_failure": null,
+     "bad_swaps": 0,
+     "swaps_at_32_plus": 0,
+     "truncated": false,
+     "won": false,
+     "blinds": 11,
+     "dead_end": false,
+     "agent_steps": 86,
+     "shop_visits": 11,
+     "agent_swaps": 2,
+     "visits_with_swaps": 1,
+     "visits_at_cap": 0,
+     "undos": 0,
+     "over_cap": 0,
+     "swaps_per_visit_with_swaps": [
+      2
+     ]
+    },
+    {
+     "deal": 797517,
+     "steps": 113,
+     "invariant_failure": null,
+     "bad_swaps": 0,
+     "swaps_at_32_plus": 0,
+     "truncated": false,
+     "won": false,
+     "blinds": 15,
+     "dead_end": false,
+     "agent_steps": 113,
+     "shop_visits": 15,
+     "agent_swaps": 2,
+     "visits_with_swaps": 1,
+     "visits_at_cap": 0,
+     "undos": 0,
+     "over_cap": 0,
+     "swaps_per_visit_with_swaps": [
+      2
+     ]
+    },
+    {
+     "deal": 797518,
+     "steps": 129,
+     "invariant_failure": null,
+     "bad_swaps": 0,
+     "swaps_at_32_plus": 0,
+     "truncated": false,
+     "won": false,
+     "blinds": 17,
+     "dead_end": false,
+     "agent_steps": 129,
+     "shop_visits": 17,
+     "agent_swaps": 0,
+     "visits_with_swaps": 0,
+     "visits_at_cap": 0,
+     "undos": 0,
+     "over_cap": 0,
+     "swaps_per_visit_with_swaps": []
+    },
+    {
+     "deal": 797519,
+     "steps": 86,
+     "invariant_failure": null,
+     "bad_swaps": 0,
+     "swaps_at_32_plus": 0,
+     "truncated": false,
+     "won": false,
+     "blinds": 13,
+     "dead_end": false,
+     "agent_steps": 86,
+     "shop_visits": 13,
+     "agent_swaps": 0,
+     "visits_with_swaps": 0,
+     "visits_at_cap": 0,
+     "undos": 0,
+     "over_cap": 0,
+     "swaps_per_visit_with_swaps": []
+    }
+   ],
+   "a3b_seconds": 33.0,
+   "set2_records_sha256": "90f90fa64eae46b21d5655e4eaa0d6ecf4ecac16e4bc6b4f9a06a122efb080f6",
+   "lockstep": {
+    "games": [
+     {
+      "deal": 797500,
+      "steps": 113,
+      "hash_mismatch": null,
+      "end": "terminated"
+     },
+     {
+      "deal": 797501,
+      "steps": 69,
+      "hash_mismatch": null,
+      "end": "terminated"
+     },
+     {
+      "deal": 797502,
+      "steps": 134,
+      "hash_mismatch": null,
+      "end": "terminated"
+     },
+     {
+      "deal": 797503,
+      "steps": 96,
+      "hash_mismatch": null,
+      "end": "terminated"
+     },
+     {
+      "deal": 797504,
+      "steps": 112,
+      "hash_mismatch": null,
+      "end": "terminated"
+     },
+     {
+      "deal": 797505,
+      "steps": 126,
+      "hash_mismatch": null,
+      "end": "terminated"
+     },
+     {
+      "deal": 797506,
+      "steps": 94,
+      "hash_mismatch": null,
+      "end": "terminated"
+     },
+     {
+      "deal": 797507,
+      "steps": 108,
+      "hash_mismatch": null,
+      "end": "terminated"
+     },
+     {
+      "deal": 797508,
+      "steps": 155,
+      "hash_mismatch": null,
+      "end": "terminated"
+     },
+     {
+      "deal": 797509,
+      "steps": 120,
+      "hash_mismatch": null,
+      "end": "terminated"
+     },
+     {
+      "deal": 797510,
+      "steps": 98,
+      "hash_mismatch": null,
+      "end": "terminated"
+     },
+     {
+      "deal": 797511,
+      "steps": 128,
+      "hash_mismatch": null,
+      "end": "terminated"
+     },
+     {
+      "deal": 797512,
+      "steps": 102,
+      "hash_mismatch": null,
+      "end": "terminated"
+     },
+     {
+      "deal": 797513,
+      "steps": 97,
+      "hash_mismatch": null,
+      "end": "terminated"
+     },
+     {
+      "deal": 797514,
+      "steps": 114,
+      "hash_mismatch": null,
+      "end": "terminated"
+     },
+     {
+      "deal": 797515,
+      "steps": 108,
+      "hash_mismatch": null,
+      "end": "terminated"
+     },
+     {
+      "deal": 797516,
+      "steps": 89,
+      "hash_mismatch": null,
+      "end": "terminated"
+     },
+     {
+      "deal": 797517,
+      "steps": 114,
+      "hash_mismatch": null,
+      "end": "terminated"
+     },
+     {
+      "deal": 797518,
+      "steps": 129,
+      "hash_mismatch": null,
+      "end": "terminated"
+     },
+     {
+      "deal": 797519,
+      "steps": 86,
+      "hash_mismatch": null,
+      "end": "terminated"
+     }
+    ],
+    "fail": [],
+    "invariant_failures": [],
+    "mask_relation_breaks": [],
+    "obs_breaks": [],
+    "swap_col_breaks": [],
+    "m1_states": 2192,
+    "m1_action_mismatch": [],
+    "m1_argmax_vs_predict": 0,
+    "m1_max_legal_logit_diff": 0.0,
+    "m1_max_at": null,
+    "m1_max_legal_logprob_diff": 0.0,
+    "shop_states": 765,
+    "set1": 706,
+    "set2": 706,
+    "set3": 0,
+    "a4_over": 0,
+    "greedy_changed": 13,
+    "greedy_swap": 13,
+    "argmax_vs_predict_new": 0,
+    "exact_ties": 0,
+    "near_ties": 0,
+    "jokers_hist": {
+     "2": 49,
+     "3": 57,
+     "4": 150,
+     "5": 436,
+     "6": 14
+    }
+   },
+   "mass_stats": {
+    "mean": 0.01999999954627526,
+    "median": 5.19949552779503e-06,
+    "min": 2.4098566028574415e-16,
+    "max": 0.9904316054997336,
+    "exact_zero": 0,
+    "below_1e-12": 37,
+    "below_1e-6": 297,
+    "quantiles": {
+     "q0": 2.4098566028574415e-16,
+     "q0.01": 4.0862227395847624e-15,
+     "q0.05": 8.217490440165063e-13,
+     "q0.1": 2.12653166217418e-11,
+     "q0.25": 1.308846640754854e-08,
+     "q0.5": 5.19949552779503e-06,
+     "q0.75": 0.00019510416247724092,
+     "q0.9": 0.0043799425229798135,
+     "q0.95": 0.039911765187897685,
+     "q0.99": 0.8171024835937641,
+     "q1": 0.9904316054997336
+    },
+    "margin_swap_vs_best_other_quantiles": {
+     "q0": -36.51941680908203,
+     "q0.01": -32.989868354797366,
+     "q0.05": -27.93778419494629,
+     "q0.1": -24.85807228088379,
+     "q0.25": -18.4674711227417,
+     "q0.5": -12.327384948730469,
+     "q0.75": -8.576525688171387,
+     "q0.9": -5.5540313720703125,
+     "q0.95": -3.0799925327301025,
+     "q0.99": 1.6179832458496266,
+     "q1": 4.647468566894531
+    },
+    "margin_no_other_legal": 0,
+    "mean_legal_swaps_per_state": 3.4376770538243626
+   },
+   "calibration_check": {
+    "calibration": "/Users/garfield007/jru/shop08_work/am1_results/calibration_s2.json",
+    "records_sha256_equal": true,
+    "states_equal": true,
+    "zip_sha256_equal": true,
+    "parent_sha256_equal": true,
+    "scalar_bits_equal": true,
+    "ok": true
+   },
+   "seconds": 103.6,
+   "env": {
+    "python": "/Users/garfield007/jru/venvs/py-rust023/bin/python",
+    "platform": "macOS-27.0.1-arm64-arm-64bit-Mach-O",
+    "packages": {
+     "jackdaw": "0.2.3",
+     "stable-baselines3": "2.9.0",
+     "sb3-contrib": "2.9.0",
+     "torch": "2.14.1",
+     "gymnasium": "1.4.0",
+     "numpy": "2.5.4"
+    },
+    "code_sha256": {
+     "shop08_acceptance.py": "bcd98fff90c39432608b89c084d3ee173f9681a833537d520c17a1ffa90dcd5c",
+     "shop08_migrate.py": "74ada432a3c5be5f61f2048a6602bcc88daf1a7fdc542ffa478a7ee3a5334567",
+     "shop08_calibrate.py": "89bbb98ddac733e0e0504faa0519d7fbd24032052b9a71f04eb86a87d3479f0e",
+     "shop02_checks.py": "566cc42349c640007a460799ee0cfa813fd918cd9a57954937ea1204e751a62b",
+     "shop_swap_rule.py": "fb388ca7c4251e59955dd672a6a61e62cd6775f1cb6c1ae1d9c78b71bb97341c",
+     "balatro_wrappers.py": "dea081e54dbf911702bc0140271062f9528f0230e9478f086a57de4ed447ed2a",
+     "rust_shop_view.py": "509ff4c90741d00b31bb95a144523855f14bd4b0a53ff744b259aff7831ab985",
+     "shop_view.py": "691028cf2e5098f5af94d659a6359e207ca1142f534f3748f3a7123812e39ab2",
+     "shop_head.py": "a40de26ad6edcb090b094c02de774628a46f3d60ceac8d9fb5f1ae48d9351415",
+     "evaluate.py": "56ef80245c8ec899a0e4219c363f13f92af5102cd418d1ce77f5db5bdd49b356"
+    }
+   }
+  },
+  {
+   "copy": 3,
+   "old": {
+    "path": "/Users/garfield007/jru/wt_launch/runs/jackdaw_0.2.3+scoreapi.597d581/shop04c_s3/final.zip",
+    "sha256": "1da68d9e67e31c8310180e896582313df9cb8bdd2daf90e1a0f1432b273aa6ed"
+   },
+   "new": {
+    "path": "/Users/garfield007/jru/shop08_work/migrated_am1/shop08r_init_s3.zip",
+    "sha256": "3f49d7b27bcd74edea8d8cec8c0980786286d31c18b456d12c7220aeae75023d"
+   },
+   "deals": [
+    797500,
+    797501,
+    797502,
+    797503,
+    797504,
+    797505,
+    797506,
+    797507,
+    797508,
+    797509,
+    797510,
+    797511,
+    797512,
+    797513,
+    797514,
+    797515,
+    797516,
+    797517,
+    797518,
+    797519
+   ],
+   "m0": {
+    "ok": true,
+    "num_timesteps": 3003392,
+    "start_expected": 3003392,
+    "optimizer_states": [
+     27,
+     28
+    ],
+    "n_params": [
+     27,
+     28
+    ],
+    "untrunk": {
+     "trunk_tensors": 11,
+     "moved_trunk": []
+    },
+    "swap_bias": {
+     "value": -21.326393127441406,
+     "float32_hex": "c1aa9c74",
+     "adam_state": {
+      "step": 0.0,
+      "exp_avg": 0.0,
+      "exp_avg_sq": 0.0
+     }
+    },
+    "group_sizes": [
+     [
+      27
+     ],
+     [
+      28
+     ]
+    ],
+    "optimizer_index_of_shop_row": [
+     18,
+     19
+    ],
+    "optimizer_index_of_swap_bias": 1,
+    "zip_diff_differences": [
+     [
+      "data",
+      "observation_space.shop_actions",
+      true
+     ],
+     [
+      "policy.pth",
+      "<keys>",
+      true
+     ],
+     [
+      "policy.pth",
+      "shop_row.weight",
+      true
+     ],
+     [
+      "policy.pth",
+      "shop_swap_bias",
+      true
+     ],
+     [
+      "policy.optimizer.pth",
+      "param_groups[0].params",
+      true
+     ],
+     [
+      "policy.optimizer.pth",
+      "state indices",
+      true
+     ],
+     [
+      "policy.optimizer.pth",
+      "state[shop_row.weight].exp_avg",
+      true
+     ],
+     [
+      "policy.optimizer.pth",
+      "state[shop_row.weight].exp_avg_sq",
+      true
+     ],
+     [
+      "policy.optimizer.pth",
+      "state[shop_swap_bias]",
+      true
+     ]
+    ],
+    "zip_diff_unexpected": []
+   },
+   "swap_bias": {
+    "float32": -21.326393127441406,
+    "float32_hex": "c1aa9c74"
+   },
+   "lockstep_seconds": 80.7,
+   "a3b_games": [
+    {
+     "deal": 797500,
+     "steps": 144,
+     "invariant_failure": null,
+     "bad_swaps": 0,
+     "swaps_at_32_plus": 0,
+     "truncated": false,
+     "won": false,
+     "blinds": 17,
+     "dead_end": false,
+     "agent_steps": 144,
+     "shop_visits": 17,
+     "agent_swaps": 10,
+     "visits_with_swaps": 1,
+     "visits_at_cap": 1,
+     "undos": 5,
+     "over_cap": 0,
+     "swaps_per_visit_with_swaps": [
+      10
+     ]
+    },
+    {
+     "deal": 797501,
+     "steps": 38,
+     "invariant_failure": null,
+     "bad_swaps": 0,
+     "swaps_at_32_plus": 0,
+     "truncated": false,
+     "won": false,
+     "blinds": 4,
+     "dead_end": false,
+     "agent_steps": 38,
+     "shop_visits": 4,
+     "agent_swaps": 0,
+     "visits_with_swaps": 0,
+     "visits_at_cap": 0,
+     "undos": 0,
+     "over_cap": 0,
+     "swaps_per_visit_with_swaps": []
+    },
+    {
+     "deal": 797502,
+     "steps": 110,
+     "invariant_failure": null,
+     "bad_swaps": 0,
+     "swaps_at_32_plus": 0,
+     "truncated": false,
+     "won": false,
+     "blinds": 16,
+     "dead_end": false,
+     "agent_steps": 110,
+     "shop_visits": 16,
+     "agent_swaps": 0,
+     "visits_with_swaps": 0,
+     "visits_at_cap": 0,
+     "undos": 0,
+     "over_cap": 0,
+     "swaps_per_visit_with_swaps": []
+    },
+    {
+     "deal": 797503,
+     "steps": 110,
+     "invariant_failure": null,
+     "bad_swaps": 0,
+     "swaps_at_32_plus": 0,
+     "truncated": false,
+     "won": false,
+     "blinds": 14,
+     "dead_end": false,
+     "agent_steps": 110,
+     "shop_visits": 14,
+     "agent_swaps": 3,
+     "visits_with_swaps": 1,
+     "visits_at_cap": 0,
+     "undos": 0,
+     "over_cap": 0,
+     "swaps_per_visit_with_swaps": [
+      3
+     ]
+    },
+    {
+     "deal": 797504,
+     "steps": 120,
+     "invariant_failure": null,
+     "bad_swaps": 0,
+     "swaps_at_32_plus": 0,
+     "truncated": false,
+     "won": false,
+     "blinds": 17,
+     "dead_end": false,
+     "agent_steps": 120,
+     "shop_visits": 17,
+     "agent_swaps": 1,
+     "visits_with_swaps": 1,
+     "visits_at_cap": 0,
+     "undos": 0,
+     "over_cap": 0,
+     "swaps_per_visit_with_swaps": [
+      1
+     ]
+    },
+    {
+     "deal": 797505,
+     "steps": 127,
+     "invariant_failure": null,
+     "bad_swaps": 0,
+     "swaps_at_32_plus": 0,
+     "truncated": false,
+     "won": false,
+     "blinds": 15,
+     "dead_end": false,
+     "agent_steps": 127,
+     "shop_visits": 15,
+     "agent_swaps": 0,
+     "visits_with_swaps": 0,
+     "visits_at_cap": 0,
+     "undos": 0,
+     "over_cap": 0,
+     "swaps_per_visit_with_swaps": []
+    },
+    {
+     "deal": 797506,
+     "steps": 136,
+     "invariant_failure": null,
+     "bad_swaps": 0,
+     "swaps_at_32_plus": 0,
+     "truncated": false,
+     "won": false,
+     "blinds": 17,
+     "dead_end": false,
+     "agent_steps": 136,
+     "shop_visits": 17,
+     "agent_swaps": 5,
+     "visits_with_swaps": 1,
+     "visits_at_cap": 0,
+     "undos": 0,
+     "over_cap": 0,
+     "swaps_per_visit_with_swaps": [
+      5
+     ]
+    },
+    {
+     "deal": 797507,
+     "steps": 106,
+     "invariant_failure": null,
+     "bad_swaps": 0,
+     "swaps_at_32_plus": 0,
+     "truncated": false,
+     "won": false,
+     "blinds": 14,
+     "dead_end": false,
+     "agent_steps": 106,
+     "shop_visits": 14,
+     "agent_swaps": 0,
+     "visits_with_swaps": 0,
+     "visits_at_cap": 0,
+     "undos": 0,
+     "over_cap": 0,
+     "swaps_per_visit_with_swaps": []
+    },
+    {
+     "deal": 797508,
+     "steps": 155,
+     "invariant_failure": null,
+     "bad_swaps": 0,
+     "swaps_at_32_plus": 0,
+     "truncated": false,
+     "won": false,
+     "blinds": 20,
+     "dead_end": false,
+     "agent_steps": 155,
+     "shop_visits": 20,
+     "agent_swaps": 0,
+     "visits_with_swaps": 0,
+     "visits_at_cap": 0,
+     "undos": 0,
+     "over_cap": 0,
+     "swaps_per_visit_with_swaps": []
+    },
+    {
+     "deal": 797509,
+     "steps": 125,
+     "invariant_failure": null,
+     "bad_swaps": 0,
+     "swaps_at_32_plus": 0,
+     "truncated": false,
+     "won": false,
+     "blinds": 17,
+     "dead_end": false,
+     "agent_steps": 125,
+     "shop_visits": 17,
+     "agent_swaps": 0,
+     "visits_with_swaps": 0,
+     "visits_at_cap": 0,
+     "undos": 0,
+     "over_cap": 0,
+     "swaps_per_visit_with_swaps": []
+    },
+    {
+     "deal": 797510,
+     "steps": 108,
+     "invariant_failure": null,
+     "bad_swaps": 0,
+     "swaps_at_32_plus": 0,
+     "truncated": false,
+     "won": false,
+     "blinds": 13,
+     "dead_end": false,
+     "agent_steps": 108,
+     "shop_visits": 13,
+     "agent_swaps": 0,
+     "visits_with_swaps": 0,
+     "visits_at_cap": 0,
+     "undos": 0,
+     "over_cap": 0,
+     "swaps_per_visit_with_swaps": []
+    },
+    {
+     "deal": 797511,
+     "steps": 89,
+     "invariant_failure": null,
+     "bad_swaps": 0,
+     "swaps_at_32_plus": 0,
+     "truncated": false,
+     "won": false,
+     "blinds": 11,
+     "dead_end": false,
+     "agent_steps": 89,
+     "shop_visits": 11,
+     "agent_swaps": 1,
+     "visits_with_swaps": 1,
+     "visits_at_cap": 0,
+     "undos": 0,
+     "over_cap": 0,
+     "swaps_per_visit_with_swaps": [
+      1
+     ]
+    },
+    {
+     "deal": 797512,
+     "steps": 95,
+     "invariant_failure": null,
+     "bad_swaps": 0,
+     "swaps_at_32_plus": 0,
+     "truncated": false,
+     "won": false,
+     "blinds": 13,
+     "dead_end": false,
+     "agent_steps": 95,
+     "shop_visits": 13,
+     "agent_swaps": 0,
+     "visits_with_swaps": 0,
+     "visits_at_cap": 0,
+     "undos": 0,
+     "over_cap": 0,
+     "swaps_per_visit_with_swaps": []
+    },
+    {
+     "deal": 797513,
+     "steps": 137,
+     "invariant_failure": null,
+     "bad_swaps": 0,
+     "swaps_at_32_plus": 0,
+     "truncated": false,
+     "won": false,
+     "blinds": 17,
+     "dead_end": false,
+     "agent_steps": 137,
+     "shop_visits": 17,
+     "agent_swaps": 13,
+     "visits_with_swaps": 3,
+     "visits_at_cap": 1,
+     "undos": 6,
+     "over_cap": 0,
+     "swaps_per_visit_with_swaps": [
+      2,
+      10,
+      1
+     ]
+    },
+    {
+     "deal": 797514,
+     "steps": 110,
+     "invariant_failure": null,
+     "bad_swaps": 0,
+     "swaps_at_32_plus": 0,
+     "truncated": false,
+     "won": false,
+     "blinds": 14,
+     "dead_end": false,
+     "agent_steps": 110,
+     "shop_visits": 14,
+     "agent_swaps": 0,
+     "visits_with_swaps": 0,
+     "visits_at_cap": 0,
+     "undos": 0,
+     "over_cap": 0,
+     "swaps_per_visit_with_swaps": []
+    },
+    {
+     "deal": 797515,
+     "steps": 159,
+     "invariant_failure": null,
+     "bad_swaps": 0,
+     "swaps_at_32_plus": 0,
+     "truncated": false,
+     "won": false,
+     "blinds": 23,
+     "dead_end": false,
+     "agent_steps": 159,
+     "shop_visits": 23,
+     "agent_swaps": 0,
+     "visits_with_swaps": 0,
+     "visits_at_cap": 0,
+     "undos": 0,
+     "over_cap": 0,
+     "swaps_per_visit_with_swaps": []
+    },
+    {
+     "deal": 797516,
+     "steps": 81,
+     "invariant_failure": null,
+     "bad_swaps": 0,
+     "swaps_at_32_plus": 0,
+     "truncated": false,
+     "won": false,
+     "blinds": 11,
+     "dead_end": false,
+     "agent_steps": 81,
+     "shop_visits": 11,
+     "agent_swaps": 0,
+     "visits_with_swaps": 0,
+     "visits_at_cap": 0,
+     "undos": 0,
+     "over_cap": 0,
+     "swaps_per_visit_with_swaps": []
+    },
+    {
+     "deal": 797517,
+     "steps": 115,
+     "invariant_failure": null,
+     "bad_swaps": 0,
+     "swaps_at_32_plus": 0,
+     "truncated": false,
+     "won": false,
+     "blinds": 15,
+     "dead_end": false,
+     "agent_steps": 115,
+     "shop_visits": 15,
+     "agent_swaps": 0,
+     "visits_with_swaps": 0,
+     "visits_at_cap": 0,
+     "undos": 0,
+     "over_cap": 0,
+     "swaps_per_visit_with_swaps": []
+    },
+    {
+     "deal": 797518,
+     "steps": 125,
+     "invariant_failure": null,
+     "bad_swaps": 0,
+     "swaps_at_32_plus": 0,
+     "truncated": false,
+     "won": false,
+     "blinds": 17,
+     "dead_end": false,
+     "agent_steps": 125,
+     "shop_visits": 17,
+     "agent_swaps": 0,
+     "visits_with_swaps": 0,
+     "visits_at_cap": 0,
+     "undos": 0,
+     "over_cap": 0,
+     "swaps_per_visit_with_swaps": []
+    },
+    {
+     "deal": 797519,
+     "steps": 106,
+     "invariant_failure": null,
+     "bad_swaps": 0,
+     "swaps_at_32_plus": 0,
+     "truncated": false,
+     "won": false,
+     "blinds": 14,
+     "dead_end": false,
+     "agent_steps": 106,
+     "shop_visits": 14,
+     "agent_swaps": 2,
+     "visits_with_swaps": 1,
+     "visits_at_cap": 0,
+     "undos": 0,
+     "over_cap": 0,
+     "swaps_per_visit_with_swaps": [
+      2
+     ]
+    }
+   ],
+   "a3b_seconds": 37.5,
+   "set2_records_sha256": "9a162392736183e65a2525b7f0619be3edc7fe88d73d43ca97ce8c639e46fcaf",
+   "lockstep": {
+    "games": [
+     {
+      "deal": 797500,
+      "steps": 138,
+      "hash_mismatch": null,
+      "end": "terminated"
+     },
+     {
+      "deal": 797501,
+      "steps": 38,
+      "hash_mismatch": null,
+      "end": "terminated"
+     },
+     {
+      "deal": 797502,
+      "steps": 110,
+      "hash_mismatch": null,
+      "end": "terminated"
+     },
+     {
+      "deal": 797503,
+      "steps": 103,
+      "hash_mismatch": null,
+      "end": "terminated"
+     },
+     {
+      "deal": 797504,
+      "steps": 113,
+      "hash_mismatch": null,
+      "end": "terminated"
+     },
+     {
+      "deal": 797505,
+      "steps": 127,
+      "hash_mismatch": null,
+      "end": "terminated"
+     },
+     {
+      "deal": 797506,
+      "steps": 131,
+      "hash_mismatch": null,
+      "end": "terminated"
+     },
+     {
+      "deal": 797507,
+      "steps": 106,
+      "hash_mismatch": null,
+      "end": "terminated"
+     },
+     {
+      "deal": 797508,
+      "steps": 155,
+      "hash_mismatch": null,
+      "end": "terminated"
+     },
+     {
+      "deal": 797509,
+      "steps": 125,
+      "hash_mismatch": null,
+      "end": "terminated"
+     },
+     {
+      "deal": 797510,
+      "steps": 108,
+      "hash_mismatch": null,
+      "end": "terminated"
+     },
+     {
+      "deal": 797511,
+      "steps": 88,
+      "hash_mismatch": null,
+      "end": "terminated"
+     },
+     {
+      "deal": 797512,
+      "steps": 95,
+      "hash_mismatch": null,
+      "end": "terminated"
+     },
+     {
+      "deal": 797513,
+      "steps": 130,
+      "hash_mismatch": null,
+      "end": "terminated"
+     },
+     {
+      "deal": 797514,
+      "steps": 110,
+      "hash_mismatch": null,
+      "end": "terminated"
+     },
+     {
+      "deal": 797515,
+      "steps": 159,
+      "hash_mismatch": null,
+      "end": "terminated"
+     },
+     {
+      "deal": 797516,
+      "steps": 81,
+      "hash_mismatch": null,
+      "end": "terminated"
+     },
+     {
+      "deal": 797517,
+      "steps": 115,
+      "hash_mismatch": null,
+      "end": "terminated"
+     },
+     {
+      "deal": 797518,
+      "steps": 125,
+      "hash_mismatch": null,
+      "end": "terminated"
+     },
+     {
+      "deal": 797519,
+      "steps": 104,
+      "hash_mismatch": null,
+      "end": "terminated"
+     }
+    ],
+    "fail": [],
+    "invariant_failures": [],
+    "mask_relation_breaks": [],
+    "obs_breaks": [],
+    "swap_col_breaks": [],
+    "m1_states": 2261,
+    "m1_action_mismatch": [],
+    "m1_argmax_vs_predict": 0,
+    "m1_max_legal_logit_diff": 0.0,
+    "m1_max_at": null,
+    "m1_max_legal_logprob_diff": 0.0,
+    "shop_states": 771,
+    "set1": 709,
+    "set2": 709,
+    "set3": 0,
+    "a4_over": 0,
+    "greedy_changed": 11,
+    "greedy_swap": 11,
+    "argmax_vs_predict_new": 0,
+    "exact_ties": 0,
+    "near_ties": 0,
+    "jokers_hist": {
+     "2": 43,
+     "3": 58,
+     "4": 150,
+     "5": 443,
+     "6": 15
+    }
+   },
+   "mass_stats": {
+    "mean": 0.02000000337790111,
+    "median": 1.2484304220602881e-08,
+    "min": 1.256627371653656e-23,
+    "max": 0.9938059334823544,
+    "exact_zero": 0,
+    "below_1e-12": 31,
+    "below_1e-6": 520,
+    "quantiles": {
+     "q0": 1.256627371653656e-23,
+     "q0.01": 7.071413882768649e-18,
+     "q0.05": 1.6132430076950918e-12,
+     "q0.1": 1.2756788440387322e-11,
+     "q0.25": 4.092238055158757e-10,
+     "q0.5": 1.2484304220602881e-08,
+     "q0.75": 1.3432977734568284e-06,
+     "q0.9": 0.0006837859433170844,
+     "q0.95": 0.04576271363765673,
+     "q0.99": 0.7925646616805153,
+     "q1": 0.9938059334823544
+    },
+    "margin_swap_vs_best_other_quantiles": {
+     "q0": -52.73102569580078,
+     "q0.01": -39.45756383895874,
+     "q0.05": -27.477151107788085,
+     "q0.1": -25.485039520263673,
+     "q0.25": -22.019128799438477,
+     "q0.5": -18.37413740158081,
+     "q0.75": -13.741506099700928,
+     "q0.9": -7.227184581756591,
+     "q0.95": -3.1591918945312494,
+     "q0.99": 1.0732126617431512,
+     "q1": 5.105295181274414
+    },
+    "margin_no_other_legal": 0,
+    "mean_legal_swaps_per_state": 3.464033850493653
+   },
+   "calibration_check": {
+    "calibration": "/Users/garfield007/jru/shop08_work/am1_results/calibration_s3.json",
+    "records_sha256_equal": true,
+    "states_equal": true,
+    "zip_sha256_equal": true,
+    "parent_sha256_equal": true,
+    "scalar_bits_equal": true,
+    "ok": true
+   },
+   "seconds": 118.2,
+   "env": {
+    "python": "/Users/garfield007/jru/venvs/py-rust023/bin/python",
+    "platform": "macOS-27.0.1-arm64-arm-64bit-Mach-O",
+    "packages": {
+     "jackdaw": "0.2.3",
+     "stable-baselines3": "2.9.0",
+     "sb3-contrib": "2.9.0",
+     "torch": "2.14.1",
+     "gymnasium": "1.4.0",
+     "numpy": "2.5.4"
+    },
+    "code_sha256": {
+     "shop08_acceptance.py": "bcd98fff90c39432608b89c084d3ee173f9681a833537d520c17a1ffa90dcd5c",
+     "shop08_migrate.py": "74ada432a3c5be5f61f2048a6602bcc88daf1a7fdc542ffa478a7ee3a5334567",
+     "shop08_calibrate.py": "89bbb98ddac733e0e0504faa0519d7fbd24032052b9a71f04eb86a87d3479f0e",
+     "shop02_checks.py": "566cc42349c640007a460799ee0cfa813fd918cd9a57954937ea1204e751a62b",
+     "shop_swap_rule.py": "fb388ca7c4251e59955dd672a6a61e62cd6775f1cb6c1ae1d9c78b71bb97341c",
+     "balatro_wrappers.py": "dea081e54dbf911702bc0140271062f9528f0230e9478f086a57de4ed447ed2a",
+     "rust_shop_view.py": "509ff4c90741d00b31bb95a144523855f14bd4b0a53ff744b259aff7831ab985",
+     "shop_view.py": "691028cf2e5098f5af94d659a6359e207ca1142f534f3748f3a7123812e39ab2",
+     "shop_head.py": "a40de26ad6edcb090b094c02de774628a46f3d60ceac8d9fb5f1ae48d9351415",
+     "evaluate.py": "56ef80245c8ec899a0e4219c363f13f92af5102cd418d1ce77f5db5bdd49b356"
+    }
+   }
+  }
+ ]
+}

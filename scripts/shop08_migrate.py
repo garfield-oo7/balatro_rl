@@ -1,33 +1,48 @@
-"""shop08 model migration: shop04c_sK/final.zip -> shop08r_init_sK.zip (notes/decisions/shop08_plan.md 3.5, gate A2 M0).
+"""shop08 model migration: shop04c_sK/final.zip -> shop08r_init_sK.zip (notes/decisions/shop08_plan.md 3.5, gate A2 M0,
+as amended by AM1: notes/decisions/advisor/rust_port/shop08_a3_escalation_sol_r1.md findings 2 and 5).
 
-    .balatro/bin/python scripts/shop08_migrate.py SRC.zip OUT.zip [--no-verify]
+    .balatro/bin/python scripts/shop08_migrate.py SRC.zip OUT.zip [--swap-bias B] [--no-verify]
 
-The treatment starts from its parent with one new input: the SWAP column (observation column 62) of obs["shop_actions"].
-`ShopHeadPolicy.shop_row` reads `[cols 0-57, cols 59-61, key_emb(8)]` = 69 inputs at 62 columns and
-`[cols 0-57, cols 59-62, key_emb(8)]` = 70 at 63 (`shop_head.shop_logits` drops the KEY column 58). The new weight is
+The treatment starts from its parent with one new input, the SWAP column (observation column 62) of obs["shop_actions"],
+and (AM1) one new parameter, `shop_swap_bias`: a learnable scalar the head adds to the logit of every row whose SWAP
+column is 1 (`shop_head.shop_logits`). Its starting value B comes from `scripts/shop08_calibrate.py`; this script only
+writes it (default 0.0). `ShopHeadPolicy.shop_row` reads `[cols 0-57, cols 59-61, key_emb(8)]` = 69 inputs at 62
+columns and `[cols 0-57, cols 59-62, key_emb(8)]` = 70 at 63 (`shop_head.shop_logits` drops the KEY column 58). The new
+weight is
 
     W'[:, 0:61] = W[:, 0:61];  W'[:, 61] = 0;  W'[:, 62:70] = W[:, 61:69]
 
-(input index 61 = observation column 62 = SWAP). With swaps masked the migrated model then acts exactly as its parent.
+(input index 61 = observation column 62 = SWAP). With swaps masked the migrated model then acts exactly as its parent
+(no legal row has SWAP = 1, so the scalar changes no legal logit).
 
 What the migration does, at the zip-member level (never through `model.save`, so every other saved field is the
 parent's byte for byte):
 - `data`: only the `observation_space` entry changes (`shop_actions` (32, 62) -> (32, 63); every other subspace and the
   key order kept); the JSON is re-dumped with SB3's `indent=4`, which reproduces the parent's text exactly.
-- `policy.pth`: only `shop_row.weight` changes. Every other tensor is the parent's. A missing or unexpected key, or any
-  other shape difference from the policy built on the 63-wide space, is refused (no `strict=False`).
-- `policy.optimizer.pth` (Adam): each state entry is matched to its parameter by name, through the optimizer's own
-  parameter list and identity in both models (old model loaded from SRC, new policy built on the new space). Every
-  unchanged tensor keeps its state; `exp_avg` / `exp_avg_sq` of `shop_row.weight` get the column map with the new
-  column zero; step counts kept; param_groups kept.
+- `policy.pth`: `shop_row.weight` gets the column map and `shop_swap_bias` (float32, shape ()) is inserted at the
+  position the new policy's state dict gives it; every other tensor is the parent's, in the parent's order. The new
+  policy (built on the 63-wide space) must have exactly the parent's keys plus `shop_swap_bias`: any other missing or
+  extra key, any other shape difference, or a different order of the inherited keys is refused (no `strict=False`).
+- `policy.optimizer.pth` (Adam): saved indices are positions in the optimizer's parameter list, and `shop_swap_bias`
+  (a root-level parameter) takes position 1, so every later index moves by one. Each state entry is therefore matched
+  to its parameter by name, through the optimizer's own parameter list and identity in both models (old model loaded
+  from SRC, new policy built on the new space), and written at the new policy's index of that name. Every inherited
+  state is kept (moments, per-parameter step counts); `exp_avg` / `exp_avg_sq` of `shop_row.weight` get the column
+  map with the new column zero. `shop_swap_bias` gets an explicit fresh state `{step: 0.0 (float32, as torch's lazy
+  init), exp_avg: 0, exp_avg_sq: 0}`, the exact state Adam would create lazily at its first update (a test checks one
+  update from either is bitwise equal); no inherited step count is copied into it. Each new param group lists the new
+  indices of its parameters: the group holding `shop_swap_bias` (the policy's one ordinary group) grows by exactly that
+  one parameter; every group's hyperparameters are unchanged.
 - `pytorch_variables.pth`, `_stable_baselines3_version`, `system_info.txt`: copied byte for byte; member order, dates
   and compression as the parent's. `num_timesteps` is therefore unchanged (= START).
 
 `verify` (run by default) then loads OUT with `MaskablePPO.load(out, env=<flag-on env>)`, checks every tensor and every
-optimizer state by parameter name against the parent, checks that a flag-off env is refused, runs
-`shop02_checks.untrunk(src, out)`, and runs the whole-zip diff (`zip_diff`): every member and every `data` field other
-than the observation space, `shop_row.weight` and its two Adam moments must equal the parent's; anything else fails.
-The script prints a JSON summary with both sha256s.
+optimizer state by parameter name against the parent, the scalar's value (when given) and fresh state and its single
+group membership, checks that a flag-off env is refused, runs `shop02_checks.untrunk(src, out)`, and runs the whole-zip
+diff (`zip_diff`) with the index-to-name maps of the two loaded policies. The diff's allowlist: the observation space's
+`shop_actions`, `shop_row.weight` and its two Adam moments (the column map), the inserted `shop_swap_bias` key, its fresh
+Adam state, the param group that gained it, and the index remap (contents equal by name). Anything else fails. The
+script prints a JSON summary with both sha256s.
 """
 from __future__ import annotations
 
@@ -37,6 +52,8 @@ import copy
 import hashlib
 import io
 import json
+import math
+import struct
 import sys
 import zipfile
 from collections import OrderedDict
@@ -49,7 +66,9 @@ from shop_head import EMB, HIDDEN  # noqa: E402
 from shop_view import KEY, N_FEATURES, N_FEATURES_SWAPS, SWAP  # noqa: E402
 
 ROW = "shop_row.weight"
+BIAS = "shop_swap_bias"             # AM1: the swap-logit scalar (scripts/shop_head.py), the one new parameter
 MOMENTS = ("exp_avg", "exp_avg_sq")
+ADAM_FIELDS = ("step",) + MOMENTS   # torch Adam's per-parameter state (amsgrad off), in its lazy-init order
 OBS_KEY = "shop_actions"
 MEMBERS = ("data", "pytorch_variables.pth", "policy.pth", "policy.optimizer.pth", "_stable_baselines3_version",
            "system_info.txt")
@@ -64,11 +83,16 @@ NEW_SHAPE = (HIDDEN, OLD_IN + 1 + EMB)  # (64, 70)
 
 
 class MigrationError(ValueError):
-    """The source does not map onto the 63-wide model exactly as plan 3.5 says."""
+    """The source does not map onto the 63-wide model exactly as plan 3.5 / AM1 say."""
 
 
 def sha256(path) -> str:
     return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+
+
+def f32_hex(x: float) -> str:
+    """The float32 bit pattern of x (big-endian hex), for exact provenance of the scalar."""
+    return struct.pack(">f", float(x)).hex()
 
 
 # ------------------------------------------------------------------------------------------------ pure tensor maps
@@ -83,15 +107,51 @@ def map_columns(w):
     return out
 
 
-def migrate_state_dict(old_sd: dict, new_shapes: dict[str, tuple]) -> OrderedDict:
-    """The new policy state dict, in the old dict's key order. Refuses missing / unexpected keys and any shape
-    difference other than `shop_row.weight` (H, 69) -> (H, 70)."""
-    missing = [k for k in new_shapes if k not in old_sd]
+def bias_tensor(b: float):
+    """The scalar as saved: float32, shape (). Refuses a nonfinite value."""
+    import torch as th
+    t = th.tensor(float(b), dtype=th.float32)
+    if not bool(th.isfinite(t)):
+        raise MigrationError(f"{BIAS} = {b!r} is not finite in float32")
+    return t
+
+
+def fresh_adam_state(step_like=None) -> dict:
+    """The state torch Adam creates lazily for a scalar parameter at its first update (amsgrad off): step 0 (a float32
+    scalar tensor unless the inherited steps use another dtype), zero moments of shape ()."""
+    import torch as th
+    step_dtype = step_like.dtype if isinstance(step_like, th.Tensor) else th.float32
+    return {"step": th.zeros((), dtype=step_dtype), "exp_avg": th.zeros((), dtype=th.float32),
+            "exp_avg_sq": th.zeros((), dtype=th.float32)}
+
+
+def is_fresh_state(st: dict) -> bool:
+    import torch as th
+    return (list(st) == list(ADAM_FIELDS) and all(isinstance(st[f], th.Tensor) and st[f].shape == () for f in ADAM_FIELDS)
+            and float(st["step"]) == 0.0 and all(float(st[f]) == 0.0 for f in MOMENTS))
+
+
+def migrate_state_dict(old_sd: dict, new_shapes: dict[str, tuple], swap_bias: float = 0.0) -> OrderedDict:
+    """The new policy state dict, in the new policy's key order (`new_shapes` order). The new model must hold exactly
+    the old keys plus `shop_swap_bias` (shape ()), the inherited keys in the old order; only `shop_row.weight` may
+    change shape, (H, 69) -> (H, 70). The scalar is written as float32(swap_bias)."""
+    if BIAS in old_sd:
+        raise MigrationError(f"the source already has {BIAS}")
+    if BIAS not in new_shapes or tuple(new_shapes[BIAS]) != ():
+        raise MigrationError(f"the new model must have the scalar {BIAS} (shape ()), got {new_shapes.get(BIAS)}")
+    inherited = [k for k in new_shapes if k != BIAS]
+    missing = [k for k in inherited if k not in old_sd]
     unexpected = [k for k in old_sd if k not in new_shapes]
     if missing or unexpected:
-        raise MigrationError(f"state dict keys differ: missing {missing}, unexpected {unexpected}")
+        raise MigrationError(f"state dict keys differ beyond {BIAS}: missing {missing}, unexpected {unexpected}")
+    if inherited != list(old_sd):
+        raise MigrationError("the inherited state dict keys are in a different order")
     out = OrderedDict()
-    for k, v in old_sd.items():
+    for k in new_shapes:
+        if k == BIAS:
+            out[k] = bias_tensor(swap_bias)
+            continue
+        v = old_sd[k]
         old, new = tuple(v.shape), tuple(new_shapes[k])
         if k == ROW:
             if old != OLD_SHAPE or new != NEW_SHAPE:
@@ -105,16 +165,25 @@ def migrate_state_dict(old_sd: dict, new_shapes: dict[str, tuple]) -> OrderedDic
 
 
 def migrate_optimizer(old_opt: dict, old_names: list[str], new_names: list[str], new_shapes: dict[str, tuple],
-                      new_group_sizes: list[int] | None = None) -> dict:
+                      new_groups: list[list[str]] | None = None) -> dict:
     """The new Adam state dict. `old_names[i]` / `new_names[i]` name the parameter at optimizer index i in each model
-    (from the optimizer's parameter list and identity). State is moved by name; `shop_row.weight`'s moments get the
-    column map (new column zero); step counts and param_groups kept."""
-    if sorted(old_names) != sorted(new_names) or len(set(old_names)) != len(old_names):
-        raise MigrationError(f"optimizer parameter names differ: {sorted(set(old_names) ^ set(new_names))}")
+    (from the optimizer's parameter list and identity); `new_groups` the names in each new param group, in order
+    (default: one group of `new_names`). The new optimizer holds exactly the old names plus `shop_swap_bias`. State is
+    moved by name to the new index; `shop_row.weight`'s moments get the column map (new column zero); inherited step
+    counts kept; `shop_swap_bias` gets a fresh state. Each group keeps its hyperparameters and lists its new indices;
+    exactly one group gains `shop_swap_bias`, and every group holds the same inherited names as before."""
+    if len(set(old_names)) != len(old_names) or len(set(new_names)) != len(new_names):
+        raise MigrationError("a parameter appears twice in an optimizer")
+    if BIAS in old_names or sorted(old_names + [BIAS]) != sorted(new_names):
+        raise MigrationError(f"optimizer parameters must be the old ones plus {BIAS}: "
+                             f"{sorted(set(old_names + [BIAS]) ^ set(new_names))}")
     new_index = {n: i for i, n in enumerate(new_names)}
     state = {}
+    step_like = None
     for i, st in old_opt["state"].items():
         name = old_names[int(i)]
+        if list(st) != list(ADAM_FIELDS):
+            raise MigrationError(f"{name}: Adam state fields {list(st)}, expected {list(ADAM_FIELDS)}")
         new_st = {}
         for f, v in st.items():
             if name == ROW and f in MOMENTS:
@@ -124,20 +193,27 @@ def migrate_optimizer(old_opt: dict, old_names: list[str], new_names: list[str],
             elif hasattr(v, "shape") and v.dim() > 0 and tuple(v.shape) != tuple(new_shapes[name]):
                 raise MigrationError(f"{name}.{f}: shape {tuple(v.shape)} vs parameter {tuple(new_shapes[name])}")
             new_st[f] = v
+        step_like = step_like if step_like is not None else st["step"]
         state[new_index[name]] = new_st
+    state[new_index[BIAS]] = fresh_adam_state(step_like)
     # torch's load_state_dict pairs each group's saved "params" positionally with the live optimizer's parameters, so
-    # each group lists the new optimizer's own indices in its own order; a group must hold the same names in both
+    # each group lists the new optimizer's own indices in its own order
     groups = copy.deepcopy(old_opt["param_groups"])
-    sizes = new_group_sizes or [len(new_names)]
-    if len(sizes) != len(groups) or sum(sizes) != len(new_names):
-        raise MigrationError(f"optimizer group layout differs: {[len(g['params']) for g in groups]} -> {sizes}")
+    new_groups = new_groups or [list(new_names)]
+    if [n for g in new_groups for n in g] != list(new_names):
+        raise MigrationError("the new groups do not list the new optimizer's parameters in order")
+    if len(new_groups) != len(groups):
+        raise MigrationError(f"optimizer group layout differs: {len(groups)} -> {len(new_groups)} groups")
+    if sum(BIAS in g for g in new_groups) != 1:
+        raise MigrationError(f"{BIAS} must be in exactly one param group")
+    if any(g.get("amsgrad") for g in groups):
+        raise MigrationError("amsgrad groups are not supported (the fresh state has no max_exp_avg_sq)")
     start = 0
-    for g, n in zip(groups, sizes):
-        idx = list(range(start, start + n))
-        if sorted(old_names[int(i)] for i in g["params"]) != sorted(new_names[i] for i in idx):
-            raise MigrationError("an optimizer group holds different parameters in the two models")
-        g["params"] = idx
-        start += n
+    for g, ng in zip(groups, new_groups):
+        if sorted(old_names[int(i)] for i in g["params"]) != sorted(n for n in ng if n != BIAS):
+            raise MigrationError("an optimizer group holds different inherited parameters in the two models")
+        g["params"] = list(range(start, start + len(ng)))
+        start += len(ng)
     return {"state": state, "param_groups": groups}
 
 
@@ -150,6 +226,12 @@ def optimizer_names(policy) -> list[str]:
     if sorted(out) != sorted(names.values()):
         raise MigrationError("the optimizer does not hold every named parameter exactly once")
     return out
+
+
+def optimizer_groups(policy) -> list[list[str]]:
+    """The parameter names of each optimizer param group, in order."""
+    names = {id(p): n for n, p in policy.named_parameters()}
+    return [[names[id(p)] for p in g["params"]] for g in policy.optimizer.param_groups]
 
 
 # ------------------------------------------------------------------------------------------------ spaces and zips
@@ -210,8 +292,10 @@ def build_new_policy(old_model, new_space):
     return old_model.policy_class(new_space, old_model.action_space, old_model.lr_schedule, **old_model.policy_kwargs).to("cpu")
 
 
-def migrate(src, out, verify_env: bool = True) -> dict:
-    """Write OUT from SRC (plan 3.5) and return the summary; `verify_env` also runs `verify` (needs jackdaw)."""
+def migrate(src, out, swap_bias: float = 0.0, verify_env: bool = True) -> dict:
+    """Write OUT from SRC (plan 3.5, AM1) with `shop_swap_bias` = float32(swap_bias) and return the summary;
+    `verify_env` also runs `verify` (needs jackdaw)."""
+    import torch as th
     from sb3_contrib import MaskablePPO
     src, out = Path(src), Path(out)
     infos, blobs = read_zip(src)
@@ -227,15 +311,16 @@ def migrate(src, out, verify_env: bool = True) -> dict:
     data["observation_space"] = space_entry(new_space)
     old_model = MaskablePPO.load(str(src), device="cpu")
     new_policy = build_new_policy(old_model, new_space)
+    if getattr(new_policy, BIAS, None) is None or getattr(new_policy, BIAS).dtype != th.float32:
+        raise MigrationError(f"the new policy has no float32 {BIAS}")
     new_shapes = {k: tuple(v.shape) for k, v in new_policy.state_dict().items()}
     old_sd = torch_load(blobs["policy.pth"])
-    new_sd = migrate_state_dict(old_sd, new_shapes)
+    new_sd = migrate_state_dict(old_sd, new_shapes, swap_bias)
     new_policy.load_state_dict(new_sd, strict=True)          # every key, every shape
     old_opt = torch_load(blobs["policy.optimizer.pth"])
     old_names, new_names = optimizer_names(old_model.policy), optimizer_names(new_policy)
     param_shapes = {n: tuple(p.shape) for n, p in new_policy.named_parameters()}
-    new_opt = migrate_optimizer(old_opt, old_names, new_names, param_shapes,
-                                [len(g["params"]) for g in new_policy.optimizer.param_groups])
+    new_opt = migrate_optimizer(old_opt, old_names, new_names, param_shapes, optimizer_groups(new_policy))
     new_policy.optimizer.load_state_dict(new_opt)            # same group layout and sizes, or torch raises
     out_blobs = dict(blobs)
     out_blobs["data"] = json.dumps(data, indent=4).encode()
@@ -243,13 +328,15 @@ def migrate(src, out, verify_env: bool = True) -> dict:
     out_blobs["policy.optimizer.pth"] = torch_bytes(new_opt)
     out.parent.mkdir(parents=True, exist_ok=True)
     write_zip(out, infos, out_blobs)
+    b32 = float(new_sd[BIAS])
     summary = {"src": str(src), "src_sha256": sha256(src), "out": str(out), "out_sha256": sha256(out),
                "num_timesteps": int(data["num_timesteps"]), "shop_actions": [list(old_space[OBS_KEY].shape), list(new_space[OBS_KEY].shape)],
                ROW: [list(old_sd[ROW].shape), list(new_sd[ROW].shape)], "new_input_index": NEW_COL,
-               "optimizer_index_of": {ROW: [old_names.index(ROW), new_names.index(ROW)]},
-               "optimizer_order_same": old_names == new_names}
+               BIAS: {"requested": float(swap_bias), "float32": b32, "float32_hex": f32_hex(b32)},
+               "optimizer_index_of": {ROW: [old_names.index(ROW), new_names.index(ROW)], BIAS: [None, new_names.index(BIAS)]},
+               "inherited_indices_moved": sum(old_names.index(n) != new_names.index(n) for n in old_names)}
     if verify_env:
-        summary["verify"] = verify(src, out)
+        summary["verify"] = verify(src, out, swap_bias=b32)
     return summary
 
 
@@ -265,11 +352,20 @@ def _equal(a, b) -> bool:
     return type(a) is type(b) and a == b
 
 
-def zip_diff(src, out, row_index: int | None = None) -> dict:
-    """Every difference between two SB3 zips, member by member and field by field. Expected (plan 3.5): `data`
-    field `observation_space` (only its `shop_actions` subspace), `policy.pth` `shop_row.weight`, and the two Adam
-    moments of optimizer index `row_index` (inferred as the one entry whose moment shapes differ when None). Returns
-    {"members", "identical_members", "differences": [...], "unexpected": [...]}."""
+def _scalar_ok(v, swap_bias: float | None) -> bool:
+    import torch as th
+    return (isinstance(v, th.Tensor) and v.dtype == th.float32 and v.shape == () and bool(th.isfinite(v))
+            and (swap_bias is None or f32_hex(float(v)) == f32_hex(swap_bias)))
+
+
+def zip_diff(src, out, old_names: list[str], new_names: list[str], swap_bias: float | None = None) -> dict:
+    """Every difference between two SB3 zips, member by member and field by field. `old_names[i]` / `new_names[i]`
+    name the parameter at optimizer index i in each zip (from the loaded policies, by identity), so optimizer state and
+    groups are compared by name. Expected (plan 3.5, AM1): `data` field `observation_space` (only its `shop_actions`
+    subspace); `policy.pth` `shop_row.weight` (column map) and the inserted key `shop_swap_bias` (float32 scalar, equal
+    to `swap_bias` when given); in `policy.optimizer.pth` the two Adam moments of `shop_row.weight` (column map), the
+    fresh state of `shop_swap_bias`, the one param group that gained it (hyperparameters equal), and the index remap.
+    Returns {"members", "identical_members", "differences": [...], "unexpected": [...]}."""
     si, sb = read_zip(src)
     oi, ob = read_zip(out)
     rep: dict[str, Any] = {"members": [i.filename for i in si], "identical_members": [], "differences": [], "unexpected": []}
@@ -308,33 +404,55 @@ def zip_diff(src, out, row_index: int | None = None) -> dict:
         elif name == "policy.pth":
             pa, pb = torch_load(a), torch_load(b)
             if list(pa) != list(pb):
-                diff(name, "<keys>", "state dict keys or order differ", False)
+                ok = BIAS not in pa and BIAS in pb and [k for k in pb if k != BIAS] == list(pa)
+                diff(name, "<keys>", (f"{BIAS} inserted at position {list(pb).index(BIAS)}" if ok
+                                      else f"keys differ: -{sorted(set(pa) - set(pb))} +{sorted(set(pb) - set(pa))}"), ok)
             for k in pa:
                 if k in pb and not _equal(pa[k], pb[k]):
                     ok = k == ROW and _equal(map_columns(pa[k]), pb[k])
                     diff(name, k, f"{tuple(pa[k].shape)} -> {tuple(pb[k].shape)}" + ("" if ok else " (not the column map)"), ok)
+            if BIAS in pb and BIAS not in pa:
+                v = pb[BIAS]
+                ok = _scalar_ok(v, swap_bias)
+                diff(name, BIAS, f"new scalar {float(v)!r} (float32 {f32_hex(float(v))})" + ("" if ok else " (wrong type/value)"), ok)
         elif name == "policy.optimizer.pth":
             oa, ob_ = torch_load(a), torch_load(b)
             if list(oa) != list(ob_):
                 diff(name, "<keys>", f"{list(oa)} -> {list(ob_)}", False)
-            if not _equal(oa.get("param_groups"), ob_.get("param_groups")):
-                diff(name, "param_groups", "differ", False)
-            sa, sb_ = oa.get("state", {}), ob_.get("state", {})
-            if list(sa) != list(sb_):
-                diff(name, "state keys", f"{list(sa)} -> {list(sb_)}", False)
-            idx = row_index
-            if idx is None:
-                cand = [i for i in sa if i in sb_ and any(f in sa[i] and f in sb_[i] and sa[i][f].shape != sb_[i][f].shape for f in MOMENTS)]
-                idx = cand[0] if len(cand) == 1 else None
-            for i in sa:
-                if i not in sb_:
+            ga, gb = oa.get("param_groups", []), ob_.get("param_groups", [])
+            if len(ga) != len(gb):
+                diff(name, "param_groups", f"{len(ga)} -> {len(gb)} groups", False)
+            if [i for g in gb for i in g["params"]] != list(range(len(new_names))):
+                diff(name, "param_groups", "the new groups do not list indices 0..n-1 in order", False)
+            for j, (x, y) in enumerate(zip(ga, gb)):
+                hx, hy = ({k: v for k, v in g.items() if k != "params"} for g in (x, y))
+                if not _equal(hx, hy):
+                    diff(name, f"param_groups[{j}]", "hyperparameters differ", False)
+                na = [old_names[int(i)] for i in x["params"]]
+                nb = [new_names[int(i)] for i in y["params"]]
+                if sorted(na) != sorted(nb):
+                    ok = sorted(na + [BIAS]) == sorted(nb)
+                    diff(name, f"param_groups[{j}].params", f"{len(na)} -> {len(nb)} parameters" +
+                         (f", + {BIAS}" if ok else f", names differ: {sorted(set(na) ^ set(nb))}"), ok)
+            moved = [n for n in old_names if n in new_names and old_names.index(n) != new_names.index(n)]
+            if moved:
+                diff(name, "state indices", f"{len(moved)} of {len(old_names)} inherited indices moved (compared by name)", True)
+            sa = {old_names[int(i)]: st for i, st in oa.get("state", {}).items()}
+            sb2 = {new_names[int(i)]: st for i, st in ob_.get("state", {}).items()}
+            if set(sa) - set(sb2) or set(sb2) - set(sa) - {BIAS}:
+                diff(name, "state names", f"-{sorted(set(sa) - set(sb2))} +{sorted(set(sb2) - set(sa) - {BIAS})}", False)
+            for n in sa:
+                if n not in sb2:
                     continue
-                if list(sa[i]) != list(sb_[i]):
-                    diff(name, f"state[{i}]", "fields differ", False)
-                for f in sa[i]:
-                    if f in sb_[i] and not _equal(sa[i][f], sb_[i][f]):
-                        ok = i == idx and f in MOMENTS and _equal(map_columns(sa[i][f]), sb_[i][f])
-                        diff(name, f"state[{i}].{f}", f"{tuple(sa[i][f].shape)} -> {tuple(sb_[i][f].shape)}", ok)
+                if list(sa[n]) != list(sb2[n]):
+                    diff(name, f"state[{n}]", "fields differ", False)
+                for f in sa[n]:
+                    if f in sb2[n] and not _equal(sa[n][f], sb2[n][f]):
+                        ok = n == ROW and f in MOMENTS and _equal(map_columns(sa[n][f]), sb2[n][f])
+                        diff(name, f"state[{n}].{f}", f"{tuple(sa[n][f].shape)} -> {tuple(sb2[n][f].shape)}", ok)
+            if BIAS in sb2 and BIAS not in sa:
+                ok = is_fresh_state(sb2[BIAS])
+                diff(name, f"state[{BIAS}]", "fresh Adam state (step 0, zero moments)" if ok else f"not fresh: {sb2[BIAS]}", ok)
         else:
             diff(name, "<bytes>", "member bytes differ", False)
     return rep
@@ -346,9 +464,10 @@ def flag_env(swaps: bool):
     return make_env(seed_prefix="EVAL", shop_swaps=swaps, **ENV_FLAGS)
 
 
-def verify(src, out) -> dict:
-    """A2 M0 on the written file: load OUT with a flag-on env, compare by parameter name with SRC, refuse flag-off,
-    untrunk, and the whole-zip diff. Raises MigrationError on any failure; returns the evidence."""
+def verify(src, out, swap_bias: float | None = None) -> dict:
+    """A2 M0 on the written file: load OUT with a flag-on env, compare by parameter name with SRC, check the scalar
+    (value when `swap_bias` is given, fresh Adam state, one group), refuse flag-off, untrunk, and the whole-zip diff.
+    Raises MigrationError on any failure; returns the evidence."""
     import torch as th
     from sb3_contrib import MaskablePPO
     import shop02_checks
@@ -364,8 +483,8 @@ def verify(src, out) -> dict:
     except ValueError as e:
         ev["refuses_flag_off"] = str(e).splitlines()[0][:160]
     po, pn = dict(old.policy.named_parameters()), dict(new.policy.named_parameters())
-    if list(po) != list(pn):
-        raise MigrationError("named parameters differ")
+    if BIAS in po or BIAS not in pn or [n for n in pn if n != BIAS] != list(po):
+        raise MigrationError(f"named parameters are not the parent's plus {BIAS}")
     bad = []
     for n, p in po.items():
         q = pn[n]
@@ -385,23 +504,45 @@ def verify(src, out) -> dict:
                 bad.append(f"optimizer {n}.{f}")
             if n == ROW and f in MOMENTS and not th.all(sn[f][:, NEW_COL] == 0):
                 bad.append(f"optimizer {n}.{f} new column not zero")
+    bias = pn[BIAS]
+    if not _scalar_ok(bias.data, swap_bias):
+        bad.append(f"{BIAS} = {float(bias.data)!r}, expected float32 {swap_bias!r}")
+    if not bias.requires_grad:
+        bad.append(f"{BIAS} is not trainable")
+    sb_state = new.policy.optimizer.state.get(bias, {})
+    if not is_fresh_state(sb_state):
+        bad.append(f"{BIAS} optimizer state is not fresh: {dict(sb_state)}")
+    if sum(sum(p is bias for p in g["params"]) for g in new.policy.optimizer.param_groups) != 1:
+        bad.append(f"{BIAS} is not in exactly one param group exactly once")
+    if not any(p is bias for p in new.policy.head_parameters()):
+        bad.append(f"{BIAS} is not in head_parameters")
     bo, bn = {n: dict(b.named_buffers()) for n, b in (("o", old.policy), ("n", new.policy))}.values()
     if list(bo) != list(bn) or any(not _equal(bo[k], bn[k]) for k in bo):
         bad.append("buffers differ")
-    for g_old, g_new in zip(old.policy.optimizer.param_groups, new.policy.optimizer.param_groups):
+    if len(old.policy.optimizer.param_groups) != len(new.policy.optimizer.param_groups):
+        bad.append("optimizer param_group count differs")
+    old_groups, new_groups = optimizer_groups(old.policy), optimizer_groups(new.policy)
+    for g_old, g_new, n_old, n_new in zip(old.policy.optimizer.param_groups, new.policy.optimizer.param_groups, old_groups, new_groups):
         if {k: v for k, v in g_old.items() if k != "params"} != {k: v for k, v in g_new.items() if k != "params"}:
             bad.append("optimizer param_group hyperparameters differ")
+        if sorted(n_old) != sorted(n for n in n_new if n != BIAS):
+            bad.append("optimizer param_group membership differs beyond the scalar")
     if new.num_timesteps != old.num_timesteps:
         bad.append(f"num_timesteps {old.num_timesteps} -> {new.num_timesteps}")
-    row_old = optimizer_names(old.policy).index(ROW)
-    row_new = optimizer_names(new.policy).index(ROW)
-    ev.update({"num_timesteps": int(new.num_timesteps), "n_params": len(po),
-               "optimizer_states": sum(1 for p in po.values() if old.policy.optimizer.state.get(p)),
-               "optimizer_index_of_shop_row": [row_old, row_new],
+    old_names, new_names = optimizer_names(old.policy), optimizer_names(new.policy)
+    ev.update({"num_timesteps": int(new.num_timesteps), "n_params": [len(po), len(pn)],
+               "optimizer_states": [sum(1 for p in po.values() if old.policy.optimizer.state.get(p)),
+                                    sum(1 for p in pn.values() if new.policy.optimizer.state.get(p))],
+               "optimizer_index_of_shop_row": [old_names.index(ROW), new_names.index(ROW)],
+               "optimizer_index_of_swap_bias": new_names.index(BIAS),
+               "group_sizes": [[len(g) for g in old_groups], [len(g) for g in new_groups]],
+               BIAS: {"value": float(bias.data), "float32_hex": f32_hex(float(bias.data)), "adam_state": {k: float(v) for k, v in sb_state.items()}},
                "adam_step_shop_row": float(new.policy.optimizer.state[pn[ROW]]["step"]) if new.policy.optimizer.state.get(pn[ROW]) else None})
     _, ut = shop02_checks.untrunk(str(src), str(out))
     ev["untrunk"] = {"trunk_tensors": ut["trunk_tensors"], "moved_trunk": ut["moved_trunk"]}
-    zd = zip_diff(src, out, row_index=row_old if row_old == row_new else None)
+    if ut["moved_trunk"]:
+        bad.append(f"untrunk reports moved trunk tensors {ut['moved_trunk']}")
+    zd = zip_diff(src, out, old_names, new_names, swap_bias=swap_bias)
     ev["zip_diff"] = zd
     if zd["unexpected"]:
         bad.append(f"whole-zip diff: {zd['unexpected']}")
@@ -415,13 +556,16 @@ def main(argv: list[str] | None = None) -> None:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("src")
     ap.add_argument("out")
+    ap.add_argument("--swap-bias", type=float, default=0.0, help="initial shop_swap_bias (from shop08_calibrate.py)")
     ap.add_argument("--no-verify", action="store_true", help="skip the env-based verification (needs jackdaw)")
     a = ap.parse_args(argv)
     if Path(a.out).exists():
         raise SystemExit(f"{a.out} exists; refusing to overwrite")
+    if not math.isfinite(a.swap_bias):
+        raise SystemExit("--swap-bias must be finite")
     import contextlib
     with contextlib.redirect_stdout(sys.stderr):           # SB3's "Wrapping the env ..." lines stay off the JSON
-        summary = migrate(a.src, a.out, verify_env=not a.no_verify)
+        summary = migrate(a.src, a.out, swap_bias=a.swap_bias, verify_env=not a.no_verify)
     print(json.dumps(summary, indent=2, default=str))
 
 
