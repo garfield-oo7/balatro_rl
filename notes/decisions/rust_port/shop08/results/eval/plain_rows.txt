@@ -1,0 +1,9 @@
+[machine] Darwin arm64, 15 physical cores (15 threads), 24.0 GB total, 10.0 GB available -> 11 workers; using 11 workers
+             agent     mode          earlier    0.2.3
+        shop08c_s1   greedy                -    14.26
+        shop08c_s2   greedy                -    14.16
+        shop08c_s3   greedy                -    14.53
+        shop08r_s1   greedy                -    14.60
+        shop08r_s2   greedy                -    13.80
+        shop08r_s3   greedy                -    14.46
+wrote /Users/garfield007/jru/wt_launch/data/jackdaw_0.2.3

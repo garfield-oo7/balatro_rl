@@ -1,0 +1,96 @@
+{
+ "copies": {
+  "shop08r_s1": {
+   "a_cell_exposed_games_not_used": 172,
+   "ao_cell": {
+    "acquired_moved": 42,
+    "acquisition_changes": 3652,
+    "agent_swaps": 1143,
+    "ao_changed_exit": 197,
+    "ao_exits": 3014,
+    "ao_exits_after_swaps_changed": 44,
+    "ao_exits_after_swaps_kept": 262,
+    "ao_kept_exit": 2817,
+    "ao_net_reorder_exits_changed": 28,
+    "ao_net_reorder_exits_kept": 181,
+    "exits_seen": 4489,
+    "exposed_games": 169,
+    "games": 300,
+    "games_net_reorder_exit": 136,
+    "games_with_undo": 54,
+    "net_reorder_exits": 213,
+    "undos": 470,
+    "visits": 4489,
+    "visits_at_cap": 67,
+    "visits_with_swaps": 313
+   },
+   "exposed_games": 169,
+   "met": true
+  },
+  "shop08r_s2": {
+   "a_cell_exposed_games_not_used": 116,
+   "ao_cell": {
+    "acquired_moved": 11,
+    "acquisition_changes": 2998,
+    "agent_swaps": 495,
+    "ao_changed_exit": 155,
+    "ao_exits": 2742,
+    "ao_exits_after_swaps_changed": 27,
+    "ao_exits_after_swaps_kept": 152,
+    "ao_kept_exit": 2587,
+    "ao_net_reorder_exits_changed": 25,
+    "ao_net_reorder_exits_kept": 116,
+    "exits_seen": 4209,
+    "exposed_games": 122,
+    "games": 300,
+    "games_net_reorder_exit": 104,
+    "games_with_undo": 22,
+    "net_reorder_exits": 142,
+    "undos": 163,
+    "visits": 4209,
+    "visits_at_cap": 22,
+    "visits_with_swaps": 181
+   },
+   "exposed_games": 122,
+   "met": true
+  },
+  "shop08r_s3": {
+   "a_cell_exposed_games_not_used": 50,
+   "ao_cell": {
+    "acquired_moved": 9,
+    "acquisition_changes": 3684,
+    "agent_swaps": 178,
+    "ao_changed_exit": 160,
+    "ao_exits": 2941,
+    "ao_exits_after_swaps_changed": 7,
+    "ao_exits_after_swaps_kept": 47,
+    "ao_kept_exit": 2781,
+    "ao_net_reorder_exits_changed": 5,
+    "ao_net_reorder_exits_kept": 35,
+    "exits_seen": 4417,
+    "exposed_games": 45,
+    "games": 300,
+    "games_net_reorder_exit": 34,
+    "games_with_undo": 6,
+    "net_reorder_exits": 40,
+    "undos": 60,
+    "visits": 4417,
+    "visits_at_cap": 9,
+    "visits_with_swaps": 55
+   },
+   "exposed_games": 45,
+   "met": true
+  }
+ },
+ "min": 30,
+ "results": [
+  {
+   "path": "runs/shop08_panels/panel_20261112T0809Z/results.validated.json",
+   "sha256": "0adea02cb08350828d71fe6759169f5e68fd37c089ca23224d188fd4f4b2f5cf"
+  }
+ ],
+ "status": "OK",
+ "stopped": [],
+ "structure_failures": [],
+ "tool": "shop08_check exposure"
+}

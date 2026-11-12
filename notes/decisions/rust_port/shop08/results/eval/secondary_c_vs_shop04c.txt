@@ -1,0 +1,10 @@
+UNGATED STATISTIC (shop08 plan 4 P): no evaluation-validity or exposure gate, every pair present is used; not the verdict, which (with its interval over the valid pairs only) comes from scripts/shop08_check.py verdict
+shop08c_sK+shopAO own shop minus shop04c_sK+shopAO own shop, paired per panel seed (greedy rows, data/jackdaw_0.2.3/per_seed.csv)
+seed 1: 14.58 vs 14.26; d +0.317 +/- 0.479 (CI -0.162 to +0.796); better 108 / worse 101 / same 91; sd 4.23
+   wins: shop08c_s1+shopAO [100113, 100236, 100279]; shop04c_s1+shopAO [100056, 100060, 100154, 100236, 100279]; new [100113]; lost [100056, 100060, 100154]
+seed 2: 14.40 vs 14.45; d -0.050 +/- 0.593 (CI -0.643 to +0.543); better 95 / worse 95 / same 110; sd 5.24
+   wins: shop08c_s2+shopAO [100231, 100236, 100279, 100281]; shop04c_s2+shopAO [100231, 100236, 100279]; new [100281]; lost []
+seed 3: 14.92 vs 14.69; d +0.230 +/- 0.564 (CI -0.334 to +0.794); better 117 / worse 90 / same 93; sd 4.99
+   wins: shop08c_s3+shopAO [100079, 100124, 100231, 100236, 100279]; shop04c_s3+shopAO [100178, 100279]; new [100079, 100124, 100231, 100236]; lost [100178]
+copies-mean over 3 seeds: +0.166 +/- 0.325 (CI -0.159 to +0.490)
+UNGATED READING, not a verdict (shop08c vs shop04c): NO MEASURED READING

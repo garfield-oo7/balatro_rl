@@ -1,0 +1,16 @@
+seed,ante,phase,action,key,edition,dollars,boss
+100069,5,selecting_hand,SellJoker,j_stuntman,,104,True
+100079,7,selecting_hand,SellJoker,j_ramen,,166,False
+100079,7,selecting_hand,SellJoker,j_stuntman,,169,False
+100090,5,selecting_hand,SellJoker,j_abstract,,81,True
+100090,5,selecting_hand,SellJoker,j_fibonacci,,83,True
+100090,5,selecting_hand,SellJoker,j_business,holo,87,True
+100090,5,selecting_hand,SellJoker,j_green_joker,,90,True
+100090,5,selecting_hand,SellJoker,j_swashbuckler,,92,True
+100168,6,selecting_hand,SellJoker,j_scary_face,,107,False
+100168,6,selecting_hand,SellJoker,j_burnt,foil,109,False
+100168,6,selecting_hand,SellJoker,j_onyx_agate,,114,False
+100211,6,selecting_hand,SellJoker,j_half,,140,True
+100297,8,selecting_hand,SellJoker,j_blue_joker,,156,False
+100297,8,selecting_hand,SellJoker,j_abstract,foil,158,False
+100297,8,selecting_hand,SellJoker,j_bloodstone,,161,False

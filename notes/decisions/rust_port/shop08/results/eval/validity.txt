@@ -1,0 +1,15 @@
+shop08c_s1/A: valid; games 300, masked_taken 0, dead ends 0, agent swaps 0, truncated 0 []
+shop08c_s1/AO: valid; games 300, masked_taken 0, dead ends 0, agent swaps 0, truncated 0 []
+shop08c_s2/A: valid; games 300, masked_taken 0, dead ends 0, agent swaps 0, truncated 0 []
+shop08c_s2/AO: valid; games 300, masked_taken 0, dead ends 0, agent swaps 0, truncated 0 []
+shop08c_s3/A: valid; games 300, masked_taken 0, dead ends 0, agent swaps 0, truncated 0 []
+shop08c_s3/AO: valid; games 300, masked_taken 0, dead ends 0, agent swaps 0, truncated 0 []
+shop08r_s1/A: valid; games 300, masked_taken 0, dead ends 0, agent swaps 1132, truncated 0 []
+shop08r_s1/AO: valid; games 300, masked_taken 0, dead ends 0, agent swaps 1143, truncated 0 []
+shop08r_s2/A: valid; games 300, masked_taken 0, dead ends 0, agent swaps 464, truncated 0 []
+shop08r_s2/AO: valid; games 300, masked_taken 0, dead ends 0, agent swaps 495, truncated 0 []
+shop08r_s3/A: valid; games 300, masked_taken 0, dead ends 0, agent swaps 179, truncated 0 []
+shop08r_s3/AO: valid; games 300, masked_taken 0, dead ends 0, agent swaps 178, truncated 0 []
+V4 truncations kept (agent budget), per copy, both cells: shop08c_s1 0, shop08c_s2 0, shop08c_s3 0, shop08r_s1 0, shop08r_s2 0, shop08r_s3 0
+stopped copies: none
+validity: PASS
