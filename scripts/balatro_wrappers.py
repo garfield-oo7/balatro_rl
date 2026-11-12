@@ -284,14 +284,19 @@ class RunWrapper(gym.Wrapper):
             ctx = (f"deal {getattr(self.cache.game, 'seed', None)} (prefix {getattr(inner, '_seed_prefix', None)}), "
                    f"episode {getattr(inner, '_episode_count', None)}, engine step {getattr(inner, '_step_count', None)}, "
                    f"agent step {self._agent_steps}")
+            raw = np.asarray(self.env.action_masks(), dtype=bool)   # the rule's base mask is the table prefix: asserted
+            if not np.array_equal(raw, ssr.base_mask(len(table), len(raw))):
+                raise ssr.SwapMaskError(f"shop08: the engine's base mask is not the table prefix ({ctx})")
             mask = ssr.agent_mask(mask, [int(fa.action_type) for fa in table], self._phase(), self.swaps.k, ctx)
         return mask
 
     def _observe_swaps(self) -> None:
-        """shop08: the visit counter sees every decision state (after reset and after every step, scripted ones too)."""
+        """shop08: the visit counter sees every state (after reset and after every step, scripted ones too, so visits
+        are tracked); `swap_over_cap` counts only states reached by an agent step or a reset (not the intermediate states
+        of AO's scripted swaps), as on the training route, where no scripted step exists."""
         if self.swaps is not None:
             phase = self._phase()
-            types = [int(fa.action_type) for fa in self.env._action_table] if phase == "shop" else None  # noqa: SLF001
+            types = [int(fa.action_type) for fa in self.env._action_table] if phase == "shop" and not self.scripted else None  # noqa: SLF001
             self.swaps.observe(phase, types, int(self.action_space.n))
 
     def _took_swap(self, action: int) -> None:
@@ -300,8 +305,14 @@ class RunWrapper(gym.Wrapper):
             return
         import shop_swap_rule as ssr
         fa = self.env._action_table[int(action)]  # noqa: SLF001
+        t = int(fa.action_type)
+        if ssr.IDLE_LO <= t <= ssr.IDLE_HI:            # the training layer's guard on the evaluation route too
+            types = [int(x.action_type) for x in self.env._action_table]  # noqa: SLF001
+            if not ssr.eligible(types, int(self.action_space.n), self._phase(), self.swaps.k)[int(action)]:
+                raise ssr.SwapMaskError(f"shop08: an ineligible idle action {t} at index {int(action)} was executed "
+                                        f"(phase {self._phase()}, counter {self.swaps.k})")
         pair = None
-        if int(fa.action_type) == ssr.SWAP_LEFT:
+        if t == ssr.SWAP_LEFT:
             import rust_shop_state as rs3
             sids = [int(c["sort_id"]) for c in rs3.snapshot_of(self.cache).d["areas"]["jokers"]]
             pair = ssr.left_pair(sids, int(fa.entity_target))

@@ -224,7 +224,7 @@ def order_readout(entry: list[int], exit_: list[int], acquired: list[int]) -> di
             "acquired_moved": moved}
 
 
-SWAP_COLUMNS = ("seed", "step", "visit", "ante", "entity", "sid_a", "sid_b", "undo", "board_before", "board_after")
+SWAP_COLUMNS = ("seed", "step", "visit", "ante", "index", "entity", "sid_a", "sid_b", "undo", "board_before", "board_after")
 VISIT_FIELDS = ("agent_swaps", "swap_cap_reached", "swap_undos", "exit_seen", "acquisition_changes", "net_reorder",
                 "acquired_moved", "ao_fired", "ao_changed_exit")
 GAME_FIELDS = ("agent_swaps", "visits_with_swaps", "visits_at_cap", "swap_undos", "swap_over_cap", "net_reorder_exits")
@@ -253,9 +253,9 @@ class SwapReadout:
             self._acquired += [s for s in sids if s not in known]
         self._last_phase = phase
 
-    def swap_before(self, seed: int, step: int, visit: int, ante: int, j: int, sids: list[int]) -> None:
+    def swap_before(self, seed: int, step: int, visit: int, ante: int, index: int, j: int, sids: list[int]) -> None:
         a, b = left_pair(sids, j)
-        self._pending = {"seed": seed, "step": step, "visit": visit, "ante": ante, "entity": j, "sid_a": a, "sid_b": b,
+        self._pending = {"seed": seed, "step": step, "visit": visit, "ante": ante, "index": index, "entity": j, "sid_a": a, "sid_b": b,
                          "board_before": " ".join(map(str, sids))}
 
     def swap_after(self, sids: list[int], undo: bool) -> None:

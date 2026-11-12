@@ -66,6 +66,8 @@ class NativeEnv(gym.Env):
         super().__init__()
         if shop_swaps and not shop_actions:
             raise ValueError("shop_swaps needs shop_actions (the SWAP column lives in the shop rows)")
+        if shop_swaps and (shop_cap or SHOP_ROWS) != SHOP_ROWS:   # the rule's MAX_INDEX is the head's 32 rows
+            raise ValueError("shop_swaps needs the default 32 shop rows")
         if not honest_menu:
             raise ValueError("only honest_menu=True (the run07/run10 envs) is ported")
         rows = (shop_cap or SHOP_ROWS) if shop_actions else None     # evaluate.make_env: cap=shop_cap or N_ROWS

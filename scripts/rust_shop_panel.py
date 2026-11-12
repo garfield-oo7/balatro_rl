@@ -213,7 +213,7 @@ def run_job(job: tuple, ckpt: str | None = None, tag: str = "", offer_log: bool 
                                     **({"offers": of} if offer_log else {}), **got, "seconds": time.perf_counter() - t1}) + "\n")
     return {"agent": agent, "arm": arm, "model": model_path, "identity": ident, "rows": rows, "events": events, "hand_events": hand_events,
             "offers": offers, "offer_log": offer_log,
-            **{k: [] for k in (*AO_STREAMS, *LH_STREAMS, *SWAP_STREAMS)}, **extra, "seconds": seconds + time.perf_counter() - t0}
+            **{k: [] for k in (*AO_STREAMS, *LH_STREAMS)}, **extra, "seconds": seconds + time.perf_counter() - t0}
 
 
 def _run_job_ckpt(args: tuple) -> dict:
@@ -241,19 +241,20 @@ def merge_chunks(results: list[dict]) -> list[dict]:
     for r in results:
         key = (r["agent"], r["arm"])
         if key not in merged:
-            merged[key] = {**r, "rows": list(r["rows"]), **{k: list(r.get(k, [])) for k in STREAMS}}
+            merged[key] = {**r, "rows": list(r["rows"]), **{k: list(r.get(k, [])) for k in STREAMS if k in r or k not in SWAP_STREAMS}}
         else:
             m = merged[key]
             if m.get("identity") != r.get("identity"):
                 raise SystemExit(f"{key}: chunks played by different models, engines or flags")
             m["rows"] += r["rows"]
             for k in STREAMS:                            # every stream, so a later chunk's rows never vanish
-                m[k] += r.get(k, [])
+                if k in m:                               # (swap_log only for shop_swaps agents: flag-off results unchanged)
+                    m[k] += r.get(k, [])
             m["seconds"] += r["seconds"]
     for m in merged.values():
         order = {x["seed"]: i for i, x in enumerate(sorted(m["rows"], key=lambda x: x["seed"]))}
         m["rows"].sort(key=lambda x: x["seed"])
-        for k in STREAMS:                                # stable: a game's rows keep their order
+        for k in (s for s in STREAMS if s in m):         # stable: a game's rows keep their order
             m[k].sort(key=lambda e: order.get(e["seed"], 0))
     return list(merged.values())
 

@@ -205,6 +205,8 @@ def stats_callback(window: int = 200, dead_end_log: Path | None = None):
                 if d:
                     self.logger.record(f"actions/{k}", float(np.mean(d)))
             policy = self.model.policy                     # the scored-menu head's learned bias weights (entries 20, 21)
+            if getattr(policy, "shop_swap_bias", None) is not None:   # shop08 AM1: the swap-logit scalar, every rollout
+                self.logger.record("swap/bias", float(policy.shop_swap_bias.detach()))
             if hasattr(policy, "menu_weights"):
                 from scored_menu import WEIGHT_NAMES
                 for name, w in zip(WEIGHT_NAMES, policy.menu_weights.detach().tolist()):

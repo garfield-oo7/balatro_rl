@@ -16,6 +16,11 @@ shop03 (first Rust campaign, warm start from shop02_sK at 1,001,472 steps; shop0
                                           (a silent freeze; B is a shop03 checkpoint, A its shop02 start)
     first RUN_DIR                         the run's first logged step (prints it; START for the checks above)
 
+shop08 (plan section 4 T, the S2 variant):
+    stop RUN_DIR STEP START --s2-noswap control|treatment
+                                          as shop03's stop, with S2 on agent steps without swaps (run/agent_steps_noswap);
+                                          prints the swap readouts and the early-warning signs beside it (never a stop)
+
 Training-curve numbers are SB3's rollout-end records: balatro/mean_rounds_beaten is the mean over the last 200 finished
 episodes (sampled policy, training deals), run/agent_steps the same window's mean agent steps per episode,
 balatro/truncations a cumulative count, balatro/episodes the cumulative episode count.
@@ -36,6 +41,10 @@ FROZEN = ("menu_weights", "mlp_extractor.policy_net.", "action_net.", "slot_head
 TRAINABLE = ("mlp_extractor.value_net.", "value_net.", "key_emb.", "shop_row.", "shop_ctx.", "shop_mid.", "shop_out.", "shop_offer.",
              "shop_swap_bias")
 SWAP_BIAS_KEY = "shop_swap_bias"   # shop08 AM1: the swap-logit scalar (scripts/shop_head.py), head only
+SWAP_STEP_COST = 0.02              # RunWrapper r_step: the reward cost of one agent step, so of one agent swap
+# shop actions (jackdaw names, run/action_counts) for the swap-share early warning, swaps included in the denominator
+SHOP_ACTION_NAMES = ("Reroll", "NextRound", "SkipPack", "BuyCard", "SellJoker", "SellConsumable", "UseConsumable",
+                     "RedeemVoucher", "OpenBooster", "PickPackCard", "SwapJokersLeft", "SwapJokersRight")
 BASE = (20_000, 50_000)          # S1/S2 reference window: logged records with BASE[0] < step <= BASE[1]
 S1_DROP = 1.5                    # blinds below the seed's own reference
 S2_RATIO = 1.5                   # agent steps per episode above the reference
@@ -146,7 +155,18 @@ def stop(run_dir: str, step: int, prev: int | None = None, start: int = 0, s2_no
                            for k in ("run/agent_swaps", "run/agent_steps", "swap/visits_at_cap", "swap/undos",
                                      "swap/over_cap", "actions/SwapJokersLeft")}}
         a = swap_readout["run/agent_swaps"]
-        swap_readout["swap_reward_cost"] = None if a is None else round(0.02 * a, 4)
+        swap_readout["swap_reward_cost"] = None if a is None else round(SWAP_STEP_COST * a, 4)
+        swap_readout["swap/bias"] = window_mean(s.get("swap/bias", []), step - WINDOW, step)   # AM1 scalar (treatment)
+        # plan 4 T early-warning signs (monitoring, not stop rules): swap share of shop actions > 20%, undos > half of swaps
+        shares = {k.split("/")[1]: window_mean(v, step - WINDOW, step) or 0.0 for k, v in s.items() if k.startswith("actions/")}
+        shop = sum(shares.get(t, 0.0) for t in SHOP_ACTION_NAMES)
+        sw = shares.get("SwapJokersLeft", 0.0) + shares.get("SwapJokersRight", 0.0)
+        u = swap_readout["swap/undos"]
+        swap_readout["swap_share_of_shop_actions"] = round(sw / shop, 4) if shop > 0 else None
+        swap_readout["undo_share_of_swaps"] = round(u / a, 4) if a and u is not None else None
+        swap_readout["early_warning"] = [w for w, on in (
+            ("swap share of shop actions above 20%", (swap_readout["swap_share_of_shop_actions"] or 0) > 0.20),
+            ("undos above half of all swaps", (swap_readout["undo_share_of_swaps"] or 0) > 0.5)) if on]
     base = (start + BASE[0], start + BASE[1])
     b0, l0 = window_mean(blinds, *base), window_mean(length, *base)
     b, ln = window_mean(blinds, step - WINDOW, step), window_mean(length, step - WINDOW, step)

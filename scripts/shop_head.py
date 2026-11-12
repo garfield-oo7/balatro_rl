@@ -5,6 +5,11 @@ phases (obs["global"][3], [4]) its action distribution is the SlotHeadPolicy's b
 the first N_ROWS action indices come from the head and every later index gets a large negative logit:
 
     logit_i = shop_head(row_i of obs["shop_actions"], embedding of row i's center key, context)
+              (+ shop_swap_bias * SWAP_i for a 63-column policy, shop08 amendment AM1)
+
+The row input width comes from the observation space: 62 columns for every model before shop08, 63 with the SWAP column
+(shop08r). Only a 63-column policy has the learnable scalar `shop_swap_bias`, added to the logit of rows whose SWAP column
+is 1 (SwapJokersLeft rows); its value is set at migration (scripts/shop08_migrate.py, scripts/shop08_calibrate.py).
 
     context = the actor's latent (64), obs["global"] (235), the held-joker rows (5 x 15), the consumable rows (2 x 7),
               the sum of the held jokers' key embeddings (8)

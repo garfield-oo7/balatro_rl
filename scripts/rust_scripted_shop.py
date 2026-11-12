@@ -1183,7 +1183,7 @@ def _play_seed(env, model, ctrl: ShopController, seed: int, events: list | None 
             shadow.note_step(fa, rw.cache.game)
         swapped = swr is not None and decision is None and fa is not None and int(fa.action_type) == ssr.SWAP_LEFT
         if swapped:
-            swr.swap_before(seed, steps, len(ctrl.visits), int(snap.d["round_resets"]["ante"]), int(fa.entity_target),
+            swr.swap_before(seed, steps, len(ctrl.visits), int(snap.d["round_resets"]["ante"]), int(a), int(fa.entity_target),
                             _sids(snap))
         obs, _, term, trunc, info = env.step(int(a))
         if trace is not None:

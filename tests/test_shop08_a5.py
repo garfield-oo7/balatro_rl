@@ -194,10 +194,12 @@ class Pair:
         return self.counter.k
 
     # --- the native counter (Python's lives in RunWrapper)
-    def _observe(self) -> None:
+    def _observe(self, scripted: bool = False) -> None:
+        """Like RunWrapper._observe_swaps: every state moves the visit counter; a state reached by a scripted step
+        (AO) is not read for over-cap entries."""
         if self.swaps:
             ph = self.phase
-            self.counter.observe(ph, _types(self.table()) if ph == "shop" else None, N_ACTIONS)
+            self.counter.observe(ph, _types(self.table()) if ph == "shop" and not scripted else None, N_ACTIONS)
 
     def set_k(self, k: int) -> None:
         """Test-only: put both counters at k (the cap-exhausted mask without playing 10 swaps)."""
@@ -231,7 +233,7 @@ class Pair:
             assert (r_py, te_py, tr_py) == (r_ne, te_ne, tr_ne)
             if undo is not None:
                 assert self.rw.last_swap_undo == undo
-        self._observe()
+        self._observe(scripted)
         self.done = bool(te_py or tr_py)
 
     def greedy(self) -> int:
@@ -376,7 +378,7 @@ def _replay_ao_on_native(p: Pair, rec) -> None:
     for a, h in rec.trace:
         p.ne.step(a)
         assert p.ne.native.state_hash() == h, f"AO swap {a}: native state differs"
-        p._observe()  # noqa: SLF001  (scripted: observe, never took)
+        p._observe(scripted=True)  # noqa: SLF001  (scripted: observe, never took)
     p.hash()
 
 

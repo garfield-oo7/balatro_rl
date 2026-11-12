@@ -30,6 +30,8 @@ def make_env(max_steps: int = 600, mask_idle: bool = True, full_combos: bool = T
                      **({"shop_swaps": True} if shop_swaps else {}))   # shop08 (scripts/shop_swap_rule.py)
     if shop_swaps and not shop_actions:
         raise ValueError("shop_swaps needs shop_actions (the SWAP column lives in the shop rows)")
+    if shop_swaps and (shop_cap or 32) != 32:      # the rule's MAX_INDEX is the shop head's 32 rows
+        raise ValueError("shop_swaps needs the default 32 shop rows")
     if hand_features or scored_menu or honest_menu or discard_menu:
         from hand_features import HandSummaryWrapper
         env = HandSummaryWrapper(env, scored_menu=scored_menu or honest_menu or discard_menu, honest=honest_menu or discard_menu,

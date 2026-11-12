@@ -27,8 +27,8 @@ cells of a copy were played by the same model file.
   at most CAP (10) agent swaps in any visit (visits and swap log); a cap-hit visit has exactly CAP swaps; undos and
   visits-with-swaps agree between row, visits and log; every logged swap is a Left(j): the board after is the board
   before with jokers j-1 and j exchanged, and (sid_a, sid_b) are those two.
-  Not directly loggable, guaranteed by the code and checked through `masked_taken` 0: an agent swap at a table index of
-  32 or more, or in a hand phase. `masked_taken` counts every agent step outside the agent's flag-on mask
+  Every swap-log row carries its table `index`, below MAX_INDEX (32). Not directly loggable, guaranteed by the code
+  and checked through `masked_taken` 0: an agent swap in a hand phase. `masked_taken` counts every agent step outside the agent's flag-on mask
   (`rust_scripted_shop.play_seed`, `RunWrapper.action_masks` -> `shop_swap_rule.agent_mask`), and that mask holds no
   type-15 entry at index >= MAX_INDEX (32) and no type 15-20 entry outside the shop (`shop_swap_rule.eligible`,
   `check_invariant`); a swap outside the shop also raises in `SwapCounter.took`. Invariant failures: `SwapMaskError`
@@ -94,6 +94,7 @@ PANEL_SEEDS = (100_000, 100_300)       # the verdict reads only the 300-deal pan
 # Pinned to the code by tests/test_shop08_check.py (shop_swap_rule.CAP / GAME_FIELDS / VISIT_FIELDS / SWAP_LEFT /
 # SWAP_RIGHT, joker_order_rule.ANTES, evaluate.make_env's max_steps); copied here so the tool imports no SB3.
 CAP = 10
+MAX_INDEX = 32
 ENGINE_CAP = 600
 AO_ANTES = range(3, 9)
 GAME_FIELDS = ("agent_swaps", "visits_with_swaps", "visits_at_cap", "swap_undos", "swap_over_cap", "net_reorder_exits")
@@ -261,6 +262,9 @@ def cell_validity(job: dict, seeds: range) -> tuple[list[str], list[int]]:
                     fail("undo counts disagree between row, swap log and visits")
                 if r["net_reorder_exits"] != sum(_i(v["net_reorder"]) for v in visits):
                     fail("net_reorder_exits disagrees with the visits")
+                bad_index = [x.get("index") for x in log if "index" not in x or not 0 <= int(x["index"]) < MAX_INDEX]
+                if bad_index:
+                    fail(f"swap-log rows without a table index below {MAX_INDEX}: {bad_index[:5]}")
                 for x in log:
                     before, after, j = str(x["board_before"]).split(), str(x["board_after"]).split(), int(x["entity"])
                     ok = 1 <= j < len(before) and len(after) == len(before) and after[j - 1] == before[j] \

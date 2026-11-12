@@ -48,7 +48,7 @@ def _row(seed: int, agent: str, arm: str, b: int, swaps: int) -> tuple[dict, lis
     if treat:
         boards = ["11 12 13", "12 11 13"]
         for i in range(swaps):
-            log.append({"seed": seed, "step": 10 + i, "visit": 1, "ante": 1, "entity": 1, "sid_a": 11, "sid_b": 12,
+            log.append({"seed": seed, "step": 10 + i, "visit": 1, "ante": 1, "index": 3, "entity": 1, "sid_a": 11, "sid_b": 12,
                         "undo": int(i > 0), "board_before": boards[i % 2], "board_after": boards[(i + 1) % 2]})
             events.append({**events[0], "action": "SwapJokersLeft", "key": "", "set": "", "cost": ""})
         net = int(swaps % 2 == 1)
@@ -154,6 +154,7 @@ def test_constants_pinned_to_the_code():
     import joker_order_rule as jor
     import shop_swap_rule as ssr
     assert sc.CAP == ssr.CAP == 10
+    assert sc.MAX_INDEX == ssr.MAX_INDEX == 32
     assert sc.GAME_FIELDS == ssr.GAME_FIELDS and sc.VISIT_FIELDS == ssr.VISIT_FIELDS
     assert set(sc.AO_ANTES) == set(jor.ANTES)
     assert sc.ENGINE_CAP == inspect.signature(evaluate.make_env).parameters["max_steps"].default == 600
@@ -348,6 +349,8 @@ def _validity(tmp_path, mutate) -> subprocess.CompletedProcess:
      "control cell with 1 swap-log rows"),
     ("log count", lambda r: _cell(r, "shop08r_s1", "AO")["swap_log"].pop(), "agent swaps disagree"),
     ("not a left", lambda r: _cell(r, "shop08r_s3", "AO")["swap_log"][0].update(board_after="11 13 12"), "is not Left(1)"),
+    ("index over", lambda r: _cell(r, "shop08r_s2", "AO")["swap_log"][0].update(index=32), "table index below 32"),
+    ("index missing", lambda r: _cell(r, "shop08r_s2", "A")["swap_log"][0].pop("index"), "table index below 32"),
     ("ao steps", lambda r: _cell(r, "shop08c_s2", "AO")["rows"][7].update(engine_steps=999), "engine 999"),
     ("ao firings", lambda r: _cell(r, "shop08c_s2", "AO")["ao_log"].pop(), "ao_firings 1 != firing-log rows 0"),
     ("ao scope", lambda r: _cell(r, "shop08r_s2", "AO")["ao_log"][0].update(ante=2), "out of scope"),
