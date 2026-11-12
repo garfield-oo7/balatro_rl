@@ -49,8 +49,8 @@ Wins in the AO-on cells: treatment 16 of 900, control 12 of 900.
 
 Swap readouts, treatment AO-on cell (s1 / s2 / s3): agent swaps 1143 / 495 / 178; visits with swaps 313 / 181 / 55; visits at
 the cap 67 / 22 / 9; undos 470 / 163 / 60 (41% / 33% / 34% of swaps; training buffers read 20% / 13% / 7%);
-net reordering exits 213 / 142 / 40; AO exits after agent swaps kept 262 / 152 / 47, changed 44 / 27 / 7. Swaps per game
-grow with the ante (s1 AO: 0.10 at ante 2, 0.52 at ante 3, 1.24 at ante 5, 3.33 at ante 8).
+net reordering exits 213 / 142 / 40 (in 136 / 104 / 34 games); AO-firing exits after agent swaps kept 262 / 152 / 47, changed 44 / 27 / 7 (not all swap visits; "kept" is not proof of useful learned order). Swaps per game
+reaching each ante (AO-on): s1 rises (0.10 at ante 2 of 296 games, 0.52 at ante 3, 1.24 at ante 5, 3.33 at ante 8 of only 21 games); s2 peaks at 0.72 (ante 6) and falls to 0.08 (ante 8, 12 games); s3 is not monotonic (0.11 to 0.35). The undo shares are greedy panel play; the training shares are sampled play on other deals, not a matched comparison. Cap-hit visits are 21.4% / 12.2% / 16.4% of visits with swaps and hold 58.6% / 44.4% / 50.6% of all swaps (Sol eval r1 finding 7): churn is bounded by the cap and worth inspecting (cap and undo traces, nearby buys and sales) before any later pass; not a reason for an automatic cap increase.
 
 Review items listed by the prereg for HELPS (truncations, cap-hit visits, undos, joker sales next to swaps, dead ends)
 do not gate this verdict (no HELPS); truncations 0 and dead ends 0 everywhere; cap-hit visits and undos are above.
