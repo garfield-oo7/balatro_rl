@@ -1,6 +1,6 @@
 # Handoff (updated 12 Nov 2026 by the shop08 questions thread mcp:6420cdba)
 
-## Current: shop08 plan ready (Sol r2 AGREE); waiting for the owner (follow-up 3a + plan approval)
+## Current: shop08 plan OWNER-APPROVED (12 Nov 2026: 3a = A, cap 10); build thread "shop08 build" mcp:3abfd0a1 launched
 - Round 9 answered (all recommendations) and its follow-up 3a asked: `notes/decisions/owner_questions.md` round 9.
   LH landed between the thresholds (LH-A +0.346 [+0.233, +0.458]); branch A by the pre-fixed "otherwise A" clause,
   which the owner confirms.
@@ -10,8 +10,9 @@
   `shop08_plan_sol_r{1,2}.md` (xhigh: OBJECT 4 blocking fixed; AGREE). Section 6 is the build spec.
 - Done in round 9: main pushed (now pushed after every write-up); `.gitattributes` marks recorder CSVs -diff; in-blind
   copy switching added to `design_ideas.md`. shop07 build thread settled.
-- Next, after the owner approves: launch the build thread "shop08 build" (Opus 5.5 medium, this worktree) from plan
-  section 6; it launches its own run thread. Nothing runs on either machine; Mac `~/jru/wt_launch` clean at c65f1ac.
+- Owner approved 12 Nov 2026 (`owner_questions.md` "shop08 plan approval"). Build thread "shop08 build"
+  (mcp:3abfd0a1-0dc7-48a2-874e-3f137e37fe94, Opus 5.5 medium, this worktree) runs plan section 6 and launches "shop08
+  runs" after the freeze. The questions thread mcp:6420cdba is settled. Nothing runs on either machine; Mac `~/jru/wt_launch` clean at c65f1ac.
 - Not ours: the jackdaw #49 upstream fix (thread "jackdaw #49 fix", mcp:5a294d7d).
 
 The shop07 build handoff follows, unchanged.
