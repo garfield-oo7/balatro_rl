@@ -418,18 +418,132 @@ selected the initializer. `untrunk` accepts exactly this one extra key and never
    `rust_shop_panel.py --arms A AO` (the recorded streams for V); `arm_a_check` ties the two.
 8. **Panel identity** gains `swaps: shop_swap_rule.CONFIG` for flag-on agents only; flag-off identities unchanged.
 9. **`hand_drift.py`** pads a zero SWAP column for a 63-column model (drift states are hand-phase; asserted all-zero rows).
+10. **Guards added after review-diff r1** (`build/review_diff_r1_disposition.md`), flag on only: `RunWrapper.action_masks`
+    asserts the engine's raw mask equals the table prefix (the rule's base mask); `RunWrapper._took_swap` raises on an
+    executed type 15-20 action the rule does not allow (as `SwapLayer.step_async` does in training); `evaluate.make_env`
+    and `native_env` assert 32 shop rows. Each raises `SwapMaskError` (fail closed; a complete results.json holds none).
+11. **`swaps.csv` carries the table `index`** of each agent swap; `shop08_check.py` V2 fails a treatment row whose index
+    is missing or at least 32.
+12. **`swap_over_cap`** counts excluded index-32+ Left entries on states reached by an agent step or a reset; the
+    intermediate states of AO's scripted swaps advance the visit counter but are not read, so AO-on and AO-off cells
+    count alike (training has no scripted step). Per state, as plan 3.2's "each excluded entry is counted".
+13. **`acquisition_changes`** (3.4 (a)) is the sum of additions plus removals over every observed board transition of the
+    visit (shop and pack decisions) plus the exit transition (Sol code r1 finding 2), so a joker bought and sold in one
+    visit counts 2; reorders count 0.
+14. **Gate readouts** (`shop02_checks.py stop`, readouts only, never stop rules): `swap/bias` (the scalar, read from the
+    checkpoint; the trainer also logs it every rollout), the swap reward cost (0.02 x agent swaps), the swap share of agent
+    shop actions, the undo share of swaps, and `early_warning` naming plan 4 T's signs (share above 20%, undos above half).
 
 ## Acceptance before the freeze (A1-A6; non-panel deals 797500-797519)
-TO FILL.
+
+All on the Mac; the deal block 797500-797519 was checked unused in the campaign log before its first use. No production
+training step and no panel game was played before the freeze.
+- **Module (plan 3.9):** built once from a clean clone of `5093ba5` (`~/jru/shop08_work/module/wt`, fresh target dir, new
+  venv; `build/module_build.sh`, `build/module_STATUS.txt`): `balatro_native/_native.abi3.so` sha256
+  **a29e497e503d99ea16d4ac2a33f9d0be81624a5c374c1c1ca5a028fc869138a5**, native tree `2f88e84b`, jackdaw `_core` 1daf7510,
+  `JACKDAW_SHA` cb107f4d, `BELL_GUARD_VERSION` 1, `SWAP_RULE_VERSION` 1, `SWAP_MAX_INDEX` 32. Venv
+  `~/jru/shop08_work/module/venv` (both arms' training). Evaluation stays on `~/jru/venvs/py-rust023` (official 0.2.3 wheel).
+- **A1 Flag-off identity: PASS** (`build/module_acceptance.txt`). E_fixtures: 3,588 natural records compared, 0 differences
+  against the c3ba9118 reference; cargo test (all) pass; native pytest 151 passed; the six mask tests 32 passed, 1 skipped.
+  Python route: shop04c_s1 arms A and AO on the 20 deals at `5093ba5` against pre-shop08 `765ebbc`: 22 recorder CSVs
+  identical (`shop07_check.py same`, `ao_firings.csv` included); `results.json` differs only in the wall-clock `seconds`
+  field (no new key).
+- **A2 Migration identity (old mask): PASS**, all three copies (`build/am1_calibration_acceptance.md`,
+  `build/am1_a2_a4_20261112T0330Z.json`, sha256 cf00d231...). M0 ok; M1: 0 action mismatches, maximum legal-logit
+  difference 0.0, 0 hash mismatches over 2,285 / 2,192 / 2,261 decision states.
+- **A3a / A3b / A4** with the AM1 start models: greedy swap on 1.57% / 1.84% / 1.55% of set 2 (ceiling 25%), mean swap mass
+  0.0200 (floor 0.5%); A3b: 0 invariant failures, 0 forbidden swaps, 0 swaps at index 32 or more, 0 dead ends, 0
+  truncations (agent swaps 66 / 20 / 35, cap-hit visits 6 / 0 / 2, undos 38 / 0 / 11); A4: 0%. No escalation. The
+  superseded zero-bias run (A3 escalation, `build/a3_escalation.md`) is kept. The native source is unchanged since these
+  ran (`git diff 46f3647 5093ba5 -- native` empty), so they stand on the acceptance module.
+- **Start models** (`start_models.sha256`): shop08r_init_s1 f8cfc493..., s2 41ae6366..., s3 3f49d7b2..., each with its
+  parent shop04c_sK final hash; b = -22.2011318 / -15.6677771 / -21.3263931 (float32).
+- **A5 Python/Rust parity: PASS** on the module (shop08 suites, 219 passed with `test_shop01c_primary_suffix.py` and
+  `test_shop03_checks.py`): recorded and injected shop states (5-7 jokers, a Negative sixth joker, duplicate keys, a pack
+  excursion, a 32-row overflow) with equal 62- and 63-column rows and masks; the cap counter over scripted trajectories;
+  injected fallback cases (shop and `selecting_hand`, cap open and exhausted) fail closed on both routes; check (i) equal
+  state hash after one native and one Python swap step; check (ii) AO's classify / noop_reason / target equal on the
+  native snapshot and the wheel `to_dict()`. **Training layer** (`tests/test_shop08_layer.py`, Sol code r1 finding 1):
+  the real `SwapLayer` over a 2-slot `NativeVecEnv` in lockstep with one `RunWrapper` per slot through swaps to the cap,
+  pack excursions, new visits and autoreset (equal masks via `get_action_masks`, rows, counters, readouts, rewards).
+- **A6 Lane smoke:** SMOKE_RESULT.
+- **Code review:** review-diff r1 (`build/review_diff_r1_{standards,spec,disposition}.md`; 14 findings, 10 fixed, 4 kept
+  or disclosed). Fresh GPT-6.1-Sol council: r1 OBJECT (SwapLayer lifecycle not tested; acquisition_changes at the
+  endpoints only), both fixed; r2 AGREE with no open objection (`advisor/rust_port/shop08_code_sol_r{1,2}.md`).
+- **Full suite** (Mac, dev module, file by file): 14 files fail identically at the pre-shop08 commit 3161179 (legacy
+  Python-jackdaw imports, `RunWrapper.raw_state`, older lane scripts); none is caused by shop08. The slow simulator files
+  `test_rs_board_sequence`, `test_rs_deck_value`, `test_rs_lookahead`, `test_rs_shop_valuation` pass;
+  `test_rs_shop_decisions`: RS_DECISIONS.
 
 ## The runs (plan step 9; the run thread "shop08 runs"; Mac)
-TO FILL.
+
+- **Checkout and interpreters:** `~/jru/wt_launch` set to the frozen commit by a bundle fetch (clean). Training PY =
+  `~/jru/shop08_work/module/venv/bin/python` (module a29e497e, checked by the launcher and each lane); evaluation PY =
+  `~/jru/venvs/py-rust023/bin/python`. Start models: `runs/jackdaw_0.2.3+scoreapi.597d581/shop04c_s{1,2,3}/final.zip`
+  (checked against `rust_port/shop05/start_models.sha256`) and `~/jru/shop08_work/migrated_am1/shop08r_init_s{1,2,3}.zip`
+  (checked against `start_models.sha256`, parent included).
+1. **Training:** `bash notes/decisions/rust_port/shop08/build/launch_mac.sh <frozen sha>`: lanes K = 1, 2, 3 side by side,
+   each `shop08_mac_lanes.sh shop08c K && shop08_mac_lanes.sh shop08r K`, 1,000,000 steps per copy from START (each
+   shop04c_sK zip's own counter), gates at START + 250k / 500k / 750k and on the final (untrunk against the shop04c final,
+   health in the first 500k, S1, S2 variant `--s2-noswap control|treatment`, S3). A fired gate stops that copy (declared
+   stopped, plan 4 T). Completion wake per lane and a heartbeat (about 2 h) in the run thread; crash recovery
+   `RECOVER=1` after an amendment row.
+2. **Plain rows (AO-off, greedy):** `$PY scripts/reevaluate.py --agents shop08c_s1 shop08c_s2 shop08c_s3 shop08r_s1
+   shop08r_s2 shop08r_s3 --workers W` for the existing finals -> rows `shop08{c,r}_sK` in `data/jackdaw_0.2.3/`.
+3. **Panel:** `$PY scripts/rust_shop_panel.py --agents <existing finals> --arms A AO --workers W --worker-threads 1
+   --chunks 4 --fresh --out runs/shop08_panels/panel_<stamp>` (W from `scripts/machine.py` at launch).
+4. **Validity, then exposure:** `$PY scripts/shop08_check.py validity --results runs/shop08_panels/panel_<stamp>/results.json
+   [--stopped ...] --json-out runs/shop08_panels/panel_<stamp>/V.json` (exit 1: INVALID RUN, stop, nothing recorded,
+   owner told); `$PY scripts/shop08_check.py exposure --results ... [--stopped ...] --json-out .../E.json`.
+5. **Record:** the step-3 command without `--fresh`, plus `--record --entry "entry <N>"` (plays nothing; arm A checked
+   against step 2's plain rows) -> rows `shop08{c,r}_sK+shopAO` and folders `shop_baseline/shop08{c,r}_sK+shopAO` and
+   `+ownshop`.
+6. Campaign protocol step 6 after each finished copy, after the training arms and after each evaluation: log row,
+   commit, a fresh Sol round.
 
 ## Verdict tools (frozen with this file)
-TO FILL.
+
+- Order (plan section 4): T (lanes) -> V -> E -> P. A later step is read only if every earlier one passed.
+- **Verdict:** `$PY scripts/shop08_check.py verdict --validity V.json --exposure E.json --per-seed
+  data/jackdaw_0.2.3/per_seed.csv [--stopped ...] --out runs/shop08_panels/panel_<stamp>/verdict.txt`: the interval over
+  the valid pairs only; HELPS / HURTS / NO MEASURED READING / INADEQUATE EXPOSURE / no primary estimate / INVALID RUN as
+  plan 4 P.
+- **Ungated statistic** (labelled descriptive, never the verdict's interval): `$PY logs/shop01c_primary.py --arm shop08r
+  --suffix +shopAO --base shop08c --base-suffix +shopAO --label-ungated --data data/jackdaw_0.2.3/per_seed.csv`.
+- **Secondaries and readouts** (descriptive): `$PY scripts/shop08_check.py readouts --results ... [--stopped ...]
+  --per-seed data/jackdaw_0.2.3/per_seed.csv --out .../readouts.txt` (AO-off contrasts and interaction, against
+  `shop04c_sK+shopAO`, swap readouts, wins, truncations); `logs/shop01c_primary.py` with `--arm shop08r|shop08c --suffix
+  +shopAO --base shop04c --base-suffix +shopAO`.
+- **Review before acting on HELPS:** truncated games, cap-hit visits, undos, joker sales next to swaps, dead ends; a gain
+  through an engine loophole does not count.
+- Training gates: `scripts/shop02_checks.py` (`untrunk`, `health`, `stop --s2-noswap`) called by `scripts/shop08_mac_lanes.sh`.
+- The files and their sha256 are listed in `freeze.sha256`, checked by the launcher.
 
 ## Budget (measured)
-TO FILL.
+
+| Item | Measured / projected |
+|---|---|
+| Training, 6 copies x 1M, 3 lanes side by side | SMOKE_BUDGET |
+| Plain rows (6 finals) and the panel (2 arms x 6 finals, 3,600 games) | about 30-40 min (shop07 AO about 2.2 CPU-s per game; agent swaps add decisions) |
+| Validity, exposure, verdict, readouts | minutes |
 
 ## Disclosures
-TO FILL.
+
+- Panel deals 100000-100299 have been played by every earlier agent and chose this pass's direction (shop07: AO beat arm A
+  by +0.311 blinds); this pass reuses them.
+- The treatment start was amended before production (AM1, above) after the predeclared A3 escalation fired; the
+  calibration used the non-panel acceptance states. The result tests the amended recipe, not ordering skill alone.
+- Build games: deals 797500-797519 (A1-A5, calibration); A6 smoke training with the production deal names `TRAIN<K>x*`
+  in a separate clone (`~/jru/shop08_work/smoke`); none supplies weights, rows or results. The A5 layer test also plays
+  autoreset deals `S08LAYERx{i}_*`.
+- Not covered by an end-to-end state: a shop state where only idle entries remain on the training route (covered by
+  synthetic tables, the cargo unit test and the layer's error mapping); a nonzero `swap_over_cap` in the layer test (the
+  vector cannot inject index-32+ states; covered by injected A5 states on both routes). `swap_over_cap` can differ between
+  routes only for an episode that ends in a shop with Left entries at index 32 or more (RunWrapper reads the terminal
+  state, SwapLayer does not); it is a readout, never a gate.
+- `SwapLayer.step_async` validates slots in order and raises on the first bad one, after updating lower slots' counters;
+  the raise halts training (fail-stop, not a rollback).
+- The swap reward cost (0.02 per agent swap) appears in the gate readout and follows from `run/agent_swaps`; it is not a
+  separate TensorBoard record. The shop-action denominator of the early-warning share counts `UseConsumable` in every phase.
+- Rule slips in the build thread (all logged): stray `python3` invocations on the Linux box (one by this thread, two by
+  sub-agents; empty or trivial, no project code run), and one aborted calibration launch before any output (AM1 report).
