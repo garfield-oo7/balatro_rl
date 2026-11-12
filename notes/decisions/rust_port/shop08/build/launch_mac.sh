@@ -6,8 +6,8 @@
 #
 # A copy of the shop05 launcher (notes/decisions/rust_port/shop05/build/launch_mac.sh) with these changes only:
 # lane K = `shop08_mac_lanes.sh shop08c K && shop08_mac_lanes.sh shop08r K`; the interpreter is the shop08 module venv
-# and MODULE its frozen balatro_native digest (both FILLED AT THE FREEZE from the pre-registration; the placeholder
-# below fails the module check on purpose); PY, MODULE_SHA256 and SHOP08R_INIT_DIR are passed to every lane (the lane
+# and MODULE its frozen balatro_native digest (both from the pre-registration, section 3.9: the acceptance module built
+# once from a clean clone of 5093ba5); PY, MODULE_SHA256 and SHOP08R_INIT_DIR are passed to every lane (the lane
 # requires the first two and checks the migrated start models itself); the frozen hashes in
 # notes/decisions/rust_port/shop08/freeze.sha256 are verified if that file is present; the shop04c finals and drift
 # states are checked against notes/decisions/rust_port/shop05/start_models.sha256 (plan 3.1) and the migrated start
@@ -17,9 +17,9 @@
 set -euo pipefail
 FROZEN=${1:?frozen commit sha}; shift
 LANES=${*:-1 2 3}
-MODULE=FILL_AT_FREEZE_shop08_module_sha256        # the frozen _native.abi3.so sha256 (pre-registration, 3.9)
+MODULE=a29e497e503d99ea16d4ac2a33f9d0be81624a5c374c1c1ca5a028fc869138a5   # the frozen _native.abi3.so sha256 (pre-registration, 3.9; module built 2026-11-12T05:52Z from 5093ba5)
 PY=$HOME/jru/shop08_work/module/venv/bin/python   # the frozen module venv (pre-registration, 3.9)
-SHOP08R_INIT_DIR=$HOME/jru/shop08_work/migrated   # shop08r_init_s{1,2,3}.zip (plan 3.5)
+SHOP08R_INIT_DIR=$HOME/jru/shop08_work/migrated_am1   # shop08r_init_s{1,2,3}.zip (plan 3.5, AM1-calibrated)
 cd ~/jru/wt_launch
 mkdir -p logs/shop08
 mkdir logs/shop08/launch.lock 2>/dev/null || { echo "another launcher is running (logs/shop08/launch.lock)"; exit 1; }

@@ -1,0 +1,13 @@
+2026-11-12T05:52:00Z commit 5093ba58a68252d33074d62f978982c94605a300 native_tree 2f88e84bdf61254e2bfb038462ff0085d40bb12e dirty        0
+2026-11-12T05:52:18Z venv rc=0
+2026-11-12T05:52:40Z maturin rc=0
+2026-11-12T05:52:40Z install rc=0
+2026-11-12T05:52:40Z so a29e497e503d99ea16d4ac2a33f9d0be81624a5c374c1c1ca5a028fc869138a5  venv/lib/python3.13/site-packages/balatro_native/_native.abi3.so
+2026-11-12T05:52:40Z jackdaw_core 1daf75106262c651f88d4eacf842d02f86b79778b11e8a4071c24a61e16915c3  venv/lib/python3.13/site-packages/jackdaw/_core.abi3.so
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+    import balatro_native as bn;print('JACKDAW_SHA',bn.JACKDAW_SHA,'BELL_GUARD_VERSION',bn.BELL_GUARD_VERSION,'SWAP_RULE_VERSION',bn.SWAP_RULE_VERSION,'SWAP_MAX_INDEX',bn.SWAP_MAX_INDEX)
+                                                                                                                                  ^^^^^^^^^^^^^^^^^^^^
+AttributeError: module 'balatro_native' has no attribute 'SWAP_RULE_VERSION'
+2026-11-12T05:52:40Z DONE
+JACKDAW_SHA cb107f4d17a10c8e098233678f9c6dae4c020a44 BELL_GUARD_VERSION 1 SWAP_RULE_VERSION 1 SWAP_MAX_INDEX 32

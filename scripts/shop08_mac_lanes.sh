@@ -10,7 +10,7 @@
 # A copy of scripts/shop05_mac_lanes.sh (the shop05 record stays as it ran) with these changes only (plan 3.8):
 # - RUN is shop08c or shop08r; logs under logs/shop08/;
 # - shop08r adds --shop-swaps and starts (--init-from) from $SHOP08R_INIT_DIR/shop08r_init_sK.zip (default
-#   $HOME/jru/shop08_work/migrated); the lane refuses to start unless that zip's sha256 equals the line for
+#   $HOME/jru/shop08_work/migrated_am1, the AM1-calibrated zips); the lane refuses to start unless that zip's sha256 equals the line for
 #   shop08r_init_sK.zip in notes/decisions/rust_port/shop08/start_models.sha256 and its step counter equals the shop04c
 #   zip's. START is read from the shop04c zip for both arms; untrunk is against the shop04c final for both arms;
 # - PY is required, never defaulted; the lane refuses to start unless $PY imports balatro_native and the sha256 of
@@ -51,7 +51,7 @@ sha_of() { "$PY" -c 'import hashlib, sys; print(hashlib.sha256(open(sys.argv[1],
 SO=$("$PY" -c 'import balatro_native._native as m; print(m.__file__)') || { echo "cannot locate balatro_native._native in $PY"; exit 2; }
 GOT=$(sha_of "$SO") || { echo "cannot hash $SO"; exit 2; }
 [ "$GOT" = "$MODULE_SHA256" ] || { echo "module $SO sha256 $GOT is not MODULE_SHA256 $MODULE_SHA256: refuse to start"; exit 2; }
-SHOP08R_INIT_DIR=${SHOP08R_INIT_DIR:-$HOME/jru/shop08_work/migrated}
+SHOP08R_INIT_DIR=${SHOP08R_INIT_DIR:-$HOME/jru/shop08_work/migrated_am1}
 START_SHAS=notes/decisions/rust_port/shop08/start_models.sha256   # <sha256>  shop08r_init_sK.zip  parent <shop04c sha256>
 START=""                           # per copy, from its start model (start_of); TOTAL = START + LANE_STEPS
 TOTAL=""
