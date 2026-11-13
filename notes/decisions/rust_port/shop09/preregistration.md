@@ -241,7 +241,7 @@ obs v2) with the numbers; nothing else launches. KEEP_BASE: write up, then the q
 A crash mid-panel: relaunch step 2 without `--fresh` (each finished game is in the checkpoint and a resumed job gives the
 same rows, H6).
 
-## D. Acceptance results (plan section 4), all at or before 718fa86
+## D. Acceptance results (plan section 4), at 718fa86 unless stated otherwise (the Stone sweep and the `--record-from` tests: 76e6648 and 6418284)
 
 | Check | Evidence | Result |
 |---|---|---|
@@ -249,7 +249,7 @@ same rows, H6).
 | H1 native | `tests/test_shop09_native.py`: the same 19 pairs on the native route, plus 4 extra pairs (Stone discard draws, Standard packs) | pass |
 | H1 transitions | `tests/test_shop09_transitions.py`: won/lost gated blinds through cash-out and a shop pack, Luchador/Chicot disables, House first play and discard, Mark + Pareidolia, Strength/Hanged Man/Death under The Wheel, Amber Acorn active/disabled/defeated, the AO face-down joker assertion | pass (23) |
 | H1+ controls, fail-closed, column 13, frozen Stone outputs | `test_shop09_controls.py`, `test_shop09_stone_frozen.py` (hand-derived literals for mixed, all-Stone and 11-card hands incl. discard cardinality, two hidden bases each, native agrees) | pass |
-| H2 Python v2 = native v2 | 46 fixture members (the 19 shared H1 pairs = 38, plus 8 extra members: Stone discard draws, Standard packs), the 2 all-face-down first observations, 12 lockstep games (676 steps: every key, table, mask, reward, info, state hash, table RNG), the all-face-down first observations | pass |
+| H2 Python v2 = native v2 | 46 fixture members (the 19 shared H1 pairs = 38, plus 8 extra members: Stone discard draws, Standard packs), the 2 all-face-down first observations, 12 lockstep games (676 steps: every key, table, mask, reward, info, state hash, table RNG) | pass |
 | H3 outside gates equals v1 except the frozen column map | 12 random natural games; model-driven `build/h3_model.py` (shop04c_s2 greedy, 20 deals: 2036 of 2036 clean decisions equal); oversized play and pack tables by semantic action incl. one-sided slots | pass |
 | H4 v1 unchanged | `build/golden_py.py` (1360 records) and `build/golden_nat.py` (1582 records) byte-identical to the pre-change baselines (Python: scripts at 4217981; native: the shop08 module) in the clean pass at 718fa86; cargo E_fixtures and all pinned native/mask/shop07/shop08 suites pass | pass |
 | H5 LH v2 | `test_shop09_lh.py`: steps aside on F, J, Vampire/Midas Stone boards and L7; active search with play and discard options identical across 7 leak pairs; deal-independent; isolation | pass |
