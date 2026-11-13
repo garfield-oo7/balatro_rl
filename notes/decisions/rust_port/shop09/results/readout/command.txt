@@ -1,0 +1,1 @@
+scripts/shop09_check.py verdict --validity /Users/garfield007/jru/shop09_run/validity.json --expected notes/decisions/rust_port/shop09/expected_identities.json --results /Users/garfield007/jru/shop09_run/panel/results.json --per-seed data/jackdaw_0.2.3/per_seed.csv --out /Users/garfield007/jru/shop09_run/readout

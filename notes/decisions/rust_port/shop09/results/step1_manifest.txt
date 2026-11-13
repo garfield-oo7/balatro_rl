@@ -1,0 +1,1 @@
+verify-manifest: OK (notes/decisions/rust_port/shop09/v1_reference_manifest.json, sha256 b40e4fc65e129a5f4e057f998f00add2e88e231abc71c9751b0553315ad9289c)

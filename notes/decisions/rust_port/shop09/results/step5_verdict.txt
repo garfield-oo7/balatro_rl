@@ -1,0 +1,14 @@
+shop09 6b readout: obs v2 + AO minus the pinned v1 shop04c_sK+shopAO, blinds beaten, deal-paired
+manifest notes/decisions/rust_port/shop09/v1_reference_manifest.json verified (baseline commit 44acc66214aae7c4effe2dc51a5fff905168ca2d); validity PASS; six identities equal notes/decisions/rust_port/shop09/expected_identities.json (sha256 aa597138825dd71a); cells from --results, --per-seed
+copy 1: shop04c_s1+ov2+shopAO 13.967 vs shop04c_s1+shopAO 14.260; d -0.293 +/- 0.417 (CI -0.710 to +0.123); better 67 / worse 81 / same 152
+copy 2: shop04c_s2+ov2+shopAO 14.553 vs shop04c_s2+shopAO 14.447; d +0.107 +/- 0.473 (CI -0.366 to +0.580); better 69 / worse 66 / same 165
+copy 3: shop04c_s3+ov2+shopAO 14.553 vs shop04c_s3+shopAO 14.687; d -0.133 +/- 0.489 (CI -0.623 to +0.356); better 75 / worse 65 / same 160
+D (v2+AO minus v1 +shopAO, copies-mean per deal, 300 deals): -0.107 +/- 0.263 (CI -0.369 to +0.156)
+D lower CI end -0.369319; the rule escalates only when it is strictly below -0.3
+DESCRIPTIVE ONLY, not a rule: arm A, v2 shop04c_sK+ov2 minus v1 plain shop04c_sK (no AO), deal-paired
+   descriptive copy 1: shop04c_s1+ov2 minus shop04c_s1: d -0.143 +/- 0.389 (CI -0.532 to +0.245)
+   descriptive copy 2: shop04c_s2+ov2 minus shop04c_s2: d -0.020 +/- 0.419 (CI -0.439 to +0.399)
+   descriptive copy 3: shop04c_s3+ov2 minus shop04c_s3: d -0.180 +/- 0.491 (CI -0.671 to +0.311)
+   descriptive copies-mean over 3 copies: -0.114 +/- 0.243 (CI -0.358 to +0.129)
+D mixes removed information, withheld public information, a different discard sample and inputs the v1-trained weights never saw; it is not a measure of exploitation (plan section 6)
+DECISION: ESCALATE_TO_OWNER

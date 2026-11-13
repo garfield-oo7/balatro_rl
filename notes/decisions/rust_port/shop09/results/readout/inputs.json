@@ -1,0 +1,20 @@
+{
+ "/Users/garfield007/jru/shop09_run/panel/results.json": "49e9ce1f57c80b3168aabeff855e7f16aa1be9679a16a1a2a2217af92d9ef3f6",
+ "/Users/garfield007/jru/shop09_run/validity.json": "90f972e72c1ab06eb99f9c8f9f3028721717036f93c0cfd373824710e7dc7e7a",
+ "data/jackdaw_0.2.3/per_seed.csv": "22cf5c6e2f1af035d70548cf770c504676575d040ee98a18bed6c663b99d24e9",
+ "data/jackdaw_0.2.3/shop_baseline/shop04c_s1+ov2+ownshop/identity.json": "f9be95b3e67048a3da7f13469994722944d369f9f763969cbdf58bd653fa00ec",
+ "data/jackdaw_0.2.3/shop_baseline/shop04c_s1+ov2+shopAO/identity.json": "6c50e3474c8f564459821a0ee49aa70e78a1617b1d6542a72e30de9f18fb8371",
+ "data/jackdaw_0.2.3/shop_baseline/shop04c_s1+ownshopG0/identity.json": "16929daa1890af679c8e05cb5e3c08e57e49afa12721c0c8f514458b2955ff75",
+ "data/jackdaw_0.2.3/shop_baseline/shop04c_s1+shopAO/identity.json": "6a79aaaf5e59b0697413cedb139790d74b58c8cfe3adb23471942b705b6cc65a",
+ "data/jackdaw_0.2.3/shop_baseline/shop04c_s2+ov2+ownshop/identity.json": "5d8b9471e3e3054b2384fcc8a3ed1b1f50a39fe5c22c2ab2fc2c01105efda0ec",
+ "data/jackdaw_0.2.3/shop_baseline/shop04c_s2+ov2+shopAO/identity.json": "5874610f48fb183e8013b9345425d67f79ffcc507c338fdf234154621a9cac39",
+ "data/jackdaw_0.2.3/shop_baseline/shop04c_s2+ownshopG0/identity.json": "c944ccbb1535294930ceede9365c4dea6456448db27aed17a832f36d8ec232f7",
+ "data/jackdaw_0.2.3/shop_baseline/shop04c_s2+shopAO/identity.json": "154c4ac0c0dea8e73b030441916c79e69b2fec656cf5bb30cd7751b5c7df2634",
+ "data/jackdaw_0.2.3/shop_baseline/shop04c_s3+ov2+ownshop/identity.json": "0e3fafb11c414cb85d077dddad24bfa8f253cfe3ed14268513de2e70234b9550",
+ "data/jackdaw_0.2.3/shop_baseline/shop04c_s3+ov2+shopAO/identity.json": "337a8fad840afc20ecb66a108e52cd7c2c7d81aa919c465fc09f4f408e593c89",
+ "data/jackdaw_0.2.3/shop_baseline/shop04c_s3+ownshopG0/identity.json": "8080eef419cc0beb559999b0705f21c0f30bcdf7e00299e2680d6a766940ff7e",
+ "data/jackdaw_0.2.3/shop_baseline/shop04c_s3+shopAO/identity.json": "1f7f90dd5262ac435a8acc991b00d32523a08fe81a9fe4fab5f239f8897e188a",
+ "notes/decisions/rust_port/shop05/start_models.sha256": "e09d280ca13aa0f1cc320436422fb7144d52e01dd40245890e4130ec595f08d8",
+ "notes/decisions/rust_port/shop09/expected_identities.json": "aa597138825dd71a6955d978fa7795779ed6028a9063f4c97cf53b48203ad333",
+ "notes/decisions/rust_port/shop09/v1_reference_manifest.json": "b40e4fc65e129a5f4e057f998f00add2e88e231abc71c9751b0553315ad9289c"
+}
