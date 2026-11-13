@@ -792,9 +792,10 @@ def test_record_from_the_validated_bytes(chain):
 
 
 def test_record_uses_the_bytes_it_hashed_when_the_file_is_replaced_mid_record(chain, monkeypatch):
-    """Sol code r1 finding 2: a results file replaced after record's read cannot put unvalidated rows into the output."""
+    """Sol code r1 finding 2 (test sharpened per Sol code r2 finding 4): the results file is replaced on disk right after
+    record's first read of it; any later reopen (the r1 hash-then-reopen defect) would see the replacement. Only the
+    validated rows may be recorded."""
     pytest.importorskip("jackdaw._core")
-    import rust_shop_panel as rsp
     w = chain.w
     res = results(w, chain.exp)
     code, v = validity(w, chain.exp, res)
@@ -802,16 +803,51 @@ def test_record_uses_the_bytes_it_hashed_when_the_file_is_replaced_mid_record(ch
     clean = w.tmp / "rec_clean"
     assert record(chain, v, res, clean) == 0
     other = results(w, chain.exp, blinds=lambda run, k, arm, s: 2, name="other_mid.json")
-    real = rsp.check_results_for_record
+    real_read = Path.read_bytes
+    swapped = []
 
-    def swap_then_check(*args, **kw):                   # the file on disk changes after record read it
-        res.write_bytes(other.read_bytes())
-        return real(*args, **kw)
+    def read_then_swap(self):                           # the first read of res returns the original bytes, then the
+        data = real_read(self)                          # file on disk is replaced once
+        if not swapped and self.resolve() == res.resolve():
+            res.write_bytes(real_read(other))
+            swapped.append(True)
+        return data
 
-    monkeypatch.setattr(rsp, "check_results_for_record", swap_then_check)
+    monkeypatch.setattr(Path, "read_bytes", read_then_swap)
     tampered = w.tmp / "rec_tampered"
     assert record(chain, v, res, tampered) == 1         # the change is still reported
+    assert swapped
     assert sc.read_greedy(tampered / "per_seed.csv") == sc.read_greedy(clean / "per_seed.csv")   # validated rows only
+
+
+def test_record_refuses_a_results_file_named_twice_or_a_byte_identical_copy(chain):
+    """Sol code r2 finding 1: the same validated jobs may not reach the writer twice; distinct files that partition the
+    twelve cells still record."""
+    pytest.importorskip("jackdaw._core")
+    w = chain.w
+    res = results(w, chain.exp)
+    code, v = validity(w, chain.exp, res)
+    assert code == 0
+    copy_ = w.tmp / "results_copy.json"
+    copy_.write_bytes(res.read_bytes())
+    alias = w.tmp / "results_alias.json"                 # a symlink: another name for the same file
+    alias.symlink_to(res)
+    for i, files in enumerate(([res, res], [res, alias], [res, copy_])):
+        out = w.tmp / f"dup{i}"
+        assert s10.main(["record", "--validity", str(v), "--results", *map(str, files), "--data-out", str(out),
+                         "--entry", "t", *chain.pd]) == 1
+        assert not out.exists()
+    keep = lambda arm: lambda d: d.update(results=[j for j in d["results"] if j["arm"] == arm])
+    ra = results(w, chain.exp, mutate=keep("A"), name="part_A.json")
+    rb = results(w, chain.exp, mutate=keep("AO"), name="part_AO.json")
+    vp = w.tmp / "Vparts.json"
+    assert s10.main(["validity", "--expected", str(chain.exp), "--results", str(ra), str(rb), "--json-out", str(vp),
+                     "--pins-dir", str(w.pins), "--data", str(w.data)]) == 0
+    out = w.tmp / "parts"
+    assert s10.main(["record", "--validity", str(vp), "--results", str(ra), str(rb), "--data-out", str(out),
+                     "--entry", "t", *chain.pd]) == 0
+    rows = sc.read_greedy(out / "per_seed.csv")
+    assert sorted(rows) == sorted(s10.new_cells()) and all(len(rows[n]) == 300 for n in rows)
 
 
 # ------------------------------------------------------------------------------------------------ review-diff r1

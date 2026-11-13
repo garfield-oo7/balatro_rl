@@ -1046,11 +1046,16 @@ def cmd_record(a) -> int:
         return 1
     import rust_shop_panel as rsp                      # after the guards: a refusal needs no engine
     paths = [resolve(x) for x in a.results]
-    raw = {p: p.read_bytes() for p in paths}           # Sol code r1 finding 2: each file read once; these bytes are hashed,
-    shas = {hashlib.sha256(b).hexdigest(): p for p, b in raw.items()}   # parsed and recorded (no second read)
-    if sorted(shas) != sorted(f["sha256"] for f in V.get("results", [])):
-        print("REFUSED the --results files are not the ones validity examined (sha256 differ)\nrecord: nothing recorded")
+    real = [p.resolve() for p in paths]                # Sol code r2 finding 1: a file named twice (or through an alias)
+    if len(set(real)) != len(real):                    # would record its jobs twice
+        print(f"REFUSED a results file is named more than once: {[rel(p) for p in paths]}\nrecord: nothing recorded")
         return 1
+    raw = {p: p.read_bytes() for p in paths}           # Sol code r1 finding 2: each file read once; these bytes are hashed,
+    hashes = [hashlib.sha256(raw[p]).hexdigest() for p in paths]        # parsed and recorded (no second read)
+    shas = dict(zip(hashes, paths))
+    if sorted(hashes) != sorted(f["sha256"] for f in V.get("results", [])):   # multiplicity kept: a byte-identical
+        print("REFUSED the --results files are not the ones validity examined (sha256 differ)\nrecord: nothing recorded")
+        return 1                                                            # second file refuses too
     seeds, offset = V["seeds"][1] - V["seeds"][0], V["seeds"][0]
     results, th = [], None
     for p in paths:
@@ -1063,6 +1068,10 @@ def cmd_record(a) -> int:
             return 1
         th = t
         results += res
+    _, bad = structure(results)                        # exactly the validated twelve cells, once each, reach the writer
+    if bad:
+        print("\n".join(f"REFUSED {r}" for r in bad) + "\nrecord: nothing recorded")
+        return 1
     out = rsp.record(results, th, a.entry, out=resolve(a.data_out), ownshop=a.ownshop_name, overwrite=a.overwrite,
                      export_a=True)
     changed = [rel(p) for s, p in shas.items() if sha256_file(p) != s]
