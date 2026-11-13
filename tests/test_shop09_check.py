@@ -701,3 +701,22 @@ def test_real_references_build_a_manifest():
         for r in c["refs"].values():
             assert r["n_deals"] == 300 and r["deals"] == [100_000, 100_299]
     assert m["per_seed"] == "data/jackdaw_0.2.3/per_seed.csv"
+
+
+def test_record_from_keeps_the_validated_bytes_and_reaches_both_decisions(env):
+    """Sol freeze r1.1: the pre-registered sequence is validity, then record with --record-from the same results.json
+    (read only), then verdict on that file. Its sha256 is unchanged by the record step, so verdict's binding to the
+    validated results holds, and both decisions are reachable (record_like stands in for record's file writes)."""
+    import rust_shop_panel as rsp
+    agents = [f"shop04c_s{k}+ov2" for k in (1, 2, 3)]
+    for d_ao, code_want, tag in ((lambda k, s: 0, 0, "keep"), (lambda k, s: -1, 2, "esc")):
+        res = results(env, d_ao=d_ao, name=f"rf_{tag}.json")
+        code, v = validity(env, res, name=f"Vrf_{tag}.json")
+        assert code == 0
+        before = sc.sha256_file(res)
+        th, jobs = rsp.load_results_for_record(str(res), agents, ["A", "AO"], 300, 100_000)
+        assert len(jobs) == 6 and sc.sha256_file(res) == before
+        assert json.loads(v.read_text())["results"][0]["sha256"] == before
+        ps, _ = record_like(env, res, folder=f"rf_{tag}")
+        code, text = verdict(env, "--validity", v, "--results", res, "--per-seed", ps, out=f"orf_{tag}")
+        assert code == code_want, text

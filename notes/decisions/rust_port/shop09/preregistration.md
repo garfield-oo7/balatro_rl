@@ -175,20 +175,20 @@ reads public board facts); H5 checks it. If LH v2 cannot pass H1-H5 in this pass
   action; no per-leak attribution is claimed. Shadow on and off must give identical v2 trajectories (H7); its cost is
   measured on non-panel deals before the freeze.
 
-
 ## B. Frozen values
 
 | What | Value |
 |---|---|
-| Code commit the pins were taken at | `718fa86` (clean clone on the Mac, dirty 0); later commits change notes and data only, until the freeze commit (the freeze review checks `git diff 718fa86 <freeze> -- scripts native tests logs` is empty) |
+| Code commit the pins were taken at | `718fa86` (clean clone on the Mac, dirty 0). Between 718fa86 and the freeze the only code change is `scripts/rust_shop_panel.py` (`--record-from`, Sol freeze r1.1), which is outside the v2 digest and leaves every cell identity unchanged; tests and notes are added. Step 0 of C checks this |
 | obs v2 digest (`public_view.digest()`: Python v2 sources, the native crate sources, the v2 constants) | `7d6e289596972040c4f5ca082a0321488bdee785b700c3f759ca685051e50357` |
 | Expected cell identities (`shop09_check.py expect`) | `notes/decisions/rust_port/shop09/expected_identities.json`, sha256 `aa597138825dd71a6955d978fa7795779ed6028a9063f4c97cf53b48203ad333` |
-| Pinned v1 reference manifest | `notes/decisions/rust_port/shop09/v1_reference_manifest.json`, sha256 `b40e4fc6…` (baseline commit 44acc66; `verify-manifest` OK) |
+| Pinned v1 reference manifest | `notes/decisions/rust_port/shop09/v1_reference_manifest.json`, sha256 `b40e4fc65e129a5f4e057f998f00add2e88e231abc71c9751b0553315ad9289c` (baseline commit 44acc66; `verify-manifest` OK) |
 | Evaluation engine | official jackdaw 0.2.3 wheel, venv `~/jru/venvs/py-rust023` (`_core` sha a952ccf3, step-1 facts); the engine fields of each cell are pinned in the expected identities |
-| Native module (training route only; not used by this pass) | built from 718fa86 in the clean clone, `_native.abi3.so` sha256 `e1bbd96e6e0465a963bdd426dccf3900d63b332bc44b0ef71b3653729a6edba5`. The file hash depends on the build directory (three clean builds of the same Rust sources gave three hashes); the source is pinned by the v2 digest above, and a later training pass records its own module hash |
+| Native module (training route only; not used by this pass) | built from 718fa86 in the clean clone, `_native.abi3.so` sha256 `e1bbd96e6e0465a963bdd426dccf3900d63b332bc44b0ef71b3653729a6edba5`. The file hash is not a source pin: two clean builds of identical Rust sources (7b5c60c, 5fb1154) gave different hashes (build directory), and 718fa86 also changed `honest.rs` (the empty-candidate guard). The source is pinned by the v2 digest above; a later training pass records its own module hash |
 | Gated bosses (gate F) | bl_wheel, bl_house, bl_mark, bl_fish |
-| Stone preview suppression set | j_vampire, j_midas_mask (static audit `stone_audit.md`: no other joker reads a Stone's base) |
+| Stone preview suppression set | j_vampire, j_midas_mask (static audit `stone_audit.md`: no additional member required within the audited single-PlayHand preview scope; runtime sweep in D). Suppression applies when any playing card the player owns (deck, hand, discard, play) is a Stone (blast decision 1, disclosure G10) |
 | Tally suppression set (L7, build addition) | j_steel_joker, j_stone, j_drivers_license |
+| Frozen Stone candidate, keep-set and discard-cardinality outputs (plan section 2, Sol plan r3 finding 3) | incorporated by reference as a frozen appendix: the hand-derived literals in `tests/test_shop09_stone_frozen.py` at 718fa86, sha256 `33e271714f428b61dc8bcbb242107326e8310d4df9b81da4f770304dc37e460f` (mixed, all-Stone and 11-card hands; plays, keep priority, keep sets, discard sizes; derivations in `build/test_gaps_report.md`) |
 | S9 table seed at every v2 reset | 909309 |
 | LH v2 (not run in this pass) | `lookahead_hand_rule.LookaheadHandV2`, VERSION_V2 2, LH_SEED 909509 |
 | Agents | `shop04c_s1+ov2`, `shop04c_s2+ov2`, `shop04c_s3+ov2` (reevaluate.ROWS: the shop04c finals, flags honest_menu, discard_menu, actions 640, shop_actions, obs_version v2; trained_obs_version v1) |
@@ -199,9 +199,12 @@ reads public board facts); H5 checks it. If LH v2 cannot pass H1-H5 in this pass
 ## C. Commands (the run thread runs them, in order, on the Mac)
 
 ```bash
-# 0. a fresh clone of the frozen commit (never ~/jru/wt_launch, which stays clean at 4bbcc87)
+# 0. a fresh clone of the frozen commit (never ~/jru/wt_launch, which stays clean at 4bbcc87). FREEZE is the full
+#    commit sha of the freeze row and BUNDLE a git bundle of the branch at that commit, both given by the build thread
 R=~/jru/shop09_run; mkdir -p $R && cd $R
-git clone -q -b jackdaw-rust-upgrade <bundle of the freeze commit> wt && cd wt     # dirty 0, HEAD = freeze commit
+git clone -q -b jackdaw-rust-upgrade "$BUNDLE" wt && cd wt
+test "$(git rev-parse HEAD)" = "$FREEZE" && test -z "$(git status --porcelain)" || { echo "not the frozen commit"; exit 1; }
+test "$(git diff --name-only 718fa86 HEAD -- scripts native logs)" = "scripts/rust_shop_panel.py" || { echo "code differs from the pins"; exit 1; }
 mkdir -p runs && ln -s ~/jru/wt_launch/runs/jackdaw_0.2.3+scoreapi.597d581 runs/jackdaw_0.2.3+scoreapi.597d581
 P=~/jru/venvs/py-rust023/bin/python; $P scripts/machine.py
 # 1. pins: all three must print OK / match before anything plays
@@ -214,9 +217,13 @@ $P scripts/rust_shop_panel.py --agents shop04c_s1+ov2 shop04c_s2+ov2 shop04c_s3+
 # 3. validity (exit 0 PASS, 1 INVALID RUN: stop, keep every file, a rerun needs a reviewed amendment)
 $P scripts/shop09_check.py validity --expected notes/decisions/rust_port/shop09/expected_identities.json \
     --results $R/panel/results.json --json-out $R/validity.json
-# 4. record (only after validity PASS): rows <agent>+shopAO and, for arm A, <agent> (+ov2 only), shop_baseline folders
-$P scripts/rust_shop_panel.py --agents shop04c_s1+ov2 shop04c_s2+ov2 shop04c_s3+ov2 --arms A AO --workers 9 \
-    --out $R/panel --record --export-arm-a --entry "shop09 obs v2 re-evaluation" >> $R/panel.log 2>&1
+# 4. record (only after validity PASS), from the validated file itself: plays nothing and never rewrites results.json,
+#    so its sha256 stays the one validity examined (Sol freeze r1.1). Rows <agent>+shopAO and, for arm A, <agent>
+#    (+ov2 only); shop_baseline folders <agent>+ownshop and <agent>+shopAO
+shasum -a 256 $R/panel/results.json > $R/results.sha256
+$P scripts/rust_shop_panel.py --agents shop04c_s1+ov2 shop04c_s2+ov2 shop04c_s3+ov2 --arms A AO \
+    --record --record-from $R/panel/results.json --export-arm-a --entry "shop09 obs v2 re-evaluation" >> $R/panel.log 2>&1
+shasum -a 256 -c $R/results.sha256                                                 # unchanged
 # 5. the verdict (exit 0 KEEP_BASE, 2 ESCALATE_TO_OWNER, 1 refused)
 $P scripts/shop09_check.py verdict --validity $R/validity.json \
     --expected notes/decisions/rust_port/shop09/expected_identities.json --results $R/panel/results.json \
@@ -242,14 +249,14 @@ same rows, H6).
 | H1 native | `tests/test_shop09_native.py`: the same 19 pairs on the native route, plus 4 extra pairs (Stone discard draws, Standard packs) | pass |
 | H1 transitions | `tests/test_shop09_transitions.py`: won/lost gated blinds through cash-out and a shop pack, Luchador/Chicot disables, House first play and discard, Mark + Pareidolia, Strength/Hanged Man/Death under The Wheel, Amber Acorn active/disabled/defeated, the AO face-down joker assertion | pass (23) |
 | H1+ controls, fail-closed, column 13, frozen Stone outputs | `test_shop09_controls.py`, `test_shop09_stone_frozen.py` (hand-derived literals for mixed, all-Stone and 11-card hands incl. discard cardinality, two hidden bases each, native agrees) | pass |
-| H2 Python v2 = native v2 | 44 fixture members, 12 lockstep games (676 steps: every key, table, mask, reward, info, state hash, table RNG), the all-face-down first observations | pass |
+| H2 Python v2 = native v2 | 46 fixture members (the 19 shared H1 pairs = 38, plus 8 extra members: Stone discard draws, Standard packs), the 2 all-face-down first observations, 12 lockstep games (676 steps: every key, table, mask, reward, info, state hash, table RNG), the all-face-down first observations | pass |
 | H3 outside gates equals v1 except the frozen column map | 12 random natural games; model-driven `build/h3_model.py` (shop04c_s2 greedy, 20 deals: 2036 of 2036 clean decisions equal); oversized play and pack tables by semantic action incl. one-sided slots | pass |
 | H4 v1 unchanged | `build/golden_py.py` (1360 records) and `build/golden_nat.py` (1582 records) byte-identical to the pre-change baselines (Python: scripts at 4217981; native: the shop08 module) in the clean pass at 718fa86; cargo E_fixtures and all pinned native/mask/shop07/shop08 suites pass | pass |
 | H5 LH v2 | `test_shop09_lh.py`: steps aside on F, J, Vampire/Midas Stone boards and L7; active search with play and discard options identical across 7 leak pairs; deal-independent; isolation | pass |
-| H6 S9 | per reset (seeded, unseeded, vector autoreset), oversized tables, a game alone = after a whole or an abandoned game (both routes, with the exposure wrapper) | pass |
+| H6 S9 | per reset (seeded, unseeded, vector autoreset), oversized tables, a game alone = after a whole or an abandoned game (Python route with and without the exposure wrapper; native route without it) | pass |
 | H7 exposure hygiene and ranges | shadow on/off identical v2 trajectories; exact decision counts; F, J and clean positive controls; v2 obs inside the v1 space over 12 games and every fixture | pass |
 | Versioning and readout | `test_shop09_versioning.py` (propagation, refusals, v1 identities byte-equal to the six recorded ones, +ov2 name/provenance, LH2 needs v2, export refused before writing, the old primary reader refuses a cross-version pair); `test_shop09_check.py` (39: the manifest, the pinned identities, validity, every verdict refusal, KEEP_BASE and ESCALATE paths, -0.3 equality) | pass |
-| End-to-end smoke on real output | 718fa86: 6 cells x 10 non-panel deals: panel, validity PASS (all six equal to the pin), record, verdict refused (not the panel) | pass |
+| End-to-end smoke on real output | 718fa86: 6 cells x 10 non-panel deals: panel, validity PASS (all six equal to the pin), record (then the old two-call form); verdict refused early, as expected on non-panel deals, so the verdict's hash binding was not reached there. The corrected sequence (validity, record --record-from the same file, verdict) is tested with synthetic panel inputs: the results sha256 is unchanged by the record step and both KEEP_BASE and ESCALATE_TO_OWNER are reached (`test_record_from_keeps_the_validated_bytes_and_reaches_both_decisions`, `test_record_from_reads_without_rewriting`) | pass |
 
 Clean-clone suite totals at 718fa86: native+shop05 151, masks 32 (+1 skip), shop08 219, shop09 native 111, shop09
 Python route 233 (+11 native-only skips), shop07 120 (+11 unchanged skips), cargo all.
@@ -266,7 +273,9 @@ review-diff (Standards and Spec sub-agents); Sol code review r1 DISAGREE (3 bloc
 binding, the old primary reader; 3 should-fix), all six answered (`shop09_code_sol_r1.md` and the campaign-log
 responses); Sol code review r2 AGREE, no open objection, all six round-1 findings resolved, no new findings
 (`shop09_code_sol_r2.md`, reviewed implementation commit 77ac75f). Sol freeze review of this
-file: `shop09_freeze_sol_r1.md`.
+file: r1 DISAGREE (`shop09_freeze_sol_r1.md`: blocking 1, the record step rewrote the validated results.json, fixed by
+`--record-from`; blocking 2, the Stone preview sweep had no evidence, run and reported in D; should-fix 3-7 and note 8
+applied to this file); r2: `shop09_freeze_sol_r2.md`.
 
 ## G. Disclosures
 
@@ -275,8 +284,11 @@ file: `shop09_freeze_sol_r1.md`.
    gate F when a face-down card is in hand and one of these jokers is held (TALLY_SUPPRESS).
 2. **All-face-down hands (Sol code r1.4).** With every hand card face down (only under gate F) no play candidate
    exists; v1 wrote best -1 / need there, below the observation space; v2 leaves the score fields 0.
-3. **Aura boundary (blast decision 3).** Aura's usable bit and its table entries read whether a hand card has an
-   edition; editions are public on a face-up card, so this stays (Sol honesty audit 8).
+3. **Aura boundary (blast decision 3).** Aura's legality reads whether a hand card has an edition, including a
+   face-down card's: its table targets, the mask and sometimes its usable bit show which hand cards are editionless.
+   Kept, as the Sol honesty audit (finding 8) classed it: the player can select the card and see whether Use lights up
+   without spending Aura. Tested as a boundary in `tests/test_shop09_aura_boundary.py` (only the table, the mask and
+   the usable bit differ; every other value is identical).
 4. **Hand order is public.** The installed game sorts the hand by nominal after every draw; v2 keeps hand order. This
    qualifies owner decision 2 (no information about face-down cards beyond what the game shows), it does not reverse it.
 5. **Arm-A reference correction.** `per_seed.csv` has no `+ownshopG0` rows; the A reference is the plain greedy
@@ -285,13 +297,47 @@ file: `shop09_freeze_sol_r1.md`.
    (constant) sample different action subsets, so v2 differs from v1 outside the gates in which actions are offered,
    not in the values of common actions (H3 by semantic action).
 7. **The evaluation route is Python only.** The panel runs on the official wheel; the native module matters for later
-   v2 training. Both routes are equal by H2.
+   v2 training. Both routes are equal by H2, with these limits: no test compares `info["score/*"]` across routes on
+   the play after a score-suppressed observation (the emptied `_scored` itself is compared); the v1 golden covers the
+   shop03 flags only, so run07 (500 actions) and `shop_swaps` at v1 rest on the existing suites, which pass.
 8. **The exposure counter** counts every non-terminal observation the stack returns, which on AO includes the rule's
    swap steps.
-9. **Process.** Three `python3` invocations happened on the Linux box against the build rule (the build thread once,
-   two sub-agents once each); none ran code or changed a file. Every later brief repeats the rule.
+9. **Process.** Four `python3` invocations happened on the Linux box against the build rule: the Python-route blast
+   reader (`python3 -c 1`), the build thread (a heredoc that failed on Perl text), the native worker and the test-gap
+   worker (empty input each). No project code ran and no project file or result changed. Every later brief repeats
+   the rule.
+10. **Stone suppression reads every owned card (blast decision 1).** The plan's contract (section A, L5) says a Stone
+   "in the hand or the draw pile"; the build reads every playing card the player owns (deck, hand, discard pile, play
+   area), because a Stone dealt and discarded face down under gate F would otherwise switch the suppression off. Cost:
+   with Vampire or Midas Mask held, previews stay off while the only Stones sit in the discard pile. LH v2's
+   step-aside uses the same predicate.
 
 ## H. What this pass does not do
 
 No training of any kind; no reward terms; no new panel deals; LH v2 is built and tested but not run (the measurement
 pass, all four cells on v2, is planned next in its own questions thread); the upstream jackdaw issue is drafted only.
+
+## I. Release gates and the run handoff (in this order)
+
+1. **Freeze review:** a fresh Sol freeze review of this file returns AGREE with no open objection (at most 3 rounds,
+   then the owner).
+2. **Clean-clone regression at the freeze candidate:** on the Mac, a fresh bundle clone of the candidate commit, dirty 0
+   before and after; the module built; E_fixtures, cargo, the native, mask, shop07, shop08 and shop09 suites pass; H4
+   golden_py and golden_nat identical to their pre-change baselines; `shop09_check.py expect` regenerated in that clone
+   is byte-identical to the committed `expected_identities.json` (sha256 `aa597138…` above); `public_view.digest()`
+   prints the B digest.
+3. **Freeze row:** one campaign-log row with the freeze commit sha, the sha256 of this file and the results of gate 2.
+   From then on this file is not edited.
+4. **Run thread "shop09 runs":** launched by the build thread (Opus 5.5, medium effort, this worktree) with a full brief
+   naming FREEZE, BUNDLE and this file. It runs section C exactly:
+   - **Durable launch:** steps 2-5 run in one script started with `nohup` on the Mac, writing a status file (one line
+     per step with its exit code, `ALLDONE` at the end), so the panel survives the ssh session. A crash is resumed by
+     relaunching step 2 without `--fresh`.
+   - **Completion wake:** the run thread watches that status file with a Monitor until-loop over `ssh mac` (or a
+     `run_in_background` until-loop) that ends on `ALLDONE` or on the script exiting without it; a detached job with
+     no wake signal is not allowed.
+   - **Heartbeat:** the run thread arms its own T3 scheduled heartbeat (about 2 h) as a backstop and deletes it at the end.
+   - **Stop rules:** as in C. Validity FAIL stops before the record step. Verdict exit 2 (ESCALATE_TO_OWNER) is the
+     escalation, not a launch failure. Exit 1 (refused) is a stop with the reason.
+   - **After the evaluation:** a fresh Sol post-evaluation round (campaign protocol step 6) on the validity JSON, the
+     readout and the exposure sums, before any write-up claim; then the results go to the build thread.

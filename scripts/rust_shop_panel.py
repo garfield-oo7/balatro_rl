@@ -4,6 +4,8 @@ checkpoint, `summarize`, `--record`, the arm A check) over builder A's `rust_scr
 
     rust_shop_panel.py --agents ft01_s1@1M shop03_s1 --arms A C [--seeds N] [--seed-offset O] [--workers W]
                        [--worker-threads 1] [--chunks K] [--out DIR] [--record --entry "entry 44"]
+    rust_shop_panel.py --agents ... --arms ... --record --record-from DIR/results.json [--export-arm-a] [--entry E]
+                       (shop09: record a finished, validated run without playing or rewriting its results.json)
 
 - Agents come from `reevaluate.ROWS` (greedy rows): the model path and the evaluate.make_env flags the plain rows use,
   so arm A is the same game as the plain row and can be checked against it.
@@ -444,9 +446,18 @@ def main() -> None:
     p.add_argument("--overwrite", action="store_true", help="allow --record to replace existing shop_baseline folders")
     p.add_argument("--export-arm-a", action="store_true", help="shop09: also write arm A's rows <agent> (eval_summary, "
                    "eval_histogram, per_seed) for +ov2 agents, which have no plain reevaluate.py row")
+    p.add_argument("--record-from", default=None, help="shop09: record the rows of this results.json (a finished, "
+                   "validated run) without playing or rewriting it, so its sha256 stays the one validity examined; needs "
+                   "--record and the same --agents, --arms, --seeds and --seed-offset")
     p.add_argument("--offer-log", action="store_true", help="shop05: log every shop decision's offers (keys, costs, "
                    "sort_ids; no valuation) into results and offers.csv")
     args = p.parse_args()
+    if args.record_from:                               # shop09 freeze r1.1: record an already validated results.json
+        if not args.record:
+            raise SystemExit("--record-from needs --record")
+        th, results = load_results_for_record(args.record_from, args.agents, args.arms, args.seeds, args.seed_offset)
+        record_results(args, results, th)
+        return
     if args.fresh and (not args.out or Path(args.out).exists()):
         raise SystemExit(f"--fresh needs a new --out directory ({args.out} exists or is not given)")
     import rust_scripted_shop as rss
@@ -469,13 +480,34 @@ def main() -> None:
         s = summarize(res)
         print(json.dumps({k: (round(v, 4) if isinstance(v, float) else v) for k, v in s.items()}))
     if args.record:
-        import reevaluate
-        import obs_version as ov
-        checked = [r for r in results if not (args.export_arm_a and ov.has_ov2(r["agent"]))]
-        bad = arm_a_check(checked, reevaluate.data_dir() / "per_seed.csv")
-        if bad:
-            raise SystemExit("nothing recorded: " + "; ".join(bad))
-        print(f"wrote {record(results, th, args.entry, ownshop=args.ownshop_name, overwrite=args.overwrite, export_a=args.export_arm_a)}")
+        record_results(args, results, th)
+
+
+def record_results(args, results: list[dict], th: dict) -> None:
+    """--record: the arm A check (skipped for exported +ov2 agents), then `record`."""
+    import reevaluate
+    import obs_version as ov
+    checked = [r for r in results if not (args.export_arm_a and ov.has_ov2(r["agent"]))]
+    bad = arm_a_check(checked, reevaluate.data_dir() / "per_seed.csv")
+    if bad:
+        raise SystemExit("nothing recorded: " + "; ".join(bad))
+    print(f"wrote {record(results, th, args.entry, ownshop=args.ownshop_name, overwrite=args.overwrite, export_a=args.export_arm_a)}")
+
+
+def load_results_for_record(path: str, agents: list[str], arms: list[str], seeds: int, offset: int) -> tuple[dict, list[dict]]:
+    """(thresholds, results) of a finished results.json, read only (never rewritten). Refuses a file whose jobs are not
+    exactly agents x arms, once each, over deals offset..offset+seeds-1 once each."""
+    data = json.loads(Path(path).read_text())
+    if (data.get("seed_offset"), data.get("n")) != (offset, seeds):
+        raise SystemExit(f"{path}: deals {data.get('seed_offset')}+{data.get('n')}, expected {offset}+{seeds}")
+    got = sorted((r["agent"], r["arm"]) for r in data["results"])
+    want = sorted((a, m) for a in agents for m in arms)
+    if got != want:
+        raise SystemExit(f"{path}: jobs {got} are not exactly --agents x --arms {want}")
+    for r in data["results"]:
+        if sorted(int(x["seed"]) for x in r["rows"]) != list(range(offset, offset + seeds)):
+            raise SystemExit(f"{path}: {r['agent']} {r['arm']} does not cover the deals once each")
+    return data["thresholds"], data["results"]
 
 
 if __name__ == "__main__":

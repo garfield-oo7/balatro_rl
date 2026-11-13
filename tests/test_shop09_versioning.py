@@ -221,3 +221,31 @@ def test_shop01c_primary_refuses_a_cross_version_pair(tmp_path):
     assert bad.returncode != 0
     ok = run("--arm", "shop04c", "--suffix", "+ov2+shopLH2", "--base", "shop04c", "--base-suffix", "+ov2+shopAO")
     assert ok.returncode == 0 and "VERDICT" in ok.stdout, ok.stderr
+
+
+def _fake_results(tmp_path, agents, arms, offset=909000, n=3):
+    res = [{"agent": a, "arm": m, "rows": [{"seed": offset + i, "blinds": i} for i in range(n)]} for a in agents for m in arms]
+    p = tmp_path / "results.json"
+    p.write_text(json.dumps({"thresholds": {"t": 1}, "seed_offset": offset, "n": n, "results": res}))
+    return p
+
+
+def test_record_from_reads_without_rewriting(tmp_path):
+    """Sol freeze r1.1: --record-from records an already validated results.json; its bytes (the sha256 validity
+    examined) never change, and a file that is not exactly agents x arms over the deals is refused."""
+    import hashlib
+    import rust_shop_panel as rsp
+    agents, arms = ["shop04c_s1+ov2", "shop04c_s2+ov2"], ["A", "AO"]
+    p = _fake_results(tmp_path, agents, arms)
+    before = hashlib.sha256(p.read_bytes()).hexdigest()
+    th, res = rsp.load_results_for_record(str(p), agents, arms, 3, 909000)
+    assert th == {"t": 1} and len(res) == 4
+    assert hashlib.sha256(p.read_bytes()).hexdigest() == before
+    for bad in ((agents[:1], arms, 3, 909000), (agents, ["A"], 3, 909000), (agents, arms, 4, 909000), (agents, arms, 3, 1)):
+        with pytest.raises(SystemExit):
+            rsp.load_results_for_record(str(p), *bad)
+    d = json.loads(p.read_text())
+    d["results"][0]["rows"][1]["seed"] = 909000                     # a duplicate deal
+    p.write_text(json.dumps(d))
+    with pytest.raises(SystemExit, match="once each"):
+        rsp.load_results_for_record(str(p), agents, arms, 3, 909000)
