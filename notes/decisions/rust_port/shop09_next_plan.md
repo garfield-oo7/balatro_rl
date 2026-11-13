@@ -3,7 +3,7 @@
 Status: **DRAFT, not approved.** The owner approves this plan explicitly before anything is built, trained or run.
 
 Sources:
-- Owner round 11 (`owner_questions.md` "Round 11: shop09 escalation", answered 13 Nov 2026, about 17:20 SGT). Q1 Train
+- Owner round 11 (`owner_questions.md` "Round 11: shop09 escalation", answered 13 Nov 2026, about 20:08 SGT). Q1 Train
   first, which permits training for this pass. Q2 base = v2 copies, two readouts. Q3 the Mac is back. Q4 keep
   3 x 300 and the rule shape. Q5 the 2x2 measurement next.
 - The shop09 result (`rust_port/shop09/results/README.md`).
@@ -36,6 +36,8 @@ escalation questions". It is built by a new build thread made from the approved 
 - **Why.**
   - After shop09, every model the project has saw hidden information in training (round 10 6b).
   - A win claim must not rest on a policy shaped by information a player cannot see (AGENTS.md goal 2).
+  - Toward the win rate: every later gain (LH, AO, a better shop) is measured on these copies. A base trained on
+    honest inputs makes those gains count toward a real win rate, not one that depends on peeking.
 - **Base.** The `shop10v_sK` finals become the base for the LH v2 + AO 2x2 measurement, whatever the readouts below
   show (round 11 Q2, fixed before any data). The only exception is a copy that fails training or validity (section 6).
 - **Hypothesis**, stated in advance but not a gate:
@@ -65,21 +67,40 @@ escalation questions". It is built by a new build thread made from the approved 
   - **R2 (ii):** `shop10v_sK+ov2+shopAO` minus `shop08c_sK+ov2+shopAO`, the same way.
   - **R3:** the same two on arm A.
   - **R4:** per-copy lines, wins, exposure, and training curves (entropy, critic, training blinds at the gates).
-  - **R5:** `shop08c_sK+ov2+shopAO` minus its recorded v1 `shop08c_sK+shopAO`. This is shop09's D for shop08c,
-    descriptive only, with no rule.
+  - **Not read:** `shop08c` on v2 against its own v1 rows (shop09's D for shop08c). It would pair rows evaluated on
+    v1 with rows evaluated on v2, which needs a second exception (a pinned shop08c reference manifest). The owner
+    approved two readouts, so it is left out.
 - **Version exception (F8).**
   - `check_pair` gains one narrow allowance: same `eval_obs_version` v2 on both sides, different
-    `trained_obs_version`. It applies only to names listed in a frozen allow-list, the R1-R3 pairs and R5's v1 side.
+    `trained_obs_version`. It applies only to the R1-R3 pairs, listed in a frozen allow-list.
   - Everything else stays refused.
   - Tests cover the allowed pairs and the refusals: an unlisted pair, v1 eval, a missing version, and a name/provenance
     mismatch.
 - **Validity first,** as in shop09:
   - each cell has 300 games, deals 100000-100299 once each;
   - masked_taken 0, no dead ends, no truncation;
-  - identity equals a frozen `expected_identities.json`;
+  - identity equals the pinned expected identity (see "Pins" below);
   - AO accounting as `shop07_check.py:173-200`.
 - **Training gates** as shop08c's, with stop variant `--s2-noswap control`. A fired gate stops that copy (shop08
-  convention) and the thread goes to the owner.
+  convention) and the thread goes to the owner. The lane's crash recovery (`RECOVER=1`, `--resume`) must also pass
+  `--obs-version v2`, because `--resume` refuses a version change (`train_ppo_baseline.py:432-436,569-570`).
+- **Warm start from a v1 zip.** `--init-from` loads the shop04c final through `load_for_resume`
+  (`train_ppo_baseline.py:578-586`), with the v2 environment attached. Obs v2 has the same keys, dtypes and shapes as
+  v1 and stays inside its bounds (shop09 H7), so the load should succeed. The smoke (section 4.2) confirms the load and
+  the first update.
+- **Pins, in two stages.** The `shop10v` model hashes exist only after training, so one freeze cannot pin everything.
+  - **At the freeze:** the recipe, gates, readouts and allow-list, plus the expected identities of the six
+    `shop08c_sK+ov2` cells. Also a reference manifest of the six recorded shop09 cells (`shop04c_sK+ov2`,
+    `+ov2+shopAO`): their per_seed row hashes and `identity.json` hashes. And the v2 digest, which must still be
+    `7d6e2895`.
+  - **Digest safety.** The v2 digest hashes `V2_SOURCES` and the native crate sources (`public_view.py:438-460`). None
+    of the files this plan edits is among them (`obs_version.py`, `reevaluate.py`, `rust_shop_panel.py`, the lane
+    script, `shop10_check.py`). A change to a digest file needs an amendment.
+  - **Freeze check for the shop09 cells:** regenerating their identities must give the same bytes. If not, the six
+    shop04c v2 cells are re-run (about 26 min) inside this pre-registration, and R1 pairs with the re-run.
+  - **After training, before the panel:** a finals check (as `rust_port/shop08/results/eval/finals_check.txt`)
+    records the six `shop10v` final sha256 values and writes their expected identities. This is a recorded, reviewed
+    step in the panel run thread, not a change to the frozen rules.
 
 ## 4. Acceptance before the freeze
 
@@ -111,12 +132,12 @@ escalation questions". It is built by a new build thread made from the approved 
      shop09/shop10 module pin, logs under `logs/shop10/`);
    - the registry rows;
    - the `check_pair` exception;
-   - `scripts/shop10_check.py` (validity, the R1-R5 readouts from the validated results file, `--record-from` as
+   - `scripts/shop10_check.py` (validity, the R1-R4 readouts from the validated results file, `--record-from` as
      shop09).
 4. **Smokes** (section 4.2-4.3) and the clean-clone regression.
 5. **Reviews:** `review-diff`, then the Sol code review.
 6. **Pre-registration** `rust_port/shop10/preregistration.md`: sections 2-3 verbatim, commands, module and v2 digests,
-   START per copy, the measured v2 steps/s, the allow-list, `expected_identities.json`. Then the Sol freeze review and
+   START per copy, the measured v2 steps/s, the allow-list, the stage-one pins (section 3). Then the Sol freeze review and
    the freeze row.
 7. **Training:** a run thread "shop10 training" (one thread per batch):
    - three lanes side by side, nohup + caffeinate, completion wake;
@@ -128,7 +149,7 @@ escalation questions". It is built by a new build thread made from the approved 
    - the Sol post-evaluation review;
    - the result to the build thread.
 9. **Write-up:**
-   - lab-notebook entry (what training on honest inputs changed, R1-R5, what they do not mean);
+   - lab-notebook entry (what training on honest inputs changed, R1-R4, what they do not mean);
    - README row;
    - results page rebuilt and published;
    - both URLs to the owner.
@@ -146,7 +167,7 @@ escalation questions". It is built by a new build thread made from the approved 
   updates).
 - **A fired gate, a crash beyond one recovery, or an invalid panel cell:** that copy stops. The thread comes back to
   the owner before any readout or measurement. Evidence is kept, and a rerun needs a reviewed amendment.
-- **All three copies trained and valid:** the `shop10v` finals are the base for the 2x2 measurement. R1-R5 are
+- **All three copies trained and valid:** the `shop10v` finals are the base for the 2x2 measurement. R1-R4 are
   reported, whatever their sign or size.
 - **Every readout states** its point estimate, its half-width and, where a future rule would apply, the estimate at
   which it fires (round 11 Q4).
@@ -160,7 +181,7 @@ escalation questions". It is built by a new build thread made from the approved 
 | Build, tests, smokes, reviews to freeze | about 4-8 h of thread time; about 2-3 h of Mac time | small code (lane copy, registry, one exception, readout tool); clean-clone regression 1.5-2 h (F11) |
 | Training: 3 copies x 1M, three lanes | about 22-35 min | 22 min on v1 (F4); v2 speed measured in the smoke |
 | Panel: 12 cells x 300 on v2 | about 50-55 min | 6 cells in 26 min (F11) |
-| Total Mac time | about 3.5-4.5 h | |
+| Total Mac time | about 3.5-4.5 h | round 11 said about 3-4 h; the added identity checks and 12 panel cells (not 6) make it about 0.5 h more |
 
 No reward terms. No LH run in this pass. No change to the panel or to the number of copies (round 11 Q4).
 
