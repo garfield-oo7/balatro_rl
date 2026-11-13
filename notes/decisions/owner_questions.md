@@ -462,3 +462,10 @@ from the engine and stay correct. Every copy since run10 trained with these chan
 | # | Question | Kind | Options | Recommendation | Owner's answer | Rule taken |
 |---|---|---|---|---|---|---|
 | 6b | After the observation is fixed on both routes, what happens to the models? | blocking | A. The shop04c finals stay the base: re-evaluate them under the fixed observation (A and AO cells, about 15 min of Mac time) and continue; they are retrained under fixed inputs at the next training pass (Q4). Rule fixed now: if the fixed AO games score clearly worse than the recorded ones (lower end of the 95% interval below -0.3 blinds per game), the thread comes back to you with B before any measurement. B. As A, plus a +1M continuation of the three copies under the fixed observation before any measurement (about 40 min of Mac time; needs training permission now, Q4 covered only the pass after the measurement). C. Rebuild the lineage from scratch (not costed; the early tooling is not ported) | A | "A" (owner, 13 Nov 2026, about 11:20 SGT) | shop04c finals stay the base; re-evaluated under the fixed observation (A and AO); if the lower end of the fixed-minus-recorded AO CI is below -0.3, back to the owner with B before any measurement; retraining under the fixed observation at the next training pass |
+
+### shop09 plan approval (asked 13 Nov 2026)
+Plan `notes/decisions/shop09_plan.md` (Sol plan r1 OBJECT, r2 OBJECT, r3 AGREE). Asked with the plan's section 10
+decisions: 1 gates instead of per-card memory (withholds the deck view's tallies and known discards in the four
+face-down bosses' blinds, about 4.4% of blinds, 10-13% of lost blinds); 2 Stone fully hidden; 3 LH v2 repaired in this
+pass; 4 `obs v2` / `+ov2`; 5 upstream jackdaw issue drafted, posted only after the owner's yes; 6 exposure counters.
+Recommendation: approve with all six as recommended.

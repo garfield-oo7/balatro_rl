@@ -1,7 +1,7 @@
 # shop09 plan: the honest observation fix (obs v2), then a re-evaluation of the shop04c finals
 
-Owner: the shop09 questions thread. Status: DRAFT r3 for the Sol plan council (r1, r2 OBJECT; dispositions in section 12),
-then the owner's approval. Nothing is built or run before that approval.
+Owner: the shop09 questions thread. Status: r3 + Sol r3 clarifications; Sol plan council AGREE at round 3 (r1, r2
+OBJECT; dispositions in section 12). Awaiting the owner's approval. Nothing is built or run before that approval.
 
 Sources: owner round 10 (`owner_questions.md` "Round 10": Q6 = A, fix hidden information first; 6a = A; 6b = A),
 the Sol honesty audit `advisor/rust_port/shop09_honesty_audit_sol_r1.md` (leaks L1-L5 = its findings 1-5, S9 = finding
@@ -78,8 +78,10 @@ storage (Sol r2 finding 5).
   cards or until Stones run out; one all-Stone candidate (up to five, visible order) only when Stones exist; sorted and
   deduplicated in original visible indices. Keep sets (discard menu and LH's search nodes): grouping maps and draw gaps
   exclude Stones; Stones rank below every non-Stone card in the keep priority (public nominal for non-Stones, visible
-  order among Stones and for ties); padding to a legal discard size takes the lowest-priority cards first, in visible
-  order; indices map back to the original hand; all-Stone and oversized hands covered. Column 13 for all-Stone areas:
+  order among Stones and for ties); when a keep candidate would discard more than five cards, the highest-priority
+  remaining cards are added to the KEEP set until the discard has five (as today's helper, `hand_combos.py:109-119`),
+  non-Stones before Stones, ties in visible order; indices map back to the original hand; exact expected
+  original-index outputs and legal discard sizes are frozen for mixed, all-Stone and oversized hands; all-Stone and oversized hands covered. Column 13 for all-Stone areas:
   the first visible Stone carries the High Card marker; mixtures use the non-Stone rule. The build freezes these rules
   with expected outputs in the pre-registration. v1 helpers and behaviour are untouched when v1 is selected.
   **Preview fail-closed:** score channels (and discard channels) are off whenever a Stone is in the hand or the draw
@@ -133,13 +135,16 @@ reads public board facts); H5 checks it. If LH v2 cannot pass H1-H5 in this pass
 - **H3 nothing-hidden identity:** outside gates F and J, with no Stone, obs v2 equals obs v1 except, per a frozen
   column map: the discard channels (L1 sampling), card-row column 11 (L6), and, where the S9 seed changes an oversized
   table, the slot-indexed channels (`menu`, `menu_high`, `menu_hidden`, discard channels, shop-action rows), which are
-  compared by semantic action (the same action's values must match), not by slot. Fixtures include an oversized play
-  table and an oversized targeted shop/pack table.
+  compared by semantic action (action type, entity target and ordered card targets): common actions are compared after
+  slot remapping; actions present on only one side are validated against that side's table and the declared channel
+  exceptions; identical sampled action sets are not required and no whole tensor is exempted. Fixtures include an
+  oversized play table and an oversized targeted shop/pack table.
 - **H4 flag-off identity:** with v1 selected, today's outputs are unchanged (E_fixtures, shop07/shop08 regression suites).
 - **H5 readers:** LH v2 and AO read none of the leaks (section 3): tests for LH's step-aside, key and seed, plus active
   LH invariance (pile order permuted, a Stone's hidden base changed, private metadata swapped, the Pillar debuff case):
-  the same chosen semantic action under frozen helper and wrapper state; LH's search nodes use the v2 keep-set and
-  candidate helpers.
+  the same best-play score, the same per-option search values keyed by semantic action and the same chosen action under
+  frozen helper and wrapper state, including ordinary active search with a harmless Stone; suppression required for the
+  dangerous Stone boards; LH's search nodes use the v2 keep-set and candidate helpers.
 - **H6 seed contract:** the S9 helper seed is deal-independent on both routes, identical across routes, reproducible
   across chunking and per-game resume.
 - **H7 hygiene:** the one normal post-step update (installing the v2 `_scored` cache, `hand_features.py:330-341`,
@@ -288,3 +293,6 @@ four cells rerun on v2); learned reordering (parked, Q2); copies or panel change
   - r2.6 slices fixed (interest `global[229]` kept); H3 by semantic action for table-induced moves; H7 separates the
     normal post-step update from pure reads; active LH invariance in H5 (section 4).
   - r2.7 historical references pinned with a narrow v1 adapter (section 6).
+- Draft r3 7245849. Sol plan r3 **AGREE** (`advisor/rust_port/shop09_plan_sol_r3.md`): r2.2, r2.3, r2.5, r2.7, F8
+  resolved; r2.4 and r2.6 partly, nonblocking; both clarifications applied (keep-set padding direction with frozen
+  expected outputs; H3 semantic identity and one-sided actions; H5 compares scores, option values and the choice).
