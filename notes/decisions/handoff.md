@@ -34,9 +34,9 @@
 - Known limits carried forward: no cross-route test of info score/* after a score-suppressed observation; the v1 golden
   covers the shop03 flags only; the Stone sweep covers single-joker boards and the specified Pareidolia and Blueprint variants, not arbitrary boards or multi-step search; the native module hash depends
   on the build directory (the source is pinned by the v2 digest).
-- Machines: Mac `~/jru/wt_launch` clean at 4bbcc87. PENDING at this writing: removal of the Mac scratch
-  (`~/jru/shop09_run`, `~/jru/shop09_work`, the shop09 bundles) and deletion of the build heartbeat, both after the Sol
-  close-out AGREE; the build close row in the campaign log records what was actually done. The run's results.json
+- Machines: Mac `~/jru/wt_launch` clean at 4bbcc87; nothing running. Done at the close (after Sol close-out r2
+  AGREE): Mac `~/jru/shop09_run`, `~/jru/shop09_work` and `~/jru/shop09_freeze_7073103.bundle` removed; build
+  heartbeat deleted (see the close row). The run's results.json
   (sha256 49e9ce1f) is not kept beyond the committed rows and readouts.
 
 The shop09 questions-thread handoff (at the build launch) follows, unchanged.

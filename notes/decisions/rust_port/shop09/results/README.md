@@ -34,7 +34,9 @@ What this does and does not show:
   escalates. A zero estimate with the same width would give a lower end of -0.263 and KEEP_BASE. That is how the rule
   was frozen, and this run applies it as written.
 - **D is not a measure of exploitation.** It mixes the information obs v2 removes, the public information the gates
-  withhold, a different discard sample (L1) and inputs the v1-trained weights never saw (plan section 6).
+  withhold, a different discard sample (L1), on oversized tables a different subset of offered actions (S9,
+  pre-registration G6; added at the close, Sol close-out r2 N1) and inputs the v1-trained weights never saw (plan
+  section 6).
 - **Scope.** The interval is about these three copies on these 300 deals.
 
 ## Per copy (arm AO, the rule's arm)
