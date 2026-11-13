@@ -647,6 +647,12 @@ def cmd_smoke_report(a) -> int:
               f"AO {d['ao']}; games with LH decisions and AO firings {len(both)} {both}")
         print(f"   provenance: model {j.get('model')} sha256 {str(ident.get('model_sha256'))[:16]}, obs {ident.get('obs')}, "
               f"lh block {'present' if 'lh' in ident else 'ABSENT'}, ao block {'present' if 'ao' in ident else 'absent'}")
+    cells = {j["arm"]: j for j in data["results"]}
+    for new, base in (("LH2", "A"), ("LH2AO", "AO")):                 # the Ante 1-4 check on real games (smoke only)
+        if new in cells and base in cells:
+            e = early_failures(sc.cell_name(cells[new]["agent"], new), cells[new], cells[base], deals)
+            print(f"Ante 1-{EARLY_ANTE} check {new} vs {base}: {'PASS' if not e else 'FAIL'} on {len(deals)} deals")
+            bad += e
     print("\n".join([f"FAIL {b}" for b in bad[:40]] + [f"smoke accounting: {'PASS' if not bad else 'FAIL'}"]))
     return 1 if bad else 0
 
