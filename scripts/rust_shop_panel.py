@@ -23,6 +23,11 @@ checkpoint, `summarize`, `--record`, the arm A check) over builder A's `rust_scr
   JSONL checkpoint, merged across chunks and exported as CSVs. The recorder's schema version (and AF's rule config) is in
   the cache identity, and a cached line without the streams is refused. `record()` never overwrites an existing
   shop_baseline folder unless `--overwrite` is given; `--ownshop-name` names arm A's folder (G1: `+ownshopG1`).
+- Manifest-bound identity (shop10, plan section 3 "Registry"): `identity()` refuses (SystemExit) a model of a run in
+  `reevaluate.MANIFEST_BOUND_RUNS` (shop10v) unless `reevaluate.TRAINED_OBS_VERSION` registers its trained obs
+  version and the training manifest beside the model records the same version (launch and every recovery, args and
+  engine agreeing). A missing or unreadable manifest refuses too. Other models read no manifest; nothing is added to
+  the identity.
 - Not ported: `--pilot`, `--versus`, the stage-2 report; the shop recipes' verdicts use logs/shop01c_primary.py.
 """
 from __future__ import annotations
