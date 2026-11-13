@@ -207,6 +207,24 @@ def test_a_fresh_copy_trains_on_v2_and_passes_every_gate(lane):
     assert stops and all(c[-2:] == ["--s2-noswap", "control"] for c in stops)
     assert (lane.root / "logs/shop10/checks.jsonl").exists() and not (lane.root / "logs/shop08").exists()
     assert not (lane.runs / "shop10v_s1.lock").exists() and not (lane.runs / "shop10v_s1.recovery_attempt").exists()
+    final = [c for c in stops if c[2] == str(s + 102_400)]                    # the final S1-S3 readout, at TOTAL
+    assert len(final) == 1 and final[0][3] == str(s)
+    rec = (lane.runs / "shop10v_s1.gates/stop_s1_final.readout").read_text().splitlines()
+    assert rec[-1] == "exit 0" and json.loads(rec[-2]) == {"check": "stop", "fired": []}
+
+
+@pytest.mark.parametrize("rc", [3, 2])
+def test_the_final_stop_readout_is_recorded_and_never_stops_the_copy(lane, rc):
+    """Spec 4 of review-diff r1: the final S1-S3 check is a mandatory readout. Whatever it returns (3: a rule fired;
+    2: a broken check), the lane records the output and the exit code in the gates folder and finishes the copy; stage
+    two (shop10_check.py finals) judges the record."""
+    total = STARTS[1] + 102_400
+    r = lane.run(1, FAKE_FIRE=f"stop:{total}", FAKE_FIRE_RC=rc)
+    assert r.returncode == 0, r.stderr + lane.lane_log()
+    rec = (lane.runs / "shop10v_s1.gates/stop_s1_final.readout").read_text().splitlines()
+    assert rec[-1] == f"exit {rc}" and json.loads(rec[-2])["fired"] == ["fake"]
+    assert "lane_done" in _passes(lane, 1) and not list(lane.runs.glob("shop10v_gate_*.fired"))
+    assert not list(lane.runs.glob("shop10v_s1_stopped_*")) and f"final S1-S3 readout (not a gate): exit {rc}" in lane.lane_log()
 
 
 def _crash(lane: Lane, k: int = 1) -> int:
@@ -252,6 +270,21 @@ def test_a_first_attempt_that_dies_before_the_load_uses_the_allowance(lane):
     n = len(lane.trainer_calls())
     r = lane.run(1, RECOVER=1)
     assert r.returncode != 0 and "plan section 6" in r.stderr and len(lane.trainer_calls()) == n
+
+
+def test_a_manifest_that_already_records_a_recovery_is_refused_before_the_attempt(lane):
+    """Spec 3 of review-diff r1: one recovery per copy. A manifest with a recovery entry but no attempt file (a hand-run
+    resume) refuses before the lane writes an attempt file or spawns the trainer."""
+    c = _crash(lane, 2)
+    mp = lane.runs / "shop10v_s2/manifest.json"
+    m = json.loads(mp.read_text())
+    m["recoveries"] = [{"args": {"obs_version": "v2"}, "checkpoint": {"num_timesteps": c}}]
+    mp.write_text(json.dumps(m))
+    n = len(lane.trainer_calls())
+    r = lane.run(2, RECOVER=1)
+    assert r.returncode == 1 and "already records 1 recoveries" in r.stderr and "plan section 6" in r.stderr
+    assert not (lane.runs / "shop10v_s2.recovery_attempt").exists() and len(lane.trainer_calls()) == n
+    assert not (lane.runs / "shop10v_s2.lock").exists()
 
 
 def test_a_dry_recovery_writes_no_attempt_file(lane):

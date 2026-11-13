@@ -13,7 +13,8 @@ Prints one line per check (PASS or FAIL with its evidence) and exits 0 only if e
   before the recovery (logs/shop10/smoke_expected_sK.txt);
 - recoveries: as many manifest.recoveries entries as attempt files (0 or 1), the entry with obs_version v2, the same
   recipe and module, and the reconciled checkpoint;
-- the gate pass records (untrunk, health, stop at each milestone gate; untrunk on the final) and lane_done.
+- the gate pass records (untrunk, health, stop at each milestone gate; untrunk on the final), the final S1-S3 readout
+  record stop_sK_final.readout (review-diff r1 Spec 4; its value is not judged here) and lane_done.
 """
 from __future__ import annotations
 
@@ -121,7 +122,7 @@ def main() -> int:
 
     g = RUNS / f"{name}.gates"
     need = [f"{c}_s{k}_{t}.pass" for t in range(start + GATE_EVERY, T + 1, GATE_EVERY) for c in ("untrunk", "health", "stop")]
-    need += [f"untrunk_s{k}_final.pass", "lane_done"]
+    need += [f"untrunk_s{k}_final.pass", f"stop_s{k}_final.readout", "lane_done"]
     missing = [n for n in need if not (g / n).exists()]
     ok("gate pass records and lane_done", not missing, {"required": need, "missing": missing})
     print(json.dumps({"copy": name, "START": start, "T_smoke": T, "final": final, "checks_failed": fails}))

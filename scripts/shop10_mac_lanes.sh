@@ -16,7 +16,11 @@
 #   the lane never removes it. When manifest.recoveries gains its entry (the trainer appends it only after a
 #   successful load, train_ppo_baseline.py:588-591), the lane writes $RUNS/shop10v_sK.recovery_reconciled. A trainer that
 #   ends before that append has still used the one recovery. A second attempt stops the copy (plan section 6);
-#   RECOVER=1 with nothing to recover is refused;
+#   RECOVER=1 with nothing to recover is refused, and so is a manifest that already records a recovery (before the
+#   attempt file is written; review-diff r1 Spec 3);
+# - the final S1-S3 readout (a readout, never a stop, plan F3) is written to RUN_sK.gates/stop_sK_final.readout (the
+#   check's JSON line, then `exit N`) as well as to checks.jsonl; lane_done needs the file, never its value, and
+#   shop10_check.py finals requires and reports it (review-diff r1 Spec 4);
 # - the loaded rollout size: n_steps x n_envs read from each zip's data (as start_of reads num_timesteps) must be 2,560
 #   (5 envs x 512, the frozen B of plan section 3 "Pins", Sol r3 finding 6), on the resume checkpoint before a recovery,
 #   on every finished milestone checkpoint at each gate and at the end, and on final.zip before lane_done. Any other
@@ -247,6 +251,9 @@ train() {                           # train K: one seed under the watcher
     c_sha=$(sha_of "$dir/ckpt/ppo_${ck}_steps.zip") || { say "cannot hash the checkpoint $ck"; exit 1; }
     nrec0=$(n_recoveries "$dir/manifest.json")
     [ "$nrec0" -ge 0 ] || { say "$dir/manifest.json unreadable: no recovery"; exit 1; }
+    if [ "$nrec0" -ne 0 ]; then     # one recovery per copy: a recovery the manifest already records refuses, no attempt
+      refuse "$name: $dir/manifest.json already records $nrec0 recoveries; one recovery per copy, so the copy stops and the thread goes to the owner (plan section 6)"
+    fi
     if ! ( set -C; echo "attempt $(date -u +%FT%TZ) lane_pid $$ checkpoint $dir/ckpt/ppo_${ck}_steps.zip milestone $ck num_timesteps $c_ts sha256 $c_sha target $TOTAL start $START recoveries_before $nrec0 complete_milestones $(complete_milestones "$dir")" > "$attempt" ) 2> /dev/null; then
       refuse "$name: a recovery was already attempted ($attempt exists); one recovery per copy, so the copy stops and the thread goes to the owner (plan section 6)"
     fi
@@ -302,14 +309,19 @@ print(json.dumps({"attempt": open(sys.argv[5]).read().strip(), "manifest_recover
   check_rollouts "$k" "$dir"        # every milestone checkpoint and final.zip
   check "untrunk_s${k}_final" $PY scripts/shop02_checks.py untrunk "$base" "$dir/final.zip" || stop_seed "$name" "$dir" final
   if [ ! -e "$GATES/drift_final.done" ]; then drift "$k" "$dir/final.zip" final; touch "$GATES/drift_final.done"; fi
-  $PY scripts/shop02_checks.py stop "$dir" "$TOTAL" "$START" --s2-noswap "$S2ARM" >> logs/shop10/checks.jsonl 2>> logs/shop10/checks.err || true  # readout, not a stop rule
-  local g missing=""                # lane_done only with every required gate's pass record
+  local rc=0 out                    # the final S1-S3: a mandatory readout, not a stop rule (plan F3); its record
+  out=$($PY scripts/shop02_checks.py stop "$dir" "$TOTAL" "$START" --s2-noswap "$S2ARM" 2>> logs/shop10/checks.err) || rc=$?
+  echo "$out" >> logs/shop10/checks.jsonl
+  { echo "$out"; echo "exit $rc"; } > "$GATES/stop_s${k}_final.readout"   # stage two requires it and reports it
+  say "$name final S1-S3 readout (not a gate): exit $rc, recorded in $GATES/stop_s${k}_final.readout"
+  local g missing=""                # lane_done only with every required gate's pass record and the readout record
   for t in $required final; do
     for g in untrunk health stop; do
       if [ "$t" = final ] && [ "$g" != untrunk ]; then continue; fi
       [ -e "$GATES/${g}_s${k}_$t.pass" ] || missing="$missing ${g}_s${k}_$t"
     done
   done
+  [ -e "$GATES/stop_s${k}_final.readout" ] || missing="$missing stop_s${k}_final.readout"
   if [ -n "$missing" ]; then say "$name: gates without a pass record:$missing; not done"; exit 1; fi
   touch "$GATES/lane_done"
   unlock "$name"
