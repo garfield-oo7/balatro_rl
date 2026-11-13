@@ -66,7 +66,10 @@ ARMS = {"A": dict(scripted=False, money=False), "B": dict(scripted=False, money=
         # shop07 (shop07_plan.md sections 3 and 5): AO = arm A plus the joker-order rule at shop exit, Antes 3-8
         # (joker_order_rule); LH = arm A with the lookahead's PlayHand / Discard from Ante 5 (lookahead_hand_rule)
         "AO": dict(scripted=False, money=False, ao=True),
-        "LH": dict(scripted=False, money=False, lh=True)}
+        "LH": dict(scripted=False, money=False, lh=True),
+        # shop09 (shop09_plan.md section 3): LH v2 (lookahead_hand_rule.LookaheadHandV2), obs v2 only; steps aside under
+        # gates F and J and the Stone preview suppression
+        "LH2": dict(scripted=False, money=False, lh=2)}
 SEQ_ROUNDS, SEQ_HANDS = 3, 3            # stage 2 sequence: 3 rounds x 3 hands, roughly the rest of an ante
 N_HANDS = 32
 # action type ids (jackdaw env/action_space.py; equal ids 0-20 on 0.2.3, stage1.md)
@@ -477,7 +480,8 @@ class ShopController:
         self.ao = ARMS[arm].get("ao", False)
         self.ao_tracker = jor.Tracker()                # shop07: AO counters and firings per game (reset by start)
         self.lh = ARMS[arm].get("lh", False)
-        self.lh_player = lhr.LookaheadHand() if self.lh else None   # shop07: LH decisions per game (start reseeds)
+        self.lh_player = ((lhr.LookaheadHandV2() if self.lh == 2 else lhr.LookaheadHand()) if self.lh   # shop07 LH; shop09 LH2
+                          else None)
         self.rule_visits = sr.VisitCounter()           # shop05: k (AM) or r (AR) per shop visit
         self.last_bound = False
         self.rule_counts: dict[str, int] = {}
@@ -1112,11 +1116,12 @@ def _play_seed(env, model, ctrl: ShopController, seed: int, events: list | None 
                     iso, t_lh, k_lh = isolation_state(rw), time.perf_counter(), ctrl.lh_player.k
                     a_lh = ctrl.lh_player.choose(rw, d_lh, table, m)
                     assert isolation_state(rw) == iso, f"LH changed the live game or a generator (seed {seed}, step {steps})"
-                    assert m[a_lh], f"LH chose an action outside the agent's mask (seed {seed}, step {steps})"
-                    ctrl.lh_player.note(seed, steps, k_lh, d_lh, table, int(a), a_lh, time.perf_counter() - t_lh)
-                    if a_lh != int(a):
-                        rule = "LH"
-                    a = a_lh
+                    if a_lh is not None:                 # shop09 LH v2: None = stepped aside, the network's choice stands
+                        assert m[a_lh], f"LH chose an action outside the agent's mask (seed {seed}, step {steps})"
+                        ctrl.lh_player.note(seed, steps, k_lh, d_lh, table, int(a), a_lh, time.perf_counter() - t_lh)
+                        if a_lh != int(a):
+                            rule = "LH"
+                        a = a_lh
             if ctrl.last_bound:
                 rule = "AM"
             elif ctrl.search == "AR" and snap is not None:

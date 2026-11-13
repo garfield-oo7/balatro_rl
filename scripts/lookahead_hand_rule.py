@@ -210,3 +210,183 @@ class LookaheadHand:
 
     def row_fields(self) -> dict[str, int]:
         return {f"lh_{k}": v for k, v in self.counts.items()}
+
+
+# ================================================================================================ LH v2 (shop09)
+# Plan notes/decisions/shop09_plan.md section 3: LH read the same hidden channels as obs v1 (the exact draw pile under
+# gate F, the real joker order under Acorn, a canonical key over the whole card dict, deal-seeded draws and previews).
+# LH v2 steps aside (the network's choice stands) while gate F or J is on or the Stone preview suppression applies
+# (scripts/public_view.py), orders the deck by the shared public key with private fields scrubbed from its copy, and
+# seeds its draws and previews from a fixed per-game constant and k only. v1 above is unchanged (its tests and
+# identities pin it).
+VERSION_V2 = 2
+LH_SEED = 909_509                       # the per-game constant (not the deal)
+STONE_BASE = {"face_nominal": 0, "id": 2, "nominal": 2, "original_value": "2", "suit": "Spades", "suit_nominal": 0.04,
+              "suit_nominal_original": 0.004, "times_played": 0, "value": "2"}
+
+
+def config_v2() -> dict[str, Any]:
+    return {"version": VERSION_V2, "from_ante": FROM_ANTE, "draws": DRAWS, "depth": DEPTH, "view": "honest",
+            "rng": f"independent, NOPEEK base {LH_SEED}*10^12 + k*10^7 (span asserted); draws default_rng([{LH_SEED}, k])",
+            "deck": "public_view.public_key order, private fields scrubbed",
+            "step_aside": "gate F, gate J, Stone preview suppression (public_view.scores_allowed)",
+            "candidates": "public_view.structural_combos_v2 / keep_sets_v2",
+            "stone_base": json.dumps(STONE_BASE, sort_keys=True),
+            "routing": "network first; its PlayHand/Discard replaced unless LH steps aside; other actions kept"}
+
+
+def scrub(c: dict[str, Any]) -> dict[str, Any]:
+    """A card dict with its private fields fixed: times_played 0, original-suit metadata from the current suit, a
+    Stone's hidden base replaced by STONE_BASE."""
+    c = copy.deepcopy(c)
+    b = c.get("base")
+    if b:
+        if c.get("center") == "m_stone":
+            c["base"] = copy.deepcopy(STONE_BASE)
+            c["front"] = "S_2"
+        else:
+            b["times_played"] = 0
+            b["suit_nominal_original"] = round(float(b.get("suit_nominal", 0)) / 10, 6)
+    return c
+
+
+def player_view_v2(d: dict[str, Any]) -> dict[str, Any]:
+    """LH v2's copy of snapshot `d`: every playing card scrubbed, the deck sorted by the public key. `d` is unchanged.
+    Raises on a face-down hand card (LH v2 runs only with gate F off, where the fail-closed rule forbids one)."""
+    from public_view import public_key
+    v = copy.deepcopy(d)
+    areas = v["areas"]
+    if any(c.get("facing") == "back" for c in areas["hand"]):
+        raise AssertionError("LH v2: a face-down hand card outside gate F")
+    for name in ("hand", "deck", "discard", "play"):
+        if name in areas:
+            areas[name] = [scrub(c) for c in areas[name]]
+    areas["deck"] = sorted(areas["deck"], key=public_key)
+    return v
+
+
+def step_aside_reason(game: Any, hand: list) -> str:
+    """'' when LH v2 may decide, else why it steps aside (gate F, gate J, Stone suppression)."""
+    import public_view as pv
+    f_on, j_on = pv.gate_f(game), pv.gate_j(game)
+    if f_on:
+        return "gate_f"
+    if j_on:
+        return "gate_j"
+    if not pv.scores_allowed(game, hand, f_on, j_on):
+        return "suppressed"
+    return ""
+
+
+class LookaheadV2:
+    """rust_baselines.Lookahead's search with the v2 candidate and keep-set helpers (its draw is the same)."""
+
+    def __new__(cls, draws: int, depth: int, seed: int = 0):
+        import rust_baselines as rb
+        import public_view as pv
+
+        class _L(rb.Lookahead):
+            def greedy_playout(self, live, hand, deck, hands_left, need):
+                while hands_left > 0:
+                    c, s = self.scorer(live, hand, pv.structural_combos_v2(hand))
+                    need -= s
+                    if need <= 0:
+                        return 1.0
+                    hands_left -= 1
+                    if hands_left == 0:
+                        break
+                    new, deck = self.draw(deck, len(c))
+                    hand = [h for i, h in enumerate(hand) if i not in c] + new
+                return 0.0
+
+            def value(self, live, hand, deck, hands_left, discards_left, need, depth):
+                best, s = self.scorer(live, hand, pv.structural_combos_v2(hand))
+                if s >= need:
+                    return 1.0
+                if hands_left == 0:
+                    return 0.0
+                if depth == 0:
+                    return self.greedy_playout(live, hand, deck, hands_left, need)
+                return max(v for _, v in self.options(live, hand, deck, hands_left, discards_left, need, depth, best, s))
+
+            def options(self, live, hand, deck, hands_left, discards_left, need, depth, best, s):
+                acts = []
+                if hands_left - 1 == 0:
+                    v = 1.0 if s >= need else 0.0
+                else:
+                    v = 0.0
+                    for _ in range(self.draws):
+                        new, rest = self.draw(deck, len(best))
+                        nh = [h for i, h in enumerate(hand) if i not in best] + new
+                        v += self.value(live, nh, rest, hands_left - 1, discards_left, need - s, depth - 1)
+                    v /= self.draws
+                acts.append((("play", best), v))
+                if discards_left > 0:
+                    for keep in pv.keep_sets_v2(hand, best):
+                        disc = tuple(i for i in range(len(hand)) if i not in keep)
+                        v = 0.0
+                        for _ in range(self.draws):
+                            new, rest = self.draw(deck, len(disc))
+                            nh = [hand[i] for i in keep] + new
+                            v += self.value(live, nh, rest, hands_left, discards_left - 1, need, depth - 1)
+                        v /= self.draws
+                        acts.append((("discard", disc), v))
+                return acts
+        return _L(draws, depth, seed, scorer=honest_best_play)
+
+
+class LookaheadHandV2(LookaheadHand):
+    """LH v2 for one game. `choose` returns None when LH steps aside (the network's choice stands)."""
+
+    def __init__(self, draws: int = DRAWS, depth: int = DEPTH) -> None:
+        super().__init__(draws, depth)
+        self.look = LookaheadV2(draws, depth)
+        self.counts["stepped_aside"] = 0
+        self.last_reason = ""
+        self.last_options: list = []
+        self.last_best: tuple = ((), -1)
+
+    def start(self, deal: int) -> None:
+        super().start(deal)          # the deal is kept for the log only; no seed reads it
+
+    def choose(self, rw, d: dict[str, Any], table: list, mask):
+        import rust_score as rs
+        from rust_baselines import ScriptedPlayer
+        from rust_shop_state import card
+        from hand_features import any_phase_hand
+        game = rw.cache.game
+        reason = step_aside_reason(game, list(any_phase_hand(rw.cache)))
+        self.last_reason, self.last_options, self.last_best = reason, [], ((), -1)
+        k = self.k
+        self.k += 1
+        self.n_face_down = 0
+        if reason:
+            self.counts["stepped_aside"] += 1
+            return None
+        view = player_view_v2(d)
+        hand = [card(c) for c in view["areas"]["hand"]]
+        deck = [card(c) for c in view["areas"]["deck"]]
+        need = int(view["blind"]["chips"]) - int(view["game"].get("chips", 0))
+        cr = view["current_round"]
+        hands_left, discards_left = int(cr.get("hands_left", 0)), int(cr.get("discards_left", 0))
+        forced = rw.forced_card_index()
+        ok = lambda t: forced is None or forced in tuple(t.card_target)  # noqa: E731
+        offered_play = {tuple(t.card_target): j for j, t in enumerate(table) if int(t.action_type) == PLAY and mask[j] and ok(t)}
+        offered_disc = {tuple(t.card_target): j for j, t in enumerate(table) if int(t.action_type) == DISCARD and mask[j] and ok(t)}
+        if not offered_play:
+            raise AssertionError("LH: no legal PlayHand at a routed decision")
+        live = ViewLive(game, view)
+        self.look.rng = np.random.default_rng([LH_SEED, k])
+        with rs.rng_context("independent", seed_base(LH_SEED, k)) as used:
+            best, s = honest_best_play(live, hand, list(offered_play))
+            self.last_best = (best, s)
+            if s >= need or discards_left == 0:
+                out = offered_play[best]
+            else:
+                acts = self.look.options(live, hand, deck, hands_left, discards_left, need, self.look.depth, best, s)
+                self.last_options = [((kind, tuple(t)), v) for (kind, t), v in acts]
+                (kind, target), _ = max(acts, key=lambda kv: (kv[1], kv[0][0] == "play"))
+                out = offered_play[best] if kind == "play" else ScriptedPlayer.pick_discard(offered_disc, target, offered_play, best)
+        assert used["used"] < SEED_SPAN, f"LH: {used['used']} preview seeds in one decision (span {SEED_SPAN})"
+        self.seeds_used = used["used"]
+        return out
