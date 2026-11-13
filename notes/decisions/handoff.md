@@ -1,3 +1,44 @@
+# Handoff (updated 13 Nov 2026 by the shop09 build thread mcp:e0016466, close)
+
+## Current: shop09 CLOSED: ESCALATE_TO_OWNER (D -0.107 [-0.369, +0.156]); owner answered Round 11 (Train first); next: the plan from "shop09 escalation questions"
+- What ran: obs v2 (the public observation, both routes: gates F and J, fail-closed, Stone rankless/suitless with
+  {Vampire, Midas Mask} suppression over every owned card, L7 tally suppression, times_played zeroed, S9 constant table
+  seed, versioning/provenance with +ov2 names), LH v2 (built and tested, not run), and the re-evaluation of the shop04c
+  finals (trained on v1) under obs v2: arms A and AO, 300 panel deals x 3 copies, no training. Plan
+  `notes/decisions/shop09_plan.md` (owner-approved fc65ff9). Frozen pre-registration
+  `notes/decisions/rust_port/shop09/preregistration.md` (sha256 9e22b600..., freeze commit 70731034; pins
+  `expected_identities.json` aa597138, `v1_reference_manifest.json` b40e4fc6, v2 digest 7d6e2895; `freeze.sha256`).
+- Result: validity PASS (six cells, no masks taken, dead ends or truncations; identities equal the pin). D = (v2 + AO)
+  minus recorded v1 shop04c_sK+shopAO = -0.107 +/- 0.263 (CI -0.369 to +0.156) -> **ESCALATE_TO_OWNER** (lower end below
+  -0.3; at this width any estimate below about -0.037 fires). Per copy -0.293 / +0.107 / -0.133. Arm A descriptive -0.114
+  (-0.358 to +0.129). Wins AO 9 v 10, A 5 v 8 of 900. Exposure: about 1 decision in 42 with a condition present.
+  Panel 25 min 52 s on 9 workers.
+- Evidence: `notes/decisions/rust_port/shop09/results/` (README.md, validity, readout, panel_log.txt); data
+  `data/jackdaw_0.2.3/` (per_seed shop04c_sK+ov2 and +ov2+shopAO; shop_baseline/shop04c_sK+ov2+ownshop, +ov2+shopAO).
+  Build evidence `notes/decisions/rust_port/shop09/{facts,blast,build}/`, `stone_audit.md`, Stone sweep
+  (`build/stone_sweep_report.md`). Reviews `notes/decisions/rust_port/advisor/shop09_{code_sol_r1,code_sol_r2,
+  freeze_sol_r1,freeze_sol_r2,eval_sol_r1}.md` (code r1 DISAGREE fixed, r2 AGREE; freeze r1 DISAGREE fixed, r2 AGREE;
+  eval r1 AGREE).
+- Write-up: entry 49 (main `site/lab_notebook.html#shop09-obs-v2`), dated corrections to entries 47 and 48 and the
+  shop07/shop08 card text, the shop09 table on the Rust card (page rebuilt on the Mac), main b64f0c7 pushed; README
+  obs v1/v2 note and +ov2 row on this branch; correction rows in the campaign log (12:20Z). Published:
+  http://lostcase.taile462c1.ts.net:8080/lab_notebook.html and http://lostcase.taile462c1.ts.net:8080/results_dashboard.html
+- Upstream: `notes/decisions/rust_port/shop09/upstream_issue_draft.md` (base encoder: discard histogram, outs on the
+  exact pile, Stone fields, times_played). DRAFT: posting needs the owner's yes.
+- Owner Round 11 (`owner_questions.md`): "go with all your recommendations": Q1 Train first (training permission
+  granted), Q2 base = v2-trained copies with two descriptive readouts (vs the shop04c finals on v2, vs shop08c on v2),
+  Q3 Mac back, Q4 Keep (3 x 300, rule shape), Q5 2x2 measurement next; Q6 (Round 10 Q7, own play) still open. The
+  questions thread "shop09 escalation questions" (mcp:1901b26b-e458-4eff-aea6-98d43b7319be) writes
+  `notes/decisions/rust_port/shop09_next_plan.md` (facts, advisor, Sol) and needs the owner's explicit approval of that
+  plan before any build or training; then a new build thread from the plan.
+- Known limits carried forward: no cross-route test of info score/* after a score-suppressed observation; the v1 golden
+  covers the shop03 flags only; the Stone sweep is single-joker and Blueprint pairs only; the native module hash depends
+  on the build directory (the source is pinned by the v2 digest).
+- Machines: Mac `~/jru/wt_launch` clean at 4bbcc87. Scratch removed at the close (see the close row); the run's
+  results.json (sha256 49e9ce1f) is not kept beyond the committed rows and readouts.
+
+The shop09 questions-thread handoff (at the build launch) follows, unchanged.
+
 # Handoff (updated 13 Nov 2026 by the shop09 questions thread, at launch of the build thread)
 
 ## Current: shop09 plan APPROVED; build thread "shop09 build" (mcp:e0016466-10cf-4624-b367-8d0e6ea70166) launched
