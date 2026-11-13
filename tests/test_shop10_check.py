@@ -791,6 +791,29 @@ def test_record_from_the_validated_bytes(chain):
     assert sorted(sc.read_greedy(w.tmp / "r3" / "per_seed.csv")) == sorted(s10.new_cells())
 
 
+def test_record_uses_the_bytes_it_hashed_when_the_file_is_replaced_mid_record(chain, monkeypatch):
+    """Sol code r1 finding 2: a results file replaced after record's read cannot put unvalidated rows into the output."""
+    pytest.importorskip("jackdaw._core")
+    import rust_shop_panel as rsp
+    w = chain.w
+    res = results(w, chain.exp)
+    code, v = validity(w, chain.exp, res)
+    assert code == 0
+    clean = w.tmp / "rec_clean"
+    assert record(chain, v, res, clean) == 0
+    other = results(w, chain.exp, blinds=lambda run, k, arm, s: 2, name="other_mid.json")
+    real = rsp.check_results_for_record
+
+    def swap_then_check(*args, **kw):                   # the file on disk changes after record read it
+        res.write_bytes(other.read_bytes())
+        return real(*args, **kw)
+
+    monkeypatch.setattr(rsp, "check_results_for_record", swap_then_check)
+    tampered = w.tmp / "rec_tampered"
+    assert record(chain, v, res, tampered) == 1         # the change is still reported
+    assert sc.read_greedy(tampered / "per_seed.csv") == sc.read_greedy(clean / "per_seed.csv")   # validated rows only
+
+
 # ------------------------------------------------------------------------------------------------ review-diff r1
 def smoke_validity(chain) -> tuple[Path, Path, Path]:
     """(a smoke expected file, smoke results on 10 non-panel deals, their PASS validity JSON)."""

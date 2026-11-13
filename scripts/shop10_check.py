@@ -1046,17 +1046,18 @@ def cmd_record(a) -> int:
         return 1
     import rust_shop_panel as rsp                      # after the guards: a refusal needs no engine
     paths = [resolve(x) for x in a.results]
-    shas = {sha256_file(p): p for p in paths}
+    raw = {p: p.read_bytes() for p in paths}           # Sol code r1 finding 2: each file read once; these bytes are hashed,
+    shas = {hashlib.sha256(b).hexdigest(): p for p, b in raw.items()}   # parsed and recorded (no second read)
     if sorted(shas) != sorted(f["sha256"] for f in V.get("results", [])):
         print("REFUSED the --results files are not the ones validity examined (sha256 differ)\nrecord: nothing recorded")
         return 1
     seeds, offset = V["seeds"][1] - V["seeds"][0], V["seeds"][0]
     results, th = [], None
     for p in paths:
-        jobs = json.loads(p.read_text())["results"]
-        agents = sorted({j["agent"] for j in jobs})
-        arms = sorted({j["arm"] for j in jobs})
-        t, res = rsp.load_results_for_record(str(p), agents, arms, seeds, offset)
+        data = json.loads(raw[p])
+        agents = sorted({j["agent"] for j in data["results"]})
+        arms = sorted({j["arm"] for j in data["results"]})
+        t, res = rsp.check_results_for_record(data, str(p), agents, arms, seeds, offset)
         if th is not None and t != th:
             print(f"REFUSED {rel(p)}: thresholds differ between results files\nrecord: nothing recorded")
             return 1

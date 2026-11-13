@@ -558,7 +558,13 @@ def record_results(args, results: list[dict], th: dict) -> None:
 def load_results_for_record(path: str, agents: list[str], arms: list[str], seeds: int, offset: int) -> tuple[dict, list[dict]]:
     """(thresholds, results) of a finished results.json, read only (never rewritten). Refuses a file whose jobs are not
     exactly agents x arms, once each, over deals offset..offset+seeds-1 once each."""
-    data = json.loads(Path(path).read_text())
+    return check_results_for_record(json.loads(Path(path).read_text()), path, agents, arms, seeds, offset)
+
+
+def check_results_for_record(data: dict, path: str, agents: list[str], arms: list[str], seeds: int,
+                             offset: int) -> tuple[dict, list[dict]]:
+    """load_results_for_record's checks on an already parsed results document (shop10_check.py record parses the
+    bytes it hashed once, Sol shop10 code r1 finding 2); `path` only labels the messages."""
     if (data.get("seed_offset"), data.get("n")) != (offset, seeds):
         raise SystemExit(f"{path}: deals {data.get('seed_offset')}+{data.get('n')}, expected {offset}+{seeds}")
     got = sorted((r["agent"], r["arm"]) for r in data["results"])

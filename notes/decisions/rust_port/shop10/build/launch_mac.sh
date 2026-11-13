@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # shop10 production launch on the Mac (notes/decisions/rust_port/shop09_next_plan.md sections 3 "Launcher and recovery"
 # and 6; pre-registration notes/decisions/rust_port/shop10/preregistration.md). One policy: refuse, then pass fixed
-# values. Run it from anywhere; it works in the dedicated production run clone ~/jru/shop10_run (never ~/jru/wt_launch):
+# values. Run the production clone's own copy (~/jru/shop10_run/notes/.../launch_mac.sh; any other copy refuses, Sol code r1
+# finding 1); it works in that dedicated run clone (never ~/jru/wt_launch):
 #   bash notes/decisions/rust_port/shop10/build/launch_mac.sh FROZEN_SHA start [K ...]   three lanes (default K = 1 2 3)
 #   bash notes/decisions/rust_port/shop10/build/launch_mac.sh FROZEN_SHA recover K        the one crash recovery of copy K
 #   DRY=1 ... (either command)                          every check, every command printed, exit 0 before any child
@@ -54,9 +55,13 @@ RUNS=runs/jackdaw_0.2.3+scoreapi.597d581
 FZ=notes/decisions/rust_port/shop10/freeze.sha256
 STARTS=notes/decisions/rust_port/shop05/start_models.sha256
 LANE_ENV="LANE_STEPS=1000000 GATE_EVERY=250000 NENVS=5 TORCH_THREADS=2 NATIVE_THREADS=4"   # the frozen recipe values
+SELF="$(cd "$(dirname "${BASH_SOURCE[0]}")" 2> /dev/null && pwd -P)/$(basename "${BASH_SOURCE[0]}")"   # the file bash is running
 die() { echo "refuse: $*" >&2; exit 1; }
 
 cd "$CLONE" 2> /dev/null || die "no production run clone at $CLONE"
+# Sol code r1 finding 1: the executing launcher must be the production clone's own file, which the checks below bind to
+# the frozen commit (clean checkout, freeze.sha256); a stale or edited copy elsewhere refuses before any lock, log or child.
+[ "$SELF" = "$(pwd -P)/notes/decisions/rust_port/shop10/build/launch_mac.sh" ] || die "this launcher is $SELF, not the production clone's $(pwd -P)/notes/decisions/rust_port/shop10/build/launch_mac.sh; run that file"
 mkdir -p logs/shop10
 mkdir logs/shop10/launch.lock 2> /dev/null || die "another launcher is running (logs/shop10/launch.lock)"
 trap 'rmdir logs/shop10/launch.lock' EXIT

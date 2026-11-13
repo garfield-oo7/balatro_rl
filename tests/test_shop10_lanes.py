@@ -449,10 +449,12 @@ class Prod:
         self.bin = _stub_bin(tmp)
         self.mark = tmp / "children"
 
-    def run(self, *args: str, frozen: str | None = None, **extra) -> subprocess.CompletedProcess:
+    def run(self, *args: str, frozen: str | None = None, launcher: Path | None = None, **extra) -> subprocess.CompletedProcess:
+        """Runs the production clone's own launcher (the only copy allowed, Sol code r1 finding 1) unless `launcher`."""
         env = {**_clean_env(), "HOME": str(self.home), "PATH": f"{self.bin}:{os.environ['PATH']}", "STUB_MARK": str(self.mark)}
         env.update({k: str(v) for k, v in extra.items()})
-        return subprocess.run(["bash", str(LAUNCHER), frozen or self.frozen, *args], env=env, capture_output=True,
+        own = self.clone / "notes/decisions/rust_port/shop10/build/launch_mac.sh"
+        return subprocess.run(["bash", str(launcher or own), frozen or self.frozen, *args], env=env, capture_output=True,
                               text=True, cwd=self.home, timeout=120)
 
     def logs(self) -> Path:
@@ -487,6 +489,21 @@ def test_dry_start_runs_every_check_and_starts_no_child(prod):
     assert not prod.mark.exists()
     assert not list(prod.logs().glob("lane_*")) and not (prod.logs() / "launch.txt").exists()
     assert not (prod.logs() / "launch.lock").exists() and not list(prod.runs.glob("shop10v_*"))
+
+
+@needs_module
+@pytest.mark.parametrize("dry", ["", "1"])
+def test_a_launcher_copy_outside_the_production_clone_refuses(prod, tmp_path, dry):
+    """Sol code r1 finding 1: an edited (or stale) launcher elsewhere cannot start lanes against a clean frozen clone."""
+    stale = tmp_path / "elsewhere" / "launch_mac.sh"
+    stale.parent.mkdir()
+    stale.write_text(LAUNCHER.read_text().replace(FIXED, FIXED.replace("LANE_STEPS=1000000", "LANE_STEPS=102400")))
+    for launcher in (stale, LAUNCHER):                  # the edited copy, and the repo's unedited copy outside the clone
+        r = prod.run("start", launcher=launcher, **({"DRY": dry} if dry else {}))
+        assert r.returncode != 0 and "not the production clone's" in r.stderr, r.stderr
+        assert not prod.mark.exists() and not list(prod.runs.glob("shop10v_*"))
+        assert not (prod.logs() / "launch.lock").exists() and not list(prod.logs().glob("lane_*"))
+    assert prod.run("start", DRY=1).returncode == 0     # the clone's own copy still passes
 
 
 @needs_module
