@@ -361,6 +361,8 @@ def fire(env, rw, seed: int, step: int, visit: int, null: bool = False) -> Firin
 
     import rust_shop_state as rs3
     d = rs3.snapshot_of(rw.cache).d
+    if any(c.get("facing") == "back" for c in (d.get("areas") or {}).get("jokers") or []):   # shop09 blast decision 6
+        raise AssertionError(f"AO fire at seed {seed} step {step}: a joker is face down; the rule reads only public order")
     ctx = board_ctx(d)
     board = [classify(c, ctx) for c in (d.get("areas") or {}).get("jokers") or []]
     ante = int(d["round_resets"]["ante"])
