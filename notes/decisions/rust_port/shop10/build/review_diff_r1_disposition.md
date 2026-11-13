@@ -27,7 +27,9 @@ so these fixes add 12 tests there and 3 in the lane file. (133 is 145 minus the 
 test was skipped.
 
 Order of work: the brief asked for tests first. I wrote the code and the tests in the same pass, then ran the
-mutation checks below to show that each new behaviour test fails without its fix. `/bin/bash -n` (bash 3.2.57) passes on the lane script and on `idsmoke.sh`.
+mutation checks below to show that each new behaviour test fails without its fix.
+
+`/bin/bash -n` (bash 3.2.57) passes on the lane script and on `idsmoke.sh`.
 
 Mutation checks, made in devFix before the commits and then reverted:
 - With the duplicate-key check off, the two duplicate-key tests fail.
