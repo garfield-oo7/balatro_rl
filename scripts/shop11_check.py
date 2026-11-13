@@ -151,22 +151,26 @@ def identity_vs_base(name: str, ident, base_ident) -> list[str]:
 
 
 # ------------------------------------------------------------------------------------------------ verify-pins
-def pins_failures(shop10_path: Path) -> list[str]:
+def pins_failures(shop10_path: Path, seen: list[str] | None = None) -> list[str]:
+    """Reasons the pins fail; `seen` collects one evidence line per input checked."""
     import public_view as pv
-    bad = []
+    bad, seen = [], [] if seen is None else seen
     for line in FINALS_PIN.read_text().splitlines():
         if not line.strip():
             continue
         want, p = line.split()[0], line.split()[-1]
         f = resolve(p)
         got = sha256_file(f) if f.exists() else None
+        seen.append(f"{p} sha256 {got}")
         if got != want:
             bad.append(f"{p}: sha256 {str(got)[:16]} is not the pinned {want[:16]}")
     try:
-        shop10, _ = load_shop10(shop10_path)
+        shop10, sha = load_shop10(shop10_path)
+        seen.append(f"{rel(Path(shop10_path))} sha256 {sha} (pin {rel(RESULTS_PIN)})")
     except Refused as e:
         return bad + e.reasons
     d = pv.digest()
+    seen.append(f"public_view.digest() {d}")
     if d != s10.V2_DIGEST:
         bad.append(f"public_view.digest() {d[:16]} is not shop10's frozen {s10.V2_DIGEST[:16]}")
     for (a, arm), j in sorted(shop10.items()):
@@ -177,8 +181,9 @@ def pins_failures(shop10_path: Path) -> list[str]:
 
 
 def cmd_verify_pins(a) -> int:
-    bad = pins_failures(resolve(a.shop10_results))
-    print("\n".join([f"FAIL {b}" for b in bad] + [f"verify-pins: {'PASS' if not bad else 'FAIL'}"]))
+    seen: list[str] = []
+    bad = pins_failures(resolve(a.shop10_results), seen)
+    print("\n".join(seen + [f"FAIL {b}" for b in bad] + [f"verify-pins: {'PASS' if not bad else 'FAIL'}"]))
     return 1 if bad else 0
 
 
@@ -473,7 +478,8 @@ def contrast(x: list[np.ndarray], y: list[np.ndarray], deals: list[int]) -> dict
 def interaction(v: dict[str, list[np.ndarray]]) -> dict:
     """I: per deal the copies-mean of (LH2AO - AO - LH2 + A), its interval on that per-deal vector."""
     terms = [v["LH2AO"][i] - v["AO"][i] - v["LH2"][i] + v["A"][i] for i in range(len(COPIES))]
-    per = [{"copy": k, "d": sc.ci(t)[0], "h": sc.ci(t)[1]} for k, t in zip(COPIES, terms)]
+    per = [{"copy": k, "d": sc.ci(t)[0], "h": sc.ci(t)[1], "better": int((t > 0).sum()), "worse": int((t < 0).sum()),
+            "same": int((t == 0).sum())} for k, t in zip(COPIES, terms)]
     m, h = sc.copies_mean_ci(terms)
     return {"copies": per, "D": m, "h": h, "lower": m - h, "upper": m + h}
 
@@ -534,7 +540,8 @@ def text(R: dict) -> list[str]:
                              f"{p['better']} / worse {p['worse']} / same {p['same']}; wins {p['wins_x']} vs {p['wins_y']} "
                              f"(new {p['wins_new']}, lost {p['wins_lost']})")
             else:
-                lines.append(f"   copy {p['copy']}: {fmt(p['d'], p['h'])}")
+                lines.append(f"   copy {p['copy']}: {fmt(p['d'], p['h'])}; better {p['better']} / worse {p['worse']} / "
+                             f"same {p['same']}")
         lines.append(f"   D (copies-mean per deal, {len(PANEL)} deals): {fmt(c['D'], c['h'])}")
     g = R["gate"]
     lines.append(f"Exposure gate (P): LH2AO games with lh_changed > 0 per copy {g['changed_games']} (minimum {g['min']}): "

@@ -212,6 +212,8 @@ def test_ci_hand_computation():
     assert R["verdict"] == s11.HELPS
     c1 = R["P"]["copies"][0]
     assert (c1["better"], c1["worse"], c1["same"]) == (5, 0, 0)
+    i1 = R["I"]["copies"][0]                                # I per copy = LH2AO - AO - LH2 + A = P here
+    assert (i1["better"], i1["worse"], i1["same"]) == (5, 0, 0) and i1["d"] == pytest.approx(3.0)
 
 
 # ------------------------------------------------------------------------------------------------ validity and binding
