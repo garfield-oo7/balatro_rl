@@ -54,7 +54,7 @@ edits is still `7d6e289596972040c4f5ca082a0321488bdee785b700c3f759ca685051e50357
   `test_agents_without_modes_selects_only_greedy_rows` asserts `len(select_rows(None, None)) == len(ROWS)`, which
   shop09's panel-only rows already broke (249 vs 252 at the baseline; 249 vs 258 now, the six new panel-only rows).
 - Identity-related suites (`test_rs_shop_panel`, `test_shop07_ao`, `test_shop06_recorder`, `test_shop08_check`,
-  `test_shop09_h6_chunking`, `test_panel_compare`), at HEAD and at the baseline: see "Identity suites" below.
+  `test_shop09_h6_chunking`, `test_panel_compare`): 167 passed, 24 skipped, identical to the baseline (below).
 
 ## shop09 freeze check
 
@@ -93,7 +93,9 @@ binding (checkpoint, C, sha256, sidecar, attempt line, `recovery_reconciled`, re
 
 ## Identity suites
 
-IDENTITY_SUITES_PLACEHOLDER
+`test_rs_shop_panel`, `test_shop07_ao`, `test_shop06_recorder`, `test_shop08_check`, `test_shop09_h6_chunking`, `test_panel_compare`:
+**167 passed, 24 skipped at `37279dc`; 167 passed, 24 skipped at the baseline `c3ee263`** (same suites, run side by side on
+the Mac, about 110 s each; skips are tests whose models or runs are absent from the clone). No change.
 
 ## Commands for the 4.3a identity smoke (for the build thread; not run by B)
 
