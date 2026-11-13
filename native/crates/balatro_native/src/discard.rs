@@ -362,6 +362,118 @@ pub fn compute_discard_menu_with(
     Ok((Gate::Drawn, Some(seed)))
 }
 
+// ------------------------------------------------------------------------------------------------- obs v2 (shop09)
+/// obs v2 (`discard_menu.best_low_v2`): [`best_low`] over `combos::structural_combos_v2` of the board hand.
+pub fn best_low_v2(game: &Game, ids: &[u32]) -> Result<PyInt, ObsError> {
+    let mut scorer = crate::bounds::Scorer::new(game, View::Discard, Some(ids))?;
+    let combos = crate::combos::structural_combos_v2(scorer.hand(), &scorer.hand_stones());
+    let mut best: Option<PyInt> = None;
+    for c in &combos {
+        let t = PyInt::from_f64(scorer.low(c)?.total)?;
+        best = Some(match best {
+            None => t,
+            Some(b) => b.py_max(t),
+        });
+    }
+    best.ok_or_else(|| ObsError::Value("max() arg is an empty sequence".into()))
+}
+
+/// obs v2 (`public_view.compute_discard_menu_v2`), called only when scores are allowed and gate F is off: v1's gates
+/// in v1's order; the draw pile sorted by the public key (`public::public_pool`, L1); the seed from the public keys of
+/// the hand (`public::state_seed_v2`); `combos::keep_sets_v2`; `best_low_v2` on the trial boards. Returns the seed
+/// when the menu drew.
+#[allow(clippy::too_many_arguments)]
+pub fn compute_discard_menu_v2(
+    game: &Game,
+    phase: Phase,
+    bounds: Option<&Bounds>,
+    table: &[TableEntry],
+    draws: usize,
+    memo: &DiscardsLeftMemo,
+    p: &mut [f32],
+    ratio: &mut [f32],
+) -> Result<Option<u32>, ObsError> {
+    let size = p.len();
+    debug_assert_eq!(ratio.len(), size);
+    if phase != Phase::SelectingHand {
+        return Ok(None);
+    }
+    let Some(bounds) = bounds else {
+        return Ok(None);
+    };
+    if bounds.entries.is_empty() {
+        return Ok(None);
+    }
+    if !memo.get(0).is_positive() {
+        return Ok(None);
+    }
+    let hand_cards: Vec<&Card> = game.gs.areas.hand().iter().collect();
+    if hand_cards.iter().any(|c| c.facing == Facing::Back) {
+        return Ok(None);
+    }
+    let need = &bounds.need;
+    let mut best_e = &bounds.entries[0];
+    for e in &bounds.entries[1..] {
+        if e.low > best_e.low {
+            best_e = e;
+        }
+    }
+    if best_e.low >= *need {
+        return Ok(None);
+    }
+    let hands_left = PyInt::ZERO.py_max(PyInt::from_f64(game.gs.current_round.hands_left)?.sub(&PyInt::from(1i64)));
+    let discards_left = PyInt::from_f64(game.gs.current_round.discards_left)?;
+    let deck: Vec<u32> = crate::public::public_pool(game.gs.areas.deck().iter())?.iter().map(|c| c.sort_id).collect();
+    if deck.is_empty() {
+        return Ok(None);
+    }
+    let mut slots: HashMap<&[u32], usize> = HashMap::new();
+    for (i, e) in table.iter().take(size).enumerate() {
+        if e.action_type == DISCARD_TYPE {
+            let cards = e
+                .cards
+                .as_deref()
+                .ok_or_else(|| ObsError::Value("Discard table entry with card_target None (tuple(None))".into()))?;
+            slots.insert(cards, i);
+        }
+    }
+    let seed = crate::public::state_seed_v2(&hand_cards, deck.len(), need, &hands_left, &discards_left)?;
+    let mut rng = NpRng::default_rng(u128::from(seed));
+    let keys: Vec<CardKey> = hand_cards.iter().map(|c| hand_key(c)).collect::<Result<_, _>>()?;
+    let stones: Vec<bool> = hand_cards.iter().map(|c| crate::public::is_stone(c)).collect();
+    let best: Vec<usize> = best_e.combo.iter().map(|&i| i as usize).collect();
+    let n = keys.len();
+    if draws == 0 {
+        return Err(ObsError::Value("discard draws must be positive".into()));
+    }
+    let draws_i = PyInt::from(draws);
+    let mut ids: Vec<u32> = Vec::with_capacity(n + MAX_DISCARD);
+    for keep in crate::combos::keep_sets_v2(&keys, &stones, &best) {
+        let disc: Vec<u32> = (0..n).filter(|i| !keep.contains(i)).map(|i| i as u32).collect();
+        let Some(&slot) = slots.get(disc.as_slice()) else {
+            continue;
+        };
+        if disc.is_empty() {
+            continue;
+        }
+        let k = disc.len().min(deck.len());
+        let (mut hits, mut total) = (0usize, 0.0f64);
+        for _ in 0..draws {
+            let idx = rng.choice(deck.len(), k);
+            ids.clear();
+            ids.extend(keep.iter().map(|&j| keys[j].sort_id));
+            ids.extend(idx.iter().map(|&j| deck[j]));
+            let s = best_low_v2(game, &ids)?;
+            hits += usize::from(s >= *need);
+            let r = s.truediv(need)?;
+            total += if r < 3.0 { r } else { 3.0 };
+        }
+        p[slot] = PyInt::from(hits).truediv(&draws_i)? as f32;
+        ratio[slot] = (total / draws as f64) as f32;
+    }
+    Ok(Some(seed))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

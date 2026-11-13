@@ -28,6 +28,7 @@ STUB_PIECES: tuple[str, ...] = ()   # every piece (A-E, O) merged; integration g
 
 _MAX_COUNTS = [8, 5, 2, 10, 5]
 SHOP_ROWS, SHOP_FEATURES = 32, 62     # shop_view.N_ROWS, N_FEATURES
+OBS_VERSIONS = ("v1", "v2")            # public_view.OBS_VERSIONS (shop09: "v2" = native public.rs)
 _ENTITIES = [("hand_card", 8, 15), ("joker", 5, 15), ("consumable", 2, 7), ("shop_item", 10, 9), ("pack_card", 5, 15)]
 
 
@@ -62,8 +63,11 @@ class NativeEnv(gym.Env):
 
     def __init__(self, seed_prefix: str = "EVAL", honest_menu: bool = True, discard_menu: bool = False,
                  actions: int = 500, max_steps: int = 600, discard_draws: int = 6, rng_seed: int | None = None,
-                 shop_actions: bool = False, shop_cap: int | None = None, shop_swaps: bool = False):
+                 shop_actions: bool = False, shop_cap: int | None = None, shop_swaps: bool = False, *,
+                 obs_version: str = "v1"):
         super().__init__()
+        if obs_version not in OBS_VERSIONS:
+            raise ValueError(f"obs_version must be one of {OBS_VERSIONS}, got {obs_version!r}")
         if shop_swaps and not shop_actions:
             raise ValueError("shop_swaps needs shop_actions (the SWAP column lives in the shop rows)")
         if shop_swaps and (shop_cap or SHOP_ROWS) != SHOP_ROWS:   # the rule's MAX_INDEX is the head's 32 rows
@@ -71,13 +75,15 @@ class NativeEnv(gym.Env):
         if not honest_menu:
             raise ValueError("only honest_menu=True (the run07/run10 envs) is ported")
         rows = (shop_cap or SHOP_ROWS) if shop_actions else None     # evaluate.make_env: cap=shop_cap or N_ROWS
+        kw = {} if obs_version == "v1" else {"obs_version": obs_version}     # v1: the pre-shop09 call, unchanged
         self._env = bn.NativeEnv(seed_prefix, actions, max_steps, honest_menu, discard_menu, discard_draws, rng_seed,
-                                 shop_actions, rows, shop_swaps)
+                                 shop_actions, rows, shop_swaps, **kw)
         self.observation_space = observation_space(actions, discard_menu, rows, shop_swaps)
         self.action_space = gym.spaces.Discrete(actions)
         self._shapes = bn.shapes(actions, discard_menu, rows, shop_swaps)
         self.shop_swaps = shop_swaps
         self.seed_prefix = seed_prefix
+        self.obs_version = obs_version
 
     def reset(self, *, seed: int | None = None, options=None):
         super().reset(seed=seed)
@@ -107,6 +113,7 @@ class NativeEnv(gym.Env):
 
 def make_native_env(seed_prefix: str = "EVAL", honest_menu: bool = True, discard_menu: bool = False,
                     actions: int = 500, max_steps: int = 600, shop_actions: bool = False,
-                    shop_cap: int | None = None, shop_swaps: bool = False) -> NativeEnv:
+                    shop_cap: int | None = None, shop_swaps: bool = False, *, obs_version: str = "v1") -> NativeEnv:
     return NativeEnv(seed_prefix=seed_prefix, honest_menu=honest_menu, discard_menu=discard_menu, actions=actions,
-                     max_steps=max_steps, shop_actions=shop_actions, shop_cap=shop_cap, shop_swaps=shop_swaps)
+                     max_steps=max_steps, shop_actions=shop_actions, shop_cap=shop_cap, shop_swaps=shop_swaps,
+                     obs_version=obs_version)

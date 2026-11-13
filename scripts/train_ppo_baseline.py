@@ -328,6 +328,10 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--shop-swaps", action="store_true", help="shop08r: SwapJokersLeft legal in the shop (index < 32, at most "
                    "10 agent swaps per visit, scripts/shop_swap_rule.py) and a 63rd SWAP column in obs shop_actions; needs "
                    "--native and --shop-actions; a flag-on mask that fails closed halts the run")
+    # shop09 (notes/decisions/shop09_plan.md sections 2, 5): obs v2, the public view, on the native route
+    p.add_argument("--obs-version", choices=("v1", "v2"), default=argparse.SUPPRESS,
+                   help="shop09: v2 = the public observation (native public.rs, the mirror of scripts/public_view.py) and the "
+                   "S9 table seed at every reset; needs --native. Default v1 (absent from args, so v1 manifests are unchanged)")
     return p
 
 
@@ -350,6 +354,8 @@ def check_args(p: argparse.ArgumentParser, args) -> None:
         p.error("--shop-swaps needs --native and --shop-actions (the rule and the SWAP column live there)")
     if args.shop_swaps and (args.am_rule or args.spectral_nudge or args.pack_rules):
         p.error("--shop-swaps is not combined with --am-rule or the Spectral layer (shop08 changes one thing)")
+    if obs_version(args) == "v2" and not args.native:
+        p.error("--obs-version v2 needs --native (the Python training stack is not wired for v2)")
     if not 0.0 <= args.spectral_nudge <= 1.0:
         p.error("--spectral-nudge is a probability")
     if args.resume and args.init_from:
@@ -417,6 +423,29 @@ def policy_kwargs_of(args) -> dict:
     return kw
 
 
+def obs_version(args) -> str:
+    """shop09: the run's obs version. `--obs-version` defaults to argparse.SUPPRESS, so a run that does not pass it has
+    no `obs_version` in `vars(args)` and its manifest stays byte-for-byte as before (v1 by absence)."""
+    return getattr(args, "obs_version", "v1")
+
+
+def check_resume_obs_version(p, args, old_manifest: dict) -> None:
+    """shop09: a --resume keeps the obs version the run was launched with (v1 by absence from the first manifest)."""
+    was = (old_manifest.get("args") or {}).get("obs_version", "v1")
+    if was != obs_version(args):
+        p.error(f"--resume: the run was launched with obs version {was}; pass --obs-version {was} (now {obs_version(args)})")
+
+
+def native_vec_env(args, prefix: str):
+    """--native: the training vector (`native_vec_env.NativeVecEnv`), `obs_version` forwarded (v1 passes nothing new)."""
+    from native_vec_env import NativeVecEnv
+    kw = {} if obs_version(args) == "v1" else {"obs_version": obs_version(args)}
+    return NativeVecEnv([f"{prefix}{i}" for i in range(args.n_envs)], honest_menu=True, discard_menu=args.discard_menu,
+                        actions=args.actions, max_steps=args.max_steps, discard_draws=args.discard_draws,
+                        threads=args.native_threads or min(args.n_envs, 4), shop_actions=args.shop_actions,
+                        shop_swaps=args.shop_swaps, **kw)
+
+
 def native_provenance(args) -> dict:
     """--native: what the env ran on: the balatro_native module (its file sha256), the repository commit and the tree
     hash of native/ it was built from (and whether native/ has local changes), and the jackdaw source commit the crate
@@ -427,10 +456,14 @@ def native_provenance(args) -> dict:
     import balatro_native as bn
     from balatro_native import _native
     run = lambda *cmd: subprocess.run(cmd, capture_output=True, text=True).stdout.strip()  # noqa: E731
-    return {"route": "native", "module_version": bn.__version__, "module_sha256": hashlib.sha256(Path(_native.__file__).read_bytes()).hexdigest(),
+    prov = {"route": "native", "module_version": bn.__version__, "module_sha256": hashlib.sha256(Path(_native.__file__).read_bytes()).hexdigest(),
             "repo_commit": run("git", "rev-parse", "HEAD") or None, "native_tree": run("git", "rev-parse", "HEAD:native") or None,
             "native_dirty": bool(run("git", "status", "--porcelain", "native")), "jackdaw_source_commit": bn.JACKDAW_SHA,
             "threads": args.native_threads or min(args.n_envs, 4)}
+    if obs_version(args) != "v1":                  # shop09 plan 5: versions in identity only for v2 (v1 by absence)
+        prov.update(obs_version=obs_version(args), obs_v2_version=int(getattr(_native, "OBS_V2_VERSION", 0)),
+                    s9_seed=int(getattr(_native, "S9_SEED", -1)))
+    return prov
 
 
 def run_manifest(args) -> dict:
@@ -497,12 +530,8 @@ def main() -> None:
         p.error("--shop-pool needs --subproc (one pool per env worker)")
     layer = None
     if args.native:                                # the whole env in Rust (build.md); fns above are never called
-        from native_vec_env import NativeVecEnv
         prefix = f"TRAIN{args.seed}x" if args.seed_in_prefix else "TRAIN"
-        env = NativeVecEnv([f"{prefix}{i}" for i in range(args.n_envs)], honest_menu=True, discard_menu=args.discard_menu,
-                           actions=args.actions, max_steps=args.max_steps, discard_draws=args.discard_draws,
-                           threads=args.native_threads or min(args.n_envs, 4), shop_actions=args.shop_actions,
-                           shop_swaps=args.shop_swaps)
+        env = native_vec_env(args, prefix)
         if args.spectral_nudge or args.pack_rules:
             import spectral_layer as sl
             env = layer = sl.SpectralLayer(env, nudge_p=args.spectral_nudge, pack_rules=args.pack_rules,
@@ -535,6 +564,7 @@ def main() -> None:
     old_manifest = None
     if args.resume and (out / "manifest.json").exists():
         old_manifest = json.loads((out / "manifest.json").read_text())   # kept: a recovery appends, never overwrites
+        check_resume_obs_version(p, args, old_manifest)
     if args.init_from:
         manifest["init_from"] = {"path": args.init_from, "sha256": zip_sha256(args.init_from)}
     if args.shop != "none" and not manifest["git_commit"]:

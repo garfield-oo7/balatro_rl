@@ -89,6 +89,91 @@ class PyRoute:
         return obs
 
 
+def rng_state_py(rng) -> tuple:
+    """A numpy Generator's PCG64 state as the native `np_rng_state` tuple `(state, inc, has_uint32, uinteger)`."""
+    st = rng.bit_generator.state
+    return (int(st["state"]["state"]), int(st["state"]["inc"]), bool(st["has_uint32"]), int(st["uinteger"]))
+
+
+def rng_state_of_seed(seed: int) -> tuple:
+    return rng_state_py(np.random.default_rng(seed))
+
+
+# ------------------------------------------------------------------------------------------------ the native route
+class NatRoute:
+    """The native route (`native_env.make_native_env`) with PyRoute's interface, for fixtures built on the Python route.
+
+    The setup ops (`force_boss`, `debug_add`, `debug_set`) exist only on the Python route, so a companion PyRoute of the
+    same version runs every op: `game` is the companion's live game (run_prefix applies the ops to it and reads its hand).
+    Before each native step, when the native state differs from the companion's (`state_hash`), the companion's snapshot
+    is injected into the native env (`inject_snapshot`) and the native table generator is set back to the companion's
+    state: the injection's own refresh (one `obs_compat.apply` with the reset defaults and one enumeration) is the only
+    native call Python never makes. Each step runs on both routes, each by its own table (type, predicate, pick), and
+    must reach the same `state_hash` and table generator state. `inject` installs a member on the native env alone."""
+
+    def __init__(self, version: str = "v1", companion: PyRoute | None = None):
+        from native_env import make_native_env
+        kw = {} if version == "v1" else {"obs_version": version}
+        self.version = version
+        self.env = make_native_env(seed_prefix=PREFIX, **FLAGS, **kw)
+        self.nat = self.env.native
+        self.py = companion if companion is not None else PyRoute(version)
+        assert self.py.version == version
+        self.syncs = 0
+
+    @property
+    def game(self):
+        return self.py.game
+
+    def snap(self) -> dict:
+        return json.loads(self.nat.snapshot())
+
+    def table(self) -> list:
+        return [[int(t), None if e is None else int(e), None if c is None else [int(i) for i in c]]
+                for t, e, c in self.env.table_tuples()]
+
+    def mask(self) -> np.ndarray:
+        return np.asarray(self.env.action_masks(), dtype=bool)
+
+    def py_rng(self) -> tuple:
+        return rng_state_py(self.py.base._np_rng)  # noqa: SLF001
+
+    def check_sync(self, where: str) -> None:
+        sh_py, sh_nat = self.py.game._g.state_hash(), self.nat.state_hash()  # noqa: SLF001
+        assert sh_py == sh_nat, f"{where}: state_hash python {sh_py} native {sh_nat}"
+        assert tuple(self.nat.np_rng_state) == self.py_rng(), f"{where}: table generator states differ"
+
+    def reset(self, deal: int):
+        self.py.reset(deal)
+        out = self.env.reset(seed=deal)
+        self.check_sync(f"reset {deal}")
+        return out
+
+    def _sync(self) -> None:
+        if self.py.game._g.state_hash() != self.nat.state_hash():  # noqa: SLF001
+            st = self.py_rng()
+            self.env.inject_snapshot(self.py.game._g.snapshot())  # noqa: SLF001
+            self.nat.np_rng_state = st
+            self.syncs += 1
+        self.check_sync("before a step")
+
+    def step_type(self, t: int, pred: Callable | None = None, pick: int = 0):
+        self._sync()
+        self.py.step_type(t, pred, pick)
+        m = self.mask()
+        idx = [i for i, e in enumerate(self.table()) if e[0] == t and m[i] and (pred is None or pred(e))]
+        if len(idx) <= pick:
+            raise LookupError(f"native: no legal action of type {t} (pick {pick}) at phase {self.nat.phase}")
+        out = self.env.step(idx[pick])
+        self.check_sync(f"after a step of type {t}")
+        return out
+
+    def inject(self, text: str, table_seed: int | None = TABLE_SEED) -> dict:
+        if table_seed is not None:
+            self.nat.np_rng_state = rng_state_of_seed(table_seed)
+        return self.env.inject_snapshot(text)
+
+
 def fa_tuple(fa) -> list:
     ct = getattr(fa, "card_target", None)
     return [int(fa.action_type), None if fa.entity_target is None else int(fa.entity_target),

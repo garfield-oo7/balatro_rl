@@ -138,9 +138,144 @@ pub fn structural_combos(hand: &[CardKey]) -> Vec<Vec<usize>> {
     out.into_iter().collect()
 }
 
+// ------------------------------------------------------------------------------------------------- obs v2 (shop09)
+/// `public_view.structural_combos_v2(hand)` (`stone[i]`: hand card i is a Stone): v1's combos over the non-Stone
+/// cards (mapped back to hand indices), each kept unfilled and also filled with Stones in visible order up to five
+/// cards; one all-Stone candidate (up to five) when Stones exist; sorted, deduplicated. Equal to
+/// [`structural_combos`] when no card is a Stone. A Stone's `CardKey` (its hidden base) is never read.
+pub fn structural_combos_v2(hand: &[CardKey], stone: &[bool]) -> Vec<Vec<usize>> {
+    assert_eq!(hand.len(), stone.len(), "one Stone flag per card");
+    let ns: Vec<usize> = (0..hand.len()).filter(|&i| !stone[i]).collect();
+    let st: Vec<usize> = (0..hand.len()).filter(|&i| stone[i]).collect();
+    if st.is_empty() {
+        return structural_combos(hand);
+    }
+    let mut out: BTreeSet<Vec<usize>> = BTreeSet::new();
+    if !ns.is_empty() {
+        let sub: Vec<CardKey> = ns.iter().map(|&i| hand[i]).collect();
+        for combo in structural_combos(&sub) {
+            let mapped: Vec<usize> = combo.iter().map(|&i| ns[i]).collect();
+            out.insert(sorted_tuple(&mapped));
+            if mapped.len() < 5 {
+                let room = 5 - mapped.len();
+                let mut v = mapped.clone();
+                v.extend(st.iter().take(room));
+                out.insert(sorted_tuple(&v));
+            }
+        }
+    }
+    out.insert(st[..st.len().min(5)].to_vec());
+    out.into_iter().collect()
+}
+
+/// `public_view.keep_priority(hand)`: non-Stones by nominal (descending, visible order on ties), then Stones in visible
+/// order.
+pub fn keep_priority(hand: &[CardKey], stone: &[bool]) -> Vec<usize> {
+    let mut v: Vec<usize> = (0..hand.len()).filter(|&i| !stone[i]).collect();
+    v.sort_by_key(|&i| std::cmp::Reverse(hand[i].nominal));
+    v.extend((0..hand.len()).filter(|&i| stone[i]));
+    v
+}
+
+/// `public_view.keep_sets_v2(hand, best)`: v1's keep sets with the Stone rules (grouping maps and draws skip Stones;
+/// Stones last in the keep priority; an oversized discard pads the KEEP set from the priority). Equal to
+/// `discard::keep_sets` when no card is a Stone.
+pub fn keep_sets_v2(hand: &[CardKey], stone: &[bool], best: &[usize]) -> Vec<Vec<usize>> {
+    assert_eq!(hand.len(), stone.len(), "one Stone flag per card");
+    if !stone.iter().any(|&s| s) {
+        return crate::discard::keep_sets(hand, best);
+    }
+    const MAX_DISCARD: usize = crate::discard::MAX_DISCARD;
+    let n = hand.len();
+    let mut by_rank: Vec<(u8, Vec<usize>)> = Vec::new();
+    let mut by_suit: Vec<(u8, Vec<usize>)> = Vec::new();
+    for (i, c) in hand.iter().enumerate() {
+        if stone[i] {
+            continue;
+        }
+        match by_rank.iter_mut().find(|(r, _)| *r == c.rank_id) {
+            Some((_, v)) => v.push(i),
+            None => by_rank.push((c.rank_id, vec![i])),
+        }
+        match by_suit.iter_mut().find(|(s, _)| *s == c.suit) {
+            Some((_, v)) => v.push(i),
+            None => by_suit.push((c.suit, vec![i])),
+        }
+    }
+    let sorted_unique = |mut v: Vec<usize>| {
+        v.sort_unstable();
+        v.dedup();
+        v
+    };
+    let mut cands: BTreeSet<Vec<usize>> = BTreeSet::new();
+    if best.len() >= 2 {
+        cands.insert(sorted_unique(best.to_vec()));
+    }
+    let paired: Vec<usize> = by_rank.iter().filter(|(_, idx)| idx.len() >= 2).flat_map(|(_, idx)| idx.iter().copied()).collect();
+    if !paired.is_empty() {
+        cands.insert(sorted_unique(paired));
+    }
+    let mut ranks: [Option<usize>; 15] = [None; 15];
+    for (r, idx) in &by_rank {
+        ranks[usize::from(*r)] = Some(by_nominal_desc(hand, idx)[0]);
+    }
+    if ranks[14].is_some() {
+        ranks[1] = ranks[14];
+    }
+    for low in 1usize..11 {
+        let have: Vec<usize> = (low..low + 5).filter_map(|r| ranks.get(r).copied().flatten()).collect();
+        if have.len() >= 4 {
+            cands.insert(sorted_unique(have));
+        }
+    }
+    for (_, idx) in &by_suit {
+        if idx.len() >= 4 {
+            let mut top5 = by_nominal_desc(hand, idx);
+            top5.truncate(5);
+            cands.insert(sorted_unique(top5));
+        }
+    }
+    let top = keep_priority(hand, stone);
+    let m = 3.max(n.saturating_sub(MAX_DISCARD)).min(n);
+    cands.insert(sorted_unique(top[..m].to_vec()));
+    let mut out: BTreeSet<Vec<usize>> = BTreeSet::new();
+    for k in cands {
+        if n < k.len() + 1 {
+            continue;
+        }
+        let k = if n - k.len() > MAX_DISCARD {
+            let need = n - k.len() - MAX_DISCARD;
+            let extra: Vec<usize> = top.iter().copied().filter(|i| !k.contains(i)).take(need).collect();
+            sorted_unique(k.into_iter().chain(extra).collect())
+        } else {
+            k
+        };
+        out.insert(k);
+    }
+    out.into_iter().collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn v2_equals_v1_without_stones_and_fills_with_stones() {
+        let h = [k(10, 0), k(13, 1), k(11, 2), k(12, 3), k(2, 0), k(3, 0)];
+        assert_eq!(structural_combos_v2(&h, &[false; 6]), structural_combos(&h));
+        // 10, K, Stone, Stone: v1 combos over [10, K] are (0,) and (0, 1); filled: (0, 2, 3), (0, 1, 2, 3); all-Stone (2, 3)
+        let h = [k(10, 0), k(13, 1), k(5, 2), k(5, 3)];
+        let s = [false, false, true, true];
+        assert_eq!(
+            structural_combos_v2(&h, &s),
+            vec![vec![0], vec![0, 1], vec![0, 1, 2, 3], vec![0, 2, 3], vec![2, 3]]
+        );
+        // all Stones: one candidate of up to five
+        let h = [k(5, 0); 7];
+        assert_eq!(structural_combos_v2(&h, &[true; 7]), vec![vec![0, 1, 2, 3, 4]]);
+        // keep priority: non-Stones by nominal, Stones last
+        assert_eq!(keep_priority(&[k(2, 0), k(14, 1), k(9, 2), k(3, 3)], &[false, true, false, false]), vec![2, 3, 0, 1]);
+    }
 
     fn k(rank: u8, suit: u8) -> CardKey {
         let nominal = match rank {

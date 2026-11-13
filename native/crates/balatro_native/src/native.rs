@@ -9,7 +9,9 @@ use crate::discard;
 use crate::env::{BaseEnv, BaseObs, prefix_mask};
 use crate::honest;
 use crate::menus;
+use crate::nprng::NpRng;
 use crate::obscompat::{self, hide_in_base_obs};
+use crate::public::{self, ObsVersion};
 use crate::shop::{self, OverCap};
 use crate::state::WrapperState;
 use crate::table;
@@ -34,6 +36,9 @@ pub struct EnvConfig {
     /// shop08 (`shop_swaps=True`): SwapJokersLeft legal in the shop (`table::swap_mask`) and a 63rd `SWAP` column in
     /// the shop rows (`shop::describe`). Off: every mask and row as before.
     pub shop_swaps: bool,
+    /// shop09: `obs_version` ("v1" default; "v2" = `public.rs`, the mirror of `scripts/public_view.py`). V1 runs the
+    /// pre-shop09 code path unchanged; V2 adds the gates, scatters and S9 (the table RNG reseeded at every reset).
+    pub obs_version: ObsVersion,
 }
 
 impl EnvConfig {
@@ -48,6 +53,7 @@ impl EnvConfig {
             shop_actions: false,
             shop_cap: None,
             shop_swaps: false,
+            obs_version: ObsVersion::V1,
         }
     }
 
@@ -144,6 +150,11 @@ impl NativeEnv {
         // CompatGymEnv.reset: RNG (inside BaseEnv::reset), obs_compat.new_episode, base reset, table, obs, apply.
         self.ws.obs_compat.new_episode();
         self.base.reset(seed)?;
+        if self.cfg.obs_version == ObsVersion::V2 {
+            // shop09 S9 (`compat_env.CompatGymEnv.reset`): one constant at every reset, seeded or not (the vector's
+            // autoreset included), never the deal; the game seed logic is unchanged.
+            self.base.np_rng = NpRng::default_rng(public::S9_SEED);
+        }
         self.enumerate(false)?;
         let mut obs = BaseObs::default();
         self.base.encode(&mut obs)?;
@@ -231,6 +242,9 @@ impl NativeEnv {
 
     /// `_augment_honest(obs, cache, phase)` on the last base observation.
     fn augment(&mut self) -> Result<Obs, ObsError> {
+        if self.cfg.obs_version == ObsVersion::V2 {
+            return self.augment_v2();
+        }
         let a = self.cfg.actions;
         let game = self.base.game()?;
         let phase = game.gs.phase;
@@ -268,6 +282,58 @@ impl NativeEnv {
         Ok(Obs { base, hand_summary, menu, menu_high, menu_hidden, menu_discard: md, menu_discard_ratio: mr, shop_actions: None })
     }
 
+    /// obs v2: `HandSummaryWrapper._augment_v2(obs, cache, phase)` (`scripts/hand_features.py`) on the last base
+    /// observation, in its order: `hide_in_base_obs`; the gates F and J, the fail-closed check (an error whose message
+    /// starts with `FaceDownOutsideGate`) and the score suppression; the base scatter (global, hand_card, pack_card);
+    /// `score_bounds_v2` (computed even when scores are off, as Python does, so its errors surface alike); `_scored`
+    /// only when scores are allowed (H7: the one state update); the summary, the menus (score menus zeroed when not
+    /// allowed, `menu_hidden` kept) and the discard menu (only when allowed and F is off).
+    fn augment_v2(&mut self) -> Result<Obs, ObsError> {
+        let a = self.cfg.actions;
+        let game = self.base.game()?;
+        let phase = game.gs.phase;
+        let mut base = self.last_base.clone();
+        let mut glob: [f32; D_GLOBAL] = base.global;
+        hide_in_base_obs(&mut glob, game);
+        base.global = glob;
+        let g = public::gates(game)?;
+        public::scatter_base(&mut base, game, g.f_on)?;
+        let bounds = bounds::score_bounds_v2(game, phase)?;
+        self.ws.scored = match (&bounds, g.allowed) {
+            (Some(b), true) => b.entries.iter().map(|e| (e.combo.clone(), (e.low.clone(), e.high.clone()))).collect(),
+            _ => Default::default(),
+        };
+        let mut hand_summary = [0.0f32; N_HONEST];
+        honest::hand_summary_v2(game, bounds.as_ref(), g.f_on, g.allowed, &mut hand_summary)?;
+        let (mut menu, mut menu_high, mut menu_hidden) = (vec![0.0f32; a], vec![0.0f32; a], vec![0.0f32; a]);
+        menus::compute_honest_menus(&self.table, bounds.as_ref(), game, &mut menu, &mut menu_high, &mut menu_hidden)?;
+        if !g.allowed {
+            menu.fill(0.0);
+            menu_high.fill(0.0);
+        }
+        let (mut md, mut mr) = (None, None);
+        self.dseed = None;
+        if self.cfg.discard_menu {
+            let (mut p, mut r) = (vec![0.0f32; a], vec![0.0f32; a]);
+            if g.allowed && !g.f_on {
+                self.dseed = discard::compute_discard_menu_v2(
+                    game,
+                    phase,
+                    bounds.as_ref(),
+                    &self.table,
+                    self.cfg.discard_draws,
+                    &self.ws.memo,
+                    &mut p,
+                    &mut r,
+                )?;
+            }
+            md = Some(p);
+            mr = Some(r);
+        }
+        self.bounds = bounds;
+        Ok(Obs { base, hand_summary, menu, menu_high, menu_hidden, menu_discard: md, menu_discard_ratio: mr, shop_actions: None })
+    }
+
     /// `ShopActionsWrapper._augment` (piece S): count an over-cap shop table, then `obs["shop_actions"]` from the live
     /// game and table. Returns whether the wrapper is on.
     fn augment_shop(&mut self, obs: &mut Obs) -> Result<bool, ObsError> {
@@ -279,7 +345,11 @@ impl NativeEnv {
         if shop::SHOP_PHASES.contains(&game.gs.phase) {
             self.over_cap.observe(game.gs.phase, self.table.len(), cap);
         }
-        obs.shop_actions = Some(shop::shop_actions(game, &self.table, cap, self.cfg.shop_swaps)?);
+        obs.shop_actions = Some(if self.cfg.obs_version == ObsVersion::V2 {
+            shop::shop_actions_public(game, &self.table, cap, self.cfg.shop_swaps)?
+        } else {
+            shop::shop_actions(game, &self.table, cap, self.cfg.shop_swaps)?
+        });
         Ok(true)
     }
 

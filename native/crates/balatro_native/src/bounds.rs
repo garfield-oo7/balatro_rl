@@ -151,6 +151,11 @@ impl Scorer {
         &self.hand
     }
 
+    /// obs v2: which board hand cards are Stones (`public_view.is_stone` on `scorer.hand`), in `hand()` order.
+    pub fn hand_stones(&self) -> Vec<bool> {
+        self.base.gs.areas.hand().iter().map(crate::public::is_stone).collect()
+    }
+
     /// `scorer.deterministic` (`is_static_deterministic`).
     pub fn deterministic(&self) -> bool {
         self.deterministic
@@ -321,6 +326,56 @@ pub fn score_bounds(game: &Game, phase: Phase) -> Result<Option<Bounds>, ObsErro
     for combo in combos {
         if tooth {
             // The patch {"dollars"/"money": money - len(combo)} is only validated (`bounds` :807-811).
+            let n = PyInt::from(combo.len());
+            let want = scorer.live_dollars().sub(&n);
+            let patch = money.sub(&n);
+            if !scorer.tooth() || patch != want {
+                return Err(ObsError::Unsupported(format!(
+                    "BoundsRouteError: state_patch {patch} is not the honest Tooth charge ({want})"
+                )));
+            }
+        }
+        let (low, high) = scorer.bounds(&combo)?;
+        entries.push(BoundEntry {
+            combo: combo.iter().map(|&i| visible[i]).collect(),
+            low: PyInt::from_f64(low.total)?,
+            high: PyInt::from_f64(high.total)?,
+            low_type: low.hand_type,
+        });
+    }
+    Ok(Some(Bounds { need, entries }))
+}
+
+/// obs v2 (`honest_view.score_bounds_v2`): [`score_bounds`] over `combos::structural_combos_v2` of the board hand (the
+/// frozen Stone candidate policy); the same result as [`score_bounds`] when the face-up hand holds no Stone.
+pub fn score_bounds_v2(game: &Game, phase: Phase) -> Result<Option<Bounds>, ObsError> {
+    if phase != Phase::SelectingHand {
+        return Ok(None);
+    }
+    let hand = game.gs.areas.hand();
+    let Some(blind) = game.gs.blind.as_ref() else {
+        return Ok(None);
+    };
+    if hand.is_empty() {
+        return Ok(None);
+    }
+    let visible: Vec<u32> = hand
+        .iter()
+        .enumerate()
+        .filter(|(_, c)| c.facing != jackdaw_core::card::Facing::Back)
+        .map(|(i, _)| i as u32)
+        .collect();
+    let need = PyInt::from(1i64).py_max(PyInt::from_f64(blind.chips)?.sub(&PyInt::from_f64(game.gs.chips)?));
+    if visible.is_empty() {
+        return Ok(Some(Bounds { need, entries: Vec::new() }));
+    }
+    let mut scorer = Scorer::new(game, View::Honest, None)?;
+    let tooth = blind.key.map_or("", jackdaw_data::BlindId::key) == "bl_tooth" && !blind.disabled;
+    let money = PyInt::from_f64(game.gs.dollars)?;
+    let combos = crate::combos::structural_combos_v2(scorer.hand(), &scorer.hand_stones());
+    let mut entries = Vec::with_capacity(combos.len());
+    for combo in combos {
+        if tooth {
             let n = PyInt::from(combo.len());
             let want = scorer.live_dollars().sub(&n);
             let patch = money.sub(&n);

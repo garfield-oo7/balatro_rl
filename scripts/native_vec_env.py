@@ -92,6 +92,10 @@ class _EnvRef:
         return self._v.actions(self._i)
 
     @property
+    def obs_version(self):
+        return self._v.obs_version(self._i)
+
+    @property
     def np_rng_state(self):
         return self._v.np_rng_state(self._i)
 
@@ -115,22 +119,25 @@ class NativeVecEnv(VecEnv):
     def __init__(self, seed_prefixes: Sequence[str], honest_menu: bool = True, discard_menu: bool = False,
                  actions: int = 500, max_steps: int = 600, discard_draws: int = 6, threads: int | None = None,
                  rng_seeds: Sequence[int | None] | None = None, shop_actions: bool = False, shop_cap: int | None = None,
-                 shop_swaps: bool = False):
+                 shop_swaps: bool = False, *, obs_version: str = "v1"):
         n = len(seed_prefixes)
+        kw = {} if obs_version == "v1" else {"obs_version": obs_version}     # v1: the pre-shop09 calls, unchanged
         if threads is None:
             threads = max(1, min(n, os.cpu_count() or 1))
         self._vec = _native.NativeVecEnv(list(seed_prefixes), actions, max_steps, honest_menu, discard_menu,
                                          discard_draws, threads, None if rng_seeds is None else list(rng_seeds),
-                                         shop_actions, (shop_cap or SHOP_ROWS) if shop_actions else None, shop_swaps)
+                                         shop_actions, (shop_cap or SHOP_ROWS) if shop_actions else None, shop_swaps,
+                                         **kw)
         self.envs = [NativeEnvSlot(self._vec, i, seed_prefix=p, honest_menu=honest_menu, discard_menu=discard_menu,
                                    actions=actions, max_steps=max_steps, discard_draws=discard_draws,
-                                   shop_actions=shop_actions, shop_cap=shop_cap, shop_swaps=shop_swaps)
+                                   shop_actions=shop_actions, shop_cap=shop_cap, shop_swaps=shop_swaps, **kw)
                      for i, p in enumerate(seed_prefixes)]
         env = self.envs[0]
         super().__init__(n, env.observation_space, env.action_space)
         self.keys, shapes, _ = obs_space_info(self.observation_space)
         self._shapes = {k: tuple(shapes[k]) for k in self.keys}
         self._n_actions = actions
+        self.obs_version = obs_version
         self.metadata = env.metadata
         self.actions: np.ndarray | None = None
 
@@ -235,9 +242,10 @@ class NativeVecEnv(VecEnv):
 
 def make_native_vec_env(n_envs: int, seed_prefix: str = "TRAIN", honest_menu: bool = True, discard_menu: bool = False,
                         actions: int = 500, max_steps: int = 600, threads: int | None = None,
-                        shop_actions: bool = False, shop_cap: int | None = None) -> NativeVecEnv:
+                        shop_actions: bool = False, shop_cap: int | None = None, *,
+                        obs_version: str = "v1") -> NativeVecEnv:
     """The training factory's envs (`train_ppo_baseline.make_env(i, ...)`: env i plays prefix `f"{seed_prefix}{i}"`;
     pass `seed_prefix=f"TRAIN{seed}x"` for `--seed-in-prefix`)."""
     return NativeVecEnv([f"{seed_prefix}{i}" for i in range(n_envs)], honest_menu=honest_menu, discard_menu=discard_menu,
                         actions=actions, max_steps=max_steps, threads=threads, shop_actions=shop_actions,
-                        shop_cap=shop_cap)
+                        shop_cap=shop_cap, obs_version=obs_version)

@@ -710,6 +710,19 @@ fn row_cost(raw: &Raw, t: u8, card: Option<&CardV>) -> Result<f64, ObsError> {
 /// (shop08 plan 3.3) a SwapJokersLeft row in phase `shop` describes the moving joker j: `JOKER` = `encode_joker` of
 /// joker j, `KEY` its center key id, `ENTITY` (j + 1) / 10, `AFFORD` 1, `VALID` 1, `SWAP` 1; every other column 0.
 pub fn describe(snap: &Value, phase: Phase, table: &[TableEntry], cap: usize, swaps: bool) -> Result<Vec<f32>, ObsError> {
+    describe_with(snap, phase, table, cap, swaps, false)
+}
+
+/// [`describe`] with `public` (shop09 obs v2, `describe(..., public=True)`): each CARD block passes through
+/// `public_view.scrub_shop_card` (column 11 zeroed; a face-up Stone's rank, suit, rank chips and face flag zeroed).
+pub fn describe_with(
+    snap: &Value,
+    phase: Phase,
+    table: &[TableEntry],
+    cap: usize,
+    swaps: bool,
+    public: bool,
+) -> Result<Vec<f32>, ObsError> {
     let nf = n_features(swaps);
     let mut out = vec![0.0f32; cap * nf];
     if !SHOP_PHASES.contains(&phase) {
@@ -758,6 +771,13 @@ pub fn describe(snap: &Value, phase: Phase, table: &[TableEntry], cap: usize, sw
                 encode_consumable(c, &raw, &mut row[CONS0..CONS0 + D_CONSUMABLE])?;
             } else if matches!(s, "Default" | "Enhanced") {
                 encode_playing_card(c, e, &mut row[CARD0..CARD0 + D_PLAYING_CARD])?;
+                if public {
+                    crate::public::scrub_shop_card(
+                        &mut row[CARD0..CARD0 + D_PLAYING_CARD],
+                        c.center == crate::public::STONE,
+                        c.facing_back(),
+                    );
+                }
             }
             row[KEY] = center_key_id(c.center) as f32;
         }
@@ -784,6 +804,15 @@ pub fn shop_actions(game: &Game, table: &[TableEntry], cap: usize, swaps: bool) 
         return Ok(vec![0.0f32; cap * n_features(swaps)]);
     }
     describe(&game.snapshot(), phase, table, cap, swaps)
+}
+
+/// shop09 obs v2: [`shop_actions`] with the CARD rows scrubbed (`ShopActionsWrapper` with `obs_version="v2"`).
+pub fn shop_actions_public(game: &Game, table: &[TableEntry], cap: usize, swaps: bool) -> Result<Vec<f32>, ObsError> {
+    let phase = game.gs.phase;
+    if !SHOP_PHASES.contains(&phase) {
+        return Ok(vec![0.0f32; cap * n_features(swaps)]);
+    }
+    describe_with(&game.snapshot(), phase, table, cap, swaps, true)
 }
 
 /// `ShopActionsWrapper.over_cap` (per episode): shop-phase observations whose table is longer than the cap.

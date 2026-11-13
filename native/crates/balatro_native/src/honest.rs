@@ -199,3 +199,89 @@ pub fn hand_summary(game: &Game, phase: Phase, bounds: Option<&Bounds>, out: &mu
     }
     Ok(())
 }
+
+/// obs v2 (`honest_view.compute_honest_features_v2(live, phase, bounds, f_on=, allowed=)`), into `out` (zeroed by the
+/// caller): tallies by `public::deck_tallies` (Stones out; zero under gate F; the pile size always); in hand play
+/// (`bounds` is Some) the gaps over the face-up non-Stone cards even when scores are off, and the low-bound score
+/// fields only when `allowed`; `[60]` face-down cards / 8; the high-bound fields when `allowed` and there are combos.
+pub fn hand_summary_v2(
+    game: &Game,
+    bounds: Option<&Bounds>,
+    f_on: bool,
+    allowed: bool,
+    out: &mut [f32; N_HONEST],
+) -> Result<(), ObsError> {
+    let f = out;
+    let hand = game.gs.areas.hand();
+    crate::public::deck_tallies(&mut f[..], game, f_on)?;
+    if let Some(b) = bounds {
+        if allowed {
+            let need = &b.need;
+            let minus1 = PyInt::from(-1i64);
+            let mut best_per_type: Vec<(&str, &PyInt)> = Vec::new();
+            let (mut best_score, mut best_type): (&PyInt, &str) = (&minus1, "High Card");
+            for e in &b.entries {
+                let t = e.low_type.as_str();
+                let score = &e.low;
+                match best_per_type.iter_mut().find(|(k, _)| *k == t) {
+                    Some(slot) => {
+                        if score > slot.1 {
+                            slot.1 = score;
+                        }
+                    }
+                    None => {
+                        if *score > minus1 {
+                            best_per_type.push((t, score));
+                        }
+                    }
+                }
+                if score > best_score {
+                    best_score = score;
+                    best_type = t;
+                }
+            }
+            f[0] = ratio3(best_score, need)?;
+            f[1] = if best_score >= need { 1.0 } else { 0.0 };
+            if let Some(i) = hand_type_index(best_type) {
+                f[2 + i] = 1.0;
+            }
+            for &(t, score) in &best_per_type {
+                if let Some(i) = hand_type_index(t) {
+                    f[14 + i] = ratio3(score, need)?;
+                }
+            }
+        }
+        let (gs_short, fl_short) =
+            draw_gaps(hand.iter().filter(|c| c.facing != Facing::Back && !crate::public::is_stone(c)))?;
+        f[26] = div(gs_short, 5)? as f32;
+        f[27] = div(fl_short, 5)? as f32;
+    }
+    let hidden = hand.iter().filter(|c| c.facing == Facing::Back).count() as i128;
+    f[60] = div(hidden, 8)? as f32;
+    if !allowed {
+        return Ok(());
+    }
+    let Some(b) = bounds else { return Ok(()) };
+    if b.entries.is_empty() {
+        return Ok(());
+    }
+    let need = &b.need;
+    let minus1 = PyInt::from(-1i64);
+    let mut best_per_type: Vec<(&str, &PyInt)> = Vec::new();
+    for e in &b.entries {
+        let t = e.low_type.as_str();
+        match best_per_type.iter_mut().find(|(k, _)| *k == t) {
+            Some(slot) => slot.1 = slot.1.max(&e.high),
+            None => best_per_type.push((t, (&e.high).max(&minus1))),
+        }
+    }
+    let best = best_per_type.iter().map(|&(_, h)| h).max().expect("non-empty");
+    f[46] = ratio3(best, need)?;
+    f[47] = if best >= need { 1.0 } else { 0.0 };
+    for &(t, high) in &best_per_type {
+        if let Some(i) = hand_type_index(t) {
+            f[48 + i] = ratio3(high, need)?;
+        }
+    }
+    Ok(())
+}

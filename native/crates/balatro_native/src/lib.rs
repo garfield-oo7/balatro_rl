@@ -36,6 +36,8 @@ pub mod pool;
 pub mod vector;
 // piece S (shop02/shop03's shop rows)
 pub mod shop;
+// shop09: obs v2, the public view (`scripts/public_view.py`); every branch gated on `EnvConfig::obs_version`
+pub mod public;
 
 #[cfg(feature = "python")]
 mod py;

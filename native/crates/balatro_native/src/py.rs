@@ -12,6 +12,7 @@ use crate::engine;
 use crate::env::{BaseEnv, BaseObs};
 use crate::native::{EnvConfig, NativeEnv, Obs};
 use crate::nprng::{NpRng, NpRngState};
+use crate::public::ObsVersion;
 use crate::pyint::{PyInt, PyNumError};
 use crate::state;
 use crate::types::{ENTITY_KEYS, InfoValue, ObsError, TableEntry};
@@ -29,6 +30,13 @@ pyo3::create_exception!(
     "A step jackdaw has not ported, raised where Python does not catch it."
 );
 pyo3::create_exception!(_native, UnsupportedError, PyRuntimeError, "A state the native port does not reproduce.");
+pyo3::create_exception!(
+    _native,
+    FaceDownOutsideGate,
+    UnsupportedError,
+    "obs v2 fail-closed (public_view.FaceDownOutsideGate): a face-down hand card while gate F is off. The message \
+     starts with 'FaceDownOutsideGate: ' followed by the Python route's message."
+);
 
 pub(crate) fn err(e: ObsError) -> PyErr {
     match e {
@@ -36,6 +44,7 @@ pub(crate) fn err(e: ObsError) -> PyErr {
         ObsError::NotPorted(m) => NotPortedError::new_err(m),
         ObsError::Value(m) => PyValueError::new_err(m),
         ObsError::Num(n) => num_err(&n),
+        ObsError::Unsupported(m) if m.starts_with(crate::public::FACE_DOWN_GATE) => FaceDownOutsideGate::new_err(m),
         ObsError::Unsupported(m) => UnsupportedError::new_err(m),
         ObsError::State(m) => PyRuntimeError::new_err(m),
     }
@@ -271,7 +280,7 @@ pub struct PyNativeEnv {
 #[pymethods]
 impl PyNativeEnv {
     #[new]
-    #[pyo3(signature = (seed_prefix="EVAL", actions=500, max_steps=600, honest_menu=true, discard_menu=false, discard_draws=6, rng_seed=None, shop_actions=false, shop_cap=None, shop_swaps=false))]
+    #[pyo3(signature = (seed_prefix="EVAL", actions=500, max_steps=600, honest_menu=true, discard_menu=false, discard_draws=6, rng_seed=None, shop_actions=false, shop_cap=None, shop_swaps=false, obs_version="v1"))]
     #[allow(clippy::too_many_arguments)]
     fn new(
         seed_prefix: &str,
@@ -284,10 +293,12 @@ impl PyNativeEnv {
         shop_actions: bool,
         shop_cap: Option<usize>,
         shop_swaps: bool,
+        obs_version: &str,
     ) -> PyResult<Self> {
         if !honest_menu {
             return Err(PyValueError::new_err("only honest_menu=True (run07/run10) is ported"));
         }
+        let obs_version = ObsVersion::parse(obs_version).map_err(PyValueError::new_err)?;
         let cfg = EnvConfig {
             seed_prefix: seed_prefix.into(),
             actions,
@@ -298,6 +309,7 @@ impl PyNativeEnv {
             shop_actions,
             shop_cap,
             shop_swaps,
+            obs_version,
         };
         let base = make_base(seed_prefix, max_steps, rng_seed);
         Ok(PyNativeEnv { inner: NativeEnv::with_base(cfg, base) })
@@ -381,6 +393,18 @@ impl PyNativeEnv {
         self.inner.cfg.actions
     }
 
+    /// shop09: the env's `obs_version` ("v1" or "v2").
+    #[getter]
+    fn obs_version(&self) -> &'static str {
+        self.inner.cfg.obs_version.name()
+    }
+
+    /// The discard menu's crc32 seed behind the current observation (None when it did not draw); tests and the oracle.
+    #[getter]
+    fn dseed(&self) -> Option<u32> {
+        self.inner.dseed
+    }
+
     #[getter]
     fn np_rng_state(&self) -> RngTuple {
         rng_tuple(self.inner.base.np_rng.state())
@@ -412,11 +436,55 @@ fn _np_choices(seed: u128, calls: Vec<(usize, usize)>) -> (Vec<Vec<usize>>, RngT
     (out, rng_tuple(r.state()))
 }
 
+/// The pieces of `_v2_pieces`: per hand card `repr(public_key(c))`, the `state_seed_v2` key and its crc32, the
+/// public pool's sort ids, `structural_combos_v2(hand)`, `keep_sets_v2(hand, best)`, `keep_priority(hand)` and the
+/// gates `(gate_f, gate_j, scores_allowed)`.
+type V2Pieces = (Vec<String>, String, u32, Vec<u32>, Vec<Vec<usize>>, Vec<Vec<usize>>, Vec<usize>, (bool, bool, bool));
+
+/// shop09 piece-level probe (tests): the obs v2 helpers of `public.rs`/`combos.rs` on the hand and draw pile of a
+/// snapshot, for comparison with `scripts/public_view.py` on the same state (`need`, `hands_left`, `discards_left` as
+/// the seed key's ints; `best` as `keep_sets_v2`'s best play).
+#[pyfunction]
+fn _v2_pieces(snapshot_text: &str, best: Vec<usize>, need: i64, hands_left: i64, discards_left: i64) -> PyResult<V2Pieces> {
+    use crate::public;
+    let g = engine::from_snapshot_text(snapshot_text).map_err(err)?;
+    let hand: Vec<&jackdaw_core::card::Card> = g.gs.areas.hand().iter().collect();
+    let mut keys = Vec::with_capacity(hand.len());
+    for c in &hand {
+        let mut s = String::new();
+        public::PublicKey::of(c).and_then(|k| k.repr_into(&mut s)).map_err(err)?;
+        keys.push(s);
+    }
+    let pool = public::public_pool(g.gs.areas.deck().iter()).map_err(err)?;
+    let (need, hl, dl) = (PyInt::from(need), PyInt::from(hands_left), PyInt::from(discards_left));
+    let seed_key = public::state_seed_v2_key(&hand, pool.len(), &need, &hl, &dl).map_err(err)?;
+    let crc = crate::nprng::crc32(seed_key.as_bytes());
+    let ck: Vec<crate::types::CardKey> = hand
+        .iter()
+        .map(|c| crate::combos::try_card_key(c).ok_or_else(|| PyValueError::new_err("hand card without a base")))
+        .collect::<PyResult<_>>()?;
+    let stones: Vec<bool> = hand.iter().map(|c| public::is_stone(c)).collect();
+    let (f, j) = (public::gate_f(&g), public::gate_j(&g));
+    Ok((
+        keys,
+        seed_key,
+        crc,
+        pool.iter().map(|c| c.sort_id).collect(),
+        crate::combos::structural_combos_v2(&ck, &stones),
+        crate::combos::keep_sets_v2(&ck, &stones, &best),
+        crate::combos::keep_priority(&ck, &stones),
+        (f, j, public::scores_allowed(&g, f, j)),
+    ))
+}
+
 /// The base layer's Rust extension.
 #[pymodule]
 mod _native {
     #[pymodule_export]
-    use super::{IllegalActionError, NotPortedError, PyNativeBase, PyNativeEnv, UnsupportedError, _np_choices};
+    use super::{FaceDownOutsideGate, IllegalActionError, NotPortedError, PyNativeBase, PyNativeEnv, UnsupportedError, _np_choices};
+    // shop09: piece-level obs v2 probes (tests/test_shop09_native.py)
+    #[pymodule_export]
+    use super::_v2_pieces;
     #[pymodule_export]
     use crate::py_vec::PyNativeVecEnv;
     // W2: Python-int arithmetic and the score consumers on constructed values (tests/test_native_W2.py)
@@ -443,4 +511,12 @@ mod _native {
     /// `table::SWAP_MAX_INDEX`: SwapJokersLeft entries at this index or later stay masked.
     #[pymodule_export]
     const SWAP_MAX_INDEX: usize = crate::table::SWAP_MAX_INDEX;
+
+    /// shop09: the native obs v2 implementation's version (`public::OBS_V2_VERSION`, recorded in training manifests).
+    #[pymodule_export]
+    const OBS_V2_VERSION: u32 = crate::public::OBS_V2_VERSION;
+
+    /// shop09 S9: the table generator's seed at every obs v2 reset (`public_view.S9_SEED`).
+    #[pymodule_export]
+    const S9_SEED: u64 = crate::public::S9_SEED as u64;
 }
