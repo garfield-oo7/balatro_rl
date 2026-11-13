@@ -539,3 +539,16 @@ the move to Blue Deck (AGENTS.md), and a result that looks like a loophole. Neve
 
 Mac window (14 Nov 2026, about 02:40 SGT): "Use it until I say no." The 15 Nov 00:00 SGT end no longer applies; the Mac
 is available until the owner withdraws it.
+
+### Round 12 (shop11: LH v2 + AO 2x2 on the shop10v finals), decided by recommendation (14 Nov 2026, about 11:30 SGT)
+
+Not sent to the owner as a blocking round (standing instruction of 14 Nov 2026, about 02:35 SGT). Each question below
+took its recommendation; the owner may overrule at any time. Plan: `notes/decisions/rust_port/shop11_plan.md`.
+
+| # | Question | Options | Recommendation = rule taken |
+|---|---|---|---|
+| 1 | How LH and AO play together | **One new arm `LH2AO`** (`lh=2, ao=True`; the two rules act at different decisions); a separate driver path | One new arm `LH2AO`; arm-name keyed lines in the panel driver keyed on flags instead (A/AO unchanged) |
+| 2 | The rule for the 2x2 | **The owner's Round 10 Q1 rule as primary** (LH2AO minus AO, exposure gate first, HELPS / NO MEASURED READING / HURTS), the rest descriptive; all descriptive | Primary LH2AO minus AO under Round 10 Q1 (carried by Round 11 Q5); LH2 minus A, LH2AO minus LH2 and the per-deal interaction descriptive |
+| 3 | The exposure gate's number (Round 10 Q1 named a gate but no number) | **>= 30 games per copy where LH changed the network's choice** (the rounds 7-9 convention); another count | >= 30 of 300 LH2AO games per copy with `lh_changed > 0`; below it in any copy: INADEQUATE EXPOSURE, no verdict |
+| 4 | Extra validity for the pairing with shop10's recorded A/AO cells | **Ante 1-4 identity** (LH routes only from Ante 5: every LH2 game equals its A game, every LH2AO game its AO game, blind by blind through Ante 4); identities only | Ante 1-4 identity on all 900 deals per arm, plus the minimum-list checks; a mismatch is an INVALID RUN |
+| 5 | Run order and cost | **LH2AO first, then LH2, `--chunks` to fill the workers**; both together | LH2AO first (the primary reads first); about 7-8 h projected (shop07 LH v1: 3 cells about 3.5 h), the smoke gives the projection; no time gate (the Mac is available until the owner withdraws it) |
