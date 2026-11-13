@@ -62,28 +62,54 @@ None of these files is in `public_view.V2_SOURCES` or the native crate, so the v
 8. **devB clone on the Mac**: `runs/jackdaw_0.2.3+scoreapi.597d581` there is a symlink into `~/jru/wt_launch/runs`.
    No test or command writes under `runs/`; manifest fixtures live under `tmp_path`.
 
-## 4. Interfaces the stage-two finals check reads (A's lane must write these)
+## 4. Interfaces the stage-two finals check reads (A's lane writes them; matched to A's code at `5f9e462`)
 
-The check is fail-closed: anything missing or in another shape refuses.
+The check refuses anything missing or in another shape.
 
 - Run folder `RUNS/shop10v_sK/` (`RUNS = runs/jackdaw_0.2.3+scoreapi.597d581`): `final.zip`, `manifest.json`,
   `ckpt/ppo_<milestone>_steps.{zip,json}`.
 - Gate folder `RUNS/shop10v_sK.gates/`: `untrunk_sK_<t>.pass`, `health_sK_<t>.pass`, `stop_sK_<t>.pass` for
-  t = START + 250,000 / 500,000 / 750,000, `untrunk_sK_final.pass`, `lane_done` (shop08 lane names). Any
-  `RUNS/shop10v_gate_*.fired`, `RUNS/shop10v_gate_*.waived` or `RUNS/shop10v_sK_stopped_*` refuses (a waived gate
-  also leaves a `.pass`).
-- Recovery attempt file `RUNS/shop10v_sK.recovery_attempt` (plan 3, written by the lane under the copy lock before it
-  spawns the `--resume` trainer). **Proposed content, JSON:**
-  `{"copy": K, "checkpoint": "<RUNS>/shop10v_sK/ckpt/ppo_<M>_steps.zip", "milestone": M, "complete_milestones": [...]}`,
-  where `complete_milestones` lists every milestone with both `.zip` and `.json` when the attempt was written. The
-  check requires `milestone == max(complete_milestones)` and `checkpoint` equal to the manifest's recovery entry. This
-  is the only record that proves "the latest completed milestone": a resumed run re-saves every later milestone, so
-  the run folder alone cannot show it. If A's lane writes another shape, the build thread reconciles the two before
-  the freeze (open interface, `../build/B_report.md`).
+  t = START + 250,000 / 500,000 / 750,000, `untrunk_sK_final.pass`, `lane_done` (the shop08 lane's names, kept in
+  `scripts/shop10_mac_lanes.sh`). Any `RUNS/shop10v_gate_*.fired`, `RUNS/shop10v_gate_*.waived` or
+  `RUNS/shop10v_sK_stopped_*` refuses, because a waived gate also leaves a `.pass`.
+- Recovery records, as `scripts/shop10_mac_lanes.sh:239,265` writes them:
+  - `RUNS/shop10v_sK.recovery_attempt`, written under the copy lock before the `--resume` trainer starts. It is one
+    line: `attempt <time> lane_pid P checkpoint PATH milestone M num_timesteps C sha256 S target T start START
+    recoveries_before N`. The check requires checkpoint, milestone, C, sha256, target, START and `recoveries_before 0`
+    to equal the manifest's recovery entry and the frozen values. An optional `complete_milestones M1,M2,...` key is
+    honoured when present: the checkpoint must be the highest listed.
+  - `RUNS/shop10v_sK.recovery_reconciled` (JSON, written after the trainer's load): `manifest_recovery_index` 0 and
+    the same checkpoint path, counter and sha256.
+  - At most one `shop10v_sK.recovery_attempt*` file. An attempt file with no manifest entry, or a manifest entry with
+    no attempt file, refuses.
+- **"Latest completed milestone" rests on the lane's code.** A resumed run re-saves every later milestone, so the run
+  folder alone cannot show which checkpoints existed at the attempt. The attempt line records the lane's
+  `latest_ckpt` choice (`scripts/shop10_mac_lanes.sh:173-181,199`), and a trainer resumed by hand writes no attempt
+  line and is refused. If the lane adds `complete_milestones` to the line, the check proves "latest"; the build thread
+  can then make the key required.
 
-## 5. Facts proved by running code (Mac, devB clone)
+## 5. The safety fact, and the proof (Mac, devB clone)
 
-- shop09 freeze check at `c3ee263` (before any edit): the six `shop04c_sK+ov2(+shopAO)` identities regenerated with
-  `rust_shop_panel.identity` equal the recorded `identity.json` (minus `model`, `thresholds`) and the shop09
-  `expected_identities.json` cells; `public_view.digest()` = `7d6e2895...`. Output:
-  `../pins/freeze_check_shop09.txt`. Re-run after the code edits: `../build/B_report.md`.
+**The fact:** every caller outside shop10 sees the same behaviour as before. For any model not under a `shop10v_sK`
+run folder, `rust_shop_panel.identity` returns the same identity. `check_pair` without `cross_trained` runs its old
+body. Proof level 4 (real code run on real models and data):
+
+- **Freeze check of the six recorded shop09 v2 cells.** Identities regenerated from the shop04c finals equal the
+  recorded `identity.json` (minus `model`, `thresholds`) and the shop09 expected file. All six are equal before the
+  edits (`c3ee263`, `../pins/freeze_check_shop09.txt`) and after them (`6b9ef5a`,
+  `../pins/freeze_check_shop09_after_edits.txt`).
+- **`test_v1_identity_equals_the_recorded_one`** (six recorded v1 identities) and the rest of
+  `test_shop09_check.py` / `test_shop09_versioning.py` pass after the edits (`../build/B_test_logs/`).
+- **The identity-reading suites** (`test_rs_shop_panel`, `test_shop07_ao`, `test_shop06_recorder`,
+  `test_shop08_check`, `test_shop09_h6_chunking`, `test_panel_compare`) give 167 passed and 24 skipped both at
+  `37279dc` and at the baseline `c3ee263`. The ROWS readers fail the same 11 tests before and after; those failures
+  are pre-existing (`../build/B_report.md`).
+- **The v2 digest is unchanged** after the edits: `7d6e2895...` (`../pins/v2_digest.txt`).
+
+The new path also ran on real files:
+
+- `expect-smoke` on A's three smoke shop10v models read trained v2 from each manifest. Each smoke identity equals its
+  stage-one template except for the model hash. The six shop08c identities equal the stage-one pin.
+- With a manifest stripped of `obs_version`, the identity refuses: "registry says trained on obs v2 but the training
+  manifest says v1" (`../build/B_test_logs/expect_smoke_real_models.txt`).
+- `finals` on A's smoke runs refused only the smoke-budget items (`../build/B_finals_on_smoke_runs.txt`).

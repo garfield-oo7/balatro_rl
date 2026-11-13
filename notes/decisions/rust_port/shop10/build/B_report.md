@@ -15,7 +15,9 @@ jackdaw 0.2.3 wheel). `~/jru/wt_launch` stayed at `4bbcc87`, clean.
 | `1120e87` | `scripts/reevaluate.py` (rows, registry, `MANIFEST_BOUND_RUNS`), `scripts/rust_shop_panel.py` (manifest-bound identity), `scripts/obs_version.py` (`CrossTrained`, `check_cross_trained`), `scripts/shop10_check.py` |
 | `6b9ef5a` | stage-two recovery binding reads A's real attempt line and `recovery_reconciled` file |
 | `37279dc` | stage-one pins `../pins/` generated at `6b9ef5a`; freeze check after the edits (`../pins/freeze_check_shop09_after_edits.txt`) |
-| this commit | this report; `B_finals_on_smoke_runs.txt` |
+| `fcf90a4`, `64504ea` | this report; `B_finals_on_smoke_runs.txt` |
+| `1940c35` | R4 blinds-beaten histogram and tail; tests for the readout's own coverage and blinds binding, and a 512 x 4 rollout |
+| this commit | test logs `B_test_logs/`, `expect-smoke` on the real smoke models, blast note sections 4-5 rewritten (A's attempt format; the safety fact and its proof) |
 
 None of the edited files is in `public_view.V2_SOURCES` or the native crate: `public_view.digest()` on the Mac after the
 edits is still `7d6e289596972040c4f5ca082a0321488bdee785b700c3f759ca685051e50357` (`../pins/v2_digest.txt`).
@@ -42,7 +44,7 @@ edits is still `7d6e289596972040c4f5ca082a0321488bdee785b700c3f759ca685051e50357
 ## Test results (Mac)
 
 - `tests/test_shop10_registry.py` + `tests/test_shop10_check.py` + `tests/test_shop09_check.py` +
-  `tests/test_shop09_versioning.py` at `37279dc`: **131 passed, 0 skipped** (66 shop10, 65 shop09). This includes the
+  `tests/test_shop09_versioning.py` at `1940c35`: **132 passed, 0 skipped** (67 shop10, 65 shop09; `B_test_logs/suite_shop10_shop09.log`; 131 at `37279dc`). This includes the
   shop09 tests that read the real shop04c finals (`test_v1_identity_equals_the_recorded_one` x6, `test_expect_writes_the_panel_identities`),
   the engine-backed `record` test, and `test_committed_stage_one_pins_verify` against the committed pins.
 - Wider regression (the ROWS readers: `test_reevaluate_modes`, `test_rs_first_campaign`, `test_slot_head`,
@@ -97,6 +99,21 @@ binding (checkpoint, C, sha256, sidecar, attempt line, `recovery_reconciled`, re
 **167 passed, 24 skipped at `37279dc`; 167 passed, 24 skipped at the baseline `c3ee263`** (same suites, run side by side on
 the Mac, about 110 s each; skips are tests whose models or runs are absent from the clone). No change.
 
+## `expect-smoke` on the real smoke models (plays nothing; `B_test_logs/expect_smoke_real_models.txt`)
+
+This ran in an isolated clone at `1940c35` (`~/jru/shop10_work/devB_idsmoke/wt`), with `shop10v_sK` linked to A's smoke
+runs and `shop08c_sK` linked read-only to the wt_launch finals.
+
+- `verify-pins` reported OK.
+- `expect-smoke` wrote `smoke_expected.json` (sha256 `a62444f8...`, exit 0). The three smoke shop10v models read
+  trained v2 from their manifests (obs `('v2', 'v2')`).
+- **Each smoke shop10v identity equals its stage-one template except for the model hash.** This checks the template
+  derivation on real models. The six shop08c identities read v1 and equal `shop08c_expected.json`.
+- **Negative check.** With `shop10v_s1` linked to a copy whose manifest has no `obs_version`, `expect-smoke` stopped
+  with "the registry says trained on obs v2 but the training manifest says v1".
+
+The panel, validity, record and readout steps of 4.3a were not run by B.
+
 ## Commands for the 4.3a identity smoke (for the build thread; not run by B)
 
 At the candidate code commit, in an isolated clone; smoke models from A's lane smoke, shop08c finals read-only.
@@ -118,6 +135,9 @@ $P scripts/shop10_check.py record --validity $R/validity.json --results $R/panel
 shasum -a 256 -c $R/results.sha256                                        # unchanged
 $P scripts/shop10_check.py readout --validity $R/validity.json --expected $R/smoke_expected.json \
     --results $R/panel/results.json --out $R/readout                      # expected: REFUSED, not on the panel
+# R4 on real rows (the readout refuses the smoke, so run the diagnostics directly):
+$P -c 'import json, sys; sys.path.insert(0, "scripts"); import shop10_check as s; import shop09_check as c
+for j in json.load(open(sys.argv[1]))["results"]: print("\n".join(s.diagnostics(c.cell_name(j["agent"], j["arm"]), j)))' $R/panel/results.json
 ```
 
 A negative check worth adding there: temporarily point one `shop10v_sK` link at a folder whose `manifest.json` lacks
@@ -128,25 +148,48 @@ Production order after training (panel thread): `finals --out <E> --report <R>` 
 
 ## Deviations and open issues
 
-1. **An existing test changed.** `tests/test_shop09_versioning.py::test_trained_version_registry_covers_ov2_models`
-   asserted every v2 row was trained on v1; it now expects v2 for `shop10v_` rows and v1 otherwise. The plan's registry
-   makes this change unavoidable.
-2. **"Latest completed milestone" rests on the lane's record, not on the run folder.** A resumed run re-saves every
-   later milestone, so the run folder cannot prove which checkpoints existed at the attempt. Stage two binds the
-   recovery to A's attempt line, which the lane writes before the spawn with its `latest_ckpt` choice: checkpoint,
-   milestone, C, sha256, target, START and `recoveries_before 0`. It also binds the recovery to `recovery_reconciled`.
-   A trainer resumed by hand has no attempt line and is refused, as is a resume from another checkpoint than the one
-   the lane recorded. To make "latest" provable rather than resting on reviewed lane code, A's attempt line could add
-   `complete_milestones M1,M2,...`. The check already enforces it when present (one-line change in
-   `scripts/shop10_mac_lanes.sh`, A's file; build thread to decide).
-3. **`logs/shop01c_primary.py` is not guarded for R1-R3.** It checks names only, so it would pair
-   `shop10v_sK+ov2(+shopAO)` with `shop04c`/`shop08c_sK+ov2(+shopAO)` and print a VERDICT line without validity or
-   identities. The panel thread must use `shop10_check.py readout` only. Not edited.
-4. **R4 scope.** The readout's R4 covers panel diagnostics only: exposure counters, final-ante and game-end
-   histograms, shop and hand-phase actions, and loophole counts (masked, dead ends, truncated, Sort/Swap shop actions,
-   AO rule swaps). Training curves and the final S1-S3 readout come from the training thread's records
-   (`logs/shop10/checks.jsonl`, TensorBoard).
-5. **"Only after validity" is a calling convention.** `shop10_check.readout` builds the capability only after it has
+1. **"Latest completed milestone" (plan section 3, stage two) rests on the lane's code.** A resumed run re-saves every
+   later milestone, so the run folder cannot show which checkpoints existed when the attempt was made. Stage two binds
+   the recovery to two files:
+   - A's attempt line, which the lane writes before the spawn. It records the `latest_ckpt` choice: checkpoint,
+     milestone, C, sha256, target, START and `recoveries_before 0`.
+   - `recovery_reconciled`.
+
+   A trainer resumed by hand has no attempt line and is refused. So is a resume from a checkpoint other than the one
+   the lane recorded. "Latest" itself is guaranteed only by reviewed lane code (`scripts/shop10_mac_lanes.sh:173-181`).
+
+   **Proposal for the build thread:** A adds `complete_milestones M1,M2,...` to the attempt line (a one-line change in
+   A's file). The check already enforces the key when it is present; once the lane writes it, make it required in
+   `attempt_failures`.
+2. **An existing test changed.** `tests/test_shop09_versioning.py::test_trained_version_registry_covers_ov2_models`
+   asserted that every v2 row was trained on v1. It now expects v2 for `shop10v_` rows and v1 for the rest. The plan's
+   registry makes this change unavoidable.
+3. **`logs/shop01c_primary.py` is not guarded for R1-R3.** It checks names only. It would pair
+   `shop10v_sK+ov2(+shopAO)` with `shop04c_sK+ov2(+shopAO)` or `shop08c_sK+ov2(+shopAO)` and print a VERDICT line
+   without validity or identities. The panel thread must use `shop10_check.py readout` only. B did not edit the file.
+4. **R4 covers the panel diagnostics only:**
+   - exposure counters;
+   - the blinds-beaten histogram and its tail (18+ blinds);
+   - the final-ante and game-end histograms;
+   - shop and hand-phase actions;
+   - loophole counts: masked actions, dead ends, truncations, Sort/Swap shop actions, AO rule swaps.
+
+   Training curves and the final S1-S3 readout come from the training thread (`logs/shop10/checks.jsonl`,
+   TensorBoard). The R4 code has run only on fixtures; the 4.3a commands include one line that runs it on real smoke
+   rows.
+5. **"Only after validity" is a calling convention.** `shop10_check readout` builds the capability only after it has
    loaded a PASS validity JSON and checked every binding. `obs_version` cannot itself verify that validity ran.
-6. **The `record` subcommand takes an explicit `--data-out`.** It does not default to the checkout's `data/`. For
-   production, pass `data/jackdaw_0.2.3`.
+6. **`record` takes an explicit `--data-out`** and never defaults to the checkout's `data/`. Production passes
+   `data/jackdaw_0.2.3`.
+7. **Pre-existing failures** in the ROWS-reader suites (11, identical at `c3ee263`) are not B's. They predate shop10.
+8. **Mac paths B created**, all outside `~/jru/wt_launch`, for the cleanup at close:
+   - `~/jru/shop10_work/devB` (working clone);
+   - `devB_base` (baseline clone at `c3ee263`);
+   - `devB_idsmoke` (the `expect-smoke` clone);
+   - `devB_pins` (the generated pins, also committed);
+   - `devB_logs`;
+   - `freeze_check_B.py`;
+   - `shop10B.bundle`.
+
+   On the Linux box: `/tmp/shop10B*`. `~/jru/wt_launch` was rechecked after every run: `4bbcc87`, clean, and its run
+   folder lists the same 36 entries as at pick-up, with no `shop10v*`.
