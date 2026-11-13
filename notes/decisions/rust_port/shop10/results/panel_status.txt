@@ -1,0 +1,15 @@
+2026-11-13T18:45:19Z start mode=fresh head=3a76505c43bf76a6db8f53228f2c5a6f3665c221 dirty=0
+2026-11-13T18:45:19Z verify-pins ok
+2026-11-13T18:45:19Z finals exit=0
+2026-11-13T18:45:19Z panel workers=12
+2026-11-13T19:08:08Z panel exit=0
+2026-11-13T19:08:09Z validity exit=0
+2026-11-13T19:08:09Z results sha256=1ff3d4cbc47d5e4ff9fba779bfca8d53a0da3b30d3a979d62ccde833d8e9f7ae
+2026-11-13T19:08:13Z record exit=0
+/Users/garfield007/jru/shop10_run/out/panel/results.json: OK
+2026-11-13T19:08:14Z readout exit=0
+ data/jackdaw_0.2.3/eval_histogram.csv |  275 +++
+ data/jackdaw_0.2.3/eval_summary.csv   |   12 +
+ data/jackdaw_0.2.3/per_seed.csv       | 3600 +++++++++++++++++++++++++++++++++
+ 3 files changed, 3887 insertions(+)
+2026-11-13T19:08:14Z ALLDONE

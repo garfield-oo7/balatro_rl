@@ -1,0 +1,104 @@
+shop10 readouts R1-R4 (descriptive): obs v2 continuation shop10v against shop04c (shop09 cells) and shop08c, all played on obs v2
+validity PASS (out/validity.json); 12 identities equal out/E.json (sha256 d9d1961696562a91); stage-one pins and the reference manifest notes/decisions/rust_port/shop10/pins/shop09_reference_manifest.json verified, the expected file derived from them; every pair admitted by the cross-trained capability
+R1: shop10v_sK+ov2+shopAO minus shop04c_sK+ov2+shopAO, deal-paired, blinds beaten; the deployed system against its v2 starting point (extra training mixed with adaptation to v2)
+   copy 1: shop10v_s1+ov2+shopAO 14.300 vs shop04c_s1+ov2+shopAO 13.967; d +0.333 +/- 0.542 (CI -0.208 to +0.875); better 108 / worse 85 / same 107; wins 1 vs 2 (new [], lost [100236])
+   copy 2: shop10v_s2+ov2+shopAO 14.093 vs shop04c_s2+ov2+shopAO 14.553; d -0.460 +/- 0.531 (CI -0.991 to +0.071); better 96 / worse 112 / same 92; wins 3 vs 4 (new [100231], lost [100113, 100124])
+   copy 3: shop10v_s3+ov2+shopAO 14.483 vs shop04c_s3+ov2+shopAO 14.553; d -0.070 +/- 0.605 (CI -0.675 to +0.535); better 106 / worse 98 / same 96; wins 5 vs 3 (new [100113, 100124, 100236, 100287], lost [100060, 100171])
+   D (copies-mean per deal, 300 deals): -0.066 +/- 0.307 (CI -0.373 to +0.242); h 0.307
+   descriptive; no decision rule; no base gate
+   scale only, INAPPLICABLE to this pass (round 11 Q4): a shop09-style rule would have fired when the lower CI end is below -0.3 (equality does not fire), i.e. D < h - 0.3 = +0.007; here D -0.066, h 0.307
+R2: shop10v_sK+ov2+shopAO minus shop08c_sK+ov2+shopAO, deal-paired, blinds beaten; at equal budget (still includes every v2 change in F6 and the build/runtime differences)
+   copy 1: shop10v_s1+ov2+shopAO 14.300 vs shop08c_s1+ov2+shopAO 14.457; d -0.157 +/- 0.553 (CI -0.710 to +0.396); better 98 / worse 99 / same 103; wins 1 vs 4 (new [], lost [100060, 100113, 100236])
+   copy 2: shop10v_s2+ov2+shopAO 14.093 vs shop08c_s2+ov2+shopAO 14.337; d -0.243 +/- 0.555 (CI -0.799 to +0.312); better 87 / worse 116 / same 97; wins 3 vs 4 (new [], lost [100287])
+   copy 3: shop10v_s3+ov2+shopAO 14.483 vs shop08c_s3+ov2+shopAO 14.633; d -0.150 +/- 0.589 (CI -0.739 to +0.439); better 103 / worse 107 / same 90; wins 5 vs 5 (new [100113, 100279, 100287], lost [100082, 100160, 100231])
+   D (copies-mean per deal, 300 deals): -0.183 +/- 0.340 (CI -0.523 to +0.157); h 0.340
+   descriptive; no decision rule; no base gate
+   scale only, INAPPLICABLE to this pass (round 11 Q4): a shop09-style rule would have fired when the lower CI end is below -0.3 (equality does not fire), i.e. D < h - 0.3 = +0.040; here D -0.183, h 0.340
+R3 (R1 on arm A): shop10v_sK+ov2 minus shop04c_sK+ov2, deal-paired, blinds beaten; R1 without AO (the policy alone)
+   copy 1: shop10v_s1+ov2 14.057 vs shop04c_s1+ov2 13.780; d +0.277 +/- 0.533 (CI -0.256 to +0.810); better 106 / worse 85 / same 109; wins 1 vs 2 (new [], lost [100236])
+   copy 2: shop10v_s2+ov2 13.787 vs shop04c_s2+ov2 14.150; d -0.363 +/- 0.504 (CI -0.868 to +0.141); better 96 / worse 106 / same 98; wins 2 vs 2 (new [100231], lost [100113])
+   copy 3: shop10v_s3+ov2 14.227 vs shop04c_s3+ov2 14.187; d +0.040 +/- 0.585 (CI -0.545 to +0.625); better 99 / worse 94 / same 107; wins 4 vs 1 (new [100113, 100124, 100236, 100287], lost [100171])
+   D (copies-mean per deal, 300 deals): -0.016 +/- 0.296 (CI -0.311 to +0.280); h 0.296
+   descriptive; no decision rule; no base gate
+   scale only, INAPPLICABLE to this pass (round 11 Q4): a shop09-style rule would have fired when the lower CI end is below -0.3 (equality does not fire), i.e. D < h - 0.3 = -0.004; here D -0.016, h 0.296
+R3 (R2 on arm A): shop10v_sK+ov2 minus shop08c_sK+ov2, deal-paired, blinds beaten; R2 without AO (the policy alone)
+   copy 1: shop10v_s1+ov2 14.057 vs shop08c_s1+ov2 14.010; d +0.047 +/- 0.525 (CI -0.478 to +0.571); better 107 / worse 92 / same 101; wins 1 vs 3 (new [], lost [100113, 100236])
+   copy 2: shop10v_s2+ov2 13.787 vs shop08c_s2+ov2 14.100; d -0.313 +/- 0.515 (CI -0.828 to +0.201); better 88 / worse 116 / same 96; wins 2 vs 4 (new [], lost [100279, 100287])
+   copy 3: shop10v_s3+ov2 14.227 vs shop08c_s3+ov2 14.390; d -0.163 +/- 0.572 (CI -0.736 to +0.409); better 102 / worse 100 / same 98; wins 4 vs 7 (new [100113], lost [100060, 100082, 100160, 100231])
+   D (copies-mean per deal, 300 deals): -0.143 +/- 0.318 (CI -0.461 to +0.174); h 0.318
+   descriptive; no decision rule; no base gate
+   scale only, INAPPLICABLE to this pass (round 11 Q4): a shop09-style rule would have fired when the lower CI end is below -0.3 (equality does not fire), i.e. D < h - 0.3 = +0.018; here D -0.143, h 0.318
+The CIs are deal uncertainty, conditional on these three copies. Neither R1 nor R2 estimates reliance on private information alone; AO contrasts compare deployed systems (plan section 3).
+R4 diagnostics (counts, no CIs; a missing counter prints as missing; training curves are in the training thread's records and the final S1-S3 readout in the stage-two report):
+   shop10v_s1+ov2: games 300, mean blinds (descriptive, no CI) 14.057, wins 1, mean steps 106, max steps 189
+      exposure {'exposure_decisions': 31947, 'exposure_conditions': 776, 'exposure_diff_any': 11619, 'exposure_diff_core': 1043}
+      blinds-beaten histogram {0: 1, 1: 2, 2: 3, 3: 1, 4: 3, 5: 8, 6: 1, 7: 2, 8: 14, 9: 3, 10: 4, 11: 30, 12: 8, 13: 30, 14: 63, 15: 9, 16: 31, 17: 39, 18: 3, 19: 12, 20: 25, 22: 4, 23: 3, 24: 1}; tail: games at 18+ blinds 48
+      final ante histogram {1: 6, 2: 12, 3: 17, 4: 37, 5: 101, 6: 79, 7: 40, 8: 7, 9: 1}; game ends {'lost@game_over': 299, 'won@round_eval': 1}
+      shop actions {'BuyCard': 2746, 'NextRound': 4216, 'OpenBooster': 468, 'PickPackCard': 461, 'Reroll': 1532, 'SellJoker': 1070, 'SkipPack': 31, 'UseConsumable': 521}; hand-phase {'SellJoker': 21, 'UseConsumable': 1}
+      loophole counts: masked_taken 0, dead ends 0, truncated 0, Sort/Swap shop actions 0, AO rule swaps n/a (arm A)
+   shop10v_s1+ov2+shopAO: games 300, mean blinds (descriptive, no CI) 14.300, wins 1, mean steps 109, max steps 192
+      exposure {'exposure_decisions': 32719, 'exposure_conditions': 801, 'exposure_diff_any': 11733, 'exposure_diff_core': 1071}
+      blinds-beaten histogram {0: 1, 1: 2, 2: 3, 3: 1, 4: 3, 5: 8, 6: 1, 7: 2, 8: 12, 9: 3, 10: 6, 11: 29, 12: 8, 13: 25, 14: 60, 15: 10, 16: 27, 17: 43, 18: 4, 19: 12, 20: 29, 22: 3, 23: 7, 24: 1}; tail: games at 18+ blinds 56
+      final ante histogram {1: 6, 2: 12, 3: 15, 4: 38, 5: 93, 6: 80, 7: 45, 8: 10, 9: 1}; game ends {'lost@game_over': 299, 'won@round_eval': 1}
+      shop actions {'BuyCard': 2785, 'NextRound': 4289, 'OpenBooster': 465, 'PickPackCard': 459, 'Reroll': 1567, 'SellJoker': 1084, 'SkipPack': 30, 'UseConsumable': 553}; hand-phase {'SellJoker': 24, 'UseConsumable': 1}
+      loophole counts: masked_taken 0, dead ends 0, truncated 0, Sort/Swap shop actions 0, AO rule swaps 329
+   shop10v_s2+ov2: games 300, mean blinds (descriptive, no CI) 13.787, wins 2, mean steps 105, max steps 203
+      exposure {'exposure_decisions': 31482, 'exposure_conditions': 785, 'exposure_diff_any': 11970, 'exposure_diff_core': 1215}
+      blinds-beaten histogram {0: 1, 2: 4, 3: 7, 4: 4, 5: 9, 6: 2, 8: 12, 9: 1, 10: 6, 11: 33, 12: 8, 13: 30, 14: 64, 15: 7, 16: 24, 17: 48, 18: 1, 19: 13, 20: 14, 21: 1, 22: 2, 23: 7, 24: 2}; tail: games at 18+ blinds 40
+      final ante histogram {1: 5, 2: 20, 3: 14, 4: 40, 5: 102, 6: 79, 7: 28, 8: 10, 9: 2}; game ends {'lost@game_over': 298, 'won@round_eval': 2}
+      shop actions {'BuyCard': 2273, 'NextRound': 4134, 'OpenBooster': 524, 'PickPackCard': 482, 'Reroll': 1922, 'SellConsumable': 1, 'SellJoker': 887, 'SkipPack': 58, 'UseConsumable': 213}; hand-phase {'SellJoker': 77, 'UseConsumable': 3}
+      loophole counts: masked_taken 0, dead ends 0, truncated 0, Sort/Swap shop actions 0, AO rule swaps n/a (arm A)
+   shop10v_s2+ov2+shopAO: games 300, mean blinds (descriptive, no CI) 14.093, wins 3, mean steps 108, max steps 203
+      exposure {'exposure_decisions': 32484, 'exposure_conditions': 787, 'exposure_diff_any': 12243, 'exposure_diff_core': 1287}
+      blinds-beaten histogram {0: 1, 2: 4, 3: 7, 4: 4, 5: 9, 6: 2, 8: 12, 9: 1, 10: 6, 11: 29, 12: 7, 13: 27, 14: 61, 15: 9, 16: 25, 17: 45, 19: 16, 20: 18, 21: 1, 22: 3, 23: 10, 24: 3}; tail: games at 18+ blinds 51
+      final ante histogram {1: 5, 2: 20, 3: 14, 4: 36, 5: 95, 6: 79, 7: 34, 8: 14, 9: 3}; game ends {'lost@game_over': 297, 'won@round_eval': 3}
+      shop actions {'BuyCard': 2307, 'NextRound': 4225, 'OpenBooster': 539, 'PickPackCard': 492, 'Reroll': 2006, 'SellConsumable': 1, 'SellJoker': 909, 'SkipPack': 64, 'UseConsumable': 228}; hand-phase {'SellJoker': 66, 'UseConsumable': 3}
+      loophole counts: masked_taken 0, dead ends 0, truncated 0, Sort/Swap shop actions 0, AO rule swaps 322
+   shop10v_s3+ov2: games 300, mean blinds (descriptive, no CI) 14.227, wins 4, mean steps 110, max steps 216
+      exposure {'exposure_decisions': 32981, 'exposure_conditions': 817, 'exposure_diff_any': 11940, 'exposure_diff_core': 1100}
+      blinds-beaten histogram {1: 3, 2: 4, 3: 3, 4: 3, 5: 10, 6: 1, 7: 1, 8: 11, 10: 5, 11: 35, 12: 8, 13: 14, 14: 64, 15: 7, 16: 25, 17: 54, 18: 4, 19: 18, 20: 17, 22: 4, 23: 5, 24: 4}; tail: games at 18+ blinds 52
+      final ante histogram {1: 7, 2: 16, 3: 13, 4: 40, 5: 86, 6: 86, 7: 39, 8: 9, 9: 4}; game ends {'lost@game_over': 296, 'won@round_eval': 4}
+      shop actions {'BuyCard': 2823, 'NextRound': 4264, 'OpenBooster': 485, 'PickPackCard': 493, 'Reroll': 1929, 'SellJoker': 1036, 'SkipPack': 15, 'UseConsumable': 658}; hand-phase {'SellJoker': 15}
+      loophole counts: masked_taken 0, dead ends 0, truncated 0, Sort/Swap shop actions 0, AO rule swaps n/a (arm A)
+   shop10v_s3+ov2+shopAO: games 300, mean blinds (descriptive, no CI) 14.483, wins 5, mean steps 112, max steps 215
+      exposure {'exposure_decisions': 33666, 'exposure_conditions': 834, 'exposure_diff_any': 12020, 'exposure_diff_core': 1118}
+      blinds-beaten histogram {1: 3, 2: 4, 3: 3, 4: 3, 5: 10, 6: 1, 7: 1, 8: 12, 10: 5, 11: 30, 12: 4, 13: 15, 14: 60, 15: 8, 16: 27, 17: 56, 18: 2, 19: 16, 20: 24, 21: 1, 22: 4, 23: 6, 24: 5}; tail: games at 18+ blinds 58
+      final ante histogram {1: 7, 2: 16, 3: 14, 4: 35, 5: 79, 6: 91, 7: 42, 8: 11, 9: 5}; game ends {'lost@game_over': 295, 'won@round_eval': 5}
+      shop actions {'BuyCard': 2856, 'NextRound': 4340, 'OpenBooster': 481, 'PickPackCard': 490, 'Reroll': 1952, 'SellJoker': 1041, 'SkipPack': 14, 'UseConsumable': 684}; hand-phase {'SellJoker': 12}
+      loophole counts: masked_taken 0, dead ends 0, truncated 0, Sort/Swap shop actions 0, AO rule swaps 303
+   shop08c_s1+ov2: games 300, mean blinds (descriptive, no CI) 14.010, wins 3, mean steps 106, max steps 185
+      exposure {'exposure_decisions': 31914, 'exposure_conditions': 705, 'exposure_diff_any': 11488, 'exposure_diff_core': 873}
+      blinds-beaten histogram {0: 2, 1: 3, 2: 3, 4: 7, 5: 6, 6: 1, 8: 11, 9: 1, 10: 4, 11: 32, 12: 5, 13: 25, 14: 74, 15: 7, 16: 34, 17: 47, 18: 2, 19: 12, 20: 15, 22: 2, 23: 4, 24: 3}; tail: games at 18+ blinds 38
+      final ante histogram {1: 8, 2: 13, 3: 12, 4: 37, 5: 104, 6: 88, 7: 29, 8: 6, 9: 3}; game ends {'lost@game_over': 297, 'won@round_eval': 3}
+      shop actions {'BuyCard': 2414, 'NextRound': 4200, 'OpenBooster': 558, 'PickPackCard': 523, 'Reroll': 1922, 'SellJoker': 941, 'SkipPack': 64, 'UseConsumable': 347}; hand-phase {'SellJoker': 25, 'UseConsumable': 1}
+      loophole counts: masked_taken 0, dead ends 0, truncated 0, Sort/Swap shop actions 0, AO rule swaps n/a (arm A)
+   shop08c_s1+ov2+shopAO: games 300, mean blinds (descriptive, no CI) 14.457, wins 4, mean steps 111, max steps 214
+      exposure {'exposure_decisions': 33226, 'exposure_conditions': 717, 'exposure_diff_any': 11881, 'exposure_diff_core': 938}
+      blinds-beaten histogram {0: 2, 1: 3, 2: 3, 4: 7, 5: 6, 6: 1, 8: 11, 10: 5, 11: 30, 12: 5, 13: 20, 14: 66, 15: 8, 16: 32, 17: 45, 18: 2, 19: 15, 20: 21, 22: 4, 23: 10, 24: 4}; tail: games at 18+ blinds 56
+      final ante histogram {1: 8, 2: 13, 3: 12, 4: 35, 5: 91, 6: 85, 7: 38, 8: 14, 9: 4}; game ends {'lost@game_over': 296, 'won@round_eval': 4}
+      shop actions {'BuyCard': 2453, 'NextRound': 4333, 'OpenBooster': 563, 'PickPackCard': 530, 'Reroll': 2049, 'SellJoker': 947, 'SkipPack': 63, 'UseConsumable': 378}; hand-phase {'SellJoker': 19, 'UseConsumable': 1}
+      loophole counts: masked_taken 0, dead ends 0, truncated 0, Sort/Swap shop actions 0, AO rule swaps 339
+   shop08c_s2+ov2: games 300, mean blinds (descriptive, no CI) 14.100, wins 4, mean steps 108, max steps 198
+      exposure {'exposure_decisions': 32372, 'exposure_conditions': 808, 'exposure_diff_any': 12264, 'exposure_diff_core': 1382}
+      blinds-beaten histogram {0: 1, 1: 2, 2: 2, 3: 1, 4: 1, 5: 13, 6: 1, 7: 3, 8: 8, 9: 2, 10: 5, 11: 37, 12: 6, 13: 25, 14: 68, 15: 6, 16: 26, 17: 49, 18: 2, 19: 16, 20: 14, 22: 2, 23: 6, 24: 4}; tail: games at 18+ blinds 44
+      final ante histogram {1: 5, 2: 15, 3: 12, 4: 44, 5: 99, 6: 81, 7: 32, 8: 8, 9: 4}; game ends {'lost@game_over': 296, 'won@round_eval': 4}
+      shop actions {'BuyCard': 2587, 'NextRound': 4226, 'OpenBooster': 570, 'PickPackCard': 510, 'Reroll': 1606, 'SellJoker': 1096, 'SkipPack': 75, 'UseConsumable': 329}; hand-phase {'SellJoker': 31}
+      loophole counts: masked_taken 0, dead ends 0, truncated 0, Sort/Swap shop actions 0, AO rule swaps n/a (arm A)
+   shop08c_s2+ov2+shopAO: games 300, mean blinds (descriptive, no CI) 14.337, wins 4, mean steps 111, max steps 200
+      exposure {'exposure_decisions': 33233, 'exposure_conditions': 788, 'exposure_diff_any': 12414, 'exposure_diff_core': 1333}
+      blinds-beaten histogram {0: 1, 1: 2, 2: 2, 3: 1, 4: 1, 5: 13, 6: 1, 7: 3, 8: 8, 9: 2, 10: 4, 11: 38, 12: 6, 13: 20, 14: 57, 15: 5, 16: 28, 17: 59, 18: 3, 19: 13, 20: 20, 22: 4, 23: 5, 24: 4}; tail: games at 18+ blinds 49
+      final ante histogram {1: 5, 2: 15, 3: 12, 4: 44, 5: 83, 6: 92, 7: 36, 8: 9, 9: 4}; game ends {'lost@game_over': 296, 'won@round_eval': 4}
+      shop actions {'BuyCard': 2631, 'NextRound': 4297, 'OpenBooster': 577, 'PickPackCard': 520, 'Reroll': 1654, 'SellJoker': 1131, 'SkipPack': 73, 'UseConsumable': 330}; hand-phase {'SellJoker': 45}
+      loophole counts: masked_taken 0, dead ends 0, truncated 0, Sort/Swap shop actions 0, AO rule swaps 345
+   shop08c_s3+ov2: games 300, mean blinds (descriptive, no CI) 14.390, wins 7, mean steps 109, max steps 201
+      exposure {'exposure_decisions': 32724, 'exposure_conditions': 714, 'exposure_diff_any': 11773, 'exposure_diff_core': 1080}
+      blinds-beaten histogram {0: 1, 1: 1, 2: 4, 3: 1, 4: 1, 5: 10, 7: 2, 8: 11, 9: 2, 10: 8, 11: 38, 12: 5, 13: 20, 14: 59, 15: 4, 16: 34, 17: 44, 18: 1, 19: 16, 20: 22, 22: 2, 23: 7, 24: 7}; tail: games at 18+ blinds 55
+      final ante histogram {1: 6, 2: 12, 3: 13, 4: 48, 5: 84, 6: 82, 7: 39, 8: 9, 9: 7}; game ends {'lost@game_over': 293, 'won@round_eval': 7}
+      shop actions {'BuyCard': 2686, 'NextRound': 4310, 'OpenBooster': 562, 'PickPackCard': 551, 'Reroll': 1795, 'SellJoker': 1259, 'SkipPack': 34, 'UseConsumable': 366}; hand-phase {'SellJoker': 2}
+      loophole counts: masked_taken 0, dead ends 0, truncated 0, Sort/Swap shop actions 0, AO rule swaps n/a (arm A)
+   shop08c_s3+ov2+shopAO: games 300, mean blinds (descriptive, no CI) 14.633, wins 5, mean steps 112, max steps 205
+      exposure {'exposure_decisions': 33666, 'exposure_conditions': 714, 'exposure_diff_any': 11960, 'exposure_diff_core': 1097}
+      blinds-beaten histogram {0: 1, 1: 1, 2: 4, 3: 1, 4: 1, 5: 10, 7: 2, 8: 12, 9: 2, 10: 9, 11: 30, 12: 4, 13: 18, 14: 58, 15: 5, 16: 32, 17: 48, 18: 1, 19: 13, 20: 31, 22: 2, 23: 10, 24: 5}; tail: games at 18+ blinds 62
+      final ante histogram {1: 6, 2: 12, 3: 14, 4: 41, 5: 80, 6: 85, 7: 45, 8: 12, 9: 5}; game ends {'lost@game_over': 295, 'won@round_eval': 5}
+      shop actions {'BuyCard': 2736, 'NextRound': 4385, 'OpenBooster': 573, 'PickPackCard': 555, 'Reroll': 1879, 'SellJoker': 1298, 'SkipPack': 41, 'UseConsumable': 377}; hand-phase {'SellJoker': 5}
+      loophole counts: masked_taken 0, dead ends 0, truncated 0, Sort/Swap shop actions 0, AO rule swaps 337

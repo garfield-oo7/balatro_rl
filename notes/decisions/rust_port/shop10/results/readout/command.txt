@@ -1,0 +1,1 @@
+scripts/shop10_check.py readout --validity /Users/garfield007/jru/shop10_run/out/validity.json --expected /Users/garfield007/jru/shop10_run/out/E.json --results /Users/garfield007/jru/shop10_run/out/panel/results.json --out /Users/garfield007/jru/shop10_run/out/readout
