@@ -523,3 +523,16 @@ panel may run on the MacBook. **Mac window: until 15 Nov 2026 00:00 SGT (14 Nov 
 14 Nov SGT, the earlier of the two readings. No Mac job may start if its projection ends past the window. Anything left
 when the window closes is stopped at a durable point (a milestone checkpoint or a finished panel cell), and the owner is
 told. The build thread "shop09 build" opens a new shop10 build thread from the plan.
+
+### Standing instruction: decide on the recommendation, keep the owner updated (14 Nov 2026, about 02:35 SGT, in the shop10 build thread)
+
+Owner: "once this training is done for your next evaluation set of questions you don't need to ask me for blockers. You
+can just go with your recommended approach and just keep me updated and just keep building on it." Together with the
+same session's instruction to cut testing to the minimum (AGENTS.md "Tests: the minimum, then run").
+
+Rule taken: from the shop10 close on, the next pass's questions are not sent to the owner as a blocking round. The
+build thread (or its questions thread) writes the questions with their recommendations, takes each recommendation,
+records it here as decided-by-recommendation, and builds and runs on it, reporting each step to the owner. The owner can
+overrule at any time. Still brought to the owner before acting: anything that needs a machine beyond an agreed window
+(the Mac window ends 15 Nov 2026 00:00 SGT), posting anything outside the repo (for example the upstream jackdaw issue),
+the move to Blue Deck (AGENTS.md), and a result that looks like a loophole. Never: reward terms.
