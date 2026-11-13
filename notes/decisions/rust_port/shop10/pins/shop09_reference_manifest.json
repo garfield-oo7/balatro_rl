@@ -1,0 +1,112 @@
+{
+ "cells": {
+  "shop04c_s1+ov2": {
+   "arm": "A",
+   "copy": 1,
+   "deals": [
+    100000,
+    100299
+   ],
+   "folder": "data/jackdaw_0.2.3/shop_baseline/shop04c_s1+ov2+ownshop",
+   "identity_canonical_sha256": "41e23898dd028339294fd445042b17baedc999c2e19445b7ee2fe3962e04ff47",
+   "identity_sha256": "f9be95b3e67048a3da7f13469994722944d369f9f763969cbdf58bd653fa00ec",
+   "model_sha256": "4ef81db9d98a15b6ad6b5d63a0e314de22be1ab450bafdd36059186e34ba0dea",
+   "n_deals": 300,
+   "rows_sha256": "528d4ab3fdc69de015e4916bd583a4bdbac18e89f69342037086330fb8b80f9e",
+   "rows_source": "data/jackdaw_0.2.3/per_seed.csv",
+   "runs_sha256": "7d16434f8912953fa1e427c93eee55062cb2f1ae8d4b1bc9e7d22bb38565ff9e"
+  },
+  "shop04c_s1+ov2+shopAO": {
+   "arm": "AO",
+   "copy": 1,
+   "deals": [
+    100000,
+    100299
+   ],
+   "folder": "data/jackdaw_0.2.3/shop_baseline/shop04c_s1+ov2+shopAO",
+   "identity_canonical_sha256": "0796dd079beefc73714a44bde0b63dfba4a5d94dfd5bfcb5728f418cf09bb2d1",
+   "identity_sha256": "6c50e3474c8f564459821a0ee49aa70e78a1617b1d6542a72e30de9f18fb8371",
+   "model_sha256": "4ef81db9d98a15b6ad6b5d63a0e314de22be1ab450bafdd36059186e34ba0dea",
+   "n_deals": 300,
+   "rows_sha256": "be416c4ee88c05ca18b1d20a0b2fdf0b40f3deeecf4c563e0df97ab409c7de06",
+   "rows_source": "data/jackdaw_0.2.3/per_seed.csv",
+   "runs_sha256": "841415c71c208c2956695c9c61a3a59598df4e05ead17f876568d51e81ea7fad"
+  },
+  "shop04c_s2+ov2": {
+   "arm": "A",
+   "copy": 2,
+   "deals": [
+    100000,
+    100299
+   ],
+   "folder": "data/jackdaw_0.2.3/shop_baseline/shop04c_s2+ov2+ownshop",
+   "identity_canonical_sha256": "dcc9862f902f408dcaf9ff27c7d080f325f86ed7014da60f10c8f370beeb1f39",
+   "identity_sha256": "5d8b9471e3e3054b2384fcc8a3ed1b1f50a39fe5c22c2ab2fc2c01105efda0ec",
+   "model_sha256": "a7967a0a8e1be269200cdcea9253be0a6057d86b1a70b0b0900da0cfa51d0bc4",
+   "n_deals": 300,
+   "rows_sha256": "8fb1ce5ed9998dfd79a1b009ccd1257b7d68fe0a11c1cf60b8440dfbe6e4a89b",
+   "rows_source": "data/jackdaw_0.2.3/per_seed.csv",
+   "runs_sha256": "adf0a7ea8476bac491ece48b1a6beb96cb2337310ca686d899467a70fe822733"
+  },
+  "shop04c_s2+ov2+shopAO": {
+   "arm": "AO",
+   "copy": 2,
+   "deals": [
+    100000,
+    100299
+   ],
+   "folder": "data/jackdaw_0.2.3/shop_baseline/shop04c_s2+ov2+shopAO",
+   "identity_canonical_sha256": "bf8491f0e986f5dfe58d44d2ad4c67b3088d51db5f78c99a7df63f90225a3a16",
+   "identity_sha256": "5874610f48fb183e8013b9345425d67f79ffcc507c338fdf234154621a9cac39",
+   "model_sha256": "a7967a0a8e1be269200cdcea9253be0a6057d86b1a70b0b0900da0cfa51d0bc4",
+   "n_deals": 300,
+   "rows_sha256": "7ae50a2229868a28a972adead5ccafc1c4eafe563d4a2dfe22ad0cff53355b4f",
+   "rows_source": "data/jackdaw_0.2.3/per_seed.csv",
+   "runs_sha256": "3838f1dc8d06af7bde66edd11c672674edb6fd6ab3ddf284095a84f5834859b6"
+  },
+  "shop04c_s3+ov2": {
+   "arm": "A",
+   "copy": 3,
+   "deals": [
+    100000,
+    100299
+   ],
+   "folder": "data/jackdaw_0.2.3/shop_baseline/shop04c_s3+ov2+ownshop",
+   "identity_canonical_sha256": "68f8d91d16317d0907279d60717f91674b2408f24086ba5b56d77fbae8cd07da",
+   "identity_sha256": "0e3fafb11c414cb85d077dddad24bfa8f253cfe3ed14268513de2e70234b9550",
+   "model_sha256": "1da68d9e67e31c8310180e896582313df9cb8bdd2daf90e1a0f1432b273aa6ed",
+   "n_deals": 300,
+   "rows_sha256": "97635206b8fc89ea36171a734ee01e66536dd2260c76854f494c1db5eaf3548a",
+   "rows_source": "data/jackdaw_0.2.3/per_seed.csv",
+   "runs_sha256": "6e99972961d4179c907fceaf6ff889f804ca0ea5ae1842e4784fc0aaffc17597"
+  },
+  "shop04c_s3+ov2+shopAO": {
+   "arm": "AO",
+   "copy": 3,
+   "deals": [
+    100000,
+    100299
+   ],
+   "folder": "data/jackdaw_0.2.3/shop_baseline/shop04c_s3+ov2+shopAO",
+   "identity_canonical_sha256": "ca94305ccd278863625bbf4ea8c9e90fb79f58cfe80c74b81a7664dff0a8465e",
+   "identity_sha256": "337a8fad840afc20ecb66a108e52cd7c2c7d81aa919c465fc09f4f408e593c89",
+   "model_sha256": "1da68d9e67e31c8310180e896582313df9cb8bdd2daf90e1a0f1432b273aa6ed",
+   "n_deals": 300,
+   "rows_sha256": "489607c663f7ca8328b0763171156018c779653e4571fc8d58e3ed0cbafadab7",
+   "rows_source": "data/jackdaw_0.2.3/per_seed.csv",
+   "runs_sha256": "bf0f0dcc5409a9b379fff1b26aa097238f3221f4cb8972ab35fc4779d442626b"
+  }
+ },
+ "format": 1,
+ "panel": {
+  "first": 100000,
+  "last": 100299,
+  "n": 300
+ },
+ "row_hash_form": "seed,blinds lines sorted by integer seed, LF, CR stripped, trailing LF",
+ "shop09_expected": {
+  "path": "notes/decisions/rust_port/shop09/expected_identities.json",
+  "sha256": "aa597138825dd71a6955d978fa7795779ed6028a9063f4c97cf53b48203ad333"
+ },
+ "tool": "shop10_check reference"
+}
