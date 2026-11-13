@@ -195,8 +195,12 @@ class HandSummaryWrapper(gym.Wrapper):
     SCORE_KEYS = ("checks", "matches", "mismatch_random", "mismatch_view", "mismatch_unexplained")
 
     def __init__(self, env: gym.Env, scored_menu: bool = False, honest: bool = False, discard_menu: bool = False,
-                 discard_draws: int = 6) -> None:
+                 discard_draws: int = 6, *, obs_version: str = "v1") -> None:
         super().__init__(env)
+        from public_view import check_version
+        self.obs_version = check_version(obs_version)            # shop09: "v2" = scripts/public_view.py
+        if self.obs_version == "v2" and not honest:
+            raise ValueError("obs v2 needs the honest stack (honest_menu)")
         self.scored_menu, self.honest = scored_menu, honest
         self.discard_menu, self.discard_draws = discard_menu, discard_draws   # run10 (scripts/discard_menu.py)
         if discard_menu and not (honest and scored_menu):
@@ -244,6 +248,8 @@ class HandSummaryWrapper(gym.Wrapper):
         obs = dict(obs)
         cache = self.cache
         phase = cache.phase
+        if self.obs_version == "v2":
+            return self._augment_v2(obs, cache, phase)
         if self.honest:
             return self._augment_honest(obs, cache, phase)
         scored = score_structural(cache, phase)
@@ -326,6 +332,42 @@ class HandSummaryWrapper(gym.Wrapper):
             for k, v in self.score_check.items():
                 info[f"score/{k}"] = v
         return self._augment(obs), reward, term, trunc, info
+
+    def _augment_v2(self, obs: dict, cache, phase: str) -> dict:
+        """obs v2 (shop09; scripts/public_view.py): the honest pass with gates F and J, the fail-closed check, the
+        base-observation scatter (global, hand_card, pack_card) and the v2 helpers. The one state update is `_scored`,
+        as in the honest pass (H7)."""
+        import public_view as pv
+        from honest_view import (compute_honest_features_v2, compute_honest_menus_v2, hide_in_base_obs,
+                                 score_bounds_v2)
+        obs = hide_in_base_obs(obs, cache)
+        game = cache.game
+        hand = list(any_phase_hand(cache))
+        f_on, j_on = pv.gate_f(game), pv.gate_j(game)
+        pv.check_fail_closed(game, hand, f_on)
+        allowed = pv.scores_allowed(game, hand, f_on, j_on)
+        if "global" in obs:
+            g = np.array(obs["global"], dtype=np.float32, copy=True)
+            pv.scatter_global(g, game, hand, f_on)
+            obs["global"] = g
+        if "hand_card" in obs:
+            obs["hand_card"] = pv.scrub_card_rows(obs["hand_card"], hand)
+        if "pack_card" in obs:
+            obs["pack_card"] = pv.scrub_card_rows(obs["pack_card"], list(game.pack_cards))
+        bounds = score_bounds_v2(cache, phase)
+        self._scored = {combo: (low, high) for combo, low, high, _ in bounds[1]} if (bounds and allowed) else {}
+        obs["hand_summary"] = compute_honest_features_v2(cache, phase, bounds, f_on=f_on, allowed=allowed)
+        if self.scored_menu:
+            obs["menu"], obs["menu_high"], obs["menu_hidden"] = compute_honest_menus_v2(
+                self.action_table, bounds, live_hand(cache), self.menu_size, allowed=allowed)
+            if self.discard_menu:
+                if allowed and not f_on:
+                    obs["menu_discard"], obs["menu_discard_ratio"] = pv.compute_discard_menu_v2(
+                        cache, phase, bounds, self.action_table, self.menu_size, self.discard_draws, memo=self.memo)
+                else:
+                    obs["menu_discard"] = np.zeros(self.menu_size, dtype=np.float32)
+                    obs["menu_discard_ratio"] = np.zeros(self.menu_size, dtype=np.float32)
+        return obs
 
     def _augment_honest(self, obs: dict, cache, phase: str) -> dict:
         from honest_view import compute_honest_features, compute_honest_menus, hide_in_base_obs, score_bounds

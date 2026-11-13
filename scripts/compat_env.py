@@ -189,6 +189,8 @@ class CompatGymEnv(_jw.BalatroGymnasiumEnv):
         kwargs.setdefault("adapter_factory", PyAdapter)
         kwargs.setdefault("max_free_moves", None)
         kwargs.setdefault("on_refusal", "raise")
+        from public_view import check_version
+        self.obs_version = check_version(kwargs.pop("obs_version", "v1"))   # shop09 S9: v2 reseeds the table RNG per reset
         self._np_rng = np.random.default_rng()       # 42404f6 gymnasium_wrapper.py:238
         self._hand_memo: tuple | None = None
         self.last_mask = None                         # the last GameActionMask (reset or step)
@@ -214,7 +216,10 @@ class CompatGymEnv(_jw.BalatroGymnasiumEnv):
 
     # --- gym API ----------------------------------------------------------
     def reset(self, *, seed=None, options=None):
-        if seed is not None:
+        if self.obs_version == "v2":                    # shop09 S9: one constant at every reset, never the deal
+            from public_view import S9_SEED
+            self._np_rng = np.random.default_rng(S9_SEED)
+        elif seed is not None:
             self._np_rng = np.random.default_rng(seed)  # 42404f6 :254; an unseeded reset keeps the generator
         self._hand_memo = None
         self.obs_compat.new_episode()

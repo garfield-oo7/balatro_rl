@@ -79,6 +79,20 @@ def best_low(live, hand: list) -> int:
     return best
 
 
+def best_low_v2(live, hand: list) -> int:
+    """obs v2 (scripts/public_view.py): best_low over the v2 candidate policy (Stones never join a rank or suit group;
+    equal to best_low on a hand without Stones)."""
+    from public_view import structural_combos_v2
+    scorer = Scorer(live, hand=list(hand), view="discard")
+    best = None
+    for c in structural_combos_v2(scorer.hand):
+        total = _low_total(scorer, c)
+        best = total if best is None else max(best, total)
+    if best is None:
+        raise ValueError("max() arg is an empty sequence")
+    return best
+
+
 def _memo_value(memo) -> int:
     """42404f6's `raw.get("discards_left", 0)` from the memo object or value."""
     if hasattr(memo, "get"):

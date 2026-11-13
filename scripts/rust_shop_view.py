@@ -320,7 +320,8 @@ def _cost(raw: dict[str, Any], t: int, card) -> int:
     return 0
 
 
-def describe(raw: dict[str, Any], phase: str, table: list, cap: int = N_ROWS, swaps: bool = False) -> np.ndarray:
+def describe(raw: dict[str, Any], phase: str, table: list, cap: int = N_ROWS, swaps: bool = False, *,
+             public: bool = False) -> np.ndarray:
     """shop_view.describe on the snapshot view (module docstring). `swaps` (shop08 plan 3.3): rows of 63; a
     SwapJokersLeft row in phase `shop` describes the moving joker j (JOKER, KEY, ENTITY (j + 1) / 10, AFFORD 1, VALID 1,
     SWAP 1; every other column 0). Native twin: shop.rs `describe`."""
@@ -360,6 +361,9 @@ def describe(raw: dict[str, Any], phase: str, table: list, cap: int = N_ROWS, sw
                 row[CONS] = encode_consumable(card, raw)
             elif s in PLAYING_SETS:
                 row[CARD] = encode_playing_card(card, e, raw)
+                if public:                  # shop09 obs v2 (scripts/public_view.py): L5, L6
+                    from public_view import scrub_shop_card
+                    row[CARD] = scrub_shop_card(row[CARD], card)
             row[KEY] = float(center_key_id(card.center_key))
         row[ENTITY] = 0.0 if e is None else (e + 1) / 10
         row[NCARDS] = len(fa.card_target or ()) / 5
@@ -370,9 +374,10 @@ def describe(raw: dict[str, Any], phase: str, table: list, cap: int = N_ROWS, sw
 class ShopActionsWrapper(gym.Wrapper):
     """shop_view.ShopActionsWrapper on the Rust stack: obs["shop_actions"] from the step's one snapshot."""
 
-    def __init__(self, env: gym.Env, cap: int = N_ROWS, swaps: bool = False) -> None:
+    def __init__(self, env: gym.Env, cap: int = N_ROWS, swaps: bool = False, *, obs_version: str = "v1") -> None:
         super().__init__(env)
         self.cap = cap
+        self.public = obs_version == "v2"   # shop09: CARD rows without Stone bases and times_played (public_view)
         self.swaps = swaps                 # shop08: 63-column rows with the SWAP column
         self.over_cap: Counter[str] = Counter()
         spaces = dict(env.observation_space.spaces)
@@ -405,7 +410,8 @@ class ShopActionsWrapper(gym.Wrapper):
         if phase in SHOP_PHASES and len(table) > self.cap:
             self.over_cap[phase] += 1
         if phase in SHOP_PHASES:
-            obs["shop_actions"] = describe(snapshot_of(self.env.cache).raw, phase, table, self.cap, self.swaps)
+            obs["shop_actions"] = describe(snapshot_of(self.env.cache).raw, phase, table, self.cap, self.swaps,
+                                           **({"public": True} if self.public else {}))
         else:
             obs["shop_actions"] = np.zeros((self.cap, n_features(self.swaps)), dtype=np.float32)
         return obs

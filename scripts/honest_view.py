@@ -123,6 +123,87 @@ def score_bounds(live, phase: str):
     return need, out
 
 
+def score_bounds_v2(live, phase: str):
+    """obs v2 (scripts/public_view.py): score_bounds over the v2 candidate policy; the same result as score_bounds when
+    the face-up hand holds no Stone."""
+    from public_view import structural_combos_v2
+    if phase != PLAYING_PHASE:
+        return None
+    game = _game(live)
+    blind = game.blind
+    hand = live_hand(live)
+    if not hand or blind is None:
+        return None
+    _, visible = player_view(live)
+    need = max(1, int(blind.chips) - int(game.chips))
+    if not visible:
+        return need, []
+    scorer = Scorer(live, view="honest")
+    tooth = blind.key == "bl_tooth" and not blind.disabled
+    money = int(game.dollars)
+    out = []
+    for combo in structural_combos_v2(scorer.hand):
+        patch = None
+        if tooth:
+            patch = {"dollars": money - len(combo), "money": money - len(combo)}
+        low, high = scorer.bounds(combo, patch)
+        out.append((tuple(visible[i] for i in combo), int(low.total), int(high.total), str(low.hand_type)))
+    return need, out
+
+
+def compute_honest_features_v2(live, phase: str, bounds, *, f_on: bool, allowed: bool) -> np.ndarray:
+    """obs v2 hand summary (61): tallies by public_view.deck_tallies (Stones out; zero under gate F), gaps over the
+    face-up non-Stone cards in hand play even when scores are off, score fields only when `allowed`. Equal to
+    compute_honest_features when F is off, scores are allowed and no Stone is in the hand or the draw pile."""
+    from public_view import deck_tallies, draw_gaps_v2
+    hand = any_phase_hand(live)
+    f = np.zeros(N_HONEST, dtype=np.float32)
+    deck_tallies(f, list(_game(live).deck), f_on)
+    if bounds is not None:
+        view = [adapt(c) for c in hand if not is_hidden(c)]
+        if allowed:
+            need, combos = bounds
+            best_per_type: dict[str, int] = {}
+            best_score, best_type = -1, "High Card"
+            for _, lo, _, htype in combos:
+                if lo > best_per_type.get(htype, -1):
+                    best_per_type[htype] = lo
+                if lo > best_score:
+                    best_score, best_type = lo, htype
+            f[0] = min(3.0, best_score / need)
+            f[1] = float(best_score >= need)
+            if best_type in HAND_TYPES:
+                f[2 + HAND_TYPES.index(best_type)] = 1.0
+            for htype, score in best_per_type.items():
+                if htype in HAND_TYPES:
+                    f[14 + HAND_TYPES.index(htype)] = min(3.0, score / need)
+        gs_short, fl_short = draw_gaps_v2(view)
+        f[26], f[27] = gs_short / 5, fl_short / 5
+    f[60] = sum(map(is_hidden, hand)) / 8
+    if not allowed or not bounds or not bounds[1]:
+        return f
+    need, combos = bounds
+    best_per_type = {}
+    for _, _, high, htype in combos:
+        best_per_type[htype] = max(high, best_per_type.get(htype, -1))
+    best = max(best_per_type.values())
+    f[46] = min(3.0, best / need)
+    f[47] = float(best >= need)
+    for htype, high in best_per_type.items():
+        if htype in HAND_TYPES:
+            f[48 + HAND_TYPES.index(htype)] = min(3.0, high / need)
+    return f
+
+
+def compute_honest_menus_v2(table: list, bounds, hand: list, size: int = MENU_SIZE, *, allowed: bool):
+    """obs v2 menus: menu_hidden whenever hand play has bounds; the score menus only when `allowed`."""
+    low, high, hidden = compute_honest_menus(table, bounds, hand, size)
+    if not allowed:
+        low[:] = 0.0
+        high[:] = 0.0
+    return low, high, hidden
+
+
 def compute_honest_features(live, phase: str, bounds) -> np.ndarray:
     hand = any_phase_hand(live)                       # [60] counts face-down cards in every phase, as 42404f6 did
     f = np.zeros(N_HONEST, dtype=np.float32)

@@ -131,7 +131,7 @@ def install_fast_enumeration() -> None:
 
 
 def make_base_env(max_steps: int = 600, seed_prefix: str = "TRAIN", reward_shaping: bool = False,
-                  full_combos: bool = True, actions: int = DEFAULT_ACTIONS) -> CompatGymEnv:
+                  full_combos: bool = True, actions: int = DEFAULT_ACTIONS, *, obs_version: str = "v1") -> CompatGymEnv:
     set_combo_budget(full_combos)
     set_action_space(actions)
     install_full_card_table()
@@ -141,6 +141,7 @@ def make_base_env(max_steps: int = 600, seed_prefix: str = "TRAIN", reward_shapi
         max_steps=max_steps,
         seed_prefix=seed_prefix,
         reward_shaping=reward_shaping,
+        obs_version=obs_version,          # shop09 (scripts/public_view.py): S9 in CompatGymEnv.reset
     )
 
 
