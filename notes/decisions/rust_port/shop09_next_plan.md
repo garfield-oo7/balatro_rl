@@ -1,6 +1,6 @@
 # shop10 plan: continue the shop04c copies under obs v2 (the 6b continuation), then read them on v2
 
-Status: **DRAFT r3, not approved.** The owner approves this plan explicitly before anything is built, trained or run.
+Status: **r3, Sol plan r3 AGREE; awaiting the owner's explicit approval.** The owner approves this plan explicitly before anything is built, trained or run.
 
 Sources:
 - Owner round 11 (`owner_questions.md` "Round 11: shop09 escalation", answered 13 Nov 2026, about 20:08 SGT):
@@ -351,4 +351,8 @@ prefix are under `notes/decisions/`.
   - **5.** One launcher policy (refuse overrides, pass fixed values), a separate recovery command, and `DRY=1`
     implemented and tested at a candidate freeze commit.
   - **6.** A durable recovery-attempt file written before the spawn, with a fixture for an early failure.
-- Sol plan r3: pending (the last round; if it does not AGREE, the plan goes to the owner).
+- **Sol plan r3 (`rust_port/advisor/shop10_plan_sol_r3.md`): AGREE**, no open objection. r2 findings 3-6 are RESOLVED. One should-fix item is carried into the build:
+  - **6.** The lane smoke recovers through an isolated smoke profile with its own short-budget configuration and
+    pins. It runs the same recovery and attempt-counting code and checks the counter against T_smoke = START +
+    102,400, B = 2,560. Production keeps the +1,000,000 target and the override refusals. The build must also check
+    the loaded rollout size (`n_steps x n_envs`), not the CLI default. This is shown in the code and freeze reviews.

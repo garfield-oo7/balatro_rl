@@ -510,3 +510,8 @@ The owner answered in the build thread: "Mac is back up a running again. go with
 for now". The answer approves the recommendations for Q1-Q5. It does not approve the plan: the plan
 `notes/decisions/rust_port/shop09_next_plan.md` (facts, built-in advisor, fresh GPT-6.1-Sol review) still needs the
 owner's explicit approval before anything is built, trained or run. Q6 (Round 10 Q7) stays open as refining.
+
+### shop10 plan approval (asked 13 Nov 2026)
+Plan `notes/decisions/rust_port/shop09_next_plan.md` (pass shop10). Reviews: built-in advisor (Fable), then Sol plan r1
+DISAGREE, r2 DISAGREE, r3 AGREE. Asked: approve the plan as written, so that the build thread "shop09 build" opens a new
+shop10 build thread from it? Recommendation: approve.
