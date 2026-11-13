@@ -32,10 +32,12 @@
   `notes/decisions/rust_port/shop09_next_plan.md` (facts, advisor, Sol) and needs the owner's explicit approval of that
   plan before any build or training; then a new build thread from the plan.
 - Known limits carried forward: no cross-route test of info score/* after a score-suppressed observation; the v1 golden
-  covers the shop03 flags only; the Stone sweep is single-joker and Blueprint pairs only; the native module hash depends
+  covers the shop03 flags only; the Stone sweep covers single-joker boards and the specified Pareidolia and Blueprint variants, not arbitrary boards or multi-step search; the native module hash depends
   on the build directory (the source is pinned by the v2 digest).
-- Machines: Mac `~/jru/wt_launch` clean at 4bbcc87. Scratch removed at the close (see the close row); the run's
-  results.json (sha256 49e9ce1f) is not kept beyond the committed rows and readouts.
+- Machines: Mac `~/jru/wt_launch` clean at 4bbcc87. PENDING at this writing: removal of the Mac scratch
+  (`~/jru/shop09_run`, `~/jru/shop09_work`, the shop09 bundles) and deletion of the build heartbeat, both after the Sol
+  close-out AGREE; the build close row in the campaign log records what was actually done. The run's results.json
+  (sha256 49e9ce1f) is not kept beyond the committed rows and readouts.
 
 The shop09 questions-thread handoff (at the build launch) follows, unchanged.
 

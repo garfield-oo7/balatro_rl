@@ -140,6 +140,10 @@ from the clone with rsync.
 `~/jru/shop09_run/panel/results.json`, sha256 `49e9ce1f57c80b3168aabeff855e7f16aa1be9679a16a1a2a2217af92d9ef3f6`
 (`results/results.sha256`). The checkpoint `~/jru/shop09_run/panel/ckpt` is kept beside it. Under the owner's
 instruction of 13 Nov 16:50 SGT, the clone is not removed.
+Superseded (build thread, 13 Nov 2026, close): the owner lifted the Mac pause and approved the recommendations
+(Round 11). The build thread removes `~/jru/shop09_run` (results.json, the checkpoint and the clone) after the Sol
+close-out AGREE; the build close row in the campaign log records the removal. What stays: the committed rows,
+shop_baseline folders, validity, readout and logs in this folder, and the sha256 above.
 
 ## Wall time
 
