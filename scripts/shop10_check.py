@@ -996,6 +996,7 @@ def diagnostics(name: str, job: dict) -> list[str]:
     rows = job.get("rows", [])
     blinds = [float(r["blinds"]) for r in rows]
     ante = collections.Counter(int(r.get("ante", -1)) for r in rows)
+    bh = collections.Counter(int(b) for b in blinds)                 # blinds beaten: where games end, and the tail
     ends = collections.Counter(f"{g.get('outcome')}@{g.get('end_phase')}" for g in job.get("game_end", []))
     acts = collections.Counter(e.get("action") for e in job.get("events", []))
     hand = collections.Counter(e.get("action") for e in job.get("hand_events", []))
@@ -1006,6 +1007,7 @@ def diagnostics(name: str, job: dict) -> list[str]:
             f"{sum(1 for b in blinds if b >= 24)}, mean steps {np.mean([r.get('steps', 0) for r in rows]) if rows else 0:.0f}, "
             f"max steps {max([r.get('steps', 0) for r in rows] or [0])}",
             f"      exposure {expo}",
+            f"      blinds-beaten histogram {dict(sorted(bh.items()))}; tail: games at 18+ blinds {sum(n for b, n in bh.items() if b >= 18)}",
             f"      final ante histogram {dict(sorted(ante.items()))}; game ends {dict(sorted(ends.items()))}",
             f"      shop actions {dict(sorted((str(a), n) for a, n in acts.items()))}; hand-phase {dict(sorted(hand.items()))}",
             f"      loophole counts: masked_taken {sum(int(r.get('masked_taken', 0)) for r in rows)}, dead ends "

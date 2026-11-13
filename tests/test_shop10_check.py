@@ -395,6 +395,8 @@ def test_finals_counter_rollout_gates_and_files_refuse(world, capsys):
     finals_refused(world, capsys, "is not the frozen rule's 4004352")
     write_zip(fz, s + 1_000_960, n_steps=640, n_envs=4)                    # 640 x 4 = 2560, but not the frozen loaded size
     finals_refused(world, capsys, "loaded rollout n_steps 640 x n_envs 4 is not the frozen 512 x 5")
+    write_zip(fz, s + 1_000_960, n_steps=512, n_envs=4)                    # a changed rollout size: 2048, not 2560
+    finals_refused(world, capsys, "loaded rollout n_steps 512 x n_envs 4 is not the frozen 512 x 5 = 2560")
     write_zip(fz, s + 1_000_960)
     assert finals(world, out="ok.json")[0] == 0
     g = world.runs / "shop10v_s3.gates"
@@ -699,6 +701,36 @@ def test_readout_refusals(chain):
     (o / "x").write_text("x")
     assert s10.main(["readout", "--validity", str(v), "--expected", str(chain.exp), "--results",
                     str(res), "--pins-dir", str(w.pins), "--data", str(w.data), "--out", str(o)]) == 1
+
+
+def patched_validity(w, v: Path, res: Path, name: str) -> Path:
+    """A copy of a PASS validity JSON bound to another results file (its sha256), so the readout's own checks are
+    reached instead of validity's binding."""
+    V = json.loads(v.read_text())
+    V["results"] = [{"path": sc.rel(res), "sha256": sha(res)}]
+    p = w.tmp / name
+    p.write_text(json.dumps(V))
+    return p
+
+
+def test_readout_own_coverage_and_blinds_binding(chain):
+    """With validity's results hash patched, the readout itself refuses a missing deal, a duplicate deal, a missing copy
+    and blinds that differ from the validated cell."""
+    w = chain.w
+    res = results(w, chain.exp)
+    _, v = validity(w, chain.exp, res)
+    cases = {
+        "missing deal": (lambda r: r["results"][1]["rows"].pop(), "shop10v_s1+ov2+shopAO: missing deals (1) [100299]"),
+        "duplicate deal": (lambda r: r["results"][7]["rows"].append(dict(r["results"][7]["rows"][0])),
+                           "shop08c_s1+ov2+shopAO: duplicate deals [100000]"),
+        "missing copy": (lambda r: r.update(results=[j for j in r["results"] if j["agent"] != "shop08c_s3+ov2"]),
+                         "missing jobs"),
+        "changed blinds": (lambda r: r["results"][3]["rows"][4].update(blinds=23),
+                           "shop10v_s2+ov2+shopAO: per-deal blinds differ from the validated cell"),
+    }
+    for i, (case, (fn, reason)) in enumerate(sorted(cases.items())):
+        bad = results(w, chain.exp, mutate=fn, name=f"own_{i}.json")
+        refused(*readout(w, patched_validity(w, v, bad, f"Vown_{i}.json"), chain.exp, bad, out=f"own_{i}"), reason)
 
 
 def test_capability_refusal_reaches_the_readout(chain, monkeypatch):
