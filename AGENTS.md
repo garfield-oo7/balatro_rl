@@ -71,6 +71,19 @@ pull); `runs/`, `logs/` and `.claude/skills/` move with `scripts/sync_machines.s
 `.balatro/` between machines. Details and measurements: `README.md` "Python environment and
 the two machines" and `notes/decisions/linux_dev_box_audit.md`.
 
+## Tests: the minimum, then run (owner, 14 Nov 2026)
+
+The owner judged the testing over-engineered: too many layers, and the same smokes and regressions rerun after every
+small fix. Rules:
+- Keep one short standing list of critical checks, `notes/minimum_tests.md`, and run that. Add to it rarely and only
+  for a failure that really happened.
+- One smoke of the real job per pass, at the final code. Rerun it only when a fix touches what the smoke exercises.
+- No clean-clone regression unless `native/` or the observation code changed in the pass.
+- Do not start training at the end of a machine window because the window allows it: start as soon as the minimum list
+  passes and the owner-approved plan's gates are met.
+- If the same tests keep being rerun, stop and find out why (a plan that asks for too much, review rounds that each
+  change code), write it down, and fix the process rather than run again.
+
 ## After every training run
 
 1. Evaluate on the shared panel (same seeds, same mode as every earlier agent) and record the
