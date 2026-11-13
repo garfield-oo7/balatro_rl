@@ -1,6 +1,6 @@
 # shop10 plan: continue the shop04c copies under obs v2 (the 6b continuation), then read them on v2
 
-Status: **DRAFT r2, not approved.** The owner approves this plan explicitly before anything is built, trained or run.
+Status: **DRAFT r3, not approved.** The owner approves this plan explicitly before anything is built, trained or run.
 
 Sources:
 - Owner round 11 (`owner_questions.md` "Round 11: shop09 escalation", answered 13 Nov 2026, about 20:08 SGT):
@@ -127,14 +127,22 @@ prefix are under `notes/decisions/`.
     - `--obs-version v2` on both the fresh and the `--resume` command;
     - the module pin;
     - logs under `logs/shop10/`;
-    - a recovery count per copy, which refuses a second recovery. "One recovery" is counted in the lane, from the
-      manifest's `recoveries`.
-  - A frozen launcher `rust_port/shop10/build/launch_mac.sh`, like shop08's:
-    - checks the frozen commit, a clean checkout, the freeze hashes, the start-model hashes, the module hash, the
-      interpreter path and the run folder;
-    - runs `scripts/machine.py` before three lanes start;
-    - clears every smoke override (`LANE_STEPS`, `GATE_EVERY`, thread counts, `RECOVER`, `ALLOW_RESTART`) before it
-      launches production.
+    - **one recovery per copy, counted before the attempt.** Under the per-copy lock, and before it spawns the
+      `--resume` trainer, the lane writes a durable attempt file (`RUN_sK.recovery_attempt`). A second attempt file
+      refuses to start and leads to the stop in section 6. This holds even when the first attempt crashed before the
+      trainer appended to `manifest.recoveries` (`train_ppo_baseline.py:568-592` appends only after a successful load).
+      When the load succeeds, the attempt file is reconciled with the manifest entry.
+  - **A frozen launcher `rust_port/shop10/build/launch_mac.sh`**, one policy, *refuse, then pass fixed values*:
+    - **Preflight checks:** the frozen commit, a clean checkout, the freeze hashes, the start-model hashes, the module
+      hash, the interpreter path, the run folder, and `scripts/machine.py` before three lanes start.
+    - **Refusals at production entry:** it refuses to start if any smoke or recipe override is set in its environment
+      (`LANE_STEPS`, `GATE_EVERY`, `NENVS`, `TORCH_THREADS`, `NATIVE_THREADS`, `ALLOW_RESTART`).
+    - **Fixed values:** it passes the frozen recipe values to the lanes explicitly, under `env -u` as shop08's
+      launcher does (`rust_port/shop08/build/launch_mac.sh:60-65`).
+    - **Recovery** is a separate, explicit one-copy command (`launch_mac.sh recover K`). It runs the same preflight and
+      is subject to the attempt-file limit.
+    - **`DRY=1`** is implemented in this launcher; it is not inherited. It runs every check and prints every command,
+      then exits **before** any nohup, caffeinate, trainer or panel process starts. Stub children test this.
 - **Pins, in two stages.** The `shop10v` model hashes exist only after training.
   - **Stage one (the freeze):**
     - the recipe, gates, readouts and allow-list;
@@ -157,7 +165,16 @@ prefix are under `notes/decisions/`.
     the frozen templates. First it requires, per copy, that these match the frozen recipe:
     - the manifest's `init_from` hash, the seed, the v2 version and digest, and the effective lr and entropy;
     - the module pin and START;
-    - a final counter of START + 1,000,960, or the recorded value after a recovery;
+    - **the final counter, by a rule frozen now.** Let T = START + 1,000,000 and B = 2,560, the frozen loaded
+      `n_steps x n_envs` (5 envs x 512).
+      - Without a recovery, the final counter is START + 1,000,960.
+      - With the one permitted recovery from checkpoint counter C <= T, it is C + B x ceil((T - C) / B). This covers
+        C = T: a crash after the last milestone save but before the final save.
+      - C must be the latest completed milestone checkpoint, with its hash and sidecar, the original milestone anchor
+        and the recovery manifest entry.
+      - The recovery must use the same recipe, runtime, module and digest, and every original production gate is
+        still required.
+      - An unexpected extra learning step or an early final refuses;
     - every gate pass record;
     - the recovery history.
 
@@ -170,21 +187,36 @@ prefix are under `notes/decisions/`.
    - the `check_pair` capability and every refusal in section 3;
    - the readout tool on synthetic rows: equal rows give 0; a missing copy or deal is refused; h and D < h - 0.3 are
      printed;
-   - the stage-two finals check: one wrong field refuses;
-   - the lane's recovery count;
+   - the stage-two finals check: one wrong field refuses. Fixtures for: a wrong recovered final counter, a
+     non-latest or substituted checkpoint, a changed target or rollout size, and a changed recovery recipe;
+   - the lane's recovery limit: a successful recovery; a second attempt refused; a first attempt that fails before
+     the manifest append still uses up the allowance;
+   - the launcher: each override refused, and `DRY=1` exits before any child starts (stub children);
    - failing gate checks, on fixtures.
 2. **Lane smoke** in an isolated clone (no production weights or rows):
    - three lanes side by side, `LANE_STEPS=102400 GATE_EVERY=50000`, as shop08's A6 (`rust_port/shop08/preregistration.md:477-490`);
    - every milestone gate and the final untrunk pass, with pass records;
    - the manifest carries `obs_version v2` and v2 digest `7d6e2895`;
    - steps/s is measured under three-lane contention and compared with shop08c's 786-790 in the same smoke setup;
-   - one smoke copy is interrupted and recovered with `RECOVER=1`: the anchor is restored, the gates are required,
-     the recovery is recorded in the manifest, and a second recovery is refused.
-3. **Identity smoke:**
-   - a smoke `shop10v` checkpoint's panel identity reads trained v2 from the manifest;
-   - a `shop08c+ov2` identity reads trained v1;
-   - the readout runs end to end on 10 non-panel deals.
-4. **Launcher dry run** (`DRY=1`): the preflight passes on the frozen commit and refuses a leftover smoke override.
+   - one smoke copy is interrupted and recovered through the recovery command. The checks: the anchor is restored;
+     the gates are still required; the recovery is recorded in the manifest; the final counter equals the frozen
+     rule's value for its C; a second attempt is refused.
+3. **Identity and readout smoke, in two parts.** Production validity and the pair capability stay strict.
+   - **(a) Real jobs on 10 non-panel deals, in isolated output:**
+     - a smoke `shop10v` checkpoint's identity reads trained v2 from the manifest;
+     - a `shop08c+ov2` identity reads trained v1;
+     - smoke validity, with the deal range as a parameter, passes;
+     - `--record-from` keeps the bytes;
+     - the production readout refuses non-panel deals, as expected (shop09 did the same:
+       `rust_port/shop09/preregistration.md:260`).
+
+     Smoke identities are bound separately from production ones.
+   - **(b) Synthetic 3 x 300 panel inputs run the whole chain:**
+     - the stage-one and stage-two pins, validity, and R1, R2 and R3 against both comparator sources;
+     - h and the D < h - 0.3 line;
+     - every refusal path.
+4. **Launcher dry run** (`DRY=1`) at a named candidate freeze commit and hash set, before the formal freeze: the
+   preflight passes; a leftover override is refused; no child starts.
 5. **Clean-clone regression** at the last code commit:
    - the module is built from scratch;
    - H4 golden_py and golden_nat are IDENTICAL;
@@ -307,4 +339,16 @@ prefix are under `notes/decisions/`.
     - 10: lineage wording.
   - **Notes 11-13:** F4 and F11 labels corrected (smoke against production steps/s; measured against projected);
     costs updated.
-- Sol plan r2: pending.
+- **Sol plan r2 (`rust_port/advisor/shop10_plan_sol_r2.md`): DISAGREE.** r1 findings 2-5 and 7-13 were RESOLVED.
+  Two new blocking findings, both confirmed against the code:
+  - **3.** The recovered final counter was "the recorded value". It is now frozen as C + B x ceil((T - C) / B), with
+    the checkpoint bound and refusal fixtures added.
+  - **4.** A 10-deal readout cannot pair with the 300 panel references (`shop09_check.py:627-668`; shop09 prereg
+    `:260`). Acceptance is split into real non-panel jobs, with the readout expected to refuse, and synthetic 3 x 300
+    inputs for the whole chain.
+
+  Should-fix items, applied:
+  - **5.** One launcher policy (refuse overrides, pass fixed values), a separate recovery command, and `DRY=1`
+    implemented and tested at a candidate freeze commit.
+  - **6.** A durable recovery-attempt file written before the spawn, with a fixture for an early failure.
+- Sol plan r3: pending (the last round; if it does not AGREE, the plan goes to the owner).
