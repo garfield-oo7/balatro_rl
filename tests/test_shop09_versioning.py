@@ -67,7 +67,8 @@ def test_full_reevaluation_excludes_ov2_rows():
 def test_trained_version_registry_covers_ov2_models():
     for agent, path, _m, flags in reevaluate.ROWS:
         if flags.get("obs_version") == "v2":
-            assert reevaluate.TRAINED_OBS_VERSION[path] == "v1"
+            # shop10 (plan section 3): the shop10v continuations were trained on v2; every other model on v1
+            assert reevaluate.TRAINED_OBS_VERSION[path] == ("v2" if agent.startswith("shop10v_") else "v1"), agent
 
 
 @need_models
