@@ -3,8 +3,9 @@ many decisions had a hidden-information condition present, and how many decision
 computed at the same step.
 
 `ExposureWrapper(env)` wraps an obs v2 `evaluate.make_env` stack (ShopActionsWrapper outermost). After every reset and
-non-terminal step (one agent decision each) it counts:
-- `exposure_decisions`: decisions seen;
+non-terminal step it counts ("decisions" below means these observations):
+- `exposure_decisions`: non-terminal observations the stack returned (the reset and every non-terminal step: the
+  agent's decisions and, on arm AO, the rule's swap steps, which also go through `step`);
 - `exposure_conditions`: decisions with gate F on, gate J on, or a score suppression (Stone or tally) active;
 - `exposure_diff_any`: decisions whose v2 observation differs from the shadow v1 observation in any key;
 - `exposure_diff_core`: the same, ignoring the discard channels (L1's sample differs by construction) and column 11 of

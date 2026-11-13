@@ -106,7 +106,7 @@ def compare_job(job: dict, folder: Path, seeds: range) -> list[str]:
             if nz:
                 note(f"visits deal {s} visit {k}: arm A with {nz[0]} = {x[nz[0]]}")
     ident = json.loads((folder / "identity.json").read_text())
-    for k in ("model_sha256", "engine", "flags"):
+    for k in ("model_sha256", "engine", "flags", "obs"):     # shop09: "obs" (version, digest) absent on v1: None == None
         if job["identity"].get(k) != ident.get(k):
             note(f"identity {k}: new {job['identity'].get(k)} recorded {ident.get(k)}")
     added = sorted(set(job["identity"]) - set(ident))

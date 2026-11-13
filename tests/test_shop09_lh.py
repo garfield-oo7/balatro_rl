@@ -59,6 +59,8 @@ ACTIVE = ["L1_pile_order", "L1_pile_order_enhanced", "L5_stone_hand_single", "L5
 def test_lh_v2_active_invariance(name):
     a, b = _decide(name, "a"), _decide(name, "b")
     assert a["reason"] == "" and a["action"] is not None
+    kinds = {k[0] for k, _ in a["options"]}                  # Sol code r1.5: the search ran, both kinds compared
+    assert kinds == {"play", "discard"} and len(a["options"]) >= 2, a["options"]
     assert a == b, f"{name}: LH v2 differs between A and B\nA {a}\nB {b}"
 
 
@@ -67,23 +69,11 @@ def test_lh_v2_does_not_read_the_deal(name):
     assert _decide(name, "a", deal_for_lh=100000) == _decide(name, "a", deal_for_lh=100299)
 
 
-def test_lh_v1_reads_the_pile_order_red_evidence():
-    """The v1 LH on the same L1 pair: its per-option values differ (the leak LH v2 removes)."""
+def test_lh_v1_canonical_key_reads_private_metadata_red_evidence():
+    """v1 LH's canonical card key reads the whole card dict: on the twin fixture (identical public cards, different
+    private play counters) the v1 keys differ, so v1 can tell the twins apart; LH v2 orders by the public key. (v1
+    already canonicalizes ordinary pile permutations, so the L1 pair is not red evidence for LH.)"""
     r = H._route("v2")
-    fx = H.fixtures()["L1_pile_order"]
-    outs = []
-    for which in ("a", "b"):
-        S.run_prefix(r, fx)
-        r.inject(json.dumps((fx.edit_a if which == "a" else fx.edit_b)(copy.deepcopy(r.snap()))))
-        import rust_shop_state as rs3
-        d = rs3.snapshot_of(r.rw.cache).d
-        d2 = copy.deepcopy(d)
-        lh = lhr.LookaheadHand()
-        lh.start(1)
-        view, _ = lhr.player_view(d2)
-        outs.append([c["sort_id"] for c in view["areas"]["deck"]])
-    # v1's canonical order is the same multiset; the leak in v1 is the deal seed and the whole-dict key, shown by
-    # the twin fixture below
     fx = H.fixtures()["L6_twin_play_counters"]
     keys = []
     for which in ("a", "b"):

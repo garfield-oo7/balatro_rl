@@ -538,3 +538,28 @@ def test_resume_refuses_a_changed_obs_version():
     for a, old in ((a2, {"args": {}}), (a1, {"args": {"obs_version": "v2"}})):
         with pytest.raises(SystemExit):
             T.check_resume_obs_version(p, a, old)
+
+
+ALL_DOWN = {"X_house_first": (909484, [("boss", "bl_house"), ("step", SELECT)]),
+            "X_mark_pareidolia_first": (909485, [("boss", "bl_mark"), ("add", "j_pareidolia"), ("step", SELECT)])}
+
+
+@pytest.mark.parametrize("name", sorted(ALL_DOWN))
+def test_all_face_down_first_observation(name):
+    """Sol code r1.4: with every hand card face down (gate F), no candidate exists; v2 leaves the score fields 0 (v1
+    wrote best -1, below the Box's lower bound) and stays inside the observation space; Python = native."""
+    deal, prefix = ALL_DOWN[name]
+    fx = Fixture(name, deal, prefix)
+    p = S.member(_py("v2"), fx, "a")
+    g = _py("v2").game
+    assert all(c.face_down for c in g.hand) and len(list(g.hand)) > 0
+    hs = p["obs"]["hand_summary"]
+    assert not hs[0:26].any() and not hs[46:60].any(), hs[:26]
+    space = _py("v2").env.observation_space
+    for k, v in p["obs"].items():
+        assert space[k].contains(np.asarray(v)) or k in ("global", "hand_card", "pack_card", "shop_actions"), k
+    assert space["hand_summary"].contains(hs)
+    v1 = S.member(_py("v1"), fx, "a")["obs"]["hand_summary"]
+    assert v1[0] < 0                                                   # the v1 behaviour v2 corrects (red evidence)
+    n = S.member(_nat("v2"), fx, "a")
+    assert S.diff(p, n) == {}, S.diff(p, n)

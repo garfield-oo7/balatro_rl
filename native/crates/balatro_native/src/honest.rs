@@ -203,7 +203,7 @@ pub fn hand_summary(game: &Game, phase: Phase, bounds: Option<&Bounds>, out: &mu
 /// obs v2 (`honest_view.compute_honest_features_v2(live, phase, bounds, f_on=, allowed=)`), into `out` (zeroed by the
 /// caller): tallies by `public::deck_tallies` (Stones out; zero under gate F; the pile size always); in hand play
 /// (`bounds` is Some) the gaps over the face-up non-Stone cards even when scores are off, and the low-bound score
-/// fields only when `allowed`; `[60]` face-down cards / 8; the high-bound fields when `allowed` and there are combos.
+/// fields only when `allowed` and there are combos; `[60]` face-down cards / 8; the high-bound fields when `allowed` and there are combos.
 pub fn hand_summary_v2(
     game: &Game,
     bounds: Option<&Bounds>,
@@ -215,7 +215,8 @@ pub fn hand_summary_v2(
     let hand = game.gs.areas.hand();
     crate::public::deck_tallies(&mut f[..], game, f_on)?;
     if let Some(b) = bounds {
-        if allowed {
+        if allowed && !b.entries.is_empty() {
+            // no candidate (every hand card face down, gate F): score fields stay 0 (Sol code r1.4; v1 wrote -1 there)
             let need = &b.need;
             let minus1 = PyInt::from(-1i64);
             let mut best_per_type: Vec<(&str, &PyInt)> = Vec::new();

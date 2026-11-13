@@ -41,6 +41,10 @@ def main() -> None:
     p.add_argument("--panel-offset", type=int, default=100_000, help="the panel's first deal; rows must be exactly "
                    "deals offset..offset+299, one each (shop05 plan 4b, Sol plan r1.4)")
     a = p.parse_args()
+    v2 = ["ov2" in f"{n}_s1{s}".split("+")[1:] for n, s in ((a.arm, a.suffix), (a.base, a.base_suffix))]
+    if v2[0] != v2[1]:          # shop09 plan 5 (blast 1.6): no cross-version pair here; this reader reads no identity
+        raise SystemExit(f"{a.arm}_sK{a.suffix} vs {a.base}_sK{a.base_suffix}: an obs v2 (+ov2) side against an obs v1 "
+                         "side; the one pinned v2-vs-v1 comparison is scripts/shop09_check.py verdict")
     r = collections.defaultdict(dict)
     dup = collections.Counter()
     for row in csv.DictReader(open(a.data)):

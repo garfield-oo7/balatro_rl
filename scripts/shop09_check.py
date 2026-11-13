@@ -1,19 +1,21 @@
 """shop09 re-evaluation readout (notes/decisions/shop09_plan.md sections 5 and 6): the pinned v1 reference manifest, the
-validity of the new obs v2 cells, and the 6b rule. Plays nothing, trains nothing, never calls git, never reads a model
-file; writes only its manifest, its validity JSON and its readout folder.
+frozen expected identities of the six obs v2 cells, the validity of those cells, and the 6b rule. Plays nothing, trains
+nothing, never calls git; only `expect` reads model files (to hash them, through `rust_shop_panel.identity`). Writes
+only its manifest, its expected-identities file, its validity JSON and its readout folder.
 
     shop09_check.py manifest        --baseline-commit SHA [--data data/jackdaw_0.2.3]
                                     [--start-models notes/decisions/rust_port/shop05/start_models.sha256]
                                     [--out notes/decisions/rust_port/shop09/v1_reference_manifest.json] [--overwrite]
     shop09_check.py verify-manifest [--manifest M.json] [--data ...] [--start-models ...]
-    shop09_check.py validity        --results DIR/results.json [DIR2/results.json ...] --json-out V.json
-                                    [--seeds 300 --seed-offset 100000]
-    shop09_check.py verdict         --validity V.json [--results DIR/results.json ...] [--per-seed CSV]
-                                    [--baseline DIR] [--ownshop-name +ownshop] --out READOUT_DIR
+    shop09_check.py expect          --out notes/decisions/rust_port/shop09/expected_identities.json
+    shop09_check.py validity        --expected E.json --results DIR/results.json [DIR2/results.json ...]
+                                    --json-out V.json [--seeds 300 --seed-offset 100000]
+    shop09_check.py verdict         --validity V.json --expected E.json --results DIR/results.json [...]
+                                    [--per-seed CSV [--baseline DIR] [--ownshop-name +ownshop]] --out READOUT_DIR
                                     [--manifest M.json] [--data ...] [--start-models ...]
 
 The panel run: `rust_shop_panel.py --agents shop04c_s1+ov2 shop04c_s2+ov2 shop04c_s3+ov2 --arms A AO --fresh --out DIR`
-(or one --out per arm; every subcommand accepts several results.json files).
+(or one --out per arm; validity and verdict accept several results.json files).
 
 **manifest.** Pins the historical v1 references, per copy K = 1, 2, 3 (blast/README.md, arm-A correction):
 - AO reference: per_seed.csv rows `shop04c_sK+shopAO` (greedy) and the folder `shop_baseline/shop04c_sK+shopAO`;
@@ -29,18 +31,32 @@ from the same inputs is byte-identical. An existing manifest is never overwritte
 **verify-manifest.** Recomputes the manifest from --data and --start-models (default: the repo's) and the stored
 baseline commit, and refuses (exit 1, each mismatching field named) on any difference.
 
+**expect (Sol code r1 finding 1).** Writes `{"tool": "shop09_check expect", "cells": {cell name: identity}}` for the six
+cells, each identity exactly `rust_shop_panel.identity(*rust_shop_panel.agent_row(shop04c_sK+ov2), arm)`: model sha256,
+engine, flags, bell guard, recorder, AO config (AO cells) and the obs block with the v2 digest. Canonical formatting
+(sorted keys, indent 1, trailing LF), so the same code and models give the same bytes. The build runs it once, last, from
+the frozen clean clone, commits the file as notes/decisions/rust_port/shop09/expected_identities.json and puts its sha256
+in the pre-registration. A later change to the v2 implementation, engine, flags or AO changes an identity, so the old
+file refuses the new cells: a new digest needs an amendment and a new expected file.
+
 **validity (plan section 6; exit 0 PASS, 1 INVALID RUN).** Exactly one job per (shop04c_sK+ov2, arm) for K = 1-3 and
 arms A and AO, nothing else. Per cell: `shop07_check.validity` (deals exactly 100000-100299 once each, masked_taken 0, no
 dead end, one game_end row per deal and none truncated; for AO: steps = engine_steps = agent_steps + rule_swaps,
 rule_swaps = ao_swaps, firings = firing-log rows, every firing in Antes 3-8, no-op firings without swaps); the identity
-carries the v2 fields of `obs_version.V2_FIELDS` with eval_obs_version v2 and trained_obs_version v1; the name matches the
-provenance; a model sha256; AO's config in the AO cell only; both cells of a copy played by one model file. Writes a JSON
-with each cell's status, failures, provenance and per-deal blinds.
+carries the v2 fields of `obs_version.V2_FIELDS` with eval_obs_version v2 and trained_obs_version v1, and flags.obs_version
+equal to eval_obs_version; the name matches the provenance; a model sha256; AO's config in the AO cell only; both cells of
+a copy played by one model file; and the identity equals the --expected file's identity for that cell exactly (canonical
+JSON; a difference names the top-level keys). So all six cells carry the pinned v2 digest, engine, flags and AO config.
+Writes a JSON with the expected file's path and sha256 and, per cell, the status, failures, provenance, the canonical
+identity sha256 (`identity_sha256`, sha256 of sorted compact JSON) and the per-deal blinds. A missing or malformed --expected
+file (not JSON, another tool, a missing cell, a pin that fails the provenance checks) still writes a non-PASS JSON.
 
 **verdict (exit 0 KEEP_BASE, 2 ESCALATE_TO_OWNER, 1 refused).** Before computing anything it refuses, naming the reason:
-a manifest that does not verify; a validity JSON that is not shop09's, not on the panel, not PASS or missing a cell; no
-cell source; a missing copy or cell; missing, duplicate or extra deals; a cell whose provenance lacks eval_obs_version
-v2 or carries trained_obs_version other than v1, or whose name does not match it; a model sha256 that differs from the
+a manifest that does not verify; a validity JSON that is not shop09's, not on the panel, not PASS, missing a cell, or
+without the expected file's sha256 or a cell's identity_sha256; no --expected or no --results; an --expected file whose
+sha256 differs from the one validity used; --results files other than the ones validity examined (sha256); a missing copy
+or cell; missing, duplicate or extra deals; a cell whose provenance fails the validity provenance checks, differs from the
+expected identity or hashes to another identity_sha256 than validity stored; a model sha256 that differs from the
 manifest's for that copy; per-deal blinds that differ from the validated cell; sources that disagree; a reference that
 `obs_version.check_pair` refuses. Then, with v2 = `shop04c_sK+ov2+shopAO` and v1 = the pinned `shop04c_sK+shopAO`:
 D per deal = the mean over the three copies of (v2 blinds minus v1 blinds); mean D +/- 1.96 sd (ddof 1) / sqrt(300),
@@ -50,14 +66,17 @@ difference and CI, and one decision: ESCALATE_TO_OWNER when the lower CI end is 
 is printed as a descriptive readout, never a rule. The command line, the sha256 of every input file and the output are
 saved to --out (a new or empty folder).
 
-**Where the v2 cells are read from.** `--results`: the results.json that `rust_shop_panel.py --out DIR` writes once
-every job has finished. It is the merged form of the per-game cache lines (`DIR/ckpt/<agent>_<arm><tag>.jsonl`) and
+**Where the v2 cells are read from.** `--results` (required): the results.json that `rust_shop_panel.py --out DIR` writes
+once every job has finished. It is the merged form of the per-game cache lines (`DIR/ckpt/<agent>_<arm><tag>.jsonl`) and
 carries each job's agent, arm, identity and rows. The JSONL cache itself is not read: agent and arm exist there only in
 the file name, chunks carry `_partNofK` tags, and lines played under other thresholds can sit in the same file, so
-reading it would re-implement `run_job`'s filter. `--per-seed`: the greedy rows `shop04c_sK+ov2+shopAO` and
-`shop04c_sK+ov2` that `--record` writes, with each cell's provenance from `<baseline>/<folder>/identity.json` (folders
-`shop04c_sK+ov2+shopAO` and `shop04c_sK+ov2<ownshop-name>`). Either source, or both (then they must agree deal for deal
-and in identity). Both arms are required: an absent A cell refuses the verdict, as the plan halts on any incomplete cell.
+reading it would re-implement `run_job`'s filter. `--per-seed` (optional cross-check): the greedy rows
+`shop04c_sK+ov2+shopAO` and `shop04c_sK+ov2` that `--record` writes, with each cell's provenance from
+`<baseline>/<folder>/identity.json` (folders `shop04c_sK+ov2+shopAO` and `shop04c_sK+ov2<ownshop-name>`); each recorded
+identity, without the `model` and `thresholds` keys `record()` adds, must equal the expected identity, and its rows must
+equal the results' blinds deal for deal. There is no per-seed-only route (Sol code r1 finding 2): matching final blinds
+do not tie recorded rows to the run validity examined, so the hash-bound results files are always the source. Both arms
+are required: an absent A cell refuses the verdict, as the plan halts on any incomplete cell.
 """
 from __future__ import annotations
 
@@ -87,6 +106,7 @@ DEFAULT_DATA = ROOT / "data" / "jackdaw_0.2.3"
 DEFAULT_START_MODELS = ROOT / "notes" / "decisions" / "rust_port" / "shop05" / "start_models.sha256"
 DEFAULT_MANIFEST = ROOT / "notes" / "decisions" / "rust_port" / "shop09" / "v1_reference_manifest.json"
 MANIFEST_TOOL, VALIDITY_TOOL = "shop09_check manifest", "shop09_check validity"
+EXPECT_TOOL = "shop09_check expect"
 
 
 class Refused(Exception):
@@ -111,6 +131,11 @@ def v2_agent(k: int) -> str:
 def cell_name(agent: str, arm: str) -> str:
     """The row name of a panel job: `<agent>+shop<arm>` for AO, the agent for A (`rust_shop_panel.record`)."""
     return agent if arm == "A" else f"{agent}+shop{arm}"
+
+
+def cell_names() -> list[str]:
+    """The six v2 cell names, copy by copy, A before AO."""
+    return [cell_name(v2_agent(k), arm) for k in COPIES for arm in ARMS]
 
 
 def rel(p: Path) -> str:
@@ -313,6 +338,99 @@ def cmd_verify_manifest(a) -> int:
     return 0
 
 
+# ------------------------------------------------------------------------------------------------ expected identities
+_ABSENT = object()
+
+
+def canonical(x) -> str:
+    """Canonical JSON text (sorted keys, compact): the form identities are compared and hashed in."""
+    return json.dumps(x, sort_keys=True, separators=(",", ":"))
+
+
+def identity_sha256(ident) -> str:
+    """sha256 of an identity's canonical JSON (`obs_version.canonical_sha256`); stored by validity as `identity_sha256`."""
+    return ov.canonical_sha256(ident)
+
+
+def differing_keys(got, want) -> list[str]:
+    """The top-level keys whose values differ in canonical JSON, a key present on one side only included; ['<not a
+    dict>'] when either side is not a dict."""
+    if not isinstance(got, dict) or not isinstance(want, dict):
+        return [] if canonical(got) == canonical(want) else ["<not a dict>"]
+    return sorted(k for k in set(got) | set(want)
+                  if (got.get(k, _ABSENT) is _ABSENT) != (want.get(k, _ABSENT) is _ABSENT)
+                  or (k in got and k in want and canonical(got[k]) != canonical(want[k])))
+
+
+def identity_mismatch(label: str, got, want) -> list[str]:
+    """[] when `got` equals the expected identity `want` exactly (canonical JSON), else one reason naming the keys."""
+    if canonical(got) == canonical(want):
+        return []
+    return [f"{label}: identity differs from the expected identity in {differing_keys(got, want)}"]
+
+
+def expected_identities() -> dict:
+    """The expected-identities document: each cell's `rust_shop_panel.identity` as the panel computes it now (hashes
+    the model files; needs the engine)."""
+    import rust_shop_panel as rsp                    # only here: the other subcommands must not need the engine
+    cells = {}
+    for k in COPIES:
+        model_path, flags = rsp.agent_row(v2_agent(k))
+        for arm in ARMS:
+            cells[cell_name(v2_agent(k), arm)] = rsp.identity(model_path, dict(flags), arm)
+    return {"tool": EXPECT_TOOL, "cells": cells}
+
+
+def expected_text(doc: dict) -> str:
+    """Canonical file form of the expected-identities document (as the manifest: sorted keys, indent 1, trailing LF)."""
+    return json.dumps(doc, indent=1, sort_keys=True) + "\n"
+
+
+def load_expected(path: Path) -> tuple[dict, str]:
+    """(the cells {name: identity}, the file's sha256) of an expected-identities file; Refused on any problem."""
+    if not path.exists():
+        raise Refused(f"--expected {rel(path)}: not found")
+    raw = path.read_bytes()
+    try:
+        doc = json.loads(raw)
+    except (json.JSONDecodeError, UnicodeDecodeError) as e:
+        raise Refused(f"--expected {rel(path)}: not JSON ({e})") from None
+    if not isinstance(doc, dict) or doc.get("tool") != EXPECT_TOOL:
+        raise Refused(f"--expected {rel(path)}: not a {EXPECT_TOOL} file")
+    cells = doc.get("cells")
+    if not isinstance(cells, dict):
+        raise Refused(f"--expected {rel(path)}: no cells")
+    want = set(cell_names())
+    bad = [f"--expected {rel(path)}: no cell {n}" for n in sorted(want - set(cells))]
+    bad += [f"--expected {rel(path)}: unexpected cell {n}" for n in sorted(set(cells) - want)]
+    bad += [f"--expected {rel(path)}: cell {n} is not an identity object" for n in sorted(want & set(cells))
+            if not isinstance(cells[n], dict)]
+    if bad:
+        raise Refused(bad)
+    for n in cell_names():                           # the pin itself must be a v2 identity of the right arm
+        bad += [f"--expected {rel(path)}: {r}" for r in provenance_failures(n, "AO" if n.endswith("+shopAO") else "A", cells[n])]
+    if bad:
+        raise Refused(bad)
+    return cells, hashlib.sha256(raw).hexdigest()
+
+
+def cmd_expect(a) -> int:
+    out = resolve(a.out)
+    doc = expected_identities()
+    bad = [r for n in cell_names() for r in provenance_failures(n, "AO" if n.endswith("+shopAO") else "A", doc["cells"][n])]
+    if bad:
+        print("\n".join(f"REFUSED {r}" for r in bad) + "\nexpect: not written")
+        return 1
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(expected_text(doc))
+    for n in cell_names():
+        c = doc["cells"][n]
+        print(f"{n}: model {c['model_sha256'][:16]}, v2 digest {str(ov.obs_fields(c).get('v2_digest'))[:16]}, "
+              f"identity {identity_sha256(c)[:16]}")
+    print(f"expected identities written: {rel(out)} (sha256 {sha256_file(out)})")
+    return 0
+
+
 # ------------------------------------------------------------------------------------------------ validity
 def load_results(paths: list[str]) -> tuple[list[dict], list[dict]]:
     """(every job of every file, [{path, sha256}] of the files)."""
@@ -363,25 +481,42 @@ def provenance_failures(name: str, arm: str, ident: dict | None) -> list[str]:
         bad.append(f"{name}: identity has no model_sha256")
     if ("ao" in ident) != (arm == "AO"):
         bad.append(f"{name}: identity {'lacks' if arm == 'AO' else 'carries'} AO's config")
+    flags = ident.get("flags")
+    flag_v = flags.get("obs_version") if isinstance(flags, dict) else None
+    if flag_v != f.get(ov.EVAL):                    # Sol code r1 finding 1: the played flag and the label must agree
+        bad.append(f"{name}: flags.obs_version {flag_v!r} differs from {ov.EVAL} {f.get(ov.EVAL)!r}")
     return bad
 
 
-def cell_validity(job: dict, seeds: range) -> list[str]:
+def cell_validity(job: dict, seeds: range, expected: dict) -> list[str]:
     import shop07_check as s7                      # shop07 plan section 5 checks, name-agnostic (shop07_check.py:173-203)
     name = cell_name(job["agent"], job["arm"])
     try:
         bad = s7.validity(job, seeds)
     except (KeyError, TypeError, ValueError) as e:
         bad = [f"{name}: malformed job, a field shop07_check.validity reads is missing or wrong ({e!r})"]
-    return bad + provenance_failures(name, job["arm"], job.get("identity"))
+    return (bad + provenance_failures(name, job["arm"], job.get("identity"))
+            + identity_mismatch(name, job.get("identity"), expected[name]))
 
 
 def cmd_validity(a) -> int:
     jobs, files = load_results(a.results)
     seeds = range(a.seed_offset, a.seed_offset + a.seeds)
-    cells, bad = structure(jobs)
-    out = {"tool": VALIDITY_TOOL, "results": files, "seeds": [seeds.start, seeds.stop], "structure_failures": list(bad),
+    epath = resolve(a.expected)
+    out = {"tool": VALIDITY_TOOL, "results": files, "seeds": [seeds.start, seeds.stop], "structure_failures": [],
+           "expected": {"path": rel(epath), "sha256": sha256_file(epath) if epath.exists() else None},
            "cells": {}, "status": "INVALID RUN"}
+    try:
+        expected, _ = load_expected(epath)
+    except Refused as e:                           # fail closed: a non-PASS JSON replaces any earlier one
+        out["structure_failures"] = [f"REFUSED {r}" for r in e.reasons]
+        p = resolve(a.json_out)
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text(json.dumps(out, indent=1, sort_keys=True) + "\n")
+        print("\n".join(out["structure_failures"]) + "\nvalidity: FAIL (no usable --expected file; nothing checked)")
+        return 1
+    cells, bad = structure(jobs)
+    out["structure_failures"] = list(bad)
     lines = []
     for k in COPIES if cells else ():
         shas = {(cells[(k, arm)].get("identity") or {}).get("model_sha256") for arm in ARMS}
@@ -391,11 +526,12 @@ def cmd_validity(a) -> int:
         for arm in ARMS:
             job = cells[(k, arm)]
             name = cell_name(job["agent"], arm)
-            b = cell_validity(job, seeds)
+            b = cell_validity(job, seeds, expected)
             ev, tv = ov.versions(job.get("identity"))
             out["cells"][name] = {"copy": k, "agent": job["agent"], "arm": arm, "valid": not b, "failures": b,
                                   "games": len(job.get("rows", [])), "model_sha256": (job.get("identity") or {}).get("model_sha256"),
                                   "eval_obs_version": ev, "trained_obs_version": tv,
+                                  "identity_sha256": identity_sha256(job.get("identity")),
                                   "blinds": {str(int(r["seed"])): r["blinds"] for r in job.get("rows", [])}}
             rows = job.get("rows", [])
             lines.append(f"{name}: {'valid' if not b else f'INVALID ({len(b)} failures)'}; games {len(rows)}, masked_taken "
@@ -509,6 +645,11 @@ def load_validity(path: Path, inputs: dict) -> dict:
             elif not c.get("valid"):
                 if V.get("status") == "PASS":
                     bad.append(f"INVALID cell {name} in a PASS validity JSON")
+            elif not isinstance(c.get("identity_sha256"), str) or not c["identity_sha256"]:
+                bad.append(f"validity JSON cell {name} has no identity_sha256 (an old or edited validity JSON)")
+    e = V.get("expected")
+    if not isinstance(e, dict) or not isinstance(e.get("sha256"), str) or not e["sha256"]:
+        bad.append("validity JSON records no --expected sha256 (an old or edited validity JSON)")
     if bad:
         raise Refused(bad)
     return V
@@ -526,16 +667,29 @@ def verdict(a, inputs: dict) -> tuple[list[str], str]:
     inputs[rel(start_models)] = sha256_file(start_models)
     V = load_validity(resolve(a.validity), inputs)
 
-    # the v2 cells, from either source or both
-    if not a.results and not a.per_seed:
-        raise Refused("no v2 cell source: give --results and/or --per-seed")
+    # the frozen expected identities, bound to the file validity used
+    req = []
+    if not a.expected:
+        req.append("--expected is required (the frozen expected identities, Sol code r1 finding 1)")
+    if not a.results:
+        req.append("--results is required: the per-seed-only route is removed (Sol code r1 finding 2); --per-seed is "
+                   "only a cross-check beside the hash-bound results files validity examined")
+    if req:
+        raise Refused(req)
+    epath = resolve(a.expected)
+    expected, esha = load_expected(epath)
+    inputs[rel(epath)] = esha
+    if esha != V["expected"]["sha256"]:
+        raise Refused(f"--expected {rel(epath)} (sha256 {esha[:16]}) is not the expected-identities file validity used "
+                      f"({V['expected'].get('path')}, sha256 {V['expected']['sha256'][:16]})")
+
+    # the v2 cells: --results always, --per-seed as an optional cross-check
     sources, bad = [], []
-    if a.results:
-        cells, files, b = cells_from_results(a.results, inputs)
-        bad += b
-        if sorted(f["sha256"] for f in files) != sorted(f["sha256"] for f in V.get("results", [])):
-            bad.append("validity was computed on other results files than --results (sha256 differ)")
-        sources.append(("--results", cells))
+    cells, files, b = cells_from_results(a.results, inputs)
+    bad += b
+    if sorted(f["sha256"] for f in files) != sorted(f["sha256"] for f in V.get("results", [])):
+        bad.append("validity was computed on other results files than --results (sha256 differ)")
+    sources.append(("--results", cells))
     if a.per_seed:
         ps = resolve(a.per_seed)
         baseline = resolve(a.baseline) if a.baseline else ps.parent / "shop_baseline"
@@ -552,29 +706,43 @@ def verdict(a, inputs: dict) -> tuple[list[str], str]:
         for name in sorted(x):
             if not same_pairs(x[name]["pairs"], y[name]["pairs"]):
                 bad.append(f"{name}: --results and --per-seed blinds differ")
-            if x[name]["prov"] != y[name]["prov"]:
-                bad.append(f"{name}: --results identity differs from the recorded identity.json")
+            if canonical(x[name]["prov"]) != canonical(y[name]["prov"]):
+                bad.append(f"{name}: --results identity differs from the recorded identity.json in "
+                           f"{differing_keys(y[name]['prov'], x[name]['prov'])}")
+
+    # every source: provenance, the expected identity, validity's identity hash, the model hash, the validated blinds
+    # (collected with the reasons above, so each is named)
+    for label, src in sources:
+        for name, c in sorted(src.items()):
+            k = c["copy"]
+            what = f"{label} {name}" + (" (recorded identity.json)" if label == "--per-seed" else "")
+            bad += [f"{label} {r}" for r in provenance_failures(name, c["arm"], c["prov"])]
+            bad += identity_mismatch(what, c["prov"], expected[name])
+            if identity_sha256(c["prov"]) != V["cells"][name]["identity_sha256"]:
+                bad.append(f"{what}: canonical identity sha256 {identity_sha256(c['prov'])[:16]} differs from the "
+                           f"validated cell's {V['cells'][name]['identity_sha256'][:16]}")
+            want = m["copies"][str(k)]["model_sha256"]
+            got = (c["prov"] or {}).get("model_sha256")
+            if got != want:
+                bad.append(f"{name}: model sha256 {str(got)[:16]} differs from the manifest's copy {k} model {want[:16]}")
+            validated = V["cells"][name]["blinds"]
+            blinds = {s: float(b) for s, b in c["pairs"]}
+            off = [s for s in PANEL if validated.get(str(s)) is None or float(validated[str(s)]) != blinds.get(s)]
+            if off:
+                bad.append(f"{label} {name}: per-deal blinds differ from the validated cell on {len(off)} deals "
+                           f"(first {off[0]})")
     if bad:
         raise Refused(bad)
     cells = sources[0][1]
 
-    # provenance, model hash, binding to the validated cells, and the pairing check against the pinned reference
+    # the pairing check against the pinned reference
     pinned = pinned_names(m)
     v2, ref = {}, {}
     ref_rows = read_greedy(data / "per_seed.csv")
     inputs[rel(data / "per_seed.csv")] = sha256_file(data / "per_seed.csv")
     for name, c in sorted(cells.items()):
         k, arm = c["copy"], c["arm"]
-        bad += provenance_failures(name, arm, c["prov"])
-        want = m["copies"][str(k)]["model_sha256"]
-        got = (c["prov"] or {}).get("model_sha256")
-        if got != want:
-            bad.append(f"{name}: model sha256 {str(got)[:16]} differs from the manifest's copy {k} model {want[:16]}")
-        validated = V["cells"][name]["blinds"]
         blinds = {s: float(b) for s, b in c["pairs"]}
-        off = [s for s in PANEL if validated.get(str(s)) is None or float(validated[str(s)]) != blinds.get(s)]
-        if off:
-            bad.append(f"{name}: per-deal blinds differ from the validated cell on {len(off)} deals (first {off[0]})")
         r = m["copies"][str(k)]["refs"][arm]
         ident_p = data / "shop_baseline" / Path(r["folder"]).name / "identity.json"
         inputs[rel(ident_p)] = sha256_file(ident_p)
@@ -591,7 +759,7 @@ def verdict(a, inputs: dict) -> tuple[list[str], str]:
     # the statistic (plan section 6b): D per deal = mean over copies of (v2 + AO minus v1 + shopAO)
     panel = list(PANEL)
     lines = [f"manifest {rel(mpath)} verified (baseline commit {m['baseline_commit']}); validity PASS; "
-             f"cells from {', '.join(label for label, _ in sources)}"]
+             f"six identities equal {rel(epath)} (sha256 {esha[:16]}); cells from {', '.join(label for label, _ in sources)}"]
     diffs = []
     for k in COPIES:
         d = np.array([v2[(k, "AO")][s] - ref[(k, "AO")][s] for s in panel])
@@ -659,7 +827,10 @@ def main(argv: list[str] | None = None) -> int:
     s = sub.add_parser("verify-manifest")
     pinned_inputs(s)
     s.add_argument("--manifest", default=str(DEFAULT_MANIFEST))
+    s = sub.add_parser("expect")
+    s.add_argument("--out", required=True, help="the expected-identities JSON to write")
     s = sub.add_parser("validity")
+    s.add_argument("--expected", required=True, help="the JSON of `shop09_check.py expect` (the frozen pin)")
     s.add_argument("--results", nargs="+", required=True, help="results.json of rust_shop_panel.py --out DIR")
     s.add_argument("--seeds", type=int, default=len(PANEL))
     s.add_argument("--seed-offset", type=int, default=PANEL.start)
@@ -668,15 +839,16 @@ def main(argv: list[str] | None = None) -> int:
     pinned_inputs(s)
     s.add_argument("--manifest", default=str(DEFAULT_MANIFEST))
     s.add_argument("--validity", required=True, help="the JSON of `shop09_check.py validity`")
-    s.add_argument("--results", nargs="*", default=[], help="results.json of the v2 panel run(s)")
-    s.add_argument("--per-seed", default=None, help="per_seed.csv holding the recorded v2 rows")
+    s.add_argument("--expected", default=None, help="required: the expected-identities file validity used")
+    s.add_argument("--results", nargs="*", default=[], help="required: results.json of the v2 panel run(s) validity examined")
+    s.add_argument("--per-seed", default=None, help="optional cross-check: per_seed.csv holding the recorded v2 rows")
     s.add_argument("--baseline", default=None, help="shop_baseline folder of the v2 identities (default: beside --per-seed)")
     s.add_argument("--ownshop-name", default="+ownshop", help="arm A's folder suffix used by --record")
     s.add_argument("--out", required=True, help="readout folder (new or empty)")
     a = p.parse_args(argv)
     a.argv = argv
-    return {"manifest": cmd_manifest, "verify-manifest": cmd_verify_manifest, "validity": cmd_validity,
-            "verdict": cmd_verdict}[a.cmd](a)
+    return {"manifest": cmd_manifest, "verify-manifest": cmd_verify_manifest, "expect": cmd_expect,
+            "validity": cmd_validity, "verdict": cmd_verdict}[a.cmd](a)
 
 
 if __name__ == "__main__":

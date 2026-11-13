@@ -161,8 +161,8 @@ def compute_honest_features_v2(live, phase: str, bounds, *, f_on: bool, allowed:
     deck_tallies(f, list(_game(live).deck), f_on)
     if bounds is not None:
         view = [adapt(c) for c in hand if not is_hidden(c)]
-        if allowed:
-            need, combos = bounds
+        if allowed and bounds[1]:      # no candidate (every hand card face down, gate F): score fields stay 0 (Sol code r1.4;
+            need, combos = bounds         # v1 wrote best -1 there, below the Box's lower bound)
             best_per_type: dict[str, int] = {}
             best_score, best_type = -1, "High Card"
             for _, lo, _, htype in combos:
