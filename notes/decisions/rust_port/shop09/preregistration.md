@@ -1,6 +1,6 @@
 # shop09 pre-registration: obs v2 re-evaluation of the shop04c finals (the 6b A step)
 
-Status: **DRAFT for the Sol freeze review.** It becomes frozen at the commit that records the freeze row in
+Status: **FROZEN** (Sol freeze review r2 AGREE; gate I.2 passed at 6418284). Frozen at the commit that records the freeze row in
 `notes/decisions/jackdaw_rust_upgrade_campaign.tsv`; after that this file is not edited (corrections go in campaign-log
 rows and the write-up). Plan: `notes/decisions/shop09_plan.md` (owner-approved 13 Nov 2026 at fc65ff9, recorded at
 4543c98, all section-10 decisions as recommended). Section A below copies plan sections 2-6 verbatim; sections B-H are
