@@ -1,16 +1,19 @@
-# Handoff (updated 12 Nov 2026 by the shop09 questions thread)
+# Handoff (updated 13 Nov 2026 by the shop09 questions thread)
 
-## Current: round 10 asked, waiting on the owner; nothing built or run
-- shop08 is CLOSED (section below). This thread owns plan step 11: facts -> one round -> plan -> Sol council -> owner
-  approval -> launch a build thread.
-- Facts: `notes/decisions/shop09_facts.md` (swap-trace read with awk: every undo is in a cap-hit visit, each one a
-  two-state loop that only the cap ends; kept moves never raised AO's S; failure profile; levers tried; win ceiling 1-2%;
-  resolution +/-0.11 test-time vs +/-0.31 trained; LH+AO 2x2 on the shop04c finals needs one new cell).
-- Round 10 (7 questions): `notes/decisions/owner_questions.md` "Round 10". Recommendations: Q1 A (LH+AO measurement, no
-  training), Q2 A (park learned reordering, no cap raise), Q3 A (shop04c finals), Q4 A, Q5 D, Q6 C, Q7 free answer.
-  Questions advisor: built-in advisor tool (Fable).
-- Next: record answers; write `notes/decisions/shop09_plan.md` if a pass is chosen; fresh Sol plan council; owner
-  approval; then launch the build thread (Opus 5.5 medium). Machines: nothing runs; Mac `~/jru/wt_launch` clean at 4bbcc87.
+## Current: round 10 answered; Q6 = fix hidden information first; audit found 5 leaks; follow-up 6b open
+- Round 10 (`owner_questions.md` "Round 10"): Q1-Q5 as recommended (LH+AO measurement on shop04c finals, after Q6;
+  reordering parked, cap 10; training allowed in the pass after the measurement; copies costed when training is planned);
+  Q6 = A, fix first; 6a = A; Q7 open (refining).
+- Sol honesty audit r1 (`advisor/rust_port/shop09_honesty_audit_sol_r1.md`; facts `shop09_facts.md` section 8): the
+  legacy-preview claim was wrong; 5 other leaks confirmed on both routes (discard-menu sampling by real deck order; Amber
+  Acorn joker order in previews; exact draw-pile tallies after face-down deals; discard histogram of face-down discards;
+  Stone base rank/suit), 1 suspected (table subsampling seeded by the deal seed on panel resets).
+- Open: follow-up 6b (models after the fix; rec A). Then: fix plan `notes/decisions/shop09_plan.md` (fixes in our own
+  layer on both routes, per-channel invariance tests, route parity, an observation version in cache identity and agent
+  names, LH/AO checked for the same channels, S9 runtime check, record corrections for entry 48 and the results card),
+  Sol plan council, owner approval, then the build thread. The LH+AO 2x2 must rerun all four cells under the fixed
+  observation (decided in the measurement plan).
+- Machines: nothing runs; Mac `~/jru/wt_launch` clean at 4bbcc87.
 
 The shop08 build-thread handoff follows, unchanged.
 
