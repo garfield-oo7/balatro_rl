@@ -371,7 +371,7 @@ def test_trainer_propagates_obs_version():
     assert "obs_version" not in vars(a1) and T.obs_version(a1) == "v1"     # v1 manifests unchanged (no new key)
     a1.honest_menu = True
     prov1 = T.native_provenance(a1)
-    assert not {"obs_version", "obs_v2_version", "s9_seed"} & set(prov1)
+    assert not {"obs_version", "obs_v2_version", "s9_seed", "v2_digest"} & set(prov1)
     env = T.native_vec_env(a1, "TRAINP")
     assert [env._vec.obs_version(i) for i in range(2)] == ["v1", "v1"]  # noqa: SLF001
     env.close()
@@ -384,6 +384,8 @@ def test_trainer_propagates_obs_version():
     prov2 = T.native_provenance(a2)
     assert prov2["obs_version"] == "v2" and prov2["obs_v2_version"] == int(_native.OBS_V2_VERSION) >= 1
     assert prov2["s9_seed"] == 909309
+    import public_view as pv
+    assert prov2["v2_digest"] == pv.digest()
     with pytest.raises(SystemExit):
         T.check_args(p, p.parse_args(["--honest-menu", "--obs-version", "v2"]))
 

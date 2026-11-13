@@ -100,12 +100,22 @@ def test_v2_identity_block_and_name_check():
     assert ident != v1                                          # a v1 cache line can never match a v2 identity
 
 
-def test_record_refuses_arm_a_export_for_v1_agents(tmp_path):
+def test_record_refuses_arm_a_export_for_v1_agents_before_any_write(tmp_path):
     import rust_shop_panel as rsp
-    res = [{"agent": "shop04c_s1", "arm": "A", "model": "m", "identity": {"flags": {}}, "rows": [], "events": [],
-            "hand_events": [], "blinds": [], "hands": [], "game_end": [], "af_changes": [], "af_sales": []}]
+    blank = {"model": "m", "identity": {"flags": {}}, "rows": [], "events": [], "hand_events": [], "blinds": [], "hands": [],
+             "game_end": [], "af_changes": [], "af_sales": [], "ao_log": []}
+    res = [{"agent": "shop04c_s1+ov2", "arm": "AO", **blank}, {"agent": "shop04c_s1", "arm": "A", **blank}]
+    out = tmp_path / "data"
     with pytest.raises(SystemExit, match="ov2 agents only"):
-        rsp.record(res, {}, "", out=tmp_path, export_a=True)
+        rsp.record(res, {}, "", out=out, export_a=True)
+    assert not out.exists()                                    # refused before the first folder was written
+
+
+@need_models
+def test_lh2_arm_needs_an_ov2_agent():
+    import rust_shop_panel as rsp
+    with pytest.raises(SystemExit, match="LH2 needs an obs v2 agent"):
+        rsp.run_job(("shop04c_s1", "LH2", 1, 909995, {}))
 
 
 def test_digest_is_stable_and_covers_constants(monkeypatch):

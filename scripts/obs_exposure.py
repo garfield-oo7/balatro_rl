@@ -20,9 +20,10 @@ import copy
 
 import gymnasium as gym
 import numpy as np
+from shop_view import CARD as SHOP_CARD
 
 CARD_TP = 11
-SHOP_CARD_TP = 43 + 11
+SHOP_CARD_TP = SHOP_CARD.start + CARD_TP   # times_played inside the shop CARD block (a card row)
 DISCARD_KEYS = ("menu_discard", "menu_discard_ratio")
 FIELDS = ("exposure_decisions", "exposure_conditions", "exposure_diff_any", "exposure_diff_core")
 

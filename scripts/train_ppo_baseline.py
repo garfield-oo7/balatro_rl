@@ -461,8 +461,11 @@ def native_provenance(args) -> dict:
             "native_dirty": bool(run("git", "status", "--porcelain", "native")), "jackdaw_source_commit": bn.JACKDAW_SHA,
             "threads": args.native_threads or min(args.n_envs, 4)}
     if obs_version(args) != "v1":                  # shop09 plan 5: versions in identity only for v2 (v1 by absence)
-        prov.update(obs_version=obs_version(args), obs_v2_version=int(getattr(_native, "OBS_V2_VERSION", 0)),
-                    s9_seed=int(getattr(_native, "S9_SEED", -1)))
+        import public_view as pv                   # the v2 digest binds the Python and native v2 sources (plan 5)
+        if not (hasattr(_native, "OBS_V2_VERSION") and int(_native.S9_SEED) == pv.S9_SEED):
+            raise SystemExit("--obs-version v2: the balatro_native module has no obs v2 (rebuild it from this commit)")
+        prov.update(obs_version=obs_version(args), obs_v2_version=int(_native.OBS_V2_VERSION), s9_seed=int(_native.S9_SEED),
+                    v2_digest=pv.digest())
     return prov
 
 

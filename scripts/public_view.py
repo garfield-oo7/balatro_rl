@@ -40,8 +40,8 @@ from rust_view import RANK_ID, RANK_NOMINAL, adapt
 OBS_VERSIONS = ("v1", "v2")
 GATED_BOSSES = frozenset({"bl_wheel", "bl_house", "bl_mark", "bl_fish"})
 STONE = "m_stone"
-#: jokers whose effect can expose a Stone's hidden base inside a previewed play (plan section 2; static audit
-#: notes/decisions/rust_port/shop09/stone_audit.md decides the final set)
+#: jokers whose effect can expose a Stone's hidden base inside a previewed play (plan section 2; the static audit
+#: notes/decisions/rust_port/shop09/stone_audit.md confirmed this set, B1/B2)
 STONE_SUPPRESS = frozenset({"j_vampire", "j_midas_mask"})
 #: jokers that score from a full-deck tally of enhancements (jackdaw-core cards.rs:324-332, joker/api.rs:205-218)
 TALLY_SUPPRESS = frozenset({"j_steel_joker", "j_stone", "j_drivers_license"})
@@ -155,10 +155,8 @@ def check_fail_closed(game, hand, f_on: bool) -> None:
 
 
 def _play_area(game) -> list:
-    try:
-        return list(game._view("play") or [])  # noqa: SLF001
-    except Exception:  # noqa: BLE001
-        return []
+    """The play area's cards (jackdaw Game._view; native reads areas.play()). No fallback: a failed read raises."""
+    return list(game._view("play") or [])  # noqa: SLF001
 
 
 def owns_stone(game, hand) -> bool:
@@ -439,15 +437,24 @@ __all__ = ["FaceDownOutsideGate", "GATED_BOSSES", "OBS_VERSIONS", "S9_SEED", "ST
 #: identity; a change to any of them after the freeze gives a new digest, so cached games are refused)
 V2_SOURCES = ("public_view.py", "hand_features.py", "honest_view.py", "discard_menu.py", "hand_combos.py", "compat_env.py",
               "rust_shop_view.py", "obs_exposure.py", "evaluate.py", "balatro_wrappers.py", "rust_score.py", "rust_view.py")
+#: the native route's crate sources (the training mirror, native/crates/balatro_native/src/*.rs, sorted): one digest binds both
+#: routes, so a native-trained v2 model and its Python-route evaluation name the same v2 implementation
+NATIVE_SRC = "native/crates/balatro_native/src"
 
 
 def digest() -> str:
-    """sha256 over the v2 source files (name and bytes, in V2_SOURCES order) and the v2 constants."""
+    """sha256 over the v2 source files (name and bytes: V2_SOURCES in order, then the native crate sources sorted) and
+    the v2 constants."""
     import hashlib
     from pathlib import Path
     here = Path(__file__).resolve().parent
     h = hashlib.sha256()
     for name in V2_SOURCES:
         h.update(name.encode() + b"\0" + (here / name).read_bytes() + b"\0")
+    rs = sorted((here.parent / NATIVE_SRC).glob("*.rs"))
+    if not rs:
+        raise FileNotFoundError(f"v2 digest: no native sources under {here.parent / NATIVE_SRC}")
+    for p in rs:
+        h.update(f"{NATIVE_SRC}/{p.name}".encode() + b"\0" + p.read_bytes() + b"\0")
     h.update(repr((sorted(GATED_BOSSES), sorted(STONE_SUPPRESS), sorted(TALLY_SUPPRESS), S9_SEED)).encode())
     return h.hexdigest()

@@ -168,9 +168,11 @@ def run_job(job: tuple, ckpt: str | None = None, tag: str = "", offer_log: bool 
     from sb3_contrib import MaskablePPO
     model_path, flags = agent_row(agent)
     ident = identity(model_path, flags, arm)
+    import obs_version as ov
     v2 = flags.get("obs_version", "v1") != "v1"
-    if v2 or "+ov2" in agent:                            # shop09: the name must match the provenance (obs_version.py)
-        import obs_version as ov
+    if arm == "LH2" and not v2:                         # shop09 plan 3: LH v2 runs on obs v2 only
+        raise SystemExit(f"{agent}: arm LH2 needs an obs v2 agent (+ov2)")
+    if v2 or ov.has_ov2(agent):                         # shop09: the name must match the provenance (obs_version.py)
         ov.name_matches_provenance(agent, ident)
     done: dict[int, dict] = {}
     path = None
@@ -307,9 +309,10 @@ def summarize(res: dict) -> dict:
            if res["arm"] == "AO" else {}),
         **({"ao_games_changed": sum(1 for r in rows if r.get("ao_changing_firings", 0) > 0),
             "truncated": sum(1 for g in res.get("game_end", []) if g.get("outcome") == "truncated")}
-           if res["arm"] in ("AO", "LH") else {}),
+           if res["arm"] in ("AO", "LH", "LH2") else {}),
         **({f"lh_{k}": sum(r.get(f"lh_{k}", 0) for r in rows) for k in ("decisions", "replaced", "changed", "face_down")}
-           if res["arm"] == "LH" else {}),
+           if res["arm"] in ("LH", "LH2") else {}),
+        **({"lh_stepped_aside": sum(r.get("lh_stepped_aside", 0) for r in rows)} if res["arm"] == "LH2" else {}),
         **{f"score_{k}": sum(r.get(f"score_{k}", 0) for r in rows) for k in rss.SCORE_CHECK},
         **({k: sum(r.get(k, 0) for r in rows) for k in ("exposure_decisions", "exposure_conditions", "exposure_diff_any",
                                                         "exposure_diff_core")}
@@ -340,6 +343,10 @@ def record(results: list[dict], th: dict, entry: str, out: Path | None = None, o
     import reevaluate
     from balatro_wrappers import engine_label
     out = out or reevaluate.data_dir()
+    import obs_version as ov
+    bad = [r["agent"] for r in results if export_a and r["arm"] == "A" and not ov.has_ov2(r["agent"])]
+    if bad:                                              # shop09: only +ov2 agents export arm A (never a v1 plain row);
+        raise SystemExit(f"{bad}: --export-arm-a is for +ov2 agents only")   # checked before anything is written
     out.mkdir(parents=True, exist_ok=True)
     taken = [str(f) for r in results if (f := baseline_folder(out, r["agent"], r["arm"], ownshop)).exists()]
     if taken and not overwrite:
@@ -362,7 +369,7 @@ def record(results: list[dict], th: dict, entry: str, out: Path | None = None, o
         if r["arm"] == "AO":                             # shop07: AO's firing log, its arm only
             import joker_order_rule as jor
             _write_csv(d / "ao_firings.csv", r["ao_log"], jor.FIRING_COLUMNS)
-        if r["arm"] == "LH":                             # shop07: LH's decision log, its arm only
+        if r["arm"] in ("LH", "LH2"):                    # shop07 LH, shop09 LH2: the decision log, its arm only
             import lookahead_hand_rule as lhr
             _write_csv(d / "lh_decisions.csv", r["lh_log"], lhr.DECISION_COLUMNS)
         if r["identity"]["flags"].get("shop_swaps"):    # shop08: the agent-swap log, shop_swaps agents only
@@ -376,8 +383,6 @@ def record(results: list[dict], th: dict, entry: str, out: Path | None = None, o
         (d / "identity.json").write_text(json.dumps({"model": r["model"], **r["identity"], "thresholds": th}, indent=1) + "\n")
         if r["arm"] == "A" and not export_a:
             continue
-        if r["arm"] == "A" and "+ov2" not in r["agent"]:   # shop09: only +ov2 agents export arm A (never a v1 plain row)
-            raise SystemExit(f"{r['agent']}: --export-arm-a is for +ov2 agents only")
         s = summarize(r)
         b = [x["blinds"] for x in r["rows"]]
         ante = [x["ante"] for x in r["rows"]]
@@ -465,7 +470,8 @@ def main() -> None:
         print(json.dumps({k: (round(v, 4) if isinstance(v, float) else v) for k, v in s.items()}))
     if args.record:
         import reevaluate
-        checked = [r for r in results if not (args.export_arm_a and "+ov2" in r["agent"])]
+        import obs_version as ov
+        checked = [r for r in results if not (args.export_arm_a and ov.has_ov2(r["agent"]))]
         bad = arm_a_check(checked, reevaluate.data_dir() / "per_seed.csv")
         if bad:
             raise SystemExit("nothing recorded: " + "; ".join(bad))
