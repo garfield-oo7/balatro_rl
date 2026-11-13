@@ -552,3 +552,9 @@ took its recommendation; the owner may overrule at any time. Plan: `notes/decisi
 | 3 | The exposure gate's number (Round 10 Q1 named a gate but no number) | **>= 30 games per copy where LH changed the network's choice** (the rounds 7-9 convention); another count | >= 30 of 300 LH2AO games per copy with `lh_changed > 0`; below it in any copy: INADEQUATE EXPOSURE, no verdict |
 | 4 | Extra validity for the pairing with shop10's recorded A/AO cells | **Ante 1-4 identity** (LH routes only from Ante 5: every LH2 game equals its A game, every LH2AO game its AO game, blind by blind through Ante 4); identities only | Ante 1-4 identity on all 900 deals per arm, plus the minimum-list checks; a mismatch is an INVALID RUN |
 | 5 | Run order and cost | **LH2AO first, then LH2, `--chunks` to fill the workers**; both together | LH2AO first (the primary reads first); about 7-8 h projected (shop07 LH v1: 3 cells about 3.5 h), the smoke gives the projection; no time gate (the Mac is available until the owner withdraws it) |
+
+Round 12 outcome (14 Nov 2026, about 07:40 SGT): P = LH2AO minus AO +0.420 +/- 0.122 blinds (CI +0.298 to +0.542),
+exposure gate met (229 / 225 / 227 games), loophole review clean (`rust_port/shop11/results/loophole_review.md`), Sol
+result r1 AGREE: **HELPS** under the Round 10 Q1 rule. Consequence fixed by that rule: the plan for the pass after
+teaches hand play from LH (a teacher, never a reward term); it is written as its own plan, decided by recommendation,
+and reported to the owner. Not started in the shop11 thread.
