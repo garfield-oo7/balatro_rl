@@ -515,3 +515,11 @@ owner's explicit approval before anything is built, trained or run. Q6 (Round 10
 Plan `notes/decisions/rust_port/shop09_next_plan.md` (pass shop10). Reviews: built-in advisor (Fable), then Sol plan r1
 DISAGREE, r2 DISAGREE, r3 AGREE. Asked: approve the plan as written, so that the build thread "shop09 build" opens a new
 shop10 build thread from it? Recommendation: approve.
+Answer (owner, 14 Nov 2026, about 00:29 SGT, in this questions thread): "I agree with all your recommendations and I think
+you can build it out and run the training or evaluations on the MacBook to MacBook will be available through till
+tomorrow. Midnight for you Singapore time." Rule taken: `notes/decisions/rust_port/shop09_next_plan.md` at ef9b775 is
+**approved** as written (r3, Sol r3 AGREE, with should-fix 6 carried into the build). The build, the training and the
+panel may run on the MacBook. **Mac window: until 15 Nov 2026 00:00 SGT (14 Nov 16:00Z)**, read as midnight at the end of
+14 Nov SGT, the earlier of the two readings. No Mac job may start if its projection ends past the window. Anything left
+when the window closes is stopped at a durable point (a milestone checkpoint or a finished panel cell), and the owner is
+told. The build thread "shop09 build" opens a new shop10 build thread from the plan.
