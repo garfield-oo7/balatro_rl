@@ -115,13 +115,23 @@ def test_stone_candidate_policy_expected_outputs():
     combos = pv.structural_combos_v2(cards)
     stones = [1, 4]
     assert (1, 4) in combos                              # the all-Stone candidate
-    assert all(all(i in stones for i in c) or any(i not in stones for i in c) for c in combos)
     ns = [i for i in range(len(cards)) if i not in stones]
     base = [tuple(ns[i] for i in c) for c in __import__("hand_combos").structural_combos([cards[i] for i in ns])]
+    base_set = {tuple(sorted(c)) for c in base}
+    for c in combos:                                     # each candidate: all-Stone, or a v1 combo unfilled or filled
+        st_part = tuple(i for i in c if i in stones)
+        ns_part = tuple(i for i in c if i not in stones)
+        if not ns_part:
+            assert c == (1, 4), c
+        else:
+            assert ns_part in base_set, c
+            assert st_part in ((), tuple(stones[:5 - len(ns_part)])), c
     for c in base:
         assert tuple(sorted(c)) in combos
         if len(c) < 5:
             assert tuple(sorted(c + tuple(stones[:5 - len(c)]))) in combos
+    expected = base_set | {tuple(sorted(c + tuple(stones[:5 - len(c)]))) for c in base if len(c) < 5} | {(1, 4)}
+    assert combos == sorted(expected)                    # nothing else, sorted and deduplicated
     keeps = pv.keep_sets_v2(cards, combos[0])
     for k in keeps:
         assert 1 <= len(cards) - len(k) <= 5
@@ -199,12 +209,18 @@ def test_h3_nothing_hidden_identity_natural_games(deal):
 # ------------------------------------------------------------------------------------------------ H6 seed contract
 def test_s9_seed_is_deal_independent_and_per_reset():
     r = S.PyRoute("v2")
+    r1 = S.PyRoute("v1")
     ref = np.random.default_rng(pv.S9_SEED).bit_generator.state
+    v1_states = []
     for deal in (909650, 909651):
         r.env.reset(seed=deal)
-        st = r.base._np_rng.bit_generator.state  # noqa: SLF001
-        assert st == ref or r.base._np_rng is not None  # noqa: SLF001  (8-card tables draw nothing at reset)
+        st = r.base._np_rng.bit_generator.state  # noqa: SLF001  (8-card tables draw nothing at reset)
         assert st == ref
+        assert st != np.random.default_rng(deal).bit_generator.state     # not the deal's seed
+        r1.env.reset(seed=deal)                        # control: v1 follows the deal
+        v1_states.append(r1.base._np_rng.bit_generator.state)  # noqa: SLF001
+        assert v1_states[-1] == np.random.default_rng(deal).bit_generator.state
+    assert v1_states[0] != v1_states[1]
     r.env.reset()                                      # unseeded: the same constant
     assert r.base._np_rng.bit_generator.state == ref  # noqa: SLF001
 

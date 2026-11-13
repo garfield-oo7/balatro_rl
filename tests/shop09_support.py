@@ -296,3 +296,17 @@ def find_deal(route, deals, prefix: list, pred: Callable) -> int:
         if pred(route, obs):
             return deal
     raise LookupError("no deal found")
+
+
+# ------------------------------------------------------------------------------------------------ a game driver
+def menu_driver(rng, mask: np.ndarray, table: list, obs: dict) -> int:
+    """A seeded driver that reaches shops and later antes (for whole-game tests): in hand play, the legal PlayHand slot
+    with the highest `menu` value when any is positive; otherwise a random legal action, never Skip Blind while another
+    action is legal. Reads only the observation, the table and the mask."""
+    legal = np.flatnonzero(mask)
+    menu = np.asarray(obs.get("menu", ()))
+    plays = [i for i in legal if i < len(table) and table[i][0] == PLAY and i < menu.shape[0] and menu[i] > 0]
+    if plays:
+        return int(max(plays, key=lambda i: (menu[i], -i)))
+    pool = [i for i in legal if not (i < len(table) and table[i][0] == SKIP)] or list(legal)
+    return int(rng.choice(pool))

@@ -77,6 +77,30 @@ def _discard_exch_b(d):
     return d
 
 
+def _discard_stone_partner(d):
+    """Blast decision 1: the card dealt face down under The House and discarded (discard[0]) and an undrawn partner of
+    another rank and suit, equal edition presence, plain center."""
+    x = area(d, "discard")[0]
+    y = next(c for c in area(d, "deck") if c["base"]["id"] != x["base"]["id"] and c["base"]["suit"] != x["base"]["suit"]
+             and edition_present(c) == edition_present(x) and c["center"] == "c_base")
+    return x, y
+
+
+def _discarded_stone_a(d):
+    """The face-down-dealt card that was discarded is a Stone; no Stone in hand or deck."""
+    x, _y = _discard_stone_partner(d)
+    stone(x)
+    return d
+
+
+def _discarded_stone_b(d):
+    """The same Stone still undrawn: it changes places with the undrawn partner (each place keeps its facing)."""
+    x, y = _discard_stone_partner(d)
+    stone(x)
+    swap_cards(x, y)
+    return d
+
+
 def _stones(where, idx):
     def a(d):
         cards = area(d, where)
@@ -229,6 +253,10 @@ def fixtures() -> dict[str, Fixture]:
     pillar = [("boss", "bl_pillar")] + play1
     d_p = _find(pillar, _discard_on, start=8)
     fx.append(Fixture("Pillar_debuff_key_pile_order", d_p, pillar, _pillar_a, _pillar_b, expect_v1=("menu_discard",)))
+    house_vamp = [("boss", "bl_house"), ("add", "j_vampire"), ("step", SELECT), ("step", DISCARD, _single)]
+    fx.append(Fixture("L5_stone_discarded_face_down_vampire", 909700, house_vamp, _discarded_stone_a, _discarded_stone_b,
+                      expect_v1=("global", "hand_summary"),
+                      note="blast decision 1: Stone suppression reads every owned card (deck, hand, discard, play)"))
     return {f.name: f for f in fx}
 
 
@@ -236,7 +264,7 @@ NAMES = ["L1_pile_order", "L1_pile_order_enhanced", "L2_acorn_order", "L3_wheel_
          "L7_wheel_steel_tally", "L4_house_discard_exchange", "L4_house_discard_after_luchador",
          "L5_stone_hand_single", "L5_stone_hand_several", "L5_stone_hand_all", "L5_stone_deck", "L5_stone_discard",
          "L5_stone_vampire", "L5_stone_midas_pareidolia_hand", "L5_stone_midas_pareidolia_discard_trial",
-         "L6_twin_play_counters", "Pillar_debuff_key_pile_order"]
+         "L6_twin_play_counters", "Pillar_debuff_key_pile_order", "L5_stone_discarded_face_down_vampire"]
 
 
 def _artifact(name: str, version: str, fx: Fixture, d: dict) -> None:
