@@ -446,3 +446,7 @@ the discard menu's draws). An independent GPT-6.1-Sol audit of the whole observa
 02:3xZ (output `advisor/rust_port/shop09_honesty_audit_sol_r1.md`). Rule (applies the owner's Q6 answer): every leak the
 audit confirms is fixed before any other pass; if it confirms none, the record is corrected (facts note, entry 48's
 caveat, Sol r1 finding) and Q1 A proceeds. The result goes to the owner either way.
+Answer 6a (owner, 13 Nov 2026, about 10:40 SGT): "Ok perfect yes proceed with this. If there is no fix required then
+just proceed with your recommended approach for q6". Rule taken: option A. If the audit confirms no leak, the record is
+corrected and Q1 A is planned (facts -> advisor -> shop09 plan -> Sol council -> owner approval). If it confirms a
+leak, the fix is planned first as its own pass. The audit result is reported to the owner either way.
