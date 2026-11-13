@@ -228,6 +228,7 @@ def test_one_recovery_succeeds_and_a_second_attempt_is_refused(lane):
     assert calls[1][calls[1].index("--resume") + 1] == f"runs/jackdaw_{JD}/shop10v_s2/ckpt/ppo_{c}_steps.zip"
     attempt = (lane.runs / "shop10v_s2.recovery_attempt").read_text()
     assert f"num_timesteps {c}" in attempt and "recoveries_before 0" in attempt
+    assert attempt.split(" complete_milestones ")[1].split()[0].split(",")[-1] == str(c)   # the latest complete milestone
     rec = json.loads((lane.runs / "shop10v_s2.recovery_reconciled").read_text())
     assert rec["checkpoint"]["num_timesteps"] == c and rec["manifest_recovery_index"] == 0 and rec["obs_version"] == "v2"
     m = json.loads((lane.runs / "shop10v_s2/manifest.json").read_text())

@@ -49,7 +49,7 @@ a recovery; with the one permitted recovery from checkpoint counter C <= T, C + 
 recovery entry's checkpoint counter, equal to the checkpoint zip's and its sidecar's, the checkpoint is a milestone of
 this run (sidecar milestone and original anchor), its file hash equals the recorded one (not substituted), the
 lane recorded it in `shop10v_sK.recovery_attempt` before the resume (its latest_ckpt choice: checkpoint, milestone, C,
-sha256, target, START, no earlier recovery; the highest of `complete_milestones` when listed) and reconciled it in
+sha256, target, START, no earlier recovery; the highest of the required `complete_milestones`) and reconciled it in
 `shop10v_sK.recovery_reconciled`, and the recovery's args (but `resume`), engine and runtime equal the launch's. At most one
 recovery entry and one attempt file. Every gate pass record (untrunk/health/stop at START + 250k/500k/750k, untrunk on
 the final) and lane_done; no fired, waived or stopped file. Then it inserts the three final.zip hashes into the
@@ -560,7 +560,7 @@ def rollout_failures(d: dict, label: str) -> list[str]:
 
 def parse_attempt(text: str) -> dict:
     """The lane's attempt record (scripts/shop10_mac_lanes.sh: one line `attempt <time> lane_pid P checkpoint PATH
-    milestone M num_timesteps C sha256 S target T start START recoveries_before N [complete_milestones M1,M2,...]`),
+    milestone M num_timesteps C sha256 S target T start START recoveries_before N complete_milestones M1,M2,...`),
     or the same keys as a JSON object; {} when unreadable."""
     text = text.strip()
     if text.startswith("{"):
@@ -591,8 +591,8 @@ def parse_attempt(text: str) -> dict:
 def attempt_failures(runs: Path, name: str, k: int, ck: dict, mil: int, start: int, t: int) -> list[str]:
     """The recovery's binding to the lane's records: `<name>.recovery_attempt` (written under the copy lock before the
     resume trainer was spawned, naming the checkpoint the lane's latest_ckpt chose) must name this checkpoint, milestone,
-    counter C, sha256, target, START and zero earlier recoveries; when it lists complete_milestones, the checkpoint must
-    be the highest. `<name>.recovery_reconciled` (written after the trainer's load) must name the same checkpoint as
+    counter C, sha256, target, START and zero earlier recoveries, and list complete_milestones with this checkpoint
+    the highest (required). `<name>.recovery_reconciled` (written after the trainer's load) must name the same checkpoint as
     manifest recovery 0. A recovery the lane did not record (a hand-run trainer) refuses."""
     bad = []
     ap = runs / f"{name}.recovery_attempt"
@@ -604,9 +604,9 @@ def attempt_failures(runs: Path, name: str, k: int, ck: dict, mil: int, start: i
         bad.append(f"{name}: {ap.name} {got} is not this recovery {want} (a non-latest or substituted checkpoint, or a "
                    "recovery the lane did not record)")
     done = at.get("complete_milestones")
-    if done is not None and (not done or max(done) != mil):
+    if not done or max(done) != mil:                                       # required (B open issue 1): the lane's list
         bad.append(f"{name}: {ap.name} lists complete milestones up to {max(done) if done else None}, not the checkpoint's "
-                   f"{mil} (not the latest complete milestone)")
+                   f"{mil} (not the latest complete milestone, or the list is missing)")
     if "copy" in at and at["copy"] != k:
         bad.append(f"{name}: {ap.name} names copy {at['copy']}")
     rp = runs / f"{name}.recovery_reconciled"

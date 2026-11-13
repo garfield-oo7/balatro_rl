@@ -159,7 +159,8 @@ def make_run(runs: Path, k: int, recover_at: int | None = None, final: int | Non
         # the lane's records (scripts/shop10_mac_lanes.sh): the attempt line before the spawn, the reconciliation after
         (runs / f"{name}.recovery_attempt").write_text(
             f"attempt 2026-11-14T00:00:00Z lane_pid 4242 checkpoint {path} milestone {mil} num_timesteps {c} sha256 "
-            f"{sha(ck)} target {s + 1_000_000} start {s} recoveries_before 0\n")
+            f"{sha(ck)} target {s + 1_000_000} start {s} recoveries_before 0 complete_milestones "
+            + ",".join(str(x) for x in range(s + 50_000, mil + 1, 50_000)) + "\n")
         (runs / f"{name}.recovery_reconciled").write_text(json.dumps(
             {"attempt": "...", "manifest_recovery_index": 0, "checkpoint": {"path": path, "num_timesteps": c,
                                                                            "sha256": sha(ck)}}))
@@ -424,6 +425,7 @@ RECOVERY_REFUSALS = {
     "wrong recovered final counter": None,
     "non-latest checkpoint": None,
     "listed milestones": None,
+    "missing milestone list": None,
     "not reconciled": None,
     "substituted checkpoint": None,
     "changed recovery recipe": None,
@@ -457,6 +459,11 @@ def test_finals_recovery_refusals(world, capsys, case):
         ap = world.runs / "shop10v_s2.recovery_attempt"
         ap.write_text(ap.read_text().strip() + f" complete_milestones {s + 50_000},{mil},{mil + 50_000}\n")
         reason = "not the latest complete milestone"
+    elif case == "missing milestone list":                               # an attempt line without the lane's list
+        make_run(world.runs, k, recover_at=c)
+        ap = world.runs / "shop10v_s2.recovery_attempt"
+        ap.write_text(ap.read_text().split(" complete_milestones ")[0] + "\n")
+        reason = "or the list is missing"
     elif case == "not reconciled":
         make_run(world.runs, k, recover_at=c)
         (world.runs / "shop10v_s2.recovery_reconciled").unlink()

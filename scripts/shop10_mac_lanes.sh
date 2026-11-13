@@ -183,6 +183,14 @@ latest_ckpt() {                     # latest_ckpt DIR: the highest milestone wit
   echo "$best"
 }
 
+complete_milestones() {            # complete_milestones DIR: every milestone with a finished save (.json and .zip),
+  local f n out=""                  # ascending, comma-separated (the set latest_ckpt chooses from; B open issue 1)
+  for n in $(for f in "$1"/ckpt/ppo_*_steps.json; do [ -e "$f" ] || continue; n=${f##*/ppo_}; n=${n%_steps.json}; [ -e "$1/ckpt/ppo_${n}_steps.zip" ] && echo "$n"; done | sort -n); do
+    out="${out:+$out,}$n"
+  done
+  echo "$out"
+}
+
 train() {                           # train K: one seed under the watcher
   local k=$1 name="${RUN}_s$1" dir="$RUNS/${RUN}_s$1" base="$RUNS/shop04c_s$1/final.zip" from how ck t
   local attempt="$RUNS/${RUN}_s$1.recovery_attempt" c_ts c_sha nrec0 nrec
@@ -239,7 +247,7 @@ train() {                           # train K: one seed under the watcher
     c_sha=$(sha_of "$dir/ckpt/ppo_${ck}_steps.zip") || { say "cannot hash the checkpoint $ck"; exit 1; }
     nrec0=$(n_recoveries "$dir/manifest.json")
     [ "$nrec0" -ge 0 ] || { say "$dir/manifest.json unreadable: no recovery"; exit 1; }
-    if ! ( set -C; echo "attempt $(date -u +%FT%TZ) lane_pid $$ checkpoint $dir/ckpt/ppo_${ck}_steps.zip milestone $ck num_timesteps $c_ts sha256 $c_sha target $TOTAL start $START recoveries_before $nrec0" > "$attempt" ) 2> /dev/null; then
+    if ! ( set -C; echo "attempt $(date -u +%FT%TZ) lane_pid $$ checkpoint $dir/ckpt/ppo_${ck}_steps.zip milestone $ck num_timesteps $c_ts sha256 $c_sha target $TOTAL start $START recoveries_before $nrec0 complete_milestones $(complete_milestones "$dir")" > "$attempt" ) 2> /dev/null; then
       refuse "$name: a recovery was already attempted ($attempt exists); one recovery per copy, so the copy stops and the thread goes to the owner (plan section 6)"
     fi
     say "RECOVER $name from $dir/ckpt/ppo_${ck}_steps.zip (counter $c_ts) to $TOTAL ($TRAIN); attempt recorded in $attempt"
