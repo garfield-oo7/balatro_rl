@@ -12,7 +12,8 @@ Rows played with obs v1 and obs v2 must never be paired silently. Every function
   Anything else with missing versions is refused (missing never normalises to v1 or v2).
 - `check_pair(name_a, prov_a, name_b, prov_b, allow_pinned=None)`: refuses a pair of different eval_obs_version
   unless the v1 side is a pinned reference named in `allow_pinned` (the plan's section 6 exception). Pairs of
-  different trained_obs_version are always refused.
+  different trained_obs_version are always refused, unless the caller passes the shop10 capability
+  `cross_trained=CrossTrained(...)` (only scripts/shop10_check.py, after validity; `check_cross_trained`).
 
 Where the versions live. A provenance dict is a panel identity (`rust_shop_panel.identity()`, the `identity` of a
 results.json job, or a recorded `shop_baseline/<name>/identity.json`). The build adds the versions to v2 identities
@@ -25,6 +26,9 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
+from dataclasses import dataclass
+from typing import Mapping
 
 OBS_KEY = "obs"                                                   # the identity block holding the version fields
 EVAL, TRAINED = "eval_obs_version", "trained_obs_version"
@@ -92,11 +96,20 @@ def normalize_pinned(prov: dict | None, manifest_entry: dict | None) -> dict:
     return {**prov, OBS_KEY: {EVAL: "v1", TRAINED: "v1", PINNED_KEY: manifest_entry["name"]}}
 
 
-def check_pair(name_a: str, prov_a: dict | None, name_b: str, prov_b: dict | None, allow_pinned=None) -> str:
+def check_pair(name_a: str, prov_a: dict | None, name_b: str, prov_b: dict | None, allow_pinned=None, *,
+               cross_trained: "CrossTrained | None" = None) -> str:
     """Refuses (ObsVersionError) a pair whose sides may not be compared. Both sides need both versions (run
     `normalize_pinned` first on a pinned reference) and a name that matches its provenance. Same versions: returns
     "same". Different eval_obs_version: returns "pinned-exception" only for v1 against v2 where the v1 side's name is in
-    `allow_pinned` and its provenance was labelled by `normalize_pinned` for that name; otherwise refused."""
+    `allow_pinned` and its provenance was labelled by `normalize_pinned` for that name; otherwise refused.
+
+    shop10 (plan section 3, "Version exception"): `cross_trained`, a `CrossTrained` capability, hands the pair to
+    `check_cross_trained` instead; only `scripts/shop10_check.py` passes it, after validity. Without it this function is
+    unchanged: pairs of different trained_obs_version are refused for every caller."""
+    if cross_trained is not None:
+        if allow_pinned is not None:
+            raise ObsVersionError("cross_trained and allow_pinned together: the two exceptions are never combined")
+        return check_cross_trained(name_a, prov_a, name_b, prov_b, cross_trained)
     sides = []
     for name, prov in ((name_a, prov_a), (name_b, prov_b)):
         ev, tv = versions(prov)
@@ -117,3 +130,74 @@ def check_pair(name_a: str, prov_a: dict | None, name_b: str, prov_b: dict | Non
         raise ObsVersionError(f"{na} ({EVAL}={ea}) and {nb} ({EVAL}={eb}): cross-version pair refused; the v1 side "
                               f"{v1_name} is not a pinned reference of the manifest")
     return "pinned-exception"
+
+
+# ------------------------------------------------------------------------------------------------ shop10 capability
+@dataclass(frozen=True)
+class CrossTrained:
+    """The shop10 cross-trained capability (plan section 3): the frozen allow-list of (v2-trained name, v1-trained name)
+    pairs, the frozen v2 digest, the run prefixes whose models were trained on v2, and the pinned expected identity of
+    every name in the allow-list. `scripts/shop10_check.py` builds it from its pins after validity; no other caller."""
+    allow: frozenset
+    v2_digest: str
+    expected: Mapping[str, dict]
+    v2_trained_runs: tuple = ("shop10v",)
+
+
+NAME_RE = re.compile(r"^(?P<run>[a-z][a-z0-9]*)_s(?P<k>[0-9]+)(?P<rest>(\+[A-Za-z0-9]+)*)$")
+
+
+def split_name(name: str) -> tuple[str, int, str] | None:
+    """(run, copy K, `+...` suffix) of a cell name such as shop10v_s2+ov2+shopAO; None when it has another shape."""
+    m = NAME_RE.match(name or "")
+    return (m["run"], int(m["k"]), m["rest"]) if m else None
+
+
+def check_cross_trained(name_a: str, prov_a: dict | None, name_b: str, prov_b: dict | None, cap: CrossTrained) -> str:
+    """Returns "cross-trained-exception" for an allowed pair, else ObsVersionError naming the first failed condition:
+    both sides carry both versions and the v2 digest and match their names; eval v2 on both sides; trained v2 against
+    trained v1 exactly, the v2-trained side a run of `cap.v2_trained_runs`; the same copy K and the same arm; the
+    (v2-trained, v1-trained) pair in the frozen allow-list; both digests equal to the frozen digest; each full identity
+    equal (canonical JSON) to its pinned expected identity, which itself carries the frozen digest."""
+    sides = []
+    for name, prov in ((name_a, prov_a), (name_b, prov_b)):
+        f = obs_fields(prov)
+        missing = [k for k in V2_FIELDS if not f.get(k)]
+        if missing:
+            raise ObsVersionError(f"{name}: provenance lacks {missing}; cross-trained pair refused")
+        name_matches_provenance(name, prov)
+        sides.append((name, prov, f[EVAL], f[TRAINED], f["v2_digest"]))
+    (na, pa, ea, ta, da), (nb, pb, eb, tb, db) = sides
+    if ea != "v2" or eb != "v2":
+        raise ObsVersionError(f"{na} ({EVAL}={ea}) and {nb} ({EVAL}={eb}): a cross-trained pair is evaluated on v2 on "
+                              "both sides; refused")
+    if {ta, tb} != {"v1", "v2"} or ta == tb:
+        raise ObsVersionError(f"{na} ({TRAINED}={ta}) and {nb} ({TRAINED}={tb}): not trained v2 against trained v1; "
+                              "refused")
+    (n2, p2), (n1, p1) = ((na, pa), (nb, pb)) if ta == "v2" else ((nb, pb), (na, pa))
+    s2, s1 = split_name(n2), split_name(n1)
+    if s2 is None or s1 is None:
+        raise ObsVersionError(f"{n2} / {n1}: a name without a run_sK shape; refused")
+    if s2[0] not in cap.v2_trained_runs:
+        raise ObsVersionError(f"{n2}: provenance says trained v2 but {s2[0]} is not a v2-trained run "
+                              f"{list(cap.v2_trained_runs)} (reversed or wrong version labels); refused")
+    if s1[0] in cap.v2_trained_runs:
+        raise ObsVersionError(f"{n1}: provenance says trained v1 but {s1[0]} is a v2-trained run; refused")
+    if s2[1] != s1[1]:
+        raise ObsVersionError(f"{n2} and {n1}: different copies (s{s2[1]} vs s{s1[1]}); refused")
+    if s2[2] != s1[2]:
+        raise ObsVersionError(f"{n2} and {n1}: different arms ({s2[2]!r} vs {s1[2]!r}); refused")
+    if (n2, n1) not in cap.allow:
+        raise ObsVersionError(f"({n2}, {n1}): not in the frozen allow-list; refused")
+    for name, prov in ((n2, p2), (n1, p1)):
+        if obs_fields(prov)["v2_digest"] != cap.v2_digest:
+            raise ObsVersionError(f"{name}: v2_digest {str(obs_fields(prov)['v2_digest'])[:16]} is not the frozen "
+                                  f"{cap.v2_digest[:16]}; refused")
+        want = cap.expected.get(name)
+        if not isinstance(want, dict):
+            raise ObsVersionError(f"{name}: no pinned expected identity; refused")
+        if obs_fields(want).get("v2_digest") != cap.v2_digest:
+            raise ObsVersionError(f"{name}: the pinned expected identity carries another v2 digest; refused")
+        if canonical_sha256(prov) != canonical_sha256(want):
+            raise ObsVersionError(f"{name}: identity differs from its pinned expected identity; refused")
+    return "cross-trained-exception"

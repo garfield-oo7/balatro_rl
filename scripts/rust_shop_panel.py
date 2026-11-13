@@ -115,12 +115,68 @@ def arm_streams(arm: str, flags: dict | None = None) -> tuple[str, ...]:
             *(LH_STREAMS if rss.ARMS[arm].get("lh") else ()), *(SWAP_STREAMS if (flags or {}).get("shop_swaps") else ()))
 
 
+def training_run_dir(model_path: str, root: Path | None = None) -> Path:
+    """The training run folder of a model path: the zip's folder, or its parent for a `ckpt/` milestone checkpoint."""
+    p = Path(ROOT if root is None else root) / model_path
+    return p.parent.parent if p.parent.name == "ckpt" else p.parent
+
+
+def manifest_bound(model_path: str) -> bool:
+    """shop10: True when the model's run folder is `<run>_sK` for a run of reevaluate.MANIFEST_BOUND_RUNS (shop10v)."""
+    import re
+
+    import reevaluate
+    name = training_run_dir(model_path, Path("/")).name
+    return any(re.fullmatch(rf"{re.escape(r)}_s[0-9]+", name) for r in reevaluate.MANIFEST_BOUND_RUNS)
+
+
+def manifest_obs_version(model_path: str, root: Path | None = None) -> str:
+    """The obs version the training manifest beside the model records: `args.obs_version` (v1 by absence, as the trainer
+    writes it) and `engine.obs_version` (native provenance, v1 by absence) must agree, in the first launch and in every
+    recovery entry; a missing or unreadable manifest refuses (SystemExit)."""
+    mp = training_run_dir(model_path, root) / "manifest.json"
+    if not mp.exists():
+        raise SystemExit(f"{model_path}: no training manifest {mp} (shop10: a shop10v identity is bound to it)")
+    try:
+        m = json.loads(mp.read_text())
+    except (OSError, json.JSONDecodeError) as e:
+        raise SystemExit(f"{model_path}: training manifest {mp} unreadable ({e})") from None
+    seen = set()
+    for i, entry in enumerate([m, *(m.get("recoveries") or [])]):
+        a = (entry.get("args") or {}).get("obs_version", "v1")
+        e = (entry.get("engine") or {}).get("obs_version", "v1")
+        if a != e:
+            raise SystemExit(f"{model_path}: training manifest {'launch' if i == 0 else f'recovery {i}'} records "
+                             f"args.obs_version {a!r} but engine.obs_version {e!r}")
+        seen.add(a)
+    if len(seen) != 1:
+        raise SystemExit(f"{model_path}: training manifest records several obs versions {sorted(seen)}")
+    return seen.pop()
+
+
+def check_trained_version(model_path: str, root: Path | None = None) -> None:
+    """shop10 (plan section 3, Registry): for a manifest-bound run, the registry's trained version must exist and equal
+    the training manifest's obs_version; otherwise SystemExit. Other models: nothing is read."""
+    if not manifest_bound(model_path):
+        return
+    import reevaluate
+    want = reevaluate.TRAINED_OBS_VERSION.get(model_path)
+    if want is None:
+        raise SystemExit(f"{model_path}: no trained_obs_version registered (reevaluate.TRAINED_OBS_VERSION)")
+    got = manifest_obs_version(model_path, root)
+    if got != want:
+        raise SystemExit(f"{model_path}: the registry says trained on obs {want} but the training manifest says {got}")
+
+
 def identity(model_path: str, flags: dict, arm: str = "A") -> dict:
     """What a cached game depends on besides the seed and the thresholds: the model file's sha256, the engine (wheel
     and hash) and the evaluate.make_env flags; for an arm with pack rules (shop04's AS) also the rules' version and
-    configuration (shop04 plan R4). A checkpoint line is reused only when it matches (Sol r2 finding 3)."""
+    configuration (shop04 plan R4). A checkpoint line is reused only when it matches (Sol r2 finding 3). shop10: a
+    shop10v model is refused unless its registry entry agrees with its training manifest (`check_trained_version`);
+    nothing is added to the identity."""
     import hashlib
 
+    check_trained_version(model_path)
     import rust_scripted_shop as rss
     from balatro_wrappers import engine_provenance
     eng = engine_provenance()

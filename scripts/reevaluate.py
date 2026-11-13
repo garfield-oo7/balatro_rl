@@ -153,11 +153,25 @@ ROWS: list[tuple[str, str | None, str, dict]] = [
     *[(f"shop04c_s{k}+ov2", f"{SHOP03_RUNS}/shop04c_s{k}/final.zip", "greedy",
        {"honest_menu": True, "discard_menu": True, "actions": 640, "shop_actions": True, "obs_version": "v2"})
       for k in (1, 2, 3)],
+    # shop10 (notes/decisions/rust_port/shop09_next_plan.md section 3): shop10v_sK = shop04c_sK/final.zip continued +1M
+    # on obs v2 (shop08c's recipe + --obs-version v2), and the comparator shop08c_sK (v1-trained) re-evaluated on v2.
+    # Panel-only, like shop09's rows (rust_shop_panel.py --arms A AO --export-arm-a; evaluate_row refuses them).
+    *[(f"{run}_s{k}+ov2", f"{SHOP03_RUNS}/{run}_s{k}/final.zip", "greedy",
+       {"honest_menu": True, "discard_menu": True, "actions": 640, "shop_actions": True, "obs_version": "v2"})
+      for run in ("shop10v", "shop08c") for k in (1, 2, 3)],
 ]
 
 #: shop09 (plan section 5): the observation version each model was trained on, by model path. A v2 panel identity
-#: needs an entry here (rust_shop_panel.identity refuses otherwise). Every model trained so far used obs v1.
-TRAINED_OBS_VERSION: dict[str, str] = {f"{SHOP03_RUNS}/shop04c_s{k}/final.zip": "v1" for k in (1, 2, 3)}
+#: needs an entry here (rust_shop_panel.identity refuses otherwise). shop10: the shop10v finals were trained on obs v2
+#: (rust_shop_panel.identity also checks this against the run's training manifest); every other model used obs v1.
+TRAINED_OBS_VERSION: dict[str, str] = {
+    **{f"{SHOP03_RUNS}/shop04c_s{k}/final.zip": "v1" for k in (1, 2, 3)},
+    **{f"{SHOP03_RUNS}/shop10v_s{k}/final.zip": "v2" for k in (1, 2, 3)},
+    **{f"{SHOP03_RUNS}/shop08c_s{k}/final.zip": "v1" for k in (1, 2, 3)},
+}
+
+#: shop10: runs whose panel identity is bound to their training manifest's obs_version (rust_shop_panel.identity)
+MANIFEST_BOUND_RUNS = ("shop10v",)
 
 #: the flag keys evaluate_row forwards to run_panel; any other key is refused (shop09: obs_version would be dropped)
 FORWARDED_FLAGS = frozenset({"legacy_encoding", "allow_idle", "hand_features", "scored_menu", "honest_menu", "discard_menu",
