@@ -1,0 +1,1 @@
+verify-pins: OK (notes/decisions/rust_port/shop10/pins/pins.sha256, sha256 3bf6a1cce4aec7871fb72c209a0f0817824a503e026769cd53d7139cefa59e74)

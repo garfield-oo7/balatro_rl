@@ -1,0 +1,12 @@
+commit 921e91d82dd46f909a32feb6500bebaa3726a066 dirty        0
+2026-11-13T17:18:23Z verify-pins rc=0
+2026-11-13T17:18:24Z expect-smoke rc=0
+2026-11-13T17:19:54Z panel rc=0
+2026-11-13T17:19:54Z validity rc=0
+2026-11-13T17:19:54Z record rc=0
+2026-11-13T17:19:54Z bytes-kept rc=0
+2026-11-13T17:19:55Z readout-expect-refusal rc=1
+2026-11-13T17:19:55Z r4-diagnostics rc=0
+2026-11-13T17:19:55Z neg-expect-smoke-expect-refusal rc=0
+dirty_after        0
+ALLDONE

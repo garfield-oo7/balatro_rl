@@ -22,9 +22,10 @@ shasum -a 256 -c $R/results.sha256 > $R/bytes_kept.txt 2>&1; st bytes-kept $?
 $P scripts/shop10_check.py readout --validity $R/validity.json --expected $R/smoke_expected.json --results $R/panel/results.json --out $R/readout > $R/readout.txt 2>&1; st readout-expect-refusal $?
 $P -c 'import json, sys; sys.path.insert(0, "scripts"); import shop10_check as s; import shop09_check as c
 for j in json.load(open(sys.argv[1]))["results"]: print("\n".join(s.diagnostics(c.cell_name(j["agent"], j["arm"]), j)))' $R/panel/results.json > $R/r4.txt 2>&1; st r4-diagnostics $?
-# negative: a shop10v link whose manifest lacks obs_version must be refused by expect-smoke
+# negative: a shop10v link whose manifest lacks obs_version (args and engine) must be refused by expect-smoke.
+# (Fixed after the first run, 921e91d: that run popped a top-level key the manifest does not have, so it refused nothing.)
 N=$R/neg_s1; mkdir -p $N; cp -R ~/jru/shop10_work/smoke/wt/$F/shop10v_s1/. $N/
-$P -c 'import json,sys; m=json.load(open(sys.argv[1])); m.pop("obs_version",None); json.dump(m,open(sys.argv[1],"w"),indent=2)' $N/manifest.json
+$P -c 'import json,sys; m=json.load(open(sys.argv[1])); es=[m,*m.get("recoveries",[])]; [e.get(k,{}).pop("obs_version",None) for e in es for k in ("args","engine")]; json.dump(m,open(sys.argv[1],"w"),indent=2)' $N/manifest.json
 rm $F/shop10v_s1; ln -s $N $F/shop10v_s1
 $P scripts/shop10_check.py expect-smoke --out $R/neg_expected.json > $R/neg_expect_smoke.txt 2>&1; st neg-expect-smoke-expect-refusal $?
 rm $F/shop10v_s1; ln -s ~/jru/shop10_work/smoke/wt/$F/shop10v_s1 $F/shop10v_s1
