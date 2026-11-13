@@ -1,6 +1,6 @@
 # shop11 plan: LH v2 + AO, a 2x2 on the shop10v finals (obs v2)
 
-Status: draft for the Sol plan review (14 Nov 2026). Decided under the owner's standing instruction (decide on the
+Status: Sol plan r1 AGREE (advisor/shop11_plan_sol_r1.md); its five should-fixes go into the build (14 Nov 2026). Decided under the owner's standing instruction (decide on the
 recommendation, keep the owner updated); the decisions are in `notes/decisions/owner_questions.md`, "Round 12
 (shop11), decided by recommendation".
 
@@ -30,8 +30,8 @@ New: 2 arms x 3 copies = 6 cells x 300 deals. No training, no reward terms, no n
 
 ## 3. Readouts
 
-All differences are deal-paired copies-mean (per deal, the mean over the three copies of the arm difference), with a
-95% t interval over the 300 deals, computed as in `logs/shop01c_primary.py`; per-copy differences beside them. The CIs
+All differences are in blinds beaten, deal-paired copies-mean (per deal, the mean over the three copies of the arm difference), with
+the usual paired normal-approximation 95% interval (1.96 x sample sd / sqrt(300)) as in `logs/shop01c_primary.py`; per-copy differences beside them. The CIs
 are deal uncertainty, conditional on these three copies.
 
 - **P (primary, the owner's rule: Round 10 Q1, carried by Round 11 Q5):** LH2AO minus AO.
