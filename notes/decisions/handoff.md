@@ -1,3 +1,31 @@
+# Handoff (updated 14 Nov 2026 by the shop10 build thread mcp:d8d24530, close)
+
+## Current: shop10 CLOSED (shop10v finals = the base); shop11 LH v2 + AO 2x2 running in its own thread
+- What ran: the three shop04c finals continued +1M steps on obs v2 (shop10v_s1-s3, shop08c's recipe + `--obs-version v2`),
+  then a 12-cell v2 panel (shop10v and shop08c, arms A and AO). Plan `notes/decisions/rust_port/shop09_next_plan.md`
+  (owner-approved 14 Nov about 00:29 SGT). Frozen pre-registration `notes/decisions/rust_port/shop10/preregistration.md`
+  (sha256 b62035c7..., freeze commit 3a76505, `freeze.sha256`); amendment AM1 (concrete panel commands, `results/panel.sh`).
+- Result (descriptive; no decision rule): R1 shop10v+AO minus shop04c+ov2+AO -0.066 [-0.373, +0.242]; R2 vs shop08c+ov2+AO
+  -0.183 [-0.523, +0.157]; arm A -0.016 and -0.143. Wins AO 9 / 9 / 13, A 7 / 5 / 14 of 900. Training 20.6 min, all gates
+  pass, no recovery, finals at START + 1,000,960. Validity PASS. The shop10v finals are the base (fixed before the data).
+- Evidence: `notes/decisions/rust_port/shop10/results/` (README.md, readout.txt, training/); data `data/jackdaw_0.2.3/`
+  (+ov2 rows for shop10v and shop08c). Reviews `notes/decisions/rust_port/advisor/shop10_{code_sol_r1,r2,r3,freeze_sol_r1,eval_sol_r1}.md`
+  (code r1/r2 DISAGREE fixed, r3 AGREE; freeze r1 AGREE; eval r1 AGREE). Write-up: entry 50 (main
+  `site/lab_notebook.html#shop10-obs-v2-continuation`), Rust card shop10 table, main 9fd7e7ca pushed; branch README row.
+  Published: http://lostcase.taile462c1.ts.net:8080/lab_notebook.html and http://lostcase.taile462c1.ts.net:8080/results_dashboard.html
+- Owner instructions from this session (in force): AGENTS.md "Tests: the minimum, then run" and `notes/minimum_tests.md`;
+  decide next-pass questions on the recommendation and keep the owner updated (`owner_questions.md`, standing
+  instruction, with its exceptions); the Mac is available until the owner says no.
+- Next: thread "shop11 LH v2 + AO 2x2" (mcp:69c2031c-7d80-4fc0-8aee-d7fdbfba09a2) owns the next pass (plan
+  `notes/decisions/rust_port/shop11_plan.md`, Round 12 decided by recommendation); its panel is projected at 7-8 h.
+- Still open, not urgent: Round 10 Q7 (owner's own play); posting the upstream jackdaw issue needs the owner's yes.
+- Machines: Mac `~/jru/wt_launch` clean at 4bbcc87. `~/jru/shop10_run` (frozen clone 3a76505, shop10v finals, panel
+  outputs) and `~/jru/shop10_work/module` (the pinned training module a6471310) are kept for shop11; scratch under
+  `~/jru/shop10_work/` (smoke, smoke2, smoke_r1, idsmoke*, devA/devB/devFix, t2/t3, clean1, page_writeup) can go once
+  shop11 no longer needs the smoke models. Build heartbeat deleted.
+
+The shop09 build-thread handoff follows, unchanged.
+
 # Handoff (updated 13 Nov 2026 by the shop09 build thread mcp:e0016466, close)
 
 ## Current: shop09 CLOSED: ESCALATE_TO_OWNER (D -0.107 [-0.369, +0.156]); owner answered Round 11 (Train first); next: the plan from "shop09 escalation questions"
