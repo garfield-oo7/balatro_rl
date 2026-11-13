@@ -540,7 +540,7 @@ the move to Blue Deck (AGENTS.md), and a result that looks like a loophole. Neve
 Mac window (14 Nov 2026, about 02:40 SGT): "Use it until I say no." The 15 Nov 00:00 SGT end no longer applies; the Mac
 is available until the owner withdraws it.
 
-### Round 12 (shop11: LH v2 + AO 2x2 on the shop10v finals), decided by recommendation (14 Nov 2026, about 11:30 SGT)
+### Round 12 (shop11: LH v2 + AO 2x2 on the shop10v finals), decided by recommendation (14 Nov 2026, about 03:15 SGT)
 
 Not sent to the owner as a blocking round (standing instruction of 14 Nov 2026, about 02:35 SGT). Each question below
 took its recommendation; the owner may overrule at any time. Plan: `notes/decisions/rust_port/shop11_plan.md`.
