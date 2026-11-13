@@ -20,9 +20,14 @@ The Linux box ran git and edits only. The Mac ran the tests in a fresh clone (`~
 | `tests/test_shop10_check.py` | `~/jru/venvs/py-rust023/bin/python` | 72 passed | |
 | `tests/test_shop10_registry.py` | same | 8 passed | |
 | `tests/test_shop09_check.py` | same | 40 passed | |
-| `tests/test_shop09_versioning.py` | same | 25 passed | the four files: 132 passed at `1940c35` |
+| `tests/test_shop09_versioning.py` | same | 25 passed | |
 
-No test was skipped. `/bin/bash -n` (bash 3.2.57) passes on the lane script and on `idsmoke.sh`.
+The four `py-rust023` files total 145 passed. B reported 132 at `1940c35`; the count just before these commits was 133,
+so these fixes add 12 tests there and 3 in the lane file. (133 is 145 minus the 12 new tests, not a separate run.) No
+test was skipped.
+
+Order of work: the brief asked for tests first. I wrote the code and the tests in the same pass, then ran the
+mutation checks below to show that each new behaviour test fails without its fix. `/bin/bash -n` (bash 3.2.57) passes on the lane script and on `idsmoke.sh`.
 
 Mutation checks, made in devFix before the commits and then reverted:
 - With the duplicate-key check off, the two duplicate-key tests fail.
@@ -76,8 +81,17 @@ Notes on the fixes:
    check) or no JSON line refuses, because then the mandatory readout does not exist. The remedy for a broken check is
    to rerun it by hand under an amendment.
 
-   The lane does not retry exit 4. `shop02_checks.py main` exits only 0 or 3, or 1 on a traceback, so exit 4 never
-   happens. `build/smoke_check.py` also requires the record.
+   The lane does not retry exit 4: no file under `scripts/` exits with 4 (grep), and `shop02_checks.py main` exits
+   0 or 3, or 1 on a traceback. `build/smoke_check.py` also requires the record.
+
+   Requiring JSON and exit 0 or 3 goes beyond the brief, which asked only that stage two require the file and report
+   it. The stricter rule matches the real check's behaviour; I confirmed this read-only on the Mac before keeping it.
+   - The lane smoke's `logs/shop10/checks.jsonl` holds a JSON stop line for each copy's final call (s1 and s3 at
+     3,105,792, s2 at 3,105,392), and its `checks.err` is empty.
+   - At production scale, the shop08 lanes' `~/jru/wt_launch/logs/shop08/checks.jsonl` holds the final calls of
+     shop08r_s1-s3 at START + 1,000,000, with an empty `checks.err`.
+
+   If the build thread prefers the brief's looser wording, a one-line change in `final_readout` relaxes it.
 
 ## Standards axis
 
@@ -111,6 +125,12 @@ Notes on the fixes:
 - **Stage two** now needs `RUN_sK.gates/stop_sK_final.readout`. The lane smoke runs and `B_finals_on_smoke_runs.txt`
   predate it, so `finals` on those smoke runs would now refuse with "final S1-S3 readout ... missing".
 - **The finals file** now records `pins.sha256`'s hash under `pins`.
+- **B_report's 4.3a command list** no longer works as written: `record` of a smoke validity now needs `--smoke`.
+  `idsmoke.sh` supersedes it. The 4.3a identity smoke must be rerun at the new commit.
+- **Beyond the brief:**
+  - the `smoke_check.py` requirement;
+  - `record --data-out` resolving against the repository root;
+  - the strict exit 0/3 rule for the final readout (note 3).
 
 ## Not done
 
@@ -118,3 +138,8 @@ Notes on the fixes:
   `lane_smoke.md` describe the code before these fixes. The plan 4.4 dry run and the 4.5 clean-clone regression at the
   candidate freeze commit will exercise the new code.
 - The deferred refactors are listed above.
+- Mac paths this work created, all outside `~/jru/wt_launch`, for the cleanup at close:
+  - `~/jru/shop10_work/devFix`;
+  - `~/jru/shop10_work/shop10F.bundle`;
+  - `/tmp/fixlogs`, `/tmp/s10_new.py` and `/tmp/lane_new.sh`.
+  On the Linux box: `/tmp/shop10F.bundle`, `/tmp/idsmoke_new.sh`, `/tmp/ov_head.txt`, `/tmp/s10_edit.sed`.
