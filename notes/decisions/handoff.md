@@ -1,19 +1,15 @@
-# Handoff (updated 13 Nov 2026 by the shop09 questions thread)
+# Handoff (updated 13 Nov 2026 by the shop09 questions thread, at launch of the build thread)
 
-## Current: round 10 answered; Q6 = fix hidden information first; audit found 5 leaks; follow-up 6b open
-- Round 10 (`owner_questions.md` "Round 10"): Q1-Q5 as recommended (LH+AO measurement on shop04c finals, after Q6;
-  reordering parked, cap 10; training allowed in the pass after the measurement; copies costed when training is planned);
-  Q6 = A, fix first; 6a = A; Q7 open (refining).
-- Sol honesty audit r1 (`advisor/rust_port/shop09_honesty_audit_sol_r1.md`; facts `shop09_facts.md` section 8): the
-  legacy-preview claim was wrong; 5 other leaks confirmed on both routes (discard-menu sampling by real deck order; Amber
-  Acorn joker order in previews; exact draw-pile tallies after face-down deals; discard histogram of face-down discards;
-  Stone base rank/suit), 1 suspected (table subsampling seeded by the deal seed on panel resets).
-- Open: follow-up 6b (models after the fix; rec A). Then: fix plan `notes/decisions/shop09_plan.md` (fixes in our own
-  layer on both routes, per-channel invariance tests, route parity, an observation version in cache identity and agent
-  names, LH/AO checked for the same channels, S9 runtime check, record corrections for entry 48 and the results card),
-  Sol plan council, owner approval, then the build thread. The LH+AO 2x2 must rerun all four cells under the fixed
-  observation (decided in the measurement plan).
-- Machines: nothing runs; Mac `~/jru/wt_launch` clean at 4bbcc87.
+## Current: shop09 plan APPROVED; build thread "shop09 build" (mcp:e0016466-10cf-4624-b367-8d0e6ea70166) launched
+- Plan `notes/decisions/shop09_plan.md` (obs v2 honesty fix on both routes, LH v2, re-evaluation of the shop04c finals
+  with the 6b rule; no training). Sol plan r1 OBJECT, r2 OBJECT, r3 AGREE (`advisor/rust_port/shop09_plan_sol_r{1,2,3}.md`).
+  Owner approval 13 Nov 2026 ("sure do this"), all six section-10 decisions as recommended (`owner_questions.md`
+  "shop09 plan approval").
+- Owner round 10: Q1-Q5 as recommended; Q6 = fix hidden information first; 6a, 6b = A; Q7 open (refining). Audit
+  `advisor/rust_port/shop09_honesty_audit_sol_r1.md`; facts `shop09_facts.md` (section 8 corrects the legacy-preview claim).
+- Build thread "shop09 build" (Opus 5.5 medium, this worktree) runs plan section 7 and launches "shop09 runs" after the
+  freeze. Next after it: a questions thread for the LH v2 + AO measurement on obs v2 (all four cells).
+- Machines: nothing runs at launch; Mac `~/jru/wt_launch` clean at 4bbcc87 per the shop08 close.
 
 The shop08 build-thread handoff follows, unchanged.
 
