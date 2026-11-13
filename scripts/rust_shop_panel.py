@@ -233,8 +233,8 @@ def run_job(job: tuple, ckpt: str | None = None, tag: str = "", offer_log: bool 
     ident = identity(model_path, flags, arm)
     import obs_version as ov
     v2 = flags.get("obs_version", "v1") != "v1"
-    if arm == "LH2" and not v2:                         # shop09 plan 3: LH v2 runs on obs v2 only
-        raise SystemExit(f"{agent}: arm LH2 needs an obs v2 agent (+ov2)")
+    if rss.ARMS[arm].get("lh") == 2 and not v2:         # shop09 plan 3: LH v2 runs on obs v2 only (shop11: by flag)
+        raise SystemExit(f"{agent}: arm {arm} needs an obs v2 agent (+ov2)")
     if v2 or ov.has_ov2(agent):                         # shop09: the name must match the provenance (obs_version.py)
         ov.name_matches_provenance(agent, ident)
     done: dict[int, dict] = {}
@@ -353,6 +353,7 @@ def summarize(res: dict) -> dict:
     tot = lambda k: sum(v[k] for v in visits)  # noqa: E731
     ante = Counter(r["ante"] for r in rows)
     hand = Counter((e["action"], e["key"]) for e in res.get("hand_events", []))
+    ao, lh = rss.ARMS[res["arm"]].get("ao"), rss.ARMS[res["arm"]].get("lh")   # shop11: AO / LH fields by flag
     return {
         "agent": res["agent"], "arm": res["arm"], "n": len(rows), "mean_blinds": float(b.mean()),
         "blinds_ci95": 1.96 * float(b.std(ddof=1)) / math.sqrt(len(b)) if len(b) > 1 else 0.0,
@@ -369,13 +370,13 @@ def summarize(res: dict) -> dict:
            if res["arm"] == "AF" else {}),
         **({"af_games_changed": sum(1 for r in rows if r.get("af_changed", 0) > 0)} if res["arm"] == "AF" else {}),
         **({f"ao_{k}": sum(r.get(f"ao_{k}", 0) for r in rows) for k in jor.Tracker.COLUMNS}
-           if res["arm"] == "AO" else {}),
+           if ao else {}),
         **({"ao_games_changed": sum(1 for r in rows if r.get("ao_changing_firings", 0) > 0),
             "truncated": sum(1 for g in res.get("game_end", []) if g.get("outcome") == "truncated")}
-           if res["arm"] in ("AO", "LH", "LH2") else {}),
+           if ao or lh else {}),
         **({f"lh_{k}": sum(r.get(f"lh_{k}", 0) for r in rows) for k in ("decisions", "replaced", "changed", "face_down")}
-           if res["arm"] in ("LH", "LH2") else {}),
-        **({"lh_stepped_aside": sum(r.get("lh_stepped_aside", 0) for r in rows)} if res["arm"] == "LH2" else {}),
+           if lh else {}),
+        **({"lh_stepped_aside": sum(r.get("lh_stepped_aside", 0) for r in rows)} if lh == 2 else {}),
         **{f"score_{k}": sum(r.get(f"score_{k}", 0) for r in rows) for k in rss.SCORE_CHECK},
         **({k: sum(r.get(k, 0) for r in rows) for k in ("exposure_decisions", "exposure_conditions", "exposure_diff_any",
                                                         "exposure_diff_core")}
@@ -429,10 +430,11 @@ def record(results: list[dict], th: dict, entry: str, out: Path | None = None, o
                                  ("af_changes.csv", r["af_changes"], AF_CHANGE_COLUMNS),
                                  ("af_sales.csv", r["af_sales"], AF_SALE_COLUMNS)):
             _write_csv(d / name, rows, cols)
-        if r["arm"] == "AO":                             # shop07: AO's firing log, its arm only
+        import rust_scripted_shop as rss                 # shop11: both logs keyed on the arm's flags (LH2AO writes both)
+        if rss.ARMS[r["arm"]].get("ao"):                 # shop07: AO's firing log, AO arms only
             import joker_order_rule as jor
             _write_csv(d / "ao_firings.csv", r["ao_log"], jor.FIRING_COLUMNS)
-        if r["arm"] in ("LH", "LH2"):                    # shop07 LH, shop09 LH2: the decision log, its arm only
+        if rss.ARMS[r["arm"]].get("lh"):                 # shop07 LH, shop09 LH2: the decision log, LH arms only
             import lookahead_hand_rule as lhr
             _write_csv(d / "lh_decisions.csv", r["lh_log"], lhr.DECISION_COLUMNS)
         if r["identity"]["flags"].get("shop_swaps"):    # shop08: the agent-swap log, shop_swaps agents only

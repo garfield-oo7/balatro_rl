@@ -69,7 +69,9 @@ ARMS = {"A": dict(scripted=False, money=False), "B": dict(scripted=False, money=
         "LH": dict(scripted=False, money=False, lh=True),
         # shop09 (shop09_plan.md section 3): LH v2 (lookahead_hand_rule.LookaheadHandV2), obs v2 only; steps aside under
         # gates F and J and the Stone preview suppression
-        "LH2": dict(scripted=False, money=False, lh=2)}
+        "LH2": dict(scripted=False, money=False, lh=2),
+        # shop11 (shop11_plan.md section 2): LH v2 and AO together (hand play from Ante 5, joker order at shop exit)
+        "LH2AO": dict(scripted=False, money=False, lh=2, ao=True)}
 SEQ_ROUNDS, SEQ_HANDS = 3, 3            # stage 2 sequence: 3 rounds x 3 hands, roughly the rest of an ante
 N_HANDS = 32
 # action type ids (jackdaw env/action_space.py; equal ids 0-20 on 0.2.3, stage1.md)
