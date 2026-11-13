@@ -1,7 +1,8 @@
 # shop10 pre-registration: the shop04c finals continued +1M on obs v2 (shop10v_sK), read on v2
 
-Status: **DRAFT** (not frozen). Freeze = a Sol freeze review AGREE, the clean-clone regression and the launcher dry run
-at the freeze candidate, then a campaign-log freeze row with this file's sha256 and `freeze.sha256`. After the freeze
+Status: **FROZEN** (freeze row in the campaign log, with this file's sha256 and `freeze.sha256`). The owner asked on
+14 Nov 2026 (about 02:25 SGT) to cut testing to the minimum and start training at once; the Sol freeze review runs in
+parallel with training and a blocking finding stops the panel (section 6). After the freeze
 this file is not edited; changes are dated amendment rows in `notes/decisions/jackdaw_rust_upgrade_campaign.tsv`.
 
 - Plan: `notes/decisions/rust_port/shop09_next_plan.md` (r3, Sol plan r3 AGREE), approved by the owner 14 Nov 2026 about
@@ -250,7 +251,15 @@ to the shop09 expected file, before and after the build's edits (`pins/freeze_ch
 
 ## 6. Acceptance record (plan section 4)
 
-ACCEPTANCE_PLACEHOLDER
+| Plan 4 item | Result | Evidence |
+|---|---|---|
+| 4.1 Unit tests | pass on the Mac at the final code: test_shop10_lanes 64 (1bbf7ce; lane and launcher unchanged since), test_shop10_check + test_shop10_registry + test_shop09_check + test_shop09_versioning 147 (686636c) | campaign rows 18:0xZ-18:1xZ |
+| 4.2 Lane smoke | pass at f00997f: 3 lanes, gates +50k/+100k and final untrunk, manifests obs v2 / 7d6e2895 / a6471310, loaded rollout 2,560; copy 2 killed after +50k and recovered: expected final 3,106,752 written before, got 3,106,752; second attempt refused; v2 speed 745-747 steps/s (clean run) | `build/lane_smoke.md`, `build/smoke_r1/lane/` |
+| 4.3a Identity smoke (10 non-panel deals) | pass at c9058b8 (= code of 686636c): pins verify, shop10v reads trained v2 from the manifest, shop08c v1, validity PASS, record keeps the bytes, production readout refuses non-panel deals, manifest without obs_version refused | `build/idsmoke_final/` |
+| 4.3b Synthetic 3 x 300 chain | covered by tests/test_shop10_check.py (stage-one and stage-two pins, validity, R1-R3 against both comparator sources, h and the D < h - 0.3 line, refusals) | 4.1 |
+| 4.4 Launcher dry run | at the freeze commit, in the production clone, before the start (recorded in the freeze row) | campaign log |
+| 4.5 Clean-clone regression | partial, then stopped on the owner's instruction (14 Nov about 02:25 SGT: cut testing to the minimum and start training; AGENTS.md "Tests: the minimum, then run"). At 1bbf7ce: module rebuilt from scratch (b2acbea7, build-path dependent), E_fixtures and cargo pass, every Python suite passes except 6 cases of test_shop09_versioning under the module's scoreapi wheel, which compare against identities recorded on the official wheel (the same file passes 25/25 on the official wheel): an environment difference, not a regression. Golden records not run; this pass changes no native or observation code (native tree b41afca8, v2 digest 7d6e2895 unchanged) | `build/regression_1bbf7ce_STATUS.txt` |
+| 4.6 Reviews | review-diff r1 (fixed); Sol code r1 DISAGREE (fixed), r2 DISAGREE (fixed), r3 AGREE. The Sol freeze review runs in parallel with training on the owner's speed instruction; a blocking finding stops the panel and goes to the owner | `advisor/shop10_code_sol_r{1,2,3}.md` |
 
 ## 7. Stop rules and outcomes (plan section 6, verbatim)
 
