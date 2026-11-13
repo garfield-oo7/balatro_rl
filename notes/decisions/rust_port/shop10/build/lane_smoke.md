@@ -51,7 +51,7 @@ The interruption: `~/jru/shop10_work/smoke/kill_watch.sh` (outside the clone) wa
 | 16:59:14 | `recover 2`: expected final written to `logs/shop10/smoke_expected_s2.txt` before the spawn |
 | 16:59:15 | lane 2 writes `shop10v_s2.recovery_attempt` (noclobber) and spawns `--resume ... --obs-version v2` |
 | 16:59:20 | manifest.recoveries gains its entry; `shop10v_s2.recovery_reconciled` written |
-| 17:00:09-13 | s1 and s3: +100k gates pass, train done, untrunk final passes, `done`; `LANE_EXIT 0` |
+| 17:00:09-13 (lane-log times, 60 s poll) | s1 and s3: +100k gates pass, untrunk final passes, `done`; `LANE_EXIT 0` |
 | 17:00:21-24 | s2: +100k gates pass, train done, untrunk final passes, `done`; `LANE_EXIT 0` |
 
 ## Checks (`smoke_lanes.sh check K`, all three exit 0)
@@ -69,8 +69,12 @@ The interruption: `~/jru/shop10_work/smoke/kill_watch.sh` (outside the clone) wa
 | gate pass records (untrunk/health/stop at +50k and +100k, untrunk final) and lane_done | PASS | PASS | PASS |
 | final counter | 3105792 = START + 102,400 (rule, no recovery) | 3106752 (see below) | 3105792 = START + 102,400 |
 
-`logs/shop10/checks.err` is empty. All nine drift readouts were written. The final S1-S3 readouts are in
-`checks.jsonl`.
+`logs/shop10/checks.err` is empty and all nine drift readouts were written. `checks.jsonl` holds 9 stop records:
+- the 6 milestone gates;
+- the 3 mandatory final S1-S3 readouts at step = TOTAL (s1 3105792, s2 3105392, s3 3105792), none fired.
+
+Training blinds at the final readout were 12.82 / 12.77 / 13.18, and mean agent steps per episode 101.6 / 100.3 /
+102.0.
 
 ## Recovery evidence (copy 2)
 
@@ -93,21 +97,43 @@ The interruption: `~/jru/shop10_work/smoke/kill_watch.sh` (outside the clone) wa
   lane itself, called directly with `RECOVER=1`, exited 1 with the same message and did not start a trainer, even
   though the copy is finished (the refusal comes before the `lane_done` branch).
 
-## Steps/s under three-lane contention
+## Steps/s under three-lane contention: a second, uninterrupted smoke
 
-From each trainer's `done:` line, the same measure as shop08's A6 (102,400 steps per copy, three lanes side by side,
-same recipe on v1).
+The first smoke's 772 / 775 (s1, s3) are **not** a three-lane number. Copy 2 was killed at 16:58:12Z, and its resumed
+trainer only loaded at 16:59:20Z, so s1 and s3 ran the second half of their training with two trainers, not three.
+Their SB3 fps fell to 771 by the kill and rose afterwards. The resumed s2 segment (1017 steps/s) ran almost alone.
+None of these numbers is used for the comparison.
 
-| Copy | shop10v (v2) | shop08c A6 (v1) |
+The comparison uses a **second smoke with no interruption**, in a separate clone (`~/jru/shop10_work/smoke2/wt`, the
+same commit 5f9e462, links and preflight as above). It ran 2026-11-13T17:04:49Z to 17:08:00Z (01:04 to 01:08 SGT).
+No trainer was running before the launch. The load average was 1.62 / 3.45 / 3.61 before the launch and 5.33 at the
+end (including the three lanes). Every `smoke_check.py` check passed for all three copies, with finals at START +
+102,400. `checks.err` was empty, and `checks.jsonl` holds 9 stop records (6 gates + 3 final readouts).
+
+| Copy | shop10v (v2), uninterrupted smoke | shop08c A6 (v1) |
 |---|---|---|
-| s1 | 772 | 790 |
-| s3 | 775 | 786 |
-| s2 | not comparable: the crashed segment has no `done:` line (SB3 fps settled at 780 by the kill); the resumed segment ran at 1017 steps/s with only one other lane during part of it | 786 |
+| s1 | 747 | 790 |
+| s2 | 745 | 786 |
+| s3 | 745 | 786 |
 
-On v2 the smoke ran about 1.5-2% slower than shop08c's v1 smoke (772-775 against 786-790). This is far below the
-plan's 2x reporting threshold. It is one smoke on a shared Mac, not a benchmark. The load before the launch was 2.9,
-and another agent may have been running tests. The production projection stays about 22-23 min for three copies
-(1,000,960 steps at about 760 steps/s).
+All figures are from the trainers' `done:` lines (102,400 steps in 2.3 min each). That is the same measure, budget,
+recipe and three-lane setup as shop08's A6.
+
+**Verdict (benchmark checklist): about 5% slower on v2 (745-747 against 786-790); one run per side, not a precise
+figure.**
+- **Reproducibility (question 5):** one run per side, on different days, so no range can be given.
+- **Shared machine:** another agent (sub-agent B) may have been running jobs on the Mac.
+- **Limiter (question 1):** not profiled. Candidates are the v2 observation work in the native step and the S9 reseed
+  at every reset.
+- **Errors (question 4):** no errors and no broken checks.
+- **Did the work happen (question 7):** yes. The final counters equal the rule, all gates ran, and the sidecars show
+  updates.
+- **Threshold:** the gap is far below the plan's 2x reporting threshold.
+- **Production projection:** about 22-23 min for three copies (1,000,960 steps at about 745 steps/s is 22.4 min). This
+  is a projection from one smoke.
+
+Timeline note: the lane-log times above are quantised by the lane's 60 s poll. The trainers' own `done:` lines give
+2.2 min of training per copy in the first smoke and 2.3 min in the second.
 
 ## What surprised me
 
@@ -120,6 +146,6 @@ and another agent may have been running tests. The production projection stays a
 
 ## Kept for later use
 
-`~/jru/shop10_work/smoke/wt/runs/jackdaw_0.2.3+scoreapi.597d581/shop10v_s{1,2,3}/` (checkpoints at +50k and +100k,
+`~/jru/shop10_work/smoke/wt/...` and `~/jru/shop10_work/smoke2/wt/runs/jackdaw_0.2.3+scoreapi.597d581/shop10v_s{1,2,3}/` (checkpoints at +50k and +100k,
 final.zip, manifests), with `.gates`, the attempt and reconciliation files, and `logs/shop10/`. The 10-deal identity
 smoke can use any of these checkpoints, for example `shop10v_s1/ckpt/ppo_3103392_steps.zip`.

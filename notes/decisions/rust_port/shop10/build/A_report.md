@@ -77,7 +77,10 @@ What the tests cover (plan 4.1):
 - Every milestone gate (+50k, +100k) and the final untrunk passed, with pass records and `lane_done` for all three.
 - Manifests: obs_version v2, digest 7d6e2895..., module a6471310, native tree b41afca8, not dirty.
 - Loaded rollout 2560 on all nine zips.
-- Steps/s under contention: s1 772 and s3 775, against shop08c's 786-790. s2 is not comparable (see the smoke record).
+- Steps/s under three-lane contention comes from a second, uninterrupted smoke (`~/jru/shop10_work/smoke2/wt`,
+  17:04:49Z-17:08:00Z, all checks PASS): **747 / 745 / 745**, against shop08c's 786-790. That is about 5% slower; one run
+  per side, limiter not profiled. The first smoke's 772 / 775 were measured with lane 2 down for half the run, so they
+  are not used.
 - Copy 2 was killed (SIGKILL to the process group) after its +50k checkpoint and recovered with `smoke_lanes.sh
   recover 2`.
   - Expected final, written before the recovery: 3106752. Got: 3106752.
@@ -102,5 +105,17 @@ What the tests cover (plan 4.1):
 5. **Recovered final above T.** A recovered production copy ends above START + 1,000,960 whenever (T - C) is not a
    multiple of 2,560, because milestone saves land mid-rollout. That is the frozen rule. B's stage-two check must read C
    from the sidecar or the reconciliation record.
-6. **No trainer edit.** None was needed. The trainer's `done:` line overstates steps/s by about 2.5% on a recovered
+6. **A dead lane leaves a stale lock (untested).** If the lane process itself or the Mac dies, not only the trainer,
+   `shop10v_sK.lock` stays. `recover K` then refuses with "is locked". Clearing it needs a manual step with a recorded
+   reason. The smoke only killed the trainer's process group.
+7. **The launcher's freeze check hashes the clone's copy.** The launcher header says "run it from anywhere", but
+   `freeze.sha256` verifies the files in `~/jru/shop10_run`, not the script being run. A stale copy run from elsewhere
+   would pass. Run it as `bash ~/jru/shop10_run/notes/decisions/rust_port/shop10/build/launch_mac.sh`, or add a
+   self-path check in the code review.
+8. **The lane header changed after the smokes.** It was edited after both smokes to list two missing changes: the
+   helpers and `refuse()`, and `.gates` made before the spawn. The edit is comment-only, and the code is the one that ran
+   at 5f9e462.
+9. **Rule slip.** On the Linux box I once ran `python3 -` with empty stdin (it executed nothing). That breaks the rule
+   that no python runs there. No other computation ran on Linux.
+10. **No trainer edit.** None was needed. The trainer's `done:` line overstates steps/s by about 2.5% on a recovered
    segment (it prints T - C, not the steps it ran). This is a cosmetic issue only.

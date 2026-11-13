@@ -20,7 +20,10 @@
 # - the loaded rollout size: n_steps x n_envs read from each zip's data (as start_of reads num_timesteps) must be 2,560
 #   (5 envs x 512, the frozen B of plan section 3 "Pins", Sol r3 finding 6), on the resume checkpoint before a recovery,
 #   on every finished milestone checkpoint at each gate and at the end, and on final.zip before lane_done. Any other
-#   value fires gate rollout_sK_<milestone> and stops the copy (fail closed).
+#   value fires gate rollout_sK_<milestone> and stops the copy (fail closed);
+# - helpers for the two items above: refuse() (a refusal goes to the lane log and to stderr, the lane's out file),
+#   rollout_of, check_rollouts, json_get, n_recoveries; and RUN_sK.gates/ is made right after the lock, before the
+#   trainer spawns (shop08 made it after), so the rollout check of a resume checkpoint has a gates folder.
 # Everything else is shop08's: the MODULE_SHA256 pin check, START per copy from the shop04c zip, TOTAL = START +
 # LANE_STEPS, gates every GATE_EVERY, untrunk against shop04c_sK/final.zip, fired gates, ALLOW_RESTART, the lock,
 # kill_tree, DRY=1, lane_done and the pass records.
