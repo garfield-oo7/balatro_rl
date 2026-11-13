@@ -146,6 +146,14 @@ def identity(model_path: str, flags: dict, arm: str = "A") -> dict:
     if flags.get("shop_swaps"):                                         # shop08: the agent swap rule (flag on only)
         import shop_swap_rule as ssr
         out["swaps"] = ssr.CONFIG
+    if flags.get("obs_version", "v1") != "v1":                          # shop09: versions and digest, v2 identities only
+        import public_view as pv
+        import reevaluate
+        trained = reevaluate.TRAINED_OBS_VERSION.get(model_path)
+        if trained is None:
+            raise SystemExit(f"{model_path}: no trained_obs_version registered (reevaluate.TRAINED_OBS_VERSION)")
+        out["obs"] = {"eval_obs_version": flags["obs_version"], "trained_obs_version": trained,
+                      "v2_digest": pv.digest(), "exposure": True}
     return out
 
 
@@ -160,6 +168,10 @@ def run_job(job: tuple, ckpt: str | None = None, tag: str = "", offer_log: bool 
     from sb3_contrib import MaskablePPO
     model_path, flags = agent_row(agent)
     ident = identity(model_path, flags, arm)
+    v2 = flags.get("obs_version", "v1") != "v1"
+    if v2 or "+ov2" in agent:                            # shop09: the name must match the provenance (obs_version.py)
+        import obs_version as ov
+        ov.name_matches_provenance(agent, ident)
     done: dict[int, dict] = {}
     path = None
     if ckpt:
@@ -179,7 +191,12 @@ def run_job(job: tuple, ckpt: str | None = None, tag: str = "", offer_log: bool 
                         raise SystemExit(f"{path}: cached games from another model, engine or flags; use a new --out")
     model = MaskablePPO.load(str(ROOT / model_path), device="cpu")
     from blind_recorder import BlindRecorder
-    rec = BlindRecorder(CrashCaptureWrapper(make_env(**flags), source=f"rust_shop_panel {agent} {arm}"))
+    base_env = make_env(**flags)
+    exposure = None
+    if v2:                                               # shop09: exposure counters and the shadow v1 (descriptive)
+        from obs_exposure import ExposureWrapper
+        base_env = exposure = ExposureWrapper(base_env)
+    rec = BlindRecorder(CrashCaptureWrapper(base_env, source=f"rust_shop_panel {agent} {arm}"))
     env = HandEventWrapper(rec)
     ctrl = rss.ShopController(arm, rss.Thresholds(**th))
     rows, events, hand_events, offers = [], [], [], []
@@ -200,6 +217,8 @@ def run_job(job: tuple, ckpt: str | None = None, tag: str = "", offer_log: bool 
         of = [] if offer_log else None
         env.events = []
         row = rss.play_seed(env, model, ctrl, seed, ev, offer_log=of)
+        if exposure is not None:
+            row.update(exposure.game_fields())
         got = {**rec.streams(), **{k: row.pop(k, []) for k in arm_streams(arm, flags) if k not in RECORDER_STREAMS}}
         rows.append(row)
         events += ev
@@ -292,6 +311,9 @@ def summarize(res: dict) -> dict:
         **({f"lh_{k}": sum(r.get(f"lh_{k}", 0) for r in rows) for k in ("decisions", "replaced", "changed", "face_down")}
            if res["arm"] == "LH" else {}),
         **{f"score_{k}": sum(r.get(f"score_{k}", 0) for r in rows) for k in rss.SCORE_CHECK},
+        **({k: sum(r.get(k, 0) for r in rows) for k in ("exposure_decisions", "exposure_conditions", "exposure_diff_any",
+                                                        "exposure_diff_core")}
+           if rows and "exposure_decisions" in rows[0] else {}),          # shop09 obs v2 agents only
     }
 
 
@@ -310,7 +332,7 @@ def baseline_folder(out: Path, agent: str, arm: str, ownshop: str = "+ownshop") 
 
 
 def record(results: list[dict], th: dict, entry: str, out: Path | None = None, ownshop: str = "+ownshop",
-           overwrite: bool = False) -> Path:
+           overwrite: bool = False, export_a: bool = False) -> Path:
     """Arms other than A as rows <agent>+shop<arm> in data/jackdaw_<version>/ (eval_summary, eval_histogram, per_seed,
     merged by agent as reevaluate.py merges); every arm's events (shop phases and hand phase), the recorder's streams
     and AF's logs under shop_baseline/. An existing shop_baseline folder is refused unless `overwrite` (shop06 plan
@@ -352,8 +374,10 @@ def record(results: list[dict], th: dict, entry: str, out: Path | None = None, o
         elif (d / "offers.csv").exists():                # no offer log in this recording: no stale file beside it
             (d / "offers.csv").unlink()
         (d / "identity.json").write_text(json.dumps({"model": r["model"], **r["identity"], "thresholds": th}, indent=1) + "\n")
-        if r["arm"] == "A":
+        if r["arm"] == "A" and not export_a:
             continue
+        if r["arm"] == "A" and "+ov2" not in r["agent"]:   # shop09: only +ov2 agents export arm A (never a v1 plain row)
+            raise SystemExit(f"{r['agent']}: --export-arm-a is for +ov2 agents only")
         s = summarize(r)
         b = [x["blinds"] for x in r["rows"]]
         ante = [x["ante"] for x in r["rows"]]
@@ -413,6 +437,8 @@ def main() -> None:
     p.add_argument("--fresh", action="store_true", help="refuse an --out that already exists (acceptance: no cached games)")
     p.add_argument("--ownshop-name", default="+ownshop", help="suffix of arm A's shop_baseline folder (shop06 G1: +ownshopG1)")
     p.add_argument("--overwrite", action="store_true", help="allow --record to replace existing shop_baseline folders")
+    p.add_argument("--export-arm-a", action="store_true", help="shop09: also write arm A's rows <agent> (eval_summary, "
+                   "eval_histogram, per_seed) for +ov2 agents, which have no plain reevaluate.py row")
     p.add_argument("--offer-log", action="store_true", help="shop05: log every shop decision's offers (keys, costs, "
                    "sort_ids; no valuation) into results and offers.csv")
     args = p.parse_args()
@@ -439,10 +465,11 @@ def main() -> None:
         print(json.dumps({k: (round(v, 4) if isinstance(v, float) else v) for k, v in s.items()}))
     if args.record:
         import reevaluate
-        bad = arm_a_check(results, reevaluate.data_dir() / "per_seed.csv")
+        checked = [r for r in results if not (args.export_arm_a and "+ov2" in r["agent"])]
+        bad = arm_a_check(checked, reevaluate.data_dir() / "per_seed.csv")
         if bad:
             raise SystemExit("nothing recorded: " + "; ".join(bad))
-        print(f"wrote {record(results, th, args.entry, ownshop=args.ownshop_name, overwrite=args.overwrite)}")
+        print(f"wrote {record(results, th, args.entry, ownshop=args.ownshop_name, overwrite=args.overwrite, export_a=args.export_arm_a)}")
 
 
 if __name__ == "__main__":

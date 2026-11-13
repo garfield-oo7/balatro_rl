@@ -433,3 +433,21 @@ __all__ = ["FaceDownOutsideGate", "GATED_BOSSES", "OBS_VERSIONS", "S9_SEED", "ST
            "check_fail_closed", "check_version", "compute_discard_menu_v2", "deck_tallies", "draw_gaps_v2", "gate_f",
            "gate_j", "keep_priority", "keep_sets_v2", "owns_stone", "public_key", "public_pool", "scatter_global",
            "scores_allowed", "scrub_card_rows", "scrub_shop_card", "state_seed_v2", "structural_combos_v2"]
+
+
+#: the files whose code defines obs v2 on the evaluation route (plan section 5: the v2 digest enters the panel cache
+#: identity; a change to any of them after the freeze gives a new digest, so cached games are refused)
+V2_SOURCES = ("public_view.py", "hand_features.py", "honest_view.py", "discard_menu.py", "hand_combos.py", "compat_env.py",
+              "rust_shop_view.py", "obs_exposure.py", "evaluate.py", "balatro_wrappers.py", "rust_score.py", "rust_view.py")
+
+
+def digest() -> str:
+    """sha256 over the v2 source files (name and bytes, in V2_SOURCES order) and the v2 constants."""
+    import hashlib
+    from pathlib import Path
+    here = Path(__file__).resolve().parent
+    h = hashlib.sha256()
+    for name in V2_SOURCES:
+        h.update(name.encode() + b"\0" + (here / name).read_bytes() + b"\0")
+    h.update(repr((sorted(GATED_BOSSES), sorted(STONE_SUPPRESS), sorted(TALLY_SUPPRESS), S9_SEED)).encode())
+    return h.hexdigest()

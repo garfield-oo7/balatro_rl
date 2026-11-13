@@ -148,14 +148,27 @@ ROWS: list[tuple[str, str | None, str, dict]] = [
        {"honest_menu": True, "discard_menu": True, "actions": 640, "shop_actions": True}) for k in (1, 2, 3)],
     *[(f"shop08r_s{k}", f"{SHOP03_RUNS}/shop08r_s{k}/final.zip", "greedy",
        {"honest_menu": True, "discard_menu": True, "actions": 640, "shop_actions": True, "shop_swaps": True}) for k in (1, 2, 3)],
+    # shop09 (notes/decisions/shop09_plan.md section 6): the shop04c finals evaluated under obs v2 (scripts/public_view.py).
+    # Played only by rust_shop_panel.py (arms A and AO; --export-arm-a writes the A rows); evaluate_row refuses them.
+    *[(f"shop04c_s{k}+ov2", f"{SHOP03_RUNS}/shop04c_s{k}/final.zip", "greedy",
+       {"honest_menu": True, "discard_menu": True, "actions": 640, "shop_actions": True, "obs_version": "v2"})
+      for k in (1, 2, 3)],
 ]
+
+#: shop09 (plan section 5): the observation version each model was trained on, by model path. A v2 panel identity
+#: needs an entry here (rust_shop_panel.identity refuses otherwise). Every model trained so far used obs v1.
+TRAINED_OBS_VERSION: dict[str, str] = {f"{SHOP03_RUNS}/shop04c_s{k}/final.zip": "v1" for k in (1, 2, 3)}
+
+#: the flag keys evaluate_row forwards to run_panel; any other key is refused (shop09: obs_version would be dropped)
+FORWARDED_FLAGS = frozenset({"legacy_encoding", "allow_idle", "hand_features", "scored_menu", "honest_menu", "discard_menu",
+                             "actions", "shop_actions", "shop_swaps"})
 
 
 def select_rows(agents: list[str] | None, modes: list[str] | None) -> list[tuple]:
     """Rows to play. No --agents: every row (a full re-evaluation). With --agents: those agents' rows in --modes, and
     without --modes only their non-sampled rows, which is what --agents meant before sampled rows were registered."""
-    if agents is None:
-        return [r for r in ROWS if modes is None or r[2] in modes]
+    if agents is None:                             # shop09: obs v2 rows are the panel's, never a full re-evaluation's
+        return [r for r in ROWS if (modes is None or r[2] in modes) and "obs_version" not in r[3]]
     return [r for r in ROWS if r[0] in agents and (r[2] in modes if modes else r[2] != "sampled")]
 
 
@@ -216,6 +229,9 @@ def evaluate_row(row, n_seeds: int, seed_offset: int) -> tuple[str, str, dict]:
     import numpy as np
     from evaluate import run_panel
     agent, model_path, mode, flags = row
+    unknown = sorted(set(flags) - FORWARDED_FLAGS)
+    if unknown:                                    # shop09: never play a row without one of its flags
+        raise SystemExit(f"{agent}: evaluate_row does not forward {unknown} (an obs v2 row runs through rust_shop_panel.py)")
     full, mask_idle = not flags.get("legacy_encoding", False), not flags.get("allow_idle", False)
     if model_path is None:
         rng = np.random.default_rng(0)

@@ -1,0 +1,161 @@
+"""shop09 versioning and provenance (plan section 5) and the exposure wrapper's hygiene (section 6, H7).
+
+Model-dependent tests need runs/ (the shop04c finals) in the checkout; they skip without it."""
+from __future__ import annotations
+
+import json
+import sys
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+pytest.importorskip("jackdaw._core")
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "scripts"))
+sys.path.insert(0, str(ROOT / "tests"))
+
+import obs_version as ov  # noqa: E402
+import reevaluate  # noqa: E402
+from evaluate import make_env  # noqa: E402
+
+FLAGS = {"honest_menu": True, "discard_menu": True, "actions": 640, "shop_actions": True}
+FINAL = "runs/jackdaw_0.2.3+scoreapi.597d581/shop04c_s{}/final.zip"
+need_models = pytest.mark.skipif(not (ROOT / FINAL.format(1)).exists(), reason="shop04c finals not in this checkout")
+
+
+def _layers(env):
+    from balatro_wrappers import run_wrapper_of
+    sw = env
+    hs = sw.env
+    return sw, hs, run_wrapper_of(env).env
+
+
+def test_version_propagates_through_make_env():
+    for v, public in (("v1", False), ("v2", True)):
+        kw = {} if v == "v1" else {"obs_version": v}
+        sw, hs, base = _layers(make_env(seed_prefix="S9V", **FLAGS, **kw))
+        assert base.obs_version == v and hs.obs_version == v and sw.public is public
+
+
+def test_unknown_or_unsupported_versions_refused():
+    with pytest.raises(ValueError):
+        make_env(seed_prefix="S9V", **FLAGS, obs_version="v3")
+    with pytest.raises(ValueError):
+        make_env(seed_prefix="S9V", obs_version="v2")              # v2 needs the honest stack
+
+
+def test_rows_flags_are_forwarded_or_panel_only():
+    for agent, _path, _mode, flags in reevaluate.ROWS:
+        extra = set(flags) - reevaluate.FORWARDED_FLAGS
+        assert extra <= {"obs_version"}, (agent, extra)
+        assert ("obs_version" in flags) == ov.has_ov2(agent), agent
+
+
+def test_evaluate_row_refuses_an_unforwarded_flag():
+    row = next(r for r in reevaluate.ROWS if r[0] == "shop04c_s1+ov2")
+    with pytest.raises(SystemExit, match="does not forward"):
+        reevaluate.evaluate_row(row, 1, 909900)
+
+
+def test_full_reevaluation_excludes_ov2_rows():
+    assert not any(ov.has_ov2(r[0]) for r in reevaluate.select_rows(None, None))
+    assert [r[0] for r in reevaluate.select_rows(["shop04c_s1+ov2"], None)] == ["shop04c_s1+ov2"]
+
+
+def test_trained_version_registry_covers_ov2_models():
+    for agent, path, _m, flags in reevaluate.ROWS:
+        if flags.get("obs_version") == "v2":
+            assert reevaluate.TRAINED_OBS_VERSION[path] == "v1"
+
+
+@need_models
+@pytest.mark.parametrize("k", [1, 2, 3])
+@pytest.mark.parametrize("arm,folder", [("AO", "+shopAO"), ("A", "+ownshopG0")])
+def test_v1_identity_equals_the_recorded_one(k, arm, folder):
+    """H4 for provenance: a v1 identity today is byte-for-byte the recorded shop07 identity (minus model/thresholds)."""
+    import rust_shop_panel as rsp
+    rec = json.loads((ROOT / f"data/jackdaw_0.2.3/shop_baseline/shop04c_s{k}{folder}/identity.json").read_text())
+    rec.pop("model"), rec.pop("thresholds")
+    got = rsp.identity(FINAL.format(k), dict(next(r for r in reevaluate.ROWS if r[0] == f"shop04c_s{k}")[3]), arm)
+    assert "obs" not in got
+    assert json.dumps(got, sort_keys=True) == json.dumps(rec, sort_keys=True)
+
+
+@need_models
+def test_v2_identity_block_and_name_check():
+    import public_view as pv
+    import rust_shop_panel as rsp
+    path, flags = rsp.agent_row("shop04c_s1+ov2")
+    ident = rsp.identity(path, flags, "AO")
+    assert ident["obs"] == {"eval_obs_version": "v2", "trained_obs_version": "v1", "v2_digest": pv.digest(),
+                            "exposure": True}
+    ov.name_matches_provenance("shop04c_s1+ov2", ident)
+    with pytest.raises(ov.ObsVersionError):
+        ov.name_matches_provenance("shop04c_s1", ident)
+    v1 = rsp.identity(*rsp.agent_row("shop04c_s1"), "AO")
+    with pytest.raises(ov.ObsVersionError):
+        ov.name_matches_provenance("shop04c_s1+ov2", v1)
+    assert ident != v1                                          # a v1 cache line can never match a v2 identity
+
+
+def test_record_refuses_arm_a_export_for_v1_agents(tmp_path):
+    import rust_shop_panel as rsp
+    res = [{"agent": "shop04c_s1", "arm": "A", "model": "m", "identity": {"flags": {}}, "rows": [], "events": [],
+            "hand_events": [], "blinds": [], "hands": [], "game_end": [], "af_changes": [], "af_sales": []}]
+    with pytest.raises(SystemExit, match="ov2 agents only"):
+        rsp.record(res, {}, "", out=tmp_path, export_a=True)
+
+
+def test_digest_is_stable_and_covers_constants(monkeypatch):
+    import public_view as pv
+    d = pv.digest()
+    assert d == pv.digest() and len(d) == 64
+    monkeypatch.setattr(pv, "S9_SEED", pv.S9_SEED + 1)
+    assert pv.digest() != d
+
+
+# ------------------------------------------------------------------------------------------------ exposure, H7
+def _play(env, deal: int, steps: int = 250):
+    obs, _ = env.reset(seed=deal)
+    out = [{k: np.asarray(v).tobytes() for k, v in obs.items()}]
+    rng = np.random.default_rng(deal)
+    for _ in range(steps):
+        m = env.action_masks()
+        if not m.any():
+            break
+        obs, _, term, trunc, _ = env.step(int(rng.choice(np.flatnonzero(m))))
+        out.append({k: np.asarray(v).tobytes() for k, v in obs.items()})
+        if term or trunc:
+            break
+    return out
+
+
+@pytest.mark.parametrize("deal", [909910, 909911, 909912])
+def test_shadow_on_off_identical_v2_trajectory(deal):
+    from obs_exposure import ExposureWrapper
+    plain = _play(make_env(seed_prefix="S9V", **FLAGS, obs_version="v2"), deal)
+    wrapped = ExposureWrapper(make_env(seed_prefix="S9V", **FLAGS, obs_version="v2"))
+    shadowed = _play(wrapped, deal)
+    assert plain == shadowed
+    c = wrapped.game_fields()
+    assert c["exposure_decisions"] == len(shadowed) - (0 if len(shadowed) == 1 else 1) or c["exposure_decisions"] > 0
+    assert c["exposure_diff_core"] <= c["exposure_diff_any"] <= c["exposure_decisions"]
+
+
+def test_shadow_v1_equals_v1_stack_on_the_same_state():
+    """The shadow is the v1 observation: on a clean state (no gate, no Stone) with an 8-card table it equals the v1
+    stack's own observation of the same state (same memo, same table)."""
+    import shop09_support as S
+    from obs_exposure import ExposureWrapper
+    from shop09_support import SELECT, Fixture
+    r1, r2 = S.PyRoute("v1"), S.PyRoute("v2")
+    fx = Fixture("p", 909920, [("step", SELECT), ("step", S.PLAY)])
+    o1 = S.member(r1, fx, "a")["obs"]
+    S.member(r2, fx, "a")
+    shadow = ExposureWrapper(r2.env).shadow_v1()
+    for k in o1:
+        if k in ("menu_discard", "menu_discard_ratio"):
+            continue
+        assert np.asarray(o1[k]).tobytes() == np.asarray(shadow[k]).tobytes(), k
