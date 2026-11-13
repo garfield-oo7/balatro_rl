@@ -1,0 +1,17 @@
+2026-11-13T19:44:27Z start mode=fresh head=1c53de3a4568d15f536d83533de9e5cfd8e609bc dirty=1
+2026-11-13T19:44:28Z verify-pins ok
+2026-11-13T19:44:29Z expected exit=0
+2026-11-13T19:44:29Z panel workers=12 chunks=12
+2026-11-13T21:27:06Z panel LH2AO exit=0
+2026-11-13T23:03:40Z panel LH2 exit=0
+2026-11-13T23:03:42Z validity exit=0
+2026-11-13T23:03:42Z results sha256 06b76494c5b09200 6a046c37129154b2 
+2026-11-13T23:03:45Z record exit=0
+/Users/garfield007/jru/shop11_run/out/panel_LH2AO/results.json: OK
+/Users/garfield007/jru/shop11_run/out/panel_LH2/results.json: OK
+2026-11-13T23:03:48Z readout exit=0
+ data/jackdaw_0.2.3/eval_histogram.csv |  140 +++
+ data/jackdaw_0.2.3/eval_summary.csv   |    6 +
+ data/jackdaw_0.2.3/per_seed.csv       | 1800 +++++++++++++++++++++++++++++++++
+ 3 files changed, 1946 insertions(+)
+2026-11-13T23:03:48Z ALLDONE

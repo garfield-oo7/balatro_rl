@@ -1,0 +1,1 @@
+expected identities written: out/E11.json (sha256 debbbaef271e3f90e39da9ff79ac0c891b554d5fa0d24acf0142f0c86df863c9); each equals its shop10 base identity but for the LH v2 block

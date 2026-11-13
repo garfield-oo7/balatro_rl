@@ -1,0 +1,6 @@
+runs/jackdaw_0.2.3+scoreapi.597d581/shop10v_s1/final.zip sha256 a568042cf563e2d6477ecccf25c2f1d8b66e90528e07c964c67089c421956839
+runs/jackdaw_0.2.3+scoreapi.597d581/shop10v_s2/final.zip sha256 1f1ed510525db6be8dedc5e1d47947c26cdb4604e8ebd7dcfb12ef4e6cb16260
+runs/jackdaw_0.2.3+scoreapi.597d581/shop10v_s3/final.zip sha256 4c58d5189044f02d32cff12fcbd495b3a6cb2baaa5bbd4f50130351577b67c97
+/Users/garfield007/jru/shop10_run/out/panel/results.json sha256 1ff3d4cbc47d5e4ff9fba779bfca8d53a0da3b30d3a979d62ccde833d8e9f7ae (pin notes/decisions/rust_port/shop10/results/results.sha256)
+public_view.digest() 7d6e289596972040c4f5ca082a0321488bdee785b700c3f759ca685051e50357
+verify-pins: PASS
