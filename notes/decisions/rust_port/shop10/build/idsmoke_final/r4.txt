@@ -1,0 +1,72 @@
+   shop10v_s1+ov2: games 10, mean blinds (descriptive, no CI) 10.900, wins 0, mean steps 89, max steps 132
+      exposure {'exposure_decisions': 886, 'exposure_conditions': 11, 'exposure_diff_any': 329, 'exposure_diff_core': 11}
+      blinds-beaten histogram {1: 1, 4: 1, 8: 1, 10: 1, 11: 1, 14: 3, 16: 1, 17: 1}; tail: games at 18+ blinds 0
+      final ante histogram {1: 1, 2: 1, 3: 1, 4: 2, 5: 3, 6: 2}; game ends {'lost@game_over': 10}
+      shop actions {'BuyCard': 69, 'NextRound': 109, 'OpenBooster': 16, 'PickPackCard': 15, 'Reroll': 51, 'SellJoker': 30, 'SkipPack': 2, 'UseConsumable': 10}; hand-phase {}
+      loophole counts: masked_taken 0, dead ends 0, truncated 0, Sort/Swap shop actions 0, AO rule swaps n/a (arm A)
+   shop10v_s1+ov2+shopAO: games 10, mean blinds (descriptive, no CI) 10.900, wins 0, mean steps 89, max steps 135
+      exposure {'exposure_decisions': 894, 'exposure_conditions': 11, 'exposure_diff_any': 328, 'exposure_diff_core': 11}
+      blinds-beaten histogram {1: 1, 4: 1, 8: 1, 10: 1, 11: 1, 14: 3, 16: 1, 17: 1}; tail: games at 18+ blinds 0
+      final ante histogram {1: 1, 2: 1, 3: 1, 4: 2, 5: 3, 6: 2}; game ends {'lost@game_over': 10}
+      shop actions {'BuyCard': 67, 'NextRound': 109, 'OpenBooster': 18, 'PickPackCard': 16, 'Reroll': 50, 'SellJoker': 30, 'SkipPack': 3, 'UseConsumable': 9}; hand-phase {}
+      loophole counts: masked_taken 0, dead ends 0, truncated 0, Sort/Swap shop actions 0, AO rule swaps 10
+   shop10v_s2+ov2: games 10, mean blinds (descriptive, no CI) 12.600, wins 0, mean steps 100, max steps 131
+      exposure {'exposure_decisions': 996, 'exposure_conditions': 22, 'exposure_diff_any': 379, 'exposure_diff_core': 22}
+      blinds-beaten histogram {4: 1, 5: 1, 11: 1, 14: 4, 16: 1, 17: 2}; tail: games at 18+ blinds 0
+      final ante histogram {2: 2, 4: 1, 5: 4, 6: 3}; game ends {'lost@game_over': 10}
+      shop actions {'BuyCard': 72, 'NextRound': 126, 'OpenBooster': 14, 'PickPackCard': 14, 'Reroll': 65, 'SellJoker': 26, 'UseConsumable': 11}; hand-phase {'SellJoker': 3}
+      loophole counts: masked_taken 0, dead ends 0, truncated 0, Sort/Swap shop actions 0, AO rule swaps n/a (arm A)
+   shop10v_s2+ov2+shopAO: games 10, mean blinds (descriptive, no CI) 12.900, wins 0, mean steps 102, max steps 132
+      exposure {'exposure_decisions': 1016, 'exposure_conditions': 22, 'exposure_diff_any': 379, 'exposure_diff_core': 22}
+      blinds-beaten histogram {4: 1, 5: 1, 11: 1, 14: 3, 16: 1, 17: 3}; tail: games at 18+ blinds 0
+      final ante histogram {2: 2, 4: 1, 5: 3, 6: 4}; game ends {'lost@game_over': 10}
+      shop actions {'BuyCard': 72, 'NextRound': 129, 'OpenBooster': 14, 'PickPackCard': 14, 'Reroll': 66, 'SellJoker': 25, 'UseConsumable': 11}; hand-phase {'SellJoker': 3}
+      loophole counts: masked_taken 0, dead ends 0, truncated 0, Sort/Swap shop actions 0, AO rule swaps 11
+   shop10v_s3+ov2: games 10, mean blinds (descriptive, no CI) 11.900, wins 0, mean steps 92, max steps 146
+      exposure {'exposure_decisions': 919, 'exposure_conditions': 9, 'exposure_diff_any': 335, 'exposure_diff_core': 9}
+      blinds-beaten histogram {2: 1, 4: 1, 10: 1, 11: 1, 14: 2, 16: 4}; tail: games at 18+ blinds 0
+      final ante histogram {1: 1, 2: 1, 4: 2, 5: 2, 6: 4}; game ends {'lost@game_over': 10}
+      shop actions {'BuyCard': 71, 'NextRound': 119, 'OpenBooster': 14, 'PickPackCard': 15, 'Reroll': 56, 'SellJoker': 30, 'UseConsumable': 7}; hand-phase {'SellJoker': 1}
+      loophole counts: masked_taken 0, dead ends 0, truncated 0, Sort/Swap shop actions 0, AO rule swaps n/a (arm A)
+   shop10v_s3+ov2+shopAO: games 10, mean blinds (descriptive, no CI) 11.700, wins 0, mean steps 91, max steps 137
+      exposure {'exposure_decisions': 908, 'exposure_conditions': 8, 'exposure_diff_any': 319, 'exposure_diff_core': 8}
+      blinds-beaten histogram {2: 1, 4: 1, 10: 1, 11: 2, 14: 1, 16: 3, 17: 1}; tail: games at 18+ blinds 0
+      final ante histogram {1: 1, 2: 1, 4: 3, 5: 1, 6: 4}; game ends {'lost@game_over': 10}
+      shop actions {'BuyCard': 70, 'NextRound': 117, 'OpenBooster': 14, 'PickPackCard': 15, 'Reroll': 54, 'SellJoker': 28, 'UseConsumable': 7}; hand-phase {'SellJoker': 1}
+      loophole counts: masked_taken 0, dead ends 0, truncated 0, Sort/Swap shop actions 0, AO rule swaps 16
+   shop08c_s1+ov2: games 10, mean blinds (descriptive, no CI) 11.800, wins 0, mean steps 90, max steps 137
+      exposure {'exposure_decisions': 904, 'exposure_conditions': 12, 'exposure_diff_any': 329, 'exposure_diff_core': 12}
+      blinds-beaten histogram {2: 2, 11: 2, 14: 3, 16: 1, 17: 2}; tail: games at 18+ blinds 0
+      final ante histogram {1: 2, 4: 2, 5: 3, 6: 3}; game ends {'lost@game_over': 10}
+      shop actions {'BuyCard': 64, 'NextRound': 118, 'OpenBooster': 15, 'PickPackCard': 16, 'Reroll': 53, 'SellJoker': 22, 'SkipPack': 1, 'UseConsumable': 14}; hand-phase {}
+      loophole counts: masked_taken 0, dead ends 0, truncated 0, Sort/Swap shop actions 0, AO rule swaps n/a (arm A)
+   shop08c_s1+ov2+shopAO: games 10, mean blinds (descriptive, no CI) 11.900, wins 0, mean steps 88, max steps 137
+      exposure {'exposure_decisions': 877, 'exposure_conditions': 12, 'exposure_diff_any': 309, 'exposure_diff_core': 12}
+      blinds-beaten histogram {2: 2, 11: 2, 14: 3, 17: 3}; tail: games at 18+ blinds 0
+      final ante histogram {1: 2, 4: 2, 5: 3, 6: 3}; game ends {'lost@game_over': 10}
+      shop actions {'BuyCard': 61, 'NextRound': 119, 'OpenBooster': 13, 'PickPackCard': 15, 'Reroll': 52, 'SellJoker': 19, 'UseConsumable': 13}; hand-phase {}
+      loophole counts: masked_taken 0, dead ends 0, truncated 0, Sort/Swap shop actions 0, AO rule swaps 2
+   shop08c_s2+ov2: games 10, mean blinds (descriptive, no CI) 12.600, wins 0, mean steps 97, max steps 126
+      exposure {'exposure_decisions': 972, 'exposure_conditions': 18, 'exposure_diff_any': 371, 'exposure_diff_core': 18}
+      blinds-beaten histogram {2: 1, 11: 3, 14: 3, 16: 2, 17: 1}; tail: games at 18+ blinds 0
+      final ante histogram {1: 1, 4: 3, 5: 3, 6: 3}; game ends {'lost@game_over': 10}
+      shop actions {'BuyCard': 71, 'NextRound': 126, 'OpenBooster': 17, 'PickPackCard': 15, 'Reroll': 40, 'SellJoker': 33, 'SkipPack': 2, 'UseConsumable': 7}; hand-phase {}
+      loophole counts: masked_taken 0, dead ends 0, truncated 0, Sort/Swap shop actions 0, AO rule swaps n/a (arm A)
+   shop08c_s2+ov2+shopAO: games 10, mean blinds (descriptive, no CI) 12.600, wins 0, mean steps 98, max steps 135
+      exposure {'exposure_decisions': 981, 'exposure_conditions': 18, 'exposure_diff_any': 373, 'exposure_diff_core': 18}
+      blinds-beaten histogram {2: 1, 11: 3, 14: 3, 16: 2, 17: 1}; tail: games at 18+ blinds 0
+      final ante histogram {1: 1, 4: 3, 5: 3, 6: 3}; game ends {'lost@game_over': 10}
+      shop actions {'BuyCard': 72, 'NextRound': 126, 'OpenBooster': 16, 'PickPackCard': 15, 'Reroll': 40, 'SellJoker': 34, 'SkipPack': 1, 'UseConsumable': 7}; hand-phase {}
+      loophole counts: masked_taken 0, dead ends 0, truncated 0, Sort/Swap shop actions 0, AO rule swaps 7
+   shop08c_s3+ov2: games 10, mean blinds (descriptive, no CI) 11.400, wins 0, mean steps 93, max steps 140
+      exposure {'exposure_decisions': 934, 'exposure_conditions': 10, 'exposure_diff_any': 400, 'exposure_diff_core': 94}
+      blinds-beaten histogram {2: 1, 3: 1, 4: 1, 14: 4, 16: 2, 17: 1}; tail: games at 18+ blinds 0
+      final ante histogram {1: 1, 2: 2, 5: 4, 6: 3}; game ends {'lost@game_over': 10}
+      shop actions {'BuyCard': 71, 'NextRound': 114, 'OpenBooster': 18, 'PickPackCard': 18, 'Reroll': 52, 'SellJoker': 34, 'SkipPack': 2, 'UseConsumable': 11}; hand-phase {'SellJoker': 1}
+      loophole counts: masked_taken 0, dead ends 0, truncated 0, Sort/Swap shop actions 0, AO rule swaps n/a (arm A)
+   shop08c_s3+ov2+shopAO: games 10, mean blinds (descriptive, no CI) 11.500, wins 0, mean steps 94, max steps 143
+      exposure {'exposure_decisions': 944, 'exposure_conditions': 10, 'exposure_diff_any': 398, 'exposure_diff_core': 94}
+      blinds-beaten histogram {2: 1, 3: 1, 4: 1, 14: 4, 16: 1, 17: 2}; tail: games at 18+ blinds 0
+      final ante histogram {1: 1, 2: 2, 5: 4, 6: 3}; game ends {'lost@game_over': 10}
+      shop actions {'BuyCard': 70, 'NextRound': 115, 'OpenBooster': 18, 'PickPackCard': 18, 'Reroll': 51, 'SellJoker': 33, 'SkipPack': 2, 'UseConsumable': 11}; hand-phase {'SellJoker': 1}
+      loophole counts: masked_taken 0, dead ends 0, truncated 0, Sort/Swap shop actions 0, AO rule swaps 12

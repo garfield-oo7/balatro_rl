@@ -174,7 +174,8 @@ this file is not edited; changes are dated amendment rows in `notes/decisions/ja
 
 ## 3. Commands
 
-Training (run thread "shop10 training", from the production run clone `~/jru/shop10_run` at the freeze commit FREEZE):
+Training (run thread "shop10 training", from inside the production run clone `~/jru/shop10_run` at the freeze commit
+FREEZE; the launcher refuses unless it is that clone's own file):
 
     bash notes/decisions/rust_port/shop10/build/launch_mac.sh FREEZE start          # three lanes, copies 1 2 3
     bash notes/decisions/rust_port/shop10/build/launch_mac.sh FREEZE recover K      # only after a crash amendment row
@@ -188,15 +189,19 @@ Each lane runs `scripts/shop10_mac_lanes.sh shop10v K`, which trains
 
 with gates (untrunk, health, stop S1-S3 `--s2-noswap control`) at START + 250k / 500k / 750k, untrunk on the final, the
 final S1-S3 readout recorded, the loaded rollout size checked on every checkpoint and the final, and at most one
-recovery per copy counted before the attempt.
+recovery per copy counted before the attempt (the attempt line lists the complete milestones; a recovery is refused
+when the manifest already records one).
 
-Stage two, after training and before the panel: `scripts/shop10_check.py finals` (reviewed record, as shop08's
-`finals_check.txt`), inserting the three final.zip hashes into the frozen templates.
+Stage two, after training and before the panel: `scripts/shop10_check.py finals --out E --report R` (a reviewed
+record, as shop08's `finals_check.txt`). It verifies the stage-one pins, checks each copy against the frozen recipe and
+counter rule (section 2), every gate pass record, the final S1-S3 readout record (`shop10v_sK.gates/stop_sK_final.readout`)
+and the recovery history, then inserts the three final.zip hashes into the frozen templates (E).
 
 Panel (run thread "shop10 panel"): `scripts/rust_shop_panel.py --agents shop10v_s1+ov2 shop10v_s2+ov2 shop10v_s3+ov2
 shop08c_s1+ov2 shop08c_s2+ov2 shop08c_s3+ov2 --arms A AO --export-arm-a` on the 300 panel deals (100000-100299), workers
-from `scripts/machine.py`, exposure counters on; then `shop10_check.py validity`, `record` (from the validated bytes,
-`--data-out data/jackdaw_0.2.3`), `readout` (R1-R4).
+from `scripts/machine.py`, exposure counters on; then `shop10_check.py validity --expected E`, `record --data-out
+data/jackdaw_0.2.3` (records only the bytes validity hashed, refuses a file named twice, an alias or a byte-identical
+copy, and any job set other than the twelve cells once each), `readout` (R1-R4).
 
 ## 4. Allow-list and stage-one pins
 
@@ -206,7 +211,13 @@ and vs `shop08c_sK+ov2`.
 
 Stage-one pins (`notes/decisions/rust_port/shop10/pins/pins.sha256`):
 
-PINS_PLACEHOLDER
+    # pins.sha256 (sha256 3bf6a1cce4aec7871fb72c209a0f0817824a503e026769cd53d7139cefa59e74)
+    11947299e7832dd191d1e16bf8d78f926c1350f060031bed6d6d6e04e4c408bf  shop08c_expected.json
+    65d0a2e3d1876dccf243574b565b7165dac3f11e8404b66cc2b7cf1baf145516  shop10v_templates.json
+    48f534419841bcac48b0f98957109f04b0a4f386d1b55c363ed95dd66fd3b4d1  v2_digest.txt
+    6c034567e36454720b8abaa6b9992ed6dca81f54e29717a86338b1930f01d6ca  shop09_reference_manifest.json
+
+`shop08c_expected.json`: the full expected identities of the six shop08c_sK+ov2 and +ov2+shopAO cells (model hashes equal `finals_shop08c.sha256`). `shop10v_templates.json`: the six shop10v identities but the model hash (checked against the real lane-smoke models: equal but for the hash). `v2_digest.txt`: 7d6e2895. `shop09_reference_manifest.json`: per-cell per_seed row hashes and `identity.json` sha256 of the six recorded shop09 cells (R1 comparator). Every `shop10_check.py` subcommand verifies this chain first.
 
 The six shop09 reference cells regenerate equal to their recorded `identity.json` (minus `model` and `thresholds`) and
 to the shop09 expected file, before and after the build's edits (`pins/freeze_check_shop09*.txt`): no re-run.
@@ -232,6 +243,10 @@ to the shop09 expected file, before and after the build's edits (`pins/freeze_ch
   environment; the `record` step is a `shop10_check.py` subcommand bound to validity's sha256 instead of
   `rust_shop_panel --record-from`; one shop09 test (`tests/test_shop09_versioning.py`) accepts v2-trained shop10v rows,
   which the plan's registry requires.
+- **Build additions from the reviews (stricter):** the production launcher refuses unless it is the production clone's
+  own file (Sol code r1 finding 1); the final S1-S3 readout is written per copy and stage two requires it (review-diff
+  r1 spec 4); every `shop10_check.py` subcommand verifies the stage-one pin chain first (spec 1); a smoke record needs
+  `--smoke` and cannot write `data/jackdaw_0.2.3` (spec 2).
 
 ## 6. Acceptance record (plan section 4)
 
