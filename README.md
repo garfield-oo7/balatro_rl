@@ -39,6 +39,14 @@ latest rebuild without a republish; reachable from any device signed into the Ta
 
 Measured on jackdaw e66de78 except run07 and later, which trained and were measured on ca0c061. Every earlier agent was replayed on ca0c061, the version used from 16 Oct 2026 on: every mean moved by −0.18 to +0.15 blinds and no conclusion changed (notebook entry 21, `data/jackdaw_ca0c061/`, the results page's first card). From 31 Oct 2026 the project uses jackdaw 42404f6. Every agent's main rows (own shop, and shop C for run07, run08, gapw01, slot01 and ft01) were replayed on it: from run07 on, every game gave the same blinds except one extra win for gapw01_s2 + C (Amber Acorn, an Ante 8 boss); run01–run06 greedy means moved by at most 0.04 blinds (run02's sampled row +0.20 ± 0.23, one shared random stream); no conclusion changed (notebook entry 37, `data/jackdaw_42404f6/`). The rows above keep their ca0c061 numbers.
 
+**Observation versions (13 Nov 2026).** Every result in this table, and every Rust result before shop09, is **obs v1**,
+the observation as it was before the shop09 fix. On the shop04c line obs v1 leaked information a player cannot see
+(the deck order, cards dealt face down, Amber Acorn's shuffled jokers, Stone cards, play counts; notebook entry 49).
+shop09 added **obs v2**, which shows only what a player can see; rows whose agent name carries `+ov2` (branch
+`jackdaw-rust-upgrade`, `data/jackdaw_0.2.3/`) are obs v2. v2 does not make old models or rows honest after the fact,
+and the shop07 LH rows are not certified as using only what a player sees. The audit covered the shop04c line on
+jackdaw 0.2.3 only, so which channels the rows below carried is not established.
+
 | Agent | Blinds beaten / run | Mean ante | Max | Notes |
 |---|---|---|---|---|
 | **slot01**, clones s1, s2, s3 (teacher01's amended cloning recipe with a per-slot scoring head: every play and discard slot scored from its own cards, off at hand size above 8; same 29,198 decisions; no PPO; **jackdaw ca0c061**) | with shop C **10.53 / 10.38 / 10.81**; readout 6 (both recorded batches, one copy) 9.76; own shop 2.72–2.82 | 3.98–4.11 (with C) | 24 blinds | pre-registered: **WORSE** than run07 + C on every seed: −0.68 / −1.36 / −0.56 (every interval below zero); copies-mean −0.87 ± 0.38; the head alone (minus the same recipe without it, teacher01bca_s1–3, measured after the result): +0.79 / +0.32 / +0.58, copies-mean **+0.56 ± 0.32**; the pre-registered comparison against the frozen 20-epoch clones +0.61 ± 0.42 mixes in amendment 1's training changes; failure analysis (s1): 53% of deaths with discards in hand, the lookahead clears 71% of those blinds; −2.51 ± 0.48 to the lookahead + C; held-out hand agreement 0.48–0.54; does not learn the teacher's joker-specific plays the menu leaves unscored (1–3% agreement); more data (readout 6) did not help; seed-1 gate between thresholds, continued by the advisor under the owner's standing instruction; entry 34 |
