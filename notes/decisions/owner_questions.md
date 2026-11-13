@@ -450,3 +450,15 @@ Answer 6a (owner, 13 Nov 2026, about 10:40 SGT): "Ok perfect yes proceed with th
 just proceed with your recommended approach for q6". Rule taken: option A. If the audit confirms no leak, the record is
 corrected and Q1 A is planned (facts -> advisor -> shop09 plan -> Sol council -> owner approval). If it confirms a
 leak, the fix is planned first as its own pass. The audit result is reported to the owner either way.
+
+### Round 10 follow-up 6b: what the fix covers for the models (asked 13 Nov 2026, about 11:10 SGT; blocking the plan)
+Audit verdict (`advisor/rust_port/shop09_honesty_audit_sol_r1.md`, facts section 8): LEAKS FOUND, 5 confirmed, 1
+suspected, all on both routes; the legacy-preview claim was wrong. Checked by this thread against the code: findings
+1-5 (finding 2 in `bounds.rs:86-116` and `rust_score.py:540-570`; findings 3-5 also against the installed game's Lua:
+`cardarea.lua:38-42`, `functions/UI_definitions.lua:509-527, 3264`, `card.lua:4113-4121, 4418-4425`). Extra: Stone cards
+also skew the candidate hands and gap features (`hand_combos.py:28-33` groups by the hidden rank and suit); scores come
+from the engine and stay correct. Every copy since run10 trained with these channels; no option erases that history.
+
+| # | Question | Kind | Options | Recommendation | Owner's answer | Rule taken |
+|---|---|---|---|---|---|---|
+| 6b | After the observation is fixed on both routes, what happens to the models? | blocking | A. The shop04c finals stay the base: re-evaluate them under the fixed observation (A and AO cells, about 15 min of Mac time) and continue; they are retrained under fixed inputs at the next training pass (Q4). Rule fixed now: if the fixed AO games score clearly worse than the recorded ones (lower end of the 95% interval below -0.3 blinds per game), the thread comes back to you with B before any measurement. B. As A, plus a +1M continuation of the three copies under the fixed observation before any measurement (about 40 min of Mac time; needs training permission now, Q4 covered only the pass after the measurement). C. Rebuild the lineage from scratch (not costed; the early tooling is not ported) | A | | |
