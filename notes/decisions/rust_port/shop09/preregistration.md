@@ -264,7 +264,8 @@ for 6 cells x 300 deals on 9 workers: 15-25 minutes.
 
 review-diff (Standards and Spec sub-agents); Sol code review r1 DISAGREE (3 blocking: the readout pin, the verdict
 binding, the old primary reader; 3 should-fix), all six answered (`shop09_code_sol_r1.md` and the campaign-log
-responses); Sol code review r2: see `shop09_code_sol_r2.md` (to be filled at the freeze). Sol freeze review of this
+responses); Sol code review r2 AGREE, no open objection, all six round-1 findings resolved, no new findings
+(`shop09_code_sol_r2.md`, reviewed implementation commit 77ac75f). Sol freeze review of this
 file: `shop09_freeze_sol_r1.md`.
 
 ## G. Disclosures
