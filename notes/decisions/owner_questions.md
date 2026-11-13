@@ -536,3 +536,6 @@ records it here as decided-by-recommendation, and builds and runs on it, reporti
 overrule at any time. Still brought to the owner before acting: anything that needs a machine beyond an agreed window
 (the Mac window ends 15 Nov 2026 00:00 SGT), posting anything outside the repo (for example the upstream jackdaw issue),
 the move to Blue Deck (AGENTS.md), and a result that looks like a loophole. Never: reward terms.
+
+Mac window (14 Nov 2026, about 02:40 SGT): "Use it until I say no." The 15 Nov 00:00 SGT end no longer applies; the Mac
+is available until the owner withdraws it.
