@@ -1,3 +1,31 @@
+# Handoff (updated 14 Nov 2026 by the shop11 thread mcp:69c2031c, close)
+
+## Current: shop11 CLOSED: LH v2 + AO HELPS (Round 10 Q1 rule); next = an LH hand-play teacher plan
+- What ran: LH v2 (scripted honest lookahead hand play from Ante 5) and AO as a 2x2 on the shop10v_s1-s3 finals, all on
+  obs v2, panel 100000-100299. New cells LH2 and LH2AO (6 x 300), paired with shop10's recorded A and AO. Plan
+  `notes/decisions/rust_port/shop11_plan.md` (Sol plan r1 AGREE); Round 12 decided by recommendation (`owner_questions.md`).
+  Build: arm `LH2AO` (lh=2, ao=True), flag-keyed panel summary/export, `scripts/shop11_check.py`, `tests/test_shop11.py`.
+- Result: P = LH2AO - AO +0.420 +/- 0.122 (CI +0.298 to +0.542), per copy +0.470 / +0.480 / +0.310; exposure gate met
+  (229 / 225 / 227 games); loophole review clean; Sol result r1 AGREE: **HELPS**. Descriptive: LH2 - A +0.352,
+  LH2AO - LH2 +0.337, AO - A +0.269, interaction +0.068 (CI -0.017 to +0.153; gains roughly add). Wins of 900: A 7, AO 9,
+  LH2 11, LH2AO 12 (no win-rate claim). Validity PASS incl. Ante 1-4 identity with shop10's A/AO on every deal.
+- Cost measured: 1,800 LH games in 3.3 h at W=12 (about 45-54 s per LH game, vs about 2 s without LH).
+- Evidence: `notes/decisions/rust_port/shop11/results/` (readout.txt/json, validity.txt/json, loophole_review.md,
+  panel_status.txt, smoke.txt, panel.sh, smoke.sh); reviews `advisor/shop11_plan_sol_r1.md`, `advisor/shop11_eval_sol_r1.md`;
+  data `data/jackdaw_0.2.3/` (+shopLH2, +shopLH2AO rows). Write-up: entry 51 (main `site/lab_notebook.html#shop11-lh-v2-ao-2x2`),
+  Rust card shop11 table, main fc0af819 pushed; branch README row c1f81c0c. Published:
+  http://lostcase.taile462c1.ts.net:8080/lab_notebook.html and http://lostcase.taile462c1.ts.net:8080/results_dashboard.html
+- Next (fixed by the rule, decided by recommendation under the standing instruction, reported to the owner): a plan that
+  teaches hand play from LH as a teacher, never a reward term. Sol's notes for it (eval r1 note 5): labels on fresh training
+  deals, never the panel; keep LH's gates, independent RNG, legal mapping and isolation; report teacher coverage,
+  step-asides and changed-label rates; a pre-registered controlled continuation, AO kept consistently, several copies on
+  the unchanged panel with wins/tail diagnostics. Earlier lookahead clones (entries 33-34) did worse than PPO + C.
+- Machines: Mac `~/jru/shop11_run` (clone at 1c53de3) holds the only copies of the two raw results.json
+  (sha 06b76494 / 6a046c37) and their checkpoints: keep until the teacher pass no longer needs them. `~/jru/shop10_run`
+  kept (shop10v finals). Scratch `~/jru/shop11_work` (build clone, page_writeup) can go. `~/jru/wt_launch` untouched.
+  Heartbeat deleted.
+- Still open, not urgent: Round 10 Q7 (owner's own play); the upstream jackdaw issue needs the owner's yes.
+
 # Handoff (updated 14 Nov 2026 by the shop10 build thread mcp:d8d24530, close)
 
 ## Current: shop10 CLOSED (shop10v finals = the base); shop11 LH v2 + AO 2x2 running in its own thread
