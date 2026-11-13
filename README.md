@@ -40,7 +40,7 @@ latest rebuild without a republish; reachable from any device signed into the Ta
 Measured on jackdaw e66de78 except run07 and later, which trained and were measured on ca0c061. Every earlier agent was replayed on ca0c061, the version used from 16 Oct 2026 on: every mean moved by −0.18 to +0.15 blinds and no conclusion changed (notebook entry 21, `data/jackdaw_ca0c061/`, the results page's first card). From 31 Oct 2026 the project uses jackdaw 42404f6. Every agent's main rows (own shop, and shop C for run07, run08, gapw01, slot01 and ft01) were replayed on it: from run07 on, every game gave the same blinds except one extra win for gapw01_s2 + C (Amber Acorn, an Ante 8 boss); run01–run06 greedy means moved by at most 0.04 blinds (run02's sampled row +0.20 ± 0.23, one shared random stream); no conclusion changed (notebook entry 37, `data/jackdaw_42404f6/`). The rows above keep their ca0c061 numbers.
 
 **Observation versions (13 Nov 2026).** Every result recorded before shop09 is **obs v1**, the observation as it was
-before the shop09 fix. On the shop04c line (shop04c and the passes built on it, shop05 to shop08) obs v1 carried the hidden-information channels L1-L7 and
+before the shop09 fix. On the shop04c line (shop04c and the passes built on it, shop05 to shop08) obs v1 carried the hidden-information channels L1-L7 and the suspected
 S9 that the shop09 audit and build found (`notes/decisions/shop09_plan.md` section 1, entry 49). The audit covered
 this model line on jackdaw 0.2.3 only, so which channels older rows (42404f6 and earlier) carried is not established.
 shop09 added **obs v2**, which depends only on what a player can see, on both routes. Rows whose agent name carries
