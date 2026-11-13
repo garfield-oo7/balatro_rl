@@ -263,7 +263,7 @@ RUST_CARD = (
     'No training: the three shop04c networks play the panel again on obs v2, which removes what the old observation showed about the deck order, face-down cards, Amber Acorn&rsquo;s shuffled jokers, Stone cards and play counts, and switches some channels off during the four face-down bosses&rsquo; blinds. '
     'The frozen rule sent the result back to the owner if the lower end of the AO interval fell below &minus;0.3; it fell to &minus;0.37. '
     'The interval spans zero, so a drop is not resolved, and it does not show that nothing changed either. At this width any estimate below about &minus;0.04 fires the rule. '
-    'The difference is not a measure of how much the copies used the hidden information: it also holds the public information obs v2 withholds and inputs these networks never trained on. '
+    'The difference is not a measure of how much the copies used the hidden information: it also holds the public information obs v2 withholds, a different discard sample, on oversized action tables a different subset of offered actions (the action space and mask rules are unchanged), and inputs these networks never trained on. '
     'Wins: 9 against 10 of 900 with AO, too few to compare. The owner chose to retrain on obs v2 first (round 11).</p>'
     '<div class="tablewrap"><table>'
     '<tr><th>shop08, Rust 0.2.3, the shop04c copies trained 1M more steps, 300 panel seeds, AO on</th><th class=num>shop08c (plain continuation)</th>'
