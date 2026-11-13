@@ -156,8 +156,13 @@ def make_run(runs: Path, k: int, recover_at: int | None = None, final: int | Non
         r["args"].update(resume=path, init_from=None)
         r["checkpoint"] = {"path": path, "sha256": sha(ck), "num_timesteps": c}
         m["recoveries"] = [r]
-        (runs / f"{name}.recovery_attempt").write_text(json.dumps(
-            {"copy": k, "checkpoint": path, "milestone": mil, "complete_milestones": [x for x in mils if x <= mil]}))
+        # the lane's records (scripts/shop10_mac_lanes.sh): the attempt line before the spawn, the reconciliation after
+        (runs / f"{name}.recovery_attempt").write_text(
+            f"attempt 2026-11-14T00:00:00Z lane_pid 4242 checkpoint {path} milestone {mil} num_timesteps {c} sha256 "
+            f"{sha(ck)} target {s + 1_000_000} start {s} recoveries_before 0\n")
+        (runs / f"{name}.recovery_reconciled").write_text(json.dumps(
+            {"attempt": "...", "manifest_recovery_index": 0, "checkpoint": {"path": path, "num_timesteps": c,
+                                                                           "sha256": sha(ck)}}))
     (d / "manifest.json").write_text(json.dumps(m, indent=2))
     write_zip(d / "final.zip", final if final is not None else s10.expected_final(s, c), tag=f"{name} final")
     g = runs / f"{name}.gates"
@@ -355,7 +360,7 @@ def test_finals_without_recovery_writes_the_expected_identities(world):
 
 
 ONE_WRONG_FIELD = {
-    "seed": (lambda m: m["args"].update(seed=2), "manifest args.seed"),
+    "seed": (lambda m: m["args"].update(seed=1), "manifest args.seed"),
     "obs version": (lambda m: m["args"].update(obs_version="v1"), "manifest args.obs_version"),
     "engine obs version": (lambda m: m["engine"].update(obs_version="v1"), "engine.obs_version"),
     "digest": (lambda m: m["engine"].update(v2_digest="0" * 64), "engine.v2_digest"),
@@ -416,6 +421,8 @@ def test_finals_with_one_recovery_passes(world, offset):
 RECOVERY_REFUSALS = {
     "wrong recovered final counter": None,
     "non-latest checkpoint": None,
+    "listed milestones": None,
+    "not reconciled": None,
     "substituted checkpoint": None,
     "changed recovery recipe": None,
     "changed recovery runtime": None,
@@ -437,13 +444,21 @@ def test_finals_recovery_refusals(world, capsys, case):
     if case == "wrong recovered final counter":                            # the no-recovery count after a recovery
         make_run(world.runs, k, recover_at=c, final=s + 1_000_960)
         reason = "is not the frozen rule's"
-    elif case == "non-latest checkpoint":
+    elif case == "non-latest checkpoint":                                  # the lane chose the latest, the trainer
+        make_run(world.runs, k, recover_at=c)                              # resumed an older one
+        ap = world.runs / "shop10v_s2.recovery_attempt"
+        newer = mil + 50_000
+        ap.write_text(ap.read_text().replace(f"ppo_{mil}_steps.zip milestone {mil}", f"ppo_{newer}_steps.zip milestone {newer}"))
+        reason = "a non-latest or substituted checkpoint"
+    elif case == "listed milestones":
         make_run(world.runs, k, recover_at=c)
         ap = world.runs / "shop10v_s2.recovery_attempt"
-        at = json.loads(ap.read_text())
-        at["complete_milestones"].append(mil + 50_000)
-        ap.write_text(json.dumps(at))
-        reason = "as the latest complete milestone"
+        ap.write_text(ap.read_text().strip() + f" complete_milestones {s + 50_000},{mil},{mil + 50_000}\n")
+        reason = "not the latest complete milestone"
+    elif case == "not reconciled":
+        make_run(world.runs, k, recover_at=c)
+        (world.runs / "shop10v_s2.recovery_reconciled").unlink()
+        reason = "recovery_reconciled missing or not reconciled"
     elif case == "substituted checkpoint":
         make_run(world.runs, k, recover_at=c)
         write_zip(ck, c, tag="another model")

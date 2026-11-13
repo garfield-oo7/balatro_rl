@@ -47,9 +47,10 @@ is the shop04c final with its pinned hash; engine: native, module sha256 a647131
 clean native tree; effective lr 1e-4 and entropy 0.01; milestone anchor START. Final counter: START + 1,000,960 without
 a recovery; with the one permitted recovery from checkpoint counter C <= T, C + B x ceil((T - C) / B), where C is the
 recovery entry's checkpoint counter, equal to the checkpoint zip's and its sidecar's, the checkpoint is a milestone of
-this run (sidecar milestone and original anchor), its file hash equals the recorded one (not substituted), it is the
-latest complete milestone the lane listed in `shop10v_sK.recovery_attempt` (JSON: copy, checkpoint, milestone,
-complete_milestones), and the recovery's args (but `resume`), engine and runtime equal the launch's. At most one
+this run (sidecar milestone and original anchor), its file hash equals the recorded one (not substituted), the
+lane recorded it in `shop10v_sK.recovery_attempt` before the resume (its latest_ckpt choice: checkpoint, milestone, C,
+sha256, target, START, no earlier recovery; the highest of `complete_milestones` when listed) and reconciled it in
+`shop10v_sK.recovery_reconciled`, and the recovery's args (but `resume`), engine and runtime equal the launch's. At most one
 recovery entry and one attempt file. Every gate pass record (untrunk/health/stop at START + 250k/500k/750k, untrunk on
 the final) and lane_done; no fired, waived or stopped file. Then it inserts the three final.zip hashes into the
 templates and writes the 12-cell expected file (tool `shop10_check finals`) and the report.
@@ -557,6 +558,68 @@ def rollout_failures(d: dict, label: str) -> list[str]:
     return []
 
 
+def parse_attempt(text: str) -> dict:
+    """The lane's attempt record (scripts/shop10_mac_lanes.sh: one line `attempt <time> lane_pid P checkpoint PATH
+    milestone M num_timesteps C sha256 S target T start START recoveries_before N [complete_milestones M1,M2,...]`),
+    or the same keys as a JSON object; {} when unreadable."""
+    text = text.strip()
+    if text.startswith("{"):
+        try:
+            d = json.loads(text)
+            return d if isinstance(d, dict) else {}
+        except json.JSONDecodeError:
+            return {}
+    lines = text.splitlines()
+    tok = lines[0].split() if len(lines) == 1 else []
+    if len(tok) < 2 or tok[0] != "attempt" or len(tok[2:]) % 2:
+        return {}
+    d = {"attempt": tok[1], **dict(zip(tok[2::2], tok[3::2]))}
+    for key in ("milestone", "num_timesteps", "target", "start", "recoveries_before", "lane_pid"):
+        if key in d:
+            try:
+                d[key] = int(d[key])
+            except ValueError:
+                return {}
+    if "complete_milestones" in d:
+        try:
+            d["complete_milestones"] = [int(x) for x in str(d["complete_milestones"]).split(",") if x]
+        except ValueError:
+            return {}
+    return d
+
+
+def attempt_failures(runs: Path, name: str, k: int, ck: dict, mil: int, start: int, t: int) -> list[str]:
+    """The recovery's binding to the lane's records: `<name>.recovery_attempt` (written under the copy lock before the
+    resume trainer was spawned, naming the checkpoint the lane's latest_ckpt chose) must name this checkpoint, milestone,
+    counter C, sha256, target, START and zero earlier recoveries; when it lists complete_milestones, the checkpoint must
+    be the highest. `<name>.recovery_reconciled` (written after the trainer's load) must name the same checkpoint as
+    manifest recovery 0. A recovery the lane did not record (a hand-run trainer) refuses."""
+    bad = []
+    ap = runs / f"{name}.recovery_attempt"
+    at = parse_attempt(ap.read_text()) if ap.exists() else {}
+    want = {"checkpoint": ck.get("path"), "milestone": mil, "num_timesteps": ck.get("num_timesteps"),
+            "sha256": ck.get("sha256"), "target": t, "start": start, "recoveries_before": 0}
+    got = {x: at.get(x) for x in want}
+    if got != want:
+        bad.append(f"{name}: {ap.name} {got} is not this recovery {want} (a non-latest or substituted checkpoint, or a "
+                   "recovery the lane did not record)")
+    done = at.get("complete_milestones")
+    if done is not None and (not done or max(done) != mil):
+        bad.append(f"{name}: {ap.name} lists complete milestones up to {max(done) if done else None}, not the checkpoint's "
+                   f"{mil} (not the latest complete milestone)")
+    if "copy" in at and at["copy"] != k:
+        bad.append(f"{name}: {ap.name} names copy {at['copy']}")
+    rp = runs / f"{name}.recovery_reconciled"
+    try:
+        rc = json.loads(rp.read_text()) if rp.exists() else None
+    except json.JSONDecodeError:
+        rc = None
+    if not isinstance(rc, dict) or rc.get("manifest_recovery_index") != 0 or (rc.get("checkpoint") or {}) != \
+            {"path": ck.get("path"), "num_timesteps": ck.get("num_timesteps"), "sha256": ck.get("sha256")}:
+        bad.append(f"{name}: {rp.name} missing or not reconciled with manifest recovery 0 ({rc!r})")
+    return bad
+
+
 RUNTIME_KEYS = ("engine", "device", "torch_threads", "vec_env", "fast_enum", "torch", "python", "platform", "bell_guard",
                 "git_commit", "scripts_dirty", "jackdaw_commit")
 
@@ -645,17 +708,7 @@ def copy_failures(k: int, runs: Path, starts: dict[str, str]) -> tuple[list[str]
                 if (sd.get("milestone"), sd.get("num_timesteps"), sd.get("anchor")) != (mil, c, start):
                     bad.append(f"{name}: sidecar {sp.name} (milestone, counter, anchor) "
                                f"{(sd.get('milestone'), sd.get('num_timesteps'), sd.get('anchor'))} is not {(mil, c, start)}")
-            ap = runs / f"{name}.recovery_attempt"
-            if ap.exists():
-                try:
-                    at = json.loads(ap.read_text())
-                    done = [int(x) for x in at.get("complete_milestones")]
-                except (json.JSONDecodeError, TypeError, ValueError, AttributeError):
-                    at, done = {}, []
-                if not done or (at.get("copy"), at.get("checkpoint"), at.get("milestone")) != (k, ck.get("path"), mil) \
-                        or mil != max(done):
-                    bad.append(f"{name}: {ap.name} does not show {ck.get('path')} (milestone {mil}) as the latest complete "
-                               f"milestone (copy, checkpoint, milestone, complete_milestones: {at!r})")
+            bad += attempt_failures(runs, name, k, ck, mil, start, t)
     want = expected_final(start, c if isinstance(c, int) else None)
     info.update(final_counter=fd.get("num_timesteps"), expected_final=want)
     if fd.get("num_timesteps") != want:
