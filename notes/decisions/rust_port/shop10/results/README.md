@@ -5,9 +5,10 @@ Build thread "shop10 build" (mcp:d8d24530), 14 Nov 2026 (SGT). Pre-registration
 amendment AM1 (campaign log 2026-11-13T18:28:04Z: the concrete post-training commands in `panel.sh`). This note
 records what ran and the readouts R1-R4. It makes no claim beyond them.
 
-**Review status.** No independent review of these results exists yet. The numbers below are the output of
-`scripts/shop10_check.py readout` (`readout.txt`); the cross-copy sums in "Where games end" are this note's own
-arithmetic on R4 (awk over `readout.txt`) and nobody else has checked them. Earlier rounds covered the plan (Sol r1-r3),
+**Review status.** Sol post-evaluation review r1 AGREE (`notes/decisions/rust_port/advisor/shop10_eval_sol_r1.md`)
+recomputed R1-R3, the per-copy lines, the wins and all 3,600 recorded blinds values from the committed files, and checked
+some R4 sums (games ending in Antes 5-6: 533 arm A, 517 AO; the 18+ tail 140 to 165; s2's low consumable use). The other
+cross-copy sums in "Where games end" are this note's own arithmetic on R4 and were not checked. Earlier rounds covered the plan (Sol r1-r3),
 the code (Sol r1-r3, AGREE at r3) and the freeze (Sol r1 AGREE with should-fix items, applied in AM1).
 
 ## What ran and why
@@ -121,7 +122,7 @@ Too few wins to compare.
 steps per game are 105 to 112 (`shop10v`) and 106 to 112 (`shop08c`), and the longest game is 216 steps.
 No game was truncated; the games ran to their end.
 
-**Where games end** (sums over the three copies, this note's arithmetic, unreviewed). The final-ante histogram with AO,
+**Where games end** (sums over the three copies, this note's arithmetic; the Ante 5-6 and 18+ sums were checked by Sol eval r1, the rest not). The final-ante histogram with AO,
 of 900 games:
 
 | Ante the game ended in | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | won |
