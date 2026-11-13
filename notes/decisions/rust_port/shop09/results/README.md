@@ -11,7 +11,8 @@ applied here.
 
 **Disclosed deviation (finding 9).** Pre-registration I.4 asks for the Sol round "before any write-up claim". A first
 version of this note and campaign-log row were committed (85fb0ba) before the review. This version supersedes them. No
-number changed.
+result changed (D, its CI, the decision and the data rows); three displayed figures were corrected (14.465 to 14.464, 1 in 36 to
+1 in 42, -0.04 to -0.037).
 
 ## Verdict
 
