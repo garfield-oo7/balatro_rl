@@ -12,8 +12,9 @@ the code (Sol r1-r3, AGREE at r3) and the freeze (Sol r1 AGREE with should-fix i
 
 ## What ran and why
 
-Every model the project had trained before this pass trained on obs v1, the observation that leaked hidden information
-(entry 49). The owner chose to continue the three shop04c copies for 1M more steps on obs v2, which shows only what a
+Every model the project had trained before this pass trained on obs v1. For the audited shop04c line, obs v1 carried
+the hidden-information channels L1-L7; S9 is suspected, on seeded panel evaluation only; which channels older recipes
+carried is not established (entry 49). The owner chose to continue the three shop04c copies for 1M more steps on obs v2, which shows only what a
 player can see (round 11 Q1). The recipe is shop08c's (the plain 1M continuation of the same copies) with
 `--obs-version v2` added and nothing else changed. The results are `shop10v_s1`, `shop10v_s2` and `shop10v_s3`.
 
@@ -29,8 +30,9 @@ whatever R1-R3 show (round 11 Q2). Only a stop in pre-registration section 7 cou
 - **When:** three lanes side by side on the Mac, 02:24 to 02:45 SGT on 14 Nov (18:24:31Z to 18:45:10Z on 13 Nov).
   Each copy took 20.4 to 20.6 min (810 to 816 steps/s including the network updates).
 - **Gates:** 30 checks, all passed (`training/lanes.log`). At +250k, +500k and +750k each copy passed untrunk (the
-  shared layers still change), health (update size within limits) and stop S1-S3 (no drop in training blinds, no
-  stall, no truncation). Each final passed untrunk.
+  shared layers still change), health and stop S1-S3 (no drop in training blinds, no stall, no truncation). The
+  health check (update size within limits) applies in the first 500k steps, so it was enforced at +250k and +500k and
+  only reported at +750k. Each final passed untrunk.
 - **Recovery:** none. No lane crashed.
 - **Final counters** (stage two, `training/finals_report.txt`): 4,004,352 / 4,003,952 / 4,004,352, each equal to
   START + 1,000,960 as the frozen counter rule requires. Final model hashes: `training/finals_shop10v.sha256`.
@@ -116,8 +118,8 @@ Too few wins to compare.
 ## R4 diagnostics (counts, no CIs)
 
 **No loophole.** In all 12 cells: masked_taken 0, dead ends 0, truncated 0, and no Sort or Swap shop actions. Mean
-steps per game are 105 to 112 (`shop10v`) and 106 to 112 (`shop08c`), and the longest game is 216 steps, far below
-the 600-step cap. The games ran to their end.
+steps per game are 105 to 112 (`shop10v`) and 106 to 112 (`shop08c`), and the longest game is 216 steps.
+No game was truncated; the games ran to their end.
 
 **Where games end** (sums over the three copies, this note's arithmetic, unreviewed). The final-ante histogram with AO,
 of 900 games:
@@ -128,7 +130,7 @@ of 900 games:
 | `shop08c` AO | 19 | 40 | 38 | 120 | 254 | 262 | 119 | 35 | 13 |
 
 - More than half the games end in Ante 5 or 6 (517 of 900 for `shop10v`, 516 for `shop08c`).
-- **The tail:** games that beat 18 or more blinds (reached Ante 7's Boss or later): `shop10v` 165 of 900 with AO and
+- **The tail:** games that beat 18 or more blinds (reached Ante 7 or later): `shop10v` 165 of 900 with AO and
   140 without; `shop08c` 167 and 137.
 - **Boss Blinds** (an inference from the blinds-beaten histogram, counting a loss at 2, 5, 8, … beaten blinds as a
   loss on a Boss): 581 of 891 `shop10v` AO losses, 597 of 887 for `shop08c`. About two thirds, as in shop09.
