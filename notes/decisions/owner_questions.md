@@ -469,3 +469,7 @@ decisions: 1 gates instead of per-card memory (withholds the deck view's tallies
 face-down bosses' blinds, about 4.4% of blinds, 10-13% of lost blinds); 2 Stone fully hidden; 3 LH v2 repaired in this
 pass; 4 `obs v2` / `+ov2`; 5 upstream jackdaw issue drafted, posted only after the owner's yes; 6 exposure counters.
 Recommendation: approve with all six as recommended.
+Answer (owner, 13 Nov 2026): "sure do this". Rule taken: `notes/decisions/shop09_plan.md` at fc65ff9 is **approved** as
+written, with the six section-10 decisions as recommended (gates; Stone fully hidden; LH v2 in this pass; `obs v2` /
+`+ov2`; upstream issue drafted, posted only after the owner's yes; exposure counters). The build thread follows plan
+section 7; nothing trains.
