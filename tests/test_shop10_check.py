@@ -36,6 +36,7 @@ MODEL = {(run, k): hashlib.sha256(f"{run} {k}".encode()).hexdigest() for run in 
          for k in (1, 2, 3)}
 START = {1: 3_003_392, 2: 3_002_992, 3: 3_003_392}
 TOKENS = ("VERDICT", "KEEP_BASE", "ESCALATE", "HELPS", "HURTS", "DECISION")
+FINAL_STOP = {"check": "stop", "fired": [], "s1": {"entropy": 1.2}, "s2_noswap": "control"}   # shop02_checks stop output
 
 
 def ident(run: str, k: int, arm: str, model: str | None = None) -> dict:
@@ -172,6 +173,7 @@ def make_run(runs: Path, k: int, recover_at: int | None = None, final: int | Non
         for chk in ("untrunk", "health", "stop"):
             (g / f"{chk}_s{k}_{s + o}.pass").touch()
     (g / f"untrunk_s{k}_final.pass").touch()
+    (g / f"stop_s{k}_final.readout").write_text(json.dumps(FINAL_STOP) + "\nexit 0\n")   # the lane's final S1-S3 record
     (g / "lane_done").touch()
 
 
@@ -184,7 +186,8 @@ def edit_manifest(w, k: int, fn) -> None:
 
 def finals(w, out="expected.json") -> tuple[int, Path, str]:
     o, rep = w.tmp / out, w.tmp / (out + ".report.txt")
-    code = s10.main(["finals", "--runs", str(w.runs), "--pins-dir", str(w.pins), "--out", str(o), "--report", str(rep)])
+    code = s10.main(["finals", "--runs", str(w.runs), "--pins-dir", str(w.pins), "--data", str(w.data), "--out", str(o),
+                     "--report", str(rep)])
     return code, o, (rep.read_text() if rep.exists() else "")
 
 
@@ -425,6 +428,7 @@ RECOVERY_REFUSALS = {
     "wrong recovered final counter": None,
     "non-latest checkpoint": None,
     "listed milestones": None,
+    "duplicate attempt key": None,
     "missing milestone list": None,
     "not reconciled": None,
     "substituted checkpoint": None,
@@ -457,8 +461,14 @@ def test_finals_recovery_refusals(world, capsys, case):
     elif case == "listed milestones":
         make_run(world.runs, k, recover_at=c)
         ap = world.runs / "shop10v_s2.recovery_attempt"
-        ap.write_text(ap.read_text().strip() + f" complete_milestones {s + 50_000},{mil},{mil + 50_000}\n")
+        head, listed = ap.read_text().split(" complete_milestones ")       # replace the list (one key, never two)
+        ap.write_text(f"{head} complete_milestones {listed.split()[0]},{mil + 50_000}\n")
         reason = "not the latest complete milestone"
+    elif case == "duplicate attempt key":                                  # a second, valid list after the lane's:
+        make_run(world.runs, k, recover_at=c)                              # a lenient parser would keep the last one
+        ap = world.runs / "shop10v_s2.recovery_attempt"
+        ap.write_text(ap.read_text().strip() + f" complete_milestones {s + 50_000},{mil}\n")
+        reason = "a non-latest or substituted checkpoint, or a recovery the lane did not record"
     elif case == "missing milestone list":                               # an attempt line without the lane's list
         make_run(world.runs, k, recover_at=c)
         ap = world.runs / "shop10v_s2.recovery_attempt"
@@ -548,7 +558,7 @@ def results(w, expected: Path, blinds=zero, mutate=None, name="results.json", de
 def validity(w, expected: Path, res: Path, name="V.json", *extra) -> tuple[int, Path]:
     v = w.tmp / name
     return s10.main(["validity", "--expected", str(expected), "--results", str(res), "--json-out", str(v),
-                     "--pins-dir", str(w.pins), *map(str, extra)]), v
+                     "--pins-dir", str(w.pins), "--data", str(w.data), *map(str, extra)]), v
 
 
 def readout(w, v: Path, expected: Path, res, out="readout") -> tuple[int, str]:
@@ -569,7 +579,7 @@ def refused(code: int, text: str, reason: str) -> None:
 def chain(world):
     code, exp, rep = finals(world)
     assert code == 0, rep
-    return SimpleNamespace(w=world, exp=exp)
+    return SimpleNamespace(w=world, exp=exp, pd=["--pins-dir", str(world.pins), "--data", str(world.data)])
 
 
 def test_equal_rows_give_zero_and_the_full_format(chain):
@@ -696,13 +706,13 @@ def test_readout_refusals(chain):
     good = ps.read_bytes()
     ps.write_bytes(good.replace(f"shop04c_s1+ov2+shopAO,greedy,100010,{ref_blinds(1, 100010, 'AO')}\r\n".encode(),
                                 b"shop04c_s1+ov2+shopAO,greedy,100010,23\r\n"))
-    refused(*readout(w, v, chain.exp, res, out="r5"), "reference manifest:")
+    refused(*readout(w, v, chain.exp, res, out="r5"), "stage-one pins: shop09_reference_manifest.json")
     ps.write_bytes(good)
     ip = w.data / "shop_baseline" / "shop04c_s3+ov2+ownshop" / "identity.json"
     d = json.loads(ip.read_text())
     d["model_sha256"] = "0" * 64
     ip.write_text(json.dumps(d, indent=1) + "\n")
-    refused(*readout(w, v, chain.exp, res, out="r6"), "reference manifest:")
+    refused(*readout(w, v, chain.exp, res, out="r6"), "stage-one pins: shop09_reference_manifest.json")
     o = w.tmp / "busy"
     o.mkdir()
     (o / "x").write_text("x")
@@ -759,7 +769,8 @@ def test_record_from_the_validated_bytes(chain):
     assert code == 0
     before = sha(res)
     out = w.tmp / "recorded"
-    assert s10.main(["record", "--validity", str(v), "--results", str(res), "--data-out", str(out), "--entry", "test"]) == 0
+    assert s10.main(["record", "--validity", str(v), "--results", str(res), "--data-out", str(out), "--entry", "test",
+                     *chain.pd]) == 0
     assert sha(res) == before
     rows = sc.read_greedy(out / "per_seed.csv")
     assert sorted(rows) == sorted(s10.new_cells()) and all(len(rows[n]) == 300 for n in rows)
@@ -768,9 +779,174 @@ def test_record_from_the_validated_bytes(chain):
     rec = sc.strip_record_keys(json.loads((out / "shop_baseline" / "shop10v_s2+ov2+shopAO" / "identity.json").read_text()))
     assert rec == json.loads(chain.exp.read_text())["cells"]["shop10v_s2+ov2+shopAO"]
     other = results(w, chain.exp, blinds=lambda run, k, arm, s: 2, name="other.json")
-    assert s10.main(["record", "--validity", str(v), "--results", str(other), "--data-out", str(w.tmp / "r2"),
+    assert s10.main(["record", "--validity", str(v), "--results", str(other), "--data-out", str(w.tmp / "r2"), *chain.pd,
                      "--entry", "test"]) == 1
     assert not (w.tmp / "r2").exists()
+    # a smoke validity records only with --smoke, and then into a non-production folder
+    smoke, sres, sv = smoke_validity(chain)
+    assert s10.main(["record", "--validity", str(sv), "--results", str(sres), "--data-out", str(w.tmp / "r3"),
+                     "--entry", "test", *chain.pd]) == 1 and not (w.tmp / "r3").exists()
+    assert s10.main(["record", "--smoke", "--validity", str(sv), "--results", str(sres), "--data-out",
+                     str(w.tmp / "r3"), "--entry", "smoke", *chain.pd]) == 0
+    assert sorted(sc.read_greedy(w.tmp / "r3" / "per_seed.csv")) == sorted(s10.new_cells())
+
+
+# ------------------------------------------------------------------------------------------------ review-diff r1
+def smoke_validity(chain) -> tuple[Path, Path, Path]:
+    """(a smoke expected file, smoke results on 10 non-panel deals, their PASS validity JSON)."""
+    w = chain.w
+    smoke = w.tmp / "smoke_expected_r.json"
+    smoke.write_text(s10.text_json({"tool": s10.SMOKE_TOOL, "cells": json.loads(chain.exp.read_text())["cells"]}))
+    sres = results(w, smoke, deals=range(909_600, 909_610), name="smoke_r.json")
+    code, sv = validity(w, smoke, sres, "Vsmoke_r.json", "--seeds", 10, "--seed-offset", 909_600)
+    assert code == 0, sv.read_text()
+    return smoke, sres, sv
+
+
+def record(chain, v: Path, res: Path, out: Path, *extra) -> int:
+    return s10.main(["record", "--validity", str(v), "--results", str(res), "--data-out", str(out), "--entry", "t",
+                     *chain.pd, *map(str, extra)])
+
+
+def test_record_guard_production_needs_the_panel_and_the_finals_file(chain, capsys):
+    """Spec 2 / Standards: a production record refuses a non-panel validity and a smoke expected file; --smoke refuses
+    the production data folder. Every refusal comes before the engine is imported and before anything is written."""
+    w = chain.w
+    smoke, sres, sv = smoke_validity(chain)
+    out = w.tmp / "rec"
+    assert record(chain, sv, sres, out) == 1
+    assert "REFUSED validity was not run on the panel" in capsys.readouterr().out and not out.exists()
+    pres = results(w, smoke, name="panel_smoke_r.json")                  # panel deals, but a smoke expected file
+    code, pv = validity(w, smoke, pres, "Vpanel_smoke_r.json")
+    assert code == 0
+    assert record(chain, pv, pres, out) == 1
+    assert "a production record needs the stage-two shop10_check finals file" in capsys.readouterr().out
+    assert not out.exists()
+    for prod in ("data/jackdaw_0.2.3", str(s10.DEFAULT_DATA)):            # relative and absolute
+        before = sorted(p.name for p in s10.DEFAULT_DATA.iterdir()) if s10.DEFAULT_DATA.exists() else None
+        assert record(chain, sv, sres, Path(prod), "--smoke") == 1
+        assert "never go into the production data folder" in capsys.readouterr().out
+        assert (sorted(p.name for p in s10.DEFAULT_DATA.iterdir()) if s10.DEFAULT_DATA.exists() else None) == before
+
+
+def tamper(path: Path) -> None:
+    doc = json.loads(path.read_text())
+    cell_ = sorted(doc["cells"])[0]
+    doc["cells"][cell_]["bell_guard"] = 9
+    path.write_text(s10.text_json(doc))
+
+
+@pytest.mark.parametrize("pin", [s10.TEMPLATES_FILE, s10.SHOP08C_FILE])
+def test_a_tampered_stage_one_pin_refuses_every_later_step(chain, capsys, pin):
+    """Spec 1: finals, validity, record and the readout each run the stage-one verification first; a pin file changed
+    after pins.sha256 refuses them all."""
+    w = chain.w
+    res = results(w, chain.exp)
+    code, v = validity(w, chain.exp, res)
+    assert code == 0
+    tamper(w.pins / pin)
+    capsys.readouterr()
+    code, o, _ = finals(w, out="tampered.json")
+    out = capsys.readouterr().out
+    assert code == 1 and not o.exists() and "REFUSED stage-one pins: " in out, out
+    assert f"{pin}: sha256 differs from pins.sha256" in out, out
+    code, v2 = validity(w, chain.exp, res, "Vt.json")
+    V = json.loads(v2.read_text())
+    assert code == 1 and V["status"] == "INVALID RUN"
+    sf = V["structure_failures"]
+    assert any(f.startswith("REFUSED stage-one pins: ") and f"{pin}: sha256 differs" in f for f in sf), sf
+    capsys.readouterr()
+    assert record(chain, v, res, w.tmp / "rec_t") == 1 and not (w.tmp / "rec_t").exists()
+    assert f"{pin}: sha256 differs from pins.sha256" in capsys.readouterr().out
+    refused(*readout(w, v, chain.exp, res, out="rt"), f"{pin}: sha256 differs from pins.sha256")
+
+
+def test_an_expected_file_not_derived_from_the_pins_refuses(chain, capsys):
+    """Spec 1: the readout (and a production record) accept only a finals file derived from the verified pins: its
+    recorded pin hashes must equal pins.sha256's and its cells the derivation. Validity alone does not see either."""
+    w = chain.w
+    # (a) a shop08c cell changed in the expected file (not in the pins): validity passes, the chain refuses
+    doc = json.loads(chain.exp.read_text())
+    doc["cells"]["shop08c_s1+ov2"]["bell_guard"] = 9
+    ea = w.tmp / "exp_cell.json"
+    ea.write_text(s10.text_json(doc))
+    res = results(w, ea, name="res_cell.json")
+    code, v = validity(w, ea, res, "Va.json")
+    assert code == 0, v.read_text()
+    refused(*readout(w, v, ea, res, out="ra"), "the expected cell shop08c_s1+ov2 is not the derivation")
+    assert record(chain, v, res, w.tmp / "rec_a") == 1 and not (w.tmp / "rec_a").exists()
+    assert "the expected cell shop08c_s1+ov2 is not the derivation" in capsys.readouterr().out
+    # (b) the recorded stage-one hashes are not pins.sha256's
+    for key in (s10.TEMPLATES_FILE, s10.SHOP08C_FILE, s10.PINS_LIST):
+        doc = json.loads(chain.exp.read_text())
+        doc["pins"][key] = "0" * 64
+        eb = w.tmp / f"exp_pins_{key}.json"
+        eb.write_text(s10.text_json(doc))
+        res = results(w, eb, name=f"res_pins_{key}.json")
+        code, v = validity(w, eb, res, f"Vb_{key}.json")
+        assert code == 0
+        refused(*readout(w, v, eb, res, out=f"rb_{key}"), f"records {key} sha256 0000000000000000, not the verified")
+        assert record(chain, v, res, w.tmp / "rec_b") == 1
+        assert "not derived from these stage-one pins" in capsys.readouterr().out
+    # (c) a shop10v cell whose model hash is not the recorded final.zip hash
+    doc = json.loads(chain.exp.read_text())
+    doc["finals"][f"{RUNS}/shop10v_s3/final.zip"] = "1" * 64
+    ec = w.tmp / "exp_final.json"
+    ec.write_text(s10.text_json(doc))
+    res = results(w, ec, name="res_final.json")
+    code, v = validity(w, ec, res, "Vc.json")
+    assert code == 0
+    refused(*readout(w, v, ec, res, out="rc"), "the expected cell shop10v_s3+ov2 is not the derivation")
+
+
+@pytest.mark.parametrize("content, reason", [
+    (None, "final S1-S3 readout shop10v_s2.gates/stop_s2_final.readout missing"),
+    ("Traceback (most recent call last):\nexit 1\n", "is not a readout"),
+    (json.dumps(FINAL_STOP) + "\n", "is not a readout"),
+    ("exit 0\n", "is not a readout"),
+])
+def test_finals_requires_the_final_stop_readout(world, capsys, content, reason):
+    """Spec 4: stage two requires each copy's final S1-S3 readout record (a JSON line, then exit 0 or 3)."""
+    p = world.runs / "shop10v_s2.gates" / "stop_s2_final.readout"
+    if content is None:
+        p.unlink()
+    else:
+        p.write_text(content)
+    finals_refused(world, capsys, reason)
+
+
+def test_finals_reports_a_fired_final_readout_without_judging_it(world):
+    fired = {**FINAL_STOP, "fired": ["S1"]}
+    (world.runs / "shop10v_s3.gates" / "stop_s3_final.readout").write_text(json.dumps(fired) + "\nexit 3\n")
+    code, _, rep = finals(world)
+    assert code == 0, rep
+    assert f"shop10v_s3 final S1-S3 readout (a readout, not a gate): exit 3, {json.dumps(fired, sort_keys=True)}" in rep
+    assert "shop10v_s1 final S1-S3 readout (a readout, not a gate): exit 0" in rep
+
+
+def test_parse_attempt_refuses_duplicate_keys():
+    line = ("attempt 2026-11-14T00:00:00Z lane_pid 1 checkpoint X milestone 5 num_timesteps 5 sha256 S target 9 start 0 "
+            "recoveries_before 0 complete_milestones 5")
+    assert s10.parse_attempt(line)["complete_milestones"] == [5]
+    assert s10.parse_attempt(line + " complete_milestones 5") == {}
+    assert s10.parse_attempt(line + " milestone 5") == {}
+    assert s10.parse_attempt(line + " attempt 2026") == {}
+    assert s10.parse_attempt('{"checkpoint": "X", "milestone": 5}') == {}         # no JSON form
+    assert s10.parse_attempt(line + "\n" + line) == {}
+
+
+def test_diagnostics_print_missing_never_zero():
+    rows = [row(s, 3, True) for s in PANEL[:3]]
+    del rows[1]["exposure_diff_core"]
+    del rows[2]["masked_taken"]
+    job = make_job("shop10v", 1, "AO", zero, ident("shop10v", 1, "AO"), PANEL[:3])
+    job["rows"] = rows
+    text = "\n".join(s10.diagnostics("shop10v_s1+ov2+shopAO", job))
+    assert "'exposure_diff_core': 'missing (1 of 3 rows)'" in text and "'exposure_decisions': 30" in text
+    assert "masked_taken missing (1 of 3 rows)" in text and "AO rule swaps 0" in text
+    assert "mean blinds (descriptive, no CI)" in text
+    a = make_job("shop10v", 1, "A", zero, ident("shop10v", 1, "A"), PANEL[:3])
+    assert "AO rule swaps n/a (arm A)" in "\n".join(s10.diagnostics("shop10v_s1+ov2", a))
 
 
 # ------------------------------------------------------------------------------------------------ the committed pins

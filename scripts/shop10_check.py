@@ -6,14 +6,21 @@ and the descriptive readouts R1-R4. Plays nothing, trains nothing, never calls g
     shop10_check.py pins          [--out-dir notes/decisions/rust_port/shop10/pins] [--overwrite]
     shop10_check.py verify-pins   [--pins-dir ...] [--data data/jackdaw_0.2.3]
     shop10_check.py freeze-check  [--data data/jackdaw_0.2.3]
-    shop10_check.py finals        --out EXPECTED.json --report REPORT.txt [--runs RUNS] [--pins-dir ...]
-    shop10_check.py expect-smoke  --out SMOKE_EXPECTED.json [--pins-dir ...]
+    shop10_check.py finals        --out EXPECTED.json --report REPORT.txt [--runs RUNS] [--pins-dir ...] [--data ...]
+    shop10_check.py expect-smoke  --out SMOKE_EXPECTED.json [--pins-dir ...] [--data ...]
     shop10_check.py validity      --expected E.json --results DIR/results.json [...] --json-out V.json
-                                  [--seeds 300 --seed-offset 100000] [--pins-dir ...]
+                                  [--seeds 300 --seed-offset 100000] [--pins-dir ...] [--data ...]
     shop10_check.py record        --validity V.json --results DIR/results.json [...] --data-out DATA_DIR --entry E
-                                  [--ownshop-name +ownshop] [--overwrite]
+                                  [--smoke] [--ownshop-name +ownshop] [--overwrite] [--pins-dir ...] [--data ...]
     shop10_check.py readout       --validity V.json --expected E.json --results DIR/results.json [...] --out READOUT_DIR
                                   [--pins-dir ...] [--data data/jackdaw_0.2.3]
+
+**The pin chain.** `finals`, `expect-smoke`, `validity`, `record` and `readout` first run the `verify-pins` check of
+the stage-one pins (pins.sha256 and every file it lists, the template derivation, the reference manifest recomputed
+from --data) and refuse on any difference; each pin file they then read must still have its listed sha256. The finals
+file records the sha256 of the shop08c file, the templates file and pins.sha256; the readout (and a production record)
+refuses a finals file whose recorded hashes differ from pins.sha256 or whose 12 cells are not the derivation from the
+verified pins and its recorded final.zip hashes, and the pair capability's expected identities are that derivation.
 
 **Cells.** The panel plays `shop10v_sK+ov2` and `shop08c_sK+ov2` (K = 1-3) on arms A and AO: 12 cells, named as
 `rust_shop_panel.record` names rows (`<agent>` for A, `<agent>+shopAO` for AO). The comparator (i) cells
@@ -52,8 +59,10 @@ lane recorded it in `shop10v_sK.recovery_attempt` before the resume (its latest_
 sha256, target, START, no earlier recovery; the highest of the required `complete_milestones`) and reconciled it in
 `shop10v_sK.recovery_reconciled`, and the recovery's args (but `resume`), engine and runtime equal the launch's. At most one
 recovery entry and one attempt file. Every gate pass record (untrunk/health/stop at START + 250k/500k/750k, untrunk on
-the final) and lane_done; no fired, waived or stopped file. Then it inserts the three final.zip hashes into the
-templates and writes the 12-cell expected file (tool `shop10_check finals`) and the report.
+the final) and lane_done; the lane's final S1-S3 readout record `stop_sK_final.readout` (the check's JSON line and
+`exit 0` or `exit 3`; a readout, not a gate: its value is reported, never judged); no fired, waived or stopped file.
+Then it inserts the three final.zip hashes into the templates and writes the 12-cell expected file (tool `shop10_check
+finals`, with the stage-one pin hashes it was derived from) and the report.
 
 **expect-smoke (plan 4.3a).** The 12 identities computed now by `rust_shop_panel.identity` (a smoke clone whose
 `runs/.../shop10v_sK` are smoke runs), each shop10v identity checked equal to its template but for the model hash. Tool
@@ -70,19 +79,23 @@ range, and per cell the status, failures, identity_sha256 and per-deal blinds.
 
 **record.** Only after validity PASS, and only from the results files validity examined (sha256): it reads them
 (`rust_shop_panel.load_results_for_record`, never rewritten) and calls `rust_shop_panel.record(..., export_a=True)`
-into the explicit --data-out folder, then re-hashes them (unchanged or exit 1).
+into the explicit --data-out folder, then re-hashes them (unchanged or exit 1). A production record (the default)
+needs a validity over exactly the panel 100000-100299 whose --expected file is a `finals` file, unchanged (sha256) and
+derived from the verified pins. `--smoke` records a smoke validity (any deal range, a smoke or finals file) into a
+folder that is not the production data folder data/jackdaw_0.2.3.
 
-**readout (exit 0 written, 1 refused; descriptive, no decision).** Refuses before any statistic unless: validity is
-this tool's, PASS, on the panel, for the given --expected file (a `finals` file, never a smoke file) and the given
+**readout (exit 0 written, 1 refused; descriptive, no decision).** Refuses before any statistic unless: the stage-one
+pins verify (the reference manifest recomputes from --data and each shop04c cell's recorded identity, minus
+model/thresholds, equals the shop09 expected identity); validity is this tool's, PASS, on the panel, for the given
+--expected file (a `finals` file, never a smoke file, derived from the verified pins: the pin chain above) and the given
 results files; every cell covers the panel once, equals its expected identity and validity's identity_sha256 and
-validated blinds; the reference manifest recomputes from --data and each shop04c cell's recorded identity (minus
-model/thresholds) equals the shop09 expected identity; and `obs_version.check_pair(..., cross_trained=...)` admits each
-pair. Then, for R1 (shop10v + AO minus shop04c + AO), R2 (shop10v + AO minus shop08c + AO) and R3 (the same on arm A):
+validated blinds; and `obs_version.check_pair(..., cross_trained=...)` admits each pair. Then, for R1 (shop10v + AO minus shop04c + AO), R2 (shop10v + AO minus shop08c + AO) and R3 (the same on arm A):
 per copy the means, d +/- 1.96 sd / sqrt(300), better/worse/same and wins; D = the copies-mean per deal with its CI and
 half-width h (logs/shop01c_primary.py `ci`); "descriptive; no decision rule; no base gate"; and, for scale only and
 inapplicable to this pass (round 11 Q4), the boundary D < h - 0.3 at which a shop09-style rule would have fired. R4:
-per cell counts (no CIs): exposure counters, where games end (ante and end phase), shop actions, loophole counts.
-Training curves and the final S1-S3 readout are the training thread's (logs/shop10/checks.jsonl). Writes command.txt,
+per cell counts (no CIs): exposure counters, where games end (ante and end phase), shop actions, loophole counts; a
+counter absent from any row prints as missing, never as 0. Training curves are the training thread's; the final S1-S3
+readout is in the stage-two report (each copy's `stop_sK_final.readout`). Writes command.txt,
 inputs.json and readout.txt to --out (a new or empty folder).
 """
 from __future__ import annotations
@@ -205,8 +218,8 @@ def provenance_failures(name: str, arm: str, ident, trained: str) -> list[str]:
         bad.append(f"{name}: {ov.EVAL} {f.get(ov.EVAL)!r}, expected 'v2'")
     if f.get(ov.TRAINED) is not None and f.get(ov.TRAINED) != trained:
         bad.append(f"{name}: {ov.TRAINED} {f.get(ov.TRAINED)!r}, expected {trained!r}")
-    if f.get("v2_digest") and f.get("v2_digest") != V2_DIGEST:
-        bad.append(f"{name}: v2_digest {str(f.get('v2_digest'))[:16]} is not the frozen {V2_DIGEST[:16]}")
+    if f.get(ov.DIGEST) and f.get(ov.DIGEST) != V2_DIGEST:
+        bad.append(f"{name}: {ov.DIGEST} {str(f.get(ov.DIGEST))[:16]} is not the frozen {V2_DIGEST[:16]}")
     try:
         ov.name_matches_provenance(name, ident)
     except ov.ObsVersionError as e:
@@ -473,6 +486,50 @@ def cmd_verify_pins(a) -> int:
     return 0
 
 
+def require_pins(pins: Path, data: Path) -> dict[str, str]:
+    """The stage-one pin verification every later step runs first (Spec 1 of review-diff r1): `verify_pins`, refused on
+    any difference. Returns pins.sha256's listing (file name: sha256) plus pins.sha256's own sha256 under PINS_LIST."""
+    bad = verify_pins(pins, data)
+    if bad:
+        raise Refused([f"stage-one pins: {b}" for b in bad])
+    return {**read_sha_list(pins / PINS_LIST), PINS_LIST: sha256_file(pins / PINS_LIST)}
+
+
+def load_pinned(pins: Path, listed: dict[str, str], name: str, tool: str, names: list[str],
+                template: bool = False) -> tuple[dict, str]:
+    """(cells, sha256) of a verified stage-one pin file, refused unless its bytes still have pins.sha256's hash."""
+    cells, sha, _ = load_cells(pins / name, tool, names, template)
+    if sha != listed.get(name):
+        raise Refused(f"{rel(pins / name)}: sha256 {sha[:16]} is not {PINS_LIST}'s {str(listed.get(name))[:16]}")
+    return cells, sha
+
+
+def chain_expected(doc: dict, pins: Path, listed: dict[str, str]) -> tuple[dict, list[str]]:
+    """(the 12 expected identities derived from the verified stage-one pins and the final.zip hashes a finals file
+    records, reasons the file is not that derivation). The finals file must record the verified hashes of the shop08c
+    file, the templates file and pins.sha256, and its cells must equal the derivation (canonical JSON)."""
+    bad = []
+    recorded = doc.get("pins") if isinstance(doc.get("pins"), dict) else {}
+    for n in (SHOP08C_FILE, TEMPLATES_FILE, PINS_LIST):
+        if recorded.get(n) != listed.get(n):
+            bad.append(f"the expected file records {n} sha256 {str(recorded.get(n))[:16]}, not the verified "
+                       f"{str(listed.get(n))[:16]} (not derived from these stage-one pins)")
+    s8, _ = load_pinned(pins, listed, SHOP08C_FILE, SHOP08C_TOOL, cells_of("shop08c"))
+    tm, _ = load_pinned(pins, listed, TEMPLATES_FILE, TEMPLATES_TOOL, cells_of("shop10v"), template=True)
+    finals = doc.get("finals") if isinstance(doc.get("finals"), dict) else {}
+    derived = dict(s8)
+    for k in COPIES:
+        h = finals.get(model_path("shop10v", k))
+        if not (isinstance(h, str) and re.fullmatch(r"[0-9a-f]{64}", h)):
+            bad.append(f"the expected file records no final.zip sha256 for {model_path('shop10v', k)}")
+        for arm in ARMS:
+            derived[cell("shop10v", k, arm)] = {**tm[cell("shop10v", k, arm)], "model_sha256": h}
+    cells = doc.get("cells") if isinstance(doc.get("cells"), dict) else {}
+    bad += [f"the expected cell {n} is not the derivation from the verified stage-one pins and the recorded final.zip "
+            "hashes" for n in new_cells() if canonical(cells.get(n)) != canonical(derived[n])]
+    return derived, bad
+
+
 def freeze_check(identity_fn, data: Path) -> tuple[list[str], list[str]]:
     """(report lines, mismatches) of the shop09 freeze check: the six identities regenerated now against the recorded
     identity.json (minus model and thresholds) and the shop09 expected file."""
@@ -560,18 +617,15 @@ def rollout_failures(d: dict, label: str) -> list[str]:
 
 def parse_attempt(text: str) -> dict:
     """The lane's attempt record (scripts/shop10_mac_lanes.sh: one line `attempt <time> lane_pid P checkpoint PATH
-    milestone M num_timesteps C sha256 S target T start START recoveries_before N complete_milestones M1,M2,...`),
-    or the same keys as a JSON object; {} when unreadable."""
-    text = text.strip()
-    if text.startswith("{"):
-        try:
-            d = json.loads(text)
-            return d if isinstance(d, dict) else {}
-        except json.JSONDecodeError:
-            return {}
-    lines = text.splitlines()
+    milestone M num_timesteps C sha256 S target T start START recoveries_before N complete_milestones M1,M2,...`);
+    {} when unreadable, so the binding fails: not one line, an odd key/value count, a key given twice (the `attempt`
+    key included), or a value that should be an integer and is not."""
+    lines = text.strip().splitlines()
     tok = lines[0].split() if len(lines) == 1 else []
     if len(tok) < 2 or tok[0] != "attempt" or len(tok[2:]) % 2:
+        return {}
+    keys = ["attempt", *tok[2::2]]
+    if len(set(keys)) != len(keys):
         return {}
     d = {"attempt": tok[1], **dict(zip(tok[2::2], tok[3::2]))}
     for key in ("milestone", "num_timesteps", "target", "start", "recoveries_before", "lane_pid"):
@@ -588,7 +642,7 @@ def parse_attempt(text: str) -> dict:
     return d
 
 
-def attempt_failures(runs: Path, name: str, k: int, ck: dict, mil: int, start: int, t: int) -> list[str]:
+def attempt_failures(runs: Path, name: str, ck: dict, mil: int, start: int, t: int) -> list[str]:
     """The recovery's binding to the lane's records: `<name>.recovery_attempt` (written under the copy lock before the
     resume trainer was spawned, naming the checkpoint the lane's latest_ckpt chose) must name this checkpoint, milestone,
     counter C, sha256, target, START and zero earlier recoveries, and list complete_milestones with this checkpoint
@@ -607,9 +661,7 @@ def attempt_failures(runs: Path, name: str, k: int, ck: dict, mil: int, start: i
     if not done or max(done) != mil:                                       # required (B open issue 1): the lane's list
         bad.append(f"{name}: {ap.name} lists complete milestones up to {max(done) if done else None}, not the checkpoint's "
                    f"{mil} (not the latest complete milestone, or the list is missing)")
-    if "copy" in at and at["copy"] != k:
-        bad.append(f"{name}: {ap.name} names copy {at['copy']}")
-    rp = runs / f"{name}.recovery_reconciled"
+    rp =runs / f"{name}.recovery_reconciled"
     try:
         rc = json.loads(rp.read_text()) if rp.exists() else None
     except json.JSONDecodeError:
@@ -618,6 +670,27 @@ def attempt_failures(runs: Path, name: str, k: int, ck: dict, mil: int, start: i
             {"path": ck.get("path"), "num_timesteps": ck.get("num_timesteps"), "sha256": ck.get("sha256")}:
         bad.append(f"{name}: {rp.name} missing or not reconciled with manifest recovery 0 ({rc!r})")
     return bad
+
+
+def final_readout(path: Path, name: str) -> tuple[list[str], dict | None]:
+    """(failures, {"exit": N, "readout": the check's JSON}) of the lane's final S1-S3 readout record (plan F3: on the
+    final, S1-S3 are a mandatory readout, not a stop). The lane writes the check's output and a last line `exit N`.
+    Exit 0 (no rule fired) and exit 3 (a rule fired) are both readouts and both accepted; the value is reported, never
+    judged. A missing file, another exit code (a broken check) or no JSON object line is no readout and refuses."""
+    if not path.exists():
+        return [f"{name}: final S1-S3 readout {path.parent.name}/{path.name} missing (mandatory readout, plan F3)"], None
+    lines = [x for x in path.read_text().splitlines() if x.strip()]
+    m = re.fullmatch(r"exit ([0-9]+)", lines[-1].strip()) if lines else None
+    doc = None
+    if len(lines) >= 2:
+        try:
+            doc = json.loads(lines[-2])
+        except json.JSONDecodeError:
+            doc = None
+    if m is None or int(m[1]) not in (0, 3) or not isinstance(doc, dict):
+        return [f"{name}: final S1-S3 readout {path.name} is not a readout (a JSON line, then exit 0 or 3): "
+                f"{lines[-3:]!r}"], None
+    return [], {"exit": int(m[1]), "readout": doc}
 
 
 RUNTIME_KEYS = ("engine", "device", "torch_threads", "vec_env", "fast_enum", "torch", "python", "platform", "bell_guard",
@@ -708,7 +781,7 @@ def copy_failures(k: int, runs: Path, starts: dict[str, str]) -> tuple[list[str]
                 if (sd.get("milestone"), sd.get("num_timesteps"), sd.get("anchor")) != (mil, c, start):
                     bad.append(f"{name}: sidecar {sp.name} (milestone, counter, anchor) "
                                f"{(sd.get('milestone'), sd.get('num_timesteps'), sd.get('anchor'))} is not {(mil, c, start)}")
-            bad += attempt_failures(runs, name, k, ck, mil, start, t)
+            bad += attempt_failures(runs, name, ck, mil, start, t)
     want = expected_final(start, c if isinstance(c, int) else None)
     info.update(final_counter=fd.get("num_timesteps"), expected_final=want)
     if fd.get("num_timesteps") != want:
@@ -719,6 +792,8 @@ def copy_failures(k: int, runs: Path, starts: dict[str, str]) -> tuple[list[str]
     need = [f"{chk}_s{k}_{start + o}.pass" for o in GATE_OFFSETS for chk in ("untrunk", "health", "stop")]
     need += [f"untrunk_s{k}_final.pass", "lane_done"]
     bad += [f"{name}: gate record {g.name}/{n} missing" for n in need if not (g / n).exists()]
+    readout_bad, info["final_stop_readout"] = final_readout(g / f"stop_s{k}_final.readout", name)
+    bad += readout_bad
     for pat in ("shop10v_gate_*.fired", "shop10v_gate_*.waived", f"{name}_stopped_*"):
         bad += [f"{name}: {p.name} present (a fired, waived or stopped gate)" for p in sorted(runs.glob(pat))]
     # the registry and the manifest version (the panel identity's own check)
@@ -729,16 +804,21 @@ def copy_failures(k: int, runs: Path, starts: dict[str, str]) -> tuple[list[str]
     return bad, info
 
 
-def stage_two(runs: Path, pins: Path) -> tuple[dict, list[str]]:
-    """(the 12-cell expected document, report lines); Refused on any failure."""
+def stage_two(runs: Path, pins: Path, data: Path) -> tuple[dict, list[str]]:
+    """(the 12-cell expected document, report lines); Refused on any failure. The stage-one pins verify first."""
+    listed = require_pins(pins, data)
     starts = read_sha_list(START_MODELS)
-    s8, s8sha, _ = load_cells(pins / SHOP08C_FILE, SHOP08C_TOOL, cells_of("shop08c"))
-    tm, tmsha, _ = load_cells(pins / TEMPLATES_FILE, TEMPLATES_TOOL, cells_of("shop10v"), template=True)
-    bad, lines, finals = [], [], {}
+    s8, s8sha = load_pinned(pins, listed, SHOP08C_FILE, SHOP08C_TOOL, cells_of("shop08c"))
+    tm, tmsha = load_pinned(pins, listed, TEMPLATES_FILE, TEMPLATES_TOOL, cells_of("shop10v"), template=True)
+    bad, lines, finals = [], [f"stage-one pins verified: {rel(pins / PINS_LIST)} sha256 {listed[PINS_LIST]}"], {}
     for k in COPIES:
         b, info = copy_failures(k, runs, starts)
         bad += b
         lines.append(f"shop10v_s{k}: {'OK' if not b else f'{len(b)} FAILURES'}; " + json.dumps(info, sort_keys=True))
+        fr = info.get("final_stop_readout")
+        if fr is not None:
+            lines.append(f"shop10v_s{k} final S1-S3 readout (a readout, not a gate): exit {fr['exit']}, "
+                         + json.dumps(fr["readout"], sort_keys=True))
         if not b:
             finals[k] = info["final_sha256"]
     if bad:
@@ -747,7 +827,7 @@ def stage_two(runs: Path, pins: Path) -> tuple[dict, list[str]]:
     for n, tmpl in tm.items():
         cells[n] = {**tmpl, "model_sha256": finals[parse_cell(n)[1]]}
     doc = {"tool": FINALS_TOOL, "cells": cells, "finals": {model_path("shop10v", k): finals[k] for k in COPIES},
-           "pins": {SHOP08C_FILE: s8sha, TEMPLATES_FILE: tmsha}}
+           "pins": {SHOP08C_FILE: s8sha, TEMPLATES_FILE: tmsha, PINS_LIST: listed[PINS_LIST]}}
     lines += [f"{finals[k]}  {model_path('shop10v', k)}" for k in COPIES]
     return doc, lines
 
@@ -758,7 +838,7 @@ def cmd_finals(a) -> int:
         print(f"REFUSED {rel(out)} or {rel(rep)} exists (stage-two pins are not overwritten)")
         return 1
     try:
-        doc, lines = stage_two(resolve(a.runs), resolve(a.pins_dir))
+        doc, lines = stage_two(resolve(a.runs), resolve(a.pins_dir), resolve(a.data))
     except (Refused, OSError, ValueError, LookupError, TypeError, zipfile.BadZipFile) as e:
         reasons = e.reasons if isinstance(e, Refused) else [f"unreadable input: {e!r}"]
         print("\n".join(f"REFUSED {r}" for r in reasons) + "\nfinals: REFUSED, nothing written")
@@ -775,7 +855,8 @@ def cmd_finals(a) -> int:
 def cmd_expect_smoke(a) -> int:
     pins = resolve(a.pins_dir)
     try:
-        tm, _, _ = load_cells(pins / TEMPLATES_FILE, TEMPLATES_TOOL, cells_of("shop10v"), template=True)
+        listed = require_pins(pins, resolve(a.data))
+        tm, _ = load_pinned(pins, listed, TEMPLATES_FILE, TEMPLATES_TOOL, cells_of("shop10v"), template=True)
     except Refused as e:
         print("\n".join(f"REFUSED {r}" for r in e.reasons))
         return 1
@@ -818,8 +899,14 @@ def structure(jobs: list[dict]) -> tuple[dict[str, dict], list[str]]:
     return {sc.cell_name(j["agent"], j["arm"]): j for j in jobs}, []
 
 
-def load_expected(path: Path, tools=(FINALS_TOOL, SMOKE_TOOL)) -> tuple[dict, str, str]:
-    return load_cells(path, tools, new_cells())
+def load_expected(path: Path, tools=(FINALS_TOOL, SMOKE_TOOL)) -> tuple[dict, str]:
+    """(document, file sha256) of an expected file holding exactly the 12 cells, each a valid v2 identity; Refused
+    otherwise."""
+    doc, sha = load_doc(path, tools)
+    bad = check_cells(path, doc.get("cells"), new_cells())
+    if bad:
+        raise Refused(bad)
+    return doc, sha
 
 
 def cell_failures(name: str, job: dict, deals: range, expected: dict, templates: dict) -> list[str]:
@@ -848,13 +935,16 @@ def cmd_validity(a) -> int:
     p = resolve(a.json_out)
     p.parent.mkdir(parents=True, exist_ok=True)
     try:
-        expected, _, tool = load_expected(epath)
+        listed = require_pins(pins, resolve(a.data))
+        edoc, _ = load_expected(epath)
+        expected, tool = edoc["cells"], edoc["tool"]
         out["expected"]["tool"] = tool
-        templates, _, _ = load_cells(pins / TEMPLATES_FILE, TEMPLATES_TOOL, cells_of("shop10v"), template=True)
+        templates, _ = load_pinned(pins, listed, TEMPLATES_FILE, TEMPLATES_TOOL, cells_of("shop10v"), template=True)
     except Refused as e:                              # fail closed: a non-PASS JSON replaces any earlier one
         out["structure_failures"] = [f"REFUSED {r}" for r in e.reasons]
         p.write_text(text_json(out))
-        print("\n".join(out["structure_failures"]) + "\nvalidity: FAIL (no usable --expected or templates; nothing checked)")
+        print("\n".join(out["structure_failures"]) + "\nvalidity: FAIL (unverified pins, or no usable --expected or "
+              "templates; nothing checked)")
         return 1
     cells, bad = structure(jobs)
     out["structure_failures"] = list(bad)
@@ -921,14 +1011,40 @@ def load_validity(path: Path, inputs: dict, panel: bool) -> dict:
 
 
 # ------------------------------------------------------------------------------------------------ record
+def record_guard(a, V: dict, pins: Path, listed: dict[str, str]) -> None:
+    """Refused unless this record may go where --data-out points (Spec 2 of review-diff r1). A smoke record (--smoke)
+    never goes into the production data folder. A production record needs a panel validity (load_validity(panel=True)
+    checked the range) whose --expected file is a `finals` file, unchanged since validity (sha256) and derived from the
+    verified stage-one pins."""
+    if a.smoke:
+        if resolve(a.data_out).resolve() == DEFAULT_DATA.resolve():
+            raise Refused(f"--smoke records never go into the production data folder {rel(DEFAULT_DATA)}")
+        return
+    e = V["expected"]
+    if e.get("tool") != FINALS_TOOL:
+        raise Refused(f"validity used a {e.get('tool')} expected file; a production record needs the stage-two "
+                      f"{FINALS_TOOL} file (a smoke record needs --smoke)")
+    doc, sha = load_expected(resolve(e.get("path")), tools=(FINALS_TOOL,))
+    if sha != e.get("sha256"):
+        raise Refused(f"the expected file {e.get('path')} changed since validity (sha256 {sha[:16]}, validity used "
+                      f"{str(e.get('sha256'))[:16]})")
+    _, bad = chain_expected(doc, pins, listed)
+    if bad:
+        raise Refused(bad)
+
+
 def cmd_record(a) -> int:
-    import rust_shop_panel as rsp
     inputs: dict = {}
+    pins = resolve(a.pins_dir)
     try:
-        V = load_validity(resolve(a.validity), inputs, panel=False)
-    except Refused as e:
-        print("\n".join(f"REFUSED {r}" for r in e.reasons) + "\nrecord: nothing recorded")
+        listed = require_pins(pins, resolve(a.data))
+        V = load_validity(resolve(a.validity), inputs, panel=not a.smoke)
+        record_guard(a, V, pins, listed)
+    except (Refused, OSError, ValueError, LookupError, TypeError) as e:
+        reasons = e.reasons if isinstance(e, Refused) else [f"unreadable input: {e!r}"]
+        print("\n".join(f"REFUSED {r}" for r in reasons) + "\nrecord: nothing recorded")
         return 1
+    import rust_shop_panel as rsp                      # after the guards: a refusal needs no engine
     paths = [resolve(x) for x in a.results]
     shas = {sha256_file(p): p for p in paths}
     if sorted(shas) != sorted(f["sha256"] for f in V.get("results", [])):
@@ -946,7 +1062,8 @@ def cmd_record(a) -> int:
             return 1
         th = t
         results += res
-    out = rsp.record(results, th, a.entry, out=Path(a.data_out), ownshop=a.ownshop_name, overwrite=a.overwrite, export_a=True)
+    out = rsp.record(results, th, a.entry, out=resolve(a.data_out), ownshop=a.ownshop_name, overwrite=a.overwrite,
+                     export_a=True)
     changed = [rel(p) for s, p in shas.items() if sha256_file(p) != s]
     if changed:
         print(f"ERROR the results files changed while recording: {changed}")
@@ -991,41 +1108,55 @@ def contrast_lines(label: str, arm: str, base: str, v2: dict, ref: dict) -> list
     return lines
 
 
+def count(rows: list[dict], key: str):
+    """The sum of a per-row counter, or "missing (n of N rows)" when a row lacks it: an absent field never prints as 0."""
+    absent = sum(1 for r in rows if r.get(key) is None)
+    return f"missing ({absent} of {len(rows)} rows)" if absent else sum(int(r[key]) for r in rows)
+
+
 def diagnostics(name: str, job: dict) -> list[str]:
-    """R4 for one cell: counts only, no CIs."""
+    """R4 for one cell: counts only, no CIs; a counter absent from a row prints as missing."""
     rows = job.get("rows", [])
     blinds = [float(r["blinds"]) for r in rows]
-    ante = collections.Counter(int(r.get("ante", -1)) for r in rows)
+    ante = collections.Counter(int(r["ante"]) if r.get("ante") is not None else "missing" for r in rows)
     bh = collections.Counter(int(b) for b in blinds)                 # blinds beaten: where games end, and the tail
     ends = collections.Counter(f"{g.get('outcome')}@{g.get('end_phase')}" for g in job.get("game_end", []))
     acts = collections.Counter(e.get("action") for e in job.get("events", []))
     hand = collections.Counter(e.get("action") for e in job.get("hand_events", []))
-    expo = {k: sum(int(r.get(k, 0)) for r in rows) for k in ("exposure_decisions", "exposure_conditions",
-                                                             "exposure_diff_any", "exposure_diff_core")}
+    expo = {k: count(rows, k) for k in ("exposure_decisions", "exposure_conditions", "exposure_diff_any",
+                                        "exposure_diff_core")}
     idle = sum(n for a, n in acts.items() if a and ("Sort" in a or "Swap" in a))
-    return [f"   {name}: games {len(rows)}, mean blinds {np.mean(blinds) if blinds else float('nan'):.3f}, wins "
-            f"{sum(1 for b in blinds if b >= 24)}, mean steps {np.mean([r.get('steps', 0) for r in rows]) if rows else 0:.0f}, "
-            f"max steps {max([r.get('steps', 0) for r in rows] or [0])}",
+    steps = count(rows, "steps")
+    steps_txt = (f"mean steps {steps / len(rows):.0f}, max steps {max(int(r['steps']) for r in rows)}"
+                 if isinstance(steps, int) and rows else f"steps {steps}")
+    swaps = count(rows, "rule_swaps") if job.get("arm") == "AO" else "n/a (arm A)"
+    return [f"   {name}: games {len(rows)}, mean blinds (descriptive, no CI) "
+            f"{np.mean(blinds) if blinds else float('nan'):.3f}, wins {sum(1 for b in blinds if b >= 24)}, {steps_txt}",
             f"      exposure {expo}",
             f"      blinds-beaten histogram {dict(sorted(bh.items()))}; tail: games at 18+ blinds {sum(n for b, n in bh.items() if b >= 18)}",
-            f"      final ante histogram {dict(sorted(ante.items()))}; game ends {dict(sorted(ends.items()))}",
+            f"      final ante histogram {dict(sorted(ante.items(), key=lambda x: (isinstance(x[0], str), str(x[0]).zfill(4))))}; game ends {dict(sorted(ends.items()))}",
             f"      shop actions {dict(sorted((str(a), n) for a, n in acts.items()))}; hand-phase {dict(sorted(hand.items()))}",
-            f"      loophole counts: masked_taken {sum(int(r.get('masked_taken', 0)) for r in rows)}, dead ends "
-            f"{sum(int(r.get('dead_end', 0)) for r in rows)}, truncated "
-            f"{sum(1 for g in job.get('game_end', []) if g.get('outcome') == 'truncated')}, Sort/Swap shop actions {idle}, "
-            f"AO rule swaps {sum(int(r.get('rule_swaps', 0)) for r in rows)}"]
+            f"      loophole counts: masked_taken {count(rows, 'masked_taken')}, dead ends {count(rows, 'dead_end')}, "
+            f"truncated {sum(1 for g in job.get('game_end', []) if g.get('outcome') == 'truncated')}, Sort/Swap shop "
+            f"actions {idle}, AO rule swaps {swaps}"]
 
 
 def readout(a, inputs: dict) -> list[str]:
     pins, data = resolve(a.pins_dir), resolve(a.data)
+    listed = require_pins(pins, data)                 # the stage-one pins, the reference manifest included, first
+    inputs[rel(pins / PINS_LIST)] = listed[PINS_LIST]
     V = load_validity(resolve(a.validity), inputs, panel=True)
     epath = resolve(a.expected)
-    expected, esha, tool = load_expected(epath, tools=(FINALS_TOOL, SMOKE_TOOL))
+    edoc, esha = load_expected(epath, tools=(FINALS_TOOL, SMOKE_TOOL))
+    tool = edoc["tool"]
     inputs[rel(epath)] = esha
     if tool != FINALS_TOOL:
         raise Refused(f"--expected {rel(epath)} is a {tool} file; the readout reads only the stage-two finals pins")
     if esha != V["expected"]["sha256"]:
         raise Refused(f"--expected {rel(epath)} (sha256 {esha[:16]}) is not the file validity used")
+    expected, bad = chain_expected(edoc, pins, listed)   # the capability's identities come from the verified chain
+    if bad:
+        raise Refused(bad)
     if not a.results:
         raise Refused("--results is required (the hash-bound results files validity examined)")
     jobs, files = sc.load_results(a.results)
@@ -1048,12 +1179,9 @@ def readout(a, inputs: dict) -> list[str]:
         if [s for s in PANEL if validated.get(str(s)) is None or float(validated[str(s)]) != b.get(s)]:
             bad.append(f"{n}: per-deal blinds differ from the validated cell")
         v2[n] = b
-    # comparator (i): the recorded shop09 cells, bound by the reference manifest
+    # comparator (i): the recorded shop09 cells, bound by the reference manifest (verified by require_pins above)
     rpath = pins / REFERENCE_FILE
-    m, b = verify_reference(rpath, data)
-    if m is not None:
-        inputs[rel(rpath)] = sha256_file(rpath)
-    bad += [f"reference manifest: {x}" for x in b]
+    inputs[rel(rpath)] = listed[REFERENCE_FILE]
     if bad:
         raise Refused(bad)
     inputs[rel(data / "per_seed.csv")] = sha256_file(data / "per_seed.csv")
@@ -1082,13 +1210,15 @@ def readout(a, inputs: dict) -> list[str]:
                 bad.append(str(e))
     if bad:
         raise Refused(bad)
-    lines = [f"validity PASS ({rel(resolve(a.validity))}); 12 identities equal {rel(epath)} (sha256 {esha[:16]}); reference "
-             f"manifest {rel(rpath)} verified; every pair admitted by the cross-trained capability"]
+    lines = [f"validity PASS ({rel(resolve(a.validity))}); 12 identities equal {rel(epath)} (sha256 {esha[:16]}); stage-one "
+             f"pins and the reference manifest {rel(rpath)} verified, the expected file derived from them; every pair "
+             "admitted by the cross-trained capability"]
     for label, arm, base in CONTRASTS:
         lines += contrast_lines(label, arm, base, v2, ref)
     lines.append("The CIs are deal uncertainty, conditional on these three copies. Neither R1 nor R2 estimates reliance on "
                  "private information alone; AO contrasts compare deployed systems (plan section 3).")
-    lines.append("R4 diagnostics (counts, no CIs; training curves and final S1-S3 are in the training thread's records):")
+    lines.append("R4 diagnostics (counts, no CIs; a missing counter prints as missing; training curves are in the training "
+                 "thread's records and the final S1-S3 readout in the stage-two report):")
     for n in new_cells():
         lines += diagnostics(n, cells[n])
     return lines
@@ -1144,9 +1274,11 @@ def main(argv: list[str] | None = None) -> int:
     s.add_argument("--out", required=True, help="the stage-two expected identities (12 cells) to write")
     s.add_argument("--report", required=True, help="the finals check report to write")
     pins_arg(s)
+    data_arg(s)
     s = sub.add_parser("expect-smoke")
     s.add_argument("--out", required=True)
     pins_arg(s)
+    data_arg(s)
     s = sub.add_parser("validity")
     s.add_argument("--expected", required=True)
     s.add_argument("--results", nargs="+", required=True)
@@ -1154,13 +1286,18 @@ def main(argv: list[str] | None = None) -> int:
     s.add_argument("--seed-offset", type=int, default=PANEL.start)
     s.add_argument("--json-out", required=True)
     pins_arg(s)
+    data_arg(s)
     s = sub.add_parser("record")
     s.add_argument("--validity", required=True)
     s.add_argument("--results", nargs="+", required=True)
     s.add_argument("--data-out", required=True, help="data folder to record into (production: data/jackdaw_0.2.3)")
     s.add_argument("--entry", required=True)
+    s.add_argument("--smoke", action="store_true",
+                   help="a smoke record: any deal range, never into the production data folder")
     s.add_argument("--ownshop-name", default="+ownshop")
     s.add_argument("--overwrite", action="store_true")
+    pins_arg(s)
+    data_arg(s)
     s = sub.add_parser("readout")
     s.add_argument("--validity", required=True)
     s.add_argument("--expected", required=True)
