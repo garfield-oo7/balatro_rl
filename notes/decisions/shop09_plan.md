@@ -1,6 +1,6 @@
 # shop09 plan: the honest observation fix (obs v2), then a re-evaluation of the shop04c finals
 
-Owner: the shop09 questions thread. Status: DRAFT r2 for the Sol plan council (r1 OBJECT, dispositions in section 12),
+Owner: the shop09 questions thread. Status: DRAFT r3 for the Sol plan council (r1, r2 OBJECT; dispositions in section 12),
 then the owner's approval. Nothing is built or run before that approval.
 
 Sources: owner round 10 (`owner_questions.md` "Round 10": Q6 = A, fix hidden information first; 6a = A; 6b = A),
@@ -18,7 +18,7 @@ jackdaw 0.2.3 wheel):
 |---|---|---|
 | L1 | Discard menu (`menu_discard`, `menu_discard_ratio`): simulated redraws index the real, shuffled draw pile with a fixed seed | eligible discard decisions |
 | L2 | Score previews use the real joker order while jokers are face down and shuffled | Amber Acorn |
-| L3 | Rank/suit tallies (`hand_summary[28:45]`) and outs (`global[227:232]`) count the exact draw pile, splitting face-down-dealt cards from undrawn ones | The Wheel, The House, The Mark, The Fish |
+| L3 | Rank/suit tallies (`hand_summary[28:45]`), draw proximity (`global[227:229]`) and outs (`global[230:232]`) count the exact pile, splitting face-down-dealt cards from undrawn ones | The Wheel, The House, The Mark, The Fish |
 | L4 | Discard histogram (`global[159:211]`) records cards discarded face down | the same four bosses |
 | L5 | Stone cards: hidden base rank/suit in card rows, tallies, outs target, histogram, candidate combos, discard seed, and previews whose effects remove the Stone (e.g. Vampire) | Marble Joker, Standard packs, Stone in hand or pool |
 | L6 | Per-instance play counter `times_played` (card row column 11, shop/pack CARD rows) can tell identical-looking copies apart | duplicates (Death, DNA, Cryptid, generated cards) |
@@ -36,39 +36,61 @@ that clear the game's `wheel_flipped` flags, temporary consumable flips, copies)
 the current state**, which need no history. They withhold some public information in the gated windows, by design and
 disclosed.
 
-Face-down playing cards come only from the four bosses' `stay_flipped` (`jackdaw-core/src/blind.rs:439-455`); face-down
-jokers only from Amber Acorn (`blind.rs:135-140`).
+In the supported recipe (Red Deck, White Stake), persistent hidden hand identities come only from the four bosses'
+`stay_flipped` (`jackdaw-core/src/blind.rs:439-467`; the challenge modifier there is outside the recipe and fails
+closed); hidden jokers only from Amber Acorn (`blind.rs:135-140`). Other back-facing cards are ordinary deck/discard
+storage (Sol r2 finding 5).
 
-- **Gate F (face-down deals).** On from the first deal of a blind whose key is The Wheel, The House, The Mark or The
-  Fish (by key, so a Luchador/Chicot disable keeps it on), until that blind's cards are back in the draw pile (discard
-  pile empty after round end; `round.rs:55-75` queues DiscardToDeck). While F is on: rank/suit tallies and outs
-  (`hand_summary[28:45]`, `global[227:232]`) are zero; the discard histogram (`global[159:211]`) is zero; the discard
-  channels are off. Pile sizes stay (`hand_summary[45]`, `global` pile counts). Withheld public information: the deck
+- **Gate F (face-down deals).** F = the current blind's key is The Wheel, The House, The Mark or The Fish, read at
+  each settled observation from the live blind (not ObsCompat's remembered columns), disabled or not, including the
+  terminal observation of a loss. No release by pile emptiness or hand facing. Sol r2 finding 5 traced the lifecycle:
+  `Game::settle` drains round-end events (hand to discard, DiscardToDeck, draws) before the next input, and RoundEval
+  resets the key, so the first post-blind observation has the cards back in the pile and F off; a Luchador/Chicot
+  disable keeps the key, so F stays on. While F is on: rank/suit tallies (`hand_summary[28:45]`), draw proximity
+  (`global[227:229]`) and outs (`global[230:232]`) are zero (the interest bracket `global[229]` is public and kept); the
+  discard histogram (`global[159:211]`) is zero; the discard channels are off. Pile sizes stay (`hand_summary[45]`,
+  `global` pile counts). Withheld public information: the deck
   view's "remaining" tallies and the known face-up discards during these blinds (about 4.4% of all blinds, 14.5% of boss
   blinds, 10-13% of lost blinds in the recorded shop04c AO games; awk over `blinds.csv`, `blind_key`).
-- **Gate J (hidden jokers).** On while any joker is back-facing (Amber Acorn). Every score-derived channel is off:
+- **Gate J (hidden jokers).** J = any joker is back-facing (Amber Acorn in the supported recipe; it releases when
+  Acorn's disable or defeat turns them face up, `blind.rs:498-504, 543-549`). Every score-derived channel is off:
   hand_summary score fields, `menu`, `menu_high`, discard channels. Public channels are computed independently and
   stay: hand gaps and tallies (today's `features_from` returns before the gaps when scores are absent,
   `hand_features.py:142-160`, and `compute_honest_menus` before `menu_hidden`, `honest_view.py:148-159`: both are
   restructured so gaps and `menu_hidden` are still written).
-- **Fail closed.** A back-facing hand card while gate F is off, or a back-facing joker while gate J is off, raises
-  with diagnostics on both routes (covers the challenge rule named in `stay_flipped` and anything missed).
-- **L1 outside the gates.** The discard simulator samples from the draw pile sorted by an **allowlist** of public card
-  fields (rank and suit unless Stone, enhancement, edition, seal, public bonus chips; never sort_id, `times_played`, raw
-  ability dicts). sort_ids remain private handles for trial boards. Its seed is built from public state (as today) with
-  Stone base fields excluded.
+- **Fail closed.** A back-facing hand card while gate F is off raises with diagnostics on both routes (covers the
+  challenge modifier in `stay_flipped`, `blind.rs:458-465`, outside this recipe, and anything missed).
+- **L1 outside the gates: one shared public card key.** The discard simulator samples from the draw pile sorted by a
+  single key used on both routes and by LH: rank and suit (absent for Stone), enhancement, edition, seal, debuff flag
+  (The Pillar debuffs by play history, `blind.rs:233-235`, and the deck view shows debuff), and public bonus chips
+  (`bonus + perma_bonus`, as an exact number). Never sort_id, `times_played`, original-base metadata, raw ability dicts
+  or pile position. **Interchangeability rule:** cards tied under the key must be interchangeable for every trial
+  computation that uses them; if a case is found where they are not, the missing public field joins the key or the
+  computation is suppressed, never a private tiebreak. sort_ids remain private handles for trial boards. The seed is
+  built from public state (as today) with Stone base fields excluded.
 - **L5 Stone.** Stone is rankless and suitless at every public boundary: card rows (hand, pack, shop CARD) zero rank,
   suit, nominal chips and face flag; tallies exclude Stones from rank/suit numerators (pool-size denominators keep them);
-  the histogram never sets a Stone's bit; the outs target and scoring-membership column 13 are recomputed from public
-  fields (Stones never in rank/suit groups); the discard seed reads public fields only. **Candidate policy (frozen):**
-  Stones never join a rank or suit group; non-Stone candidates are generated as today on the non-Stone cards; then for
-  each candidate with fewer than five cards, one variant filled with Stones in visible hand order; plus one all-Stone
-  candidate (up to five, visible order). Action table and masks unchanged. **Preview fail-closed:** score channels (and
-  discard channels) are off when a Stone is in the hand or the draw pile and the board holds an effect that can read a
-  Stone's base during scoring. That set is not listed from memory: the build greps the engine for base reads without a
-  Stone guard and confirms on the Mac by a sweep (each joker in the pool, a played and a held Stone, only the hidden base
-  changed, previews must match); the frozen set goes into the pre-registration. If the sweep cannot certify a joker, it
-  joins the set. Public Stone bonus, edition, seal and debuff stay. Disclosed omission: some Stone suit information is
+  the histogram never sets a Stone's bit; draw gaps (`hand_summary[26:28]`), proximity, the outs target and
+  scoring-membership column 13 are recomputed from public fields (Stones in no rank or suit group); the discard seed
+  reads public fields only.
+  **Candidate policy (frozen):** Stones never join a rank or suit group. Plays: non-Stone candidates generated as today
+  on the non-Stone cards; each is kept unfilled and also in a variant filled with Stones in visible hand order up to five
+  cards or until Stones run out; one all-Stone candidate (up to five, visible order) only when Stones exist; sorted and
+  deduplicated in original visible indices. Keep sets (discard menu and LH's search nodes): grouping maps and draw gaps
+  exclude Stones; Stones rank below every non-Stone card in the keep priority (public nominal for non-Stones, visible
+  order among Stones and for ties); padding to a legal discard size takes the lowest-priority cards first, in visible
+  order; indices map back to the original hand; all-Stone and oversized hands covered. Column 13 for all-Stone areas:
+  the first visible Stone carries the High Card marker; mixtures use the non-Stone rule. The build freezes these rules
+  with expected outputs in the pre-registration. v1 helpers and behaviour are untouched when v1 is selected.
+  **Preview fail-closed:** score channels (and discard channels) are off whenever a Stone is in the hand or the draw
+  pile and the board (public jokers) holds a member of the suppression set, which starts as **{Vampire, Midas Mask}**
+  (Vampire removes the enhancement, `joker/batch_b.rs:542-555`; Midas Mask turns a Stone to Gold under Pareidolia,
+  `card.rs:978-983` with `batch_b.rs:525-537`, after which card chips read the hidden base, `card.rs:987-994`; Midas
+  suppresses even without Pareidolia, for simplicity). The build adds a static audit of every scoring-time enhancement
+  change and indirect base reader (including copy dispatch via Blueprint/Brainstorm), documenting why each other path
+  cannot reveal a Stone base; anything unresolved joins the set. Single-joker sweeps on the Mac are regression evidence
+  for that argument, not a certificate. The gate reads public board facts only, never whether the hidden base matters in
+  a given trial. Public Stone bonus, edition, seal and debuff stay. Disclosed omission: some Stone suit information is
   public in the real game (Tower conversions, the deck screen's suit grouping); v2 withholds all of it.
 - **L6.** `times_played` is zeroed in every card row on both routes.
 - **S9 contract.** Panel deal IDs are harness-private. On both routes the action-table helper RNG gets a fixed seed per
@@ -94,22 +116,37 @@ reads public board facts); H5 checks it. If LH v2 cannot pass H1-H5 in this pass
   permute only the draw pile (L1); same joker multiset, different hidden permutation under Acorn (L2); exchange a
   face-down-dealt card with an undrawn card respecting the boss's constraint (The Mark: faces), before and after a
   face-down discard and after a Luchador disable (L3, L4); change only a Stone's hidden base: a single fresh Stone, several
-  Stones, all-Stone hands, a Standard-pack and a shop state, a Vampire board, values below clipping (L5); exchange two
-  identical-looking copies' play counters (L6). Every observation key, the full action table and the mask must be
-  bit-identical.
+  Stones, all-Stone hands, a Standard-pack and a shop state, a Vampire board, a Midas Mask + Pareidolia board with a
+  Stone in hand and with a Stone reachable only through a discard trial, values below clipping (L5); exchange two
+  identical-looking copies' play counters and private ids (L6); under The Pillar, otherwise identical cards with
+  different debuff status, with the pile permuted (key completeness). Every observation key, the full action table and
+  the mask must be bit-identical.
+- **H1 gate transitions** with expected gate values, pile counts and reopened public channels: first RoundEval after a
+  gated blind won, cash-out, first shop, a loss under a gated boss (F stays on at the terminal observation), Luchador
+  and Chicot disables, The House after the first play/discard, The Mark with Pareidolia, a consumable mutation, removal
+  and copy during a gated blind, a pack open and close after it; Acorn active, disabled and defeated.
 - **H1+ positive controls:** known face-up discards outside gate F still set their bits; pool counts correct outside the
   gates; gaps and `menu_hidden` present under gate J; Stone bonus/edition/seal kept; candidate sets non-empty with
   Stones; nonzero unclipped previews where nothing is hidden.
 - **H2 route parity:** Python and native give identical obs v2 (all keys, tables, masks) on fixture states covering
   every gate and leak trigger, with the same frozen helper RNG.
 - **H3 nothing-hidden identity:** outside gates F and J, with no Stone, obs v2 equals obs v1 except, per a frozen
-  column map: the discard channels (L1 sampling), card-row column 11 (L6), and table subsets changed by the S9 seed.
+  column map: the discard channels (L1 sampling), card-row column 11 (L6), and, where the S9 seed changes an oversized
+  table, the slot-indexed channels (`menu`, `menu_high`, `menu_hidden`, discard channels, shop-action rows), which are
+  compared by semantic action (the same action's values must match), not by slot. Fixtures include an oversized play
+  table and an oversized targeted shop/pack table.
 - **H4 flag-off identity:** with v1 selected, today's outputs are unchanged (E_fixtures, shop07/shop08 regression suites).
-- **H5 readers:** LH v2 and AO read none of the leaks (section 3); tests for LH's step-aside, key and seed.
+- **H5 readers:** LH v2 and AO read none of the leaks (section 3): tests for LH's step-aside, key and seed, plus active
+  LH invariance (pile order permuted, a Stone's hidden base changed, private metadata swapped, the Pillar debuff case):
+  the same chosen semantic action under frozen helper and wrapper state; LH's search nodes use the v2 keep-set and
+  candidate helpers.
 - **H6 seed contract:** the S9 helper seed is deal-independent on both routes, identical across routes, reproducible
   across chunking and per-game resume.
-- **H7 hygiene:** repeated observation reads are idempotent; observation and shadow computations change nothing in the
-  live game, its RNG, the table, the discard memo or wrapper state; shapes, dtypes, finite values and ranges as v1.
+- **H7 hygiene:** the one normal post-step update (installing the v2 `_scored` cache, `hand_features.py:330-341`,
+  native `native.rs:241-267`) is defined separately from pure reads; pure reads, the shadow v1 and counterfactual
+  refreshes change nothing in the live game, its RNG, the table, the discard memo or wrapper state (snapshot and restore
+  for paired fixtures; injection, which re-enumerates tables, is not used as a pure-read test); repeated reads are
+  idempotent; shapes, dtypes, finite values and ranges as v1.
 
 ## 5. Versioning, so obs v1 and v2 rows never pair silently (Sol r1 F7)
 
@@ -137,6 +174,12 @@ reads public board facts); H5 checks it. If LH v2 cannot pass H1-H5 in this pass
   exactly one of **ESCALATE_TO_OWNER** (lower CI end strictly below -0.3) or **KEEP_BASE**. No HELPS/HURTS labels.
   Tests: equality at -0.3, an interval spanning zero that escalates, missing/duplicate/wrong deals, a missing copy, an
   invalid cell. While ESCALATE_TO_OWNER is open, no measurement pass launches.
+- **Pinned historical reference:** the freeze names and hashes the exact v1 inputs (per-deal rows of
+  `shop04c_sK+shopAO` and `shop04c_sK+ownshopG0` in `data/jackdaw_0.2.3/per_seed.csv`, their `identity.json` files,
+  the baseline commit) and binds each copy to its pinned final-model hash and engine evidence. A narrow adapter labels
+  only these reviewed references `eval_obs_version=v1`, `trained_obs_version=v1` (missing versions are never accepted
+  on new caches). `shop09_check.py` refuses a changed or missing reference, a copy/model mismatch or a wrong version
+  before computing D, and saves the command and input manifest with the readout.
 - **What D does and does not mean:** D mixes the information removed, the public information the gates withhold, a
   different discard sample (L1) and inputs the v1-trained weights never saw. It is not a measure of exploitation. The
   interval is about these three copies on these deals. The A-arm difference (v2 A minus recorded v1
@@ -199,7 +242,7 @@ No training in this pass.
 - A gate window could open early or close late; step 1 checks the end of a gated blind and disables, H1 covers
   disables, and fail-closed raises on any face-down card outside a gate.
 - The gates withhold public information during gated blinds; D includes that loss.
-- The Stone sweep could miss an effect; uncertified jokers join the fail-closed set, and the Sol code review is asked
+- The Stone audit could miss an effect; unresolved effects join the suppression set (section 2), and the Sol code review is asked
   for more.
 - Native and Python can drift; H2 covers every trigger.
 
@@ -232,3 +275,16 @@ four cells rerun on v2); learned reordering (parked, Q2); copies or panel change
 - F7 (versioning) accepted (section 5). F8 (readout) accepted (section 6, `shop09_check.py`). F9 (shadow) accepted with
   relabelled counters (section 6). F10 accepted: run thread, durable jobs and wakes, machine.py sizing, owner yes for
   posting.
+- Draft r2 249e302. Sol plan r2 OBJECT (`advisor/rust_port/shop09_plan_sol_r2.md`): F1, F2, F4, F5, F7, F9, F10
+  resolved; F3, F6, F8 partly. Dispositions in r3:
+  - r2.2 (blocking, key omits debuff) accepted: one shared public key with debuff and exact bonus; the
+    interchangeability rule; Pillar fixtures in H1 and H5 (section 2).
+  - r2.3 (blocking, Midas Mask + Pareidolia) accepted, checked in code (`card.rs:978-994`, `batch_b.rs:525-537`):
+    suppression set seeded {Vampire, Midas Mask}, static audit of enhancement changes and indirect readers, sweeps as
+    regression evidence only; H1 fixtures in hand and through a discard trial (section 2).
+  - r2.4 Stone candidates and keep sets: frozen rules stated (section 2), expected outputs in the pre-registration.
+  - r2.5 gate F frozen as the live blind key at settled observations, through disables and the loss terminal; gate J =
+    any back-facing joker; the tautological J assertion dropped; transition fixtures added (sections 2 and 4).
+  - r2.6 slices fixed (interest `global[229]` kept); H3 by semantic action for table-induced moves; H7 separates the
+    normal post-step update from pure reads; active LH invariance in H5 (section 4).
+  - r2.7 historical references pinned with a narrow v1 adapter (section 6).
