@@ -67,3 +67,17 @@ state.rs 2, cards.rs 1, round.rs 1.
 It confirms on the loaded official wheel each channel the audit found statically (L1-L6 and S9's seed coupling) and the
 gate-F lifecycle the plan freezes. It does not measure how often the channels fire in panel games or whether the
 shop04c policies use them. The native route is not exercised here.
+
+## Addendum (same day, built-in advisor review): facing in the snapshot, and non-vacuous disable cases
+
+`facing_probe.py` (this folder; it imports `step1_facts.py`), run the same way:
+- **Raw `facing` in the snapshot**, The House after one face-down discard (deal 909002): hand 7 back + 1 front, deck 43
+  front, discard 1 front. The discarded face-down card is stored `front` in the discard pile, and no deck card is
+  `back`. So the engine's facing field, not only the CardView, marks hidden identities in the hand alone in these states;
+  the native fail-closed rule reads hand cards, like the Python one.
+- **Correction to section B:** for The Wheel (deal 909011) and The Fish (909014) the Luchador rows held no face-down card
+  before the sale, so "each of the four" overstated what was shown. Non-vacuous cases: The Wheel, deal 909221, 2
+  face-down cards -> 0 after the sale, key kept, disabled; The Fish, deal 909201, after one play 1 face-down card -> 0
+  after the sale, key kept, disabled. Chicot rows are disables at selection (nothing is dealt face down). Each of the
+  four bosses is now shown flipping its face-down cards up on a Luchador disable with the key kept (The House 8 -> 0 and
+  The Mark 1 -> 0 in section B). These cases become H1 transition fixtures.
