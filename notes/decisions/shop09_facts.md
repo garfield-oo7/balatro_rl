@@ -165,3 +165,29 @@ cannot reach the 50% Blue Deck bar on its own.
   the same readout would also need a new LH cell (a second 2.6-4.3 h run).
 - Late-game starts, honest observation, LH teacher labels: build or label cost not measured (labels about 6-9.5 h wall,
   section 3).
+
+## 8. Addendum, 13 Nov 2026: the hidden-information audit (owner round 10 Q6 = fix first)
+
+Correction to section 6 and to round 10 Q6's wording. The network of the shop04c line does **not** see the "legacy
+previews of hidden card identities and live future rolls". It uses the honest observation (run07 + run10's discard menu)
+on both routes; the legacy path belongs to run05r/run06. Sol code r1 finding 1 (shop07), Sol facts r1 finding 9 (shop08),
+`shop08_plan.md:48-51`, entry 48's caveat and section 6 above repeated the wrong claim. Source: fresh GPT-6.1-Sol audit
+`advisor/rust_port/shop09_honesty_audit_sol_r1.md` (static, read-only) findings 6-7.
+
+The same audit found five other channels where the observation depends on information a player does not have, all on
+**both** routes (training: native Rust; evaluation: Python on the official wheel), and one suspected channel:
+
+| # | Leak | When it can matter | Spot-checked here |
+|---|---|---|---|
+| 1 | The discard menu's simulated draws index the real, shuffled draw pile with a seed built from public state, so its two channels (`menu_discard`, `menu_discard_ratio`) are a function of the hidden deck order | every eligible discard decision (short of the target, discards left, no face-down card in hand) | yes: `scripts/discard_menu.py:58-61, 105, 109, 119-120` |
+| 2 | Under Amber Acorn (Ante 8 boss) jokers are flipped and shuffled; the play-score previews still use the real hidden order | Ante 8 boss, order-sensitive boards (Blueprint/Brainstorm, +Mult vs xMult) | no (audit: native `bounds.rs:88-116`, `rust_score.py:540-570`) |
+| 3 | Rank/suit tallies and flush/straight outs count the exact draw pile, which tells which cards were dealt face down (a player's deck view counts face-down-dealt cards as still remaining) | after The Wheel, The House, The Mark, The Fish deal cards face down | yes: `scripts/honest_view.py:130-131` passes `_game(live).deck`; installed-game Lua cited by the audit not re-read |
+| 4 | The discard-pile histogram (`global[159:211]`) records the rank/suit of every discarded card, including face-down ones never seen | discarding face-down cards under the same four bosses | yes: `jackdaw-env/src/observation.rs:760-767` (no facing check) |
+| 5 | Stone cards: their hidden original rank/suit is encoded (card rows, tallies, combos, shop/pack rows) | Marble Joker, Stone cards from Standard packs | yes: `observation.rs:865-885` writes base fields for every face-up card, Stone included |
+| S9 | Suspected: on seeded (panel) resets the action-table subsampling generator is seeded by the deal seed, which could fingerprint the deal in oversized hands (more than 8 cards) | evaluation only; hands above 8 cards | no; needs a runtime check |
+
+How much the trained policies exploit these channels is not measured (the audit is static). Leak 1 is the frequent
+one; leaks 2-5 need particular bosses or cards. Fixes proposed by the audit: sample the discard simulation from a
+canonical public inventory (1); a sentinel for every score-derived channel while jokers are hidden (2); a public
+unknown-card pool shared by tallies, outs and the discard simulator (3); a histogram of known discards only (4); Stone
+treated as rankless/suitless at every public-card boundary (5); a table RNG independent of the deal seed, if S9 is upheld.
