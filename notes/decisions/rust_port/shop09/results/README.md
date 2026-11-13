@@ -4,6 +4,15 @@ Run thread "shop09 runs", 13 Nov 2026. Pre-registration `notes/decisions/rust_po
 at `70731034` (sha256 `9e22b600…`, `freeze.sha256` OK). This note reports section C, steps 0-5, and the frozen
 verdict. It makes no claim beyond the readout.
 
+**Review status.** The fresh Sol post-evaluation review r1 is `notes/decisions/rust_port/advisor/shop09_eval_sol_r1.md`:
+AGREE, no blocking objection. It independently recomputed D, the CI, the per-copy lines, the wins, the exposure sums
+and the data integrity from the committed files. Its should-fix wording corrections (findings 3, 4, 5 and 8) are
+applied here.
+
+**Disclosed deviation (finding 9).** Pre-registration I.4 asks for the Sol round "before any write-up claim". A first
+version of this note and campaign-log row were committed (85fb0ba) before the review. This version supersedes them. No
+number changed.
+
 ## Verdict
 
 **DECISION: ESCALATE_TO_OWNER** (verdict exit 2).
@@ -17,10 +26,12 @@ The frozen rule escalates when the lower CI end is strictly below -0.3. Here it 
 
 What this does and does not show:
 
-- **No measurable difference.** The CI spans zero. The point estimate is a tenth of a blind.
-- **The escalation comes from the width of the CI.** The point estimate is not a drop of 0.3 blinds. The half-width
-  (0.263) is close to the threshold (0.3), so a point estimate below about -0.04 already escalates. That is how the
-  rule was frozen, and this run applies it as written.
+- **A drop is not statistically resolved.** The estimated change is -0.107 blinds. The CI spans zero, so the data do
+  not show a drop. They do not show equivalence either: the interval also allows a loss worse than 0.3 blinds, and
+  that triggers the frozen escalation rule.
+- **The estimate and the width decide together.** At this half-width (0.263), a point estimate below about -0.037
+  escalates. A zero estimate with the same width would give a lower end of -0.263 and KEEP_BASE. That is how the rule
+  was frozen, and this run applies it as written.
 - **D is not a measure of exploitation.** It mixes the information obs v2 removes, the public information the gates
   withhold, a different discard sample (L1) and inputs the v1-trained weights never saw (plan section 6).
 - **Scope.** The interval is about these three copies on these 300 deals.
@@ -32,7 +43,7 @@ What this does and does not show:
 | s1 | 13.967 | 14.260 | -0.293 (-0.710 to +0.123) | 67 / 81 / 152 |
 | s2 | 14.553 | 14.447 | +0.107 (-0.366 to +0.580) | 69 / 66 / 165 |
 | s3 | 14.553 | 14.687 | -0.133 (-0.623 to +0.356) | 75 / 65 / 160 |
-| mean | 14.358 | 14.465 | **-0.107 (-0.369 to +0.156)** | |
+| mean | 14.358 | 14.464 | **-0.107 (-0.369 to +0.156)** | |
 
 Every copy's CI spans zero. The copies do not agree on the sign: s2 is positive, s1 and s3 are negative.
 
@@ -69,7 +80,7 @@ Arm A wins:
 - obs v2 evaluated, v1 trained;
 - identity equal to the frozen `expected_identities.json` (`aa597138…`).
 
-The panel summaries (`results/panel.log`) also show:
+The panel summaries (`results/panel_log.txt`) also show:
 
 - `score_mismatch_unexplained` 0 in every cell;
 - on AO, `ao_unreadable` 0;
@@ -97,9 +108,10 @@ construction) and the times-played column (L6).
 
 What the table shows:
 
-- **About 1 decision in 36 has a hidden-information condition present,** and about 1 in 36 has a different input
+- **About 1 decision in 42 has a hidden-information condition present,** and about 1 in 35 has a different input
   outside the discard and times-played channels.
-- **About a third of the inputs differ in some key.** This is mostly the discard sample, which differs by construction.
+- **About a third of the inputs differ in some key.** Most of these differ only in the excluded discard and/or
+  times-played fields. The counters do not separate the two.
 - **A different input is not a different action.** The causes overlap, and no attribution to individual leaks is
   claimed.
 
@@ -179,7 +191,7 @@ $P scripts/shop09_check.py verdict --validity $R/validity.json \
 | `readout/` | Step 5: `readout.txt`, `command.txt`, `inputs.json` |
 | `step5_verdict.txt` | Step 5 printout |
 | `results.sha256` | Hash of `results.json` |
-| `panel.log` | Panel summaries per cell |
+| `panel_log.txt` | Panel summaries per cell |
 | `status.txt` | The launcher's per-step exit codes |
 | `step1_manifest.txt` | Step 1 printout |
 | `launch.sh` | The launcher |
