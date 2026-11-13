@@ -1,0 +1,38 @@
+# shop10_check.py finals at 37279dc against A smoke runs (~/jru/shop10_work/smoke/wt, LANE_STEPS 102400): read-only sanity run; production rule must refuse the smoke budget
+REFUSED shop10v_s1 manifest args.timesteps: 3105792, frozen 4003392
+REFUSED shop10v_s1: final counter 3105792 is not the frozen rule's 4004352 (no recovery)
+REFUSED shop10v_s1: gate record shop10v_s1.gates/untrunk_s1_3253392.pass missing
+REFUSED shop10v_s1: gate record shop10v_s1.gates/health_s1_3253392.pass missing
+REFUSED shop10v_s1: gate record shop10v_s1.gates/stop_s1_3253392.pass missing
+REFUSED shop10v_s1: gate record shop10v_s1.gates/untrunk_s1_3503392.pass missing
+REFUSED shop10v_s1: gate record shop10v_s1.gates/health_s1_3503392.pass missing
+REFUSED shop10v_s1: gate record shop10v_s1.gates/stop_s1_3503392.pass missing
+REFUSED shop10v_s1: gate record shop10v_s1.gates/untrunk_s1_3753392.pass missing
+REFUSED shop10v_s1: gate record shop10v_s1.gates/health_s1_3753392.pass missing
+REFUSED shop10v_s1: gate record shop10v_s1.gates/stop_s1_3753392.pass missing
+REFUSED shop10v_s2 manifest args.timesteps: 3105392, frozen 4002992
+REFUSED shop10v_s2 recovery args.timesteps: 3105392, frozen 4002992
+REFUSED shop10v_s2: shop10v_s2.recovery_attempt {'checkpoint': 'runs/jackdaw_0.2.3+scoreapi.597d581/shop10v_s2/ckpt/ppo_3052992_steps.zip', 'milestone': 3052992, 'num_timesteps': 3052992, 'sha256': '287f4e9ba972ad76fdb55556add4018fefd088222f5c79786d271a0b6d989fd2', 'target': 3105392, 'start': 3002992, 'recoveries_before': 0} is not this recovery {'checkpoint': 'runs/jackdaw_0.2.3+scoreapi.597d581/shop10v_s2/ckpt/ppo_3052992_steps.zip', 'milestone': 3052992, 'num_timesteps': 3052992, 'sha256': '287f4e9ba972ad76fdb55556add4018fefd088222f5c79786d271a0b6d989fd2', 'target': 4002992, 'start': 3002992, 'recoveries_before': 0} (a non-latest or substituted checkpoint, or a recovery the lane did not record)
+REFUSED shop10v_s2: final counter 3106752 is not the frozen rule's 4005312 (recovery from C 3052992)
+REFUSED shop10v_s2: gate record shop10v_s2.gates/untrunk_s2_3252992.pass missing
+REFUSED shop10v_s2: gate record shop10v_s2.gates/health_s2_3252992.pass missing
+REFUSED shop10v_s2: gate record shop10v_s2.gates/stop_s2_3252992.pass missing
+REFUSED shop10v_s2: gate record shop10v_s2.gates/untrunk_s2_3502992.pass missing
+REFUSED shop10v_s2: gate record shop10v_s2.gates/health_s2_3502992.pass missing
+REFUSED shop10v_s2: gate record shop10v_s2.gates/stop_s2_3502992.pass missing
+REFUSED shop10v_s2: gate record shop10v_s2.gates/untrunk_s2_3752992.pass missing
+REFUSED shop10v_s2: gate record shop10v_s2.gates/health_s2_3752992.pass missing
+REFUSED shop10v_s2: gate record shop10v_s2.gates/stop_s2_3752992.pass missing
+REFUSED shop10v_s3 manifest args.timesteps: 3105792, frozen 4003392
+REFUSED shop10v_s3: final counter 3105792 is not the frozen rule's 4004352 (no recovery)
+REFUSED shop10v_s3: gate record shop10v_s3.gates/untrunk_s3_3253392.pass missing
+REFUSED shop10v_s3: gate record shop10v_s3.gates/health_s3_3253392.pass missing
+REFUSED shop10v_s3: gate record shop10v_s3.gates/stop_s3_3253392.pass missing
+REFUSED shop10v_s3: gate record shop10v_s3.gates/untrunk_s3_3503392.pass missing
+REFUSED shop10v_s3: gate record shop10v_s3.gates/health_s3_3503392.pass missing
+REFUSED shop10v_s3: gate record shop10v_s3.gates/stop_s3_3503392.pass missing
+REFUSED shop10v_s3: gate record shop10v_s3.gates/untrunk_s3_3753392.pass missing
+REFUSED shop10v_s3: gate record shop10v_s3.gates/health_s3_3753392.pass missing
+REFUSED shop10v_s3: gate record shop10v_s3.gates/stop_s3_3753392.pass missing
+finals: REFUSED, nothing written
+exit 1
