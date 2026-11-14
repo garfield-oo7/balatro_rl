@@ -58,7 +58,7 @@ smoke's FSAO, counts, seconds per game.
 **calibration-report.** Calibration deals (900000+), arms AO FSAO OSAO x three copies: per copy changed games; OSAO vs
 FSAO per copy the deals whose rule-action trace differs and those whose blinds differ; the FSAO control; OSAO's (and
 FSAO's) sd over deals of the copies-mean of (arm - AO) and the 95% forecast half-width 1.96 x sd / sqrt(300); owner
-rejections by key; Baron deck tests; pending-list snapshots. Records nothing.
+rejections by key; Baron deck tests; pending-list snapshots; the Obelisk line of the three arms. Records nothing.
 """
 from __future__ import annotations
 
@@ -832,6 +832,14 @@ def calibration(data: dict) -> tuple[dict, list[str], list[str]]:
                      f"{json.dumps(C['arms']['OSAO']['copies'][str(k)]['fsao_control'], sort_keys=True)}")
     lines.append(f"owner-only rejections by key (3 copies): {dict(sorted(tot.items()))}; Baron deck tests fit "
                  f"{bt['fit']} / not fit {bt['not_fit']}; firings with a non-empty pending_deck_bottom {pend[0]} of {pend[1]}")
+    lines.append("Obelisk tracking line on the calibration deals (descriptive; exercises the readout's job-stream path):")
+    C["obelisk"] = {}
+    for arm in ("AO", "FSAO", *NEW_ARMS):
+        per = {k: obelisk_stats(cells[cell(k, arm)].get("blinds", []), cells[cell(k, arm)].get("hands", []))
+               for k in COPIES}
+        p, r = obelisk_lines(arm, per)
+        C["obelisk"][arm] = {"pooled": p, "per_copy": r}
+        lines += [f"   {x}" for x in p + r]
     lines += [f"FAIL {b}" for b in bad[:40]] + [f"calibration checks: {'PASS' if not bad else 'FAIL'}"]
     C["failures"] = bad
     return C, lines, bad
