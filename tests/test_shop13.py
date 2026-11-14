@@ -40,15 +40,22 @@ def test_restore_is_exact_without_a_model():
     `restore` and must match A's hash and observation at the cut and for every later step."""
     va = ls.make_vec(1)
     va._vec.reset_one(0, 13_999_001)
+    n = 0
+    while True:                                  # the game length under first-legal play, then cut at half
+        _o, _r, term, trunc, _ = va.step_one_arrays(0, _first_legal(va, 0))
+        n += 1
+        if term or trunc:
+            break
+    assert n >= 6
+    va._vec.reset_one(0, 13_999_001)
     acts = []
-    for _ in range(25):
+    for _ in range(n // 2):
         a = _first_legal(va, 0)
         o, r, term, trunc, _ = va.step_one_arrays(0, a)
         acts.append(a)
-        assert not (term or trunc)
     h, d = va._vec.state_hash(0), _digest(o)
     later = []
-    for _ in range(15):
+    while True:
         a = _first_legal(va, 0)
         o, r, term, trunc, _ = va.step_one_arrays(0, a)
         later.append((a, va._vec.state_hash(0), _digest(o), r, term, trunc))
