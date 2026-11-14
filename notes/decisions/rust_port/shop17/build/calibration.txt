@@ -1,0 +1,19 @@
+calibration deals 900400..900499 (100 per copy); forecast half-width = 1.96 x sd / sqrt(300), sd over deals of the copies-mean of (LH2AO - AO)
+changed games per copy [74, 77, 78] of 100 (panel gate: >= 30 of 300)
+paired sd of the copies-mean difference 1.1353; 95% forecast half-width for the panel 0.1285; calibration D +0.447 (not a result)
+seconds per game copy 1 LH2AO 73.4 AO 4.8; copy 2 LH2AO 73.7 AO 4.6; copy 3 LH2AO 62.0 AO 4.1
+   copy 1: LH {"changed": 1102, "decisions": 1547, "face_down": 0, "games_changed": 74, "games_with_decisions": 74, "replaced": 1547, "stepped_aside": 133}; loophole {"blind_rows": 1553, "games": 100, "lh_face_down": 0, "lh_min_ante": 5, "lh_types": ["0", "1"], "max_n_face_down": 0, "mean_steps": 113.33, "net_types": ["0", "1"], "steps_per_blind_reached": 7.2974887314874435}
+   copy 2: LH {"changed": 935, "decisions": 1467, "face_down": 0, "games_changed": 77, "games_with_decisions": 77, "replaced": 1467, "stepped_aside": 79}; loophole {"blind_rows": 1587, "games": 100, "lh_face_down": 0, "lh_min_ante": 5, "lh_types": ["0", "1"], "max_n_face_down": 0, "mean_steps": 109.82, "net_types": ["0", "1"], "steps_per_blind_reached": 6.91997479521109}
+   copy 3: LH {"changed": 949, "decisions": 1406, "face_down": 0, "games_changed": 78, "games_with_decisions": 78, "replaced": 1406, "stepped_aside": 76}; loophole {"blind_rows": 1515, "games": 100, "lh_face_down": 0, "lh_min_ante": 5, "lh_types": ["0", "1"], "max_n_face_down": 0, "mean_steps": 104.83, "net_types": ["0", "1"], "steps_per_blind_reached": 6.91947194719472}
+Obelisk tracking line on the calibration deals (descriptive):
+   shopAO: games holding Obelisk 2 (3 copies); Obelisk hands 41; most-played 0.34 (same antes without 0.38); lead>=6 0.07, >=10 0.00
+   shop13c_s1+ov2+shopAO: games 0 | Antes 1-5: hands 0 reset n/a lead>=6 n/a >=10 n/a | Ante 6+: hands 0 reset n/a lead>=6 n/a >=10 n/a
+   shop13c_s2+ov2+shopAO: games 1 | Antes 1-5: hands 6 reset 0.33 lead>=6 0.00 >=10 0.00 | Ante 6+: hands 0 reset n/a lead>=6 n/a >=10 n/a
+   shop13c_s3+ov2+shopAO: games 1 | Antes 1-5: hands 35 reset 0.34 lead>=6 0.09 >=10 0.00 | Ante 6+: hands 0 reset n/a lead>=6 n/a >=10 n/a
+   shopAO Obelisk xMult on board (entry+end readings, pooled): n 34 mean 1.42 share>=x2 0.06
+   shopLH2AO: games holding Obelisk 2 (3 copies); Obelisk hands 41; most-played 0.34 (same antes without 0.38); lead>=6 0.07, >=10 0.00
+   shop13c_s1+ov2+shopLH2AO: games 0 | Antes 1-5: hands 0 reset n/a lead>=6 n/a >=10 n/a | Ante 6+: hands 0 reset n/a lead>=6 n/a >=10 n/a
+   shop13c_s2+ov2+shopLH2AO: games 1 | Antes 1-5: hands 6 reset 0.33 lead>=6 0.00 >=10 0.00 | Ante 6+: hands 0 reset n/a lead>=6 n/a >=10 n/a
+   shop13c_s3+ov2+shopLH2AO: games 1 | Antes 1-5: hands 35 reset 0.34 lead>=6 0.09 >=10 0.00 | Ante 6+: hands 0 reset n/a lead>=6 n/a >=10 n/a
+   shopLH2AO Obelisk xMult on board (entry+end readings, pooled): n 34 mean 1.42 share>=x2 0.06
+calibration checks: PASS

@@ -85,3 +85,11 @@ Review: `rust_port/advisor/shop17_plan_sol_r1.md`. Folded into the build:
    forecast 1.96 x sd(copies-mean paired differences) / sqrt(300). Arm, gate, threshold and trigger stay frozen.
 4. Two decisions from unrounded endpoints: confirmation trigger = valid, gated, clean HELPS; teacher eligibility = that,
    panel lower end >= 0.17, and a valid, gated, clean confirmation with lower end > 0. Boundary cases in `tests/test_shop17.py`.
+
+## 9. Amendment AM1: forecast from the non-panel calibration (2026-11-14T14:43:22Z; calibration data only, before the panel)
+
+Calibration deals 900400-900499, 3 copies, LH2AO and AO (600 games, 13:57:51Z-14:42:43Z, 45 min at W=9; build e8a1196;
+`shop17/build/calibration.txt`, checks PASS). LH changed a choice in 74 / 77 / 78 of 100 games per copy (panel gate 30 of
+300). Paired sd of the copies-mean difference 1.135: **95% forecast half-width for the panel 0.129**. Calibration D
++0.447 is not a result and changes nothing in the rule. Frozen: arm, primary, gate, confirmation trigger, the 0.17
+teacher threshold. Panel cost forecast from the calibration's 62-74 s per LH game: about 2-2.5 h at W=9.
