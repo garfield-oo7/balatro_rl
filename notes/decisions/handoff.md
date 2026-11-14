@@ -9,11 +9,13 @@
   +0.10 / -0.23 / -0.01: **NO MEASURED READING**; the forecast held. Descriptive: OSAO - FSAO +0.022 +/- 0.052 (stated
   uninformative before data: O differs from FS in 4-7% of games); OSAO - OHAO +0.123 +/- 0.133 (cannot rescue the
   primary); wins 13 vs 8 of 900 (no claim). In practice O = "never buy Flower Pot or Baron": 79 Flower Pot and 46 Baron
-  offers declined (36 / 38 / 44 games per copy with a decline); Baron's condition never held (124 of 125 owner checks
-  read 52-53 cards with 3-4 Kings; never < 52 cards, never 5 Kings). Sol plan r1 AGREE, result r1 AGREE (awk).
+  offers declined (36 / 38 / 44 games per copy with a decline); Baron's condition never held (123 of 125 owner checks
+  read 52 cards and 4 Kings, 2 read 53 cards with 3 or 4 Kings; never < 52 cards, never 5 Kings). Sol plan r1 AGREE, result r1 AGREE (awk).
 - Evidence: `shop16/results/out/` (readout incl. the Obelisk line, validity, E16, results.sha256 65f7c0d0), build
   `shop16/build/` (smoke incl. refactor check, calibration, obelisk_repro), reviews `advisor/shop16_plan_sol_r1.md`,
   `shop16_eval_sol_r1.md`; data `data/jackdaw_0.2.3/` (shop13c_sK+ov2+shopOSAO rows and folders incl. oh_owner.csv).
+- Write-up: entry 56 (main `site/lab_notebook.html#shop16-owner-fit`), Rust card shop16 table; main 21eaecd2 / b8bca528 /
+  e4f137fc; branch README 21771cae; both URLs HTTP 200 with shop16 (checked by this thread).
 - Costs measured: build + smoke + calibration 25 min (Opus sub-agent; calibration 900 games 7 min at W=9); panel 1,800
   games 20 min at W=8.
 - New tools: variant "O" in `owner_habits_rule.py` (owner fit, deck count = 4 card areas + sim.pending_deck_bottom,
