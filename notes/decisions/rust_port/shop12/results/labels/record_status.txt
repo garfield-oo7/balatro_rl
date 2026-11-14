@@ -1,0 +1,14 @@
+2026-11-14T02:07:24Z start head=05fa96b dirty=0
+runs/jackdaw_0.2.3+scoreapi.597d581/shop10v_s1/final.zip: OK
+runs/jackdaw_0.2.3+scoreapi.597d581/shop10v_s2/final.zip: OK
+runs/jackdaw_0.2.3+scoreapi.597d581/shop10v_s3/final.zip: OK
+2026-11-14T02:07:24Z copy 1 workers=10
+2026-11-14T03:19:21Z copy 1 record exit=0
+2026-11-14T03:19:22Z copy 1 summary exit=0
+2026-11-14T03:19:22Z copy 2 workers=11
+2026-11-14T04:25:58Z copy 2 record exit=0
+2026-11-14T04:25:59Z copy 2 summary exit=0
+2026-11-14T04:25:59Z copy 3 workers=11
+2026-11-14T05:34:08Z copy 3 record exit=0
+2026-11-14T05:34:09Z copy 3 summary exit=0
+2026-11-14T05:34:09Z ALLDONE
