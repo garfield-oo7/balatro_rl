@@ -104,3 +104,25 @@ Reviews: Sol at this plan (one round; block only on what makes a number wrong) a
 - What follows: HELPS makes OH a candidate teacher or feature for a training pass (never a reward term) and the
   owner hears it first; HURTS gets a post-mortem by component; NO MEASURED READING goes to the next round with the
   component counts.
+
+## 8. Sol plan r1 (AGREE) should-fixes taken into the build (14 Nov 2026, about 17:30 SGT, before any smoke or panel data)
+`advisor/shop14_plan_sol_r1.md`. None changes P, the gate or the verdict rule.
+- **Prefix boundary (S3):** OH logs the number of completed blind rows at its first changing step; validity compares
+  every blind row up to that count (the next blind may differ); a game with no change must equal its control in every
+  blind row and in the common game-row fields (shop11_check `early_failures` pattern).
+- **Pre-sale check (S4):** before a sale OH checks the sale is legal, the target is not Negative-edition (selling it frees
+  no slot) and not Credit Card, and that `spendable_dollars` (dollars minus bankrupt_at) + sell value >= cost; after the
+  sale it re-resolves the offer by sort_id and asserts the buy is legal; a refusal raises.
+- **Sale ranking frozen (S5):** candidates filtered first (listed xMult, eternal, guard J, Negative, Credit Card out).
+  Decaying jokers ranked by remaining-life fraction, lowest first: Popcorn mult/20, Ice Cream chips/100, Turtle Bean
+  h_size/5, Seltzer remaining uses/10; tie: leftmost. Else min `Valuation.remove` with Valuation(snap, seed = deal x 100
+  + shop visit index, stage 1, 32 hands), tie leftmost; live-state and RNG isolation asserted around it
+  (`isolation_state` pattern). All in `ohr.config()`.
+- **Scope (S7):** "fires only when an xMult joker is on offer" (Round 14 Q9) qualifies part (c), the sale; Planets
+  (part a) act on their own (Round 15 Q7). Planet route frozen as two steps (BuyCard then UseConsumable); BuyAndUse
+  (type 22) is not used, so the full-consumable-slot skip stands.
+- **Guard J convention (S6):** the AO table classes of the joker's key (+Mult, xMult; Bootstraps +Mult); editions not
+  counted; copiers (Blueprint, Brainstorm) are not sources. J and M are proxies of the owner's examples, not a full
+  model of every Mult source.
+- **Accounting (S8):** engine steps = agent steps + AO swaps + OH steps in OH and OHAO; OH steps appear in the event
+  stream tagged rule "OH" and in visit stats, and the readout reports agent shop-action shares separately from OH's.
