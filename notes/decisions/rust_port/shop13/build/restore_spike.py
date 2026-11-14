@@ -77,15 +77,17 @@ def one(model, deal):
     res["obs_match_at_boundary"] = digest(yobs) == saved["obs"]
     res["ws_fields_differ"] = flat_diff(saved["ws"], json.loads(y.native.wrapper_state_json()))
     res["first_divergence"] = None
+    res["hash_mismatches"] = 0
     for i, (a, h, d, r, term, trunc) in enumerate(trace):
         try:
             yobs, yr, yterm, ytrunc, _ = y.step(a)
         except Exception as e:
             res["first_divergence"] = dict(step=i, kind="error", err=str(e)); break
         got = (y.native.state_hash(), digest(yobs), float(yr), bool(yterm), bool(ytrunc))
-        if got != (h, d, r, term, trunc):
+        res["hash_mismatches"] += int(got[0] != h)
+        if got != (h, d, r, term, trunc) and res["first_divergence"] is None:
             res["first_divergence"] = dict(step=i, hash=got[0] == h, obs=got[1] == d, reward=(r, got[2]),
-                                           term=(term, got[3]), trunc=(trunc, got[4])); break
+                                           term=(term, got[3]), trunc=(trunc, got[4]))
     return res
 
 
