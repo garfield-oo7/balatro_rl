@@ -299,11 +299,12 @@ def load_validity(path: Path, block: str) -> dict:
 # ------------------------------------------------------------------------------------------------ gate
 def gate_rule(t_exact: dict, c_exact: dict, g: float = GATE_G) -> dict:
     """AM1: per copy shop18t - shop18c exact-discard agreement (v2-eligible held-out discards) >= g; met when every copy
-    passes. A copy missing or None does not pass."""
+    passes. A copy missing or None does not pass. The rates are rounded to 4 decimals (lh_teacher), so the difference
+    is rounded to 10 decimals before the comparison: an exact +0.05 passes despite binary floating point."""
     diff = {}
     for k in COPIES:
         t, c = t_exact.get(k), c_exact.get(k)
-        diff[k] = None if t is None or c is None else float(t) - float(c)
+        diff[k] = None if t is None or c is None else round(float(t) - float(c), 10)
     ok = {k: d is not None and d >= g for k, d in diff.items()}
     return {"G": g, "diff": {str(k): d for k, d in diff.items()}, "pass": {str(k): v for k, v in ok.items()},
             "met": all(ok.values())}
