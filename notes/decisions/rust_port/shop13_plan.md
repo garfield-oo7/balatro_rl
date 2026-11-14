@@ -87,7 +87,7 @@ Reviews: Sol at this plan (one round; block only on what makes a number wrong) a
 - Validity fails (a cell not 300 deals once each, a masked action taken, a dead end, a truncation, an identity off its
   pin): INVALID RUN.
 
-## 8. Amendment AM1 (14 Nov 2026, about 15:45 SGT; smoke data only, no panel data)
+## 8. Amendment AM1 (14 Nov 2026, 15:28 SGT, campaign row 07:28:04Z; smoke data only, no panel data; before the production start 15:33 SGT)
 The smoke (copy 1, 102,400 steps) measured late-started games at 32.0 policy steps on average against 103.0 for fresh
 games (712 and 771 episodes): at `--late-frac 0.5` (Round 14 Q4, unchanged) the designed share of policy steps in
 late-started games is about 32 / (32 + 103) = 0.24 (smoke: 0.223). The 25% exposure threshold of section 5 rested on an
