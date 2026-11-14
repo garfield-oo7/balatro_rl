@@ -111,3 +111,17 @@ Reviews: Sol at this plan (one round; block only on what makes a number wrong) a
   needs fresh deals (fresh copies alone would only show replication on this panel).
 - **S1:** the reported interval uses shop16's observed sd; AM1 is a forecast, and a wider realised interval is not
   INVALID RUN.
+
+## 9. Amendment AM1: forecast from the non-panel calibration (2026-11-14T12:22:46Z, 20:22 SGT; calibration data only, before the panel)
+Calibration `shop16/build/calibration.txt` (deals 900000-900099, 3 copies, AO / FSAO / OSAO, 900 games, all checks PASS;
+AO and FSAO equal shop15's calibration row for row; smoke PASS incl. the refactor check; tests 56 passed).
+- **OSAO changed games 47 / 56 / 58 of 100** per copy: the gate (30 of 300) is expected to be met.
+- **Forecast 95% half-width 0.144** (paired sd 1.277). Inference uses the panel's observed interval.
+- **OSAO vs FSAO:** rule traces differ in 7 / 4 / 7 of 100 games (blinds 3 / 1 / 3); owner-only rejections Flower Pot
+  15, Baron 12; Baron's deck test fit 0 of 12 (52 cards and 4 Kings every time; pending_deck_bottom never non-empty).
+  **OSAO - FSAO is stated now as uninformative**; the rule is not changed. On these deals the owner-fit filter acts as
+  "never buy Flower Pot or Baron" on Red Deck.
+- Expected outcome stated before data: OSAO near FSAO; NO MEASURED READING likely. Nothing else changes.
+- Build incidents (sub-agent): one `python3 --version` on the Linux box (printed a version, computed nothing; a breach of
+  the no-python rule, logged); the first calibration report used sqrt(100), fixed and regenerated from the same games
+  before the commit (78093510).
