@@ -1,3 +1,5 @@
+PR: https://github.com/TylerFlar/jackdaw-balatro/pull/55 (opened 14 Nov 2026, head f79f675, base dev)
+
 Title: Player view: an opt-in observation without card identities the player hasn't seen
 
 ## What and why
@@ -60,7 +62,7 @@ Run on macOS (arm64, Rust 1.98.1, Python 3.13):
 ## Notes
 
 - The real-game premises come from reading Balatro's Lua (`cardarea.lua`, `card.lua`, `functions/UI_definitions.lua`, `blind.lua`), not from checking a live game screen. For example: the discard pile doesn't show a back-facing card, a Stone shows no rank or suit, and there is no play-count display.
-- Out of scope, as in #30: the legality masks and the consumables' `can_use` stay exact.
+- Out of scope, as in #30: the legality masks and the consumables' `can_use` (column 3) stay exact, so they can still react to a face-down card's hidden fields. The docs name this exception.
 - Adding a field to `EnvConfig` breaks Rust code that builds it with a struct literal and no `..Default::default()`. The `CHANGELOG` entry is under Unreleased.
 
 ## Checks
