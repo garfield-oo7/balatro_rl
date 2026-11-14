@@ -39,7 +39,7 @@ then a re-hash (unchanged or exit 1).
 
 **readout (exit 0 written, 1 refused).** Plan section 5, blinds beaten, every difference deal-paired:
 - Gate (exposure): per copy K, share = late_steps / total_steps of `shop13l_sK/late_starts.jsonl` (the
-  `late_starts.LateStartLayer` log; the copy is read from the `shop13l_sK/` path component) >= 0.25, summed as
+  `late_starts.LateStartLayer` log; the copy is read from the `shop13l_sK/` path component) >= 0.15 (AM1, plan section 8; was 0.25), summed as
   `late_starts.exposure` sums it: the last `totals` row of each process segment, a segment ending where total_steps
   drops (a `--resume` appends to the same file). A copy missing, named twice, or a log without a `totals` row is
   refused. Below the gate in any copy: INADEQUATE EXPOSURE, no verdict; every number is still printed. Per copy also
@@ -81,7 +81,7 @@ RUNS_NEW = ("shop13l", "shop13c")                     # late-start arm first
 EVAL_ARMS = ("A", "AO")
 PANEL = range(100_000, 100_300)
 EARLY_ANTE = 4                                        # Antes 1-4: early; Ante 5 on: late
-GATE_MIN = 0.25                                       # late_steps / total_steps of shop13l_sK, every copy
+GATE_MIN = 0.15                                       # late_steps / total_steps of shop13l_sK, every copy
 RUNS = s10.RUNS
 NOTES = ROOT / "notes" / "decisions" / "rust_port"
 SHOP12_PIN = NOTES / "shop12" / "results" / "results.sha256"
@@ -427,6 +427,7 @@ def log_stats(raw: bytes, name: str = "log") -> dict:
     late_starts.exposure; Refused when the log has no `totals` row or a line is not JSON."""
     tot = late = seg_t = seg_l = 0
     n_totals, starts, idx, antes, ends, ends_late = 0, 0, [], collections.Counter(), 0, 0
+    len_late = len_fresh = 0
     for i, line in enumerate(raw.decode().splitlines(), 1):
         if not line.strip():
             continue
@@ -447,13 +448,19 @@ def log_stats(raw: bytes, name: str = "log") -> dict:
         elif ev == "episode_end":
             ends += 1
             ends_late += int(bool(r.get("late")))
+            if r.get("late"):
+                len_late += int(r.get("policy_steps") or 0)
+            else:
+                len_fresh += int(r.get("policy_steps") or 0)
     if not n_totals:
         raise Refused(f"{name}: no totals row (exposure unknown)")
     tot, late = tot + seg_t, late + seg_l
     return {"total_steps": tot, "late_steps": late, "share": late / tot if tot else None, "late_starts": starts,
             "bank_index_min": min(idx) if idx else None, "bank_index_max": max(idx) if idx else None,
             "ante_hist": {str(a): n for a, n in sorted(antes.items())}, "episodes_ended": ends,
-            "episodes_ended_late": ends_late}
+            "episodes_ended_late": ends_late,
+            "mean_steps_late": len_late / ends_late if ends_late else None,
+            "mean_steps_fresh": len_fresh / (ends - ends_late) if ends > ends_late else None}
 
 
 def load_late_logs(paths: list[str]) -> tuple[dict[int, dict], dict[str, str]]:
@@ -574,7 +581,8 @@ def exposure_lines(g: dict, stats: dict[int, dict]) -> list[str]:
         lines.append(f"   shop13l_s{k}: share {r3(s['share'])} ({s['late_steps']} of {s['total_steps']} steps); late "
                      f"starts {s['late_starts']}, bank index {s['bank_index_min']}..{s['bank_index_max']}, ante "
                      f"histogram {s['ante_hist']}; episodes ended late {s['episodes_ended_late']} / all "
-                     f"{s['episodes_ended']}")
+                     f"{s['episodes_ended']}; mean policy steps late {r3(s.get('mean_steps_late'))} / fresh "
+                     f"{r3(s.get('mean_steps_fresh'))}")
     return lines
 
 

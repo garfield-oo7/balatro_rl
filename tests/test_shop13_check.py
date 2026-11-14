@@ -121,11 +121,11 @@ def test_log_stats_matches_late_starts_exposure(tmp_path):
 
 
 def test_gate_threshold():
-    st = {k: {"share": 0.25} for k in s13.COPIES}
-    assert s13.gate(st)["met"]                                                    # exactly 0.25 meets it
-    st[2] = {"share": 0.2499}
+    st = {k: {"share": 0.15} for k in s13.COPIES}
+    assert s13.gate(st)["met"]                                                    # exactly 0.15 meets it (AM1)
+    st[2] = {"share": 0.1499}
     g = s13.gate(st)
-    assert not g["met"] and g["share"]["2"] == 0.2499
+    assert not g["met"] and g["share"]["2"] == 0.1499
     st[2] = {"share": None}                                                       # no steps: not met
     assert not s13.gate(st)["met"]
     with pytest.raises(s13.Refused):
