@@ -92,6 +92,12 @@ def test_fresh_red_deck_first_shop_has_52_cards_and_4_kings():
         assert d["phase"] == "shop"
         assert ohr.deck_count(d) == (52, 4, 0)
         assert not ohr.owner_fits({"center": "j_baron"}, "High Card", d)
+    g.debug_add("H_K", enhancement="m_stone")                      # a Stone King: counted, not a King
+    d = g.to_dict()
+    assert ohr.deck_count(d) == (53, 4, 0) and not ohr.owner_fits({"center": "j_baron"}, "High Card", d)
+    g.debug_add("S_K")                                              # a fifth plain King
+    d = g.to_dict()
+    assert ohr.deck_count(d) == (54, 5, 0) and ohr.owner_fits({"center": "j_baron"}, "High Card", d)
 
 
 # ------------------------------------------------------------------------------------------------ 3. configs
@@ -99,7 +105,7 @@ def _h(o) -> str:
     return hashlib.sha256(json.dumps(o, sort_keys=True).encode()).hexdigest()
 
 
-# computed from owner_habits_rule at c86215db (before shop16), on the Mac
+# computed from owner_habits_rule at 2234207b (before any shop16 code change; same code as c86215db), on the Mac
 PINNED_CONFIG = {True: "3deb248c8147c54a5ca0f822cbeacd4a6a6e9de57ae03347ccaa1ac8898891ef",
                  "P": "4c1c124d8653ba41985c71f73fb5e65b6bdd2587c92011ca659a82f94f0e555b",
                  "X": "b64fcc1fbdcd4ac736394417476bc7b805bce94e1283222cc41e54a8f0b70173",
