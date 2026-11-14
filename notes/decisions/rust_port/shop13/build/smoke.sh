@@ -22,7 +22,7 @@ export OMP_NUM_THREADS=1 PYTHONDONTWRITEBYTECODE=1
 $PY scripts/late_starts.py record --model $F/shop12c_s1/final.zip --copy 1 --games 1000 --first 50000 \
     --out runs/shop13_banks/s1 > smoke_bank.log 2>&1; rc=$?
 st "bank exit=$rc $(tail -1 smoke_bank.log | cut -c1-400)"; [ $rc -eq 0 ] || stop "bank"
-export LANE_STEPS=102400 GATE_EVERY=51200 LATE_FRAC=0.5
+export LANE_STEPS=102400 GATE_EVERY=50000 LATE_FRAC=0.5
 bash scripts/shop13_mac_lanes.sh shop13l 1 > smoke_lane_l.out 2>&1 & L=$!
 bash scripts/shop13_mac_lanes.sh shop13c 1 > smoke_lane_c.out 2>&1 & C=$!
 wait $L; rl=$?; wait $C; rc=$?

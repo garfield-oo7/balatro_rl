@@ -57,7 +57,7 @@ begin changes.
 Panel 100000-100299, greedy, obs v2: 2 arms x 3 copies x arms A and AO = 12 cells (`rust_shop_panel.py --agents
 shop13l_sK+ov2 shop13c_sK+ov2 --arms A AO`), every game from Ante 1.
 
-- **Exposure gate (before the verdict):** in every shop13l copy at least 25% of training steps are taken in
+- **Exposure gate (before the verdict):** in every shop13l copy at least 25% (AM1: 0.15, section 8) of training steps are taken in
   late-started games (from the hook's log). Below it in any copy: INADEQUATE EXPOSURE, no verdict.
 - **P (primary):** shop13l+AO minus shop13c+AO, blinds beaten, deal-paired copies-mean, 95% CI 1.96 x sd / sqrt(300)
   (`logs/shop01c_primary.py`), per-copy differences beside it. HELPS: lower end above 0 and the loophole review clean;
@@ -86,3 +86,15 @@ Reviews: Sol at this plan (one round; block only on what makes a number wrong) a
 - A lane's S1-S3 fire, a gate fails, or the bank runs out: stop that copy, report, no silent replacement.
 - Validity fails (a cell not 300 deals once each, a masked action taken, a dead end, a truncation, an identity off its
   pin): INVALID RUN.
+
+## 8. Amendment AM1 (14 Nov 2026, about 15:45 SGT; smoke data only, no panel data)
+The smoke (copy 1, 102,400 steps) measured late-started games at 32.0 policy steps on average against 103.0 for fresh
+games (712 and 771 episodes): at `--late-frac 0.5` (Round 14 Q4, unchanged) the designed share of policy steps in
+late-started games is about 32 / (32 + 103) = 0.24 (smoke: 0.223). The 25% exposure threshold of section 5 rested on an
+assumed late-game length and cannot be met by a correctly working layer. The gate threshold becomes **at least 0.15 of
+policy steps in every shop13l copy** (a layer firing half as often, about 0.13, fails); the readout prints the
+late-episode share and the mean late and fresh lengths beside it. The treatment is unchanged. Dose stated plainly:
+half the training games start late, about a quarter of the training steps.
+The smoke stopped for a configuration error (gates must sit on the 50k checkpoint grid: GATE_EVERY 51,200 is off it);
+it is rerun in a fresh clone at the final code with GATE_EVERY 50,000 and must end ALLDONE (this supersedes the
+campaign row saying the smoke would not be rerun).
