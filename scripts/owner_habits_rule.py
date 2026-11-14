@@ -32,6 +32,28 @@ sort_id (asserted legal). BuyAndUse (type 22) is never used; the log records whe
 step, entries matched by sort_id on the base mask `rw.env.action_masks()`, no step may end the episode. Every step is
 logged (`LOG_COLUMNS`) with the number of blind rows completed so far (`blinds_done`, from the BlindRecorder in the
 wrapper stack; -1 without one): validity's prefix boundary (plan section 8, S3).
+
+**shop15 variants** (`fire(..., variant=...)`, `config(variant)`; shop15_plan.md section 2, owner_questions.md Round
+16, Sol plan r1 S3/S5). `variant=True` is shop14's OH, unchanged (code path, counters, `config()` byte for byte).
+The other variants are OH's executor with parts switched off (`VARIANTS`); skip M applies to every variant:
+- "P": step 2 (Planets) only.
+- "X": step 1 without the sale: the leftmost listed offer whose BuyCard is legal in the base mask is bought, at most
+  one per exit. An offer it cannot buy: with joker slots free or a Negative offer, `oh_skip_money` as in OH; with the
+  slots full, nothing is counted and the scan moves on (no sale in X).
+- "F": as X, over the listed offers that fit (below). Each listed offer examined before the buy that does not fit
+  counts one `fit_rejects` (offers right of the bought one are not examined).
+- "FS": fitting offers with shop14's sale step unchanged (filter, decaying first, else min Valuation.remove, guards J
+  and M, money check, no half swaps); no Planets. `j_excluded` counts, per sale attempt (each fitting offer that
+  reaches the candidate filter), the board jokers the filter removes only because of guard J.
+`fit_rejects` and `j_excluded` are row fields of the new variants only.
+
+**Fit (Round 16 Q2).** A hand-type joker (`HAND_TRIGGER`: Duo Pair, Trio Three of a Kind, Family Four of a Kind,
+Order Straight, Tribe Flush) fits when `HandLevels.most_played()` contains its trigger hand (`CONTAINS`). Its trigger
+is read off the offer through `rust_shop_state.ability_of` (centers.json `config.type`; the engine's Ability omits it)
+and must equal `HAND_TRIGGER` (a missing or different type raises). `CONTAINS` is a representative-hand table: for
+each hand type, the trigger hands whose joker fires on one example hand of that type (default flags, no other joker),
+generated from the engine and pinned in tests/test_shop15.py. High Card (nothing played yet) contains none. Every
+other listed key fits.
 """
 from __future__ import annotations
 
@@ -58,6 +80,32 @@ DECAYING = {"j_popcorn": ("mult", 20), "j_ice_cream": ("extra.chips", 100), "j_t
             "j_selzer": ("extra", 10)}
 SKIPS = ("bootstraps", "slots", "money", "guard")
 KINDS = ("buy_xmult", "sell", "buy_planet", "use_planet")
+
+# shop15 (Round 16): the variants' parts; True is shop14's OH
+VARIANTS = {True: {"xmult": True, "sale": True, "planets": True, "fit": False},
+            "P": {"xmult": False, "sale": False, "planets": True, "fit": False},
+            "X": {"xmult": True, "sale": False, "planets": False, "fit": False},
+            "F": {"xmult": True, "sale": False, "planets": False, "fit": True},
+            "FS": {"xmult": True, "sale": True, "planets": False, "fit": True}}
+VARIANT_COUNTERS = ("fit_rejects", "j_excluded")
+# centers.json config.type of the hand-type xMult jokers (pinned against centers.json in tests/test_shop15.py)
+HAND_TRIGGER = {"j_duo": "Pair", "j_trio": "Three of a Kind", "j_family": "Four of a Kind", "j_order": "Straight",
+                "j_tribe": "Flush"}
+# hand type -> the trigger hands it contains (engine-generated on one example hand per type; tests/test_shop15.py)
+CONTAINS = {
+    "High Card": (),
+    "Pair": ("Pair",),
+    "Two Pair": ("Pair",),
+    "Three of a Kind": ("Pair", "Three of a Kind"),
+    "Straight": ("Straight",),
+    "Flush": ("Flush",),
+    "Full House": ("Pair", "Three of a Kind"),
+    "Four of a Kind": ("Pair", "Three of a Kind", "Four of a Kind"),
+    "Straight Flush": ("Straight", "Flush"),
+    "Five of a Kind": ("Pair", "Three of a Kind", "Four of a Kind"),
+    "Flush House": ("Pair", "Three of a Kind", "Flush"),
+    "Flush Five": ("Pair", "Three of a Kind", "Four of a Kind", "Flush"),
+}
 
 
 # ----------------------------------------------------------------------------------------------- pure helpers
@@ -135,13 +183,50 @@ def planet_hand_type(card) -> str:
     return str(((getattr(card, "ability", None) or {}).get("consumeable") or {}).get("hand_type", ""))
 
 
+# ----------------------------------------------------------------------------------------------- shop15 variants
+def parts(variant) -> dict[str, bool]:
+    """The parts on / off of a variant (`VARIANTS`); an unknown variant raises."""
+    for k, v in VARIANTS.items():
+        if variant is k or (isinstance(variant, str) and variant == k):
+            return v
+    raise ValueError(f"OH: unknown variant {variant!r}")
+
+
+def trigger_of(c: dict) -> str:
+    """The trigger hand of a hand-type xMult offer (a snapshot card dict): centers.json `config.type` through
+    `rust_shop_state.ability_of`; it must equal `HAND_TRIGGER` (a missing or different type raises)."""
+    import rust_shop_state as rs3
+    key = key_of(c)
+    t = str(rs3.ability_of(c).get("type") or "")
+    if not t or t != HAND_TRIGGER[key]:
+        raise ValueError(f"OH fit: {key} trigger type {t!r} is not {HAND_TRIGGER[key]!r}")
+    return t
+
+
+def fits(c: dict, most_played: str) -> bool:
+    """Round 16 Q2: a hand-type joker fits when `most_played` contains its trigger hand; every other key fits."""
+    if key_of(c) not in HAND_TRIGGER:
+        return True
+    return trigger_of(c) in CONTAINS[most_played]
+
+
+def guard_excluded(jokers: list[dict], sellable: set[int]) -> int:
+    """Board jokers the sale filter removes only because of guard J (they pass every other filter)."""
+    g = guarded(jokers)
+    return sum(1 for i, c in enumerate(jokers) if i in g and i in sellable and key_of(c) not in XMULT
+               and not is_eternal(c) and not is_negative(c) and key_of(c) != CREDIT_CARD)
+
+
 # ----------------------------------------------------------------------------------------------- config
 def list_digest() -> str:
     return hashlib.sha256(json.dumps({"xmult": list(XMULT), "decaying": {k: list(v) for k, v in DECAYING.items()}},
                                      sort_keys=True).encode()).hexdigest()
 
 
-def config() -> dict[str, Any]:
+def config(variant=True) -> dict[str, Any]:
+    """OH's configuration; for a shop15 variant (not True) OH's plus a `variant` block."""
+    if variant is not True:
+        return {**config(), "variant": variant_config(variant)}
     return {"version": VERSION, "phase": PHASE, "when": "agent NextRound in a shop, every ante; then AO; then NextRound",
             "xmult": list(XMULT), "decaying": {k: {"value": p, "start": s} for k, (p, s) in DECAYING.items()},
             "lists_sha256": list_digest(), "mult_sources": "joker_order_rule.VALUES classes plus/x/both",
@@ -159,6 +244,25 @@ def config() -> dict[str, Any]:
             "skips": list(SKIPS), "owner": "Round 15 (decided by recommendation), plan section 8 (Sol r1)"}
 
 
+def variant_config(variant) -> dict[str, Any]:
+    """The `variant` block of a shop15 variant's config (parts, fit rule, containment table, counters)."""
+    p = parts(variant)
+    if variant is True:
+        raise ValueError("OH: True has no variant block (config() is shop14's)")
+    return {"name": variant, **p,
+            "xmult_pick": ("leftmost listed offer " + ("that fits " if p["fit"] else "")
+                           + ("whose BuyCard is legal, else sale to make room as OH" if p["sale"]
+                              else "whose BuyCard is legal in the base mask; no sale")) if p["xmult"] else "off",
+            "unbuyable": ("slots free or Negative offer: skip_money; slots full: not counted" if p["xmult"] and not p["sale"]
+                          else "as OH" if p["xmult"] else "n/a"),
+            "fit_rule": ("hand-type joker (HAND_TRIGGER, trigger = centers.json config.type) fits iff "
+                         "HandLevels.most_played() contains its trigger (CONTAINS); every other listed key fits")
+            if p["fit"] else "none",
+            "hand_trigger": dict(HAND_TRIGGER), "contains": {k: list(v) for k, v in CONTAINS.items()},
+            "counters": list(VARIANT_COUNTERS), "skip_m": "every variant",
+            "owner": "Round 16 (decided by recommendation), shop15_plan.md section 2, Sol plan r1"}
+
+
 # ----------------------------------------------------------------------------------------------- the executor
 LOG_COLUMNS = ("seed", "ante", "visit", "step", "kind", "key", "cost", "dollars_before", "dollars_after", "sold_key",
                "how", "bau_legal", "blinds_done", "state_hash")
@@ -173,6 +277,8 @@ class Firing:
     sells: int = 0
     planet_buys: int = 0
     planet_uses: int = 0
+    fit_rejects: int = 0                # shop15 F / FS: listed offers examined that do not fit
+    j_excluded: int = 0                 # shop15 FS: candidates removed only by guard J, per sale attempt
     log: list = field(default_factory=list)
     trace: list = field(default_factory=list)   # (action index, state hash after) per step
 
@@ -191,12 +297,14 @@ def blinds_done(env) -> int:
     return -1
 
 
-def fire(env, rw, seed: int, step: int, visit: int, on_step: Callable | None = None) -> Firing:
+def fire(env, rw, seed: int, step: int, visit: int, on_step: Callable | None = None, variant=True) -> Firing:
     """One firing at an agent NextRound in a shop (the caller checks phase and choice). `on_step(snap, fa)` is called
-    before every OH step with the step's pre-state snapshot and table entry (event stream, visit stats)."""
+    before every OH step with the step's pre-state snapshot and table entry (event stream, visit stats). `variant`:
+    True (shop14's OH) or a shop15 variant (`VARIANTS`)."""
     import numpy as np
 
     import rust_shop_state as rs3
+    v = parts(variant)
     rec = Firing()
     inner = rw.env._inner                                            # noqa: SLF001
 
@@ -235,9 +343,13 @@ def fire(env, rw, seed: int, step: int, visit: int, on_step: Callable | None = N
             rec.skip = "bootstraps"
             rec.skips["bootstraps"] += 1
             return rec
-        # ---- step 1: xMult
-        for k, c in enumerate(snap.d["areas"]["shop_jokers"]):
+        # ---- step 1: xMult (shop15: off in P; fit filter in F / FS)
+        most = snap.raw["hand_levels"].most_played() if v["fit"] else None
+        for k, c in enumerate(snap.d["areas"]["shop_jokers"] if v["xmult"] else []):
             if key_of(c) not in XMULT:
+                continue
+            if v["fit"] and not fits(c, most):
+                rec.fit_rejects += 1
                 continue
             key, cost, sid = key_of(c), cost_of(c), int(c["sort_id"])
             b = entry(table, BUY, k)
@@ -249,7 +361,11 @@ def fire(env, rw, seed: int, step: int, visit: int, on_step: Callable | None = N
             if len(jokers) < slots or is_negative(c):
                 rec.skips["money"] += 1
                 continue
+            if not v["sale"]:                                          # shop15 X / F: no sale, slots full not counted
+                continue
             sellable = {i for i in range(len(jokers)) if (e := entry(table, SELL_JOKER, i)) is not None and base[e]}
+            if variant is not True:
+                rec.j_excluded += guard_excluded(jokers, sellable)
             cands = candidates(jokers, sellable)
             if not cands:
                 rec.skips["guard"] += 1
@@ -273,6 +389,8 @@ def fire(env, rw, seed: int, step: int, visit: int, on_step: Callable | None = N
             play(snap, table, b, "buy_xmult", key, cost, sold=sold, how=how)
             rec.xmult_buys += 1
             break
+        if not v["planets"]:                                           # shop15 X / F / FS: no Planets
+            return rec
         # ---- step 2: Planets of the most-played hand type
         snap, table, base = now()
         ht = snap.raw["hand_levels"].most_played()
@@ -330,16 +448,23 @@ def next_round_index(table, mask) -> int:
 
 
 class Tracker:
-    """Per-game OH counters and the step log (`log`); `reset()` at every game."""
+    """Per-game OH counters and the step log (`log`); `reset()` at every game. A shop15 variant (`variant` not True)
+    adds `VARIANT_COUNTERS` (`columns_of`)."""
 
     COLUMNS = ("firings", "changed_firings", "xmult_buys", "sells", "planet_buys", "planet_uses",
                *(f"skip_{s}" for s in SKIPS), "steps")
 
-    def __init__(self) -> None:
+    @classmethod
+    def columns_of(cls, variant=True) -> tuple[str, ...]:
+        return cls.COLUMNS if variant is True else (*cls.COLUMNS, *VARIANT_COUNTERS)
+
+    def __init__(self, variant=True) -> None:
+        parts(variant)
+        self.variant = variant
         self.reset()
 
     def reset(self) -> None:
-        self.counts = {k: 0 for k in self.COLUMNS}
+        self.counts = {k: 0 for k in self.columns_of(self.variant)}
         self.log: list[dict] = []
 
     def add(self, rec: Firing) -> None:
@@ -350,6 +475,9 @@ class Tracker:
             c[k] += getattr(rec, k)
         for s in SKIPS:
             c[f"skip_{s}"] += rec.skips[s]
+        if self.variant is not True:
+            for k in VARIANT_COUNTERS:
+                c[k] += getattr(rec, k)
         self.log += [{k: r.get(k, "") for k in LOG_COLUMNS} for r in rec.log]
 
     def row_fields(self) -> dict[str, int]:

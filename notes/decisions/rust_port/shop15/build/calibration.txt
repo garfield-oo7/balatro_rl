@@ -1,0 +1,7 @@
+calibration deals 900000..900099 (100 per copy); forecast half-width = 2.4977 x sd / sqrt(300), sd over deals of the copies-mean of (arm - AO)
+PAO: changed games per copy [18, 32, 17] of 100; sd 0.489; forecast half-width 0.070 (95%: 0.055); calibration D +0.083 (not a result); s/game [4.23, 4.11, 3.38]
+XAO: changed games per copy [15, 18, 14] of 100; sd 0.779; forecast half-width 0.112 (95%: 0.088); calibration D +0.017 (not a result); s/game [4.26, 4.03, 3.49]
+FAO: changed games per copy [11, 15, 13] of 100; sd 0.646; forecast half-width 0.093 (95%: 0.073); calibration D -0.047 (not a result); s/game [4.21, 4.11, 3.51]
+FSAO: changed games per copy [53, 58, 63] of 100; sd 1.323; forecast half-width 0.191 (95%: 0.150); calibration D -0.187 (not a result); s/game [4.36, 4.3, 3.69]
+F vs X (FAO vs XAO, same copy and deal): rule-action trace differs [4, 4, 1]; blinds differ [3, 2, 0] (per copy, of 100)
+calibration checks: PASS

@@ -76,7 +76,13 @@ ARMS = {"A": dict(scripted=False, money=False), "B": dict(scripted=False, money=
         # shop14 (shop14_plan.md sections 2 and 8; owner_habits_rule): the owner's shop habits OH at the agent's shop
         # exit, every ante, before AO; OH alone is descriptive, OHAO the primary arm
         "OH": dict(scripted=False, money=False, oh=True),
-        "OHAO": dict(scripted=False, money=False, oh=True, ao=True)}
+        "OHAO": dict(scripted=False, money=False, oh=True, ao=True),
+        # shop15 (shop15_plan.md section 2; owner_habits_rule variants): one part of OH each, then AO. PAO Planets only;
+        # XAO xMult buy without sale; FAO xMult buy of fitting offers without sale; FSAO fitting offers with the sale
+        "PAO": dict(scripted=False, money=False, oh="P", ao=True),
+        "XAO": dict(scripted=False, money=False, oh="X", ao=True),
+        "FAO": dict(scripted=False, money=False, oh="F", ao=True),
+        "FSAO": dict(scripted=False, money=False, oh="FS", ao=True)}
 SEQ_ROUNDS, SEQ_HANDS = 3, 3            # stage 2 sequence: 3 rounds x 3 hands, roughly the rest of an ante
 N_HANDS = 32
 # action type ids (jackdaw env/action_space.py; equal ids 0-20 on 0.2.3, stage1.md)
@@ -487,7 +493,8 @@ class ShopController:
         self.ao = ARMS[arm].get("ao", False)
         self.ao_tracker = jor.Tracker()                # shop07: AO counters and firings per game (reset by start)
         self.oh = ARMS[arm].get("oh", False)
-        self.oh_tracker = ohr.Tracker()                # shop14: OH counters and step log per game (reset by start)
+        self.oh_tracker = ohr.Tracker(self.oh or True)   # shop14: OH counters and step log per game (reset by start);
+                                                         # shop15: the arm's variant (True = OH)
         self.lh = ARMS[arm].get("lh", False)
         self.lh_player = ((lhr.LookaheadHandV2() if self.lh == 2 else lhr.LookaheadHand()) if self.lh   # shop07 LH; shop09 LH2
                           else None)
@@ -1162,7 +1169,7 @@ def _play_seed(env, model, ctrl: ShopController, seed: int, events: list | None 
                     decisions.append((_st[0], phase, None, "OH"))
                 ctrl.record_action(s, phase, fa_oh, "OH")
                 _st[0] += 1
-            oh_fired = ohr.fire(env, rw, seed, steps, len(ctrl.visits), on_step=oh_step)
+            oh_fired = ohr.fire(env, rw, seed, steps, len(ctrl.visits), on_step=oh_step, variant=ctrl.oh)
             ctrl.oh_tracker.add(oh_fired)
             steps += oh_fired.steps
             oh_steps += oh_fired.steps

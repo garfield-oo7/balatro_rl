@@ -120,3 +120,22 @@ Reviews: Sol at this plan (one round; block only on what makes a number wrong) a
   it is treated as confirmed. No exceptions are added after calibration; no descriptive contrast replaces a primary.
 - **S10** "F and X differ" (calibration) = the games whose rule-action traces (oh_log kind / key / step sequence) differ
   between FAO and XAO on the same copy and deal; games ending on different blinds reported separately.
+
+## 9. Amendment AM1: half-width forecasts (10:47Z 18:47 SGT; calibration data only, before the panel)
+Calibration (`shop15/build/calibration.txt`, deals 900000-900099, 3 copies, 1,500 games, 10:29-10:42Z; smoke PASS incl.
+the refactor check: A, AO, OH, OHAO equal shop14's smoke): forecast half-width z = 2.4977 x sd / sqrt(300).
+
+| Arm | changed games per copy (of 100) | forecast half-width (Bonferroni) | 95% |
+|---|---|---|---|
+| PAO | 18 / 32 / 17 | 0.070 | 0.055 |
+| XAO | 15 / 18 / 14 | 0.112 | 0.088 |
+| FAO | 11 / 15 / 13 | 0.093 | 0.073 |
+| FSAO | 53 / 58 / 63 | 0.191 | 0.150 |
+
+- FAO's exposure scales to about 33 / 45 / 39 per 300, so INADEQUATE EXPOSURE for FAO is possible; the gate stays 30.
+- F vs X: rule traces differ in 4 / 4 / 1 of 100 games (blinds differ 3 / 2 / 0): **FAO - XAO is stated now as
+  uninformative**; the fit rule is not changed. Without the sale step the xMult arms rarely act (boards are usually full).
+- Likely outcome stated before data: NO MEASURED READING for most arms; HELPS or HURTS needs an effect larger than the
+  half-widths above. Nothing else changes.
+- Build incident: the build sub-agent once typed a `python3 -` command on the Linux box with no input (nothing computed);
+  a breach of the no-python rule, logged; all computation ran on the Mac.

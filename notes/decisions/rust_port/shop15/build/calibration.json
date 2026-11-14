@@ -1,0 +1,118 @@
+{
+ "arms": {
+  "FAO": {
+   "D_mean": -0.04666666666666666,
+   "copies": {
+    "1": {
+     "changed_games": 11,
+     "mean_d": -0.14,
+     "seconds_per_game": 4.212475922500016
+    },
+    "2": {
+     "changed_games": 15,
+     "mean_d": -0.07,
+     "seconds_per_game": 4.105865426249802
+    },
+    "3": {
+     "changed_games": 13,
+     "mean_d": 0.07,
+     "seconds_per_game": 3.508685111659579
+    }
+   },
+   "forecast_half_width": 0.0931829733663106,
+   "forecast_half_width_95": 0.07312256375661647,
+   "sd": 0.6461836510518075
+  },
+  "FSAO": {
+   "D_mean": -0.18666666666666668,
+   "copies": {
+    "1": {
+     "changed_games": 53,
+     "mean_d": -0.32,
+     "seconds_per_game": 4.3554259133397135
+    },
+    "2": {
+     "changed_games": 58,
+     "mean_d": -0.19,
+     "seconds_per_game": 4.2985301420802715
+    },
+    "3": {
+     "changed_games": 63,
+     "mean_d": -0.05,
+     "seconds_per_game": 3.685624277500901
+    }
+   },
+   "forecast_half_width": 0.19072808799712443,
+   "forecast_half_width_95": 0.14966818798453924,
+   "sd": 1.3226168666632232
+  },
+  "PAO": {
+   "D_mean": 0.08333333333333334,
+   "copies": {
+    "1": {
+     "changed_games": 18,
+     "mean_d": 0.07,
+     "seconds_per_game": 4.229363470410463
+    },
+    "2": {
+     "changed_games": 32,
+     "mean_d": 0.12,
+     "seconds_per_game": 4.106622816249728
+    },
+    "3": {
+     "changed_games": 17,
+     "mean_d": 0.06,
+     "seconds_per_game": 3.378584826249862
+    }
+   },
+   "forecast_half_width": 0.0704654988372624,
+   "forecast_half_width_95": 0.055295702049709246,
+   "sd": 0.4886477826035048
+  },
+  "XAO": {
+   "D_mean": 0.016666666666666677,
+   "copies": {
+    "1": {
+     "changed_games": 15,
+     "mean_d": 0.03,
+     "seconds_per_game": 4.261523411250673
+    },
+    "2": {
+     "changed_games": 18,
+     "mean_d": -0.05,
+     "seconds_per_game": 4.0348613508301785
+    },
+    "3": {
+     "changed_games": 14,
+     "mean_d": 0.07,
+     "seconds_per_game": 3.492156395839993
+    }
+   },
+   "forecast_half_width": 0.1123414462097979,
+   "forecast_half_width_95": 0.08815660486271185,
+   "sd": 0.7790393808417883
+  }
+ },
+ "deals": [
+  900000,
+  900099
+ ],
+ "f_vs_x": {
+  "1": {
+   "blinds_differ": 3,
+   "trace_differs": 4
+  },
+  "2": {
+   "blinds_differ": 2,
+   "trace_differs": 4
+  },
+  "3": {
+   "blinds_differ": 0,
+   "trace_differs": 1
+  }
+ },
+ "failures": [],
+ "n": 100,
+ "panel_n": 300,
+ "z_bonf": 2.4977054744123737
+}

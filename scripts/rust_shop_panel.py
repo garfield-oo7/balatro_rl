@@ -222,7 +222,7 @@ def identity(model_path: str, flags: dict, arm: str = "A") -> dict:
                       "v2_digest": pv.digest(), "exposure": True}
     if rss.ARMS[arm].get("oh"):                                          # shop14 OH: lists, guards, sale rank
         import owner_habits_rule as ohr
-        out["oh"] = ohr.config()
+        out["oh"] = ohr.config(rss.ARMS[arm]["oh"])                     # shop15: the variant's config (True = OH's)
     return out
 
 
@@ -382,7 +382,7 @@ def summarize(res: dict) -> dict:
         **({"ao_games_changed": sum(1 for r in rows if r.get("ao_changing_firings", 0) > 0),
             "truncated": sum(1 for g in res.get("game_end", []) if g.get("outcome") == "truncated")}
            if ao or lh or oh else {}),
-        **({f"oh_{k}": sum(r.get(f"oh_{k}", 0) for r in rows) for k in ohr.Tracker.COLUMNS} if oh else {}),
+        **({f"oh_{k}": sum(r.get(f"oh_{k}", 0) for r in rows) for k in ohr.Tracker.columns_of(oh)} if oh else {}),
         **({"oh_games_changed": sum(1 for r in rows if r.get("oh_changed_firings", 0) > 0)} if oh else {}),
         **({f"lh_{k}": sum(r.get(f"lh_{k}", 0) for r in rows) for k in ("decisions", "replaced", "changed", "face_down")}
            if lh else {}),
