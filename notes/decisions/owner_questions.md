@@ -774,3 +774,9 @@ Facts that frame the round:
 | 8 | What the result decides (fixed before data) | **Meaningful effect +0.15 (40% of LH's +0.38 headroom). HELPS: shop18t becomes the base and the next pass extends the teacher (DAgger round 2 or more labels). Upper end below +0.15 (whatever the verdict): hand-play teaching of this form is set aside and Round 20 turns to the late-game money. Otherwise (NO MEASURED READING with upper end at or above +0.15): one more teacher round is allowed only with a new reason** | As recommended |
 | 9 | Late-start banks | In the teacher arm only (confounded); in both arms; **neither (shop13's late starts read +0.084 +/- 0.333)** | Neither |
 | 10 | Obelisk (standing owner item) | **No build; the tracking line in every readout (shop16_check's code)**; a build | As recommended (no pass has raised Obelisk holding: 0 of 900 confirmation games) |
+
+Round 19 amendment AM1 (15 Nov 2026, about 07:40 SGT; after the imitation-only probe, before labels or training;
+`rust_port/shop18_plan.md` section 9): Q7's gate is the exact-discard component only (every copy shop18t - shop18c >=
+G = 0.05 from the probe); play-or-discard agreement on LH-play labels becomes a predeclared descriptive readout
+(forecast -0.03 to -0.10; shop12 measured -0.049 pooled), since the probe showed it falls whenever discards are taught
+and its cost is what the blinds measure. Probe: v2 exact-discard gain +0.22 in every copy (stop rule PASS).

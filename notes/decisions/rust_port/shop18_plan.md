@@ -80,3 +80,16 @@ Review: `rust_port/advisor/shop18_plan_sol_r1.md`.
 4. Claims at measured strength: a nonzero ratio shows the input exists, not that it determines LH's choice (the probe
    tests learnability). The discard-tie share (16-19%) is a Mac count over `options` search values; its counts are
    kept in `shop18/facts/out/discard_ties.txt`.
+
+## 9. Amendment AM1: the gate (15 Nov 2026, about 07:40 SGT; after the probe, before any label recording or training lane)
+Probe (`shop18/build/probe/probe.txt`, shop12's training-only labels, imitation alone): v2 exact-discard gain on
+v2-eligible held-out discards +0.217 / +0.217 / +0.219 (stop rule PASS; **G = 0.05**); play-or-discard agreement on
+LH-play labels fell 0.025 / 0.055 / 0.103 under v2 (v1: 0.011 / 0.074 / 0.071). shop12 in real training (PPO alongside)
+moved the same reading 0.957 -> 0.908 pooled (shop12c vs shop12t, `facts/out/labels_split.txt`).
+Change (built-in advisor): the manipulation gate asks only whether the teaching took: **every copy, exact-discard
+agreement (v2-eligible held-out AOS labels) shop18t - shop18c >= 0.05**; else TEACHER NOT LEARNED. Play-or-discard on
+LH-play labels leaves the gate and becomes a predeclared descriptive readout (forced / searched split), forecast
+-0.03 to -0.10 (probe) and about -0.05 (shop12). The cost of extra discards is what the primary reads in blinds. The
+loss is not changed. Added descriptive: for shop18t and shop18c, exact rate on eligible held-out discards when the
+model discards, beside the rate of "take the top-ratio slot"; if they match, the write-up says the student learned
+the ratio ranking, not LH's search. Named for Sol at the result review; no second plan review.
