@@ -105,7 +105,7 @@ Reviews: Sol at this plan (one round; block only on what makes a number wrong) a
   owner hears it first; HURTS gets a post-mortem by component; NO MEASURED READING goes to the next round with the
   component counts.
 
-## 8. Sol plan r1 (AGREE) should-fixes taken into the build (14 Nov 2026, about 17:30 SGT, before any smoke or panel data)
+## 8. Sol plan r1 (AGREE) should-fixes taken into the build (14 Nov 2026, 17:04 SGT, commit 5aeca490 09:04Z, before any smoke or panel data)
 `advisor/shop14_plan_sol_r1.md`. None changes P, the gate or the verdict rule.
 - **Prefix boundary (S3):** OH logs the number of completed blind rows at its first changing step; validity compares
   every blind row up to that count (the next blind may differ); a game with no change must equal its control in every
@@ -127,7 +127,7 @@ Reviews: Sol at this plan (one round; block only on what makes a number wrong) a
 - **Accounting (S8):** engine steps = agent steps + AO swaps + OH steps in OH and OHAO; OH steps appear in the event
   stream tagged rule "OH" and in visit stats, and the readout reports agent shop-action shares separately from OH's.
 
-## 9. Amendment AM1: the half-width forecast (14 Nov 2026, about 17:55 SGT; smoke data only, before the panel)
+## 9. Amendment AM1: the half-width forecast (14 Nov 2026, 17:17 SGT, commit 0154a4dc 09:17:50Z; smoke data only, before the panel start 09:18:11Z)
 Smoke (`shop14/build/smoke.txt`, shop13c_s1, deals 900000-900009): OH changed 6 of 10 OHAO games (7 of 10 OH games),
 first changes in Antes 1 (2 games), 2 (1), 4 (2), 5 (1); 2 of 10 OHAO games end on a different blind count from AO.
 OH changes most games and from the first antes, unlike LH (Ante 5+; half-width 0.122) and AO (Antes 3-8), so the

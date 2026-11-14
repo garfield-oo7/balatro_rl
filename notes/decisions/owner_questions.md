@@ -618,7 +618,7 @@ therefore needs one small native setter, no engine work. Advisor for the round: 
 | 8 | Copies and panel size (Round 10 Q5) | **Keep 3 copies x 300 deals**; 5 copies; a 600-deal panel | Keep (as Rounds 11 Q4 and 13 Q8) |
 | 9 | shop14's shape (fixed now so it can launch at once) | **The owner's habits as one test-time shop rule `OH` on top of the agent's own shop and AO**: (a) buy and use a Planet for the most-played hand type when offered and affordable; (b) buy an xMult joker (scaling ones too) when offered and affordable; (c) to make room for (b) on a full board, sell the weakest or a decaying joker (Popcorn, Ice Cream and the like) unless it feeds the board's only Mult source (Bootstraps example); rule fires only when (b) has an xMult joker on offer; primary OH+AO minus AO on the base of shop13's verdict, exposure gate on firings; the Popcorn/Ice Cream ban (HURTS) is not repeated | As recommended; its plan is written and Sol-reviewed in the shop14 thread |
 
-### Round 15 (shop14: the owner's shop habits as test-time rule OH on the shop13c finals), decided by recommendation (14 Nov 2026, about 17:15 SGT)
+### Round 15 (shop14: the owner's shop habits as test-time rule OH on the shop13c finals), decided by recommendation (14 Nov 2026, about 17:00 SGT; commit 43dee366 09:01Z)
 
 Not sent to the owner as a blocking round (standing instruction of 14 Nov 2026, about 02:35 SGT). Each question took its
 recommendation; the owner may overrule at any time. Shape fixed by Round 14 Q9; base fixed by Sol shop13 eval r1 note 7.
