@@ -23,7 +23,7 @@
   firing-exposure gate, reads to about +/-0.11; its own thread.
 - Machines: Mac `~/jru/shop13_run` (clone at 4ba22ae6 + results commit) holds the six finals, banks (runs/shop13_banks)
   and raw results.json (sha b3a281f4): keep. `~/jru/shop13_work/` (spike, smoke, smoke_old, banktest, page_writeup) can go.
-  `~/jru/shop10_run`, `shop11_run`, `shop12_run` kept. `~/jru/wt_launch` untouched. Heartbeat deleted at close.
+  `~/jru/shop10_run`, `shop11_run`, `shop12_run` kept. `~/jru/wt_launch` untouched. Heartbeat deleted at close. Write-up done: entry 53 (`site/lab_notebook.html#shop13-late-starts`) and the Rust card shop13 table on main bd1a984a/2f00ec07/e4a89074, README row f5b67c5b; both URLs HTTP 200 with shop13 content. Thread settled.
 
 # Handoff (updated 14 Nov 2026 by the shop12 thread mcp:67713d3e, close)
 
