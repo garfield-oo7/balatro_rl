@@ -47,12 +47,12 @@ def act(model, env, obs):
 def one(model, deal):
     x = make_native_env(seed_prefix="SPIKE", **FLAGS)
     obs, _ = x.reset(seed=deal)
-    p0 = x.native.phase()
+    p0 = x.native.phase
     saved = None
     for t in range(600):
-        if x.native.phase() == p0 and x.native.episode_ante() >= MIN_ANTE:
+        if x.native.phase == p0 and x.native.episode_ante >= MIN_ANTE:
             saved = dict(t=t, snap=x.native.snapshot(), ws=json.loads(x.native.wrapper_state_json()),
-                         rng=x.native.np_rng_state(), ante=x.native.episode_ante(), obs=digest(obs))
+                         rng=x.native.np_rng_state, ante=x.native.episode_ante, obs=digest(obs))
             break
         obs, r, term, trunc, _ = x.step(act(model, x, obs))
         if term or trunc:
