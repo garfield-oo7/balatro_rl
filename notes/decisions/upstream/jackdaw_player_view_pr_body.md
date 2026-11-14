@@ -6,7 +6,7 @@ This follows up #25 / #30, which stopped face-down hand cards from reaching the 
 
 1. **Discard pile `global[159:211]`.** Every card in `areas.discard()` sets its suit/rank bit. Under The Wheel, The House, The Mark and The Fish (and the `flipped_cards` challenge rule), a card can be dealt face down and discarded without the player ever seeing it. The histogram still records which card it was.
 2. **Draw outs `global[230:232]`.** These count over the exact `areas.deck()`. After a face-down deal, the deck no longer holds the cards that went to the hand face down, so the outs show which suits and ranks those were. (#30 made the draw *targets* use face-up cards only; the deck-side counts stayed exact.)
-3. **Stone cards.** A Stone has no visible rank or suit, but its row's columns 0, 1, 2 and 8 encode the base rank, suit, rank chips and face flag. `analyze_draws` (`global[227:229]`) and the outs also count Stone bases. The best-hand analysis already treats a Stone as rankless (`analysis.rs`, `Some(b) if !c.is_stone()`), so the encoder isn't consistent with itself here. Marble Joker and Standard packs make Stones whose base the player never sees.
+3. **Stone cards.** A Stone has no visible rank or suit, but its row's columns 0, 1, 2 and 8 encode the base rank, suit, rank chips and face flag. `analyze_draws` (`global[227:229]`) and the outs also count Stone bases, and when only Stones are face up, High Card's pick of the highest card (`is_best_hand_card`, column 13) follows their bases through `get_nominal`. The hand-type analysis already treats a Stone as rankless (`analysis.rs`, `Some(b) if !c.is_stone()`), so the encoder isn't consistent with itself here. Marble Joker and Standard packs make Stones whose base the player never sees.
 4. **`times_played` (column 11).** The game shows no per-card play count, and the count tells apart copies that look the same.
 
 An agent trained on these features can in principle use information a human doesn't have. Nothing in the docs says the observation is meant to be full-information, and the existing `TestFaceDownHidesIdentity` contract ("two states a player cannot tell apart encode identically") suggests a player's view is the intent.
@@ -24,12 +24,12 @@ With it on, the layout is the same and only these features change:
 |---|---|
 | 1. Discard pile | 0 for the whole round while the round can deal face down: the boss is The Wheel, The House, The Mark or The Fish (disabled or not, since it may already have dealt face down), or `flipped_cards` is set. In other rounds, Stone cards are left out. |
 | 2. Draw outs | Counted over the cards the player can't see: the deck, the face-down hand cards and, in a round that can deal face down, the discard pile. Exchanging a hidden card with an undrawn card leaves that pool the same. Stones count in the pool but never as outs. |
-| 3. Stone cards | Row columns 0, 1, 2, 8 are 0; `analyze_draws` skips Stones. Enhancement, edition, seal, debuff and bonus chips stay. |
+| 3. Stone cards | Row columns 0, 1, 2, 8 are 0; `analyze_draws` skips Stones; High Card gives a Stone nominal 0 when picking the highest card, so among Stones alone the first is marked (any other card still outranks a Stone, as before). Enhancement, edition, seal, debuff and bonus chips stay. |
 | 4. `times_played` | Column 11 is 0. |
 
 **Why the discard rule is conservative.** The engine turns every discarded card face down (`AreaId::face_down` covers the discard pile), and the snapshot doesn't record whether the player saw a card before it was discarded. So the encoder can't tell a seen discard from an unseen one. The cost is that the histogram is blank for the whole round under those four bosses, including discards the player did see (e.g. after The House's first hand). The discard pile goes back to the deck at the end of each round (`DiscardToDeck`), so no other round is affected. Tracking seen cards per card in the engine would be exact, but it would touch the engine and the snapshot schema; I kept this PR to the encoder.
 
-**Opt-in or in place?** #30 fixed its leak in place. I made this one opt-in because zeroing column 11 changes almost every hand row, which would churn every frozen fixture and break every trained policy. If you'd rather make it the default (or call it encoder v2), I'm happy to change that.
+**Opt-in or in place?** #30 fixed its leak in place. I made this one opt-in because it changes what some features mean (column 11 on every card that has been played, for one), so turning it on by default would change the affected frozen fixtures and the inputs existing policies were trained on. The default keeps those inputs; the docs suggest recording the setting with a trained policy. If you'd rather make it the default (or call it encoder v2), I'm happy to change that.
 
 ## Tests
 
@@ -37,7 +37,7 @@ With it on, the layout is the same and only these features change:
 
 1. **Discard.** In each face-down round (four bosses, a disabled Wheel, `flipped_cards`), a card moves from the deck to the discard pile, then is exchanged with every undrawn card in turn. There is also an engine-driven version: The Wheel through `force_boss`, a face-down card discarded with `Discard`.
 2. **Outs.** In the same rounds, face-down hand cards (positions 0, 4, 7) are exchanged with every undrawn card in turn.
-3. **Stone.** A Stone at hand positions 0, 3 and 7, in the deck and in the discard pile, each on all 52 bases.
+3. **Stone.** A Stone at hand positions 0, 3 and 7, in the deck (checking the outs change by default) and in the discard pile (checking the histogram), each on all 52 bases; and a hand, or a pack, of Stones only, where the first Stone's base runs over all 52 (checking High Card's pick).
 4. **`times_played`.** Each hand card played 1 or 5 times.
 
 Plus:
@@ -55,7 +55,7 @@ Run on macOS (arm64, Rust 1.98.1, Python 3.13):
 - `cargo xtask codegen --check`: clean.
 - `cargo test --workspace --exclude jackdaw-py --locked`: all pass.
 - `uv run ruff check .` and `ruff format --check .`: clean.
-- `uv run pytest`: 2394 passed, 15 deselected.
+- `uv run pytest`: 2397 passed, 15 deselected.
 
 ## Notes
 
