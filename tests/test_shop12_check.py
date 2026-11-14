@@ -186,9 +186,12 @@ def test_validity_fails_on_missing_deal(world):
 
 
 def test_validity_fails_on_wrong_identity(world):
-    world.jobs[3]["identity"]["engine"] = "other"
+    for j in world.jobs[2:4]:                                 # both arms of one agent: only E12 differs
+        j["identity"]["engine"] = "other"
     rewrite(world, world.jobs)
     assert validity(world) == 1
+    t = (world.r.parent / "validity.txt").read_text()
+    assert "expected identity" in t and "one model hash" not in t
 
 
 def test_validity_fails_on_masked_taken(world):
@@ -268,3 +271,6 @@ def test_finals_pins(tmp_path, monkeypatch):
     assert any("0 lines" in b for b in s12.finals_failures(pins, []))
     pins.write_text("\n".join(["0" * 64 + lines[0][64:]] + lines[1:]) + "\n")
     assert any("not the pinned" in b for b in s12.finals_failures(pins, []))
+    bare = [ln.replace(f"/abs/{s12.RUNS}/", "") for ln in lines]   # shasum run inside the runs folder
+    pins.write_text("\n".join(bare) + "\n")
+    assert s12.finals_failures(pins, []) == []

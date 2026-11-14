@@ -138,7 +138,7 @@ def finals_failures(pins: Path, seen: list[str]) -> list[str]:
     want = {f"{run}_s{k}/final.zip": model_path(run, k) for run in RUNS_NEW for k in COPIES}
     used = collections.Counter()
     for sha, p in lines:
-        key = next((w for w in want if p == want[w] or p.endswith("/" + w)), None)
+        key = next((w for w in want if p in (w, want[w]) or p.endswith("/" + w)), None)
         if key is None:
             bad.append(f"{rel(pins)}: unexpected line for {p}")
             continue
