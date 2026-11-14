@@ -1,0 +1,11 @@
+2026-11-14T23:29:13Z start head=24f11b4 dirty=0
+2026-11-14T23:29:13Z start pins ok
+2026-11-14T23:29:14Z refusals: TEACH_TARGET=v1 exit=2, unset exit=2 (want 2, 2); run folder absent
+2026-11-14T23:29:14Z START=6006272 TOTAL=6108672 kill at ckpt ppo_6056272_steps.zip
+2026-11-14T23:30:33Z killed the teacher trainer after ppo_6056272_steps
+2026-11-14T23:31:18Z teacher lane exit=1 (expected non-zero)
+2026-11-14T23:33:29Z recovered teacher lane exit=0 control lane exit=0
+2026-11-14T23:33:30Z recovery with --teacher-target v1: exit=2 (want non-zero) manifest unchanged=yes
+2026-11-14T23:36:40Z shop18d lane exit=0
+2026-11-14T23:36:41Z lane_smoke_check exit=0
+2026-11-14T23:36:41Z ALLDONE

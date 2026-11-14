@@ -1,0 +1,41 @@
+{"num_timesteps": 6008832, "steps": 1, "ce": 1.98782, "acc_batch": 0.5234, "kl_rollout": 5.356591282179579e-05, "heldout": {"n": 50, "n_all": 50, "target_all": 0.54, "kind_all": 0.88, "play_exact_all": 0.4474, "n_forced": 28, "target_forced": 0.4643, "kind_forced": 1.0, "play_exact_forced": 0.4643, "n_searched": 22, "target_searched": 0.6364, "kind_searched": 0.7273, "play_exact_searched": 0.4, "v2": {"play_exact_scored": 0.6071, "n_play_exact_scored": 28, "discard_exact_eligible": 0.0909, "n_discard_exact_eligible": 11, "kind_on_lh_play": 0.8947, "n_kind_on_lh_play": 38, "kind_on_lh_discard": 0.8333, "n_kind_on_lh_discard": 12, "discard_exact_all": 0.0833, "n_discard_exact_all": 12, "target_v2": 0.54, "n_target_v2": 50}}}
+{"num_timesteps": 6011392, "steps": 1, "ce": 2.08129, "acc_batch": 0.5234, "kl_rollout": 9.084127668756992e-05}
+{"num_timesteps": 6013952, "steps": 1, "ce": 1.92485, "acc_batch": 0.5352, "kl_rollout": 8.880630048224702e-05}
+{"num_timesteps": 6016512, "steps": 1, "ce": 1.83265, "acc_batch": 0.5469, "kl_rollout": 8.884670387487859e-05}
+{"num_timesteps": 6019072, "steps": 1, "ce": 1.76458, "acc_batch": 0.5078, "kl_rollout": 7.525215914938599e-05}
+{"num_timesteps": 6021632, "steps": 1, "ce": 1.76818, "acc_batch": 0.5508, "kl_rollout": 3.178036058670841e-05}
+{"num_timesteps": 6024192, "steps": 1, "ce": 1.8425, "acc_batch": 0.543, "kl_rollout": 1.6528796550119296e-05}
+{"num_timesteps": 6026752, "steps": 1, "ce": 1.77021, "acc_batch": 0.5352, "kl_rollout": 1.7350061170873232e-05}
+{"num_timesteps": 6029312, "steps": 1, "ce": 1.66889, "acc_batch": 0.5508, "kl_rollout": 4.632274431060068e-05}
+{"num_timesteps": 6031872, "steps": 1, "ce": 1.62373, "acc_batch": 0.5469, "kl_rollout": 1.996203172893729e-05}
+{"num_timesteps": 6034432, "steps": 1, "ce": 1.57802, "acc_batch": 0.5664, "kl_rollout": 2.641927858348936e-05}
+{"num_timesteps": 6036992, "steps": 1, "ce": 1.55661, "acc_batch": 0.5664, "kl_rollout": 2.7747448257287033e-05}
+{"num_timesteps": 6039552, "steps": 1, "ce": 1.62951, "acc_batch": 0.5664, "kl_rollout": 1.61048628797289e-05}
+{"num_timesteps": 6042112, "steps": 1, "ce": 1.42052, "acc_batch": 0.6016, "kl_rollout": 2.051995397778228e-05}
+{"num_timesteps": 6044672, "steps": 1, "ce": 1.72051, "acc_batch": 0.5703, "kl_rollout": 2.1193973225308582e-05}
+{"num_timesteps": 6047232, "steps": 1, "ce": 1.40585, "acc_batch": 0.6016, "kl_rollout": 2.392732130829245e-05}
+{"num_timesteps": 6049792, "steps": 1, "ce": 1.34593, "acc_batch": 0.6055, "kl_rollout": 3.147382085444406e-05}
+{"num_timesteps": 6052352, "steps": 1, "ce": 1.44849, "acc_batch": 0.5859, "kl_rollout": 2.2036709196981974e-05}
+{"num_timesteps": 6054912, "steps": 1, "ce": 1.24381, "acc_batch": 0.6367, "kl_rollout": 2.4443248548777774e-05}
+{"num_timesteps": 6057472, "steps": 1, "ce": 1.26044, "acc_batch": 0.625, "kl_rollout": 3.07785376207903e-05}
+{"num_timesteps": 6058832, "steps": 1, "ce": 1.40114, "acc_batch": 0.5742, "kl_rollout": 1.1696788533299696e-05, "heldout": {"n": 50, "n_all": 50, "target_all": 0.6, "kind_all": 0.9, "play_exact_all": 0.5263, "n_forced": 28, "target_forced": 0.5, "kind_forced": 1.0, "play_exact_forced": 0.5, "n_searched": 22, "target_searched": 0.7273, "kind_searched": 0.7727, "play_exact_searched": 0.6, "v2": {"play_exact_scored": 0.7143, "n_play_exact_scored": 28, "discard_exact_eligible": 0.0909, "n_discard_exact_eligible": 11, "kind_on_lh_play": 0.9211, "n_kind_on_lh_play": 38, "kind_on_lh_discard": 0.8333, "n_kind_on_lh_discard": 12, "discard_exact_all": 0.0833, "n_discard_exact_all": 12, "target_v2": 0.6, "n_target_v2": 50}}}
+{"num_timesteps": 6061392, "steps": 1, "ce": 1.3482, "acc_batch": 0.5703, "kl_rollout": 1.1292617273284122e-05}
+{"num_timesteps": 6063952, "steps": 1, "ce": 1.44665, "acc_batch": 0.5703, "kl_rollout": 8.272998093161732e-05}
+{"num_timesteps": 6066512, "steps": 1, "ce": 1.19314, "acc_batch": 0.6758, "kl_rollout": 2.483859316271264e-05}
+{"num_timesteps": 6069072, "steps": 1, "ce": 1.22388, "acc_batch": 0.625, "kl_rollout": 2.0130170014454052e-05}
+{"num_timesteps": 6071632, "steps": 1, "ce": 1.42993, "acc_batch": 0.5898, "kl_rollout": 1.6406878785346635e-05}
+{"num_timesteps": 6074192, "steps": 1, "ce": 1.1349, "acc_batch": 0.6445, "kl_rollout": 2.157075323339086e-05}
+{"num_timesteps": 6076752, "steps": 1, "ce": 1.16771, "acc_batch": 0.6016, "kl_rollout": 2.3845979740144685e-05}
+{"num_timesteps": 6079312, "steps": 1, "ce": 1.2217, "acc_batch": 0.6133, "kl_rollout": 3.160797496093437e-05}
+{"num_timesteps": 6081872, "steps": 1, "ce": 1.08015, "acc_batch": 0.6719, "kl_rollout": 3.475927951512858e-05}
+{"num_timesteps": 6084432, "steps": 1, "ce": 1.01896, "acc_batch": 0.6445, "kl_rollout": 4.191717744106427e-05}
+{"num_timesteps": 6086992, "steps": 1, "ce": 0.99295, "acc_batch": 0.6719, "kl_rollout": 3.073412153753452e-05}
+{"num_timesteps": 6089552, "steps": 1, "ce": 1.043, "acc_batch": 0.6641, "kl_rollout": 3.9610218664165586e-05}
+{"num_timesteps": 6092112, "steps": 1, "ce": 1.10012, "acc_batch": 0.6523, "kl_rollout": 3.891501182806678e-05}
+{"num_timesteps": 6094672, "steps": 1, "ce": 1.01675, "acc_batch": 0.6914, "kl_rollout": 2.6003812308772467e-05}
+{"num_timesteps": 6097232, "steps": 1, "ce": 0.90756, "acc_batch": 0.7148, "kl_rollout": 5.704666909878142e-05}
+{"num_timesteps": 6099792, "steps": 1, "ce": 1.06609, "acc_batch": 0.6484, "kl_rollout": 3.7287511077011004e-05}
+{"num_timesteps": 6102352, "steps": 1, "ce": 0.94878, "acc_batch": 0.6641, "kl_rollout": 5.2362865972099826e-05}
+{"num_timesteps": 6104912, "steps": 1, "ce": 1.01229, "acc_batch": 0.6875, "kl_rollout": 3.3794756745919585e-05}
+{"num_timesteps": 6107472, "steps": 1, "ce": 0.98251, "acc_batch": 0.6602, "kl_rollout": 3.542573540471494e-05}
+{"num_timesteps": 6110032, "steps": 1, "ce": 0.94002, "acc_batch": 0.6914, "kl_rollout": 4.193375207250938e-05, "heldout": {"n": 50, "n_all": 50, "target_all": 0.7, "kind_all": 0.96, "play_exact_all": 0.6053, "n_forced": 28, "target_forced": 0.6071, "kind_forced": 1.0, "play_exact_forced": 0.6071, "n_searched": 22, "target_searched": 0.8182, "kind_searched": 0.9091, "play_exact_searched": 0.6, "v2": {"play_exact_scored": 0.8214, "n_play_exact_scored": 28, "discard_exact_eligible": 0.0909, "n_discard_exact_eligible": 11, "kind_on_lh_play": 0.9474, "n_kind_on_lh_play": 38, "kind_on_lh_discard": 1.0, "n_kind_on_lh_discard": 12, "discard_exact_all": 0.0833, "n_discard_exact_all": 12, "target_v2": 0.68, "n_target_v2": 50}}}
