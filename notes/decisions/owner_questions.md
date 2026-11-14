@@ -576,3 +576,13 @@ may overrule at any time. Plan: `notes/decisions/rust_port/shop12_plan.md`. Fact
 | 6 | What it is compared with | **A plain +1M continuation from the same finals, same seed, flags and deal streams (shop12c)**; the recorded shop10v cells only (confounds training with teaching) | shop12t vs shop12c, 3 copies each |
 | 7 | The rule | **P = shop12t+AO minus shop12c+AO (deal-paired, 95% CI; HELPS / HURTS / NO MEASURED READING), behind a manipulation gate (held-out agreement +0.05 over the control in every copy)**; agreement as the result | As recommended; expected half-width about 0.30, so NO MEASURED READING is the likely outcome, stated before data |
 | 8 | Copies and panel size (Round 10 Q5: decided when a training pass is planned) | **Keep 3 copies x 300 deals**; 5 copies; a 600-deal panel | Keep (as Round 11 Q4) |
+
+### Round 10 Q7 answered (owner, 14 Nov 2026, about 14:05 SGT, in the shop12 thread)
+"I try to level up either pair/two pair depending on the hand types I am playing the most and then after that what I try
+to do is at the same time try to find x mult jokers, even if they are scaling since that is probably what is missing from
+the run." Asked for example lost runs; given from shop10's recorded panel (shop10v_sK + AO), `rust_port/shop12/owner_play/`:
+of 900 games, 517 end lost in Ante 5-6; of those, 191 (37%) hold any joker from a hand-written list of about 35 xMult
+jokers at the end, and 184 (36%) ever bought or used a Planet for their most-played hand type. Rule taken (refining, not
+a reward term): the owner's two shop habits, "level the hand you play most" and "find an xMult joker, scaling ones too",
+are candidate features, teacher rules or scripted baselines for a later pass; they go to the next questions round as
+options (for example a scripted shop rule measured at test time like AO, before any training).
