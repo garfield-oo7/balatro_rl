@@ -10,6 +10,10 @@ so a restarted recording skips finished deals (each game depends on its deal onl
 
     python scripts/lh_teacher.py record --agent shop10v_s1+ov2 --first 311000 --games 600 --workers 12 --out runs/shop12_labels/s1
     python scripts/lh_teacher.py summary --dirs runs/shop12_labels/s1 [--out summary.json]
+
+shop18: `record --arm AOS` records shadow labels: the network plays arm AO and LH labels every routed decision without
+acting (rust_scripted_shop arm AOS), so the labels sit on the student's own states. Default --arm LH2AO (shop12).
+Deals 920000-920999 (the reserved evaluation block) are refused as the panel is.
 """
 from __future__ import annotations
 
@@ -24,6 +28,7 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 ROOT = Path(__file__).resolve().parent.parent
 PANEL = range(100000, 100300)
+RESERVED = range(920000, 921000)                     # shop18: the reserved evaluation block, never recorded
 VERSION = 1
 PLAY, DISCARD = 0, 1
 
@@ -89,7 +94,8 @@ def save_game(out: Path, deal: int, recs: list[dict], row: dict, seconds: float)
 
 
 def _record_chunk(job: tuple) -> dict:
-    agent, deals, out = job
+    agent, deals, out, *rest = job
+    arm = rest[0] if rest else "LH2AO"           # shop18: AOS (shadow labels); default the shop12 arm
     import rust_scripted_shop as rss
     from evaluate import make_env
     from rust_shop_panel import agent_row
@@ -103,7 +109,7 @@ def _record_chunk(job: tuple) -> dict:
         raise SystemExit(f"{agent}: LH v2 labels need an obs v2 agent")
     model = MaskablePPO.load(str(ROOT / path), device="cpu")
     env = make_env(**flags)
-    ctrl = rss.ShopController("LH2AO")
+    ctrl = rss.ShopController(arm)
     space = model.observation_space.spaces
     for s in todo:
         t0, sink = time.perf_counter(), []
@@ -119,7 +125,7 @@ def _record_chunk(job: tuple) -> dict:
     return {"done": len(todo)}
 
 
-def source_identity(agent: str, first: int, games: int) -> dict:
+def source_identity(agent: str, first: int, games: int, arm: str = "LH2AO") -> dict:
     """What a label folder was recorded from: the agent, its model's bytes, the LH v2 configuration, the arm, the deals."""
     import hashlib
 
@@ -127,7 +133,7 @@ def source_identity(agent: str, first: int, games: int) -> dict:
     from rust_shop_panel import agent_row
     path, flags = agent_row(agent)
     return {"agent": agent, "model": path, "model_sha256": hashlib.sha256((ROOT / path).read_bytes()).hexdigest(),
-            "flags": flags, "lh": lhr.config_v2(), "arm": "LH2AO", "first": int(first), "games": int(games),
+            "flags": flags, "lh": lhr.config_v2(), "arm": arm, "first": int(first), "games": int(games),
             "version": VERSION}
 
 
@@ -155,9 +161,16 @@ def record(args) -> None:
     bad = [s for s in deals if s in PANEL]
     if bad:
         raise SystemExit(f"label deals overlap the panel: {bad[:5]}")
+    bad = [s for s in deals if s in RESERVED]
+    if bad:
+        raise SystemExit(f"label deals overlap the reserved evaluation block 920000-920999: {bad[:5]}")
+    import rust_scripted_shop as rss
+    arm = getattr(args, "arm", "LH2AO")
+    if rss.ARMS.get(arm, {}).get("lh") != 2 or rss.ARMS[arm].get("lh_kind"):
+        raise SystemExit(f"--arm {arm}: labels need LH2AO, or AOS for shadow labels")
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
-    ident = source_identity(args.agent, args.first, args.games)
+    ident = source_identity(args.agent, args.first, args.games, arm)
     rj = out / "recording.json"
     if rj.exists() and json.loads(rj.read_text()) != ident:          # Sol plan r1 finding 4
         raise SystemExit(f"{rj}: another recording (agent, model bytes, LH config or range) is in this folder; use a new --out")
@@ -166,7 +179,7 @@ def record(args) -> None:
     chunks = [deals[i:i + args.chunk] for i in range(0, len(deals), args.chunk)]
     t0 = time.time()
     with ProcessPoolExecutor(workers, initializer=cap_torch_threads, initargs=(1,)) as pool:
-        for n, r in enumerate(pool.map(_record_chunk, [(args.agent, c, str(out)) for c in chunks]), 1):
+        for n, r in enumerate(pool.map(_record_chunk, [(args.agent, c, str(out), arm) for c in chunks]), 1):
             print(f"[record] chunk {n}/{len(chunks)} +{r['done']} games, {time.time() - t0:.0f}s", flush=True)
     missing = [s for s in deals if not (out / f"{s}.json").exists()]
     if missing:
@@ -442,6 +455,8 @@ def main() -> None:
     r.add_argument("--workers", type=int, default=None)
     r.add_argument("--chunk", type=int, default=5)
     r.add_argument("--out", required=True)
+    r.add_argument("--arm", default="LH2AO", help="LH2AO (LH acts; shop12) or AOS (shadow: LH labels, the network "
+                   "acts; shop18)")
     s = sub.add_parser("summary")
     s.add_argument("--dirs", nargs="+", required=True)
     s.add_argument("--out", default=None)

@@ -84,7 +84,55 @@ ARMS = {"A": dict(scripted=False, money=False), "B": dict(scripted=False, money=
         "FAO": dict(scripted=False, money=False, oh="F", ao=True),
         "FSAO": dict(scripted=False, money=False, oh="FS", ao=True),
         # shop16 (shop16_plan.md section 2; owner_habits_rule variant O): FS with the owner-fit filter, then AO
-        "OSAO": dict(scripted=False, money=False, oh="O", ao=True)}
+        "OSAO": dict(scripted=False, money=False, oh="O", ao=True),
+        # shop18 facts (LHK; `lhk_route`): LH2AO with LH limited to what shop12's imitation loss could teach: LH's
+        # exact slot for a play; for a discard the network's own discard (its choice if it discarded, else its most
+        # probable legal discard). AOS: AO with LH labelling every routed decision (lh_sink) and never acting
+        "LHK": dict(scripted=False, money=False, lh=2, ao=True, lh_kind=True),
+        "AOS": dict(scripted=False, money=False, lh=2, ao=True, lh_shadow=True)}
+LHK_CONFIG = {"version": 1, "play": "LH's exact slot",
+              "discard": "the network's discard if it chose one, else its most probable legal discard (policy "
+                         "distribution under the mask, legal Discard slots, LH's forced-card filter)",
+              "aside": "the network's choice"}
+LHS_CONFIG = {"version": 1, "acts": False, "labels": "lh_sink at every routed decision; the network's choice stands"}
+# per-game counters (row fields lhk_* / lhs_*; never lh_*, so shop11/shop17's LH checks read the LH counters alone)
+LHK_COUNTERS = ("decisions", "play", "disc_net_kept", "disc_net_greedy", "disc_replaced", "changed", "forced_filtered")
+LHS_COUNTERS = ("labels", "aside", "disagree", "kind_flips")
+
+
+def lhk_route(types, a_net: int, a_lh: int, net_discard) -> tuple[int, str]:
+    """shop18 LHK at a routed decision where LH did not step aside: (the action, the case). LH's play slot is taken
+    exactly ('play'); for an LH discard the network's discard stands if it chose one ('disc_net_kept'), else
+    `net_discard()` (its most probable legal discard; 'disc_net_greedy'). `types[i]` is slot i's action type."""
+    if int(types[a_lh]) == lhr.PLAY:
+        return int(a_lh), "play"
+    if int(types[a_net]) == lhr.DISCARD:
+        return int(a_net), "disc_net_kept"
+    return int(net_discard()), "disc_net_greedy"
+
+
+def network_discard(model, obs, mask, table: list, forced, a_net: int) -> tuple[int, bool]:
+    """(the network's most probable legal Discard slot, whether LH's forced-card filter removed a masked discard): one
+    forward pass of the policy's own distribution under `mask` (as fading_ban_rule.greedy_pair: eval mode,
+    obs_to_tensor, no grad, get_distribution with the menu bias and the slot and shop heads), restricted to slots that
+    are legal under `mask`, of type Discard and hold the forced card (LH's own filter). Ties go to the lowest index.
+    The full-mask argmax of the same pass must equal the network's played choice `a_net` (it is the played policy)."""
+    import torch as th
+    pol = model.policy
+    if getattr(pol, "sell_rule", None) is not None:
+        raise ValueError("network_discard: a policy with a sell rule changes predict's action; not supported")
+    pol.set_training_mode(False)
+    obs_t, _ = pol.obs_to_tensor(obs)
+    with th.no_grad():
+        probs = pol.get_distribution(obs_t, action_masks=mask).distribution.probs.cpu().numpy().reshape(-1)
+    assert int(probs.argmax()) == int(a_net), f"LHK: the policy's argmax {int(probs.argmax())} != the played {a_net}"
+    legal = [j for j, t in enumerate(table) if j < len(mask) and mask[j] and int(t.action_type) == lhr.DISCARD]
+    ok = [j for j in legal if forced is None or forced in tuple(table[j].card_target)]
+    if not ok:
+        raise AssertionError("LHK: no legal Discard slot for an LH discard")
+    return max(ok, key=lambda j: (float(probs[j]), -j)), len(ok) < len(legal)
+
+
 SEQ_ROUNDS, SEQ_HANDS = 3, 3            # stage 2 sequence: 3 rounds x 3 hands, roughly the rest of an ante
 N_HANDS = 32
 # action type ids (jackdaw env/action_space.py; equal ids 0-20 on 0.2.3, stage1.md)
@@ -500,6 +548,10 @@ class ShopController:
         self.lh = ARMS[arm].get("lh", False)
         self.lh_player = ((lhr.LookaheadHandV2() if self.lh == 2 else lhr.LookaheadHand()) if self.lh   # shop07 LH; shop09 LH2
                           else None)
+        self.lh_kind = ARMS[arm].get("lh_kind", False)   # shop18 LHK (absent: the old path)
+        self.lh_shadow = ARMS[arm].get("lh_shadow", False)   # shop18 AOS (absent: the old path)
+        self.lhk_counts = {k: 0 for k in LHK_COUNTERS}
+        self.lhs_counts = {k: 0 for k in LHS_COUNTERS}
         self.rule_visits = sr.VisitCounter()           # shop05: k (AM) or r (AR) per shop visit
         self.last_bound = False
         self.rule_counts: dict[str, int] = {}
@@ -1029,6 +1081,43 @@ class HandModel:
         return a, None
 
 
+def _lhs_count(ctrl: "ShopController", table: list, a_net: int, a_lh, mask) -> None:
+    """shop18 AOS: count one routed decision LH labelled (or stepped aside at); nothing acts."""
+    c = ctrl.lhs_counts
+    if a_lh is None:
+        c["aside"] += 1
+        return
+    assert mask[a_lh], "AOS: LH's label is outside the agent's mask"
+    c["labels"] += 1
+    c["disagree"] += int(a_lh != a_net)
+    c["kind_flips"] += int(int(table[a_lh].action_type) != int(table[a_net].action_type))
+
+
+def _lhk_choose(ctrl: "ShopController", rw, model, obs, mask, table: list, a_net: int, a_lh: int, seed: int,
+                steps: int) -> int:
+    """shop18 LHK at a routed decision where LH chose `a_lh` (`lhk_route`); the policy pass runs inside an isolation
+    assert. Returns the action taken; counts the case."""
+    c = ctrl.lhk_counts
+    filt = []
+
+    def net_discard() -> int:
+        iso = isolation_state(rw)
+        j, shrank = network_discard(model, obs, mask, table, rw.forced_card_index(), a_net)
+        assert isolation_state(rw) == iso, f"LHK's policy pass changed the game or a generator (seed {seed}, step {steps})"
+        filt.append(shrank)
+        return j
+
+    types = [int(fa.action_type) for fa in table]
+    a, case = lhk_route(types, a_net, a_lh, net_discard)
+    assert mask[a] and types[a] == types[a_lh], f"LHK chose {a} outside the mask or of another kind (seed {seed}, step {steps})"
+    c["decisions"] += 1
+    c[case] += 1
+    c["disc_replaced"] += int(case != "play" and a != a_lh)
+    c["changed"] += int(a != a_net)
+    c["forced_filtered"] += int(any(filt))
+    return a
+
+
 def _sids(snap) -> list[int] | None:
     """shop08: the board's joker sort_ids from a decision snapshot (None when the step read none)."""
     return None if snap is None else [int(c["sort_id"]) for c in (snap.d.get("areas") or {}).get("jokers") or []]
@@ -1138,9 +1227,13 @@ def _play_seed(env, model, ctrl: ShopController, seed: int, events: list | None 
                     if lh_sink is not None:              # shop12: teacher labels (scripts/lh_teacher.py); read-only
                         import lh_teacher
                         lh_sink.append(lh_teacher.label_record(obs, m, table, int(a), a_lh, ctrl.lh_player, seed, steps, k_lh, d_lh))
-                    if a_lh is not None:                # shop09 LH v2: None = stepped aside, the network's choice stands
+                    if ctrl.lh_shadow:                   # shop18 AOS: LH labels only; the network's choice stands
+                        _lhs_count(ctrl, table, int(a), a_lh, m)
+                    elif a_lh is not None:              # shop09 LH v2: None = stepped aside, the network's choice stands
                         assert m[a_lh], f"LH chose an action outside the agent's mask (seed {seed}, step {steps})"
                         ctrl.lh_player.note(seed, steps, k_lh, d_lh, table, int(a), a_lh, time.perf_counter() - t_lh)
+                        if ctrl.lh_kind:                 # shop18 LHK: LH's play exactly, the network's discard
+                            a_lh = _lhk_choose(ctrl, rw, model, obs, m, table, int(a), a_lh, seed, steps)
                         if a_lh != int(a):
                             rule = "LH"
                         a = a_lh
@@ -1276,5 +1369,7 @@ def _play_seed(env, model, ctrl: ShopController, seed: int, events: list | None 
                if isinstance(ctrl.oh, str) and ctrl.oh == "O" else {}),
             **({**ctrl.lh_player.row_fields(), "agent_steps": int(info.get("run/agent_steps", -1)),
                 "lh_log": ctrl.lh_player.log} if ctrl.lh else {}),
+            **({f"lhk_{k}": v for k, v in ctrl.lhk_counts.items()} if ctrl.lh_kind else {}),      # shop18 LHK only
+            **({f"lhs_{k}": v for k, v in ctrl.lhs_counts.items()} if ctrl.lh_shadow else {}),    # shop18 AOS only
             **({**swr.game_fields(rw.swaps), "engine_steps": steps, "rule_swaps": rule_swaps,
                 "agent_steps": int(info.get("run/agent_steps", -1)), "swap_log": swr.log} if swr is not None else {})}

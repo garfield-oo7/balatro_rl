@@ -217,6 +217,10 @@ def identity(model_path: str, flags: dict, arm: str = "A") -> dict:
     if rss.ARMS[arm].get("lh"):                                          # shop07 LH: the full lookahead configuration
         import lookahead_hand_rule as lhr
         out["lh"] = lhr.config_v2() if rss.ARMS[arm].get("lh") == 2 else lhr.config()
+    if rss.ARMS[arm].get("lh_kind"):                                     # shop18 LHK (flag on only)
+        out["lh_kind"] = rss.LHK_CONFIG
+    if rss.ARMS[arm].get("lh_shadow"):                                   # shop18 AOS (flag on only)
+        out["lh_shadow"] = rss.LHS_CONFIG
     if flags.get("shop_swaps"):                                         # shop08: the agent swap rule (flag on only)
         import shop_swap_rule as ssr
         out["swaps"] = ssr.CONFIG
@@ -395,6 +399,10 @@ def summarize(res: dict) -> dict:
         **({f"lh_{k}": sum(r.get(f"lh_{k}", 0) for r in rows) for k in ("decisions", "replaced", "changed", "face_down")}
            if lh else {}),
         **({"lh_stepped_aside": sum(r.get("lh_stepped_aside", 0) for r in rows)} if lh == 2 else {}),
+        **({f"lhk_{k}": sum(r.get(f"lhk_{k}", 0) for r in rows) for k in rss.LHK_COUNTERS}
+           if rss.ARMS[res["arm"]].get("lh_kind") else {}),                 # shop18 LHK only
+        **({f"lhs_{k}": sum(r.get(f"lhs_{k}", 0) for r in rows) for k in rss.LHS_COUNTERS}
+           if rss.ARMS[res["arm"]].get("lh_shadow") else {}),               # shop18 AOS only
         **{f"score_{k}": sum(r.get(f"score_{k}", 0) for r in rows) for k in rss.SCORE_CHECK},
         **({k: sum(r.get(k, 0) for r in rows) for k in ("exposure_decisions", "exposure_conditions", "exposure_diff_any",
                                                         "exposure_diff_core")}
