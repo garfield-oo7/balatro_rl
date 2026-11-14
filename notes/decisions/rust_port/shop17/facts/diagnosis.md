@@ -22,8 +22,9 @@ the facts point at, without ranking them. Every number below comes from
   - The engine identity and shop thresholds are equal across the two input files for every copy and arm.
   - Every lost game ends on a blind row with outcome `lost`, and every won game has no such row: 1,177 lost and
     23 won per arm. There are no dead ends.
-  - Prefix check: every OSAO game first differs from its AO game exactly one blind after the first rule action, and
-    no game without a rule action differs from AO. 0 violations.
+  - Prefix check: no OSAO blind row differs from AO's before the first rule action, and
+    no game without a rule action differs from AO. 0 violations. The first differing row is always the blind right
+    after the action; this is forced, because blind rows carry step counters, so it is a check and not a finding.
 - **Mean blinds beaten** (games pooled over the three copies): AO 14.576 (14.658 / 14.485 / 14.585 per copy),
   OSAO 14.399 (14.512 / 14.250 / 14.435). This sample is not a result. It does not replace the shop16 panel reading.
 
@@ -54,7 +55,7 @@ the facts point at, without ranking them. Every number below comes from
   | The Fish | 69 | 286 | 1.38 | 18 / 28 / 23 |
   | The Mouth | 48 | 220 | 1.31 | 13 / 21 / 14 |
 
-  The Water, The House and The Serpent are near 1.3. The Serpent's raw rate is 0.41, but it is faced late, so its
+  The Water (1.29) and The House (1.28) come next. The Serpent's raw rate is 0.41, but it is faced late, so its
   O/E is 1.08.
 
   Below their base rate: The Tooth 0.56, The Manacle 0.60 and The Goad 0.77. The Needle leaves one hand and The Wall
@@ -66,8 +67,9 @@ the facts point at, without ranking them. Every number below comes from
   Measured per hand, the agent was short by a median factor of 1.32: the target divided by the hands at the start of
   the blind, over the mean hand score. Quartiles 1.11-1.83.
 - **Hands and discards left.** Every loss uses all its hands. 595 of 1,177 losses (51%) end with at least one
-  discard unused, and 217 end with all 4 unused. Per copy the share is 0.44 / 0.57 / 0.51. The Needle's 87 losses
-  can explain at most 87 of the 595.
+  discard unused, and 217 end with 4 discards left. Per copy the share is 0.44 / 0.57 / 0.51. The Needle allows one
+  hand (`entry_hands_left` is 1 on all 196 Needle rows of step A's AO games), so its 87 losses can explain at most
+  87 of the 595.
 - **Board size.** At the lost blind, 980 of 1,177 boards held exactly 5 jokers and 79 held 6-7. Boards below 5
   jokers: 49 / 35 / 34 per copy (12% / 9% / 9%).
 - **Money.**
@@ -97,8 +99,7 @@ the facts point at, without ranking them. Every number below comes from
 Per copy (earlier / later): 54 / 45, 69 / 44, 72 / 53. The net is (-628 + 416) / 1,200 = -0.177 blinds, which equals
 the difference of the means above.
 
-Every changed game first diverges in the blind after the first rule action. The first rule actions look alike in the
-earlier and later groups:
+The first rule actions look alike in the earlier and later groups:
 - The first action falls at Antes 2-5 in both groups.
 - The class mix is also similar: in the earlier group, decaying sale 49, buy into a free slot 41, remove sale 105;
   in the later group, 29 / 35 / 78.
@@ -110,13 +111,19 @@ earlier and later groups:
 ## 2. Rule-bought xMult jokers: is the condition met, and how long are they kept
 
 - **Buys.** 939 OSAO buys (291 / 309 / 339 per copy).
-- **The agent sells most of them.** 619 of 939 (66%) were sold by the agent in a later shop and 6 in a blind.
-  308 were held to the end of the game. A sold joker was held a median of 2 blinds, and 45% (280 / 619) for exactly
-  1 blind. Per copy, agent shop sales were 189 / 227 / 203.
+- **The agent sells most of them.** Of the 939:
+  - 619 were sold by the agent in a later shop and 6 during a blind;
+  - 2 left the board in a shop with no sale event;
+  - 4 never appeared on a later entry board;
+  - 308 were held to the end of the game.
 
-  For comparison, on the AO board any listed xMult joker stays a median of 7 blinds, and 28% of those stretches end
-  before the game ends; for other jokers it is 7 blinds and 41%. So the agent drops jokers the rule bought much
-  sooner than jokers it bought or held itself.
+  So 627 of 939 (67%) left the board before the game ended. A joker the agent sold was held a median of 2 blinds,
+  and 45% (280 / 619) were sold after exactly 1 blind. Over all buys, the median blinds held per key is 1-3 for most
+  keys (Baseball Card 5, Card Sharp 6, Seeing Double 4.5). Per copy, agent shop sales were 189 / 227 / 203.
+
+  For comparison, 28% of the stretches of listed xMult jokers on the AO board end before the game ends, with a
+  median stretch of 7 blinds; for other jokers the figures are 41% and 7 blinds. The two sets differ in their keys:
+  the AO set holds the xMult jokers the agent chose itself. A same-key base rate was not computed.
 - **Condition met while held**, where the data can judge it:
 
   | Joker | Buys | Condition | Met |
@@ -125,15 +132,17 @@ earlier and later groups:
   | Acrobat | 62 | last hand of the blind | 46 / 392 hands (12%) |
   | Card Sharp | 9 | hand type repeated in the blind | 63 / 150 hands (42%) |
   | Baseball Card | 38 | at least 1 Uncommon joker on the entry board | 183 / 491 hands (37%) |
-  | Constellation | 75 | Planets used while held | 15 Planets over 75 buys; board x_mult above 1 in 14% of readings, max x1.1 typical |
-  | Campfire | 67 | jokers sold while held, reset at each boss | 62 sales; board x_mult above 1 in 9% of readings, mean 1.03 |
+  | Constellation | 75 | Planets used while held | board x_mult above 1 in 52 / 372 readings (14%); max per buy median x1.0 |
+  | Campfire | 67 | jokers sold since the last boss | board x_mult above 1 in 30 / 325 readings (9%); mean 1.03 |
   | Ramen | 5 | x2 decaying with discards | readings mean 1.97 |
   | Duo | 2 | Pair in the hand | 21 / 24 hands |
   | Trio | 2 | Three of a Kind in the hand | 17 / 55 hands |
   | Order | 1 | Straight in the hand | 2 / 9 hands |
   | Tribe | 1 | Flush in the hand | 0 / 4 hands |
 
-  For Obelisk, the board x_mult reached a median of x1.6 per buy (mean 1.76).
+  For Obelisk, the board x_mult reached a median of x1.6 per buy (mean 1.76). The event counts in `diagnosis.txt`
+  for Constellation (15 Planets) and Campfire (62 joker sales) are upper bounds: they run to the last ante held, so
+  they include the joker's own sale and events after it left the board.
 - **Cannot be judged from these records.** The hand rows carry the hand type, chips, mult and total, but not the
   cards, and the held cards are not recorded. So the condition cannot be checked for:
   - Photograph (181 buys, the most bought)
@@ -160,7 +169,7 @@ earlier and later groups:
   |---|---|---|---|
   | Ice Cream | 81 | 0.70 | 0.50-0.85 |
   | Popcorn | 72 | 0.60 | 0.40-0.80 |
-  | Seltzer | 26 | 0.50 | |
+  | Seltzer | 26 | 0.50 | 0.30-0.60 |
 
   Deal outcome per sale (OSAO - AO): mean -0.36; earlier 66, same 73, later 40.
 - **Valuation.remove class**, 593 sales (193 / 189 / 211). The most sold:
@@ -189,11 +198,11 @@ earlier and later groups:
   | First action | Blind after | n | Median log ratio | OSAO higher | Blinds beaten, OSAO vs AO |
   |---|---|---|---|---|---|
   | Decaying sale | +1 | 134 | -0.30 (about 26% lower) | 18% | 118 vs 129 |
-  | Decaying sale | +2 | 118 | -0.21 | | |
-  | Decaying sale | +3 | 113 | -0.05 | | |
+  | Decaying sale | +2 | 118 | -0.21 | 31% | 114 vs 116 |
+  | Decaying sale | +3 | 113 | -0.05 | 36% | 93 vs 100 |
   | Remove sale | +1 | 367 | -0.03 | 33% | 335 vs 342 |
-  | Remove sale | +2 | 323 | 0.00 | | |
-  | Remove sale | +3 | 283 | 0.00 | | |
+  | Remove sale | +2 | 323 | 0.00 | 38% | 296 vs 291 |
+  | Remove sale | +3 | 283 | 0.00 | 36% | 258 vs 261 |
 
   These pairs exist only where both games reached the blind, so the +2 and +3 rows hold only the survivors.
   Score and pair counts are pooled over the copies.
@@ -223,29 +232,32 @@ earlier and later groups:
   | Ante | Chips, lost vs beaten | Mult, lost vs beaten | Total, lost vs beaten |
   |---|---|---|---|
   | 5 | 110 vs 164 | 32 vs 42 | 3,535 vs 6,650 |
-  | 6 | 144 vs 194 | 41 vs 51 | |
-  | 8 | 240 vs 279 | 66 vs 96 | |
+  | 6 | 144 vs 194 | 41 vs 51 | 6,415 vs 10,188 |
+  | 8 | 240 vs 279 | 66 vs 96 | 13,662 vs 26,640 |
 
   Bosses that debuff cards or hands lower both, and these rows do not separate them out.
 - **Money.** Late losses go in with a lot of cash, as shown in section 1.
 
 ## What the data cannot tell
 
-- **No cards.** Without cards in the hand rows or the held hand, the conditions of 8 of the 13 xMult keys bought are
-  unobserved. Neither can it show why the agent left discards unused: hand quality and draw odds are not
-  recorded.
-- **No reason for the agent's sales.** The agent sells rule-bought jokers within a median of 2 blinds. The records
+- **No cards.** The hand rows and the held hand carry no cards, so the condition of 7 of the 19 xMult keys bought
+  is unobserved: 555 of 939 buys (59%). Loyalty Card is mechanical (88 more buys). Nor can the data show why the agent
+  left discards unused: hand quality and draw odds are not recorded.
+- **No reason for the agent's sales.** The agent sells most rule-bought jokers within 1-3 blinds. The records
   show that, but not why: the policy's value of the board is not logged.
 - **No per-joker contribution.** The scoring trace per joker is not recorded, so the share of a hand's score from each
   joker is unknown. Section 3's per-hand comparison is a whole-board effect.
 - **Not a result.** These 400 deals are an exploratory sample. The paired counts describe them; they do not test any
   hypothesis. Seeds 910000+ remain unseen.
+- **Pooled only.** The per-copy counts cover the final blinds, boss losses, shortfall medians, unused discards,
+  money, paired groups, buys, fates and sales. The condition rates (section 2), the post-swap scores (section 3) and
+  section 5 are pooled over the copies only.
 
 ## Candidate levers the facts point at (unranked; no recommendation)
 
-1. **The agent undoes the rule's buys.** It sells 66% of rule-bought xMult jokers within a median of 2 blinds,
-   against a median of 7 blinds for xMult jokers on the AO board. Options: a rule or feature that keeps rule buys, or
-   a training-side signal about xMult jokers.
+1. **The agent undoes the rule's buys.** 67% of rule-bought xMult jokers leave the board before the game ends, most
+   of them sold by the agent after 1-3 blinds. On the AO board, 28% of xMult joker stretches end early (a different
+   key mix). Options: a rule or feature that keeps rule buys, or a training-side signal about xMult jokers.
 2. **Selling decaying jokers early.** Ice Cream, Popcorn and Seltzer are sold with a median of 0.5-0.7 of their life
    left. When that sale is a game's first rule action, per-hand score in the next blind is a median 26% lower than
    AO's, and 118 of those blinds are beaten against AO's 129. Option: the sale valuation, such as a life threshold or
