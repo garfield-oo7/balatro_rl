@@ -100,3 +100,23 @@ Reviews: Sol at this plan (one round; block only on what makes a number wrong) a
 - A result that looks like a loophole: to the owner before any claim.
 - What follows: a HELPS arm becomes a candidate teacher or feature for a training pass (never a reward term) and the
   owner hears it first; HURTS gets a post-mortem; NO MEASURED READING goes to the next round with the component counts.
+
+## 8. Sol plan r1 (AGREE) should-fixes (14 Nov 2026, about 18:45 SGT, before any smoke, calibration or panel data)
+`advisor/shop15_plan_sol_r1.md`. None changes an arm, the primaries, the gate or the verdict rule.
+- **S3 fit is a representative-hand proxy.** The containment table is fixed from one canonical example hand per type
+  (rank-distinct Flush and Straight, default flags, no jokers) and pinned in the test and the config. It ignores extra
+  containment from duplicated ranks inside a Flush or hand-forming jokers (Four Fingers, Smeared). It is a frozen policy
+  filter, not exact containment of every real hand.
+- **S4 wording.** Only the five `config.type` jokers are filtered; the other 18 pass. Some of them do depend on hand
+  history or timing (Card Sharp, Obelisk, Acrobat, Loyalty Card) or the board (Baseball Card); they are not
+  reinterpreted as hand-type jokers, and passing the filter is not a claim that they suit the board.
+- **S5** the trigger type is read through the shop-state adapter / `centers.json` (the engine's Ability omits `type`);
+  a missing type on one of the five keys raises.
+- **S6-S7** primary intervals use z = 2.4977 (1.96 only for descriptive lines); each arm's gate is applied before both
+  HELPS and HURTS and counts games with an actual variant buy, sale or use.
+- **S9 exploratory follow-up on a reused panel.** The choice to ablate OH and to add a fit arm follows shop14's result
+  on these 300 deals. No key, threshold or ranking was taken from shop14's per-key counts, but the k = 4 correction is a
+  within-pass yardstick, not a campaign-wide selection correction; a HELPS here would need fresh deals or copies before
+  it is treated as confirmed. No exceptions are added after calibration; no descriptive contrast replaces a primary.
+- **S10** "F and X differ" (calibration) = the games whose rule-action traces (oh_log kind / key / step sequence) differ
+  between FAO and XAO on the same copy and deal; games ending on different blinds reported separately.
