@@ -1,0 +1,9 @@
+2026-11-14T16:52:30Z start head=08adcb1 dirty=0 review=clean
+2026-11-14T16:52:30Z trigger met
+2026-11-14T16:52:32Z pins and expected ok 126dba5258424159
+2026-11-14T16:52:32Z confirmation start workers=9 chunks=9
+2026-11-14T19:14:44Z confirmation workers=9 exit=0
+2026-11-14T19:14:46Z validity exit=0
+2026-11-14T19:14:48Z readout exit=0
+out_confirm/panel/results.json: OK
+2026-11-14T19:14:48Z ALLDONE (decide with: shop17_check.py decide --panel-readout out/readout.json --panel-loophole clean --confirm-readout out_confirm/readout.json --confirm-loophole <review>)

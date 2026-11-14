@@ -1,0 +1,7 @@
+shop13c_s1+ov2+shopAO: valid; games 300, masked 0, dead ends 0, truncated 0; the block's comparator (no record)
+shop13c_s1+ov2+shopLH2AO: valid; games 300, masked 0, dead ends 0, truncated 0; Ante 1-4 and early-ending checks against shop13c_s1+ov2+shopAO: 0 failures; LH scope failures 0; changed games 239
+shop13c_s2+ov2+shopAO: valid; games 300, masked 0, dead ends 0, truncated 0; the block's comparator (no record)
+shop13c_s2+ov2+shopLH2AO: valid; games 300, masked 0, dead ends 0, truncated 0; Ante 1-4 and early-ending checks against shop13c_s2+ov2+shopAO: 0 failures; LH scope failures 0; changed games 237
+shop13c_s3+ov2+shopAO: valid; games 300, masked 0, dead ends 0, truncated 0; the block's comparator (no record)
+shop13c_s3+ov2+shopLH2AO: valid; games 300, masked 0, dead ends 0, truncated 0; Ante 1-4 and early-ending checks against shop13c_s3+ov2+shopAO: 0 failures; LH scope failures 0; changed games 213
+validity (confirmation deals 910000..910299, 6 cells): PASS

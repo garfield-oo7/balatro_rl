@@ -1,0 +1,1 @@
+recorded 6 cells (LH2AO AO, confirmation) into /Users/garfield007/jru/shop17_run/data/shop17_confirm910000; results files unchanged: out_confirm/panel/results.json fd76752f47d865e0
