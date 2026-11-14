@@ -125,3 +125,12 @@ AO and FSAO equal shop15's calibration row for row; smoke PASS incl. the refacto
 - Build incidents (sub-agent): one `python3 --version` on the Linux box (printed a version, computed nothing; a breach of
   the no-python rule, logged); the first calibration report used sqrt(100), fixed and regenerated from the same games
   before the commit (78093510).
+
+## 10. Result and Sol result r1 (AGREE, no should-fix) (14 Nov 2026)
+`advisor/shop16_eval_sol_r1.md` (independent awk recomputation agrees with every number). P = OSAO - AO -0.046 +/- 0.140
+(95%, CI -0.186 to +0.095), per copy +0.097 / -0.227 / -0.007, gate MET 149 / 158 / 154: **NO MEASURED READING**.
+Validity PASS. Descriptive: OSAO - FSAO +0.022 +/- 0.052 (uninformative as stated in AM1; not evidence of equivalence);
+OSAO - OHAO +0.123 +/- 0.133 (cannot rescue the primary). Wins 13 / 900 OSAO vs 8 / 900 AO (no claim). Baron's deck
+test fit 0 of 46; Flower Pot declined 79 times. Obelisk line reproduces shop15 for AO and FSAO; OSAO 45 games holding,
+lead >= 10 on 2% of Obelisk hands. Sol next-pass view: no help or harm established; do not promote OSAO; frame Round 18
+from the component counts and failure modes; freeze before new data; confirmation needs fresh deals.
