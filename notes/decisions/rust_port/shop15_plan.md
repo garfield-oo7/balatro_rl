@@ -101,7 +101,7 @@ Reviews: Sol at this plan (one round; block only on what makes a number wrong) a
 - What follows: a HELPS arm becomes a candidate teacher or feature for a training pass (never a reward term) and the
   owner hears it first; HURTS gets a post-mortem; NO MEASURED READING goes to the next round with the component counts.
 
-## 8. Sol plan r1 (AGREE) should-fixes (14 Nov 2026, about 18:45 SGT, before any smoke, calibration or panel data)
+## 8. Sol plan r1 (AGREE) should-fixes (14 Nov 2026, about 18:20 SGT, before any smoke, calibration or panel data)
 `advisor/shop15_plan_sol_r1.md`. None changes an arm, the primaries, the gate or the verdict rule.
 - **S3 fit is a representative-hand proxy.** The containment table is fixed from one canonical example hand per type
   (rank-distinct Flush and Straight, default flags, no jokers) and pinned in the test and the config. It ignores extra
