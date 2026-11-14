@@ -139,3 +139,8 @@ games per copy hold Obelisk under AO, 13-16 under OH+AO, far below a 30-game gat
 cannot be read on the 300-deal panel alone. Candidate uses: a hand-play feature (lead of the top hand type, Obelisk
 held), a teacher rule in a scenario set of Obelisk games, or an Obelisk "not fitting" filter in the buy rule. Never a
 reward term.
+Follow-up (owner, 14 Nov 2026, about 19:30 SGT): the lead can be smaller, depending on the ante Obelisk is picked up in:
+"even 6-7 works in the late ante" (fewer hands left to play, so a smaller buffer lasts). Rule taken for any Obelisk
+rule or feature: the buffer scales with the hands left in the run (about 10 early, 6-7 late), not a fixed 10. Measured
+(same data, descriptive): lead >= 6 on 4% of Obelisk hands in Antes 1-5 and 5% in Ante 6+ under AO (6% / 13% under
+OH+AO): even the late-ante buffer is rarely there.
