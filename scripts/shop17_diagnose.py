@@ -775,6 +775,195 @@ def section5(G: dict, arms, out: list[str]) -> None:
                    f"dollars in {q(din, '{:.1f}')}")
 
 
+# ------------------------------------------------------------------------------------------------ 6. follow-ups
+def visit_of_events(g: dict) -> list[int]:
+    """Per event, its shop visit index (0-based = NextRound events before it; visit v follows blind v+1)."""
+    out, v = [], 0
+    for e in g["events"]:
+        out.append(v)
+        if e["action"] == "NextRound":
+            v += 1
+    return out
+
+
+def acquisitions(g: dict, who: str) -> list[dict]:
+    """Jokers acquired in shops: who = 'agent' (BuyCard / PickPackCard of a Joker, rule '') or 'rule' (OH BuyCard)."""
+    vis = visit_of_events(g)
+    out = []
+    for i, e in enumerate(g["events"]):
+        if e.get("set") != "Joker" or e["action"] not in ("BuyCard", "PickPackCard"):
+            continue
+        rule = e.get("rule") or ""
+        if (who == "rule") != (rule == "OH") or (who == "agent" and rule):
+            continue
+        out.append({"i": i, "key": e["key"], "visit": vis[i], "how": e["action"]})
+    return out
+
+
+def keep_fate(g: dict, a: dict) -> tuple[str, int] | None:
+    """(fate, blinds held) of acquisition `a`; None when the key was already on the board (ambiguous)."""
+    n = a["visit"] + 1                                   # blinds done when the shop opened
+    prev = [b for b in g["blinds"] if int(b["blind_no"]) == n]
+    if prev and a["key"] in keys(prev[0]["end_board"]):
+        return None
+    st = held_stretch(g, a["key"], n)
+    if st and st[-1] is g["blinds"][-1] and a["key"] in keys(st[-1]["end_board"]):
+        return "end", len(st)
+    ev = g["events"]
+    nxt = next((j for j in range(a["i"] + 1, len(ev)) if ev[j]["action"] in ("BuyCard", "PickPackCard")
+                and ev[j].get("key") == a["key"]), len(ev))
+    if any(ev[j]["action"] == "SellJoker" and ev[j]["key"] == a["key"] and not ev[j].get("rule")
+           for j in range(a["i"] + 1, nxt)):
+        return "sold", len(st)
+    last_ante = int(st[-1]["ante"]) if st else int(ev[a["i"]]["ante"])
+    if any(e["action"] == "SellJoker" and e["key"] == a["key"] and int(ev[a["i"]]["ante"]) <= int(e["ante"]) <= last_ante + 1
+           for e in g["hand_events"]):
+        return "sold", len(st)
+    return "gone", len(st)
+
+
+def keep_line(label: str, fs: list[tuple[str, int]], amb: int) -> str:
+    n = len(fs)
+    s1 = sum(1 for f, h in fs if f == "sold" and h <= 1)
+    s3 = sum(1 for f, h in fs if f == "sold" and h <= 3)
+    sa = sum(1 for f, _ in fs if f == "sold")
+    end = sum(1 for f, _ in fs if f == "end")
+    gone = sum(1 for f, _ in fs if f == "gone")
+    return (f"      {label}: n {n} (key already on the board, skipped {amb}); sold by the agent within 1 blind "
+            f"{sh(s1, n)}, within 3 {sh(s3, n)}, ever {sh(sa, n)}; held to the end {sh(end, n)}; gone otherwise {gone}")
+
+
+def section6(G: dict, out: list[str]) -> None:
+    out.append("=" * 100)
+    out.append("6. FOLLOW-UP CHECKS (coordinator, after the first readout)")
+    # 6.1 paired interval
+    out.append("   6.1 OSAO - AO blinds beaten, deal-paired over the deals read (EXPLORATORY, NON-PANEL deals; not a "
+               "result; 95% half-width = 1.96 sd / sqrt(n)):")
+    deals = sorted(G[(1, "AO")])
+    D = []
+    for k in COPIES:
+        d = np.array([float(G[(k, "OSAO")][s]["row"]["blinds"]) - float(G[(k, "AO")][s]["row"]["blinds"]) for s in deals])
+        D.append(d)
+        sd = float(d.std(ddof=1))
+        out.append(f"      s{k}: n {len(d)} mean {d.mean():+.3f} sd {sd:.3f} hw {1.96 * sd / math.sqrt(len(d)):.3f} "
+                   f"(CI {d.mean() - 1.96 * sd / math.sqrt(len(d)):+.3f} to {d.mean() + 1.96 * sd / math.sqrt(len(d)):+.3f}); "
+                   f"better/worse/same {int((d > 0).sum())}/{int((d < 0).sum())}/{int((d == 0).sum())}")
+    m = np.mean(np.asarray(D), 0)
+    sd = float(m.std(ddof=1))
+    hw = 1.96 * sd / math.sqrt(len(m))
+    out.append(f"      copies-mean per deal: n {len(m)} mean {m.mean():+.3f} sd {sd:.3f} hw {hw:.3f} "
+               f"(CI {m.mean() - hw:+.3f} to {m.mean() + hw:+.3f}); better/worse/same "
+               f"{int((m > 0).sum())}/{int((m < 0).sum())}/{int((m == 0).sum())}")
+    # 6.2 free-slot first actions
+    out.append("   6.2 games whose first rule action is a buy into a free slot (no sale): per-hand score log ratio "
+               "ln(OSAO / AO mean hand total) at the blinds after it, same deal and blind_no, both reached:")
+    rows = []
+    for k in COPIES:
+        for s in deals:
+            g = G[(k, "OSAO")][s]
+            if g["oh_log"] and first_action(g)["how"] == "free slot":
+                fa = first_action(g)
+                rows.append((k, s, fa["buy"], fa["blinds_done"], g, G[(k, "AO")][s]))
+    out.append(f"      games {len(rows)} per copy {[sum(1 for r in rows if r[0] == k) for k in COPIES]}; OSAO - AO blinds "
+               f"{q([int(r[4]['row']['blinds']) - int(r[5]['row']['blinds']) for r in rows], '{:+.3f}')}")
+    groups = [("all", rows)] + [(key, [r for r in rows if r[2] == key])
+                                for key in sorted({r[2] for r in rows}, key=lambda x: (-sum(r[2] == x for r in rows), x))]
+    for name, rs in groups:
+        for off in (1, 2, 3):
+            lr, beaten = [], [0, 0]
+            for k, s, key, n, g, ao in rs:
+                bno = n + off
+                a, o = mean_hand_total(ao, bno), mean_hand_total(g, bno)
+                if a and o:
+                    lr.append(math.log(o / a))
+                    beaten[0] += {int(b["blind_no"]): b["outcome"] for b in g["blinds"]}.get(bno) == "beaten"
+                    beaten[1] += {int(b["blind_no"]): b["outcome"] for b in ao["blinds"]}.get(bno) == "beaten"
+            if lr:
+                out.append(f"      {name} +{off}: log ratio {q(lr, '{:+.3f}')}; OSAO higher {sh(sum(v > 1e-9 for v in lr), len(lr))}, "
+                           f"equal {sum(abs(v) <= 1e-9 for v in lr)}; blind beaten OSAO {beaten[0]} AO {beaten[1]}")
+    # 6.3 resale base rate
+    out.append("   6.3 how long acquired jokers stay (blinds held = later entry boards holding the key; 'sold within k' = "
+               "sold by the agent after at most k blinds held; acquisitions in shops: BuyCard and Buffoon-pack picks):")
+    for arm, who in (("AO", "agent"), ("OSAO", "agent"), ("OSAO", "rule")):
+        for how in ("BuyCard", "PickPackCard"):
+            if who == "rule" and how == "PickPackCard":
+                continue
+            per = {"listed xMult": [], "other": []}
+            amb = {"listed xMult": 0, "other": 0}
+            per_copy = {k: [] for k in COPIES}
+            for k in COPIES:
+                for s in deals:
+                    g = G[(k, arm)][s]
+                    for a in acquisitions(g, who):
+                        if a["how"] != how:
+                            continue
+                        c = "listed xMult" if a["key"] in ohr.XMULT else "other"
+                        f = keep_fate(g, a)
+                        if f is None:
+                            amb[c] += 1
+                            continue
+                        per[c].append(f)
+                        per_copy[k].append(f)
+            out.append(f"   {arm} {who} {how}:")
+            for c in ("listed xMult", "other"):
+                if per[c] or amb[c]:
+                    out.append(keep_line(c, per[c], amb[c]))
+            out.append("      per copy (all keys): " + "; ".join(
+                f"s{k} n {len(per_copy[k])} sold<=1 {sh(sum(1 for f, h in per_copy[k] if f == 'sold' and h <= 1), len(per_copy[k]))} "
+                f"end {sh(sum(1 for f, _ in per_copy[k] if f == 'end'), len(per_copy[k]))}" for k in COPIES))
+    # 6.4 paired dollars after the first rule action
+    out.append("   6.4 dollars at shop entry after a game's first rule action, OSAO - AO, same deal and visit index "
+               "(oh_log visit is 1-based: row.visits[visit-1] is the rule's shop):")
+    for off in (0, 1, 2, 3):
+        dd = []
+        for k in COPIES:
+            for s in deals:
+                g, ao = G[(k, "OSAO")][s], G[(k, "AO")][s]
+                if not g["oh_log"]:
+                    continue
+                v = int(g["oh_log"][0]["visit"]) - 1 + off
+                vo, va = g["row"].get("visits") or [], ao["row"].get("visits") or []
+                if v < len(vo) and v < len(va):
+                    dd.append(float(vo[v]["dollars_in"]) - float(va[v]["dollars_in"]))
+        lab = "the rule's shop (entry, before it acts)" if off == 0 else f"+{off} shop"
+        out.append(f"      {lab}: {q(dd, '{:+.1f}')}; OSAO lower {sh(sum(x < 0 for x in dd), len(dd))}")
+    # 6.5 AO late shops
+    out.append("   6.5 AO shop visits by ante (per visit; exit dollars = the next blind's entry dollars; net out = in - exit):")
+    by = collections.defaultdict(lambda: collections.defaultdict(list))
+    for k in COPIES:
+        for s in deals:
+            g = G[(k, "AO")][s]
+            vis = visit_of_events(g)
+            ent = {int(b["blind_no"]): float(b["entry_dollars"]) for b in g["blinds"]}
+            ev_by_v = collections.defaultdict(list)
+            for i, e in enumerate(g["events"]):
+                ev_by_v[vis[i]].append(e)
+            for v, x in enumerate(g["row"].get("visits") or []):
+                a = int(x["ante"])
+                B = by[a]
+                B["rerolls"].append(int(x["rerolls"]))
+                B["reroll_spend"].append(int(x["reroll_spend"]))
+                es = ev_by_v[v]
+                B["joker_buys"].append(sum(1 for e in es if e["action"] == "BuyCard" and e.get("set") == "Joker"))
+                B["other_buys"].append(sum(1 for e in es if e["action"] == "BuyCard" and e.get("set") != "Joker"))
+                B["packs"].append(sum(1 for e in es if e["action"] == "OpenBooster"))
+                B["sells"].append(sum(1 for e in es if e["action"] == "SellJoker"))
+                B["in"].append(float(x["dollars_in"]))
+                if v + 2 in ent:
+                    B["exit"].append(ent[v + 2])
+                    B["net_out"].append(float(x["dollars_in"]) - ent[v + 2])
+    out.append("      ante | visits | mean rerolls | mean reroll $ | mean joker buys | mean other buys | mean packs | "
+               "mean sells | median $ in | median $ exit | median net out | share of visits with no buy, pack or reroll")
+    for a in sorted(by):
+        B = by[a]
+        idle = sum(1 for r, j, o, p in zip(B["rerolls"], B["joker_buys"], B["other_buys"], B["packs"]) if r + j + o + p == 0)
+        md = lambda xs: float(np.median(xs)) if xs else float("nan")  # noqa: E731
+        out.append(f"      A{a} | {len(B['in'])} | {np.mean(B['rerolls']):.2f} | {np.mean(B['reroll_spend']):.2f} | "
+                   f"{np.mean(B['joker_buys']):.2f} | {np.mean(B['other_buys']):.2f} | {np.mean(B['packs']):.2f} | "
+                   f"{np.mean(B['sells']):.2f} | {md(B['in']):.0f} | {md(B['exit']):.0f} | {md(B['net_out']):.0f} | "
+                   f"{sh(idle, len(B['in']))}")
+
+
 # ------------------------------------------------------------------------------------------------ main
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
@@ -800,6 +989,8 @@ def main(argv: list[str] | None = None) -> int:
         section3(G, out)
     section4(G, arms, a.compare_obelisk, out)
     section5(G, arms, out)
+    if "AO" in arms and "OSAO" in arms:
+        section6(G, out)
     text = "\n".join(out) + "\n"
     if a.out:
         a.out.parent.mkdir(parents=True, exist_ok=True)
