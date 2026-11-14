@@ -144,3 +144,8 @@ Follow-up (owner, 14 Nov 2026, about 19:30 SGT): the lead can be smaller, depend
 rule or feature: the buffer scales with the hands left in the run (about 10 early, 6-7 late), not a fixed 10. Measured
 (same data, descriptive): lead >= 6 on 4% of Obelisk hands in Antes 1-5 and 5% in Ante 6+ under AO (6% / 13% under
 OH+AO): even the late-ante buffer is rarely there.
+Owner instruction (14 Nov 2026, about 19:35 SGT): "see how it progresses in the next few rounds and if we have to fix the
+behaviour for this later on". Rule taken: every pass from shop15 on reports a descriptive Obelisk line in its readout
+(games holding Obelisk per copy; hands with Obelisk held; share that are the most-played hand vs the same antes without
+it; share with lead >= 6 and >= 10 by Antes 1-5 / 6+; Obelisk xMult on boards). Not fixed now; if after a few passes the
+agent still never builds the lead, a fix (input, teacher scenarios or a buy filter) goes to a questions round.
