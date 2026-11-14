@@ -1,6 +1,6 @@
 # shop12 plan: LH v2 as a hand-play teacher on the shop10v finals (obs v2)
 
-Status: Sol plan r1 DISAGREE (`advisor/rust_port/shop12_plan_sol_r1.md`; this path: `notes/decisions/rust_port/advisor/shop12_plan_sol_r1.md`): finding 1 (blocking, the hook saved into checkpoints) and findings 2-5 fixed in the build and checked by the smoke (section 5); see section 7. Decided under the owner's standing instruction (decide on the
+Status: Sol plan r1 DISAGREE (`notes/decisions/rust_port/advisor/shop12_plan_sol_r1.md`): finding 1 (blocking, the hook saved into checkpoints) and findings 2-5 fixed in the build and checked by the smoke (section 5); see section 7. Decided under the owner's standing instruction (decide on the
 recommendation, keep the owner updated); the decisions are in `notes/decisions/owner_questions.md`, "Round 13 (shop12),
 decided by recommendation". Fixed by the owner's Round 10 Q1 rule after shop11's HELPS: teach hand play from LH, a
 teacher and never a reward term.

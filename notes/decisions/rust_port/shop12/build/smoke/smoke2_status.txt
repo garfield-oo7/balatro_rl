@@ -1,0 +1,8 @@
+2026-11-14T02:05:22Z start head=793bf17
+2026-11-14T02:05:22Z START=4004352 TOTAL=4106752 kill at ckpt ppo_4054352_steps.zip
+2026-11-14T02:06:21Z killed the teacher trainer after ppo_4054352_steps.zip
+2026-11-14T02:06:25Z teacher lane exit=1 (expected non-zero)
+2026-11-14T02:07:36Z recovered teacher lane exit=0 control lane exit=0
+2026-11-14T02:07:37Z mismatched recovery exit=2 (want non-zero) manifest unchanged=yes
+2026-11-14T02:07:38Z smoke_check exit=1
+2026-11-14T02:07:42Z ALLDONE
