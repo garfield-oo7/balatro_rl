@@ -6,4 +6,26 @@ shopPAO: games holding Obelisk 9 (3 copies); Obelisk hands 244; most-played 0.27
 shopXAO: games holding Obelisk 12 (3 copies); Obelisk hands 234; most-played 0.29 (same antes without 0.39); lead>=6 0.06, >=10 0.00
 shopFAO: games holding Obelisk 12 (3 copies); Obelisk hands 234; most-played 0.29 (same antes without 0.39); lead>=6 0.06, >=10 0.00
 shopFSAO: games holding Obelisk 47 (3 copies); Obelisk hands 579; most-played 0.28 (same antes without 0.39); lead>=6 0.07, >=10 0.02
-Same models as shop13c, so no change is expected until a pass trains or adds an input.
+Holding is inferred from the blind's board (entry/end); "same antes without" pools hands at the antes represented, not a causal or ante-standardised comparison. A test-time shop rule changes which games hold Obelisk (FSAO), so the arms differ even with fixed weights.
+
+Per copy and ante band (Sol eval r1 finding 5), and Obelisk xMult on boards:
+shop13c_s1+ov2+shopAO: games 4 | Antes 1-5: hands 38 reset 0.16 lead>=6 0.05 >=10 0.00 | Ante 6+: hands 29 reset 0.41 lead>=6 0.14 >=10 0.00
+shop13c_s2+ov2+shopAO: games 3 | Antes 1-5: hands 81 reset 0.30 lead>=6 0.05 >=10 0.00 | Ante 6+: hands 21 reset 0.19 lead>=6 0.00 >=10 0.00
+shop13c_s3+ov2+shopAO: games 2 | Antes 1-5: hands 44 reset 0.27 lead>=6 0.00 >=10 0.00 | Ante 6+: hands 28 reset 0.29 lead>=6 0.00 >=10 0.00
+shopAO Obelisk xMult on board (entry+end readings, pooled): n 222 mean 1.65 share>=x2 0.22
+shop13c_s1+ov2+shopPAO: games 4 | Antes 1-5: hands 38 reset 0.16 lead>=6 0.05 >=10 0.00 | Ante 6+: hands 29 reset 0.41 lead>=6 0.14 >=10 0.00
+shop13c_s2+ov2+shopPAO: games 3 | Antes 1-5: hands 83 reset 0.28 lead>=6 0.05 >=10 0.00 | Ante 6+: hands 22 reset 0.27 lead>=6 0.00 >=10 0.00
+shop13c_s3+ov2+shopPAO: games 2 | Antes 1-5: hands 44 reset 0.27 lead>=6 0.00 >=10 0.00 | Ante 6+: hands 28 reset 0.29 lead>=6 0.00 >=10 0.00
+shopPAO Obelisk xMult on board (entry+end readings, pooled): n 224 mean 1.66 share>=x2 0.21
+shop13c_s1+ov2+shopXAO: games 5 | Antes 1-5: hands 45 reset 0.18 lead>=6 0.04 >=10 0.00 | Ante 6+: hands 29 reset 0.41 lead>=6 0.14 >=10 0.00
+shop13c_s2+ov2+shopXAO: games 5 | Antes 1-5: hands 83 reset 0.30 lead>=6 0.05 >=10 0.00 | Ante 6+: hands 4 reset 0.00 lead>=6 1.00 >=10 0.25
+shop13c_s3+ov2+shopXAO: games 2 | Antes 1-5: hands 47 reset 0.30 lead>=6 0.00 >=10 0.00 | Ante 6+: hands 26 reset 0.31 lead>=6 0.00 >=10 0.00
+shopXAO Obelisk xMult on board (entry+end readings, pooled): n 214 mean 1.54 share>=x2 0.15
+shop13c_s1+ov2+shopFAO: games 5 | Antes 1-5: hands 45 reset 0.18 lead>=6 0.04 >=10 0.00 | Ante 6+: hands 29 reset 0.41 lead>=6 0.14 >=10 0.00
+shop13c_s2+ov2+shopFAO: games 5 | Antes 1-5: hands 83 reset 0.30 lead>=6 0.05 >=10 0.00 | Ante 6+: hands 4 reset 0.00 lead>=6 1.00 >=10 0.25
+shop13c_s3+ov2+shopFAO: games 2 | Antes 1-5: hands 47 reset 0.30 lead>=6 0.00 >=10 0.00 | Ante 6+: hands 26 reset 0.31 lead>=6 0.00 >=10 0.00
+shopFAO Obelisk xMult on board (entry+end readings, pooled): n 214 mean 1.54 share>=x2 0.15
+shop13c_s1+ov2+shopFSAO: games 14 | Antes 1-5: hands 132 reset 0.22 lead>=6 0.05 >=10 0.02 | Ante 6+: hands 59 reset 0.27 lead>=6 0.07 >=10 0.07
+shop13c_s2+ov2+shopFSAO: games 18 | Antes 1-5: hands 135 reset 0.29 lead>=6 0.04 >=10 0.00 | Ante 6+: hands 36 reset 0.19 lead>=6 0.58 >=10 0.14
+shop13c_s3+ov2+shopFSAO: games 15 | Antes 1-5: hands 130 reset 0.32 lead>=6 0.04 >=10 0.00 | Ante 6+: hands 87 reset 0.32 lead>=6 0.00 >=10 0.00
+shopFSAO Obelisk xMult on board (entry+end readings, pooled): n 495 mean 1.50 share>=x2 0.14

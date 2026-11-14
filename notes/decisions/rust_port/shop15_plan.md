@@ -139,3 +139,15 @@ the refactor check: A, AO, OH, OHAO equal shop14's smoke): forecast half-width z
   half-widths above. Nothing else changes.
 - Build incident: the build sub-agent once typed a `python3 -` command on the Linux box with no input (nothing computed);
   a breach of the no-python rule, logged; all computation ran on the Mac.
+
+## 10. Result and Sol result r1 (AGREE) should-fixes (14 Nov 2026, about 19:55 SGT)
+`advisor/shop15_eval_sol_r1.md` (awk recomputation agrees). All four primaries NO MEASURED READING, gates met.
+- **S3 PAO's forecast missed.** AM1 forecast 0.070; observed Bonferroni half-width 0.134 (paired sd 0.489 on the
+  calibration deals vs 0.930 on the panel). Inference uses the observed interval; effects near 0.07 are not ruled out.
+  Cause not established. Verdict unchanged.
+- **S4 exploratory, reused panel.** k = 4 is a within-pass yardstick, not campaign-wide coverage (section 8, S9). The
+  descriptive arm-minus-OHAO lines (+0.09 to +0.15) cannot rescue a primary; FSAO - FAO (-0.012 +/- 0.124) does not
+  identify the sale step as the cause of shop14's loss; the fit proxy is shop15's frozen rule, not the owner-fit policy
+  recorded later (owner_questions.md Round 16 follow-up).
+- **S5 Obelisk tracking** completed per copy, by Antes 1-5 / 6+, with board xMult (`shop15/results/obelisk_tracking.txt`);
+  holding inferred from blind boards; the "no change expected" line removed (a shop rule changes holdings).
