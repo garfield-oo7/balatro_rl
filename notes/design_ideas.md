@@ -124,3 +124,18 @@ money-on-discard joker (e.g. Mail-In Rebate); before the scoring hand it is move
 needs joker swaps during `selecting_hand`, which the wrapper masks (shop-only reordering would not cover it). A
 candidate for a later pass after shop reordering; never a reward term. Recorded here because round 8 Q3 said so and it
 was missing (shop08 facts section 6).
+
+## Obelisk: build a lead, then play everything except the most-played hand (owner, 14 Nov 2026, about 19:20 SGT)
+"After first picking it up, if you have not just been playing just one hand the entire game, then play your most played
+hand for a bit, and then when you have a buffer of around 10 hands over the second most played hand then you stop and
+start playing all other hands, except the most played hand to get the max value out of Obelisk; this depends a little on
+when it was picked up and the distribution of the hand types played so far."
+Engine (Sol shop15 plan r1 table): Obelisk resets to x1 when the played hand type has no other visible type with at least
+its played count, else gains. Measured on the recorded shop13c panel games (awk over hands.csv / blinds.csv, shop15
+thread, descriptive): with Obelisk held the agent plays its most-played hand on 27% of hands (39% at the same antes
+without it), so it reacts somewhat; but the lead of its top hand over the second is <= 2 on 69-88% of Obelisk hands and
+>= 10 on 0-4%: it never builds the owner's buffer. Obelisk averaged about x1.5-1.65 on recorded boards. Exposure: 2-4
+games per copy hold Obelisk under AO, 13-16 under OH+AO, far below a 30-game gate, so a test-time Obelisk hand rule
+cannot be read on the 300-deal panel alone. Candidate uses: a hand-play feature (lead of the top hand type, Obelisk
+held), a teacher rule in a scenario set of Obelisk games, or an Obelisk "not fitting" filter in the buy rule. Never a
+reward term.
