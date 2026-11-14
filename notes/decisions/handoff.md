@@ -1,3 +1,42 @@
+# Handoff (updated 14 Nov 2026 by the shop15 thread mcp:0e00df25, close)
+
+## Current: shop15 CLOSED: OH component ablation, four arms all NO MEASURED READING; next = shop16 (owner-fit buy filter), its own thread
+- What ran: four test-time arms on the fixed shop13c_s1-s3 finals, each one part of shop14's OH then AO, no training:
+  PAO (Planets only), XAO (xMult buys, 23 keys, no sale), FAO (xMult buys that fit: Duo/Trio/Family/Order/Tribe only if
+  the most-played hand contains their trigger; other 18 keys pass), FSAO (fit + shop14's sale step). Plan
+  `notes/decisions/rust_port/shop15_plan.md` (sections 8 Sol plan should-fixes, 9 AM1 forecasts from non-panel
+  calibration 900000-900099, 10 result should-fixes); Round 16 decided by recommendation (`owner_questions.md`).
+- Result (Bonferroni k=4, z 2.4977; gates all MET): PAO -0.023 +/- 0.134, XAO -0.076 +/- 0.103, FAO -0.056 +/- 0.107,
+  FSAO -0.068 +/- 0.186: **all NO MEASURED READING**. Descriptive: FSAO-FAO -0.012 +/- 0.124; FAO-XAO +0.020 +/- 0.028
+  (uninformative, stated before data); each arm minus shop14's OHAO +0.09 to +0.15 (cannot rescue a primary). PAO's
+  forecast missed (0.070 vs 0.134). Exploratory follow-up on a reused panel. Sol plan r1 AGREE, result r1 AGREE (awk).
+- Evidence: `notes/decisions/rust_port/shop15/results/out/` (readout, validity, E15, results.sha256 74c7510a),
+  `shop15/results/obelisk_tracking.txt`, build `shop15/build/` (smoke incl. refactor check, calibration), reviews
+  `advisor/rust_port/shop15_plan_sol_r1.md`, `shop15_eval_sol_r1.md`; data `data/jackdaw_0.2.3/` (shop13c_sK+ov2+shopPAO /
+  XAO / FAO / FSAO rows and folders). Write-up: entry 55 (main `site/lab_notebook.html#shop15-oh-ablation`), Rust card
+  shop15 table; main 159b2e50 / b457001a / 306d7f35; branch README 562cf29c / a66f8318; both URLs HTTP 200 with shop15.
+- Costs measured: build + smoke + calibration 28 min (Opus sub-agent); 15-cell panel 43 min at W=9.
+- New tools: `owner_habits_rule.fire(..., variant=)` with variants P / X / F / FS (`VARIANTS`, `fits`, `CONTAINS`,
+  `HAND_TRIGGER`, `config(variant)`; True = shop14's OH byte for byte), arms PAO XAO FAO FSAO, `scripts/shop15_check.py`
+  (verify-pins, expected, validity, record, readout with Bonferroni, smoke-report, calibration-report),
+  `tests/test_shop15.py`, `shop15/results_panel.sh`.
+- **Owner input this pass (for Round 17, recorded in owner_questions.md Round 16 follow-up and design_ideas.md):**
+  owner-fit buy filter: Flower Pot never; Baron only if the deck is < 52 cards or holds >= 5 Kings (Mime not required);
+  on Pair / Two Pair games Trio, Family, Tribe do not fit, Duo does. Obelisk: build a lead of about 10 (early) / 6-7
+  (late) on the most-played hand, then play only other hand types; the agent never builds it (lead >= 10 on 0-2% of
+  Obelisk hands). **Standing item: every pass reports the Obelisk tracking line** (games holding per copy, top-hand rate
+  vs same antes without, lead >= 6 / >= 10 by Antes 1-5 / 6+, board xMult); a fix goes to a questions round after a few
+  passes if nothing changes.
+- Next (Sol eval r1 note 6): shop16 = the owner-fit filter as a new test-time policy on the same copies against AO
+  (with or without the sale step; Obelisk as not fitting is a candidate), primary and precision expectation frozen
+  before data, non-panel calibration for exposure, independent deals or copies before any exploratory gain is treated
+  as confirmed. Round 17 decided by recommendation in its own thread. Nothing tuned on panel deals 100000-100299.
+- Incidents: build sub-agent ran one empty `python3 -` on Linux (nothing computed, logged); write-up agent used awk/ps/ss
+  on Linux (no python). Owner-input time labels corrected to commit times.
+- Machines: Mac `~/jru/shop15_run` (clone at bb6d80fd + results commit) holds the raw results.json: keep (read-only).
+  `~/jru/shop15_work/` (build, smoke, calibration, page_writeup, writeup_calc) can go. `~/jru/shop14_work` can go.
+  `~/jru/shop10_run`-`shop14_run` read-only. `~/jru/wt_launch` untouched. Heartbeat deleted at close.
+
 # Handoff (updated 14 Nov 2026 by the shop14 thread mcp:d7bc5196, close)
 
 ## Current: shop14 CLOSED: owner's shop habits as test-time rule OH NO MEASURED READING (-0.169 +/- 0.169, upper end +0.000294); next = shop15 (OH component ablation), its own thread
