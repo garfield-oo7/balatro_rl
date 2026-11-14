@@ -43,9 +43,20 @@ What this shows:
 - 23% of LH's play labels sit on slots the network's menu does not score (held-out 252 of 1,109; training 2,116 of
   9,606). The student copies them about 1% of the time, trained or not (training labels 0.033). This repeats entries
   34-35.
+- shop12t discards more overall. At held-out labels it picks a discard 488 times against shop12c's 282; on LH play
+  labels 102 against 48. On searched play labels its play/discard agreement falls from 0.881 (shop12c) to 0.737
+  (0.802 to 0.692 on its own states, section 3). So "searched play did not move" hides a trade: more discards where
+  LH discards, and also where LH plays.
+- "Scored" depends on the definition. The table uses the brief's: play `menu` > 0, discard `menu_discard` > 0. By
+  that test 91% of LH's discard slots are unscored (held-out 523 of 574; training 4,521 of 5,158), the figure shop12's
+  plan used. `menu_discard_ratio` (mean best score / need over draws) is nonzero at 92% of them (held-out 527 of 574;
+  training 4,767 of 5,158). So the network does see a discard-menu reading at most of LH's discard slots; whether it
+  separates LH's target from other discards is not measured. Plays are the same under both definitions (adding
+  `menu_high` > 0 changes no count).
 - Little overfitting: training agreement is 0.661 against 0.626 held out.
 - Forced labels where shop12t's play differs from LH's (283 held out): judged by the student's own menu (honest lower
-  bound / chips needed), LH's slot clears and the student's does not in 10 of them; shop12c 73 of 430. So the teacher
+  bound / chips needed), LH's slot clears and the student's does not in 10 of them; shop12c 73 of 430. Both sides are
+  judged by the menu, which understates LH's clears (next point), so 10 and 73 are lower bounds. So the teacher
   removed most visible "misses the blind when LH would clear" plays. Most of the remaining disagreements are on LH
   slots the menu cannot score: 183 of the 797 forced labels are unscored and the student copies about 1% of those, so
   roughly 180 of the 283 differences are there. The menu reads such a slot as 0, which is why "student's slot scores
@@ -80,9 +91,15 @@ discard differed from LH's discard target in 977 of the 1,366 (72%). The forced-
 
 What this shows:
 - LH2AO's gain reproduces on fresh deals (+0.40, against +0.38 on the panel in shop17).
-- About 58% of it (+0.23) survives when LH's discard targets are swapped for the network's own discards. About 42%
-  (+0.17, interval clear of 0) is in LH's discard targets: which cards to throw. shop12's loss did not train that by
-  design (it taught only "discard now", because 91% of LH's discard slots carry no discard-menu score).
+- +0.23 survives when LH's discard targets are swapped for the network's own discards; +0.17 (interval clear of 0)
+  is in LH's discard targets, which cards to throw. As a point ratio LHK keeps 58% of the gain, but per copy it keeps
+  24%, 38% and 95%, so the split is not stable. The three intervals are unadjusted and linked (LH2AO - LHK is the
+  difference of the other two). shop12's loss did not train discard targets by design: it taught only "discard now",
+  on the ground that LH's discard slots are unscored, which holds for `menu_discard` but not for
+  `menu_discard_ratio` (section 1).
+- LHK's gain (+0.23) is below shop12's panel half-width (0.31). Copies and deals differ (shop13c here, shop12t/c on
+  the panel), so this is a scale comparison only: even a student that matched LHK would be hard to read on the panel
+  with two trained arms.
 - LHK is not "what shop12t could have reached". LHK still plays LH's exact slot, including the 23% of play labels on
   unscored slots that the student copies about 1% of the time. So the part of LH's gain a student can learn from the
   network's current inputs is below +0.23, by an amount these runs do not measure.
@@ -114,8 +131,9 @@ Visited states (decisions where LH did not step aside):
 - Per game: shadow 14.0-17.3 labels; LH-visited 14.1-16.1 (shop13c LH2AO) and 15.0 (shop12 labels).
 - Ante and boss shares are close: Ante 5 46-58% in shadow against 47-50% LH-visited; small/big blinds 68-74% against
   67-69%. The Needle and The Wall are rare on both sides (under 2%).
-- One clear difference: decisions with no discard left are 6-14% of the student's states against 5-6% of the
-  LH-visited shop13c states (7% in shop12's labels). The student spends its discards earlier than LH does.
+- One difference: decisions with no discard left are 6.3-11.5% of shop13c's own states against 5.3-5.9% of the
+  LH-visited shop13c states (other deals: 931000-931049 against 930000-930149). Across all nine shadow models the
+  range is 6-14%; shop12's labels 7%. A likely reading, not measured: the student runs out of discards sooner.
 - Label kinds are similar: shop13c shadow forced 29%, searched 25%, tie 30%; shop12's labels 27%, 29%, 28%.
 
 What this shows: shop12t's agreement on its own states (0.607) is close to its held-out agreement on LH's states
@@ -130,13 +148,15 @@ labels, not their consequences, are measured. 50 deals per model.
 ## 4. Summary for the next design
 
 1. LH2AO beats AO by +0.40 +/- 0.17 on fresh deals. Restricting LH to its play slot and play/discard choice (the
-   network's own discards) keeps +0.23 +/- 0.17; LH's discard targets are worth +0.17 +/- 0.11 on top.
+   network's own discards) keeps +0.23 +/- 0.17 (per copy 24-95% of the gain); LH's discard targets are worth
+   +0.17 +/- 0.11 on top.
 2. shop12's loss taught the play/discard choice (+0.26 agreement on discard labels) and forced play slots (+0.17), but
    by design not discard targets, and in practice not the 23% of plays on unscored slots (about 1% copied) nor the
-   searched plays (no gain).
+   searched plays (no gain; shop12t discards more, also where LH plays). The discard menu's ratio channel is nonzero
+   at 92% of LH's discard slots, so "discard targets are invisible" holds only for `menu_discard`.
 3. Teacher and student states are similar (section 3), so the shortfall is mainly what the labels could teach
    through the network's inputs, not where they were collected.
-4. Not measured here: the part of LHK's +0.23 that comes from unscored plays, and why the learned agreement (+0.17
+4. Not measured here: whether the discard ratio channel separates LH's targets; the part of LHK's +0.23 that comes from unscored plays, and why the learned agreement (+0.17
    overall) moved blinds only +0.10 +/- 0.31 in shop12.
 
 Elapsed on the Mac (W = 9): labels-split 9 s; arms 7,116 s (900 LH games at 54-72 s each, 450 AO games at about
