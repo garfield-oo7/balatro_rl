@@ -338,10 +338,23 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--teacher-coef", type=float, default=argparse.SUPPRESS, help="shop12: weight of the imitation loss (default 1.0)")
     p.add_argument("--teacher-steps", type=int, default=argparse.SUPPRESS, help="shop12: imitation steps per PPO update (default 1)")
     p.add_argument("--teacher-batch", type=int, default=argparse.SUPPRESS, help="shop12: labels per imitation step (default 256)")
+    # shop13 (scripts/late_starts.py): late-game training starts by deterministic replay of a bank of Ante 4+ states of
+    # training-only deals; never a reward term. Absent from args unless given (plain manifests and the plain trainer unchanged).
+    p.add_argument("--late-starts", default=argparse.SUPPRESS, help="shop13: bank folder from late_starts.py record (needs --native, v2)")
+    p.add_argument("--late-frac", type=float, default=argparse.SUPPRESS, help="shop13: share of training games started late (default 0.5)")
     return p
 
 
 def check_args(p: argparse.ArgumentParser, args) -> None:
+    if hasattr(args, "late_frac") and not hasattr(args, "late_starts"):
+        p.error("--late-frac needs --late-starts")
+    if hasattr(args, "late_starts"):
+        if not args.native or obs_version(args) != "v2":
+            p.error("--late-starts needs --native and --obs-version v2 (replay is exact only with the S9 table seed)")
+        if args.spectral_nudge or args.pack_rules or args.am_rule or args.shop_swaps:
+            p.error("--late-starts is not combined with the other layers (shop13 changes one thing)")
+        if not 0.0 < getattr(args, "late_frac", 0.5) <= 1.0:
+            p.error("--late-frac is a probability in (0, 1]")
     teacher = [f for f in ("teacher_coef", "teacher_steps", "teacher_batch") if hasattr(args, f)]
     if teacher and not hasattr(args, "teacher_labels"):
         p.error("--teacher-coef/-steps/-batch need --teacher-labels")
@@ -580,6 +593,10 @@ def main() -> None:
         if args.shop_swaps:                        # per-visit counters only: a recovery restarts episodes, no sidecar
             import shop_swap_rule as ssr
             env = ssr.SwapLayer(env)
+        if hasattr(args, "late_starts"):            # shop13: late-game starts by replay (scripts/late_starts.py)
+            import late_starts as ls
+            env = ls.LateStartLayer(env, args.late_starts, getattr(args, "late_frac", 0.5), args.seed,
+                                    out / "late_starts.jsonl", env_flags=ls.env_flags_of(args))
     elif args.subproc:
         preload_forkserver()                       # SB3 picks forkserver where available (Linux and macOS)
         env = nondaemon_subproc_vec_env(fns) if args.shop_pool else SubprocVecEnv(fns)
@@ -597,6 +614,8 @@ def main() -> None:
         import shop_swap_rule as ssr
         manifest["swap_layer"] = {**ssr.CONFIG, "module_sha256": zip_sha256(Path(ssr.__file__)),
                                   "native_swap_rule_version": int(bn.SWAP_RULE_VERSION), "native_max_index": int(bn.SWAP_MAX_INDEX)}
+    if hasattr(args, "late_starts"):
+        manifest["late_starts"] = env.config()
     old_manifest = None
     if args.resume and (out / "manifest.json").exists():
         old_manifest = json.loads((out / "manifest.json").read_text())   # kept: a recovery appends, never overwrites
