@@ -1,0 +1,9 @@
+shop15 Obelisk tracking line (owner standing item, design_ideas.md; descriptive; awk over shop_baseline blinds.csv /
+hands.csv, 3 copies pooled; "most-played" = the hand that resets Obelisk; lead = top minus second hand-type count before
+the hand). Baseline AO = shop13c recorded.
+shopAO: games holding Obelisk 9 (3 copies); Obelisk hands 241; most-played 0.27 (same antes without 0.39); lead>=6 0.04, >=10 0.00
+shopPAO: games holding Obelisk 9 (3 copies); Obelisk hands 244; most-played 0.27 (same antes without 0.39); lead>=6 0.04, >=10 0.00
+shopXAO: games holding Obelisk 12 (3 copies); Obelisk hands 234; most-played 0.29 (same antes without 0.39); lead>=6 0.06, >=10 0.00
+shopFAO: games holding Obelisk 12 (3 copies); Obelisk hands 234; most-played 0.29 (same antes without 0.39); lead>=6 0.06, >=10 0.00
+shopFSAO: games holding Obelisk 47 (3 copies); Obelisk hands 579; most-played 0.28 (same antes without 0.39); lead>=6 0.07, >=10 0.02
+Same models as shop13c, so no change is expected until a pass trains or adds an input.
