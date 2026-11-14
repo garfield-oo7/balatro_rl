@@ -126,3 +126,14 @@ Reviews: Sol at this plan (one round; block only on what makes a number wrong) a
   model of every Mult source.
 - **Accounting (S8):** engine steps = agent steps + AO swaps + OH steps in OH and OHAO; OH steps appear in the event
   stream tagged rule "OH" and in visit stats, and the readout reports agent shop-action shares separately from OH's.
+
+## 9. Amendment AM1: the half-width forecast (14 Nov 2026, about 17:55 SGT; smoke data only, before the panel)
+Smoke (`shop14/build/smoke.txt`, shop13c_s1, deals 900000-900009): OH changed 6 of 10 OHAO games (7 of 10 OH games),
+first changes in Antes 1 (2 games), 2 (1), 4 (2), 5 (1); 2 of 10 OHAO games end on a different blind count from AO.
+OH changes most games and from the first antes, unlike LH (Ante 5+; half-width 0.122) and AO (Antes 3-8), so the
+forecast is **approximate: half-width about 0.2 (between shop11's 0.12 and a training pass's 0.31)**; HELPS needs
+about +0.2. The ten deals cannot pin it down. Nothing else changes: gate (>= 30 changed games per copy; the smoke
+suggests about 180), P, verdict rule and validity stay as written. Added descriptive count (build note): games in which
+OH bought a Baseball Card (AO no-ops for the rest of such a game, so P mixes OH with lost AO there).
+Build choices recorded: finals pinned from `shop13/results/out/finals.sha256`; only OH and OHAO cells are recorded (the
+A / AO reruns are checked against shop13's record, not re-exported); BuyAndUse is absent from the action table.

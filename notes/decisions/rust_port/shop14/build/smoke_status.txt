@@ -1,0 +1,6 @@
+2026-11-14T09:13:13Z start build=5aeca49 dirty=6 pre=43dee36
+164f0d2cc0358cbb461d181a39eacd54ff9136a05db58c9041a531fd376eaa20  /Users/garfield007/jru/shop14_work/build/runs/jackdaw_0.2.3+scoreapi.597d581/shop13c_s1/final.zip
+2026-11-14T09:13:32Z build panel exit=0 real 19.27
+2026-11-14T09:13:50Z pre panel exit=0 real 18.43
+2026-11-14T09:13:51Z smoke-report exit=0
+2026-11-14T09:13:51Z ALLDONE

@@ -108,7 +108,9 @@ AF_STREAMS = ("af_changes", "af_sales")                 # shop06 AF (empty for o
 AO_STREAMS = ("ao_log",)                                # shop07 AO only (written for arm AO alone)
 LH_STREAMS = ("lh_log",)                                # shop07 LH only (written for arm LH alone)
 SWAP_STREAMS = ("swap_log",)                            # shop08: agent swaps, every arm of a shop_swaps agent (swaps.csv)
-STREAMS = ("events", "hand_events", "offers", *RECORDER_STREAMS, *AF_STREAMS, *AO_STREAMS, *LH_STREAMS, *SWAP_STREAMS)
+OH_STREAMS = ("oh_log",)                                # shop14 OH only (written for the oh-flag arms alone)
+STREAMS = ("events", "hand_events", "offers", *RECORDER_STREAMS, *AF_STREAMS, *AO_STREAMS, *LH_STREAMS, *SWAP_STREAMS,
+           *OH_STREAMS)
 
 
 def arm_streams(arm: str, flags: dict | None = None) -> tuple[str, ...]:
@@ -117,7 +119,8 @@ def arm_streams(arm: str, flags: dict | None = None) -> tuple[str, ...]:
     also carry the agent-swap log, in every arm (flag-off agents' streams unchanged)."""
     import rust_scripted_shop as rss
     return (*RECORDER_STREAMS, *AF_STREAMS, *(AO_STREAMS if rss.ARMS[arm].get("ao") else ()),
-            *(LH_STREAMS if rss.ARMS[arm].get("lh") else ()), *(SWAP_STREAMS if (flags or {}).get("shop_swaps") else ()))
+            *(LH_STREAMS if rss.ARMS[arm].get("lh") else ()), *(SWAP_STREAMS if (flags or {}).get("shop_swaps") else ()),
+            *(OH_STREAMS if rss.ARMS[arm].get("oh") else ()))
 
 
 def training_run_dir(model_path: str, root: Path | None = None) -> Path:
@@ -217,6 +220,9 @@ def identity(model_path: str, flags: dict, arm: str = "A") -> dict:
             raise SystemExit(f"{model_path}: no trained_obs_version registered (reevaluate.TRAINED_OBS_VERSION)")
         out["obs"] = {"eval_obs_version": flags["obs_version"], "trained_obs_version": trained,
                       "v2_digest": pv.digest(), "exposure": True}
+    if rss.ARMS[arm].get("oh"):                                          # shop14 OH: lists, guards, sale rank
+        import owner_habits_rule as ohr
+        out["oh"] = ohr.config()
     return out
 
 
@@ -325,7 +331,7 @@ def merge_chunks(results: list[dict]) -> list[dict]:
     for r in results:
         key = (r["agent"], r["arm"])
         if key not in merged:
-            merged[key] = {**r, "rows": list(r["rows"]), **{k: list(r.get(k, [])) for k in STREAMS if k in r or k not in SWAP_STREAMS}}
+            merged[key] = {**r, "rows": list(r["rows"]), **{k: list(r.get(k, [])) for k in STREAMS if k in r or k not in (*SWAP_STREAMS, *OH_STREAMS)}}
         else:
             m = merged[key]
             if m.get("identity") != r.get("identity"):
@@ -345,6 +351,7 @@ def merge_chunks(results: list[dict]) -> list[dict]:
 
 def summarize(res: dict) -> dict:
     import joker_order_rule as jor
+    import owner_habits_rule as ohr
     import rust_scripted_shop as rss
     rows = res["rows"]
     b = np.array([r["blinds"] for r in rows])
@@ -354,6 +361,7 @@ def summarize(res: dict) -> dict:
     ante = Counter(r["ante"] for r in rows)
     hand = Counter((e["action"], e["key"]) for e in res.get("hand_events", []))
     ao, lh = rss.ARMS[res["arm"]].get("ao"), rss.ARMS[res["arm"]].get("lh")   # shop11: AO / LH fields by flag
+    oh = rss.ARMS[res["arm"]].get("oh")                                     # shop14: OH fields by flag
     return {
         "agent": res["agent"], "arm": res["arm"], "n": len(rows), "mean_blinds": float(b.mean()),
         "blinds_ci95": 1.96 * float(b.std(ddof=1)) / math.sqrt(len(b)) if len(b) > 1 else 0.0,
@@ -373,7 +381,9 @@ def summarize(res: dict) -> dict:
            if ao else {}),
         **({"ao_games_changed": sum(1 for r in rows if r.get("ao_changing_firings", 0) > 0),
             "truncated": sum(1 for g in res.get("game_end", []) if g.get("outcome") == "truncated")}
-           if ao or lh else {}),
+           if ao or lh or oh else {}),
+        **({f"oh_{k}": sum(r.get(f"oh_{k}", 0) for r in rows) for k in ohr.Tracker.COLUMNS} if oh else {}),
+        **({"oh_games_changed": sum(1 for r in rows if r.get("oh_changed_firings", 0) > 0)} if oh else {}),
         **({f"lh_{k}": sum(r.get(f"lh_{k}", 0) for r in rows) for k in ("decisions", "replaced", "changed", "face_down")}
            if lh else {}),
         **({"lh_stepped_aside": sum(r.get("lh_stepped_aside", 0) for r in rows)} if lh == 2 else {}),
@@ -437,6 +447,9 @@ def record(results: list[dict], th: dict, entry: str, out: Path | None = None, o
         if rss.ARMS[r["arm"]].get("lh"):                 # shop07 LH, shop09 LH2: the decision log, LH arms only
             import lookahead_hand_rule as lhr
             _write_csv(d / "lh_decisions.csv", r["lh_log"], lhr.DECISION_COLUMNS)
+        if rss.ARMS[r["arm"]].get("oh"):                 # shop14: OH's step log, oh-flag arms only
+            import owner_habits_rule as ohr
+            _write_csv(d / "oh_log.csv", r["oh_log"], ohr.LOG_COLUMNS)
         if r["identity"]["flags"].get("shop_swaps"):    # shop08: the agent-swap log, shop_swaps agents only
             import shop_swap_rule as ssr
             _write_csv(d / "swaps.csv", r["swap_log"], ssr.SWAP_COLUMNS)

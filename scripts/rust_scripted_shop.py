@@ -37,6 +37,7 @@ import rust_shop_state as rs3
 import fading_ban_rule as fbr
 import joker_order_rule as jor
 import lookahead_hand_rule as lhr
+import owner_habits_rule as ohr
 import shop_search_rule as sr
 from hand_combos import structural_combos
 
@@ -71,7 +72,11 @@ ARMS = {"A": dict(scripted=False, money=False), "B": dict(scripted=False, money=
         # gates F and J and the Stone preview suppression
         "LH2": dict(scripted=False, money=False, lh=2),
         # shop11 (shop11_plan.md section 2): LH v2 and AO together (hand play from Ante 5, joker order at shop exit)
-        "LH2AO": dict(scripted=False, money=False, lh=2, ao=True)}
+        "LH2AO": dict(scripted=False, money=False, lh=2, ao=True),
+        # shop14 (shop14_plan.md sections 2 and 8; owner_habits_rule): the owner's shop habits OH at the agent's shop
+        # exit, every ante, before AO; OH alone is descriptive, OHAO the primary arm
+        "OH": dict(scripted=False, money=False, oh=True),
+        "OHAO": dict(scripted=False, money=False, oh=True, ao=True)}
 SEQ_ROUNDS, SEQ_HANDS = 3, 3            # stage 2 sequence: 3 rounds x 3 hands, roughly the rest of an ante
 N_HANDS = 32
 # action type ids (jackdaw env/action_space.py; equal ids 0-20 on 0.2.3, stage1.md)
@@ -481,6 +486,8 @@ class ShopController:
         self.af_tracker = fbr.Tracker()                # shop06: AF counters per game (reset by start)
         self.ao = ARMS[arm].get("ao", False)
         self.ao_tracker = jor.Tracker()                # shop07: AO counters and firings per game (reset by start)
+        self.oh = ARMS[arm].get("oh", False)
+        self.oh_tracker = ohr.Tracker()                # shop14: OH counters and step log per game (reset by start)
         self.lh = ARMS[arm].get("lh", False)
         self.lh_player = ((lhr.LookaheadHandV2() if self.lh == 2 else lhr.LookaheadHand()) if self.lh   # shop07 LH; shop09 LH2
                           else None)
@@ -1062,6 +1069,7 @@ def _play_seed(env, model, ctrl: ShopController, seed: int, events: list | None 
     cards_over_8, table_full = 0, 0
     deck_stats = {"steel_played": 0, "steel_held": 0, "first_arcana_visit": None}
     rule_swaps = 0                                   # shop07 AO: scripted swap steps (not agent steps)
+    oh_steps = 0                                     # shop14 OH: scripted rule steps (not agent steps)
     swr = None                                       # shop08: agent-swap readouts (flag on only; flag-off rows unchanged)
     if rw.swaps is not None:
         import shop_swap_rule as ssr
@@ -1144,6 +1152,26 @@ def _play_seed(env, model, ctrl: ShopController, seed: int, events: list | None 
         if swr is not None and decision is None and phase == "shop" and int(a) < len(table) \
                 and int(table[int(a)].action_type) == NEXT_ROUND:
             swr.exit(_sids(snap))                        # shop08: the agent's exit order, before AO
+        if ctrl.oh and decision is None and snap is not None and phase == ohr.PHASE and int(a) < len(table) \
+                and int(table[int(a)].action_type) == NEXT_ROUND:   # shop14 OH: before AO, one firing per exit
+
+            def oh_step(s, fa_oh, _st=[steps]):          # OH's steps in the event stream (rule "OH") and visit stats
+                if events is not None:
+                    events.append(event(s, phase, fa_oh, seed, "OH"))
+                if decisions is not None:
+                    decisions.append((_st[0], phase, None, "OH"))
+                ctrl.record_action(s, phase, fa_oh, "OH")
+                _st[0] += 1
+            oh_fired = ohr.fire(env, rw, seed, steps, len(ctrl.visits), on_step=oh_step)
+            ctrl.oh_tracker.add(oh_fired)
+            steps += oh_fired.steps
+            oh_steps += oh_fired.steps
+            if trace is not None:
+                trace += [(None, sa, h) for sa, h in oh_fired.trace]
+            if oh_fired.steps:                           # NextRound re-resolved from the final table, no policy call
+                table = rw.action_table
+                snap = rs3.snapshot_of(rw.cache)
+                a = ohr.next_round_index(table, env.action_masks())
         if (ctrl.ao or ao_null) and decision is None and snap is not None and int(a) < len(table) \
                 and int(table[int(a)].action_type) == NEXT_ROUND and jor.in_scope(phase, snap.d):
             fired = jor.fire(env, rw, seed, steps, len(ctrl.visits), null=ao_null)   # shop07 AO: one firing per exit
@@ -1232,6 +1260,9 @@ def _play_seed(env, model, ctrl: ShopController, seed: int, events: list | None 
             **({**ctrl.ao_tracker.row_fields(), "engine_steps": steps, "rule_swaps": rule_swaps,
                 "agent_steps": int(info.get("run/agent_steps", -1)), "ao_log": ctrl.ao_tracker.firings}
                if (ctrl.ao or ao_null) else {}),
+            **({**ctrl.oh_tracker.row_fields(), "engine_steps": steps, "rule_swaps": rule_swaps,   # shop14 OH only
+                "agent_steps": int(info.get("run/agent_steps", -1)), "oh_log": ctrl.oh_tracker.log}
+               if ctrl.oh else {}),
             **({**ctrl.lh_player.row_fields(), "agent_steps": int(info.get("run/agent_steps", -1)),
                 "lh_log": ctrl.lh_player.log} if ctrl.lh else {}),
             **({**swr.game_fields(rw.swaps), "engine_steps": steps, "rule_swaps": rule_swaps,
