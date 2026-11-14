@@ -1,4 +1,4 @@
-PR: https://github.com/TylerFlar/jackdaw-balatro/pull/55 (opened 14 Nov 2026, head f79f675, base dev)
+PR: https://github.com/TylerFlar/jackdaw-balatro/pull/55 (opened 14 Nov 2026, head f79f675, base dev) — upstream CI all green (lint, lint-rust, Python 3.12/3.13/3.14, Rust Linux/Windows), awaiting maintainer review
 
 Title: Player view: an opt-in observation without card identities the player hasn't seen
 
