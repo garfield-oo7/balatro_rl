@@ -676,3 +676,8 @@ a candidate "owner-fit" filter for the next pass, fixed from the rule text and n
 - Trio / Family / Tribe on a Pair / Two Pair game: read as "they need Three of a Kind / Four of a Kind / a Flush, so they
   do not fire on Pair / Two Pair play". shop15's fit rule already rejects exactly these three when the most-played hand
   is Pair or Two Pair (Duo fits). Reading to be confirmed with the owner.
+Answers (owner, 14 Nov 2026, about 19:05 SGT): Q1 (Trio / Family / Tribe on Pair / Two Pair play) and Q2 (Baron's deck
+fixing) take the recommendations; Q3: "no mime is not required, before buying baron".
+Rules taken for the Round 17 owner-fit filter: (1) on a game whose most-played hand is Pair or Two Pair, Trio, Family and
+Tribe do not fit and Duo does (already shop15's rule); (2) Baron fits when the deck is smaller than 52 cards or holds 5
+or more Kings; (3) Mime is not required for Baron (at most a plus, not a condition); Flower Pot never fits.
