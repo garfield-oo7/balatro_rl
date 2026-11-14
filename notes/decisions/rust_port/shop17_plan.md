@@ -70,3 +70,18 @@ recorded AO, results sha b3a281f4...). Confirmation (only if triggered, section 
 
 An identity or validity failure is an INVALID RUN until explained (no verdict). A crash resumes from the checkpoint. A
 gate miss gives INADEQUATE EXPOSURE. A result that looks like a loophole goes to the owner before it is recorded.
+
+## 8. Sol plan r1 (AGREE, no must-fix) should-fixes (14 Nov 2026, before any smoke, calibration or panel data)
+
+Review: `rust_port/advisor/shop17_plan_sol_r1.md`. Folded into the build:
+1. The confirmation (910000-910299) is a separate validated dataset: the fresh AO rerun is its comparator, its own
+   interval (never pooled with the panel), its own output and record folders; panel evidence is never overwritten; only
+   the new LH2AO panel cells are recorded (AO is not re-exported).
+2. Equality checks cover hands and events through Ante 4 and throughout games ending before Ante 5, against shop13's
+   recorded AO rows; early-ending LH rows equal AO on every AO field with added LH counters zero; LH2AO identity minus
+   `lh` equals shop13's recorded AO identity and its `lh` block equals shop11's recorded LH2AO (`shop11/results/E11.json`).
+3. The readout states: blinds beaten; a nominal exploratory interval on a reused panel, conditional on the three copies;
+   k = 1 is not campaign-wide coverage. The interval uses the observed panel sd; the calibration gives only the AM1
+   forecast 1.96 x sd(copies-mean paired differences) / sqrt(300). Arm, gate, threshold and trigger stay frozen.
+4. Two decisions from unrounded endpoints: confirmation trigger = valid, gated, clean HELPS; teacher eligibility = that,
+   panel lower end >= 0.17, and a valid, gated, clean confirmation with lower end > 0. Boundary cases in `tests/test_shop17.py`.
