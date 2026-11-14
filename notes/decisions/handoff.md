@@ -1,3 +1,36 @@
+# Handoff (updated 14 Nov 2026 by the shop14 thread mcp:d7bc5196, close)
+
+## Current: shop14 CLOSED: owner's shop habits as test-time rule OH NO MEASURED READING (-0.169 +/- 0.169, upper end +0.000294); next = shop15 (OH component ablation), its own thread
+- What ran: OH (`scripts/owner_habits_rule.py`) on the fixed shop13c_s1-s3 finals, no training: at the agent's own shop
+  exit, before AO: (b) buy the leftmost affordable xMult joker (23-key list, Round 15 Q2), (c) on a full board sell a
+  decaying joker first, else the min `Valuation.remove`, guards J and M; (a) buy and use every affordable Planet for the
+  most-played hand. Arms OHAO (primary), OH, and A/AO reruns that matched shop13's record row for row. Plan
+  `notes/decisions/rust_port/shop14_plan.md` (sections 8 Sol should-fixes, 9 AM1 forecast ~0.2, 10 Baseball correction);
+  Round 15 decided by recommendation (`owner_questions.md`).
+- Result: gate MET (194/213/214 changed games). P = OHAO - AO -0.169 +/- 0.169 (CI -0.338 to +0.000294), per copy
+  -0.10 / -0.23 / -0.18: **NO MEASURED READING**, narrowly (HURTS needs upper < 0). Descriptive: OH - A -0.164 (CI
+  -0.321 to -0.008); OHAO - OH +0.293; Antes 1-4 -0.014; wins 13 vs 8 of 900 (no claim). Post-treatment groups (not
+  effects): any-sale games 510 / -76 paired blinds, xMult without sale 63 / -52, Planet only 48 / -24. OH made 933 xMult
+  buys with 784 sales (581 by valuation, not decaying). Sol plan r1 AGREE, result r1 AGREE (awk recomputation).
+- Evidence: `notes/decisions/rust_port/shop14/results/out/` (readout, validity, verify_pins, E14), build `shop14/build/`
+  (smoke), reviews `advisor/rust_port/shop14_plan_sol_r1.md`, `shop14_eval_sol_r1.md`; data `data/jackdaw_0.2.3/`
+  (shop13c_sK+ov2+shopOH / +shopOHAO rows and shop_baseline folders incl. oh_log.csv). Write-up: entry 54 (main
+  `site/lab_notebook.html#shop14-owner-habits`), Rust card shop14 table, main febe5b76 / 49b8d58d / 07466c13 pushed,
+  both URLs HTTP 200 with shop14; branch README row 6ff04478.
+- Costs measured: build + smoke 14 min (Opus sub-agent); 12-cell panel 38 min at W=9 (about 1.7 s per game).
+- New tools: `scripts/owner_habits_rule.py` (OH, Tracker, config), arms OH / OHAO in `rust_scripted_shop.ARMS`,
+  flag-keyed oh stream/identity/summary/record in `rust_shop_panel.py`, `scripts/shop14_check.py` (verify-pins,
+  expected, validity with control reproduction + prefix identity + OH accounting, record, readout, smoke-report),
+  `tests/test_shop14.py` (24), pipeline `shop14/results_panel.sh`.
+- Next (Sol eval r1 note 8, built-in advisor): do not promote OH as a teacher. shop15 (thread mcp:0e00df25-b445-4485-bdfe-c7d635569786, launched at close) = an ablation of OH's parts on the
+  same shop13c copies against AO: Planets only; xMult buys without sales; xMult with a fit-to-hand condition (a joker
+  whose trigger matches the copy's played hands). **Every variant is fixed on non-panel deals before any panel; nothing
+  is tuned on these 300 deals** (selection after data). Primary frozen before running; minimum checks; reuse OH's code.
+  Round 16 decided by recommendation in its own thread.
+- Machines: Mac `~/jru/shop14_run` (clone at 0154a4dc + results commit) holds the raw results.json (sha in
+  `shop14/results/out/results.sha256`): keep. `~/jru/shop14_work/` (build, pre, smoke, checks, page_writeup) can go.
+  `~/jru/shop10_run`-`shop13_run` kept read-only. `~/jru/wt_launch` untouched. Heartbeat deleted at close.
+
 # Handoff (updated 14 Nov 2026 by the shop13 thread mcp:2be92d77, close)
 
 ## Current: shop13 CLOSED: late-game training starts NO MEASURED READING (+0.084 +/- 0.333); next = shop14 (owner's shop habits as a test-time rule, fixed in Round 14 Q9)
