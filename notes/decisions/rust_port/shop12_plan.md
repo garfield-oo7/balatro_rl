@@ -1,6 +1,6 @@
 # shop12 plan: LH v2 as a hand-play teacher on the shop10v finals (obs v2)
 
-Status: draft for the Sol plan review (14 Nov 2026). Decided under the owner's standing instruction (decide on the
+Status: Sol plan r1 DISAGREE (`advisor/rust_port/shop12_plan_sol_r1.md`; this path: `notes/decisions/rust_port/advisor/shop12_plan_sol_r1.md`): finding 1 (blocking, the hook saved into checkpoints) and findings 2-5 fixed in the build and checked by the smoke (section 5); see section 7. Decided under the owner's standing instruction (decide on the
 recommendation, keep the owner updated); the decisions are in `notes/decisions/owner_questions.md`, "Round 13 (shop12),
 decided by recommendation". Fixed by the owner's Round 10 Q1 rule after shop11's HELPS: teach hand play from LH, a
 teacher and never a reward term.
@@ -71,7 +71,7 @@ shop12t_sK+ov2 shop12c_sK+ov2 --arms A AO`), about 30 min.
   0.305, shop10 0.31), so HELPS needs roughly +0.30, against LH's own test-time +0.42; NO MEASURED READING is the likely
   outcome and is stated before data.
 - **Descriptive (no rule):** arm A (shop12t - shop12c); shop12t+AO minus the recorded shop10v+AO and minus shop11's
-  LH2AO (the teacher's ceiling on the same deals); Antes 1-4 blinds (does imitation hurt early play?); wins and the
+  LH2AO (a reference: the teacher acting at test time on the same deals; LH is a finite-search heuristic, not a bound); Antes 1-4 blinds (does imitation hurt early play?); wins and the
   18+ tail; final-ante histogram; shop action shares (the imitation gradient reaches the shop head through the shared
   latent); agreement by kind (target, kind, play exact; forced vs searched); label kind and changed-label rates by ante.
 - What follows: HELPS -> the next pass builds on shop12t (more labels, DAgger on the student's states, or LH from Ante
@@ -86,9 +86,13 @@ shop12t_sK+ov2 shop12c_sK+ov2 --arms A AO`), about 30 min.
    `MANIFEST_BOUND_RUNS`), `tests/test_shop12.py`. To build: `scripts/shop12_check.py` (pins, validity of the 12 cells,
    record, readout of section 4, after shop11_check's pattern).
 2. Unit tests once on the Mac: `test_shop12.py`, `test_shop11.py`, `test_rs_shop_panel.py`, `test_shop09_lh.py`.
-3. Smoke: record 12 games of copy 1 (deals 319000-319011, outside the production range), then one teacher lane and
-   one control lane at 51,200 steps with gates every 25,600: starts, saves, gates pass, `teacher.jsonl` written, the
-   manifest records the label digest and the obs v2 provenance; the KL calibration of section 3.
+3. Smoke (`shop12/build/smoke.sh` then `smoke2.sh`): record 40 games of copy 1 (deals 319000-319039, outside the
+   production range; 40 so the training part holds at least one batch of 256), then the teacher and the control lane
+   of copy 1 at shop10's smoke profile (102,400 steps, gates every 50,000); the teacher trainer is killed after its
+   first milestone and the lane recovered. `smoke_check.py`: no checkpoint or final carries the hook and each loads as
+   a plain MaskablePPO; one imitation step per PPO update across the recovery; the manifest's two teacher entries
+   equal; the control clean; a recovery with other settings refused before anything is written. The KL calibration of
+   section 3 is computed there and recorded (campaign row) before production.
 4. Production: record 1,800 games (nohup + caffeinate, own process group, status file, completion wake); then the
    six lanes (control and teacher, three at a time); the finals pinned; the panel; validity (12 cells x 300 deals
    once, no masked actions, dead ends or truncations, identities as expected); record; readout; one Sol result review;
@@ -103,3 +107,22 @@ shop12t_sK+ov2 shop12c_sK+ov2 --arms A AO`), about 30 min.
 - A result that looks like a loophole: to the owner before any claim.
 - The Mac: available until the owner withdraws it; a withdrawal stops at a durable point (a finished game, a
   milestone checkpoint or a finished panel cell).
+
+## 7. Sol plan r1 (DISAGREE) and what changed
+
+1. Blocking, the hook in checkpoints: `attach` no longer sets `model.train`. It switches the instance to a subclass of
+   its own class whose `train` runs the class's PPO update and then `teacher_step`; the teacher state lives in a
+   module registry outside the model. SB3's save pickles the instance dict only, so checkpoints and finals are plain
+   MaskablePPO zips; a recovery loads a plain model and attaches once (a second attach raises). Checked by the smoke
+   (section 5.3).
+2. `complete.json` read as a game: the loaders read only `<deal>.json` files (`game_files`) and refuse a deal outside
+   the folder's declared range or on the panel. Tests cover both markers.
+3. The KL probe after PPO's in-place flattening: the probe reshapes each buffer array to (n, *observation shape),
+   valid flattened or not; exercised by the smoke's real training.
+4. Identity: `recording.json` pins the agent, the model's sha256, its flags, the LH v2 configuration, the arm and the
+   deal range; a restart with another identity is refused. A `--resume` must carry the first launch's label digest,
+   coef, steps and batch (or no teacher on a plain run), checked before anything is written (`check_resume_teacher`).
+5. Calibration recorded before production (campaign row); smoke size reconciled (40 games); LH2AO called a reference,
+   not a ceiling. Interpretation limits, carried into the readout and write-up: the loss teaches discard *kind*, not
+   LH's discarded cards, so neither agreement nor HELPS shows the student learned LH's discard search; the CI is deal
+   uncertainty conditional on the three trained copies; wins are reported apart from blinds.

@@ -119,6 +119,34 @@ def _record_chunk(job: tuple) -> dict:
     return {"done": len(todo)}
 
 
+def source_identity(agent: str, first: int, games: int) -> dict:
+    """What a label folder was recorded from: the agent, its model's bytes, the LH v2 configuration, the arm, the deals."""
+    import hashlib
+
+    import lookahead_hand_rule as lhr
+    from rust_shop_panel import agent_row
+    path, flags = agent_row(agent)
+    return {"agent": agent, "model": path, "model_sha256": hashlib.sha256((ROOT / path).read_bytes()).hexdigest(),
+            "flags": flags, "lh": lhr.config_v2(), "arm": "LH2AO", "first": int(first), "games": int(games),
+            "version": VERSION}
+
+
+def game_files(d: str) -> list[Path]:
+    """The game files of a label folder (`<deal>.json`), each deal inside the folder's declared range and outside the
+    panel; recording.json and complete.json are not games (Sol plan r1 finding 2)."""
+    rec = json.loads((Path(d) / "recording.json").read_text())
+    lo, hi = int(rec["first"]), int(rec["first"]) + int(rec["games"])
+    out = []
+    for p in sorted(Path(d).glob("*.json")):
+        if not p.stem.isdigit():
+            continue
+        deal = int(p.stem)
+        if not lo <= deal < hi or deal in PANEL:
+            raise SystemExit(f"{p}: deal {deal} outside the declared range {lo}-{hi - 1} or on the panel")
+        out.append(p)
+    return out
+
+
 def record(args) -> None:
     from concurrent.futures import ProcessPoolExecutor
 
@@ -129,8 +157,11 @@ def record(args) -> None:
         raise SystemExit(f"label deals overlap the panel: {bad[:5]}")
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
-    (out / "recording.json").write_text(json.dumps({"agent": args.agent, "first": args.first, "games": args.games,
-                                                    "arm": "LH2AO", "version": VERSION}))
+    ident = source_identity(args.agent, args.first, args.games)
+    rj = out / "recording.json"
+    if rj.exists() and json.loads(rj.read_text()) != ident:          # Sol plan r1 finding 4
+        raise SystemExit(f"{rj}: another recording (agent, model bytes, LH config or range) is in this folder; use a new --out")
+    rj.write_text(json.dumps(ident, sort_keys=True))
     workers = resolve_workers(args.workers)
     chunks = [deals[i:i + args.chunk] for i in range(0, len(deals), args.chunk)]
     t0 = time.time()
@@ -146,9 +177,8 @@ def record(args) -> None:
 def load_meta(dirs: list[str]) -> list[dict]:
     games = []
     for d in dirs:
-        for p in sorted(Path(d).glob("*.json")):
-            if p.name != "recording.json":
-                games.append(json.loads(p.read_text()))
+        for p in game_files(d):
+            games.append(json.loads(p.read_text()))
     return games
 
 
@@ -204,6 +234,7 @@ def summary(args) -> dict:
 # ================================================================================================ training side
 HELDOUT_MOD = 10                                     # deal % 10 == 9: held out (agreement only, never trained on)
 TEACHER_TAG = 1212                                   # first entry of the BC batch generator's seed
+DEFAULT_COEF, DEFAULT_STEPS, DEFAULT_BATCH = 1.0, 1, 256          # plan section 3 (the lanes pass them explicitly)
 
 
 def is_heldout(deal: int) -> bool:
@@ -216,9 +247,7 @@ def load_labels(dirs: list[str], heldout: bool, kinds: tuple = USED) -> dict:
     obs: dict[str, list] = {}
     mask, types, label, kind, deal, ante = [], [], [], [], [], []
     for d in dirs:
-        for p in sorted(Path(d).glob("*.json")):
-            if p.name == "recording.json":
-                continue
+        for p in game_files(d):
             g = json.loads(p.read_text())
             if is_heldout(g["deal"]) != heldout or not g["n"]:
                 continue
@@ -301,62 +330,89 @@ def agreement(policy, data: dict, size: int = 512) -> dict:
     return out
 
 
-def attach(model, dirs: list[str], coef: float, steps: int, batch: int, seed: int, log_path: Path) -> dict:
-    """After every PPO update (`model.train`), `steps` imitation steps: each minimises coef x mean(-log pi(LH's label))
-    over `batch` training labels (`teacher_nll`), through `policy.get_distribution` (the menu bias and the slot and shop heads
-    included), on the PPO optimizer with PPO's gradient clip. Batches come from np.random.default_rng([TEACHER_TAG,
-    seed, num_timesteps]), so a recovery from a milestone replays them; no global generator is touched. Logged per
-    update: the cross-entropy, the batch agreement, and the KL(before || after) of the imitation steps on 512 states
-    of the rollout just trained on; held-out agreement every 20 updates. Without --teacher-labels nothing is attached
-    and the trainer is the plain one."""
+_TEACHERS: dict[int, dict] = {}                      # id(model) -> teacher state; never an attribute of the model, so
+                                                     # SB3's save (which pickles the instance dict) never sees it
+
+
+def _flat(v: np.ndarray, n: int, shape: tuple) -> np.ndarray:
+    """A rollout-buffer array as (n, *shape), whether PPO's `get` has already flattened it in place or not (Sol plan
+    r1 finding 3: after train() the dict buffer is (buffer_size * n_envs, *shape))."""
+    return v.reshape(n, *shape)
+
+
+def teacher_step(model) -> dict:
+    """The imitation step(s) after one PPO update of `model` (the state `attach` registered for it)."""
     import torch as th
+    t = _TEACHERS[id(model)]
+    train, held = t["train"], t["held"]
+    pol = model.policy
+    pol.set_training_mode(True)
+    rng = np.random.default_rng([TEACHER_TAG, int(t["seed"]), int(model.num_timesteps)])
+    rb = model.rollout_buffer
+    n_rb = rb.buffer_size * rb.n_envs
+    probe = rng.choice(n_rb, size=min(512, n_rb), replace=False)
+    spaces = model.observation_space.spaces
+    p_obs = {k: th.as_tensor(_flat(v, n_rb, spaces[k].shape)[probe], device=model.device) for k, v in rb.observations.items()}
+    p_mask = rb.action_masks.reshape(n_rb, -1)[probe]
+    with th.no_grad():
+        before = th.log_softmax(pol.get_distribution(p_obs, action_masks=p_mask).distribution.logits, -1)
+    ces, accs = [], []
+    for _ in range(t["steps"]):
+        idx = rng.choice(train["n"], size=t["batch"], replace=False)
+        obs, mask = _tensors(model.device, train, idx)
+        dist = pol.get_distribution(obs, action_masks=mask)
+        lab = th.as_tensor(train["label"][idx], device=model.device)
+        ce = teacher_nll(dist.distribution.logits, th.as_tensor(train["types"][idx], device=model.device), lab).mean()
+        pol.optimizer.zero_grad()
+        (t["coef"] * ce).backward()
+        th.nn.utils.clip_grad_norm_(pol.parameters(), model.max_grad_norm)
+        pol.optimizer.step()
+        ces.append(float(ce))
+        g = dist.distribution.probs.argmax(-1).detach().cpu().numpy()
+        accs.append(float(_hits(g, train["types"][idx], train["label"][idx])["target"].mean()))
+    with th.no_grad():
+        after = th.log_softmax(pol.get_distribution(p_obs, action_masks=p_mask).distribution.logits, -1)
+        kl = float((before.exp() * (before - after)).sum(-1).mean())
+    t["updates"] += 1
+    rec = {"num_timesteps": int(model.num_timesteps), "steps": len(ces), "ce": round(float(np.mean(ces)), 5),
+           "acc_batch": round(float(np.mean(accs)), 4), "kl_rollout": kl}
+    if t["updates"] % 20 == 1 and held["n"]:
+        pol.set_training_mode(False)
+        rec["heldout"] = agreement(pol, held)
+    for k in ("ce", "acc_batch", "kl_rollout"):
+        model.logger.record(f"teacher/{k}", rec[k])
+    with open(t["log"], "a") as f:
+        f.write(json.dumps(rec) + "\n")
+    return rec
+
+
+def attach(model, dirs: list[str], coef: float, steps: int, batch: int, seed: int, log_path: Path) -> dict:
+    """After every PPO update, `steps` imitation steps (`teacher_step`): each minimises coef x mean(`teacher_nll`) over
+    `batch` training labels, through `policy.get_distribution` (the menu bias and the slot and shop heads included), on
+    the PPO optimizer with PPO's gradient clip. Batches come from np.random.default_rng([TEACHER_TAG, seed,
+    num_timesteps]), so a recovery from a milestone replays them; no global generator is touched. Logged per update:
+    the loss, the batch agreement, and the KL(before || after) of the imitation steps on 512 states of the rollout just
+    trained on; held-out agreement every 20 updates.
+
+    The hook is a subclass of the model's own class whose `train` calls the class's PPO `train` and then
+    `teacher_step`; the instance's class is switched to it, and the teacher state lives in `_TEACHERS`, outside the
+    model. SB3's save pickles neither (the class is not saved; the instance dict holds nothing new), so checkpoints and
+    the final are plain MaskablePPO zips, and a recovery loads a plain model and attaches afresh (Sol plan r1 finding
+    1). Without --teacher-labels nothing is attached and the trainer is the plain one."""
+    if id(model) in _TEACHERS or getattr(type(model), "_teacher", False):
+        raise RuntimeError("attach: this model already has a teacher")
     train, held = load_labels(dirs, heldout=False), load_labels(dirs, heldout=True)
     if train["n"] < batch:
         raise SystemExit(f"--teacher-labels: {train['n']} training labels, fewer than one batch ({batch})")
-    orig = model.train
-    state = {"updates": 0}
+    base = type(model)
 
-    def teacher_train() -> None:
-        orig()
-        pol = model.policy
-        pol.set_training_mode(True)
-        rng = np.random.default_rng([TEACHER_TAG, int(seed), int(model.num_timesteps)])
-        rb = model.rollout_buffer
-        n_rb = rb.buffer_size * rb.n_envs
-        probe = rng.choice(n_rb, size=min(512, n_rb), replace=False)
-        p_obs = {k: th.as_tensor(v.reshape(n_rb, *v.shape[2:])[probe], device=model.device) for k, v in rb.observations.items()}
-        p_mask = rb.action_masks.reshape(n_rb, -1)[probe]
-        with th.no_grad():
-            before = th.log_softmax(pol.get_distribution(p_obs, action_masks=p_mask).distribution.logits, -1)
-        ces, accs = [], []
-        for _ in range(steps):
-            idx = rng.choice(train["n"], size=batch, replace=False)
-            obs, mask = _tensors(model.device, train, idx)
-            dist = pol.get_distribution(obs, action_masks=mask)
-            lab = th.as_tensor(train["label"][idx], device=model.device)
-            ce = teacher_nll(dist.distribution.logits, th.as_tensor(train["types"][idx], device=model.device), lab).mean()
-            pol.optimizer.zero_grad()
-            (coef * ce).backward()
-            th.nn.utils.clip_grad_norm_(pol.parameters(), model.max_grad_norm)
-            pol.optimizer.step()
-            ces.append(float(ce))
-            g = dist.distribution.probs.argmax(-1).detach().cpu().numpy()
-            accs.append(float(_hits(g, train["types"][idx], train["label"][idx])["target"].mean()))
-        with th.no_grad():
-            after = th.log_softmax(pol.get_distribution(p_obs, action_masks=p_mask).distribution.logits, -1)
-            kl = float((before.exp() * (before - after)).sum(-1).mean())
-        state["updates"] += 1
-        rec = {"num_timesteps": int(model.num_timesteps), "ce": round(float(np.mean(ces)), 5),
-               "acc_batch": round(float(np.mean(accs)), 4), "kl_rollout": kl}
-        if state["updates"] % 20 == 1 and held["n"]:
-            pol.set_training_mode(False)
-            rec["heldout"] = agreement(pol, held)
-        for k in ("ce", "acc_batch", "kl_rollout"):
-            model.logger.record(f"teacher/{k}", rec[k])
-        with open(log_path, "a") as f:
-            f.write(json.dumps(rec) + "\n")
+    def _train(self) -> None:
+        base.train(self)
+        teacher_step(self)
 
-    model.train = teacher_train
+    model.__class__ = type(f"Teacher{base.__name__}", (base,), {"train": _train, "_teacher": True})
+    _TEACHERS[id(model)] = {"train": train, "held": held, "coef": float(coef), "steps": int(steps), "batch": int(batch),
+                            "seed": int(seed), "log": Path(log_path), "updates": 0}
     return {"dirs": list(dirs), "digest": labels_digest(dirs), "coef": coef, "steps": steps, "batch": batch,
             "n_train": train["n"], "n_heldout": held["n"], "heldout_rule": f"deal % {HELDOUT_MOD} == {HELDOUT_MOD - 1}",
             "kinds": list(USED), "version": VERSION}

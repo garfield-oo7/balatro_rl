@@ -336,7 +336,7 @@ def build_parser() -> argparse.ArgumentParser:
     # term. Absent from args unless given, so plain manifests are unchanged and the plain trainer runs as before.
     p.add_argument("--teacher-labels", nargs="+", default=argparse.SUPPRESS, help="shop12: label folders from lh_teacher.py record")
     p.add_argument("--teacher-coef", type=float, default=argparse.SUPPRESS, help="shop12: weight of the imitation loss (default 1.0)")
-    p.add_argument("--teacher-steps", type=int, default=argparse.SUPPRESS, help="shop12: imitation steps per PPO update (default 2)")
+    p.add_argument("--teacher-steps", type=int, default=argparse.SUPPRESS, help="shop12: imitation steps per PPO update (default 1)")
     p.add_argument("--teacher-batch", type=int, default=argparse.SUPPRESS, help="shop12: labels per imitation step (default 256)")
     return p
 
@@ -438,6 +438,28 @@ def obs_version(args) -> str:
     """shop09: the run's obs version. `--obs-version` defaults to argparse.SUPPRESS, so a run that does not pass it has
     no `obs_version` in `vars(args)` and its manifest stays byte-for-byte as before (v1 by absence)."""
     return getattr(args, "obs_version", "v1")
+
+
+def check_resume_teacher(p, args, old_manifest: dict) -> None:
+    """shop12 (Sol plan r1 finding 4): a recovery keeps the first launch's teacher exactly (labels digest, coef, steps,
+    batch) or its absence; refused before anything is written."""
+    first = (old_manifest.get("teacher") or [None])[0]
+    has = hasattr(args, "teacher_labels")
+    if first is None and not has:
+        return
+    if first is None or not has:
+        p.error("--resume: the teacher flags must match the first launch (present in both or in neither)")
+    import lh_teacher
+    now = {"digest": lh_teacher.labels_digest(args.teacher_labels), **teacher_settings(args)}
+    bad = {k: (first[k], now[k]) for k in now if first[k] != now[k]}
+    if bad:
+        p.error(f"--resume: teacher settings differ from the first launch: {bad}")
+
+
+def teacher_settings(args) -> dict:
+    import lh_teacher
+    return {"coef": getattr(args, "teacher_coef", lh_teacher.DEFAULT_COEF), "steps": getattr(args, "teacher_steps", lh_teacher.DEFAULT_STEPS),
+            "batch": getattr(args, "teacher_batch", lh_teacher.DEFAULT_BATCH)}
 
 
 def check_resume_obs_version(p, args, old_manifest: dict) -> None:
@@ -579,6 +601,7 @@ def main() -> None:
     if args.resume and (out / "manifest.json").exists():
         old_manifest = json.loads((out / "manifest.json").read_text())   # kept: a recovery appends, never overwrites
         check_resume_obs_version(p, args, old_manifest)
+        check_resume_teacher(p, args, old_manifest)
     if args.init_from:
         manifest["init_from"] = {"path": args.init_from, "sha256": zip_sha256(args.init_from)}
     if args.shop != "none" and not manifest["git_commit"]:
@@ -626,11 +649,18 @@ def main() -> None:
         remaining = args.timesteps
     if hasattr(args, "teacher_labels"):                  # shop12: the imitation step after every PPO update
         import lh_teacher
-        teach = lh_teacher.attach(model, args.teacher_labels, getattr(args, "teacher_coef", 1.0), getattr(args, "teacher_steps", 2),
-                                  getattr(args, "teacher_batch", 256), args.seed, out / "teacher.jsonl")
+        ts = teacher_settings(args)
+        teach = lh_teacher.attach(model, args.teacher_labels, ts["coef"], ts["steps"], ts["batch"], args.seed, out / "teacher.jsonl")
+        first = (manifest.get("teacher") or [None])[0]
+        if first is not None and any(first[k] != teach[k] for k in ("digest", "coef", "steps", "batch")):
+            raise SystemExit(f"--teacher-*: a recovery must use the first launch's labels and settings ({first}), not {teach}")
+        if args.resume and first is None:
+            raise SystemExit("--teacher-labels on --resume of a run that trained without a teacher")
         manifest.setdefault("teacher", []).append({**teach, "at": int(model.num_timesteps)})
         (out / "manifest.json").write_text(json.dumps(manifest, indent=2))
         print(f"teacher: {teach['n_train']} training labels, {teach['n_heldout']} held out, digest {teach['digest'][:12]}")
+    elif manifest.get("teacher"):
+        raise SystemExit("this run trained with a teacher: a recovery needs the same --teacher-* flags")
     callbacks = [
         stats_callback(dead_end_log=out / "dead_ends.jsonl"),
     ]

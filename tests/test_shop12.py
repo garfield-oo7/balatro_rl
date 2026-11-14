@@ -41,6 +41,10 @@ def _write_game(out: Path, deal: int, kinds: list[str]):
                      "a_net": 0, "net_type": 0, "lh_type": 0, "reason": "gate_f" if k == "aside" else "", "options": opts,
                      "best": [[0], 1.0], "seed": deal, "step": i, "k": i, "ante": 5 + i % 3, "blind_key": "", "need": 1,
                      "hands_left": 1, "discards_left": 1})
+    rj = out / "recording.json"
+    if not rj.exists():                              # the folder's declared range (the loaders check it)
+        rj.write_text(json.dumps({"first": 311000, "games": 100}))
+        (out / "complete.json").write_text(json.dumps({"games": 100, "first": 311000}))
     lt.save_game(out, deal, recs, {"blinds": 15}, 1.0)
     return n
 
@@ -60,6 +64,32 @@ def test_save_load_split_and_kinds(tmp_path):
     d1 = lt.labels_digest([str(tmp_path)])
     _write_game(tmp_path, 311002, kinds)
     assert lt.labels_digest([str(tmp_path)]) != d1
+
+
+def test_loaders_skip_markers_and_refuse_out_of_range(tmp_path):
+    _write_game(tmp_path, 311000, ["forced"])
+    assert [p.name for p in lt.game_files(str(tmp_path))] == ["311000.json"]   # recording.json / complete.json skipped
+    assert lt.load_labels([str(tmp_path)], heldout=False)["n"] == 1
+    _write_game(tmp_path, 311200, ["forced"])                                   # outside 311000-311099
+    with pytest.raises(SystemExit, match="outside"):
+        lt.load_labels([str(tmp_path)], heldout=False)
+
+
+def test_resume_teacher_settings(tmp_path):
+    import train_ppo_baseline as tp
+    _write_game(tmp_path, 311000, ["forced"])
+    p = tp.build_parser()
+    a = p.parse_args(["--resume", "c.zip", "--teacher-labels", str(tmp_path), "--teacher-coef", "1.0", "--teacher-steps", "1",
+                      "--teacher-batch", "256"])
+    first = {"digest": lt.labels_digest([str(tmp_path)]), "coef": 1.0, "steps": 1, "batch": 256}
+    tp.check_resume_teacher(p, a, {"teacher": [first]})                         # the same: accepted
+    with pytest.raises(SystemExit):
+        tp.check_resume_teacher(p, a, {"teacher": [{**first, "coef": 0.5}]})    # other settings
+    with pytest.raises(SystemExit):
+        tp.check_resume_teacher(p, a, {})                                       # teacher on a plain run
+    with pytest.raises(SystemExit):
+        tp.check_resume_teacher(p, p.parse_args(["--resume", "c.zip"]), {"teacher": [first]})   # teacher dropped
+    tp.check_resume_teacher(p, p.parse_args(["--resume", "c.zip"]), {})        # plain on plain
 
 
 def test_record_refuses_panel_deals(tmp_path):
