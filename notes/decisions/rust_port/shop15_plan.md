@@ -140,7 +140,7 @@ the refactor check: A, AO, OH, OHAO equal shop14's smoke): forecast half-width z
 - Build incident: the build sub-agent once typed a `python3 -` command on the Linux box with no input (nothing computed);
   a breach of the no-python rule, logged; all computation ran on the Mac.
 
-## 10. Result and Sol result r1 (AGREE) should-fixes (14 Nov 2026, about 19:55 SGT)
+## 10. Result and Sol result r1 (AGREE) should-fixes (14 Nov 2026, 19:38 SGT, commit 9a9eee94)
 `advisor/shop15_eval_sol_r1.md` (awk recomputation agrees). All four primaries NO MEASURED READING, gates met.
 - **S3 PAO's forecast missed.** AM1 forecast 0.070; observed Bonferroni half-width 0.134 (paired sd 0.489 on the
   calibration deals vs 0.930 on the panel). Inference uses the observed interval; effects near 0.07 are not ruled out.

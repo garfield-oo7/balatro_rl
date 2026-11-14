@@ -125,7 +125,7 @@ needs joker swaps during `selecting_hand`, which the wrapper masks (shop-only re
 candidate for a later pass after shop reordering; never a reward term. Recorded here because round 8 Q3 said so and it
 was missing (shop08 facts section 6).
 
-## Obelisk: build a lead, then play everything except the most-played hand (owner, 14 Nov 2026, about 19:20 SGT)
+## Obelisk: build a lead, then play everything except the most-played hand (owner, 14 Nov 2026, about 18:53 SGT; recorded 69138e8e 18:54 SGT)
 "After first picking it up, if you have not just been playing just one hand the entire game, then play your most played
 hand for a bit, and then when you have a buffer of around 10 hands over the second most played hand then you stop and
 start playing all other hands, except the most played hand to get the max value out of Obelisk; this depends a little on
@@ -139,12 +139,12 @@ games per copy hold Obelisk under AO, 13-16 under OH+AO, far below a 30-game gat
 cannot be read on the 300-deal panel alone. Candidate uses: a hand-play feature (lead of the top hand type, Obelisk
 held), a teacher rule in a scenario set of Obelisk games, or an Obelisk "not fitting" filter in the buy rule. Never a
 reward term.
-Follow-up (owner, 14 Nov 2026, about 19:30 SGT): the lead can be smaller, depending on the ante Obelisk is picked up in:
+Follow-up (owner, 14 Nov 2026, about 18:57 SGT; recorded 2c225b6b): the lead can be smaller, depending on the ante Obelisk is picked up in:
 "even 6-7 works in the late ante" (fewer hands left to play, so a smaller buffer lasts). Rule taken for any Obelisk
 rule or feature: the buffer scales with the hands left in the run (about 10 early, 6-7 late), not a fixed 10. Measured
 (same data, descriptive): lead >= 6 on 4% of Obelisk hands in Antes 1-5 and 5% in Ante 6+ under AO (6% / 13% under
 OH+AO): even the late-ante buffer is rarely there.
-Owner instruction (14 Nov 2026, about 19:35 SGT): "see how it progresses in the next few rounds and if we have to fix the
+Owner instruction (14 Nov 2026, about 18:59 SGT; recorded c27995bf): "see how it progresses in the next few rounds and if we have to fix the
 behaviour for this later on". Rule taken: every pass from shop15 on reports a descriptive Obelisk line in its readout
 (games holding Obelisk per copy; hands with Obelisk held; share that are the most-played hand vs the same antes without
 it; share with lead >= 6 and >= 10 by Antes 1-5 / 6+; Obelisk xMult on boards). Not fixed now; if after a few passes the

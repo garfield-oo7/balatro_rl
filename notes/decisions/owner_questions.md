@@ -662,7 +662,7 @@ them. Everything is fixed from the rule text, the engine and non-panel deals (90
 | 7 | Controls | **Rerun AO (3 cells) and require all its game and blind rows equal to shop13's recorded AO (results.json sha b3a281f4...); prefix identity of each arm against AO; OH and OHAO identities and outputs unchanged by the refactor (smoke check against shop14's smoke)**; rerun A too | As recommended; A is not needed (every arm carries AO) |
 | 8 | Descriptive readouts | **FSAO - FAO (sale step), FAO - XAO (fit), each arm minus recorded OHAO, Antes 1-4, wins, components, Baseball Card holding (games and blinds held), candidate-level guard-J exclusions in FSAO**; fewer | As recommended. The arms need not add up to OH's -0.169 (Planets spend what xMult leaves; Constellation scales with Planets) |
 
-### Round 16 follow-up: which xMult jokers the owner picks up (owner, 14 Nov 2026, about 18:55 SGT, in the shop15 thread)
+### Round 16 follow-up: which xMult jokers the owner picks up (owner, 14 Nov 2026, about 18:48 SGT, in the shop15 thread; recorded 40cddd75 18:49 SGT)
 "I actually never take flowerpot, I take baron, if I have a good deck fixing going (either shorter deck) or more king
 available in my deck, and a mime with. Baron is a very good run. Lastly, if we are just playing pair/two pair, then take
 trio, family and tribe are good mult jokers since trio -> 3 of a kind to trigger, family -> 4 of a kind, tribe -> need to
@@ -676,7 +676,7 @@ a candidate "owner-fit" filter for the next pass, fixed from the rule text and n
 - Trio / Family / Tribe on a Pair / Two Pair game: read as "they need Three of a Kind / Four of a Kind / a Flush, so they
   do not fire on Pair / Two Pair play". shop15's fit rule already rejects exactly these three when the most-played hand
   is Pair or Two Pair (Duo fits). Reading to be confirmed with the owner.
-Answers (owner, 14 Nov 2026, about 19:05 SGT): Q1 (Trio / Family / Tribe on Pair / Two Pair play) and Q2 (Baron's deck
+Answers (owner, 14 Nov 2026, about 18:50 SGT; recorded e6deade0): Q1 (Trio / Family / Tribe on Pair / Two Pair play) and Q2 (Baron's deck
 fixing) take the recommendations; Q3: "no mime is not required, before buying baron".
 Rules taken for the Round 17 owner-fit filter: (1) on a game whose most-played hand is Pair or Two Pair, Trio, Family and
 Tribe do not fit and Duo does (already shop15's rule); (2) Baron fits when the deck is smaller than 52 cards or holds 5
