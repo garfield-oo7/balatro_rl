@@ -1020,7 +1020,7 @@ def _sids(snap) -> list[int] | None:
 
 def play_seed(env, model, ctrl: ShopController, seed: int, events: list | None = None,
               decisions: list | None = None, offers: list | None = None, trace: list | None = None,
-              offer_log: list | None = None, ao_null: bool = False) -> dict:
+              offer_log: list | None = None, ao_null: bool = False, lh_sink: list | None = None) -> dict:
     """One game (`_play_seed`); the inner env's step cap, which AO's swaps raise by one each, is restored afterwards
     whatever happens (shop07 plan section 3: rule swaps never consume the 600-step cap). `ao_null` (tests only): the
     AO firing points swap joker 0 right then back left instead of the rule (the blast-radius identity check)."""
@@ -1028,14 +1028,14 @@ def play_seed(env, model, ctrl: ShopController, seed: int, events: list | None =
     inner = run_wrapper_of(env).env._inner  # noqa: SLF001
     cap = inner._max_steps  # noqa: SLF001
     try:
-        return _play_seed(env, model, ctrl, seed, events, decisions, offers, trace, offer_log, ao_null)
+        return _play_seed(env, model, ctrl, seed, events, decisions, offers, trace, offer_log, ao_null, lh_sink)
     finally:
         inner._max_steps = cap  # noqa: SLF001
 
 
 def _play_seed(env, model, ctrl: ShopController, seed: int, events: list | None = None,
                decisions: list | None = None, offers: list | None = None, trace: list | None = None,
-               offer_log: list | None = None, ao_null: bool = False) -> dict:
+               offer_log: list | None = None, ao_null: bool = False, lh_sink: list | None = None) -> dict:
     """scripted_shop.play_seed on 0.2.3: one game; the controller acts in the shop phases (C, D...) or restricts the
     model's mask (B); the model acts everywhere else. Returns the run's row. The decision's snapshot is read once
     (`snapshot_of` through the wrappers' StateCache) only where 42404f6's code read `raw`: the shop phases, the
@@ -1118,7 +1118,10 @@ def _play_seed(env, model, ctrl: ShopController, seed: int, events: list | None 
                     iso, t_lh, k_lh = isolation_state(rw), time.perf_counter(), ctrl.lh_player.k
                     a_lh = ctrl.lh_player.choose(rw, d_lh, table, m)
                     assert isolation_state(rw) == iso, f"LH changed the live game or a generator (seed {seed}, step {steps})"
-                    if a_lh is not None:                 # shop09 LH v2: None = stepped aside, the network's choice stands
+                    if lh_sink is not None:              # shop12: teacher labels (scripts/lh_teacher.py); read-only
+                        import lh_teacher
+                        lh_sink.append(lh_teacher.label_record(obs, m, table, int(a), a_lh, ctrl.lh_player, seed, steps, k_lh, d_lh))
+                    if a_lh is not None:                # shop09 LH v2: None = stepped aside, the network's choice stands
                         assert m[a_lh], f"LH chose an action outside the agent's mask (seed {seed}, step {steps})"
                         ctrl.lh_player.note(seed, steps, k_lh, d_lh, table, int(a), a_lh, time.perf_counter() - t_lh)
                         if a_lh != int(a):
