@@ -582,7 +582,7 @@ may overrule at any time. Plan: `notes/decisions/rust_port/shop12_plan.md`. Fact
 to do is at the same time try to find x mult jokers, even if they are scaling since that is probably what is missing from
 the run." Asked for example lost runs; given from shop10's recorded panel (shop10v_sK + AO), `rust_port/shop12/owner_play/`:
 of 900 games, 517 end lost in Ante 5-6; of those, 191 (37%) hold any joker from a hand-written list of about 35 xMult
-jokers at the end, and 184 (36%) ever bought or used a Planet for their most-played hand type. Rule taken (refining, not
+jokers at the end (a lower bound: the list misses at least Baseball Card, an xMult joker), and 184 (36%) ever bought or used a Planet for their most-played hand type. Rule taken (refining, not
 a reward term): the owner's two shop habits, "level the hand you play most" and "find an xMult joker, scaling ones too",
 are candidate features, teacher rules or scripted baselines for a later pass; they go to the next questions round as
 options (for example a scripted shop rule measured at test time like AO, before any training).
