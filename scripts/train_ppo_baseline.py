@@ -332,10 +332,21 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--obs-version", choices=("v1", "v2"), default=argparse.SUPPRESS,
                    help="shop09: v2 = the public observation (native public.rs, the mirror of scripts/public_view.py) and the "
                    "S9 table seed at every reset; needs --native. Default v1 (absent from args, so v1 manifests are unchanged)")
+    # shop12 (scripts/lh_teacher.py): LH v2 labels as an auxiliary imitation loss after every PPO update; never a reward
+    # term. Absent from args unless given, so plain manifests are unchanged and the plain trainer runs as before.
+    p.add_argument("--teacher-labels", nargs="+", default=argparse.SUPPRESS, help="shop12: label folders from lh_teacher.py record")
+    p.add_argument("--teacher-coef", type=float, default=argparse.SUPPRESS, help="shop12: weight of the imitation loss (default 1.0)")
+    p.add_argument("--teacher-steps", type=int, default=argparse.SUPPRESS, help="shop12: imitation steps per PPO update (default 2)")
+    p.add_argument("--teacher-batch", type=int, default=argparse.SUPPRESS, help="shop12: labels per imitation step (default 256)")
     return p
 
 
 def check_args(p: argparse.ArgumentParser, args) -> None:
+    teacher = [f for f in ("teacher_coef", "teacher_steps", "teacher_batch") if hasattr(args, f)]
+    if teacher and not hasattr(args, "teacher_labels"):
+        p.error("--teacher-coef/-steps/-batch need --teacher-labels")
+    if hasattr(args, "teacher_labels") and not (args.resume or args.init_from):
+        p.error("--teacher-labels needs --init-from or --resume (shop12 continues trained copies)")
     if args.native:
         bad = [f for f, on in (("--raw", args.raw), ("--legacy-encoding", args.legacy_encoding), ("--hand-features", args.hand_features),
                                 ("--scored-menu", args.scored_menu), ("--shop C", args.shop != "none"), ("--shop-pool", bool(args.shop_pool)))
@@ -613,6 +624,13 @@ def main() -> None:
             policy_kwargs=policy_kwargs_of(args) or None,
         )
         remaining = args.timesteps
+    if hasattr(args, "teacher_labels"):                  # shop12: the imitation step after every PPO update
+        import lh_teacher
+        teach = lh_teacher.attach(model, args.teacher_labels, getattr(args, "teacher_coef", 1.0), getattr(args, "teacher_steps", 2),
+                                  getattr(args, "teacher_batch", 256), args.seed, out / "teacher.jsonl")
+        manifest.setdefault("teacher", []).append({**teach, "at": int(model.num_timesteps)})
+        (out / "manifest.json").write_text(json.dumps(manifest, indent=2))
+        print(f"teacher: {teach['n_train']} training labels, {teach['n_heldout']} held out, digest {teach['digest'][:12]}")
     callbacks = [
         stats_callback(dead_end_log=out / "dead_ends.jsonl"),
     ]

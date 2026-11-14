@@ -28,12 +28,21 @@ VERSION = 1
 PLAY, DISCARD = 0, 1
 
 
+def _types(table: list, n: int) -> np.ndarray:
+    """The action type of every table slot (-1 past the table): the loss tells a play label from a discard label."""
+    t = np.full(n, -1, dtype=np.int8)
+    for j, fa in enumerate(table[:n]):
+        t[j] = int(fa.action_type)
+    return t
+
+
 def label_record(obs: dict, mask, table: list, a_net: int, a_lh, lh, seed: int, step: int, k: int, d: dict) -> dict:
     """One routed decision. `lh` is the LookaheadHandV2 after `choose` (last_reason, last_options, last_best)."""
     cr = d["current_round"]
     opts = [(kind, list(map(int, t)), float(v)) for (kind, t), v in (lh.last_options or [])]
     return {"obs": {key: np.array(v, copy=True) for key, v in obs.items()},
             "mask": np.array(mask, dtype=bool, copy=True),
+            "types": _types(table, len(mask)),
             "a_net": int(a_net), "a_lh": -1 if a_lh is None else int(a_lh),
             "net_type": int(table[a_net].action_type),
             "lh_type": -1 if a_lh is None else int(table[int(a_lh)].action_type),
@@ -68,10 +77,11 @@ def save_game(out: Path, deal: int, recs: list[dict], row: dict, seconds: float)
     arrays = {f"obs_{key}": np.stack([r["obs"][key] for r in recs]) for key in keys}
     if recs:
         arrays["mask"] = np.stack([r["mask"] for r in recs])
+        arrays["types"] = np.stack([r["types"] for r in recs])
         arrays["a_lh"] = np.array([r["a_lh"] for r in recs], dtype=np.int64)
         arrays["a_net"] = np.array([r["a_net"] for r in recs], dtype=np.int64)
     np.savez_compressed(out / f"{deal}.npz", **arrays)
-    meta = [{k: v for k, v in r.items() if k not in ("obs", "mask")} | {"label_kind": label_kind(r)} for r in recs]
+    meta = [{k: v for k, v in r.items() if k not in ("obs", "mask", "types")} | {"label_kind": label_kind(r)} for r in recs]
     tmp = out / f"{deal}.json.tmp"
     tmp.write_text(json.dumps({"version": VERSION, "deal": deal, "n": len(recs), "decisions": meta,
                                "blinds": row.get("blinds_beaten", row.get("blinds")), "seconds": round(seconds, 2)}))
@@ -127,6 +137,10 @@ def record(args) -> None:
     with ProcessPoolExecutor(workers, initializer=cap_torch_threads, initargs=(1,)) as pool:
         for n, r in enumerate(pool.map(_record_chunk, [(args.agent, c, str(out)) for c in chunks]), 1):
             print(f"[record] chunk {n}/{len(chunks)} +{r['done']} games, {time.time() - t0:.0f}s", flush=True)
+    missing = [s for s in deals if not (out / f"{s}.json").exists()]
+    if missing:
+        raise SystemExit(f"recording incomplete: {len(missing)} deals missing")
+    (out / "complete.json").write_text(json.dumps({"games": len(deals), "first": args.first}))   # the lanes need it
 
 
 def load_meta(dirs: list[str]) -> list[dict]:
@@ -187,6 +201,180 @@ def summary(args) -> dict:
     return s
 
 
+# ================================================================================================ training side
+HELDOUT_MOD = 10                                     # deal % 10 == 9: held out (agreement only, never trained on)
+TEACHER_TAG = 1212                                   # first entry of the BC batch generator's seed
+
+
+def is_heldout(deal: int) -> bool:
+    return int(deal) % HELDOUT_MOD == HELDOUT_MOD - 1
+
+
+def load_labels(dirs: list[str], heldout: bool, kinds: tuple = USED) -> dict:
+    """The label set: obs (dict of stacked arrays), mask, label, kind ('forced'/'searched'), deal, ante; the decisions of
+    the used kinds only, from the held-out deals (`heldout`) or the others."""
+    obs: dict[str, list] = {}
+    mask, types, label, kind, deal, ante = [], [], [], [], [], []
+    for d in dirs:
+        for p in sorted(Path(d).glob("*.json")):
+            if p.name == "recording.json":
+                continue
+            g = json.loads(p.read_text())
+            if is_heldout(g["deal"]) != heldout or not g["n"]:
+                continue
+            keep = [i for i, m in enumerate(g["decisions"]) if m["label_kind"] in kinds]
+            if not keep:
+                continue
+            z = np.load(p.with_suffix(".npz"))
+            for key in z.files:
+                if key.startswith("obs_"):
+                    obs.setdefault(key[4:], []).append(z[key][keep])
+            mask.append(z["mask"][keep])
+            label.append(z["a_lh"][keep])
+            types.append(z["types"][keep])
+            kind += [g["decisions"][i]["label_kind"] for i in keep]
+            deal += [g["deal"]] * len(keep)
+            ante += [g["decisions"][i]["ante"] for i in keep]
+    if not label:
+        return {"n": 0}
+    return {"obs": {k: np.concatenate(v) for k, v in obs.items()}, "mask": np.concatenate(mask),
+            "types": np.concatenate(types), "label": np.concatenate(label), "kind": np.array(kind), "deal": np.array(deal), "ante": np.array(ante),
+            "n": int(sum(len(x) for x in label))}
+
+
+def labels_digest(dirs: list[str]) -> str:
+    """sha256 over (name, sha256) of every label file, sorted: binds a run to its exact labels."""
+    import hashlib
+    h = hashlib.sha256()
+    for d in dirs:
+        for p in sorted(Path(d).iterdir()):
+            if p.suffix in (".json", ".npz"):
+                h.update(f"{p.name} {hashlib.sha256(p.read_bytes()).hexdigest()}\n".encode())
+    return h.hexdigest()
+
+
+def _tensors(device, data: dict, idx) -> tuple[dict, np.ndarray]:
+    import torch as th
+    return ({k: th.as_tensor(v[idx], device=device) for k, v in data["obs"].items()}, data["mask"][idx])
+
+
+def teacher_nll(logits, types, label):
+    """Per decision, the imitation loss on SB3's masked, normalised log-probabilities `logits` (B, A): for a play label,
+    -log pi(LH's exact play slot); for a discard label, -log pi(any legal discard), the play-or-discard choice only
+    (the pilot found 94% of LH's discards on slots the network's discard menu does not score, so their exact targets
+    are not learnable from its inputs: entries 34-35). `types` (B, A) are the slots' action types (-1 past the table)."""
+    import torch as th
+    t = types.long()
+    want = t.gather(1, label.unsqueeze(1)).squeeze(1)
+    exact = -logits.gather(1, label.unsqueeze(1)).squeeze(1)
+    disc = th.where(t == DISCARD, logits, th.full_like(logits, -th.inf))
+    kind = -th.logsumexp(disc, dim=1)
+    return th.where(want == DISCARD, kind, exact)
+
+
+def _hits(greedy: np.ndarray, types: np.ndarray, label: np.ndarray) -> dict[str, np.ndarray]:
+    rows = np.arange(len(label))
+    want, got = types[rows, label], types[rows, greedy]
+    return {"target": np.where(want == DISCARD, got == DISCARD, greedy == label), "kind": got == want,
+            "exact": greedy == label, "is_play": want == PLAY}
+
+
+def agreement(policy, data: dict, size: int = 512) -> dict:
+    """Greedy (masked argmax) agreement with LH: `target` (what the loss trains: the exact slot for a play label, a
+    discard for a discard label), `kind` (play or discard as LH), `play_exact` (play labels only), each overall and for
+    'searched' / 'forced' apart."""
+    import torch as th
+    greedy = np.zeros(data["n"], dtype=np.int64)
+    with th.no_grad():
+        for s in range(0, data["n"], size):
+            idx = np.arange(s, min(s + size, data["n"]))
+            obs, mask = _tensors(policy.device, data, idx)
+            greedy[idx] = policy.get_distribution(obs, action_masks=mask).distribution.probs.argmax(-1).cpu().numpy()
+    h = _hits(greedy, data["types"], data["label"])
+    out = {"n": int(data["n"])}
+    for name, sel in (("all", np.ones(data["n"], bool)), *((k, data["kind"] == k) for k in USED)):
+        out[f"n_{name}"] = int(sel.sum())
+        for m in ("target", "kind"):
+            out[f"{m}_{name}"] = round(float(h[m][sel].mean()), 4) if sel.any() else None
+        p = sel & h["is_play"]
+        out[f"play_exact_{name}"] = round(float(h["exact"][p].mean()), 4) if p.any() else None
+    return out
+
+
+def attach(model, dirs: list[str], coef: float, steps: int, batch: int, seed: int, log_path: Path) -> dict:
+    """After every PPO update (`model.train`), `steps` imitation steps: each minimises coef x mean(-log pi(LH's label))
+    over `batch` training labels (`teacher_nll`), through `policy.get_distribution` (the menu bias and the slot and shop heads
+    included), on the PPO optimizer with PPO's gradient clip. Batches come from np.random.default_rng([TEACHER_TAG,
+    seed, num_timesteps]), so a recovery from a milestone replays them; no global generator is touched. Logged per
+    update: the cross-entropy, the batch agreement, and the KL(before || after) of the imitation steps on 512 states
+    of the rollout just trained on; held-out agreement every 20 updates. Without --teacher-labels nothing is attached
+    and the trainer is the plain one."""
+    import torch as th
+    train, held = load_labels(dirs, heldout=False), load_labels(dirs, heldout=True)
+    if train["n"] < batch:
+        raise SystemExit(f"--teacher-labels: {train['n']} training labels, fewer than one batch ({batch})")
+    orig = model.train
+    state = {"updates": 0}
+
+    def teacher_train() -> None:
+        orig()
+        pol = model.policy
+        pol.set_training_mode(True)
+        rng = np.random.default_rng([TEACHER_TAG, int(seed), int(model.num_timesteps)])
+        rb = model.rollout_buffer
+        n_rb = rb.buffer_size * rb.n_envs
+        probe = rng.choice(n_rb, size=min(512, n_rb), replace=False)
+        p_obs = {k: th.as_tensor(v.reshape(n_rb, *v.shape[2:])[probe], device=model.device) for k, v in rb.observations.items()}
+        p_mask = rb.action_masks.reshape(n_rb, -1)[probe]
+        with th.no_grad():
+            before = th.log_softmax(pol.get_distribution(p_obs, action_masks=p_mask).distribution.logits, -1)
+        ces, accs = [], []
+        for _ in range(steps):
+            idx = rng.choice(train["n"], size=batch, replace=False)
+            obs, mask = _tensors(model.device, train, idx)
+            dist = pol.get_distribution(obs, action_masks=mask)
+            lab = th.as_tensor(train["label"][idx], device=model.device)
+            ce = teacher_nll(dist.distribution.logits, th.as_tensor(train["types"][idx], device=model.device), lab).mean()
+            pol.optimizer.zero_grad()
+            (coef * ce).backward()
+            th.nn.utils.clip_grad_norm_(pol.parameters(), model.max_grad_norm)
+            pol.optimizer.step()
+            ces.append(float(ce))
+            g = dist.distribution.probs.argmax(-1).detach().cpu().numpy()
+            accs.append(float(_hits(g, train["types"][idx], train["label"][idx])["target"].mean()))
+        with th.no_grad():
+            after = th.log_softmax(pol.get_distribution(p_obs, action_masks=p_mask).distribution.logits, -1)
+            kl = float((before.exp() * (before - after)).sum(-1).mean())
+        state["updates"] += 1
+        rec = {"num_timesteps": int(model.num_timesteps), "ce": round(float(np.mean(ces)), 5),
+               "acc_batch": round(float(np.mean(accs)), 4), "kl_rollout": kl}
+        if state["updates"] % 20 == 1 and held["n"]:
+            pol.set_training_mode(False)
+            rec["heldout"] = agreement(pol, held)
+        for k in ("ce", "acc_batch", "kl_rollout"):
+            model.logger.record(f"teacher/{k}", rec[k])
+        with open(log_path, "a") as f:
+            f.write(json.dumps(rec) + "\n")
+
+    model.train = teacher_train
+    return {"dirs": list(dirs), "digest": labels_digest(dirs), "coef": coef, "steps": steps, "batch": batch,
+            "n_train": train["n"], "n_heldout": held["n"], "heldout_rule": f"deal % {HELDOUT_MOD} == {HELDOUT_MOD - 1}",
+            "kinds": list(USED), "version": VERSION}
+
+
+def agree_cli(args) -> None:
+    """Held-out agreement of a saved model (the manipulation check)."""
+    from sb3_contrib import MaskablePPO
+    model = MaskablePPO.load(args.model, device="cpu")
+    model.policy.set_training_mode(False)
+    held = load_labels(args.dirs, heldout=True)
+    out = {"model": args.model, **agreement(model.policy, held)}
+    print(json.dumps(out))
+    if args.out:
+        with open(args.out, "a") as f:
+            f.write(json.dumps(out) + "\n")
+
+
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -200,8 +388,12 @@ def main() -> None:
     s = sub.add_parser("summary")
     s.add_argument("--dirs", nargs="+", required=True)
     s.add_argument("--out", default=None)
+    a = sub.add_parser("agree")
+    a.add_argument("--model", required=True)
+    a.add_argument("--dirs", nargs="+", required=True)
+    a.add_argument("--out", default=None)
     args = p.parse_args()
-    record(args) if args.cmd == "record" else summary(args)
+    {"record": record, "summary": summary, "agree": agree_cli}[args.cmd](args)
 
 
 if __name__ == "__main__":
