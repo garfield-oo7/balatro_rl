@@ -20,6 +20,7 @@
   deals, never the panel; keep LH's gates, independent RNG, legal mapping and isolation; report teacher coverage,
   step-asides and changed-label rates; a pre-registered controlled continuation, AO kept consistently, several copies on
   the unchanged panel with wins/tail diagnostics. Earlier lookahead clones (entries 33-34) did worse than PPO + C.
+- Next pass LAUNCHED (correction, about 08:15 SGT): thread "shop12 LH hand-play teacher" mcp:67713d3e-f38f-4ae3-a943-7fadfdc784e4. Rule: a pass is not closed until its next-pass thread is launched.
 - Machines: Mac `~/jru/shop11_run` (clone at 1c53de3) holds the only copies of the two raw results.json
   (sha 06b76494 / 6a046c37) and their checkpoints: keep until the teacher pass no longer needs them. `~/jru/shop10_run`
   kept (shop10v finals). Scratch `~/jru/shop11_work` (build clone, page_writeup) can go. `~/jru/wt_launch` untouched.
