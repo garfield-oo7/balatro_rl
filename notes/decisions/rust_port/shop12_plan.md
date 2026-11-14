@@ -54,6 +54,8 @@ Two arms per copy K = 1, 2, 3, each `--init-from shop10v_sK/final.zip`, +1,000,0
   per-update KL, 0.0045-0.005 in shop10), `TEACH_COEF` is 0.5 for the production run; it is not changed after that.
 - Logged per update (`teacher.jsonl` and TensorBoard `teacher/*`): imitation loss, batch target agreement, KL on rollout
   states; held-out agreement every 20 updates. The lane gates' `approx_kl` sees PPO only.
+- AO acts at evaluation only: PPO rollouts (both arms) run without it, as in every earlier continuation, while the
+  labels come from LH2AO games and the primary cell is AO.
 - Deal streams: both arms play `TRAIN<K>x<i>_<counter>` from counter 0, as every continuation since shop05, so both
   replay the training deals shop10v began with; panel deals are integers and never overlap.
 

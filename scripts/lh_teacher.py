@@ -296,7 +296,8 @@ def teacher_nll(logits, types, label):
     t = types.long()
     want = t.gather(1, label.unsqueeze(1)).squeeze(1)
     exact = -logits.gather(1, label.unsqueeze(1)).squeeze(1)
-    disc = th.where(t == DISCARD, logits, th.full_like(logits, -th.inf))
+    disc = th.where(t == DISCARD, logits, th.full_like(logits, -1e9))   # finite: a row with no discard slot would give
+    # -inf, and its 0 x NaN gradient through the unselected branch would poison the whole step (advisor, 14 Nov)
     kind = -th.logsumexp(disc, dim=1)
     return th.where(want == DISCARD, kind, exact)
 

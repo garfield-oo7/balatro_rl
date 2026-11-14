@@ -171,3 +171,14 @@ def test_hits():
     assert list(h["kind"]) == [True, True, True, False]
     assert list(h["exact"]) == [True, False, False, False]
     assert list(h["is_play"]) == [True, True, False, False]
+
+
+def test_teacher_nll_finite_gradient_without_discard_slots():
+    """A play label in a state with no discard slot (no discards left): the loss and its gradient stay finite."""
+    import torch as th
+    raw = th.tensor([[1.0, 2.0, 0.5, -1e8]], requires_grad=True)
+    logp = th.log_softmax(raw, -1)
+    types = th.tensor([[0, 0, 0, -1]], dtype=th.int8)
+    nll = lt.teacher_nll(logp, types, th.tensor([1]))
+    nll.sum().backward()
+    assert th.isfinite(nll).all() and th.isfinite(raw.grad).all()
