@@ -28,13 +28,17 @@
   vs same antes without, lead >= 6 / >= 10 by Antes 1-5 / 6+, board xMult); a fix goes to a questions round after a few
   passes if nothing changes.
 - Next (Sol eval r1 note 6): shop16 = the owner-fit filter as a new test-time policy on the same copies against AO
-  (with or without the sale step; Obelisk as not fitting is a candidate), primary and precision expectation frozen
+  (with or without the sale step), primary and precision expectation frozen
   before data, non-panel calibration for exposure, independent deals or copies before any exploratory gain is treated
-  as confirmed. Round 17 decided by recommendation in its own thread. Nothing tuned on panel deals 100000-100299.
+  as confirmed. Round 17 decided by recommendation in its own thread. Nothing tuned on panel deals 100000-100299:
+  Flower Pot, Baron and Trio/Family/Tribe rest on the owner's words; dropping Obelisk from the buy list may rest only on
+  the owner's words (the owner said: track it a few passes, fix later) or on a re-measurement on non-panel deals 900000+, never on
+  the Obelisk numbers above (measured on panel deals). shop15's per-key panel counts have now been seen too.
 - Incidents: build sub-agent ran one empty `python3 -` on Linux (nothing computed, logged); write-up agent used awk/ps/ss
   on Linux (no python). Owner-input time labels corrected to commit times.
 - Machines: Mac `~/jru/shop15_run` (clone at bb6d80fd + results commit) holds the raw results.json: keep (read-only).
-  `~/jru/shop15_work/` (build, smoke, calibration, page_writeup, writeup_calc) can go. `~/jru/shop14_work` can go.
+  Keep `~/jru/shop14_work/smoke_out` and `~/jru/shop15_work/smoke_out` until shop16's refactor check has passed (it compares
+  OH/OHAO and the shop15 arms against them); the rest of `shop15_work` / `shop14_work` can go.
   `~/jru/shop10_run`-`shop14_run` read-only. `~/jru/wt_launch` untouched. Heartbeat deleted at close.
 
 # Handoff (updated 14 Nov 2026 by the shop14 thread mcp:d7bc5196, close)
