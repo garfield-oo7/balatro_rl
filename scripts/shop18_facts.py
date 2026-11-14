@@ -609,7 +609,7 @@ def cmd_smoke_identity(a) -> int:
             bad.append(f"{k}: missing in the new results")
             continue
         n, o = N[k], O[k]
-        fields = sorted(set(n) | set(o))
+        fields = sorted((set(n) | set(o)) - {"seconds"})     # the job's wall time
         diff = [f for f in fields if canon(n.get(f)) != canon(o.get(f))]
         lines.append(f"{k}: {len(n['rows'])} rows; fields differing {diff or 'none'}; identity "
                      f"{'equal' if canon(n['identity']) == canon(o['identity']) else 'DIFFERS'}")

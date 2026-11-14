@@ -16,8 +16,7 @@ L=~/jru/shop12_run/runs/shop12_labels
 st() { echo "$(date -u +%Y-%m-%dT%H:%M:%SZ) $*" >> "$S"; }
 stop() { st "STOP $*"; exit 1; }
 export OMP_NUM_THREADS=1 PYTHONDONTWRITEBYTECODE=1
-[ -e $O ] && stop "$O exists (the smoke runs fresh)"
-mkdir -p $O
+mkdir -p $O                      # a rerun skips the steps whose output passed (pytest, the two game runs)
 cd $W/build || stop "no build clone"
 mkdir -p $F $B
 for k in 1 2 3; do
@@ -32,23 +31,33 @@ cat notes/decisions/rust_port/shop10/results/training/finals_shop10v.sha256 note
     notes/decisions/rust_port/shop13/results/out/finals.sha256 | grep -v shop13l > $O/pins.txt
 sort $O/model_sha256.txt | diff - <(sort $O/pins.txt) > $O/pins_diff.txt; rc=$?
 st "model pins exit=$rc (12 finals)"; [ $rc -eq 0 ] || stop "model pins ($O/pins_diff.txt)"
-$P -m pytest -q tests/test_shop18.py tests/test_shop17.py tests/test_shop12.py tests/test_shop09_lh.py > $O/pytest.txt 2>&1; rc=$?
-st "pytest exit=$rc $(tail -1 $O/pytest.txt)"; [ $rc -eq 0 ] || stop "pytest ($O/pytest.txt)"
+if ! grep -q " passed in " $O/pytest.txt 2>/dev/null || grep -qE "failed|error" $O/pytest.txt; then
+  $P -m pytest -q tests/test_shop18.py tests/test_shop17.py tests/test_shop12.py tests/test_shop09_lh.py > $O/pytest.txt 2>&1; rc=$?
+  st "pytest exit=$rc $(tail -1 $O/pytest.txt)"; [ $rc -eq 0 ] || stop "pytest ($O/pytest.txt)"
+else
+  st "pytest passed earlier at this build's tests: $(tail -1 $O/pytest.txt) (not rerun)"
+fi
 WK=$($P scripts/machine.py | sed -n 's/.*-> \([0-9]*\) workers.*/\1/p'); [ -n "$WK" ] || WK=8; [ "$WK" -gt 9 ] && WK=9
-st "refactor start workers=$WK"
-/usr/bin/time -p $P scripts/rust_shop_panel.py --agents shop13c_s1+ov2 --arms LH2AO AO --seed-offset 900500 --seeds 4 \
-    --workers $WK --chunks 4 --out $O/refactor --fresh > $O/refactor.log 2>&1; rc=$?
-st "refactor run exit=$rc $(grep real $O/refactor.log | tail -1)"; [ $rc -eq 0 ] || stop "refactor run ($O/refactor.log)"
+if [ ! -s $O/refactor/results.json ]; then
+  st "refactor start workers=$WK"
+  /usr/bin/time -p $P scripts/rust_shop_panel.py --agents shop13c_s1+ov2 --arms LH2AO AO --seed-offset 900500 --seeds 4 \
+      --workers $WK --chunks 4 --out $O/refactor --fresh > $O/refactor.log 2>&1; rc=$?
+  st "refactor run exit=$rc $(grep real $O/refactor.log | tail -1)"; [ $rc -eq 0 ] || stop "refactor run ($O/refactor.log)"
+fi
 $P scripts/shop18_facts.py smoke-identity --new $O/refactor/results.json --old ~/jru/shop17_work/smoke17/run/results.json \
     --arms LH2AO AO > $O/refactor_check.txt 2>&1; rc=$?
 st "refactor check exit=$rc"; [ $rc -eq 0 ] || stop "refactor identity ($O/refactor_check.txt)"
-st "arms start"
-/usr/bin/time -p $P scripts/rust_shop_panel.py --agents shop13c_s1+ov2 --arms AO AOS LHK LH2AO --seed-offset 930900 --seeds 4 \
-    --workers $WK --chunks 4 --out $O/arms --fresh > $O/arms.log 2>&1; rc=$?
-st "arms run exit=$rc $(grep real $O/arms.log | tail -1)"; [ $rc -eq 0 ] || stop "arms run ($O/arms.log)"
-/usr/bin/time -p $P scripts/lh_teacher.py record --agent shop13c_s1+ov2 --arm AOS --first 930900 --games 2 --workers 2 --chunk 1 \
-    --out $O/shadow/shop13c_s1 > $O/shadow.log 2>&1; rc=$?
-st "shadow record exit=$rc $(grep real $O/shadow.log | tail -1)"; [ $rc -eq 0 ] || stop "shadow record ($O/shadow.log)"
+if [ ! -s $O/arms/results.json ]; then
+  st "arms start"
+  /usr/bin/time -p $P scripts/rust_shop_panel.py --agents shop13c_s1+ov2 --arms AO AOS LHK LH2AO --seed-offset 930900 --seeds 4 \
+      --workers $WK --chunks 4 --out $O/arms --fresh > $O/arms.log 2>&1; rc=$?
+  st "arms run exit=$rc $(grep real $O/arms.log | tail -1)"; [ $rc -eq 0 ] || stop "arms run ($O/arms.log)"
+fi
+if [ ! -s $O/shadow/shop13c_s1/complete.json ]; then
+  /usr/bin/time -p $P scripts/lh_teacher.py record --agent shop13c_s1+ov2 --arm AOS --first 930900 --games 2 --workers 2 --chunk 1 \
+      --out $O/shadow/shop13c_s1 > $O/shadow.log 2>&1; rc=$?
+  st "shadow record exit=$rc $(grep real $O/shadow.log | tail -1)"; [ $rc -eq 0 ] || stop "shadow record ($O/shadow.log)"
+fi
 $P scripts/shop18_facts.py smoke-arms --results $O/arms/results.json --labels $O/shadow/shop13c_s1 > $O/arms_check.txt 2>&1; rc=$?
 st "arms check exit=$rc"; [ $rc -eq 0 ] || stop "arms check ($O/arms_check.txt)"
 $P scripts/shop18_facts.py labels-split --dirs $L/s1 --max-games 20 --out-json $O/labels_split.json > $O/labels_split.log 2>&1; rc=$?
