@@ -800,7 +800,8 @@ def calibration(data: dict) -> tuple[dict, list[str], list[str]]:
             if arm in NEW_ARMS:
                 per[str(k)].update(owner=s["owner"], fsao_control=s["fsao_control"])
         D = np.mean(np.asarray([x - y for x, y in zip(xs, ao)]), 0)
-        m, sd, hw = half(D, Z95)
+        m, sd, _ = half(D, Z95)
+        hw = Z95 * sd / math.sqrt(PANEL_N)                 # the forecast is for the 300-deal panel
         C["arms"][arm] = {"copies": per, "D_mean": m, "sd": sd, "forecast_half_width_95": hw}
         lines.append(f"{arm}: changed games per copy {[per[str(k)]['changed_games'] for k in COPIES]} of {len(deals)}; "
                      f"paired sd vs AO {sd:.3f}; 95% forecast half-width {hw:.3f}; calibration D {m:+.3f} (not a result); "
