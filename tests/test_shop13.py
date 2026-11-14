@@ -36,42 +36,34 @@ def _digest(o):
 
 
 def test_restore_is_exact_without_a_model():
-    """Env A plays first-legal actions; env 1 of another vector (dirtied by another deal) replays the prefix with
-    `restore` and must match A's hash and observation at the cut and for every later step."""
+    """Env A plays seeded random legal actions to the end, recording hash and observation per step; env 1 of another
+    vector (dirtied by another deal) replays the first half with `restore` and must match A at the cut and at every
+    later step."""
+    rng = np.random.default_rng(7)
     va = ls.make_vec(1)
     va._vec.reset_one(0, 13_999_001)
-    n = 0
-    while True:                                  # the game length under first-legal play, then cut at half
-        _o, _r, term, trunc, _ = va.step_one_arrays(0, _first_legal(va, 0))
-        n += 1
-        if term or trunc:
-            break
-    assert n >= 6
-    va._vec.reset_one(0, 13_999_001)
-    acts = []
-    for _ in range(n // 2):
-        a = _first_legal(va, 0)
+    acts, trace = [], []
+    while True:
+        a = int(rng.choice(np.flatnonzero(va.mask_of(0))))
         o, r, term, trunc, _ = va.step_one_arrays(0, a)
         acts.append(a)
-    h, d = va._vec.state_hash(0), _digest(o)
-    later = []
-    while True:
-        a = _first_legal(va, 0)
-        o, r, term, trunc, _ = va.step_one_arrays(0, a)
-        later.append((a, va._vec.state_hash(0), _digest(o), r, term, trunc))
+        trace.append((va._vec.state_hash(0), _digest(o), r, term, trunc))
         if term or trunc:
             break
+    n = len(acts)
+    assert n >= 6
+    t = n // 2
     vb = ls.make_vec(2)
     vb._vec.reset_one(1, 13_999_002)
-    for _ in range(7):
+    for _ in range(3):
         vb.step_one_arrays(1, _first_legal(vb, 1))
-    ob, _ = ls.restore(vb, 1, {"deal": 13_999_001, "actions": acts, "hash": h})
-    assert _digest(ob) == d
-    for a, hh, dd, r, term, trunc in later:
-        o2, r2, t2, u2, _ = vb.step_one_arrays(1, a)
-        assert (vb._vec.state_hash(1), _digest(o2), r2, t2, u2) == (hh, dd, r, term, trunc)
+    ob, _ = ls.restore(vb, 1, {"deal": 13_999_001, "actions": acts[:t], "hash": trace[t - 1][0]})
+    assert _digest(ob) == trace[t - 1][1]
+    for k in range(t, n):
+        o2, r2, t2, u2, _ = vb.step_one_arrays(1, acts[k])
+        assert (vb._vec.state_hash(1), _digest(o2), r2, t2, u2) == trace[k]
     with pytest.raises(RuntimeError, match="not an exact replay"):
-        ls.restore(vb, 1, {"deal": 13_999_001, "actions": acts, "hash": "0" * len(h)})
+        ls.restore(vb, 1, {"deal": 13_999_001, "actions": acts[:t], "hash": "0" * len(trace[0][0])})
 
 
 def test_exposure_sums_process_segments(tmp_path):
