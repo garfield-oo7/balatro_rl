@@ -1,0 +1,203 @@
+shop18 shadow-split: shadow labels (the student plays AO, LH labels its states, never acts); the student's choice is the recorded a_net
+shadow shop12t_s1+ov2: games 50, routed 935, labels 864 (17.28/game), LH disagrees 476 (0.551), kind flips 202; kinds {"aside": 71, "forced": 288, "hopeless": 47, "searched": 270, "tie": 259}
+shadow shop12t_s2+ov2: games 50, routed 864, labels 823 (16.46/game), LH disagrees 461 (0.560), kind flips 184; kinds {"aside": 41, "forced": 256, "hopeless": 50, "searched": 277, "tie": 240}
+shadow shop12t_s3+ov2: games 50, routed 779, labels 701 (14.02/game), LH disagrees 354 (0.505), kind flips 126; kinds {"aside": 78, "forced": 231, "hopeless": 31, "searched": 208, "tie": 231}
+shadow shop12c_s1+ov2: games 50, routed 879, labels 805 (16.1/game), LH disagrees 519 (0.645), kind flips 175; kinds {"aside": 74, "forced": 261, "hopeless": 47, "searched": 289, "tie": 208}
+shadow shop12c_s2+ov2: games 50, routed 821, labels 730 (14.6/game), LH disagrees 453 (0.621), kind flips 170; kinds {"aside": 91, "forced": 222, "hopeless": 57, "searched": 231, "tie": 220}
+shadow shop12c_s3+ov2: games 50, routed 826, labels 755 (15.1/game), LH disagrees 414 (0.548), kind flips 142; kinds {"aside": 71, "forced": 237, "hopeless": 60, "searched": 208, "tie": 250}
+shadow shop13c_s1+ov2: games 50, routed 918, labels 838 (16.76/game), LH disagrees 564 (0.673), kind flips 189; kinds {"aside": 80, "forced": 267, "hopeless": 65, "searched": 255, "tie": 251}
+shadow shop13c_s2+ov2: games 50, routed 795, labels 719 (14.38/game), LH disagrees 431 (0.599), kind flips 177; kinds {"aside": 76, "forced": 213, "hopeless": 67, "searched": 175, "tie": 264}
+shadow shop13c_s3+ov2: games 50, routed 774, labels 721 (14.42/game), LH disagrees 458 (0.635), kind flips 148; kinds {"aside": 53, "forced": 250, "hopeless": 44, "searched": 195, "tie": 232}
+LH-visited shop13c_s1+ov2 LH2AO: decisions 2371 over 150 games (15.807/game), changed 1627 (0.686), kind flips 512
+LH-visited shop13c_s2+ov2 LH2AO: decisions 2420 over 150 games (16.133/game), changed 1551 (0.641), kind flips 602
+LH-visited shop13c_s3+ov2 LH2AO: decisions 2119 over 150 games (14.127/game), changed 1409 (0.665), kind flips 450
+LH-visited shop12 labels (shop10v + LH2AO): decisions 27025 over 1800 games (15.014/game), changed 16898 (0.625), kind flips 6230
+visited-state shares (LH not stepped aside):
+   ante             shadow shop12t_s1+ov2                        {"5": 0.5764, "6": 0.2222, "7": 0.125, "8+": 0.0764}
+   ante             shadow shop12t_s2+ov2                        {"5": 0.5504, "6": 0.3062, "7": 0.096, "8+": 0.0474}
+   ante             shadow shop12t_s3+ov2                        {"5": 0.5635, "6": 0.3267, "7": 0.0842, "8+": 0.0257}
+   ante             shadow shop12c_s1+ov2                        {"5": 0.5056, "6": 0.359, "7": 0.0795, "8+": 0.0559}
+   ante             shadow shop12c_s2+ov2                        {"5": 0.5301, "6": 0.3603, "7": 0.0877, "8+": 0.0219}
+   ante             shadow shop12c_s3+ov2                        {"5": 0.4821, "6": 0.3444, "7": 0.1391, "8+": 0.0344}
+   ante             shadow shop13c_s1+ov2                        {"5": 0.5442, "6": 0.3413, "7": 0.099, "8+": 0.0155}
+   ante             shadow shop13c_s2+ov2                        {"5": 0.541, "6": 0.2726, "7": 0.1335, "8+": 0.0529}
+   ante             shadow shop13c_s3+ov2                        {"5": 0.4563, "6": 0.3245, "7": 0.1553, "8+": 0.0638}
+   ante             LH shop13c_s1+ov2 LH2AO                      {"5": 0.4897, "6": 0.3307, "7": 0.1442, "8+": 0.0354}
+   ante             LH shop13c_s2+ov2 LH2AO                      {"5": 0.493, "6": 0.3517, "7": 0.1289, "8+": 0.0264}
+   ante             LH shop13c_s3+ov2 LH2AO                      {"5": 0.4979, "6": 0.3152, "7": 0.1326, "8+": 0.0543}
+   ante             LH shop12 labels (shop10v + LH2AO)           {"5": 0.4706, "6": 0.3333, "7": 0.1512, "8+": 0.0449}
+   boss             shadow shop12t_s1+ov2                        {"bl_needle": 0.0035, "bl_wall": 0.0093, "other boss": 0.3102, "small/big": 0.6771}
+   boss             shadow shop12t_s2+ov2                        {"bl_needle": 0.0061, "bl_wall": 0.0097, "other boss": 0.3001, "small/big": 0.6841}
+   boss             shadow shop12t_s3+ov2                        {"bl_needle": 0.0057, "bl_wall": 0.0114, "other boss": 0.2511, "small/big": 0.7318}
+   boss             shadow shop12c_s1+ov2                        {"bl_needle": 0.005, "bl_wall": 0.0099, "other boss": 0.272, "small/big": 0.713}
+   boss             shadow shop12c_s2+ov2                        {"bl_needle": 0.0041, "other boss": 0.2575, "small/big": 0.7384}
+   boss             shadow shop12c_s3+ov2                        {"bl_needle": 0.0053, "bl_wall": 0.0053, "other boss": 0.2596, "small/big": 0.7298}
+   boss             shadow shop13c_s1+ov2                        {"bl_needle": 0.0036, "bl_wall": 0.0084, "other boss": 0.3055, "small/big": 0.6826}
+   boss             shadow shop13c_s2+ov2                        {"bl_needle": 0.0028, "other boss": 0.2656, "small/big": 0.7316}
+   boss             shadow shop13c_s3+ov2                        {"bl_needle": 0.0028, "bl_wall": 0.0097, "other boss": 0.2705, "small/big": 0.7171}
+   boss             LH shop13c_s1+ov2 LH2AO                      {"bl_needle": 0.0127, "bl_wall": 0.0186, "other boss": 0.2881, "small/big": 0.6807}
+   boss             LH shop13c_s2+ov2 LH2AO                      {"bl_needle": 0.0062, "bl_wall": 0.0178, "other boss": 0.3091, "small/big": 0.6669}
+   boss             LH shop13c_s3+ov2 LH2AO                      {"bl_needle": 0.009, "bl_wall": 0.0227, "other boss": 0.2798, "small/big": 0.6885}
+   boss             LH shop12 labels (shop10v + LH2AO)           {"bl_needle": 0.0068, "bl_wall": 0.0192, "other boss": 0.2825, "small/big": 0.6914}
+   hands_left       shadow shop12t_s1+ov2                        {"1": 0.0949, "2": 0.2025, "3": 0.3275, "4": 0.3646, "5": 0.0035, "6": 0.0035, "7": 0.0035}
+   hands_left       shadow shop12t_s2+ov2                        {"1": 0.1021, "2": 0.1993, "3": 0.3159, "4": 0.3682, "5": 0.0049, "6": 0.0049, "7": 0.0049}
+   hands_left       shadow shop12t_s3+ov2                        {"1": 0.1013, "2": 0.1983, "3": 0.3238, "4": 0.3509, "5": 0.0086, "6": 0.0086, "7": 0.0086}
+   hands_left       shadow shop12c_s1+ov2                        {"1": 0.1168, "2": 0.2373, "3": 0.3304, "4": 0.2733, "5": 0.0124, "6": 0.0149, "7": 0.0149}
+   hands_left       shadow shop12c_s2+ov2                        {"1": 0.1301, "2": 0.2521, "3": 0.3123, "4": 0.2808, "5": 0.0082, "6": 0.0082, "7": 0.0082}
+   hands_left       shadow shop12c_s3+ov2                        {"1": 0.1113, "2": 0.2079, "3": 0.3258, "4": 0.3192, "5": 0.0119, "6": 0.0119, "7": 0.0119}
+   hands_left       shadow shop13c_s1+ov2                        {"1": 0.1014, "2": 0.2303, "3": 0.3652, "4": 0.2816, "5": 0.0072, "6": 0.0072, "7": 0.0072}
+   hands_left       shadow shop13c_s2+ov2                        {"1": 0.1029, "2": 0.2337, "3": 0.3561, "4": 0.2949, "5": 0.0042, "6": 0.0042, "7": 0.0042}
+   hands_left       shadow shop13c_s3+ov2                        {"1": 0.1179, "2": 0.2358, "3": 0.3329, "4": 0.276, "5": 0.0125, "6": 0.0125, "7": 0.0125}
+   hands_left       LH shop13c_s1+ov2 LH2AO                      {"1": 0.1135, "2": 0.1965, "3": 0.3159, "4": 0.3741}
+   hands_left       LH shop13c_s2+ov2 LH2AO                      {"1": 0.1099, "2": 0.2037, "3": 0.3165, "4": 0.3698}
+   hands_left       LH shop13c_s3+ov2 LH2AO                      {"1": 0.11, "2": 0.194, "3": 0.3214, "4": 0.3747}
+   hands_left       LH shop12 labels (shop10v + LH2AO)           {"1": 0.1133, "2": 0.1962, "3": 0.3106, "4": 0.3752, "5": 0.0015, "6": 0.0016, "7": 0.0016}
+   discards_left_0  shadow shop12t_s1+ov2                        {"0": 0.1215, ">0": 0.8785}
+   discards_left_0  shadow shop12t_s2+ov2                        {"0": 0.1276, ">0": 0.8724}
+   discards_left_0  shadow shop12t_s3+ov2                        {"0": 0.1141, ">0": 0.8859}
+   discards_left_0  shadow shop12c_s1+ov2                        {"0": 0.1379, ">0": 0.8621}
+   discards_left_0  shadow shop12c_s2+ov2                        {"0": 0.0945, ">0": 0.9055}
+   discards_left_0  shadow shop12c_s3+ov2                        {"0": 0.094, ">0": 0.906}
+   discards_left_0  shadow shop13c_s1+ov2                        {"0": 0.1134, ">0": 0.8866}
+   discards_left_0  shadow shop13c_s2+ov2                        {"0": 0.0626, ">0": 0.9374}
+   discards_left_0  shadow shop13c_s3+ov2                        {"0": 0.1151, ">0": 0.8849}
+   discards_left_0  LH shop13c_s1+ov2 LH2AO                      {"0": 0.054, ">0": 0.946}
+   discards_left_0  LH shop13c_s2+ov2 LH2AO                      {"0": 0.0533, ">0": 0.9467}
+   discards_left_0  LH shop13c_s3+ov2 LH2AO                      {"0": 0.0585, ">0": 0.9415}
+   discards_left_0  LH shop12 labels (shop10v + LH2AO)           {"0": 0.0742, ">0": 0.9258}
+   need_ratio_best  shadow shop12t_s1+ov2                        {"clears": 0.2257, "short": 0.7743}
+   need_ratio_best  shadow shop12t_s2+ov2                        {"clears": 0.2066, "short": 0.7934}
+   need_ratio_best  shadow shop12t_s3+ov2                        {"clears": 0.234, "short": 0.766}
+   need_ratio_best  shadow shop12c_s1+ov2                        {"clears": 0.2099, "short": 0.7901}
+   need_ratio_best  shadow shop12c_s2+ov2                        {"clears": 0.226, "short": 0.774}
+   need_ratio_best  shadow shop12c_s3+ov2                        {"clears": 0.2411, "short": 0.7589}
+   need_ratio_best  shadow shop13c_s1+ov2                        {"clears": 0.2243, "short": 0.7757}
+   need_ratio_best  shadow shop13c_s2+ov2                        {"clears": 0.249, "short": 0.751}
+   need_ratio_best  shadow shop13c_s3+ov2                        {"clears": 0.2497, "short": 0.7503}
+   need_ratio_best  LH shop13c_s1+ov2 LH2AO                      {}
+   need_ratio_best  LH shop13c_s2+ov2 LH2AO                      {}
+   need_ratio_best  LH shop13c_s3+ov2 LH2AO                      {}
+   need_ratio_best  LH shop12 labels (shop10v + LH2AO)           {"clears": 0.2305, "short": 0.7695}
+== shop12t shadow (pooled over copies): n  1530 target 0.607 kind 0.828 play_exact 0.579 (n_play 1022)
+   kind          forced                 n   775 target 0.604 kind 0.979 play_exact 0.604 (n_play 775)
+   kind          searched               n   755 target 0.611 kind 0.673 play_exact 0.502 (n_play 247)
+   ante          5                      n   907 target 0.581 kind 0.828 play_exact 0.527 (n_play 607)
+   ante          6                      n   408 target 0.642 kind 0.826 play_exact 0.648 (n_play 273)
+   ante          7                      n   152 target 0.704 kind 0.842 play_exact 0.728 (n_play 92)
+   ante          8+                     n    63 target 0.524 kind 0.809 play_exact 0.560 (n_play 50)
+   boss          bl_needle              n     8 target 0.625 kind 0.625 play_exact 1.000 (n_play 2)
+   boss          bl_wall                n    10 target 0.300 kind 1.000 play_exact 0.300 (n_play 10)
+   boss          other boss             n   474 target 0.568 kind 0.817 play_exact 0.518 (n_play 299)
+   boss          small/big              n  1038 target 0.628 kind 0.833 play_exact 0.608 (n_play 711)
+   hands_left    1                      n   217 target 0.553 kind 0.880 play_exact 0.562 (n_play 169)
+   hands_left    2                      n   383 target 0.582 kind 0.872 play_exact 0.563 (n_play 309)
+   hands_left    3                      n   500 target 0.632 kind 0.828 play_exact 0.602 (n_play 337)
+   hands_left    4                      n   391 target 0.619 kind 0.739 play_exact 0.548 (n_play 168)
+   hands_left    5                      n    13 target 0.692 kind 1.000 play_exact 0.692 (n_play 13)
+   hands_left    6                      n    13 target 0.769 kind 1.000 play_exact 0.769 (n_play 13)
+   hands_left    7                      n    13 target 0.692 kind 1.000 play_exact 0.692 (n_play 13)
+   discards_left 0                      n   290 target 0.562 kind 1.000 play_exact 0.562 (n_play 290)
+   discards_left >0                     n  1240 target 0.618 kind 0.788 play_exact 0.586 (n_play 732)
+   scored        discard scored         n    80 target 0.750 kind 0.750 play_exact   -   (n_play 0)
+   scored        discard unscored       n   428 target 0.647 kind 0.647 play_exact   -   (n_play 0)
+   scored        play scored            n   759 target 0.769 kind 0.950 play_exact 0.769 (n_play 759)
+   scored        play unscored          n   263 target 0.030 kind 0.795 play_exact 0.030 (n_play 263)
+   scored_alt    discard scored         n   456 target 0.671 kind 0.671 play_exact   -   (n_play 0)
+   scored_alt    discard unscored       n    52 target 0.596 kind 0.596 play_exact   -   (n_play 0)
+   scored_alt    play scored            n   759 target 0.769 kind 0.950 play_exact 0.769 (n_play 759)
+   scored_alt    play unscored          n   263 target 0.030 kind 0.795 play_exact 0.030 (n_play 263)
+   lh_kind       discard                n   508 target 0.663 kind 0.663 play_exact   -   (n_play 0)
+   lh_kind       play                   n  1022 target 0.579 kind 0.910 play_exact 0.579 (n_play 1022)
+   net_kind      discard                n   429 target 0.786 kind 0.786 play_exact 0.000 (n_play 92)
+   net_kind      play                   n  1101 target 0.538 kind 0.845 play_exact 0.637 (n_play 930)
+   lh_x_net      discard->discard       n   337 target 1.000 kind 1.000 play_exact   -   (n_play 0)
+   lh_x_net      discard->play          n   171 target 0.000 kind 0.000 play_exact   -   (n_play 0)
+   lh_x_net      play->discard          n    92 target 0.000 kind 0.000 play_exact 0.000 (n_play 92)
+   lh_x_net      play->play             n   930 target 0.637 kind 1.000 play_exact 0.637 (n_play 930)
+   kind_x_lh     forced play            n   775 target 0.604 kind 0.979 play_exact 0.604 (n_play 775)
+   kind_x_lh     searched discard       n   508 target 0.663 kind 0.663 play_exact   -   (n_play 0)
+   kind_x_lh     searched play          n   247 target 0.502 kind 0.692 play_exact 0.502 (n_play 247)
+   play labels (forced) where the model's slot differs: {"both_clear": 48, "both_clipped_3": 17, "clear_by_best": 529, "clear_by_menu": 367, "clear_crosscheck_agree": 613, "lh_clears_model_not": 17, "lh_scored_play_labels": 588, "menu_equal": 38, "menu_higher": 134, "menu_lower": 102, "model_clears_lh_not": 66, "model_differs": 307, "model_discards": 16, "model_other": 0, "model_other_play": 291, "neither_clears": 160, "play_labels": 775}
+   play labels (searched) where the model's slot differs: {"both_clear": 0, "both_clipped_3": 0, "clear_by_best": 0, "clear_by_menu": 0, "clear_crosscheck_agree": 247, "lh_clears_model_not": 0, "lh_scored_play_labels": 171, "menu_equal": 5, "menu_higher": 33, "menu_lower": 9, "model_clears_lh_not": 0, "model_differs": 123, "model_discards": 76, "model_other": 0, "model_other_play": 47, "neither_clears": 47, "play_labels": 247}
+== shop12c shadow (pooled over copies): n  1448 target 0.498 kind 0.776 play_exact 0.507 (n_play 902)
+   kind          forced                 n   720 target 0.501 kind 0.992 play_exact 0.501 (n_play 720)
+   kind          searched               n   728 target 0.494 kind 0.563 play_exact 0.527 (n_play 182)
+   ante          5                      n   734 target 0.522 kind 0.797 play_exact 0.523 (n_play 465)
+   ante          6                      n   514 target 0.467 kind 0.735 play_exact 0.476 (n_play 298)
+   ante          7                      n   145 target 0.510 kind 0.786 play_exact 0.556 (n_play 99)
+   ante          8+                     n    55 target 0.436 kind 0.855 play_exact 0.425 (n_play 40)
+   boss          bl_needle              n     4 target 0.250 kind 0.250 play_exact 1.000 (n_play 1)
+   boss          bl_wall                n     2 target 1.000 kind 1.000 play_exact 1.000 (n_play 2)
+   boss          other boss             n   392 target 0.439 kind 0.791 play_exact 0.403 (n_play 246)
+   boss          small/big              n  1050 target 0.520 kind 0.772 play_exact 0.544 (n_play 653)
+   hands_left    1                      n   223 target 0.462 kind 0.825 play_exact 0.468 (n_play 158)
+   hands_left    2                      n   382 target 0.537 kind 0.835 play_exact 0.513 (n_play 275)
+   hands_left    3                      n   476 target 0.552 kind 0.798 play_exact 0.511 (n_play 266)
+   hands_left    4                      n   288 target 0.392 kind 0.562 play_exact 0.556 (n_play 124)
+   hands_left    5                      n    25 target 0.600 kind 1.000 play_exact 0.600 (n_play 25)
+   hands_left    6                      n    27 target 0.518 kind 1.000 play_exact 0.518 (n_play 27)
+   hands_left    7                      n    27 target 0.296 kind 1.000 play_exact 0.296 (n_play 27)
+   discards_left 0                      n   251 target 0.446 kind 1.000 play_exact 0.446 (n_play 251)
+   discards_left >0                     n  1197 target 0.509 kind 0.729 play_exact 0.530 (n_play 651)
+   scored        discard scored         n    81 target 0.790 kind 0.790 play_exact   -   (n_play 0)
+   scored        discard unscored       n   465 target 0.430 kind 0.430 play_exact   -   (n_play 0)
+   scored        play scored            n   738 target 0.617 kind 0.969 play_exact 0.617 (n_play 738)
+   scored        play unscored          n   164 target 0.012 kind 0.884 play_exact 0.012 (n_play 164)
+   scored_alt    discard scored         n   515 target 0.495 kind 0.495 play_exact   -   (n_play 0)
+   scored_alt    discard unscored       n    31 target 0.290 kind 0.290 play_exact   -   (n_play 0)
+   scored_alt    play scored            n   738 target 0.617 kind 0.969 play_exact 0.617 (n_play 738)
+   scored_alt    play unscored          n   164 target 0.012 kind 0.884 play_exact 0.012 (n_play 164)
+   lh_kind       discard                n   546 target 0.483 kind 0.483 play_exact   -   (n_play 0)
+   lh_kind       play                   n   902 target 0.507 kind 0.954 play_exact 0.507 (n_play 902)
+   net_kind      discard                n   306 target 0.863 kind 0.863 play_exact 0.000 (n_play 42)
+   net_kind      play                   n  1142 target 0.400 kind 0.753 play_exact 0.531 (n_play 860)
+   lh_x_net      discard->discard       n   264 target 1.000 kind 1.000 play_exact   -   (n_play 0)
+   lh_x_net      discard->play          n   282 target 0.000 kind 0.000 play_exact   -   (n_play 0)
+   lh_x_net      play->discard          n    42 target 0.000 kind 0.000 play_exact 0.000 (n_play 42)
+   lh_x_net      play->play             n   860 target 0.531 kind 1.000 play_exact 0.531 (n_play 860)
+   kind_x_lh     forced play            n   720 target 0.501 kind 0.992 play_exact 0.501 (n_play 720)
+   kind_x_lh     searched discard       n   546 target 0.483 kind 0.483 play_exact   -   (n_play 0)
+   kind_x_lh     searched play          n   182 target 0.527 kind 0.802 play_exact 0.527 (n_play 182)
+   play labels (forced) where the model's slot differs: {"both_clear": 96, "both_clipped_3": 28, "clear_by_best": 516, "clear_by_menu": 387, "clear_crosscheck_agree": 591, "lh_clears_model_not": 35, "lh_scored_play_labels": 592, "menu_equal": 64, "menu_higher": 88, "menu_lower": 173, "model_clears_lh_not": 49, "model_differs": 359, "model_discards": 6, "model_other": 0, "model_other_play": 353, "neither_clears": 173, "play_labels": 720}
+   play labels (searched) where the model's slot differs: {"both_clear": 0, "both_clipped_3": 0, "clear_by_best": 0, "clear_by_menu": 0, "clear_crosscheck_agree": 182, "lh_clears_model_not": 0, "lh_scored_play_labels": 146, "menu_equal": 13, "menu_higher": 18, "menu_lower": 19, "model_clears_lh_not": 0, "model_differs": 86, "model_discards": 36, "model_other": 0, "model_other_play": 50, "neither_clears": 50, "play_labels": 182}
+== shop13c shadow (pooled over copies): n  1355 target 0.471 kind 0.802 play_exact 0.449 (n_play 917)
+   kind          forced                 n   730 target 0.449 kind 0.970 play_exact 0.449 (n_play 730)
+   kind          searched               n   625 target 0.496 kind 0.606 play_exact 0.449 (n_play 187)
+   ante          5                      n   731 target 0.476 kind 0.829 play_exact 0.430 (n_play 521)
+   ante          6                      n   415 target 0.479 kind 0.781 play_exact 0.489 (n_play 268)
+   ante          7                      n   162 target 0.444 kind 0.735 play_exact 0.457 (n_play 94)
+   ante          8+                     n    47 target 0.404 kind 0.808 play_exact 0.412 (n_play 34)
+   boss          bl_needle              n     6 target 0.500 kind 0.833 play_exact 0.600 (n_play 5)
+   boss          bl_wall                n     7 target 0.143 kind 1.000 play_exact 0.143 (n_play 7)
+   boss          other boss             n   401 target 0.431 kind 0.803 play_exact 0.367 (n_play 270)
+   boss          small/big              n   941 target 0.490 kind 0.800 play_exact 0.487 (n_play 635)
+   hands_left    1                      n   201 target 0.453 kind 0.856 play_exact 0.427 (n_play 150)
+   hands_left    2                      n   410 target 0.529 kind 0.868 play_exact 0.489 (n_play 317)
+   hands_left    3                      n   444 target 0.482 kind 0.809 play_exact 0.407 (n_play 290)
+   hands_left    4                      n   246 target 0.378 kind 0.594 play_exact 0.491 (n_play 106)
+   hands_left    5                      n    18 target 0.445 kind 1.000 play_exact 0.445 (n_play 18)
+   hands_left    6                      n    18 target 0.667 kind 1.000 play_exact 0.667 (n_play 18)
+   hands_left    7                      n    18 target 0.167 kind 1.000 play_exact 0.167 (n_play 18)
+   discards_left 0                      n   223 target 0.377 kind 1.000 play_exact 0.377 (n_play 223)
+   discards_left >0                     n  1132 target 0.489 kind 0.763 play_exact 0.473 (n_play 694)
+   scored        discard scored         n    52 target 0.788 kind 0.788 play_exact   -   (n_play 0)
+   scored        discard unscored       n   386 target 0.479 kind 0.479 play_exact   -   (n_play 0)
+   scored        play scored            n   691 target 0.592 kind 0.973 play_exact 0.592 (n_play 691)
+   scored        play unscored          n   226 target 0.013 kind 0.836 play_exact 0.013 (n_play 226)
+   scored_alt    discard scored         n   418 target 0.521 kind 0.521 play_exact   -   (n_play 0)
+   scored_alt    discard unscored       n    20 target 0.400 kind 0.400 play_exact   -   (n_play 0)
+   scored_alt    play scored            n   691 target 0.592 kind 0.973 play_exact 0.592 (n_play 691)
+   scored_alt    play unscored          n   226 target 0.013 kind 0.836 play_exact 0.013 (n_play 226)
+   lh_kind       discard                n   438 target 0.516 kind 0.516 play_exact   -   (n_play 0)
+   lh_kind       play                   n   917 target 0.449 kind 0.939 play_exact 0.449 (n_play 917)
+   net_kind      discard                n   282 target 0.801 kind 0.801 play_exact 0.000 (n_play 56)
+   net_kind      play                   n  1073 target 0.384 kind 0.802 play_exact 0.478 (n_play 861)
+   lh_x_net      discard->discard       n   226 target 1.000 kind 1.000 play_exact   -   (n_play 0)
+   lh_x_net      discard->play          n   212 target 0.000 kind 0.000 play_exact   -   (n_play 0)
+   lh_x_net      play->discard          n    56 target 0.000 kind 0.000 play_exact 0.000 (n_play 56)
+   lh_x_net      play->play             n   861 target 0.478 kind 1.000 play_exact 0.478 (n_play 861)
+   kind_x_lh     forced play            n   730 target 0.449 kind 0.970 play_exact 0.449 (n_play 730)
+   kind_x_lh     searched discard       n   438 target 0.516 kind 0.516 play_exact   -   (n_play 0)
+   kind_x_lh     searched play          n   187 target 0.449 kind 0.818 play_exact 0.449 (n_play 187)
+   play labels (forced) where the model's slot differs: {"both_clear": 91, "both_clipped_3": 40, "clear_by_best": 547, "clear_by_menu": 395, "clear_crosscheck_agree": 578, "lh_clears_model_not": 66, "lh_scored_play_labels": 573, "menu_equal": 62, "menu_higher": 105, "menu_lower": 173, "model_clears_lh_not": 51, "model_differs": 402, "model_discards": 22, "model_other": 0, "model_other_play": 380, "neither_clears": 172, "play_labels": 730}
+   play labels (searched) where the model's slot differs: {"both_clear": 0, "both_clipped_3": 0, "clear_by_best": 0, "clear_by_menu": 0, "clear_crosscheck_agree": 187, "lh_clears_model_not": 0, "lh_scored_play_labels": 118, "menu_equal": 13, "menu_higher": 41, "menu_lower": 15, "model_clears_lh_not": 0, "model_differs": 103, "model_discards": 34, "model_other": 0, "model_other_play": 69, "neither_clears": 69, "play_labels": 187}

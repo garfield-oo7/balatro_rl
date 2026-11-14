@@ -1,0 +1,4940 @@
+{
+ "lh_visited": {
+  "shop12 labels (shop10v + LH2AO)": {
+   "changed": 16898,
+   "kind_flips": 6230,
+   "label_kinds": {
+    "aside": 2339,
+    "forced": 7900,
+    "hopeless": 2306,
+    "searched": 8547,
+    "tie": 8272
+   },
+   "visited": {
+    "ante": {
+     "n": 27025,
+     "share": {
+      "5": 0.4706,
+      "6": 0.3333,
+      "7": 0.1512,
+      "8+": 0.0449
+     }
+    },
+    "boss": {
+     "n": 27025,
+     "share": {
+      "bl_needle": 0.0068,
+      "bl_wall": 0.0192,
+      "other boss": 0.2825,
+      "small/big": 0.6914
+     }
+    },
+    "decisions": 27025,
+    "discards_left": {
+     "n": 27025,
+     "share": {
+      "0": 0.0742,
+      "1": 0.0919,
+      "2": 0.0997,
+      "3": 0.1417,
+      "4": 0.5813,
+      "5": 0.0082,
+      "6": 0.0004,
+      "7": 0.0024,
+      "8": 0.0001
+     }
+    },
+    "discards_left_0": {
+     "n": 27025,
+     "share": {
+      "0": 0.0742,
+      ">0": 0.9258
+     }
+    },
+    "games": 1800,
+    "hands_left": {
+     "n": 27025,
+     "share": {
+      "1": 0.1133,
+      "2": 0.1962,
+      "3": 0.3106,
+      "4": 0.3752,
+      "5": 0.0015,
+      "6": 0.0016,
+      "7": 0.0016
+     }
+    },
+    "need_ratio_best": {
+     "n": 27025,
+     "share": {
+      "clears": 0.2305,
+      "short": 0.7695
+     }
+    },
+    "per_game": 15.014
+   }
+  },
+  "shop13c_s1+ov2 LH2AO": {
+   "changed": 1627,
+   "kind_flips": 512,
+   "visited": {
+    "ante": {
+     "n": 2371,
+     "share": {
+      "5": 0.4897,
+      "6": 0.3307,
+      "7": 0.1442,
+      "8+": 0.0354
+     }
+    },
+    "boss": {
+     "n": 2371,
+     "share": {
+      "bl_needle": 0.0127,
+      "bl_wall": 0.0186,
+      "other boss": 0.2881,
+      "small/big": 0.6807
+     }
+    },
+    "decisions": 2371,
+    "discards_left": {
+     "n": 2371,
+     "share": {
+      "0": 0.054,
+      "1": 0.0755,
+      "2": 0.0945,
+      "3": 0.1506,
+      "4": 0.5943,
+      "5": 0.0312
+     }
+    },
+    "discards_left_0": {
+     "n": 2371,
+     "share": {
+      "0": 0.054,
+      ">0": 0.946
+     }
+    },
+    "games": 150,
+    "hands_left": {
+     "n": 2371,
+     "share": {
+      "1": 0.1135,
+      "2": 0.1965,
+      "3": 0.3159,
+      "4": 0.3741
+     }
+    },
+    "need_ratio_best": {
+     "n": 0,
+     "share": {}
+    },
+    "per_game": 15.807
+   }
+  },
+  "shop13c_s2+ov2 LH2AO": {
+   "changed": 1551,
+   "kind_flips": 602,
+   "visited": {
+    "ante": {
+     "n": 2420,
+     "share": {
+      "5": 0.493,
+      "6": 0.3517,
+      "7": 0.1289,
+      "8+": 0.0264
+     }
+    },
+    "boss": {
+     "n": 2420,
+     "share": {
+      "bl_needle": 0.0062,
+      "bl_wall": 0.0178,
+      "other boss": 0.3091,
+      "small/big": 0.6669
+     }
+    },
+    "decisions": 2420,
+    "discards_left": {
+     "n": 2420,
+     "share": {
+      "0": 0.0533,
+      "1": 0.0909,
+      "2": 0.1037,
+      "3": 0.1612,
+      "4": 0.5748,
+      "5": 0.0161
+     }
+    },
+    "discards_left_0": {
+     "n": 2420,
+     "share": {
+      "0": 0.0533,
+      ">0": 0.9467
+     }
+    },
+    "games": 150,
+    "hands_left": {
+     "n": 2420,
+     "share": {
+      "1": 0.1099,
+      "2": 0.2037,
+      "3": 0.3165,
+      "4": 0.3698
+     }
+    },
+    "need_ratio_best": {
+     "n": 0,
+     "share": {}
+    },
+    "per_game": 16.133
+   }
+  },
+  "shop13c_s3+ov2 LH2AO": {
+   "changed": 1409,
+   "kind_flips": 450,
+   "visited": {
+    "ante": {
+     "n": 2119,
+     "share": {
+      "5": 0.4979,
+      "6": 0.3152,
+      "7": 0.1326,
+      "8+": 0.0543
+     }
+    },
+    "boss": {
+     "n": 2119,
+     "share": {
+      "bl_needle": 0.009,
+      "bl_wall": 0.0227,
+      "other boss": 0.2798,
+      "small/big": 0.6885
+     }
+    },
+    "decisions": 2119,
+    "discards_left": {
+     "n": 2119,
+     "share": {
+      "0": 0.0585,
+      "1": 0.0831,
+      "2": 0.0849,
+      "3": 0.1345,
+      "4": 0.6253,
+      "5": 0.0137
+     }
+    },
+    "discards_left_0": {
+     "n": 2119,
+     "share": {
+      "0": 0.0585,
+      ">0": 0.9415
+     }
+    },
+    "games": 150,
+    "hands_left": {
+     "n": 2119,
+     "share": {
+      "1": 0.11,
+      "2": 0.194,
+      "3": 0.3214,
+      "4": 0.3747
+     }
+    },
+    "need_ratio_best": {
+     "n": 0,
+     "share": {}
+    },
+    "per_game": 14.127
+   }
+  }
+ },
+ "pooled": {
+  "shop12c": {
+   "shadow": {
+    "all": {
+     "kind": 0.7762,
+     "n": 1448,
+     "n_play": 902,
+     "play_exact": 0.5066,
+     "target": 0.4979
+    },
+    "ante": {
+     "5": {
+      "kind": 0.797,
+      "n": 734,
+      "n_play": 465,
+      "play_exact": 0.5226,
+      "target": 0.5218
+     },
+     "6": {
+      "kind": 0.7354,
+      "n": 514,
+      "n_play": 298,
+      "play_exact": 0.4765,
+      "target": 0.4669
+     },
+     "7": {
+      "kind": 0.7862,
+      "n": 145,
+      "n_play": 99,
+      "play_exact": 0.5556,
+      "target": 0.5103
+     },
+     "8+": {
+      "kind": 0.8546,
+      "n": 55,
+      "n_play": 40,
+      "play_exact": 0.425,
+      "target": 0.4364
+     }
+    },
+    "boss": {
+     "bl_needle": {
+      "kind": 0.25,
+      "n": 4,
+      "n_play": 1,
+      "play_exact": 1.0,
+      "target": 0.25
+     },
+     "bl_wall": {
+      "kind": 1.0,
+      "n": 2,
+      "n_play": 2,
+      "play_exact": 1.0,
+      "target": 1.0
+     },
+     "other boss": {
+      "kind": 0.7908,
+      "n": 392,
+      "n_play": 246,
+      "play_exact": 0.4025,
+      "target": 0.4388
+     },
+     "small/big": {
+      "kind": 0.7724,
+      "n": 1050,
+      "n_play": 653,
+      "play_exact": 0.5437,
+      "target": 0.52
+     }
+    },
+    "discards_left": {
+     "0": {
+      "kind": 1.0,
+      "n": 251,
+      "n_play": 251,
+      "play_exact": 0.4462,
+      "target": 0.4462
+     },
+     ">0": {
+      "kind": 0.7293,
+      "n": 1197,
+      "n_play": 651,
+      "play_exact": 0.53,
+      "target": 0.5088
+     }
+    },
+    "hands_left": {
+     "1": {
+      "kind": 0.8251,
+      "n": 223,
+      "n_play": 158,
+      "play_exact": 0.4684,
+      "target": 0.4619
+     },
+     "2": {
+      "kind": 0.8351,
+      "n": 382,
+      "n_play": 275,
+      "play_exact": 0.5127,
+      "target": 0.5366
+     },
+     "3": {
+      "kind": 0.7983,
+      "n": 476,
+      "n_play": 266,
+      "play_exact": 0.5113,
+      "target": 0.5525
+     },
+     "4": {
+      "kind": 0.5625,
+      "n": 288,
+      "n_play": 124,
+      "play_exact": 0.5565,
+      "target": 0.3923
+     },
+     "5": {
+      "kind": 1.0,
+      "n": 25,
+      "n_play": 25,
+      "play_exact": 0.6,
+      "target": 0.6
+     },
+     "6": {
+      "kind": 1.0,
+      "n": 27,
+      "n_play": 27,
+      "play_exact": 0.5185,
+      "target": 0.5185
+     },
+     "7": {
+      "kind": 1.0,
+      "n": 27,
+      "n_play": 27,
+      "play_exact": 0.2963,
+      "target": 0.2963
+     }
+    },
+    "kind": {
+     "forced": {
+      "kind": 0.9916,
+      "n": 720,
+      "n_play": 720,
+      "play_exact": 0.5014,
+      "target": 0.5014
+     },
+     "searched": {
+      "kind": 0.5632,
+      "n": 728,
+      "n_play": 182,
+      "play_exact": 0.5275,
+      "target": 0.4945
+     }
+    },
+    "kind_x_lh": {
+     "forced play": {
+      "kind": 0.9916,
+      "n": 720,
+      "n_play": 720,
+      "play_exact": 0.5014,
+      "target": 0.5014
+     },
+     "searched discard": {
+      "kind": 0.4835,
+      "n": 546,
+      "n_play": 0,
+      "play_exact": null,
+      "target": 0.4835
+     },
+     "searched play": {
+      "kind": 0.8022,
+      "n": 182,
+      "n_play": 182,
+      "play_exact": 0.5275,
+      "target": 0.5275
+     }
+    },
+    "lh_kind": {
+     "discard": {
+      "kind": 0.4835,
+      "n": 546,
+      "n_play": 0,
+      "play_exact": null,
+      "target": 0.4835
+     },
+     "play": {
+      "kind": 0.9535,
+      "n": 902,
+      "n_play": 902,
+      "play_exact": 0.5066,
+      "target": 0.5066
+     }
+    },
+    "lh_x_net": {
+     "discard->discard": {
+      "kind": 1.0,
+      "n": 264,
+      "n_play": 0,
+      "play_exact": null,
+      "target": 1.0
+     },
+     "discard->play": {
+      "kind": 0.0,
+      "n": 282,
+      "n_play": 0,
+      "play_exact": null,
+      "target": 0.0
+     },
+     "play->discard": {
+      "kind": 0.0,
+      "n": 42,
+      "n_play": 42,
+      "play_exact": 0.0,
+      "target": 0.0
+     },
+     "play->play": {
+      "kind": 1.0,
+      "n": 860,
+      "n_play": 860,
+      "play_exact": 0.5314,
+      "target": 0.5314
+     }
+    },
+    "net_kind": {
+     "discard": {
+      "kind": 0.8627,
+      "n": 306,
+      "n_play": 42,
+      "play_exact": 0.0,
+      "target": 0.8627
+     },
+     "play": {
+      "kind": 0.7531,
+      "n": 1142,
+      "n_play": 860,
+      "play_exact": 0.5314,
+      "target": 0.4002
+     }
+    },
+    "play_alternates": {
+     "forced": {
+      "both_clear": 96,
+      "both_clipped_3": 28,
+      "clear_by_best": 516,
+      "clear_by_menu": 387,
+      "clear_crosscheck_agree": 591,
+      "lh_clears_model_not": 35,
+      "lh_scored_play_labels": 592,
+      "menu_equal": 64,
+      "menu_higher": 88,
+      "menu_lower": 173,
+      "model_clears_lh_not": 49,
+      "model_differs": 359,
+      "model_discards": 6,
+      "model_other": 0,
+      "model_other_play": 353,
+      "neither_clears": 173,
+      "play_labels": 720
+     },
+     "searched": {
+      "both_clear": 0,
+      "both_clipped_3": 0,
+      "clear_by_best": 0,
+      "clear_by_menu": 0,
+      "clear_crosscheck_agree": 182,
+      "lh_clears_model_not": 0,
+      "lh_scored_play_labels": 146,
+      "menu_equal": 13,
+      "menu_higher": 18,
+      "menu_lower": 19,
+      "model_clears_lh_not": 0,
+      "model_differs": 86,
+      "model_discards": 36,
+      "model_other": 0,
+      "model_other_play": 50,
+      "neither_clears": 50,
+      "play_labels": 182
+     }
+    },
+    "scored": {
+     "discard scored": {
+      "kind": 0.7901,
+      "n": 81,
+      "n_play": 0,
+      "play_exact": null,
+      "target": 0.7901
+     },
+     "discard unscored": {
+      "kind": 0.4301,
+      "n": 465,
+      "n_play": 0,
+      "play_exact": null,
+      "target": 0.4301
+     },
+     "play scored": {
+      "kind": 0.9688,
+      "n": 738,
+      "n_play": 738,
+      "play_exact": 0.6165,
+      "target": 0.6165
+     },
+     "play unscored": {
+      "kind": 0.8842,
+      "n": 164,
+      "n_play": 164,
+      "play_exact": 0.0122,
+      "target": 0.0122
+     }
+    },
+    "scored_alt": {
+     "discard scored": {
+      "kind": 0.4951,
+      "n": 515,
+      "n_play": 0,
+      "play_exact": null,
+      "target": 0.4951
+     },
+     "discard unscored": {
+      "kind": 0.2903,
+      "n": 31,
+      "n_play": 0,
+      "play_exact": null,
+      "target": 0.2903
+     },
+     "play scored": {
+      "kind": 0.9688,
+      "n": 738,
+      "n_play": 738,
+      "play_exact": 0.6165,
+      "target": 0.6165
+     },
+     "play unscored": {
+      "kind": 0.8842,
+      "n": 164,
+      "n_play": 164,
+      "play_exact": 0.0122,
+      "target": 0.0122
+     }
+    }
+   }
+  },
+  "shop12t": {
+   "shadow": {
+    "all": {
+     "kind": 0.8281,
+     "n": 1530,
+     "n_play": 1022,
+     "play_exact": 0.5792,
+     "target": 0.6072
+    },
+    "ante": {
+     "5": {
+      "kind": 0.828,
+      "n": 907,
+      "n_play": 607,
+      "play_exact": 0.5272,
+      "target": 0.581
+     },
+     "6": {
+      "kind": 0.8259,
+      "n": 408,
+      "n_play": 273,
+      "play_exact": 0.6483,
+      "target": 0.6422
+     },
+     "7": {
+      "kind": 0.8421,
+      "n": 152,
+      "n_play": 92,
+      "play_exact": 0.7283,
+      "target": 0.704
+     },
+     "8+": {
+      "kind": 0.8095,
+      "n": 63,
+      "n_play": 50,
+      "play_exact": 0.56,
+      "target": 0.5238
+     }
+    },
+    "boss": {
+     "bl_needle": {
+      "kind": 0.625,
+      "n": 8,
+      "n_play": 2,
+      "play_exact": 1.0,
+      "target": 0.625
+     },
+     "bl_wall": {
+      "kind": 1.0,
+      "n": 10,
+      "n_play": 10,
+      "play_exact": 0.3,
+      "target": 0.3
+     },
+     "other boss": {
+      "kind": 0.8165,
+      "n": 474,
+      "n_play": 299,
+      "play_exact": 0.5184,
+      "target": 0.5675
+     },
+     "small/big": {
+      "kind": 0.8333,
+      "n": 1038,
+      "n_play": 711,
+      "play_exact": 0.6076,
+      "target": 0.6281
+     }
+    },
+    "discards_left": {
+     "0": {
+      "kind": 1.0,
+      "n": 290,
+      "n_play": 290,
+      "play_exact": 0.5621,
+      "target": 0.5621
+     },
+     ">0": {
+      "kind": 0.7879,
+      "n": 1240,
+      "n_play": 732,
+      "play_exact": 0.5861,
+      "target": 0.6178
+     }
+    },
+    "hands_left": {
+     "1": {
+      "kind": 0.8802,
+      "n": 217,
+      "n_play": 169,
+      "play_exact": 0.5621,
+      "target": 0.553
+     },
+     "2": {
+      "kind": 0.8721,
+      "n": 383,
+      "n_play": 309,
+      "play_exact": 0.5631,
+      "target": 0.5822
+     },
+     "3": {
+      "kind": 0.828,
+      "n": 500,
+      "n_play": 337,
+      "play_exact": 0.6024,
+      "target": 0.632
+     },
+     "4": {
+      "kind": 0.7391,
+      "n": 391,
+      "n_play": 168,
+      "play_exact": 0.5476,
+      "target": 0.6189
+     },
+     "5": {
+      "kind": 1.0,
+      "n": 13,
+      "n_play": 13,
+      "play_exact": 0.6923,
+      "target": 0.6923
+     },
+     "6": {
+      "kind": 1.0,
+      "n": 13,
+      "n_play": 13,
+      "play_exact": 0.7692,
+      "target": 0.7692
+     },
+     "7": {
+      "kind": 1.0,
+      "n": 13,
+      "n_play": 13,
+      "play_exact": 0.6923,
+      "target": 0.6923
+     }
+    },
+    "kind": {
+     "forced": {
+      "kind": 0.9794,
+      "n": 775,
+      "n_play": 775,
+      "play_exact": 0.6039,
+      "target": 0.6039
+     },
+     "searched": {
+      "kind": 0.6728,
+      "n": 755,
+      "n_play": 247,
+      "play_exact": 0.502,
+      "target": 0.6106
+     }
+    },
+    "kind_x_lh": {
+     "forced play": {
+      "kind": 0.9794,
+      "n": 775,
+      "n_play": 775,
+      "play_exact": 0.6039,
+      "target": 0.6039
+     },
+     "searched discard": {
+      "kind": 0.6633,
+      "n": 508,
+      "n_play": 0,
+      "play_exact": null,
+      "target": 0.6633
+     },
+     "searched play": {
+      "kind": 0.6923,
+      "n": 247,
+      "n_play": 247,
+      "play_exact": 0.502,
+      "target": 0.502
+     }
+    },
+    "lh_kind": {
+     "discard": {
+      "kind": 0.6633,
+      "n": 508,
+      "n_play": 0,
+      "play_exact": null,
+      "target": 0.6633
+     },
+     "play": {
+      "kind": 0.91,
+      "n": 1022,
+      "n_play": 1022,
+      "play_exact": 0.5792,
+      "target": 0.5792
+     }
+    },
+    "lh_x_net": {
+     "discard->discard": {
+      "kind": 1.0,
+      "n": 337,
+      "n_play": 0,
+      "play_exact": null,
+      "target": 1.0
+     },
+     "discard->play": {
+      "kind": 0.0,
+      "n": 171,
+      "n_play": 0,
+      "play_exact": null,
+      "target": 0.0
+     },
+     "play->discard": {
+      "kind": 0.0,
+      "n": 92,
+      "n_play": 92,
+      "play_exact": 0.0,
+      "target": 0.0
+     },
+     "play->play": {
+      "kind": 1.0,
+      "n": 930,
+      "n_play": 930,
+      "play_exact": 0.6366,
+      "target": 0.6366
+     }
+    },
+    "net_kind": {
+     "discard": {
+      "kind": 0.7856,
+      "n": 429,
+      "n_play": 92,
+      "play_exact": 0.0,
+      "target": 0.7856
+     },
+     "play": {
+      "kind": 0.8447,
+      "n": 1101,
+      "n_play": 930,
+      "play_exact": 0.6366,
+      "target": 0.5377
+     }
+    },
+    "play_alternates": {
+     "forced": {
+      "both_clear": 48,
+      "both_clipped_3": 17,
+      "clear_by_best": 529,
+      "clear_by_menu": 367,
+      "clear_crosscheck_agree": 613,
+      "lh_clears_model_not": 17,
+      "lh_scored_play_labels": 588,
+      "menu_equal": 38,
+      "menu_higher": 134,
+      "menu_lower": 102,
+      "model_clears_lh_not": 66,
+      "model_differs": 307,
+      "model_discards": 16,
+      "model_other": 0,
+      "model_other_play": 291,
+      "neither_clears": 160,
+      "play_labels": 775
+     },
+     "searched": {
+      "both_clear": 0,
+      "both_clipped_3": 0,
+      "clear_by_best": 0,
+      "clear_by_menu": 0,
+      "clear_crosscheck_agree": 247,
+      "lh_clears_model_not": 0,
+      "lh_scored_play_labels": 171,
+      "menu_equal": 5,
+      "menu_higher": 33,
+      "menu_lower": 9,
+      "model_clears_lh_not": 0,
+      "model_differs": 123,
+      "model_discards": 76,
+      "model_other": 0,
+      "model_other_play": 47,
+      "neither_clears": 47,
+      "play_labels": 247
+     }
+    },
+    "scored": {
+     "discard scored": {
+      "kind": 0.75,
+      "n": 80,
+      "n_play": 0,
+      "play_exact": null,
+      "target": 0.75
+     },
+     "discard unscored": {
+      "kind": 0.6472,
+      "n": 428,
+      "n_play": 0,
+      "play_exact": null,
+      "target": 0.6472
+     },
+     "play scored": {
+      "kind": 0.9499,
+      "n": 759,
+      "n_play": 759,
+      "play_exact": 0.7694,
+      "target": 0.7694
+     },
+     "play unscored": {
+      "kind": 0.7947,
+      "n": 263,
+      "n_play": 263,
+      "play_exact": 0.0304,
+      "target": 0.0304
+     }
+    },
+    "scored_alt": {
+     "discard scored": {
+      "kind": 0.6711,
+      "n": 456,
+      "n_play": 0,
+      "play_exact": null,
+      "target": 0.6711
+     },
+     "discard unscored": {
+      "kind": 0.5962,
+      "n": 52,
+      "n_play": 0,
+      "play_exact": null,
+      "target": 0.5962
+     },
+     "play scored": {
+      "kind": 0.9499,
+      "n": 759,
+      "n_play": 759,
+      "play_exact": 0.7694,
+      "target": 0.7694
+     },
+     "play unscored": {
+      "kind": 0.7947,
+      "n": 263,
+      "n_play": 263,
+      "play_exact": 0.0304,
+      "target": 0.0304
+     }
+    }
+   }
+  },
+  "shop13c": {
+   "shadow": {
+    "all": {
+     "kind": 0.8022,
+     "n": 1355,
+     "n_play": 917,
+     "play_exact": 0.4493,
+     "target": 0.4708
+    },
+    "ante": {
+     "5": {
+      "kind": 0.829,
+      "n": 731,
+      "n_play": 521,
+      "play_exact": 0.4299,
+      "target": 0.476
+     },
+     "6": {
+      "kind": 0.7807,
+      "n": 415,
+      "n_play": 268,
+      "play_exact": 0.4888,
+      "target": 0.4795
+     },
+     "7": {
+      "kind": 0.7346,
+      "n": 162,
+      "n_play": 94,
+      "play_exact": 0.4574,
+      "target": 0.4444
+     },
+     "8+": {
+      "kind": 0.8085,
+      "n": 47,
+      "n_play": 34,
+      "play_exact": 0.4117,
+      "target": 0.4043
+     }
+    },
+    "boss": {
+     "bl_needle": {
+      "kind": 0.8333,
+      "n": 6,
+      "n_play": 5,
+      "play_exact": 0.6,
+      "target": 0.5
+     },
+     "bl_wall": {
+      "kind": 1.0,
+      "n": 7,
+      "n_play": 7,
+      "play_exact": 0.1429,
+      "target": 0.1429
+     },
+     "other boss": {
+      "kind": 0.803,
+      "n": 401,
+      "n_play": 270,
+      "play_exact": 0.3667,
+      "target": 0.4314
+     },
+     "small/big": {
+      "kind": 0.8002,
+      "n": 941,
+      "n_play": 635,
+      "play_exact": 0.4866,
+      "target": 0.4899
+     }
+    },
+    "discards_left": {
+     "0": {
+      "kind": 1.0,
+      "n": 223,
+      "n_play": 223,
+      "play_exact": 0.3767,
+      "target": 0.3767
+     },
+     ">0": {
+      "kind": 0.7633,
+      "n": 1132,
+      "n_play": 694,
+      "play_exact": 0.4726,
+      "target": 0.4894
+     }
+    },
+    "hands_left": {
+     "1": {
+      "kind": 0.8557,
+      "n": 201,
+      "n_play": 150,
+      "play_exact": 0.4267,
+      "target": 0.4527
+     },
+     "2": {
+      "kind": 0.8683,
+      "n": 410,
+      "n_play": 317,
+      "play_exact": 0.489,
+      "target": 0.5292
+     },
+     "3": {
+      "kind": 0.8086,
+      "n": 444,
+      "n_play": 290,
+      "play_exact": 0.4069,
+      "target": 0.482
+     },
+     "4": {
+      "kind": 0.5935,
+      "n": 246,
+      "n_play": 106,
+      "play_exact": 0.4906,
+      "target": 0.378
+     },
+     "5": {
+      "kind": 1.0,
+      "n": 18,
+      "n_play": 18,
+      "play_exact": 0.4445,
+      "target": 0.4445
+     },
+     "6": {
+      "kind": 1.0,
+      "n": 18,
+      "n_play": 18,
+      "play_exact": 0.6667,
+      "target": 0.6667
+     },
+     "7": {
+      "kind": 1.0,
+      "n": 18,
+      "n_play": 18,
+      "play_exact": 0.1667,
+      "target": 0.1667
+     }
+    },
+    "kind": {
+     "forced": {
+      "kind": 0.9699,
+      "n": 730,
+      "n_play": 730,
+      "play_exact": 0.4493,
+      "target": 0.4493
+     },
+     "searched": {
+      "kind": 0.6064,
+      "n": 625,
+      "n_play": 187,
+      "play_exact": 0.4492,
+      "target": 0.496
+     }
+    },
+    "kind_x_lh": {
+     "forced play": {
+      "kind": 0.9699,
+      "n": 730,
+      "n_play": 730,
+      "play_exact": 0.4493,
+      "target": 0.4493
+     },
+     "searched discard": {
+      "kind": 0.516,
+      "n": 438,
+      "n_play": 0,
+      "play_exact": null,
+      "target": 0.516
+     },
+     "searched play": {
+      "kind": 0.8182,
+      "n": 187,
+      "n_play": 187,
+      "play_exact": 0.4492,
+      "target": 0.4492
+     }
+    },
+    "lh_kind": {
+     "discard": {
+      "kind": 0.516,
+      "n": 438,
+      "n_play": 0,
+      "play_exact": null,
+      "target": 0.516
+     },
+     "play": {
+      "kind": 0.9389,
+      "n": 917,
+      "n_play": 917,
+      "play_exact": 0.4493,
+      "target": 0.4493
+     }
+    },
+    "lh_x_net": {
+     "discard->discard": {
+      "kind": 1.0,
+      "n": 226,
+      "n_play": 0,
+      "play_exact": null,
+      "target": 1.0
+     },
+     "discard->play": {
+      "kind": 0.0,
+      "n": 212,
+      "n_play": 0,
+      "play_exact": null,
+      "target": 0.0
+     },
+     "play->discard": {
+      "kind": 0.0,
+      "n": 56,
+      "n_play": 56,
+      "play_exact": 0.0,
+      "target": 0.0
+     },
+     "play->play": {
+      "kind": 1.0,
+      "n": 861,
+      "n_play": 861,
+      "play_exact": 0.4785,
+      "target": 0.4785
+     }
+    },
+    "net_kind": {
+     "discard": {
+      "kind": 0.8014,
+      "n": 282,
+      "n_play": 56,
+      "play_exact": 0.0,
+      "target": 0.8014
+     },
+     "play": {
+      "kind": 0.8025,
+      "n": 1073,
+      "n_play": 861,
+      "play_exact": 0.4785,
+      "target": 0.384
+     }
+    },
+    "play_alternates": {
+     "forced": {
+      "both_clear": 91,
+      "both_clipped_3": 40,
+      "clear_by_best": 547,
+      "clear_by_menu": 395,
+      "clear_crosscheck_agree": 578,
+      "lh_clears_model_not": 66,
+      "lh_scored_play_labels": 573,
+      "menu_equal": 62,
+      "menu_higher": 105,
+      "menu_lower": 173,
+      "model_clears_lh_not": 51,
+      "model_differs": 402,
+      "model_discards": 22,
+      "model_other": 0,
+      "model_other_play": 380,
+      "neither_clears": 172,
+      "play_labels": 730
+     },
+     "searched": {
+      "both_clear": 0,
+      "both_clipped_3": 0,
+      "clear_by_best": 0,
+      "clear_by_menu": 0,
+      "clear_crosscheck_agree": 187,
+      "lh_clears_model_not": 0,
+      "lh_scored_play_labels": 118,
+      "menu_equal": 13,
+      "menu_higher": 41,
+      "menu_lower": 15,
+      "model_clears_lh_not": 0,
+      "model_differs": 103,
+      "model_discards": 34,
+      "model_other": 0,
+      "model_other_play": 69,
+      "neither_clears": 69,
+      "play_labels": 187
+     }
+    },
+    "scored": {
+     "discard scored": {
+      "kind": 0.7885,
+      "n": 52,
+      "n_play": 0,
+      "play_exact": null,
+      "target": 0.7885
+     },
+     "discard unscored": {
+      "kind": 0.4793,
+      "n": 386,
+      "n_play": 0,
+      "play_exact": null,
+      "target": 0.4793
+     },
+     "play scored": {
+      "kind": 0.9725,
+      "n": 691,
+      "n_play": 691,
+      "play_exact": 0.5919,
+      "target": 0.5919
+     },
+     "play unscored": {
+      "kind": 0.8363,
+      "n": 226,
+      "n_play": 226,
+      "play_exact": 0.0133,
+      "target": 0.0133
+     }
+    },
+    "scored_alt": {
+     "discard scored": {
+      "kind": 0.5215,
+      "n": 418,
+      "n_play": 0,
+      "play_exact": null,
+      "target": 0.5215
+     },
+     "discard unscored": {
+      "kind": 0.4,
+      "n": 20,
+      "n_play": 0,
+      "play_exact": null,
+      "target": 0.4
+     },
+     "play scored": {
+      "kind": 0.9725,
+      "n": 691,
+      "n_play": 691,
+      "play_exact": 0.5919,
+      "target": 0.5919
+     },
+     "play unscored": {
+      "kind": 0.8363,
+      "n": 226,
+      "n_play": 226,
+      "play_exact": 0.0133,
+      "target": 0.0133
+     }
+    }
+   }
+  }
+ },
+ "shadow": {
+  "shop12c_s1+ov2": {
+   "disagree": 519,
+   "games": 50,
+   "kind_flips": 175,
+   "label_kinds": {
+    "aside": 74,
+    "forced": 261,
+    "hopeless": 47,
+    "searched": 289,
+    "tie": 208
+   },
+   "labels": 805,
+   "routed": 879,
+   "split": {
+    "all": {
+     "kind": 0.7927,
+     "n": 550,
+     "n_play": 330,
+     "play_exact": 0.4606,
+     "target": 0.4945
+    },
+    "ante": {
+     "5": {
+      "kind": 0.7993,
+      "n": 269,
+      "n_play": 168,
+      "play_exact": 0.494,
+      "target": 0.5093
+     },
+     "6": {
+      "kind": 0.7677,
+      "n": 198,
+      "n_play": 106,
+      "play_exact": 0.4245,
+      "target": 0.4899
+     },
+     "7": {
+      "kind": 0.7755,
+      "n": 49,
+      "n_play": 29,
+      "play_exact": 0.5172,
+      "target": 0.5102
+     },
+     "8+": {
+      "kind": 0.9118,
+      "n": 34,
+      "n_play": 27,
+      "play_exact": 0.3333,
+      "target": 0.3824
+     }
+    },
+    "boss": {
+     "bl_needle": {
+      "kind": 0.0,
+      "n": 1,
+      "n_play": 0,
+      "play_exact": null,
+      "target": 0.0
+     },
+     "bl_wall": {
+      "kind": 1.0,
+      "n": 2,
+      "n_play": 2,
+      "play_exact": 1.0,
+      "target": 1.0
+     },
+     "other boss": {
+      "kind": 0.8113,
+      "n": 159,
+      "n_play": 93,
+      "play_exact": 0.2903,
+      "target": 0.4151
+     },
+     "small/big": {
+      "kind": 0.7861,
+      "n": 388,
+      "n_play": 235,
+      "play_exact": 0.5234,
+      "target": 0.5258
+     }
+    },
+    "discards_left": {
+     "0": {
+      "kind": 1.0,
+      "n": 111,
+      "n_play": 111,
+      "play_exact": 0.3964,
+      "target": 0.3964
+     },
+     ">0": {
+      "kind": 0.7403,
+      "n": 439,
+      "n_play": 219,
+      "play_exact": 0.4932,
+      "target": 0.5194
+     }
+    },
+    "hands_left": {
+     "1": {
+      "kind": 0.8675,
+      "n": 83,
+      "n_play": 60,
+      "play_exact": 0.4,
+      "target": 0.4578
+     },
+     "2": {
+      "kind": 0.8896,
+      "n": 154,
+      "n_play": 111,
+      "play_exact": 0.4685,
+      "target": 0.5519
+     },
+     "3": {
+      "kind": 0.8129,
+      "n": 171,
+      "n_play": 86,
+      "play_exact": 0.4767,
+      "target": 0.5673
+     },
+     "4": {
+      "kind": 0.5,
+      "n": 108,
+      "n_play": 39,
+      "play_exact": 0.4872,
+      "target": 0.3333
+     },
+     "5": {
+      "kind": 1.0,
+      "n": 10,
+      "n_play": 10,
+      "play_exact": 0.6,
+      "target": 0.6
+     },
+     "6": {
+      "kind": 1.0,
+      "n": 12,
+      "n_play": 12,
+      "play_exact": 0.5833,
+      "target": 0.5833
+     },
+     "7": {
+      "kind": 1.0,
+      "n": 12,
+      "n_play": 12,
+      "play_exact": 0.25,
+      "target": 0.25
+     }
+    },
+    "kind": {
+     "forced": {
+      "kind": 0.9923,
+      "n": 261,
+      "n_play": 261,
+      "play_exact": 0.4368,
+      "target": 0.4368
+     },
+     "searched": {
+      "kind": 0.6125,
+      "n": 289,
+      "n_play": 69,
+      "play_exact": 0.5507,
+      "target": 0.5467
+     }
+    },
+    "kind_x_lh": {
+     "forced play": {
+      "kind": 0.9923,
+      "n": 261,
+      "n_play": 261,
+      "play_exact": 0.4368,
+      "target": 0.4368
+     },
+     "searched discard": {
+      "kind": 0.5455,
+      "n": 220,
+      "n_play": 0,
+      "play_exact": null,
+      "target": 0.5455
+     },
+     "searched play": {
+      "kind": 0.8261,
+      "n": 69,
+      "n_play": 69,
+      "play_exact": 0.5507,
+      "target": 0.5507
+     }
+    },
+    "lh_kind": {
+     "discard": {
+      "kind": 0.5455,
+      "n": 220,
+      "n_play": 0,
+      "play_exact": null,
+      "target": 0.5455
+     },
+     "play": {
+      "kind": 0.9576,
+      "n": 330,
+      "n_play": 330,
+      "play_exact": 0.4606,
+      "target": 0.4606
+     }
+    },
+    "lh_x_net": {
+     "discard->discard": {
+      "kind": 1.0,
+      "n": 120,
+      "n_play": 0,
+      "play_exact": null,
+      "target": 1.0
+     },
+     "discard->play": {
+      "kind": 0.0,
+      "n": 100,
+      "n_play": 0,
+      "play_exact": null,
+      "target": 0.0
+     },
+     "play->discard": {
+      "kind": 0.0,
+      "n": 14,
+      "n_play": 14,
+      "play_exact": 0.0,
+      "target": 0.0
+     },
+     "play->play": {
+      "kind": 1.0,
+      "n": 316,
+      "n_play": 316,
+      "play_exact": 0.481,
+      "target": 0.481
+     }
+    },
+    "net_kind": {
+     "discard": {
+      "kind": 0.8955,
+      "n": 134,
+      "n_play": 14,
+      "play_exact": 0.0,
+      "target": 0.8955
+     },
+     "play": {
+      "kind": 0.7596,
+      "n": 416,
+      "n_play": 316,
+      "play_exact": 0.481,
+      "target": 0.3654
+     }
+    },
+    "play_alternates": {
+     "forced": {
+      "both_clear": 46,
+      "both_clipped_3": 13,
+      "clear_by_best": 169,
+      "clear_by_menu": 127,
+      "clear_crosscheck_agree": 219,
+      "lh_clears_model_not": 4,
+      "lh_scored_play_labels": 207,
+      "menu_equal": 23,
+      "menu_higher": 43,
+      "menu_lower": 66,
+      "model_clears_lh_not": 20,
+      "model_differs": 147,
+      "model_discards": 2,
+      "model_other": 0,
+      "model_other_play": 145,
+      "neither_clears": 75,
+      "play_labels": 261
+     },
+     "searched": {
+      "both_clear": 0,
+      "both_clipped_3": 0,
+      "clear_by_best": 0,
+      "clear_by_menu": 0,
+      "clear_crosscheck_agree": 69,
+      "lh_clears_model_not": 0,
+      "lh_scored_play_labels": 55,
+      "menu_equal": 6,
+      "menu_higher": 9,
+      "menu_lower": 4,
+      "model_clears_lh_not": 0,
+      "model_differs": 31,
+      "model_discards": 12,
+      "model_other": 0,
+      "model_other_play": 19,
+      "neither_clears": 19,
+      "play_labels": 69
+     }
+    },
+    "scored": {
+     "discard scored": {
+      "kind": 0.8621,
+      "n": 29,
+      "n_play": 0,
+      "play_exact": null,
+      "target": 0.8621
+     },
+     "discard unscored": {
+      "kind": 0.4974,
+      "n": 191,
+      "n_play": 0,
+      "play_exact": null,
+      "target": 0.4974
+     },
+     "play scored": {
+      "kind": 0.9656,
+      "n": 262,
+      "n_play": 262,
+      "play_exact": 0.5802,
+      "target": 0.5802
+     },
+     "play unscored": {
+      "kind": 0.9265,
+      "n": 68,
+      "n_play": 68,
+      "play_exact": 0.0,
+      "target": 0.0
+     }
+    },
+    "scored_alt": {
+     "discard scored": {
+      "kind": 0.5588,
+      "n": 204,
+      "n_play": 0,
+      "play_exact": null,
+      "target": 0.5588
+     },
+     "discard unscored": {
+      "kind": 0.375,
+      "n": 16,
+      "n_play": 0,
+      "play_exact": null,
+      "target": 0.375
+     },
+     "play scored": {
+      "kind": 0.9656,
+      "n": 262,
+      "n_play": 262,
+      "play_exact": 0.5802,
+      "target": 0.5802
+     },
+     "play unscored": {
+      "kind": 0.9265,
+      "n": 68,
+      "n_play": 68,
+      "play_exact": 0.0,
+      "target": 0.0
+     }
+    }
+   },
+   "visited": {
+    "ante": {
+     "n": 805,
+     "share": {
+      "5": 0.5056,
+      "6": 0.359,
+      "7": 0.0795,
+      "8+": 0.0559
+     }
+    },
+    "boss": {
+     "n": 805,
+     "share": {
+      "bl_needle": 0.005,
+      "bl_wall": 0.0099,
+      "other boss": 0.272,
+      "small/big": 0.713
+     }
+    },
+    "decisions": 805,
+    "discards_left": {
+     "n": 805,
+     "share": {
+      "0": 0.1379,
+      "1": 0.0596,
+      "2": 0.0882,
+      "3": 0.1702,
+      "4": 0.518,
+      "5": 0.0261
+     }
+    },
+    "discards_left_0": {
+     "n": 805,
+     "share": {
+      "0": 0.1379,
+      ">0": 0.8621
+     }
+    },
+    "games": 50,
+    "hands_left": {
+     "n": 805,
+     "share": {
+      "1": 0.1168,
+      "2": 0.2373,
+      "3": 0.3304,
+      "4": 0.2733,
+      "5": 0.0124,
+      "6": 0.0149,
+      "7": 0.0149
+     }
+    },
+    "need_ratio_best": {
+     "n": 805,
+     "share": {
+      "clears": 0.2099,
+      "short": 0.7901
+     }
+    },
+    "per_game": 16.1
+   }
+  },
+  "shop12c_s2+ov2": {
+   "disagree": 453,
+   "games": 50,
+   "kind_flips": 170,
+   "label_kinds": {
+    "aside": 91,
+    "forced": 222,
+    "hopeless": 57,
+    "searched": 231,
+    "tie": 220
+   },
+   "labels": 730,
+   "routed": 821,
+   "split": {
+    "all": {
+     "kind": 0.7439,
+     "n": 453,
+     "n_play": 285,
+     "play_exact": 0.4947,
+     "target": 0.4614
+    },
+    "ante": {
+     "5": {
+      "kind": 0.7647,
+      "n": 238,
+      "n_play": 152,
+      "play_exact": 0.4737,
+      "target": 0.458
+     },
+     "6": {
+      "kind": 0.7143,
+      "n": 168,
+      "n_play": 100,
+      "play_exact": 0.49,
+      "target": 0.4464
+     },
+     "7": {
+      "kind": 0.7805,
+      "n": 41,
+      "n_play": 30,
+      "play_exact": 0.5667,
+      "target": 0.5366
+     },
+     "8+": {
+      "kind": 0.5,
+      "n": 6,
+      "n_play": 3,
+      "play_exact": 1.0,
+      "target": 0.5
+     }
+    },
+    "boss": {
+     "bl_needle": {
+      "kind": 0.0,
+      "n": 1,
+      "n_play": 0,
+      "play_exact": null,
+      "target": 0.0
+     },
+     "other boss": {
+      "kind": 0.7563,
+      "n": 119,
+      "n_play": 75,
+      "play_exact": 0.4667,
+      "target": 0.4538
+     },
+     "small/big": {
+      "kind": 0.7417,
+      "n": 333,
+      "n_play": 210,
+      "play_exact": 0.5048,
+      "target": 0.4655
+     }
+    },
+    "discards_left": {
+     "0": {
+      "kind": 1.0,
+      "n": 69,
+      "n_play": 69,
+      "play_exact": 0.4638,
+      "target": 0.4638
+     },
+     ">0": {
+      "kind": 0.6979,
+      "n": 384,
+      "n_play": 216,
+      "play_exact": 0.5046,
+      "target": 0.4609
+     }
+    },
+    "hands_left": {
+     "1": {
+      "kind": 0.8571,
+      "n": 77,
+      "n_play": 58,
+      "play_exact": 0.5,
+      "target": 0.4935
+     },
+     "2": {
+      "kind": 0.7886,
+      "n": 123,
+      "n_play": 84,
+      "play_exact": 0.4762,
+      "target": 0.4878
+     },
+     "3": {
+      "kind": 0.7616,
+      "n": 151,
+      "n_play": 89,
+      "play_exact": 0.5056,
+      "target": 0.5099
+     },
+     "4": {
+      "kind": 0.4881,
+      "n": 84,
+      "n_play": 36,
+      "play_exact": 0.5278,
+      "target": 0.3095
+     },
+     "5": {
+      "kind": 1.0,
+      "n": 6,
+      "n_play": 6,
+      "play_exact": 0.6667,
+      "target": 0.6667
+     },
+     "6": {
+      "kind": 1.0,
+      "n": 6,
+      "n_play": 6,
+      "play_exact": 0.6667,
+      "target": 0.6667
+     },
+     "7": {
+      "kind": 1.0,
+      "n": 6,
+      "n_play": 6,
+      "play_exact": 0.0,
+      "target": 0.0
+     }
+    },
+    "kind": {
+     "forced": {
+      "kind": 0.9955,
+      "n": 222,
+      "n_play": 222,
+      "play_exact": 0.4955,
+      "target": 0.4955
+     },
+     "searched": {
+      "kind": 0.5022,
+      "n": 231,
+      "n_play": 63,
+      "play_exact": 0.4921,
+      "target": 0.4286
+     }
+    },
+    "kind_x_lh": {
+     "forced play": {
+      "kind": 0.9955,
+      "n": 222,
+      "n_play": 222,
+      "play_exact": 0.4955,
+      "target": 0.4955
+     },
+     "searched discard": {
+      "kind": 0.4048,
+      "n": 168,
+      "n_play": 0,
+      "play_exact": null,
+      "target": 0.4048
+     },
+     "searched play": {
+      "kind": 0.7619,
+      "n": 63,
+      "n_play": 63,
+      "play_exact": 0.4921,
+      "target": 0.4921
+     }
+    },
+    "lh_kind": {
+     "discard": {
+      "kind": 0.4048,
+      "n": 168,
+      "n_play": 0,
+      "play_exact": null,
+      "target": 0.4048
+     },
+     "play": {
+      "kind": 0.9439,
+      "n": 285,
+      "n_play": 285,
+      "play_exact": 0.4947,
+      "target": 0.4947
+     }
+    },
+    "lh_x_net": {
+     "discard->discard": {
+      "kind": 1.0,
+      "n": 68,
+      "n_play": 0,
+      "play_exact": null,
+      "target": 1.0
+     },
+     "discard->play": {
+      "kind": 0.0,
+      "n": 100,
+      "n_play": 0,
+      "play_exact": null,
+      "target": 0.0
+     },
+     "play->discard": {
+      "kind": 0.0,
+      "n": 16,
+      "n_play": 16,
+      "play_exact": 0.0,
+      "target": 0.0
+     },
+     "play->play": {
+      "kind": 1.0,
+      "n": 269,
+      "n_play": 269,
+      "play_exact": 0.5242,
+      "target": 0.5242
+     }
+    },
+    "net_kind": {
+     "discard": {
+      "kind": 0.8095,
+      "n": 84,
+      "n_play": 16,
+      "play_exact": 0.0,
+      "target": 0.8095
+     },
+     "play": {
+      "kind": 0.729,
+      "n": 369,
+      "n_play": 269,
+      "play_exact": 0.5242,
+      "target": 0.3821
+     }
+    },
+    "play_alternates": {
+     "forced": {
+      "both_clear": 22,
+      "both_clipped_3": 7,
+      "clear_by_best": 165,
+      "clear_by_menu": 115,
+      "clear_crosscheck_agree": 172,
+      "lh_clears_model_not": 18,
+      "lh_scored_play_labels": 179,
+      "menu_equal": 20,
+      "menu_higher": 25,
+      "menu_lower": 59,
+      "model_clears_lh_not": 17,
+      "model_differs": 112,
+      "model_discards": 1,
+      "model_other": 0,
+      "model_other_play": 111,
+      "neither_clears": 54,
+      "play_labels": 222
+     },
+     "searched": {
+      "both_clear": 0,
+      "both_clipped_3": 0,
+      "clear_by_best": 0,
+      "clear_by_menu": 0,
+      "clear_crosscheck_agree": 63,
+      "lh_clears_model_not": 0,
+      "lh_scored_play_labels": 52,
+      "menu_equal": 4,
+      "menu_higher": 4,
+      "menu_lower": 9,
+      "model_clears_lh_not": 0,
+      "model_differs": 32,
+      "model_discards": 15,
+      "model_other": 0,
+      "model_other_play": 17,
+      "neither_clears": 17,
+      "play_labels": 63
+     }
+    },
+    "scored": {
+     "discard scored": {
+      "kind": 0.7692,
+      "n": 26,
+      "n_play": 0,
+      "play_exact": null,
+      "target": 0.7692
+     },
+     "discard unscored": {
+      "kind": 0.338,
+      "n": 142,
+      "n_play": 0,
+      "play_exact": null,
+      "target": 0.338
+     },
+     "play scored": {
+      "kind": 0.9524,
+      "n": 231,
+      "n_play": 231,
+      "play_exact": 0.6017,
+      "target": 0.6017
+     },
+     "play unscored": {
+      "kind": 0.9074,
+      "n": 54,
+      "n_play": 54,
+      "play_exact": 0.037,
+      "target": 0.037
+     }
+    },
+    "scored_alt": {
+     "discard scored": {
+      "kind": 0.4161,
+      "n": 161,
+      "n_play": 0,
+      "play_exact": null,
+      "target": 0.4161
+     },
+     "discard unscored": {
+      "kind": 0.1429,
+      "n": 7,
+      "n_play": 0,
+      "play_exact": null,
+      "target": 0.1429
+     },
+     "play scored": {
+      "kind": 0.9524,
+      "n": 231,
+      "n_play": 231,
+      "play_exact": 0.6017,
+      "target": 0.6017
+     },
+     "play unscored": {
+      "kind": 0.9074,
+      "n": 54,
+      "n_play": 54,
+      "play_exact": 0.037,
+      "target": 0.037
+     }
+    }
+   },
+   "visited": {
+    "ante": {
+     "n": 730,
+     "share": {
+      "5": 0.5301,
+      "6": 0.3603,
+      "7": 0.0877,
+      "8+": 0.0219
+     }
+    },
+    "boss": {
+     "n": 730,
+     "share": {
+      "bl_needle": 0.0041,
+      "other boss": 0.2575,
+      "small/big": 0.7384
+     }
+    },
+    "decisions": 730,
+    "discards_left": {
+     "n": 730,
+     "share": {
+      "0": 0.0945,
+      "1": 0.0315,
+      "2": 0.0767,
+      "3": 0.1726,
+      "4": 0.6178,
+      "5": 0.0068
+     }
+    },
+    "discards_left_0": {
+     "n": 730,
+     "share": {
+      "0": 0.0945,
+      ">0": 0.9055
+     }
+    },
+    "games": 50,
+    "hands_left": {
+     "n": 730,
+     "share": {
+      "1": 0.1301,
+      "2": 0.2521,
+      "3": 0.3123,
+      "4": 0.2808,
+      "5": 0.0082,
+      "6": 0.0082,
+      "7": 0.0082
+     }
+    },
+    "need_ratio_best": {
+     "n": 730,
+     "share": {
+      "clears": 0.226,
+      "short": 0.774
+     }
+    },
+    "per_game": 14.6
+   }
+  },
+  "shop12c_s3+ov2": {
+   "disagree": 414,
+   "games": 50,
+   "kind_flips": 142,
+   "label_kinds": {
+    "aside": 71,
+    "forced": 237,
+    "hopeless": 60,
+    "searched": 208,
+    "tie": 250
+   },
+   "labels": 755,
+   "routed": 826,
+   "split": {
+    "all": {
+     "kind": 0.7888,
+     "n": 445,
+     "n_play": 287,
+     "play_exact": 0.5714,
+     "target": 0.5393
+    },
+    "ante": {
+     "5": {
+      "kind": 0.8282,
+      "n": 227,
+      "n_play": 145,
+      "play_exact": 0.6069,
+      "target": 0.6035
+     },
+     "6": {
+      "kind": 0.7162,
+      "n": 148,
+      "n_play": 92,
+      "play_exact": 0.5217,
+      "target": 0.4595
+     },
+     "7": {
+      "kind": 0.8,
+      "n": 55,
+      "n_play": 40,
+      "play_exact": 0.575,
+      "target": 0.4909
+     },
+     "8+": {
+      "kind": 0.8667,
+      "n": 15,
+      "n_play": 10,
+      "play_exact": 0.5,
+      "target": 0.5333
+     }
+    },
+    "boss": {
+     "bl_needle": {
+      "kind": 0.5,
+      "n": 2,
+      "n_play": 1,
+      "play_exact": 1.0,
+      "target": 0.5
+     },
+     "other boss": {
+      "kind": 0.7982,
+      "n": 114,
+      "n_play": 78,
+      "play_exact": 0.4744,
+      "target": 0.4561
+     },
+     "small/big": {
+      "kind": 0.7872,
+      "n": 329,
+      "n_play": 208,
+      "play_exact": 0.6058,
+      "target": 0.5684
+     }
+    },
+    "discards_left": {
+     "0": {
+      "kind": 1.0,
+      "n": 71,
+      "n_play": 71,
+      "play_exact": 0.507,
+      "target": 0.507
+     },
+     ">0": {
+      "kind": 0.7487,
+      "n": 374,
+      "n_play": 216,
+      "play_exact": 0.5926,
+      "target": 0.5455
+     }
+    },
+    "hands_left": {
+     "1": {
+      "kind": 0.7302,
+      "n": 63,
+      "n_play": 40,
+      "play_exact": 0.525,
+      "target": 0.4286
+     },
+     "2": {
+      "kind": 0.8095,
+      "n": 105,
+      "n_play": 80,
+      "play_exact": 0.6125,
+      "target": 0.5714
+     },
+     "3": {
+      "kind": 0.8182,
+      "n": 154,
+      "n_play": 91,
+      "play_exact": 0.5495,
+      "target": 0.5779
+     },
+     "4": {
+      "kind": 0.6979,
+      "n": 96,
+      "n_play": 49,
+      "play_exact": 0.6327,
+      "target": 0.5312
+     },
+     "5": {
+      "kind": 1.0,
+      "n": 9,
+      "n_play": 9,
+      "play_exact": 0.5556,
+      "target": 0.5556
+     },
+     "6": {
+      "kind": 1.0,
+      "n": 9,
+      "n_play": 9,
+      "play_exact": 0.3333,
+      "target": 0.3333
+     },
+     "7": {
+      "kind": 1.0,
+      "n": 9,
+      "n_play": 9,
+      "play_exact": 0.5556,
+      "target": 0.5556
+     }
+    },
+    "kind": {
+     "forced": {
+      "kind": 0.9873,
+      "n": 237,
+      "n_play": 237,
+      "play_exact": 0.5781,
+      "target": 0.5781
+     },
+     "searched": {
+      "kind": 0.5625,
+      "n": 208,
+      "n_play": 50,
+      "play_exact": 0.54,
+      "target": 0.4952
+     }
+    },
+    "kind_x_lh": {
+     "forced play": {
+      "kind": 0.9873,
+      "n": 237,
+      "n_play": 237,
+      "play_exact": 0.5781,
+      "target": 0.5781
+     },
+     "searched discard": {
+      "kind": 0.481,
+      "n": 158,
+      "n_play": 0,
+      "play_exact": null,
+      "target": 0.481
+     },
+     "searched play": {
+      "kind": 0.82,
+      "n": 50,
+      "n_play": 50,
+      "play_exact": 0.54,
+      "target": 0.54
+     }
+    },
+    "lh_kind": {
+     "discard": {
+      "kind": 0.481,
+      "n": 158,
+      "n_play": 0,
+      "play_exact": null,
+      "target": 0.481
+     },
+     "play": {
+      "kind": 0.9582,
+      "n": 287,
+      "n_play": 287,
+      "play_exact": 0.5714,
+      "target": 0.5714
+     }
+    },
+    "lh_x_net": {
+     "discard->discard": {
+      "kind": 1.0,
+      "n": 76,
+      "n_play": 0,
+      "play_exact": null,
+      "target": 1.0
+     },
+     "discard->play": {
+      "kind": 0.0,
+      "n": 82,
+      "n_play": 0,
+      "play_exact": null,
+      "target": 0.0
+     },
+     "play->discard": {
+      "kind": 0.0,
+      "n": 12,
+      "n_play": 12,
+      "play_exact": 0.0,
+      "target": 0.0
+     },
+     "play->play": {
+      "kind": 1.0,
+      "n": 275,
+      "n_play": 275,
+      "play_exact": 0.5964,
+      "target": 0.5964
+     }
+    },
+    "net_kind": {
+     "discard": {
+      "kind": 0.8636,
+      "n": 88,
+      "n_play": 12,
+      "play_exact": 0.0,
+      "target": 0.8636
+     },
+     "play": {
+      "kind": 0.7703,
+      "n": 357,
+      "n_play": 275,
+      "play_exact": 0.5964,
+      "target": 0.4594
+     }
+    },
+    "play_alternates": {
+     "forced": {
+      "both_clear": 28,
+      "both_clipped_3": 8,
+      "clear_by_best": 182,
+      "clear_by_menu": 145,
+      "clear_crosscheck_agree": 200,
+      "lh_clears_model_not": 13,
+      "lh_scored_play_labels": 206,
+      "menu_equal": 21,
+      "menu_higher": 20,
+      "menu_lower": 48,
+      "model_clears_lh_not": 12,
+      "model_differs": 100,
+      "model_discards": 3,
+      "model_other": 0,
+      "model_other_play": 97,
+      "neither_clears": 44,
+      "play_labels": 237
+     },
+     "searched": {
+      "both_clear": 0,
+      "both_clipped_3": 0,
+      "clear_by_best": 0,
+      "clear_by_menu": 0,
+      "clear_crosscheck_agree": 50,
+      "lh_clears_model_not": 0,
+      "lh_scored_play_labels": 39,
+      "menu_equal": 3,
+      "menu_higher": 5,
+      "menu_lower": 6,
+      "model_clears_lh_not": 0,
+      "model_differs": 23,
+      "model_discards": 9,
+      "model_other": 0,
+      "model_other_play": 14,
+      "neither_clears": 14,
+      "play_labels": 50
+     }
+    },
+    "scored": {
+     "discard scored": {
+      "kind": 0.7308,
+      "n": 26,
+      "n_play": 0,
+      "play_exact": null,
+      "target": 0.7308
+     },
+     "discard unscored": {
+      "kind": 0.4318,
+      "n": 132,
+      "n_play": 0,
+      "play_exact": null,
+      "target": 0.4318
+     },
+     "play scored": {
+      "kind": 0.9878,
+      "n": 245,
+      "n_play": 245,
+      "play_exact": 0.6694,
+      "target": 0.6694
+     },
+     "play unscored": {
+      "kind": 0.7857,
+      "n": 42,
+      "n_play": 42,
+      "play_exact": 0.0,
+      "target": 0.0
+     }
+    },
+    "scored_alt": {
+     "discard scored": {
+      "kind": 0.4933,
+      "n": 150,
+      "n_play": 0,
+      "play_exact": null,
+      "target": 0.4933
+     },
+     "discard unscored": {
+      "kind": 0.25,
+      "n": 8,
+      "n_play": 0,
+      "play_exact": null,
+      "target": 0.25
+     },
+     "play scored": {
+      "kind": 0.9878,
+      "n": 245,
+      "n_play": 245,
+      "play_exact": 0.6694,
+      "target": 0.6694
+     },
+     "play unscored": {
+      "kind": 0.7857,
+      "n": 42,
+      "n_play": 42,
+      "play_exact": 0.0,
+      "target": 0.0
+     }
+    }
+   },
+   "visited": {
+    "ante": {
+     "n": 755,
+     "share": {
+      "5": 0.4821,
+      "6": 0.3444,
+      "7": 0.1391,
+      "8+": 0.0344
+     }
+    },
+    "boss": {
+     "n": 755,
+     "share": {
+      "bl_needle": 0.0053,
+      "bl_wall": 0.0053,
+      "other boss": 0.2596,
+      "small/big": 0.7298
+     }
+    },
+    "decisions": 755,
+    "discards_left": {
+     "n": 755,
+     "share": {
+      "0": 0.094,
+      "1": 0.0305,
+      "2": 0.0781,
+      "3": 0.1775,
+      "4": 0.6132,
+      "5": 0.0066
+     }
+    },
+    "discards_left_0": {
+     "n": 755,
+     "share": {
+      "0": 0.094,
+      ">0": 0.906
+     }
+    },
+    "games": 50,
+    "hands_left": {
+     "n": 755,
+     "share": {
+      "1": 0.1113,
+      "2": 0.2079,
+      "3": 0.3258,
+      "4": 0.3192,
+      "5": 0.0119,
+      "6": 0.0119,
+      "7": 0.0119
+     }
+    },
+    "need_ratio_best": {
+     "n": 755,
+     "share": {
+      "clears": 0.2411,
+      "short": 0.7589
+     }
+    },
+    "per_game": 15.1
+   }
+  },
+  "shop12t_s1+ov2": {
+   "disagree": 476,
+   "games": 50,
+   "kind_flips": 202,
+   "label_kinds": {
+    "aside": 71,
+    "forced": 288,
+    "hopeless": 47,
+    "searched": 270,
+    "tie": 259
+   },
+   "labels": 864,
+   "routed": 935,
+   "split": {
+    "all": {
+     "kind": 0.8082,
+     "n": 558,
+     "n_play": 362,
+     "play_exact": 0.5912,
+     "target": 0.6022
+    },
+    "ante": {
+     "5": {
+      "kind": 0.804,
+      "n": 352,
+      "n_play": 224,
+      "play_exact": 0.5223,
+      "target": 0.571
+     },
+     "6": {
+      "kind": 0.8148,
+      "n": 108,
+      "n_play": 72,
+      "play_exact": 0.7222,
+      "target": 0.6852
+     },
+     "7": {
+      "kind": 0.8154,
+      "n": 65,
+      "n_play": 40,
+      "play_exact": 0.775,
+      "target": 0.6923
+     },
+     "8+": {
+      "kind": 0.8182,
+      "n": 33,
+      "n_play": 26,
+      "play_exact": 0.5385,
+      "target": 0.4848
+     }
+    },
+    "boss": {
+     "bl_needle": {
+      "kind": 0.3333,
+      "n": 3,
+      "n_play": 1,
+      "play_exact": 1.0,
+      "target": 0.3333
+     },
+     "bl_wall": {
+      "kind": 1.0,
+      "n": 4,
+      "n_play": 4,
+      "play_exact": 0.0,
+      "target": 0.0
+     },
+     "other boss": {
+      "kind": 0.7812,
+      "n": 192,
+      "n_play": 114,
+      "play_exact": 0.5702,
+      "target": 0.5781
+     },
+     "small/big": {
+      "kind": 0.8245,
+      "n": 359,
+      "n_play": 243,
+      "play_exact": 0.6091,
+      "target": 0.624
+     }
+    },
+    "discards_left": {
+     "0": {
+      "kind": 1.0,
+      "n": 105,
+      "n_play": 105,
+      "play_exact": 0.5238,
+      "target": 0.5238
+     },
+     ">0": {
+      "kind": 0.7638,
+      "n": 453,
+      "n_play": 257,
+      "play_exact": 0.6187,
+      "target": 0.6203
+     }
+    },
+    "hands_left": {
+     "1": {
+      "kind": 0.8846,
+      "n": 78,
+      "n_play": 63,
+      "play_exact": 0.6032,
+      "target": 0.5769
+     },
+     "2": {
+      "kind": 0.8657,
+      "n": 134,
+      "n_play": 108,
+      "play_exact": 0.5648,
+      "target": 0.5746
+     },
+     "3": {
+      "kind": 0.8211,
+      "n": 190,
+      "n_play": 126,
+      "play_exact": 0.627,
+      "target": 0.6526
+     },
+     "4": {
+      "kind": 0.6871,
+      "n": 147,
+      "n_play": 56,
+      "play_exact": 0.5179,
+      "target": 0.5646
+     },
+     "5": {
+      "kind": 1.0,
+      "n": 3,
+      "n_play": 3,
+      "play_exact": 0.6667,
+      "target": 0.6667
+     },
+     "6": {
+      "kind": 1.0,
+      "n": 3,
+      "n_play": 3,
+      "play_exact": 1.0,
+      "target": 1.0
+     },
+     "7": {
+      "kind": 1.0,
+      "n": 3,
+      "n_play": 3,
+      "play_exact": 0.6667,
+      "target": 0.6667
+     }
+    },
+    "kind": {
+     "forced": {
+      "kind": 0.9792,
+      "n": 288,
+      "n_play": 288,
+      "play_exact": 0.6181,
+      "target": 0.6181
+     },
+     "searched": {
+      "kind": 0.6259,
+      "n": 270,
+      "n_play": 74,
+      "play_exact": 0.4865,
+      "target": 0.5852
+     }
+    },
+    "kind_x_lh": {
+     "forced play": {
+      "kind": 0.9792,
+      "n": 288,
+      "n_play": 288,
+      "play_exact": 0.6181,
+      "target": 0.6181
+     },
+     "searched discard": {
+      "kind": 0.6224,
+      "n": 196,
+      "n_play": 0,
+      "play_exact": null,
+      "target": 0.6224
+     },
+     "searched play": {
+      "kind": 0.6351,
+      "n": 74,
+      "n_play": 74,
+      "play_exact": 0.4865,
+      "target": 0.4865
+     }
+    },
+    "lh_kind": {
+     "discard": {
+      "kind": 0.6224,
+      "n": 196,
+      "n_play": 0,
+      "play_exact": null,
+      "target": 0.6224
+     },
+     "play": {
+      "kind": 0.9088,
+      "n": 362,
+      "n_play": 362,
+      "play_exact": 0.5912,
+      "target": 0.5912
+     }
+    },
+    "lh_x_net": {
+     "discard->discard": {
+      "kind": 1.0,
+      "n": 122,
+      "n_play": 0,
+      "play_exact": null,
+      "target": 1.0
+     },
+     "discard->play": {
+      "kind": 0.0,
+      "n": 74,
+      "n_play": 0,
+      "play_exact": null,
+      "target": 0.0
+     },
+     "play->discard": {
+      "kind": 0.0,
+      "n": 33,
+      "n_play": 33,
+      "play_exact": 0.0,
+      "target": 0.0
+     },
+     "play->play": {
+      "kind": 1.0,
+      "n": 329,
+      "n_play": 329,
+      "play_exact": 0.6505,
+      "target": 0.6505
+     }
+    },
+    "net_kind": {
+     "discard": {
+      "kind": 0.7871,
+      "n": 155,
+      "n_play": 33,
+      "play_exact": 0.0,
+      "target": 0.7871
+     },
+     "play": {
+      "kind": 0.8164,
+      "n": 403,
+      "n_play": 329,
+      "play_exact": 0.6505,
+      "target": 0.531
+     }
+    },
+    "play_alternates": {
+     "forced": {
+      "both_clear": 22,
+      "both_clipped_3": 7,
+      "clear_by_best": 195,
+      "clear_by_menu": 144,
+      "clear_crosscheck_agree": 237,
+      "lh_clears_model_not": 5,
+      "lh_scored_play_labels": 223,
+      "menu_equal": 16,
+      "menu_higher": 42,
+      "menu_lower": 39,
+      "model_clears_lh_not": 19,
+      "model_differs": 110,
+      "model_discards": 6,
+      "model_other": 0,
+      "model_other_play": 104,
+      "neither_clears": 58,
+      "play_labels": 288
+     },
+     "searched": {
+      "both_clear": 0,
+      "both_clipped_3": 0,
+      "clear_by_best": 0,
+      "clear_by_menu": 0,
+      "clear_crosscheck_agree": 74,
+      "lh_clears_model_not": 0,
+      "lh_scored_play_labels": 56,
+      "menu_equal": 0,
+      "menu_higher": 7,
+      "menu_lower": 4,
+      "model_clears_lh_not": 0,
+      "model_differs": 38,
+      "model_discards": 27,
+      "model_other": 0,
+      "model_other_play": 11,
+      "neither_clears": 11,
+      "play_labels": 74
+     }
+    },
+    "scored": {
+     "discard scored": {
+      "kind": 0.7273,
+      "n": 33,
+      "n_play": 0,
+      "play_exact": null,
+      "target": 0.7273
+     },
+     "discard unscored": {
+      "kind": 0.6012,
+      "n": 163,
+      "n_play": 0,
+      "play_exact": null,
+      "target": 0.6012
+     },
+     "play scored": {
+      "kind": 0.9391,
+      "n": 279,
+      "n_play": 279,
+      "play_exact": 0.7491,
+      "target": 0.7491
+     },
+     "play unscored": {
+      "kind": 0.8072,
+      "n": 83,
+      "n_play": 83,
+      "play_exact": 0.0602,
+      "target": 0.0602
+     }
+    },
+    "scored_alt": {
+     "discard scored": {
+      "kind": 0.6272,
+      "n": 169,
+      "n_play": 0,
+      "play_exact": null,
+      "target": 0.6272
+     },
+     "discard unscored": {
+      "kind": 0.5926,
+      "n": 27,
+      "n_play": 0,
+      "play_exact": null,
+      "target": 0.5926
+     },
+     "play scored": {
+      "kind": 0.9391,
+      "n": 279,
+      "n_play": 279,
+      "play_exact": 0.7491,
+      "target": 0.7491
+     },
+     "play unscored": {
+      "kind": 0.8072,
+      "n": 83,
+      "n_play": 83,
+      "play_exact": 0.0602,
+      "target": 0.0602
+     }
+    }
+   },
+   "visited": {
+    "ante": {
+     "n": 864,
+     "share": {
+      "5": 0.5764,
+      "6": 0.2222,
+      "7": 0.125,
+      "8+": 0.0764
+     }
+    },
+    "boss": {
+     "n": 864,
+     "share": {
+      "bl_needle": 0.0035,
+      "bl_wall": 0.0093,
+      "other boss": 0.3102,
+      "small/big": 0.6771
+     }
+    },
+    "decisions": 864,
+    "discards_left": {
+     "n": 864,
+     "share": {
+      "0": 0.1215,
+      "1": 0.0787,
+      "2": 0.0972,
+      "3": 0.2222,
+      "4": 0.4745,
+      "5": 0.0058
+     }
+    },
+    "discards_left_0": {
+     "n": 864,
+     "share": {
+      "0": 0.1215,
+      ">0": 0.8785
+     }
+    },
+    "games": 50,
+    "hands_left": {
+     "n": 864,
+     "share": {
+      "1": 0.0949,
+      "2": 0.2025,
+      "3": 0.3275,
+      "4": 0.3646,
+      "5": 0.0035,
+      "6": 0.0035,
+      "7": 0.0035
+     }
+    },
+    "need_ratio_best": {
+     "n": 864,
+     "share": {
+      "clears": 0.2257,
+      "short": 0.7743
+     }
+    },
+    "per_game": 17.28
+   }
+  },
+  "shop12t_s2+ov2": {
+   "disagree": 461,
+   "games": 50,
+   "kind_flips": 184,
+   "label_kinds": {
+    "aside": 41,
+    "forced": 256,
+    "hopeless": 50,
+    "searched": 277,
+    "tie": 240
+   },
+   "labels": 823,
+   "routed": 864,
+   "split": {
+    "all": {
+     "kind": 0.8274,
+     "n": 533,
+     "n_play": 358,
+     "play_exact": 0.5251,
+     "target": 0.5816
+    },
+    "ante": {
+     "5": {
+      "kind": 0.8169,
+      "n": 295,
+      "n_play": 200,
+      "play_exact": 0.485,
+      "target": 0.5525
+     },
+     "6": {
+      "kind": 0.8354,
+      "n": 158,
+      "n_play": 110,
+      "play_exact": 0.5636,
+      "target": 0.5949
+     },
+     "7": {
+      "kind": 0.8947,
+      "n": 57,
+      "n_play": 31,
+      "play_exact": 0.6129,
+      "target": 0.7018
+     },
+     "8+": {
+      "kind": 0.7391,
+      "n": 23,
+      "n_play": 17,
+      "play_exact": 0.5882,
+      "target": 0.5652
+     }
+    },
+    "boss": {
+     "bl_needle": {
+      "kind": 0.5,
+      "n": 2,
+      "n_play": 0,
+      "play_exact": null,
+      "target": 0.5
+     },
+     "bl_wall": {
+      "kind": 1.0,
+      "n": 2,
+      "n_play": 2,
+      "play_exact": 1.0,
+      "target": 1.0
+     },
+     "other boss": {
+      "kind": 0.8485,
+      "n": 165,
+      "n_play": 106,
+      "play_exact": 0.4528,
+      "target": 0.5515
+     },
+     "small/big": {
+      "kind": 0.8187,
+      "n": 364,
+      "n_play": 250,
+      "play_exact": 0.552,
+      "target": 0.5934
+     }
+    },
+    "discards_left": {
+     "0": {
+      "kind": 1.0,
+      "n": 105,
+      "n_play": 105,
+      "play_exact": 0.5333,
+      "target": 0.5333
+     },
+     ">0": {
+      "kind": 0.785,
+      "n": 428,
+      "n_play": 253,
+      "play_exact": 0.5217,
+      "target": 0.5935
+     }
+    },
+    "hands_left": {
+     "1": {
+      "kind": 0.8933,
+      "n": 75,
+      "n_play": 57,
+      "play_exact": 0.4737,
+      "target": 0.52
+     },
+     "2": {
+      "kind": 0.8636,
+      "n": 132,
+      "n_play": 110,
+      "play_exact": 0.5364,
+      "target": 0.553
+     },
+     "3": {
+      "kind": 0.8225,
+      "n": 169,
+      "n_play": 115,
+      "play_exact": 0.5043,
+      "target": 0.568
+     },
+     "4": {
+      "kind": 0.7517,
+      "n": 145,
+      "n_play": 64,
+      "play_exact": 0.5469,
+      "target": 0.6414
+     },
+     "5": {
+      "kind": 1.0,
+      "n": 4,
+      "n_play": 4,
+      "play_exact": 0.75,
+      "target": 0.75
+     },
+     "6": {
+      "kind": 1.0,
+      "n": 4,
+      "n_play": 4,
+      "play_exact": 0.75,
+      "target": 0.75
+     },
+     "7": {
+      "kind": 1.0,
+      "n": 4,
+      "n_play": 4,
+      "play_exact": 0.75,
+      "target": 0.75
+     }
+    },
+    "kind": {
+     "forced": {
+      "kind": 0.9805,
+      "n": 256,
+      "n_play": 256,
+      "play_exact": 0.5586,
+      "target": 0.5586
+     },
+     "searched": {
+      "kind": 0.6859,
+      "n": 277,
+      "n_play": 102,
+      "play_exact": 0.4412,
+      "target": 0.6029
+     }
+    },
+    "kind_x_lh": {
+     "forced play": {
+      "kind": 0.9805,
+      "n": 256,
+      "n_play": 256,
+      "play_exact": 0.5586,
+      "target": 0.5586
+     },
+     "searched discard": {
+      "kind": 0.6971,
+      "n": 175,
+      "n_play": 0,
+      "play_exact": null,
+      "target": 0.6971
+     },
+     "searched play": {
+      "kind": 0.6667,
+      "n": 102,
+      "n_play": 102,
+      "play_exact": 0.4412,
+      "target": 0.4412
+     }
+    },
+    "lh_kind": {
+     "discard": {
+      "kind": 0.6971,
+      "n": 175,
+      "n_play": 0,
+      "play_exact": null,
+      "target": 0.6971
+     },
+     "play": {
+      "kind": 0.8911,
+      "n": 358,
+      "n_play": 358,
+      "play_exact": 0.5251,
+      "target": 0.5251
+     }
+    },
+    "lh_x_net": {
+     "discard->discard": {
+      "kind": 1.0,
+      "n": 122,
+      "n_play": 0,
+      "play_exact": null,
+      "target": 1.0
+     },
+     "discard->play": {
+      "kind": 0.0,
+      "n": 53,
+      "n_play": 0,
+      "play_exact": null,
+      "target": 0.0
+     },
+     "play->discard": {
+      "kind": 0.0,
+      "n": 39,
+      "n_play": 39,
+      "play_exact": 0.0,
+      "target": 0.0
+     },
+     "play->play": {
+      "kind": 1.0,
+      "n": 319,
+      "n_play": 319,
+      "play_exact": 0.5893,
+      "target": 0.5893
+     }
+    },
+    "net_kind": {
+     "discard": {
+      "kind": 0.7578,
+      "n": 161,
+      "n_play": 39,
+      "play_exact": 0.0,
+      "target": 0.7578
+     },
+     "play": {
+      "kind": 0.8575,
+      "n": 372,
+      "n_play": 319,
+      "play_exact": 0.5893,
+      "target": 0.5054
+     }
+    },
+    "play_alternates": {
+     "forced": {
+      "both_clear": 15,
+      "both_clipped_3": 5,
+      "clear_by_best": 170,
+      "clear_by_menu": 111,
+      "clear_crosscheck_agree": 197,
+      "lh_clears_model_not": 6,
+      "lh_scored_play_labels": 190,
+      "menu_equal": 15,
+      "menu_higher": 49,
+      "menu_lower": 39,
+      "model_clears_lh_not": 25,
+      "model_differs": 113,
+      "model_discards": 5,
+      "model_other": 0,
+      "model_other_play": 108,
+      "neither_clears": 62,
+      "play_labels": 256
+     },
+     "searched": {
+      "both_clear": 0,
+      "both_clipped_3": 0,
+      "clear_by_best": 0,
+      "clear_by_menu": 0,
+      "clear_crosscheck_agree": 102,
+      "lh_clears_model_not": 0,
+      "lh_scored_play_labels": 61,
+      "menu_equal": 4,
+      "menu_higher": 17,
+      "menu_lower": 2,
+      "model_clears_lh_not": 0,
+      "model_differs": 57,
+      "model_discards": 34,
+      "model_other": 0,
+      "model_other_play": 23,
+      "neither_clears": 23,
+      "play_labels": 102
+     }
+    },
+    "scored": {
+     "discard scored": {
+      "kind": 0.8077,
+      "n": 26,
+      "n_play": 0,
+      "play_exact": null,
+      "target": 0.8077
+     },
+     "discard unscored": {
+      "kind": 0.6779,
+      "n": 149,
+      "n_play": 0,
+      "play_exact": null,
+      "target": 0.6779
+     },
+     "play scored": {
+      "kind": 0.9442,
+      "n": 251,
+      "n_play": 251,
+      "play_exact": 0.749,
+      "target": 0.749
+     },
+     "play unscored": {
+      "kind": 0.7664,
+      "n": 107,
+      "n_play": 107,
+      "play_exact": 0.0,
+      "target": 0.0
+     }
+    },
+    "scored_alt": {
+     "discard scored": {
+      "kind": 0.7019,
+      "n": 161,
+      "n_play": 0,
+      "play_exact": null,
+      "target": 0.7019
+     },
+     "discard unscored": {
+      "kind": 0.6429,
+      "n": 14,
+      "n_play": 0,
+      "play_exact": null,
+      "target": 0.6429
+     },
+     "play scored": {
+      "kind": 0.9442,
+      "n": 251,
+      "n_play": 251,
+      "play_exact": 0.749,
+      "target": 0.749
+     },
+     "play unscored": {
+      "kind": 0.7664,
+      "n": 107,
+      "n_play": 107,
+      "play_exact": 0.0,
+      "target": 0.0
+     }
+    }
+   },
+   "visited": {
+    "ante": {
+     "n": 823,
+     "share": {
+      "5": 0.5504,
+      "6": 0.3062,
+      "7": 0.096,
+      "8+": 0.0474
+     }
+    },
+    "boss": {
+     "n": 823,
+     "share": {
+      "bl_needle": 0.0061,
+      "bl_wall": 0.0097,
+      "other boss": 0.3001,
+      "small/big": 0.6841
+     }
+    },
+    "decisions": 823,
+    "discards_left": {
+     "n": 823,
+     "share": {
+      "0": 0.1276,
+      "1": 0.0911,
+      "2": 0.1555,
+      "3": 0.2017,
+      "4": 0.4216,
+      "5": 0.0024
+     }
+    },
+    "discards_left_0": {
+     "n": 823,
+     "share": {
+      "0": 0.1276,
+      ">0": 0.8724
+     }
+    },
+    "games": 50,
+    "hands_left": {
+     "n": 823,
+     "share": {
+      "1": 0.1021,
+      "2": 0.1993,
+      "3": 0.3159,
+      "4": 0.3682,
+      "5": 0.0049,
+      "6": 0.0049,
+      "7": 0.0049
+     }
+    },
+    "need_ratio_best": {
+     "n": 823,
+     "share": {
+      "clears": 0.2066,
+      "short": 0.7934
+     }
+    },
+    "per_game": 16.46
+   }
+  },
+  "shop12t_s3+ov2": {
+   "disagree": 354,
+   "games": 50,
+   "kind_flips": 126,
+   "label_kinds": {
+    "aside": 78,
+    "forced": 231,
+    "hopeless": 31,
+    "searched": 208,
+    "tie": 231
+   },
+   "labels": 701,
+   "routed": 779,
+   "split": {
+    "all": {
+     "kind": 0.8542,
+     "n": 439,
+     "n_play": 302,
+     "play_exact": 0.6291,
+     "target": 0.6446
+    },
+    "ante": {
+     "5": {
+      "kind": 0.8731,
+      "n": 260,
+      "n_play": 183,
+      "play_exact": 0.5792,
+      "target": 0.6269
+     },
+     "6": {
+      "kind": 0.8239,
+      "n": 142,
+      "n_play": 91,
+      "play_exact": 0.6923,
+      "target": 0.662
+     },
+     "7": {
+      "kind": 0.8,
+      "n": 30,
+      "n_play": 21,
+      "play_exact": 0.8095,
+      "target": 0.7333
+     },
+     "8+": {
+      "kind": 1.0,
+      "n": 7,
+      "n_play": 7,
+      "play_exact": 0.5714,
+      "target": 0.5714
+     }
+    },
+    "boss": {
+     "bl_needle": {
+      "kind": 1.0,
+      "n": 3,
+      "n_play": 1,
+      "play_exact": 1.0,
+      "target": 1.0
+     },
+     "bl_wall": {
+      "kind": 1.0,
+      "n": 4,
+      "n_play": 4,
+      "play_exact": 0.25,
+      "target": 0.25
+     },
+     "other boss": {
+      "kind": 0.8291,
+      "n": 117,
+      "n_play": 79,
+      "play_exact": 0.5316,
+      "target": 0.5726
+     },
+     "small/big": {
+      "kind": 0.8603,
+      "n": 315,
+      "n_play": 218,
+      "play_exact": 0.6697,
+      "target": 0.673
+     }
+    },
+    "discards_left": {
+     "0": {
+      "kind": 1.0,
+      "n": 80,
+      "n_play": 80,
+      "play_exact": 0.65,
+      "target": 0.65
+     },
+     ">0": {
+      "kind": 0.8217,
+      "n": 359,
+      "n_play": 222,
+      "play_exact": 0.6216,
+      "target": 0.6435
+     }
+    },
+    "hands_left": {
+     "1": {
+      "kind": 0.8594,
+      "n": 64,
+      "n_play": 49,
+      "play_exact": 0.6122,
+      "target": 0.5625
+     },
+     "2": {
+      "kind": 0.8889,
+      "n": 117,
+      "n_play": 91,
+      "play_exact": 0.5934,
+      "target": 0.6239
+     },
+     "3": {
+      "kind": 0.844,
+      "n": 141,
+      "n_play": 96,
+      "play_exact": 0.6875,
+      "target": 0.6809
+     },
+     "4": {
+      "kind": 0.798,
+      "n": 99,
+      "n_play": 48,
+      "play_exact": 0.5833,
+      "target": 0.6667
+     },
+     "5": {
+      "kind": 1.0,
+      "n": 6,
+      "n_play": 6,
+      "play_exact": 0.6667,
+      "target": 0.6667
+     },
+     "6": {
+      "kind": 1.0,
+      "n": 6,
+      "n_play": 6,
+      "play_exact": 0.6667,
+      "target": 0.6667
+     },
+     "7": {
+      "kind": 1.0,
+      "n": 6,
+      "n_play": 6,
+      "play_exact": 0.6667,
+      "target": 0.6667
+     }
+    },
+    "kind": {
+     "forced": {
+      "kind": 0.9784,
+      "n": 231,
+      "n_play": 231,
+      "play_exact": 0.6364,
+      "target": 0.6364
+     },
+     "searched": {
+      "kind": 0.7163,
+      "n": 208,
+      "n_play": 71,
+      "play_exact": 0.6056,
+      "target": 0.6538
+     }
+    },
+    "kind_x_lh": {
+     "forced play": {
+      "kind": 0.9784,
+      "n": 231,
+      "n_play": 231,
+      "play_exact": 0.6364,
+      "target": 0.6364
+     },
+     "searched discard": {
+      "kind": 0.6788,
+      "n": 137,
+      "n_play": 0,
+      "play_exact": null,
+      "target": 0.6788
+     },
+     "searched play": {
+      "kind": 0.7887,
+      "n": 71,
+      "n_play": 71,
+      "play_exact": 0.6056,
+      "target": 0.6056
+     }
+    },
+    "lh_kind": {
+     "discard": {
+      "kind": 0.6788,
+      "n": 137,
+      "n_play": 0,
+      "play_exact": null,
+      "target": 0.6788
+     },
+     "play": {
+      "kind": 0.9338,
+      "n": 302,
+      "n_play": 302,
+      "play_exact": 0.6291,
+      "target": 0.6291
+     }
+    },
+    "lh_x_net": {
+     "discard->discard": {
+      "kind": 1.0,
+      "n": 93,
+      "n_play": 0,
+      "play_exact": null,
+      "target": 1.0
+     },
+     "discard->play": {
+      "kind": 0.0,
+      "n": 44,
+      "n_play": 0,
+      "play_exact": null,
+      "target": 0.0
+     },
+     "play->discard": {
+      "kind": 0.0,
+      "n": 20,
+      "n_play": 20,
+      "play_exact": 0.0,
+      "target": 0.0
+     },
+     "play->play": {
+      "kind": 1.0,
+      "n": 282,
+      "n_play": 282,
+      "play_exact": 0.6738,
+      "target": 0.6738
+     }
+    },
+    "net_kind": {
+     "discard": {
+      "kind": 0.823,
+      "n": 113,
+      "n_play": 20,
+      "play_exact": 0.0,
+      "target": 0.823
+     },
+     "play": {
+      "kind": 0.865,
+      "n": 326,
+      "n_play": 282,
+      "play_exact": 0.6738,
+      "target": 0.5828
+     }
+    },
+    "play_alternates": {
+     "forced": {
+      "both_clear": 11,
+      "both_clipped_3": 5,
+      "clear_by_best": 164,
+      "clear_by_menu": 112,
+      "clear_crosscheck_agree": 179,
+      "lh_clears_model_not": 6,
+      "lh_scored_play_labels": 175,
+      "menu_equal": 7,
+      "menu_higher": 43,
+      "menu_lower": 24,
+      "model_clears_lh_not": 22,
+      "model_differs": 84,
+      "model_discards": 5,
+      "model_other": 0,
+      "model_other_play": 79,
+      "neither_clears": 40,
+      "play_labels": 231
+     },
+     "searched": {
+      "both_clear": 0,
+      "both_clipped_3": 0,
+      "clear_by_best": 0,
+      "clear_by_menu": 0,
+      "clear_crosscheck_agree": 71,
+      "lh_clears_model_not": 0,
+      "lh_scored_play_labels": 54,
+      "menu_equal": 1,
+      "menu_higher": 9,
+      "menu_lower": 3,
+      "model_clears_lh_not": 0,
+      "model_differs": 28,
+      "model_discards": 15,
+      "model_other": 0,
+      "model_other_play": 13,
+      "neither_clears": 13,
+      "play_labels": 71
+     }
+    },
+    "scored": {
+     "discard scored": {
+      "kind": 0.7143,
+      "n": 21,
+      "n_play": 0,
+      "play_exact": null,
+      "target": 0.7143
+     },
+     "discard unscored": {
+      "kind": 0.6724,
+      "n": 116,
+      "n_play": 0,
+      "play_exact": null,
+      "target": 0.6724
+     },
+     "play scored": {
+      "kind": 0.9694,
+      "n": 229,
+      "n_play": 229,
+      "play_exact": 0.8166,
+      "target": 0.8166
+     },
+     "play unscored": {
+      "kind": 0.8219,
+      "n": 73,
+      "n_play": 73,
+      "play_exact": 0.0411,
+      "target": 0.0411
+     }
+    },
+    "scored_alt": {
+     "discard scored": {
+      "kind": 0.6905,
+      "n": 126,
+      "n_play": 0,
+      "play_exact": null,
+      "target": 0.6905
+     },
+     "discard unscored": {
+      "kind": 0.5455,
+      "n": 11,
+      "n_play": 0,
+      "play_exact": null,
+      "target": 0.5455
+     },
+     "play scored": {
+      "kind": 0.9694,
+      "n": 229,
+      "n_play": 229,
+      "play_exact": 0.8166,
+      "target": 0.8166
+     },
+     "play unscored": {
+      "kind": 0.8219,
+      "n": 73,
+      "n_play": 73,
+      "play_exact": 0.0411,
+      "target": 0.0411
+     }
+    }
+   },
+   "visited": {
+    "ante": {
+     "n": 701,
+     "share": {
+      "5": 0.5635,
+      "6": 0.3267,
+      "7": 0.0842,
+      "8+": 0.0257
+     }
+    },
+    "boss": {
+     "n": 701,
+     "share": {
+      "bl_needle": 0.0057,
+      "bl_wall": 0.0114,
+      "other boss": 0.2511,
+      "small/big": 0.7318
+     }
+    },
+    "decisions": 701,
+    "discards_left": {
+     "n": 701,
+     "share": {
+      "0": 0.1141,
+      "1": 0.0585,
+      "2": 0.1213,
+      "3": 0.214,
+      "4": 0.4879,
+      "5": 0.0043
+     }
+    },
+    "discards_left_0": {
+     "n": 701,
+     "share": {
+      "0": 0.1141,
+      ">0": 0.8859
+     }
+    },
+    "games": 50,
+    "hands_left": {
+     "n": 701,
+     "share": {
+      "1": 0.1013,
+      "2": 0.1983,
+      "3": 0.3238,
+      "4": 0.3509,
+      "5": 0.0086,
+      "6": 0.0086,
+      "7": 0.0086
+     }
+    },
+    "need_ratio_best": {
+     "n": 701,
+     "share": {
+      "clears": 0.234,
+      "short": 0.766
+     }
+    },
+    "per_game": 14.02
+   }
+  },
+  "shop13c_s1+ov2": {
+   "disagree": 564,
+   "games": 50,
+   "kind_flips": 189,
+   "label_kinds": {
+    "aside": 80,
+    "forced": 267,
+    "hopeless": 65,
+    "searched": 255,
+    "tie": 251
+   },
+   "labels": 838,
+   "routed": 918,
+   "split": {
+    "all": {
+     "kind": 0.8218,
+     "n": 522,
+     "n_play": 347,
+     "play_exact": 0.4582,
+     "target": 0.4923
+    },
+    "ante": {
+     "5": {
+      "kind": 0.8643,
+      "n": 280,
+      "n_play": 196,
+      "play_exact": 0.4541,
+      "target": 0.5143
+     },
+     "6": {
+      "kind": 0.7824,
+      "n": 193,
+      "n_play": 117,
+      "play_exact": 0.4957,
+      "target": 0.4974
+     },
+     "7": {
+      "kind": 0.7045,
+      "n": 44,
+      "n_play": 29,
+      "play_exact": 0.3793,
+      "target": 0.3636
+     },
+     "8+": {
+      "kind": 1.0,
+      "n": 5,
+      "n_play": 5,
+      "play_exact": 0.2,
+      "target": 0.2
+     }
+    },
+    "boss": {
+     "bl_needle": {
+      "kind": 1.0,
+      "n": 2,
+      "n_play": 2,
+      "play_exact": 0.5,
+      "target": 0.5
+     },
+     "other boss": {
+      "kind": 0.8202,
+      "n": 178,
+      "n_play": 116,
+      "play_exact": 0.3362,
+      "target": 0.4438
+     },
+     "small/big": {
+      "kind": 0.8216,
+      "n": 342,
+      "n_play": 229,
+      "play_exact": 0.5197,
+      "target": 0.5175
+     }
+    },
+    "discards_left": {
+     "0": {
+      "kind": 1.0,
+      "n": 95,
+      "n_play": 95,
+      "play_exact": 0.2947,
+      "target": 0.2947
+     },
+     ">0": {
+      "kind": 0.7822,
+      "n": 427,
+      "n_play": 252,
+      "play_exact": 0.5198,
+      "target": 0.5363
+     }
+    },
+    "hands_left": {
+     "1": {
+      "kind": 0.8873,
+      "n": 71,
+      "n_play": 55,
+      "play_exact": 0.4,
+      "target": 0.4225
+     },
+     "2": {
+      "kind": 0.8924,
+      "n": 158,
+      "n_play": 120,
+      "play_exact": 0.55,
+      "target": 0.5886
+     },
+     "3": {
+      "kind": 0.8492,
+      "n": 179,
+      "n_play": 113,
+      "play_exact": 0.3805,
+      "target": 0.5084
+     },
+     "4": {
+      "kind": 0.5729,
+      "n": 96,
+      "n_play": 41,
+      "play_exact": 0.5122,
+      "target": 0.375
+     },
+     "5": {
+      "kind": 1.0,
+      "n": 6,
+      "n_play": 6,
+      "play_exact": 0.3333,
+      "target": 0.3333
+     },
+     "6": {
+      "kind": 1.0,
+      "n": 6,
+      "n_play": 6,
+      "play_exact": 0.6667,
+      "target": 0.6667
+     },
+     "7": {
+      "kind": 1.0,
+      "n": 6,
+      "n_play": 6,
+      "play_exact": 0.1667,
+      "target": 0.1667
+     }
+    },
+    "kind": {
+     "forced": {
+      "kind": 0.9888,
+      "n": 267,
+      "n_play": 267,
+      "play_exact": 0.4607,
+      "target": 0.4607
+     },
+     "searched": {
+      "kind": 0.6471,
+      "n": 255,
+      "n_play": 80,
+      "play_exact": 0.45,
+      "target": 0.5255
+     }
+    },
+    "kind_x_lh": {
+     "forced play": {
+      "kind": 0.9888,
+      "n": 267,
+      "n_play": 267,
+      "play_exact": 0.4607,
+      "target": 0.4607
+     },
+     "searched discard": {
+      "kind": 0.56,
+      "n": 175,
+      "n_play": 0,
+      "play_exact": null,
+      "target": 0.56
+     },
+     "searched play": {
+      "kind": 0.8375,
+      "n": 80,
+      "n_play": 80,
+      "play_exact": 0.45,
+      "target": 0.45
+     }
+    },
+    "lh_kind": {
+     "discard": {
+      "kind": 0.56,
+      "n": 175,
+      "n_play": 0,
+      "play_exact": null,
+      "target": 0.56
+     },
+     "play": {
+      "kind": 0.9539,
+      "n": 347,
+      "n_play": 347,
+      "play_exact": 0.4582,
+      "target": 0.4582
+     }
+    },
+    "lh_x_net": {
+     "discard->discard": {
+      "kind": 1.0,
+      "n": 98,
+      "n_play": 0,
+      "play_exact": null,
+      "target": 1.0
+     },
+     "discard->play": {
+      "kind": 0.0,
+      "n": 77,
+      "n_play": 0,
+      "play_exact": null,
+      "target": 0.0
+     },
+     "play->discard": {
+      "kind": 0.0,
+      "n": 16,
+      "n_play": 16,
+      "play_exact": 0.0,
+      "target": 0.0
+     },
+     "play->play": {
+      "kind": 1.0,
+      "n": 331,
+      "n_play": 331,
+      "play_exact": 0.4804,
+      "target": 0.4804
+     }
+    },
+    "net_kind": {
+     "discard": {
+      "kind": 0.8596,
+      "n": 114,
+      "n_play": 16,
+      "play_exact": 0.0,
+      "target": 0.8596
+     },
+     "play": {
+      "kind": 0.8113,
+      "n": 408,
+      "n_play": 331,
+      "play_exact": 0.4804,
+      "target": 0.3897
+     }
+    },
+    "play_alternates": {
+     "forced": {
+      "both_clear": 43,
+      "both_clipped_3": 18,
+      "clear_by_best": 188,
+      "clear_by_menu": 139,
+      "clear_crosscheck_agree": 218,
+      "lh_clears_model_not": 3,
+      "lh_scored_play_labels": 207,
+      "menu_equal": 31,
+      "menu_higher": 43,
+      "menu_lower": 49,
+      "model_clears_lh_not": 19,
+      "model_differs": 144,
+      "model_discards": 3,
+      "model_other": 0,
+      "model_other_play": 141,
+      "neither_clears": 76,
+      "play_labels": 267
+     },
+     "searched": {
+      "both_clear": 0,
+      "both_clipped_3": 0,
+      "clear_by_best": 0,
+      "clear_by_menu": 0,
+      "clear_crosscheck_agree": 80,
+      "lh_clears_model_not": 0,
+      "lh_scored_play_labels": 53,
+      "menu_equal": 6,
+      "menu_higher": 19,
+      "menu_lower": 6,
+      "model_clears_lh_not": 0,
+      "model_differs": 44,
+      "model_discards": 13,
+      "model_other": 0,
+      "model_other_play": 31,
+      "neither_clears": 31,
+      "play_labels": 80
+     }
+    },
+    "scored": {
+     "discard scored": {
+      "kind": 0.7895,
+      "n": 19,
+      "n_play": 0,
+      "play_exact": null,
+      "target": 0.7895
+     },
+     "discard unscored": {
+      "kind": 0.5321,
+      "n": 156,
+      "n_play": 0,
+      "play_exact": null,
+      "target": 0.5321
+     },
+     "play scored": {
+      "kind": 0.9808,
+      "n": 260,
+      "n_play": 260,
+      "play_exact": 0.6077,
+      "target": 0.6077
+     },
+     "play unscored": {
+      "kind": 0.8736,
+      "n": 87,
+      "n_play": 87,
+      "play_exact": 0.0115,
+      "target": 0.0115
+     }
+    },
+    "scored_alt": {
+     "discard scored": {
+      "kind": 0.5689,
+      "n": 167,
+      "n_play": 0,
+      "play_exact": null,
+      "target": 0.5689
+     },
+     "discard unscored": {
+      "kind": 0.375,
+      "n": 8,
+      "n_play": 0,
+      "play_exact": null,
+      "target": 0.375
+     },
+     "play scored": {
+      "kind": 0.9808,
+      "n": 260,
+      "n_play": 260,
+      "play_exact": 0.6077,
+      "target": 0.6077
+     },
+     "play unscored": {
+      "kind": 0.8736,
+      "n": 87,
+      "n_play": 87,
+      "play_exact": 0.0115,
+      "target": 0.0115
+     }
+    }
+   },
+   "visited": {
+    "ante": {
+     "n": 838,
+     "share": {
+      "5": 0.5442,
+      "6": 0.3413,
+      "7": 0.099,
+      "8+": 0.0155
+     }
+    },
+    "boss": {
+     "n": 838,
+     "share": {
+      "bl_needle": 0.0036,
+      "bl_wall": 0.0084,
+      "other boss": 0.3055,
+      "small/big": 0.6826
+     }
+    },
+    "decisions": 838,
+    "discards_left": {
+     "n": 838,
+     "share": {
+      "0": 0.1134,
+      "1": 0.0656,
+      "2": 0.0931,
+      "3": 0.1838,
+      "4": 0.5382,
+      "5": 0.006
+     }
+    },
+    "discards_left_0": {
+     "n": 838,
+     "share": {
+      "0": 0.1134,
+      ">0": 0.8866
+     }
+    },
+    "games": 50,
+    "hands_left": {
+     "n": 838,
+     "share": {
+      "1": 0.1014,
+      "2": 0.2303,
+      "3": 0.3652,
+      "4": 0.2816,
+      "5": 0.0072,
+      "6": 0.0072,
+      "7": 0.0072
+     }
+    },
+    "need_ratio_best": {
+     "n": 838,
+     "share": {
+      "clears": 0.2243,
+      "short": 0.7757
+     }
+    },
+    "per_game": 16.76
+   }
+  },
+  "shop13c_s2+ov2": {
+   "disagree": 431,
+   "games": 50,
+   "kind_flips": 177,
+   "label_kinds": {
+    "aside": 76,
+    "forced": 213,
+    "hopeless": 67,
+    "searched": 175,
+    "tie": 264
+   },
+   "labels": 719,
+   "routed": 795,
+   "split": {
+    "all": {
+     "kind": 0.7809,
+     "n": 388,
+     "n_play": 266,
+     "play_exact": 0.4586,
+     "target": 0.4742
+    },
+    "ante": {
+     "5": {
+      "kind": 0.7946,
+      "n": 224,
+      "n_play": 167,
+      "play_exact": 0.4311,
+      "target": 0.4598
+     },
+     "6": {
+      "kind": 0.7653,
+      "n": 98,
+      "n_play": 59,
+      "play_exact": 0.5085,
+      "target": 0.5
+     },
+     "7": {
+      "kind": 0.72,
+      "n": 50,
+      "n_play": 28,
+      "play_exact": 0.4643,
+      "target": 0.44
+     },
+     "8+": {
+      "kind": 0.875,
+      "n": 16,
+      "n_play": 12,
+      "play_exact": 0.5833,
+      "target": 0.625
+     }
+    },
+    "boss": {
+     "bl_needle": {
+      "kind": 0.5,
+      "n": 2,
+      "n_play": 1,
+      "play_exact": 1.0,
+      "target": 0.5
+     },
+     "other boss": {
+      "kind": 0.75,
+      "n": 108,
+      "n_play": 72,
+      "play_exact": 0.3889,
+      "target": 0.3981
+     },
+     "small/big": {
+      "kind": 0.795,
+      "n": 278,
+      "n_play": 193,
+      "play_exact": 0.4819,
+      "target": 0.5036
+     }
+    },
+    "discards_left": {
+     "0": {
+      "kind": 1.0,
+      "n": 45,
+      "n_play": 45,
+      "play_exact": 0.3778,
+      "target": 0.3778
+     },
+     ">0": {
+      "kind": 0.7522,
+      "n": 343,
+      "n_play": 221,
+      "play_exact": 0.4751,
+      "target": 0.4869
+     }
+    },
+    "hands_left": {
+     "1": {
+      "kind": 0.8226,
+      "n": 62,
+      "n_play": 40,
+      "play_exact": 0.375,
+      "target": 0.4516
+     },
+     "2": {
+      "kind": 0.8264,
+      "n": 121,
+      "n_play": 102,
+      "play_exact": 0.4706,
+      "target": 0.4793
+     },
+     "3": {
+      "kind": 0.7778,
+      "n": 126,
+      "n_play": 87,
+      "play_exact": 0.4713,
+      "target": 0.5
+     },
+     "4": {
+      "kind": 0.6429,
+      "n": 70,
+      "n_play": 28,
+      "play_exact": 0.5357,
+      "target": 0.4571
+     },
+     "5": {
+      "kind": 1.0,
+      "n": 3,
+      "n_play": 3,
+      "play_exact": 0.3333,
+      "target": 0.3333
+     },
+     "6": {
+      "kind": 1.0,
+      "n": 3,
+      "n_play": 3,
+      "play_exact": 0.6667,
+      "target": 0.6667
+     },
+     "7": {
+      "kind": 1.0,
+      "n": 3,
+      "n_play": 3,
+      "play_exact": 0.0,
+      "target": 0.0
+     }
+    },
+    "kind": {
+     "forced": {
+      "kind": 0.9343,
+      "n": 213,
+      "n_play": 213,
+      "play_exact": 0.446,
+      "target": 0.446
+     },
+     "searched": {
+      "kind": 0.5943,
+      "n": 175,
+      "n_play": 53,
+      "play_exact": 0.5094,
+      "target": 0.5086
+     }
+    },
+    "kind_x_lh": {
+     "forced play": {
+      "kind": 0.9343,
+      "n": 213,
+      "n_play": 213,
+      "play_exact": 0.446,
+      "target": 0.446
+     },
+     "searched discard": {
+      "kind": 0.5082,
+      "n": 122,
+      "n_play": 0,
+      "play_exact": null,
+      "target": 0.5082
+     },
+     "searched play": {
+      "kind": 0.7925,
+      "n": 53,
+      "n_play": 53,
+      "play_exact": 0.5094,
+      "target": 0.5094
+     }
+    },
+    "lh_kind": {
+     "discard": {
+      "kind": 0.5082,
+      "n": 122,
+      "n_play": 0,
+      "play_exact": null,
+      "target": 0.5082
+     },
+     "play": {
+      "kind": 0.906,
+      "n": 266,
+      "n_play": 266,
+      "play_exact": 0.4586,
+      "target": 0.4586
+     }
+    },
+    "lh_x_net": {
+     "discard->discard": {
+      "kind": 1.0,
+      "n": 62,
+      "n_play": 0,
+      "play_exact": null,
+      "target": 1.0
+     },
+     "discard->play": {
+      "kind": 0.0,
+      "n": 60,
+      "n_play": 0,
+      "play_exact": null,
+      "target": 0.0
+     },
+     "play->discard": {
+      "kind": 0.0,
+      "n": 25,
+      "n_play": 25,
+      "play_exact": 0.0,
+      "target": 0.0
+     },
+     "play->play": {
+      "kind": 1.0,
+      "n": 241,
+      "n_play": 241,
+      "play_exact": 0.5062,
+      "target": 0.5062
+     }
+    },
+    "net_kind": {
+     "discard": {
+      "kind": 0.7126,
+      "n": 87,
+      "n_play": 25,
+      "play_exact": 0.0,
+      "target": 0.7126
+     },
+     "play": {
+      "kind": 0.8007,
+      "n": 301,
+      "n_play": 241,
+      "play_exact": 0.5062,
+      "target": 0.4053
+     }
+    },
+    "play_alternates": {
+     "forced": {
+      "both_clear": 32,
+      "both_clipped_3": 18,
+      "clear_by_best": 179,
+      "clear_by_menu": 129,
+      "clear_crosscheck_agree": 163,
+      "lh_clears_model_not": 21,
+      "lh_scored_play_labels": 163,
+      "menu_equal": 14,
+      "menu_higher": 28,
+      "menu_lower": 44,
+      "model_clears_lh_not": 16,
+      "model_differs": 118,
+      "model_discards": 14,
+      "model_other": 0,
+      "model_other_play": 104,
+      "neither_clears": 35,
+      "play_labels": 213
+     },
+     "searched": {
+      "both_clear": 0,
+      "both_clipped_3": 0,
+      "clear_by_best": 0,
+      "clear_by_menu": 0,
+      "clear_crosscheck_agree": 53,
+      "lh_clears_model_not": 0,
+      "lh_scored_play_labels": 36,
+      "menu_equal": 5,
+      "menu_higher": 8,
+      "menu_lower": 2,
+      "model_clears_lh_not": 0,
+      "model_differs": 26,
+      "model_discards": 11,
+      "model_other": 0,
+      "model_other_play": 15,
+      "neither_clears": 15,
+      "play_labels": 53
+     }
+    },
+    "scored": {
+     "discard scored": {
+      "kind": 0.8182,
+      "n": 22,
+      "n_play": 0,
+      "play_exact": null,
+      "target": 0.8182
+     },
+     "discard unscored": {
+      "kind": 0.44,
+      "n": 100,
+      "n_play": 0,
+      "play_exact": null,
+      "target": 0.44
+     },
+     "play scored": {
+      "kind": 0.9598,
+      "n": 199,
+      "n_play": 199,
+      "play_exact": 0.6131,
+      "target": 0.6131
+     },
+     "play unscored": {
+      "kind": 0.7463,
+      "n": 67,
+      "n_play": 67,
+      "play_exact": 0.0,
+      "target": 0.0
+     }
+    },
+    "scored_alt": {
+     "discard scored": {
+      "kind": 0.5043,
+      "n": 115,
+      "n_play": 0,
+      "play_exact": null,
+      "target": 0.5043
+     },
+     "discard unscored": {
+      "kind": 0.5714,
+      "n": 7,
+      "n_play": 0,
+      "play_exact": null,
+      "target": 0.5714
+     },
+     "play scored": {
+      "kind": 0.9598,
+      "n": 199,
+      "n_play": 199,
+      "play_exact": 0.6131,
+      "target": 0.6131
+     },
+     "play unscored": {
+      "kind": 0.7463,
+      "n": 67,
+      "n_play": 67,
+      "play_exact": 0.0,
+      "target": 0.0
+     }
+    }
+   },
+   "visited": {
+    "ante": {
+     "n": 719,
+     "share": {
+      "5": 0.541,
+      "6": 0.2726,
+      "7": 0.1335,
+      "8+": 0.0529
+     }
+    },
+    "boss": {
+     "n": 719,
+     "share": {
+      "bl_needle": 0.0028,
+      "other boss": 0.2656,
+      "small/big": 0.7316
+     }
+    },
+    "decisions": 719,
+    "discards_left": {
+     "n": 719,
+     "share": {
+      "0": 0.0626,
+      "1": 0.0682,
+      "2": 0.0987,
+      "3": 0.2017,
+      "4": 0.5688
+     }
+    },
+    "discards_left_0": {
+     "n": 719,
+     "share": {
+      "0": 0.0626,
+      ">0": 0.9374
+     }
+    },
+    "games": 50,
+    "hands_left": {
+     "n": 719,
+     "share": {
+      "1": 0.1029,
+      "2": 0.2337,
+      "3": 0.3561,
+      "4": 0.2949,
+      "5": 0.0042,
+      "6": 0.0042,
+      "7": 0.0042
+     }
+    },
+    "need_ratio_best": {
+     "n": 719,
+     "share": {
+      "clears": 0.249,
+      "short": 0.751
+     }
+    },
+    "per_game": 14.38
+   }
+  },
+  "shop13c_s3+ov2": {
+   "disagree": 458,
+   "games": 50,
+   "kind_flips": 148,
+   "label_kinds": {
+    "aside": 53,
+    "forced": 250,
+    "hopeless": 44,
+    "searched": 195,
+    "tie": 232
+   },
+   "labels": 721,
+   "routed": 774,
+   "split": {
+    "all": {
+     "kind": 0.7978,
+     "n": 445,
+     "n_play": 304,
+     "play_exact": 0.4309,
+     "target": 0.4427
+    },
+    "ante": {
+     "5": {
+      "kind": 0.8194,
+      "n": 227,
+      "n_play": 158,
+      "play_exact": 0.3987,
+      "target": 0.4449
+     },
+     "6": {
+      "kind": 0.7903,
+      "n": 124,
+      "n_play": 92,
+      "play_exact": 0.4674,
+      "target": 0.4355
+     },
+     "7": {
+      "kind": 0.7647,
+      "n": 68,
+      "n_play": 37,
+      "play_exact": 0.5135,
+      "target": 0.5
+     },
+     "8+": {
+      "kind": 0.7308,
+      "n": 26,
+      "n_play": 17,
+      "play_exact": 0.3529,
+      "target": 0.3077
+     }
+    },
+    "boss": {
+     "bl_needle": {
+      "kind": 1.0,
+      "n": 2,
+      "n_play": 2,
+      "play_exact": 0.5,
+      "target": 0.5
+     },
+     "bl_wall": {
+      "kind": 1.0,
+      "n": 7,
+      "n_play": 7,
+      "play_exact": 0.1429,
+      "target": 0.1429
+     },
+     "other boss": {
+      "kind": 0.8261,
+      "n": 115,
+      "n_play": 82,
+      "play_exact": 0.3902,
+      "target": 0.4435
+     },
+     "small/big": {
+      "kind": 0.7819,
+      "n": 321,
+      "n_play": 213,
+      "play_exact": 0.4554,
+      "target": 0.4486
+     }
+    },
+    "discards_left": {
+     "0": {
+      "kind": 1.0,
+      "n": 83,
+      "n_play": 83,
+      "play_exact": 0.4699,
+      "target": 0.4699
+     },
+     ">0": {
+      "kind": 0.7514,
+      "n": 362,
+      "n_play": 221,
+      "play_exact": 0.4163,
+      "target": 0.4365
+     }
+    },
+    "hands_left": {
+     "1": {
+      "kind": 0.8529,
+      "n": 68,
+      "n_play": 55,
+      "play_exact": 0.4909,
+      "target": 0.4853
+     },
+     "2": {
+      "kind": 0.8779,
+      "n": 131,
+      "n_play": 95,
+      "play_exact": 0.4316,
+      "target": 0.5038
+     },
+     "3": {
+      "kind": 0.7842,
+      "n": 139,
+      "n_play": 90,
+      "play_exact": 0.3778,
+      "target": 0.4317
+     },
+     "4": {
+      "kind": 0.575,
+      "n": 80,
+      "n_play": 37,
+      "play_exact": 0.4324,
+      "target": 0.3125
+     },
+     "5": {
+      "kind": 1.0,
+      "n": 9,
+      "n_play": 9,
+      "play_exact": 0.5556,
+      "target": 0.5556
+     },
+     "6": {
+      "kind": 1.0,
+      "n": 9,
+      "n_play": 9,
+      "play_exact": 0.6667,
+      "target": 0.6667
+     },
+     "7": {
+      "kind": 1.0,
+      "n": 9,
+      "n_play": 9,
+      "play_exact": 0.2222,
+      "target": 0.2222
+     }
+    },
+    "kind": {
+     "forced": {
+      "kind": 0.98,
+      "n": 250,
+      "n_play": 250,
+      "play_exact": 0.44,
+      "target": 0.44
+     },
+     "searched": {
+      "kind": 0.5641,
+      "n": 195,
+      "n_play": 54,
+      "play_exact": 0.3889,
+      "target": 0.4462
+     }
+    },
+    "kind_x_lh": {
+     "forced play": {
+      "kind": 0.98,
+      "n": 250,
+      "n_play": 250,
+      "play_exact": 0.44,
+      "target": 0.44
+     },
+     "searched discard": {
+      "kind": 0.4681,
+      "n": 141,
+      "n_play": 0,
+      "play_exact": null,
+      "target": 0.4681
+     },
+     "searched play": {
+      "kind": 0.8148,
+      "n": 54,
+      "n_play": 54,
+      "play_exact": 0.3889,
+      "target": 0.3889
+     }
+    },
+    "lh_kind": {
+     "discard": {
+      "kind": 0.4681,
+      "n": 141,
+      "n_play": 0,
+      "play_exact": null,
+      "target": 0.4681
+     },
+     "play": {
+      "kind": 0.9507,
+      "n": 304,
+      "n_play": 304,
+      "play_exact": 0.4309,
+      "target": 0.4309
+     }
+    },
+    "lh_x_net": {
+     "discard->discard": {
+      "kind": 1.0,
+      "n": 66,
+      "n_play": 0,
+      "play_exact": null,
+      "target": 1.0
+     },
+     "discard->play": {
+      "kind": 0.0,
+      "n": 75,
+      "n_play": 0,
+      "play_exact": null,
+      "target": 0.0
+     },
+     "play->discard": {
+      "kind": 0.0,
+      "n": 15,
+      "n_play": 15,
+      "play_exact": 0.0,
+      "target": 0.0
+     },
+     "play->play": {
+      "kind": 1.0,
+      "n": 289,
+      "n_play": 289,
+      "play_exact": 0.4533,
+      "target": 0.4533
+     }
+    },
+    "net_kind": {
+     "discard": {
+      "kind": 0.8148,
+      "n": 81,
+      "n_play": 15,
+      "play_exact": 0.0,
+      "target": 0.8148
+     },
+     "play": {
+      "kind": 0.794,
+      "n": 364,
+      "n_play": 289,
+      "play_exact": 0.4533,
+      "target": 0.3599
+     }
+    },
+    "play_alternates": {
+     "forced": {
+      "both_clear": 16,
+      "both_clipped_3": 4,
+      "clear_by_best": 180,
+      "clear_by_menu": 127,
+      "clear_crosscheck_agree": 197,
+      "lh_clears_model_not": 42,
+      "lh_scored_play_labels": 203,
+      "menu_equal": 17,
+      "menu_higher": 34,
+      "menu_lower": 80,
+      "model_clears_lh_not": 16,
+      "model_differs": 140,
+      "model_discards": 5,
+      "model_other": 0,
+      "model_other_play": 135,
+      "neither_clears": 61,
+      "play_labels": 250
+     },
+     "searched": {
+      "both_clear": 0,
+      "both_clipped_3": 0,
+      "clear_by_best": 0,
+      "clear_by_menu": 0,
+      "clear_crosscheck_agree": 54,
+      "lh_clears_model_not": 0,
+      "lh_scored_play_labels": 29,
+      "menu_equal": 2,
+      "menu_higher": 14,
+      "menu_lower": 7,
+      "model_clears_lh_not": 0,
+      "model_differs": 33,
+      "model_discards": 10,
+      "model_other": 0,
+      "model_other_play": 23,
+      "neither_clears": 23,
+      "play_labels": 54
+     }
+    },
+    "scored": {
+     "discard scored": {
+      "kind": 0.7273,
+      "n": 11,
+      "n_play": 0,
+      "play_exact": null,
+      "target": 0.7273
+     },
+     "discard unscored": {
+      "kind": 0.4462,
+      "n": 130,
+      "n_play": 0,
+      "play_exact": null,
+      "target": 0.4462
+     },
+     "play scored": {
+      "kind": 0.9741,
+      "n": 232,
+      "n_play": 232,
+      "play_exact": 0.556,
+      "target": 0.556
+     },
+     "play unscored": {
+      "kind": 0.875,
+      "n": 72,
+      "n_play": 72,
+      "play_exact": 0.0278,
+      "target": 0.0278
+     }
+    },
+    "scored_alt": {
+     "discard scored": {
+      "kind": 0.4779,
+      "n": 136,
+      "n_play": 0,
+      "play_exact": null,
+      "target": 0.4779
+     },
+     "discard unscored": {
+      "kind": 0.2,
+      "n": 5,
+      "n_play": 0,
+      "play_exact": null,
+      "target": 0.2
+     },
+     "play scored": {
+      "kind": 0.9741,
+      "n": 232,
+      "n_play": 232,
+      "play_exact": 0.556,
+      "target": 0.556
+     },
+     "play unscored": {
+      "kind": 0.875,
+      "n": 72,
+      "n_play": 72,
+      "play_exact": 0.0278,
+      "target": 0.0278
+     }
+    }
+   },
+   "visited": {
+    "ante": {
+     "n": 721,
+     "share": {
+      "5": 0.4563,
+      "6": 0.3245,
+      "7": 0.1553,
+      "8+": 0.0638
+     }
+    },
+    "boss": {
+     "n": 721,
+     "share": {
+      "bl_needle": 0.0028,
+      "bl_wall": 0.0097,
+      "other boss": 0.2705,
+      "small/big": 0.7171
+     }
+    },
+    "decisions": 721,
+    "discards_left": {
+     "n": 721,
+     "share": {
+      "0": 0.1151,
+      "1": 0.043,
+      "2": 0.0777,
+      "3": 0.1442,
+      "4": 0.62
+     }
+    },
+    "discards_left_0": {
+     "n": 721,
+     "share": {
+      "0": 0.1151,
+      ">0": 0.8849
+     }
+    },
+    "games": 50,
+    "hands_left": {
+     "n": 721,
+     "share": {
+      "1": 0.1179,
+      "2": 0.2358,
+      "3": 0.3329,
+      "4": 0.276,
+      "5": 0.0125,
+      "6": 0.0125,
+      "7": 0.0125
+     }
+    },
+    "need_ratio_best": {
+     "n": 721,
+     "share": {
+      "clears": 0.2497,
+      "short": 0.7503
+     }
+    },
+    "per_game": 14.42
+   }
+  }
+ }
+}

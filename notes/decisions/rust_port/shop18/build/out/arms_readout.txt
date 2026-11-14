@@ -1,0 +1,19 @@
+shop18 arms: shop13c_s1+ov2, arms LH2AO AO LHK, deals 930900-930903 (4 per copy), greedy; intervals 1.96 x sd / sqrt(4) over deals of the per-deal copies-mean (deal uncertainty, conditional on these copies)
+checks (basic, accounting, Antes 1-4 equal to AO, LH scope, LHK sums): PASS
+LH2AO - AO: D +0.000 +/- 0.800 (95%: -0.800 to +0.800); from Ante 5 +0.000 +/- 0.800; per copy s1 +0.000 +/- 0.800 (better 1 / worse 1)
+LHK - AO: D -0.500 +/- 0.980 (95%: -1.480 to +0.480); from Ante 5 -0.500 +/- 0.980; per copy s1 -0.500 +/- 0.980 (better 0 / worse 1)
+LH2AO - LHK: D +0.500 +/- 1.697 (95%: -1.197 to +2.197); from Ante 5 +0.500 +/- 1.697; per copy s1 +0.500 +/- 1.697 (better 1 / worse 1)
+copy 1: LH2AO blinds 15.500 (from Ante 5 4.000, Antes 1-4 11.500) wins 0 s/game 97.3; AO blinds 15.500 (from Ante 5 4.000, Antes 1-4 11.500) wins 0 s/game 4.3; LHK blinds 15.000 (from Ante 5 3.500, Antes 1-4 11.500) wins 0 s/game 79.8
+   LH2AO LH {"changed": 48, "decisions": 75, "face_down": 0, "games_changed": 3, "games_with_decisions": 3, "replaced": 75, "stepped_aside": 0}
+   LHK LH {"changed": 51, "decisions": 69, "face_down": 0, "games_changed": 3, "games_with_decisions": 3, "replaced": 69, "stepped_aside": 0}
+   LHK {"changed": 45, "decisions": 69, "disc_net_greedy": 8, "disc_net_kept": 8, "disc_replaced": 13, "forced_filtered": 0, "play": 53}
+Obelisk tracking line (descriptive; shop16_check's code):
+   shopLH2AO: games holding Obelisk 0 (1 copies); Obelisk hands 0; most-played n/a (same antes without n/a); lead>=6 n/a, >=10 n/a
+   shop13c_s1+ov2+shopLH2AO: games 0 | Antes 1-5: hands 0 reset n/a lead>=6 n/a >=10 n/a | Ante 6+: hands 0 reset n/a lead>=6 n/a >=10 n/a
+   shopLH2AO Obelisk xMult on board (entry+end readings, pooled): n 0 mean nan share>=x2 n/a
+   shopAO: games holding Obelisk 0 (1 copies); Obelisk hands 0; most-played n/a (same antes without n/a); lead>=6 n/a, >=10 n/a
+   shop13c_s1+ov2+shopAO: games 0 | Antes 1-5: hands 0 reset n/a lead>=6 n/a >=10 n/a | Ante 6+: hands 0 reset n/a lead>=6 n/a >=10 n/a
+   shopAO Obelisk xMult on board (entry+end readings, pooled): n 0 mean nan share>=x2 n/a
+   shopLHK: games holding Obelisk 0 (1 copies); Obelisk hands 0; most-played n/a (same antes without n/a); lead>=6 n/a, >=10 n/a
+   shop13c_s1+ov2+shopLHK: games 0 | Antes 1-5: hands 0 reset n/a lead>=6 n/a >=10 n/a | Ante 6+: hands 0 reset n/a lead>=6 n/a >=10 n/a
+   shopLHK Obelisk xMult on board (entry+end readings, pooled): n 0 mean nan share>=x2 n/a

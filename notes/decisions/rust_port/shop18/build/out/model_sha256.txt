@@ -1,0 +1,12 @@
+a568042cf563e2d6477ecccf25c2f1d8b66e90528e07c964c67089c421956839  runs/jackdaw_0.2.3+scoreapi.597d581/shop10v_s1/final.zip
+1f1ed510525db6be8dedc5e1d47947c26cdb4604e8ebd7dcfb12ef4e6cb16260  runs/jackdaw_0.2.3+scoreapi.597d581/shop10v_s2/final.zip
+4c58d5189044f02d32cff12fcbd495b3a6cb2baaa5bbd4f50130351577b67c97  runs/jackdaw_0.2.3+scoreapi.597d581/shop10v_s3/final.zip
+e4c358d2a949306e5a83a25fed0a6f9c80618a3049286c703820c1addf37383d  runs/jackdaw_0.2.3+scoreapi.597d581/shop12t_s1/final.zip
+1d78b7386739557d8d590e67e7f9c15673a2e366491854ba0ac7bb4164c1e3ba  runs/jackdaw_0.2.3+scoreapi.597d581/shop12t_s2/final.zip
+676d5c895d01cf4d469d04329a3fa045cf2a481a7bae4ce88aeb1c2e4278e260  runs/jackdaw_0.2.3+scoreapi.597d581/shop12t_s3/final.zip
+1b82990830f06b335825242dc54b0eba6329b042730d59176db793101ec14cb2  runs/jackdaw_0.2.3+scoreapi.597d581/shop12c_s1/final.zip
+522d21020d3f4d6785cd621ced40abd541522f5dade8bef62aae8eef42ac7ba5  runs/jackdaw_0.2.3+scoreapi.597d581/shop12c_s2/final.zip
+8432dff162c0822a48037f08bb89593aa1cba5f3c0b57a5e170fc194efb98367  runs/jackdaw_0.2.3+scoreapi.597d581/shop12c_s3/final.zip
+164f0d2cc0358cbb461d181a39eacd54ff9136a05db58c9041a531fd376eaa20  runs/jackdaw_0.2.3+scoreapi.597d581/shop13c_s1/final.zip
+e0a25f7e0112ce558d0700d635a9a056391ad1c06aceb923a2cbbd2e1e174d02  runs/jackdaw_0.2.3+scoreapi.597d581/shop13c_s2/final.zip
+68de30e4347998cc0929ccb4fe9cd1202d3e400f49612e49aae8fd640087e7ce  runs/jackdaw_0.2.3+scoreapi.597d581/shop13c_s3/final.zip

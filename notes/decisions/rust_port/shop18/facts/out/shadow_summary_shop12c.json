@@ -1,0 +1,45 @@
+{
+ "games": 150,
+ "decisions": 2526,
+ "per_game": 16.84,
+ "label_kinds": {
+  "tie": 678,
+  "forced": 720,
+  "searched": 728,
+  "hopeless": 164,
+  "aside": 236
+ },
+ "used_labels": 1448,
+ "changed": 1386,
+ "changed_rate": 0.6052,
+ "changed_rate_used": 0.6112,
+ "kind_flips": 487,
+ "same_kind_target_changes": 899,
+ "by_ante_labels_changed": {
+  "5": [
+   1158,
+   690
+  ],
+  "6": [
+   812,
+   516
+  ],
+  "7": [
+   233,
+   124
+  ],
+  "8": [
+   87,
+   56
+  ]
+ },
+ "menu_cover": {
+  "play_scored": 1404,
+  "play_total": 1744,
+  "discard_scored": 81,
+  "discard_total": 546
+ },
+ "mean_seconds_per_game": 58.6,
+ "bytes_npz": 1173999,
+ "bytes_per_decision": 465
+}
