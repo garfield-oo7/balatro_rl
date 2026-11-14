@@ -258,7 +258,7 @@ def test_validity_passes_then_readout(world):
 
 
 def test_readout_exposure_not_met_and_refusals(world):
-    logs = write_logs(world.tmp / "low", {2: [(1000, 249)]})
+    logs = write_logs(world.tmp / "low", {2: [(1000, 149)]})              # below AM1's 0.15
     out = world.tmp / "ro"
     assert s13.main(["readout", "--results", str(world.r), "--late-logs", *logs, "--out-dir", str(out)]) == 0
     R = json.loads((out / "readout.json").read_text())
