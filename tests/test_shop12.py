@@ -89,6 +89,15 @@ def test_trainer_flags():
     assert a.teacher_labels == ["x", "y"]
 
 
+def _untimed(x):
+    """x without wall-clock fields (seconds), which differ between two plays of the same game."""
+    if isinstance(x, dict):
+        return {k: _untimed(v) for k, v in x.items() if k != "seconds"}
+    if isinstance(x, list):
+        return [_untimed(v) for v in x]
+    return x
+
+
 MODEL = ROOT / "runs/jackdaw_0.2.3+scoreapi.597d581/shop10v_s1/final.zip"
 
 
@@ -107,8 +116,9 @@ def test_sink_does_not_change_the_game():
         ctrl = rss.ShopController("LH2AO")
         trace = []
         row = rss.play_seed(env, model, ctrl, 311902, trace=trace, lh_sink=sink)
-        out.append((trace, json.dumps(row, sort_keys=True, default=str), list(ctrl.lh_player.log), sink))
-    assert out[0][0] == out[1][0] and out[0][1] == out[1][1] and out[0][2] == out[1][2]
+        out.append((trace, _untimed(row), _untimed(list(ctrl.lh_player.log)), sink))
+    assert out[0][0] == out[1][0]                     # every step and state hash
+    assert out[0][1] == out[1][1] and out[0][2] == out[1][2]
     sink = out[1][3]
     assert sink and len([r for r in sink if r["a_lh"] >= 0]) == len(out[1][2])
     assert all(r["ante"] >= 5 for r in sink)
