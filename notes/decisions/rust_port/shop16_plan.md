@@ -98,3 +98,16 @@ Reviews: Sol at this plan (one round; block only on what makes a number wrong) a
 - A result that looks like a loophole: to the owner before any claim.
 - HELPS: exploratory; fresh deals or copies before it counts as confirmed, and the owner hears it first. HURTS:
   post-mortem. NO MEASURED READING: Round 18 with the component counts.
+
+## 8. Sol plan r1 (AGREE) should-fixes (14 Nov 2026, before any smoke, calibration or panel data)
+`advisor/shop16_plan_sol_r1.md`. None changes the arm, primary, gate or verdict rule.
+- **S3 deck count** = deck + hand + discard + play areas plus `sim.pending_deck_bottom` (the engine's
+  `playing_card_count` includes it); unbought offers excluded; Stone cards count toward size, not as Kings. The smoke and
+  calibration report how many counted snapshots had a non-empty pending list (expected 0).
+- **S5 rejection boundary:** owner-only rejections are kept as O-only metadata (seed, visit, step, key, blinds_done),
+  never as engine-step log rows. Zero-rejection games: all old game fields, blind rows and old oh_log fields equal
+  recorded FSAO. Otherwise: completed blinds up to the rejection's blinds_done and the oh_log prefix before it.
+- **S6:** the readout states that k = 1 is a within-pass nominal exploratory interval on a reused panel; confirmation
+  needs fresh deals (fresh copies alone would only show replication on this panel).
+- **S1:** the reported interval uses shop16's observed sd; AM1 is a forecast, and a wider realised interval is not
+  INVALID RUN.
