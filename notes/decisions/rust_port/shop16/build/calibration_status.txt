@@ -1,0 +1,10 @@
+2026-11-14T12:08:44Z start build=66ade05 dirty=0
+164f0d2cc0358cbb461d181a39eacd54ff9136a05db58c9041a531fd376eaa20  runs/jackdaw_0.2.3+scoreapi.597d581/shop13c_s1/final.zip
+e0a25f7e0112ce558d0700d635a9a056391ad1c06aceb923a2cbbd2e1e174d02  runs/jackdaw_0.2.3+scoreapi.597d581/shop13c_s2/final.zip
+68de30e4347998cc0929ccb4fe9cd1202d3e400f49612e49aae8fd640087e7ce  runs/jackdaw_0.2.3+scoreapi.597d581/shop13c_s3/final.zip
+2026-11-14T12:08:44Z calibration start workers=9
+2026-11-14T12:15:56Z calibration exit=0 real 432.48
+2026-11-14T12:15:58Z calibration-report exit=0
+2026-11-14T12:15:58Z ALLDONE
+2026-11-14T12:16:52Z rerun calibration-report at 78093510 (forecast fix)
+2026-11-14T12:16:54Z calibration-report exit=0

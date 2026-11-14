@@ -1,0 +1,10 @@
+Minimum tests on the Mac at 7809351 (final code), ~/jru/venvs/py-rust023, OMP_NUM_THREADS=1:
+pytest -q tests/test_shop14.py tests/test_shop15.py tests/test_shop16.py
+......................................................                   [100%]
+54 passed in 1.92s
+real 2.17
+user 1.98
+sys 0.11
+
+Calibration reproduces shop15's calibration cells (~/jru/shop15_work/cal_out/cal/results.json): AO and FSAO x shop13c_s1-s3, rows, blind stream and oh_log all EQUAL (6 of 6).
+Dry runs (scratch ~/jru/shop16_work, not panel): verify-pins PASS; expected wrote 6 cells (E16 sha256 6b03112c6f2a8ec4...); readout assemble/text on the calibration results (OHAO := AO) ran to the end.
