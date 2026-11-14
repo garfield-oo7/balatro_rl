@@ -1,0 +1,72 @@
+[
+ {
+  "deal": 990101,
+  "reached": true,
+  "cut": 44,
+  "continued": 56,
+  "mismatches": []
+ },
+ {
+  "deal": 990102,
+  "reached": true,
+  "cut": 57,
+  "continued": 46,
+  "mismatches": []
+ },
+ {
+  "deal": 990103,
+  "reached": true,
+  "cut": 57,
+  "continued": 43,
+  "mismatches": []
+ },
+ {
+  "deal": 990104,
+  "reached": true,
+  "cut": 56,
+  "continued": 54,
+  "mismatches": []
+ },
+ {
+  "deal": 990105,
+  "reached": true,
+  "cut": 63,
+  "continued": 34,
+  "mismatches": []
+ },
+ {
+  "deal": 990106,
+  "reached": true,
+  "cut": 52,
+  "continued": 27,
+  "mismatches": []
+ },
+ {
+  "deal": 990107,
+  "reached": true,
+  "cut": 52,
+  "continued": 44,
+  "mismatches": []
+ },
+ {
+  "deal": 990108,
+  "reached": true,
+  "cut": 78,
+  "continued": 46,
+  "mismatches": []
+ },
+ {
+  "deal": 990109,
+  "reached": true,
+  "cut": 59,
+  "continued": 38,
+  "mismatches": []
+ },
+ {
+  "deal": 990110,
+  "reached": true,
+  "cut": 56,
+  "continued": 35,
+  "mismatches": []
+ }
+]
