@@ -209,15 +209,15 @@ class LateStartLayer(VecEnvWrapper):
         if self.cursor >= len(self.bank):
             raise RuntimeError(f"late-start bank exhausted ({len(self.bank)} entries): stop rule (plan section 7)")
         e = self.bank[self.cursor]
+        self._log({"event": "late_start", "env": i, "episode": n, "bank_index": self.cursor, "j": e["j"],
+                   "deal": e["deal"], "ante": e["ante"], "replay_steps": len(e["actions"])})   # consumed before use (Sol r1 note 7)
+        self.cursor += 1
         o, info = restore(self.venv, i, e)
         for k in obs:
             obs[k][i] = o[k]
         if hasattr(self.venv, "reset_infos"):
             self.venv.reset_infos[i] = info
         self._late[i] = True
-        self._log({"event": "late_start", "env": i, "episode": n, "bank_index": self.cursor, "j": e["j"],
-                   "deal": e["deal"], "ante": e["ante"], "replay_steps": len(e["actions"])})
-        self.cursor += 1
 
     def reset(self):
         obs = self.venv.reset()

@@ -22,7 +22,7 @@ begin changes.
 - **shop13l_sK** (K = 1-3): shop12c_sK/final.zip continued +1M steps on obs v2 with shop12c's recipe and flags, plus
   `--late-starts <bank_K> --late-frac 0.5` (section 4).
 - **shop13c_sK**: the same +1M without the flags (the plain trainer, flag-absent path unchanged), same seed, flags,
-  deal streams and module.
+  training-deal naming scheme and module (the treatment's extra seeded resets shift its fresh deals, section 4).
 
 ## 3. The bank (training deals only)
 - Copy K's start model (shop12c_sK final) plays fresh numeric deals 13,000,000 + K x 100,000 + j (j = 0..9,999; never
@@ -77,7 +77,7 @@ shop13l_sK+ov2 shop13c_sK+ov2 --arms A AO`), every game from Ante 1.
 3. Pins: start models (shop12c finals) and the module sha256 (the shop10 pinned module, unchanged).
 4. Smoke: one shop13l and one shop13c lane at about 100k steps on a small bank; it starts, saves, passes its gates,
    logs late starts and records provenance.
-5. Banks (3 x 6,000 games), then two waves of three lanes (shop13c, then shop13l), then the 12-cell panel, validity,
+5. Banks (3 x 10,000 source games; usable entries reported), then two waves of three lanes (shop13c, then shop13l), then the 12-cell panel, validity,
    record, readout.
 Reviews: Sol at this plan (one round; block only on what makes a number wrong) and at the result.
 
