@@ -1,0 +1,17 @@
+2026-11-14T12:23:03Z start head=31ef3d6 dirty=0
+2026-11-14T12:23:04Z verify-pins ok
+74c7510ae194cc5b8c77c17bb03b3f5737a1e39558a1a0ada925aecf0d4cc16d  /Users/garfield007/jru/shop15_run/out/panel/results.json
+2026-11-14T12:23:07Z expected ok 6b03112c6f2a8ec4
+2026-11-14T12:23:07Z panel start workers=8
+2026-11-14T12:42:45Z panel workers=8 exit=0
+2026-11-14T12:42:49Z validity exit=0
+2026-11-14T12:42:52Z record exit=0
+out/panel/results.json: OK
+2026-11-14T12:42:58Z readout exit=0
+ M data/jackdaw_0.2.3/eval_histogram.csv
+ M data/jackdaw_0.2.3/eval_summary.csv
+ M data/jackdaw_0.2.3/per_seed.csv
+?? data/jackdaw_0.2.3/shop_baseline/shop13c_s1+ov2+shopOSAO/
+?? data/jackdaw_0.2.3/shop_baseline/shop13c_s2+ov2+shopOSAO/
+?? data/jackdaw_0.2.3/shop_baseline/shop13c_s3+ov2+shopOSAO/
+2026-11-14T12:42:58Z ALLDONE
