@@ -1,3 +1,43 @@
+# Handoff (updated 14 Nov 2026 by the shop16 thread mcp:85ac75cc, close)
+
+## Current: shop16 CLOSED: owner-fit xMult buy filter OSAO NO MEASURED READING (-0.046 +/- 0.140); next = shop17, its own thread, starting with a failure diagnosis on non-panel deals
+- What ran: OSAO = OH's executor, variant O (owner-fit xMult buys: shop15 fit + Flower Pot never + Baron only if deck
+  < 52 or >= 5 Kings, Mime not required; shop14's sale step unchanged; no Planets), then AO, on the fixed shop13c_s1-s3
+  finals, no training. Plan `notes/decisions/rust_port/shop16_plan.md` (8 Sol plan should-fixes, 9 AM1 forecast 0.144
+  from non-panel calibration 900000-900099, 10 result); Round 17 decided by recommendation (`owner_questions.md`).
+- Result (95%, k = 1; gate MET 149 / 158 / 154): P = OSAO - AO -0.046 +/- 0.140 (CI -0.186 to +0.095), per copy
+  +0.10 / -0.23 / -0.01: **NO MEASURED READING**; the forecast held. Descriptive: OSAO - FSAO +0.022 +/- 0.052 (stated
+  uninformative before data: O differs from FS in 4-7% of games); OSAO - OHAO +0.123 +/- 0.133 (cannot rescue the
+  primary); wins 13 vs 8 of 900 (no claim). In practice O = "never buy Flower Pot or Baron": 79 Flower Pot and 46 Baron
+  offers declined (36 / 38 / 44 games per copy with a decline); Baron's condition never held (124 of 125 owner checks
+  read 52-53 cards with 3-4 Kings; never < 52 cards, never 5 Kings). Sol plan r1 AGREE, result r1 AGREE (awk).
+- Evidence: `shop16/results/out/` (readout incl. the Obelisk line, validity, E16, results.sha256 65f7c0d0), build
+  `shop16/build/` (smoke incl. refactor check, calibration, obelisk_repro), reviews `advisor/shop16_plan_sol_r1.md`,
+  `shop16_eval_sol_r1.md`; data `data/jackdaw_0.2.3/` (shop13c_sK+ov2+shopOSAO rows and folders incl. oh_owner.csv).
+- Costs measured: build + smoke + calibration 25 min (Opus sub-agent; calibration 900 games 7 min at W=9); panel 1,800
+  games 20 min at W=8.
+- New tools: variant "O" in `owner_habits_rule.py` (owner fit, deck count = 4 card areas + sim.pending_deck_bottom,
+  Stone not a King, O-only `owner_rejects` / `oh_owner` stream; shop14/15 configs byte-identical, pinned by hash in
+  tests), arm OSAO, `scripts/shop16_check.py` (verify-pins, expected, validity incl. FSAO control, record, readout with
+  the **Obelisk tracking line built in**, `obelisk` reproduction, smoke-report, calibration-report), `tests/test_shop16.py`,
+  `shop16/results_panel.sh`.
+- **Next (built-in advisor, Sol result r1 next-pass view):** six test-time shop arms on these copies (OH, P, X, F, FS, OS)
+  all contain zero with point estimates at or below zero; do not make shop17 another buy-list variant on this panel.
+  The owner's conditions (Baron's deck fixing, Obelisk's lead) are about deck building and hand play around the buy,
+  which the agent does not do. shop17's facts stage: a failure diagnosis on non-panel deals 900000+ (calibration games
+  exist; about 7 min per 900 more): where AO games end; whether a rule-bought joker's condition is met in later hands;
+  what the sold joker was contributing. Then Round 18 (by recommendation) chooses: a training-side feature or teacher,
+  the sale valuation, or other; plus whether to build a fresh confirmation deal set (about 1,000 unseen deals, about an
+  hour on the Mac). **Obelisk:** under test-time passes with fixed weights the AO line cannot move (identical every
+  pass); the fix question (feature, teacher scenarios, or buy filter) goes to Round 18. Never reward terms.
+- Process correction (/correct): a build sub-agent ran python on the Linux box in two passes running (shop15 `python3 -`,
+  shop16 `python3 --version`; nothing computed). Every sub-agent brief now opens with the no-python rule and names
+  version checks explicitly as forbidden.
+- Machines: Mac `~/jru/shop16_run` (clone at 31ef3d6 + results commit a5f5aef) holds the raw results.json: keep
+  (read-only). `~/jru/shop16_work/smoke_out` (and `cal_out`) is shop16's smoke reference: keep until the next refactor check.
+  `~/jru/shop14_work/smoke_out` and `~/jru/shop15_work/smoke_out` keep too (shop16's check passed against them; OSAO
+  and variant code still in use). `~/jru/shop10_run`-`shop15_run` read-only. `~/jru/wt_launch` untouched.
+
 # Handoff (updated 14 Nov 2026 by the shop15 thread mcp:0e00df25, close)
 
 ## Current: shop15 CLOSED: OH component ablation, four arms all NO MEASURED READING; next = shop16 (owner-fit buy filter), its own thread
