@@ -1,0 +1,42 @@
+shop18 probe (f73b5af, 65 s); labels: shop12's LH2AO labels, recorded by shop10v_sK (shop10v-copy states), read by shop13c_sK models; training split only for the steps, held-out split (deal % 10 == 9) for every readout.
+Steps 391 x batch 256, lr 0.0001, PPO max_grad_norm, the zip's optimizer; batches default_rng([1812, K, step]). Held-out greedy agreement, start -> end (numerator/denominator).
+
+Copy 1 (shop13c_s1 164f0d2c; train 5074 labels, held out 594)
+  exact discard slot, v2-eligible discards    v1 0.160 (28/175) -> 0.211 (37/175) [+0.051]   v2 -> 0.377 (66/175) [+0.217]
+  play-or-discard on LH-play labels           v1 0.959 (350/365) -> 0.948 (346/365) [-0.011]   v2 -> 0.934 (341/365) [-0.025]
+  exact play slot, scored plays               v1 0.585 (172/294) -> 0.789 (232/294) [+0.204]   v2 -> 0.806 (237/294) [+0.221]
+  play-or-discard on LH-discard labels        v1 0.524 (120/229) -> 0.677 (155/229) [+0.153]   v2 -> 0.712 (163/229) [+0.188]
+  exact discard slot, all LH discards         v1 0.157 (36/229) -> 0.210 (48/229) [+0.052]   v2 -> 0.336 (77/229) [+0.179]
+  held-out LH discards 229: ratio-zero excluded 19, tie excluded 37 (both 2), eligible 175; LH plays 365, unscored 71
+  training-split shares: LH discard ratio nonzero 0.9174, tied 0.1891, eligible 0.7415; LH plays unscored 0.2402
+  ce v1 3.79706 -> 1.32867; v2 2.34453 -> 0.88134; Adam state tensors loaded 27; frozen params 0; 22 s
+
+Copy 2 (shop13c_s2 e0a25f7e; train 4770 labels, held out 563)
+  exact discard slot, v2-eligible discards    v1 0.151 (23/152) -> 0.145 (22/152) [-0.007]   v2 -> 0.368 (56/152) [+0.217]
+  play-or-discard on LH-play labels           v1 0.940 (343/365) -> 0.866 (316/365) [-0.074]   v2 -> 0.885 (323/365) [-0.055]
+  exact play slot, scored plays               v1 0.608 (174/286) -> 0.692 (198/286) [+0.084]   v2 -> 0.773 (221/286) [+0.164]
+  play-or-discard on LH-discard labels        v1 0.384 (76/198) -> 0.662 (131/198) [+0.278]   v2 -> 0.692 (137/198) [+0.308]
+  exact discard slot, all LH discards         v1 0.126 (25/198) -> 0.146 (29/198) [+0.020]   v2 -> 0.308 (61/198) [+0.182]
+  held-out LH discards 198: ratio-zero excluded 20, tie excluded 33 (both 7), eligible 152; LH plays 365, unscored 79
+  training-split shares: LH discard ratio nonzero 0.9192, tied 0.1641, eligible 0.7641; LH plays unscored 0.2335
+  ce v1 2.95343 -> 1.46244; v2 2.44742 -> 0.7061; Adam state tensors loaded 27; frozen params 0; 21 s
+
+Copy 3 (shop13c_s3 68de30e4; train 4920 labels, held out 526)
+  exact discard slot, v2-eligible discards    v1 0.152 (16/105) -> 0.200 (21/105) [+0.048]   v2 -> 0.371 (39/105) [+0.219]
+  play-or-discard on LH-play labels           v1 0.955 (362/379) -> 0.884 (335/379) [-0.071]   v2 -> 0.852 (323/379) [-0.103]
+  exact play slot, scored plays               v1 0.552 (153/277) -> 0.819 (227/277) [+0.267]   v2 -> 0.798 (221/277) [+0.245]
+  play-or-discard on LH-discard labels        v1 0.442 (65/147) -> 0.728 (107/147) [+0.286]   v2 -> 0.796 (117/147) [+0.354]
+  exact discard slot, all LH discards         v1 0.129 (19/147) -> 0.197 (29/147) [+0.068]   v2 -> 0.354 (52/147) [+0.225]
+  held-out LH discards 147: ratio-zero excluded 8, tie excluded 35 (both 1), eligible 105; LH plays 379, unscored 102
+  training-split shares: LH discard ratio nonzero 0.9359, tied 0.1674, eligible 0.7737; LH plays unscored 0.1866
+  ce v1 2.97176 -> 0.87068; v2 2.87309 -> 0.76357; Adam state tensors loaded 27; frozen params 0; 21 s
+
+Trajectory, v2 exact discard slot on v2-eligible held-out discards (step: rate):
+  s1 v2: 0: 0.160, 50: 0.371, 100: 0.383, 150: 0.354, 200: 0.394, 250: 0.377, 300: 0.354, 350: 0.383, 391: 0.377
+  s1 v1: 0: 0.160, 50: 0.177, 100: 0.143, 150: 0.183, 200: 0.177, 250: 0.171, 300: 0.217, 350: 0.223, 391: 0.211
+  s2 v2: 0: 0.151, 50: 0.303, 100: 0.322, 150: 0.309, 200: 0.329, 250: 0.322, 300: 0.349, 350: 0.355, 391: 0.368
+  s2 v1: 0: 0.151, 50: 0.191, 100: 0.158, 150: 0.171, 200: 0.145, 250: 0.145, 300: 0.164, 350: 0.158, 391: 0.145
+  s3 v2: 0: 0.152, 50: 0.276, 100: 0.324, 150: 0.305, 200: 0.295, 250: 0.305, 300: 0.333, 350: 0.324, 391: 0.371
+  s3 v1: 0: 0.152, 50: 0.200, 100: 0.200, 150: 0.200, 200: 0.181, 250: 0.210, 300: 0.210, 350: 0.190, 391: 0.200
+
+Stop rule (plan section 3.1): v2 exact-discard gain per copy {1: 0.2171, 2: 0.2171, 3: 0.219}; min +0.2171 vs +0.05: PASS: labels may follow. G = min(0.05, 0.5 x min gain) = 0.05. Printed, not acted on.
