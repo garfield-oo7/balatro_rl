@@ -1,0 +1,16 @@
+shop13c_s1+ov2+shopPAO: valid; games 300
+shop13c_s1+ov2+shopXAO: valid; games 300
+shop13c_s1+ov2+shopFAO: valid; games 300
+shop13c_s1+ov2+shopFSAO: valid; games 300
+shop13c_s1+ov2+shopAO: valid; games 300
+shop13c_s2+ov2+shopPAO: valid; games 300
+shop13c_s2+ov2+shopXAO: valid; games 300
+shop13c_s2+ov2+shopFAO: valid; games 300
+shop13c_s2+ov2+shopFSAO: valid; games 300
+shop13c_s2+ov2+shopAO: valid; games 300
+shop13c_s3+ov2+shopPAO: valid; games 300
+shop13c_s3+ov2+shopXAO: valid; games 300
+shop13c_s3+ov2+shopFAO: valid; games 300
+shop13c_s3+ov2+shopFSAO: valid; games 300
+shop13c_s3+ov2+shopAO: valid; games 300
+validity (deals 100000..100299, 15 cells): PASS
