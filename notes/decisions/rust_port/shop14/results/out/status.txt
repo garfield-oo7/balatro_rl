@@ -1,0 +1,19 @@
+2026-11-14T09:18:08Z start head=0154a4d dirty=0
+2026-11-14T09:18:09Z verify-pins ok
+2026-11-14T09:18:11Z expected ok c44864944c68b8dd
+2026-11-14T09:18:11Z panel start workers=9
+2026-11-14T09:56:43Z panel workers=9 exit=0
+2026-11-14T09:56:46Z validity exit=0
+2026-11-14T09:56:50Z record exit=0
+out/panel/results.json: OK
+2026-11-14T09:56:53Z readout exit=0
+ M data/jackdaw_0.2.3/eval_histogram.csv
+ M data/jackdaw_0.2.3/eval_summary.csv
+ M data/jackdaw_0.2.3/per_seed.csv
+?? data/jackdaw_0.2.3/shop_baseline/shop13c_s1+ov2+shopOH/
+?? data/jackdaw_0.2.3/shop_baseline/shop13c_s1+ov2+shopOHAO/
+?? data/jackdaw_0.2.3/shop_baseline/shop13c_s2+ov2+shopOH/
+?? data/jackdaw_0.2.3/shop_baseline/shop13c_s2+ov2+shopOHAO/
+?? data/jackdaw_0.2.3/shop_baseline/shop13c_s3+ov2+shopOH/
+?? data/jackdaw_0.2.3/shop_baseline/shop13c_s3+ov2+shopOHAO/
+2026-11-14T09:56:54Z ALLDONE
