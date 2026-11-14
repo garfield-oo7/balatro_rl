@@ -706,3 +706,37 @@ non-panel calibration and on what this pass tests.
 | 8 | Controls | **AO rerun (3 cells) equal to shop13's recorded AO row for row (sha b3a281f4...); prefix identity of OSAO against AO; OSAO equal to shop15's recorded FSAO (results sha 74c7510a...) on every game with no owner-only rejection, and up to the first one otherwise; refactor smoke: OH/OHAO equal shop14's smoke, PAO/XAO/FAO/FSAO equal shop15's smoke** | As recommended. A new counter (owner-only rejections) belongs to variant O alone, so the shop15 variants' configs and row fields stay byte-identical |
 | 9 | Descriptive readouts | **OSAO - FSAO (recorded), OSAO - OHAO (recorded), Antes 1-4, wins, components (buys by key, sales by how), owner-only rejections by key (Flower Pot, Baron), Baron's deck test (fit / not fit counts), the Obelisk tracking line built into the readout (games holding per copy, top-hand rate vs same antes without, lead >= 6 / >= 10 by Antes 1-5 / 6+, board xMult), reproducing shop15's `obelisk_tracking.txt` on the recorded AO and FSAO folders before it is trusted** | As recommended |
 | 10 | What a result means | **Exploratory on a reused panel: a HELPS needs fresh deals or copies before it counts as confirmed; HURTS gets a post-mortem; NO MEASURED READING goes to Round 18 with the component counts** | As recommended |
+
+### Round 18 (shop17: LH v2 hand-play headroom on the shop13c finals), decided by recommendation (14 Nov 2026, about 21:40 SGT)
+
+Not sent to the owner as a blocking round (standing instruction of 14 Nov 2026, about 02:35 SGT). Each question took its
+recommendation; the owner may overrule at any time. Facts: `rust_port/shop17/facts/diagnosis.md` and `diagnosis.txt`
+(non-panel deals 900000-900399, arms AO and OSAO, 3 copies, 1,200 games per arm; `scripts/shop17_diagnose.py`).
+Advisor for the round: the built-in advisor tool (Fable). **Selection after data:** panel deals 100000-100299 have been
+seen by shop11 (LH2AO) and shop14-16; nothing below is tuned on them. Deals 900000-900399 are now spent as exploratory;
+deals 910000+ are unseen and reserved for confirmation.
+
+Facts that frame the round (non-panel, descriptive):
+- 76% of AO games end at Ante 5 or later or are won (908 of 1,200); 807 of 1,177 losses are at a Boss (Ante 5 Boss 22%,
+  Ante 6 Boss 15%, Ante 4 Boss 12%); the lost blind reaches a median 0.76 of its target; 51% of losses end with a discard
+  unused; The Needle and The Wall lose 2.5x and 2.0x as often as the ante's base rate.
+- OSAO minus AO on these 400 deals: -0.177 +/- 0.125 (CI -0.302 to -0.052; unplanned, exploratory; compatible with the
+  panel's -0.046 +/- 0.140). A rule buy into a free slot leaves next-blind score equal to AO's (median log ratio 0.000 at
+  +1/+2/+3 blinds) and still ends -0.30 blinds; the agent sells 30% of rule-bought jokers within one blind against 4% of
+  its own buys; OSAO carries $5 less at the next three shops.
+- Money: the agent's median dollars at shop entry climb $48 (Ante 4), $70, $91, $108, $134 (Ante 8), far above the $25
+  interest cap; net spend about $5 per visit, mostly one reroll.
+- The only HELPS in the line is shop11's LH2AO - AO +0.420 +/- 0.122 on the older shop10v copies (panel); shop13c + AO
+  (14.62 / 14.82 / 14.66) already sits at shop10v's LH2AO level (14.77 / 14.57 / 14.79), so whether lookahead hand play
+  still adds on the current finals is open.
+
+| # | Question | Options | Recommendation = rule taken |
+|---|---|---|---|
+| 1 | What shop17 tests | Another shop rule (sale valuation, money spend-down); a training-side teacher now; **the headroom of hand play on the current finals: LH v2 + AO (frozen as shop11 ran it) on shop13c_s1-s3, no training**; Obelisk work | Hand-play headroom. The sale valuation is out (the deal outcome is about -0.3 blinds whatever the first rule action was, including a free-slot buy with no sale); training with the shop rule in the loop is out (free-slot buys add no next-blind score; the training lane takes `--shop none\|C` only); a teacher pass is only worth building if the scripted player still has headroom above the minimum a trained pass can read (Q4) |
+| 2 | Deals | Panel only; fresh deals only; **the panel as usual (labelled exploratory: LH's gain was first read on these deals), plus a pre-registered confirmation on 300 fresh deals 910000-910299 (arms LH2AO and AO, same rule), run only if the panel reads HELPS** | As recommended. 300 fresh deals rather than 1,000: an effect near +0.4 reads at about +/-0.12, and an LH game costs about 45-54 s (shop11: 1,800 LH games in 3.3 h at W=12) |
+| 3 | Primary and gate | **P = LH2AO minus AO (shop13's recorded AO after the rerun matches), deal-paired copies-mean over 300 deals, 95% (k = 1); HELPS (gate met, lower end above 0, loophole review clean) / HURTS (upper end below 0) / NO MEASURED READING; exposure gate: every copy at least 30 of 300 games in which LH changed a choice** | As recommended (Round 10 Q1 and Round 12 Q3 conventions). Forecast half-width from a non-panel calibration on 900400-900499 (100 deals x 3 copies, arms LH2AO and AO), written before the panel; shop11's 0.122 is seen-panel context only |
+| 4 | What the result decides (fixed before data) | **If the panel reads HELPS with a lower end at or above 0.17 and the fresh-deal confirmation's lower end is above 0, the next pass is a stronger hand-play teacher evaluated on a large fresh block (about 1,000 unseen deals, where a trained comparison reads to about +/-0.17); otherwise hand-play teaching is set aside and Round 19 turns to the late-game money (Q7)** | As recommended. 0.17 = the half-width a trained 3-copy comparison is expected to read on 1,000 deals (shop12/13 read +/-0.31-0.33 on 300) |
+| 5 | Controls | **AO rerun equal to shop13's record row for row (results sha b3a281f4...); LH2AO equal to AO through Ante 4 on every deal; LH config identical to shop11's (pinned hash); start models' sha256 pinned; minimum tests and one smoke** | As recommended. No `native/` or observation change, so no clean-clone regression |
+| 6 | Obelisk fix (standing owner item, unchanged since shop15) | An Obelisk lead input (observation change, retraining); teacher scenarios of Obelisk games; an Obelisk buy filter; **no Obelisk-specific build now, tracking line kept** | No build now: on 1,200 non-panel AO games 3 hold Obelisk (36 under OSAO), so no Obelisk-specific change can move the headline; the tracking line stays in every readout; reopened if a pass raises Obelisk holding (for example a shop rule that keeps it) |
+| 7 | OSAO and the late money | Promote OSAO; confirm OSAO on fresh deals; **OSAO not promoted, no confirmation (no gain to confirm); the money climb recorded as a finding for the owner and the leading candidate for Round 19** | As recommended |
+| 8 | Recorded, not run now | **shop13l vs shop13c (late-game training starts) is an unread trained comparison (wins 21 vs 8 of 900, descriptive); if its finals remain, it can be read later on a large fresh block** | Recorded as a candidate |
