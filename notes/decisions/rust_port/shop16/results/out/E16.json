@@ -1,0 +1,972 @@
+{
+ "cells": {
+  "shop13c_s1+ov2+shopAO": {
+   "ao": {
+    "antes": [
+     3,
+     4,
+     5,
+     6,
+     7,
+     8
+    ],
+    "base_mult": "4",
+    "cap": "inner _max_steps + 1 per rule swap",
+    "default": {
+     "plus": "4",
+     "x": "3/2"
+    },
+    "holo": "10",
+    "keys": [
+     "S max (exact)",
+     "P poly positions min",
+     "M kendall min",
+     "R perm min"
+    ],
+    "max_jokers": 6,
+    "move": "SwapJokersLeft by sort_id",
+    "noop": [
+     "lt2",
+     "gt6",
+     "pinned",
+     "dagger",
+     "baseball"
+    ],
+    "owner": {
+     "Q1": "both",
+     "Q2": "B",
+     "Q3": "score first"
+    },
+    "phase": "shop",
+    "poly": "3/2",
+    "values_sha256": "80dadaf8ecf83c228571306f47c2edb710db3a7688e194b96341425bca0ab566",
+    "version": 1
+   },
+   "bell_guard": 1,
+   "engine": {
+    "version": "0.2.3",
+    "wheel": "jackdaw-0.2.3-cp312-abi3-macosx_11_0_arm64.whl",
+    "wheel_sha256": "cded1ff536fd55edd5ef2499b4710f5123916c282f1970b669793437c17c4cd1"
+   },
+   "flags": {
+    "actions": 640,
+    "discard_menu": true,
+    "honest_menu": true,
+    "obs_version": "v2",
+    "shop_actions": true
+   },
+   "model_sha256": "164f0d2cc0358cbb461d181a39eacd54ff9136a05db58c9041a531fd376eaa20",
+   "obs": {
+    "eval_obs_version": "v2",
+    "exposure": true,
+    "trained_obs_version": "v2",
+    "v2_digest": "7d6e289596972040c4f5ca082a0321488bdee785b700c3f759ca685051e50357"
+   },
+   "recorder": {
+    "streams": [
+     "blinds",
+     "hands",
+     "game_end"
+    ],
+    "version": 1
+   }
+  },
+  "shop13c_s1+ov2+shopOSAO": {
+   "ao": {
+    "antes": [
+     3,
+     4,
+     5,
+     6,
+     7,
+     8
+    ],
+    "base_mult": "4",
+    "cap": "inner _max_steps + 1 per rule swap",
+    "default": {
+     "plus": "4",
+     "x": "3/2"
+    },
+    "holo": "10",
+    "keys": [
+     "S max (exact)",
+     "P poly positions min",
+     "M kendall min",
+     "R perm min"
+    ],
+    "max_jokers": 6,
+    "move": "SwapJokersLeft by sort_id",
+    "noop": [
+     "lt2",
+     "gt6",
+     "pinned",
+     "dagger",
+     "baseball"
+    ],
+    "owner": {
+     "Q1": "both",
+     "Q2": "B",
+     "Q3": "score first"
+    },
+    "phase": "shop",
+    "poly": "3/2",
+    "values_sha256": "80dadaf8ecf83c228571306f47c2edb710db3a7688e194b96341425bca0ab566",
+    "version": 1
+   },
+   "bell_guard": 1,
+   "engine": {
+    "version": "0.2.3",
+    "wheel": "jackdaw-0.2.3-cp312-abi3-macosx_11_0_arm64.whl",
+    "wheel_sha256": "cded1ff536fd55edd5ef2499b4710f5123916c282f1970b669793437c17c4cd1"
+   },
+   "flags": {
+    "actions": 640,
+    "discard_menu": true,
+    "honest_menu": true,
+    "obs_version": "v2",
+    "shop_actions": true
+   },
+   "model_sha256": "164f0d2cc0358cbb461d181a39eacd54ff9136a05db58c9041a531fd376eaa20",
+   "obs": {
+    "eval_obs_version": "v2",
+    "exposure": true,
+    "trained_obs_version": "v2",
+    "v2_digest": "7d6e289596972040c4f5ca082a0321488bdee785b700c3f759ca685051e50357"
+   },
+   "oh": {
+    "ao_values_sha256": "80dadaf8ecf83c228571306f47c2edb710db3a7688e194b96341425bca0ab566",
+    "buy_and_use": "never",
+    "cap": "inner _max_steps + 1 per OH step",
+    "decaying": {
+     "j_ice_cream": {
+      "start": 100,
+      "value": "extra.chips"
+     },
+     "j_popcorn": {
+      "start": 20,
+      "value": "mult"
+     },
+     "j_selzer": {
+      "start": 10,
+      "value": "extra"
+     },
+     "j_turtle_bean": {
+      "start": 5,
+      "value": "extra.h_size"
+     }
+    },
+    "guard_j": "the only Mult source on the board is never sold; editions not counted; copiers not sources",
+    "lists_sha256": "e8058d43835903944eb4adb6e30327987a2c84ea51390c67e6920b3614941438",
+    "match": "sort_id on the base mask",
+    "money": "spendable_dollars + sell_cost >= cost, checked before the sale; no reserve",
+    "mult_sources": "joker_order_rule.VALUES classes plus/x/both",
+    "owner": "Round 15 (decided by recommendation), plan section 8 (Sol r1)",
+    "phase": "shop",
+    "planets": "every shop-row Planet of most_played(), BuyCard then UseConsumable; slots full skip",
+    "sale_filter": [
+     "SellJoker legal",
+     "not listed xMult",
+     "not eternal",
+     "not guard J",
+     "not Negative",
+     "not j_credit_card"
+    ],
+    "sale_rank": [
+     "decaying: remaining-life fraction min, tie leftmost",
+     "else Valuation.remove min (seed deal*100+visit, stage 1, 32 hands), tie leftmost"
+    ],
+    "skip_m": "Bootstraps on board and every Mult source is Bootstraps",
+    "skips": [
+     "bootstraps",
+     "slots",
+     "money",
+     "guard"
+    ],
+    "variant": {
+     "contains": {
+      "Five of a Kind": [
+       "Pair",
+       "Three of a Kind",
+       "Four of a Kind"
+      ],
+      "Flush": [
+       "Flush"
+      ],
+      "Flush Five": [
+       "Pair",
+       "Three of a Kind",
+       "Four of a Kind",
+       "Flush"
+      ],
+      "Flush House": [
+       "Pair",
+       "Three of a Kind",
+       "Flush"
+      ],
+      "Four of a Kind": [
+       "Pair",
+       "Three of a Kind",
+       "Four of a Kind"
+      ],
+      "Full House": [
+       "Pair",
+       "Three of a Kind"
+      ],
+      "High Card": [],
+      "Pair": [
+       "Pair"
+      ],
+      "Straight": [
+       "Straight"
+      ],
+      "Straight Flush": [
+       "Straight",
+       "Flush"
+      ],
+      "Three of a Kind": [
+       "Pair",
+       "Three of a Kind"
+      ],
+      "Two Pair": [
+       "Pair"
+      ]
+     },
+     "counters": [
+      "fit_rejects",
+      "j_excluded",
+      "owner_rejects",
+      "pending_nonempty"
+     ],
+     "fit": "owner",
+     "fit_rule": "hand-type joker (HAND_TRIGGER, trigger = centers.json config.type) fits iff HandLevels.most_played() contains its trigger (CONTAINS); every other listed key fits",
+     "hand_trigger": {
+      "j_duo": "Pair",
+      "j_family": "Four of a Kind",
+      "j_order": "Straight",
+      "j_tribe": "Flush",
+      "j_trio": "Three of a Kind"
+     },
+     "name": "O",
+     "owner": "Round 17 (decided by recommendation), shop16_plan.md sections 2 and 8, Sol plan r1",
+     "owner_fit": {
+      "baron": "j_baron fits iff playing cards < 52 or Kings >= 5",
+      "king": "base.id == 13 and center != m_stone",
+      "mime": "not a condition",
+      "never": [
+       "j_flower_pot"
+      ],
+      "other_keys": "shop15 fit rule",
+      "playing_cards": [
+       "deck",
+       "hand",
+       "discard",
+       "play",
+       "sim.pending_deck_bottom"
+      ]
+     },
+     "owner_log": [
+      "seed",
+      "ante",
+      "visit",
+      "step",
+      "key",
+      "owner_fit",
+      "deck_cards",
+      "kings",
+      "pending",
+      "blinds_done"
+     ],
+     "planets": false,
+     "sale": true,
+     "skip_m": "every variant",
+     "unbuyable": "as OH",
+     "xmult": true,
+     "xmult_pick": "leftmost listed offer that fits whose BuyCard is legal, else sale to make room as OH"
+    },
+    "version": 1,
+    "when": "agent NextRound in a shop, every ante; then AO; then NextRound",
+    "xmult": [
+     "j_cavendish",
+     "j_card_sharp",
+     "j_duo",
+     "j_trio",
+     "j_family",
+     "j_order",
+     "j_tribe",
+     "j_seeing_double",
+     "j_flower_pot",
+     "j_blackboard",
+     "j_acrobat",
+     "j_loyalty_card",
+     "j_ramen",
+     "j_photograph",
+     "j_baron",
+     "j_ancient",
+     "j_idol",
+     "j_bloodstone",
+     "j_baseball",
+     "j_constellation",
+     "j_obelisk",
+     "j_campfire",
+     "j_hit_the_road"
+    ],
+    "xmult_buys_per_exit": 1,
+    "xmult_pick": "leftmost takeable"
+   },
+   "recorder": {
+    "streams": [
+     "blinds",
+     "hands",
+     "game_end"
+    ],
+    "version": 1
+   }
+  },
+  "shop13c_s2+ov2+shopAO": {
+   "ao": {
+    "antes": [
+     3,
+     4,
+     5,
+     6,
+     7,
+     8
+    ],
+    "base_mult": "4",
+    "cap": "inner _max_steps + 1 per rule swap",
+    "default": {
+     "plus": "4",
+     "x": "3/2"
+    },
+    "holo": "10",
+    "keys": [
+     "S max (exact)",
+     "P poly positions min",
+     "M kendall min",
+     "R perm min"
+    ],
+    "max_jokers": 6,
+    "move": "SwapJokersLeft by sort_id",
+    "noop": [
+     "lt2",
+     "gt6",
+     "pinned",
+     "dagger",
+     "baseball"
+    ],
+    "owner": {
+     "Q1": "both",
+     "Q2": "B",
+     "Q3": "score first"
+    },
+    "phase": "shop",
+    "poly": "3/2",
+    "values_sha256": "80dadaf8ecf83c228571306f47c2edb710db3a7688e194b96341425bca0ab566",
+    "version": 1
+   },
+   "bell_guard": 1,
+   "engine": {
+    "version": "0.2.3",
+    "wheel": "jackdaw-0.2.3-cp312-abi3-macosx_11_0_arm64.whl",
+    "wheel_sha256": "cded1ff536fd55edd5ef2499b4710f5123916c282f1970b669793437c17c4cd1"
+   },
+   "flags": {
+    "actions": 640,
+    "discard_menu": true,
+    "honest_menu": true,
+    "obs_version": "v2",
+    "shop_actions": true
+   },
+   "model_sha256": "e0a25f7e0112ce558d0700d635a9a056391ad1c06aceb923a2cbbd2e1e174d02",
+   "obs": {
+    "eval_obs_version": "v2",
+    "exposure": true,
+    "trained_obs_version": "v2",
+    "v2_digest": "7d6e289596972040c4f5ca082a0321488bdee785b700c3f759ca685051e50357"
+   },
+   "recorder": {
+    "streams": [
+     "blinds",
+     "hands",
+     "game_end"
+    ],
+    "version": 1
+   }
+  },
+  "shop13c_s2+ov2+shopOSAO": {
+   "ao": {
+    "antes": [
+     3,
+     4,
+     5,
+     6,
+     7,
+     8
+    ],
+    "base_mult": "4",
+    "cap": "inner _max_steps + 1 per rule swap",
+    "default": {
+     "plus": "4",
+     "x": "3/2"
+    },
+    "holo": "10",
+    "keys": [
+     "S max (exact)",
+     "P poly positions min",
+     "M kendall min",
+     "R perm min"
+    ],
+    "max_jokers": 6,
+    "move": "SwapJokersLeft by sort_id",
+    "noop": [
+     "lt2",
+     "gt6",
+     "pinned",
+     "dagger",
+     "baseball"
+    ],
+    "owner": {
+     "Q1": "both",
+     "Q2": "B",
+     "Q3": "score first"
+    },
+    "phase": "shop",
+    "poly": "3/2",
+    "values_sha256": "80dadaf8ecf83c228571306f47c2edb710db3a7688e194b96341425bca0ab566",
+    "version": 1
+   },
+   "bell_guard": 1,
+   "engine": {
+    "version": "0.2.3",
+    "wheel": "jackdaw-0.2.3-cp312-abi3-macosx_11_0_arm64.whl",
+    "wheel_sha256": "cded1ff536fd55edd5ef2499b4710f5123916c282f1970b669793437c17c4cd1"
+   },
+   "flags": {
+    "actions": 640,
+    "discard_menu": true,
+    "honest_menu": true,
+    "obs_version": "v2",
+    "shop_actions": true
+   },
+   "model_sha256": "e0a25f7e0112ce558d0700d635a9a056391ad1c06aceb923a2cbbd2e1e174d02",
+   "obs": {
+    "eval_obs_version": "v2",
+    "exposure": true,
+    "trained_obs_version": "v2",
+    "v2_digest": "7d6e289596972040c4f5ca082a0321488bdee785b700c3f759ca685051e50357"
+   },
+   "oh": {
+    "ao_values_sha256": "80dadaf8ecf83c228571306f47c2edb710db3a7688e194b96341425bca0ab566",
+    "buy_and_use": "never",
+    "cap": "inner _max_steps + 1 per OH step",
+    "decaying": {
+     "j_ice_cream": {
+      "start": 100,
+      "value": "extra.chips"
+     },
+     "j_popcorn": {
+      "start": 20,
+      "value": "mult"
+     },
+     "j_selzer": {
+      "start": 10,
+      "value": "extra"
+     },
+     "j_turtle_bean": {
+      "start": 5,
+      "value": "extra.h_size"
+     }
+    },
+    "guard_j": "the only Mult source on the board is never sold; editions not counted; copiers not sources",
+    "lists_sha256": "e8058d43835903944eb4adb6e30327987a2c84ea51390c67e6920b3614941438",
+    "match": "sort_id on the base mask",
+    "money": "spendable_dollars + sell_cost >= cost, checked before the sale; no reserve",
+    "mult_sources": "joker_order_rule.VALUES classes plus/x/both",
+    "owner": "Round 15 (decided by recommendation), plan section 8 (Sol r1)",
+    "phase": "shop",
+    "planets": "every shop-row Planet of most_played(), BuyCard then UseConsumable; slots full skip",
+    "sale_filter": [
+     "SellJoker legal",
+     "not listed xMult",
+     "not eternal",
+     "not guard J",
+     "not Negative",
+     "not j_credit_card"
+    ],
+    "sale_rank": [
+     "decaying: remaining-life fraction min, tie leftmost",
+     "else Valuation.remove min (seed deal*100+visit, stage 1, 32 hands), tie leftmost"
+    ],
+    "skip_m": "Bootstraps on board and every Mult source is Bootstraps",
+    "skips": [
+     "bootstraps",
+     "slots",
+     "money",
+     "guard"
+    ],
+    "variant": {
+     "contains": {
+      "Five of a Kind": [
+       "Pair",
+       "Three of a Kind",
+       "Four of a Kind"
+      ],
+      "Flush": [
+       "Flush"
+      ],
+      "Flush Five": [
+       "Pair",
+       "Three of a Kind",
+       "Four of a Kind",
+       "Flush"
+      ],
+      "Flush House": [
+       "Pair",
+       "Three of a Kind",
+       "Flush"
+      ],
+      "Four of a Kind": [
+       "Pair",
+       "Three of a Kind",
+       "Four of a Kind"
+      ],
+      "Full House": [
+       "Pair",
+       "Three of a Kind"
+      ],
+      "High Card": [],
+      "Pair": [
+       "Pair"
+      ],
+      "Straight": [
+       "Straight"
+      ],
+      "Straight Flush": [
+       "Straight",
+       "Flush"
+      ],
+      "Three of a Kind": [
+       "Pair",
+       "Three of a Kind"
+      ],
+      "Two Pair": [
+       "Pair"
+      ]
+     },
+     "counters": [
+      "fit_rejects",
+      "j_excluded",
+      "owner_rejects",
+      "pending_nonempty"
+     ],
+     "fit": "owner",
+     "fit_rule": "hand-type joker (HAND_TRIGGER, trigger = centers.json config.type) fits iff HandLevels.most_played() contains its trigger (CONTAINS); every other listed key fits",
+     "hand_trigger": {
+      "j_duo": "Pair",
+      "j_family": "Four of a Kind",
+      "j_order": "Straight",
+      "j_tribe": "Flush",
+      "j_trio": "Three of a Kind"
+     },
+     "name": "O",
+     "owner": "Round 17 (decided by recommendation), shop16_plan.md sections 2 and 8, Sol plan r1",
+     "owner_fit": {
+      "baron": "j_baron fits iff playing cards < 52 or Kings >= 5",
+      "king": "base.id == 13 and center != m_stone",
+      "mime": "not a condition",
+      "never": [
+       "j_flower_pot"
+      ],
+      "other_keys": "shop15 fit rule",
+      "playing_cards": [
+       "deck",
+       "hand",
+       "discard",
+       "play",
+       "sim.pending_deck_bottom"
+      ]
+     },
+     "owner_log": [
+      "seed",
+      "ante",
+      "visit",
+      "step",
+      "key",
+      "owner_fit",
+      "deck_cards",
+      "kings",
+      "pending",
+      "blinds_done"
+     ],
+     "planets": false,
+     "sale": true,
+     "skip_m": "every variant",
+     "unbuyable": "as OH",
+     "xmult": true,
+     "xmult_pick": "leftmost listed offer that fits whose BuyCard is legal, else sale to make room as OH"
+    },
+    "version": 1,
+    "when": "agent NextRound in a shop, every ante; then AO; then NextRound",
+    "xmult": [
+     "j_cavendish",
+     "j_card_sharp",
+     "j_duo",
+     "j_trio",
+     "j_family",
+     "j_order",
+     "j_tribe",
+     "j_seeing_double",
+     "j_flower_pot",
+     "j_blackboard",
+     "j_acrobat",
+     "j_loyalty_card",
+     "j_ramen",
+     "j_photograph",
+     "j_baron",
+     "j_ancient",
+     "j_idol",
+     "j_bloodstone",
+     "j_baseball",
+     "j_constellation",
+     "j_obelisk",
+     "j_campfire",
+     "j_hit_the_road"
+    ],
+    "xmult_buys_per_exit": 1,
+    "xmult_pick": "leftmost takeable"
+   },
+   "recorder": {
+    "streams": [
+     "blinds",
+     "hands",
+     "game_end"
+    ],
+    "version": 1
+   }
+  },
+  "shop13c_s3+ov2+shopAO": {
+   "ao": {
+    "antes": [
+     3,
+     4,
+     5,
+     6,
+     7,
+     8
+    ],
+    "base_mult": "4",
+    "cap": "inner _max_steps + 1 per rule swap",
+    "default": {
+     "plus": "4",
+     "x": "3/2"
+    },
+    "holo": "10",
+    "keys": [
+     "S max (exact)",
+     "P poly positions min",
+     "M kendall min",
+     "R perm min"
+    ],
+    "max_jokers": 6,
+    "move": "SwapJokersLeft by sort_id",
+    "noop": [
+     "lt2",
+     "gt6",
+     "pinned",
+     "dagger",
+     "baseball"
+    ],
+    "owner": {
+     "Q1": "both",
+     "Q2": "B",
+     "Q3": "score first"
+    },
+    "phase": "shop",
+    "poly": "3/2",
+    "values_sha256": "80dadaf8ecf83c228571306f47c2edb710db3a7688e194b96341425bca0ab566",
+    "version": 1
+   },
+   "bell_guard": 1,
+   "engine": {
+    "version": "0.2.3",
+    "wheel": "jackdaw-0.2.3-cp312-abi3-macosx_11_0_arm64.whl",
+    "wheel_sha256": "cded1ff536fd55edd5ef2499b4710f5123916c282f1970b669793437c17c4cd1"
+   },
+   "flags": {
+    "actions": 640,
+    "discard_menu": true,
+    "honest_menu": true,
+    "obs_version": "v2",
+    "shop_actions": true
+   },
+   "model_sha256": "68de30e4347998cc0929ccb4fe9cd1202d3e400f49612e49aae8fd640087e7ce",
+   "obs": {
+    "eval_obs_version": "v2",
+    "exposure": true,
+    "trained_obs_version": "v2",
+    "v2_digest": "7d6e289596972040c4f5ca082a0321488bdee785b700c3f759ca685051e50357"
+   },
+   "recorder": {
+    "streams": [
+     "blinds",
+     "hands",
+     "game_end"
+    ],
+    "version": 1
+   }
+  },
+  "shop13c_s3+ov2+shopOSAO": {
+   "ao": {
+    "antes": [
+     3,
+     4,
+     5,
+     6,
+     7,
+     8
+    ],
+    "base_mult": "4",
+    "cap": "inner _max_steps + 1 per rule swap",
+    "default": {
+     "plus": "4",
+     "x": "3/2"
+    },
+    "holo": "10",
+    "keys": [
+     "S max (exact)",
+     "P poly positions min",
+     "M kendall min",
+     "R perm min"
+    ],
+    "max_jokers": 6,
+    "move": "SwapJokersLeft by sort_id",
+    "noop": [
+     "lt2",
+     "gt6",
+     "pinned",
+     "dagger",
+     "baseball"
+    ],
+    "owner": {
+     "Q1": "both",
+     "Q2": "B",
+     "Q3": "score first"
+    },
+    "phase": "shop",
+    "poly": "3/2",
+    "values_sha256": "80dadaf8ecf83c228571306f47c2edb710db3a7688e194b96341425bca0ab566",
+    "version": 1
+   },
+   "bell_guard": 1,
+   "engine": {
+    "version": "0.2.3",
+    "wheel": "jackdaw-0.2.3-cp312-abi3-macosx_11_0_arm64.whl",
+    "wheel_sha256": "cded1ff536fd55edd5ef2499b4710f5123916c282f1970b669793437c17c4cd1"
+   },
+   "flags": {
+    "actions": 640,
+    "discard_menu": true,
+    "honest_menu": true,
+    "obs_version": "v2",
+    "shop_actions": true
+   },
+   "model_sha256": "68de30e4347998cc0929ccb4fe9cd1202d3e400f49612e49aae8fd640087e7ce",
+   "obs": {
+    "eval_obs_version": "v2",
+    "exposure": true,
+    "trained_obs_version": "v2",
+    "v2_digest": "7d6e289596972040c4f5ca082a0321488bdee785b700c3f759ca685051e50357"
+   },
+   "oh": {
+    "ao_values_sha256": "80dadaf8ecf83c228571306f47c2edb710db3a7688e194b96341425bca0ab566",
+    "buy_and_use": "never",
+    "cap": "inner _max_steps + 1 per OH step",
+    "decaying": {
+     "j_ice_cream": {
+      "start": 100,
+      "value": "extra.chips"
+     },
+     "j_popcorn": {
+      "start": 20,
+      "value": "mult"
+     },
+     "j_selzer": {
+      "start": 10,
+      "value": "extra"
+     },
+     "j_turtle_bean": {
+      "start": 5,
+      "value": "extra.h_size"
+     }
+    },
+    "guard_j": "the only Mult source on the board is never sold; editions not counted; copiers not sources",
+    "lists_sha256": "e8058d43835903944eb4adb6e30327987a2c84ea51390c67e6920b3614941438",
+    "match": "sort_id on the base mask",
+    "money": "spendable_dollars + sell_cost >= cost, checked before the sale; no reserve",
+    "mult_sources": "joker_order_rule.VALUES classes plus/x/both",
+    "owner": "Round 15 (decided by recommendation), plan section 8 (Sol r1)",
+    "phase": "shop",
+    "planets": "every shop-row Planet of most_played(), BuyCard then UseConsumable; slots full skip",
+    "sale_filter": [
+     "SellJoker legal",
+     "not listed xMult",
+     "not eternal",
+     "not guard J",
+     "not Negative",
+     "not j_credit_card"
+    ],
+    "sale_rank": [
+     "decaying: remaining-life fraction min, tie leftmost",
+     "else Valuation.remove min (seed deal*100+visit, stage 1, 32 hands), tie leftmost"
+    ],
+    "skip_m": "Bootstraps on board and every Mult source is Bootstraps",
+    "skips": [
+     "bootstraps",
+     "slots",
+     "money",
+     "guard"
+    ],
+    "variant": {
+     "contains": {
+      "Five of a Kind": [
+       "Pair",
+       "Three of a Kind",
+       "Four of a Kind"
+      ],
+      "Flush": [
+       "Flush"
+      ],
+      "Flush Five": [
+       "Pair",
+       "Three of a Kind",
+       "Four of a Kind",
+       "Flush"
+      ],
+      "Flush House": [
+       "Pair",
+       "Three of a Kind",
+       "Flush"
+      ],
+      "Four of a Kind": [
+       "Pair",
+       "Three of a Kind",
+       "Four of a Kind"
+      ],
+      "Full House": [
+       "Pair",
+       "Three of a Kind"
+      ],
+      "High Card": [],
+      "Pair": [
+       "Pair"
+      ],
+      "Straight": [
+       "Straight"
+      ],
+      "Straight Flush": [
+       "Straight",
+       "Flush"
+      ],
+      "Three of a Kind": [
+       "Pair",
+       "Three of a Kind"
+      ],
+      "Two Pair": [
+       "Pair"
+      ]
+     },
+     "counters": [
+      "fit_rejects",
+      "j_excluded",
+      "owner_rejects",
+      "pending_nonempty"
+     ],
+     "fit": "owner",
+     "fit_rule": "hand-type joker (HAND_TRIGGER, trigger = centers.json config.type) fits iff HandLevels.most_played() contains its trigger (CONTAINS); every other listed key fits",
+     "hand_trigger": {
+      "j_duo": "Pair",
+      "j_family": "Four of a Kind",
+      "j_order": "Straight",
+      "j_tribe": "Flush",
+      "j_trio": "Three of a Kind"
+     },
+     "name": "O",
+     "owner": "Round 17 (decided by recommendation), shop16_plan.md sections 2 and 8, Sol plan r1",
+     "owner_fit": {
+      "baron": "j_baron fits iff playing cards < 52 or Kings >= 5",
+      "king": "base.id == 13 and center != m_stone",
+      "mime": "not a condition",
+      "never": [
+       "j_flower_pot"
+      ],
+      "other_keys": "shop15 fit rule",
+      "playing_cards": [
+       "deck",
+       "hand",
+       "discard",
+       "play",
+       "sim.pending_deck_bottom"
+      ]
+     },
+     "owner_log": [
+      "seed",
+      "ante",
+      "visit",
+      "step",
+      "key",
+      "owner_fit",
+      "deck_cards",
+      "kings",
+      "pending",
+      "blinds_done"
+     ],
+     "planets": false,
+     "sale": true,
+     "skip_m": "every variant",
+     "unbuyable": "as OH",
+     "xmult": true,
+     "xmult_pick": "leftmost listed offer that fits whose BuyCard is legal, else sale to make room as OH"
+    },
+    "version": 1,
+    "when": "agent NextRound in a shop, every ante; then AO; then NextRound",
+    "xmult": [
+     "j_cavendish",
+     "j_card_sharp",
+     "j_duo",
+     "j_trio",
+     "j_family",
+     "j_order",
+     "j_tribe",
+     "j_seeing_double",
+     "j_flower_pot",
+     "j_blackboard",
+     "j_acrobat",
+     "j_loyalty_card",
+     "j_ramen",
+     "j_photograph",
+     "j_baron",
+     "j_ancient",
+     "j_idol",
+     "j_bloodstone",
+     "j_baseball",
+     "j_constellation",
+     "j_obelisk",
+     "j_campfire",
+     "j_hit_the_road"
+    ],
+    "xmult_buys_per_exit": 1,
+    "xmult_pick": "leftmost takeable"
+   },
+   "recorder": {
+    "streams": [
+     "blinds",
+     "hands",
+     "game_end"
+    ],
+    "version": 1
+   }
+  }
+ },
+ "shop13_results_sha256": "b3a281f4e3553a9651c72c0a7cac87173ef87f8a918e6e057f62e1a234baa6c9",
+ "tool": "shop16_check expected"
+}
