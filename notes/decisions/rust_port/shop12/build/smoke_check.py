@@ -46,13 +46,21 @@ def main() -> int:
     if set(steps) != {1}:
         fails.append(f"teacher.jsonl: imitation steps per record {dict(steps)} (want only 1)")
     seen = Counter(r["num_timesteps"] for r in recs)
-    want = list(range(start + ROLLOUT, total + 1, ROLLOUT))
+    man = json.loads((t / "manifest.json").read_text())
+    # updates on the START grid up to the recovery checkpoint C, then on the C grid (C = START + 50,000 is off the
+    # 2,560 grid) up to the recovered final C + 2,560 x ceil((TOTAL - C) / 2,560) (shop10 plan section 3)
+    ck = int(man["recoveries"][0]["checkpoint"]["num_timesteps"]) if man.get("recoveries") else total
+    final = int(json.loads(zipfile.ZipFile(t / "final.zip").read("data"))["num_timesteps"])
+    want = list(range(start + ROLLOUT, ck + 1, ROLLOUT)) + list(range(ck + ROLLOUT, final + 1, ROLLOUT))
+    if final != ck + ROLLOUT * -(-(total - ck) // ROLLOUT):
+        fails.append(f"final counter {final} is not the recovered final of C={ck}")
+    extra = sorted(set(seen) - set(want))
+    rep["killed_segment_updates"] = extra            # after C on the START grid: trained, then discarded by the kill
     missing = [u for u in want if u not in seen]
     if missing:
         fails.append(f"teacher.jsonl: {len(missing)} PPO updates without a record, first {missing[:3]}")
     if max(seen.values()) > 2:
         fails.append(f"teacher.jsonl: an update recorded {max(seen.values())} times")
-    man = json.loads((t / "manifest.json").read_text())
     tl = man.get("teacher") or []
     keys = ("digest", "coef", "steps", "batch")
     if len(tl) != 2 or any(tl[0][k] != tl[1][k] for k in keys):
