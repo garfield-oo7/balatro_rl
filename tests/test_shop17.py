@@ -223,3 +223,45 @@ def test_endings():
     assert e["final_blind"] == {"A3 Big": 1, "A6 Big": 1, "A7 Big": 1}
     assert e["ante6_shop_visits"] == 3 and e["ante6_dollars_mean"] == pytest.approx((60 + 60 + 70) / 3)
     assert c.final_blind([{"blind_no": 1, "outcome": "beaten", "ante": 8, "slot": "Boss"}], 1) == "WIN"
+
+
+# ------------------------------------------------------------------------------------------------ 5. whole pipelines
+def six_jobs(deals, last=(6, 3, 7)):
+    jobs = []
+    for k in c.COPIES:
+        lh, ao = pair(last)
+        for j in (lh, ao):
+            j["agent"] = c.agent(k)
+            j["identity"] = {"model_sha256": f"m{k}", **({"lh": {"version": 2}} if j is lh else {})}
+            for r in j["rows"]:
+                r.update(engine_steps=r["steps"], agent_steps=r["steps"], rule_swaps=0, ao_swaps=0, ao_firings=0)
+            for key in ("rows", "blinds", "hands", "events", "game_end", "lh_log"):
+                for r in j[key]:
+                    r["seed"] = deals[DEALS.index(r["seed"])]
+        jobs += [lh, ao]
+    return jobs
+
+
+def test_validity_readout_calibration_pipelines():
+    deals = range(900_500, 900_503)
+    jobs = six_jobs(deals)
+    expected = {c.sc.cell_name(j["agent"], j["arm"]): j["identity"] for j in jobs}
+    out = {"cells": {}}
+    V, lines = c.validity_doc(jobs, deals, None, expected, out, {"version": 2})
+    assert V["status"] == "PASS", lines
+    cells = {c.sc.cell_name(j["agent"], j["arm"]): j for j in jobs}
+    xj = {k: cells[c.cell(k, "LH2AO")] for k in c.COPIES}
+    yj = {k: cells[c.cell(k, "AO")] for k in c.COPIES}
+    R = c.assemble(xj, yj, list(deals), "AO (rerun)")
+    R.update(block="confirmation", deals=[deals.start, deals.stop - 1], caveat="x", valid=True,
+             diagnostics={c.cell(k, "LH2AO"): c.s11.diagnostics(xj[k]) for k in c.COPIES})
+    assert R["primary"]["D"] == 0 and R["primary"]["gate"]["met"] is False   # 2 changed games per copy (< 30)
+    assert R["antes_1_4"]["deals_differing"] == 0
+    assert any("VERDICT C" in ln for ln in c.text(R))
+    bad = copy.deepcopy(jobs)
+    bad[0]["hands"][0]["total"] += 1                                         # copy 1 LH2AO, Ante 1 hand
+    V2, _ = c.validity_doc(bad, deals, None, expected, {"cells": {}}, {"version": 2})
+    assert V2["status"] == "INVALID RUN"
+    C, lines, fails = c.calibration({"seed_offset": deals.start, "n": len(deals), "results": jobs})
+    assert not fails, lines
+    assert C["copies"]["1"]["changed_games"] == 2 and C["forecast"]["sd"] == 0
