@@ -137,3 +137,8 @@ suggests about 180), P, verdict rule and validity stay as written. Added descrip
 OH bought a Baseball Card (AO no-ops for the rest of such a game, so P mixes OH with lost AO there).
 Build choices recorded: finals pinned from `shop13/results/out/finals.sha256`; only OH and OHAO cells are recorded (the
 A / AO reruns are checked against shop13's record, not re-exported); BuyAndUse is absent from the action table.
+
+## 10. Correction after the result (Sol result r1 finding 6, checked against the data, 14 Nov 2026)
+Section 9 says AO no-ops "for the rest of such a game" after OH buys a Baseball Card. Wrong: AO no-ops only while a
+Baseball Card is held (`joker_order_rule.py` scope); in deal 100012 (copy 1, OHAO) OH bought it in Ante 7 and the agent
+sold it in Ante 8, after which AO fired normally. Baseball Card was bought in 15 / 15 / 10 OHAO games.
