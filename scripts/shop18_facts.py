@@ -28,7 +28,8 @@ ones: LH2AO's lh_log of the same model (arms results) and the shop12 labels (sho
 LH2AO - AO, LHK - AO, LH2AO - LHK; per copy blinds from Ante 5, wins, LH and LHK counters; the Obelisk line
 (shop16_check's code); checks: basic, accounting, Antes 1-4 equal to AO, LH scope, LHK counter sums.
 
-Refused deals: the panel 100000-100299 and the reserved blocks 900000-900499, 910000-910299, 920000-920999.
+Refused deals: the panel 100000-100299 and the reserved blocks 900000-900499, 910000-910299, 920000-921999 (extended
+in the shop18 build).
 """
 from __future__ import annotations
 
@@ -44,7 +45,7 @@ import numpy as np
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 
-FORBIDDEN = (range(100_000, 100_300), range(900_000, 900_500), range(910_000, 910_300), range(920_000, 921_000))
+FORBIDDEN = (range(100_000, 100_300), range(900_000, 900_500), range(910_000, 910_300), range(920_000, 922_000))
 PLAY, DISCARD = 0, 1
 USED = ("forced", "searched")
 COPIES = (1, 2, 3)

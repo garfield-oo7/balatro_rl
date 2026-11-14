@@ -115,7 +115,7 @@ def test_shadow_counter_counts_and_never_returns_an_action():
 
 
 def test_facts_refuse_reserved_deals():
-    for s in (100000, 100299, 900000, 910299, 920000, 920999):
+    for s in (100000, 100299, 900000, 910299, 920000, 920999, 921000, 921999):
         with pytest.raises(f.Refused):
             f.check_deals([s], "x")
     f.check_deals([930000, 931049, 311000, 900500], "x")

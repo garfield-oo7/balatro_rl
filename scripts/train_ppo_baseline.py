@@ -338,6 +338,9 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--teacher-coef", type=float, default=argparse.SUPPRESS, help="shop12: weight of the imitation loss (default 1.0)")
     p.add_argument("--teacher-steps", type=int, default=argparse.SUPPRESS, help="shop12: imitation steps per PPO update (default 1)")
     p.add_argument("--teacher-batch", type=int, default=argparse.SUPPRESS, help="shop12: labels per imitation step (default 256)")
+    p.add_argument("--teacher-target", choices=("v1", "v2"), default=argparse.SUPPRESS,
+                   help="shop18: the imitation target, v2 = exact slots the network can see (lh_teacher.teacher_nll_v2); "
+                   "absent = v1 (shop12's loss, and the manifest stays shop12's)")
     # shop13 (scripts/late_starts.py): late-game training starts by deterministic replay of a bank of Ante 4+ states of
     # training-only deals; never a reward term. Absent from args unless given (plain manifests and the plain trainer unchanged).
     p.add_argument("--late-starts", default=argparse.SUPPRESS, help="shop13: bank folder from late_starts.py record (needs --native, v2)")
@@ -355,9 +358,9 @@ def check_args(p: argparse.ArgumentParser, args) -> None:
             p.error("--late-starts is not combined with the other layers (shop13 changes one thing)")
         if not 0.0 < getattr(args, "late_frac", 0.5) <= 1.0:
             p.error("--late-frac is a probability in (0, 1]")
-    teacher = [f for f in ("teacher_coef", "teacher_steps", "teacher_batch") if hasattr(args, f)]
+    teacher = [f for f in ("teacher_coef", "teacher_steps", "teacher_batch", "teacher_target") if hasattr(args, f)]
     if teacher and not hasattr(args, "teacher_labels"):
-        p.error("--teacher-coef/-steps/-batch need --teacher-labels")
+        p.error("--teacher-coef/-steps/-batch/-target need --teacher-labels")
     if hasattr(args, "teacher_labels") and not (args.resume or args.init_from):
         p.error("--teacher-labels needs --init-from or --resume (shop12 continues trained copies)")
     if args.native:
@@ -465,8 +468,15 @@ def check_resume_teacher(p, args, old_manifest: dict) -> None:
     import lh_teacher
     now = {"digest": lh_teacher.labels_digest(args.teacher_labels), **teacher_settings(args)}
     bad = {k: (first[k], now[k]) for k in now if first[k] != now[k]}
+    if teacher_target(first) != getattr(args, "teacher_target", "v1"):        # shop18: the target is pinned too
+        bad["target"] = (teacher_target(first), getattr(args, "teacher_target", "v1"))
     if bad:
         p.error(f"--resume: teacher settings differ from the first launch: {bad}")
+
+
+def teacher_target(entry: dict) -> str:
+    """shop18: a manifest teacher entry's target; an entry without one (shop12, or no --teacher-target) is v1."""
+    return entry.get("target", "v1")
 
 
 def teacher_settings(args) -> dict:
@@ -669,9 +679,11 @@ def main() -> None:
     if hasattr(args, "teacher_labels"):                  # shop12: the imitation step after every PPO update
         import lh_teacher
         ts = teacher_settings(args)
-        teach = lh_teacher.attach(model, args.teacher_labels, ts["coef"], ts["steps"], ts["batch"], args.seed, out / "teacher.jsonl")
+        teach = lh_teacher.attach(model, args.teacher_labels, ts["coef"], ts["steps"], ts["batch"], args.seed, out / "teacher.jsonl",
+                                  target=getattr(args, "teacher_target", None))
         first = (manifest.get("teacher") or [None])[0]
-        if first is not None and any(first[k] != teach[k] for k in ("digest", "coef", "steps", "batch")):
+        if first is not None and (any(first[k] != teach[k] for k in ("digest", "coef", "steps", "batch"))
+                                  or teacher_target(first) != teacher_target(teach)):
             raise SystemExit(f"--teacher-*: a recovery must use the first launch's labels and settings ({first}), not {teach}")
         if args.resume and first is None:
             raise SystemExit("--teacher-labels on --resume of a run that trained without a teacher")

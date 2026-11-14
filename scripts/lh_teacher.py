@@ -13,7 +13,12 @@ so a restarted recording skips finished deals (each game depends on its deal onl
 
 shop18: `record --arm AOS` records shadow labels: the network plays arm AO and LH labels every routed decision without
 acting (rust_scripted_shop arm AOS), so the labels sit on the student's own states. Default --arm LH2AO (shop12).
-Deals 920000-920999 (the reserved evaluation block) are refused as the panel is.
+Deals 920000-921999 (the reserved evaluation block, extended in shop18) are refused as the panel is, when recording
+and when loading.
+
+shop18 teacher v2 (`--teacher-target v2`, notes/decisions/rust_port/shop18_plan.md section 2): per used label, the exact
+slot when the network can see it (a play slot the menu scores; a discard slot with a nonzero discard ratio and no other
+discard option at LH's best searched value), else the play-or-discard choice. v1 (the default) is shop12's loss.
 """
 from __future__ import annotations
 
@@ -28,7 +33,7 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 ROOT = Path(__file__).resolve().parent.parent
 PANEL = range(100000, 100300)
-RESERVED = range(920000, 921000)                     # shop18: the reserved evaluation block, never recorded
+RESERVED = range(920000, 922000)                     # shop18: the reserved evaluation block, never recorded or loaded
 VERSION = 1
 PLAY, DISCARD = 0, 1
 
@@ -139,7 +144,7 @@ def source_identity(agent: str, first: int, games: int, arm: str = "LH2AO") -> d
 
 def game_files(d: str) -> list[Path]:
     """The game files of a label folder (`<deal>.json`), each deal inside the folder's declared range and outside the
-    panel; recording.json and complete.json are not games (Sol plan r1 finding 2)."""
+    panel and the reserved evaluation block; recording.json and complete.json are not games (Sol plan r1 finding 2)."""
     rec = json.loads((Path(d) / "recording.json").read_text())
     lo, hi = int(rec["first"]), int(rec["first"]) + int(rec["games"])
     out = []
@@ -147,8 +152,9 @@ def game_files(d: str) -> list[Path]:
         if not p.stem.isdigit():
             continue
         deal = int(p.stem)
-        if not lo <= deal < hi or deal in PANEL:
-            raise SystemExit(f"{p}: deal {deal} outside the declared range {lo}-{hi - 1} or on the panel")
+        if not lo <= deal < hi or deal in PANEL or deal in RESERVED:
+            raise SystemExit(f"{p}: deal {deal} outside the declared range {lo}-{hi - 1}, on the panel or in the reserved "
+                             "block 920000-921999")
         out.append(p)
     return out
 
@@ -163,7 +169,7 @@ def record(args) -> None:
         raise SystemExit(f"label deals overlap the panel: {bad[:5]}")
     bad = [s for s in deals if s in RESERVED]
     if bad:
-        raise SystemExit(f"label deals overlap the reserved evaluation block 920000-920999: {bad[:5]}")
+        raise SystemExit(f"label deals overlap the reserved evaluation block 920000-921999: {bad[:5]}")
     import rust_scripted_shop as rss
     arm = getattr(args, "arm", "LH2AO")
     if rss.ARMS.get(arm, {}).get("lh") != 2 or rss.ARMS[arm].get("lh_kind"):
@@ -254,11 +260,33 @@ def is_heldout(deal: int) -> bool:
     return int(deal) % HELDOUT_MOD == HELDOUT_MOD - 1
 
 
+def discard_tied(options: list) -> bool:
+    """shop18: another discard option shares LH's best searched value (the label's `options[*][2]`, never `best`, which
+    is the immediate best play's score): more than one discard option at the maximum value. Empty options: False."""
+    if not options:
+        return False
+    vmax = max(float(v) for _, _, v in options)
+    return sum(1 for kind, _, v in options if kind == "discard" and float(v) == vmax) > 1
+
+
+def exact_flags(obs: dict, types: np.ndarray, label: np.ndarray, tied: np.ndarray) -> np.ndarray:
+    """shop18 teacher v2: per label, may the loss ask for LH's exact slot? A play label: the network's play menu scores
+    LH's slot (`obs menu` > 0). A discard label: its discard ratio input at LH's slot is nonzero (`obs
+    menu_discard_ratio` > 0) and no other discard option ties LH's best value (`tied`). A missing input gives False."""
+    rows = np.arange(len(label))
+    want = types[rows, label]
+    zero = np.zeros(len(label))
+    menu = obs["menu"][rows, label] if "menu" in obs else zero
+    ratio = obs["menu_discard_ratio"][rows, label] if "menu_discard_ratio" in obs else zero
+    return np.where(want == PLAY, menu > 0, (want == DISCARD) & (ratio > 0) & ~tied)
+
+
 def load_labels(dirs: list[str], heldout: bool, kinds: tuple = USED) -> dict:
     """The label set: obs (dict of stacked arrays), mask, label, kind ('forced'/'searched'), deal, ante; the decisions of
-    the used kinds only, from the held-out deals (`heldout`) or the others."""
+    the used kinds only, from the held-out deals (`heldout`) or the others. shop18: `tied` (a discard label whose best
+    value another discard option shares) and `exact` (`exact_flags`), computed in memory; the files are unchanged."""
     obs: dict[str, list] = {}
-    mask, types, label, kind, deal, ante = [], [], [], [], [], []
+    mask, types, label, kind, deal, ante, tied = [], [], [], [], [], [], []
     for d in dirs:
         for p in game_files(d):
             g = json.loads(p.read_text())
@@ -277,11 +305,14 @@ def load_labels(dirs: list[str], heldout: bool, kinds: tuple = USED) -> dict:
             kind += [g["decisions"][i]["label_kind"] for i in keep]
             deal += [g["deal"]] * len(keep)
             ante += [g["decisions"][i]["ante"] for i in keep]
+            tied += [discard_tied(g["decisions"][i]["options"]) for i in keep]
     if not label:
         return {"n": 0}
-    return {"obs": {k: np.concatenate(v) for k, v in obs.items()}, "mask": np.concatenate(mask),
-            "types": np.concatenate(types), "label": np.concatenate(label), "kind": np.array(kind), "deal": np.array(deal), "ante": np.array(ante),
-            "n": int(sum(len(x) for x in label))}
+    out = {"obs": {k: np.concatenate(v) for k, v in obs.items()}, "mask": np.concatenate(mask),
+           "types": np.concatenate(types), "label": np.concatenate(label), "kind": np.array(kind), "deal": np.array(deal), "ante": np.array(ante),
+           "n": int(sum(len(x) for x in label)), "tied": np.array(tied, dtype=bool)}
+    out["exact"] = exact_flags(out["obs"], out["types"], out["label"], out["tied"])
+    return out
 
 
 def labels_digest(dirs: list[str]) -> str:
@@ -315,25 +346,71 @@ def teacher_nll(logits, types, label):
     return th.where(want == DISCARD, kind, exact)
 
 
-def _hits(greedy: np.ndarray, types: np.ndarray, label: np.ndarray) -> dict[str, np.ndarray]:
+def teacher_nll_v2(logits, types, label, exact):
+    """shop18 teacher v2 (plan section 2): -log pi(LH's exact slot) where `exact` (B,) is True (`exact_flags`), else
+    -log pi(any legal slot of LH's kind): any PlayHand for a play label, any Discard for a discard label. The same
+    finite fill as v1 keeps the gradient finite in a row without a slot of the kind."""
+    import torch as th
+    t = types.long()
+    want = t.gather(1, label.unsqueeze(1)).squeeze(1)
+    one = -logits.gather(1, label.unsqueeze(1)).squeeze(1)
+    same = th.where(t == want.unsqueeze(1), logits, th.full_like(logits, -1e9))
+    kind = -th.logsumexp(same, dim=1)
+    return th.where(exact.bool(), one, kind)
+
+
+TARGETS = ("v1", "v2")
+
+
+def batch_nll(target: str, logits, data: dict, idx, device):
+    """Per-decision loss of the chosen target on the labels `idx` of `data` (the one place the trainer and the probe
+    choose between v1 and v2)."""
+    import torch as th
+    types = th.as_tensor(data["types"][idx], device=device)
+    lab = th.as_tensor(data["label"][idx], device=device)
+    if target == "v1":
+        return teacher_nll(logits, types, lab)
+    if target == "v2":
+        return teacher_nll_v2(logits, types, lab, th.as_tensor(data["exact"][idx], device=device))
+    raise ValueError(f"teacher target {target!r} not in {TARGETS}")
+
+
+def _hits(greedy: np.ndarray, types: np.ndarray, label: np.ndarray, exact: np.ndarray | None = None) -> dict[str, np.ndarray]:
     rows = np.arange(len(label))
     want, got = types[rows, label], types[rows, greedy]
-    return {"target": np.where(want == DISCARD, got == DISCARD, greedy == label), "kind": got == want,
-            "exact": greedy == label, "is_play": want == PLAY}
+    h = {"target": np.where(want == DISCARD, got == DISCARD, greedy == label), "kind": got == want,
+         "exact": greedy == label, "is_play": want == PLAY}
+    if exact is not None:                            # shop18: what the v2 loss trains
+        h["target_v2"] = np.where(exact, greedy == label, got == want)
+    return h
 
 
-def agreement(policy, data: dict, size: int = 512) -> dict:
+def _rate(hit: np.ndarray, sel: np.ndarray):
+    return round(float(hit[sel].mean()), 4) if sel.any() else None
+
+
+def v2_components(h: dict, types: np.ndarray, label: np.ndarray, exact: np.ndarray) -> dict:
+    """shop18 component agreements (plan section 2), each with its n: exact play slot on scored plays, exact discard slot
+    on exact-eligible discards, play-or-discard on LH-play and on LH-discard labels, exact slot on all LH discards, and
+    the v2 target overall."""
+    rows = np.arange(len(label))
+    play, disc = types[rows, label] == PLAY, types[rows, label] == DISCARD
+    out = {}
+    for name, hit, sel in (("play_exact_scored", h["exact"], play & exact), ("discard_exact_eligible", h["exact"], disc & exact),
+                           ("kind_on_lh_play", h["kind"], play), ("kind_on_lh_discard", h["kind"], disc),
+                           ("discard_exact_all", h["exact"], disc), ("target_v2", h["target_v2"], np.ones(len(label), bool))):
+        out[name] = _rate(hit, sel)
+        out[f"n_{name}"] = int(sel.sum())
+    return out
+
+
+def agreement(policy, data: dict, size: int = 512, components: bool = True) -> dict:
     """Greedy (masked argmax) agreement with LH: `target` (what the loss trains: the exact slot for a play label, a
     discard for a discard label), `kind` (play or discard as LH), `play_exact` (play labels only), each overall and for
-    'searched' / 'forced' apart."""
-    import torch as th
-    greedy = np.zeros(data["n"], dtype=np.int64)
-    with th.no_grad():
-        for s in range(0, data["n"], size):
-            idx = np.arange(s, min(s + size, data["n"]))
-            obs, mask = _tensors(policy.device, data, idx)
-            greedy[idx] = policy.get_distribution(obs, action_masks=mask).distribution.probs.argmax(-1).cpu().numpy()
-    h = _hits(greedy, data["types"], data["label"])
+    'searched' / 'forced' apart. shop18: the v2 components (`v2_components`) under `v2` when `components`, the v1
+    fields unchanged (a v1 teacher log passes components=False and stays shop12's)."""
+    greedy = greedy_actions(policy, data, size)
+    h = _hits(greedy, data["types"], data["label"], data.get("exact"))
     out = {"n": int(data["n"])}
     for name, sel in (("all", np.ones(data["n"], bool)), *((k, data["kind"] == k) for k in USED)):
         out[f"n_{name}"] = int(sel.sum())
@@ -341,7 +418,21 @@ def agreement(policy, data: dict, size: int = 512) -> dict:
             out[f"{m}_{name}"] = round(float(h[m][sel].mean()), 4) if sel.any() else None
         p = sel & h["is_play"]
         out[f"play_exact_{name}"] = round(float(h["exact"][p].mean()), 4) if p.any() else None
+    if components and "exact" in data:
+        out["v2"] = v2_components(h, data["types"], data["label"], data["exact"])
     return out
+
+
+def greedy_actions(policy, data: dict, size: int = 512) -> np.ndarray:
+    """The masked argmax of `policy` at every label of `data`."""
+    import torch as th
+    greedy = np.zeros(data["n"], dtype=np.int64)
+    with th.no_grad():
+        for s in range(0, data["n"], size):
+            idx = np.arange(s, min(s + size, data["n"]))
+            obs, mask = _tensors(policy.device, data, idx)
+            greedy[idx] = policy.get_distribution(obs, action_masks=mask).distribution.probs.argmax(-1).cpu().numpy()
+    return greedy
 
 
 _TEACHERS: dict[int, dict] = {}                      # id(model) -> teacher state; never an attribute of the model, so
@@ -375,15 +466,15 @@ def teacher_step(model) -> dict:
         idx = rng.choice(train["n"], size=t["batch"], replace=False)
         obs, mask = _tensors(model.device, train, idx)
         dist = pol.get_distribution(obs, action_masks=mask)
-        lab = th.as_tensor(train["label"][idx], device=model.device)
-        ce = teacher_nll(dist.distribution.logits, th.as_tensor(train["types"][idx], device=model.device), lab).mean()
+        ce = batch_nll(t["target"], dist.distribution.logits, train, idx, model.device).mean()
         pol.optimizer.zero_grad()
         (t["coef"] * ce).backward()
         th.nn.utils.clip_grad_norm_(pol.parameters(), model.max_grad_norm)
         pol.optimizer.step()
         ces.append(float(ce))
         g = dist.distribution.probs.argmax(-1).detach().cpu().numpy()
-        accs.append(float(_hits(g, train["types"][idx], train["label"][idx])["target"].mean()))
+        h = _hits(g, train["types"][idx], train["label"][idx], train["exact"][idx])
+        accs.append(float(h["target" if t["target"] == "v1" else "target_v2"].mean()))
     with th.no_grad():
         after = th.log_softmax(pol.get_distribution(p_obs, action_masks=p_mask).distribution.logits, -1)
         kl = float((before.exp() * (before - after)).sum(-1).mean())
@@ -392,7 +483,7 @@ def teacher_step(model) -> dict:
            "acc_batch": round(float(np.mean(accs)), 4), "kl_rollout": kl}
     if t["updates"] % 20 == 1 and held["n"]:
         pol.set_training_mode(False)
-        rec["heldout"] = agreement(pol, held)
+        rec["heldout"] = agreement(pol, held, components=t["target"] != "v1")
     for k in ("ce", "acc_batch", "kl_rollout"):
         model.logger.record(f"teacher/{k}", rec[k])
     with open(t["log"], "a") as f:
@@ -400,7 +491,8 @@ def teacher_step(model) -> dict:
     return rec
 
 
-def attach(model, dirs: list[str], coef: float, steps: int, batch: int, seed: int, log_path: Path) -> dict:
+def attach(model, dirs: list[str], coef: float, steps: int, batch: int, seed: int, log_path: Path,
+           target: str | None = None) -> dict:
     """After every PPO update, `steps` imitation steps (`teacher_step`): each minimises coef x mean(`teacher_nll`) over
     `batch` training labels, through `policy.get_distribution` (the menu bias and the slot and shop heads included), on
     the PPO optimizer with PPO's gradient clip. Batches come from np.random.default_rng([TEACHER_TAG, seed,
@@ -412,7 +504,12 @@ def attach(model, dirs: list[str], coef: float, steps: int, batch: int, seed: in
     `teacher_step`; the instance's class is switched to it, and the teacher state lives in `_TEACHERS`, outside the
     model. SB3's save pickles neither (the class is not saved; the instance dict holds nothing new), so checkpoints and
     the final are plain MaskablePPO zips, and a recovery loads a plain model and attaches afresh (Sol plan r1 finding
-    1). Without --teacher-labels nothing is attached and the trainer is the plain one."""
+    1). Without --teacher-labels nothing is attached and the trainer is the plain one.
+
+    shop18: `target` 'v1' or 'v2' (`batch_nll`); None (no --teacher-target) is v1 and leaves the returned manifest
+    entry exactly shop12's (no `target` key); a given target is recorded in it."""
+    if target is not None and target not in TARGETS:
+        raise SystemExit(f"--teacher-target {target!r} not in {TARGETS}")
     if id(model) in _TEACHERS or getattr(type(model), "_teacher", False):
         raise RuntimeError("attach: this model already has a teacher")
     train, held = load_labels(dirs, heldout=False), load_labels(dirs, heldout=True)
@@ -426,10 +523,14 @@ def attach(model, dirs: list[str], coef: float, steps: int, batch: int, seed: in
 
     model.__class__ = type(f"Teacher{base.__name__}", (base,), {"train": _train, "_teacher": True})
     _TEACHERS[id(model)] = {"train": train, "held": held, "coef": float(coef), "steps": int(steps), "batch": int(batch),
-                            "seed": int(seed), "log": Path(log_path), "updates": 0}
-    return {"dirs": list(dirs), "digest": labels_digest(dirs), "coef": coef, "steps": steps, "batch": batch,
-            "n_train": train["n"], "n_heldout": held["n"], "heldout_rule": f"deal % {HELDOUT_MOD} == {HELDOUT_MOD - 1}",
-            "kinds": list(USED), "version": VERSION}
+                            "seed": int(seed), "log": Path(log_path), "updates": 0, "target": target or "v1"}
+    entry = {"dirs": list(dirs), "digest": labels_digest(dirs), "coef": coef, "steps": steps, "batch": batch,
+             "n_train": train["n"], "n_heldout": held["n"], "heldout_rule": f"deal % {HELDOUT_MOD} == {HELDOUT_MOD - 1}",
+             "kinds": list(USED), "version": VERSION}
+    if target is not None:
+        entry["target"] = target
+        entry["n_train_exact"] = int(train["exact"].sum())
+    return entry
 
 
 def agree_cli(args) -> None:
