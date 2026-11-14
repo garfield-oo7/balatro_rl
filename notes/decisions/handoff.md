@@ -1,3 +1,43 @@
+# Handoff (updated 15 Nov 2026 by the shop17 thread mcp:12cd43c9, close)
+
+## Current: shop17 CLOSED: LH v2 hand-play headroom on the shop13c finals HELPS, confirmed on fresh deals; next = shop18 (a stronger hand-play teacher), its own thread
+- Facts stage: failure diagnosis on non-panel deals 900000-900399 (AO and OSAO, 1,200 games each; `shop17/facts/diagnosis.md`,
+  `diagnosis.txt`, `scripts/shop17_diagnose.py`): 76% of AO games end at Ante 5+ or win; 807 of 1,177 losses at a Boss; lost
+  blind median 0.76 of target; 51% of losses with a discard unused; Needle / Wall lose 2.5x / 2.0x the ante base rate; OSAO
+  - AO -0.177 +/- 0.125 (unplanned, exploratory); the agent sells 30% of rule-bought jokers within one blind (4% of its own);
+  money climbs $48 (Ante 4) to $134 (Ante 8) at shop entry.
+- Round 18 decided by recommendation (`owner_questions.md`): measure LH v2 + AO (frozen as shop11) on shop13c_s1-s3; Obelisk:
+  no build (3 of 1,200 AO games hold it), tracking kept; OSAO not promoted; late money = leading Round 19 candidate if
+  hand-play teaching is set aside; shop13l vs shop13c recorded as an unread trained comparison.
+- Result (plan `rust_port/shop17_plan.md` sections 9 AM1 forecast 0.129, 10 result): panel P = LH2AO - AO **+0.380 +/- 0.119**
+  (CI +0.261 to +0.499; +0.273 / +0.317 / +0.550; gate 239 / 237 / 225; exploratory, reused panel); confirmation on fresh
+  deals 910000-910299 (AO rerun as comparator) **+0.382 +/- 0.122** (CI +0.260 to +0.504; +0.417 / +0.383 / +0.347). Both
+  HELPS, loophole reviews clean; **teacher pass ELIGIBLE** under the frozen rule (panel lower >= 0.17, confirmation lower > 0).
+  Wins descriptive: 13 vs 8 (panel), 23 vs 16 (fresh) of 900. Sol plan r1 AGREE, result r1 AGREE.
+- Evidence: `shop17/results/out/` (panel), `out_confirm/` (confirmation, decide_final.txt), `loophole_review.md`; data
+  `data/jackdaw_0.2.3/` (+shopLH2AO rows and folders, adds only) and `data/shop17_confirm910000/`; reviews
+  `advisor/shop17_plan_sol_r1.md`, `shop17_eval_sol_r1.md`. Tools: `scripts/shop17_check.py` (pins, expected, validity,
+  record, readout with the Obelisk line, decide, smoke and calibration reports), `tests/test_shop17.py`, `shop17/build/*.sh`,
+  `shop17/results_panel.sh`, `shop17/confirm.sh`.
+- Write-up: entry 57 (main `site/lab_notebook.html#shop17-lh-headroom`), Rust card shop17 table; main 403ee315 / 5b2252d8 /
+  aa71dcbf; branch README af71fafb; both URLs HTTP 200 with shop17 (checked by this thread).
+- Costs measured: diagnosis games 1,800 in 20 min (W=8); calibration 600 games 45 min, panel 1,800 games 2 h 06 min,
+  confirmation 1,800 games 2 h 22 min (W=9; LH games 62-74 s, AO 4-5 s).
+- **Next (Sol result r1 next-pass view, built-in advisor):** shop18 = a stronger hand-play teacher. Eligibility authorises
+  planning it, not an expected +0.38 for a student: shop12's teacher raised held-out agreement to 0.60-0.65 yet read
+  +0.097 +/- 0.310. Freeze before data: matched plain continuations from the same finals, budget and deal streams; several
+  training copies; identical test-time AO; separate label deals, held-out imitation checks and about 1,000 genuinely unseen
+  evaluation deals (910000-910299 are now seen; use 920000+ or another fresh block); imitation measured on consequential
+  late-game and student-visited states (DAgger-style labels on the student's own states are worth weighing), not
+  agreement alone; predeclare the meaningful effect (1,000 deals reads about +/-0.17 at shop12's variance). Never reward terms.
+  Obelisk: standing tracking line stays in every readout.
+- Incidents: build sub-agent ran one `git checkout -- diagnosis.txt` in the Mac scratch clone (forbidden; nothing lost,
+  rerun byte-identical) and short foreground sleeps; facts sub-agent two foreground waits; no python on Linux by anyone.
+- Machines: Mac `~/jru/shop17_run` (clone at 08adcb1 + results commit a59515d) holds the raw panel and confirmation
+  results.json: keep (read-only). `~/jru/shop17_work/` (build clone, smoke17, cal_out, diag_out, dev, probe, page_writeup):
+  scratch; `smoke17` is shop17's smoke reference. `~/jru/shop10_run`-`shop16_run` read-only; `~/jru/wt_launch` untouched.
+  Heartbeat deleted at close.
+
 # Handoff (updated 14 Nov 2026 by the shop16 thread mcp:85ac75cc, close)
 
 ## Current: shop16 CLOSED: owner-fit xMult buy filter OSAO NO MEASURED READING (-0.046 +/- 0.140); next = shop17, its own thread, starting with a failure diagnosis on non-panel deals
