@@ -41,7 +41,7 @@ rr=$?; cmp -s smoke2_manifest_before.json $F/shop12t_s1/manifest.json; same=$?
 st "mismatched recovery exit=$rr (want non-zero) manifest unchanged=$([ $same -eq 0 ] && echo yes || echo NO)"
 [ $rr -ne 0 ] && [ $same -eq 0 ] || stop "mismatched recovery not refused cleanly"
 $PE notes/decisions/rust_port/shop12/build/smoke_check.py $F $START $TOTAL > smoke2_check.json 2> smoke2_check.err
-st "smoke_check exit=$?"
+rc=$?; st "smoke_check exit=$rc"; [ $rc -eq 0 ] || stop "smoke_check FAIL (smoke2_check.json)"   # Sol eval r1 note 8
 for m in $F/shop12t_s1/final.zip $F/shop12c_s1/final.zip $F/shop10v_s1/final.zip; do
   $PE scripts/lh_teacher.py agree --model $m --dirs runs/shop12_smoke_labels/s1 --out smoke2_agree.jsonl >> smoke2_agree.log 2>&1 || stop "agree $m"
 done
