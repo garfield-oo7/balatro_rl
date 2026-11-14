@@ -1,0 +1,4 @@
+panel: verdict HELPS, gate MET, lower 0.2608355434298908, loophole review clean
+confirmation trigger (valid, gated, clean HELPS on the panel): MET: run 910000-910299
+teacher eligibility (trigger, panel lower >= 0.17, confirmation lower > 0): NOT ELIGIBLE: hand-play teaching set aside (confirmation not yet run)
+{"confirmation_confirms": false, "confirmation_given": false, "confirmation_trigger": true, "panel_lower": 0.2608355434298908, "panel_lower_ge_threshold": true, "teacher_eligible": false, "threshold": 0.17}
