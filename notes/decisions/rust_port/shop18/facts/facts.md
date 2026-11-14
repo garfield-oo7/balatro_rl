@@ -161,3 +161,32 @@ labels, not their consequences, are measured. 50 deals per model.
 
 Elapsed on the Mac (W = 9): labels-split 9 s; arms 7,116 s (900 LH games at 54-72 s each, 450 AO games at about
 4 s); shadow recordings 3,579 s (450 games); smoke 11 min including 197 s of unit tests.
+
+## 5. Addendum: does the discard ratio input single out LH's discard slot? (coordinator, built-in advisor's check, 15 Nov 2026)
+
+`scripts/shop18_ratio_check.py` on every LH discard label (forced and searched; shop12 labels s1-s3 all deals, shop18
+shadow folders), output `out/ratio_check.json` (Mac, about 6 s; no games). Per shop12 label folder s1 / s2 / s3:
+
+| Reading | s1 | s2 | s3 |
+|---|---|---|---|
+| LH discard labels | 1,985 | 1,868 | 1,879 |
+| legal discard slots per decision (mean) | 203 | 202 | 199 |
+| of them with a nonzero ratio (`menu_discard_ratio`) | 3.56 | 3.50 | 3.53 |
+| LH's slot has a nonzero ratio | 0.917 | 0.917 | 0.937 |
+| LH's slot top-1 by ratio (ties allowed) / unique top-1 | 0.502 / 0.439 | 0.496 / 0.435 | 0.506 / 0.458 |
+| LH's slot in the top 3 by ratio | 0.877 | 0.896 | 0.883 |
+| exact discard slot: shop12c / shop12t / shop13c | 0.165 / 0.183 / 0.155 | 0.139 / 0.244 / 0.166 | 0.179 / 0.227 / 0.169 |
+| chose a discard: shop12c / shop12t / shop13c | 0.458 / 0.615 / 0.484 | 0.384 / 0.688 / 0.428 | 0.478 / 0.724 / 0.461 |
+| own discard is the top-ratio slot: shop12c / shop12t / shop13c | 0.495 / 0.406 / 0.508 | 0.601 / 0.521 / 0.603 | 0.593 / 0.479 / 0.619 |
+
+Shadow folders (the students' own states, 50 deals each): LH's slot nonzero 0.86-0.97, top-1 0.43-0.58, top-3
+0.85-0.91; the recorded student's exact slot 0.14-0.22.
+
+What this shows: LH's discard target sits, in about 92% of cases, among the 3-4 legal discard slots the network sees
+a ratio for (out of about 200 legal discard slots), and is the highest-ratio one about half the time (chance among the
+nonzero slots about 0.29). The students pick LH's exact discard slot 14-24% of the time (about a third of the times
+they discard). So the exact discard target is visible to the network through an existing input, and shop12's
+kind-only discard loss never asked for it: the premise "discard targets are not learnable from the network's inputs"
+(shop12 plan section 3; this thread's earlier "12% of LH's discards scored") held for the `menu_discard` channel
+only. What it does not show: that a network trained on exact discard targets will copy them, or that copying them
+moves blinds; ranking by the ratio alone (top-1 0.50) is not LH's rule.
