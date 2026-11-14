@@ -1,0 +1,13 @@
+shop12t_s1+ov2: valid; games 300, masked_taken 0, dead ends 0, truncated 0
+shop12t_s1+ov2+shopAO: valid; games 300, masked_taken 0, dead ends 0, truncated 0
+shop12c_s1+ov2: valid; games 300, masked_taken 0, dead ends 0, truncated 0
+shop12c_s1+ov2+shopAO: valid; games 300, masked_taken 0, dead ends 0, truncated 0
+shop12t_s2+ov2: valid; games 300, masked_taken 0, dead ends 0, truncated 0
+shop12t_s2+ov2+shopAO: valid; games 300, masked_taken 0, dead ends 0, truncated 0
+shop12c_s2+ov2: valid; games 300, masked_taken 0, dead ends 0, truncated 0
+shop12c_s2+ov2+shopAO: valid; games 300, masked_taken 0, dead ends 0, truncated 0
+shop12t_s3+ov2: valid; games 300, masked_taken 0, dead ends 0, truncated 0
+shop12t_s3+ov2+shopAO: valid; games 300, masked_taken 0, dead ends 0, truncated 0
+shop12c_s3+ov2: valid; games 300, masked_taken 0, dead ends 0, truncated 0
+shop12c_s3+ov2+shopAO: valid; games 300, masked_taken 0, dead ends 0, truncated 0
+validity (deals 100000..100299, 12 cells): PASS
