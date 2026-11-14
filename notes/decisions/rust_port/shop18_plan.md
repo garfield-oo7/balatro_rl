@@ -64,3 +64,19 @@ Seen and never used to tune: panel 100000-100299, 900000-900499, 910000-910299, 
 ## 7. Stop rules
 Probe miss -> stop (Round 20). A lane gate fires -> stop that copy, report (one recovery at most). Validity failure ->
 INVALID RUN. A loophole-looking result -> to the owner before any claim.
+
+## 8. Sol plan r1 (AGREE, no must-fix) should-fixes (15 Nov 2026, before the probe, labels or training)
+Review: `rust_port/advisor/shop18_plan_sol_r1.md`.
+1. Routing precedence: the verdict (HELPS / HURTS / NO MEASURED READING / TEACHER NOT LEARNED) is computed and reported
+   as in section 4; the next-pass route is then: upper end < +0.15 -> teaching of this form set aside, Round 20 = money,
+   **whatever the verdict** (Round 19 Q8); else HELPS -> shop18t base, teacher extended; else another teacher round only
+   with a new reason. TEACHER NOT LEARNED -> Round 20 = money.
+2. Probe gain (section 3 step 1): per copy, final minus start-model held-out exact-slot accuracy on the same
+   v2-exact-eligible discard subset (numerator / denominator printed; an empty subset refuses), 391 steps fixed;
+   G = min(0.05, 0.5 x min_K gain_K). The production gate's exact-discard component uses the same eligibility. No probe
+   model initialises a production lane.
+3. Build items (sent to the build): reserved range 920000-921999 in `lh_teacher.py` and `shop18_facts.py`, and
+   `game_files` refuses it as well as the panel; the target mode pinned in the teacher manifest and the resume check.
+4. Claims at measured strength: a nonzero ratio shows the input exists, not that it determines LH's choice (the probe
+   tests learnability). The discard-tie share (16-19%) is a Mac count over `options` search values; its counts are
+   kept in `shop18/facts/out/discard_ties.txt`.
