@@ -586,3 +586,11 @@ jokers at the end (a lower bound: the list misses at least Baseball Card, an xMu
 a reward term): the owner's two shop habits, "level the hand you play most" and "find an xMult joker, scaling ones too",
 are candidate features, teacher rules or scripted baselines for a later pass; they go to the next questions round as
 options (for example a scripted shop rule measured at test time like AO, before any training).
+Follow-up (owner, 14 Nov 2026, about 14:25 SGT), on the three example games (situational, "not standing rules"): game 1
+(deal 100001, s1): keep the money, because Bootstraps (+Mult per $5 held) is that board's only flat Mult; games 2 and 3:
+sell Popcorn once an xMult joker is found; game 3: sell Golden Joker for an xMult joker. Asked whether the agents favour
+Two Pair generally: over all 900 shop10v+AO games, hands played are Pair 26%, High Card 25%, Two Pair 23%, Straight 9%;
+the most-played hand per game is Two Pair 37%, Pair 33%, High Card 27%; in games reaching 18+ blinds it is High Card 38%,
+Pair 37%, Two Pair 25% (`rust_port/shop12/owner_play/handtypes_out.txt`). Rule taken: recorded as situational examples
+of "sell a weak or decaying joker to make room for xMult, unless it feeds the board's only Mult source", for the same
+later options as the answer above.
