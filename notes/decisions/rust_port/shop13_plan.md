@@ -20,30 +20,38 @@ begin changes.
 
 ## 2. Arms
 - **shop13l_sK** (K = 1-3): shop12c_sK/final.zip continued +1M steps on obs v2 with shop12c's recipe and flags, plus
-  `--late-starts <bank_K> --late-frac 0.5`.
+  `--late-starts <bank_K> --late-frac 0.5` (section 4).
 - **shop13c_sK**: the same +1M without the flags (the plain trainer, flag-absent path unchanged), same seed, flags,
   deal streams and module.
 
 ## 3. The bank (training deals only)
-- Copy K's start model (shop12c_sK final) plays fresh deals with prefix `LATE{K}_` (never the panel 100000-100299, never
-  the training prefixes), greedy, no AO. At every blind-select boundary from Ante 4 on the full state is saved:
-  engine snapshot, `wrapper_state_json` (base counters + wrapper state) and the table RNG. One boundary per game is
-  drawn uniformly (RNG seeded by K); games that end before Ante 4 give none. Unfiltered by outcome.
-- Size: enough games that every late start uses a different state (about 1M / 105 steps x 0.5 = about 4,800 starts per
-  copy; bank 6,000 per copy). A state is never reused; running out stops the lane (stop rule).
-- The bank's ante histogram is reported.
+- Copy K's start model (shop12c_sK final) plays fresh numeric deals 13,000,000 + K x 100,000 + j (j = 0..9,999; never
+  the panel 100000-100299, never shop12's label deals 31K000-31K599, never the training deals `TRAIN{seed}x{i}_n`),
+  greedy, no AO, on the trainer's own vector env (`train_ppo_baseline.native_vec_env`, the lane's flags). The recorder
+  notes every blind-select decision from Ante 4 on; one per game is drawn uniformly (RNG seeded by K and the deal);
+  games that end before Ante 4 give none. Unfiltered by outcome. A bank entry is (deal, the actions up to that
+  decision, its ante, the state hash there).
+- Size: 10,000 games per copy, so no entry is used twice (1M policy steps at 50% late starts is about 6,700 late
+  starts). Running out stops the lane (stop rule). The bank's ante histogram is reported.
 
-## 4. Restore (native, the only `native/` change)
-- `NativeVecEnv.restore_one(i, snapshot, state_json)`: env i's game from the snapshot (`Game::from_snapshot`), the base
-  counters and wrapper state from the JSON, the table RNG; `seed_prefix` and `episode_count` stay env i's own. Returns
-  env i's observation and info as a fresh reset would.
-- Training hook (`native_vec_env.py`, used only with `--late-starts`): after each vector step, for every env whose game
-  ended (autoreset done in Rust) a draw with probability 0.5 (own RNG, seeded from `--seed`) replaces the fresh game by
-  the next unused bank state; the returned observation row and `reset_infos[i]` become the restored ones;
-  `terminal_observation` is untouched. Masks are read from the env after the swap.
-- Counters are restored, so the reward pays only blinds beaten after the start, the 600-step cap counts from Ante 1, and
-  the stop rules S1-S3 read whole-game counts in both their reference window and their check windows.
-- Per rollout the hook logs: episodes ended, late starts made, steps taken in late-started games.
+## 4. Restore: deterministic replay, no `native/` change (amended before any review, 14 Nov about 15:30 SGT)
+- A late start is a replay on the same env: `reset_one(i, deal)`, then `step_one(i, a)` for each recorded action. With
+  obs v2 the table RNG is a constant at every reset (S9, `native.rs` reset), so the game, the base counters and the
+  whole wrapper state (blind and step counters, the observation's round record, memo, score check) are exactly those
+  the recorder saw. The spike (section 1) showed that injecting a snapshot misses the wrapper state; replay avoids it.
+- Every restore compares the state hash with the bank entry's and stops the lane on a mismatch (the exact-replay gate
+  on every late start, not a sample).
+- Training hook (`scripts/late_starts.py` `LateStartLayer`, a VecEnvWrapper like `spectral_layer.SpectralLayer`, used
+  only with `--late-starts`): after each vector step, for every env whose game ended (autoreset done in Rust) a draw
+  with probability 0.5 (a hash of the training seed, the env index and its episode number) replaces the fresh game by
+  the next unused bank entry; the observation row is spliced, `reset_infos[i]` replaced, the ended game's
+  `terminal_observation` and info untouched. Replayed steps are not policy steps (the budget counts policy steps). A
+  seeded reset advances the env's deal counter, so the treatment's fresh games use other training deals than the
+  control's (both training-only).
+- Counters are the replayed game's, so the reward pays only blinds beaten after the start, the 600-step cap counts from
+  Ante 1, and the stop rules S1-S3 read whole-game counts in their reference and check windows alike.
+- The layer logs every late start (env, episode, bank index, ante) and every episode end (late or not, policy steps);
+  a recovery (`--resume`) continues after the highest bank index in the log.
 
 ## 5. Evaluation and rule
 Panel 100000-100299, greedy, obs v2: 2 arms x 3 copies x arms A and AO = 12 cells (`rust_shop_panel.py --agents
@@ -62,13 +70,11 @@ shop13l_sK+ov2 shop13c_sK+ov2 --arms A AO`), every game from Ante 1.
   shop13l the base for shop14.
 
 ## 6. Build and run (minimum list, `notes/minimum_tests.md`)
-1. Native setter + Python hook + trainer flags + bank recorder (`scripts/late_starts.py record`), with unit tests of the
-   changed files and the **exact-replay test** (hard gate): for 10 non-panel deals, restore a saved state into a fresh
-   env and replay the original actions; state hash, observation, reward, terminated/truncated and mask equal at every
-   step to the original game.
-2. Clean-clone regression (`native/` changed; shop10 `build/regression_run.sh` pattern): the golden records and the
-   flag-absent vector env unchanged.
-3. Pins: start models (shop12c finals) and the new module sha256.
+1. `scripts/late_starts.py` (bank recorder, layer) and trainer flags `--late-starts DIR --late-frac P` (absent by
+   default), with unit tests and the **exact-replay test** (hard gate): on 10 non-panel deals a game restored by replay
+   continues identically to the original (state hash, observation, reward, terminated/truncated, mask at every step).
+2. No clean-clone regression: `native/` and the observation code are unchanged (AGENTS.md tests rule).
+3. Pins: start models (shop12c finals) and the module sha256 (the shop10 pinned module, unchanged).
 4. Smoke: one shop13l and one shop13c lane at about 100k steps on a small bank; it starts, saves, passes its gates,
    logs late starts and records provenance.
 5. Banks (3 x 6,000 games), then two waves of three lanes (shop13c, then shop13l), then the 12-cell panel, validity,
