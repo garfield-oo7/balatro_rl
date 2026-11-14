@@ -82,7 +82,9 @@ ARMS = {"A": dict(scripted=False, money=False), "B": dict(scripted=False, money=
         "PAO": dict(scripted=False, money=False, oh="P", ao=True),
         "XAO": dict(scripted=False, money=False, oh="X", ao=True),
         "FAO": dict(scripted=False, money=False, oh="F", ao=True),
-        "FSAO": dict(scripted=False, money=False, oh="FS", ao=True)}
+        "FSAO": dict(scripted=False, money=False, oh="FS", ao=True),
+        # shop16 (shop16_plan.md section 2; owner_habits_rule variant O): FS with the owner-fit filter, then AO
+        "OSAO": dict(scripted=False, money=False, oh="O", ao=True)}
 SEQ_ROUNDS, SEQ_HANDS = 3, 3            # stage 2 sequence: 3 rounds x 3 hands, roughly the rest of an ante
 N_HANDS = 32
 # action type ids (jackdaw env/action_space.py; equal ids 0-20 on 0.2.3, stage1.md)
@@ -1270,6 +1272,8 @@ def _play_seed(env, model, ctrl: ShopController, seed: int, events: list | None 
             **({**ctrl.oh_tracker.row_fields(), "engine_steps": steps, "rule_swaps": rule_swaps,   # shop14 OH only
                 "agent_steps": int(info.get("run/agent_steps", -1)), "oh_log": ctrl.oh_tracker.log}
                if ctrl.oh else {}),
+            **({"oh_owner_log": ctrl.oh_tracker.owner_log}                 # shop16 variant O only
+               if isinstance(ctrl.oh, str) and ctrl.oh == "O" else {}),
             **({**ctrl.lh_player.row_fields(), "agent_steps": int(info.get("run/agent_steps", -1)),
                 "lh_log": ctrl.lh_player.log} if ctrl.lh else {}),
             **({**swr.game_fields(rw.swaps), "engine_steps": steps, "rule_swaps": rule_swaps,

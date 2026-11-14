@@ -54,6 +54,20 @@ and must equal `HAND_TRIGGER` (a missing or different type raises). `CONTAINS` i
 each hand type, the trigger hands whose joker fires on one example hand of that type (default flags, no other joker),
 generated from the engine and pinned in tests/test_shop15.py. High Card (nothing played yet) contains none. Every
 other listed key fits.
+
+**shop16 variant "O"** (shop16_plan.md sections 2 and 8; owner_questions.md Round 17; Sol plan r1 S3/S5): FS's parts
+(xMult on, sale on, Planets off) with the owner-fit filter (`owner_fits`): shop15's `fits` first (a hand-type joker that
+does not fit counts one `fit_rejects`), then `j_flower_pot` never fits and `j_baron` fits iff the run's playing cards
+number fewer than 52 or at least 5 of them are Kings; every other listed key fits. The playing cards (`deck_count`) are
+the snapshot's deck, hand, discard and play areas plus `sim.pending_deck_bottom` (the engine's `playing_card_count`;
+unbought shop and pack offers excluded); a King is a card whose `base.id` is 13 and whose center is not `m_stone`
+(engine `Card::get_id` is None for a Stone card unless vampired, a flag Vampire sets and clears inside scoring and the
+snapshot never carries). `XMULT` is unchanged, so a held Flower Pot or Baron stays protected from sale. O-only
+counters (`O_COUNTERS`): `owner_rejects` (listed offers examined before the buy that fit under shop15's rule but not
+under O) and `pending_nonempty` (firings whose snapshot had a non-empty `sim.pending_deck_bottom`, expected 0). Every
+owner test (each Flower Pot or Baron offer examined) is one row of the O-only owner log (`OWNER_LOG_COLUMNS`: seed,
+visit, the current step, key, blinds_done, the deck count and the outcome), never a step-log row, so rule steps = step
+log rows still holds. Variants True, P, X, F and FS keep their configs, counters and row fields byte for byte.
 """
 from __future__ import annotations
 
@@ -86,8 +100,18 @@ VARIANTS = {True: {"xmult": True, "sale": True, "planets": True, "fit": False},
             "P": {"xmult": False, "sale": False, "planets": True, "fit": False},
             "X": {"xmult": True, "sale": False, "planets": False, "fit": False},
             "F": {"xmult": True, "sale": False, "planets": False, "fit": True},
-            "FS": {"xmult": True, "sale": True, "planets": False, "fit": True}}
+            "FS": {"xmult": True, "sale": True, "planets": False, "fit": True},
+            "O": {"xmult": True, "sale": True, "planets": False, "fit": "owner"}}     # shop16
 VARIANT_COUNTERS = ("fit_rejects", "j_excluded")
+# shop16 variant O only (never appended to VARIANT_COUNTERS: P/X/F/FS rows unchanged)
+O_COUNTERS = ("owner_rejects", "pending_nonempty")
+FLOWER_POT, BARON = "j_flower_pot", "j_baron"
+OWNER_NEVER = (FLOWER_POT,)
+BARON_MAX_DECK, BARON_MIN_KINGS = 52, 5          # Baron fits iff cards < 52 or Kings >= 5 (Round 17 Q1/Q2)
+PLAYING_AREAS = ("deck", "hand", "discard", "play")   # snapshot names of the engine's AreaId::PLAYING
+KING_ID, STONE = 13, "m_stone"
+OWNER_LOG_COLUMNS = ("seed", "ante", "visit", "step", "key", "owner_fit", "deck_cards", "kings", "pending",
+                     "blinds_done")
 # centers.json config.type of the hand-type xMult jokers (pinned against centers.json in tests/test_shop15.py)
 HAND_TRIGGER = {"j_duo": "Pair", "j_trio": "Three of a Kind", "j_family": "Four of a Kind", "j_order": "Straight",
                 "j_tribe": "Flush"}
@@ -210,6 +234,34 @@ def fits(c: dict, most_played: str) -> bool:
     return trigger_of(c) in CONTAINS[most_played]
 
 
+def deck_count(d: dict) -> tuple[int, int, int]:
+    """(playing cards, Kings, cards in sim.pending_deck_bottom) of a snapshot dict `d` (`Game.to_dict()`): the deck,
+    hand, discard and play areas plus `sim.pending_deck_bottom`, each card once (sort ids asserted distinct). A King:
+    `base.id` 13 and not a Stone card."""
+    pending = list((d.get("sim") or {})["pending_deck_bottom"])
+    cards = [c for a in PLAYING_AREAS for c in d["areas"][a]] + pending
+    sids = [int(c["sort_id"]) for c in cards]
+    assert len(set(sids)) == len(sids), "OH O: a playing card counted twice"
+    kings = sum(1 for c in cards if c.get("base") and int(c["base"]["id"]) == KING_ID and c.get("center") != STONE)
+    return len(cards), kings, len(pending)
+
+
+def baron_fits(cards: int, kings: int) -> bool:
+    return cards < BARON_MAX_DECK or kings >= BARON_MIN_KINGS
+
+
+def owner_fits(c: dict, most_played: str, d: dict) -> bool:
+    """Round 17 Q1: shop15's `fits`, then Flower Pot never, Baron iff `baron_fits` on the snapshot `d`."""
+    if not fits(c, most_played):
+        return False
+    key = key_of(c)
+    if key in OWNER_NEVER:
+        return False
+    if key == BARON:
+        return baron_fits(*deck_count(d)[:2])
+    return True
+
+
 def guard_excluded(jokers: list[dict], sellable: set[int]) -> int:
     """Board jokers the sale filter removes only because of guard J (they pass every other filter)."""
     g = guarded(jokers)
@@ -249,6 +301,19 @@ def variant_config(variant) -> dict[str, Any]:
     p = parts(variant)
     if variant is True:
         raise ValueError("OH: True has no variant block (config() is shop14's)")
+    out = _variant_block(variant, p)
+    if p["fit"] == "owner":                                            # shop16 O: the owner-fit filter on top
+        out.update(owner_fit={"never": list(OWNER_NEVER),
+                              "baron": f"{BARON} fits iff playing cards < {BARON_MAX_DECK} or Kings >= {BARON_MIN_KINGS}",
+                              "playing_cards": [*PLAYING_AREAS, "sim.pending_deck_bottom"],
+                              "king": f"base.id == {KING_ID} and center != {STONE}",
+                              "other_keys": "shop15 fit rule", "mime": "not a condition"},
+                   counters=[*VARIANT_COUNTERS, *O_COUNTERS], owner_log=list(OWNER_LOG_COLUMNS),
+                   owner="Round 17 (decided by recommendation), shop16_plan.md sections 2 and 8, Sol plan r1")
+    return out
+
+
+def _variant_block(variant, p: dict) -> dict[str, Any]:
     return {"name": variant, **p,
             "xmult_pick": ("leftmost listed offer " + ("that fits " if p["fit"] else "")
                            + ("whose BuyCard is legal, else sale to make room as OH" if p["sale"]
@@ -279,6 +344,9 @@ class Firing:
     planet_uses: int = 0
     fit_rejects: int = 0                # shop15 F / FS: listed offers examined that do not fit
     j_excluded: int = 0                 # shop15 FS: candidates removed only by guard J, per sale attempt
+    owner_rejects: int = 0              # shop16 O: listed offers fitting shop15's rule but not O's
+    pending_nonempty: int = 0           # shop16 O: 1 when the firing's snapshot had sim.pending_deck_bottom cards
+    owner_log: list = field(default_factory=list)   # shop16 O: one row per owner test (OWNER_LOG_COLUMNS), no step
     log: list = field(default_factory=list)
     trace: list = field(default_factory=list)   # (action index, state hash after) per step
 
@@ -345,12 +413,24 @@ def fire(env, rw, seed: int, step: int, visit: int, on_step: Callable | None = N
             return rec
         # ---- step 1: xMult (shop15: off in P; fit filter in F / FS)
         most = snap.raw["hand_levels"].most_played() if v["fit"] else None
+        owner = v["fit"] == "owner"                                    # shop16 O
+        if owner and v["xmult"]:
+            rec.pending_nonempty = int(bool(snap.d["sim"]["pending_deck_bottom"]))
         for k, c in enumerate(snap.d["areas"]["shop_jokers"] if v["xmult"] else []):
             if key_of(c) not in XMULT:
                 continue
             if v["fit"] and not fits(c, most):
                 rec.fit_rejects += 1
                 continue
+            if owner and key_of(c) in (*OWNER_NEVER, BARON):        # shop16 O: the owner test, logged, no step
+                n, kings, pend = deck_count(snap.d)
+                ok = owner_fits(c, most, snap.d)
+                rec.owner_log.append({"seed": seed, "ante": int(snap.d["round_resets"]["ante"]), "visit": visit,
+                                      "step": step + rec.steps, "key": key_of(c), "owner_fit": int(ok),
+                                      "deck_cards": n, "kings": kings, "pending": pend, "blinds_done": blinds_done(env)})
+                if not ok:
+                    rec.owner_rejects += 1
+                    continue
             key, cost, sid = key_of(c), cost_of(c), int(c["sort_id"])
             b = entry(table, BUY, k)
             if b is not None and base[b]:
@@ -456,7 +536,10 @@ class Tracker:
 
     @classmethod
     def columns_of(cls, variant=True) -> tuple[str, ...]:
-        return cls.COLUMNS if variant is True else (*cls.COLUMNS, *VARIANT_COUNTERS)
+        if variant is True:
+            return cls.COLUMNS
+        extra = O_COUNTERS if parts(variant)["fit"] == "owner" else ()
+        return (*cls.COLUMNS, *VARIANT_COUNTERS, *extra)
 
     def __init__(self, variant=True) -> None:
         parts(variant)
@@ -466,6 +549,7 @@ class Tracker:
     def reset(self) -> None:
         self.counts = {k: 0 for k in self.columns_of(self.variant)}
         self.log: list[dict] = []
+        self.owner_log: list[dict] = []          # shop16 O only (emitted by play_seed for variant O alone)
 
     def add(self, rec: Firing) -> None:
         c = self.counts
@@ -476,9 +560,10 @@ class Tracker:
         for s in SKIPS:
             c[f"skip_{s}"] += rec.skips[s]
         if self.variant is not True:
-            for k in VARIANT_COUNTERS:
+            for k in self.columns_of(self.variant)[len(self.COLUMNS):]:
                 c[k] += getattr(rec, k)
         self.log += [{k: r.get(k, "") for k in LOG_COLUMNS} for r in rec.log]
+        self.owner_log += [{k: r.get(k, "") for k in OWNER_LOG_COLUMNS} for r in rec.owner_log]
 
     def row_fields(self) -> dict[str, int]:
         return {f"oh_{k}": v for k, v in self.counts.items()}
