@@ -661,3 +661,18 @@ them. Everything is fixed from the rule text, the engine and non-panel deals (90
 | 6 | Half-width forecasts | AM-style from the 10-deal smoke; **a non-panel calibration run: deals 900000-900099, all three copies, arms AO, PAO, XAO, FAO, FSAO (1,500 games), giving each arm's changed-game count, the F-vs-X count and a forecast half-width, written before the panel** | As recommended; the calibration only sets the forecasts, nothing in the rule |
 | 7 | Controls | **Rerun AO (3 cells) and require all its game and blind rows equal to shop13's recorded AO (results.json sha b3a281f4...); prefix identity of each arm against AO; OH and OHAO identities and outputs unchanged by the refactor (smoke check against shop14's smoke)**; rerun A too | As recommended; A is not needed (every arm carries AO) |
 | 8 | Descriptive readouts | **FSAO - FAO (sale step), FAO - XAO (fit), each arm minus recorded OHAO, Antes 1-4, wins, components, Baseball Card holding (games and blinds held), candidate-level guard-J exclusions in FSAO**; fewer | As recommended. The arms need not add up to OH's -0.169 (Planets spend what xMult leaves; Constellation scales with Planets) |
+
+### Round 16 follow-up: which xMult jokers the owner picks up (owner, 14 Nov 2026, about 18:55 SGT, in the shop15 thread)
+"I actually never take flowerpot, I take baron, if I have a good deck fixing going (either shorter deck) or more king
+available in my deck, and a mime with. Baron is a very good run. Lastly, if we are just playing pair/two pair, then take
+trio, family and tribe are good mult jokers since trio -> 3 of a kind to trigger, family -> 4 of a kind, tribe -> need to
+play flush."
+Arrived after the shop15 panel had started (10:47Z) with the design frozen (plan sections 2, 8, 9). Rule taken: the
+running pass is not changed (a mid-panel change would break the frozen comparison). The owner's points go to Round 17 as
+a candidate "owner-fit" filter for the next pass, fixed from the rule text and non-panel deals:
+- Flower Pot: never bought (owner). shop15's fit rule passes it.
+- Baron: bought only with deck fixing (a thinner deck or extra Kings) and Mime on the board or likely; the exact test
+  (deck size, King count, Mime required or a plus) to be asked.
+- Trio / Family / Tribe on a Pair / Two Pair game: read as "they need Three of a Kind / Four of a Kind / a Flush, so they
+  do not fire on Pair / Two Pair play". shop15's fit rule already rejects exactly these three when the most-played hand
+  is Pair or Two Pair (Duo fits). Reading to be confirmed with the owner.
