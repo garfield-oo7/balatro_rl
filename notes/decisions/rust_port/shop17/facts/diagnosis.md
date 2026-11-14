@@ -272,3 +272,70 @@ The first rule actions look alike in the earlier and later groups:
    feature or teacher question.
 7. **Unobservable conditions.** Card-level hand records (cards played and held) would be needed to judge the
    suit and rank xMult jokers, Photograph above all.
+
+## Follow-up checks
+
+Requested by the coordinator after the first readout. They are section 6 of `diagnosis.txt`, produced by
+`shop17_diagnose.py` at a6939c62 (sha256 b129d97e...). Sections 1-5 are byte-identical apart from the script hash in the
+header line. Same 400 deals, no new games.
+
+1. **Paired OSAO - AO interval** (blinds beaten; exploratory, non-panel deals, not a result; 95% half-width =
+   1.96 sd / sqrt(400)):
+
+   | | Mean | sd | Half-width | 95% CI | Better / worse / same |
+   |---|---|---|---|---|---|
+   | s1 | -0.145 | 1.941 | 0.190 | -0.335 to +0.045 | 45 / 54 / 301 |
+   | s2 | -0.235 | 2.169 | 0.213 | -0.448 to -0.022 | 44 / 69 / 287 |
+   | s3 | -0.150 | 2.123 | 0.208 | -0.358 to +0.058 | 53 / 72 / 275 |
+   | copies-mean per deal | -0.177 | 1.276 | 0.125 | -0.302 to -0.052 | 88 / 125 / 187 |
+
+   All three copies point the same way. On these deals the copies-mean interval excludes zero (below it). The shop16
+   panel read -0.046 +/- 0.140.
+2. **Free-slot first actions** (the rule's first act is a buy with no sale; 149 games, 47 / 53 / 49 per copy;
+   OSAO - AO blinds mean -0.30). Per-hand score after the buy, against AO on the same deal and blind:
+   - At +1, +2 and +3 the median log ratio is 0.000 (means +0.028, +0.012, -0.005).
+   - OSAO is higher in 35% / 32% / 31% of the blinds; many are exactly equal (74 / 55 / 47).
+   - Blinds beaten, OSAO vs AO: 147 vs 148, 145 vs 144, 140 vs 143.
+
+   By key, the groups are small (n 1-21) and the medians are near 0, except Obelisk (+1 median +0.18, 9 of 10 higher)
+   and Ancient (+1 median +0.13, n 5). Unlike the decaying sale (median -0.30 at +1), a free-slot buy does not lower
+   the score of the next blinds. Its -0.30 blinds per game shows up later than three blinds, or comes through other
+   paths such as money (check 4).
+3. **How long acquired jokers stay** (share of all acquisitions; "within k" = sold by the agent after at most k
+   blinds on the board):
+
+   | Acquisitions | n | Sold within 1 | Within 3 | Ever sold | Held to the end |
+   |---|---|---|---|---|---|
+   | AO, agent shop buys, listed xMult keys | 678 | 3% | 8% | 23% | 77% |
+   | AO, agent shop buys, other keys | 7,262 | 4% | 11% | 32% | 60% |
+   | AO, agent Buffoon-pack picks, xMult / other | 166 / 1,735 | 2% / 6% | 5% / 12% | 55% / 46% | 45% / 47% |
+   | OSAO, agent shop buys, listed xMult / other | 639 / 7,308 | 3% / 4% | 7% / 10% | 23% / 27% | 76% / 56% |
+   | **OSAO, rule buys** | 939 | **30%** | **52%** | **67%** | **33%** |
+
+   Per copy, the agent's own shop buys in AO are sold within 1 blind at 4% / 4% / 4%; the rule buys at 29% / 40% /
+   21%. The agent keeps its own xMult buys to the end 77% of the time. It sells a rule-bought xMult joker within one
+   blind about 10 times as often as one it bought itself. (The 45% in the first write-up was a share of the jokers
+   sold; here every share is of all buys.)
+4. **Dollars after the first rule action** (shop entry dollars, OSAO - AO, same deal and visit index; oh_log `visit`
+   is 1-based):
+   - In the rule's own shop, before it acts: 0 in all 650 games, which checks the indexing.
+   - Next shop: median -$5 (mean -5.4); OSAO is lower in 99% of 588 pairs.
+   - Second shop: median -$5 (mean -5.5); 91% of 540.
+   - Third shop: median -$6 (mean -5.6); 87% of 482.
+
+   That is the buy price minus any sale value, carried forward. It is also $1 less interest per shop for games below
+   the $25 cap.
+5. **AO shops by ante** (per visit; exit = the next blind's entry dollars):
+
+   | Ante | Visits | Rerolls | Joker buys | Other buys | Packs | Sells | Median $ in | Median $ exit | Median net out | No buy, pack or reroll |
+   |---|---|---|---|---|---|---|---|---|---|---|
+   | 4 | 3,214 | 0.43 | 0.36 | 0.09 | 0.03 | 0.30 | 48 | 44 | 4 | 36% |
+   | 5 | 2,618 | 0.60 | 0.32 | 0.12 | 0.03 | 0.27 | 70 | 65 | 5 | 26% |
+   | 6 | 1,511 | 0.68 | 0.22 | 0.15 | 0.03 | 0.17 | 91 | 86 | 5 | 25% |
+   | 7 | 629 | 0.68 | 0.18 | 0.17 | 0.06 | 0.14 | 108 | 104 | 5 | 27% |
+   | 8 | 230 | 0.67 | 0.10 | 0.17 | 0.02 | 0.09 | 134 | 128 | 5 | 31% |
+
+   At Ante 6+ the agent spends a median of about $5 net per visit, mostly on one reroll ($3.40 mean). Joker buys fall
+   to 0.1-0.2 per visit. The dollars it carries rise by about $20 per ante, from a median of $48 at Ante 4 entry to
+   $134 at Ante 8. The board is full (5 jokers) in most of these shops (section 1), so a joker buy needs a sale first;
+   the per-visit sell rate is 0.09-0.17.

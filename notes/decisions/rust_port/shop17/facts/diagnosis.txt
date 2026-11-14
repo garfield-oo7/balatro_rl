@@ -1,4 +1,4 @@
-shop17_diagnose.py sha256 5a05e50bb7161ffa4f92fa07a1103b8ae16d90a4782639551521734e045fe7d5; deals 900000..900399 (400 per copy and arm); arms AO OSAO; copies shop13c_s1-s3+ov2
+shop17_diagnose.py sha256 b129d97e0b23ba2df7b15406f6d518a5e0104a60e60ab52b7d0ebdea9caf3fef; deals 900000..900399 (400 per copy and arm); arms AO OSAO; copies shop13c_s1-s3+ov2
 input /Users/garfield007/jru/shop16_work/cal_out/cal/results.json sha256 dcd17149ba9c2a700c8736a5c031e8eb01f1e26fbcca92954b34bf296d5eeafa deals 900000..900099 thresholds {"buy_bar": 0.01, "econ_discount": 0.5, "swap_margin": 0.3}
 input /Users/garfield007/jru/shop17_work/diag_out/cal/results.json sha256 9e7843fae68f7943526e9ecd4bcc743753bdc9acba53424422cb66bedab8009d deals 900100..900399 thresholds {"buy_bar": 0.01, "econ_discount": 0.5, "swap_margin": 0.3}
 identity+thresholds copy 1 AO across 2 input file(s): EQUAL
@@ -366,3 +366,95 @@ rarity table entries 150
       A8: lost n 200 chips 202 mult 71.5 total 14865 | beaten n 438 chips 256 mult 108.0 total 27670
    lost blinds: (target / entry hands) / mean hand total = factor the per-hand score was short by: n 1176 mean 2.46 q25 1.11 med 1.32 q75 1.79
    last three shops of lost games: joker buys n 1177 mean 1.08 q25 0.00 med 1.00 q75 2.00; rerolls n 1177 mean 1.99 q25 1.00 med 2.00 q75 3.00; reroll spend n 1177 mean 9.92 q25 5.00 med 10.00 q75 15.00; dollars in n 3481 mean 64.8 q25 40.0 med 65.0 q75 88.0
+====================================================================================================
+6. FOLLOW-UP CHECKS (coordinator, after the first readout)
+   6.1 OSAO - AO blinds beaten, deal-paired over the deals read (EXPLORATORY, NON-PANEL deals; not a result; 95% half-width = 1.96 sd / sqrt(n)):
+      s1: n 400 mean -0.145 sd 1.941 hw 0.190 (CI -0.335 to +0.045); better/worse/same 45/54/301
+      s2: n 400 mean -0.235 sd 2.169 hw 0.213 (CI -0.448 to -0.022); better/worse/same 44/69/287
+      s3: n 400 mean -0.150 sd 2.123 hw 0.208 (CI -0.358 to +0.058); better/worse/same 53/72/275
+      copies-mean per deal: n 400 mean -0.177 sd 1.276 hw 0.125 (CI -0.302 to -0.052); better/worse/same 88/125/187
+   6.2 games whose first rule action is a buy into a free slot (no sale): per-hand score log ratio ln(OSAO / AO mean hand total) at the blinds after it, same deal and blind_no, both reached:
+      games 149 per copy [47, 53, 49]; OSAO - AO blinds n 149 mean -0.302 q25 -1.000 med +0.000 q75 +0.000
+      all +1: log ratio n 149 mean +0.028 q25 +0.000 med +0.000 q75 +0.126; OSAO higher 52/149 (0.35), equal 74; blind beaten OSAO 147 AO 148
+      all +2: log ratio n 147 mean +0.012 q25 -0.049 med +0.000 q75 +0.103; OSAO higher 47/147 (0.32), equal 55; blind beaten OSAO 145 AO 144
+      all +3: log ratio n 144 mean -0.005 q25 -0.241 med +0.000 q75 +0.065; OSAO higher 44/144 (0.31), equal 47; blind beaten OSAO 140 AO 143
+      j_idol +1: log ratio n 21 mean +0.047 q25 +0.000 med +0.000 q75 +0.125; OSAO higher 7/21 (0.33), equal 11; blind beaten OSAO 21 AO 21
+      j_idol +2: log ratio n 21 mean +0.038 q25 -0.085 med +0.000 q75 +0.194; OSAO higher 7/21 (0.33), equal 5; blind beaten OSAO 21 AO 20
+      j_idol +3: log ratio n 20 mean -0.256 q25 -0.445 med +0.000 q75 +0.000; OSAO higher 2/20 (0.10), equal 9; blind beaten OSAO 20 AO 20
+      j_loyalty_card +1: log ratio n 19 mean -0.063 q25 +0.000 med +0.000 q75 +0.000; OSAO higher 3/19 (0.16), equal 13; blind beaten OSAO 19 AO 19
+      j_loyalty_card +2: log ratio n 19 mean +0.049 q25 +0.000 med +0.000 q75 +0.046; OSAO higher 5/19 (0.26), equal 12; blind beaten OSAO 19 AO 19
+      j_loyalty_card +3: log ratio n 19 mean -0.001 q25 -0.361 med +0.000 q75 +0.131; OSAO higher 6/19 (0.32), equal 5; blind beaten OSAO 19 AO 19
+      j_photograph +1: log ratio n 19 mean +0.074 q25 +0.000 med +0.015 q75 +0.184; OSAO higher 10/19 (0.53), equal 6; blind beaten OSAO 19 AO 19
+      j_photograph +2: log ratio n 19 mean +0.027 q25 -0.020 med +0.000 q75 +0.093; OSAO higher 7/19 (0.37), equal 5; blind beaten OSAO 19 AO 19
+      j_photograph +3: log ratio n 19 mean -0.080 q25 -0.109 med +0.000 q75 +0.003; OSAO higher 5/19 (0.26), equal 6; blind beaten OSAO 17 AO 18
+      j_constellation +1: log ratio n 14 mean -0.099 q25 +0.000 med +0.000 q75 +0.015; OSAO higher 4/14 (0.29), equal 7; blind beaten OSAO 13 AO 13
+      j_constellation +2: log ratio n 13 mean -0.147 q25 -0.238 med +0.000 q75 +0.000; OSAO higher 1/13 (0.08), equal 7; blind beaten OSAO 13 AO 13
+      j_constellation +3: log ratio n 13 mean +0.072 q25 -0.097 med +0.000 q75 +0.494; OSAO higher 5/13 (0.38), equal 3; blind beaten OSAO 13 AO 13
+      j_acrobat +1: log ratio n 13 mean -0.026 q25 -0.057 med +0.000 q75 +0.000; OSAO higher 1/13 (0.08), equal 7; blind beaten OSAO 13 AO 13
+      j_acrobat +2: log ratio n 13 mean -0.053 q25 +0.000 med +0.000 q75 +0.000; OSAO higher 2/13 (0.15), equal 8; blind beaten OSAO 13 AO 13
+      j_acrobat +3: log ratio n 13 mean +0.037 q25 +0.000 med +0.000 q75 +0.000; OSAO higher 3/13 (0.23), equal 8; blind beaten OSAO 11 AO 13
+      j_bloodstone +1: log ratio n 12 mean +0.107 q25 +0.000 med +0.048 q75 +0.293; OSAO higher 6/12 (0.50), equal 5; blind beaten OSAO 11 AO 12
+      j_bloodstone +2: log ratio n 11 mean +0.033 q25 +0.000 med +0.002 q75 +0.124; OSAO higher 6/11 (0.55), equal 4; blind beaten OSAO 11 AO 11
+      j_bloodstone +3: log ratio n 11 mean +0.074 q25 +0.000 med +0.000 q75 +0.104; OSAO higher 5/11 (0.45), equal 4; blind beaten OSAO 11 AO 11
+      j_hit_the_road +1: log ratio n 12 mean -0.035 q25 +0.000 med +0.000 q75 +0.000; OSAO higher 1/12 (0.08), equal 10; blind beaten OSAO 12 AO 12
+      j_hit_the_road +2: log ratio n 12 mean +0.037 q25 +0.000 med +0.000 q75 +0.000; OSAO higher 2/12 (0.17), equal 8; blind beaten OSAO 12 AO 12
+      j_hit_the_road +3: log ratio n 12 mean -0.196 q25 -0.344 med +0.000 q75 +0.000; OSAO higher 1/12 (0.08), equal 6; blind beaten OSAO 12 AO 12
+      j_campfire +1: log ratio n 10 mean +0.072 q25 +0.000 med +0.000 q75 +0.272; OSAO higher 3/10 (0.30), equal 5; blind beaten OSAO 10 AO 10
+      j_campfire +2: log ratio n 10 mean +0.013 q25 -0.181 med +0.000 q75 +0.071; OSAO higher 3/10 (0.30), equal 3; blind beaten OSAO 10 AO 10
+      j_campfire +3: log ratio n 10 mean +0.012 q25 -0.119 med -0.013 q75 +0.000; OSAO higher 2/10 (0.20), equal 3; blind beaten OSAO 10 AO 10
+      j_obelisk +1: log ratio n 10 mean +0.183 q25 +0.141 med +0.182 q75 +0.230; OSAO higher 9/10 (0.90), equal 1; blind beaten OSAO 10 AO 10
+      j_obelisk +2: log ratio n 10 mean -0.092 q25 -0.345 med -0.059 q75 +0.133; OSAO higher 4/10 (0.40), equal 0; blind beaten OSAO 10 AO 10
+      j_obelisk +3: log ratio n 10 mean +0.327 q25 -0.129 med +0.279 q75 +0.481; OSAO higher 7/10 (0.70), equal 0; blind beaten OSAO 10 AO 10
+      j_blackboard +1: log ratio n 6 mean -0.135 q25 -0.228 med +0.000 q75 +0.000; OSAO higher 1/6 (0.17), equal 3; blind beaten OSAO 6 AO 6
+      j_blackboard +2: log ratio n 6 mean +0.267 q25 +0.000 med +0.041 q75 +0.202; OSAO higher 3/6 (0.50), equal 2; blind beaten OSAO 5 AO 5
+      j_blackboard +3: log ratio n 5 mean -0.083 q25 -0.450 med +0.000 q75 +0.000; OSAO higher 1/5 (0.20), equal 2; blind beaten OSAO 5 AO 5
+      j_ancient +1: log ratio n 5 mean +0.176 q25 +0.086 med +0.126 q75 +0.273; OSAO higher 4/5 (0.80), equal 1; blind beaten OSAO 5 AO 5
+      j_ancient +2: log ratio n 5 mean -0.443 q25 -0.934 med -0.177 q75 +0.047; OSAO higher 2/5 (0.40), equal 0; blind beaten OSAO 4 AO 4
+      j_ancient +3: log ratio n 4 mean -0.279 q25 -0.597 med -0.263 q75 +0.055; OSAO higher 2/4 (0.50), equal 0; blind beaten OSAO 4 AO 4
+      j_baseball +1: log ratio n 3 mean +0.057 q25 +0.009 med +0.018 q75 +0.085; OSAO higher 2/3 (0.67), equal 1; blind beaten OSAO 3 AO 3
+      j_baseball +2: log ratio n 3 mean +0.202 q25 -0.028 med +0.000 q75 +0.330; OSAO higher 1/3 (0.33), equal 1; blind beaten OSAO 3 AO 3
+      j_baseball +3: log ratio n 3 mean +0.003 q25 -0.366 med -0.240 q75 +0.250; OSAO higher 1/3 (0.33), equal 0; blind beaten OSAO 3 AO 3
+      j_card_sharp +1: log ratio n 2 mean +0.000 q25 +0.000 med +0.000 q75 +0.000; OSAO higher 0/2 (0.00), equal 2; blind beaten OSAO 2 AO 2
+      j_card_sharp +2: log ratio n 2 mean -0.074 q25 -0.202 med -0.074 q75 +0.054; OSAO higher 1/2 (0.50), equal 0; blind beaten OSAO 2 AO 2
+      j_card_sharp +3: log ratio n 2 mean +1.022 q25 +0.935 med +1.022 q75 +1.109; OSAO higher 2/2 (1.00), equal 0; blind beaten OSAO 2 AO 2
+      j_trio +1: log ratio n 2 mean +0.510 q25 +0.255 med +0.510 q75 +0.765; OSAO higher 1/2 (0.50), equal 1; blind beaten OSAO 2 AO 2
+      j_trio +2: log ratio n 2 mean +0.509 q25 +0.446 med +0.509 q75 +0.573; OSAO higher 2/2 (1.00), equal 0; blind beaten OSAO 2 AO 2
+      j_trio +3: log ratio n 2 mean +0.953 q25 +0.476 med +0.953 q75 +1.429; OSAO higher 1/2 (0.50), equal 1; blind beaten OSAO 2 AO 2
+      j_order +1: log ratio n 1 mean +0.000 q25 +0.000 med +0.000 q75 +0.000; OSAO higher 0/1 (0.00), equal 1; blind beaten OSAO 1 AO 1
+      j_order +2: log ratio n 1 mean +1.224 q25 +1.224 med +1.224 q75 +1.224; OSAO higher 1/1 (1.00), equal 0; blind beaten OSAO 1 AO 1
+      j_order +3: log ratio n 1 mean +0.225 q25 +0.225 med +0.225 q75 +0.225; OSAO higher 1/1 (1.00), equal 0; blind beaten OSAO 1 AO 1
+   6.3 how long acquired jokers stay (blinds held = later entry boards holding the key; 'sold within k' = sold by the agent after at most k blinds held; acquisitions in shops: BuyCard and Buffoon-pack picks):
+   AO agent BuyCard:
+      listed xMult: n 678 (key already on the board, skipped 2); sold by the agent within 1 blind 23/678 (0.03), within 3 53/678 (0.08), ever 155/678 (0.23); held to the end 520/678 (0.77); gone otherwise 3
+      other: n 7262 (key already on the board, skipped 3); sold by the agent within 1 blind 298/7262 (0.04), within 3 777/7262 (0.11), ever 2307/7262 (0.32); held to the end 4327/7262 (0.60); gone otherwise 628
+      per copy (all keys): s1 n 2670 sold<=1 107/2670 (0.04) end 1628/2670 (0.61); s2 n 2681 sold<=1 99/2681 (0.04) end 1612/2681 (0.60); s3 n 2589 sold<=1 115/2589 (0.04) end 1607/2589 (0.62)
+   AO agent PickPackCard:
+      listed xMult: n 166 (key already on the board, skipped 0); sold by the agent within 1 blind 3/166 (0.02), within 3 9/166 (0.05), ever 92/166 (0.55); held to the end 74/166 (0.45); gone otherwise 0
+      other: n 1735 (key already on the board, skipped 0); sold by the agent within 1 blind 104/1735 (0.06), within 3 209/1735 (0.12), ever 793/1735 (0.46); held to the end 818/1735 (0.47); gone otherwise 124
+      per copy (all keys): s1 n 630 sold<=1 45/630 (0.07) end 303/630 (0.48); s2 n 619 sold<=1 30/619 (0.05) end 284/619 (0.46); s3 n 652 sold<=1 32/652 (0.05) end 305/652 (0.47)
+   OSAO agent BuyCard:
+      listed xMult: n 639 (key already on the board, skipped 2); sold by the agent within 1 blind 21/639 (0.03), within 3 46/639 (0.07), ever 147/639 (0.23); held to the end 488/639 (0.76); gone otherwise 4
+      other: n 7308 (key already on the board, skipped 3); sold by the agent within 1 blind 289/7308 (0.04), within 3 729/7308 (0.10), ever 2008/7308 (0.27); held to the end 4121/7308 (0.56); gone otherwise 1179
+      per copy (all keys): s1 n 2708 sold<=1 113/2708 (0.04) end 1562/2708 (0.58); s2 n 2678 sold<=1 98/2678 (0.04) end 1545/2678 (0.58); s3 n 2561 sold<=1 99/2561 (0.04) end 1502/2561 (0.59)
+   OSAO agent PickPackCard:
+      listed xMult: n 164 (key already on the board, skipped 0); sold by the agent within 1 blind 3/164 (0.02), within 3 9/164 (0.05), ever 86/164 (0.52); held to the end 78/164 (0.48); gone otherwise 0
+      other: n 1718 (key already on the board, skipped 1); sold by the agent within 1 blind 98/1718 (0.06), within 3 201/1718 (0.12), ever 699/1718 (0.41); held to the end 779/1718 (0.45); gone otherwise 240
+      per copy (all keys): s1 n 630 sold<=1 45/630 (0.07) end 285/630 (0.45); s2 n 611 sold<=1 27/611 (0.04) end 277/611 (0.45); s3 n 641 sold<=1 29/641 (0.05) end 295/641 (0.46)
+   OSAO rule BuyCard:
+      listed xMult: n 939 (key already on the board, skipped 0); sold by the agent within 1 blind 281/939 (0.30), within 3 491/939 (0.52), ever 625/939 (0.67); held to the end 308/939 (0.33); gone otherwise 6
+      per copy (all keys): s1 n 291 sold<=1 85/291 (0.29) end 101/291 (0.35); s2 n 309 sold<=1 124/309 (0.40) end 77/309 (0.25); s3 n 339 sold<=1 72/339 (0.21) end 130/339 (0.38)
+   6.4 dollars at shop entry after a game's first rule action, OSAO - AO, same deal and visit index (oh_log visit is 1-based: row.visits[visit-1] is the rule's shop):
+      the rule's shop (entry, before it acts): n 650 mean +0.0 q25 +0.0 med +0.0 q75 +0.0; OSAO lower 0/650 (0.00)
+      +1 shop: n 588 mean -5.4 q25 -7.0 med -5.0 q75 -4.0; OSAO lower 581/588 (0.99)
+      +2 shop: n 540 mean -5.5 q25 -8.0 med -5.0 q75 -3.0; OSAO lower 489/540 (0.91)
+      +3 shop: n 482 mean -5.6 q25 -9.0 med -6.0 q75 -3.0; OSAO lower 418/482 (0.87)
+   6.5 AO shop visits by ante (per visit; exit dollars = the next blind's entry dollars; net out = in - exit):
+      ante | visits | mean rerolls | mean reroll $ | mean joker buys | mean other buys | mean packs | mean sells | median $ in | median $ exit | median net out | share of visits with no buy, pack or reroll
+      A1 | 2376 | 0.08 | 0.31 | 0.67 | 0.04 | 0.53 | 0.01 | 9 | 3 | 5 | 207/2376 (0.09)
+      A2 | 3513 | 0.23 | 1.01 | 0.69 | 0.05 | 0.14 | 0.10 | 13 | 8 | 5 | 739/3513 (0.21)
+      A3 | 3377 | 0.31 | 1.46 | 0.43 | 0.07 | 0.05 | 0.28 | 26 | 22 | 3 | 1286/3377 (0.38)
+      A4 | 3214 | 0.43 | 2.13 | 0.36 | 0.09 | 0.03 | 0.30 | 48 | 44 | 4 | 1146/3214 (0.36)
+      A5 | 2618 | 0.60 | 3.02 | 0.32 | 0.12 | 0.03 | 0.27 | 70 | 65 | 5 | 685/2618 (0.26)
+      A6 | 1511 | 0.68 | 3.40 | 0.22 | 0.15 | 0.03 | 0.17 | 91 | 86 | 5 | 374/1511 (0.25)
+      A7 | 629 | 0.68 | 3.42 | 0.18 | 0.17 | 0.06 | 0.14 | 108 | 104 | 5 | 170/629 (0.27)
+      A8 | 230 | 0.67 | 3.34 | 0.10 | 0.17 | 0.02 | 0.09 | 134 | 128 | 5 | 72/230 (0.31)
