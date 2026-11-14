@@ -73,7 +73,7 @@ def one(model, deal):
         yobs = y.inject_snapshot(saved["snap"])
     except Exception as e:                                   # phase mismatch or bad snapshot
         return {**res, "inject_error": str(e)}
-    y.native.set_np_rng_state(saved["rng"])
+    y.native.np_rng_state = saved["rng"]
     res["obs_match_at_boundary"] = digest(yobs) == saved["obs"]
     res["ws_fields_differ"] = flat_diff(saved["ws"], json.loads(y.native.wrapper_state_json()))
     res["first_divergence"] = None
