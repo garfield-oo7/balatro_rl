@@ -1,3 +1,30 @@
+# Handoff (updated 14 Nov 2026 by the shop13 thread mcp:2be92d77, close)
+
+## Current: shop13 CLOSED: late-game training starts NO MEASURED READING (+0.084 +/- 0.333); next = shop14 (owner's shop habits as a test-time rule, fixed in Round 14 Q9)
+- What ran: shop13l_sK = shop12c_sK final +1M steps on obs v2 with half the training games started from a saved Ante 4+
+  state of copy K's own greedy game on training-only deals 13,000,000 + K x 100,000 + j (`scripts/late_starts.py`;
+  restore = exact replay of the deal and actions via reset_one/step_one, state hash checked on every restore; no native
+  change); shop13c_sK = the plain +1M. Plan `notes/decisions/rust_port/shop13_plan.md` (AM1: exposure gate 0.25 -> 0.15
+  from smoke episode lengths, 15:28 SGT, before production); Round 14 decided by recommendation (`owner_questions.md`).
+- Result: exposure gate MET (0.245 of policy steps in every copy; late games 33 steps vs 104 fresh). P = shop13l+AO -
+  shop13c+AO +0.084 +/- 0.333 (CI -0.249 to +0.418), per copy -0.37 / +0.26 / +0.37: **NO MEASURED READING** (forecast).
+  Descriptive: arm A +0.068; vs shop12c+AO +0.351 +/- 0.330 (confounded with +1M training); Antes 1-4 -0.077; Ante 5+
+  among reaching games +0.26 (unpaired); wins AO 21 vs 8, A 17 vs 7 of 900 (no win-rate claim). Sol plan r1 AGREE, result r1 AGREE.
+- Evidence: `notes/decisions/rust_port/shop13/results/` (out/readout, validity, training/ manifests + late-start logs,
+  banks_status, pipeline.sh), build `shop13/build/` (spike, replaytest, smoke); data `data/jackdaw_0.2.3/` (shop13l/shop13c rows).
+- Costs measured: banks 3 x 10,000 games in 6.5 min (parallel); training wave shop13c 21 min, wave shop13l 23 min;
+  12-cell panel 27 min at W=12.
+- New tools: `scripts/late_starts.py` (record / replaytest / exposure / summary; LateStartLayer), trainer flags
+  `--late-starts DIR --late-frac P` (absent by default), `scripts/shop13_mac_lanes.sh`, `scripts/shop13_check.py`.
+  Note: GATE_EVERY must sit on the 50k checkpoint grid (smoke 1 stopped on 51,200).
+- Known stale tests (before shop13): test_reevaluate_modes (v2 rows), test_shop09_versioning and test_shop10_registry
+  (registry assertions predating shop12's v2 rows); fix when convenient.
+- Next: shop14 = the owner's habits as test-time shop rule OH on the **shop13c finals** (Sol eval r1 note 7), OH+AO vs AO,
+  firing-exposure gate, reads to about +/-0.11; its own thread.
+- Machines: Mac `~/jru/shop13_run` (clone at 4ba22ae6 + results commit) holds the six finals, banks (runs/shop13_banks)
+  and raw results.json (sha b3a281f4): keep. `~/jru/shop13_work/` (spike, smoke, smoke_old, banktest, page_writeup) can go.
+  `~/jru/shop10_run`, `shop11_run`, `shop12_run` kept. `~/jru/wt_launch` untouched. Heartbeat deleted at close.
+
 # Handoff (updated 14 Nov 2026 by the shop12 thread mcp:67713d3e, close)
 
 ## Current: shop12 CLOSED: LH v2 hand-play teacher NO MEASURED READING (+0.097 +/- 0.310); next = the pass after shop12
