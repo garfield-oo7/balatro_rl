@@ -93,3 +93,18 @@ Calibration deals 900400-900499, 3 copies, LH2AO and AO (600 games, 13:57:51Z-14
 300). Paired sd of the copies-mean difference 1.135: **95% forecast half-width for the panel 0.129**. Calibration D
 +0.447 is not a result and changes nothing in the rule. Frozen: arm, primary, gate, confirmation trigger, the 0.17
 teacher threshold. Panel cost forecast from the calibration's 62-74 s per LH game: about 2-2.5 h at W=9.
+
+## 10. Result and Sol result r1 (AGREE, no must-fix) (15 Nov 2026)
+
+- Panel (exploratory, reused): P = LH2AO - AO (shop13 recorded) **+0.380 +/- 0.119** (CI +0.261 to +0.499), per copy
+  +0.273 / +0.317 / +0.550; gate 239 / 237 / 225; validity PASS; loophole review clean: **HELPS**. Forecast 0.129, observed 0.119.
+- Confirmation (fresh deals 910000-910299, AO rerun as comparator): C **+0.382 +/- 0.122** (CI +0.260 to +0.504),
+  per copy +0.417 / +0.383 / +0.347; gate 239 / 237 / 213; validity PASS; loophole clean: **HELPS, confirms**.
+- Decision (frozen section 4): **teacher pass ELIGIBLE** (panel lower 0.2608 >= 0.17; confirmation lower 0.2600 > 0).
+  Wins descriptive: panel 13 vs 8, confirmation 23 vs 16 of 900.
+- Costs: calibration 45 min, panel 2 h 06 min, confirmation 2 h 22 min (W=9; LH games 62-74 s).
+- Sol eval r1 (`advisor/shop17_eval_sol_r1.md`): AGREE; numbers recomputed from per_seed.csv; record adds rows only;
+  should-fixes 1-2 done (`shop17/results/loophole_review.md`). Next-pass view: eligibility authorises planning the teacher
+  pass, not an expected +0.38 for a student (shop12: agreement 0.60-0.65, +0.097 +/- 0.310); matched plain
+  continuations, multiple copies, separate label / held-out / ~1,000 unseen evaluation deals (910000-910299 now seen),
+  imitation checked on consequential late-game and student-visited states; predeclare the meaningful effect.
