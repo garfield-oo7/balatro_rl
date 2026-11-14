@@ -740,3 +740,37 @@ Facts that frame the round (non-panel, descriptive):
 | 6 | Obelisk fix (standing owner item, unchanged since shop15) | An Obelisk lead input (observation change, retraining); teacher scenarios of Obelisk games; an Obelisk buy filter; **no Obelisk-specific build now, tracking line kept** | No build now: on 1,200 non-panel AO games 3 hold Obelisk (36 under OSAO), so no Obelisk-specific change can move the headline; the tracking line stays in every readout; reopened if a pass raises Obelisk holding (for example a shop rule that keeps it) |
 | 7 | OSAO and the late money | Promote OSAO; confirm OSAO on fresh deals; **OSAO not promoted, no confirmation (no gain to confirm); the money climb recorded as a finding for the owner and the leading candidate for Round 19** | As recommended |
 | 8 | Recorded, not run now | **shop13l vs shop13c (late-game training starts) is an unread trained comparison (wins 21 vs 8 of 900, descriptive); if its finals remain, it can be read later on a large fresh block** | Recorded as a candidate |
+
+### Round 19 (shop18: a hand-play teacher with targets the network can see, on the shop13c finals), decided by recommendation (15 Nov 2026, about 07:15 SGT)
+
+Not sent to the owner as a blocking round (standing instruction of 14 Nov 2026, about 02:35 SGT). Each question took its
+recommendation; the owner may overrule at any time. Facts: `rust_port/shop18/facts/facts.md` (sections 1-5; non-panel
+deals 930000-930149 and 931000-931049; shop12's training-only labels). Plan: `notes/decisions/rust_port/shop18_plan.md`.
+Advisor for the round: the built-in advisor tool (Fable). **Selection after data:** panel deals 100000-100299,
+900000-900499, 910000-910299 and the facts deals have been seen; nothing below is tuned on them. The evaluation block
+920000-921999 has never been played.
+
+Facts that frame the round:
+- On fresh deals LH2AO - AO +0.402 +/- 0.167; LHK (LH's play slot and play-or-discard choice, the network's own discard)
+  - AO +0.233 +/- 0.167 (per copy 24-95% of the gain); LH's discard targets +0.169 +/- 0.110 on top.
+- shop12's teacher raised agreement where its loss asked (forced play slots 0.447 -> 0.620; play-or-discard on discard
+  labels 0.408 -> 0.672), not on plays the menu does not score (23% of LH's plays; about 1% copied) nor on searched plays;
+  it chose a discard more often also where LH plays (play-or-discard agreement there 0.881 -> 0.737). Held-out
+  agreement levelled at 0.60-0.63 by update ~80 of 391, train and held-out close: strength was not the limit.
+- LH's exact discard slot is one of the about 3.5 legal discard slots (of about 200) with a nonzero ratio input in 92% of
+  its labels, the highest one half the time; students pick it 14-24% of the time. shop12's loss never asked for it.
+- 16-19% of LH's discard labels have another discard at the same best value (an arbitrary pick among them).
+- Student-visited and LH-visited states look alike (own-state agreement 0.607 vs 0.626 held out; 50 deals per model).
+
+| # | Question | Options | Recommendation = rule taken |
+|---|---|---|---|
+| 1 | What shop18 tests | A stronger shop12 teacher (more labels or weight: no, agreement plateaued); an observation change for discard targets (no: the target is already visible); the late-game money (fallback); **teacher v2: shop12's auxiliary imitation step with targets the network can see: a play label asks for LH's exact slot when that slot is menu-scored, else play-or-discard only; a discard label asks for LH's exact slot when the slot has a nonzero ratio and no other discard ties LH's best value, else play-or-discard only** | Teacher v2. Never a reward term; PPO keeps training; the reward is unchanged |
+| 2 | Before the labels are recorded | **An imitation-only probe (no games, minutes): copies of shop13c_sK fine-tuned with the v2 loss alone on shop12's existing labels; held-out exact-discard agreement and play-or-discard agreement on LH's plays. If exact-discard agreement rises less than +0.05 in any copy, the pass stops before labels and Round 20 turns to the money; the probe also sets the gate's numbers (Q7) before any training** | As recommended |
+| 3 | Labels | LH2AO games (shop12's route); **shadow LH on each copy's own AO games (arm AOS, built in the facts stage), deals 94K000-94K599 (K = copy; 600 per copy, about 1.3 h per copy at W=9), deal % 10 == 9 held out**; both | Shadow labels, chosen at equal cost (not for a state mismatch, which the facts did not find). The result belongs to the package "v2 targets on the student's own states" |
+| 4 | Strength | **shop12's: weight 1.0, one step of 256 labels after every PPO update, PPO optimizer and clip; the smoke's KL check kept** | As recommended (plateau by update ~80) |
+| 5 | Comparison and copies | **shop18t_sK (teacher) vs shop18c_sK (plain +1M continuation) from the shop13c_sK finals, same seed, flags, deal streams and module; 3 copies; plus a second plain continuation shop18d_sK (continuation seed changed) as a descriptive no-teacher reference for between-run spread** | As recommended; shop18d costs one training wave and its evaluation cells |
+| 6 | Evaluation | **Primary block: fresh deals 920000-921999 (2,000 deals; extended from 920000-920999 before any game, logged), arm AO, 3 copies; the panel 100000-100299 with arms A and AO for the record (descriptive)** | As recommended. AO cost about 4 s per game at W=9: 18,000 fresh games about 2.3 h |
+| 7 | Rule | **P = shop18t+AO minus shop18c+AO on 920000-921999, deal-paired copies-mean, 95% (k = 1). HELPS: gate met, lower end above 0, all three per-copy differences above 0, loophole review clean; HURTS: upper end below 0; else NO MEASURED READING. Forecast half-width about 0.12 (shop12's 0.31 at 300 deals scaled); across-copy spread and shop18d - shop18c printed beside it. Gate (components, every copy, held-out shadow labels): exact-discard agreement up at least the probe-set threshold over shop18c, play-or-discard agreement on LH-play labels down no more than 0.05** | As recommended. The interval is deal uncertainty for these three trained pairs; copy-to-copy spread is not in it, hence the per-copy condition |
+| 8 | What the result decides (fixed before data) | **Meaningful effect +0.15 (40% of LH's +0.38 headroom). HELPS: shop18t becomes the base and the next pass extends the teacher (DAgger round 2 or more labels). Upper end below +0.15 (whatever the verdict): hand-play teaching of this form is set aside and Round 20 turns to the late-game money. Otherwise (NO MEASURED READING with upper end at or above +0.15): one more teacher round is allowed only with a new reason** | As recommended |
+| 9 | Late-start banks | In the teacher arm only (confounded); in both arms; **neither (shop13's late starts read +0.084 +/- 0.333)** | Neither |
+| 10 | Obelisk (standing owner item) | **No build; the tracking line in every readout (shop16_check's code)**; a build | As recommended (no pass has raised Obelisk holding: 0 of 900 confirmation games) |
