@@ -558,3 +558,21 @@ exposure gate met (229 / 225 / 227 games), loophole review clean (`rust_port/sho
 result r1 AGREE: **HELPS** under the Round 10 Q1 rule. Consequence fixed by that rule: the plan for the pass after
 teaches hand play from LH (a teacher, never a reward term); it is written as its own plan, decided by recommendation,
 and reported to the owner. Not started in the shop11 thread.
+
+### Round 13 (shop12: LH v2 as a hand-play teacher on the shop10v finals), decided by recommendation (14 Nov 2026, about 10:15 SGT)
+
+Not sent to the owner as a blocking round (standing instruction of 14 Nov 2026, about 02:35 SGT; the owner, about 08:10
+SGT: "I had asked you to proceed once the previous round had finished"). Each question took its recommendation; the owner
+may overrule at any time. Plan: `notes/decisions/rust_port/shop12_plan.md`. Facts: the shop11 result, entries 33-35, and a
+36-game pilot (`rust_port/shop12/build/pilot_summary.json`).
+
+| # | Question | Options | Recommendation = rule taken |
+|---|---|---|---|
+| 1 | Where the labels come from | **Copy K's own network plays fresh deals with the LH2AO controller (shop11's code unchanged), LH labels every routed decision**; the network plays alone and LH only labels (states the network visits, fewer late antes); one shared pool for all copies | Copy K's own LH2AO games on deals 31K000-31K599, never the panel; 10% of deals held out |
+| 2 | How many labels | 300 games per copy (about 1.7 h, about 2,300 labels); **600 per copy (about 3.3 h, about 5,000 labels)**; 1,200 per copy (about 6.6 h) | 600 per copy (1,800 games, shop11's measured rate) |
+| 3 | What the loss copies | Exact slot for every label (teacher01/slot01 style); **exact slot for plays, play-or-discard only for discards** (pilot: 75% of LH's plays but 6% of its discards have a menu score, and slot01 never learned unscored slots); play-or-discard only | Plays exact, discards by kind; ties, hopeless and stepped-aside decisions dropped (rates reported); forced and searched labels kept |
+| 4 | How the teacher acts in training | **An imitation step after every PPO update, PPO keeps training, the reward unchanged**; pure cloning (entries 33-35: worse than PPO + C); labels mixed into the reward (never: reward term) | Auxiliary imitation step after each PPO update; never a reward term |
+| 5 | How strong | **Weight 1.0, 1 step of 256 labels per update (about 22 passes), one calibration at the smoke: weight 0.5 if the step's KL on rollout states exceeds 0.005**; tune on the panel (never) | As recommended; fixed before production |
+| 6 | What it is compared with | **A plain +1M continuation from the same finals, same seed, flags and deal streams (shop12c)**; the recorded shop10v cells only (confounds training with teaching) | shop12t vs shop12c, 3 copies each |
+| 7 | The rule | **P = shop12t+AO minus shop12c+AO (deal-paired, 95% CI; HELPS / HURTS / NO MEASURED READING), behind a manipulation gate (held-out agreement +0.05 over the control in every copy)**; agreement as the result | As recommended; expected half-width about 0.30, so NO MEASURED READING is the likely outcome, stated before data |
+| 8 | Copies and panel size (Round 10 Q5: decided when a training pass is planned) | **Keep 3 copies x 300 deals**; 5 copies; a 600-deal panel | Keep (as Round 11 Q4) |
