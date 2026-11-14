@@ -1,3 +1,39 @@
+# Handoff (updated 14 Nov 2026 by the shop12 thread mcp:67713d3e, close)
+
+## Current: shop12 CLOSED: LH v2 hand-play teacher NO MEASURED READING (+0.097 +/- 0.310); next = the pass after shop12
+- What ran: LH v2 as a teacher (an imitation step after every PPO update toward LH's choice; plays exact, discards by
+  kind; never a reward term) on the shop10v_s1-s3 finals, +1M steps on obs v2 (shop12t_sK), against the plain +1M
+  continuation (shop12c_sK); labels from each copy's own 600 LH2AO games on fresh deals 31K000-31K599 (5,333-5,668
+  used labels per copy, 10% held out). Plan `notes/decisions/rust_port/shop12_plan.md`; Round 13 decided by
+  recommendation (`owner_questions.md`); Sol plan r1 DISAGREE (hook saved into checkpoints; fixed, smoke-tested).
+- Result: manipulation gate MET (held-out agreement with LH +0.175 / +0.167 / +0.171 over the control). P =
+  shop12t+AO - shop12c+AO +0.097 +/- 0.310 (CI -0.214 to +0.407): **NO MEASURED READING** (forecast before data).
+  Descriptive: arm A +0.163; vs shop10v+AO +0.234; vs LH2AO (reference) -0.186; Antes 1-4 +0.05 (no measured early
+  loss); wins AO 14 vs 10 of 900; rerolls per visit up in copies 1-2, down in copy 3. Sol result r1 AGREE.
+- Evidence: `notes/decisions/rust_port/shop12/results/` (readout, validity, labels/, training/), build evidence
+  `shop12/build/` (pilot, smoke, smoke2, preflight); reviews `advisor/shop12_plan_sol_r1.md`, `shop12_eval_sol_r1.md`;
+  data `data/jackdaw_0.2.3/` (shop12t/shop12c rows). Write-up: entry 52 on main (`site/lab_notebook.html#shop12-lh-teacher`),
+  Rust card shop12 table, main 17c33e34 / 0eb0fe37 / a1107d3a pushed (both URLs HTTP 200 with shop12); branch README row
+  6f9b8734.
+- Costs measured: labels 1,800 LH2AO games in 3 h 27 min (W=10-11); training 2 waves x 3 lanes, 21 min each; 12-cell
+  panel 26 min at W=12.
+- New tools: `scripts/lh_teacher.py` (record / summary / agree; teacher_nll; attach), trainer flags
+  `--teacher-labels/-coef/-steps/-batch` (absent by default), `scripts/shop12_mac_lanes.sh`, `scripts/shop12_check.py`,
+  `play_seed(..., lh_sink=...)`, build checks `smoke_check.py`, `replay_check.py`.
+- Owner this session: Round 10 Q7 answered (own play: level the most-played hand, hunt xMult incl. scaling; sell weak or
+  decaying jokers for xMult unless they feed the only Mult source; `owner_questions.md`, examples under
+  `rust_port/shop12/owner_play/`). Upstream jackdaw issue: the owner asked for a Sol audit and, if not already
+  reported/fixed, an Opus fix and a PR upstream; thread "jackdaw upstream: obs leak audit + PR"
+  (mcp:e633592d-6173-4968-9981-003ae44f46bb) owns it.
+- Next (rule of the plan for this outcome, Sol's view): the next round weighs late-game training starts (Round 10 Q1 C)
+  against a larger teacher pass, plus the owner's shop habits as a test-time scripted rule; decided by recommendation
+  under the standing instruction, in thread "shop13 next pass" (mcp:2be92d77-a5df-4033-93b0-f8bf04d3d29d, Opus 5.5
+  medium, this worktree), launched at the shop12 close.
+- Machines: Mac `~/jru/shop12_run` (clone at 3f327d6) holds the six finals (shop12t/shop12c), the labels
+  (runs/shop12_labels, 31 MB) and the raw results.json (sha 9d4a7dd4): keep. `~/jru/shop12_work/` (pilot, smoke,
+  check_build, page_writeup) can go. `~/jru/shop10_run`, `~/jru/shop11_run` kept. `~/jru/wt_launch` untouched.
+  Heartbeat deleted at close.
+
 # Handoff (updated 14 Nov 2026 by the shop11 thread mcp:69c2031c, close)
 
 ## Current: shop11 CLOSED: LH v2 + AO HELPS (Round 10 Q1 rule); next = an LH hand-play teacher plan
