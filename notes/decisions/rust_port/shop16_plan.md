@@ -1,0 +1,100 @@
+# shop16 plan: the owner-fit xMult buy filter on the shop13c finals (obs v2), test time, no training
+
+Thread "shop16 owner-fit buy filter" (mcp:85ac75cc), 14 Nov 2026. Shape from the shop15 close (Sol eval r1 note 6) and
+the owner's Round 16 follow-up; details decided by recommendation in Round 17 (`notes/decisions/owner_questions.md`).
+No training, no reward terms: one new test-time shop rule on the fixed shop13c_s1-s3 finals, measured against AO.
+
+## 1. Facts (checked 14 Nov 2026)
+
+| Fact | Evidence |
+|---|---|
+| shop15, Bonferroni k = 4, all NO MEASURED READING: PAO -0.023 +/- 0.134, XAO -0.076 +/- 0.103, FAO -0.056 +/- 0.107, FSAO -0.068 +/- 0.186; shop14 OH -0.169 +/- 0.169 | `shop15/results/out/readout.txt`, `shop14/results/out/readout.txt` |
+| Owner's xMult picks: Flower Pot never; Baron only if deck < 52 or >= 5 Kings, Mime not required; on Pair / Two Pair games Trio, Family, Tribe do not fit, Duo does | `owner_questions.md` Round 16 follow-up |
+| shop15's fit rule already gives the third point (`CONTAINS`: Pair -> Pair; Two Pair -> Pair) | `scripts/owner_habits_rule.py` |
+| Engine Baron: X mult per held card with `get_id() == 13`; `get_id()` is None for a Stone card (not vampired) | `jackdaw-core/src/joker/batch_c.rs` `baron`; `card.rs` `get_id` |
+| Non-panel calibration (900000-900099): no-sale xMult arms changed 11-18 of 100 games per copy, FSAO 53-63; FSAO paired sd 1.323, 95% forecast 0.150 | `shop15/build/calibration.txt` |
+| AO for shop13c recorded (`~/jru/shop13_run/out/panel/results.json`, sha b3a281f4...), reproduced in shop14 and shop15; FSAO recorded in `~/jru/shop15_run/out/panel/results.json` (sha 74c7510a...) | `shop15/results/out/validity.json`, `results.sha256` |
+
+**Selection after data.** shop14's and shop15's panel results, per key included (Obelisk too), have been seen. The filter
+is the owner's words; the single-arm choice rests on non-panel calibration and on what this pass tests; nothing is
+tuned on panel deals 100000-100299. This is an exploratory follow-up on a reused panel.
+
+## 2. The arm (Round 17 Q1-Q4)
+
+**OSAO** = OH's executor, variant "O": xMult buys of listed offers that pass the owner-fit filter, leftmost takeable,
+one per exit, with shop14's sale step unchanged (filter, decaying first, else min Valuation.remove, guards J and M,
+money check, no half swaps); no Planets; then AO; then NextRound (shop14's timing and executor).
+
+**Owner-fit filter** = shop15's fit (hand-type jokers by `CONTAINS`) plus:
+- `j_flower_pot`: never fits.
+- `j_baron`: fits iff the run's playing cards at the shop snapshot number fewer than 52, or at least 5 of them are Kings
+  (engine `get_id() == 13`: Stone cards are not Kings). Mime is not a condition.
+- every other listed key fits (as shop15). Obelisk stays on the list (owner: track, fix later).
+- `XMULT` itself is unchanged, so a held Flower Pot or Baron stays protected from sale (OSAO - FSAO is a pure
+  buy-filter difference).
+- Counter `owner_rejects` (offers examined before the buy that fit under shop15's rule but not under O), by key in the
+  log, only for variant O: shop15's variants keep byte-identical configs and row fields.
+- Deck count pinned in a unit test and the smoke: a fresh Red Deck game at its first shop exit has 52 cards and 4
+  Kings; a Stone card is not counted as a King. If the snapshot cannot give the full count, stop and re-ask.
+
+## 3. Cells
+
+Panel 100000-100299, greedy, obs v2, copies shop13c_s1-s3: OSAO (new, 3 cells) and AO (rerun, 3 cells): 1,800 games,
+about 20 min at W=9.
+
+## 4. Readouts (Round 17 Q5, Q6, Q9)
+
+- **Exposure gate:** every copy at least 30 of 300 games in which OSAO bought, sold or used anything; else
+  INADEQUATE EXPOSURE.
+- **Primary P = OSAO minus AO** (recorded shop13 AO after the rerun matched it), blinds beaten, deal-paired
+  copies-mean over 300 deals, 95% interval (z 1.96, k = 1). HELPS: gate met, lower end above 0, loophole review clean.
+  HURTS: upper end below 0. Else NO MEASURED READING. Deal uncertainty conditional on the three copies.
+- **Precision expectation (before data):** 95% half-width about 0.15 (shop15's non-panel FSAO calibration), replaced
+  by AM1 from shop16's own calibration before the panel. Expected outcome: near FSAO, NO MEASURED READING likely.
+- **Descriptive:** OSAO - FSAO (recorded shop15), OSAO - OHAO (recorded shop14), per-copy differences, Antes 1-4,
+  wins and the 18+ tail, components (buys by key, sales by how), owner-only rejections by key, Baron deck test
+  counts (fit / not fit), Baseball Card holding.
+- **Obelisk tracking line** (standing owner item), built into the check script's readout: games holding Obelisk per
+  copy; Obelisk hands; share that are the most-played hand vs the same antes without; lead >= 6 / >= 10 by Antes 1-5 /
+  6+; Obelisk board xMult. It must first reproduce `shop15/results/obelisk_tracking.txt` exactly on the recorded AO
+  and FSAO data. Descriptive; holding inferred from blind boards.
+
+## 5. Validity (minimum list plus this pass)
+
+1. 6 cells, deals 100000-100299 once each, masked actions 0, dead ends 0, truncations 0, identities as expected
+   (E16.json: OSAO identity = the recorded AO cell of the same copy plus its `oh` block).
+2. **Control reproduces the record:** rerun AO equal to shop13's recorded AO on every game and blind row.
+3. **Prefix identity** of OSAO against AO (shop15's rule).
+4. **OSAO vs recorded FSAO:** on every game with `owner_rejects == 0` the game, blind and rule-log rows equal
+   shop15's FSAO game; otherwise equal up to the first owner-only rejection (blinds_done at that firing).
+5. **Accounting:** engine steps = agent steps + AO swaps + rule steps; rule steps = log rows; no rule step after a
+   terminal; every step legal in the base mask.
+6. Start models pinned (shop13c finals sha256), module sha a6471310, v2 digest equal to shop13's.
+7. **Refactor check (smoke, 900000-900009):** OH and OHAO equal `~/jru/shop14_work/smoke_out`; PAO, XAO, FAO, FSAO
+   equal `~/jru/shop15_work/smoke_out`, row for row.
+Any failure: INVALID RUN, nothing recorded.
+
+## 6. Build, smoke, calibration, panel
+
+1. `owner_habits_rule.py`: variant "O" (parts as FS, fit "owner"), `owner_fits`, deck and King count from the
+   snapshot, `owner_rejects` counter for O only; arm OSAO in `rust_scripted_shop.ARMS`.
+2. `scripts/shop16_check.py` from shop15_check (verify-pins, expected, validity incl. the FSAO equality, record,
+   readout with k = 1 and the Obelisk line, smoke-report, calibration-report); `tests/test_shop16.py`: Flower Pot,
+   Baron deck/King cases (Stone King not counted), Pair-game cases, shop15 configs unchanged, deck count 52 / 4
+   Kings on a fresh game, the Obelisk line reproducing shop15's file.
+3. Minimum tests once on the Mac at the final code (`tests/test_shop15.py`, `tests/test_shop16.py`).
+4. Smoke = the refactor check plus OSAO on shop13c_s1, 900000-900009.
+5. Calibration: AO, FSAO, OSAO x 3 copies x 900000-900099 (900 games): changed games, OSAO-vs-FSAO trace
+   differences per copy, sd, 95% forecast. Sets AM1 only.
+6. Panel in `~/jru/shop16_run` (scratch clone of the branch bundle; finals and shop13 / shop15 results read-only),
+   status file and completion wake; then validity, record, readout.
+No `native/` or observation change: no clean-clone regression.
+
+Reviews: Sol at this plan (one round; block only on what makes a number wrong) and at the result.
+
+## 7. Stop rules
+- A raised executor assert: stop, diagnose, no record.
+- Validity fails: INVALID RUN.
+- A result that looks like a loophole: to the owner before any claim.
+- HELPS: exploratory; fresh deals or copies before it counts as confirmed, and the owner hears it first. HURTS:
+  post-mortem. NO MEASURED READING: Round 18 with the component counts.
