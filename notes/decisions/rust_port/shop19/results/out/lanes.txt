@@ -1,0 +1,20 @@
+shop19ra_s1: done; stopped -; recovered False; crash restarts -; seed 21 deal seed 1
+shop19ra_s2: done; stopped -; recovered False; crash restarts -; seed 22 deal seed 2
+shop19ra_s3: done; stopped -; recovered False; crash restarts -; seed 23 deal seed 3
+shop19rb_s1: done; stopped -; recovered False; crash restarts -; seed 31 deal seed 1
+shop19rb_s2: done; stopped -; recovered False; crash restarts -; seed 32 deal seed 2
+shop19rb_s3: done; stopped -; recovered False; crash restarts -; seed 33 deal seed 3
+shop19rc_s1: done; stopped -; recovered False; crash restarts -; seed 41 deal seed 1
+shop19rc_s2: done; stopped -; recovered False; crash restarts -; seed 42 deal seed 2
+shop19rc_s3: done; stopped -; recovered False; crash restarts -; seed 43 deal seed 3
+shop19fa_s1: done; stopped -; recovered False; crash restarts -; seed 51 deal seed None
+shop19fa_s2: done; stopped -; recovered False; crash restarts -; seed 52 deal seed None
+shop19fa_s3: done; stopped -; recovered False; crash restarts -; seed 53 deal seed None
+shop19fb_s1: done; stopped -; recovered False; crash restarts -; seed 61 deal seed None
+shop19fb_s2: done; stopped -; recovered False; crash restarts -; seed 62 deal seed None
+shop19fb_s3: done; stopped -; recovered False; crash restarts -; seed 63 deal seed None
+shop19fc_s1: done; stopped -; recovered False; crash restarts -; seed 71 deal seed None
+shop19fc_s2: done; stopped -; recovered False; crash restarts -; seed 72 deal seed None
+shop19fc_s3: done; stopped -; recovered False; crash restarts -; seed 73 deal seed None
+
+lanes: all done True; confirmatory True; design OK

@@ -1,0 +1,25 @@
+shop18c_s1+ov2+shopAO: valid; games 1000, masked 0, dead ends 0, truncated 0
+shop18c_s2+ov2+shopAO: valid; games 1000, masked 0, dead ends 0, truncated 0
+shop18c_s3+ov2+shopAO: valid; games 1000, masked 0, dead ends 0, truncated 0
+shop18d_s1+ov2+shopAO: valid; games 1000, masked 0, dead ends 0, truncated 0
+shop18d_s2+ov2+shopAO: valid; games 1000, masked 0, dead ends 0, truncated 0
+shop18d_s3+ov2+shopAO: valid; games 1000, masked 0, dead ends 0, truncated 0
+shop19ra_s1+ov2+shopAO: valid; games 1000, masked 0, dead ends 0, truncated 0
+shop19ra_s2+ov2+shopAO: valid; games 1000, masked 0, dead ends 0, truncated 0
+shop19ra_s3+ov2+shopAO: valid; games 1000, masked 0, dead ends 0, truncated 0
+shop19rb_s1+ov2+shopAO: valid; games 1000, masked 0, dead ends 0, truncated 0
+shop19rb_s2+ov2+shopAO: valid; games 1000, masked 0, dead ends 0, truncated 0
+shop19rb_s3+ov2+shopAO: valid; games 1000, masked 0, dead ends 0, truncated 0
+shop19rc_s1+ov2+shopAO: valid; games 1000, masked 0, dead ends 0, truncated 0
+shop19rc_s2+ov2+shopAO: valid; games 1000, masked 0, dead ends 0, truncated 0
+shop19rc_s3+ov2+shopAO: valid; games 1000, masked 0, dead ends 0, truncated 0
+shop19fa_s1+ov2+shopAO: valid; games 1000, masked 0, dead ends 0, truncated 0
+shop19fa_s2+ov2+shopAO: valid; games 1000, masked 0, dead ends 0, truncated 0
+shop19fa_s3+ov2+shopAO: valid; games 1000, masked 0, dead ends 0, truncated 0
+shop19fb_s1+ov2+shopAO: valid; games 1000, masked 0, dead ends 0, truncated 0
+shop19fb_s2+ov2+shopAO: valid; games 1000, masked 0, dead ends 0, truncated 0
+shop19fb_s3+ov2+shopAO: valid; games 1000, masked 0, dead ends 0, truncated 0
+shop19fc_s1+ov2+shopAO: valid; games 1000, masked 0, dead ends 0, truncated 0
+shop19fc_s2+ov2+shopAO: valid; games 1000, masked 0, dead ends 0, truncated 0
+shop19fc_s3+ov2+shopAO: valid; games 1000, masked 0, dead ends 0, truncated 0
+validity (fresh deals 950000..950999, 24 cells): PASS
