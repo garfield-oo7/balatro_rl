@@ -775,7 +775,7 @@ Facts that frame the round:
 | 9 | Late-start banks | In the teacher arm only (confounded); in both arms; **neither (shop13's late starts read +0.084 +/- 0.333)** | Neither |
 | 10 | Obelisk (standing owner item) | **No build; the tracking line in every readout (shop16_check's code)**; a build | As recommended (no pass has raised Obelisk holding: 0 of 900 confirmation games) |
 
-Round 19 amendment AM1 (15 Nov 2026, about 07:40 SGT; after the imitation-only probe, before labels or training;
+Round 19 amendment AM1 (15 Nov 2026, 07:24:55 SGT, commit 438294a1, corrected from "about 07:40" (Sol result r1); after the imitation-only probe, before labels or training;
 `rust_port/shop18_plan.md` section 9): Q7's gate is the exact-discard component only (every copy shop18t - shop18c >=
 G = 0.05 from the probe); play-or-discard agreement on LH-play labels becomes a predeclared descriptive readout
 (forecast -0.03 to -0.10; shop12 measured -0.049 pooled), since the probe showed it falls whenever discards are taught

@@ -81,7 +81,7 @@ Review: `rust_port/advisor/shop18_plan_sol_r1.md`.
    tests learnability). The discard-tie share (16-19%) is a Mac count over `options` search values; its counts are
    kept in `shop18/facts/out/discard_ties.txt`.
 
-## 9. Amendment AM1: the gate (15 Nov 2026, about 07:40 SGT; after the probe, before any label recording or training lane)
+## 9. Amendment AM1: the gate (15 Nov 2026, 07:24:55 SGT, commit 438294a1 (corrected from "about 07:40", Sol result r1); after the probe, before any label recording or training lane)
 Probe (`shop18/build/probe/probe.txt`, shop12's training-only labels, imitation alone): v2 exact-discard gain on
 v2-eligible held-out discards +0.217 / +0.217 / +0.219 (stop rule PASS; **G = 0.05**); play-or-discard agreement on
 LH-play labels fell 0.025 / 0.055 / 0.103 under v2 (v1: 0.011 / 0.074 / 0.071). shop12 in real training (PPO alongside)
@@ -93,3 +93,27 @@ LH-play labels leaves the gate and becomes a predeclared descriptive readout (fo
 loss is not changed. Added descriptive: for shop18t and shop18c, exact rate on eligible held-out discards when the
 model discards, beside the rate of "take the top-ratio slot"; if they match, the write-up says the student learned
 the ratio ranking, not LH's search. Named for Sol at the result review; no second plan review.
+
+## 10. Result and Sol result r1 (AGREE, no must-fix) (15 Nov 2026)
+- Costs: labels 1,800 shadow games 07:26-10:55 SGT (W=8; 66-73 min per copy); training three waves 10:56-11:58 SGT (about
+  21 min each, 786-821 steps/s per lane); fresh block 18,000 games 11:59-13:59 SGT (W=12); panel 5,400 games to 14:40 SGT.
+- Validity PASS (fresh 9 cells x 2,000; panel 18 cells x 300; no masked actions, dead ends or truncations). Gate (AM1) MET:
+  exact discard t - c +0.179 / +0.143 / +0.097 (the original two-component gate would also have passed: play-or-discard
+  on LH plays t - c 0 / -0.024 / -0.012).
+- **P = shop18t+AO - shop18c+AO on 920000-921999: +0.064 +/- 0.135 (CI -0.071 to +0.199); per copy -0.314 / +0.385 /
+  +0.120: NO MEASURED READING.** Route (section 8 item 1): upper end 0.199 >= 0.15, so another teacher round only with a
+  new reason; shop18t is not promoted.
+- Descriptive: shop18d - shop18c (two plain continuations, continuation seed differs) +0.252 +/- 0.129 (CI +0.123 to
+  +0.381); shop18t - shop18d -0.188 +/- 0.133; panel AO t - c +0.087 +/- 0.341; wins fresh t / c / d 95 / 115 / 116 of
+  6,000; Obelisk held in 38 / 41 / 43 fresh AO games, lead >= 10 on 1-4% of Obelisk hands.
+- Scope (Sol should-fix 1): the interval is deal uncertainty for these three fixed trained pairs, not the variability of
+  training another three copies; the plain-vs-plain +0.252 shows that variability is at least as large as the effects
+  sought. NO MEASURED READING is not proof of no teacher effect; t - d is not a recipe-level HURTS. shop12's and shop13's
+  verdicts carry the same scope. A recipe claim needs the training copy as a unit (Sol: about 44 independent pairs for
+  80% power at +0.15 if the per-copy sd were 0.35; illustrative only).
+- Should-fixes: 2 AM1 chronology corrected (07:24:55 SGT, before labels at 07:26:12 SGT); 3 the production AOS = AO
+  equality was not run (deviation kept visible; isolation asserts and the facts smoke support it); 4 the ratio-ranking
+  comparison is a tie-tolerant benchmark, not a mechanism claim.
+- Next-pass view (Sol, built-in advisor to follow): Round 20 weighs the late-game money (testable first as a fixed-
+  checkpoint evaluation rule, free of training variance) against a training-replication study; another teacher round
+  needs a new mechanism.
