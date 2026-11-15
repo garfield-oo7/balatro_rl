@@ -1,0 +1,41 @@
+RESULT PASS
+deals 975000..975029; agents shop13c_s1+ov2 shop13c_s2+ov2 shop13c_s3+ov2
+1 old-tree AO vs new-tree AO shop13c_s1+ov2: 30 games, streams identical
+1 old-tree AO vs new-tree AO shop13c_s2+ov2: 30 games, streams identical
+1 old-tree AO vs new-tree AO shop13c_s3+ov2: 30 games, streams identical
+2 AO vs AOV shop13c_s1+ov2: games without a redemption 8, identical to AO 8; games with one or more 22, shop events identical up to the first redemption 22
+2 AO vs AOV shop13c_s2+ov2: games without a redemption 8, identical to AO 8; games with one or more 22, shop events identical up to the first redemption 22
+2 AO vs AOV shop13c_s3+ov2: games without a redemption 7, identical to AO 7; games with one or more 23, shop events identical up to the first redemption 23
+3 voucher offers seen at shop decisions (one per visit and offer) and redemptions, per key:
+   v_glow_up            whitelisted offered    5 rule-redeemed   5 agent-redeemed   0
+   v_grabber            whitelisted offered   63 rule-redeemed  24 agent-redeemed   0
+   v_hone               whitelisted offered   25 rule-redeemed  11 agent-redeemed   0
+   v_nacho_tong         whitelisted offered    4 rule-redeemed   4 agent-redeemed   0
+   v_overstock_norm     whitelisted offered   54 rule-redeemed  17 agent-redeemed   0
+   v_planet_merchant    whitelisted offered   26 rule-redeemed  11 agent-redeemed   0
+   v_planet_tycoon      whitelisted offered    1 rule-redeemed   1 agent-redeemed   0
+   v_recyclomancy       whitelisted offered    3 rule-redeemed   3 agent-redeemed   0
+   v_reroll_surplus     whitelisted offered   38 rule-redeemed  14 agent-redeemed   0
+   v_tarot_merchant     whitelisted offered   31 rule-redeemed  10 agent-redeemed   0
+   v_telescope          whitelisted offered   58 rule-redeemed   9 agent-redeemed   0
+   v_wasteful           whitelisted offered   92 rule-redeemed  22 agent-redeemed   0
+   v_blank              excluded    offered   53 rule-redeemed   0 agent-redeemed   0
+   v_clearance_sale     excluded    offered   66 rule-redeemed   0 agent-redeemed   0
+   v_crystal_ball       excluded    offered   62 rule-redeemed   0 agent-redeemed   0
+   v_directors_cut      excluded    offered   38 rule-redeemed   0 agent-redeemed   0
+   v_hieroglyph         excluded    offered  115 rule-redeemed   0 agent-redeemed   0
+   v_magic_trick        excluded    offered   54 rule-redeemed   0 agent-redeemed   0
+   v_paint_brush        excluded    offered  118 rule-redeemed   0 agent-redeemed   0
+   v_seed_money         excluded    offered   49 rule-redeemed   0 agent-redeemed   0
+   whitelisted keys offered but never redeemed: none; whitelisted keys never offered: ['v_observatory', 'v_overstock_plus', 'v_reroll_glut', 'v_tarot_tycoon']
+   rule redemptions of excluded keys: 0; aov_missed (whitelisted, affordable at some decision, not redeemed): 0
+4 shop13c_s1+ov2 AO: games 30, game_end rows 30, masked_taken 0, dead ends 0, truncated 0, AO unreadable jokers 0, blinds mean 14.133, wins 0, seconds per game 4.53
+4 shop13c_s1+ov2 AOV: games 30, game_end rows 30, masked_taken 0, dead ends 0, truncated 0, AO unreadable jokers 0, blinds mean 14.367, wins 2, seconds per game 5.30
+4 shop13c_s2+ov2 AO: games 30, game_end rows 30, masked_taken 0, dead ends 0, truncated 0, AO unreadable jokers 0, blinds mean 15.433, wins 2, seconds per game 5.50
+4 shop13c_s2+ov2 AOV: games 30, game_end rows 30, masked_taken 0, dead ends 0, truncated 0, AO unreadable jokers 0, blinds mean 15.300, wins 1, seconds per game 6.09
+4 shop13c_s3+ov2 AO: games 30, game_end rows 30, masked_taken 0, dead ends 0, truncated 0, AO unreadable jokers 0, blinds mean 15.567, wins 2, seconds per game 4.69
+4 shop13c_s3+ov2 AOV: games 30, game_end rows 30, masked_taken 0, dead ends 0, truncated 0, AO unreadable jokers 0, blinds mean 15.567, wins 2, seconds per game 5.35
+5 rule redemptions per AOV game: n 90, mean 1.46, distribution {0: 23, 1: 23, 2: 31, 3: 7, 4: 5, 5: 1}
+   shop13c_s1+ov2: redemptions 43, by ante {3: 8, 4: 14, 5: 10, 6: 6, 7: 3, 8: 2}, dollars before median 51
+   shop13c_s2+ov2: redemptions 43, by ante {3: 7, 4: 14, 5: 12, 6: 5, 7: 4, 8: 1}, dollars before median 46
+   shop13c_s3+ov2: redemptions 45, by ante {3: 3, 4: 13, 5: 13, 6: 8, 7: 5, 8: 3}, dollars before median 51
