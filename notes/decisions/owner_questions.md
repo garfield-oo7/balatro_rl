@@ -780,3 +780,30 @@ Round 19 amendment AM1 (15 Nov 2026, 07:24:55 SGT, commit 438294a1, corrected fr
 G = 0.05 from the probe); play-or-discard agreement on LH-play labels becomes a predeclared descriptive readout
 (forecast -0.03 to -0.10; shop12 measured -0.049 pooled), since the probe showed it falls whenever discards are taught
 and its cost is what the blinds measure. Probe: v2 exact-discard gain +0.22 in every copy (stop rule PASS).
+
+### Round 20 (shop19: noise or training-deal stream, then the late money), decided by recommendation (15 Nov 2026, about 15:20 SGT)
+
+Not sent to the owner as a blocking round (standing instruction of 14 Nov 2026, about 02:35 SGT). Each question took its
+recommendation; the owner may overrule at any time. Facts: `rust_port/shop19/facts/stream.md` (a); `money.md` (b, on
+unseen non-panel deals 932000-932299; Q7 is decided only after its counts are checked). Plan:
+`notes/decisions/rust_port/shop19_plan.md`. Advisor for the round: the built-in advisor tool (Fable). **Selection after
+data:** every block played so far is seen (plan section 8); 950000-950999 has never been played.
+
+Facts that frame the round:
+- `--seed` sets both the PPO randomness and the training-deal prefix `TRAIN{seed}x`, with the deal counter from 0 in every
+  continuation; lineage K used seed K from shop02 to shop13c, so seed-K continuations replay deals trained on in at least
+  five earlier continuations. shop18d (seed K+10) changed both.
+- shop18d - shop18c per copy +0.312 / +0.544 / -0.101 (sd 0.327) and shop18t - shop18c -0.314 / +0.385 / +0.120 (sd 0.353),
+  against about 0.105 from deal noise alone: one continuation's mean moves about 0.22 around its recipe's mean. At the copy
+  level shop18d - shop18c is t = 1.33 on 2 df.
+
+| # | Question | Options | Recommendation = rule taken |
+|---|---|---|---|
+| 1 | What shop19 tests first | The late-money rule first; another teacher round (no new mechanism); **the noise-vs-stream study: plain +1M continuations from the shop13c finals crossing the training-deal stream (replayed `TRAIN{K}x` vs fresh) with new PPO seeds** | The study (shop18's recommendation). One trainer flag `--deal-seed` (absent = unchanged) separates the stream from the PPO seed |
+| 2 | Copies and the unit | 3 copies per stream reusing shop18c/d; **3 new copies per (lineage, stream) = 18 new lanes, the training copy as the unit, lineage as a fixed block; shop18c/d descriptive only (they selected the question)**; 5 per cell | As recommended (built-in advisor: reusing shop18c/d would pull the estimate toward FRESH HELPS). Six waves, about 2.1 h |
+| 3 | Power / budget statement | **Written before data: forecast half-width about 0.25 on the stream effect, NO MEASURED READING likely; the training-copy sd (12 df) is what reads, with the copies-per-arm budget for +0.15 at 80% power** | As recommended |
+| 4 | Evaluation block | Panel only; **never-played 950000-950999 (1,000 deals), arm AO, 24 agents (18 new + shop18c/d); panel A/AO for the 18 new copies, descriptive** | As recommended. At copy level 1,000 deals is enough: the deal part (about 0.10) is small beside training spread (about 0.22) |
+| 5 | Rule | **S = mean(F) - mean(R), lineage-blocked, pooled within-cell SE, t(12) 95%: FRESH HELPS / REPLAY HELPS / NO MEASURED READING; N = training-copy sd with chi-square CI, R and F separately; stopped copies never replaced, recovered F copies flagged** | As recommended (plan sections 3, 6) |
+| 6 | What it decides | **FRESH HELPS: fresh deals become the default for continuations; NO MEASURED READING: fresh deals as a convention, no claim; and whatever S reads, sigma_train's CI lower end >= 0.10 sends the next passes to fixed-checkpoint or large-effect tests with the budget line's copy counts** | As recommended (plan section 4) |
+| 7 | The late money | **Decided after facts (b): a fixed-checkpoint test-time rule on the shop13c finals only if the facts show a spend that stays useful; else recorded as a finding** | Pending facts (b) |
+| 8 | Obelisk (standing owner item) | **No build; the tracking line in every readout**; a build | As recommended (no exposure change: 38-43 of 6,000 fresh AO games hold it in shop18) |
