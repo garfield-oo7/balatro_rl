@@ -151,7 +151,7 @@ def load_cell(d: str, with_detail: bool = True) -> dict:
         vis, cur = [], {"ante": None, "planets": Counter(), "black_hole": 0, "tarots": 0, "joker_buys": 0,
                         "joker_sells": 0, "rerolls": 0, "planet_buys": 0}
         for r in evs:
-            a, act, key, st = r["action"], r["key"], r["set"], r["phase"]
+            act, key, st = r["action"], r["key"], r["set"]
             cur["ante"] = int(r["ante"])
             if act == "UseConsumable" and st == "Planet" or act == "PickPackCard" and st == "Planet":
                 cur["planets"][PLANET.get(key, key)] += 1
@@ -364,7 +364,7 @@ def analyse_board_cells(o: Out, cells: list, label: str, src: str, per_copy: boo
             if not b or "entry_board" not in b:
                 continue
             keys = " ".join(x["key"] for x in b["entry_board"])
-            if keys != r["board_after"]:
+            if keys != " ".join(x.split("/")[0] for x in r["board_after"].split()):   # board_after: key/edition
                 sv["keys_differ"] += 1
                 continue
             f = snapshot(c, s, bno)
