@@ -1,0 +1,96 @@
+{
+ "cells": {
+  "shop13c_s1+ov2+shopLH2AO": {
+   "agent": "shop13c_s1+ov2",
+   "arm": "LH2AO",
+   "blinds": {
+    "976000": 14,
+    "976001": 9,
+    "976002": 14,
+    "976003": 11,
+    "976004": 13,
+    "976005": 14,
+    "976006": 14,
+    "976007": 13,
+    "976008": 12,
+    "976009": 18
+   },
+   "copy": 1,
+   "failures": {
+    "loophole": [],
+    "pins": [],
+    "validity": []
+   },
+   "games": 10,
+   "identity_sha256": "ec85bf1ddf486046e384627d8b29e2665f9bffb3570ab86caf5ed61ca9cd53da",
+   "model_sha256": "164f0d2cc0358cbb461d181a39eacd54ff9136a05db58c9041a531fd376eaa20",
+   "seconds": 420.64395745901857
+  },
+  "shop13c_s1+ov2+shopLH2AOa4": {
+   "agent": "shop13c_s1+ov2",
+   "arm": "LH2AOa4",
+   "blinds": {
+    "976000": 17,
+    "976001": 9,
+    "976002": 14,
+    "976003": 11,
+    "976004": 13,
+    "976005": 14,
+    "976006": 14,
+    "976007": 14,
+    "976008": 13,
+    "976009": 20
+   },
+   "copy": 1,
+   "failures": {
+    "loophole": [],
+    "pins": [],
+    "validity": []
+   },
+   "games": 10,
+   "identity_sha256": "b9e26eb451c5c84cfa5167dffe1c339c783b3ea7be431a4a09089774563505f5",
+   "model_sha256": "164f0d2cc0358cbb461d181a39eacd54ff9136a05db58c9041a531fd376eaa20",
+   "seconds": 803.6310132511426
+  }
+ },
+ "copies": [
+  1
+ ],
+ "expected": {
+  "notes/decisions/rust_port/shop20/build/smoke_out/E20.json": "4a2c82017d90d3548771d33ec3a7cfaddbcb17e96c4aca4c0425b1ffdeb1a77e"
+ },
+ "gate_failures": {
+  "loophole": [],
+  "pins": [],
+  "prefix": [],
+  "validity": []
+ },
+ "gates": {
+  "loophole": true,
+  "pins": true,
+  "prefix": true,
+  "validity": true
+ },
+ "prefix": {
+  "1": {
+   "deals": 10,
+   "ended_before_ante4": 0,
+   "failures": 0,
+   "reached_ante4": 10
+  }
+ },
+ "results": [
+  {
+   "path": "/Users/garfield007/jru/shop20_work/smoke_games_976000/results.json",
+   "sha256": "7e2ad0e5ca40754f0fa3d37dbcf10b814d0ded561affcc9ea175b406bc1ceb4b"
+  }
+ ],
+ "seeds": [
+  976000,
+  976010
+ ],
+ "status": "PASS",
+ "structure_failures": [],
+ "test_block": true,
+ "tool": "shop20_check validity"
+}

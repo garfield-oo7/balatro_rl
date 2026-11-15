@@ -1,0 +1,122 @@
+{
+ "bound": 0.15,
+ "copies": [
+  1
+ ],
+ "descriptive": {
+  "1": {
+   "LH2AO": {
+    "ante4_boss": {
+     "beaten": 8,
+     "reached": 9
+    },
+    "games": 10,
+    "games_changed_at_ante4": 0,
+    "lh_changed": {
+     "ante4": 0,
+     "ante5plus": 67
+    },
+    "lh_decisions": {
+     "ante4": 0,
+     "ante5plus": 105
+    },
+    "lh_seconds_per_game": 37.9957,
+    "lh_stepped_aside": 12,
+    "mean_blinds": 13.2,
+    "mr_bones_saves": 0,
+    "seconds_per_game": 42.064395745901855,
+    "wins": 0,
+    "wins_deals": []
+   },
+   "LH2AOa4": {
+    "ante4_boss": {
+     "beaten": 8,
+     "reached": 9
+    },
+    "games": 10,
+    "games_changed_at_ante4": 10,
+    "lh_changed": {
+     "ante4": 57,
+     "ante5plus": 77
+    },
+    "lh_decisions": {
+     "ante4": 86,
+     "ante5plus": 125
+    },
+    "lh_seconds_per_game": 75.9453,
+    "lh_stepped_aside": 23,
+    "mean_blinds": 13.9,
+    "mr_bones_saves": 0,
+    "seconds_per_game": 80.36310132511426,
+    "wins": 0,
+    "wins_deals": []
+   }
+  }
+ },
+ "gates": {
+  "loophole": true,
+  "pins": true,
+  "prefix": true,
+  "validity": true
+ },
+ "inputs": {
+  "/Users/garfield007/jru/shop20_work/smoke_games_976000/results.json": "7e2ad0e5ca40754f0fa3d37dbcf10b814d0ded561affcc9ea175b406bc1ceb4b",
+  "notes/decisions/rust_port/shop20/build/smoke_out/validity.json": "79c9f36415abbf65890714ada22923c87c16e837681291046620476d9a736aa4"
+ },
+ "issued": false,
+ "n_deals": 10,
+ "obelisk": {
+  "LH2AO": {
+   "per_copy": [
+    "shop13c_s1+ov2+shopLH2AO: games 0 | Antes 1-5: hands 0 reset n/a lead>=6 n/a >=10 n/a | Ante 6+: hands 0 reset n/a lead>=6 n/a >=10 n/a",
+    "shopLH2AO Obelisk xMult on board (entry+end readings, pooled): n 0 mean nan share>=x2 n/a"
+   ],
+   "pooled": [
+    "shopLH2AO: games holding Obelisk 0 (1 copies); Obelisk hands 0; most-played n/a (same antes without n/a); lead>=6 n/a, >=10 n/a"
+   ]
+  },
+  "LH2AOa4": {
+   "per_copy": [
+    "shop13c_s1+ov2+shopLH2AOa4: games 0 | Antes 1-5: hands 0 reset n/a lead>=6 n/a >=10 n/a | Ante 6+: hands 0 reset n/a lead>=6 n/a >=10 n/a",
+    "shopLH2AOa4 Obelisk xMult on board (entry+end readings, pooled): n 0 mean nan share>=x2 n/a"
+   ],
+   "pooled": [
+    "shopLH2AOa4: games holding Obelisk 0 (1 copies); Obelisk hands 0; most-played n/a (same antes without n/a); lead>=6 n/a, >=10 n/a"
+   ]
+  }
+ },
+ "primary": {
+  "P": 0.7,
+  "antes_1_3": 0.0,
+  "copies": [
+   {
+    "better": 4,
+    "copy": 1,
+    "d": 0.7,
+    "h": 0.6565918739132314,
+    "mean_x": 13.9,
+    "mean_y": 13.2,
+    "same": 6,
+    "worse": 0
+   }
+  ],
+  "exposure": {
+   "copies": {
+    "1": 10
+   },
+   "met": true,
+   "min_games": 2,
+   "of": 10
+  },
+  "h": 0.6565918739132314,
+  "lower": 0.043408126086768584,
+  "n": 10,
+  "route": [],
+  "sd": 1.0593499054713802,
+  "upper": 1.3565918739132314,
+  "verdict": null
+ },
+ "test_block": true,
+ "tool": "shop20_check readout",
+ "z": 1.96
+}
