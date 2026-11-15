@@ -113,7 +113,34 @@ def lh_config(arm: str) -> dict[str, Any]:
     if v is not None:
         return lhr.config_v2_variant(*v)
     return lhr.config_v2() if ARMS[arm].get("lh") == 2 else lhr.config()
-LHK_CONFIG = {"version": 1, "play": "LH's exact slot",
+
+
+# shop20 (shop20_plan.md sections 2 and 7): the primary block 951000-951799 is reserved for the production run
+# (LH2AOa4 vs LH2AO, notes/decisions/rust_port/shop20/results/pipeline.sh). Any arm on any of its deals is refused unless
+# SHOP20_PRODUCTION_ENV is "1", which only `rust_shop_panel.py --shop20-production` sets.
+SHOP20_RESERVED = (951000, 951799)
+SHOP20_PRODUCTION_ENV = "SHOP20_PRODUCTION"
+SHOP20_ARMS = ("LH2AO", "LH2AOa4")
+
+
+class Shop20ReservedDeal(SystemExit):
+    """A shop20 reserved deal requested without the production flag."""
+
+
+def shop20_reserved(seed: int) -> bool:
+    return SHOP20_RESERVED[0] <= int(seed) <= SHOP20_RESERVED[1]
+
+
+def check_shop20_deal(seed: int) -> None:
+    """Every arm, every game (ShopController.start) and the panel's pre-check: refuse a shop20 reserved deal unless the
+    production flag set the environment."""
+    import os
+    if shop20_reserved(seed) and os.environ.get(SHOP20_PRODUCTION_ENV) != "1":
+        raise Shop20ReservedDeal(f"deal {seed} is reserved for the shop20 production run ({SHOP20_RESERVED[0]}-"
+                                 f"{SHOP20_RESERVED[1]}); only rust_shop_panel.py --shop20-production may play it")
+
+
+LHK_CONFIG ={"version": 1, "play": "LH's exact slot",
               "discard": "the network's discard if it chose one, else its most probable legal discard (policy "
                          "distribution under the mask, legal Discard slots, LH's forced-card filter)",
               "aside": "the network's choice"}
@@ -601,7 +628,8 @@ class ShopController:
 
     def start(self, seed: int) -> None:
         self.__init__(self.arm, self.th, native=self.native, control=self.control, switched=self.switched)
-        if self.aov:                                   # shop19: reserved blocks only with the production flag
+        check_shop20_deal(seed)                        # shop20: the reserved block, every arm
+        if self.aov:                                  # shop19: reserved blocks only with the production flag
             vr.check_deal(seed)
         self.episode_seed = seed
         if self.lh_player is not None:

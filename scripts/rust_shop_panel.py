@@ -556,10 +556,20 @@ def main() -> None:
                    "sort_ids; no valuation) into results and offers.csv")
     p.add_argument("--aov-production", action="store_true", help="shop19: allow arm AOV on its reserved deals "
                    "(950000-950999, 970000-971999); the production run only")
+    p.add_argument("--shop20-production", action="store_true", help="shop20: allow deals 951000-951799 (arms LH2AO "
+                   "and LH2AOa4 only, deals inside the block only); notes/decisions/rust_port/shop20/results/pipeline.sh")
     args = p.parse_args()
     if args.aov_production:                            # shop19: read by voucher_rule.check_deal in every worker
         import voucher_rule as vr
         os.environ[vr.PRODUCTION_ENV] = "1"
+    import rust_scripted_shop as rss
+    if args.shop20_production:                         # shop20: read by rss.check_shop20_deal in every worker
+        lo, hi = rss.SHOP20_RESERVED
+        if set(args.arms) - set(rss.SHOP20_ARMS) or not (lo <= args.seed_offset and args.seed_offset + args.seeds - 1 <= hi):
+            raise SystemExit(f"--shop20-production: arms {rss.SHOP20_ARMS} on deals {lo}-{hi} only")
+        os.environ[rss.SHOP20_PRODUCTION_ENV] = "1"
+    for s in range(args.seed_offset, args.seed_offset + args.seeds):   # shop20: refuse the reserved block before any game
+        rss.check_shop20_deal(s)
     if args.record_from:                               # shop09 freeze r1.1: record an already validated results.json
         if not args.record:
             raise SystemExit("--record-from needs --record")
@@ -568,7 +578,6 @@ def main() -> None:
         return
     if args.fresh and (not args.out or Path(args.out).exists()):
         raise SystemExit(f"--fresh needs a new --out directory ({args.out} exists or is not given)")
-    import rust_scripted_shop as rss
     if any(rss.ARMS[a].get("aov") for a in args.arms):   # shop19 AOV: refuse reserved deals before any game
         import voucher_rule as vr
         for s in range(args.seed_offset, args.seed_offset + args.seeds):
