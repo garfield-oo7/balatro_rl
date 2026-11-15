@@ -1,0 +1,33 @@
+shop19 AM1 readout: voucher arm AOV vs AO on the shop13c finals (+ov2), greedy, deals 970000..970999
+inputs: notes/decisions/rust_port/shop19/results/out/aov_validity.json 2ffccaf8fd4a81b9, notes/decisions/rust_port/shop19/results/out/aov970000/results.json 3fd4c9bff8e70811
+Primary (AM1; k = 1, z = 1.96, 95%): V = AOV minus AO, deal-paired, blinds beaten; deal uncertainty over 1000 deals for these three fixed copies
+   copy 1: AOV 14.403 vs AO 14.518; d -0.115 +/- 0.144 (CI -0.259 to +0.029); better 163 / worse 184 / same 653; wins 15 vs 12
+   copy 2: AOV 14.336 vs AO 14.249; d +0.087 +/- 0.131 (CI -0.044 to +0.218); better 181 / worse 143 / same 676; wins 15 vs 12
+   copy 3: AOV 14.388 vs AO 14.390; d -0.002 +/- 0.141 (CI -0.143 to +0.139); better 148 / worse 135 / same 717; wins 18 vs 23
+   V (copies-mean per deal, 1000 deals): -0.010 +/- 0.088 (CI -0.098 to +0.078) (unrounded lower -0.09845233248359513, upper 0.07845233248359511)
+   Antes 1-4: +0.002 +/- 0.014 (CI -0.012 to +0.016); Ante 5+: -0.012 +/- 0.083 (CI -0.095 to +0.071)
+   exposure gate (every copy >= 50% of AOV games with a rule redemption): MET; copy 1 736/1000 (74%), copy 2 692/1000 (69%), copy 3 659/1000 (66%)
+   across-copy sd of the per-copy d: 0.101
+   VERDICT V: NO MEASURED READING
+   route (AM1 'Decides'; with a clean loophole review): vouchers set aside for the fixed agents (upper end below +0.10)
+Descriptive (counts, no CIs):
+   copy 1: redemptions 1299 (1.30 per game; {0: 264, 1: 353, 2: 242, 3: 108, 4: 27, 5: 6}); wins AOV 15 vs AO 12; agent's own redemptions 0; missed 0
+      by ante {2: 6, 3: 238, 4: 386, 5: 341, 6: 209, 7: 93, 8: 26}; by key {'v_glow_up': 10, 'v_grabber': 155, 'v_hone': 163, 'v_nacho_tong': 21, 'v_observatory': 10, 'v_overstock_norm': 144, 'v_overstock_plus': 12, 'v_planet_merchant': 134, 'v_planet_tycoon': 8, 'v_recyclomancy': 7, 'v_reroll_glut': 8, 'v_reroll_surplus': 153, 'v_tarot_merchant': 157, 'v_tarot_tycoon': 9, 'v_telescope': 158, 'v_wasteful': 150}
+      dollars at shop entry (mean / median): all AOV 36.5 / 27 (14388 visits) vs AO 41.7 / 30 (14506 visits); antes_1_4 AOV 23.4 / 17 (10357 visits) vs AO 24.9 / 17 (10359 visits); ante_5plus AOV 70.0 / 67 (4031 visits) vs AO 83.9 / 81 (4147 visits)
+   copy 2: redemptions 1263 (1.26 per game; {0: 308, 1: 312, 2: 232, 3: 110, 4: 33, 5: 5}); wins AOV 15 vs AO 12; agent's own redemptions 0; missed 0
+      by ante {2: 5, 3: 240, 4: 374, 5: 331, 6: 191, 7: 89, 8: 33}; by key {'v_glow_up': 12, 'v_grabber': 144, 'v_hone': 167, 'v_nacho_tong': 14, 'v_observatory': 9, 'v_overstock_norm': 143, 'v_overstock_plus': 10, 'v_planet_merchant': 137, 'v_planet_tycoon': 7, 'v_recyclomancy': 9, 'v_reroll_glut': 10, 'v_reroll_surplus': 136, 'v_tarot_merchant': 150, 'v_tarot_tycoon': 10, 'v_telescope': 154, 'v_wasteful': 151}
+      dollars at shop entry (mean / median): all AOV 36.4 / 27 (14321 visits) vs AO 41.6 / 29 (14237 visits); antes_1_4 AOV 23.9 / 17 (10284 visits) vs AO 25.4 / 17 (10284 visits); ante_5plus AOV 68.4 / 67 (4037 visits) vs AO 83.6 / 82 (3953 visits)
+   copy 3: redemptions 1166 (1.17 per game; {0: 341, 1: 315, 2: 220, 3: 90, 4: 29, 5: 5}); wins AOV 18 vs AO 23; agent's own redemptions 0; missed 0
+      by ante {2: 7, 3: 181, 4: 322, 5: 321, 6: 208, 7: 100, 8: 27}; by key {'v_glow_up': 8, 'v_grabber': 139, 'v_hone': 151, 'v_nacho_tong': 16, 'v_observatory': 10, 'v_overstock_norm': 126, 'v_overstock_plus': 9, 'v_planet_merchant': 124, 'v_planet_tycoon': 5, 'v_recyclomancy': 9, 'v_reroll_glut': 6, 'v_reroll_surplus': 130, 'v_tarot_merchant': 147, 'v_tarot_tycoon': 12, 'v_telescope': 142, 'v_wasteful': 132}
+      dollars at shop entry (mean / median): all AOV 34.1 / 25 (14370 visits) vs AO 39.3 / 27 (14367 visits); antes_1_4 AOV 22.3 / 17 (10260 visits) vs AO 23.6 / 17 (10254 visits); ante_5plus AOV 63.5 / 60 (4110 visits) vs AO 78.6 / 75 (4113 visits)
+Obelisk tracking line (standing owner item; shop16_check's code):
+   shopAO: games holding Obelisk 20 (3 copies); Obelisk hands 214; most-played 0.24 (same antes without 0.38); lead>=6 0.00, >=10 0.00
+   shop13c_s1+ov2+shopAO: games 2 | Antes 1-5: hands 14 reset 0.29 lead>=6 0.00 >=10 0.00 | Ante 6+: hands 0 reset n/a lead>=6 n/a >=10 n/a
+   shop13c_s2+ov2+shopAO: games 10 | Antes 1-5: hands 89 reset 0.24 lead>=6 0.01 >=10 0.00 | Ante 6+: hands 33 reset 0.15 lead>=6 0.00 >=10 0.00
+   shop13c_s3+ov2+shopAO: games 8 | Antes 1-5: hands 73 reset 0.29 lead>=6 0.00 >=10 0.00 | Ante 6+: hands 5 reset 0.20 lead>=6 0.00 >=10 0.00
+   shopAO Obelisk xMult on board (entry+end readings, pooled): n 220 mean 1.54 share>=x2 0.12
+   shopAOV: games holding Obelisk 21 (3 copies); Obelisk hands 231; most-played 0.26 (same antes without 0.38); lead>=6 0.00, >=10 0.00
+   shop13c_s1+ov2+shopAOV: games 3 | Antes 1-5: hands 32 reset 0.31 lead>=6 0.00 >=10 0.00 | Ante 6+: hands 0 reset n/a lead>=6 n/a >=10 n/a
+   shop13c_s2+ov2+shopAOV: games 10 | Antes 1-5: hands 90 reset 0.23 lead>=6 0.01 >=10 0.00 | Ante 6+: hands 29 reset 0.14 lead>=6 0.00 >=10 0.00
+   shop13c_s3+ov2+shopAOV: games 8 | Antes 1-5: hands 80 reset 0.30 lead>=6 0.00 >=10 0.00 | Ante 6+: hands 0 reset n/a lead>=6 n/a >=10 n/a
+   shopAOV Obelisk xMult on board (entry+end readings, pooled): n 232 mean 1.55 share>=x2 0.14
