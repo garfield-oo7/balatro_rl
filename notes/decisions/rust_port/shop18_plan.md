@@ -117,3 +117,12 @@ the ratio ranking, not LH's search. Named for Sol at the result review; no secon
 - Next-pass view (Sol, built-in advisor to follow): Round 20 weighs the late-game money (testable first as a fixed-
   checkpoint evaluation rule, free of training variance) against a training-replication study; another teacher round
   needs a new mechanism.
+- **Correction to the shop18d reading (coordinator, built-in advisor, 15 Nov 2026 after Sol result r1):** training deals are
+  named `TRAIN{seed}x<i>_<counter>` (`scripts/train_ppo_baseline.py:584,592`; manifests `seed_in_prefix: true`) and every
+  continuation starts the counter at 0 (shop12 plan section 3). shop18c and shop18t (seed K) therefore replayed the deals
+  their lineage already trained on in every earlier continuation; shop18d (seed K+10) trained on fresh deals. shop18d -
+  shop18c (+0.252 +/- 0.129) is seed **plus** a fresh training-deal stream, not training luck alone; this pass cannot
+  separate the two. Sol's interpretation assumed seed-only. P is unaffected (t and c share the stream). The scope lesson
+  stands (the deal interval does not cover training variability). Round 20's first question: noise or stream (plain
+  continuations from the shop13c finals on more fresh-stream seeds, 21 min per wave plus AO-speed evaluation). No base
+  is promoted on 920000-921999 (now spent), shop18d included.
