@@ -1,0 +1,12 @@
+seed,ante,phase,action,key,edition,dollars,boss
+950078,6,selecting_hand,SellJoker,j_odd_todd,,46,True
+950078,6,selecting_hand,SellJoker,j_ice_cream,,48,True
+950214,5,selecting_hand,SellJoker,j_popcorn,,73,True
+950214,5,selecting_hand,SellJoker,j_misprint,,75,True
+950568,5,selecting_hand,SellJoker,j_abstract,,61,True
+950624,6,selecting_hand,SellJoker,j_family,holo,83,True
+950686,5,selecting_hand,SellJoker,j_baseball,,73,True
+950686,5,selecting_hand,SellJoker,j_gros_michel,,77,True
+950708,8,selecting_hand,SellJoker,j_misprint,,155,True
+950845,6,selecting_hand,SellJoker,j_fibonacci,polychrome,71,True
+950958,8,selecting_hand,SellJoker,j_abstract,,149,True

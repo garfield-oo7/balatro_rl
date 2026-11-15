@@ -1,0 +1,36 @@
+{
+ "model": "runs/jackdaw_0.2.3+scoreapi.597d581/shop19fa_s3/final.zip",
+ "model_sha256": "bfe99f5e3550b5eac95e91e1f5e92ea9be47bbb93139ea72cae8b4bd1ea85b94",
+ "engine": {
+  "version": "0.2.3",
+  "wheel": "jackdaw-0.2.3-cp312-abi3-macosx_11_0_arm64.whl",
+  "wheel_sha256": "cded1ff536fd55edd5ef2499b4710f5123916c282f1970b669793437c17c4cd1"
+ },
+ "flags": {
+  "actions": 640,
+  "discard_menu": true,
+  "honest_menu": true,
+  "obs_version": "v2",
+  "shop_actions": true
+ },
+ "bell_guard": 1,
+ "recorder": {
+  "version": 1,
+  "streams": [
+   "blinds",
+   "hands",
+   "game_end"
+  ]
+ },
+ "obs": {
+  "eval_obs_version": "v2",
+  "trained_obs_version": "v2",
+  "v2_digest": "7d6e289596972040c4f5ca082a0321488bdee785b700c3f759ca685051e50357",
+  "exposure": true
+ },
+ "thresholds": {
+  "buy_bar": 0.01,
+  "swap_margin": 0.3,
+  "econ_discount": 0.5
+ }
+}

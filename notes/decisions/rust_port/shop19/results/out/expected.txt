@@ -1,0 +1,1 @@
+expected identities written: notes/decisions/rust_port/shop19/results/out/E19.json (sha256 c29527177ed8aaffcc16f46a12de3db318ef400590a8a81a25d20fb3a7d714fc); 24 agents, 48 cells

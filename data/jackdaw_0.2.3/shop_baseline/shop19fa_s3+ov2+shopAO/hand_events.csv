@@ -1,0 +1,9 @@
+seed,ante,phase,action,key,edition,dollars,boss
+100090,5,selecting_hand,SellJoker,j_abstract,,67,True
+100090,5,selecting_hand,SellJoker,j_green_joker,,69,True
+100208,4,selecting_hand,SellJoker,j_odd_todd,,29,False
+100208,4,selecting_hand,SellJoker,j_ramen,,31,False
+100221,4,selecting_hand,SellJoker,j_burglar,negative,54,True
+100221,4,selecting_hand,SellJoker,j_ancient,,59,True
+100239,6,selecting_hand,UseConsumable,c_chariot,,80,True
+100259,4,selecting_hand,SellJoker,j_jolly,,55,True

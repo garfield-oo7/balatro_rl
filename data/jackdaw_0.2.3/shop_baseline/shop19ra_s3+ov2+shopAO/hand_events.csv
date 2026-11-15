@@ -1,0 +1,6 @@
+seed,ante,phase,action,key,edition,dollars,boss
+100090,5,selecting_hand,SellJoker,j_fibonacci,,61,True
+100141,6,selecting_hand,SellJoker,j_banner,,111,True
+100145,6,selecting_hand,SellJoker,j_shoot_the_moon,,50,True
+100221,5,selecting_hand,UseConsumable,c_sun,,65,True
+100238,7,selecting_hand,SellJoker,j_loyalty_card,holo,56,True
