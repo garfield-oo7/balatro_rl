@@ -23,13 +23,13 @@ Manifests (grep of `seed`, `seed_in_prefix`, `init_from`): shop03_sK <- shop02_s
 shop10v_sK <- shop04c_sK; shop12c_sK <- shop10v_sK; shop13c_sK <- shop12c_sK; shop18c_sK <- shop13c_sK; all seed K,
 all `seed_in_prefix: true`, 5 envs. (shop02's manifest is not on the Mac; not needed for the argument.)
 - A +1M continuation at 5 envs plays about 200k steps per env, about 1,800 episodes per env at about 110 steps per
-  game. So deals `TRAIN{K}x{i}_0` to about `_1800` were trained on in each of at least five continuations before
+  game. So deals `TRAIN{K}x{i}_1` to about `_1800` (the first reset plays a numeric seed) were trained on in each of at least five continuations before
   shop18c replayed them a sixth time. shop18d_sK trained on `TRAIN{K+10}x{i}_*`, deals its lineage never saw.
 
 ## 3. What shop18 can and cannot say (fresh block 920000-921999, AO, 2,000 deals; readout.txt)
 | | copy 1 | copy 2 | copy 3 | mean | sd across copies |
 |---|---|---|---|---|---|
-| shop18d - shop18c (seed + stream) | +0.312 | +0.544 | -0.101 | +0.252 | 0.327 |
+| shop18d - shop18c (training stream only; PPO seed shared, section 1) | +0.312 | +0.544 | -0.101 | +0.252 | 0.327 |
 | shop18t - shop18c (teacher, same seed and stream) | -0.314 | +0.385 | +0.120 | +0.064 | 0.353 |
 - Each per-copy difference carries a deal half-width of about +/-0.21 (SE about 0.105). If only deal noise moved the
   copies, their sd would be about 0.105; it is about 0.33-0.35 both times. The rest is training-copy variability:
@@ -63,11 +63,13 @@ all `seed_in_prefix: true`, 5 envs. (shop02's manifest is not on the Mac; not ne
 
 - What any size reads well: the training-copy sd itself (within-cell spread, 14-26 degrees of freedom), which is the
   number every later recipe test needs. With sd 0.25 per copy, a recipe claim of +0.15 at 80% power needs about
-  2 x (1.96 + 0.84)^2 x 0.25^2 / 0.15^2 = 44 copies per arm (Sol r1's illustrative figure, now from the data).
+  2 x (1.96 + 0.84)^2 x 0.25^2 / 0.15^2 = 44 copies per arm (independent arms, normal approximation; an illustrative assumption, not measured. Sol's shop18
+  "44" was pairs at difference sd 0.352).
 
 ## 5. What the facts do not show
 - Whether training is bit-reproducible for a fixed seed and stream (no exact rerun exists in this lineage). The design
   does not need it: every new copy has its own PPO seed.
 - Whether replay hurts through overfitting the replayed deals or through anything else; the study measures only the
   net effect on fresh evaluation deals.
-- The per-copy sd 0.22 rests on 2 x 2 degrees of freedom; the study is what measures it.
+- A within-parent continuation sd: the 0.22 is an illustrative planning value that these data do not identify; the
+  study is what measures a copy-mean spread.
