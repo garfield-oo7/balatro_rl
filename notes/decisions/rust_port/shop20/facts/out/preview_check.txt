@@ -1,0 +1,44 @@
+== shop13c_s1+ov2 LH2AOpk: unmatched 0
+   ALL            preview clears   568  real short   15 (0.026)  median real/preview 0.708
+   bl_small       preview clears   244  real short    8 (0.033)  median real/preview 0.658
+   bl_big         preview clears   216  real short    5 (0.023)  median real/preview 0.654
+   bl_needle      preview clears     2  real short    1 (0.500)  median real/preview 0.755
+   bl_ox          preview clears     7  real short    1 (0.143)  median real/preview 0.708
+== shop13c_s1+ov2 LH2AOpk3: unmatched 0
+   ALL            preview clears   569  real short   18 (0.032)  median real/preview 0.730
+   bl_small       preview clears   240  real short    9 (0.037)  median real/preview 0.750
+   bl_big         preview clears   217  real short    6 (0.028)  median real/preview 0.673
+   bl_manacle     preview clears     9  real short    1 (0.111)  median real/preview 0.897
+   bl_needle      preview clears     2  real short    1 (0.500)  median real/preview 0.673
+   bl_serpent     preview clears     7  real short    1 (0.143)  median real/preview 0.844
+== shop13c_s2+ov2 LH2AOpk: unmatched 0
+   ALL            preview clears   597  real short   14 (0.023)  median real/preview 0.769
+   bl_small       preview clears   248  real short    7 (0.028)  median real/preview 0.766
+   bl_big         preview clears   226  real short    6 (0.027)  median real/preview 0.770
+   bl_serpent     preview clears     7  real short    1 (0.143)  median real/preview 0.772
+== shop13c_s2+ov2 LH2AOpk3: unmatched 0
+   ALL            preview clears   614  real short   14 (0.023)  median real/preview 0.817
+   bl_small       preview clears   252  real short    6 (0.024)  median real/preview 0.802
+   bl_big         preview clears   232  real short    6 (0.026)  median real/preview 0.770
+   bl_head        preview clears     9  real short    1 (0.111)  median real/preview 0.857
+   bl_serpent     preview clears     7  real short    1 (0.143)  median real/preview 0.814
+== shop13c_s3+ov2 LH2AOpk: unmatched 0
+   ALL            preview clears   609  real short   21 (0.034)  median real/preview 0.757
+   bl_big         preview clears   227  real short    8 (0.035)  median real/preview 0.773
+   bl_small       preview clears   250  real short    6 (0.024)  median real/preview 0.701
+   bl_needle      preview clears     1  real short    1 (1.000)  median real/preview 0.600
+   bl_head        preview clears    12  real short    1 (0.083)  median real/preview 0.764
+   bl_flint       preview clears    12  real short    1 (0.083)  median real/preview 0.636
+   bl_club        preview clears     9  real short    1 (0.111)  median real/preview 0.757
+   bl_wall        preview clears     4  real short    1 (0.250)  median real/preview 0.537
+   bl_mouth       preview clears     8  real short    1 (0.125)  median real/preview 0.895
+   bl_final_vessel preview clears     2  real short    1 (0.500)  median real/preview 0.945
+== shop13c_s3+ov2 LH2AOpk3: unmatched 0
+   ALL            preview clears   634  real short   23 (0.036)  median real/preview 0.792
+   bl_big         preview clears   237  real short   10 (0.042)  median real/preview 0.826
+   bl_small       preview clears   260  real short    8 (0.031)  median real/preview 0.599
+   bl_head        preview clears    12  real short    1 (0.083)  median real/preview 0.764
+   bl_club        preview clears    10  real short    1 (0.100)  median real/preview 0.757
+   bl_wall        preview clears     4  real short    1 (0.250)  median real/preview 0.600
+   bl_mouth       preview clears     8  real short    1 (0.125)  median real/preview 0.895
+   bl_final_vessel preview clears     2  real short    1 (0.500)  median real/preview 0.945
