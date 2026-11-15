@@ -1,0 +1,19 @@
+shop18t_s1+ov2: valid; games 300, masked 0, dead ends 0, truncated 0
+shop18t_s1+ov2+shopAO: valid; games 300, masked 0, dead ends 0, truncated 0
+shop18c_s1+ov2: valid; games 300, masked 0, dead ends 0, truncated 0
+shop18c_s1+ov2+shopAO: valid; games 300, masked 0, dead ends 0, truncated 0
+shop18d_s1+ov2: valid; games 300, masked 0, dead ends 0, truncated 0
+shop18d_s1+ov2+shopAO: valid; games 300, masked 0, dead ends 0, truncated 0
+shop18t_s2+ov2: valid; games 300, masked 0, dead ends 0, truncated 0
+shop18t_s2+ov2+shopAO: valid; games 300, masked 0, dead ends 0, truncated 0
+shop18c_s2+ov2: valid; games 300, masked 0, dead ends 0, truncated 0
+shop18c_s2+ov2+shopAO: valid; games 300, masked 0, dead ends 0, truncated 0
+shop18d_s2+ov2: valid; games 300, masked 0, dead ends 0, truncated 0
+shop18d_s2+ov2+shopAO: valid; games 300, masked 0, dead ends 0, truncated 0
+shop18t_s3+ov2: valid; games 300, masked 0, dead ends 0, truncated 0
+shop18t_s3+ov2+shopAO: valid; games 300, masked 0, dead ends 0, truncated 0
+shop18c_s3+ov2: valid; games 300, masked 0, dead ends 0, truncated 0
+shop18c_s3+ov2+shopAO: valid; games 300, masked 0, dead ends 0, truncated 0
+shop18d_s3+ov2: valid; games 300, masked 0, dead ends 0, truncated 0
+shop18d_s3+ov2+shopAO: valid; games 300, masked 0, dead ends 0, truncated 0
+validity (panel deals 100000..100299, 18 cells): PASS
