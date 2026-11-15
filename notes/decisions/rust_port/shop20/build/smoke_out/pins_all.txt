@@ -1,0 +1,8 @@
+copy 1: model runs/jackdaw_0.2.3+scoreapi.597d581/shop13c_s1/final.zip sha256 164f0d2cc0358cbb461d181a39eacd54ff9136a05db58c9041a531fd376eaa20 (pinned)
+copy 1: engine 0.2.3 jackdaw-0.2.3-cp312-abi3-macosx_11_0_arm64.whl sha256 cded1ff536fd55ed; obs v2/v2 digest 7d6e289596972040; LH2AO identity sha256 ec85bf1ddf486046 (= shop17 yes); lh LH2AO bd0097ece1bc51be from_ante 5, LH2AOa4 b9c3612b61f3d312 from_ante 4 to_ante 8; lh keys differing ['from_ante', 'to_ante', 'variant']
+copy 2: model runs/jackdaw_0.2.3+scoreapi.597d581/shop13c_s2/final.zip sha256 e0a25f7e0112ce558d0700d635a9a056391ad1c06aceb923a2cbbd2e1e174d02 (pinned)
+copy 2: engine 0.2.3 jackdaw-0.2.3-cp312-abi3-macosx_11_0_arm64.whl sha256 cded1ff536fd55ed; obs v2/v2 digest 7d6e289596972040; LH2AO identity sha256 2b69c7075e52a824 (= shop17 yes); lh LH2AO bd0097ece1bc51be from_ante 5, LH2AOa4 b9c3612b61f3d312 from_ante 4 to_ante 8; lh keys differing ['from_ante', 'to_ante', 'variant']
+copy 3: model runs/jackdaw_0.2.3+scoreapi.597d581/shop13c_s3/final.zip sha256 68de30e4347998cc0929ccb4fe9cd1202d3e400f49612e49aae8fd640087e7ce (pinned)
+copy 3: engine 0.2.3 jackdaw-0.2.3-cp312-abi3-macosx_11_0_arm64.whl sha256 cded1ff536fd55ed; obs v2/v2 digest 7d6e289596972040; LH2AO identity sha256 a0d71e180edf9627 (= shop17 yes); lh LH2AO bd0097ece1bc51be from_ante 5, LH2AOa4 b9c3612b61f3d312 from_ante 4 to_ante 8; lh keys differing ['from_ante', 'to_ante', 'variant']
+expected identities written: /Users/garfield007/jru/shop20_work/pins_all/E20.json (sha256 9e2f14f26d4157dc); 6 cells
+pins: PASS

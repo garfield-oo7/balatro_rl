@@ -1,0 +1,4 @@
+shop13c_s1+ov2: {'deals': 94, 'reached_ante4': 86, 'ended_before_ante4': 8, 'failures': 0}
+shop13c_s2+ov2: {'deals': 94, 'reached_ante4': 82, 'ended_before_ante4': 12, 'failures': 0}
+shop13c_s3+ov2: {'deals': 94, 'reached_ante4': 82, 'ended_before_ante4': 12, 'failures': 0}
+prefix probe LH2AO vs LH2AOa4only on 933000..933093: failures 0

@@ -20,11 +20,11 @@
      "ante4": 0,
      "ante5plus": 105
     },
-    "lh_seconds_per_game": 37.9957,
+    "lh_seconds_per_game": 43.3975,
     "lh_stepped_aside": 12,
     "mean_blinds": 13.2,
     "mr_bones_saves": 0,
-    "seconds_per_game": 42.064395745901855,
+    "seconds_per_game": 47.91558281248435,
     "wins": 0,
     "wins_deals": []
    },
@@ -43,11 +43,11 @@
      "ante4": 86,
      "ante5plus": 125
     },
-    "lh_seconds_per_game": 75.9453,
+    "lh_seconds_per_game": 83.5328,
     "lh_stepped_aside": 23,
     "mean_blinds": 13.9,
     "mr_bones_saves": 0,
-    "seconds_per_game": 80.36310132511426,
+    "seconds_per_game": 88.45259055001661,
     "wins": 0,
     "wins_deals": []
    }
@@ -60,8 +60,8 @@
   "validity": true
  },
  "inputs": {
-  "/Users/garfield007/jru/shop20_work/smoke_games_976000/results.json": "7e2ad0e5ca40754f0fa3d37dbcf10b814d0ded561affcc9ea175b406bc1ceb4b",
-  "notes/decisions/rust_port/shop20/build/smoke_out/validity.json": "79c9f36415abbf65890714ada22923c87c16e837681291046620476d9a736aa4"
+  "/Users/garfield007/jru/shop20_work/smoke_games_976000/results.json": "402e06b4001b9a6731b8936b13fb4b8cc0c523bc2a835f65bf70ba89e39e8c69",
+  "notes/decisions/rust_port/shop20/build/smoke_out/validity.json": "263591401d84335c99befa20e751602732175d7782f071cd4970cc9a67b9cddd"
  },
  "issued": false,
  "n_deals": 10,

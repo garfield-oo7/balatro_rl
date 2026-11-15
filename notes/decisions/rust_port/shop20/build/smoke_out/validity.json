@@ -24,7 +24,7 @@
    "games": 10,
    "identity_sha256": "ec85bf1ddf486046e384627d8b29e2665f9bffb3570ab86caf5ed61ca9cd53da",
    "model_sha256": "164f0d2cc0358cbb461d181a39eacd54ff9136a05db58c9041a531fd376eaa20",
-   "seconds": 420.64395745901857
+   "seconds": 479.15582812484354
   },
   "shop13c_s1+ov2+shopLH2AOa4": {
    "agent": "shop13c_s1+ov2",
@@ -50,7 +50,7 @@
    "games": 10,
    "identity_sha256": "b9e26eb451c5c84cfa5167dffe1c339c783b3ea7be431a4a09089774563505f5",
    "model_sha256": "164f0d2cc0358cbb461d181a39eacd54ff9136a05db58c9041a531fd376eaa20",
-   "seconds": 803.6310132511426
+   "seconds": 884.5259055001661
   }
  },
  "copies": [
@@ -82,7 +82,7 @@
  "results": [
   {
    "path": "/Users/garfield007/jru/shop20_work/smoke_games_976000/results.json",
-   "sha256": "7e2ad0e5ca40754f0fa3d37dbcf10b814d0ded561affcc9ea175b406bc1ceb4b"
+   "sha256": "402e06b4001b9a6731b8936b13fb4b8cc0c523bc2a835f65bf70ba89e39e8c69"
   }
  ],
  "seeds": [

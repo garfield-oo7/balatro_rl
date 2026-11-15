@@ -1,13 +1,14 @@
-2026-11-15T18:25:55Z start mode=smoke head=e4db3c1f dirty=0 deals 976000+10 copies 1
-2026-11-15T18:25:55Z models pinned: 164f0d2c e0a25f7e 68de30e4 
-2026-11-15T18:25:55Z pins pins: PASS; E20 4a2c82017d90d354
-2026-11-15T18:25:55Z games start workers=8 chunks=10 deals 976000+10 arms LH2AO LH2AOa4 agents shop13c_s1+ov2
-2026-11-15T18:29:52Z games exit=0 real 236.62
-2026-11-15T18:29:52Z results 7e2ad0e5ca40754f
-2026-11-15T18:29:53Z validity exit=0 gates: validity PASS, pins PASS, prefix PASS, loophole PASS
-2026-11-15T18:29:53Z prefix identity copy 1 (LH2AOa4 vs LH2AO, blind rows ante < 4 + first Ante 4 entry): holds on 10 deals (10 reach Ante 4, 0 end before it; failures 0)
-2026-11-15T18:29:53Z P: +0.700 +/- 0.657 (CI +0.043 to +1.357) (sd 1.0593; unrounded lower 0.043408126086768584, upper 1.3565918739132314)
-2026-11-15T18:29:53Z exposure gate (every copy >= 2 of 10 LH2AOa4 games with an Ante 4 LH row that changed the network's choice): MET; copy 1 10
-2026-11-15T18:29:53Z TEST BLOCK: no verdict and no route are taken
-2026-11-15T18:29:53Z copy 1 LH2AO s/game 42.1 (LH 38.0)
-2026-11-15T18:29:53Z copy 1 LH2AOa4 s/game 80.4 (LH 75.9)
+2026-11-15T18:38:25Z start mode=smoke head=7e1412b7 dirty=0 deals 976000+10 copies 1
+2026-11-15T18:38:25Z models pinned: 164f0d2c e0a25f7e 68de30e4 
+2026-11-15T18:38:26Z pins pins: PASS; E20 4a2c82017d90d354
+2026-11-15T18:38:26Z machine.py suggests 8 workers; WORKERS=12
+2026-11-15T18:38:26Z games start workers=12 chunks=10 deals 976000+10 arms LH2AO LH2AOa4 agents shop13c_s1+ov2
+2026-11-15T18:41:52Z games exit=0 real 205.89
+2026-11-15T18:41:52Z results 402e06b4001b9a67
+2026-11-15T18:41:53Z validity exit=0 gates: validity PASS, pins PASS, prefix PASS, loophole PASS
+2026-11-15T18:41:53Z prefix identity copy 1 (LH2AOa4 vs LH2AO, blind rows ante < 4 + first Ante 4 entry): holds on 10 deals (10 reach Ante 4, 0 end before it; failures 0)
+2026-11-15T18:41:53Z P: +0.700 +/- 0.657 (CI +0.043 to +1.357) (sd 1.0593; unrounded lower 0.043408126086768584, upper 1.3565918739132314)
+2026-11-15T18:41:53Z exposure gate (every copy >= 2 of 10 LH2AOa4 games with an Ante 4 LH row that changed the network's choice): MET; copy 1 10
+2026-11-15T18:41:53Z TEST BLOCK: no verdict and no route are taken
+2026-11-15T18:41:53Z copy 1 LH2AO s/game 47.9 (LH 43.4)
+2026-11-15T18:41:53Z copy 1 LH2AOa4 s/game 88.5 (LH 83.5)
