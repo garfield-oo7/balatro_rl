@@ -4,7 +4,7 @@ Usage: python scripts/shop20_preview_check.py RESULTS.json [RESULTS.json ...]
 
 Reads the peek arms' LH logs (fields `best_score`, `need`, `lh_type`) and the recorded `hands` stream of the same games.
 For every LH decision where LH plays (lh_type 0) and its preview of the best play reaches `need` (the preview says the
-blind clears with this hand), it finds the hand row with the same seed and step (or the next step) and compares the real
+blind clears with this hand), it finds the hand row with the same seed and the next step (hand rows carry step + 1) and compares the real
 total with the preview. Prints counts per arm and per blind key: previews that cleared, real hands that fell short, and
 the median real/preview ratio among the shortfalls. Read-only; no games.
 """
@@ -32,7 +32,7 @@ def main(paths: list[str]) -> None:
                     bs = d.get("best_score")
                     if d.get("lh_type") != 0 or bs is None or bs < 0 or bs < d["need"]:
                         continue
-                    h = hands.get((d["seed"], d["step"])) or hands.get((d["seed"], d["step"] + 1))
+                    h = hands.get((d["seed"], d["step"] + 1))   # a hand row carries the step after its decision
                     if h is None:
                         unmatched += 1
                         continue
