@@ -36,6 +36,7 @@ import argparse
 import csv
 import json
 import math
+import os
 import sys
 import time
 from collections import Counter
@@ -217,6 +218,9 @@ def identity(model_path: str, flags: dict, arm: str = "A") -> dict:
     if rss.ARMS[arm].get("lh"):                                          # shop07 LH: the full lookahead configuration
         import lookahead_hand_rule as lhr
         out["lh"] = lhr.config_v2() if rss.ARMS[arm].get("lh") == 2 else lhr.config()
+    if rss.ARMS[arm].get("aov"):                                         # shop19 AOV (flag on only)
+        import voucher_rule as vr
+        out["aov"] = vr.CONFIG
     if rss.ARMS[arm].get("lh_kind"):                                     # shop18 LHK (flag on only)
         out["lh_kind"] = rss.LHK_CONFIG
     if rss.ARMS[arm].get("lh_shadow"):                                   # shop18 AOS (flag on only)
@@ -403,6 +407,8 @@ def summarize(res: dict) -> dict:
            if rss.ARMS[res["arm"]].get("lh_kind") else {}),                 # shop18 LHK only
         **({f"lhs_{k}": sum(r.get(f"lhs_{k}", 0) for r in rows) for k in rss.LHS_COUNTERS}
            if rss.ARMS[res["arm"]].get("lh_shadow") else {}),               # shop18 AOS only
+        **({k: sum(r.get(k, 0) for r in rows) for k in ("aov_redeems", "aov_missed")}
+           if rss.ARMS[res["arm"]].get("aov") else {}),                     # shop19 AOV only
         **{f"score_{k}": sum(r.get(f"score_{k}", 0) for r in rows) for k in rss.SCORE_CHECK},
         **({k: sum(r.get(k, 0) for r in rows) for k in ("exposure_decisions", "exposure_conditions", "exposure_diff_any",
                                                         "exposure_diff_core")}
@@ -545,7 +551,12 @@ def main() -> None:
                    "--record and the same --agents, --arms, --seeds and --seed-offset")
     p.add_argument("--offer-log", action="store_true", help="shop05: log every shop decision's offers (keys, costs, "
                    "sort_ids; no valuation) into results and offers.csv")
+    p.add_argument("--aov-production", action="store_true", help="shop19: allow arm AOV on its reserved deals "
+                   "(950000-950999, 970000-971999); the production run only")
     args = p.parse_args()
+    if args.aov_production:                            # shop19: read by voucher_rule.check_deal in every worker
+        import voucher_rule as vr
+        os.environ[vr.PRODUCTION_ENV] = "1"
     if args.record_from:                               # shop09 freeze r1.1: record an already validated results.json
         if not args.record:
             raise SystemExit("--record-from needs --record")
@@ -555,6 +566,10 @@ def main() -> None:
     if args.fresh and (not args.out or Path(args.out).exists()):
         raise SystemExit(f"--fresh needs a new --out directory ({args.out} exists or is not given)")
     import rust_scripted_shop as rss
+    if any(rss.ARMS[a].get("aov") for a in args.arms):   # shop19 AOV: refuse reserved deals before any game
+        import voucher_rule as vr
+        for s in range(args.seed_offset, args.seed_offset + args.seeds):
+            vr.check_deal(s)
     from machine import cap_torch_threads, resolve_workers
     args.workers = resolve_workers(args.workers)
     frozen = {rss.ARM_THRESHOLDS[a] for a in args.arms if rss.ARMS[a]["scripted"]}

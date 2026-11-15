@@ -39,6 +39,7 @@ import joker_order_rule as jor
 import lookahead_hand_rule as lhr
 import owner_habits_rule as ohr
 import shop_search_rule as sr
+import voucher_rule as vr
 from hand_combos import structural_combos
 
 HAND_TYPES = ["High Card", "Pair", "Two Pair", "Three of a Kind", "Straight", "Flush", "Full House", "Four of a Kind",
@@ -89,7 +90,10 @@ ARMS = {"A": dict(scripted=False, money=False), "B": dict(scripted=False, money=
         # exact slot for a play; for a discard the network's own discard (its choice if it discarded, else its most
         # probable legal discard). AOS: AO with LH labelling every routed decision (lh_sink) and never acting
         "LHK": dict(scripted=False, money=False, lh=2, ao=True, lh_kind=True),
-        "AOS": dict(scripted=False, money=False, lh=2, ao=True, lh_shadow=True)}
+        "AOS": dict(scripted=False, money=False, lh=2, ao=True, lh_shadow=True),
+        # shop19 (voucher_rule; shop19/build/voucher_checks.md): AO plus the redemption of a whitelisted voucher when
+        # dollars - price >= $25, at a shop decision before the model acts (a scripted step outside the cap)
+        "AOV": dict(scripted=False, money=False, ao=True, aov=True)}
 LHK_CONFIG = {"version": 1, "play": "LH's exact slot",
               "discard": "the network's discard if it chose one, else its most probable legal discard (policy "
                          "distribution under the mask, legal Discard slots, LH's forced-card filter)",
@@ -542,7 +546,9 @@ class ShopController:
         self.af_tracker = fbr.Tracker()                # shop06: AF counters per game (reset by start)
         self.ao = ARMS[arm].get("ao", False)
         self.ao_tracker = jor.Tracker()                # shop07: AO counters and firings per game (reset by start)
-        self.oh = ARMS[arm].get("oh", False)
+        self.aov = ARMS[arm].get("aov", False)          # shop19 AOV (absent: the old path)
+        self.aov_tracker = vr.Tracker()                # shop19: AOV redemptions and voucher offers per game
+        self.oh =ARMS[arm].get("oh", False)
         self.oh_tracker = ohr.Tracker(self.oh or True)   # shop14: OH counters and step log per game (reset by start);
                                                          # shop15: the arm's variant (True = OH)
         self.lh = ARMS[arm].get("lh", False)
@@ -574,6 +580,8 @@ class ShopController:
 
     def start(self, seed: int) -> None:
         self.__init__(self.arm, self.th, native=self.native, control=self.control, switched=self.switched)
+        if self.aov:                                   # shop19: reserved blocks only with the production flag
+            vr.check_deal(seed)
         self.episode_seed = seed
         if self.lh_player is not None:
             self.lh_player.start(seed)
@@ -1200,6 +1208,10 @@ def _play_seed(env, model, ctrl: ShopController, seed: int, events: list | None 
                 ctrl.rule_counts[rule_name] = ctrl.rule_counts.get(rule_name, 0) + 1
             if a_rule is not None:
                 decision = (a_rule, rule_name)
+        if decision is None and ctrl.aov and snap is not None:   # shop19 AOV: the voucher rule, before the model acts
+            a_v = ctrl.aov_tracker.decide(phase, snap.raw, mask, table, seed, steps, len(ctrl.visits))
+            if a_v is not None:
+                decision = (a_v, "AOV")
         if decision is not None:
             a, rule = decision
             assert mask[a], f"scripted shop chose an illegal action {table[a]} at seed {seed}"
@@ -1306,6 +1318,8 @@ def _play_seed(env, model, ctrl: ShopController, seed: int, events: list | None 
             if snap is not None:
                 if ctrl.af and phase in SHOP_PHASES and int(fa.action_type) == SELL_JOKER:
                     ctrl.af_tracker.note_sale(seed, steps, snap.raw, fa)
+                if ctrl.aov and phase == vr.PHASE and rule != "AOV" and int(fa.action_type) == vr.REDEEM:
+                    ctrl.aov_tracker.agent_redeemed(snap.raw, fa, len(ctrl.visits))   # shop19: the model's own redeem
                 ctrl.record_action(snap, phase, fa, rule)
                 if shadow is not None:
                     shadow.record_action(snap, phase, fa, "")
@@ -1325,7 +1339,15 @@ def _play_seed(env, model, ctrl: ShopController, seed: int, events: list | None 
         if swapped:
             swr.swap_before(seed, steps, len(ctrl.visits), int(snap.d["round_resets"]["ante"]), int(a), int(fa.entity_target),
                             _sids(snap))
+        aov_step = ctrl.aov and decision is not None and rule == "AOV"
+        if aov_step:                                     # shop19 AOV: a scripted step outside the cap, as AO's swaps
+            rw.env._inner._max_steps += 1                # noqa: SLF001 (play_seed restores the cap)
+            rw.scripted = True
         obs, _, term, trunc, info = env.step(int(a))
+        if aov_step:
+            rw.scripted = False
+            assert not (term or trunc), f"AOV: a redemption ended the episode (seed {seed}, step {steps}, {info})"
+            ctrl.aov_tracker.after(rs3.snapshot_of(rw.cache).raw)
         if trace is not None:
             trace.append((steps, int(a), rw.cache.game.state_hash()))
         if swapped:
@@ -1362,6 +1384,7 @@ def _play_seed(env, model, ctrl: ShopController, seed: int, events: list | None 
             **({**ctrl.ao_tracker.row_fields(), "engine_steps": steps, "rule_swaps": rule_swaps,
                 "agent_steps": int(info.get("run/agent_steps", -1)), "ao_log": ctrl.ao_tracker.firings}
                if (ctrl.ao or ao_null) else {}),
+            **(ctrl.aov_tracker.row_fields() if ctrl.aov else {}),                    # shop19 AOV only
             **({**ctrl.oh_tracker.row_fields(), "engine_steps": steps, "rule_swaps": rule_swaps,   # shop14 OH only
                 "agent_steps": int(info.get("run/agent_steps", -1)), "oh_log": ctrl.oh_tracker.log}
                if ctrl.oh else {}),
