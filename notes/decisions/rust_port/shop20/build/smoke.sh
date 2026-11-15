@@ -20,6 +20,14 @@ T="tests/test_shop20_check.py tests/test_shop20_arms.py tests/test_shop19_vouche
 /usr/bin/time -p $PE -m pytest -q -p no:cacheprovider $T > $O/pytest.txt 2>&1; rc=$?
 st "pytest exit=$rc $(grep -E 'passed|failed|error' $O/pytest.txt | tail -1) ($(grep '^real' $O/pytest.txt))"
 [ $rc -eq 0 ] || stop "unit tests ($O/pytest.txt)"
+# pins of all three copies (the smoke pipeline pins copy 1 only), to a scratch path
+$PE scripts/shop20_check.py pins --copies 1 2 3 --out $W0/pins_all/E20.json > $O/pins_all.txt 2>&1 || stop "pins 1-3 ($O/pins_all.txt)"
+st "pins copies 1-3: $(tail -1 $O/pins_all.txt)"
+# the prefix check's ended-before-Ante-4 branch on the facts games (read-only, no new deals)
+FG=~/jru/shop20_work/facts/games
+$PE notes/decisions/rust_port/shop20/build/prefix_probe.py $FG/inv1/results.json LH2AO $FG/inv2/results.json LH2AOa4only \
+    933000 94 > $O/prefix_probe.txt 2>&1 || stop "prefix probe ($O/prefix_probe.txt)"
+st "$(tail -1 $O/prefix_probe.txt); $(grep -o "'ended_before_ante4': [0-9]*" $O/prefix_probe.txt | tr '\n' ' ')"
 t0=$(date +%s)
 bash notes/decisions/rust_port/shop20/results/pipeline.sh smoke; rc=$?
 P=$W0/smoke_pipeline_status.txt

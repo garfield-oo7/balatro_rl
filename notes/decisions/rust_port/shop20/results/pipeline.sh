@@ -79,7 +79,14 @@ $PE scripts/shop20_check.py validity --results $G/results.json --expected $O/E20
     --copies $COPIES $TB > $O/validity.txt 2>&1; vrc=$?
 st "validity exit=$vrc $(grep '^gates:' $O/validity.txt | tail -1)"
 grep '^prefix identity' $O/validity.txt | while read -r l; do st "$l"; done
-# 5. readout (refuses an existing --out; GATE FAILED when a gate failed)
+# 5. readout (refuses an existing --out; GATE FAILED when a gate failed). A readout of another validity.json (an earlier
+# run's) is moved aside to <file>.stale_<UTC stamp>, never reported as this run's.
+VSHA=$(shasum -a 256 $O/validity.json | cut -d' ' -f1)
+if [ -s $O/readout.json ] && ! grep -q "$VSHA" $O/readout.json; then
+  TS=$(date -u +%Y%m%dT%H%M%SZ)
+  for x in readout.json readout.txt readout_stdout.txt; do [ -e $O/$x ] && mv $O/$x $O/$x.stale_$TS; done
+  st "readout of an earlier validity.json moved aside (.stale_$TS)"
+fi
 if [ ! -s $O/readout.json ]; then
   $PE scripts/shop20_check.py readout --results $G/results.json --validity $O/validity.json --out $O/readout.json \
       --copies $COPIES $TB > $O/readout_stdout.txt 2>&1 || stop "readout ($O/readout_stdout.txt)"
