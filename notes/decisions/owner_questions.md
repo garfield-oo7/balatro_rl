@@ -792,7 +792,8 @@ data:** every block played so far is seen (plan section 8); 950000-950999 has ne
 Facts that frame the round:
 - `--seed` sets both the PPO randomness and the training-deal prefix `TRAIN{seed}x`, with the deal counter from 0 in every
   continuation; lineage K used seed K from shop02 to shop13c, so seed-K continuations replay deals trained on in at least
-  five earlier continuations. shop18d (seed K+10) changed both.
+  five earlier continuations. shop18d (seed K+10) changed both. [Corrected 15 Nov 2026 after Sol plan r1: on a warm
+  start the PPO seed stays the parent's saved one, so shop18d changed the training deals only; shop19 added `--reseed`.]
 - shop18d - shop18c per copy +0.312 / +0.544 / -0.101 (sd 0.327) and shop18t - shop18c -0.314 / +0.385 / +0.120 (sd 0.353),
   against about 0.105 from deal noise alone: one continuation's mean moves about 0.22 around its recipe's mean. At the copy
   level shop18d - shop18c is t = 1.33 on 2 df.

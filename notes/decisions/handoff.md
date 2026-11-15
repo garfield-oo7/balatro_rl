@@ -1,3 +1,54 @@
+# Handoff (updated 15 Nov 2026 by the shop19 thread mcp:7e02acd3, close)
+
+## Current: shop19 CLOSED: training-deal stream NO MEASURED READING; training-copy spread 0.144; voucher arm NO MEASURED READING; next = shop20 (Round 21), its own thread
+- **Correction carried forward:** legacy warm starts (`--init-from`/`--resume`) restored the parent zip's PPO seed;
+  `--seed` changed only the training-deal prefix. So shop18d differed from shop18c in training deals only, and every
+  continuation in a lineage shared PPO seed K. New opt-in `--reseed` (and `--deal-seed N`) in `train_ppo_baseline.py`;
+  absent = legacy byte-identical. Each env's first reset plays a numeric seed; prefix deals start at `_1`.
+- Facts: `rust_port/shop19/facts/stream.md` (a), `money.md` (b; unseen 932000-932299: 0 vouchers redeemed at ~6,000 late
+  visits though affordable from surplus at ~90%; agent keeps 79% of its own late joker buys). Round 20 decided by
+  recommendation (`owner_questions.md`; Q7 voucher arm at 15:47 SGT). Plan `rust_port/shop19_plan.md` (sections 1-11;
+  9 = Sol plan r1 must-fixes, r2 AGREE; 10 = AM1 voucher arm frozen 16:16 SGT; 11 = results + Sol result r1 AGREE).
+- **Stream (18 new reseeded +1M copies from the shop13c finals, 3 per lineage x {replayed, fresh} stream, all done, 0
+  stops, 0 recoveries; fresh block 950000-950999, AO):** S = F - R **+0.039, 95% CI -0.109 to +0.187 (t 12): NO MEASURED
+  READING.** N: copy-mean sd s **0.144 (CI 0.103-0.237)**, sigma_train about 0.094 (descriptive). Budget for +0.15 at 80%
+  power: **15 copies per arm (40 at the CI upper end)**; 3 copies per arm read about +0.33. Fresh training deals stay a
+  convention for continuations (pass `--reseed` and a fresh seed), not a finding.
+- **Vouchers (AM1, fixed shop13c finals, block 970000-970999):** V = AOV - AO **-0.010 +/- 0.088: NO MEASURED READING**,
+  exposure met (66-74% of games); upper end < +0.10 -> vouchers set aside for the fixed agents (package scope).
+  Seven test-time shop arms now at or below zero.
+- Obelisk: 78-88 of 9,000 fresh AO games per stream; 20 / 21 of 3,000 AO / AOV; no exposure change, no build; the
+  tracking line stays in every readout.
+- Write-up: entry 59 (main `site/lab_notebook.html#shop19-noise-stream`; main e808fc8d / 0012b539 / 268e35c1), Rust card
+  shop19 table; branch README 2f0df1cf; both URLs HTTP 200 with shop19 (checked by this thread). The shop18 card and
+  README row still say "seed and stream" for shop18d; the correction lives in entry 59.
+- Costs measured: six waves of three +1M lanes 15:32-17:37 SGT (about 21 min each); 24,000 fresh AO games 2 h 52 min and
+  10,800 panel games 1 h 19 min (W=12); 6,000 AO/AOV games 44 min (W=12).
+- **Next (Sol result r1 next-pass view + this thread), Round 21 by recommendation:** stop small test-time shop variants.
+  One mechanistically justified **large-effect** change, with a facts stage showing it addresses a documented failure
+  (shop17: 51% of losses end with a discard unused, lost blinds reach a median 0.76 of target; LH headroom +0.38-0.40 on
+  fresh deals) before any training. A trained comparison must state its copy budget from s = 0.144 (3 copies/arm only
+  for effects near +0.33 or more); fixed-checkpoint tests when a new high-exposure mechanism exists. No repeat of the
+  teacher without a new mechanism. Never reward terms. Primer gap still open: 01_rl_primer.md 6.6 covers deal noise
+  only; training-copy variability (now measured) deserves a section.
+- Deals spent: panel 100000-100299, 900000-900499, 910000-910299, 920000-921999, 930000-930149, 931000-931049,
+  932000-932299, 941000-943599, 950000-950999, 960000-960009, 970000-970999, 975000-975029. Unseen: 922000-929999,
+  933000-940999, 944000-949999, 951000-959999, 961000-969999, 971000-974999, 976000+.
+- Tools: `scripts/shop19_check.py` (lanes, pins, expected, validity, record, readout incl. S/N/budget and the Obelisk line;
+  its diagnostics footer mixes blocks: label before quoting), `scripts/shop19_mac_lanes.sh`, `scripts/shop19_aov_check.py`,
+  `scripts/voucher_rule.py` (whitelist v1), arm AOV in `rust_scripted_shop.py` (`--aov-production` for reserved blocks),
+  `scripts/shop19_money_facts.py`, tests `test_shop19*.py`, `shop19/results/{pipeline,aov}.sh`.
+- Incidents: coordinator ran `python3 -c "pass"` in an ssh command inside read-only `~/jru/shop18_work/run` (zsh failed
+  first; nothing ran); coordinator's first AOV wait matched "stream pipeline ALLDONE" and woke early. Sub-agents: money
+  agent `sed -i` once and `awk > file` rewrites on Linux, files in Mac /tmp, one unwrapped launch (killed in seconds), scp
+  of a result bundle, one invalid discarded run; build agent one blocked foreground sleep, `sleep 1`/`sleep 5` inside ssh,
+  scp of smoke bundle back, an untested draft commit; write-up agent did not invoke technical-writing. No python on Linux
+  by anyone.
+- Machines: Mac `~/jru/shop19_work/run` (production clone: 18 shop19 finals, raw fresh/panel results.json, uncompressed
+  blinds.csv) and `~/jru/shop19_work/aov` (raw AOV results.json): **keep, read-only**. `~/jru/shop19_work/{build,money,
+  voucher,page_writeup}`: scratch (money/ holds the raw money-facts games). `~/jru/shop10_run`-`shop17_run`,
+  `~/jru/shop18_work/run` read-only; `~/jru/wt_launch` untouched. Heartbeat deleted at close.
+
 # Handoff (updated 15 Nov 2026 by the shop18 thread mcp:9ed59ae1, close)
 
 ## Current: shop18 CLOSED: teacher v2 (exact slots the network can see) NO MEASURED READING on fresh deals; plain-vs-plain continuations differ +0.252; next = shop19 (Round 20), its own thread

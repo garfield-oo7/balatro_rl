@@ -6,7 +6,8 @@ only the PPO seed and the training-deal stream vary.
 
 ## 1. Question and why it matters for the win rate
 shop18's two plain continuations from the same finals differed by +0.252 +/- 0.129 blinds (deal interval), but shop18d
-changed the PPO seed and the training deals together (facts (a) section 1), and at the copy level the gap is not
+changed the PPO seed and the training deals together [superseded by section 9 item 1: warm starts kept the parent
+PPO seed, so shop18d changed the training deals only] (facts (a) section 1), and at the copy level the gap is not
 distinguishable from zero (t = 1.33 on 2 df). Two readings lead to different work:
 - **Stream:** replaying the lineage's training deals (`TRAIN{K}x{i}_0..~1800`, trained on in at least five
   continuations) costs blinds. Then every continuation should train on fresh deals: a cheap recipe gain.
