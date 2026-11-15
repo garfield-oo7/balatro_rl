@@ -65,8 +65,8 @@ first difference is at that blind. Pooled over the copies; each row reads 910000
 
 Only Ante 5 Small has the same entry state in both arms. Its rate moves 0.980 -> 0.983 (910000) and 0.967 -> 0.983
 (930000). Later rows compare different survivor populations, because LH2AO carries weaker boards further. Ante 5
-Boss rises by +0.061 / +0.062 in both blocks. Ante 6-8 Boss differences are +0.04 or less and change sign between
-the blocks (930000: +0.021, -0.009, -0.029).
+Boss rises by +0.061 / +0.062 in both blocks. Ante 6-8 Boss differences are smaller: +0.038 / +0.047 / +0.006
+on 910000 and +0.021 / -0.009 / -0.029 on 930000.
 
 ## A2. Losses that end with a discard unused, and the shortfall (`out/records.txt`)
 
@@ -86,8 +86,8 @@ losses that remain are further short.
 
 **What LH did in LH2AO's lost blinds from Ante 5** (910000: 666 lost blinds; 930000: 354):
 - LH searched at least once: 536 (80%) / 289 (82%).
-- LH stepped aside at every decision (gate F / J, Stone suppression): 109 (16%) / 50 (14%). That is 758 / 337
-  decisions in total.
+- LH stepped aside at every decision (gate F / J, Stone suppression): 109 (16%) / 50 (14%). Over all these lost
+  blinds, LH stepped aside at 758 / 337 decisions.
 - LH acted but never searched (no discard left): 21 / 15.
 - In 328 / 200 of these lost blinds LH acted and the blind ended with a discard unused. LH's last searched choice was a
   play in all of them. That is forced: a loss that ends with discards left ends on a play. So in these blinds LH's
@@ -126,7 +126,7 @@ labelled decisions, plus 2,128 where LH stepped aside.
 |---|---|---|
 | all labels | 0.609 / 0.759 | 0.155 / 0.380 |
 | without tie and hopeless labels | 0.605 / 0.765 | 0.146 / 0.338 |
-| Ante 5 / 6 / 7 / 8, all labels | 0.63-0.57-0.57-0.62 / 0.76-0.77-0.75-0.77 | 0.16-0.15-0.14-0.14 / 0.37-0.39-0.39-0.37 |
+| Ante 5 / 6 / 7 / 8, all labels | 0.63-0.60-0.57-0.62 / 0.76-0.77-0.75-0.77 | 0.16-0.15-0.14-0.14 / 0.37-0.39-0.39-0.37 |
 
 **Where they differ** (network / LH, label kind), counts:
 - Same kind, different cards:
@@ -175,7 +175,8 @@ LH's highest reading at any decision of a lost blind (n 1,153; 50 had no estimat
 | [0.75, 1) | 201 |
 | 1 | 217 |
 
-At the first decision of a lost blind, LH reads a clear chance below 0.25 in 47% of the searched cases (515 / 1,091),
+A first reading of exactly 0 is not a verdict: 92 of the 345 blinds that LH first read at 0 were beaten by the network
+(27%). At the first decision of a lost blind, LH reads a clear chance below 0.25 in 47% of the searched cases (515 / 1,091),
 and 0.75 or more in 28% (301). Over the whole blind, 36% (394 / 1,103) never read above 0.25, and 38% (418) read 0.75
 or more at some point.
 
@@ -210,10 +211,14 @@ Checks:
 
 ### B2. Hand-play ceiling: LH v2 that peeks at the true draw order (DIAGNOSTIC, never a recorded row)
 
-Same search, same candidates, same rule. Only the draws differ: deterministic, the real next cards. This bounds any
-draws budget at the same depth and candidate sets. It is not a bound on wider keep-sets, on deeper search or on
-random joker effects. Because a 0/1 value ties every option at 0 when no line wins, and the rule then plays, pk can
-lose blinds that LH2AO wins.
+Same search, same candidates, same rule. Only the draws differ: deterministic, the real next cards. pk and pk3 are
+measured points of a peeking player, **not a ceiling**:
+- The peek saw a winning line in blinds it then lost (below).
+- A 0/1 value ties every option at 0 when no line wins, and the rule then plays where a random-draw search might
+  discard.
+- The peek does not search wider keep-sets or deeper.
+
+The ceiling for this search model lies above pk / pk3 by an amount these runs do not measure.
 
 | 150 deals | Arm - LH2AO | Arm - AO | Ante 5-8 clear per blind reached | wins / 450 |
 |---|---|---|---|---|
@@ -241,12 +246,34 @@ highest reading over the blind was 0.
 | a winning line was seen at some decision, yet the blind was lost | 101 (36%) | 132 (48%) |
 | no estimate (forced, no discard left) | 26 | 24 |
 
-The losses with a visible line are not explained by these logs. Candidates:
-- the search assumes it draws as many cards as were played;
-- independent scoring previews for random effects;
-- boss effects the copy does not model.
+The "no winning line" share falls from 55% to 43% between depth 2 and depth 3, so it has not converged with depth.
 
-They are not checked here.
+**How reliable the peek's readings are.** This joins the first LH row of each Ante 5+ blind (`best_value`; -1 =
+forced) with the blind's outcome. Each cell reads pk / pk3, pooled over the copies, from `out/games/*_LH2AOpk{,3}_{lh,blinds}.csv.gz`
+(zcat and awk on Linux, no job):
+
+| First reading of the blind | Beaten | Lost | Share lost |
+|---|---|---|---|
+| a winning line (value 1) | 1,494 / 1,549 | 90 / 116 | 5.7% / 7.0% |
+| no line (value 0) | 103 / 85 | 164 / 134 | 61% / 61% |
+| forced: the best play's honest score clears | 146 / 146 | 22 / 20 | 13% / 12% |
+| forced: no discard left | 16 / 16 | 4 / 4 | |
+
+Over the whole blind:
+- A line seen at any decision (value 1 or a forced clear): 1,749 beaten and 126 lost (6.7%) for pk; 1,786 and 155
+  (8.0%) for pk3.
+- No line at any decision: 10 beaten and 154 lost for pk; 10 and 119 for pk3.
+
+So a 0 at the first decision is often overturned later (39% of those blinds were beaten). A blind with no line at any
+decision was beaten 6-8% of the time.
+
+The "seen line, lost" blinds include 22 / 20 where the best play's honest preview cleared at the first decision and the
+blind was still lost. So part of the failures is the preview scoring above the real hand. By key, the "first read 1,
+lost" blinds for pk are Big 25, Small 10, Serpent 9, Eye 9, Pillar 6, Plant 5, Needle 4, Mouth 4, others 1-3. The
+cause is not traced here. Candidates:
+- the search assumes it draws as many cards as were played;
+- the scoring previews for random effects;
+- boss effects (The Serpent, The Eye) the copy does not model.
 
 ### B3. LH at Ante 4 only (replaces "from Ante 4 / Ante 1")
 
@@ -261,6 +288,9 @@ LH2AOa4only applies LH at Ante 4 only; the network plays from Ante 5. Its Ante 4
 | Ante 5-8 clear per blind reached | 0.823 | 0.827 | 0.835 |
 | mean blinds | 14.28 | 14.63 | 14.52 |
 
+- **Paired Ante 4 Boss** (same copy and deal; both games reached it): 20 where AO lost and a4only cleared, 7 the
+  reverse, 197 both cleared, 14 both lost. Another 9 pairs differ in reaching the blind. Read from
+  `out/games/*_{AO,LH2AOa4only}_blinds.csv.gz`.
 - a4only - AO: **+0.351 +/- 0.268** (per copy +0.564 / +0.266 / +0.223).
 - a4only - LH2AO: +0.103 +/- 0.315.
 - LH at Ante 4 costs 19-24 s per game (1,881 Ante 4 LH decisions in 282 games).
@@ -283,6 +313,7 @@ LH2AOa4only applies LH at Ante 4 only; the network plays from Ante 5. Its Ante 4
   s = 0.144). B's per-blind rates after Ante 5 Small compare different survivor populations. The A1 attribution of
   gain to the first differing blind is descriptive: a blind's fate also depends on money and board effects from
   earlier LH play.
+- **A4 is pooled only.** `shadow()` counts per copy but does not write the counts, so there are no per-copy A4 numbers.
 - **Pricing variants** (A3) gives time. The gain shares come from A1's attribution, not from run arms (except B3).
 
 ## Deals spent
@@ -309,8 +340,8 @@ All times UTC (SGT = UTC + 8).
 - Production `run.sh`, given a 110 min budget: 15:54:07-17:52:39, **118.5 min**. The parts:
   - inv1 (AO, LH2AO, pk, pk3, 150 deals): 75.0 min at W = 9.
   - inv2 (d4, a4only, 94 deals): 22.3 min at W = 10.
-  - inv3 (d16, 7 deals, 2 chunks): 21.2 min at W = 11. It overran the 763 s it was sized for because one chunk ran
-    long.
+  - inv3 (d16, 7 deals, 2 chunks): 21.2 min at W = 11. It overran the 763 s it was sized for: 7 deals in 2 chunks per copy
+    gave 6 serial jobs of about 3-4 games each for 11 workers, a case the sizing rule (85% use) did not model.
   - Readout: 4 s.
 - **Total: about 127 min of game wall time.** Adding the 32 min when only the test run occupied the Mac gives about
   159 min, above the 2.5 h cap.
@@ -332,7 +363,8 @@ All times UTC (SGT = UTC + 8).
 ## Tests
 
 At the final arm code (sha256 in `out/smoke/smoke2_status.txt`): 580 passed, 62 skipped, 2 failed
-(`out/smoke/pytest_summary.txt`). The two failures are stale registry assertions that this pass did not touch:
+(`out/smoke/pytest_summary.txt`). The two failures are registry assertions about `scripts/reevaluate.py`, which this pass did not change. They were not
+rerun at the base commit, so "pre-existing" is inferred, not shown:
 - `test_shop10_registry.py::test_trained_version_registry` expects 9 entries in `reevaluate.TRAINED_OBS_VERSION`;
   there are 48.
 - `test_shop09_versioning.py::test_trained_version_registry_covers_ov2_models` expects shop12t to be v1; it is
