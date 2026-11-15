@@ -610,6 +610,13 @@ def summarize(games: list[dict]) -> list[str]:
     w("   Planet offers seen at Ante 4+ visits (any price), bought share: " + pct(
         sum(1 for _, _, a in late for sid, o in a["seen"].items() if kind(o["c"]) == "Planet" and sid in
             a["bought"]), sum(1 for _, _, a in late for o in a["seen"].values() if kind(o["c"]) == "Planet")))
+    for lab, sel in (("matching the visit's most played hand", lambda v, o: o["c"]["ht"] == v["mp"]),
+                     ("other hand types", lambda v, o: o["c"]["ht"] != v["mp"])):
+        sh = [(a, sid) for _, v, a in late for sid, o in a["seen"].items() if kind(o["c"]) == "Planet" and sel(v, o)]
+        w(f"   Planet offers at Ante 4+ visits {lab} (any price): bought {pct(sum(1 for a, sid in sh if sid in a['bought']), len(sh))}")
+    bought_ht = collections.Counter("most played" if r["tg"]["ht"] == v["mp"] else "other" for _, v, a in late
+                                    for r in v["rows"] if r["ph"] == "shop" and r["a"] in (BUY, BUY_USE) and r.get("tg", {}).get("s") == "Planet")
+    w(f"   Planets the agent bought at Ante 4+ visits, by match to the most played hand: {dict(sorted(bought_ht.items()))}")
     bu_full = sum(1 for g in games for r in g["probe"] if r["ph"] == "shop" and r["a"] == BUY_USE
                   and r.get("tg", {}).get("s") == "Planet" and len(r["cons"]) >= r["cs"])
     w(f"   BuyAndUse of a Planet needs no consumable slot; taken with both slots full: {bu_full} times")
