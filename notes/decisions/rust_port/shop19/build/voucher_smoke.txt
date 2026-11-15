@@ -1,0 +1,56 @@
+shop19 arm AOV smoke (15 Nov 2026, 16:02-16:12 SGT; 08:02-08:12 UTC), Mac scratch clone ~/jru/shop19_work/voucher/build
+
+Code: 05ddfe3 (arm AOV, scripts/voucher_rule.py, the whitelist of voucher_checks.md section 4). Old tree for the
+existing-arm check: eee27e17b (the parent of 05ddfe3), by git archive. Command: voucher_smoke.sh (OLD=eee27e17b).
+Models: shop13c_s1/s2/s3 final.zip copied from ~/jru/shop18_work/run (read only); sha256 prefixes 164f0d2c, e0a25f7e,
+68de30e4 matched in both trees. Venv ~/jru/venvs/py-rust023. Deals 975000-975029 (non-panel, never played before),
+30 deals x 3 copies per arm, 3 workers. The 970000 block and 950000 block were not played.
+Full readout: voucher_smoke_check.txt (RESULT PASS); status lines: voucher_smoke_status.txt.
+
+1. Existing arm unchanged. Old-tree AO vs new-tree AO, every copy: 30 games, every stream identical (rows, shop events,
+   hand events, blinds, hands, game_end, ao_log, af streams) and the same identity.
+
+2. AO vs AOV per game.
+   - Games with no rule redemption: 23 of 90 (8 / 8 / 7); each identical to the AO game (row except the aov_ fields,
+     shop events, hand events).
+   - Games with a redemption: 67 of 90; in every one the shop events are identical to AO's up to the first redemption.
+
+3. Vouchers offered (one count per shop visit and offer where RedeemVoucher was legal) and redeemed:
+   whitelisted: v_wasteful 92 offered / 22 rule-redeemed, v_grabber 63/24, v_telescope 58/9, v_overstock_norm 54/17,
+   v_reroll_surplus 38/14, v_tarot_merchant 31/10, v_planet_merchant 26/11, v_hone 25/11, v_glow_up 5/5,
+   v_nacho_tong 4/4, v_recyclomancy 3/3, v_planet_tycoon 1/1.
+   Every whitelisted key that appeared was redeemed at least once. Not offered in these games: v_observatory,
+   v_overstock_plus, v_reroll_glut, v_tarot_tycoon (covered by the engine unit test, which redeems all 16 keys and
+   checks each effect). An offer counts once per visit, so a voucher redeemed at a later visit of the same ante shows
+   more offers than redemptions.
+   excluded: v_paint_brush 118, v_hieroglyph 115, v_clearance_sale 66, v_crystal_ball 62, v_magic_trick 54, v_blank
+   53, v_seed_money 49, v_directors_cut 38 offered; 0 redeemed by the rule, 0 by the agent.
+   Rule redemptions of excluded keys: 0. aov_missed (whitelisted, affordable at some decision, never redeemed): 0.
+   In arm AOV the agent itself redeemed no voucher (the offer log is kept for AOV only). Every redemption: dollars after = dollars before - cost, and
+   dollars before - cost >= 25. Accounting per AOV row: steps = engine_steps = agent_steps + rule_swaps + aov_redeems.
+
+4. Validity, each of the 6 cells: 30 games, 30 game_end rows, masked_taken 0, dead ends 0, truncated 0, AO unreadable
+   jokers 0.
+
+5. Exposure: rule redemptions per AOV game, n 90, mean 1.46; distribution 0: 23, 1: 23, 2: 31, 3: 7, 4: 5, 5: 1.
+   By ante (s1 / s2 / s3): Ante 3: 8 / 7 / 3; 4: 14 / 14 / 13; 5: 10 / 12 / 13; 6: 6 / 5 / 8; 7: 3 / 4 / 5;
+   8: 2 / 1 / 3. Median dollars before a redemption: 51 / 46 / 51.
+   No ante gate: 18 of 131 redemptions fell at Ante 3.
+
+6. Cost per game (seconds, wall clock per game per worker, 3 workers, production training running beside):
+   AO 4.53 / 5.50 / 4.69; AOV 5.30 / 6.09 / 5.35. Old-tree AO job 164 s, new-tree AO + AOV job 328 s.
+
+7. Refusal: arm AOV on deal 970000 without --aov-production stopped before any game, with "arm AOV: deal 970000 is
+   reserved (((950000, 950999), (970000, 971999))); only rust_shop_panel.py --aov-production may play it"; no output
+   folder written.
+
+8. Unit tests (voucher_tests.txt, at 05ddfe3): 250 passed, 26 skipped, 3 failed. Two failures are the known stale
+   registry counts (test_shop10_registry::test_trained_version_registry, test_shop09_versioning::
+   test_trained_version_registry_covers_ov2_models). The third was test_shop19_voucher::test_engine_no_firing_is_aos_game:
+   the test assumed the rule never fires later in the game, but a later shop with more money (the same ante's voucher
+   after the next blind, or a later ante's) correctly fires it. Fixed in the test only (b619903, 70d20eb: compare with
+   AO up to the first redemption); rerun of tests/test_shop19_voucher.py at 70d20eb: 10 passed
+   (voucher_tests_rerun.txt). No code under scripts/ changed after 05ddfe3, so the games above stand.
+
+Descriptive only, not a result: blinds mean AO 14.13 / 15.43 / 15.57, AOV 14.37 / 15.30 / 15.57; wins AO 0 / 2 / 2,
+AOV 2 / 1 / 2 (30 deals per copy; no reading is taken from these).
