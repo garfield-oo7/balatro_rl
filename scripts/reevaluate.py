@@ -31,6 +31,7 @@ LEGACY = {"legacy_encoding": True}
 # Run folder of the first Rust campaign (shop03, shop02x): the native trainer names it after the installed jackdaw,
 # 0.2.3+scoreapi.597d581 in the campaign venv (scripts/shop03_mac_lanes.sh with NATIVE=1; amendment A12).
 SHOP03_RUNS = "runs/jackdaw_0.2.3+scoreapi.597d581"
+SHOP19_RUNS = ("shop19ra", "shop19rb", "shop19rc", "shop19fa", "shop19fb", "shop19fc")
 SHOP05_START = {1: 3_003_392, 2: 3_002_992, 3: 3_003_392}   # step counters of shop04c_sK/final.zip (shop05 start models)
 
 ROWS: list[tuple[str, str | None, str, dict]] = [
@@ -174,6 +175,11 @@ ROWS: list[tuple[str, str | None, str, dict]] = [
     *[(f"{run}_s{k}+ov2", f"{SHOP03_RUNS}/{run}_s{k}/final.zip", "greedy",
        {"honest_menu": True, "discard_menu": True, "actions": 640, "shop_actions": True, "obs_version": "v2"})
       for run in ("shop18t", "shop18c", "shop18d") for k in (1, 2, 3)],
+    # shop19 (notes/decisions/rust_port/shop19_plan.md): shop13c_sK/final.zip continued +1M on obs v2, plain, reseeded:
+    # replayed deal stream TRAIN{K}x (shop19ra/rb/rc) or a fresh one (shop19fa/fb/fc).
+    *[(f"{run}_s{k}+ov2", f"{SHOP03_RUNS}/{run}_s{k}/final.zip", "greedy",
+       {"honest_menu": True, "discard_menu": True, "actions": 640, "shop_actions": True, "obs_version": "v2"})
+      for run in SHOP19_RUNS for k in (1, 2, 3)],
 ]
 
 #: shop09 (plan section 5): the observation version each model was trained on, by model path. A v2 panel identity
@@ -186,10 +192,11 @@ TRAINED_OBS_VERSION: dict[str, str] = {
     **{f"{SHOP03_RUNS}/{run}_s{k}/final.zip": "v2" for run in ("shop12t", "shop12c") for k in (1, 2, 3)},
     **{f"{SHOP03_RUNS}/{run}_s{k}/final.zip": "v2" for run in ("shop13l", "shop13c") for k in (1, 2, 3)},
     **{f"{SHOP03_RUNS}/{run}_s{k}/final.zip": "v2" for run in ("shop18t", "shop18c", "shop18d") for k in (1, 2, 3)},
+    **{f"{SHOP03_RUNS}/{run}_s{k}/final.zip": "v2" for run in SHOP19_RUNS for k in (1, 2, 3)},
 }
 
 #: shop10: runs whose panel identity is bound to their training manifest's obs_version (rust_shop_panel.identity)
-MANIFEST_BOUND_RUNS = ("shop10v", "shop12t", "shop12c", "shop13l", "shop13c", "shop18t", "shop18c", "shop18d")
+MANIFEST_BOUND_RUNS = ("shop10v", "shop12t", "shop12c", "shop13l", "shop13c", "shop18t", "shop18c", "shop18d", *SHOP19_RUNS)
 
 #: the flag keys evaluate_row forwards to run_panel; any other key is refused (shop09: obs_version would be dropped)
 FORWARDED_FLAGS = frozenset({"legacy_encoding", "allow_idle", "hand_features", "scored_menu", "honest_menu", "discard_menu",

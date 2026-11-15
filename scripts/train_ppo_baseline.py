@@ -217,6 +217,48 @@ def stats_callback(window: int = 200, dead_end_log: Path | None = None):
     return BalatroStatsCallback(window, dead_end_log)
 
 
+DEAL_LOG_ENV = "BALATRO_DEAL_LOG"     # shop19 smoke: log the first N deals each env plays (read-only; unset = off)
+
+
+def deal_log_callback(path: Path, per_env: int):
+    """shop19 smoke: the game seed each native env plays, read with `game_seed_of` (a getter) after the first reset and
+    after every autoreset, first `per_env` per env, appended to `path`. Changes nothing the run does or records."""
+    from stable_baselines3.common.callbacks import BaseCallback
+
+    class DealLog(BaseCallback):
+        def _vec(self):
+            v = self.training_env
+            while not hasattr(v, "game_seed_of") and hasattr(v, "venv"):
+                v = v.venv
+            return v if hasattr(v, "game_seed_of") else None
+
+        def _note(self, i: int, when: str) -> None:
+            if self.counts[i] >= per_env:
+                return
+            self.counts[i] += 1
+            with open(path, "a") as f:
+                f.write(f"env {i} deal {self.counts[i] - 1} {self._v.game_seed_of(i)} ({when}, num_timesteps {self.num_timesteps})\n")
+
+        def _on_training_start(self) -> None:
+            self._v = self._vec()
+            self.counts = [0] * self.training_env.num_envs
+            if self._v is None:
+                with open(path, "a") as f:
+                    f.write("no game_seed_of on this vector env (not the native route)\n")
+                return
+            for i in range(self.training_env.num_envs):
+                self._note(i, "first reset")
+
+        def _on_step(self) -> bool:
+            if self._v is not None:
+                for i, d in enumerate(self.locals.get("dones", [])):
+                    if d:
+                        self._note(i, "autoreset")
+            return True
+
+    return DealLog()
+
+
 MILESTONE = 50_000
 
 
@@ -345,10 +387,59 @@ def build_parser() -> argparse.ArgumentParser:
     # training-only deals; never a reward term. Absent from args unless given (plain manifests and the plain trainer unchanged).
     p.add_argument("--late-starts", default=argparse.SUPPRESS, help="shop13: bank folder from late_starts.py record (needs --native, v2)")
     p.add_argument("--late-frac", type=float, default=argparse.SUPPRESS, help="shop13: share of training games started late (default 0.5)")
+    # shop19 (notes/decisions/rust_port/shop19_plan.md section 2): the training-deal stream apart from --seed. Absent from
+    # args unless given, so every earlier manifest and argument list is unchanged.
+    p.add_argument("--deal-seed", type=int, default=argparse.SUPPRESS, help="shop19: with --seed-in-prefix, deal prefix "
+                   "TRAIN<deal-seed>x<worker> instead of TRAIN<seed>x<worker> (absent: --seed's)")
+    # shop19 (Sol plan r1): MaskablePPO.load restores the zip's own `seed` and seeds torch, numpy and the vector env from
+    # it, so --seed never reached a continued model. --reseed makes the load use --seed instead. Absent from args unless
+    # given (legacy argument lists, manifests and trajectories unchanged).
+    p.add_argument("--reseed", action="store_true", default=argparse.SUPPRESS, help="shop19: with --init-from/--resume, "
+                   "seed the loaded model (torch, numpy, the vector env) from --seed, not from the zip's saved seed")
     return p
 
 
+def reseeded(args) -> bool:
+    return bool(getattr(args, "reseed", False))
+
+
+def check_resume_reseed(p, args, old_manifest: dict) -> None:
+    """shop19: a --resume keeps the first launch's --reseed (present in both or in neither)."""
+    old_args = old_manifest.get("args") or {}
+    was = bool(old_args.get("reseed", False))
+    if was != reseeded(args):
+        p.error(f"--resume: the run was launched with reseed {was}; this command has {reseeded(args)}")
+    if not was:
+        return
+    first = (old_manifest.get("effective") or {}).get("seed", old_args.get("seed"))
+    if args.seed != first:                     # Sol plan r2: the reseeded PPO seed and the deal prefix stay the first launch's
+        p.error(f"--resume: the run was reseeded with seed {first}; this command has --seed {args.seed}")
+    old_prefix = deal_prefix(argparse.Namespace(**{k: old_args[k] for k in ("seed", "seed_in_prefix", "deal_seed") if k in old_args}))
+    if deal_prefix(args) != old_prefix:
+        p.error(f"--resume: the run trained on deal prefix {old_prefix}; this command would play {deal_prefix(args)}")
+
+
+def deal_prefix(args) -> str:
+    """The training-deal prefix of env i (`f"{prefix}{i}"`): TRAIN<deal seed>x with --seed-in-prefix (shop19: --deal-seed
+    when given, else --seed), else TRAIN."""
+    if not args.seed_in_prefix:
+        return "TRAIN"
+    return f"TRAIN{getattr(args, 'deal_seed', args.seed)}x"
+
+
+def check_resume_deal_seed(p, args, old_manifest: dict) -> None:
+    """shop19: a --resume keeps the first launch's --deal-seed exactly, or its absence (refused before anything is written)."""
+    was = (old_manifest.get("args") or {}).get("deal_seed")
+    now = getattr(args, "deal_seed", None)
+    if was != now:
+        p.error(f"--resume: the run was launched with deal seed {was} (None = absent); this command has {now}")
+
+
 def check_args(p: argparse.ArgumentParser, args) -> None:
+    if hasattr(args, "deal_seed") and not args.seed_in_prefix:
+        p.error("--deal-seed needs --seed-in-prefix (it sets the TRAIN<n>x prefix)")
+    if reseeded(args) and not (args.resume or args.init_from):
+        p.error("--reseed needs --init-from or --resume (a new model is seeded from --seed already)")
     if hasattr(args, "late_frac") and not hasattr(args, "late_starts"):
         p.error("--late-frac needs --late-starts")
     if hasattr(args, "late_starts"):
@@ -581,7 +672,7 @@ def main() -> None:
     fns = [make_env(i, not args.no_shaping, args.max_steps, wrapped=not args.raw, full_combos=not args.legacy_encoding, hand_features=args.hand_features,
                     scored_menu=args.scored_menu, honest_menu=args.honest_menu, shop=args.shop, shop_pool=args.shop_pool,
                     discard_menu=args.discard_menu, discard_draws=args.discard_draws, actions=args.actions,
-                    seed_prefix=f"TRAIN{args.seed}x" if args.seed_in_prefix else "TRAIN", shop_actions=args.shop_actions)
+                    seed_prefix=deal_prefix(args), shop_actions=args.shop_actions)
            for i in range(args.n_envs)]
     if args.shop_actions and args.shop != "none":
         p.error("--shop-actions is for a policy that plays its own shop; --shop C takes the shop phases")
@@ -589,8 +680,7 @@ def main() -> None:
         p.error("--shop-pool needs --subproc (one pool per env worker)")
     layer = None
     if args.native:                                # the whole env in Rust (build.md); fns above are never called
-        prefix = f"TRAIN{args.seed}x" if args.seed_in_prefix else "TRAIN"
-        env = native_vec_env(args, prefix)
+        env = native_vec_env(args, deal_prefix(args))
         if args.spectral_nudge or args.pack_rules:
             import spectral_layer as sl
             env = layer = sl.SpectralLayer(env, nudge_p=args.spectral_nudge, pack_rules=args.pack_rules,
@@ -631,6 +721,8 @@ def main() -> None:
         old_manifest = json.loads((out / "manifest.json").read_text())   # kept: a recovery appends, never overwrites
         check_resume_obs_version(p, args, old_manifest)
         check_resume_teacher(p, args, old_manifest)
+        check_resume_deal_seed(p, args, old_manifest)
+        check_resume_reseed(p, args, old_manifest)
     if args.init_from:
         manifest["init_from"] = {"path": args.init_from, "sha256": zip_sha256(args.init_from)}
     if args.shop != "none" and not manifest["git_commit"]:
@@ -641,11 +733,17 @@ def main() -> None:
     start = args.resume or args.init_from
     if start:
         overrides = {k: v for k, v in (("learning_rate", args.resume_lr), ("ent_coef", args.resume_ent_coef)) if v is not None}
+        if reseeded(args):                         # shop19: load's _setup_model seeds from this, not the zip's seed
+            overrides["seed"] = args.seed
         model = load_for_resume(start, env, device=args.device, freeze=args.freeze_trunk, tensorboard_log=str(out / "tb"),
                                 verbose=1, **overrides)
         remaining = args.timesteps - model.num_timesteps
         manifest["effective"] = {"learning_rate": model.lr_schedule(1.0), "ent_coef": model.ent_coef, "freeze_trunk": args.freeze_trunk,
                                  "trainable": [n for n, q in model.policy.named_parameters() if q.requires_grad]}
+        if reseeded(args):
+            if model.seed != args.seed:
+                raise SystemExit(f"--reseed: the loaded model's seed is {model.seed}, not --seed {args.seed}")
+            manifest["effective"]["seed"] = model.seed
         if args.init_from:
             manifest["milestone_anchor"] = model.num_timesteps
         if old_manifest is not None:              # crash recovery: the first launch's record stays; this one is appended
@@ -695,6 +793,9 @@ def main() -> None:
     callbacks = [
         stats_callback(dead_end_log=out / "dead_ends.jsonl"),
     ]
+    import os
+    if os.environ.get(DEAL_LOG_ENV):                         # shop19 smoke only: the deals played, beside the run
+        callbacks.append(deal_log_callback(out / "deal_names.txt", int(os.environ[DEAL_LOG_ENV])))
     anchor = manifest.get("milestone_anchor")                # set by --init-from, kept through recoveries
     callbacks.append(milestone_callback(out / "ckpt", anchor, layer=layer) if anchor is not None else
                      CheckpointCallback(save_freq=max(50_000 // args.n_envs, 1), save_path=str(out / "ckpt"), name_prefix="ppo"))
