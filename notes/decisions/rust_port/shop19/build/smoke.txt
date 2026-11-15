@@ -40,8 +40,9 @@ status file is `smoke/smoke_status.txt`, ALLDONE.
    --seed 23`.
 7. Fresh prefixes: 48 manifests read with grep on the Mac (shop10_run ... shop17_run, shop18_work/run; the lineages'
    shop08c, shop10v, shop12c/t, shop13c/l, shop18c/d/t). Seeds found: 1, 2 and 3 (15 each) and 11, 12 and 13 (shop18d).
-   No manifest has 51, 61, 71, 52, 62, 72, 53, 63 or 73 (`lineage_manifest_seeds.txt`). Not covered: the shop03 and
-   shop04c manifests, which are not in those clones. Facts (a) section 2 records them as seed K.
+   No manifest has 51, 61, 71, 52, 62, 72, 53, 63 or 73 (`lineage_manifest_seeds.txt`). Afterwards, a separate grep
+   in `~/jru/wt_shop04` read shop03_s1-s3 and shop04c_s1-s3: seeds 1, 2 and 3, all with `seed_in_prefix: true`.
+   shop04c_s2 has one recovery. So the chain shop03 -> shop18 never used a fresh-prefix seed.
 8. 10-deal AO panel on 960000-960009 (never 950000) with shop19ra_s1 and shop19fa_s1: `shop19_check expected
    --agents` wrote 2 agents and 4 cells. `validity --block smoke`: PASS, with 0 masked actions, dead ends and
    truncations. `readout --block smoke` ran all its code paths and printed "NO CONFIRMATORY READING", "an empty cell:
@@ -58,6 +59,17 @@ status file is `smoke/smoke_status.txt`, ALLDONE.
    copies and a stub trainer for the fresh and recovery lines. The first scripted run of the list stopped at a
    collection error: `test_run09_flags.py` imports the legacy engine, which is absent from that venv. It was dropped
    and the list rerun by hand once.
+
+After the smoke, `shop19_check.py` gained the plan section 9 item 4 route line (budget above 12 copies per arm) and the
+FRESH HELPS wording. These are text only. `tests/test_shop19.py` was rerun at 7be302b8 and passed: 33 passed, with the
+new route assertion.
+
+## Not exercised by the smoke
+`pipeline.sh` itself, including its crash-restart branch; `verify-pins`; `expected --lanes` with shop18c/d; `agents`;
+panel-block validity with arm A; `record`. Unit tests not run: the other test files that import the trainer or
+`reevaluate.py` (test_native_F*, test_machine_and_launch, test_rs_*, test_run10_recipe, test_run09_flags,
+test_shop08_rule, test_shop09_native, test_shop_in_loop, test_shop10_lanes, test_wrapper_terminals and the rest of the
+19 that import reevaluate).
 
 ## Not run
 No production. No clean-clone regression: `native/` and the observation code are unchanged.
