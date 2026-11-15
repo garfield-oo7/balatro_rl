@@ -372,3 +372,39 @@ rerun at the base commit, so "pre-existing" is inferred, not shown:
 
 `scripts/reevaluate.py` is unchanged here. `tests/test_shop20_arms.py` passes: 15 tests, including LH2AO's player and
 config unchanged and a4 equal to AO before its first Ante 4 decision.
+
+## C. Coordinator follow-up (16 Nov 2026, no new games)
+
+Checked by the shop20 coordinator against the game files, with awk on Linux and one read-only script on the Mac in
+its own clone.
+- **Rechecks.** The per-copy means of LH2AO (15.080 / 14.867 / 14.940) and LH2AOpk3 (15.260 / 15.073 / 15.287)
+  reproduce. a4only - LH2AO is +0.103 and a4only - AO is +0.351 on 282 paired games. The paired Ante 4 Boss count
+  reproduces: 20 saved, 7 reverse, 14 both lost, 197 both cleared.
+- **The preview of a clearing play** (`scripts/shop20_preview_check.py`, output `out/preview_check.txt`, peek arms
+  only, because only they log `best_score`). The check takes LH decisions that play a hand whose honest preview
+  reaches the chips still needed. In those, the real hand fell short in 2.3-3.6% per cell: 15 / 18 / 14 / 14 / 21 / 23
+  of about 570-630 per cell. The median real/preview ratio among the short hands is 0.71-0.82. The hand row is
+  matched at the decision's step + 1 (checked on deal 933001). That is about 50 short hands per peek arm, against
+  101-132 "saw a line, lost" blinds (B2). The two sets were not crossed, so the share of B2's failures that preview
+  error explains is not known.
+- **Unused discards under peek.** These are lost Ante 5+ blinds, using the highest `best_value` over the blind's LH
+  decisions, pooled over the copies.
+
+  | | pk | pk3 |
+  |---|---|---|
+  | no line, discards left | 153 | 118 |
+  | no line, none left | 26 | 24 |
+  | line seen, discards left | 93 | 125 |
+  | line seen, none left | 8 | 7 |
+  | no LH decision recorded | 52 | 57 |
+
+  Most unused-discard losses under peek are blinds where no winning line was found. LH's rule then plays: equal values
+  break ties toward play. The rest are "line seen" blinds, whose cause is not traced.
+- **Forecast for LH from Ante 4 (arm LH2AOa4) against LH2AO.**
+  - Each of the 20 saved Ante 4 Boss games went on a mean 4.35 blinds past Ante 4 Boss, in a4only, where the network
+    plays from Ante 5.
+  - Each of the 7 reverse games went on a mean 3.57 blinds in AO.
+  - Net: (87 - 25) / 282 = **+0.220** per game. Scaled by 5.92 / 5.58 for LH playing Antes 5-8 (LH2AO's and AO's
+    blinds past Ante 4 Boss, given they cleared it, on the same deals), that is **about +0.23**.
+  - The net flip count (13) has a standard error of about 5. The range is therefore about **+0.13 to +0.33**.
+  - a4only was the best-looking of about six variants on this block, so the forecast leans high.

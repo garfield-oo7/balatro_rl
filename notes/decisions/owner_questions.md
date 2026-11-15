@@ -808,3 +808,33 @@ Facts that frame the round:
 | 6 | What it decides | **FRESH HELPS: fresh deals become the default for continuations; NO MEASURED READING: fresh deals as a convention, no claim; and whatever S reads, sigma_train's CI lower end >= 0.10 sends the next passes to fixed-checkpoint or large-effect tests with the budget line's copy counts** | As recommended (plan section 4) |
 | 7 | The late money | **Decided after facts (b): a fixed-checkpoint test-time rule on the shop13c finals only if the facts show a spend that stays useful; else recorded as a finding** | **Decided 15 Nov 2026 15:47 SGT, commit 1802554d (facts (b) `money.md`, counts checked against `out/money.txt`; built-in advisor): gate met for vouchers only.** The agent redeemed 0 vouchers at about 6,000 Ante 4+ visits though one was affordable from money above the $25 cap at 88-92% per copy and legal 100%; RedeemVoucher is selectable in training (shop18c_s1 log: about 0.01% of actions), so this is the learned policy, not a mask gap. A voucher needs no joker slot and stays. shop19 adds one fixed-checkpoint arm AOV (AO + redeem a whitelisted voucher when money - price >= $25) vs AO on shop13c_s1-3, on a never-played block (970000-970999), played after the stream pipeline; whitelist fixed from code (ante-changing and input-changing vouchers excluded) before any game; rule, forecast and exposure gate frozen as plan amendment AM1, named for Sol at the result review. Celestial packs and Planets: not bundled (one spend per arm); the most-played Planet changes only about 75 of 900 games. Late jokers: the agent keeps 79% of its own late buys; no joker rule |
 | 8 | Obelisk (standing owner item) | **No build; the tracking line in every readout**; a build | As recommended (no exposure change: 38-43 of 6,000 fresh AO games hold it in shop18) |
+
+### Round 21 (shop20: LH v2 from Ante 4 against LH2AO on the shop13c finals), decided by recommendation (16 Nov 2026, about 02:20 SGT)
+
+Not sent to the owner as a blocking round (standing instruction of 14 Nov 2026, about 02:35 SGT). Each question took its
+recommendation; the owner may overrule at any time. Facts: `rust_port/shop20/facts/facts.md` (A1-A4, B1-B3, C; new
+games on unseen deals 933000-933149, now spent). Plan: `notes/decisions/rust_port/shop20_plan.md`. Advisor for the
+round: the built-in advisor tool (Fable). **Selection after data:** 933000-933149 chose the question; the primary block
+951000-951799 has never been played.
+
+Facts that frame the round:
+- Search budget at Ante 5+ adds little: draws 4 vs 8 +0.067 +/- 0.161; a player peeking at the real draws adds
+  +0.167 +/- 0.141 (depth 2) and +0.244 +/- 0.152 (depth 3) over LH2AO; in 43-55% of the peek arms' lost blinds no
+  winning line existed within the search. LH's preview of a clearing play falls short in 2-4% of cases.
+- LH does not lower the share of losses that end with a discard unused (0.53-0.60 vs AO 0.55-0.58); under peek, most
+  of them are blinds with no winning line, where LH's rule plays.
+- LH at Ante 4 only: Ante 4 Boss 20 saved, 7 reverse (paired); forecast for LH from Ante 4 through 8 against LH2AO about
+  +0.23, range +0.13 to +0.33 (facts C).
+- The training route is affordable but has no mechanism: 15 copies per arm (shop19's s = 0.144) is about 10 waves
+  (3.5 h) plus about 3.6 h of AO games; the teacher did not transfer LH's play twice (shop12, shop18).
+
+| # | Question | Options | Recommendation = rule taken |
+|---|---|---|---|
+| 1 | What shop20 tests | A larger LH search budget at Ante 5+ (no: under +0.25 even with peeking); a trained board change (no mechanism yet); a cheaper LH (draws 4; a cost change, not a gain); **LH v2 from Ante 4 (arm `LH2AOa4`) against LH2AO, fixed checkpoints** | LH from Ante 4: the largest change the facts support at fixed checkpoints. Its point forecast (+0.23) is under the +0.3 bar, and the plan says so |
+| 2 | Copies and unit | **The three shop13c finals, fixed; the unit is the deal (copies-mean per deal)**; new training copies | As recommended: a test-time change has no training-copy spread |
+| 3 | Block | **Never-played 951000-951799 (800 deals), both arms, all copies: 4,800 games, about 8.7 h at W=12**; 500 deals (5.4 h); 1,000 deals (10.8 h) | 800 deals: about 75% power at the forecast's low end (+0.13), forecast half-width 0.092 |
+| 4 | Rule (fixed before data) | **P = LH2AOa4 - LH2AO, deal-paired copies-mean, 95%; HELPS (lower end > 0, validity, exposure, loophole review) / HURTS (upper end < 0) / NO MEASURED READING; exposure gate: LH changes an Ante 4 choice in at least 100 of 800 games per copy** | As recommended |
+| 5 | What it decides | **HELPS: LH2AOa4 becomes the reference hand player for the fixed agents. Upper end below +0.15: earlier-ante LH set aside, and hand play at fixed checkpoints is treated as exhausted as a large-effect lever. Either way shop21 is chosen with the board-strength facts** | As recommended |
+| 6 | Board strength (the larger limiter) | **Facts beside the run from existing AO records (what separates boards that reach Ante 7+ from those that die at Ante 5-6), read-only, no games; for shop21**; a trained change now | As recommended |
+| 7 | Controls | **Prefix identity (equal to LH2AO before the first Ante 4 decision); LH2AO config hash as shop17's; models pinned; minimum tests; one smoke on 976000-976009**; clean-clone regression | As recommended: no `native/` or observation change, so no clean-clone regression |
+| 8 | Obelisk (standing owner item) | **No build; the tracking line in every readout**; a build | As recommended (no exposure change) |
