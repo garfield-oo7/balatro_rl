@@ -1,3 +1,52 @@
+# Handoff (updated 15 Nov 2026 by the shop18 thread mcp:9ed59ae1, close)
+
+## Current: shop18 CLOSED: teacher v2 (exact slots the network can see) NO MEASURED READING on fresh deals; plain-vs-plain continuations differ +0.252; next = shop19 (Round 20), its own thread
+- Facts (`rust_port/shop18/facts/facts.md` 1-5; deals 930000-930149, 931000-931049): LH2AO - AO +0.402 +/- 0.167 on
+  fresh deals; LHK (LH cut to what shop12's loss could teach) - AO +0.233 +/- 0.167; LH's exact discards +0.169 +/- 0.110;
+  shop12's teacher moved agreement only where its loss asked and plateaued by update ~80; LH's discard slot is among the
+  ~3.5 ratio-scored discard slots (of ~200 legal) in 92% of labels, students copy it 14-24%; 16-19% of discard labels tie.
+- Round 19 decided by recommendation (`owner_questions.md`, + AM1 at 07:24:55 SGT: gate on exact discard only; the
+  original gate would also have passed). Plan `rust_port/shop18_plan.md` (sections 1-10). Sol plan r1 AGREE, result r1 AGREE.
+- Built: `--teacher-target v2` (`lh_teacher.py`: exact slot on scored plays and ratio-scored untied discards, else
+  play-or-discard; v1 unchanged), arms LHK and AOS (shadow LH labels on the network's own games) in
+  `rust_scripted_shop.py`, `scripts/shop18_facts.py`, `shop18_ratio_check.py`, `shop18_probe.py`, `shop18_check.py`,
+  `shop18_mac_lanes.sh`, tests `test_shop18*.py`, `shop18/results/{labels,pipeline}.sh`. Reserved-range guards now
+  920000-921999.
+- Result (fresh 920000-921999, 2,000 deals, AO): gate MET (+0.179 / +0.143 / +0.097); **P = shop18t - shop18c +0.064 +/-
+  0.135 (CI -0.071 to +0.199), per copy -0.314 / +0.385 / +0.120: NO MEASURED READING**; route: another teacher round only
+  with a new reason; shop18t not promoted. Descriptive: shop18d - shop18c +0.252 +/- 0.129; shop18t - shop18d -0.188 +/-
+  0.133; panel AO t - c +0.087 +/- 0.341; wins 95 / 115 / 116 of 6,000; Obelisk 38 / 41 / 43 games, lead >= 10 on 1-4%.
+- **Read the scope:** the intervals are deal uncertainty for these fixed trained copies, not training variability.
+  shop18d differs from shop18c in seed AND in training on fresh deals: training deals are `TRAIN{seed}x<i>_<counter>`
+  from counter 0 in every continuation since shop05, so seed-K continuations replay the lineage's deals (plan section 10
+  correction; Sol r1 assumed seed-only). shop12's and shop13's trained verdicts carry the same scope.
+- Write-up: entry 58 (main `site/lab_notebook.html#shop18-teacher-v2`, main aaed119c / 10481b98), Rust card shop18
+  table; branch README a0934948; both URLs HTTP 200 with shop18 (checked by this thread).
+- Costs measured: facts arms 900 LH games 1 h 59 min (W=9); shadow labels 1,800 games 3 h 29 min (W=8); training three
+  waves of three lanes 62 min (786-821 steps/s per lane); fresh 18,000 AO games 2 h 00 min and panel 5,400 games 41 min (W=12).
+- **Next (Sol result r1 next-pass view + built-in advisor), Round 20 by recommendation:**
+  1. Noise or stream first: plain continuations from the shop13c finals on more fresh-stream seeds (and/or seed K with a
+     fresh counter offset), evaluated at AO speed on a never-played block (e.g. 950000+), with the rule fixed before
+     data. If they scatter as widely as shop18d, any recipe test needs many training copies (Sol: ~44 pairs for +0.15 at
+     sd 0.35, illustrative); if they sit above shop18c, replaying lineage training deals costs blinds (a recipe finding).
+  2. Then the late-game money ($48 -> $134 at shop entry, entry 57): the facts stage must first show what the money would
+     buy and that it stays on the board (shop17: rule buys add no next-blind score and are often sold); only then a
+     fixed-checkpoint rule.
+  3. No further teacher round without a new mechanism. One cheap headroom check exists: a scripted "top-ratio discard" arm.
+  Obelisk: tracking line stays in every readout; no build.
+- Deals spent: panel 100000-100299, 900000-900499, 910000-910299, 920000-921999 (no base promoted on it, shop18d
+  included), facts 930000-930149 and 931000-931049, labels 941000-943599. Unseen: 950000+ (and 922000-929999,
+  932000-940999 are unplayed).
+- Primer gap (write-up agent): `01_rl_primer.md` 6.6 covers deal noise only, not training-copy variability; worth a section.
+- Incidents: sub-agents used foreground waits and `sed -i`/`perl -pi` on Linux, ran `python3 -c 1` on the Mac inside
+  read-only folders twice (nothing written), scp'd probe outputs once; the coordinator ran one `git switch --detach` in a
+  Mac scratch clone (failed on the `-q` bundle step before running; replaced by `git archive`). No python on Linux by anyone.
+- Machines: Mac `~/jru/shop18_work/run` (production clone; raw fresh/panel results.json, the shadow labels
+  `runs/shop18_labels/`, the nine finals shop18t/c/d_sK, uncompressed fresh `blinds.csv`): **keep, read-only**.
+  `~/jru/shop18_work/{build,build2,lsmoke,smoke18,facts,tcheck,tcheck_old,page_writeup}`: scratch (facts holds the
+  shadow and arms raw outputs; keep `facts/` for reference). `~/jru/shop10_run`-`shop17_run` read-only; `~/jru/wt_launch`
+  untouched. Fresh-block `blinds.csv` committed gzipped. Heartbeat deleted at close.
+
 # Handoff (updated 15 Nov 2026 by the shop17 thread mcp:12cd43c9, close)
 
 ## Current: shop17 CLOSED: LH v2 hand-play headroom on the shop13c finals HELPS, confirmed on fresh deals; next = shop18 (a stronger hand-play teacher), its own thread
