@@ -3,7 +3,8 @@
 Facts only. Nothing was trained and no rule was designed or run. The last section names the spends these facts support
 or do not support, with rough exposure counts.
 
-Every number below comes from `notes/decisions/rust_port/shop19/facts/out/money.txt`. That file is the output of
+Every measured number below comes from `notes/decisions/rust_port/shop19/facts/out/money.txt`, except the game
+rules labelled as such and the shop17 comparison figures. That file is the output of
 `scripts/shop19_money_facts.py summarize` (file sha256 0ed29294..., commit e90e90f), run on the Mac over
 the 900 games in `~/jru/shop19_work/money/full2/games/` (raw data kept on the Mac, 4 MB). A second run of the summary
 gave the same bytes (sha256 acbbc904...). Section numbers in brackets, such as [1a], point to the sections of
@@ -123,12 +124,18 @@ Per copy and ante, the three copies are close; the full table is in `money.txt` 
 - Planet: 0.087 / 0.095 / 0.131 / 0.092 / 0.098;
 - Tarot: 0.013-0.023;
 - Celestial pack: 0.002-0.008;
-- any pack: at most 0.02 (Buffoon 0.007-0.015);
+- any pack (the five families summed): about 0.020 / 0.031 / 0.027 / 0.013 / 0.029 (Buffoon 0.007-0.015);
 - voucher: 0.000.
 
 **No game redeemed a voucher**, at any ante, in 900 games [2c]: the voucher is legal at every Ante 4+ visit where
 one is affordable [1i]. Per copy, the Ante 4+ Planet buys per visit are 0.156 / 0.044 / 0.093. Copy s3 opened no
-pack and bought no Tarot at Ante 4+ [2a].
+pack other than Buffoon (0.011 per visit) and bought no Tarot at Ante 4+ [2a].
+
+"Legal" means the agent's own mask allowed the action. For arm AO the policy acts on that mask unchanged and
+greedily: `ShopController.restrict` returns the mask as it is when the arm has no money rule
+(`scripts/rust_scripted_shop.py` lines 684-690), AO has no AF step, and the model call is
+`model.predict(obs, action_masks=m, deterministic=True)` (line 1219). The probe reads the same
+`env.action_masks()` that `_play_seed` passes in. So the agent saw a legal voucher redeem and chose not to take it.
 
 **The agent buys the right Planet when it is offered** [2a]. Of the 302 Planet offers at Ante 4+ visits for the
 most-played hand, it bought 172 (57%). Of the 2,193 offers for other hands, it bought 415 (19%). The constraint is
@@ -179,9 +186,13 @@ Ante 4+ visit.
 | Planet of the most-played hand | 82 visits, 76 games | 79 visits, 73 games | 118 visits, 102 games |
 | Any Planet | 1,106, 577 | 1,020, 566 | 1,554, 663 |
 | Celestial pack | 2,689, 732 | 2,604, 719 | 2,691, 732 |
-| Voucher | 5,397, 755 | 5,160, 738 | 5,412, 756 |
+| Voucher (see the note below the table) | 5,397, 755 | 5,160, 738 | 5,412, 756 |
 | Joker into a free slot (or negative) | 317, 233 | 90, 67 | 1,106, 563 |
 | Tarot or Spectral | 1,461, 636 | 1,323, 620 | 1,989, 703 |
+
+A voucher stays in the shop for the whole ante, so one voucher is counted at each of that ante's visits. A rule
+redeems it once, so the visit count overstates how often such a rule would fire. The distinct (copy, deal, ante)
+count was not computed; the game count stands.
 
 The first such visit falls at Ante 4 in most games: for vouchers 717 of 755 games, for Celestial packs 614 of 732.
 The per-copy counts are close; they are in `money.txt` [4].
@@ -190,8 +201,9 @@ The per-copy counts are close; they are in `money.txt` [4].
 
 1. **Vouchers.** This is the cleanest gap. Vouchers are legal and affordable from the surplus at 90% of Ante 4+
    visits, and the agent never redeems one. A rule such as "redeem the shop's voucher when money is at least
-   $25 + $10" would change about 755 of 900 games, starting at Ante 4. It needs no joker slot and no sale. Several
-   vouchers bear directly on scoring:
+   $25 + $10" would change about 755 of 900 games, starting at Ante 4. It needs no joker slot and no sale. By the
+   Balatro rules (game knowledge, not measured here; whether jackdaw 0.2.3 implements each voucher was not
+   checked), several vouchers bear directly on scoring:
    - Grabber: +1 hand per round.
    - Wasteful: +1 discard.
    - Paint Brush: +1 hand size.
@@ -217,7 +229,7 @@ The facts do not support:
 ### What the facts do not show
 
 - **No effect on score.** No spend was played, so nothing here says that a voucher, a pack or a Planet would beat
-  more blinds. A level-2 Pair adds +15 chips and +1 Mult, which is small against the shortfall factor of 1.32 per
+  more blinds. By the game rules (not from `money.txt`), a level-2 Pair adds +15 chips and +1 Mult, which is small against the shortfall factor of 1.32 per
   hand that shop17 measured.
 - **The agent's reaction.** A rule changes the money, the hand size, the hands per round and the consumables the
   agent sees. The fixed policy may then play differently, for example by spending less or selling differently.
