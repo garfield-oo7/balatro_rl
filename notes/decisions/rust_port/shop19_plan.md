@@ -126,3 +126,36 @@ after NO MEASURED READING are a convention, not evidence that replay is harmless
 fallback promotion; 950000-950999 is refused by smokes and the money facts and is seen after its one evaluation.
 Note: with `--reseed`, the shop18c/d rows remain "lineage PPO seed K" copies; they differ from the new copies in that
 respect too, another reason they stay out of the primary.
+
+## 10. Amendment AM1: the voucher arm AOV (fills section 7; written before any game on 970000-970999)
+Round 20 Q7 (decided 15:47 SGT, commit 1802554d). Facts (b) `shop19/facts/money.md`; code checks and whitelist
+`shop19/build/voucher_checks.md` (whitelist fixed from code, `scripts/voucher_rule.py` version 1, before any outcome);
+smoke `shop19/build/voucher_smoke.txt` (975000-975029, PASS). Built-in advisor on the rule shape. Named for Sol at the
+result review (Sol plan r2 did not see it).
+- **Arm AOV:** AO, plus: at a shop decision, if RedeemVoucher is legal for a whitelisted voucher and dollars - price >=
+  $25, the rule redeems it (a scripted step, not an agent step). 16 keys kept (Overstock/Plus, Tarot and Planet
+  Merchant/Tycoon, Hone/Glow Up, Reroll Surplus/Glut, Grabber/Nacho Tong, Wasteful/Recyclomancy, Telescope,
+  Observatory); 16 excluded: Hieroglyph/Petroglyph (lower the ante: blinds beaten would rise without better play),
+  Paint Brush/Palette, Crystal Ball/Omen Globe, Antimatter (cards or slots the network cannot see), Magic Trick/Illusion
+  (an offer kind never met), Seed Money/Money Tree and Clearance Sale/Liquidation (inputs only a voucher writes; Seed
+  Money also moves the $25 threshold), Director's Cut/Retcon (no action), Blank (no effect). No ante gate (as built;
+  the $25 floor keeps interest). Caveat for the whole arm: every redemption sets an owned-voucher input
+  (`global[90:122]`) that greedy play never set; the blinds measure the package, input shift included.
+- **Cells:** shop13c_s1-s3 (+ov2; pinned 164f0d2c / e0a25f7e / 68de30e4), arms AO and AOV, never-played block
+  970000-970999 (1,000 deals; `--aov-production`), 6,000 games, played after the stream pipeline's ALLDONE.
+- **Rule:** V = AOV - AO, deal-paired copies-mean over 1,000 deals, 95% (z 1.96, k = 1); the checkpoints are fixed, so
+  the interval is deal uncertainty for these three copies (scope: these copies). **Exposure gate:** in every copy at
+  least 50% of AOV games have a rule redemption (smoke 74%; facts 84% had an offer). **HELPS:** gate met, lower end > 0,
+  validity clean (no masked actions, dead ends, truncations; excluded keys never redeemed by the rule; accounting
+  steps = agent_steps + rule_swaps + aov_redeems), loophole review clean. **HURTS:** upper end < 0. Else NO MEASURED
+  READING. Gate missed: NOT EXPOSED (no verdict).
+- **Forecast before data:** half-width about 0.075 (fixed-checkpoint shop arms read about +/-0.13 at 300 deals,
+  scaled to 1,000). Meaningful effect +0.10 (a quarter of LH's +0.38 headroom). Six earlier test-time shop arms read at
+  or below zero; NO MEASURED READING is the most likely outcome. The direct effects (Grabber +1 hand, Wasteful +1
+  discard) could plausibly move late blinds; the input shift could cost.
+- **Decides:** HELPS -> the agent's unspent money has a measured use; the next money pass trains the agent to redeem
+  (no reward term: e.g. the rule in the training loop or a teacher), and a whitelist ablation (hands/discards vs shop
+  vouchers) is the descriptive follow-up. HURTS -> voucher rules set aside. NO MEASURED READING with upper end below
+  +0.10 -> vouchers set aside for the fixed agents. Otherwise -> recorded, no further voucher arm without a new reason.
+- **Descriptive:** per copy; Antes 1-4 vs Ante 5+; wins; redemptions per game and by key and ante; dollars at shop
+  entry AOV vs AO; the Obelisk tracking line.
