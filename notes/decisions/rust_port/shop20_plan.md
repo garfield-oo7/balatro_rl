@@ -36,7 +36,7 @@ plan says so. Board strength, the larger limiter, has no tested mechanism yet. I
   otherwise NO MEASURED READING. Per-copy differences printed beside.
 - **Forecast, written before data:** P about +0.23 (range +0.13 to +0.33); half-width about **0.092** (a4only - AO read
   +/-0.268 on 94 deals, the same structure of an Ante 4 change; 0.268 x sqrt(94/800)). Power at the low end (+0.13):
-  about 0.75; at the point forecast: above 0.99.
+  about 0.79; at the point forecast: 0.998 (corrected per section 9.3; first written as 0.75 / >0.99).
 - **Exposure gate:** in every copy, LH changes the network's choice at Ante 4 in at least 100 of 800 games.
 - **Scope:** the interval is deal uncertainty for these three fixed copies (test-time change, no training-copy spread).
 
