@@ -1,0 +1,26 @@
+shop20 build smoke (shop20_plan.md section 7; notes/minimum_tests.md items 1-3)
+Mac scratch clone ~/jru/shop20_work/build at e4db3c1f (scripts/ and tests/ clean), `bash notes/decisions/rust_port/shop20/build/smoke.sh`.
+Run 2026-11-15 18:25:53-18:29:53 UTC (02:25-02:29 SGT, 16 Nov). Full files: smoke_out/ (status, pins, validity, readout, pytest).
+
+Tests (once, at e4db3c1f): tests/test_shop20_check.py tests/test_shop20_arms.py tests/test_shop19_voucher.py
+  33 passed, 1 skipped in 0.95 s. The skip is test_shop20_arms's one-game a4-vs-AO check ("model absent"): smoke.sh ran
+  pytest before pipeline.sh copied the start models into the fresh clone. The smoke's prefix check below covers the
+  same property (a4 equal to LH2AO through Ante 3) on 10 games.
+
+Pipeline (pipeline.sh smoke; deals 976000-976009, shop13c_s1+ov2, LH2AO and LH2AOa4, no production flag):
+  models pinned: 164f0d2c e0a25f7e 68de30e4 (full sha256 against shop20/facts/out/models.sha256)
+  pins PASS: engine 0.2.3 jackdaw-0.2.3-cp312-abi3-macosx_11_0_arm64.whl (wheel sha256 cded1ff536fd55ed); obs v2/v2,
+    digest 7d6e289596972040; LH2AO identity sha256 ec85bf1ddf486046 = shop17's recorded LH2AO identity (copy 1);
+    lh LH2AO bd0097ece1bc51be (from_ante 5), LH2AOa4 b9c3612b61f3d312 (from_ante 4, to_ante 8); lh keys differing
+    ['from_ante', 'to_ante', 'variant']
+  games: workers 8 (machine.py), chunks 10, 20 games, wall 236.6 s
+  gates: validity PASS, pins PASS, prefix PASS, loophole PASS (masked 0, dead ends 0, truncated 0 in both cells)
+  prefix identity: holds on 10 / 10 deals (all 10 reach Ante 4; blind rows ante < 4 and the first Ante 4 entry equal)
+  LH rows: LH2AO 105 (min ante 5); LH2AOa4 211 (min ante 4; 86 at Ante 4, 57 changed, in 10 / 10 games)
+  seconds per game (worker-seconds): LH2AO 42.1 (LH 38.0); LH2AOa4 80.4 (LH 75.9)
+  readout: TEST BLOCK, no verdict and no route (smoke blinds are timing and plumbing only, never a result)
+  final lines: smoke_status Z ALLDONE; smoke_pipeline_status Z ALLDONE
+
+Production cost at these rates: the facts' 156 worker-seconds per deal and copy (LH2AO 71, LH2AOa4 85) x 2,400 =
+374,400 worker-seconds: about 8.7 h at 12 workers, 10.4 h at 10, 13 h at 8. LH2AO's 42 s here is below the facts'
+71 s (10 deals, one copy).
