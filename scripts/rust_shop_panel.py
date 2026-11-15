@@ -216,8 +216,7 @@ def identity(model_path: str, flags: dict, arm: str = "A") -> dict:
         import joker_order_rule as jor
         out["ao"] = jor.config()
     if rss.ARMS[arm].get("lh"):                                          # shop07 LH: the full lookahead configuration
-        import lookahead_hand_rule as lhr
-        out["lh"] = lhr.config_v2() if rss.ARMS[arm].get("lh") == 2 else lhr.config()
+        out["lh"] = rss.lh_config(arm)                                   # shop20: a variant arm carries its own
     if rss.ARMS[arm].get("aov"):                                         # shop19 AOV (flag on only)
         import voucher_rule as vr
         out["aov"] = vr.CONFIG
@@ -438,6 +437,10 @@ def record(results: list[dict], th: dict, entry: str, out: Path | None = None, o
     step 1: recording must not overwrite evidence); every folder is checked before anything is written."""
     import reevaluate
     from balatro_wrappers import engine_label
+    import rust_scripted_shop as rss
+    peek = sorted({r["arm"] for r in results if (rss.ARMS[r["arm"]].get("lh_var") or (0, 0, 0, False))[3]})
+    if peek:                                             # shop20: the peek arms are diagnostics, never recorded rows
+        raise SystemExit(f"{peek}: peek arms are diagnostics and are never recorded")
     out = out or reevaluate.data_dir()
     import obs_version as ov
     bad = [r["agent"] for r in results if export_a and r["arm"] == "A" and not ov.has_ov2(r["agent"])]

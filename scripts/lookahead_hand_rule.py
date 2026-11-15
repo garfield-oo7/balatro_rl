@@ -349,6 +349,10 @@ class LookaheadHandV2(LookaheadHand):
     def start(self, deal: int) -> None:
         super().start(deal)          # the deal is kept for the log only; no seed reads it
 
+    @staticmethod
+    def _view(d: dict[str, Any]) -> dict[str, Any]:
+        return player_view_v2(d)
+
     def choose(self, rw, d: dict[str, Any], table: list, mask):
         import rust_score as rs
         from rust_baselines import ScriptedPlayer
@@ -363,7 +367,7 @@ class LookaheadHandV2(LookaheadHand):
         if reason:
             self.counts["stepped_aside"] += 1
             return None
-        view = player_view_v2(d)
+        view = self._view(d)          # player_view_v2 (shop20's peek diagnostic overrides it)
         hand = [card(c) for c in view["areas"]["hand"]]
         deck = [card(c) for c in view["areas"]["deck"]]
         need = int(view["blind"]["chips"]) - int(view["game"].get("chips", 0))
@@ -390,3 +394,98 @@ class LookaheadHandV2(LookaheadHand):
         assert used["used"] < SEED_SPAN, f"LH: {used['used']} preview seeds in one decision (span {SEED_SPAN})"
         self.seeds_used = used["used"]
         return out
+
+
+# ================================================================================================ shop20 facts variants
+# shop20 facts (notes/decisions/rust_port/shop20/facts/facts.md, Part B): LH v2 with its own budget, start ante, or (a
+# labelled DIAGNOSTIC, never a recorded agent row) peeking at the true draw order. The module constants and
+# LookaheadHandV2 above are unchanged, so LH2AO's identity (config_v2) stays pinned; each variant has its own config.
+PEEK_END = "back"                       # jackdaw's Draw::Next takes the deck list's last card first (area.rs draw_cards)
+
+
+def config_v2_variant(draws: int, depth: int, from_ante: int, peek: bool = False, to_ante: int = 8) -> dict[str, Any]:
+    c = config_v2()
+    c.update({"draws": int(draws), "depth": int(depth), "from_ante": int(from_ante), "to_ante": int(to_ante),
+              "variant": "shop20 facts: LH v2 with its own draws / depth / ante range; log rows add best_value "
+                         "(max searched option value, -1 without a search) and best_score"})
+    if peek:
+        c.update({"peek": f"DIAGNOSTIC: the search's draws are the live deck's true next cards ({PEEK_END} of the "
+                          "snapshot's deck list first), deterministic; never a recorded agent row",
+                  "deck": "true draw order (scrubbed cards)"})
+    return c
+
+
+def peek_view(d: dict[str, Any]) -> dict[str, Any]:
+    """player_view_v2 without the public-key sort: the deck in true draw order, the next card first."""
+    v = copy.deepcopy(d)
+    areas = v["areas"]
+    if any(c.get("facing") == "back" for c in areas["hand"]):
+        raise AssertionError("LH v2: a face-down hand card outside gate F")
+    for name in ("hand", "deck", "discard", "play"):
+        if name in areas:
+            areas[name] = [scrub(c) for c in areas[name]]
+    if PEEK_END == "back":
+        areas["deck"] = list(reversed(areas["deck"]))
+    return v
+
+
+def peek_draw(deck: list, k: int) -> tuple[list, list]:
+    """The deterministic draw of the peek search: the first k cards of a deck in true draw order."""
+    return deck[:k], deck[k:]
+
+
+class LookaheadHandV2Var(LookaheadHandV2):
+    """shop20 facts: LookaheadHandV2 with its own draws, depth and start ante, optionally peeking (diagnostic).
+
+    The peek search's draws are deterministic (draws must be 1). Every routed decision also checks the last decision's
+    prediction where it can: within the same blind and after exactly one play or discard, the cards that entered the
+    hand are compared with the back and the front of the previous snapshot's deck list (counters `draw_checked`,
+    `draw_back`, `draw_front`; any variant, so the convention is measured, not assumed)."""
+
+    def __init__(self, draws: int = DRAWS, depth: int = DEPTH, from_ante: int = FROM_ANTE, peek: bool = False,
+                 to_ante: int = 8) -> None:
+        if peek and draws != 1:
+            raise ValueError("the peek search is deterministic: draws must be 1")
+        super().__init__(draws, depth)
+        self.from_ante, self.peek, self.to_ante = int(from_ante), bool(peek), int(to_ante)
+        if self.peek:
+            self.look.draw = peek_draw
+        self.counts.update({"draw_checked": 0, "draw_back": 0, "draw_front": 0})
+        self._prev = None
+
+    def start(self, deal: int) -> None:
+        super().start(deal)
+        self.counts.update({"draw_checked": 0, "draw_back": 0, "draw_front": 0})
+        self._prev = None
+
+    def routed(self, phase: str, d: dict[str, Any] | None, net_type: int) -> bool:
+        return phase == PHASE and d is not None and self.from_ante <= int(d["round_resets"]["ante"]) <= self.to_ante \
+            and net_type in (PLAY, DISCARD)
+
+    def note(self, seed: int, step: int, k: int, d: dict, table: list, a_net: int, a_lh: int, seconds: float) -> None:
+        super().note(seed, step, k, d, table, a_net, a_lh, seconds)
+        self.log[-1]["best_value"] = round(max((v for _, v in self.last_options), default=-1.0), 6)
+        self.log[-1]["best_score"] = float(self.last_best[1])
+
+    def _view(self, d: dict[str, Any]) -> dict[str, Any]:
+        return peek_view(d) if self.peek else player_view_v2(d)
+
+    def _check_draws(self, d: dict[str, Any]) -> None:
+        cr = d["current_round"]
+        key = (int(d["round_resets"]["ante"]), (d.get("blind") or {}).get("key", ""))
+        left = int(cr.get("hands_left", 0)) + int(cr.get("discards_left", 0))
+        hand = [int(c["sort_id"]) for c in d["areas"]["hand"]]
+        deck = [int(c["sort_id"]) for c in d["areas"]["deck"]]
+        p = self._prev
+        if p is not None and p[0] == key and p[1] == left + 1:
+            new = set(hand) - p[2]
+            n = len(new)
+            if n:
+                self.counts["draw_checked"] += 1
+                self.counts["draw_back"] += int(set(p[3][-n:]) == new)
+                self.counts["draw_front"] += int(set(p[3][:n]) == new)
+        self._prev = (key, left, set(hand), deck)
+
+    def choose(self, rw, d: dict[str, Any], table: list, mask):
+        self._check_draws(d)
+        return super().choose(rw, d, table, mask)

@@ -93,7 +93,26 @@ ARMS = {"A": dict(scripted=False, money=False), "B": dict(scripted=False, money=
         "AOS": dict(scripted=False, money=False, lh=2, ao=True, lh_shadow=True),
         # shop19 (voucher_rule; shop19/build/voucher_checks.md): AO plus the redemption of a whitelisted voucher when
         # dollars - price >= $25, at a shop decision before the model acts (a scripted step outside the cap)
-        "AOV": dict(scripted=False, money=False, ao=True, aov=True)}
+        "AOV": dict(scripted=False, money=False, ao=True, aov=True),
+        # shop20 facts (shop20/facts/facts.md Part B; lookahead_hand_rule.LookaheadHandV2Var): LH2AO with LH v2's own
+        # (draws, depth, from_ante, peek, to_ante). d16 / d4: draws 16 / 4; a4 / a1: from Ante 4 / 1; a4only: LH at Ante 4
+        # only (AO's network from Ante 5); pk / pk3: a DIAGNOSTIC that peeks at the true draw order (depth 2 / 3), never
+        # a recorded agent row (rust_shop_panel.record refuses it)
+        "LH2AOd16": dict(scripted=False, money=False, lh=2, ao=True, lh_var=(16, 2, 5, False, 8)),
+        "LH2AOd4": dict(scripted=False, money=False, lh=2, ao=True, lh_var=(4, 2, 5, False, 8)),
+        "LH2AOa4": dict(scripted=False, money=False, lh=2, ao=True, lh_var=(8, 2, 4, False, 8)),
+        "LH2AOa1": dict(scripted=False, money=False, lh=2, ao=True, lh_var=(8, 2, 1, False, 8)),
+        "LH2AOa4only": dict(scripted=False, money=False, lh=2, ao=True, lh_var=(8, 2, 4, False, 4)),
+        "LH2AOpk": dict(scripted=False, money=False, lh=2, ao=True, lh_var=(1, 2, 5, True, 8)),
+        "LH2AOpk3": dict(scripted=False, money=False, lh=2, ao=True, lh_var=(1, 3, 5, True, 8))}
+
+
+def lh_config(arm: str) -> dict[str, Any]:
+    """The arm's `lh` identity block: LH v1's or LH v2's config, or (shop20) its variant's own."""
+    v = ARMS[arm].get("lh_var")
+    if v is not None:
+        return lhr.config_v2_variant(*v)
+    return lhr.config_v2() if ARMS[arm].get("lh") == 2 else lhr.config()
 LHK_CONFIG = {"version": 1, "play": "LH's exact slot",
               "discard": "the network's discard if it chose one, else its most probable legal discard (policy "
                          "distribution under the mask, legal Discard slots, LH's forced-card filter)",
@@ -554,6 +573,8 @@ class ShopController:
         self.lh = ARMS[arm].get("lh", False)
         self.lh_player = ((lhr.LookaheadHandV2() if self.lh == 2 else lhr.LookaheadHand()) if self.lh   # shop07 LH; shop09 LH2
                           else None)
+        if ARMS[arm].get("lh_var") is not None:          # shop20 facts variants (absent: the old path)
+            self.lh_player = lhr.LookaheadHandV2Var(*ARMS[arm]["lh_var"])
         self.lh_kind = ARMS[arm].get("lh_kind", False)   # shop18 LHK (absent: the old path)
         self.lh_shadow = ARMS[arm].get("lh_shadow", False)   # shop18 AOS (absent: the old path)
         self.lhk_counts = {k: 0 for k in LHK_COUNTERS}
@@ -1232,7 +1253,7 @@ def _play_seed(env, model, ctrl: ShopController, seed: int, events: list | None 
             masked_taken += int(not m[a])
             if ctrl.lh and phase == "selecting_hand" and int(a) < len(table):   # shop07 LH: Ante 5+ PlayHand / Discard
                 d_lh = rs3.snapshot_of(rw.cache).d
-                if lhr.LookaheadHand.routed(phase, d_lh, int(table[int(a)].action_type)):
+                if ctrl.lh_player.routed(phase, d_lh, int(table[int(a)].action_type)):   # shop20: per-player start ante
                     iso, t_lh, k_lh = isolation_state(rw), time.perf_counter(), ctrl.lh_player.k
                     a_lh = ctrl.lh_player.choose(rw, d_lh, table, m)
                     assert isolation_state(rw) == iso, f"LH changed the live game or a generator (seed {seed}, step {steps})"
