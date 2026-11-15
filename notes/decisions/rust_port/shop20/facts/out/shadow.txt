@@ -1,0 +1,30 @@
+=== A4 AOS shadow labels: 1800 games; lost-blind index mismatches 0
+-- all: decisions 25822, LH's action differs 16766/25822 0.649, kind differs 5566/25822 0.216
+   ante 5 beaten: n 10276  action differs 6420/10276 0.625  kind differs 1640/10276 0.160
+   ante 5 lost  : n  2810  action differs 2122/2810 0.755  kind differs 1044/2810 0.372
+   ante 6 beaten: n  5825  action differs 3474/5825 0.596  kind differs 897/5825 0.154
+   ante 6 lost  : n  2550  action differs 1951/2550 0.765  kind differs 981/2550 0.385
+   ante 7 beaten: n  2113  action differs 1196/2113 0.566  kind differs 298/2113 0.141
+   ante 7 lost  : n  1155  action differs 866/1155 0.750  kind differs 452/1155 0.391
+   ante 8 beaten: n   667  action differs 411/667 0.616  kind differs 95/667 0.142
+   ante 8 lost  : n   426  action differs 326/426 0.765  kind differs 159/426 0.373
+   all antes beaten: n 18881  action differs 11501/18881 0.609  kind differs 2930/18881 0.155
+   all antes lost  : n 6941  action differs 5265/6941 0.759  kind differs 2636/6941 0.380
+-- no tie/hopeless: decisions 15383, LH's action differs 10044/15383 0.653, kind differs 3139/15383 0.204
+   ante 5 beaten: n  6117  action differs 3757/6117 0.614  kind differs 879/6117 0.144
+   ante 5 lost  : n  2042  action differs 1528/2042 0.748  kind differs 670/2042 0.328
+   ante 6 beaten: n  3255  action differs 1916/3255 0.589  kind differs 489/3255 0.150
+   ante 6 lost  : n  1733  action differs 1346/1733 0.777  kind differs 600/1733 0.346
+   ante 7 beaten: n  1088  action differs 643/1088 0.591  kind differs 160/1088 0.147
+   ante 7 lost  : n   676  action differs 526/676 0.778  kind differs 245/676 0.362
+   ante 8 beaten: n   305  action differs 193/305 0.633  kind differs 48/305 0.157
+   ante 8 lost  : n   167  action differs 135/167 0.808  kind differs 48/167 0.287
+   all antes beaten: n 10765  action differs 6509/10765 0.605  kind differs 1576/10765 0.146
+   all antes lost  : n 4618  action differs 3535/4618 0.765  kind differs 1563/4618 0.338
+-- label kinds by fate: forced beaten 6636 lost 1261; hopeless beaten 129 lost 1987; searched beaten 4129 lost 3357; tie beaten 7987 lost 336
+-- stepped aside: 2128
+-- where they differ (network / LH kind, label kind): net discard / LH discard [searched] 1819; net discard / LH play [forced] 229; net discard / LH play [hopeless] 995; net discard / LH play [searched] 421; net discard / LH play [tie] 1432; net play / LH discard [searched] 2489; net play / LH play [forced] 4363; net play / LH play [hopeless] 576; net play / LH play [searched] 723; net play / LH play [tie] 3719
+-- first decision of each Ante 5+ blind (the network plays; values are LH's own depth-2 8-draw estimate of its clear chance)
+   lost  : {'forced: no discard left, no estimate': 54, 'forced: best play clears': 8}; searched n 1091, value q25/50/75 [0.0156, 0.2969, 0.7969], bins {'=0': 253, '(0,0.1)': 128, '[0.1,0.25)': 134, '[0.25,0.5)': 148, '[0.5,0.75)': 127, '[0.75,1)': 176, '=1': 125}
+   beaten: {'forced: best play clears': 422, 'forced: no discard left, no estimate': 44}; searched n 5168, value q25/50/75 [1.0, 1.0, 1.0], bins {'=0': 92, '(0,0.1)': 66, '[0.1,0.25)': 37, '[0.25,0.5)': 112, '[0.5,0.75)': 186, '[0.75,1)': 632, '=1': 4043}
+-- lost blinds, LH's highest reading at any decision of the blind (searched value, 1 if a best play cleared): n 1153, no estimate 50, bins {'=0': 196, '(0,0.1)': 96, '[0.1,0.25)': 102, '[0.25,0.5)': 149, '[0.5,0.75)': 142, '[0.75,1)': 201, '=1': 217}

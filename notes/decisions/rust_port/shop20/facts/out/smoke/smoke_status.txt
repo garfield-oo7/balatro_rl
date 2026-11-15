@@ -1,0 +1,5 @@
+2026-11-15T15:06:55Z start head=e8533f3 dirty=4
+2026-11-15T15:06:57Z pytest exit=0 13 passed in 1.64s
+2026-11-15T15:06:57Z games start workers=8 arms AO LH2AO LH2AOd16 LH2AOd4 LH2AOa4 LH2AOa1 LH2AOpk LH2AOpk3 deals 933000+5
+2026-11-15T15:14:31Z games exit=0 real 453.99
+2026-11-15T15:14:31Z ALLDONE

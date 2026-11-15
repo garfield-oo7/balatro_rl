@@ -1,0 +1,13 @@
+2026-11-15T15:54:07Z start head=cf993c33 dirty=0 budget 110 min
+2026-11-15T15:54:07Z models pinned
+2026-11-15T15:54:07Z inv1 start workers=9 chunks=50 deals 933000+150 arms AO LH2AO LH2AOpk LH2AOpk3
+2026-11-15T17:09:07Z inv1 exit=0 real 4499.77
+2026-11-15T17:09:07Z time left 2100 s -> N2 94
+2026-11-15T17:09:07Z inv2 start workers=10 chunks=31 deals 933000+94 arms LH2AOd4 LH2AOa4only
+2026-11-15T17:31:23Z inv2 exit=0 real 1336.08
+2026-11-15T17:31:24Z time left 763 s -> N3 7
+2026-11-15T17:31:24Z inv3 start workers=11 chunks=2 deals 933000+7 arms LH2AOd16
+2026-11-15T17:52:35Z inv3 exit=0 real 1271.51
+2026-11-15T17:52:36Z arms readout ok
+2026-11-15T17:52:37Z export ok (      60 files)
+2026-11-15T17:52:39Z ALLDONE

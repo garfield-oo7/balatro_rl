@@ -1,0 +1,98 @@
+=== Part B arms ===
+   AO           mean blinds {'s1': 15}  wins {'s1': 0}
+   LH2AO        mean blinds {'s1': 15}  wins {'s1': 0}
+   LH2AOa1      mean blinds {'s1': 13.8}  wins {'s1': 0}
+   LH2AOa4      mean blinds {'s1': 15.8}  wins {'s1': 0}
+   LH2AOa4only  mean blinds {'s1': 15.6}  wins {'s1': 0}
+   LH2AOd16     mean blinds {'s1': 15.2}  wins {'s1': 0}
+   LH2AOd4      mean blinds {'s1': 15.2}  wins {'s1': 0}
+   LH2AOpk      mean blinds {'s1': 15.2}  wins {'s1': 0}
+   LH2AOpk3     mean blinds {'s1': 15.2}  wins {'s1': 0}
+   AO - LH2AO             D +0.000 +/- 0.6198 on 5 deals (933000-933004); per copy {'s1': 0}
+   LH2AO - AO             D +0.000 +/- 0.6198 on 5 deals (933000-933004); per copy {'s1': 0}
+   LH2AOa1 - LH2AO        D -1.200 +/- 1.568 on 5 deals (933000-933004); per copy {'s1': -1.2}
+   LH2AOa1 - AO           D -1.200 +/- 1.4403 on 5 deals (933000-933004); per copy {'s1': -1.2}
+   LH2AOa4 - LH2AO        D +0.800 +/- 1.1429 on 5 deals (933000-933004); per copy {'s1': 0.8}
+   LH2AOa4 - AO           D +0.800 +/- 1.1429 on 5 deals (933000-933004); per copy {'s1': 0.8}
+   LH2AOa4only - LH2AO    D +0.600 +/- 1.3293 on 5 deals (933000-933004); per copy {'s1': 0.6}
+   LH2AOa4only - AO       D +0.600 +/- 1.176 on 5 deals (933000-933004); per copy {'s1': 0.6}
+   LH2AOd16 - LH2AO       D +0.200 +/- 0.392 on 5 deals (933000-933004); per copy {'s1': 0.2}
+   LH2AOd16 - AO          D +0.200 +/- 0.392 on 5 deals (933000-933004); per copy {'s1': 0.2}
+   LH2AOd4 - LH2AO        D +0.200 +/- 0.392 on 5 deals (933000-933004); per copy {'s1': 0.2}
+   LH2AOd4 - AO           D +0.200 +/- 0.392 on 5 deals (933000-933004); per copy {'s1': 0.2}
+   LH2AOpk - LH2AO        D +0.200 +/- 0.392 on 5 deals (933000-933004); per copy {'s1': 0.2}
+   LH2AOpk - AO           D +0.200 +/- 0.392 on 5 deals (933000-933004); per copy {'s1': 0.2}
+   LH2AOpk3 - LH2AO       D +0.200 +/- 0.392 on 5 deals (933000-933004); per copy {'s1': 0.2}
+   LH2AOpk3 - AO          D +0.200 +/- 0.392 on 5 deals (933000-933004); per copy {'s1': 0.2}
+-- AO: per blind reached on its 5 deals (933000-933004), beside the reference arms
+   AO           games 5 mean blinds 15 wins 0; 5-8 clear [16, 20, 0.8]; capped chips/target (Ante 5+) 0.9553; lost chips/target q [0.78, 0.8105, 0.8365]
+                4 Big 5/5 1.000; 4 Boss 4/5 0.800; 4 Small 5/5 1.000; 5 Big 4/4 1.000; 5 Boss 2/4 0.500; 5 Small 4/4 1.000; 6 Big 1/2 0.500; 6 Boss 1/1 1.000; 6 Small 2/2 1.000; 7 Big 1/1 1.000; 7 Boss 0/1 0.000; 7 Small 1/1 1.000
+   LH2AO        games 5 mean blinds 15 wins 0; 5-8 clear [16, 20, 0.8]; capped chips/target (Ante 5+) 0.952; lost chips/target q [0.6815, 0.8105, 0.829]
+                4 Big 5/5 1.000; 4 Boss 4/5 0.800; 4 Small 5/5 1.000; 5 Big 3/4 0.750; 5 Boss 2/3 0.667; 5 Small 4/4 1.000; 6 Big 2/2 1.000; 6 Boss 1/2 0.500; 6 Small 2/2 1.000; 7 Big 1/1 1.000; 7 Boss 0/1 0.000; 7 Small 1/1 1.000
+-- LH2AO: per blind reached on its 5 deals (933000-933004), beside the reference arms
+   LH2AO        games 5 mean blinds 15 wins 0; 5-8 clear [16, 20, 0.8]; capped chips/target (Ante 5+) 0.952; lost chips/target q [0.6815, 0.8105, 0.829]
+                4 Big 5/5 1.000; 4 Boss 4/5 0.800; 4 Small 5/5 1.000; 5 Big 3/4 0.750; 5 Boss 2/3 0.667; 5 Small 4/4 1.000; 6 Big 2/2 1.000; 6 Boss 1/2 0.500; 6 Small 2/2 1.000; 7 Big 1/1 1.000; 7 Boss 0/1 0.000; 7 Small 1/1 1.000
+   AO           games 5 mean blinds 15 wins 0; 5-8 clear [16, 20, 0.8]; capped chips/target (Ante 5+) 0.9553; lost chips/target q [0.78, 0.8105, 0.8365]
+                4 Big 5/5 1.000; 4 Boss 4/5 0.800; 4 Small 5/5 1.000; 5 Big 4/4 1.000; 5 Boss 2/4 0.500; 5 Small 4/4 1.000; 6 Big 1/2 0.500; 6 Boss 1/1 1.000; 6 Small 2/2 1.000; 7 Big 1/1 1.000; 7 Boss 0/1 0.000; 7 Small 1/1 1.000
+-- LH2AOa1: per blind reached on its 5 deals (933000-933004), beside the reference arms
+   LH2AOa1      games 5 mean blinds 13.8 wins 0; 5-8 clear [14, 18, 0.7778]; capped chips/target (Ante 5+) 0.9221; lost chips/target q [0.607, 0.6942, 0.7367]
+                4 Big 4/4 1.000; 4 Boss 4/4 1.000; 4 Small 4/4 1.000; 5 Big 3/4 0.750; 5 Boss 2/3 0.667; 5 Small 4/4 1.000; 6 Big 1/2 0.500; 6 Boss 1/1 1.000; 6 Small 2/2 1.000; 7 Big 0/1 0.000; 7 Small 1/1 1.000
+   LH2AO        games 5 mean blinds 15 wins 0; 5-8 clear [16, 20, 0.8]; capped chips/target (Ante 5+) 0.952; lost chips/target q [0.6815, 0.8105, 0.829]
+                4 Big 5/5 1.000; 4 Boss 4/5 0.800; 4 Small 5/5 1.000; 5 Big 3/4 0.750; 5 Boss 2/3 0.667; 5 Small 4/4 1.000; 6 Big 2/2 1.000; 6 Boss 1/2 0.500; 6 Small 2/2 1.000; 7 Big 1/1 1.000; 7 Boss 0/1 0.000; 7 Small 1/1 1.000
+   AO           games 5 mean blinds 15 wins 0; 5-8 clear [16, 20, 0.8]; capped chips/target (Ante 5+) 0.9553; lost chips/target q [0.78, 0.8105, 0.8365]
+                4 Big 5/5 1.000; 4 Boss 4/5 0.800; 4 Small 5/5 1.000; 5 Big 4/4 1.000; 5 Boss 2/4 0.500; 5 Small 4/4 1.000; 6 Big 1/2 0.500; 6 Boss 1/1 1.000; 6 Small 2/2 1.000; 7 Big 1/1 1.000; 7 Boss 0/1 0.000; 7 Small 1/1 1.000
+-- LH2AOa4: per blind reached on its 5 deals (933000-933004), beside the reference arms
+   LH2AOa4      games 5 mean blinds 15.8 wins 0; 5-8 clear [20, 24, 0.8333]; capped chips/target (Ante 5+) 0.9466; lost chips/target q [0.656, 0.7667, 0.8105]
+                4 Big 5/5 1.000; 4 Boss 4/5 0.800; 4 Small 5/5 1.000; 5 Big 4/4 1.000; 5 Boss 2/4 0.500; 5 Small 4/4 1.000; 6 Big 2/2 1.000; 6 Boss 1/2 0.500; 6 Small 2/2 1.000; 7 Big 1/1 1.000; 7 Boss 1/1 1.000; 7 Small 1/1 1.000; 8 Big 1/1 1.000; 8 Boss 0/1 0.000; 8 Small 1/1 1.000
+   LH2AO        games 5 mean blinds 15 wins 0; 5-8 clear [16, 20, 0.8]; capped chips/target (Ante 5+) 0.952; lost chips/target q [0.6815, 0.8105, 0.829]
+                4 Big 5/5 1.000; 4 Boss 4/5 0.800; 4 Small 5/5 1.000; 5 Big 3/4 0.750; 5 Boss 2/3 0.667; 5 Small 4/4 1.000; 6 Big 2/2 1.000; 6 Boss 1/2 0.500; 6 Small 2/2 1.000; 7 Big 1/1 1.000; 7 Boss 0/1 0.000; 7 Small 1/1 1.000
+   AO           games 5 mean blinds 15 wins 0; 5-8 clear [16, 20, 0.8]; capped chips/target (Ante 5+) 0.9553; lost chips/target q [0.78, 0.8105, 0.8365]
+                4 Big 5/5 1.000; 4 Boss 4/5 0.800; 4 Small 5/5 1.000; 5 Big 4/4 1.000; 5 Boss 2/4 0.500; 5 Small 4/4 1.000; 6 Big 1/2 0.500; 6 Boss 1/1 1.000; 6 Small 2/2 1.000; 7 Big 1/1 1.000; 7 Boss 0/1 0.000; 7 Small 1/1 1.000
+-- LH2AOa4only: per blind reached on its 5 deals (933000-933004), beside the reference arms
+   LH2AOa4only  games 5 mean blinds 15.6 wins 0; 5-8 clear [19, 23, 0.8261]; capped chips/target (Ante 5+) 0.944; lost chips/target q [0.6484, 0.8046, 0.8105]
+                4 Big 5/5 1.000; 4 Boss 4/5 0.800; 4 Small 5/5 1.000; 5 Big 4/4 1.000; 5 Boss 2/4 0.500; 5 Small 4/4 1.000; 6 Big 1/2 0.500; 6 Boss 1/1 1.000; 6 Small 2/2 1.000; 7 Big 1/1 1.000; 7 Boss 1/1 1.000; 7 Small 1/1 1.000; 8 Big 1/1 1.000; 8 Boss 0/1 0.000; 8 Small 1/1 1.000
+   LH2AO        games 5 mean blinds 15 wins 0; 5-8 clear [16, 20, 0.8]; capped chips/target (Ante 5+) 0.952; lost chips/target q [0.6815, 0.8105, 0.829]
+                4 Big 5/5 1.000; 4 Boss 4/5 0.800; 4 Small 5/5 1.000; 5 Big 3/4 0.750; 5 Boss 2/3 0.667; 5 Small 4/4 1.000; 6 Big 2/2 1.000; 6 Boss 1/2 0.500; 6 Small 2/2 1.000; 7 Big 1/1 1.000; 7 Boss 0/1 0.000; 7 Small 1/1 1.000
+   AO           games 5 mean blinds 15 wins 0; 5-8 clear [16, 20, 0.8]; capped chips/target (Ante 5+) 0.9553; lost chips/target q [0.78, 0.8105, 0.8365]
+                4 Big 5/5 1.000; 4 Boss 4/5 0.800; 4 Small 5/5 1.000; 5 Big 4/4 1.000; 5 Boss 2/4 0.500; 5 Small 4/4 1.000; 6 Big 1/2 0.500; 6 Boss 1/1 1.000; 6 Small 2/2 1.000; 7 Big 1/1 1.000; 7 Boss 0/1 0.000; 7 Small 1/1 1.000
+-- LH2AOd16: per blind reached on its 5 deals (933000-933004), beside the reference arms
+   LH2AOd16     games 5 mean blinds 15.2 wins 0; 5-8 clear [17, 21, 0.8095]; capped chips/target (Ante 5+) 0.9527; lost chips/target q [0.7034, 0.7249, 0.8105]
+                4 Big 5/5 1.000; 4 Boss 4/5 0.800; 4 Small 5/5 1.000; 5 Big 4/4 1.000; 5 Boss 2/4 0.500; 5 Small 4/4 1.000; 6 Big 2/2 1.000; 6 Boss 1/2 0.500; 6 Small 2/2 1.000; 7 Big 1/1 1.000; 7 Boss 0/1 0.000; 7 Small 1/1 1.000
+   LH2AO        games 5 mean blinds 15 wins 0; 5-8 clear [16, 20, 0.8]; capped chips/target (Ante 5+) 0.952; lost chips/target q [0.6815, 0.8105, 0.829]
+                4 Big 5/5 1.000; 4 Boss 4/5 0.800; 4 Small 5/5 1.000; 5 Big 3/4 0.750; 5 Boss 2/3 0.667; 5 Small 4/4 1.000; 6 Big 2/2 1.000; 6 Boss 1/2 0.500; 6 Small 2/2 1.000; 7 Big 1/1 1.000; 7 Boss 0/1 0.000; 7 Small 1/1 1.000
+   AO           games 5 mean blinds 15 wins 0; 5-8 clear [16, 20, 0.8]; capped chips/target (Ante 5+) 0.9553; lost chips/target q [0.78, 0.8105, 0.8365]
+                4 Big 5/5 1.000; 4 Boss 4/5 0.800; 4 Small 5/5 1.000; 5 Big 4/4 1.000; 5 Boss 2/4 0.500; 5 Small 4/4 1.000; 6 Big 1/2 0.500; 6 Boss 1/1 1.000; 6 Small 2/2 1.000; 7 Big 1/1 1.000; 7 Boss 0/1 0.000; 7 Small 1/1 1.000
+-- LH2AOd4: per blind reached on its 5 deals (933000-933004), beside the reference arms
+   LH2AOd4      games 5 mean blinds 15.2 wins 0; 5-8 clear [17, 21, 0.8095]; capped chips/target (Ante 5+) 0.9605; lost chips/target q [0.7714, 0.8105, 0.8337]
+                4 Big 5/5 1.000; 4 Boss 4/5 0.800; 4 Small 5/5 1.000; 5 Big 4/4 1.000; 5 Boss 2/4 0.500; 5 Small 4/4 1.000; 6 Big 2/2 1.000; 6 Boss 1/2 0.500; 6 Small 2/2 1.000; 7 Big 1/1 1.000; 7 Boss 0/1 0.000; 7 Small 1/1 1.000
+   LH2AO        games 5 mean blinds 15 wins 0; 5-8 clear [16, 20, 0.8]; capped chips/target (Ante 5+) 0.952; lost chips/target q [0.6815, 0.8105, 0.829]
+                4 Big 5/5 1.000; 4 Boss 4/5 0.800; 4 Small 5/5 1.000; 5 Big 3/4 0.750; 5 Boss 2/3 0.667; 5 Small 4/4 1.000; 6 Big 2/2 1.000; 6 Boss 1/2 0.500; 6 Small 2/2 1.000; 7 Big 1/1 1.000; 7 Boss 0/1 0.000; 7 Small 1/1 1.000
+   AO           games 5 mean blinds 15 wins 0; 5-8 clear [16, 20, 0.8]; capped chips/target (Ante 5+) 0.9553; lost chips/target q [0.78, 0.8105, 0.8365]
+                4 Big 5/5 1.000; 4 Boss 4/5 0.800; 4 Small 5/5 1.000; 5 Big 4/4 1.000; 5 Boss 2/4 0.500; 5 Small 4/4 1.000; 6 Big 1/2 0.500; 6 Boss 1/1 1.000; 6 Small 2/2 1.000; 7 Big 1/1 1.000; 7 Boss 0/1 0.000; 7 Small 1/1 1.000
+-- LH2AOpk: per blind reached on its 5 deals (933000-933004), beside the reference arms
+   LH2AOpk      games 5 mean blinds 15.2 wins 0; 5-8 clear [17, 21, 0.8095]; capped chips/target (Ante 5+) 0.9507; lost chips/target q [0.6925, 0.782, 0.8105]
+                4 Big 5/5 1.000; 4 Boss 4/5 0.800; 4 Small 5/5 1.000; 5 Big 4/4 1.000; 5 Boss 2/4 0.500; 5 Small 4/4 1.000; 6 Big 2/2 1.000; 6 Boss 1/2 0.500; 6 Small 2/2 1.000; 7 Big 1/1 1.000; 7 Boss 0/1 0.000; 7 Small 1/1 1.000
+   LH2AO        games 5 mean blinds 15 wins 0; 5-8 clear [16, 20, 0.8]; capped chips/target (Ante 5+) 0.952; lost chips/target q [0.6815, 0.8105, 0.829]
+                4 Big 5/5 1.000; 4 Boss 4/5 0.800; 4 Small 5/5 1.000; 5 Big 3/4 0.750; 5 Boss 2/3 0.667; 5 Small 4/4 1.000; 6 Big 2/2 1.000; 6 Boss 1/2 0.500; 6 Small 2/2 1.000; 7 Big 1/1 1.000; 7 Boss 0/1 0.000; 7 Small 1/1 1.000
+   AO           games 5 mean blinds 15 wins 0; 5-8 clear [16, 20, 0.8]; capped chips/target (Ante 5+) 0.9553; lost chips/target q [0.78, 0.8105, 0.8365]
+                4 Big 5/5 1.000; 4 Boss 4/5 0.800; 4 Small 5/5 1.000; 5 Big 4/4 1.000; 5 Boss 2/4 0.500; 5 Small 4/4 1.000; 6 Big 1/2 0.500; 6 Boss 1/1 1.000; 6 Small 2/2 1.000; 7 Big 1/1 1.000; 7 Boss 0/1 0.000; 7 Small 1/1 1.000
+-- LH2AOpk3: per blind reached on its 5 deals (933000-933004), beside the reference arms
+   LH2AOpk3     games 5 mean blinds 15.2 wins 0; 5-8 clear [17, 21, 0.8095]; capped chips/target (Ante 5+) 0.9489; lost chips/target q [0.656, 0.782, 0.8105]
+                4 Big 5/5 1.000; 4 Boss 4/5 0.800; 4 Small 5/5 1.000; 5 Big 4/4 1.000; 5 Boss 2/4 0.500; 5 Small 4/4 1.000; 6 Big 2/2 1.000; 6 Boss 1/2 0.500; 6 Small 2/2 1.000; 7 Big 1/1 1.000; 7 Boss 0/1 0.000; 7 Small 1/1 1.000
+   LH2AO        games 5 mean blinds 15 wins 0; 5-8 clear [16, 20, 0.8]; capped chips/target (Ante 5+) 0.952; lost chips/target q [0.6815, 0.8105, 0.829]
+                4 Big 5/5 1.000; 4 Boss 4/5 0.800; 4 Small 5/5 1.000; 5 Big 3/4 0.750; 5 Boss 2/3 0.667; 5 Small 4/4 1.000; 6 Big 2/2 1.000; 6 Boss 1/2 0.500; 6 Small 2/2 1.000; 7 Big 1/1 1.000; 7 Boss 0/1 0.000; 7 Small 1/1 1.000
+   AO           games 5 mean blinds 15 wins 0; 5-8 clear [16, 20, 0.8]; capped chips/target (Ante 5+) 0.9553; lost chips/target q [0.78, 0.8105, 0.8365]
+                4 Big 5/5 1.000; 4 Boss 4/5 0.800; 4 Small 5/5 1.000; 5 Big 4/4 1.000; 5 Boss 2/4 0.500; 5 Small 4/4 1.000; 6 Big 1/2 0.500; 6 Boss 1/1 1.000; 6 Small 2/2 1.000; 7 Big 1/1 1.000; 7 Boss 0/1 0.000; 7 Small 1/1 1.000
+-- LH time, cost and checks per cell
+   s1 AO            games 5 decisions 0 LH s/game 0.0 game s mean None (total 0) prefix mismatches - (from ante -) draw checks {'lh_draw_checked': None, 'lh_draw_back': None, 'lh_draw_front': None} stepped aside None changed None
+   s1 LH2AO         games 5 decisions 67 LH s/game 45.83 game s mean None (total 0) prefix mismatches 0 (from ante 5) draw checks {'lh_draw_checked': None, 'lh_draw_back': None, 'lh_draw_front': None} stepped aside 0 changed 36
+   s1 LH2AOa1       games 5 decisions 235 LH s/game 142.78 game s mean None (total 0) prefix mismatches 0 (from ante 1) draw checks {'lh_draw_checked': 173, 'lh_draw_back': 173, 'lh_draw_front': 0} stepped aside 12 changed 145
+   s1 LH2AOa4       games 5 decisions 119 LH s/game 81.48 game s mean None (total 0) prefix mismatches 0 (from ante 4) draw checks {'lh_draw_checked': 96, 'lh_draw_back': 96, 'lh_draw_front': 0} stepped aside 16 changed 63
+   s1 LH2AOa4only   games 5 decisions 40 LH s/game 20.16 game s mean None (total 0) prefix mismatches 0 (from ante 4) draw checks {'lh_draw_checked': 33, 'lh_draw_back': 33, 'lh_draw_front': 0} stepped aside 8 changed 26
+   s1 LH2AOd16      games 5 decisions 76 LH s/game 224.98 game s mean None (total 0) prefix mismatches 0 (from ante 5) draw checks {'lh_draw_checked': 55, 'lh_draw_back': 55, 'lh_draw_front': 0} stepped aside 0 changed 38
+   s1 LH2AOd4       games 5 decisions 71 LH s/game 12.54 game s mean None (total 0) prefix mismatches 0 (from ante 5) draw checks {'lh_draw_checked': 50, 'lh_draw_back': 50, 'lh_draw_front': 0} stepped aside 0 changed 35
+   s1 LH2AOpk       games 5 decisions 69 LH s/game 0.96 game s mean None (total 0) prefix mismatches 0 (from ante 5) draw checks {'lh_draw_checked': 48, 'lh_draw_back': 48, 'lh_draw_front': 0} stepped aside 0 changed 37
+   s1 LH2AOpk3      games 5 decisions 69 LH s/game 3.92 game s mean None (total 0) prefix mismatches 0 (from ante 5) draw checks {'lh_draw_checked': 48, 'lh_draw_back': 48, 'lh_draw_front': 0} stepped aside 0 changed 37
+-- LH2AOa4only lost blinds, LH's own reading: first decision {'LH stepped aside throughout': 5}; highest over the blind 0 (no estimate 0) {'=0': 0, '(0,0.1)': 0, '[0.1,0.25)': 0, '[0.25,0.5)': 0, '[0.5,0.75)': 0, '[0.75,1)': 0, '=1': 0}
+-- match LH2AOa4only:LH2AOa4:4: {'games': 5, 'mismatches': 0}
+-- match LH2AOa4only:AO:3: {'games': 5, 'mismatches': 0}

@@ -1,0 +1,120 @@
+=== block 910000-910299: shop13c_s1-s3+ov2, AO vs LH2AO ===
+mean blinds AO {'s1': 14.6433, 's2': 14.51, 's3': 14.1333}  LH2AO {'s1': 15.06, 's2': 14.8933, 's3': 14.48}
+LH2AO - AO D +0.382 +/- 0.122 (n 300 deals; per copy {'s1': 0.4167, 's2': 0.3833, 's3': 0.3467}); wins AO {'s1': 6, 's2': 4, 's3': 6} LH2AO {'s1': 7, 's2': 6, 's3': 10}
+-- A1 first blind where the paired outcomes differ (900 pairs/block-copies pooled; boss key mismatches 0); net = sum of LH2AO - AO blinds over those deals
+   no difference: 618
+   ante 5 Small: first-diff deals  12 (LH clears it 7, LH loses it 5); net +16 (+5% of the total +344)
+   ante 5 Big  : first-diff deals  36 (LH clears it 28, LH loses it 8); net +51 (+15% of the total +344)
+   ante 5 Boss : first-diff deals  87 (LH clears it 67, LH loses it 20); net +159 (+46% of the total +344)
+   ante 6 Small: first-diff deals  17 (LH clears it 11, LH loses it 6); net -2 (-1% of the total +344)
+   ante 6 Big  : first-diff deals  28 (LH clears it 17, LH loses it 11); net +8 (+2% of the total +344)
+   ante 6 Boss : first-diff deals  47 (LH clears it 34, LH loses it 13); net +69 (+20% of the total +344)
+   ante 7 Small: first-diff deals   5 (LH clears it 1, LH loses it 4); net -3 (-1% of the total +344)
+   ante 7 Big  : first-diff deals  20 (LH clears it 14, LH loses it 6); net +11 (+3% of the total +344)
+   ante 7 Boss : first-diff deals  14 (LH clears it 11, LH loses it 3); net +22 (+6% of the total +344)
+   ante 8 Big  : first-diff deals   8 (LH clears it 7, LH loses it 1); net +5 (+1% of the total +344)
+   ante 8 Boss : first-diff deals   8 (LH clears it 8, LH loses it 0); net +8 (+2% of the total +344)
+   Boss first-diffs by key (all antes), sorted by net: plant 19 (+16/-3) net +39; needle 11 (+11/-0) net +36; psychic 9 (+8/-1) net +27; goad 10 (+9/-1) net +22; serpent 10 (+9/-1) net +20; eye 9 (+7/-2) net +15; wall 10 (+6/-4) net +13; head 3 (+2/-1) net +12; arm 4 (+4/-0) net +11; manacle 7 (+5/-2) net +9; flint 5 (+4/-1) net +9; mark 3 (+3/-0) net +8; club 4 (+3/-1) net +8; hook 4 (+3/-1) net +6; ox 3 (+3/-0) net +6; tooth 8 (+5/-3) net +4; house 2 (+1/-1) net +4; final_bell 4 (+4/-0) net +4; water 1 (+1/-0) net +2; wheel 3 (+1/-2) net +2; final_heart 2 (+2/-0) net +2; window 5 (+3/-2) net +1; final_vessel 1 (+1/-0) net +1; final_leaf 1 (+1/-0) net +1; pillar 6 (+3/-3) net +0; fish 2 (+1/-1) net -1; mouth 10 (+4/-6) net -3
+-- A1 clear rate per blind reached (beaten / reached); survivor populations differ after Ante 5's first LH decision; Ante 5 Small is the one blind with the same entry state in both arms
+   ante 4 Small AO 777/780 0.996  LH2AO 777/780 0.996  diff +0.000   per copy AO/LH s1 0.996/0.996 s2 1.000/1.000 s3 0.992/0.992
+   ante 4 Big   AO 758/777 0.976  LH2AO 758/777 0.976  diff +0.000   per copy AO/LH s1 0.977/0.977 s2 0.985/0.985 s3 0.964/0.964
+   ante 4 Boss  AO 689/758 0.909  LH2AO 689/758 0.909  diff +0.000   per copy AO/LH s1 0.919/0.919 s2 0.912/0.912 s3 0.895/0.895
+   ante 5 Small AO 675/689 0.980  LH2AO 677/689 0.983  diff +0.003   per copy AO/LH s1 0.979/0.983 s2 0.987/0.979 s3 0.972/0.986
+   ante 5 Big   AO 618/675 0.916  LH2AO 642/677 0.948  diff +0.033   per copy AO/LH s1 0.910/0.945 s2 0.915/0.948 s3 0.923/0.952
+   ante 5 Boss  AO 408/618 0.660  LH2AO 463/642 0.721  diff +0.061   per copy AO/LH s1 0.676/0.748 s2 0.640/0.709 s3 0.665/0.705
+   ante 6 Small AO 390/408 0.956  LH2AO 450/463 0.972  diff +0.016   per copy AO/LH s1 0.958/0.964 s2 0.942/0.968 s3 0.969/0.986
+   ante 6 Big   AO 330/390 0.846  LH2AO 367/450 0.816  diff -0.031   per copy AO/LH s1 0.848/0.831 s2 0.829/0.775 s3 0.862/0.842
+   ante 6 Boss  AO 178/330 0.539  LH2AO 212/367 0.578  diff +0.038   per copy AO/LH s1 0.538/0.534 s2 0.458/0.547 s3 0.623/0.658
+   ante 7 Small AO 170/178 0.955  LH2AO 204/212 0.962  diff +0.007   per copy AO/LH s1 0.937/0.958 s2 0.980/0.969 s3 0.955/0.961
+   ante 7 Big   AO 125/170 0.735  LH2AO 152/204 0.745  diff +0.010   per copy AO/LH s1 0.644/0.691 s2 0.792/0.742 s3 0.778/0.797
+   ante 7 Boss  AO 64/125 0.512  LH2AO 85/152 0.559  diff +0.047   per copy AO/LH s1 0.421/0.532 s2 0.500/0.565 s3 0.592/0.576
+   ante 8 Small AO 64/64 1.000  LH2AO 85/85 1.000  diff +0.000   per copy AO/LH s1 1.000/1.000 s2 1.000/1.000 s3 1.000/1.000
+   ante 8 Big   AO 54/64 0.844  LH2AO 76/85 0.894  diff +0.050   per copy AO/LH s1 0.812/0.920 s2 0.842/0.885 s3 0.862/0.882
+   ante 8 Boss  AO 16/54 0.296  LH2AO 23/76 0.303  diff +0.006   per copy AO/LH s1 0.462/0.304 s2 0.250/0.261 s3 0.240/0.333
+   Boss (Antes 5-8) clear rate by key, AO -> LH2AO (reached): plant 0.58->0.76 (67/68); serpent 0.61->0.70 (61/67); wall 0.36->0.35 (59/65); manacle 0.60->0.75 (55/52); eye 0.55->0.62 (55/55); flint 0.72->0.70 (54/63); fish 0.73->0.70 (52/57); goad 0.65->0.79 (52/52); window 0.69->0.76 (51/49); psychic 0.68->0.78 (50/54); mark 0.43->0.49 (49/53); tooth 0.83->0.82 (48/57); needle 0.06->0.31 (47/48); house 0.49->0.47 (47/55); arm 0.85->0.86 (47/50); mouth 0.63->0.61 (46/46); pillar 0.67->0.65 (42/52); club 0.78->0.77 (40/43); wheel 0.62->0.59 (40/44); water 0.61->0.54 (33/37); head 0.66->0.66 (29/38); hook 0.71->0.73 (28/30); ox 0.52->0.62 (21/26); final_bell 0.53->0.62 (17/21)
+-- A2 lost blinds
+   AO    s1     lost 294: >=1 discard unused 155 (0.527); Needle 31; chips/target q25/50/75 [0.5888, 0.7927, 0.9137]; per-hand factor q [1.0945, 1.2616, 1.6983]; from Ante 5: lost 233, unused 134 (0.575), chips/target q [0.6205, 0.8047, 0.9128], factor q [1.0955, 1.2427, 1.6117]; bins {'<0.5': 50, '<0.75': 77, '<0.9': 79, '<1.0': 88, '>=1.0': 0}
+   AO    s2     lost 296: >=1 discard unused 166 (0.561); Needle 26; chips/target q25/50/75 [0.5859, 0.7748, 0.9061]; per-hand factor q [1.1037, 1.2906, 1.7069]; from Ante 5: lost 233, unused 142 (0.609), chips/target q [0.5788, 0.7693, 0.9081], factor q [1.1012, 1.2999, 1.7277]; bins {'<0.5': 53, '<0.75': 79, '<0.9': 85, '<1.0': 79, '>=1.0': 0}
+   AO    s3     lost 294: >=1 discard unused 161 (0.548); Needle 22; chips/target q25/50/75 [0.5698, 0.7659, 0.867]; per-hand factor q [1.1534, 1.3056, 1.7549]; from Ante 5: lost 207, unused 124 (0.599), chips/target q [0.5741, 0.7625, 0.8613], factor q [1.161, 1.3116, 1.7417]; bins {'<0.5': 60, '<0.75': 81, '<0.9': 107, '<1.0': 46, '>=1.0': 0}
+   AO    pooled lost 884: >=1 discard unused 482 (0.545); Needle 79; chips/target q25/50/75 [0.578, 0.7758, 0.895]; per-hand factor q [1.1173, 1.289, 1.73]; from Ante 5: lost 673, unused 400 (0.594), chips/target q [0.5891, 0.7756, 0.8953], factor q [1.1169, 1.2892, 1.6975]; bins {'<0.5': 163, '<0.75': 237, '<0.9': 271, '<1.0': 213, '>=1.0': 0}
+   LH2AO s1     lost 293: >=1 discard unused 146 (0.498); Needle 28; chips/target q25/50/75 [0.4866, 0.726, 0.8642]; per-hand factor q [1.1571, 1.3774, 2.0551]; from Ante 5: lost 232, unused 125 (0.539), chips/target q [0.5038, 0.721, 0.8542], factor q [1.1707, 1.387, 1.985]; bins {'<0.5': 76, '<0.75': 81, '<0.9': 80, '<1.0': 56, '>=1.0': 0}
+   LH2AO s2     lost 294: >=1 discard unused 154 (0.524); Needle 19; chips/target q25/50/75 [0.5432, 0.7435, 0.8641]; per-hand factor q [1.1573, 1.345, 1.8411]; from Ante 5: lost 231, unused 130 (0.563), chips/target q [0.5159, 0.7182, 0.8499], factor q [1.1766, 1.3923, 1.9385]; bins {'<0.5': 63, '<0.75': 89, '<0.9': 88, '<1.0': 54, '>=1.0': 0}
+   LH2AO s3     lost 290: >=1 discard unused 167 (0.576); Needle 21; chips/target q25/50/75 [0.4825, 0.6977, 0.8553]; per-hand factor q [1.1693, 1.4333, 2.0726]; from Ante 5: lost 203, unused 130 (0.640), chips/target q [0.4831, 0.6773, 0.8359], factor q [1.1963, 1.4765, 2.07]; bins {'<0.5': 79, '<0.75': 82, '<0.9': 76, '<1.0': 53, '>=1.0': 0}
+   LH2AO pooled lost 877: >=1 discard unused 467 (0.532); Needle 68; chips/target q25/50/75 [0.5036, 0.7236, 0.8623]; per-hand factor q [1.1597, 1.382, 1.9856]; from Ante 5: lost 666, unused 385 (0.578), chips/target q [0.4951, 0.7061, 0.8496], factor q [1.177, 1.4161, 2.0198]; bins {'<0.5': 218, '<0.75': 252, '<0.9': 244, '<1.0': 163, '>=1.0': 0}
+-- A2/A3 LH2AO: what LH did in its lost blinds from Ante 5, and its time
+   s1: lost blinds {'LH stepped aside at every decision': 39, 'decisions_aside_total': 286, 'LH searched at least once': 185, 'LH acted, never searched (no discard left)': 8}; {'lost, discard unused, LH acted': 108, "  of them: LH's last searched choice was a play": 108}
+      decisions {'search': 3539, 'clear': 1079, 'nodisc': 387}; seconds {'search': 21911.0, 'clear': 56.1, 'nodisc': 2.3}; share {'search': 0.9973, 'clear': 0.0026, 'nodisc': 0.0001}; s/decision {'search': 6.191, 'clear': 0.052, 'nodisc': 0.006}
+      s/game 73.23 by ante {5: 31.61, 6: 25.39, 7: 12.61, 8: 3.63}; Boss share of s 0.34; clear decisions 1079 (LH changed the network's choice 646); classifier check {('search', 'slow'): 3471, 'hand_missing': 0, 'no_blind': 0, ('clear', 'fast'): 1064, ('nodisc', 'fast'): 387, ('search', 'fast'): 68, ('clear', 'slow'): 15}
+      Ante 4 (AO games): 7.15 hand decisions/game x Ante 5's 4.139 s = +29.6 s/game
+   s2: lost blinds {'LH stepped aside at every decision': 35, 'decisions_aside_total': 239, 'LH searched at least once': 188, 'LH acted, never searched (no discard left)': 8}; {'lost, discard unused, LH acted': 111, "  of them: LH's last searched choice was a play": 111}
+      decisions {'search': 3397, 'clear': 1046, 'nodisc': 310}; seconds {'search': 25178.6, 'clear': 57.0, 'nodisc': 2.4}; share {'search': 0.9976, 'clear': 0.0023, 'nodisc': 0.0001}; s/decision {'search': 7.412, 'clear': 0.055, 'nodisc': 0.008}
+      s/game 84.13 by ante {5: 38.07, 6: 29.01, 7: 12.15, 8: 4.89}; Boss share of s 0.3488; clear decisions 1046 (LH changed the network's choice 614); classifier check {('search', 'slow'): 3343, 'hand_missing': 0, 'no_blind': 0, ('clear', 'fast'): 1022, ('nodisc', 'fast'): 310, ('search', 'fast'): 54, ('clear', 'slow'): 24}
+      Ante 4 (AO games): 7.05 hand decisions/game x Ante 5's 5.097 s = +35.9 s/game
+   s3: lost blinds {'LH searched at least once': 163, 'decisions_aside_total': 233, 'LH stepped aside at every decision': 35, 'LH acted, never searched (no discard left)': 5}; {'lost, discard unused, LH acted': 109, "  of them: LH's last searched choice was a play": 109}
+      decisions {'search': 3033, 'clear': 1036, 'nodisc': 274}; seconds {'search': 19169.5, 'clear': 50.1, 'nodisc': 1.8}; share {'search': 0.9973, 'clear': 0.0026, 'nodisc': 0.0001}; s/decision {'search': 6.32, 'clear': 0.048, 'nodisc': 0.007}
+      s/game 64.07 by ante {5: 25.8, 6: 20.67, 7: 12.69, 8: 4.91}; Boss share of s 0.3507; clear decisions 1036 (LH changed the network's choice 638); classifier check {('search', 'slow'): 2993, 'hand_missing': 0, 'no_blind': 0, ('clear', 'fast'): 1015, ('nodisc', 'fast'): 274, ('search', 'fast'): 40, ('clear', 'slow'): 21}
+      Ante 4 (AO games): 6.35 hand decisions/game x Ante 5's 4.163 s = +26.5 s/game
+   pooled: lost blinds {'LH stepped aside at every decision': 109, 'decisions_aside_total': 758, 'LH searched at least once': 536, 'LH acted, never searched (no discard left)': 21}; {'lost, discard unused, LH acted': 328, "  of them: LH's last searched choice was a play": 328}
+      decisions {'search': 9969, 'clear': 3161, 'nodisc': 971}; seconds {'search': 66259.1, 'clear': 163.2, 'nodisc': 6.5}; share {'search': 0.9974, 'clear': 0.0025, 'nodisc': 0.0001}; s/decision {'search': 6.647, 'clear': 0.052, 'nodisc': 0.007}
+      s/game 73.81 by ante {5: 31.82, 6: 25.03, 7: 12.48, 8: 4.48}; Boss share of s 0.3464; clear decisions 3161 (LH changed the network's choice 1898); classifier check {('search', 'slow'): 9807, 'hand_missing': 0, 'no_blind': 0, ('clear', 'fast'): 3101, ('nodisc', 'fast'): 971, ('search', 'fast'): 162, ('clear', 'slow'): 60}
+      Ante 4 (AO games): 6.85 hand decisions/game x Ante 5's 4.482 s = +30.7 s/game
+=== block 930000-930149: shop13c_s1-s3+ov2, AO vs LH2AO ===
+mean blinds AO {'s1': 14.8933, 's2': 14.68, 's3': 14.28}  LH2AO {'s1': 15.1933, 's2': 15.0867, 's3': 14.78}
+LH2AO - AO D +0.402 +/- 0.167 (n 150 deals; per copy {'s1': 0.3, 's2': 0.4067, 's3': 0.5}); wins AO {'s1': 2, 's2': 1, 's3': 4} LH2AO {'s1': 2, 's2': 1, 's3': 6}
+-- A1 first blind where the paired outcomes differ (900 pairs/block-copies pooled; boss key mismatches 0); net = sum of LH2AO - AO blinds over those deals
+   no difference: 296
+   ante 5 Small: first-diff deals  12 (LH clears it 9, LH loses it 3); net +14 (+8% of the total +181)
+   ante 5 Big  : first-diff deals  27 (LH clears it 19, LH loses it 8); net +19 (+10% of the total +181)
+   ante 5 Boss : first-diff deals  44 (LH clears it 34, LH loses it 10); net +83 (+46% of the total +181)
+   ante 6 Small: first-diff deals   7 (LH clears it 3, LH loses it 4); net +5 (+3% of the total +181)
+   ante 6 Big  : first-diff deals  19 (LH clears it 17, LH loses it 2); net +24 (+13% of the total +181)
+   ante 6 Boss : first-diff deals  22 (LH clears it 15, LH loses it 7); net +29 (+16% of the total +181)
+   ante 7 Small: first-diff deals   6 (LH clears it 4, LH loses it 2); net +3 (+2% of the total +181)
+   ante 7 Big  : first-diff deals   8 (LH clears it 4, LH loses it 4); net -3 (-2% of the total +181)
+   ante 7 Boss : first-diff deals   4 (LH clears it 3, LH loses it 1); net +4 (+2% of the total +181)
+   ante 8 Big  : first-diff deals   2 (LH clears it 2, LH loses it 0); net +2 (+1% of the total +181)
+   ante 8 Boss : first-diff deals   3 (LH clears it 2, LH loses it 1); net +1 (+1% of the total +181)
+   Boss first-diffs by key (all antes), sorted by net: needle 12 (+12/-0) net +48; psychic 4 (+4/-0) net +16; window 4 (+4/-0) net +10; flint 5 (+4/-1) net +9; head 5 (+3/-2) net +9; house 2 (+1/-1) net +8; mouth 4 (+3/-1) net +6; serpent 4 (+3/-1) net +6; fish 2 (+2/-0) net +5; hook 3 (+3/-0) net +5; pillar 1 (+1/-0) net +3; eye 2 (+1/-1) net +2; club 1 (+1/-0) net +2; wheel 3 (+2/-1) net +1; final_leaf 3 (+2/-1) net +1; manacle 2 (+1/-1) net +0; wall 2 (+1/-1) net -1; arm 3 (+2/-1) net -2; mark 2 (+1/-1) net -3; plant 1 (+0/-1) net -3; goad 8 (+3/-5) net -5
+-- A1 clear rate per blind reached (beaten / reached); survivor populations differ after Ante 5's first LH decision; Ante 5 Small is the one blind with the same entry state in both arms
+   ante 4 Small AO 412/414 0.995  LH2AO 412/414 0.995  diff +0.000   per copy AO/LH s1 1.000/1.000 s2 0.993/0.993 s3 0.993/0.993
+   ante 4 Big   AO 405/412 0.983  LH2AO 405/412 0.983  diff +0.000   per copy AO/LH s1 0.993/0.993 s2 0.986/0.986 s3 0.970/0.970
+   ante 4 Boss  AO 363/405 0.896  LH2AO 363/405 0.896  diff +0.000   per copy AO/LH s1 0.906/0.906 s2 0.912/0.912 s3 0.870/0.870
+   ante 5 Small AO 351/363 0.967  LH2AO 357/363 0.983  diff +0.017   per copy AO/LH s1 0.968/0.968 s2 0.976/0.992 s3 0.956/0.991
+   ante 5 Big   AO 311/351 0.886  LH2AO 325/357 0.910  diff +0.024   per copy AO/LH s1 0.901/0.917 s2 0.868/0.911 s3 0.890/0.903
+   ante 5 Boss  AO 198/311 0.637  LH2AO 227/325 0.698  diff +0.062   per copy AO/LH s1 0.670/0.703 s2 0.638/0.723 s3 0.598/0.667
+   ante 6 Small AO 192/198 0.970  LH2AO 219/227 0.965  diff -0.005   per copy AO/LH s1 0.959/0.974 s2 0.985/0.951 s3 0.966/0.971
+   ante 6 Big   AO 157/192 0.818  LH2AO 190/219 0.868  diff +0.050   per copy AO/LH s1 0.800/0.868 s2 0.803/0.883 s3 0.857/0.848
+   ante 6 Boss  AO 71/157 0.452  LH2AO 90/190 0.474  diff +0.021   per copy AO/LH s1 0.482/0.485 s2 0.434/0.412 s3 0.438/0.536
+   ante 7 Small AO 66/71 0.930  LH2AO 83/90 0.922  diff -0.007   per copy AO/LH s1 0.926/0.938 s2 0.957/0.893 s3 0.905/0.933
+   ante 7 Big   AO 51/66 0.773  LH2AO 65/83 0.783  diff +0.010   per copy AO/LH s1 0.760/0.800 s2 0.773/0.880 s3 0.789/0.679
+   ante 7 Boss  AO 24/51 0.471  LH2AO 30/65 0.462  diff -0.009   per copy AO/LH s1 0.421/0.375 s2 0.471/0.364 s3 0.533/0.684
+   ante 8 Small AO 22/24 0.917  LH2AO 29/30 0.967  diff +0.050   per copy AO/LH s1 0.750/1.000 s2 1.000/0.875 s3 1.000/1.000
+   ante 8 Big   AO 18/22 0.818  LH2AO 25/29 0.862  diff +0.044   per copy AO/LH s1 0.833/0.889 s2 0.625/0.714 s3 1.000/0.923
+   ante 8 Boss  AO 7/18 0.389  LH2AO 9/25 0.360  diff -0.029   per copy AO/LH s1 0.400/0.250 s2 0.200/0.200 s3 0.500/0.500
+   Boss (Antes 5-8) clear rate by key, AO -> LH2AO (reached): flint 0.66->0.71 (38/41); plant 0.75->0.70 (36/43); fish 0.55->0.66 (31/29); window 0.67->0.83 (30/29); wall 0.11->0.11 (28/28); mouth 0.71->0.80 (28/30); serpent 0.52->0.54 (27/28); goad 0.74->0.63 (27/27); needle 0.15->0.59 (26/29); tooth 0.96->0.96 (24/26); water 0.52->0.44 (23/27); hook 0.57->0.70 (23/23); house 0.68->0.62 (22/24); wheel 0.38->0.43 (21/23); psychic 0.57->0.63 (21/27); head 0.61->0.50 (18/26); eye 0.59->0.48 (17/25); arm 0.59->0.67 (17/18); pillar 0.73->0.65 (15/17)
+-- A2 lost blinds
+   AO    s1     lost 148: >=1 discard unused 66 (0.446); Needle 13; chips/target q25/50/75 [0.5077, 0.714, 0.885]; per-hand factor q [1.13, 1.4006, 1.9697]; from Ante 5: lost 123, unused 58 (0.471), chips/target q [0.5122, 0.7405, 0.8852], factor q [1.1297, 1.3505, 1.9522]; bins {'<0.5': 36, '<0.75': 46, '<0.9': 31, '<1.0': 35, '>=1.0': 0}
+   AO    s2     lost 149: >=1 discard unused 102 (0.685); Needle 12; chips/target q25/50/75 [0.6206, 0.786, 0.9216]; per-hand factor q [1.0851, 1.2723, 1.6114]; from Ante 5: lost 123, unused 89 (0.724), chips/target q [0.6231, 0.7894, 0.9289], factor q [1.0765, 1.2668, 1.6049]; bins {'<0.5': 25, '<0.75': 42, '<0.9': 40, '<1.0': 42, '>=1.0': 0}
+   AO    s3     lost 146: >=1 discard unused 90 (0.616); Needle 12; chips/target q25/50/75 [0.5859, 0.7525, 0.8956]; per-hand factor q [1.1161, 1.3135, 1.7007]; from Ante 5: lost 110, unused 69 (0.627), chips/target q [0.6078, 0.7664, 0.8969], factor q [1.1145, 1.298, 1.6395]; bins {'<0.5': 26, '<0.75': 47, '<0.9': 38, '<1.0': 35, '>=1.0': 0}
+   AO    pooled lost 443: >=1 discard unused 258 (0.582); Needle 37; chips/target q25/50/75 [0.565, 0.7488, 0.9006]; per-hand factor q [1.11, 1.3338, 1.7643]; from Ante 5: lost 356, unused 216 (0.607), chips/target q [0.5826, 0.7623, 0.9015], factor q [1.1089, 1.3118, 1.7143]; bins {'<0.5': 87, '<0.75': 135, '<0.9': 109, '<1.0': 112, '>=1.0': 0}
+   LH2AO s1     lost 148: >=1 discard unused 84 (0.568); Needle 9; chips/target q25/50/75 [0.4842, 0.6483, 0.8075]; per-hand factor q [1.2384, 1.5426, 2.0658]; from Ante 5: lost 123, unused 76 (0.618), chips/target q [0.502, 0.6525, 0.8068], factor q [1.2395, 1.5326, 1.9919]; bins {'<0.5': 39, '<0.75': 59, '<0.9': 28, '<1.0': 22, '>=1.0': 0}
+   LH2AO s2     lost 149: >=1 discard unused 92 (0.617); Needle 10; chips/target q25/50/75 [0.5511, 0.7104, 0.8548]; per-hand factor q [1.1699, 1.4077, 1.8144]; from Ante 5: lost 123, unused 79 (0.642), chips/target q [0.5448, 0.7075, 0.8418], factor q [1.1879, 1.4133, 1.8359]; bins {'<0.5': 35, '<0.75': 53, '<0.9': 35, '<1.0': 26, '>=1.0': 0}
+   LH2AO s3     lost 144: >=1 discard unused 90 (0.625); Needle 8; chips/target q25/50/75 [0.5218, 0.6963, 0.8239]; per-hand factor q [1.2138, 1.4361, 1.9164]; from Ante 5: lost 108, unused 69 (0.639), chips/target q [0.5279, 0.6896, 0.7979], factor q [1.2533, 1.4502, 1.8943]; bins {'<0.5': 31, '<0.75': 58, '<0.9': 38, '<1.0': 17, '>=1.0': 0}
+   LH2AO pooled lost 441: >=1 discard unused 266 (0.603); Needle 27; chips/target q25/50/75 [0.5099, 0.6844, 0.8336]; per-hand factor q [1.1996, 1.4612, 1.9614]; from Ante 5: lost 354, unused 224 (0.633), chips/target q [0.514, 0.6835, 0.8169], factor q [1.2242, 1.4631, 1.9457]; bins {'<0.5': 105, '<0.75': 170, '<0.9': 101, '<1.0': 65, '>=1.0': 0}
+-- A2/A3 LH2AO: what LH did in its lost blinds from Ante 5, and its time
+   s1: lost blinds {'LH searched at least once': 100, 'decisions_aside_total': 137, 'LH acted, never searched (no discard left)': 4, 'LH stepped aside at every decision': 19}; {'lost, discard unused, LH acted': 68, "  of them: LH's last searched choice was a play": 68}
+      decisions {'search': 1709, 'clear': 534, 'nodisc': 128}; seconds {'search': 9726.3, 'clear': 23.3, 'nodisc': 0.7}; share {'search': 0.9975, 'clear': 0.0024, 'nodisc': 0.0001}; s/decision {'search': 5.691, 'clear': 0.044, 'nodisc': 0.006}
+      s/game 65.0 by ante {5: 30.82, 6: 21.48, 7: 10.45, 8: 2.25}; Boss share of s 0.3502; clear decisions 534 (LH changed the network's choice 330); classifier check {('search', 'slow'): 1656, 'hand_missing': 0, 'no_blind': 0, ('clear', 'fast'): 520, ('search', 'fast'): 53, ('nodisc', 'fast'): 128, ('clear', 'slow'): 14}
+      Ante 4 (AO games): 7.63 hand decisions/game x Ante 5's 3.982 s = +30.4 s/game
+   s2: lost blinds {'LH searched at least once': 103, 'decisions_aside_total': 105, 'LH stepped aside at every decision': 15, 'LH acted, never searched (no discard left)': 5}; {'lost, discard unused, LH acted': 74, "  of them: LH's last searched choice was a play": 74}
+      decisions {'search': 1771, 'clear': 520, 'nodisc': 129}; seconds {'search': 10148.6, 'clear': 32.4, 'nodisc': 0.8}; share {'search': 0.9967, 'clear': 0.0032, 'nodisc': 0.0001}; s/decision {'search': 5.73, 'clear': 0.062, 'nodisc': 0.006}
+      s/game 67.88 by ante {5: 33.33, 6: 24.33, 7: 8.73, 8: 1.49}; Boss share of s 0.37; clear decisions 520 (LH changed the network's choice 328); classifier check {('search', 'slow'): 1732, 'hand_missing': 0, 'no_blind': 0, ('clear', 'fast'): 503, ('nodisc', 'fast'): 129, ('clear', 'slow'): 17, ('search', 'fast'): 39}
+      Ante 4 (AO games): 7.74 hand decisions/game x Ante 5's 4.19 s = +32.4 s/game
+   s3: lost blinds {'LH searched at least once': 86, 'decisions_aside_total': 95, 'LH acted, never searched (no discard left)': 6, 'LH stepped aside at every decision': 16}; {'lost, discard unused, LH acted': 58, "  of them: LH's last searched choice was a play": 58}
+      decisions {'search': 1495, 'clear': 500, 'nodisc': 124}; seconds {'search': 8331.0, 'clear': 23.9, 'nodisc': 0.7}; share {'search': 0.997, 'clear': 0.0029, 'nodisc': 0.0001}; s/decision {'search': 5.573, 'clear': 0.048, 'nodisc': 0.006}
+      s/game 55.7 by ante {5: 27.73, 6: 18.44, 7: 6.92, 8: 2.62}; Boss share of s 0.3415; clear decisions 500 (LH changed the network's choice 317); classifier check {('search', 'slow'): 1456, 'hand_missing': 0, 'no_blind': 0, ('clear', 'fast'): 486, ('nodisc', 'fast'): 124, ('clear', 'slow'): 14, ('search', 'fast'): 39}
+      Ante 4 (AO games): 7.17 hand decisions/game x Ante 5's 3.942 s = +28.3 s/game
+   pooled: lost blinds {'LH searched at least once': 289, 'decisions_aside_total': 337, 'LH acted, never searched (no discard left)': 15, 'LH stepped aside at every decision': 50}; {'lost, discard unused, LH acted': 200, "  of them: LH's last searched choice was a play": 200}
+      decisions {'search': 4975, 'clear': 1554, 'nodisc': 381}; seconds {'search': 28205.8, 'clear': 79.7, 'nodisc': 2.2}; share {'search': 0.9971, 'clear': 0.0028, 'nodisc': 0.0001}; s/decision {'search': 5.67, 'clear': 0.051, 'nodisc': 0.006}
+      s/game 62.86 by ante {5: 30.62, 6: 21.42, 7: 8.7, 8: 2.12}; Boss share of s 0.3548; clear decisions 1554 (LH changed the network's choice 975); classifier check {('search', 'slow'): 4844, 'hand_missing': 0, 'no_blind': 0, ('clear', 'fast'): 1509, ('search', 'fast'): 131, ('nodisc', 'fast'): 381, ('clear', 'slow'): 45}
+      Ante 4 (AO games): 7.51 hand decisions/game x Ante 5's 4.042 s = +30.4 s/game

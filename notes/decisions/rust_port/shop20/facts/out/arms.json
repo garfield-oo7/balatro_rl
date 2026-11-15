@@ -1,0 +1,3709 @@
+{
+ "cells": {
+  "s1 AO": {
+   "ao": {
+    "antes": [
+     3,
+     4,
+     5,
+     6,
+     7,
+     8
+    ],
+    "base_mult": "4",
+    "cap": "inner _max_steps + 1 per rule swap",
+    "default": {
+     "plus": "4",
+     "x": "3/2"
+    },
+    "holo": "10",
+    "keys": [
+     "S max (exact)",
+     "P poly positions min",
+     "M kendall min",
+     "R perm min"
+    ],
+    "max_jokers": 6,
+    "move": "SwapJokersLeft by sort_id",
+    "noop": [
+     "lt2",
+     "gt6",
+     "pinned",
+     "dagger",
+     "baseball"
+    ],
+    "owner": {
+     "Q1": "both",
+     "Q2": "B",
+     "Q3": "score first"
+    },
+    "phase": "shop",
+    "poly": "3/2",
+    "values_sha256": "80dadaf8ecf83c228571306f47c2edb710db3a7688e194b96341425bca0ab566",
+    "version": 1
+   },
+   "file": "/Users/garfield007/jru/shop20_work/facts/games/inv1/results.json",
+   "games": 150,
+   "lh": null,
+   "model_sha256": "164f0d2cc0358cbb461d181a39eacd54ff9136a05db58c9041a531fd376eaa20",
+   "seconds": 646.6963711687131
+  },
+  "s1 LH2AO": {
+   "ao": {
+    "antes": [
+     3,
+     4,
+     5,
+     6,
+     7,
+     8
+    ],
+    "base_mult": "4",
+    "cap": "inner _max_steps + 1 per rule swap",
+    "default": {
+     "plus": "4",
+     "x": "3/2"
+    },
+    "holo": "10",
+    "keys": [
+     "S max (exact)",
+     "P poly positions min",
+     "M kendall min",
+     "R perm min"
+    ],
+    "max_jokers": 6,
+    "move": "SwapJokersLeft by sort_id",
+    "noop": [
+     "lt2",
+     "gt6",
+     "pinned",
+     "dagger",
+     "baseball"
+    ],
+    "owner": {
+     "Q1": "both",
+     "Q2": "B",
+     "Q3": "score first"
+    },
+    "phase": "shop",
+    "poly": "3/2",
+    "values_sha256": "80dadaf8ecf83c228571306f47c2edb710db3a7688e194b96341425bca0ab566",
+    "version": 1
+   },
+   "file": "/Users/garfield007/jru/shop20_work/facts/games/inv1/results.json",
+   "games": 150,
+   "lh": {
+    "candidates": "public_view.structural_combos_v2 / keep_sets_v2",
+    "deck": "public_view.public_key order, private fields scrubbed",
+    "depth": 2,
+    "draws": 8,
+    "from_ante": 5,
+    "rng": "independent, NOPEEK base 909509*10^12 + k*10^7 (span asserted); draws default_rng([909509, k])",
+    "routing": "network first; its PlayHand/Discard replaced unless LH steps aside; other actions kept",
+    "step_aside": "gate F, gate J, Stone preview suppression (public_view.scores_allowed)",
+    "stone_base": "{\"face_nominal\": 0, \"id\": 2, \"nominal\": 2, \"original_value\": \"2\", \"suit\": \"Spades\", \"suit_nominal\": 0.04, \"suit_nominal_original\": 0.004, \"times_played\": 0, \"value\": \"2\"}",
+    "version": 2,
+    "view": "honest"
+   },
+   "model_sha256": "164f0d2cc0358cbb461d181a39eacd54ff9136a05db58c9041a531fd376eaa20",
+   "seconds": 10895.297815166414
+  },
+  "s1 LH2AOa4only": {
+   "ao": {
+    "antes": [
+     3,
+     4,
+     5,
+     6,
+     7,
+     8
+    ],
+    "base_mult": "4",
+    "cap": "inner _max_steps + 1 per rule swap",
+    "default": {
+     "plus": "4",
+     "x": "3/2"
+    },
+    "holo": "10",
+    "keys": [
+     "S max (exact)",
+     "P poly positions min",
+     "M kendall min",
+     "R perm min"
+    ],
+    "max_jokers": 6,
+    "move": "SwapJokersLeft by sort_id",
+    "noop": [
+     "lt2",
+     "gt6",
+     "pinned",
+     "dagger",
+     "baseball"
+    ],
+    "owner": {
+     "Q1": "both",
+     "Q2": "B",
+     "Q3": "score first"
+    },
+    "phase": "shop",
+    "poly": "3/2",
+    "values_sha256": "80dadaf8ecf83c228571306f47c2edb710db3a7688e194b96341425bca0ab566",
+    "version": 1
+   },
+   "file": "/Users/garfield007/jru/shop20_work/facts/games/inv2/results.json",
+   "games": 94,
+   "lh": {
+    "candidates": "public_view.structural_combos_v2 / keep_sets_v2",
+    "deck": "public_view.public_key order, private fields scrubbed",
+    "depth": 2,
+    "draws": 8,
+    "from_ante": 4,
+    "rng": "independent, NOPEEK base 909509*10^12 + k*10^7 (span asserted); draws default_rng([909509, k])",
+    "routing": "network first; its PlayHand/Discard replaced unless LH steps aside; other actions kept",
+    "step_aside": "gate F, gate J, Stone preview suppression (public_view.scores_allowed)",
+    "stone_base": "{\"face_nominal\": 0, \"id\": 2, \"nominal\": 2, \"original_value\": \"2\", \"suit\": \"Spades\", \"suit_nominal\": 0.04, \"suit_nominal_original\": 0.004, \"times_played\": 0, \"value\": \"2\"}",
+    "to_ante": 4,
+    "variant": "shop20 facts: LH v2 with its own draws / depth / ante range; log rows add best_value (max searched option value, -1 without a search) and best_score",
+    "version": 2,
+    "view": "honest"
+   },
+   "model_sha256": "164f0d2cc0358cbb461d181a39eacd54ff9136a05db58c9041a531fd376eaa20",
+   "seconds": 2679.7007018759614
+  },
+  "s1 LH2AOd16": {
+   "ao": {
+    "antes": [
+     3,
+     4,
+     5,
+     6,
+     7,
+     8
+    ],
+    "base_mult": "4",
+    "cap": "inner _max_steps + 1 per rule swap",
+    "default": {
+     "plus": "4",
+     "x": "3/2"
+    },
+    "holo": "10",
+    "keys": [
+     "S max (exact)",
+     "P poly positions min",
+     "M kendall min",
+     "R perm min"
+    ],
+    "max_jokers": 6,
+    "move": "SwapJokersLeft by sort_id",
+    "noop": [
+     "lt2",
+     "gt6",
+     "pinned",
+     "dagger",
+     "baseball"
+    ],
+    "owner": {
+     "Q1": "both",
+     "Q2": "B",
+     "Q3": "score first"
+    },
+    "phase": "shop",
+    "poly": "3/2",
+    "values_sha256": "80dadaf8ecf83c228571306f47c2edb710db3a7688e194b96341425bca0ab566",
+    "version": 1
+   },
+   "file": "/Users/garfield007/jru/shop20_work/facts/games/inv3/results.json",
+   "games": 7,
+   "lh": {
+    "candidates": "public_view.structural_combos_v2 / keep_sets_v2",
+    "deck": "public_view.public_key order, private fields scrubbed",
+    "depth": 2,
+    "draws": 16,
+    "from_ante": 5,
+    "rng": "independent, NOPEEK base 909509*10^12 + k*10^7 (span asserted); draws default_rng([909509, k])",
+    "routing": "network first; its PlayHand/Discard replaced unless LH steps aside; other actions kept",
+    "step_aside": "gate F, gate J, Stone preview suppression (public_view.scores_allowed)",
+    "stone_base": "{\"face_nominal\": 0, \"id\": 2, \"nominal\": 2, \"original_value\": \"2\", \"suit\": \"Spades\", \"suit_nominal\": 0.04, \"suit_nominal_original\": 0.004, \"times_played\": 0, \"value\": \"2\"}",
+    "to_ante": 8,
+    "variant": "shop20 facts: LH v2 with its own draws / depth / ante range; log rows add best_value (max searched option value, -1 without a search) and best_score",
+    "version": 2,
+    "view": "honest"
+   },
+   "model_sha256": "164f0d2cc0358cbb461d181a39eacd54ff9136a05db58c9041a531fd376eaa20",
+   "seconds": 1503.2808184570167
+  },
+  "s1 LH2AOd4": {
+   "ao": {
+    "antes": [
+     3,
+     4,
+     5,
+     6,
+     7,
+     8
+    ],
+    "base_mult": "4",
+    "cap": "inner _max_steps + 1 per rule swap",
+    "default": {
+     "plus": "4",
+     "x": "3/2"
+    },
+    "holo": "10",
+    "keys": [
+     "S max (exact)",
+     "P poly positions min",
+     "M kendall min",
+     "R perm min"
+    ],
+    "max_jokers": 6,
+    "move": "SwapJokersLeft by sort_id",
+    "noop": [
+     "lt2",
+     "gt6",
+     "pinned",
+     "dagger",
+     "baseball"
+    ],
+    "owner": {
+     "Q1": "both",
+     "Q2": "B",
+     "Q3": "score first"
+    },
+    "phase": "shop",
+    "poly": "3/2",
+    "values_sha256": "80dadaf8ecf83c228571306f47c2edb710db3a7688e194b96341425bca0ab566",
+    "version": 1
+   },
+   "file": "/Users/garfield007/jru/shop20_work/facts/games/inv2/results.json",
+   "games": 94,
+   "lh": {
+    "candidates": "public_view.structural_combos_v2 / keep_sets_v2",
+    "deck": "public_view.public_key order, private fields scrubbed",
+    "depth": 2,
+    "draws": 4,
+    "from_ante": 5,
+    "rng": "independent, NOPEEK base 909509*10^12 + k*10^7 (span asserted); draws default_rng([909509, k])",
+    "routing": "network first; its PlayHand/Discard replaced unless LH steps aside; other actions kept",
+    "step_aside": "gate F, gate J, Stone preview suppression (public_view.scores_allowed)",
+    "stone_base": "{\"face_nominal\": 0, \"id\": 2, \"nominal\": 2, \"original_value\": \"2\", \"suit\": \"Spades\", \"suit_nominal\": 0.04, \"suit_nominal_original\": 0.004, \"times_played\": 0, \"value\": \"2\"}",
+    "to_ante": 8,
+    "variant": "shop20 facts: LH v2 with its own draws / depth / ante range; log rows add best_value (max searched option value, -1 without a search) and best_score",
+    "version": 2,
+    "view": "honest"
+   },
+   "model_sha256": "164f0d2cc0358cbb461d181a39eacd54ff9136a05db58c9041a531fd376eaa20",
+   "seconds": 1968.6166575849056
+  },
+  "s1 LH2AOpk": {
+   "ao": {
+    "antes": [
+     3,
+     4,
+     5,
+     6,
+     7,
+     8
+    ],
+    "base_mult": "4",
+    "cap": "inner _max_steps + 1 per rule swap",
+    "default": {
+     "plus": "4",
+     "x": "3/2"
+    },
+    "holo": "10",
+    "keys": [
+     "S max (exact)",
+     "P poly positions min",
+     "M kendall min",
+     "R perm min"
+    ],
+    "max_jokers": 6,
+    "move": "SwapJokersLeft by sort_id",
+    "noop": [
+     "lt2",
+     "gt6",
+     "pinned",
+     "dagger",
+     "baseball"
+    ],
+    "owner": {
+     "Q1": "both",
+     "Q2": "B",
+     "Q3": "score first"
+    },
+    "phase": "shop",
+    "poly": "3/2",
+    "values_sha256": "80dadaf8ecf83c228571306f47c2edb710db3a7688e194b96341425bca0ab566",
+    "version": 1
+   },
+   "file": "/Users/garfield007/jru/shop20_work/facts/games/inv1/results.json",
+   "games": 150,
+   "lh": {
+    "candidates": "public_view.structural_combos_v2 / keep_sets_v2",
+    "deck": "true draw order (scrubbed cards)",
+    "depth": 2,
+    "draws": 1,
+    "from_ante": 5,
+    "peek": "DIAGNOSTIC: the search's draws are the live deck's true next cards (back of the snapshot's deck list first), deterministic; never a recorded agent row",
+    "rng": "independent, NOPEEK base 909509*10^12 + k*10^7 (span asserted); draws default_rng([909509, k])",
+    "routing": "network first; its PlayHand/Discard replaced unless LH steps aside; other actions kept",
+    "step_aside": "gate F, gate J, Stone preview suppression (public_view.scores_allowed)",
+    "stone_base": "{\"face_nominal\": 0, \"id\": 2, \"nominal\": 2, \"original_value\": \"2\", \"suit\": \"Spades\", \"suit_nominal\": 0.04, \"suit_nominal_original\": 0.004, \"times_played\": 0, \"value\": \"2\"}",
+    "to_ante": 8,
+    "variant": "shop20 facts: LH v2 with its own draws / depth / ante range; log rows add best_value (max searched option value, -1 without a search) and best_score",
+    "version": 2,
+    "view": "honest"
+   },
+   "model_sha256": "164f0d2cc0358cbb461d181a39eacd54ff9136a05db58c9041a531fd376eaa20",
+   "seconds": 875.0798219984863
+  },
+  "s1 LH2AOpk3": {
+   "ao": {
+    "antes": [
+     3,
+     4,
+     5,
+     6,
+     7,
+     8
+    ],
+    "base_mult": "4",
+    "cap": "inner _max_steps + 1 per rule swap",
+    "default": {
+     "plus": "4",
+     "x": "3/2"
+    },
+    "holo": "10",
+    "keys": [
+     "S max (exact)",
+     "P poly positions min",
+     "M kendall min",
+     "R perm min"
+    ],
+    "max_jokers": 6,
+    "move": "SwapJokersLeft by sort_id",
+    "noop": [
+     "lt2",
+     "gt6",
+     "pinned",
+     "dagger",
+     "baseball"
+    ],
+    "owner": {
+     "Q1": "both",
+     "Q2": "B",
+     "Q3": "score first"
+    },
+    "phase": "shop",
+    "poly": "3/2",
+    "values_sha256": "80dadaf8ecf83c228571306f47c2edb710db3a7688e194b96341425bca0ab566",
+    "version": 1
+   },
+   "file": "/Users/garfield007/jru/shop20_work/facts/games/inv1/results.json",
+   "games": 150,
+   "lh": {
+    "candidates": "public_view.structural_combos_v2 / keep_sets_v2",
+    "deck": "true draw order (scrubbed cards)",
+    "depth": 3,
+    "draws": 1,
+    "from_ante": 5,
+    "peek": "DIAGNOSTIC: the search's draws are the live deck's true next cards (back of the snapshot's deck list first), deterministic; never a recorded agent row",
+    "rng": "independent, NOPEEK base 909509*10^12 + k*10^7 (span asserted); draws default_rng([909509, k])",
+    "routing": "network first; its PlayHand/Discard replaced unless LH steps aside; other actions kept",
+    "step_aside": "gate F, gate J, Stone preview suppression (public_view.scores_allowed)",
+    "stone_base": "{\"face_nominal\": 0, \"id\": 2, \"nominal\": 2, \"original_value\": \"2\", \"suit\": \"Spades\", \"suit_nominal\": 0.04, \"suit_nominal_original\": 0.004, \"times_played\": 0, \"value\": \"2\"}",
+    "to_ante": 8,
+    "variant": "shop20 facts: LH v2 with its own draws / depth / ante range; log rows add best_value (max searched option value, -1 without a search) and best_score",
+    "version": 2,
+    "view": "honest"
+   },
+   "model_sha256": "164f0d2cc0358cbb461d181a39eacd54ff9136a05db58c9041a531fd376eaa20",
+   "seconds": 1386.686914412654
+  },
+  "s2 AO": {
+   "ao": {
+    "antes": [
+     3,
+     4,
+     5,
+     6,
+     7,
+     8
+    ],
+    "base_mult": "4",
+    "cap": "inner _max_steps + 1 per rule swap",
+    "default": {
+     "plus": "4",
+     "x": "3/2"
+    },
+    "holo": "10",
+    "keys": [
+     "S max (exact)",
+     "P poly positions min",
+     "M kendall min",
+     "R perm min"
+    ],
+    "max_jokers": 6,
+    "move": "SwapJokersLeft by sort_id",
+    "noop": [
+     "lt2",
+     "gt6",
+     "pinned",
+     "dagger",
+     "baseball"
+    ],
+    "owner": {
+     "Q1": "both",
+     "Q2": "B",
+     "Q3": "score first"
+    },
+    "phase": "shop",
+    "poly": "3/2",
+    "values_sha256": "80dadaf8ecf83c228571306f47c2edb710db3a7688e194b96341425bca0ab566",
+    "version": 1
+   },
+   "file": "/Users/garfield007/jru/shop20_work/facts/games/inv1/results.json",
+   "games": 150,
+   "lh": null,
+   "model_sha256": "e0a25f7e0112ce558d0700d635a9a056391ad1c06aceb923a2cbbd2e1e174d02",
+   "seconds": 605.9368754986208
+  },
+  "s2 LH2AO": {
+   "ao": {
+    "antes": [
+     3,
+     4,
+     5,
+     6,
+     7,
+     8
+    ],
+    "base_mult": "4",
+    "cap": "inner _max_steps + 1 per rule swap",
+    "default": {
+     "plus": "4",
+     "x": "3/2"
+    },
+    "holo": "10",
+    "keys": [
+     "S max (exact)",
+     "P poly positions min",
+     "M kendall min",
+     "R perm min"
+    ],
+    "max_jokers": 6,
+    "move": "SwapJokersLeft by sort_id",
+    "noop": [
+     "lt2",
+     "gt6",
+     "pinned",
+     "dagger",
+     "baseball"
+    ],
+    "owner": {
+     "Q1": "both",
+     "Q2": "B",
+     "Q3": "score first"
+    },
+    "phase": "shop",
+    "poly": "3/2",
+    "values_sha256": "80dadaf8ecf83c228571306f47c2edb710db3a7688e194b96341425bca0ab566",
+    "version": 1
+   },
+   "file": "/Users/garfield007/jru/shop20_work/facts/games/inv1/results.json",
+   "games": 150,
+   "lh": {
+    "candidates": "public_view.structural_combos_v2 / keep_sets_v2",
+    "deck": "public_view.public_key order, private fields scrubbed",
+    "depth": 2,
+    "draws": 8,
+    "from_ante": 5,
+    "rng": "independent, NOPEEK base 909509*10^12 + k*10^7 (span asserted); draws default_rng([909509, k])",
+    "routing": "network first; its PlayHand/Discard replaced unless LH steps aside; other actions kept",
+    "step_aside": "gate F, gate J, Stone preview suppression (public_view.scores_allowed)",
+    "stone_base": "{\"face_nominal\": 0, \"id\": 2, \"nominal\": 2, \"original_value\": \"2\", \"suit\": \"Spades\", \"suit_nominal\": 0.04, \"suit_nominal_original\": 0.004, \"times_played\": 0, \"value\": \"2\"}",
+    "version": 2,
+    "view": "honest"
+   },
+   "model_sha256": "e0a25f7e0112ce558d0700d635a9a056391ad1c06aceb923a2cbbd2e1e174d02",
+   "seconds": 10696.27178466611
+  },
+  "s2 LH2AOa4only": {
+   "ao": {
+    "antes": [
+     3,
+     4,
+     5,
+     6,
+     7,
+     8
+    ],
+    "base_mult": "4",
+    "cap": "inner _max_steps + 1 per rule swap",
+    "default": {
+     "plus": "4",
+     "x": "3/2"
+    },
+    "holo": "10",
+    "keys": [
+     "S max (exact)",
+     "P poly positions min",
+     "M kendall min",
+     "R perm min"
+    ],
+    "max_jokers": 6,
+    "move": "SwapJokersLeft by sort_id",
+    "noop": [
+     "lt2",
+     "gt6",
+     "pinned",
+     "dagger",
+     "baseball"
+    ],
+    "owner": {
+     "Q1": "both",
+     "Q2": "B",
+     "Q3": "score first"
+    },
+    "phase": "shop",
+    "poly": "3/2",
+    "values_sha256": "80dadaf8ecf83c228571306f47c2edb710db3a7688e194b96341425bca0ab566",
+    "version": 1
+   },
+   "file": "/Users/garfield007/jru/shop20_work/facts/games/inv2/results.json",
+   "games": 94,
+   "lh": {
+    "candidates": "public_view.structural_combos_v2 / keep_sets_v2",
+    "deck": "public_view.public_key order, private fields scrubbed",
+    "depth": 2,
+    "draws": 8,
+    "from_ante": 4,
+    "rng": "independent, NOPEEK base 909509*10^12 + k*10^7 (span asserted); draws default_rng([909509, k])",
+    "routing": "network first; its PlayHand/Discard replaced unless LH steps aside; other actions kept",
+    "step_aside": "gate F, gate J, Stone preview suppression (public_view.scores_allowed)",
+    "stone_base": "{\"face_nominal\": 0, \"id\": 2, \"nominal\": 2, \"original_value\": \"2\", \"suit\": \"Spades\", \"suit_nominal\": 0.04, \"suit_nominal_original\": 0.004, \"times_played\": 0, \"value\": \"2\"}",
+    "to_ante": 4,
+    "variant": "shop20 facts: LH v2 with its own draws / depth / ante range; log rows add best_value (max searched option value, -1 without a search) and best_score",
+    "version": 2,
+    "view": "honest"
+   },
+   "model_sha256": "e0a25f7e0112ce558d0700d635a9a056391ad1c06aceb923a2cbbd2e1e174d02",
+   "seconds": 2270.3530726272147
+  },
+  "s2 LH2AOd16": {
+   "ao": {
+    "antes": [
+     3,
+     4,
+     5,
+     6,
+     7,
+     8
+    ],
+    "base_mult": "4",
+    "cap": "inner _max_steps + 1 per rule swap",
+    "default": {
+     "plus": "4",
+     "x": "3/2"
+    },
+    "holo": "10",
+    "keys": [
+     "S max (exact)",
+     "P poly positions min",
+     "M kendall min",
+     "R perm min"
+    ],
+    "max_jokers": 6,
+    "move": "SwapJokersLeft by sort_id",
+    "noop": [
+     "lt2",
+     "gt6",
+     "pinned",
+     "dagger",
+     "baseball"
+    ],
+    "owner": {
+     "Q1": "both",
+     "Q2": "B",
+     "Q3": "score first"
+    },
+    "phase": "shop",
+    "poly": "3/2",
+    "values_sha256": "80dadaf8ecf83c228571306f47c2edb710db3a7688e194b96341425bca0ab566",
+    "version": 1
+   },
+   "file": "/Users/garfield007/jru/shop20_work/facts/games/inv3/results.json",
+   "games": 7,
+   "lh": {
+    "candidates": "public_view.structural_combos_v2 / keep_sets_v2",
+    "deck": "public_view.public_key order, private fields scrubbed",
+    "depth": 2,
+    "draws": 16,
+    "from_ante": 5,
+    "rng": "independent, NOPEEK base 909509*10^12 + k*10^7 (span asserted); draws default_rng([909509, k])",
+    "routing": "network first; its PlayHand/Discard replaced unless LH steps aside; other actions kept",
+    "step_aside": "gate F, gate J, Stone preview suppression (public_view.scores_allowed)",
+    "stone_base": "{\"face_nominal\": 0, \"id\": 2, \"nominal\": 2, \"original_value\": \"2\", \"suit\": \"Spades\", \"suit_nominal\": 0.04, \"suit_nominal_original\": 0.004, \"times_played\": 0, \"value\": \"2\"}",
+    "to_ante": 8,
+    "variant": "shop20 facts: LH v2 with its own draws / depth / ante range; log rows add best_value (max searched option value, -1 without a search) and best_score",
+    "version": 2,
+    "view": "honest"
+   },
+   "model_sha256": "e0a25f7e0112ce558d0700d635a9a056391ad1c06aceb923a2cbbd2e1e174d02",
+   "seconds": 1344.280151917017
+  },
+  "s2 LH2AOd4": {
+   "ao": {
+    "antes": [
+     3,
+     4,
+     5,
+     6,
+     7,
+     8
+    ],
+    "base_mult": "4",
+    "cap": "inner _max_steps + 1 per rule swap",
+    "default": {
+     "plus": "4",
+     "x": "3/2"
+    },
+    "holo": "10",
+    "keys": [
+     "S max (exact)",
+     "P poly positions min",
+     "M kendall min",
+     "R perm min"
+    ],
+    "max_jokers": 6,
+    "move": "SwapJokersLeft by sort_id",
+    "noop": [
+     "lt2",
+     "gt6",
+     "pinned",
+     "dagger",
+     "baseball"
+    ],
+    "owner": {
+     "Q1": "both",
+     "Q2": "B",
+     "Q3": "score first"
+    },
+    "phase": "shop",
+    "poly": "3/2",
+    "values_sha256": "80dadaf8ecf83c228571306f47c2edb710db3a7688e194b96341425bca0ab566",
+    "version": 1
+   },
+   "file": "/Users/garfield007/jru/shop20_work/facts/games/inv2/results.json",
+   "games": 94,
+   "lh": {
+    "candidates": "public_view.structural_combos_v2 / keep_sets_v2",
+    "deck": "public_view.public_key order, private fields scrubbed",
+    "depth": 2,
+    "draws": 4,
+    "from_ante": 5,
+    "rng": "independent, NOPEEK base 909509*10^12 + k*10^7 (span asserted); draws default_rng([909509, k])",
+    "routing": "network first; its PlayHand/Discard replaced unless LH steps aside; other actions kept",
+    "step_aside": "gate F, gate J, Stone preview suppression (public_view.scores_allowed)",
+    "stone_base": "{\"face_nominal\": 0, \"id\": 2, \"nominal\": 2, \"original_value\": \"2\", \"suit\": \"Spades\", \"suit_nominal\": 0.04, \"suit_nominal_original\": 0.004, \"times_played\": 0, \"value\": \"2\"}",
+    "to_ante": 8,
+    "variant": "shop20 facts: LH v2 with its own draws / depth / ante range; log rows add best_value (max searched option value, -1 without a search) and best_score",
+    "version": 2,
+    "view": "honest"
+   },
+   "model_sha256": "e0a25f7e0112ce558d0700d635a9a056391ad1c06aceb923a2cbbd2e1e174d02",
+   "seconds": 1939.9131027908297
+  },
+  "s2 LH2AOpk": {
+   "ao": {
+    "antes": [
+     3,
+     4,
+     5,
+     6,
+     7,
+     8
+    ],
+    "base_mult": "4",
+    "cap": "inner _max_steps + 1 per rule swap",
+    "default": {
+     "plus": "4",
+     "x": "3/2"
+    },
+    "holo": "10",
+    "keys": [
+     "S max (exact)",
+     "P poly positions min",
+     "M kendall min",
+     "R perm min"
+    ],
+    "max_jokers": 6,
+    "move": "SwapJokersLeft by sort_id",
+    "noop": [
+     "lt2",
+     "gt6",
+     "pinned",
+     "dagger",
+     "baseball"
+    ],
+    "owner": {
+     "Q1": "both",
+     "Q2": "B",
+     "Q3": "score first"
+    },
+    "phase": "shop",
+    "poly": "3/2",
+    "values_sha256": "80dadaf8ecf83c228571306f47c2edb710db3a7688e194b96341425bca0ab566",
+    "version": 1
+   },
+   "file": "/Users/garfield007/jru/shop20_work/facts/games/inv1/results.json",
+   "games": 150,
+   "lh": {
+    "candidates": "public_view.structural_combos_v2 / keep_sets_v2",
+    "deck": "true draw order (scrubbed cards)",
+    "depth": 2,
+    "draws": 1,
+    "from_ante": 5,
+    "peek": "DIAGNOSTIC: the search's draws are the live deck's true next cards (back of the snapshot's deck list first), deterministic; never a recorded agent row",
+    "rng": "independent, NOPEEK base 909509*10^12 + k*10^7 (span asserted); draws default_rng([909509, k])",
+    "routing": "network first; its PlayHand/Discard replaced unless LH steps aside; other actions kept",
+    "step_aside": "gate F, gate J, Stone preview suppression (public_view.scores_allowed)",
+    "stone_base": "{\"face_nominal\": 0, \"id\": 2, \"nominal\": 2, \"original_value\": \"2\", \"suit\": \"Spades\", \"suit_nominal\": 0.04, \"suit_nominal_original\": 0.004, \"times_played\": 0, \"value\": \"2\"}",
+    "to_ante": 8,
+    "variant": "shop20 facts: LH v2 with its own draws / depth / ante range; log rows add best_value (max searched option value, -1 without a search) and best_score",
+    "version": 2,
+    "view": "honest"
+   },
+   "model_sha256": "e0a25f7e0112ce558d0700d635a9a056391ad1c06aceb923a2cbbd2e1e174d02",
+   "seconds": 784.5693579169456
+  },
+  "s2 LH2AOpk3": {
+   "ao": {
+    "antes": [
+     3,
+     4,
+     5,
+     6,
+     7,
+     8
+    ],
+    "base_mult": "4",
+    "cap": "inner _max_steps + 1 per rule swap",
+    "default": {
+     "plus": "4",
+     "x": "3/2"
+    },
+    "holo": "10",
+    "keys": [
+     "S max (exact)",
+     "P poly positions min",
+     "M kendall min",
+     "R perm min"
+    ],
+    "max_jokers": 6,
+    "move": "SwapJokersLeft by sort_id",
+    "noop": [
+     "lt2",
+     "gt6",
+     "pinned",
+     "dagger",
+     "baseball"
+    ],
+    "owner": {
+     "Q1": "both",
+     "Q2": "B",
+     "Q3": "score first"
+    },
+    "phase": "shop",
+    "poly": "3/2",
+    "values_sha256": "80dadaf8ecf83c228571306f47c2edb710db3a7688e194b96341425bca0ab566",
+    "version": 1
+   },
+   "file": "/Users/garfield007/jru/shop20_work/facts/games/inv1/results.json",
+   "games": 150,
+   "lh": {
+    "candidates": "public_view.structural_combos_v2 / keep_sets_v2",
+    "deck": "true draw order (scrubbed cards)",
+    "depth": 3,
+    "draws": 1,
+    "from_ante": 5,
+    "peek": "DIAGNOSTIC: the search's draws are the live deck's true next cards (back of the snapshot's deck list first), deterministic; never a recorded agent row",
+    "rng": "independent, NOPEEK base 909509*10^12 + k*10^7 (span asserted); draws default_rng([909509, k])",
+    "routing": "network first; its PlayHand/Discard replaced unless LH steps aside; other actions kept",
+    "step_aside": "gate F, gate J, Stone preview suppression (public_view.scores_allowed)",
+    "stone_base": "{\"face_nominal\": 0, \"id\": 2, \"nominal\": 2, \"original_value\": \"2\", \"suit\": \"Spades\", \"suit_nominal\": 0.04, \"suit_nominal_original\": 0.004, \"times_played\": 0, \"value\": \"2\"}",
+    "to_ante": 8,
+    "variant": "shop20 facts: LH v2 with its own draws / depth / ante range; log rows add best_value (max searched option value, -1 without a search) and best_score",
+    "version": 2,
+    "view": "honest"
+   },
+   "model_sha256": "e0a25f7e0112ce558d0700d635a9a056391ad1c06aceb923a2cbbd2e1e174d02",
+   "seconds": 1436.336395792896
+  },
+  "s3 AO": {
+   "ao": {
+    "antes": [
+     3,
+     4,
+     5,
+     6,
+     7,
+     8
+    ],
+    "base_mult": "4",
+    "cap": "inner _max_steps + 1 per rule swap",
+    "default": {
+     "plus": "4",
+     "x": "3/2"
+    },
+    "holo": "10",
+    "keys": [
+     "S max (exact)",
+     "P poly positions min",
+     "M kendall min",
+     "R perm min"
+    ],
+    "max_jokers": 6,
+    "move": "SwapJokersLeft by sort_id",
+    "noop": [
+     "lt2",
+     "gt6",
+     "pinned",
+     "dagger",
+     "baseball"
+    ],
+    "owner": {
+     "Q1": "both",
+     "Q2": "B",
+     "Q3": "score first"
+    },
+    "phase": "shop",
+    "poly": "3/2",
+    "values_sha256": "80dadaf8ecf83c228571306f47c2edb710db3a7688e194b96341425bca0ab566",
+    "version": 1
+   },
+   "file": "/Users/garfield007/jru/shop20_work/facts/games/inv1/results.json",
+   "games": 150,
+   "lh": null,
+   "model_sha256": "68de30e4347998cc0929ccb4fe9cd1202d3e400f49612e49aae8fd640087e7ce",
+   "seconds": 678.6772985425778
+  },
+  "s3 LH2AO": {
+   "ao": {
+    "antes": [
+     3,
+     4,
+     5,
+     6,
+     7,
+     8
+    ],
+    "base_mult": "4",
+    "cap": "inner _max_steps + 1 per rule swap",
+    "default": {
+     "plus": "4",
+     "x": "3/2"
+    },
+    "holo": "10",
+    "keys": [
+     "S max (exact)",
+     "P poly positions min",
+     "M kendall min",
+     "R perm min"
+    ],
+    "max_jokers": 6,
+    "move": "SwapJokersLeft by sort_id",
+    "noop": [
+     "lt2",
+     "gt6",
+     "pinned",
+     "dagger",
+     "baseball"
+    ],
+    "owner": {
+     "Q1": "both",
+     "Q2": "B",
+     "Q3": "score first"
+    },
+    "phase": "shop",
+    "poly": "3/2",
+    "values_sha256": "80dadaf8ecf83c228571306f47c2edb710db3a7688e194b96341425bca0ab566",
+    "version": 1
+   },
+   "file": "/Users/garfield007/jru/shop20_work/facts/games/inv1/results.json",
+   "games": 150,
+   "lh": {
+    "candidates": "public_view.structural_combos_v2 / keep_sets_v2",
+    "deck": "public_view.public_key order, private fields scrubbed",
+    "depth": 2,
+    "draws": 8,
+    "from_ante": 5,
+    "rng": "independent, NOPEEK base 909509*10^12 + k*10^7 (span asserted); draws default_rng([909509, k])",
+    "routing": "network first; its PlayHand/Discard replaced unless LH steps aside; other actions kept",
+    "step_aside": "gate F, gate J, Stone preview suppression (public_view.scores_allowed)",
+    "stone_base": "{\"face_nominal\": 0, \"id\": 2, \"nominal\": 2, \"original_value\": \"2\", \"suit\": \"Spades\", \"suit_nominal\": 0.04, \"suit_nominal_original\": 0.004, \"times_played\": 0, \"value\": \"2\"}",
+    "version": 2,
+    "view": "honest"
+   },
+   "model_sha256": "68de30e4347998cc0929ccb4fe9cd1202d3e400f49612e49aae8fd640087e7ce",
+   "seconds": 10267.752679919708
+  },
+  "s3 LH2AOa4only": {
+   "ao": {
+    "antes": [
+     3,
+     4,
+     5,
+     6,
+     7,
+     8
+    ],
+    "base_mult": "4",
+    "cap": "inner _max_steps + 1 per rule swap",
+    "default": {
+     "plus": "4",
+     "x": "3/2"
+    },
+    "holo": "10",
+    "keys": [
+     "S max (exact)",
+     "P poly positions min",
+     "M kendall min",
+     "R perm min"
+    ],
+    "max_jokers": 6,
+    "move": "SwapJokersLeft by sort_id",
+    "noop": [
+     "lt2",
+     "gt6",
+     "pinned",
+     "dagger",
+     "baseball"
+    ],
+    "owner": {
+     "Q1": "both",
+     "Q2": "B",
+     "Q3": "score first"
+    },
+    "phase": "shop",
+    "poly": "3/2",
+    "values_sha256": "80dadaf8ecf83c228571306f47c2edb710db3a7688e194b96341425bca0ab566",
+    "version": 1
+   },
+   "file": "/Users/garfield007/jru/shop20_work/facts/games/inv2/results.json",
+   "games": 94,
+   "lh": {
+    "candidates": "public_view.structural_combos_v2 / keep_sets_v2",
+    "deck": "public_view.public_key order, private fields scrubbed",
+    "depth": 2,
+    "draws": 8,
+    "from_ante": 4,
+    "rng": "independent, NOPEEK base 909509*10^12 + k*10^7 (span asserted); draws default_rng([909509, k])",
+    "routing": "network first; its PlayHand/Discard replaced unless LH steps aside; other actions kept",
+    "step_aside": "gate F, gate J, Stone preview suppression (public_view.scores_allowed)",
+    "stone_base": "{\"face_nominal\": 0, \"id\": 2, \"nominal\": 2, \"original_value\": \"2\", \"suit\": \"Spades\", \"suit_nominal\": 0.04, \"suit_nominal_original\": 0.004, \"times_played\": 0, \"value\": \"2\"}",
+    "to_ante": 4,
+    "variant": "shop20 facts: LH v2 with its own draws / depth / ante range; log rows add best_value (max searched option value, -1 without a search) and best_score",
+    "version": 2,
+    "view": "honest"
+   },
+   "model_sha256": "68de30e4347998cc0929ccb4fe9cd1202d3e400f49612e49aae8fd640087e7ce",
+   "seconds": 2154.113470125827
+  },
+  "s3 LH2AOd16": {
+   "ao": {
+    "antes": [
+     3,
+     4,
+     5,
+     6,
+     7,
+     8
+    ],
+    "base_mult": "4",
+    "cap": "inner _max_steps + 1 per rule swap",
+    "default": {
+     "plus": "4",
+     "x": "3/2"
+    },
+    "holo": "10",
+    "keys": [
+     "S max (exact)",
+     "P poly positions min",
+     "M kendall min",
+     "R perm min"
+    ],
+    "max_jokers": 6,
+    "move": "SwapJokersLeft by sort_id",
+    "noop": [
+     "lt2",
+     "gt6",
+     "pinned",
+     "dagger",
+     "baseball"
+    ],
+    "owner": {
+     "Q1": "both",
+     "Q2": "B",
+     "Q3": "score first"
+    },
+    "phase": "shop",
+    "poly": "3/2",
+    "values_sha256": "80dadaf8ecf83c228571306f47c2edb710db3a7688e194b96341425bca0ab566",
+    "version": 1
+   },
+   "file": "/Users/garfield007/jru/shop20_work/facts/games/inv3/results.json",
+   "games": 7,
+   "lh": {
+    "candidates": "public_view.structural_combos_v2 / keep_sets_v2",
+    "deck": "public_view.public_key order, private fields scrubbed",
+    "depth": 2,
+    "draws": 16,
+    "from_ante": 5,
+    "rng": "independent, NOPEEK base 909509*10^12 + k*10^7 (span asserted); draws default_rng([909509, k])",
+    "routing": "network first; its PlayHand/Discard replaced unless LH steps aside; other actions kept",
+    "step_aside": "gate F, gate J, Stone preview suppression (public_view.scores_allowed)",
+    "stone_base": "{\"face_nominal\": 0, \"id\": 2, \"nominal\": 2, \"original_value\": \"2\", \"suit\": \"Spades\", \"suit_nominal\": 0.04, \"suit_nominal_original\": 0.004, \"times_played\": 0, \"value\": \"2\"}",
+    "to_ante": 8,
+    "variant": "shop20 facts: LH v2 with its own draws / depth / ante range; log rows add best_value (max searched option value, -1 without a search) and best_score",
+    "version": 2,
+    "view": "honest"
+   },
+   "model_sha256": "68de30e4347998cc0929ccb4fe9cd1202d3e400f49612e49aae8fd640087e7ce",
+   "seconds": 1878.618472000002
+  },
+  "s3 LH2AOd4": {
+   "ao": {
+    "antes": [
+     3,
+     4,
+     5,
+     6,
+     7,
+     8
+    ],
+    "base_mult": "4",
+    "cap": "inner _max_steps + 1 per rule swap",
+    "default": {
+     "plus": "4",
+     "x": "3/2"
+    },
+    "holo": "10",
+    "keys": [
+     "S max (exact)",
+     "P poly positions min",
+     "M kendall min",
+     "R perm min"
+    ],
+    "max_jokers": 6,
+    "move": "SwapJokersLeft by sort_id",
+    "noop": [
+     "lt2",
+     "gt6",
+     "pinned",
+     "dagger",
+     "baseball"
+    ],
+    "owner": {
+     "Q1": "both",
+     "Q2": "B",
+     "Q3": "score first"
+    },
+    "phase": "shop",
+    "poly": "3/2",
+    "values_sha256": "80dadaf8ecf83c228571306f47c2edb710db3a7688e194b96341425bca0ab566",
+    "version": 1
+   },
+   "file": "/Users/garfield007/jru/shop20_work/facts/games/inv2/results.json",
+   "games": 94,
+   "lh": {
+    "candidates": "public_view.structural_combos_v2 / keep_sets_v2",
+    "deck": "public_view.public_key order, private fields scrubbed",
+    "depth": 2,
+    "draws": 4,
+    "from_ante": 5,
+    "rng": "independent, NOPEEK base 909509*10^12 + k*10^7 (span asserted); draws default_rng([909509, k])",
+    "routing": "network first; its PlayHand/Discard replaced unless LH steps aside; other actions kept",
+    "step_aside": "gate F, gate J, Stone preview suppression (public_view.scores_allowed)",
+    "stone_base": "{\"face_nominal\": 0, \"id\": 2, \"nominal\": 2, \"original_value\": \"2\", \"suit\": \"Spades\", \"suit_nominal\": 0.04, \"suit_nominal_original\": 0.004, \"times_played\": 0, \"value\": \"2\"}",
+    "to_ante": 8,
+    "variant": "shop20 facts: LH v2 with its own draws / depth / ante range; log rows add best_value (max searched option value, -1 without a search) and best_score",
+    "version": 2,
+    "view": "honest"
+   },
+   "model_sha256": "68de30e4347998cc0929ccb4fe9cd1202d3e400f49612e49aae8fd640087e7ce",
+   "seconds": 1816.9372897061985
+  },
+  "s3 LH2AOpk": {
+   "ao": {
+    "antes": [
+     3,
+     4,
+     5,
+     6,
+     7,
+     8
+    ],
+    "base_mult": "4",
+    "cap": "inner _max_steps + 1 per rule swap",
+    "default": {
+     "plus": "4",
+     "x": "3/2"
+    },
+    "holo": "10",
+    "keys": [
+     "S max (exact)",
+     "P poly positions min",
+     "M kendall min",
+     "R perm min"
+    ],
+    "max_jokers": 6,
+    "move": "SwapJokersLeft by sort_id",
+    "noop": [
+     "lt2",
+     "gt6",
+     "pinned",
+     "dagger",
+     "baseball"
+    ],
+    "owner": {
+     "Q1": "both",
+     "Q2": "B",
+     "Q3": "score first"
+    },
+    "phase": "shop",
+    "poly": "3/2",
+    "values_sha256": "80dadaf8ecf83c228571306f47c2edb710db3a7688e194b96341425bca0ab566",
+    "version": 1
+   },
+   "file": "/Users/garfield007/jru/shop20_work/facts/games/inv1/results.json",
+   "games": 150,
+   "lh": {
+    "candidates": "public_view.structural_combos_v2 / keep_sets_v2",
+    "deck": "true draw order (scrubbed cards)",
+    "depth": 2,
+    "draws": 1,
+    "from_ante": 5,
+    "peek": "DIAGNOSTIC: the search's draws are the live deck's true next cards (back of the snapshot's deck list first), deterministic; never a recorded agent row",
+    "rng": "independent, NOPEEK base 909509*10^12 + k*10^7 (span asserted); draws default_rng([909509, k])",
+    "routing": "network first; its PlayHand/Discard replaced unless LH steps aside; other actions kept",
+    "step_aside": "gate F, gate J, Stone preview suppression (public_view.scores_allowed)",
+    "stone_base": "{\"face_nominal\": 0, \"id\": 2, \"nominal\": 2, \"original_value\": \"2\", \"suit\": \"Spades\", \"suit_nominal\": 0.04, \"suit_nominal_original\": 0.004, \"times_played\": 0, \"value\": \"2\"}",
+    "to_ante": 8,
+    "variant": "shop20 facts: LH v2 with its own draws / depth / ante range; log rows add best_value (max searched option value, -1 without a search) and best_score",
+    "version": 2,
+    "view": "honest"
+   },
+   "model_sha256": "68de30e4347998cc0929ccb4fe9cd1202d3e400f49612e49aae8fd640087e7ce",
+   "seconds": 740.5926623784471
+  },
+  "s3 LH2AOpk3": {
+   "ao": {
+    "antes": [
+     3,
+     4,
+     5,
+     6,
+     7,
+     8
+    ],
+    "base_mult": "4",
+    "cap": "inner _max_steps + 1 per rule swap",
+    "default": {
+     "plus": "4",
+     "x": "3/2"
+    },
+    "holo": "10",
+    "keys": [
+     "S max (exact)",
+     "P poly positions min",
+     "M kendall min",
+     "R perm min"
+    ],
+    "max_jokers": 6,
+    "move": "SwapJokersLeft by sort_id",
+    "noop": [
+     "lt2",
+     "gt6",
+     "pinned",
+     "dagger",
+     "baseball"
+    ],
+    "owner": {
+     "Q1": "both",
+     "Q2": "B",
+     "Q3": "score first"
+    },
+    "phase": "shop",
+    "poly": "3/2",
+    "values_sha256": "80dadaf8ecf83c228571306f47c2edb710db3a7688e194b96341425bca0ab566",
+    "version": 1
+   },
+   "file": "/Users/garfield007/jru/shop20_work/facts/games/inv1/results.json",
+   "games": 150,
+   "lh": {
+    "candidates": "public_view.structural_combos_v2 / keep_sets_v2",
+    "deck": "true draw order (scrubbed cards)",
+    "depth": 3,
+    "draws": 1,
+    "from_ante": 5,
+    "peek": "DIAGNOSTIC: the search's draws are the live deck's true next cards (back of the snapshot's deck list first), deterministic; never a recorded agent row",
+    "rng": "independent, NOPEEK base 909509*10^12 + k*10^7 (span asserted); draws default_rng([909509, k])",
+    "routing": "network first; its PlayHand/Discard replaced unless LH steps aside; other actions kept",
+    "step_aside": "gate F, gate J, Stone preview suppression (public_view.scores_allowed)",
+    "stone_base": "{\"face_nominal\": 0, \"id\": 2, \"nominal\": 2, \"original_value\": \"2\", \"suit\": \"Spades\", \"suit_nominal\": 0.04, \"suit_nominal_original\": 0.004, \"times_played\": 0, \"value\": \"2\"}",
+    "to_ante": 8,
+    "variant": "shop20 facts: LH v2 with its own draws / depth / ante range; log rows add best_value (max searched option value, -1 without a search) and best_score",
+    "version": 2,
+    "view": "honest"
+   },
+   "model_sha256": "68de30e4347998cc0929ccb4fe9cd1202d3e400f49612e49aae8fd640087e7ce",
+   "seconds": 1284.2858433730435
+  }
+ },
+ "contrasts": {
+  "AO - LH2AO": {
+   "D": -0.3067,
+   "deals": "933000-933149",
+   "hw95": 0.1723,
+   "n_deals": 150,
+   "per_copy": {
+    "s1": -0.3067,
+    "s2": -0.2933,
+    "s3": -0.32
+   }
+  },
+  "LH2AO - AO": {
+   "D": 0.3067,
+   "deals": "933000-933149",
+   "hw95": 0.1723,
+   "n_deals": 150,
+   "per_copy": {
+    "s1": 0.3067,
+    "s2": 0.2933,
+    "s3": 0.32
+   }
+  },
+  "LH2AOa4only - AO": {
+   "D": 0.3511,
+   "deals": "933000-933093",
+   "hw95": 0.2676,
+   "n_deals": 94,
+   "per_copy": {
+    "s1": 0.5638,
+    "s2": 0.266,
+    "s3": 0.2234
+   }
+  },
+  "LH2AOa4only - LH2AO": {
+   "D": 0.1028,
+   "deals": "933000-933093",
+   "hw95": 0.3145,
+   "n_deals": 94,
+   "per_copy": {
+    "s1": 0.3085,
+    "s2": 0.0745,
+    "s3": -0.0745
+   }
+  },
+  "LH2AOd16 - AO": {
+   "D": 0.4286,
+   "deals": "933000-933006",
+   "hw95": 0.488,
+   "n_deals": 7,
+   "per_copy": {
+    "s1": 0.4286,
+    "s2": -0.1429,
+    "s3": 1
+   }
+  },
+  "LH2AOd16 - LH2AO": {
+   "D": 0.2381,
+   "deals": "933000-933006",
+   "hw95": 0.3694,
+   "n_deals": 7,
+   "per_copy": {
+    "s1": 0.7143,
+    "s2": 0,
+    "s3": 0
+   }
+  },
+  "LH2AOd4 - AO": {
+   "D": 0.3156,
+   "deals": "933000-933093",
+   "hw95": 0.1847,
+   "n_deals": 94,
+   "per_copy": {
+    "s1": 0.266,
+    "s2": 0.266,
+    "s3": 0.4149
+   }
+  },
+  "LH2AOd4 - LH2AO": {
+   "D": 0.0674,
+   "deals": "933000-933093",
+   "hw95": 0.161,
+   "n_deals": 94,
+   "per_copy": {
+    "s1": 0.0106,
+    "s2": 0.0745,
+    "s3": 0.117
+   }
+  },
+  "LH2AOpk - AO": {
+   "D": 0.4733,
+   "deals": "933000-933149",
+   "hw95": 0.1761,
+   "n_deals": 150,
+   "per_copy": {
+    "s1": 0.5333,
+    "s2": 0.3867,
+    "s3": 0.5
+   }
+  },
+  "LH2AOpk - LH2AO": {
+   "D": 0.1667,
+   "deals": "933000-933149",
+   "hw95": 0.1409,
+   "n_deals": 150,
+   "per_copy": {
+    "s1": 0.2267,
+    "s2": 0.0933,
+    "s3": 0.18
+   }
+  },
+  "LH2AOpk3 - AO": {
+   "D": 0.5511,
+   "deals": "933000-933149",
+   "hw95": 0.1994,
+   "n_deals": 150,
+   "per_copy": {
+    "s1": 0.4867,
+    "s2": 0.5,
+    "s3": 0.6667
+   }
+  },
+  "LH2AOpk3 - LH2AO": {
+   "D": 0.2444,
+   "deals": "933000-933149",
+   "hw95": 0.1521,
+   "n_deals": 150,
+   "per_copy": {
+    "s1": 0.18,
+    "s2": 0.2067,
+    "s3": 0.3467
+   }
+  }
+ },
+ "lh": {
+  "s1 AO": {
+   "counters": {},
+   "decisions": 0,
+   "game_seconds_mean": 4.31,
+   "game_seconds_total": 646.7,
+   "games": 150,
+   "lh_seconds_per_game": 0.0
+  },
+  "s1 LH2AO": {
+   "counters": {
+    "lh_changed": 1594,
+    "lh_decisions": 2437,
+    "lh_face_down": 0,
+    "lh_replaced": 2437,
+    "lh_stepped_aside": 190
+   },
+   "decisions": 2437,
+   "from_ante": 5,
+   "game_seconds_mean": 72.64,
+   "game_seconds_total": 10895.3,
+   "games": 150,
+   "lh_seconds_per_game": 67.93,
+   "prefix_mismatch_vs_base": 0
+  },
+  "s1 LH2AOa4only": {
+   "counters": {
+    "lh_changed": 442,
+    "lh_decisions": 670,
+    "lh_draw_back": 478,
+    "lh_draw_checked": 478,
+    "lh_draw_front": 0,
+    "lh_face_down": 0,
+    "lh_replaced": 670,
+    "lh_stepped_aside": 65
+   },
+   "decisions": 670,
+   "from_ante": 4,
+   "game_seconds_mean": 28.51,
+   "game_seconds_total": 2679.7,
+   "games": 94,
+   "lh_seconds_per_game": 23.67,
+   "prefix_mismatch_vs_base": 0
+  },
+  "s1 LH2AOd16": {
+   "counters": {
+    "lh_changed": 67,
+    "lh_decisions": 115,
+    "lh_draw_back": 84,
+    "lh_draw_checked": 84,
+    "lh_draw_front": 0,
+    "lh_face_down": 0,
+    "lh_replaced": 115,
+    "lh_stepped_aside": 0
+   },
+   "decisions": 115,
+   "from_ante": 5,
+   "game_seconds_mean": 214.75,
+   "game_seconds_total": 1503.3,
+   "games": 7,
+   "lh_seconds_per_game": 211.46,
+   "prefix_mismatch_vs_base": 0
+  },
+  "s1 LH2AOd4": {
+   "counters": {
+    "lh_changed": 912,
+    "lh_decisions": 1345,
+    "lh_draw_back": 1063,
+    "lh_draw_checked": 1063,
+    "lh_draw_front": 0,
+    "lh_face_down": 0,
+    "lh_replaced": 1345,
+    "lh_stepped_aside": 101
+   },
+   "decisions": 1345,
+   "from_ante": 5,
+   "game_seconds_mean": 20.94,
+   "game_seconds_total": 1968.6,
+   "games": 94,
+   "lh_seconds_per_game": 16.23,
+   "prefix_mismatch_vs_base": 0
+  },
+  "s1 LH2AOpk": {
+   "counters": {
+    "lh_changed": 1503,
+    "lh_decisions": 2283,
+    "lh_draw_back": 1786,
+    "lh_draw_checked": 1786,
+    "lh_draw_front": 0,
+    "lh_face_down": 0,
+    "lh_replaced": 2283,
+    "lh_stepped_aside": 214
+   },
+   "decisions": 2283,
+   "from_ante": 5,
+   "game_seconds_mean": 5.83,
+   "game_seconds_total": 875.1,
+   "games": 150,
+   "lh_seconds_per_game": 1.16,
+   "prefix_mismatch_vs_base": 0
+  },
+  "s1 LH2AOpk3": {
+   "counters": {
+    "lh_changed": 1524,
+    "lh_decisions": 2283,
+    "lh_draw_back": 1810,
+    "lh_draw_checked": 1810,
+    "lh_draw_front": 0,
+    "lh_face_down": 0,
+    "lh_replaced": 2283,
+    "lh_stepped_aside": 230
+   },
+   "decisions": 2283,
+   "from_ante": 5,
+   "game_seconds_mean": 9.24,
+   "game_seconds_total": 1386.7,
+   "games": 150,
+   "lh_seconds_per_game": 4.62,
+   "prefix_mismatch_vs_base": 0
+  },
+  "s2 AO": {
+   "counters": {},
+   "decisions": 0,
+   "game_seconds_mean": 4.04,
+   "game_seconds_total": 605.9,
+   "games": 150,
+   "lh_seconds_per_game": 0.0
+  },
+  "s2 LH2AO": {
+   "counters": {
+    "lh_changed": 1486,
+    "lh_decisions": 2408,
+    "lh_face_down": 0,
+    "lh_replaced": 2408,
+    "lh_stepped_aside": 196
+   },
+   "decisions": 2408,
+   "from_ante": 5,
+   "game_seconds_mean": 71.31,
+   "game_seconds_total": 10696.3,
+   "games": 150,
+   "lh_seconds_per_game": 67.17,
+   "prefix_mismatch_vs_base": 0
+  },
+  "s2 LH2AOa4only": {
+   "counters": {
+    "lh_changed": 359,
+    "lh_decisions": 602,
+    "lh_draw_back": 391,
+    "lh_draw_checked": 391,
+    "lh_draw_front": 0,
+    "lh_face_down": 0,
+    "lh_replaced": 602,
+    "lh_stepped_aside": 33
+   },
+   "decisions": 602,
+   "from_ante": 4,
+   "game_seconds_mean": 24.15,
+   "game_seconds_total": 2270.4,
+   "games": 94,
+   "lh_seconds_per_game": 19.98,
+   "prefix_mismatch_vs_base": 0
+  },
+  "s2 LH2AOd16": {
+   "counters": {
+    "lh_changed": 58,
+    "lh_decisions": 113,
+    "lh_draw_back": 80,
+    "lh_draw_checked": 80,
+    "lh_draw_front": 0,
+    "lh_face_down": 0,
+    "lh_replaced": 113,
+    "lh_stepped_aside": 0
+   },
+   "decisions": 113,
+   "from_ante": 5,
+   "game_seconds_mean": 192.04,
+   "game_seconds_total": 1344.3,
+   "games": 7,
+   "lh_seconds_per_game": 189.43,
+   "prefix_mismatch_vs_base": 0
+  },
+  "s2 LH2AOd4": {
+   "counters": {
+    "lh_changed": 849,
+    "lh_decisions": 1368,
+    "lh_draw_back": 1062,
+    "lh_draw_checked": 1062,
+    "lh_draw_front": 0,
+    "lh_face_down": 0,
+    "lh_replaced": 1368,
+    "lh_stepped_aside": 105
+   },
+   "decisions": 1368,
+   "from_ante": 5,
+   "game_seconds_mean": 20.64,
+   "game_seconds_total": 1939.9,
+   "games": 94,
+   "lh_seconds_per_game": 16.27,
+   "prefix_mismatch_vs_base": 0
+  },
+  "s2 LH2AOpk": {
+   "counters": {
+    "lh_changed": 1372,
+    "lh_decisions": 2208,
+    "lh_draw_back": 1708,
+    "lh_draw_checked": 1708,
+    "lh_draw_front": 0,
+    "lh_face_down": 0,
+    "lh_replaced": 2208,
+    "lh_stepped_aside": 212
+   },
+   "decisions": 2208,
+   "from_ante": 5,
+   "game_seconds_mean": 5.23,
+   "game_seconds_total": 784.6,
+   "games": 150,
+   "lh_seconds_per_game": 1.13,
+   "prefix_mismatch_vs_base": 0
+  },
+  "s2 LH2AOpk3": {
+   "counters": {
+    "lh_changed": 1444,
+    "lh_decisions": 2342,
+    "lh_draw_back": 1809,
+    "lh_draw_checked": 1809,
+    "lh_draw_front": 0,
+    "lh_face_down": 0,
+    "lh_replaced": 2342,
+    "lh_stepped_aside": 196
+   },
+   "decisions": 2342,
+   "from_ante": 5,
+   "game_seconds_mean": 9.58,
+   "game_seconds_total": 1436.3,
+   "games": 150,
+   "lh_seconds_per_game": 5.19,
+   "prefix_mismatch_vs_base": 0
+  },
+  "s3 AO": {
+   "counters": {},
+   "decisions": 0,
+   "game_seconds_mean": 4.52,
+   "game_seconds_total": 678.7,
+   "games": 150,
+   "lh_seconds_per_game": 0.0
+  },
+  "s3 LH2AO": {
+   "counters": {
+    "lh_changed": 1494,
+    "lh_decisions": 2342,
+    "lh_face_down": 0,
+    "lh_replaced": 2342,
+    "lh_stepped_aside": 179
+   },
+   "decisions": 2342,
+   "from_ante": 5,
+   "game_seconds_mean": 68.45,
+   "game_seconds_total": 10267.8,
+   "games": 150,
+   "lh_seconds_per_game": 64.34,
+   "prefix_mismatch_vs_base": 0
+  },
+  "s3 LH2AOa4only": {
+   "counters": {
+    "lh_changed": 378,
+    "lh_decisions": 609,
+    "lh_draw_back": 414,
+    "lh_draw_checked": 414,
+    "lh_draw_front": 0,
+    "lh_face_down": 0,
+    "lh_replaced": 609,
+    "lh_stepped_aside": 48
+   },
+   "decisions": 609,
+   "from_ante": 4,
+   "game_seconds_mean": 22.92,
+   "game_seconds_total": 2154.1,
+   "games": 94,
+   "lh_seconds_per_game": 19.17,
+   "prefix_mismatch_vs_base": 0
+  },
+  "s3 LH2AOd16": {
+   "counters": {
+    "lh_changed": 90,
+    "lh_decisions": 137,
+    "lh_draw_back": 97,
+    "lh_draw_checked": 97,
+    "lh_draw_front": 0,
+    "lh_face_down": 0,
+    "lh_replaced": 137,
+    "lh_stepped_aside": 0
+   },
+   "decisions": 137,
+   "from_ante": 5,
+   "game_seconds_mean": 268.37,
+   "game_seconds_total": 1878.6,
+   "games": 7,
+   "lh_seconds_per_game": 264.91,
+   "prefix_mismatch_vs_base": 0
+  },
+  "s3 LH2AOd4": {
+   "counters": {
+    "lh_changed": 955,
+    "lh_decisions": 1431,
+    "lh_draw_back": 1112,
+    "lh_draw_checked": 1112,
+    "lh_draw_front": 0,
+    "lh_face_down": 0,
+    "lh_replaced": 1431,
+    "lh_stepped_aside": 121
+   },
+   "decisions": 1431,
+   "from_ante": 5,
+   "game_seconds_mean": 19.33,
+   "game_seconds_total": 1816.9,
+   "games": 94,
+   "lh_seconds_per_game": 15.3,
+   "prefix_mismatch_vs_base": 0
+  },
+  "s3 LH2AOpk": {
+   "counters": {
+    "lh_changed": 1415,
+    "lh_decisions": 2192,
+    "lh_draw_back": 1660,
+    "lh_draw_checked": 1660,
+    "lh_draw_front": 0,
+    "lh_face_down": 0,
+    "lh_replaced": 2192,
+    "lh_stepped_aside": 191
+   },
+   "decisions": 2192,
+   "from_ante": 5,
+   "game_seconds_mean": 4.94,
+   "game_seconds_total": 740.6,
+   "games": 150,
+   "lh_seconds_per_game": 1.06,
+   "prefix_mismatch_vs_base": 0
+  },
+  "s3 LH2AOpk3": {
+   "counters": {
+    "lh_changed": 1493,
+    "lh_decisions": 2296,
+    "lh_draw_back": 1758,
+    "lh_draw_checked": 1758,
+    "lh_draw_front": 0,
+    "lh_face_down": 0,
+    "lh_replaced": 2296,
+    "lh_stepped_aside": 210
+   },
+   "decisions": 2296,
+   "from_ante": 5,
+   "game_seconds_mean": 8.56,
+   "game_seconds_total": 1284.3,
+   "games": 150,
+   "lh_seconds_per_game": 4.56,
+   "prefix_mismatch_vs_base": 0
+  }
+ },
+ "lost_readings": {
+  "LH2AOa4only": {
+   "first": {
+    "first forced: no discard left": 1,
+    "first searched (0,0.1)": 3,
+    "first searched =0": 4,
+    "first searched =1": 3,
+    "first searched [0.1,0.25)": 1,
+    "first searched [0.25,0.5)": 2,
+    "first searched [0.5,0.75)": 6,
+    "first searched [0.75,1)": 4,
+    "no LH decision in the blind (stepped aside, or outside its antes)": 252
+   },
+   "max_over_blind": {
+    "bins": {
+     "(0,0.1)": 2,
+     "=0": 2,
+     "=1": 7,
+     "[0.1,0.25)": 1,
+     "[0.25,0.5)": 4,
+     "[0.5,0.75)": 1,
+     "[0.75,1)": 6
+    },
+    "n": 24,
+    "no estimate": 1
+   }
+  },
+  "LH2AOd16": {
+   "first": {
+    "first forced: no discard left": 3,
+    "first searched (0,0.1)": 3,
+    "first searched =0": 5,
+    "first searched [0.1,0.25)": 2,
+    "first searched [0.25,0.5)": 3,
+    "first searched [0.75,1)": 3,
+    "no LH decision in the blind (stepped aside, or outside its antes)": 2
+   },
+   "max_over_blind": {
+    "bins": {
+     "(0,0.1)": 2,
+     "=0": 5,
+     "=1": 0,
+     "[0.1,0.25)": 2,
+     "[0.25,0.5)": 2,
+     "[0.5,0.75)": 2,
+     "[0.75,1)": 3
+    },
+    "n": 19,
+    "no estimate": 3
+   }
+  },
+  "LH2AOd4": {
+   "first": {
+    "first forced: no discard left": 16,
+    "first searched (0,0.1)": 12,
+    "first searched =0": 67,
+    "first searched =1": 18,
+    "first searched [0.1,0.25)": 10,
+    "first searched [0.25,0.5)": 15,
+    "first searched [0.5,0.75)": 18,
+    "first searched [0.75,1)": 20,
+    "no LH decision in the blind (stepped aside, or outside its antes)": 101
+   },
+   "max_over_blind": {
+    "bins": {
+     "(0,0.1)": 9,
+     "=0": 62,
+     "=1": 27,
+     "[0.1,0.25)": 6,
+     "[0.25,0.5)": 13,
+     "[0.5,0.75)": 18,
+     "[0.75,1)": 25
+    },
+    "n": 176,
+    "no estimate": 16
+   }
+  },
+  "LH2AOpk": {
+   "first": {
+    "first forced: no discard left": 26,
+    "first searched =0": 164,
+    "first searched =1": 90,
+    "no LH decision in the blind (stepped aside, or outside its antes)": 156
+   },
+   "max_over_blind": {
+    "bins": {
+     "(0,0.1)": 0,
+     "=0": 153,
+     "=1": 101,
+     "[0.1,0.25)": 0,
+     "[0.25,0.5)": 0,
+     "[0.5,0.75)": 0,
+     "[0.75,1)": 0
+    },
+    "n": 280,
+    "no estimate": 26
+   }
+  },
+  "LH2AOpk3": {
+   "first": {
+    "first forced: no discard left": 24,
+    "first searched =0": 134,
+    "first searched =1": 116,
+    "no LH decision in the blind (stepped aside, or outside its antes)": 161
+   },
+   "max_over_blind": {
+    "bins": {
+     "(0,0.1)": 0,
+     "=0": 118,
+     "=1": 132,
+     "[0.1,0.25)": 0,
+     "[0.25,0.5)": 0,
+     "[0.5,0.75)": 0,
+     "[0.75,1)": 0
+    },
+    "n": 274,
+    "no estimate": 24
+   }
+  }
+ },
+ "matches": {
+  "LH2AOa4only:AO:3": {
+   "games": 282,
+   "mismatches": 0
+  }
+ },
+ "mean_blinds": {
+  "AO": {
+   "s1": 14.7733,
+   "s2": 14.5733,
+   "s3": 14.62
+  },
+  "LH2AO": {
+   "s1": 15.08,
+   "s2": 14.8667,
+   "s3": 14.94
+  },
+  "LH2AOa4only": {
+   "s1": 14.8936,
+   "s2": 14.3723,
+   "s3": 14.617
+  },
+  "LH2AOd16": {
+   "s1": 15.4286,
+   "s2": 15.7143,
+   "s3": 16.7143
+  },
+  "LH2AOd4": {
+   "s1": 14.5957,
+   "s2": 14.3723,
+   "s3": 14.8085
+  },
+  "LH2AOpk": {
+   "s1": 15.3067,
+   "s2": 14.96,
+   "s3": 15.12
+  },
+  "LH2AOpk3": {
+   "s1": 15.26,
+   "s2": 15.0733,
+   "s3": 15.2867
+  }
+ },
+ "per_blind": {
+  "AO": {
+   "AO": {
+    "clear": {
+     "4 Big": [
+      393,
+      402,
+      0.9776
+     ],
+     "4 Boss": [
+      346,
+      393,
+      0.8804
+     ],
+     "4 Small": [
+      402,
+      404,
+      0.995
+     ],
+     "5 Big": [
+      319,
+      339,
+      0.941
+     ],
+     "5 Boss": [
+      214,
+      319,
+      0.6708
+     ],
+     "5 Small": [
+      339,
+      346,
+      0.9798
+     ],
+     "5-8": [
+      1601,
+      1940,
+      0.8253
+     ],
+     "6 Big": [
+      163,
+      199,
+      0.8191
+     ],
+     "6 Boss": [
+      91,
+      163,
+      0.5583
+     ],
+     "6 Small": [
+      199,
+      214,
+      0.9299
+     ],
+     "7 Big": [
+      69,
+      87,
+      0.7931
+     ],
+     "7 Boss": [
+      40,
+      69,
+      0.5797
+     ],
+     "7 Small": [
+      87,
+      91,
+      0.956
+     ],
+     "8 Big": [
+      33,
+      40,
+      0.825
+     ],
+     "8 Boss": [
+      7,
+      33,
+      0.2121
+     ],
+     "8 Small": [
+      40,
+      40,
+      1.0
+     ]
+    },
+    "games": 450,
+    "lost_shortfall_q": [
+     0.5288,
+     0.7369,
+     0.8863
+    ],
+    "mean_blinds": 14.6556,
+    "mean_capped_chips_over_target_a5": 0.9443,
+    "wins": 7
+   },
+   "LH2AO": {
+    "clear": {
+     "4 Big": [
+      393,
+      402,
+      0.9776
+     ],
+     "4 Boss": [
+      346,
+      393,
+      0.8804
+     ],
+     "4 Small": [
+      402,
+      404,
+      0.995
+     ],
+     "5 Big": [
+      326,
+      339,
+      0.9617
+     ],
+     "5 Boss": [
+      228,
+      326,
+      0.6994
+     ],
+     "5 Small": [
+      339,
+      346,
+      0.9798
+     ],
+     "5-8": [
+      1739,
+      2075,
+      0.8381
+     ],
+     "6 Big": [
+      181,
+      223,
+      0.8117
+     ],
+     "6 Boss": [
+      112,
+      181,
+      0.6188
+     ],
+     "6 Small": [
+      223,
+      228,
+      0.9781
+     ],
+     "7 Big": [
+      80,
+      109,
+      0.7339
+     ],
+     "7 Boss": [
+      45,
+      80,
+      0.5625
+     ],
+     "7 Small": [
+      109,
+      112,
+      0.9732
+     ],
+     "8 Big": [
+      42,
+      44,
+      0.9545
+     ],
+     "8 Boss": [
+      10,
+      42,
+      0.2381
+     ],
+     "8 Small": [
+      44,
+      45,
+      0.9778
+     ]
+    },
+    "games": 450,
+    "lost_shortfall_q": [
+     0.5174,
+     0.7135,
+     0.85
+    ],
+    "mean_blinds": 14.9622,
+    "mean_capped_chips_over_target_a5": 0.9454,
+    "wins": 10
+   },
+   "deals": "933000-933149",
+   "n_deals": 150
+  },
+  "LH2AO": {
+   "AO": {
+    "clear": {
+     "4 Big": [
+      393,
+      402,
+      0.9776
+     ],
+     "4 Boss": [
+      346,
+      393,
+      0.8804
+     ],
+     "4 Small": [
+      402,
+      404,
+      0.995
+     ],
+     "5 Big": [
+      319,
+      339,
+      0.941
+     ],
+     "5 Boss": [
+      214,
+      319,
+      0.6708
+     ],
+     "5 Small": [
+      339,
+      346,
+      0.9798
+     ],
+     "5-8": [
+      1601,
+      1940,
+      0.8253
+     ],
+     "6 Big": [
+      163,
+      199,
+      0.8191
+     ],
+     "6 Boss": [
+      91,
+      163,
+      0.5583
+     ],
+     "6 Small": [
+      199,
+      214,
+      0.9299
+     ],
+     "7 Big": [
+      69,
+      87,
+      0.7931
+     ],
+     "7 Boss": [
+      40,
+      69,
+      0.5797
+     ],
+     "7 Small": [
+      87,
+      91,
+      0.956
+     ],
+     "8 Big": [
+      33,
+      40,
+      0.825
+     ],
+     "8 Boss": [
+      7,
+      33,
+      0.2121
+     ],
+     "8 Small": [
+      40,
+      40,
+      1.0
+     ]
+    },
+    "games": 450,
+    "lost_shortfall_q": [
+     0.5288,
+     0.7369,
+     0.8863
+    ],
+    "mean_blinds": 14.6556,
+    "mean_capped_chips_over_target_a5": 0.9443,
+    "wins": 7
+   },
+   "LH2AO": {
+    "clear": {
+     "4 Big": [
+      393,
+      402,
+      0.9776
+     ],
+     "4 Boss": [
+      346,
+      393,
+      0.8804
+     ],
+     "4 Small": [
+      402,
+      404,
+      0.995
+     ],
+     "5 Big": [
+      326,
+      339,
+      0.9617
+     ],
+     "5 Boss": [
+      228,
+      326,
+      0.6994
+     ],
+     "5 Small": [
+      339,
+      346,
+      0.9798
+     ],
+     "5-8": [
+      1739,
+      2075,
+      0.8381
+     ],
+     "6 Big": [
+      181,
+      223,
+      0.8117
+     ],
+     "6 Boss": [
+      112,
+      181,
+      0.6188
+     ],
+     "6 Small": [
+      223,
+      228,
+      0.9781
+     ],
+     "7 Big": [
+      80,
+      109,
+      0.7339
+     ],
+     "7 Boss": [
+      45,
+      80,
+      0.5625
+     ],
+     "7 Small": [
+      109,
+      112,
+      0.9732
+     ],
+     "8 Big": [
+      42,
+      44,
+      0.9545
+     ],
+     "8 Boss": [
+      10,
+      42,
+      0.2381
+     ],
+     "8 Small": [
+      44,
+      45,
+      0.9778
+     ]
+    },
+    "games": 450,
+    "lost_shortfall_q": [
+     0.5174,
+     0.7135,
+     0.85
+    ],
+    "mean_blinds": 14.9622,
+    "mean_capped_chips_over_target_a5": 0.9454,
+    "wins": 10
+   },
+   "deals": "933000-933149",
+   "n_deals": 150
+  },
+  "LH2AOa4only": {
+   "AO": {
+    "clear": {
+     "4 Big": [
+      240,
+      248,
+      0.9677
+     ],
+     "4 Boss": [
+      206,
+      240,
+      0.8583
+     ],
+     "4 Small": [
+      248,
+      250,
+      0.992
+     ],
+     "5 Big": [
+      189,
+      201,
+      0.9403
+     ],
+     "5 Boss": [
+      120,
+      189,
+      0.6349
+     ],
+     "5 Small": [
+      201,
+      206,
+      0.9757
+     ],
+     "5-8": [
+      944,
+      1147,
+      0.823
+     ],
+     "6 Big": [
+      92,
+      113,
+      0.8142
+     ],
+     "6 Boss": [
+      57,
+      92,
+      0.6196
+     ],
+     "6 Small": [
+      113,
+      120,
+      0.9417
+     ],
+     "7 Big": [
+      44,
+      56,
+      0.7857
+     ],
+     "7 Boss": [
+      25,
+      44,
+      0.5682
+     ],
+     "7 Small": [
+      56,
+      57,
+      0.9825
+     ],
+     "8 Big": [
+      19,
+      25,
+      0.76
+     ],
+     "8 Boss": [
+      3,
+      19,
+      0.1579
+     ],
+     "8 Small": [
+      25,
+      25,
+      1.0
+     ]
+    },
+    "games": 282,
+    "lost_shortfall_q": [
+     0.4943,
+     0.7314,
+     0.8859
+    ],
+    "mean_blinds": 14.2766,
+    "mean_capped_chips_over_target_a5": 0.9419,
+    "wins": 3
+   },
+   "LH2AO": {
+    "clear": {
+     "4 Big": [
+      240,
+      248,
+      0.9677
+     ],
+     "4 Boss": [
+      206,
+      240,
+      0.8583
+     ],
+     "4 Small": [
+      248,
+      250,
+      0.992
+     ],
+     "5 Big": [
+      194,
+      201,
+      0.9652
+     ],
+     "5 Boss": [
+      131,
+      194,
+      0.6753
+     ],
+     "5 Small": [
+      201,
+      206,
+      0.9757
+     ],
+     "5-8": [
+      1014,
+      1215,
+      0.8346
+     ],
+     "6 Big": [
+      102,
+      129,
+      0.7907
+     ],
+     "6 Boss": [
+      65,
+      102,
+      0.6373
+     ],
+     "6 Small": [
+      129,
+      131,
+      0.9847
+     ],
+     "7 Big": [
+      46,
+      64,
+      0.7188
+     ],
+     "7 Boss": [
+      26,
+      46,
+      0.5652
+     ],
+     "7 Small": [
+      64,
+      65,
+      0.9846
+     ],
+     "8 Big": [
+      25,
+      26,
+      0.9615
+     ],
+     "8 Boss": [
+      5,
+      25,
+      0.2
+     ],
+     "8 Small": [
+      26,
+      26,
+      1.0
+     ]
+    },
+    "games": 282,
+    "lost_shortfall_q": [
+     0.5091,
+     0.7153,
+     0.8488
+    ],
+    "mean_blinds": 14.5248,
+    "mean_capped_chips_over_target_a5": 0.9425,
+    "wins": 5
+   },
+   "LH2AOa4only": {
+    "clear": {
+     "4 Big": [
+      245,
+      249,
+      0.9839
+     ],
+     "4 Boss": [
+      220,
+      245,
+      0.898
+     ],
+     "4 Small": [
+      249,
+      250,
+      0.996
+     ],
+     "5 Big": [
+      195,
+      214,
+      0.9112
+     ],
+     "5 Boss": [
+      124,
+      195,
+      0.6359
+     ],
+     "5 Small": [
+      214,
+      220,
+      0.9727
+     ],
+     "5-8": [
+      1023,
+      1237,
+      0.827
+     ],
+     "6 Big": [
+      103,
+      121,
+      0.8512
+     ],
+     "6 Boss": [
+      63,
+      103,
+      0.6117
+     ],
+     "6 Small": [
+      121,
+      124,
+      0.9758
+     ],
+     "7 Big": [
+      46,
+      62,
+      0.7419
+     ],
+     "7 Boss": [
+      31,
+      46,
+      0.6739
+     ],
+     "7 Small": [
+      62,
+      63,
+      0.9841
+     ],
+     "8 Big": [
+      27,
+      31,
+      0.871
+     ],
+     "8 Boss": [
+      6,
+      27,
+      0.2222
+     ],
+     "8 Small": [
+      31,
+      31,
+      1.0
+     ]
+    },
+    "games": 282,
+    "lost_shortfall_q": [
+     0.5137,
+     0.7137,
+     0.8614
+    ],
+    "mean_blinds": 14.6277,
+    "mean_capped_chips_over_target_a5": 0.941,
+    "wins": 6
+   },
+   "deals": "933000-933093",
+   "n_deals": 94
+  },
+  "LH2AOd16": {
+   "AO": {
+    "clear": {
+     "4 Big": [
+      21,
+      21,
+      1.0
+     ],
+     "4 Boss": [
+      19,
+      21,
+      0.9048
+     ],
+     "4 Small": [
+      21,
+      21,
+      1.0
+     ],
+     "5 Big": [
+      18,
+      19,
+      0.9474
+     ],
+     "5 Boss": [
+      9,
+      18,
+      0.5
+     ],
+     "5 Small": [
+      19,
+      19,
+      1.0
+     ],
+     "5-8": [
+      76,
+      95,
+      0.8
+     ],
+     "6 Big": [
+      6,
+      9,
+      0.6667
+     ],
+     "6 Boss": [
+      6,
+      6,
+      1.0
+     ],
+     "6 Small": [
+      9,
+      9,
+      1.0
+     ],
+     "7 Big": [
+      3,
+      6,
+      0.5
+     ],
+     "7 Boss": [
+      0,
+      3,
+      0.0
+     ],
+     "7 Small": [
+      6,
+      6,
+      1.0
+     ]
+    },
+    "games": 21,
+    "lost_shortfall_q": [
+     0.4238,
+     0.6484,
+     0.798
+    ],
+    "mean_blinds": 15.5238,
+    "mean_capped_chips_over_target_a5": 0.9196,
+    "wins": 0
+   },
+   "LH2AO": {
+    "clear": {
+     "4 Big": [
+      21,
+      21,
+      1.0
+     ],
+     "4 Boss": [
+      19,
+      21,
+      0.9048
+     ],
+     "4 Small": [
+      21,
+      21,
+      1.0
+     ],
+     "5 Big": [
+      18,
+      19,
+      0.9474
+     ],
+     "5 Boss": [
+      9,
+      18,
+      0.5
+     ],
+     "5 Small": [
+      19,
+      19,
+      1.0
+     ],
+     "5-8": [
+      80,
+      99,
+      0.8081
+     ],
+     "6 Big": [
+      9,
+      9,
+      1.0
+     ],
+     "6 Boss": [
+      7,
+      9,
+      0.7778
+     ],
+     "6 Small": [
+      9,
+      9,
+      1.0
+     ],
+     "7 Big": [
+      2,
+      7,
+      0.2857
+     ],
+     "7 Boss": [
+      0,
+      2,
+      0.0
+     ],
+     "7 Small": [
+      7,
+      7,
+      1.0
+     ]
+    },
+    "games": 21,
+    "lost_shortfall_q": [
+     0.6143,
+     0.6815,
+     0.829
+    ],
+    "mean_blinds": 15.7143,
+    "mean_capped_chips_over_target_a5": 0.9397,
+    "wins": 0
+   },
+   "LH2AOd16": {
+    "clear": {
+     "4 Big": [
+      21,
+      21,
+      1.0
+     ],
+     "4 Boss": [
+      19,
+      21,
+      0.9048
+     ],
+     "4 Small": [
+      21,
+      21,
+      1.0
+     ],
+     "5 Big": [
+      19,
+      19,
+      1.0
+     ],
+     "5 Boss": [
+      10,
+      19,
+      0.5263
+     ],
+     "5 Small": [
+      19,
+      19,
+      1.0
+     ],
+     "5-8": [
+      85,
+      104,
+      0.8173
+     ],
+     "6 Big": [
+      10,
+      10,
+      1.0
+     ],
+     "6 Boss": [
+      8,
+      10,
+      0.8
+     ],
+     "6 Small": [
+      10,
+      10,
+      1.0
+     ],
+     "7 Big": [
+      2,
+      7,
+      0.2857
+     ],
+     "7 Boss": [
+      0,
+      2,
+      0.0
+     ],
+     "7 Small": [
+      7,
+      8,
+      0.875
+     ]
+    },
+    "games": 21,
+    "lost_shortfall_q": [
+     0.5607,
+     0.6654,
+     0.8
+    ],
+    "mean_blinds": 15.9524,
+    "mean_capped_chips_over_target_a5": 0.9342,
+    "wins": 0
+   },
+   "deals": "933000-933006",
+   "n_deals": 7
+  },
+  "LH2AOd4": {
+   "AO": {
+    "clear": {
+     "4 Big": [
+      240,
+      248,
+      0.9677
+     ],
+     "4 Boss": [
+      206,
+      240,
+      0.8583
+     ],
+     "4 Small": [
+      248,
+      250,
+      0.992
+     ],
+     "5 Big": [
+      189,
+      201,
+      0.9403
+     ],
+     "5 Boss": [
+      120,
+      189,
+      0.6349
+     ],
+     "5 Small": [
+      201,
+      206,
+      0.9757
+     ],
+     "5-8": [
+      944,
+      1147,
+      0.823
+     ],
+     "6 Big": [
+      92,
+      113,
+      0.8142
+     ],
+     "6 Boss": [
+      57,
+      92,
+      0.6196
+     ],
+     "6 Small": [
+      113,
+      120,
+      0.9417
+     ],
+     "7 Big": [
+      44,
+      56,
+      0.7857
+     ],
+     "7 Boss": [
+      25,
+      44,
+      0.5682
+     ],
+     "7 Small": [
+      56,
+      57,
+      0.9825
+     ],
+     "8 Big": [
+      19,
+      25,
+      0.76
+     ],
+     "8 Boss": [
+      3,
+      19,
+      0.1579
+     ],
+     "8 Small": [
+      25,
+      25,
+      1.0
+     ]
+    },
+    "games": 282,
+    "lost_shortfall_q": [
+     0.4943,
+     0.7314,
+     0.8859
+    ],
+    "mean_blinds": 14.2766,
+    "mean_capped_chips_over_target_a5": 0.9419,
+    "wins": 3
+   },
+   "LH2AO": {
+    "clear": {
+     "4 Big": [
+      240,
+      248,
+      0.9677
+     ],
+     "4 Boss": [
+      206,
+      240,
+      0.8583
+     ],
+     "4 Small": [
+      248,
+      250,
+      0.992
+     ],
+     "5 Big": [
+      194,
+      201,
+      0.9652
+     ],
+     "5 Boss": [
+      131,
+      194,
+      0.6753
+     ],
+     "5 Small": [
+      201,
+      206,
+      0.9757
+     ],
+     "5-8": [
+      1014,
+      1215,
+      0.8346
+     ],
+     "6 Big": [
+      102,
+      129,
+      0.7907
+     ],
+     "6 Boss": [
+      65,
+      102,
+      0.6373
+     ],
+     "6 Small": [
+      129,
+      131,
+      0.9847
+     ],
+     "7 Big": [
+      46,
+      64,
+      0.7188
+     ],
+     "7 Boss": [
+      26,
+      46,
+      0.5652
+     ],
+     "7 Small": [
+      64,
+      65,
+      0.9846
+     ],
+     "8 Big": [
+      25,
+      26,
+      0.9615
+     ],
+     "8 Boss": [
+      5,
+      25,
+      0.2
+     ],
+     "8 Small": [
+      26,
+      26,
+      1.0
+     ]
+    },
+    "games": 282,
+    "lost_shortfall_q": [
+     0.5091,
+     0.7153,
+     0.8488
+    ],
+    "mean_blinds": 14.5248,
+    "mean_capped_chips_over_target_a5": 0.9425,
+    "wins": 5
+   },
+   "LH2AOd4": {
+    "clear": {
+     "4 Big": [
+      240,
+      248,
+      0.9677
+     ],
+     "4 Boss": [
+      206,
+      240,
+      0.8583
+     ],
+     "4 Small": [
+      248,
+      250,
+      0.992
+     ],
+     "5 Big": [
+      192,
+      202,
+      0.9505
+     ],
+     "5 Boss": [
+      137,
+      192,
+      0.7135
+     ],
+     "5 Small": [
+      202,
+      206,
+      0.9806
+     ],
+     "5-8": [
+      1033,
+      1234,
+      0.8371
+     ],
+     "6 Big": [
+      113,
+      134,
+      0.8433
+     ],
+     "6 Boss": [
+      67,
+      113,
+      0.5929
+     ],
+     "6 Small": [
+      134,
+      137,
+      0.9781
+     ],
+     "7 Big": [
+      45,
+      66,
+      0.6818
+     ],
+     "7 Boss": [
+      25,
+      45,
+      0.5556
+     ],
+     "7 Small": [
+      66,
+      67,
+      0.9851
+     ],
+     "8 Big": [
+      23,
+      24,
+      0.9583
+     ],
+     "8 Boss": [
+      5,
+      23,
+      0.2174
+     ],
+     "8 Small": [
+      24,
+      25,
+      0.96
+     ]
+    },
+    "games": 282,
+    "lost_shortfall_q": [
+     0.4695,
+     0.6984,
+     0.8471
+    ],
+    "mean_blinds": 14.5922,
+    "mean_capped_chips_over_target_a5": 0.941,
+    "wins": 5
+   },
+   "deals": "933000-933093",
+   "n_deals": 94
+  },
+  "LH2AOpk": {
+   "AO": {
+    "clear": {
+     "4 Big": [
+      393,
+      402,
+      0.9776
+     ],
+     "4 Boss": [
+      346,
+      393,
+      0.8804
+     ],
+     "4 Small": [
+      402,
+      404,
+      0.995
+     ],
+     "5 Big": [
+      319,
+      339,
+      0.941
+     ],
+     "5 Boss": [
+      214,
+      319,
+      0.6708
+     ],
+     "5 Small": [
+      339,
+      346,
+      0.9798
+     ],
+     "5-8": [
+      1601,
+      1940,
+      0.8253
+     ],
+     "6 Big": [
+      163,
+      199,
+      0.8191
+     ],
+     "6 Boss": [
+      91,
+      163,
+      0.5583
+     ],
+     "6 Small": [
+      199,
+      214,
+      0.9299
+     ],
+     "7 Big": [
+      69,
+      87,
+      0.7931
+     ],
+     "7 Boss": [
+      40,
+      69,
+      0.5797
+     ],
+     "7 Small": [
+      87,
+      91,
+      0.956
+     ],
+     "8 Big": [
+      33,
+      40,
+      0.825
+     ],
+     "8 Boss": [
+      7,
+      33,
+      0.2121
+     ],
+     "8 Small": [
+      40,
+      40,
+      1.0
+     ]
+    },
+    "games": 450,
+    "lost_shortfall_q": [
+     0.5288,
+     0.7369,
+     0.8863
+    ],
+    "mean_blinds": 14.6556,
+    "mean_capped_chips_over_target_a5": 0.9443,
+    "wins": 7
+   },
+   "LH2AO": {
+    "clear": {
+     "4 Big": [
+      393,
+      402,
+      0.9776
+     ],
+     "4 Boss": [
+      346,
+      393,
+      0.8804
+     ],
+     "4 Small": [
+      402,
+      404,
+      0.995
+     ],
+     "5 Big": [
+      326,
+      339,
+      0.9617
+     ],
+     "5 Boss": [
+      228,
+      326,
+      0.6994
+     ],
+     "5 Small": [
+      339,
+      346,
+      0.9798
+     ],
+     "5-8": [
+      1739,
+      2075,
+      0.8381
+     ],
+     "6 Big": [
+      181,
+      223,
+      0.8117
+     ],
+     "6 Boss": [
+      112,
+      181,
+      0.6188
+     ],
+     "6 Small": [
+      223,
+      228,
+      0.9781
+     ],
+     "7 Big": [
+      80,
+      109,
+      0.7339
+     ],
+     "7 Boss": [
+      45,
+      80,
+      0.5625
+     ],
+     "7 Small": [
+      109,
+      112,
+      0.9732
+     ],
+     "8 Big": [
+      42,
+      44,
+      0.9545
+     ],
+     "8 Boss": [
+      10,
+      42,
+      0.2381
+     ],
+     "8 Small": [
+      44,
+      45,
+      0.9778
+     ]
+    },
+    "games": 450,
+    "lost_shortfall_q": [
+     0.5174,
+     0.7135,
+     0.85
+    ],
+    "mean_blinds": 14.9622,
+    "mean_capped_chips_over_target_a5": 0.9454,
+    "wins": 10
+   },
+   "LH2AOpk": {
+    "clear": {
+     "4 Big": [
+      393,
+      402,
+      0.9776
+     ],
+     "4 Boss": [
+      346,
+      393,
+      0.8804
+     ],
+     "4 Small": [
+      402,
+      404,
+      0.995
+     ],
+     "5 Big": [
+      327,
+      340,
+      0.9618
+     ],
+     "5 Boss": [
+      233,
+      327,
+      0.7125
+     ],
+     "5 Small": [
+      340,
+      346,
+      0.9827
+     ],
+     "5-8": [
+      1814,
+      2146,
+      0.8453
+     ],
+     "6 Big": [
+      196,
+      228,
+      0.8596
+     ],
+     "6 Boss": [
+      118,
+      196,
+      0.602
+     ],
+     "6 Small": [
+      228,
+      233,
+      0.9785
+     ],
+     "7 Big": [
+      91,
+      115,
+      0.7913
+     ],
+     "7 Boss": [
+      53,
+      91,
+      0.5824
+     ],
+     "7 Small": [
+      115,
+      118,
+      0.9746
+     ],
+     "8 Big": [
+      47,
+      52,
+      0.9038
+     ],
+     "8 Boss": [
+      14,
+      47,
+      0.2979
+     ],
+     "8 Small": [
+      52,
+      53,
+      0.9811
+     ]
+    },
+    "games": 450,
+    "lost_shortfall_q": [
+     0.5072,
+     0.6992,
+     0.8461
+    ],
+    "mean_blinds": 15.1289,
+    "mean_capped_chips_over_target_a5": 0.9461,
+    "wins": 14
+   },
+   "deals": "933000-933149",
+   "n_deals": 150
+  },
+  "LH2AOpk3": {
+   "AO": {
+    "clear": {
+     "4 Big": [
+      393,
+      402,
+      0.9776
+     ],
+     "4 Boss": [
+      346,
+      393,
+      0.8804
+     ],
+     "4 Small": [
+      402,
+      404,
+      0.995
+     ],
+     "5 Big": [
+      319,
+      339,
+      0.941
+     ],
+     "5 Boss": [
+      214,
+      319,
+      0.6708
+     ],
+     "5 Small": [
+      339,
+      346,
+      0.9798
+     ],
+     "5-8": [
+      1601,
+      1940,
+      0.8253
+     ],
+     "6 Big": [
+      163,
+      199,
+      0.8191
+     ],
+     "6 Boss": [
+      91,
+      163,
+      0.5583
+     ],
+     "6 Small": [
+      199,
+      214,
+      0.9299
+     ],
+     "7 Big": [
+      69,
+      87,
+      0.7931
+     ],
+     "7 Boss": [
+      40,
+      69,
+      0.5797
+     ],
+     "7 Small": [
+      87,
+      91,
+      0.956
+     ],
+     "8 Big": [
+      33,
+      40,
+      0.825
+     ],
+     "8 Boss": [
+      7,
+      33,
+      0.2121
+     ],
+     "8 Small": [
+      40,
+      40,
+      1.0
+     ]
+    },
+    "games": 450,
+    "lost_shortfall_q": [
+     0.5288,
+     0.7369,
+     0.8863
+    ],
+    "mean_blinds": 14.6556,
+    "mean_capped_chips_over_target_a5": 0.9443,
+    "wins": 7
+   },
+   "LH2AO": {
+    "clear": {
+     "4 Big": [
+      393,
+      402,
+      0.9776
+     ],
+     "4 Boss": [
+      346,
+      393,
+      0.8804
+     ],
+     "4 Small": [
+      402,
+      404,
+      0.995
+     ],
+     "5 Big": [
+      326,
+      339,
+      0.9617
+     ],
+     "5 Boss": [
+      228,
+      326,
+      0.6994
+     ],
+     "5 Small": [
+      339,
+      346,
+      0.9798
+     ],
+     "5-8": [
+      1739,
+      2075,
+      0.8381
+     ],
+     "6 Big": [
+      181,
+      223,
+      0.8117
+     ],
+     "6 Boss": [
+      112,
+      181,
+      0.6188
+     ],
+     "6 Small": [
+      223,
+      228,
+      0.9781
+     ],
+     "7 Big": [
+      80,
+      109,
+      0.7339
+     ],
+     "7 Boss": [
+      45,
+      80,
+      0.5625
+     ],
+     "7 Small": [
+      109,
+      112,
+      0.9732
+     ],
+     "8 Big": [
+      42,
+      44,
+      0.9545
+     ],
+     "8 Boss": [
+      10,
+      42,
+      0.2381
+     ],
+     "8 Small": [
+      44,
+      45,
+      0.9778
+     ]
+    },
+    "games": 450,
+    "lost_shortfall_q": [
+     0.5174,
+     0.7135,
+     0.85
+    ],
+    "mean_blinds": 14.9622,
+    "mean_capped_chips_over_target_a5": 0.9454,
+    "wins": 10
+   },
+   "LH2AOpk3": {
+    "clear": {
+     "4 Big": [
+      393,
+      402,
+      0.9776
+     ],
+     "4 Boss": [
+      346,
+      393,
+      0.8804
+     ],
+     "4 Small": [
+      402,
+      404,
+      0.995
+     ],
+     "5 Big": [
+      328,
+      338,
+      0.9704
+     ],
+     "5 Boss": [
+      240,
+      328,
+      0.7317
+     ],
+     "5 Small": [
+      338,
+      346,
+      0.9769
+     ],
+     "5-8": [
+      1849,
+      2180,
+      0.8482
+     ],
+     "6 Big": [
+      202,
+      232,
+      0.8707
+     ],
+     "6 Boss": [
+      124,
+      202,
+      0.6139
+     ],
+     "6 Small": [
+      232,
+      240,
+      0.9667
+     ],
+     "7 Big": [
+      96,
+      120,
+      0.8
+     ],
+     "7 Boss": [
+      53,
+      96,
+      0.5521
+     ],
+     "7 Small": [
+      120,
+      124,
+      0.9677
+     ],
+     "8 Big": [
+      48,
+      53,
+      0.9057
+     ],
+     "8 Boss": [
+      15,
+      48,
+      0.3125
+     ],
+     "8 Small": [
+      53,
+      53,
+      1.0
+     ]
+    },
+    "games": 450,
+    "lost_shortfall_q": [
+     0.5322,
+     0.7334,
+     0.8639
+    ],
+    "mean_blinds": 15.2067,
+    "mean_capped_chips_over_target_a5": 0.9502,
+    "wins": 15
+   },
+   "deals": "933000-933149",
+   "n_deals": 150
+  }
+ },
+ "wins": {
+  "AO": {
+   "s1": 1,
+   "s2": 0,
+   "s3": 6
+  },
+  "LH2AO": {
+   "s1": 1,
+   "s2": 2,
+   "s3": 7
+  },
+  "LH2AOa4only": {
+   "s1": 2,
+   "s2": 0,
+   "s3": 4
+  },
+  "LH2AOd16": {
+   "s1": 0,
+   "s2": 0,
+   "s3": 0
+  },
+  "LH2AOd4": {
+   "s1": 0,
+   "s2": 1,
+   "s3": 4
+  },
+  "LH2AOpk": {
+   "s1": 2,
+   "s2": 4,
+   "s3": 8
+  },
+  "LH2AOpk3": {
+   "s1": 3,
+   "s2": 4,
+   "s3": 8
+  }
+ }
+}
