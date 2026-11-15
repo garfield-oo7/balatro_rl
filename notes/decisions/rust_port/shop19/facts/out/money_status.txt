@@ -1,0 +1,7 @@
+2026-11-15T07:25:11Z start smoke build=0d2bb84 dirty=0 workers=6
+2026-11-15T07:25:11Z models match the pins
+2026-11-15T07:25:41Z smoke ALLDONE probe on vs off: 30 games compared, 0 differences
+2026-11-15T07:25:41Z start full build=0d2bb84 dirty=0 workers=6
+2026-11-15T07:25:41Z models match the pins
+2026-11-15T07:36:13Z games done real 631.86
+2026-11-15T07:36:15Z full ALLDONE
