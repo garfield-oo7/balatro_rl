@@ -21,7 +21,7 @@ Status: complete. Facts only, no recommendation; shop21 decides. No game was pla
     games on deals 933000-933149. The diagnostic pk / pk3 arms are not used.
 - **Groups** (from `runs.csv` `blinds` = blinds beaten): **die5** = 12-14 (lost in Ante 5), **die6** = 15-17,
   **deep** = 18+ (reached Ante 7; wins included). S950 has 7,190 / 6,140 / 5,076 games in these groups, and 5,594 games
-  end before Ante 5. No S950 game is `dead_end` [L8].
+  end before Ante 5. No S950 game is `dead_end` [L7].
 - **Snapshots.** Each blind row is compared at entry, at the Ante A Small and the Ante A Boss blind, selected by the
   `ante` and `slot` columns. At Ante 5 the three groups stay separate. At Ante 6 only die6 and deep exist.
 
@@ -38,12 +38,12 @@ Status: complete. Facts only, no recommendation; shop21 decides. No game was pla
   Pair). `null` = 1 when the engine left no score.
 - **Events** (`events.csv`). Shop and pack actions in order, without a step number. The visit index used here counts
   `NextRound` rows. It matched `runs.csv` `shop_visits` in 24,000 / 24,000 games, and its ante matched the
-  `ao_firings.csv` ante in 235,138 / 235,138 firings [L7].
+  `ao_firings.csv` ante in 235,138 / 235,138 firings [L6].
 - **Board S check.** S is AO's surrogate Mult (`joker_order_rule.surrogate`, base Mult 4), recomputed from `entry_board`.
   It is compared with `ao_firings.csv` `s_after` at the previous visit:
   - 54,557 boards give equal values.
   - 2 boards differ; both hold a joker whose value depends on context this note cannot read.
-  - 458 boards had different keys at the two points and were not compared [L9].
+  - 458 boards had different keys at the two points and were not compared [L8].
 - **Class tables.**
   - **AO-x** (28 keys) and **AO-plus** (23) come from `joker_order_rule.VALUES`, the AO value table, which counts
     main-stage Mult only.
@@ -51,8 +51,9 @@ Status: complete. Facts only, no recommendation; shop21 decides. No game was pla
     Baseball, Bloodstone, Idol and Photograph, and it leaves out 11 AO-x keys, such as Hologram, Madness, Vampire and
     Steel Joker [L2].
   - **Any xMult** is the union of the two lists.
-  - **"x>1 or poly"** means at least one board joker whose stored xMult is above 1, or a polychrome joker. A Constellation
-    or Campfire that has not grown yet counts as held but is not x>1.
+  - **"x>1 or poly"** means at least one board joker whose stored xMult, read by the AO table, is above 1, or a
+    polychrome joker. Only AO-x keys can count: the six keys that are only in R15-x (Baseball, Photograph and the
+    others) never do. A Constellation or Campfire that has not grown yet counts as held but is not x>1.
   - **CHIPS** (20 keys), **ECON** (23), **SCALING** (28) and **DECAY** (6) are lists written in the script for this note,
     from the joker effects in the game. No owner decision or earlier pass froze them. The membership of each key is in
     the script.
@@ -87,57 +88,65 @@ Ante 6 Boss: x>1 or poly 0.447 against 0.555, median S 50.5 against 67.0, median
   - In 24 of 24 copies, deep boards are higher on four measures: the any-xMult share, the share with an x>1 joker or a
     polychrome, the median S and the median money.
   - Deep boards hold more chips jokers in 24 / 24 copies and more econ jokers in 23 / 24.
-  - Deep boards have a lower reconstructed main hand level in 23 / 24 copies.
+  - Deep boards have a lower reconstructed main hand level in 23 / 24 copies. That gap disappears on the same deal
+    (section 2).
   - At Ante 6 Small (die6 against deep), S and money are higher in 24 / 24 copies, and the any-xMult share is higher in
     23 / 24 [L432-L459].
 - **S910 repeats the direction** on other agents (shop13c) with larger gaps. In AO at Ante 5 Small, die5 against deep:
   any xMult 0.338 against 0.500, x>1 or poly 0.306 against 0.551, median S 38.2 against 55.0 [L503-L543]. LH2AO:
-  0.341 against 0.486, 0.314 against 0.519, 39.0 against 50.2. All 3 copies point the same way in both arms
+  0.341 against 0.486, 0.314 against 0.519, 39.0 against 50.2 [L912-L952]. All 3 copies point the same way in both arms
   [L875-L888, L1292-L1305].
 - **S933 (no boards):** the joker count again does not separate the groups, with 4.99 to 5.10 jokers in every group.
   Deep games enter the Ante 5 Boss with a median $72 in AO, against $60 for die5. LH2AO gives the same pair, $72 and
   $60 [L1323-L1335].
 
 **Over- and under-represented keys.** Ante 5 Small, boards holding the key, die5 against deep, keys with at least 150
-holders [L51-L91]:
+holders [L51-L91]. The counts are boards, not deals: one deal gives up to 24 boards, one per copy. The "deals" column
+counts the distinct deals with the key on at least one Ante 5 Small board, in any group. "Same deal" is the deep rate
+of holders minus that of non-holders on deals where the key is on some boards and missing from others, with a 95%
+half-width (appendix [L1336-L1361]).
 
 - **Over-represented in deep:**
 
-  | Key | die5 | deep | Deep / die5 |
-  |---|---|---|---|
-  | Cavendish | 0.7% (49) | 5.5% (277) | 8.0x |
-  | Stuntman | 2.4% (174) | 17.9% (909) | 7.4x |
-  | Bull | 6.1% (437) | 20.5% (1,043) | 3.4x |
-  | Bootstraps | 5.1% (369) | 13.6% (690) | 2.7x |
-  | Spare Trousers | | | 2.3x |
-  | Green Joker | 11.7% | 22.9% | 2.0x |
-  | Banner | | | 1.6x |
-  | Card Sharp | | | 1.5x |
-  | Duo | | | 1.5x |
-  | Ramen | | | 1.4x |
-  | Abstract | | | 1.4x |
+  | Key | die5 boards | deep boards | Deep / die5 | Deals | Same deal |
+  |---|---|---|---|---|---|
+  | Cavendish | 49 (0.7%) | 277 (5.5%) | 8.0x | 48 | +0.38 +/- 0.12 |
+  | Stuntman | 174 (2.4%) | 909 (17.9%) | 7.4x | 106 | +0.34 +/- 0.13 |
+  | Bull | 437 (6.1%) | 1,043 (20.5%) | 3.4x | 153 | +0.40 +/- 0.07 |
+  | Bootstraps | 369 (5.1%) | 690 (13.6%) | 2.7x | 111 | +0.29 +/- 0.07 |
+  | Spare Trousers | 106 (1.5%) | 172 (3.4%) | 2.3x | 62 | +0.08 +/- 0.09 |
+  | Green Joker | 838 (11.7%) | 1,163 (22.9%) | 2.0x | 253 | +0.14 +/- 0.05 |
+  | Banner | 1,507 (21.0%) | 1,707 (33.6%) | 1.6x | 359 | +0.07 +/- 0.05 |
+  | Card Sharp | 506 (7.0%) | 530 (10.4%) | 1.5x | 130 | +0.06 +/- 0.07 |
+  | Duo | 341 (4.7%) | 355 (7.0%) | 1.5x | 80 | +0.18 +/- 0.08 |
+  | Ramen | 503 (7.0%) | 486 (9.6%) | 1.4x | 122 | +0.04 +/- 0.05 |
+  | Abstract | 1,776 (24.7%) | 1,706 (33.6%) | 1.4x | 375 | +0.06 +/- 0.04 |
 
 - **Under-represented in deep:**
 
-  | Key | Deep / die5 |
-  |---|---|
-  | Seltzer | 0.41x |
-  | Devious | 0.42x |
-  | Onyx Agate | 0.48x |
-  | Brainstorm | 0.52x |
-  | Even Steven | 0.52x |
-  | Crazy | 0.52x |
-  | Popcorn | 0.58x (12.9% against 7.5%) |
-  | Ice Cream | 0.61x (26.2% against 15.9%) |
-  | Mad | 0.61x |
-  | Odd Todd | 0.64x |
-  | Hanging Chad | 0.67x |
-  | Smiley | 0.69x |
+  | Key | die5 boards | deep boards | Deep / die5 | Deals | Same deal |
+  |---|---|---|---|---|---|
+  | Seltzer | 247 (3.4%) | 72 (1.4%) | 0.41x | 66 | -0.06 +/- 0.07 |
+  | Devious | 168 (2.3%) | 50 (1.0%) | 0.42x | 59 | -0.11 +/- 0.10 |
+  | Onyx Agate | 428 (6.0%) | 145 (2.9%) | 0.48x | 103 | -0.06 +/- 0.05 |
+  | Brainstorm | 173 (2.4%) | 63 (1.2%) | 0.52x | 57 | +0.01 +/- 0.05 |
+  | Even Steven | 804 (11.2%) | 296 (5.8%) | 0.52x | 244 | -0.04 +/- 0.03 |
+  | Crazy | 214 (3.0%) | 79 (1.6%) | 0.52x | 117 | -0.03 +/- 0.05 |
+  | Popcorn | 926 (12.9%) | 381 (7.5%) | 0.58x | 215 | -0.05 +/- 0.03 |
+  | Ice Cream | 1,882 (26.2%) | 805 (15.9%) | 0.61x | 328 | -0.06 +/- 0.03 |
+  | Mad | 707 (9.8%) | 306 (6.0%) | 0.61x | 244 | -0.06 +/- 0.03 |
+  | Odd Todd | 1,358 (18.9%) | 618 (12.2%) | 0.64x | 301 | -0.03 +/- 0.03 |
+  | Hanging Chad | 1,095 (15.2%) | 521 (10.3%) | 0.67x | 273 | -0.05 +/- 0.03 |
+  | Smiley | 599 (8.3%) | 291 (5.7%) | 0.69x | 211 | -0.06 +/- 0.03 |
+
+  The four strongest keys sit on few deals: Cavendish on 48 of 987 deals, Stuntman on 106. The board counts above
+  overstate how often they occur.
 
 - **At Ante 6 Small** (die6 against deep), the top four are Bootstraps 3.6x, Stuntman 3.1x, Cavendish 2.9x and Bull
   2.2x [L215-L255].
-- Bull (+2 chips per $1 held) and Bootstraps (+2 Mult per $5 held) turn held money into score. Stuntman is a flat +250
-  chips. Cavendish (x3) is in the shop pool only after Gros Michel has died. The flat +Mult and suit or rank jokers
+- By the game rules (not from the records): Bull (+2 chips per $1 held) and Bootstraps (+2 Mult per $5 held) turn held
+  money into score, Stuntman is a flat +250 chips, and Cavendish (x3) is in the shop pool only after Gros Michel has
+  died. The flat +Mult and suit or rank jokers
   (Mad, Crazy, Even Steven, Odd Todd, Smiley, Onyx Agate) and the decaying jokers lean toward the dying games.
 
 **Hand types played** (all hands in the Ante's blinds, `hands.csv`):
@@ -154,14 +163,15 @@ holders [L51-L91]:
 
 ## 2. Hand levels and Planets
 
-- **Not recorded.** No file in S950, S910 or S933 holds a hand level. The levels here are a reconstruction and a lower
+- **Not recorded.** No column header in the S950 and S910 CSV files or in the S933 `blinds`, `runs` and `lh` files
+  names a level, and the board JSON holds jokers only. The levels here are a reconstruction and a lower
   bound: 1 + the Planet level-ups for that hand type before the snapshot. They come from:
   - shop `UseConsumable` Planet events, and pack `PickPackCard` Planet events, which level the hand at once (no
     `UseConsumable` follows them);
   - Black Hole picks;
   - Planet uses in the hand phase, from `hand_events.csv`, counted in earlier antes only.
 - **Not counted:** Space Joker and Burnt Joker (held by 0.1-0.4% of boards [L49]), Blue Seal Planets, and Orbital tags.
-  The hand phase had 1 Planet use (Saturn) and 147 other uses in all of S950 [L7].
+  The hand phase had 1 Planet use (Saturn) and 147 other uses in all of S950 [L6].
 - **Main hand type** = the most-played hand type before the snapshot. At Ante 5 Small entry in S950 [L387-L403]:
 
   | | die5 | die6 | deep |
@@ -172,11 +182,14 @@ holders [L51-L91]:
 
   - With Two Pair as the main hand, the mean level is 1.35 / 1.35 / 1.36. With High Card it is 1.04 / 1.04 / 1.02.
   - In S910 AO the share at level 1 is 73.0% / 76.1% / 78.7% and the mean is 1.33 in all three groups [L858-L874].
-- **Levels do not separate deep from dying games.** If anything, deep games bought fewer Planets: 0.50 against 0.63 per
-  game before Ante 5 [L10-L50].
+- **Levels do not separate deep from dying games.** Pooled, deep games bought fewer Planets (0.50 against 0.63 per game
+  before Ante 5 [L10-L50]) and had a lower main level in 23 / 24 copies. That gap lies between deals: on the same deal,
+  deep - die5 is +0.03 +/- 0.04 for the main level and +0.03 +/- 0.07 for the level-ups, against -0.06 and -0.15 pooled
+  [L468-L479].
 - **Agreement with true levels.** The shop19 money probe recorded true levels on deals 932000-932299
   (`shop19/facts/money.md` "Hand levels stay low"). There the most-played hand is at level 1 in 74-80% of visits at
-  Antes 4-8, close to this reconstruction.
+  Antes 4-8. Those games are shop13c copies, so the fair comparison is S910 AO, where this reconstruction gives 73-79% at
+  level 1 at Ante 5 Small entry. The two are close.
 - **What would be needed.** The engine snapshot already has a `hands` section with `level` and `played` per hand type
   (`scripts/rust_shop_state.py:131`; `scripts/shop19_money_facts.py` `_levels` reads it). The blind recorder would have
   to write it on each entry row (for example, `entry_levels`). Only new recorded games would carry it.
@@ -193,6 +206,9 @@ over games of each game's median hand total. Targets are the median over the rec
 | deep hand total | 5,850 | 9,386 | 13,016 | x2.22 |
 | die6 Boss per-hand factor (target / entry hands / mean hand) | 0.44 | 0.69 | 1.40 | |
 | deep Boss per-hand factor | 0.37 | 0.50 | 0.69 | |
+
+The per-hand factor here covers every Boss blind entered, beaten or lost. `facts.md` A2 computes it over lost blinds
+only (1.29-1.46), so the two do not compare directly.
 
 - **From Ante 4 to Ante 5** (cohort: reached Ante 5) [L492-L496]:
 
@@ -249,9 +265,15 @@ over games of each game's median hand total. Targets are the median over the rec
      | money | +$1.9 +/- 1.5 | +$8.5 |
      | chips jokers | +0.06 +/- 0.05 | +0.22 |
      | econ jokers | +0.05 +/- 0.03 | +0.08 |
-     | main level | +0.03 +/- 0.04 | |
+     | main level | +0.03 +/- 0.04 | -0.06 |
+     | Planet level-ups | +0.03 +/- 0.07 | -0.15 |
 
-   - About two thirds of the S gap survives the same deal, and most of the money gap is the deal.
+   - About two thirds of the S gap survives the same deal. Most of the money gap and all of the Planet and level gap
+     come from the deal. Rerolls were compared pooled only, not within a deal.
+   - The same holds key by key (appendix [L1336-L1361]). On the same deal, a board holding Bull is +0.40 +/- 0.07
+     more often deep than a board without it (110 deals). The other large ones are Cavendish +0.38 +/- 0.12 (37 deals),
+     Stuntman +0.34 +/- 0.13 (57) and Bootstraps +0.29 +/- 0.07 (96). Ice Cream gives -0.06 +/- 0.03 and Popcorn
+     -0.05 +/- 0.03.
 2. **Outcome feedback.** A stronger board wins more blinds, so it earns more money, and money feeds Bull and Bootstraps.
    Money at entry is part cause and part result. The same holds for rerolls and Planet buys: an agent with a weak board
    may reroll or buy Planets because the board is weak.
