@@ -54,6 +54,7 @@ PLAY, REROLL, SKIP_PACK, BUY, SELL_J, SELL_C, USE_C, REDEEM, OPEN, PICK, SWL, SW
 TARGET_AREA = {BUY: "shop_jokers", BUY_USE: "shop_jokers", REDEEM: "shop_vouchers", OPEN: "shop_booster",
                SELL_J: "jokers", SELL_C: "consumables", USE_C: "consumables", PICK: "pack_cards"}
 ALWAYS = {SELL_J, SELL_C, USE_C}
+LEGAL_TYPES = {REROLL, BUY, BUY_USE, REDEEM, OPEN, SELL_J}
 OFFER_AREAS = ("shop_jokers", "shop_booster", "shop_vouchers")
 
 
@@ -147,6 +148,17 @@ def make_probe_class():
                     r["tg"] = _card(d["areas"][area][tgt], C)
                 if phase == "shop":
                     r["off"] = [dict(_card(c, C), ar=a) for a in OFFER_AREAS for c in d["areas"][a]]
+                    mask = np.asarray(self.env.action_masks(), dtype=bool)       # the agent's mask (pure read)
+                    lg, tb = {}, collections.Counter()
+                    for j, x in enumerate(table):
+                        xt = int(x.action_type)
+                        if xt in LEGAL_TYPES:
+                            tb[xt] += 1
+                            if j < len(mask) and mask[j]:
+                                lg.setdefault(str(xt), []).append(x.entity_target)
+                    r["lg"] = lg
+                    if first:
+                        r["tb"] = {str(k): v for k, v in sorted(tb.items())}
                     if first:
                         r["lv"] = _levels(d)
                         r["uv"] = sorted(d["sets"].get("used_vouchers") or [])
@@ -346,13 +358,21 @@ def analyse_visit(vis: dict) -> dict:
         slot_free = r["nj"] < r["js"]
         cons_free = len(r["cons"]) < r["cs"]
         when = ["any"] + (["first"] if n == 0 else []) + (["last"] if n == len(shop_rows) - 1 else [])
+        pos = collections.Counter()
+        lg = r.get("lg") or {}
         for c in r["off"]:
+            ix = pos[c["ar"]]
+            pos[c["ar"]] += 1
+            types = {"shop_jokers": (BUY, BUY_USE), "shop_vouchers": (REDEEM,), "shop_booster": (OPEN,)}[c["ar"]]
+            legal = any(ix in (lg.get(str(t)) or []) for t in types)
             o = seen.setdefault(c["id"], {"c": c, "aff": False, "aff_s": False, "aff_s_slot": False,
-                                          "aff_s_cslot": False, "ok": set()})
+                                          "aff_s_cslot": False, "ok": set(), "legal_s": False, "shown_s": 0})
             if c["c"] <= r["$"]:
                 o["aff"] = True
             if c["c"] <= surplus:
                 o["aff_s"] = True
+                o["shown_s"] += 1
+                o["legal_s"] |= legal
                 o["aff_s_slot"] |= slot_free or c["e"] == "negative"
                 o["aff_s_cslot"] |= cons_free
                 for t in when:
@@ -530,6 +550,28 @@ def summarize(games: list[dict]) -> list[str]:
       f"{pct(sum(1 for _, v, a in late if a['rerolls'] == 0 and a['surplus_in'] >= v['first']['rc']), len(late))}")
     w(f"   rerolls the surplus at entry could pay at the first reroll cost, before reaching the cap (floor(surplus / "
       f"cost), cost rising $1 per reroll): {qs([n_rerolls(a['surplus_in'], v['first']['rc']) for _, v, a in late])}")
+    w("1i. Was the action legal for the agent? Unbought surplus-affordable offers at Ante 4+ visits whose buy / redeem / "
+      "open action was in the agent's mask at a surplus-affordable shop step; and the action table's entries per type at "
+      "the visits' first shop step")
+    for k in KINDS:
+        os_ = [o for _, _, a in late for o in a["unb"].get(k, []) if o["aff_s"]]
+        if os_:
+            w(f"   {k}: legal {pct(sum(1 for o in os_ if o['legal_s']), len(os_))}")
+    tbs = collections.Counter()
+    for _, v, _ in late:
+        for t, n in (v["first"].get("tb") or {}).items():
+            tbs[(int(t), n)] += 1
+    w(f"   (type, entries in the table): visits {dict(sorted(tbs.items()))}  [types: 5 Reroll, 8 BuyCard, 9 SellJoker, "
+      f"12 RedeemVoucher, 13 OpenBooster, 22 BuyAndUse]")
+    lgc = collections.Counter()
+    nrows = 0
+    for _, v, _ in late:
+        for r in v["rows"]:
+            if r["ph"] == "shop":
+                nrows += 1
+                for t in (r.get("lg") or {}):
+                    lgc[int(t)] += 1
+    w(f"   Ante 4+ shop steps {nrows}; steps with at least one legal entry of type: {dict(sorted(lgc.items()))}")
     w("1h. Unbought offers affordable from all money (not only the surplus), Ante 4+, share of visits")
     w("   " + " | ".join(f"{k} {100 * sum(1 for _, _, a in late if any(o['aff'] for o in a['unb'].get(k, []))) / len(late):.0f}%" for k in KINDS))
 
