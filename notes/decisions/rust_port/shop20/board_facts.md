@@ -160,7 +160,7 @@ holders [L51-L91]:
     `UseConsumable` follows them);
   - Black Hole picks;
   - Planet uses in the hand phase, from `hand_events.csv`, counted in earlier antes only.
-- **Not counted:** Space Joker and Burnt Joker (held by 0.1-0.4% of boards [L50]), Blue Seal Planets, and Orbital tags.
+- **Not counted:** Space Joker and Burnt Joker (held by 0.1-0.4% of boards [L49]), Blue Seal Planets, and Orbital tags.
   The hand phase had 1 Planet use (Saturn) and 147 other uses in all of S950 [L7].
 - **Main hand type** = the most-played hand type before the snapshot. At Ante 5 Small entry in S950 [L387-L403]:
 

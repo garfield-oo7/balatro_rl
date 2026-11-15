@@ -498,6 +498,43 @@ def analyse_board_cells(o: Out, cells: list, label: str, src: str, per_copy: boo
     return snaps
 
 
+KEY_DEAL_KEYS = ("j_cavendish", "j_stuntman", "j_bull", "j_bootstraps", "j_trousers", "j_green_joker", "j_banner",
+                 "j_card_sharp", "j_duo", "j_ramen", "j_abstract", "j_selzer", "j_devious", "j_onyx_agate",
+                 "j_brainstorm", "j_even_steven", "j_crazy", "j_popcorn", "j_ice_cream", "j_mad", "j_odd_todd",
+                 "j_hanging_chad", "j_smiley")
+
+
+def key_deals(o: Out, snaps: dict, label: str):
+    """Appendix: per key at Ante 5 Small entry (die5 + die6 + deep boards), distinct deals, and the deep rate of holders
+    vs non-holders on the same deal (deals where the key is on >= 1 board and missing from >= 1 board)."""
+    o.h(f"{label} APPENDIX keys at Ante 5 Small entry: distinct deals, and the deep rate of holders vs non-holders "
+        f"on the same deal (all three groups; deep = reached Ante 7)")
+    allf = [f for g in GROUPS for f in snaps[(5, "Small")][g]]
+    deep_of = {}
+    for g in GROUPS:
+        for f in snaps[(5, "Small")][g]:
+            deep_of[id(f)] = g == "deep"
+    by_deal = defaultdict(list)
+    for f in allf:
+        by_deal[f["seed"]].append(f)
+    o.p(f"  boards {len(allf)} on {len(by_deal)} deals")
+    for k in KEY_DEAL_KEYS:
+        hold = [f for f in allf if k in f["keys"]]
+        deals = {f["seed"] for f in hold}
+        dd = {f["seed"] for f in hold if deep_of[id(f)]}
+        diffs = []
+        for s, fs in by_deal.items():
+            h = [deep_of[id(f)] for f in fs if k in f["keys"]]
+            n = [deep_of[id(f)] for f in fs if k not in f["keys"]]
+            if h and n:
+                diffs.append(mean(h) - mean(n))
+        sd = statistics.pstdev(diffs) if len(diffs) > 1 else float("nan")
+        pooled = mean([deep_of[id(f)] for f in hold]) - mean([deep_of[id(f)] for f in allf if k not in f["keys"]])
+        o.p(f"  {k:<18} boards {len(hold):>5} deals {len(deals):>4} (deals with a deep holder {len(dd):>4}); "
+            f"deep rate holders - non-holders: pooled {pooled:+.3f}, same deal {mean(diffs):+.3f} "
+            f"(+/- {1.96 * sd / max(1, len(diffs)) ** 0.5:.3f}, {len(diffs)} deals)")
+
+
 def analyse_scaling(o: Out, cells: list, label: str):
     o.h(f"{label} Q3 per-hand score by ante, cohort = games that reached Ante 6 (blinds >= 15); die6 vs deep")
     for gname in ("die6", "deep"):
@@ -607,7 +644,7 @@ def main():
     o.p("R15-x not in AO-x:", sorted(R15_X - AO_X), "; AO-x not in R15-x:", sorted(AO_X - R15_X))
     dirs = sorted(glob.glob(os.path.join(ROOT, SRC950)))
     cells = [load_cell(d) for d in dirs]
-    analyse_board_cells(o, cells, "950000 (24 copies, AO)", SRC950, per_copy=True, deal_luck=True)
+    snaps950 = analyse_board_cells(o, cells, "950000 (24 copies, AO)", SRC950, per_copy=True, deal_luck=True)
     analyse_scaling(o, cells, "950000 (24 copies, AO)")
     del cells
     for arm in ("AO", "LH2AO"):
@@ -617,6 +654,7 @@ def main():
         analyse_scaling(o, cells, f"910000 shop13c {arm}")
         del cells
     analyse_933(o)
+    key_deals(o, snaps950, "950000 (24 copies, AO)")      # appended last so earlier line numbers stay put
     with open(os.path.join(args.out, "board.txt"), "w") as fh:
         fh.write("\n".join(o.lines) + "\n")
     print("ALLDONE")
