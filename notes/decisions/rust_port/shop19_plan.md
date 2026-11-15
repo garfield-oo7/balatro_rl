@@ -22,8 +22,9 @@ recipe test needs).
   (argument absent from the manifest). Recorded in the manifest; the resume path refuses a mismatch.
 - **Cells** (lineage K = 1, 2, 3; start `shop13c_sK/final.zip`, +1,000,000 steps, shop13c's recipe and flags, module
   pinned a6471310, lanes as shop18c's):
-  - **R (replayed stream):** `--deal-seed K`, PPO seeds K+20, K+30, K+40 -> `shop19r_sK_<seed>`.
-  - **F (fresh stream):** no `--deal-seed` (prefix `TRAIN{seed}x`), PPO seeds K+50, K+60, K+70 -> `shop19f_sK_<seed>`.
+  - **R (replayed stream):** `--deal-seed K`, PPO seeds K+20, K+30, K+40 -> runs `shop19ra_sK`, `shop19rb_sK`, `shop19rc_sK`.
+  - **F (fresh stream):** no `--deal-seed` (prefix `TRAIN{seed}x`), PPO seeds K+50, K+60, K+70 -> runs `shop19fa_sK`,
+    `shop19fb_sK`, `shop19fc_sK`.
   18 new lanes, 3 per (lineage, stream); six waves of three, about 2.1 h. Fresh prefixes `TRAIN{K+50|60|70}x` appear
   in no manifest of lineage K's chain (checked at the smoke).
 - **Not in the primary:** shop18c_sK (R, seed K) and shop18d_sK (F, seed K+10) selected the question; they are
