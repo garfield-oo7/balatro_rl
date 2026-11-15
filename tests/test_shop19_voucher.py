@@ -216,8 +216,8 @@ def test_engine_aov_game_redeems_and_keeps_the_accounting(eng):
 
 def test_engine_no_firing_is_aos_game(eng):
     """Below the threshold or for an excluded key the rule does not fire in the stored shop, and the game is AO's step
-    for step until the rule's first redemption (a later ante's shop may bring an affordable whitelisted voucher; a game
-    with none is AO's game in full)."""
+    for step until the rule's first redemption (a later shop, with more money, may afford the same ante's voucher or a new
+    one; a game with none is AO's game in full)."""
     import test_shop06_af as t6
     for snap in (voucher_snap("v_grabber", dollars=34), voucher_snap("v_hieroglyph", dollars=90)):
         row, ev, first, trace = t6.play(eng, "AOV", snap)
@@ -227,7 +227,6 @@ def test_engine_no_firing_is_aos_game(eng):
             assert _common(row) == ao_row and ev == ao_ev and trace == ao_trace
         else:
             k = row["aov_log"][0]["step"]
-            assert all(x["ante"] > int(snap["round_resets"]["ante"]) for x in row["aov_log"])
             assert [x for x in trace if x[0] is not None and x[0] < k] == \
                 [x for x in ao_trace if x[0] is not None and x[0] < k]
             j = next(i for i, e in enumerate(ev) if e["rule"] == "AOV")
