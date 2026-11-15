@@ -1,0 +1,11 @@
+2026-11-15T07:19:43Z start head=d9f4c46 dirty=0
+2026-11-15T07:19:43Z start pins ok
+2026-11-15T07:19:45Z refusals: --deal-seed without --seed-in-prefix exit=2, --reseed without --init-from exit=2 (want 2, 2); folder absent
+2026-11-15T07:21:49Z lanes shop19ra_s1 exit=0 shop19fa_s1 exit=0
+2026-11-15T07:23:51Z lane shop19rb_s1 exit=0
+2026-11-15T07:23:52Z dry lines: 6 fresh, recover: next recover shop19ra_s3: --resume runs/jackdaw_0.2.3+scoreapi.597d581/shop19ra_s3/ckpt/ppo_6056272_steps.zip --timesteps 6057472 --shop-actions --discard-menu --actions 640 --seed-in-prefix --native --native-threads 4 --obs-version v2 --resume-lr 1e-4 --resume-ent-coef 0.01 --n-envs 5 --torch-threads 2 --reseed --deal-seed 3 --seed 23
+2026-11-15T07:23:52Z seeds recorded (notes/decisions/rust_port/shop19/build/smoke/seeds.txt)
+2026-11-15T07:23:52Z lineage manifests read: 48; with a fresh-prefix seed: 0
+2026-11-15T07:24:23Z smoke panel, lanes, expected, validity, readout ok; the same results as the fresh block: validity exit=1 (want 1)
+2026-11-15T07:24:24Z pytest: 1 skipped, 1 error in 0.59s
+2026-11-15T07:24:24Z ALLDONE

@@ -1,0 +1,195 @@
+{
+ "all_done": false,
+ "confirmatory": false,
+ "design_failures": [],
+ "lanes": {
+  "shop19fa_s1": {
+   "crash_restarts": [],
+   "deal_seed": null,
+   "design_failures": [],
+   "done": true,
+   "name": "shop19fa_s1",
+   "recovered": false,
+   "recoveries": 0,
+   "recovery_attempt": false,
+   "seed": 51,
+   "stopped": []
+  },
+  "shop19fa_s2": {
+   "crash_restarts": [],
+   "design_failures": [],
+   "done": false,
+   "name": "shop19fa_s2",
+   "recovered": false,
+   "recoveries": 0,
+   "recovery_attempt": false,
+   "stopped": []
+  },
+  "shop19fa_s3": {
+   "crash_restarts": [],
+   "design_failures": [],
+   "done": false,
+   "name": "shop19fa_s3",
+   "recovered": false,
+   "recoveries": 0,
+   "recovery_attempt": false,
+   "stopped": []
+  },
+  "shop19fb_s1": {
+   "crash_restarts": [],
+   "design_failures": [],
+   "done": false,
+   "name": "shop19fb_s1",
+   "recovered": false,
+   "recoveries": 0,
+   "recovery_attempt": false,
+   "stopped": []
+  },
+  "shop19fb_s2": {
+   "crash_restarts": [],
+   "design_failures": [],
+   "done": false,
+   "name": "shop19fb_s2",
+   "recovered": false,
+   "recoveries": 0,
+   "recovery_attempt": false,
+   "stopped": []
+  },
+  "shop19fb_s3": {
+   "crash_restarts": [],
+   "design_failures": [],
+   "done": false,
+   "name": "shop19fb_s3",
+   "recovered": false,
+   "recoveries": 0,
+   "recovery_attempt": false,
+   "stopped": []
+  },
+  "shop19fc_s1": {
+   "crash_restarts": [],
+   "design_failures": [],
+   "done": false,
+   "name": "shop19fc_s1",
+   "recovered": false,
+   "recoveries": 0,
+   "recovery_attempt": false,
+   "stopped": []
+  },
+  "shop19fc_s2": {
+   "crash_restarts": [],
+   "design_failures": [],
+   "done": false,
+   "name": "shop19fc_s2",
+   "recovered": false,
+   "recoveries": 0,
+   "recovery_attempt": false,
+   "stopped": []
+  },
+  "shop19fc_s3": {
+   "crash_restarts": [],
+   "design_failures": [],
+   "done": false,
+   "name": "shop19fc_s3",
+   "recovered": false,
+   "recoveries": 0,
+   "recovery_attempt": false,
+   "stopped": []
+  },
+  "shop19ra_s1": {
+   "crash_restarts": [],
+   "deal_seed": 1,
+   "design_failures": [],
+   "done": true,
+   "name": "shop19ra_s1",
+   "recovered": false,
+   "recoveries": 0,
+   "recovery_attempt": false,
+   "seed": 21,
+   "stopped": []
+  },
+  "shop19ra_s2": {
+   "crash_restarts": [],
+   "design_failures": [],
+   "done": false,
+   "name": "shop19ra_s2",
+   "recovered": false,
+   "recoveries": 0,
+   "recovery_attempt": false,
+   "stopped": []
+  },
+  "shop19ra_s3": {
+   "crash_restarts": [],
+   "design_failures": [],
+   "done": false,
+   "name": "shop19ra_s3",
+   "recovered": false,
+   "recoveries": 0,
+   "recovery_attempt": false,
+   "stopped": []
+  },
+  "shop19rb_s1": {
+   "crash_restarts": [],
+   "deal_seed": 1,
+   "design_failures": [],
+   "done": true,
+   "name": "shop19rb_s1",
+   "recovered": false,
+   "recoveries": 0,
+   "recovery_attempt": false,
+   "seed": 31,
+   "stopped": []
+  },
+  "shop19rb_s2": {
+   "crash_restarts": [],
+   "design_failures": [],
+   "done": false,
+   "name": "shop19rb_s2",
+   "recovered": false,
+   "recoveries": 0,
+   "recovery_attempt": false,
+   "stopped": []
+  },
+  "shop19rb_s3": {
+   "crash_restarts": [],
+   "design_failures": [],
+   "done": false,
+   "name": "shop19rb_s3",
+   "recovered": false,
+   "recoveries": 0,
+   "recovery_attempt": false,
+   "stopped": []
+  },
+  "shop19rc_s1": {
+   "crash_restarts": [],
+   "design_failures": [],
+   "done": false,
+   "name": "shop19rc_s1",
+   "recovered": false,
+   "recoveries": 0,
+   "recovery_attempt": false,
+   "stopped": []
+  },
+  "shop19rc_s2": {
+   "crash_restarts": [],
+   "design_failures": [],
+   "done": false,
+   "name": "shop19rc_s2",
+   "recovered": false,
+   "recoveries": 0,
+   "recovery_attempt": false,
+   "stopped": []
+  },
+  "shop19rc_s3": {
+   "crash_restarts": [],
+   "design_failures": [],
+   "done": false,
+   "name": "shop19rc_s3",
+   "recovered": false,
+   "recoveries": 0,
+   "recovery_attempt": false,
+   "stopped": []
+  }
+ },
+ "runs_dir": "runs/jackdaw_0.2.3+scoreapi.597d581",
+ "tool": "shop19_check lanes"
+}

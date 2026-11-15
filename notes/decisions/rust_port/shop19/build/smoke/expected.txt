@@ -1,0 +1,1 @@
+expected identities written: notes/decisions/rust_port/shop19/build/smoke/E19.json (sha256 96ccca2a9a4c3d60acfa929bc6b9932780fc17d3028e4bd0571a4f0ad7fcc930); 2 agents, 4 cells
