@@ -1,0 +1,11 @@
+shop19ra_s1+ov2+shopAO: INVALID (4 failures); games 10, masked 0, dead ends 0, truncated 0
+shop19fa_s1+ov2+shopAO: INVALID (4 failures); games 10, masked 0, dead ends 0, truncated 0
+FAIL shop19ra_s1+ov2+shopAO: missing deals (1000) [950000, 950001, 950002, 950003, 950004]
+FAIL shop19ra_s1+ov2+shopAO: extra deals outside 950000..950999 [960000, 960001, 960002, 960003, 960004]
+FAIL shop19ra_s1+ov2+shopAO: missing deals (1000) [950000, 950001, 950002, 950003, 950004]
+FAIL shop19ra_s1+ov2+shopAO: extra deals outside 950000..950999 [960000, 960001, 960002, 960003, 960004]
+FAIL shop19fa_s1+ov2+shopAO: missing deals (1000) [950000, 950001, 950002, 950003, 950004]
+FAIL shop19fa_s1+ov2+shopAO: extra deals outside 950000..950999 [960000, 960001, 960002, 960003, 960004]
+FAIL shop19fa_s1+ov2+shopAO: missing deals (1000) [950000, 950001, 950002, 950003, 950004]
+FAIL shop19fa_s1+ov2+shopAO: extra deals outside 950000..950999 [960000, 960001, 960002, 960003, 960004]
+validity (fresh deals 950000..950999, 2 cells): FAIL (INVALID RUN: nothing is recorded; keep every file)

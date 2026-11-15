@@ -1,0 +1,4 @@
+shop19ra: args {'seed': 21, 'deal_seed': 1, 'reseed': True, 'seed_in_prefix': True} effective.seed 21; zip "seed": 21; policy.pth 807590a0c7289525
+shop19fa: args {'seed': 51, 'deal_seed': None, 'reseed': True, 'seed_in_prefix': True} effective.seed 51; zip "seed": 51; policy.pth 6241b5f956b59715
+shop19rb: args {'seed': 31, 'deal_seed': 1, 'reseed': True, 'seed_in_prefix': True} effective.seed 31; zip "seed": 31; policy.pth 08d34c4672a85e05
+shop13c_s1 (start): zip "seed": 1

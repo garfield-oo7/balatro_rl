@@ -1,0 +1,31 @@
+shop19 readout: replayed (R) vs fresh (F) training-deal stream, plain reseeded +1M continuations of the shop13c finals, obs v2, greedy
+inputs: notes/decisions/rust_port/shop19/build/smoke/lanes.json 775962059c263b16, notes/decisions/rust_port/shop19/build/smoke/validity_smoke.json 607d01597942370e, notes/decisions/rust_port/shop19/build/smoke/panel_smoke/results.json 4c335bdfeee72083
+VERDICT S: NO CONFIRMATORY READING (lane stopped/recovered); stops -; recovered -
+S on the surviving copies (DESCRIPTIVE ONLY): cell sizes 1R 1, 1F 1, 2R 0, 2F 0, 3R 0, 3F 0
+   S: an empty cell: no S (cell sizes 1R 1, 1F 1, 2R 0, 2F 0, 3R 0, 3F 0)
+Secondary N (training-copy sd; DESCRIPTIVE ONLY)
+   s (all six cells): n/a (95% chi-square CI n/a to n/a; df 0)
+   s_R (within R): n/a (95% chi-square CI n/a to n/a; df 0)
+   s_F (within F): n/a (95% chi-square CI n/a to n/a; df 0)
+   deal part of a copy mean's variance (pooled over cells, descriptive): n/a (per cell n/a)
+   s^2 n/a; sigma_train^2 = s^2 - deal part = n/a (sigma_train n/a; point only, no CI) not computable
+   budget: copies per arm for +0.15 at 80% power, two-sided 5% (whole copies, rounded up): unavailable at s, unavailable at s's upper CI end
+Descriptive:
+   S including shop18c_sK as R and shop18d_sK as F copies: cell sizes 1R 1, 1F 1, 2R 0, 2F 0, 3R 0, 3F 0
+      S: an empty cell: no S (cell sizes 1R 1, 1F 1, 2R 0, 2F 0, 3R 0, 3F 0)
+   deal-paired F - R (lineage-blocked copies-mean per deal): n/a (an empty cell)
+   Antes 1-4: n/a (an empty cell); S n/a
+   from Ante 5: n/a (an empty cell); S n/a
+   per copy (fresh block AO): mean blinds, wins, Antes 1-4, from Ante 5, flags
+      shop19ra_s1+ov2 (R, lineage 1): 14.600, wins 1, 10.900, 3.700
+      shop19fa_s1+ov2 (F, lineage 1): 14.500, wins 0, 11.300, 3.200
+Obelisk tracking line (standing owner item; shop16_check's code; fresh AO cells):
+   shopR+AO: games holding Obelisk 0 (1 copies); Obelisk hands 0; most-played n/a (same antes without n/a); lead>=6 n/a, >=10 n/a
+   shop19ra_s1+ov2+shopAO: games 0 | Antes 1-5: hands 0 reset n/a lead>=6 n/a >=10 n/a | Ante 6+: hands 0 reset n/a lead>=6 n/a >=10 n/a
+   shopR+AO Obelisk xMult on board (entry+end readings, pooled): n 0 mean nan share>=x2 n/a
+   shopF+AO: games holding Obelisk 0 (1 copies); Obelisk hands 0; most-played n/a (same antes without n/a); lead>=6 n/a, >=10 n/a
+   shop19fa_s1+ov2+shopAO: games 0 | Antes 1-5: hands 0 reset n/a lead>=6 n/a >=10 n/a | Ante 6+: hands 0 reset n/a lead>=6 n/a >=10 n/a
+   shopF+AO Obelisk xMult on board (entry+end readings, pooled): n 0 mean nan share>=x2 n/a
+Diagnostics (counts, no CIs):
+   shop19ra_s1+ov2+shopAO: games 10, wins 1, 18+ blinds 2, mean steps 105, final ante {'1': 1, '4': 1, '5': 5, '6': 1, '8': 1, '9': 1}; loophole {'masked_taken': 0, 'dead_ends': 0, 'truncated': 0, 'sort_swap_shop_actions': 0}
+   shop19fa_s1+ov2+shopAO: games 10, wins 0, 18+ blinds 2, mean steps 108, final ante {'3': 1, '4': 2, '5': 2, '6': 3, '7': 2}; loophole {'masked_taken': 0, 'dead_ends': 0, 'truncated': 0, 'sort_swap_shop_actions': 0}

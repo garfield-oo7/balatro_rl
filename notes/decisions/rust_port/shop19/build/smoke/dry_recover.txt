@@ -1,0 +1,1 @@
+next recover shop19ra_s3: --resume runs/jackdaw_0.2.3+scoreapi.597d581/shop19ra_s3/ckpt/ppo_6056272_steps.zip --timesteps 6057472 --shop-actions --discard-menu --actions 640 --seed-in-prefix --native --native-threads 4 --obs-version v2 --resume-lr 1e-4 --resume-ent-coef 0.01 --n-envs 5 --torch-threads 2 --reseed --deal-seed 3 --seed 23
