@@ -26,9 +26,9 @@ def main(paths: list[str]) -> None:
                 continue
             agg = defaultdict(lambda: [0, 0, []])   # key -> [cleared previews, real short, ratios]
             unmatched = 0
-            for row in res["rows"]:
-                hands = {(h["seed"], h["step"]): h for h in row.get("hands", [])}
-                for d in row.get("lh_log", []):
+            if True:   # the hands and lh_log streams are kept per cell, keyed by seed and step
+                hands = {(h["seed"], h["step"]): h for h in res.get("hands", [])}
+                for d in res.get("lh_log", []):
                     bs = d.get("best_score")
                     if d.get("lh_type") != 0 or bs is None or bs < 0 or bs < d["need"]:
                         continue
