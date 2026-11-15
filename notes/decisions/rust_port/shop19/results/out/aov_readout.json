@@ -1,0 +1,610 @@
+{
+ "descriptive": {
+  "1": {
+   "agent_redeemed": 0,
+   "by_ante": {
+    "2": 6,
+    "3": 238,
+    "4": 386,
+    "5": 341,
+    "6": 209,
+    "7": 93,
+    "8": 26
+   },
+   "by_key": {
+    "v_glow_up": 10,
+    "v_grabber": 155,
+    "v_hone": 163,
+    "v_nacho_tong": 21,
+    "v_observatory": 10,
+    "v_overstock_norm": 144,
+    "v_overstock_plus": 12,
+    "v_planet_merchant": 134,
+    "v_planet_tycoon": 8,
+    "v_recyclomancy": 7,
+    "v_reroll_glut": 8,
+    "v_reroll_surplus": 153,
+    "v_tarot_merchant": 157,
+    "v_tarot_tycoon": 9,
+    "v_telescope": 158,
+    "v_wasteful": 150
+   },
+   "entry_dollars": {
+    "AO": {
+     "all": {
+      "mean": 41.73735006204329,
+      "median": 30.0,
+      "visits": 14506
+     },
+     "ante_5plus": {
+      "mean": 83.85676392572944,
+      "median": 81.0,
+      "visits": 4147
+     },
+     "antes_1_4": {
+      "mean": 24.875760208514336,
+      "median": 17.0,
+      "visits": 10359
+     }
+    },
+    "AOV": {
+     "all": {
+      "mean": 36.45850708924103,
+      "median": 27.0,
+      "visits": 14388
+     },
+     "ante_5plus": {
+      "mean": 70.00570578020343,
+      "median": 67.0,
+      "visits": 4031
+     },
+     "antes_1_4": {
+      "mean": 23.401757265617455,
+      "median": 17.0,
+      "visits": 10357
+     }
+    }
+   },
+   "missed": 0,
+   "offers_by_key": {
+    "v_blank": 776,
+    "v_clearance_sale": 758,
+    "v_crystal_ball": 753,
+    "v_directors_cut": 798,
+    "v_glow_up": 12,
+    "v_grabber": 444,
+    "v_hieroglyph": 761,
+    "v_hone": 503,
+    "v_magic_trick": 754,
+    "v_nacho_tong": 22,
+    "v_observatory": 10,
+    "v_overstock_norm": 519,
+    "v_overstock_plus": 12,
+    "v_paint_brush": 714,
+    "v_planet_merchant": 473,
+    "v_planet_tycoon": 11,
+    "v_recyclomancy": 7,
+    "v_reroll_glut": 16,
+    "v_reroll_surplus": 496,
+    "v_seed_money": 647,
+    "v_tarot_merchant": 486,
+    "v_tarot_tycoon": 9,
+    "v_telescope": 547,
+    "v_wasteful": 477
+   },
+   "per_game_dist": {
+    "0": 264,
+    "1": 353,
+    "2": 242,
+    "3": 108,
+    "4": 27,
+    "5": 6
+   },
+   "per_game_mean": 1.299,
+   "redemptions": 1299,
+   "wins": {
+    "AO": 12,
+    "AOV": 15
+   }
+  },
+  "2": {
+   "agent_redeemed": 0,
+   "by_ante": {
+    "2": 5,
+    "3": 240,
+    "4": 374,
+    "5": 331,
+    "6": 191,
+    "7": 89,
+    "8": 33
+   },
+   "by_key": {
+    "v_glow_up": 12,
+    "v_grabber": 144,
+    "v_hone": 167,
+    "v_nacho_tong": 14,
+    "v_observatory": 9,
+    "v_overstock_norm": 143,
+    "v_overstock_plus": 10,
+    "v_planet_merchant": 137,
+    "v_planet_tycoon": 7,
+    "v_recyclomancy": 9,
+    "v_reroll_glut": 10,
+    "v_reroll_surplus": 136,
+    "v_tarot_merchant": 150,
+    "v_tarot_tycoon": 10,
+    "v_telescope": 154,
+    "v_wasteful": 151
+   },
+   "entry_dollars": {
+    "AO": {
+     "all": {
+      "mean": 41.57097703167802,
+      "median": 29.0,
+      "visits": 14237
+     },
+     "ante_5plus": {
+      "mean": 83.61725271945357,
+      "median": 82.0,
+      "visits": 3953
+     },
+     "antes_1_4": {
+      "mean": 25.40908206923376,
+      "median": 17.0,
+      "visits": 10284
+     }
+    },
+    "AOV": {
+     "all": {
+      "mean": 36.43984358634174,
+      "median": 27.0,
+      "visits": 14321
+     },
+     "ante_5plus": {
+      "mean": 68.3623978201635,
+      "median": 67.0,
+      "visits": 4037
+     },
+     "antes_1_4": {
+      "mean": 23.908595877090626,
+      "median": 17.0,
+      "visits": 10284
+     }
+    }
+   },
+   "missed": 0,
+   "offers_by_key": {
+    "v_blank": 777,
+    "v_clearance_sale": 780,
+    "v_crystal_ball": 788,
+    "v_directors_cut": 811,
+    "v_glow_up": 12,
+    "v_grabber": 487,
+    "v_hieroglyph": 751,
+    "v_hone": 497,
+    "v_magic_trick": 764,
+    "v_nacho_tong": 14,
+    "v_observatory": 12,
+    "v_overstock_norm": 549,
+    "v_overstock_plus": 10,
+    "v_paint_brush": 750,
+    "v_planet_merchant": 472,
+    "v_planet_tycoon": 7,
+    "v_recyclomancy": 9,
+    "v_reroll_glut": 30,
+    "v_reroll_surplus": 503,
+    "v_seed_money": 681,
+    "v_tarot_merchant": 501,
+    "v_tarot_tycoon": 10,
+    "v_telescope": 561,
+    "v_wasteful": 497
+   },
+   "per_game_dist": {
+    "0": 308,
+    "1": 312,
+    "2": 232,
+    "3": 110,
+    "4": 33,
+    "5": 5
+   },
+   "per_game_mean": 1.263,
+   "redemptions": 1263,
+   "wins": {
+    "AO": 12,
+    "AOV": 15
+   }
+  },
+  "3": {
+   "agent_redeemed": 0,
+   "by_ante": {
+    "2": 7,
+    "3": 181,
+    "4": 322,
+    "5": 321,
+    "6": 208,
+    "7": 100,
+    "8": 27
+   },
+   "by_key": {
+    "v_glow_up": 8,
+    "v_grabber": 139,
+    "v_hone": 151,
+    "v_nacho_tong": 16,
+    "v_observatory": 10,
+    "v_overstock_norm": 126,
+    "v_overstock_plus": 9,
+    "v_planet_merchant": 124,
+    "v_planet_tycoon": 5,
+    "v_recyclomancy": 9,
+    "v_reroll_glut": 6,
+    "v_reroll_surplus": 130,
+    "v_tarot_merchant": 147,
+    "v_tarot_tycoon": 12,
+    "v_telescope": 142,
+    "v_wasteful": 132
+   },
+   "entry_dollars": {
+    "AO": {
+     "all": {
+      "mean": 39.32720818542493,
+      "median": 27.0,
+      "visits": 14367
+     },
+     "ante_5plus": {
+      "mean": 78.63238512035011,
+      "median": 75.0,
+      "visits": 4113
+     },
+     "antes_1_4": {
+      "mean": 23.561439438267993,
+      "median": 17.0,
+      "visits": 10254
+     }
+    },
+    "AOV": {
+     "all": {
+      "mean": 34.05942936673625,
+      "median": 25.0,
+      "visits": 14370
+     },
+     "ante_5plus": {
+      "mean": 63.48515815085158,
+      "median": 60.0,
+      "visits": 4110
+     },
+     "antes_1_4": {
+      "mean": 22.271929824561404,
+      "median": 17.0,
+      "visits": 10260
+     }
+    }
+   },
+   "missed": 0,
+   "offers_by_key": {
+    "v_blank": 786,
+    "v_clearance_sale": 750,
+    "v_crystal_ball": 787,
+    "v_directors_cut": 834,
+    "v_glow_up": 11,
+    "v_grabber": 492,
+    "v_hieroglyph": 763,
+    "v_hone": 554,
+    "v_magic_trick": 757,
+    "v_nacho_tong": 17,
+    "v_observatory": 10,
+    "v_overstock_norm": 542,
+    "v_overstock_plus": 11,
+    "v_paint_brush": 756,
+    "v_planet_merchant": 515,
+    "v_planet_tycoon": 6,
+    "v_recyclomancy": 10,
+    "v_reroll_glut": 16,
+    "v_reroll_surplus": 518,
+    "v_seed_money": 675,
+    "v_tarot_merchant": 524,
+    "v_tarot_tycoon": 13,
+    "v_telescope": 618,
+    "v_wasteful": 490
+   },
+   "per_game_dist": {
+    "0": 341,
+    "1": 315,
+    "2": 220,
+    "3": 90,
+    "4": 29,
+    "5": 5
+   },
+   "per_game_mean": 1.166,
+   "redemptions": 1166,
+   "wins": {
+    "AO": 23,
+    "AOV": 18
+   }
+  }
+ },
+ "inputs": {
+  "notes/decisions/rust_port/shop19/results/out/aov970000/results.json": "3fd4c9bff8e70811f472914c4c8abc84a86eb1bd80ab517875c0e1a07a36659d",
+  "notes/decisions/rust_port/shop19/results/out/aov_validity.json": "2ffccaf8fd4a81b9bf63092d7dcf46ede9bbd2c55cd5318c5b03d91e355dbc93"
+ },
+ "k": 1,
+ "meaningful": 0.1,
+ "n_deals": 1000,
+ "obelisk": {
+  "AO": {
+   "per_copy": [
+    "shop13c_s1+ov2+shopAO: games 2 | Antes 1-5: hands 14 reset 0.29 lead>=6 0.00 >=10 0.00 | Ante 6+: hands 0 reset n/a lead>=6 n/a >=10 n/a",
+    "shop13c_s2+ov2+shopAO: games 10 | Antes 1-5: hands 89 reset 0.24 lead>=6 0.01 >=10 0.00 | Ante 6+: hands 33 reset 0.15 lead>=6 0.00 >=10 0.00",
+    "shop13c_s3+ov2+shopAO: games 8 | Antes 1-5: hands 73 reset 0.29 lead>=6 0.00 >=10 0.00 | Ante 6+: hands 5 reset 0.20 lead>=6 0.00 >=10 0.00",
+    "shopAO Obelisk xMult on board (entry+end readings, pooled): n 220 mean 1.54 share>=x2 0.12"
+   ],
+   "pooled": [
+    "shopAO: games holding Obelisk 20 (3 copies); Obelisk hands 214; most-played 0.24 (same antes without 0.38); lead>=6 0.00, >=10 0.00"
+   ]
+  },
+  "AOV": {
+   "per_copy": [
+    "shop13c_s1+ov2+shopAOV: games 3 | Antes 1-5: hands 32 reset 0.31 lead>=6 0.00 >=10 0.00 | Ante 6+: hands 0 reset n/a lead>=6 n/a >=10 n/a",
+    "shop13c_s2+ov2+shopAOV: games 10 | Antes 1-5: hands 90 reset 0.23 lead>=6 0.01 >=10 0.00 | Ante 6+: hands 29 reset 0.14 lead>=6 0.00 >=10 0.00",
+    "shop13c_s3+ov2+shopAOV: games 8 | Antes 1-5: hands 80 reset 0.30 lead>=6 0.00 >=10 0.00 | Ante 6+: hands 0 reset n/a lead>=6 n/a >=10 n/a",
+    "shopAOV Obelisk xMult on board (entry+end readings, pooled): n 232 mean 1.55 share>=x2 0.14"
+   ],
+   "pooled": [
+    "shopAOV: games holding Obelisk 21 (3 copies); Obelisk hands 231; most-played 0.26 (same antes without 0.38); lead>=6 0.00, >=10 0.00"
+   ]
+  }
+ },
+ "primary": {
+  "D": -0.010000000000000007,
+  "antes_1_4": {
+   "D": 0.002,
+   "copies": [
+    {
+     "better": 20,
+     "copy": 1,
+     "d": -0.015,
+     "h": 0.02119084452993537,
+     "mean_x": 11.116,
+     "mean_y": 11.131,
+     "same": 947,
+     "wins_lost": [],
+     "wins_new": [],
+     "wins_x": 0,
+     "wins_y": 0,
+     "worse": 33
+    },
+    {
+     "better": 32,
+     "copy": 2,
+     "d": 0.015,
+     "h": 0.024238150257969934,
+     "mean_x": 11.041,
+     "mean_y": 11.026,
+     "same": 948,
+     "wins_lost": [],
+     "wins_new": [],
+     "wins_x": 0,
+     "wins_y": 0,
+     "worse": 20
+    },
+    {
+     "better": 22,
+     "copy": 3,
+     "d": 0.006,
+     "h": 0.023528827172388092,
+     "mean_x": 11.011,
+     "mean_y": 11.005,
+     "same": 958,
+     "wins_lost": [],
+     "wins_new": [],
+     "wins_x": 0,
+     "wins_y": 0,
+     "worse": 20
+    }
+   ],
+   "h": 0.013741860018251006,
+   "h95": 0.013741860018251006,
+   "lower": -0.011741860018251006,
+   "lower95": -0.011741860018251006,
+   "sd": 0.22171212726977652,
+   "upper": 0.015741860018251008,
+   "upper95": 0.015741860018251008,
+   "z": 1.96
+  },
+  "copies": [
+   {
+    "better": 163,
+    "copy": 1,
+    "d": -0.115,
+    "h": 0.14380521680516456,
+    "mean_x": 14.403,
+    "mean_y": 14.518,
+    "same": 653,
+    "wins_lost": [
+     970197,
+     970225,
+     970277,
+     970287,
+     970367,
+     970443,
+     970764
+    ],
+    "wins_new": [
+     970078,
+     970130,
+     970144,
+     970153,
+     970393,
+     970438,
+     970459,
+     970460,
+     970562,
+     970822
+    ],
+    "wins_x": 15,
+    "wins_y": 12,
+    "worse": 184
+   },
+   {
+    "better": 181,
+    "copy": 2,
+    "d": 0.087,
+    "h": 0.13136274624375321,
+    "mean_x": 14.336,
+    "mean_y": 14.249,
+    "same": 676,
+    "wins_lost": [
+     970456,
+     970466,
+     970499,
+     970530,
+     970808,
+     970899
+    ],
+    "wins_new": [
+     970062,
+     970130,
+     970144,
+     970283,
+     970299,
+     970309,
+     970388,
+     970837,
+     970883
+    ],
+    "wins_x": 15,
+    "wins_y": 12,
+    "worse": 143
+   },
+   {
+    "better": 148,
+    "copy": 3,
+    "d": -0.002,
+    "h": 0.14132667215307185,
+    "mean_x": 14.388,
+    "mean_y": 14.39,
+    "same": 717,
+    "wins_lost": [
+     970041,
+     970113,
+     970144,
+     970159,
+     970299,
+     970367,
+     970515,
+     970579,
+     970671,
+     970684,
+     970764,
+     970808,
+     970825,
+     970895
+    ],
+    "wins_new": [
+     970169,
+     970395,
+     970425,
+     970438,
+     970724,
+     970805,
+     970822,
+     970857,
+     970961
+    ],
+    "wins_x": 18,
+    "wins_y": 23,
+    "worse": 135
+   }
+  ],
+  "from_ante_5": {
+   "D": -0.012,
+   "copies": [
+    {
+     "better": 160,
+     "copy": 1,
+     "d": -0.1,
+     "h": 0.13571913528933083,
+     "mean_x": 3.287,
+     "mean_y": 3.387,
+     "same": 658,
+     "wins_lost": [],
+     "wins_new": [],
+     "wins_x": 0,
+     "wins_y": 0,
+     "worse": 182
+    },
+    {
+     "better": 177,
+     "copy": 2,
+     "d": 0.072,
+     "h": 0.12322725551639176,
+     "mean_x": 3.295,
+     "mean_y": 3.223,
+     "same": 687,
+     "wins_lost": [],
+     "wins_new": [],
+     "wins_x": 0,
+     "wins_y": 0,
+     "worse": 136
+    },
+    {
+     "better": 146,
+     "copy": 3,
+     "d": -0.008,
+     "h": 0.13019399915132424,
+     "mean_x": 3.377,
+     "mean_y": 3.385,
+     "same": 719,
+     "wins_lost": [],
+     "wins_new": [],
+     "wins_x": 0,
+     "wins_y": 0,
+     "worse": 135
+    }
+   ],
+   "h": 0.08306039927918302,
+   "h95": 0.08306039927918302,
+   "lower": -0.09506039927918301,
+   "lower95": -0.09506039927918301,
+   "sd": 1.3401022708429908,
+   "upper": 0.07106039927918302,
+   "upper95": 0.07106039927918302,
+   "z": 1.96
+  },
+  "gate": {
+   "copies": {
+    "1": {
+     "games": 1000,
+     "share": 0.736,
+     "with_redemption": 736
+    },
+    "2": {
+     "games": 1000,
+     "share": 0.692,
+     "with_redemption": 692
+    },
+    "3": {
+     "games": 1000,
+     "share": 0.659,
+     "with_redemption": 659
+    }
+   },
+   "met": true,
+   "min_share": 0.5
+  },
+  "h": 0.08845233248359512,
+  "h95": 0.08845233248359512,
+  "lower": -0.09845233248359513,
+  "lower95": -0.09845233248359513,
+  "per_copy_spread_sd": 0.10123734488813899,
+  "route_if_loophole_clean": "vouchers set aside for the fixed agents (upper end below +0.10)",
+  "sd": 1.4270960969523403,
+  "upper": 0.07845233248359511,
+  "upper95": 0.07845233248359511,
+  "verdict": "NO MEASURED READING",
+  "z": 1.96
+ },
+ "test_block": false,
+ "tool": "shop19_aov_check aov-readout",
+ "valid": true,
+ "z": 1.96
+}

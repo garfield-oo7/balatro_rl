@@ -1,0 +1,1 @@
+recorded 6 cells into /Users/garfield007/jru/shop19_work/aov/data/shop19_aov970000; inputs unchanged: notes/decisions/rust_port/shop19/results/out/aov_validity.json 2ffccaf8fd4a81b9, notes/decisions/rust_port/shop19/results/out/aov970000/results.json 3fd4c9bff8e70811

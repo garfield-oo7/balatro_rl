@@ -1,0 +1,7 @@
+seed,ante,phase,action,key,edition,dollars,boss
+970192,5,selecting_hand,SellJoker,j_blue_joker,,34,True
+970192,5,selecting_hand,SellJoker,j_arrowhead,,36,True
+970932,3,selecting_hand,SellJoker,j_devious,,17,False
+970932,3,selecting_hand,SellJoker,j_green_joker,,19,False
+970932,3,selecting_hand,SellJoker,j_supernova,,21,False
+970932,3,selecting_hand,SellJoker,j_order,,23,False
