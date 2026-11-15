@@ -159,3 +159,21 @@ result review (Sol plan r2 did not see it).
   +0.10 -> vouchers set aside for the fixed agents. Otherwise -> recorded, no further voucher arm without a new reason.
 - **Descriptive:** per copy; Antes 1-4 vs Ante 5+; wins; redemptions per game and by key and ante; dollars at shop
   entry AOV vs AO; the Obelisk tracking line.
+
+## 11. Results (15 Nov 2026)
+- **Costs measured:** six training waves 15:32-17:37 SGT (about 21 min each, 18 lanes, 0 stops, 0 recoveries); fresh
+  block 24,000 AO games 17:37-20:29 SGT (W=12); panel 10,800 games to 21:48 SGT; AOV 6,000 games 21:52-22:36 SGT.
+- **Validity PASS** (fresh 24 cells x 1,000, panel 36 cells x 300, AOV 6 cells x 1,000; no masked actions, dead ends or
+  truncations; AOV excluded keys never redeemed, accounting holds). Data adds-only.
+- **Stream (primary S, confirmatory):** F - R **+0.039, 95% CI -0.109 to +0.187 (t 12): NO MEASURED READING.** Lineage
+  differences +0.047 / -0.155 / +0.224. Including shop18c/d (descriptive): +0.090 (-0.062 to +0.243).
+- **Noise (N):** s 0.144 (95% CI 0.103 to 0.237, df 12); s_R 0.161, s_F 0.124; deal part 0.0119, sigma_train about 0.094
+  (point). Budget for +0.15 at 80% power: 15 copies per arm at s, 40 at the CI upper end -> route: fixed-checkpoint
+  tests or large effects; fresh training deals kept as a convention (section 4).
+- **Vouchers (AM1):** V = AOV - AO **-0.010 +/- 0.088 (CI -0.098 to +0.078): NO MEASURED READING**, exposure MET
+  (66-74% of games with a redemption, 1.17-1.30 per game); per copy -0.115 / +0.087 / -0.002; wins 48 vs 47 of 3,000.
+  Upper end below +0.10: vouchers set aside for the fixed agents. Late money still unspent in AO (Ante 5+ entry about
+  $80); AOV spends about $15 of it.
+- **Obelisk tracking line:** 78-88 of 9,000 fresh AO games per stream hold Obelisk; 20 / 21 of 3,000 (AO / AOV); lead
+  >= 10 on 0-2% of Obelisk hands. No exposure change: no build.
+- Readouts: `shop19/results/out/readout.txt`, `aov_readout_stdout.txt`.
