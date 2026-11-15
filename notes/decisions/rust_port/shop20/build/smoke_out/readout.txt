@@ -1,0 +1,21 @@
+shop20 readout: LH2AOa4 vs LH2AO on the shop13c finals (+ov2), greedy, deals 976000..976009, copies [1]
+TEST BLOCK (not the primary block): no reading is taken
+inputs: notes/decisions/rust_port/shop20/build/smoke_out/validity.json 79c9f36415abbf65, /Users/garfield007/jru/shop20_work/smoke_games_976000/results.json 7e2ad0e5ca40754f
+Primary P = LH2AOa4 minus LH2AO, blinds beaten, deal-paired copies-mean over 10 deals (z 1.96, 95%; deal uncertainty for these fixed copies)
+   copy 1: LH2AOa4 13.900 vs LH2AO 13.200; d +0.700 +/- 0.657 (CI +0.043 to +1.357); better 4 / worse 0 / same 6
+   P: +0.700 +/- 0.657 (CI +0.043 to +1.357) (sd 1.0593; unrounded lower 0.043408126086768584, upper 1.3565918739132314)
+   Antes 1-3 blinds, a4 - LH2AO: +0.000 (0 by the prefix gate)
+   exposure gate (every copy >= 2 of 10 LH2AOa4 games with an Ante 4 LH row that changed the network's choice): MET; copy 1 10
+   TEST BLOCK: no verdict and no route are taken
+Descriptive (counts, no CIs):
+   copy 1 LH2AO: mean 13.200; wins 0 []; Ante 4 Boss 8/9; LH decisions Ante 4 0 (changed 0, games 0) Ante 5+ 105 (changed 67); stepped aside 12; s/game 42.1 (LH 38.0); Mr. Bones saves 0
+   copy 1 LH2AOa4: mean 13.900; wins 0 []; Ante 4 Boss 8/9; LH decisions Ante 4 86 (changed 57, games 10) Ante 5+ 125 (changed 77); stepped aside 23; s/game 80.4 (LH 75.9); Mr. Bones saves 0
+   wins LH2AO: 0 of 10 games
+   wins LH2AOa4: 0 of 10 games
+Obelisk tracking line (standing owner item; shop16_check's code):
+   shopLH2AO: games holding Obelisk 0 (1 copies); Obelisk hands 0; most-played n/a (same antes without n/a); lead>=6 n/a, >=10 n/a
+   shop13c_s1+ov2+shopLH2AO: games 0 | Antes 1-5: hands 0 reset n/a lead>=6 n/a >=10 n/a | Ante 6+: hands 0 reset n/a lead>=6 n/a >=10 n/a
+   shopLH2AO Obelisk xMult on board (entry+end readings, pooled): n 0 mean nan share>=x2 n/a
+   shopLH2AOa4: games holding Obelisk 0 (1 copies); Obelisk hands 0; most-played n/a (same antes without n/a); lead>=6 n/a, >=10 n/a
+   shop13c_s1+ov2+shopLH2AOa4: games 0 | Antes 1-5: hands 0 reset n/a lead>=6 n/a >=10 n/a | Ante 6+: hands 0 reset n/a lead>=6 n/a >=10 n/a
+   shopLH2AOa4 Obelisk xMult on board (entry+end readings, pooled): n 0 mean nan share>=x2 n/a
