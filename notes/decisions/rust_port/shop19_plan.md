@@ -173,7 +173,18 @@ result review (Sol plan r2 did not see it).
 - **Vouchers (AM1):** V = AOV - AO **-0.010 +/- 0.088 (CI -0.098 to +0.078): NO MEASURED READING**, exposure MET
   (66-74% of games with a redemption, 1.17-1.30 per game); per copy -0.115 / +0.087 / -0.002; wins 48 vs 47 of 3,000.
   Upper end below +0.10: vouchers set aside for the fixed agents. Late money still unspent in AO (Ante 5+ entry about
-  $80); AOV spends about $15 of it.
+  $80); AOV's mean Ante 5+ shop-entry balance is about $15 lower (different visits, not a measured outflow); the rule's
+  redemptions cost $37,280 over 3,000 AOV games ($12.43 per game, $19,690 of it at Ante 5+).
+- **Sol result r1 AGREE (no must-fix;** `advisor/shop19_eval_sol_r1.md`): S, s, its CI, the 15 / 40 budget and V
+  reproduced from the CSVs; AOV loophole review clean over 30,000 games. Should-fixes for the write-up: legacy warm
+  starts kept the parent PPO seed (shop18d = deal stream only); S and N are conditional on these parents, this block
+  and the variance model; NO MEASURED READING does not show replay harmless; 0.094 is descriptive; 15 / 40 are
+  independent-arm normal approximations. Vouchers: package scope; owned-voucher inputs were absent in greedy play
+  (unknown in sampled training); no per-key claim. The readout's diagnostics footer mixes blocks (new copies' rows are
+  the 300 panel games, shop18c/d rows the fresh block): not quoted as the fresh failure distribution. Next-pass view:
+  one mechanistically justified large-effect change (e.g. late-blind hand and discard use), at s = 0.144 three copies
+  per arm read about +0.33 at 80% power (+0.54 at s's upper end); fixed-checkpoint tests when a new high-exposure
+  mechanism exists.
 - **Obelisk tracking line:** 78-88 of 9,000 fresh AO games per stream hold Obelisk; 20 / 21 of 3,000 (AO / AOV); lead
   >= 10 on 0-2% of Obelisk hands. No exposure change: no build.
 - Readouts: `shop19/results/out/readout.txt`, `aov_readout_stdout.txt`.
