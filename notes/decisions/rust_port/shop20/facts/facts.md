@@ -401,10 +401,13 @@ its own clone.
   Most unused-discard losses under peek are blinds where no winning line was found. LH's rule then plays: equal values
   break ties toward play. The rest are "line seen" blinds, whose cause is not traced.
 - **Forecast for LH from Ante 4 (arm LH2AOa4) against LH2AO.**
-  - Each of the 20 saved Ante 4 Boss games went on a mean 4.35 blinds past Ante 4 Boss, in a4only, where the network
-    plays from Ante 5.
-  - Each of the 7 reverse games went on a mean 3.57 blinds in AO.
+  - Each of the 20 saved Ante 4 Boss games beat a mean 4.35 blinds from Ante 4 Boss on (the Boss included), in a4only,
+    where the network plays from Ante 5.
+  - Each of the 7 reverse games beat a mean 3.57 blinds from Ante 4 Boss on (the Boss included), in AO.
   - Net: (87 - 25) / 282 = **+0.220** per game. Scaled by 5.92 / 5.58 for LH playing Antes 5-8 (LH2AO's and AO's
-    blinds past Ante 4 Boss, given they cleared it, on the same deals), that is **about +0.23**.
-  - The net flip count (13) has a standard error of about 5. The range is therefore about **+0.13 to +0.33**.
+    blinds from Ante 4 Boss on, Boss included, given they cleared it, on the same deals), that is **about +0.23**
+    (Sol plan r1: scaling only the post-Boss part gives +0.233 too).
+  - This is a selected, assumption-based heuristic, not an estimate of the unplayed contrast: outcome-selected
+    subgroups, other Ante 4 changes omitted, later LH benefit assumed to carry over to rescued boards. The net flip
+    count (13) has a standard error of about 5-6, so the range is roughly **+0.13 to +0.33**, with no declared coverage.
   - a4only was the best-looking of about six variants on this block, so the forecast leans high.

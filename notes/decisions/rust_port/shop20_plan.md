@@ -40,11 +40,17 @@ plan says so. Board strength, the larger limiter, has no tested mechanism yet. I
 - **Exposure gate:** in every copy, LH changes the network's choice at Ante 4 in at least 100 of 800 games.
 - **Scope:** the interval is deal uncertainty for these three fixed copies (test-time change, no training-copy spread).
 
-## 4. What the result decides (fixed before data)
+## 4. What the result decides (fixed before data; amended by section 9 before any build or game)
+- **Gates first.** If validity, prefix identity, pins or the loophole review fail, no verdict and no route below is
+  issued; the failure is reported and diagnosed. A failed exposure gate is reported explicitly and blocks HELPS / HURTS.
 - **HELPS:** LH2AOa4 becomes the reference hand player for the fixed agents, and later hand-play or shop tests measure
   against it.
-- **Upper end below +0.15, whatever the verdict:** extending LH to earlier antes is set aside. Hand play at fixed
-  checkpoints is then exhausted as a large-effect lever, and shop21 turns to board strength (section 6 facts).
+- **Upper end below +0.15 (valid, exposed, clean comparison):** the mean benefit of **this Ante 4 extension of this LH
+  (depth 2, 8 draws) on the three fixed shop13c finals** is bounded below +0.15 at 95%. Further earlier-ante LH work is
+  deprioritized, and shop21 moves to board strength as a **resource decision**. This does not show that other
+  hand-play mechanisms (wider or deeper search, tie handling, preview repairs, other hand players) are exhausted.
+- **Both** (HELPS with upper end below +0.15): LH2AOa4 is adopted as the reference, and further earlier-ante work is
+  deprioritized.
 - **Otherwise (NO MEASURED READING with the upper end at or above +0.15):** recorded, and not rerun without a new reason.
 - Whatever P reads, shop21's direction is chosen from the board-strength facts (section 6) and this result together.
 
@@ -75,3 +81,25 @@ recorded, money). Read-only, Linux awk or one Mac core, so the run keeps its wor
 ## 8. Deals
 Spent so far: see `handoff.md`, plus 933000-933149 (shop20 facts) and 976000-976009 (shop20 smoke). The primary block
 951000-951799 has never been played.
+
+## 9. Sol plan review r1 (DISAGREE; `advisor/shop20_plan_sol_r1.md`) and the changes taken, before any build or game
+1. **Must-fix: the exhaustion verdict is narrowed** (section 4 rewritten; Round 21 Q5 likewise). An upper end below
+   +0.15 bounds this Ante 4 extension on these three finals only; moving to board strength is a resource decision.
+2. **Forecast labels.** The 4.35 / 3.57 continuation counts and the 5.92 / 5.58 scale *include* the Ante 4 Boss
+   (strictly after it: 67 / 18 blinds; 4.92 / 4.58). Either reading gives +0.233. The forecast is a **selected,
+   assumption-based heuristic**: outcome-selected subgroups, other Ante 4 changes omitted, later LH benefit assumed to
+   transfer to rescued boards. The +0.13 to +0.33 range has no declared coverage (net-flip SE about 5.8 with deals
+   clustered across copies). facts.md C is relabelled.
+3. **Half-width and power.** 0.092 is a variance proxy from a4only - AO (0.0917 at 800 deals), not a measured
+   a4 - LH2AO variance (a4only - LH2AO scales to 0.108). Under the 0.092 proxy, power for HELPS is about 0.79 at +0.13
+   and 0.998 at +0.23 (section 3's 0.75 / >0.99 superseded).
+4. **Prefix identity, specified.** The checker compares the keyed, complete sequence of blind rows with ante < 4
+   (all recorded fields, entry and end boards included, missing or extra rows fail) between the two arms on every
+   copy and deal; games that end before Ante 4 need no LH row; the first Ante 4 blind's entry fields are compared
+   separately and its end fields are not. The first logged LH row is not taken as the first routed call (step-asides
+   are not logged). Later Monte Carlo samples are not promised identical (earlier calls advance LH's call index k).
+5. **Exposure gate, specified.** Per copy, the count of distinct games with an LH row at `ante == 4 and changed == 1`
+   (pilot: 86 / 80 / 81 of 94); gate >= 100 of 800.
+6. **Claims qualified.** "Search budget under the bar" and "board strength the larger limiter" are diagnostic evidence
+   motivating the priority, not measurements (d16 has 7 deals; the peek arms are limited search points; no board
+   intervention was measured). The 2-4% preview figure covers immediate clearing plays in the peek cells only.
