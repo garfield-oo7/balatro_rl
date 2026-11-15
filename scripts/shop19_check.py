@@ -76,6 +76,7 @@ SMOKE = range(960_000, 960_010)
 BLOCKS = {"fresh": FRESH, "panel": PANEL, "smoke": SMOKE}
 BLOCK_ARMS = {"fresh": ("AO",), "panel": ("A", "AO"), "smoke": ("AO",)}
 DELTA, Z_A, Z_B = 0.15, 1.96, 0.8416                  # budget line: +0.15, two-sided 5%, 80% power
+BUDGET_ROUTE = 12                                     # plan section 9 item 4: copies per arm at s's point estimate
 RUNS = s10.RUNS
 PANEL_DATA = ROOT / "data" / "jackdaw_0.2.3"
 DEFAULT_FRESH_DATA = ROOT / "data" / "shop19_fresh950000"
@@ -786,6 +787,12 @@ def n_lines(P: dict) -> list[str]:
     ceil = lambda x: "unavailable" if x is None else str(math.ceil(x))  # noqa: E731
     lines.append(f"   budget: copies per arm for +{DELTA} at 80% power, two-sided 5% (whole copies, rounded up): "
                  f"{ceil(b['at_s'])} at s, {ceil(b['at_s_upper'])} at s's upper CI end")
+    if b["at_s"] is not None:                  # plan section 9 item 4: the route by the point-estimate budget
+        lines.append("   route (plan section 9 item 4): " + (
+            f"budget above {BUDGET_ROUTE} copies per arm: the next passes favour fixed-checkpoint (evaluation-time) tests "
+            "or effects large enough for the copies they can afford, stating that budget in their plan"
+            if b["at_s"] > BUDGET_ROUTE else f"budget at most {BUDGET_ROUTE} copies per arm: trained comparisons at that "
+            "budget are affordable (conditional on these parents and this protocol)"))
     return lines
 
 
@@ -802,7 +809,9 @@ def text(R: dict, block: str) -> list[str]:
         lines.append(f"Primary (plan section 3; {block} block, {R['m']} deals, AO, copy = unit, lineage fixed)")
         lines += primary_lines(P, "S = mean over K of (mean F_K - mean R_K)")
         lines.append(f"   VERDICT S: {P.get('verdict', 'NO S')}" + ("" if P.get("verdict") != FRESH_HELPS else
-                                                                    " (loophole check clean: required and met by validity)"))
+                                                                    " (loophole check clean: required and met by validity; "
+                                                                    "consistent with a stream contribution for this "
+                                                                    "protocol, not a decomposition of shop18d's gap)"))
     else:
         lines.append(f"VERDICT S: {NO_CONFIRM}; stops {R['stops'] or '-'}; recovered {R['recovered'] or '-'}")
         lines += primary_lines(P, "S on the surviving copies (DESCRIPTIVE ONLY)")

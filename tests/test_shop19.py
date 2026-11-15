@@ -177,6 +177,9 @@ def test_deal_part_and_sigma_train():
 def test_budget_and_paired():
     assert s19.budget(0.25) == pytest.approx(2 * (1.96 + 0.8416) ** 2 * 0.0625 / 0.0225)
     assert math.ceil(s19.budget(0.25)) == 44
+    big = s19.primary(_cells([[1.0, 1.5], [2.0, 2.5], [3.0, 3.5]], [[1.0, 1.5], [2.0, 2.5], [3.0, 3.5]]))
+    small = s19.primary(_cells([[1.0, 1.01], [2.0, 2.01], [3.0, 3.01]], [[1.0, 1.01], [2.0, 2.01], [3.0, 3.01]]))
+    assert "budget above 12" in " ".join(s19.n_lines(big)) and "at most 12" in " ".join(s19.n_lines(small))
     v = {(k, r): [np.full(5, float(k) + (0.2 if r == "F" else 0.0))] for k in (1, 2, 3) for r in "RF"}
     v[(1, "F")][0][0] += 1.0
     d = s19.blocked_paired(v)
