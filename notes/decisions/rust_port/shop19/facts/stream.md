@@ -8,8 +8,15 @@ grep only), `scripts/train_ppo_baseline.py`, `native/crates/balatro_native/src/e
 - The trainer builds env i's prefix as `TRAIN{seed}x{i}` when `--seed-in-prefix` is set
   (`scripts/train_ppo_baseline.py:584,592`); the Rust env plays `f"{prefix}_{episode_count}"` with the counter from 0
   at every process start (`env.rs:199-208`). `--seed` also seeds PPO itself (`train_ppo_baseline.py:672`).
-- So one flag sets two things: the PPO randomness (initial sampling, minibatch order) and the deal stream. shop18d
-  (seed K+10) changed both; shop18c and shop18t (seed K) kept both.
+- ~~So one flag sets two things~~ **Correction (Sol plan r1 must-fix 1, checked by the coordinator):** line 672 is the
+  new-model branch only. Every lane here warm-starts (`--init-from`), and `load_for_resume` (`:427-435`) passes only
+  learning-rate and entropy overrides to `MaskablePPO.load`, which restores the parent's saved attributes (its `seed`
+  included) and then calls `_setup_model()` -> `set_random_seed(self.seed)` (SB3 `base_class.py` load, `:737-740`;
+  `ppo_mask.py:141-143`). So in a continuation `--seed` changes only the deal prefix; the PPO seed stays the lineage's
+  saved one. **shop18d differed from shop18c in its training deals only** (the trajectories then diverge because the
+  deals differ). Entry 58 and the shop18 plan section 10 said "seed and stream"; the write-up of shop19 corrects it.
+- SB3 also seeds the vector env: each env's first reset plays a numeric seed (counter 0), so prefix-named deals start
+  at `_1` (Sol r1; `native_vec_env.py:153-160`, `env.rs:200-208`).
 
 ## 2. Every continuation in each lineage used seed K
 Manifests (grep of `seed`, `seed_in_prefix`, `init_from`): shop03_sK <- shop02_sK; shop04c_sK <- shop03_sK;
@@ -26,15 +33,16 @@ all `seed_in_prefix: true`, 5 envs. (shop02's manifest is not on the Mac; not ne
 | shop18t - shop18c (teacher, same seed and stream) | -0.314 | +0.385 | +0.120 | +0.064 | 0.353 |
 - Each per-copy difference carries a deal half-width of about +/-0.21 (SE about 0.105). If only deal noise moved the
   copies, their sd would be about 0.105; it is about 0.33-0.35 both times. The rest is training-copy variability:
-  var(difference of two continuations) about 0.33^2 - 0.105^2 = 0.098, so about **0.22 per continuation** (sd of one
-  copy's mean blinds around its recipe's mean, from the same start model). Two estimates, each on 2 degrees of freedom:
-  rough.
+  var(difference of two continuations) about 0.33^2 - 0.105^2 = 0.098, so about 0.22 per continuation if the two
+  continuations were equally variable and independent. **An illustrative planning value only** (Sol r1 should-fix 2):
+  shop18 has one c and one d per parent, the contrasts may hold real effects and share the evaluation block, so the
+  data do not identify a within-parent continuation sd.
 - At the copy level (n = 3, the unit a recipe claim needs) shop18d - shop18c is +0.252 with SE 0.327/sqrt(3) = 0.189,
   t = 1.33 on 2 df: not distinguishable from zero. The deal-paired +0.252 +/- 0.129 treats the three copies as fixed;
   it cannot say the fresh stream helps.
 - The same spread sits inside shop18t - shop18c, where the stream and seed were equal: a teacher change alone (or the
   chaos of any change) moves a copy by about the same amount. This points to training noise being large whatever the
-  stream does.
+  stream does. (Both contrasts share the PPO seed, per the correction in section 1.)
 
 ## 4. Pricing a study that separates the two (measured costs, shop18)
 - Training: a wave of three +1M lanes takes about 21 min on the Mac (786-821 steps/s per lane); lanes need about 4

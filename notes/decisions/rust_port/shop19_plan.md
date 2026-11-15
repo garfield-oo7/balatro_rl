@@ -87,3 +87,40 @@ on the shop13c finals, with its own rule and forecast written here before any ga
 ## 8. Selection after data
 Seen and never used to tune: panel 100000-100299, 900000-900499, 910000-910299, 920000-921999, facts 930000-930149,
 931000-931049, 932000-932299 (money facts), labels 941000-943599. 950000-950999 is played once, at the evaluation.
+
+## 9. Sol plan r1 (DISAGREE, 4 must-fix) and the changes taken (15 Nov 2026, before any build is final or any lane runs)
+Review: `rust_port/advisor/shop19_plan_sol_r1.md`. Each must-fix checked against the code by the coordinator. These
+items supersede the lines of sections 1-6 they name.
+1. **PPO seeds did not reach continued models** (checked: `train_ppo_baseline.py:641-645` passes only lr/ent overrides;
+   SB3 load restores the saved `seed` and `_setup_model` seeds from it). New opt-in flag **`--reseed`** (absent = legacy,
+   byte-identical): on a warm start it passes `seed=--seed` into the load; the manifest records `effective.seed` read
+   from the loaded model; a resume refuses a mismatch. **All 18 lanes use `--reseed`** (R: also `--deal-seed K`). The
+   smoke checks the loaded model's seed. Section 1's premise is corrected: shop18d differed from shop18c in training
+   deals only (facts (a) section 1). Each env's first reset plays a numeric seed, so prefix deals start at `_1`; the
+   smoke prints the actual first deal names (this small common exception to the R/F labels is disclosed).
+2. **Training-variance estimator.** Deal part of a cell's copy-mean variance = mean over distinct copy pairs (a, b) of
+   var over deals of (y_a - y_b), divided by 2m (m = 1,000), pooled with weights n_c - 1. sigma_train^2 = s^2 - deal part
+   is **descriptive only** (a point estimate, negative values reported as such). The routing quantity is **s**, the
+   uncorrected copy-mean sd at m = 1,000 conditional on this block, with its chi-square 95% CI on sum(n_c - 1) df; s_R
+   and s_F printed separately (F includes stream-to-stream variation, R conditions on one replayed stream).
+3. **Failure policy.** The confirmatory S and N readings are printed only if all 18 lanes finish with no gate stop and no
+   recovery. Otherwise: NO CONFIRMATORY READING, with survivor sensitivities labelled descriptive (no replacements). A
+   machine crash (not a gate) restarts that lane from scratch with the same seeds (partial folder kept aside), never
+   resumed. General counts for any descriptive unbalanced analysis: S = sum_K (mean_FK - mean_RK) / 3, SE = s x
+   sqrt(sum_K (1/n_FK + 1/n_RK) / 9), df = sum over nonempty cells (n_c - 1); an empty cell gives no S.
+4. **Section 4's low-noise route is removed.** N routes by a budget line: copies per arm for +0.15 at 80% power,
+   two-sided 5%, independent arms, normal approximation, 2 x (1.96 + 0.8416)^2 x s^2 / 0.15^2, at s's point estimate
+   and at its CI upper end. If the point-estimate budget exceeds 12 copies per arm, the next passes favour
+   fixed-checkpoint (evaluation-time) tests or effects large enough for the copies they can afford, stating that budget
+   in their plan. A small s here is conditional on these parents and this protocol; it does not validate earlier 3-pair
+   recipe claims or decompose shop18d's selected gap.
+Should-fixes taken: the primary's assumptions are stated (independent Gaussian copy errors of common variance,
+conditional on the three parents and the fixed block 950000-950999; a claim over new evaluation blocks would also need
+the arm-by-deal term) and a heteroscedastic sensitivity is printed (Var(S) = (1/9) sum_K (s_F^2/n_FK + s_R^2/n_RK),
+Satterthwaite df; descriptive). The 0.22 is an illustrative planning value; "44" was Sol's shop18 pairs figure at
+difference sd 0.352 (independent arms: about 34 / 42 / 44 per arm at sd 0.22 / 0.245 / 0.25). Wording: FRESH HELPS
+would be "consistent with a stream contribution" for this protocol, not a decomposition of shop18d's gap; fresh deals
+after NO MEASURED READING are a convention, not evidence that replay is harmless. shop18c/d stay descriptive with no
+fallback promotion; 950000-950999 is refused by smokes and the money facts and is seen after its one evaluation.
+Note: with `--reseed`, the shop18c/d rows remain "lineage PPO seed K" copies; they differ from the new copies in that
+respect too, another reason they stay out of the primary.
