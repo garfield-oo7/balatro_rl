@@ -28,16 +28,19 @@ smoke)
     /usr/bin/time -p $P scripts/rust_shop_panel.py --agents $A --arms AO --seed-offset 932000 --seeds 10 --workers 3 \
         --out $W/smoke_ref > $W/smoke_ref.log 2>&1 || stop "plain panel ($W/smoke_ref.log)"
   fi
-  /usr/bin/time -p $P scripts/shop19_money_facts.py play --agents $A --arm AO --first 932000 --n 10 --chunk 10 --workers 3 \
+  # --chunk 2 on 3 workers: 15 jobs, so each worker process runs several jobs (the nested-probe bug of the first full
+  # run, 2f98a50, only showed there)
+  /usr/bin/time -p $P scripts/shop19_money_facts.py play --agents $A --arm AO --first 932000 --n 10 --chunk 2 --workers 3 \
       --out $W/smoke > $W/smoke_play.log 2>&1 || stop "probe play ($W/smoke_play.log)"
   $P scripts/shop19_money_facts.py check --dir $W/smoke --panel-out $W/smoke_ref > $O/money_smoke_check.txt 2>&1 || stop "check: $(head -3 $O/money_smoke_check.txt)"
   $P scripts/shop19_money_facts.py summarize --dir $W/smoke --out $W/smoke_summary.txt > /dev/null 2>$W/smoke_summary.err || stop "summary ($W/smoke_summary.err)"
   st "smoke ALLDONE $(head -1 $O/money_smoke_check.txt)";;
 full)
   /usr/bin/time -p $P scripts/shop19_money_facts.py play --agents $A --arm AO --first 932000 --n 300 --chunk 25 --workers $WK \
-      --out $W/full >> $W/full_play.log 2>&1 || stop "probe play ($W/full_play.log; rerun resumes)"
-  st "games done $(grep real $W/full_play.log | tail -1)"
-  $P scripts/shop19_money_facts.py summarize --dir $W/full --out $O/money.txt > /dev/null 2>$W/full_summary.err || stop "summary ($W/full_summary.err)"
+      --out $W/full2 >> $W/full2_play.log 2>&1 || stop "probe play ($W/full2_play.log; rerun resumes)"
+  st "games done $(grep real $W/full2_play.log | tail -1)"
+  # full2: the first full run ($W/full, 2f98a50) nested the probe in multi-job workers (rows doubled); kept, not read
+  $P scripts/shop19_money_facts.py summarize --dir $W/full2 --out $O/money.txt > /dev/null 2>$W/full2_summary.err || stop "summary or its checks ($W/full2_summary.err)"
   st "full ALLDONE";;
 *) stop "usage: money_games.sh smoke|full";;
 esac

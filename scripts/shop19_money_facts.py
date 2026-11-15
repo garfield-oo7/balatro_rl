@@ -101,10 +101,19 @@ def _jokers(d: dict, centers: dict) -> list:
 PROBE: dict[int, list] = {}          # seed -> probe rows of the game (per worker process)
 
 
+FAILS: list = []                     # summarize: failed checks (exit 1 after writing)
+_BASE: list = []                     # the original rsp.HandEventWrapper (patched once per process; never nested)
+
+
 def make_probe_class():
     import rust_shop_panel as rsp
 
-    class MoneyProbe(rsp.HandEventWrapper):
+    if not _BASE:
+        _BASE.append(rsp.HandEventWrapper)
+    base = _BASE[0]
+    assert base.__name__ == "HandEventWrapper", base
+
+    class MoneyProbe(base):
         """rsp.HandEventWrapper plus the passive money probe (module docstring)."""
 
         def reset(self, **kw):
@@ -427,8 +436,12 @@ def summarize(games: list[dict]) -> list[str]:
     # probe vs controller visit count
     mism = sum(1 for g in games if len(visits_of(g)) != len(g["row"]["visits"]))
     w(f"check: probe visits == ShopController visits in {len(games) - mism}/{len(games)} games")
+    if mism:
+        FAILS.append("visit count")
     mism_d = sum(1 for g in games for v, cv in zip(visits_of(g), g["row"]["visits"]) if v["in"] != cv["dollars_in"] or v["ante"] != cv["ante"])
     w(f"check: probe visit (ante, entry dollars) == ShopController's: mismatches {mism_d}")
+    if mism_d:
+        FAILS.append("visit ante or dollars")
     names = {BUY: "BuyCard", BUY_USE: "BuyAndUse", REDEEM: "RedeemVoucher", OPEN: "OpenBooster", PICK: "PickPackCard",
              SELL_J: "SellJoker", SELL_C: "SellConsumable", USE_C: "UseConsumable"}
     n_cmp = n_bad = n_len = 0
@@ -444,6 +457,8 @@ def summarize(games: list[dict]) -> list[str]:
                 n_bad += (ea, ek) != (pa, pk)
     w(f"check: probe target (action, key) == events stream (shop / pack phases, events with a key): {n_cmp - n_bad}/{n_cmp} "
       f"agree; games with a different count of such actions: {n_len}")
+    if n_bad or n_len:
+        FAILS.append("probe targets vs events")
     n_cmp = n_bad = 0
     bad_ex = []
     for g in games:
@@ -459,6 +474,8 @@ def summarize(games: list[dict]) -> list[str]:
                         bad_ex.append((g["copy"], g["seed"], r["i"], names.get(r["a"], r["a"]), r.get("tg", {}).get("k"), r["$"], cost, nx["$"]))
     w(f"check: dollars after a shop buy / redeem / open / reroll == before - recorded cost: {n_cmp - n_bad}/{n_cmp}; "
       f"examples of the others (copy, deal, step, action, key, $ before, cost, $ after): {bad_ex}")
+    if n_bad:
+        FAILS.append("dollars after a buy")
     n_tag = sum(1 for g in games for r in g["probe"] if r["ph"] == "pack_opening" and r.get("v", 0) == 0)
     w(f"   pack steps outside a shop visit (tag packs, visit 0, left out of the visit tables): {n_tag}")
 
@@ -770,6 +787,8 @@ def cmd_summarize(a) -> None:
     if a.out:
         Path(a.out).write_text(text)
     print(text, end="")
+    if FAILS:
+        sys.exit("checks failed: " + ", ".join(FAILS))
 
 
 def main() -> None:
