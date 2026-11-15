@@ -12,8 +12,8 @@
 #               ~/jru/shop20_work/smoke_games_976000; outputs notes/decisions/rust_port/shop20/build/smoke_out/.
 # Steps: 1. the start models copied (cp, never moved or linked) from ~/jru/shop18_work/run (read-only) into runs/,
 # checked against the full sha256 pins (shop20/facts/out/models.sha256); 2. shop20_check.py pins (identities: LH2AO =
-# shop17's recorded LH2AO, LH2AOa4 = LH2AO + the Ante 4 start; engine, obs v2) -> E20.json; 3. the games, W = 12
-# (machine.py, capped at 12), resumable: an existing games folder is resumed with its recorded chunk count, a finished
+# shop17's recorded LH2AO, LH2AOa4 = LH2AO + the Ante 4 start; engine, obs v2) -> E20.json; 3. the games, W from
+# machine.py or the environment's WORKERS (e.g. WORKERS=12), capped at 12, resumable: an existing games folder is resumed with its recorded chunk count, a finished
 # results.json is never replayed; 4. validity (four gates); 5. the readout (never overwritten; GATE FAILED prints no
 # verdict). The status file's LAST line is exactly `Z ALLDONE` or `Z STOP <reason>`; earlier lines carry UTC stamps.
 # An existing status file is moved aside to <file>.<UTC stamp> at start (a rerun resumes the games).
@@ -52,7 +52,9 @@ st "models pinned: $(cut -c1-8 notes/decisions/rust_port/shop20/facts/out/models
 $PE scripts/shop20_check.py pins --copies $COPIES --out $O/E20.json > $O/pins.txt 2>&1 || stop "pins ($O/pins.txt)"
 st "pins $(tail -1 $O/pins.txt); E20 $(shasum -a 256 $O/E20.json | cut -c1-16)"
 # 3. games
-W=$($PE scripts/machine.py | sed -n 's/.*-> \([0-9]*\) workers.*/\1/p'); [ -n "$W" ] || W=8; [ "$W" -gt 12 ] && W=12
+W=$($PE scripts/machine.py | sed -n 's/.*-> \([0-9]*\) workers.*/\1/p'); [ -n "$W" ] || W=8
+st "machine.py suggests $W workers; WORKERS=${WORKERS:-unset}"
+[ -n "$WORKERS" ] && W=$WORKERS; [ "$W" -gt 12 ] && W=12
 A=""; for k in $COPIES; do A="$A shop13c_s$k+ov2"; done
 if [ ! -s $G/results.json ]; then
   if [ -d $G ]; then
