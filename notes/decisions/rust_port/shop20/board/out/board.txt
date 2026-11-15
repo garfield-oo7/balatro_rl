@@ -1333,3 +1333,29 @@ groups by how far the game went; 910000 shop13c LH2AO
   Ante 6 Small entry: deep n=112 mean jokers 5.15 share 5+ 1.000 median $ 80; die6 n=116 mean jokers 5.06 share 5+ 0.991 median $ 76
   Ante 5 Boss entry: deep n=112 mean jokers 5.14 share 5+ 0.991 median $ 72; die5 n=98 mean jokers 4.98 share 5+ 0.959 median $ 60; die6 n=116 mean jokers 5.03 share 5+ 0.983 median $ 70
   Ante 6 Boss entry: deep n=112 mean jokers 5.14 share 5+ 1.000 median $ 90; die6 n=69 mean jokers 5.04 share 5+ 0.957 median $ 82
+
+======== 950000 (24 copies, AO) APPENDIX keys at Ante 5 Small entry: distinct deals, and the deep rate of holders vs non-holders on the same deal (all three groups; deep = reached Ante 7)
+  boards 18406 on 987 deals
+  j_cavendish        boards   450 deals   48 (deals with a deep holder   42); deep rate holders - non-holders: pooled +0.348, same deal +0.375 (+/- 0.118, 37 deals)
+  j_stuntman         boards  1444 deals  106 (deals with a deep holder   93); deep rate holders - non-holders: pooled +0.384, same deal +0.342 (+/- 0.126, 57 deals)
+  j_bull             boards  2028 deals  153 (deals with a deep holder  137); deep rate holders - non-holders: pooled +0.268, same deal +0.400 (+/- 0.066, 110 deals)
+  j_bootstraps       boards  1293 deals  111 (deals with a deep holder   90); deep rate holders - non-holders: pooled +0.277, same deal +0.293 (+/- 0.073, 96 deals)
+  j_trousers         boards   406 deals   62 (deals with a deep holder   38); deep rate holders - non-holders: pooled +0.151, same deal +0.080 (+/- 0.089, 53 deals)
+  j_green_joker      boards  2714 deals  253 (deals with a deep holder  173); deep rate holders - non-holders: pooled +0.179, same deal +0.143 (+/- 0.048, 196 deals)
+  j_banner           boards  5172 deals  359 (deals with a deep holder  228); deep rate holders - non-holders: pooled +0.075, same deal +0.065 (+/- 0.053, 163 deals)
+  j_card_sharp       boards  1520 deals  130 (deals with a deep holder   80); deep rate holders - non-holders: pooled +0.079, same deal +0.061 (+/- 0.066, 94 deals)
+  j_duo              boards   990 deals   80 (deals with a deep holder   52); deep rate holders - non-holders: pooled +0.088, same deal +0.178 (+/- 0.075, 55 deals)
+  j_ramen            boards  1511 deals  122 (deals with a deep holder   68); deep rate holders - non-holders: pooled +0.050, same deal +0.037 (+/- 0.052, 82 deals)
+  j_abstract         boards  5495 deals  375 (deals with a deep holder  231); deep rate holders - non-holders: pooled +0.049, same deal +0.058 (+/- 0.042, 195 deals)
+  j_selzer           boards   444 deals   66 (deals with a deep holder   24); deep rate holders - non-holders: pooled -0.116, same deal -0.063 (+/- 0.070, 64 deals)
+  j_devious          boards   308 deals   59 (deals with a deep holder   17); deep rate holders - non-holders: pooled -0.115, same deal -0.111 (+/- 0.097, 53 deals)
+  j_onyx_agate       boards   810 deals  103 (deals with a deep holder   40); deep rate holders - non-holders: pooled -0.101, same deal -0.061 (+/- 0.053, 92 deals)
+  j_brainstorm       boards   372 deals   57 (deals with a deep holder   25); deep rate holders - non-holders: pooled -0.109, same deal +0.008 (+/- 0.049, 55 deals)
+  j_even_steven      boards  1534 deals  244 (deals with a deep holder   95); deep rate holders - non-holders: pooled -0.090, same deal -0.042 (+/- 0.034, 231 deals)
+  j_crazy            boards   379 deals  117 (deals with a deep holder   37); deep rate holders - non-holders: pooled -0.069, same deal -0.029 (+/- 0.053, 114 deals)
+  j_popcorn          boards  2020 deals  215 (deals with a deep holder   89); deep rate holders - non-holders: pooled -0.098, same deal -0.049 (+/- 0.032, 190 deals)
+  j_ice_cream        boards  3926 deals  328 (deals with a deep holder  164); deep rate holders - non-holders: pooled -0.090, same deal -0.063 (+/- 0.034, 240 deals)
+  j_mad              boards  1486 deals  244 (deals with a deep holder   89); deep rate holders - non-holders: pooled -0.076, same deal -0.055 (+/- 0.031, 230 deals)
+  j_odd_todd         boards  3062 deals  301 (deals with a deep holder  140); deep rate holders - non-holders: pooled -0.089, same deal -0.033 (+/- 0.029, 267 deals)
+  j_hanging_chad     boards  2296 deals  273 (deals with a deep holder  119); deep rate holders - non-holders: pooled -0.056, same deal -0.048 (+/- 0.028, 246 deals)
+  j_smiley           boards  1263 deals  211 (deals with a deep holder   92); deep rate holders - non-holders: pooled -0.049, same deal -0.060 (+/- 0.033, 201 deals)
