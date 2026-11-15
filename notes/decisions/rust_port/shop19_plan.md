@@ -86,7 +86,9 @@ on the shop13c finals, with its own rule and forecast written here before any ga
 
 ## 8. Selection after data
 Seen and never used to tune: panel 100000-100299, 900000-900499, 910000-910299, 920000-921999, facts 930000-930149,
-931000-931049, 932000-932299 (money facts), labels 941000-943599. 950000-950999 is played once, at the evaluation.
+931000-931049, 932000-932299 (money facts), 960000-960009 (build smoke), labels 941000-943599. 950000-950999 is played
+once, at the evaluation (refused by shop19_check outside the fresh block; `rust_shop_panel.py` itself does not refuse it,
+so it is a convention for every other tool).
 
 ## 9. Sol plan r1 (DISAGREE, 4 must-fix) and the changes taken (15 Nov 2026, before any build is final or any lane runs)
 Review: `rust_port/advisor/shop19_plan_sol_r1.md`. Each must-fix checked against the code by the coordinator. These
