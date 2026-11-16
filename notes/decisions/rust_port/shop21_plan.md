@@ -2,7 +2,7 @@
 
 Round 22 (`notes/decisions/owner_questions.md:849-863`, decided by recommendation). Source of the proposal: Sol's
 next-pass view (`rust_port/advisor/shop20_eval_sol_r1.md:45-55`). Motivating facts: `rust_port/shop20/board_facts.md`.
-Draft by the design sub-agent, 16 Nov 2026; amended after Sol plan r1 (section 12); not frozen. Design measurements: section 9 (scratch under
+Draft by the design sub-agent, 16 Nov 2026; amended after Sol plan r1 and r2 (sections 12, 12b); Sol r3 AGREE; FROZEN 16 Nov 2026 (sha256 in the campaign log row `freeze`). Design measurements: section 9 (scratch under
 `~/jru/shop21_work/design/`). Never a reward term: nothing is trained.
 
 ## 1. Question and why it matters for the win rate
@@ -239,8 +239,9 @@ call. rao_log rows = scoped AO exits; rao_track rows = swaps. Total engine steps
   Never used for Stage B.
 - **Measures:**
   - Firings in scope per game, and opportunities (full board + offer) per firing.
-  - Pairs legal, each ineligibility reason (class, neg_capacity, unaffordable, reserve, stone), pre-flighted,
-    preflight_fail, scorer_fail, degenerate, passing; firings `hidden`, `stone`, `current_fail`. The class count is
+  - Pairs legal, each ineligibility reason (class, neg_capacity, unaffordable, reserve, stone), pre-flight attempts,
+    pre-flight successes, preflight_fail, scorer_fail, degenerate, passing; firings `hidden`, `stone`,
+    current_attempt, current_fail. The class count is
     of rejected candidates only; it does not say how many of them would have passed (Sol r1 SF3).
   - Swaps executed per game, and the share of games with at least one swap, per copy.
   - r and the lower bound of executed swaps. The top 20 sold and bought keys.
@@ -419,7 +420,7 @@ call. rao_log rows = scoped AO exits; rao_track rows = swaps. Total engine steps
     to reach (Flush, Straight). This is a known bias of the estimator; see open question 3.
 
 ## 10. Open questions (judgment calls in the spec; recommendation first)
-1. **Margin r >= 0.15 plus the 99% paired bound.** Alternatives: 0.10 or 0.25. In the design sample, 0.10 / 0.15 /
+1. **Margin r >= 0.15 plus the z = 2.33 paired sampling guard.** Alternatives: 0.10 or 0.25. In the design sample, 0.10 / 0.15 /
    0.25 pass in 5 / 5 / 3 of 70 firings (before exclusions). Recommend 0.15. It sits halfway, it cuts small, noisy
    gains that the agent may undo, and Stage A's exposure stop rule catches it if it is too strict.
 2. **Samples: 32.** This is shop C's count, at 0.25 s per scored visit. 64 would halve the variance (the bound's
