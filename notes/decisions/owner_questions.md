@@ -838,3 +838,54 @@ Facts that frame the round:
 | 6 | Board strength (the larger limiter) | **Facts beside the run from existing AO records (what separates boards that reach Ante 7+ from those that die at Ante 5-6), read-only, no games; for shop21**; a trained change now | As recommended |
 | 7 | Controls | **Prefix identity (equal to LH2AO before the first Ante 4 decision); LH2AO config hash as shop17's; models pinned; minimum tests; one smoke on 976000-976009**; clean-clone regression | As recommended: no `native/` or observation change, so no clean-clone regression |
 | 8 | Obelisk (standing owner item) | **No build; the tracking line in every readout**; a build | As recommended (no exposure change) |
+
+## Owner instructions, 16 Nov 2026 (about 17:30 SGT, Mac thread, after the Linux box became unreachable)
+
+- The MacBook is now the only machine; shop21 restarts on it.
+- Code moves only through GitHub (pull and push); no git bundles between machines. Supersedes owner rule 9 (port
+  branch not pushed) and "push only when asked" for `jackdaw-rust-upgrade`.
+- No cleanup of `~/jru` for now: scratch copies and bundles stay.
+
+### Round 22 (shop21: score-checked full-board replacement at shop exit, fixed checkpoints), decided by recommendation (16 Nov 2026, about 17:45 SGT, Mac thread)
+
+Not sent to the owner as a blocking round (standing instruction of 14 Nov 2026, about 02:35 SGT). Each question took its
+recommendation; the owner may overrule at any time. Inputs: shop20 result (LH2AOa4 - LH2AO +0.160 +/- 0.077, HELPS;
+LH2AOa4 is the reference hand player), `rust_port/shop20/board_facts.md`, Sol's next-pass view in
+`rust_port/advisor/shop20_eval_sol_r1.md`. Note: the recorded games keep shop actions only, not the offers seen
+(`events.csv`, `visits.csv`), so replacement opportunities cannot be counted from records; the diagnostic counts them.
+
+| # | Question | Options | Recommendation = rule taken |
+|---|---|---|---|
+| 1 | What shop21 tests | **A score-checked full-board sell-then-buy replacement at the agent's NextRound in Antes 4-6 (at most one pair per visit, whole-board chips and Mult with cash after the trade, frozen margin), fixed shop13c finals**; another reroll / xMult / Planet rule (poorly motivated: board facts, seven arms at or below zero); training (15 copies per arm for +0.15, no mechanism yet) | Sol's candidate: the one change the board facts motivate that no earlier arm tested |
+| 2 | Order | **Spec frozen first (estimator, margin, tie-break, exclusions); then a capped AO diagnostic on 150 fresh deals, three copies, both arms (opportunities, completed swaps, retention, runtime; no verdict); stop if exposure is negligible, the evaluator cannot score the boards, or upgrades are undone; else a confirmation with LH2AOa4 in both arms on new deals, sized from the diagnostic's variance** | As recommended |
+| 3 | Diagnostic block | **933150-933299 (unseen), reserved now** | As recommended |
+| 4 | Training | **None in shop21** | As recommended |
+| 5 | Obelisk (standing owner item) | **No build; the tracking line in every readout** | As recommended |
+
+Round 22 spec questions (shop21 plan draft section 10), decided by recommendation (16 Nov 2026, about 18:30 SGT; owner
+may overrule before the freeze):
+
+| # | Question | Rule taken |
+|---|---|---|
+| 6 | Margin | Relative whole-board gain >= 0.15 and a one-sided 99% paired lower bound > 0, with the $25 cash floor |
+| 7 | Samples | 32 public-hand samples; changed only by re-freezing, never after blinds are seen |
+| 8 | Estimator | One best hand per sample at round start, with key classes; a richer estimator only as a new spec |
+| 9 | Board order | Scored in AO's order (AO runs right after) |
+| 10 | Never-sell set | Growing jokers, Bull and Bootstraps are never sold in the first test; Stage A counts the trades this blocks |
+| 11 | Cash floor | $25 after the trade |
+| 12 | Free slot | No buy into a free slot (not a replacement) |
+| 13 | Stage A stop rule 4 | Added: the bought board's next-blind best hand beats the control's in >= 55% of >= 30 untied games |
+
+Round 22 clarifications after Sol plan review r1 (16 Nov 2026, about 19:30 SGT; spec details within the rules above,
+by recommendation; owner may overrule before the freeze; plan section 12):
+- Q6: the 99% bound is a fixed sampling guard (normal approximation), not family-wide protection across pairs.
+- Q8: the estimator reads public card fields only (scrubbed pool, public-key order) and scores each replacement from
+  the engine's state after a throwaway sale and buy (sale side effects such as Campfire's growth, hand size, odds,
+  cash), never from passive arithmetic.
+- Q10: Blueprint and Brainstorm are also never sold (their sale forwards to the copied joker: Diet Cola, Luchador);
+  Stage A counts the candidates the classes reject, not how many would have passed.
+- New fail-closed exclusions, logged and not counted as failures: a held Negative joker (its sale frees no slot), Stone
+  preview suppression (a Stone owned with Vampire or Midas Mask), a face-down joker.
+- Q13: rule 4 compares only next blinds with the same blind_index in both arms (skips can differ after a swap), at
+  least 30 matched untied pairs, under 55% (strict) stops; it is a resource gate, not proof R is no better than a coin.
+- Gate order: invalid evidence first (no reading, no Stage B), then stop rules / exposure, then the CI.

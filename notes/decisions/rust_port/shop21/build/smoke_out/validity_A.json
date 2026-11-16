@@ -1,0 +1,74 @@
+{
+ "cells": {
+  "shop13c_s1+ov2+shopAO": {
+   "agent": "shop13c_s1+ov2",
+   "arm": "AO",
+   "copy": 1,
+   "failures": {
+    "loophole": [],
+    "pins": [],
+    "validity": []
+   },
+   "games": 10,
+   "identity_sha256": "faf58d80346e6fe84b1ebf67bb1c74b33842b07d865295a093de93e59b4458ac",
+   "model_sha256": "164f0d2cc0358cbb461d181a39eacd54ff9136a05db58c9041a531fd376eaa20",
+   "seconds": 39.81521216686815
+  },
+  "shop13c_s1+ov2+shopRAO": {
+   "agent": "shop13c_s1+ov2",
+   "arm": "RAO",
+   "copy": 1,
+   "failures": {
+    "loophole": [],
+    "pins": [],
+    "validity": []
+   },
+   "games": 10,
+   "identity_sha256": "d3bfe795ad19255166200c28093a9579f6c14ac69c64f5edd379196be1df942f",
+   "model_sha256": "164f0d2cc0358cbb461d181a39eacd54ff9136a05db58c9041a531fd376eaa20",
+   "seconds": 48.44955545885023
+  }
+ },
+ "copies": [
+  1
+ ],
+ "expected": {
+  "notes/decisions/rust_port/shop21/build/smoke_out/E21_A.json": "7504ab8ccc0f65edc2602595bfc01ef3905ec2cbb8e4da6f4668c9b19260aeb6"
+ },
+ "gate_failures": {
+  "loophole": [],
+  "pins": [],
+  "prefix": [],
+  "validity": []
+ },
+ "gates": {
+  "loophole": true,
+  "pins": true,
+  "prefix": true,
+  "validity": true
+ },
+ "prefix": {
+  "1": {
+   "deals": 10,
+   "failures": 0,
+   "no_swap": 8,
+   "with_swap": 2
+  }
+ },
+ "results": [
+  {
+   "path": "/Users/garfield007/jru/shop21_work/smoke_games_A_976020/results.json",
+   "sha256": "3846841cddb8e39b8c4d5868eb16e005ee4e0bbf9d2e14157e3236a6dac3a21f"
+  }
+ ],
+ "seeds": [
+  976020,
+  976030
+ ],
+ "sizing": {},
+ "stage": "A",
+ "status": "PASS",
+ "structure_failures": [],
+ "test_block": true,
+ "tool": "shop21_check validity"
+}

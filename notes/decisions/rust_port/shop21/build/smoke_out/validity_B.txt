@@ -1,0 +1,6 @@
+TEST BLOCK (not a production block)
+shop13c_s1+ov2+shopLH2AOa4: games 10; validity failures 0, identity/pin failures 0, loophole failures 0; R swaps 0
+shop13c_s1+ov2+shopLH2RAOa4: games 10; validity failures 0, identity/pin failures 0, loophole failures 0; R swaps 5
+prefix identity copy 1 (LH2RAOa4 vs LH2AOa4): holds on 10 deals (3 with a swap, 7 without; failures 0)
+gates: validity PASS, pins PASS, prefix PASS, loophole PASS
+validity Stage B (deals 976020..976029): PASS

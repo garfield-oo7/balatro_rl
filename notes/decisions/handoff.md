@@ -1,3 +1,63 @@
+# Handoff (updated 16 Nov 2026, about 20:05 SGT, by the shop21 owning Mac thread)
+
+## Current: shop21 Stage B RUNNING (frozen plan, Stage A PASS); next = Stage B verdict, advisor round, write-up
+- **Plan:** `rust_port/shop21_plan.md` FROZEN (sha256 da8d17bd..., commit 992cc428; Sol plan r1 DISAGREE, r2 DISAGREE,
+  r3 AGREE; fixes in sections 12 and 12b). Campaign log: `jackdaw_rust_upgrade_campaign.tsv` (rows from 09:5xZ).
+- **Built:** `scripts/replacement_rule.py` (rule R), `scripts/shop21_check.py`, arms RAO / LH2RAOa4, guard
+  `--shop21-production A|B`, `tests/test_shop21.py`, pipeline `rust_port/shop21/results/pipeline.sh smoke|stageA|stageB`.
+  Two registry tests (test_shop09_versioning, test_shop10_registry) fail on main before shop21 too.
+- **Smoke** PASS (976020-976029, spent). **Stage A** PASS (933150-933299, spent): exposure 130/450, failures 0/8978,
+  undone 12/152, next blind R higher 102/126; descriptive RAO - AO +0.313 +/- 0.132; sizing N 450. Sol Stage A review
+  AGREE (`advisor/shop21_stageA_sol_r1.md`); readout v2 supersedes two descriptive numbers.
+- **Running:** Stage B, LH2AOa4 vs LH2RAOa4, copies s1-s3, deals 952000-952449 (now spent), 2,700 games, W=10, started
+  12:01Z (20:01 SGT) in `~/jru/shop21_work/run_b` (cp -c at faf52f4e), status `~/jru/shop21_work/stageB_status.txt`
+  (last line `Z ALLDONE` / `Z STOP`), expected end about 02:30-03:30 SGT 17 Nov. Rerunning the pipeline resumes.
+- **Heartbeat:** scheduled-task:d2e324f0-bbb7-4497-84e1-994428e7604a (2 h, bound to the owning thread).
+- **After Stage B:** copy `run_b/notes/decisions/rust_port/shop21/results/stageB` into main; verdict per plan section 5
+  (precedence: INVALID EVIDENCE, INSUFFICIENT EXPOSURE, then HELPS / HURTS / NMR); Sol result review; data rows,
+  notebook entry, results page, README; failure analysis; next hypothesis.
+- **Open (Sol Stage A SF4):** pad-inert fixture promised in plan test 3 not yet written.
+- **Machines / sync / Mac adaptations:** as in the section below (unchanged). Linux box: owner checks it by 23:00 SGT 16 Nov; if it returns, stop the old Linux shop21 thread mcp:72f2af83 before it pushes and reconcile any deals it reserved.
+
+# Handoff (updated 16 Nov 2026 by the Mac T3 thread "Balatro RL: Mac status", mid-experiment hand-off at the owner's request)
+
+## Current: shop21 PLAN DRAFTED, not frozen; next = Sol plan review r1 (not yet run), then freeze, build, smoke, Stage A
+- **Machines (owner, 16 Nov, about 17:30 SGT; campaign log rows `owner` and `takeover`):** the MacBook is the ONLY
+  machine. The Linux box is unreachable (Tailscale up, ping ok, its sshd resets every connection before the banner;
+  owner will check `df -h; free -h; systemctl status ssh` at the keyboard later). The Linux shop21 thread mcp:72f2af83
+  (launched 04:52:48Z) has unknown state: nothing pushed after ef85aa59, nothing on the Mac touched. If the box
+  returns, stop that thread before it pushes; reconcile any deal block it reserved.
+- **Sync:** GitHub only (`origin` = garfield-oo7/balatro_rl). Single checkout `~/jru/main` on `jackdaw-rust-upgrade`.
+  Before every push: `git pull --ff-only`; if the remote moved unexpectedly, stop and read it, never merge blind or
+  force. Commit and push at every protocol step. **No bundles.** Rule 9 and "push only when asked" are superseded
+  for this branch. Job copies: `cp -c` (APFS copy-on-write) of `~/jru/main` at a committed head; raw outputs in
+  `~/jru/shop21_work/` outside git. **No cleanup of `~/jru`** (owner): scratch folders and bundles stay.
+- **Mac adaptations of the protocol:** no systemd; long jobs as
+  `nohup perl -e 'setpgrp(0,0); exec @ARGV' caffeinate -i bash <script> > <log> 2>&1 &` (shop20 pipeline.sh pattern);
+  heartbeat = T3 `schedule_task` bound to the owning thread (about 2 h) before the first long job. Python only from
+  `~/jru/venvs/py-rust023/bin/python` (`~/.cache/jdvenvs` links there). The shop13c finals are not in `~/jru/main/runs`:
+  copy (never move or link) from the read-only `~/jru/shop18_work/run` / `~/jru/shop20_work/run` and check sha256
+  164f0d2c / e0a25f7e / 68de30e4; `runs/jackdaw_0.2.3+scoreapi.597d581` likewise.
+- **Round 22** decided by recommendation (`owner_questions.md`: Q1-5 what and order; Q6-13 spec choices from the plan
+  draft section 10). shop21 = score-checked full-board sell-then-buy replacement at the agent's NextRound in Antes 4-6,
+  fixed shop13c finals, no training.
+- **Plan draft:** `rust_port/shop21_plan.md` (sections 1-11; Opus 5.5 sub-agent). Design measurement (section 9; scratch
+  `~/jru/shop21_work/design/`): shadow scoring 1.24 s per AO game, 0.248 s mean / 0.434 s max per scored visit, 323
+  pairs, 0 failures (coordinator re-ran `summarize.py m_a.jsonl m_b.jsonl`); 3-4 of 10 games had a passing trade.
+  Risks to turn into tests (section 11): sort the scorer's card pool (live deck order leaks), per-board money (shop C's
+  cache/edit hook ignore dollars), disable the hand-size silent fallback, refused buy after a sale = invalid run,
+  retention tracker by joker id, audit every sellable key's sale/buy side effects in the engine source.
+- **Sol plan review r1:** a first attempt was cancelled unfinished at this hand-off; nothing was written. Rerun it from
+  the owning thread (protocol: codex `gpt-6.1-sol`, reasoningEffort xhigh, serviceTier priority; output
+  `rust_port/advisor/shop21_plan_sol_r1.md`; read-only, at most 2 cores, games only on 976030-976039 if any).
+- **Deals:** 933150-933299 reserved for Stage A (spent from Round 22); 976010-976019 spent (design measurement); smoke
+  976020-976029; Stage B proposed 952000-952999. Everything else as in the shop20 section below.
+- **Next, in order:** Sol plan r1 (council: AGREE with no open objection, at most 3 rounds, then the owner) -> freeze
+  (sha256 + commit in a log row) -> build in a `cp -c` copy (rule R, arm RAO, Stage A pipeline, tests from section 7
+  and 11) -> one smoke on 976020-976029 -> heartbeat -> Stage A 900 games (about 7 min + overhead) -> stop rules ->
+  advisor round -> Stage B only if Stage A passes.
+- **Open for the owner:** Linux box check; nothing else blocking (rounds by recommendation, standing instruction 14 Nov).
+
 # Handoff (updated 16 Nov 2026 by the shop20 thread mcp:e90638fd, close)
 
 ## Current: shop20 CLOSED: LH v2 from Ante 4 HELPS (+0.160 +/- 0.077) on the fixed shop13c finals; LH2AOa4 is the reference hand player; next = shop21 (Round 22), its own thread
