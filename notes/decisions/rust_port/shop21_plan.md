@@ -127,14 +127,22 @@ look free to sell, so only classes whose value the board does see may be sold.
   `lookahead_hand_rule.scrub`** (times_played 0, original-base metadata from the current suit, a Stone's hidden base
   replaced by `STONE_BASE`; `lookahead_hand_rule.py:238-250`) and **sorted by `public_view.public_key`**
   (`public_view.py:116-125`; Sol r1 MF1: the old `canonical_key` serialised private fields). After the sort the pool's
-  sort_ids are reassigned: the sorted list of the pool's own sort_ids, in pool order. The pool is then a function of the
-  public composition alone (public-identical cards are identical dicts). The live deck order is never read.
-- Candidate plays per sampled hand: `public_view.structural_combos_v2` (Stones rankless and suitless).
-- `ShopBoard`'s deck pads are built from `pad_card(cards[0])` (`rust_score.py:949-961`), which resets center,
-  edition, seal and the enhancement ability fields. The public-key sort puts Stones first, so R passes the first
-  non-Stone card of the sorted pool as the pad template (no non-Stone card: `current_fail`). Test 3 checks that
-  `pad_card` of a Stone, a Steel and a plain card give the same pad apart from sort_id, so the template cannot leak
-  into deck-tally jokers (Stone Joker, Steel Joker, Driver's License).
+  sort_ids are reassigned: the sorted list of the pool's own sort_ids, in pool order. Fields the scrub leaves (costs,
+  `base.original_value`, other ability fields) are not in the public key and are not shown to reach a score; the claim
+  is invariance of sampled public hands, scores and choice (test 2), not byte-identical card dicts (Sol r2 SF2). The
+  live deck order is never read.
+- Candidate plays per sampled hand: `public_view.structural_combos_v2` (Stones rankless and suitless), called on the
+  sampled scrubbed dicts adapted with `rust_view.adapt` (`rust_view.py:119-136`) in the same hand order; the original
+  pool indices go to `ShopBoard.best` as `idx` and the returned hand-relative tuples unchanged as `combos`, as shop C
+  does (`rust_scripted_shop.py:315-320,334-345`).
+- **Pad template (Sol r2 SF1).** `ShopBoard` builds its deck pads from `pad_card(cards[0])` (`rust_score.py:949-961,
+  1006`). R keeps the full public-key-ordered pool as `cards` and sets its own instance's `_pad` from a fixed inert
+  template: `pad_card` of the first non-Stone card of the sorted pool (no non-Stone card: `current_fail`). Test 3
+  checks the actual requirement: pads have center `c_base`, no edition, seal or scoring bonus, and add zero to the
+  Stone, Steel and enhanced-card tallies (`E/cards.rs:297-303,329-332`).
+- **Base invariants.** Before scoring, each base (current snapshot, post-trade dict) is asserted to be a normal shop
+  state: empty hand, discard and play areas and an empty `sim.pending_deck_bottom` (`ShopBoard` copies `sim`,
+  `rust_score.py:1016`; Sol r2 Checked 2). A violation is a counted failure (`current_fail` / `scorer_fail`).
 - **32 samples** (N_HANDS, `rust_scripted_shop.py:187`): `np.random.default_rng(deal x 100 + visit)`, with `visit` the
   controller's visit index (OH's seed, `owner_habits_rule.py:508-520`). Each sample takes the first `hand size` cards of
   a permutation, `max_size = min(pool, hand_size + 6)` as in Valuation.
@@ -159,8 +167,11 @@ look free to sell, so only classes whose value the board does see may be sold.
   - *Order:* each board is put in AO's target order computed from that board's own snapshot (`joker_order_rule.target`;
     a board AO leaves alone per `noop_reason`, e.g. pinned, Dagger, Baseball, more than 6 jokers, keeps its own order),
     because AO runs right after R.
-  - *Failures:* a raise or a non-finite total while scoring a pair: `scorer_fail` (counted). Scoring the current board
-    fails: the firing is `current_fail` (counted), nothing is done.
+  - *Failures (Sol r2 MF2; disjoint counters, all counted):* the current board is attempted once per firing that
+    reaches scoring, before any pair; any exception, non-finite score or non-finite statistic there is `current_fail`
+    and the firing stops (no pair attempted, none counted). Each eligible pair is then attempted: a failed pre-flight is
+    `preflight_fail`; after a good pre-flight, any exception, non-finite score or non-finite statistic while scoring the
+    replacement is `scorer_fail`.
 - **Cash term.** Each board is scored at its own dollars (current dollars; `a` for the replacement, from the post-trade
   snapshot). Bull and Bootstraps therefore see the money after the trade. Measured with the cash edit: one Bull sample
   went 2,590 -> 6,290 -> 17,390 and one Bootstraps sample 2,590 -> 3,990 -> 8,190 at $0 / $50 / $200 (section 9; not
@@ -173,7 +184,8 @@ A pair **passes** when all three hold:
    a conservative decision heuristic (normal approximation; not family-wide 99% protection across the pairs);
 3. `a >= 25` (already required for eligibility).
 
-`mean(old) <= 0` or any non-finite value: the pair does not pass (`degenerate`, logged, not a failure).
+A finite `mean(old) <= 0` (and nothing else): the pair does not pass (`degenerate`, logged, not a failure).
+Non-finite values are failures (above), never `degenerate`.
 
 Among passing pairs, the highest `mean(new)` is executed. Ties go to the higher lower bound, then the lower held
 index i, then the lower offer slot. No passing pair: nothing happens (`no_pass`), and AO and NextRound go ahead as in
@@ -181,19 +193,23 @@ the control arm.
 
 **Execution (atomic).**
 - Under `RunWrapper.scripted`, OH's executor pattern (`owner_habits_rule.py:368-470`): the inner step cap is raised
-  by one per step and the entries are matched on the base mask.
+  by one per step and the entries are matched on the base mask. **Cap lifetime (Sol r2 MF1):** the increments are
+  kept for the rest of the game (R steps never consume the policy's cap); R's `finally` restores only the scripted
+  flag; `play_seed`'s whole-game `finally` restores the original cap (`rust_scripted_shop.py:1183-1195`), as for OH
+  and AO.
 - The pre-flight has already run for the chosen pair (estimator above).
 - Live: SellJoker(i); re-read the table and mask; re-find c by sort_id; assert BuyCard legal; BuyCard. No policy
   call comes between the two steps. **A buy refused after a sale on the live game raises.** The run is invalid, as
   in OH (`owner_habits_rule.py:465-468`); there are no half swaps. Afterwards: c's sort_id is on the board, dollars
   equal `a` exactly, the live joker list (keys, sort ids, abilities) equals the pre-flight's post-trade list, the
-  scripted flag and step cap are restored, and no step ended the episode.
+  scripted flag is restored, cap_after = cap_before + 2, base step count + 2, agent step count unchanged, and no step
+  ended the episode. A no-op firing changes none of the three.
 - Then AO fires on the new board (one firing), and NextRound is re-resolved from the final table with no policy
   call.
 
 **Log (`rao_log`, one row per firing in scope, no-ops included).** seed, ante, visit, step, blinds_done, dollars,
-n_jokers, slots, n_offers, pair counts (legal, each ineligibility reason, pre-flighted, preflight_fail, scorer_fail,
-degenerate, passing), and, for the best pair, sell key, buy key, cost, sell value, `a`, mean(old), mean(new), r, lower
+n_jokers, slots, n_offers, current_attempt (0/1), current_fail, pair counts (legal, each ineligibility reason,
+pre-flight attempts, preflight_fail, scorer_fail, degenerate, passing), and, for the best pair, sell key, buy key, cost, sell value, `a`, mean(old), mean(new), r, lower
 bound, wins out of 32. Also outcome (`free_slot`, `no_offer`, `hidden`, `stone`, `current_fail`, `no_pass`, `swap`),
 seconds, and for a swap the sale and buy actions with the state hash after each.
 
@@ -203,7 +219,9 @@ call. rao_log rows = scoped AO exits; rao_track rows = swaps. Total engine steps
 (`rust_scripted_shop.py:1328-1351,1433-1439`).
 
 **Retention tracker (`rao_track`, one row per executed swap).**
-- The bought joker followed by sort_id, with blinds counted by the completed-blind counter after the swap: held
+- The bought joker followed by sort_id, with blinds counted by the completed recorder-row counter
+  (`owner_habits_rule.blinds_done` = `len(BlindRecorder.blinds)`, `owner_habits_rule.py:358-365`) after the swap; the
+  removal time and the game-end horizon are separate fields (Sol r2 SF4): held
   through 1 and 3 completed blinds; left the board by agent sale in a shop (visit, blinds after), agent sale in a
   blind, R sale, or destruction/disappearance (any other removal); censored by game end before 1 / 3 blinds.
 - The sold joker's key. Whether the agent buys the same key back later.
@@ -211,7 +229,10 @@ call. rao_log rows = scoped AO exits; rao_track rows = swaps. Total engine steps
   the first blind played after the same exit in AO, joined on (copy, deal) and **matched only if both have the same
   `blind_index`** (`blind_recorder.py:8`; skips can differ after the swap). Per matched pair: outcome and the best
   `hands.csv` chips x Mult. Reported apart, never forced into a match: unmatched (different blind_index, or one game
-  ended), no hand recorded or null score, zero denominator for the realized ratio, ties.
+  ended), no hand recorded, null or non-finite score, ties. **Populations (Sol r2 MF3):** the sign comparison (rule 4)
+  uses every matched pair with both best scores present, finite and unequal, zero included. The realized ratio
+  `new / old - 1` (set beside the predicted r) uses only those with `old > 0`; pairs with `old = 0` are left out of
+  the ratio only and counted.
 
 ## 4. Stage A: capped AO diagnostic (no verdict)
 - **Block:** reserved deals **933150-933299** (Round 22 Q3), 150 deals x 3 copies x {AO, RAO} = **900 games**, greedy.
@@ -231,7 +252,7 @@ call. rao_log rows = scoped AO exits; rao_track rows = swaps. Total engine steps
       comparator.
   - Next-blind check (section 3 definition): on matched first-swap pairs, the RAO - AO difference in that blind's
     best hand score, the share where RAO's is higher, and the realized ratio beside the predicted r; unmatched,
-    null / no-hand, zero-denominator and tied counts printed apart.
+    null / no-hand / non-finite, tied and old-score-zero (ratio only) counts printed apart.
   - Runtime: R's seconds per game, and the RAO / AO worker seconds per game.
   - Blinds per arm, and RAO - AO deal-paired with a 95% interval: **descriptive only**. They feed Stage B's sizing,
     never a verdict.
@@ -247,21 +268,23 @@ call. rao_log rows = scoped AO exits; rao_track rows = swaps. Total engine steps
      than Stage B's per-copy 10% (one diagnostic copy may be thin). Why 10% pooled: if only a tenth of games change,
      an average +0.15 needs +1.5 blinds per exposed game, already a large per-game effect (an illustration, not a
      bound).
-  2. *Scorer failure:* (scorer_fail + preflight_fail + current_fail) / (pre-flighted pairs + current boards scored)
-     above **1%** (strict). Known ineligibility (section 3) is not a failure. Any invalid-evidence event above is
+  2. *Scorer failure:* (current_fail + preflight_fail + scorer_fail) / (current-board attempts + pre-flight attempts),
+     attempts counted whether they succeed or fail, above **1%** (strict). Zero attempts: not applicable (counts
+     printed). Known ineligibility (section 3) and `degenerate` are not failures. Any invalid-evidence event above is
      handled by the evidence gate, not here.
   3. *Upgrades undone:* **50% or more** of the bought jokers with at least 1 completed blind observed after the buy
-     (censored ones excluded and printed) are sold by the agent (not by R) within 1 completed blind. That is above
+     (censored ones excluded and printed; none eligible: not applicable) are sold by the agent (not by R) within 1
+     completed blind. That is above
      shop17's 30% for rule buys, and close to the "median held 1 blind" that makes the board change transient.
   4. *Prediction does not survive the next blind* (owner Round 22 Q13 by recommendation; definitions clarified by Sol
-     r1 MF6 before freeze): among **matched** first-swap pairs (section 3) with both scores present and unequal, at
+     r1 MF6 before freeze): among **matched** first-swap pairs (section 3) with both scores present, finite and unequal (zero included), at
      least 30 such pairs, RAO's best hand score is higher in **under 55%** (strict). Under 30, descriptive only. This
      is a continuation resource gate, not proof that R ranks boards no better than a coin: the recorded best hand
      depends on the policy and on when the blind ends.
 - **What passes:** valid evidence, none of the stop rules fired, plus a runtime price. Stage A's RAO - AO blinds are not evidence for or against
   the mechanism under LH (AO is not the reference). A mechanism change after Stage A (margin, exclusions, estimator)
   is a new spec: re-frozen, with a fresh diagnostic block.
-- **Cost:** AO 4.3 worker-s/game (`handoff.md:26`). R measured at 1.23 worker-s/game on AO games (section 9). RAO is
+- **Cost (provisional, pre-r1 estimator; the smoke re-measures):** AO 4.3 worker-s/game (handoff, shop20 section). R measured at 1.23 worker-s/game on AO games (section 9). RAO is
   about 5.5-6 s plus the execution. 900 games at W=12 is about **7 minutes** plus start-up; under 15 minutes with
   tails.
 
@@ -343,12 +366,15 @@ call. rao_log rows = scoped AO exits; rao_track rows = swaps. Total engine steps
      SellCard + BuyCard), a held Campfire (its XMult after the sale is in the scored board), a held Negative i
      (`neg_capacity`, not a failure), a copier never offered for sale, a Bull board's score rising with `a`.
   4. Atomicity and accounting: a forced buy refusal after the sale raises; a pre-flight failure plays nothing; a real
-     swap takes exactly 2 R steps and restores the scripted flag and cap; a no-op firing takes 0 steps and no policy
-     call; a forced scoring failure is counted, never scored by a fallback.
+     swap takes exactly 2 R steps, restores the scripted flag and leaves cap +2, base steps +2 and agent steps
+     unchanged until `play_seed` restores the cap at game end; a no-op firing changes none and makes no policy call;
+     forced current-board, pre-flight and replacement-scoring failures (including a non-finite value) are counted in
+     their own counters, never scored by a fallback, never `degenerate`.
   5. A null control: R with the margin at infinity gives games identical to AO on 5 deals.
   6. Checker fixture: valid evidence; failed pins, failed prefix, failed loophole and failed exposure, each with a
      negative CI and U < +0.15, each producing no substantive route; next-blind matched / unmatched / tied / null
-     examples; the rounding thresholds (45 of 450, 8 of 150) at equality.
+     examples and one zero-control pair (in the sign count, out of the ratio); failure-rate and retention denominators
+     at zero (not applicable); the rounding thresholds (45 of 450, 8 of 150) at equality.
 - **Smoke:** RAO and LH2RAOa4 on 10 non-panel deals (**976020-976029**; 976010-976019 are spent by this design pass)
   on shop13c_s1, through the production script, with timing.
 
@@ -410,8 +436,8 @@ call. rao_log rows = scoped AO exits; rao_track rows = swaps. Total engine steps
    selling a weak or stalled one (a small Flash Card, a Bull on a poor run). Recommend keeping it for the first test
    (conservative). Stage A logs how many candidates the classes reject (not how many of them would have passed; Sol
    r1 SF3); a re-freeze could value scalers at their current value.
-6. **$25 cash floor.** Alternatives: none (a >= 0), or shop C's crossing exception. Recommend $25: it keeps full
-   interest. In the design sample it removed 8 of 358 pairs, none of which passed the other tests.
+6. **$25 cash floor.** Alternatives: none (a >= 0), or shop C's crossing exception. Recommend $25: it keeps the
+   ordinary $5 interest bracket (not the higher cap after Seed Money / Money Tree). In the design sample it removed 8 of 358 pairs, none of which passed the other tests.
 7. **Free slot with money to spare: no buy.** This is not a replacement, and it happens on 2.4-4.1% of Ante 5 boards
    (`board_facts.md:75`). Recommend leaving it out.
 8. **Stage A stop thresholds (10% exposure, 1% scorer failure, 50% resold by the agent within 1 blind) and the
@@ -430,8 +456,8 @@ call. rao_log rows = scoped AO exits; rao_track rows = swaps. Total engine steps
   R calls neither (section 3).
 - **Sale side effects.** Covered by scoring the engine's post-trade state and by classes U, E and K (section 3 audit).
 - **Half swaps.** A buy can fail after a sale if the offer leaves the shop or its price changes. The pre-flight on a
-  throwaway game plus OH's raise covers it, but any raise invalidates the whole run; Stage A's stop rule 2 surfaces it
-  early.
+  throwaway game plus OH's raise covers it, but any raise invalidates the whole run; Stage A reads it as INVALID EVIDENCE
+  (section 4), early.
 - **Retention cannot be read from existing records.** Blind rows store keys, not sort ids (`blind_recorder.py:27`),
   and `af_sales` stores sales with the offers but not the purchase that replaced them (`fading_ban_rule.py:151-158`).
   R needs its own `rao_track`.
@@ -456,3 +482,20 @@ and the pinned engine source before it was applied (campaign log row `advisor`).
   exposure wording narrowed; retention by completed-blind counter with censoring and destruction apart.
 - Not changed: the handoff's "323 pairs, 1.24 s" figures are the nine-game m_a + m_b subset (Sol r1 Checked 6); section
   9's ten-game figures stand.
+
+### 12b. Sol plan review r2 (DISAGREE) and the fixes (16 Nov 2026)
+Report `rust_port/advisor/shop21_plan_sol_r2.md`: r1 MF1-3, SF1, SF3 closed; MF4-6, SF2, SF4 partly closed. The
+coordinator checked MF1 against `owner_habits_rule.py:393-404`, `rust_scripted_shop.py:1183-1195` and
+`balatro_wrappers.py:370-381` before applying it.
+- MF1 cap lifetime: R keeps its +1 per step for the whole game; only the scripted flag is restored in R's `finally`;
+  `play_seed` restores the cap (section 3 Execution; test 4). Supersedes r1's "cap restored after the swap".
+- MF2 failure contract: disjoint attempt and failure counters; current board attempted first and stops the firing on
+  failure; non-finite anything is a failure, only a finite `mean(old) <= 0` is `degenerate`; stop rule 2's denominator
+  is attempts; zero attempts not applicable.
+- MF3 rule 4 population: sign comparison on matched, present, finite, unequal pairs (zero included); the ratio only
+  where old > 0.
+- SF1 pad: R sets its `ShopBoard` instance's `_pad` from the first non-Stone card, keeping the pool order; test checks
+  the inert-pad requirement, not dict equality. SF2: invariance claim narrowed; `rust_view.adapt` bridge for
+  `structural_combos_v2`. SF3: stale "full interest", "stop rule 2 surfaces" and cost wording fixed. SF4: retention
+  counter named (`blinds_done`), zero denominators not applicable.
+- Added from r2 Checked 2: base invariants (empty hand/discard/play, empty `sim.pending_deck_bottom`) asserted.
