@@ -48,8 +48,11 @@ A steady win rate needs a better learned shop and economy.
 
 ## Setup
 
-Python 3.13 virtual environment at `.balatro/`, packages in `requirements.txt`. Run project
-code with `.balatro/bin/python`; nothing is installed globally.
+Home on both machines: `~/personal_projects/balatro_rl` (owner, 17 Nov 2026; `~/jru` is retired). Two Python 3.13
+setups, both git-ignored: `.venvs/py-rust023/` (current Rust engine, `requirements-rust.txt`, jackdaw installed from
+the local wheel in `.venvs/wheels/` so `engine_provenance()` reports `official: True`) for all current work, and
+`.balatro/` (`requirements.txt`, the old Python engine pin) only to reproduce pre-Rust results. Nothing is installed
+globally. Recipe and checks: `notes/decisions/disk/move_home.md`.
 
 ```bash
 uv venv .balatro --python 3.13 && uv pip install --python .balatro/bin/python -r requirements.txt
@@ -67,8 +70,9 @@ a GPU the project does not use). Both run everything on the CPU and give the sam
 Before a run or a panel, print `scripts/machine.py` and size `--workers` and concurrency from
 it: on the Linux box one training run already fills the cores, so seeds run one after the
 other, and 12 panel workers swapped. Code, data and notes move through git (commit, push,
-pull); `runs/`, `logs/` and `.claude/skills/` move with `scripts/sync_machines.sh`. Never copy
-`.balatro/` between machines. Details and measurements: `README.md` "Python environment and
+pull). Files git cannot carry (models, raw results) move over ssh with rsync from an explicit file list, never a
+whole-folder or deleting sync, and are checked by sha256 on arrival. No bundles. Never copy a Python setup between
+machines. Details and measurements: `README.md` "Python environment and
 the two machines" and `notes/decisions/linux_dev_box_audit.md`.
 
 ## Tests: the minimum, then run (owner, 14 Nov 2026)

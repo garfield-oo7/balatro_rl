@@ -1,3 +1,18 @@
+# Handoff (updated 17 Nov 2026 by the disk-review thread mcp:1c1e0b19)
+
+## Current: project home moved; NEW RUNS STILL PAUSED until the owner approves the next disk step
+- **Home on both machines: `~/personal_projects/balatro_rl`** (owner, 17 Nov 2026). This supersedes "single checkout
+  `~/jru/main`" below. Python: `.venvs/py-rust023/bin/python` (identical packages and engine binary to
+  `~/jru/venvs/py-rust023`). Job copies: clone-copy recipe into `jobs/<experiment>/` (`notes/decisions/disk/move_home.md`);
+  `archive/` will hold closed experiments. Both are git-ignored. Commit only from this home; `~/jru/main` is read-only
+  from now on.
+- **Sync:** GitHub for code, notes and data CSVs. Models and raw results go over ssh with rsync from an explicit list,
+  checked by sha256 on arrival. Never use a whole-folder or deleting sync. No bundles.
+- **Second copy done:** every model file that existed on only one machine is now on both, sha256 verified
+  (`notes/decisions/disk/backup/README.md`): Mac -> Linux `~/balatro_backup/from_mac/`, Linux -> Mac `~/balatro_backup/from_linux/`.
+- **Disk clean-up:** steps 2-8 approved in principle (`notes/decisions/disk/synthesis.md`). Each step goes to the owner with
+  its path list before anything is removed. "No cleanup of `~/jru`" below is lifted only step by step.
+
 # Handoff (updated 17 Nov 2026, about 04:30 SGT, by the shop21 owning Mac thread, close)
 
 ## Current: shop21 CLOSED: rule R (score-checked one-joker replacement, Antes 4-6) HELPS (+0.340 +/- 0.086) on the fixed shop13c finals; LH2RAOa4 is the reference; NEW RUNS PAUSED by the owner pending the disk-space review

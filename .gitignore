@@ -10,3 +10,6 @@ runs_*.log
 *.log
 native/third_party/
 native/target/
+.venvs/
+jobs/
+archive/
