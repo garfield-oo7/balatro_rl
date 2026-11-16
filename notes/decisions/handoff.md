@@ -1,23 +1,24 @@
-# Handoff (updated 16 Nov 2026, about 20:05 SGT, by the shop21 owning Mac thread)
+# Handoff (updated 17 Nov 2026, about 04:30 SGT, by the shop21 owning Mac thread, close)
 
-## Current: shop21 Stage B RUNNING (frozen plan, Stage A PASS); next = Stage B verdict, advisor round, write-up
-- **Plan:** `rust_port/shop21_plan.md` FROZEN (sha256 da8d17bd..., commit 992cc428; Sol plan r1 DISAGREE, r2 DISAGREE,
-  r3 AGREE; fixes in sections 12 and 12b). Campaign log: `jackdaw_rust_upgrade_campaign.tsv` (rows from 09:5xZ).
-- **Built:** `scripts/replacement_rule.py` (rule R), `scripts/shop21_check.py`, arms RAO / LH2RAOa4, guard
-  `--shop21-production A|B`, `tests/test_shop21.py`, pipeline `rust_port/shop21/results/pipeline.sh smoke|stageA|stageB`.
-  Two registry tests (test_shop09_versioning, test_shop10_registry) fail on main before shop21 too.
-- **Smoke** PASS (976020-976029, spent). **Stage A** PASS (933150-933299, spent): exposure 130/450, failures 0/8978,
-  undone 12/152, next blind R higher 102/126; descriptive RAO - AO +0.313 +/- 0.132; sizing N 450. Sol Stage A review
-  AGREE (`advisor/shop21_stageA_sol_r1.md`); readout v2 supersedes two descriptive numbers.
-- **Running:** Stage B, LH2AOa4 vs LH2RAOa4, copies s1-s3, deals 952000-952449 (now spent), 2,700 games, W=10, started
-  12:01Z (20:01 SGT) in `~/jru/shop21_work/run_b` (cp -c at faf52f4e), status `~/jru/shop21_work/stageB_status.txt`
-  (last line `Z ALLDONE` / `Z STOP`), expected end about 02:30-03:30 SGT 17 Nov. Rerunning the pipeline resumes.
-- **Heartbeat:** scheduled-task:d2e324f0-bbb7-4497-84e1-994428e7604a (2 h, bound to the owning thread).
-- **After Stage B:** copy `run_b/notes/decisions/rust_port/shop21/results/stageB` into main; verdict per plan section 5
-  (precedence: INVALID EVIDENCE, INSUFFICIENT EXPOSURE, then HELPS / HURTS / NMR); Sol result review; data rows,
-  notebook entry, results page, README; failure analysis; next hypothesis.
-- **Open (Sol Stage A SF4):** pad-inert fixture promised in plan test 3 not yet written.
-- **Machines / sync / Mac adaptations:** as in the section below (unchanged). Linux box: owner checks it by 23:00 SGT 16 Nov; if it returns, stop the old Linux shop21 thread mcp:72f2af83 before it pushes and reconcile any deals it reserved.
+## Current: shop21 CLOSED: rule R (score-checked one-joker replacement, Antes 4-6) HELPS (+0.340 +/- 0.086) on the fixed shop13c finals; LH2RAOa4 is the reference; NEW RUNS PAUSED by the owner pending the disk-space review
+- **Result** (fresh 952000-952449, 450 deals x 3 copies x 2 arms, 20:01-03:11 SGT, 7 h 10 min W=10): valid evidence,
+  exposure 132/120/123; **P = LH2RAOa4 - LH2AOa4 +0.340 +/- 0.086 (CI +0.254 to +0.426): HELPS**; per copy +0.280 /
+  +0.380 / +0.360; wins 44 vs 31 of 1,350 (descriptive). Sol result r1 AGREE, loophole review clean
+  (`advisor/shop21_eval_sol_r1.md`). Scope: test-time rule, three fixed copies, deal the unit, mean blinds.
+- Stage A (933150-933299, AO) PASS; plan `rust_port/shop21_plan.md` frozen da8d17bd (Sol plan r1/r2 DISAGREE, r3 AGREE).
+- Data `data/shop21_rao_952000/` (recorder `scripts/shop21_record.py`); write-up entry 61 `#shop21-board-replacement`,
+  Rust card shop21 table (main 9fbed694/4c5ecb83/22a33c4b), README f950cf1a/58060fd6; both URLs HTTP 200 with shop21.
+- **Owner pause (17 Nov about 01:15 SGT):** no new runs until the disk-space review in thread mcp:1c1e0b19-3a71-49b5-ba1a-ee4bc86dd083
+  (`notes/decisions/disk/`) is done and the owner has decided. Then Round 23 by recommendation.
+- **Next candidate (Sol next-pass view, hypothesis only):** a boss-aware replacement scorer vs unchanged LH2RAOa4 on fresh
+  deals (R scores a neutral Small Blind; R-arm games still end 334 + 355 times in Antes 5-6). Needs a new frozen plan.
+- **Open:** pad-inert fixture (plan test 3) not written; two registry tests (test_shop09_versioning, test_shop10_registry)
+  fail on main before shop21 too.
+- Deals spent by shop21: 976010-976029, 933150-933299, 952000-952449. Unseen: 922000-929999, 933300-940999, 944000-949999,
+  951800-951999, 952450-959999, 961000-969999, 971000-974999, 976030+ (976030-976039 allowed to reviewers, unused).
+- Machines: Mac `~/jru/shop21_work/{run,run_b}` (production copies) and `stageA_games_A_933150/`, `stageB_games_B_952000/`
+  (raw results): keep, read-only. `build`, `design`, `page_writeup`: scratch. Linux box back (ssh devbox), serves the
+  site from its main checkout. Heartbeat scheduled-task:d2e324f0 deleted at close. Sync, Mac adaptations: below.
 
 # Handoff (updated 16 Nov 2026 by the Mac T3 thread "Balatro RL: Mac status", mid-experiment hand-off at the owner's request)
 
