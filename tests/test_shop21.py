@@ -606,3 +606,5 @@ def test_checker_reads_real_games(model_flags):
     assert R["status"] in (c21.PASS, c21.STOP) and R["measures"]["copies"]["1"]["swaps"] >= 1
     assert R["measures"]["next_blind"]["first_swaps"] >= 1
     assert c21.text_a(R)
+    s = rsp.summarize(jobs[1])                                      # the panel's summary of an R arm
+    assert s["rao_swaps"] >= 1 and s["rao_games_swapped"] >= 1 and s["rao_firings"] == len(jobs[1]["rao_log"])

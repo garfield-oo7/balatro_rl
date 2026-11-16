@@ -502,7 +502,7 @@ def evaluate(d: dict[str, Any], *, sellable, hidden: bool, owns_stone: bool, dea
         row.update(best_passes=int(best["passes"]), sell_key=best["sell_key"], sell_index=best["i"],
                    sell_sid=best["sell_sid"], buy_key=best["buy_key"], buy_slot=best["slot"], buy_sid=best["buy_sid"],
                    cost=best["cost"], sell_value=best["sell_value"], a=best["a"], mean_old=round(m_old, 6),
-                   mean_new=round(best["mean_new"], 6), r=round(best["r"], 6), lb=round(best["lb"], 6),
+                   mean_new=round(best["mean_new"], 6), r=float(best["r"]), lb=float(best["lb"]),
                    wins=best["wins"])
     if passing:
         rec.choice = passing[0]
@@ -639,7 +639,7 @@ class Tracker:
                  visit=row["visit"], step=row["step"], blinds_done=blinds_done, next_blind_no=blinds_done + 1,
                  sold_key=p["sell_key"], sold_sid=p["sell_sid"], bought_key=p["buy_key"], bought_sid=p["buy_sid"],
                  cost=p["cost"], sell_value=p["sell_value"], a=p["a"], dollars_before=row["dollars"],
-                 r=round(p["r"], 6), lb=round(p["lb"], 6), bought_back=0, picked_back=0)
+                 r=float(p["r"]), lb=float(p["lb"]), bought_back=0, picked_back=0)
         self.track.append(t)
         self._open[p["buy_sid"]] = t
         self._sold.append(t)
