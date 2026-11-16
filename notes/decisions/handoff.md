@@ -1,3 +1,24 @@
+# Handoff (updated 16 Nov 2026, about 20:05 SGT, by the shop21 owning Mac thread)
+
+## Current: shop21 Stage B RUNNING (frozen plan, Stage A PASS); next = Stage B verdict, advisor round, write-up
+- **Plan:** `rust_port/shop21_plan.md` FROZEN (sha256 da8d17bd..., commit 992cc428; Sol plan r1 DISAGREE, r2 DISAGREE,
+  r3 AGREE; fixes in sections 12 and 12b). Campaign log: `jackdaw_rust_upgrade_campaign.tsv` (rows from 09:5xZ).
+- **Built:** `scripts/replacement_rule.py` (rule R), `scripts/shop21_check.py`, arms RAO / LH2RAOa4, guard
+  `--shop21-production A|B`, `tests/test_shop21.py`, pipeline `rust_port/shop21/results/pipeline.sh smoke|stageA|stageB`.
+  Two registry tests (test_shop09_versioning, test_shop10_registry) fail on main before shop21 too.
+- **Smoke** PASS (976020-976029, spent). **Stage A** PASS (933150-933299, spent): exposure 130/450, failures 0/8978,
+  undone 12/152, next blind R higher 102/126; descriptive RAO - AO +0.313 +/- 0.132; sizing N 450. Sol Stage A review
+  AGREE (`advisor/shop21_stageA_sol_r1.md`); readout v2 supersedes two descriptive numbers.
+- **Running:** Stage B, LH2AOa4 vs LH2RAOa4, copies s1-s3, deals 952000-952449 (now spent), 2,700 games, W=10, started
+  12:01Z (20:01 SGT) in `~/jru/shop21_work/run_b` (cp -c at faf52f4e), status `~/jru/shop21_work/stageB_status.txt`
+  (last line `Z ALLDONE` / `Z STOP`), expected end about 02:30-03:30 SGT 17 Nov. Rerunning the pipeline resumes.
+- **Heartbeat:** scheduled-task:d2e324f0-bbb7-4497-84e1-994428e7604a (2 h, bound to the owning thread).
+- **After Stage B:** copy `run_b/notes/decisions/rust_port/shop21/results/stageB` into main; verdict per plan section 5
+  (precedence: INVALID EVIDENCE, INSUFFICIENT EXPOSURE, then HELPS / HURTS / NMR); Sol result review; data rows,
+  notebook entry, results page, README; failure analysis; next hypothesis.
+- **Open (Sol Stage A SF4):** pad-inert fixture promised in plan test 3 not yet written.
+- **Machines / sync / Mac adaptations / Linux box:** as in the section below (unchanged).
+
 # Handoff (updated 16 Nov 2026 by the Mac T3 thread "Balatro RL: Mac status", mid-experiment hand-off at the owner's request)
 
 ## Current: shop21 PLAN DRAFTED, not frozen; next = Sol plan review r1 (not yet run), then freeze, build, smoke, Stage A
