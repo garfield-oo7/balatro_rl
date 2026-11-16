@@ -1,0 +1,146 @@
+{
+ "cells": {
+  "shop13c_s1+ov2+shopLH2AOa4": {
+   "agent": "shop13c_s1+ov2",
+   "arm": "LH2AOa4",
+   "copy": 1,
+   "failures": {
+    "loophole": [],
+    "pins": [],
+    "validity": []
+   },
+   "games": 450,
+   "identity_sha256": "b9e26eb451c5c84cfa5167dffe1c339c783b3ea7be431a4a09089774563505f5",
+   "model_sha256": "164f0d2cc0358cbb461d181a39eacd54ff9136a05db58c9041a531fd376eaa20",
+   "seconds": 45974.571489877184
+  },
+  "shop13c_s1+ov2+shopLH2RAOa4": {
+   "agent": "shop13c_s1+ov2",
+   "arm": "LH2RAOa4",
+   "copy": 1,
+   "failures": {
+    "loophole": [],
+    "pins": [],
+    "validity": []
+   },
+   "games": 450,
+   "identity_sha256": "e9134cbb903382f508f53fa0ecd113036a966e9c3d329d9f02cadd38401ceb5c",
+   "model_sha256": "164f0d2cc0358cbb461d181a39eacd54ff9136a05db58c9041a531fd376eaa20",
+   "seconds": 45857.13193403976
+  },
+  "shop13c_s2+ov2+shopLH2AOa4": {
+   "agent": "shop13c_s2+ov2",
+   "arm": "LH2AOa4",
+   "copy": 2,
+   "failures": {
+    "loophole": [],
+    "pins": [],
+    "validity": []
+   },
+   "games": 450,
+   "identity_sha256": "521453eaf900f29721cd82217d0c436e1dd505a940d4b58e31e76c5d55592d13",
+   "model_sha256": "e0a25f7e0112ce558d0700d635a9a056391ad1c06aceb923a2cbbd2e1e174d02",
+   "seconds": 40936.88029833301
+  },
+  "shop13c_s2+ov2+shopLH2RAOa4": {
+   "agent": "shop13c_s2+ov2",
+   "arm": "LH2RAOa4",
+   "copy": 2,
+   "failures": {
+    "loophole": [],
+    "pins": [],
+    "validity": []
+   },
+   "games": 450,
+   "identity_sha256": "6d835eebefb50df411c5eabe047de9fb0984b25c1b296ea33471449cce563a80",
+   "model_sha256": "e0a25f7e0112ce558d0700d635a9a056391ad1c06aceb923a2cbbd2e1e174d02",
+   "seconds": 41694.65724899783
+  },
+  "shop13c_s3+ov2+shopLH2AOa4": {
+   "agent": "shop13c_s3+ov2",
+   "arm": "LH2AOa4",
+   "copy": 3,
+   "failures": {
+    "loophole": [],
+    "pins": [],
+    "validity": []
+   },
+   "games": 450,
+   "identity_sha256": "8a69651a02057012f336cac68bb1a9116b7dc3a0558102726ffe860c4b180b70",
+   "model_sha256": "68de30e4347998cc0929ccb4fe9cd1202d3e400f49612e49aae8fd640087e7ce",
+   "seconds": 40765.833195292624
+  },
+  "shop13c_s3+ov2+shopLH2RAOa4": {
+   "agent": "shop13c_s3+ov2",
+   "arm": "LH2RAOa4",
+   "copy": 3,
+   "failures": {
+    "loophole": [],
+    "pins": [],
+    "validity": []
+   },
+   "games": 450,
+   "identity_sha256": "f1c08fb6fe471155930d88af0923694ceb75c3e34d8a106c91dffdf04cb84f08",
+   "model_sha256": "68de30e4347998cc0929ccb4fe9cd1202d3e400f49612e49aae8fd640087e7ce",
+   "seconds": 40011.2043319199
+  }
+ },
+ "copies": [
+  1,
+  2,
+  3
+ ],
+ "expected": {
+  "notes/decisions/rust_port/shop21/results/stageB/E21_B.json": "ed82bc4b51e64d13a16fb3979f485cd58b10d010e6dbd0d8ce71064928ea7fe9"
+ },
+ "gate_failures": {
+  "loophole": [],
+  "pins": [],
+  "prefix": [],
+  "validity": []
+ },
+ "gates": {
+  "loophole": true,
+  "pins": true,
+  "prefix": true,
+  "validity": true
+ },
+ "prefix": {
+  "1": {
+   "deals": 450,
+   "failures": 0,
+   "no_swap": 318,
+   "with_swap": 132
+  },
+  "2": {
+   "deals": 450,
+   "failures": 0,
+   "no_swap": 330,
+   "with_swap": 120
+  },
+  "3": {
+   "deals": 450,
+   "failures": 0,
+   "no_swap": 327,
+   "with_swap": 123
+  }
+ },
+ "results": [
+  {
+   "path": "/Users/garfield007/jru/shop21_work/stageB_games_B_952000/results.json",
+   "sha256": "9ef85cbe9015b93dfb853ca75e1c18b06cd5e49752dc47265ca02e9602e8f5b9"
+  }
+ ],
+ "seeds": [
+  952000,
+  952450
+ ],
+ "sizing": {
+  "notes/decisions/rust_port/shop21/results/stageA/sizing_record.json": "fa4eb6b77e127724e4d2ce4fecd878f5336948ac75f56f1abacbf6865d671fa8"
+ },
+ "stage": "B",
+ "status": "PASS",
+ "structure_failures": [],
+ "test_block": false,
+ "tool": "shop21_check validity"
+}
