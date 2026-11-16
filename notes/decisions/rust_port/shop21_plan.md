@@ -1,0 +1,362 @@
+# shop21 plan: a score-checked one-joker replacement at shop exit (fixed shop13c finals, obs v2, no training)
+
+Round 22 (`notes/decisions/owner_questions.md:849-863`, decided by recommendation). Source of the proposal: Sol's
+next-pass view (`rust_port/advisor/shop20_eval_sol_r1.md:45-55`). Motivating facts: `rust_port/shop20/board_facts.md`.
+Draft by the design sub-agent, 16 Nov 2026; not frozen. Design measurements: section 9 (scratch under
+`~/jru/shop21_work/design/`). Never a reward term: nothing is trained.
+
+## 1. Question and why it matters for the win rate
+**Question.** At the agent's own shop exit in Antes 4-6, does replacing one held joker with one joker on offer, chosen
+only when a whole-board score estimate says the new board is clearly stronger, raise mean blinds beaten for the fixed
+shop13c finals under the reference hand player LH2AOa4?
+
+**Why this one.** shop20 bounded nothing about hand play, but its facts point at the board: dying boards are full
+(95-98% hold 5 jokers) and hold money (median $63 at Ante 5 Small), yet score less (median board Mult surrogate 38.0
+against 47.5 for deep games) (`board_facts.md:65-79`). About two thirds of the score gap survives within a deal, while
+most of the money gap does not (`board_facts.md:257-275`). Deep boards hold more chips jokers and money-scaling jokers
+(Bull, Bootstraps, Stuntman), not only xMult (`board_facts.md:147-150, 241-242`), so AO's main-stage Mult surrogate
+alone (`joker_order_rule.py:1-35`) is the wrong objective for a replacement. A full board with idle cash can only
+improve by a sale and a purchase. The mechanism tests whether that cash, spent on a board a score check prefers,
+moves blinds.
+
+**How it differs from what was tried.**
+- *Shop C's swap* (`rust_scripted_shop.py:875-898`, margin 0.3 of the Boss target) played the whole shop. It sold
+  only its weakest joker (min `Valuation.remove`), scored at the current money, and kept a reserve. RAO keeps the
+  agent's own shop and adds one decision at its exit. It scores every (sellable joker x joker offer) pair on the board
+  as it would be after the trade, at the cash after the trade, from an order-free hand pool.
+- *OH / FSAO / OSAO* (`owner_habits_rule.py`) bought listed xMult keys whatever their net effect. The agent sold
+  67% of those purchases before the game ended (30% within one blind), against 23% of its own xMult buys
+  (`shop17/facts/diagnosis.md:113-120, 305-318`). RAO buys nothing by category; resale is measured (section 4).
+
+**No forecast.** No causal effect size follows from the board associations (Sol, `shop20_eval_sol_r1.md:49`). The
+plan sizes Stage B for a minimum effect of interest (+0.15), not for a predicted one.
+
+## 2. Design
+- **Agents:** shop13c_s1-s3 finals (+ov2), sha256 164f0d2c / e0a25f7e / 68de30e4 (full pins in
+  `shop20/results/out/pins.txt`), re-pinned at launch.
+- **Stage A arms (the network plays hands and shops; AO orders the jokers at exit):** `AO` (frozen, as in shop07-19) and `RAO` (AO plus the
+  replacement rule R, section 3; R fires first at the exit, then AO reorders the resulting board, then NextRound).
+- **Stage B arms:** `LH2AOa4` (frozen as shop20 ran it, `rust_scripted_shop.py:103`) and `LH2RAOa4` (identical plus R).
+  One change: R.
+- **Order:** spec frozen (this plan + Sol plan review) -> build and minimum tests -> Stage A (diagnostic, no verdict)
+  -> stop rules read -> Stage B sized from Stage A -> Stage B verdict.
+
+## 3. The replacement rule R (to FREEZE)
+**When.** In a `shop` phase with `round_resets.ante` in {4, 5, 6}, read as `jor.in_scope` reads it
+(`joker_order_rule.py:330-331`): the shop after the Ante 3 Boss is in, the shop after the Ante 6 Boss is out. At the
+agent's greedy NextRound, before AO; at most one firing per exit, so at most one pair per visit. Pack openings,
+blinds and the agent's other shop choices are untouched.
+
+**Opportunity.** Joker slots full (`len(jokers) >= joker_slots`) and at least one joker offer in `shop_jokers`
+(center `j_*`). A free slot is logged as `free_slot` and nothing is done (buying into a free slot is not this
+mechanism).
+
+**Candidate pairs (i, c).** Every held joker i whose SellJoker is legal in the base mask and whose key class may be
+sold (S or D, below), crossed with every joker offer c that is not Negative (a Negative offer needs no sale) and whose key class may be
+bought (S, C, G or N). Affordable: `spendable_dollars + sell_value(i) >= cost(c)` (`rust_shop_state.spendable_dollars`; Credit
+Card's bankrupt_at counts). **Cash after** `a = dollars + sell_value(i) - cost(c)`; the pair needs `a >= 25`. $25 is
+shop C's late-ante reserve (`rust_scripted_shop.py:209-213`) and the full-interest threshold. In the design sample,
+money at the scoped exits ran $19-137 (median $59), and 8 of 358 pairs fell below $25; none of those 8 passed the
+other two tests anyway (section 9).
+
+**Key classes (every one of the engine's 150 joker keys exactly once, inline here and pinned by a test against
+`rust_shop_state._centers()`; draft `~/jru/shop21_work/design/classes.py`). Default: a key is sold only if it is in
+S or D.** The estimator scores one hand at the start of a fresh round. A joker whose value it cannot see would
+look free to sell, so only classes whose value the board does see may be sold.
+- **S, score-visible and static: sold and bought (62).** j_joker j_greedy_joker j_lusty_joker j_wrathful_joker
+  j_gluttenous_joker j_jolly j_zany j_mad j_crazy j_droll j_sly j_wily j_clever j_devious j_crafty j_half j_stencil
+  j_misprint j_raised_fist j_fibonacci j_scary_face j_abstract j_even_steven j_odd_todd j_scholar j_blackboard
+  j_bloodstone j_arrowhead j_onyx_agate j_smiley j_walkie_talkie j_sock_and_buskin j_hack j_photograph j_baron
+  j_shoot_the_moon j_triboulet j_mime j_duo j_trio j_family j_order j_tribe j_seeing_double j_flower_pot
+  j_cavendish j_idol j_ancient j_stuntman j_baseball j_blueprint j_brainstorm j_swashbuckler j_drivers_license
+  j_steel_joker j_stone j_erosion j_blue_joker j_splash j_juggler j_hanging_chad j_pareidolia.
+- **C, cash-scaled: bought, never sold (2).** j_bull j_bootstraps. They are valued at the cash after the trade, but
+  their worth grows with future cash the board cannot see, and deep boards hold them (`board_facts.md:147-150`).
+- **G, growing: bought, never sold (23).** j_ride_the_bus j_green_joker j_trousers j_runner j_square j_wee j_hiker
+  j_constellation j_vampire j_hologram j_obelisk j_lucky_cat j_campfire j_throwback j_glass j_hit_the_road j_caino
+  j_yorick j_flash j_red_card j_castle j_fortune_teller j_supernova. Valued at their current value; buying one
+  undervalues it, which is the safe side. This is the board-facts SCALING list (`shop20_board_facts.py:67-70`,
+  unfrozen there) minus j_abstract, j_erosion and j_steel_joker (static given the board and deck, so in S),
+  j_madness and j_ceremonial (in U).
+- **N, combo enablers structural_combos does not model: bought, never sold (3).** j_four_fingers j_shortcut
+  j_smeared.
+- **D, overvalued at a round start: sold, never bought (7).** j_popcorn j_ice_cream j_gros_michel j_turtle_bean
+  j_selzer j_ramen (decaying) and j_banner (+chips per discard left, read at full discards).
+- **E, money rather than score: never sold, never bought (22).** j_golden j_credit_card j_delayed_grat j_egg
+  j_business j_faceless j_todo_list j_cloud_9 j_rocket j_gift j_reserved_parking j_mail j_to_the_moon j_satellite
+  j_matador j_trading j_ticket j_rough_gem j_vagabond j_diet_cola j_chaos j_astronomer. This is the board-facts ECON
+  list (`shop20_board_facts.py:63-65`) without j_bootstraps.
+- **R, round position or hands and discards: never sold, never bought (9).** j_acrobat j_dusk
+  (`rust_score.HANDS_LEFT_JOKERS`, `rust_score.py:82`), j_loyalty_card j_card_sharp j_mystic_summit j_burglar
+  j_drunkard j_merry_andy j_troubadour. In the design sample Loyalty Card read -0.43 to -0.50 and Mystic Summit
+  -0.39 to -0.47 as buys, artefacts of the fresh-round board.
+- **U, utility, makers and side effects: never sold, never bought (22).** j_mr_bones j_luchador j_invisible j_burnt
+  j_ring_master j_chicot j_perkeo j_oops j_space j_midas_mask j_sixth_sense j_seance j_superposition j_dna j_marble
+  j_certificate j_riff_raff j_cartomancer j_hallucination j_8_ball j_ceremonial j_madness. Ceremonial Dagger and
+  Madness destroy other jokers.
+- Also never sold: eternal jokers (none at White Stake; checked anyway).
+- A joker R bought earlier is an ordinary held joker. R may sell it at a later visit if its class allows; such a
+  sale is logged `sold_by = R` and does not count as the agent undoing R.
+- **Before the freeze,** the build audits every S and D key's sale and buy in the engine source for side effects (a
+  sale that triggers something, as Luchador and Invisible Joker do). Any key it moves goes to U, with file:line. The
+  classes are this draft's judgment from the game rules, not measured.
+
+**Estimator (deterministic per deal and visit, no peeking).**
+- The pool is the snapshot's deck + hand + discard (at a shop the hand and discard are empty), debuffs cleared, face
+  up. This is `Valuation.__init__` (`rust_scripted_shop.py:251-256`), **sorted by `lookahead_hand_rule.canonical_key`**
+  (`lookahead_hand_rule.py:83-88`), so the samples depend only on the public deck composition and (deal, visit). The
+  live deck order is never read; unsorted, a fixed permutation of the live order would correlate with it.
+- **32 samples** (N_HANDS, `rust_scripted_shop.py:187`): `np.random.default_rng(deal x 100 + visit)`, with `visit` the
+  controller's visit index (OH's seed, `owner_habits_rule.py:508-520`). Each sample takes the first `hand size` cards of
+  a permutation, `max_size = min(pool, hand_size + 6)` as in Valuation.
+- Board RNG `NOPEEK{seed_base + k}` with `seed_base = ((deal x 100 + visit) mod 10^6) x 1000`, built from the seed
+  string alone (`rust_score.fresh_rng`). The live RNG is never read, and the global generators are asserted unchanged
+  (`rss.isolation_state`).
+- **Board score** per sample: the highest `preview_play` total over `structural_combos` of the sampled hand on a
+  `rust_score.ShopBoard`. That board is the neutral Small Blind at the start of a round with full hands and discards
+  (`rust_score.py:973-1031`). It is the whole engine score: chips and Mult, per-card, held-in-hand, xMult, editions
+  and copiers.
+- **Board composition and order.** The current board as held, re-ordered into AO's target order
+  (`joker_order_rule.target`), because AO runs right after R. The replacement board is the held jokers minus i, plus c
+  (`added_to_deck`), also in AO's target order. A board AO leaves alone (`noop_reason`) keeps its order, with c last.
+- **Hand size and odds:** `rust_shop_state.size_of` without i, then `passives(..., add=True, fallback=False)` for c.
+  A `PassivesError` or `PadRouteError` drops the pair and counts it (`scorer_fail`). Shop C's silent fallback
+  (`rust_shop_state.py:553-558`) is not used.
+- **Cash term.** Each board is scored with `game.dollars` set to that board's cash: current dollars for the current
+  board, `a` for the replacement. The edit goes through the `control` hook of `ShopBoard.best` (`rust_score.py:1025,
+  1028`). Bull and Bootstraps therefore see the money after the trade. Measured: one Bull sample went 2,590 -> 6,290
+  -> 17,390 and one Bootstraps sample 2,590 -> 3,990 -> 8,190 at $0 / $50 / $200 (section 9). Interest is protected by
+  the $25 floor. No other dollar value is added: no exchange rate, no projected income.
+
+**Decision.** Per pair, `old_k`, `new_k` for k = 1..32 on the same samples and seeds; `d_k = new_k - old_k`.
+A pair **passes** when all three hold:
+1. relative gain `r = mean(new) / mean(old) - 1 >= 0.15`;
+2. paired lower bound `mean(d) - 2.33 x sd(d) / sqrt(32) > 0` (one-sided 99%; it guards against picking the luckiest
+   of up to about 10 pairs);
+3. `a >= 25`.
+
+Among passing pairs, the highest `mean(new)` is executed. Ties go to the higher lower bound, then the lower held
+index i, then the lower offer slot. No passing pair: nothing happens (`no_pass`), and AO and NextRound go ahead as in
+the control arm.
+
+**Execution (atomic).**
+- Under `RunWrapper.scripted`, OH's executor pattern (`owner_habits_rule.py:368-470`): the inner step cap is raised
+  by one per step and the entries are matched on the base mask.
+- **Pre-flight:** on a throwaway `Game` built from the snapshot (`rust_score.game_from_dict`), step SellCard(i) and
+  then BuyCard(c's slot after the sale, re-found by sort_id). Assert that both are accepted and that the resulting
+  board holds c's sort_id and not i's. Isolation is asserted around the pre-flight. A failed pre-flight cancels the
+  pair (`preflight_fail`, counted) and nothing is played.
+- Live: SellJoker(i); re-read the table and mask; re-find c by sort_id; assert BuyCard legal; BuyCard. No policy
+  call comes between the two steps. **A buy refused after a sale on the live game raises.** The run is invalid, as
+  in OH (`owner_habits_rule.py:465-468`); there are no half swaps. Afterwards: c's sort_id is on the board, dollars
+  equal `a` exactly, and no step ended the episode.
+- Then AO fires on the new board (one firing), and NextRound is re-resolved from the final table with no policy
+  call.
+
+**Log (`rao_log`, one row per firing in scope).** seed, ante, visit, step, blinds_done, dollars, n_jokers, slots,
+n_offers, n_pairs (legal / affordable / excluded by class / scorer_fail), and, for the best pair, sell key, buy key,
+cost, sell value, `a`, mean(old), mean(new), r, lower bound, wins out of 32. Also outcome (`free_slot`, `no_offer`,
+`no_pass`, `preflight_fail`, `swap`), seconds, and the state hash after each step.
+
+**Retention tracker (`rao_track`, one row per executed swap).**
+- The bought joker followed by sort_id: blinds held; sold by the agent in a shop (visit, blinds after the buy) or
+  during a blind; on the board at game end.
+- The sold joker's key. Whether the agent buys the same key back later.
+- At the next blind (the first blind after the swap): its outcome and its hands' chips x Mult from `hands.csv`, so the
+  predicted r can be set beside the realized next-blind score. The first swap's next blind is paired with the
+  control arm's same blind on the same deal and copy, because the games are identical up to that swap (section 6).
+
+## 4. Stage A: capped AO diagnostic (no verdict)
+- **Block:** reserved deals **933150-933299** (Round 22 Q3), 150 deals x 3 copies x {AO, RAO} = **900 games**, greedy.
+  Never used for Stage B.
+- **Measures:**
+  - Firings in scope per game, and opportunities (full board + offer) per firing.
+  - Pairs legal, affordable and excluded (by class), scorer_fail and preflight_fail.
+  - Swaps executed per game, and the share of games with at least one swap, per copy.
+  - r and the lower bound of executed swaps. The top 20 sold and bought keys.
+  - Retention, counting **agent sales only**: R may later sell its own purchase in another swap, and `rao_track`
+    records `sold_by` (agent shop / agent in blind / R).
+    - The bought joker sold by the agent within 1 blind and within 3 blinds, and held to the end.
+    - Baselines: 30% / 52% / 33% for OSAO rule buys (`shop17/facts/diagnosis.md:313`), and 4% / 11% / 60% for the
+      agent's own shop buys of non-xMult keys (`diagnosis.md:310`). R buys any key, so the second row is the right
+      comparator.
+  - Next-blind check (descriptive): on first-swap games, the RAO - AO difference in that blind's best hand score, the
+    share where RAO's is higher (ties counted apart), and the realized ratio beside the predicted r.
+  - Runtime: R's seconds per game, and the RAO / AO worker seconds per game.
+  - Blinds per arm, and RAO - AO deal-paired with a 95% interval: **descriptive only**. They feed Stage B's sizing,
+    never a verdict.
+- **Stop rules (written before data; any one stops shop21 before Stage B and goes to the owner with a diagnosis):**
+  1. *Negligible exposure:* fewer than **10%** of RAO games have an executed swap, pooled over the three copies
+     (under 45 of 450), or any copy is under 5%. Why 10%: even +1 blind in every exposed game would dilute below
+     the +0.15 minimum effect.
+  2. *Scorer failure:* scorer_fail + preflight_fail above **1%** of the affordable pairs, or any isolation assertion,
+     refused live buy, masked action, dead end or truncation (each is also invalid).
+  3. *Upgrades undone:* **50% or more** of the bought jokers are sold by the agent (not by R) within 1 blind. That is
+     above shop17's 30% for rule buys, and close to the "median held 1 blind" that makes the board change transient.
+  - **Proposed addition, for the owner** (Round 22 Q2 named only the three conditions above):
+    4. *Prediction does not survive:* among first-swap games where the two arms' next-blind best hand scores differ
+       (ties excluded, at least 30 such games), RAO's is higher in **under 55%**. R's ranking would then be no better
+       than a coin at the very next blind. Under 30 untied games, it stays descriptive. If the owner declines rule 4,
+       it is reported as a descriptive line only.
+- **What passes:** none of the stop rules fired, plus a runtime price. Stage A's RAO - AO blinds are not evidence for or against
+  the mechanism under LH (AO is not the reference). A mechanism change after Stage A (margin, exclusions, estimator)
+  is a new spec: re-frozen, with a fresh diagnostic block.
+- **Cost:** AO 4.3 worker-s/game (`handoff.md:26`). R measured at 1.23 worker-s/game on AO games (section 9). RAO is
+  about 5.5-6 s plus the execution. 900 games at W=12 is about **7 minutes** plus start-up; under 15 minutes with
+  tails.
+
+## 5. Stage B: confirmation under the reference hand player
+- **Block:** never-played deals from the unseen list (`handoff.md:37`, unseen 951800-959999). **952000-952999** is reserved for Stage B
+  (1,000 deals; only the first N are played, N from below). Not 933150-933299.
+- **Arms:** LH2AOa4 vs LH2RAOa4, all three copies, greedy.
+- **Primary P = LH2RAOa4 - LH2AOa4**, mean blinds beaten, deal-paired. Per deal, the mean over the three copies of the
+  arm difference; P is the mean over the N deals; 95% half-width `1.96 x sd / sqrt(N)` (shop20's rule,
+  `shop20_plan.md:33-35`).
+- **Verdict:**
+  - HELPS = lower end above 0, gates PASS, exposure met, loophole review clean.
+  - HURTS = upper end below 0.
+  - Otherwise NO MEASURED READING.
+  - Per-copy differences printed beside.
+  - Scope: a test-time change on three fixed copies; the deal is the unit.
+- **Exposure gate:** in every copy, at least 10% of the N games have an executed R swap (the Stage A threshold). A miss
+  blocks HELPS / HURTS.
+- **Sizing (fixed before Stage A data):**
+  - `s_A` = sd over the 150 deals of the deal-mean RAO - AO difference.
+  - `s_plan = max(s_A x sqrt(149 / chi2_0.20,149), 1.109)`, the 80% upper confidence bound of s_A, floored at
+    shop20's a4 - LH2AO sd (`shop20_plan.md:112`).
+  - `N = ceil(7.85 x s_plan^2 / 0.15^2)`: 80% power for +0.15 at two-sided 5%. Rounded up to a multiple of 50,
+    minimum 400, maximum 1,000.
+  - N = 430 at s_plan = 1.109, 785 at 1.5. If the formula asks for more than 1,000, the owner decides before anything
+    is played.
+  - Stage A's blind means are not used for anything but s_A.
+- **Cost:**
+  - LH2AOa4 96.1-100.8 worker-s/game (`shop20_plan.md:124`). R adds about 1.2 s/game on AO games (section 9), about
+    1.3% of an a4 game. Under LH the board path differs, so it is re-measured in the smoke.
+  - About 100 s x 6 games per deal / 12 workers = **50 s of wall time per deal at W=12**: 450 deals is about 6.3 h,
+    800 deals about 11.1 h, plus tails (shop20 ran 9.8 h against 8.7 h estimated).
+- **Routes (fixed before data):**
+  - HELPS: R becomes part of the reference shop rule for the fixed agents (LH2RAOa4).
+  - HURTS or NMR with the upper end below +0.15: the one-pair replacement at this margin is bounded on these finals.
+    Board work turns to another mechanism (a resource decision; other replacement rules are not shown exhausted).
+  - NMR otherwise: recorded, not rerun without a new reason.
+
+## 6. Controls and validity
+- **Prefix identity (strong form).** R's scoring is read-only (isolation asserted), so the two arms are identical
+  until R's first executed swap, not just until the first Ante 4 exit.
+  - The checker compares the keyed, complete blind rows (all fields, entry and end boards) before the blind that
+    follows the first executed swap.
+  - **Games with no executed swap must be identical to the control end to end:** runs.csv row without the rule
+    fields, every blind row, and the step count.
+  - Games that end before Ante 4 need no R row.
+- **Pins:** model sha256, engine wheel, obs v2 digest, the R config hash (margin, z, samples, reserve, exclusion
+  lists, seeds), and the AO / LH2AOa4 identities equal to shop17's / shop20's.
+- **Validity:** each deal once per cell. No masked actions, no dead ends, no truncation. Every R step legal and
+  outside the step cap. Rule steps equal rao_log rows. Every executed swap leaves `a` dollars and c on the board.
+- **Loophole review:** blinds from the blind rows match runs.csv; no game above 24; every win has 24; Mr. Bones saves
+  listed. Descriptive: the number of swaps with `a > dollars` (sale value above the price). The design sample had
+  23 such pairs scored and none passed.
+- **Obelisk tracking line** in every readout (standing owner item; no build).
+- **Wins** per arm printed, descriptive.
+
+## 7. Build and tests (minimum list, `notes/minimum_tests.md`)
+- **Code** (no `native/`, no observation change, so no clean-clone regression):
+  - `scripts/replacement_rule.py`: R, its config and digest, exclusions, estimator, pre-flight, executor, `rao_log`,
+    `rao_track`.
+  - Arms `RAO`, `LH2RAOa4` in `rust_scripted_shop.ARMS`, with R wired before AO in `_play_seed`. Streams
+    `rao_log` / `rao_track` in `rust_shop_panel`.
+  - A production guard for 933150-933299 and 952000-952999 (pattern: `--shop20-production`, `rust_scripted_shop.py:
+    118-145`).
+  - The readout `scripts/shop21_check.py`: Stage A measures and stop rules; Stage B P, exposure, validity, prefix,
+    loophole and Obelisk. Its validity uses structured fields and an explicit blinds <= 24 check (Sol's should-fix 3
+    on shop20, `shop20_eval_sol_r1.md:15`).
+- **Tests** (once, on the Mac, at the final code):
+  1. The key classes cover every engine joker key exactly once.
+  2. Estimator determinism. The same (deal, visit) gives the same choice; a shuffled live deck order gives the same
+     choice (no peeking).
+  3. Cash edit: a Bull board's score rises with `a`.
+  4. Atomicity: a forced buy refusal after the sale raises. A pre-flight failure plays nothing.
+  5. A null control: R with the margin at infinity gives games identical to AO on 5 deals.
+  6. Checker: a short fixture.
+- **Smoke:** RAO and LH2RAOa4 on 10 non-panel deals (**976020-976029**; 976010-976019 are spent by this design pass)
+  on shop13c_s1, through the production script, with timing.
+
+## 8. Deals
+- Spent before shop21: `handoff.md:35-37`.
+- Spent by this design pass: **976010-976019** (shadow scoring on AO, section 9).
+- Reserved: **933150-933299** (Stage A), **952000-952999** (Stage B), 976020-976029 (smoke).
+- None has been played by shop21 except 976010-976019.
+
+## 9. Design measurement (shadow R on plain AO, no swap executed; 16 Nov 2026)
+- **Setup.** Script `~/jru/shop21_work/design/measure.py` wraps `jor.fire`. At each AO firing in Antes 4-6 it scores
+  the current board and every affordable non-Negative pair as in section 3, then lets AO play on unchanged (isolation
+  asserted). Not applied: the key classes, the $25 floor and pre-flight; the floor appears below only as a filter.
+  - Setup: shop13c_s1+ov2, arm AO, deals 976010-976019, 2 processes, Mac.
+  - Model read from the read-only `~/jru/shop20_work/run` (sha256 164f0d2c...).
+  - Raw rows: `m_976010.jsonl`, `m_a.jsonl`, `m_b.jsonl`; summary `summarize.py`.
+- **Overhead:** 12.3 s of R over 10 games = **1.23 s per AO game** (1 copy, 2 processes, not a W=12 figure). A scored
+  visit costs 0.251 s on average (max 0.434 s); 11.0 s of it is board scoring, 1.1 s hand-size passives.
+  - Including model load, the two processes took 19.2 s for 5 games and 18.9 s for 4 games.
+- **Opportunity (descriptive, 10 deals, one copy, no exclusions):**
+  - 70 AO firings in Antes 4-6 (money $19-137, median $59): 66 had a full board, 49 a full board and a joker offer.
+  - 358 affordable pairs were scored: 0 scorer failures, 0 unaffordable, 0 Negative.
+  - With r >= 0.15, the lower bound and a >= $25: 14 pairs pass, in 5 of 70 firings in 4 of 10 games. With r >= 0.25:
+    3 firings in 2 games.
+  - Shadow counts overstate later visits slightly: after a real swap the game diverges.
+- **Bull / Bootstraps cash edit** (`bullcheck.py`, deal 976010, first Ante 4 exit, joker 0 replaced): Bull totals
+  [2738, 2590, 3838] at $0, [6438, 6290, 7638] at $50 and [17538, 17390, 19038] at $200 on three samples. Bootstraps
+  [2738, 2590, 3838] / [4218, 3990, 5858] / [8658, 8190, 14076]. The edit reaches both.
+- **What the sample shows about the estimator:**
+  - The top passing pairs sell flat or suit jokers (Smiley, Half, Odd Todd, Pareidolia, Swashbuckler) for Clever,
+    Abstract or Fibonacci.
+  - One Bootstraps -> Clever pair passed at a = $29, and sales of Green Joker and Abstract passed. Classes C and G now
+    block those sales (Abstract is in S, so its sale stays allowed). One Half -> Popcorn passed; class D now blocks
+    that buy.
+  - With the key classes applied to the passing list: 4 firings in 3 of 10 games (976010 twice, 976012, 976018).
+  - The overhead above scored every affordable pair, without exclusions, so it is an upper figure for R as specified.
+  - Loyalty Card and Mystic Summit read as large losses: class R's artefacts.
+  - A one-hand, no-discard sample favours jokers keyed to common hands (Two Pair, Pair) over those that need discards
+    to reach (Flush, Straight). This is a known bias of the estimator; see open question 3.
+
+## 10. Open questions (judgment calls in the spec; recommendation first)
+1. **Margin r >= 0.15 plus the 99% paired bound.** Alternatives: 0.10 or 0.25. In the design sample, 0.10 / 0.15 /
+   0.25 pass in 5 / 5 / 3 of 70 firings (before exclusions). Recommend 0.15. It sits halfway, it cuts small, noisy
+   gains that the agent may undo, and Stage A's exposure stop rule catches it if it is too strict.
+2. **Samples: 32.** This is shop C's count, at 0.25 s per scored visit. 64 would halve the variance (the bound's
+   width shrinks by about 30%) at twice the cost, still about 2.5% of an a4 game. Recommend 32 for Stage A. Raise it
+   only by a re-freeze, never after seeing blinds.
+3. **Estimator: one hand at the start of a round, no discards** (Valuation stage 1). It undervalues jokers that need
+   discards (Flush, Straight) and round-position jokers; class R removes the worst. The alternatives are stage 2 sequences
+   (`rust_score.BoardSequence`, 3 rounds x 3 hands with round ends, so money flow and scaling are seen) or LH-style
+   draws with discards. Both cost several times more and add code. Recommend stage 1 with exclusions; a richer
+   estimator is a separate spec if Stage A shows the prediction failing (stop rule 4).
+4. **Board order: score both boards in AO's target order.** The alternative is held order with c last. Recommend AO
+   order, because AO runs right after R and the comparison is then between the boards that will actually play.
+5. **Growing jokers (class G) and Bull / Bootstraps (class C) never sold.** This protects them, but also blocks
+   selling a weak or stalled one (a small Flash Card, a Bull on a poor run). Recommend keeping it for the first test
+   (conservative). Stage A logs how many otherwise
+   passing pairs G and C remove; if that is most of them, a re-freeze can value scalers at their current value.
+6. **$25 cash floor.** Alternatives: none (a >= 0), or shop C's crossing exception. Recommend $25: it keeps full
+   interest. In the design sample it removed 8 of 358 pairs, none of which passed the other tests.
+7. **Free slot with money to spare: no buy.** This is not a replacement, and it happens on 2.4-4.1% of Ante 5 boards
+   (`board_facts.md:75`). Recommend leaving it out.
+8. **Stage A stop thresholds (10% exposure, 1% scorer failure, 50% resold by the agent within 1 blind) and the
+   proposed rule 4 (55% next-blind win, at least 30 untied games).** Recommend as written, rule 4 included. The owner or Sol may tighten the 50%: shop17's rule buys were 30%.
+
+## 11. Risks seen in the code
+- **The live deck order must never reach the samples.** `Valuation` permutes indices of the snapshot's deck order
+  (`rust_scripted_shop.py:251-262`). With a fixed seed, a sample is then a function of the live order. R sorts the
+  pool canonically first; test 2 in section 7 guards it.
+- **The money edit is per board.** `ShopBoard.board_dict` copies the live `game` section, so dollars are the
+  current ones (`rust_score.py:1017`). `Valuation._control` is one hook per Valuation, and its cache key omits dollars
+  (`rust_scripted_shop.py:305-313`). R must call `ShopBoard.best(..., control=...)` per board (as `measure.py` does)
+  or key the cache on cash. Reusing `Valuation.swap` would score the replacement at the current cash.
+- **Silent fallbacks.** `passives` falls back silently by default (`rust_shop_state.py:553-558`). R calls it with
+  `fallback=False`.
+- **Half swaps.** A buy can fail after a sale if the offer leaves the shop or its price changes. The pre-flight on a
+  throwaway game plus OH's raise covers it, but any raise invalidates the whole run; Stage A's stop rule 2 surfaces it
+  early.
+- **Retention cannot be read from existing records.** Blind rows store keys, not sort ids (`blind_recorder.py:27`),
+  and `af_sales` stores sales with the offers but not the purchase that replaced them (`fading_ban_rule.py:151-158`).
+  R needs its own `rao_track`.
+- **Prefix identity depends on read-only scoring.** Anything R does to an RNG breaks the strong form in section 6, so
+  isolation is asserted at every firing (`rss.isolation_state`, `rust_scripted_shop.py:1094`).

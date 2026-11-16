@@ -861,3 +861,17 @@ LH2AOa4 is the reference hand player), `rust_port/shop20/board_facts.md`, Sol's 
 | 3 | Diagnostic block | **933150-933299 (unseen), reserved now** | As recommended |
 | 4 | Training | **None in shop21** | As recommended |
 | 5 | Obelisk (standing owner item) | **No build; the tracking line in every readout** | As recommended |
+
+Round 22 spec questions (shop21 plan draft section 10), decided by recommendation (16 Nov 2026, about 18:30 SGT; owner
+may overrule before the freeze):
+
+| # | Question | Rule taken |
+|---|---|---|
+| 6 | Margin | Relative whole-board gain >= 0.15 and a one-sided 99% paired lower bound > 0, with the $25 cash floor |
+| 7 | Samples | 32 public-hand samples; changed only by re-freezing, never after blinds are seen |
+| 8 | Estimator | One best hand per sample at round start, with key classes; a richer estimator only as a new spec |
+| 9 | Board order | Scored in AO's order (AO runs right after) |
+| 10 | Never-sell set | Growing jokers, Bull and Bootstraps are never sold in the first test; Stage A counts the trades this blocks |
+| 11 | Cash floor | $25 after the trade |
+| 12 | Free slot | No buy into a free slot (not a replacement) |
+| 13 | Stage A stop rule 4 | Added: the bought board's next-blind best hand beats the control's in >= 55% of >= 30 untied games |
