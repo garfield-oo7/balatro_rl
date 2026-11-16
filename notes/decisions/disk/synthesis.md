@@ -198,3 +198,11 @@ a backup.
 
 *Estimates rest on two gzip samples, B's sampled data match and A's retention ceiling; each action re-measures its
 own paths before anything is removed.*
+
+## Owner decision (17 Nov 2026, about 02:45 SGT)
+
+Approved all eight clean-up steps and the four process changes, to run after shop21 Stage B closes. No fixed size
+target on the Mac: the concern is repeated data and bundle transfers. Proposed by the owner: retire `~/jru` as the
+working home and move back to `~/personal_projects/balatro_rl` on the Mac (same path as Linux); code, notes and CSVs
+through GitHub; files git cannot carry (models, raw results) through ssh. Open: where the second copy lives (no
+external drive connected), and whether job copies live inside the project.
