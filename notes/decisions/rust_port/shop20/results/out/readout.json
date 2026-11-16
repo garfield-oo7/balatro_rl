@@ -1,0 +1,337 @@
+{
+ "bound": 0.15,
+ "copies": [
+  1,
+  2,
+  3
+ ],
+ "descriptive": {
+  "1": {
+   "LH2AO": {
+    "ante4_boss": {
+     "beaten": 607,
+     "reached": 702
+    },
+    "games": 800,
+    "games_changed_at_ante4": 0,
+    "lh_changed": {
+     "ante4": 0,
+     "ante5plus": 8152
+    },
+    "lh_decisions": {
+     "ante4": 0,
+     "ante5plus": 12245
+    },
+    "lh_seconds_per_game": 72.23593875,
+    "lh_stepped_aside": 1142,
+    "mean_blinds": 14.715,
+    "mr_bones_saves": 3,
+    "seconds_per_game": 77.2001294681849,
+    "wins": 10,
+    "wins_deals": [
+     951061,
+     951120,
+     951230,
+     951351,
+     951464,
+     951485,
+     951486,
+     951498,
+     951605,
+     951766
+    ]
+   },
+   "LH2AOa4": {
+    "ante4_boss": {
+     "beaten": 637,
+     "reached": 704
+    },
+    "games": 800,
+    "games_changed_at_ante4": 705,
+    "lh_changed": {
+     "ante4": 3292,
+     "ante5plus": 8439
+    },
+    "lh_decisions": {
+     "ante4": 5172,
+     "ante5plus": 12667
+    },
+    "lh_seconds_per_game": 95.74606625,
+    "lh_stepped_aside": 1663,
+    "mean_blinds": 14.855,
+    "mr_bones_saves": 4,
+    "seconds_per_game": 100.76612541473791,
+    "wins": 10,
+    "wins_deals": [
+     951061,
+     951086,
+     951120,
+     951230,
+     951351,
+     951464,
+     951486,
+     951498,
+     951605,
+     951766
+    ]
+   }
+  },
+  "2": {
+   "LH2AO": {
+    "ante4_boss": {
+     "beaten": 616,
+     "reached": 705
+    },
+    "games": 800,
+    "games_changed_at_ante4": 0,
+    "lh_changed": {
+     "ante4": 0,
+     "ante5plus": 7557
+    },
+    "lh_decisions": {
+     "ante4": 0,
+     "ante5plus": 12043
+    },
+    "lh_seconds_per_game": 68.32902125,
+    "lh_stepped_aside": 952,
+    "mean_blinds": 14.8725,
+    "mr_bones_saves": 2,
+    "seconds_per_game": 72.90412073291256,
+    "wins": 8,
+    "wins_deals": [
+     951128,
+     951135,
+     951157,
+     951266,
+     951315,
+     951344,
+     951351,
+     951452
+    ]
+   },
+   "LH2AOa4": {
+    "ante4_boss": {
+     "beaten": 648,
+     "reached": 708
+    },
+    "games": 800,
+    "games_changed_at_ante4": 700,
+    "lh_changed": {
+     "ante4": 2971,
+     "ante5plus": 8141
+    },
+    "lh_decisions": {
+     "ante4": 4983,
+     "ante5plus": 12823
+    },
+    "lh_seconds_per_game": 92.82162125,
+    "lh_stepped_aside": 1441,
+    "mean_blinds": 15.09625,
+    "mr_bones_saves": 2,
+    "seconds_per_game": 97.52382730468845,
+    "wins": 10,
+    "wins_deals": [
+     951128,
+     951135,
+     951157,
+     951266,
+     951315,
+     951344,
+     951351,
+     951452,
+     951498,
+     951530
+    ]
+   }
+  },
+  "3": {
+   "LH2AO": {
+    "ante4_boss": {
+     "beaten": 620,
+     "reached": 687
+    },
+    "games": 800,
+    "games_changed_at_ante4": 0,
+    "lh_changed": {
+     "ante4": 0,
+     "ante5plus": 8026
+    },
+    "lh_decisions": {
+     "ante4": 0,
+     "ante5plus": 12230
+    },
+    "lh_seconds_per_game": 70.15606875,
+    "lh_stepped_aside": 1077,
+    "mean_blinds": 14.9675,
+    "mr_bones_saves": 3,
+    "seconds_per_game": 74.85024251869909,
+    "wins": 22,
+    "wins_deals": [
+     951017,
+     951061,
+     951120,
+     951140,
+     951152,
+     951153,
+     951167,
+     951315,
+     951317,
+     951332,
+     951545,
+     951572,
+     951600,
+     951612,
+     951615,
+     951628,
+     951650,
+     951665,
+     951723,
+     951749,
+     951783,
+     951795
+    ]
+   },
+   "LH2AOa4": {
+    "ante4_boss": {
+     "beaten": 631,
+     "reached": 696
+    },
+    "games": 800,
+    "games_changed_at_ante4": 700,
+    "lh_changed": {
+     "ante4": 3114,
+     "ante5plus": 8208
+    },
+    "lh_decisions": {
+     "ante4": 4858,
+     "ante5plus": 12556
+    },
+    "lh_seconds_per_game": 91.30990125,
+    "lh_stepped_aside": 1429,
+    "mean_blinds": 15.085,
+    "mr_bones_saves": 3,
+    "seconds_per_game": 96.06525891323079,
+    "wins": 22,
+    "wins_deals": [
+     951140,
+     951152,
+     951153,
+     951167,
+     951315,
+     951332,
+     951545,
+     951572,
+     951600,
+     951612,
+     951615,
+     951628,
+     951650,
+     951654,
+     951665,
+     951698,
+     951723,
+     951749,
+     951765,
+     951783,
+     951794,
+     951795
+    ]
+   }
+  }
+ },
+ "gates": {
+  "loophole": true,
+  "pins": true,
+  "prefix": true,
+  "validity": true
+ },
+ "inputs": {
+  "/Users/garfield007/jru/shop20_work/games_951000/results.json": "50837c226cc075cb55877a657457ee116ff4b26c1db3643bbdb668e1d826adef",
+  "notes/decisions/rust_port/shop20/results/out/validity.json": "ece700be19c370a8449f2b8b629853b4ee7b115aa2e735242f21ed71a6a83126"
+ },
+ "issued": true,
+ "n_deals": 800,
+ "obelisk": {
+  "LH2AO": {
+   "per_copy": [
+    "shop13c_s1+ov2+shopLH2AO: games 3 | Antes 1-5: hands 48 reset 0.31 lead>=6 0.00 >=10 0.00 | Ante 6+: hands 0 reset n/a lead>=6 n/a >=10 n/a",
+    "shop13c_s2+ov2+shopLH2AO: games 7 | Antes 1-5: hands 75 reset 0.25 lead>=6 0.09 >=10 0.00 | Ante 6+: hands 32 reset 0.16 lead>=6 0.00 >=10 0.00",
+    "shop13c_s3+ov2+shopLH2AO: games 6 | Antes 1-5: hands 66 reset 0.36 lead>=6 0.21 >=10 0.12 | Ante 6+: hands 11 reset 0.18 lead>=6 0.00 >=10 0.00",
+    "shopLH2AO Obelisk xMult on board (entry+end readings, pooled): n 242 mean 1.61 share>=x2 0.18"
+   ],
+   "pooled": [
+    "shopLH2AO: games holding Obelisk 16 (3 copies); Obelisk hands 232; most-played 0.28 (same antes without 0.38); lead>=6 0.09, >=10 0.03"
+   ]
+  },
+  "LH2AOa4": {
+   "per_copy": [
+    "shop13c_s1+ov2+shopLH2AOa4: games 3 | Antes 1-5: hands 51 reset 0.25 lead>=6 0.04 >=10 0.00 | Ante 6+: hands 16 reset 0.00 lead>=6 0.00 >=10 0.00",
+    "shop13c_s2+ov2+shopLH2AOa4: games 7 | Antes 1-5: hands 79 reset 0.14 lead>=6 0.00 >=10 0.00 | Ante 6+: hands 37 reset 0.22 lead>=6 0.00 >=10 0.00",
+    "shop13c_s3+ov2+shopLH2AOa4: games 6 | Antes 1-5: hands 64 reset 0.33 lead>=6 0.22 >=10 0.16 | Ante 6+: hands 9 reset 0.22 lead>=6 0.00 >=10 0.00",
+    "shopLH2AOa4 Obelisk xMult on board (entry+end readings, pooled): n 274 mean 1.95 share>=x2 0.30"
+   ],
+   "pooled": [
+    "shopLH2AOa4: games holding Obelisk 16 (3 copies); Obelisk hands 256; most-played 0.21 (same antes without 0.39); lead>=6 0.06, >=10 0.04"
+   ]
+  }
+ },
+ "primary": {
+  "P": 0.16041666666666668,
+  "antes_1_3": 0.0,
+  "copies": [
+   {
+    "better": 157,
+    "copy": 1,
+    "d": 0.14,
+    "h": 0.14189948953894888,
+    "mean_x": 14.855,
+    "mean_y": 14.715,
+    "same": 526,
+    "worse": 117
+   },
+   {
+    "better": 145,
+    "copy": 2,
+    "d": 0.22375,
+    "h": 0.12308912843463674,
+    "mean_x": 15.09625,
+    "mean_y": 14.8725,
+    "same": 564,
+    "worse": 91
+   },
+   {
+    "better": 129,
+    "copy": 3,
+    "d": 0.1175,
+    "h": 0.12338189191110847,
+    "mean_x": 15.085,
+    "mean_y": 14.9675,
+    "same": 558,
+    "worse": 113
+   }
+  ],
+  "exposure": {
+   "copies": {
+    "1": 705,
+    "2": 700,
+    "3": 700
+   },
+   "met": true,
+   "min_games": 100,
+   "of": 800
+  },
+  "h": 0.07686561174644933,
+  "lower": 0.08355105492021735,
+  "n": 800,
+  "route": [
+   "LH2AOa4 becomes the reference hand player for the fixed agents; later hand-play or shop tests measure against it",
+   "shop21's direction is chosen from the board-strength facts (plan section 6) and this result together"
+  ],
+  "sd": 1.1092284756319728,
+  "upper": 0.237282278413116,
+  "verdict": "HELPS"
+ },
+ "test_block": false,
+ "tool": "shop20_check readout",
+ "z": 1.96
+}

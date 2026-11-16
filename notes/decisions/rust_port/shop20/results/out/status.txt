@@ -1,0 +1,22 @@
+2026-11-15T18:43:55Z start mode=production head=06a89ec7 dirty=0 deals 951000+800 copies 1 2 3
+2026-11-15T18:43:56Z models pinned: 164f0d2c e0a25f7e 68de30e4 
+2026-11-15T18:43:56Z pins pins: PASS; E20 9e2f14f26d4157dc
+2026-11-15T18:43:56Z machine.py suggests 8 workers; WORKERS=12
+2026-11-15T18:43:56Z games start workers=12 chunks=50 deals 951000+800 arms LH2AO LH2AOa4 agents shop13c_s1+ov2 shop13c_s2+ov2 shop13c_s3+ov2
+2026-11-16T04:31:53Z games exit=0 real 35277.10
+2026-11-16T04:31:54Z results 50837c226cc075cb
+2026-11-16T04:31:57Z validity exit=0 gates: validity PASS, pins PASS, prefix PASS, loophole PASS
+2026-11-16T04:31:57Z prefix identity copy 1 (LH2AOa4 vs LH2AO, blind rows ante < 4 + first Ante 4 entry): holds on 800 deals (717 reach Ante 4, 83 end before it; failures 0)
+2026-11-16T04:31:57Z prefix identity copy 2 (LH2AOa4 vs LH2AO, blind rows ante < 4 + first Ante 4 entry): holds on 800 deals (724 reach Ante 4, 76 end before it; failures 0)
+2026-11-16T04:31:57Z prefix identity copy 3 (LH2AOa4 vs LH2AO, blind rows ante < 4 + first Ante 4 entry): holds on 800 deals (711 reach Ante 4, 89 end before it; failures 0)
+2026-11-16T04:31:59Z P: +0.160 +/- 0.077 (CI +0.084 to +0.237) (sd 1.1092; unrounded lower 0.08355105492021735, upper 0.237282278413116)
+2026-11-16T04:31:59Z exposure gate (every copy >= 100 of 800 LH2AOa4 games with an Ante 4 LH row that changed the network's choice): MET; copy 1 705, copy 2 700, copy 3 700
+2026-11-16T04:31:59Z VERDICT: HELPS (subject to the person's loophole review)
+2026-11-16T04:31:59Z route (plan section 4): LH2AOa4 becomes the reference hand player for the fixed agents; later hand-play or shop tests measure against it
+2026-11-16T04:31:59Z route (plan section 4): shop21's direction is chosen from the board-strength facts (plan section 6) and this result together
+2026-11-16T04:31:59Z copy 1 LH2AO s/game 77.2 (LH 72.2)
+2026-11-16T04:31:59Z copy 1 LH2AOa4 s/game 100.8 (LH 95.7)
+2026-11-16T04:31:59Z copy 2 LH2AO s/game 72.9 (LH 68.3)
+2026-11-16T04:31:59Z copy 2 LH2AOa4 s/game 97.5 (LH 92.8)
+2026-11-16T04:31:59Z copy 3 LH2AO s/game 74.9 (LH 70.2)
+2026-11-16T04:31:59Z copy 3 LH2AOa4 s/game 96.1 (LH 91.3)
