@@ -838,3 +838,10 @@ Facts that frame the round:
 | 6 | Board strength (the larger limiter) | **Facts beside the run from existing AO records (what separates boards that reach Ante 7+ from those that die at Ante 5-6), read-only, no games; for shop21**; a trained change now | As recommended |
 | 7 | Controls | **Prefix identity (equal to LH2AO before the first Ante 4 decision); LH2AO config hash as shop17's; models pinned; minimum tests; one smoke on 976000-976009**; clean-clone regression | As recommended: no `native/` or observation change, so no clean-clone regression |
 | 8 | Obelisk (standing owner item) | **No build; the tracking line in every readout**; a build | As recommended (no exposure change) |
+
+## Owner instructions, 16 Nov 2026 (about 17:30 SGT, Mac thread, after the Linux box became unreachable)
+
+- The MacBook is now the only machine; shop21 restarts on it.
+- Code moves only through GitHub (pull and push); no git bundles between machines. Supersedes owner rule 9 (port
+  branch not pushed) and "push only when asked" for `jackdaw-rust-upgrade`.
+- No cleanup of `~/jru` for now: scratch copies and bundles stay.
