@@ -38,6 +38,7 @@ import fading_ban_rule as fbr
 import joker_order_rule as jor
 import lookahead_hand_rule as lhr
 import owner_habits_rule as ohr
+import replacement_rule as rao
 import shop_search_rule as sr
 import voucher_rule as vr
 from hand_combos import structural_combos
@@ -104,7 +105,11 @@ ARMS = {"A": dict(scripted=False, money=False), "B": dict(scripted=False, money=
         "LH2AOa1": dict(scripted=False, money=False, lh=2, ao=True, lh_var=(8, 2, 1, False, 8)),
         "LH2AOa4only": dict(scripted=False, money=False, lh=2, ao=True, lh_var=(8, 2, 4, False, 4)),
         "LH2AOpk": dict(scripted=False, money=False, lh=2, ao=True, lh_var=(1, 2, 5, True, 8)),
-        "LH2AOpk3": dict(scripted=False, money=False, lh=2, ao=True, lh_var=(1, 3, 5, True, 8))}
+        "LH2AOpk3": dict(scripted=False, money=False, lh=2, ao=True, lh_var=(1, 3, 5, True, 8)),
+        # shop21 (shop21_plan.md sections 2-3; replacement_rule): R, the score-checked one-joker replacement at the
+        # agent's shop exit in Antes 4-6, before AO. RAO = AO plus R (Stage A); LH2RAOa4 = LH2AOa4 plus R (Stage B)
+        "RAO": dict(scripted=False, money=False, ao=True, rao=True),
+        "LH2RAOa4": dict(scripted=False, money=False, lh=2, ao=True, lh_var=(8, 2, 4, False, 8), rao=True)}
 
 
 def lh_config(arm: str) -> dict[str, Any]:
@@ -138,6 +143,39 @@ def check_shop20_deal(seed: int) -> None:
     if shop20_reserved(seed) and os.environ.get(SHOP20_PRODUCTION_ENV) != "1":
         raise Shop20ReservedDeal(f"deal {seed} is reserved for the shop20 production run ({SHOP20_RESERVED[0]}-"
                                  f"{SHOP20_RESERVED[1]}); only rust_shop_panel.py --shop20-production may play it")
+
+
+# shop21 (shop21_plan.md sections 4, 5 and 7): Stage A's block 933150-933299 (arms AO and RAO) and Stage B's block
+# 952000-952999 (arms LH2AOa4 and LH2RAOa4) are reserved for the production runs. Any arm on any of their deals is
+# refused unless SHOP21_PRODUCTION_ENV names the deal's stage and the arm is one of that stage's; only
+# `rust_shop_panel.py --shop21-production` sets it.
+SHOP21_BLOCKS = {"A": (933150, 933299), "B": (952000, 952999)}
+SHOP21_ARMS = {"A": ("AO", "RAO"), "B": ("LH2AOa4", "LH2RAOa4")}
+SHOP21_PRODUCTION_ENV = "SHOP21_PRODUCTION"
+
+
+class Shop21ReservedDeal(SystemExit):
+    """A shop21 reserved deal requested without the production flag, or by another arm."""
+
+
+def shop21_stage(seed: int) -> str | None:
+    """'A' or 'B' when the deal is in a shop21 reserved block, else None."""
+    return next((st for st, (lo, hi) in SHOP21_BLOCKS.items() if lo <= int(seed) <= hi), None)
+
+
+def check_shop21_deal(seed: int, arm: str | None = None) -> None:
+    """Every arm, every game (ShopController.start) and the panel's pre-check: refuse a shop21 reserved deal unless the
+    production flag set the environment to its stage and the arm (when given) is one of that stage's arms."""
+    import os
+    st = shop21_stage(seed)
+    if st is None:
+        return
+    lo, hi = SHOP21_BLOCKS[st]
+    if os.environ.get(SHOP21_PRODUCTION_ENV) != st:
+        raise Shop21ReservedDeal(f"deal {seed} is reserved for shop21 Stage {st} ({lo}-{hi}); only rust_shop_panel.py "
+                                 f"--shop21-production may play it")
+    if arm is not None and arm not in SHOP21_ARMS[st]:
+        raise Shop21ReservedDeal(f"deal {seed} (shop21 Stage {st}) is for arms {SHOP21_ARMS[st]} only, not {arm}")
 
 
 LHK_CONFIG ={"version": 1, "play": "LH's exact slot",
@@ -606,6 +644,8 @@ class ShopController:
         self.lh_shadow = ARMS[arm].get("lh_shadow", False)   # shop18 AOS (absent: the old path)
         self.lhk_counts = {k: 0 for k in LHK_COUNTERS}
         self.lhs_counts = {k: 0 for k in LHS_COUNTERS}
+        self.rao = ARMS[arm].get("rao", False)          # shop21 R (absent: the old path)
+        self.rao_tracker = rao.Tracker()               # shop21: R counters, firing log and retention per game
         self.rule_visits = sr.VisitCounter()           # shop05: k (AM) or r (AR) per shop visit
         self.last_bound = False
         self.rule_counts: dict[str, int] = {}
@@ -629,6 +669,7 @@ class ShopController:
     def start(self, seed: int) -> None:
         self.__init__(self.arm, self.th, native=self.native, control=self.control, switched=self.switched)
         check_shop20_deal(seed)                        # shop20: the reserved block, every arm
+        check_shop21_deal(seed, self.arm)              # shop21: the reserved blocks, every arm
         if self.aov:                                  # shop19: reserved blocks only with the production flag
             vr.check_deal(seed)
         self.episode_seed = seed
@@ -1335,6 +1376,26 @@ def _play_seed(env, model, ctrl: ShopController, seed: int, events: list | None 
                 table = rw.action_table
                 snap = rs3.snapshot_of(rw.cache)
                 a = ohr.next_round_index(table, env.action_masks())
+        if ctrl.rao and decision is None and snap is not None and int(a) < len(table) \
+                and int(table[int(a)].action_type) == NEXT_ROUND and rao.in_scope(phase, snap.d):   # shop21 R, before AO
+
+            def rao_step(s, fa_r, _st=[steps]):          # R's steps in the event stream (rule "RAO"), as OH's
+                if events is not None:
+                    events.append(event(s, phase, fa_r, seed, "RAO"))
+                if decisions is not None:
+                    decisions.append((_st[0], phase, None, "RAO"))
+                ctrl.record_action(s, phase, fa_r, "RAO")
+                _st[0] += 1
+            r_fired = rao.fire(env, rw, seed, steps, len(ctrl.visits), on_step=rao_step)
+            ctrl.rao_tracker.add(r_fired)
+            steps += r_fired.steps
+            if trace is not None:
+                trace += [(None, sa, h) for sa, h in r_fired.trace]
+            if r_fired.steps:                            # NextRound re-resolved from the final table, no policy call
+                ctrl.rao_tracker.swapped(r_fired, ohr.blinds_done(env))
+                table = rw.action_table
+                snap = rs3.snapshot_of(rw.cache)
+                a = jor.next_round_index(table, env.action_masks())
         if (ctrl.ao or ao_null) and decision is None and snap is not None and int(a) < len(table) \
                 and int(table[int(a)].action_type) == NEXT_ROUND and jor.in_scope(phase, snap.d):
             fired = jor.fire(env, rw, seed, steps, len(ctrl.visits), null=ao_null)   # shop07 AO: one firing per exit
@@ -1392,7 +1453,12 @@ def _play_seed(env, model, ctrl: ShopController, seed: int, events: list | None 
         if aov_step:                                     # shop19 AOV: a scripted step outside the cap, as AO's swaps
             rw.env._inner._max_steps += 1                # noqa: SLF001 (play_seed restores the cap)
             rw.scripted = True
+        rao_watch = ctrl.rao and fa is not None and ctrl.rao_tracker.watching()
+        if rao_watch:                                    # shop21: the agent's sale of R's buy, a buy-back of the sold key
+            ctrl.rao_tracker.before_step(phase, fa, rw.cache.game, len(ctrl.visits), steps, ohr.blinds_done(env))
         obs, _, term, trunc, info = env.step(int(a))
+        if rao_watch:
+            ctrl.rao_tracker.after_step(rw.cache.game, rw._phase(), len(ctrl.visits), steps, ohr.blinds_done(env))  # noqa: SLF001
         if aov_step:
             rw.scripted = False
             assert not (term or trunc), f"AOV: a redemption ended the episode (seed {seed}, step {steps}, {info})"
@@ -1404,6 +1470,8 @@ def _play_seed(env, model, ctrl: ShopController, seed: int, events: list | None 
         steps += 1
         done = term or trunc
     end = rs3.snapshot_of(rw.cache).raw
+    if ctrl.rao:                                     # shop21: the game-end horizon of every tracked swap
+        ctrl.rao_tracker.finish(ohr.blinds_done(env))
     jokers = [item(j)[0] for j in end.get("jokers") or []]
     extra = {"sell_rule_changed": pol.sell_rule_changed - changed0} if ruled else {}
     if ctrl.deck:
@@ -1434,6 +1502,8 @@ def _play_seed(env, model, ctrl: ShopController, seed: int, events: list | None 
                 "agent_steps": int(info.get("run/agent_steps", -1)), "ao_log": ctrl.ao_tracker.firings}
                if (ctrl.ao or ao_null) else {}),
             **(ctrl.aov_tracker.row_fields() if ctrl.aov else {}),                    # shop19 AOV only
+            **({**ctrl.rao_tracker.row_fields(), "rao_log": ctrl.rao_tracker.log,       # shop21 R only
+                "rao_track": ctrl.rao_tracker.track} if ctrl.rao else {}),
             **({**ctrl.oh_tracker.row_fields(), "engine_steps": steps, "rule_swaps": rule_swaps,   # shop14 OH only
                 "agent_steps": int(info.get("run/agent_steps", -1)), "oh_log": ctrl.oh_tracker.log}
                if ctrl.oh else {}),
