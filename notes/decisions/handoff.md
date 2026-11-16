@@ -17,7 +17,7 @@
   (precedence: INVALID EVIDENCE, INSUFFICIENT EXPOSURE, then HELPS / HURTS / NMR); Sol result review; data rows,
   notebook entry, results page, README; failure analysis; next hypothesis.
 - **Open (Sol Stage A SF4):** pad-inert fixture promised in plan test 3 not yet written.
-- **Machines / sync / Mac adaptations / Linux box:** as in the section below (unchanged).
+- **Machines / sync / Mac adaptations:** as in the section below (unchanged). Linux box: owner checks it by 23:00 SGT 16 Nov; if it returns, stop the old Linux shop21 thread mcp:72f2af83 before it pushes and reconcile any deals it reserved.
 
 # Handoff (updated 16 Nov 2026 by the Mac T3 thread "Balatro RL: Mac status", mid-experiment hand-off at the owner's request)
 
