@@ -103,3 +103,22 @@ Spent so far: see `handoff.md`, plus 933000-933149 (shop20 facts) and 976000-976
 6. **Claims qualified.** "Search budget under the bar" and "board strength the larger limiter" are diagnostic evidence
    motivating the priority, not measurements (d16 has 7 deals; the peek arms are limited search points; no board
    intervention was measured). The 2-4% preview figure covers immediate clearing plays in the peek cells only.
+
+## 10. Result (production 18:43:55Z 15 Nov - 04:31:53Z 16 Nov UTC, 02:43-12:31 SGT; 9.8 h at W=12)
+Source: `rust_port/shop20/results/out/readout.txt` and `pipeline_status.txt` (Mac clone `~/jru/shop20_work/run` at
+06a89ec7; results.json sha256 50837c226cc075cb); recorded cells `data/shop20_lh4_951000/` (blinds gzipped, raw on the Mac).
+- **Gates:** validity, pins, prefix and loophole all PASS. Prefix identity holds on 800 / 800 deals per copy (717 / 724 /
+  711 reach Ante 4). Exposure MET: 705 / 700 / 700 of 800 games with an Ante 4 LH change.
+- **P = LH2AOa4 - LH2AO = +0.160 +/- 0.077 (95% CI +0.084 to +0.237), sd 1.109 over 800 deals: HELPS.** Per copy:
+  +0.140 (CI -0.002 to +0.282), +0.224 (+0.101 to +0.347), +0.117 (-0.006 to +0.241). Recomputed by the coordinator with
+  awk from the recorded `runs.csv` (800 games per cell): +0.1604, half-width 0.0769.
+- **Route (section 4):** HELPS, upper end +0.237 >= +0.15, so only the HELPS route applies: LH2AOa4 becomes the reference
+  hand player for the fixed agents. shop21 is chosen from this result and the board facts together.
+- **Against the forecast:** P sits at the low end of the heuristic range (+0.13 to +0.33; point +0.23); the selection
+  bias the plan named is consistent with that.
+- **Means:** LH2AOa4 14.855 / 15.096 / 15.085; LH2AO 14.715 / 14.873 / 14.967. Wins 42 vs 40 of 2,400 (descriptive).
+  Ante 4 Boss cleared 637 / 648 / 631 vs 607 / 616 / 620.
+- **Loophole review (coordinator, recorded CSVs):** in every cell, beaten blind rows per game equal `runs.csv` blinds;
+  no game above 24; every win has 24; no dead ends, no masked actions. Mr. Bones saves 2-4 per cell.
+- **Obelisk tracking line:** 16 games hold Obelisk in each arm (of 2,400); no exposure change; no build.
+- **Cost:** LH2AO 72.9-77.2 s per game, LH2AOa4 96.1-100.8 s (worker seconds); 9.8 h wall time against the 8.7 h estimate.
