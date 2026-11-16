@@ -875,3 +875,17 @@ may overrule before the freeze):
 | 11 | Cash floor | $25 after the trade |
 | 12 | Free slot | No buy into a free slot (not a replacement) |
 | 13 | Stage A stop rule 4 | Added: the bought board's next-blind best hand beats the control's in >= 55% of >= 30 untied games |
+
+Round 22 clarifications after Sol plan review r1 (16 Nov 2026, about 19:30 SGT; spec details within the rules above,
+by recommendation; owner may overrule before the freeze; plan section 12):
+- Q6: the 99% bound is a fixed sampling guard (normal approximation), not family-wide protection across pairs.
+- Q8: the estimator reads public card fields only (scrubbed pool, public-key order) and scores each replacement from
+  the engine's state after a throwaway sale and buy (sale side effects such as Campfire's growth, hand size, odds,
+  cash), never from passive arithmetic.
+- Q10: Blueprint and Brainstorm are also never sold (their sale forwards to the copied joker: Diet Cola, Luchador);
+  Stage A counts the candidates the classes reject, not how many would have passed.
+- New fail-closed exclusions, logged and not counted as failures: a held Negative joker (its sale frees no slot), Stone
+  preview suppression (a Stone owned with Vampire or Midas Mask), a face-down joker.
+- Q13: rule 4 compares only next blinds with the same blind_index in both arms (skips can differ after a swap), at
+  least 30 matched untied pairs, under 55% (strict) stops; it is a resource gate, not proof R is no better than a coin.
+- Gate order: invalid evidence first (no reading, no Stage B), then stop rules / exposure, then the CI.

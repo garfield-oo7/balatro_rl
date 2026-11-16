@@ -64,8 +64,8 @@ other two tests anyway (section 9).
 pre-flight or scoring: class (`class`), a held Negative i (`neg_capacity`: its sale removes the slot it occupied, so a
 full board gets no room, `cards.rs:198`, `shop.rs:236-249`), unaffordable (`unaffordable`), `a < 25` (`reserve`),
 Stone preview suppression (`stone`: the player owns a Stone card, `public_view.owns_stone`, and the current board or
-the replacement board holds a `public_view.STONE_SUPPRESS` joker, Vampire or Midas Mask; a held Midas Mask with a Stone
-owned makes the whole firing `stone`).
+the replacement board holds a `public_view.STONE_SUPPRESS` joker, Vampire or Midas Mask. A held Vampire or Midas Mask with a
+Stone owned makes the whole firing `stone`; a Vampire offer with a Stone owned makes that pair `stone`).
 
 **Key classes (every one of the engine's 150 joker keys exactly once, inline here and pinned by a test against
 `rust_shop_state._centers()`; draft `~/jru/shop21_work/design/classes.py`, before the K split). Default: a key is sold only if it is in
@@ -109,10 +109,12 @@ look free to sell, so only classes whose value the board does see may be sold.
 - Also never sold: eternal jokers (none at White Stake; checked anyway).
 - A joker R bought earlier is an ordinary held joker. R may sell it at a later visit if its class allows; such a
   sale is logged `sold_by = R` and does not count as the agent undoing R.
-- **Sale/buy audit (done before the freeze; Sol r1 Checked 4, verified by the coordinator against the pinned engine
-  `cb107f4d`, `native/fetch_jackdaw.sh:10`; E = `~/jru/native_obs/jackdaw-src/crates/jackdaw-core/src/`).** Every sale
-  sends SellingSelf to the sold joker and SellingCard to every other held joker (`E/shop.rs:323-330`). Joker
-  branches on those contexts: Luchador, Diet Cola, Invisible Joker (self-sale; classes U/E, never sold) and Campfire
+- **Sale/buy audit (done before the freeze: Sol r1 Checked 4; reproduced by the coordinator against the pinned engine
+  `cb107f4d`, `native/fetch_jackdaw.sh:10`; E = `~/jru/native_obs/jackdaw-src/crates/jackdaw-core/src/`).** A grep
+  for `SellingSelf|SellingCard` over all of E finds only the enum (`E/joker/mod.rs:37-38`), the sale itself
+  (`E/shop.rs:325,330`) and four joker branches (`E/joker/batch_e.rs:109,117,129,170`). Every sale
+  sends SellingSelf to the sold joker and SellingCard to every other held joker (`E/shop.rs:323-330`). The four
+  branches: Luchador, Diet Cola, Invisible Joker (self-sale; classes U/E, never sold) and Campfire
   (+extra XMult for each other card sold, `E/joker/batch_e.rs:166-172`; held Campfire is captured by scoring the
   post-trade board, below). Copier forwarding: class K. Passive membership changes (Juggler, Stuntman, Turtle Bean,
   Negative editions, `E/cards.rs:95-145,172-210`) are captured by the post-trade board. Buying runs the bought
@@ -128,6 +130,11 @@ look free to sell, so only classes whose value the board does see may be sold.
   sort_ids are reassigned: the sorted list of the pool's own sort_ids, in pool order. The pool is then a function of the
   public composition alone (public-identical cards are identical dicts). The live deck order is never read.
 - Candidate plays per sampled hand: `public_view.structural_combos_v2` (Stones rankless and suitless).
+- `ShopBoard`'s deck pads are built from `pad_card(cards[0])` (`rust_score.py:949-961`), which resets center,
+  edition, seal and the enhancement ability fields. The public-key sort puts Stones first, so R passes the first
+  non-Stone card of the sorted pool as the pad template (no non-Stone card: `current_fail`). Test 3 checks that
+  `pad_card` of a Stone, a Steel and a plain card give the same pad apart from sort_id, so the template cannot leak
+  into deck-tally jokers (Stone Joker, Steel Joker, Driver's License).
 - **32 samples** (N_HANDS, `rust_scripted_shop.py:187`): `np.random.default_rng(deal x 100 + visit)`, with `visit` the
   controller's visit index (OH's seed, `owner_habits_rule.py:508-520`). Each sample takes the first `hand size` cards of
   a permutation, `max_size = min(pool, hand_size + 6)` as in Valuation.
@@ -141,7 +148,8 @@ look free to sell, so only classes whose value the board does see may be sold.
 - **Boards come from engine states, never from passive arithmetic (Sol r1 MF2, MF3).**
   - *Current board:* the live snapshot as it is: its jokers, `game.hand_size`, `game.probabilities_normal`, dollars.
   - *Replacement board (= the pre-flight, run for every eligible pair before scoring):* on a throwaway `Game` from the
-    snapshot (`rust_score.game_from_dict`), step SellCard(i), re-find c by sort_id, step BuyCard(c). Both must be
+    snapshot dict (`rust_score.game_from_dict`, back to a dict with `rust_score.game_to_dict`, `rust_score.py:1107-1127`;
+    the post-trade dict is the `ShopBoard` base for that board), step SellCard(i), re-find c by sort_id, step BuyCard(c). Both must be
     accepted and the result must hold c's sort_id and not i's, with dollars exactly `a`; else `preflight_fail` (a
     failure, counted). The post-trade snapshot gives the board's jokers (with every sale-triggered change, e.g.
     Campfire's XMult), hand size, odds and dollars. The throwaway's RNG and deck are never used for scoring: the pool
@@ -352,7 +360,8 @@ call. rao_log rows = scoped AO exits; rao_track rows = swaps. Total engine steps
 
 ## 9. Design measurement (shadow R on plain AO, no swap executed; 16 Nov 2026)
 - **Setup.** Script `~/jru/shop21_work/design/measure.py` wraps `jor.fire`. At each AO firing in Antes 4-6 it scores
-  the current board and every affordable non-Negative pair as in section 3, then lets AO play on unchanged (isolation
+  the current board and every affordable non-Negative pair with the **pre-r1 estimator** (pool sorted by the old
+  `canonical_key`, hand size from `size_of` / `passives`, no per-pair pre-flight; section 12), then lets AO play on unchanged (isolation
   asserted). Not applied: the key classes, the $25 floor and pre-flight; the floor appears below only as a filter.
   - Setup: shop13c_s1+ov2, arm AO, deals 976010-976019, 2 processes, Mac.
   - Model read from the read-only `~/jru/shop20_work/run` (sha256 164f0d2c...).
