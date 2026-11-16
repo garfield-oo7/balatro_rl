@@ -845,3 +845,19 @@ Facts that frame the round:
 - Code moves only through GitHub (pull and push); no git bundles between machines. Supersedes owner rule 9 (port
   branch not pushed) and "push only when asked" for `jackdaw-rust-upgrade`.
 - No cleanup of `~/jru` for now: scratch copies and bundles stay.
+
+### Round 22 (shop21: score-checked full-board replacement at shop exit, fixed checkpoints), decided by recommendation (16 Nov 2026, about 17:45 SGT, Mac thread)
+
+Not sent to the owner as a blocking round (standing instruction of 14 Nov 2026, about 02:35 SGT). Each question took its
+recommendation; the owner may overrule at any time. Inputs: shop20 result (LH2AOa4 - LH2AO +0.160 +/- 0.077, HELPS;
+LH2AOa4 is the reference hand player), `rust_port/shop20/board_facts.md`, Sol's next-pass view in
+`rust_port/advisor/shop20_eval_sol_r1.md`. Note: the recorded games keep shop actions only, not the offers seen
+(`events.csv`, `visits.csv`), so replacement opportunities cannot be counted from records; the diagnostic counts them.
+
+| # | Question | Options | Recommendation = rule taken |
+|---|---|---|---|
+| 1 | What shop21 tests | **A score-checked full-board sell-then-buy replacement at the agent's NextRound in Antes 4-6 (at most one pair per visit, whole-board chips and Mult with cash after the trade, frozen margin), fixed shop13c finals**; another reroll / xMult / Planet rule (poorly motivated: board facts, seven arms at or below zero); training (15 copies per arm for +0.15, no mechanism yet) | Sol's candidate: the one change the board facts motivate that no earlier arm tested |
+| 2 | Order | **Spec frozen first (estimator, margin, tie-break, exclusions); then a capped AO diagnostic on 150 fresh deals, three copies, both arms (opportunities, completed swaps, retention, runtime; no verdict); stop if exposure is negligible, the evaluator cannot score the boards, or upgrades are undone; else a confirmation with LH2AOa4 in both arms on new deals, sized from the diagnostic's variance** | As recommended |
+| 3 | Diagnostic block | **933150-933299 (unseen), reserved now** | As recommended |
+| 4 | Training | **None in shop21** | As recommended |
+| 5 | Obelisk (standing owner item) | **No build; the tracking line in every readout** | As recommended |
