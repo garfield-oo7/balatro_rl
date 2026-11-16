@@ -206,3 +206,9 @@ target on the Mac: the concern is repeated data and bundle transfers. Proposed b
 working home and move back to `~/personal_projects/balatro_rl` on the Mac (same path as Linux); code, notes and CSVs
 through GitHub; files git cannot carry (models, raw results) through ssh. Open: where the second copy lives (no
 external drive connected), and whether job copies live inside the project.
+
+### Owner answers (17 Nov 2026, about 02:48 SGT)
+- Second copy of the models: on the Linux box over ssh (Mac-only models to Linux; run09, run09m, run10 to the Mac). External drive later.
+- Job copies: git-ignored `jobs/<experiment>/` inside `~/personal_projects/balatro_rl`, clone copies, removed at close-out.
+- The disk-review thread does the move, after the shop21 thread finishes its Stage B write-up.
+- Move plan approved: switch the old checkout to `jackdaw-rust-upgrade`; fresh pinned Python setup inside the project; slim archive into `archive/`; update `handoff.md`, the protocol and shop21's `pipeline.sh`; then retire `~/jru` through steps 2–8 one at a time, each file's fingerprint checked against its kept copy first.
