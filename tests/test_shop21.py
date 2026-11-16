@@ -549,7 +549,7 @@ def test_checker_next_blind_populations():
     o = c21.next_blind([(ref, new)])
     assert (o["first_swaps"], o["matched"], o["unmatched"], o["no_hand"], o["null"], o["ties"]) == (7, 6, 1, 1, 1, 1)
     assert (o["n_sign"], o["r_higher"], o["zero_old"]) == (3, 2, 1)       # the zero control: in the sign, not the ratio
-    assert len(o["ratios"]) == 2 and sorted(round(x, 3) for x in o["ratios"]) == [-0.5, 0.5]
+    assert len(o["ratios"]) == 3 and sorted(round(x, 3) for x in o["ratios"]) == [-0.5, 0.0, 0.5]   # the tie is in
     rules = c21.stop_rules({1: 1}, {1: 1}, {"attempts": 0, "failures": 0, "rate": None}, c21.retention([]), o)
     assert not rules["2_failure"]["applicable"] and not rules["2_failure"]["fired"]
     assert not rules["3_undone"]["applicable"] and rules["3_undone"]["share"] is None and not rules["3_undone"]["fired"]

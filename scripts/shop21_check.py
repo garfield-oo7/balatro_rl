@@ -480,16 +480,16 @@ def next_blind(pairs: list[tuple[dict, dict]]) -> dict:
                 o["null"] += 1
                 continue
             o["diffs"].append(vs - vo)
+            if vo > 0:                       # the ratio population includes ties (plan section 3; Sol Stage A SF1)
+                o["ratios"].append(vs / vo - 1)
+                o["predicted_r"].append(float(t["r"]))
+            else:
+                o["zero_old"] += 1
             if vs == vo:
                 o["ties"] += 1
                 continue
             o["n_sign"] += 1
             o["r_higher"] += int(vs > vo)
-            if vo > 0:
-                o["ratios"].append(vs / vo - 1)
-                o["predicted_r"].append(float(t["r"]))
-            else:
-                o["zero_old"] += 1
     o["share_higher"] = o["r_higher"] / o["n_sign"] if o["n_sign"] else None
     return o
 
@@ -643,7 +643,10 @@ def measure_lines(M: dict, stage: str) -> list[str]:
     L.append(f"   retention ({r['swaps']} swaps; agent sales only count as undone): sold by the agent within 1 blind "
              f"{sh(r['sold1_all'], r['swaps'])}, within 3 {sh(r['sold3_all'], r['swaps'])}, held to the end "
              f"{sh(r['held_to_end'], r['swaps'])}; removals {r['by']}; eligible (>= 1 blind observed) {r['eligible1']}, "
-             f"censored {r['censored1']}, undone {r['sold1']} ({sh(r['sold1'], r['eligible1'])}); bought back "
+             f"censored {r['censored1']}, undone {r['sold1']} ({sh(r['sold1'], r['eligible1'])}), held through 1 "
+             f"{r['held_through1']}/{r['eligible1']}; 3 blinds: eligible {r['eligible3']}, censored {r['censored3']}, "
+             f"sold within 3 {r['sold3']}/{r['eligible3']} ({sh(r['sold3'], r['eligible3'])}), held through 3 "
+             f"{r['held_through3']}/{r['eligible3']}; bought back "
              f"{r['bought_back']}, picked back {r['picked_back']}")
     L += [f"      baseline {k}: within 1 {v[0]:.2f}, within 3 {v[1]:.2f}, held to the end {v[2]:.2f}"
           for k, v in BASELINES.items()]
