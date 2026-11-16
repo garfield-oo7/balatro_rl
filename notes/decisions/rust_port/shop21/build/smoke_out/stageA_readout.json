@@ -1,0 +1,258 @@
+{
+ "blinds": {
+  "P": 0.9,
+  "copies": [
+   {
+    "better": 2,
+    "copy": 1,
+    "d": 0.9,
+    "h": 1.38438851322725,
+    "mean_x": 16.0,
+    "mean_y": 15.1,
+    "same": 8,
+    "worse": 0
+   }
+  ],
+  "h": 1.38438851322725,
+  "lower": -0.48438851322724996,
+  "n": 10,
+  "sd": 2.2335820757001272,
+  "upper": 2.28438851322725
+ },
+ "copies": [
+  1
+ ],
+ "fired": [],
+ "gates": {
+  "loophole": true,
+  "pins": true,
+  "prefix": true,
+  "validity": true
+ },
+ "inputs": {
+  "/Users/garfield007/jru/shop21_work/smoke_games_A_976020/results.json": "3846841cddb8e39b8c4d5868eb16e005ee4e0bbf9d2e14157e3236a6dac3a21f",
+  "notes/decisions/rust_port/shop21/build/smoke_out/validity_A.json": "d97f1ee6edd96f1206b05d8d236f3faa7fd46c309233c793f2c23ee11e7053c4"
+ },
+ "measures": {
+  "copies": {
+   "1": {
+    "firings": 71,
+    "firings_per_game": 7.1,
+    "games": 10,
+    "games_swapped": 2,
+    "mr_bones_saves": {
+     "AO": 0,
+     "RAO": 0
+    },
+    "opportunities": 61,
+    "opportunities_per_firing": 0.8591549295774648,
+    "outcomes": {
+     "free_slot": 4,
+     "no_offer": 6,
+     "no_pass": 57,
+     "swap": 4
+    },
+    "pairs": {
+     "current_attempt": 43,
+     "current_fail": 0,
+     "degenerate": 0,
+     "inel_class": 264,
+     "inel_neg_capacity": 0,
+     "inel_reserve": 7,
+     "inel_stone": 0,
+     "inel_unaffordable": 0,
+     "pairs_legal": 465,
+     "passing": 12,
+     "preflight_attempts": 194,
+     "preflight_fail": 0,
+     "preflight_ok": 194,
+     "scorer_fail": 0
+    },
+    "r_seconds_per_game": 0.79476,
+    "swaps": 4,
+    "wins": {
+     "AO": 0,
+     "RAO": 0
+    },
+    "worker_seconds_per_game": {
+     "AO": 3.981521216686815,
+     "RAO": 4.844955545885023
+    }
+   }
+  },
+  "failure_rate": {
+   "attempts": 237,
+   "failures": 0,
+   "rate": 0.0
+  },
+  "next_blind": {
+   "diffs": [
+    -960.0,
+    -900.0
+   ],
+   "first_swaps": 2,
+   "matched": 2,
+   "n_sign": 2,
+   "no_hand": 0,
+   "null": 0,
+   "predicted_r": [
+    0.1900940785832872,
+    0.4897956206509213
+   ],
+   "r_higher": 0,
+   "ratios": [
+    -0.12903225806451613,
+    -0.1875
+   ],
+   "share_higher": 0.0,
+   "ties": 0,
+   "unmatched": 0,
+   "zero_old": 0
+  },
+  "obelisk": {
+   "AO": {
+    "per_copy": [
+     "shop13c_s1+ov2+shopAO: games 0 | Antes 1-5: hands 0 reset n/a lead>=6 n/a >=10 n/a | Ante 6+: hands 0 reset n/a lead>=6 n/a >=10 n/a",
+     "shopAO Obelisk xMult on board (entry+end readings, pooled): n 0 mean nan share>=x2 n/a"
+    ],
+    "pooled": [
+     "shopAO: games holding Obelisk 0 (1 copies); Obelisk hands 0; most-played n/a (same antes without n/a); lead>=6 n/a, >=10 n/a"
+    ]
+   },
+   "RAO": {
+    "per_copy": [
+     "shop13c_s1+ov2+shopRAO: games 0 | Antes 1-5: hands 0 reset n/a lead>=6 n/a >=10 n/a | Ante 6+: hands 0 reset n/a lead>=6 n/a >=10 n/a",
+     "shopRAO Obelisk xMult on board (entry+end readings, pooled): n 0 mean nan share>=x2 n/a"
+    ],
+    "pooled": [
+     "shopRAO: games holding Obelisk 0 (1 copies); Obelisk hands 0; most-played n/a (same antes without n/a); lead>=6 n/a, >=10 n/a"
+    ]
+   }
+  },
+  "retention": {
+   "bought_back": 0,
+   "by": {
+    "agent_shop": 2,
+    "held": 2
+   },
+   "censored1": 0,
+   "censored3": 0,
+   "eligible1": 4,
+   "eligible3": 4,
+   "held_through1": 4,
+   "held_through3": 3,
+   "held_to_end": 2,
+   "picked_back": 0,
+   "sold1": 1,
+   "sold1_all": 1,
+   "sold3": 1,
+   "sold3_all": 1,
+   "swaps": 4,
+   "undone_share": 0.25
+  },
+  "swap_stats": {
+   "a_above_dollars": 0,
+   "bought": [
+    [
+     "j_even_steven",
+     1
+    ],
+    [
+     "j_half",
+     1
+    ],
+    [
+     "j_sly",
+     1
+    ],
+    [
+     "j_square",
+     1
+    ]
+   ],
+   "lb": {
+    "max": 9273.30789691912,
+    "mean": 2915.792084831596,
+    "median": 1169.6014227136716,
+    "min": 50.65759697992189,
+    "n": 4
+   },
+   "r": {
+    "max": 0.8532585355378999,
+    "mean": 0.5166839721662367,
+    "median": 0.5116916372718799,
+    "min": 0.1900940785832872,
+    "n": 4
+   },
+   "sold": [
+    [
+     "j_hanging_chad",
+     1
+    ],
+    [
+     "j_odd_todd",
+     1
+    ],
+    [
+     "j_clever",
+     1
+    ],
+    [
+     "j_even_steven",
+     1
+    ]
+   ]
+  }
+ },
+ "n_deals": 10,
+ "sizing": {
+  "N": null,
+  "multiplier": 1.0532642483761265,
+  "n_raw": 1931,
+  "s_A": 2.2335820757001272,
+  "s_plan": 2.352552146148683,
+  "status": "OWNER_DECISION"
+ },
+ "stage": "A",
+ "status": "PASS",
+ "stop_rules": {
+  "1_exposure": {
+   "applicable": true,
+   "copies": {
+    "1": 2
+   },
+   "fired": false,
+   "need_copy": {
+    "1": 1
+   },
+   "need_pooled": 1,
+   "of": 10,
+   "pooled": 2
+  },
+  "2_failure": {
+   "applicable": true,
+   "attempts": 237,
+   "failures": 0,
+   "fired": false,
+   "rate": 0.0
+  },
+  "3_undone": {
+   "applicable": true,
+   "censored": 0,
+   "eligible": 4,
+   "fired": false,
+   "share": 0.25,
+   "sold_within_1": 1
+  },
+  "4_next_blind": {
+   "applicable": false,
+   "fired": false,
+   "n_sign": 2,
+   "r_higher": 0,
+   "share": 0.0
+  }
+ },
+ "test_block": true,
+ "tool": "shop21_check stage-a",
+ "valid": true
+}

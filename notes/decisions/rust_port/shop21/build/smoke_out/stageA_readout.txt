@@ -1,0 +1,31 @@
+shop21 Stage A readout: RAO vs AO on the shop13c finals (+ov2), greedy, deals 976020..976029, copies [1]
+TEST BLOCK: no reading is taken
+inputs: notes/decisions/rust_port/shop21/build/smoke_out/validity_A.json d97f1ee6edd96f12, /Users/garfield007/jru/shop21_work/smoke_games_A_976020/results.json 3846841cddb8e39b
+Blinds RAO - AO, deal-paired copies-mean over 10 deals: +0.900 +/- 1.384 (CI -0.484 to +2.284) (sd 2.2336) -- DESCRIPTIVE ONLY
+   copy 1: RAO 16.000 vs AO 15.100; d +0.900 +/- 1.384 (CI -0.484 to +2.284)
+Measures:
+   copy 1: RAO games 10, swapped 2 (4 swaps); firings 71 (7.10/game), opportunities 61 (0.86/firing); outcomes {'no_pass': 57, 'swap': 4, 'no_offer': 6, 'free_slot': 4}
+      pairs {'pairs_legal': 465, 'inel_class': 264, 'inel_neg_capacity': 0, 'inel_unaffordable': 0, 'inel_reserve': 7, 'inel_stone': 0, 'preflight_attempts': 194, 'preflight_ok': 194, 'preflight_fail': 0, 'scorer_fail': 0, 'degenerate': 0, 'passing': 12, 'current_attempt': 43, 'current_fail': 0}
+      R s/game 0.795; worker s/game {'RAO': 4.844955545885023, 'AO': 3.981521216686815}; wins {'RAO': 0, 'AO': 0}; Mr. Bones saves {'RAO': 0, 'AO': 0}
+   executed swaps: r {'n': 4, 'mean': 0.5166839721662367, 'median': 0.5116916372718799, 'min': 0.1900940785832872, 'max': 0.8532585355378999}; lb {'n': 4, 'mean': 2915.792084831596, 'median': 1169.6014227136716, 'min': 50.65759697992189, 'max': 9273.30789691912}; swaps with a > dollars 0
+   top sold [('j_hanging_chad', 1), ('j_odd_todd', 1), ('j_clever', 1), ('j_even_steven', 1)]
+   top bought [('j_even_steven', 1), ('j_half', 1), ('j_sly', 1), ('j_square', 1)]
+   failures 0 of 237 attempts (current + pre-flight): 0.0000
+   retention (4 swaps; agent sales only count as undone): sold by the agent within 1 blind 0.25, within 3 0.25, held to the end 0.50; removals {'agent_shop': 2, 'held': 2}; eligible (>= 1 blind observed) 4, censored 0, undone 1 (0.25); bought back 0, picked back 0
+      baseline OSAO rule buys (shop17 diagnosis.md:313): within 1 0.30, within 3 0.52, held to the end 0.33
+      baseline agent's own non-xMult shop buys (diagnosis.md:310): within 1 0.04, within 3 0.11, held to the end 0.60
+   next blind: first swaps 2, matched 2, unmatched 0, no hand 0, null/non-finite 0, ties 0; sign pairs 2, R higher 0 (0.00); mean difference -930.0; realized ratio mean -0.158 vs predicted r +0.340 (old = 0, ratio only: 0)
+Obelisk tracking line (standing owner item; shop16_check's code):
+   shopAO: games holding Obelisk 0 (1 copies); Obelisk hands 0; most-played n/a (same antes without n/a); lead>=6 n/a, >=10 n/a
+   shop13c_s1+ov2+shopAO: games 0 | Antes 1-5: hands 0 reset n/a lead>=6 n/a >=10 n/a | Ante 6+: hands 0 reset n/a lead>=6 n/a >=10 n/a
+   shopAO Obelisk xMult on board (entry+end readings, pooled): n 0 mean nan share>=x2 n/a
+   shopRAO: games holding Obelisk 0 (1 copies); Obelisk hands 0; most-played n/a (same antes without n/a); lead>=6 n/a, >=10 n/a
+   shop13c_s1+ov2+shopRAO: games 0 | Antes 1-5: hands 0 reset n/a lead>=6 n/a >=10 n/a | Ante 6+: hands 0 reset n/a lead>=6 n/a >=10 n/a
+   shopRAO Obelisk xMult on board (entry+end readings, pooled): n 0 mean nan share>=x2 n/a
+Stop rules (valid evidence):
+   1_exposure: not fired: pooled 2, of 10, need_pooled 1, copies {1: 2}, need_copy {1: 1}
+   2_failure: not fired: attempts 237, failures 0, rate 0.0
+   3_undone: not fired: eligible 4, censored 0, sold_within_1 1, share 0.25
+   4_next_blind: not fired (not applicable): n_sign 2, r_higher 0, share 0.0
+STATUS: PASS
+Sizing: s_A 2.2336 x 1.0533 -> s_plan 2.3526; raw N 1931; N None (OWNER_DECISION) -- TEST BLOCK: no sizing record
