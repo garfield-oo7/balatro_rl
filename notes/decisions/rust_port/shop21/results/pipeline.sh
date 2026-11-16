@@ -23,7 +23,13 @@ case "$MODE" in
   stageA) S=$W0/stageA_status.txt; O=notes/decisions/rust_port/shop21/results/stageA
           FIRST=933150; N=150; COPIES="1 2 3"; PFLAG="--shop21-production A"; TB=""; K0=30
           STAGES="A" ;;
-  *) echo "usage: pipeline.sh smoke|stageA" >&2; exit 2 ;;
+  stageB) S=$W0/stageB_status.txt; O=notes/decisions/rust_port/shop21/results/stageB
+          SZ_REC=notes/decisions/rust_port/shop21/results/stageA/sizing_record.json
+          FIRST=952000; N=$($PE -c "import json;r=json.load(open('$SZ_REC'));assert r['status']=='SIZED' and r['deals'][0]==952000;print(r['N'])") \
+            || { echo "no SIZED sizing record" >&2; exit 2; }
+          COPIES="1 2 3"; PFLAG="--shop21-production B"; TB="--sizing $SZ_REC"; K0=90
+          STAGES="B" ;;
+  *) echo "usage: pipeline.sh smoke|stageA|stageB" >&2; exit 2 ;;
 esac
 mkdir -p $W0 $O
 [ -e "$S" ] && mv "$S" "$S.$(date -u +%Y%m%dT%H%M%SZ)"
