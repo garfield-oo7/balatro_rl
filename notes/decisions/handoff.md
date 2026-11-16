@@ -1,4 +1,49 @@
-# Handoff (updated 15 Nov 2026 by the shop19 thread mcp:7e02acd3, close)
+# Handoff (updated 16 Nov 2026 by the shop20 thread mcp:e90638fd, close)
+
+## Current: shop20 CLOSED: LH v2 from Ante 4 HELPS (+0.160 +/- 0.077) on the fixed shop13c finals; LH2AOa4 is the reference hand player; next = shop21 (Round 22), its own thread
+- **Facts** (`rust_port/shop20/facts/facts.md` A-C; selection block 933000-933149, now spent): LH2AO - AO +0.307 +/- 0.172;
+  draws 4 vs 8 +0.067 +/- 0.161; a peeking LH (diagnostic only, never recorded; not a ceiling) +0.167 / +0.244 over LH2AO
+  at depth 2 / 3; in 43-55% of peek losses no winning line within the search; LH's preview of a clearing play falls short
+  in 2-4% (peek cells, `scripts/shop20_preview_check.py`); LH at Ante 4 only: Ante 4 Boss 20 saved / 7 reverse.
+- **Board facts** (`rust_port/shop20/board_facts.md`, no games, 24,000 AO games 950000-950999): at Ante 5 entry, boards
+  that reach Ante 7+ vs boards lost at Ante 5: any xMult 0.42 vs 0.34, board Mult median 47.5 vs 38.0, money $71 vs $63
+  (24/24 copies); 95-98% hold 5 jokers; decaying jokers 38% vs 50%; hand levels not recorded (blind recorder would need
+  the snapshot's `hands` levels); deal luck large (345 of 1,000 deals: no copy deep).
+- Round 21 decided by recommendation (`owner_questions.md`, Q5 narrowed after Sol plan r1). Plan `rust_port/shop20_plan.md`
+  (sections 1-10; 9 = Sol plan r1 DISAGREE fixes, r2 AGREE; 10 = result). Sol result r1 AGREE (`advisor/shop20_eval_sol_r1.md`).
+- **Result** (fresh 951000-951799, 800 deals x 3 copies x 2 arms, 02:43-12:31 SGT 16 Nov, 9.8 h W=12): gates PASS (prefix
+  800/800 per copy, exposure 705/700/700); **P = LH2AOa4 - LH2AO +0.160 +/- 0.077 (CI +0.084 to +0.237): HELPS**; per copy
+  +0.140 / +0.224 / +0.117; wins 42 vs 40 of 2,400 (descriptive). Only the HELPS route fired (upper end not below +0.15).
+  Scope: test-time, fixed finals, deal is the unit. Data `data/shop20_lh4_951000/` (blinds gzipped; raw results.json on the
+  Mac `~/jru/shop20_work/games_951000/`, sha256 50837c22...).
+- Obelisk: 16 / 16 games of 2,400 hold it; no exposure change, no build; the tracking line stays in every readout.
+- Built: arms LH2AO{d16,d4,a4,a1,a4only,pk,pk3} (`lookahead_hand_rule.LookaheadHandV2Var`; peek arms refused by
+  `rust_shop_panel.record`), production guard `--shop20-production` (951000-951799), `scripts/shop20_check.py`
+  (pins / validity / readout), `scripts/shop20_record.py`, `scripts/shop20_facts.py`, `scripts/shop20_board_facts.py`,
+  `shop20/results/pipeline.sh`, tests `test_shop20_arms.py`, `test_shop20_check.py`. Sol should-fix for reuse:
+  `shop20_record.py` tests validity by string, and `shop20_check.py` lacks an explicit blinds > 24 check (not
+  contaminating this result).
+- Costs measured: LH2AO 73-77 s per game, LH2AOa4 96-101 s (worker seconds, W=12); 4,800 games 9.8 h. AO 4.3 s, LH draws-4
+  20 s, peek 5-9 s.
+- **Next (Sol result r1 next-pass view), Round 22 by recommendation:** one change for shop21. Sol's candidate: a
+  score-checked full-board sell-then-buy replacement at shop exit, Antes 4-6, fixed checkpoints (whole-board chips and
+  Mult with cash after the trade, a frozen margin, at most one pair per visit); first a capped AO exposure diagnostic on
+  150 fresh deals (opportunities, completed swaps, retention: the agent resold 67% of rule buys in shop17), then an
+  LH2AOa4-in-both-arms confirmation on fresh deals (about 11 h for 800 deals). Training needs 15 copies per arm for +0.15
+  (about 6-8 h incl. AO evaluation) and a stronger mechanism first. Hand-play work is not shown exhausted; moving to the
+  board is a resource decision. Never reward terms.
+- Deals spent: panel 100000-100299, 900000-900499, 910000-910299, 920000-921999, 930000-930149, 931000-931049,
+  932000-932299, 933000-933149, 941000-943599, 950000-950999, 951000-951799, 960000-960009, 970000-970999, 975000-975029,
+  976000-976009, 796020-796029 (unit tests). Unseen: 922000-929999, 933150-940999, 944000-949999, 951800-959999,
+  961000-969999, 971000-974999, 976010+.
+- Incidents (campaign log): facts sub-agent ran Part B over its cap (about 159 min incl. a solo test run), launched
+  production before tests finished, cd'd into a read-only folder over ssh (reads only), one inline python heredoc in its
+  clone, foreground sleeps; board sub-agent ran `python3 --version` on the Mac outside a clone, a sleep in ssh, a stray
+  folder `~/jru/shop20_work/board_bundle/`; build sub-agent one foreground wait loop on Linux and `sleep 0` in ssh;
+  coordinator one `sed -i` on a tracked file on Linux. No python on Linux by anyone.
+- Machines: Mac `~/jru/shop20_work/run` (production clone) and `games_951000/` (raw results): **keep, read-only**.
+  `~/jru/shop20_work/{facts,coord,build,board,page_writeup}`: scratch (facts/games holds the raw facts results). Four idle
+  orphan workers from `~/jru/shop19_work/money/build` (0% CPU) left alone. Heartbeat deleted at close.
 
 ## Current: shop19 CLOSED: training-deal stream NO MEASURED READING; training-copy spread 0.144; voucher arm NO MEASURED READING; next = shop20 (Round 21), its own thread
 - **Correction carried forward:** legacy warm starts (`--init-from`/`--resume`) restored the parent zip's PPO seed;
