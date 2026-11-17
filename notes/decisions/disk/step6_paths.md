@@ -42,3 +42,7 @@ also on Linux). 35 files, 1.89 GB.
 | `shop18_lsmoke.bundle` | 91.8 | 1 | `9337c2000888b352` |
 | `shop18_lsmoke_back.bundle` | 0.0 | 1 | `ea30bf1c71cca00b` |
 | `shop18_run.bundle` | 91.8 | 1 | `0ff8a78e1719a817` |
+
+## Removed (18 Nov 2026, owner's go)
+
+All 35 removed after re-checking each sha256 against this list. `jd_cb107f4.bundle` kept.
