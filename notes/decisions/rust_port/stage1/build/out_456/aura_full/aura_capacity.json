@@ -1,0 +1,23 @@
+{
+ "stats": {
+  "b218_a500/cut": 179,
+  "b218_a500/max_len": 500,
+  "b218_a640/cut": 146,
+  "b218_a640/max_len": 640,
+  "b200_a500/cut": 146,
+  "b200_a500/max_len": 500,
+  "b200_a640/cut": 146,
+  "b200_a640/max_len": 640,
+  "b218_a500/fits": 1187,
+  "b218_a640/fits": 1220,
+  "b200_a500/fits": 1220,
+  "b200_a640/fits": 1220
+ },
+ "cut_by_variant": {
+  "b218_a500|held:c_aura+c_star_hand12": 146,
+  "b218_a640|held:c_aura+c_star_hand12": 146,
+  "b200_a500|held:c_aura+c_star_hand12": 146,
+  "b200_a640|held:c_aura+c_star_hand12": 146,
+  "b218_a500|held:c_aura+c_magician_hand10": 33
+ }
+}

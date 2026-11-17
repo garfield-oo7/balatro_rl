@@ -1,0 +1,11 @@
+==> logs/shop12/shop12t_lanes.log <==
+2026-11-14T06:17:29Z [shop12t 8795] lane finished: shop12t seeds 1
+2026-11-14T06:17:30Z [shop12t 8796] shop12t_s2 final S1-S3 readout (not a gate): exit 0, recorded in runs/jackdaw_0.2.3+scoreapi.597d581/shop12t_s2.gates/stop_s2_final.readout
+2026-11-14T06:17:30Z [shop12t 8796] done shop12t_s2
+2026-11-14T06:17:30Z [shop12t 8796] lane finished: shop12t seeds 2
+
+==> logs/shop12/shop12c_lanes.log <==
+2026-11-14T05:56:13Z [shop12c 7382] lane finished: shop12c seeds 2
+2026-11-14T05:56:14Z [shop12c 7381] shop12c_s1 final S1-S3 readout (not a gate): exit 0, recorded in runs/jackdaw_0.2.3+scoreapi.597d581/shop12c_s1.gates/stop_s1_final.readout
+2026-11-14T05:56:14Z [shop12c 7381] done shop12c_s1
+2026-11-14T05:56:14Z [shop12c 7381] lane finished: shop12c seeds 1

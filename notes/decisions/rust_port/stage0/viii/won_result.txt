@@ -1,0 +1,6 @@
+loss blind bl_final_acorn ante 8 hands 4
+  after play: phase=game_over Game.won=True run.won=True game_state().won=False .done=True
+loss_small_target blind bl_final_acorn ante 8 hands 4
+  after play: phase=game_over Game.won=True run.won=True game_state().won=False .done=True
+win blind bl_final_acorn ante 8 hands 4
+  after play: phase=round_eval Game.won=True run.won=True game_state().won=True .done=False

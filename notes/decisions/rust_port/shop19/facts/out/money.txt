@@ -1,0 +1,181 @@
+[shop19_money_facts.py sha256 0ed29294]
+shop19 money facts: 900 games; copies [1, 2, 3]; arm(s) ['AO']; deals 932000-932299
+engine identities: 1  {"version": "0.2.3", "wheel": "jackdaw-0.2.3-cp312-abi3-macosx_11_0_arm64.whl", "wheel_sha256": "cded1ff536fd55edd5ef2499b4710f5123916c282f1970b669793437c17c4cd1"}
+models (copy, sha256 prefix): [(1, '164f0d2c'), (2, 'e0a25f7e'), (3, '68de30e4')]
+outcomes: {'lost': 884, 'won': 16}; mean blinds beaten 14.370
+  s1: games 300, mean blinds beaten 14.360, won 3
+  s2: games 300, mean blinds beaten 14.323, won 3
+  s3: games 300, mean blinds beaten 14.427, won 10
+check: probe visits == ShopController visits in 900/900 games
+check: probe visit (ante, entry dollars) == ShopController's: mismatches 0
+check: probe target (action, key) == events stream (shop / pack phases, events with a key): 13513/13513 agree; games with a different count of such actions: 0
+check: dollars after a shop buy / redeem / open / reroll == before - recorded cost: 13102/13102; examples of the others (copy, deal, step, action, key, $ before, cost, $ after): []
+   pack steps outside a shop visit (tag packs, visit 0, left out of the visit tables): 0
+
+0. Shop visits by ante (visit ante = round_resets.ante at the visit's first shop step, as ShopController counts)
+   ante | visits | med $ in | med cap | med surplus in ($ in - cap) | share surplus > 0 | rerolls/visit | joker buys/visit | other buys/visit | med $ last shop step | full board at entry
+   1 | 1783 | 9 | 25 | -16 | 0/1783 (0%) | 0.07 | 0.70 | 0.57 | 3 | 0/1783 (0%)
+   2 | 2621 | 13 | 25 | -12 | 71/2621 (3%) | 0.21 | 0.72 | 0.18 | 8 | 412/2621 (16%)
+   3 | 2520 | 26 | 25 | 1 | 1318/2520 (52%) | 0.28 | 0.42 | 0.11 | 23 | 1872/2520 (74%)
+   4 | 2396 | 50 | 25 | 25 | 2180/2396 (91%) | 0.43 | 0.34 | 0.12 | 46 | 2153/2396 (90%)
+   5 | 1930 | 71 | 25 | 46 | 1867/1930 (97%) | 0.58 | 0.32 | 0.14 | 66.5 | 1756/1930 (91%)
+   6 | 1049 | 92 | 25 | 67 | 1034/1049 (99%) | 0.64 | 0.23 | 0.17 | 87 | 994/1049 (95%)
+   7 | 444 | 111 | 25 | 86 | 420/444 (95%) | 0.59 | 0.13 | 0.12 | 106.5 | 431/444 (97%)
+   8 | 174 | 142.5 | 25 | 117.5 | 174/174 (100%) | 0.71 | 0.09 | 0.15 | 135.5 | 168/174 (97%)
+   interest caps seen at Ante 4+ visits: {25: 5993}
+
+1. What the surplus could buy (Ante 4+ visits). An offer = one sort_id shown at any shop step of the visit (rerolls show new ones). 'aff' = cost <= dollars at some shop step; 'surplus-aff' = cost <= dollars - interest cap at some shop step. Unbought = the agent never bought / opened / redeemed it.
+1a. Per visit, share of visits with at least one unbought surplus-affordable offer of the kind, and mean count per visit (pooled over copies)
+   ante | visits | Joker | Planet | Tarot | Spectral | card | Voucher | pack_celestial | pack_arcana | pack_buffoon | pack_spectral | pack_standard
+   4 | 2396 | 77% (1.46) | 24% (0.27) | 29% (0.34) | 0% (0.00) | 0% (0.00) | 82% (0.82) | 40% (0.47) | 44% (0.51) | 14% (0.14) | 8% (0.08) | 43% (0.53)
+   5 | 1930 | 88% (1.88) | 26% (0.31) | 34% (0.41) | 0% (0.00) | 0% (0.00) | 95% (0.95) | 48% (0.58) | 47% (0.56) | 12% (0.12) | 8% (0.08) | 47% (0.55)
+   6 | 1049 | 92% (2.08) | 29% (0.34) | 36% (0.44) | 0% (0.00) | 0% (0.00) | 98% (0.98) | 48% (0.57) | 45% (0.54) | 16% (0.17) | 8% (0.09) | 49% (0.57)
+   7 | 444 | 90% (2.02) | 26% (0.32) | 39% (0.47) | 0% (0.00) | 0% (0.00) | 94% (0.94) | 43% (0.51) | 47% (0.54) | 15% (0.16) | 6% (0.06) | 50% (0.61)
+   8 | 174 | 97% (2.33) | 28% (0.31) | 49% (0.57) | 0% (0.00) | 0% (0.00) | 100% (1.00) | 53% (0.60) | 50% (0.56) | 14% (0.14) | 13% (0.13) | 47% (0.55)
+   all 4+ | 5993 | 85% | 26% | 33% | 0% | 0% | 90% | 45% | 46% | 14% | 8% | 46%
+1b. Per copy and ante (any shop step): visits; median surplus at entry; share with unbought surplus-affordable Joker (with a free slot or negative) / Planet / Planet of the most played hand / Voucher / Celestial pack / any Tarot or Spectral
+   s1 ante 4: visits 801; med surplus 27; joker+slot 200/801 (25%); joker any 625/801 (78%); planet 153/801 (19%); planet=mp 15/801 (2%); voucher 692/801 (86%); celestial 328/801 (41%); tarot/spectral 209/801 (26%)
+   s1 ante 5: visits 661; med surplus 51; joker+slot 148/661 (22%); joker any 577/661 (87%); planet 135/661 (20%); planet=mp 6/661 (1%); voucher 632/661 (96%); celestial 322/661 (49%); tarot/spectral 204/661 (31%)
+   s1 ante 6: visits 348; med surplus 73; joker+slot 58/348 (17%); joker any 321/348 (92%); planet 65/348 (19%); planet=mp 3/348 (1%); voucher 345/348 (99%); celestial 175/348 (50%); tarot/spectral 116/348 (33%)
+   s1 ante 7: visits 139; med surplus 96; joker+slot 11/139 (8%); joker any 120/139 (86%); planet 35/139 (25%); planet=mp 2/139 (1%); voucher 128/139 (92%); celestial 63/139 (45%); tarot/spectral 48/139 (35%)
+   s1 ante 8: visits 51; med surplus 134; joker+slot 3/51 (6%); joker any 51/51 (100%); planet 9/51 (18%); planet=mp 0/51 (0%); voucher 51/51 (100%); celestial 29/51 (57%); tarot/spectral 25/51 (49%)
+   s1 ante 4+: visits 2000; med surplus 44; joker+slot 420/2000 (21%); joker any 1694/2000 (85%); planet 397/2000 (20%); planet=mp 26/2000 (1%); voucher 1848/2000 (92%); celestial 917/2000 (46%); tarot/spectral 602/2000 (30%)
+   s2 ante 4: visits 813; med surplus 26; joker+slot 164/813 (20%); joker any 613/813 (75%); planet 228/813 (28%); planet=mp 20/813 (2%); voucher 677/813 (83%); celestial 330/813 (41%); tarot/spectral 243/813 (30%)
+   s2 ante 5: visits 654; med surplus 47; joker+slot 131/654 (20%); joker any 574/654 (88%); planet 204/654 (31%); planet=mp 14/654 (2%); voucher 618/654 (94%); celestial 315/654 (48%); tarot/spectral 242/654 (37%)
+   s2 ante 6: visits 347; med surplus 67; joker+slot 65/347 (19%); joker any 325/347 (94%); planet 130/347 (37%); planet=mp 19/347 (5%); voucher 341/347 (98%); celestial 165/347 (48%); tarot/spectral 136/347 (39%)
+   s2 ante 7: visits 125; med surplus 86; joker+slot 14/125 (11%); joker any 112/125 (90%); planet 29/125 (23%); planet=mp 4/125 (3%); voucher 118/125 (94%); celestial 54/125 (43%); tarot/spectral 57/125 (46%)
+   s2 ante 8: visits 40; med surplus 118.5; joker+slot 3/40 (8%); joker any 39/40 (98%); planet 16/40 (40%); planet=mp 2/40 (5%); voucher 40/40 (100%); celestial 21/40 (52%); tarot/spectral 20/40 (50%)
+   s2 ante 4+: visits 1979; med surplus 40; joker+slot 377/1979 (19%); joker any 1663/1979 (84%); planet 607/1979 (31%); planet=mp 59/1979 (3%); voucher 1794/1979 (91%); celestial 885/1979 (45%); tarot/spectral 698/1979 (35%)
+   s3 ante 4: visits 782; med surplus 21; joker+slot 118/782 (15%); joker any 596/782 (76%); planet 194/782 (25%); planet=mp 5/782 (1%); voucher 597/782 (76%); celestial 309/782 (40%); tarot/spectral 240/782 (31%)
+   s3 ante 5: visits 615; med surplus 40; joker+slot 125/615 (20%); joker any 551/615 (90%); planet 169/615 (27%); planet=mp 13/615 (2%); voucher 576/615 (94%); celestial 298/615 (48%); tarot/spectral 212/615 (34%)
+   s3 ante 6: visits 354; med surplus 59.5; joker+slot 46/354 (13%); joker any 324/354 (92%); planet 111/354 (31%); planet=mp 7/354 (2%); voucher 341/354 (96%); celestial 166/354 (47%); tarot/spectral 127/354 (36%)
+   s3 ante 7: visits 180; med surplus 83; joker+slot 13/180 (7%); joker any 166/180 (92%); planet 53/180 (29%); planet=mp 5/180 (3%); voucher 173/180 (96%); celestial 74/180 (41%); tarot/spectral 70/180 (39%)
+   s3 ante 8: visits 83; med surplus 103; joker+slot 7/83 (8%); joker any 79/83 (95%); planet 23/83 (28%); planet=mp 3/83 (4%); voucher 83/83 (100%); celestial 42/83 (51%); tarot/spectral 40/83 (48%)
+   s3 ante 4+: visits 2014; med surplus 36; joker+slot 309/2014 (15%); joker any 1716/2014 (85%); planet 550/2014 (27%); planet=mp 33/2014 (2%); voucher 1770/2014 (88%); celestial 889/2014 (44%); tarot/spectral 689/2014 (34%)
+1c. Jokers: unbought surplus-affordable joker offers at Ante 4+ visits, and whether a slot was free when it was surplus-affordable
+   offers 10598; with a free slot (or negative) at a surplus-affordable step 1547/10598 (15%)
+   board at visit entry, Ante 4+: full (jokers >= slots) 5502/5993 (92%); jokers held n 5993 med 5 (q25 5, q75 5) mean 4.97
+   joker offer prices (unbought, surplus-affordable): n 10598 med 5 (q25 4, q75 6) mean 5.01
+1d. Planets: unbought surplus-affordable Planet offers at Ante 4+ visits
+   offers 1783; matching the visit's most played hand 120/1783 (7%); consumable slot free at a surplus-affordable step 1756/1783 (98%)
+   price n 1783 med 3 (q25 3, q75 3) mean 3.00
+   most played hand at Ante 4+ visits: {'Two Pair': 2215, 'Pair': 2055, 'High Card': 1509, 'Straight': 147, 'Three of a Kind': 31, 'Full House': 23, 'Flush': 13}
+   unbought surplus-affordable Planets by hand type: {'Three of a Kind': 267, 'Full House': 249, 'Flush': 239, 'Straight Flush': 227, 'Four of a Kind': 226, 'High Card': 203, 'Straight': 171, 'Pair': 122, 'Two Pair': 79}
+1e. Vouchers: unbought surplus-affordable voucher offers at Ante 4+ visits, by key
+   offers 5412 (a voucher stays in the shop for the whole ante, so it repeats across that ante's visits): {'v_reroll_surplus': 423, 'v_wasteful': 414, 'v_seed_money': 409, 'v_telescope': 378, 'v_magic_trick': 377, 'v_planet_merchant': 365, 'v_blank': 354, 'v_paint_brush': 347, 'v_grabber': 342, 'v_directors_cut': 341, 'v_overstock_norm': 312, 'v_clearance_sale': 311, 'v_hone': 310, 'v_crystal_ball': 295, 'v_hieroglyph': 236, 'v_tarot_merchant': 198}
+   price n 5412 med 10 (q25 10, q75 10) mean 10.00
+1f. Booster packs: unbought surplus-affordable packs at Ante 4+ visits, by family; price
+   pack_celestial: 3171 offers; price n 3171 med 4 (q25 4, q75 6) mean 4.88; keys {'p_celestial_normal_1': 519, 'p_celestial_normal_4': 504, 'p_celestial_normal_3': 503, 'p_celestial_jumbo_1': 496}
+   pack_arcana: 3219 offers; price n 3219 med 4 (q25 4, q75 6) mean 4.92; keys {'p_arcana_normal_4': 530, 'p_arcana_jumbo_2': 519, 'p_arcana_jumbo_1': 517, 'p_arcana_normal_3': 506}
+   pack_buffoon: 846 offers; price n 846 med 4 (q25 4, q75 6) mean 4.82; keys {'p_buffoon_normal_2': 293, 'p_buffoon_normal_1': 271, 'p_buffoon_jumbo_1': 217, 'p_buffoon_mega_1': 65}
+   pack_spectral: 488 offers; price n 488 med 4 (q25 4, q75 6) mean 5.09; keys {'p_spectral_normal_1': 151, 'p_spectral_jumbo_1': 137, 'p_spectral_normal_2': 135, 'p_spectral_mega_1': 65}
+   pack_standard: 3285 offers; price n 3285 med 4 (q25 4, q75 6) mean 4.94; keys {'p_standard_jumbo_2': 545, 'p_standard_normal_3': 539, 'p_standard_normal_4': 514, 'p_standard_jumbo_1': 497}
+1g. Rerolls at Ante 4+ visits
+   rerolls per visit n 5993 med 1 (q25 0, q75 1) mean 0.53; reroll spend per visit n 5993 med 0 (q25 0, q75 5) mean 2.66
+   visits with no reroll although surplus at entry >= the first reroll cost: 2725/5993 (45%)
+   rerolls the surplus at entry could pay at the first reroll cost, before reaching the cap (floor(surplus / cost), cost rising $1 per reroll): n 5993 med 5 (q25 3, q75 7) mean 5.23
+1i. Was the action legal for the agent? Unbought surplus-affordable offers at Ante 4+ visits whose buy / redeem / open action was in the agent's mask at a surplus-affordable shop step; and the action table's entries per type at the visits' first shop step
+   Joker: legal 1547/10598 (15%)
+   Planet: legal 1756/1783 (98%)
+   Tarot: legal 2351/2372 (99%)
+   Voucher: legal 5412/5412 (100%)
+   pack_celestial: legal 3171/3171 (100%)
+   pack_arcana: legal 3219/3219 (100%)
+   pack_buffoon: legal 846/846 (100%)
+   pack_spectral: legal 488/488 (100%)
+   pack_standard: legal 3285/3285 (100%)
+   (type, entries in the table): visits {(5, 1): 5990, (8, 1): 2231, (8, 2): 908, (9, 2): 1, (9, 3): 18, (9, 4): 434, (9, 5): 5265, (9, 6): 275, (12, 1): 5936, (13, 1): 3, (13, 2): 5989}  [types: 5 Reroll, 8 BuyCard, 9 SellJoker, 12 RedeemVoucher, 13 OpenBooster, 22 BuyAndUse]
+   Ante 4+ shop steps 14389; steps with at least one legal entry of type: {5: 14304, 8: 7401, 9: 14389, 12: 14161, 13: 14306}
+1h. Unbought offers affordable from all money (not only the surplus), Ante 4+, share of visits
+   Joker 91% | Planet 28% | Tarot 36% | Spectral 0% | card 0% | Voucher 99% | pack_celestial 48% | pack_arcana 49% | pack_buffoon 14% | pack_spectral 8% | pack_standard 50%
+
+2. Purchases that need no joker slot
+2a. Agent buys per visit by kind and ante (shop BuyCard / BuyAndUse / RedeemVoucher / OpenBooster)
+   ante | visits | Joker | Planet | Tarot | Spectral | card | Voucher | pack_celestial | pack_arcana | pack_buffoon | pack_spectral | pack_standard
+   1 | 1783 | 0.701 | 0.035 | 0.001 | 0.000 | 0.000 | 0.000 | 0.017 | 0.001 | 0.508 | 0.000 | 0.003
+   2 | 2621 | 0.716 | 0.050 | 0.003 | 0.000 | 0.000 | 0.000 | 0.014 | 0.003 | 0.110 | 0.000 | 0.004
+   3 | 2520 | 0.418 | 0.065 | 0.005 | 0.000 | 0.000 | 0.000 | 0.007 | 0.000 | 0.033 | 0.001 | 0.001
+   4 | 2396 | 0.336 | 0.087 | 0.013 | 0.000 | 0.000 | 0.000 | 0.004 | 0.001 | 0.013 | 0.000 | 0.002
+   5 | 1930 | 0.316 | 0.095 | 0.017 | 0.000 | 0.000 | 0.000 | 0.008 | 0.001 | 0.015 | 0.001 | 0.006
+   6 | 1049 | 0.229 | 0.131 | 0.014 | 0.000 | 0.000 | 0.000 | 0.008 | 0.002 | 0.012 | 0.000 | 0.005
+   7 | 444 | 0.126 | 0.092 | 0.018 | 0.000 | 0.000 | 0.000 | 0.002 | 0.000 | 0.007 | 0.002 | 0.002
+   8 | 174 | 0.092 | 0.098 | 0.023 | 0.000 | 0.000 | 0.000 | 0.006 | 0.006 | 0.011 | 0.000 | 0.006
+   s1 Ante 4+: Joker 0.287 | Planet 0.156 | Tarot 0.037 | Spectral 0.000 | card 0.000 | Voucher 0.000 | pack_celestial 0.011 | pack_arcana 0.003 | pack_buffoon 0.015 | pack_spectral 0.002 | pack_standard 0.004
+   s2 Ante 4+: Joker 0.304 | Planet 0.044 | Tarot 0.008 | Spectral 0.000 | card 0.000 | Voucher 0.000 | pack_celestial 0.007 | pack_arcana 0.002 | pack_buffoon 0.012 | pack_spectral 0.000 | pack_standard 0.008
+   s3 Ante 4+: Joker 0.273 | Planet 0.093 | Tarot 0.000 | Spectral 0.000 | card 0.000 | Voucher 0.000 | pack_celestial 0.000 | pack_arcana 0.000 | pack_buffoon 0.011 | pack_spectral 0.000 | pack_standard 0.000
+   Planet buys: with BuyAndUse (used at once) vs BuyCard (into a slot): {'BuyCard': 944}
+   Planet offers seen at Ante 4+ visits (any price), bought share: 587/2495 (24%)
+   Planet offers at Ante 4+ visits matching the visit's most played hand (any price): bought 172/302 (57%)
+   Planet offers at Ante 4+ visits other hand types (any price): bought 415/2193 (19%)
+   Planets the agent bought at Ante 4+ visits, by match to the most played hand: {'most played': 172, 'other': 415}
+   BuyAndUse of a Planet needs no consumable slot; taken with both slots full: 0 times
+2b. Level of the most played hand (at the visit's first shop step), by ante; and Planets used before the visit
+   ante | visits | most played level: med, share level 1, share >= 3, max | Planets used in the game before this visit (consumeable_usage): med, share 0
+   1 | 1783 | med 1, L1 1773/1783 (99%), >=3 0/1783 (0%), max 2 | 0, 1759/1783 (99%)
+   2 | 2621 | med 1, L1 2432/2621 (93%), >=3 15/2621 (1%), max 4 | 0, 2246/2621 (86%)
+   3 | 2520 | med 1, L1 2198/2520 (87%), >=3 44/2520 (2%), max 4 | 0, 1836/2520 (73%)
+   4 | 2396 | med 1, L1 1914/2396 (80%), >=3 93/2396 (4%), max 5 | 0, 1442/2396 (60%)
+   5 | 1930 | med 1, L1 1433/1930 (74%), >=3 125/1930 (6%), max 5 | 1, 955/1930 (49%)
+   6 | 1049 | med 1, L1 770/1049 (73%), >=3 110/1049 (10%), max 5 | 1, 429/1049 (41%)
+   7 | 444 | med 1, L1 334/444 (75%), >=3 44/444 (10%), max 6 | 1, 138/444 (31%)
+   8 | 174 | med 1, L1 140/174 (80%), >=3 18/174 (10%), max 6 | 1, 53/174 (30%)
+   s1 Ante 6+: most played level n 538 med 1 (q25 1, q75 2) mean 1.62; L1 345/538 (64%)
+   s2 Ante 6+: most played level n 512 med 1 (q25 1, q75 1) mean 1.22; L1 425/512 (83%)
+   s3 Ante 6+: most played level n 617 med 1 (q25 1, q75 1) mean 1.33; L1 474/617 (77%)
+2c. Game end (all games): consumables used, by set (consumeable_usage totals), vouchers redeemed, consumables held
+   Planets used per game n 900 med 1 (q25 0, q75 2) mean 1.24; games with 0 Planets used 358/900 (40%)
+   Tarots used per game n 900 med 0 (q25 0, q75 0) mean 0.11; Spectrals used n 900 med 0 (q25 0, q75 0) mean 0.00
+   vouchers redeemed per game n 900 med 0 (q25 0, q75 0) mean 0.00; keys {}
+   consumables held at game end n 900 med 0 (q25 0, q75 0) mean 0.06; keys {'c_judgement': 21, 'c_fool': 7, 'c_death': 4, 'c_chariot': 3, 'c_tower': 3, 'c_magician': 3, 'c_star': 2, 'c_high_priestess': 2}
+   final level of the game's most played hand (end row): n 900 med 1 (q25 1, q75 2) mean 1.43
+   same, games ending at Ante 6+: n 388 med 1 (q25 1, q75 2) mean 1.53
+2d. Fate of bought consumables (shop BuyCard of a Planet / Tarot / Spectral into a slot; any ante, then Ante 4+)
+   any ante: {('Planet', 'used'): 944, ('Tarot', 'held at end'): 28, ('Tarot', 'used'): 86}; blinds between buy and use n 1030 med 0 (q25 0, q75 0) mean 0.04
+   Ante 4+: {('Planet', 'used'): 587, ('Tarot', 'held at end'): 22, ('Tarot', 'used'): 69}; blinds between buy and use n 656 med 0 (q25 0, q75 0) mean 0.01
+2e. Consumable slots at Ante 4+ visit entry: full (held >= slots) 65/5993 (1%); held keys {'c_judgement': 93, 'c_fool': 51, 'c_chariot': 42, 'c_tower': 27, 'c_wheel_of_fortune': 16, 'c_magician': 12, 'c_death': 11, 'c_world': 11}
+
+3. Joker buys (the agent's shop BuyCard of a Joker; and Buffoon-pack picks): fate and blinds on the board before a sale. 'within k' = sold after at most k blinds entered since the buy. 'cond within k' = the same share among buys followed by at least k blind entries (late buys have few blinds left, so 'held to end' is censored).
+   all antes shop buys s1: n 1925; sold within 1 68/1925 (4%); within 3 177/1925 (9%); ever sold 569/1925 (30%); gone without sale 142/1925 (7%); held to end 1214/1925 (63%); cond within 1 68/1925 (4%); cond within 3 165/1758 (9%); blind entries after the buy n 1925 med 10 (q25 6, q75 14) mean 10.01
+   all antes shop buys s2: n 2006; sold within 1 83/2006 (4%); within 3 208/2006 (10%); ever sold 655/2006 (33%); gone without sale 140/2006 (7%); held to end 1211/2006 (60%); cond within 1 83/2006 (4%); cond within 3 198/1857 (11%); blind entries after the buy n 2006 med 10 (q25 6, q75 13) mean 9.89
+   all antes shop buys s3: n 1973; sold within 1 94/1973 (5%); within 3 227/1973 (12%); ever sold 609/1973 (31%); gone without sale 138/1973 (7%); held to end 1226/1973 (62%); cond within 1 94/1973 (5%); cond within 3 219/1812 (12%); blind entries after the buy n 1973 med 10 (q25 6, q75 14) mean 10.19
+   all antes shop buys pooled: n 5904; sold within 1 245/5904 (4%); within 3 612/5904 (10%); ever sold 1833/5904 (31%); gone without sale 420/5904 (7%); held to end 3651/5904 (62%); cond within 1 245/5904 (4%); cond within 3 582/5427 (11%); blind entries after the buy n 5904 med 10 (q25 6, q75 14) mean 10.03
+   all antes pack picks s1: n 442; sold within 1 22/442 (5%); within 3 54/442 (12%); ever sold 208/442 (47%); gone without sale 44/442 (10%); held to end 190/442 (43%); cond within 1 22/442 (5%); cond within 3 51/428 (12%); blind entries after the buy n 442 med 14 (q25 10, q75 16) mean 12.90
+   all antes pack picks s2: n 420; sold within 1 12/420 (3%); within 3 35/420 (8%); ever sold 183/420 (44%); gone without sale 34/420 (8%); held to end 203/420 (48%); cond within 1 12/420 (3%); cond within 3 34/406 (8%); blind entries after the buy n 420 med 14 (q25 11, q75 17) mean 13.23
+   all antes pack picks s3: n 456; sold within 1 17/456 (4%); within 3 53/456 (12%); ever sold 210/456 (46%); gone without sale 31/456 (7%); held to end 215/456 (47%); cond within 1 17/456 (4%); cond within 3 52/444 (12%); blind entries after the buy n 456 med 14 (q25 10, q75 17) mean 13.28
+   all antes pack picks pooled: n 1318; sold within 1 51/1318 (4%); within 3 142/1318 (11%); ever sold 601/1318 (46%); gone without sale 109/1318 (8%); held to end 608/1318 (46%); cond within 1 51/1318 (4%); cond within 3 137/1278 (11%); blind entries after the buy n 1318 med 14 (q25 11, q75 16) mean 13.14
+   Ante 4+ shop buys s1: n 575; sold within 1 39/575 (7%); within 3 58/575 (10%); ever sold 76/575 (13%); gone without sale 34/575 (6%); held to end 465/575 (81%); cond within 1 39/575 (7%); cond within 3 47/429 (11%); blind entries after the buy n 575 med 5 (q25 2, q75 7) mean 5.14
+   Ante 4+ shop buys s2: n 602; sold within 1 52/602 (9%); within 3 78/602 (13%); ever sold 105/602 (17%); gone without sale 44/602 (7%); held to end 453/602 (75%); cond within 1 52/602 (9%); cond within 3 69/470 (15%); blind entries after the buy n 602 med 5 (q25 3, q75 7) mean 5.21
+   Ante 4+ shop buys s3: n 549; sold within 1 34/549 (6%); within 3 56/549 (10%); ever sold 78/549 (14%); gone without sale 34/549 (6%); held to end 437/549 (80%); cond within 1 34/549 (6%); cond within 3 51/417 (12%); blind entries after the buy n 549 med 5 (q25 3, q75 7) mean 5.49
+   Ante 4+ shop buys pooled: n 1726; sold within 1 125/1726 (7%); within 3 192/1726 (11%); ever sold 259/1726 (15%); gone without sale 112/1726 (6%); held to end 1355/1726 (79%); cond within 1 125/1726 (7%); cond within 3 167/1316 (13%); blind entries after the buy n 1726 med 5 (q25 3, q75 7) mean 5.28
+   Ante 4+ pack picks s1: n 27; sold within 1 7/27 (26%); within 3 10/27 (37%); ever sold 12/27 (44%); gone without sale 1/27 (4%); held to end 14/27 (52%); cond within 1 7/27 (26%); cond within 3 7/18 (39%); blind entries after the buy n 27 med 3 (q25 2, q75 6) mean 4.85
+   Ante 4+ pack picks s2: n 10; sold within 1 0/10 (0%); within 3 1/10 (10%); ever sold 2/10 (20%); gone without sale 0/10 (0%); held to end 8/10 (80%); cond within 1 0/10 (0%); cond within 3 1/7 (14%); blind entries after the buy n 10 med 4.5 (q25 2.25, q75 7.5) mean 4.70
+   Ante 4+ pack picks s3: n 14; sold within 1 3/14 (21%); within 3 3/14 (21%); ever sold 3/14 (21%); gone without sale 0/14 (0%); held to end 11/14 (79%); cond within 1 3/14 (21%); cond within 3 2/9 (22%); blind entries after the buy n 14 med 4 (q25 2, q75 7) mean 4.79
+   Ante 4+ pack picks pooled: n 51; sold within 1 10/51 (20%); within 3 14/51 (27%); ever sold 17/51 (33%); gone without sale 1/51 (2%); held to end 33/51 (65%); cond within 1 10/51 (20%); cond within 3 10/34 (29%); blind entries after the buy n 51 med 4 (q25 2, q75 6.5) mean 4.80
+   shop17 comparison (diagnosis.md follow-up 3, deals 900000-900399, all antes): OSAO rule buys n 939: within 1 30%, within 3 52%, ever sold 67%, held 33%; AO agent shop buys (other keys) n 7,262: 4% / 11% / 32% / 60%.
+
+4. Exposure: Ante 4+ visits and games where a candidate spend was available from the surplus (cost <= $ - interest cap) and not taken by the agent in that visit. Three timings: at the visit's first shop step (what a rule acting on entry would see), at its last shop step (a rule acting at exit, after the agent's own actions), at any shop step.
+   Planet of the most played hand [first]: 82/5993 (1%) visits; 76/900 games; first such visit by ante {4: 32, 5: 18, 6: 17, 7: 7, 8: 2}; s1 20/2000 v, 19 g; s2 38/1979 v, 33 g; s3 24/2014 v, 24 g
+   Planet of the most played hand [last]: 79/5993 (1%) visits; 73/900 games; first such visit by ante {4: 33, 5: 18, 6: 13, 7: 7, 8: 2}; s1 23/2000 v, 21 g; s2 41/1979 v, 37 g; s3 15/2014 v, 15 g
+   Planet of the most played hand [any]: 118/5993 (2%) visits; 102/900 games; first such visit by ante {4: 39, 5: 27, 6: 23, 7: 10, 8: 3}; s1 26/2000 v, 23 g; s2 59/1979 v, 48 g; s3 33/2014 v, 31 g
+     same, consumable slot free [first]: 82/5993 (1%) visits; 76/900 games; first such visit by ante {4: 32, 5: 18, 6: 17, 7: 7, 8: 2}; s1 20/2000 v, 19 g; s2 38/1979 v, 33 g; s3 24/2014 v, 24 g
+     same, consumable slot free [last]: 79/5993 (1%) visits; 73/900 games; first such visit by ante {4: 33, 5: 18, 6: 13, 7: 7, 8: 2}; s1 23/2000 v, 21 g; s2 41/1979 v, 37 g; s3 15/2014 v, 15 g
+     same, consumable slot free [any]: 118/5993 (2%) visits; 102/900 games; first such visit by ante {4: 39, 5: 27, 6: 23, 7: 10, 8: 3}; s1 26/2000 v, 23 g; s2 59/1979 v, 48 g; s3 33/2014 v, 31 g
+   any Planet [first]: 1106/5993 (18%) visits; 577/900 games; first such visit by ante {4: 359, 5: 139, 6: 60, 7: 16, 8: 3}; s1 288/2000 v, 174 g; s2 429/1979 v, 208 g; s3 389/2014 v, 195 g
+   any Planet [last]: 1020/5993 (17%) visits; 566/900 games; first such visit by ante {4: 327, 5: 163, 6: 59, 7: 15, 8: 2}; s1 302/2000 v, 179 g; s2 395/1979 v, 205 g; s3 323/2014 v, 182 g
+   any Planet [any]: 1554/5993 (26%) visits; 663/900 games; first such visit by ante {4: 432, 5: 166, 6: 55, 7: 9, 8: 1}; s1 397/2000 v, 206 g; s2 607/1979 v, 235 g; s3 550/2014 v, 222 g
+   Celestial pack [first]: 2689/5993 (45%) visits; 732/900 games; first such visit by ante {4: 614, 5: 103, 6: 14, 7: 1}; s1 916/2000 v, 252 g; s2 884/1979 v, 244 g; s3 889/2014 v, 236 g
+   Celestial pack [last]: 2604/5993 (43%) visits; 719/900 games; first such visit by ante {4: 571, 5: 126, 6: 20, 7: 2}; s1 892/2000 v, 248 g; s2 861/1979 v, 240 g; s3 851/2014 v, 231 g
+   Celestial pack [any]: 2691/5993 (45%) visits; 732/900 games; first such visit by ante {4: 614, 5: 103, 6: 14, 7: 1}; s1 917/2000 v, 252 g; s2 885/1979 v, 244 g; s3 889/2014 v, 236 g
+   any booster pack [first]: 5564/5993 (93%) visits; 765/900 games; first such visit by ante {4: 740, 5: 22, 6: 2, 7: 1}; s1 1885/2000 v, 262 g; s2 1830/1979 v, 256 g; s3 1849/2014 v, 247 g
+   any booster pack [last]: 5399/5993 (90%) visits; 752/900 games; first such visit by ante {4: 709, 5: 37, 6: 4, 7: 2}; s1 1840/2000 v, 256 g; s2 1785/1979 v, 253 g; s3 1774/2014 v, 243 g
+   any booster pack [any]: 5575/5993 (93%) visits; 765/900 games; first such visit by ante {4: 742, 5: 20, 6: 2, 7: 1}; s1 1890/2000 v, 262 g; s2 1834/1979 v, 256 g; s3 1851/2014 v, 247 g
+   Voucher [first]: 5397/5993 (90%) visits; 755/900 games; first such visit by ante {4: 717, 5: 33, 6: 4, 7: 1}; s1 1843/2000 v, 258 g; s2 1790/1979 v, 253 g; s3 1764/2014 v, 244 g
+   Voucher [last]: 5160/5993 (86%) visits; 738/900 games; first such visit by ante {4: 667, 5: 64, 6: 5, 7: 2}; s1 1788/2000 v, 253 g; s2 1717/1979 v, 248 g; s3 1655/2014 v, 237 g
+   Voucher [any]: 5412/5993 (90%) visits; 756/900 games; first such visit by ante {4: 718, 5: 34, 6: 3, 7: 1}; s1 1848/2000 v, 258 g; s2 1794/1979 v, 254 g; s3 1770/2014 v, 244 g
+   Joker into a free slot (or negative) [first]: 317/5993 (5%) visits; 233/900 games; first such visit by ante {4: 115, 5: 77, 6: 32, 7: 6, 8: 3}; s1 134/2000 v, 86 g; s2 101/1979 v, 75 g; s3 82/2014 v, 72 g
+   Joker into a free slot (or negative) [last]: 90/5993 (2%) visits; 67/900 games; first such visit by ante {4: 36, 5: 21, 6: 6, 7: 1, 8: 3}; s1 60/2000 v, 44 g; s2 20/1979 v, 15 g; s3 10/2014 v, 8 g
+   Joker into a free slot (or negative) [any]: 1106/5993 (18%) visits; 563/900 games; first such visit by ante {4: 369, 5: 157, 6: 30, 7: 6, 8: 1}; s1 420/2000 v, 203 g; s2 377/1979 v, 186 g; s3 309/2014 v, 174 g
+   Tarot or Spectral [first]: 1461/5993 (24%) visits; 636/900 games; first such visit by ante {4: 418, 5: 168, 6: 47, 7: 3}; s1 462/2000 v, 214 g; s2 503/1979 v, 215 g; s3 496/2014 v, 207 g
+   Tarot or Spectral [last]: 1323/5993 (22%) visits; 620/900 games; first such visit by ante {4: 379, 5: 177, 6: 55, 7: 6, 8: 3}; s1 422/2000 v, 205 g; s2 469/1979 v, 213 g; s3 432/2014 v, 202 g
+   Tarot or Spectral [any]: 1989/5993 (33%) visits; 703/900 games; first such visit by ante {4: 492, 5: 170, 6: 38, 7: 3}; s1 602/2000 v, 236 g; s2 698/1979 v, 236 g; s3 689/2014 v, 231 g
+   games with any Ante 4+ visit: 805/900

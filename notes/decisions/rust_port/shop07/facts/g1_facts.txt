@@ -1,0 +1,148 @@
+===== G1 s1 (arm A) (shop04c_s1+ownshopG1): 4473 blinds, 9479 hands
+A. losing blinds 296: discards left 0: 129, 1: 23, 2: 37, 3: 42, 4: 62, 5: 1, 7: 2
+   with >=1 left 167/296 (56%), >=2 left 144/296 (49%); entry discards on losing blinds {0: 11, 4: 279, 5: 4, 7: 2}
+   0 left   n 129  chips/target median 0.66  share >= 0.80: 36/129 (28%)
+   1 left   n  23  chips/target median 0.83  share >= 0.80: 13/23 (57%)
+   2+ left  n 144  chips/target median 0.85  share >= 0.80: 87/144 (60%)
+   Antes 4-8 losing blinds 265: >=1 discard left 158/265 (60%); bosses 178/265 (67%); boss keys among them: bl_needle 19, bl_wall 14, bl_serpent 12, bl_house 11, bl_tooth 9, bl_wheel 9, bl_head 8, bl_hook 8
+B. discards used per blind by ante (mean; beaten / lost), entry discards mean
+   ante 1: beaten 0.77 (n 890), lost 3.20 (n 5), entry 4.00
+   ante 2: beaten 0.38 (n 863), lost 2.67 (n 15), entry 3.91
+   ante 3: beaten 0.34 (n 825), lost 2.27 (n 11), entry 3.89
+   ante 4: beaten 0.54 (n 749), lost 2.66 (n 50), entry 3.96
+   ante 5: beaten 0.56 (n 510), lost 2.32 (n 101), entry 3.97
+   ante 6: beaten 0.43 (n 236), lost 1.80 (n 80), entry 3.97
+   ante 7: beaten 0.38 (n 77), lost 1.80 (n 25), entry 3.92
+   ante 8: beaten 0.30 (n 27), lost 2.56 (n 9), entry 4.00
+C. hands at Antes 5-8 by blind outcome: type share, mean score (total) / target
+   beaten: n 2430; Pair 34% (0.42), High Card 28% (0.39), Two Pair 20% (0.46), Straight 6% (0.45), Three of a Kind 6% (0.46), Flush 3% (0.53)
+   lost: n 836; Pair 32% (0.19), Two Pair 30% (0.20), High Card 17% (0.11), Straight 8% (0.21), Three of a Kind 5% (0.23), Full House 4% (0.25)
+   step check, (end_step - entry_step) - hands_played - discards_used over all blinds: 0: 4471, 1: 1, 5: 1
+   LOST Ante 5-8 blinds, Pair/High Card hands, discards still available (a lower bound): other blinds n 359: 0: 94, 1: 15, 2+: 250 -> >=1 265/359 (74%); constraining bosses n 52: 0: 22, 1: 2, 2+: 28
+   last hand of losing Ante 5-8 blinds (n 215): Two Pair 68/215 (32%), Pair 57/215 (27%), High Card 48/215 (22%), Straight 14/215 (7%), Three of a Kind 12/215 (6%)
+D. Antes 4-8 blind-entry boards 1864: copy jokers held 37 ({'j_brainstorm': 30, 'j_blueprint': 7}), Blueprint rightmost (copies nothing) 3; boards with both a joker_main xMult and a joker_main +Mult joker 658, of which an xMult sits left of a +Mult 329/658 (50%) (329/1864 (18%) of all boards); expected under a uniform random order given each board's counts 433 (66%) (boards repeat within games: not independent)
+   losing Ante 4-8 blinds whose entry board has an xMult left of a +Mult: 61/265 (23%)
+E. money at shop entry by ante: mean, share > $25, share > $50 (visits)
+   ante 1: n 595  $8.8  >$25 0%  >$50 0%  rerolls/visit 0.09
+   ante 2: n 878  $13.3  >$25 3%  >$50 0%  rerolls/visit 0.23
+   ante 3: n 836  $26.6  >$25 49%  >$50 3%  rerolls/visit 0.20
+   ante 4: n 799  $48.2  >$25 89%  >$50 46%  rerolls/visit 0.35
+   ante 5: n 611  $68.9  >$25 95%  >$50 82%  rerolls/visit 0.55
+   ante 6: n 316  $87.8  >$25 97%  >$50 92%  rerolls/visit 0.70
+   ante 7: n 102  $115.0  >$25 100%  >$50 100%  rerolls/visit 0.84
+   ante 8: n 36  $134.4  >$25 100%  >$50 100%  rerolls/visit 0.81
+   money held at the end of losing Ante 4-8 blinds: median $68, mean $69.8, >$25 242/265 (91%)
+F. tracked count: a joker sale followed later in the same visit by a joker buy/pick, Antes 4-7: 579 over 1828 visits (1.93 per game); by ante 1: 5, 2: 77, 3: 247, 4: 277, 5: 209, 6: 74, 7: 19, 8: 6
+   strict: a sale from a 5-joker board immediately followed by a joker buy/pick, Antes 4-7: 504 (215 games); by ante 1: 0, 2: 66, 3: 226, 4: 239, 5: 181, 6: 68, 7: 16, 8: 6; seeds where visits != beaten blinds (visit-count check only; does not validate sizes): 4
+
+===== AF s1 (shop04c_s1+shopAF): 4387 blinds, 9296 hands
+A. losing blinds 296: discards left 0: 138, 1: 25, 2: 33, 3: 37, 4: 60, 5: 1, 7: 2
+   with >=1 left 158/296 (53%), >=2 left 133/296 (45%); entry discards on losing blinds {0: 13, 4: 278, 5: 3, 7: 2}
+   0 left   n 138  chips/target median 0.65  share >= 0.80: 38/138 (28%)
+   1 left   n  25  chips/target median 0.84  share >= 0.80: 15/25 (60%)
+   2+ left  n 133  chips/target median 0.83  share >= 0.80: 77/133 (58%)
+   Antes 4-8 losing blinds 265: >=1 discard left 149/265 (56%); bosses 173/265 (65%); boss keys among them: bl_needle 20, bl_wall 18, bl_tooth 11, bl_house 10, bl_wheel 9, bl_hook 8, bl_serpent 8, bl_water 8
+B. discards used per blind by ante (mean; beaten / lost), entry discards mean
+   ante 1: beaten 0.77 (n 890), lost 3.20 (n 5), entry 4.00
+   ante 2: beaten 0.38 (n 863), lost 2.67 (n 15), entry 3.91
+   ante 3: beaten 0.34 (n 825), lost 2.27 (n 11), entry 3.89
+   ante 4: beaten 0.59 (n 732), lost 2.43 (n 63), entry 3.96
+   ante 5: beaten 0.61 (n 467), lost 2.36 (n 99), entry 3.97
+   ante 6: beaten 0.50 (n 220), lost 2.01 (n 69), entry 3.96
+   ante 7: beaten 0.34 (n 71), lost 2.04 (n 28), entry 3.92
+   ante 8: beaten 0.35 (n 23), lost 2.67 (n 6), entry 4.00
+C. hands at Antes 5-8 by blind outcome: type share, mean score (total) / target
+   beaten: n 2257; Pair 32% (0.43), High Card 28% (0.38), Two Pair 21% (0.45), Straight 7% (0.45), Three of a Kind 6% (0.46), Flush 3% (0.51)
+   lost: n 787; Pair 31% (0.18), Two Pair 30% (0.20), High Card 17% (0.10), Straight 8% (0.23), Three of a Kind 6% (0.22), Full House 4% (0.24)
+   step check, (end_step - entry_step) - hands_played - discards_used over all blinds: 0: 4384, 1: 2, 4: 1
+   LOST Ante 5-8 blinds, Pair/High Card hands, discards still available (a lower bound): other blinds n 335: 0: 100, 1: 20, 2+: 215 -> >=1 235/335 (70%); constraining bosses n 45: 0: 17, 1: 2, 2+: 26
+   last hand of losing Ante 5-8 blinds (n 202): Two Pair 58/202 (29%), Pair 57/202 (28%), High Card 44/202 (22%), Straight 15/202 (7%), Full House 10/202 (5%)
+D. Antes 4-8 blind-entry boards 1778: copy jokers held 36 ({'j_brainstorm': 29, 'j_blueprint': 7}), Blueprint rightmost (copies nothing) 3; boards with both a joker_main xMult and a joker_main +Mult joker 653, of which an xMult sits left of a +Mult 316/653 (48%) (316/1778 (18%) of all boards); expected under a uniform random order given each board's counts 431 (66%) (boards repeat within games: not independent)
+   losing Ante 4-8 blinds whose entry board has an xMult left of a +Mult: 56/265 (21%)
+E. money at shop entry by ante: mean, share > $25, share > $50 (visits)
+   ante 1: n 595  $8.8  >$25 0%  >$50 0%  rerolls/visit 0.09
+   ante 2: n 878  $13.3  >$25 3%  >$50 0%  rerolls/visit 0.23
+   ante 3: n 836  $26.6  >$25 49%  >$50 3%  rerolls/visit 0.20
+   ante 4: n 795  $48.0  >$25 89%  >$50 45%  rerolls/visit 0.38
+   ante 5: n 566  $69.0  >$25 95%  >$50 81%  rerolls/visit 0.56
+   ante 6: n 289  $88.0  >$25 97%  >$50 92%  rerolls/visit 0.69
+   ante 7: n 99  $109.5  >$25 98%  >$50 96%  rerolls/visit 0.81
+   ante 8: n 29  $132.3  >$25 100%  >$50 100%  rerolls/visit 0.86
+   money held at the end of losing Ante 4-8 blinds: median $65, mean $66.6, >$25 234/265 (88%)
+F. tracked count: a joker sale followed later in the same visit by a joker buy/pick, Antes 4-7: 575 over 1749 visits (1.92 per game); by ante 1: 5, 2: 77, 3: 247, 4: 284, 5: 202, 6: 72, 7: 17, 8: 5
+   strict: a sale from a 5-joker board immediately followed by a joker buy/pick, Antes 4-7: 447 (206 games); by ante 1: 0, 2: 66, 3: 226, 4: 221, 5: 152, 6: 62, 7: 12, 8: 5; seeds where visits != beaten blinds (visit-count check only; does not validate sizes): 4
+
+===== AF s2 (shop04c_s2+shopAF): 4451 blinds, 9218 hands
+A. losing blinds 297: discards left 0: 117, 1: 23, 2: 36, 3: 53, 4: 66, 5: 1, 6: 1
+   with >=1 left 180/297 (61%), >=2 left 157/297 (53%); entry discards on losing blinds {0: 18, 4: 276, 5: 1, 7: 2}
+   0 left   n 117  chips/target median 0.69  share >= 0.80: 31/117 (26%)
+   1 left   n  23  chips/target median 0.71  share >= 0.80: 9/23 (39%)
+   2+ left  n 157  chips/target median 0.83  share >= 0.80: 87/157 (55%)
+   Antes 4-8 losing blinds 270: >=1 discard left 169/270 (63%); bosses 177/270 (66%); boss keys among them: bl_needle 20, bl_wall 19, bl_wheel 13, bl_water 13, bl_house 10, bl_serpent 9, bl_manacle 9, bl_fish 8
+B. discards used per blind by ante (mean; beaten / lost), entry discards mean
+   ante 1: beaten 0.75 (n 883), lost 2.29 (n 7), entry 4.00
+   ante 2: beaten 0.44 (n 860), lost 2.80 (n 10), entry 3.90
+   ante 3: beaten 0.33 (n 838), lost 1.90 (n 10), entry 3.90
+   ante 4: beaten 0.49 (n 757), lost 2.40 (n 52), entry 3.95
+   ante 5: beaten 0.53 (n 493), lost 1.94 (n 111), entry 3.96
+   ante 6: beaten 0.44 (n 231), lost 1.75 (n 71), entry 3.95
+   ante 7: beaten 0.32 (n 72), lost 1.77 (n 30), entry 3.87
+   ante 8: beaten 0.15 (n 20), lost 2.33 (n 6), entry 4.12
+C. hands at Antes 5-8 by blind outcome: type share, mean score (total) / target
+   beaten: n 2326; Pair 32% (0.42), High Card 26% (0.40), Two Pair 21% (0.46), Straight 7% (0.43), Three of a Kind 6% (0.48), Full House 4% (0.56)
+   lost: n 848; Pair 33% (0.17), Two Pair 22% (0.21), High Card 22% (0.13), Straight 7% (0.25), Three of a Kind 7% (0.22), Full House 5% (0.26)
+   step check, (end_step - entry_step) - hands_played - discards_used over all blinds: 0: 4448, 1: 1, 3: 1, 5: 1
+   LOST Ante 5-8 blinds, Pair/High Card hands, discards still available (a lower bound): other blinds n 407: 0: 89, 1: 17, 2+: 301 -> >=1 318/407 (78%); constraining bosses n 61: 0: 32, 1: 0, 2+: 29
+   last hand of losing Ante 5-8 blinds (n 218): Pair 74/218 (34%), Two Pair 55/218 (25%), High Card 40/218 (18%), Straight 21/218 (10%), Three of a Kind 14/218 (6%)
+D. Antes 4-8 blind-entry boards 1843: copy jokers held 29 ({'j_brainstorm': 28, 'j_blueprint': 1}), Blueprint rightmost (copies nothing) 1; boards with both a joker_main xMult and a joker_main +Mult joker 618, of which an xMult sits left of a +Mult 316/618 (51%) (316/1843 (17%) of all boards); expected under a uniform random order given each board's counts 397 (64%) (boards repeat within games: not independent)
+   losing Ante 4-8 blinds whose entry board has an xMult left of a +Mult: 53/270 (20%)
+E. money at shop entry by ante: mean, share > $25, share > $50 (visits)
+   ante 1: n 590  $9.1  >$25 0%  >$50 0%  rerolls/visit 0.09
+   ante 2: n 870  $14.2  >$25 3%  >$50 0%  rerolls/visit 0.30
+   ante 3: n 848  $24.7  >$25 42%  >$50 2%  rerolls/visit 0.37
+   ante 4: n 809  $41.6  >$25 78%  >$50 34%  rerolls/visit 0.68
+   ante 5: n 604  $55.6  >$25 87%  >$50 61%  rerolls/visit 0.95
+   ante 6: n 302  $69.9  >$25 92%  >$50 77%  rerolls/visit 1.07
+   ante 7: n 102  $75.8  >$25 88%  >$50 82%  rerolls/visit 1.09
+   ante 8: n 26  $97.9  >$25 92%  >$50 92%  rerolls/visit 1.08
+   money held at the end of losing Ante 4-8 blinds: median $50.5, mean $50.0, >$25 211/270 (78%)
+F. tracked count: a joker sale followed later in the same visit by a joker buy/pick, Antes 4-7: 579 over 1817 visits (1.93 per game); by ante 1: 0, 2: 45, 3: 271, 4: 294, 5: 180, 6: 88, 7: 17, 8: 7
+   strict: a sale from a 5-joker board immediately followed by a joker buy/pick, Antes 4-7: 460 (209 games); by ante 1: 0, 2: 43, 3: 245, 4: 246, 5: 140, 6: 62, 7: 12, 8: 5; seeds where visits != beaten blinds (visit-count check only; does not validate sizes): 3
+
+===== AF s3 (shop04c_s3+shopAF): 4529 blinds, 9372 hands
+A. losing blinds 299: discards left 0: 81, 1: 21, 2: 36, 3: 41, 4: 117, 5: 3
+   with >=1 left 218/299 (73%), >=2 left 197/299 (66%); entry discards on losing blinds {0: 14, 4: 278, 5: 5, 7: 2}
+   0 left   n  81  chips/target median 0.67  share >= 0.80: 32/81 (40%)
+   1 left   n  21  chips/target median 0.70  share >= 0.80: 9/21 (43%)
+   2+ left  n 197  chips/target median 0.80  share >= 0.80: 99/197 (50%)
+   Antes 4-8 losing blinds 270: >=1 discard left 207/270 (77%); bosses 180/270 (67%); boss keys among them: bl_needle 19, bl_wall 18, bl_serpent 15, bl_fish 14, bl_plant 10, bl_goad 10, bl_water 9, bl_mark 8
+B. discards used per blind by ante (mean; beaten / lost), entry discards mean
+   ante 1: beaten 0.72 (n 891), lost 3.20 (n 5), entry 4.01
+   ante 2: beaten 0.41 (n 860), lost 2.64 (n 11), entry 3.91
+   ante 3: beaten 0.33 (n 837), lost 2.00 (n 13), entry 3.93
+   ante 4: beaten 0.48 (n 759), lost 2.00 (n 49), entry 3.97
+   ante 5: beaten 0.57 (n 516), lost 1.67 (n 106), entry 3.96
+   ante 6: beaten 0.52 (n 256), lost 1.18 (n 67), entry 3.96
+   ante 7: beaten 0.22 (n 88), lost 0.64 (n 36), entry 4.01
+   ante 8: beaten 0.52 (n 23), lost 0.33 (n 12), entry 4.00
+C. hands at Antes 5-8 by blind outcome: type share, mean score (total) / target
+   beaten: n 2506; Pair 43% (0.44), High Card 22% (0.39), Two Pair 16% (0.46), Straight 8% (0.51), Three of a Kind 4% (0.46), Full House 4% (0.55)
+   lost: n 860; Pair 40% (0.18), High Card 27% (0.15), Two Pair 14% (0.20), Straight 7% (0.24), Three of a Kind 5% (0.24), Full House 4% (0.25)
+   step check, (end_step - entry_step) - hands_played - discards_used over all blinds: 0: 4512, 1: 7, 2: 1, 4: 2, 5: 7
+   LOST Ante 5-8 blinds, Pair/High Card hands, discards still available (a lower bound): other blinds n 515: 0: 60, 1: 11, 2+: 444 -> >=1 455/515 (88%); constraining bosses n 61: 0: 19, 1: 2, 2+: 40
+   last hand of losing Ante 5-8 blinds (n 221): Pair 80/221 (36%), High Card 59/221 (27%), Two Pair 36/221 (16%), Straight 17/221 (8%), Three of a Kind 12/221 (5%)
+D. Antes 4-8 blind-entry boards 1912: copy jokers held 71 ({'j_brainstorm': 48, 'j_blueprint': 23}), Blueprint rightmost (copies nothing) 6; boards with both a joker_main xMult and a joker_main +Mult joker 648, of which an xMult sits left of a +Mult 315/648 (49%) (315/1912 (16%) of all boards); expected under a uniform random order given each board's counts 418 (64%) (boards repeat within games: not independent)
+   losing Ante 4-8 blinds whose entry board has an xMult left of a +Mult: 49/270 (18%)
+E. money at shop entry by ante: mean, share > $25, share > $50 (visits)
+   ante 1: n 596  $9.2  >$25 0%  >$50 0%  rerolls/visit 0.08
+   ante 2: n 871  $15.0  >$25 5%  >$50 0%  rerolls/visit 0.25
+   ante 3: n 850  $26.5  >$25 48%  >$50 2%  rerolls/visit 0.36
+   ante 4: n 808  $45.0  >$25 89%  >$50 36%  rerolls/visit 0.57
+   ante 5: n 622  $62.9  >$25 96%  >$50 71%  rerolls/visit 0.73
+   ante 6: n 323  $82.3  >$25 98%  >$50 88%  rerolls/visit 0.81
+   ante 7: n 124  $105.0  >$25 100%  >$50 98%  rerolls/visit 0.89
+   ante 8: n 35  $115.6  >$25 100%  >$50 100%  rerolls/visit 0.83
+   money held at the end of losing Ante 4-8 blinds: median $59.0, mean $64.5, >$25 239/270 (89%)
+F. tracked count: a joker sale followed later in the same visit by a joker buy/pick, Antes 4-7: 549 over 1877 visits (1.83 per game); by ante 1: 1, 2: 52, 3: 268, 4: 249, 5: 195, 6: 81, 7: 24, 8: 5
+   strict: a sale from a 5-joker board immediately followed by a joker buy/pick, Antes 4-7: 413 (199 games); by ante 1: 0, 2: 46, 3: 240, 4: 204, 5: 134, 6: 65, 7: 10, 8: 3; seeds where visits != beaten blinds (visit-count check only; does not validate sizes): 1
+

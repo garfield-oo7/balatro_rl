@@ -1,0 +1,6 @@
+C {'visits': 334, 'cashouts': 334, 'decisions': 836, 'decisions equal': 836, 'seen cards at estimates': 145, 'seen cards equal': 145, 'games equal with dollar_buffer+g21+g17+g22+g23+g182 switched off': 1}
+.D {'cashouts': 118, 'decisions': 248, 'decisions equal': 248, 'visits': 118, 'seen cards at estimates': 19, 'seen cards equal': 19}
+.run07_s1_C {'cashouts': 328, 'decisions': 802, 'decisions equal': 802, 'seen cards at estimates': 55, 'seen cards equal': 54, 'visits': 328, 'seen cards: per-frame export form': 1}
+.run07_s1_B {'cashouts': 89, 'decisions': 288, 'masks equal': 288, 'B visits: pack_picks not in the records': 89, 'visits': 89}
+.
+4 passed, 10 deselected in 1366.89s (0:22:46)

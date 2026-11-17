@@ -1,0 +1,11 @@
+2026-11-14T07:29:08Z start head=03bdf73 dirty=1
+1b82990830f06b335825242dc54b0eba6329b042730d59176db793101ec14cb2  runs/jackdaw_0.2.3+scoreapi.597d581/shop12c_s1/final.zip
+522d21020d3f4d6785cd621ced40abd541522f5dade8bef62aae8eef42ac7ba5  runs/jackdaw_0.2.3+scoreapi.597d581/shop12c_s2/final.zip
+8432dff162c0822a48037f08bb89593aa1cba5f3c0b57a5e170fc194efb98367  runs/jackdaw_0.2.3+scoreapi.597d581/shop12c_s3/final.zip
+2026-11-14T07:29:42Z bank exit=0 {"layer_version": 1, "copy": 1, "model": "runs/jackdaw_0.2.3+scoreapi.597d581/shop12c_s1/final.zip", "model_sha256": "1b82990830f06b335825242dc54b0eba6329b042730d59176db793101ec14cb2", "games": 1000, "entries": 899, "env_flags": {"honest_menu": true, "discard_menu": true, "actions": 640, "max_steps": 600, "discard_draws": 6, "shop_actions": true, "shop_swaps": false, "obs_version": "v2"}, "min_ant
+2026-11-14T07:32:49Z lane shop13l exit=0 lane shop13c exit=0
+16c365ce761ecd56c6b5f1ad71d16bb97c22299f1a4acbd564ce552f578b9a31  runs/jackdaw_0.2.3+scoreapi.597d581/shop13l_s1/final.zip
+82922b9d6bb9ffa38e1a2523aa6fb1dd18621e4983190e0f515ecc043be26b08  runs/jackdaw_0.2.3+scoreapi.597d581/shop13c_s1/final.zip
+2026-11-14T07:32:49Z exposure {"total_steps": 102400, "late_steps": 22872, "share": 0.223359375}
+2026-11-14T07:32:49Z late starts 713 episode ends late/all 712/1483
+2026-11-14T07:32:49Z ALLDONE

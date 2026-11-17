@@ -1,0 +1,1 @@
+[1]-  Terminated: 15          $PY scripts/train_ppo_baseline.py --init-from "$from" $TRAIN $(teach_args "$k") --timesteps "$TOTAL" --seed "$(seed_of "$k")" --run-name "$name" >> "$TLOG" 2>&1

@@ -1,0 +1,530 @@
+{
+ "lf_B": {
+  "games": 300,
+  "seeds": [
+   761001,
+   761300
+  ],
+  "ends": {
+   "terminated": 300
+  },
+  "refusals": [],
+  "dead_ends": 0,
+  "not_ported": 0,
+  "wins": 0,
+  "steps": 3357,
+  "score_check": {
+   "checks": 1034,
+   "matches": 1033,
+   "mismatch_random": 0,
+   "mismatch_view": 1,
+   "mismatch_unexplained": 0
+  },
+  "reasons": {
+   "the_hook": 47,
+   "hands_left": 3,
+   "random": 1
+  },
+  "ante_hist": {
+   "1": 286,
+   "2": 14
+  },
+  "max_ante": 2,
+  "blinds_mean": 0.413,
+  "blinds_max": 3,
+  "blinds_hist": {
+   "0": 192,
+   "1": 93,
+   "2": 14,
+   "3": 1
+  },
+  "classes": {
+   "boss_bl_club": 64,
+   "boss_bl_fish": 4,
+   "boss_bl_goad": 65,
+   "boss_bl_head": 52,
+   "boss_bl_hook": 68,
+   "boss_bl_manacle": 95,
+   "boss_bl_pillar": 70,
+   "boss_bl_psychic": 86,
+   "boss_bl_wall": 4,
+   "boss_bl_water": 8,
+   "boss_bl_window": 60,
+   "dna_one_card_first": 1,
+   "skip": 266
+  },
+  "class_games": {
+   "boss_bl_club": 16,
+   "boss_bl_fish": 1,
+   "boss_bl_goad": 17,
+   "boss_bl_head": 13,
+   "boss_bl_hook": 18,
+   "boss_bl_manacle": 24,
+   "boss_bl_pillar": 18,
+   "boss_bl_psychic": 22,
+   "boss_bl_wall": 1,
+   "boss_bl_water": 2,
+   "boss_bl_window": 15,
+   "dna_one_card_first": 1,
+   "skip": 180
+  },
+  "linux_vs_mac": {
+   "linux_games": 30,
+   "identical_lines": 30,
+   "differing_seeds": []
+  }
+ },
+ "lm_B": {
+  "games": 300,
+  "seeds": [
+   761001,
+   761300
+  ],
+  "ends": {
+   "terminated": 300
+  },
+  "refusals": [],
+  "dead_ends": 0,
+  "not_ported": 0,
+  "wins": 0,
+  "steps": 3357,
+  "score_check": {
+   "checks": 1034,
+   "matches": 1033,
+   "mismatch_random": 0,
+   "mismatch_view": 1,
+   "mismatch_unexplained": 0
+  },
+  "reasons": {
+   "the_hook": 47,
+   "hands_left": 3,
+   "random": 1
+  },
+  "ante_hist": {
+   "1": 286,
+   "2": 14
+  },
+  "max_ante": 2,
+  "blinds_mean": 0.413,
+  "blinds_max": 3,
+  "blinds_hist": {
+   "0": 192,
+   "1": 93,
+   "2": 14,
+   "3": 1
+  },
+  "classes": {
+   "boss_bl_club": 64,
+   "boss_bl_fish": 4,
+   "boss_bl_goad": 65,
+   "boss_bl_head": 52,
+   "boss_bl_hook": 68,
+   "boss_bl_manacle": 95,
+   "boss_bl_pillar": 70,
+   "boss_bl_psychic": 86,
+   "boss_bl_wall": 4,
+   "boss_bl_water": 8,
+   "boss_bl_window": 60,
+   "dna_one_card_first": 1,
+   "skip": 266
+  },
+  "class_games": {
+   "boss_bl_club": 16,
+   "boss_bl_fish": 1,
+   "boss_bl_goad": 17,
+   "boss_bl_head": 13,
+   "boss_bl_hook": 18,
+   "boss_bl_manacle": 24,
+   "boss_bl_pillar": 18,
+   "boss_bl_psychic": 22,
+   "boss_bl_wall": 1,
+   "boss_bl_water": 2,
+   "boss_bl_window": 15,
+   "dna_one_card_first": 1,
+   "skip": 180
+  },
+  "linux_vs_mac": {
+   "linux_games": 30,
+   "identical_lines": 30,
+   "differing_seeds": []
+  }
+ },
+ "ho_B": {
+  "games": 300,
+  "seeds": [
+   761001,
+   761300
+  ],
+  "ends": {
+   "terminated": 300
+  },
+  "refusals": [],
+  "dead_ends": 0,
+  "not_ported": 0,
+  "wins": 0,
+  "steps": 3357,
+  "score_check": {
+   "checks": 1034,
+   "matches": 1034,
+   "mismatch_random": 0,
+   "mismatch_view": 0,
+   "mismatch_unexplained": 0
+  },
+  "reasons": {
+   "the_hook": 47,
+   "hidden": 1
+  },
+  "ante_hist": {
+   "1": 286,
+   "2": 14
+  },
+  "max_ante": 2,
+  "blinds_mean": 0.413,
+  "blinds_max": 3,
+  "blinds_hist": {
+   "0": 192,
+   "1": 93,
+   "2": 14,
+   "3": 1
+  },
+  "classes": {
+   "boss_bl_club": 64,
+   "boss_bl_fish": 4,
+   "boss_bl_goad": 65,
+   "boss_bl_head": 52,
+   "boss_bl_hook": 68,
+   "boss_bl_manacle": 95,
+   "boss_bl_pillar": 70,
+   "boss_bl_psychic": 86,
+   "boss_bl_wall": 4,
+   "boss_bl_water": 8,
+   "boss_bl_window": 60,
+   "dna_one_card_first": 1,
+   "skip": 266
+  },
+  "class_games": {
+   "boss_bl_club": 16,
+   "boss_bl_fish": 1,
+   "boss_bl_goad": 17,
+   "boss_bl_head": 13,
+   "boss_bl_hook": 18,
+   "boss_bl_manacle": 24,
+   "boss_bl_pillar": 18,
+   "boss_bl_psychic": 22,
+   "boss_bl_wall": 1,
+   "boss_bl_water": 2,
+   "boss_bl_window": 15,
+   "dna_one_card_first": 1,
+   "skip": 180
+  },
+  "linux_vs_mac": {
+   "linux_games": 30,
+   "identical_lines": 30,
+   "differing_seeds": []
+  }
+ },
+ "dm_B": {
+  "games": 300,
+  "seeds": [
+   761001,
+   761300
+  ],
+  "ends": {
+   "terminated": 300
+  },
+  "refusals": [],
+  "dead_ends": 0,
+  "not_ported": 0,
+  "wins": 0,
+  "steps": 3357,
+  "score_check": {
+   "checks": 1034,
+   "matches": 1034,
+   "mismatch_random": 0,
+   "mismatch_view": 0,
+   "mismatch_unexplained": 0
+  },
+  "reasons": {
+   "the_hook": 47,
+   "hidden": 1
+  },
+  "ante_hist": {
+   "1": 286,
+   "2": 14
+  },
+  "max_ante": 2,
+  "blinds_mean": 0.413,
+  "blinds_max": 3,
+  "blinds_hist": {
+   "0": 192,
+   "1": 93,
+   "2": 14,
+   "3": 1
+  },
+  "classes": {
+   "boss_bl_club": 64,
+   "boss_bl_fish": 4,
+   "boss_bl_goad": 65,
+   "boss_bl_head": 52,
+   "boss_bl_hook": 68,
+   "boss_bl_manacle": 95,
+   "boss_bl_pillar": 70,
+   "boss_bl_psychic": 86,
+   "boss_bl_wall": 4,
+   "boss_bl_water": 8,
+   "boss_bl_window": 60,
+   "dna_one_card_first": 1,
+   "skip": 266
+  },
+  "class_games": {
+   "boss_bl_club": 16,
+   "boss_bl_fish": 1,
+   "boss_bl_goad": 17,
+   "boss_bl_head": 13,
+   "boss_bl_hook": 18,
+   "boss_bl_manacle": 24,
+   "boss_bl_pillar": 18,
+   "boss_bl_psychic": 22,
+   "boss_bl_wall": 1,
+   "boss_bl_water": 2,
+   "boss_bl_window": 15,
+   "dna_one_card_first": 1,
+   "skip": 180
+  },
+  "linux_vs_mac": {
+   "linux_games": 30,
+   "identical_lines": 30,
+   "differing_seeds": []
+  }
+ },
+ "ho_D": {
+  "games": 300,
+  "seeds": [
+   761001,
+   761300
+  ],
+  "ends": {
+   "terminated": 300
+  },
+  "refusals": [],
+  "dead_ends": 0,
+  "not_ported": 0,
+  "wins": 0,
+  "steps": 22719,
+  "score_check": {
+   "checks": 5430,
+   "matches": 5414,
+   "mismatch_random": 0,
+   "mismatch_view": 16,
+   "mismatch_unexplained": 0
+  },
+  "reasons": {
+   "the_hook": 113,
+   "hidden": 107
+  },
+  "ante_hist": {
+   "1": 22,
+   "2": 67,
+   "3": 80,
+   "4": 99,
+   "5": 31,
+   "6": 1
+  },
+  "max_ante": 6,
+  "blinds_mean": 7.933,
+  "blinds_max": 17,
+  "blinds_hist": {
+   "1": 10,
+   "2": 12,
+   "3": 9,
+   "4": 14,
+   "5": 44,
+   "6": 8,
+   "7": 21,
+   "8": 51,
+   "9": 17,
+   "10": 37,
+   "11": 45,
+   "12": 7,
+   "13": 15,
+   "14": 9,
+   "17": 1
+  },
+  "classes": {
+   "boss_bl_arm": 81,
+   "boss_bl_club": 131,
+   "boss_bl_eye": 67,
+   "boss_bl_fish": 100,
+   "boss_bl_flint": 63,
+   "boss_bl_goad": 151,
+   "boss_bl_head": 181,
+   "boss_bl_hook": 119,
+   "boss_bl_house": 58,
+   "boss_bl_manacle": 164,
+   "boss_bl_mark": 101,
+   "boss_bl_mouth": 96,
+   "boss_bl_needle": 25,
+   "boss_bl_pillar": 152,
+   "boss_bl_plant": 11,
+   "boss_bl_psychic": 140,
+   "boss_bl_tooth": 47,
+   "boss_bl_wall": 116,
+   "boss_bl_water": 77,
+   "boss_bl_wheel": 73,
+   "boss_bl_window": 148,
+   "g26_aura": 3,
+   "g26_wheel": 11,
+   "g26_wheel_hit": 2,
+   "held_red_seal_or_mime": 62,
+   "held_red_seal_or_mime_parking": 4
+  },
+  "class_games": {
+   "boss_bl_arm": 34,
+   "boss_bl_club": 55,
+   "boss_bl_eye": 22,
+   "boss_bl_fish": 34,
+   "boss_bl_flint": 21,
+   "boss_bl_goad": 59,
+   "boss_bl_head": 68,
+   "boss_bl_hook": 58,
+   "boss_bl_house": 19,
+   "boss_bl_manacle": 61,
+   "boss_bl_mark": 30,
+   "boss_bl_mouth": 32,
+   "boss_bl_needle": 25,
+   "boss_bl_pillar": 63,
+   "boss_bl_plant": 3,
+   "boss_bl_psychic": 67,
+   "boss_bl_tooth": 17,
+   "boss_bl_wall": 34,
+   "boss_bl_water": 29,
+   "boss_bl_wheel": 26,
+   "boss_bl_window": 58,
+   "g26_aura": 3,
+   "g26_wheel": 10,
+   "g26_wheel_hit": 2,
+   "held_red_seal_or_mime": 10,
+   "held_red_seal_or_mime_parking": 1
+  },
+  "linux_vs_mac": {
+   "linux_games": 30,
+   "identical_lines": 30,
+   "differing_seeds": []
+  }
+ },
+ "dm_D": {
+  "games": 300,
+  "seeds": [
+   761001,
+   761300
+  ],
+  "ends": {
+   "terminated": 300
+  },
+  "refusals": [],
+  "dead_ends": 0,
+  "not_ported": 0,
+  "wins": 0,
+  "steps": 21745,
+  "score_check": {
+   "checks": 4898,
+   "matches": 4882,
+   "mismatch_random": 0,
+   "mismatch_view": 16,
+   "mismatch_unexplained": 0
+  },
+  "reasons": {
+   "the_hook": 119,
+   "hidden": 121
+  },
+  "ante_hist": {
+   "1": 23,
+   "2": 67,
+   "3": 91,
+   "4": 89,
+   "5": 29,
+   "6": 1
+  },
+  "max_ante": 6,
+  "blinds_mean": 7.883,
+  "blinds_max": 16,
+  "blinds_hist": {
+   "1": 2,
+   "2": 21,
+   "3": 5,
+   "4": 20,
+   "5": 42,
+   "6": 6,
+   "7": 22,
+   "8": 62,
+   "9": 11,
+   "10": 37,
+   "11": 41,
+   "12": 7,
+   "13": 12,
+   "14": 11,
+   "16": 1
+  },
+  "classes": {
+   "boss_bl_arm": 94,
+   "boss_bl_club": 143,
+   "boss_bl_eye": 58,
+   "boss_bl_fish": 116,
+   "boss_bl_flint": 68,
+   "boss_bl_goad": 127,
+   "boss_bl_head": 174,
+   "boss_bl_hook": 145,
+   "boss_bl_house": 81,
+   "boss_bl_manacle": 144,
+   "boss_bl_mark": 64,
+   "boss_bl_mouth": 102,
+   "boss_bl_needle": 27,
+   "boss_bl_pillar": 146,
+   "boss_bl_plant": 18,
+   "boss_bl_psychic": 143,
+   "boss_bl_tooth": 53,
+   "boss_bl_wall": 106,
+   "boss_bl_water": 80,
+   "boss_bl_wheel": 67,
+   "boss_bl_window": 151,
+   "g26_ectoplasm": 2,
+   "g26_hex": 1,
+   "g26_wheel": 12,
+   "g26_wheel_hit": 1,
+   "held_red_seal_or_mime": 46
+  },
+  "class_games": {
+   "boss_bl_arm": 33,
+   "boss_bl_club": 57,
+   "boss_bl_eye": 20,
+   "boss_bl_fish": 36,
+   "boss_bl_flint": 23,
+   "boss_bl_goad": 54,
+   "boss_bl_head": 70,
+   "boss_bl_hook": 66,
+   "boss_bl_house": 24,
+   "boss_bl_manacle": 59,
+   "boss_bl_mark": 20,
+   "boss_bl_mouth": 33,
+   "boss_bl_needle": 27,
+   "boss_bl_pillar": 60,
+   "boss_bl_plant": 5,
+   "boss_bl_psychic": 68,
+   "boss_bl_tooth": 18,
+   "boss_bl_wall": 33,
+   "boss_bl_water": 31,
+   "boss_bl_wheel": 24,
+   "boss_bl_window": 55,
+   "g26_ectoplasm": 2,
+   "g26_hex": 1,
+   "g26_wheel": 11,
+   "g26_wheel_hit": 1,
+   "held_red_seal_or_mime": 9
+  },
+  "linux_vs_mac": {
+   "linux_games": 30,
+   "identical_lines": 30,
+   "differing_seeds": []
+  }
+ }
+}

@@ -16,8 +16,7 @@ says what the hand it holds is worth. `HandSummaryWrapper` adds one vector per s
 Everything is observable by a human: the game previews the hand type and base chips x mult of
 any selection, and the deck view shows what is left to draw. The deck ORDER is never used.
 Outside the hand-play phase [0:28] are zero. Scores use jackdaw's scorer (jokers and boss
-debuffs included) on the structural combo set (best of each hand type), at ~1 ms per step,
-through pure_score (copies of everything the scorer writes; BALATRO_SCORE_GUARD=1 checks).
+debuffs included) on the structural combo set (best of each hand type).
 
 Score check (entry 19 follow-up): when the agent plays a combo the summary scored, the wrapper
 compares that score with the engine's result and counts `score/checks`, `score/matches`,
@@ -25,17 +24,39 @@ compares that score with the engine's result and counts `score/checks`, `score/m
 `score/mismatch_view` (Acrobat/Dusk read hands_left, which the view has pre-play; The Hook
 discards held cards before scoring) and `score/mismatch_unexplained`, in info at every checked
 step and at episode end. The observation is not changed by the check.
+
+jackdaw 0.2.3 (Stage 2 step 6 of the Rust port, `notes/decisions/rust_port/stage2.md`). The 42404f6 version stays the
+record in the frozen checkout. What changed, and only this:
+- Input. Every function that took 42404f6's state dict `raw` takes `live`: the wrapper stack's `StateCache`
+  (`RunWrapper.cache`: phase, `game`, the hand read at most once per step and only in hand play) or a
+  `jackdaw.core.Game`. `raw_state` is gone (Stage 1 decision 3); `HandSummaryWrapper.cache` passes the cache through.
+- Scoring. `score_structural` builds one `rust_score.Scorer(live, view="legacy")` per decision (copy mode: the live
+  RNG, unadvanced; the legacy board: hands_left + 1, The Tooth's charge cancelled before the preview, The Hook
+  disabled, Cerulean Bell's flag cleared; plan:240-246) and scores the structural combos of its hand (the snapshot's,
+  so the step makes no second `Game.hand` read). Cards are read through `rust_view.adapt` (42404f6's attribute names).
+- The helpers `structural_combos`, `draw_gaps` and `rank_id` live in `hand_combos` (byte-identical bodies) and are
+  re-exported here.
+- The `discards_left` memo. 42404f6's discard menu reads the top-level `discards_left`, which 42404f6 writes only
+  inside a play (absent before an episode's first play, stale after). `HandSummaryWrapper.memo`
+  (`rust_view.DiscardsLeftMemo`) keeps that value: written before every PlayHand stepped through this wrapper, cleared
+  at reset. It sees only the plays stepped through this wrapper (42404f6 wrote the key inside `play_hand` for any
+  caller).
+- `scoring_view` has no Rust counterpart (the views are `rust_score.VIEWS`); the name raises with a pointer.
+- The honest pass's face-down count ([60]) reads the hand in every phase, as 42404f6 did (`any_phase_hand`): outside
+  hand play `StateCache.hand` is empty (Stage 1 rule K2), so it goes through the env's per-step hand memo, still one
+  `Game.hand` read per step (follow-up 1, notes_678.md; found by step 11's T at a game over under The Fish).
+The A gate against 42404f6: tests/test_rs_feat_legacy.py (notes_678.md).
 """
 from __future__ import annotations
 
-from collections import defaultdict
-from itertools import combinations
 from typing import Any
 
 import gymnasium as gym
 import numpy as np
 
-from pure_score import Scorer, mismatch_reasons, score_total, scoring_view  # noqa: F401 (scoring_view re-exported)
+from hand_combos import draw_gaps, rank_id, structural_combos  # noqa: F401 (re-exported: 42404f6's names)
+from rust_score import Scorer, mismatch_reasons, score_total
+from rust_view import RANK_ID, DiscardsLeftMemo, adapt
 
 HAND_TYPES = ["High Card", "Pair", "Two Pair", "Three of a Kind", "Straight", "Flush",
               "Full House", "Four of a Kind", "Straight Flush", "Five of a Kind", "Flush House", "Flush Five"]
@@ -46,100 +67,78 @@ MENU_SIZE = 500          # jackdaw's Discrete(500) action space
 PLAY_HAND_TYPE = 0       # ActionType.PlayHand
 
 
-def rank_id(c) -> int:
-    return int(c.base.id)  # 2..14, ace = 14
-
-
-# Scoring lives in scripts/pure_score.py (entry 19): one function, copies of everything
-# score_hand writes, an opt-in guard. These names stay for the scripts and tests that use them.
+# Scoring lives in scripts/rust_score.py. These names stay for the scripts and tests that use them.
 score_cards = score_total
 
 
-def structural_combos(hand: list) -> list[tuple[int, ...]]:
-    """A small set of combos containing the best play for ordinary jokers: best of each hand
-    type (pairs, trips, quads, two pair, full house, straights, flushes, high card) plus the five
-    highest cards."""
-    by_rank: dict[int, list[int]] = defaultdict(list)
-    by_suit: dict[Any, list[int]] = defaultdict(list)
-    for i, c in enumerate(hand):
-        by_rank[rank_id(c)].append(i)
-        by_suit[c.base.suit].append(i)
-    nominal = lambda i: hand[i].base.nominal  # noqa: E731
-    out: set[tuple[int, ...]] = set()
-    groups = sorted(by_rank.items(), key=lambda kv: (-len(kv[1]), -kv[0]))
-    for r, idx in groups:
-        idx = sorted(idx, key=lambda i: -nominal(i))
-        for k in (2, 3, 4):
-            if len(idx) >= k:
-                out.add(tuple(sorted(idx[:k])))
-    pairs = [sorted(idx, key=lambda i: -nominal(i))[:2] for r, idx in groups if len(idx) >= 2]
-    trips = [sorted(idx, key=lambda i: -nominal(i))[:3] for r, idx in groups if len(idx) >= 3]
-    for a, b in combinations(pairs, 2):
-        out.add(tuple(sorted(a + b)))
-    for t in trips:
-        for p in pairs:
-            if rank_id(hand[p[0]]) != rank_id(hand[t[0]]):
-                out.add(tuple(sorted(t + p)))
-    ranks_present = {r: sorted(idx, key=lambda i: -nominal(i))[0] for r, idx in by_rank.items()}
-    if 14 in ranks_present:
-        ranks_present[1] = ranks_present[14]
-    for low in range(1, 11):
-        window = [low + k for k in range(5)]
-        if all(r in ranks_present for r in window):
-            out.add(tuple(sorted(ranks_present[r] for r in window)))
-    for s, idx in by_suit.items():
-        if len(idx) >= 5:
-            out.add(tuple(sorted(sorted(idx, key=lambda i: -nominal(i))[:5])))
-    top = sorted(range(len(hand)), key=lambda i: -nominal(i))
-    if top:
-        out.add((top[0],))
-        out.add(tuple(sorted(top[:5])))
-    return sorted(out)
+def scoring_view(raw):  # noqa: ARG001
+    """42404f6's `pure_score.scoring_view` (a shallow state dict for score_hand). No Rust counterpart: the frozen
+    scoring context is a `rust_score.View` on a board (`Scorer(live, view=...)`)."""
+    raise NotImplementedError("scoring_view has no jackdaw 0.2.3 counterpart: use rust_score.Scorer(live, view=...)")
 
 
-def draw_gaps(hand: list) -> tuple[int, int]:
-    """(cards short of a straight, cards short of a flush) for the hand held."""
-    ranks = {rank_id(c) for c in hand}
-    if 14 in ranks:
-        ranks.add(1)
-    best_window = max((sum(1 for r in range(low, low + 5) if r in ranks) for low in range(1, 11)), default=0)
-    suits: dict[Any, int] = defaultdict(int)
-    for c in hand:
-        suits[c.base.suit] += 1
-    best_suit = max(suits.values(), default=0)
-    return max(0, 5 - best_window), max(0, 5 - best_suit)
+def _game(live):
+    """The live `Game` of a StateCache (or the Game itself)."""
+    return getattr(live, "game", live)
 
 
-def score_structural(raw: dict[str, Any], phase: str) -> tuple[int, list[tuple[tuple[int, ...], int, str]]] | None:
+def live_hand(live) -> tuple:
+    """The live hand's CardViews: `StateCache.hand` (one memoised read per step, () outside hand play) or `Game.hand`."""
+    return tuple(live.hand)
+
+
+def any_phase_hand(live) -> tuple:
+    """The live hand in any phase, for the honest summary's face-down count ([60]), which 42404f6 read from
+    `raw["hand"]` in every phase. Through the env's per-step hand memo (`CompatGymEnv.hand_view`, the read
+    `StateCache.hand` makes in hand play), so a step still makes at most one `Game.hand` read."""
+    env = getattr(live, "_env", None)                # StateCache (balatro_wrappers): its env's memoised hand view
+    if env is not None:
+        return tuple(env.hand_view())
+    return tuple(live.hand)
+
+
+def score_structural(live, phase: str) -> tuple[int, list[tuple[tuple[int, ...], int, str]]] | None:
     """(chips still needed, [(combo, score, hand type)] over the structural combo set), or None
     outside the hand-play phase. One scoring pass shared by the hand summary and the scored menu."""
-    hand = raw.get("hand") or []
-    if phase != PLAYING_PHASE or not hand or raw.get("blind") is None:
+    if phase != PLAYING_PHASE:
         return None
-    gs = scoring_view(raw)
-    need = max(1, int(gs["blind"].chips) - int(gs.get("chips", 0)))
-    scorer = Scorer(gs, hand)                        # the state is frozen once, thawed per combo
+    game = _game(live)
+    blind = game.blind
+    if blind is None or not live_hand(live):
+        return None
+    need = max(1, int(blind.chips) - int(game.chips))
+    scorer = Scorer(live, view="legacy")             # one board per decision, one preview per combo
     scored = []
-    for combo in structural_combos(hand):
+    for combo in structural_combos(scorer.hand):
         r = scorer.score(combo)
         scored.append((combo, int(r.total), str(r.hand_type)))
     return need, scored
 
 
-def compute_features(raw: dict[str, Any], phase: str, scored=None) -> np.ndarray:
-    """The 46-number hand summary; `scored` is score_structural's result when the caller has it."""
-    f = np.zeros(N_FEATURES, dtype=np.float32)
-    deck = raw.get("deck") or []
+def _rank_suit(c) -> tuple[int, str]:
+    """rank_id and suit of a deck card: a CardView (rank derived as rust_view.adapt does) or an adapted card."""
+    if hasattr(c, "base"):
+        return rank_id(c), str(getattr(c.base.suit, "value", c.base.suit))
+    return RANK_ID[c.rank], str(c.suit)
+
+
+def deck_features(f: np.ndarray, deck) -> None:
+    """[28:46]: the draw pile's rank and suit counts and its size (42404f6 compute_features' deck loop)."""
     for c in deck:
-        r = rank_id(c) - 2
+        rid, s = _rank_suit(c)
+        r = rid - 2
         if 0 <= r < 13:
             f[28 + r] += 0.25
-        s = str(getattr(c.base.suit, "value", c.base.suit))
         if s in SUITS:
             f[41 + SUITS.index(s)] += 1 / 13
     f[45] = len(deck) / 52
-    if scored is None:
-        scored = score_structural(raw, phase)
+
+
+def features_from(deck, hand: list, scored) -> np.ndarray:
+    """The 46 numbers from the draw pile, the (adapted) hand the gaps are read from, and a scoring result (None:
+    outside hand play). The body after the deck loop is 42404f6's compute_features unchanged."""
+    f = np.zeros(N_FEATURES, dtype=np.float32)
+    deck_features(f, deck)
     if scored is None:
         return f
     need, combos = scored
@@ -157,9 +156,17 @@ def compute_features(raw: dict[str, Any], phase: str, scored=None) -> np.ndarray
     for htype, score in best_per_type.items():
         if htype in HAND_TYPES:
             f[14 + HAND_TYPES.index(htype)] = min(3.0, score / need)
-    gs_short, fl_short = draw_gaps(raw.get("hand") or [])
+    gs_short, fl_short = draw_gaps(hand or [])
     f[26], f[27] = gs_short / 5, fl_short / 5
     return f
+
+
+def compute_features(live, phase: str, scored=None) -> np.ndarray:
+    """The 46-number hand summary; `scored` is score_structural's result when the caller has it."""
+    if scored is None:
+        scored = score_structural(live, phase)
+    hand = [adapt(c) for c in live_hand(live)] if scored is not None else []
+    return features_from(_game(live).deck, hand, scored)
 
 
 def compute_menu(table: list, scored, size: int = MENU_SIZE) -> np.ndarray:
@@ -188,8 +195,12 @@ class HandSummaryWrapper(gym.Wrapper):
     SCORE_KEYS = ("checks", "matches", "mismatch_random", "mismatch_view", "mismatch_unexplained")
 
     def __init__(self, env: gym.Env, scored_menu: bool = False, honest: bool = False, discard_menu: bool = False,
-                 discard_draws: int = 6) -> None:
+                 discard_draws: int = 6, *, obs_version: str = "v1") -> None:
         super().__init__(env)
+        from public_view import check_version
+        self.obs_version = check_version(obs_version)            # shop09: "v2" = scripts/public_view.py
+        if self.obs_version == "v2" and not honest:
+            raise ValueError("obs v2 needs the honest stack (honest_menu)")
         self.scored_menu, self.honest = scored_menu, honest
         self.discard_menu, self.discard_draws = discard_menu, discard_draws   # run10 (scripts/discard_menu.py)
         if discard_menu and not (honest and scored_menu):
@@ -197,6 +208,7 @@ class HandSummaryWrapper(gym.Wrapper):
         self.menu_size = int(env.action_space.n)       # jackdaw's Discrete(MAX_ACTIONS); 500 before run10
         self._scored: dict[tuple[int, ...], Any] = {}   # combo -> score (honest: (low, high)) behind the current observation
         self.score_check = dict.fromkeys(self.SCORE_KEYS, 0)
+        self.memo = DiscardsLeftMemo()                  # 42404f6's top-level discards_left (module docstring)
         spaces = dict(env.observation_space.spaces)
         n = N_FEATURES
         if honest:
@@ -218,8 +230,10 @@ class HandSummaryWrapper(gym.Wrapper):
         return self.env.action_masks()
 
     @property
-    def raw_state(self) -> dict[str, Any]:
-        return self.env.raw_state
+    def cache(self):
+        """The RunWrapper's per-step StateCache (42404f6's `raw_state` pass-through is gone, Stage 1 decision 3)."""
+        from balatro_wrappers import run_wrapper_of
+        return run_wrapper_of(self.env).cache
 
     def _ante(self) -> int:
         return self.env._ante()  # noqa: SLF001
@@ -232,23 +246,27 @@ class HandSummaryWrapper(gym.Wrapper):
 
     def _augment(self, obs: dict) -> dict:
         obs = dict(obs)
-        raw, phase = self.env.raw_state, self.env._phase()  # noqa: SLF001
+        cache = self.cache
+        phase = cache.phase
+        if self.obs_version == "v2":
+            return self._augment_v2(obs, cache, phase)
         if self.honest:
-            return self._augment_honest(obs, raw, phase)
-        scored = score_structural(raw, phase)
+            return self._augment_honest(obs, cache, phase)
+        scored = score_structural(cache, phase)
         self._scored = {combo: score for combo, score, _ in scored[1]} if scored else {}
-        obs["hand_summary"] = compute_features(raw, phase, scored)
+        obs["hand_summary"] = compute_features(cache, phase, scored)
         if self.scored_menu:
             obs["menu"] = compute_menu(self.action_table, scored, self.menu_size)
         return obs
 
     @property
     def action_table(self) -> list:
-        return self.env.env._action_table  # noqa: SLF001 (RunWrapper -> BalatroGymnasiumEnv)
+        return self.env.env._action_table  # noqa: SLF001 (RunWrapper -> CompatGymEnv)
 
     def reset(self, **kwargs):
         obs, info = self.env.reset(**kwargs)
         self.score_check = dict.fromkeys(self.SCORE_KEYS, 0)
+        self.memo.reset()
         return self._augment(obs), info
 
     def _pending_check(self, action: int):
@@ -263,15 +281,16 @@ class HandSummaryWrapper(gym.Wrapper):
         combo = tuple(fa.card_target)
         if combo not in self._scored:
             return None
-        hand = self.raw_state.get("hand") or []
+        cache = self.cache
         if self.honest:
             from honest_view import honest_mismatch_reasons
-            return self._scored[combo], honest_mismatch_reasons(self.raw_state)
-        return self._scored[combo], mismatch_reasons(self.raw_state, [hand[i] for i in combo])
+            return self._scored[combo], honest_mismatch_reasons(cache)
+        hand = live_hand(cache)
+        return self._scored[combo], mismatch_reasons(cache, [hand[i] for i in combo])
 
     def _record_check(self, pending, info: dict) -> None:
         predicted, reasons = pending
-        result = self.raw_state.get("last_score_result")
+        result = self.cache.game.last_score
         if result is None:
             return
         sc = self.score_check
@@ -289,7 +308,7 @@ class HandSummaryWrapper(gym.Wrapper):
             for k, v in sc.items():
                 info[f"score/{k}"] = v
             return
-        if int(result.total) == predicted:
+        if actual == predicted:
             sc["matches"] += 1
         elif "random" in reasons:
             sc["mismatch_random"] += 1
@@ -297,12 +316,15 @@ class HandSummaryWrapper(gym.Wrapper):
             sc["mismatch_view"] += 1
         else:
             sc["mismatch_unexplained"] += 1
-        info["score/last"] = (predicted, int(result.total), ",".join(reasons))
+        info["score/last"] = (predicted, actual, ",".join(reasons))
         for k, v in sc.items():
             info[f"score/{k}"] = v
 
     def step(self, action: int):
         pending = self._pending_check(int(action))
+        table = self.action_table
+        if int(action) < len(table):                   # the memo: as 42404f6's play_hand wrote it (game.py:671)
+            self.memo.before_step(self.cache.game, table[int(action)])
         obs, reward, term, trunc, info = self.env.step(action)
         if pending is not None:
             self._record_check(pending, info)
@@ -311,16 +333,52 @@ class HandSummaryWrapper(gym.Wrapper):
                 info[f"score/{k}"] = v
         return self._augment(obs), reward, term, trunc, info
 
-    def _augment_honest(self, obs: dict, raw: dict, phase: str) -> dict:
-        from honest_view import compute_honest_features, compute_honest_menus, hide_in_base_obs, score_bounds
+    def _augment_v2(self, obs: dict, cache, phase: str) -> dict:
+        """obs v2 (shop09; scripts/public_view.py): the honest pass with gates F and J, the fail-closed check, the
+        base-observation scatter (global, hand_card, pack_card) and the v2 helpers. The one state update is `_scored`,
+        as in the honest pass (H7)."""
+        import public_view as pv
+        from honest_view import (compute_honest_features_v2, compute_honest_menus_v2, hide_in_base_obs,
+                                 score_bounds_v2)
+        obs = hide_in_base_obs(obs, cache)
+        game = cache.game
+        hand = list(any_phase_hand(cache))
+        f_on, j_on = pv.gate_f(game), pv.gate_j(game)
+        pv.check_fail_closed(game, hand, f_on)
+        allowed = pv.scores_allowed(game, hand, f_on, j_on)
         if "global" in obs:
-            obs = hide_in_base_obs(obs, raw)
-        bounds = score_bounds(raw, phase)
-        self._scored = {combo: (low, high) for combo, low, high, _ in bounds[1]} if bounds else {}
-        obs["hand_summary"] = compute_honest_features(raw, phase, bounds)
+            g = np.array(obs["global"], dtype=np.float32, copy=True)
+            pv.scatter_global(g, game, hand, f_on)
+            obs["global"] = g
+        if "hand_card" in obs:
+            obs["hand_card"] = pv.scrub_card_rows(obs["hand_card"], hand)
+        if "pack_card" in obs:
+            obs["pack_card"] = pv.scrub_card_rows(obs["pack_card"], list(game.pack_cards))
+        bounds = score_bounds_v2(cache, phase)
+        self._scored = {combo: (low, high) for combo, low, high, _ in bounds[1]} if (bounds and allowed) else {}
+        obs["hand_summary"] = compute_honest_features_v2(cache, phase, bounds, f_on=f_on, allowed=allowed)
         if self.scored_menu:
-            obs["menu"], obs["menu_high"], obs["menu_hidden"] = compute_honest_menus(self.action_table, bounds, raw.get("hand") or [], self.menu_size)
+            obs["menu"], obs["menu_high"], obs["menu_hidden"] = compute_honest_menus_v2(
+                self.action_table, bounds, live_hand(cache), self.menu_size, allowed=allowed)
+            if self.discard_menu:
+                if allowed and not f_on:
+                    obs["menu_discard"], obs["menu_discard_ratio"] = pv.compute_discard_menu_v2(
+                        cache, phase, bounds, self.action_table, self.menu_size, self.discard_draws, memo=self.memo)
+                else:
+                    obs["menu_discard"] = np.zeros(self.menu_size, dtype=np.float32)
+                    obs["menu_discard_ratio"] = np.zeros(self.menu_size, dtype=np.float32)
+        return obs
+
+    def _augment_honest(self, obs: dict, cache, phase: str) -> dict:
+        from honest_view import compute_honest_features, compute_honest_menus, hide_in_base_obs, score_bounds
+        obs = hide_in_base_obs(obs, cache)
+        bounds = score_bounds(cache, phase)
+        self._scored = {combo: (low, high) for combo, low, high, _ in bounds[1]} if bounds else {}
+        obs["hand_summary"] = compute_honest_features(cache, phase, bounds)
+        if self.scored_menu:
+            obs["menu"], obs["menu_high"], obs["menu_hidden"] = compute_honest_menus(self.action_table, bounds, live_hand(cache), self.menu_size)
             if self.discard_menu:
                 from discard_menu import compute_discard_menu
-                obs["menu_discard"], obs["menu_discard_ratio"] = compute_discard_menu(raw, phase, bounds, self.action_table, self.menu_size, self.discard_draws)
+                obs["menu_discard"], obs["menu_discard_ratio"] = compute_discard_menu(
+                    cache, phase, bounds, self.action_table, self.menu_size, self.discard_draws, memo=self.memo)
         return obs

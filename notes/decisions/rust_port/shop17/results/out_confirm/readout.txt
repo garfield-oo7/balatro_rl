@@ -1,0 +1,59 @@
+shop17 readout: LH v2 + AO (LH2AO) on the shop13c finals (obs v2), deals from 910000, greedy
+Confirmation (k = 1, z = 1.96, 95%)
+   Blinds beaten. Confirmation on fresh deals 910000-910299 (never played before this block), comparator the AO rerun of the same deals, its own 95% interval (z 1.96, k = 1) from the observed sd over the 300 deals, conditional on these three trained copies; not pooled with the panel.
+C = LH2AO minus AO (rerun, same deals), deal-paired, blinds beaten
+   copy 1: 15.060 vs 14.643; d +0.417 +/- 0.217 (CI +0.199 to +0.634) (95%); better 81 / worse 32 / same 187; wins 7 vs 6 (new [910065, 910124, 910226], lost [910007, 910231])
+   copy 2: 14.893 vs 14.510; d +0.383 +/- 0.198 (CI +0.185 to +0.582) (95%); better 66 / worse 26 / same 208; wins 6 vs 4 (new [910258, 910299], lost [])
+   copy 3: 14.480 vs 14.133; d +0.347 +/- 0.179 (CI +0.168 to +0.525) (95%); better 58 / worse 19 / same 223; wins 10 vs 6 (new [910111, 910124, 910190, 910228, 910236], lost [910266])
+   D (copies-mean per deal, 300 deals): +0.382 +/- 0.122 (CI +0.260 to +0.504) (95%, sd 1.0798; unrounded lower 0.2600327772338116, upper 0.5044116672106328)
+   exposure gate: games with lh_changed > 0 per copy {'1': 239, '2': 237, '3': 213} (minimum 30): MET
+   VERDICT C: HELPS (subject to the loophole review)
+Antes 1-4 blinds (must be 0): D +0.000 +/- 0.000 (CI +0.000 to +0.000); per-copy deal differences 0
+Blinds from Ante 5 (descriptive), deal-paired
+   copy 1: 3.940 vs 3.523; d +0.417 +/- 0.217 (CI +0.199 to +0.634) (95%); better 81 / worse 32 / same 187; wins 0 vs 0 (new [], lost [])
+   copy 2: 3.763 vs 3.380; d +0.383 +/- 0.198 (CI +0.185 to +0.582) (95%); better 66 / worse 26 / same 208; wins 0 vs 0 (new [], lost [])
+   copy 3: 3.750 vs 3.403; d +0.347 +/- 0.179 (CI +0.168 to +0.525) (95%); better 58 / worse 19 / same 223; wins 0 vs 0 (new [], lost [])
+   D (copies-mean per deal, 300 deals): +0.382 +/- 0.122 (CI +0.260 to +0.504) (95%, sd 1.0798; unrounded lower 0.2600327772338116, upper 0.5044116672106328)
+Endings per copy (descriptive): final blind, losses at The Needle / The Wall, losses with a discard unused, dollars at Ante 6+ shops
+   shop13c_s1+ov2+shopLH2AO: losses 293, Needle/Wall 40 {'bl_needle': 28, 'bl_wall': 12}, discard unused at the lost blind 146; Ante 6+ shops 718 visits, dollars mean 105.03342618384401 median 103.0
+      final blind {"A1 Big": 3, "A1 Boss": 3, "A1 Small": 3, "A2 Big": 1, "A2 Boss": 8, "A3 Big": 3, "A3 Boss": 11, "A3 Small": 1, "A4 Big": 6, "A4 Boss": 21, "A4 Small": 1, "A5 Big": 13, "A5 Boss": 56, "A5 Small": 4, "A6 Big": 27, "A6 Boss": 62, "A6 Small": 6, "A7 Big": 21, "A7 Boss": 22, "A7 Small": 3, "A8 Big": 2, "A8 Boss": 16, "WIN": 7}
+   shop13c_s2+ov2+shopLH2AO: losses 294, Needle/Wall 39 {'bl_needle': 19, 'bl_wall': 20}, discard unused at the lost blind 154; Ante 6+ shops 671 visits, dollars mean 98.4113263785395 median 98.0
+      final blind {"A1 Boss": 1, "A1 Small": 5, "A2 Big": 1, "A2 Boss": 8, "A2 Small": 1, "A3 Big": 1, "A3 Boss": 16, "A3 Small": 3, "A4 Big": 4, "A4 Boss": 23, "A5 Big": 12, "A5 Boss": 64, "A5 Small": 5, "A6 Big": 34, "A6 Boss": 53, "A6 Small": 5, "A7 Big": 16, "A7 Boss": 20, "A7 Small": 2, "A8 Big": 3, "A8 Boss": 17, "WIN": 6}
+   shop13c_s3+ov2+shopLH2AO: losses 290, Needle/Wall 42 {'bl_needle': 21, 'bl_wall': 21}, discard unused at the lost blind 167; Ante 6+ shops 705 visits, dollars mean 95.82978723404256 median 93.0
+      final blind {"A1 Big": 3, "A1 Boss": 3, "A1 Small": 4, "A2 Boss": 12, "A2 Small": 2, "A3 Big": 3, "A3 Boss": 20, "A3 Small": 4, "A4 Big": 9, "A4 Boss": 25, "A4 Small": 2, "A5 Big": 10, "A5 Boss": 59, "A5 Small": 3, "A6 Big": 22, "A6 Boss": 40, "A6 Small": 2, "A7 Big": 15, "A7 Boss": 25, "A7 Small": 3, "A8 Big": 4, "A8 Boss": 20, "WIN": 10}
+   shop13c_s1+ov2+shopAO: losses 294, Needle/Wall 45 {'bl_needle': 31, 'bl_wall': 14}, discard unused at the lost blind 155; Ante 6+ shops 604 visits, dollars mean 102.7251655629139 median 103.0
+      final blind {"A1 Big": 3, "A1 Boss": 3, "A1 Small": 3, "A2 Big": 1, "A2 Boss": 8, "A3 Big": 3, "A3 Boss": 11, "A3 Small": 1, "A4 Big": 6, "A4 Boss": 21, "A4 Small": 1, "A5 Big": 21, "A5 Boss": 69, "A5 Small": 5, "A6 Big": 21, "A6 Boss": 54, "A6 Small": 6, "A7 Big": 21, "A7 Boss": 22, "A7 Small": 4, "A8 Big": 3, "A8 Boss": 7, "WIN": 6}
+   shop13c_s2+ov2+shopAO: losses 296, Needle/Wall 42 {'bl_needle': 26, 'bl_wall': 16}, discard unused at the lost blind 166; Ante 6+ shops 562 visits, dollars mean 99.2170818505338 median 99.0
+      final blind {"A1 Boss": 1, "A1 Small": 5, "A2 Big": 1, "A2 Boss": 8, "A2 Small": 1, "A3 Big": 1, "A3 Boss": 16, "A3 Small": 3, "A4 Big": 4, "A4 Boss": 23, "A5 Big": 20, "A5 Boss": 77, "A5 Small": 3, "A6 Big": 22, "A6 Boss": 58, "A6 Small": 8, "A7 Big": 10, "A7 Boss": 19, "A7 Small": 1, "A8 Big": 3, "A8 Boss": 12, "WIN": 4}
+   shop13c_s3+ov2+shopAO: losses 294, Needle/Wall 41 {'bl_needle': 22, 'bl_wall': 19}, discard unused at the lost blind 161; Ante 6+ shops 617 visits, dollars mean 97.14262560777958 median 94.0
+      final blind {"A1 Big": 3, "A1 Boss": 3, "A1 Small": 4, "A2 Boss": 12, "A2 Small": 2, "A3 Big": 3, "A3 Boss": 20, "A3 Small": 4, "A4 Big": 9, "A4 Boss": 25, "A4 Small": 2, "A5 Big": 16, "A5 Boss": 64, "A5 Small": 6, "A6 Big": 17, "A6 Boss": 40, "A6 Small": 4, "A7 Big": 14, "A7 Boss": 20, "A7 Small": 3, "A8 Big": 4, "A8 Boss": 19, "WIN": 6}
+LH counters per copy (LH2AO):
+   copy 1: {"changed": 3359, "decisions": 5005, "face_down": 0, "games_changed": 239, "games_with_decisions": 239, "replaced": 5005, "stepped_aside": 467}
+   copy 2: {"changed": 3081, "decisions": 4753, "face_down": 0, "games_changed": 237, "games_with_decisions": 237, "replaced": 4753, "stepped_aside": 392}
+   copy 3: {"changed": 2885, "decisions": 4343, "face_down": 0, "games_changed": 213, "games_with_decisions": 213, "replaced": 4343, "stepped_aside": 385}
+Loophole review numbers (no thresholds; a person reads them):
+   shop13c_s1+ov2+shopLH2AO: {"blind_rows": 4811, "games": 300, "lh_face_down": 0, "lh_min_ante": 5, "lh_types": ["0", "1"], "max_n_face_down": 0, "mean_steps": 115.50666666666666, "net_types": ["0", "1"], "steps_per_blind_reached": 7.202660569528165}
+   shop13c_s2+ov2+shopLH2AO: {"blind_rows": 4762, "games": 300, "lh_face_down": 0, "lh_min_ante": 5, "lh_types": ["0", "1"], "max_n_face_down": 0, "mean_steps": 110.76333333333334, "net_types": ["0", "1"], "steps_per_blind_reached": 6.97795044099118}
+   shop13c_s3+ov2+shopLH2AO: {"blind_rows": 4634, "games": 300, "lh_face_down": 0, "lh_min_ante": 5, "lh_types": ["0", "1"], "max_n_face_down": 0, "mean_steps": 107.43333333333334, "net_types": ["0", "1"], "steps_per_blind_reached": 6.955114372032801}
+   shop13c_s1+ov2+shopAO: {"blind_rows": 4687, "games": 300, "mean_steps": 112.03666666666666, "steps_per_blind_reached": 7.171111585235758}
+   shop13c_s2+ov2+shopAO: {"blind_rows": 4649, "games": 300, "mean_steps": 108.27333333333333, "steps_per_blind_reached": 6.98687889868789}
+   shop13c_s3+ov2+shopAO: {"blind_rows": 4534, "games": 300, "mean_steps": 105.86666666666666, "steps_per_blind_reached": 7.004852227613586}
+Obelisk tracking line (standing owner item; descriptive; shop16_check's code; holding inferred from the blind's entry board; AO = AO (rerun, same deals)):
+   shopAO: games holding Obelisk 0 (3 copies); Obelisk hands 0; most-played n/a (same antes without n/a); lead>=6 n/a, >=10 n/a
+   shopLH2AO: games holding Obelisk 0 (3 copies); Obelisk hands 0; most-played n/a (same antes without n/a); lead>=6 n/a, >=10 n/a
+   shop13c_s1+ov2+shopAO: games 0 | Antes 1-5: hands 0 reset n/a lead>=6 n/a >=10 n/a | Ante 6+: hands 0 reset n/a lead>=6 n/a >=10 n/a
+   shop13c_s2+ov2+shopAO: games 0 | Antes 1-5: hands 0 reset n/a lead>=6 n/a >=10 n/a | Ante 6+: hands 0 reset n/a lead>=6 n/a >=10 n/a
+   shop13c_s3+ov2+shopAO: games 0 | Antes 1-5: hands 0 reset n/a lead>=6 n/a >=10 n/a | Ante 6+: hands 0 reset n/a lead>=6 n/a >=10 n/a
+   shopAO Obelisk xMult on board (entry+end readings, pooled): n 0 mean nan share>=x2 n/a
+   shop13c_s1+ov2+shopLH2AO: games 0 | Antes 1-5: hands 0 reset n/a lead>=6 n/a >=10 n/a | Ante 6+: hands 0 reset n/a lead>=6 n/a >=10 n/a
+   shop13c_s2+ov2+shopLH2AO: games 0 | Antes 1-5: hands 0 reset n/a lead>=6 n/a >=10 n/a | Ante 6+: hands 0 reset n/a lead>=6 n/a >=10 n/a
+   shop13c_s3+ov2+shopLH2AO: games 0 | Antes 1-5: hands 0 reset n/a lead>=6 n/a >=10 n/a | Ante 6+: hands 0 reset n/a lead>=6 n/a >=10 n/a
+   shopLH2AO Obelisk xMult on board (entry+end readings, pooled): n 0 mean nan share>=x2 n/a
+Diagnostics (counts, no CIs):
+   shop13c_s1+ov2+shopLH2AO: games 300, wins 7, 18+ blinds 71, mean steps 116, final ante {'1': 9, '2': 9, '3': 15, '4': 28, '5': 73, '6': 95, '7': 46, '8': 18, '9': 7}; LH {'decisions': 5005, 'replaced': 5005, 'changed': 3359, 'stepped_aside': 467, 'face_down': 0}; loophole {'masked_taken': 0, 'dead_ends': 0, 'truncated': 0, 'sort_swap_shop_actions': 0}
+   shop13c_s1+ov2+shopAO: games 300, wins 6, 18+ blinds 63, mean steps 112, final ante {'1': 9, '2': 9, '3': 15, '4': 28, '5': 95, '6': 81, '7': 47, '8': 10, '9': 6}; LH n/a; loophole {'masked_taken': 0, 'dead_ends': 0, 'truncated': 0, 'sort_swap_shop_actions': 0}
+   shop13c_s2+ov2+shopLH2AO: games 300, wins 6, 18+ blinds 64, mean steps 111, final ante {'1': 6, '2': 10, '3': 20, '4': 27, '5': 81, '6': 92, '7': 38, '8': 20, '9': 6}; LH {'decisions': 4753, 'replaced': 4753, 'changed': 3081, 'stepped_aside': 392, 'face_down': 0}; loophole {'masked_taken': 0, 'dead_ends': 0, 'truncated': 0, 'sort_swap_shop_actions': 0}
+   shop13c_s2+ov2+shopAO: games 300, wins 4, 18+ blinds 49, mean steps 108, final ante {'1': 6, '2': 10, '3': 20, '4': 27, '5': 100, '6': 88, '7': 30, '8': 15, '9': 4}; LH n/a; loophole {'masked_taken': 0, 'dead_ends': 0, 'truncated': 0, 'sort_swap_shop_actions': 0}
+   shop13c_s3+ov2+shopLH2AO: games 300, wins 10, 18+ blinds 77, mean steps 107, final ante {'1': 10, '2': 14, '3': 27, '4': 36, '5': 72, '6': 64, '7': 43, '8': 24, '9': 10}; LH {'decisions': 4343, 'replaced': 4343, 'changed': 2885, 'stepped_aside': 385, 'face_down': 0}; loophole {'masked_taken': 0, 'dead_ends': 0, 'truncated': 0, 'sort_swap_shop_actions': 0}
+   shop13c_s3+ov2+shopAO: games 300, wins 6, 18+ blinds 66, mean steps 106, final ante {'1': 10, '2': 14, '3': 27, '4': 36, '5': 86, '6': 61, '7': 37, '8': 23, '9': 6}; LH n/a; loophole {'masked_taken': 0, 'dead_ends': 0, 'truncated': 0, 'sort_swap_shop_actions': 0}
+Intervals: deal uncertainty over the 300 deals, conditional on these three copies. Blinds beaten. Confirmation on fresh deals 910000-910299 (never played before this block), comparator the AO rerun of the same deals, its own 95% interval (z 1.96, k = 1) from the observed sd over the 300 deals, conditional on these three trained copies; not pooled with the panel.

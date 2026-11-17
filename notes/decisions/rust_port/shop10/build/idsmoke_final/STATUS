@@ -1,0 +1,12 @@
+commit c9058b824e0328d6048380876056633d636f3d90 dirty        0
+2026-11-13T18:13:55Z verify-pins rc=0
+2026-11-13T18:13:56Z expect-smoke rc=0
+2026-11-13T18:15:35Z panel rc=0
+2026-11-13T18:15:35Z validity rc=0
+2026-11-13T18:15:36Z record rc=0
+2026-11-13T18:15:36Z bytes-kept rc=0
+2026-11-13T18:15:36Z readout rc=1 expected-refusal "REFUSED validity was not run on the panel" PASS
+2026-11-13T18:15:36Z r4-diagnostics rc=0
+2026-11-13T18:15:36Z neg-expect-smoke rc=1 expected-refusal "the registry says trained on obs v2 but the training manifest says v1" PASS
+dirty_after        0
+ALLDONE

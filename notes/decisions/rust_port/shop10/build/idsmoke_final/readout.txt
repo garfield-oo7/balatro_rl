@@ -1,0 +1,3 @@
+shop10 readouts R1-R4 (descriptive): obs v2 continuation shop10v against shop04c (shop09 cells) and shop08c, all played on obs v2
+REFUSED validity was not run on the panel (deals [909600, 909610], expected 100000..100299); the readout pairs only the 300 panel deals
+NO READOUT: refused before computing any contrast

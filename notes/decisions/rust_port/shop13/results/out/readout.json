@@ -1,0 +1,1080 @@
+{
+ "P": {
+  "D": 0.08444444444444442,
+  "copies": [
+   {
+    "better": 107,
+    "copy": 1,
+    "d": -0.37333333333333335,
+    "h": 0.6235329439601742,
+    "mean_x": 14.243333333333334,
+    "mean_y": 14.616666666666667,
+    "same": 78,
+    "wins_lost": [
+     100060
+    ],
+    "wins_new": [
+     100089,
+     100138,
+     100160,
+     100279
+    ],
+    "wins_x": 5,
+    "wins_y": 2,
+    "worse": 115
+   },
+   {
+    "better": 111,
+    "copy": 2,
+    "d": 0.26,
+    "h": 0.5219719016686143,
+    "mean_x": 15.076666666666666,
+    "mean_y": 14.816666666666666,
+    "same": 102,
+    "wins_lost": [],
+    "wins_new": [
+     100060,
+     100065,
+     100085,
+     100138,
+     100236,
+     100288,
+     100291
+    ],
+    "wins_x": 8,
+    "wins_y": 1,
+    "worse": 87
+   },
+   {
+    "better": 114,
+    "copy": 3,
+    "d": 0.36666666666666664,
+    "h": 0.5894064685220525,
+    "mean_x": 15.023333333333333,
+    "mean_y": 14.656666666666666,
+    "same": 98,
+    "wins_lost": [
+     100138,
+     100160,
+     100261
+    ],
+    "wins_new": [
+     100019,
+     100065,
+     100082,
+     100085,
+     100108,
+     100230
+    ],
+    "wins_x": 8,
+    "wins_y": 5,
+    "worse": 88
+   }
+  ],
+  "h": 0.33348391321015386,
+  "lower": -0.24903946876570943,
+  "upper": 0.4179283576545983,
+  "what": "primary: the late-start arm against the control, arm AO",
+  "x": "shop13l+AO",
+  "y": "shop13c+AO"
+ },
+ "arm_A": {
+  "D": 0.0677777777777778,
+  "copies": [
+   {
+    "better": 104,
+    "copy": 1,
+    "d": -0.22333333333333333,
+    "h": 0.5931861935225773,
+    "mean_x": 13.966666666666667,
+    "mean_y": 14.19,
+    "same": 84,
+    "wins_lost": [],
+    "wins_new": [
+     100138,
+     100160,
+     100279
+    ],
+    "wins_x": 4,
+    "wins_y": 1,
+    "worse": 112
+   },
+   {
+    "better": 107,
+    "copy": 2,
+    "d": 0.19666666666666666,
+    "h": 0.4855725835987573,
+    "mean_x": 14.696666666666667,
+    "mean_y": 14.5,
+    "same": 108,
+    "wins_lost": [],
+    "wins_new": [
+     100065,
+     100085,
+     100288
+    ],
+    "wins_x": 5,
+    "wins_y": 2,
+    "worse": 85
+   },
+   {
+    "better": 110,
+    "copy": 3,
+    "d": 0.23,
+    "h": 0.5503060160937193,
+    "mean_x": 14.736666666666666,
+    "mean_y": 14.506666666666666,
+    "same": 100,
+    "wins_lost": [
+     100160
+    ],
+    "wins_new": [
+     100065,
+     100082,
+     100085,
+     100108,
+     100230
+    ],
+    "wins_x": 8,
+    "wins_y": 4,
+    "worse": 90
+   }
+  ],
+  "h": 0.31064011891828147,
+  "lower": -0.24286234114050367,
+  "upper": 0.3784178966960593,
+  "what": "descriptive: the same difference on arm A",
+  "x": "shop13l",
+  "y": "shop13c"
+ },
+ "diagnostics": {
+  "shop13c_s1+ov2": {
+   "ao": "n/a",
+   "ao_games_changed": "n/a",
+   "final_ante": {
+    "1": 7,
+    "2": 11,
+    "3": 11,
+    "4": 36,
+    "5": 107,
+    "6": 82,
+    "7": 42,
+    "8": 3,
+    "9": 1
+   },
+   "games": 300,
+   "games_18plus": 46,
+   "hand_phase_actions": {
+    "SellJoker": 1
+   },
+   "lh": "n/a",
+   "lh_games_changed": "n/a",
+   "loophole": {
+    "dead_ends": 0,
+    "masked_taken": 0,
+    "sort_swap_shop_actions": 0,
+    "truncated": 0
+   },
+   "mean_blinds": 14.19,
+   "mean_steps": 108.92666666666666,
+   "shop_actions": {
+    "BuyCard": 2618,
+    "NextRound": 4256,
+    "OpenBooster": 635,
+    "PickPackCard": 578,
+    "Reroll": 1186,
+    "SellJoker": 852,
+    "SkipPack": 84,
+    "UseConsumable": 635
+   },
+   "shop_use_consumable": 635,
+   "wins": 1
+  },
+  "shop13c_s1+ov2+shopAO": {
+   "ao": {
+    "ao_changing_firings": 159,
+    "ao_firings": 2914,
+    "ao_noop_baseball": 38,
+    "ao_noop_dagger": 15,
+    "ao_noop_gt6": 4,
+    "ao_noop_lt2": 0,
+    "ao_noop_pinned": 0,
+    "ao_swaps": 323,
+    "ao_unreadable": 0
+   },
+   "ao_games_changed": 92,
+   "final_ante": {
+    "1": 7,
+    "2": 11,
+    "3": 11,
+    "4": 32,
+    "5": 98,
+    "6": 82,
+    "7": 46,
+    "8": 11,
+    "9": 2
+   },
+   "games": 300,
+   "games_18plus": 59,
+   "hand_phase_actions": {
+    "SellJoker": 1
+   },
+   "lh": "n/a",
+   "lh_games_changed": "n/a",
+   "loophole": {
+    "dead_ends": 0,
+    "masked_taken": 0,
+    "sort_swap_shop_actions": 0,
+    "truncated": 0
+   },
+   "mean_blinds": 14.616666666666667,
+   "mean_steps": 113.36333333333333,
+   "shop_actions": {
+    "BuyCard": 2687,
+    "NextRound": 4383,
+    "OpenBooster": 640,
+    "PickPackCard": 581,
+    "Reroll": 1270,
+    "SellJoker": 875,
+    "SkipPack": 87,
+    "UseConsumable": 671
+   },
+   "shop_use_consumable": 671,
+   "wins": 2
+  },
+  "shop13c_s2+ov2": {
+   "ao": "n/a",
+   "ao_games_changed": "n/a",
+   "final_ante": {
+    "1": 6,
+    "2": 12,
+    "3": 11,
+    "4": 40,
+    "5": 89,
+    "6": 89,
+    "7": 37,
+    "8": 14,
+    "9": 2
+   },
+   "games": 300,
+   "games_18plus": 53,
+   "hand_phase_actions": {
+    "SellJoker": 33
+   },
+   "lh": "n/a",
+   "lh_games_changed": "n/a",
+   "loophole": {
+    "dead_ends": 0,
+    "masked_taken": 0,
+    "sort_swap_shop_actions": 0,
+    "truncated": 0
+   },
+   "mean_blinds": 14.5,
+   "mean_steps": 107.20666666666666,
+   "shop_actions": {
+    "BuyCard": 2167,
+    "NextRound": 4348,
+    "OpenBooster": 528,
+    "PickPackCard": 501,
+    "Reroll": 1643,
+    "SellJoker": 876,
+    "SkipPack": 46,
+    "UseConsumable": 150
+   },
+   "shop_use_consumable": 150,
+   "wins": 2
+  },
+  "shop13c_s2+ov2+shopAO": {
+   "ao": {
+    "ao_changing_firings": 160,
+    "ao_firings": 2969,
+    "ao_noop_baseball": 34,
+    "ao_noop_dagger": 6,
+    "ao_noop_gt6": 2,
+    "ao_noop_lt2": 1,
+    "ao_noop_pinned": 0,
+    "ao_swaps": 325,
+    "ao_unreadable": 0
+   },
+   "ao_games_changed": 91,
+   "final_ante": {
+    "1": 6,
+    "2": 12,
+    "3": 11,
+    "4": 34,
+    "5": 83,
+    "6": 91,
+    "7": 45,
+    "8": 17,
+    "9": 1
+   },
+   "games": 300,
+   "games_18plus": 63,
+   "hand_phase_actions": {
+    "SellJoker": 41
+   },
+   "lh": "n/a",
+   "lh_games_changed": "n/a",
+   "loophole": {
+    "dead_ends": 0,
+    "masked_taken": 0,
+    "sort_swap_shop_actions": 0,
+    "truncated": 0
+   },
+   "mean_blinds": 14.816666666666666,
+   "mean_steps": 110.46666666666667,
+   "shop_actions": {
+    "BuyCard": 2214,
+    "NextRound": 4444,
+    "OpenBooster": 522,
+    "PickPackCard": 497,
+    "Reroll": 1732,
+    "SellJoker": 911,
+    "SkipPack": 45,
+    "UseConsumable": 153
+   },
+   "shop_use_consumable": 153,
+   "wins": 1
+  },
+  "shop13c_s3+ov2": {
+   "ao": "n/a",
+   "ao_games_changed": "n/a",
+   "final_ante": {
+    "1": 3,
+    "2": 13,
+    "3": 13,
+    "4": 49,
+    "5": 85,
+    "6": 81,
+    "7": 38,
+    "8": 14,
+    "9": 4
+   },
+   "games": 300,
+   "games_18plus": 56,
+   "hand_phase_actions": {
+    "SellJoker": 32
+   },
+   "lh": "n/a",
+   "lh_games_changed": "n/a",
+   "loophole": {
+    "dead_ends": 0,
+    "masked_taken": 0,
+    "sort_swap_shop_actions": 0,
+    "truncated": 0
+   },
+   "mean_blinds": 14.506666666666666,
+   "mean_steps": 107.73333333333333,
+   "shop_actions": {
+    "BuyCard": 2261,
+    "NextRound": 4348,
+    "OpenBooster": 486,
+    "PickPackCard": 491,
+    "Reroll": 1831,
+    "SellJoker": 823,
+    "SkipPack": 17,
+    "UseConsumable": 279
+   },
+   "shop_use_consumable": 279,
+   "wins": 4
+  },
+  "shop13c_s3+ov2+shopAO": {
+   "ao": {
+    "ao_changing_firings": 171,
+    "ao_firings": 2908,
+    "ao_noop_baseball": 69,
+    "ao_noop_dagger": 0,
+    "ao_noop_gt6": 0,
+    "ao_noop_lt2": 0,
+    "ao_noop_pinned": 0,
+    "ao_swaps": 353,
+    "ao_unreadable": 0
+   },
+   "ao_games_changed": 101,
+   "final_ante": {
+    "1": 3,
+    "2": 13,
+    "3": 14,
+    "4": 45,
+    "5": 85,
+    "6": 78,
+    "7": 39,
+    "8": 18,
+    "9": 5
+   },
+   "games": 300,
+   "games_18plus": 62,
+   "hand_phase_actions": {
+    "SellJoker": 22
+   },
+   "lh": "n/a",
+   "lh_games_changed": "n/a",
+   "loophole": {
+    "dead_ends": 0,
+    "masked_taken": 0,
+    "sort_swap_shop_actions": 0,
+    "truncated": 0
+   },
+   "mean_blinds": 14.656666666666666,
+   "mean_steps": 109.29,
+   "shop_actions": {
+    "BuyCard": 2260,
+    "NextRound": 4392,
+    "OpenBooster": 490,
+    "PickPackCard": 494,
+    "Reroll": 1840,
+    "SellJoker": 816,
+    "SkipPack": 19,
+    "UseConsumable": 290
+   },
+   "shop_use_consumable": 290,
+   "wins": 5
+  },
+  "shop13l_s1+ov2": {
+   "ao": "n/a",
+   "ao_games_changed": "n/a",
+   "final_ante": {
+    "1": 3,
+    "2": 18,
+    "3": 19,
+    "4": 43,
+    "5": 96,
+    "6": 74,
+    "7": 32,
+    "8": 11,
+    "9": 4
+   },
+   "games": 300,
+   "games_18plus": 47,
+   "hand_phase_actions": {
+    "SellJoker": 5,
+    "UseConsumable": 1
+   },
+   "lh": "n/a",
+   "lh_games_changed": "n/a",
+   "loophole": {
+    "dead_ends": 0,
+    "masked_taken": 0,
+    "sort_swap_shop_actions": 0,
+    "truncated": 0
+   },
+   "mean_blinds": 13.966666666666667,
+   "mean_steps": 106.37,
+   "shop_actions": {
+    "BuyCard": 2604,
+    "NextRound": 4186,
+    "OpenBooster": 479,
+    "PickPackCard": 478,
+    "Reroll": 1362,
+    "SellJoker": 904,
+    "SkipPack": 23,
+    "UseConsumable": 577
+   },
+   "shop_use_consumable": 577,
+   "wins": 4
+  },
+  "shop13l_s1+ov2+shopAO": {
+   "ao": {
+    "ao_changing_firings": 143,
+    "ao_firings": 2792,
+    "ao_noop_baseball": 106,
+    "ao_noop_dagger": 6,
+    "ao_noop_gt6": 0,
+    "ao_noop_lt2": 0,
+    "ao_noop_pinned": 0,
+    "ao_swaps": 269,
+    "ao_unreadable": 0
+   },
+   "ao_games_changed": 82,
+   "final_ante": {
+    "1": 3,
+    "2": 18,
+    "3": 18,
+    "4": 39,
+    "5": 87,
+    "6": 81,
+    "7": 38,
+    "8": 11,
+    "9": 5
+   },
+   "games": 300,
+   "games_18plus": 54,
+   "hand_phase_actions": {
+    "UseConsumable": 1
+   },
+   "lh": "n/a",
+   "lh_games_changed": "n/a",
+   "loophole": {
+    "dead_ends": 0,
+    "masked_taken": 0,
+    "sort_swap_shop_actions": 0,
+    "truncated": 0
+   },
+   "mean_blinds": 14.243333333333334,
+   "mean_steps": 108.93,
+   "shop_actions": {
+    "BuyCard": 2629,
+    "NextRound": 4268,
+    "OpenBooster": 475,
+    "PickPackCard": 473,
+    "Reroll": 1420,
+    "SellJoker": 909,
+    "SkipPack": 25,
+    "UseConsumable": 588
+   },
+   "shop_use_consumable": 588,
+   "wins": 5
+  },
+  "shop13l_s2+ov2": {
+   "ao": "n/a",
+   "ao_games_changed": "n/a",
+   "final_ante": {
+    "1": 3,
+    "2": 13,
+    "3": 10,
+    "4": 41,
+    "5": 90,
+    "6": 81,
+    "7": 45,
+    "8": 12,
+    "9": 5
+   },
+   "games": 300,
+   "games_18plus": 62,
+   "hand_phase_actions": {
+    "SellJoker": 13,
+    "UseConsumable": 1
+   },
+   "lh": "n/a",
+   "lh_games_changed": "n/a",
+   "loophole": {
+    "dead_ends": 0,
+    "masked_taken": 0,
+    "sort_swap_shop_actions": 0,
+    "truncated": 0
+   },
+   "mean_blinds": 14.696666666666667,
+   "mean_steps": 109.38333333333334,
+   "shop_actions": {
+    "BuyCard": 2557,
+    "NextRound": 4404,
+    "OpenBooster": 531,
+    "PickPackCard": 510,
+    "Reroll": 1709,
+    "SellJoker": 984,
+    "SkipPack": 40,
+    "UseConsumable": 415
+   },
+   "shop_use_consumable": 415,
+   "wins": 5
+  },
+  "shop13l_s2+ov2+shopAO": {
+   "ao": {
+    "ao_changing_firings": 179,
+    "ao_firings": 3034,
+    "ao_noop_baseball": 32,
+    "ao_noop_dagger": 3,
+    "ao_noop_gt6": 2,
+    "ao_noop_lt2": 0,
+    "ao_noop_pinned": 0,
+    "ao_swaps": 361,
+    "ao_unreadable": 0
+   },
+   "ao_games_changed": 104,
+   "final_ante": {
+    "1": 3,
+    "2": 13,
+    "3": 13,
+    "4": 35,
+    "5": 81,
+    "6": 80,
+    "7": 50,
+    "8": 17,
+    "9": 8
+   },
+   "games": 300,
+   "games_18plus": 75,
+   "hand_phase_actions": {
+    "SellJoker": 11,
+    "UseConsumable": 1
+   },
+   "lh": "n/a",
+   "lh_games_changed": "n/a",
+   "loophole": {
+    "dead_ends": 0,
+    "masked_taken": 0,
+    "sort_swap_shop_actions": 0,
+    "truncated": 0
+   },
+   "mean_blinds": 15.076666666666666,
+   "mean_steps": 113.53,
+   "shop_actions": {
+    "BuyCard": 2603,
+    "NextRound": 4515,
+    "OpenBooster": 546,
+    "PickPackCard": 520,
+    "Reroll": 1832,
+    "SellJoker": 1002,
+    "SkipPack": 46,
+    "UseConsumable": 419
+   },
+   "shop_use_consumable": 419,
+   "wins": 8
+  },
+  "shop13l_s3+ov2": {
+   "ao": "n/a",
+   "ao_games_changed": "n/a",
+   "final_ante": {
+    "1": 5,
+    "2": 16,
+    "3": 13,
+    "4": 33,
+    "5": 90,
+    "6": 75,
+    "7": 47,
+    "8": 13,
+    "9": 8
+   },
+   "games": 300,
+   "games_18plus": 68,
+   "hand_phase_actions": {
+    "SellJoker": 29,
+    "UseConsumable": 3
+   },
+   "lh": "n/a",
+   "lh_games_changed": "n/a",
+   "loophole": {
+    "dead_ends": 0,
+    "masked_taken": 0,
+    "sort_swap_shop_actions": 0,
+    "truncated": 0
+   },
+   "mean_blinds": 14.736666666666666,
+   "mean_steps": 108.26666666666667,
+   "shop_actions": {
+    "BuyCard": 2407,
+    "NextRound": 4413,
+    "OpenBooster": 524,
+    "PickPackCard": 503,
+    "Reroll": 1461,
+    "SellJoker": 1098,
+    "SkipPack": 42,
+    "UseConsumable": 188
+   },
+   "shop_use_consumable": 188,
+   "wins": 8
+  },
+  "shop13l_s3+ov2+shopAO": {
+   "ao": {
+    "ao_changing_firings": 206,
+    "ao_firings": 3022,
+    "ao_noop_baseball": 64,
+    "ao_noop_dagger": 6,
+    "ao_noop_gt6": 0,
+    "ao_noop_lt2": 0,
+    "ao_noop_pinned": 0,
+    "ao_swaps": 419,
+    "ao_unreadable": 0
+   },
+   "ao_games_changed": 108,
+   "final_ante": {
+    "1": 5,
+    "2": 16,
+    "3": 13,
+    "4": 32,
+    "5": 76,
+    "6": 83,
+    "7": 48,
+    "8": 19,
+    "9": 8
+   },
+   "games": 300,
+   "games_18plus": 75,
+   "hand_phase_actions": {
+    "SellJoker": 29,
+    "UseConsumable": 1
+   },
+   "lh": "n/a",
+   "lh_games_changed": "n/a",
+   "loophole": {
+    "dead_ends": 0,
+    "masked_taken": 0,
+    "sort_swap_shop_actions": 0,
+    "truncated": 0
+   },
+   "mean_blinds": 15.023333333333333,
+   "mean_steps": 110.99,
+   "shop_actions": {
+    "BuyCard": 2418,
+    "NextRound": 4499,
+    "OpenBooster": 525,
+    "PickPackCard": 504,
+    "Reroll": 1482,
+    "SellJoker": 1106,
+    "SkipPack": 42,
+    "UseConsumable": 190
+   },
+   "shop_use_consumable": 190,
+   "wins": 8
+  }
+ },
+ "early": {
+  "A": {
+   "D": -0.06888888888888889,
+   "copies": [
+    {
+     "better": 40,
+     "copy": 1,
+     "d": -0.18333333333333332,
+     "h": 0.33452041690663303,
+     "mean_x": 11.0,
+     "mean_y": 11.183333333333334,
+     "same": 200,
+     "wins_lost": [],
+     "wins_new": [],
+     "wins_x": 0,
+     "wins_y": 0,
+     "worse": 60
+    },
+    {
+     "better": 40,
+     "copy": 2,
+     "d": 0.08,
+     "h": 0.27204564113107366,
+     "mean_x": 11.26,
+     "mean_y": 11.18,
+     "same": 223,
+     "wins_lost": [],
+     "wins_new": [],
+     "wins_x": 0,
+     "wins_y": 0,
+     "worse": 37
+    },
+    {
+     "better": 44,
+     "copy": 3,
+     "d": -0.10333333333333333,
+     "h": 0.3039940677901122,
+     "mean_x": 11.11,
+     "mean_y": 11.213333333333333,
+     "same": 219,
+     "wins_lost": [],
+     "wins_new": [],
+     "wins_x": 0,
+     "wins_y": 0,
+     "worse": 37
+    }
+   ],
+   "h": 0.17658949500017132,
+   "lower": -0.2454783838890602,
+   "mean": {
+    "shop13c": [
+     11.183333333333334,
+     11.18,
+     11.213333333333333
+    ],
+    "shop13l": [
+     11.0,
+     11.26,
+     11.11
+    ]
+   },
+   "upper": 0.10770060611128243
+  },
+  "AO": {
+   "D": -0.07666666666666667,
+   "copies": [
+    {
+     "better": 40,
+     "copy": 1,
+     "d": -0.16666666666666666,
+     "h": 0.334312310454746,
+     "mean_x": 11.03,
+     "mean_y": 11.196666666666667,
+     "same": 203,
+     "wins_lost": [],
+     "wins_new": [],
+     "wins_x": 0,
+     "wins_y": 0,
+     "worse": 57
+    },
+    {
+     "better": 36,
+     "copy": 2,
+     "d": 0.05,
+     "h": 0.2744101447400075,
+     "mean_x": 11.25,
+     "mean_y": 11.2,
+     "same": 229,
+     "wins_lost": [],
+     "wins_new": [],
+     "wins_x": 0,
+     "wins_y": 0,
+     "worse": 35
+    },
+    {
+     "better": 43,
+     "copy": 3,
+     "d": -0.11333333333333333,
+     "h": 0.3037368498636092,
+     "mean_x": 11.113333333333333,
+     "mean_y": 11.226666666666667,
+     "same": 219,
+     "wins_lost": [],
+     "wins_new": [],
+     "wins_x": 0,
+     "wins_y": 0,
+     "worse": 38
+    }
+   ],
+   "h": 0.1773416489669526,
+   "lower": -0.25400831563361925,
+   "mean": {
+    "shop13c": [
+     11.196666666666667,
+     11.2,
+     11.226666666666667
+    ],
+    "shop13l": [
+     11.03,
+     11.25,
+     11.113333333333333
+    ]
+   },
+   "upper": 0.10067498230028592
+  }
+ },
+ "exposure": {
+  "shop13l_s1": {
+   "ante_hist": {
+    "4": 3757,
+    "5": 2413,
+    "6": 920,
+    "7": 224,
+    "8": 57
+   },
+   "bank_index_max": 7370,
+   "bank_index_min": 0,
+   "episodes_ended": 14646,
+   "episodes_ended_late": 7371,
+   "late_starts": 7371,
+   "late_steps": 245235,
+   "mean_steps_fresh": 103.82872852233677,
+   "mean_steps_late": 33.27024827024827,
+   "share": 0.24499980019181586,
+   "total_steps": 1000960
+  },
+  "shop13l_s2": {
+   "ante_hist": {
+    "4": 3897,
+    "5": 2185,
+    "6": 738,
+    "7": 187,
+    "8": 40
+   },
+   "bank_index_max": 7046,
+   "bank_index_min": 0,
+   "episodes_ended": 14284,
+   "episodes_ended_late": 7046,
+   "late_starts": 7047,
+   "late_steps": 245234,
+   "mean_steps_fresh": 104.3920972644377,
+   "mean_steps_late": 34.80116378086858,
+   "share": 0.24499880115089515,
+   "total_steps": 1000960
+  },
+  "shop13l_s3": {
+   "ante_hist": {
+    "4": 3719,
+    "5": 2295,
+    "6": 998,
+    "7": 303,
+    "8": 89
+   },
+   "bank_index_max": 7403,
+   "bank_index_min": 0,
+   "episodes_ended": 14600,
+   "episodes_ended_late": 7402,
+   "late_starts": 7404,
+   "late_steps": 245627,
+   "mean_steps_fresh": 104.91275354265073,
+   "mean_steps_late": 33.173736827884355,
+   "share": 0.24539142423273658,
+   "total_steps": 1000960
+  }
+ },
+ "gate": {
+  "met": true,
+  "min": 0.15,
+  "share": {
+   "1": 0.24499980019181586,
+   "2": 0.24499880115089515,
+   "3": 0.24539142423273658
+  }
+ },
+ "inputs": {
+  "/Users/garfield007/jru/shop12_run/out/panel/results.json": "9d4a7dd4839f2c4900487adaa8146c8dd615ed1e150465ce0908b373b8db83bb",
+  "out/panel/results.json": "b3a281f4e3553a9651c72c0a7cac87173ef87f8a918e6e057f62e1a234baa6c9",
+  "out/validity.json": "e0317f07a439e9350834f24c05972db37436ce45155bd08febe8d6452a0a8019",
+  "runs/jackdaw_0.2.3+scoreapi.597d581/shop13l_s1/late_starts.jsonl": "1589772a8957c310363bf02b2127a6a4117832c197408679f65abab696b36ad4",
+  "runs/jackdaw_0.2.3+scoreapi.597d581/shop13l_s2/late_starts.jsonl": "b1c4d25b92714cd53f8fe8e3e0fcf3f1740a7513fc8f602d8dd7c1e367dd1308",
+  "runs/jackdaw_0.2.3+scoreapi.597d581/shop13l_s3/late_starts.jsonl": "ea961db52484d5880ff3d2775aac7605a2babafab44fdff972b669f921a4b5a7"
+ },
+ "late": {
+  "A": {
+   "D": 0.19845548495281484,
+   "d": [
+    0.26308461613883694,
+    0.11320439217434952,
+    0.21907744654525807
+   ],
+   "shop13c": [
+    {
+     "games": 235,
+     "mean": 3.8382978723404255
+    },
+    {
+     "games": 231,
+     "mean": 4.311688311688312
+    },
+    {
+     "games": 222,
+     "mean": 4.45045045045045
+    }
+   ],
+   "shop13l": [
+    {
+     "games": 217,
+     "mean": 4.1013824884792625
+    },
+    {
+     "games": 233,
+     "mean": 4.424892703862661
+    },
+    {
+     "games": 233,
+     "mean": 4.669527896995708
+    }
+   ]
+  },
+  "AO": {
+   "D": 0.2584300668239594,
+   "d": [
+    0.04945531305363904,
+    0.2863477079310597,
+    0.4394871794871795
+   ],
+   "shop13c": [
+    {
+     "games": 239,
+     "mean": 4.292887029288703
+    },
+    {
+     "games": 237,
+     "mean": 4.578059071729958
+    },
+    {
+     "games": 225,
+     "mean": 4.573333333333333
+    }
+   ],
+   "shop13l": [
+    {
+     "games": 222,
+     "mean": 4.342342342342342
+    },
+    {
+     "games": 236,
+     "mean": 4.864406779661017
+    },
+    {
+     "games": 234,
+     "mean": 5.012820512820513
+    }
+   ]
+  }
+ },
+ "tool": "shop13_check readout",
+ "verdict": "NO MEASURED READING",
+ "vs_shop12c+AO": {
+  "D": 0.35111111111111115,
+  "copies": [
+   {
+    "better": 110,
+    "copy": 1,
+    "d": -0.18666666666666668,
+    "h": 0.6094079740783742,
+    "mean_x": 14.243333333333334,
+    "mean_y": 14.43,
+    "same": 97,
+    "wins_lost": [
+     100226,
+     100231
+    ],
+    "wins_new": [
+     100089,
+     100138,
+     100236
+    ],
+    "wins_x": 5,
+    "wins_y": 4,
+    "worse": 93
+   },
+   {
+    "better": 137,
+    "copy": 2,
+    "d": 0.97,
+    "h": 0.5208634753516577,
+    "mean_x": 15.076666666666666,
+    "mean_y": 14.106666666666667,
+    "same": 98,
+    "wins_lost": [],
+    "wins_new": [
+     100060,
+     100065,
+     100085,
+     100138,
+     100160,
+     100236,
+     100288,
+     100291
+    ],
+    "wins_x": 8,
+    "wins_y": 0,
+    "worse": 65
+   },
+   {
+    "better": 106,
+    "copy": 3,
+    "d": 0.27,
+    "h": 0.5428623610179963,
+    "mean_x": 15.023333333333333,
+    "mean_y": 14.753333333333334,
+    "same": 103,
+    "wins_lost": [
+     100160,
+     100194,
+     100261,
+     100279
+    ],
+    "wins_new": [
+     100019,
+     100065,
+     100082,
+     100085,
+     100230,
+     100236
+    ],
+    "wins_x": 8,
+    "wins_y": 6,
+    "worse": 91
+   }
+  ],
+  "h": 0.3304910561682308,
+  "lower": 0.020620054942880328,
+  "upper": 0.681602167279342,
+  "what": "descriptive: shop13l+AO against the recorded shop12c+AO",
+  "x": "shop13l+AO",
+  "y": "shop12c+AO"
+ }
+}

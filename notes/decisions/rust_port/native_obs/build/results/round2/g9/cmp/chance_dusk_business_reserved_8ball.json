@@ -1,0 +1,16 @@
+{
+ "a": "out/final/chance_dusk_business_reserved_8ball_python.jsonl.gz",
+ "b": "out/final/chance_dusk_business_reserved_8ball_native.jsonl.gz",
+ "route_a": "python:inject",
+ "route_b": "native",
+ "corrupt": null,
+ "steps_compared": 10,
+ "games": 1,
+ "games_differing": 0,
+ "diff_fields": {},
+ "first_diff": {},
+ "classes": {
+  "exceptions": 0
+ },
+ "PASS": true
+}

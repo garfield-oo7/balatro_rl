@@ -1,0 +1,15 @@
+Win panel (frozen secondary 5): deals 400000-402999, greedy, official wheel; shop03 arm A (build, 12:29Z), shop04c arm A, shop04s arm AS (run thread, 14:53-16:46Z, 12 workers, ~/jru/shop04_work/win_panel/shop04{c,s}). Per-copy Wilson 95%; pooled counts descriptive only; never used to choose a model. Interim milestone 5%.
+shop04c_s1 arm A: 29/3000 wins = 0.97% (Wilson 95% 0.67-1.38%), 13.99 blinds per game
+shop04c_s2 arm A: 36/3000 wins = 1.20% (Wilson 95% 0.87-1.66%), 14.13 blinds per game
+shop04c_s3 arm A: 26/3000 wins = 0.87% (Wilson 95% 0.59-1.27%), 14.30 blinds per game
+shop04s_s1 arm AS: 36/3000 wins = 1.20% (Wilson 95% 0.87-1.66%), 14.35 blinds per game
+shop04s_s2 arm AS: 20/3000 wins = 0.67% (Wilson 95% 0.43-1.03%), 14.02 blinds per game
+shop04s_s3 arm AS: 46/3000 wins = 1.53% (Wilson 95% 1.15-2.04%), 14.11 blinds per game
+pooled (descriptive) shop03: 67/9000 = 0.74% wins, 13.57 blinds per game
+pooled (descriptive) shop04c: 91/9000 = 1.01% wins, 14.14 blinds per game
+pooled (descriptive) shop04s: 102/9000 = 1.13% wins, 14.16 blinds per game
+
+shop03 baseline (rows from the build thread, same deals; added after Sol close-out r1 B3):
+shop03_s1 arm A: 16/3000 wins = 0.53% (Wilson 95% 0.33-0.86%), 13.66 blinds per game
+shop03_s2 arm A: 18/3000 wins = 0.60% (Wilson 95% 0.38-0.95%), 13.15 blinds per game
+shop03_s3 arm A: 33/3000 wins = 1.10% (Wilson 95% 0.78-1.54%), 13.90 blinds per game

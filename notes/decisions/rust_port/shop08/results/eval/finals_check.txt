@@ -1,0 +1,6 @@
+runs/jackdaw_0.2.3+scoreapi.597d581/shop08c_s1/final.zip: OK
+runs/jackdaw_0.2.3+scoreapi.597d581/shop08c_s2/final.zip: OK
+runs/jackdaw_0.2.3+scoreapi.597d581/shop08c_s3/final.zip: OK
+runs/jackdaw_0.2.3+scoreapi.597d581/shop08r_s1/final.zip: OK
+runs/jackdaw_0.2.3+scoreapi.597d581/shop08r_s2/final.zip: OK
+runs/jackdaw_0.2.3+scoreapi.597d581/shop08r_s3/final.zip: OK

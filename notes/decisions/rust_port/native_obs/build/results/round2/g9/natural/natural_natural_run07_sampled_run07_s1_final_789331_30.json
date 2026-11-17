@@ -1,0 +1,53 @@
+{
+ "provenance": {
+  "platform": "macOS-27.0.1-arm64-arm-64bit-Mach-O",
+  "python": "3.13.14",
+  "numpy": "2.5.4",
+  "gymnasium": "1.4.0",
+  "torch": "2.14.1",
+  "stable_baselines3": "2.9.0",
+  "sb3_contrib": "2.9.0",
+  "jackdaw": "0.2.3+scoreapi.597d581",
+  "balatro_native": "0.1.0",
+  "jackdaw._core.sha256": "1daf75106262c651f88d4eacf842d02f86b79778b11e8a4071c24a61e16915c3",
+  "balatro_native._native.sha256": "cd09b0d1a5240d33e653e7ae3bf0d479b883eea2fd5c72d2e11902e3daf2864f",
+  "port_commit": null
+ },
+ "results": [
+  {
+   "case": "natural_run07_sampled_run07_s1_final_789331_30",
+   "env": "run07",
+   "driver": "sampled:/Users/garfield007/jru/stage2_1113/ckpt/run07_s1_final.zip",
+   "seeds": [
+    789331,
+    789360
+   ],
+   "games": 30,
+   "result": "PASS",
+   "diffs": [],
+   "steps_compared": 1967,
+   "max_episode_steps": 119,
+   "branches": {
+    "memo_absent": 75,
+    "phase:blind_select->selecting_hand": 221,
+    "memo_positive": 727,
+    "score_check": 391,
+    "phase:selecting_hand->round_eval": 191,
+    "phase:round_eval->shop": 191,
+    "phase:shop->blind_select": 191,
+    "memo_stale_across_blind": 343,
+    "memo_zero": 128,
+    "phase:shop->pack_opening": 58,
+    "phase:pack_opening->shop": 58,
+    "facedown_in_play": 38,
+    "phase:selecting_hand->game_over": 30,
+    "game_over": 30,
+    "voucher_redeemed": 3,
+    "facedown_outside_play:game_over": 3,
+    "all_facedown": 4,
+    "all_facedown:game_over": 1
+   },
+   "seconds": 10.1
+  }
+ ]
+}

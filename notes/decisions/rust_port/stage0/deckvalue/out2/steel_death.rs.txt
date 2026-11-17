@@ -1,0 +1,25 @@
+case pc size added | before combos/equal | after combos | rc | plain= | naive= naive_effect_bit_equal | nudge= | first naive miss (perm, combo, py, rs)
+steel_death 1 8 1 | 65/65 | 83 (+0/0 feasible) | [2] | 0 | 83 [True] | 83 | None
+steel_death 2 8 1 | 66/66 | 82 (+0/0 feasible) | [3] | 0 | 82 [True] | 82 | None
+steel_death 3 8 1 | 76/76 | 93 (+0/0 feasible) | [4] | 0 | 93 [True] | 93 | None
+steel_death 4 8 1 | 72/72 | 97 (+0/0 feasible) | [5] | 0 | 97 [True] | 97 | None
+steel_death 5 8 1 | 62/62 | 84 (+0/0 feasible) | [6] | 0 | 84 [True] | 84 | None
+steel_death 6 8 1 | 46/46 | 68 (+0/0 feasible) | [7] | 0 | 68 [True] | 68 | None
+steel_death 7 8 1 | 48/48 | 48 (+0/0 feasible) | [8] | 0 | 48 [True] | 48 | None
+steel_death 8 9 1 | 83/83 | 80 (+0/0 feasible) | [9] | 0 | 80 [True] | 80 | None
+steel_death 9 10 1 | 123/123 | 120 (+0/0 feasible) | [10] | 0 | 120 [True] | 120 | None
+steel_death 10 11 1 | 175/175 | 159 (+0/0 feasible) | [11] | 0 | 159 [True] | 159 | None
+steel_death 11 12 1 | 219/219 | 221 (+0/0 feasible) | [12] | 0 | 221 [True] | 221 | None
+steel_death 12 13 1 | 221/221 | 240 (+0/0 feasible) | [13] | 0 | 240 [True] | 240 | None
+steel_death 13 14 1 | 237/237 | 240 (+0/0 feasible) | [14] | 0 | 240 [True] | 240 | None
+steel_death 14 15 1 | 318/318 | 256 (+0/0 feasible) | [15] | 0 | 256 [True] | 256 | None
+steel_death 15 16 1 | 410/410 | 336 (+0/0 feasible) | [16] | 0 | 336 [True] | 336 | None
+steel_death 16 17 1 | 429/429 | 432 (+0/0 feasible) | [17] | 0 | 432 [True] | 432 | None
+steel_death 17 18 1 | 541/541 | 448 (+0/0 feasible) | [18] | 0 | 448 [True] | 448 | None
+steel_death 18 19 1 | 622/622 | 560 (+0/0 feasible) | [19] | 0 | 560 [True] | 560 | None
+steel_death 19 20 1 | 652/652 | 640 (+0/0 feasible) | [20] | 0 | 640 [False] | 640 | None
+steel_death 20 21 1 | 751/751 | 672 (+0/0 feasible) | [21] | 0 | 672 [True] | 672 | None
+steel_death 37 38 1 | 3296/3296 | 3280 (+0/0 feasible) | [38] | 0 | 3280 [False] | n/a | None
+steel_death 38 39 1 | 3488/3488 | 3296 (+0/0 feasible) | [39] | 0 | 3296 [False] | 3296 | None
+steel_death 51 52 1 | 4624/4624 | 4608 (+0/0 feasible) | [52] | 0 | 4608 [True] | 4608 | None
+TOTAL {'before': [16624, 16624], 'after_feasible': [0, 0], 'inf': [16143, 0, 16143, 12863, 0]} 13.5s

@@ -1,0 +1,7 @@
+2026-11-14T12:08:03Z start build=66ade05 dirty=0
+164f0d2cc0358cbb461d181a39eacd54ff9136a05db58c9041a531fd376eaa20  runs/jackdaw_0.2.3+scoreapi.597d581/shop13c_s1/final.zip
+b92d9e2e04a07df4b276c23e59f34ee9a2643ac90bbc3f7d29966c942da0888d  /Users/garfield007/jru/shop14_work/smoke_out/build/results.json
+9f2a27d11730e892d05f959ef340c7417eba897f3a03616d90dc76762ae44bb0  /Users/garfield007/jru/shop15_work/smoke_out/build/results.json
+2026-11-14T12:08:25Z build panel workers=8 exit=0 real 21.80
+2026-11-14T12:08:26Z smoke-report exit=0
+2026-11-14T12:08:26Z ALLDONE

@@ -1,0 +1,27 @@
+('matador_bl_club_None', 'high', 'exact') 123
+('matador_bl_club_None', 'low', 'exact') 123
+('matador_bl_eye_High Card', 'high', 'exact') 124
+('matador_bl_eye_High Card', 'low', 'exact') 124
+('matador_bl_eye_Pair', 'high', 'exact') 121
+('matador_bl_eye_Pair', 'low', 'exact') 121
+('matador_bl_flint_None', 'high', 'exact') 114
+('matador_bl_flint_None', 'low', 'exact') 114
+('matador_bl_hook_None', 'high', 'exact') 122
+('matador_bl_hook_None', 'low', 'exact') 122
+('matador_bl_mouth_High Card', 'high', 'exact') 124
+('matador_bl_mouth_High Card', 'low', 'exact') 124
+('matador_bl_mouth_Pair', 'high', 'exact') 119
+('matador_bl_mouth_Pair', 'low', 'exact') 119
+('matador_bl_psychic_None', 'high', 'exact') 117
+('matador_bl_psychic_None', 'low', 'exact') 117
+('matador_bl_tooth_None', 'high', 'DIFF:total,mult') 7
+('matador_bl_tooth_None', 'high', 'exact') 116
+('matador_bl_tooth_None', 'low', 'DIFF:total,mult') 7
+('matador_bl_tooth_None', 'low', 'exact') 116
+EX ('matador_bl_tooth_None', 'low') (63, 'bl_tooth', [0, 1], [126, 21.0, 6.0, 'Pair', 8], [168, 21, 8, 'Pair', 8])
+EX ('matador_bl_tooth_None', 'low') (63, 'bl_tooth', [0, 1, 2, 3, 4], [126, 21.0, 6.0, 'Pair', 8], [168, 21, 8, 'Pair', 8])
+EX ('matador_bl_tooth_None', 'low') (63, 'bl_tooth', [0, 1, 2, 5, 7], [126, 21.0, 6.0, 'Pair', 8], [168, 21, 8, 'Pair', 8])
+EX ('matador_bl_tooth_None', 'high') (63, 'bl_tooth', [0, 1], [126, 21.0, 6.0, 'Pair', 8], [168, 21, 8, 'Pair', 8])
+EX ('matador_bl_tooth_None', 'high') (63, 'bl_tooth', [0, 1, 2, 3, 4], [126, 21.0, 6.0, 'Pair', 8], [168, 21, 8, 'Pair', 8])
+EX ('matador_bl_tooth_None', 'high') (63, 'bl_tooth', [0, 1, 2, 5, 7], [126, 21.0, 6.0, 'Pair', 8], [168, 21, 8, 'Pair', 8])
+bosses {'bl_tooth': 10, 'bl_hook': 10, 'bl_psychic': 10, 'bl_eye': 20, 'bl_mouth': 20, 'bl_club': 10, 'bl_flint': 10}

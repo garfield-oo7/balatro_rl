@@ -1,0 +1,7 @@
+shop10v_s1+ov2+shopLH2AO: valid; games 300, masked_taken 0, dead ends 0, truncated 0; Ante 1-4 vs shop10v_s1+ov2+shopAO: 300 of 300 deals equal
+shop10v_s1+ov2+shopLH2: valid; games 300, masked_taken 0, dead ends 0, truncated 0; Ante 1-4 vs shop10v_s1+ov2: 300 of 300 deals equal
+shop10v_s2+ov2+shopLH2AO: valid; games 300, masked_taken 0, dead ends 0, truncated 0; Ante 1-4 vs shop10v_s2+ov2+shopAO: 300 of 300 deals equal
+shop10v_s2+ov2+shopLH2: valid; games 300, masked_taken 0, dead ends 0, truncated 0; Ante 1-4 vs shop10v_s2+ov2: 300 of 300 deals equal
+shop10v_s3+ov2+shopLH2AO: valid; games 300, masked_taken 0, dead ends 0, truncated 0; Ante 1-4 vs shop10v_s3+ov2+shopAO: 300 of 300 deals equal
+shop10v_s3+ov2+shopLH2: valid; games 300, masked_taken 0, dead ends 0, truncated 0; Ante 1-4 vs shop10v_s3+ov2: 300 of 300 deals equal
+validity (deals 100000..100299): PASS

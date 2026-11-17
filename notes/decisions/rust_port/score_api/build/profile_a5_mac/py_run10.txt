@@ -1,0 +1,117 @@
+steps 5036 wall_s 46.91 steps_per_s_profiled 107.4
+         125423446 function calls (124601335 primitive calls) in 46.358 seconds
+
+   Ordered by: cumulative time
+   List reduced from 883 to 60 due to restriction <60>
+
+   ncalls  tottime  percall  cumtime  percall filename:lineno(function)
+        1    0.016    0.016   46.908   46.908 /Users/garfield007/jru/wt_sapi/tools/profile_step.py:35(loop)
+     5036    0.007    0.000   44.032    0.009 /Users/garfield007/jru/pre-rust-port/scripts/hand_features.py:304(step)
+     5103    0.006    0.000   41.136    0.008 /Users/garfield007/jru/pre-rust-port/scripts/hand_features.py:233(_augment)
+     5103    0.035    0.000   41.119    0.008 /Users/garfield007/jru/pre-rust-port/scripts/hand_features.py:314(_augment_honest)
+     5103    0.266    0.000   36.802    0.007 /Users/garfield007/jru/pre-rust-port/scripts/discard_menu.py:80(compute_discard_menu)
+    25500    0.724    0.000   36.218    0.001 /Users/garfield007/jru/pre-rust-port/scripts/discard_menu.py:64(best_low)
+   144244    0.544    0.000   35.451    0.000 /Users/garfield007/jru/pre-rust-port/scripts/pure_score.py:189(_score_frozen)
+   145716    8.051    0.000   29.426    0.000 /Users/garfield007/jru/venvs/py-42404f6/lib/python3.13/site-packages/jackdaw/engine/scoring.py:424(score_hand)
+ 12791377    3.868    0.000    6.888    0.000 /Users/garfield007/jru/venvs/py-42404f6/lib/python3.13/site-packages/jackdaw/engine/jokers.py:320(calculate_joker)
+   144244    5.786    0.000    5.786    0.000 {built-in method _pickle.loads}
+   145716    0.866    0.000    5.324    0.000 /Users/garfield007/jru/venvs/py-42404f6/lib/python3.13/site-packages/jackdaw/engine/hand_eval.py:515(evaluate_hand)
+  3334182    3.636    0.000    3.886    0.000 <string>:2(__init__)
+     5103    0.043    0.000    3.687    0.001 /Users/garfield007/jru/pre-rust-port/scripts/honest_view.py:87(score_bounds)
+   148363    0.403    0.000    3.482    0.000 /Users/garfield007/jru/venvs/py-42404f6/lib/python3.13/site-packages/jackdaw/engine/hand_eval.py:314(evaluate_poker_hand)
+    10922    0.052    0.000    3.264    0.000 /Users/garfield007/jru/pre-rust-port/scripts/pure_score.py:240(bounds)
+ 37121208    3.059    0.000    3.059    0.000 {method 'get' of 'dict' objects}
+     5036    0.028    0.000    2.878    0.001 /Users/garfield007/jru/pre-rust-port/scripts/balatro_wrappers.py:256(step)
+     5036    0.018    0.000    2.818    0.001 /Users/garfield007/jru/venvs/py-42404f6/lib/python3.13/site-packages/jackdaw/env/gymnasium_wrapper.py:270(step)
+     5036    0.017    0.000    2.677    0.001 /Users/garfield007/jru/venvs/py-42404f6/lib/python3.13/site-packages/sb3_contrib/ppo_mask/ppo_mask.py:286(predict)
+     5036    0.030    0.000    2.660    0.001 /Users/garfield007/jru/venvs/py-42404f6/lib/python3.13/site-packages/sb3_contrib/common/maskable/policies.py:269(predict)
+     5036    0.026    0.000    2.590    0.001 /Users/garfield007/jru/venvs/py-42404f6/lib/python3.13/site-packages/jackdaw/env/balatro_env.py:128(step)
+  1044944    0.989    0.000    2.392    0.000 /Users/garfield007/jru/venvs/py-42404f6/lib/python3.13/site-packages/jackdaw/engine/scoring.py:24(eval_card)
+    27803    0.696    0.000    1.565    0.000 /Users/garfield007/jru/pre-rust-port/scripts/hand_features.py:58(structural_combos)
+    27803    1.179    0.000    1.490    0.000 {built-in method _pickle.dumps}
+     5036    0.006    0.000    1.459    0.000 /Users/garfield007/jru/venvs/py-42404f6/lib/python3.13/site-packages/jackdaw/env/game_interface.py:163(step)
+     5036    0.004    0.000    1.418    0.000 /Users/garfield007/jru/venvs/py-42404f6/lib/python3.13/site-packages/jackdaw/engine/game.py:60(step)
+   148363    0.258    0.000    1.412    0.000 /Users/garfield007/jru/venvs/py-42404f6/lib/python3.13/site-packages/jackdaw/engine/hand_eval.py:41(get_flush)
+     5036    0.007    0.000    1.373    0.000 /Users/garfield007/jru/venvs/py-42404f6/lib/python3.13/site-packages/jackdaw/engine/game.py:77(_dispatch)
+     5036    0.004    0.000    1.200    0.000 /Users/garfield007/jru/venvs/py-42404f6/lib/python3.13/site-packages/sb3_contrib/common/maskable/policies.py:253(_predict)
+     5036    0.009    0.000    1.143    0.000 /Users/garfield007/jru/pre-rust-port/scripts/scored_menu.py:66(get_distribution)
+   828410    0.184    0.000    1.101    0.000 /Users/garfield007/jru/venvs/py-42404f6/lib/python3.13/site-packages/jackdaw/engine/hand_eval.py:26(is_suit)
+     5036    0.013    0.000    1.060    0.000 /Users/garfield007/jru/venvs/py-42404f6/lib/python3.13/site-packages/sb3_contrib/common/maskable/policies.py:355(get_distribution)
+   916508    0.566    0.000    1.028    0.000 /Users/garfield007/jru/venvs/py-42404f6/lib/python3.13/site-packages/jackdaw/engine/card.py:515(is_suit)
+  3915124    0.687    0.000    1.022    0.000 /Users/garfield007/.local/share/uv/python/cpython-3.13.14-macos-aarch64-none/lib/python3.13/enum.py:200(__get__)
+     5103    0.031    0.000    0.899    0.000 /Users/garfield007/jru/venvs/py-42404f6/lib/python3.13/site-packages/jackdaw/env/observation.py:1148(encode_observation)
+   462269    0.301    0.000    0.802    0.000 {built-in method builtins.any}
+     5036    0.002    0.000    0.751    0.000 /Users/garfield007/jru/venvs/py-42404f6/lib/python3.13/site-packages/stable_baselines3/common/policies.py:203(set_training_mode)
+146044/5036    0.131    0.000    0.748    0.000 /Users/garfield007/jru/venvs/py-42404f6/lib/python3.13/site-packages/torch/nn/modules/module.py:2894(train)
+     5036    0.094    0.000    0.639    0.000 /Users/garfield007/jru/venvs/py-42404f6/lib/python3.13/site-packages/stable_baselines3/common/policies.py:236(obs_to_tensor)
+     1472    0.033    0.000    0.573    0.000 /Users/garfield007/jru/venvs/py-42404f6/lib/python3.13/site-packages/jackdaw/engine/game.py:573(_handle_play_hand)
+   620853    0.282    0.000    0.571    0.000 {built-in method builtins.sorted}
+   148363    0.342    0.000    0.554    0.000 /Users/garfield007/jru/venvs/py-42404f6/lib/python3.13/site-packages/jackdaw/engine/hand_eval.py:192(_x_same_by_size)
+   208679    0.138    0.000    0.506    0.000 {built-in method builtins.sum}
+     5244    0.214    0.000    0.494    0.000 /Users/garfield007/jru/venvs/py-42404f6/lib/python3.13/site-packages/jackdaw/env/observation.py:703(encode_global_context)
+   156116    0.180    0.000    0.490    0.000 /Users/garfield007/jru/venvs/py-42404f6/lib/python3.13/site-packages/torch/nn/modules/module.py:1976(__setattr__)
+     5103    0.024    0.000    0.435    0.000 /Users/garfield007/jru/pre-rust-port/scripts/honest_view.py:112(compute_honest_features)
+   144244    0.074    0.000    0.424    0.000 /Users/garfield007/jru/pre-rust-port/scripts/pure_score.py:85(__init__)
+2271823/1959591    0.246    0.000    0.420    0.000 {built-in method builtins.isinstance}
+      562    0.003    0.000    0.388    0.001 /Users/garfield007/jru/venvs/py-42404f6/lib/python3.13/site-packages/jackdaw/engine/game.py:1142(_handle_cash_out)
+     5036    0.004    0.000    0.385    0.000 /Users/garfield007/jru/venvs/py-42404f6/lib/python3.13/site-packages/stable_baselines3/common/policies.py:122(extract_features)
+     5036    0.006    0.000    0.380    0.000 /Users/garfield007/jru/pre-rust-port/scripts/scored_menu.py:85(_get_action_dist_from_latent)
+     5103    0.184    0.000    0.379    0.000 /Users/garfield007/jru/pre-rust-port/scripts/hand_features.py:129(compute_features)
+   148363    0.191    0.000    0.371    0.000 /Users/garfield007/jru/venvs/py-42404f6/lib/python3.13/site-packages/jackdaw/engine/hand_eval.py:162(_group_by_id)
+   395228    0.133    0.000    0.357    0.000 {built-in method builtins.max}
+   148363    0.066    0.000    0.354    0.000 /Users/garfield007/jru/venvs/py-42404f6/lib/python3.13/site-packages/jackdaw/engine/hand_eval.py:220(get_highest)
+   144311    0.050    0.000    0.351    0.000 /Users/garfield007/jru/venvs/py-42404f6/lib/python3.13/site-packages/jackdaw/engine/rng.py:369(__init__)
+100720/15108    0.048    0.000    0.350    0.000 /Users/garfield007/jru/venvs/py-42404f6/lib/python3.13/site-packages/torch/nn/modules/module.py:1779(_wrapped_call_impl)
+    15108    0.050    0.000    0.343    0.000 /Users/garfield007/jru/venvs/py-42404f6/lib/python3.13/site-packages/torch/distributions/categorical.py:56(__init__)
+100720/15108    0.075    0.000    0.340    0.000 /Users/garfield007/jru/venvs/py-42404f6/lib/python3.13/site-packages/torch/nn/modules/module.py:1787(_call_impl)
+   151661    0.110    0.000    0.339    0.000 {method 'sort' of 'list' objects}
+
+
+         125423446 function calls (124601335 primitive calls) in 46.358 seconds
+
+   Ordered by: internal time
+   List reduced from 883 to 40 due to restriction <40>
+
+   ncalls  tottime  percall  cumtime  percall filename:lineno(function)
+   145716    8.051    0.000   29.426    0.000 /Users/garfield007/jru/venvs/py-42404f6/lib/python3.13/site-packages/jackdaw/engine/scoring.py:424(score_hand)
+   144244    5.786    0.000    5.786    0.000 {built-in method _pickle.loads}
+ 12791377    3.868    0.000    6.888    0.000 /Users/garfield007/jru/venvs/py-42404f6/lib/python3.13/site-packages/jackdaw/engine/jokers.py:320(calculate_joker)
+  3334182    3.636    0.000    3.886    0.000 <string>:2(__init__)
+ 37121208    3.059    0.000    3.059    0.000 {method 'get' of 'dict' objects}
+    27803    1.179    0.000    1.490    0.000 {built-in method _pickle.dumps}
+  1044944    0.989    0.000    2.392    0.000 /Users/garfield007/jru/venvs/py-42404f6/lib/python3.13/site-packages/jackdaw/engine/scoring.py:24(eval_card)
+   145716    0.866    0.000    5.324    0.000 /Users/garfield007/jru/venvs/py-42404f6/lib/python3.13/site-packages/jackdaw/engine/hand_eval.py:515(evaluate_hand)
+    25500    0.724    0.000   36.218    0.001 /Users/garfield007/jru/pre-rust-port/scripts/discard_menu.py:64(best_low)
+    27803    0.696    0.000    1.565    0.000 /Users/garfield007/jru/pre-rust-port/scripts/hand_features.py:58(structural_combos)
+  3915124    0.687    0.000    1.022    0.000 /Users/garfield007/.local/share/uv/python/cpython-3.13.14-macos-aarch64-none/lib/python3.13/enum.py:200(__get__)
+   916508    0.566    0.000    1.028    0.000 /Users/garfield007/jru/venvs/py-42404f6/lib/python3.13/site-packages/jackdaw/engine/card.py:515(is_suit)
+   144244    0.544    0.000   35.451    0.000 /Users/garfield007/jru/pre-rust-port/scripts/pure_score.py:189(_score_frozen)
+   148363    0.403    0.000    3.482    0.000 /Users/garfield007/jru/venvs/py-42404f6/lib/python3.13/site-packages/jackdaw/engine/hand_eval.py:314(evaluate_poker_hand)
+   148363    0.342    0.000    0.554    0.000 /Users/garfield007/jru/venvs/py-42404f6/lib/python3.13/site-packages/jackdaw/engine/hand_eval.py:192(_x_same_by_size)
+   462269    0.301    0.000    0.802    0.000 {built-in method builtins.any}
+   620853    0.282    0.000    0.571    0.000 {built-in method builtins.sorted}
+  3303714    0.276    0.000    0.276    0.000 /Users/garfield007/.local/share/uv/python/cpython-3.13.14-macos-aarch64-none/lib/python3.13/enum.py:1339(value)
+     5103    0.266    0.000   36.802    0.007 /Users/garfield007/jru/pre-rust-port/scripts/discard_menu.py:80(compute_discard_menu)
+  3018711    0.262    0.000    0.329    0.000 {built-in method builtins.getattr}
+  3459515    0.259    0.000    0.259    0.000 {built-in method builtins.len}
+   148363    0.258    0.000    1.412    0.000 /Users/garfield007/jru/venvs/py-42404f6/lib/python3.13/site-packages/jackdaw/engine/hand_eval.py:41(get_flush)
+  3334182    0.249    0.000    0.249    0.000 /Users/garfield007/jru/venvs/py-42404f6/lib/python3.13/site-packages/jackdaw/engine/jokers.py:179(__post_init__)
+2271823/1959591    0.246    0.000    0.420    0.000 {built-in method builtins.isinstance}
+   149145    0.246    0.000    0.322    0.000 /Users/garfield007/jru/venvs/py-42404f6/lib/python3.13/site-packages/jackdaw/engine/rng.py:269(pseudohash)
+   148363    0.215    0.000    0.319    0.000 /Users/garfield007/jru/venvs/py-42404f6/lib/python3.13/site-packages/jackdaw/engine/hand_eval.py:75(get_straight)
+  1154312    0.215    0.000    0.296    0.000 /Users/garfield007/jru/venvs/py-42404f6/lib/python3.13/site-packages/jackdaw/engine/card.py:565(get_id)
+     5244    0.214    0.000    0.494    0.000 /Users/garfield007/jru/venvs/py-42404f6/lib/python3.13/site-packages/jackdaw/env/observation.py:703(encode_global_context)
+   148363    0.191    0.000    0.371    0.000 /Users/garfield007/jru/venvs/py-42404f6/lib/python3.13/site-packages/jackdaw/engine/hand_eval.py:162(_group_by_id)
+   375445    0.184    0.000    0.287    0.000 /Users/garfield007/jru/venvs/py-42404f6/lib/python3.13/site-packages/jackdaw/engine/card.py:602(get_chip_bonus)
+   828410    0.184    0.000    1.101    0.000 /Users/garfield007/jru/venvs/py-42404f6/lib/python3.13/site-packages/jackdaw/engine/hand_eval.py:26(is_suit)
+     5103    0.184    0.000    0.379    0.000 /Users/garfield007/jru/pre-rust-port/scripts/hand_features.py:129(compute_features)
+   156116    0.180    0.000    0.490    0.000 /Users/garfield007/jru/venvs/py-42404f6/lib/python3.13/site-packages/torch/nn/modules/module.py:1976(__setattr__)
+  1750292    0.169    0.000    0.169    0.000 {method 'append' of 'list' objects}
+   465288    0.161    0.000    0.195    0.000 /Users/garfield007/jru/venvs/py-42404f6/lib/python3.13/site-packages/jackdaw/engine/card_area.py:141(_card_nominal)
+   375445    0.157    0.000    0.246    0.000 /Users/garfield007/jru/venvs/py-42404f6/lib/python3.13/site-packages/jackdaw/engine/card.py:616(get_chip_mult)
+  1971183    0.151    0.000    0.151    0.000 {built-in method builtins.id}
+   489195    0.150    0.000    0.239    0.000 /Users/garfield007/.local/share/uv/python/cpython-3.13.14-macos-aarch64-none/lib/python3.13/enum.py:696(__call__)
+   606374    0.142    0.000    0.311    0.000 /Users/garfield007/jru/pre-rust-port/scripts/discard_menu.py:47(_by_name)
+   208679    0.138    0.000    0.506    0.000 {built-in method builtins.sum}
+
+

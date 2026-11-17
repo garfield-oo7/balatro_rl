@@ -1,0 +1,25 @@
+seq700103_r3.jsonl stencil~r3_empty=144/144 swash_egg~swash_ctrl=144/144 swash_gift~gift_ctrl=144/144 abstract~abstract_ctrl=144/144 stencil_gros~stencil_gros_ctrl=144/144 throwback~r3_empty=144/144 fortune~r3_empty=144/144 loyalty_fires~r3_empty=144/144 loyalty_early~r3_empty=0/144 loyalty_late~r3_empty=0/144 card_sharp~r3_empty=115/144 combined~r3_empty=144/144 bp_bs~bp_bs_ctrl=144/144 bp_stencil~bp_stencil_ctrl=144/144
+   loyalty_fires fired at (round, hand): {(0, 0): 16, (0, 1): 16, (0, 2): 16, (1, 0): 16, (1, 1): 16, (1, 2): 16, (2, 0): 16, (2, 1): 16, (2, 2): 16}
+   card_sharp fired at (round, hand): {(0, 0): 13, (0, 1): 14, (0, 2): 10, (1, 0): 13, (1, 1): 14, (1, 2): 12, (2, 0): 10, (2, 1): 14, (2, 2): 15}
+   swash_egg k=0 Swashbuckler mult after each round: [6, 9, 12] first hand of each round: [3, 6, 9]
+   swash_gift k=0 Swashbuckler mult after each round: [10, 15, 20] first hand of each round: [5, 10, 15]
+seq700104_r3.jsonl stencil~r3_empty=144/144 swash_egg~swash_ctrl=144/144 swash_gift~gift_ctrl=144/144 abstract~abstract_ctrl=144/144 stencil_gros~stencil_gros_ctrl=144/144 throwback~r3_empty=144/144 fortune~r3_empty=144/144 loyalty_fires~r3_empty=144/144 loyalty_early~r3_empty=0/144 loyalty_late~r3_empty=0/144 card_sharp~r3_empty=115/144 combined~r3_empty=144/144 bp_bs~bp_bs_ctrl=144/144 bp_stencil~bp_stencil_ctrl=144/144
+   loyalty_fires fired at (round, hand): {(0, 0): 16, (0, 1): 16, (0, 2): 16, (1, 0): 16, (1, 1): 16, (1, 2): 16, (2, 0): 16, (2, 1): 16, (2, 2): 16}
+   card_sharp fired at (round, hand): {(0, 0): 13, (0, 1): 13, (0, 2): 12, (1, 0): 15, (1, 1): 9, (1, 2): 13, (2, 0): 12, (2, 1): 14, (2, 2): 14}
+   swash_egg k=0 Swashbuckler mult after each round: [6, 9, 12] first hand of each round: [3, 6, 9]
+   swash_gift k=0 Swashbuckler mult after each round: [10, 15, 20] first hand of each round: [5, 10, 15]
+seq700105_r3.jsonl stencil~r3_empty=144/144 swash_egg~swash_ctrl=144/144 swash_gift~gift_ctrl=144/144 abstract~abstract_ctrl=144/144 stencil_gros~stencil_gros_ctrl=144/144 throwback~r3_empty=144/144 fortune~r3_empty=144/144 loyalty_fires~r3_empty=144/144 loyalty_early~r3_empty=0/144 loyalty_late~r3_empty=0/144 card_sharp~r3_empty=117/144 combined~r3_empty=144/144 bp_bs~bp_bs_ctrl=144/144 bp_stencil~bp_stencil_ctrl=144/144
+   loyalty_fires fired at (round, hand): {(0, 0): 16, (0, 1): 16, (0, 2): 16, (1, 0): 16, (1, 1): 16, (1, 2): 16, (2, 0): 16, (2, 1): 16, (2, 2): 16}
+   card_sharp fired at (round, hand): {(0, 0): 13, (0, 1): 16, (0, 2): 11, (1, 0): 13, (1, 1): 12, (1, 2): 14, (2, 0): 16, (2, 1): 11, (2, 2): 11}
+   swash_egg k=0 Swashbuckler mult after each round: [6, 9, 12] first hand of each round: [3, 6, 9]
+   swash_gift k=0 Swashbuckler mult after each round: [10, 15, 20] first hand of each round: [5, 10, 15]
+seq700106_r3.jsonl stencil~r3_empty=144/144 swash_egg~swash_ctrl=144/144 swash_gift~gift_ctrl=144/144 abstract~abstract_ctrl=144/144 stencil_gros~stencil_gros_ctrl=144/144 throwback~r3_empty=144/144 fortune~r3_empty=144/144 loyalty_fires~r3_empty=144/144 loyalty_early~r3_empty=0/144 loyalty_late~r3_empty=0/144 card_sharp~r3_empty=119/144 combined~r3_empty=144/144 bp_bs~bp_bs_ctrl=144/144 bp_stencil~bp_stencil_ctrl=144/144
+   loyalty_fires fired at (round, hand): {(0, 0): 16, (0, 1): 16, (0, 2): 16, (1, 0): 16, (1, 1): 16, (1, 2): 16, (2, 0): 16, (2, 1): 16, (2, 2): 16}
+   card_sharp fired at (round, hand): {(0, 0): 11, (0, 1): 13, (0, 2): 15, (1, 0): 14, (1, 1): 12, (1, 2): 13, (2, 0): 15, (2, 1): 12, (2, 2): 14}
+   swash_egg k=0 Swashbuckler mult after each round: [6, 9, 12] first hand of each round: [3, 6, 9]
+   swash_gift k=0 Swashbuckler mult after each round: [10, 15, 20] first hand of each round: [5, 10, 15]
+seq700107_r3.jsonl stencil~r3_empty=144/144 swash_egg~swash_ctrl=144/144 swash_gift~gift_ctrl=144/144 abstract~abstract_ctrl=144/144 stencil_gros~stencil_gros_ctrl=144/144 throwback~r3_empty=144/144 fortune~r3_empty=144/144 loyalty_fires~r3_empty=144/144 loyalty_early~r3_empty=0/144 loyalty_late~r3_empty=0/144 card_sharp~r3_empty=106/144 combined~r3_empty=144/144 bp_bs~bp_bs_ctrl=144/144 bp_stencil~bp_stencil_ctrl=144/144
+   loyalty_fires fired at (round, hand): {(0, 0): 16, (0, 1): 16, (0, 2): 16, (1, 0): 16, (1, 1): 16, (1, 2): 16, (2, 0): 16, (2, 1): 16, (2, 2): 16}
+   card_sharp fired at (round, hand): {(0, 0): 7, (0, 1): 13, (0, 2): 14, (1, 0): 12, (1, 1): 12, (1, 2): 11, (2, 0): 12, (2, 1): 14, (2, 2): 11}
+   swash_egg k=0 Swashbuckler mult after each round: [6, 9, 12] first hand of each round: [3, 6, 9]
+   swash_gift k=0 Swashbuckler mult after each round: [10, 15, 20] first hand of each round: [5, 10, 15]

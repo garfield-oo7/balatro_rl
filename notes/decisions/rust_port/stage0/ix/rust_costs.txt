@@ -1,0 +1,3 @@
+plain        jokers=3 from_dict=2.03 ms  shop_board(edits+from_dict)=5.39 ms  clone=8.0 us  preview=18 us
+scaling      jokers=5 from_dict=2.09 ms  shop_board(edits+from_dict)=5.39 ms  clone=8.8 us  preview=16 us
+deck_combo   jokers=5 from_dict=2.04 ms  shop_board(edits+from_dict)=5.44 ms  clone=10.5 us  preview=18 us

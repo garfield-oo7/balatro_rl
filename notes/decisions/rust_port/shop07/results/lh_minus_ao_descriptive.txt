@@ -1,0 +1,5 @@
+# Descriptive, not pre-registered: per deal LH minus AO blinds (greedy rows of data/jackdaw_0.2.3/per_seed.csv), both arms vs the same recorded A; awk on the Mac, 12 Nov 2026. Answers the owner's round-9 rule (LH vs AO +0.311).
+copy 1 LH-AO +0.017 +/- 0.209
+copy 2 LH-AO +0.103 +/- 0.235
+copy 3 LH-AO -0.017 +/- 0.243
+copies-mean LH-AO +0.034 +/- 0.153 (CI -0.119 to +0.188)

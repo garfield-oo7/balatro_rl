@@ -1,0 +1,530 @@
+{
+ "cells": {
+  "shop13c_s1+ov2+shopLH2AO": {
+   "ao": {
+    "antes": [
+     3,
+     4,
+     5,
+     6,
+     7,
+     8
+    ],
+    "base_mult": "4",
+    "cap": "inner _max_steps + 1 per rule swap",
+    "default": {
+     "plus": "4",
+     "x": "3/2"
+    },
+    "holo": "10",
+    "keys": [
+     "S max (exact)",
+     "P poly positions min",
+     "M kendall min",
+     "R perm min"
+    ],
+    "max_jokers": 6,
+    "move": "SwapJokersLeft by sort_id",
+    "noop": [
+     "lt2",
+     "gt6",
+     "pinned",
+     "dagger",
+     "baseball"
+    ],
+    "owner": {
+     "Q1": "both",
+     "Q2": "B",
+     "Q3": "score first"
+    },
+    "phase": "shop",
+    "poly": "3/2",
+    "values_sha256": "80dadaf8ecf83c228571306f47c2edb710db3a7688e194b96341425bca0ab566",
+    "version": 1
+   },
+   "bell_guard": 1,
+   "engine": {
+    "version": "0.2.3",
+    "wheel": "jackdaw-0.2.3-cp312-abi3-macosx_11_0_arm64.whl",
+    "wheel_sha256": "cded1ff536fd55edd5ef2499b4710f5123916c282f1970b669793437c17c4cd1"
+   },
+   "flags": {
+    "actions": 640,
+    "discard_menu": true,
+    "honest_menu": true,
+    "obs_version": "v2",
+    "shop_actions": true
+   },
+   "lh": {
+    "candidates": "public_view.structural_combos_v2 / keep_sets_v2",
+    "deck": "public_view.public_key order, private fields scrubbed",
+    "depth": 2,
+    "draws": 8,
+    "from_ante": 5,
+    "rng": "independent, NOPEEK base 909509*10^12 + k*10^7 (span asserted); draws default_rng([909509, k])",
+    "routing": "network first; its PlayHand/Discard replaced unless LH steps aside; other actions kept",
+    "step_aside": "gate F, gate J, Stone preview suppression (public_view.scores_allowed)",
+    "stone_base": "{\"face_nominal\": 0, \"id\": 2, \"nominal\": 2, \"original_value\": \"2\", \"suit\": \"Spades\", \"suit_nominal\": 0.04, \"suit_nominal_original\": 0.004, \"times_played\": 0, \"value\": \"2\"}",
+    "version": 2,
+    "view": "honest"
+   },
+   "model_sha256": "164f0d2cc0358cbb461d181a39eacd54ff9136a05db58c9041a531fd376eaa20",
+   "obs": {
+    "eval_obs_version": "v2",
+    "exposure": true,
+    "trained_obs_version": "v2",
+    "v2_digest": "7d6e289596972040c4f5ca082a0321488bdee785b700c3f759ca685051e50357"
+   },
+   "recorder": {
+    "streams": [
+     "blinds",
+     "hands",
+     "game_end"
+    ],
+    "version": 1
+   }
+  },
+  "shop13c_s1+ov2+shopLH2AOa4": {
+   "ao": {
+    "antes": [
+     3,
+     4,
+     5,
+     6,
+     7,
+     8
+    ],
+    "base_mult": "4",
+    "cap": "inner _max_steps + 1 per rule swap",
+    "default": {
+     "plus": "4",
+     "x": "3/2"
+    },
+    "holo": "10",
+    "keys": [
+     "S max (exact)",
+     "P poly positions min",
+     "M kendall min",
+     "R perm min"
+    ],
+    "max_jokers": 6,
+    "move": "SwapJokersLeft by sort_id",
+    "noop": [
+     "lt2",
+     "gt6",
+     "pinned",
+     "dagger",
+     "baseball"
+    ],
+    "owner": {
+     "Q1": "both",
+     "Q2": "B",
+     "Q3": "score first"
+    },
+    "phase": "shop",
+    "poly": "3/2",
+    "values_sha256": "80dadaf8ecf83c228571306f47c2edb710db3a7688e194b96341425bca0ab566",
+    "version": 1
+   },
+   "bell_guard": 1,
+   "engine": {
+    "version": "0.2.3",
+    "wheel": "jackdaw-0.2.3-cp312-abi3-macosx_11_0_arm64.whl",
+    "wheel_sha256": "cded1ff536fd55edd5ef2499b4710f5123916c282f1970b669793437c17c4cd1"
+   },
+   "flags": {
+    "actions": 640,
+    "discard_menu": true,
+    "honest_menu": true,
+    "obs_version": "v2",
+    "shop_actions": true
+   },
+   "lh": {
+    "candidates": "public_view.structural_combos_v2 / keep_sets_v2",
+    "deck": "public_view.public_key order, private fields scrubbed",
+    "depth": 2,
+    "draws": 8,
+    "from_ante": 4,
+    "rng": "independent, NOPEEK base 909509*10^12 + k*10^7 (span asserted); draws default_rng([909509, k])",
+    "routing": "network first; its PlayHand/Discard replaced unless LH steps aside; other actions kept",
+    "step_aside": "gate F, gate J, Stone preview suppression (public_view.scores_allowed)",
+    "stone_base": "{\"face_nominal\": 0, \"id\": 2, \"nominal\": 2, \"original_value\": \"2\", \"suit\": \"Spades\", \"suit_nominal\": 0.04, \"suit_nominal_original\": 0.004, \"times_played\": 0, \"value\": \"2\"}",
+    "to_ante": 8,
+    "variant": "shop20 facts: LH v2 with its own draws / depth / ante range; log rows add best_value (max searched option value, -1 without a search) and best_score",
+    "version": 2,
+    "view": "honest"
+   },
+   "model_sha256": "164f0d2cc0358cbb461d181a39eacd54ff9136a05db58c9041a531fd376eaa20",
+   "obs": {
+    "eval_obs_version": "v2",
+    "exposure": true,
+    "trained_obs_version": "v2",
+    "v2_digest": "7d6e289596972040c4f5ca082a0321488bdee785b700c3f759ca685051e50357"
+   },
+   "recorder": {
+    "streams": [
+     "blinds",
+     "hands",
+     "game_end"
+    ],
+    "version": 1
+   }
+  },
+  "shop13c_s2+ov2+shopLH2AO": {
+   "ao": {
+    "antes": [
+     3,
+     4,
+     5,
+     6,
+     7,
+     8
+    ],
+    "base_mult": "4",
+    "cap": "inner _max_steps + 1 per rule swap",
+    "default": {
+     "plus": "4",
+     "x": "3/2"
+    },
+    "holo": "10",
+    "keys": [
+     "S max (exact)",
+     "P poly positions min",
+     "M kendall min",
+     "R perm min"
+    ],
+    "max_jokers": 6,
+    "move": "SwapJokersLeft by sort_id",
+    "noop": [
+     "lt2",
+     "gt6",
+     "pinned",
+     "dagger",
+     "baseball"
+    ],
+    "owner": {
+     "Q1": "both",
+     "Q2": "B",
+     "Q3": "score first"
+    },
+    "phase": "shop",
+    "poly": "3/2",
+    "values_sha256": "80dadaf8ecf83c228571306f47c2edb710db3a7688e194b96341425bca0ab566",
+    "version": 1
+   },
+   "bell_guard": 1,
+   "engine": {
+    "version": "0.2.3",
+    "wheel": "jackdaw-0.2.3-cp312-abi3-macosx_11_0_arm64.whl",
+    "wheel_sha256": "cded1ff536fd55edd5ef2499b4710f5123916c282f1970b669793437c17c4cd1"
+   },
+   "flags": {
+    "actions": 640,
+    "discard_menu": true,
+    "honest_menu": true,
+    "obs_version": "v2",
+    "shop_actions": true
+   },
+   "lh": {
+    "candidates": "public_view.structural_combos_v2 / keep_sets_v2",
+    "deck": "public_view.public_key order, private fields scrubbed",
+    "depth": 2,
+    "draws": 8,
+    "from_ante": 5,
+    "rng": "independent, NOPEEK base 909509*10^12 + k*10^7 (span asserted); draws default_rng([909509, k])",
+    "routing": "network first; its PlayHand/Discard replaced unless LH steps aside; other actions kept",
+    "step_aside": "gate F, gate J, Stone preview suppression (public_view.scores_allowed)",
+    "stone_base": "{\"face_nominal\": 0, \"id\": 2, \"nominal\": 2, \"original_value\": \"2\", \"suit\": \"Spades\", \"suit_nominal\": 0.04, \"suit_nominal_original\": 0.004, \"times_played\": 0, \"value\": \"2\"}",
+    "version": 2,
+    "view": "honest"
+   },
+   "model_sha256": "e0a25f7e0112ce558d0700d635a9a056391ad1c06aceb923a2cbbd2e1e174d02",
+   "obs": {
+    "eval_obs_version": "v2",
+    "exposure": true,
+    "trained_obs_version": "v2",
+    "v2_digest": "7d6e289596972040c4f5ca082a0321488bdee785b700c3f759ca685051e50357"
+   },
+   "recorder": {
+    "streams": [
+     "blinds",
+     "hands",
+     "game_end"
+    ],
+    "version": 1
+   }
+  },
+  "shop13c_s2+ov2+shopLH2AOa4": {
+   "ao": {
+    "antes": [
+     3,
+     4,
+     5,
+     6,
+     7,
+     8
+    ],
+    "base_mult": "4",
+    "cap": "inner _max_steps + 1 per rule swap",
+    "default": {
+     "plus": "4",
+     "x": "3/2"
+    },
+    "holo": "10",
+    "keys": [
+     "S max (exact)",
+     "P poly positions min",
+     "M kendall min",
+     "R perm min"
+    ],
+    "max_jokers": 6,
+    "move": "SwapJokersLeft by sort_id",
+    "noop": [
+     "lt2",
+     "gt6",
+     "pinned",
+     "dagger",
+     "baseball"
+    ],
+    "owner": {
+     "Q1": "both",
+     "Q2": "B",
+     "Q3": "score first"
+    },
+    "phase": "shop",
+    "poly": "3/2",
+    "values_sha256": "80dadaf8ecf83c228571306f47c2edb710db3a7688e194b96341425bca0ab566",
+    "version": 1
+   },
+   "bell_guard": 1,
+   "engine": {
+    "version": "0.2.3",
+    "wheel": "jackdaw-0.2.3-cp312-abi3-macosx_11_0_arm64.whl",
+    "wheel_sha256": "cded1ff536fd55edd5ef2499b4710f5123916c282f1970b669793437c17c4cd1"
+   },
+   "flags": {
+    "actions": 640,
+    "discard_menu": true,
+    "honest_menu": true,
+    "obs_version": "v2",
+    "shop_actions": true
+   },
+   "lh": {
+    "candidates": "public_view.structural_combos_v2 / keep_sets_v2",
+    "deck": "public_view.public_key order, private fields scrubbed",
+    "depth": 2,
+    "draws": 8,
+    "from_ante": 4,
+    "rng": "independent, NOPEEK base 909509*10^12 + k*10^7 (span asserted); draws default_rng([909509, k])",
+    "routing": "network first; its PlayHand/Discard replaced unless LH steps aside; other actions kept",
+    "step_aside": "gate F, gate J, Stone preview suppression (public_view.scores_allowed)",
+    "stone_base": "{\"face_nominal\": 0, \"id\": 2, \"nominal\": 2, \"original_value\": \"2\", \"suit\": \"Spades\", \"suit_nominal\": 0.04, \"suit_nominal_original\": 0.004, \"times_played\": 0, \"value\": \"2\"}",
+    "to_ante": 8,
+    "variant": "shop20 facts: LH v2 with its own draws / depth / ante range; log rows add best_value (max searched option value, -1 without a search) and best_score",
+    "version": 2,
+    "view": "honest"
+   },
+   "model_sha256": "e0a25f7e0112ce558d0700d635a9a056391ad1c06aceb923a2cbbd2e1e174d02",
+   "obs": {
+    "eval_obs_version": "v2",
+    "exposure": true,
+    "trained_obs_version": "v2",
+    "v2_digest": "7d6e289596972040c4f5ca082a0321488bdee785b700c3f759ca685051e50357"
+   },
+   "recorder": {
+    "streams": [
+     "blinds",
+     "hands",
+     "game_end"
+    ],
+    "version": 1
+   }
+  },
+  "shop13c_s3+ov2+shopLH2AO": {
+   "ao": {
+    "antes": [
+     3,
+     4,
+     5,
+     6,
+     7,
+     8
+    ],
+    "base_mult": "4",
+    "cap": "inner _max_steps + 1 per rule swap",
+    "default": {
+     "plus": "4",
+     "x": "3/2"
+    },
+    "holo": "10",
+    "keys": [
+     "S max (exact)",
+     "P poly positions min",
+     "M kendall min",
+     "R perm min"
+    ],
+    "max_jokers": 6,
+    "move": "SwapJokersLeft by sort_id",
+    "noop": [
+     "lt2",
+     "gt6",
+     "pinned",
+     "dagger",
+     "baseball"
+    ],
+    "owner": {
+     "Q1": "both",
+     "Q2": "B",
+     "Q3": "score first"
+    },
+    "phase": "shop",
+    "poly": "3/2",
+    "values_sha256": "80dadaf8ecf83c228571306f47c2edb710db3a7688e194b96341425bca0ab566",
+    "version": 1
+   },
+   "bell_guard": 1,
+   "engine": {
+    "version": "0.2.3",
+    "wheel": "jackdaw-0.2.3-cp312-abi3-macosx_11_0_arm64.whl",
+    "wheel_sha256": "cded1ff536fd55edd5ef2499b4710f5123916c282f1970b669793437c17c4cd1"
+   },
+   "flags": {
+    "actions": 640,
+    "discard_menu": true,
+    "honest_menu": true,
+    "obs_version": "v2",
+    "shop_actions": true
+   },
+   "lh": {
+    "candidates": "public_view.structural_combos_v2 / keep_sets_v2",
+    "deck": "public_view.public_key order, private fields scrubbed",
+    "depth": 2,
+    "draws": 8,
+    "from_ante": 5,
+    "rng": "independent, NOPEEK base 909509*10^12 + k*10^7 (span asserted); draws default_rng([909509, k])",
+    "routing": "network first; its PlayHand/Discard replaced unless LH steps aside; other actions kept",
+    "step_aside": "gate F, gate J, Stone preview suppression (public_view.scores_allowed)",
+    "stone_base": "{\"face_nominal\": 0, \"id\": 2, \"nominal\": 2, \"original_value\": \"2\", \"suit\": \"Spades\", \"suit_nominal\": 0.04, \"suit_nominal_original\": 0.004, \"times_played\": 0, \"value\": \"2\"}",
+    "version": 2,
+    "view": "honest"
+   },
+   "model_sha256": "68de30e4347998cc0929ccb4fe9cd1202d3e400f49612e49aae8fd640087e7ce",
+   "obs": {
+    "eval_obs_version": "v2",
+    "exposure": true,
+    "trained_obs_version": "v2",
+    "v2_digest": "7d6e289596972040c4f5ca082a0321488bdee785b700c3f759ca685051e50357"
+   },
+   "recorder": {
+    "streams": [
+     "blinds",
+     "hands",
+     "game_end"
+    ],
+    "version": 1
+   }
+  },
+  "shop13c_s3+ov2+shopLH2AOa4": {
+   "ao": {
+    "antes": [
+     3,
+     4,
+     5,
+     6,
+     7,
+     8
+    ],
+    "base_mult": "4",
+    "cap": "inner _max_steps + 1 per rule swap",
+    "default": {
+     "plus": "4",
+     "x": "3/2"
+    },
+    "holo": "10",
+    "keys": [
+     "S max (exact)",
+     "P poly positions min",
+     "M kendall min",
+     "R perm min"
+    ],
+    "max_jokers": 6,
+    "move": "SwapJokersLeft by sort_id",
+    "noop": [
+     "lt2",
+     "gt6",
+     "pinned",
+     "dagger",
+     "baseball"
+    ],
+    "owner": {
+     "Q1": "both",
+     "Q2": "B",
+     "Q3": "score first"
+    },
+    "phase": "shop",
+    "poly": "3/2",
+    "values_sha256": "80dadaf8ecf83c228571306f47c2edb710db3a7688e194b96341425bca0ab566",
+    "version": 1
+   },
+   "bell_guard": 1,
+   "engine": {
+    "version": "0.2.3",
+    "wheel": "jackdaw-0.2.3-cp312-abi3-macosx_11_0_arm64.whl",
+    "wheel_sha256": "cded1ff536fd55edd5ef2499b4710f5123916c282f1970b669793437c17c4cd1"
+   },
+   "flags": {
+    "actions": 640,
+    "discard_menu": true,
+    "honest_menu": true,
+    "obs_version": "v2",
+    "shop_actions": true
+   },
+   "lh": {
+    "candidates": "public_view.structural_combos_v2 / keep_sets_v2",
+    "deck": "public_view.public_key order, private fields scrubbed",
+    "depth": 2,
+    "draws": 8,
+    "from_ante": 4,
+    "rng": "independent, NOPEEK base 909509*10^12 + k*10^7 (span asserted); draws default_rng([909509, k])",
+    "routing": "network first; its PlayHand/Discard replaced unless LH steps aside; other actions kept",
+    "step_aside": "gate F, gate J, Stone preview suppression (public_view.scores_allowed)",
+    "stone_base": "{\"face_nominal\": 0, \"id\": 2, \"nominal\": 2, \"original_value\": \"2\", \"suit\": \"Spades\", \"suit_nominal\": 0.04, \"suit_nominal_original\": 0.004, \"times_played\": 0, \"value\": \"2\"}",
+    "to_ante": 8,
+    "variant": "shop20 facts: LH v2 with its own draws / depth / ante range; log rows add best_value (max searched option value, -1 without a search) and best_score",
+    "version": 2,
+    "view": "honest"
+   },
+   "model_sha256": "68de30e4347998cc0929ccb4fe9cd1202d3e400f49612e49aae8fd640087e7ce",
+   "obs": {
+    "eval_obs_version": "v2",
+    "exposure": true,
+    "trained_obs_version": "v2",
+    "v2_digest": "7d6e289596972040c4f5ca082a0321488bdee785b700c3f759ca685051e50357"
+   },
+   "recorder": {
+    "streams": [
+     "blinds",
+     "hands",
+     "game_end"
+    ],
+    "version": 1
+   }
+  }
+ },
+ "copies": [
+  1,
+  2,
+  3
+ ],
+ "models": {
+  "1": "164f0d2cc0358cbb461d181a39eacd54ff9136a05db58c9041a531fd376eaa20",
+  "2": "e0a25f7e0112ce558d0700d635a9a056391ad1c06aceb923a2cbbd2e1e174d02",
+  "3": "68de30e4347998cc0929ccb4fe9cd1202d3e400f49612e49aae8fd640087e7ce"
+ },
+ "shop17_identity_sha256": {
+  "1": "c1b7f2e98d85e48dbaa12e7aeb56a7a10683133e922ac4aaa86cc28f71afe331",
+  "2": "8b439451c30adbaf154db14fdcc01ddaa8016458dd7ef0a73dc93fdc2103431e",
+  "3": "7aae1084db4630b56958b0e16853ac9b7f35f61f6d64ce66d4765d232796da90"
+ },
+ "tool": "shop20_check pins"
+}

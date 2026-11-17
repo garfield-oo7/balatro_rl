@@ -1,0 +1,48 @@
+# shop19_aov_check on the 975000-975029 smoke results (test block), fa3454c
+TEST BLOCK (not the frozen block)
+shop13c_s1+ov2+shopAO: valid; games 30, masked 0, dead ends 0, truncated 0
+shop13c_s1+ov2+shopAOV: valid; games 30, masked 0, dead ends 0, truncated 0, rule redemptions 43
+shop13c_s2+ov2+shopAO: valid; games 30, masked 0, dead ends 0, truncated 0
+shop13c_s2+ov2+shopAOV: valid; games 30, masked 0, dead ends 0, truncated 0, rule redemptions 43
+shop13c_s3+ov2+shopAO: valid; games 30, masked 0, dead ends 0, truncated 0
+shop13c_s3+ov2+shopAOV: valid; games 30, masked 0, dead ends 0, truncated 0, rule redemptions 45
+aov-validity (deals 975000..975029, 6 cells): PASS
+exit 0
+shop19 AM1 readout: voucher arm AOV vs AO on the shop13c finals (+ov2), greedy, deals 975000..975029
+TEST BLOCK (not the frozen block): no reading is taken
+inputs: /Users/garfield007/jru/shop19_work/voucher/am1/v.json d5f0b14a2ba34bdf, /Users/garfield007/jru/shop19_work/voucher/new/results.json 3bf6869aac911031
+Primary (AM1; k = 1, z = 1.96, 95%): V = AOV minus AO, deal-paired, blinds beaten; deal uncertainty over 30 deals for these three fixed copies
+   copy 1: AOV 14.367 vs AO 14.133; d +0.233 +/- 0.880 (CI -0.647 to +1.113); better 7 / worse 3 / same 20; wins 2 vs 0
+   copy 2: AOV 15.300 vs AO 15.433; d -0.133 +/- 0.823 (CI -0.957 to +0.690); better 4 / worse 7 / same 19; wins 1 vs 2
+   copy 3: AOV 15.567 vs AO 15.567; d +0.000 +/- 0.587 (CI -0.587 to +0.587); better 6 / worse 4 / same 20; wins 2 vs 2
+   V (copies-mean per deal, 30 deals): +0.033 +/- 0.450 (CI -0.417 to +0.483) (unrounded lower -0.4166458516542553, upper 0.48331251832092204)
+   Antes 1-4: -0.078 +/- 0.112 (CI -0.189 to +0.034); Ante 5+: +0.111 +/- 0.408 (CI -0.297 to +0.519)
+   exposure gate (every copy >= 50% of AOV games with a rule redemption): MET; copy 1 22/30 (73%), copy 2 22/30 (73%), copy 3 23/30 (77%)
+   across-copy sd of the per-copy d: 0.186
+   VERDICT V: NO MEASURED READING
+   route (AM1 'Decides'; with a clean loophole review): recorded; no further voucher arm without a new reason
+Descriptive (counts, no CIs):
+   copy 1: redemptions 43 (1.43 per game; {0: 8, 1: 7, 2: 11, 3: 3, 5: 1}); wins AOV 2 vs AO 0; agent's own redemptions 0; missed 0
+      by ante {3: 8, 4: 14, 5: 10, 6: 6, 7: 3, 8: 2}; by key {'v_glow_up': 2, 'v_grabber': 8, 'v_hone': 3, 'v_nacho_tong': 1, 'v_overstock_norm': 5, 'v_planet_merchant': 5, 'v_planet_tycoon': 1, 'v_recyclomancy': 1, 'v_reroll_surplus': 4, 'v_tarot_merchant': 3, 'v_telescope': 3, 'v_wasteful': 7}
+      dollars at shop entry (mean / median): all AOV 36.9 / 29 (429 visits) vs AO 46.3 / 32 (424 visits); antes_1_4 AOV 23.2 / 18 (298 visits) vs AO 25.6 / 18 (298 visits); ante_5plus AOV 68.0 / 65 (131 visits) vs AO 95.1 / 87 (126 visits)
+   copy 2: redemptions 43 (1.43 per game; {0: 8, 1: 7, 2: 11, 3: 2, 4: 2}); wins AOV 1 vs AO 2; agent's own redemptions 0; missed 0
+      by ante {3: 7, 4: 14, 5: 12, 6: 5, 7: 4, 8: 1}; by key {'v_glow_up': 2, 'v_grabber': 9, 'v_hone': 5, 'v_nacho_tong': 1, 'v_overstock_norm': 5, 'v_planet_merchant': 3, 'v_reroll_surplus': 5, 'v_tarot_merchant': 4, 'v_telescope': 3, 'v_wasteful': 6}
+      dollars at shop entry (mean / median): all AOV 32.9 / 24 (458 visits) vs AO 38.9 / 29 (461 visits); antes_1_4 AOV 23.0 / 17 (324 visits) vs AO 24.6 / 17 (327 visits); ante_5plus AOV 57.0 / 51 (134 visits) vs AO 73.8 / 66 (134 visits)
+   copy 3: redemptions 45 (1.50 per game; {0: 7, 1: 9, 2: 9, 3: 2, 4: 3}); wins AOV 2 vs AO 2; agent's own redemptions 0; missed 0
+      by ante {3: 3, 4: 13, 5: 13, 6: 8, 7: 5, 8: 3}; by key {'v_glow_up': 1, 'v_grabber': 7, 'v_hone': 3, 'v_nacho_tong': 2, 'v_overstock_norm': 7, 'v_planet_merchant': 3, 'v_recyclomancy': 2, 'v_reroll_surplus': 5, 'v_tarot_merchant': 3, 'v_telescope': 3, 'v_wasteful': 9}
+      dollars at shop entry (mean / median): all AOV 36.2 / 27 (465 visits) vs AO 38.9 / 28 (465 visits); antes_1_4 AOV 22.1 / 17 (323 visits) vs AO 22.9 / 17 (324 visits); ante_5plus AOV 68.4 / 65 (142 visits) vs AO 75.5 / 70 (141 visits)
+Obelisk tracking line (standing owner item; shop16_check's code):
+   shopAO: games holding Obelisk 0 (3 copies); Obelisk hands 0; most-played n/a (same antes without n/a); lead>=6 n/a, >=10 n/a
+   shop13c_s1+ov2+shopAO: games 0 | Antes 1-5: hands 0 reset n/a lead>=6 n/a >=10 n/a | Ante 6+: hands 0 reset n/a lead>=6 n/a >=10 n/a
+   shop13c_s2+ov2+shopAO: games 0 | Antes 1-5: hands 0 reset n/a lead>=6 n/a >=10 n/a | Ante 6+: hands 0 reset n/a lead>=6 n/a >=10 n/a
+   shop13c_s3+ov2+shopAO: games 0 | Antes 1-5: hands 0 reset n/a lead>=6 n/a >=10 n/a | Ante 6+: hands 0 reset n/a lead>=6 n/a >=10 n/a
+   shopAO Obelisk xMult on board (entry+end readings, pooled): n 0 mean nan share>=x2 n/a
+   shopAOV: games holding Obelisk 0 (3 copies); Obelisk hands 0; most-played n/a (same antes without n/a); lead>=6 n/a, >=10 n/a
+   shop13c_s1+ov2+shopAOV: games 0 | Antes 1-5: hands 0 reset n/a lead>=6 n/a >=10 n/a | Ante 6+: hands 0 reset n/a lead>=6 n/a >=10 n/a
+   shop13c_s2+ov2+shopAOV: games 0 | Antes 1-5: hands 0 reset n/a lead>=6 n/a >=10 n/a | Ante 6+: hands 0 reset n/a lead>=6 n/a >=10 n/a
+   shop13c_s3+ov2+shopAOV: games 0 | Antes 1-5: hands 0 reset n/a lead>=6 n/a >=10 n/a | Ante 6+: hands 0 reset n/a lead>=6 n/a >=10 n/a
+   shopAOV Obelisk xMult on board (entry+end readings, pooled): n 0 mean nan share>=x2 n/a
+exit 0
+REFUSED record never runs on a test block
+record: nothing recorded
+exit 1 (record must refuse a test block)

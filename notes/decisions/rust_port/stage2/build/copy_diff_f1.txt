@@ -1,0 +1,65 @@
+--- ../../stage1/obsdiff/obs_py.py	2026-11-09 03:42:28.001812321 +0800
++++ s1obs_py.py	2026-11-09 10:02:52.517926391 +0800
+@@ -1,4 +1,7 @@
+-"""Stage 1 Q2 obsdiff PROTOTYPE, Python side: a copy of stage0/vi/export_py.py (same states, same edits) that records
++"""Stage 2 follow-up 1 (decision 11) COPY of stage1/obsdiff/obs_py.py: the same cases, `snap` from the Stage 2
++converter (tests/parity/convert.py) with the walk's history (exporter.Tracker); copy_diff_f1.txt lists the changes.
++
++Stage 1 Q2 obsdiff PROTOTYPE, Python side: a copy of stage0/vi/export_py.py (same states, same edits) that records
+ 42404f6's base observation (encode_observation(gs) -> to_game_observation -> the frozen make_base_env's _build_obs)
+ instead of the action tables; game_over states are included (variant "walk").
+ Original docstring follows.
+@@ -14,10 +17,11 @@
+ mask, cti, cfg: {name: {K, table, rng_after}}}.
+ Usage: export_py.py OUT.jsonl.gz [SEED_LO SEED_HI]"""
+ import copy, dataclasses, gzip, json, os, sys
+-HERE = os.path.dirname(os.path.abspath(__file__)); S0 = os.path.join(os.path.dirname(os.path.dirname(HERE)), "stage0")
+-sys.path[:0] = [S0, os.path.join(S0, "upstream_0ca1802"), os.path.expanduser("~/.t3/worktrees/balatro_rl/pre-rust-port/scripts")]
++HERE = os.path.dirname(os.path.abspath(__file__))
++sys.path.insert(0, HERE)
++import s1conv as S1
+ import numpy as np
+-import convert, canon
++import canon
+ import balatro_wrappers as bw
+ from jackdaw.env.balatro_env import _action_mask_to_game
+ from jackdaw.env.action_space import get_consumable_target_info
+@@ -42,8 +46,15 @@
+ def ph(gs):
+     p = gs.get("phase"); return p.value if hasattr(p, "value") else str(p)
+ 
++HIST = [None]   # the walk's history at the current row (exporter.Tracker)
++
++
+ def snap_of(gs):
+-    return json.loads(json.dumps(canon.to_json_compatible(convert.py_state_to_snapshot(gs))))
++    return S1.snap(gs, HIST[0].copy())
++
++
++def proto_of(gs):
++    return S1.X.snap(gs, HIST[0], off=S1.CV.ALL_MAPPINGS)   # = the pinned prototype's output
+ 
+ def fa(a):
+     return [int(a.action_type), a.entity_target, list(a.card_target) if a.card_target is not None else None]
+@@ -107,10 +118,11 @@
+     rows = [json.loads(l) for l in open(path)]
+     card_module.reset_sort_id_counter()  # walk_py ran one seed per fresh process (counter 0)
+     env = bw.BalatroGymnasiumEnv(adapter_factory=bw.DirectAdapter); env.reset(seed=seed); gs = env._inner._adapter._gs
++    tracker = S1.X.Tracker(); tracker.observe(gs); HIST[0] = tracker.hist
+     n_sh = 0
+     for r in rows:
+         t = r["t"]
+-        dl = [d for d in canon.diff(snap_of(gs), r["snap"], limit=100000) if not d.split(":")[0].endswith("sort_id")]
++        dl = [d for d in canon.diff(proto_of(gs), r["snap"], limit=100000) if not d.split(":")[0].endswith("sort_id")]
+         if dl:  # absolute sort_id values differ (walk_py's helpers made cards); anything else is drift
+             drift += 1; print("DRIFT", seed, t, dl[:3]) if drift < 4 else None
+         if ph(gs) == "game_over":
+@@ -154,7 +166,7 @@
+                         emit(seed, t, f"pack{kind}:{key}", g2, True)
+             card_module._sort_id_counter = saved_sid
+         if r["action"] is None: break
+-        gs = py_step(gs, act(r["action"]))
++        gs = tracker.step(gs, act(r["action"])); tracker.observe(gs)
+     print("seed", seed, "rows", len(rows), "cases so far", nid, flush=True)
+ out.close()
+ print("DONE cases", nid, "snap drift", drift, "counts", json.dumps(counts))

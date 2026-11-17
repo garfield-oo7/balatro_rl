@@ -1,0 +1,5 @@
+('matador_bl_final_bell_None', 'high', 'exact') 352
+('matador_bl_final_bell_None', 'low', 'exact') 352
+bosses {'bl_final_bell': 30}
+forced card index in converted hand: [4]
+no edit -> refused: IllegalActionError the forced card (Cerulean Bell) must be selected

@@ -1,0 +1,171 @@
+{
+ "arms": {
+  "FSAO": {
+   "D_mean": -0.18666666666666668,
+   "copies": {
+    "1": {
+     "changed_games": 53,
+     "mean_d": -0.32,
+     "seconds_per_game": 4.179444322920172
+    },
+    "2": {
+     "changed_games": 58,
+     "mean_d": -0.19,
+     "seconds_per_game": 4.095332112920005
+    },
+    "3": {
+     "changed_games": 63,
+     "mean_d": -0.05,
+     "seconds_per_game": 4.286648798749083
+    }
+   },
+   "forecast_half_width_95": 0.14966818798453924,
+   "sd": 1.3226168666632232
+  },
+  "OSAO": {
+   "D_mean": -0.14333333333333334,
+   "copies": {
+    "1": {
+     "changed_games": 47,
+     "fsao_control": {
+      "failures": 0,
+      "games_no_rejection_equal_checked": 90,
+      "games_prefix_checked": 10
+     },
+     "mean_d": -0.19,
+     "owner": {
+      "baron_deck_tests_deck_lt_52": 0,
+      "baron_deck_tests_kings_ge_5": 0,
+      "baron_tests": {
+       "fit": 0,
+       "not_fit": 4
+      },
+      "firings": 1485,
+      "firings_pending_nonempty": 0,
+      "games_with_owner_reject": 10,
+      "owner_rejects_by_key": {
+       "j_baron": 4,
+       "j_flower_pot": 6
+      },
+      "owner_tests_pending_nonempty": 0
+     },
+     "seconds_per_game": 4.196215526249725
+    },
+    "2": {
+     "changed_games": 56,
+     "fsao_control": {
+      "failures": 0,
+      "games_no_rejection_equal_checked": 93,
+      "games_prefix_checked": 7
+     },
+     "mean_d": -0.21,
+     "owner": {
+      "baron_deck_tests_deck_lt_52": 0,
+      "baron_deck_tests_kings_ge_5": 0,
+      "baron_tests": {
+       "fit": 0,
+       "not_fit": 3
+      },
+      "firings": 1469,
+      "firings_pending_nonempty": 0,
+      "games_with_owner_reject": 7,
+      "owner_rejects_by_key": {
+       "j_baron": 3,
+       "j_flower_pot": 4
+      },
+      "owner_tests_pending_nonempty": 0
+     },
+     "seconds_per_game": 4.084596426660428
+    },
+    "3": {
+     "changed_games": 58,
+     "fsao_control": {
+      "failures": 0,
+      "games_no_rejection_equal_checked": 91,
+      "games_prefix_checked": 9
+     },
+     "mean_d": -0.03,
+     "owner": {
+      "baron_deck_tests_deck_lt_52": 0,
+      "baron_deck_tests_kings_ge_5": 0,
+      "baron_tests": {
+       "fit": 0,
+       "not_fit": 5
+      },
+      "firings": 1498,
+      "firings_pending_nonempty": 0,
+      "games_with_owner_reject": 9,
+      "owner_rejects_by_key": {
+       "j_baron": 5,
+       "j_flower_pot": 5
+      },
+      "owner_tests_pending_nonempty": 0
+     },
+     "seconds_per_game": 4.2974399612494745
+    }
+   },
+   "forecast_half_width_95": 0.14448280267685934,
+   "sd": 1.2767936482462703
+  }
+ },
+ "deals": [
+  900000,
+  900099
+ ],
+ "failures": [],
+ "n": 100,
+ "o_vs_fs": {
+  "1": {
+   "blinds_differ": 3,
+   "games_with_owner_reject": 10,
+   "trace_differs": 7
+  },
+  "2": {
+   "blinds_differ": 1,
+   "games_with_owner_reject": 7,
+   "trace_differs": 4
+  },
+  "3": {
+   "blinds_differ": 3,
+   "games_with_owner_reject": 9,
+   "trace_differs": 7
+  }
+ },
+ "obelisk": {
+  "AO": {
+   "per_copy": [
+    "shop13c_s1+ov2+shopAO: games 0 | Antes 1-5: hands 0 reset n/a lead>=6 n/a >=10 n/a | Ante 6+: hands 0 reset n/a lead>=6 n/a >=10 n/a",
+    "shop13c_s2+ov2+shopAO: games 1 | Antes 1-5: hands 12 reset 0.33 lead>=6 0.00 >=10 0.00 | Ante 6+: hands 0 reset n/a lead>=6 n/a >=10 n/a",
+    "shop13c_s3+ov2+shopAO: games 1 | Antes 1-5: hands 13 reset 0.23 lead>=6 0.00 >=10 0.00 | Ante 6+: hands 0 reset n/a lead>=6 n/a >=10 n/a",
+    "shopAO Obelisk xMult on board (entry+end readings, pooled): n 26 mean 1.40 share>=x2 0.00"
+   ],
+   "pooled": [
+    "shopAO: games holding Obelisk 2 (3 copies); Obelisk hands 25; most-played 0.28 (same antes without 0.37); lead>=6 0.00, >=10 0.00"
+   ]
+  },
+  "FSAO": {
+   "per_copy": [
+    "shop13c_s1+ov2+shopFSAO: games 4 | Antes 1-5: hands 43 reset 0.16 lead>=6 0.00 >=10 0.00 | Ante 6+: hands 4 reset 0.00 lead>=6 1.00 >=10 1.00",
+    "shop13c_s2+ov2+shopFSAO: games 3 | Antes 1-5: hands 24 reset 0.33 lead>=6 0.00 >=10 0.00 | Ante 6+: hands 0 reset n/a lead>=6 n/a >=10 n/a",
+    "shop13c_s3+ov2+shopFSAO: games 4 | Antes 1-5: hands 33 reset 0.24 lead>=6 0.12 >=10 0.09 | Ante 6+: hands 0 reset n/a lead>=6 n/a >=10 n/a",
+    "shopFSAO Obelisk xMult on board (entry+end readings, pooled): n 98 mean 1.41 share>=x2 0.05"
+   ],
+   "pooled": [
+    "shopFSAO: games holding Obelisk 11 (3 copies); Obelisk hands 104; most-played 0.22 (same antes without 0.38); lead>=6 0.08, >=10 0.07"
+   ]
+  },
+  "OSAO": {
+   "per_copy": [
+    "shop13c_s1+ov2+shopOSAO: games 4 | Antes 1-5: hands 43 reset 0.16 lead>=6 0.00 >=10 0.00 | Ante 6+: hands 4 reset 0.00 lead>=6 1.00 >=10 1.00",
+    "shop13c_s2+ov2+shopOSAO: games 3 | Antes 1-5: hands 24 reset 0.33 lead>=6 0.00 >=10 0.00 | Ante 6+: hands 0 reset n/a lead>=6 n/a >=10 n/a",
+    "shop13c_s3+ov2+shopOSAO: games 4 | Antes 1-5: hands 33 reset 0.24 lead>=6 0.12 >=10 0.09 | Ante 6+: hands 0 reset n/a lead>=6 n/a >=10 n/a",
+    "shopOSAO Obelisk xMult on board (entry+end readings, pooled): n 98 mean 1.41 share>=x2 0.05"
+   ],
+   "pooled": [
+    "shopOSAO: games holding Obelisk 11 (3 copies); Obelisk hands 104; most-played 0.22 (same antes without 0.38); lead>=6 0.08, >=10 0.07"
+   ]
+  }
+ },
+ "panel_n": 300,
+ "z": 1.96
+}

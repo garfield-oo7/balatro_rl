@@ -1,0 +1,66 @@
+{
+ "provenance": {
+  "platform": "macOS-27.0.1-arm64-arm-64bit-Mach-O",
+  "python": "3.13.14",
+  "numpy": "2.5.4",
+  "gymnasium": "1.4.0",
+  "torch": "2.14.1",
+  "stable_baselines3": "2.9.0",
+  "sb3_contrib": "2.9.0",
+  "jackdaw": "0.2.3+scoreapi.597d581",
+  "balatro_native": "0.1.0",
+  "jackdaw._core.sha256": "1daf75106262c651f88d4eacf842d02f86b79778b11e8a4071c24a61e16915c3",
+  "balatro_native._native.sha256": "cd09b0d1a5240d33e653e7ae3bf0d479b883eea2fd5c72d2e11902e3daf2864f",
+  "port_commit": null
+ },
+ "results": [
+  {
+   "case": "negctl_inline_dollars",
+   "env": "run10",
+   "seed": 789034,
+   "result": "DIFF",
+   "diff": {
+    "case": "negctl_inline_dollars",
+    "k": 0,
+    "t": 2,
+    "a": "inject",
+    "diffs": [
+     [
+      "obs.global",
+      "float32(235,)",
+      "float32(235,)",
+      [
+       [
+        12,
+        "2.321928024291992",
+        "2.5849626064300537"
+       ],
+       [
+        229,
+        "0.0",
+        "0.20000000298023224"
+       ],
+       [
+        233,
+        "2.321928024291992",
+        "0.0"
+       ]
+      ]
+     ],
+     [
+      "x.sh",
+      "b5f4158cffd2983a5a1707d182a5e708a9a570a356bed08d456d4a71c3f3c126",
+      "452c5a9ad53c3818fc62f97e6488da83be55dfc94555062f21595718b669baae"
+     ]
+    ]
+   },
+   "steps_compared": 3,
+   "branches": {
+    "memo_absent": 3,
+    "phase:blind_select->selecting_hand": 2
+   },
+   "notes": [],
+   "seconds": 0.03
+  }
+ ]
+}

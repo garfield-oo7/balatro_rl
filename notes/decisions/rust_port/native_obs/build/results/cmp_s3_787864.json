@@ -1,0 +1,18 @@
+{
+ "a": "data/wincmp/s3_787864_python.jsonl.gz",
+ "b": "data/wincmp/s3_787864_native.jsonl.gz",
+ "route_a": "python:dict",
+ "route_b": "native",
+ "corrupt": null,
+ "steps_compared": 131,
+ "games": 1,
+ "games_differing": 0,
+ "diff_fields": {},
+ "first_diff": {},
+ "classes": {
+  "discard_menu_drawn": 12,
+  "bl_final_bell": 3,
+  "exceptions": 0
+ },
+ "PASS": true
+}

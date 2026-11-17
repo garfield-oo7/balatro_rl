@@ -1,0 +1,1 @@
+recorded 12 new cells (PAO XAO FAO FSAO) into /Users/garfield007/jru/shop15_run/data/jackdaw_0.2.3; results files unchanged: out/panel/results.json 74c7510ae194cc5b

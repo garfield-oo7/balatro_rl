@@ -1,0 +1,9 @@
+commit b0c896505171-s3b123-final  shards 4  Mon Nov  9 17:00:53 +08 2026
+shard_0.log: 153 passed in 160.35s (0:02:40)
+shard_1.log: 137 passed, 1 warning in 111.97s (0:01:51)
+shard_2.log: 61 passed in 175.32s (0:02:55)
+shard_3.log: 109 passed in 128.03s (0:02:08)
+check_convert.log: 7 passed in 5.91s
+--- failures / errors / skips
+none
+TOTAL {'passed': 460}

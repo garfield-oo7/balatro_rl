@@ -1,0 +1,1 @@
+C2s {'valuation draws equal': 194, 'valuations': 194, 'boards': 1347, 'samples': 43104, 'plays': 387936, 'round ends': 129312, 'deep samples': 2694, 'samples equal': 42944, 'samples g182 (switched off: equal)': 160} 0 1016 s

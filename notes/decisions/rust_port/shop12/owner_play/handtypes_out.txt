@@ -1,0 +1,5 @@
+games 900
+all hands played {'Pair': '7474 (26%)', 'High Card': '7151 (25%)', 'Two Pair': '6595 (23%)', 'Straight': '2639 (9%)', 'Full House': '1719 (6%)', 'Flush': '1599 (6%)'}
+hands in Ante 5+ {'Pair': '3473 (32%)', 'High Card': '2751 (26%)', 'Two Pair': '2348 (22%)', 'Straight': '721 (7%)', 'Three of a Kind': '583 (5%)', 'Full House': '475 (4%)'}
+most-played hand per game {'Two Pair': '331 (37%)', 'Pair': '296 (33%)', 'High Card': '246 (27%)', 'Straight': '18 (2%)', 'Flush': '5 (1%)', 'Full House': '4 (0%)'}
+most-played hand, games reaching 18+ blinds {'High Card': '62 (38%)', 'Pair': '61 (37%)', 'Two Pair': '42 (25%)'}

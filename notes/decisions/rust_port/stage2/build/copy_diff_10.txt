@@ -1,0 +1,138 @@
+=== diff notes/decisions/rust_port/stage1/testdata/cases_py.py stage2/build/s1cases_py.py
+1c1,5
+< """Stage 1 step 1.2: transferred-state cases on 42404f6 (py-42404f6, frozen checkout's make_base_env).
+---
+> """Stage 2 step 10 COPY of stage1/testdata/cases_py.py: the same cases, `snap` from the Stage 2 converter
+> (tests/parity/convert.py) with the run history (exporter.Tracker on the walk; the ante-8 chain through a copy of it).
+> Everything else (ids, tables, masks, cti, generator seeds) is the Stage 1 writer's; copy_diff_10.txt lists the changes.
+> 
+> Stage 1 step 1.2: transferred-state cases on 42404f6 (py-42404f6, frozen checkout's make_base_env).
+24c28,30
+< import common as C
+---
+> import s1conv as S1
+> C = S1.common
+> HIST = [None]   # the walk's history at the current row (exporter.Tracker)
+38c44
+<     def emit(self, t, variant, gs, with_snap, extra=None):
+---
+>     def emit(self, t, variant, gs, with_snap, extra=None, hist=None):
+46c52
+<                 rec["snap"] = C.snap_of(gs)
+---
+>                 rec["snap"] = S1.snap(gs, (hist or HIST[0]).copy())
+156,159c162,167
+<                 S.emit(t, f"ante8_blind_select:{boss}", g, True)
+<                 g2 = C.py_step(copy.deepcopy(g), C.A.SelectBlind())
+<                 S.emit(t, f"ante8_boss_hand:{boss}", g2, True)
+<                 g3 = C.play(C.set_target(g2, 1), C.greedy_indices(g2))
+---
+>                 tr = S1.X.Tracker(HIST[0].copy()); tr.observe(g)
+>                 S.emit(t, f"ante8_blind_select:{boss}", g, True, hist=tr.hist)
+>                 g2 = tr.step(copy.deepcopy(g), C.A.SelectBlind()); tr.observe(g2)
+>                 S.emit(t, f"ante8_boss_hand:{boss}", g2, True, hist=tr.hist)
+>                 g3 = tr.step(copy.deepcopy(C.set_target(g2, 1)), C.A.PlayHand(card_indices=tuple(C.greedy_indices(g2))))
+>                 tr.observe(g3)
+161c169
+<                                                                         "py_ante": g3["round_resets"]["ante"]})
+---
+>                                                                         "py_ante": g3["round_resets"]["ante"]}, hist=tr.hist)
+178a187
+>     tracker = S1.X.Tracker(); tracker.observe(gs); HIST[0] = tracker.hist
+181,182c190,191
+<         cur = C.snap_of(gs)
+<         dl = C.canon.diff(cur, r["snap"], limit=100000)
+---
+>         proto = S1.X.snap(gs, HIST[0], off=S1.CV.ALL_MAPPINGS)   # = the pinned prototype's output
+>         dl = C.canon.diff(proto, r["snap"], limit=100000)   # no-drift: the converter with every mapping off
+200c209
+<         gs = C.py_step(gs, C.act(r["action"]))
+---
+>         gs = tracker.step(gs, C.act(r["action"])); tracker.observe(gs)
+=== diff notes/decisions/rust_port/stage1/testdata/fixtures_py.py stage2/build/s1fixtures_py.py
+1c1,6
+< """Stage 1 step 1.3: hand-built fixtures on 42404f6 (py-42404f6, frozen checkout's scripts), converted with the
+---
+> """Stage 2 step 10 COPY of stage1/testdata/fixtures_py.py: the same fixtures, `snap` from the Stage 2 converter
+> (tests/parity/convert.py) with the history of the base run up to the base state (exporter.Tracker; the fixtures'
+> own SelectBlind steps are not tracked: none reaches a round eval, a boss defeat, a cash out or a new playing card);
+> copy_diff_10.txt lists the changes.
+> 
+> Stage 1 step 1.3: hand-built fixtures on 42404f6 (py-42404f6, frozen checkout's scripts), converted with the
+11c16,22
+< import common as C
+---
+> import s1conv as S1
+> C = S1.common
+> HIST = [None]   # the base run's history at the base state
+> 
+> 
+> def snap_of(gs):
+>     return S1.snap(gs, HIST[0].copy())
+28c39
+<            "snap": C.snap_of(gs), "mask": m, "cti": cti, "table": res, "actions": actions, "py_result": py_result}
+---
+>            "snap": snap_of(gs), "mask": m, "cti": cti, "table": res, "actions": actions, "py_result": py_result}
+44a56
+> tracker = S1.X.Tracker(); tracker.observe(gs)
+48c60
+<         bs = copy.deepcopy(gs); bs_t = r["t"]
+---
+>         bs = copy.deepcopy(gs); bs_t = r["t"]; HIST[0] = tracker.hist.copy()
+50c62
+<     gs = C.py_step(gs, C.act(r["action"]))
+---
+>     gs = tracker.step(gs, C.act(r["action"])); tracker.observe(gs)
+115c127
+<     start = C.snap_of(e._inner._adapter._gs); steps = []
+---
+>     start = S1.snap(e._inner._adapter._gs, S1.CV.History()); steps = []   # a fresh run: empty history
+153c165
+< before = C.snap_of(live)
+---
+> before = snap_of(live)
+158c170
+< unchanged = C.canon.diff(before, C.snap_of(e._inner._adapter._gs), limit=50)
+---
+> unchanged = C.canon.diff(before, snap_of(e._inner._adapter._gs), limit=50)
+=== diff notes/decisions/rust_port/stage0/vi/export_py.py stage2/build/s0vi_py.py
+1c1,4
+< """Stage 0 (vi) PROTOTYPE, Python side (py-42404f6 + frozen checkout's balatro_wrappers.make_base_env).
+---
+> """Stage 2 step 10 COPY of stage0/vi/export_py.py: the same cases, `snap` from the Stage 2 converter
+> (tests/parity/convert.py) with the walk's history (exporter.Tracker); copy_diff_10.txt lists the changes.
+> 
+> Stage 0 (vi) PROTOTYPE, Python side (py-42404f6 + frozen checkout's balatro_wrappers.make_base_env).
+13,14c16,18
+< HERE = os.path.dirname(os.path.abspath(__file__)); S0 = os.path.dirname(HERE)
+< sys.path[:0] = [S0, os.path.join(S0, "upstream_0ca1802"), os.path.expanduser("~/.t3/worktrees/balatro_rl/pre-rust-port/scripts")]
+---
+> HERE = os.path.dirname(os.path.abspath(__file__))
+> sys.path.insert(0, HERE)
+> import s1conv as S1
+16c20
+< import convert, canon
+---
+> import canon
+39a44,46
+> HIST = [None]   # the walk's history at the current row (exporter.Tracker)
+> 
+> 
+41c48,52
+<     return json.loads(json.dumps(canon.to_json_compatible(convert.py_state_to_snapshot(gs))))
+---
+>     return S1.snap(gs, HIST[0].copy())
+> 
+> 
+> def proto_of(gs):
+>     return S1.X.snap(gs, HIST[0], off=S1.CV.ALL_MAPPINGS)   # = the pinned prototype's output
+104a116
+>     tracker = S1.X.Tracker(); tracker.observe(gs); HIST[0] = tracker.hist
+108c120
+<         dl = [d for d in canon.diff(snap_of(gs), r["snap"], limit=100000) if not d.split(":")[0].endswith("sort_id")]
+---
+>         dl = [d for d in canon.diff(proto_of(gs), r["snap"], limit=100000) if not d.split(":")[0].endswith("sort_id")]
+152c164
+<         gs = py_step(gs, act(r["action"]))
+---
+>         gs = tracker.step(gs, act(r["action"])); tracker.observe(gs)

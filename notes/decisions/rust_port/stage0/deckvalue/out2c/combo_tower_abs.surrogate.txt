@@ -1,0 +1,5 @@
+combo_tower pc 17 size 18 k 2: surrogate Stuntman chip_mod 425: after combos 1844 equal 1844
+combo_tower pc 18 size 19 k 2: surrogate Stuntman chip_mod 450: after combos 2552 equal 2552
+combo_tower pc 18 size 19 k 9: surrogate Stuntman chip_mod 450: after combos 2550 equal 2550
+combo_tower pc 18 size 19 k 1: surrogate Stuntman chip_mod 450: after combos 2295 equal 2295
+combo_tower pc 18 size 24 k 2: surrogate Stuntman chip_mod 450: after combos 4972 equal 4972

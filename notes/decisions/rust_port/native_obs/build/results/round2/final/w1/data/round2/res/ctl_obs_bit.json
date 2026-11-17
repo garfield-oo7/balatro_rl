@@ -1,0 +1,137 @@
+{
+ "a": "data/round2/g3_run07_api.jsonl.gz",
+ "b": "data/round2/g3_run07_nat.jsonl.gz",
+ "route_a": "python:api",
+ "route_b": "native",
+ "corrupt": "obs_bit",
+ "inject_exc": false,
+ "skip": [],
+ "format": [
+  2,
+  2
+ ],
+ "steps_compared": 23347,
+ "games": [
+  300,
+  300
+ ],
+ "games_differing": 1,
+ "integrity": {
+  "A": [],
+  "B": []
+ },
+ "header_diff": {},
+ "diff_fields": {
+  "obs.global": 1,
+  "raw.global": 1
+ },
+ "first_diff": {
+  "140": {
+   "t": 17,
+   "field": [
+    "obs.global",
+    "raw.global"
+   ]
+  }
+ },
+ "classes": {
+  "seeded_resets": 300,
+  "facedown_in_play": 318,
+  "subsample": 501,
+  "bl_hook": 192,
+  "nondeterministic_board": 1706,
+  "bl_tooth": 80,
+  "exceptions": 0
+ },
+ "sequences": null,
+ "pre_first_excluded": {
+  "np_rng": [
+   [
+    "75617905482279074706900614346616891450",
+    "194573857211964825904831180476231892523",
+    0,
+    0
+   ],
+   [
+    "155637341764785052721066280000609526535",
+    "267028458228736777627416474486457331671",
+    0,
+    0
+   ]
+  ],
+  "game_seed": [
+   "<err RuntimeError('DirectAdapter: call reset() first')>",
+   ""
+  ]
+ },
+ "header_a": {
+  "route": "python",
+  "env": "run07",
+  "driver": "ckpt:/Users/garfield007/jru/stage2_1113/ckpt/run07_s1_final.zip",
+  "seed0": 785001,
+  "ngames": 300,
+  "out": "data/round2/g3_run07_api.jsonl.gz",
+  "fixtures": false,
+  "prefix": "NOBS",
+  "chain": 1,
+  "port": "wt",
+  "reuse": null,
+  "raw_every": 20,
+  "factory": "eval",
+  "index": 0,
+  "max_steps": 600,
+  "dead_prob": 0.0,
+  "seq": 0,
+  "search_max": 25,
+  "tape": null
+ },
+ "header_b": {
+  "route": "native",
+  "env": "run07",
+  "driver": "ckpt:/Users/garfield007/jru/stage2_1113/ckpt/run07_s1_final.zip",
+  "seed0": 785001,
+  "ngames": 300,
+  "out": "data/round2/g3_run07_nat.jsonl.gz",
+  "fixtures": false,
+  "prefix": "NOBS",
+  "chain": 1,
+  "port": "wt",
+  "reuse": null,
+  "raw_every": 20,
+  "factory": "eval",
+  "index": 0,
+  "max_steps": 600,
+  "dead_prob": 0.0,
+  "seq": 0,
+  "search_max": 25,
+  "tape": null
+ },
+ "provenance_a": {
+  "platform": "macOS-27.0.1-arm64-arm-64bit-Mach-O",
+  "python": "3.13.14",
+  "numpy": "2.5.4",
+  "gymnasium": "1.4.0",
+  "torch": "2.14.1",
+  "stable_baselines3": "2.9.0",
+  "sb3_contrib": "2.9.0",
+  "jackdaw": "0.2.3+scoreapi.597d581",
+  "balatro_native": null,
+  "jackdaw._core.sha256": "1daf75106262c651f88d4eacf842d02f86b79778b11e8a4071c24a61e16915c3",
+  "port_commit": "e767d44ec6acf8a9355aecd3aca39acf8e6a3260"
+ },
+ "provenance_b": {
+  "platform": "macOS-27.0.1-arm64-arm-64bit-Mach-O",
+  "python": "3.13.14",
+  "numpy": "2.5.4",
+  "gymnasium": "1.4.0",
+  "torch": "2.14.1",
+  "stable_baselines3": "2.9.0",
+  "sb3_contrib": "2.9.0",
+  "jackdaw": "0.2.3+scoreapi.597d581",
+  "balatro_native": "0.1.0",
+  "jackdaw._core.sha256": "1daf75106262c651f88d4eacf842d02f86b79778b11e8a4071c24a61e16915c3",
+  "balatro_native._native.sha256": "85ddeed42a620530bb70de89073d05e611d19b2b48c5d6e54b8a033434234e3f",
+  "port_commit": "e767d44ec6acf8a9355aecd3aca39acf8e6a3260"
+ },
+ "PASS": false
+}

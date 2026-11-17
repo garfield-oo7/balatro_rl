@@ -1,0 +1,70 @@
+shop11 readout: LH v2 and AO 2x2 on the shop10v finals (obs v2), panel 100000-100299, greedy
+validity PASS (out/validity.json); results and the shop10 file bound by sha256
+P = LH2AO minus AO (primary: LH v2 with AO against AO), deal-paired, blinds beaten
+   copy 1: 14.770 vs 14.300; d +0.470 +/- 0.182 (CI +0.288 to +0.652); better 77 / worse 23 / same 200; wins 1 vs 1 (new [], lost [])
+   copy 2: 14.573 vs 14.093; d +0.480 +/- 0.204 (CI +0.276 to +0.684); better 76 / worse 17 / same 207; wins 5 vs 3 (new [100124, 100151], lost [])
+   copy 3: 14.793 vs 14.483; d +0.310 +/- 0.173 (CI +0.137 to +0.483); better 62 / worse 25 / same 213; wins 6 vs 5 (new [100108, 100194], lost [100287])
+   D (copies-mean per deal, 300 deals): +0.420 +/- 0.122 (CI +0.298 to +0.542)
+L_A = LH2 minus A (descriptive: the LH effect without AO), deal-paired, blinds beaten
+   copy 1: 14.453 vs 14.057; d +0.397 +/- 0.180 (CI +0.217 to +0.577); better 73 / worse 22 / same 205; wins 4 vs 1 (new [100060, 100138, 100236], lost [])
+   copy 2: 14.243 vs 13.787; d +0.457 +/- 0.182 (CI +0.275 to +0.638); better 76 / worse 18 / same 206; wins 2 vs 2 (new [], lost [])
+   copy 3: 14.430 vs 14.227; d +0.203 +/- 0.150 (CI +0.053 to +0.354); better 57 / worse 29 / same 214; wins 5 vs 4 (new [100060, 100108], lost [100287])
+   D (copies-mean per deal, 300 deals): +0.352 +/- 0.108 (CI +0.244 to +0.460)
+O_LH = LH2AO minus LH2 (descriptive: the AO effect with LH), deal-paired, blinds beaten
+   copy 1: 14.770 vs 14.453; d +0.317 +/- 0.183 (CI +0.133 to +0.500); better 37 / worse 13 / same 250; wins 1 vs 4 (new [], lost [100060, 100138, 100236])
+   copy 2: 14.573 vs 14.243; d +0.330 +/- 0.155 (CI +0.175 to +0.485); better 35 / worse 7 / same 258; wins 5 vs 2 (new [100124, 100151, 100279], lost [])
+   copy 3: 14.793 vs 14.430; d +0.363 +/- 0.180 (CI +0.183 to +0.543); better 41 / worse 11 / same 248; wins 6 vs 5 (new [100194, 100279], lost [100060])
+   D (copies-mean per deal, 300 deals): +0.337 +/- 0.118 (CI +0.219 to +0.454)
+O_A = AO minus A (descriptive: the AO effect without LH (shop10's, restated)), deal-paired, blinds beaten
+   copy 1: 14.300 vs 14.057; d +0.243 +/- 0.139 (CI +0.104 to +0.382); better 36 / worse 8 / same 256; wins 1 vs 1 (new [], lost [])
+   copy 2: 14.093 vs 13.787; d +0.307 +/- 0.131 (CI +0.176 to +0.438); better 40 / worse 5 / same 255; wins 3 vs 2 (new [100279], lost [])
+   copy 3: 14.483 vs 14.227; d +0.257 +/- 0.159 (CI +0.098 to +0.416); better 38 / worse 11 / same 251; wins 5 vs 4 (new [100279], lost [])
+   D (copies-mean per deal, 300 deals): +0.269 +/- 0.091 (CI +0.178 to +0.360)
+I = LH2AO - AO - LH2 + A (descriptive: interaction LH2AO - AO - LH2 + A), deal-paired, blinds beaten
+   copy 1: +0.073 +/- 0.118 (CI -0.045 to +0.191); better 24 / worse 20 / same 256
+   copy 2: +0.023 +/- 0.142 (CI -0.119 to +0.166); better 23 / worse 24 / same 253
+   copy 3: +0.107 +/- 0.113 (CI -0.007 to +0.220); better 25 / worse 18 / same 257
+   D (copies-mean per deal, 300 deals): +0.068 +/- 0.085 (CI -0.017 to +0.153)
+Exposure gate (P): LH2AO games with lh_changed > 0 per copy {'1': 229, '2': 225, '3': 227} (minimum 30): MET
+   copy 1 LH2AO: lh_decisions 4775, lh_stepped_aside 370, lh_changed 3061
+   copy 2 LH2AO: lh_decisions 4534, lh_stepped_aside 412, lh_changed 2801
+   copy 3 LH2AO: lh_decisions 4530, lh_stepped_aside 396, lh_changed 2696
+VERDICT (P, LH2AO vs AO): HELPS (subject to the loophole review)
+The intervals are 1.96 x sd / sqrt(300) over deals (normal approximation, logs/shop01c_primary.py): deal uncertainty, conditional on these three copies; L_A, O_LH, O_A and I are descriptive (no rule).
+Diagnostics (counts, no CIs):
+   shop10v_s1+ov2: games 300, wins 1, 18+ blinds 48, mean steps 106, final ante {'1': 6, '2': 12, '3': 17, '4': 37, '5': 101, '6': 79, '7': 40, '8': 7, '9': 1}
+      LH n/a, games LH changed n/a; AO n/a, games AO changed n/a
+      shop actions {'BuyCard': 2746, 'NextRound': 4216, 'OpenBooster': 468, 'PickPackCard': 461, 'Reroll': 1532, 'SellJoker': 1070, 'SkipPack': 31, 'UseConsumable': 521}; shop UseConsumable 521; hand-phase {'SellJoker': 21, 'UseConsumable': 1}; loophole {'masked_taken': 0, 'dead_ends': 0, 'truncated': 0, 'sort_swap_shop_actions': 0}
+   shop10v_s1+ov2+shopAO: games 300, wins 1, 18+ blinds 56, mean steps 109, final ante {'1': 6, '2': 12, '3': 15, '4': 38, '5': 93, '6': 80, '7': 45, '8': 10, '9': 1}
+      LH n/a, games LH changed n/a; AO {'ao_changing_firings': 166, 'ao_firings': 2816, 'ao_noop_baseball': 58, 'ao_noop_dagger': 5, 'ao_noop_gt6': 0, 'ao_noop_lt2': 1, 'ao_noop_pinned': 0, 'ao_swaps': 329, 'ao_unreadable': 0}, games AO changed 92
+      shop actions {'BuyCard': 2785, 'NextRound': 4289, 'OpenBooster': 465, 'PickPackCard': 459, 'Reroll': 1567, 'SellJoker': 1084, 'SkipPack': 30, 'UseConsumable': 553}; shop UseConsumable 553; hand-phase {'SellJoker': 24, 'UseConsumable': 1}; loophole {'masked_taken': 0, 'dead_ends': 0, 'truncated': 0, 'sort_swap_shop_actions': 0}
+   shop10v_s1+ov2+shopLH2AO: games 300, wins 1, 18+ blinds 70, mean steps 114, final ante {'1': 6, '2': 12, '3': 15, '4': 38, '5': 74, '6': 85, '7': 51, '8': 18, '9': 1}
+      LH {'decisions': 4775, 'replaced': 4775, 'changed': 3061, 'stepped_aside': 370, 'face_down': 0}, games LH changed 229; AO {'ao_changing_firings': 167, 'ao_firings': 2957, 'ao_noop_baseball': 56, 'ao_noop_dagger': 5, 'ao_noop_gt6': 0, 'ao_noop_lt2': 1, 'ao_noop_pinned': 0, 'ao_swaps': 327, 'ao_unreadable': 0}, games AO changed 92
+      shop actions {'BuyCard': 2891, 'NextRound': 4430, 'OpenBooster': 469, 'PickPackCard': 462, 'Reroll': 1693, 'SellJoker': 1135, 'SkipPack': 31, 'UseConsumable': 595}; shop UseConsumable 595; hand-phase {'SellJoker': 10, 'UseConsumable': 3}; loophole {'masked_taken': 0, 'dead_ends': 0, 'truncated': 0, 'sort_swap_shop_actions': 0}
+   shop10v_s1+ov2+shopLH2: games 300, wins 4, 18+ blinds 53, mean steps 110, final ante {'1': 6, '2': 12, '3': 17, '4': 37, '5': 81, '6': 94, '7': 40, '8': 9, '9': 4}
+      LH {'decisions': 4511, 'replaced': 4511, 'changed': 2918, 'stepped_aside': 343, 'face_down': 0}, games LH changed 228; AO n/a, games AO changed n/a
+      shop actions {'BuyCard': 2830, 'NextRound': 4332, 'OpenBooster': 470, 'PickPackCard': 462, 'Reroll': 1640, 'SellJoker': 1113, 'SkipPack': 32, 'UseConsumable': 555}; shop UseConsumable 555; hand-phase {'SellJoker': 10, 'UseConsumable': 3}; loophole {'masked_taken': 0, 'dead_ends': 0, 'truncated': 0, 'sort_swap_shop_actions': 0}
+   shop10v_s2+ov2: games 300, wins 2, 18+ blinds 40, mean steps 105, final ante {'1': 5, '2': 20, '3': 14, '4': 40, '5': 102, '6': 79, '7': 28, '8': 10, '9': 2}
+      LH n/a, games LH changed n/a; AO n/a, games AO changed n/a
+      shop actions {'BuyCard': 2273, 'NextRound': 4134, 'OpenBooster': 524, 'PickPackCard': 482, 'Reroll': 1922, 'SellConsumable': 1, 'SellJoker': 887, 'SkipPack': 58, 'UseConsumable': 213}; shop UseConsumable 213; hand-phase {'SellJoker': 77, 'UseConsumable': 3}; loophole {'masked_taken': 0, 'dead_ends': 0, 'truncated': 0, 'sort_swap_shop_actions': 0}
+   shop10v_s2+ov2+shopAO: games 300, wins 3, 18+ blinds 51, mean steps 108, final ante {'1': 5, '2': 20, '3': 14, '4': 36, '5': 95, '6': 79, '7': 34, '8': 14, '9': 3}
+      LH n/a, games LH changed n/a; AO {'ao_changing_firings': 160, 'ao_firings': 2760, 'ao_noop_baseball': 62, 'ao_noop_dagger': 17, 'ao_noop_gt6': 2, 'ao_noop_lt2': 0, 'ao_noop_pinned': 0, 'ao_swaps': 322, 'ao_unreadable': 0}, games AO changed 89
+      shop actions {'BuyCard': 2307, 'NextRound': 4225, 'OpenBooster': 539, 'PickPackCard': 492, 'Reroll': 2006, 'SellConsumable': 1, 'SellJoker': 909, 'SkipPack': 64, 'UseConsumable': 228}; shop UseConsumable 228; hand-phase {'SellJoker': 66, 'UseConsumable': 3}; loophole {'masked_taken': 0, 'dead_ends': 0, 'truncated': 0, 'sort_swap_shop_actions': 0}
+   shop10v_s2+ov2+shopLH2AO: games 300, wins 5, 18+ blinds 64, mean steps 113, final ante {'1': 5, '2': 20, '3': 14, '4': 36, '5': 77, '6': 84, '7': 41, '8': 18, '9': 5}
+      LH {'decisions': 4534, 'replaced': 4534, 'changed': 2801, 'stepped_aside': 412, 'face_down': 0}, games LH changed 225; AO {'ao_changing_firings': 174, 'ao_firings': 2902, 'ao_noop_baseball': 62, 'ao_noop_dagger': 17, 'ao_noop_gt6': 5, 'ao_noop_lt2': 0, 'ao_noop_pinned': 0, 'ao_swaps': 351, 'ao_unreadable': 0}, games AO changed 94
+      shop actions {'BuyCard': 2389, 'NextRound': 4367, 'OpenBooster': 556, 'PickPackCard': 508, 'Reroll': 2174, 'SellConsumable': 1, 'SellJoker': 954, 'SkipPack': 64, 'UseConsumable': 252}; shop UseConsumable 252; hand-phase {'SellJoker': 65, 'UseConsumable': 2}; loophole {'masked_taken': 0, 'dead_ends': 0, 'truncated': 0, 'sort_swap_shop_actions': 0}
+   shop10v_s2+ov2+shopLH2: games 300, wins 2, 18+ blinds 51, mean steps 109, final ante {'1': 5, '2': 20, '3': 14, '4': 40, '5': 85, '6': 85, '7': 32, '8': 17, '9': 2}
+      LH {'decisions': 4269, 'replaced': 4269, 'changed': 2673, 'stepped_aside': 385, 'face_down': 0}, games LH changed 221; AO n/a, games AO changed n/a
+      shop actions {'BuyCard': 2334, 'NextRound': 4271, 'OpenBooster': 536, 'PickPackCard': 492, 'Reroll': 2072, 'SellConsumable': 1, 'SellJoker': 917, 'SkipPack': 60, 'UseConsumable': 234}; shop UseConsumable 234; hand-phase {'SellJoker': 58, 'UseConsumable': 2}; loophole {'masked_taken': 0, 'dead_ends': 0, 'truncated': 0, 'sort_swap_shop_actions': 0}
+   shop10v_s3+ov2: games 300, wins 4, 18+ blinds 52, mean steps 110, final ante {'1': 7, '2': 16, '3': 13, '4': 40, '5': 86, '6': 86, '7': 39, '8': 9, '9': 4}
+      LH n/a, games LH changed n/a; AO n/a, games AO changed n/a
+      shop actions {'BuyCard': 2823, 'NextRound': 4264, 'OpenBooster': 485, 'PickPackCard': 493, 'Reroll': 1929, 'SellJoker': 1036, 'SkipPack': 15, 'UseConsumable': 658}; shop UseConsumable 658; hand-phase {'SellJoker': 15}; loophole {'masked_taken': 0, 'dead_ends': 0, 'truncated': 0, 'sort_swap_shop_actions': 0}
+   shop10v_s3+ov2+shopAO: games 300, wins 5, 18+ blinds 58, mean steps 112, final ante {'1': 7, '2': 16, '3': 14, '4': 35, '5': 79, '6': 91, '7': 42, '8': 11, '9': 5}
+      LH n/a, games LH changed n/a; AO {'ao_changing_firings': 158, 'ao_firings': 2873, 'ao_noop_baseball': 35, 'ao_noop_dagger': 0, 'ao_noop_gt6': 3, 'ao_noop_lt2': 0, 'ao_noop_pinned': 0, 'ao_swaps': 303, 'ao_unreadable': 0}, games AO changed 90
+      shop actions {'BuyCard': 2856, 'NextRound': 4340, 'OpenBooster': 481, 'PickPackCard': 490, 'Reroll': 1952, 'SellJoker': 1041, 'SkipPack': 14, 'UseConsumable': 684}; shop UseConsumable 684; hand-phase {'SellJoker': 12}; loophole {'masked_taken': 0, 'dead_ends': 0, 'truncated': 0, 'sort_swap_shop_actions': 0}
+   shop10v_s3+ov2+shopLH2AO: games 300, wins 6, 18+ blinds 75, mean steps 115, final ante {'1': 7, '2': 16, '3': 14, '4': 35, '5': 70, '6': 83, '7': 52, '8': 17, '9': 6}
+      LH {'decisions': 4530, 'replaced': 4530, 'changed': 2696, 'stepped_aside': 396, 'face_down': 0}, games LH changed 227; AO {'ao_changing_firings': 161, 'ao_firings': 2965, 'ao_noop_baseball': 33, 'ao_noop_dagger': 0, 'ao_noop_gt6': 3, 'ao_noop_lt2': 0, 'ao_noop_pinned': 0, 'ao_swaps': 301, 'ao_unreadable': 0}, games AO changed 89
+      shop actions {'BuyCard': 2902, 'NextRound': 4432, 'OpenBooster': 481, 'PickPackCard': 489, 'Reroll': 2019, 'SellJoker': 1056, 'SkipPack': 15, 'UseConsumable': 711}; shop UseConsumable 711; hand-phase {'SellJoker': 1}; loophole {'masked_taken': 0, 'dead_ends': 0, 'truncated': 0, 'sort_swap_shop_actions': 0}
+   shop10v_s3+ov2+shopLH2: games 300, wins 5, 18+ blinds 61, mean steps 111, final ante {'1': 7, '2': 16, '3': 13, '4': 40, '5': 79, '6': 84, '7': 46, '8': 10, '9': 5}
+      LH {'decisions': 4279, 'replaced': 4279, 'changed': 2585, 'stepped_aside': 364, 'face_down': 0}, games LH changed 223; AO n/a, games AO changed n/a
+      shop actions {'BuyCard': 2839, 'NextRound': 4324, 'OpenBooster': 479, 'PickPackCard': 489, 'Reroll': 1953, 'SellJoker': 1040, 'SkipPack': 13, 'UseConsumable': 674}; shop UseConsumable 674; hand-phase {'SellJoker': 3}; loophole {'masked_taken': 0, 'dead_ends': 0, 'truncated': 0, 'sort_swap_shop_actions': 0}

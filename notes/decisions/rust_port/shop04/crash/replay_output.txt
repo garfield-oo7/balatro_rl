@@ -1,0 +1,10 @@
+== /Users/garfield007/jru/venvs/py-rust023/bin/python
+target_info Tower (1, 1, True) Justice (1, 1, True)
+legal UseConsumable listed by engine: [['UseConsumable', 0, [2]], ['UseConsumable', 1, [2]]]
+['UseConsumable', 0, [1]] REFUSED IllegalActionError the consumable can't be used now
+['UseConsumable', 0, [2]] ACCEPTED
+== /Users/garfield007/jru/native_obs/campaign/venv/bin/python
+target_info Tower (1, 1, True) Justice (1, 1, True)
+legal UseConsumable listed by engine: [['UseConsumable', 0, [2]], ['UseConsumable', 1, [2]]]
+['UseConsumable', 0, [1]] REFUSED IllegalActionError the consumable can't be used now
+['UseConsumable', 0, [2]] ACCEPTED

@@ -1,0 +1,37 @@
+E           AttributeError: module 'obs_compat' has no attribute 'HAND_TYPE_COL'
+tests/test_rs_obs_compat.py:166: AttributeError
+E           AttributeError: module 'obs_compat' has no attribute 'HAND_TYPE_COL'
+tests/test_rs_obs_compat.py:166: AttributeError
+E           AttributeError: module 'obs_compat' has no attribute 'HAND_TYPE_COL'
+tests/test_rs_obs_compat.py:166: AttributeError
+E           AttributeError: module 'obs_compat' has no attribute 'HAND_TYPE_COL'
+tests/test_rs_obs_compat.py:166: AttributeError
+E       AttributeError: module 'obs_compat' has no attribute 'HAND_ORDER'
+tests/test_rs_obs_compat.py:198: AttributeError
+E       AttributeError: module 'obs_compat' has no attribute 'HAND_ORDER'
+1 failed, 13 deselected in 0.15s
+--- real pack-opening test on HEAD's obs_compat.py:
+E       AssertionError: np.float32(0.44846147)
+E       assert np.float32(0.44846147) == np.float32(0.44846144)
+E        +  where np.float32(0.44846144) = <class 'numpy.float32'>((0.8969228815514302 / 2.0))
+E        +    where <class 'numpy.float32'> = np.float32
+E        +    and   0.8969228815514302 = min((24.782895079507945 / 27.63102111592955), 2.0)
+--- install_game test before the fix:
+E       AssertionError: assert (1, 4, {'Sele...PlayHand': 3}) == (0, 0, {})
+E         
+E         At index 0 diff: 1 != 0
+--- [21] consumable re-read test before the fix:
+E       AttributeError: module 'obs_compat' has no attribute 'USE_CONSUMABLE'
+1 failed, 14 deselected in 0.15s
+--- same test with only the constant added (logic unchanged):
+E       assert (0.0 == 0.5 ± 5.0e-07
+E         
+E         comparison failed
+--- run_dir resume tests before the fix:
+E           TypeError: run_dir() got an unexpected keyword argument 'resume'
+E       assert 'out = run_dir(args.run_name, resume=bool(args.resume))' in '"""Baseline run: MaskablePPO on jackdaw\'s Gymnasium env with its built-in shaped reward.\n\nThis is the "does the pi...emaining/dt:.0f} steps/s incl. training); model at {out/\'final.zip\'}")\n\n\nif __name__ == "__main__":\n    main()\n'
+2 failed, 1 passed, 5 deselected in 0.14s
+--- install_game _output test before the fix:
+E       assert False
+E        +  where False = all(<generator object test_install_game_hands_out_the_observation_as_step_does.<locals>.<genexpr> at 0x76514b967760>)
+1 failed, 8 deselected in 0.14s

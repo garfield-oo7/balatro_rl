@@ -1,0 +1,11 @@
+c3ee2633d190c9eaef9a45f67566d2840de4b61c
+Python 3.13.14
+expected_identities.json sha256 aa597138825dd71a6955d978fa7795779ed6028a9063f4c97cf53b48203ad333
+pv.digest() 7d6e289596972040c4f5ca082a0321488bdee785b700c3f759ca685051e50357
+shop04c_s1+ov2: regenerated vs recorded EQUAL; vs shop09 expected EQUAL; identity sha 41e23898dd028339; recorded file sha f9be95b3e67048a3
+shop04c_s1+ov2+shopAO: regenerated vs recorded EQUAL; vs shop09 expected EQUAL; identity sha 0796dd079beefc73; recorded file sha 6c50e3474c8f5644
+shop04c_s2+ov2: regenerated vs recorded EQUAL; vs shop09 expected EQUAL; identity sha dcc9862f902f408d; recorded file sha 5d8b9471e3e3054b
+shop04c_s2+ov2+shopAO: regenerated vs recorded EQUAL; vs shop09 expected EQUAL; identity sha bf8491f0e986f5df; recorded file sha 5874610f48fb183e
+shop04c_s3+ov2: regenerated vs recorded EQUAL; vs shop09 expected EQUAL; identity sha 68f8d91d16317d09; recorded file sha 0e3fafb11c414cb8
+shop04c_s3+ov2+shopAO: regenerated vs recorded EQUAL; vs shop09 expected EQUAL; identity sha ca94305ccd278863; recorded file sha 337a8fad840afc20
+FREEZE CHECK: ALL SIX EQUAL

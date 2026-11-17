@@ -1,0 +1,53 @@
+| Tarot | joker set | targets valued | boards | combos | equal | pad-infeasible boards | their combos | plain equal | joker-param equal |
+|---|---|---|---|---|---|---|---|---|---|
+| c_chariot | none | 20 | 640 | 2824 | 2824 | 0 | 0 | 0 | 0 |
+| c_tower | none | 20 | 640 | 2824 | 2824 | 0 | 0 | 0 | 0 |
+| c_strength | none | 19 | 608 | 2769 | 2769 | 0 | 0 | 0 | 0 |
+| c_hanged_man | none | 19 | 608 | 2684 | 2684 | 0 | 0 | 0 | 0 |
+| c_death | none | 19 | 608 | 2744 | 2744 | 0 | 0 | 0 | 0 |
+| c_empress | none | 19 | 608 | 2704 | 2704 | 0 | 0 | 0 | 0 |
+| c_star | none | 20 | 640 | 2735 | 2735 | 0 | 0 | 0 | 0 |
+| c_chariot | steel | 20 | 633 | 2793 | 2793 | 7 | 31 | 0 | 31 |
+| c_tower | steel | 20 | 640 | 2824 | 2824 | 0 | 0 | 0 | 0 |
+| c_strength | steel | 19 | 608 | 2769 | 2769 | 0 | 0 | 0 | 0 |
+| c_hanged_man | steel | 19 | 608 | 2684 | 2684 | 0 | 0 | 0 | 0 |
+| c_death | steel | 19 | 608 | 2744 | 2744 | 0 | 0 | 0 | 0 |
+| c_empress | steel | 19 | 608 | 2704 | 2704 | 0 | 0 | 0 | 0 |
+| c_star | steel | 20 | 640 | 2735 | 2735 | 0 | 0 | 0 | 0 |
+| c_chariot | stone | 20 | 640 | 2824 | 2824 | 0 | 0 | 0 | 0 |
+| c_tower | stone | 20 | 638 | 2811 | 2811 | 2 | 13 | 0 | 13 |
+| c_strength | stone | 19 | 608 | 2769 | 2769 | 0 | 0 | 0 | 0 |
+| c_hanged_man | stone | 19 | 608 | 2684 | 2684 | 0 | 0 | 0 | 0 |
+| c_death | stone | 19 | 607 | 2740 | 2740 | 1 | 4 | 0 | 4 |
+| c_empress | stone | 19 | 608 | 2704 | 2704 | 0 | 0 | 0 | 0 |
+| c_star | stone | 20 | 640 | 2735 | 2735 | 0 | 0 | 0 | 0 |
+| c_chariot | license | 20 | 640 | 2824 | 2824 | 0 | 0 | 0 | 0 |
+| c_tower | license | 20 | 640 | 2824 | 2824 | 0 | 0 | 0 | 0 |
+| c_strength | license | 19 | 608 | 2769 | 2769 | 0 | 0 | 0 | 0 |
+| c_hanged_man | license | 19 | 608 | 2684 | 2684 | 0 | 0 | 0 | 0 |
+| c_death | license | 19 | 608 | 2744 | 2744 | 0 | 0 | 0 | 0 |
+| c_empress | license | 19 | 608 | 2704 | 2704 | 0 | 0 | 0 | 0 |
+| c_star | license | 20 | 640 | 2735 | 2735 | 0 | 0 | 0 | 0 |
+| c_chariot | blue | 20 | 640 | 2824 | 2824 | 0 | 0 | 0 | 0 |
+| c_tower | blue | 20 | 640 | 2824 | 2824 | 0 | 0 | 0 | 0 |
+| c_strength | blue | 19 | 608 | 2769 | 2769 | 0 | 0 | 0 | 0 |
+| c_hanged_man | blue | 19 | 608 | 2684 | 2684 | 0 | 0 | 0 | 0 |
+| c_death | blue | 19 | 608 | 2744 | 2744 | 0 | 0 | 0 | 0 |
+| c_empress | blue | 19 | 608 | 2704 | 2704 | 0 | 0 | 0 | 0 |
+| c_star | blue | 20 | 640 | 2735 | 2735 | 0 | 0 | 0 | 0 |
+| c_chariot | erosion | 20 | 640 | 2824 | 2824 | 0 | 0 | 0 | 0 |
+| c_tower | erosion | 20 | 640 | 2824 | 2824 | 0 | 0 | 0 | 0 |
+| c_strength | erosion | 19 | 608 | 2769 | 2769 | 0 | 0 | 0 | 0 |
+| c_hanged_man | erosion | 19 | 608 | 2684 | 2684 | 0 | 0 | 0 | 0 |
+| c_death | erosion | 19 | 608 | 2744 | 2744 | 0 | 0 | 0 | 0 |
+| c_empress | erosion | 19 | 608 | 2704 | 2704 | 0 | 0 | 0 | 0 |
+| c_star | erosion | 20 | 640 | 2735 | 2735 | 0 | 0 | 0 | 0 |
+| c_chariot | combo | 20 | 633 | 2793 | 2793 | 7 | 31 | 0 | 31 |
+| c_tower | combo | 20 | 638 | 2811 | 2811 | 2 | 13 | 0 | 13 |
+| c_strength | combo | 19 | 608 | 2769 | 2769 | 0 | 0 | 0 | 0 |
+| c_hanged_man | combo | 19 | 608 | 2684 | 2684 | 0 | 0 | 0 | 0 |
+| c_death | combo | 19 | 607 | 2740 | 2740 | 1 | 4 | 0 | 4 |
+| c_empress | combo | 19 | 608 | 2704 | 2704 | 0 | 0 | 0 | 0 |
+| c_star | combo | 20 | 640 | 2735 | 2735 | 0 | 0 | 0 | 0 |
+TOTAL [952, 140, 30444, 134892, 134892, 20, 96, 0, 96, 96]
+cryptid skipped 140

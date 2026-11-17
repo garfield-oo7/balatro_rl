@@ -1,0 +1,6 @@
+PASSED tests/test_rs_g12_obs.py::test_42404f6_disables_the_stale_boss
+PASSED tests/test_rs_g12_obs.py::test_normalization_audit
+PASSED tests/test_rs_g12_obs.py::test_rust_on_the_normalized_transfer
+PASSED tests/test_rs_g12_obs.py::test_control_without_normalization_ends_the_round
+PASSED tests/test_rs_g12_obs.py::test_control_stale_boss_kept_is_disabled_by_rust
+============================== 5 passed in 0.23s ===============================

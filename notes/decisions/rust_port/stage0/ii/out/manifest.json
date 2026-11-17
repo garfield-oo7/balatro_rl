@@ -1,0 +1,311 @@
+{
+ "HP1": {
+  "seed": "S0II_1",
+  "jokers": [
+   "j_misprint",
+   "j_bloodstone",
+   "j_space"
+  ],
+  "hand": [
+   [
+    "H_A",
+    "m_lucky"
+   ],
+   [
+    "H_K",
+    "m_lucky"
+   ],
+   [
+    "H_Q",
+    "m_lucky"
+   ],
+   [
+    "H_J",
+    "m_lucky"
+   ],
+   [
+    "H_T",
+    "m_lucky"
+   ],
+   [
+    "H_9",
+    "m_lucky"
+   ],
+   [
+    "S_9",
+    ""
+   ],
+   [
+    "C_2",
+    "m_lucky"
+   ]
+  ],
+  "normal": 1
+ },
+ "HP2": {
+  "seed": "S0II_1",
+  "jokers": [
+   "j_misprint",
+   "j_bloodstone",
+   "j_space",
+   "j_oops"
+  ],
+  "hand": [
+   [
+    "H_A",
+    "m_lucky"
+   ],
+   [
+    "H_K",
+    "m_lucky"
+   ],
+   [
+    "H_Q",
+    "m_lucky"
+   ],
+   [
+    "H_J",
+    "m_lucky"
+   ],
+   [
+    "H_T",
+    "m_lucky"
+   ],
+   [
+    "H_9",
+    "m_lucky"
+   ],
+   [
+    "S_9",
+    ""
+   ],
+   [
+    "C_2",
+    "m_lucky"
+   ]
+  ],
+  "normal": 2
+ },
+ "HP3": {
+  "seed": "S0II_3",
+  "jokers": [
+   "j_business",
+   "j_reserved_parking",
+   "j_8_ball",
+   "j_bloodstone"
+  ],
+  "hand": [
+   [
+    "H_K",
+    ""
+   ],
+   [
+    "H_Q",
+    "m_glass"
+   ],
+   [
+    "D_8",
+    "m_glass"
+   ],
+   [
+    "H_8",
+    ""
+   ],
+   [
+    "S_8",
+    "m_lucky"
+   ],
+   [
+    "C_J",
+    ""
+   ],
+   [
+    "S_K",
+    ""
+   ],
+   [
+    "H_J",
+    "m_glass"
+   ]
+  ],
+  "normal": 1
+ },
+ "HP4": {
+  "seed": "S0II_3",
+  "jokers": [
+   "j_business",
+   "j_reserved_parking",
+   "j_8_ball",
+   "j_bloodstone",
+   "j_oops",
+   "j_oops"
+  ],
+  "hand": [
+   [
+    "H_K",
+    ""
+   ],
+   [
+    "H_Q",
+    "m_glass"
+   ],
+   [
+    "D_8",
+    "m_glass"
+   ],
+   [
+    "H_8",
+    ""
+   ],
+   [
+    "S_8",
+    "m_lucky"
+   ],
+   [
+    "C_J",
+    ""
+   ],
+   [
+    "S_K",
+    ""
+   ],
+   [
+    "H_J",
+    "m_glass"
+   ]
+  ],
+  "normal": 4
+ },
+ "HP5": {
+  "seed": "S0II_4",
+  "jokers": [
+   "j_reserved_parking",
+   "j_baron",
+   "j_misprint"
+  ],
+  "boss": "bl_hook",
+  "hand": [
+   [
+    "H_K",
+    ""
+   ],
+   [
+    "S_K",
+    ""
+   ],
+   [
+    "D_K",
+    ""
+   ],
+   [
+    "C_K",
+    ""
+   ],
+   [
+    "H_Q",
+    "m_lucky"
+   ],
+   [
+    "S_Q",
+    ""
+   ],
+   [
+    "H_2",
+    ""
+   ],
+   [
+    "S_3",
+    ""
+   ]
+  ],
+  "normal": 1
+ },
+ "SO1": {
+  "seed": "S0II_2",
+  "jokers": [
+   "j_misprint",
+   "j_bloodstone",
+   "j_space",
+   "j_business",
+   "j_oops"
+  ],
+  "sample_seed": 700001,
+  "normal": 2,
+  "hand": [
+   "H_7*",
+   "S_7*",
+   "S_A*",
+   "D_5*",
+   "H_T*",
+   "S_3",
+   "H_J",
+   "D_8"
+  ]
+ },
+ "SO2": {
+  "seed": "S0II_2",
+  "jokers": [
+   "j_misprint",
+   "j_bloodstone",
+   "j_space",
+   "j_8_ball"
+  ],
+  "sample_seed": 700002,
+  "normal": 1,
+  "hand": [
+   "D_J*",
+   "S_A*",
+   "C_7*",
+   "C_6*",
+   "H_6*",
+   "D_9",
+   "D_2",
+   "C_3"
+  ]
+ },
+ "HP5d": {
+  "seed": "S0II_4",
+  "jokers": [
+   "j_reserved_parking",
+   "j_baron",
+   "j_misprint"
+  ],
+  "boss": "bl_hook",
+  "hand": [
+   [
+    "H_K",
+    ""
+   ],
+   [
+    "S_K",
+    ""
+   ],
+   [
+    "D_K",
+    ""
+   ],
+   [
+    "C_K",
+    ""
+   ],
+   [
+    "H_Q",
+    "m_lucky"
+   ],
+   [
+    "S_Q",
+    ""
+   ],
+   [
+    "H_2",
+    ""
+   ],
+   [
+    "S_3",
+    ""
+   ]
+  ],
+  "normal": 1,
+  "edit": "blind.disabled = True"
+ }
+}

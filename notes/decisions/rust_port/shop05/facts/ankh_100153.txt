@@ -1,0 +1,33 @@
+Ankh case, shop04s_s2 + shopAS, panel deal 100153 (shop05 plan step 0; round 6 Q7). 11 Nov 2026, build thread mcp:cafed2a4.
+
+How: notes/decisions/rust_port/shop05/facts/ankh_replay.py on the Mac, ~/jru/wt_launch at b1fe1a4 (clean), venv
+~/jru/venvs/py-rust023 (official 0.2.3 wheel), model runs/jackdaw_0.2.3+scoreapi.597d581/shop04s_s2/final.zip, thresholds
+from the recorded identity.json. Env built as rust_shop_panel.run_job builds it, plus a pass-through wrapper that saves
+game.to_dict() before and after every shop / pack_opening step. Dumps: Mac ~/jru/shop05_work/ankh/out/ankh_dumps.json.
+
+Reproduction (got vs recorded rows in data/jackdaw_0.2.3/shop_baseline/shop04s_s2+shopAS/):
+  blinds 13 vs 13; jokers_at_end "j_blue_joker j_blue_joker" vs same; shop events 43 vs 43, all fields equal;
+  hand events 0 vs 0. The replay is the recorded game.
+
+The steps (Ante 5, the shop after the Small Blind, blinds beaten 13 at that point):
+  step 100  shop          Reroll                 $47 -> $42
+  step 101  shop          OpenBooster (Spectral Jumbo)  $42 -> $36
+  step 102  pack_opening  PickPackCard c_ankh    pack offered: c_ankh, c_hex, c_familiar, c_talisman (no editions)
+  step 103  shop          NextRound
+
+Board before the Ankh pick (step 102):
+  joker slots 5; jokers 4: j_joker (no edition), j_mad (none), j_blue_joker (none), j_mr_bones (Foil). No stickers.
+Board after:
+  jokers 2: j_blue_joker (sort_id 100, the original) and j_blue_joker (sort_id 138, the copy), neither with an edition.
+  Destroyed: j_joker, j_mad, j_mr_bones (Foil).
+
+Answers:
+  Slots full before?  No. 4 of 5 slots used, one free.
+  Negative kept?      Not applicable. No joker on the board had the Negative edition, and the copy carries none.
+                      The pick destroyed a Foil Mr. Bones; no Negative was involved.
+Outcome: the game ended at 13 blinds, so the agent lost the next blind (Ante 5 Big Blind) with two Blue Jokers.
+
+What this does and does not show: one game, one pick. Ankh here traded three jokers (including Mr. Bones, which
+saves a lost blind once when the score reached a quarter of the target) for a second Blue Joker, and the run ended at the next blind. It does not show how often the agent
+picks Ankh or whether a guard would change any verdict: the Spectral arm is dropped (round 6 Q4), so no guard is
+planned in shop05. Board dumps are not added to every panel (round 6 Q7 A).

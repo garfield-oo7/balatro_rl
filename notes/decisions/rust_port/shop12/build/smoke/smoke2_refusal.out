@@ -1,0 +1,2 @@
+                             [--teacher-batch TEACHER_BATCH]
+train_ppo_baseline.py: error: --resume: teacher settings differ from the first launch: {'coef': (1.0, 0.5)}

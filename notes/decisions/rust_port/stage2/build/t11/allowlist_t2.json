@@ -1,0 +1,425 @@
+{
+ "_doc": "Stage 2 step 11 T events, hand-checked (notes_11_13.md): tape -> events in order (first divergence and onsets), from t11_rs.py + label_t2.py on the t11_py.py tapes 760001-760030.",
+ "events": {
+  "t2_760002_ho_a500": [
+   {
+    "kind": "first",
+    "label": "G50_suit_tiebreak",
+    "sig": [
+     "G50_suit_tiebreak"
+    ],
+    "t": 47
+   }
+  ],
+  "t2_760002_lm_a500": [
+   {
+    "kind": "first",
+    "label": "G38_standard_pick",
+    "sig": [
+     "ORDER:deck"
+    ],
+    "t": 64
+   }
+  ],
+  "t2_760004_ho_a500": [
+   {
+    "kind": "first",
+    "label": "G38_standard_pick",
+    "sig": [
+     "ORDER:deck"
+    ],
+    "t": 18
+   }
+  ],
+  "t2_760004_lf_a500": [
+   {
+    "kind": "first",
+    "label": "G41_boss_rerolled",
+    "sig": [
+     "G41_boss_rerolled"
+    ],
+    "t": 1
+   },
+   {
+    "kind": "onset",
+    "label": "G41_boss_rerolled+G57_hook_order",
+    "sig": [
+     "G41_boss_rerolled",
+     "ORDER:discard"
+    ],
+    "t": 14
+   }
+  ],
+  "t2_760004_lm_a500": [
+   {
+    "kind": "first",
+    "label": "G41_boss_rerolled",
+    "sig": [
+     "G41_boss_rerolled"
+    ],
+    "t": 1
+   }
+  ],
+  "t2_760005_ho_a500": [
+   {
+    "kind": "first",
+    "label": "G50_suit_tiebreak",
+    "sig": [
+     "G50_suit_tiebreak"
+    ],
+    "t": 9
+   }
+  ],
+  "t2_760005_lf_a500": [
+   {
+    "kind": "first",
+    "label": "G38_standard_pick",
+    "sig": [
+     "ORDER:deck"
+    ],
+    "t": 15
+   }
+  ],
+  "t2_760007_dm_a640": [
+   {
+    "kind": "first",
+    "label": "G50_suit_tiebreak",
+    "sig": [
+     "G50_suit_tiebreak"
+    ],
+    "t": 33
+   }
+  ],
+  "t2_760008_ho_a500": [
+   {
+    "kind": "first",
+    "label": "G57_hook_order",
+    "sig": [
+     "ORDER:deck"
+    ],
+    "t": 13
+   }
+  ],
+  "t2_760008_lm_a500": [
+   {
+    "kind": "first",
+    "label": "G57_hook_order",
+    "sig": [
+     "ORDER:discard"
+    ],
+    "t": 28
+   }
+  ],
+  "t2_760009_dm_a640": [
+   {
+    "kind": "first",
+    "label": "G41_boss_rerolled",
+    "sig": [
+     "G41_boss_rerolled"
+    ],
+    "t": 1
+   }
+  ],
+  "t2_760009_ho_a500": [
+   {
+    "kind": "first",
+    "label": "G50_suit_tiebreak",
+    "sig": [
+     "G50_suit_tiebreak"
+    ],
+    "t": 15
+   }
+  ],
+  "t2_760009_lf_a500": [
+   {
+    "kind": "first",
+    "label": "G50_suit_tiebreak",
+    "sig": [
+     "G50_suit_tiebreak"
+    ],
+    "t": 72
+   }
+  ],
+  "t2_760010_ho_a500": [
+   {
+    "kind": "first",
+    "label": "G38_standard_pick",
+    "sig": [
+     "ORDER:deck"
+    ],
+    "t": 18
+   }
+  ],
+  "t2_760010_lf_a500": [
+   {
+    "kind": "first",
+    "label": "G50_suit_tiebreak",
+    "sig": [
+     "G50_suit_tiebreak"
+    ],
+    "t": 55
+   }
+  ],
+  "t2_760013_lf_a500": [
+   {
+    "kind": "first",
+    "label": "G41_boss_rerolled",
+    "sig": [
+     "G41_boss_rerolled"
+    ],
+    "t": 10
+   },
+   {
+    "kind": "onset",
+    "label": "G41_boss_rerolled+G57_hook_order",
+    "sig": [
+     "G41_boss_rerolled",
+     "ORDER:discard"
+    ],
+    "t": 12
+   }
+  ],
+  "t2_760014_dm_a640": [
+   {
+    "kind": "first",
+    "label": "G182_todo_hand",
+    "sig": [
+     "G182_todo_hand"
+    ],
+    "t": 13
+   }
+  ],
+  "t2_760014_ho_a500": [
+   {
+    "kind": "first",
+    "label": "G182_todo_hand",
+    "sig": [
+     "G182_todo_hand"
+    ],
+    "t": 14
+   }
+  ],
+  "t2_760014_lf_a500": [
+   {
+    "kind": "first",
+    "label": "G182_todo_hand",
+    "sig": [
+     "G182_todo_hand"
+    ],
+    "t": 18
+   }
+  ],
+  "t2_760015_lf_a500": [
+   {
+    "kind": "first",
+    "label": "G38_standard_pick",
+    "sig": [
+     "ORDER:deck"
+    ],
+    "t": 16
+   }
+  ],
+  "t2_760016_lm_a500": [
+   {
+    "kind": "first",
+    "label": "G38_standard_pick",
+    "sig": [
+     "ORDER:deck"
+    ],
+    "t": 8
+   }
+  ],
+  "t2_760020_ho_a500": [
+   {
+    "kind": "first",
+    "label": "G38_standard_pick",
+    "sig": [
+     "ORDER:deck"
+    ],
+    "t": 11
+   }
+  ],
+  "t2_760020_lf_a500": [
+   {
+    "kind": "first",
+    "label": "G38_standard_pick",
+    "sig": [
+     "ORDER:deck"
+    ],
+    "t": 30
+   }
+  ],
+  "t2_760022_ho_a500": [
+   {
+    "kind": "first",
+    "label": "G41_boss_rerolled",
+    "sig": [
+     "G41_boss_rerolled"
+    ],
+    "t": 2
+   }
+  ],
+  "t2_760024_dm_a640": [
+   {
+    "kind": "first",
+    "label": "G182_todo_hand",
+    "sig": [
+     "G182_todo_hand"
+    ],
+    "t": 4
+   }
+  ],
+  "t2_760024_ho_a500": [
+   {
+    "kind": "first",
+    "label": "G182_todo_hand",
+    "sig": [
+     "G182_todo_hand"
+    ],
+    "t": 5
+   }
+  ],
+  "t2_760024_lf_a500": [
+   {
+    "kind": "first",
+    "label": "G182_todo_hand",
+    "sig": [
+     "G182_todo_hand"
+    ],
+    "t": 4
+   },
+   {
+    "kind": "onset",
+    "label": "G182_todo_hand+G182_todo_payout_42404f6",
+    "sig": [
+     "$.game.dollars",
+     "$.sim.last_score.dollars",
+     "G182_todo_hand"
+    ],
+    "t": 10
+   }
+  ],
+  "t2_760024_lm_a500": [
+   {
+    "kind": "first",
+    "label": "G182_todo_hand",
+    "sig": [
+     "G182_todo_hand"
+    ],
+    "t": 5
+   },
+   {
+    "kind": "onset",
+    "label": "G182_todo_hand+G182_todo_payout_42404f6",
+    "sig": [
+     "$.game.dollars",
+     "$.sim.last_score.dollars",
+     "G182_todo_hand"
+    ],
+    "t": 11
+   }
+  ],
+  "t2_760025_lm_a500": [
+   {
+    "kind": "first",
+    "label": "G265_lost_round_events",
+    "sig": [
+     "G265_lost_round_events"
+    ],
+    "t": 22
+   }
+  ],
+  "t2_760026_lf_a500": [
+   {
+    "kind": "first",
+    "label": "G50_suit_tiebreak",
+    "sig": [
+     "G50_suit_tiebreak"
+    ],
+    "t": 2
+   }
+  ],
+  "t2_760026_lm_a500": [
+   {
+    "kind": "first",
+    "label": "G38_standard_pick",
+    "sig": [
+     "ORDER:deck"
+    ],
+    "t": 16
+   }
+  ],
+  "t2_760027_lm_a500": [
+   {
+    "kind": "first",
+    "label": "G38_standard_pick",
+    "sig": [
+     "ORDER:deck"
+    ],
+    "t": 26
+   }
+  ],
+  "t2_760028_dm_a640": [
+   {
+    "kind": "first",
+    "label": "G38_standard_pick",
+    "sig": [
+     "ORDER:deck"
+    ],
+    "t": 10
+   }
+  ],
+  "t2_760028_lm_a500": [
+   {
+    "kind": "first",
+    "label": "G37_hand_grows_draws",
+    "sig": [
+     "MOVE:deck->hand"
+    ],
+    "t": 11
+   }
+  ],
+  "t2_760029_dm_a640": [
+   {
+    "kind": "first",
+    "label": "couponed_owned_unread",
+    "sig": [
+     "couponed_owned_unread"
+    ],
+    "t": 11
+   },
+   {
+    "kind": "onset",
+    "label": "G50_suit_tiebreak+couponed_owned_unread",
+    "sig": [
+     "G50_suit_tiebreak",
+     "couponed_owned_unread"
+    ],
+    "t": 15
+   }
+  ],
+  "t2_760029_ho_a500": [
+   {
+    "kind": "first",
+    "label": "G26_edition_reprice+G27_ecto_minus",
+    "sig": [
+     "$.areas.jokers[*].costs.cost",
+     "$.areas.jokers[*].costs.extra_cost",
+     "$.areas.jokers[*].costs.sell_cost",
+     "$.game.ecto_minus"
+    ],
+    "t": 20
+   }
+  ],
+  "t2_760030_lf_a500": [
+   {
+    "kind": "first",
+    "label": "G38_standard_pick",
+    "sig": [
+     "ORDER:deck"
+    ],
+    "t": 11
+   }
+  ]
+ }
+}

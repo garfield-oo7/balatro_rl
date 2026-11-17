@@ -1,0 +1,6 @@
+  shop04c_s1 A: runs columns compared 21 (new only: []); event columns compared; visit columns compared 19 (timing excluded: ['decision_seconds', 'valuation_seconds']); new identity keys ['bell_guard'] = [1]
+shop04c_s1 A vs data/jackdaw_0.2.3/shop_baseline/shop04c_s1+ownshop: IDENTICAL (300 deals)
+  shop04c_s2 A: runs columns compared 21 (new only: []); event columns compared; visit columns compared 19 (timing excluded: ['decision_seconds', 'valuation_seconds']); new identity keys ['bell_guard'] = [1]
+shop04c_s2 A vs data/jackdaw_0.2.3/shop_baseline/shop04c_s2+ownshop: IDENTICAL (300 deals)
+  shop04c_s3 A: runs columns compared 21 (new only: []); event columns compared; visit columns compared 19 (timing excluded: ['decision_seconds', 'valuation_seconds']); new identity keys ['bell_guard'] = [1]
+shop04c_s3 A vs data/jackdaw_0.2.3/shop_baseline/shop04c_s3+ownshop: IDENTICAL (300 deals)

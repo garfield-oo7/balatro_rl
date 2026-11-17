@@ -1,0 +1,15 @@
+2026-11-09T11:17:04+08:00
+ 11:17:04 up 14:47,  1 user,  load average: 1.32, 1.25, 1.19
+governor cpu5: performance cur 3493213 kHz
+    PID PSR %CPU     ELAPSED COMMAND
+   2672   6  3.0    14:47:26 /home/lostcase/.t3/runtime/versions/0.1.1-nightly.20261020.3386/t3 serve
+   5189  13  1.9    14:47:11 /opt/helium/helium --type=renderer --crashpad-handler-pid=5044 --enable-crash-reporter=,deb --change-stack-guard-on-fork=
+ 775190  15  1.8    10:38:52 /home/lostcase/.local/bin/claude --output-format stream-json --verbose --input-format stream-json --thinking adaptive --t
+   2543  10  1.4    14:47:27 /usr/bin/gnome-shell --mode=ubuntu
+   4417   4  0.8    14:47:21 btop
+   3647  12  0.6    14:47:24 ptyxis --new-window --maximize -T btop -- env BTOP_MONITOR=1 bash -c btop; exec bash
+   3339  12  0.4    14:47:24 /bin/sh /home/lostcase/.local/bin/btop-keeper
+   2221   4  0.4    14:47:28 /usr/bin/pipewire-pulse
+   2498   6  0.3    14:47:28 /home/lostcase/personal_projects/f1-companion/backend/.venv/bin/python /home/lostcase/personal_projects/f1-companion/back
+   2036   6  0.3    14:47:28 /usr/sbin/tailscaled --state=/var/lib/tailscale/tailscaled.state --socket=/run/tailscale/tailscaled.sock --port=41641
+   1632  14  0.3    14:47:30 /usr/lib/systemd/systemd-logind

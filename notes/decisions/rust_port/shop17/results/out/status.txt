@@ -1,0 +1,9 @@
+2026-11-14T14:43:48Z start head=08adcb1 dirty=0
+2026-11-14T14:43:49Z verify-pins ok
+2026-11-14T14:43:51Z expected ok 126dba5258424159
+2026-11-14T14:43:51Z panel start workers=9 chunks=9
+2026-11-14T16:50:15Z panel workers=9 exit=0
+2026-11-14T16:50:18Z validity exit=0
+2026-11-14T16:50:21Z readout exit=0
+out/panel/results.json: OK
+2026-11-14T16:50:21Z ALLDONE (not recorded: loophole review, then shop17_check.py record --seed-offset 100000)

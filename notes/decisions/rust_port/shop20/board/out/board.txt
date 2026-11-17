@@ -1,0 +1,1361 @@
+shop20 board facts (scripts/shop20_board_facts.py). Class tables: AO-x 28 keys, AO-plus 23 , AO-both 0 , R15-x 23 , own CHIPS 20 ECON 23 SCALING 28 DECAY 6
+R15-x not in AO-x: ['j_ancient', 'j_baron', 'j_baseball', 'j_bloodstone', 'j_idol', 'j_photograph'] ; AO-x not in R15-x: ['j_caino', 'j_drivers_license', 'j_glass', 'j_hologram', 'j_lucky_cat', 'j_madness', 'j_steel_joker', 'j_stencil', 'j_throwback', 'j_vampire', 'j_yorick']
+
+======== 950000 (24 copies, AO): source data/shop19_fresh950000/shop_baseline/*+shopAO
+cells: 24; games per cell: 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000 1000
+visit index checks (events NextRound count vs runs.csv shop_visits; ao_firings ante vs the visit's event ante): {'firing_ante_eq': 235138, 'games': 24000, 'hand_phase_use_c_saturn': 1, 'hand_phase_use_other': 147, 'visits_eq_shop_visits': 24000}
+games by group (blinds beaten: die5 12-14, die6 15-17, deep 18+): {'deep': 5076, 'die5': 7190, 'die6': 6140, 'early': 5594}
+board S check (entry board of blind v+1 vs ao_firings s_after at visit v, Ante 5-6 Small/Boss rows): {'S_equal': 54557, 'keys_differ': 458, 'S_differ': 2} ; differing rows holding a ctx-dependent key: 2 of 2
+
+======== 950000 (24 copies, AO) Q1 board at entry of Ante 5 Small (entry_board, entry_dollars)
+groups by how far the game went; 950000 (24 copies, AO)
+  n: die5=7190  die6=6140  deep=5076
+  feature                                             die5        die6        deep   (mean; S and dollars also median)
+  nj                                                 4.990       5.007       5.013   median 5.0 / 5.0 / 5.0
+  dollars                                           60.555      64.973      69.036   median 63.0 / 67.0 / 71.0
+  ao_x                                               0.358       0.393       0.448
+  r15_x                                              0.379       0.440       0.472
+  any_x                                              0.399       0.454       0.485
+  x_gt1                                              0.338       0.376       0.436
+  poly                                               0.052       0.074       0.090
+  holo                                               0.277       0.371       0.353
+  foil                                               0.269       0.412       0.398
+  ao_plus                                            1.901       1.911       1.959
+  chips                                              1.406       1.577       1.627
+  econ                                               0.193       0.177       0.274
+  scaling                                            0.524       0.614       0.740
+  decay                                              0.617       0.552       0.441
+  copy                                               0.025       0.022       0.017
+  neutral                                            2.705       2.681       2.590
+  S                                                 47.404      51.896      60.322   median 38.0 / 42.0 / 47.5
+  main_level                                         1.227       1.202       1.169
+  levelups                                           0.716       0.646       0.564
+  planet_buys                                        0.626       0.567       0.503
+  joker_buys                                         7.968       8.085       7.987
+  joker_sells                                        2.629       2.738       2.620
+  rerolls                                            3.065       2.463       1.917
+  share any xMult key (AO-x | R15-x | both)        2469/7190=0.343     2368/6140=0.386     2134/5076=0.420
+  share AO-x key held                              2266/7190=0.315     2097/6140=0.342     2008/5076=0.396
+  share R15-x key held                             2356/7190=0.328     2309/6140=0.376     2084/5076=0.411
+  share an xMult joker with stored x > 1 (AO table)     2157/7190=0.300     2022/6140=0.329     1966/5076=0.387
+  share x>1 joker or polychrome                    2366/7190=0.329     2314/6140=0.377     2262/5076=0.446
+  share 5+ jokers                                  6844/7190=0.952     5959/6140=0.971     4932/5076=0.972
+  share <= 3 jokers                                  30/7190=0.004       20/6140=0.003       10/5076=0.002
+  share main hand level 1 (reconstructed)          5812/7190=0.808     5095/6140=0.830     4380/5076=0.863
+  share no Planet bought or picked before          3879/7190=0.539     3519/6140=0.573     3127/5076=0.616
+  share free slot (<5 jokers) and $>=10             293/7190=0.041      150/6140=0.024      139/5076=0.027
+  share holds a decaying joker                     3579/7190=0.498     2861/6140=0.466     1929/5076=0.380
+  share holds an econ joker                        1300/7190=0.181      993/6140=0.162     1244/5076=0.245
+  share Space Joker or Burnt Joker held (level source not counted)       28/7190=0.004        9/6140=0.001       19/5076=0.004
+
+======== 950000 (24 copies, AO) Q1 keys at Ante 5 Small: die5 vs deep
+  boards holding the key: die5 n=7190 vs deep n=5076; keys with >= 150 holders; ratio = share deep / share die5
+  most over-represented in deep
+    j_cavendish            die5    49 (0.007)  deep   277 (0.055)  ratio 8.01  [AO-x/R15-x]
+    j_stuntman             die5   174 (0.024)  deep   909 (0.179)  ratio 7.40  [chips]
+    j_bull                 die5   437 (0.061)  deep  1043 (0.205)  ratio 3.38  [chips]
+    j_bootstraps           die5   369 (0.051)  deep   690 (0.136)  ratio 2.65  [AO-plus/econ]
+    j_trousers             die5   106 (0.015)  deep   172 (0.034)  ratio 2.30  [AO-plus/scaling]
+    j_green_joker          die5   838 (0.117)  deep  1163 (0.229)  ratio 1.97  [AO-plus/scaling]
+    j_golden               die5    70 (0.010)  deep    94 (0.019)  ratio 1.90  [econ]
+    j_drunkard             die5    71 (0.010)  deep    82 (0.016)  ratio 1.64  []
+    j_crafty               die5    91 (0.013)  deep   104 (0.020)  ratio 1.62  [chips]
+    j_banner               die5  1507 (0.210)  deep  1707 (0.336)  ratio 1.60  [chips]
+    j_card_sharp           die5   506 (0.070)  deep   530 (0.104)  ratio 1.48  [AO-x/R15-x]
+    j_duo                  die5   341 (0.047)  deep   355 (0.070)  ratio 1.47  [AO-x/R15-x]
+    j_walkie_talkie        die5   144 (0.020)  deep   148 (0.029)  ratio 1.46  [chips]
+    j_ramen                die5   503 (0.070)  deep   486 (0.096)  ratio 1.37  [AO-x/R15-x/decay]
+    j_abstract             die5  1776 (0.247)  deep  1706 (0.336)  ratio 1.36  [AO-plus/scaling]
+    j_business             die5    85 (0.012)  deep    80 (0.016)  ratio 1.33  [econ]
+    j_runner               die5   145 (0.020)  deep   134 (0.026)  ratio 1.31  [chips/scaling]
+    j_faceless             die5    96 (0.013)  deep    85 (0.017)  ratio 1.25  [econ]
+  most under-represented in deep
+    j_selzer               die5   247 (0.034)  deep    72 (0.014)  ratio 0.41  [decay]
+    j_devious              die5   168 (0.023)  deep    50 (0.010)  ratio 0.42  [chips]
+    j_onyx_agate           die5   428 (0.060)  deep   145 (0.029)  ratio 0.48  []
+    j_brainstorm           die5   173 (0.024)  deep    63 (0.012)  ratio 0.52  [copy]
+    j_even_steven          die5   804 (0.112)  deep   296 (0.058)  ratio 0.52  []
+    j_crazy                die5   214 (0.030)  deep    79 (0.016)  ratio 0.52  [AO-plus]
+    j_popcorn              die5   926 (0.129)  deep   381 (0.075)  ratio 0.58  [AO-plus/decay]
+    j_scholar              die5   350 (0.049)  deep   148 (0.029)  ratio 0.60  []
+    j_sly                  die5   581 (0.081)  deep   248 (0.049)  ratio 0.60  [chips]
+    j_ice_cream            die5  1882 (0.262)  deep   805 (0.159)  ratio 0.61  [chips/decay]
+    j_lusty_joker          die5   130 (0.018)  deep    56 (0.011)  ratio 0.61  []
+    j_mad                  die5   707 (0.098)  deep   306 (0.060)  ratio 0.61  [AO-plus]
+    j_odd_todd             die5  1358 (0.189)  deep   618 (0.122)  ratio 0.64  [chips]
+    j_supernova            die5   317 (0.044)  deep   148 (0.029)  ratio 0.66  [AO-plus/scaling]
+    j_joker                die5   332 (0.046)  deep   157 (0.031)  ratio 0.67  [AO-plus]
+    j_hanging_chad         die5  1095 (0.152)  deep   521 (0.103)  ratio 0.67  []
+    j_zany                 die5   116 (0.016)  deep    56 (0.011)  ratio 0.68  [AO-plus]
+    j_smiley               die5   599 (0.083)  deep   291 (0.057)  ratio 0.69  []
+
+======== 950000 (24 copies, AO) Q1 board at entry of Ante 5 Boss (entry_board, entry_dollars)
+groups by how far the game went; 950000 (24 copies, AO)
+  n: die5=5056  die6=6140  deep=5076
+  feature                                             die5        die6        deep   (mean; S and dollars also median)
+  nj                                                 5.000       5.021       5.032   median 5.0 / 5.0 / 5.0
+  dollars                                           70.497      76.187      83.072   median 73.0 / 78.0 / 86.0
+  ao_x                                               0.383       0.422       0.511
+  r15_x                                              0.407       0.464       0.526
+  any_x                                              0.422       0.477       0.540
+  x_gt1                                              0.365       0.405       0.499
+  poly                                               0.070       0.089       0.105
+  holo                                               0.338       0.421       0.407
+  foil                                               0.321       0.460       0.421
+  ao_plus                                            1.926       1.971       2.017
+  chips                                              1.396       1.601       1.656
+  econ                                               0.218       0.190       0.286
+  scaling                                            0.572       0.636       0.765
+  decay                                              0.505       0.573       0.439
+  copy                                               0.023       0.022       0.017
+  neutral                                            2.668       2.605       2.487
+  S                                                 52.699      58.105      70.984   median 42.0 / 48.0 / 58.0
+  main_level                                         1.300       1.265       1.212
+  levelups                                           0.958       0.876       0.770
+  planet_buys                                        0.843       0.771       0.690
+  joker_buys                                         8.782       8.907       8.731
+  joker_sells                                        3.295       3.431       3.251
+  rerolls                                            4.279       3.540       2.627
+  share any xMult key (AO-x | R15-x | both)        1828/5056=0.362     2507/6140=0.408     2367/5076=0.466
+  share AO-x key held                              1689/5056=0.334     2270/6140=0.370     2283/5076=0.450
+  share R15-x key held                             1785/5056=0.353     2444/6140=0.398     2319/5076=0.457
+  share an xMult joker with stored x > 1 (AO table)     1638/5056=0.324     2194/6140=0.357     2245/5076=0.442
+  share x>1 joker or polychrome                    1843/5056=0.365     2513/6140=0.409     2559/5076=0.504
+  share 5+ jokers                                  4828/5056=0.955     6014/6140=0.979     4982/5076=0.981
+  share <= 3 jokers                                  22/5056=0.004       21/6140=0.003        5/5076=0.001
+  share main hand level 1 (reconstructed)          3805/5056=0.753     4822/6140=0.785     4228/5076=0.833
+  share no Planet bought or picked before          2312/5056=0.457     2982/6140=0.486     2714/5076=0.535
+  share free slot (<5 jokers) and $>=10             189/5056=0.037       95/6140=0.015       88/5076=0.017
+  share holds a decaying joker                     2117/5056=0.419     2892/6140=0.471     1946/5076=0.383
+  share holds an econ joker                        1030/5056=0.204     1085/6140=0.177     1311/5076=0.258
+  share Space Joker or Burnt Joker held (level source not counted)       14/5056=0.003       10/6140=0.002       18/5076=0.004
+
+======== 950000 (24 copies, AO) Q1 keys at Ante 5 Boss: die5 vs deep
+  boards holding the key: die5 n=5056 vs deep n=5076; keys with >= 150 holders; ratio = share deep / share die5
+  most over-represented in deep
+    j_cavendish            die5    41 (0.008)  deep   356 (0.070)  ratio 8.65  [AO-x/R15-x]
+    j_stuntman             die5   137 (0.027)  deep  1069 (0.211)  ratio 7.77  [chips]
+    j_bull                 die5   375 (0.074)  deep  1120 (0.221)  ratio 2.97  [chips]
+    j_bootstraps           die5   332 (0.066)  deep   768 (0.151)  ratio 2.30  [AO-plus/econ]
+    j_trousers             die5    88 (0.017)  deep   165 (0.033)  ratio 1.87  [AO-plus/scaling]
+    j_walkie_talkie        die5    77 (0.015)  deep   139 (0.027)  ratio 1.80  [chips]
+    j_green_joker          die5   661 (0.131)  deep  1164 (0.229)  ratio 1.75  [AO-plus/scaling]
+    j_duo                  die5   243 (0.048)  deep   411 (0.081)  ratio 1.68  [AO-x/R15-x]
+    j_banner               die5  1340 (0.265)  deep  1925 (0.379)  ratio 1.43  [chips]
+    j_card_sharp           die5   459 (0.091)  deep   631 (0.124)  ratio 1.37  [AO-x/R15-x]
+    j_ramen                die5   410 (0.081)  deep   563 (0.111)  ratio 1.37  [AO-x/R15-x/decay]
+    j_drunkard             die5    70 (0.014)  deep    94 (0.019)  ratio 1.34  []
+    j_crafty               die5    70 (0.014)  deep    92 (0.018)  ratio 1.31  [chips]
+    j_faceless             die5    68 (0.013)  deep    89 (0.018)  ratio 1.30  [econ]
+    j_abstract             die5  1507 (0.298)  deep  1860 (0.366)  ratio 1.23  [AO-plus/scaling]
+    j_droll                die5    84 (0.017)  deep    96 (0.019)  ratio 1.14  [AO-plus]
+    j_blue_joker           die5  1491 (0.295)  deep  1642 (0.323)  ratio 1.10  [chips]
+    j_runner               die5   111 (0.022)  deep   119 (0.023)  ratio 1.07  [chips/scaling]
+  most under-represented in deep
+    j_even_steven          die5   484 (0.096)  deep   183 (0.036)  ratio 0.38  []
+    j_onyx_agate           die5   299 (0.059)  deep   114 (0.022)  ratio 0.38  []
+    j_crazy                die5   115 (0.023)  deep    44 (0.009)  ratio 0.38  [AO-plus]
+    j_greedy_joker         die5   107 (0.021)  deep    49 (0.010)  ratio 0.46  []
+    j_odd_todd             die5   938 (0.186)  deep   465 (0.092)  ratio 0.49  [chips]
+    j_hanging_chad         die5   702 (0.139)  deep   350 (0.069)  ratio 0.50  []
+    j_gluttenous_joker     die5   151 (0.030)  deep    76 (0.015)  ratio 0.50  []
+    j_sly                  die5   296 (0.059)  deep   161 (0.032)  ratio 0.54  [chips]
+    j_smiley               die5   329 (0.065)  deep   181 (0.036)  ratio 0.55  []
+    j_devious              die5   116 (0.023)  deep    64 (0.013)  ratio 0.55  [chips]
+    j_mad                  die5   376 (0.074)  deep   216 (0.043)  ratio 0.57  [AO-plus]
+    j_brainstorm           die5   112 (0.022)  deep    67 (0.013)  ratio 0.60  [copy]
+    j_clever               die5   279 (0.055)  deep   172 (0.034)  ratio 0.61  [chips]
+    j_scholar              die5   181 (0.036)  deep   112 (0.022)  ratio 0.62  []
+    j_scary_face           die5   245 (0.048)  deep   158 (0.031)  ratio 0.64  [chips]
+    j_shoot_the_moon       die5   367 (0.073)  deep   238 (0.047)  ratio 0.65  []
+    j_jolly                die5   624 (0.123)  deep   411 (0.081)  ratio 0.66  [AO-plus]
+    j_selzer               die5    97 (0.019)  deep    64 (0.013)  ratio 0.66  [decay]
+
+======== 950000 (24 copies, AO) Q1 board at entry of Ante 6 Small (entry_board, entry_dollars)
+groups by how far the game went; 950000 (24 copies, AO)
+  n: die6=6140  deep=5076
+  feature                                             die6        deep   (mean; S and dollars also median)
+  nj                                                 5.007       5.034   median 5.0 / 5.0
+  dollars                                           82.369      91.157   median 84.0 / 94.0
+  ao_x                                               0.416       0.528
+  r15_x                                              0.456       0.542
+  any_x                                              0.471       0.557
+  x_gt1                                              0.396       0.515
+  poly                                               0.094       0.106
+  holo                                               0.430       0.426
+  foil                                               0.461       0.435
+  ao_plus                                            1.972       2.010
+  chips                                              1.593       1.672
+  econ                                               0.191       0.286
+  scaling                                            0.649       0.782
+  decay                                              0.543       0.429
+  copy                                               0.020       0.021
+  neutral                                            2.600       2.476
+  S                                                 57.980      74.460   median 48.0 / 59.5
+  main_level                                         1.313       1.235
+  levelups                                           1.010       0.854
+  planet_buys                                        0.887       0.759
+  joker_buys                                         9.178       9.002
+  joker_sells                                        3.634       3.469
+  rerolls                                            4.121       2.985
+  share any xMult key (AO-x | R15-x | both)        2472/6140=0.403     2420/5076=0.477
+  share AO-x key held                              2222/6140=0.362     2345/5076=0.462
+  share R15-x key held                             2403/6140=0.391     2376/5076=0.468
+  share an xMult joker with stored x > 1 (AO table)     2127/6140=0.346     2305/5076=0.454
+  share x>1 joker or polychrome                    2496/6140=0.407     2631/5076=0.518
+  share 5+ jokers                                  5914/6140=0.963     4952/5076=0.976
+  share <= 3 jokers                                  30/6140=0.005        4/5076=0.001
+  share main hand level 1 (reconstructed)          4637/6140=0.755     4165/5076=0.821
+  share no Planet bought or picked before          2739/6140=0.446     2582/5076=0.509
+  share free slot (<5 jokers) and $>=10             191/6140=0.031      115/5076=0.023
+  share holds a decaying joker                     2778/6140=0.452     1904/5076=0.375
+  share holds an econ joker                        1090/6140=0.178     1310/5076=0.258
+  share Space Joker or Burnt Joker held (level source not counted)       14/6140=0.002       16/5076=0.003
+
+======== 950000 (24 copies, AO) Q1 keys at Ante 6 Small: die6 vs deep
+  boards holding the key: die6 n=6140 vs deep n=5076; keys with >= 150 holders; ratio = share deep / share die6
+  most over-represented in deep
+    j_bootstraps           die6   264 (0.043)  deep   777 (0.153)  ratio 3.56  [AO-plus/econ]
+    j_stuntman             die6   435 (0.071)  deep  1101 (0.217)  ratio 3.06  [chips]
+    j_cavendish            die6   161 (0.026)  deep   381 (0.075)  ratio 2.86  [AO-x/R15-x]
+    j_bull                 die6   612 (0.100)  deep  1131 (0.223)  ratio 2.24  [chips]
+    j_green_joker          die6   736 (0.120)  deep  1175 (0.231)  ratio 1.93  [AO-plus/scaling]
+    j_trousers             die6   108 (0.018)  deep   155 (0.031)  ratio 1.74  [AO-plus/scaling]
+    j_duo                  die6   312 (0.051)  deep   437 (0.086)  ratio 1.69  [AO-x/R15-x]
+    j_walkie_talkie        die6    99 (0.016)  deep   128 (0.025)  ratio 1.56  [chips]
+    j_card_sharp           die6   578 (0.094)  deep   653 (0.129)  ratio 1.37  [AO-x/R15-x]
+    j_ramen                die6   622 (0.101)  deep   606 (0.119)  ratio 1.18  [AO-x/R15-x/decay]
+    j_supernova            die6   126 (0.021)  deep   121 (0.024)  ratio 1.16  [AO-plus/scaling]
+    j_droll                die6    93 (0.015)  deep    89 (0.018)  ratio 1.16  [AO-plus]
+    j_business             die6   105 (0.017)  deep    98 (0.019)  ratio 1.13  [econ]
+    j_gluttenous_joker     die6    82 (0.013)  deep    75 (0.015)  ratio 1.11  []
+    j_splash               die6    91 (0.015)  deep    83 (0.016)  ratio 1.10  []
+    j_crafty               die6   101 (0.016)  deep    91 (0.018)  ratio 1.09  [chips]
+    j_banner               die6  2321 (0.378)  deep  2028 (0.400)  ratio 1.06  [chips]
+    j_jolly                die6   418 (0.068)  deep   363 (0.072)  ratio 1.05  [AO-plus]
+  most under-represented in deep
+    j_clever               die6   361 (0.059)  deep   146 (0.029)  ratio 0.49  [chips]
+    j_zany                 die6   123 (0.020)  deep    51 (0.010)  ratio 0.50  [AO-plus]
+    j_8_ball               die6   109 (0.018)  deep    51 (0.010)  ratio 0.57  []
+    j_sly                  die6   283 (0.046)  deep   136 (0.027)  ratio 0.58  [chips]
+    j_greedy_joker         die6   110 (0.018)  deep    53 (0.010)  ratio 0.58  []
+    j_popcorn              die6   670 (0.109)  deep   326 (0.064)  ratio 0.59  [AO-plus/decay]
+    j_onyx_agate           die6   220 (0.036)  deep   108 (0.021)  ratio 0.59  []
+    j_odd_todd             die6   884 (0.144)  deep   445 (0.088)  ratio 0.61  [chips]
+    j_photograph           die6   110 (0.018)  deep    57 (0.011)  ratio 0.63  [R15-x]
+    j_square               die6   100 (0.016)  deep    55 (0.011)  ratio 0.67  [chips/scaling]
+    j_joker                die6   205 (0.033)  deep   113 (0.022)  ratio 0.67  [AO-plus]
+    j_scary_face           die6   235 (0.038)  deep   131 (0.026)  ratio 0.67  [chips]
+    j_selzer               die6   107 (0.017)  deep    64 (0.013)  ratio 0.72  [decay]
+    j_ice_cream            die6  1096 (0.179)  deep   656 (0.129)  ratio 0.72  [chips/decay]
+    j_fibonacci            die6   817 (0.133)  deep   491 (0.097)  ratio 0.73  []
+    j_seeing_double        die6   457 (0.074)  deep   282 (0.056)  ratio 0.75  [AO-x/R15-x]
+    j_mad                  die6   298 (0.049)  deep   184 (0.036)  ratio 0.75  [AO-plus]
+    j_devious              die6   100 (0.016)  deep    63 (0.012)  ratio 0.76  [chips]
+
+======== 950000 (24 copies, AO) Q1 board at entry of Ante 6 Boss (entry_board, entry_dollars)
+groups by how far the game went; 950000 (24 copies, AO)
+  n: die6=4047  deep=5076
+  feature                                             die6        deep   (mean; S and dollars also median)
+  nj                                                 5.008       5.068   median 5.0 / 5.0
+  dollars                                           93.347     103.772   median 95.0 / 107.0
+  ao_x                                               0.449       0.565
+  r15_x                                              0.488       0.579
+  any_x                                              0.501       0.596
+  x_gt1                                              0.430       0.551
+  poly                                               0.109       0.114
+  holo                                               0.511       0.483
+  foil                                               0.485       0.445
+  ao_plus                                            1.978       2.021
+  chips                                              1.644       1.697
+  econ                                               0.186       0.294
+  scaling                                            0.753       0.826
+  decay                                              0.442       0.409
+  copy                                               0.018       0.021
+  neutral                                            2.562       2.460
+  S                                                 63.906      84.273   median 50.5 / 67.0
+  main_level                                         1.389       1.288
+  levelups                                           1.258       1.044
+  planet_buys                                        1.092       0.922
+  joker_buys                                         9.803       9.620
+  joker_sells                                        4.154       3.972
+  rerolls                                            5.291       3.958
+  share any xMult key (AO-x | R15-x | both)        1742/4047=0.430     2584/5076=0.509
+  share AO-x key held                              1590/4047=0.393     2520/5076=0.496
+  share R15-x key held                             1711/4047=0.423     2521/5076=0.497
+  share an xMult joker with stored x > 1 (AO table)     1538/4047=0.380     2468/5076=0.486
+  share x>1 joker or polychrome                    1809/4047=0.447     2815/5076=0.555
+  share 5+ jokers                                  3890/4047=0.961     5024/5076=0.990
+  share <= 3 jokers                                  13/4047=0.003        2/5076=0.000
+  share main hand level 1 (reconstructed)          2919/4047=0.721     4003/5076=0.789
+  share no Planet bought or picked before          1568/4047=0.387     2317/5076=0.456
+  share free slot (<5 jokers) and $>=10             136/4047=0.034       45/5076=0.009
+  share holds a decaying joker                     1534/4047=0.379     1855/5076=0.365
+  share holds an econ joker                         710/4047=0.175     1352/5076=0.266
+  share Space Joker or Burnt Joker held (level source not counted)       14/4047=0.003       16/5076=0.003
+
+======== 950000 (24 copies, AO) Q1 keys at Ante 6 Boss: die6 vs deep
+  boards holding the key: die6 n=4047 vs deep n=5076; keys with >= 150 holders; ratio = share deep / share die6
+  most over-represented in deep
+    j_bootstraps           die6   177 (0.044)  deep   769 (0.151)  ratio 3.46  [AO-plus/econ]
+    j_cavendish            die6   132 (0.033)  deep   445 (0.088)  ratio 2.69  [AO-x/R15-x]
+    j_stuntman             die6   373 (0.092)  deep  1193 (0.235)  ratio 2.55  [chips]
+    j_bull                 die6   472 (0.117)  deep  1215 (0.239)  ratio 2.05  [chips]
+    j_duo                  die6   193 (0.048)  deep   408 (0.080)  ratio 1.69  [AO-x/R15-x]
+    j_green_joker          die6   574 (0.142)  deep  1192 (0.235)  ratio 1.66  [AO-plus/scaling]
+    j_trousers             die6    90 (0.022)  deep   149 (0.029)  ratio 1.32  [AO-plus/scaling]
+    j_card_sharp           die6   479 (0.118)  deep   736 (0.145)  ratio 1.23  [AO-x/R15-x]
+    j_ramen                die6   481 (0.119)  deep   701 (0.138)  ratio 1.16  [AO-x/R15-x/decay]
+    j_supernova            die6    99 (0.024)  deep   133 (0.026)  ratio 1.07  [AO-plus/scaling]
+    j_arrowhead            die6   336 (0.083)  deep   431 (0.085)  ratio 1.02  [chips]
+    j_jolly                die6   231 (0.057)  deep   293 (0.058)  ratio 1.01  [AO-plus]
+    j_business             die6    76 (0.019)  deep    94 (0.019)  ratio 0.99  [econ]
+    j_swashbuckler         die6   995 (0.246)  deep  1219 (0.240)  ratio 0.98  [AO-plus]
+    j_banner               die6  1806 (0.446)  deep  2211 (0.436)  ratio 0.98  [chips]
+    j_half                 die6  1398 (0.345)  deep  1698 (0.335)  ratio 0.97  [AO-plus]
+    j_abstract             die6  1720 (0.425)  deep  2086 (0.411)  ratio 0.97  [AO-plus/scaling]
+    j_brainstorm           die6    71 (0.018)  deep    86 (0.017)  ratio 0.97  [copy]
+  most under-represented in deep
+    j_devious              die6    96 (0.024)  deep    66 (0.013)  ratio 0.55  [chips]
+    j_sly                  die6   169 (0.042)  deep   122 (0.024)  ratio 0.58  [chips]
+    j_joker                die6   120 (0.030)  deep    89 (0.018)  ratio 0.59  [AO-plus]
+    j_clever               die6   174 (0.043)  deep   131 (0.026)  ratio 0.60  [chips]
+    j_odd_todd             die6   437 (0.108)  deep   340 (0.067)  ratio 0.62  [chips]
+    j_scary_face           die6   156 (0.039)  deep   124 (0.024)  ratio 0.63  [chips]
+    j_onyx_agate           die6   104 (0.026)  deep    84 (0.017)  ratio 0.64  []
+    j_mad                  die6   143 (0.035)  deep   131 (0.026)  ratio 0.73  [AO-plus]
+    j_seeing_double        die6   271 (0.067)  deep   253 (0.050)  ratio 0.74  [AO-x/R15-x]
+    j_splash               die6    82 (0.020)  deep    77 (0.015)  ratio 0.75  []
+    j_ice_cream            die6   472 (0.117)  deep   446 (0.088)  ratio 0.75  [chips/decay]
+    j_even_steven          die6   108 (0.027)  deep   103 (0.020)  ratio 0.76  []
+    j_hanging_chad         die6   266 (0.066)  deep   254 (0.050)  ratio 0.76  []
+    j_shoot_the_moon       die6   187 (0.046)  deep   179 (0.035)  ratio 0.76  []
+    j_egg                  die6    94 (0.023)  deep    92 (0.018)  ratio 0.78  [econ]
+    j_gluttenous_joker     die6    78 (0.019)  deep    78 (0.015)  ratio 0.80  []
+    j_misprint             die6  1119 (0.277)  deep  1146 (0.226)  ratio 0.82  [AO-plus]
+    j_fibonacci            die6   520 (0.128)  deep   543 (0.107)  ratio 0.83  []
+
+======== 950000 (24 copies, AO) Q1 hand types played in Ante 5 blinds (hands.csv, null=0 rows)
+  die5: 60360 hands
+    Pair             share 0.285  median chips 116  mult 36.0  total 4180
+    Two Pair         share 0.258  median chips 136  mult 36.0  total 4680
+    High Card        share 0.189  median chips 105  mult 30.0  total 3040
+    Straight         share 0.089  median chips 158  mult 37.0  total 5330
+    Full House       share 0.066  median chips 147  mult 39.0  total 5696
+    Three of a Kind  share 0.065  median chips 130  mult 39.0  total 4950
+    Flush            share 0.042  median chips 142  mult 38.0  total 5186
+    Four of a Kind   share 0.004  median chips 170  mult 34.0  total 5624
+  die6: 49207 hands
+    Pair             share 0.306  median chips 167  mult 42.0  total 6900
+    High Card        share 0.244  median chips 166  mult 36.0  total 5974
+    Two Pair         share 0.216  median chips 176  mult 43.0  total 7242
+    Straight         share 0.085  median chips 188  mult 43.0  total 7836
+    Three of a Kind  share 0.060  median chips 174  mult 46.0  total 7761
+    Full House       share 0.047  median chips 186  mult 47.0  total 8691
+    Flush            share 0.037  median chips 190  mult 40.5  total 7446
+    Four of a Kind   share 0.003  median chips 158  mult 55.0  total 8694
+  deep: 33654 hands
+    High Card        share 0.330  median chips 220  mult 39.0  total 8216
+    Pair             share 0.316  median chips 210  mult 46.0  total 9282
+    Two Pair         share 0.176  median chips 192  mult 48.0  total 8880
+    Straight         share 0.064  median chips 202  mult 47.0  total 9476
+    Three of a Kind  share 0.049  median chips 203  mult 50.0  total 9856
+    Flush            share 0.031  median chips 209  mult 44.9  total 9062
+    Full House       share 0.030  median chips 204  mult 49.0  total 10443
+    Four of a Kind   share 0.002  median chips 202  mult 46.0  total 11100
+
+======== 950000 (24 copies, AO) Q1 hand types played in Ante 6 blinds (hands.csv, null=0 rows)
+  die6: 53561 hands
+    Pair             share 0.339  median chips 168  mult 44.0  total 7682
+    Two Pair         share 0.226  median chips 182  mult 44.0  total 8036
+    High Card        share 0.201  median chips 154  mult 37.5  total 6392
+    Straight         share 0.077  median chips 200  mult 45.0  total 8928
+    Three of a Kind  share 0.063  median chips 178  mult 46.5  total 8288
+    Full House       share 0.052  median chips 195  mult 46.0  total 9020
+    Flush            share 0.038  median chips 194  mult 47.9  total 9024
+    Four of a Kind   share 0.004  median chips 186  mult 50.0  total 9048
+  deep: 40698 hands
+    Pair             share 0.358  median chips 238  mult 54.0  total 12716
+    High Card        share 0.289  median chips 264  mult 48.0  total 11660
+    Two Pair         share 0.173  median chips 220  mult 58.0  total 12870
+    Straight         share 0.063  median chips 249  mult 55.5  total 13735
+    Three of a Kind  share 0.049  median chips 215  mult 58.0  total 13064
+    Full House       share 0.034  median chips 242  mult 62.0  total 14521
+    Flush            share 0.032  median chips 225  mult 56.0  total 13122
+    Four of a Kind   share 0.002  median chips 236  mult 60.0  total 14160
+
+======== 950000 (24 copies, AO) Q2 main hand type (most played before the snapshot) and its reconstructed level, Ante 5 Small entry
+  die5 n=7190 main: Two Pair 0.413, High Card 0.265, Pair 0.249, Straight 0.050, Flush 0.013
+    main level (5 = 5+): L1 0.808, L2 0.161, L3 0.027, L4 0.004, L5 0.001; mean 1.23; level-ups total mean 0.72
+    main=Pair       n= 1791 mean level 1.24  level 1 share 0.792
+    main=Two Pair   n= 2969 mean level 1.35  level 1 share 0.710
+    main=High Card  n= 1906 mean level 1.04  level 1 share 0.964
+  die6 n=6140 main: High Card 0.355, Two Pair 0.341, Pair 0.251, Straight 0.039, Flush 0.007
+    main level (5 = 5+): L1 0.830, L2 0.143, L3 0.023, L4 0.002, L5 0.001; mean 1.20; level-ups total mean 0.65
+    main=Pair       n= 1544 mean level 1.26  level 1 share 0.782
+    main=Two Pair   n= 2094 mean level 1.35  level 1 share 0.711
+    main=High Card  n= 2177 mean level 1.04  level 1 share 0.970
+  deep n=5076 main: High Card 0.420, Two Pair 0.288, Pair 0.249, Straight 0.030, Flush 0.006
+    main level (5 = 5+): L1 0.863, L2 0.108, L3 0.026, L4 0.003; mean 1.17; level-ups total mean 0.56
+    main=Pair       n= 1264 mean level 1.21  level 1 share 0.831
+    main=Two Pair   n= 1460 mean level 1.36  level 1 share 0.712
+    main=High Card  n= 2134 mean level 1.02  level 1 share 0.979
+
+======== 950000 (24 copies, AO) per copy, Ante 5 Small entry: die5 vs deep (sign count over copies)
+  cell                        n die/deep    share any xMult ke     share x>1 or poly           mean jokers        median dollars              median S       mean main level      share econ joker     mean chips jokers
+  shop18c_s1+ov2+shopAO       301/196               0.37->0.46            0.34->0.48            4.86->4.87          64.00->72.00          37.00->50.00            1.32->1.23            0.19->0.30            1.37->1.57
+  shop18c_s2+ov2+shopAO       300/208               0.30->0.35            0.33->0.39            5.03->5.03          59.00->71.00          36.00->44.50            1.07->1.05            0.16->0.23            1.45->1.59
+  shop18c_s3+ov2+shopAO       270/215               0.33->0.40            0.30->0.44            5.02->5.02          57.00->67.00          36.00->47.00            1.27->1.13            0.21->0.24            1.50->1.74
+  shop18d_s1+ov2+shopAO       278/232               0.34->0.45            0.34->0.46            4.98->5.04          51.50->62.50          36.00->46.75            1.28->1.24            0.17->0.22            1.47->1.59
+  shop18d_s2+ov2+shopAO       290/231               0.33->0.45            0.34->0.49            5.00->5.06          56.00->65.00          35.50->51.00            1.13->1.09            0.14->0.27            1.49->1.63
+  shop18d_s3+ov2+shopAO       299/195               0.32->0.38            0.30->0.42            4.98->5.01          64.00->70.00          38.00->48.00            1.22->1.18            0.20->0.25            1.43->1.60
+  shop19fa_s1+ov2+shopAO      323/214               0.37->0.44            0.33->0.47            4.95->5.00          66.00->73.00          39.00->45.75            1.27->1.26            0.19->0.21            1.36->1.68
+  shop19fa_s2+ov2+shopAO      326/216               0.29->0.41            0.29->0.44            4.99->5.01          67.00->74.50          35.75->46.00            1.16->1.12            0.18->0.25            1.39->1.63
+  shop19fa_s3+ov2+shopAO      279/232               0.35->0.44            0.34->0.44            5.01->5.00          66.00->77.00          40.00->48.25            1.10->1.06            0.19->0.27            1.43->1.58
+  shop19fb_s1+ov2+shopAO      290/222               0.36->0.45            0.37->0.48            4.97->5.00          55.00->64.00          39.00->49.50            1.37->1.33            0.19->0.25            1.42->1.55
+  shop19fb_s2+ov2+shopAO      277/219               0.32->0.39            0.33->0.42            5.01->5.02          61.00->71.00          38.50->46.00            1.11->1.07            0.17->0.21            1.34->1.67
+  shop19fb_s3+ov2+shopAO      283/235               0.39->0.41            0.37->0.46            5.02->5.03          57.00->67.00          40.00->50.00            1.11->1.11            0.22->0.26            1.35->1.58
+  shop19fc_s1+ov2+shopAO      340/179               0.29->0.44            0.29->0.47            4.98->4.98          68.00->72.00          36.24->48.00            1.30->1.28            0.20->0.28            1.43->1.60
+  shop19fc_s2+ov2+shopAO      341/178               0.30->0.39            0.28->0.44            4.99->4.98          76.00->78.50          35.25->47.75            1.15->1.11            0.15->0.30            1.44->1.60
+  shop19fc_s3+ov2+shopAO      278/215               0.35->0.41            0.31->0.41            5.01->5.04          65.00->74.00          39.00->46.50            1.29->1.26            0.19->0.25            1.29->1.67
+  shop19ra_s1+ov2+shopAO      299/213               0.36->0.46            0.34->0.45            4.91->5.00          55.00->68.00          36.50->47.50            1.31->1.13            0.17->0.19            1.45->1.64
+  shop19ra_s2+ov2+shopAO      304/211               0.33->0.41            0.31->0.45            5.03->5.03          67.00->75.00          38.70->49.00            1.24->1.12            0.18->0.23            1.36->1.61
+  shop19ra_s3+ov2+shopAO      303/216               0.36->0.41            0.33->0.45            5.01->5.04          59.00->69.00          37.00->47.00            1.21->1.12            0.19->0.25            1.44->1.69
+  shop19rb_s1+ov2+shopAO      286/222               0.39->0.47            0.37->0.48            4.96->5.00          60.00->69.50          39.00->48.00            1.37->1.26            0.20->0.19            1.37->1.51
+  shop19rb_s2+ov2+shopAO      287/211               0.31->0.40            0.31->0.44            4.99->5.03          65.00->73.00          36.00->44.00            1.21->1.22            0.13->0.26            1.51->1.66
+  shop19rb_s3+ov2+shopAO      305/209               0.36->0.43            0.33->0.44            5.02->5.04          65.00->73.00          38.00->48.00            1.28->1.26            0.16->0.26            1.44->1.70
+  shop19rc_s1+ov2+shopAO      319/195               0.39->0.46            0.37->0.47            4.98->5.01          58.00->70.00          41.50->48.00            1.34->1.26            0.19->0.24            1.31->1.55
+  shop19rc_s2+ov2+shopAO      294/225               0.36->0.37            0.36->0.40            5.03->5.02          58.00->70.00          38.00->47.00            1.18->1.12            0.16->0.24            1.40->1.72
+  shop19rc_s3+ov2+shopAO      318/187               0.38->0.42            0.34->0.41            5.03->5.02          70.50->76.00          39.00->45.00            1.15->1.09            0.20->0.24            1.33->1.72
+  sign counts: {'mean chips jokers: deep>die': 24, 'mean jokers: deep<die': 5, 'mean jokers: deep>die': 19, 'mean main level: deep<die': 23, 'mean main level: deep>die': 1, 'median S: deep>die': 24, 'median dollars: deep>die': 24, 'share any xMult key: deep>die': 24, 'share econ joker: deep<die': 1, 'share econ joker: deep>die': 23, 'share x>1 or poly: deep>die': 24}
+
+======== 950000 (24 copies, AO) per copy, Ante 6 Small entry: die6 vs deep (sign count over copies)
+  cell                        n die/deep    share any xMult ke     share x>1 or poly           mean jokers        median dollars              median S       mean main level      share econ joker     mean chips jokers
+  shop18c_s1+ov2+shopAO       262/196               0.42->0.45            0.40->0.52            4.95->4.94          92.00->97.00          46.25->61.12            1.34->1.31            0.18->0.31            1.60->1.59
+  shop18c_s2+ov2+shopAO       255/208               0.43->0.41            0.40->0.46            5.04->5.04          83.00->90.50          46.50->57.00            1.07->1.05            0.18->0.23            1.61->1.68
+  shop18c_s3+ov2+shopAO       255/215               0.44->0.45            0.44->0.51            5.05->5.02          84.00->94.00          48.00->59.50            1.29->1.18            0.20->0.28            1.62->1.72
+  shop18d_s1+ov2+shopAO       299/232               0.36->0.52            0.41->0.56            5.01->5.06          72.00->83.50          46.00->57.75            1.42->1.28            0.20->0.22            1.62->1.62
+  shop18d_s2+ov2+shopAO       256/231               0.40->0.51            0.40->0.55            5.01->5.07          73.50->86.00          47.00->60.50            1.13->1.14            0.16->0.29            1.59->1.69
+  shop18d_s3+ov2+shopAO       244/195               0.35->0.41            0.36->0.46            5.01->5.03          85.00->93.00          44.00->59.00            1.33->1.27            0.17->0.25            1.70->1.65
+  shop19fa_s1+ov2+shopAO      246/214               0.40->0.49            0.40->0.53            4.98->5.03          88.00->99.00          46.88->57.50            1.45->1.37            0.20->0.21            1.63->1.68
+  shop19fa_s2+ov2+shopAO      211/216               0.39->0.48            0.41->0.53            5.01->5.03          89.00->95.50          47.00->60.00            1.21->1.16            0.18->0.28            1.62->1.67
+  shop19fa_s3+ov2+shopAO      234/232               0.38->0.48            0.38->0.50            5.03->5.03          88.50->98.00          48.14->61.50            1.19->1.13            0.16->0.29            1.57->1.66
+  shop19fb_s1+ov2+shopAO      281/222               0.42->0.52            0.41->0.56            5.01->5.05          72.00->83.00          48.00->65.50            1.57->1.41            0.23->0.25            1.56->1.59
+  shop19fb_s2+ov2+shopAO      260/219               0.42->0.49            0.44->0.53            5.02->5.05          84.00->92.00          49.50->59.50            1.21->1.09            0.16->0.22            1.58->1.67
+  shop19fb_s3+ov2+shopAO      242/235               0.37->0.42            0.40->0.49            5.01->5.06          77.50->88.00          49.75->59.00            1.17->1.11            0.20->0.28            1.65->1.69
+  shop19fc_s1+ov2+shopAO      282/179               0.38->0.49            0.40->0.54            4.98->5.02          95.00->99.00          47.00->61.50            1.40->1.32            0.16->0.29            1.60->1.68
+  shop19fc_s2+ov2+shopAO      243/178               0.39->0.43            0.40->0.48            5.00->5.01        100.00->106.00          47.00->58.75            1.15->1.15            0.17->0.30            1.51->1.66
+  shop19fc_s3+ov2+shopAO      257/215               0.41->0.47            0.39->0.49            5.02->5.05          88.00->98.00          48.36->57.00            1.48->1.39            0.15->0.28            1.53->1.69
+  shop19ra_s1+ov2+shopAO      265/213               0.40->0.51            0.42->0.52            4.95->5.01          74.00->89.00          48.00->58.00            1.43->1.20            0.20->0.21            1.51->1.62
+  shop19ra_s2+ov2+shopAO      238/211               0.39->0.48            0.40->0.54            5.00->5.05          89.00->97.00          48.50->60.00            1.22->1.19            0.12->0.25            1.57->1.66
+  shop19ra_s3+ov2+shopAO      245/216               0.38->0.46            0.38->0.51            5.00->5.04          78.00->93.00          46.50->60.38            1.22->1.19            0.15->0.27            1.66->1.74
+  shop19rb_s1+ov2+shopAO      282/222               0.45->0.54            0.45->0.57            4.99->5.05          79.00->92.00          49.00->62.61            1.49->1.42            0.21->0.17            1.49->1.58
+  shop19rb_s2+ov2+shopAO      276/211               0.42->0.46            0.41->0.50            5.03->5.03          87.00->97.00          48.25->58.00            1.30->1.25            0.17->0.26            1.61->1.70
+  shop19rb_s3+ov2+shopAO      242/209               0.41->0.49            0.40->0.54            4.99->5.03          88.00->98.00          47.38->60.00            1.42->1.41            0.17->0.26            1.56->1.69
+  shop19rc_s1+ov2+shopAO      269/195               0.43->0.52            0.43->0.54            5.00->5.03          80.00->94.00          47.04->59.00            1.41->1.38            0.18->0.26            1.61->1.64
+  shop19rc_s2+ov2+shopAO      270/225               0.43->0.46            0.43->0.52            5.04->5.03          77.00->91.00          49.00->59.00            1.26->1.15            0.15->0.26            1.65->1.81
+  shop19rc_s3+ov2+shopAO      226/187               0.37->0.49            0.37->0.50            5.03->5.04         97.00->102.00          48.00->63.50            1.19->1.13            0.19->0.28            1.63->1.74
+  sign counts: {'mean chips jokers: deep<die': 2, 'mean chips jokers: deep>die': 22, 'mean jokers: deep<die': 4, 'mean jokers: deep>die': 20, 'mean main level: deep<die': 22, 'mean main level: deep>die': 2, 'median S: deep>die': 24, 'median dollars: deep>die': 24, 'share any xMult key: deep<die': 1, 'share any xMult key: deep>die': 23, 'share econ joker: deep<die': 1, 'share econ joker: deep>die': 23, 'share x>1 or poly: deep>die': 24}
+
+======== 950000 (24 copies, AO) deal luck: per deal, how many of the 24 copies reach Ante 7+
+  copies deep per deal -> deals: {0: 345, 1: 118, 2: 67, 3: 66, 4: 53, 5: 32, 6: 30, 7: 32, 8: 22, 9: 19, 10: 22, 11: 19, 12: 23, 13: 17, 14: 12, 15: 11, 16: 15, 17: 10, 18: 14, 19: 9, 20: 10, 21: 13, 22: 15, 23: 16, 24: 10}
+  share of deep games on deals where >= 1 copies go deep: 1.000
+  share of deep games on deals where >= 6 copies go deep: 0.838
+  share of deep games on deals where >= 12 copies go deep: 0.606
+  share of deep games on deals where >= 18 copies go deep: 0.361
+  deals with 0 deep copies: 345; deep games total 5076
+
+======== 950000 (24 copies, AO) within-deal contrast at Ante 5 Small entry (deals with >= 1 deep and >= 1 die5 copy)
+  any xMult key    deals 485  mean within-deal diff (deep - die5) +0.053 (+/- 0.027)  pooled diff +0.077
+  x>1 or poly      deals 485  mean within-deal diff (deep - die5) +0.075 (+/- 0.026)  pooled diff +0.117
+  jokers           deals 485  mean within-deal diff (deep - die5) +0.022 (+/- 0.025)  pooled diff +0.024
+  dollars          deals 485  mean within-deal diff (deep - die5) +1.878 (+/- 1.472)  pooled diff +8.480
+  S                deals 485  mean within-deal diff (deep - die5) +8.579 (+/- 2.244)  pooled diff +12.917
+  main level       deals 485  mean within-deal diff (deep - die5) +0.030 (+/- 0.037)  pooled diff -0.058
+  level-ups        deals 485  mean within-deal diff (deep - die5) +0.033 (+/- 0.067)  pooled diff -0.152
+  econ jokers      deals 485  mean within-deal diff (deep - die5) +0.048 (+/- 0.028)  pooled diff +0.081
+  chips jokers     deals 485  mean within-deal diff (deep - die5) +0.057 (+/- 0.052)  pooled diff +0.221
+  AO-plus jokers   deals 485  mean within-deal diff (deep - die5) +0.054 (+/- 0.052)  pooled diff +0.058
+
+======== 950000 (24 copies, AO) Q3 per-hand score by ante, cohort = games that reached Ante 6 (blinds >= 15); die6 vs deep
+  die6: games 6140
+    Ante 4: median of per-game median hand 4944; pooled median hand 4669 (q25 3100, q75 6734); median best hand per blind 6347; median target Small/Big/Boss 5000/7500/10000; Boss per-hand factor (target / entry hands / mean hand) median 0.44; Boss chips/target median 1.23
+    Ante 5: median of per-game median hand 7136; pooled median hand 6970 (q25 5145, q75 9308); median best hand per blind 9508; median target Small/Big/Boss 11000/16500/22000; Boss per-hand factor (target / entry hands / mean hand) median 0.69; Boss chips/target median 1.14
+    Ante 6: median of per-game median hand 7602; pooled median hand 7760 (q25 5550, q75 10212); median best hand per blind 10517; median target Small/Big/Boss 20000/30000/40000; Boss per-hand factor (target / entry hands / mean hand) median 1.40; Boss chips/target median 0.71
+    growth Ante 4 -> 6: median hand x1.54; Small target x4.00
+  deep: games 5076
+    Ante 4: median of per-game median hand 5850; pooled median hand 5346 (q25 3456, q75 8058); median best hand per blind 7253; median target Small/Big/Boss 5000/7500/10000; Boss per-hand factor (target / entry hands / mean hand) median 0.37; Boss chips/target median 1.29
+    Ante 5: median of per-game median hand 9386; pooled median hand 8928 (q25 6237, q75 12474); median best hand per blind 12001; median target Small/Big/Boss 11000/16500/22000; Boss per-hand factor (target / entry hands / mean hand) median 0.50; Boss chips/target median 1.21
+    Ante 6: median of per-game median hand 13016; pooled median hand 12600 (q25 9636, q75 16628); median best hand per blind 16600; median target Small/Big/Boss 20000/30000/40000; Boss per-hand factor (target / entry hands / mean hand) median 0.69; Boss chips/target median 1.15
+    growth Ante 4 -> 6: median hand x2.22; Small target x4.00
+
+======== 950000 (24 copies, AO) Q3b per-hand score Ante 4 -> 5, cohort = games that reached Ante 5 (blinds >= 12): die5 / die6 / deep
+  die5: games 7190; median per-game median hand Ante 4 4061, Ante 5 4422; growth x1.09
+  die6: games 6140; median per-game median hand Ante 4 4944, Ante 5 7136; growth x1.44
+  deep: games 5076; median per-game median hand Ante 4 5850, Ante 5 9386; growth x1.60
+
+======== 910000 shop13c AO: source data/shop17_confirm910000/shop_baseline/shop13c_s?+ov2+shopAO
+cells: 3; games per cell: 300 300 300
+visit index checks (events NextRound count vs runs.csv shop_visits; ao_firings ante vs the visit's event ante): {'firing_ante_eq': 8583, 'games': 900, 'hand_phase_use_other': 2, 'visits_eq_shop_visits': 900}
+games by group (blinds beaten: die5 12-14, die6 15-17, deep 18+): {'deep': 178, 'die5': 281, 'die6': 230, 'early': 211}
+board S check (entry board of blind v+1 vs ao_firings s_after at visit v, Ante 5-6 Small/Boss rows): {'S_equal': 2034, 'keys_differ': 11} ; differing rows holding a ctx-dependent key: 0 of 0
+
+======== 910000 shop13c AO Q1 board at entry of Ante 5 Small (entry_board, entry_dollars)
+groups by how far the game went; 910000 shop13c AO
+  n: die5=281  die6=230  deep=178
+  feature                                             die5        die6        deep   (mean; S and dollars also median)
+  nj                                                 5.021       5.035       5.084   median 5.0 / 5.0 / 5.0
+  dollars                                           54.730      61.774      62.101   median 55.0 / 63.0 / 62.0
+  ao_x                                               0.338       0.335       0.551
+  r15_x                                              0.359       0.352       0.556
+  any_x                                              0.384       0.383       0.590
+  x_gt1                                              0.320       0.296       0.534
+  poly                                               0.046       0.057       0.152
+  holo                                               0.377       0.387       0.539
+  foil                                               0.413       0.504       0.404
+  ao_plus                                            1.900       1.952       1.904
+  chips                                              1.381       1.578       1.511
+  econ                                               0.164       0.174       0.197
+  scaling                                            0.552       0.583       0.702
+  decay                                              0.609       0.600       0.500
+  copy                                               0.025       0.026       0.022
+  neutral                                            2.758       2.722       2.607
+  S                                                 45.752      50.532      70.801   median 38.2 / 39.0 / 55.0
+  main_level                                         1.331       1.330       1.331
+  levelups                                           0.989       0.865       0.921
+  planet_buys                                        0.786       0.713       0.803
+  joker_buys                                         7.687       7.809       7.972
+  joker_sells                                        2.384       2.435       2.483
+  rerolls                                            3.669       3.083       2.539
+  share any xMult key (AO-x | R15-x | both)           95/281=0.338        76/230=0.330        89/178=0.500
+  share AO-x key held                                 83/281=0.295        66/230=0.287        84/178=0.472
+  share R15-x key held                                90/281=0.320        73/230=0.317        85/178=0.478
+  share an xMult joker with stored x > 1 (AO table)        79/281=0.281        61/230=0.265        83/178=0.466
+  share x>1 joker or polychrome                       86/281=0.306        69/230=0.300        98/178=0.551
+  share 5+ jokers                                    275/281=0.979       223/230=0.970       176/178=0.989
+  share <= 3 jokers                                    0/281=0.000         0/230=0.000         0/178=0.000
+  share main hand level 1 (reconstructed)            205/281=0.730       175/230=0.761       140/178=0.787
+  share no Planet bought or picked before            124/281=0.441       117/230=0.509        81/178=0.455
+  share free slot (<5 jokers) and $>=10                5/281=0.018         6/230=0.026         0/178=0.000
+  share holds a decaying joker                       144/281=0.512       116/230=0.504        73/178=0.410
+  share holds an econ joker                           42/281=0.149        34/230=0.148        31/178=0.174
+  share Space Joker or Burnt Joker held (level source not counted)         0/281=0.000         4/230=0.017         4/178=0.022
+
+======== 910000 shop13c AO Q1 keys at Ante 5 Small: die5 vs deep
+  boards holding the key: die5 n=281 vs deep n=178; keys with >= 40 holders; ratio = share deep / share die5
+  most over-represented in deep
+    j_green_joker          die5    24 (0.085)  deep    39 (0.219)  ratio 2.57  [AO-plus/scaling]
+    j_bull                 die5    20 (0.071)  deep    32 (0.180)  ratio 2.53  [chips]
+    j_ramen                die5    23 (0.082)  deep    27 (0.152)  ratio 1.85  [AO-x/R15-x/decay]
+    j_card_sharp           die5    19 (0.068)  deep    22 (0.124)  ratio 1.83  [AO-x/R15-x]
+    j_banner               die5    60 (0.214)  deep    54 (0.303)  ratio 1.42  [chips]
+    j_scary_face           die5    23 (0.082)  deep    19 (0.107)  ratio 1.30  [chips]
+    j_abstract             die5    76 (0.270)  deep    61 (0.343)  ratio 1.27  [AO-plus/scaling]
+    j_blue_joker           die5    64 (0.228)  deep    44 (0.247)  ratio 1.09  [chips]
+    j_half                 die5    83 (0.295)  deep    56 (0.315)  ratio 1.07  [AO-plus]
+    j_popcorn              die5    26 (0.093)  deep    17 (0.096)  ratio 1.03  [AO-plus/decay]
+    j_even_steven          die5    26 (0.093)  deep    17 (0.096)  ratio 1.03  []
+    j_swashbuckler         die5    72 (0.256)  deep    41 (0.230)  ratio 0.90  [AO-plus]
+    j_odd_todd             die5    42 (0.149)  deep    21 (0.118)  ratio 0.79  [chips]
+    j_jolly                die5    39 (0.139)  deep    18 (0.101)  ratio 0.73  [AO-plus]
+    j_raised_fist          die5    59 (0.210)  deep    27 (0.152)  ratio 0.72  []
+    j_gros_michel          die5    40 (0.142)  deep    18 (0.101)  ratio 0.71  [AO-plus/decay]
+    j_misprint             die5    63 (0.224)  deep    26 (0.146)  ratio 0.65  [AO-plus]
+    j_ice_cream            die5    70 (0.249)  deep    25 (0.140)  ratio 0.56  [chips/decay]
+  most under-represented in deep
+    j_smiley               die5    40 (0.142)  deep     4 (0.022)  ratio 0.16  []
+    j_hanging_chad         die5    37 (0.132)  deep    13 (0.073)  ratio 0.55  []
+    j_ice_cream            die5    70 (0.249)  deep    25 (0.140)  ratio 0.56  [chips/decay]
+    j_misprint             die5    63 (0.224)  deep    26 (0.146)  ratio 0.65  [AO-plus]
+    j_gros_michel          die5    40 (0.142)  deep    18 (0.101)  ratio 0.71  [AO-plus/decay]
+    j_raised_fist          die5    59 (0.210)  deep    27 (0.152)  ratio 0.72  []
+    j_jolly                die5    39 (0.139)  deep    18 (0.101)  ratio 0.73  [AO-plus]
+    j_odd_todd             die5    42 (0.149)  deep    21 (0.118)  ratio 0.79  [chips]
+    j_swashbuckler         die5    72 (0.256)  deep    41 (0.230)  ratio 0.90  [AO-plus]
+    j_even_steven          die5    26 (0.093)  deep    17 (0.096)  ratio 1.03  []
+    j_popcorn              die5    26 (0.093)  deep    17 (0.096)  ratio 1.03  [AO-plus/decay]
+    j_half                 die5    83 (0.295)  deep    56 (0.315)  ratio 1.07  [AO-plus]
+    j_blue_joker           die5    64 (0.228)  deep    44 (0.247)  ratio 1.09  [chips]
+    j_abstract             die5    76 (0.270)  deep    61 (0.343)  ratio 1.27  [AO-plus/scaling]
+    j_scary_face           die5    23 (0.082)  deep    19 (0.107)  ratio 1.30  [chips]
+    j_banner               die5    60 (0.214)  deep    54 (0.303)  ratio 1.42  [chips]
+    j_card_sharp           die5    19 (0.068)  deep    22 (0.124)  ratio 1.83  [AO-x/R15-x]
+    j_ramen                die5    23 (0.082)  deep    27 (0.152)  ratio 1.85  [AO-x/R15-x/decay]
+
+======== 910000 shop13c AO Q1 board at entry of Ante 5 Boss (entry_board, entry_dollars)
+groups by how far the game went; 910000 shop13c AO
+  n: die5=210  die6=230  deep=178
+  feature                                             die5        die6        deep   (mean; S and dollars also median)
+  nj                                                 5.024       5.074       5.118   median 5.0 / 5.0 / 5.0
+  dollars                                           64.648      72.587      76.163   median 65.0 / 72.5 / 77.0
+  ao_x                                               0.371       0.352       0.612
+  r15_x                                              0.414       0.383       0.618
+  any_x                                              0.438       0.409       0.657
+  x_gt1                                              0.352       0.313       0.584
+  poly                                               0.038       0.057       0.152
+  holo                                               0.462       0.435       0.590
+  foil                                               0.490       0.548       0.427
+  ao_plus                                            1.929       2.035       2.006
+  chips                                              1.324       1.526       1.551
+  econ                                               0.200       0.204       0.202
+  scaling                                            0.629       0.639       0.747
+  decay                                              0.490       0.613       0.489
+  copy                                               0.024       0.026       0.028
+  neutral                                            2.700       2.661       2.472
+  S                                                 49.682      54.732      83.989   median 39.3 / 41.8 / 65.5
+  main_level                                         1.467       1.400       1.461
+  levelups                                           1.233       1.139       1.236
+  planet_buys                                        0.990       0.939       1.096
+  joker_buys                                         8.333       8.409       8.584
+  joker_sells                                        2.886       2.904       2.989
+  rerolls                                            5.152       4.330       3.455
+  share any xMult key (AO-x | R15-x | both)           79/210=0.376        79/230=0.343        93/178=0.522
+  share AO-x key held                                 67/210=0.319        69/230=0.300        88/178=0.494
+  share R15-x key held                                75/210=0.357        77/230=0.335        91/178=0.511
+  share an xMult joker with stored x > 1 (AO table)        63/210=0.300        64/230=0.278        87/178=0.489
+  share x>1 joker or polychrome                       68/210=0.324        72/230=0.313       101/178=0.567
+  share 5+ jokers                                    207/210=0.986       229/230=0.996       177/178=0.994
+  share <= 3 jokers                                    0/210=0.000         0/230=0.000         0/178=0.000
+  share main hand level 1 (reconstructed)            140/210=0.667       167/230=0.726       122/178=0.685
+  share no Planet bought or picked before             75/210=0.357       103/230=0.448        64/178=0.360
+  share free slot (<5 jokers) and $>=10                3/210=0.014         1/230=0.004         1/178=0.006
+  share holds a decaying joker                        91/210=0.433       118/230=0.513        72/178=0.404
+  share holds an econ joker                           36/210=0.171        40/230=0.174        33/178=0.185
+  share Space Joker or Burnt Joker held (level source not counted)         0/210=0.000         4/230=0.017         4/178=0.022
+
+======== 910000 shop13c AO Q1 keys at Ante 5 Boss: die5 vs deep
+  boards holding the key: die5 n=210 vs deep n=178; keys with >= 40 holders; ratio = share deep / share die5
+  most over-represented in deep
+    j_bull                 die5    16 (0.076)  deep    34 (0.191)  ratio 2.51  [chips]
+    j_green_joker          die5    23 (0.110)  deep    39 (0.219)  ratio 2.00  [AO-plus/scaling]
+    j_ramen                die5    23 (0.110)  deep    27 (0.152)  ratio 1.38  [AO-x/R15-x/decay]
+    j_banner               die5    52 (0.248)  deep    61 (0.343)  ratio 1.38  [chips]
+    j_card_sharp           die5    22 (0.105)  deep    25 (0.140)  ratio 1.34  [AO-x/R15-x]
+    j_blue_joker           die5    52 (0.248)  deep    58 (0.326)  ratio 1.32  [chips]
+    j_abstract             die5    67 (0.319)  deep    67 (0.376)  ratio 1.18  [AO-plus/scaling]
+    j_gros_michel          die5    22 (0.105)  deep    21 (0.118)  ratio 1.13  [AO-plus/decay]
+    j_half                 die5    66 (0.314)  deep    60 (0.337)  ratio 1.07  [AO-plus]
+    j_swashbuckler         die5    55 (0.262)  deep    45 (0.253)  ratio 0.97  [AO-plus]
+    j_jolly                die5    25 (0.119)  deep    20 (0.112)  ratio 0.94  [AO-plus]
+    j_odd_todd             die5    27 (0.129)  deep    19 (0.107)  ratio 0.83  [chips]
+    j_misprint             die5    49 (0.233)  deep    30 (0.169)  ratio 0.72  [AO-plus]
+    j_ice_cream            die5    42 (0.200)  deep    24 (0.135)  ratio 0.67  [chips/decay]
+    j_raised_fist          die5    47 (0.224)  deep    21 (0.118)  ratio 0.53  []
+  most under-represented in deep
+    j_raised_fist          die5    47 (0.224)  deep    21 (0.118)  ratio 0.53  []
+    j_ice_cream            die5    42 (0.200)  deep    24 (0.135)  ratio 0.67  [chips/decay]
+    j_misprint             die5    49 (0.233)  deep    30 (0.169)  ratio 0.72  [AO-plus]
+    j_odd_todd             die5    27 (0.129)  deep    19 (0.107)  ratio 0.83  [chips]
+    j_jolly                die5    25 (0.119)  deep    20 (0.112)  ratio 0.94  [AO-plus]
+    j_swashbuckler         die5    55 (0.262)  deep    45 (0.253)  ratio 0.97  [AO-plus]
+    j_half                 die5    66 (0.314)  deep    60 (0.337)  ratio 1.07  [AO-plus]
+    j_gros_michel          die5    22 (0.105)  deep    21 (0.118)  ratio 1.13  [AO-plus/decay]
+    j_abstract             die5    67 (0.319)  deep    67 (0.376)  ratio 1.18  [AO-plus/scaling]
+    j_blue_joker           die5    52 (0.248)  deep    58 (0.326)  ratio 1.32  [chips]
+    j_card_sharp           die5    22 (0.105)  deep    25 (0.140)  ratio 1.34  [AO-x/R15-x]
+    j_banner               die5    52 (0.248)  deep    61 (0.343)  ratio 1.38  [chips]
+    j_ramen                die5    23 (0.110)  deep    27 (0.152)  ratio 1.38  [AO-x/R15-x/decay]
+    j_green_joker          die5    23 (0.110)  deep    39 (0.219)  ratio 2.00  [AO-plus/scaling]
+    j_bull                 die5    16 (0.076)  deep    34 (0.191)  ratio 2.51  [chips]
+
+======== 910000 shop13c AO Q1 board at entry of Ante 6 Small (entry_board, entry_dollars)
+groups by how far the game went; 910000 shop13c AO
+  n: die6=230  deep=178
+  feature                                             die6        deep   (mean; S and dollars also median)
+  nj                                                 5.074       5.090   median 5.0 / 5.0
+  dollars                                           78.004      84.017   median 78.5 / 83.5
+  ao_x                                               0.383       0.685
+  r15_x                                              0.422       0.680
+  any_x                                              0.448       0.730
+  x_gt1                                              0.352       0.657
+  poly                                               0.057       0.152
+  holo                                               0.448       0.590
+  foil                                               0.535       0.438
+  ao_plus                                            2.026       1.955
+  chips                                              1.522       1.517
+  econ                                               0.204       0.208
+  scaling                                            0.657       0.770
+  decay                                              0.578       0.416
+  copy                                               0.026       0.028
+  neutral                                            2.639       2.421
+  S                                                 57.339      89.156   median 44.0 / 68.3
+  main_level                                         1.461       1.528
+  levelups                                           1.261       1.371
+  planet_buys                                        1.048       1.208
+  joker_buys                                         8.674       8.848
+  joker_sells                                        3.113       3.197
+  rerolls                                            4.965       3.876
+  share any xMult key (AO-x | R15-x | both)           81/230=0.352       104/178=0.584
+  share AO-x key held                                 73/230=0.317        99/178=0.556
+  share R15-x key held                                79/230=0.343       100/178=0.562
+  share an xMult joker with stored x > 1 (AO table)        70/230=0.304        98/178=0.551
+  share x>1 joker or polychrome                       78/230=0.339       112/178=0.629
+  share 5+ jokers                                    226/230=0.983       175/178=0.983
+  share <= 3 jokers                                    1/230=0.004         0/178=0.000
+  share main hand level 1 (reconstructed)            162/230=0.704       117/178=0.657
+  share no Planet bought or picked before             95/230=0.413        59/178=0.331
+  share free slot (<5 jokers) and $>=10                3/230=0.013         3/178=0.017
+  share holds a decaying joker                       113/230=0.491        64/178=0.360
+  share holds an econ joker                           40/230=0.174        34/178=0.191
+  share Space Joker or Burnt Joker held (level source not counted)         4/230=0.017         4/178=0.022
+
+======== 910000 shop13c AO Q1 keys at Ante 6 Small: die6 vs deep
+  boards holding the key: die6 n=230 vs deep n=178; keys with >= 40 holders; ratio = share deep / share die6
+  most over-represented in deep
+    j_bull                 die6    16 (0.070)  deep    33 (0.185)  ratio 2.67  [chips]
+    j_green_joker          die6    21 (0.091)  deep    39 (0.219)  ratio 2.40  [AO-plus/scaling]
+    j_ramen                die6    20 (0.087)  deep    29 (0.163)  ratio 1.87  [AO-x/R15-x/decay]
+    j_card_sharp           die6    25 (0.109)  deep    33 (0.185)  ratio 1.71  [AO-x/R15-x]
+    j_half                 die6    72 (0.313)  deep    60 (0.337)  ratio 1.08  [AO-plus]
+    j_odd_todd             die6    22 (0.096)  deep    18 (0.101)  ratio 1.06  [chips]
+    j_abstract             die6    89 (0.387)  deep    69 (0.388)  ratio 1.00  [AO-plus/scaling]
+    j_banner               die6    90 (0.391)  deep    65 (0.365)  ratio 0.93  [chips]
+    j_blue_joker           die6    89 (0.387)  deep    63 (0.354)  ratio 0.91  [chips]
+    j_swashbuckler         die6    65 (0.283)  deep    46 (0.258)  ratio 0.91  [AO-plus]
+    j_jolly                die6    30 (0.130)  deep    20 (0.112)  ratio 0.86  [AO-plus]
+    j_raised_fist          die6    37 (0.161)  deep    21 (0.118)  ratio 0.73  []
+    j_misprint             die6    57 (0.248)  deep    32 (0.180)  ratio 0.73  [AO-plus]
+    j_gros_michel          die6    39 (0.170)  deep    17 (0.096)  ratio 0.56  [AO-plus/decay]
+    j_ice_cream            die6    47 (0.204)  deep    19 (0.107)  ratio 0.52  [chips/decay]
+  most under-represented in deep
+    j_ice_cream            die6    47 (0.204)  deep    19 (0.107)  ratio 0.52  [chips/decay]
+    j_gros_michel          die6    39 (0.170)  deep    17 (0.096)  ratio 0.56  [AO-plus/decay]
+    j_misprint             die6    57 (0.248)  deep    32 (0.180)  ratio 0.73  [AO-plus]
+    j_raised_fist          die6    37 (0.161)  deep    21 (0.118)  ratio 0.73  []
+    j_jolly                die6    30 (0.130)  deep    20 (0.112)  ratio 0.86  [AO-plus]
+    j_swashbuckler         die6    65 (0.283)  deep    46 (0.258)  ratio 0.91  [AO-plus]
+    j_blue_joker           die6    89 (0.387)  deep    63 (0.354)  ratio 0.91  [chips]
+    j_banner               die6    90 (0.391)  deep    65 (0.365)  ratio 0.93  [chips]
+    j_abstract             die6    89 (0.387)  deep    69 (0.388)  ratio 1.00  [AO-plus/scaling]
+    j_odd_todd             die6    22 (0.096)  deep    18 (0.101)  ratio 1.06  [chips]
+    j_half                 die6    72 (0.313)  deep    60 (0.337)  ratio 1.08  [AO-plus]
+    j_card_sharp           die6    25 (0.109)  deep    33 (0.185)  ratio 1.71  [AO-x/R15-x]
+    j_ramen                die6    20 (0.087)  deep    29 (0.163)  ratio 1.87  [AO-x/R15-x/decay]
+    j_green_joker          die6    21 (0.091)  deep    39 (0.219)  ratio 2.40  [AO-plus/scaling]
+    j_bull                 die6    16 (0.070)  deep    33 (0.185)  ratio 2.67  [chips]
+
+======== 910000 shop13c AO Q1 board at entry of Ante 6 Boss (entry_board, entry_dollars)
+groups by how far the game went; 910000 shop13c AO
+  n: die6=152  deep=178
+  feature                                             die6        deep   (mean; S and dollars also median)
+  nj                                                 5.112       5.140   median 5.0 / 5.0
+  dollars                                           87.368      94.545   median 86.5 / 95.5
+  ao_x                                               0.414       0.742
+  r15_x                                              0.434       0.725
+  any_x                                              0.461       0.781
+  x_gt1                                              0.388       0.702
+  poly                                               0.033       0.163
+  holo                                               0.526       0.646
+  foil                                               0.579       0.427
+  ao_plus                                            2.007       1.927
+  chips                                              1.586       1.618
+  econ                                               0.178       0.208
+  scaling                                            0.691       0.815
+  decay                                              0.520       0.466
+  copy                                               0.026       0.022
+  neutral                                            2.664       2.449
+  S                                                 62.982      97.878   median 45.3 / 78.0
+  main_level                                         1.474       1.657
+  levelups                                           1.401       1.719
+  planet_buys                                        1.105       1.483
+  joker_buys                                         9.257       9.461
+  joker_sells                                        3.605       3.652
+  rerolls                                            6.132       5.208
+  share any xMult key (AO-x | R15-x | both)           58/152=0.382       116/178=0.652
+  share AO-x key held                                 54/152=0.355       111/178=0.624
+  share R15-x key held                                57/152=0.375       111/178=0.624
+  share an xMult joker with stored x > 1 (AO table)        53/152=0.349       108/178=0.607
+  share x>1 joker or polychrome                       56/152=0.368       120/178=0.674
+  share 5+ jokers                                    149/152=0.980       176/178=0.989
+  share <= 3 jokers                                    0/152=0.000         0/178=0.000
+  share main hand level 1 (reconstructed)            101/152=0.664       105/178=0.590
+  share no Planet bought or picked before             56/152=0.368        46/178=0.258
+  share free slot (<5 jokers) and $>=10                3/152=0.020         2/178=0.011
+  share holds a decaying joker                        70/152=0.461        73/178=0.410
+  share holds an econ joker                           22/152=0.145        34/178=0.191
+  share Space Joker or Burnt Joker held (level source not counted)         4/152=0.026         4/178=0.022
+
+======== 910000 shop13c AO Q1 keys at Ante 6 Boss: die6 vs deep
+  boards holding the key: die6 n=152 vs deep n=178; keys with >= 40 holders; ratio = share deep / share die6
+  most over-represented in deep
+    j_bull                 die6    11 (0.072)  deep    31 (0.174)  ratio 2.41  [chips]
+    j_stuntman             die6    14 (0.092)  deep    34 (0.191)  ratio 2.07  [chips]
+    j_ramen                die6    14 (0.092)  deep    32 (0.180)  ratio 1.95  [AO-x/R15-x/decay]
+    j_green_joker          die6    21 (0.138)  deep    39 (0.219)  ratio 1.59  [AO-plus/scaling]
+    j_card_sharp           die6    22 (0.145)  deep    32 (0.180)  ratio 1.24  [AO-x/R15-x]
+    j_half                 die6    49 (0.322)  deep    61 (0.343)  ratio 1.06  [AO-plus]
+    j_abstract             die6    61 (0.401)  deep    75 (0.421)  ratio 1.05  [AO-plus/scaling]
+    j_blue_joker           die6    62 (0.408)  deep    73 (0.410)  ratio 1.01  [chips]
+    j_ice_cream            die6    23 (0.151)  deep    24 (0.135)  ratio 0.89  [chips/decay]
+    j_swashbuckler         die6    43 (0.283)  deep    43 (0.242)  ratio 0.85  [AO-plus]
+    j_banner               die6    75 (0.493)  deep    70 (0.393)  ratio 0.80  [chips]
+    j_misprint             die6    40 (0.263)  deep    29 (0.163)  ratio 0.62  [AO-plus]
+    j_gros_michel          die6    28 (0.184)  deep    14 (0.079)  ratio 0.43  [AO-plus/decay]
+  most under-represented in deep
+    j_gros_michel          die6    28 (0.184)  deep    14 (0.079)  ratio 0.43  [AO-plus/decay]
+    j_misprint             die6    40 (0.263)  deep    29 (0.163)  ratio 0.62  [AO-plus]
+    j_banner               die6    75 (0.493)  deep    70 (0.393)  ratio 0.80  [chips]
+    j_swashbuckler         die6    43 (0.283)  deep    43 (0.242)  ratio 0.85  [AO-plus]
+    j_ice_cream            die6    23 (0.151)  deep    24 (0.135)  ratio 0.89  [chips/decay]
+    j_blue_joker           die6    62 (0.408)  deep    73 (0.410)  ratio 1.01  [chips]
+    j_abstract             die6    61 (0.401)  deep    75 (0.421)  ratio 1.05  [AO-plus/scaling]
+    j_half                 die6    49 (0.322)  deep    61 (0.343)  ratio 1.06  [AO-plus]
+    j_card_sharp           die6    22 (0.145)  deep    32 (0.180)  ratio 1.24  [AO-x/R15-x]
+    j_green_joker          die6    21 (0.138)  deep    39 (0.219)  ratio 1.59  [AO-plus/scaling]
+    j_ramen                die6    14 (0.092)  deep    32 (0.180)  ratio 1.95  [AO-x/R15-x/decay]
+    j_stuntman             die6    14 (0.092)  deep    34 (0.191)  ratio 2.07  [chips]
+    j_bull                 die6    11 (0.072)  deep    31 (0.174)  ratio 2.41  [chips]
+
+======== 910000 shop13c AO Q1 hand types played in Ante 5 blinds (hands.csv, null=0 rows)
+  die5: 2393 hands
+    Two Pair         share 0.292  median chips 158  mult 35.0  total 5200
+    Pair             share 0.278  median chips 116  mult 37.0  total 4200
+    High Card        share 0.148  median chips 110  mult 29.0  total 3160
+    Straight         share 0.100  median chips 158  mult 36.0  total 5162
+    Three of a Kind  share 0.070  median chips 128  mult 41.0  total 4708
+    Full House       share 0.058  median chips 177  mult 32.0  total 5940
+    Flush            share 0.051  median chips 161  mult 32.0  total 5264
+    Four of a Kind   share 0.002  median chips 180  mult 40.5  total 5565
+  die6: 1872 hands
+    Pair             share 0.281  median chips 182  mult 41.0  total 7020
+    Two Pair         share 0.253  median chips 182  mult 40.0  total 7094
+    High Card        share 0.216  median chips 170  mult 35.0  total 5580
+    Straight         share 0.087  median chips 200  mult 41.0  total 7848
+    Three of a Kind  share 0.060  median chips 162  mult 45.0  total 7293
+    Full House       share 0.050  median chips 185  mult 40.5  total 7572
+    Flush            share 0.047  median chips 195  mult 42.0  total 7693
+    Straight Flush   share 0.003  median chips 284  mult 31.0  total 9755
+  deep: 1173 hands
+    Pair             share 0.321  median chips 200  mult 48.0  total 10007
+    High Card        share 0.259  median chips 180  mult 42.0  total 7530
+    Two Pair         share 0.205  median chips 178  mult 53.0  total 9360
+    Straight         share 0.067  median chips 182  mult 63.0  total 10200
+    Three of a Kind  share 0.061  median chips 180  mult 65.0  total 10772
+    Full House       share 0.047  median chips 196  mult 55.0  total 10080
+    Flush            share 0.035  median chips 185  mult 50.0  total 7826
+    Four of a Kind   share 0.005  median chips 234  mult 76.5  total 16790
+
+======== 910000 shop13c AO Q1 hand types played in Ante 6 blinds (hands.csv, null=0 rows)
+  die6: 2046 hands
+    Pair             share 0.326  median chips 172  mult 40.0  total 7392
+    Two Pair         share 0.248  median chips 200  mult 42.0  total 7936
+    High Card        share 0.161  median chips 156  mult 38.0  total 6240
+    Straight         share 0.095  median chips 198  mult 41.0  total 8288
+    Three of a Kind  share 0.074  median chips 170  mult 41.0  total 7250
+    Full House       share 0.052  median chips 192  mult 44.0  total 8464
+    Flush            share 0.040  median chips 204  mult 40.0  total 7596
+    Four of a Kind   share 0.003  median chips 200  mult 43.0  total 8568
+  deep: 1433 hands
+    Pair             share 0.368  median chips 232  mult 57.0  total 13020
+    Two Pair         share 0.230  median chips 190  mult 68.0  total 12808
+    High Card        share 0.216  median chips 223  mult 47.0  total 10880
+    Straight         share 0.060  median chips 224  mult 58.5  total 12745
+    Three of a Kind  share 0.059  median chips 206  mult 62.0  total 12289
+    Full House       share 0.038  median chips 215  mult 78.0  total 15276
+    Flush            share 0.025  median chips 220  mult 62.7  total 13224
+    Four of a Kind   share 0.002  median chips 286  mult 104.0  total 32552
+
+======== 910000 shop13c AO Q2 main hand type (most played before the snapshot) and its reconstructed level, Ante 5 Small entry
+  die5 n=281 main: Two Pair 0.466, Pair 0.274, High Card 0.214, Straight 0.036, Flush 0.007
+    main level (5 = 5+): L1 0.730, L2 0.221, L3 0.039, L4 0.011; mean 1.33; level-ups total mean 0.99
+    main=Pair       n=   77 mean level 1.22  level 1 share 0.779
+    main=Two Pair   n=  131 mean level 1.53  level 1 share 0.595
+    main=High Card  n=   60 mean level 1.05  level 1 share 0.950
+  die6 n=230 main: Two Pair 0.378, Pair 0.296, High Card 0.278, Straight 0.022, Flush 0.022
+    main level (5 = 5+): L1 0.761, L2 0.165, L3 0.057, L4 0.017; mean 1.33; level-ups total mean 0.87
+    main=Pair       n=   68 mean level 1.34  level 1 share 0.750
+    main=Two Pair   n=   87 mean level 1.57  level 1 share 0.598
+    main=High Card  n=   64 mean level 1.05  level 1 share 0.953
+  deep n=178 main: Pair 0.404, High Card 0.292, Two Pair 0.270, Straight 0.034
+    main level (5 = 5+): L1 0.787, L2 0.135, L3 0.045, L4 0.028, L5 0.006; mean 1.33; level-ups total mean 0.92
+    main=Pair       n=   72 mean level 1.35  level 1 share 0.722
+    main=Two Pair   n=   48 mean level 1.65  level 1 share 0.688
+    main=High Card  n=   52 mean level 1.02  level 1 share 0.981
+
+======== 910000 shop13c AO per copy, Ante 5 Small entry: die5 vs deep (sign count over copies)
+  cell                        n die/deep    share any xMult ke     share x>1 or poly           mean jokers        median dollars              median S       mean main level      share econ joker     mean chips jokers
+  shop13c_s1+ov2+shopAO        95/63                0.33->0.57            0.29->0.56            5.02->5.06          59.00->68.00          37.00->51.00            1.47->1.51            0.15->0.13            1.35->1.41
+  shop13c_s2+ov2+shopAO       100/49                0.32->0.41            0.29->0.55            5.01->5.10          55.50->66.00          34.00->47.00            1.24->1.14            0.14->0.18            1.46->1.71
+  shop13c_s3+ov2+shopAO        86/66                0.37->0.50            0.34->0.55            5.03->5.09          50.50->55.00          42.00->61.12            1.28->1.30            0.16->0.21            1.33->1.45
+  sign counts: {'mean chips jokers: deep>die': 3, 'mean jokers: deep>die': 3, 'mean main level: deep<die': 1, 'mean main level: deep>die': 2, 'median S: deep>die': 3, 'median dollars: deep>die': 3, 'share any xMult key: deep>die': 3, 'share econ joker: deep<die': 1, 'share econ joker: deep>die': 2, 'share x>1 or poly: deep>die': 3}
+
+======== 910000 shop13c AO per copy, Ante 6 Small entry: die6 vs deep (sign count over copies)
+  cell                        n die/deep    share any xMult ke     share x>1 or poly           mean jokers        median dollars              median S       mean main level      share econ joker     mean chips jokers
+  shop13c_s1+ov2+shopAO        81/63                0.33->0.60            0.33->0.59            5.07->5.06          87.00->88.00          41.00->64.00            1.72->1.73            0.16->0.17            1.58->1.38
+  shop13c_s2+ov2+shopAO        88/49                0.38->0.57            0.36->0.67            5.09->5.04          76.00->90.00          47.25->66.00            1.24->1.22            0.17->0.16            1.47->1.73
+  shop13c_s3+ov2+shopAO        61/66                0.34->0.58            0.31->0.64            5.05->5.15          71.00->77.50          40.00->72.50            1.44->1.56            0.20->0.23            1.52->1.48
+  sign counts: {'mean chips jokers: deep<die': 2, 'mean chips jokers: deep>die': 1, 'mean jokers: deep<die': 2, 'mean jokers: deep>die': 1, 'mean main level: deep<die': 1, 'mean main level: deep>die': 2, 'median S: deep>die': 3, 'median dollars: deep>die': 3, 'share any xMult key: deep>die': 3, 'share econ joker: deep<die': 1, 'share econ joker: deep>die': 2, 'share x>1 or poly: deep>die': 3}
+
+======== 910000 shop13c AO Q3 per-hand score by ante, cohort = games that reached Ante 6 (blinds >= 15); die6 vs deep
+  die6: games 230
+    Ante 4: median of per-game median hand 5230; pooled median hand 4860 (q25 3143, q75 7000); median best hand per blind 6719; median target Small/Big/Boss 5000/7500/10000; Boss per-hand factor (target / entry hands / mean hand) median 0.42; Boss chips/target median 1.26
+    Ante 5: median of per-game median hand 7038; pooled median hand 6898 (q25 5022, q75 9226); median best hand per blind 9502; median target Small/Big/Boss 11000/16500/22000; Boss per-hand factor (target / entry hands / mean hand) median 0.71; Boss chips/target median 1.12
+    Ante 6: median of per-game median hand 7504; pooled median hand 7428 (q25 5482, q75 9789); median best hand per blind 10196; median target Small/Big/Boss 20000/30000/40000; Boss per-hand factor (target / entry hands / mean hand) median 1.35; Boss chips/target median 0.74
+    growth Ante 4 -> 6: median hand x1.43; Small target x4.00
+  deep: games 178
+    Ante 4: median of per-game median hand 5810; pooled median hand 5358 (q25 3380, q75 8528); median best hand per blind 7418; median target Small/Big/Boss 5000/7500/10000; Boss per-hand factor (target / entry hands / mean hand) median 0.35; Boss chips/target median 1.30
+    Ante 5: median of per-game median hand 9896; pooled median hand 9355 (q25 5980, q75 13200); median best hand per blind 12346; median target Small/Big/Boss 11000/16500/22000; Boss per-hand factor (target / entry hands / mean hand) median 0.50; Boss chips/target median 1.20
+    Ante 6: median of per-game median hand 12850; pooled median hand 12400 (q25 9409, q75 16800); median best hand per blind 17304; median target Small/Big/Boss 20000/30000/40000; Boss per-hand factor (target / entry hands / mean hand) median 0.70; Boss chips/target median 1.11
+    growth Ante 4 -> 6: median hand x2.21; Small target x4.00
+
+======== 910000 shop13c AO Q3b per-hand score Ante 4 -> 5, cohort = games that reached Ante 5 (blinds >= 12): die5 / die6 / deep
+  die5: games 281; median per-game median hand Ante 4 4136, Ante 5 4680; growth x1.13
+  die6: games 230; median per-game median hand Ante 4 5230, Ante 5 7038; growth x1.35
+  deep: games 178; median per-game median hand Ante 4 5810, Ante 5 9896; growth x1.70
+
+======== 910000 shop13c LH2AO: source data/shop17_confirm910000/shop_baseline/shop13c_s?+ov2+shopLH2AO
+cells: 3; games per cell: 300 300 300
+visit index checks (events NextRound count vs runs.csv shop_visits; ao_firings ante vs the visit's event ante): {'firing_ante_eq': 8920, 'games': 900, 'hand_phase_use_other': 1, 'visits_eq_shop_visits': 900}
+games by group (blinds beaten: die5 12-14, die6 15-17, deep 18+): {'deep': 212, 'die5': 226, 'die6': 251, 'early': 211}
+board S check (entry board of blind v+1 vs ao_firings s_after at visit v, Ante 5-6 Small/Boss rows): {'S_equal': 2151, 'keys_differ': 10} ; differing rows holding a ctx-dependent key: 0 of 0
+
+======== 910000 shop13c LH2AO Q1 board at entry of Ante 5 Small (entry_board, entry_dollars)
+groups by how far the game went; 910000 shop13c LH2AO
+  n: die5=226  die6=251  deep=212
+  feature                                             die5        die6        deep   (mean; S and dollars also median)
+  nj                                                 5.013       5.048       5.066   median 5.0 / 5.0 / 5.0
+  dollars                                           54.553      60.076      62.420   median 55.0 / 61.0 / 62.5
+  ao_x                                               0.327       0.327       0.538
+  r15_x                                              0.350       0.347       0.542
+  any_x                                              0.376       0.375       0.575
+  x_gt1                                              0.314       0.291       0.514
+  poly                                               0.049       0.048       0.142
+  holo                                               0.350       0.398       0.528
+  foil                                               0.372       0.474       0.476
+  ao_plus                                            1.916       1.988       1.840
+  chips                                              1.412       1.502       1.528
+  econ                                               0.142       0.199       0.184
+  scaling                                            0.549       0.618       0.637
+  decay                                              0.611       0.653       0.453
+  copy                                               0.027       0.024       0.024
+  neutral                                            2.743       2.709       2.665
+  S                                                 45.173      48.923      68.832   median 39.0 / 38.2 / 50.2
+  main_level                                         1.336       1.303       1.358
+  levelups                                           0.960       0.900       0.934
+  planet_buys                                        0.801       0.705       0.802
+  joker_buys                                         7.655       7.861       7.887
+  joker_sells                                        2.314       2.542       2.410
+  rerolls                                            3.765       3.155       2.590
+  share any xMult key (AO-x | R15-x | both)           77/226=0.341        80/251=0.319       103/212=0.486
+  share AO-x key held                                 67/226=0.296        70/251=0.279        96/212=0.453
+  share R15-x key held                                72/226=0.319        77/251=0.307        99/212=0.467
+  share an xMult joker with stored x > 1 (AO table)        64/226=0.283        65/251=0.259        94/212=0.443
+  share x>1 joker or polychrome                       71/226=0.314        72/251=0.287       110/212=0.519
+  share 5+ jokers                                    221/226=0.978       245/251=0.976       208/212=0.981
+  share <= 3 jokers                                    0/226=0.000         0/251=0.000         0/212=0.000
+  share main hand level 1 (reconstructed)            164/226=0.726       191/251=0.761       165/212=0.778
+  share no Planet bought or picked before            100/226=0.442       124/251=0.494        98/212=0.462
+  share free slot (<5 jokers) and $>=10                4/226=0.018         5/251=0.020         2/212=0.009
+  share holds a decaying joker                       113/226=0.500       139/251=0.554        81/212=0.382
+  share holds an econ joker                           31/226=0.137        41/251=0.163        35/212=0.165
+  share Space Joker or Burnt Joker held (level source not counted)         0/226=0.000         3/251=0.012         5/212=0.024
+
+======== 910000 shop13c LH2AO Q1 keys at Ante 5 Small: die5 vs deep
+  boards holding the key: die5 n=226 vs deep n=212; keys with >= 40 holders; ratio = share deep / share die5
+  most over-represented in deep
+    j_bull                 die5    15 (0.066)  deep    36 (0.170)  ratio 2.56  [chips]
+    j_green_joker          die5    21 (0.093)  deep    43 (0.203)  ratio 2.18  [AO-plus/scaling]
+    j_card_sharp           die5    16 (0.071)  deep    27 (0.127)  ratio 1.80  [AO-x/R15-x]
+    j_banner               die5    44 (0.195)  deep    63 (0.297)  ratio 1.53  [chips]
+    j_ramen                die5    18 (0.080)  deep    25 (0.118)  ratio 1.48  [AO-x/R15-x/decay]
+    j_raised_fist          die5    33 (0.146)  deep    37 (0.175)  ratio 1.20  []
+    j_blue_joker           die5    55 (0.243)  deep    61 (0.288)  ratio 1.18  [chips]
+    j_abstract             die5    58 (0.257)  deep    64 (0.302)  ratio 1.18  [AO-plus/scaling]
+    j_swashbuckler         die5    52 (0.230)  deep    51 (0.241)  ratio 1.05  [AO-plus]
+    j_half                 die5    70 (0.310)  deep    66 (0.311)  ratio 1.01  [AO-plus]
+    j_clever               die5    23 (0.102)  deep    18 (0.085)  ratio 0.83  [chips]
+    j_gros_michel          die5    32 (0.142)  deep    25 (0.118)  ratio 0.83  [AO-plus/decay]
+    j_odd_todd             die5    32 (0.142)  deep    24 (0.113)  ratio 0.80  [chips]
+    j_jolly                die5    31 (0.137)  deep    20 (0.094)  ratio 0.69  [AO-plus]
+    j_hanging_chad         die5    29 (0.128)  deep    18 (0.085)  ratio 0.66  []
+    j_scary_face           die5    26 (0.115)  deep    16 (0.075)  ratio 0.66  [chips]
+    j_misprint             die5    56 (0.248)  deep    29 (0.137)  ratio 0.55  [AO-plus]
+    j_ice_cream            die5    59 (0.261)  deep    25 (0.118)  ratio 0.45  [chips/decay]
+  most under-represented in deep
+    j_smiley               die5    30 (0.133)  deep    10 (0.047)  ratio 0.36  []
+    j_ice_cream            die5    59 (0.261)  deep    25 (0.118)  ratio 0.45  [chips/decay]
+    j_misprint             die5    56 (0.248)  deep    29 (0.137)  ratio 0.55  [AO-plus]
+    j_scary_face           die5    26 (0.115)  deep    16 (0.075)  ratio 0.66  [chips]
+    j_hanging_chad         die5    29 (0.128)  deep    18 (0.085)  ratio 0.66  []
+    j_jolly                die5    31 (0.137)  deep    20 (0.094)  ratio 0.69  [AO-plus]
+    j_odd_todd             die5    32 (0.142)  deep    24 (0.113)  ratio 0.80  [chips]
+    j_gros_michel          die5    32 (0.142)  deep    25 (0.118)  ratio 0.83  [AO-plus/decay]
+    j_clever               die5    23 (0.102)  deep    18 (0.085)  ratio 0.83  [chips]
+    j_half                 die5    70 (0.310)  deep    66 (0.311)  ratio 1.01  [AO-plus]
+    j_swashbuckler         die5    52 (0.230)  deep    51 (0.241)  ratio 1.05  [AO-plus]
+    j_abstract             die5    58 (0.257)  deep    64 (0.302)  ratio 1.18  [AO-plus/scaling]
+    j_blue_joker           die5    55 (0.243)  deep    61 (0.288)  ratio 1.18  [chips]
+    j_raised_fist          die5    33 (0.146)  deep    37 (0.175)  ratio 1.20  []
+    j_ramen                die5    18 (0.080)  deep    25 (0.118)  ratio 1.48  [AO-x/R15-x/decay]
+    j_banner               die5    44 (0.195)  deep    63 (0.297)  ratio 1.53  [chips]
+    j_card_sharp           die5    16 (0.071)  deep    27 (0.127)  ratio 1.80  [AO-x/R15-x]
+    j_green_joker          die5    21 (0.093)  deep    43 (0.203)  ratio 2.18  [AO-plus/scaling]
+
+======== 910000 shop13c LH2AO Q1 board at entry of Ante 5 Boss (entry_board, entry_dollars)
+groups by how far the game went; 910000 shop13c LH2AO
+  n: die5=179  die6=251  deep=212
+  feature                                             die5        die6        deep   (mean; S and dollars also median)
+  nj                                                 5.034       5.080       5.094   median 5.0 / 5.0 / 5.0
+  dollars                                           61.883      70.586      76.316   median 63.0 / 71.0 / 77.0
+  ao_x                                               0.369       0.347       0.594
+  r15_x                                              0.419       0.386       0.590
+  any_x                                              0.441       0.410       0.632
+  x_gt1                                              0.352       0.311       0.561
+  poly                                               0.056       0.048       0.142
+  holo                                               0.419       0.462       0.566
+  foil                                               0.436       0.514       0.509
+  ao_plus                                            2.028       2.016       1.929
+  chips                                              1.274       1.498       1.580
+  econ                                               0.162       0.235       0.189
+  scaling                                            0.620       0.669       0.689
+  decay                                              0.547       0.618       0.425
+  copy                                               0.028       0.024       0.028
+  neutral                                            2.609       2.693       2.542
+  S                                                 51.605      53.034      78.919   median 40.5 / 42.0 / 60.9
+  main_level                                         1.458       1.410       1.514
+  levelups                                           1.257       1.199       1.212
+  planet_buys                                        1.061       0.952       1.052
+  joker_buys                                         8.291       8.482       8.505
+  joker_sells                                        2.838       3.020       2.915
+  rerolls                                            5.330       4.442       3.528
+  share any xMult key (AO-x | R15-x | both)           72/179=0.402        85/251=0.339       108/212=0.509
+  share AO-x key held                                 60/179=0.335        74/251=0.295       101/212=0.476
+  share R15-x key held                                69/179=0.385        83/251=0.331       105/212=0.495
+  share an xMult joker with stored x > 1 (AO table)        57/179=0.318        69/251=0.275        99/212=0.467
+  share x>1 joker or polychrome                       61/179=0.341        76/251=0.303       115/212=0.542
+  share 5+ jokers                                    176/179=0.983       250/251=0.996       210/212=0.991
+  share <= 3 jokers                                    0/179=0.000         0/251=0.000         0/212=0.000
+  share main hand level 1 (reconstructed)            117/179=0.654       178/251=0.709       142/212=0.670
+  share no Planet bought or picked before             61/179=0.341       106/251=0.422        78/212=0.368
+  share free slot (<5 jokers) and $>=10                3/179=0.017         1/251=0.004         2/212=0.009
+  share holds a decaying joker                        84/179=0.469       131/251=0.522        78/212=0.368
+  share holds an econ joker                           27/179=0.151        48/251=0.191        37/212=0.175
+  share Space Joker or Burnt Joker held (level source not counted)         0/179=0.000         3/251=0.012         5/212=0.024
+
+======== 910000 shop13c LH2AO Q1 keys at Ante 5 Boss: die5 vs deep
+  boards holding the key: die5 n=179 vs deep n=212; keys with >= 40 holders; ratio = share deep / share die5
+  most over-represented in deep
+    j_bull                 die5    12 (0.067)  deep    37 (0.175)  ratio 2.60  [chips]
+    j_green_joker          die5    17 (0.095)  deep    43 (0.203)  ratio 2.14  [AO-plus/scaling]
+    j_banner               die5    35 (0.196)  deep    71 (0.335)  ratio 1.71  [chips]
+    j_blue_joker           die5    46 (0.257)  deep    77 (0.363)  ratio 1.41  [chips]
+    j_card_sharp           die5    18 (0.101)  deep    29 (0.137)  ratio 1.36  [AO-x/R15-x]
+    j_gros_michel          die5    19 (0.106)  deep    26 (0.123)  ratio 1.16  [AO-plus/decay]
+    j_ramen                die5    20 (0.112)  deep    27 (0.127)  ratio 1.14  [AO-x/R15-x/decay]
+    j_abstract             die5    54 (0.302)  deep    71 (0.335)  ratio 1.11  [AO-plus/scaling]
+    j_swashbuckler         die5    43 (0.240)  deep    54 (0.255)  ratio 1.06  [AO-plus]
+    j_half                 die5    59 (0.330)  deep    73 (0.344)  ratio 1.04  [AO-plus]
+    j_odd_todd             die5    21 (0.117)  deep    23 (0.108)  ratio 0.92  [chips]
+    j_raised_fist          die5    30 (0.168)  deep    31 (0.146)  ratio 0.87  []
+    j_jolly                die5    23 (0.128)  deep    23 (0.108)  ratio 0.84  [AO-plus]
+    j_misprint             die5    50 (0.279)  deep    32 (0.151)  ratio 0.54  [AO-plus]
+    j_ice_cream            die5    41 (0.229)  deep    22 (0.104)  ratio 0.45  [chips/decay]
+    j_fibonacci            die5    29 (0.162)  deep    15 (0.071)  ratio 0.44  []
+  most under-represented in deep
+    j_fibonacci            die5    29 (0.162)  deep    15 (0.071)  ratio 0.44  []
+    j_ice_cream            die5    41 (0.229)  deep    22 (0.104)  ratio 0.45  [chips/decay]
+    j_misprint             die5    50 (0.279)  deep    32 (0.151)  ratio 0.54  [AO-plus]
+    j_jolly                die5    23 (0.128)  deep    23 (0.108)  ratio 0.84  [AO-plus]
+    j_raised_fist          die5    30 (0.168)  deep    31 (0.146)  ratio 0.87  []
+    j_odd_todd             die5    21 (0.117)  deep    23 (0.108)  ratio 0.92  [chips]
+    j_half                 die5    59 (0.330)  deep    73 (0.344)  ratio 1.04  [AO-plus]
+    j_swashbuckler         die5    43 (0.240)  deep    54 (0.255)  ratio 1.06  [AO-plus]
+    j_abstract             die5    54 (0.302)  deep    71 (0.335)  ratio 1.11  [AO-plus/scaling]
+    j_ramen                die5    20 (0.112)  deep    27 (0.127)  ratio 1.14  [AO-x/R15-x/decay]
+    j_gros_michel          die5    19 (0.106)  deep    26 (0.123)  ratio 1.16  [AO-plus/decay]
+    j_card_sharp           die5    18 (0.101)  deep    29 (0.137)  ratio 1.36  [AO-x/R15-x]
+    j_blue_joker           die5    46 (0.257)  deep    77 (0.363)  ratio 1.41  [chips]
+    j_banner               die5    35 (0.196)  deep    71 (0.335)  ratio 1.71  [chips]
+    j_green_joker          die5    17 (0.095)  deep    43 (0.203)  ratio 2.14  [AO-plus/scaling]
+    j_bull                 die5    12 (0.067)  deep    37 (0.175)  ratio 2.60  [chips]
+
+======== 910000 shop13c LH2AO Q1 board at entry of Ante 6 Small (entry_board, entry_dollars)
+groups by how far the game went; 910000 shop13c LH2AO
+  n: die6=251  deep=212
+  feature                                             die6        deep   (mean; S and dollars also median)
+  nj                                                 5.084       5.066   median 5.0 / 5.0
+  dollars                                           75.920      84.722   median 75.0 / 84.5
+  ao_x                                               0.367       0.670
+  r15_x                                              0.406       0.660
+  any_x                                              0.430       0.712
+  x_gt1                                              0.339       0.637
+  poly                                               0.048       0.142
+  holo                                               0.474       0.575
+  foil                                               0.498       0.524
+  ao_plus                                            2.020       1.877
+  chips                                              1.510       1.542
+  econ                                               0.227       0.189
+  scaling                                            0.693       0.708
+  decay                                              0.598       0.387
+  copy                                               0.024       0.028
+  neutral                                            2.673       2.491
+  S                                                 55.642      84.191   median 42.0 / 64.3
+  main_level                                         1.466       1.533
+  levelups                                           1.371       1.292
+  planet_buys                                        1.088       1.123
+  joker_buys                                         8.757       8.755
+  joker_sells                                        3.251       3.123
+  rerolls                                            5.072       3.972
+  share any xMult key (AO-x | R15-x | both)           88/251=0.351       118/212=0.557
+  share AO-x key held                                 77/251=0.307       113/212=0.533
+  share R15-x key held                                86/251=0.343       113/212=0.533
+  share an xMult joker with stored x > 1 (AO table)        74/251=0.295       111/212=0.524
+  share x>1 joker or polychrome                       81/251=0.323       127/212=0.599
+  share 5+ jokers                                    247/251=0.984       207/212=0.976
+  share <= 3 jokers                                    1/251=0.004         0/212=0.000
+  share main hand level 1 (reconstructed)            170/251=0.677       138/212=0.651
+  share no Planet bought or picked before             97/251=0.386        73/212=0.344
+  share free slot (<5 jokers) and $>=10                3/251=0.012         4/212=0.019
+  share holds a decaying joker                       125/251=0.498        74/212=0.349
+  share holds an econ joker                           46/251=0.183        37/212=0.175
+  share Space Joker or Burnt Joker held (level source not counted)         4/251=0.016         5/212=0.024
+
+======== 910000 shop13c LH2AO Q1 keys at Ante 6 Small: die6 vs deep
+  boards holding the key: die6 n=251 vs deep n=212; keys with >= 40 holders; ratio = share deep / share die6
+  most over-represented in deep
+    j_stuntman             die6     7 (0.028)  deep    33 (0.156)  ratio 5.58  [chips]
+    j_green_joker          die6    21 (0.084)  deep    43 (0.203)  ratio 2.42  [AO-plus/scaling]
+    j_bull                 die6    18 (0.072)  deep    36 (0.170)  ratio 2.37  [chips]
+    j_card_sharp           die6    25 (0.100)  deep    36 (0.170)  ratio 1.70  [AO-x/R15-x]
+    j_ramen                die6    25 (0.100)  deep    29 (0.137)  ratio 1.37  [AO-x/R15-x/decay]
+    j_blue_joker           die6    83 (0.331)  deep    80 (0.377)  ratio 1.14  [chips]
+    j_half                 die6    78 (0.311)  deep    71 (0.335)  ratio 1.08  [AO-plus]
+    j_swashbuckler         die6    72 (0.287)  deep    55 (0.259)  ratio 0.90  [AO-plus]
+    j_jolly                die6    30 (0.120)  deep    22 (0.104)  ratio 0.87  [AO-plus]
+    j_banner               die6   103 (0.410)  deep    74 (0.349)  ratio 0.85  [chips]
+    j_abstract             die6   106 (0.422)  deep    73 (0.344)  ratio 0.82  [AO-plus/scaling]
+    j_odd_todd             die6    32 (0.127)  deep    21 (0.099)  ratio 0.78  [chips]
+    j_raised_fist          die6    49 (0.195)  deep    31 (0.146)  ratio 0.75  []
+    j_shoot_the_moon       die6    27 (0.108)  deep    15 (0.071)  ratio 0.66  []
+    j_misprint             die6    63 (0.251)  deep    35 (0.165)  ratio 0.66  [AO-plus]
+    j_gros_michel          die6    39 (0.155)  deep    21 (0.099)  ratio 0.64  [AO-plus/decay]
+    j_ice_cream            die6    56 (0.223)  deep    20 (0.094)  ratio 0.42  [chips/decay]
+  most under-represented in deep
+    j_ice_cream            die6    56 (0.223)  deep    20 (0.094)  ratio 0.42  [chips/decay]
+    j_gros_michel          die6    39 (0.155)  deep    21 (0.099)  ratio 0.64  [AO-plus/decay]
+    j_misprint             die6    63 (0.251)  deep    35 (0.165)  ratio 0.66  [AO-plus]
+    j_shoot_the_moon       die6    27 (0.108)  deep    15 (0.071)  ratio 0.66  []
+    j_raised_fist          die6    49 (0.195)  deep    31 (0.146)  ratio 0.75  []
+    j_odd_todd             die6    32 (0.127)  deep    21 (0.099)  ratio 0.78  [chips]
+    j_abstract             die6   106 (0.422)  deep    73 (0.344)  ratio 0.82  [AO-plus/scaling]
+    j_banner               die6   103 (0.410)  deep    74 (0.349)  ratio 0.85  [chips]
+    j_jolly                die6    30 (0.120)  deep    22 (0.104)  ratio 0.87  [AO-plus]
+    j_swashbuckler         die6    72 (0.287)  deep    55 (0.259)  ratio 0.90  [AO-plus]
+    j_half                 die6    78 (0.311)  deep    71 (0.335)  ratio 1.08  [AO-plus]
+    j_blue_joker           die6    83 (0.331)  deep    80 (0.377)  ratio 1.14  [chips]
+    j_ramen                die6    25 (0.100)  deep    29 (0.137)  ratio 1.37  [AO-x/R15-x/decay]
+    j_card_sharp           die6    25 (0.100)  deep    36 (0.170)  ratio 1.70  [AO-x/R15-x]
+    j_bull                 die6    18 (0.072)  deep    36 (0.170)  ratio 2.37  [chips]
+    j_green_joker          die6    21 (0.084)  deep    43 (0.203)  ratio 2.42  [AO-plus/scaling]
+    j_stuntman             die6     7 (0.028)  deep    33 (0.156)  ratio 5.58  [chips]
+
+======== 910000 shop13c LH2AO Q1 board at entry of Ante 6 Boss (entry_board, entry_dollars)
+groups by how far the game went; 910000 shop13c LH2AO
+  n: die6=155  deep=212
+  feature                                             die6        deep   (mean; S and dollars also median)
+  nj                                                 5.135       5.123   median 5.0 / 5.0
+  dollars                                           86.626      95.882   median 87.0 / 97.5
+  ao_x                                               0.426       0.698
+  r15_x                                              0.477       0.679
+  any_x                                              0.490       0.736
+  x_gt1                                              0.406       0.660
+  poly                                               0.039       0.160
+  holo                                               0.535       0.618
+  foil                                               0.600       0.519
+  ao_plus                                            1.948       1.892
+  chips                                              1.503       1.594
+  econ                                               0.226       0.193
+  scaling                                            0.677       0.745
+  decay                                              0.529       0.420
+  copy                                               0.032       0.024
+  neutral                                            2.729       2.509
+  S                                                 63.571      93.078   median 44.0 / 74.3
+  main_level                                         1.516       1.627
+  levelups                                           1.581       1.542
+  planet_buys                                        1.265       1.340
+  joker_buys                                         9.335       9.259
+  joker_sells                                        3.755       3.495
+  rerolls                                            6.310       5.321
+  share any xMult key (AO-x | R15-x | both)           60/155=0.387       128/212=0.604
+  share AO-x key held                                 56/155=0.361       121/212=0.571
+  share R15-x key held                                59/155=0.381       122/212=0.575
+  share an xMult joker with stored x > 1 (AO table)        54/155=0.348       118/212=0.557
+  share x>1 joker or polychrome                       57/155=0.368       132/212=0.623
+  share 5+ jokers                                    152/155=0.981       211/212=0.995
+  share <= 3 jokers                                    0/155=0.000         0/212=0.000
+  share main hand level 1 (reconstructed)             99/155=0.639       128/212=0.604
+  share no Planet bought or picked before             56/155=0.361        61/212=0.288
+  share free slot (<5 jokers) and $>=10                3/155=0.019         1/212=0.005
+  share holds a decaying joker                        72/155=0.465        79/212=0.373
+  share holds an econ joker                           28/155=0.181        37/212=0.175
+  share Space Joker or Burnt Joker held (level source not counted)         2/155=0.013         5/212=0.024
+
+======== 910000 shop13c LH2AO Q1 keys at Ante 6 Boss: die6 vs deep
+  boards holding the key: die6 n=155 vs deep n=212; keys with >= 40 holders; ratio = share deep / share die6
+  most over-represented in deep
+    j_stuntman             die6    10 (0.065)  deep    41 (0.193)  ratio 3.00  [chips]
+    j_bull                 die6    10 (0.065)  deep    36 (0.170)  ratio 2.63  [chips]
+    j_green_joker          die6    17 (0.110)  deep    44 (0.208)  ratio 1.89  [AO-plus/scaling]
+    j_card_sharp           die6    19 (0.123)  deep    37 (0.175)  ratio 1.42  [AO-x/R15-x]
+    j_ramen                die6    18 (0.116)  deep    31 (0.146)  ratio 1.26  [AO-x/R15-x/decay]
+    j_blue_joker           die6    55 (0.355)  deep    87 (0.410)  ratio 1.16  [chips]
+    j_half                 die6    54 (0.348)  deep    73 (0.344)  ratio 0.99  [AO-plus]
+    j_abstract             die6    64 (0.413)  deep    79 (0.373)  ratio 0.90  [AO-plus/scaling]
+    j_swashbuckler         die6    48 (0.310)  deep    52 (0.245)  ratio 0.79  [AO-plus]
+    j_banner               die6    74 (0.477)  deep    77 (0.363)  ratio 0.76  [chips]
+    j_gros_michel          die6    23 (0.148)  deep    21 (0.099)  ratio 0.67  [AO-plus/decay]
+    j_ice_cream            die6    27 (0.174)  deep    23 (0.108)  ratio 0.62  [chips/decay]
+    j_misprint             die6    39 (0.252)  deep    33 (0.156)  ratio 0.62  [AO-plus]
+    j_raised_fist          die6    33 (0.213)  deep    27 (0.127)  ratio 0.60  []
+  most under-represented in deep
+    j_raised_fist          die6    33 (0.213)  deep    27 (0.127)  ratio 0.60  []
+    j_misprint             die6    39 (0.252)  deep    33 (0.156)  ratio 0.62  [AO-plus]
+    j_ice_cream            die6    27 (0.174)  deep    23 (0.108)  ratio 0.62  [chips/decay]
+    j_gros_michel          die6    23 (0.148)  deep    21 (0.099)  ratio 0.67  [AO-plus/decay]
+    j_banner               die6    74 (0.477)  deep    77 (0.363)  ratio 0.76  [chips]
+    j_swashbuckler         die6    48 (0.310)  deep    52 (0.245)  ratio 0.79  [AO-plus]
+    j_abstract             die6    64 (0.413)  deep    79 (0.373)  ratio 0.90  [AO-plus/scaling]
+    j_half                 die6    54 (0.348)  deep    73 (0.344)  ratio 0.99  [AO-plus]
+    j_blue_joker           die6    55 (0.355)  deep    87 (0.410)  ratio 1.16  [chips]
+    j_ramen                die6    18 (0.116)  deep    31 (0.146)  ratio 1.26  [AO-x/R15-x/decay]
+    j_card_sharp           die6    19 (0.123)  deep    37 (0.175)  ratio 1.42  [AO-x/R15-x]
+    j_green_joker          die6    17 (0.110)  deep    44 (0.208)  ratio 1.89  [AO-plus/scaling]
+    j_bull                 die6    10 (0.065)  deep    36 (0.170)  ratio 2.63  [chips]
+    j_stuntman             die6    10 (0.065)  deep    41 (0.193)  ratio 3.00  [chips]
+
+======== 910000 shop13c LH2AO Q1 hand types played in Ante 5 blinds (hands.csv, null=0 rows)
+  die5: 1947 hands
+    Pair             share 0.300  median chips 110  mult 41.5  total 4558
+    Two Pair         share 0.247  median chips 148  mult 34.8  total 5040
+    High Card        share 0.173  median chips 96  mult 30.0  total 2542
+    Straight         share 0.089  median chips 155  mult 36.0  total 5460
+    Three of a Kind  share 0.070  median chips 126  mult 44.0  total 5412
+    Full House       share 0.060  median chips 174  mult 41.3  total 6406
+    Flush            share 0.056  median chips 133  mult 40.5  total 4960
+    Four of a Kind   share 0.004  median chips 200  mult 36.0  total 7138
+  die6: 2007 hands
+    Pair             share 0.345  median chips 155  mult 44.7  total 7144
+    Two Pair         share 0.229  median chips 194  mult 40.0  total 7140
+    High Card        share 0.198  median chips 153  mult 39.0  total 5940
+    Straight         share 0.078  median chips 197  mult 45.0  total 7748
+    Three of a Kind  share 0.049  median chips 170  mult 43.5  total 7360
+    Flush            share 0.049  median chips 240  mult 39.0  total 8560
+    Full House       share 0.047  median chips 209  mult 48.4  total 8066
+    Four of a Kind   share 0.003  median chips 289  mult 45.0  total 13005
+  deep: 1377 hands
+    Pair             share 0.371  median chips 198  mult 50.0  total 9858
+    High Card        share 0.246  median chips 181  mult 42.0  total 7533
+    Two Pair         share 0.199  median chips 190  mult 52.2  total 10506
+    Straight         share 0.060  median chips 174  mult 64.0  total 9516
+    Three of a Kind  share 0.057  median chips 212  mult 58.5  total 10847
+    Flush            share 0.038  median chips 193  mult 54.0  total 10206
+    Full House       share 0.025  median chips 202  mult 60.0  total 10705
+    Four of a Kind   share 0.004  median chips 270  mult 99.8  total 20550
+
+======== 910000 shop13c LH2AO Q1 hand types played in Ante 6 blinds (hands.csv, null=0 rows)
+  die6: 2210 hands
+    Pair             share 0.372  median chips 153  mult 45.9  total 7534
+    Two Pair         share 0.203  median chips 192  mult 45.0  total 8260
+    High Card        share 0.184  median chips 151  mult 37.4  total 5508
+    Straight         share 0.071  median chips 198  mult 41.0  total 7916
+    Three of a Kind  share 0.062  median chips 159  mult 51.5  total 7896
+    Flush            share 0.053  median chips 176  mult 43.5  total 8764
+    Full House       share 0.048  median chips 194  mult 46.0  total 8918
+    Four of a Kind   share 0.004  median chips 216  mult 51.0  total 8901
+  deep: 1721 hands
+    Pair             share 0.428  median chips 218  mult 58.0  total 13023
+    Two Pair         share 0.212  median chips 210  mult 67.0  total 13386
+    High Card        share 0.205  median chips 228  mult 49.0  total 11070
+    Straight         share 0.046  median chips 202  mult 63.0  total 12960
+    Three of a Kind  share 0.045  median chips 210  mult 58.0  total 13125
+    Flush            share 0.033  median chips 224  mult 49.7  total 11990
+    Full House       share 0.030  median chips 240  mult 78.0  total 16170
+    Four of a Kind   share 0.002  median chips 188  mult 104.0  total 17766
+
+======== 910000 shop13c LH2AO Q2 main hand type (most played before the snapshot) and its reconstructed level, Ante 5 Small entry
+  die5 n=226 main: Two Pair 0.460, Pair 0.310, High Card 0.177, Straight 0.044, Three of a Kind 0.004
+    main level (5 = 5+): L1 0.726, L2 0.221, L3 0.044, L4 0.009; mean 1.34; level-ups total mean 0.96
+    main=Pair       n=   70 mean level 1.27  level 1 share 0.757
+    main=Two Pair   n=  104 mean level 1.50  level 1 share 0.615
+    main=High Card  n=   40 mean level 1.05  level 1 share 0.950
+  die6 n=251 main: Two Pair 0.382, High Card 0.295, Pair 0.279, Flush 0.024, Straight 0.016
+    main level (5 = 5+): L1 0.761, L2 0.183, L3 0.048, L4 0.008; mean 1.30; level-ups total mean 0.90
+    main=Pair       n=   70 mean level 1.24  level 1 share 0.771
+    main=Two Pair   n=   96 mean level 1.55  level 1 share 0.604
+    main=High Card  n=   74 mean level 1.07  level 1 share 0.932
+  deep n=212 main: Pair 0.363, Two Pair 0.311, High Card 0.292, Straight 0.033
+    main level (5 = 5+): L1 0.778, L2 0.132, L3 0.047, L4 0.038, L5 0.005; mean 1.36; level-ups total mean 0.93
+    main=Pair       n=   77 mean level 1.38  level 1 share 0.727
+    main=Two Pair   n=   66 mean level 1.70  level 1 share 0.621
+    main=High Card  n=   62 mean level 1.00  level 1 share 1.000
+
+======== 910000 shop13c LH2AO per copy, Ante 5 Small entry: die5 vs deep (sign count over copies)
+  cell                        n die/deep    share any xMult ke     share x>1 or poly           mean jokers        median dollars              median S       mean main level      share econ joker     mean chips jokers
+  shop13c_s1+ov2+shopLH2AO     73/71                0.37->0.51            0.33->0.51            5.00->5.01          58.00->70.00          39.00->47.00            1.52->1.54            0.12->0.13            1.44->1.48
+  shop13c_s2+ov2+shopLH2AO     81/64                0.33->0.39            0.31->0.47            5.01->5.12          55.00->64.50          35.50->44.50            1.22->1.16            0.12->0.16            1.48->1.75
+  shop13c_s3+ov2+shopLH2AO     72/77                0.32->0.55            0.31->0.57            5.03->5.06          50.50->54.00          42.00->56.00            1.28->1.36            0.17->0.21            1.31->1.39
+  sign counts: {'mean chips jokers: deep>die': 3, 'mean jokers: deep>die': 3, 'mean main level: deep<die': 1, 'mean main level: deep>die': 2, 'median S: deep>die': 3, 'median dollars: deep>die': 3, 'share any xMult key: deep>die': 3, 'share econ joker: deep>die': 3, 'share x>1 or poly: deep>die': 3}
+
+======== 910000 shop13c LH2AO per copy, Ante 6 Small entry: die6 vs deep (sign count over copies)
+  cell                        n die/deep    share any xMult ke     share x>1 or poly           mean jokers        median dollars              median S       mean main level      share econ joker     mean chips jokers
+  shop13c_s1+ov2+shopLH2AO     95/71                0.34->0.56            0.31->0.58            5.09->5.03          80.00->93.00          39.00->61.00            1.73->1.73            0.17->0.14            1.57->1.35
+  shop13c_s2+ov2+shopLH2AO     92/64                0.38->0.50            0.37->0.58            5.07->5.08          70.00->85.50          46.25->63.00            1.28->1.25            0.21->0.16            1.43->1.78
+  shop13c_s3+ov2+shopLH2AO     64/77                0.33->0.60            0.28->0.64            5.09->5.09          75.00->77.00          43.00->71.00            1.34->1.58            0.17->0.22            1.53->1.52
+  sign counts: {'mean chips jokers: deep<die': 2, 'mean chips jokers: deep>die': 1, 'mean jokers: deep<die': 2, 'mean jokers: deep>die': 1, 'mean main level: deep<die': 1, 'mean main level: deep>die': 2, 'median S: deep>die': 3, 'median dollars: deep>die': 3, 'share any xMult key: deep>die': 3, 'share econ joker: deep<die': 2, 'share econ joker: deep>die': 1, 'share x>1 or poly: deep>die': 3}
+
+======== 910000 shop13c LH2AO Q3 per-hand score by ante, cohort = games that reached Ante 6 (blinds >= 15); die6 vs deep
+  die6: games 251
+    Ante 4: median of per-game median hand 5036; pooled median hand 4662 (q25 3018, q75 6842); median best hand per blind 6512; median target Small/Big/Boss 5000/7500/10000; Boss per-hand factor (target / entry hands / mean hand) median 0.44; Boss chips/target median 1.21
+    Ante 5: median of per-game median hand 7181; pooled median hand 7084 (q25 5438, q75 9256); median best hand per blind 9240; median target Small/Big/Boss 11000/16500/22000; Boss per-hand factor (target / entry hands / mean hand) median 0.72; Boss chips/target median 1.13
+    Ante 6: median of per-game median hand 7176; pooled median hand 7516 (q25 5220, q75 9912); median best hand per blind 10030; median target Small/Big/Boss 20000/30000/40000; Boss per-hand factor (target / entry hands / mean hand) median 1.55; Boss chips/target median 0.64
+    growth Ante 4 -> 6: median hand x1.42; Small target x4.00
+  deep: games 212
+    Ante 4: median of per-game median hand 5760; pooled median hand 5374 (q25 3331, q75 8382); median best hand per blind 7332; median target Small/Big/Boss 5000/7500/10000; Boss per-hand factor (target / entry hands / mean hand) median 0.36; Boss chips/target median 1.30
+    Ante 5: median of per-game median hand 10055; pooled median hand 9568 (q25 6555, q75 13370); median best hand per blind 12542; median target Small/Big/Boss 11000/16500/22000; Boss per-hand factor (target / entry hands / mean hand) median 0.48; Boss chips/target median 1.22
+    Ante 6: median of per-game median hand 13426; pooled median hand 12828 (q25 9620, q75 17101); median best hand per blind 17085; median target Small/Big/Boss 20000/30000/40000; Boss per-hand factor (target / entry hands / mean hand) median 0.70; Boss chips/target median 1.13
+    growth Ante 4 -> 6: median hand x2.33; Small target x4.00
+
+======== 910000 shop13c LH2AO Q3b per-hand score Ante 4 -> 5, cohort = games that reached Ante 5 (blinds >= 12): die5 / die6 / deep
+  die5: games 226; median per-game median hand Ante 4 4128, Ante 5 4673; growth x1.13
+  die6: games 251; median per-game median hand Ante 4 5036, Ante 5 7181; growth x1.43
+  deep: games 212; median per-game median hand Ante 4 5760, Ante 5 10055; growth x1.75
+
+======== 933000 AO: source notes/decisions/rust_port/shop20/facts/out/games/shop13c_s?_AO_blinds|runs.csv.gz (3 + 3 files; no boards)
+  games by group: {'deep': 91, 'die5': 132, 'die6': 123, 'early': 104}
+  Ante 5 Small entry: deep n=91 mean jokers 5.10 share 5+ 0.967 median $ 57; die5 n=132 mean jokers 4.99 share 5+ 0.962 median $ 53; die6 n=123 mean jokers 5.02 share 5+ 0.976 median $ 62
+  Ante 6 Small entry: deep n=91 mean jokers 5.16 share 5+ 0.989 median $ 79; die6 n=123 mean jokers 5.03 share 5+ 0.976 median $ 78
+  Ante 5 Boss entry: deep n=91 mean jokers 5.15 share 5+ 0.989 median $ 72; die5 n=105 mean jokers 4.99 share 5+ 0.952 median $ 60; die6 n=123 mean jokers 5.02 share 5+ 0.967 median $ 73
+  Ante 6 Boss entry: deep n=91 mean jokers 5.16 share 5+ 1.000 median $ 90; die6 n=72 mean jokers 5.06 share 5+ 0.972 median $ 84
+
+======== 933000 LH2AO: source notes/decisions/rust_port/shop20/facts/out/games/shop13c_s?_LH2AO_blinds|runs.csv.gz (3 + 3 files; no boards)
+  games by group: {'deep': 112, 'die5': 118, 'die6': 116, 'early': 104}
+  Ante 5 Small entry: deep n=112 mean jokers 5.09 share 5+ 0.964 median $ 58; die5 n=118 mean jokers 4.97 share 5+ 0.949 median $ 52; die6 n=116 mean jokers 5.03 share 5+ 0.991 median $ 62
+  Ante 6 Small entry: deep n=112 mean jokers 5.15 share 5+ 1.000 median $ 80; die6 n=116 mean jokers 5.06 share 5+ 0.991 median $ 76
+  Ante 5 Boss entry: deep n=112 mean jokers 5.14 share 5+ 0.991 median $ 72; die5 n=98 mean jokers 4.98 share 5+ 0.959 median $ 60; die6 n=116 mean jokers 5.03 share 5+ 0.983 median $ 70
+  Ante 6 Boss entry: deep n=112 mean jokers 5.14 share 5+ 1.000 median $ 90; die6 n=69 mean jokers 5.04 share 5+ 0.957 median $ 82
+
+======== 950000 (24 copies, AO) APPENDIX keys at Ante 5 Small entry: distinct deals, and the deep rate of holders vs non-holders on the same deal (all three groups; deep = reached Ante 7)
+  boards 18406 on 987 deals
+  j_cavendish        boards   450 deals   48 (deals with a deep holder   42); deep rate holders - non-holders: pooled +0.348, same deal +0.375 (+/- 0.118, 37 deals)
+  j_stuntman         boards  1444 deals  106 (deals with a deep holder   93); deep rate holders - non-holders: pooled +0.384, same deal +0.342 (+/- 0.126, 57 deals)
+  j_bull             boards  2028 deals  153 (deals with a deep holder  137); deep rate holders - non-holders: pooled +0.268, same deal +0.400 (+/- 0.066, 110 deals)
+  j_bootstraps       boards  1293 deals  111 (deals with a deep holder   90); deep rate holders - non-holders: pooled +0.277, same deal +0.293 (+/- 0.073, 96 deals)
+  j_trousers         boards   406 deals   62 (deals with a deep holder   38); deep rate holders - non-holders: pooled +0.151, same deal +0.080 (+/- 0.089, 53 deals)
+  j_green_joker      boards  2714 deals  253 (deals with a deep holder  173); deep rate holders - non-holders: pooled +0.179, same deal +0.143 (+/- 0.048, 196 deals)
+  j_banner           boards  5172 deals  359 (deals with a deep holder  228); deep rate holders - non-holders: pooled +0.075, same deal +0.065 (+/- 0.053, 163 deals)
+  j_card_sharp       boards  1520 deals  130 (deals with a deep holder   80); deep rate holders - non-holders: pooled +0.079, same deal +0.061 (+/- 0.066, 94 deals)
+  j_duo              boards   990 deals   80 (deals with a deep holder   52); deep rate holders - non-holders: pooled +0.088, same deal +0.178 (+/- 0.075, 55 deals)
+  j_ramen            boards  1511 deals  122 (deals with a deep holder   68); deep rate holders - non-holders: pooled +0.050, same deal +0.037 (+/- 0.052, 82 deals)
+  j_abstract         boards  5495 deals  375 (deals with a deep holder  231); deep rate holders - non-holders: pooled +0.049, same deal +0.058 (+/- 0.042, 195 deals)
+  j_selzer           boards   444 deals   66 (deals with a deep holder   24); deep rate holders - non-holders: pooled -0.116, same deal -0.063 (+/- 0.070, 64 deals)
+  j_devious          boards   308 deals   59 (deals with a deep holder   17); deep rate holders - non-holders: pooled -0.115, same deal -0.111 (+/- 0.097, 53 deals)
+  j_onyx_agate       boards   810 deals  103 (deals with a deep holder   40); deep rate holders - non-holders: pooled -0.101, same deal -0.061 (+/- 0.053, 92 deals)
+  j_brainstorm       boards   372 deals   57 (deals with a deep holder   25); deep rate holders - non-holders: pooled -0.109, same deal +0.008 (+/- 0.049, 55 deals)
+  j_even_steven      boards  1534 deals  244 (deals with a deep holder   95); deep rate holders - non-holders: pooled -0.090, same deal -0.042 (+/- 0.034, 231 deals)
+  j_crazy            boards   379 deals  117 (deals with a deep holder   37); deep rate holders - non-holders: pooled -0.069, same deal -0.029 (+/- 0.053, 114 deals)
+  j_popcorn          boards  2020 deals  215 (deals with a deep holder   89); deep rate holders - non-holders: pooled -0.098, same deal -0.049 (+/- 0.032, 190 deals)
+  j_ice_cream        boards  3926 deals  328 (deals with a deep holder  164); deep rate holders - non-holders: pooled -0.090, same deal -0.063 (+/- 0.034, 240 deals)
+  j_mad              boards  1486 deals  244 (deals with a deep holder   89); deep rate holders - non-holders: pooled -0.076, same deal -0.055 (+/- 0.031, 230 deals)
+  j_odd_todd         boards  3062 deals  301 (deals with a deep holder  140); deep rate holders - non-holders: pooled -0.089, same deal -0.033 (+/- 0.029, 267 deals)
+  j_hanging_chad     boards  2296 deals  273 (deals with a deep holder  119); deep rate holders - non-holders: pooled -0.056, same deal -0.048 (+/- 0.028, 246 deals)
+  j_smiley           boards  1263 deals  211 (deals with a deep holder   92); deep rate holders - non-holders: pooled -0.049, same deal -0.060 (+/- 0.033, 201 deals)

@@ -1,0 +1,3 @@
+shop03_s1 games 300 rerolls at antes 4-7 475 per game 1.58
+shop03_s2 games 300 rerolls at antes 4-7 1007 per game 3.36
+shop03_s3 games 300 rerolls at antes 4-7 1262 per game 4.21

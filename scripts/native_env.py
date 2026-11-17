@@ -1,0 +1,119 @@
+"""The run07/run10 env on the native Rust route (decision 21, `notes/decisions/rust_port/native_obs/plan.md`).
+
+`make_native_env(...)` mirrors `evaluate.make_env(honest_menu=True)` (run07, 500 actions) and
+`evaluate.make_env(honest_menu=True, discard_menu=True, actions=640)` (run10), and with `shop_actions=True` (and
+`shop_cap`) shop02/shop03's `evaluate.make_env(..., shop_actions=True)` (piece S: `obs["shop_actions"]` as
+`rust_shop_view.ShopActionsWrapper` on `jackdaw-rust-upgrade` 9a990be builds it): the same `gymnasium.spaces.Dict`
+(keys, shapes, dtypes, Box bounds) and `Discrete(A)`, with the whole stack stepped inside `balatro_native`
+(built from `native/`, see `notes/decisions/rust_port/native_obs/pieces/A.md`).
+
+Status: pieces A-E and O are merged (each proven on its fixtures, pieces/*.md); the end-to-end gates
+(G2-G9, plan.md section 10) decide whether the env may be used. The shop rows: piece S (pieces/S.md).
+
+Every array `reset`, `step` and `action_masks` return is freshly allocated (no buffer reused across calls).
+
+Usage:
+    from native_env import make_native_env
+    env = make_native_env(seed_prefix="EVAL", honest_menu=True, discard_menu=True, actions=640)
+    obs, info = env.reset(seed=785001)
+"""
+from __future__ import annotations
+
+import gymnasium as gym
+import numpy as np
+
+import balatro_native as bn
+
+STUB_PIECES: tuple[str, ...] = ()   # every piece (A-E, O) merged; integration gates in plan.md
+
+_MAX_COUNTS = [8, 5, 2, 10, 5]
+SHOP_ROWS, SHOP_FEATURES = 32, 62     # shop_view.N_ROWS, N_FEATURES
+OBS_VERSIONS = ("v1", "v2")            # public_view.OBS_VERSIONS (shop09: "v2" = native public.rs)
+_ENTITIES = [("hand_card", 8, 15), ("joker", 5, 15), ("consumable", 2, 7), ("shop_item", 10, 9), ("pack_card", 5, 15)]
+
+
+def observation_space(actions: int, discard_menu: bool, shop_rows: int | None = None,
+                      shop_swaps: bool = False) -> gym.spaces.Dict:
+    """The Python stack's observation space: CompatGymEnv's (`jd env/gymnasium_wrapper.py`) plus
+    HandSummaryWrapper's keys (`scripts/hand_features.py:209-221`), plus ShopActionsWrapper's `shop_actions`
+    (`shop_rows` rows of 62, of 63 with `shop_swaps`, shop08) when `shop_rows` is not None."""
+    s: dict[str, gym.spaces.Space] = {"global": gym.spaces.Box(-np.inf, np.inf, shape=(235,), dtype=np.float32)}
+    for name, n, w in _ENTITIES:
+        s[name] = gym.spaces.Box(-np.inf, np.inf, shape=(n, w), dtype=np.float32)
+    s["entity_counts"] = gym.spaces.Box(low=0, high=np.array(_MAX_COUNTS, dtype=np.float32), shape=(5,),
+                                        dtype=np.float32)
+    s["hand_summary"] = gym.spaces.Box(low=0.0, high=3.0, shape=(61,), dtype=np.float32)
+    s["menu"] = gym.spaces.Box(low=0.0, high=3.0, shape=(actions,), dtype=np.float32)
+    s["menu_high"] = gym.spaces.Box(low=0.0, high=3.0, shape=(actions,), dtype=np.float32)
+    s["menu_hidden"] = gym.spaces.Box(low=0.0, high=1.0, shape=(actions,), dtype=np.float32)
+    if discard_menu:
+        s["menu_discard"] = gym.spaces.Box(low=0.0, high=1.0, shape=(actions,), dtype=np.float32)
+        s["menu_discard_ratio"] = gym.spaces.Box(low=0.0, high=3.0, shape=(actions,), dtype=np.float32)
+    if shop_rows is not None:
+        s["shop_actions"] = gym.spaces.Box(low=-np.inf, high=np.inf, shape=(shop_rows, SHOP_FEATURES + int(shop_swaps)),
+                                          dtype=np.float32)
+    return gym.spaces.Dict(s)
+
+
+class NativeEnv(gym.Env):
+    """One native env. `reset(seed=None)`: a seeded reset plays game seed `str(seed)` with the table RNG
+    `default_rng(seed)`; an unseeded one plays `f"{seed_prefix}_{n}"` (n counts every reset) and keeps the RNG."""
+
+    metadata = {"render_modes": []}
+
+    def __init__(self, seed_prefix: str = "EVAL", honest_menu: bool = True, discard_menu: bool = False,
+                 actions: int = 500, max_steps: int = 600, discard_draws: int = 6, rng_seed: int | None = None,
+                 shop_actions: bool = False, shop_cap: int | None = None, shop_swaps: bool = False, *,
+                 obs_version: str = "v1"):
+        super().__init__()
+        if obs_version not in OBS_VERSIONS:
+            raise ValueError(f"obs_version must be one of {OBS_VERSIONS}, got {obs_version!r}")
+        if shop_swaps and not shop_actions:
+            raise ValueError("shop_swaps needs shop_actions (the SWAP column lives in the shop rows)")
+        if shop_swaps and (shop_cap or SHOP_ROWS) != SHOP_ROWS:   # the rule's MAX_INDEX is the head's 32 rows
+            raise ValueError("shop_swaps needs the default 32 shop rows")
+        if not honest_menu:
+            raise ValueError("only honest_menu=True (the run07/run10 envs) is ported")
+        rows = (shop_cap or SHOP_ROWS) if shop_actions else None     # evaluate.make_env: cap=shop_cap or N_ROWS
+        kw = {} if obs_version == "v1" else {"obs_version": obs_version}     # v1: the pre-shop09 call, unchanged
+        self._env = bn.NativeEnv(seed_prefix, actions, max_steps, honest_menu, discard_menu, discard_draws, rng_seed,
+                                 shop_actions, rows, shop_swaps, **kw)
+        self.observation_space = observation_space(actions, discard_menu, rows, shop_swaps)
+        self.action_space = gym.spaces.Discrete(actions)
+        self._shapes = bn.shapes(actions, discard_menu, rows, shop_swaps)
+        self.shop_swaps = shop_swaps
+        self.seed_prefix = seed_prefix
+        self.obs_version = obs_version
+
+    def reset(self, *, seed: int | None = None, options=None):
+        super().reset(seed=seed)
+        raw, info = self._env.reset(None if seed is None else int(seed))
+        return bn.as_arrays(raw, self._shapes), bn.as_info(info)
+
+    def step(self, action):
+        raw, reward, term, trunc, info = self._env.step(int(action))
+        return bn.as_arrays(raw, self._shapes), float(reward), bool(term), bool(trunc), bn.as_info(info)
+
+    def action_masks(self) -> np.ndarray:
+        return np.frombuffer(self._env.action_masks(), dtype=np.uint8).astype(bool)
+
+    def inject_snapshot(self, text: str) -> dict:
+        """G9 injection only (`notes/decisions/rust_port/native_obs/build/inject_steps.py`): `replace_state(text)` on the
+        live game, then the stack's refresh (`NativeEnv::inject_snapshot`); returns the refreshed observation."""
+        return bn.as_arrays(self._env.inject_snapshot(text), self._shapes)
+
+    def table_tuples(self) -> list:
+        return [[t, e, None if c is None else list(c)] for t, e, c in self._env.table_tuples()]
+
+    # read-outs for tests and the oracle
+    @property
+    def native(self):
+        return self._env
+
+
+def make_native_env(seed_prefix: str = "EVAL", honest_menu: bool = True, discard_menu: bool = False,
+                    actions: int = 500, max_steps: int = 600, shop_actions: bool = False,
+                    shop_cap: int | None = None, shop_swaps: bool = False, *, obs_version: str = "v1") -> NativeEnv:
+    return NativeEnv(seed_prefix=seed_prefix, honest_menu=honest_menu, discard_menu=discard_menu, actions=actions,
+                     max_steps=max_steps, shop_actions=shop_actions, shop_cap=shop_cap, shop_swaps=shop_swaps,
+                     obs_version=obs_version)

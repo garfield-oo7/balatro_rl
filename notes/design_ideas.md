@@ -87,3 +87,65 @@ versions, `data/jackdaw_*/shop_baseline/*+shopC/events.csv`, checked by GPT-6.1-
 - Phase 2: scripted shop = economy floor rules + with/without joker valuation.
 - Phase 3: synergy graph from jokers.py + learned joker embeddings as features; economy via
   the value function; BC from the scripted bot, then PPO.
+
+## Spectral cards (owner, 10 Nov 2026, round 5 Q8)
+- **The Soul: always take it** when an opened pack shows it.
+- **Black Hole is not always taken.** The owner's example: with a run built on Four of a Kind and mostly Kings
+  dealt, take Black Hole (it levels every poker hand); otherwise Immolate can be better, because it thins the deck
+  (destroys 5 random hand cards) and gives money. The example is one case, not the rule: the choice depends on the run.
+  The owner's rule of thumb, as stated: "we don't always take Black hole except when in a celestial pack or when there
+  is immoluate or soul in the spectral pack" (confirmed in round 5: Black Hole always taken from a Celestial pack; in a Spectral pack the agent decides). Other
+  good Spectral cards named by the owner: Trance (Blue Seal) and Medium (Purple Seal). Choices left open stay the agent's
+  learned decision, never a reward term.
+- **Ghost Deck for more Spectral exposure**: Spectral cards can appear in the base shop with the Ghost Deck, and it
+  starts with a Hex. A training-only exposure source; the project's target stays Red Deck, White Stake.
+
+
+## Owner's late-game buys (round 7 Q5, 11 Nov 2026)
+Asked: in Antes 4-7, holding a Pair/Two Pair board of flat jokers, which of the jokers the agent skips would you buy?
+- **Constellation: yes.**
+- **Campfire: yes, with a condition.** It needs an economy that can pay for buying and selling cards to grow it (a joker
+  when a slot is free, or consumables). It resets after each Boss, so buy and sell more aggressively early in each ante.
+- **Baseball Card: yes**, as a source of xMult (X1.5 per other uncommon joker held).
+- **Sell Ice Cream and Popcorn to make room for these: yes.**
+- **Blueprint: yes**, "one of the most powerful cards in the game, if not the most powerful". To use it the agent must
+  be able to move jokers; our wrapper masks joker swaps (since the run01 stall fix). Owner: unmask in the next pass.
+Facts behind the question: `notes/decisions/shop06_facts.md` section 1 (agent buys Constellation 0/45, Campfire 0/29,
+Baseball Card 2/33 of affordable Ante 4-7 offers; Ice Cream 92%, Popcorn 83%). Use: candidate test-time rules, teacher
+labels or features for a later pass, never reward terms.
+
+- **Gros Michel (owner, 11 Nov): a decent buy when no xMult joker is held**: when it dies (1 in 6 per round) it
+  unlocks Cavendish (X3 mult) in the shop pool (`centers.json` `yes_pool_flag: gros_michel_extinct`). The agent buys
+  Cavendish 20 of 20 times when offered late (shop06 facts F9). **Discourage Popcorn and Ice Cream** late (owner).
+
+## In-blind copy switching (owner, round 8 Q3, 11 Nov 2026)
+With Blueprint or Brainstorm, the owner moves jokers during a blind: while discarding, the copy joker copies a
+money-on-discard joker (e.g. Mail-In Rebate); before the scoring hand it is moved to copy the scoring joker. This
+needs joker swaps during `selecting_hand`, which the wrapper masks (shop-only reordering would not cover it). A
+candidate for a later pass after shop reordering; never a reward term. Recorded here because round 8 Q3 said so and it
+was missing (shop08 facts section 6).
+
+## Obelisk: build a lead, then play everything except the most-played hand (owner, 14 Nov 2026, about 18:53 SGT; recorded 69138e8e 18:54 SGT)
+"After first picking it up, if you have not just been playing just one hand the entire game, then play your most played
+hand for a bit, and then when you have a buffer of around 10 hands over the second most played hand then you stop and
+start playing all other hands, except the most played hand to get the max value out of Obelisk; this depends a little on
+when it was picked up and the distribution of the hand types played so far."
+Engine (Sol shop15 plan r1 table): Obelisk resets to x1 when the played hand type has no other visible type with at least
+its played count, else gains. Measured on the recorded shop13c panel games (awk over hands.csv / blinds.csv, shop15
+thread, descriptive): with Obelisk held the agent plays its most-played hand on 27% of hands (39% at the same antes
+without it), so it reacts somewhat; but the lead of its top hand over the second is <= 2 on 69-88% of Obelisk hands and
+>= 10 on 0-4%: it never builds the owner's buffer. Obelisk averaged about x1.5-1.65 on recorded boards. Exposure: 2-4
+games per copy hold Obelisk under AO, 13-16 under OH+AO, far below a 30-game gate, so a test-time Obelisk hand rule
+cannot be read on the 300-deal panel alone. Candidate uses: a hand-play feature (lead of the top hand type, Obelisk
+held), a teacher rule in a scenario set of Obelisk games, or an Obelisk "not fitting" filter in the buy rule. Never a
+reward term.
+Follow-up (owner, 14 Nov 2026, about 18:57 SGT; recorded 2c225b6b): the lead can be smaller, depending on the ante Obelisk is picked up in:
+"even 6-7 works in the late ante" (fewer hands left to play, so a smaller buffer lasts). Rule taken for any Obelisk
+rule or feature: the buffer scales with the hands left in the run (about 10 early, 6-7 late), not a fixed 10. Measured
+(same data, descriptive): lead >= 6 on 4% of Obelisk hands in Antes 1-5 and 5% in Ante 6+ under AO (6% / 13% under
+OH+AO): even the late-ante buffer is rarely there.
+Owner instruction (14 Nov 2026, about 18:59 SGT; recorded c27995bf): "see how it progresses in the next few rounds and if we have to fix the
+behaviour for this later on". Rule taken: every pass from shop15 on reports a descriptive Obelisk line in its readout
+(games holding Obelisk per copy; hands with Obelisk held; share that are the most-played hand vs the same antes without
+it; share with lead >= 6 and >= 10 by Antes 1-5 / 6+; Obelisk xMult on boards). Not fixed now; if after a few passes the
+agent still never builds the lead, a fix (input, teacher scenarios or a buy filter) goes to a questions round.

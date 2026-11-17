@@ -1,0 +1,4 @@
+lookahead: cases 82
+discard: cases 82
+debuff: cases 36
+DONE

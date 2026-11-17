@@ -1,0 +1,30 @@
+# shop08 formal acceptance on module a29e497e (5093ba5): Mac output
+
+## module_accept.sh -> accept.out (key lines)
+2026-11-12T05:52:58Z commit 5093ba58a68252d33074d62f978982c94605a300 dirty 0
+2026-11-12T05:52:58Z so a29e497e503d99ea16d4ac2a33f9d0be81624a5c374c1c1ca5a028fc869138a5  ../venv/lib/python3.13/site-packages/balatro_native/_native.abi3.so
+G1-E: 3688 records, 3588 compared, 0 differences
+2026-11-12T05:53:21Z E_FIXTURES rc=0
+2026-11-12T05:54:01Z CARGO_ALL rc=0
+151 passed, 5 warnings in 38.62s
+2026-11-12T05:54:40Z PYTEST_NATIVE rc=0
+32 passed, 1 skipped in 11.58s
+2026-11-12T05:54:52Z MASK_TESTS rc=0
+219 passed, 1 warning in 35.36s
+2026-11-12T05:55:28Z SHOP08_SUITES rc=0
+2026-11-12T05:55:28Z ALLDONE
+
+## Python-route A1 (a1py.sh; the first attempt inside accept.sh found no runs link in the clean clone, played no game, and was rerun after linking ~/jru/wt_launch/runs read-only)
+#!/bin/bash
+# shop08 formal A1, Python route: shop04c_s1 arms A and AO on deals 797500-797519 at 5093ba5 vs the pre-shop08 run out_old
+cd ~/jru/shop08_work/module/wt
+PY=~/jru/venvs/py-rust023/bin/python
+rm -rf ../a1_out
+OMP_NUM_THREADS=1 $PY scripts/rust_shop_panel.py --agents shop04c_s1 --arms A AO --seeds 20 --seed-offset 797500 --workers 3 --fresh --out ../a1_out > ../a1_panel.log 2>&1; echo "A1PY_PANEL rc=$?" > ../a1_status
+$PY scripts/shop07_check.py same --results ~/jru/shop08_work/a1py/out_old/results.json --other ../a1_out/results.json > ../a1_same.txt 2>&1; echo "A1PY_SAME rc=$?" >> ../a1_status
+echo A1PY_DONE >> ../a1_status
+A1PY_PANEL rc=0
+A1PY_SAME rc=0
+A1PY_DONE
+22 CSV files compared; all identical
+results.json: only results[0..1].seconds (wall clock) differ from out_old; no new keys

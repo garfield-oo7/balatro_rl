@@ -1,0 +1,241 @@
+{
+ "antes_1_4": null,
+ "antes_1_4_S": null,
+ "confirmatory": false,
+ "copies": {
+  "shop19fa_s1+ov2": {
+   "antes_1_4": 11.3,
+   "crash_restarts": [],
+   "descriptive_only": false,
+   "from_ante_5": 3.2,
+   "lineage": 1,
+   "mean": 14.5,
+   "recovered": false,
+   "role": "F",
+   "wins": 0
+  },
+  "shop19ra_s1+ov2": {
+   "antes_1_4": 10.9,
+   "crash_restarts": [],
+   "descriptive_only": false,
+   "from_ante_5": 3.7,
+   "lineage": 1,
+   "mean": 14.6,
+   "recovered": false,
+   "role": "R",
+   "wins": 1
+  }
+ },
+ "crash_restarts": {},
+ "diagnostics": {
+  "shop19fa_s1+ov2+shopAO": {
+   "ao": {
+    "ao_changing_firings": 7,
+    "ao_firings": 95,
+    "ao_noop_baseball": 0,
+    "ao_noop_dagger": 0,
+    "ao_noop_gt6": 0,
+    "ao_noop_lt2": 2,
+    "ao_noop_pinned": 0,
+    "ao_swaps": 21,
+    "ao_unreadable": 0
+   },
+   "ao_games_changed": 3,
+   "final_ante": {
+    "3": 1,
+    "4": 2,
+    "5": 2,
+    "6": 3,
+    "7": 2
+   },
+   "games": 10,
+   "games_18plus": 2,
+   "hand_phase_actions": {
+    "SellJoker": 4
+   },
+   "lh": "n/a",
+   "lh_games_changed": "n/a",
+   "loophole": {
+    "dead_ends": 0,
+    "masked_taken": 0,
+    "sort_swap_shop_actions": 0,
+    "truncated": 0
+   },
+   "mean_blinds": 14.5,
+   "mean_steps": 107.6,
+   "shop_actions": {
+    "BuyCard": 89,
+    "NextRound": 145,
+    "OpenBooster": 19,
+    "PickPackCard": 18,
+    "Reroll": 44,
+    "SellJoker": 24,
+    "SkipPack": 2,
+    "UseConsumable": 23
+   },
+   "shop_use_consumable": 23,
+   "wins": 0
+  },
+  "shop19ra_s1+ov2+shopAO": {
+   "ao": {
+    "ao_changing_firings": 6,
+    "ao_firings": 98,
+    "ao_noop_baseball": 11,
+    "ao_noop_dagger": 0,
+    "ao_noop_gt6": 0,
+    "ao_noop_lt2": 0,
+    "ao_noop_pinned": 0,
+    "ao_swaps": 16,
+    "ao_unreadable": 0
+   },
+   "ao_games_changed": 2,
+   "final_ante": {
+    "1": 1,
+    "4": 1,
+    "5": 5,
+    "6": 1,
+    "8": 1,
+    "9": 1
+   },
+   "games": 10,
+   "games_18plus": 2,
+   "hand_phase_actions": {},
+   "lh": "n/a",
+   "lh_games_changed": "n/a",
+   "loophole": {
+    "dead_ends": 0,
+    "masked_taken": 0,
+    "sort_swap_shop_actions": 0,
+    "truncated": 0
+   },
+   "mean_blinds": 14.6,
+   "mean_steps": 105.2,
+   "shop_actions": {
+    "BuyCard": 89,
+    "NextRound": 145,
+    "OpenBooster": 21,
+    "PickPackCard": 21,
+    "Reroll": 35,
+    "SellJoker": 21,
+    "SkipPack": 2,
+    "UseConsumable": 30
+   },
+   "shop_use_consumable": 30,
+   "wins": 1
+  }
+ },
+ "from_ante_5": null,
+ "from_ante_5_S": null,
+ "inputs": {
+  "notes/decisions/rust_port/shop19/build/smoke/lanes.json": "775962059c263b16dd64d2c1d864c48f91b3c013bcc36db38da63081372bf641",
+  "notes/decisions/rust_port/shop19/build/smoke/panel_smoke/results.json": "4c335bdfeee720837f8e6d9cc604632b53310901a576e39c22141cceb4a43e3b",
+  "notes/decisions/rust_port/shop19/build/smoke/validity_smoke.json": "607d01597942370ef710c452c41f22bc4b8160dff21f80775e2088b4585c3773"
+ },
+ "m": 10,
+ "obelisk": {
+  "F": {
+   "per_copy": [
+    "shop19fa_s1+ov2+shopAO: games 0 | Antes 1-5: hands 0 reset n/a lead>=6 n/a >=10 n/a | Ante 6+: hands 0 reset n/a lead>=6 n/a >=10 n/a",
+    "shopF+AO Obelisk xMult on board (entry+end readings, pooled): n 0 mean nan share>=x2 n/a"
+   ],
+   "pooled": [
+    "shopF+AO: games holding Obelisk 0 (1 copies); Obelisk hands 0; most-played n/a (same antes without n/a); lead>=6 n/a, >=10 n/a"
+   ]
+  },
+  "R": {
+   "per_copy": [
+    "shop19ra_s1+ov2+shopAO: games 0 | Antes 1-5: hands 0 reset n/a lead>=6 n/a >=10 n/a | Ante 6+: hands 0 reset n/a lead>=6 n/a >=10 n/a",
+    "shopR+AO Obelisk xMult on board (entry+end readings, pooled): n 0 mean nan share>=x2 n/a"
+   ],
+   "pooled": [
+    "shopR+AO: games holding Obelisk 0 (1 copies); Obelisk hands 0; most-played n/a (same antes without n/a); lead>=6 n/a, >=10 n/a"
+   ]
+  }
+ },
+ "paired": null,
+ "primary": {
+  "N": {
+   "F": {
+    "df": 0,
+    "lower": null,
+    "s": null,
+    "upper": null
+   },
+   "R": {
+    "df": 0,
+    "lower": null,
+    "s": null,
+    "upper": null
+   },
+   "all": {
+    "df": 0,
+    "lower": null,
+    "s": null,
+    "upper": null
+   }
+  },
+  "S": null,
+  "budget": {
+   "at_s": null,
+   "at_s_upper": null
+  },
+  "deal_part": {
+   "per_cell": {},
+   "pooled": null
+  },
+  "n": {
+   "1F": 1,
+   "1R": 1,
+   "2F": 0,
+   "2R": 0,
+   "3F": 0,
+   "3R": 0
+  },
+  "reason": "an empty cell: no S (cell sizes 1R 1, 1F 1, 2R 0, 2F 0, 3R 0, 3F 0)",
+  "sigma_train": {
+   "note": "not computable",
+   "sigma_train": null,
+   "sigma_train2": null
+  }
+ },
+ "recovered": [],
+ "stops": {},
+ "tool": "shop19_check readout",
+ "valid": true,
+ "with_shop18": {
+  "N": {
+   "F": {
+    "df": 0,
+    "lower": null,
+    "s": null,
+    "upper": null
+   },
+   "R": {
+    "df": 0,
+    "lower": null,
+    "s": null,
+    "upper": null
+   },
+   "all": {
+    "df": 0,
+    "lower": null,
+    "s": null,
+    "upper": null
+   }
+  },
+  "S": null,
+  "budget": {
+   "at_s": null,
+   "at_s_upper": null
+  },
+  "n": {
+   "1F": 1,
+   "1R": 1,
+   "2F": 0,
+   "2R": 0,
+   "3F": 0,
+   "3R": 0
+  },
+  "reason": "an empty cell: no S (cell sizes 1R 1, 1F 1, 2R 0, 2F 0, 3R 0, 3F 0)"
+ }
+}

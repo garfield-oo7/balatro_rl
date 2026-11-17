@@ -1,0 +1,4 @@
+shop08r_s1: AO-on games with >= 1 agent swap 169 of 300 (MET, min 30); games with a net reordering exit 136, undos 470, AO exits kept 2817 / changed 197 the agent's exit order (after agent swaps: kept 262 / changed 44); arm A games with a swap 172 (not used)
+shop08r_s2: AO-on games with >= 1 agent swap 122 of 300 (MET, min 30); games with a net reordering exit 104, undos 163, AO exits kept 2587 / changed 155 the agent's exit order (after agent swaps: kept 152 / changed 27); arm A games with a swap 116 (not used)
+shop08r_s3: AO-on games with >= 1 agent swap 45 of 300 (MET, min 30); games with a net reordering exit 34, undos 60, AO exits kept 2781 / changed 160 the agent's exit order (after agent swaps: kept 47 / changed 7); arm A games with a swap 50 (not used)
+exposure: MET on every available copy

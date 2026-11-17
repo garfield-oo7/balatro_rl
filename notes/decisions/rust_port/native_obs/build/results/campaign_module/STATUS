@@ -1,0 +1,8 @@
+08:05:10 commit 7b436e5f7c2eee157f28b7e29e20e5e8c0caaeaf native_tree 12dde6fceff3e87e9ed4f518320249df20646cf1
+08:05:28 venv rc=0
+08:06:00 maturin rc=0
+08:06:00 install rc=0
+08:06:00 so c25bdbf64279fcc49a1dde7e916b897f9662ad02d405bc7a24252e8e2e4dddf7  venv/lib/python3.13/site-packages/balatro_native/_native.abi3.so
+08:06:00 jackdaw_core 1daf75106262c651f88d4eacf842d02f86b79778b11e8a4071c24a61e16915c3  venv/lib/python3.13/site-packages/jackdaw/_core.abi3.so
+JACKDAW_SHA cb107f4d17a10c8e098233678f9c6dae4c020a44
+08:06:01 DONE

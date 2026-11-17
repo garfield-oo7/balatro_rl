@@ -1,0 +1,26 @@
+Hand-play drift (preregistration secondary 5): agreement of each checkpoint's greedy hand-play action with shop02_sK's on fixed hand decisions (states seeds 796301-796320), from logs/first_campaign/drift_*.json
+run         step        all n  all agree  boss n  boss agree  sell n  use n
+shop02x_s1  1251472       845     1.0000     289      1.0000       0      1
+shop02x_s1  1501472       845     1.0000     289      1.0000       0      1
+shop02x_s1  1751472       845     1.0000     289      1.0000       0      1
+shop02x_s1  final         845     1.0000     289      1.0000       0      1
+shop02x_s2  1251472       836     1.0000     314      1.0000       6      0
+shop02x_s2  1501472       836     1.0000     314      1.0000       6      0
+shop02x_s2  1751472       836     1.0000     314      1.0000       6      0
+shop02x_s2  final         836     1.0000     314      1.0000       6      0
+shop02x_s3  1251472       779     1.0000     265      1.0000       2      0
+shop02x_s3  1501472       779     1.0000     265      1.0000       2      0
+shop02x_s3  1751472       779     1.0000     265      1.0000       2      0
+shop02x_s3  final         779     1.0000     265      1.0000       2      0
+shop03_s1   1251472       845     0.7124     289      0.7163       0      1
+shop03_s1   1501472       845     0.6686     289      0.6886       0      1
+shop03_s1   1751472       845     0.6284     289      0.6401       0      1
+shop03_s1   final         845     0.5716     289      0.5744       0      1
+shop03_s2   1251472       836     0.6782     314      0.6083       6      0
+shop03_s2   1501472       836     0.6483     314      0.6115       6      0
+shop03_s2   1751472       836     0.5897     314      0.5350       6      0
+shop03_s2   final         836     0.6041     314      0.5414       6      0
+shop03_s3   1251472       779     0.7561     265      0.7472       2      0
+shop03_s3   1501472       779     0.6521     265      0.6491       2      0
+shop03_s3   1751472       779     0.5969     265      0.5660       2      0
+shop03_s3   final         779     0.6560     265      0.6415       2      0

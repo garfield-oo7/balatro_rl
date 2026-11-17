@@ -1,0 +1,4 @@
+shop04c_s1+shopAF: games with a changed decision 74/300 (exposed); removed 220, changed 209, step_asides 0, dead_ends 0, prior_sales 174, invariant_violations 0
+shop04c_s2+shopAF: games with a changed decision 74/300 (exposed); removed 151, changed 147, step_asides 0, dead_ends 0, prior_sales 129, invariant_violations 0
+shop04c_s3+shopAF: games with a changed decision 84/300 (exposed); removed 173, changed 169, step_asides 0, dead_ends 0, prior_sales 161, invariant_violations 0
+exposure gate: MET on every copy

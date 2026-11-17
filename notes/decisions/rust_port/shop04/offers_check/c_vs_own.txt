@@ -1,0 +1,8 @@
+Antes 4-7, per shop visit, from data/jackdaw_0.2.3/shop_baseline/<agent>/visits.csv (shop03 finals, panel deals)
+agent                  visits   $ in  >$25 joker buys rerolls  packs
+shop03_s1+ownshop     1704   67.1  0.94       0.31    0.28   0.04
+shop03_s1+shopC       1326   18.1  0.15       0.10    0.96   0.01
+shop03_s2+ownshop     1750   67.2  0.94       0.31    0.58   0.04
+shop03_s2+shopC       1256   18.0  0.16       0.10    0.96   0.00
+shop03_s3+ownshop     1918   61.5  0.91       0.30    0.66   0.02
+shop03_s3+shopC       1202   17.9  0.14       0.10    0.97   0.00

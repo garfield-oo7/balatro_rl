@@ -1,0 +1,17 @@
+{
+ "a": "out/final/shop03_dead_end_in_shop_python.jsonl.gz",
+ "b": "out/final/shop03_dead_end_in_shop_native.jsonl.gz",
+ "route_a": "python:inject",
+ "route_b": "native",
+ "corrupt": null,
+ "steps_compared": 6,
+ "games": 1,
+ "games_differing": 0,
+ "diff_fields": {},
+ "first_diff": {},
+ "classes": {
+  "dead_end": 1,
+  "exceptions": 0
+ },
+ "PASS": true
+}

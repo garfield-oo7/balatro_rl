@@ -1,0 +1,61 @@
+warm start from runs/jackdaw_0.2.3+scoreapi.597d581/shop04c_s3/final.zip at 3003392 steps; 1000000 to go; lr 0.0001, ent 0.01, frozen trunk False
+Logging to runs/jackdaw_0.2.3+scoreapi.597d581/shop08c_s3/tb/ppo_0
+----------------------
+| balatro/       |   |
+|    episodes    | 0 |
+|    truncations | 0 |
+----------------------
+------------------------------------
+| actions/              |          |
+|    BuyCard            | 0.0765   |
+|    CashOut            | 0.13     |
+|    Discard            | 0.0893   |
+|    NextRound          | 0.13     |
+|    OpenBooster        | 0.0222   |
+|    PickPackCard       | 0.021    |
+...
+|    SellConsumable          | 0            |
+|    SellJoker               | 0.0347       |
+|    SkipBlind               | 0            |
+|    SkipPack                | 0.00169      |
+|    SwapJokersLeft          | 0            |
+|    SwapJokersRight         | 0            |
+|    UseConsumable           | 0.0109       |
+| balatro/                   |              |
+|    dead_ends               | 0            |
+|    episodes                | 9631         |
+|    max_ante_reached        | 9            |
+|    mean_ante_reached       | 4.97         |
+|    mean_rounds_beaten      | 13.5         |
+|    truncations             | 0            |
+|    win_rate                | 0.005        |
+| menu/                      |              |
+|    w_discard_p             | 0.339        |
+|    w_discard_ratio         | 0.842        |
+|    w_hidden                | 0.364        |
+|    w_high                  | 1.37         |
+|    w_low                   | 1.53         |
+| run/                       |              |
+|    agent_steps             | 106          |
+|    agent_steps_noswap      | 106          |
+|    agent_swaps             | 0            |
+| time/                      |              |
+|    fps                     | 767          |
+|    iterations              | 391          |
+|    steps_per_second        | 3.07e+03     |
+|    steps_per_second_window | 858          |
+|    time_elapsed            | 1303         |
+|    total_timesteps         | 4004352      |
+| train/                     |              |
+|    approx_kl               | 0.0062524057 |
+|    clip_fraction           | 0.0349       |
+|    clip_range              | 0.2          |
+|    entropy_loss            | -0.661       |
+|    explained_variance      | 0.911        |
+|    learning_rate           | 0.0001       |
+|    loss                    | 0.513        |
+|    n_updates               | 16610        |
+|    policy_gradient_loss    | -0.0122      |
+|    value_loss              | 1.06         |
+---------------------------------------------
+done: 1000000 steps in 21.8 min (766 steps/s incl. training); model at runs/jackdaw_0.2.3+scoreapi.597d581/shop08c_s3/final.zip

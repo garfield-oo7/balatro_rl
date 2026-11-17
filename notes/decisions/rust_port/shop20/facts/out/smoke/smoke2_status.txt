@@ -1,0 +1,11 @@
+2026-11-15T15:21:03Z start head=e8533f3 dirty=5
+574149bb800895f9e24f86c87e3c84f1b1f1a98db36b7e04db3aa7cb357a9a44  scripts/lookahead_hand_rule.py
+1e1eefb36fa8a0811eee60cf1eb91224386db569c3ce17c3705bd67a43ae496e  scripts/rust_scripted_shop.py
+8547b9d02ff5dab3ee56d61b80b4ec74f2184204620ce4c50b729a8fbaf96b20  scripts/rust_shop_panel.py
+753c4d0ba1941c415f3e0e0a6edf198f8faecc8a4add1b8f7a15f1deb136a0ed  scripts/shop20_facts.py
+7931932a2e6cb6ac254f4d0178cf1a33401f66289332fae0547c64af6d95da59  tests/test_shop20_arms.py
+2026-11-15T15:21:03Z games start workers=10 arm LH2AOa4only deals 933000+5
+2026-11-15T15:22:09Z games exit=0 real 66.03
+2026-11-15T15:22:09Z readout exit=0 mismatches': 0 mismatches': 0 
+2026-11-15T17:09:12Z pytest 2 failed, 580 passed, 62 skipped, 4 warnings in 6487.66s (1:48:07) rc=1 
+2026-11-15T17:09:12Z STOP tests

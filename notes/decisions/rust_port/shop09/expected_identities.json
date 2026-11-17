@@ -1,0 +1,308 @@
+{
+ "cells": {
+  "shop04c_s1+ov2": {
+   "bell_guard": 1,
+   "engine": {
+    "version": "0.2.3",
+    "wheel": "jackdaw-0.2.3-cp312-abi3-macosx_11_0_arm64.whl",
+    "wheel_sha256": "cded1ff536fd55edd5ef2499b4710f5123916c282f1970b669793437c17c4cd1"
+   },
+   "flags": {
+    "actions": 640,
+    "discard_menu": true,
+    "honest_menu": true,
+    "obs_version": "v2",
+    "shop_actions": true
+   },
+   "model_sha256": "4ef81db9d98a15b6ad6b5d63a0e314de22be1ab450bafdd36059186e34ba0dea",
+   "obs": {
+    "eval_obs_version": "v2",
+    "exposure": true,
+    "trained_obs_version": "v1",
+    "v2_digest": "7d6e289596972040c4f5ca082a0321488bdee785b700c3f759ca685051e50357"
+   },
+   "recorder": {
+    "streams": [
+     "blinds",
+     "hands",
+     "game_end"
+    ],
+    "version": 1
+   }
+  },
+  "shop04c_s1+ov2+shopAO": {
+   "ao": {
+    "antes": [
+     3,
+     4,
+     5,
+     6,
+     7,
+     8
+    ],
+    "base_mult": "4",
+    "cap": "inner _max_steps + 1 per rule swap",
+    "default": {
+     "plus": "4",
+     "x": "3/2"
+    },
+    "holo": "10",
+    "keys": [
+     "S max (exact)",
+     "P poly positions min",
+     "M kendall min",
+     "R perm min"
+    ],
+    "max_jokers": 6,
+    "move": "SwapJokersLeft by sort_id",
+    "noop": [
+     "lt2",
+     "gt6",
+     "pinned",
+     "dagger",
+     "baseball"
+    ],
+    "owner": {
+     "Q1": "both",
+     "Q2": "B",
+     "Q3": "score first"
+    },
+    "phase": "shop",
+    "poly": "3/2",
+    "values_sha256": "80dadaf8ecf83c228571306f47c2edb710db3a7688e194b96341425bca0ab566",
+    "version": 1
+   },
+   "bell_guard": 1,
+   "engine": {
+    "version": "0.2.3",
+    "wheel": "jackdaw-0.2.3-cp312-abi3-macosx_11_0_arm64.whl",
+    "wheel_sha256": "cded1ff536fd55edd5ef2499b4710f5123916c282f1970b669793437c17c4cd1"
+   },
+   "flags": {
+    "actions": 640,
+    "discard_menu": true,
+    "honest_menu": true,
+    "obs_version": "v2",
+    "shop_actions": true
+   },
+   "model_sha256": "4ef81db9d98a15b6ad6b5d63a0e314de22be1ab450bafdd36059186e34ba0dea",
+   "obs": {
+    "eval_obs_version": "v2",
+    "exposure": true,
+    "trained_obs_version": "v1",
+    "v2_digest": "7d6e289596972040c4f5ca082a0321488bdee785b700c3f759ca685051e50357"
+   },
+   "recorder": {
+    "streams": [
+     "blinds",
+     "hands",
+     "game_end"
+    ],
+    "version": 1
+   }
+  },
+  "shop04c_s2+ov2": {
+   "bell_guard": 1,
+   "engine": {
+    "version": "0.2.3",
+    "wheel": "jackdaw-0.2.3-cp312-abi3-macosx_11_0_arm64.whl",
+    "wheel_sha256": "cded1ff536fd55edd5ef2499b4710f5123916c282f1970b669793437c17c4cd1"
+   },
+   "flags": {
+    "actions": 640,
+    "discard_menu": true,
+    "honest_menu": true,
+    "obs_version": "v2",
+    "shop_actions": true
+   },
+   "model_sha256": "a7967a0a8e1be269200cdcea9253be0a6057d86b1a70b0b0900da0cfa51d0bc4",
+   "obs": {
+    "eval_obs_version": "v2",
+    "exposure": true,
+    "trained_obs_version": "v1",
+    "v2_digest": "7d6e289596972040c4f5ca082a0321488bdee785b700c3f759ca685051e50357"
+   },
+   "recorder": {
+    "streams": [
+     "blinds",
+     "hands",
+     "game_end"
+    ],
+    "version": 1
+   }
+  },
+  "shop04c_s2+ov2+shopAO": {
+   "ao": {
+    "antes": [
+     3,
+     4,
+     5,
+     6,
+     7,
+     8
+    ],
+    "base_mult": "4",
+    "cap": "inner _max_steps + 1 per rule swap",
+    "default": {
+     "plus": "4",
+     "x": "3/2"
+    },
+    "holo": "10",
+    "keys": [
+     "S max (exact)",
+     "P poly positions min",
+     "M kendall min",
+     "R perm min"
+    ],
+    "max_jokers": 6,
+    "move": "SwapJokersLeft by sort_id",
+    "noop": [
+     "lt2",
+     "gt6",
+     "pinned",
+     "dagger",
+     "baseball"
+    ],
+    "owner": {
+     "Q1": "both",
+     "Q2": "B",
+     "Q3": "score first"
+    },
+    "phase": "shop",
+    "poly": "3/2",
+    "values_sha256": "80dadaf8ecf83c228571306f47c2edb710db3a7688e194b96341425bca0ab566",
+    "version": 1
+   },
+   "bell_guard": 1,
+   "engine": {
+    "version": "0.2.3",
+    "wheel": "jackdaw-0.2.3-cp312-abi3-macosx_11_0_arm64.whl",
+    "wheel_sha256": "cded1ff536fd55edd5ef2499b4710f5123916c282f1970b669793437c17c4cd1"
+   },
+   "flags": {
+    "actions": 640,
+    "discard_menu": true,
+    "honest_menu": true,
+    "obs_version": "v2",
+    "shop_actions": true
+   },
+   "model_sha256": "a7967a0a8e1be269200cdcea9253be0a6057d86b1a70b0b0900da0cfa51d0bc4",
+   "obs": {
+    "eval_obs_version": "v2",
+    "exposure": true,
+    "trained_obs_version": "v1",
+    "v2_digest": "7d6e289596972040c4f5ca082a0321488bdee785b700c3f759ca685051e50357"
+   },
+   "recorder": {
+    "streams": [
+     "blinds",
+     "hands",
+     "game_end"
+    ],
+    "version": 1
+   }
+  },
+  "shop04c_s3+ov2": {
+   "bell_guard": 1,
+   "engine": {
+    "version": "0.2.3",
+    "wheel": "jackdaw-0.2.3-cp312-abi3-macosx_11_0_arm64.whl",
+    "wheel_sha256": "cded1ff536fd55edd5ef2499b4710f5123916c282f1970b669793437c17c4cd1"
+   },
+   "flags": {
+    "actions": 640,
+    "discard_menu": true,
+    "honest_menu": true,
+    "obs_version": "v2",
+    "shop_actions": true
+   },
+   "model_sha256": "1da68d9e67e31c8310180e896582313df9cb8bdd2daf90e1a0f1432b273aa6ed",
+   "obs": {
+    "eval_obs_version": "v2",
+    "exposure": true,
+    "trained_obs_version": "v1",
+    "v2_digest": "7d6e289596972040c4f5ca082a0321488bdee785b700c3f759ca685051e50357"
+   },
+   "recorder": {
+    "streams": [
+     "blinds",
+     "hands",
+     "game_end"
+    ],
+    "version": 1
+   }
+  },
+  "shop04c_s3+ov2+shopAO": {
+   "ao": {
+    "antes": [
+     3,
+     4,
+     5,
+     6,
+     7,
+     8
+    ],
+    "base_mult": "4",
+    "cap": "inner _max_steps + 1 per rule swap",
+    "default": {
+     "plus": "4",
+     "x": "3/2"
+    },
+    "holo": "10",
+    "keys": [
+     "S max (exact)",
+     "P poly positions min",
+     "M kendall min",
+     "R perm min"
+    ],
+    "max_jokers": 6,
+    "move": "SwapJokersLeft by sort_id",
+    "noop": [
+     "lt2",
+     "gt6",
+     "pinned",
+     "dagger",
+     "baseball"
+    ],
+    "owner": {
+     "Q1": "both",
+     "Q2": "B",
+     "Q3": "score first"
+    },
+    "phase": "shop",
+    "poly": "3/2",
+    "values_sha256": "80dadaf8ecf83c228571306f47c2edb710db3a7688e194b96341425bca0ab566",
+    "version": 1
+   },
+   "bell_guard": 1,
+   "engine": {
+    "version": "0.2.3",
+    "wheel": "jackdaw-0.2.3-cp312-abi3-macosx_11_0_arm64.whl",
+    "wheel_sha256": "cded1ff536fd55edd5ef2499b4710f5123916c282f1970b669793437c17c4cd1"
+   },
+   "flags": {
+    "actions": 640,
+    "discard_menu": true,
+    "honest_menu": true,
+    "obs_version": "v2",
+    "shop_actions": true
+   },
+   "model_sha256": "1da68d9e67e31c8310180e896582313df9cb8bdd2daf90e1a0f1432b273aa6ed",
+   "obs": {
+    "eval_obs_version": "v2",
+    "exposure": true,
+    "trained_obs_version": "v1",
+    "v2_digest": "7d6e289596972040c4f5ca082a0321488bdee785b700c3f759ca685051e50357"
+   },
+   "recorder": {
+    "streams": [
+     "blinds",
+     "hands",
+     "game_end"
+    ],
+    "version": 1
+   }
+  }
+ },
+ "tool": "shop09_check expect"
+}

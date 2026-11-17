@@ -1,0 +1,315 @@
+{
+ "procedure": "scripts/shop08_calibrate.py docstring (AM1, Sol escalation r1 finding 3)",
+ "copy": 3,
+ "parent": {
+  "path": "/Users/garfield007/jru/wt_launch/runs/jackdaw_0.2.3+scoreapi.597d581/shop04c_s3/final.zip",
+  "sha256": "1da68d9e67e31c8310180e896582313df9cb8bdd2daf90e1a0f1432b273aa6ed"
+ },
+ "deals": [
+  797500,
+  797519
+ ],
+ "target": 0.02,
+ "tol": 1e-05,
+ "status": "OK",
+ "code_sha256": {
+  "shop08_acceptance.py": "bcd98fff90c39432608b89c084d3ee173f9681a833537d520c17a1ffa90dcd5c",
+  "shop08_migrate.py": "74ada432a3c5be5f61f2048a6602bcc88daf1a7fdc542ffa478a7ee3a5334567",
+  "shop08_calibrate.py": "89bbb98ddac733e0e0504faa0519d7fbd24032052b9a71f04eb86a87d3479f0e",
+  "shop02_checks.py": "566cc42349c640007a460799ee0cfa813fd918cd9a57954937ea1204e751a62b",
+  "shop_swap_rule.py": "fb388ca7c4251e59955dd672a6a61e62cd6775f1cb6c1ae1d9c78b71bb97341c",
+  "balatro_wrappers.py": "dea081e54dbf911702bc0140271062f9528f0230e9478f086a57de4ed447ed2a",
+  "rust_shop_view.py": "509ff4c90741d00b31bb95a144523855f14bd4b0a53ff744b259aff7831ab985",
+  "shop_view.py": "691028cf2e5098f5af94d659a6359e207ca1142f534f3748f3a7123812e39ab2",
+  "shop_head.py": "a40de26ad6edcb090b094c02de774628a46f3d60ceac8d9fb5f1ae48d9351415",
+  "evaluate.py": "56ef80245c8ec899a0e4219c363f13f92af5102cd418d1ce77f5db5bdd49b356"
+ },
+ "env": {
+  "python": "/Users/garfield007/jru/venvs/py-rust023/bin/python",
+  "platform": "macOS-27.0.1-arm64-arm-64bit-Mach-O",
+  "packages": {
+   "jackdaw": "0.2.3",
+   "stable-baselines3": "2.9.0",
+   "sb3-contrib": "2.9.0",
+   "torch": "2.14.1",
+   "gymnasium": "1.4.0",
+   "numpy": "2.5.4"
+  },
+  "code_sha256": {
+   "shop08_acceptance.py": "bcd98fff90c39432608b89c084d3ee173f9681a833537d520c17a1ffa90dcd5c",
+   "shop08_migrate.py": "74ada432a3c5be5f61f2048a6602bcc88daf1a7fdc542ffa478a7ee3a5334567",
+   "shop08_calibrate.py": "89bbb98ddac733e0e0504faa0519d7fbd24032052b9a71f04eb86a87d3479f0e",
+   "shop02_checks.py": "566cc42349c640007a460799ee0cfa813fd918cd9a57954937ea1204e751a62b",
+   "shop_swap_rule.py": "fb388ca7c4251e59955dd672a6a61e62cd6775f1cb6c1ae1d9c78b71bb97341c",
+   "balatro_wrappers.py": "dea081e54dbf911702bc0140271062f9528f0230e9478f086a57de4ed447ed2a",
+   "rust_shop_view.py": "509ff4c90741d00b31bb95a144523855f14bd4b0a53ff744b259aff7831ab985",
+   "shop_view.py": "691028cf2e5098f5af94d659a6359e207ca1142f534f3748f3a7123812e39ab2",
+   "shop_head.py": "a40de26ad6edcb090b094c02de774628a46f3d60ceac8d9fb5f1ae48d9351415",
+   "evaluate.py": "56ef80245c8ec899a0e4219c363f13f92af5102cd418d1ce77f5db5bdd49b356"
+  }
+ },
+ "created_utc": "2026-11-12T03:28:27Z",
+ "b0_migration": {
+  "src": "/Users/garfield007/jru/wt_launch/runs/jackdaw_0.2.3+scoreapi.597d581/shop04c_s3/final.zip",
+  "src_sha256": "1da68d9e67e31c8310180e896582313df9cb8bdd2daf90e1a0f1432b273aa6ed",
+  "out": "/var/folders/4w/1l_dhjc55dn9cmg8b_h1y27r0000gn/T/tmp0j8gcx0l/shop08r_b0_s3.zip",
+  "out_sha256": "d0b77b3a95cb9cffe0bf6014c62bd03b99090a7ba15f0fcf3482d80111585cef",
+  "num_timesteps": 3003392,
+  "shop_actions": [
+   [
+    32,
+    62
+   ],
+   [
+    32,
+    63
+   ]
+  ],
+  "shop_row.weight": [
+   [
+    64,
+    69
+   ],
+   [
+    64,
+    70
+   ]
+  ],
+  "new_input_index": 61,
+  "shop_swap_bias": {
+   "requested": 0.0,
+   "float32": 0.0,
+   "float32_hex": "00000000"
+  },
+  "optimizer_index_of": {
+   "shop_row.weight": [
+    18,
+    19
+   ],
+   "shop_swap_bias": [
+    null,
+    1
+   ]
+  },
+  "inherited_indices_moved": 26
+ },
+ "games": 20,
+ "decision_states": 2261,
+ "shop_states": 771,
+ "set1": 709,
+ "set2": 709,
+ "lockstep_problems": {
+  "incomplete_games": 0,
+  "invariant_failures": 0,
+  "mask_relation_breaks": 0,
+  "obs_breaks": 0,
+  "swap_col_breaks": 0,
+  "other": 0,
+  "m1_action_mismatch": 0,
+  "m1_logit_diff_over_tol": 0
+ },
+ "records_sha256": "9a162392736183e65a2525b7f0619be3edc7fe88d73d43ca97ce8c639e46fcaf",
+ "n_states": 709,
+ "n_S": {
+  "q0": 1.0,
+  "q0.01": 1.0,
+  "q0.05": 1.0,
+  "q0.1": 2.0,
+  "q0.25": 3.0,
+  "q0.5": 4.0,
+  "q0.75": 4.0,
+  "q0.9": 4.0,
+  "q0.95": 4.0,
+  "q0.99": 5.0,
+  "q1": 5.0
+ },
+ "initial_at_b0": {
+  "n": 709,
+  "mean": 0.7194965877840995,
+  "quantiles": {
+   "q0": 2.2968918195927248e-14,
+   "q0.01": 1.292533873856536e-08,
+   "q0.05": 0.002940049032901785,
+   "q0.1": 0.02278583120968024,
+   "q0.25": 0.4279143749632223,
+   "q0.5": 0.9580169461729486,
+   "q0.75": 0.9995928863804713,
+   "q0.9": 0.9999992004292971,
+   "q0.95": 0.9999999884498152,
+   "q0.99": 0.9999999998555948,
+   "q1": 0.9999999999965901
+  },
+  "below_1e-6": 9,
+  "below_1e-12": 2,
+  "exact_zero": 0,
+  "margin_swap_vs_best_other_quantiles": {
+   "q0": -31.404634475708008,
+   "q0.01": -18.131168804168702,
+   "q0.05": -6.150758934020996,
+   "q0.1": -4.1586456298828125,
+   "q0.25": -0.6927361488342285,
+   "q0.5": 2.952256202697754,
+   "q0.75": 7.5848870277404785,
+   "q0.9": 14.099208927154542,
+   "q0.95": 18.167200756072997,
+   "q0.99": 22.3996053123474,
+   "q1": 26.43168830871582
+  }
+ },
+ "solver": {
+  "hi": 0.0,
+  "lo_after_expansion": -32.0,
+  "expansions": 5,
+  "mass_at_hi": 0.7194965877840995,
+  "mass_at_lo": 1.2934678958104211e-05,
+  "iterations": 60,
+  "final_lo": -21.32639366714041,
+  "final_hi": -21.326393667140408
+ },
+ "b": {
+  "float64": -21.326393667140408,
+  "float64_repr": "-21.326393667140408",
+  "float32": -21.326393127441406,
+  "float32_hex": "c1aa9c74"
+ },
+ "mass_analytic": {
+  "at_b64": 0.02000000000000002,
+  "at_b32": 0.02000000352983975
+ },
+ "migration": {
+  "src": "/Users/garfield007/jru/wt_launch/runs/jackdaw_0.2.3+scoreapi.597d581/shop04c_s3/final.zip",
+  "src_sha256": "1da68d9e67e31c8310180e896582313df9cb8bdd2daf90e1a0f1432b273aa6ed",
+  "out": "/Users/garfield007/jru/shop08_work/migrated_am1/.partial_shop08r_init_s3.zip",
+  "out_sha256": "3f49d7b27bcd74edea8d8cec8c0980786286d31c18b456d12c7220aeae75023d",
+  "num_timesteps": 3003392,
+  "shop_actions": [
+   [
+    32,
+    62
+   ],
+   [
+    32,
+    63
+   ]
+  ],
+  "shop_row.weight": [
+   [
+    64,
+    69
+   ],
+   [
+    64,
+    70
+   ]
+  ],
+  "new_input_index": 61,
+  "shop_swap_bias": {
+   "requested": -21.326393127441406,
+   "float32": -21.326393127441406,
+   "float32_hex": "c1aa9c74"
+  },
+  "optimizer_index_of": {
+   "shop_row.weight": [
+    18,
+    19
+   ],
+   "shop_swap_bias": [
+    null,
+    1
+   ]
+  },
+  "inherited_indices_moved": 26,
+  "verify_ok": true,
+  "zip_diff": [
+   [
+    "data",
+    "observation_space.shop_actions",
+    true
+   ],
+   [
+    "policy.pth",
+    "<keys>",
+    true
+   ],
+   [
+    "policy.pth",
+    "shop_row.weight",
+    true
+   ],
+   [
+    "policy.pth",
+    "shop_swap_bias",
+    true
+   ],
+   [
+    "policy.optimizer.pth",
+    "param_groups[0].params",
+    true
+   ],
+   [
+    "policy.optimizer.pth",
+    "state indices",
+    true
+   ],
+   [
+    "policy.optimizer.pth",
+    "state[shop_row.weight].exp_avg",
+    true
+   ],
+   [
+    "policy.optimizer.pth",
+    "state[shop_row.weight].exp_avg_sq",
+    true
+   ],
+   [
+    "policy.optimizer.pth",
+    "state[shop_swap_bias]",
+    true
+   ]
+  ]
+ },
+ "saved_model_check": {
+  "scalar_in_zip": -21.326393127441406,
+  "mean": 0.02000000337790111,
+  "max_abs_N_logit_change": 0.0,
+  "max_abs_S_logit_minus_cached_plus_b": 1.9073486328125e-06
+ },
+ "at_calibrated_b": {
+  "n": 709,
+  "mean": 0.02000000337790111,
+  "quantiles": {
+   "q0": 1.256627371653656e-23,
+   "q0.01": 7.071413882768649e-18,
+   "q0.05": 1.6132430076950918e-12,
+   "q0.1": 1.2756788440387322e-11,
+   "q0.25": 4.092238055158757e-10,
+   "q0.5": 1.2484304220602881e-08,
+   "q0.75": 1.3432977734568284e-06,
+   "q0.9": 0.0006837859433170844,
+   "q0.95": 0.04576271363765673,
+   "q0.99": 0.7925646616805153,
+   "q1": 0.9938059334823544
+  },
+  "below_1e-6": 520,
+  "below_1e-12": 31,
+  "exact_zero": 0,
+  "margin_swap_vs_best_other_quantiles": {
+   "q0": -52.731027603149414,
+   "q0.01": -39.45756193161011,
+   "q0.05": -27.4771520614624,
+   "q0.1": -25.48503875732422,
+   "q0.25": -22.019129276275635,
+   "q0.5": -18.374136924743652,
+   "q0.75": -13.741506099700928,
+   "q0.9": -7.227184200286865,
+   "q0.95": -3.1591923713684076,
+   "q0.99": 1.073212184905993,
+   "q1": 5.105295181274414
+  }
+ },
+ "out": {
+  "path": "/Users/garfield007/jru/shop08_work/migrated_am1/shop08r_init_s3.zip",
+  "sha256": "3f49d7b27bcd74edea8d8cec8c0980786286d31c18b456d12c7220aeae75023d"
+ },
+ "seconds": 76.2
+}

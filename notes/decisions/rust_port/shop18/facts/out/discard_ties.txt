@@ -1,0 +1,8 @@
+shop18 facts: LH discard labels whose best search value (options[*][2], label_kind searched, lh_type Discard) is shared
+by 2 or more discard options. shop12 labels ~/jru/shop12_run/runs/shop12_labels/sK, all deals (training-only 31K000-31K599).
+Mac one-off count by the coordinator, 15 Nov 2026 about 07:05 SGT (inline python in the Mac clone; numbers copied here).
+copy  n_discard_labels  tied  tied_options_total  share
+s1    1985              369   946                 0.186
+s2    1868              307   757                 0.164
+s3    1879              325   849                 0.173
+(every LH discard label is kind "searched"; v1 = best value >= 1.0 in 293 / 255 / 251)

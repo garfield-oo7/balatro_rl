@@ -41,110 +41,167 @@ RunWrapper fixes three things found in run01 (see site/lab_notebook.html, entry 
    towards `max_agent_steps`, the cap on the agent's own decisions; the base env's step cap is
    then only a safety net. Every agent step is counted by action type (run/action_counts), so the
    training log can show per-phase action shares.
+9. jackdaw Rust 0.2.3 (Stage 1 of the port, `notes/decisions/rust_port/stage1.md`). The base env is
+   `compat_env.CompatGymEnv` on upstream's Python-table path, with 42404f6's action table (edits (a)-(e)),
+   `max_free_moves=None` and `on_refusal="raise"`. `RunWrapper.raw_state` is gone (decision 3): the wrapper reads one
+   per-step `StateCache` (phase, ante, dollars, `won`/`done` from `game_state()`, the hand view at most once and only in
+   hand play, the forced card from the engine's mask), rebuilt after every reset and every step, scripted ones included.
+   `won` is `game_state().won`, never the raw `Game.won`: 0.2.3 sets the raw flag at an Ante 8 boss *loss* too (G260).
+   Run folders are versioned: `run_dir(name)` gives `runs/jackdaw_<version>/<name>/` and refuses an existing one;
+   `engine_label()` names the engine in script output without reading a git commit the wheel does not carry.
 """
 from __future__ import annotations
 
-import functools
-import inspect
-import os
 from collections import Counter
+from pathlib import Path
 from typing import Any
 
 import gymnasium as gym
 import numpy as np
 
+import compat_env
 import jackdaw.env.gymnasium_wrapper as _jw
-from jackdaw.env import ActionType, BalatroGymnasiumEnv, DirectAdapter
+from compat_env import (  # noqa: F401 (re-exported: the project's settings, pointed at the copy)
+    DEFAULT_ACTIONS,
+    FULL_COMBO_BUDGET,
+    LEGACY_COMBO_BUDGET,
+    CompatGymEnv,
+    PyAdapter,
+    install_full_card_table,
+    set_action_space,
+    set_combo_budget,
+)
+from jackdaw.env import ActionType
+from jackdaw.env.game_interface import game_state
 
 # Action types (jackdaw spec order) that never change the game outcome.
 IDLE_ACTION_TYPES = frozenset({15, 16, 17, 18, 19, 20})
 CARD_SELECT_TYPES = frozenset({0, 1})  # PlayHand, Discard
 PLAYING_PHASE = "selecting_hand"
 GAME_OVER_PHASE = "game_over"
-LEGACY_COMBO_BUDGET = 200   # jackdaw's default: random dropout of 18 combos per step
-FULL_COMBO_BUDGET = 218     # C(8,1)+...+C(8,5): every combo of an 8-card hand
+
+USE_CONSUMABLE_TYPE = 11
+# shop05 crash guard (shop05 plan section 3; native twin: the guard loop in `table::wrapper_mask`, version
+# `balatro_native.BELL_GUARD_VERSION`). Version 1: under a forced card, a
+# card-targeted UseConsumable entry whose targets leave the forced card out is refused when len(targets) + 1 > max.
+BELL_GUARD = True
+BELL_GUARD_VERSION = 1
+AURA_KEY = "c_aura"
 
 
-def set_combo_budget(full_combos: bool) -> None:
-    """Process-wide: jackdaw reads the budget from its module global at every enumeration."""
-    _jw.CARD_COMBO_BUDGET = FULL_COMBO_BUDGET if full_combos else LEGACY_COMBO_BUDGET
+def consumable_max(game, e: int) -> int:
+    """How many highlighted cards consumable `e` accepts: `consumable_target_info`'s max (min(mod_num, 5) as the
+    engine's `can_use_consumeable` reads it), Aura 1 (its metadata says 0; the engine needs exactly one card,
+    jd consumables.rs:241-249). A pure query of the card (jd jackdaw-py lib.rs:321-330): no RNG draw."""
+    cards = game.consumables
+    if e < len(cards) and cards[e].key == AURA_KEY:
+        return 1
+    return min(int(game._g.consumable_target_info("consumables", e)[1]), 5)  # noqa: SLF001
+
+
+def bell_guard(mask: np.ndarray, table, forced: int, game) -> None:
+    """Clear (in place) every card-targeted UseConsumable entry the engine refuses under a forced card: the engine
+    prepends the forced card, skips repeats and accepts min <= count <= max (jd action.rs:255-278,
+    consumables.rs:276-287), so a set without the forced card is refused when len(targets) + 1 > max. Untargeted
+    entries (card_target None: The Hermit, Planets, ...) are never touched; the table is unchanged."""
+    maxes: dict[int, int] = {}
+    for i, fa in enumerate(table):
+        if i >= len(mask) or not mask[i] or int(fa.action_type) != USE_CONSUMABLE_TYPE or not fa.card_target \
+                or fa.entity_target is None:
+            continue
+        targets = tuple(fa.card_target)
+        if forced in targets:
+            continue
+        e = int(fa.entity_target)
+        if e not in maxes:
+            maxes[e] = consumable_max(game, e)
+        if len(set(targets)) + 1 > maxes[e]:
+            mask[i] = False
 
 
 _orig_card_combos = _jw._card_combos  # noqa: SLF001
 _orig_factored_action = _jw.FactoredAction
 
 
-@functools.lru_cache(maxsize=4096)
-def _cached_card_combos(legal: tuple[int, ...], lo: int, hi: int) -> list[tuple[int, ...]]:
-    return _orig_card_combos(np.array(legal, dtype=np.int64), lo, hi)
-
-
-def _fast_card_combos(legal_cards, min_select, max_select):
-    return _cached_card_combos(tuple(int(c) for c in legal_cards), int(min_select), int(max_select))
-
-
-@functools.lru_cache(maxsize=65536)
-def _interned_factored_action(action_type, card_target=None, entity_target=None):
-    return _orig_factored_action(action_type=action_type, card_target=card_target, entity_target=entity_target)
-
-
 def install_fast_enumeration() -> None:
-    """Speed audit, 19 Oct 2026: jackdaw rebuilds its action table after every step, and for the two
-    card-select types (PlayHand, Discard) it re-enumerates the 218 combinations of the hand's indices
-    with itertools and then builds 452 FactoredAction objects, about 0.6 ms of a 1.6 ms env step on the
-    Linux box. Both are pure functions of their inputs: the combination list of (legal card indices,
-    min, max), and FactoredAction a frozen dataclass. This caches the first and interns the second,
-    process-wide, in jackdaw's module namespace. The tables are identical element for element (checked
-    over 3,000 random steps and by a bit-identical 16,384-step training run); the legacy 200-combo
-    dropout still draws from the same list with the same rng. BALATRO_FAST_ENUM=0 switches it off.
-    jackdaw 42404f6 and later cache the card actions themselves (`_cached_card_actions`, upstream PR #27) and call
-    `_card_combos` with a different signature, so there the patch is not installed (tests/test_fast_enumeration.py)."""
-    if os.environ.get("BALATRO_FAST_ENUM", "1") in ("", "0") or hasattr(_jw, "_cached_card_actions"):
-        return
-    _jw._card_combos = _fast_card_combos  # noqa: SLF001
-    _jw.FactoredAction = _interned_factored_action
-
-
-_orig_card_actions = getattr(_jw, "_card_actions", None)  # 42404f6+ only
-
-
-def _unfiltered_card_actions(action_type, entity_target, legal_cards, min_select, max_select, rng, required=None):
-    return _orig_card_actions(action_type, entity_target, legal_cards, min_select, max_select, rng)
-
-
-def install_full_card_table() -> None:
-    """Wrapper note 6: build PlayHand/Discard blocks without jackdaw's Cerulean Bell filter (issue #31, 42404f6+), so
-    action index k keeps meaning the k-th combo of the hand; RunWrapper.action_masks masks the combos without the
-    forced card. jackdaw looks `_card_actions` up by module global at every enumeration. No-op on ca0c061, which
-    has no filter (tests/test_forced_card.py)."""
-    if _orig_card_actions is not None and "required" in inspect.signature(_orig_card_actions).parameters:
-        _jw._card_actions = _unfiltered_card_actions  # noqa: SLF001
-
-
-DEFAULT_ACTIONS = 500       # jackdaw's MAX_ACTIONS; run10 trains with 640 (audit item 1: no subsample past 500)
-
-
-def set_action_space(actions: int) -> None:
-    """Process-wide, like set_combo_budget: jackdaw reads MAX_ACTIONS at env construction (the Discrete
-    space), at every action_masks() and at every enumeration. Envs of different sizes must not be used
-    in the same process at the same time; RunWrapper.action_masks checks the size it was built with."""
-    _jw.MAX_ACTIONS = int(actions)
+    """A no-op on jackdaw 42404f6 and later (and on 0.2.3): jackdaw caches the card actions itself
+    (`_cached_card_actions`, upstream PR #27), and CompatGymEnv's copy carries its own cache. The ca0c061 patch is
+    gone with ca0c061; tests/test_fast_enumeration.py checks that nothing is installed."""
+    return None
 
 
 def make_base_env(max_steps: int = 600, seed_prefix: str = "TRAIN", reward_shaping: bool = False,
-                  full_combos: bool = True, actions: int = DEFAULT_ACTIONS) -> BalatroGymnasiumEnv:
+                  full_combos: bool = True, actions: int = DEFAULT_ACTIONS, *, obs_version: str = "v1") -> CompatGymEnv:
     set_combo_budget(full_combos)
     set_action_space(actions)
-    install_fast_enumeration()
     install_full_card_table()
-    return BalatroGymnasiumEnv(
-        adapter_factory=DirectAdapter,
+    return CompatGymEnv(
         back_keys=["b_red"],
         stakes=[1],
         max_steps=max_steps,
         seed_prefix=seed_prefix,
         reward_shaping=reward_shaping,
+        obs_version=obs_version,          # shop09 (scripts/public_view.py): S9 in CompatGymEnv.reset
     )
+
+
+def _phase_value(ph) -> str:
+    return ph.value if hasattr(ph, "value") else str(ph)
+
+
+class StateCache:
+    """What RunWrapper (and the wrappers above it) read about the run, once per step (wrapper note 9).
+
+    `invalidate()` after every reset and every step. `game_state()` is read lazily once; the hand view only in hand
+    play, through the env's per-step memo (`CompatGymEnv.hand_view`, shared with the Aura expansion)."""
+
+    def __init__(self, env: CompatGymEnv) -> None:
+        self._env = env
+        self.invalidate()
+
+    def invalidate(self) -> None:
+        self._state = None
+
+    @property
+    def game(self):
+        return self._env.live_game        # re-read: every reset builds a new adapter and Game (facts F6)
+
+    @property
+    def state(self):
+        if self._state is None:
+            self._state = game_state(self.game)
+        return self._state
+
+    @property
+    def phase(self) -> str:
+        return _phase_value(self.state.phase)
+
+    @property
+    def ante(self) -> int:
+        return int(self.state.ante)
+
+    @property
+    def dollars(self) -> int:
+        return int(self.state.dollars)
+
+    @property
+    def won(self) -> bool:
+        return bool(self.state.won)
+
+    @property
+    def done(self) -> bool:
+        return bool(self.state.done)
+
+    @property
+    def hand(self) -> tuple:
+        """The hand cards (CardView) in hand play; () in every other phase."""
+        return self._env.hand_view() if self.phase == PLAYING_PHASE else ()
+
+    @property
+    def forced_card(self) -> int | None:
+        """Cerulean Bell's forced card, from the engine's last action mask."""
+        m = self._env.last_mask
+        return None if m is None else m.forced_card
 
 
 class RunWrapper(gym.Wrapper):
@@ -152,7 +209,7 @@ class RunWrapper(gym.Wrapper):
 
     def __init__(
         self,
-        env: BalatroGymnasiumEnv,
+        env: CompatGymEnv,
         mask_idle: bool = True,
         r_blind: float = 1.0,
         r_ante: float = 1.0,
@@ -161,6 +218,7 @@ class RunWrapper(gym.Wrapper):
         r_step: float = -0.02,
         r_truncation: float = 0.0,
         max_agent_steps: int | None = None,
+        shop_swaps: bool = False,
     ) -> None:
         super().__init__(env)
         self.mask_idle = mask_idle
@@ -168,6 +226,7 @@ class RunWrapper(gym.Wrapper):
         self.r_truncation = r_truncation              # note 8: the step cap is not a loss
         self.max_agent_steps = max_agent_steps        # note 8: cap on the agent's own decisions (None: the base env's cap)
         self.scripted = False                         # note 8: set by a controller around the steps it takes for the agent
+        self.cache = StateCache(env)                  # note 9
         self._blinds = 0
         self._max_ante = 1
         self._prev_phase = ""
@@ -175,33 +234,32 @@ class RunWrapper(gym.Wrapper):
         self._last_obs = None
         self._agent_steps = 0
         self._action_counts: Counter[str] = Counter()
+        # shop08 (scripts/shop_swap_rule.py): agent SwapJokersLeft in the shop, capped per visit; None with the flag off
+        self.shop_swaps = shop_swaps
+        self.swaps = None
+        self.last_swap_undo = False
+        if shop_swaps:
+            import shop_swap_rule as ssr
+            if not mask_idle:
+                raise ValueError("shop_swaps needs mask_idle (the rule replaces the idle masking)")
+            self.swaps = ssr.SwapCounter()
 
     # --- state helpers -------------------------------------------------
-    @property
-    def raw_state(self) -> dict[str, Any]:
-        return self.env._inner._adapter.raw_state  # noqa: SLF001 (jackdaw internals)
-
     def _ante(self) -> int:
-        rr = self.raw_state.get("round_resets") or {}
-        return int(rr.get("ante", 1))
+        return self.cache.ante
 
     @property
     def action_table(self) -> list:
         return self.env._action_table  # noqa: SLF001 (jackdaw's live table; HandSummaryWrapper forwards the same)
 
     def _phase(self) -> str:
-        ph = self.raw_state.get("phase")
-        return ph.value if hasattr(ph, "value") else str(ph)
+        return self.cache.phase
 
     # --- gym API -------------------------------------------------------
     def forced_card_index(self) -> int | None:
-        """Cerulean Bell forces one hand card into every play/discard (engine _require_forced_card).
-        jackdaw's action table ignores it, so a combo without that card raises inside step()."""
-        for i, c in enumerate(self.raw_state.get("hand") or []):
-            ability = getattr(c, "ability", None)
-            if isinstance(ability, dict) and ability.get("forced_selection"):
-                return i
-        return None
+        """Cerulean Bell forces one hand card into every play/discard; the engine refuses a combo without it.
+        The full card table (install_full_card_table) keeps those combos, so the mask must drop them."""
+        return self.cache.forced_card
 
     def action_masks(self) -> np.ndarray:
         mask = np.array(self.env.action_masks(), dtype=bool)
@@ -219,10 +277,51 @@ class RunWrapper(gym.Wrapper):
             for i, fa in enumerate(table):
                 if fa.action_type in CARD_SELECT_TYPES and forced not in tuple(fa.card_target or ()):
                     mask[i] = False
+            if BELL_GUARD:
+                bell_guard(mask, table, forced, self.cache.game)
+        if self.swaps is not None:                    # shop08: the flag-on rule; fails closed (raises)
+            import shop_swap_rule as ssr
+            inner = self.env._inner  # noqa: SLF001 (the diagnostics _dead_end_record reads too)
+            ctx = (f"deal {getattr(self.cache.game, 'seed', None)} (prefix {getattr(inner, '_seed_prefix', None)}), "
+                   f"episode {getattr(inner, '_episode_count', None)}, engine step {getattr(inner, '_step_count', None)}, "
+                   f"agent step {self._agent_steps}")
+            raw = np.asarray(self.env.action_masks(), dtype=bool)   # the rule's base mask is the table prefix: asserted
+            if not np.array_equal(raw, ssr.base_mask(len(table), len(raw))):
+                raise ssr.SwapMaskError(f"shop08: the engine's base mask is not the table prefix ({ctx})")
+            mask = ssr.agent_mask(mask, [int(fa.action_type) for fa in table], self._phase(), self.swaps.k, ctx)
         return mask
+
+    def _observe_swaps(self) -> None:
+        """shop08: the visit counter sees every state (after reset and after every step, scripted ones too, so visits
+        are tracked); `swap_over_cap` counts only states reached by an agent step or a reset (not the intermediate states
+        of AO's scripted swaps), as on the training route, where no scripted step exists."""
+        if self.swaps is not None:
+            phase = self._phase()
+            types = [int(fa.action_type) for fa in self.env._action_table] if phase == "shop" and not self.scripted else None  # noqa: SLF001
+            self.swaps.observe(phase, types, int(self.action_space.n))
+
+    def _took_swap(self, action: int) -> None:
+        """shop08: count the agent's action (scripted steps never reach here); a Left reads the exchanged sort_ids."""
+        if self.swaps is None:
+            return
+        import shop_swap_rule as ssr
+        fa = self.env._action_table[int(action)]  # noqa: SLF001
+        t = int(fa.action_type)
+        if ssr.IDLE_LO <= t <= ssr.IDLE_HI:            # the training layer's guard on the evaluation route too
+            types = [int(x.action_type) for x in self.env._action_table]  # noqa: SLF001
+            if not ssr.eligible(types, int(self.action_space.n), self._phase(), self.swaps.k)[int(action)]:
+                raise ssr.SwapMaskError(f"shop08: an ineligible idle action {t} at index {int(action)} was executed "
+                                        f"(phase {self._phase()}, counter {self.swaps.k})")
+        pair = None
+        if t == ssr.SWAP_LEFT:
+            import rust_shop_state as rs3
+            sids = [int(c["sort_id"]) for c in rs3.snapshot_of(self.cache).d["areas"]["jokers"]]
+            pair = ssr.left_pair(sids, int(fa.entity_target))
+        self.last_swap_undo = self.swaps.took(int(fa.action_type), pair)
 
     def reset(self, **kwargs):
         obs, info = self.env.reset(**kwargs)
+        self.cache.invalidate()
         self._blinds = 0
         self._max_ante = self._ante()
         self._prev_phase = self._phase()
@@ -230,6 +329,9 @@ class RunWrapper(gym.Wrapper):
         self._won = False
         self._agent_steps = 0
         self._action_counts = Counter()
+        if self.swaps is not None:
+            self.swaps.reset()
+            self._observe_swaps()
         return obs, info
 
     def _episode_end_info(self, info: dict[str, Any], won: bool) -> dict[str, Any]:
@@ -238,17 +340,23 @@ class RunWrapper(gym.Wrapper):
         info["run/won"] = won
         info["run/agent_steps"] = self._agent_steps
         info["run/action_counts"] = dict(self._action_counts)   # agent steps by jackdaw action type name
+        if getattr(self, "swaps", None) is not None:  # shop08: the episode's agent-swap counts (flag on only)
+            info.update(self.swaps.readout("swap"))
         return info
 
     def _dead_end_record(self, action: int) -> dict[str, Any]:
-        rs, inner = self.raw_state, self.env._inner  # noqa: SLF001
-        names = lambda key: [str(getattr(c, "key", None) or getattr(c, "name", None) or c) for c in (rs.get(key) or [])]  # noqa: E731
+        """Diagnostics only (wrapper note 4). On 0.2.3: `blind` is the blind key (42404f6 wrote its name), `hand` is
+        read through the env's hand memo in any phase, `shop` counts the shop's jokers (42404f6 read a raw_state key
+        "shop" that its state does not have, so it wrote 0)."""
+        st, game, inner = self.cache.state, self.cache.game, self.env._inner  # noqa: SLF001
+        blind = game.blind
         return {
             "action": int(action), "table_len": len(self.env._action_table),  # noqa: SLF001
-            "phase": self._phase(), "ante": self._ante(), "blind_on_deck": str(rs.get("blind_on_deck")),
-            "blind": str(getattr(rs.get("blind"), "name", rs.get("blind"))), "dollars": rs.get("dollars"),
-            "hand": len(rs.get("hand") or []), "hand_size": rs.get("hand_size"),
-            "jokers": names("jokers"), "consumables": names("consumables"), "shop": len(rs.get("shop") or []),
+            "phase": self._phase(), "ante": self._ante(), "blind_on_deck": str(st.blind_on_deck),
+            "blind": str(blind.key if blind is not None else None), "dollars": int(st.dollars),
+            "hand": len(self.env.hand_view()), "hand_size": int(st.hand_size),
+            "jokers": [c.key for c in game.jokers], "consumables": [c.key for c in game.consumables],
+            "shop": len(game.shop_jokers),
             "seed_prefix": getattr(inner, "_seed_prefix", None), "episode_count": getattr(inner, "_episode_count", None),
             "step_count": getattr(inner, "_step_count", None),
         }
@@ -260,9 +368,12 @@ class RunWrapper(gym.Wrapper):
             info = self._episode_end_info({"run/dead_end": self._dead_end_record(int(action))}, False)
             return self._last_obs, float(self.r_step), False, True, info
         if not self.scripted:                          # note 8: the agent's own decision
+            self._took_swap(action)
             self._agent_steps += 1
             self._action_counts[ActionType(int(self.env._action_table[int(action)].action_type)).name] += 1  # noqa: SLF001
         obs, _, terminated, truncated, info = self.env.step(action)
+        self.cache.invalidate()
+        self._observe_swaps()
         self._last_obs = obs
         phase, ante = self._phase(), self._ante()
         reward = 0.0 if self.scripted else self.r_step
@@ -274,13 +385,13 @@ class RunWrapper(gym.Wrapper):
         if ante > self._max_ante:
             reward += self.r_ante * (ante - self._max_ante)
             self._max_ante = ante
-        # Wrapper note 7: jackdaw sets won=True when the Ante 8 boss falls, lets the run continue
-        # (endless mode) and then overwrites won=False at the eventual game over, so a win was
-        # invisible at episode end. The run is won at Ante 8: end the episode there, +10.
-        if bool(self.raw_state.get("won", False)) and not terminated:
+        # Wrapper note 7: the run is won at the Ante 8 boss: end the episode there, +10. Note 9: game_state().won,
+        # which (unlike the raw flag) is False after a loss at that boss.
+        won_now = self.cache.won
+        if won_now and not terminated:
             terminated = True
             self._won = True
-        won = self._won or bool(self.raw_state.get("won", False))
+        won = self._won or won_now
         if terminated:
             reward += self.r_win if won else self.r_loss
             self._episode_end_info(info, won)
@@ -303,6 +414,93 @@ def make_env(seed_prefix: str = "TRAIN", max_steps: int = 600, full_combos: bool
              actions: int = DEFAULT_ACTIONS, **wrapper_kwargs) -> gym.Env:
     env = RunWrapper(make_base_env(max_steps=max_steps, seed_prefix=seed_prefix, full_combos=full_combos, actions=actions), **wrapper_kwargs)
     if hand_features:
-        from hand_features import HandSummaryWrapper  # scripts/hand_features.py (notebook entry 17)
+        from hand_features import HandSummaryWrapper  # scripts/hand_features.py (notebook entry 17; Stage 2 on 0.2.3)
         env = HandSummaryWrapper(env)
     return env
+
+
+# ---------------------------------------------------------------- engine version label and versioned run folders
+RUNS_ROOT = "runs"
+
+
+def jackdaw_version() -> str:
+    """The installed jackdaw's package version ("0.2.3" for the official wheel). Read from the package metadata, so it
+    works on a wheel install; `reevaluate.jackdaw_commit()` reads `direct_url.json`'s `vcs_info`, which the wheel
+    lacks (KeyError, facts section 4). The full manifest (wheel hash, project commit) is a Stage 4 item."""
+    from importlib.metadata import version
+    return version("jackdaw")
+
+
+# The official jackdaw 0.2.3 release wheels (downloaded independently on both machines; the release publishes no
+# digests: notes/decisions/rust_port/mac_setup.md). First-campaign plan step 3 (b): a training manifest names the wheel.
+OFFICIAL_WHEELS = {
+    "jackdaw-0.2.3-cp312-abi3-manylinux_2_28_x86_64.whl": "07d093d1ec1669cf76fe2cc6966fb33e35671fc591f442737412ffd16f1025a8",
+    "jackdaw-0.2.3-cp312-abi3-macosx_11_0_arm64.whl": "cded1ff536fd55edd5ef2499b4710f5123916c282f1970b669793437c17c4cd1",
+}
+
+
+def _direct_url() -> dict:
+    """The installed jackdaw's `direct_url.json` (PEP 610), or {} for an index install."""
+    import json
+    from importlib.metadata import distribution
+    try:
+        return json.loads(distribution("jackdaw").read_text("direct_url.json") or "{}")
+    except FileNotFoundError:
+        return {}
+
+
+def _wheel_path() -> Path | None:
+    """The local file the installed jackdaw came from (a file:// URL), or None."""
+    from urllib.parse import unquote, urlparse
+    u = urlparse(_direct_url().get("url", ""))
+    return Path(unquote(u.path)) if u.scheme == "file" and u.path.endswith(".whl") else None
+
+
+def engine_provenance() -> dict:
+    """What a run or a panel was played on: version, label, the wheel's file name and sha256, and whether that is an
+    official release wheel (`OFFICIAL_WHEELS`). The hash comes from the install record (`archive_info.hashes` or the
+    legacy `hash`, written for a URL install with a #sha256 fragment, as requirements-rust.txt does) and, for a local
+    file still on disk, from the file; the two must agree (Sol code review r1 finding 3). A local build (the score API
+    wheel) reads official False."""
+    import hashlib
+    from urllib.parse import unquote, urlparse
+    info = _direct_url()
+    u = urlparse(info.get("url", ""))
+    name = Path(unquote(u.path)).name if u.path.endswith(".whl") else None
+    archive = info.get("archive_info", {}) or {}
+    recorded = (archive.get("hashes") or {}).get("sha256")
+    if recorded is None and str(archive.get("hash", "")).startswith("sha256="):
+        recorded = archive["hash"].split("=", 1)[1]
+    path = _wheel_path()
+    on_disk = hashlib.sha256(path.read_bytes()).hexdigest() if path is not None and path.exists() else None
+    sha = recorded or on_disk
+    consistent = recorded is None or on_disk is None or recorded == on_disk
+    return {"version": jackdaw_version(), "label": engine_label(), "wheel": name, "wheel_sha256": sha,
+            "hash_source": "install record" if recorded else ("file" if on_disk else None),
+            "official": bool(consistent and name in OFFICIAL_WHEELS and OFFICIAL_WHEELS[name] == sha)}
+
+
+def engine_label() -> str:
+    """One line naming the engine for script output: `jackdaw 0.2.3 (ACTION_VERSION 2)`."""
+    try:
+        from jackdaw.env.action_space import ACTION_VERSION
+    except ImportError:                       # 42404f6 has no ACTION_VERSION (facts F11)
+        ACTION_VERSION = "none"  # noqa: N806
+    return f"jackdaw {jackdaw_version()} (ACTION_VERSION {ACTION_VERSION})"
+
+
+def run_dir(name: str, root: str | Path = RUNS_ROOT, *, resume: bool = False) -> Path:
+    """Create and return `<root>/jackdaw_<version>/<name>/` (plan section 8: runs on 0.2.3 never share a folder with
+    42404f6 runs). A new run refuses an existing folder (FileExistsError, from an exclusive mkdir); `resume=True`
+    (`--resume` continues into the same run folder) requires the folder to exist (FileNotFoundError otherwise) and
+    returns it. Refuses a name that is not one path segment."""
+    if not name or name in (".", "..") or "/" in name or "\\" in name:
+        raise ValueError(f"run name must be one path segment: {name!r}")
+    out = Path(root) / f"jackdaw_{jackdaw_version()}" / name
+    if resume:
+        if not out.is_dir():
+            raise FileNotFoundError(f"--resume into {out}: no such run folder")
+        return out
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.mkdir(exist_ok=False)
+    return out

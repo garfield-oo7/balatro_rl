@@ -1,0 +1,5 @@
+FAILED tests/test_shop09_versioning.py::test_trained_version_registry_covers_ov2_models
+FAILED tests/test_shop10_registry.py::test_trained_version_registry - Asserti...
+2 failed, 580 passed, 62 skipped, 4 warnings in 6487.66s (1:48:07)
+real 6488.42
+rc=1

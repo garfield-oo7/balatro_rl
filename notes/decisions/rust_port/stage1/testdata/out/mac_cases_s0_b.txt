@@ -1,0 +1,23 @@
+seed 700122 rows 9 cases 23
+seed 700123 rows 7 cases 23
+seed 700124 rows 23 cases 50
+seed 700125 rows 49 cases 50
+seed 700126 rows 8 cases 23
+seed 700127 rows 8 cases 23
+seed 700128 rows 9 cases 23
+seed 700129 rows 26 cases 50
+seed 700130 rows 36 cases 50
+seed 700131 rows 37 cases 50
+seed 700132 rows 7 cases 23
+seed 700133 rows 9 cases 23
+seed 700134 rows 6 cases 23
+seed 700135 rows 41 cases 50
+seed 700136 rows 6 cases 23
+seed 700137 rows 23 cases 50
+seed 700138 rows 43 cases 50
+seed 700139 rows 6 cases 23
+seed 700140 rows 6 cases 23
+seed 700141 rows 16 cases 50
+seed 700142 rows 22 cases 50
+seed 700143 rows 6 cases 23
+DONE {"cases": 776, "rows": 403, "drift_rank": 0, "drift_strict": 261, "snap_errors": 0} inject_errors {}

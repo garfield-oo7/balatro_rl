@@ -1,0 +1,61 @@
+warm start from /Users/garfield007/jru/shop08_work/migrated_am1/shop08r_init_s2.zip at 3002992 steps; 1000000 to go; lr 0.0001, ent 0.01, frozen trunk False
+Logging to runs/jackdaw_0.2.3+scoreapi.597d581/shop08r_s2/tb/ppo_0
+----------------------
+| balatro/       |   |
+|    episodes    | 0 |
+|    truncations | 0 |
+----------------------
+------------------------------------
+| actions/              |          |
+|    BuyCard            | 0.0645   |
+|    CashOut            | 0.108    |
+|    Discard            | 0.133    |
+|    NextRound          | 0.108    |
+|    OpenBooster        | 0.0194   |
+|    PickPackCard       | 0.0167   |
+...
+| balatro/                   |              |
+|    dead_ends               | 0            |
+|    episodes                | 9833         |
+|    max_ante_reached        | 9            |
+|    mean_ante_reached       | 4.92         |
+|    mean_rounds_beaten      | 13.3         |
+|    truncations             | 0            |
+|    win_rate                | 0.015        |
+| menu/                      |              |
+|    w_discard_p             | 0.412        |
+|    w_discard_ratio         | 0.698        |
+|    w_hidden                | 0.213        |
+|    w_high                  | 1.26         |
+|    w_low                   | 1.41         |
+| run/                       |              |
+|    agent_steps             | 100          |
+|    agent_steps_noswap      | 98.8         |
+|    agent_swaps             | 1.49         |
+| swap/                      |              |
+|    agent_swaps             | 1.49         |
+|    bias                    | -15.7        |
+|    over_cap                | 0            |
+|    undos                   | 0.14         |
+|    visits_at_cap           | 0.01         |
+|    visits_with_swaps       | 0.84         |
+| time/                      |              |
+|    fps                     | 801          |
+|    iterations              | 391          |
+|    steps_per_second        | 3.2e+03      |
+|    steps_per_second_window | 847          |
+|    time_elapsed            | 1249         |
+|    total_timesteps         | 4003952      |
+| train/                     |              |
+|    approx_kl               | 0.0047879564 |
+|    clip_fraction           | 0.0202       |
+|    clip_range              | 0.2          |
+|    entropy_loss            | -0.624       |
+|    explained_variance      | 0.809        |
+|    learning_rate           | 0.0001       |
+|    loss                    | 0.927        |
+|    n_updates               | 16600        |
+|    policy_gradient_loss    | -0.00675     |
+|    value_loss              | 2.26         |
+---------------------------------------------
+done: 1000000 steps in 20.9 min (799 steps/s incl. training); model at runs/jackdaw_0.2.3+scoreapi.597d581/shop08r_s2/final.zip

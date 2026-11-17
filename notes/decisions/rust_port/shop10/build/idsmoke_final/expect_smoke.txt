@@ -1,0 +1,13 @@
+shop10v_s1+ov2: model 3b8bc9e80eaffe42, obs ('v2', 'v2'), identity aff84fb89c66d9b7
+shop10v_s1+ov2+shopAO: model 3b8bc9e80eaffe42, obs ('v2', 'v2'), identity 913e2c13d79e79eb
+shop10v_s2+ov2: model 6ca755182d492a76, obs ('v2', 'v2'), identity 69630d67ffb18e4c
+shop10v_s2+ov2+shopAO: model 6ca755182d492a76, obs ('v2', 'v2'), identity bbe9283ce1394c99
+shop10v_s3+ov2: model 0a9a5f779a5c053a, obs ('v2', 'v2'), identity f373008bed57b488
+shop10v_s3+ov2+shopAO: model 0a9a5f779a5c053a, obs ('v2', 'v2'), identity 4b75eb7880171bb6
+shop08c_s1+ov2: model b4386e22aaab60e4, obs ('v2', 'v1'), identity 52413f1cb1132bff
+shop08c_s1+ov2+shopAO: model b4386e22aaab60e4, obs ('v2', 'v1'), identity e279639befb44dcc
+shop08c_s2+ov2: model 5f6b72ca8ab35ff8, obs ('v2', 'v1'), identity 7fb3eb88259044b0
+shop08c_s2+ov2+shopAO: model 5f6b72ca8ab35ff8, obs ('v2', 'v1'), identity 8c793e7e355c0a59
+shop08c_s3+ov2: model 07e9e70363a086f7, obs ('v2', 'v1'), identity cff7579e2b041729
+shop08c_s3+ov2+shopAO: model 07e9e70363a086f7, obs ('v2', 'v1'), identity 874ad40bbdf746ac
+smoke expected identities written: /Users/garfield007/jru/shop10_work/idsmoke_r2/smoke_expected.json (sha256 97b711f8469c7de5cf170a1bf6027357920ce2345c07edee278ce258022de839); every shop10v smoke identity equals its template but for the model hash

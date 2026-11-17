@@ -1,4 +1,9 @@
 """structural_combos must contain the best play; keep_sets must respect the 5-discard cap."""
+import pytest  # noqa: E402
+
+pytest.importorskip("jackdaw.engine.card", reason="needs the retired Python engine (jackdaw 42404f6/ca0c061); "
+                    "rebuild recipe: notes/decisions/disk/python_engine/README.md")
+
 import sys
 from itertools import combinations
 from pathlib import Path

@@ -1,0 +1,165 @@
+{
+ "shop18t_s1": {
+  "zips": 3,
+  "final_num_timesteps": 6110032,
+  "seed": 1,
+  "init_from": {
+   "path": "runs/jackdaw_0.2.3+scoreapi.597d581/shop13c_s1/final.zip",
+   "sha256": "164f0d2cc0358cbb461d181a39eacd54ff9136a05db58c9041a531fd376eaa20"
+  },
+  "module_sha256": "a64713100c134368ddf360bf8a3bb3ddb236151253da72703b782fe4e5b26061",
+  "obs_version": "v2",
+  "git_commit": "24f11b400996db9885ed59fc1ccf7bb6b798e9bc",
+  "scripts_dirty": false,
+  "teacher_target_arg": "v2"
+ },
+ "shop18c_s1": {
+  "zips": 3,
+  "final_num_timesteps": 6108672,
+  "seed": 1,
+  "init_from": {
+   "path": "runs/jackdaw_0.2.3+scoreapi.597d581/shop13c_s1/final.zip",
+   "sha256": "164f0d2cc0358cbb461d181a39eacd54ff9136a05db58c9041a531fd376eaa20"
+  },
+  "module_sha256": "a64713100c134368ddf360bf8a3bb3ddb236151253da72703b782fe4e5b26061",
+  "obs_version": "v2",
+  "git_commit": "24f11b400996db9885ed59fc1ccf7bb6b798e9bc",
+  "scripts_dirty": false,
+  "teacher_target_arg": null
+ },
+ "shop18d_s1": {
+  "zips": 3,
+  "final_num_timesteps": 6108672,
+  "seed": 11,
+  "init_from": {
+   "path": "runs/jackdaw_0.2.3+scoreapi.597d581/shop13c_s1/final.zip",
+   "sha256": "164f0d2cc0358cbb461d181a39eacd54ff9136a05db58c9041a531fd376eaa20"
+  },
+  "module_sha256": "a64713100c134368ddf360bf8a3bb3ddb236151253da72703b782fe4e5b26061",
+  "obs_version": "v2",
+  "git_commit": "24f11b400996db9885ed59fc1ccf7bb6b798e9bc",
+  "scripts_dirty": false,
+  "teacher_target_arg": null
+ },
+ "recipe_diff_shop18c_vs_shop13c": {},
+ "recipe_diff_shop18d_vs_shop13c": {
+  "seed": [
+   1,
+   11
+  ]
+ },
+ "recipe_diff_shop18t_vs_shop13c": {
+  "teacher_batch": "(None, 256)",
+  "teacher_coef": "(None, 1.0)",
+  "teacher_labels": "(None, ['runs/shop18_smoke_labels/s1'])",
+  "teacher_steps": "(None, 1)",
+  "teacher_target": "(None, 'v2')"
+ },
+ "killed_segment_updates": [
+  6057472
+ ],
+ "records": 41,
+ "updates_twice": 0,
+ "kl_median": 3.07785376207903e-05,
+ "kl_p90": 7.525215914938599e-05,
+ "ce_first": 1.98782,
+ "ce_last": 0.94002,
+ "acc_batch_first": 0.5234,
+ "acc_batch_last": 0.6914,
+ "heldout_first": {
+  "n": 50,
+  "n_all": 50,
+  "target_all": 0.54,
+  "kind_all": 0.88,
+  "play_exact_all": 0.4474,
+  "n_forced": 28,
+  "target_forced": 0.4643,
+  "kind_forced": 1.0,
+  "play_exact_forced": 0.4643,
+  "n_searched": 22,
+  "target_searched": 0.6364,
+  "kind_searched": 0.7273,
+  "play_exact_searched": 0.4,
+  "v2": {
+   "play_exact_scored": 0.6071,
+   "n_play_exact_scored": 28,
+   "discard_exact_eligible": 0.0909,
+   "n_discard_exact_eligible": 11,
+   "kind_on_lh_play": 0.8947,
+   "n_kind_on_lh_play": 38,
+   "kind_on_lh_discard": 0.8333,
+   "n_kind_on_lh_discard": 12,
+   "discard_exact_all": 0.0833,
+   "n_discard_exact_all": 12,
+   "target_v2": 0.54,
+   "n_target_v2": 50
+  }
+ },
+ "heldout_last": {
+  "n": 50,
+  "n_all": 50,
+  "target_all": 0.7,
+  "kind_all": 0.96,
+  "play_exact_all": 0.6053,
+  "n_forced": 28,
+  "target_forced": 0.6071,
+  "kind_forced": 1.0,
+  "play_exact_forced": 0.6071,
+  "n_searched": 22,
+  "target_searched": 0.8182,
+  "kind_searched": 0.9091,
+  "play_exact_searched": 0.6,
+  "v2": {
+   "play_exact_scored": 0.8214,
+   "n_play_exact_scored": 28,
+   "discard_exact_eligible": 0.0909,
+   "n_discard_exact_eligible": 11,
+   "kind_on_lh_play": 0.9474,
+   "n_kind_on_lh_play": 38,
+   "kind_on_lh_discard": 1.0,
+   "n_kind_on_lh_discard": 12,
+   "discard_exact_all": 0.0833,
+   "n_discard_exact_all": 12,
+   "target_v2": 0.68,
+   "n_target_v2": 50
+  }
+ },
+ "teacher": [
+  {
+   "digest": "50e271776fe5aaed177a89429e6122ff49d95f0e148455e2b6891afa76203d35",
+   "coef": 1.0,
+   "steps": 1,
+   "batch": 256,
+   "n_train": 472,
+   "n_heldout": 50,
+   "heldout_rule": "deal % 10 == 9",
+   "kinds": [
+    "forced",
+    "searched"
+   ],
+   "version": 1,
+   "target": "v2",
+   "n_train_exact": 358,
+   "at": 6006272
+  },
+  {
+   "digest": "50e271776fe5aaed177a89429e6122ff49d95f0e148455e2b6891afa76203d35",
+   "coef": 1.0,
+   "steps": 1,
+   "batch": 256,
+   "n_train": 472,
+   "n_heldout": 50,
+   "heldout_rule": "deal % 10 == 9",
+   "kinds": [
+    "forced",
+    "searched"
+   ],
+   "version": 1,
+   "target": "v2",
+   "n_train_exact": 358,
+   "at": 6056272
+  }
+ ],
+ "fails": [],
+ "verdict": "PASS"
+}

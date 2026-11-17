@@ -1,0 +1,997 @@
+{
+ "p1_710004_b218_a500.jsonl.gz": [
+  {
+   "t": 32,
+   "phase": "pack_opening",
+   "cols": [
+    "global[228]",
+    "global[231]",
+    "hand_card"
+   ],
+   "state_kinds": [
+    "none"
+   ],
+   "agree": false
+  }
+ ],
+ "p1_710008_b200_a640.jsonl.gz": [
+  {
+   "t": 24,
+   "phase": "selecting_hand",
+   "cols": [
+    "global[21]"
+   ],
+   "state_kinds": [
+    "conv"
+   ],
+   "agree": true
+  },
+  {
+   "t": 25,
+   "phase": "selecting_hand",
+   "cols": [
+    "global[21]"
+   ],
+   "state_kinds": [
+    "conv"
+   ],
+   "agree": true
+  },
+  {
+   "t": 26,
+   "phase": "selecting_hand",
+   "cols": [
+    "global[21]"
+   ],
+   "state_kinds": [
+    "conv"
+   ],
+   "agree": true
+  },
+  {
+   "t": 27,
+   "phase": "selecting_hand",
+   "cols": [
+    "global[21]"
+   ],
+   "state_kinds": [
+    "conv"
+   ],
+   "agree": true
+  },
+  {
+   "t": 28,
+   "phase": "selecting_hand",
+   "cols": [
+    "global[21]"
+   ],
+   "state_kinds": [
+    "conv"
+   ],
+   "agree": true
+  },
+  {
+   "t": 29,
+   "phase": "selecting_hand",
+   "cols": [
+    "global[21]"
+   ],
+   "state_kinds": [
+    "conv"
+   ],
+   "agree": true
+  },
+  {
+   "t": 30,
+   "phase": "selecting_hand",
+   "cols": [
+    "global[21]"
+   ],
+   "state_kinds": [
+    "conv"
+   ],
+   "agree": true
+  },
+  {
+   "t": 31,
+   "phase": "game_over",
+   "cols": [
+    "global[21]"
+   ],
+   "state_kinds": [
+    "conv"
+   ],
+   "agree": true
+  }
+ ],
+ "p1_710008_b218_a500.jsonl.gz": [
+  {
+   "t": 24,
+   "phase": "selecting_hand",
+   "cols": [
+    "global[21]"
+   ],
+   "state_kinds": [
+    "conv"
+   ],
+   "agree": true
+  },
+  {
+   "t": 25,
+   "phase": "selecting_hand",
+   "cols": [
+    "global[21]"
+   ],
+   "state_kinds": [
+    "conv"
+   ],
+   "agree": true
+  },
+  {
+   "t": 26,
+   "phase": "selecting_hand",
+   "cols": [
+    "global[21]"
+   ],
+   "state_kinds": [
+    "conv"
+   ],
+   "agree": true
+  },
+  {
+   "t": 27,
+   "phase": "selecting_hand",
+   "cols": [
+    "global[21]"
+   ],
+   "state_kinds": [
+    "conv"
+   ],
+   "agree": true
+  },
+  {
+   "t": 28,
+   "phase": "selecting_hand",
+   "cols": [
+    "global[21]"
+   ],
+   "state_kinds": [
+    "conv"
+   ],
+   "agree": true
+  },
+  {
+   "t": 29,
+   "phase": "selecting_hand",
+   "cols": [
+    "global[21]"
+   ],
+   "state_kinds": [
+    "conv"
+   ],
+   "agree": true
+  },
+  {
+   "t": 30,
+   "phase": "game_over",
+   "cols": [
+    "global[21]"
+   ],
+   "state_kinds": [
+    "conv"
+   ],
+   "agree": true
+  }
+ ],
+ "p1_710015_b218_a500.jsonl.gz": [
+  {
+   "t": 17,
+   "phase": "shop",
+   "cols": [
+    "global[34]",
+    "global[39]",
+    "global[44]"
+   ],
+   "state_kinds": [
+    "rule"
+   ],
+   "agree": false
+  },
+  {
+   "t": 18,
+   "phase": "shop",
+   "cols": [
+    "global[34]",
+    "global[39]",
+    "global[44]"
+   ],
+   "state_kinds": [
+    "rule"
+   ],
+   "agree": false
+  },
+  {
+   "t": 19,
+   "phase": "shop",
+   "cols": [
+    "global[34]",
+    "global[39]",
+    "global[44]"
+   ],
+   "state_kinds": [
+    "rule"
+   ],
+   "agree": false
+  },
+  {
+   "t": 20,
+   "phase": "blind_select",
+   "cols": [
+    "global[34]",
+    "global[39]",
+    "global[44]"
+   ],
+   "state_kinds": [
+    "rule"
+   ],
+   "agree": false
+  },
+  {
+   "t": 21,
+   "phase": "selecting_hand",
+   "cols": [
+    "global[34]",
+    "global[39]",
+    "global[44]"
+   ],
+   "state_kinds": [
+    "rule"
+   ],
+   "agree": false
+  },
+  {
+   "t": 22,
+   "phase": "selecting_hand",
+   "cols": [
+    "global[34]",
+    "global[39]",
+    "global[44]"
+   ],
+   "state_kinds": [
+    "rule"
+   ],
+   "agree": false
+  },
+  {
+   "t": 23,
+   "phase": "selecting_hand",
+   "cols": [
+    "global[34]",
+    "global[39]",
+    "global[44]"
+   ],
+   "state_kinds": [
+    "rule"
+   ],
+   "agree": false
+  },
+  {
+   "t": 24,
+   "phase": "selecting_hand",
+   "cols": [
+    "global[34]",
+    "global[39]",
+    "global[44]"
+   ],
+   "state_kinds": [
+    "rule"
+   ],
+   "agree": false
+  },
+  {
+   "t": 25,
+   "phase": "selecting_hand",
+   "cols": [
+    "global[34]",
+    "global[39]",
+    "global[44]"
+   ],
+   "state_kinds": [
+    "rule"
+   ],
+   "agree": false
+  },
+  {
+   "t": 26,
+   "phase": "round_eval",
+   "cols": [
+    "global[34]",
+    "global[39]",
+    "global[44]"
+   ],
+   "state_kinds": [
+    "rule"
+   ],
+   "agree": false
+  },
+  {
+   "t": 27,
+   "phase": "shop",
+   "cols": [
+    "global[34]",
+    "global[39]",
+    "global[44]"
+   ],
+   "state_kinds": [
+    "rule"
+   ],
+   "agree": false
+  },
+  {
+   "t": 28,
+   "phase": "pack_opening",
+   "cols": [
+    "global[34]",
+    "global[39]",
+    "global[44]"
+   ],
+   "state_kinds": [
+    "rule"
+   ],
+   "agree": false
+  },
+  {
+   "t": 29,
+   "phase": "shop",
+   "cols": [
+    "global[34]",
+    "global[39]",
+    "global[44]"
+   ],
+   "state_kinds": [
+    "rule"
+   ],
+   "agree": false
+  },
+  {
+   "t": 30,
+   "phase": "blind_select",
+   "cols": [
+    "global[34]",
+    "global[39]",
+    "global[44]"
+   ],
+   "state_kinds": [
+    "rule"
+   ],
+   "agree": false
+  },
+  {
+   "t": 31,
+   "phase": "selecting_hand",
+   "cols": [
+    "global[34]",
+    "global[39]",
+    "global[44]"
+   ],
+   "state_kinds": [
+    "rule"
+   ],
+   "agree": false
+  },
+  {
+   "t": 32,
+   "phase": "selecting_hand",
+   "cols": [
+    "global[34]",
+    "global[39]",
+    "global[44]"
+   ],
+   "state_kinds": [
+    "rule"
+   ],
+   "agree": false
+  },
+  {
+   "t": 33,
+   "phase": "selecting_hand",
+   "cols": [
+    "global[34]",
+    "global[39]",
+    "global[44]"
+   ],
+   "state_kinds": [
+    "rule"
+   ],
+   "agree": false
+  },
+  {
+   "t": 34,
+   "phase": "round_eval",
+   "cols": [
+    "global[34]",
+    "global[39]",
+    "global[44]"
+   ],
+   "state_kinds": [
+    "rule"
+   ],
+   "agree": false
+  },
+  {
+   "t": 35,
+   "phase": "shop",
+   "cols": [
+    "global[34]",
+    "global[39]",
+    "global[44]"
+   ],
+   "state_kinds": [
+    "rule"
+   ],
+   "agree": false
+  },
+  {
+   "t": 36,
+   "phase": "shop",
+   "cols": [
+    "global[34]",
+    "global[39]",
+    "global[44]"
+   ],
+   "state_kinds": [
+    "rule"
+   ],
+   "agree": false
+  },
+  {
+   "t": 37,
+   "phase": "blind_select",
+   "cols": [
+    "global[34]",
+    "global[39]",
+    "global[44]"
+   ],
+   "state_kinds": [
+    "rule"
+   ],
+   "agree": false
+  },
+  {
+   "t": 38,
+   "phase": "selecting_hand",
+   "cols": [
+    "global[34]",
+    "global[39]",
+    "global[44]"
+   ],
+   "state_kinds": [
+    "rule"
+   ],
+   "agree": false
+  },
+  {
+   "t": 39,
+   "phase": "selecting_hand",
+   "cols": [
+    "global[34]",
+    "global[39]",
+    "global[44]"
+   ],
+   "state_kinds": [
+    "rule"
+   ],
+   "agree": false
+  },
+  {
+   "t": 40,
+   "phase": "selecting_hand",
+   "cols": [
+    "global[34]",
+    "global[39]",
+    "global[44]"
+   ],
+   "state_kinds": [
+    "rule"
+   ],
+   "agree": false
+  },
+  {
+   "t": 41,
+   "phase": "selecting_hand",
+   "cols": [
+    "global[34]",
+    "global[39]",
+    "global[44]"
+   ],
+   "state_kinds": [
+    "rule"
+   ],
+   "agree": false
+  },
+  {
+   "t": 42,
+   "phase": "selecting_hand",
+   "cols": [
+    "global[34]",
+    "global[39]",
+    "global[44]"
+   ],
+   "state_kinds": [
+    "rule"
+   ],
+   "agree": false
+  },
+  {
+   "t": 43,
+   "phase": "selecting_hand",
+   "cols": [
+    "global[34]",
+    "global[39]",
+    "global[44]"
+   ],
+   "state_kinds": [
+    "rule"
+   ],
+   "agree": false
+  },
+  {
+   "t": 44,
+   "phase": "round_eval",
+   "cols": [
+    "global[34]",
+    "global[39]",
+    "global[44]"
+   ],
+   "state_kinds": [
+    "rule"
+   ],
+   "agree": false
+  },
+  {
+   "t": 45,
+   "phase": "shop",
+   "cols": [
+    "global[34]",
+    "global[39]",
+    "global[44]"
+   ],
+   "state_kinds": [
+    "rule"
+   ],
+   "agree": false
+  },
+  {
+   "t": 46,
+   "phase": "pack_opening",
+   "cols": [
+    "global[34]",
+    "global[39]",
+    "global[44]"
+   ],
+   "state_kinds": [
+    "rule"
+   ],
+   "agree": false
+  },
+  {
+   "t": 47,
+   "phase": "shop",
+   "cols": [
+    "global[34]",
+    "global[39]",
+    "global[44]"
+   ],
+   "state_kinds": [
+    "rule"
+   ],
+   "agree": false
+  },
+  {
+   "t": 48,
+   "phase": "shop",
+   "cols": [
+    "global[34]",
+    "global[39]",
+    "global[44]"
+   ],
+   "state_kinds": [
+    "rule"
+   ],
+   "agree": false
+  },
+  {
+   "t": 49,
+   "phase": "shop",
+   "cols": [
+    "global[34]",
+    "global[39]",
+    "global[44]"
+   ],
+   "state_kinds": [
+    "rule"
+   ],
+   "agree": false
+  },
+  {
+   "t": 50,
+   "phase": "blind_select",
+   "cols": [
+    "global[34]",
+    "global[39]",
+    "global[44]"
+   ],
+   "state_kinds": [
+    "rule"
+   ],
+   "agree": false
+  },
+  {
+   "t": 51,
+   "phase": "selecting_hand",
+   "cols": [
+    "global[34]",
+    "global[39]",
+    "global[44]"
+   ],
+   "state_kinds": [
+    "rule"
+   ],
+   "agree": false
+  },
+  {
+   "t": 52,
+   "phase": "game_over",
+   "cols": [
+    "global[34]",
+    "global[39]",
+    "global[44]"
+   ],
+   "state_kinds": [
+    "rule"
+   ],
+   "agree": false
+  }
+ ],
+ "p1_710018_b200_a500.jsonl.gz": [
+  {
+   "t": 37,
+   "phase": "selecting_hand",
+   "cols": [
+    "global[230]"
+   ],
+   "state_kinds": [
+    "none",
+    "rule"
+   ],
+   "agree": false
+  },
+  {
+   "t": 38,
+   "phase": "selecting_hand",
+   "cols": [
+    "global[230]"
+   ],
+   "state_kinds": [
+    "none",
+    "rule"
+   ],
+   "agree": false
+  },
+  {
+   "t": 39,
+   "phase": "selecting_hand",
+   "cols": [
+    "global[230]"
+   ],
+   "state_kinds": [
+    "none",
+    "rule"
+   ],
+   "agree": false
+  },
+  {
+   "t": 46,
+   "phase": "selecting_hand",
+   "cols": [
+    "global[230]"
+   ],
+   "state_kinds": [
+    "none",
+    "rule"
+   ],
+   "agree": false
+  },
+  {
+   "t": 47,
+   "phase": "selecting_hand",
+   "cols": [
+    "global[230]"
+   ],
+   "state_kinds": [
+    "none",
+    "rule"
+   ],
+   "agree": false
+  },
+  {
+   "t": 48,
+   "phase": "selecting_hand",
+   "cols": [
+    "global[230]"
+   ],
+   "state_kinds": [
+    "none",
+    "rule"
+   ],
+   "agree": false
+  },
+  {
+   "t": 49,
+   "phase": "selecting_hand",
+   "cols": [
+    "global[230]"
+   ],
+   "state_kinds": [
+    "none",
+    "rule"
+   ],
+   "agree": false
+  },
+  {
+   "t": 50,
+   "phase": "selecting_hand",
+   "cols": [
+    "global[230]"
+   ],
+   "state_kinds": [
+    "none",
+    "rule"
+   ],
+   "agree": false
+  },
+  {
+   "t": 51,
+   "phase": "selecting_hand",
+   "cols": [
+    "hand_card"
+   ],
+   "state_kinds": [
+    "none",
+    "order",
+    "rule"
+   ],
+   "agree": false
+  },
+  {
+   "t": 52,
+   "phase": "game_over",
+   "cols": [
+    "global[19]",
+    "global[20]",
+    "global[230]",
+    "global[44]",
+    "hand_card"
+   ],
+   "state_kinds": [
+    "none",
+    "rule"
+   ],
+   "agree": false
+  }
+ ],
+ "p1_710018_b218_a640.jsonl.gz": [
+  {
+   "t": 28,
+   "phase": "selecting_hand",
+   "cols": [
+    "global[227]",
+    "hand_card"
+   ],
+   "state_kinds": [
+    "none",
+    "order",
+    "rule"
+   ],
+   "agree": false
+  },
+  {
+   "t": 29,
+   "phase": "selecting_hand",
+   "cols": [
+    "global[171]",
+    "global[230]"
+   ],
+   "state_kinds": [
+    "none",
+    "order",
+    "rule"
+   ],
+   "agree": false
+  },
+  {
+   "t": 30,
+   "phase": "selecting_hand",
+   "cols": [
+    "global[171]"
+   ],
+   "state_kinds": [
+    "none",
+    "order",
+    "rule"
+   ],
+   "agree": false
+  },
+  {
+   "t": 37,
+   "phase": "selecting_hand",
+   "cols": [
+    "global[230]"
+   ],
+   "state_kinds": [
+    "none",
+    "rule"
+   ],
+   "agree": false
+  },
+  {
+   "t": 38,
+   "phase": "selecting_hand",
+   "cols": [
+    "global[230]"
+   ],
+   "state_kinds": [
+    "none",
+    "rule"
+   ],
+   "agree": false
+  },
+  {
+   "t": 40,
+   "phase": "selecting_hand",
+   "cols": [
+    "global[230]"
+   ],
+   "state_kinds": [
+    "none",
+    "rule"
+   ],
+   "agree": false
+  },
+  {
+   "t": 48,
+   "phase": "selecting_hand",
+   "cols": [
+    "global[230]",
+    "hand_card"
+   ],
+   "state_kinds": [
+    "none",
+    "rule"
+   ],
+   "agree": false
+  },
+  {
+   "t": 49,
+   "phase": "selecting_hand",
+   "cols": [
+    "global[171]"
+   ],
+   "state_kinds": [
+    "none",
+    "rule"
+   ],
+   "agree": false
+  },
+  {
+   "t": 50,
+   "phase": "selecting_hand",
+   "cols": [
+    "global[171]"
+   ],
+   "state_kinds": [
+    "none",
+    "rule"
+   ],
+   "agree": false
+  },
+  {
+   "t": 51,
+   "phase": "selecting_hand",
+   "cols": [
+    "global[171]"
+   ],
+   "state_kinds": [
+    "none",
+    "rule"
+   ],
+   "agree": false
+  },
+  {
+   "t": 52,
+   "phase": "game_over",
+   "cols": [
+    "global[171]"
+   ],
+   "state_kinds": [
+    "none",
+    "rule"
+   ],
+   "agree": false
+  }
+ ],
+ "p1_710021_b200_a640.jsonl.gz": [
+  {
+   "t": 47,
+   "phase": "pack_opening",
+   "cols": [
+    "global[227]",
+    "global[230]",
+    "hand_card"
+   ],
+   "state_kinds": [
+    "none"
+   ],
+   "agree": false
+  },
+  {
+   "t": 51,
+   "phase": "selecting_hand",
+   "cols": [
+    "hand_card"
+   ],
+   "state_kinds": [
+    "none"
+   ],
+   "agree": false
+  },
+  {
+   "t": 52,
+   "phase": "selecting_hand",
+   "cols": [
+    "global[19]",
+    "global[20]"
+   ],
+   "state_kinds": [
+    "none"
+   ],
+   "agree": false
+  },
+  {
+   "t": 53,
+   "phase": "selecting_hand",
+   "cols": [
+    "global[19]",
+    "global[20]"
+   ],
+   "state_kinds": [
+    "none"
+   ],
+   "agree": false
+  },
+  {
+   "t": 54,
+   "phase": "selecting_hand",
+   "cols": [
+    "global[19]",
+    "global[20]"
+   ],
+   "state_kinds": [
+    "none"
+   ],
+   "agree": false
+  },
+  {
+   "t": 55,
+   "phase": "game_over",
+   "cols": [
+    "global[19]",
+    "global[20]"
+   ],
+   "state_kinds": [
+    "none"
+   ],
+   "agree": false
+  }
+ ]
+}

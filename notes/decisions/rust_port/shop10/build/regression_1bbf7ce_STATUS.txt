@@ -1,0 +1,52 @@
+2026-11-13T18:09:41Z start host Mac Darwin arm64, 15 physical cores (15 threads), 24.0 GB total, 8.4 GB available -> 9 workers
+2026-11-13T18:09:41Z pinned so a64713100c134368ddf360bf8a3bb3ddb236151253da72703b782fe4e5b26061; shop08 so a29e497e503d99ea16d4ac2a33f9d0be81624a5c374c1c1ca5a028fc869138a5; wt_launch 4bbcc87 dirty 0
+2026-11-13T18:09:41Z S1 commit 1bbf7ce5fba4df8e6c9b7100004c905b33b1c87b native_tree b41afca8c4e682ee1e5788da1b560d391d0160ac dirty 0
+2026-11-13T18:09:41Z S1 rc=0
+2026-11-13T18:09:41Z S2 fetch rc=0
+2026-11-13T18:10:00Z S2 venv rc=0
+2026-11-13T18:10:21Z S2 maturin rc=0
+2026-11-13T18:10:21Z S2 install rc=0
+2026-11-13T18:10:21Z S2 so b2acbea7ade76d6fba65fc979dda2535d9f66b2e98740c693a0d48ed206a490a
+2026-11-13T18:10:21Z S2 jackdaw_core 1daf75106262c651f88d4eacf842d02f86b79778b11e8a4071c24a61e16915c3
+JACKDAW_SHA cb107f4d17a10c8e098233678f9c6dae4c020a44
+2026-11-13T18:10:22Z S2 dirty after build 0
+2026-11-13T18:10:22Z links 2
+2026-11-13T18:10:44Z S3 E_fixtures rc=0 test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.97s
+2026-11-13T18:11:37Z S3 cargo_all rc=0 binaries 18 failed_lines 0 skip_lines 4
+2026-11-13T18:11:49Z S3 mod_masks rc=0 32 passed, 1 skipped in 12.54s
+2026-11-13T18:12:23Z S3 mod_shop08 rc=0 219 passed, 1 warning in 45.52s
+2026-11-13T18:12:25Z S3 mod_native rc=0 151 passed, 5 warnings in 48.02s
+2026-11-13T18:18:38Z S3 whl_shop07 rc=0 120 passed, 11 skipped in 421.16s (0:07:01)
+2026-11-13T18:18:38Z S3 whl_shop10_registry rc=0 8 passed in 0.09s
+2026-11-13T18:18:39Z S3 whl_test_shop09_aura_boundary rc=0 5 passed, 3 skipped in 0.52s
+2026-11-13T18:18:39Z S3 mod_test_shop09_aura_boundary rc=0 8 passed in 0.47s
+2026-11-13T18:18:40Z S3 whl_test_shop09_check rc=0 40 passed in 1.45s
+2026-11-13T18:18:42Z S3 whl_shop10_check rc=0 73 passed in 3.28s
+2026-11-13T18:18:42Z S3 mod_test_shop09_check rc=0 40 passed in 2.48s
+2026-11-13T18:18:43Z S3 mod_test_shop09_controls rc=0 35 passed in 1.18s
+2026-11-13T18:18:44Z S3 whl_test_shop09_controls rc=0 35 passed in 3.70s
+2026-11-13T18:18:44Z S3 mod_test_shop09_h1 rc=0 38 passed in 0.91s
+2026-11-13T18:18:45Z S3 mod_test_shop09_h3_tables rc=0 2 passed in 0.24s
+2026-11-13T18:18:46Z S3 mod_test_shop09_h6_chunking rc=0 3 passed in 1.11s
+2026-11-13T18:18:46Z S3 whl_test_shop09_h1 rc=0 38 passed in 2.04s
+2026-11-13T18:18:47Z S3 whl_test_shop09_h3_tables rc=0 2 passed in 0.13s
+2026-11-13T18:18:48Z S3 mod_test_shop09_h7_ranges rc=0 33 passed in 1.33s
+2026-11-13T18:18:50Z S3 whl_test_shop09_h6_chunking rc=0 2 passed, 1 skipped in 3.15s
+2026-11-13T18:18:54Z S3 whl_test_shop09_h7_ranges rc=0 33 passed in 3.81s
+2026-11-13T18:19:32Z S3 mod_test_shop09_lh rc=0 24 passed in 44.09s
+2026-11-13T18:19:39Z S3 whl_test_shop09_lh rc=0 24 passed in 45.23s
+2026-11-13T18:19:39Z S3 whl_test_shop09_native rc=0 1 skipped in 0.04s
+2026-11-13T18:19:40Z S3 whl_test_shop09_stone_frozen rc=0 8 passed, 6 skipped in 0.21s
+2026-11-13T18:19:43Z S3 mod_test_shop09_native rc=0 111 passed in 10.04s
+2026-11-13T18:19:44Z S3 mod_test_shop09_stone_frozen rc=0 14 passed in 0.26s
+2026-11-13T18:20:06Z S3 mod_test_shop09_stone_sweep rc=0 6 passed in 22.06s
+2026-11-13T18:20:06Z S3 mod_test_shop09_transitions rc=0 23 passed in 0.36s
+2026-11-13T18:20:10Z S3 mod_test_shop09_versioning rc=0 6 failed, 19 passed in 2.68s
+2026-11-13T18:20:58Z S3 whl_test_shop09_stone_sweep rc=0 5 passed, 1 skipped in 78.47s (0:01:18)
+2026-11-13T18:20:59Z S3 whl_test_shop09_transitions rc=0 23 passed in 0.27s
+2026-11-13T18:21:01Z S3 whl_test_shop09_versioning rc=0 25 passed in 2.44s
+2026-11-13T18:21:15Z S3 mod_shop10_lanes rc=0 44 passed, 20 skipped in 13.56s
+2026-11-13T18:21:58Z S3 pin_shop10_lanes rc=0 64 passed in 56.90s
+2026-11-13T18:21:59Z S4 base_py tree rc=0
+2026-11-13T18:22:04Z S4 golden_nat_base rc=0 1582 records
+2026-11-13T18:22:05Z S4 golden_nat_new rc=0 1582 records

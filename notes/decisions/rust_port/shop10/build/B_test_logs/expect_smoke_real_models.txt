@@ -1,0 +1,20 @@
+1940c35 shop10 B: R4 blinds-beaten histogram and tail; tests: readout's own coverage/blinds binding, a 512x4 rollout
+verify-pins: OK (notes/decisions/rust_port/shop10/pins/pins.sha256, sha256 3bf6a1cce4aec7871fb72c209a0f0817824a503e026769cd53d7139cefa59e74)
+exit 0
+shop10v_s1+ov2: model ba45e8962f127e3f, obs ('v2', 'v2'), identity cbb92d67c7ad48d0
+shop10v_s1+ov2+shopAO: model ba45e8962f127e3f, obs ('v2', 'v2'), identity 68a05c0c2aac2ca6
+shop10v_s2+ov2: model e10bdb319669dffc, obs ('v2', 'v2'), identity 16382d6cf39f3ed1
+shop10v_s2+ov2+shopAO: model e10bdb319669dffc, obs ('v2', 'v2'), identity 0a160341f401aa88
+shop10v_s3+ov2: model 3073db341431d7c1, obs ('v2', 'v2'), identity 1ff95892eca20277
+shop10v_s3+ov2+shopAO: model 3073db341431d7c1, obs ('v2', 'v2'), identity c93544b177ebbf52
+shop08c_s1+ov2: model b4386e22aaab60e4, obs ('v2', 'v1'), identity 52413f1cb1132bff
+shop08c_s1+ov2+shopAO: model b4386e22aaab60e4, obs ('v2', 'v1'), identity e279639befb44dcc
+shop08c_s2+ov2: model 5f6b72ca8ab35ff8, obs ('v2', 'v1'), identity 7fb3eb88259044b0
+shop08c_s2+ov2+shopAO: model 5f6b72ca8ab35ff8, obs ('v2', 'v1'), identity 8c793e7e355c0a59
+shop08c_s3+ov2: model 07e9e70363a086f7, obs ('v2', 'v1'), identity cff7579e2b041729
+shop08c_s3+ov2+shopAO: model 07e9e70363a086f7, obs ('v2', 'v1'), identity 874ad40bbdf746ac
+smoke expected identities written: /Users/garfield007/jru/shop10_work/devB_idsmoke/smoke_expected.json (sha256 a62444f8b553409ade5157d503e2f633f70ef8fb8c53c66bfb47b3365e5cfdd9); every shop10v smoke identity equals its template but for the model hash
+exit 0
+-- negative: shop10v_s1 linked to a run folder whose manifest has no obs_version
+runs/jackdaw_0.2.3+scoreapi.597d581/shop10v_s1/final.zip: the registry says trained on obs v2 but the training manifest says v1
+exit 0

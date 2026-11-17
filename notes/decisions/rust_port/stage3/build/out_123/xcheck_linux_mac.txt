@@ -1,0 +1,11 @@
+C s790301.jsonl.gz 1 records EQUAL
+C s790302.jsonl.gz 21 records EQUAL
+C s790303.jsonl.gz 1 records EQUAL
+C s790304.jsonl.gz 37 records EQUAL
+C s790305.jsonl.gz 4 records EQUAL
+C2 s790601.jsonl.gz 1 records EQUAL
+C2 s790602.jsonl.gz 5 records EQUAL
+C2 s790603.jsonl.gz 49 records EQUAL
+C2 s790604.jsonl.gz 36 records EQUAL
+C2 s790605.jsonl.gz 48 records EQUAL
+10/10 files equal (wall-clock fields stripped)

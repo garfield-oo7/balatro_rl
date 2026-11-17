@@ -1,0 +1,33 @@
+2026-11-16T12:01:16Z start mode=stageB head=faf52f4e dirty=0 deals 952000+450 copies 1 2 3 stages B
+2026-11-16T12:01:16Z models pinned: 164f0d2c e0a25f7e 68de30e4 
+2026-11-16T12:01:16Z machine.py suggests 10 workers; WORKERS=unset
+2026-11-16T12:01:17Z pins B pins: PASS
+2026-11-16T12:01:17Z games B start workers=10 chunks=90 arms LH2AOa4 LH2RAOa4 agents shop13c_s1+ov2 shop13c_s2+ov2 shop13c_s3+ov2
+2026-11-16T19:11:05Z games B exit=0 real 25788.06
+2026-11-16T19:11:06Z results B 9ef85cbe9015b93d
+2026-11-16T19:11:07Z validity B exit=0 validity Stage B (deals 952000..952449): PASS
+2026-11-16T19:11:08Z B| copy 2: LH2RAOa4 games 450, swapped 120 (153 swaps); firings 2902 (6.45/game), opportunities 2361 (0.81/firing); outcomes {'no_pass': 2208, 'no_offer': 457, 'free_slot': 84, 'swap': 153}
+2026-11-16T19:11:08Z B| pairs {'pairs_legal': 16788, 'inel_class': 8465, 'inel_neg_capacity': 54, 'inel_unaffordable': 5, 'inel_reserve': 661, 'inel_stone': 2, 'preflight_attempts': 7601, 'preflight_ok': 7601, 'preflight_fail': 0, 'scorer_fail': 0, 'degenerate': 0, 'passing': 305, 'current_attempt': 1519, 'current_fail': 0}
+2026-11-16T19:11:08Z B| R s/game 0.884; worker s/game {'LH2RAOa4': 92.65479388666184, 'LH2AOa4': 90.97084510740669}; wins {'LH2RAOa4': 11, 'LH2AOa4': 8}; Mr. Bones saves {'LH2RAOa4': 2, 'LH2AOa4': 2}
+2026-11-16T19:11:08Z B| copy 3: LH2RAOa4 games 450, swapped 123 (148 swaps); firings 2909 (6.46/game), opportunities 2453 (0.84/firing); outcomes {'no_pass': 2305, 'no_offer': 398, 'swap': 148, 'free_slot': 58}
+2026-11-16T19:11:08Z B| pairs {'pairs_legal': 18214, 'inel_class': 9285, 'inel_neg_capacity': 92, 'inel_unaffordable': 32, 'inel_reserve': 1282, 'inel_stone': 3, 'preflight_attempts': 7520, 'preflight_ok': 7520, 'preflight_fail': 0, 'scorer_fail': 0, 'degenerate': 0, 'passing': 269, 'current_attempt': 1496, 'current_fail': 0}
+2026-11-16T19:11:08Z B| R s/game 0.856; worker s/game {'LH2RAOa4': 88.91378740426644, 'LH2AOa4': 90.59074043398361}; wins {'LH2RAOa4': 20, 'LH2AOa4': 10}; Mr. Bones saves {'LH2RAOa4': 0, 'LH2AOa4': 0}
+2026-11-16T19:11:08Z B| executed swaps: r {'n': 455, 'mean': 0.43890201596621464, 'median': 0.3073104029313827, 'min': 0.1502428269527758, 'max': 8.82015997474083}; lb {'n': 455, 'mean': 2195.5561918721705, 'median': 1169.6049544196926, 'min': 7.162168701139535, 'max': 60438.0332469356}; swaps with a > dollars 5
+2026-11-16T19:11:08Z B| top sold [('j_ice_cream', 35), ('j_raised_fist', 31), ('j_hanging_chad', 26), ('j_swashbuckler', 24), ('j_misprint', 23), ('j_odd_todd', 20), ('j_half', 20), ('j_shoot_the_moon', 18), ('j_crazy', 18), ('j_smiley', 18), ('j_scary_face', 17), ('j_clever', 17), ('j_mad', 15), ('j_jolly', 15), ('j_popcorn', 13), ('j_blue_joker', 12), ('j_droll', 12), ('j_even_steven', 12), ('j_arrowhead', 10), ('j_gluttenous_joker', 9)]
+2026-11-16T19:11:08Z B| top bought [('j_bootstraps', 31), ('j_blueprint', 28), ('j_sly', 22), ('j_misprint', 21), ('j_swashbuckler', 20), ('j_jolly', 20), ('j_clever', 19), ('j_supernova', 16), ('j_odd_todd', 16), ('j_even_steven', 14), ('j_blue_joker', 14), ('j_half', 14), ('j_hanging_chad', 14), ('j_duo', 12), ('j_shoot_the_moon', 12), ('j_raised_fist', 11), ('j_brainstorm', 11), ('j_scary_face', 11), ('j_smiley', 11), ('j_bull', 10)]
+2026-11-16T19:11:08Z B| failures 0 of 27209 attempts (current + pre-flight): 0.0000
+2026-11-16T19:11:08Z B| retention (455 swaps; agent sales only count as undone): sold by the agent within 1 blind 0.13, within 3 0.29, held to the end 0.57; removals {'agent_shop': 182, 'held': 261, 'R': 10, 'agent_blind': 2}; eligible (>= 1 blind observed) 455, censored 0, undone 57 (0.13), held through 1 454/455; 3 blinds: eligible 399, censored 56, sold within 3 128/399 (0.32), held through 3 294/399; bought back 12, picked back 1
+2026-11-16T19:11:08Z B| baseline OSAO rule buys (shop17 diagnosis.md:313): within 1 0.30, within 3 0.52, held to the end 0.33
+2026-11-16T19:11:08Z B| baseline agent's own non-xMult shop buys (diagnosis.md:310): within 1 0.04, within 3 0.11, held to the end 0.60
+2026-11-16T19:11:08Z B| next blind: first swaps 375, matched 375, unmatched 0, no hand 0, null/non-finite 0, ties 13; sign pairs 362, R higher 279 (0.77); mean difference 2529.6; realized ratio mean +0.325 vs predicted r +0.442 (old = 0, ratio only: 0)
+2026-11-16T19:11:08Z B| Obelisk tracking line (standing owner item; shop16_check's code):
+2026-11-16T19:11:08Z B| shopLH2AOa4: games holding Obelisk 12 (3 copies); Obelisk hands 246; most-played 0.29 (same antes without 0.39); lead>=6 0.17, >=10 0.01
+2026-11-16T19:11:08Z B| shop13c_s1+ov2+shopLH2AOa4: games 2 | Antes 1-5: hands 41 reset 0.37 lead>=6 0.27 >=10 0.02 | Ante 6+: hands 0 reset n/a lead>=6 n/a >=10 n/a
+2026-11-16T19:11:08Z B| shop13c_s2+ov2+shopLH2AOa4: games 4 | Antes 1-5: hands 57 reset 0.25 lead>=6 0.19 >=10 0.00 | Ante 6+: hands 23 reset 0.13 lead>=6 0.00 >=10 0.00
+2026-11-16T19:11:08Z B| shop13c_s3+ov2+shopLH2AOa4: games 6 | Antes 1-5: hands 76 reset 0.34 lead>=6 0.21 >=10 0.01 | Ante 6+: hands 49 reset 0.29 lead>=6 0.08 >=10 0.00
+2026-11-16T19:11:08Z B| shopLH2AOa4 Obelisk xMult on board (entry+end readings, pooled): n 222 mean 1.87 share>=x2 0.26
+2026-11-16T19:11:08Z B| shopLH2RAOa4: games holding Obelisk 13 (3 copies); Obelisk hands 276; most-played 0.30 (same antes without 0.39); lead>=6 0.17, >=10 0.01
+2026-11-16T19:11:08Z B| shop13c_s1+ov2+shopLH2RAOa4: games 3 | Antes 1-5: hands 47 reset 0.40 lead>=6 0.23 >=10 0.02 | Ante 6+: hands 7 reset 0.71 lead>=6 0.43 >=10 0.00
+2026-11-16T19:11:08Z B| shop13c_s2+ov2+shopLH2RAOa4: games 5 | Antes 1-5: hands 61 reset 0.25 lead>=6 0.18 >=10 0.00 | Ante 6+: hands 30 reset 0.23 lead>=6 0.07 >=10 0.00
+2026-11-16T19:11:08Z B| shop13c_s3+ov2+shopLH2RAOa4: games 5 | Antes 1-5: hands 75 reset 0.35 lead>=6 0.20 >=10 0.01 | Ante 6+: hands 56 reset 0.21 lead>=6 0.09 >=10 0.00
+2026-11-16T19:11:08Z B| shopLH2RAOa4 Obelisk xMult on board (entry+end readings, pooled): n 250 mean 1.82 share>=x2 0.24

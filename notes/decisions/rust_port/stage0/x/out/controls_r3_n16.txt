@@ -1,0 +1,68 @@
+== S0X_CONTROL=no_loyalty_reset seq700103_r3
+21 boards: 3024 hands, 1008 round ends, 336 samples
+4 counters below total:
+   ('ctl_no_loyalty_reset.log', 'loyalty_early', 'mutations eq', 0, 144)
+   ('ctl_no_loyalty_reset.log', 'loyalty_early', 'round jokers eq', 0, 48)
+   ('ctl_no_loyalty_reset.log', 'loyalty_late', 'mutations eq', 0, 144)
+   ('ctl_no_loyalty_reset.log', 'loyalty_late', 'round jokers eq', 0, 48)
+   destroyed (py keeps): 0
+   undone: card played_this_ante reset: 10388
+   undone: card times_played reset: 12252
+   undone: stream anc<ante> restored: 1008
+   undone: stream cas<ante> restored: 1008
+   undone: stream idol<ante> restored: 1008
+   undone: stream mail<ante> restored: 1008
+    (0, 0, [('mutations', ['j0:ability.loyalty_remaining: py=5 rs=0'])])
+    (0, 1, [('mutations', ['j0:ability.loyalty_remaining: py=5 rs=0'])])
+    (0, 2, [('mutations', ['j0:ability.loyalty_remaining: py=5 rs=0'])])
+== S0X_CONTROL=py_raw_jokers seq700103_r3
+21 boards: 3024 hands, 1008 round ends, 336 samples
+20 counters below total:
+   ('ctl_py_raw_jokers.log', 'stencil', 'mutations eq', 0, 144)
+   ('ctl_py_raw_jokers.log', 'stencil', 'round jokers eq', 0, 48)
+   ('ctl_py_raw_jokers.log', 'swash_egg', 'mutations eq', 0, 144)
+   ('ctl_py_raw_jokers.log', 'swash_egg', 'round jokers eq', 0, 48)
+   ('ctl_py_raw_jokers.log', 'swash_gift', 'mutations eq', 0, 144)
+   ('ctl_py_raw_jokers.log', 'swash_gift', 'round jokers eq', 0, 48)
+   ('ctl_py_raw_jokers.log', 'stencil_gros', 'mutations eq', 0, 144)
+   ('ctl_py_raw_jokers.log', 'stencil_gros', 'round jokers eq', 0, 48)
+   ('ctl_py_raw_jokers.log', 'throwback', 'mutations eq', 0, 144)
+   ('ctl_py_raw_jokers.log', 'throwback', 'round jokers eq', 0, 48)
+   ('ctl_py_raw_jokers.log', 'combined', 'mutations eq', 0, 144)
+   ('ctl_py_raw_jokers.log', 'combined', 'round jokers eq', 0, 48)
+   ('ctl_py_raw_jokers.log', 'bp_bs', 'mutations eq', 0, 144)
+   ('ctl_py_raw_jokers.log', 'bp_bs', 'round jokers eq', 0, 48)
+   ('ctl_py_raw_jokers.log', 'bp_bs_ctrl', 'mutations eq', 0, 144)
+   ('ctl_py_raw_jokers.log', 'bp_bs_ctrl', 'round jokers eq', 0, 48)
+   ('ctl_py_raw_jokers.log', 'bp_stencil', 'mutations eq', 0, 144)
+   ('ctl_py_raw_jokers.log', 'bp_stencil', 'round jokers eq', 0, 48)
+   ('ctl_py_raw_jokers.log', 'bp_stencil_ctrl', 'mutations eq', 0, 144)
+   ('ctl_py_raw_jokers.log', 'bp_stencil_ctrl', 'round jokers eq', 0, 48)
+   destroyed (py keeps): 0
+   undone: Loyalty loyalty_remaining reset: 288
+   undone: card played_this_ante reset: 10388
+   undone: card times_played reset: 12252
+   undone: stream anc<ante> restored: 1008
+   undone: stream cas<ante> restored: 1008
+   undone: stream idol<ante> restored: 1008
+   undone: stream mail<ante> restored: 1008
+    (0, 0, [('mutations', ['j0:ability.x_mult: py=1 rs=5'])])
+    (0, 1, [('mutations', ['j0:ability.x_mult: py=1 rs=5'])])
+    (0, 2, [('mutations', ['j0:ability.x_mult: py=1 rs=5'])])
+== S0X_CONTROL=stale_perframe seq700103_r3
+21 boards: 3024 hands, 1008 round ends, 336 samples
+all equal
+   destroyed (py keeps): 0
+   undone: Loyalty loyalty_remaining reset: 288
+   undone: card played_this_ante reset: 10388
+   undone: card times_played reset: 12252
+   undone: stream anc<ante> restored: 1008
+   undone: stream cas<ante> restored: 1008
+   undone: stream idol<ante> restored: 1008
+   undone: stream mail<ante> restored: 1008
+== probe stencil2_full (Stencil, Stencil, Joker x3; 700103, N = 16; expected equal; board in seq_py.py, not in the r3 batch)
+# dump probe_stencil2.jsonl seed 700103 variant r3
+stencil2_full {"hands": 144, "winner eq": 144, "score eq": 144, "dollars_earned eq": 144, "jokers_removed eq": 144, "rng eq": 144, "mutations eq": 144, "state eq": 144, "rounds": 48, "paid eq": 48, "round rng eq": 48, "round jokers eq": 48, "round state eq": 48, "pool_flags eq": 48, "samples": 16, "mean eq": 16, "dollars eq": 16}
+stencil {"hands": 144, "winner eq": 144, "score eq": 144, "dollars_earned eq": 144, "jokers_removed eq": 144, "rng eq": 144, "mutations eq": 144, "state eq": 144, "rounds": 48, "paid eq": 48, "round rng eq": 48, "round jokers eq": 48, "round state eq": 48, "pool_flags eq": 48, "samples": 16, "mean eq": 16, "dollars eq": 16}
+samples 32  3.7s  0.12 s/sample
+   example k=0 hand 0: Pair chips 26 mult 20 total 520 in both engines (Python X2 per Stencil, jokers.py:1126; Rust shared x_mult rule, joker/mod.rs:328-332, 363)

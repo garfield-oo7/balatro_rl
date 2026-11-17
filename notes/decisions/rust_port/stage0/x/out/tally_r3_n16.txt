@@ -1,0 +1,10 @@
+105 boards: 15120 hands, 5040 round ends, 1680 samples
+all equal
+   destroyed (py keeps): 0
+   undone: Loyalty loyalty_remaining reset: 1440
+   undone: card played_this_ante reset: 50119
+   undone: card times_played reset: 62126
+   undone: stream anc<ante> restored: 5040
+   undone: stream cas<ante> restored: 5040
+   undone: stream idol<ante> restored: 5040
+   undone: stream mail<ante> restored: 5040

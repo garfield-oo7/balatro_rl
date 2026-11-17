@@ -1,0 +1,21 @@
+{
+ "model": "runs/jackdaw_0.2.3+scoreapi.597d581/shop04s_s3/final.zip",
+ "k": 3,
+ "states": "/Users/garfield007/jru/wt_launch/runs/jackdaw_0.2.3/drift_states/s3.npz",
+ "all": {
+  "n": 779,
+  "agree": 0.6136
+ },
+ "boss": {
+  "n": 265,
+  "agree": 0.5698
+ },
+ "ref_sell_joker": {
+  "n": 2,
+  "agree": 0.0
+ },
+ "ref_use_consumable": {
+  "n": 0,
+  "agree": null
+ }
+}

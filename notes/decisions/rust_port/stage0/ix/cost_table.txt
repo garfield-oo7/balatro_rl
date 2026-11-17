@@ -1,0 +1,8 @@
+C: 34 visits (32 with valuation boards), seeds [700201, 700204]
+  boards per visit: mean 7.7, median 8.0, max 21
+  hands per visit 247, previews per visit 1082, refill-eligible hands 83%
+  seconds per visit: Python 0.303 | Rust est. every hand loaded 0.522 | Rust est. with refill 0.120
+C2: 22 visits (20 with valuation boards), seeds [700201, 700204]
+  boards per visit: mean 7.8, median 8.0, max 21
+  hands per visit 2232, previews per visit 0, refill-eligible hands 54%
+  seconds per visit: Python 3.270 | Rust est. every hand loaded 6.431 | Rust est. with refill 6.431

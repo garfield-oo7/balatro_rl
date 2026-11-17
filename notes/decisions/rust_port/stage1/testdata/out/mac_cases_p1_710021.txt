@@ -1,0 +1,6 @@
+seed 710021 rows 28 cases 253
+seed 710022 rows 34 cases 259
+seed 710023 rows 23 cases 248
+seed 710024 rows 21 cases 326
+seed 710025 rows 35 cases 260
+DONE {"cases": 1346, "rows": 141, "drift_rank": 0, "drift_strict": 0, "snap_errors": 0} inject_errors {}

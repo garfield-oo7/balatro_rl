@@ -1,77 +1,836 @@
-# Handoff (written 8 Nov 2026, about 02:30 SGT, by the shop02 thread at shop02's close)
+# Handoff (updated 17 Nov 2026 by the disk-review thread mcp:1c1e0b19)
 
-Follow `notes/campaign_protocol.md`. Next experiment: **shop03** (round 3 answered 8 Nov 2026, "Yes to all recommendation",
-`notes/decisions/owner_questions.md`): hand play unfrozen, starting from `runs/shop02_sK/final.zip` with shop02's critic, lr 1e-4,
-3 seeds x 1M, own shop in the loop, + C rows played (not reused). Budget **6 workers**. This thread runs on Opus 5.5 at **high**
-reasoning effort (owner, 8 Nov). Flow (owner's global instructions): facts first, written up with evidence; the advisor plans;
-**the plan comes back to the owner for approval before anything is built**; a FRESH Fable advisor freezes the pre-registration;
-then build, test, launch. Campaign log: keep using `notes/decisions/shop01_campaign.tsv` (read its last 30 rows).
+## Current: project home moved; NEW RUNS ALLOWED again (owner, 17 Nov 2026, after the disk process changes)
+- **Home on both machines: `~/personal_projects/balatro_rl`** (owner, 17 Nov 2026). This supersedes "single checkout
+  `~/jru/main`" below. Python: `.venvs/py-rust023/bin/python` (identical packages and engine binary to
+  `~/jru/venvs/py-rust023`). Job copies: clone-copy recipe into `jobs/<experiment>/` (`notes/decisions/disk/move_home.md`);
+  `archive/` will hold closed experiments. Both are git-ignored. Commit only from this home; `~/jru/main` is read-only
+  from now on.
+- **Sync:** GitHub for code, notes and data CSVs. Models and raw results go over ssh with rsync from an explicit list,
+  checked by sha256 on arrival. Never use a whole-folder or deleting sync. No bundles.
+- **Second copy done:** every model file that existed on only one machine is now on both, sha256 verified
+  (`notes/decisions/disk/backup/README.md`): Mac -> Linux `~/balatro_backup/from_mac/`, Linux -> Mac `~/balatro_backup/from_linux/`.
+- **Disk clean-up:** steps 2-8 approved in principle (`notes/decisions/disk/synthesis.md`). Each step goes to the owner with
+  its path list before anything is removed. "No cleanup of `~/jru`" below is lifted only step by step. Done: steps 1-3
+  (`step2_paths.md`, `step3_paths.md`; raw results' second copy in `backup/README.md`). Next: steps 4-8.
+- **New-run rules (`notes/campaign_protocol.md`):** work in `jobs/<experiment>/`; train with `--keep-ckpt 2` unless the
+  plan names other checkpoints (`--keep-ckpt-at`); at close-out run `scripts/finalize_panel.py` on every recorded panel,
+  write the retention list, copy what git cannot carry to the other machine, archive, remove the job copies, and print
+  `scripts/disk_report.py`. A 10-deal LH2RAOa4 test panel passed with these changes (16.5 min on 2 workers).
 
-## What finished
-- **shop02 (PPO on the shop head of the shop01b clones, hand play frozen, 3 seeds x 1M), closed.** Frozen pre-registration
-  `notes/decisions/shop02_preregistration.md` (sha256 58a59f01...5398, commit 450cb95). Verdict **HELPS**: shop02 minus shop01b
-  copies-mean **+2.81 +/- 0.39** (CI +2.41 to +3.20); vs ft01_sK@1M + C **+2.05 +/- 0.44**. Own shop 13.07 / 13.06 / 13.60. The
-  prediction (+0.0 to +0.6) missed five-fold; its premise ("the teacher bounds the gain") was wrong.
-- Result review (`advisor/shop02_result.md`, fresh Fable): **REAL, high confidence**, no loophole. Mechanism: the interest
-  economy ($2.4 per round vs $0.5), then joker buys at Antes 3-5; Ante 4 pass rate 0.81-0.85 vs C 0.66. Limit: late hoarding
-  ($50-90 at Antes 5-7 shops, little bought); 5 wins in 900 games vs C's 10 (4 distinct seeds each); C's always-won seeds
-  100079 / 100279 are lost by every shop02 copy.
-- **New finding (post-mortem item):** ft01_s2's frozen hand player sells every joker during some boss blinds (The Manacle, The
-  Window, Amber Acorn): 16 shop02_s2 panel games end with an empty board vs 6 for shop01b_s2. It is in every seed-2 row since ft01.
-- No 2M extension (frozen rule: rises +0.44 / +0.10 / +0.16, one seed >= 0.2). A 2M head run would be a new pre-registration.
-- Sell rule on shop02 (shop02c / shop02c3): +0.05 +/- 0.07, -0.01 +/- 0.12: PPO already sells.
-- Write-up: notebook entry 42, README row, `data/shop02/`. Reviews: `advisor/shop02_preregistration_review.md`,
-  `advisor/shop02_seed1.md` (seeds 1 and 2), `advisor/shop02_result.md`, `advisor/trail_review_shop02.md` (HOLDS WITH FIXES,
-  flags 1-7 applied).
-- New tooling: `train_ppo_baseline.py --freeze-trunk --resume-lr --resume-ent-coef` (`load_for_resume`, `freeze_trunk`; Adam is
-  not rebuilt, so checkpoints resume); `--worker-threads N` in `reevaluate.py` and `scripted_shop.py` (`machine.cap_torch_threads`;
-  20-seed replay identical, so panels use `--worker-threads 1`); `scripts/shop02_checks.py` (trunk gate, stop rules S1-S3 from
-  TensorBoard with counter-reset handling, extension rule); `scripts/shop02_lanes.sh` (watcher at the first checkpoint at or past
-  each target; refuses interrupted or stopped seeds); `logs/shop02/drift_readout.py` (held-out agreement with C's labels);
-  `logs/shop01c_primary.py --suffix`. Tests `tests/test_shop02.py` (9). Throughput: 4 envs x 4 learner threads about 100-113
-  steps/s with the trunk frozen (5 envs no faster).
+# Handoff (updated 17 Nov 2026, about 04:30 SGT, by the shop21 owning Mac thread, close)
 
-## Heartbeat
-Deleted (log row "heartbeat deleted (shop02-heartbeat-2026-11-07)") while nothing runs and round 3 waits. Arm your own, bound to
-your thread, about 2 h, before the first long unit.
+## Current: shop21 CLOSED: rule R (score-checked one-joker replacement, Antes 4-6) HELPS (+0.340 +/- 0.086) on the fixed shop13c finals; LH2RAOa4 is the reference; NEW RUNS PAUSED by the owner pending the disk-space review
+- **Result** (fresh 952000-952449, 450 deals x 3 copies x 2 arms, 20:01-03:11 SGT, 7 h 10 min W=10): valid evidence,
+  exposure 132/120/123; **P = LH2RAOa4 - LH2AOa4 +0.340 +/- 0.086 (CI +0.254 to +0.426): HELPS**; per copy +0.280 /
+  +0.380 / +0.360; wins 44 vs 31 of 1,350 (descriptive). Sol result r1 AGREE, loophole review clean
+  (`advisor/shop21_eval_sol_r1.md`). Scope: test-time rule, three fixed copies, deal the unit, mean blinds.
+- Stage A (933150-933299, AO) PASS; plan `rust_port/shop21_plan.md` frozen da8d17bd (Sol plan r1/r2 DISAGREE, r3 AGREE).
+- Data `data/shop21_rao_952000/` (recorder `scripts/shop21_record.py`); write-up entry 61 `#shop21-board-replacement`,
+  Rust card shop21 table (main 9fbed694/4c5ecb83/22a33c4b), README f950cf1a/58060fd6; both URLs HTTP 200 with shop21.
+- **Owner pause (17 Nov about 01:15 SGT):** no new runs until the disk-space review in thread mcp:1c1e0b19-3a71-49b5-ba1a-ee4bc86dd083
+  (`notes/decisions/disk/`) is done and the owner has decided. Then Round 23 by recommendation.
+- **Next candidate (Sol next-pass view, hypothesis only):** a boss-aware replacement scorer vs unchanged LH2RAOa4 on fresh
+  deals (R scores a neutral Small Blind; R-arm games still end 334 + 355 times in Antes 5-6). Needs a new frozen plan.
+- **Open:** pad-inert fixture (plan test 3) not written; two registry tests (test_shop09_versioning, test_shop10_registry)
+  fail on main before shop21 too.
+- Deals spent by shop21: 976010-976029, 933150-933299, 952000-952449. Unseen: 922000-929999, 933300-940999, 944000-949999,
+  951800-951999, 952450-959999, 961000-969999, 971000-974999, 976030+ (976030-976039 allowed to reviewers, unused).
+- Machines: Mac `~/jru/shop21_work/{run,run_b}` (production copies) and `stageA_games_A_933150/`, `stageB_games_B_952000/`
+  (raw results): keep, read-only. `build`, `design`, `page_writeup`: scratch. Linux box back (ssh devbox), serves the
+  site from its main checkout. Heartbeat scheduled-task:d2e324f0 deleted at close. Sync, Mac adaptations: below.
 
-## What is running
-Nothing of this campaign (only `balatro-site`). Another project (`balatrollm-mastery`, real Balatro under Proton) was seen
-running on the box on 7 Nov; it used little CPU. The Spectral-cards thread has finished.
+# Handoff (updated 16 Nov 2026 by the Mac T3 thread "Balatro RL: Mac status", mid-experiment hand-off at the owner's request)
 
-## Owner decisions in force (round 3, answered 8 Nov 2026)
-1. shop03 next (A). 2. 6 workers. 3. Seed-2 board-selling: cheap check of ft01_s1 / ft01_s3 under sampling on non-panel seeds
-(in shop03's facts), then a shop03 hand-play drift readout. 4. No interest-cap feature in shop03. 5. shop02's critic trained:
-confirmed (round 2 Q3 rule text corrected). 6. Add shop01-shop02 rows to the results dashboard in a quiet hour (this thread,
-e.g. while training runs). 7. shop02 closed; this thread is shop03.
+## Current: shop21 PLAN DRAFTED, not frozen; next = Sol plan review r1 (not yet run), then freeze, build, smoke, Stage A
+- **Machines (owner, 16 Nov, about 17:30 SGT; campaign log rows `owner` and `takeover`):** the MacBook is the ONLY
+  machine. The Linux box is unreachable (Tailscale up, ping ok, its sshd resets every connection before the banner;
+  owner will check `df -h; free -h; systemctl status ssh` at the keyboard later). The Linux shop21 thread mcp:72f2af83
+  (launched 04:52:48Z) has unknown state: nothing pushed after ef85aa59, nothing on the Mac touched. If the box
+  returns, stop that thread before it pushes; reconcile any deal block it reserved.
+- **Sync:** GitHub only (`origin` = garfield-oo7/balatro_rl). Single checkout `~/jru/main` on `jackdaw-rust-upgrade`.
+  Before every push: `git pull --ff-only`; if the remote moved unexpectedly, stop and read it, never merge blind or
+  force. Commit and push at every protocol step. **No bundles.** Rule 9 and "push only when asked" are superseded
+  for this branch. Job copies: `cp -c` (APFS copy-on-write) of `~/jru/main` at a committed head; raw outputs in
+  `~/jru/shop21_work/` outside git. **No cleanup of `~/jru`** (owner): scratch folders and bundles stay.
+- **Mac adaptations of the protocol:** no systemd; long jobs as
+  `nohup perl -e 'setpgrp(0,0); exec @ARGV' caffeinate -i bash <script> > <log> 2>&1 &` (shop20 pipeline.sh pattern);
+  heartbeat = T3 `schedule_task` bound to the owning thread (about 2 h) before the first long job. Python only from
+  `~/jru/venvs/py-rust023/bin/python` (`~/.cache/jdvenvs` links there). The shop13c finals are not in `~/jru/main/runs`:
+  copy (never move or link) from the read-only `~/jru/shop18_work/run` / `~/jru/shop20_work/run` and check sha256
+  164f0d2c / e0a25f7e / 68de30e4; `runs/jackdaw_0.2.3+scoreapi.597d581` likewise.
+- **Round 22** decided by recommendation (`owner_questions.md`: Q1-5 what and order; Q6-13 spec choices from the plan
+  draft section 10). shop21 = score-checked full-board sell-then-buy replacement at the agent's NextRound in Antes 4-6,
+  fixed shop13c finals, no training.
+- **Plan draft:** `rust_port/shop21_plan.md` (sections 1-11; Opus 5.5 sub-agent). Design measurement (section 9; scratch
+  `~/jru/shop21_work/design/`): shadow scoring 1.24 s per AO game, 0.248 s mean / 0.434 s max per scored visit, 323
+  pairs, 0 failures (coordinator re-ran `summarize.py m_a.jsonl m_b.jsonl`); 3-4 of 10 games had a passing trade.
+  Risks to turn into tests (section 11): sort the scorer's card pool (live deck order leaks), per-board money (shop C's
+  cache/edit hook ignore dollars), disable the hand-size silent fallback, refused buy after a sale = invalid run,
+  retention tracker by joker id, audit every sellable key's sale/buy side effects in the engine source.
+- **Sol plan review r1:** a first attempt was cancelled unfinished at this hand-off; nothing was written. Rerun it from
+  the owning thread (protocol: codex `gpt-6.1-sol`, reasoningEffort xhigh, serviceTier priority; output
+  `rust_port/advisor/shop21_plan_sol_r1.md`; read-only, at most 2 cores, games only on 976030-976039 if any).
+- **Deals:** 933150-933299 reserved for Stage A (spent from Round 22); 976010-976019 spent (design measurement); smoke
+  976020-976029; Stage B proposed 952000-952999. Everything else as in the shop20 section below.
+- **Next, in order:** Sol plan r1 (council: AGREE with no open objection, at most 3 rounds, then the owner) -> freeze
+  (sha256 + commit in a log row) -> build in a `cp -c` copy (rule R, arm RAO, Stage A pipeline, tests from section 7
+  and 11) -> one smoke on 976020-976029 -> heartbeat -> Stage A 900 games (about 7 min + overhead) -> stop rules ->
+  advisor round -> Stage B only if Stage A passes.
+- **Open for the owner:** Linux box check; nothing else blocking (rounds by recommendation, standing instruction 14 Nov).
 
-## Next steps, in order
-1. Facts first for the chosen experiment. For shop03: how to unfreeze with `--resume` from shop02 (drop `--freeze-trunk`; the
-   optimizer state in shop02's zips covers every tensor), a hand-play drift readout (trunk `selecting_hand` argmax agreement with
-   ft01 on held-out decisions), the + C panels now needed per seed, per-ante pass rates with the survivorship caveat, Ante 7 pass
-   rate and wins as secondaries, the empty-board count for seed 2. Then the advisor plans; a FRESH Fable advisor freezes.
-2. Plan with the advisor, then **bring the plan to the owner for approval** (one round of questions if any).
-3. Reuse `scripts/shop02_lanes.sh` as the pattern; the trunk gate must not run once the trunk trains.
+# Handoff (updated 16 Nov 2026 by the shop20 thread mcp:e90638fd, close)
+
+## Current: shop20 CLOSED: LH v2 from Ante 4 HELPS (+0.160 +/- 0.077) on the fixed shop13c finals; LH2AOa4 is the reference hand player; next = shop21 (Round 22), its own thread
+- **Facts** (`rust_port/shop20/facts/facts.md` A-C; selection block 933000-933149, now spent): LH2AO - AO +0.307 +/- 0.172;
+  draws 4 vs 8 +0.067 +/- 0.161; a peeking LH (diagnostic only, never recorded; not a ceiling) +0.167 / +0.244 over LH2AO
+  at depth 2 / 3; in 43-55% of peek losses no winning line within the search; LH's preview of a clearing play falls short
+  in 2-4% (peek cells, `scripts/shop20_preview_check.py`); LH at Ante 4 only: Ante 4 Boss 20 saved / 7 reverse.
+- **Board facts** (`rust_port/shop20/board_facts.md`, no games, 24,000 AO games 950000-950999): at Ante 5 entry, boards
+  that reach Ante 7+ vs boards lost at Ante 5: any xMult 0.42 vs 0.34, board Mult median 47.5 vs 38.0, money $71 vs $63
+  (24/24 copies); 95-98% hold 5 jokers; decaying jokers 38% vs 50%; hand levels not recorded (blind recorder would need
+  the snapshot's `hands` levels); deal luck large (345 of 1,000 deals: no copy deep).
+- Round 21 decided by recommendation (`owner_questions.md`, Q5 narrowed after Sol plan r1). Plan `rust_port/shop20_plan.md`
+  (sections 1-10; 9 = Sol plan r1 DISAGREE fixes, r2 AGREE; 10 = result). Sol result r1 AGREE (`advisor/shop20_eval_sol_r1.md`).
+- **Result** (fresh 951000-951799, 800 deals x 3 copies x 2 arms, 02:43-12:31 SGT 16 Nov, 9.8 h W=12): gates PASS (prefix
+  800/800 per copy, exposure 705/700/700); **P = LH2AOa4 - LH2AO +0.160 +/- 0.077 (CI +0.084 to +0.237): HELPS**; per copy
+  +0.140 / +0.224 / +0.117; wins 42 vs 40 of 2,400 (descriptive). Only the HELPS route fired (upper end not below +0.15).
+  Scope: test-time, fixed finals, deal is the unit. Data `data/shop20_lh4_951000/` (blinds gzipped; raw results.json on the
+  Mac `~/jru/shop20_work/games_951000/`, sha256 50837c22...).
+- Obelisk: 16 / 16 games of 2,400 hold it; no exposure change, no build; the tracking line stays in every readout.
+- Built: arms LH2AO{d16,d4,a4,a1,a4only,pk,pk3} (`lookahead_hand_rule.LookaheadHandV2Var`; peek arms refused by
+  `rust_shop_panel.record`), production guard `--shop20-production` (951000-951799), `scripts/shop20_check.py`
+  (pins / validity / readout), `scripts/shop20_record.py`, `scripts/shop20_facts.py`, `scripts/shop20_board_facts.py`,
+  `shop20/results/pipeline.sh`, tests `test_shop20_arms.py`, `test_shop20_check.py`. Sol should-fix for reuse:
+  `shop20_record.py` tests validity by string, and `shop20_check.py` lacks an explicit blinds > 24 check (not
+  contaminating this result).
+- Costs measured: LH2AO 73-77 s per game, LH2AOa4 96-101 s (worker seconds, W=12); 4,800 games 9.8 h. AO 4.3 s, LH draws-4
+  20 s, peek 5-9 s.
+- **Next (Sol result r1 next-pass view), Round 22 by recommendation:** one change for shop21. Sol's candidate: a
+  score-checked full-board sell-then-buy replacement at shop exit, Antes 4-6, fixed checkpoints (whole-board chips and
+  Mult with cash after the trade, a frozen margin, at most one pair per visit); first a capped AO exposure diagnostic on
+  150 fresh deals (opportunities, completed swaps, retention: the agent resold 67% of rule buys in shop17), then an
+  LH2AOa4-in-both-arms confirmation on fresh deals (about 11 h for 800 deals). Training needs 15 copies per arm for +0.15
+  (about 6-8 h incl. AO evaluation) and a stronger mechanism first. Hand-play work is not shown exhausted; moving to the
+  board is a resource decision. Never reward terms.
+- Deals spent: panel 100000-100299, 900000-900499, 910000-910299, 920000-921999, 930000-930149, 931000-931049,
+  932000-932299, 933000-933149, 941000-943599, 950000-950999, 951000-951799, 960000-960009, 970000-970999, 975000-975029,
+  976000-976009, 796020-796029 (unit tests). Unseen: 922000-929999, 933150-940999, 944000-949999, 951800-959999,
+  961000-969999, 971000-974999, 976010+.
+- Incidents (campaign log): facts sub-agent ran Part B over its cap (about 159 min incl. a solo test run), launched
+  production before tests finished, cd'd into a read-only folder over ssh (reads only), one inline python heredoc in its
+  clone, foreground sleeps; board sub-agent ran `python3 --version` on the Mac outside a clone, a sleep in ssh, a stray
+  folder `~/jru/shop20_work/board_bundle/`; build sub-agent one foreground wait loop on Linux and `sleep 0` in ssh;
+  coordinator one `sed -i` on a tracked file on Linux. No python on Linux by anyone.
+- Machines: Mac `~/jru/shop20_work/run` (production clone) and `games_951000/` (raw results): **keep, read-only**.
+  `~/jru/shop20_work/{facts,coord,build,board,page_writeup}`: scratch (facts/games holds the raw facts results). Four idle
+  orphan workers from `~/jru/shop19_work/money/build` (0% CPU) left alone. Heartbeat deleted at close.
+
+## Current: shop19 CLOSED: training-deal stream NO MEASURED READING; training-copy spread 0.144; voucher arm NO MEASURED READING; next = shop20 (Round 21), its own thread
+- **Correction carried forward:** legacy warm starts (`--init-from`/`--resume`) restored the parent zip's PPO seed;
+  `--seed` changed only the training-deal prefix. So shop18d differed from shop18c in training deals only, and every
+  continuation in a lineage shared PPO seed K. New opt-in `--reseed` (and `--deal-seed N`) in `train_ppo_baseline.py`;
+  absent = legacy byte-identical. Each env's first reset plays a numeric seed; prefix deals start at `_1`.
+- Facts: `rust_port/shop19/facts/stream.md` (a), `money.md` (b; unseen 932000-932299: 0 vouchers redeemed at ~6,000 late
+  visits though affordable from surplus at ~90%; agent keeps 79% of its own late joker buys). Round 20 decided by
+  recommendation (`owner_questions.md`; Q7 voucher arm at 15:47 SGT). Plan `rust_port/shop19_plan.md` (sections 1-11;
+  9 = Sol plan r1 must-fixes, r2 AGREE; 10 = AM1 voucher arm frozen 16:16 SGT; 11 = results + Sol result r1 AGREE).
+- **Stream (18 new reseeded +1M copies from the shop13c finals, 3 per lineage x {replayed, fresh} stream, all done, 0
+  stops, 0 recoveries; fresh block 950000-950999, AO):** S = F - R **+0.039, 95% CI -0.109 to +0.187 (t 12): NO MEASURED
+  READING.** N: copy-mean sd s **0.144 (CI 0.103-0.237)**, sigma_train about 0.094 (descriptive). Budget for +0.15 at 80%
+  power: **15 copies per arm (40 at the CI upper end)**; 3 copies per arm read about +0.33. Fresh training deals stay a
+  convention for continuations (pass `--reseed` and a fresh seed), not a finding.
+- **Vouchers (AM1, fixed shop13c finals, block 970000-970999):** V = AOV - AO **-0.010 +/- 0.088: NO MEASURED READING**,
+  exposure met (66-74% of games); upper end < +0.10 -> vouchers set aside for the fixed agents (package scope).
+  Seven test-time shop arms now at or below zero.
+- Obelisk: 78-88 of 9,000 fresh AO games per stream; 20 / 21 of 3,000 AO / AOV; no exposure change, no build; the
+  tracking line stays in every readout.
+- Write-up: entry 59 (main `site/lab_notebook.html#shop19-noise-stream`; main e808fc8d / 0012b539 / 268e35c1), Rust card
+  shop19 table; branch README 2f0df1cf; both URLs HTTP 200 with shop19 (checked by this thread). The shop18 card and
+  README row still say "seed and stream" for shop18d; the correction lives in entry 59.
+- Costs measured: six waves of three +1M lanes 15:32-17:37 SGT (about 21 min each); 24,000 fresh AO games 2 h 52 min and
+  10,800 panel games 1 h 19 min (W=12); 6,000 AO/AOV games 44 min (W=12).
+- **Next (Sol result r1 next-pass view + this thread), Round 21 by recommendation:** stop small test-time shop variants.
+  One mechanistically justified **large-effect** change, with a facts stage showing it addresses a documented failure
+  (shop17: 51% of losses end with a discard unused, lost blinds reach a median 0.76 of target; LH headroom +0.38-0.40 on
+  fresh deals) before any training. A trained comparison must state its copy budget from s = 0.144 (3 copies/arm only
+  for effects near +0.33 or more); fixed-checkpoint tests when a new high-exposure mechanism exists. No repeat of the
+  teacher without a new mechanism. Never reward terms. Primer gap still open: 01_rl_primer.md 6.6 covers deal noise
+  only; training-copy variability (now measured) deserves a section.
+- Deals spent: panel 100000-100299, 900000-900499, 910000-910299, 920000-921999, 930000-930149, 931000-931049,
+  932000-932299, 941000-943599, 950000-950999, 960000-960009, 970000-970999, 975000-975029. Unseen: 922000-929999,
+  933000-940999, 944000-949999, 951000-959999, 961000-969999, 971000-974999, 976000+.
+- Tools: `scripts/shop19_check.py` (lanes, pins, expected, validity, record, readout incl. S/N/budget and the Obelisk line;
+  its diagnostics footer mixes blocks: label before quoting), `scripts/shop19_mac_lanes.sh`, `scripts/shop19_aov_check.py`,
+  `scripts/voucher_rule.py` (whitelist v1), arm AOV in `rust_scripted_shop.py` (`--aov-production` for reserved blocks),
+  `scripts/shop19_money_facts.py`, tests `test_shop19*.py`, `shop19/results/{pipeline,aov}.sh`.
+- Incidents: coordinator ran `python3 -c "pass"` in an ssh command inside read-only `~/jru/shop18_work/run` (zsh failed
+  first; nothing ran); coordinator's first AOV wait matched "stream pipeline ALLDONE" and woke early. Sub-agents: money
+  agent `sed -i` once and `awk > file` rewrites on Linux, files in Mac /tmp, one unwrapped launch (killed in seconds), scp
+  of a result bundle, one invalid discarded run; build agent one blocked foreground sleep, `sleep 1`/`sleep 5` inside ssh,
+  scp of smoke bundle back, an untested draft commit; write-up agent did not invoke technical-writing. No python on Linux
+  by anyone.
+- Machines: Mac `~/jru/shop19_work/run` (production clone: 18 shop19 finals, raw fresh/panel results.json, uncompressed
+  blinds.csv) and `~/jru/shop19_work/aov` (raw AOV results.json): **keep, read-only**. `~/jru/shop19_work/{build,money,
+  voucher,page_writeup}`: scratch (money/ holds the raw money-facts games). `~/jru/shop10_run`-`shop17_run`,
+  `~/jru/shop18_work/run` read-only; `~/jru/wt_launch` untouched. Heartbeat deleted at close.
+
+# Handoff (updated 15 Nov 2026 by the shop18 thread mcp:9ed59ae1, close)
+
+## Current: shop18 CLOSED: teacher v2 (exact slots the network can see) NO MEASURED READING on fresh deals; plain-vs-plain continuations differ +0.252; next = shop19 (Round 20), its own thread
+- Facts (`rust_port/shop18/facts/facts.md` 1-5; deals 930000-930149, 931000-931049): LH2AO - AO +0.402 +/- 0.167 on
+  fresh deals; LHK (LH cut to what shop12's loss could teach) - AO +0.233 +/- 0.167; LH's exact discards +0.169 +/- 0.110;
+  shop12's teacher moved agreement only where its loss asked and plateaued by update ~80; LH's discard slot is among the
+  ~3.5 ratio-scored discard slots (of ~200 legal) in 92% of labels, students copy it 14-24%; 16-19% of discard labels tie.
+- Round 19 decided by recommendation (`owner_questions.md`, + AM1 at 07:24:55 SGT: gate on exact discard only; the
+  original gate would also have passed). Plan `rust_port/shop18_plan.md` (sections 1-10). Sol plan r1 AGREE, result r1 AGREE.
+- Built: `--teacher-target v2` (`lh_teacher.py`: exact slot on scored plays and ratio-scored untied discards, else
+  play-or-discard; v1 unchanged), arms LHK and AOS (shadow LH labels on the network's own games) in
+  `rust_scripted_shop.py`, `scripts/shop18_facts.py`, `shop18_ratio_check.py`, `shop18_probe.py`, `shop18_check.py`,
+  `shop18_mac_lanes.sh`, tests `test_shop18*.py`, `shop18/results/{labels,pipeline}.sh`. Reserved-range guards now
+  920000-921999.
+- Result (fresh 920000-921999, 2,000 deals, AO): gate MET (+0.179 / +0.143 / +0.097); **P = shop18t - shop18c +0.064 +/-
+  0.135 (CI -0.071 to +0.199), per copy -0.314 / +0.385 / +0.120: NO MEASURED READING**; route: another teacher round only
+  with a new reason; shop18t not promoted. Descriptive: shop18d - shop18c +0.252 +/- 0.129; shop18t - shop18d -0.188 +/-
+  0.133; panel AO t - c +0.087 +/- 0.341; wins 95 / 115 / 116 of 6,000; Obelisk 38 / 41 / 43 games, lead >= 10 on 1-4%.
+- **Read the scope:** the intervals are deal uncertainty for these fixed trained copies, not training variability.
+  shop18d differs from shop18c in seed AND in training on fresh deals: training deals are `TRAIN{seed}x<i>_<counter>`
+  from counter 0 in every continuation since shop05, so seed-K continuations replay the lineage's deals (plan section 10
+  correction; Sol r1 assumed seed-only). shop12's and shop13's trained verdicts carry the same scope.
+- Write-up: entry 58 (main `site/lab_notebook.html#shop18-teacher-v2`, main aaed119c / 10481b98), Rust card shop18
+  table; branch README a0934948; both URLs HTTP 200 with shop18 (checked by this thread).
+- Costs measured: facts arms 900 LH games 1 h 59 min (W=9); shadow labels 1,800 games 3 h 29 min (W=8); training three
+  waves of three lanes 62 min (786-821 steps/s per lane); fresh 18,000 AO games 2 h 00 min and panel 5,400 games 41 min (W=12).
+- **Next (Sol result r1 next-pass view + built-in advisor), Round 20 by recommendation:**
+  1. Noise or stream first: plain continuations from the shop13c finals on more fresh-stream seeds (and/or seed K with a
+     fresh counter offset), evaluated at AO speed on a never-played block (e.g. 950000+), with the rule fixed before
+     data. If they scatter as widely as shop18d, any recipe test needs many training copies (Sol: ~44 pairs for +0.15 at
+     sd 0.35, illustrative); if they sit above shop18c, replaying lineage training deals costs blinds (a recipe finding).
+  2. Then the late-game money ($48 -> $134 at shop entry, entry 57): the facts stage must first show what the money would
+     buy and that it stays on the board (shop17: rule buys add no next-blind score and are often sold); only then a
+     fixed-checkpoint rule.
+  3. No further teacher round without a new mechanism. One cheap headroom check exists: a scripted "top-ratio discard" arm.
+  Obelisk: tracking line stays in every readout; no build.
+- Deals spent: panel 100000-100299, 900000-900499, 910000-910299, 920000-921999 (no base promoted on it, shop18d
+  included), facts 930000-930149 and 931000-931049, labels 941000-943599. Unseen: 950000+ (and 922000-929999,
+  932000-940999 are unplayed).
+- Primer gap (write-up agent): `01_rl_primer.md` 6.6 covers deal noise only, not training-copy variability; worth a section.
+- Incidents: sub-agents used foreground waits and `sed -i`/`perl -pi` on Linux, ran `python3 -c 1` on the Mac inside
+  read-only folders twice (nothing written), scp'd probe outputs once; the coordinator ran one `git switch --detach` in a
+  Mac scratch clone (failed on the `-q` bundle step before running; replaced by `git archive`). No python on Linux by anyone.
+- Machines: Mac `~/jru/shop18_work/run` (production clone; raw fresh/panel results.json, the shadow labels
+  `runs/shop18_labels/`, the nine finals shop18t/c/d_sK, uncompressed fresh `blinds.csv`): **keep, read-only**.
+  `~/jru/shop18_work/{build,build2,lsmoke,smoke18,facts,tcheck,tcheck_old,page_writeup}`: scratch (facts holds the
+  shadow and arms raw outputs; keep `facts/` for reference). `~/jru/shop10_run`-`shop17_run` read-only; `~/jru/wt_launch`
+  untouched. Fresh-block `blinds.csv` committed gzipped. Heartbeat deleted at close.
+
+# Handoff (updated 15 Nov 2026 by the shop17 thread mcp:12cd43c9, close)
+
+## Current: shop17 CLOSED: LH v2 hand-play headroom on the shop13c finals HELPS, confirmed on fresh deals; next = shop18 (a stronger hand-play teacher), its own thread
+- Facts stage: failure diagnosis on non-panel deals 900000-900399 (AO and OSAO, 1,200 games each; `shop17/facts/diagnosis.md`,
+  `diagnosis.txt`, `scripts/shop17_diagnose.py`): 76% of AO games end at Ante 5+ or win; 807 of 1,177 losses at a Boss; lost
+  blind median 0.76 of target; 51% of losses with a discard unused; Needle / Wall lose 2.5x / 2.0x the ante base rate; OSAO
+  - AO -0.177 +/- 0.125 (unplanned, exploratory); the agent sells 30% of rule-bought jokers within one blind (4% of its own);
+  money climbs $48 (Ante 4) to $134 (Ante 8) at shop entry.
+- Round 18 decided by recommendation (`owner_questions.md`): measure LH v2 + AO (frozen as shop11) on shop13c_s1-s3; Obelisk:
+  no build (3 of 1,200 AO games hold it), tracking kept; OSAO not promoted; late money = leading Round 19 candidate if
+  hand-play teaching is set aside; shop13l vs shop13c recorded as an unread trained comparison.
+- Result (plan `rust_port/shop17_plan.md` sections 9 AM1 forecast 0.129, 10 result): panel P = LH2AO - AO **+0.380 +/- 0.119**
+  (CI +0.261 to +0.499; +0.273 / +0.317 / +0.550; gate 239 / 237 / 225; exploratory, reused panel); confirmation on fresh
+  deals 910000-910299 (AO rerun as comparator) **+0.382 +/- 0.122** (CI +0.260 to +0.504; +0.417 / +0.383 / +0.347). Both
+  HELPS, loophole reviews clean; **teacher pass ELIGIBLE** under the frozen rule (panel lower >= 0.17, confirmation lower > 0).
+  Wins descriptive: 13 vs 8 (panel), 23 vs 16 (fresh) of 900. Sol plan r1 AGREE, result r1 AGREE.
+- Evidence: `shop17/results/out/` (panel), `out_confirm/` (confirmation, decide_final.txt), `loophole_review.md`; data
+  `data/jackdaw_0.2.3/` (+shopLH2AO rows and folders, adds only) and `data/shop17_confirm910000/`; reviews
+  `advisor/shop17_plan_sol_r1.md`, `shop17_eval_sol_r1.md`. Tools: `scripts/shop17_check.py` (pins, expected, validity,
+  record, readout with the Obelisk line, decide, smoke and calibration reports), `tests/test_shop17.py`, `shop17/build/*.sh`,
+  `shop17/results_panel.sh`, `shop17/confirm.sh`.
+- Write-up: entry 57 (main `site/lab_notebook.html#shop17-lh-headroom`), Rust card shop17 table; main 403ee315 / 5b2252d8 /
+  aa71dcbf; branch README af71fafb; both URLs HTTP 200 with shop17 (checked by this thread).
+- Costs measured: diagnosis games 1,800 in 20 min (W=8); calibration 600 games 45 min, panel 1,800 games 2 h 06 min,
+  confirmation 1,800 games 2 h 22 min (W=9; LH games 62-74 s, AO 4-5 s).
+- **Next (Sol result r1 next-pass view, built-in advisor):** shop18 = a stronger hand-play teacher. Eligibility authorises
+  planning it, not an expected +0.38 for a student: shop12's teacher raised held-out agreement to 0.60-0.65 yet read
+  +0.097 +/- 0.310. Freeze before data: matched plain continuations from the same finals, budget and deal streams; several
+  training copies; identical test-time AO; separate label deals, held-out imitation checks and about 1,000 genuinely unseen
+  evaluation deals (910000-910299 are now seen; use 920000+ or another fresh block); imitation measured on consequential
+  late-game and student-visited states (DAgger-style labels on the student's own states are worth weighing), not
+  agreement alone; predeclare the meaningful effect (1,000 deals reads about +/-0.17 at shop12's variance). Never reward terms.
+  Obelisk: standing tracking line stays in every readout.
+- Incidents: build sub-agent ran one `git checkout -- diagnosis.txt` in the Mac scratch clone (forbidden; nothing lost,
+  rerun byte-identical) and short foreground sleeps; facts sub-agent two foreground waits; no python on Linux by anyone.
+- Machines: Mac `~/jru/shop17_run` (clone at 08adcb1 + results commit a59515d) holds the raw panel and confirmation
+  results.json: keep (read-only). `~/jru/shop17_work/` (build clone, smoke17, cal_out, diag_out, dev, probe, page_writeup):
+  scratch; `smoke17` is shop17's smoke reference. `~/jru/shop10_run`-`shop16_run` read-only; `~/jru/wt_launch` untouched.
+  Heartbeat deleted at close.
+
+# Handoff (updated 14 Nov 2026 by the shop16 thread mcp:85ac75cc, close)
+
+## Current: shop16 CLOSED: owner-fit xMult buy filter OSAO NO MEASURED READING (-0.046 +/- 0.140); next = shop17, its own thread, starting with a failure diagnosis on non-panel deals
+- What ran: OSAO = OH's executor, variant O (owner-fit xMult buys: shop15 fit + Flower Pot never + Baron only if deck
+  < 52 or >= 5 Kings, Mime not required; shop14's sale step unchanged; no Planets), then AO, on the fixed shop13c_s1-s3
+  finals, no training. Plan `notes/decisions/rust_port/shop16_plan.md` (8 Sol plan should-fixes, 9 AM1 forecast 0.144
+  from non-panel calibration 900000-900099, 10 result); Round 17 decided by recommendation (`owner_questions.md`).
+- Result (95%, k = 1; gate MET 149 / 158 / 154): P = OSAO - AO -0.046 +/- 0.140 (CI -0.186 to +0.095), per copy
+  +0.10 / -0.23 / -0.01: **NO MEASURED READING**; the forecast held. Descriptive: OSAO - FSAO +0.022 +/- 0.052 (stated
+  uninformative before data: O differs from FS in 4-7% of games); OSAO - OHAO +0.123 +/- 0.133 (cannot rescue the
+  primary); wins 13 vs 8 of 900 (no claim). In practice O = "never buy Flower Pot or Baron": 79 Flower Pot and 46 Baron
+  offers declined (36 / 38 / 44 games per copy with a decline); Baron's condition never held (123 of 125 owner checks
+  read 52 cards and 4 Kings, 2 read 53 cards with 3 or 4 Kings; never < 52 cards, never 5 Kings). Sol plan r1 AGREE, result r1 AGREE (awk).
+- Evidence: `shop16/results/out/` (readout incl. the Obelisk line, validity, E16, results.sha256 65f7c0d0), build
+  `shop16/build/` (smoke incl. refactor check, calibration, obelisk_repro), reviews `advisor/shop16_plan_sol_r1.md`,
+  `shop16_eval_sol_r1.md`; data `data/jackdaw_0.2.3/` (shop13c_sK+ov2+shopOSAO rows and folders incl. oh_owner.csv).
+- Write-up: entry 56 (main `site/lab_notebook.html#shop16-owner-fit`), Rust card shop16 table; main 21eaecd2 / b8bca528 /
+  e4f137fc; branch README 21771cae; both URLs HTTP 200 with shop16 (checked by this thread).
+- Costs measured: build + smoke + calibration 25 min (Opus sub-agent; calibration 900 games 7 min at W=9); panel 1,800
+  games 20 min at W=8.
+- New tools: variant "O" in `owner_habits_rule.py` (owner fit, deck count = 4 card areas + sim.pending_deck_bottom,
+  Stone not a King, O-only `owner_rejects` / `oh_owner` stream; shop14/15 configs byte-identical, pinned by hash in
+  tests), arm OSAO, `scripts/shop16_check.py` (verify-pins, expected, validity incl. FSAO control, record, readout with
+  the **Obelisk tracking line built in**, `obelisk` reproduction, smoke-report, calibration-report), `tests/test_shop16.py`,
+  `shop16/results_panel.sh`.
+- **Next (built-in advisor, Sol result r1 next-pass view):** six test-time shop arms on these copies (OH, P, X, F, FS, OS)
+  all contain zero with point estimates at or below zero; do not make shop17 another buy-list variant on this panel.
+  The owner's conditions (Baron's deck fixing, Obelisk's lead) are about deck building and hand play around the buy,
+  which the agent does not do. shop17's facts stage: a failure diagnosis on non-panel deals 900000+ (calibration games
+  exist; about 7 min per 900 more): where AO games end; whether a rule-bought joker's condition is met in later hands;
+  what the sold joker was contributing. Then Round 18 (by recommendation) chooses: a training-side feature or teacher,
+  the sale valuation, or other; plus whether to build a fresh confirmation deal set (about 1,000 unseen deals, about an
+  hour on the Mac). **Obelisk:** under test-time passes with fixed weights the AO line cannot move (identical every
+  pass); the fix question (feature, teacher scenarios, or buy filter) goes to Round 18. Never reward terms.
+- Process correction (/correct): a build sub-agent ran python on the Linux box in two passes running (shop15 `python3 -`,
+  shop16 `python3 --version`; nothing computed). Every sub-agent brief now opens with the no-python rule and names
+  version checks explicitly as forbidden.
+- Machines: Mac `~/jru/shop16_run` (clone at 31ef3d6 + results commit a5f5aef) holds the raw results.json: keep
+  (read-only). `~/jru/shop16_work/smoke_out` (and `cal_out`) is shop16's smoke reference: keep until the next refactor check.
+  `~/jru/shop14_work/smoke_out` and `~/jru/shop15_work/smoke_out` keep too (shop16's check passed against them; OSAO
+  and variant code still in use). `~/jru/shop10_run`-`shop15_run` read-only. `~/jru/wt_launch` untouched.
+
+# Handoff (updated 14 Nov 2026 by the shop15 thread mcp:0e00df25, close)
+
+## Current: shop15 CLOSED: OH component ablation, four arms all NO MEASURED READING; next = shop16 (owner-fit buy filter), its own thread
+- What ran: four test-time arms on the fixed shop13c_s1-s3 finals, each one part of shop14's OH then AO, no training:
+  PAO (Planets only), XAO (xMult buys, 23 keys, no sale), FAO (xMult buys that fit: Duo/Trio/Family/Order/Tribe only if
+  the most-played hand contains their trigger; other 18 keys pass), FSAO (fit + shop14's sale step). Plan
+  `notes/decisions/rust_port/shop15_plan.md` (sections 8 Sol plan should-fixes, 9 AM1 forecasts from non-panel
+  calibration 900000-900099, 10 result should-fixes); Round 16 decided by recommendation (`owner_questions.md`).
+- Result (Bonferroni k=4, z 2.4977; gates all MET): PAO -0.023 +/- 0.134, XAO -0.076 +/- 0.103, FAO -0.056 +/- 0.107,
+  FSAO -0.068 +/- 0.186: **all NO MEASURED READING**. Descriptive: FSAO-FAO -0.012 +/- 0.124; FAO-XAO +0.020 +/- 0.028
+  (uninformative, stated before data); each arm minus shop14's OHAO +0.09 to +0.15 (cannot rescue a primary). PAO's
+  forecast missed (0.070 vs 0.134). Exploratory follow-up on a reused panel. Sol plan r1 AGREE, result r1 AGREE (awk).
+- Evidence: `notes/decisions/rust_port/shop15/results/out/` (readout, validity, E15, results.sha256 74c7510a),
+  `shop15/results/obelisk_tracking.txt`, build `shop15/build/` (smoke incl. refactor check, calibration), reviews
+  `advisor/rust_port/shop15_plan_sol_r1.md`, `shop15_eval_sol_r1.md`; data `data/jackdaw_0.2.3/` (shop13c_sK+ov2+shopPAO /
+  XAO / FAO / FSAO rows and folders). Write-up: entry 55 (main `site/lab_notebook.html#shop15-oh-ablation`), Rust card
+  shop15 table; main 159b2e50 / b457001a / 306d7f35; branch README 562cf29c / a66f8318; both URLs HTTP 200 with shop15.
+- Costs measured: build + smoke + calibration 28 min (Opus sub-agent); 15-cell panel 43 min at W=9.
+- New tools: `owner_habits_rule.fire(..., variant=)` with variants P / X / F / FS (`VARIANTS`, `fits`, `CONTAINS`,
+  `HAND_TRIGGER`, `config(variant)`; True = shop14's OH byte for byte), arms PAO XAO FAO FSAO, `scripts/shop15_check.py`
+  (verify-pins, expected, validity, record, readout with Bonferroni, smoke-report, calibration-report),
+  `tests/test_shop15.py`, `shop15/results_panel.sh`.
+- **Owner input this pass (for Round 17, recorded in owner_questions.md Round 16 follow-up and design_ideas.md):**
+  owner-fit buy filter: Flower Pot never; Baron only if the deck is < 52 cards or holds >= 5 Kings (Mime not required);
+  on Pair / Two Pair games Trio, Family, Tribe do not fit, Duo does. Obelisk: build a lead of about 10 (early) / 6-7
+  (late) on the most-played hand, then play only other hand types; the agent never builds it (lead >= 10 on 0-2% of
+  Obelisk hands). **Standing item: every pass reports the Obelisk tracking line** (games holding per copy, top-hand rate
+  vs same antes without, lead >= 6 / >= 10 by Antes 1-5 / 6+, board xMult); a fix goes to a questions round after a few
+  passes if nothing changes.
+- Next (Sol eval r1 note 6): shop16 = the owner-fit filter as a new test-time policy on the same copies against AO
+  (with or without the sale step), primary and precision expectation frozen
+  before data, non-panel calibration for exposure, independent deals or copies before any exploratory gain is treated
+  as confirmed. Round 17 decided by recommendation in its own thread. Nothing tuned on panel deals 100000-100299:
+  Flower Pot, Baron and Trio/Family/Tribe rest on the owner's words; dropping Obelisk from the buy list may rest only on
+  the owner's words (the owner said: track it a few passes, fix later) or on a re-measurement on non-panel deals 900000+, never on
+  the Obelisk numbers above (measured on panel deals). shop15's per-key panel counts have now been seen too.
+- Incidents: build sub-agent ran one empty `python3 -` on Linux (nothing computed, logged); write-up agent used awk/ps/ss
+  on Linux (no python). Owner-input time labels corrected to commit times.
+- Machines: Mac `~/jru/shop15_run` (clone at bb6d80fd + results commit) holds the raw results.json: keep (read-only).
+  Keep `~/jru/shop14_work/smoke_out` and `~/jru/shop15_work/smoke_out` until shop16's refactor check has passed (it compares
+  OH/OHAO and the shop15 arms against them); the rest of `shop15_work` / `shop14_work` can go.
+  `~/jru/shop10_run`-`shop14_run` read-only. `~/jru/wt_launch` untouched. Heartbeat deleted at close.
+
+# Handoff (updated 14 Nov 2026 by the shop14 thread mcp:d7bc5196, close)
+
+## Current: shop14 CLOSED: owner's shop habits as test-time rule OH NO MEASURED READING (-0.169 +/- 0.169, upper end +0.000294); next = shop15 (OH component ablation), its own thread
+- What ran: OH (`scripts/owner_habits_rule.py`) on the fixed shop13c_s1-s3 finals, no training: at the agent's own shop
+  exit, before AO: (b) buy the leftmost affordable xMult joker (23-key list, Round 15 Q2), (c) on a full board sell a
+  decaying joker first, else the min `Valuation.remove`, guards J and M; (a) buy and use every affordable Planet for the
+  most-played hand. Arms OHAO (primary), OH, and A/AO reruns that matched shop13's record row for row. Plan
+  `notes/decisions/rust_port/shop14_plan.md` (sections 8 Sol should-fixes, 9 AM1 forecast ~0.2, 10 Baseball correction);
+  Round 15 decided by recommendation (`owner_questions.md`).
+- Result: gate MET (194/213/214 changed games). P = OHAO - AO -0.169 +/- 0.169 (CI -0.338 to +0.000294), per copy
+  -0.10 / -0.23 / -0.18: **NO MEASURED READING**, narrowly (HURTS needs upper < 0). Descriptive: OH - A -0.164 (CI
+  -0.321 to -0.008); OHAO - OH +0.293; Antes 1-4 -0.014; wins 13 vs 8 of 900 (no claim). Post-treatment groups (not
+  effects): any-sale games 510 / -76 paired blinds, xMult without sale 63 / -52, Planet only 48 / -24. OH made 933 xMult
+  buys with 784 sales (581 by valuation, not decaying). Sol plan r1 AGREE, result r1 AGREE (awk recomputation).
+- Evidence: `notes/decisions/rust_port/shop14/results/out/` (readout, validity, verify_pins, E14), build `shop14/build/`
+  (smoke), reviews `advisor/rust_port/shop14_plan_sol_r1.md`, `shop14_eval_sol_r1.md`; data `data/jackdaw_0.2.3/`
+  (shop13c_sK+ov2+shopOH / +shopOHAO rows and shop_baseline folders incl. oh_log.csv). Write-up: entry 54 (main
+  `site/lab_notebook.html#shop14-owner-habits`), Rust card shop14 table, main febe5b76 / 49b8d58d / 07466c13 pushed,
+  both URLs HTTP 200 with shop14; branch README row 6ff04478.
+- Costs measured: build + smoke 14 min (Opus sub-agent); 12-cell panel 38 min at W=9 (about 1.7 s per game).
+- New tools: `scripts/owner_habits_rule.py` (OH, Tracker, config), arms OH / OHAO in `rust_scripted_shop.ARMS`,
+  flag-keyed oh stream/identity/summary/record in `rust_shop_panel.py`, `scripts/shop14_check.py` (verify-pins,
+  expected, validity with control reproduction + prefix identity + OH accounting, record, readout, smoke-report),
+  `tests/test_shop14.py` (24), pipeline `shop14/results_panel.sh`.
+- Next (Sol eval r1 note 8, built-in advisor): do not promote OH as a teacher. shop15 (thread mcp:0e00df25-b445-4485-bdfe-c7d635569786, launched at close) = an ablation of OH's parts on the
+  same shop13c copies against AO: Planets only; xMult buys without sales; xMult with a fit-to-hand condition (a joker
+  whose trigger matches the copy's played hands). **Every variant is fixed on non-panel deals before any panel; nothing
+  is tuned on these 300 deals** (selection after data). Primary frozen before running; minimum checks; reuse OH's code.
+  Round 16 decided by recommendation in its own thread.
+- Machines: Mac `~/jru/shop14_run` (clone at 0154a4dc + results commit) holds the raw results.json (sha in
+  `shop14/results/out/results.sha256`): keep. `~/jru/shop14_work/` (build, pre, smoke, checks, page_writeup) can go.
+  `~/jru/shop10_run`-`shop13_run` kept read-only. `~/jru/wt_launch` untouched. Heartbeat deleted at close.
+
+# Handoff (updated 14 Nov 2026 by the shop13 thread mcp:2be92d77, close)
+
+## Current: shop13 CLOSED: late-game training starts NO MEASURED READING (+0.084 +/- 0.333); next = shop14 (owner's shop habits as a test-time rule, fixed in Round 14 Q9)
+- What ran: shop13l_sK = shop12c_sK final +1M steps on obs v2 with half the training games started from a saved Ante 4+
+  state of copy K's own greedy game on training-only deals 13,000,000 + K x 100,000 + j (`scripts/late_starts.py`;
+  restore = exact replay of the deal and actions via reset_one/step_one, state hash checked on every restore; no native
+  change); shop13c_sK = the plain +1M. Plan `notes/decisions/rust_port/shop13_plan.md` (AM1: exposure gate 0.25 -> 0.15
+  from smoke episode lengths, 15:28 SGT, before production); Round 14 decided by recommendation (`owner_questions.md`).
+- Result: exposure gate MET (0.245 of policy steps in every copy; late games 33 steps vs 104 fresh). P = shop13l+AO -
+  shop13c+AO +0.084 +/- 0.333 (CI -0.249 to +0.418), per copy -0.37 / +0.26 / +0.37: **NO MEASURED READING** (forecast).
+  Descriptive: arm A +0.068; vs shop12c+AO +0.351 +/- 0.330 (confounded with +1M training); Antes 1-4 -0.077; Ante 5+
+  among reaching games +0.26 (unpaired); wins AO 21 vs 8, A 17 vs 7 of 900 (no win-rate claim). Sol plan r1 AGREE, result r1 AGREE.
+- Evidence: `notes/decisions/rust_port/shop13/results/` (out/readout, validity, training/ manifests + late-start logs,
+  banks_status, pipeline.sh), build `shop13/build/` (spike, replaytest, smoke); data `data/jackdaw_0.2.3/` (shop13l/shop13c rows).
+- Costs measured: banks 3 x 10,000 games in 6.5 min (parallel); training wave shop13c 21 min, wave shop13l 23 min;
+  12-cell panel 27 min at W=12.
+- New tools: `scripts/late_starts.py` (record / replaytest / exposure / summary; LateStartLayer), trainer flags
+  `--late-starts DIR --late-frac P` (absent by default), `scripts/shop13_mac_lanes.sh`, `scripts/shop13_check.py`.
+  Note: GATE_EVERY must sit on the 50k checkpoint grid (smoke 1 stopped on 51,200).
+- Known stale tests (before shop13): test_reevaluate_modes (v2 rows), test_shop09_versioning and test_shop10_registry
+  (registry assertions predating shop12's v2 rows); fix when convenient.
+- Next: shop14 = the owner's habits as test-time shop rule OH on the **shop13c finals** (Sol eval r1 note 7), OH+AO vs AO,
+  firing-exposure gate, reads to about +/-0.11; its own thread.
+- Machines: Mac `~/jru/shop13_run` (clone at 4ba22ae6 + results commit) holds the six finals, banks (runs/shop13_banks)
+  and raw results.json (sha b3a281f4): keep. `~/jru/shop13_work/` (spike, smoke, smoke_old, banktest, page_writeup) can go.
+  `~/jru/shop10_run`, `shop11_run`, `shop12_run` kept. `~/jru/wt_launch` untouched. Heartbeat deleted at close. Write-up done: entry 53 (`site/lab_notebook.html#shop13-late-starts`) and the Rust card shop13 table on main bd1a984a/2f00ec07/e4a89074, README row f5b67c5b; both URLs HTTP 200 with shop13 content. Thread settled.
+
+# Handoff (updated 14 Nov 2026 by the shop12 thread mcp:67713d3e, close)
+
+## Current: shop12 CLOSED: LH v2 hand-play teacher NO MEASURED READING (+0.097 +/- 0.310); next = the pass after shop12
+- What ran: LH v2 as a teacher (an imitation step after every PPO update toward LH's choice; plays exact, discards by
+  kind; never a reward term) on the shop10v_s1-s3 finals, +1M steps on obs v2 (shop12t_sK), against the plain +1M
+  continuation (shop12c_sK); labels from each copy's own 600 LH2AO games on fresh deals 31K000-31K599 (5,333-5,668
+  used labels per copy, 10% held out). Plan `notes/decisions/rust_port/shop12_plan.md`; Round 13 decided by
+  recommendation (`owner_questions.md`); Sol plan r1 DISAGREE (hook saved into checkpoints; fixed, smoke-tested).
+- Result: manipulation gate MET (held-out agreement with LH +0.175 / +0.167 / +0.171 over the control). P =
+  shop12t+AO - shop12c+AO +0.097 +/- 0.310 (CI -0.214 to +0.407): **NO MEASURED READING** (forecast before data).
+  Descriptive: arm A +0.163; vs shop10v+AO +0.234; vs LH2AO (reference) -0.186; Antes 1-4 +0.05 (no measured early
+  loss); wins AO 14 vs 10 of 900; rerolls per visit up in copies 1-2, down in copy 3. Sol result r1 AGREE.
+- Evidence: `notes/decisions/rust_port/shop12/results/` (readout, validity, labels/, training/), build evidence
+  `shop12/build/` (pilot, smoke, smoke2, preflight); reviews `advisor/shop12_plan_sol_r1.md`, `shop12_eval_sol_r1.md`;
+  data `data/jackdaw_0.2.3/` (shop12t/shop12c rows). Write-up: entry 52 on main (`site/lab_notebook.html#shop12-lh-teacher`),
+  Rust card shop12 table, main 17c33e34 / 0eb0fe37 / a1107d3a pushed (both URLs HTTP 200 with shop12); branch README row
+  6f9b8734.
+- Costs measured: labels 1,800 LH2AO games in 3 h 27 min (W=10-11); training 2 waves x 3 lanes, 21 min each; 12-cell
+  panel 26 min at W=12.
+- New tools: `scripts/lh_teacher.py` (record / summary / agree; teacher_nll; attach), trainer flags
+  `--teacher-labels/-coef/-steps/-batch` (absent by default), `scripts/shop12_mac_lanes.sh`, `scripts/shop12_check.py`,
+  `play_seed(..., lh_sink=...)`, build checks `smoke_check.py`, `replay_check.py`.
+- Owner this session: Round 10 Q7 answered (own play: level the most-played hand, hunt xMult incl. scaling; sell weak or
+  decaying jokers for xMult unless they feed the only Mult source; `owner_questions.md`, examples under
+  `rust_port/shop12/owner_play/`). Upstream jackdaw issue: the owner asked for a Sol audit and, if not already
+  reported/fixed, an Opus fix and a PR upstream; thread "jackdaw upstream: obs leak audit + PR"
+  (mcp:e633592d-6173-4968-9981-003ae44f46bb) owns it.
+- Next (rule of the plan for this outcome, Sol's view): the next round weighs late-game training starts (Round 10 Q1 C)
+  against a larger teacher pass, plus the owner's shop habits as a test-time scripted rule; decided by recommendation
+  under the standing instruction, in thread "shop13 next pass" (mcp:2be92d77-a5df-4033-93b0-f8bf04d3d29d, Opus 5.5
+  medium, this worktree), launched at the shop12 close.
+- Machines: Mac `~/jru/shop12_run` (clone at 3f327d6) holds the six finals (shop12t/shop12c), the labels
+  (runs/shop12_labels, 31 MB) and the raw results.json (sha 9d4a7dd4): keep. `~/jru/shop12_work/` (pilot, smoke,
+  check_build, page_writeup) can go. `~/jru/shop10_run`, `~/jru/shop11_run` kept. `~/jru/wt_launch` untouched.
+  Heartbeat deleted at close.
+
+# Handoff (updated 14 Nov 2026 by the shop11 thread mcp:69c2031c, close)
+
+## Current: shop11 CLOSED: LH v2 + AO HELPS (Round 10 Q1 rule); next = an LH hand-play teacher plan
+- What ran: LH v2 (scripted honest lookahead hand play from Ante 5) and AO as a 2x2 on the shop10v_s1-s3 finals, all on
+  obs v2, panel 100000-100299. New cells LH2 and LH2AO (6 x 300), paired with shop10's recorded A and AO. Plan
+  `notes/decisions/rust_port/shop11_plan.md` (Sol plan r1 AGREE); Round 12 decided by recommendation (`owner_questions.md`).
+  Build: arm `LH2AO` (lh=2, ao=True), flag-keyed panel summary/export, `scripts/shop11_check.py`, `tests/test_shop11.py`.
+- Result: P = LH2AO - AO +0.420 +/- 0.122 (CI +0.298 to +0.542), per copy +0.470 / +0.480 / +0.310; exposure gate met
+  (229 / 225 / 227 games); loophole review clean; Sol result r1 AGREE: **HELPS**. Descriptive: LH2 - A +0.352,
+  LH2AO - LH2 +0.337, AO - A +0.269, interaction +0.068 (CI -0.017 to +0.153; gains roughly add). Wins of 900: A 7, AO 9,
+  LH2 11, LH2AO 12 (no win-rate claim). Validity PASS incl. Ante 1-4 identity with shop10's A/AO on every deal.
+- Cost measured: 1,800 LH games in 3.3 h at W=12 (about 45-54 s per LH game, vs about 2 s without LH).
+- Evidence: `notes/decisions/rust_port/shop11/results/` (readout.txt/json, validity.txt/json, loophole_review.md,
+  panel_status.txt, smoke.txt, panel.sh, smoke.sh); reviews `advisor/shop11_plan_sol_r1.md`, `advisor/shop11_eval_sol_r1.md`;
+  data `data/jackdaw_0.2.3/` (+shopLH2, +shopLH2AO rows). Write-up: entry 51 (main `site/lab_notebook.html#shop11-lh-v2-ao-2x2`),
+  Rust card shop11 table, main fc0af819 pushed; branch README row c1f81c0c. Published:
+  http://lostcase.taile462c1.ts.net:8080/lab_notebook.html and http://lostcase.taile462c1.ts.net:8080/results_dashboard.html
+- Next (fixed by the rule, decided by recommendation under the standing instruction, reported to the owner): a plan that
+  teaches hand play from LH as a teacher, never a reward term. Sol's notes for it (eval r1 note 5): labels on fresh training
+  deals, never the panel; keep LH's gates, independent RNG, legal mapping and isolation; report teacher coverage,
+  step-asides and changed-label rates; a pre-registered controlled continuation, AO kept consistently, several copies on
+  the unchanged panel with wins/tail diagnostics. Earlier lookahead clones (entries 33-34) did worse than PPO + C.
+- Next pass LAUNCHED (correction, about 08:15 SGT): thread "shop12 LH hand-play teacher" mcp:67713d3e-f38f-4ae3-a943-7fadfdc784e4. Rule: a pass is not closed until its next-pass thread is launched.
+- Machines: Mac `~/jru/shop11_run` (clone at 1c53de3) holds the only copies of the two raw results.json
+  (sha 06b76494 / 6a046c37) and their checkpoints: keep until the teacher pass no longer needs them. `~/jru/shop10_run`
+  kept (shop10v finals). Scratch `~/jru/shop11_work` (build clone, page_writeup) can go. `~/jru/wt_launch` untouched.
+  Heartbeat deleted.
+- Still open, not urgent: Round 10 Q7 (owner's own play); the upstream jackdaw issue needs the owner's yes.
+
+# Handoff (updated 14 Nov 2026 by the shop10 build thread mcp:d8d24530, close)
+
+## Current: shop10 CLOSED (shop10v finals = the base); shop11 LH v2 + AO 2x2 running in its own thread
+- What ran: the three shop04c finals continued +1M steps on obs v2 (shop10v_s1-s3, shop08c's recipe + `--obs-version v2`),
+  then a 12-cell v2 panel (shop10v and shop08c, arms A and AO). Plan `notes/decisions/rust_port/shop09_next_plan.md`
+  (owner-approved 14 Nov about 00:29 SGT). Frozen pre-registration `notes/decisions/rust_port/shop10/preregistration.md`
+  (sha256 b62035c7..., freeze commit 3a76505, `freeze.sha256`); amendment AM1 (concrete panel commands, `results/panel.sh`).
+- Result (descriptive; no decision rule): R1 shop10v+AO minus shop04c+ov2+AO -0.066 [-0.373, +0.242]; R2 vs shop08c+ov2+AO
+  -0.183 [-0.523, +0.157]; arm A -0.016 and -0.143. Wins AO 9 / 9 / 13, A 7 / 5 / 14 of 900. Training 20.6 min, all gates
+  pass, no recovery, finals at START + 1,000,960. Validity PASS. The shop10v finals are the base (fixed before the data).
+- Evidence: `notes/decisions/rust_port/shop10/results/` (README.md, readout.txt, training/); data `data/jackdaw_0.2.3/`
+  (+ov2 rows for shop10v and shop08c). Reviews `notes/decisions/rust_port/advisor/shop10_{code_sol_r1,r2,r3,freeze_sol_r1,eval_sol_r1}.md`
+  (code r1/r2 DISAGREE fixed, r3 AGREE; freeze r1 AGREE; eval r1 AGREE). Write-up: entry 50 (main
+  `site/lab_notebook.html#shop10-obs-v2-continuation`), Rust card shop10 table, main 9fd7e7ca pushed; branch README row.
+  Published: http://lostcase.taile462c1.ts.net:8080/lab_notebook.html and http://lostcase.taile462c1.ts.net:8080/results_dashboard.html
+- Owner instructions from this session (in force): AGENTS.md "Tests: the minimum, then run" and `notes/minimum_tests.md`;
+  decide next-pass questions on the recommendation and keep the owner updated (`owner_questions.md`, standing
+  instruction, with its exceptions); the Mac is available until the owner says no.
+- Next: thread "shop11 LH v2 + AO 2x2" (mcp:69c2031c-7d80-4fc0-8aee-d7fdbfba09a2) owns the next pass (plan
+  `notes/decisions/rust_port/shop11_plan.md`, Round 12 decided by recommendation); its panel is projected at 7-8 h.
+- Still open, not urgent: Round 10 Q7 (owner's own play); posting the upstream jackdaw issue needs the owner's yes.
+- Machines: Mac `~/jru/wt_launch` clean at 4bbcc87. `~/jru/shop10_run` (frozen clone 3a76505, shop10v finals, panel
+  outputs) and `~/jru/shop10_work/module` (the pinned training module a6471310) are kept for shop11; scratch under
+  `~/jru/shop10_work/` (smoke, smoke2, smoke_r1, idsmoke*, devA/devB/devFix, t2/t3, clean1, page_writeup) can go once
+  shop11 no longer needs the smoke models. Build heartbeat deleted.
+
+The shop09 build-thread handoff follows, unchanged.
+
+# Handoff (updated 13 Nov 2026 by the shop09 build thread mcp:e0016466, close)
+
+## Current: shop09 CLOSED: ESCALATE_TO_OWNER (D -0.107 [-0.369, +0.156]); owner answered Round 11 (Train first); next: the plan from "shop09 escalation questions"
+- What ran: obs v2 (the public observation, both routes: gates F and J, fail-closed, Stone rankless/suitless with
+  {Vampire, Midas Mask} suppression over every owned card, L7 tally suppression, times_played zeroed, S9 constant table
+  seed, versioning/provenance with +ov2 names), LH v2 (built and tested, not run), and the re-evaluation of the shop04c
+  finals (trained on v1) under obs v2: arms A and AO, 300 panel deals x 3 copies, no training. Plan
+  `notes/decisions/shop09_plan.md` (owner-approved fc65ff9). Frozen pre-registration
+  `notes/decisions/rust_port/shop09/preregistration.md` (sha256 9e22b600..., freeze commit 70731034; pins
+  `expected_identities.json` aa597138, `v1_reference_manifest.json` b40e4fc6, v2 digest 7d6e2895; `freeze.sha256`).
+- Result: validity PASS (six cells, no masks taken, dead ends or truncations; identities equal the pin). D = (v2 + AO)
+  minus recorded v1 shop04c_sK+shopAO = -0.107 +/- 0.263 (CI -0.369 to +0.156) -> **ESCALATE_TO_OWNER** (lower end below
+  -0.3; at this width any estimate below about -0.037 fires). Per copy -0.293 / +0.107 / -0.133. Arm A descriptive -0.114
+  (-0.358 to +0.129). Wins AO 9 v 10, A 5 v 8 of 900. Exposure: about 1 decision in 42 with a condition present.
+  Panel 25 min 52 s on 9 workers.
+- Evidence: `notes/decisions/rust_port/shop09/results/` (README.md, validity, readout, panel_log.txt); data
+  `data/jackdaw_0.2.3/` (per_seed shop04c_sK+ov2 and +ov2+shopAO; shop_baseline/shop04c_sK+ov2+ownshop, +ov2+shopAO).
+  Build evidence `notes/decisions/rust_port/shop09/{facts,blast,build}/`, `stone_audit.md`, Stone sweep
+  (`build/stone_sweep_report.md`). Reviews `notes/decisions/rust_port/advisor/shop09_{code_sol_r1,code_sol_r2,
+  freeze_sol_r1,freeze_sol_r2,eval_sol_r1}.md` (code r1 DISAGREE fixed, r2 AGREE; freeze r1 DISAGREE fixed, r2 AGREE;
+  eval r1 AGREE).
+- Write-up: entry 49 (main `site/lab_notebook.html#shop09-obs-v2`), dated corrections to entries 47 and 48 and the
+  shop07/shop08 card text, the shop09 table on the Rust card (page rebuilt on the Mac), main b64f0c7 pushed; README
+  obs v1/v2 note and +ov2 row on this branch; correction rows in the campaign log (12:20Z). Published:
+  http://lostcase.taile462c1.ts.net:8080/lab_notebook.html and http://lostcase.taile462c1.ts.net:8080/results_dashboard.html
+- Upstream: `notes/decisions/rust_port/shop09/upstream_issue_draft.md` (base encoder: discard histogram, outs on the
+  exact pile, Stone fields, times_played). DRAFT: posting needs the owner's yes.
+- Owner Round 11 (`owner_questions.md`): "go with all your recommendations": Q1 Train first (training permission
+  granted), Q2 base = v2-trained copies with two descriptive readouts (vs the shop04c finals on v2, vs shop08c on v2),
+  Q3 Mac back, Q4 Keep (3 x 300, rule shape), Q5 2x2 measurement next; Q6 (Round 10 Q7, own play) still open. The
+  questions thread "shop09 escalation questions" (mcp:1901b26b-e458-4eff-aea6-98d43b7319be) writes
+  `notes/decisions/rust_port/shop09_next_plan.md` (facts, advisor, Sol) and needs the owner's explicit approval of that
+  plan before any build or training; then a new build thread from the plan.
+- Known limits carried forward: no cross-route test of info score/* after a score-suppressed observation; the v1 golden
+  covers the shop03 flags only; the Stone sweep covers single-joker boards and the specified Pareidolia and Blueprint variants, not arbitrary boards or multi-step search; the native module hash depends
+  on the build directory (the source is pinned by the v2 digest).
+- Machines: Mac `~/jru/wt_launch` clean at 4bbcc87; nothing running. Done at the close (after Sol close-out r2
+  AGREE): Mac `~/jru/shop09_run`, `~/jru/shop09_work` and `~/jru/shop09_freeze_7073103.bundle` removed; build
+  heartbeat deleted (see the close row). The run's results.json
+  (sha256 49e9ce1f) is not kept beyond the committed rows and readouts.
+
+The shop09 questions-thread handoff (at the build launch) follows, unchanged.
+
+# Handoff (updated 13 Nov 2026 by the shop09 questions thread, at launch of the build thread)
+
+## Current: shop09 plan APPROVED; build thread "shop09 build" (mcp:e0016466-10cf-4624-b367-8d0e6ea70166) launched
+- Plan `notes/decisions/shop09_plan.md` (obs v2 honesty fix on both routes, LH v2, re-evaluation of the shop04c finals
+  with the 6b rule; no training). Sol plan r1 OBJECT, r2 OBJECT, r3 AGREE (`advisor/rust_port/shop09_plan_sol_r{1,2,3}.md`).
+  Owner approval 13 Nov 2026 ("sure do this"), all six section-10 decisions as recommended (`owner_questions.md`
+  "shop09 plan approval").
+- Owner round 10: Q1-Q5 as recommended; Q6 = fix hidden information first; 6a, 6b = A; Q7 open (refining). Audit
+  `advisor/rust_port/shop09_honesty_audit_sol_r1.md`; facts `shop09_facts.md` (section 8 corrects the legacy-preview claim).
+- Build thread "shop09 build" (Opus 5.5 medium, this worktree) runs plan section 7 and launches "shop09 runs" after the
+  freeze. Next after it: a questions thread for the LH v2 + AO measurement on obs v2 (all four cells).
+- Machines: nothing runs at launch; Mac `~/jru/wt_launch` clean at 4bbcc87 per the shop08 close.
+
+The shop08 build-thread handoff follows, unchanged.
+
+# Handoff (updated 12 Nov 2026 by the shop08 build thread mcp:3abfd0a1, close)
+
+## Current: shop08 CLOSED: NO MEASURED READING (-0.040 [-0.345, +0.265]); next: the questions round for the next pass
+- What ran: learned joker reordering. shop08r_s1-s3 (shop-only SwapJokersLeft, cap 10 per visit, SWAP column 62, AM1
+  swap-logit offset) against shop08c_s1-s3 (plain +1M continuation), both from the shop04c finals, both evaluated greedy
+  with AO on (primary) and off. Frozen pre-registration `notes/decisions/rust_port/shop08/preregistration.md` (sha256
+  1975e480..., freeze commit ffe0599, amendment AM1 owner-approved before production). Plan `notes/decisions/shop08_plan.md`
+  (owner-approved, 3161179). Campaign log: this pass from 2026-11-11T12:42Z.
+- Result (order T -> V -> E -> P): T pass x6; V pass (12 cells x 300, no masks taken, dead ends or truncations; control 0
+  swaps); E met (169 / 122 / 45 AO-on games with an agent swap; bar 30); primary shop08r+AO minus shop08c+AO = -0.040
+  [-0.345, +0.265], per copy +0.410 / -0.353 / -0.177: **NO MEASURED READING** (not evidence of no effect). Descriptive:
+  AO off -0.029 [-0.317, +0.259]; AO effect r +0.302, c +0.313, interaction -0.011; vs shop04c+AO r +0.126, c +0.166.
+  Wins AO-on 16 vs 12 of 900. Swap readouts: undo shares 41 / 33 / 34% (greedy panel; training 20 / 13 / 7%, not matched),
+  cap-hit visits 67 / 22 / 9 hold 58.6 / 44.4 / 50.6% of swaps; ante rise is s1 only (Sol eval r1 finding 6).
+- Evidence: `notes/decisions/rust_port/shop08/results/` (training/{control,treatment}_arm_summary.md; eval/RESULTS.md,
+  verdict.txt, readouts.txt, primary_ungated.txt, secondary_*.txt, V.json, E.json). Data `data/jackdaw_0.2.3/` (per_seed
+  shop08{c,r}_sK and +shopAO; shop_baseline/shop08{c,r}_sK+ownshop, +shopAO with swaps.csv). Reviews
+  `advisor/rust_port/shop08_*` (facts, plan, code, freeze: OBJECT fixed, then AGREE; A3 escalation r1: RECOMMEND B, which became AM1; runs control /
+  treatment / eval r1: AGREE).
+- Write-up: entry 48 (main `site/lab_notebook.html`, id `shop08-learned-order`), shop08 table on the Rust card (main
+  `scripts/build_results_page.py`, page rebuilt on the Mac, only the card line changed), main 32b7057, wording fix 288bf2c, recorder correction d2f585f (Sol close-out r1 F1), card scope 6ca1464 (r1 F2); pushed
+  after Sol close-out r2 AGREE. README row "shop08" on this branch. Published:
+  http://lostcase.taile462c1.ts.net:8080/lab_notebook.html and http://lostcase.taile462c1.ts.net:8080/results_dashboard.html
+- Closed: Sol close-out r1 OBJECT (fixed), r2 AGREE (`advisor/rust_port/shop08_closeout_sol_r{1,2}.md`); build heartbeat deleted. Open: the questions round for the next pass, owned by thread "shop09 questions (round 10)" mcp:183d8574-24df-4513-945c-d0496a59a522. Entry 48's
+  proposal for that round (not a decision): read the cap-hit and undo traces first (Sol eval r1 finding 7), no training;
+  if they show undirected churn, consider a swap-row feature scoring the board after the move (for example AO's S),
+  with AO on at evaluation. No cap increase proposed, no reward term.
+- Machines: nothing runs. Mac `~/jru/wt_launch` clean at 4bbcc87; panel `runs/shop08_panels/panel_20261112T0809Z`; scratch
+  `~/jru/shop08_work/` (module, migrated_am1, smoke, smoke2, regress, eval, page). Run thread "shop08 runs" mcp:41623056
+  handed back (row 2026-11-12T08:41:12Z).
+
+The shop08 questions-thread handoff follows, unchanged.
+
+# Handoff (updated 12 Nov 2026 by the shop08 questions thread mcp:6420cdba)
+
+## Current: shop08 plan OWNER-APPROVED (12 Nov 2026: 3a = A, cap 10); build thread "shop08 build" mcp:3abfd0a1 launched
+- Round 9 answered (all recommendations) and its follow-up 3a asked: `notes/decisions/owner_questions.md` round 9.
+  LH landed between the thresholds (LH-A +0.346 [+0.233, +0.458]); branch A by the pre-fixed "otherwise A" clause,
+  which the owner confirms.
+- Facts `notes/decisions/shop08_facts.md` (Sol `advisor/rust_port/shop08_facts_sol_r{1,2}.md`: OBJECT fixed, AGREE).
+- Plan `notes/decisions/shop08_plan.md` (branch A: shop-only Left joker swaps with a SWAP column, cap 10 per visit,
+  +1M continuation `shop08r` vs plain +1M `shop08c`, both evaluated with AO on; AO out of training). Sol plan
+  `shop08_plan_sol_r{1,2}.md` (xhigh: OBJECT 4 blocking fixed; AGREE). Section 6 is the build spec.
+- Done in round 9: main pushed (now pushed after every write-up); `.gitattributes` marks recorder CSVs -diff; in-blind
+  copy switching added to `design_ideas.md`. shop07 build thread settled.
+- Owner approved 12 Nov 2026 (`owner_questions.md` "shop08 plan approval"). Build thread "shop08 build"
+  (mcp:3abfd0a1-0dc7-48a2-874e-3f137e37fe94, Opus 5.5 medium, this worktree) runs plan section 6 and launches "shop08
+  runs" after the freeze. The questions thread mcp:6420cdba is settled. Nothing runs on either machine; Mac `~/jru/wt_launch` clean at c65f1ac.
+- Not ours: the jackdaw #49 upstream fix (thread "jackdaw #49 fix", mcp:5a294d7d).
+
+The shop07 build handoff follows, unchanged.
+
+# Handoff (updated 12 Nov 2026 by the shop07 build thread mcp:f0d3f959)
+
+## Current: shop07 CLOSED: AO HELPS (+0.311); LH descriptive (+0.346; LH minus AO +0.034 [-0.119, +0.188]); round 9 in the questions thread
+- LH update (12 Nov): run on the owner's round 9 Q1 A past the timing gate; paused at 336/900 and resumed per game
+  (amendment rows); validity PASS; readout `results/lh_readout.txt`, `results/lh_minus_ao_descriptive.txt`; Sol
+  `advisor/rust_port/shop07_results_lh_sol_r1.md` (xhigh, AGREE); entry 47 updated, main e4e1818 pushed. Mac
+  `~/jru/wt_launch` restored clean at c65f1ac (records in `~/jru/attic/wt_launch_20261112_shop07`). Sol reviews now run at
+  xhigh + priority (owner, 12 Nov). The lines below about LH waiting and the dirty Mac checkout are superseded.
+- Pre-registration (frozen): `notes/decisions/rust_port/shop07/preregistration.md` (sha256 9370d132..., all frozen hashes in
+  `rust_port/shop07/freeze.sha256`, freeze commit c65f1ac). Plan `notes/decisions/shop07_plan.md` (owner-approved, 40ffae1).
+  Campaign log `notes/decisions/jackdaw_rust_upgrade_campaign.tsv` (this pass from 2026-11-11T09:14Z).
+- Result: AO (joker-order rule at shop exit, Antes 3-8, no training) minus A = +0.311 +/- 0.106 (CI +0.205 to +0.417),
+  **HELPS**, every copy positive (+0.337 / +0.277 / +0.320); exposure 96/91/98 games (MET); 486 of 8,608 firings changed
+  the order (917 swaps; 26 equal-S P tie-breaks); wins 10 vs 8 (no win-rate claim). G0 replay identical to the recorded
+  games on all 900 (no DIAG lines). Mechanism: AO plus the policy's reaction, not pure scoring (Sol results r1).
+  Results `notes/decisions/rust_port/shop07/results/`; data `data/jackdaw_0.2.3/` (per_seed rows shop04c_sK+shopAO;
+  shop_baseline/shop04c_sK+ownshopG0, shop04c_sK+shopAO with ao_firings.csv).
+- LH (lookahead hand play from Ante 5): built, tested, frozen; NOT run. Timing pilot (shop04c_s1, deals 900000-900019,
+  W=10): T = 340.42 s > 320 s, projection 4.26 h > 4 h -> owner decision (round 9 Q1). If approved: pass 7 of the
+  pre-registration's runs section at c65f1ac, W=10, `--chunks 30`, validity with `--control runs/shop07_panels/g0_20261111T1219Z/results.json`.
+- Deviation disclosed: G0/AO ran with W=10 (frozen at the pilot) where the runs text says machine.py at launch (11);
+  operational, immaterial (Sol results r1.2).
+- New tools: `scripts/joker_order_rule.py` (AO v1), `scripts/lookahead_hand_rule.py` (LH v1), `scripts/shop07_check.py`
+  (g0 / validity / exposure / readouts), `rust_score.rng_context`, `Lookahead(scorer=)`; arms AO, LH in rust_scripted_shop.py.
+- Reviews: code `advisor/rust_port/shop07_code_sol_r{1,2}.md` (OBJECT fixed, AGREE); freeze `shop07_freeze_sol_r{1,2}.md`
+  (OBJECT fixed: G0 gates only the plan's comparisons; AGREE); results `shop07_results_sol_r1.md` (AGREE). review-diff
+  `rust_port/shop07/build/review_diff_r1*.md`.
+- Write-up: entry 47 (main `site/lab_notebook.html`, id `shop07-joker-order`), shop07 table on the Rust card, main 08c41ab
+  (local, not pushed); README row "shop07" on this branch. Published: http://lostcase.taile462c1.ts.net:8080/lab_notebook.html
+  and http://lostcase.taile462c1.ts.net:8080/results_dashboard.html
+- Machines: nothing runs. Mac `~/jru/wt_launch` on local branch shop07 at c65f1ac, working tree DIRTY with the recorded
+  CSVs and +ownshopG0/+shopAO folders (copied to this branch byte-identical); kept so LH can run there at the frozen
+  commit; restore (attic + clean checkout) after LH is run or dropped. Panel caches `runs/shop07_panels/{g0_20261111T1219Z,
+  ao_20261111T1227Z,lh_pilot_20261111T121247Z}`; scratch `~/jru/shop07_work/` (dev, old, freeze, freeze2 clones; fz_tests; page).
+- Threads: run thread "shop07 runs (G0 + AO)" mcp:7ed58dd9 (settled). Next: questions thread for round 9 (launched by the
+  build thread). Not ours: the jackdaw #49 upstream fix (thread "jackdaw #49 fix", mcp:5a294d7d).
+
+The shop07 questions-thread handoff follows, unchanged.
+
+# Handoff (updated 11 Nov 2026 by the shop07 questions thread mcp:c3624158)
+
+## Current: shop07 approved; build thread next
+- Plan (owner-approved, "yes approved proceed with the build"): `notes/decisions/shop07_plan.md` (40ffae1). Facts
+  `notes/decisions/shop07_facts.md` (readouts `rust_port/shop07/facts/`). Reviews: facts `advisor/rust_port/shop07_facts_sol_r{1,2}.md`
+  (OBJECT, AGREE); plan `shop07_plan_sol_r{1,2,3}.md` (OBJECT x3; r3's blocking points were on withdrawn alternatives).
+- Owner answers: `notes/decisions/owner_questions.md` round 8 and "shop07 plan approval".
+- What it is: arm AO, a test-time joker-order rule at shop exit (Antes 3-8) on the shop04c finals, no training, paired vs
+  a recorded arm-A replay (G0) on the 300 panel deals x 3 copies; side arm LH (lookahead hand play from Ante 5, honest
+  view, timing-gated <= 4 h). Plan sections 3-6 are the build spec; section 4 the decision procedure.
+- Machines: everything on the Mac; the Linux box gets git and file edits only. Mac `~/jru/wt_launch` clean at 9edf123 (local
+  branch shop06) at pick-up; scratch `~/jru/shop07_facts/` (readout scripts only).
+- Campaign log: `notes/decisions/jackdaw_rust_upgrade_campaign.tsv` (this pass from 2026-11-11T08:32Z).
+- Nothing pushed. Not ours: the jackdaw #49 upstream fix (thread "jackdaw #49 fix", mcp:5a294d7d).
+- Next: build thread "shop07 build" (mcp:f0d3f959-b28f-4116-afae-cf8cf5c593ad, Opus 5.5 medium, this worktree) follows plan section 6 (steps 0-7); its run thread owns the runs.
+
+The shop06 build handoff follows, unchanged.
+
+# Handoff (updated 11 Nov 2026 by the shop06 build thread mcp:38af4b58)
+
+## Current: shop06 CLOSED (HURTS; Sol close-out r1 AGREE); next pass in a questions thread
+- Pre-registration (frozen): `notes/decisions/rust_port/shop06/preregistration.md` (sha256 b5a9fedd..., freeze commit 4bfe3b3,
+  Sol freeze r1 AGREE). Plan `notes/decisions/shop06_plan.md` (owner-approved at 142e065). Campaign log
+  `notes/decisions/jackdaw_rust_upgrade_campaign.tsv` (this pass from 2026-11-11T07:11Z, phase tags start/build/test/review/freeze/...).
+- Result: AF (no Popcorn / Ice Cream acquisitions in Antes 4-7) minus A = -0.29 +/- 0.10 (CI -0.40 to -0.19), **HURTS**,
+  every copy negative; exposure 74/74/84 games (MET). Consistent with interrupted sell-then-buy swaps (in 60/63/72 affected
+  games the first changed decision follows a five-joker sale): rejects the restriction, does not value the two jokers. G1 recorder
+  (shop04c_s1): every loss on the last hand; Ante 4-7 losing blinds at a median 0.70-0.86 of target, full boards,
+  0.9-2.4 discards unused. Results `notes/decisions/rust_port/shop06/results/`; data `data/jackdaw_0.2.3/`
+  (per_seed rows shop04c_sK+shopAF; shop_baseline/shop04c_s1+ownshopG1, shop04c_sK+shopAF with blinds/hands/game_end CSVs,
+  about 64 MB in git, local only).
+- New tools: `scripts/blind_recorder.py` (in every arm of rust_shop_panel.py from now on; cache identity `recorder` v1),
+  `scripts/fading_ban_rule.py` (arm AF), `scripts/shop06_check.py` (gates / exposure / readout); `record()` now refuses to
+  overwrite a shop_baseline folder without `--overwrite`; `--ownshop-name`.
+- Reviews: code `advisor/rust_port/shop06_code_sol_r{1,2}.md` (OBJECT fixed, AGREE); freeze `shop06_freeze_sol_r1.md`
+  (AGREE); results `shop06_results_sol_r1.md` (AGREE with wording corrections, applied). review-diff
+  `rust_port/shop06/build/review_diff_r1.md`.
+- Write-up: entry 46 (main `site/lab_notebook.html`, id `shop06-fading-ban`), shop06 table on the Rust card, main 4141859, wording corrections a7396dc and later;
+  README row "shop06". Published: http://lostcase.taile462c1.ts.net:8080/lab_notebook.html and
+  http://lostcase.taile462c1.ts.net:8080/results_dashboard.html
+- Machines: nothing runs. Mac `~/jru/wt_launch` clean at 9edf123 (local branch shop06); panel caches
+  `runs/shop06_panels/{g1_20261111T0811Z,af_20261111T0815Z}` there; scratch `~/jru/shop06_work/` (test clones, timing,
+  page build); attic `~/jru/attic/wt_launch_20261111_shop06`. Linux: busy with other work (owner): git and edits only.
+- Heartbeat: deleted by the run thread ("shop06 runs" mcp:19b48c7e, settled). Nothing pushed.
+- Next: the questions thread "shop07 questions" (mcp:c3624158-4065-4cae-8f25-b1a43f898a7d; launched by the build thread; one round; facts -> advisor -> plan ->
+  owner approval). Candidates: joker reordering in the shop (owner round 7 Q6: next pass); a branching sell-and-buy vs
+  keep test; why discards go unused late; whether the 64 MB of recorder CSVs stay in git.
+- Not ours: the jackdaw #49 upstream fix (thread "jackdaw #49 fix", mcp:5a294d7d).
+
+The shop06 planning handoff follows, unchanged.
+
+# Handoff (updated 11 Nov 2026 by the shop06 planning thread mcp:d4977a47)
+
+## Current: shop06 approved; build thread next (waits for the owner's "Mac is up")
+- Plan (approved by the owner, "1 a 2 b"): `notes/decisions/shop06_plan.md` (142e065). Facts `notes/decisions/shop06_facts.md`;
+  readouts `notes/decisions/rust_port/shop06/facts/`. Reviews: facts `advisor/rust_port/shop06_facts_sol_r{1,2}.md`
+  (OBJECT, AGREE); plan `shop06_plan_sol_r{1,2,3}.md` (OBJECT, AGREE, AGREE on the amendment).
+- Owner answers: `notes/decisions/owner_questions.md` round 7, its follow-up (G2 bans Popcorn and Ice Cream only;
+  Gros Michel not banned) and "shop06 plan approval".
+- **Machines (owner):** everything on the Mac, code and tests included. The Linux dev box is busy with other work: no
+  runs, builds or tests on it (git and file edits only). Nothing runs before the owner says the Mac is up.
+- Next: the build thread "shop06 build" (mcp:38af4b58-ca18-4d72-8b3a-a200e6c67e58) follows plan section 4 (steps 0-7); the run thread it launches owns step 5.
+- Campaign log: `notes/decisions/jackdaw_rust_upgrade_campaign.tsv` (this pass from 2026-11-11, phase tags shop06-*).
+- Not ours: the jackdaw #49 upstream fix (thread "jackdaw #49 fix", mcp:5a294d7d).
+- Next pass candidates (recorded): unmask joker reordering in the shop (owner round 7 Q6; Blueprint); owner's late buys
+  in `notes/design_ideas.md`.
+
+The shop05 handoff follows, unchanged.
+
+# Handoff (updated 11 Nov 2026 by the shop05 build thread)
+
+## Current: shop05 closed (step 1 NO MEASURED READING; owner chose no training); next pass in planning
+- Pre-registration (frozen): `notes/decisions/rust_port/shop05/preregistration.md` (sha256 1dbf1015..., freeze commit
+  370ac66, Sol freeze r2 AGREE standing in for the owner's approval). Plan `notes/decisions/shop05_plan.md`.
+- Campaign log: `notes/decisions/jackdaw_rust_upgrade_campaign.tsv` (this pass: rows from 2026-11-10; step 1 from
+  2026-11-11T00:39:44Z).
+- Step 1 (no training; shop04c_s1-3 x arms A, AM, AR on panel deals 100000-100299; Mac 08:39-08:57 SGT): primary AM minus A
+  +0.031 +/- 0.169 (CI -0.138 to +0.200), NO MEASURED READING -> no step 2. AR minus A +0.201 +/- 0.168 is descriptive.
+  Arm A identical to the recorded shop04c games on 900. Joker-sale review flag fired (20.4%); every sale examined by
+  script (`results/step1_sales_review.*`): no same-visit sell/buy trade made money (per joker and grouped per pack);
+  591 round trips (18%): 579 losses, 12 break-even.
+- Results: `notes/decisions/rust_port/shop05/results/` (step1_primary, step1_secondary_AR, step1_readouts, step1_am_sales,
+  step1_sales_review, step1_logs). Data: `data/jackdaw_0.2.3/` (per_seed, eval_summary, eval_histogram,
+  shop_baseline/shop04c_s*+{ownshop,shopAM,shopAR}, offers.csv).
+- Write-up: lab-notebook entry 45 (main `site/lab_notebook.html`, id `shop05-shop-search-step1`, final, main eb7b6c9), Rust card on the results page, README row "shop05 step 1".
+- Reviews: results `notes/decisions/advisor/rust_port/shop05_step1_results_sol_r1.md` (OBJECT: sales examination and
+  wording; both fixed), `shop05_step1_results_sol_r2.md` (AGREE; two non-blocking wording/check items applied).
+- Heartbeat: deleted (shop05-step1-heartbeat, 11 Nov). Nothing runs on either machine. Mac `~/jru/wt_launch` clean.
+- Owner answered (11 Nov): close AM; no AM training; next pass studies the shop head's buying in Antes 4-7 (planning
+  thread "shop06 plan", mcp:d4977a47-5e2a-43ad-a149-68ffc59c540b: facts -> advisor -> questions -> plan -> owner approval).
+  jackdaw issue posted: https://github.com/TylerFlar/jackdaw-balatro/issues/49; the upstream fix runs in thread
+  "jackdaw #49 fix" (mcp:5a294d7d-ab70-4617-9cbf-a152f90d3836; asks the owner before any push or PR).
+
+The round-6 handoff follows, unchanged.
+
+# Handoff (updated 11 Nov 2026 by the round-6 questions thread mcp:b29a43f5)
+
+## Current: shop05 build (plan approved)
+- Round 6 answered (owner: all recommendations; plan approval delegated to a Sol council): `notes/decisions/owner_questions.md`
+  round 6, including "Correction found while planning".
+- Plan: `notes/decisions/shop05_plan.md` (approved by Sol r2 AGREE, commit 082a69e); facts `notes/decisions/shop05_facts.md`;
+  reviews `notes/decisions/advisor/rust_port/shop05_plan_sol_r{1,2}.md`. Section 4b is a binding checklist for the code and
+  freeze reviews.
+- Next: the shop05 build thread runs plan section 4, steps 0-4 (facts step, build, acceptance, pre-registration and freeze,
+  step-1 panels), then the branch. Nothing runs on either machine yet. Heartbeat: none (the run thread arms its own).
+- Open owner item: who posts the jackdaw bug report after Sol reviews the corrected draft (recorded default: the owner).
+
+The shop04 handoff follows, unchanged.
+
+# Handoff (written 11 Nov 2026 by the shop04 runs-and-results thread mcp:4aa5a50a)
+
+Supersedes the handoff of 10 Nov (87ab642). **shop04 is trained, evaluated, reviewed and written up. Nothing runs on
+either machine. The next step is a questions round for the owner (round 6), then a plan, then a build.** Times in SGT
+for the owner; the campaign log stays in UTC.
+
+## The experiment (closed)
+- Pre-registration (frozen): `notes/decisions/rust_port/shop04/preregistration.md` (sha256 547dfbdd..., freeze commit
+  b1fe1a4). Plan `notes/decisions/shop04_plan.md`. Owner answers: `notes/decisions/owner_questions.md` rounds 1-5.
+- Campaign log: `notes/decisions/jackdaw_rust_upgrade_campaign.tsv` (this pass: rows from 2026-11-10T11:08:39Z).
+- Results: `notes/decisions/rust_port/shop04/results/` (verdicts, attribution, Spectral use test and training, failure
+  readouts, drift, checkpoint rows, win panel). Data: `data/jackdaw_0.2.3/` (per_seed, eval_summary, eval_histogram,
+  win_panel, shop_baseline/shop04*).
+- Write-up: lab-notebook entry 44 (main `site/lab_notebook.html`, id `shop04-spectral-nudge`), the Rust card on the
+  results page (main `scripts/build_results_page.py`), README row "shop04" on this branch. Published (tailnet, served
+  from main's `site/` on disk): http://lostcase.taile462c1.ts.net:8080/lab_notebook.html and
+  http://lostcase.taile462c1.ts.net:8080/results_dashboard.html
+- Reviews: results `notes/decisions/advisor/rust_port/shop04_results_sol_r{1,2}.md` (r2 AGREE); close-out
+  `shop04_closeout_sol_r{1,2}.md` (r2 AGREE). Main commits 323ea17, dde8baf, e91213e.
+- Heartbeat: deleted (scheduled-task:command:mcp:88ca1a65-1ceb-49dd-8f14-c405ff63c853:schedule-task:shop04-runs-heartbeat-1, deleted 11 Nov at close-out).
+
+## Results in one screen
+| | shop03 | shop04c (control) | shop04s (Spectral recipe) |
+|---|---|---|---|
+| own-shop blinds per game, copies 1/2/3 | 13.55 / 13.60 / 14.22 | 13.92 / 14.17 / 14.37 | 14.66 / 14.05 / 14.06 |
+| panel wins (900 games) | 8 | 8 | 8 |
+| win panel, 3,000 deals per copy | 0.53 / 0.60 / 1.10% | 0.97 / 1.20 / 0.87% | 1.20 / 0.67 / 1.53% |
+- Primary shop04s minus shop04c: +0.10 +/- 0.28, NO MEASURED READING. Secondary shop04c minus shop03: +0.37 +/- 0.32,
+  HELPS (these copies, this panel; no win-rate claim).
+- Pack rules fired 0 times in 1,800 test games (rules on = rules off on every deal). Spectral packs the agent bought
+  itself: test 1 / 6 / 0 per 300 games; training 63 / 177 / 7 in about 10,000 games per copy. The Spectral idea did
+  not take: exposure worked (about 1 nudged pack per nudged game), uptake did not.
+- Failure: about 60% of games end at Antes 5-6; agents hold about $63-66 at the Ante 5 shop and about $100 at Ante 7.
+- Crash: shop04c_s2 at about 2.6M, jackdaw mask/engine mismatch under The Cerulean Bell (proven by replay), resumed
+  from 2,552,432 under the frozen rule. Evidence and an UNPOSTED upstream issue draft:
+  `notes/decisions/rust_port/shop04/crash/`.
+- Open, not decidable from the files: the Ankh guard case (shop04s_s2, deal 100153). Not done: board dumps; entropy
+  and critic curves.
+
+## For the questions thread (round 6; one round, "Decision needed" first, each question self-contained)
+1. **The jackdaw bug report** (asked in the run thread, unanswered): A. Sol reviews the draft, then the owner posts
+   it or asks the agent to; B. keep it as a draft; C. never post. Recommendation A (round 5 Q4 (i): the owner sees the
+   draft first, Sol reviews before filing).
+2. **The shop-offers check** (build thread; `notes/decisions/rust_port/shop04/offers_check/`): when shop C, judging the
+   offers the agent's own choices displayed, would buy an affordable upgrade at Antes 4-7 with more than $25, the
+   agent bought it 86-92% of the time (missed 2.1-3.7% of rich visits). Across all Ante 4-7 visits shop C rerolled in
+   about 96% of visits, shop03 in 27-65%, but C arrives with about $18 and the agent with $62-67 (not like for like).
+   Build thread's recommendation: not a scored shop as a hoarding fix; ask about an offer-generation question
+   (rerolls when money is above the interest cap). Limitation: the check sees only offers the agent's choices
+   displayed; what extra rerolls would show was never measured.
+3. **Sol's next hypothesis** (results r1): the late-game bottleneck is finding upgrades while holding ample cash, not
+   rare-card exposure; first measure what extra rerolls would show in rich late shops, then a pre-registered
+   money-aware shop search against an equally trained control. Proposal, not a plan; never a reward term.
+4. **Continue shop04c?** Continuing helped blinds (+0.37) and the checkpoint rows were still rising for most copies;
+   wins did not move. A 2M continuation is a candidate.
+5. **The Spectral arm's future:** the nudge gave exposure but no uptake; the Ghost Deck fallback (round 5 Q8e) was for
+   too little exposure, which did not happen. Options: drop, keep as a side arm, or something else the owner wants.
+6. **Ankh guard and board dumps:** add board dumps to the next pass's panel readout so the guard can be decided?
+Follow `~/.claude/AGENTS.md` "After a pass of runs": the questions thread records answers, turns them into a plan
+(facts -> advisor -> plan), gets the owner's approval, then a new build thread.
+
+## On the machines
+- Mac `~/jru/wt_launch` at b1fe1a4 with `data/jackdaw_0.2.3/` CSVs modified and shop_baseline folders added by the
+  panels (all copied to this branch; a `RECOVER=1` preflight would refuse a dirty checkout; nothing trains). Panel
+  caches `runs/shop04_panels/`; win panel `~/jru/shop04_work/win_panel/shop04{c,s}`; panel queue scripts and logs
+  `~/jru/shop04_work/panels/`; crash replay `~/jru/shop04_work/crash_replay/`. Crash capture kept:
+  `~/jru/wt_launch/logs/crash_capture/crash_20261110T132657.814700Z_69321_0.json` (copy on this branch). Campaign venv
+  (module c25bdbf6) untouched.
+- Linux: no job.
 
 ## Standing owner instructions
-- "Whenever in doubt, always ask the advisor and finish this project autonomously" (28 Oct); a FRESH Fable advisor freezes
-  pre-registrations and amendments; advisor round after every finished run and evaluation; tell the owner which advisor answered.
-  Ask reviewers to keep scratch under `logs/<exp>/...`.
-- Aim: win Red Deck, White Stake; report wins as seeds won and as wins in games, paired by seed. Next deck Blue at 50% twice;
-  tell the owner first.
-- Strategy ideas only as features, teachers or baselines, never reward terms.
-- jackdaw 42404f6; compare only with `data/jackdaw_42404f6/` rows.
-- Times to the owner in SGT; replies waiting on the owner open with "Decision needed" and repeat every open question in full.
-  Questions go in one numbered round (`owner_questions.md`). Pause the heartbeat while nothing runs and the owner is being asked.
-  Push to GitHub only when asked. Messages to other threads as steer, not queue. Results page: http://lostcase.taile462c1.ts.net:8080/
-
-## Unusual on the box
-- `scripted_shop.py --record` and `reevaluate.py` rewrite `data/jackdaw_42404f6/*.csv`: never run two at once.
-- `logs/` is gitignored: `git add -f` for cited evidence. The log helper: `bash .claude/skills/show-me-your-work/scripts/log.sh`.
-- Panel seeds replayed in shop02 (all already recorded, disclosed): 100000-100019 (shop01b_s1, thread-cap check); 100079,
-  100132, 100159, 100221, 100071 (shop02_s2) and 100168 (shop01b_s2) by the result reviewer. Pilot seeds 200000-200029 played once
-  (shop02_s1, shop01b_s1, blinds hidden).
-- Spectral cards (`notes/research/spectral_cards.md`): jackdaw mismatches M1-M5 (Ectoplasm, Ankh) are loophole candidates if an
-  agent ever uses Spectrals; shop02 opened 2 Spectral packs in 900 panel games (Buffoon 1,480), so not yet. Upstream reports not
-  decided by the owner.
-- **Owed, fourth carry (round 3 Q6: do it):** the results dashboard lists no shop recipe (`build_results_page.py` handles hand-play recipes only).
+Questions in one round with "Decision needed" first, repeated in every waiting reply; times in SGT; plain language;
+steer/auto to other threads, never queue; no pushes; the port backlog stays parked; no Fable sub-agents; settle a
+thread when its work is committed and nothing of it is running.

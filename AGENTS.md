@@ -39,20 +39,23 @@ explain what changes for Blue Deck before training on it.
 
 Training runs in the `jackdaw` simulator with MaskablePPO; the real game (via balatrobot) is
 for validation later. Problem levels: **L1** hand play only, **L2** antes with a scripted shop,
-**L3** the full run including the economy. The project is at L1. Wins so far are rare, and
-almost all of them come with the scripted shop: about 1% of panel games (11 in 3,600 for
-run07 with shop C), against own-shop wins only on panel seed 100281 in the corrected simulator (shop01_s2, shop01b_s2, shop01c_s2, shop01c3_s2). A steady win rate needs the shop learned
-(L2, L3).
+**L3** the full run including the economy. The agents now play the full run with their own
+shop (L3: shop02 and shop03 on the Rust engine, entry 43). Wins are still rare, about 1% of
+panel games, and the agent's own shop now wins about as often as the scripted shop C: shop03
+won 8 of 900 own-shop games on 6 deals (100060, 100065, 100154, 100230, 100236, 100261),
+shop03 + C 10 of 900 (`notes/decisions/rust_port/first_campaign/results/per_ante.txt`).
+A steady win rate needs a better learned shop and economy.
 
 ## Setup
 
-Python 3.13 virtual environment at `.balatro/`, packages in `requirements.txt`. Run project
-code with `.balatro/bin/python`; nothing is installed globally.
+Home on both machines: `~/personal_projects/balatro_rl` (owner, 17 Nov 2026; `~/jru` is retired). One Python 3.13
+setup, git-ignored: `.venvs/py-rust023/` (current Rust engine, `requirements-rust.txt`, jackdaw installed from the local
+wheel in `.venvs/wheels/` so `engine_provenance()` reports `official: True`). Nothing is installed globally. Recipe and
+checks: `notes/decisions/disk/move_home.md`. The old Python engine is retired; to re-check a pre-Rust result, rebuild
+its setup from `notes/decisions/disk/python_engine/README.md`.
 
 ```bash
-uv venv .balatro --python 3.13 && uv pip install --python .balatro/bin/python -r requirements.txt
-.balatro/bin/python scripts/sim_smoke.py 20     # simulator alive? prints steps/s
-.balatro/bin/python -m pytest -q                # tests
+.venvs/py-rust023/bin/python -m pytest -q        # tests
 ```
 
 Training, evaluation and page scripts are in `scripts/`; each has a usage line in its
@@ -65,9 +68,23 @@ a GPU the project does not use). Both run everything on the CPU and give the sam
 Before a run or a panel, print `scripts/machine.py` and size `--workers` and concurrency from
 it: on the Linux box one training run already fills the cores, so seeds run one after the
 other, and 12 panel workers swapped. Code, data and notes move through git (commit, push,
-pull); `runs/`, `logs/` and `.claude/skills/` move with `scripts/sync_machines.sh`. Never copy
-`.balatro/` between machines. Details and measurements: `README.md` "Python environment and
+pull). Files git cannot carry (models, raw results) move over ssh with rsync from an explicit file list, never a
+whole-folder or deleting sync, and are checked by sha256 on arrival. No bundles. Never copy a Python setup between
+machines. Details and measurements: `README.md` "Python environment and
 the two machines" and `notes/decisions/linux_dev_box_audit.md`.
+
+## Tests: the minimum, then run (owner, 14 Nov 2026)
+
+The owner judged the testing over-engineered: too many layers, and the same smokes and regressions rerun after every
+small fix. Rules:
+- Keep one short standing list of critical checks, `notes/minimum_tests.md`, and run that. Add to it rarely and only
+  for a failure that really happened.
+- One smoke of the real job per pass, at the final code. Rerun it only when a fix touches what the smoke exercises.
+- No clean-clone regression unless `native/` or the observation code changed in the pass.
+- Do not start training at the end of a machine window because the window allows it: start as soon as the minimum list
+  passes and the owner-approved plan's gates are met.
+- If the same tests keep being rerun, stop and find out why (a plan that asks for too much, review rounds that each
+  change code), write it down, and fix the process rather than run again.
 
 ## After every training run
 
@@ -104,10 +121,12 @@ it yourself, unasked, when:
 Use the **advisor tool** (https://code.claude.com/docs/en/advisor): it is on by default in every Claude Code session,
 because the owner's `~/.claude/settings.json` sets `"advisorModel": "fable"`. Call it yourself at the moments above;
 never ask the owner to run `/advisor`. It reads the whole conversation, so it suits quick checks mid-task. Use a
-**fresh Claude Fable sub-agent** (Claude Code: Agent tool with `model: fable`; Codex: T3 `delegate_task` with the
-Claude Fable model) wherever the protocol asks for a *fresh* advisor (freezes, close-outs, independent reviews) and
-whenever there is no advisor tool. Brief it with file paths, the question, its limits (read-only, at most 2 cores of
-small diagnostics) and an output path under `notes/decisions/advisor/`. Check every claim against the code or data
+**fresh GPT-6.1-Sol reviewer** (owner, 9 Nov 2026; T3 `delegate_task` with providerInstanceId `codex`, model
+`gpt-6.1-sol`, reasoningEffort xhigh, serviceTier priority; xhigh and fast per the owner, 12 Nov 2026) wherever the protocol asks for a *fresh* advisor (councils,
+freezes, close-outs, independent and code reviews) and whenever there is no advisor tool. A council is this one
+reviewer: it passes on AGREE with no open objection, at most 3 rounds, then the owner. Brief it with file paths, the
+question, its limits (read-only, at most 2 cores of small diagnostics) and an output path under
+`notes/decisions/advisor/`. Check every claim against the code or data
 before you relay it.
 
 ## Which skill for which task

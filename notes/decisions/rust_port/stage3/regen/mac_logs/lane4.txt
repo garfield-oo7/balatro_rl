@@ -1,0 +1,8 @@
+== 16:25:40 teacher greedy
+20 games, 559 decisions, 0 illegal labels, 0 student moves; blinds 5.70; wall 28 s
+== 16:26:09 labels beta 1
+20 games, 468 shop decisions, 0 illegal labels, 0 student moves, labels over the cap 0, dead ends 0; blinds 9.65; wall 39 s
+== 16:26:47 labels beta 0.5
+20 games, 288 shop decisions, 0 illegal labels, 65 student moves, labels over the cap 0, dead ends 0; blinds 6.25; wall 16 s
+== 16:27:03 teacher lookahead
+8 games, 456 decisions, 0 illegal labels, 0 student moves; blinds 9.25; wall 537 s

@@ -1,0 +1,3192 @@
+{
+ "agg": {
+  "runs": 172,
+  "steps": 3823,
+  "entries": 901382,
+  "table_diff_runs": 37,
+  "runs_full_tape_equal": 135
+ },
+ "runs": [
+  {
+   "seed": 700101,
+   "cfg": "b218_a500",
+   "py_end": "terminated",
+   "py_steps": 17,
+   "compared_steps": 17,
+   "entries": 4983,
+   "compared_before_state_diff": 8,
+   "first_state_diff": {
+    "t": 8,
+    "phase": "round_eval",
+    "table_equal_here": true,
+    "diff": "$.blind.chips x1 (300 != 0); $.blind.dollars x1 (3 != 0); $.blind.key x1 (\"bl_small\" != \"\"); $.blind.mult x1 (1 != 0); $.blind.prepped x1 (false != true); $.current_round.ancient_card.suit x1 (\"Diamonds\" != \"Spades\")"
+   },
+   "first_table_diff": null,
+   "rs_error": null
+  },
+  {
+   "seed": 700101,
+   "cfg": "b218_a640",
+   "py_end": "terminated",
+   "py_steps": 26,
+   "compared_steps": 26,
+   "entries": 5618,
+   "compared_before_state_diff": 6,
+   "first_state_diff": {
+    "t": 6,
+    "phase": "round_eval",
+    "table_equal_here": true,
+    "diff": "$.blind.chips x1 (300 != 0); $.blind.dollars x1 (3 != 0); $.blind.key x1 (\"bl_small\" != \"\"); $.blind.mult x1 (1 != 0); $.blind.prepped x1 (false != true); $.current_round.ancient_card.suit x1 (\"Diamonds\" != \"Spades\")"
+   },
+   "first_table_diff": null,
+   "rs_error": null
+  },
+  {
+   "seed": 700101,
+   "cfg": "b200_a500",
+   "py_end": "terminated",
+   "py_steps": 31,
+   "compared_steps": 31,
+   "entries": 6338,
+   "compared_before_state_diff": 8,
+   "first_state_diff": {
+    "t": 8,
+    "phase": "round_eval",
+    "table_equal_here": true,
+    "diff": "$.blind.chips x1 (300 != 0); $.blind.dollars x1 (3 != 0); $.blind.key x1 (\"bl_small\" != \"\"); $.blind.mult x1 (1 != 0); $.blind.prepped x1 (false != true); $.current_round.ancient_card.suit x1 (\"Diamonds\" != \"Spades\")"
+   },
+   "first_table_diff": null,
+   "rs_error": null
+  },
+  {
+   "seed": 700101,
+   "cfg": "b200_a640",
+   "py_end": "terminated",
+   "py_steps": 7,
+   "compared_steps": 7,
+   "entries": 1668,
+   "compared_before_state_diff": 7,
+   "first_state_diff": null,
+   "first_table_diff": null,
+   "rs_error": null
+  },
+  {
+   "seed": 700102,
+   "cfg": "b218_a500",
+   "py_end": "terminated",
+   "py_steps": 30,
+   "compared_steps": 30,
+   "entries": 6287,
+   "compared_before_state_diff": 7,
+   "first_state_diff": {
+    "t": 7,
+    "phase": "round_eval",
+    "table_equal_here": true,
+    "diff": "$.blind.chips x1 (300 != 0); $.blind.dollars x1 (3 != 0); $.blind.key x1 (\"bl_small\" != \"\"); $.blind.mult x1 (1 != 0); $.blind.prepped x1 (false != true); $.current_round.ancient_card.suit x1 (\"Diamonds\" != \"Hearts\")"
+   },
+   "first_table_diff": null,
+   "rs_error": null
+  },
+  {
+   "seed": 700102,
+   "cfg": "b218_a640",
+   "py_end": "terminated",
+   "py_steps": 22,
+   "compared_steps": 10,
+   "entries": 1392,
+   "compared_before_state_diff": 3,
+   "first_state_diff": {
+    "t": 3,
+    "phase": "round_eval",
+    "table_equal_here": true,
+    "diff": "$.blind.chips x1 (300 != 0); $.blind.dollars x1 (3 != 0); $.blind.key x1 (\"bl_small\" != \"\"); $.blind.mult x1 (1 != 0); $.blind.prepped x1 (false != true); $.current_round.ancient_card.suit x1 (\"Diamonds\" != \"Hearts\")"
+   },
+   "first_table_diff": {
+    "t": 9,
+    "phase": "round_eval",
+    "len_py": 1,
+    "len_rs": 5,
+    "first_index": 1,
+    "only_py_types": {},
+    "only_rs_types": {
+     "9": 4
+    },
+    "state_diff_before": true
+   },
+   "rs_error": null
+  },
+  {
+   "seed": 700102,
+   "cfg": "b200_a500",
+   "py_end": "terminated",
+   "py_steps": 16,
+   "compared_steps": 16,
+   "entries": 2188,
+   "compared_before_state_diff": 2,
+   "first_state_diff": {
+    "t": 2,
+    "phase": "pack_opening",
+    "table_equal_here": true,
+    "diff": "$.current_round.discards_left x1 (0 != 4); $.current_round.hands_left x1 (0 != 4); $.game.pack_size x1 (2 != 5); $.pack.dealt[*] x8 (375 != 8)"
+   },
+   "first_table_diff": null,
+   "rs_error": null
+  },
+  {
+   "seed": 700102,
+   "cfg": "b200_a640",
+   "py_end": "terminated",
+   "py_steps": 27,
+   "compared_steps": 27,
+   "entries": 4297,
+   "compared_before_state_diff": 3,
+   "first_state_diff": {
+    "t": 3,
+    "phase": "round_eval",
+    "table_equal_here": true,
+    "diff": "$.blind.chips x1 (300 != 0); $.blind.dollars x1 (3 != 0); $.blind.key x1 (\"bl_small\" != \"\"); $.blind.mult x1 (1 != 0); $.blind.prepped x1 (false != true); $.current_round.ancient_card.suit x1 (\"Diamonds\" != \"Hearts\")"
+   },
+   "first_table_diff": null,
+   "rs_error": null
+  },
+  {
+   "seed": 700103,
+   "cfg": "b218_a500",
+   "py_end": "terminated",
+   "py_steps": 29,
+   "compared_steps": 29,
+   "entries": 7533,
+   "compared_before_state_diff": 4,
+   "first_state_diff": {
+    "t": 4,
+    "phase": "round_eval",
+    "table_equal_here": true,
+    "diff": "$.blind.chips x1 (300 != 0); $.blind.dollars x1 (3 != 0); $.blind.key x1 (\"bl_small\" != \"\"); $.blind.mult x1 (1 != 0); $.blind.prepped x1 (false != true); $.current_round.ancient_card.suit x1 (\"Diamonds\" != \"Spades\")"
+   },
+   "first_table_diff": null,
+   "rs_error": null
+  },
+  {
+   "seed": 700103,
+   "cfg": "b218_a640",
+   "py_end": "terminated",
+   "py_steps": 33,
+   "compared_steps": 13,
+   "entries": 2736,
+   "compared_before_state_diff": 4,
+   "first_state_diff": {
+    "t": 4,
+    "phase": "round_eval",
+    "table_equal_here": true,
+    "diff": "$.blind.chips x1 (300 != 0); $.blind.dollars x1 (3 != 0); $.blind.key x1 (\"bl_small\" != \"\"); $.blind.mult x1 (1 != 0); $.blind.prepped x1 (false != true); $.current_round.ancient_card.suit x1 (\"Diamonds\" != \"Spades\")"
+   },
+   "first_table_diff": {
+    "t": 12,
+    "phase": "round_eval",
+    "len_py": 1,
+    "len_rs": 2,
+    "first_index": 1,
+    "only_py_types": {},
+    "only_rs_types": {
+     "9": 1
+    },
+    "state_diff_before": true
+   },
+   "rs_error": null
+  },
+  {
+   "seed": 700103,
+   "cfg": "b200_a500",
+   "py_end": "terminated",
+   "py_steps": 17,
+   "compared_steps": 17,
+   "entries": 4592,
+   "compared_before_state_diff": 5,
+   "first_state_diff": {
+    "t": 5,
+    "phase": "round_eval",
+    "table_equal_here": true,
+    "diff": "$.blind.chips x1 (300 != 0); $.blind.dollars x1 (3 != 0); $.blind.key x1 (\"bl_small\" != \"\"); $.blind.mult x1 (1 != 0); $.blind.prepped x1 (false != true); $.current_round.ancient_card.suit x1 (\"Diamonds\" != \"Spades\")"
+   },
+   "first_table_diff": null,
+   "rs_error": null
+  },
+  {
+   "seed": 700103,
+   "cfg": "b200_a640",
+   "py_end": "terminated",
+   "py_steps": 29,
+   "compared_steps": 29,
+   "entries": 6487,
+   "compared_before_state_diff": 4,
+   "first_state_diff": {
+    "t": 4,
+    "phase": "round_eval",
+    "table_equal_here": true,
+    "diff": "$.blind.chips x1 (300 != 0); $.blind.dollars x1 (3 != 0); $.blind.key x1 (\"bl_small\" != \"\"); $.blind.mult x1 (1 != 0); $.blind.prepped x1 (false != true); $.current_round.ancient_card.suit x1 (\"Diamonds\" != \"Spades\")"
+   },
+   "first_table_diff": null,
+   "rs_error": null
+  },
+  {
+   "seed": 700104,
+   "cfg": "b218_a500",
+   "py_end": "terminated",
+   "py_steps": 68,
+   "compared_steps": 22,
+   "entries": 5552,
+   "compared_before_state_diff": 1,
+   "first_state_diff": {
+    "t": 1,
+    "phase": "pack_opening",
+    "table_equal_here": true,
+    "diff": "$.current_round.discards_left x1 (0 != 4); $.current_round.hands_left x1 (0 != 4); $.game.pack_size x1 (2 != 5); $.pack.dealt[*] x8 (762 != 9)"
+   },
+   "first_table_diff": {
+    "t": 21,
+    "phase": "round_eval",
+    "len_py": 1,
+    "len_rs": 3,
+    "first_index": 1,
+    "only_py_types": {},
+    "only_rs_types": {
+     "9": 2
+    },
+    "state_diff_before": true
+   },
+   "rs_error": null
+  },
+  {
+   "seed": 700104,
+   "cfg": "b218_a640",
+   "py_end": "terminated",
+   "py_steps": 65,
+   "compared_steps": 19,
+   "entries": 5010,
+   "compared_before_state_diff": 9,
+   "first_state_diff": {
+    "t": 9,
+    "phase": "round_eval",
+    "table_equal_here": true,
+    "diff": "$.blind.chips x1 (300 != 0); $.blind.dollars x1 (3 != 0); $.blind.key x1 (\"bl_small\" != \"\"); $.blind.mult x1 (1 != 0); $.blind.prepped x1 (false != true); $.current_round.ancient_card.suit x1 (\"Clubs\" != \"Diamonds\")"
+   },
+   "first_table_diff": {
+    "t": 18,
+    "phase": "round_eval",
+    "len_py": 1,
+    "len_rs": 2,
+    "first_index": 1,
+    "only_py_types": {},
+    "only_rs_types": {
+     "9": 1
+    },
+    "state_diff_before": true
+   },
+   "rs_error": null
+  },
+  {
+   "seed": 700104,
+   "cfg": "b200_a500",
+   "py_end": "terminated",
+   "py_steps": 10,
+   "compared_steps": 10,
+   "entries": 2157,
+   "compared_before_state_diff": 1,
+   "first_state_diff": {
+    "t": 1,
+    "phase": "pack_opening",
+    "table_equal_here": true,
+    "diff": "$.current_round.discards_left x1 (0 != 4); $.current_round.hands_left x1 (0 != 4); $.game.pack_size x1 (2 != 5); $.pack.dealt[*] x8 (944 != 9)"
+   },
+   "first_table_diff": null,
+   "rs_error": null
+  },
+  {
+   "seed": 700104,
+   "cfg": "b200_a640",
+   "py_end": "terminated",
+   "py_steps": 7,
+   "compared_steps": 7,
+   "entries": 2082,
+   "compared_before_state_diff": 7,
+   "first_state_diff": null,
+   "first_table_diff": null,
+   "rs_error": null
+  },
+  {
+   "seed": 700105,
+   "cfg": "b218_a500",
+   "py_end": "terminated",
+   "py_steps": 40,
+   "compared_steps": 40,
+   "entries": 10687,
+   "compared_before_state_diff": 8,
+   "first_state_diff": {
+    "t": 8,
+    "phase": "round_eval",
+    "table_equal_here": true,
+    "diff": "$.blind.chips x1 (300 != 0); $.blind.dollars x1 (3 != 0); $.blind.key x1 (\"bl_small\" != \"\"); $.blind.mult x1 (1 != 0); $.blind.prepped x1 (false != true); $.current_round.ancient_card.suit x1 (\"Clubs\" != \"Spades\")"
+   },
+   "first_table_diff": null,
+   "rs_error": null
+  },
+  {
+   "seed": 700105,
+   "cfg": "b218_a640",
+   "py_end": "terminated",
+   "py_steps": 32,
+   "compared_steps": 32,
+   "entries": 7459,
+   "compared_before_state_diff": 5,
+   "first_state_diff": {
+    "t": 5,
+    "phase": "round_eval",
+    "table_equal_here": true,
+    "diff": "$.blind.chips x1 (300 != 0); $.blind.dollars x1 (3 != 0); $.blind.key x1 (\"bl_small\" != \"\"); $.blind.mult x1 (1 != 0); $.blind.prepped x1 (false != true); $.current_round.ancient_card.suit x1 (\"Clubs\" != \"Spades\")"
+   },
+   "first_table_diff": null,
+   "rs_error": null
+  },
+  {
+   "seed": 700105,
+   "cfg": "b200_a500",
+   "py_end": "terminated",
+   "py_steps": 32,
+   "compared_steps": 18,
+   "entries": 3769,
+   "compared_before_state_diff": 8,
+   "first_state_diff": {
+    "t": 8,
+    "phase": "round_eval",
+    "table_equal_here": true,
+    "diff": "$.blind.chips x1 (300 != 0); $.blind.dollars x1 (3 != 0); $.blind.key x1 (\"bl_small\" != \"\"); $.blind.mult x1 (1 != 0); $.blind.prepped x1 (false != true); $.current_round.ancient_card.suit x1 (\"Clubs\" != \"Spades\")"
+   },
+   "first_table_diff": {
+    "t": 17,
+    "phase": "round_eval",
+    "len_py": 1,
+    "len_rs": 2,
+    "first_index": 1,
+    "only_py_types": {},
+    "only_rs_types": {
+     "9": 1
+    },
+    "state_diff_before": true
+   },
+   "rs_error": null
+  },
+  {
+   "seed": 700105,
+   "cfg": "b200_a640",
+   "py_end": "terminated",
+   "py_steps": 32,
+   "compared_steps": 15,
+   "entries": 2937,
+   "compared_before_state_diff": 5,
+   "first_state_diff": {
+    "t": 5,
+    "phase": "round_eval",
+    "table_equal_here": true,
+    "diff": "$.blind.chips x1 (300 != 0); $.blind.dollars x1 (3 != 0); $.blind.key x1 (\"bl_small\" != \"\"); $.blind.mult x1 (1 != 0); $.blind.prepped x1 (false != true); $.current_round.ancient_card.suit x1 (\"Clubs\" != \"Spades\")"
+   },
+   "first_table_diff": {
+    "t": 14,
+    "phase": "round_eval",
+    "len_py": 1,
+    "len_rs": 2,
+    "first_index": 1,
+    "only_py_types": {},
+    "only_rs_types": {
+     "9": 1
+    },
+    "state_diff_before": true
+   },
+   "rs_error": null
+  },
+  {
+   "seed": 700106,
+   "cfg": "b218_a500",
+   "py_end": "terminated",
+   "py_steps": 36,
+   "compared_steps": 36,
+   "entries": 8629,
+   "compared_before_state_diff": 3,
+   "first_state_diff": {
+    "t": 3,
+    "phase": "round_eval",
+    "table_equal_here": true,
+    "diff": "$.blind.chips x1 (300 != 0); $.blind.dollars x1 (3 != 0); $.blind.key x1 (\"bl_small\" != \"\"); $.blind.mult x1 (1 != 0); $.blind.prepped x1 (false != true); $.current_round.ancient_card.suit x1 (\"Spades\" != \"Clubs\")"
+   },
+   "first_table_diff": null,
+   "rs_error": null
+  },
+  {
+   "seed": 700106,
+   "cfg": "b218_a640",
+   "py_end": "terminated",
+   "py_steps": 29,
+   "compared_steps": 29,
+   "entries": 7279,
+   "compared_before_state_diff": 4,
+   "first_state_diff": {
+    "t": 4,
+    "phase": "round_eval",
+    "table_equal_here": true,
+    "diff": "$.blind.chips x1 (300 != 0); $.blind.dollars x1 (3 != 0); $.blind.key x1 (\"bl_small\" != \"\"); $.blind.mult x1 (1 != 0); $.blind.prepped x1 (false != true); $.current_round.ancient_card.suit x1 (\"Spades\" != \"Clubs\")"
+   },
+   "first_table_diff": null,
+   "rs_error": null
+  },
+  {
+   "seed": 700106,
+   "cfg": "b200_a500",
+   "py_end": "terminated",
+   "py_steps": 42,
+   "compared_steps": 42,
+   "entries": 9445,
+   "compared_before_state_diff": 4,
+   "first_state_diff": {
+    "t": 4,
+    "phase": "round_eval",
+    "table_equal_here": true,
+    "diff": "$.blind.chips x1 (300 != 0); $.blind.dollars x1 (3 != 0); $.blind.key x1 (\"bl_small\" != \"\"); $.blind.mult x1 (1 != 0); $.blind.prepped x1 (false != true); $.current_round.ancient_card.suit x1 (\"Spades\" != \"Clubs\")"
+   },
+   "first_table_diff": null,
+   "rs_error": null
+  },
+  {
+   "seed": 700106,
+   "cfg": "b200_a640",
+   "py_end": "terminated",
+   "py_steps": 30,
+   "compared_steps": 30,
+   "entries": 5475,
+   "compared_before_state_diff": 5,
+   "first_state_diff": {
+    "t": 5,
+    "phase": "round_eval",
+    "table_equal_here": true,
+    "diff": "$.blind.chips x1 (300 != 0); $.blind.dollars x1 (3 != 0); $.blind.key x1 (\"bl_small\" != \"\"); $.blind.mult x1 (1 != 0); $.blind.prepped x1 (false != true); $.current_round.ancient_card.suit x1 (\"Spades\" != \"Clubs\")"
+   },
+   "first_table_diff": null,
+   "rs_error": null
+  },
+  {
+   "seed": 700107,
+   "cfg": "b218_a500",
+   "py_end": "terminated",
+   "py_steps": 44,
+   "compared_steps": 17,
+   "entries": 4102,
+   "compared_before_state_diff": 5,
+   "first_state_diff": {
+    "t": 5,
+    "phase": "round_eval",
+    "table_equal_here": true,
+    "diff": "$.blind.chips x1 (300 != 0); $.blind.dollars x1 (3 != 0); $.blind.key x1 (\"bl_small\" != \"\"); $.blind.mult x1 (1 != 0); $.blind.prepped x1 (false != true); $.current_round.ancient_card.suit x1 (\"Clubs\" != \"Hearts\")"
+   },
+   "first_table_diff": {
+    "t": 16,
+    "phase": "round_eval",
+    "len_py": 1,
+    "len_rs": 2,
+    "first_index": 1,
+    "only_py_types": {},
+    "only_rs_types": {
+     "9": 1
+    },
+    "state_diff_before": true
+   },
+   "rs_error": null
+  },
+  {
+   "seed": 700107,
+   "cfg": "b218_a640",
+   "py_end": "terminated",
+   "py_steps": 39,
+   "compared_steps": 39,
+   "entries": 10145,
+   "compared_before_state_diff": 9,
+   "first_state_diff": {
+    "t": 9,
+    "phase": "round_eval",
+    "table_equal_here": true,
+    "diff": "$.blind.chips x1 (300 != 0); $.blind.dollars x1 (3 != 0); $.blind.key x1 (\"bl_small\" != \"\"); $.blind.mult x1 (1 != 0); $.blind.prepped x1 (false != true); $.current_round.ancient_card.suit x1 (\"Clubs\" != \"Hearts\")"
+   },
+   "first_table_diff": null,
+   "rs_error": null
+  },
+  {
+   "seed": 700107,
+   "cfg": "b200_a500",
+   "py_end": "terminated",
+   "py_steps": 30,
+   "compared_steps": 30,
+   "entries": 7447,
+   "compared_before_state_diff": 8,
+   "first_state_diff": {
+    "t": 8,
+    "phase": "round_eval",
+    "table_equal_here": true,
+    "diff": "$.blind.chips x1 (300 != 0); $.blind.dollars x1 (3 != 0); $.blind.key x1 (\"bl_small\" != \"\"); $.blind.mult x1 (1 != 0); $.blind.prepped x1 (false != true); $.current_round.ancient_card.suit x1 (\"Clubs\" != \"Hearts\")"
+   },
+   "first_table_diff": null,
+   "rs_error": null
+  },
+  {
+   "seed": 700107,
+   "cfg": "b200_a640",
+   "py_end": "terminated",
+   "py_steps": 34,
+   "compared_steps": 34,
+   "entries": 7675,
+   "compared_before_state_diff": 7,
+   "first_state_diff": {
+    "t": 7,
+    "phase": "round_eval",
+    "table_equal_here": true,
+    "diff": "$.blind.chips x1 (300 != 0); $.blind.dollars x1 (3 != 0); $.blind.key x1 (\"bl_small\" != \"\"); $.blind.mult x1 (1 != 0); $.blind.prepped x1 (false != true); $.current_round.ancient_card.suit x1 (\"Clubs\" != \"Hearts\")"
+   },
+   "first_table_diff": null,
+   "rs_error": null
+  },
+  {
+   "seed": 700108,
+   "cfg": "b218_a500",
+   "py_end": "terminated",
+   "py_steps": 18,
+   "compared_steps": 18,
+   "entries": 4096,
+   "compared_before_state_diff": 4,
+   "first_state_diff": {
+    "t": 4,
+    "phase": "round_eval",
+    "table_equal_here": true,
+    "diff": "$.blind.chips x1 (300 != 0); $.blind.dollars x1 (3 != 0); $.blind.key x1 (\"bl_small\" != \"\"); $.blind.mult x1 (1 != 0); $.blind.prepped x1 (false != true); $.current_round.ancient_card.suit x1 (\"Clubs\" != \"Spades\")"
+   },
+   "first_table_diff": null,
+   "rs_error": null
+  },
+  {
+   "seed": 700108,
+   "cfg": "b218_a640",
+   "py_end": "terminated",
+   "py_steps": 22,
+   "compared_steps": 22,
+   "entries": 5904,
+   "compared_before_state_diff": 8,
+   "first_state_diff": {
+    "t": 8,
+    "phase": "round_eval",
+    "table_equal_here": true,
+    "diff": "$.blind.chips x1 (450 != 0); $.blind.dollars x1 (4 != 0); $.blind.key x1 (\"bl_big\" != \"\"); $.blind.mult x1 (1.5 != 0); $.blind.prepped x1 (false != true); $.current_round.ancient_card.suit x1 (\"Clubs\" != \"Spades\")"
+   },
+   "first_table_diff": null,
+   "rs_error": null
+  },
+  {
+   "seed": 700108,
+   "cfg": "b200_a500",
+   "py_end": "terminated",
+   "py_steps": 7,
+   "compared_steps": 7,
+   "entries": 2082,
+   "compared_before_state_diff": 7,
+   "first_state_diff": null,
+   "first_table_diff": null,
+   "rs_error": null
+  },
+  {
+   "seed": 700108,
+   "cfg": "b200_a640",
+   "py_end": "terminated",
+   "py_steps": 48,
+   "compared_steps": 48,
+   "entries": 11957,
+   "compared_before_state_diff": 7,
+   "first_state_diff": {
+    "t": 7,
+    "phase": "round_eval",
+    "table_equal_here": true,
+    "diff": "$.blind.chips x1 (300 != 0); $.blind.dollars x1 (3 != 0); $.blind.key x1 (\"bl_small\" != \"\"); $.blind.mult x1 (1 != 0); $.blind.prepped x1 (false != true); $.current_round.ancient_card.suit x1 (\"Clubs\" != \"Spades\")"
+   },
+   "first_table_diff": null,
+   "rs_error": null
+  },
+  {
+   "seed": 700109,
+   "cfg": "b218_a500",
+   "py_end": "terminated",
+   "py_steps": 37,
+   "compared_steps": 17,
+   "entries": 3894,
+   "compared_before_state_diff": 7,
+   "first_state_diff": {
+    "t": 7,
+    "phase": "round_eval",
+    "table_equal_here": true,
+    "diff": "$.blind.chips x1 (300 != 0); $.blind.dollars x1 (3 != 0); $.blind.key x1 (\"bl_small\" != \"\"); $.blind.mult x1 (1 != 0); $.blind.prepped x1 (false != true); $.current_round.ancient_card.suit x1 (\"Hearts\" != \"Spades\")"
+   },
+   "first_table_diff": {
+    "t": 16,
+    "phase": "round_eval",
+    "len_py": 1,
+    "len_rs": 2,
+    "first_index": 1,
+    "only_py_types": {},
+    "only_rs_types": {
+     "9": 1
+    },
+    "state_diff_before": true
+   },
+   "rs_error": null
+  },
+  {
+   "seed": 700109,
+   "cfg": "b218_a640",
+   "py_end": "terminated",
+   "py_steps": 22,
+   "compared_steps": 14,
+   "entries": 2285,
+   "compared_before_state_diff": 5,
+   "first_state_diff": {
+    "t": 5,
+    "phase": "round_eval",
+    "table_equal_here": true,
+    "diff": "$.blind.chips x1 (300 != 0); $.blind.dollars x1 (3 != 0); $.blind.key x1 (\"bl_small\" != \"\"); $.blind.mult x1 (1 != 0); $.blind.prepped x1 (false != true); $.current_round.ancient_card.suit x1 (\"Hearts\" != \"Spades\")"
+   },
+   "first_table_diff": {
+    "t": 13,
+    "phase": "round_eval",
+    "len_py": 1,
+    "len_rs": 2,
+    "first_index": 1,
+    "only_py_types": {},
+    "only_rs_types": {
+     "9": 1
+    },
+    "state_diff_before": true
+   },
+   "rs_error": null
+  },
+  {
+   "seed": 700109,
+   "cfg": "b200_a500",
+   "py_end": "terminated",
+   "py_steps": 16,
+   "compared_steps": 16,
+   "entries": 4587,
+   "compared_before_state_diff": 6,
+   "first_state_diff": {
+    "t": 6,
+    "phase": "round_eval",
+    "table_equal_here": true,
+    "diff": "$.blind.chips x1 (300 != 0); $.blind.dollars x1 (3 != 0); $.blind.key x1 (\"bl_small\" != \"\"); $.blind.mult x1 (1 != 0); $.blind.prepped x1 (false != true); $.current_round.ancient_card.suit x1 (\"Hearts\" != \"Spades\")"
+   },
+   "first_table_diff": null,
+   "rs_error": null
+  },
+  {
+   "seed": 700109,
+   "cfg": "b200_a640",
+   "py_end": "terminated",
+   "py_steps": 19,
+   "compared_steps": 19,
+   "entries": 5220,
+   "compared_before_state_diff": 7,
+   "first_state_diff": {
+    "t": 7,
+    "phase": "round_eval",
+    "table_equal_here": true,
+    "diff": "$.blind.chips x1 (450 != 0); $.blind.dollars x1 (4 != 0); $.blind.key x1 (\"bl_big\" != \"\"); $.blind.mult x1 (1.5 != 0); $.blind.prepped x1 (false != true); $.current_round.ancient_card.suit x1 (\"Hearts\" != \"Spades\")"
+   },
+   "first_table_diff": null,
+   "rs_error": null
+  },
+  {
+   "seed": 700110,
+   "cfg": "b218_a500",
+   "py_end": "terminated",
+   "py_steps": 49,
+   "compared_steps": 15,
+   "entries": 2440,
+   "compared_before_state_diff": 3,
+   "first_state_diff": {
+    "t": 3,
+    "phase": "round_eval",
+    "table_equal_here": true,
+    "diff": "$.blind.chips x1 (300 != 0); $.blind.dollars x1 (3 != 0); $.blind.key x1 (\"bl_small\" != \"\"); $.blind.mult x1 (1 != 0); $.blind.prepped x1 (false != true); $.current_round.ancient_card.suit x1 (\"Hearts\" != \"Diamonds\")"
+   },
+   "first_table_diff": {
+    "t": 14,
+    "phase": "round_eval",
+    "len_py": 1,
+    "len_rs": 2,
+    "first_index": 1,
+    "only_py_types": {},
+    "only_rs_types": {
+     "10": 1
+    },
+    "state_diff_before": true
+   },
+   "rs_error": null
+  },
+  {
+   "seed": 700110,
+   "cfg": "b218_a640",
+   "py_end": "terminated",
+   "py_steps": 46,
+   "compared_steps": 25,
+   "entries": 5474,
+   "compared_before_state_diff": 5,
+   "first_state_diff": {
+    "t": 5,
+    "phase": "round_eval",
+    "table_equal_here": true,
+    "diff": "$.blind.chips x1 (300 != 0); $.blind.dollars x1 (3 != 0); $.blind.key x1 (\"bl_small\" != \"\"); $.blind.mult x1 (1 != 0); $.blind.prepped x1 (false != true); $.current_round.ancient_card.suit x1 (\"Hearts\" != \"Diamonds\")"
+   },
+   "first_table_diff": {
+    "t": 24,
+    "phase": "round_eval",
+    "len_py": 1,
+    "len_rs": 2,
+    "first_index": 1,
+    "only_py_types": {},
+    "only_rs_types": {
+     "9": 1
+    },
+    "state_diff_before": true
+   },
+   "rs_error": null
+  },
+  {
+   "seed": 700110,
+   "cfg": "b200_a500",
+   "py_end": "terminated",
+   "py_steps": 43,
+   "compared_steps": 16,
+   "entries": 2376,
+   "compared_before_state_diff": 3,
+   "first_state_diff": {
+    "t": 3,
+    "phase": "round_eval",
+    "table_equal_here": true,
+    "diff": "$.blind.chips x1 (300 != 0); $.blind.dollars x1 (3 != 0); $.blind.key x1 (\"bl_small\" != \"\"); $.blind.mult x1 (1 != 0); $.blind.prepped x1 (false != true); $.current_round.ancient_card.suit x1 (\"Hearts\" != \"Diamonds\")"
+   },
+   "first_table_diff": {
+    "t": 15,
+    "phase": "round_eval",
+    "len_py": 1,
+    "len_rs": 2,
+    "first_index": 1,
+    "only_py_types": {},
+    "only_rs_types": {
+     "10": 1
+    },
+    "state_diff_before": true
+   },
+   "rs_error": null
+  },
+  {
+   "seed": 700110,
+   "cfg": "b200_a640",
+   "py_end": "terminated",
+   "py_steps": 27,
+   "compared_steps": 27,
+   "entries": 5130,
+   "compared_before_state_diff": 2,
+   "first_state_diff": {
+    "t": 2,
+    "phase": "round_eval",
+    "table_equal_here": true,
+    "diff": "$.blind.chips x1 (300 != 0); $.blind.dollars x1 (3 != 0); $.blind.key x1 (\"bl_small\" != \"\"); $.blind.mult x1 (1 != 0); $.blind.prepped x1 (false != true); $.current_round.ancient_card.suit x1 (\"Hearts\" != \"Diamonds\")"
+   },
+   "first_table_diff": null,
+   "rs_error": null
+  },
+  {
+   "seed": 700111,
+   "cfg": "b218_a500",
+   "py_end": "terminated",
+   "py_steps": 16,
+   "compared_steps": 16,
+   "entries": 4539,
+   "compared_before_state_diff": 6,
+   "first_state_diff": {
+    "t": 6,
+    "phase": "round_eval",
+    "table_equal_here": true,
+    "diff": "$.blind.chips x1 (300 != 0); $.blind.dollars x1 (3 != 0); $.blind.key x1 (\"bl_small\" != \"\"); $.blind.mult x1 (1 != 0); $.blind.prepped x1 (false != true); $.current_round.ancient_card.suit x1 (\"Hearts\" != \"Clubs\")"
+   },
+   "first_table_diff": null,
+   "rs_error": null
+  },
+  {
+   "seed": 700111,
+   "cfg": "b218_a640",
+   "py_end": "terminated",
+   "py_steps": 36,
+   "compared_steps": 36,
+   "entries": 8226,
+   "compared_before_state_diff": 7,
+   "first_state_diff": {
+    "t": 7,
+    "phase": "round_eval",
+    "table_equal_here": true,
+    "diff": "$.blind.chips x1 (300 != 0); $.blind.dollars x1 (3 != 0); $.blind.key x1 (\"bl_small\" != \"\"); $.blind.mult x1 (1 != 0); $.blind.prepped x1 (false != true); $.current_round.ancient_card.suit x1 (\"Hearts\" != \"Clubs\")"
+   },
+   "first_table_diff": null,
+   "rs_error": null
+  },
+  {
+   "seed": 700111,
+   "cfg": "b200_a500",
+   "py_end": "terminated",
+   "py_steps": 15,
+   "compared_steps": 15,
+   "entries": 4171,
+   "compared_before_state_diff": 6,
+   "first_state_diff": {
+    "t": 6,
+    "phase": "round_eval",
+    "table_equal_here": true,
+    "diff": "$.blind.chips x1 (300 != 0); $.blind.dollars x1 (3 != 0); $.blind.key x1 (\"bl_small\" != \"\"); $.blind.mult x1 (1 != 0); $.blind.prepped x1 (false != true); $.current_round.ancient_card.suit x1 (\"Hearts\" != \"Clubs\")"
+   },
+   "first_table_diff": null,
+   "rs_error": null
+  },
+  {
+   "seed": 700111,
+   "cfg": "b200_a640",
+   "py_end": "terminated",
+   "py_steps": 6,
+   "compared_steps": 6,
+   "entries": 1666,
+   "compared_before_state_diff": 6,
+   "first_state_diff": null,
+   "first_table_diff": null,
+   "rs_error": null
+  },
+  {
+   "seed": 700112,
+   "cfg": "b218_a500",
+   "py_end": "terminated",
+   "py_steps": 18,
+   "compared_steps": 18,
+   "entries": 5107,
+   "compared_before_state_diff": 8,
+   "first_state_diff": {
+    "t": 8,
+    "phase": "round_eval",
+    "table_equal_here": true,
+    "diff": "$.blind.chips x1 (300 != 0); $.blind.dollars x1 (3 != 0); $.blind.key x1 (\"bl_small\" != \"\"); $.blind.mult x1 (1 != 0); $.blind.prepped x1 (false != true); $.current_round.ancient_card.suit x1 (\"Spades\" != \"Hearts\")"
+   },
+   "first_table_diff": null,
+   "rs_error": null
+  },
+  {
+   "seed": 700112,
+   "cfg": "b218_a640",
+   "py_end": "terminated",
+   "py_steps": 9,
+   "compared_steps": 9,
+   "entries": 2716,
+   "compared_before_state_diff": 9,
+   "first_state_diff": null,
+   "first_table_diff": null,
+   "rs_error": null
+  },
+  {
+   "seed": 700112,
+   "cfg": "b200_a500",
+   "py_end": "terminated",
+   "py_steps": 17,
+   "compared_steps": 17,
+   "entries": 4403,
+   "compared_before_state_diff": 9,
+   "first_state_diff": {
+    "t": 9,
+    "phase": "round_eval",
+    "table_equal_here": true,
+    "diff": "$.blind.chips x1 (300 != 0); $.blind.dollars x1 (3 != 0); $.blind.key x1 (\"bl_small\" != \"\"); $.blind.mult x1 (1 != 0); $.blind.prepped x1 (false != true); $.current_round.ancient_card.suit x1 (\"Spades\" != \"Hearts\")"
+   },
+   "first_table_diff": null,
+   "rs_error": null
+  },
+  {
+   "seed": 700112,
+   "cfg": "b200_a640",
+   "py_end": "terminated",
+   "py_steps": 55,
+   "compared_steps": 17,
+   "entries": 3354,
+   "compared_before_state_diff": 7,
+   "first_state_diff": {
+    "t": 7,
+    "phase": "round_eval",
+    "table_equal_here": true,
+    "diff": "$.blind.chips x1 (300 != 0); $.blind.dollars x1 (3 != 0); $.blind.key x1 (\"bl_small\" != \"\"); $.blind.mult x1 (1 != 0); $.blind.prepped x1 (false != true); $.current_round.ancient_card.suit x1 (\"Spades\" != \"Hearts\")"
+   },
+   "first_table_diff": {
+    "t": 16,
+    "phase": "round_eval",
+    "len_py": 1,
+    "len_rs": 2,
+    "first_index": 1,
+    "only_py_types": {},
+    "only_rs_types": {
+     "9": 1
+    },
+    "state_diff_before": true
+   },
+   "rs_error": null
+  },
+  {
+   "seed": 700113,
+   "cfg": "b218_a500",
+   "py_end": "terminated",
+   "py_steps": 61,
+   "compared_steps": 25,
+   "entries": 6397,
+   "compared_before_state_diff": 9,
+   "first_state_diff": {
+    "t": 9,
+    "phase": "round_eval",
+    "table_equal_here": true,
+    "diff": "$.blind.chips x1 (450 != 0); $.blind.dollars x1 (4 != 0); $.blind.key x1 (\"bl_big\" != \"\"); $.blind.mult x1 (1.5 != 0); $.blind.prepped x1 (false != true); $.current_round.ancient_card.suit x1 (\"Clubs\" != \"Diamonds\")"
+   },
+   "first_table_diff": {
+    "t": 24,
+    "phase": "round_eval",
+    "len_py": 1,
+    "len_rs": 2,
+    "first_index": 1,
+    "only_py_types": {},
+    "only_rs_types": {
+     "9": 1
+    },
+    "state_diff_before": true
+   },
+   "rs_error": null
+  },
+  {
+   "seed": 700113,
+   "cfg": "b218_a640",
+   "py_end": "terminated",
+   "py_steps": 7,
+   "compared_steps": 7,
+   "entries": 2262,
+   "compared_before_state_diff": 7,
+   "first_state_diff": null,
+   "first_table_diff": null,
+   "rs_error": null
+  },
+  {
+   "seed": 700113,
+   "cfg": "b200_a500",
+   "py_end": "terminated",
+   "py_steps": 34,
+   "compared_steps": 25,
+   "entries": 6276,
+   "compared_before_state_diff": 6,
+   "first_state_diff": {
+    "t": 6,
+    "phase": "round_eval",
+    "table_equal_here": true,
+    "diff": "$.blind.chips x1 (300 != 0); $.blind.dollars x1 (3 != 0); $.blind.key x1 (\"bl_small\" != \"\"); $.blind.mult x1 (1 != 0); $.blind.prepped x1 (false != true); $.current_round.ancient_card.suit x1 (\"Clubs\" != \"Diamonds\")"
+   },
+   "first_table_diff": {
+    "t": 24,
+    "phase": "round_eval",
+    "len_py": 1,
+    "len_rs": 2,
+    "first_index": 1,
+    "only_py_types": {},
+    "only_rs_types": {
+     "9": 1
+    },
+    "state_diff_before": true
+   },
+   "rs_error": null
+  },
+  {
+   "seed": 700113,
+   "cfg": "b200_a640",
+   "py_end": "terminated",
+   "py_steps": 6,
+   "compared_steps": 6,
+   "entries": 1666,
+   "compared_before_state_diff": 6,
+   "first_state_diff": null,
+   "first_table_diff": null,
+   "rs_error": null
+  },
+  {
+   "seed": 700114,
+   "cfg": "b218_a500",
+   "py_end": "terminated",
+   "py_steps": 24,
+   "compared_steps": 24,
+   "entries": 5400,
+   "compared_before_state_diff": 6,
+   "first_state_diff": {
+    "t": 6,
+    "phase": "round_eval",
+    "table_equal_here": true,
+    "diff": "$.blind.chips x1 (300 != 0); $.blind.dollars x1 (3 != 0); $.blind.key x1 (\"bl_small\" != \"\"); $.blind.mult x1 (1 != 0); $.blind.prepped x1 (false != true); $.current_round.ancient_card.suit x1 (\"Diamonds\" != \"Clubs\")"
+   },
+   "first_table_diff": null,
+   "rs_error": null
+  },
+  {
+   "seed": 700114,
+   "cfg": "b218_a640",
+   "py_end": "terminated",
+   "py_steps": 21,
+   "compared_steps": 21,
+   "entries": 3402,
+   "compared_before_state_diff": 4,
+   "first_state_diff": {
+    "t": 4,
+    "phase": "round_eval",
+    "table_equal_here": true,
+    "diff": "$.blind.chips x1 (300 != 0); $.blind.dollars x1 (3 != 0); $.blind.key x1 (\"bl_small\" != \"\"); $.blind.mult x1 (1 != 0); $.blind.prepped x1 (false != true); $.current_round.ancient_card.suit x1 (\"Diamonds\" != \"Clubs\")"
+   },
+   "first_table_diff": null,
+   "rs_error": null
+  },
+  {
+   "seed": 700114,
+   "cfg": "b200_a500",
+   "py_end": "terminated",
+   "py_steps": 27,
+   "compared_steps": 27,
+   "entries": 5874,
+   "compared_before_state_diff": 6,
+   "first_state_diff": {
+    "t": 6,
+    "phase": "round_eval",
+    "table_equal_here": true,
+    "diff": "$.blind.chips x1 (300 != 0); $.blind.dollars x1 (3 != 0); $.blind.key x1 (\"bl_small\" != \"\"); $.blind.mult x1 (1 != 0); $.blind.prepped x1 (false != true); $.current_round.ancient_card.suit x1 (\"Diamonds\" != \"Clubs\")"
+   },
+   "first_table_diff": null,
+   "rs_error": null
+  },
+  {
+   "seed": 700114,
+   "cfg": "b200_a640",
+   "py_end": "terminated",
+   "py_steps": 21,
+   "compared_steps": 21,
+   "entries": 3735,
+   "compared_before_state_diff": 5,
+   "first_state_diff": {
+    "t": 5,
+    "phase": "round_eval",
+    "table_equal_here": true,
+    "diff": "$.blind.chips x1 (300 != 0); $.blind.dollars x1 (3 != 0); $.blind.key x1 (\"bl_small\" != \"\"); $.blind.mult x1 (1 != 0); $.blind.prepped x1 (false != true); $.current_round.ancient_card.suit x1 (\"Diamonds\" != \"Clubs\")"
+   },
+   "first_table_diff": null,
+   "rs_error": null
+  },
+  {
+   "seed": 700115,
+   "cfg": "b218_a500",
+   "py_end": "terminated",
+   "py_steps": 7,
+   "compared_steps": 7,
+   "entries": 2262,
+   "compared_before_state_diff": 7,
+   "first_state_diff": null,
+   "first_table_diff": null,
+   "rs_error": null
+  },
+  {
+   "seed": 700115,
+   "cfg": "b218_a640",
+   "py_end": "terminated",
+   "py_steps": 57,
+   "compared_steps": 41,
+   "entries": 9665,
+   "compared_before_state_diff": 7,
+   "first_state_diff": {
+    "t": 7,
+    "phase": "round_eval",
+    "table_equal_here": true,
+    "diff": "$.blind.chips x1 (300 != 0); $.blind.dollars x1 (3 != 0); $.blind.key x1 (\"bl_small\" != \"\"); $.blind.mult x1 (1 != 0); $.blind.prepped x1 (false != true); $.current_round.ancient_card.suit x1 (\"Diamonds\" != \"Clubs\")"
+   },
+   "first_table_diff": {
+    "t": 40,
+    "phase": "round_eval",
+    "len_py": 1,
+    "len_rs": 2,
+    "first_index": 1,
+    "only_py_types": {},
+    "only_rs_types": {
+     "9": 1
+    },
+    "state_diff_before": true
+   },
+   "rs_error": null
+  },
+  {
+   "seed": 700115,
+   "cfg": "b200_a500",
+   "py_end": "terminated",
+   "py_steps": 7,
+   "compared_steps": 7,
+   "entries": 2082,
+   "compared_before_state_diff": 7,
+   "first_state_diff": null,
+   "first_table_diff": null,
+   "rs_error": null
+  },
+  {
+   "seed": 700115,
+   "cfg": "b200_a640",
+   "py_end": "terminated",
+   "py_steps": 21,
+   "compared_steps": 21,
+   "entries": 4817,
+   "compared_before_state_diff": 5,
+   "first_state_diff": {
+    "t": 5,
+    "phase": "round_eval",
+    "table_equal_here": true,
+    "diff": "$.blind.chips x1 (300 != 0); $.blind.dollars x1 (3 != 0); $.blind.key x1 (\"bl_small\" != \"\"); $.blind.mult x1 (1 != 0); $.blind.prepped x1 (false != true); $.current_round.ancient_card.suit x1 (\"Diamonds\" != \"Clubs\")"
+   },
+   "first_table_diff": null,
+   "rs_error": null
+  },
+  {
+   "seed": 700116,
+   "cfg": "b218_a500",
+   "py_end": "terminated",
+   "py_steps": 15,
+   "compared_steps": 15,
+   "entries": 4081,
+   "compared_before_state_diff": 5,
+   "first_state_diff": {
+    "t": 5,
+    "phase": "round_eval",
+    "table_equal_here": true,
+    "diff": "$.blind.chips x1 (300 != 0); $.blind.dollars x1 (3 != 0); $.blind.key x1 (\"bl_small\" != \"\"); $.blind.mult x1 (1 != 0); $.blind.prepped x1 (false != true); $.current_round.ancient_card.suit x1 (\"Clubs\" != \"Hearts\")"
+   },
+   "first_table_diff": null,
+   "rs_error": null
+  },
+  {
+   "seed": 700116,
+   "cfg": "b218_a640",
+   "py_end": "terminated",
+   "py_steps": 31,
+   "compared_steps": 31,
+   "entries": 5041,
+   "compared_before_state_diff": 2,
+   "first_state_diff": {
+    "t": 2,
+    "phase": "round_eval",
+    "table_equal_here": true,
+    "diff": "$.blind.chips x1 (300 != 0); $.blind.dollars x1 (3 != 0); $.blind.key x1 (\"bl_small\" != \"\"); $.blind.mult x1 (1 != 0); $.blind.prepped x1 (false != true); $.current_round.ancient_card.suit x1 (\"Clubs\" != \"Hearts\")"
+   },
+   "first_table_diff": null,
+   "rs_error": null
+  },
+  {
+   "seed": 700116,
+   "cfg": "b200_a500",
+   "py_end": "terminated",
+   "py_steps": 27,
+   "compared_steps": 27,
+   "entries": 6484,
+   "compared_before_state_diff": 3,
+   "first_state_diff": {
+    "t": 3,
+    "phase": "round_eval",
+    "table_equal_here": true,
+    "diff": "$.blind.chips x1 (300 != 0); $.blind.dollars x1 (3 != 0); $.blind.key x1 (\"bl_small\" != \"\"); $.blind.mult x1 (1 != 0); $.blind.prepped x1 (false != true); $.current_round.ancient_card.suit x1 (\"Clubs\" != \"Hearts\")"
+   },
+   "first_table_diff": null,
+   "rs_error": null
+  },
+  {
+   "seed": 700116,
+   "cfg": "b200_a640",
+   "py_end": "terminated",
+   "py_steps": 32,
+   "compared_steps": 32,
+   "entries": 5772,
+   "compared_before_state_diff": 1,
+   "first_state_diff": {
+    "t": 1,
+    "phase": "pack_opening",
+    "table_equal_here": true,
+    "diff": "$.current_round.discards_left x1 (0 != 4); $.current_round.hands_left x1 (0 != 4); $.game.pack_size x1 (2 != 5); $.pack.dealt[*] x8 (4100 != 5)"
+   },
+   "first_table_diff": null,
+   "rs_error": null
+  },
+  {
+   "seed": 700117,
+   "cfg": "b218_a500",
+   "py_end": "terminated",
+   "py_steps": 46,
+   "compared_steps": 18,
+   "entries": 3882,
+   "compared_before_state_diff": 4,
+   "first_state_diff": {
+    "t": 4,
+    "phase": "round_eval",
+    "table_equal_here": true,
+    "diff": "$.blind.chips x1 (300 != 0); $.blind.dollars x1 (3 != 0); $.blind.key x1 (\"bl_small\" != \"\"); $.blind.mult x1 (1 != 0); $.blind.prepped x1 (false != true); $.current_round.ancient_card.suit x1 (\"Hearts\" != \"Clubs\")"
+   },
+   "first_table_diff": {
+    "t": 17,
+    "phase": "round_eval",
+    "len_py": 1,
+    "len_rs": 2,
+    "first_index": 1,
+    "only_py_types": {},
+    "only_rs_types": {
+     "9": 1
+    },
+    "state_diff_before": true
+   },
+   "rs_error": null
+  },
+  {
+   "seed": 700117,
+   "cfg": "b218_a640",
+   "py_end": "terminated",
+   "py_steps": 18,
+   "compared_steps": 18,
+   "entries": 5669,
+   "compared_before_state_diff": 8,
+   "first_state_diff": {
+    "t": 8,
+    "phase": "round_eval",
+    "table_equal_here": true,
+    "diff": "$.blind.chips x1 (300 != 0); $.blind.dollars x1 (3 != 0); $.blind.key x1 (\"bl_small\" != \"\"); $.blind.mult x1 (1 != 0); $.blind.prepped x1 (false != true); $.current_round.ancient_card.suit x1 (\"Hearts\" != \"Clubs\")"
+   },
+   "first_table_diff": null,
+   "rs_error": null
+  },
+  {
+   "seed": 700117,
+   "cfg": "b200_a500",
+   "py_end": "terminated",
+   "py_steps": 27,
+   "compared_steps": 27,
+   "entries": 6443,
+   "compared_before_state_diff": 6,
+   "first_state_diff": {
+    "t": 6,
+    "phase": "round_eval",
+    "table_equal_here": true,
+    "diff": "$.blind.chips x1 (300 != 0); $.blind.dollars x1 (3 != 0); $.blind.key x1 (\"bl_small\" != \"\"); $.blind.mult x1 (1 != 0); $.blind.prepped x1 (false != true); $.current_round.ancient_card.suit x1 (\"Hearts\" != \"Clubs\")"
+   },
+   "first_table_diff": null,
+   "rs_error": null
+  },
+  {
+   "seed": 700117,
+   "cfg": "b200_a640",
+   "py_end": "terminated",
+   "py_steps": 11,
+   "compared_steps": 11,
+   "entries": 2932,
+   "compared_before_state_diff": 11,
+   "first_state_diff": null,
+   "first_table_diff": null,
+   "rs_error": null
+  },
+  {
+   "seed": 700118,
+   "cfg": "b218_a500",
+   "py_end": "terminated",
+   "py_steps": 34,
+   "compared_steps": 34,
+   "entries": 8315,
+   "compared_before_state_diff": 7,
+   "first_state_diff": {
+    "t": 7,
+    "phase": "round_eval",
+    "table_equal_here": true,
+    "diff": "$.blind.chips x1 (300 != 0); $.blind.dollars x1 (3 != 0); $.blind.key x1 (\"bl_small\" != \"\"); $.blind.mult x1 (1 != 0); $.blind.prepped x1 (false != true); $.current_round.ancient_card.suit x1 (\"Clubs\" != \"Spades\")"
+   },
+   "first_table_diff": null,
+   "rs_error": null
+  },
+  {
+   "seed": 700118,
+   "cfg": "b218_a640",
+   "py_end": "terminated",
+   "py_steps": 47,
+   "compared_steps": 47,
+   "entries": 11760,
+   "compared_before_state_diff": 9,
+   "first_state_diff": {
+    "t": 9,
+    "phase": "round_eval",
+    "table_equal_here": true,
+    "diff": "$.blind.chips x1 (450 != 0); $.blind.dollars x1 (4 != 0); $.blind.key x1 (\"bl_big\" != \"\"); $.blind.mult x1 (1.5 != 0); $.blind.prepped x1 (false != true); $.current_round.ancient_card.suit x1 (\"Clubs\" != \"Spades\")"
+   },
+   "first_table_diff": null,
+   "rs_error": null
+  },
+  {
+   "seed": 700118,
+   "cfg": "b200_a500",
+   "py_end": "terminated",
+   "py_steps": 41,
+   "compared_steps": 41,
+   "entries": 9504,
+   "compared_before_state_diff": 7,
+   "first_state_diff": {
+    "t": 7,
+    "phase": "round_eval",
+    "table_equal_here": true,
+    "diff": "$.blind.chips x1 (300 != 0); $.blind.dollars x1 (3 != 0); $.blind.key x1 (\"bl_small\" != \"\"); $.blind.mult x1 (1 != 0); $.blind.prepped x1 (false != true); $.current_round.ancient_card.suit x1 (\"Clubs\" != \"Spades\")"
+   },
+   "first_table_diff": null,
+   "rs_error": null
+  },
+  {
+   "seed": 700118,
+   "cfg": "b200_a640",
+   "py_end": "terminated",
+   "py_steps": 58,
+   "compared_steps": 13,
+   "entries": 2932,
+   "compared_before_state_diff": 5,
+   "first_state_diff": {
+    "t": 5,
+    "phase": "round_eval",
+    "table_equal_here": true,
+    "diff": "$.blind.chips x1 (300 != 0); $.blind.dollars x1 (3 != 0); $.blind.key x1 (\"bl_small\" != \"\"); $.blind.mult x1 (1 != 0); $.blind.prepped x1 (false != true); $.current_round.ancient_card.suit x1 (\"Clubs\" != \"Spades\")"
+   },
+   "first_table_diff": {
+    "t": 12,
+    "phase": "round_eval",
+    "len_py": 1,
+    "len_rs": 2,
+    "first_index": 1,
+    "only_py_types": {},
+    "only_rs_types": {
+     "9": 1
+    },
+    "state_diff_before": true
+   },
+   "rs_error": null
+  },
+  {
+   "seed": 700119,
+   "cfg": "b218_a500",
+   "py_end": "terminated",
+   "py_steps": 22,
+   "compared_steps": 22,
+   "entries": 5481,
+   "compared_before_state_diff": 5,
+   "first_state_diff": {
+    "t": 5,
+    "phase": "round_eval",
+    "table_equal_here": true,
+    "diff": "$.blind.chips x1 (300 != 0); $.blind.dollars x1 (3 != 0); $.blind.key x1 (\"bl_small\" != \"\"); $.blind.mult x1 (1 != 0); $.blind.prepped x1 (false != true); $.current_round.ancient_card.suit x1 (\"Hearts\" != \"Clubs\")"
+   },
+   "first_table_diff": null,
+   "rs_error": null
+  },
+  {
+   "seed": 700119,
+   "cfg": "b218_a640",
+   "py_end": "terminated",
+   "py_steps": 80,
+   "compared_steps": 19,
+   "entries": 3891,
+   "compared_before_state_diff": 9,
+   "first_state_diff": {
+    "t": 9,
+    "phase": "round_eval",
+    "table_equal_here": true,
+    "diff": "$.blind.chips x1 (450 != 0); $.blind.dollars x1 (4 != 0); $.blind.key x1 (\"bl_big\" != \"\"); $.blind.mult x1 (1.5 != 0); $.blind.prepped x1 (false != true); $.current_round.ancient_card.suit x1 (\"Hearts\" != \"Clubs\")"
+   },
+   "first_table_diff": {
+    "t": 18,
+    "phase": "round_eval",
+    "len_py": 1,
+    "len_rs": 3,
+    "first_index": 1,
+    "only_py_types": {},
+    "only_rs_types": {
+     "9": 2
+    },
+    "state_diff_before": true
+   },
+   "rs_error": null
+  },
+  {
+   "seed": 700119,
+   "cfg": "b200_a500",
+   "py_end": "terminated",
+   "py_steps": 35,
+   "compared_steps": 35,
+   "entries": 8827,
+   "compared_before_state_diff": 8,
+   "first_state_diff": {
+    "t": 8,
+    "phase": "round_eval",
+    "table_equal_here": true,
+    "diff": "$.blind.chips x1 (300 != 0); $.blind.dollars x1 (3 != 0); $.blind.key x1 (\"bl_small\" != \"\"); $.blind.mult x1 (1 != 0); $.blind.prepped x1 (false != true); $.current_round.ancient_card.suit x1 (\"Hearts\" != \"Clubs\")"
+   },
+   "first_table_diff": null,
+   "rs_error": null
+  },
+  {
+   "seed": 700119,
+   "cfg": "b200_a640",
+   "py_end": "terminated",
+   "py_steps": 14,
+   "compared_steps": 14,
+   "entries": 3755,
+   "compared_before_state_diff": 5,
+   "first_state_diff": {
+    "t": 5,
+    "phase": "round_eval",
+    "table_equal_here": true,
+    "diff": "$.blind.chips x1 (300 != 0); $.blind.dollars x1 (3 != 0); $.blind.key x1 (\"bl_small\" != \"\"); $.blind.mult x1 (1 != 0); $.blind.prepped x1 (false != true); $.current_round.ancient_card.suit x1 (\"Hearts\" != \"Clubs\")"
+   },
+   "first_table_diff": null,
+   "rs_error": null
+  },
+  {
+   "seed": 700120,
+   "cfg": "b218_a500",
+   "py_end": "terminated",
+   "py_steps": 14,
+   "compared_steps": 14,
+   "entries": 3637,
+   "compared_before_state_diff": 2,
+   "first_state_diff": {
+    "t": 2,
+    "phase": "round_eval",
+    "table_equal_here": true,
+    "diff": "$.blind.chips x1 (300 != 0); $.blind.dollars x1 (3 != 0); $.blind.key x1 (\"bl_small\" != \"\"); $.blind.mult x1 (1 != 0); $.blind.prepped x1 (false != true); $.current_round.ancient_card.suit x1 (\"Clubs\" != \"Spades\")"
+   },
+   "first_table_diff": null,
+   "rs_error": null
+  },
+  {
+   "seed": 700120,
+   "cfg": "b218_a640",
+   "py_end": "terminated",
+   "py_steps": 39,
+   "compared_steps": 39,
+   "entries": 8882,
+   "compared_before_state_diff": 2,
+   "first_state_diff": {
+    "t": 2,
+    "phase": "round_eval",
+    "table_equal_here": true,
+    "diff": "$.blind.chips x1 (300 != 0); $.blind.dollars x1 (3 != 0); $.blind.key x1 (\"bl_small\" != \"\"); $.blind.mult x1 (1 != 0); $.blind.prepped x1 (false != true); $.current_round.ancient_card.suit x1 (\"Clubs\" != \"Spades\")"
+   },
+   "first_table_diff": null,
+   "rs_error": null
+  },
+  {
+   "seed": 700120,
+   "cfg": "b200_a500",
+   "py_end": "terminated",
+   "py_steps": 31,
+   "compared_steps": 31,
+   "entries": 7963,
+   "compared_before_state_diff": 9,
+   "first_state_diff": {
+    "t": 9,
+    "phase": "round_eval",
+    "table_equal_here": true,
+    "diff": "$.blind.chips x1 (300 != 0); $.blind.dollars x1 (3 != 0); $.blind.key x1 (\"bl_small\" != \"\"); $.blind.mult x1 (1 != 0); $.blind.prepped x1 (false != true); $.current_round.ancient_card.suit x1 (\"Clubs\" != \"Spades\")"
+   },
+   "first_table_diff": null,
+   "rs_error": null
+  },
+  {
+   "seed": 700120,
+   "cfg": "b200_a640",
+   "py_end": "terminated",
+   "py_steps": 37,
+   "compared_steps": 27,
+   "entries": 6328,
+   "compared_before_state_diff": 2,
+   "first_state_diff": {
+    "t": 2,
+    "phase": "round_eval",
+    "table_equal_here": true,
+    "diff": "$.blind.chips x1 (300 != 0); $.blind.dollars x1 (3 != 0); $.blind.key x1 (\"bl_small\" != \"\"); $.blind.mult x1 (1 != 0); $.blind.prepped x1 (false != true); $.current_round.ancient_card.suit x1 (\"Clubs\" != \"Spades\")"
+   },
+   "first_table_diff": {
+    "t": 26,
+    "phase": "round_eval",
+    "len_py": 1,
+    "len_rs": 2,
+    "first_index": 1,
+    "only_py_types": {},
+    "only_rs_types": {
+     "10": 1
+    },
+    "state_diff_before": true
+   },
+   "rs_error": null
+  },
+  {
+   "seed": 700121,
+   "cfg": "b218_a500",
+   "py_end": "terminated",
+   "py_steps": 18,
+   "compared_steps": 18,
+   "entries": 4196,
+   "compared_before_state_diff": 5,
+   "first_state_diff": {
+    "t": 5,
+    "phase": "round_eval",
+    "table_equal_here": true,
+    "diff": "$.blind.chips x1 (300 != 0); $.blind.dollars x1 (3 != 0); $.blind.key x1 (\"bl_small\" != \"\"); $.blind.mult x1 (1 != 0); $.blind.prepped x1 (false != true); $.current_round.ancient_card.suit x1 (\"Diamonds\" != \"Clubs\")"
+   },
+   "first_table_diff": null,
+   "rs_error": null
+  },
+  {
+   "seed": 700121,
+   "cfg": "b218_a640",
+   "py_end": "terminated",
+   "py_steps": 33,
+   "compared_steps": 33,
+   "entries": 8637,
+   "compared_before_state_diff": 3,
+   "first_state_diff": {
+    "t": 3,
+    "phase": "round_eval",
+    "table_equal_here": true,
+    "diff": "$.blind.chips x1 (300 != 0); $.blind.dollars x1 (3 != 0); $.blind.key x1 (\"bl_small\" != \"\"); $.blind.mult x1 (1 != 0); $.blind.prepped x1 (false != true); $.current_round.ancient_card.suit x1 (\"Diamonds\" != \"Clubs\")"
+   },
+   "first_table_diff": null,
+   "rs_error": null
+  },
+  {
+   "seed": 700121,
+   "cfg": "b200_a500",
+   "py_end": "terminated",
+   "py_steps": 18,
+   "compared_steps": 18,
+   "entries": 4201,
+   "compared_before_state_diff": 3,
+   "first_state_diff": {
+    "t": 3,
+    "phase": "round_eval",
+    "table_equal_here": true,
+    "diff": "$.blind.chips x1 (300 != 0); $.blind.dollars x1 (3 != 0); $.blind.key x1 (\"bl_small\" != \"\"); $.blind.mult x1 (1 != 0); $.blind.prepped x1 (false != true); $.current_round.ancient_card.suit x1 (\"Diamonds\" != \"Clubs\")"
+   },
+   "first_table_diff": null,
+   "rs_error": null
+  },
+  {
+   "seed": 700121,
+   "cfg": "b200_a640",
+   "py_end": "terminated",
+   "py_steps": 17,
+   "compared_steps": 17,
+   "entries": 4591,
+   "compared_before_state_diff": 5,
+   "first_state_diff": {
+    "t": 5,
+    "phase": "round_eval",
+    "table_equal_here": true,
+    "diff": "$.blind.chips x1 (300 != 0); $.blind.dollars x1 (3 != 0); $.blind.key x1 (\"bl_small\" != \"\"); $.blind.mult x1 (1 != 0); $.blind.prepped x1 (false != true); $.current_round.ancient_card.suit x1 (\"Diamonds\" != \"Clubs\")"
+   },
+   "first_table_diff": null,
+   "rs_error": null
+  },
+  {
+   "seed": 700122,
+   "cfg": "b218_a500",
+   "py_end": "terminated",
+   "py_steps": 9,
+   "compared_steps": 9,
+   "entries": 2265,
+   "compared_before_state_diff": 3,
+   "first_state_diff": {
+    "t": 3,
+    "phase": "selecting_hand",
+    "table_equal_here": true,
+    "diff": "$.sim.last_blind_was_boss x1 (false != true)"
+   },
+   "first_table_diff": null,
+   "rs_error": null
+  },
+  {
+   "seed": 700122,
+   "cfg": "b218_a640",
+   "py_end": "terminated",
+   "py_steps": 34,
+   "compared_steps": 19,
+   "entries": 4335,
+   "compared_before_state_diff": 8,
+   "first_state_diff": {
+    "t": 8,
+    "phase": "round_eval",
+    "table_equal_here": true,
+    "diff": "$.blind.chips x1 (300 != 0); $.blind.dollars x1 (3 != 0); $.blind.key x1 (\"bl_small\" != \"\"); $.blind.mult x1 (1 != 0); $.blind.prepped x1 (false != true); $.current_round.ancient_card.suit x1 (\"Spades\" != \"Diamonds\")"
+   },
+   "first_table_diff": {
+    "t": 18,
+    "phase": "round_eval",
+    "len_py": 1,
+    "len_rs": 2,
+    "first_index": 1,
+    "only_py_types": {},
+    "only_rs_types": {
+     "9": 1
+    },
+    "state_diff_before": true
+   },
+   "rs_error": null
+  },
+  {
+   "seed": 700122,
+   "cfg": "b200_a500",
+   "py_end": "terminated",
+   "py_steps": 34,
+   "compared_steps": 34,
+   "entries": 8152,
+   "compared_before_state_diff": 7,
+   "first_state_diff": {
+    "t": 7,
+    "phase": "round_eval",
+    "table_equal_here": true,
+    "diff": "$.blind.chips x1 (300 != 0); $.blind.dollars x1 (3 != 0); $.blind.key x1 (\"bl_small\" != \"\"); $.blind.mult x1 (1 != 0); $.blind.prepped x1 (false != true); $.current_round.ancient_card.suit x1 (\"Spades\" != \"Diamonds\")"
+   },
+   "first_table_diff": null,
+   "rs_error": null
+  },
+  {
+   "seed": 700122,
+   "cfg": "b200_a640",
+   "py_end": "terminated",
+   "py_steps": 11,
+   "compared_steps": 11,
+   "entries": 2917,
+   "compared_before_state_diff": 3,
+   "first_state_diff": {
+    "t": 3,
+    "phase": "selecting_hand",
+    "table_equal_here": true,
+    "diff": "$.sim.last_blind_was_boss x1 (false != true)"
+   },
+   "first_table_diff": null,
+   "rs_error": null
+  },
+  {
+   "seed": 700123,
+   "cfg": "b218_a500",
+   "py_end": "terminated",
+   "py_steps": 8,
+   "compared_steps": 8,
+   "entries": 2264,
+   "compared_before_state_diff": 8,
+   "first_state_diff": null,
+   "first_table_diff": null,
+   "rs_error": null
+  },
+  {
+   "seed": 700123,
+   "cfg": "b218_a640",
+   "py_end": "terminated",
+   "py_steps": 43,
+   "compared_steps": 43,
+   "entries": 9412,
+   "compared_before_state_diff": 5,
+   "first_state_diff": {
+    "t": 5,
+    "phase": "round_eval",
+    "table_equal_here": true,
+    "diff": "$.blind.chips x1 (300 != 0); $.blind.dollars x1 (3 != 0); $.blind.key x1 (\"bl_small\" != \"\"); $.blind.mult x1 (1 != 0); $.blind.prepped x1 (false != true); $.current_round.ancient_card.suit x1 (\"Spades\" != \"Clubs\")"
+   },
+   "first_table_diff": null,
+   "rs_error": null
+  },
+  {
+   "seed": 700123,
+   "cfg": "b200_a500",
+   "py_end": "terminated",
+   "py_steps": 24,
+   "compared_steps": 24,
+   "entries": 4633,
+   "compared_before_state_diff": 9,
+   "first_state_diff": {
+    "t": 9,
+    "phase": "round_eval",
+    "table_equal_here": true,
+    "diff": "$.blind.chips x1 (450 != 0); $.blind.dollars x1 (4 != 0); $.blind.key x1 (\"bl_big\" != \"\"); $.blind.mult x1 (1.5 != 0); $.blind.prepped x1 (false != true); $.current_round.ancient_card.suit x1 (\"Spades\" != \"Clubs\")"
+   },
+   "first_table_diff": null,
+   "rs_error": null
+  },
+  {
+   "seed": 700123,
+   "cfg": "b200_a640",
+   "py_end": "terminated",
+   "py_steps": 54,
+   "compared_steps": 20,
+   "entries": 4405,
+   "compared_before_state_diff": 8,
+   "first_state_diff": {
+    "t": 8,
+    "phase": "round_eval",
+    "table_equal_here": true,
+    "diff": "$.blind.chips x1 (300 != 0); $.blind.dollars x1 (3 != 0); $.blind.key x1 (\"bl_small\" != \"\"); $.blind.mult x1 (1 != 0); $.blind.prepped x1 (false != true); $.current_round.ancient_card.suit x1 (\"Spades\" != \"Clubs\")"
+   },
+   "first_table_diff": {
+    "t": 19,
+    "phase": "round_eval",
+    "len_py": 1,
+    "len_rs": 2,
+    "first_index": 1,
+    "only_py_types": {},
+    "only_rs_types": {
+     "9": 1
+    },
+    "state_diff_before": true
+   },
+   "rs_error": null
+  },
+  {
+   "seed": 700124,
+   "cfg": "b218_a500",
+   "py_end": "terminated",
+   "py_steps": 16,
+   "compared_steps": 16,
+   "entries": 4101,
+   "compared_before_state_diff": 3,
+   "first_state_diff": {
+    "t": 3,
+    "phase": "round_eval",
+    "table_equal_here": true,
+    "diff": "$.blind.chips x1 (300 != 0); $.blind.dollars x1 (3 != 0); $.blind.key x1 (\"bl_small\" != \"\"); $.blind.mult x1 (1 != 0); $.blind.prepped x1 (false != true); $.current_round.ancient_card.suit x1 (\"Hearts\" != \"Spades\")"
+   },
+   "first_table_diff": null,
+   "rs_error": null
+  },
+  {
+   "seed": 700124,
+   "cfg": "b218_a640",
+   "py_end": "terminated",
+   "py_steps": 28,
+   "compared_steps": 14,
+   "entries": 3189,
+   "compared_before_state_diff": 3,
+   "first_state_diff": {
+    "t": 3,
+    "phase": "round_eval",
+    "table_equal_here": true,
+    "diff": "$.blind.chips x1 (300 != 0); $.blind.dollars x1 (3 != 0); $.blind.key x1 (\"bl_small\" != \"\"); $.blind.mult x1 (1 != 0); $.blind.prepped x1 (false != true); $.current_round.ancient_card.suit x1 (\"Hearts\" != \"Spades\")"
+   },
+   "first_table_diff": {
+    "t": 13,
+    "phase": "round_eval",
+    "len_py": 1,
+    "len_rs": 2,
+    "first_index": 1,
+    "only_py_types": {},
+    "only_rs_types": {
+     "9": 1
+    },
+    "state_diff_before": true
+   },
+   "rs_error": null
+  },
+  {
+   "seed": 700124,
+   "cfg": "b200_a500",
+   "py_end": "terminated",
+   "py_steps": 12,
+   "compared_steps": 12,
+   "entries": 2923,
+   "compared_before_state_diff": 3,
+   "first_state_diff": {
+    "t": 3,
+    "phase": "round_eval",
+    "table_equal_here": true,
+    "diff": "$.blind.chips x1 (300 != 0); $.blind.dollars x1 (3 != 0); $.blind.key x1 (\"bl_small\" != \"\"); $.blind.mult x1 (1 != 0); $.blind.prepped x1 (false != true); $.current_round.ancient_card.suit x1 (\"Hearts\" != \"Spades\")"
+   },
+   "first_table_diff": null,
+   "rs_error": null
+  },
+  {
+   "seed": 700124,
+   "cfg": "b200_a640",
+   "py_end": "terminated",
+   "py_steps": 21,
+   "compared_steps": 21,
+   "entries": 2989,
+   "compared_before_state_diff": 4,
+   "first_state_diff": {
+    "t": 4,
+    "phase": "round_eval",
+    "table_equal_here": true,
+    "diff": "$.blind.chips x1 (300 != 0); $.blind.dollars x1 (3 != 0); $.blind.key x1 (\"bl_small\" != \"\"); $.blind.mult x1 (1 != 0); $.blind.prepped x1 (false != true); $.current_round.ancient_card.suit x1 (\"Hearts\" != \"Spades\")"
+   },
+   "first_table_diff": null,
+   "rs_error": null
+  },
+  {
+   "seed": 700125,
+   "cfg": "b218_a500",
+   "py_end": "terminated",
+   "py_steps": 16,
+   "compared_steps": 16,
+   "entries": 3262,
+   "compared_before_state_diff": 2,
+   "first_state_diff": {
+    "t": 2,
+    "phase": "round_eval",
+    "table_equal_here": true,
+    "diff": "$.blind.chips x1 (300 != 0); $.blind.dollars x1 (3 != 0); $.blind.key x1 (\"bl_small\" != \"\"); $.blind.mult x1 (1 != 0); $.blind.prepped x1 (false != true); $.current_round.ancient_card.suit x1 (\"Hearts\" != \"Diamonds\")"
+   },
+   "first_table_diff": null,
+   "rs_error": null
+  },
+  {
+   "seed": 700125,
+   "cfg": "b218_a640",
+   "py_end": "terminated",
+   "py_steps": 17,
+   "compared_steps": 17,
+   "entries": 3653,
+   "compared_before_state_diff": 3,
+   "first_state_diff": {
+    "t": 3,
+    "phase": "round_eval",
+    "table_equal_here": true,
+    "diff": "$.blind.chips x1 (300 != 0); $.blind.dollars x1 (3 != 0); $.blind.key x1 (\"bl_small\" != \"\"); $.blind.mult x1 (1 != 0); $.blind.prepped x1 (false != true); $.current_round.ancient_card.suit x1 (\"Hearts\" != \"Diamonds\")"
+   },
+   "first_table_diff": null,
+   "rs_error": null
+  },
+  {
+   "seed": 700125,
+   "cfg": "b200_a500",
+   "py_end": "terminated",
+   "py_steps": 49,
+   "compared_steps": 13,
+   "entries": 2109,
+   "compared_before_state_diff": 2,
+   "first_state_diff": {
+    "t": 2,
+    "phase": "round_eval",
+    "table_equal_here": true,
+    "diff": "$.blind.chips x1 (300 != 0); $.blind.dollars x1 (3 != 0); $.blind.key x1 (\"bl_small\" != \"\"); $.blind.mult x1 (1 != 0); $.blind.prepped x1 (false != true); $.current_round.ancient_card.suit x1 (\"Hearts\" != \"Diamonds\")"
+   },
+   "first_table_diff": {
+    "t": 12,
+    "phase": "round_eval",
+    "len_py": 1,
+    "len_rs": 2,
+    "first_index": 1,
+    "only_py_types": {},
+    "only_rs_types": {
+     "9": 1
+    },
+    "state_diff_before": true
+   },
+   "rs_error": null
+  },
+  {
+   "seed": 700125,
+   "cfg": "b200_a640",
+   "py_end": "terminated",
+   "py_steps": 37,
+   "compared_steps": 37,
+   "entries": 8174,
+   "compared_before_state_diff": 2,
+   "first_state_diff": {
+    "t": 2,
+    "phase": "round_eval",
+    "table_equal_here": true,
+    "diff": "$.blind.chips x1 (300 != 0); $.blind.dollars x1 (3 != 0); $.blind.key x1 (\"bl_small\" != \"\"); $.blind.mult x1 (1 != 0); $.blind.prepped x1 (false != true); $.current_round.ancient_card.suit x1 (\"Hearts\" != \"Diamonds\")"
+   },
+   "first_table_diff": null,
+   "rs_error": null
+  },
+  {
+   "seed": 700126,
+   "cfg": "b218_a500",
+   "py_end": "terminated",
+   "py_steps": 18,
+   "compared_steps": 18,
+   "entries": 5436,
+   "compared_before_state_diff": 6,
+   "first_state_diff": {
+    "t": 6,
+    "phase": "round_eval",
+    "table_equal_here": true,
+    "diff": "$.blind.chips x1 (300 != 0); $.blind.dollars x1 (3 != 0); $.blind.key x1 (\"bl_small\" != \"\"); $.blind.mult x1 (1 != 0); $.blind.prepped x1 (false != true); $.current_round.ancient_card.suit x1 (\"Clubs\" != \"Spades\")"
+   },
+   "first_table_diff": null,
+   "rs_error": null
+  },
+  {
+   "seed": 700126,
+   "cfg": "b218_a640",
+   "py_end": "terminated",
+   "py_steps": 7,
+   "compared_steps": 7,
+   "entries": 1812,
+   "compared_before_state_diff": 7,
+   "first_state_diff": null,
+   "first_table_diff": null,
+   "rs_error": null
+  },
+  {
+   "seed": 700126,
+   "cfg": "b200_a500",
+   "py_end": "terminated",
+   "py_steps": 42,
+   "compared_steps": 17,
+   "entries": 4597,
+   "compared_before_state_diff": 6,
+   "first_state_diff": {
+    "t": 6,
+    "phase": "round_eval",
+    "table_equal_here": true,
+    "diff": "$.blind.chips x1 (300 != 0); $.blind.dollars x1 (3 != 0); $.blind.key x1 (\"bl_small\" != \"\"); $.blind.mult x1 (1 != 0); $.blind.prepped x1 (false != true); $.current_round.ancient_card.suit x1 (\"Clubs\" != \"Spades\")"
+   },
+   "first_table_diff": {
+    "t": 16,
+    "phase": "round_eval",
+    "len_py": 1,
+    "len_rs": 2,
+    "first_index": 1,
+    "only_py_types": {},
+    "only_rs_types": {
+     "9": 1
+    },
+    "state_diff_before": true
+   },
+   "rs_error": null
+  },
+  {
+   "seed": 700126,
+   "cfg": "b200_a640",
+   "py_end": "terminated",
+   "py_steps": 20,
+   "compared_steps": 20,
+   "entries": 5034,
+   "compared_before_state_diff": 5,
+   "first_state_diff": {
+    "t": 5,
+    "phase": "round_eval",
+    "table_equal_here": true,
+    "diff": "$.blind.chips x1 (300 != 0); $.blind.dollars x1 (3 != 0); $.blind.key x1 (\"bl_small\" != \"\"); $.blind.mult x1 (1 != 0); $.blind.prepped x1 (false != true); $.current_round.ancient_card.suit x1 (\"Clubs\" != \"Spades\")"
+   },
+   "first_table_diff": null,
+   "rs_error": null
+  },
+  {
+   "seed": 700127,
+   "cfg": "b218_a500",
+   "py_end": "terminated",
+   "py_steps": 17,
+   "compared_steps": 17,
+   "entries": 4984,
+   "compared_before_state_diff": 7,
+   "first_state_diff": {
+    "t": 7,
+    "phase": "round_eval",
+    "table_equal_here": true,
+    "diff": "$.blind.chips x1 (450 != 0); $.blind.dollars x1 (4 != 0); $.blind.key x1 (\"bl_big\" != \"\"); $.blind.mult x1 (1.5 != 0); $.blind.prepped x1 (false != true); $.current_round.ancient_card.suit x1 (\"Spades\" != \"Hearts\")"
+   },
+   "first_table_diff": null,
+   "rs_error": null
+  },
+  {
+   "seed": 700127,
+   "cfg": "b218_a640",
+   "py_end": "terminated",
+   "py_steps": 43,
+   "compared_steps": 31,
+   "entries": 8195,
+   "compared_before_state_diff": 5,
+   "first_state_diff": {
+    "t": 5,
+    "phase": "round_eval",
+    "table_equal_here": true,
+    "diff": "$.blind.chips x1 (300 != 0); $.blind.dollars x1 (3 != 0); $.blind.key x1 (\"bl_small\" != \"\"); $.blind.mult x1 (1 != 0); $.blind.prepped x1 (false != true); $.current_round.ancient_card.suit x1 (\"Spades\" != \"Hearts\")"
+   },
+   "first_table_diff": {
+    "t": 30,
+    "phase": "round_eval",
+    "len_py": 1,
+    "len_rs": 2,
+    "first_index": 1,
+    "only_py_types": {},
+    "only_rs_types": {
+     "9": 1
+    },
+    "state_diff_before": true
+   },
+   "rs_error": null
+  },
+  {
+   "seed": 700127,
+   "cfg": "b200_a500",
+   "py_end": "terminated",
+   "py_steps": 37,
+   "compared_steps": 13,
+   "entries": 2514,
+   "compared_before_state_diff": 5,
+   "first_state_diff": {
+    "t": 5,
+    "phase": "round_eval",
+    "table_equal_here": true,
+    "diff": "$.blind.chips x1 (300 != 0); $.blind.dollars x1 (3 != 0); $.blind.key x1 (\"bl_small\" != \"\"); $.blind.mult x1 (1 != 0); $.blind.prepped x1 (false != true); $.current_round.ancient_card.suit x1 (\"Spades\" != \"Hearts\")"
+   },
+   "first_table_diff": {
+    "t": 12,
+    "phase": "round_eval",
+    "len_py": 1,
+    "len_rs": 2,
+    "first_index": 1,
+    "only_py_types": {},
+    "only_rs_types": {
+     "9": 1
+    },
+    "state_diff_before": true
+   },
+   "rs_error": null
+  },
+  {
+   "seed": 700127,
+   "cfg": "b200_a640",
+   "py_end": "terminated",
+   "py_steps": 22,
+   "compared_steps": 22,
+   "entries": 5844,
+   "compared_before_state_diff": 9,
+   "first_state_diff": {
+    "t": 9,
+    "phase": "round_eval",
+    "table_equal_here": true,
+    "diff": "$.blind.chips x1 (450 != 0); $.blind.dollars x1 (4 != 0); $.blind.key x1 (\"bl_big\" != \"\"); $.blind.mult x1 (1.5 != 0); $.blind.prepped x1 (false != true); $.current_round.ancient_card.suit x1 (\"Spades\" != \"Hearts\")"
+   },
+   "first_table_diff": null,
+   "rs_error": null
+  },
+  {
+   "seed": 700128,
+   "cfg": "b218_a500",
+   "py_end": "terminated",
+   "py_steps": 44,
+   "compared_steps": 19,
+   "entries": 3727,
+   "compared_before_state_diff": 8,
+   "first_state_diff": {
+    "t": 8,
+    "phase": "round_eval",
+    "table_equal_here": true,
+    "diff": "$.blind.chips x1 (450 != 0); $.blind.dollars x1 (4 != 0); $.blind.key x1 (\"bl_big\" != \"\"); $.blind.mult x1 (1.5 != 0); $.blind.prepped x1 (false != true); $.current_round.ancient_card.suit x1 (\"Hearts\" != \"Clubs\")"
+   },
+   "first_table_diff": {
+    "t": 18,
+    "phase": "round_eval",
+    "len_py": 1,
+    "len_rs": 3,
+    "first_index": 1,
+    "only_py_types": {},
+    "only_rs_types": {
+     "9": 2
+    },
+    "state_diff_before": true
+   },
+   "rs_error": null
+  },
+  {
+   "seed": 700128,
+   "cfg": "b218_a640",
+   "py_end": "terminated",
+   "py_steps": 47,
+   "compared_steps": 47,
+   "entries": 12286,
+   "compared_before_state_diff": 8,
+   "first_state_diff": {
+    "t": 8,
+    "phase": "round_eval",
+    "table_equal_here": true,
+    "diff": "$.blind.chips x1 (300 != 0); $.blind.dollars x1 (3 != 0); $.blind.key x1 (\"bl_small\" != \"\"); $.blind.mult x1 (1 != 0); $.blind.prepped x1 (false != true); $.current_round.ancient_card.suit x1 (\"Hearts\" != \"Clubs\")"
+   },
+   "first_table_diff": null,
+   "rs_error": null
+  },
+  {
+   "seed": 700128,
+   "cfg": "b200_a500",
+   "py_end": "terminated",
+   "py_steps": 7,
+   "compared_steps": 7,
+   "entries": 2082,
+   "compared_before_state_diff": 7,
+   "first_state_diff": null,
+   "first_table_diff": null,
+   "rs_error": null
+  },
+  {
+   "seed": 700128,
+   "cfg": "b200_a640",
+   "py_end": "terminated",
+   "py_steps": 61,
+   "compared_steps": 51,
+   "entries": 12625,
+   "compared_before_state_diff": 6,
+   "first_state_diff": {
+    "t": 6,
+    "phase": "round_eval",
+    "table_equal_here": true,
+    "diff": "$.blind.chips x1 (300 != 0); $.blind.dollars x1 (3 != 0); $.blind.key x1 (\"bl_small\" != \"\"); $.blind.mult x1 (1 != 0); $.blind.prepped x1 (false != true); $.current_round.ancient_card.suit x1 (\"Hearts\" != \"Clubs\")"
+   },
+   "first_table_diff": {
+    "t": 50,
+    "phase": "round_eval",
+    "len_py": 1,
+    "len_rs": 2,
+    "first_index": 1,
+    "only_py_types": {},
+    "only_rs_types": {
+     "9": 1
+    },
+    "state_diff_before": true
+   },
+   "rs_error": null
+  },
+  {
+   "seed": 700129,
+   "cfg": "b218_a500",
+   "py_end": "terminated",
+   "py_steps": 18,
+   "compared_steps": 18,
+   "entries": 4538,
+   "compared_before_state_diff": 6,
+   "first_state_diff": {
+    "t": 6,
+    "phase": "round_eval",
+    "table_equal_here": true,
+    "diff": "$.blind.chips x1 (300 != 0); $.blind.dollars x1 (3 != 0); $.blind.key x1 (\"bl_small\" != \"\"); $.blind.mult x1 (1 != 0); $.blind.prepped x1 (false != true); $.current_round.ancient_card.suit x1 (\"Hearts\" != \"Clubs\")"
+   },
+   "first_table_diff": null,
+   "rs_error": null
+  },
+  {
+   "seed": 700129,
+   "cfg": "b218_a640",
+   "py_end": "terminated",
+   "py_steps": 29,
+   "compared_steps": 29,
+   "entries": 7050,
+   "compared_before_state_diff": 7,
+   "first_state_diff": {
+    "t": 7,
+    "phase": "round_eval",
+    "table_equal_here": true,
+    "diff": "$.blind.chips x1 (300 != 0); $.blind.dollars x1 (3 != 0); $.blind.key x1 (\"bl_small\" != \"\"); $.blind.mult x1 (1 != 0); $.blind.prepped x1 (false != true); $.current_round.ancient_card.suit x1 (\"Hearts\" != \"Clubs\")"
+   },
+   "first_table_diff": null,
+   "rs_error": null
+  },
+  {
+   "seed": 700129,
+   "cfg": "b200_a500",
+   "py_end": "terminated",
+   "py_steps": 27,
+   "compared_steps": 27,
+   "entries": 7099,
+   "compared_before_state_diff": 6,
+   "first_state_diff": {
+    "t": 6,
+    "phase": "round_eval",
+    "table_equal_here": true,
+    "diff": "$.blind.chips x1 (300 != 0); $.blind.dollars x1 (3 != 0); $.blind.key x1 (\"bl_small\" != \"\"); $.blind.mult x1 (1 != 0); $.blind.prepped x1 (false != true); $.current_round.ancient_card.suit x1 (\"Hearts\" != \"Clubs\")"
+   },
+   "first_table_diff": null,
+   "rs_error": null
+  },
+  {
+   "seed": 700129,
+   "cfg": "b200_a640",
+   "py_end": "terminated",
+   "py_steps": 13,
+   "compared_steps": 13,
+   "entries": 3339,
+   "compared_before_state_diff": 4,
+   "first_state_diff": {
+    "t": 4,
+    "phase": "round_eval",
+    "table_equal_here": true,
+    "diff": "$.blind.chips x1 (300 != 0); $.blind.dollars x1 (3 != 0); $.blind.key x1 (\"bl_small\" != \"\"); $.blind.mult x1 (1 != 0); $.blind.prepped x1 (false != true); $.current_round.ancient_card.suit x1 (\"Hearts\" != \"Clubs\")"
+   },
+   "first_table_diff": null,
+   "rs_error": null
+  },
+  {
+   "seed": 700130,
+   "cfg": "b218_a500",
+   "py_end": "terminated",
+   "py_steps": 19,
+   "compared_steps": 19,
+   "entries": 4192,
+   "compared_before_state_diff": 4,
+   "first_state_diff": {
+    "t": 4,
+    "phase": "round_eval",
+    "table_equal_here": true,
+    "diff": "$.blind.chips x1 (300 != 0); $.blind.dollars x1 (3 != 0); $.blind.key x1 (\"bl_small\" != \"\"); $.blind.mult x1 (1 != 0); $.blind.prepped x1 (false != true); $.current_round.ancient_card.suit x1 (\"Spades\" != \"Hearts\")"
+   },
+   "first_table_diff": null,
+   "rs_error": null
+  },
+  {
+   "seed": 700130,
+   "cfg": "b218_a640",
+   "py_end": "terminated",
+   "py_steps": 40,
+   "compared_steps": 40,
+   "entries": 8392,
+   "compared_before_state_diff": 7,
+   "first_state_diff": {
+    "t": 7,
+    "phase": "round_eval",
+    "table_equal_here": true,
+    "diff": "$.blind.chips x1 (300 != 0); $.blind.dollars x1 (3 != 0); $.blind.key x1 (\"bl_small\" != \"\"); $.blind.mult x1 (1 != 0); $.blind.prepped x1 (false != true); $.current_round.ancient_card.suit x1 (\"Spades\" != \"Hearts\")"
+   },
+   "first_table_diff": null,
+   "rs_error": null
+  },
+  {
+   "seed": 700130,
+   "cfg": "b200_a500",
+   "py_end": "terminated",
+   "py_steps": 24,
+   "compared_steps": 24,
+   "entries": 5262,
+   "compared_before_state_diff": 6,
+   "first_state_diff": {
+    "t": 6,
+    "phase": "round_eval",
+    "table_equal_here": true,
+    "diff": "$.blind.chips x1 (300 != 0); $.blind.dollars x1 (3 != 0); $.blind.key x1 (\"bl_small\" != \"\"); $.blind.mult x1 (1 != 0); $.blind.prepped x1 (false != true); $.current_round.ancient_card.suit x1 (\"Spades\" != \"Hearts\")"
+   },
+   "first_table_diff": null,
+   "rs_error": null
+  },
+  {
+   "seed": 700130,
+   "cfg": "b200_a640",
+   "py_end": "terminated",
+   "py_steps": 43,
+   "compared_steps": 29,
+   "entries": 5393,
+   "compared_before_state_diff": 4,
+   "first_state_diff": {
+    "t": 4,
+    "phase": "round_eval",
+    "table_equal_here": true,
+    "diff": "$.blind.chips x1 (300 != 0); $.blind.dollars x1 (3 != 0); $.blind.key x1 (\"bl_small\" != \"\"); $.blind.mult x1 (1 != 0); $.blind.prepped x1 (false != true); $.current_round.ancient_card.suit x1 (\"Spades\" != \"Hearts\")"
+   },
+   "first_table_diff": {
+    "t": 28,
+    "phase": "round_eval",
+    "len_py": 1,
+    "len_rs": 2,
+    "first_index": 1,
+    "only_py_types": {},
+    "only_rs_types": {
+     "9": 1
+    },
+    "state_diff_before": true
+   },
+   "rs_error": null
+  },
+  {
+   "seed": 700131,
+   "cfg": "b218_a500",
+   "py_end": "terminated",
+   "py_steps": 38,
+   "compared_steps": 16,
+   "entries": 3199,
+   "compared_before_state_diff": 3,
+   "first_state_diff": {
+    "t": 3,
+    "phase": "round_eval",
+    "table_equal_here": true,
+    "diff": "$.blind.chips x1 (300 != 0); $.blind.dollars x1 (3 != 0); $.blind.key x1 (\"bl_small\" != \"\"); $.blind.mult x1 (1 != 0); $.blind.prepped x1 (false != true); $.current_round.ancient_card.suit x1 (\"Diamonds\" != \"Clubs\")"
+   },
+   "first_table_diff": {
+    "t": 15,
+    "phase": "round_eval",
+    "len_py": 1,
+    "len_rs": 2,
+    "first_index": 1,
+    "only_py_types": {},
+    "only_rs_types": {
+     "9": 1
+    },
+    "state_diff_before": true
+   },
+   "rs_error": null
+  },
+  {
+   "seed": 700131,
+   "cfg": "b218_a640",
+   "py_end": "terminated",
+   "py_steps": 52,
+   "compared_steps": 12,
+   "entries": 1843,
+   "compared_before_state_diff": 3,
+   "first_state_diff": {
+    "t": 3,
+    "phase": "round_eval",
+    "table_equal_here": true,
+    "diff": "$.blind.chips x1 (300 != 0); $.blind.dollars x1 (3 != 0); $.blind.key x1 (\"bl_small\" != \"\"); $.blind.mult x1 (1 != 0); $.blind.prepped x1 (false != true); $.current_round.ancient_card.suit x1 (\"Diamonds\" != \"Clubs\")"
+   },
+   "first_table_diff": {
+    "t": 11,
+    "phase": "round_eval",
+    "len_py": 1,
+    "len_rs": 3,
+    "first_index": 1,
+    "only_py_types": {},
+    "only_rs_types": {
+     "9": 2
+    },
+    "state_diff_before": true
+   },
+   "rs_error": null
+  },
+  {
+   "seed": 700131,
+   "cfg": "b200_a500",
+   "py_end": "terminated",
+   "py_steps": 32,
+   "compared_steps": 32,
+   "entries": 6304,
+   "compared_before_state_diff": 3,
+   "first_state_diff": {
+    "t": 3,
+    "phase": "round_eval",
+    "table_equal_here": true,
+    "diff": "$.blind.chips x1 (300 != 0); $.blind.dollars x1 (3 != 0); $.blind.key x1 (\"bl_small\" != \"\"); $.blind.mult x1 (1 != 0); $.blind.prepped x1 (false != true); $.current_round.ancient_card.suit x1 (\"Diamonds\" != \"Clubs\")"
+   },
+   "first_table_diff": null,
+   "rs_error": null
+  },
+  {
+   "seed": 700131,
+   "cfg": "b200_a640",
+   "py_end": "terminated",
+   "py_steps": 11,
+   "compared_steps": 11,
+   "entries": 2507,
+   "compared_before_state_diff": 3,
+   "first_state_diff": {
+    "t": 3,
+    "phase": "round_eval",
+    "table_equal_here": true,
+    "diff": "$.blind.chips x1 (300 != 0); $.blind.dollars x1 (3 != 0); $.blind.key x1 (\"bl_small\" != \"\"); $.blind.mult x1 (1 != 0); $.blind.prepped x1 (false != true); $.current_round.ancient_card.suit x1 (\"Diamonds\" != \"Clubs\")"
+   },
+   "first_table_diff": null,
+   "rs_error": null
+  },
+  {
+   "seed": 700132,
+   "cfg": "b218_a500",
+   "py_end": "terminated",
+   "py_steps": 9,
+   "compared_steps": 9,
+   "entries": 3166,
+   "compared_before_state_diff": 9,
+   "first_state_diff": null,
+   "first_table_diff": null,
+   "rs_error": null
+  },
+  {
+   "seed": 700132,
+   "cfg": "b218_a640",
+   "py_end": "terminated",
+   "py_steps": 6,
+   "compared_steps": 6,
+   "entries": 1810,
+   "compared_before_state_diff": 6,
+   "first_state_diff": null,
+   "first_table_diff": null,
+   "rs_error": null
+  },
+  {
+   "seed": 700132,
+   "cfg": "b200_a500",
+   "py_end": "terminated",
+   "py_steps": 7,
+   "compared_steps": 7,
+   "entries": 2082,
+   "compared_before_state_diff": 7,
+   "first_state_diff": null,
+   "first_table_diff": null,
+   "rs_error": null
+  },
+  {
+   "seed": 700132,
+   "cfg": "b200_a640",
+   "py_end": "terminated",
+   "py_steps": 28,
+   "compared_steps": 28,
+   "entries": 5742,
+   "compared_before_state_diff": 4,
+   "first_state_diff": {
+    "t": 4,
+    "phase": "round_eval",
+    "table_equal_here": true,
+    "diff": "$.blind.chips x1 (300 != 0); $.blind.dollars x1 (3 != 0); $.blind.key x1 (\"bl_small\" != \"\"); $.blind.mult x1 (1 != 0); $.blind.prepped x1 (false != true); $.current_round.ancient_card.suit x1 (\"Clubs\" != \"Diamonds\")"
+   },
+   "first_table_diff": null,
+   "rs_error": null
+  },
+  {
+   "seed": 700133,
+   "cfg": "b218_a500",
+   "py_end": "terminated",
+   "py_steps": 7,
+   "compared_steps": 7,
+   "entries": 2262,
+   "compared_before_state_diff": 7,
+   "first_state_diff": null,
+   "first_table_diff": null,
+   "rs_error": null
+  },
+  {
+   "seed": 700133,
+   "cfg": "b218_a640",
+   "py_end": "terminated",
+   "py_steps": 9,
+   "compared_steps": 9,
+   "entries": 3166,
+   "compared_before_state_diff": 9,
+   "first_state_diff": null,
+   "first_table_diff": null,
+   "rs_error": null
+  },
+  {
+   "seed": 700133,
+   "cfg": "b200_a500",
+   "py_end": "terminated",
+   "py_steps": 21,
+   "compared_steps": 21,
+   "entries": 5436,
+   "compared_before_state_diff": 7,
+   "first_state_diff": {
+    "t": 7,
+    "phase": "round_eval",
+    "table_equal_here": true,
+    "diff": "$.blind.chips x1 (300 != 0); $.blind.dollars x1 (3 != 0); $.blind.key x1 (\"bl_small\" != \"\"); $.blind.mult x1 (1 != 0); $.blind.prepped x1 (false != true); $.current_round.ancient_card.suit x1 (\"Diamonds\" != \"Spades\")"
+   },
+   "first_table_diff": null,
+   "rs_error": null
+  },
+  {
+   "seed": 700133,
+   "cfg": "b200_a640",
+   "py_end": "terminated",
+   "py_steps": 7,
+   "compared_steps": 7,
+   "entries": 1668,
+   "compared_before_state_diff": 7,
+   "first_state_diff": null,
+   "first_table_diff": null,
+   "rs_error": null
+  },
+  {
+   "seed": 700134,
+   "cfg": "b218_a500",
+   "py_end": "terminated",
+   "py_steps": 9,
+   "compared_steps": 9,
+   "entries": 3166,
+   "compared_before_state_diff": 9,
+   "first_state_diff": null,
+   "first_table_diff": null,
+   "rs_error": null
+  },
+  {
+   "seed": 700134,
+   "cfg": "b218_a640",
+   "py_end": "terminated",
+   "py_steps": 28,
+   "compared_steps": 28,
+   "entries": 7530,
+   "compared_before_state_diff": 7,
+   "first_state_diff": {
+    "t": 7,
+    "phase": "round_eval",
+    "table_equal_here": true,
+    "diff": "$.blind.chips x1 (300 != 0); $.blind.dollars x1 (3 != 0); $.blind.key x1 (\"bl_small\" != \"\"); $.blind.mult x1 (1 != 0); $.blind.prepped x1 (false != true); $.current_round.ancient_card.suit x1 (\"Clubs\" != \"Diamonds\")"
+   },
+   "first_table_diff": null,
+   "rs_error": null
+  },
+  {
+   "seed": 700134,
+   "cfg": "b200_a500",
+   "py_end": "terminated",
+   "py_steps": 7,
+   "compared_steps": 7,
+   "entries": 2082,
+   "compared_before_state_diff": 7,
+   "first_state_diff": null,
+   "first_table_diff": null,
+   "rs_error": null
+  },
+  {
+   "seed": 700134,
+   "cfg": "b200_a640",
+   "py_end": "terminated",
+   "py_steps": 9,
+   "compared_steps": 9,
+   "entries": 1924,
+   "compared_before_state_diff": 1,
+   "first_state_diff": {
+    "t": 1,
+    "phase": "pack_opening",
+    "table_equal_here": true,
+    "diff": "$.current_round.discards_left x1 (0 != 4); $.current_round.hands_left x1 (0 != 4); $.game.pack_size x1 (2 != 5); $.pack.dealt[*] x8 (8735 != 4)"
+   },
+   "first_table_diff": null,
+   "rs_error": null
+  },
+  {
+   "seed": 700135,
+   "cfg": "b218_a500",
+   "py_end": "terminated",
+   "py_steps": 28,
+   "compared_steps": 28,
+   "entries": 6809,
+   "compared_before_state_diff": 7,
+   "first_state_diff": {
+    "t": 7,
+    "phase": "round_eval",
+    "table_equal_here": true,
+    "diff": "$.blind.chips x1 (300 != 0); $.blind.dollars x1 (3 != 0); $.blind.key x1 (\"bl_small\" != \"\"); $.blind.mult x1 (1 != 0); $.blind.prepped x1 (false != true); $.current_round.ancient_card.suit x1 (\"Hearts\" != \"Clubs\")"
+   },
+   "first_table_diff": null,
+   "rs_error": null
+  },
+  {
+   "seed": 700135,
+   "cfg": "b218_a640",
+   "py_end": "terminated",
+   "py_steps": 48,
+   "compared_steps": 48,
+   "entries": 11158,
+   "compared_before_state_diff": 4,
+   "first_state_diff": {
+    "t": 4,
+    "phase": "round_eval",
+    "table_equal_here": true,
+    "diff": "$.blind.chips x1 (300 != 0); $.blind.dollars x1 (3 != 0); $.blind.key x1 (\"bl_small\" != \"\"); $.blind.mult x1 (1 != 0); $.blind.prepped x1 (false != true); $.current_round.ancient_card.suit x1 (\"Hearts\" != \"Clubs\")"
+   },
+   "first_table_diff": null,
+   "rs_error": null
+  },
+  {
+   "seed": 700135,
+   "cfg": "b200_a500",
+   "py_end": "terminated",
+   "py_steps": 45,
+   "compared_steps": 45,
+   "entries": 10083,
+   "compared_before_state_diff": 5,
+   "first_state_diff": {
+    "t": 5,
+    "phase": "round_eval",
+    "table_equal_here": true,
+    "diff": "$.blind.chips x1 (300 != 0); $.blind.dollars x1 (3 != 0); $.blind.key x1 (\"bl_small\" != \"\"); $.blind.mult x1 (1 != 0); $.blind.prepped x1 (false != true); $.current_round.ancient_card.suit x1 (\"Hearts\" != \"Clubs\")"
+   },
+   "first_table_diff": null,
+   "rs_error": null
+  },
+  {
+   "seed": 700135,
+   "cfg": "b200_a640",
+   "py_end": "terminated",
+   "py_steps": 47,
+   "compared_steps": 47,
+   "entries": 9445,
+   "compared_before_state_diff": 6,
+   "first_state_diff": {
+    "t": 6,
+    "phase": "round_eval",
+    "table_equal_here": true,
+    "diff": "$.blind.chips x1 (300 != 0); $.blind.dollars x1 (3 != 0); $.blind.key x1 (\"bl_small\" != \"\"); $.blind.mult x1 (1 != 0); $.blind.prepped x1 (false != true); $.current_round.ancient_card.suit x1 (\"Hearts\" != \"Clubs\")"
+   },
+   "first_table_diff": null,
+   "rs_error": null
+  },
+  {
+   "seed": 700136,
+   "cfg": "b218_a500",
+   "py_end": "terminated",
+   "py_steps": 38,
+   "compared_steps": 38,
+   "entries": 7623,
+   "compared_before_state_diff": 5,
+   "first_state_diff": {
+    "t": 5,
+    "phase": "round_eval",
+    "table_equal_here": true,
+    "diff": "$.blind.chips x1 (300 != 0); $.blind.dollars x1 (3 != 0); $.blind.key x1 (\"bl_small\" != \"\"); $.blind.mult x1 (1 != 0); $.blind.prepped x1 (false != true); $.current_round.ancient_card.suit x1 (\"Spades\" != \"Diamonds\")"
+   },
+   "first_table_diff": null,
+   "rs_error": null
+  },
+  {
+   "seed": 700136,
+   "cfg": "b218_a640",
+   "py_end": "terminated",
+   "py_steps": 27,
+   "compared_steps": 27,
+   "entries": 6809,
+   "compared_before_state_diff": 6,
+   "first_state_diff": {
+    "t": 6,
+    "phase": "round_eval",
+    "table_equal_here": true,
+    "diff": "$.blind.chips x1 (300 != 0); $.blind.dollars x1 (3 != 0); $.blind.key x1 (\"bl_small\" != \"\"); $.blind.mult x1 (1 != 0); $.blind.prepped x1 (false != true); $.current_round.ancient_card.suit x1 (\"Spades\" != \"Diamonds\")"
+   },
+   "first_table_diff": null,
+   "rs_error": null
+  },
+  {
+   "seed": 700136,
+   "cfg": "b200_a500",
+   "py_end": "terminated",
+   "py_steps": 38,
+   "compared_steps": 25,
+   "entries": 5249,
+   "compared_before_state_diff": 6,
+   "first_state_diff": {
+    "t": 6,
+    "phase": "round_eval",
+    "table_equal_here": true,
+    "diff": "$.blind.chips x1 (300 != 0); $.blind.dollars x1 (3 != 0); $.blind.key x1 (\"bl_small\" != \"\"); $.blind.mult x1 (1 != 0); $.blind.prepped x1 (false != true); $.current_round.ancient_card.suit x1 (\"Spades\" != \"Diamonds\")"
+   },
+   "first_table_diff": {
+    "t": 24,
+    "phase": "round_eval",
+    "len_py": 1,
+    "len_rs": 2,
+    "first_index": 1,
+    "only_py_types": {},
+    "only_rs_types": {
+     "9": 1
+    },
+    "state_diff_before": true
+   },
+   "rs_error": null
+  },
+  {
+   "seed": 700136,
+   "cfg": "b200_a640",
+   "py_end": "terminated",
+   "py_steps": 8,
+   "compared_steps": 8,
+   "entries": 2498,
+   "compared_before_state_diff": 8,
+   "first_state_diff": null,
+   "first_table_diff": null,
+   "rs_error": null
+  },
+  {
+   "seed": 700137,
+   "cfg": "b218_a500",
+   "py_end": "terminated",
+   "py_steps": 23,
+   "compared_steps": 23,
+   "entries": 6146,
+   "compared_before_state_diff": 6,
+   "first_state_diff": {
+    "t": 6,
+    "phase": "round_eval",
+    "table_equal_here": true,
+    "diff": "$.blind.chips x1 (300 != 0); $.blind.dollars x1 (3 != 0); $.blind.key x1 (\"bl_small\" != \"\"); $.blind.mult x1 (1 != 0); $.blind.prepped x1 (false != true); $.current_round.ancient_card.suit x1 (\"Hearts\" != \"Spades\")"
+   },
+   "first_table_diff": null,
+   "rs_error": null
+  },
+  {
+   "seed": 700137,
+   "cfg": "b218_a640",
+   "py_end": "terminated",
+   "py_steps": 28,
+   "compared_steps": 28,
+   "entries": 7684,
+   "compared_before_state_diff": 4,
+   "first_state_diff": {
+    "t": 4,
+    "phase": "round_eval",
+    "table_equal_here": true,
+    "diff": "$.blind.chips x1 (300 != 0); $.blind.dollars x1 (3 != 0); $.blind.key x1 (\"bl_small\" != \"\"); $.blind.mult x1 (1 != 0); $.blind.prepped x1 (false != true); $.current_round.ancient_card.suit x1 (\"Hearts\" != \"Spades\")"
+   },
+   "first_table_diff": null,
+   "rs_error": null
+  },
+  {
+   "seed": 700137,
+   "cfg": "b200_a500",
+   "py_end": "terminated",
+   "py_steps": 38,
+   "compared_steps": 38,
+   "entries": 8816,
+   "compared_before_state_diff": 5,
+   "first_state_diff": {
+    "t": 5,
+    "phase": "round_eval",
+    "table_equal_here": true,
+    "diff": "$.blind.chips x1 (300 != 0); $.blind.dollars x1 (3 != 0); $.blind.key x1 (\"bl_small\" != \"\"); $.blind.mult x1 (1 != 0); $.blind.prepped x1 (false != true); $.current_round.ancient_card.suit x1 (\"Hearts\" != \"Spades\")"
+   },
+   "first_table_diff": null,
+   "rs_error": null
+  },
+  {
+   "seed": 700137,
+   "cfg": "b200_a640",
+   "py_end": "terminated",
+   "py_steps": 44,
+   "compared_steps": 18,
+   "entries": 3987,
+   "compared_before_state_diff": 6,
+   "first_state_diff": {
+    "t": 6,
+    "phase": "round_eval",
+    "table_equal_here": true,
+    "diff": "$.blind.chips x1 (300 != 0); $.blind.dollars x1 (3 != 0); $.blind.key x1 (\"bl_small\" != \"\"); $.blind.mult x1 (1 != 0); $.blind.prepped x1 (false != true); $.current_round.ancient_card.suit x1 (\"Hearts\" != \"Spades\")"
+   },
+   "first_table_diff": {
+    "t": 17,
+    "phase": "round_eval",
+    "len_py": 1,
+    "len_rs": 2,
+    "first_index": 1,
+    "only_py_types": {},
+    "only_rs_types": {
+     "9": 1
+    },
+    "state_diff_before": true
+   },
+   "rs_error": null
+  },
+  {
+   "seed": 700138,
+   "cfg": "b218_a500",
+   "py_end": "terminated",
+   "py_steps": 17,
+   "compared_steps": 17,
+   "entries": 4533,
+   "compared_before_state_diff": 5,
+   "first_state_diff": {
+    "t": 5,
+    "phase": "round_eval",
+    "table_equal_here": true,
+    "diff": "$.blind.chips x1 (300 != 0); $.blind.dollars x1 (3 != 0); $.blind.key x1 (\"bl_small\" != \"\"); $.blind.mult x1 (1 != 0); $.blind.prepped x1 (false != true); $.current_round.ancient_card.suit x1 (\"Diamonds\" != \"Clubs\")"
+   },
+   "first_table_diff": null,
+   "rs_error": null
+  },
+  {
+   "seed": 700138,
+   "cfg": "b218_a640",
+   "py_end": "terminated",
+   "py_steps": 36,
+   "compared_steps": 36,
+   "entries": 9084,
+   "compared_before_state_diff": 6,
+   "first_state_diff": {
+    "t": 6,
+    "phase": "round_eval",
+    "table_equal_here": true,
+    "diff": "$.blind.chips x1 (300 != 0); $.blind.dollars x1 (3 != 0); $.blind.key x1 (\"bl_small\" != \"\"); $.blind.mult x1 (1 != 0); $.blind.prepped x1 (false != true); $.current_round.ancient_card.suit x1 (\"Diamonds\" != \"Clubs\")"
+   },
+   "first_table_diff": null,
+   "rs_error": null
+  },
+  {
+   "seed": 700138,
+   "cfg": "b200_a500",
+   "py_end": "terminated",
+   "py_steps": 20,
+   "compared_steps": 20,
+   "entries": 4666,
+   "compared_before_state_diff": 6,
+   "first_state_diff": {
+    "t": 6,
+    "phase": "round_eval",
+    "table_equal_here": true,
+    "diff": "$.blind.chips x1 (300 != 0); $.blind.dollars x1 (3 != 0); $.blind.key x1 (\"bl_small\" != \"\"); $.blind.mult x1 (1 != 0); $.blind.prepped x1 (false != true); $.current_round.ancient_card.suit x1 (\"Diamonds\" != \"Clubs\")"
+   },
+   "first_table_diff": null,
+   "rs_error": null
+  },
+  {
+   "seed": 700138,
+   "cfg": "b200_a640",
+   "py_end": "terminated",
+   "py_steps": 16,
+   "compared_steps": 16,
+   "entries": 4182,
+   "compared_before_state_diff": 5,
+   "first_state_diff": {
+    "t": 5,
+    "phase": "round_eval",
+    "table_equal_here": true,
+    "diff": "$.blind.chips x1 (300 != 0); $.blind.dollars x1 (3 != 0); $.blind.key x1 (\"bl_small\" != \"\"); $.blind.mult x1 (1 != 0); $.blind.prepped x1 (false != true); $.current_round.ancient_card.suit x1 (\"Diamonds\" != \"Clubs\")"
+   },
+   "first_table_diff": null,
+   "rs_error": null
+  },
+  {
+   "seed": 700139,
+   "cfg": "b218_a500",
+   "py_end": "terminated",
+   "py_steps": 7,
+   "compared_steps": 7,
+   "entries": 2262,
+   "compared_before_state_diff": 7,
+   "first_state_diff": null,
+   "first_table_diff": null,
+   "rs_error": null
+  },
+  {
+   "seed": 700139,
+   "cfg": "b218_a640",
+   "py_end": "terminated",
+   "py_steps": 6,
+   "compared_steps": 6,
+   "entries": 1810,
+   "compared_before_state_diff": 6,
+   "first_state_diff": null,
+   "first_table_diff": null,
+   "rs_error": null
+  },
+  {
+   "seed": 700139,
+   "cfg": "b200_a500",
+   "py_end": "terminated",
+   "py_steps": 10,
+   "compared_steps": 10,
+   "entries": 2730,
+   "compared_before_state_diff": 10,
+   "first_state_diff": null,
+   "first_table_diff": null,
+   "rs_error": null
+  },
+  {
+   "seed": 700139,
+   "cfg": "b200_a640",
+   "py_end": "terminated",
+   "py_steps": 56,
+   "compared_steps": 56,
+   "entries": 12697,
+   "compared_before_state_diff": 6,
+   "first_state_diff": {
+    "t": 6,
+    "phase": "round_eval",
+    "table_equal_here": true,
+    "diff": "$.blind.chips x1 (300 != 0); $.blind.dollars x1 (3 != 0); $.blind.key x1 (\"bl_small\" != \"\"); $.blind.mult x1 (1 != 0); $.blind.prepped x1 (false != true); $.current_round.ancient_card.suit x1 (\"Hearts\" != \"Spades\")"
+   },
+   "first_table_diff": null,
+   "rs_error": null
+  },
+  {
+   "seed": 700140,
+   "cfg": "b218_a500",
+   "py_end": "terminated",
+   "py_steps": 63,
+   "compared_steps": 63,
+   "entries": 13354,
+   "compared_before_state_diff": 6,
+   "first_state_diff": {
+    "t": 6,
+    "phase": "round_eval",
+    "table_equal_here": true,
+    "diff": "$.blind.chips x1 (300 != 0); $.blind.dollars x1 (3 != 0); $.blind.key x1 (\"bl_small\" != \"\"); $.blind.mult x1 (1 != 0); $.blind.prepped x1 (false != true); $.current_round.ancient_card.suit x1 (\"Clubs\" != \"Diamonds\")"
+   },
+   "first_table_diff": null,
+   "rs_error": null
+  },
+  {
+   "seed": 700140,
+   "cfg": "b218_a640",
+   "py_end": "terminated",
+   "py_steps": 32,
+   "compared_steps": 21,
+   "entries": 3958,
+   "compared_before_state_diff": 9,
+   "first_state_diff": {
+    "t": 9,
+    "phase": "round_eval",
+    "table_equal_here": true,
+    "diff": "$.blind.chips x1 (450 != 0); $.blind.dollars x1 (4 != 0); $.blind.key x1 (\"bl_big\" != \"\"); $.blind.mult x1 (1.5 != 0); $.blind.prepped x1 (false != true); $.current_round.ancient_card.suit x1 (\"Clubs\" != \"Diamonds\")"
+   },
+   "first_table_diff": {
+    "t": 20,
+    "phase": "round_eval",
+    "len_py": 1,
+    "len_rs": 2,
+    "first_index": 1,
+    "only_py_types": {},
+    "only_rs_types": {
+     "9": 1
+    },
+    "state_diff_before": true
+   },
+   "rs_error": null
+  },
+  {
+   "seed": 700140,
+   "cfg": "b200_a500",
+   "py_end": "terminated",
+   "py_steps": 9,
+   "compared_steps": 9,
+   "entries": 2500,
+   "compared_before_state_diff": 9,
+   "first_state_diff": null,
+   "first_table_diff": null,
+   "rs_error": null
+  },
+  {
+   "seed": 700140,
+   "cfg": "b200_a640",
+   "py_end": "terminated",
+   "py_steps": 42,
+   "compared_steps": 42,
+   "entries": 8970,
+   "compared_before_state_diff": 7,
+   "first_state_diff": {
+    "t": 7,
+    "phase": "round_eval",
+    "table_equal_here": true,
+    "diff": "$.blind.chips x1 (300 != 0); $.blind.dollars x1 (3 != 0); $.blind.key x1 (\"bl_small\" != \"\"); $.blind.mult x1 (1 != 0); $.blind.prepped x1 (false != true); $.current_round.ancient_card.suit x1 (\"Clubs\" != \"Diamonds\")"
+   },
+   "first_table_diff": null,
+   "rs_error": null
+  },
+  {
+   "seed": 700141,
+   "cfg": "b218_a500",
+   "py_end": "terminated",
+   "py_steps": 58,
+   "compared_steps": 58,
+   "entries": 14449,
+   "compared_before_state_diff": 5,
+   "first_state_diff": {
+    "t": 5,
+    "phase": "round_eval",
+    "table_equal_here": true,
+    "diff": "$.blind.chips x1 (300 != 0); $.blind.dollars x1 (3 != 0); $.blind.key x1 (\"bl_small\" != \"\"); $.blind.mult x1 (1 != 0); $.blind.prepped x1 (false != true); $.current_round.ancient_card.suit x1 (\"Spades\" != \"Hearts\")"
+   },
+   "first_table_diff": null,
+   "rs_error": null
+  },
+  {
+   "seed": 700141,
+   "cfg": "b218_a640",
+   "py_end": "terminated",
+   "py_steps": 17,
+   "compared_steps": 17,
+   "entries": 4540,
+   "compared_before_state_diff": 7,
+   "first_state_diff": {
+    "t": 7,
+    "phase": "round_eval",
+    "table_equal_here": true,
+    "diff": "$.blind.chips x1 (300 != 0); $.blind.dollars x1 (3 != 0); $.blind.key x1 (\"bl_small\" != \"\"); $.blind.mult x1 (1 != 0); $.blind.prepped x1 (false != true); $.current_round.ancient_card.suit x1 (\"Spades\" != \"Hearts\")"
+   },
+   "first_table_diff": null,
+   "rs_error": null
+  },
+  {
+   "seed": 700141,
+   "cfg": "b200_a500",
+   "py_end": "terminated",
+   "py_steps": 31,
+   "compared_steps": 14,
+   "entries": 3148,
+   "compared_before_state_diff": 7,
+   "first_state_diff": {
+    "t": 7,
+    "phase": "round_eval",
+    "table_equal_here": true,
+    "diff": "$.blind.chips x1 (300 != 0); $.blind.dollars x1 (3 != 0); $.blind.key x1 (\"bl_small\" != \"\"); $.blind.mult x1 (1 != 0); $.blind.prepped x1 (false != true); $.current_round.ancient_card.suit x1 (\"Spades\" != \"Hearts\")"
+   },
+   "first_table_diff": {
+    "t": 13,
+    "phase": "round_eval",
+    "len_py": 1,
+    "len_rs": 2,
+    "first_index": 1,
+    "only_py_types": {},
+    "only_rs_types": {
+     "9": 1
+    },
+    "state_diff_before": true
+   },
+   "rs_error": null
+  },
+  {
+   "seed": 700141,
+   "cfg": "b200_a640",
+   "py_end": "terminated",
+   "py_steps": 9,
+   "compared_steps": 9,
+   "entries": 2914,
+   "compared_before_state_diff": 9,
+   "first_state_diff": null,
+   "first_table_diff": null,
+   "rs_error": null
+  },
+  {
+   "seed": 700142,
+   "cfg": "b218_a500",
+   "py_end": "terminated",
+   "py_steps": 29,
+   "compared_steps": 29,
+   "entries": 5918,
+   "compared_before_state_diff": 4,
+   "first_state_diff": {
+    "t": 4,
+    "phase": "round_eval",
+    "table_equal_here": true,
+    "diff": "$.blind.chips x1 (300 != 0); $.blind.dollars x1 (3 != 0); $.blind.key x1 (\"bl_small\" != \"\"); $.blind.mult x1 (1 != 0); $.blind.prepped x1 (false != true); $.current_round.ancient_card.suit x1 (\"Spades\" != \"Clubs\")"
+   },
+   "first_table_diff": null,
+   "rs_error": null
+  },
+  {
+   "seed": 700142,
+   "cfg": "b218_a640",
+   "py_end": "terminated",
+   "py_steps": 26,
+   "compared_steps": 26,
+   "entries": 7039,
+   "compared_before_state_diff": 9,
+   "first_state_diff": {
+    "t": 9,
+    "phase": "round_eval",
+    "table_equal_here": true,
+    "diff": "$.blind.chips x1 (300 != 0); $.blind.dollars x1 (3 != 0); $.blind.key x1 (\"bl_small\" != \"\"); $.blind.mult x1 (1 != 0); $.blind.prepped x1 (false != true); $.current_round.ancient_card.suit x1 (\"Spades\" != \"Clubs\")"
+   },
+   "first_table_diff": null,
+   "rs_error": null
+  },
+  {
+   "seed": 700142,
+   "cfg": "b200_a500",
+   "py_end": "terminated",
+   "py_steps": 38,
+   "compared_steps": 38,
+   "entries": 8604,
+   "compared_before_state_diff": 9,
+   "first_state_diff": {
+    "t": 9,
+    "phase": "round_eval",
+    "table_equal_here": true,
+    "diff": "$.blind.chips x1 (450 != 0); $.blind.dollars x1 (4 != 0); $.blind.key x1 (\"bl_big\" != \"\"); $.blind.mult x1 (1.5 != 0); $.blind.prepped x1 (false != true); $.current_round.ancient_card.suit x1 (\"Spades\" != \"Clubs\")"
+   },
+   "first_table_diff": null,
+   "rs_error": null
+  },
+  {
+   "seed": 700142,
+   "cfg": "b200_a640",
+   "py_end": "terminated",
+   "py_steps": 7,
+   "compared_steps": 7,
+   "entries": 2082,
+   "compared_before_state_diff": 7,
+   "first_state_diff": null,
+   "first_table_diff": null,
+   "rs_error": null
+  },
+  {
+   "seed": 700143,
+   "cfg": "b218_a500",
+   "py_end": "terminated",
+   "py_steps": 33,
+   "compared_steps": 33,
+   "entries": 9367,
+   "compared_before_state_diff": 5,
+   "first_state_diff": {
+    "t": 5,
+    "phase": "round_eval",
+    "table_equal_here": true,
+    "diff": "$.blind.chips x1 (300 != 0); $.blind.dollars x1 (3 != 0); $.blind.key x1 (\"bl_small\" != \"\"); $.blind.mult x1 (1 != 0); $.blind.prepped x1 (false != true); $.current_round.ancient_card.suit x1 (\"Diamonds\" != \"Hearts\")"
+   },
+   "first_table_diff": null,
+   "rs_error": null
+  },
+  {
+   "seed": 700143,
+   "cfg": "b218_a640",
+   "py_end": "terminated",
+   "py_steps": 7,
+   "compared_steps": 7,
+   "entries": 2262,
+   "compared_before_state_diff": 7,
+   "first_state_diff": null,
+   "first_table_diff": null,
+   "rs_error": null
+  },
+  {
+   "seed": 700143,
+   "cfg": "b200_a500",
+   "py_end": "terminated",
+   "py_steps": 44,
+   "compared_steps": 16,
+   "entries": 3567,
+   "compared_before_state_diff": 8,
+   "first_state_diff": {
+    "t": 8,
+    "phase": "round_eval",
+    "table_equal_here": true,
+    "diff": "$.blind.chips x1 (300 != 0); $.blind.dollars x1 (3 != 0); $.blind.key x1 (\"bl_small\" != \"\"); $.blind.mult x1 (1 != 0); $.blind.prepped x1 (false != true); $.current_round.ancient_card.suit x1 (\"Diamonds\" != \"Hearts\")"
+   },
+   "first_table_diff": {
+    "t": 15,
+    "phase": "round_eval",
+    "len_py": 1,
+    "len_rs": 2,
+    "first_index": 1,
+    "only_py_types": {},
+    "only_rs_types": {
+     "9": 1
+    },
+    "state_diff_before": true
+   },
+   "rs_error": null
+  },
+  {
+   "seed": 700143,
+   "cfg": "b200_a640",
+   "py_end": "terminated",
+   "py_steps": 10,
+   "compared_steps": 10,
+   "entries": 2730,
+   "compared_before_state_diff": 10,
+   "first_state_diff": null,
+   "first_table_diff": null,
+   "rs_error": null
+  }
+ ]
+}

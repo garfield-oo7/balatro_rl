@@ -1,0 +1,7 @@
+shop08 primary: shop08r_sK+shopAO minus shop08c_sK+shopAO, blinds beaten, paired per panel deal
+copy 1 (valid pair): 14.99 vs 14.58; d +0.410 +/- 0.519 (CI -0.109 to +0.929); better 117 / worse 91 / same 92
+copy 2 (valid pair): 14.04 vs 14.40; d -0.353 +/- 0.560 (CI -0.913 to +0.207); better 90 / worse 112 / same 98
+copy 3 (valid pair): 14.74 vs 14.92; d -0.177 +/- 0.548 (CI -0.724 to +0.371); better 105 / worse 108 / same 87
+AUTHORITATIVE interval over the valid pairs only (s1, s2, s3), copies-mean over 3 pairs: -0.040 +/- 0.305 (CI -0.345 to +0.265)
+V4 truncations kept (review): none
+VERDICT (shop08r vs shop08c, AO on): NO MEASURED READING

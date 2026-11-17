@@ -49,7 +49,7 @@ def make_env(index: int, reward_shaping: bool, max_steps: int, wrapped: bool, fu
             from shop_in_loop import ScriptedShopWrapper
             env = ScriptedShopWrapper(env, index=index, arm=shop, pool=shop_pool)
         if shop_actions:                         # shop02 smoke: obs["shop_actions"] for a ShopHeadPolicy (evaluate.make_env's order)
-            from shop_view import ShopActionsWrapper
+            from rust_shop_view import ShopActionsWrapper   # 0.2.3: rows from the step's snapshot (first-campaign plan 3a)
             env = ShopActionsWrapper(env)
         return env
 
@@ -57,9 +57,23 @@ def make_env(index: int, reward_shaping: bool, max_steps: int, wrapped: bool, fu
 
 
 SHOP_KEYS = ("shop/visits", "shop/scripted_steps", "shop/fallbacks", "run/skips", "run/blind_choices", "run/sells", "run/agent_steps")
+# shop04's Spectral layer (scripts/spectral_layer.py): per-episode readouts, present only when the layer runs
+SHOP_KEYS += ("spectral/nudged", "spectral/nudge_opens", "spectral/soul", "spectral/black_hole", "spectral/soul_illegal",
+              "spectral/black_hole_illegal", "spectral/agent_opened_spectral", "spectral/agent_spectral_picks",
+              "spectral/policy_steps", "spectral/sim_steps")
+# shop05's AM search rule (scripts/shop_search_rule.SearchLayer): per-episode readouts, present only when the rule runs
+SHOP_KEYS += ("am/bound", "am/visits_bound", "am/reroll", "am/buy", "am/sell_joker", "am/sell_consumable", "am/use",
+              "am/open", "am/other")
 # per-phase action shares logged every rollout (audit item 14): share of the agent's steps by jackdaw action type
 ACTION_SHARE_TYPES = ("PlayHand", "Discard", "SelectBlind", "SkipBlind", "CashOut", "Reroll", "NextRound", "SkipPack", "BuyCard",
                       "SellJoker", "SellConsumable", "UseConsumable", "RedeemVoucher", "OpenBooster", "PickPackCard")
+# shop08 (scripts/shop_swap_rule.py): joker swap shares, and per-episode agent swaps / agent steps without swaps, from
+# run/action_counts in every run (one completed-episode buffer with run/agent_steps; S2 reads agent_steps_noswap,
+# shop02_checks.stop --s2-noswap); the swap layer's own readouts are present only when it runs
+ACTION_SHARE_TYPES += ("SwapJokersLeft", "SwapJokersRight")
+SWAP_TYPE_NAMES = ("SwapJokersLeft", "SwapJokersRight")
+SHOP_KEYS += ("run/agent_swaps", "run/agent_steps_noswap", "swap/agent_swaps", "swap/visits_with_swaps", "swap/visits_at_cap",
+              "swap/undos", "swap/over_cap")
 
 
 FORKSERVER_PRELOAD = ["__main__", "stable_baselines3.common.vec_env.subproc_vec_env"]
@@ -127,6 +141,14 @@ def stats_callback(window: int = 200, dead_end_log: Path | None = None):
             self._t0 = time.perf_counter()
             self._last = (self._t0, 0)                 # (time, num_timesteps) at the previous rollout end
 
+        def _on_training_start(self) -> None:
+            # the per-process cumulative counters start at 0 here, written at the start step, so the stop rules see a
+            # truncation in the first rollout and a restarted process even when its first count is not a drop
+            # (shop02_checks.increase; first Rust campaign, Sol code review r1 finding 5)
+            self.logger.record("balatro/episodes", 0)
+            self.logger.record("balatro/truncations", 0)
+            self.logger.dump(self.num_timesteps)
+
         def _on_step(self) -> bool:
             for info in self.locals.get("infos", []):
                 if info.get("TimeLimit.truncated", False) and "run/dead_end" not in info:
@@ -149,6 +171,10 @@ def stats_callback(window: int = 200, dead_end_log: Path | None = None):
                         n = max(sum(counts.values()), 1)
                         for k in ACTION_SHARE_TYPES:
                             self.action_shares[k].append(counts.get(k, 0) / n)
+                    if counts is not None and "run/agent_steps" in info:   # shop08: S2 without swaps, same buffer
+                        sw = sum(int(counts.get(k, 0)) for k in SWAP_TYPE_NAMES)
+                        self.shop["run/agent_swaps"].append(sw)
+                        self.shop["run/agent_steps_noswap"].append(int(info["run/agent_steps"]) - sw)
                 elif "balatro/ante_reached" in info:     # jackdaw's own (rounds *reached*)
                     self.antes.append(int(info["balatro/ante_reached"]))
                     self.rounds.append(int(info["balatro/rounds_beaten"]))
@@ -179,6 +205,8 @@ def stats_callback(window: int = 200, dead_end_log: Path | None = None):
                 if d:
                     self.logger.record(f"actions/{k}", float(np.mean(d)))
             policy = self.model.policy                     # the scored-menu head's learned bias weights (entries 20, 21)
+            if getattr(policy, "shop_swap_bias", None) is not None:   # shop08 AM1: the swap-logit scalar, every rollout
+                self.logger.record("swap/bias", float(policy.shop_swap_bias.detach()))
             if hasattr(policy, "menu_weights"):
                 from scored_menu import WEIGHT_NAMES
                 for name, w in zip(WEIGHT_NAMES, policy.menu_weights.detach().tolist()):
@@ -187,6 +215,168 @@ def stats_callback(window: int = 200, dead_end_log: Path | None = None):
                 self.logger.record("menu/w", float(policy.menu_weight))
 
     return BalatroStatsCallback(window, dead_end_log)
+
+
+DEAL_LOG_ENV = "BALATRO_DEAL_LOG"     # shop19 smoke: log the first N deals each env plays (read-only; unset = off)
+
+
+def deal_log_callback(path: Path, per_env: int):
+    """shop19 smoke: the game seed each native env plays, read with `game_seed_of` (a getter) after the first reset and
+    after every autoreset, first `per_env` per env, appended to `path`. Changes nothing the run does or records."""
+    from stable_baselines3.common.callbacks import BaseCallback
+
+    class DealLog(BaseCallback):
+        def _vec(self):
+            v = self.training_env
+            while not hasattr(v, "game_seed_of") and hasattr(v, "venv"):
+                v = v.venv
+            return v if hasattr(v, "game_seed_of") else None
+
+        def _note(self, i: int, when: str) -> None:
+            if self.counts[i] >= per_env:
+                return
+            self.counts[i] += 1
+            with open(path, "a") as f:
+                f.write(f"env {i} deal {self.counts[i] - 1} {self._v.game_seed_of(i)} ({when}, num_timesteps {self.num_timesteps})\n")
+
+        def _on_training_start(self) -> None:
+            self._v = self._vec()
+            self.counts = [0] * self.training_env.num_envs
+            if self._v is None:
+                with open(path, "a") as f:
+                    f.write("no game_seed_of on this vector env (not the native route)\n")
+                return
+            for i in range(self.training_env.num_envs):
+                self._note(i, "first reset")
+
+        def _on_step(self) -> bool:
+            if self._v is not None:
+                for i, d in enumerate(self.locals.get("dones", [])):
+                    if d:
+                        self._note(i, "autoreset")
+            return True
+
+    return DealLog()
+
+
+MILESTONE = 50_000
+
+
+HEALTH_HISTORY = 12                  # updates kept in each milestone sidecar (shop03's update-health rule)
+
+
+def milestone_callback(save_dir: Path, anchor: int, every: int = MILESTONE, layer=None):
+    """Checkpoints at the campaign's milestones anchor + k * every, named by the milestone, whatever the env count
+    (a warm start's anchor is the start zip's counter, 1,001,472 for shop02). SB3's CheckpointCallback saves every
+    floor(every / n_envs) calls, so with 3, 6 or 7 envs its names drift off the milestones (first Rust campaign, Sol code
+    review r1 finding 1). The save happens at the first step at or past the milestone; the sidecar
+    ppo_<milestone>_steps.json is written after the zip and holds the actual counter and the last HEALTH_HISTORY updates
+    finished before the save: [n_updates, num_timesteps, approx_kl, clip_fraction], read from SB3's logger when the next
+    rollout starts (train() records them there; TensorBoard only gets them one rollout later). A recovery reloads the
+    history of the checkpoint it resumes, so no update is lost at the boundary (Sol r2 finding 2). With a Spectral
+    `layer` (shop04), its sidecar ppo_<milestone>_steps.layer.json (the nudge counters) is written after the zip and
+    before the .json, so every finished checkpoint has one (shop04 plan section 10 item 4)."""
+    from stable_baselines3.common.callbacks import BaseCallback
+
+    class MilestoneCheckpoint(BaseCallback):
+        def _on_training_start(self) -> None:
+            self.next = anchor + ((self.num_timesteps - anchor) // every + 1) * every
+            save_dir.mkdir(parents=True, exist_ok=True)
+            prev = save_dir / f"ppo_{self.next - every}_steps.json"
+            self.history = json.loads(prev.read_text()).get("updates", []) if prev.exists() else []
+
+        def _on_rollout_start(self) -> None:
+            v = self.model.logger.name_to_value
+            n = int(getattr(self.model, "_n_updates", 0))
+            if "train/approx_kl" in v and (not self.history or self.history[-1][0] != n):
+                self.history.append([n, int(self.num_timesteps), float(v["train/approx_kl"]), float(v["train/clip_fraction"])])
+                self.history = self.history[-HEALTH_HISTORY:]
+
+        def _on_step(self) -> bool:
+            if self.num_timesteps >= self.next:
+                self.model.save(str(save_dir / f"ppo_{self.next}_steps"))
+                if layer is not None:
+                    import spectral_layer as sl
+                    sl.write_sidecar(layer, save_dir / f"ppo_{self.next}_steps.zip")
+                (save_dir / f"ppo_{self.next}_steps.json").write_text(
+                    json.dumps({"milestone": self.next, "num_timesteps": self.num_timesteps, "anchor": anchor,
+                                "updates": self.history}))
+                while self.next <= self.num_timesteps:
+                    self.next += every
+            return True
+
+    return MilestoneCheckpoint()
+
+
+def ckpt_to_prune(saves: list[int], complete: set[int], keep_latest: int, keep_every: int, anchor: int,
+                  keep_at: tuple = (), protect: set[int] = frozenset()) -> list[int]:
+    """--keep-ckpt (disk review, 17 Nov 2026): which saved checkpoints to remove. Only complete saves are ever removed
+    or counted. Keeps the newest `keep_latest` complete saves; for each threshold, the first complete save at or past
+    it, read from the saves on disk (SB3's CheckpointCallback names drift off round numbers and restart their spacing
+    on a resume, so no fixed interval is assumed); the thresholds are anchor + k * keep_every (k >= 1) and the steps
+    in `keep_at` (a plan's gates and readouts); and every step in `protect` (recovery sources the manifest names).
+    keep_latest 0 keeps all."""
+    if keep_latest <= 0:
+        return []
+    done = sorted(s for s in saves if s in complete)
+    if not done:
+        return []
+    keep = set(done[-keep_latest:]) | set(protect)
+    thresholds = set(keep_at)
+    if keep_every > 0:
+        thresholds |= set(range(anchor + keep_every, done[-1] + 1, keep_every))
+    for t in thresholds:
+        first = next((s for s in done if s >= t), None)
+        if first is not None:
+            keep.add(first)
+    return [s for s in done if s not in keep]
+
+
+def ckpt_complete(zip_path: Path, sidecar: bool) -> bool:
+    """A save is complete when its zip reads back whole and holds system_info.txt, the member SB3's
+    save_to_zip_file writes last (an interrupted save can close the archive with valid CRCs but missing members,
+    Sol review r2 finding 1), and, with `sidecar` (the milestone callback, which writes it last), its .json parses."""
+    import zipfile
+    try:
+        with zipfile.ZipFile(zip_path) as z:
+            if "system_info.txt" not in z.namelist() or z.testzip() is not None:
+                return False
+        if sidecar:
+            json.loads(zip_path.with_suffix(".json").read_text())
+        return True
+    except (OSError, ValueError, zipfile.BadZipFile):
+        return False
+
+
+def ckpt_prune_callback(save_dir: Path, keep_latest: int, keep_every: int, anchor: int, interval: int,
+                        sidecar: bool, keep_at: tuple = (), protect: set[int] = frozenset()):
+    """Runs after the checkpoint callback: removes the saves ckpt_to_prune names. A removed save's files go in the
+    order .json, .layer.json, .zip, so a half-removed save never looks complete."""
+    import re
+
+    from stable_baselines3.common.callbacks import BaseCallback
+    pat = re.compile(r"ppo_(\d+)_steps\.zip$")
+
+    class PruneCheckpoints(BaseCallback):
+        last = -interval                                # scan the folder twice per save interval, not every step
+        checked: dict = {}                              # step -> complete, so each zip is read back once
+
+        def _on_step(self) -> bool:
+            if self.num_timesteps - self.last < interval // 2 or not save_dir.exists():
+                return True
+            self.last = self.num_timesteps
+            saves = [int(m.group(1)) for f in save_dir.iterdir() if (m := pat.match(f.name))]
+            for st in saves:
+                if not self.checked.get(st):
+                    self.checked[st] = ckpt_complete(save_dir / f"ppo_{st}_steps.zip", sidecar)
+            complete = {st for st in saves if self.checked[st]}
+            for st in ckpt_to_prune(saves, complete, keep_latest, keep_every, anchor, keep_at, protect):
+                for suffix in (".json", ".layer.json", ".zip"):
+                    (save_dir / f"ppo_{st}_steps{suffix}").unlink(missing_ok=True)
+                self.checked.pop(st, None)
+            return True
+
+    return PruneCheckpoints()
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -213,7 +403,17 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--torch-threads", type=int, default=0, help="cap torch threads in the learner (0: torch default)")
     p.add_argument("--device", default="cpu", help="torch device for the learner (default cpu: SB3's 'auto' would pick the Linux box's GPU, "
                    "which measured no faster for this MLP and would split the history between CPU and CUDA numerics)")
+    p.add_argument("--keep-ckpt", type=int, default=argparse.SUPPRESS, metavar="N", help="keep only the newest N complete "
+                   "checkpoints plus the milestones below and the manifest's recovery sources (absent: keep every "
+                   "checkpoint, as before, and the manifest's args are unchanged; disk review 17 Nov 2026)")
+    p.add_argument("--keep-ckpt-every", type=int, default=argparse.SUPPRESS, help="with --keep-ckpt: also keep the first "
+                   "checkpoint at or past every multiple of this many steps from the start or warm-start anchor "
+                   "(default 1000000; 0 keeps none)")
+    p.add_argument("--keep-ckpt-at", type=int, nargs="+", default=argparse.SUPPRESS, help="with --keep-ckpt: also keep "
+                   "the first checkpoint at or past each of these steps (the plan's gates and readouts)")
     p.add_argument("--resume", default=None, help="continue from this checkpoint .zip up to --timesteps total (same run folder and TensorBoard log)")
+    p.add_argument("--init-from", default=None, help="warm start: a NEW run folder that starts from this checkpoint .zip (weights, optimizer, "
+                   "step counter), trained up to --timesteps total; the zip's sha256 goes in the manifest (first Rust campaign, shop03)")
     # run09 (training-process audit item 6): the network behind the menu head
     p.add_argument("--net-arch", type=int, nargs="+", default=None, help="hidden layer widths for both policy and value nets (SB3 default: 64 64)")
     p.add_argument("--activation", choices=["tanh", "relu"], default="tanh", help="hidden activation (SB3 default: tanh)")
@@ -222,6 +422,12 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--discard-menu", action="store_true", help="run10: per-slot discard values on the Discard actions (scripts/discard_menu.py); implies --honest-menu")
     p.add_argument("--discard-draws", type=int, default=6, help="draws per keep-set for the discard menu")
     p.add_argument("--actions", type=int, default=500, help="size of the flat action space (jackdaw MAX_ACTIONS; 640 stops the subsample past 500, audit item 1)")
+    p.add_argument("--native", action="store_true",
+                   help="native Rust env (balatro_native.NativeVecEnv; notes/decisions/rust_port/native_obs/build.md): the whole "
+                        "per-step env in Rust, bit-equal to the Python stack (G3-G9). Replaces --subproc/DummyVecEnv; only the "
+                        "honest-menu recipes (run07, run10, shop02/shop03 --shop-actions). Mac only: Linux stays off this route "
+                        "until the libm check G6 has run there")
+    p.add_argument("--native-threads", type=int, default=0, help="--native: threads stepping the envs (0: min(n_envs, 4))")
     p.add_argument("--seed-in-prefix", action="store_true", help="deal each training seed its own games (seed prefix TRAIN<seed>x<worker>; audit item 9)")
     p.add_argument("--shop-actions", action="store_true", help="shop02 smoke: add obs shop_actions (scripts/shop_view.py) for a "
                    "ShopHeadPolicy model given by --resume (shop01b)")
@@ -231,14 +437,146 @@ def build_parser() -> argparse.ArgumentParser:
                    "and the value branch (hand play stays the zip's bit for bit); pass it again on every resume")
     p.add_argument("--resume-lr", type=float, default=None, help="with --resume: train at this lr (default: the zip's; --lr is ignored on resume)")
     p.add_argument("--resume-ent-coef", type=float, default=None, help="with --resume: this entropy coefficient (default: the zip's)")
+    # shop04 (notes/decisions/shop04_plan.md): the Spectral layer around the native vector (scripts/spectral_layer.py)
+    p.add_argument("--spectral-nudge", type=float, default=0.0, help="shop04s: share of training games in which every "
+                   "affordable Spectral pack is opened for the agent (0: off); needs --native")
+    p.add_argument("--pack-rules", action="store_true", help="shop04s: The Soul from any pack and Black Hole from a "
+                   "Celestial pack are taken when legal; needs --native")
+    # shop05 (notes/decisions/shop05_plan.md section 2): the AM search rule in the training mask
+    p.add_argument("--am-rule", action="store_true", help="shop05m: in Ante 4-7 shops, while dollars - reroll price >= 25, "
+                   "NextRound is masked for up to 5 actions per visit (scripts/shop_search_rule.py); needs --native")
+    # shop08 (notes/decisions/shop08_plan.md 3.2): agent SwapJokersLeft in the shop, capped per visit, the SWAP column
+    p.add_argument("--shop-swaps", action="store_true", help="shop08r: SwapJokersLeft legal in the shop (index < 32, at most "
+                   "10 agent swaps per visit, scripts/shop_swap_rule.py) and a 63rd SWAP column in obs shop_actions; needs "
+                   "--native and --shop-actions; a flag-on mask that fails closed halts the run")
+    # shop09 (notes/decisions/shop09_plan.md sections 2, 5): obs v2, the public view, on the native route
+    p.add_argument("--obs-version", choices=("v1", "v2"), default=argparse.SUPPRESS,
+                   help="shop09: v2 = the public observation (native public.rs, the mirror of scripts/public_view.py) and the "
+                   "S9 table seed at every reset; needs --native. Default v1 (absent from args, so v1 manifests are unchanged)")
+    # shop12 (scripts/lh_teacher.py): LH v2 labels as an auxiliary imitation loss after every PPO update; never a reward
+    # term. Absent from args unless given, so plain manifests are unchanged and the plain trainer runs as before.
+    p.add_argument("--teacher-labels", nargs="+", default=argparse.SUPPRESS, help="shop12: label folders from lh_teacher.py record")
+    p.add_argument("--teacher-coef", type=float, default=argparse.SUPPRESS, help="shop12: weight of the imitation loss (default 1.0)")
+    p.add_argument("--teacher-steps", type=int, default=argparse.SUPPRESS, help="shop12: imitation steps per PPO update (default 1)")
+    p.add_argument("--teacher-batch", type=int, default=argparse.SUPPRESS, help="shop12: labels per imitation step (default 256)")
+    p.add_argument("--teacher-target", choices=("v1", "v2"), default=argparse.SUPPRESS,
+                   help="shop18: the imitation target, v2 = exact slots the network can see (lh_teacher.teacher_nll_v2); "
+                   "absent = v1 (shop12's loss, and the manifest stays shop12's)")
+    # shop13 (scripts/late_starts.py): late-game training starts by deterministic replay of a bank of Ante 4+ states of
+    # training-only deals; never a reward term. Absent from args unless given (plain manifests and the plain trainer unchanged).
+    p.add_argument("--late-starts", default=argparse.SUPPRESS, help="shop13: bank folder from late_starts.py record (needs --native, v2)")
+    p.add_argument("--late-frac", type=float, default=argparse.SUPPRESS, help="shop13: share of training games started late (default 0.5)")
+    # shop19 (notes/decisions/rust_port/shop19_plan.md section 2): the training-deal stream apart from --seed. Absent from
+    # args unless given, so every earlier manifest and argument list is unchanged.
+    p.add_argument("--deal-seed", type=int, default=argparse.SUPPRESS, help="shop19: with --seed-in-prefix, deal prefix "
+                   "TRAIN<deal-seed>x<worker> instead of TRAIN<seed>x<worker> (absent: --seed's)")
+    # shop19 (Sol plan r1): MaskablePPO.load restores the zip's own `seed` and seeds torch, numpy and the vector env from
+    # it, so --seed never reached a continued model. --reseed makes the load use --seed instead. Absent from args unless
+    # given (legacy argument lists, manifests and trajectories unchanged).
+    p.add_argument("--reseed", action="store_true", default=argparse.SUPPRESS, help="shop19: with --init-from/--resume, "
+                   "seed the loaded model (torch, numpy, the vector env) from --seed, not from the zip's saved seed")
     return p
 
 
+def reseeded(args) -> bool:
+    return bool(getattr(args, "reseed", False))
+
+
+def check_resume_reseed(p, args, old_manifest: dict) -> None:
+    """shop19: a --resume keeps the first launch's --reseed (present in both or in neither)."""
+    old_args = old_manifest.get("args") or {}
+    was = bool(old_args.get("reseed", False))
+    if was != reseeded(args):
+        p.error(f"--resume: the run was launched with reseed {was}; this command has {reseeded(args)}")
+    if not was:
+        return
+    first = (old_manifest.get("effective") or {}).get("seed", old_args.get("seed"))
+    if args.seed != first:                     # Sol plan r2: the reseeded PPO seed and the deal prefix stay the first launch's
+        p.error(f"--resume: the run was reseeded with seed {first}; this command has --seed {args.seed}")
+    old_prefix = deal_prefix(argparse.Namespace(**{k: old_args[k] for k in ("seed", "seed_in_prefix", "deal_seed") if k in old_args}))
+    if deal_prefix(args) != old_prefix:
+        p.error(f"--resume: the run trained on deal prefix {old_prefix}; this command would play {deal_prefix(args)}")
+
+
+def deal_prefix(args) -> str:
+    """The training-deal prefix of env i (`f"{prefix}{i}"`): TRAIN<deal seed>x with --seed-in-prefix (shop19: --deal-seed
+    when given, else --seed), else TRAIN."""
+    if not args.seed_in_prefix:
+        return "TRAIN"
+    return f"TRAIN{getattr(args, 'deal_seed', args.seed)}x"
+
+
+def check_resume_deal_seed(p, args, old_manifest: dict) -> None:
+    """shop19: a --resume keeps the first launch's --deal-seed exactly, or its absence (refused before anything is written)."""
+    was = (old_manifest.get("args") or {}).get("deal_seed")
+    now = getattr(args, "deal_seed", None)
+    if was != now:
+        p.error(f"--resume: the run was launched with deal seed {was} (None = absent); this command has {now}")
+
+
 def check_args(p: argparse.ArgumentParser, args) -> None:
-    if (args.freeze_trunk or args.resume_lr is not None or args.resume_ent_coef is not None) and not args.resume:
-        p.error("--freeze-trunk, --resume-lr and --resume-ent-coef need --resume")
+    if (hasattr(args, "keep_ckpt_every") or hasattr(args, "keep_ckpt_at")) and not hasattr(args, "keep_ckpt"):
+        p.error("--keep-ckpt-every and --keep-ckpt-at need --keep-ckpt")
+    if getattr(args, "keep_ckpt", 1) < 1:
+        p.error("--keep-ckpt needs N >= 1 (leave it out to keep every checkpoint)")
+    if hasattr(args, "deal_seed") and not args.seed_in_prefix:
+        p.error("--deal-seed needs --seed-in-prefix (it sets the TRAIN<n>x prefix)")
+    if reseeded(args) and not (args.resume or args.init_from):
+        p.error("--reseed needs --init-from or --resume (a new model is seeded from --seed already)")
+    if hasattr(args, "late_frac") and not hasattr(args, "late_starts"):
+        p.error("--late-frac needs --late-starts")
+    if hasattr(args, "late_starts"):
+        if not args.native or obs_version(args) != "v2":
+            p.error("--late-starts needs --native and --obs-version v2 (replay is exact only with the S9 table seed)")
+        if args.spectral_nudge or args.pack_rules or args.am_rule or args.shop_swaps:
+            p.error("--late-starts is not combined with the other layers (shop13 changes one thing)")
+        if not 0.0 < getattr(args, "late_frac", 0.5) <= 1.0:
+            p.error("--late-frac is a probability in (0, 1]")
+    teacher = [f for f in ("teacher_coef", "teacher_steps", "teacher_batch", "teacher_target") if hasattr(args, f)]
+    if teacher and not hasattr(args, "teacher_labels"):
+        p.error("--teacher-coef/-steps/-batch/-target need --teacher-labels")
+    if hasattr(args, "teacher_labels") and not (args.resume or args.init_from):
+        p.error("--teacher-labels needs --init-from or --resume (shop12 continues trained copies)")
+    if args.native:
+        bad = [f for f, on in (("--raw", args.raw), ("--legacy-encoding", args.legacy_encoding), ("--hand-features", args.hand_features),
+                                ("--scored-menu", args.scored_menu), ("--shop C", args.shop != "none"), ("--shop-pool", bool(args.shop_pool)))
+               if on]
+        if bad:
+            p.error(f"--native ports only the honest-menu recipes; not with {', '.join(bad)}")
+        if not (args.honest_menu or args.discard_menu):
+            p.error("--native needs --honest-menu or --discard-menu (the run07/run10/shop03 recipes)")
+    if (args.spectral_nudge or args.pack_rules) and not args.native:
+        p.error("--spectral-nudge and --pack-rules wrap the native vector: they need --native")
+    if args.am_rule and not args.native:
+        p.error("--am-rule wraps the native vector: it needs --native")
+    if args.am_rule and (args.spectral_nudge or args.pack_rules):
+        p.error("--am-rule and the Spectral layer are not combined (shop05 drops the Spectral arm)")
+    if args.shop_swaps and not (args.native and args.shop_actions):
+        p.error("--shop-swaps needs --native and --shop-actions (the rule and the SWAP column live there)")
+    if args.shop_swaps and (args.am_rule or args.spectral_nudge or args.pack_rules):
+        p.error("--shop-swaps is not combined with --am-rule or the Spectral layer (shop08 changes one thing)")
+    if obs_version(args) == "v2" and not args.native:
+        p.error("--obs-version v2 needs --native (the Python training stack is not wired for v2)")
+    if not 0.0 <= args.spectral_nudge <= 1.0:
+        p.error("--spectral-nudge is a probability")
+    if args.resume and args.init_from:
+        p.error("--resume (crash recovery, same run folder) and --init-from (warm start, new run folder) exclude each other")
+    if (args.freeze_trunk or args.resume_lr is not None or args.resume_ent_coef is not None) and not (args.resume or args.init_from):
+        p.error("--freeze-trunk, --resume-lr and --resume-ent-coef need --resume or --init-from")
     if args.freeze_trunk and not args.shop_actions:
         p.error("--freeze-trunk is for a ShopHeadPolicy model: it needs --shop-actions")
+
+
+def output_dir(args, root=None):
+    """The run folder: `--resume` continues in an existing one (a mistyped name fails: Stage 1 Q-R3); a new run and a
+    `--init-from` warm start make a new one and refuse an existing folder."""
+    from balatro_wrappers import RUNS_ROOT, run_dir
+    return run_dir(args.run_name, root if root is not None else RUNS_ROOT, resume=bool(args.resume))
+
+
+def zip_sha256(path) -> str:
+    import hashlib
+    return hashlib.sha256(Path(path).read_bytes()).hexdigest()
 
 
 VALUE_BRANCH = ("mlp_extractor.value_net.", "value_net.")
@@ -286,6 +624,81 @@ def policy_kwargs_of(args) -> dict:
     return kw
 
 
+def obs_version(args) -> str:
+    """shop09: the run's obs version. `--obs-version` defaults to argparse.SUPPRESS, so a run that does not pass it has
+    no `obs_version` in `vars(args)` and its manifest stays byte-for-byte as before (v1 by absence)."""
+    return getattr(args, "obs_version", "v1")
+
+
+def check_resume_teacher(p, args, old_manifest: dict) -> None:
+    """shop12 (Sol plan r1 finding 4): a recovery keeps the first launch's teacher exactly (labels digest, coef, steps,
+    batch) or its absence; refused before anything is written."""
+    first = (old_manifest.get("teacher") or [None])[0]
+    has = hasattr(args, "teacher_labels")
+    if first is None and not has:
+        return
+    if first is None or not has:
+        p.error("--resume: the teacher flags must match the first launch (present in both or in neither)")
+    import lh_teacher
+    now = {"digest": lh_teacher.labels_digest(args.teacher_labels), **teacher_settings(args)}
+    bad = {k: (first[k], now[k]) for k in now if first[k] != now[k]}
+    if teacher_target(first) != getattr(args, "teacher_target", "v1"):        # shop18: the target is pinned too
+        bad["target"] = (teacher_target(first), getattr(args, "teacher_target", "v1"))
+    if bad:
+        p.error(f"--resume: teacher settings differ from the first launch: {bad}")
+
+
+def teacher_target(entry: dict) -> str:
+    """shop18: a manifest teacher entry's target; an entry without one (shop12, or no --teacher-target) is v1."""
+    return entry.get("target", "v1")
+
+
+def teacher_settings(args) -> dict:
+    import lh_teacher
+    return {"coef": getattr(args, "teacher_coef", lh_teacher.DEFAULT_COEF), "steps": getattr(args, "teacher_steps", lh_teacher.DEFAULT_STEPS),
+            "batch": getattr(args, "teacher_batch", lh_teacher.DEFAULT_BATCH)}
+
+
+def check_resume_obs_version(p, args, old_manifest: dict) -> None:
+    """shop09: a --resume keeps the obs version the run was launched with (v1 by absence from the first manifest)."""
+    was = (old_manifest.get("args") or {}).get("obs_version", "v1")
+    if was != obs_version(args):
+        p.error(f"--resume: the run was launched with obs version {was}; pass --obs-version {was} (now {obs_version(args)})")
+
+
+def native_vec_env(args, prefix: str):
+    """--native: the training vector (`native_vec_env.NativeVecEnv`), `obs_version` forwarded (v1 passes nothing new)."""
+    from native_vec_env import NativeVecEnv
+    kw = {} if obs_version(args) == "v1" else {"obs_version": obs_version(args)}
+    return NativeVecEnv([f"{prefix}{i}" for i in range(args.n_envs)], honest_menu=True, discard_menu=args.discard_menu,
+                        actions=args.actions, max_steps=args.max_steps, discard_draws=args.discard_draws,
+                        threads=args.native_threads or min(args.n_envs, 4), shop_actions=args.shop_actions,
+                        shop_swaps=args.shop_swaps, **kw)
+
+
+def native_provenance(args) -> dict:
+    """--native: what the env ran on: the balatro_native module (its file sha256), the repository commit and the tree
+    hash of native/ it was built from (and whether native/ has local changes), and the jackdaw source commit the crate
+    is pinned to (cb107f4 = v0.2.3 + score API 597d581, native/fetch_jackdaw.sh)."""
+    import hashlib
+    import subprocess
+
+    import balatro_native as bn
+    from balatro_native import _native
+    run = lambda *cmd: subprocess.run(cmd, capture_output=True, text=True).stdout.strip()  # noqa: E731
+    prov = {"route": "native", "module_version": bn.__version__, "module_sha256": hashlib.sha256(Path(_native.__file__).read_bytes()).hexdigest(),
+            "repo_commit": run("git", "rev-parse", "HEAD") or None, "native_tree": run("git", "rev-parse", "HEAD:native") or None,
+            "native_dirty": bool(run("git", "status", "--porcelain", "native")), "jackdaw_source_commit": bn.JACKDAW_SHA,
+            "threads": args.native_threads or min(args.n_envs, 4)}
+    if obs_version(args) != "v1":                  # shop09 plan 5: versions in identity only for v2 (v1 by absence)
+        import public_view as pv                   # the v2 digest binds the Python and native v2 sources (plan 5)
+        if not (hasattr(_native, "OBS_V2_VERSION") and int(_native.S9_SEED) == pv.S9_SEED):
+            raise SystemExit("--obs-version v2: the balatro_native module has no obs v2 (rebuild it from this commit)")
+        prov.update(obs_version=obs_version(args), obs_v2_version=int(_native.OBS_V2_VERSION), s9_seed=int(_native.S9_SEED),
+                    v2_digest=pv.digest())
+    return prov
+
+
 def run_manifest(args) -> dict:
     """What this run was made with, next to the model (training-process audit, 19 Oct 2026): the flags,
     the git and jackdaw commits, and the things that change the trajectory without being flags: device,
@@ -297,14 +710,22 @@ def run_manifest(args) -> dict:
 
     import torch
 
+    from balatro_wrappers import engine_provenance
     from reevaluate import jackdaw_commit
     run = lambda *cmd: subprocess.run(cmd, capture_output=True, text=True).stdout.strip()  # noqa: E731
     m = {"args": vars(args), "git_commit": run("git", "rev-parse", "HEAD"),
-         "scripts_dirty": bool(run("git", "status", "--porcelain", "scripts")), "jackdaw_commit": jackdaw_commit(),
+         "scripts_dirty": bool(run("git", "status", "--porcelain", "scripts")), "jackdaw_commit": jackdaw_commit(), "engine": engine_provenance(),
          "device": args.device, "torch_threads": args.torch_threads or torch.get_num_threads(),
-         "vec_env": "SubprocVecEnv" if args.subproc else "DummyVecEnv",
+         "vec_env": "NativeVecEnv" if getattr(args, "native", False) else ("SubprocVecEnv" if args.subproc else "DummyVecEnv"),
          "fast_enum": os.environ.get("BALATRO_FAST_ENUM", "1") not in ("", "0"),
          "torch": torch.__version__, "python": platform.python_version(), "platform": platform.platform()}
+    import balatro_wrappers as bw                      # shop05: the crash guard version the env applies
+    m["bell_guard"] = bw.BELL_GUARD_VERSION if bw.BELL_GUARD else 0
+    if getattr(args, "native", False):                # the native route applies the module's own guard
+        import balatro_native as bn
+        m["bell_guard"] = int(getattr(bn, "BELL_GUARD_VERSION", 0))
+    if getattr(args, "native", False):                # the native route: crate commit and jackdaw source, not the wheel
+        m["engine"] = native_provenance(args)
     if args.shop != "none":                            # pin the training shop on disk next to the model
         from dataclasses import asdict
 
@@ -322,8 +743,7 @@ def main() -> None:
     args = p.parse_args()
     check_args(p, args)
 
-    out = Path("runs") / args.run_name
-    out.mkdir(parents=True, exist_ok=True)
+    out = output_dir(args)  # runs/jackdaw_<version>/<name>/: --resume needs it, a new run or --init-from refuses it
 
     # Wrapped (default): our reward + idle masking; jackdaw's own reward is ignored.
     # Raw: jackdaw's env untouched, with its shaped (or sparse) reward.
@@ -335,31 +755,86 @@ def main() -> None:
     fns = [make_env(i, not args.no_shaping, args.max_steps, wrapped=not args.raw, full_combos=not args.legacy_encoding, hand_features=args.hand_features,
                     scored_menu=args.scored_menu, honest_menu=args.honest_menu, shop=args.shop, shop_pool=args.shop_pool,
                     discard_menu=args.discard_menu, discard_draws=args.discard_draws, actions=args.actions,
-                    seed_prefix=f"TRAIN{args.seed}x" if args.seed_in_prefix else "TRAIN", shop_actions=args.shop_actions)
+                    seed_prefix=deal_prefix(args), shop_actions=args.shop_actions)
            for i in range(args.n_envs)]
     if args.shop_actions and args.shop != "none":
         p.error("--shop-actions is for a policy that plays its own shop; --shop C takes the shop phases")
     if args.shop_pool and not args.subproc:
         p.error("--shop-pool needs --subproc (one pool per env worker)")
-    if args.subproc:
+    layer = None
+    if args.native:                                # the whole env in Rust (build.md); fns above are never called
+        env = native_vec_env(args, deal_prefix(args))
+        if args.spectral_nudge or args.pack_rules:
+            import spectral_layer as sl
+            env = layer = sl.SpectralLayer(env, nudge_p=args.spectral_nudge, pack_rules=args.pack_rules,
+                                           train_seed=args.seed, log_path=out / "spectral_layer.jsonl")
+            if args.resume:                        # the nudge counters of the checkpoint, before the first draw
+                sl.load_sidecar(layer, args.resume)
+        if args.am_rule:                           # per-visit counters only: a recovery restarts episodes, no sidecar
+            import shop_search_rule as sr
+            env = sr.SearchLayer(env)
+        if args.shop_swaps:                        # per-visit counters only: a recovery restarts episodes, no sidecar
+            import shop_swap_rule as ssr
+            env = ssr.SwapLayer(env)
+        if hasattr(args, "late_starts"):            # shop13: late-game starts by replay (scripts/late_starts.py)
+            import late_starts as ls
+            env = ls.LateStartLayer(env, args.late_starts, getattr(args, "late_frac", 0.5), args.seed,
+                                    out / "late_starts.jsonl", env_flags=ls.env_flags_of(args))
+    elif args.subproc:
         preload_forkserver()                       # SB3 picks forkserver where available (Linux and macOS)
         env = nondaemon_subproc_vec_env(fns) if args.shop_pool else SubprocVecEnv(fns)
     else:
         env = DummyVecEnv(fns)
     manifest = run_manifest(args)
+    if layer is not None:
+        import spectral_layer as sl
+        manifest["spectral_layer"] = {**layer.config(), "module_sha256": zip_sha256(Path(sl.__file__))}
+    if args.am_rule:
+        import shop_search_rule as sr
+        manifest["search_layer"] = {**sr.CONFIG, "module_sha256": zip_sha256(Path(sr.__file__))}
+    if args.shop_swaps:
+        from balatro_native import _native as bn      # the swap constants live in the extension (not re-exported)
+        import shop_swap_rule as ssr
+        manifest["swap_layer"] = {**ssr.CONFIG, "module_sha256": zip_sha256(Path(ssr.__file__)),
+                                  "native_swap_rule_version": int(bn.SWAP_RULE_VERSION), "native_max_index": int(bn.SWAP_MAX_INDEX)}
+    if hasattr(args, "late_starts"):
+        manifest["late_starts"] = env.config()
+    old_manifest = None
+    if args.resume and (out / "manifest.json").exists():
+        old_manifest = json.loads((out / "manifest.json").read_text())   # kept: a recovery appends, never overwrites
+        check_resume_obs_version(p, args, old_manifest)
+        check_resume_teacher(p, args, old_manifest)
+        check_resume_deal_seed(p, args, old_manifest)
+        check_resume_reseed(p, args, old_manifest)
+    if args.init_from:
+        manifest["init_from"] = {"path": args.init_from, "sha256": zip_sha256(args.init_from)}
     if args.shop != "none" and not manifest["git_commit"]:
         p.error("--shop runs must be launched from the repository (the manifest pins the git commit)")
-    (out / "manifest.json").write_text(json.dumps(manifest, indent=2))
+    if old_manifest is None:
+        (out / "manifest.json").write_text(json.dumps(manifest, indent=2))
 
-    if args.resume:
+    start = args.resume or args.init_from
+    if start:
         overrides = {k: v for k, v in (("learning_rate", args.resume_lr), ("ent_coef", args.resume_ent_coef)) if v is not None}
-        model = load_for_resume(args.resume, env, device=args.device, freeze=args.freeze_trunk, tensorboard_log=str(out / "tb"),
+        if reseeded(args):                         # shop19: load's _setup_model seeds from this, not the zip's seed
+            overrides["seed"] = args.seed
+        model = load_for_resume(start, env, device=args.device, freeze=args.freeze_trunk, tensorboard_log=str(out / "tb"),
                                 verbose=1, **overrides)
         remaining = args.timesteps - model.num_timesteps
         manifest["effective"] = {"learning_rate": model.lr_schedule(1.0), "ent_coef": model.ent_coef, "freeze_trunk": args.freeze_trunk,
                                  "trainable": [n for n, q in model.policy.named_parameters() if q.requires_grad]}
+        if reseeded(args):
+            if model.seed != args.seed:
+                raise SystemExit(f"--reseed: the loaded model's seed is {model.seed}, not --seed {args.seed}")
+            manifest["effective"]["seed"] = model.seed
+        if args.init_from:
+            manifest["milestone_anchor"] = model.num_timesteps
+        if old_manifest is not None:              # crash recovery: the first launch's record stays; this one is appended
+            manifest["checkpoint"] = {"path": args.resume, "sha256": zip_sha256(args.resume), "num_timesteps": model.num_timesteps}
+            old_manifest.setdefault("recoveries", []).append(manifest)
+            manifest = old_manifest
         (out / "manifest.json").write_text(json.dumps(manifest, indent=2))
-        print(f"resuming from {args.resume} at {model.num_timesteps} steps; {remaining} to go; lr {model.lr_schedule(1.0)}, "
+        print(f"{'resuming' if args.resume else 'warm start'} from {start} at {model.num_timesteps} steps; {remaining} to go; lr {model.lr_schedule(1.0)}, "
               f"ent {model.ent_coef}, frozen trunk {args.freeze_trunk}")
     else:
         policy = "MultiInputPolicy"
@@ -382,15 +857,47 @@ def main() -> None:
             policy_kwargs=policy_kwargs_of(args) or None,
         )
         remaining = args.timesteps
+    if hasattr(args, "teacher_labels"):                  # shop12: the imitation step after every PPO update
+        import lh_teacher
+        ts = teacher_settings(args)
+        teach = lh_teacher.attach(model, args.teacher_labels, ts["coef"], ts["steps"], ts["batch"], args.seed, out / "teacher.jsonl",
+                                  target=getattr(args, "teacher_target", None))
+        first = (manifest.get("teacher") or [None])[0]
+        if first is not None and (any(first[k] != teach[k] for k in ("digest", "coef", "steps", "batch"))
+                                  or teacher_target(first) != teacher_target(teach)):
+            raise SystemExit(f"--teacher-*: a recovery must use the first launch's labels and settings ({first}), not {teach}")
+        if args.resume and first is None:
+            raise SystemExit("--teacher-labels on --resume of a run that trained without a teacher")
+        manifest.setdefault("teacher", []).append({**teach, "at": int(model.num_timesteps)})
+        (out / "manifest.json").write_text(json.dumps(manifest, indent=2))
+        print(f"teacher: {teach['n_train']} training labels, {teach['n_heldout']} held out, digest {teach['digest'][:12]}")
+    elif manifest.get("teacher"):
+        raise SystemExit("this run trained with a teacher: a recovery needs the same --teacher-* flags")
     callbacks = [
         stats_callback(dead_end_log=out / "dead_ends.jsonl"),
-        CheckpointCallback(save_freq=max(50_000 // args.n_envs, 1), save_path=str(out / "ckpt"), name_prefix="ppo"),
     ]
+    import os
+    if os.environ.get(DEAL_LOG_ENV):                         # shop19 smoke only: the deals played, beside the run
+        callbacks.append(deal_log_callback(out / "deal_names.txt", int(os.environ[DEAL_LOG_ENV])))
+    anchor = manifest.get("milestone_anchor")                # set by --init-from, kept through recoveries
+    callbacks.append(milestone_callback(out / "ckpt", anchor, layer=layer) if anchor is not None else
+                     CheckpointCallback(save_freq=max(50_000 // args.n_envs, 1), save_path=str(out / "ckpt"), name_prefix="ppo"))
+    if getattr(args, "keep_ckpt", 0):                        # opt-in retention, after the save of the same step
+        import re
+        interval = MILESTONE if anchor is not None else max(50_000 // args.n_envs, 1) * args.n_envs
+        sources = [r.get("checkpoint", {}).get("path") or "" for r in manifest.get("recoveries", [])] + [args.resume or ""]
+        protect = {int(m.group(1)) for x in sources if (m := re.search(r"ppo_(\d+)_steps\.zip$", x))}
+        callbacks.append(ckpt_prune_callback(out / "ckpt", args.keep_ckpt, getattr(args, "keep_ckpt_every", 1_000_000),
+                                             anchor or 0, interval, sidecar=anchor is not None,
+                                             keep_at=tuple(getattr(args, "keep_ckpt_at", ())), protect=protect))
     t0 = time.perf_counter()
     try:
-        model.learn(total_timesteps=remaining, callback=callbacks, tb_log_name="ppo", reset_num_timesteps=not args.resume)
+        model.learn(total_timesteps=remaining, callback=callbacks, tb_log_name="ppo", reset_num_timesteps=not start)
         dt = time.perf_counter() - t0
         model.save(str(out / "final"))
+        if layer is not None:
+            import spectral_layer as sl
+            sl.write_sidecar(layer, out / "final.zip")
     finally:
         # ends the workers and their hand pools, also after a crash: non-daemon workers would
         # otherwise keep a crashed run alive with no progress (run08 review, A1)

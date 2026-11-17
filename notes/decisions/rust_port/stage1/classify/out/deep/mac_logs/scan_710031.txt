@@ -1,0 +1,4 @@
+4 tapes, 1 with a first divergence, 0 with an unclassified difference: []
+4 tapes, 3 with a first divergence, 0 with an unclassified difference: []
+4 tapes, 3 with a first divergence, 0 with an unclassified difference: []
+4 tapes, 1 with a first divergence, 0 with an unclassified difference: []

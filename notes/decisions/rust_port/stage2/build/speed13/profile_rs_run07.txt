@@ -1,0 +1,27 @@
+         76099682 function calls (55674502 primitive calls) in 23.122 seconds
+
+   Ordered by: internal time
+   List reduced from 325 to 18 due to restriction <18>
+
+   ncalls  tottime  percall  cumtime  percall filename:lineno(function)
+13918257/24931    6.258    0.000    8.341    0.000 /home/lostcase/.cache/jdvenvs/py-rust023/lib/python3.13/site-packages/jackdaw/core/game.py:59(_from_json)
+6522744/2384    3.551    0.000    5.032    0.002 /home/lostcase/.cache/jdvenvs/py-rust023/lib/python3.13/site-packages/jackdaw/core/game.py:49(_to_json)
+ 45361214    3.249    0.000    3.249    0.000 {built-in method builtins.isinstance}
+     2384    1.652    0.001    1.652    0.001 {method 'replace_state' of 'jackdaw._core.Game' objects}
+     2725    1.534    0.001    1.534    0.001 {method 'snapshot' of 'jackdaw._core.Game' objects}
+    27933    1.524    0.000    1.524    0.000 /home/lostcase/.local/share/uv/python/cpython-3.13.16-linux-x86_64-gnu/lib/python3.13/json/decoder.py:351(raw_decode)
+    22206    0.970    0.000    0.970    0.000 {method 'view' of 'jackdaw._core.Game' objects}
+    16409    0.629    0.000    0.629    0.000 /home/lostcase/.local/share/uv/python/cpython-3.13.16-linux-x86_64-gnu/lib/python3.13/json/encoder.py:207(iterencode)
+   135054    0.528    0.000    1.072    0.000 /home/lostcase/.cache/jdvenvs/py-rust023/lib/python3.13/site-packages/jackdaw/core/views.py:48(from_snapshot)
+  2711506    0.281    0.000    0.281    0.000 {method 'get' of 'dict' objects}
+  2259567    0.216    0.000    0.216    0.000 {method 'items' of 'dict' objects}
+    38846    0.137    0.000    0.274    0.000 /home/lostcase/.t3/worktrees/balatro_rl/jackdaw-rust-upgrade/scripts/rust_view.py:103(adapt)
+     3334    0.134    0.000    0.156    0.000 /home/lostcase/.t3/worktrees/balatro_rl/jackdaw-rust-upgrade/scripts/honest_view.py:131(compute_honest_menus)
+  1690482    0.125    0.000    0.125    0.000 {built-in method builtins.len}
+     3334    0.097    0.000    0.163    0.000 /home/lostcase/.t3/worktrees/balatro_rl/jackdaw-rust-upgrade/scripts/hand_features.py:114(deck_features)
+     2383    0.087    0.000    0.185    0.000 /home/lostcase/.t3/worktrees/balatro_rl/jackdaw-rust-upgrade/scripts/hand_combos.py:24(structural_combos)
+    14025    0.085    0.000    0.085    0.000 {method 'step' of 'jackdaw._core.Game' objects}
+     3334    0.079    0.000   21.846    0.007 /home/lostcase/.t3/worktrees/balatro_rl/jackdaw-rust-upgrade/scripts/hand_features.py:319(_augment_honest)
+
+
+

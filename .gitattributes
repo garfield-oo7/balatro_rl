@@ -1,0 +1,2 @@
+# Recorder CSVs (blind_recorder.py output): large, machine-written; no line diffs (owner round 9 Q5)
+data/*/shop_baseline/**/*.csv -diff linguist-generated

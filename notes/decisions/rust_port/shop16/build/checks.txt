@@ -1,0 +1,17 @@
+Minimum tests on the Mac at 7809351 (final code), ~/jru/venvs/py-rust023, OMP_NUM_THREADS=1:
+pytest -q tests/test_shop14.py tests/test_shop15.py tests/test_shop16.py
+......................................................                   [100%]
+54 passed in 1.92s
+real 2.17
+user 1.98
+sys 0.11
+
+Calibration reproduces shop15's calibration cells (~/jru/shop15_work/cal_out/cal/results.json): AO and FSAO x shop13c_s1-s3, rows, blind stream and oh_log all EQUAL (6 of 6).
+Dry runs (scratch ~/jru/shop16_work, not panel): verify-pins PASS; expected wrote 6 cells (E16 sha256 6b03112c6f2a8ec4...); readout assemble/text on the calibration results (OHAO := AO) ran to the end.
+
+After the advisor's review (built-in advisor, Fable), at f0c75751:
+- test_shop16 now also pins Stone marking on a real snapshot: fresh first shop + debug_add("H_K", m_stone) -> (53 cards, 4 Kings), Baron not fit; + "S_K" -> (54, 5), Baron fits.
+- pytest -q tests/test_shop15.py tests/test_shop16.py tests/test_shop06_recorder.py tests/test_shop11.py (the files that enumerate rsp.STREAMS / arm_streams): 56 passed, 11 skipped (all skips: "no shop04c_s1 model in runs/", pre-existing).
+- Deck count on real runs: the 27 owner tests of the calibration (OSAO, 3 copies, 900000-900099) all read (52 cards, 4 Kings, 0 pending): Flower Pot 15, Baron 12. The 52/4 fresh-game pin itself is unit-test only (3 builder seeds); the smoke had no owner test.
+- rust_shop_panel.record on the calibration's shop13c_s1 OSAO job into a scratch folder (~/jru/shop16_work/s16rec_*): writes oh_owner.csv (10 rows) beside oh_log.csv; nothing written under data/.
+- Not yet executed on real inputs (first run at the panel): validity, record via shop16_check, load_shop15, readout's input binding.

@@ -1,0 +1,5 @@
+2026-11-15T18:36:44Z start head=7e1412b7 dirty=0
+2026-11-15T18:38:24Z pytest exit=0 34 passed in 99.52s (0:01:39) (real 99.89)
+2026-11-15T18:38:25Z pins copies 1-3: pins: PASS
+2026-11-15T18:38:25Z prefix probe LH2AO vs LH2AOa4only on 933000..933093: failures 0; 'ended_before_ante4': 8 'ended_before_ante4': 12 'ended_before_ante4': 12 
+2026-11-15T18:41:53Z pipeline smoke exit=0 wall 208 s; its last line: Z ALLDONE

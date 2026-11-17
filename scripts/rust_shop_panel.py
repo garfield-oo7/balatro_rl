@@ -1,0 +1,670 @@
+"""The scripted-shop panel driver on jackdaw 0.2.3: the "+ C" rows and arm A's own-shop events (first Rust campaign,
+plan step 8). The port of 42404f6's `scripted_shop.py` command line (`run_job`, `--chunks`, the resumable `--out`
+checkpoint, `summarize`, `--record`, the arm A check) over builder A's `rust_scripted_shop.play_seed`.
+
+    rust_shop_panel.py --agents ft01_s1@1M shop03_s1 --arms A C [--seeds N] [--seed-offset O] [--workers W]
+                       [--worker-threads 1] [--chunks K] [--out DIR] [--record --entry "entry 44"]
+    rust_shop_panel.py --agents ... --arms ... --record --record-from DIR/results.json [--export-arm-a] [--entry E]
+                       (shop09: record a finished, validated run without playing or rewriting its results.json)
+
+- Agents come from `reevaluate.ROWS` (greedy rows): the model path and the evaluate.make_env flags the plain rows use,
+  so arm A is the same game as the plain row and can be checked against it.
+- Arm A: the model plays its own shop; a harness check (it must reproduce the agent's recorded plain row in
+  data/jackdaw_<version>/per_seed.csv when --record is given). Arm C: shop C plays the shop phases, the model the rest;
+  recorded as `<agent>+shopC`.
+- Hand-phase events (shop03 round 4 Q5, the Spectral guard): `HandEventWrapper` also logs SellJoker and UseConsumable
+  taken during `selecting_hand` (key of the sold joker or the used consumable), which `play_seed` (shop phases only)
+  does not. It reads the state and passes every call through unchanged.
+- Crash capture (shop04 plan R5): `crash_capture.CrashCaptureWrapper` sits under `HandEventWrapper`; on a refused
+  action it writes a capture file and the original exception continues (no behaviour change).
+- The default seed range is the panel (100000-100299): run it only under a pre-registration. Tests use 796xxx.
+- Per-blind recorder (shop06 plan section 2, G1): `blind_recorder.BlindRecorder` sits under `HandEventWrapper` in
+  every arm; its streams (`blinds`, `hands`, `game_end`) and arm AF's (`af_changes`, `af_sales`) are written to the
+  JSONL checkpoint, merged across chunks and exported as CSVs. The recorder's schema version (and AF's rule config) is in
+  the cache identity, and a cached line without the streams is refused. `record()` never overwrites an existing
+  shop_baseline folder unless `--overwrite` is given; `--ownshop-name` names arm A's folder (G1: `+ownshopG1`).
+- Manifest-bound identity (shop10, plan section 3 "Registry"): `identity()` refuses (SystemExit) a model of a run in
+  `reevaluate.MANIFEST_BOUND_RUNS` (shop10v) unless `reevaluate.TRAINED_OBS_VERSION` registers its trained obs
+  version and the training manifest beside the model records the same version (launch and every recovery, args and
+  engine agreeing). A missing or unreadable manifest refuses too. Other models read no manifest; nothing is added to
+  the identity.
+- Not ported: `--pilot`, `--versus`, the stage-2 report; the shop recipes' verdicts use logs/shop01c_primary.py.
+"""
+from __future__ import annotations
+
+import argparse
+import csv
+import json
+import math
+import os
+import sys
+import time
+from collections import Counter
+from concurrent.futures import ProcessPoolExecutor
+from dataclasses import asdict
+from pathlib import Path
+
+import gymnasium as gym
+import numpy as np
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "scripts"))
+
+PANEL = dict(seeds=300, offset=100_000)
+SELL_JOKER, USE_CONSUMABLE = 9, 11
+HAND_PHASE_TYPES = {SELL_JOKER: "SellJoker", USE_CONSUMABLE: "UseConsumable"}
+
+
+class HandEventWrapper(gym.Wrapper):
+    """Logs SellJoker / UseConsumable taken in `selecting_hand` into `self.events` (a list the caller resets per game);
+    every call passes through unchanged (the identity test plays arm A with and without it)."""
+
+    def __init__(self, env: gym.Env) -> None:
+        super().__init__(env)
+        self.events: list[dict] = []
+        self.seed = None
+
+    def action_masks(self):
+        return self.env.action_masks()
+
+    def reset(self, **kw):
+        self.seed = kw.get("seed")
+        return self.env.reset(**kw)
+
+    def step(self, action):
+        from balatro_wrappers import run_wrapper_of
+        rw = run_wrapper_of(self.env)
+        if rw._phase() == "selecting_hand":  # noqa: SLF001
+            table = rw.action_table
+            fa = table[int(action)] if int(action) < len(table) else None
+            t = int(fa.action_type) if fa is not None else -1
+            if t in HAND_PHASE_TYPES:
+                g = rw.cache.game
+                pool = list(g.jokers) if t == SELL_JOKER else list(g.consumables)
+                e = fa.entity_target
+                card = pool[e] if e is not None and e < len(pool) else None
+                self.events.append({"seed": self.seed, "ante": int(g.ante), "phase": "selecting_hand",
+                                    "action": HAND_PHASE_TYPES[t], "key": getattr(card, "key", "") or getattr(card, "center_key", ""),
+                                    "edition": str(getattr(card, "edition", "") or ""), "dollars": int(g.dollars),
+                                    "boss": bool(g.blind.boss) if g.blind is not None else False})
+        return self.env.step(action)
+
+
+def agent_row(agent: str) -> tuple[str, dict]:
+    """(model path, evaluate.make_env flags) of an agent's greedy row in reevaluate.ROWS."""
+    import reevaluate
+    for a, path, mode, flags in reevaluate.ROWS:
+        if a == agent and mode == "greedy" and path is not None:
+            return path, dict(flags)
+    raise SystemExit(f"{agent}: no greedy row in reevaluate.ROWS")
+
+
+EVENT_COLUMNS = ("seed", "ante", "phase", "action", "key", "set", "cost", "dollars", "rule")
+HAND_EVENT_COLUMNS = ("seed", "ante", "phase", "action", "key", "edition", "dollars", "boss")
+AF_CHANGE_COLUMNS = ("seed", "step", "visit", "phase", "ante", "dollars", "base_action", "base_type", "base_key",
+                     "af_action", "af_type", "af_key", "removed")
+AF_SALE_COLUMNS = ("seed", "step", "visit", "sold", "n_jokers", "offers", "changed_step")
+RECORDER_STREAMS = ("blinds", "hands", "game_end")     # shop06 G1, every arm
+AF_STREAMS = ("af_changes", "af_sales")                 # shop06 AF (empty for other arms)
+AO_STREAMS = ("ao_log",)                                # shop07 AO only (written for arm AO alone)
+LH_STREAMS = ("lh_log",)                                # shop07 LH only (written for arm LH alone)
+SWAP_STREAMS = ("swap_log",)                            # shop08: agent swaps, every arm of a shop_swaps agent (swaps.csv)
+OH_STREAMS = ("oh_log",)                                # shop14 OH only (written for the oh-flag arms alone)
+OWNER_STREAMS = ("oh_owner_log",)                       # shop16 variant O only (written for oh="O" arms alone)
+RAO_STREAMS = ("rao_log", "rao_track")                  # shop21 R only (written for the rao-flag arms alone)
+STREAMS = ("events", "hand_events", "offers", *RECORDER_STREAMS, *AF_STREAMS, *AO_STREAMS, *LH_STREAMS, *SWAP_STREAMS,
+           *OH_STREAMS, *OWNER_STREAMS, *RAO_STREAMS)
+
+
+def arm_streams(arm: str, flags: dict | None = None) -> tuple[str, ...]:
+    """The streams one arm's games carry: the recorder's and AF's in every arm (shop06), AO's / LH's only in theirs, so
+    every earlier arm's checkpoint lines and CSVs stay as they were. shop08: a `shop_swaps` agent's games
+    also carry the agent-swap log, in every arm (flag-off agents' streams unchanged)."""
+    import rust_scripted_shop as rss
+    return (*RECORDER_STREAMS, *AF_STREAMS, *(AO_STREAMS if rss.ARMS[arm].get("ao") else ()),
+            *(LH_STREAMS if rss.ARMS[arm].get("lh") else ()), *(SWAP_STREAMS if (flags or {}).get("shop_swaps") else ()),
+            *(OH_STREAMS if rss.ARMS[arm].get("oh") else ()), *(OWNER_STREAMS if owner_arm(arm) else ()),
+            *(RAO_STREAMS if rss.ARMS[arm].get("rao") else ()))
+
+
+def owner_arm(arm: str) -> bool:
+    """shop16: an arm running OH variant O (its owner-test log is carried and written as oh_owner.csv)."""
+    import rust_scripted_shop as rss
+    v = rss.ARMS[arm].get("oh")
+    return isinstance(v, str) and v == "O"
+
+
+def training_run_dir(model_path: str, root: Path | None = None) -> Path:
+    """The training run folder of a model path: the zip's folder, or its parent for a `ckpt/` milestone checkpoint."""
+    p = Path(ROOT if root is None else root) / model_path
+    return p.parent.parent if p.parent.name == "ckpt" else p.parent
+
+
+def manifest_bound(model_path: str) -> bool:
+    """shop10: True when the model's run folder is `<run>_sK` for a run of reevaluate.MANIFEST_BOUND_RUNS (shop10v)."""
+    import re
+
+    import reevaluate
+    name = training_run_dir(model_path, Path("/")).name
+    return any(re.fullmatch(rf"{re.escape(r)}_s[0-9]+", name) for r in reevaluate.MANIFEST_BOUND_RUNS)
+
+
+def manifest_obs_version(model_path: str, root: Path | None = None) -> str:
+    """The obs version the training manifest beside the model records: `args.obs_version` (v1 by absence, as the trainer
+    writes it) and `engine.obs_version` (native provenance, v1 by absence) must agree, in the first launch and in every
+    recovery entry; a missing or unreadable manifest refuses (SystemExit)."""
+    mp = training_run_dir(model_path, root) / "manifest.json"
+    if not mp.exists():
+        raise SystemExit(f"{model_path}: no training manifest {mp} (shop10: a shop10v identity is bound to it)")
+    try:
+        m = json.loads(mp.read_text())
+    except (OSError, json.JSONDecodeError) as e:
+        raise SystemExit(f"{model_path}: training manifest {mp} unreadable ({e})") from None
+    seen = set()
+    for i, entry in enumerate([m, *(m.get("recoveries") or [])]):
+        a = (entry.get("args") or {}).get("obs_version", "v1")
+        e = (entry.get("engine") or {}).get("obs_version", "v1")
+        if a != e:
+            raise SystemExit(f"{model_path}: training manifest {'launch' if i == 0 else f'recovery {i}'} records "
+                             f"args.obs_version {a!r} but engine.obs_version {e!r}")
+        seen.add(a)
+    if len(seen) != 1:
+        raise SystemExit(f"{model_path}: training manifest records several obs versions {sorted(seen)}")
+    return seen.pop()
+
+
+def check_trained_version(model_path: str, root: Path | None = None) -> None:
+    """shop10 (plan section 3, Registry): for a manifest-bound run, the registry's trained version must exist and equal
+    the training manifest's obs_version; otherwise SystemExit. Other models: nothing is read."""
+    if not manifest_bound(model_path):
+        return
+    import reevaluate
+    want = reevaluate.TRAINED_OBS_VERSION.get(model_path)
+    if want is None:
+        raise SystemExit(f"{model_path}: no trained_obs_version registered (reevaluate.TRAINED_OBS_VERSION)")
+    got = manifest_obs_version(model_path, root)
+    if got != want:
+        raise SystemExit(f"{model_path}: the registry says trained on obs {want} but the training manifest says {got}")
+
+
+def identity(model_path: str, flags: dict, arm: str = "A") -> dict:
+    """What a cached game depends on besides the seed and the thresholds: the model file's sha256, the engine (wheel
+    and hash) and the evaluate.make_env flags; for an arm with pack rules (shop04's AS) also the rules' version and
+    configuration (shop04 plan R4). A checkpoint line is reused only when it matches (Sol r2 finding 3). shop10: a
+    shop10v model is refused unless its registry entry agrees with its training manifest (`check_trained_version`);
+    nothing is added to the identity."""
+    import hashlib
+
+    check_trained_version(model_path)
+    import rust_scripted_shop as rss
+    from balatro_wrappers import engine_provenance
+    eng = engine_provenance()
+    out = {"model_sha256": hashlib.sha256((ROOT / model_path).read_bytes()).hexdigest(),
+           "engine": {k: eng[k] for k in ("version", "wheel", "wheel_sha256")}, "flags": dict(sorted(flags.items()))}
+    if rss.ARMS[arm].get("pack_rules"):
+        import spectral_layer as sl
+        out["pack_rules"] = sl.RULES_CONFIG
+    import balatro_wrappers as bw
+    out["bell_guard"] = bw.BELL_GUARD_VERSION if bw.BELL_GUARD else 0     # shop05 crash guard, every arm
+    if rss.ARMS[arm].get("search"):
+        import shop_search_rule as sr
+        out["search"] = {"form": rss.ARMS[arm]["search"], **sr.CONFIG}
+    if rss.ARMS[arm].get("af"):
+        import fading_ban_rule as fbr
+        out["af"] = fbr.CONFIG
+    import blind_recorder as br
+    out["recorder"] = br.CONFIG                                          # shop06 G1, every arm
+    if rss.ARMS[arm].get("ao"):                                          # shop07 AO: rule version and value table
+        import joker_order_rule as jor
+        out["ao"] = jor.config()
+    if rss.ARMS[arm].get("lh"):                                          # shop07 LH: the full lookahead configuration
+        out["lh"] = rss.lh_config(arm)                                   # shop20: a variant arm carries its own
+    if rss.ARMS[arm].get("aov"):                                         # shop19 AOV (flag on only)
+        import voucher_rule as vr
+        out["aov"] = vr.CONFIG
+    if rss.ARMS[arm].get("lh_kind"):                                     # shop18 LHK (flag on only)
+        out["lh_kind"] = rss.LHK_CONFIG
+    if rss.ARMS[arm].get("lh_shadow"):                                   # shop18 AOS (flag on only)
+        out["lh_shadow"] = rss.LHS_CONFIG
+    if flags.get("shop_swaps"):                                         # shop08: the agent swap rule (flag on only)
+        import shop_swap_rule as ssr
+        out["swaps"] = ssr.CONFIG
+    if flags.get("obs_version", "v1") != "v1":                          # shop09: versions and digest, v2 identities only
+        import public_view as pv
+        import reevaluate
+        trained = reevaluate.TRAINED_OBS_VERSION.get(model_path)
+        if trained is None:
+            raise SystemExit(f"{model_path}: no trained_obs_version registered (reevaluate.TRAINED_OBS_VERSION)")
+        out["obs"] = {"eval_obs_version": flags["obs_version"], "trained_obs_version": trained,
+                      "v2_digest": pv.digest(), "exposure": True}
+    if rss.ARMS[arm].get("oh"):                                          # shop14 OH: lists, guards, sale rank
+        import owner_habits_rule as ohr
+        out["oh"] = ohr.config(rss.ARMS[arm]["oh"])                     # shop15: the variant's config (True = OH's)
+    if rss.ARMS[arm].get("rao"):                                         # shop21 R: margin, z, samples, reserve, classes
+        import replacement_rule as rao
+        out["rao"] = rao.config()
+    return out
+
+
+def run_job(job: tuple, ckpt: str | None = None, tag: str = "", offer_log: bool = False) -> dict:
+    """One (agent, arm) over a seed range, in order, on a fresh env. With `ckpt`, each finished game is appended to
+    <ckpt>/<agent>_<arm><tag>.jsonl and a restarted job skips the seeds already there (each game is seeded by its own
+    seed, so a resumed job gives the same rows)."""
+    agent, arm, n_seeds, offset, th = job
+    import rust_scripted_shop as rss
+    from crash_capture import CrashCaptureWrapper
+    from evaluate import make_env
+    from sb3_contrib import MaskablePPO
+    model_path, flags = agent_row(agent)
+    ident = identity(model_path, flags, arm)
+    if rss.ARMS[arm].get("rao"):                        # shop21: R plays only its frozen config (tests may change it)
+        import replacement_rule as rao
+        if rao.ACTIVE != rao.CONFIG:
+            raise SystemExit(f"{agent} {arm}: replacement_rule.ACTIVE {rao.ACTIVE} is not the frozen CONFIG")
+    import obs_version as ov
+    v2 = flags.get("obs_version", "v1") != "v1"
+    if rss.ARMS[arm].get("lh") == 2 and not v2:         # shop09 plan 3: LH v2 runs on obs v2 only (shop11: by flag)
+        raise SystemExit(f"{agent}: arm {arm} needs an obs v2 agent (+ov2)")
+    if v2 or ov.has_ov2(agent):                         # shop09: the name must match the provenance (obs_version.py)
+        ov.name_matches_provenance(agent, ident)
+    done: dict[int, dict] = {}
+    path = None
+    if ckpt:
+        path = Path(ckpt) / f"{agent}_{arm}{tag}.jsonl"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        if path.exists():
+            for line in open(path):
+                if line.strip():
+                    d = json.loads(line)
+                    if d.get("thresholds") == th and d.get("identity") == ident:
+                        if offer_log and "offers" not in d:
+                            raise SystemExit(f"{path}: cached games without the offer log; use a new --out")
+                        if any(k not in d for k in arm_streams(arm, flags)):
+                            raise SystemExit(f"{path}: cached games without the recorder streams; use a new --out")
+                        done[d["row"]["seed"]] = d
+                    elif d.get("thresholds") == th:
+                        raise SystemExit(f"{path}: cached games from another model, engine or flags; use a new --out")
+    model = MaskablePPO.load(str(ROOT / model_path), device="cpu")
+    from blind_recorder import BlindRecorder
+    base_env = make_env(**flags)
+    exposure = None
+    if v2:                                               # shop09: exposure counters and the shadow v1 (descriptive)
+        from obs_exposure import ExposureWrapper
+        base_env = exposure = ExposureWrapper(base_env)
+    rec = BlindRecorder(CrashCaptureWrapper(base_env, source=f"rust_shop_panel {agent} {arm}"))
+    env = HandEventWrapper(rec)
+    ctrl = rss.ShopController(arm, rss.Thresholds(**th))
+    rows, events, hand_events, offers = [], [], [], []
+    extra: dict[str, list] = {k: [] for k in arm_streams(arm, flags)}
+    t0 = time.perf_counter()
+    seconds = sum(d.get("seconds", 0.0) for d in done.values())
+    for k in range(n_seeds):
+        seed = offset + k
+        if seed in done:
+            rows.append(done[seed]["row"])
+            events += done[seed]["events"]
+            hand_events += done[seed].get("hand_events", [])
+            offers += done[seed].get("offers", [])
+            for k in extra:
+                extra[k] += done[seed][k]                 # present: checked when the cache was read
+            continue
+        t1, ev = time.perf_counter(), []
+        of = [] if offer_log else None
+        env.events = []
+        row = rss.play_seed(env, model, ctrl, seed, ev, offer_log=of)
+        if exposure is not None:
+            row.update(exposure.game_fields())
+        got = {**rec.streams(), **{k: row.pop(k, []) for k in arm_streams(arm, flags) if k not in RECORDER_STREAMS}}
+        rows.append(row)
+        events += ev
+        hand_events += env.events
+        offers += of or []
+        for k in extra:
+            extra[k] += got[k]
+        if path is not None:
+            with open(path, "a") as f:
+                f.write(json.dumps({"thresholds": th, "identity": ident, "row": rows[-1], "events": ev, "hand_events": env.events,
+                                    **({"offers": of} if offer_log else {}), **got, "seconds": time.perf_counter() - t1}) + "\n")
+    return {"agent": agent, "arm": arm, "model": model_path, "identity": ident, "rows": rows, "events": events, "hand_events": hand_events,
+            "offers": offers, "offer_log": offer_log,
+            **{k: [] for k in (*AO_STREAMS, *LH_STREAMS)}, **extra, "seconds": seconds + time.perf_counter() - t0}
+
+
+def _run_job_ckpt(args: tuple) -> dict:
+    return run_job(*args)
+
+
+def chunk_jobs(jobs: list[tuple], chunks: int) -> list[tuple[tuple, str]]:
+    """(job, tag) pairs: each job split into `chunks` contiguous seed ranges (larger first); chunks=1 keeps it whole."""
+    out = []
+    for agent, arm, n, offset, th in jobs:
+        k = max(1, min(chunks, n))
+        if k == 1:
+            out.append(((agent, arm, n, offset, th), ""))
+            continue
+        start = 0
+        for c in range(k):
+            size = n // k + (1 if c < n % k else 0)
+            out.append(((agent, arm, size, offset + start, th), f"_part{c}of{k}"))
+            start += size
+    return out
+
+
+def merge_chunks(results: list[dict]) -> list[dict]:
+    merged: dict[tuple[str, str], dict] = {}
+    for r in results:
+        key = (r["agent"], r["arm"])
+        if key not in merged:
+            merged[key] = {**r, "rows": list(r["rows"]), **{k: list(r.get(k, [])) for k in STREAMS if k in r or k not in (*SWAP_STREAMS, *OH_STREAMS, *OWNER_STREAMS, *RAO_STREAMS)}}
+        else:
+            m = merged[key]
+            if m.get("identity") != r.get("identity"):
+                raise SystemExit(f"{key}: chunks played by different models, engines or flags")
+            m["rows"] += r["rows"]
+            for k in STREAMS:                            # every stream, so a later chunk's rows never vanish
+                if k in m:                               # (swap_log only for shop_swaps agents: flag-off results unchanged)
+                    m[k] += r.get(k, [])
+            m["seconds"] += r["seconds"]
+    for m in merged.values():
+        order = {x["seed"]: i for i, x in enumerate(sorted(m["rows"], key=lambda x: x["seed"]))}
+        m["rows"].sort(key=lambda x: x["seed"])
+        for k in (s for s in STREAMS if s in m):         # stable: a game's rows keep their order
+            m[k].sort(key=lambda e: order.get(e["seed"], 0))
+    return list(merged.values())
+
+
+def summarize(res: dict) -> dict:
+    import joker_order_rule as jor
+    import owner_habits_rule as ohr
+    import rust_scripted_shop as rss
+    rows = res["rows"]
+    b = np.array([r["blinds"] for r in rows])
+    visits = [v for r in rows for v in r["visits"]]
+    nv = max(1, len(visits))
+    tot = lambda k: sum(v[k] for v in visits)  # noqa: E731
+    ante = Counter(r["ante"] for r in rows)
+    hand = Counter((e["action"], e["key"]) for e in res.get("hand_events", []))
+    ao, lh = rss.ARMS[res["arm"]].get("ao"), rss.ARMS[res["arm"]].get("lh")   # shop11: AO / LH fields by flag
+    oh = rss.ARMS[res["arm"]].get("oh")                                     # shop14: OH fields by flag
+    return {
+        "agent": res["agent"], "arm": res["arm"], "n": len(rows), "mean_blinds": float(b.mean()),
+        "blinds_ci95": 1.96 * float(b.std(ddof=1)) / math.sqrt(len(b)) if len(b) > 1 else 0.0,
+        "wins": int(sum(r["won"] for r in rows)), "mean_steps": float(np.mean([r["steps"] for r in rows])),
+        "visits": len(visits), "joker_buys_per_visit": tot("joker_buys") / nv, "rerolls_per_visit": tot("rerolls") / nv,
+        "dollars_at_entry": float(np.mean([v["dollars_in"] for v in visits])) if visits else 0.0,
+        "interest_per_round": float(np.mean([int(x) for r in rows for x in r["interest"].split()] or [0])),
+        "ante_hist": dict(sorted(ante.items())), "masked_taken": sum(r["masked_taken"] for r in rows),
+        "dead_ends": sum(r["dead_end"] for r in rows),
+        "hand_phase_events": {f"{a} {k}": c for (a, k), c in sorted(hand.items())},
+        "blind_rows": len(res.get("blinds", [])), "hand_rows": len(res.get("hands", [])),
+        **({f"af_{k}": sum(r.get(f"af_{k}", 0) for r in rows) for k in ("removed", "changed", "step_asides", "dead_ends",
+                                                                     "prior_sales", "invariant_violations")}
+           if res["arm"] == "AF" else {}),
+        **({"af_games_changed": sum(1 for r in rows if r.get("af_changed", 0) > 0)} if res["arm"] == "AF" else {}),
+        **({f"ao_{k}": sum(r.get(f"ao_{k}", 0) for r in rows) for k in jor.Tracker.COLUMNS}
+           if ao else {}),
+        **({"ao_games_changed": sum(1 for r in rows if r.get("ao_changing_firings", 0) > 0),
+            "truncated": sum(1 for g in res.get("game_end", []) if g.get("outcome") == "truncated")}
+           if ao or lh or oh else {}),
+        **({f"oh_{k}": sum(r.get(f"oh_{k}", 0) for r in rows) for k in ohr.Tracker.columns_of(oh)} if oh else {}),
+        **({"oh_games_changed": sum(1 for r in rows if r.get("oh_changed_firings", 0) > 0)} if oh else {}),
+        **({f"lh_{k}": sum(r.get(f"lh_{k}", 0) for r in rows) for k in ("decisions", "replaced", "changed", "face_down")}
+           if lh else {}),
+        **({"lh_stepped_aside": sum(r.get("lh_stepped_aside", 0) for r in rows)} if lh == 2 else {}),
+        **({f"lhk_{k}": sum(r.get(f"lhk_{k}", 0) for r in rows) for k in rss.LHK_COUNTERS}
+           if rss.ARMS[res["arm"]].get("lh_kind") else {}),                 # shop18 LHK only
+        **({f"lhs_{k}": sum(r.get(f"lhs_{k}", 0) for r in rows) for k in rss.LHS_COUNTERS}
+           if rss.ARMS[res["arm"]].get("lh_shadow") else {}),               # shop18 AOS only
+        **({k: sum(r.get(k, 0) for r in rows) for k in ("aov_redeems", "aov_missed")}
+           if rss.ARMS[res["arm"]].get("aov") else {}),                     # shop19 AOV only
+        **({**{f"rao_{k}": sum(r.get(f"rao_{k}", 0) for r in rows) for k in ("firings", "swaps", "steps", "current_fails",
+                                                                               "preflight_fail", "scorer_fail")},
+            "rao_games_swapped": sum(1 for r in rows if r.get("rao_swaps", 0) > 0)}
+           if rss.ARMS[res["arm"]].get("rao") else {}),                     # shop21 R only
+        **{f"score_{k}": sum(r.get(f"score_{k}", 0) for r in rows) for k in rss.SCORE_CHECK},
+        **({k: sum(r.get(k, 0) for r in rows) for k in ("exposure_decisions", "exposure_conditions", "exposure_diff_any",
+                                                        "exposure_diff_core")}
+           if rows and "exposure_decisions" in rows[0] else {}),          # shop09 obs v2 agents only
+    }
+
+
+def _write_csv(path: Path, rows: list[dict], columns: tuple = ()) -> None:
+    """Always (re)writes the file: an empty stream gives a header-only file, so no earlier recording's rows survive
+    (Sol r2 finding 4)."""
+    with open(path, "w", newline="") as f:
+        w = csv.DictWriter(f, fieldnames=list(dict.fromkeys([*columns, *(k for r in rows for k in r)])) or ["seed"])
+        w.writeheader()
+        w.writerows(rows)
+
+
+def baseline_folder(out: Path, agent: str, arm: str, ownshop: str = "+ownshop") -> Path:
+    """The shop_baseline folder of one (agent, arm): `<agent><ownshop>` for arm A, `<agent>+shop<arm>` otherwise."""
+    return out / "shop_baseline" / (f"{agent}{ownshop}" if arm == "A" else f"{agent}+shop{arm}")
+
+
+def record(results: list[dict], th: dict, entry: str, out: Path | None = None, ownshop: str = "+ownshop",
+           overwrite: bool = False, export_a: bool = False) -> Path:
+    """Arms other than A as rows <agent>+shop<arm> in data/jackdaw_<version>/ (eval_summary, eval_histogram, per_seed,
+    merged by agent as reevaluate.py merges); every arm's events (shop phases and hand phase), the recorder's streams
+    and AF's logs under shop_baseline/. An existing shop_baseline folder is refused unless `overwrite` (shop06 plan
+    step 1: recording must not overwrite evidence); every folder is checked before anything is written."""
+    import reevaluate
+    from balatro_wrappers import engine_label
+    import rust_scripted_shop as rss
+    peek = sorted({r["arm"] for r in results if (rss.ARMS[r["arm"]].get("lh_var") or (0, 0, 0, False))[3]})
+    if peek:                                             # shop20: the peek arms are diagnostics, never recorded rows
+        raise SystemExit(f"{peek}: peek arms are diagnostics and are never recorded")
+    out = out or reevaluate.data_dir()
+    import obs_version as ov
+    bad = [r["agent"] for r in results if export_a and r["arm"] == "A" and not ov.has_ov2(r["agent"])]
+    if bad:                                              # shop09: only +ov2 agents export arm A (never a v1 plain row);
+        raise SystemExit(f"{bad}: --export-arm-a is for +ov2 agents only")   # checked before anything is written
+    out.mkdir(parents=True, exist_ok=True)
+    taken = [str(f) for r in results if (f := baseline_folder(out, r["agent"], r["arm"], ownshop)).exists()]
+    if taken and not overwrite:
+        raise SystemExit("refusing to overwrite recorded evidence (use a new --ownshop-name, or --overwrite): " + ", ".join(taken))
+    summary, hist, per_seed = [], [], []
+    for r in results:
+        agent = r["agent"] if r["arm"] == "A" else f"{r['agent']}+shop{r['arm']}"
+        d = baseline_folder(out, r["agent"], r["arm"], ownshop)
+        d.mkdir(parents=True, exist_ok=True)
+        runs = [{k: v for k, v in x.items() if k != "visits"} for x in r["rows"]]
+        visits = [{"seed": x["seed"], **v} for x in r["rows"] for v in x["visits"]]
+        import blind_recorder as br
+        for name, rows, cols in (("events.csv", r["events"], EVENT_COLUMNS), ("hand_events.csv", r["hand_events"], HAND_EVENT_COLUMNS),
+                                 ("runs.csv", runs, ()), ("visits.csv", visits, ("seed",)),
+                                 ("blinds.csv", r["blinds"], br.BLIND_COLUMNS), ("hands.csv", r["hands"], br.HAND_COLUMNS),
+                                 ("game_end.csv", r["game_end"], br.GAME_END_COLUMNS),
+                                 ("af_changes.csv", r["af_changes"], AF_CHANGE_COLUMNS),
+                                 ("af_sales.csv", r["af_sales"], AF_SALE_COLUMNS)):
+            _write_csv(d / name, rows, cols)
+        import rust_scripted_shop as rss                 # shop11: both logs keyed on the arm's flags (LH2AO writes both)
+        if rss.ARMS[r["arm"]].get("ao"):                 # shop07: AO's firing log, AO arms only
+            import joker_order_rule as jor
+            _write_csv(d / "ao_firings.csv", r["ao_log"], jor.FIRING_COLUMNS)
+        if rss.ARMS[r["arm"]].get("lh"):                 # shop07 LH, shop09 LH2: the decision log, LH arms only
+            import lookahead_hand_rule as lhr
+            _write_csv(d / "lh_decisions.csv", r["lh_log"], lhr.DECISION_COLUMNS)
+        if rss.ARMS[r["arm"]].get("oh"):                 # shop14: OH's step log, oh-flag arms only
+            import owner_habits_rule as ohr
+            _write_csv(d / "oh_log.csv", r["oh_log"], ohr.LOG_COLUMNS)
+        if owner_arm(r["arm"]):                          # shop16: variant O's owner-test log, O arms only
+            _write_csv(d / "oh_owner.csv", r["oh_owner_log"], ohr.OWNER_LOG_COLUMNS)
+        if rss.ARMS[r["arm"]].get("rao"):                # shop21: R's firing log and retention tracker, rao arms only
+            import replacement_rule as rao
+            _write_csv(d / "rao_log.csv", r["rao_log"], rao.LOG_COLUMNS)
+            _write_csv(d / "rao_track.csv", r["rao_track"], rao.TRACK_COLUMNS)
+        if r["identity"]["flags"].get("shop_swaps"):    # shop08: the agent-swap log, shop_swaps agents only
+            import shop_swap_rule as ssr
+            _write_csv(d / "swaps.csv", r["swap_log"], ssr.SWAP_COLUMNS)
+        if r.get("offer_log"):                           # shop05 light offer log (--offer-log): always (re)written,
+            import rust_scripted_shop as rss              # header-only when nothing was shown
+            _write_csv(d / "offers.csv", r["offers"], rss.OFFER_COLUMNS)
+        elif (d / "offers.csv").exists():                # no offer log in this recording: no stale file beside it
+            (d / "offers.csv").unlink()
+        (d / "identity.json").write_text(json.dumps({"model": r["model"], **r["identity"], "thresholds": th}, indent=1) + "\n")
+        if r["arm"] == "A" and not export_a:
+            continue
+        s = summarize(r)
+        b = [x["blinds"] for x in r["rows"]]
+        ante = [x["ante"] for x in r["rows"]]
+        summary.append({"agent": agent, "mode": "greedy", "n_seeds": len(b), "mean_blinds": round(s["mean_blinds"], 2),
+                        "blinds_ci95": round(s["blinds_ci95"], 2), "mean_ante": round(float(np.mean(ante)), 2),
+                        "ante_ci95": round(1.96 * float(np.std(ante, ddof=1)) / math.sqrt(len(ante)), 2) if len(ante) > 1 else 0.0,
+                        "max_blinds": max(b), "max_ante": max(ante),
+                        "win_rate": round(float(np.mean([x["won"] for x in r["rows"]])), 4), "mean_steps": round(s["mean_steps"]),
+                        "note": f"scripted shop arm {r['arm']} ({entry}) with {r['model']} hand play, honest menu, "
+                                f"{engine_label()}, model sha256 {r['identity']['model_sha256'][:12]}; thresholds {th}"})
+        hist += [{"agent": f"{agent} greedy", "blinds_beaten": k, "seeds": c} for k, c in sorted(Counter(b).items())]
+        per_seed += [{"agent": agent, "mode": "greedy", "seed": x["seed"], "blinds": x["blinds"]} for x in r["rows"]]
+    if summary:
+        names = {s["agent"] for s in summary}
+        for name, new in (("eval_summary.csv", summary), ("eval_histogram.csv", hist), ("per_seed.csv", per_seed)):
+            key = (lambda row: row["agent"].rsplit(" ", 1)[0]) if name == "eval_histogram.csv" else (lambda row: row["agent"])
+            keep = [row for row in csv.DictReader(open(out / name)) if key(row) not in names] if (out / name).exists() else []
+            with open(out / name, "w", newline="") as f:
+                w = csv.DictWriter(f, fieldnames=list(new[0]))
+                w.writeheader()
+                w.writerows(keep + new)
+    return out
+
+
+def arm_a_check(results: list[dict], per_seed: Path) -> list[str]:
+    """Arm A must reproduce each agent's recorded plain greedy row seed for seed (the controller changes nothing
+    outside the shop). Returns the failures; an agent with no recorded row is a failure."""
+    bad = []
+    recorded = list(csv.DictReader(open(per_seed))) if per_seed.exists() else []
+    for res in results:
+        if res["arm"] != "A":
+            continue
+        rec = {int(r["seed"]): int(r["blinds"]) for r in recorded if r["agent"] == res["agent"] and r["mode"] == "greedy"}
+        got = {x["seed"]: x["blinds"] for x in res["rows"]}
+        if not rec:
+            bad.append(f"{res['agent']}: no recorded plain row (run reevaluate.py --agents {res['agent']} first)")
+            continue
+        diff = [s for s in got if rec.get(s) != got[s]]
+        print(f"arm A check {res['agent']}: {'identical' if not diff else 'DIFFERS'} ({len(diff)} seeds differ)")
+        if diff:
+            bad.append(f"{res['agent']}: arm A differs from the plain row on {len(diff)} seeds")
+    return bad
+
+
+def main() -> None:
+    p = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    p.add_argument("--agents", nargs="+", required=True, help="reevaluate.ROWS agent names, e.g. ft01_s1@1M shop03_s1")
+    p.add_argument("--arms", nargs="+", default=["A", "C"])
+    p.add_argument("--seeds", type=int, default=PANEL["seeds"])
+    p.add_argument("--seed-offset", type=int, default=PANEL["offset"])
+    p.add_argument("--workers", type=int, default=None)
+    p.add_argument("--worker-threads", type=int, default=1)
+    p.add_argument("--chunks", type=int, default=1)
+    p.add_argument("--out", default=None, help="directory for the resumable checkpoint and results.json")
+    p.add_argument("--record", action="store_true", help="write the rows to data/jackdaw_<version>/ (after the arm A check)")
+    p.add_argument("--entry", default="", help="notebook entry named in recorded rows' notes")
+    p.add_argument("--fresh", action="store_true", help="refuse an --out that already exists (acceptance: no cached games)")
+    p.add_argument("--ownshop-name", default="+ownshop", help="suffix of arm A's shop_baseline folder (shop06 G1: +ownshopG1)")
+    p.add_argument("--overwrite", action="store_true", help="allow --record to replace existing shop_baseline folders")
+    p.add_argument("--export-arm-a", action="store_true", help="shop09: also write arm A's rows <agent> (eval_summary, "
+                   "eval_histogram, per_seed) for +ov2 agents, which have no plain reevaluate.py row")
+    p.add_argument("--record-from", default=None, help="shop09: record the rows of this results.json (a finished, "
+                   "validated run) without playing or rewriting it, so its sha256 stays the one validity examined; needs "
+                   "--record and the same --agents, --arms, --seeds and --seed-offset")
+    p.add_argument("--offer-log", action="store_true", help="shop05: log every shop decision's offers (keys, costs, "
+                   "sort_ids; no valuation) into results and offers.csv")
+    p.add_argument("--aov-production", action="store_true", help="shop19: allow arm AOV on its reserved deals "
+                   "(950000-950999, 970000-971999); the production run only")
+    p.add_argument("--shop20-production", action="store_true", help="shop20: allow deals 951000-951799 (arms LH2AO "
+                   "and LH2AOa4 only, deals inside the block only); notes/decisions/rust_port/shop20/results/pipeline.sh")
+    p.add_argument("--shop21-production", choices=("A", "B"), default=None, help="shop21: allow Stage A's deals "
+                   "933150-933299 (arms AO, RAO) or Stage B's 952000-952999 (arms LH2AOa4, LH2RAOa4), deals inside "
+                   "the stage's block only")
+    args = p.parse_args()
+    if args.aov_production:                            # shop19: read by voucher_rule.check_deal in every worker
+        import voucher_rule as vr
+        os.environ[vr.PRODUCTION_ENV] = "1"
+    import rust_scripted_shop as rss
+    if args.shop20_production:                         # shop20: read by rss.check_shop20_deal in every worker
+        lo, hi = rss.SHOP20_RESERVED
+        if set(args.arms) - set(rss.SHOP20_ARMS) or not (lo <= args.seed_offset and args.seed_offset + args.seeds - 1 <= hi):
+            raise SystemExit(f"--shop20-production: arms {rss.SHOP20_ARMS} on deals {lo}-{hi} only")
+        os.environ[rss.SHOP20_PRODUCTION_ENV] = "1"
+    if args.shop21_production:                         # shop21: read by rss.check_shop21_deal in every worker
+        st = args.shop21_production
+        lo, hi = rss.SHOP21_BLOCKS[st]
+        if set(args.arms) - set(rss.SHOP21_ARMS[st]) or not (lo <= args.seed_offset and args.seed_offset + args.seeds - 1 <= hi):
+            raise SystemExit(f"--shop21-production {st}: arms {rss.SHOP21_ARMS[st]} on deals {lo}-{hi} only")
+        os.environ[rss.SHOP21_PRODUCTION_ENV] = st
+    for s in range(args.seed_offset, args.seed_offset + args.seeds):   # shop20: refuse the reserved block before any game
+        rss.check_shop20_deal(s)
+        for arm in args.arms:                          # shop21: its reserved blocks, every arm
+            rss.check_shop21_deal(s, arm)
+    if args.record_from:                               # shop09 freeze r1.1: record an already validated results.json
+        if not args.record:
+            raise SystemExit("--record-from needs --record")
+        th, results = load_results_for_record(args.record_from, args.agents, args.arms, args.seeds, args.seed_offset)
+        record_results(args, results, th)
+        return
+    if args.fresh and (not args.out or Path(args.out).exists()):
+        raise SystemExit(f"--fresh needs a new --out directory ({args.out} exists or is not given)")
+    if any(rss.ARMS[a].get("aov") for a in args.arms):   # shop19 AOV: refuse reserved deals before any game
+        import voucher_rule as vr
+        for s in range(args.seed_offset, args.seed_offset + args.seeds):
+            vr.check_deal(s)
+    from machine import cap_torch_threads, resolve_workers
+    args.workers = resolve_workers(args.workers)
+    frozen = {rss.ARM_THRESHOLDS[a] for a in args.arms if rss.ARMS[a]["scripted"]}
+    if len(frozen) > 1:
+        raise SystemExit("these scripted arms were frozen with different thresholds; run them separately")
+    th = asdict(frozen.pop() if frozen else rss.THRESHOLDS)
+    jobs = [(agent, arm, args.seeds, args.seed_offset, th) for agent in args.agents for arm in args.arms]
+    ckpt = str(Path(args.out) / "ckpt") if args.out else None
+    with ProcessPoolExecutor(args.workers, initializer=cap_torch_threads, initargs=(args.worker_threads,)) as pool:
+        results = merge_chunks(list(pool.map(_run_job_ckpt, [(j, ckpt, t, args.offer_log) for j, t in chunk_jobs(jobs, args.chunks)])))
+    if args.out:
+        Path(args.out).mkdir(parents=True, exist_ok=True)
+        json.dump({"thresholds": th, "seed_offset": args.seed_offset, "n": args.seeds, "results": results},
+                  open(Path(args.out) / "results.json", "w"))
+    print(f"thresholds {th}; seeds {args.seed_offset}..{args.seed_offset + args.seeds - 1}")
+    for res in results:
+        s = summarize(res)
+        print(json.dumps({k: (round(v, 4) if isinstance(v, float) else v) for k, v in s.items()}))
+    if args.record:
+        record_results(args, results, th)
+
+
+def record_results(args, results: list[dict], th: dict) -> None:
+    """--record: the arm A check (skipped for exported +ov2 agents), then `record`."""
+    import reevaluate
+    import obs_version as ov
+    checked = [r for r in results if not (args.export_arm_a and ov.has_ov2(r["agent"]))]
+    bad = arm_a_check(checked, reevaluate.data_dir() / "per_seed.csv")
+    if bad:
+        raise SystemExit("nothing recorded: " + "; ".join(bad))
+    print(f"wrote {record(results, th, args.entry, ownshop=args.ownshop_name, overwrite=args.overwrite, export_a=args.export_arm_a)}")
+
+
+def load_results_for_record(path: str, agents: list[str], arms: list[str], seeds: int, offset: int) -> tuple[dict, list[dict]]:
+    """(thresholds, results) of a finished results.json, read only (never rewritten). Refuses a file whose jobs are not
+    exactly agents x arms, once each, over deals offset..offset+seeds-1 once each."""
+    from raw_files import read_bytes                   # results.json or, after finalize_panel.py, results.json.gz
+    return check_results_for_record(json.loads(read_bytes(path)), path, agents, arms, seeds, offset)
+
+
+def check_results_for_record(data: dict, path: str, agents: list[str], arms: list[str], seeds: int,
+                             offset: int) -> tuple[dict, list[dict]]:
+    """load_results_for_record's checks on an already parsed results document (shop10_check.py record parses the
+    bytes it hashed once, Sol shop10 code r1 finding 2); `path` only labels the messages."""
+    if (data.get("seed_offset"), data.get("n")) != (offset, seeds):
+        raise SystemExit(f"{path}: deals {data.get('seed_offset')}+{data.get('n')}, expected {offset}+{seeds}")
+    got = sorted((r["agent"], r["arm"]) for r in data["results"])
+    want = sorted((a, m) for a in agents for m in arms)
+    if got != want:
+        raise SystemExit(f"{path}: jobs {got} are not exactly --agents x --arms {want}")
+    for r in data["results"]:
+        if sorted(int(x["seed"]) for x in r["rows"]) != list(range(offset, offset + seeds)):
+            raise SystemExit(f"{path}: {r['agent']} {r['arm']} does not cover the deals once each")
+    return data["thresholds"], data["results"]
+
+
+if __name__ == "__main__":
+    main()

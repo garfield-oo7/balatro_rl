@@ -1,0 +1,31 @@
+Hand-play drift (frozen secondary 6, monitoring): agreement of each checkpoint's greedy hand-play action with shop02_sK's on fixed hand decisions (states runs/jackdaw_0.2.3/drift_states/sK.npz, as shop03), from ~/jru/wt_launch/logs/shop04/drift_*.json (copied to results/drift/)
+run         step      all_n all_agree boss_n boss_agree
+shop04c_s1  2252432     845    0.5527    289     0.5536
+shop04c_s1  2502432     845    0.5456    289     0.5675
+shop04c_s1  2752432     845    0.5515    289     0.5779
+shop04c_s1  final       845    0.5740    289     0.6125
+shop04c_s2  2252432     836    0.6005    314     0.5287
+shop04c_s2  2502432     836    0.6005    314     0.5350
+shop04c_s2  2752432     836    0.5766    314     0.5478
+shop04c_s2  final       836    0.5598    314     0.5223
+shop04c_s3  2252432     779    0.5289    265     0.5057
+shop04c_s3  2502432     779    0.5828    265     0.5811
+shop04c_s3  2752432     779    0.5597    265     0.5434
+shop04c_s3  final       779    0.5623    265     0.5396
+shop04s_s1  2252432     845    0.5314    289     0.5087
+shop04s_s1  2502432     845    0.5195    289     0.5052
+shop04s_s1  2752432     845    0.4970    289     0.5571
+shop04s_s1  final       845    0.5337    289     0.5848
+shop04s_s2  2252432     836    0.5490    314     0.4936
+shop04s_s2  2502432     836    0.5813    314     0.5478
+shop04s_s2  2752432     836    0.5837    314     0.5255
+shop04s_s2  final       836    0.5837    314     0.5096
+shop04s_s3  2252432     779    0.6072    265     0.5925
+shop04s_s3  2502432     779    0.6008    265     0.5887
+shop04s_s3  2752432     779    0.5944    265     0.5887
+shop04s_s3  final       779    0.6136    265     0.5698
+
+shop03 final for comparison:
+shop03_s1   final         845     0.5716     289      0.5744       0      1
+shop03_s2   final         836     0.6041     314      0.5414       6      0
+shop03_s3   final         779     0.6560     265      0.6415       2      0

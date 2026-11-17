@@ -1,0 +1,4 @@
+#!/bin/bash
+# macOS shim for Linux taskset: drop the CPU pinning ("-c LIST" or a mask), run the command unpinned.
+if [ "$1" = "-c" ]; then shift 2; else shift 1; fi
+exec "$@"

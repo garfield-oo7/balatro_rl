@@ -1,0 +1,4 @@
+real 9.52
+user 9.45
+sys 0.05
+rc 0

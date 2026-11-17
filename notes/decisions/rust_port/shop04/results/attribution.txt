@@ -1,0 +1,23 @@
+Four-cell attribution. S_on shop04s_sK+shopAS, S_off shop04s_sK, C_on shop04c_sK+shopAS, C_off shop04c_sK.
+
+C_on - C_off (the rules' test-time effect on the control agent)
+  seed 1: d +0.000 +/- 0.000 (CI +0.000 to +0.000); games differing 0
+  seed 2: d +0.000 +/- 0.000 (CI +0.000 to +0.000); games differing 0
+  seed 3: d +0.000 +/- 0.000 (CI +0.000 to +0.000); games differing 0
+  copies-mean +0.000 +/- 0.000 (CI +0.000 to +0.000)
+S_on - C_on (the training bundle at fixed rules)
+  seed 1: d +0.737 +/- 0.499 (CI +0.238 to +1.235); games differing 198
+  seed 2: d -0.120 +/- 0.495 (CI -0.615 to +0.375); games differing 193
+  seed 3: d -0.303 +/- 0.473 (CI -0.776 to +0.169); games differing 194
+  copies-mean +0.104 +/- 0.276 (CI -0.172 to +0.381)
+S_off - C_off (the training bundle, rules off)
+  seed 1: d +0.737 +/- 0.499 (CI +0.238 to +1.235); games differing 198
+  seed 2: d -0.120 +/- 0.495 (CI -0.615 to +0.375); games differing 193
+  seed 3: d -0.303 +/- 0.473 (CI -0.776 to +0.169); games differing 194
+  copies-mean +0.104 +/- 0.276 (CI -0.172 to +0.381)
+S_on - S_off (the rules' test-time effect on the nudged agent)
+  seed 1: d +0.000 +/- 0.000 (CI +0.000 to +0.000); games differing 0
+  seed 2: d +0.000 +/- 0.000 (CI +0.000 to +0.000); games differing 0
+  seed 3: d +0.000 +/- 0.000 (CI +0.000 to +0.000); games differing 0
+  copies-mean +0.000 +/- 0.000 (CI +0.000 to +0.000)
+interaction (S_on - S_off) - (C_on - C_off): 0 on every deal (both terms are 0 on every deal)

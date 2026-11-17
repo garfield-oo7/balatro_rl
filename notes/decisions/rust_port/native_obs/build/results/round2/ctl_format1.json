@@ -1,0 +1,526 @@
+{
+ "a": "../../data/g3ref/run07_ckpt_api.jsonl.gz",
+ "b": "../../data/g3nat/run07_ckpt_native.jsonl.gz",
+ "route_a": "python:api",
+ "route_b": "native",
+ "corrupt": null,
+ "inject_exc": false,
+ "skip": [],
+ "format": [
+  null,
+  null
+ ],
+ "steps_compared": 23347,
+ "games": [
+  300,
+  300
+ ],
+ "games_differing": 300,
+ "integrity": {
+  "A": [
+   "format 1 (format-1 recordings must be re-recorded)",
+   "record (0, 0): missing ['ws_pre', 'ws']",
+   "record (0, 1): missing ['ws_pre', 'ws']",
+   "record (0, 2): missing ['ws_pre', 'ws']",
+   "record (0, 3): missing ['ws_pre', 'ws']",
+   "record (0, 4): missing ['ws_pre', 'ws']",
+   "record (0, 5): missing ['ws_pre', 'ws']",
+   "record (0, 6): missing ['ws_pre', 'ws']",
+   "record (0, 7): missing ['ws_pre', 'ws']",
+   "record (0, 8): missing ['ws_pre', 'ws']",
+   "record (0, 9): missing ['ws_pre', 'ws']",
+   "record (0, 10): missing ['ws_pre', 'ws']",
+   "record (0, 11): missing ['ws_pre', 'ws']",
+   "record (0, 12): missing ['ws_pre', 'ws']",
+   "record (0, 13): missing ['ws_pre', 'ws']",
+   "record (0, 14): missing ['ws_pre', 'ws']",
+   "record (0, 15): missing ['ws_pre', 'ws']",
+   "record (0, 16): missing ['ws_pre', 'ws']",
+   "record (0, 17): missing ['ws_pre', 'ws']",
+   "record (0, 18): missing ['ws_pre', 'ws']",
+   "record (0, 19): missing ['ws_pre', 'ws']",
+   "record (0, 20): missing ['ws_pre', 'ws']",
+   "record (0, 21): missing ['ws_pre', 'ws']",
+   "record (0, 22): missing ['ws_pre', 'ws']",
+   "record (0, 23): missing ['ws_pre', 'ws']",
+   "record (0, 24): missing ['ws_pre', 'ws']",
+   "record (0, 25): missing ['ws_pre', 'ws']",
+   "record (0, 26): missing ['ws_pre', 'ws']",
+   "record (0, 27): missing ['ws_pre', 'ws']",
+   "record (0, 28): missing ['ws_pre', 'ws']"
+  ],
+  "B": [
+   "format 1 (format-1 recordings must be re-recorded)",
+   "record (0, 0): missing ['ws_pre']",
+   "record (0, 1): missing ['ws_pre']",
+   "record (0, 2): missing ['ws_pre']",
+   "record (0, 3): missing ['ws_pre']",
+   "record (0, 4): missing ['ws_pre']",
+   "record (0, 5): missing ['ws_pre']",
+   "record (0, 6): missing ['ws_pre']",
+   "record (0, 7): missing ['ws_pre']",
+   "record (0, 8): missing ['ws_pre']",
+   "record (0, 9): missing ['ws_pre']",
+   "record (0, 10): missing ['ws_pre']",
+   "record (0, 11): missing ['ws_pre']",
+   "record (0, 12): missing ['ws_pre']",
+   "record (0, 13): missing ['ws_pre']",
+   "record (0, 14): missing ['ws_pre']",
+   "record (0, 15): missing ['ws_pre']",
+   "record (0, 16): missing ['ws_pre']",
+   "record (0, 17): missing ['ws_pre']",
+   "record (0, 18): missing ['ws_pre']",
+   "record (0, 19): missing ['ws_pre']",
+   "record (0, 20): missing ['ws_pre']",
+   "record (0, 21): missing ['ws_pre']",
+   "record (0, 22): missing ['ws_pre']",
+   "record (0, 23): missing ['ws_pre']",
+   "record (0, 24): missing ['ws_pre']",
+   "record (0, 25): missing ['ws_pre']",
+   "record (0, 26): missing ['ws_pre']",
+   "record (0, 27): missing ['ws_pre']",
+   "record (0, 28): missing ['ws_pre']"
+  ]
+ },
+ "header_diff": {
+  "factory": [
+   null,
+   "eval"
+  ],
+  "index": [
+   null,
+   0
+  ]
+ },
+ "diff_fields": {
+  "integrity_A": 23349,
+  "integrity_B": 23349,
+  "header": 2,
+  "missing.ws_pre": 23347,
+  "missing.ws": 23347,
+  "game_seed": 300
+ },
+ "first_diff": {
+  "0": {
+   "t": 0,
+   "field": [
+    "missing.ws_pre",
+    "missing.ws"
+   ]
+  },
+  "1": {
+   "t": 0,
+   "field": [
+    "missing.ws_pre",
+    "missing.ws"
+   ]
+  },
+  "2": {
+   "t": 0,
+   "field": [
+    "missing.ws_pre",
+    "missing.ws"
+   ]
+  },
+  "3": {
+   "t": 0,
+   "field": [
+    "missing.ws_pre",
+    "missing.ws"
+   ]
+  },
+  "4": {
+   "t": 0,
+   "field": [
+    "missing.ws_pre",
+    "missing.ws"
+   ]
+  },
+  "5": {
+   "t": 0,
+   "field": [
+    "missing.ws_pre",
+    "missing.ws"
+   ]
+  },
+  "6": {
+   "t": 0,
+   "field": [
+    "missing.ws_pre",
+    "missing.ws"
+   ]
+  },
+  "7": {
+   "t": 0,
+   "field": [
+    "missing.ws_pre",
+    "missing.ws"
+   ]
+  },
+  "8": {
+   "t": 0,
+   "field": [
+    "missing.ws_pre",
+    "missing.ws"
+   ]
+  },
+  "9": {
+   "t": 0,
+   "field": [
+    "missing.ws_pre",
+    "missing.ws"
+   ]
+  },
+  "10": {
+   "t": 0,
+   "field": [
+    "missing.ws_pre",
+    "missing.ws"
+   ]
+  },
+  "11": {
+   "t": 0,
+   "field": [
+    "missing.ws_pre",
+    "missing.ws"
+   ]
+  },
+  "12": {
+   "t": 0,
+   "field": [
+    "missing.ws_pre",
+    "missing.ws"
+   ]
+  },
+  "13": {
+   "t": 0,
+   "field": [
+    "missing.ws_pre",
+    "missing.ws"
+   ]
+  },
+  "14": {
+   "t": 0,
+   "field": [
+    "missing.ws_pre",
+    "missing.ws"
+   ]
+  },
+  "15": {
+   "t": 0,
+   "field": [
+    "missing.ws_pre",
+    "missing.ws"
+   ]
+  },
+  "16": {
+   "t": 0,
+   "field": [
+    "missing.ws_pre",
+    "missing.ws"
+   ]
+  },
+  "17": {
+   "t": 0,
+   "field": [
+    "missing.ws_pre",
+    "missing.ws"
+   ]
+  },
+  "18": {
+   "t": 0,
+   "field": [
+    "missing.ws_pre",
+    "missing.ws"
+   ]
+  },
+  "19": {
+   "t": 0,
+   "field": [
+    "missing.ws_pre",
+    "missing.ws"
+   ]
+  },
+  "20": {
+   "t": 0,
+   "field": [
+    "missing.ws_pre",
+    "missing.ws"
+   ]
+  },
+  "21": {
+   "t": 0,
+   "field": [
+    "missing.ws_pre",
+    "missing.ws"
+   ]
+  },
+  "22": {
+   "t": 0,
+   "field": [
+    "missing.ws_pre",
+    "missing.ws"
+   ]
+  },
+  "23": {
+   "t": 0,
+   "field": [
+    "missing.ws_pre",
+    "missing.ws"
+   ]
+  },
+  "24": {
+   "t": 0,
+   "field": [
+    "missing.ws_pre",
+    "missing.ws"
+   ]
+  },
+  "25": {
+   "t": 0,
+   "field": [
+    "missing.ws_pre",
+    "missing.ws"
+   ]
+  },
+  "26": {
+   "t": 0,
+   "field": [
+    "missing.ws_pre",
+    "missing.ws"
+   ]
+  },
+  "27": {
+   "t": 0,
+   "field": [
+    "missing.ws_pre",
+    "missing.ws"
+   ]
+  },
+  "28": {
+   "t": 0,
+   "field": [
+    "missing.ws_pre",
+    "missing.ws"
+   ]
+  },
+  "29": {
+   "t": 0,
+   "field": [
+    "missing.ws_pre",
+    "missing.ws"
+   ]
+  },
+  "30": {
+   "t": 0,
+   "field": [
+    "missing.ws_pre",
+    "missing.ws"
+   ]
+  },
+  "31": {
+   "t": 0,
+   "field": [
+    "missing.ws_pre",
+    "missing.ws"
+   ]
+  },
+  "32": {
+   "t": 0,
+   "field": [
+    "missing.ws_pre",
+    "missing.ws"
+   ]
+  },
+  "33": {
+   "t": 0,
+   "field": [
+    "missing.ws_pre",
+    "missing.ws"
+   ]
+  },
+  "34": {
+   "t": 0,
+   "field": [
+    "missing.ws_pre",
+    "missing.ws"
+   ]
+  },
+  "35": {
+   "t": 0,
+   "field": [
+    "missing.ws_pre",
+    "missing.ws"
+   ]
+  },
+  "36": {
+   "t": 0,
+   "field": [
+    "missing.ws_pre",
+    "missing.ws"
+   ]
+  },
+  "37": {
+   "t": 0,
+   "field": [
+    "missing.ws_pre",
+    "missing.ws"
+   ]
+  },
+  "38": {
+   "t": 0,
+   "field": [
+    "missing.ws_pre",
+    "missing.ws"
+   ]
+  },
+  "39": {
+   "t": 0,
+   "field": [
+    "missing.ws_pre",
+    "missing.ws"
+   ]
+  },
+  "40": {
+   "t": 0,
+   "field": [
+    "missing.ws_pre",
+    "missing.ws"
+   ]
+  },
+  "41": {
+   "t": 0,
+   "field": [
+    "missing.ws_pre",
+    "missing.ws"
+   ]
+  },
+  "42": {
+   "t": 0,
+   "field": [
+    "missing.ws_pre",
+    "missing.ws"
+   ]
+  },
+  "43": {
+   "t": 0,
+   "field": [
+    "missing.ws_pre",
+    "missing.ws"
+   ]
+  },
+  "44": {
+   "t": 0,
+   "field": [
+    "missing.ws_pre",
+    "missing.ws"
+   ]
+  },
+  "45": {
+   "t": 0,
+   "field": [
+    "missing.ws_pre",
+    "missing.ws"
+   ]
+  },
+  "46": {
+   "t": 0,
+   "field": [
+    "missing.ws_pre",
+    "missing.ws"
+   ]
+  },
+  "47": {
+   "t": 0,
+   "field": [
+    "missing.ws_pre",
+    "missing.ws"
+   ]
+  },
+  "48": {
+   "t": 0,
+   "field": [
+    "missing.ws_pre",
+    "missing.ws"
+   ]
+  },
+  "49": {
+   "t": 0,
+   "field": [
+    "missing.ws_pre",
+    "missing.ws"
+   ]
+  }
+ },
+ "classes": {
+  "seeded_resets": 300,
+  "facedown_in_play": 318,
+  "subsample": 501,
+  "bl_hook": 192,
+  "nondeterministic_board": 1706,
+  "bl_tooth": 80,
+  "exceptions": 0
+ },
+ "sequences": null,
+ "pre_first_excluded": null,
+ "header_a": {
+  "route": "python",
+  "env": "run07",
+  "driver": "ckpt:/Users/garfield007/jru/stage2_1113/ckpt/run07_s1_final.zip",
+  "seed0": 785001,
+  "ngames": 300,
+  "out": "data/g3ref/run07_ckpt_api.jsonl.gz",
+  "fixtures": false,
+  "prefix": "NOBS",
+  "chain": 1,
+  "port": "/Users/garfield007/jru/native_obs/wt",
+  "reuse": null,
+  "raw_every": 20,
+  "tape": null
+ },
+ "header_b": {
+  "route": "native",
+  "env": "run07",
+  "driver": "ckpt:/Users/garfield007/jru/stage2_1113/ckpt/run07_s1_final.zip",
+  "seed0": 785001,
+  "ngames": 300,
+  "out": "data/g3nat/run07_ckpt_native.jsonl.gz",
+  "fixtures": false,
+  "prefix": "NOBS",
+  "chain": 1,
+  "port": "int/wt",
+  "reuse": null,
+  "raw_every": 20,
+  "factory": "eval",
+  "index": 0,
+  "tape": null
+ },
+ "provenance_a": {
+  "platform": "macOS-27.0.1-arm64-arm-64bit-Mach-O",
+  "python": "3.13.14",
+  "numpy": "2.5.4",
+  "gymnasium": "1.4.0",
+  "torch": "2.14.1",
+  "stable_baselines3": "2.9.0",
+  "sb3_contrib": "2.9.0",
+  "jackdaw": "0.2.3+scoreapi.597d581",
+  "balatro_native": null,
+  "jackdaw._core.sha256": "1daf75106262c651f88d4eacf842d02f86b79778b11e8a4071c24a61e16915c3",
+  "port_commit": "16c23f3ef41d3141e7d3cef9e7fc16569d40cecd"
+ },
+ "provenance_b": {
+  "platform": "macOS-27.0.1-arm64-arm-64bit-Mach-O",
+  "python": "3.13.14",
+  "numpy": "2.5.4",
+  "gymnasium": "1.4.0",
+  "torch": "2.14.1",
+  "stable_baselines3": "2.9.0",
+  "sb3_contrib": "2.9.0",
+  "jackdaw": "0.2.3+scoreapi.597d581",
+  "balatro_native": "0.1.0",
+  "jackdaw._core.sha256": "1daf75106262c651f88d4eacf842d02f86b79778b11e8a4071c24a61e16915c3",
+  "balatro_native._native.sha256": "9525dfb4decf390ce713ed3d0034b650f0b8a15655ee59ea69685a3a20be9580",
+  "port_commit": "6dc9a7a5032004dec5afbc854d386ac0d3cb7e20"
+ },
+ "PASS": false
+}

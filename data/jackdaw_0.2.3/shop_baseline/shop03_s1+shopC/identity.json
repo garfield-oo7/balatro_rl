@@ -1,0 +1,20 @@
+{
+ "model": "runs/jackdaw_0.2.3+scoreapi.597d581/shop03_s1/final.zip",
+ "model_sha256": "a996ca55ef2100dd62ea81f1ce732fd2753ebeb1739c97308888cce5802b4f46",
+ "engine": {
+  "version": "0.2.3",
+  "wheel": "jackdaw-0.2.3-cp312-abi3-macosx_11_0_arm64.whl",
+  "wheel_sha256": "cded1ff536fd55edd5ef2499b4710f5123916c282f1970b669793437c17c4cd1"
+ },
+ "flags": {
+  "actions": 640,
+  "discard_menu": true,
+  "honest_menu": true,
+  "shop_actions": true
+ },
+ "thresholds": {
+  "buy_bar": 0.01,
+  "swap_margin": 0.3,
+  "econ_discount": 0.5
+ }
+}

@@ -1,0 +1,5 @@
+combo_tower pc 17 size 18 k 2: combos differing 0, perms whose best differs 0/64, mean gain py 0.0 rs 0.0 equal True
+combo_tower pc 18 size 19 k 2: combos differing 64, perms whose best differs 0/64, mean gain py 0.0 rs 0.0 equal True
+combo_tower pc 18 size 19 k 9: combos differing 64, perms whose best differs 0/64, mean gain py 0.0 rs 0.0 equal True
+combo_tower pc 18 size 19 k 1: combos differing 0, perms whose best differs 0/64, mean gain py 0.0 rs 0.0 equal True
+combo_tower pc 18 size 24 k 2: combos differing 80, perms whose best differs 0/64, mean gain py 0.0 rs 0.0 equal True

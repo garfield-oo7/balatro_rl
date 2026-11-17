@@ -1,0 +1,183 @@
+{
+ "/Users/garfield007/jru/shop12_run/runs/shop12_labels/s1": {
+  "n_lh_discard": 1985,
+  "lh_slot_ratio_nonzero": 0.917,
+  "lh_top1_by_ratio": 0.502,
+  "lh_unique_top1": 0.439,
+  "lh_top3": 0.877,
+  "mean_legal_discards": 203.0,
+  "mean_ratio_nonzero": 3.56,
+  "mean_share_nonzero": 0.36,
+  "models": {
+   "recorded_network": {
+    "exact_slot": 0.114,
+    "chose_discard": 0.357,
+    "own_discard_is_top_ratio": 0.517
+   },
+   "shop12c_s1": {
+    "exact_slot": 0.165,
+    "chose_discard": 0.458,
+    "own_discard_is_top_ratio": 0.495
+   },
+   "shop12t_s1": {
+    "exact_slot": 0.183,
+    "chose_discard": 0.615,
+    "own_discard_is_top_ratio": 0.406
+   },
+   "shop13c_s1": {
+    "exact_slot": 0.155,
+    "chose_discard": 0.484,
+    "own_discard_is_top_ratio": 0.508
+   }
+  }
+ },
+ "/Users/garfield007/jru/shop12_run/runs/shop12_labels/s2": {
+  "n_lh_discard": 1868,
+  "lh_slot_ratio_nonzero": 0.917,
+  "lh_top1_by_ratio": 0.496,
+  "lh_unique_top1": 0.435,
+  "lh_top3": 0.896,
+  "mean_legal_discards": 202.3,
+  "mean_ratio_nonzero": 3.5,
+  "mean_share_nonzero": 0.36,
+  "models": {
+   "recorded_network": {
+    "exact_slot": 0.131,
+    "chose_discard": 0.435,
+    "own_discard_is_top_ratio": 0.51
+   },
+   "shop12c_s2": {
+    "exact_slot": 0.139,
+    "chose_discard": 0.384,
+    "own_discard_is_top_ratio": 0.601
+   },
+   "shop12t_s2": {
+    "exact_slot": 0.244,
+    "chose_discard": 0.688,
+    "own_discard_is_top_ratio": 0.521
+   },
+   "shop13c_s2": {
+    "exact_slot": 0.166,
+    "chose_discard": 0.428,
+    "own_discard_is_top_ratio": 0.603
+   }
+  }
+ },
+ "/Users/garfield007/jru/shop12_run/runs/shop12_labels/s3": {
+  "n_lh_discard": 1879,
+  "lh_slot_ratio_nonzero": 0.937,
+  "lh_top1_by_ratio": 0.506,
+  "lh_unique_top1": 0.458,
+  "lh_top3": 0.883,
+  "mean_legal_discards": 199.3,
+  "mean_ratio_nonzero": 3.53,
+  "mean_share_nonzero": 0.36,
+  "models": {
+   "recorded_network": {
+    "exact_slot": 0.194,
+    "chose_discard": 0.472,
+    "own_discard_is_top_ratio": 0.638
+   },
+   "shop12c_s3": {
+    "exact_slot": 0.179,
+    "chose_discard": 0.478,
+    "own_discard_is_top_ratio": 0.593
+   },
+   "shop12t_s3": {
+    "exact_slot": 0.227,
+    "chose_discard": 0.724,
+    "own_discard_is_top_ratio": 0.479
+   },
+   "shop13c_s3": {
+    "exact_slot": 0.169,
+    "chose_discard": 0.461,
+    "own_discard_is_top_ratio": 0.619
+   }
+  }
+ },
+ "/Users/garfield007/jru/shop18_work/facts/shadow/shop12c_s1": {
+  "n_lh_discard": 220,
+  "lh_slot_ratio_nonzero": 0.927,
+  "lh_top1_by_ratio": 0.441,
+  "lh_unique_top1": 0.418,
+  "lh_top3": 0.909,
+  "mean_legal_discards": 209.3,
+  "mean_ratio_nonzero": 3.54,
+  "mean_share_nonzero": 0.37,
+  "models": {
+   "recorded_network": {
+    "exact_slot": 0.209,
+    "chose_discard": 0.545,
+    "own_discard_is_top_ratio": 0.55
+   }
+  }
+ },
+ "/Users/garfield007/jru/shop18_work/facts/shadow/shop12t_s1": {
+  "n_lh_discard": 196,
+  "lh_slot_ratio_nonzero": 0.862,
+  "lh_top1_by_ratio": 0.495,
+  "lh_unique_top1": 0.393,
+  "lh_top3": 0.862,
+  "mean_legal_discards": 209.9,
+  "mean_ratio_nonzero": 3.46,
+  "mean_share_nonzero": 0.55,
+  "models": {
+   "recorded_network": {
+    "exact_slot": 0.168,
+    "chose_discard": 0.622,
+    "own_discard_is_top_ratio": 0.525
+   }
+  }
+ },
+ "/Users/garfield007/jru/shop18_work/facts/shadow/shop13c_s1": {
+  "n_lh_discard": 175,
+  "lh_slot_ratio_nonzero": 0.954,
+  "lh_top1_by_ratio": 0.429,
+  "lh_unique_top1": 0.406,
+  "lh_top3": 0.851,
+  "mean_legal_discards": 211.0,
+  "mean_ratio_nonzero": 3.62,
+  "mean_share_nonzero": 0.37,
+  "models": {
+   "recorded_network": {
+    "exact_slot": 0.154,
+    "chose_discard": 0.56,
+    "own_discard_is_top_ratio": 0.49
+   }
+  }
+ },
+ "/Users/garfield007/jru/shop18_work/facts/shadow/shop13c_s2": {
+  "n_lh_discard": 122,
+  "lh_slot_ratio_nonzero": 0.943,
+  "lh_top1_by_ratio": 0.582,
+  "lh_unique_top1": 0.533,
+  "lh_top3": 0.885,
+  "mean_legal_discards": 214.6,
+  "mean_ratio_nonzero": 3.67,
+  "mean_share_nonzero": 0.6,
+  "models": {
+   "recorded_network": {
+    "exact_slot": 0.221,
+    "chose_discard": 0.508,
+    "own_discard_is_top_ratio": 0.661
+   }
+  }
+ },
+ "/Users/garfield007/jru/shop18_work/facts/shadow/shop13c_s3": {
+  "n_lh_discard": 141,
+  "lh_slot_ratio_nonzero": 0.965,
+  "lh_top1_by_ratio": 0.454,
+  "lh_unique_top1": 0.433,
+  "lh_top3": 0.894,
+  "mean_legal_discards": 209.5,
+  "mean_ratio_nonzero": 3.7,
+  "mean_share_nonzero": 0.25,
+  "models": {
+   "recorded_network": {
+    "exact_slot": 0.142,
+    "chose_discard": 0.468,
+    "own_discard_is_top_ratio": 0.591
+   }
+  }
+ }
+}

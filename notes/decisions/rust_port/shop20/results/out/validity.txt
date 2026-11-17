@@ -1,0 +1,11 @@
+shop13c_s1+ov2+shopLH2AO: games 800, masked 0, dead ends 0, truncated 0; validity failures 0, identity/pin failures 0, loophole failures 0; LH rows 12245 (min ante 5)
+shop13c_s1+ov2+shopLH2AOa4: games 800, masked 0, dead ends 0, truncated 0; validity failures 0, identity/pin failures 0, loophole failures 0; LH rows 17839 (min ante 4)
+shop13c_s2+ov2+shopLH2AO: games 800, masked 0, dead ends 0, truncated 0; validity failures 0, identity/pin failures 0, loophole failures 0; LH rows 12043 (min ante 5)
+shop13c_s2+ov2+shopLH2AOa4: games 800, masked 0, dead ends 0, truncated 0; validity failures 0, identity/pin failures 0, loophole failures 0; LH rows 17806 (min ante 4)
+shop13c_s3+ov2+shopLH2AO: games 800, masked 0, dead ends 0, truncated 0; validity failures 0, identity/pin failures 0, loophole failures 0; LH rows 12230 (min ante 5)
+shop13c_s3+ov2+shopLH2AOa4: games 800, masked 0, dead ends 0, truncated 0; validity failures 0, identity/pin failures 0, loophole failures 0; LH rows 17414 (min ante 4)
+prefix identity copy 1 (LH2AOa4 vs LH2AO, blind rows ante < 4 + first Ante 4 entry): holds on 800 deals (717 reach Ante 4, 83 end before it; failures 0)
+prefix identity copy 2 (LH2AOa4 vs LH2AO, blind rows ante < 4 + first Ante 4 entry): holds on 800 deals (724 reach Ante 4, 76 end before it; failures 0)
+prefix identity copy 3 (LH2AOa4 vs LH2AO, blind rows ante < 4 + first Ante 4 entry): holds on 800 deals (711 reach Ante 4, 89 end before it; failures 0)
+gates: validity PASS, pins PASS, prefix PASS, loophole PASS
+validity (deals 951000..951799, 6 cells): PASS

@@ -1,0 +1,1 @@
+Darwin arm64, 15 physical cores (15 threads), 24.0 GB total, 8.7 GB available -> 9 workers

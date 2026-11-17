@@ -1,0 +1,25 @@
+2026-11-12T08:10:02Z driver: repo b30a44aba42f162a79f491c50ce990e60913736c dirty 0 W=11 PANEL_DIR=runs/shop08_panels/panel_20261112T0809Z entry=entry 48 finals 6/6 OK freeze OK; machine: Darwin arm64, 15 physical cores (15 threads), 24.0 GB total, 10.0 GB available -> 11 workers
+2026-11-12T08:10:02Z START plain_rows: /Users/garfield007/jru/venvs/py-rust023/bin/python scripts/reevaluate.py --agents shop08c_s1 shop08c_s2 shop08c_s3 shop08r_s1 shop08r_s2 shop08r_s3 --workers 11 --worker-threads 1
+2026-11-12T08:19:02Z END plain_rows exit 0
+2026-11-12T08:19:02Z START panel: /Users/garfield007/jru/venvs/py-rust023/bin/python scripts/rust_shop_panel.py --agents shop08c_s1 shop08c_s2 shop08c_s3 shop08r_s1 shop08r_s2 shop08r_s3 --arms A AO --workers 11 --worker-threads 1 --chunks 4 --fresh --out runs/shop08_panels/panel_20261112T0809Z
+2026-11-12T08:32:22Z END panel exit 0
+2026-11-12T08:32:23Z snapshot results.validated.json sha256 0adea02cb08350828d71fe6759169f5e68fd37c089ca23224d188fd4f4b2f5cf
+2026-11-12T08:32:23Z START validity: /Users/garfield007/jru/venvs/py-rust023/bin/python scripts/shop08_check.py validity --results runs/shop08_panels/panel_20261112T0809Z/results.validated.json --json-out runs/shop08_panels/panel_20261112T0809Z/V.json
+2026-11-12T08:32:24Z END validity exit 0
+2026-11-12T08:32:24Z START exposure: /Users/garfield007/jru/venvs/py-rust023/bin/python scripts/shop08_check.py exposure --results runs/shop08_panels/panel_20261112T0809Z/results.validated.json --json-out runs/shop08_panels/panel_20261112T0809Z/E.json
+2026-11-12T08:32:25Z END exposure exit 0
+2026-11-12T08:32:25Z cache files before record: 48
+2026-11-12T08:32:25Z START record: /Users/garfield007/jru/venvs/py-rust023/bin/python scripts/rust_shop_panel.py --agents shop08c_s1 shop08c_s2 shop08c_s3 shop08r_s1 shop08r_s2 shop08r_s3 --arms A AO --workers 11 --worker-threads 1 --chunks 4 --out runs/shop08_panels/panel_20261112T0809Z --record --entry entry 48
+2026-11-12T08:32:32Z END record exit 0
+2026-11-12T08:32:33Z zero replay: cache files identical before and after record
+2026-11-12T08:32:33Z START verdict: /Users/garfield007/jru/venvs/py-rust023/bin/python scripts/shop08_check.py verdict --validity runs/shop08_panels/panel_20261112T0809Z/V.json --exposure runs/shop08_panels/panel_20261112T0809Z/E.json --per-seed data/jackdaw_0.2.3/per_seed.csv --out runs/shop08_panels/panel_20261112T0809Z/verdict.txt
+2026-11-12T08:32:33Z END verdict exit 0
+2026-11-12T08:32:33Z START primary_ungated: /Users/garfield007/jru/venvs/py-rust023/bin/python logs/shop01c_primary.py --arm shop08r --suffix +shopAO --base shop08c --base-suffix +shopAO --label-ungated --data data/jackdaw_0.2.3/per_seed.csv --out runs/shop08_panels/panel_20261112T0809Z/primary_ungated.txt
+2026-11-12T08:32:33Z END primary_ungated exit 0
+2026-11-12T08:32:33Z START readouts: /Users/garfield007/jru/venvs/py-rust023/bin/python scripts/shop08_check.py readouts --results runs/shop08_panels/panel_20261112T0809Z/results.validated.json --per-seed data/jackdaw_0.2.3/per_seed.csv --out runs/shop08_panels/panel_20261112T0809Z/readouts.txt
+2026-11-12T08:32:34Z END readouts exit 0
+2026-11-12T08:32:34Z START secondary_r: /Users/garfield007/jru/venvs/py-rust023/bin/python logs/shop01c_primary.py --arm shop08r --suffix +shopAO --base shop04c --base-suffix +shopAO --label-ungated --data data/jackdaw_0.2.3/per_seed.csv --out runs/shop08_panels/panel_20261112T0809Z/secondary_r_vs_shop04c.txt
+2026-11-12T08:32:34Z END secondary_r exit 0
+2026-11-12T08:32:34Z START secondary_c: /Users/garfield007/jru/venvs/py-rust023/bin/python logs/shop01c_primary.py --arm shop08c --suffix +shopAO --base shop04c --base-suffix +shopAO --label-ungated --data data/jackdaw_0.2.3/per_seed.csv --out runs/shop08_panels/panel_20261112T0809Z/secondary_c_vs_shop04c.txt
+2026-11-12T08:32:34Z END secondary_c exit 0
+2026-11-12T08:32:34Z done

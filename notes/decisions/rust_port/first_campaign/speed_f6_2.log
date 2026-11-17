@@ -1,0 +1,10 @@
+engine: 42404f6 (pre-rust-port scripts) mode: f6
+== shop02_s1_final.zip
+  observation_space: EQUAL
+  action_space: EQUAL
+  policy_class: <class 'shop_head.ShopHeadPolicy'> num_timesteps: 1001472
+  played 1000 steps, 9 finished games (blinds [17, 5, 14, 19, 4, 20, 19, 20, 15]), seeds 796001-796010, 56.4 steps/s
+  phases {'blind_select': 148, 'selecting_hand': 359, 'round_eval': 138, 'shop': 340, 'pack_opening': 15}
+  action types {'2': 148, '0': 289, '4': 138, '8': 82, '13': 15, '14': 13, '6': 138, '9': 19, '11': 22, '5': 64, '1': 70, '7': 2}
+  non-finite obs arrays: 0; over_cap {}
+  RESULT spaces_equal=True

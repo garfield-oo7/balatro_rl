@@ -1,0 +1,29 @@
+shop16_check obelisk on recorded data folders (arms AO FSAO); inputs (sha256):
+   data/jackdaw_0.2.3/shop_baseline/shop13c_s1+ov2+shopAO/blinds.csv 8d2771915632541a72e11883a699af56dedf07b32dcc29c86c6fe9dd0e10549e
+   data/jackdaw_0.2.3/shop_baseline/shop13c_s1+ov2+shopAO/hands.csv 3ded335409c5c3d6755d526e01e949c8c636dc7150991c9e55275fdcf75312bf
+   data/jackdaw_0.2.3/shop_baseline/shop13c_s2+ov2+shopAO/blinds.csv 60c9108e24e897b91149194f696707cf8353b589b118a94dcc7b40bcf81c835f
+   data/jackdaw_0.2.3/shop_baseline/shop13c_s2+ov2+shopAO/hands.csv f3abde8653ef87358fb1b2762403f572519baa121fa09917e59d31bd8ab1b051
+   data/jackdaw_0.2.3/shop_baseline/shop13c_s3+ov2+shopAO/blinds.csv e3e609f78d16a353dc14b8f1fe790613401844df39ca515de4e10f0e4831b96b
+   data/jackdaw_0.2.3/shop_baseline/shop13c_s3+ov2+shopAO/hands.csv 70aac28efadf2d8f948e82ced1229b1b0fd00a693846468608a0b76816d0416a
+   data/jackdaw_0.2.3/shop_baseline/shop13c_s1+ov2+shopFSAO/blinds.csv 6c3bc37b805aaef63ca94f555147364e4554db8e798c46f143d53f63562f835d
+   data/jackdaw_0.2.3/shop_baseline/shop13c_s1+ov2+shopFSAO/hands.csv 1b91eb294ff6120242aa85e7dc01a09f60c773ffd850cbc0dee8302f4be879ab
+   data/jackdaw_0.2.3/shop_baseline/shop13c_s2+ov2+shopFSAO/blinds.csv 4228feebc457d6afc772eb54a9af87ecb501d2f1ebd9430c518ce9c6502549f0
+   data/jackdaw_0.2.3/shop_baseline/shop13c_s2+ov2+shopFSAO/hands.csv 34fc1cb0dc3f6752790fdc10b1ae3841ddccb765ee43dd910e1def11296a0a7a
+   data/jackdaw_0.2.3/shop_baseline/shop13c_s3+ov2+shopFSAO/blinds.csv f11fdafa8637b06f8da3dccb258c9d86967b5a3bbbe26557a67c853cfc18cbfe
+   data/jackdaw_0.2.3/shop_baseline/shop13c_s3+ov2+shopFSAO/hands.csv 7e6d1b97adb321f951b6344603246569aec3d5c196e203ac194d7c4450a2ff5b
+shopAO: games holding Obelisk 9 (3 copies); Obelisk hands 241; most-played 0.27 (same antes without 0.39); lead>=6 0.04, >=10 0.00
+shopFSAO: games holding Obelisk 47 (3 copies); Obelisk hands 579; most-played 0.28 (same antes without 0.39); lead>=6 0.07, >=10 0.02
+shop13c_s1+ov2+shopAO: games 4 | Antes 1-5: hands 38 reset 0.16 lead>=6 0.05 >=10 0.00 | Ante 6+: hands 29 reset 0.41 lead>=6 0.14 >=10 0.00
+shop13c_s2+ov2+shopAO: games 3 | Antes 1-5: hands 81 reset 0.30 lead>=6 0.05 >=10 0.00 | Ante 6+: hands 21 reset 0.19 lead>=6 0.00 >=10 0.00
+shop13c_s3+ov2+shopAO: games 2 | Antes 1-5: hands 44 reset 0.27 lead>=6 0.00 >=10 0.00 | Ante 6+: hands 28 reset 0.29 lead>=6 0.00 >=10 0.00
+shopAO Obelisk xMult on board (entry+end readings, pooled): n 222 mean 1.65 share>=x2 0.22
+shop13c_s1+ov2+shopFSAO: games 14 | Antes 1-5: hands 132 reset 0.22 lead>=6 0.05 >=10 0.02 | Ante 6+: hands 59 reset 0.27 lead>=6 0.07 >=10 0.07
+shop13c_s2+ov2+shopFSAO: games 18 | Antes 1-5: hands 135 reset 0.29 lead>=6 0.04 >=10 0.00 | Ante 6+: hands 36 reset 0.19 lead>=6 0.58 >=10 0.14
+shop13c_s3+ov2+shopFSAO: games 15 | Antes 1-5: hands 130 reset 0.32 lead>=6 0.04 >=10 0.00 | Ante 6+: hands 87 reset 0.32 lead>=6 0.00 >=10 0.00
+shopFSAO Obelisk xMult on board (entry+end readings, pooled): n 495 mean 1.50 share>=x2 0.14
+compare with notes/decisions/rust_port/shop15/results/obelisk_tracking.txt (sha256 b7a1e8b404719fcbb257612f302a334ffb0702f506e91c673524061fdde82d52): 10 reference lines for these arms, 10 produced
+Obelisk reproduction: PASS
+
+Extra check, all five shop15 arms (AO PAO XAO FAO FSAO):
+compare with notes/decisions/rust_port/shop15/results/obelisk_tracking.txt (sha256 b7a1e8b404719fcbb257612f302a334ffb0702f506e91c673524061fdde82d52): 25 reference lines for these arms, 25 produced
+Obelisk reproduction: PASS

@@ -1,0 +1,35 @@
+('bloodstone_oops1_certain', 'high', 'exact') 238
+('bloodstone_oops1_certain', 'low', 'exact') 238
+('bootstraps_lucky_n8', 'high', 'DIFF:total,mult') 141
+('bootstraps_lucky_n8', 'high', 'exact') 96
+('bootstraps_lucky_n8', 'low', 'exact') 237
+('bull_lucky_n8', 'high', 'DIFF:total,chips') 135
+('bull_lucky_n8', 'high', 'exact') 104
+('bull_lucky_n8', 'low', 'exact') 239
+('deterministic', 'high', 'exact') 243
+('deterministic', 'low', 'exact') 243
+('lucky_n1', 'high', 'exact') 244
+('lucky_n1', 'low', 'exact') 244
+('lucky_n16_both_certain', 'high', 'exact') 250
+('lucky_n16_both_certain', 'low', 'exact') 250
+('lucky_n8_mult_certain', 'high', 'exact') 245
+('lucky_n8_mult_certain', 'low', 'exact') 245
+('misprint_bloodstone', 'high', 'exact') 246
+('misprint_bloodstone', 'low', 'exact') 246
+('mixed_n2', 'high', 'exact') 240
+('mixed_n2', 'low', 'exact') 240
+('mixed_n8', 'high', 'exact') 232
+('mixed_n8', 'low', 'exact') 232
+('money_business_parking', 'high', 'exact') 236
+('money_business_parking', 'low', 'exact') 236
+('space', 'high', 'exact') 239
+('space', 'low', 'exact') 239
+('space_oops2_certain', 'high', 'exact') 249
+('space_oops2_certain', 'low', 'exact') 249
+EX ('bull_lucky_n8', 'high') (11, 'bl_big', [0], [630, 30.0, 21.0, 'High Card', 20], [1470, 70, 21, 'High Card', 20])
+EX ('bull_lucky_n8', 'high') (11, 'bl_big', [0, 1, 2, 3, 4], [630, 30.0, 21.0, 'High Card', 20], [1470, 70, 21, 'High Card', 20])
+EX ('bull_lucky_n8', 'high') (11, 'bl_big', [0, 1, 6], [630, 30.0, 21.0, 'High Card', 20], [1470, 70, 21, 'High Card', 20])
+EX ('bootstraps_lucky_n8', 'high') (12, 'bl_small', [0], [336, 16.0, 21.0, 'High Card', 20], [464, 16, 29, 'High Card', 20])
+EX ('bootstraps_lucky_n8', 'high') (12, 'bl_small', [0, 1, 2, 7], [336, 16.0, 21.0, 'High Card', 20], [464, 16, 29, 'High Card', 20])
+EX ('bootstraps_lucky_n8', 'high') (12, 'bl_small', [0, 1, 3, 5], [336, 16.0, 21.0, 'High Card', 20], [464, 16, 29, 'High Card', 20])
+bosses {'bl_small': 103, 'bl_big': 91, 'bl_head': 3, 'bl_goad': 9, 'bl_hook': 7, 'bl_club': 13, 'bl_psychic': 6, 'bl_manacle': 11, 'bl_window': 11, 'bl_fish': 6}

@@ -1,0 +1,10 @@
+num_timesteps=1001472 n_steps=512 total=1002496
+py rc=0
+native rc=0
+zips ['runs/jackdaw_0.2.3+scoreapi.597d581/wirecheck_py/final.zip'] ['runs/jackdaw_0.2.3+scoreapi.597d581/wirecheck_native/final.zip']
+num_timesteps 1002496 1002496
+tensors 27 differing [] changed_by_update 26
+optimizer states differing []
+wirecheck_py SubprocVecEnv {"version": "0.2.3+scoreapi.597d581", "label": "jackdaw 0.2.3+scoreapi.597d581 (ACTION_VERSION 2)", "wheel": "jackdaw-0.2.3+scoreapi.597d581-cp312-abi3-macosx_11_0_arm64.whl", "wheel_sha256": "3d259c23e2b47e9dd0010699b4dc83e3ea296696d75cbddb90639035f15d4fb0", "hash_source": "file", "official": false}
+wirecheck_native NativeVecEnv {"route": "native", "module_version": "0.1.0", "module_sha256": "715f934376ac6a3ae680687464c9f60636290c375f18c8a0cfb093667a6933bb", "repo_commit": null, "native_tree": null, "native_dirty": false, "jackdaw_source_commit": "cb107f4d17a10c8e098233678f9c6dae4c020a44", "threads": 2}
+DONE

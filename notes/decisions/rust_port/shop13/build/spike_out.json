@@ -1,0 +1,522 @@
+[
+ {
+  "deal": 990001,
+  "reached": true,
+  "reset_phase": "blind_select",
+  "boundary_step": 71,
+  "ante": 4.0,
+  "replay_len": 41,
+  "obs_match_at_boundary": false,
+  "ws_fields_differ": [
+   "base.ep_blinds",
+   "base.ep_max_ante",
+   "base.last_action_type",
+   "base.step_count",
+   "wrapper.memo.value",
+   "wrapper.obs_compat.rec.after_boss",
+   "wrapper.obs_compat.rec.blind_chips",
+   "wrapper.obs_compat.rec.blind_cols",
+   "wrapper.obs_compat.rec.chips",
+   "wrapper.obs_compat.rec.discards_left",
+   "wrapper.obs_compat.rec.hands_left",
+   "wrapper.obs_compat.rec.next_on_deck",
+   "wrapper.run.action_counts",
+   "wrapper.run.agent_steps",
+   "wrapper.run.blinds",
+   "wrapper.run.max_ante",
+   "wrapper.score_check.checks",
+   "wrapper.score_check.matches"
+  ],
+  "first_divergence": {
+   "step": 0,
+   "hash": true,
+   "obs": false,
+   "reward": [
+    -0.02,
+    2.98
+   ],
+   "term": [
+    false,
+    false
+   ],
+   "trunc": [
+    false,
+    false
+   ]
+  },
+  "hash_mismatches": 0
+ },
+ {
+  "deal": 990002,
+  "reached": true,
+  "reset_phase": "blind_select",
+  "boundary_step": 51,
+  "ante": 4.0,
+  "replay_len": 40,
+  "obs_match_at_boundary": false,
+  "ws_fields_differ": [
+   "base.ep_blinds",
+   "base.ep_max_ante",
+   "base.last_action_type",
+   "base.step_count",
+   "wrapper.memo.value",
+   "wrapper.obs_compat.rec.after_boss",
+   "wrapper.obs_compat.rec.blind_chips",
+   "wrapper.obs_compat.rec.blind_cols",
+   "wrapper.obs_compat.rec.chips",
+   "wrapper.obs_compat.rec.discards_left",
+   "wrapper.obs_compat.rec.hands_left",
+   "wrapper.obs_compat.rec.next_on_deck",
+   "wrapper.run.action_counts",
+   "wrapper.run.agent_steps",
+   "wrapper.run.blinds",
+   "wrapper.run.max_ante",
+   "wrapper.score_check.checks",
+   "wrapper.score_check.matches"
+  ],
+  "first_divergence": {
+   "step": 0,
+   "hash": true,
+   "obs": false,
+   "reward": [
+    -0.02,
+    2.98
+   ],
+   "term": [
+    false,
+    false
+   ],
+   "trunc": [
+    false,
+    false
+   ]
+  },
+  "hash_mismatches": 0
+ },
+ {
+  "deal": 990003,
+  "reached": true,
+  "reset_phase": "blind_select",
+  "boundary_step": 54,
+  "ante": 4.0,
+  "replay_len": 32,
+  "obs_match_at_boundary": false,
+  "ws_fields_differ": [
+   "base.ep_blinds",
+   "base.ep_max_ante",
+   "base.last_action_type",
+   "base.step_count",
+   "wrapper.memo.value",
+   "wrapper.obs_compat.rec.after_boss",
+   "wrapper.obs_compat.rec.blind_chips",
+   "wrapper.obs_compat.rec.blind_cols",
+   "wrapper.obs_compat.rec.chips",
+   "wrapper.obs_compat.rec.discards_left",
+   "wrapper.obs_compat.rec.hands_left",
+   "wrapper.obs_compat.rec.next_on_deck",
+   "wrapper.run.action_counts",
+   "wrapper.run.agent_steps",
+   "wrapper.run.blinds",
+   "wrapper.run.max_ante",
+   "wrapper.score_check.checks",
+   "wrapper.score_check.matches"
+  ],
+  "first_divergence": {
+   "step": 0,
+   "hash": true,
+   "obs": false,
+   "reward": [
+    -0.02,
+    2.98
+   ],
+   "term": [
+    false,
+    false
+   ],
+   "trunc": [
+    false,
+    false
+   ]
+  },
+  "hash_mismatches": 0
+ },
+ {
+  "deal": 990004,
+  "reached": true,
+  "reset_phase": "blind_select",
+  "boundary_step": 57,
+  "ante": 4.0,
+  "replay_len": 69,
+  "obs_match_at_boundary": false,
+  "ws_fields_differ": [
+   "base.ep_blinds",
+   "base.ep_max_ante",
+   "base.last_action_type",
+   "base.step_count",
+   "wrapper.memo.value",
+   "wrapper.obs_compat.rec.after_boss",
+   "wrapper.obs_compat.rec.blind_chips",
+   "wrapper.obs_compat.rec.blind_cols",
+   "wrapper.obs_compat.rec.chips",
+   "wrapper.obs_compat.rec.discards_left",
+   "wrapper.obs_compat.rec.hands_left",
+   "wrapper.obs_compat.rec.next_on_deck",
+   "wrapper.run.action_counts",
+   "wrapper.run.agent_steps",
+   "wrapper.run.blinds",
+   "wrapper.run.max_ante",
+   "wrapper.score_check.checks",
+   "wrapper.score_check.matches"
+  ],
+  "first_divergence": {
+   "step": 0,
+   "hash": true,
+   "obs": true,
+   "reward": [
+    -0.02,
+    2.98
+   ],
+   "term": [
+    false,
+    false
+   ],
+   "trunc": [
+    false,
+    false
+   ]
+  },
+  "hash_mismatches": 0
+ },
+ {
+  "deal": 990005,
+  "reached": false,
+  "reset_phase": "blind_select",
+  "steps": 58
+ },
+ {
+  "deal": 990006,
+  "reached": true,
+  "reset_phase": "blind_select",
+  "boundary_step": 50,
+  "ante": 4.0,
+  "replay_len": 42,
+  "obs_match_at_boundary": false,
+  "ws_fields_differ": [
+   "base.ep_blinds",
+   "base.ep_max_ante",
+   "base.last_action_type",
+   "base.step_count",
+   "wrapper.memo.value",
+   "wrapper.obs_compat.rec.after_boss",
+   "wrapper.obs_compat.rec.blind_chips",
+   "wrapper.obs_compat.rec.blind_cols",
+   "wrapper.obs_compat.rec.chips",
+   "wrapper.obs_compat.rec.hands_left",
+   "wrapper.obs_compat.rec.next_on_deck",
+   "wrapper.run.action_counts",
+   "wrapper.run.agent_steps",
+   "wrapper.run.blinds",
+   "wrapper.run.max_ante",
+   "wrapper.score_check.checks",
+   "wrapper.score_check.matches"
+  ],
+  "first_divergence": {
+   "step": 0,
+   "hash": true,
+   "obs": true,
+   "reward": [
+    -0.02,
+    2.98
+   ],
+   "term": [
+    false,
+    false
+   ],
+   "trunc": [
+    false,
+    false
+   ]
+  },
+  "hash_mismatches": 0
+ },
+ {
+  "deal": 990007,
+  "reached": true,
+  "reset_phase": "blind_select",
+  "boundary_step": 52,
+  "ante": 4.0,
+  "replay_len": 42,
+  "obs_match_at_boundary": false,
+  "ws_fields_differ": [
+   "base.ep_blinds",
+   "base.ep_max_ante",
+   "base.last_action_type",
+   "base.step_count",
+   "wrapper.memo.value",
+   "wrapper.obs_compat.rec.after_boss",
+   "wrapper.obs_compat.rec.blind_chips",
+   "wrapper.obs_compat.rec.blind_cols",
+   "wrapper.obs_compat.rec.chips",
+   "wrapper.obs_compat.rec.discards_left",
+   "wrapper.obs_compat.rec.hands_left",
+   "wrapper.obs_compat.rec.next_on_deck",
+   "wrapper.run.action_counts",
+   "wrapper.run.agent_steps",
+   "wrapper.run.blinds",
+   "wrapper.run.max_ante",
+   "wrapper.score_check.checks",
+   "wrapper.score_check.matches"
+  ],
+  "first_divergence": {
+   "step": 0,
+   "hash": true,
+   "obs": false,
+   "reward": [
+    -0.02,
+    2.98
+   ],
+   "term": [
+    false,
+    false
+   ],
+   "trunc": [
+    false,
+    false
+   ]
+  },
+  "hash_mismatches": 0
+ },
+ {
+  "deal": 990008,
+  "reached": true,
+  "reset_phase": "blind_select",
+  "boundary_step": 64,
+  "ante": 4.0,
+  "replay_len": 73,
+  "obs_match_at_boundary": false,
+  "ws_fields_differ": [
+   "base.ep_blinds",
+   "base.ep_max_ante",
+   "base.last_action_type",
+   "base.step_count",
+   "wrapper.memo.value",
+   "wrapper.obs_compat.rec.after_boss",
+   "wrapper.obs_compat.rec.blind_chips",
+   "wrapper.obs_compat.rec.blind_cols",
+   "wrapper.obs_compat.rec.chips",
+   "wrapper.obs_compat.rec.discards_left",
+   "wrapper.obs_compat.rec.hands_left",
+   "wrapper.obs_compat.rec.next_on_deck",
+   "wrapper.run.action_counts",
+   "wrapper.run.agent_steps",
+   "wrapper.run.blinds",
+   "wrapper.run.max_ante",
+   "wrapper.score_check.checks",
+   "wrapper.score_check.matches"
+  ],
+  "first_divergence": {
+   "step": 0,
+   "hash": true,
+   "obs": true,
+   "reward": [
+    -0.02,
+    2.98
+   ],
+   "term": [
+    false,
+    false
+   ],
+   "trunc": [
+    false,
+    false
+   ]
+  },
+  "hash_mismatches": 0
+ },
+ {
+  "deal": 990009,
+  "reached": true,
+  "reset_phase": "blind_select",
+  "boundary_step": 75,
+  "ante": 4.0,
+  "replay_len": 33,
+  "obs_match_at_boundary": false,
+  "ws_fields_differ": [
+   "base.ep_blinds",
+   "base.ep_max_ante",
+   "base.last_action_type",
+   "base.step_count",
+   "wrapper.memo.value",
+   "wrapper.obs_compat.rec.after_boss",
+   "wrapper.obs_compat.rec.blind_chips",
+   "wrapper.obs_compat.rec.blind_cols",
+   "wrapper.obs_compat.rec.chips",
+   "wrapper.obs_compat.rec.discards_left",
+   "wrapper.obs_compat.rec.next_on_deck",
+   "wrapper.run.action_counts",
+   "wrapper.run.agent_steps",
+   "wrapper.run.blinds",
+   "wrapper.run.max_ante",
+   "wrapper.score_check.checks",
+   "wrapper.score_check.matches"
+  ],
+  "first_divergence": {
+   "step": 0,
+   "hash": true,
+   "obs": true,
+   "reward": [
+    -0.02,
+    2.98
+   ],
+   "term": [
+    false,
+    false
+   ],
+   "trunc": [
+    false,
+    false
+   ]
+  },
+  "hash_mismatches": 0
+ },
+ {
+  "deal": 990010,
+  "reached": true,
+  "reset_phase": "blind_select",
+  "boundary_step": 54,
+  "ante": 4.0,
+  "replay_len": 47,
+  "obs_match_at_boundary": false,
+  "ws_fields_differ": [
+   "base.ep_blinds",
+   "base.ep_max_ante",
+   "base.last_action_type",
+   "base.step_count",
+   "wrapper.memo.value",
+   "wrapper.obs_compat.rec.after_boss",
+   "wrapper.obs_compat.rec.blind_chips",
+   "wrapper.obs_compat.rec.blind_cols",
+   "wrapper.obs_compat.rec.chips",
+   "wrapper.obs_compat.rec.discards_left",
+   "wrapper.obs_compat.rec.hands_left",
+   "wrapper.obs_compat.rec.next_on_deck",
+   "wrapper.run.action_counts",
+   "wrapper.run.agent_steps",
+   "wrapper.run.blinds",
+   "wrapper.run.max_ante",
+   "wrapper.score_check.checks",
+   "wrapper.score_check.matches"
+  ],
+  "first_divergence": {
+   "step": 0,
+   "hash": true,
+   "obs": false,
+   "reward": [
+    -0.02,
+    2.98
+   ],
+   "term": [
+    false,
+    false
+   ],
+   "trunc": [
+    false,
+    false
+   ]
+  },
+  "hash_mismatches": 0
+ },
+ {
+  "deal": 990011,
+  "reached": true,
+  "reset_phase": "blind_select",
+  "boundary_step": 69,
+  "ante": 4.0,
+  "replay_len": 45,
+  "obs_match_at_boundary": false,
+  "ws_fields_differ": [
+   "base.ep_blinds",
+   "base.ep_max_ante",
+   "base.last_action_type",
+   "base.step_count",
+   "wrapper.memo.value",
+   "wrapper.obs_compat.rec.after_boss",
+   "wrapper.obs_compat.rec.blind_chips",
+   "wrapper.obs_compat.rec.blind_cols",
+   "wrapper.obs_compat.rec.chips",
+   "wrapper.obs_compat.rec.hands_left",
+   "wrapper.obs_compat.rec.next_on_deck",
+   "wrapper.run.action_counts",
+   "wrapper.run.agent_steps",
+   "wrapper.run.blinds",
+   "wrapper.run.max_ante",
+   "wrapper.score_check.checks",
+   "wrapper.score_check.matches"
+  ],
+  "first_divergence": {
+   "step": 0,
+   "hash": true,
+   "obs": true,
+   "reward": [
+    -0.02,
+    2.98
+   ],
+   "term": [
+    false,
+    false
+   ],
+   "trunc": [
+    false,
+    false
+   ]
+  },
+  "hash_mismatches": 0
+ },
+ {
+  "deal": 990012,
+  "reached": true,
+  "reset_phase": "blind_select",
+  "boundary_step": 58,
+  "ante": 4.0,
+  "replay_len": 60,
+  "obs_match_at_boundary": false,
+  "ws_fields_differ": [
+   "base.ep_blinds",
+   "base.ep_max_ante",
+   "base.last_action_type",
+   "base.step_count",
+   "wrapper.memo.value",
+   "wrapper.obs_compat.rec.after_boss",
+   "wrapper.obs_compat.rec.blind_chips",
+   "wrapper.obs_compat.rec.blind_cols",
+   "wrapper.obs_compat.rec.chips",
+   "wrapper.obs_compat.rec.discards_left",
+   "wrapper.obs_compat.rec.hands_left",
+   "wrapper.obs_compat.rec.next_on_deck",
+   "wrapper.run.action_counts",
+   "wrapper.run.agent_steps",
+   "wrapper.run.blinds",
+   "wrapper.run.max_ante",
+   "wrapper.score_check.checks",
+   "wrapper.score_check.matches"
+  ],
+  "first_divergence": {
+   "step": 0,
+   "hash": true,
+   "obs": true,
+   "reward": [
+    -0.02,
+    2.98
+   ],
+   "term": [
+    false,
+    false
+   ],
+   "trunc": [
+    false,
+    false
+   ]
+  },
+  "hash_mismatches": 0
+ }
+]

@@ -1,0 +1,487 @@
+{
+ "contrasts": {
+  "LH2AO-AO": {
+   "D": 0.40222222222222226,
+   "from_ante_5": {
+    "D": 0.40222222222222226,
+    "h95": 0.16690262416283377
+   },
+   "h95": 0.16690262416283377,
+   "lower": 0.23531959805938849,
+   "per_copy": [
+    {
+     "better": 37,
+     "copy": 1,
+     "d": 0.3,
+     "h95": 0.27547529802330567,
+     "worse": 16
+    },
+    {
+     "better": 43,
+     "copy": 2,
+     "d": 0.4066666666666667,
+     "h95": 0.2522502494291371,
+     "worse": 15
+    },
+    {
+     "better": 32,
+     "copy": 3,
+     "d": 0.5,
+     "h95": 0.25607346540944237,
+     "worse": 11
+    }
+   ],
+   "s15": {
+    "D": 0.40222222222222226,
+    "copies": [
+     {
+      "better": 37,
+      "copy": 1,
+      "d": 0.3,
+      "h": 0.27547529802330567,
+      "mean_x": 15.193333333333333,
+      "mean_y": 14.893333333333333,
+      "same": 97,
+      "wins_lost": [],
+      "wins_new": [],
+      "wins_x": 2,
+      "wins_y": 2,
+      "worse": 16
+     },
+     {
+      "better": 43,
+      "copy": 2,
+      "d": 0.4066666666666667,
+      "h": 0.2522502494291371,
+      "mean_x": 15.086666666666666,
+      "mean_y": 14.68,
+      "same": 92,
+      "wins_lost": [],
+      "wins_new": [],
+      "wins_x": 1,
+      "wins_y": 1,
+      "worse": 15
+     },
+     {
+      "better": 32,
+      "copy": 3,
+      "d": 0.5,
+      "h": 0.25607346540944237,
+      "mean_x": 14.78,
+      "mean_y": 14.28,
+      "same": 107,
+      "wins_lost": [
+       930050
+      ],
+      "wins_new": [
+       930025,
+       930105,
+       930124
+      ],
+      "wins_x": 6,
+      "wins_y": 4,
+      "worse": 11
+     }
+    ],
+    "h": 0.16690262416283377,
+    "h95": 0.16690262416283377,
+    "lower": 0.23531959805938849,
+    "lower95": 0.23531959805938849,
+    "sd": 1.0429241477817783,
+    "upper": 0.569124846385056,
+    "upper95": 0.569124846385056,
+    "z": 1.96
+   },
+   "sd": 1.0429241477817783,
+   "upper": 0.569124846385056
+  },
+  "LH2AO-LHK": {
+   "D": 0.1688888888888889,
+   "from_ante_5": {
+    "D": 0.1688888888888889,
+    "h95": 0.10964570401667874
+   },
+   "h95": 0.10964570401667874,
+   "lower": 0.059243184872210156,
+   "per_copy": [
+    {
+     "better": 21,
+     "copy": 1,
+     "d": 0.22666666666666666,
+     "h95": 0.20824289609324856,
+     "worse": 5
+    },
+    {
+     "better": 20,
+     "copy": 2,
+     "d": 0.25333333333333335,
+     "h95": 0.20661877889291813,
+     "worse": 7
+    },
+    {
+     "better": 15,
+     "copy": 3,
+     "d": 0.02666666666666667,
+     "h95": 0.1361804023477473,
+     "worse": 8
+    }
+   ],
+   "s15": {
+    "D": 0.1688888888888889,
+    "copies": [
+     {
+      "better": 21,
+      "copy": 1,
+      "d": 0.22666666666666666,
+      "h": 0.20824289609324856,
+      "mean_x": 15.193333333333333,
+      "mean_y": 14.966666666666667,
+      "same": 124,
+      "wins_lost": [],
+      "wins_new": [],
+      "wins_x": 2,
+      "wins_y": 2,
+      "worse": 5
+     },
+     {
+      "better": 20,
+      "copy": 2,
+      "d": 0.25333333333333335,
+      "h": 0.20661877889291813,
+      "mean_x": 15.086666666666666,
+      "mean_y": 14.833333333333334,
+      "same": 123,
+      "wins_lost": [],
+      "wins_new": [
+       930036
+      ],
+      "wins_x": 1,
+      "wins_y": 0,
+      "worse": 7
+     },
+     {
+      "better": 15,
+      "copy": 3,
+      "d": 0.02666666666666667,
+      "h": 0.1361804023477473,
+      "mean_x": 14.78,
+      "mean_y": 14.753333333333334,
+      "same": 127,
+      "wins_lost": [],
+      "wins_new": [
+       930105
+      ],
+      "wins_x": 6,
+      "wins_y": 5,
+      "worse": 8
+     }
+    ],
+    "h": 0.10964570401667874,
+    "h95": 0.10964570401667874,
+    "lower": 0.059243184872210156,
+    "lower95": 0.059243184872210156,
+    "sd": 0.6851429268599359,
+    "upper": 0.27853459290556765,
+    "upper95": 0.27853459290556765,
+    "z": 1.96
+   },
+   "sd": 0.6851429268599359,
+   "upper": 0.27853459290556765
+  },
+  "LHK-AO": {
+   "D": 0.23333333333333334,
+   "from_ante_5": {
+    "D": 0.23333333333333334,
+    "h95": 0.16684005894778153
+   },
+   "h95": 0.16684005894778153,
+   "lower": 0.0664932743855518,
+   "per_copy": [
+    {
+     "better": 28,
+     "copy": 1,
+     "d": 0.07333333333333333,
+     "h95": 0.28063490730947305,
+     "worse": 22
+    },
+    {
+     "better": 34,
+     "copy": 2,
+     "d": 0.15333333333333332,
+     "h95": 0.25740351745442797,
+     "worse": 18
+    },
+    {
+     "better": 30,
+     "copy": 3,
+     "d": 0.47333333333333333,
+     "h95": 0.2716720477637827,
+     "worse": 15
+    }
+   ],
+   "s15": {
+    "D": 0.23333333333333334,
+    "copies": [
+     {
+      "better": 28,
+      "copy": 1,
+      "d": 0.07333333333333333,
+      "h": 0.28063490730947305,
+      "mean_x": 14.966666666666667,
+      "mean_y": 14.893333333333333,
+      "same": 100,
+      "wins_lost": [],
+      "wins_new": [],
+      "wins_x": 2,
+      "wins_y": 2,
+      "worse": 22
+     },
+     {
+      "better": 34,
+      "copy": 2,
+      "d": 0.15333333333333332,
+      "h": 0.25740351745442797,
+      "mean_x": 14.833333333333334,
+      "mean_y": 14.68,
+      "same": 98,
+      "wins_lost": [
+       930036
+      ],
+      "wins_new": [],
+      "wins_x": 0,
+      "wins_y": 1,
+      "worse": 18
+     },
+     {
+      "better": 30,
+      "copy": 3,
+      "d": 0.47333333333333333,
+      "h": 0.2716720477637827,
+      "mean_x": 14.753333333333334,
+      "mean_y": 14.28,
+      "same": 105,
+      "wins_lost": [
+       930050
+      ],
+      "wins_new": [
+       930025,
+       930124
+      ],
+      "wins_x": 5,
+      "wins_y": 4,
+      "worse": 15
+     }
+    ],
+    "h": 0.16684005894778153,
+    "h95": 0.16684005894778153,
+    "lower": 0.0664932743855518,
+    "lower95": 0.0664932743855518,
+    "sd": 1.0425331966273768,
+    "upper": 0.40017339228111487,
+    "upper95": 0.40017339228111487,
+    "z": 1.96
+   },
+   "sd": 1.0425331966273768,
+   "upper": 0.40017339228111487
+  }
+ },
+ "copies": [
+  1,
+  2,
+  3
+ ],
+ "deals": [
+  930000,
+  930149
+ ],
+ "failures": [],
+ "n_deals": 150,
+ "obelisk": {
+  "AO": {
+   "per_copy": [
+    "shop13c_s1+ov2+shopAO: games 0 | Antes 1-5: hands 0 reset n/a lead>=6 n/a >=10 n/a | Ante 6+: hands 0 reset n/a lead>=6 n/a >=10 n/a",
+    "shop13c_s2+ov2+shopAO: games 1 | Antes 1-5: hands 6 reset 0.00 lead>=6 0.00 >=10 0.00 | Ante 6+: hands 10 reset 0.20 lead>=6 0.00 >=10 0.00",
+    "shop13c_s3+ov2+shopAO: games 0 | Antes 1-5: hands 0 reset n/a lead>=6 n/a >=10 n/a | Ante 6+: hands 0 reset n/a lead>=6 n/a >=10 n/a",
+    "shopAO Obelisk xMult on board (entry+end readings, pooled): n 21 mean 2.24 share>=x2 0.57"
+   ],
+   "pooled": [
+    "shopAO: games holding Obelisk 1 (3 copies); Obelisk hands 16; most-played 0.12 (same antes without 0.39); lead>=6 0.00, >=10 0.00"
+   ]
+  },
+  "LH2AO": {
+   "per_copy": [
+    "shop13c_s1+ov2+shopLH2AO: games 0 | Antes 1-5: hands 0 reset n/a lead>=6 n/a >=10 n/a | Ante 6+: hands 0 reset n/a lead>=6 n/a >=10 n/a",
+    "shop13c_s2+ov2+shopLH2AO: games 1 | Antes 1-5: hands 6 reset 0.00 lead>=6 0.00 >=10 0.00 | Ante 6+: hands 13 reset 0.15 lead>=6 0.00 >=10 0.00",
+    "shop13c_s3+ov2+shopLH2AO: games 0 | Antes 1-5: hands 0 reset n/a lead>=6 n/a >=10 n/a | Ante 6+: hands 0 reset n/a lead>=6 n/a >=10 n/a",
+    "shopLH2AO Obelisk xMult on board (entry+end readings, pooled): n 24 mean 2.09 share>=x2 0.50"
+   ],
+   "pooled": [
+    "shopLH2AO: games holding Obelisk 1 (3 copies); Obelisk hands 19; most-played 0.11 (same antes without 0.40); lead>=6 0.00, >=10 0.00"
+   ]
+  },
+  "LHK": {
+   "per_copy": [
+    "shop13c_s1+ov2+shopLHK: games 0 | Antes 1-5: hands 0 reset n/a lead>=6 n/a >=10 n/a | Ante 6+: hands 0 reset n/a lead>=6 n/a >=10 n/a",
+    "shop13c_s2+ov2+shopLHK: games 1 | Antes 1-5: hands 6 reset 0.00 lead>=6 0.00 >=10 0.00 | Ante 6+: hands 10 reset 0.10 lead>=6 0.00 >=10 0.00",
+    "shop13c_s3+ov2+shopLHK: games 0 | Antes 1-5: hands 0 reset n/a lead>=6 n/a >=10 n/a | Ante 6+: hands 0 reset n/a lead>=6 n/a >=10 n/a",
+    "shopLHK Obelisk xMult on board (entry+end readings, pooled): n 22 mean 2.19 share>=x2 0.55"
+   ],
+   "pooled": [
+    "shopLHK: games holding Obelisk 1 (3 copies); Obelisk hands 16; most-played 0.06 (same antes without 0.40); lead>=6 0.00, >=10 0.00"
+   ]
+  }
+ },
+ "per_copy": {
+  "1": {
+   "AO": {
+    "antes_1_4": 11.42,
+    "from_ante_5": 3.473333333333333,
+    "mean_blinds": 14.893333333333333,
+    "seconds_per_game": 4.070080590825528,
+    "wins": 2
+   },
+   "LH2AO": {
+    "antes_1_4": 11.42,
+    "from_ante_5": 3.7733333333333334,
+    "lh": {
+     "changed": 1627,
+     "decisions": 2371,
+     "face_down": 0,
+     "games_changed": 125,
+     "games_with_decisions": 125,
+     "replaced": 2371,
+     "stepped_aside": 212
+    },
+    "mean_blinds": 15.193333333333333,
+    "seconds_per_game": 69.42660473944619,
+    "wins": 2
+   },
+   "LHK": {
+    "antes_1_4": 11.42,
+    "from_ante_5": 3.546666666666667,
+    "lh": {
+     "changed": 1576,
+     "decisions": 2251,
+     "face_down": 0,
+     "games_changed": 125,
+     "games_with_decisions": 125,
+     "replaced": 2251,
+     "stepped_aside": 206
+    },
+    "lhk": {
+     "changed": 1425,
+     "decisions": 2251,
+     "disc_net_greedy": 234,
+     "disc_net_kept": 223,
+     "disc_replaced": 337,
+     "forced_filtered": 0,
+     "play": 1794
+    },
+    "mean_blinds": 14.966666666666667,
+    "seconds_per_game": 63.47871034694525,
+    "wins": 2
+   }
+  },
+  "2": {
+   "AO": {
+    "antes_1_4": 11.373333333333333,
+    "from_ante_5": 3.3066666666666666,
+    "mean_blinds": 14.68,
+    "seconds_per_game": 3.9261902305530385,
+    "wins": 1
+   },
+   "LH2AO": {
+    "antes_1_4": 11.373333333333333,
+    "from_ante_5": 3.7133333333333334,
+    "lh": {
+     "changed": 1551,
+     "decisions": 2420,
+     "face_down": 0,
+     "games_changed": 124,
+     "games_with_decisions": 124,
+     "replaced": 2420,
+     "stepped_aside": 179
+    },
+    "mean_blinds": 15.086666666666666,
+    "seconds_per_game": 71.89017401749501,
+    "wins": 1
+   },
+   "LHK": {
+    "antes_1_4": 11.373333333333333,
+    "from_ante_5": 3.46,
+    "lh": {
+     "changed": 1477,
+     "decisions": 2306,
+     "face_down": 0,
+     "games_changed": 124,
+     "games_with_decisions": 124,
+     "replaced": 2306,
+     "stepped_aside": 196
+    },
+    "lhk": {
+     "changed": 1324,
+     "decisions": 2306,
+     "disc_net_greedy": 268,
+     "disc_net_kept": 249,
+     "disc_replaced": 351,
+     "forced_filtered": 0,
+     "play": 1789
+    },
+    "mean_blinds": 14.833333333333334,
+    "seconds_per_game": 67.24392395499318,
+    "wins": 0
+   }
+  },
+  "3": {
+   "AO": {
+    "antes_1_4": 11.273333333333333,
+    "from_ante_5": 3.006666666666667,
+    "mean_blinds": 14.28,
+    "seconds_per_game": 3.6663662252870077,
+    "wins": 4
+   },
+   "LH2AO": {
+    "antes_1_4": 11.273333333333333,
+    "from_ante_5": 3.506666666666667,
+    "lh": {
+     "changed": 1409,
+     "decisions": 2119,
+     "face_down": 0,
+     "games_changed": 114,
+     "games_with_decisions": 114,
+     "replaced": 2119,
+     "stepped_aside": 146
+    },
+    "mean_blinds": 14.78,
+    "seconds_per_game": 59.52519834333876,
+    "wins": 6
+   },
+   "LHK": {
+    "antes_1_4": 11.273333333333333,
+    "from_ante_5": 3.48,
+    "lh": {
+     "changed": 1374,
+     "decisions": 2098,
+     "face_down": 0,
+     "games_changed": 114,
+     "games_with_decisions": 114,
+     "replaced": 2098,
+     "stepped_aside": 150
+    },
+    "lhk": {
+     "changed": 1262,
+     "decisions": 2098,
+     "disc_net_greedy": 226,
+     "disc_net_kept": 166,
+     "disc_replaced": 289,
+     "forced_filtered": 0,
+     "play": 1706
+    },
+    "mean_blinds": 14.753333333333334,
+    "seconds_per_game": 53.95813634750666,
+    "wins": 5
+   }
+  }
+ },
+ "z": 1.96
+}

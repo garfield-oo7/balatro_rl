@@ -1,0 +1,15 @@
+Per-ante pass rates, 900 games per arm (conditional on reaching the ante)
+arm                     A1 reach  pass  A2 reach  pass  A3 reach  pass  A4 reach  pass  A5 reach  pass  A6 reach  pass  A7 reach  pass  A8 reach  pass  wins
+shop03 (own shop)            900 0.977       879 0.966       849 0.951       807 0.798       644 0.514       331 0.353       117 0.274        32 0.250     8
+shop04c (own shop)           900 0.981       883 0.959       847 0.960       813 0.834       678 0.565       383 0.352       135 0.281        38 0.211     8
+shop04s + rules (AS)         900 0.987       888 0.964       856 0.957       819 0.845       692 0.551       381 0.373       142 0.204        29 0.276     8
+
+Where games end: share of 900 games ending in each ante (blinds // 3 + 1; 24 = win)
+shop03 (own shop)     A1  2.3% A2  3.3% A3  4.7% A4 18.1% A5 34.8% A6 23.8% A7  9.4% A8  2.7% win 0.9%
+shop04c (own shop)    A1  1.9% A2  4.0% A3  3.8% A4 15.0% A5 32.8% A6 27.6% A7 10.8% A8  3.3% win 0.9%
+shop04s + rules (AS)  A1  1.3% A2  3.6% A3  4.1% A4 14.1% A5 34.6% A6 26.6% A7 12.6% A8  2.3% win 0.9%
+
+Money at shop entry (mean dollars_in per visit) and rerolls per visit, by ante, pooled over copies
+shop03 (own shop)     A1 $ 9.1 r0.06 A2 $14.7 r0.21 A3 $27.4 r0.25 A4 $48.7 r0.38 A5 $69.0 r0.57 A6 $89.1 r0.67 A7 $102.8 r0.74 A8 $100.8 r0.92
+shop04c (own shop)    A1 $ 9.0 r0.09 A2 $14.2 r0.26 A3 $25.9 r0.31 A4 $45.0 r0.51 A5 $62.8 r0.72 A6 $80.7 r0.83 A7 $98.4 r0.92 A8 $116.4 r0.89
+shop04s + rules (AS)  A1 $ 9.1 r0.08 A2 $14.1 r0.24 A3 $26.5 r0.24 A4 $47.1 r0.39 A5 $65.9 r0.59 A6 $84.1 r0.72 A7 $100.1 r0.77 A8 $126.6 r0.84

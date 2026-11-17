@@ -6,6 +6,11 @@ recorded fatal game, and its fatal agent cannot clear its own fatal blind. Tests
 (git-ignored under runs/) skip when they are absent."""
 from __future__ import annotations
 
+import pytest  # noqa: E402
+
+pytest.importorskip("jackdaw.engine.card", reason="needs the retired Python engine (jackdaw 42404f6/ca0c061); "
+                    "rebuild recipe: notes/decisions/disk/python_engine/README.md")
+
 import sys
 from pathlib import Path
 

@@ -8,3 +8,8 @@ tb/
 runs_*.log
 .claude/
 *.log
+native/third_party/
+native/target/
+.venvs/
+jobs/
+archive/

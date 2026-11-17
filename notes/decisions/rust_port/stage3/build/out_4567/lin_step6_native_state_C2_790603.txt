@@ -1,0 +1,80 @@
+#0 step 5 dollars py=8 rs=8: 1 differ
+    /game/orbital_choices/1: missing py
+#1 step 6 dollars py=2 rs=2: 1 differ
+    /game/orbital_choices/1: missing py
+#2 step 10 dollars py=9 rs=9: 1 differ
+    /game/orbital_choices/1: missing py
+#3 step 11 dollars py=6 rs=6: 2 differ
+    /current_round/jokers_purchased: py=1 rs=0
+    /game/orbital_choices/1: missing py
+#4 step 12 dollars py=6 rs=6: 2 differ
+    /current_round/jokers_purchased: py=1 rs=0
+    /game/orbital_choices/1: missing py
+#5 step 13 dollars py=1 rs=1: 2 differ
+    /current_round/jokers_purchased: py=1 rs=0
+    /game/orbital_choices/1: missing py
+#6 step 17 dollars py=9 rs=9: 2 differ
+    /areas/shop_jokers[1]/ability/to_do_poker_hand: py=High Card rs=Full House
+    /game/orbital_choices/1: missing py
+#7 step 18 dollars py=5 rs=5: 2 differ
+    /areas/jokers[1]/ability/to_do_poker_hand: py=High Card rs=Full House
+    /game/orbital_choices/1: missing py
+#8 step 19 dollars py=0 rs=0: 2 differ
+    /areas/jokers[1]/ability/to_do_poker_hand: py=High Card rs=Full House
+    /game/orbital_choices/1: missing py
+#9 step 23 dollars py=6 rs=6: 3 differ
+    /areas/jokers[1]/ability/to_do_poker_hand: py=Straight rs=Straight Flush
+    /game/orbital_choices/1: missing py
+    /game/orbital_choices/2: missing py
+#10 step 24 dollars py=1 rs=1: 3 differ
+    /areas/jokers[1]/ability/to_do_poker_hand: py=Straight rs=Straight Flush
+    /game/orbital_choices/1: missing py
+    /game/orbital_choices/2: missing py
+#11 step 28 dollars py=8 rs=8: 3 differ
+    /areas/jokers[1]/ability/to_do_poker_hand: py=Pair rs=Flush
+    /game/orbital_choices/1: missing py
+    /game/orbital_choices/2: missing py
+#12 step 29 dollars py=3 rs=3: 3 differ
+    /areas/jokers[1]/ability/to_do_poker_hand: py=Pair rs=Flush
+    /game/orbital_choices/1: missing py
+    /game/orbital_choices/2: missing py
+#13 step 33 dollars py=11 rs=11: 3 differ
+    /areas/jokers[1]/ability/to_do_poker_hand: py=Three of a Kind rs=High Card
+    /game/orbital_choices/1: missing py
+    /game/orbital_choices/2: missing py
+#14 step 34 dollars py=7 rs=7: 3 differ
+    /areas/jokers[1]/ability/to_do_poker_hand: py=Three of a Kind rs=High Card
+    /game/orbital_choices/1: missing py
+    /game/orbital_choices/2: missing py
+#15 step 35 dollars py=2 rs=2: 3 differ
+    /areas/jokers[1]/ability/to_do_poker_hand: py=Three of a Kind rs=High Card
+    /game/orbital_choices/1: missing py
+    /game/orbital_choices/2: missing py
+#16 step 39 dollars py=8 rs=8: 4 differ
+    /areas/jokers[1]/ability/to_do_poker_hand: py=Straight Flush rs=Four of a Kind
+    /game/orbital_choices/1: missing py
+    /game/orbital_choices/2: missing py
+    /game/orbital_choices/3: missing py
+#17 step 40 dollars py=3 rs=3: 4 differ
+    /areas/jokers[1]/ability/to_do_poker_hand: py=Straight Flush rs=Four of a Kind
+    /game/orbital_choices/1: missing py
+    /game/orbital_choices/2: missing py
+    /game/orbital_choices/3: missing py
+#18 step 45 dollars py=9 rs=9: 4 differ
+    /areas/jokers[1]/ability/to_do_poker_hand: py=Full House rs=Two Pair
+    /game/orbital_choices/1: missing py
+    /game/orbital_choices/2: missing py
+    /game/orbital_choices/3: missing py
+#19 step 46 dollars py=4 rs=4: 4 differ
+    /areas/jokers[1]/ability/to_do_poker_hand: py=Full House rs=Two Pair
+    /game/orbital_choices/1: missing py
+    /game/orbital_choices/2: missing py
+    /game/orbital_choices/3: missing py
+#20 step 51 dollars py=11 rs=11: 4 differ
+    /areas/jokers[1]/ability/to_do_poker_hand: py=Pair rs=Flush
+    /game/orbital_choices/1: missing py
+    /game/orbital_choices/2: missing py
+    /game/orbital_choices/3: missing py
+#21 step 52 dollars py=6 rs=6: 4 differ
+    /areas/jokers[1]/ability/to_do_poker_hand: py=Pair rs=Flush
+    /game/orbital_choices/1: missing py

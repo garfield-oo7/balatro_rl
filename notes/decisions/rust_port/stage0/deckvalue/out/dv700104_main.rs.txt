@@ -1,0 +1,66 @@
+control None seed 700104 mode main frozen {'deck_cards_remaining': 46, 'playing_cards_count': 46, 'steel_tally': 2, 'stone_tally': 2, 'enhanced_card_count': 16, 'starting_deck_size': 52} conv_check [46, []]
+tarot          set      valued skip boards  combos   equal | infeas combos plain= naive= nudge=
+c_chariot      none          4    0    128     592     592 |      0      0      0      0      0
+c_tower        none          4    0    128     592     592 |      0      0      0      0      0
+c_strength     none          4    0    128     557     557 |      0      0      0      0      0
+c_hanged_man   none          4    0    128     559     559 |      0      0      0      0      0
+c_death        none          4    0    128     559     559 |      0      0      0      0      0
+c_empress      none          4    0    128     556     556 |      0      0      0      0      0
+c_star         none          5    0    160     701     701 |      0      0      0      0      0
+c_cryptid      none          0    4      0       0       0 |      0      0      0      0      0
+c_chariot      steel         4    0    126     584     584 |      2      8      0      8      8
+c_tower        steel         4    0    128     592     592 |      0      0      0      0      0
+c_strength     steel         4    0    128     557     557 |      0      0      0      0      0
+c_hanged_man   steel         4    0    128     559     559 |      0      0      0      0      0
+c_death        steel         4    0    128     559     559 |      0      0      0      0      0
+c_empress      steel         4    0    128     556     556 |      0      0      0      0      0
+c_star         steel         5    0    160     701     701 |      0      0      0      0      0
+c_cryptid      steel         0    4      0       0       0 |      0      0      0      0      0
+c_chariot      stone         4    0    128     592     592 |      0      0      0      0      0
+c_tower        stone         4    0    128     592     592 |      0      0      0      0      0
+c_strength     stone         4    0    128     557     557 |      0      0      0      0      0
+c_hanged_man   stone         4    0    128     559     559 |      0      0      0      0      0
+c_death        stone         4    0    127     555     555 |      1      4      0      4      4
+c_empress      stone         4    0    128     556     556 |      0      0      0      0      0
+c_star         stone         5    0    160     701     701 |      0      0      0      0      0
+c_cryptid      stone         0    4      0       0       0 |      0      0      0      0      0
+c_chariot      license       4    0    128     592     592 |      0      0      0      0      0
+c_tower        license       4    0    128     592     592 |      0      0      0      0      0
+c_strength     license       4    0    128     557     557 |      0      0      0      0      0
+c_hanged_man   license       4    0    128     559     559 |      0      0      0      0      0
+c_death        license       4    0    128     559     559 |      0      0      0      0      0
+c_empress      license       4    0    128     556     556 |      0      0      0      0      0
+c_star         license       5    0    160     701     701 |      0      0      0      0      0
+c_cryptid      license       0    4      0       0       0 |      0      0      0      0      0
+c_chariot      blue          4    0    128     592     592 |      0      0      0      0      0
+c_tower        blue          4    0    128     592     592 |      0      0      0      0      0
+c_strength     blue          4    0    128     557     557 |      0      0      0      0      0
+c_hanged_man   blue          4    0    128     559     559 |      0      0      0      0      0
+c_death        blue          4    0    128     559     559 |      0      0      0      0      0
+c_empress      blue          4    0    128     556     556 |      0      0      0      0      0
+c_star         blue          5    0    160     701     701 |      0      0      0      0      0
+c_cryptid      blue          0    4      0       0       0 |      0      0      0      0      0
+c_chariot      erosion       4    0    128     592     592 |      0      0      0      0      0
+c_tower        erosion       4    0    128     592     592 |      0      0      0      0      0
+c_strength     erosion       4    0    128     557     557 |      0      0      0      0      0
+c_hanged_man   erosion       4    0    128     559     559 |      0      0      0      0      0
+c_death        erosion       4    0    128     559     559 |      0      0      0      0      0
+c_empress      erosion       4    0    128     556     556 |      0      0      0      0      0
+c_star         erosion       5    0    160     701     701 |      0      0      0      0      0
+c_cryptid      erosion       0    4      0       0       0 |      0      0      0      0      0
+c_chariot      combo         4    0    126     584     584 |      2      8      0      8      8
+c_tower        combo         4    0    128     592     592 |      0      0      0      0      0
+c_strength     combo         4    0    128     557     557 |      0      0      0      0      0
+c_hanged_man   combo         4    0    128     559     559 |      0      0      0      0      0
+c_death        combo         4    0    127     555     555 |      1      4      0      4      4
+c_empress      combo         4    0    128     556     556 |      0      0      0      0      0
+c_star         combo         5    0    160     701     701 |      0      0      0      0      0
+c_cryptid      combo         0    4      0       0       0 |      0      0      0      0      0
+TOTAL {'boards': 6490, 'combos': 28788, 'equal': 28788, 'inf_boards': 6, 'inf_combos': 24, 'plain_eq': 0, 'naive_eq': 24, 'nudge_eq': 24}
+INFEASIBLE {"key": ["c_chariot", "steel"], "phase": "after", "k": 6, "info": {"infeasible": ["steel"], "fixed": true, "rc": {"steel": 3, "stone": 2, "enh": 16}, "hc": {"steel": 3, "stone": 0, "enh": 3}}, "plain": [0, 3, [[0, 5], 88, 100]], "steel": {"pc": 2, "rc": 3, "extra": 0.2, "naive": 0.13333333333333333, "naive_bit_equal_effect": true, "naive_effect_err": 0.0, "nudged": 0.13333333333333333}, "naive": [3, 3, null], "nudge": [3, 3, null]}
+INFEASIBLE {"key": ["c_chariot", "steel"], "phase": "after", "k": 5, "info": {"infeasible": ["steel"], "fixed": true, "rc": {"steel": 3, "stone": 2, "enh": 16}, "hc": {"steel": 3, "stone": 0, "enh": 4}}, "plain": [0, 5, [[0], 47, 54]], "steel": {"pc": 2, "rc": 3, "extra": 0.2, "naive": 0.13333333333333333, "naive_bit_equal_effect": true, "naive_effect_err": 0.0, "nudged": 0.13333333333333333}, "naive": [5, 5, null], "nudge": [5, 5, null]}
+INFEASIBLE {"key": ["c_death", "stone"], "phase": "after", "k": 6, "info": {"infeasible": ["stone"], "fixed": true, "rc": {"steel": 2, "stone": 3, "enh": 16}, "hc": {"steel": 0, "stone": 3, "enh": 5}}, "plain": [0, 4, [[0, 1], 109, 134]], "stone": {"pc": 2, "rc": 3, "extra": 25, "naive": 16.666666666666668, "naive_bit_equal_effect": true, "naive_effect_err": 0.0, "nudged": 16.666666666666668}, "naive": [4, 4, null], "nudge": [4, 4, null]}
+INFEASIBLE {"key": ["c_chariot", "combo"], "phase": "after", "k": 6, "info": {"infeasible": ["steel"], "fixed": true, "rc": {"steel": 3, "stone": 2, "enh": 16}, "hc": {"steel": 3, "stone": 0, "enh": 3}}, "plain": [0, 3, [[0, 5], 4726, 4867]], "steel": {"pc": 2, "rc": 3, "extra": 0.2, "naive": 0.13333333333333333, "naive_bit_equal_effect": true, "naive_effect_err": 0.0, "nudged": 0.13333333333333333}, "naive": [3, 3, null], "nudge": [3, 3, null]}
+INFEASIBLE {"key": ["c_chariot", "combo"], "phase": "after", "k": 5, "info": {"infeasible": ["steel"], "fixed": true, "rc": {"steel": 3, "stone": 2, "enh": 16}, "hc": {"steel": 3, "stone": 0, "enh": 4}}, "plain": [0, 5, [[0], 4262, 4333]], "steel": {"pc": 2, "rc": 3, "extra": 0.2, "naive": 0.13333333333333333, "naive_bit_equal_effect": true, "naive_effect_err": 0.0, "nudged": 0.13333333333333333}, "naive": [5, 5, null], "nudge": [5, 5, null]}
+INFEASIBLE {"key": ["c_death", "combo"], "phase": "after", "k": 6, "info": {"infeasible": ["stone"], "fixed": true, "rc": {"steel": 2, "stone": 3, "enh": 16}, "hc": {"steel": 0, "stone": 3, "enh": 5}}, "plain": [0, 4, [[0, 1], 5105, 5740]], "stone": {"pc": 2, "rc": 3, "extra": 25, "naive": 16.666666666666668, "naive_bit_equal_effect": true, "naive_effect_err": 0.0, "nudged": 16.666666666666668}, "naive": [4, 4, null], "nudge": [4, 4, null]}
+previews 28812  41.6s

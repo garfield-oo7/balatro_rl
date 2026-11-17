@@ -1,0 +1,22 @@
+Per-ante pass rates (preregistration secondary 3), data/jackdaw_0.2.3/per_seed.csv, greedy, 300 panel seeds per copy, pooled over 3 copies (900 games).
+Mapping: blinds beaten b; Ante A is cleared when b >= 3A; reached when b >= 3(A-1). Pass rate at A = cleared / reached (conditional:
+survivorship caveat, each ante's rate is over the games that got there, so arms that reach an ante with weaker boards are not comparable like for like).
+arm                   A4 reach   pass  A5 reach   pass  A7 reach   pass  wins  win seeds (distinct)
+shop02 (own shop)          769  0.822       632  0.516       102  0.127     5                     4
+shop02x (own shop)         794  0.830       659  0.505       100  0.180     5                     3
+shop03 (own shop)          807  0.798       644  0.514       117  0.274     8                     6
+shop03 + C                 660  0.683       451  0.443        64  0.328    10                     4
+ft01@1M + C                638  0.666       425  0.447        53  0.321     9                     4
+Per-ante clears paired by game seed, data/jackdaw_0.2.3/per_seed.csv (greedy; X only / Y only = seeds one cleared and the other did not)
+== shop03_sK vs shop02_sK
+  s1: A4  47 / 42    A5  34 / 39    A7   1 / 2     wins 2 / 2 (shared 2)
+  s2: A4  43 / 35    A5  33 / 34    A7   9 / 1     wins 1 / 1 (shared 1)
+  s3: A4  33 / 34    A5  42 / 31    A7  14 / 2     wins 5 / 2 (shared 1)
+== shop03_sK vs shop02x_sK
+  s1: A4  38 / 48    A5  28 / 43    A7   3 / 3     wins 2 / 2 (shared 1)
+  s2: A4  39 / 35    A5  32 / 27    A7  10 / 2     wins 1 / 1 (shared 1)
+  s3: A4  34 / 43    A5  45 / 37    A7  10 / 4     wins 5 / 2 (shared 1)
+== shop03_sK vs ft01_sK@1M+shopC
+  s1: A4 100 / 27    A5  63 / 30    A7   4 / 8     wins 2 / 4 (shared 0)
+  s2: A4  98 / 28    A5  66 / 19    A7  10 / 2     wins 1 / 2 (shared 0)
+  s3: A4  99 / 23    A5  82 / 21    A7  13 / 2     wins 5 / 3 (shared 1)

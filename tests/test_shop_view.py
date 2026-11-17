@@ -3,6 +3,11 @@ action index describing that action's type and target, and leaves every other ob
 models see exactly what they saw before. Games are played by a scripted hand player (no model file: the best lower-bound combo every hand) with shop C."""
 from __future__ import annotations
 
+import pytest  # noqa: E402
+
+pytest.importorskip("jackdaw.engine.card", reason="needs the retired Python engine (jackdaw 42404f6/ca0c061); "
+                    "rebuild recipe: notes/decisions/disk/python_engine/README.md")
+
 import sys
 from pathlib import Path
 

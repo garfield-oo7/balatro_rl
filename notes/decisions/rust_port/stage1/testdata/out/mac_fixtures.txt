@@ -1,0 +1,17 @@
+bell_8 selecting_hand {"forced": 2, "n_hand": 8, "card_entries_b218_a500": 436, "with_forced_b218_a500": 198, "after": {"phase": "selecting_hand", "won": false, "ante": 8, "chips": 220, "blind_on_deck": "Boss", "consumable
+bell_10 selecting_hand {"forced": 2, "n_hand": 10, "card_entries_b218_a500": 436, "with_forced_b218_a500": 183, "after": {"phase": "selecting_hand", "won": false, "ante": 8, "chips": 220, "blind_on_deck": "Boss", "consumabl
+bell_12 selecting_hand {"forced": 2, "n_hand": 12, "card_entries_b218_a500": 436, "with_forced_b218_a500": 167, "after": {"phase": "selecting_hand", "won": false, "ante": 8, "chips": 220, "blind_on_deck": "Boss", "consumabl
+ante8_win_bl_final_acorn selecting_hand {"after": {"phase": "round_eval", "won": true, "ante": 9, "chips": 220, "blind_on_deck": "Small", "consumables": []}}
+ante8_win_bl_final_bell selecting_hand {"after": {"phase": "round_eval", "won": true, "ante": 9, "chips": 220, "blind_on_deck": "Small", "consumables": []}}
+ante8_win_bl_final_heart selecting_hand {"after": {"phase": "round_eval", "won": true, "ante": 9, "chips": 220, "blind_on_deck": "Small", "consumables": []}}
+ante8_win_bl_final_leaf selecting_hand {"after": {"phase": "round_eval", "won": true, "ante": 9, "chips": 120, "blind_on_deck": "Small", "consumables": []}}
+ante8_win_bl_final_vessel selecting_hand {"after": {"phase": "round_eval", "won": true, "ante": 9, "chips": 220, "blind_on_deck": "Small", "consumables": []}}
+ante8_loss selecting_hand {"target": 1000000000000, "after": {"phase": "game_over", "won": false, "ante": 8, "chips": 220, "blind_on_deck": "Boss", "consumables": []}}
+ante8_loss_low_target selecting_hand {"target": 100000, "after": {"phase": "game_over", "won": false, "ante": 8, "chips": 220, "blind_on_deck": "Boss", "consumables": []}}
+sixth_sense_bl_club selecting_hand {"six_index": 0, "six_debuffed": true, "hands_played": 0, "six_alive_after": 1, "after": {"phase": "selecting_hand", "won": false, "ante": 1, "chips": 5, "blind_on_deck": "Boss", "consumables": []}}
+sixth_sense_bl_pillar selecting_hand {"six_index": 0, "six_debuffed": true, "hands_played": 0, "six_alive_after": 1, "after": {"phase": "selecting_hand", "won": false, "ante": 1, "chips": 5, "blind_on_deck": "Boss", "consumables": []}}
+sixth_sense_bl_final_leaf selecting_hand {"six_index": 0, "six_debuffed": true, "hands_played": 0, "six_alive_after": 1, "after": {"phase": "selecting_hand", "won": false, "ante": 1, "chips": 5, "blind_on_deck": "Boss", "consumables": []}}
+sixth_sense_no_boss_control selecting_hand {"six_index": 0, "six_debuffed": false, "hands_played": 0, "six_alive_after": 0, "after": {"phase": "selecting_hand", "won": false, "ante": 1, "chips": 11, "blind_on_deck": "Small", "consumables": ["c
+cap_tape [] steps 14
+refusal_bell_unfiltered selecting_hand {"forced": 2, "bad_combo": [0, 1], "table_index_b218_a500_seed710032": 8, "engine": "IllegalActionError: Forced card (Cerulean Bell) must be in the selection", "base_env": "jackdaw.engine.game.Illegal
+DONE fixtures 16 {"bell": 3, "ante8_win": 5, "ante8_loss": 2, "sixth_sense": 4, "cap": 1, "refusal": 1}

@@ -1,0 +1,644 @@
+{
+ "G": 0.05,
+ "copies": {
+  "1": {
+   "labels": "runs/shop18_labels/s1",
+   "labels_digest": "de99f0f4f7dc7adf05ae57fdce442252167d1eb2fe7649bc5e5902408b7f5571",
+   "models": {
+    "shop18c": {
+     "agreement": {
+      "kind_all": 0.763,
+      "kind_forced": 0.9732,
+      "kind_searched": 0.5798,
+      "n": 481,
+      "n_all": 481,
+      "n_forced": 224,
+      "n_searched": 257,
+      "play_exact_all": 0.4382,
+      "play_exact_forced": 0.433,
+      "play_exact_searched": 0.4576,
+      "target_all": 0.4802,
+      "target_forced": 0.433,
+      "target_searched": 0.5214,
+      "v2": {
+       "discard_exact_all": 0.197,
+       "discard_exact_eligible": 0.216,
+       "kind_on_lh_discard": 0.5404,
+       "kind_on_lh_play": 0.9187,
+       "n_discard_exact_all": 198,
+       "n_discard_exact_eligible": 162,
+       "n_kind_on_lh_discard": 198,
+       "n_kind_on_lh_play": 283,
+       "n_play_exact_scored": 234,
+       "n_target_v2": 481,
+       "play_exact_scored": 0.5299,
+       "target_v2": 0.4407
+      }
+     },
+     "discard_detail": {
+      "chose_discard_on_eligible": [
+       93,
+       162
+      ],
+      "exact_when_discarding": [
+       35,
+       93
+      ],
+      "model_discard_is_top_ratio": [
+       46,
+       93
+      ],
+      "top_ratio_rule": [
+       50,
+       93
+      ]
+     },
+     "kind_on_lh_play": {
+      "all": [
+       260,
+       283
+      ],
+      "forced": [
+       218,
+       224
+      ],
+      "searched": [
+       42,
+       59
+      ]
+     },
+     "model": "runs/jackdaw_0.2.3+scoreapi.597d581/shop18c_s1/final.zip",
+     "sha256": "c01fa188ca46c691548680cab23840e3f0aef730b507ad633ed7797303f76646"
+    },
+    "shop18d": {
+     "agreement": {
+      "kind_all": 0.8004,
+      "kind_forced": 0.9777,
+      "kind_searched": 0.6459,
+      "n": 481,
+      "n_all": 481,
+      "n_forced": 224,
+      "n_searched": 257,
+      "play_exact_all": 0.4876,
+      "play_exact_forced": 0.4777,
+      "play_exact_searched": 0.5254,
+      "target_all": 0.5468,
+      "target_forced": 0.4777,
+      "target_searched": 0.607,
+      "v2": {
+       "discard_exact_all": 0.2273,
+       "discard_exact_eligible": 0.2469,
+       "kind_on_lh_discard": 0.6313,
+       "kind_on_lh_play": 0.9187,
+       "n_discard_exact_all": 198,
+       "n_discard_exact_eligible": 162,
+       "n_kind_on_lh_discard": 198,
+       "n_kind_on_lh_play": 283,
+       "n_play_exact_scored": 234,
+       "n_target_v2": 481,
+       "play_exact_scored": 0.5897,
+       "target_v2": 0.4865
+      }
+     },
+     "discard_detail": {
+      "chose_discard_on_eligible": [
+       107,
+       162
+      ],
+      "exact_when_discarding": [
+       40,
+       107
+      ],
+      "model_discard_is_top_ratio": [
+       52,
+       107
+      ],
+      "top_ratio_rule": [
+       57,
+       107
+      ]
+     },
+     "kind_on_lh_play": {
+      "all": [
+       260,
+       283
+      ],
+      "forced": [
+       219,
+       224
+      ],
+      "searched": [
+       41,
+       59
+      ]
+     },
+     "model": "runs/jackdaw_0.2.3+scoreapi.597d581/shop18d_s1/final.zip",
+     "sha256": "6a16407106cf14899c4329c4c7c2687e7c7a4897c7261ee1be97e26b57992f66"
+    },
+    "shop18t": {
+     "agreement": {
+      "kind_all": 0.8753,
+      "kind_forced": 0.9866,
+      "kind_searched": 0.7782,
+      "n": 481,
+      "n_all": 481,
+      "n_forced": 224,
+      "n_searched": 257,
+      "play_exact_all": 0.6572,
+      "play_exact_forced": 0.7009,
+      "play_exact_searched": 0.4915,
+      "target_all": 0.7214,
+      "target_forced": 0.7009,
+      "target_searched": 0.7393,
+      "v2": {
+       "discard_exact_all": 0.3687,
+       "discard_exact_eligible": 0.3951,
+       "kind_on_lh_discard": 0.8131,
+       "kind_on_lh_play": 0.9187,
+       "n_discard_exact_all": 198,
+       "n_discard_exact_eligible": 162,
+       "n_kind_on_lh_discard": 198,
+       "n_kind_on_lh_play": 283,
+       "n_play_exact_scored": 234,
+       "n_target_v2": 481,
+       "play_exact_scored": 0.7949,
+       "target_v2": 0.6549
+      }
+     },
+     "discard_detail": {
+      "chose_discard_on_eligible": [
+       136,
+       162
+      ],
+      "exact_when_discarding": [
+       64,
+       136
+      ],
+      "model_discard_is_top_ratio": [
+       90,
+       136
+      ],
+      "top_ratio_rule": [
+       72,
+       136
+      ]
+     },
+     "kind_on_lh_play": {
+      "all": [
+       260,
+       283
+      ],
+      "forced": [
+       221,
+       224
+      ],
+      "searched": [
+       39,
+       59
+      ]
+     },
+     "model": "runs/jackdaw_0.2.3+scoreapi.597d581/shop18t_s1/final.zip",
+     "sha256": "a163e13bbe0400bd1959530ffd03b552da975a6a9da06078f602801a07477afc"
+    }
+   },
+   "n_heldout": 481
+  },
+  "2": {
+   "labels": "runs/shop18_labels/s2",
+   "labels_digest": "ad67ddb552095e9b6202ac1636350d8c984c1b0dc0c5223e3c3ec9c51457d94c",
+   "models": {
+    "shop18c": {
+     "agreement": {
+      "kind_all": 0.8018,
+      "kind_forced": 0.95,
+      "kind_searched": 0.6624,
+      "n": 454,
+      "n_all": 454,
+      "n_forced": 220,
+      "n_searched": 234,
+      "play_exact_all": 0.4418,
+      "play_exact_forced": 0.4545,
+      "play_exact_searched": 0.4028,
+      "target_all": 0.5044,
+      "target_forced": 0.4545,
+      "target_searched": 0.5513,
+      "v2": {
+       "discard_exact_all": 0.2099,
+       "discard_exact_eligible": 0.2406,
+       "kind_on_lh_discard": 0.6173,
+       "kind_on_lh_play": 0.9041,
+       "n_discard_exact_all": 162,
+       "n_discard_exact_eligible": 133,
+       "n_kind_on_lh_discard": 162,
+       "n_kind_on_lh_play": 292,
+       "n_play_exact_scored": 195,
+       "n_target_v2": 454,
+       "play_exact_scored": 0.6462,
+       "target_v2": 0.5529
+      }
+     },
+     "discard_detail": {
+      "chose_discard_on_eligible": [
+       82,
+       133
+      ],
+      "exact_when_discarding": [
+       32,
+       82
+      ],
+      "model_discard_is_top_ratio": [
+       46,
+       82
+      ],
+      "top_ratio_rule": [
+       42,
+       82
+      ]
+     },
+     "kind_on_lh_play": {
+      "all": [
+       264,
+       292
+      ],
+      "forced": [
+       209,
+       220
+      ],
+      "searched": [
+       55,
+       72
+      ]
+     },
+     "model": "runs/jackdaw_0.2.3+scoreapi.597d581/shop18c_s2/final.zip",
+     "sha256": "8f1df9fe732548302d2a53d8fcd343c7b6308669e989756e9286e1e13ec45d44"
+    },
+    "shop18d": {
+     "agreement": {
+      "kind_all": 0.7885,
+      "kind_forced": 0.9727,
+      "kind_searched": 0.6154,
+      "n": 454,
+      "n_all": 454,
+      "n_forced": 220,
+      "n_searched": 234,
+      "play_exact_all": 0.4041,
+      "play_exact_forced": 0.4045,
+      "play_exact_searched": 0.4028,
+      "target_all": 0.4537,
+      "target_forced": 0.4045,
+      "target_searched": 0.5,
+      "v2": {
+       "discard_exact_all": 0.2716,
+       "discard_exact_eligible": 0.2932,
+       "kind_on_lh_discard": 0.5432,
+       "kind_on_lh_play": 0.9247,
+       "n_discard_exact_all": 162,
+       "n_discard_exact_eligible": 133,
+       "n_kind_on_lh_discard": 162,
+       "n_kind_on_lh_play": 292,
+       "n_play_exact_scored": 195,
+       "n_target_v2": 454,
+       "play_exact_scored": 0.5949,
+       "target_v2": 0.5441
+      }
+     },
+     "discard_detail": {
+      "chose_discard_on_eligible": [
+       75,
+       133
+      ],
+      "exact_when_discarding": [
+       39,
+       75
+      ],
+      "model_discard_is_top_ratio": [
+       45,
+       75
+      ],
+      "top_ratio_rule": [
+       39,
+       75
+      ]
+     },
+     "kind_on_lh_play": {
+      "all": [
+       270,
+       292
+      ],
+      "forced": [
+       214,
+       220
+      ],
+      "searched": [
+       56,
+       72
+      ]
+     },
+     "model": "runs/jackdaw_0.2.3+scoreapi.597d581/shop18d_s2/final.zip",
+     "sha256": "81ce131aacec52696e527ff43ec4c65e49b7288242c65a7518f4d8cb4fa699f1"
+    },
+    "shop18t": {
+     "agreement": {
+      "kind_all": 0.8348,
+      "kind_forced": 0.9818,
+      "kind_searched": 0.6966,
+      "n": 454,
+      "n_all": 454,
+      "n_forced": 220,
+      "n_searched": 234,
+      "play_exact_all": 0.5514,
+      "play_exact_forced": 0.6136,
+      "play_exact_searched": 0.3611,
+      "target_all": 0.6233,
+      "target_forced": 0.6136,
+      "target_searched": 0.6325,
+      "v2": {
+       "discard_exact_all": 0.3642,
+       "discard_exact_eligible": 0.3835,
+       "kind_on_lh_discard": 0.7531,
+       "kind_on_lh_play": 0.8801,
+       "n_discard_exact_all": 162,
+       "n_discard_exact_eligible": 133,
+       "n_kind_on_lh_discard": 162,
+       "n_kind_on_lh_play": 292,
+       "n_play_exact_scored": 195,
+       "n_target_v2": 454,
+       "play_exact_scored": 0.8256,
+       "target_v2": 0.6652
+      }
+     },
+     "discard_detail": {
+      "chose_discard_on_eligible": [
+       102,
+       133
+      ],
+      "exact_when_discarding": [
+       51,
+       102
+      ],
+      "model_discard_is_top_ratio": [
+       68,
+       102
+      ],
+      "top_ratio_rule": [
+       49,
+       102
+      ]
+     },
+     "kind_on_lh_play": {
+      "all": [
+       257,
+       292
+      ],
+      "forced": [
+       216,
+       220
+      ],
+      "searched": [
+       41,
+       72
+      ]
+     },
+     "model": "runs/jackdaw_0.2.3+scoreapi.597d581/shop18t_s2/final.zip",
+     "sha256": "f248679addd021f133540b3823e7b9b5734b0482ba78bc8a13d38b32a5f82426"
+    }
+   },
+   "n_heldout": 454
+  },
+  "3": {
+   "labels": "runs/shop18_labels/s3",
+   "labels_digest": "9ce1b8395b28246cb60b1e26d371a4f24ac3e1413523fc2d404a8d5580a874fb",
+   "models": {
+    "shop18c": {
+     "agreement": {
+      "kind_all": 0.8046,
+      "kind_forced": 0.9721,
+      "kind_searched": 0.6522,
+      "n": 527,
+      "n_all": 527,
+      "n_forced": 251,
+      "n_searched": 276,
+      "play_exact_all": 0.4579,
+      "play_exact_forced": 0.4502,
+      "play_exact_searched": 0.4857,
+      "target_all": 0.5161,
+      "target_forced": 0.4502,
+      "target_searched": 0.5761,
+      "v2": {
+       "discard_exact_all": 0.2524,
+       "discard_exact_eligible": 0.2788,
+       "kind_on_lh_discard": 0.6068,
+       "kind_on_lh_play": 0.9315,
+       "n_discard_exact_all": 206,
+       "n_discard_exact_eligible": 165,
+       "n_kind_on_lh_discard": 206,
+       "n_kind_on_lh_play": 321,
+       "n_play_exact_scored": 261,
+       "n_target_v2": 527,
+       "play_exact_scored": 0.5632,
+       "target_v2": 0.5047
+      }
+     },
+     "discard_detail": {
+      "chose_discard_on_eligible": [
+       99,
+       165
+      ],
+      "exact_when_discarding": [
+       46,
+       99
+      ],
+      "model_discard_is_top_ratio": [
+       62,
+       99
+      ],
+      "top_ratio_rule": [
+       55,
+       99
+      ]
+     },
+     "kind_on_lh_play": {
+      "all": [
+       299,
+       321
+      ],
+      "forced": [
+       244,
+       251
+      ],
+      "searched": [
+       55,
+       70
+      ]
+     },
+     "model": "runs/jackdaw_0.2.3+scoreapi.597d581/shop18c_s3/final.zip",
+     "sha256": "a7f840fb1ee4f84c56c34158b5274a2770d12e16c29c8d2a0de0dea29afe15b9"
+    },
+    "shop18d": {
+     "agreement": {
+      "kind_all": 0.8065,
+      "kind_forced": 0.9562,
+      "kind_searched": 0.6703,
+      "n": 527,
+      "n_all": 527,
+      "n_forced": 251,
+      "n_searched": 276,
+      "play_exact_all": 0.4642,
+      "play_exact_forced": 0.4582,
+      "play_exact_searched": 0.4857,
+      "target_all": 0.537,
+      "target_forced": 0.4582,
+      "target_searched": 0.6087,
+      "v2": {
+       "discard_exact_all": 0.2767,
+       "discard_exact_eligible": 0.297,
+       "kind_on_lh_discard": 0.6505,
+       "kind_on_lh_play": 0.9065,
+       "n_discard_exact_all": 206,
+       "n_discard_exact_eligible": 165,
+       "n_kind_on_lh_discard": 206,
+       "n_kind_on_lh_play": 321,
+       "n_play_exact_scored": 261,
+       "n_target_v2": 527,
+       "play_exact_scored": 0.567,
+       "target_v2": 0.5085
+      }
+     },
+     "discard_detail": {
+      "chose_discard_on_eligible": [
+       106,
+       165
+      ],
+      "exact_when_discarding": [
+       49,
+       106
+      ],
+      "model_discard_is_top_ratio": [
+       60,
+       106
+      ],
+      "top_ratio_rule": [
+       59,
+       106
+      ]
+     },
+     "kind_on_lh_play": {
+      "all": [
+       291,
+       321
+      ],
+      "forced": [
+       240,
+       251
+      ],
+      "searched": [
+       51,
+       70
+      ]
+     },
+     "model": "runs/jackdaw_0.2.3+scoreapi.597d581/shop18d_s3/final.zip",
+     "sha256": "222a36f2d0bc8f484404d009921481da9a62ca03105d18064a886f3a737751f1"
+    },
+    "shop18t": {
+     "agreement": {
+      "kind_all": 0.8558,
+      "kind_forced": 0.9841,
+      "kind_searched": 0.7391,
+      "n": 527,
+      "n_all": 527,
+      "n_forced": 251,
+      "n_searched": 276,
+      "play_exact_all": 0.676,
+      "play_exact_forced": 0.6972,
+      "play_exact_searched": 0.6,
+      "target_all": 0.7078,
+      "target_forced": 0.6972,
+      "target_searched": 0.7174,
+      "v2": {
+       "discard_exact_all": 0.335,
+       "discard_exact_eligible": 0.3758,
+       "kind_on_lh_discard": 0.7573,
+       "kind_on_lh_play": 0.919,
+       "n_discard_exact_all": 206,
+       "n_discard_exact_eligible": 165,
+       "n_kind_on_lh_discard": 206,
+       "n_kind_on_lh_play": 321,
+       "n_play_exact_scored": 261,
+       "n_target_v2": 527,
+       "play_exact_scored": 0.8238,
+       "target_v2": 0.6736
+      }
+     },
+     "discard_detail": {
+      "chose_discard_on_eligible": [
+       124,
+       165
+      ],
+      "exact_when_discarding": [
+       62,
+       124
+      ],
+      "model_discard_is_top_ratio": [
+       78,
+       124
+      ],
+      "top_ratio_rule": [
+       69,
+       124
+      ]
+     },
+     "kind_on_lh_play": {
+      "all": [
+       295,
+       321
+      ],
+      "forced": [
+       247,
+       251
+      ],
+      "searched": [
+       48,
+       70
+      ]
+     },
+     "model": "runs/jackdaw_0.2.3+scoreapi.597d581/shop18t_s3/final.zip",
+     "sha256": "012017c0ae868f49e833282f43974f5130b9bad8407c8948be162b0798739590"
+    }
+   },
+   "n_heldout": 527
+  }
+ },
+ "exact_discard_eligible": {
+  "shop18c": {
+   "1": 0.216,
+   "2": 0.2406,
+   "3": 0.2788
+  },
+  "shop18d": {
+   "1": 0.2469,
+   "2": 0.2932,
+   "3": 0.297
+  },
+  "shop18t": {
+   "1": 0.3951,
+   "2": 0.3835,
+   "3": 0.3758
+  }
+ },
+ "labels_root": "runs/shop18_labels",
+ "rule": {
+  "G": 0.05,
+  "diff": {
+   "1": 0.1791,
+   "2": 0.1429,
+   "3": 0.097
+  },
+  "met": true,
+  "pass": {
+   "1": true,
+   "2": true,
+   "3": true
+  }
+ },
+ "tool": "shop18_check gate"
+}

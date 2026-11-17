@@ -1,0 +1,3 @@
+seq_C2_r2 per_frame {'j_swashbuckler': 1482, 'j_stencil': 141} g35 {} {'C2': 0}
+seq_C2s_r2 per_frame {'j_swashbuckler': 6726} g35 {} {'C2s': 0}
+seq_D2E2_r2 per_frame {'j_swashbuckler': 16188, 'j_stencil': 2768} g35 {} {'D2': 0, 'E2': 0}

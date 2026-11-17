@@ -1,0 +1,10 @@
+launch 20261112T072027Z lanes 1 2 3 recover no repo b30a44aba42f162a79f491c50ce990e60913736c native_tree 2f88e84bdf61254e2bfb038462ff0085d40bb12e module a29e497e503d99ea16d4ac2a33f9d0be81624a5c374c1c1ca5a028fc869138a5 load { 2.31 1.68 1.51 }
+4ef81db9d98a15b6ad6b5d63a0e314de22be1ab450bafdd36059186e34ba0dea  runs/jackdaw_0.2.3+scoreapi.597d581/shop04c_s1/final.zip
+a7967a0a8e1be269200cdcea9253be0a6057d86b1a70b0b0900da0cfa51d0bc4  runs/jackdaw_0.2.3+scoreapi.597d581/shop04c_s2/final.zip
+1da68d9e67e31c8310180e896582313df9cb8bdd2daf90e1a0f1432b273aa6ed  runs/jackdaw_0.2.3+scoreapi.597d581/shop04c_s3/final.zip
+f8cfc4936ac351af8bee7eedc41cb7075f7a660c30557badb44fe10bb8407f85  /Users/garfield007/jru/shop08_work/migrated_am1/shop08r_init_s1.zip
+41ae63664413e044827a02b54c250bf57e514da69353a0e907c86c064cfabcd8  /Users/garfield007/jru/shop08_work/migrated_am1/shop08r_init_s2.zip
+3f49d7b27bcd74edea8d8cec8c0980786286d31c18b456d12c7220aeae75023d  /Users/garfield007/jru/shop08_work/migrated_am1/shop08r_init_s3.zip
+lane 1 attempt 20261112T072027Z pid 44242 out logs/shop08/lane_1_20261112T072027Z.out
+lane 2 attempt 20261112T072027Z pid 44245 out logs/shop08/lane_2_20261112T072027Z.out
+lane 3 attempt 20261112T072027Z pid 44248 out logs/shop08/lane_3_20261112T072027Z.out

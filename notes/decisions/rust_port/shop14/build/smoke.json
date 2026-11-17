@@ -1,0 +1,145 @@
+{
+ "A": {
+  "failures": 0,
+  "games": 10,
+  "mean_blinds": 13.5,
+  "seconds_per_game": 1.6582424582913518
+ },
+ "AO": {
+  "failures": 0,
+  "games": 10,
+  "mean_blinds": 14.1,
+  "seconds_per_game": 1.6980402042041534
+ },
+ "AO_vs_pre": {
+  "blinds_equal": true,
+  "identity_equal": true,
+  "rows_equal": true
+ },
+ "A_vs_pre": {
+  "blinds_equal": true,
+  "identity_equal": true,
+  "rows_equal": true
+ },
+ "OH": {
+  "bau_legal": {
+   "": 4
+  },
+  "failures": 0,
+  "games": 10,
+  "mean_blinds": 13.7,
+  "oh": {
+   "firings": 137,
+   "first_change_ante": {
+    "1": 2,
+    "2": 1,
+    "4": 2,
+    "5": 2
+   },
+   "games_changed": 7,
+   "games_planet_buy": 3,
+   "games_sell_then_buy": 4,
+   "games_xmult_buy": 5,
+   "keys_bought": {
+    "j_constellation": 1,
+    "j_hit_the_road": 1,
+    "j_loyalty_card": 1,
+    "j_obelisk": 1,
+    "j_photograph": 1,
+    "j_trio": 1
+   },
+   "keys_sold": {
+    "j_blue_joker": 1,
+    "j_clever": 1,
+    "j_ice_cream": 2,
+    "j_supernova": 1
+   },
+   "sell_how": {
+    "decaying": 2,
+    "remove": 3
+   },
+   "skips": {
+    "bootstraps": 0,
+    "guard": 0,
+    "money": 2,
+    "slots": 0
+   },
+   "steps_by_kind": {
+    "buy_planet": 4,
+    "buy_xmult": 6,
+    "sell": 5,
+    "use_planet": 4
+   }
+  },
+  "seconds_per_game": 1.5382894541951828
+ },
+ "OHAO": {
+  "bau_legal": {
+   "": 3
+  },
+  "failures": 0,
+  "games": 10,
+  "mean_blinds": 14.2,
+  "oh": {
+   "firings": 142,
+   "first_change_ante": {
+    "1": 2,
+    "2": 1,
+    "4": 2,
+    "5": 1
+   },
+   "games_changed": 6,
+   "games_planet_buy": 2,
+   "games_sell_then_buy": 4,
+   "games_xmult_buy": 5,
+   "keys_bought": {
+    "j_constellation": 1,
+    "j_hit_the_road": 1,
+    "j_loyalty_card": 1,
+    "j_obelisk": 1,
+    "j_photograph": 1,
+    "j_trio": 1
+   },
+   "keys_sold": {
+    "j_blue_joker": 1,
+    "j_clever": 1,
+    "j_ice_cream": 2,
+    "j_supernova": 1
+   },
+   "sell_how": {
+    "decaying": 2,
+    "remove": 3
+   },
+   "skips": {
+    "bootstraps": 0,
+    "guard": 0,
+    "money": 2,
+    "slots": 0
+   },
+   "steps_by_kind": {
+    "buy_planet": 3,
+    "buy_xmult": 6,
+    "sell": 5,
+    "use_planet": 3
+   }
+  },
+  "seconds_per_game": 1.734315670793876
+ },
+ "OHAO_vs_AO": {
+  "deals": [
+   900005,
+   900007
+  ],
+  "games_blinds_differ": 2,
+  "prefix_failures": 0
+ },
+ "OH_vs_A": {
+  "deals": [
+   900003,
+   900005,
+   900007
+  ],
+  "games_blinds_differ": 3,
+  "prefix_failures": 0
+ }
+}

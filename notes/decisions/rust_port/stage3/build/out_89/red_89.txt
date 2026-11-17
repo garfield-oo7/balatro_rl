@@ -1,0 +1,12 @@
+tests/test_rs_players_support.py:32: in <module>
+    import rust_baselines as RB  # noqa: E402
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   ModuleNotFoundError: No module named 'rust_baselines'
+=========================== short test summary info ============================
+ERROR tests/test_rs_lookahead.py
+ERROR tests/test_rs_baselines.py
+ERROR tests/test_rs_shop_view.py
+ERROR tests/test_rs_shop_head.py
+ERROR tests/test_rs_slot_head.py
+!!!!!!!!!!!!!!!!!!! Interrupted: 5 errors during collection !!!!!!!!!!!!!!!!!!!!
+5 errors in 4.19s

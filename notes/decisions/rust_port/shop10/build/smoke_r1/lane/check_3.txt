@@ -1,0 +1,13 @@
+PASS shop10v_s3 obs_version v2: {'args': 'v2', 'engine': 'v2'}
+PASS shop10v_s3 v2 digest: 7d6e289596972040c4f5ca082a0321488bdee785b700c3f759ca685051e50357
+PASS shop10v_s3 module: a64713100c134368ddf360bf8a3bb3ddb236151253da72703b782fe4e5b26061
+PASS shop10v_s3 native tree: {'native_tree': 'b41afca8c4e682ee1e5788da1b560d391d0160ac', 'native_dirty': False, 'repo_commit': 'f00997fa55819bb3291f1c88a07042761a4ddb49'}
+PASS shop10v_s3 init_from: {'path': 'runs/jackdaw_0.2.3+scoreapi.597d581/shop04c_s3/final.zip', 'sha256': '1da68d9e67e31c8310180e896582313df9cb8bdd2daf90e1a0f1432b273aa6ed'}
+PASS shop10v_s3 effective lr and entropy: {'lr': 0.0001, 'ent': 0.01}
+PASS shop10v_s3 recipe: {'n_envs': 5, 'torch_threads': 2, 'native_threads': 4, 'timesteps': 3105792, 'seed': 3, 'n_steps': 512, 'shop_actions': True, 'discard_menu': True, 'actions': 640, 'seed_in_prefix': True, 'native': True, 'resume_lr': 0.0001, 'resume_ent_coef': 0.01, 'shop_swaps': False}
+PASS shop10v_s3 milestone_anchor: {'anchor': 3003392, 'START': 3003392}
+PASS shop10v_s3 sidecar anchors: {'sidecars': ['ppo_3053392_steps.json', 'ppo_3103392_steps.json'], 'bad': [], 'START': 3003392}
+PASS shop10v_s3 loaded rollout n_steps x n_envs: {'ppo_3053392_steps.zip': 2560, 'ppo_3103392_steps.zip': 2560, 'final.zip': 2560}
+PASS shop10v_s3 final counter (no recovery): {'START': 3003392, 'rule': 3105792, 'final': 3105792, 'recoveries': 0}
+PASS shop10v_s3 gate pass records and lane_done: {'required': ['untrunk_s3_3053392.pass', 'health_s3_3053392.pass', 'stop_s3_3053392.pass', 'untrunk_s3_3103392.pass', 'health_s3_3103392.pass', 'stop_s3_3103392.pass', 'untrunk_s3_final.pass', 'stop_s3_final.readout', 'lane_done'], 'missing': []}
+{"copy": "shop10v_s3", "START": 3003392, "T_smoke": 3105792, "final": 3105792, "checks_failed": []}

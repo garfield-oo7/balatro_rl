@@ -3,6 +3,11 @@ the bounds, deterministic plays are predicted exactly (hands left as the engine 
 property of a face-down card reaches the observation (notes/decisions/run07_honest_observation.tsv)."""
 from __future__ import annotations
 
+import pytest  # noqa: E402
+
+pytest.importorskip("jackdaw.engine.card", reason="needs the retired Python engine (jackdaw 42404f6/ca0c061); "
+                    "rebuild recipe: notes/decisions/disk/python_engine/README.md")
+
 import copy
 import sys
 from pathlib import Path

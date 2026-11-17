@@ -1,0 +1,1 @@
+recorded 12 cells into /Users/garfield007/jru/shop12_run/data/jackdaw_0.2.3; results files unchanged: out/panel/results.json 9d4a7dd4839f2c49

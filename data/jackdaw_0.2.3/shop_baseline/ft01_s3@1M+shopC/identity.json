@@ -1,0 +1,19 @@
+{
+ "model": "runs/ft01_s3/ckpt/ppo_1000000_steps.zip",
+ "model_sha256": "93c750623fe4a2c7e132af48d8d24d025179661c703d843385407a9bfe2e77ef",
+ "engine": {
+  "version": "0.2.3",
+  "wheel": "jackdaw-0.2.3-cp312-abi3-macosx_11_0_arm64.whl",
+  "wheel_sha256": "cded1ff536fd55edd5ef2499b4710f5123916c282f1970b669793437c17c4cd1"
+ },
+ "flags": {
+  "actions": 640,
+  "discard_menu": true,
+  "honest_menu": true
+ },
+ "thresholds": {
+  "buy_bar": 0.01,
+  "swap_margin": 0.3,
+  "econ_discount": 0.5
+ }
+}

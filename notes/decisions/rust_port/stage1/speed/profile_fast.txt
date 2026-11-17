@@ -1,0 +1,55 @@
+         674288 function calls (674286 primitive calls) in 0.716 seconds
+
+   Ordered by: cumulative time
+   List reduced from 53 to 45 due to restriction <45>
+
+   ncalls  tottime  percall  cumtime  percall filename:lineno(function)
+        1    0.190    0.190    0.716    0.716 /home/lostcase/.t3/worktrees/balatro_rl/jackdaw-rust-upgrade/notes/decisions/rust_port/stage1/speed/bench_speed.py:43(run)
+    20000    0.008    0.000    0.161    0.000 /home/lostcase/.cache/jdvenvs/py-rust023/lib/python3.13/site-packages/jackdaw/env/gymnasium_wrapper.py:360(step)
+    20000    0.022    0.000    0.154    0.000 /home/lostcase/.cache/jdvenvs/py-rust023/lib/python3.13/site-packages/jackdaw/env/gymnasium_wrapper.py:429(_rust_step)
+    20000    0.015    0.000    0.118    0.000 /home/lostcase/.cache/jdvenvs/py-rust023/lib/python3.13/site-packages/numpy/_core/fromnumeric.py:3325(prod)
+    20000    0.032    0.000    0.102    0.000 /home/lostcase/.cache/jdvenvs/py-rust023/lib/python3.13/site-packages/numpy/_core/fromnumeric.py:66(_wrapreduction)
+     2171    0.004    0.000    0.100    0.000 /home/lostcase/.cache/jdvenvs/py-rust023/lib/python3.13/site-packages/jackdaw/env/gymnasium_wrapper.py:333(reset)
+    20000    0.025    0.000    0.090    0.000 /home/lostcase/.cache/jdvenvs/py-rust023/lib/python3.13/site-packages/numpy/_core/numeric.py:675(flatnonzero)
+    20000    0.089    0.000    0.089    0.000 {method 'step' of 'jackdaw._core.GymEnv' objects}
+     2171    0.003    0.000    0.057    0.000 /home/lostcase/.cache/jdvenvs/py-rust023/lib/python3.13/site-packages/gymnasium/core.py:124(reset)
+    20000    0.054    0.000    0.054    0.000 {method 'reduce' of 'numpy.ufunc' objects}
+     2171    0.026    0.000    0.054    0.000 /home/lostcase/.cache/jdvenvs/py-rust023/lib/python3.13/site-packages/gymnasium/utils/seeding.py:10(np_random)
+    22171    0.048    0.000    0.048    0.000 /home/lostcase/.cache/jdvenvs/py-rust023/lib/python3.13/site-packages/jackdaw/env/rust_gym.py:72(gym_obs_and_mask)
+     2171    0.006    0.000    0.039    0.000 /home/lostcase/.cache/jdvenvs/py-rust023/lib/python3.13/site-packages/jackdaw/env/gymnasium_wrapper.py:408(_rust_reset)
+    20000    0.007    0.000    0.035    0.000 /home/lostcase/.cache/jdvenvs/py-rust023/lib/python3.13/site-packages/numpy/_core/fromnumeric.py:2031(nonzero)
+    20000    0.016    0.000    0.032    0.000 /home/lostcase/.cache/jdvenvs/py-rust023/lib/python3.13/site-packages/jackdaw/env/gymnasium_wrapper.py:391(action_masks)
+    20000    0.009    0.000    0.029    0.000 /home/lostcase/.cache/jdvenvs/py-rust023/lib/python3.13/site-packages/numpy/_core/fromnumeric.py:48(_wrapfunc)
+    20000    0.014    0.000    0.026    0.000 /home/lostcase/.cache/jdvenvs/py-rust023/lib/python3.13/site-packages/numpy/_core/fromnumeric.py:1917(ravel)
+     2171    0.024    0.000    0.024    0.000 {method 'reset' of 'jackdaw._core.GymEnv' objects}
+     2171    0.021    0.000    0.024    0.000 /home/lostcase/.cache/jdvenvs/py-rust023/lib/python3.13/site-packages/numpy/_core/_ufunc_config.py:496(inner)
+    20000    0.017    0.000    0.017    0.000 {method 'nonzero' of 'numpy.ndarray' objects}
+    42171    0.016    0.000    0.016    0.000 {built-in method builtins.getattr}
+    20000    0.013    0.000    0.013    0.000 {method 'copy' of 'numpy.ndarray' objects}
+    84342    0.012    0.000    0.012    0.000 {built-in method time.perf_counter}
+    20000    0.006    0.000    0.006    0.000 {method 'ravel' of 'numpy.ndarray' objects}
+    20000    0.005    0.000    0.005    0.000 {method 'to_bytes' of 'int' objects}
+    20000    0.004    0.000    0.004    0.000 {method 'update' of '_hashlib.HASH' objects}
+    22171    0.004    0.000    0.004    0.000 {built-in method builtins.isinstance}
+    20000    0.004    0.000    0.004    0.000 {method 'items' of 'dict' objects}
+    20000    0.003    0.000    0.003    0.000 {built-in method builtins.min}
+     2171    0.002    0.000    0.002    0.000 /home/lostcase/.cache/jdvenvs/py-rust023/lib/python3.13/site-packages/jackdaw/env/rust_gym.py:165(next)
+    20000    0.002    0.000    0.002    0.000 {built-in method numpy.asanyarray}
+    20000    0.002    0.000    0.002    0.000 /home/lostcase/.cache/jdvenvs/py-rust023/lib/python3.13/site-packages/numpy/_core/numeric.py:671(_flatnonzero_dispatcher)
+    20000    0.002    0.000    0.002    0.000 /home/lostcase/.cache/jdvenvs/py-rust023/lib/python3.13/site-packages/numpy/_core/fromnumeric.py:3320(_prod_dispatcher)
+    20000    0.002    0.000    0.002    0.000 /home/lostcase/.cache/jdvenvs/py-rust023/lib/python3.13/site-packages/numpy/_core/fromnumeric.py:1913(_ravel_dispatcher)
+    20000    0.002    0.000    0.002    0.000 /home/lostcase/.cache/jdvenvs/py-rust023/lib/python3.13/site-packages/numpy/_core/fromnumeric.py:2027(_nonzero_dispatcher)
+     2171    0.001    0.000    0.002    0.000 <frozen abc>:117(__instancecheck__)
+     2171    0.002    0.000    0.002    0.000 /home/lostcase/.local/share/uv/python/cpython-3.13.16-linux-x86_64-gnu/lib/python3.13/threading.py:122(RLock)
+     2171    0.001    0.000    0.001    0.000 {built-in method _abc._abc_instancecheck}
+     2171    0.001    0.000    0.001    0.000 {built-in method numpy._core._multiarray_umath._make_extobj}
+     4340    0.001    0.000    0.001    0.000 {method 'get' of 'dict' objects}
+     2171    0.001    0.000    0.001    0.000 {method 'reset' of '_contextvars.ContextVar' objects}
+     2171    0.001    0.000    0.001    0.000 {method 'set' of '_contextvars.ContextVar' objects}
+     2171    0.001    0.000    0.001    0.000 /home/lostcase/.cache/jdvenvs/py-rust023/lib/python3.13/site-packages/jackdaw/env/rust_gym.py:174(sampler_seed)
+     4342    0.001    0.000    0.001    0.000 {built-in method builtins.len}
+     2171    0.000    0.000    0.000    0.000 {built-in method builtins.callable}
+
+
+
+{"engine": "jackdaw 0.2.3", "kind": "fast", "profile": true, "seconds": 0.716, "steps_per_s": 27945.2, "episodes": 2170, "steps_per_episode": 9.22, "truncated": 0, "dead_ends": 0, "wins": 0, "mask_frac": 0.063, "step_frac": 0.256, "reset_frac": 0.144, "traj": "2c1676ad59b4"}

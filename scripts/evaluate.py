@@ -18,30 +18,44 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from balatro_wrappers import RunWrapper, make_base_env  # noqa: E402
+from balatro_wrappers import RunWrapper, engine_label, make_base_env  # noqa: E402
 
 
 def make_env(max_steps: int = 600, mask_idle: bool = True, full_combos: bool = True, hand_features: bool = False,
              scored_menu: bool = False, honest_menu: bool = False, discard_menu: bool = False, discard_draws: int = 6, actions: int = 500,
-             seed_prefix: str = "EVAL", shop_actions: bool = False, shop_cap: int | None = None):
+             seed_prefix: str = "EVAL", shop_actions: bool = False, shop_cap: int | None = None, shop_swaps: bool = False,
+             *, obs_version: str = "v1"):
     # RunWrapper gives honest blinds-beaten counts (run/*) whatever the policy was trained on. seed_prefix "EVAL" is
     # the panel's; other prefixes (record_teacher.py's "TEACH") give games the panel never shares.
-    env = RunWrapper(make_base_env(max_steps=max_steps, seed_prefix=seed_prefix, full_combos=full_combos, actions=actions), mask_idle=mask_idle)
+    from public_view import check_version
+    check_version(obs_version)
+    if obs_version == "v2" and not (honest_menu or discard_menu):
+        raise ValueError("obs v2 needs the honest stack (honest_menu or discard_menu)")
+    v2 = {"obs_version": obs_version} if obs_version != "v1" else {}     # shop09: v1 makes exactly the old calls
+    env = RunWrapper(make_base_env(max_steps=max_steps, seed_prefix=seed_prefix, full_combos=full_combos, actions=actions, **v2), mask_idle=mask_idle,
+                     **({"shop_swaps": True} if shop_swaps else {}))   # shop08 (scripts/shop_swap_rule.py)
+    if shop_swaps and not shop_actions:
+        raise ValueError("shop_swaps needs shop_actions (the SWAP column lives in the shop rows)")
+    if shop_swaps and (shop_cap or 32) != 32:      # the rule's MAX_INDEX is the shop head's 32 rows
+        raise ValueError("shop_swaps needs the default 32 shop rows")
     if hand_features or scored_menu or honest_menu or discard_menu:
         from hand_features import HandSummaryWrapper
         env = HandSummaryWrapper(env, scored_menu=scored_menu or honest_menu or discard_menu, honest=honest_menu or discard_menu,
-                                 discard_menu=discard_menu, discard_draws=discard_draws)
+                                 discard_menu=discard_menu, discard_draws=discard_draws, **v2)
     if shop_actions:                 # shop01: obs["shop_actions"], every other key unchanged (scripts/shop_view.py)
-        from shop_view import N_ROWS, ShopActionsWrapper
-        env = ShopActionsWrapper(env, cap=shop_cap or N_ROWS)
+        from rust_shop_view import N_ROWS, ShopActionsWrapper   # 0.2.3 (first-campaign plan 3a); shop_view stays the 42404f6 record
+        env = ShopActionsWrapper(env, cap=shop_cap or N_ROWS, swaps=shop_swaps, **v2)
     return env
 
 
 def run_panel(policy, n_seeds: int, seed_offset: int, label: str, mask_idle: bool = True, full_combos: bool = True, hand_features: bool = False,
               scored_menu: bool = False, honest_menu: bool = False, discard_menu: bool = False, actions: int = 500,
-              shop_actions: bool = False) -> dict:
-    env = make_env(mask_idle=mask_idle, full_combos=full_combos, hand_features=hand_features, scored_menu=scored_menu, honest_menu=honest_menu,
-                   discard_menu=discard_menu, actions=actions, shop_actions=shop_actions)
+              shop_actions: bool = False, shop_swaps: bool = False) -> dict:
+    from crash_capture import CrashCaptureWrapper   # shop04 plan R5: a refused action leaves a capture file, then raises as before
+    env = CrashCaptureWrapper(make_env(mask_idle=mask_idle, full_combos=full_combos, hand_features=hand_features, scored_menu=scored_menu,
+                                       honest_menu=honest_menu, discard_menu=discard_menu, actions=actions, shop_actions=shop_actions,
+                                       shop_swaps=shop_swaps),
+                              source=f"evaluate.run_panel {label}")
     antes, rounds, wins, lengths, dead_ends = [], [], [], [], 0
     score_check: dict[str, int] = {}                 # HandSummaryWrapper's predicted-vs-engine score counts (entry 19)
     t0 = time.perf_counter()
@@ -106,6 +120,7 @@ def main() -> None:
     p.add_argument("--allow-idle", action="store_true", help="do not mask sort/swap actions (run01-style env)")
     args = p.parse_args()
     mask_idle = not args.allow_idle
+    print(f"engine: {engine_label()}")             # a run on one engine is not a record of another
 
     rng = np.random.default_rng(0)
 

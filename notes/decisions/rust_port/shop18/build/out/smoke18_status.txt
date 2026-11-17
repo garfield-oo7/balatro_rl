@@ -1,0 +1,19 @@
+2026-11-14T19:48:23Z start build=e17b572 dirty=0
+2026-11-14T19:48:23Z model pins exit=0 (12 finals)
+2026-11-14T19:51:41Z pytest exit=0 72 passed in 197.41s (0:03:17)
+2026-11-14T19:51:41Z refactor start workers=9
+2026-11-14T19:53:06Z refactor run exit=0 real 85.41
+2026-11-14T19:53:06Z refactor check exit=1
+2026-11-14T19:53:06Z STOP refactor identity (/Users/garfield007/jru/shop18_work/smoke18/refactor_check.txt)
+2026-11-14T19:54:21Z start build=5893436 dirty=0
+2026-11-14T19:54:21Z model pins exit=0 (12 finals)
+2026-11-14T19:54:21Z pytest passed earlier at this build's tests: 72 passed in 197.41s (0:03:17) (not rerun)
+2026-11-14T19:54:22Z refactor check exit=0
+2026-11-14T19:54:22Z arms start
+2026-11-14T19:57:35Z arms run exit=0 real 193.60
+2026-11-14T19:59:20Z shadow record exit=0 real 104.74
+2026-11-14T19:59:20Z arms check exit=0
+2026-11-14T19:59:21Z labels-split (20 games) exit=0
+2026-11-14T19:59:22Z shadow-split exit=0
+2026-11-14T19:59:22Z arms readout exit=0
+2026-11-14T19:59:22Z ALLDONE

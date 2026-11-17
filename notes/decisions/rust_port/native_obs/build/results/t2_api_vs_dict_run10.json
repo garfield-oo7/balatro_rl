@@ -1,0 +1,21 @@
+{
+ "a": "data/t2/api.jsonl.gz",
+ "b": "data/t2/dict.jsonl.gz",
+ "route_a": "python:api",
+ "route_b": "python:dict",
+ "corrupt": null,
+ "steps_compared": 428,
+ "games": 5,
+ "games_differing": 0,
+ "diff_fields": {},
+ "first_diff": {},
+ "classes": {
+  "discard_menu_drawn": 106,
+  "facedown_in_play": 13,
+  "subsample": 16,
+  "bl_hook": 4,
+  "nondeterministic_board": 1,
+  "exceptions": 0
+ },
+ "PASS": true
+}

@@ -1,0 +1,17 @@
+engine: jackdaw 0.2.3 (ACTION_VERSION 2) mode: branch_make_env
+== shop02_s1_final.zip
+  observation_space: EQUAL
+  action_space: EQUAL
+  policy_class: <class 'shop_head.ShopHeadPolicy'> num_timesteps: 1001472
+Traceback (most recent call last):
+  File "/tmp/jru/first_campaign/smoke.py", line 70, in <module>
+    obs, info = env.reset(seed=seed)
+                ~~~~~~~~~^^^^^^^^^^^
+  File "/home/lostcase/.t3/worktrees/balatro_rl/jackdaw-rust-upgrade/scripts/shop_view.py", line 154, in reset
+    return self._augment(obs), info
+           ~~~~~~~~~~~~~^^^^^
+  File "/home/lostcase/.t3/worktrees/balatro_rl/jackdaw-rust-upgrade/scripts/shop_view.py", line 148, in _augment
+    obs["shop_actions"] = describe(self.env.raw_state, phase, table, self.cap)
+                                   ^^^^^^^^^^^^^^^^^^
+AttributeError: 'HandSummaryWrapper' object has no attribute 'raw_state'
+exit 1

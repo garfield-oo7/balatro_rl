@@ -1,0 +1,9 @@
+step 5 shop skips None
+   state j_joker: mult 4 x_mult 1
+   state j_swashbuckler: mult 8 x_mult 1
+   state j_stencil: mult 0 x_mult 2
+   state j_throwback: mult 0 x_mult 1.5
+   obs   j_joker: col10 2.3219 (2**-1 = 4.000) col11 1.0000
+   obs   j_swashbuckler: col10 1.0000 (2**-1 = 1.000) col11 1.0000
+   obs   j_stencil: col10 0.0000 (2**-1 = 0.000) col11 1.0000
+   obs   j_throwback: col10 0.0000 (2**-1 = 0.000) col11 1.0000

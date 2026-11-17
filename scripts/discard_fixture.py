@@ -9,6 +9,12 @@ same states whatever the feature code.
 Usage:
     .balatro/bin/python scripts/discard_fixture.py record --code-dir scripts --out tests/fixtures/discard_menu.pkl
     .balatro/bin/python scripts/discard_fixture.py check  --code-dir scripts --fixture tests/fixtures/discard_menu.pkl
+
+jackdaw 0.2.3 (Stage 2 step 8 of the Rust port): the walks read the env's state through the wrapper's StateCache
+(`env.cache`) and 42404f6's top-level `discards_left` through the per-episode memo (`env.memo`, HandSummaryWrapper);
+the menu is computed with `memo=env.memo` under `rust_score.score_guard`. With `--panel-seeds 0` the check compares the
+random part only (the fixture's states tagged "random ...", in order): the panel part plays run07_s1 on panel seeds,
+which the Stage 2 port tests may not use (plan:419), and its model on Rust is a Stage 3 item.
 """
 from __future__ import annotations
 
@@ -26,7 +32,7 @@ def _walks(args):
     from hand_features import PLAYING_PHASE
     from honest_view import score_bounds
     import discard_menu as dm
-    import pure_score
+    import rust_score
 
     draws_log: list = []
     real_rng = dm.np.random.default_rng
@@ -52,12 +58,12 @@ def _walks(args):
 
     def at_state(env, size, tag):
         nonlocal spent
-        raw, table = env.raw_state, env.action_table
-        bounds = score_bounds(raw, PLAYING_PHASE)
+        cache, table = env.cache, env.action_table
+        bounds = score_bounds(cache, PLAYING_PHASE)
         start = len(draws_log)
-        with pure_score.score_guard(raw):
+        with rust_score.score_guard(cache):
             t0 = time.perf_counter()
-            p, r = dm.compute_discard_menu(raw, PLAYING_PHASE, bounds, table, size)
+            p, r = dm.compute_discard_menu(cache, PLAYING_PHASE, bounds, table, size, memo=env.memo)
             spent += time.perf_counter() - t0
         states.append({"tag": tag, "p": p.tobytes(), "r": r.tobytes(), "draws": draws_log[start:]})
 
@@ -67,7 +73,7 @@ def _walks(args):
         obs, _ = env.reset(seed=seed)
         n, done, step = 0, False, 0
         while not done and n < args.per_seed:
-            if env._phase() == PLAYING_PHASE and int(env.raw_state.get("discards_left", 0)) > 0:  # noqa: SLF001
+            if env._phase() == PLAYING_PHASE and env.memo.get(0) > 0:  # noqa: SLF001
                 at_state(env, 640, f"random s{seed} step{step}")
                 n += 1
             obs, _, term, trunc, _ = env.step(int(rng.choice(np.flatnonzero(env.action_masks()))))
@@ -81,7 +87,7 @@ def _walks(args):
             obs, _ = env.reset(seed=seed)
             done, step = False, 0
             while not done:
-                if env._phase() == PLAYING_PHASE and int(env.raw_state.get("discards_left", 0)) > 0:  # noqa: SLF001
+                if env._phase() == PLAYING_PHASE and env.memo.get(0) > 0:  # noqa: SLF001
                     at_state(env, 500, f"run07_s1 panel {seed} step{step}")
                 a = int(model.predict(obs, action_masks=env.action_masks(), deterministic=True)[0])
                 obs, _, term, trunc, _ = env.step(a)
@@ -114,7 +120,7 @@ def main() -> None:
         print(f"wrote {args.out}")
         return
     ref = pickle.load(open(args.fixture, "rb"))
-    old = ref["states"]
+    old = ref["states"] if args.panel_seeds else [s for s in ref["states"] if s["tag"].startswith("random ")]
     bad = [i for i, (a, b) in enumerate(zip(old, states)) if a != b]
     if len(old) != len(states) or bad:
         print(f"MISMATCH: {len(old)} vs {len(states)} states; first differing: {[old[i]['tag'] for i in bad[:5]]}")

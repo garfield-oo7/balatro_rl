@@ -28,6 +28,12 @@ ROOT = Path(__file__).resolve().parent.parent
 
 # agent row -> (model path or None for random, mode, flags). Flags as each row's note records them.
 LEGACY = {"legacy_encoding": True}
+# Run folder of the first Rust campaign (shop03, shop02x): the native trainer names it after the installed jackdaw,
+# 0.2.3+scoreapi.597d581 in the campaign venv (scripts/shop03_mac_lanes.sh with NATIVE=1; amendment A12).
+SHOP03_RUNS = "runs/jackdaw_0.2.3+scoreapi.597d581"
+SHOP19_RUNS = ("shop19ra", "shop19rb", "shop19rc", "shop19fa", "shop19fb", "shop19fc")
+SHOP05_START = {1: 3_003_392, 2: 3_002_992, 3: 3_003_392}   # step counters of shop04c_sK/final.zip (shop05 start models)
+
 ROWS: list[tuple[str, str | None, str, dict]] = [
     ("random", None, "n/a", {}),
     ("run01", "runs/run01/final.zip", "greedy", {**LEGACY, "allow_idle": True}),
@@ -100,14 +106,108 @@ ROWS: list[tuple[str, str | None, str, dict]] = [
     # the pre-registered extension resumes shop02_sK/final.zip into runs/shop02_sK_2M (the 1M final.zip stays as it is)
     *[(f"shop02_s{k}@2M", f"runs/shop02_s{k}_2M/final.zip", "greedy", {"honest_menu": True, "discard_menu": True, "actions": 640, "shop_actions": True})
       for k in (1, 2, 3)],
+    # first Rust campaign (notes/decisions/rust_port/first_campaign/plan.md): on jackdaw 0.2.3 the shop02_sK rows above
+    # are the baseline (the same zips re-played, rows in data/jackdaw_0.2.3/); shop03_sK warm-starts from shop02_sK with
+    # hand play unfrozen, shop02x_sK is the control (trunk still frozen). Both TRAIN on the native route (amendment A12:
+    # campaign module c25bdbf6, whose jackdaw reports 0.2.3+scoreapi.597d581, so the trainer writes them under
+    # SHOP03_RUNS) and are EVALUATED on the official 0.2.3 wheel's dict route, rows in data/jackdaw_0.2.3/. Steps count
+    # from 1,001,472, so 250k into the run is checkpoint 1,251,472.
+    *[(f"{run}_s{k}", f"{SHOP03_RUNS}/{run}_s{k}/final.zip", "greedy", {"honest_menu": True, "discard_menu": True, "actions": 640, "shop_actions": True})
+      for run in ("shop03", "shop02x") for k in (1, 2, 3)],
+    *[(f"{run}_s{k}@{tag}", f"{SHOP03_RUNS}/{run}_s{k}/ckpt/ppo_{1_001_472 + n}_steps.zip", "greedy",
+       {"honest_menu": True, "discard_menu": True, "actions": 640, "shop_actions": True})
+      for run in ("shop03", "shop02x") for tag, n in (("250k", 250_000), ("500k", 500_000), ("750k", 750_000)) for k in (1, 2, 3)],
+    # shop04 (notes/decisions/shop04_plan.md; pre-registration notes/decisions/rust_port/shop04/preregistration.md): both arms
+    # warm-start from shop03_sK/final.zip (2,002,432 steps) for 1M more on the native route (campaign module c25bdbf6);
+    # shop04c = shop03's recipe, shop04s = + the Spectral layer (nudge p 0.25 in training, pack rules). Evaluated on the
+    # official 0.2.3 wheel: shop04c with arm A, shop04s with arm AS (the pack rules on; rust_shop_panel.py). Checkpoint
+    # milestones count from 2,002,432. The PLAIN rows below (no pack rules) are shop04c's primary control (C_off) and
+    # shop04s's rules-off attribution cell (S_off) only; shop04s's primary treatment is the row shop04s_sK+shopAS that
+    # rust_shop_panel.py --arms AS --record writes (pre-registration "Primary verdict").
+    *[(f"{run}_s{k}", f"{SHOP03_RUNS}/{run}_s{k}/final.zip", "greedy", {"honest_menu": True, "discard_menu": True, "actions": 640, "shop_actions": True})
+      for run in ("shop04c", "shop04s") for k in (1, 2, 3)],
+    *[(f"{run}_s{k}@{tag}", f"{SHOP03_RUNS}/{run}_s{k}/ckpt/ppo_{2_002_432 + n}_steps.zip", "greedy",
+       {"honest_menu": True, "discard_menu": True, "actions": 640, "shop_actions": True})
+      for run in ("shop04c", "shop04s") for tag, n in (("250k", 250_000), ("500k", 500_000), ("750k", 750_000)) for k in (1, 2, 3)],
+    # shop05 step 2 (notes/decisions/shop05_plan.md; pre-registration notes/decisions/rust_port/shop05/preregistration.md):
+    # both arms warm-start from shop04c_sK/final.zip for 1M more on the native route (shop05 module c3ba9118, guard in);
+    # shop05c = shop04c's recipe continued, shop05m = + the AM rule in the training mask (--am-rule). Milestones count
+    # from each start zip's own counter (SHOP05_START: shop04c_s2's crash recovery left it 400 steps short). Evaluated on
+    # the official 0.2.3 wheel. PLAIN rows below = arm A (C_off for shop05c, M_off for shop05m); the AM rows
+    # shop05{c,m}_sK+shopAM (C_on, M_on) come from rust_shop_panel.py --arms AM --record.
+    *[(f"{run}_s{k}", f"{SHOP03_RUNS}/{run}_s{k}/final.zip", "greedy", {"honest_menu": True, "discard_menu": True, "actions": 640, "shop_actions": True})
+      for run in ("shop05c", "shop05m") for k in (1, 2, 3)],
+    *[(f"{run}_s{k}@{tag}", f"{SHOP03_RUNS}/{run}_s{k}/ckpt/ppo_{SHOP05_START[k] + n}_steps.zip", "greedy",
+       {"honest_menu": True, "discard_menu": True, "actions": 640, "shop_actions": True})
+      for run in ("shop05c", "shop05m") for tag, n in (("250k", 250_000), ("500k", 500_000), ("750k", 750_000)) for k in (1, 2, 3)],
+    # shop08 (notes/decisions/shop08_plan.md; pre-registration notes/decisions/rust_port/shop08/preregistration.md): +1M
+    # from shop04c_sK/final.zip on the native route (shop08 module). shop08c = plain continuation (swaps masked);
+    # shop08r = + agent SwapJokersLeft in the shop, cap 10 per visit, the SWAP column (from the migrated
+    # shop08r_init_sK.zip). PLAIN rows = AO off (descriptive cells); the primary rows shop08{c,r}_sK+shopAO come from
+    # rust_shop_panel.py --arms AO --record. The six finals only (plan 6 step 3).
+    *[(f"shop08c_s{k}", f"{SHOP03_RUNS}/shop08c_s{k}/final.zip", "greedy",
+       {"honest_menu": True, "discard_menu": True, "actions": 640, "shop_actions": True}) for k in (1, 2, 3)],
+    *[(f"shop08r_s{k}", f"{SHOP03_RUNS}/shop08r_s{k}/final.zip", "greedy",
+       {"honest_menu": True, "discard_menu": True, "actions": 640, "shop_actions": True, "shop_swaps": True}) for k in (1, 2, 3)],
+    # shop09 (notes/decisions/shop09_plan.md section 6): the shop04c finals evaluated under obs v2 (scripts/public_view.py).
+    # Played only by rust_shop_panel.py (arms A and AO; --export-arm-a writes the A rows); evaluate_row refuses them.
+    *[(f"shop04c_s{k}+ov2", f"{SHOP03_RUNS}/shop04c_s{k}/final.zip", "greedy",
+       {"honest_menu": True, "discard_menu": True, "actions": 640, "shop_actions": True, "obs_version": "v2"})
+      for k in (1, 2, 3)],
+    # shop10 (notes/decisions/rust_port/shop09_next_plan.md section 3): shop10v_sK = shop04c_sK/final.zip continued +1M
+    # on obs v2 (shop08c's recipe + --obs-version v2), and the comparator shop08c_sK (v1-trained) re-evaluated on v2.
+    # Panel-only, like shop09's rows (rust_shop_panel.py --arms A AO --export-arm-a; evaluate_row refuses them).
+    *[(f"{run}_s{k}+ov2", f"{SHOP03_RUNS}/{run}_s{k}/final.zip", "greedy",
+       {"honest_menu": True, "discard_menu": True, "actions": 640, "shop_actions": True, "obs_version": "v2"})
+      for run in ("shop10v", "shop08c") for k in (1, 2, 3)],
+    # shop12 (notes/decisions/rust_port/shop12_plan.md): shop10v_sK/final.zip continued +1M on obs v2, with the LH v2
+    # imitation step (shop12t) or plain (shop12c, the control); panel-only like the shop10 rows.
+    *[(f"{run}_s{k}+ov2", f"{SHOP03_RUNS}/{run}_s{k}/final.zip", "greedy",
+       {"honest_menu": True, "discard_menu": True, "actions": 640, "shop_actions": True, "obs_version": "v2"})
+      for run in ("shop12t", "shop12c") for k in (1, 2, 3)],
+    # shop13 (notes/decisions/rust_port/shop13_plan.md): shop12c_sK/final.zip continued +1M on obs v2, with late-game
+    # training starts (shop13l, scripts/late_starts.py) or plain (shop13c, the control); panel-only like the shop12 rows.
+    *[(f"{run}_s{k}+ov2", f"{SHOP03_RUNS}/{run}_s{k}/final.zip", "greedy",
+       {"honest_menu": True, "discard_menu": True, "actions": 640, "shop_actions": True, "obs_version": "v2"})
+      for run in ("shop13l", "shop13c") for k in (1, 2, 3)],
+    # shop18 (notes/decisions/rust_port/shop18_plan.md): shop13c_sK/final.zip continued +1M on obs v2, with the teacher
+    # v2 imitation step (shop18t), plain (shop18c, the control) or plain with continuation seed K+10 (shop18d).
+    *[(f"{run}_s{k}+ov2", f"{SHOP03_RUNS}/{run}_s{k}/final.zip", "greedy",
+       {"honest_menu": True, "discard_menu": True, "actions": 640, "shop_actions": True, "obs_version": "v2"})
+      for run in ("shop18t", "shop18c", "shop18d") for k in (1, 2, 3)],
+    # shop19 (notes/decisions/rust_port/shop19_plan.md): shop13c_sK/final.zip continued +1M on obs v2, plain, reseeded:
+    # replayed deal stream TRAIN{K}x (shop19ra/rb/rc) or a fresh one (shop19fa/fb/fc).
+    *[(f"{run}_s{k}+ov2", f"{SHOP03_RUNS}/{run}_s{k}/final.zip", "greedy",
+       {"honest_menu": True, "discard_menu": True, "actions": 640, "shop_actions": True, "obs_version": "v2"})
+      for run in SHOP19_RUNS for k in (1, 2, 3)],
 ]
+
+#: shop09 (plan section 5): the observation version each model was trained on, by model path. A v2 panel identity
+#: needs an entry here (rust_shop_panel.identity refuses otherwise). shop10: the shop10v finals were trained on obs v2
+#: (rust_shop_panel.identity also checks this against the run's training manifest); every other model used obs v1.
+TRAINED_OBS_VERSION: dict[str, str] = {
+    **{f"{SHOP03_RUNS}/shop04c_s{k}/final.zip": "v1" for k in (1, 2, 3)},
+    **{f"{SHOP03_RUNS}/shop10v_s{k}/final.zip": "v2" for k in (1, 2, 3)},
+    **{f"{SHOP03_RUNS}/shop08c_s{k}/final.zip": "v1" for k in (1, 2, 3)},
+    **{f"{SHOP03_RUNS}/{run}_s{k}/final.zip": "v2" for run in ("shop12t", "shop12c") for k in (1, 2, 3)},
+    **{f"{SHOP03_RUNS}/{run}_s{k}/final.zip": "v2" for run in ("shop13l", "shop13c") for k in (1, 2, 3)},
+    **{f"{SHOP03_RUNS}/{run}_s{k}/final.zip": "v2" for run in ("shop18t", "shop18c", "shop18d") for k in (1, 2, 3)},
+    **{f"{SHOP03_RUNS}/{run}_s{k}/final.zip": "v2" for run in SHOP19_RUNS for k in (1, 2, 3)},
+}
+
+#: shop10: runs whose panel identity is bound to their training manifest's obs_version (rust_shop_panel.identity)
+MANIFEST_BOUND_RUNS = ("shop10v", "shop12t", "shop12c", "shop13l", "shop13c", "shop18t", "shop18c", "shop18d", *SHOP19_RUNS)
+
+#: the flag keys evaluate_row forwards to run_panel; any other key is refused (shop09: obs_version would be dropped)
+FORWARDED_FLAGS = frozenset({"legacy_encoding", "allow_idle", "hand_features", "scored_menu", "honest_menu", "discard_menu",
+                             "actions", "shop_actions", "shop_swaps"})
 
 
 def select_rows(agents: list[str] | None, modes: list[str] | None) -> list[tuple]:
     """Rows to play. No --agents: every row (a full re-evaluation). With --agents: those agents' rows in --modes, and
     without --modes only their non-sampled rows, which is what --agents meant before sampled rows were registered."""
-    if agents is None:
-        return [r for r in ROWS if modes is None or r[2] in modes]
+    if agents is None:                             # shop09: obs v2 rows are the panel's, never a full re-evaluation's
+        return [r for r in ROWS if (modes is None or r[2] in modes) and "obs_version" not in r[3]]
     return [r for r in ROWS if r[0] in agents and (r[2] in modes if modes else r[2] != "sampled")]
 
 
@@ -122,12 +222,17 @@ def merge_rows(name: str, old: list[dict], new: list[dict]) -> list[dict]:
 
 
 def jackdaw_commit() -> str:
-    return json.loads(distribution("jackdaw").read_text("direct_url.json"))["vcs_info"]["commit_id"][:7]
+    """The simulator's name in data folders: the git commit for a git install (42404f6), the package version for a
+    wheel install, which has no `vcs_info` (jackdaw 0.2.3: "0.2.3", so rows go to data/jackdaw_0.2.3/)."""
+    info = json.loads(distribution("jackdaw").read_text("direct_url.json") or "{}")
+    if "vcs_info" in info:
+        return info["vcs_info"]["commit_id"][:7]
+    return distribution("jackdaw").version
 
 
 # Simulator versions in the order the project used them; data/eval_summary.csv holds e66de78's rows, every later
 # version has data/jackdaw_<commit>/. A replay compares with the nearest older version that has the row.
-VERSIONS = ["e66de78", "ca0c061", "42404f6"]
+VERSIONS = ["e66de78", "ca0c061", "42404f6", "0.2.3"]
 
 
 def data_dir(commit: str | None = None, root: Path = ROOT) -> Path:
@@ -163,6 +268,9 @@ def evaluate_row(row, n_seeds: int, seed_offset: int) -> tuple[str, str, dict]:
     import numpy as np
     from evaluate import run_panel
     agent, model_path, mode, flags = row
+    unknown = sorted(set(flags) - FORWARDED_FLAGS)
+    if unknown:                                    # shop09: never play a row without one of its flags
+        raise SystemExit(f"{agent}: evaluate_row does not forward {unknown} (an obs v2 row runs through rust_shop_panel.py)")
     full, mask_idle = not flags.get("legacy_encoding", False), not flags.get("allow_idle", False)
     if model_path is None:
         rng = np.random.default_rng(0)
@@ -179,7 +287,7 @@ def evaluate_row(row, n_seeds: int, seed_offset: int) -> tuple[str, str, dict]:
             return int(model.predict(obs, action_masks=mask, deterministic=mode != "sampled")[0])
     res = run_panel(policy, n_seeds, seed_offset, agent, mask_idle, full, flags.get("hand_features", False), flags.get("scored_menu", False),
                     flags.get("honest_menu", False), flags.get("discard_menu", False), flags.get("actions", 500),
-                    shop_actions=flags.get("shop_actions", False))
+                    shop_actions=flags.get("shop_actions", False), shop_swaps=flags.get("shop_swaps", False))
     return agent, mode, res
 
 

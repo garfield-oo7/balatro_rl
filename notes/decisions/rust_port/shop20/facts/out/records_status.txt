@@ -1,0 +1,4 @@
+2026-11-15T17:52:37Z start head=cf993c3 dirty=0
+2026-11-15T17:52:38Z records exit=0 real 1.02
+2026-11-15T17:52:39Z shadow exit=0 real 0.37
+2026-11-15T17:52:39Z ALLDONE

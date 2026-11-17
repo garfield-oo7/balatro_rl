@@ -1,0 +1,16 @@
+{
+ "N": 450,
+ "deals": [
+  952000,
+  952450
+ ],
+ "multiplier": 1.0532642483761265,
+ "n_raw": 430,
+ "s_A": 0.8257868595225883,
+ "s_plan": 1.109,
+ "stage_a_readout": {
+  "notes/decisions/rust_port/shop21/results/stageA/stageA_readout.json": "c670920a077895ba1c57c7a10e79de11b741ae2cc7a6167db953fd8cf3ab6872"
+ },
+ "status": "SIZED",
+ "tool": "shop21_check sizing"
+}

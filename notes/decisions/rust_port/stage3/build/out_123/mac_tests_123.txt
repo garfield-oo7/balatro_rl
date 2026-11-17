@@ -1,0 +1,9 @@
+.adapter classes: {'chips reset out of round (mapping C)': 4972, 'hands/discards refilled out of round (mapping H)': 5468, 'hands_played_at_create on non-joker shop cards (mapping P)': 14283, 'per-frame value of Swashbuckler (converter _per_frame)': 425, 'per-frame value of Joker Stencil (converter _per_frame)': 94}
+.......helper counts: {'cashouts': 2007, 'decisions': 4972, 'deck_states': 4972, 'bankrupt_nonzero': 18, 'can_afford': 22848, 'boosters': 9151, 'targets': 196} controls: {'interest_after_payout_fails': 1811, 'adapter_plain_fails': 4948, 'deck_reversed_fails': 4972, 'boss_as_small_fails': 4795, 'can_afford_strict_fails': 1362, 'spendable_without_floor_fails': 18}
+...swap sales: 131 plans carried out: 130 renumbered control misses: 130
+.
+12 passed in 48.02s
+passives cases: {('add', True): 1504, ('remove', True): 1506, ('add_debuffed', True): 300, ('add_crowded', True): 300, ('remove_crowded', True): 15, ('add_flagged', True): 12}
+...recorded passives: {'add': 5641, 'held_boards': 7436, 'remove': 16549, 'repeat': 7803}
+...
+6 passed in 62.31s (0:01:02)

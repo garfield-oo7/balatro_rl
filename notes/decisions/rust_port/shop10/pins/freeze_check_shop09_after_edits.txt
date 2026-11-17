@@ -1,0 +1,9 @@
+commit 6b9ef5ad07628eeb123f1d7bfae787777e4ad429, clean: 0 changed files; ~/jru/venvs/py-rust023/bin/python scripts/shop10_check.py freeze-check
+shop09 expected file notes/decisions/rust_port/shop09/expected_identities.json sha256 aa597138825dd71a6955d978fa7795779ed6028a9063f4c97cf53b48203ad333
+shop04c_s1+ov2: regenerated vs recorded EQUAL; vs shop09 expected EQUAL; identity 41e23898dd028339
+shop04c_s1+ov2+shopAO: regenerated vs recorded EQUAL; vs shop09 expected EQUAL; identity 0796dd079beefc73
+shop04c_s2+ov2: regenerated vs recorded EQUAL; vs shop09 expected EQUAL; identity dcc9862f902f408d
+shop04c_s2+ov2+shopAO: regenerated vs recorded EQUAL; vs shop09 expected EQUAL; identity bf8491f0e986f5df
+shop04c_s3+ov2: regenerated vs recorded EQUAL; vs shop09 expected EQUAL; identity 68f8d91d16317d09
+shop04c_s3+ov2+shopAO: regenerated vs recorded EQUAL; vs shop09 expected EQUAL; identity ca94305ccd278863
+freeze check: ALL SIX EQUAL

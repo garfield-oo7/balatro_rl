@@ -6,6 +6,11 @@ same game state, also on a game whose prefix had a subsampled 500-slot table. Th
 bit-identical to the recorded rows. Tests that need models (git-ignored under runs/) skip when they are absent."""
 from __future__ import annotations
 
+import pytest  # noqa: E402
+
+pytest.importorskip("jackdaw.engine.card", reason="needs the retired Python engine (jackdaw 42404f6/ca0c061); "
+                    "rebuild recipe: notes/decisions/disk/python_engine/README.md")
+
 import csv
 import enum
 import sys

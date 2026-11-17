@@ -1,0 +1,35 @@
+shop20 build smoke (shop20_plan.md section 7; notes/minimum_tests.md items 1-3)
+Final smoke: Mac scratch clone ~/jru/shop20_work/build at 7e1412b7 (scripts/ and tests/ clean),
+`WORKERS=12 bash notes/decisions/rust_port/shop20/build/smoke.sh`, 2026-11-15 18:36:44-18:41:53 UTC (02:36-02:41 SGT,
+16 Nov). Full files: smoke_out/ (status, pytest, pins, pins_all, prefix_probe, validity, readout).
+An earlier smoke at e4db3c1f (before the WORKERS, stale-readout and smoke-step changes) also ended Z ALLDONE; its files
+were moved to ~/jru/shop20_work/smoke1_e4db3c1f/ on the Mac and are superseded by this one.
+
+Tests (once, at 7e1412b7): tests/test_shop20_check.py tests/test_shop20_arms.py tests/test_shop19_voucher.py
+  34 passed in 99.5 s (the one-game a4 check of test_shop20_arms ran: the models were in the clone).
+
+Pins of all three copies (shop20_check.py pins --copies 1 2 3, to ~/jru/shop20_work/pins_all/): PASS. Each copy's model
+  sha256 equals its pin (164f0d2c / e0a25f7e / 68de30e4); each LH2AO identity equals shop17's recorded LH2AO identity of
+  the same copy (ec85bf1d / 2b69c707 / a0d71e18); engine 0.2.3 jackdaw-0.2.3-cp312-abi3-macosx_11_0_arm64.whl (wheel
+  sha256 cded1ff536fd55ed); obs v2/v2, digest 7d6e289596972040; lh LH2AO bd0097ece1bc51be (from_ante 5), LH2AOa4
+  b9c3612b61f3d312 (from_ante 4, to_ante 8); lh keys differing ['from_ante', 'to_ante', 'variant'].
+
+Prefix probe on the facts games (no new deals; LH2AO vs LH2AOa4only, 933000-933093, three copies): 0 failures;
+  ended before Ante 4: 8 / 12 / 12 games, so the ended-early branch saw real games. The recorded shop13c AO and LH2AO
+  blind rows (data/jackdaw_0.2.3 and data/shop17_confirm910000, 3,600 games) have no game where the ante falls (awk,
+  Linux), so cutting the prefix at ante < 4 is safe.
+
+Pipeline (pipeline.sh smoke; deals 976000-976009, shop13c_s1+ov2, LH2AO and LH2AOa4, no production flag):
+  models pinned; pins PASS (E20 4a2c82017d90d354); machine.py suggested 8 workers, WORKERS=12 used
+  games: 12 workers, chunks 10, 20 games, wall 205.9 s
+  gates: validity PASS, pins PASS, prefix PASS, loophole PASS (masked 0, dead ends 0, truncated 0 in both cells)
+  prefix identity: holds on 10 / 10 deals (all reach Ante 4)
+  LH rows: LH2AO 105 (min ante 5); LH2AOa4 211 (min ante 4; 86 at Ante 4, 57 changed, in 10 / 10 games)
+  seconds per game (worker-seconds): LH2AO 47.9 (LH 43.4); LH2AOa4 88.5 (LH 83.5)
+    (first smoke at 8 workers: 42.1 / 80.4)
+  readout: TEST BLOCK, no verdict and no route (smoke blinds are timing and plumbing only, never a result)
+  final lines: smoke_status Z ALLDONE; smoke_pipeline_status Z ALLDONE
+
+Production cost: the facts' 156 worker-seconds per deal and copy (LH2AO 71, LH2AOa4 85) x 2,400 = 374,400
+worker-seconds: about 8.7 h at 12 workers, 10.4 h at 10, 13 h at 8 (plus chunk tails). Not exercised by any run: a
+successful `--shop20-production` launch (the refusals are unit-tested).

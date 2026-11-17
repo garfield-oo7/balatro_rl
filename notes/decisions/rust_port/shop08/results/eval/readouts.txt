@@ -1,0 +1,56 @@
+shop08 secondary readouts (descriptive, never decide)
+copy 1:
+   r_on - c_on (ungated): +0.410 +/- 0.519 (CI -0.109 to +0.929)
+   r_on - r_off: +0.387 +/- 0.184 (CI +0.203 to +0.570)
+   c_on - c_off: +0.317 +/- 0.142 (CI +0.174 to +0.459)
+   r_off - c_off (full trained-recipe difference without AO): +0.340 +/- 0.486 (CI -0.146 to +0.826)
+   interaction (r_on - r_off) - (c_on - c_off): +0.070 +/- 0.225 (CI -0.155 to +0.295)
+   r_on - s04_on: +0.727 +/- 0.511 (CI +0.216 to +1.238)
+   c_on - s04_on: +0.317 +/- 0.479 (CI -0.162 to +0.796)
+copy 2:
+   r_on - c_on (ungated): -0.353 +/- 0.560 (CI -0.913 to +0.207)
+   r_on - r_off: +0.240 +/- 0.136 (CI +0.104 to +0.376)
+   c_on - c_off: +0.240 +/- 0.112 (CI +0.128 to +0.352)
+   r_off - c_off (full trained-recipe difference without AO): -0.353 +/- 0.543 (CI -0.896 to +0.190)
+   interaction (r_on - r_off) - (c_on - c_off): +0.000 +/- 0.157 (CI -0.157 to +0.157)
+   r_on - s04_on: -0.403 +/- 0.564 (CI -0.968 to +0.161)
+   c_on - s04_on: -0.050 +/- 0.593 (CI -0.643 to +0.543)
+copy 3:
+   r_on - c_on (ungated): -0.177 +/- 0.548 (CI -0.724 to +0.371)
+   r_on - r_off: +0.280 +/- 0.161 (CI +0.119 to +0.441)
+   c_on - c_off: +0.383 +/- 0.160 (CI +0.223 to +0.543)
+   r_off - c_off (full trained-recipe difference without AO): -0.073 +/- 0.515 (CI -0.588 to +0.442)
+   interaction (r_on - r_off) - (c_on - c_off): -0.103 +/- 0.212 (CI -0.316 to +0.109)
+   r_on - s04_on: +0.053 +/- 0.503 (CI -0.450 to +0.556)
+   c_on - s04_on: +0.230 +/- 0.564 (CI -0.334 to +0.794)
+copies-mean r_on - c_on (ungated) over 3 copies: -0.040 +/- 0.305 (CI -0.345 to +0.265)
+copies-mean r_on - r_off over 3 copies: +0.302 +/- 0.108 (CI +0.194 to +0.411)
+copies-mean c_on - c_off over 3 copies: +0.313 +/- 0.093 (CI +0.220 to +0.406)
+copies-mean r_off - c_off (full trained-recipe difference without AO) over 3 copies: -0.029 +/- 0.288 (CI -0.317 to +0.259)
+copies-mean interaction (r_on - r_off) - (c_on - c_off) over 3 copies: -0.011 +/- 0.117 (CI -0.128 to +0.105)
+copies-mean r_on - s04_on over 3 copies: +0.126 +/- 0.301 (CI -0.175 to +0.427)
+copies-mean c_on - s04_on over 3 copies: +0.166 +/- 0.325 (CI -0.159 to +0.490)
+shop08c_s1/A: mean blinds 14.260; wins 3 [100113, 100236, 100279]; truncated 0 []
+shop08c_s1/AO: mean blinds 14.577; wins 3 [100113, 100236, 100279]; truncated 0 []
+shop08c_s2/A: mean blinds 14.157; wins 2 [100231, 100236]; truncated 0 []
+shop08c_s2/AO: mean blinds 14.397; wins 4 [100231, 100236, 100279, 100281]; truncated 0 []
+shop08c_s3/A: mean blinds 14.533; wins 4 [100079, 100124, 100231, 100236]; truncated 0 []
+shop08c_s3/AO: mean blinds 14.917; wins 5 [100079, 100124, 100231, 100236, 100279]; truncated 0 []
+shop08r_s1/A: mean blinds 14.600; wins 3 [100078, 100113, 100236]; truncated 0 []
+   games 300, exposed_games 172, agent_swaps 1132, games_net_reorder_exit 140, net_reorder_exits 231, undos 438, games_with_undo 49, visits 4377, visits_with_swaps 320, visits_at_cap 63, exits_seen 4377, acquisition_changes 3618, acquired_moved 36, ao_exits 0, ao_kept_exit 0, ao_changed_exit 0, ao_exits_after_swaps_kept 0, ao_exits_after_swaps_changed 0, ao_net_reorder_exits_kept 0, ao_net_reorder_exits_changed 0
+   agent swaps per game reaching the ante: ante 1 0.00 (0/300); ante 2 0.10 (30/296); ante 3 0.53 (151/284); ante 4 0.82 (225/276); ante 5 1.23 (291/236); ante 6 1.91 (285/149); ante 7 2.13 (113/53); ante 8 2.85 (37/13)
+shop08r_s1/AO: mean blinds 14.987; wins 7 [100078, 100102, 100113, 100124, 100236, 100279, 100287]; truncated 0 []
+   games 300, exposed_games 169, agent_swaps 1143, games_net_reorder_exit 136, net_reorder_exits 213, undos 470, games_with_undo 54, visits 4489, visits_with_swaps 313, visits_at_cap 67, exits_seen 4489, acquisition_changes 3652, acquired_moved 42, ao_exits 3014, ao_kept_exit 2817, ao_changed_exit 197, ao_exits_after_swaps_kept 262, ao_exits_after_swaps_changed 44, ao_net_reorder_exits_kept 181, ao_net_reorder_exits_changed 28
+   agent swaps per game reaching the ante: ante 1 0.00 (0/300); ante 2 0.10 (30/296); ante 3 0.52 (148/284); ante 4 0.79 (217/276); ante 5 1.24 (297/239); ante 6 1.55 (241/155); ante 7 2.00 (140/70); ante 8 3.33 (70/21)
+shop08r_s2/A: mean blinds 13.803; wins 4 [100079, 100182, 100236, 100261]; truncated 0 []
+   games 300, exposed_games 116, agent_swaps 464, games_net_reorder_exit 100, net_reorder_exits 130, undos 156, games_with_undo 21, visits 4137, visits_with_swaps 164, visits_at_cap 21, exits_seen 4137, acquisition_changes 2922, acquired_moved 9, ao_exits 0, ao_kept_exit 0, ao_changed_exit 0, ao_exits_after_swaps_kept 0, ao_exits_after_swaps_changed 0, ao_net_reorder_exits_kept 0, ao_net_reorder_exits_changed 0
+   agent swaps per game reaching the ante: ante 1 0.00 (0/300); ante 2 0.04 (11/292); ante 3 0.09 (25/279); ante 4 0.62 (166/267); ante 5 0.60 (133/220); ante 6 0.87 (103/118); ante 7 0.65 (26/40); ante 8 0.00 (0/8)
+shop08r_s2/AO: mean blinds 14.043; wins 4 [100064, 100182, 100236, 100279]; truncated 0 []
+   games 300, exposed_games 122, agent_swaps 495, games_net_reorder_exit 104, net_reorder_exits 142, undos 163, games_with_undo 22, visits 4209, visits_with_swaps 181, visits_at_cap 22, exits_seen 4209, acquisition_changes 2998, acquired_moved 11, ao_exits 2742, ao_kept_exit 2587, ao_changed_exit 155, ao_exits_after_swaps_kept 152, ao_exits_after_swaps_changed 27, ao_net_reorder_exits_kept 116, ao_net_reorder_exits_changed 25
+   agent swaps per game reaching the ante: ante 1 0.00 (0/300); ante 2 0.04 (11/292); ante 3 0.09 (25/279); ante 4 0.67 (178/267); ante 5 0.69 (153/221); ante 6 0.72 (94/131); ante 7 0.67 (33/49); ante 8 0.08 (1/12)
+shop08r_s3/A: mean blinds 14.460; wins 5 [100065, 100160, 100230, 100236, 100261]; truncated 0 []
+   games 300, exposed_games 50, agent_swaps 179, games_net_reorder_exit 38, net_reorder_exits 44, undos 59, games_with_undo 8, visits 4333, visits_with_swaps 57, visits_at_cap 9, exits_seen 4333, acquisition_changes 3604, acquired_moved 6, ao_exits 0, ao_kept_exit 0, ao_changed_exit 0, ao_exits_after_swaps_kept 0, ao_exits_after_swaps_changed 0, ao_net_reorder_exits_kept 0, ao_net_reorder_exits_changed 0
+   agent swaps per game reaching the ante: ante 1 0.00 (1/300); ante 2 0.00 (0/296); ante 3 0.11 (31/284); ante 4 0.16 (43/269); ante 5 0.27 (62/232); ante 6 0.22 (29/132); ante 7 0.07 (4/60); ante 8 0.50 (9/18)
+shop08r_s3/AO: mean blinds 14.740; wins 5 [100065, 100160, 100230, 100236, 100261]; truncated 0 []
+   games 300, exposed_games 45, agent_swaps 178, games_net_reorder_exit 34, net_reorder_exits 40, undos 60, games_with_undo 6, visits 4417, visits_with_swaps 55, visits_at_cap 9, exits_seen 4417, acquisition_changes 3684, acquired_moved 9, ao_exits 2941, ao_kept_exit 2781, ao_changed_exit 160, ao_exits_after_swaps_kept 47, ao_exits_after_swaps_changed 7, ao_net_reorder_exits_kept 35, ao_net_reorder_exits_changed 5
+   agent swaps per game reaching the ante: ante 1 0.00 (1/300); ante 2 0.00 (0/296); ante 3 0.11 (32/284); ante 4 0.12 (32/268); ante 5 0.22 (51/235); ante 6 0.30 (44/145); ante 7 0.15 (10/66); ante 8 0.35 (8/23)

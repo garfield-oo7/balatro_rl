@@ -1,0 +1,48 @@
+shop18 shadow-split: shadow labels (the student plays AO, LH labels its states, never acts); the student's choice is the recorded a_net
+shadow shop13c_s1+ov2: games 2, routed 24, labels 24 (12.0/game), LH disagrees 15 (0.625), kind flips 6; kinds {"forced": 4, "hopeless": 4, "searched": 8, "tie": 8}
+LH-visited shop13c_s1+ov2 LH2AO: decisions 75 over 4 games (18.75/game), changed 48 (0.640), kind flips 19
+LH-visited shop12 labels (shop10v + LH2AO): decisions 9081 over 600 games (15.135/game), changed 5828 (0.642), kind flips 2157
+visited-state shares (LH not stepped aside):
+   ante             shadow shop13c_s1+ov2                        {"5": 0.5417, "6": 0.4583}
+   ante             LH shop13c_s1+ov2 LH2AO                      {"5": 0.3733, "6": 0.5333, "7": 0.0933}
+   ante             LH shop12 labels (shop10v + LH2AO)           {"5": 0.4737, "6": 0.3384, "7": 0.1519, "8+": 0.036}
+   boss             shadow shop13c_s1+ov2                        {"other boss": 0.25, "small/big": 0.75}
+   boss             LH shop13c_s1+ov2 LH2AO                      {"other boss": 0.32, "small/big": 0.68}
+   boss             LH shop12 labels (shop10v + LH2AO)           {"bl_needle": 0.0077, "bl_wall": 0.0184, "other boss": 0.28, "small/big": 0.6939}
+   hands_left       shadow shop13c_s1+ov2                        {"1": 0.125, "2": 0.25, "3": 0.2917, "4": 0.3333}
+   hands_left       LH shop13c_s1+ov2 LH2AO                      {"1": 0.0933, "2": 0.2, "3": 0.3467, "4": 0.36}
+   hands_left       LH shop12 labels (shop10v + LH2AO)           {"1": 0.1123, "2": 0.1956, "3": 0.3102, "4": 0.3753, "5": 0.0022, "6": 0.0022, "7": 0.0022}
+   discards_left_0  shadow shop13c_s1+ov2                        {">0": 1.0}
+   discards_left_0  LH shop13c_s1+ov2 LH2AO                      {">0": 1.0}
+   discards_left_0  LH shop12 labels (shop10v + LH2AO)           {"0": 0.0829, ">0": 0.9171}
+   need_ratio_best  shadow shop13c_s1+ov2                        {"clears": 0.1667, "short": 0.8333}
+   need_ratio_best  LH shop13c_s1+ov2 LH2AO                      {}
+   need_ratio_best  LH shop12 labels (shop10v + LH2AO)           {"clears": 0.2271, "short": 0.7729}
+== shop13c shadow (pooled over copies): n    12 target 0.667 kind 0.750 play_exact 0.800 (n_play 5)
+   kind          forced                 n     4 target 0.750 kind 1.000 play_exact 0.750 (n_play 4)
+   kind          searched               n     8 target 0.625 kind 0.625 play_exact 1.000 (n_play 1)
+   ante          5                      n     6 target 0.833 kind 0.833 play_exact 1.000 (n_play 3)
+   ante          6                      n     6 target 0.500 kind 0.667 play_exact 0.500 (n_play 2)
+   boss          other boss             n     4 target 0.750 kind 0.750 play_exact 1.000 (n_play 1)
+   boss          small/big              n     8 target 0.625 kind 0.750 play_exact 0.750 (n_play 4)
+   hands_left    1                      n     2 target 0.500 kind 1.000 play_exact 0.500 (n_play 2)
+   hands_left    2                      n     2 target 1.000 kind 1.000 play_exact 1.000 (n_play 1)
+   hands_left    3                      n     2 target 1.000 kind 1.000 play_exact 1.000 (n_play 2)
+   hands_left    4                      n     6 target 0.500 kind 0.500 play_exact   -   (n_play 0)
+   discards_left >0                     n    12 target 0.667 kind 0.750 play_exact 0.800 (n_play 5)
+   scored        discard unscored       n     7 target 0.571 kind 0.571 play_exact   -   (n_play 0)
+   scored        play scored            n     5 target 0.800 kind 1.000 play_exact 0.800 (n_play 5)
+   scored_alt    discard scored         n     7 target 0.571 kind 0.571 play_exact   -   (n_play 0)
+   scored_alt    play scored            n     5 target 0.800 kind 1.000 play_exact 0.800 (n_play 5)
+   lh_kind       discard                n     7 target 0.571 kind 0.571 play_exact   -   (n_play 0)
+   lh_kind       play                   n     5 target 0.800 kind 1.000 play_exact 0.800 (n_play 5)
+   net_kind      discard                n     4 target 1.000 kind 1.000 play_exact   -   (n_play 0)
+   net_kind      play                   n     8 target 0.500 kind 0.625 play_exact 0.800 (n_play 5)
+   lh_x_net      discard->discard       n     4 target 1.000 kind 1.000 play_exact   -   (n_play 0)
+   lh_x_net      discard->play          n     3 target 0.000 kind 0.000 play_exact   -   (n_play 0)
+   lh_x_net      play->play             n     5 target 0.800 kind 1.000 play_exact 0.800 (n_play 5)
+   kind_x_lh     forced play            n     4 target 0.750 kind 1.000 play_exact 0.750 (n_play 4)
+   kind_x_lh     searched discard       n     7 target 0.571 kind 0.571 play_exact   -   (n_play 0)
+   kind_x_lh     searched play          n     1 target 1.000 kind 1.000 play_exact 1.000 (n_play 1)
+   play labels (forced) where the model's slot differs: {"both_clear": 1, "both_clipped_3": 0, "clear_by_best": 4, "clear_by_menu": 4, "clear_crosscheck_agree": 4, "lh_clears_model_not": 0, "lh_scored_play_labels": 4, "menu_equal": 0, "menu_higher": 0, "menu_lower": 1, "model_clears_lh_not": 0, "model_differs": 1, "model_discards": 0, "model_other": 0, "model_other_play": 1, "neither_clears": 0, "play_labels": 4}
+   play labels (searched) where the model's slot differs: {"both_clear": 0, "both_clipped_3": 0, "clear_by_best": 0, "clear_by_menu": 0, "clear_crosscheck_agree": 1, "lh_clears_model_not": 0, "lh_scored_play_labels": 1, "menu_equal": 0, "menu_higher": 0, "menu_lower": 0, "model_clears_lh_not": 0, "model_differs": 0, "model_discards": 0, "model_other": 0, "model_other_play": 0, "neither_clears": 0, "play_labels": 1}

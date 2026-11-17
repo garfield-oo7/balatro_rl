@@ -5,6 +5,11 @@ masked action; arm A reproduces run07's recorded panel rows. Tests that need run
 ignored under runs/) skip when the models are absent."""
 from __future__ import annotations
 
+import pytest  # noqa: E402
+
+pytest.importorskip("jackdaw.engine.card", reason="needs the retired Python engine (jackdaw 42404f6/ca0c061); "
+                    "rebuild recipe: notes/decisions/disk/python_engine/README.md")
+
 import csv
 import sys
 from pathlib import Path

@@ -1,0 +1,3 @@
+suite {'tapes': 120, 'steps': 3342, 'gated_steps': 3067, 'events': 46, 'in_stretch_new': 21, 'obs_steps_differ': 0, 'not_ported': 0, 'strict_problems': [], 'mismatch': {}}
+deep_tapes {'tapes': 120, 'steps': 3710, 'gated_steps': 3379, 'events': 53, 'in_stretch_new': 22, 'obs_steps_differ': 0, 'not_ported': 0, 'strict_problems': [], 'mismatch': {}}
+tapes3 {'tapes': 120, 'steps': 3175, 'gated_steps': 2828, 'events': 44, 'in_stretch_new': 21, 'obs_steps_differ': 0, 'not_ported': 0, 'strict_problems': [], 'mismatch': {}}

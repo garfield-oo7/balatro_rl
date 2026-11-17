@@ -1,0 +1,14 @@
+# xcheck_b.py: Linux (core 4) vs Mac, one game per mode
+look/s793001: 82 records equal
+cli_greedy/s793101: 15 records equal
+cli_greedy/s793102: 13 records equal
+cli_greedy-discard_evalfix/s793501: 65 records equal
+cli_greedy-discard_evalfix/s793502: 45 records equal
+shop_plain/s793601: 11 records equal
+evalfix/s793900: 3000 records equal
+7 of 7 equal
+
+# look_nodefix (final fixture), 793051-793052
+look_nodefix/s793051: 61 records equal
+look_nodefix/s793052: 65 records equal
+2 of 2 equal

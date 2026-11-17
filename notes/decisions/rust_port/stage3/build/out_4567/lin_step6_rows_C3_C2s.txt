@@ -1,0 +1,10 @@
+C3 791001 row equal | first divergence None 185 s
+C3 791002 row equal | first divergence None 395 s
+C3 791003 row equal | first divergence None 314 s
+C3 791004 row equal | first divergence None 608 s
+C3 791005 row equal | first divergence None 747 s
+C2s 790701 row equal | first divergence None 61 s
+C2s 790702 row equal | first divergence None 89 s
+C2s 790703 row equal | first divergence None 52 s
+C2s 790704 row equal | first divergence None 50 s
+C2s 790705 row equal | first divergence None 775 s

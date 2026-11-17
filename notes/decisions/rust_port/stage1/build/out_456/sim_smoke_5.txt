@@ -1,0 +1,5 @@
+engine: jackdaw 0.2.3 (ACTION_VERSION 2); random legal play, 5 s per env
+compat env (make_base_env: CompatGymEnv, Python table, 42404f6's table, max_free_moves=None, on_refusal=raise): 9338 steps/s, 5130 episodes, 46699 steps in 5.0s, 9.1 steps/episode, mean ante reached 1.00, wins 0, dead ends 0
+fast path (BalatroGymnasiumEnv(DirectAdapter), upstream defaults: Rust table, max_free_moves=10, on_refusal=truncate): 51865 steps/s, 28201 episodes, 259332 steps in 5.0s, 9.2 steps/episode, mean ante reached 1.00, wins 0, dead ends 0
+  observation: Dict with keys ['consumable', 'entity_counts', 'global', 'hand_card', 'joker', 'pack_card', 'shop_item']
+  action space: compat Discrete(500), fast path Discrete(500)

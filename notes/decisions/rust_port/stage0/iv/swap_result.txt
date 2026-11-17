@@ -1,0 +1,8 @@
+('j_acrobat+j_dusk', True) 317
+('j_banner+j_mystic_summit', True) 318
+('j_blue_joker', True) 314
+('j_blue_joker+j_steel_joker+j_stone+j_erosion+j_drivers_license+j_acrobat+j_bull', True) 327
+('j_drivers_license', True) 327
+('j_erosion', True) 330
+('j_joker', True) 345
+('j_steel_joker+j_stone', True) 360

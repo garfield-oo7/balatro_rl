@@ -1,0 +1,4 @@
+2026-11-14T23:17:00Z start build=f73b5af dirty=0
+2026-11-14T23:18:16Z pytest exit=0 31 passed, 1 skipped in 75.76s (0:01:15)
+2026-11-14T23:19:21Z probe exit=0 real 64.90
+2026-11-14T23:19:21Z ALLDONE

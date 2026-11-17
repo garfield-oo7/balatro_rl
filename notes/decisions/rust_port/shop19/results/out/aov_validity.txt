@@ -1,0 +1,7 @@
+shop13c_s1+ov2+shopAO: valid; games 1000, masked 0, dead ends 0, truncated 0
+shop13c_s1+ov2+shopAOV: valid; games 1000, masked 0, dead ends 0, truncated 0, rule redemptions 1299
+shop13c_s2+ov2+shopAO: valid; games 1000, masked 0, dead ends 0, truncated 0
+shop13c_s2+ov2+shopAOV: valid; games 1000, masked 0, dead ends 0, truncated 0, rule redemptions 1263
+shop13c_s3+ov2+shopAO: valid; games 1000, masked 0, dead ends 0, truncated 0
+shop13c_s3+ov2+shopAOV: valid; games 1000, masked 0, dead ends 0, truncated 0, rule redemptions 1166
+aov-validity (deals 970000..970999, 6 cells): PASS

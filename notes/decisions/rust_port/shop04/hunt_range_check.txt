@@ -1,0 +1,9 @@
+Hunt range 600000-604999 re-check (shop04 freeze r1 finding 3). Re-run 2026-11-10T13:03:46Z; the same commands were first run at about 11:25Z, between the 1-minute trial and the hunt launch (11:26Z), with empty output on both machines, but that output was not recorded.
+== Linux repo: (seed|offset) followed within 15 non-digits by 600000-604999, in scripts tests notes logs data (excluding crash_hunt.py and this pass's own records):
+(end of Linux hits)
+== Linux data CSV seed columns in 600000-604999:
+(end of CSV hits)
+== Mac ~/jru: the 24,385 sh/out/log/py/tsv files outside venvs and build dirs (list /tmp/sweep_files.txt, rebuilt now), same pattern; jsonl in wt_launch runs and logs:
+files scanned:    23697
+(end of Mac hits)
+Excluded from the Mac scan: ~/jru/shop04_work and ~/jru/wt_shop04 (this pass: the hunt itself, seeds 600990-601923).

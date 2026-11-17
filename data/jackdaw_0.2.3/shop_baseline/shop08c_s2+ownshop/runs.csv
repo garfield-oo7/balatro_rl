@@ -1,0 +1,301 @@
+seed,blinds,ante,won,steps,dead_end,masked_taken,hand_decisions,hand_size_over_8,hand_cards_over_8,hand_table_full,jokers_at_end,n_jokers_at_end,shop_visits,dollars_at_shops,interest,score_checks,score_matches,score_mismatch_random,score_mismatch_view,score_mismatch_unexplained
+100000,17,6,0,126,0,0,54,0,0,0,,0,17,9 8 17 19 17 16 19 29 42 50 61 73 77 87 93 97 106,0 0 1 2 2 1 2 3 5 5 5 5 5 5 5 5 5,34,34,0,0,0
+100001,6,3,0,49,0,0,24,0,0,0,j_hanging_chad j_blue_joker j_wily j_stencil j_flower_pot,5,6,9 6 10 18 19 21,0 0 0 2 2 2,13,13,0,0,0
+100002,23,8,0,173,0,0,61,0,0,0,j_abstract j_green_joker j_ramen j_blue_joker j_banner j_square,6,23,7 9 9 9 10 20 28 39 49 56 68 76 81 75 82 84 87 95 101 111 121 130 139,0 0 0 0 0 2 3 5 5 5 5 5 5 5 5 5 5 5 5 5 5 5 5,44,40,0,4,0
+100003,14,5,0,99,0,0,32,0,0,0,j_hanging_chad j_bootstraps j_ice_cream j_half j_popcorn,5,14,9 7 15 6 14 24 34 46 46 54 60 67 68 67,0 0 1 0 1 2 4 5 5 5 5 5 5 5,25,25,0,0,0
+100004,3,2,0,25,0,0,10,6,0,0,j_green_joker j_mad j_turtle_bean j_supernova,4,3,9 8 9,0 0 0,4,4,0,0,0
+100005,14,5,0,97,0,0,32,0,0,0,j_onyx_agate j_castle j_green_joker j_swashbuckler j_blue_joker,5,14,9 9 14 6 8 12 12 21 27 36 39 44 53 58,0 0 1 0 0 0 1 2 3 5 5 5 5 5,24,24,0,0,0
+100006,16,6,0,98,0,0,32,0,0,0,j_abstract j_swashbuckler j_half j_ice_cream j_misprint,5,16,10 8 10 8 10 16 25 37 46 52 64 77 87 97 108 116,0 0 0 0 0 1 3 5 5 5 5 5 5 5 5 5,23,23,0,0,0
+100007,17,6,0,110,0,0,36,0,0,0,j_banner j_abstract j_golden j_wily j_arrowhead,5,17,9 7 11 13 20 32 43 55 65 79 94 94 103 108 116 124 132,0 0 0 1 2 4 5 5 5 5 5 5 5 5 5 5 5,27,27,0,0,0
+100008,11,4,0,79,0,0,27,0,0,0,j_odd_todd j_hanging_chad j_ice_cream j_abstract j_golden,5,11,8 7 15 13 15 21 27 35 43 59 65,0 0 1 1 1 2 3 4 5 5 5,19,19,0,0,0
+100009,14,5,0,89,0,0,28,0,0,0,j_half j_banner j_ice_cream j_wee j_odd_todd,5,14,9 13 17 20 19 30 41 43 56 62 72 85 4 4,0 1 1 2 2 3 5 5 5 5 5 5 0 0,15,15,0,0,0
+100010,14,5,0,94,0,0,34,0,0,0,j_blue_joker j_baseball j_raised_fist j_hanging_chad j_gros_michel,5,14,9 7 16 25 32 36 47 59 70 81 92 98 102 103,0 0 1 3 4 4 5 5 5 5 5 5 5 5,20,20,0,0,0
+100011,20,7,0,148,0,0,52,0,0,0,j_photograph j_misprint j_droll,3,20,8 8 12 9 17 28 39 51 55 57 55 52 54 65 77 87 92 98 103 102,0 0 0 0 1 3 5 5 5 5 5 5 5 5 5 5 5 5 5 5,38,38,0,0,0
+100012,14,5,0,94,0,0,38,0,0,0,j_seeing_double j_half j_mad j_banner j_misprint,5,14,9 10 16 17 15 20 30 42 54 65 76 83 88 93,0 0 1 2 1 2 4 5 5 5 5 5 5 5,19,19,0,0,0
+100013,22,8,0,184,0,0,89,0,0,0,j_half j_misprint j_blue_joker,3,22,9 6 8 14 15 19 28 39 50 55 57 63 66 71 73 83 94 101 106 108 114 118,0 0 0 1 1 2 3 5 5 5 5 5 5 5 5 5 5 5 5 5 5 5,40,40,0,0,0
+100014,17,6,0,134,0,0,57,0,0,0,j_jolly j_abstract j_cavendish j_popcorn j_card_sharp,5,17,9 8 14 12 17 23 33 44 56 66 62 72 78 88 87 88 92,0 0 1 1 1 2 4 5 5 5 5 5 5 5 5 5 5,35,35,0,0,0
+100015,16,6,0,129,0,0,50,0,0,0,j_raised_fist j_fibonacci j_hanging_chad j_swashbuckler j_ice_cream,5,16,9 8 12 15 20 27 37 44 55 60 68 74 79 84 85 85,0 0 0 1 2 3 5 5 5 5 5 5 5 5 5 5,30,29,0,1,0
+100016,13,5,0,96,0,0,39,0,0,0,j_half j_jolly j_abstract j_odd_todd j_even_steven,5,13,9 8 14 15 18 17 24 33 43 53 59 66 70,0 0 1 1 2 1 3 4 5 5 5 5 5,28,28,0,0,0
+100017,11,4,0,78,0,0,30,0,0,0,j_ramen j_jolly j_walkie_talkie j_shoot_the_moon j_popcorn,5,11,9 13 16 13 16 27 38 49 62 70 75,0 1 1 1 1 3 5 5 5 5 5,17,17,0,0,0
+100018,17,6,0,134,0,0,48,0,0,0,j_odd_todd j_fibonacci j_lusty_joker j_supernova j_half j_ice_cream,6,17,9 10 10 12 15 16 19 29 35 46 58 65 62 58 65 54 51,0 0 0 1 1 1 2 3 4 5 5 5 5 5 5 5 5,32,32,0,0,0
+100019,16,6,0,131,0,0,52,0,0,0,j_bull j_jolly j_delayed_grat j_gros_michel j_runner,5,16,9 9 7 8 11 20 25 36 49 59 68 66 78 87 92 96,0 0 0 0 0 2 3 5 5 5 5 5 5 5 5 5,40,40,0,0,0
+100020,17,6,0,140,0,0,50,3,0,0,j_riff_raff j_scary_face j_misprint j_raised_fist j_abstract,5,17,9 8 6 7 14 21 30 27 37 39 44 51 50 54 60 62 62,0 0 0 0 1 2 4 3 5 5 5 5 5 5 5 5 5,33,33,0,0,0
+100021,15,6,0,107,0,0,40,0,0,0,j_raised_fist j_satellite j_half j_misprint j_ice_cream,5,15,9 7 8 6 8 16 25 32 40 45 50 54 59 64 69,0 0 0 0 0 1 3 4 5 5 5 5 5 5 5,27,27,0,0,0
+100022,14,5,0,118,0,0,45,0,0,0,j_misprint j_banner j_mad j_ride_the_bus j_odd_todd,5,14,9 12 5 13 17 19 20 29 35 32 38 45 47 52,0 1 0 1 1 2 2 3 4 4 5 5 5 5,23,23,0,0,0
+100023,16,6,0,110,0,0,42,2,0,0,j_abstract j_scary_face j_jolly j_brainstorm j_raised_fist,5,16,10 9 15 18 21 30 33 45 58 64 76 75 80 84 90 94,0 0 1 2 2 4 4 5 5 5 5 5 5 5 5 5,29,29,0,0,0
+100024,11,4,0,93,0,0,40,0,0,0,j_raised_fist j_clever j_half j_popcorn j_gros_michel,5,11,9 7 16 20 13 23 18 24 32 42 44,0 0 1 2 1 2 2 3 4 5 5,20,19,0,1,0
+100025,17,6,0,138,0,0,54,0,0,0,j_blue_joker j_faceless j_abstract j_supernova j_hanging_chad,5,17,9 8 16 37 39 46 57 68 71 76 81 87 86 91 89 94 96,0 0 1 5 5 5 5 5 5 5 5 5 5 5 5 5 5,37,37,0,0,0
+100026,3,2,0,31,0,0,16,0,0,0,j_runner j_mime j_crazy j_bootstraps,4,3,9 5 9,0 0 0,8,8,0,0,0
+100027,13,5,0,98,0,0,32,0,0,0,j_luchador j_fibonacci j_gros_michel j_hanging_chad j_even_steven,5,13,9 7 16 14 11 21 14 15 21 26 37 48 53,0 0 1 1 0 2 1 1 2 3 5 5 5,22,20,0,2,0
+100028,17,6,0,139,0,0,53,0,0,0,j_wrathful_joker j_ice_cream j_gros_michel j_banner j_cartomancer,5,17,9 7 11 13 14 22 21 22 27 27 32 39 44 50 55 50 49,0 0 0 1 1 2 2 2 3 3 4 5 5 5 5 5 5,31,31,0,0,0
+100029,16,6,0,119,0,0,47,0,0,0,j_trousers j_abstract j_misprint j_supernova,4,16,9 6 9 12 20 26 32 44 55 65 70 82 92 97 99 95,0 0 0 1 2 3 4 5 5 5 5 5 5 5 5 5,37,37,0,0,0
+100030,17,6,0,115,0,0,43,0,0,0,j_blue_joker j_duo j_raised_fist j_midas_mask j_ramen,5,17,10 7 10 10 9 21 31 43 44 54 65 67 72 77 74 76 84,0 0 0 0 0 2 4 5 5 5 5 5 5 5 5 5 5,30,30,0,0,0
+100031,19,7,0,155,0,0,70,0,0,0,j_half j_green_joker j_odd_todd j_card_sharp j_gros_michel,5,19,9 8 12 14 19 27 37 47 56 60 67 74 79 84 90 95 97 103 103,0 0 0 1 2 3 5 5 5 5 5 5 5 5 5 5 5 5 5,43,43,0,0,0
+100032,14,5,0,125,0,0,54,0,0,0,j_zany j_hanging_chad j_blue_joker j_mad j_banner,5,14,8 11 14 7 15 20 24 21 25 29 34 36 35 40,0 0 1 0 1 2 3 2 3 4 4 5 5 5,32,32,0,0,0
+100033,10,4,0,102,0,0,49,0,0,0,j_scary_face j_sly j_ice_cream j_joker j_odd_todd,5,10,9 11 9 10 12 7 11 15 19 21,0 1 0 1 1 0 1 1 2 2,24,24,0,0,0
+100034,11,4,0,81,0,0,29,0,0,0,j_blue_joker j_odd_todd j_ramen j_abstract j_ride_the_bus,5,11,10 8 10 13 16 24 34 40 53 64 70,0 0 0 1 1 2 4 5 5 5 5,16,16,0,0,0
+100035,23,8,0,205,0,0,80,0,0,0,j_crazy j_cavendish j_blue_joker j_raised_fist j_abstract,5,23,9 7 11 9 10 14 14 12 15 19 28 28 31 37 51 57 60 61 56 60 6 6 9,0 0 0 0 0 1 1 1 1 2 3 3 4 5 5 5 5 5 5 5 0 0 0,46,46,0,0,0
+100036,20,7,0,126,0,0,43,0,1,0,j_green_joker j_jolly j_blue_joker j_abstract j_banner,5,20,9 7 10 12 15 23 26 35 48 59 71 83 93 104 101 111 116 119 120 125,0 0 0 1 1 3 3 4 5 5 5 5 5 5 5 5 5 5 5 5,35,32,0,3,0
+100037,16,6,0,106,0,0,41,0,0,0,j_jolly j_half j_green_joker j_crafty j_shortcut,5,16,8 7 16 14 23 30 41 53 65 75 83 90 88 93 98 101,0 0 1 1 2 3 5 5 5 5 5 5 5 5 5 5,28,27,0,1,0
+100038,14,5,0,99,0,0,38,0,0,0,j_sock_and_buskin j_banner j_cloud_9 j_raised_fist j_hanging_chad j_crazy,6,14,10 9 11 18 22 23 31 47 61 74 89 97 102 110,0 0 0 2 2 2 3 5 5 5 5 5 5 5,24,24,0,0,0
+100039,13,5,0,110,0,0,53,0,0,0,j_odd_todd j_zany j_smiley j_blue_joker j_scholar,5,13,9 7 11 14 20 25 36 45 57 67 72 79 82,0 0 0 1 2 3 5 5 5 5 5 5 5,27,27,0,0,0
+100040,19,7,0,142,0,0,54,0,0,0,j_half j_brainstorm j_vampire j_banner j_blue_joker j_zany,6,19,9 13 17 14 21 15 9 16 15 12 20 23 26 30 33 38 43 44 48,0 1 1 1 2 1 0 1 1 1 2 3 3 4 4 5 5 5 5,41,41,0,0,0
+100041,19,7,0,132,0,0,50,0,0,0,j_blue_joker j_mime j_half j_banner j_card_sharp,5,19,9 7 10 15 25 32 39 51 58 63 66 74 84 95 98 103 108 113 116,0 0 0 1 3 4 5 5 5 5 5 5 5 5 5 5 5 5 5,32,32,0,0,0
+100042,12,5,0,84,0,0,34,0,0,0,j_misprint j_swashbuckler j_abstract j_rocket,4,12,8 7 11 14 19 29 39 50 62 70 81 88,0 0 0 1 2 3 5 5 5 5 5 5,22,22,0,0,0
+100043,9,4,0,67,0,0,32,0,0,0,j_ice_cream j_zany j_baseball j_banner,4,9,9 12 8 8 10 20 30 41 51,0 1 0 0 0 2 4 5 5,18,18,0,0,0
+100044,11,4,0,89,0,0,35,0,0,0,j_swashbuckler j_duo j_misprint j_fibonacci j_abstract,5,11,9 7 9 16 16 22 32 44 54 59 65,0 0 0 1 1 2 4 5 5 5 5,19,19,0,0,0
+100045,17,6,0,141,0,0,57,0,0,0,j_blue_joker j_shoot_the_moon j_gift j_abstract j_ice_cream j_misprint,6,17,9 7 10 11 13 15 18 28 34 44 38 34 34 39 45 57 61,0 0 0 1 1 1 2 3 4 5 5 4 5 5 5 5 5,39,39,0,0,0
+100046,15,6,0,107,0,0,36,0,0,0,j_onyx_agate j_duo j_gluttenous_joker j_blue_joker j_misprint,5,15,9 8 8 9 17 28 39 50 55 63 67 68 73 78 83,0 0 0 0 1 3 5 5 5 5 5 5 5 5 5,26,26,0,0,0
+100047,16,6,0,132,0,0,57,0,0,0,j_scary_face j_green_joker j_abstract j_banner j_crafty,5,16,9 12 17 20 24 28 36 48 58 67 72 77 79 85 90 91,0 1 1 2 3 3 5 5 5 5 5 5 5 5 5 5,35,35,0,0,0
+100048,16,6,0,130,0,0,51,0,0,0,j_seance j_pareidolia j_half j_abstract j_sly,5,16,9 8 17 6 10 19 28 39 49 58 54 55 59 61 67 62,0 0 1 0 0 2 3 5 5 5 5 5 5 5 5 5,38,38,0,0,0
+100049,17,6,0,139,0,0,56,0,0,0,j_sly j_abstract j_burglar j_arrowhead j_half,5,17,9 7 16 25 36 47 45 48 51 55 59 62 68 72 80 82 82,0 0 1 3 5 5 5 5 5 5 5 5 5 5 5 5 5,49,49,0,0,0
+100050,8,3,0,64,0,0,28,0,0,0,j_sly j_banner j_clever j_ice_cream j_stuntman,5,8,10 8 11 13 8 11 18 25,0 0 0 1 0 0 2 3,19,19,0,0,0
+100051,14,5,0,78,0,0,18,0,0,0,j_abstract j_banner j_popcorn j_ramen j_raised_fist,5,14,10 9 8 12 20 27 38 47 60 68 72 85 96 107,0 0 0 1 2 3 5 5 5 5 5 5 5 5,16,16,0,0,0
+100052,13,5,0,94,0,0,37,0,0,0,j_seeing_double j_baseball j_brainstorm j_ice_cream j_blue_joker,5,13,8 9 9 10 7 11 15 25 34 32 44 55 58,0 0 0 0 0 0 1 3 4 4 5 5 5,24,24,0,0,0
+100053,19,7,0,123,0,0,50,0,0,0,j_drunkard j_blue_joker j_fibonacci j_abstract j_stuntman,5,19,9 9 9 10 18 20 29 41 53 59 71 82 89 100 112 118 128 138 141,0 0 0 0 2 2 4 5 5 5 5 5 5 5 5 5 5 5 5,33,33,0,0,0
+100054,11,4,0,78,0,0,33,0,0,0,j_even_steven j_stuntman j_sly j_hanging_chad j_clever,5,11,9 7 16 19 26 33 44 56 69 75 87,0 0 1 2 3 4 5 5 5 5 5,16,16,0,0,0
+100055,5,2,0,40,0,0,15,0,0,0,j_devious j_drivers_license j_hanging_chad j_mime j_crazy,5,5,9 13 13 13 10,0 1 1 1 0,9,9,0,0,0
+100056,23,8,0,170,0,0,63,0,0,0,j_green_joker j_banner j_duo j_fibonacci j_ramen,5,23,8 9 8 7 15 22 32 41 46 51 61 70 80 88 94 98 91 98 104 110 116 121 120,0 0 0 0 1 2 4 5 5 5 5 5 5 5 5 5 5 5 5 5 5 5 5,41,38,0,3,0
+100057,17,6,0,145,0,0,56,0,0,0,j_bull j_swashbuckler j_castle j_abstract j_blue_joker,5,17,10 8 9 16 15 21 25 33 40 45 49 51 48 50 54 58 59,0 0 0 1 1 2 3 4 5 5 5 5 5 5 5 5 5,42,42,0,0,0
+100058,17,6,0,119,0,0,42,0,0,0,j_smeared j_half j_banner j_gros_michel j_ramen,5,17,8 9 7 8 11 20 24 29 42 50 61 66 73 76 82 88 93,0 0 0 0 0 2 3 3 5 5 5 5 5 5 5 5 5,30,30,0,0,0
+100059,17,6,0,136,0,0,53,0,0,0,j_lusty_joker j_swashbuckler j_blue_joker j_gros_michel j_banner,5,17,9 12 9 15 19 20 19 20 25 35 38 38 42 45 52 56 62,0 1 0 1 2 2 2 2 3 5 5 5 5 5 5 5 5,34,34,0,0,0
+100060,17,6,0,155,0,0,69,0,0,0,,0,17,9 10 14 13 22 26 33 44 53 58 58 61 65 58 64 67 72,0 0 1 1 2 3 4 5 5 5 5 5 5 5 5 5 5,39,39,0,0,0
+100061,14,5,0,112,0,0,44,0,0,0,j_arrowhead j_jolly j_blue_joker j_abstract j_misprint,5,14,8 7 12 12 10 14 15 22 34 45 51 57 58 60,0 0 0 1 0 1 1 2 4 5 5 5 5 5,30,30,0,0,0
+100062,19,7,0,130,0,0,53,0,0,0,j_banner j_abstract j_fibonacci j_blackboard j_gros_michel,5,19,9 7 15 18 23 28 39 46 59 70 77 90 100 110 113 116 120 126 124,0 0 1 2 2 3 5 5 5 5 5 5 5 5 5 5 5 5 5,35,35,0,0,0
+100063,17,6,0,114,0,0,38,0,0,0,j_bull j_green_joker j_blue_joker j_arrowhead j_smiley,5,17,9 13 14 18 22 33 43 49 56 67 79 86 86 92 102 112 109,0 1 1 2 2 4 5 5 5 5 5 5 5 5 5 5 5,28,27,0,1,0
+100064,19,7,0,124,0,0,41,0,0,0,j_trousers j_duo j_half j_banner j_abstract,5,19,9 3 6 13 7 15 13 15 21 26 38 51 61 72 76 86 96 101 105,0 0 0 1 0 1 1 1 2 3 5 5 5 5 5 5 5 5 5,37,37,0,0,0
+100065,14,5,0,100,0,0,34,0,0,0,j_raised_fist j_ice_cream j_swashbuckler j_abstract j_banner,5,14,9 10 17 23 22 33 44 55 63 71 83 87 93 101,0 0 1 2 2 3 5 5 5 5 5 5 5 5,24,24,0,0,0
+100066,14,5,0,105,0,0,46,0,0,0,j_smiley j_even_steven j_joker j_blue_joker j_clever,5,14,9 13 18 19 22 22 26 37 49 59 65 72 70 74,0 1 1 2 2 2 3 5 5 5 5 5 5 5,31,31,0,0,0
+100067,14,5,0,99,0,0,42,0,0,0,j_scary_face j_raised_fist j_fibonacci j_ice_cream j_scholar,5,14,9 8 10 17 27 24 34 41 51 60 71 67 73 77,0 0 0 2 3 2 4 5 5 5 5 5 5 5,23,23,0,0,0
+100068,11,4,0,77,0,0,30,0,0,0,j_banner j_greedy_joker j_clever j_duo j_jolly,5,11,8 10 14 15 25 28 34 40 53 64 66,0 0 1 1 3 3 5 5 5 5 5,18,18,0,0,0
+100069,14,5,0,94,0,0,32,0,0,0,j_banner j_jolly j_misprint j_reserved_parking,4,14,9 6 11 14 19 19 28 27 40 45 56 68 73 83,0 0 0 1 2 2 3 3 5 5 5 5 5 5,23,23,0,0,0
+100070,11,4,0,87,0,0,36,0,0,0,j_smiley j_even_steven j_bootstraps j_sly j_fibonacci,5,11,9 6 15 16 10 15 16 25 35 45 43,0 0 1 1 0 1 2 3 4 5 5,21,21,0,0,0
+100071,19,7,0,151,0,0,68,0,0,0,j_banner j_stuntman,2,19,9 8 11 19 25 32 43 54 61 71 81 91 94 97 97 93 97 102 105,0 0 0 2 3 4 5 5 5 5 5 5 5 5 5 5 5 5 5,38,38,0,0,0
+100072,11,4,0,88,0,0,34,0,0,0,j_raised_fist j_ice_cream j_joker j_flower_pot j_half,5,11,7 10 15 20 14 18 25 33 35 40 47,0 0 1 2 1 1 3 4 4 5 5,18,18,0,0,0
+100073,20,7,0,132,0,0,47,0,0,0,j_misprint j_stuntman j_bootstraps j_abstract,4,20,9 13 13 14 14 16 12 19 29 33 45 43 54 65 78 87 98 105 110 115,0 1 1 1 1 1 1 2 3 4 5 5 5 5 5 5 5 5 5 5,33,33,0,0,0
+100074,5,2,0,37,0,0,15,0,0,0,j_ride_the_bus j_banner j_trousers j_splash,4,5,9 12 15 15 19,0 1 1 1 2,10,10,0,0,0
+100075,5,2,0,31,0,0,11,0,0,0,j_half j_banner,2,5,9 7 16 25 37,0 0 1 3 5,7,7,0,0,0
+100076,18,7,0,143,0,0,60,0,0,0,j_odd_todd j_green_joker j_raised_fist j_fibonacci j_selzer,5,18,8 11 15 12 15 19 28 40 53 54 63 61 66 72 64 68 73 75,0 0 1 1 1 2 3 5 5 5 5 5 5 5 5 5 5 5,37,37,0,0,0
+100077,9,4,0,78,0,0,38,0,0,0,j_flower_pot j_mime j_ice_cream j_arrowhead j_banner,5,9,9 8 10 11 13 21 24 35 46,0 0 0 1 1 2 3 4 5,13,13,0,0,0
+100078,8,3,0,63,0,0,29,0,0,0,j_stuntman j_walkie_talkie j_smiley j_shoot_the_moon,4,8,8 10 14 9 17 23 32 41,0 0 1 0 1 2 4 5,13,13,0,0,0
+100079,12,5,0,97,0,0,39,0,0,0,j_banner j_delayed_grat j_sly j_blue_joker j_ramen,5,12,10 9 18 30 45 54 69 89 101 107 112 114,0 0 0 2 5 5 5 5 5 5 5 5,25,25,0,0,0
+100080,13,5,0,86,0,0,29,15,0,0,j_abstract j_blue_joker j_gros_michel j_juggler j_fortune_teller,5,13,9 10 9 10 19 24 34 46 54 60 69 76 81,0 0 0 0 2 2 4 5 5 5 5 5 5,15,15,0,0,0
+100081,17,6,0,124,0,0,43,0,0,0,j_swashbuckler j_supernova j_banner j_abstract j_baron,5,17,9 12 17 9 8 17 26 37 42 52 55 60 70 59 64 69 74,0 1 1 0 0 1 3 5 5 5 5 5 5 5 5 5 5,33,33,0,0,0
+100082,20,7,0,137,0,0,46,0,0,0,j_misprint j_stuntman j_banner j_arrowhead j_swashbuckler,5,20,10 13 14 11 14 11 18 27 40 51 63 71 74 82 86 96 96 107 112 116,0 1 1 1 1 0 2 3 5 5 5 5 5 5 5 5 5 5 5 5,33,33,0,0,0
+100083,19,7,0,143,0,0,50,0,0,0,j_half j_blue_joker j_stuntman j_banner j_mystic_summit,5,19,9 11 10 6 9 17 24 26 36 44 47 54 47 56 65 76 86 86 90,0 1 0 0 0 1 3 3 4 5 5 5 5 5 5 5 5 5 5,38,38,0,0,0
+100084,10,4,0,98,0,0,49,0,0,0,j_swashbuckler j_scary_face j_green_joker j_clever j_mad,5,10,8 6 7 7 8 10 17 18 20 24,0 0 0 0 0 0 2 2 2 3,20,20,0,0,0
+100085,19,7,0,155,0,0,57,0,0,0,j_green_joker j_abstract j_banner j_raised_fist j_popcorn,5,19,9 12 15 5 8 13 20 18 28 26 32 42 50 56 65 60 65 68 72,0 1 1 0 0 1 2 2 3 3 4 5 5 5 5 5 5 5 5,40,37,0,3,0
+100086,5,2,0,44,0,0,22,11,0,0,j_greedy_joker j_lusty_joker j_zany j_abstract j_turtle_bean,5,5,8 9 7 8 7,0 0 0 0 0,10,10,0,0,0
+100087,10,4,0,75,0,0,27,0,0,0,j_gluttenous_joker j_clever j_blue_joker j_banner j_mime,5,10,9 9 14 19 23 35 35 43 52 56,0 0 1 2 2 4 5 5 5 5,14,14,0,0,0
+100088,14,5,0,93,0,0,39,0,0,0,j_green_joker j_fibonacci j_blue_joker j_banner j_popcorn,5,14,9 6 9 7 15 25 30 41 51 62 73 85 93 99,0 0 0 0 1 3 4 5 5 5 5 5 5 5,20,20,0,0,0
+100089,14,5,0,109,0,0,44,0,0,0,j_raised_fist j_seeing_double j_abstract j_ramen j_joker,5,14,10 14 10 12 23 26 37 48 60 66 68 72 77 79,0 1 0 1 2 3 5 5 5 5 5 5 5 5,30,29,0,1,0
+100090,14,5,0,122,0,0,52,0,0,0,,0,14,9 12 17 8 16 21 30 41 47 48 56 61 66 72,0 1 1 0 1 2 4 5 5 5 5 5 5 5,31,31,0,0,0
+100091,20,7,0,140,0,0,47,0,0,0,j_trousers j_droll j_blue_joker j_joker j_scary_face j_ice_cream,6,20,9 11 16 15 19 24 27 35 48 58 61 69 74 85 90 95 101 107 111 104,0 1 1 1 2 2 3 4 5 5 5 5 5 5 5 5 5 5 5 5,35,35,0,0,0
+100092,14,5,0,123,0,0,50,11,0,0,j_business j_egg j_ramen j_misprint j_clever,5,14,8 11 8 11 13 21 21 28 40 47 51 60 64 72,0 0 0 1 1 2 2 3 5 5 5 5 5 5,28,28,0,0,0
+100093,17,6,0,135,0,0,61,0,0,0,j_abstract j_swashbuckler j_half j_card_sharp j_8_ball,5,17,10 9 12 6 11 14 22 33 44 54 60 71 69 73 75 78 82,0 0 0 0 0 1 2 4 5 5 5 5 5 5 5 5 5,32,32,0,0,0
+100094,19,7,0,181,0,0,68,0,0,0,j_burglar j_trousers j_half j_abstract j_misprint j_gros_michel,6,19,10 8 11 8 12 15 17 19 16 15 18 22 23 25 30 31 32 35 40,0 0 0 0 0 1 1 1 1 1 1 2 2 3 4 4 4 5 5,56,56,0,0,0
+100095,2,1,0,23,0,0,12,0,0,0,j_mail j_space j_runner,3,2,10 6,0 0,8,8,0,0,0
+100096,12,5,0,106,0,0,47,0,0,0,j_joker j_clever j_jolly j_flash j_half,5,12,10 13 9 16 7 9 4 10 16 14 12 14,0 1 0 1 0 0 0 0 1 1 1 1,26,26,0,0,0
+100097,4,2,0,45,0,0,22,11,0,0,j_droll j_obelisk j_troubadour,3,4,9 12 17 7,0 1 1 0,8,8,0,0,0
+100098,17,6,0,143,0,0,57,0,0,0,j_greedy_joker j_swashbuckler j_banner j_photograph j_smiley,5,17,9 9 11 14 19 18 26 29 38 43 42 46 53 54 59 59 63,0 0 0 1 2 2 3 3 5 5 5 5 5 5 5 5 5,39,39,0,0,0
+100099,16,6,0,116,0,0,50,0,0,0,j_fibonacci j_blue_joker j_seeing_double j_swashbuckler j_abstract,5,16,9 8 12 9 13 32 43 54 63 74 85 95 100 106 111 112,0 0 0 0 1 4 5 5 5 5 5 5 5 5 5 5,30,30,0,0,0
+100100,14,5,0,104,0,0,42,0,0,0,j_jolly j_trousers j_banner j_swashbuckler j_scary_face,5,14,9 13 9 10 14 24 34 45 50 59 63 55 59 64,0 1 0 0 1 2 4 5 5 5 5 5 5 5,29,29,0,0,0
+100101,11,4,0,73,0,0,24,0,0,0,j_mad j_droll j_abstract j_ice_cream j_hack,5,11,9 7 11 14 19 21 31 43 56 66 75,0 0 0 1 2 2 4 5 5 5 5,21,21,0,0,0
+100102,14,5,0,81,0,0,30,0,0,0,j_half j_clever j_swashbuckler j_ice_cream j_duo,5,14,9 10 8 15 14 24 34 40 53 64 76 88 98 108,0 0 0 1 1 2 4 5 5 5 5 5 5 5,20,20,0,0,0
+100103,23,8,0,179,0,0,75,0,0,0,j_throwback j_card_sharp j_swashbuckler j_egg j_banner j_half,6,23,9 7 11 13 15 26 37 49 57 62 69 75 79 84 85 90 96 98 98 103 97 102 107,0 0 0 1 1 3 5 5 5 5 5 5 5 5 5 5 5 5 5 5 5 5 5,47,47,0,0,0
+100104,17,6,0,118,0,0,40,0,0,0,j_swashbuckler j_ramen j_card_sharp j_blue_joker j_ice_cream,5,17,9 10 13 12 14 24 32 44 57 68 79 77 75 86 92 97 98,0 0 1 1 1 2 4 5 5 5 5 5 5 5 5 5 5,29,29,0,0,0
+100105,19,7,0,129,0,0,52,0,0,0,j_blue_joker j_half j_fibonacci j_card_sharp j_ice_cream,5,19,9 12 15 18 27 34 42 54 60 71 77 90 100 102 114 121 127 128 131,0 1 1 2 3 4 5 5 5 5 5 5 5 5 5 5 5 5 5,37,37,0,0,0
+100106,11,4,0,87,0,0,39,0,0,0,j_jolly j_card_sharp j_gros_michel j_abstract j_swashbuckler,5,11,9 9 10 16 19 12 15 25 38 48 53,0 0 0 2 2 1 1 3 5 5 5,19,19,0,0,0
+100107,17,6,0,122,0,0,46,0,0,0,j_half j_green_joker j_mail j_banner j_popcorn,5,17,8 7 10 12 15 19 27 35 47 56 68 80 90 93 96 98 103,0 0 0 1 1 2 3 4 5 5 5 5 5 5 5 5 5,33,33,0,0,0
+100108,16,6,0,150,0,0,65,0,0,0,j_swashbuckler j_abstract j_card_sharp j_todo_list,4,16,9 5 9 8 6 12 9 10 16 21 27 38 42 51 53 53,0 0 0 0 0 0 0 0 1 2 3 5 5 5 5 5,35,35,0,0,0
+100109,17,6,0,150,0,0,71,0,0,0,j_crafty j_runner j_ice_cream j_duo j_photograph,5,17,9 11 12 12 9 15 24 34 41 46 50 56 57 62 67 65 69,0 1 0 1 0 1 3 4 5 5 5 5 5 5 5 5 5,38,38,0,0,0
+100110,17,6,0,143,0,0,59,0,0,0,j_swashbuckler j_misprint j_ramen j_blue_joker j_odd_todd,5,17,9 8 11 15 21 33 43 52 61 61 72 81 82 84 72 73 70,0 0 0 1 1 4 5 5 5 5 5 5 5 5 5 5 5,34,34,0,0,0
+100111,17,6,0,114,0,0,38,0,0,0,j_swashbuckler j_hanging_chad j_blue_joker j_banner j_abstract,5,17,9 8 12 14 22 20 30 40 53 64 75 82 86 97 108 112 112,0 0 0 1 2 2 4 5 5 5 5 5 5 5 5 5 5,30,30,0,0,0
+100112,11,4,0,74,0,0,21,0,0,0,j_swashbuckler j_hanging_chad j_misprint j_abstract j_popcorn,5,11,10 12 15 12 18 27 36 48 61 72 79,0 1 1 1 2 3 5 5 5 5 5,14,14,0,0,0
+100113,22,8,0,147,0,0,50,0,1,0,j_green_joker j_abstract j_blue_joker j_banner j_half,5,22,9 7 12 20 19 25 30 42 51 62 73 86 96 107 111 121 123 119 124 130 135 137,0 0 0 2 2 3 4 5 5 5 5 5 5 5 5 5 5 5 5 5 5 5,40,39,0,1,0
+100114,14,5,0,105,0,0,41,0,0,0,j_banner j_8_ball j_seeing_double j_swashbuckler,4,14,8 10 12 14 14 21 27 39 49 60 63 69 74 75,0 0 0 1 1 2 3 5 5 5 5 5 5 5,21,21,0,0,0
+100115,17,6,0,109,0,0,38,0,1,0,j_half j_clever j_misprint j_fortune_teller,4,17,9 13 12 14 15 21 31 43 53 64 75 85 92 98 98 95 99,0 1 0 1 1 2 4 5 5 5 5 5 5 5 5 5 5,26,26,0,0,0
+100116,13,5,0,85,0,0,24,0,0,0,j_misprint j_half j_swashbuckler j_blue_joker,4,13,10 8 17 20 26 24 32 40 49 56 66 72 74,0 0 1 2 3 2 4 5 5 5 5 5 5,21,21,0,0,0
+100117,14,5,0,104,0,0,35,0,0,0,j_abstract j_swashbuckler j_merry_andy j_popcorn j_blue_joker,5,14,9 12 17 16 14 13 21 24 19 20 31 36 41 49,0 1 1 1 1 1 2 3 2 2 4 4 5 5,25,25,0,0,0
+100118,11,4,0,66,0,0,20,0,0,0,j_abstract j_jolly j_shoot_the_moon j_runner j_card_sharp,5,11,10 6 9 7 15 26 36 42 54 64 72,0 0 0 0 1 3 5 5 5 5 5,16,16,0,0,0
+100119,12,5,0,91,0,0,38,0,0,0,j_raised_fist j_scary_face j_crafty j_joker j_green_joker,5,12,8 7 9 16 20 29 40 52 64 65 60 62,0 0 0 1 2 3 5 5 5 5 5 5,24,24,0,0,0
+100120,17,6,0,120,0,0,41,0,0,0,j_dusk j_banner j_abstract j_droll j_half,5,17,9 8 17 16 15 15 21 26 33 44 56 67 77 83 86 90 91,0 0 1 2 1 1 2 3 4 5 5 5 5 5 5 5 5,27,27,0,0,0
+100121,16,6,0,146,0,0,66,0,0,0,j_egg j_abstract j_fibonacci j_misprint j_seeing_double,5,16,9 12 14 16 14 15 16 25 37 41 51 46 54 42 44 47,0 1 1 1 1 1 1 3 5 5 5 5 5 5 5 5,38,38,0,0,0
+100122,15,6,0,125,0,0,54,0,0,0,j_shoot_the_moon j_blue_joker j_odd_todd j_swashbuckler j_sly,5,15,10 13 18 21 31 33 36 44 51 62 71 77 81 82 85,0 1 1 2 4 4 5 5 5 5 5 5 5 5 5,31,31,0,0,0
+100123,14,5,0,105,0,0,34,0,0,0,j_raised_fist j_walkie_talkie j_shoot_the_moon j_odd_todd j_ice_cream,5,14,8 11 11 13 8 17 20 24 33 43 43 46 47 53,0 0 0 1 0 1 2 3 4 5 5 5 5 5,24,24,0,0,0
+100124,13,5,0,97,0,0,39,0,0,0,j_green_joker j_raised_fist j_ice_cream j_card_sharp j_misprint,5,13,9 12 11 14 17 21 31 36 46 56 67 73 83,0 1 0 1 1 2 4 5 5 5 5 5 5,21,21,0,0,0
+100125,16,6,0,132,0,0,58,0,0,0,j_onyx_agate j_burglar j_ramen j_abstract j_half,5,16,10 8 10 13 16 26 39 42 50 57 61 67 74 76 83 87,0 0 0 1 1 3 5 5 5 5 5 5 5 5 5 5,45,45,0,0,0
+100126,11,4,0,83,0,0,30,0,0,0,j_shoot_the_moon j_swashbuckler j_half j_gros_michel j_ice_cream,5,11,9 7 15 20 12 11 15 19 25 31 42,0 0 1 2 1 0 1 2 3 4 5,20,20,0,0,0
+100127,3,2,0,24,0,0,10,3,0,0,j_zany j_crafty j_troubadour,3,3,9 8 17,0 0 1,4,4,0,0,0
+100128,11,4,0,91,0,0,41,34,0,0,j_juggler j_runner j_ice_cream j_card_sharp j_scary_face,5,11,9 12 8 13 20 30 32 43 51 61 66,0 1 0 1 2 4 4 5 5 5 5,11,11,0,0,0
+100129,14,5,0,93,0,0,27,0,0,0,j_banner j_misprint j_half j_blue_joker j_swashbuckler,5,14,8 10 9 16 16 22 32 44 51 57 56 64 72 82,0 0 0 1 1 2 4 5 5 5 5 5 5 5,16,16,0,0,0
+100130,20,7,0,170,0,0,68,0,0,0,j_bootstraps j_duo j_misprint j_droll j_card_sharp j_arrowhead,6,20,9 6 12 12 11 16 25 33 45 51 59 67 75 74 72 77 82 88 92 87,0 0 1 1 0 1 3 4 5 5 5 5 5 5 5 5 5 5 5 5,40,40,0,0,0
+100131,14,5,0,92,0,0,35,0,0,0,j_fibonacci j_abstract j_half j_misprint j_blue_joker,5,14,9 8 15 18 14 21 31 43 56 67 79 88 95 105,0 0 1 2 1 2 4 5 5 5 5 5 5 5,20,20,0,0,0
+100132,17,6,0,148,0,0,57,0,0,0,j_zany j_ramen j_gros_michel j_banner j_card_sharp,5,17,9 8 11 13 15 16 13 11 16 19 20 24 31 36 33 35 36,0 0 0 1 1 1 1 0 1 2 2 3 4 5 4 5 5,34,34,0,0,0
+100133,15,6,0,121,0,0,41,0,0,0,j_gros_michel j_half j_popcorn j_cartomancer,4,15,8 10 12 13 17 28 33 37 44 52 58 60 64 66 68,0 0 0 1 1 3 4 5 5 5 5 5 5 5 5,28,28,0,0,0
+100134,14,5,0,110,0,0,42,0,0,0,j_shoot_the_moon j_ice_cream j_fibonacci j_abstract j_riff_raff,5,14,9 5 7 14 14 18 8 13 22 30 42 44 54 53,0 0 0 1 1 1 0 1 2 4 5 5 5 5,22,21,0,1,0
+100135,3,2,0,32,0,0,17,13,0,0,j_hallucination j_devious j_juggler j_gluttenous_joker,4,3,9 12 10,0 1 0,5,5,0,0,0
+100136,11,4,0,106,0,0,49,0,0,0,j_jolly j_scary_face j_hanging_chad,3,11,9 12 15 11 7 8 12 15 20 20 23,0 1 1 1 0 0 1 1 2 2 3,28,28,0,0,0
+100137,12,5,0,71,0,0,21,0,0,0,j_blue_joker j_misprint j_ice_cream j_erosion j_duo,5,12,8 8 17 21 22 30 33 45 58 69 73 78,0 0 1 2 2 3 4 5 5 5 5 5,15,15,0,0,0
+100138,1,1,0,19,0,0,13,0,0,0,j_wily,1,1,8,0,5,5,0,0,0
+100139,14,5,0,94,0,0,31,0,0,0,j_brainstorm j_abstract j_gros_michel j_blue_joker j_misprint,5,14,10 7 11 9 17 23 33 42 51 61 72 75 85 86,0 0 0 0 1 2 4 5 5 5 5 5 5 5,26,26,0,0,0
+100140,14,5,0,132,0,0,58,0,0,0,j_abstract j_drivers_license j_scary_face j_hanging_chad j_shortcut,5,14,8 7 11 12 16 14 11 18 19 20 24 21 23 16,0 0 0 1 1 1 1 2 2 2 3 2 3 2,34,34,0,0,0
+100141,19,7,0,132,0,0,41,0,2,0,j_abstract j_smiley j_blue_joker j_banner j_ramen,5,19,9 7 11 12 16 27 34 38 51 59 66 70 72 71 83 88 96 106 110,0 0 0 1 1 3 4 5 5 5 5 5 5 5 5 5 5 5 5,33,33,0,0,0
+100142,14,5,0,122,0,0,49,0,1,0,j_crazy,1,14,9 12 8 1 7 11 9 7 16 18 13 16 19 18,0 1 0 0 0 0 0 0 1 2 1 1 2 2,26,26,0,0,0
+100143,16,6,0,115,0,0,38,0,0,0,j_abstract j_brainstorm j_ice_cream j_devious j_half,5,16,10 11 19 32 32 41 44 56 69 67 79 89 99 101 103 107,0 0 1 3 4 5 5 5 5 5 5 5 5 5 5 5,29,29,0,0,0
+100144,10,4,0,79,0,0,36,0,0,0,j_card_sharp j_greedy_joker j_smiley j_raised_fist j_onyx_agate,5,10,9 11 14 16 21 27 33 44 57 60,0 1 1 1 2 3 4 5 5 5,20,20,0,0,0
+100145,8,3,0,55,0,0,17,0,0,0,j_smiley j_crazy j_odd_todd j_card_sharp j_greedy_joker,5,8,9 8 12 14 15 20 26 37,0 0 0 1 1 2 3 5,12,12,0,0,0
+100146,14,5,0,102,0,0,40,0,0,0,j_abstract j_half j_raised_fist j_duo j_card_sharp,5,14,10 9 12 10 19 24 34 46 58 66 78 68 78 83,0 0 0 0 2 2 4 5 5 5 5 5 5 5,19,19,0,0,0
+100147,5,2,0,57,0,0,29,0,0,0,j_bull j_business j_devious j_runner j_arrowhead,5,5,9 12 10 15 18,0 1 0 1 2,11,11,0,0,0
+100148,17,6,0,153,0,0,62,0,0,0,,0,17,9 7 11 14 19 22 28 24 10 12 20 19 12 12 9 8 8,0 0 0 1 2 2 3 3 0 1 2 2 1 1 0 0 0,32,32,0,0,0
+100149,8,3,0,56,0,0,25,0,0,0,j_smiley j_joker j_fibonacci j_green_joker j_scholar,5,8,9 7 16 15 20 27 38 49,0 0 1 1 2 3 5 5,13,13,0,0,0
+100150,11,4,0,77,0,0,29,0,0,0,j_jolly j_scary_face j_seeing_double j_baron j_abstract j_wrathful_joker,6,11,9 12 15 12 16 9 14 14 24 34 45,0 1 1 1 1 0 1 1 2 4 5,19,19,0,0,0
+100151,14,5,0,109,0,0,39,0,0,0,j_pareidolia j_riff_raff j_onyx_agate j_space j_half,5,14,9 13 11 9 9 18 27 38 35 41 41 47 47 48,0 1 0 0 0 1 3 5 4 5 5 5 5 5,25,25,0,0,0
+100152,8,3,0,61,0,0,26,0,0,0,j_sly j_wee j_ice_cream j_even_steven j_crazy,5,8,9 8 15 18 17 28 34 41,0 0 1 2 1 3 4 5,12,12,0,0,0
+100153,14,5,0,122,0,0,53,0,0,0,j_joker j_mad j_blue_joker j_hanging_chad j_supernova,5,14,9 10 19 19 16 16 19 22 29 33 39 37 40 40,0 0 2 2 1 1 2 2 3 4 5 5 5 5,29,29,0,0,0
+100154,20,7,0,158,0,0,64,0,0,0,j_banner j_riff_raff j_swashbuckler j_ramen j_cavendish,5,20,9 13 17 14 21 14 16 22 34 44 53 53 59 64 71 76 80 86 90 95,0 1 1 1 2 1 1 2 4 5 5 5 5 5 5 5 5 5 5 5,44,44,0,0,0
+100155,14,5,0,86,0,0,30,0,0,0,j_raised_fist j_hanging_chad j_misprint j_blue_joker j_half,5,14,9 12 11 8 13 23 33 45 58 69 80 91 95 96,0 1 0 0 1 2 4 5 5 5 5 5 5 5,21,21,0,0,0
+100156,8,3,0,69,0,0,31,0,0,0,j_lusty_joker j_scary_face j_popcorn j_mail j_flower_pot,5,8,9 7 6 7 9 18 20 19,0 0 0 0 0 1 2 2,18,18,0,0,0
+100157,17,6,0,126,0,0,46,0,0,0,j_banner j_reserved_parking j_mad j_duo j_superposition,5,17,9 8 9 9 7 14 24 33 45 44 51 53 58 64 64 70 76,0 0 0 0 0 1 3 4 5 5 5 5 5 5 5 5 5,30,30,0,0,0
+100158,13,5,0,108,0,0,48,0,0,0,j_brainstorm j_swashbuckler j_odd_todd j_blackboard j_half,5,13,9 13 11 11 15 13 19 28 32 30 36 41 42,0 1 0 1 1 1 2 3 4 4 5 5 5,26,26,0,0,0
+100159,19,7,0,163,0,0,64,0,0,0,j_wee j_space j_banner j_swashbuckler j_splash,5,19,8 7 11 12 19 30 37 32 44 54 61 66 68 73 70 65 67 5 9,0 0 0 1 2 3 5 4 5 5 5 5 5 5 5 5 5 0 1,46,46,0,0,0
+100160,19,7,0,137,0,0,53,0,0,0,j_green_joker j_odd_todd j_abstract j_banner j_popcorn,5,19,10 7 8 8 11 18 22 33 45 55 65 71 75 78 84 89 94 87 91,0 0 0 0 0 1 2 4 5 5 5 5 5 5 5 5 5 5 5,40,40,0,0,0
+100161,16,6,0,123,0,0,51,0,0,0,j_even_steven j_ceremonial,2,16,9 13 15 6 9 9 2 0 8 5 2 -3 1 6 7 6,0 1 1 0 0 0 0 0 0 0 0 0 0 0 0 0,32,32,0,0,0
+100162,7,3,0,61,0,0,27,0,0,0,j_matador j_clever j_splash j_gluttenous_joker j_half,5,7,7 9 10 13 16 16 17,0 0 0 1 1 1 2,16,16,0,0,0
+100163,17,6,0,123,0,0,47,0,0,0,j_stuntman j_misprint j_abstract j_mad j_ice_cream,5,17,9 7 10 11 16 11 18 28 36 47 59 72 82 90 99 109 110,0 0 0 1 1 0 2 3 4 5 5 5 5 5 5 5 5,27,27,0,0,0
+100164,14,5,0,98,0,0,29,0,0,0,j_blue_joker j_hallucination j_ice_cream j_banner j_splash,5,14,9 12 17 26 26 35 39 41 49 59 70 73 74 78,0 1 1 3 3 4 5 5 5 5 5 5 5 5,25,25,0,0,0
+100165,16,6,0,97,0,0,33,0,0,0,j_banner j_joker j_half j_arrowhead j_popcorn,5,16,7 8 9 12 15 20 30 42 55 66 72 80 90 99 106 107,0 0 0 1 1 2 4 5 5 5 5 5 5 5 5 5,30,30,0,0,0
+100166,14,5,0,120,0,0,49,0,0,0,j_mad j_swashbuckler j_half j_ice_cream j_onyx_agate,5,14,9 6 13 8 11 16 14 22 28 30 27 35 39 44,0 0 1 0 0 1 1 2 3 4 3 4 5 5,27,27,0,0,0
+100167,14,5,0,118,0,0,49,0,0,0,j_faceless j_ramen j_abstract j_gros_michel,4,14,9 10 15 13 14 17 26 26 39 42 49 55 65 66,0 1 1 1 1 1 3 3 5 5 5 5 5 5,26,26,0,0,0
+100168,16,6,0,118,0,0,50,0,0,0,j_stuntman j_smiley j_burnt j_joker j_onyx_agate,5,16,9 7 10 17 15 21 31 43 45 48 59 65 69 73 79 77,0 0 0 2 1 2 4 5 5 5 5 5 5 5 5 5,34,34,0,0,0
+100169,5,2,0,44,0,0,22,0,0,0,j_shoot_the_moon j_runner j_card_sharp j_smiley j_credit_card,5,5,9 5 14 15 19,0 0 1 1 2,10,10,0,0,0
+100170,13,5,0,114,0,0,47,0,0,0,j_half j_card_sharp j_green_joker j_jolly j_zany j_swashbuckler,6,13,9 12 15 13 22 33 40 48 51 55 57 62 55,0 1 1 1 2 4 5 5 5 5 5 5 5,31,29,0,2,0
+100171,14,5,0,112,0,0,49,0,0,0,j_duo j_raised_fist j_abstract j_misprint j_delayed_grat,5,14,9 8 16 8 10 20 30 41 48 50 58 68 81 82,0 0 1 0 0 2 4 5 5 5 5 5 5 5,31,31,0,0,0
+100172,13,5,0,102,0,0,43,0,0,0,j_joker j_hanging_chad j_sly j_ramen j_even_steven,5,13,8 9 14 21 22 34 40 52 64 67 69 70 74,0 0 1 2 2 4 5 5 5 5 5 5 5,23,23,0,0,0
+100173,11,4,0,92,0,0,34,0,0,0,j_half j_gluttenous_joker j_shoot_the_moon j_crazy j_abstract,5,11,9 13 15 16 15 25 24 28 27 26 30,0 1 1 1 1 3 3 3 3 3 4,20,20,0,0,0
+100174,19,7,0,137,0,0,50,0,0,0,j_splash j_delayed_grat j_banner j_half j_gros_michel,5,19,9 7 17 34 54 62 75 95 111 110 123 127 132 143 158 171 176 181 193,0 0 0 3 5 5 5 5 5 5 5 5 5 5 5 5 5 5 5,38,38,0,0,0
+100175,8,3,0,75,0,0,36,0,0,0,j_photograph j_shoot_the_moon j_devious j_droll j_abstract,5,8,9 6 9 12 16 15 17 19,0 0 0 1 1 1 2 2,18,18,0,0,0
+100176,16,6,0,132,0,0,53,0,0,0,j_devious j_abstract j_banner j_half,4,16,9 11 15 6 10 16 8 13 22 21 31 28 38 46 52 56,0 1 1 0 0 1 0 1 2 2 4 3 5 5 5 5,32,32,0,0,0
+100177,8,3,0,62,0,0,25,0,0,0,j_greedy_joker j_banner j_walkie_talkie j_smiley j_scary_face,5,8,9 7 15 24 25 30 40 47,0 0 1 3 3 3 5 5,12,12,0,0,0
+100178,11,4,0,80,0,0,28,0,0,0,j_crafty j_card_sharp j_misprint j_riff_raff j_banner,5,11,9 7 16 20 23 21 30 31 43 45 45,0 0 1 2 2 2 4 4 5 5 5,17,17,0,0,0
+100179,14,5,0,103,0,0,41,0,0,0,j_runner j_scholar j_delayed_grat j_half j_swashbuckler,5,14,9 6 14 8 16 26 36 55 75 88 103 113 116 128,0 0 1 0 1 1 3 5 5 5 5 5 5 5,30,30,0,0,0
+100180,20,7,0,145,0,0,55,0,0,0,j_blue_joker j_swashbuckler j_abstract j_delayed_grat,4,20,8 7 11 14 11 20 11 19 28 38 48 58 68 79 87 97 115 128 129 133,0 0 0 1 0 2 1 2 3 5 5 5 5 5 5 5 5 5 5 5,43,43,0,0,0
+100181,20,7,0,175,0,0,70,0,0,0,j_walkie_talkie j_faceless j_fibonacci j_blue_joker j_ramen,5,20,10 9 12 16 14 15 18 18 15 9 16 11 8 14 12 18 11 10 5 10,0 0 0 1 1 1 2 2 1 0 1 0 0 1 1 2 1 0 0 1,44,44,0,0,0
+100182,4,2,0,40,0,0,22,0,0,0,j_bull j_wily j_credit_card,3,4,8 8 16 13,0 0 1 1,11,11,0,0,0
+100183,12,5,0,109,0,0,47,0,0,0,j_crazy j_devious j_arrowhead j_zany j_half,5,12,9 6 15 15 9 17 19 22 18 17 18 17,0 0 1 1 0 1 2 2 2 2 2 2,27,27,0,0,0
+100184,16,6,0,135,0,0,57,0,0,0,j_ramen j_devious,2,16,8 9 12 13 16 21 21 24 33 32 35 42 46 44 50 58,0 0 0 1 1 2 2 3 4 4 4 5 5 5 5 5,31,31,0,0,0
+100185,16,6,0,134,0,0,55,0,0,0,j_mail j_hanging_chad j_ice_cream j_misprint j_banner,5,16,9 13 14 14 17 28 39 45 47 48 54 61 65 74 83 92,0 1 1 1 1 3 5 5 5 5 5 5 5 5 5 5,33,33,0,0,0
+100186,11,4,0,80,0,0,26,0,0,0,j_scary_face j_clever j_raised_fist j_odd_todd j_half,5,11,8 6 8 7 10 20 26 33 40 50 53,0 0 0 0 0 2 3 4 5 5 5,20,20,0,0,0
+100187,16,6,0,130,0,0,51,41,0,0,j_juggler j_misprint j_banner j_duo j_ice_cream,5,16,9 12 11 13 9 18 25 29 26 35 36 33 43 47 54 62,0 1 0 1 0 1 3 4 3 5 5 4 5 5 5 5,19,19,0,0,0
+100188,8,3,0,70,0,0,38,0,0,0,j_arrowhead j_droll j_banner j_odd_todd j_ice_cream,5,8,9 12 15 15 20 26 35 46,0 1 1 1 2 3 5 5,16,16,0,0,0
+100189,17,6,0,115,0,0,42,0,0,0,j_misprint j_abstract j_greedy_joker j_banner j_devious,5,17,8 7 15 7 11 21 31 34 47 58 70 81 85 93 98 96 101,0 0 1 0 0 2 4 4 5 5 5 5 5 5 5 5 5,31,31,0,0,0
+100190,17,6,0,121,0,0,38,0,0,0,j_misprint j_half j_delayed_grat j_banner j_abstract,5,17,8 8 11 15 16 21 31 39 49 60 71 77 96 112 130 140 152,0 0 0 1 1 2 4 5 5 5 5 5 5 5 5 5 5,26,26,0,0,0
+100191,14,5,0,101,0,0,36,0,0,0,j_odd_todd j_even_steven j_abstract j_greedy_joker j_blue_joker,5,14,9 13 12 20 18 23 33 45 55 63 75 78 79 84,0 1 0 2 2 2 4 5 5 5 5 5 5 5,24,24,0,0,0
+100192,20,7,0,154,0,0,55,0,0,0,j_blue_joker j_scholar j_blueprint j_banner j_selzer,5,20,9 7 16 22 33 39 46 56 64 75 82 90 95 99 96 104 107 107 103 108,0 0 1 2 4 5 5 5 5 5 5 5 5 5 5 5 5 5 5 5,34,34,0,0,0
+100193,19,7,0,129,0,0,47,0,0,0,j_abstract j_banner j_half j_scholar j_blue_joker,5,19,9 8 13 16 17 20 30 42 50 61 69 81 88 96 105 110 114 119 122,0 0 1 1 1 2 4 5 5 5 5 5 5 5 5 5 5 5 5,33,33,0,0,0
+100194,14,5,0,94,0,0,31,0,0,0,j_green_joker j_clever j_joker j_card_sharp j_bootstraps,5,14,9 12 15 12 15 17 20 22 26 31 39 51 56 62,0 1 1 1 1 1 2 2 3 4 5 5 5 5,23,23,0,0,0
+100195,17,6,0,124,0,0,47,0,0,0,j_misprint j_mad j_banner j_odd_todd j_swashbuckler,5,17,9 12 17 21 26 36 47 51 60 71 82 89 97 97 104 108 112,0 1 1 2 3 4 5 5 5 5 5 5 5 5 5 5 5,29,29,0,0,0
+100196,14,5,0,127,0,0,53,0,0,0,j_misprint j_blue_joker j_swashbuckler j_banner j_raised_fist,5,14,9 12 16 14 15 10 14 15 18 20 20 22 27 36,0 1 1 1 1 0 1 1 2 2 2 2 3 5,32,32,0,0,0
+100197,14,5,0,110,0,0,48,0,0,0,j_misprint j_blue_joker j_brainstorm j_onyx_agate j_raised_fist,5,14,9 11 10 6 12 10 13 6 9 8 15 16 23 27,0 1 0 0 1 0 1 0 0 0 1 1 3 3,29,29,0,0,0
+100198,19,7,0,134,0,0,51,0,0,0,j_misprint j_superposition j_abstract j_duo j_blue_joker,5,19,9 6 8 9 10 20 22 32 42 53 65 66 71 75 78 80 85 73 76,0 0 0 0 0 2 2 4 5 5 5 5 5 5 5 5 5 5 5,37,37,0,0,0
+100199,7,3,0,73,0,0,37,0,0,0,j_square j_drunkard j_hanging_chad j_clever,4,7,9 11 14 8 11 8 14,0 1 1 0 0 0 1,18,18,0,0,0
+100200,11,4,0,83,0,0,32,0,0,0,j_devious j_ancient j_blue_joker j_joker j_misprint,5,11,10 9 9 16 15 17 24 29 33 36 42,0 0 0 1 1 1 3 3 4 5 5,17,17,0,0,0
+100201,16,6,0,114,0,0,45,0,0,0,j_abstract j_swashbuckler j_blue_joker j_misprint j_ice_cream,5,16,8 6 10 13 16 24 31 39 51 60 71 77 86 95 100 103,0 0 0 1 1 3 4 5 5 5 5 5 5 5 5 5,32,32,0,0,0
+100202,11,4,0,79,0,0,32,0,0,0,j_half j_mad j_shoot_the_moon j_popcorn j_hanging_chad,5,11,10 8 10 18 23 29 33 39 41 50 60,0 0 0 2 2 3 4 5 5 5 5,22,22,0,0,0
+100203,19,7,0,138,0,0,54,0,0,0,j_swashbuckler j_green_joker j_banner j_gluttenous_joker j_blue_joker,5,19,8 9 11 9 13 16 24 34 43 54 65 72 82 83 86 91 96 101 103,0 0 0 0 1 1 3 4 5 5 5 5 5 5 5 5 5 5 5,40,40,0,0,0
+100204,17,6,0,125,0,0,46,5,0,0,j_fortune_teller j_banner j_onyx_agate j_blue_joker j_superposition,5,17,9 6 7 8 7 12 14 14 21 30 36 43 46 53 54 59 57,0 0 0 0 0 0 1 1 2 4 5 5 5 5 5 5 5,27,27,0,0,0
+100205,17,6,0,126,0,0,49,0,0,0,j_blue_joker j_banner j_egg j_castle j_gros_michel,5,17,8 8 11 14 11 17 16 26 39 49 60 72 71 69 75 72 73,0 0 0 1 0 1 1 3 5 5 5 5 5 5 5 5 5,34,34,0,0,0
+100206,14,5,0,106,0,0,37,0,0,0,j_half j_hanging_chad j_onyx_agate j_devious j_popcorn,5,14,9 7 17 21 25 46 55 64 87 88 89 92 97 99,0 0 1 2 3 5 5 5 5 5 5 5 5 5,27,27,0,0,0
+100207,2,1,0,19,0,0,8,0,0,0,j_supernova j_raised_fist j_scholar,3,2,9 12,0 1,5,5,0,0,0
+100208,10,4,0,78,0,0,36,0,0,0,j_ramen j_flower_pot j_photograph j_scholar j_shoot_the_moon,5,10,8 9 13 16 20 27 31 43 52 63,0 0 1 1 2 3 4 5 5 5,18,18,0,0,0
+100209,22,8,0,153,0,0,57,0,0,0,j_abstract j_blue_joker j_swashbuckler j_stuntman j_misprint,5,22,8 10 14 16 14 11 13 16 23 33 38 50 60 63 75 80 91 101 111 121 124 129,0 0 1 1 1 0 1 1 2 4 5 5 5 5 5 5 5 5 5 5 5 5,39,39,0,0,0
+100210,20,7,0,157,0,0,53,0,0,0,j_ride_the_bus j_fibonacci j_baseball j_card_sharp j_banner,5,20,9 7 12 10 13 17 15 14 17 20 20 27 25 26 38 39 45 53 53 49,0 0 0 0 1 1 1 1 1 2 2 3 3 3 5 5 5 5 5 5,38,38,0,0,0
+100211,17,6,0,106,0,0,34,0,0,0,j_misprint j_stuntman j_hanging_chad j_duo,4,17,9 8 9 16 20 29 40 52 59 69 81 94 102 111 118 123 128,0 0 0 1 2 4 5 5 5 5 5 5 5 5 5 5 5,26,26,0,0,0
+100212,13,5,0,106,0,0,46,0,0,0,j_even_steven j_smiley j_swashbuckler j_runner j_half,5,13,7 9 7 14 17 12 13 16 16 18 17 16 17,0 0 0 1 1 0 1 1 1 2 2 1 2,28,28,0,0,0
+100213,15,6,0,104,0,0,36,0,0,0,j_arrowhead j_scholar j_blue_joker j_banner j_ice_cream,5,15,9 10 8 15 15 22 31 41 51 62 72 82 91 95 98,0 0 0 1 1 2 4 5 5 5 5 5 5 5 5,25,25,0,0,0
+100214,11,4,0,80,0,0,31,0,0,0,j_gluttenous_joker j_hanging_chad j_banner j_lusty_joker j_clever,5,11,9 13 16 13 16 16 22 28 40 50 60,0 1 1 1 1 1 2 3 5 5 5,15,15,0,0,0
+100215,14,5,0,119,0,0,47,0,0,0,j_todo_list j_seeing_double j_ice_cream j_swashbuckler j_scholar,5,14,9 12 14 14 19 27 30 39 55 57 58 66 68 72,0 1 1 1 2 3 4 5 5 5 5 5 5 5,27,27,0,0,0
+100216,17,6,0,112,0,0,44,0,0,0,j_scholar j_arrowhead j_half j_abstract j_hanging_chad,5,17,9 9 10 12 21 22 32 43 52 63 75 87 91 97 103 107 111,0 0 0 1 2 2 4 5 5 5 5 5 5 5 5 5 5,31,31,0,0,0
+100217,13,5,0,92,0,0,36,0,0,0,j_even_steven j_raised_fist j_gros_michel j_hanging_chad j_credit_card,5,13,8 10 8 9 11 18 27 39 46 56 66 65 68,0 0 0 0 0 1 3 5 5 5 5 5 5,26,26,0,0,0
+100218,13,5,0,85,0,0,32,0,0,0,j_odd_todd j_ramen j_swashbuckler j_blue_joker j_ice_cream,5,13,9 8 9 16 19 24 31 43 55 66 73 80 90,0 0 0 1 2 2 4 5 5 5 5 5 5,21,21,0,0,0
+100219,14,5,0,122,0,0,44,8,0,0,j_ramen j_baseball j_scholar j_half j_juggler,5,14,8 9 17 12 14 23 33 42 52 48 46 50 54 57,0 0 1 1 1 2 4 5 5 5 5 5 5 5,25,25,0,0,0
+100220,16,6,0,161,0,0,72,0,0,0,j_runner j_matador j_ramen j_greedy_joker j_card_sharp,5,16,9 9 18 28 38 46 51 56 65 64 69 69 61 66 88 89,0 0 0 2 5 5 5 5 5 5 5 5 5 5 5 5,37,37,0,0,0
+100221,13,5,0,103,0,0,42,0,0,0,j_walkie_talkie j_arrowhead j_ramen j_shoot_the_moon j_burglar j_ancient,6,13,9 7 16 19 16 21 27 39 52 57 61 49 54,0 0 1 2 1 2 3 5 5 5 5 5 5,27,27,0,0,0
+100222,17,6,0,156,0,0,72,0,0,0,j_hanging_chad j_half j_smiley j_fibonacci j_ice_cream,5,17,9 8 11 13 16 20 21 29 39 40 43 50 55 55 61 65 70,0 0 0 1 1 2 2 4 5 5 5 5 5 5 5 5 5,37,37,0,0,0
+100223,13,5,0,99,0,0,35,0,0,0,j_hanging_chad j_misprint j_jolly j_luchador j_sock_and_buskin,5,13,9 7 11 8 13 10 17 21 26 27 31 37 40,0 0 0 0 1 0 2 2 3 3 4 5 5,27,27,0,0,0
+100224,17,6,0,101,0,0,37,0,0,0,j_blue_joker j_misprint j_abstract j_banner j_gros_michel,5,17,9 8 12 10 19 27 38 50 60 70 77 89 96 107 119 129 139,0 0 0 0 2 3 5 5 5 5 5 5 5 5 5 5 5,24,24,0,0,0
+100225,19,7,0,137,0,0,52,0,0,0,j_banner j_seeing_double j_blue_joker j_swashbuckler j_abstract j_ride_the_bus,6,19,9 12 12 13 22 26 22 29 42 49 61 74 78 86 93 98 100 102 105,0 1 0 1 2 3 2 3 5 5 5 5 5 5 5 5 5 5 5,29,29,0,0,0
+100226,20,7,0,144,0,0,54,0,0,0,j_abstract j_stuntman,2,20,8 6 15 15 13 14 17 27 34 45 56 65 75 85 96 102 110 121 123 127,0 0 1 1 1 1 2 3 4 5 5 5 5 5 5 5 5 5 5 5,38,38,0,0,0
+100227,11,4,0,102,0,0,42,0,0,0,j_business j_odd_todd j_ice_cream j_jolly j_swashbuckler j_hallucination,6,11,9 8 17 7 12 8 14 21 31 35 41,0 0 1 0 1 0 1 2 4 5 5,24,24,0,0,0
+100228,14,5,0,90,0,0,29,0,0,0,j_misprint j_swashbuckler j_baseball j_ramen j_duo,5,14,9 7 14 18 16 22 6 9 18 27 38 43 54 64,0 0 1 2 1 2 0 0 1 3 5 5 5 5,21,21,0,0,0
+100229,14,5,0,99,0,0,39,17,0,0,j_fibonacci j_swashbuckler j_ice_cream j_arrowhead j_abstract,5,14,9 13 18 24 24 32 41 50 60 65 76 87 89 95,0 1 1 3 3 4 5 5 5 5 5 5 5 5,22,22,0,0,0
+100230,20,7,0,180,0,0,49,0,0,0,j_stuntman j_flash j_egg j_banner j_sock_and_buskin,5,20,10 9 16 22 32 41 40 52 62 74 80 77 74 79 80 87 93 98 98 99,0 0 1 2 4 5 5 5 5 5 5 5 5 5 5 5 5 5 5 5,35,35,0,0,0
+100231,24,9,1,173,0,0,64,0,0,0,j_green_joker j_stuntman j_hallucination j_duo j_ice_cream,5,23,8 10 9 9 16 20 30 40 53 64 75 85 95 99 106 111 112 110 112 118 6 12 7,0 0 0 0 1 2 4 5 5 5 5 5 5 5 5 5 5 5 5 5 0 1 0,41,40,0,1,0
+100232,3,2,0,24,0,0,9,0,0,0,j_wrathful_joker j_egg j_arrowhead j_stencil,4,3,10 7 8,0 0 0,4,4,0,0,0
+100233,17,6,0,105,0,0,37,0,0,0,j_banner j_odd_todd j_clever j_blue_joker j_half,5,17,9 13 20 20 22 22 26 38 45 56 68 79 89 100 106 115 119,0 1 2 2 2 2 3 5 5 5 5 5 5 5 5 5 5,30,30,0,0,0
+100234,11,4,0,73,0,0,28,0,0,0,j_banner j_hanging_chad j_odd_todd j_ice_cream j_ancient,5,11,9 9 12 14 23 30 41 51 64 74 81,0 0 0 1 2 3 5 5 5 5 5,17,17,0,0,0
+100235,17,6,0,111,0,0,40,0,0,0,j_bootstraps j_swashbuckler j_banner j_todo_list j_ice_cream,5,17,9 12 15 8 15 16 25 37 47 58 66 78 83 93 100 110 115,0 1 1 0 1 1 3 5 5 5 5 5 5 5 5 5 5,28,28,0,0,0
+100236,24,9,1,151,0,0,51,0,0,0,j_green_joker j_runner j_abstract j_ramen j_blue_joker,5,23,9 8 17 17 14 21 25 37 49 47 51 63 70 81 88 93 98 98 103 109 115 117 122,0 0 1 2 1 2 3 5 5 5 5 5 5 5 5 5 5 5 5 5 5 5 5,38,38,0,0,0
+100237,14,5,0,103,0,0,43,0,0,0,j_seeing_double j_misprint j_hanging_chad j_abstract j_duo,5,14,9 10 14 21 28 34 41 42 52 61 71 77 81 85,0 0 1 2 3 4 5 5 5 5 5 5 5 5,26,26,0,0,0
+100238,20,7,0,153,0,0,63,0,0,0,j_mr_bones j_shoot_the_moon,2,20,9 9 18 19 16 15 17 18 26 26 37 42 48 54 60 66 66 72 72 78,0 0 1 2 1 1 2 2 3 3 5 5 5 5 5 5 5 5 5 5,34,34,0,0,0
+100239,16,6,0,141,0,0,52,0,0,0,j_misprint j_fibonacci j_faceless j_to_the_moon j_ice_cream,5,16,9 8 14 12 13 14 18 12 17 13 14 13 45 55 64 72,0 0 1 1 1 1 2 1 1 1 1 1 10 10 10 10,37,37,0,0,0
+100240,14,5,0,121,0,0,51,0,0,0,j_egg j_misprint j_swashbuckler j_popcorn,4,14,8 10 12 13 10 14 16 10 14 11 13 11 8 9,0 0 1 1 0 1 1 0 1 1 1 0 0 0,29,29,0,0,0
+100241,14,5,0,115,0,0,36,0,0,0,j_abstract j_superposition j_raised_fist j_sixth_sense j_half j_ice_cream,6,14,9 13 22 21 11 18 20 28 22 21 18 8 5 12,0 1 2 2 0 2 2 3 2 2 2 0 0 1,26,26,0,0,0
+100242,16,6,0,123,0,0,43,0,0,0,j_jolly j_blue_joker j_onyx_agate j_duo j_half,5,16,10 8 9 9 17 16 17 25 32 33 40 45 50 56 61 65,0 0 0 0 1 1 2 3 4 4 5 5 5 5 5 5,32,32,0,0,0
+100243,14,5,0,110,0,0,44,0,0,0,j_mad j_banner j_seeing_double j_egg j_abstract,5,14,9 10 8 6 8 16 14 23 34 36 47 54 59 61,0 0 0 0 0 1 1 2 4 5 5 5 5 5,28,28,0,0,0
+100244,13,5,0,99,0,0,42,0,0,0,j_ramen j_ice_cream j_half j_sly j_swashbuckler,5,13,9 8 10 12 19 27 32 43 55 66 72 75 77,0 0 0 1 2 3 4 5 5 5 5 5 5,25,25,0,0,0
+100245,14,5,0,131,0,0,54,0,0,0,j_hanging_chad j_seeing_double j_clever j_abstract,4,14,8 6 9 12 9 17 25 29 40 42 43 50 54 58,0 0 0 1 0 1 3 3 5 5 5 5 5 5,31,31,0,0,0
+100246,19,7,0,146,0,0,63,0,0,0,j_trousers j_blue_joker j_abstract j_ride_the_bus j_sly,5,19,9 9 12 12 14 17 21 26 38 48 59 55 56 61 67 71 76 5 3,0 0 0 1 1 1 2 3 5 5 5 5 5 5 5 5 5 0 0,44,44,0,0,0
+100247,16,6,0,134,0,0,51,0,0,0,j_joker j_arrowhead j_blue_joker j_half j_hanging_chad,5,16,9 10 15 9 16 22 25 37 41 44 55 61 64 68 73 69,0 0 1 0 1 2 3 5 5 5 5 5 5 5 5 5,35,35,0,0,0
+100248,16,6,0,108,0,0,44,0,0,0,j_half j_hanging_chad j_banner j_8_ball j_seeing_double,5,16,8 11 16 25 30 29 34 41 48 59 70 75 85 91 97 100,0 0 1 3 4 4 4 5 5 5 5 5 5 5 5 5,29,29,0,0,0
+100249,16,6,0,127,0,0,52,0,0,0,j_ramen j_gluttenous_joker j_seeing_double j_misprint j_dusk,5,16,9 8 8 10 10 12 20 31 38 44 50 54 52 56 61 61,0 0 0 0 0 0 2 4 5 5 5 5 5 5 5 5,32,32,0,0,0
+100250,19,7,0,133,0,0,57,0,1,0,j_stuntman j_card_sharp j_half j_todo_list j_scary_face,5,19,8 11 16 16 26 29 40 47 56 67 78 85 91 97 112 120 121 126 141,0 0 1 1 3 4 5 5 5 5 5 5 5 5 5 5 5 5 5,35,35,0,0,0
+100251,13,5,0,101,0,0,43,0,0,0,j_seeing_double j_swashbuckler j_onyx_agate j_card_sharp j_misprint,5,13,9 12 10 12 13 18 30 39 52 62 63 66 71,0 1 0 1 1 1 3 5 5 5 5 5 5,25,25,0,0,0
+100252,19,7,0,155,0,0,57,0,0,0,j_misprint j_riff_raff j_gros_michel j_card_sharp j_seeing_double,5,19,8 11 16 19 23 20 14 17 24 26 25 26 30 36 37 41 46 49 41,0 0 1 2 2 2 1 1 2 3 3 3 4 5 5 5 5 5 5,35,35,0,0,0
+100253,20,7,0,163,0,0,55,3,0,0,j_smiley j_blue_joker j_abstract j_fibonacci j_scary_face j_popcorn,6,20,9 8 17 13 19 30 40 47 50 59 65 72 81 81 82 80 73 73 75 81,0 0 1 1 2 3 5 5 5 5 5 5 5 5 5 5 5 5 5 5,33,33,0,0,0
+100254,14,5,0,108,0,0,40,0,0,0,j_banner j_swashbuckler j_raised_fist j_jolly j_half,5,14,9 7 15 6 12 19 25 34 44 50 53 62 72 77,0 0 1 0 1 2 3 4 5 5 5 5 5 5,24,24,0,0,0
+100255,1,1,0,19,0,0,13,0,0,0,j_runner,1,1,9,0,3,3,0,0,0
+100256,17,6,0,124,0,0,42,0,0,0,j_half j_clever j_blue_joker j_abstract j_duo,5,17,9 8 10 9 13 15 7 14 17 14 22 29 33 39 49 54 59,0 0 0 0 1 1 0 1 1 1 2 3 4 5 5 5 5,30,30,0,0,0
+100257,12,5,0,82,0,0,33,0,0,0,j_gluttenous_joker j_odd_todd j_swashbuckler j_even_steven j_banner,5,12,8 10 10 12 16 24 31 43 56 67 78 84,0 0 0 1 1 2 4 5 5 5 5 5,21,21,0,0,0
+100258,1,1,0,14,0,0,8,6,0,0,j_juggler,1,1,9,0,3,3,0,0,0
+100259,11,4,0,82,0,0,29,0,0,0,j_jolly j_mime j_sly j_misprint j_ancient,5,11,9 9 11 9 13 14 20 24 26 36 40,0 0 0 0 1 1 2 3 3 5 5,18,18,0,0,0
+100260,21,8,0,188,0,0,78,0,0,0,j_banner j_photograph j_duo j_gros_michel j_ice_cream,5,21,9 12 15 13 15 26 37 48 53 56 68 66 71 72 72 72 72 75 79 76 63,0 1 1 1 1 3 5 5 5 5 5 5 5 5 5 5 5 5 5 5 5,46,46,0,0,0
+100261,14,5,0,105,0,0,37,0,0,0,j_obelisk j_hanging_chad j_misprint j_banner j_invisible,5,14,9 7 11 12 11 19 25 36 45 56 61 65 70 76,0 0 0 1 1 2 3 5 5 5 5 5 5 5,21,21,0,0,0
+100262,13,5,0,99,0,0,41,0,0,0,j_smiley j_hanging_chad j_swashbuckler j_fibonacci j_half,5,13,9 8 15 13 17 20 29 40 52 63 71 73 77,0 0 1 1 1 2 4 5 5 5 5 5 5,27,27,0,0,0
+100263,17,6,0,130,0,0,47,0,0,0,j_blue_joker j_astronomer j_abstract j_banner j_popcorn,5,17,9 13 8 6 14 24 34 41 54 59 64 58 63 67 72 78 83,0 1 0 0 1 2 4 5 5 5 5 5 5 5 5 5 5,30,30,0,0,0
+100264,16,6,0,140,0,0,54,0,0,0,j_swashbuckler j_smiley j_banner j_card_sharp j_half,5,16,9 6 9 16 26 36 46 55 61 60 70 77 78 83 85 78,0 0 0 0 2 4 5 5 5 5 5 5 5 5 5 5,37,37,0,0,0
+100265,10,4,0,76,0,0,27,0,0,0,j_odd_todd j_banner j_astronomer j_ramen j_ice_cream,5,10,9 12 11 13 10 10 18 27 28 24,0 1 0 1 0 0 2 3 3 3,18,18,0,0,0
+100266,15,6,0,121,0,0,59,0,0,0,j_card_sharp j_seeing_double j_ramen j_fibonacci j_misprint,5,15,10 6 8 14 15 10 9 10 20 30 42 49 54 62 68,0 0 0 1 1 0 0 0 2 4 5 5 5 5 5,27,27,0,0,0
+100267,11,4,0,77,0,0,27,0,0,0,j_ice_cream j_mad j_hanging_chad j_half j_misprint,5,11,9 6 9 12 19 27 33 42 52 62 72,0 0 0 1 2 3 4 5 5 5 5,20,20,0,0,0
+100268,8,3,0,55,0,0,19,0,0,0,j_raised_fist j_sly j_photograph j_shoot_the_moon j_swashbuckler,5,8,10 8 8 9 17 27 38 46,0 0 0 0 1 3 5 5,10,10,0,0,0
+100269,11,4,0,93,0,0,37,0,0,0,j_mad j_clever j_popcorn j_sly j_half,5,11,8 11 9 6 3 10 15 21 25 24 28,0 0 0 0 0 0 1 2 3 3 3,20,20,0,0,0
+100270,17,6,0,145,0,0,67,0,0,0,,0,17,9 12 12 20 19 27 37 49 51 61 63 56 61 67 70 74 75,0 1 0 2 2 3 5 5 5 5 5 5 5 5 5 5 5,31,31,0,0,0
+100271,11,4,0,90,0,0,37,0,0,0,j_odd_todd j_crazy j_even_steven j_mad j_misprint,5,11,9 12 10 13 17 22 21 21 26 28 25,0 1 0 1 1 2 2 2 3 4 3,23,23,0,0,0
+100272,11,4,0,95,0,0,44,0,0,0,j_hanging_chad j_clever j_misprint j_egg,4,11,9 11 13 14 15 11 8 15 17 25 31,0 1 1 1 1 0 0 1 1 3 4,25,25,0,0,0
+100273,11,4,0,62,0,0,21,0,0,0,j_half j_crazy j_ice_cream j_scary_face j_smiley,5,11,9 12 10 12 16 22 32 44 56 66 76,0 1 0 1 1 2 4 5 5 5 5,18,18,0,0,0
+100274,11,4,0,85,0,0,34,0,0,0,j_zany j_banner j_shoot_the_moon j_popcorn j_devious,5,11,8 11 12 14 16 14 16 22 31 38 44,0 0 0 1 1 1 1 2 4 5 5,19,19,0,0,0
+100275,14,5,0,104,0,0,38,0,0,0,j_misprint j_green_joker j_red_card j_abstract j_crafty,5,14,9 8 11 13 12 15 24 23 34 41 49 55 59 64,0 0 0 1 1 1 3 2 4 5 5 5 5 5,28,28,0,0,0
+100276,0,1,0,9,0,0,8,0,0,0,,0,0,,,3,3,0,0,0
+100277,13,5,0,98,0,0,37,0,0,0,j_swashbuckler j_blue_joker j_misprint j_raised_fist,4,13,9 12 16 26 38 49 64 73 85 91 96 101 105,0 1 1 3 5 5 5 5 5 5 5 5 5,25,25,0,0,0
+100278,14,5,0,111,0,0,43,14,0,0,j_half j_swashbuckler j_duo j_onyx_agate j_crazy,5,14,8 7 16 15 14 18 16 19 30 36 44 49 53 53,0 0 1 1 1 1 1 2 3 5 5 5 5 5,23,23,0,0,0
+100279,22,8,0,139,0,0,52,0,0,0,j_stuntman j_abstract j_card_sharp j_misprint j_delayed_grat,5,22,9 7 16 24 26 39 45 53 66 73 85 96 107 118 120 130 136 147 151 156 156 159,0 0 1 3 3 5 5 5 5 5 5 5 5 5 5 5 5 5 5 5 5 5,36,36,0,0,0
+100280,11,4,0,80,0,0,27,0,0,0,j_joker j_onyx_agate j_green_joker j_abstract j_swashbuckler,5,11,8 11 9 16 13 16 19 27 38 48 57,0 0 0 1 1 1 2 3 5 5 5,18,18,0,0,0
+100281,19,7,0,134,0,0,52,0,0,0,j_green_joker j_card_sharp j_ramen j_misprint j_wily j_abstract,6,19,9 8 15 12 9 11 14 23 34 44 55 65 66 72 78 83 88 92 93,0 0 1 1 0 0 1 2 4 5 5 5 5 5 5 5 5 5 5,38,38,0,0,0
+100282,14,5,0,144,0,0,73,0,0,0,,0,14,7 9 10 8 8 10 17 26 31 37 39 44 48 52,0 0 0 0 0 0 2 3 4 5 5 5 5 5,35,35,0,0,0
+100283,14,5,0,106,0,0,38,0,0,0,j_jolly j_ramen j_swashbuckler j_misprint j_gros_michel,5,14,9 13 15 12 21 28 36 41 54 56 61 58 63 68,0 1 1 1 2 3 5 5 5 5 5 5 5 5,26,26,0,0,0
+100284,19,7,0,135,0,0,51,0,0,0,j_misprint j_stuntman j_order j_abstract j_banner,5,19,9 8 16 12 21 32 36 45 53 57 68 80 90 96 97 101 106 110 113,0 0 1 1 2 4 5 5 5 5 5 5 5 5 5 5 5 5 5,35,35,0,0,0
+100285,13,5,0,98,0,0,38,0,0,0,j_blue_joker j_red_card j_odd_todd j_joker j_misprint,5,13,8 10 10 12 15 12 20 24 29 36 42 48 51,0 0 0 1 1 0 2 3 3 5 5 5 5,22,22,0,0,0
+100286,14,5,0,120,0,0,57,0,0,0,j_sly j_odd_todd j_raised_fist j_banner j_half,5,14,9 8 7 13 22 27 38 49 55 59 64 69 73 76,0 0 0 1 2 3 5 5 5 5 5 5 5 5,29,29,0,0,0
+100287,20,7,0,153,0,0,55,0,0,0,j_green_joker j_loyalty_card j_blue_joker j_wrathful_joker j_half j_popcorn,6,20,9 12 12 14 19 24 27 31 34 43 49 61 71 82 88 92 79 79 79 84,0 1 0 1 2 2 3 4 4 5 5 5 5 5 5 5 5 5 5 5,45,45,0,0,0
+100288,8,3,0,67,0,0,29,0,0,0,j_photograph j_greedy_joker j_egg j_runner j_ice_cream,5,8,9 7 11 16 8 15 19 19,0 0 0 2 0 1 2 2,16,16,0,0,0
+100289,19,7,0,156,0,0,66,0,0,0,j_fibonacci j_green_joker j_banner j_blue_joker j_ice_cream,5,19,10 14 15 20 26 38 46 52 63 65 68 78 88 87 89 93 99 106 115,0 1 1 2 3 5 5 5 5 5 5 5 5 5 5 5 5 5 5,39,39,0,0,0
+100290,16,6,0,144,0,0,61,0,0,0,j_scary_face j_smiley j_joker j_hanging_chad j_ice_cream,5,16,8 10 15 18 21 23 18 22 22 22 18 16 24 31 37 42,0 0 1 2 2 2 2 2 2 2 2 1 3 4 5 5,30,30,0,0,0
+100291,16,6,0,115,0,0,39,0,0,0,j_obelisk j_swashbuckler j_photograph j_popcorn j_abstract,5,16,10 9 12 15 11 21 25 29 41 43 52 54 59 61 63 68,0 0 0 1 0 2 3 3 5 5 5 5 5 5 5 5,31,31,0,0,0
+100292,11,4,0,89,0,0,41,0,0,0,j_madness j_sly j_mystic_summit j_erosion,4,11,9 8 8 11 19 8 13 17 23 17 18,0 0 0 1 2 0 1 1 2 2 2,26,26,0,0,0
+100293,16,6,0,120,0,0,46,0,0,0,j_half j_to_the_moon j_blue_joker j_abstract j_popcorn,5,16,10 14 8 15 24 28 27 37 52 66 76 85 100 107 115 124,0 1 0 1 3 3 3 8 10 10 10 10 10 10 10 10,34,34,0,0,0
+100294,14,5,0,105,0,0,37,0,0,0,j_abstract j_ice_cream j_misprint j_half j_fibonacci,5,14,9 7 15 19 22 20 28 40 47 44 54 62 67 76,0 0 1 2 2 2 4 5 5 5 5 5 5 5,26,26,0,0,0
+100295,19,7,0,156,0,0,60,0,0,0,j_abstract j_banner j_cavendish j_burglar j_popcorn,5,19,10 12 17 15 22 26 33 48 58 64 73 84 95 106 108 115 111 113 111,0 1 2 1 2 3 4 5 5 5 5 5 5 5 5 5 5 5 5,48,48,0,0,0
+100296,13,5,0,106,0,0,40,19,0,0,j_raised_fist j_smiley j_misprint j_juggler j_banner,5,13,8 10 16 15 9 17 20 18 16 21 31 43 52,0 0 1 1 0 1 2 2 1 2 4 5 5,14,14,0,0,0
+100297,20,7,0,127,0,0,48,0,0,0,j_stuntman j_duo j_blue_joker j_abstract j_gros_michel,5,20,8 7 11 19 29 33 44 53 59 67 75 87 98 109 121 131 142 153 154 163,0 0 0 2 3 4 5 5 5 5 5 5 5 5 5 5 5 5 5 5,35,35,0,0,0
+100298,7,3,0,59,0,0,29,0,0,0,j_banner j_egg j_square j_devious j_cartomancer,5,7,9 13 14 17 16 26 34,0 1 1 2 1 3 5,16,16,0,0,0
+100299,5,2,0,51,0,0,27,0,0,0,j_faceless j_crafty j_gift j_smiley,4,5,9 11 8 9 13,0 1 0 1 1,12,12,0,0,0

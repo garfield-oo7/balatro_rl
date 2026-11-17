@@ -1,0 +1,1 @@
+recorded 24 cells (fresh) into /Users/garfield007/jru/shop19_work/run/data/shop19_fresh950000; results files unchanged: notes/decisions/rust_port/shop19/results/out/fresh/results.json 142445e4a5b80102

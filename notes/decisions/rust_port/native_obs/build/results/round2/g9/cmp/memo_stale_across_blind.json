@@ -1,0 +1,16 @@
+{
+ "a": "out/final/memo_stale_across_blind_python.jsonl.gz",
+ "b": "out/final/memo_stale_across_blind_native.jsonl.gz",
+ "route_a": "python:inject",
+ "route_b": "native",
+ "corrupt": null,
+ "steps_compared": 12,
+ "games": 1,
+ "games_differing": 0,
+ "diff_fields": {},
+ "first_diff": {},
+ "classes": {
+  "exceptions": 0
+ },
+ "PASS": true
+}

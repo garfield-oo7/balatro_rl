@@ -1,0 +1,9 @@
+runs/jackdaw_0.2.3+scoreapi.597d581/shop04c_s1/final.zip: OK
+runs/jackdaw_0.2.3+scoreapi.597d581/shop04c_s2/final.zip: OK
+runs/jackdaw_0.2.3+scoreapi.597d581/shop04c_s3/final.zip: OK
+runs/jackdaw_0.2.3/drift_states/s1.npz: OK
+runs/jackdaw_0.2.3/drift_states/s2.npz: OK
+runs/jackdaw_0.2.3/drift_states/s3.npz: OK
+Darwin arm64, 15 physical cores (15 threads), 24.0 GB total, 9.3 GB available -> 10 workers
+2026-11-13T17:55:47Z copy 2 START 3002992 T_smoke 3105392 checkpoint ppo_3052992_steps C 3052992 B 2560 expected_final 3106752 (written before the recovery)
+smoke lane 2 attempt 20261113T175547Z pid 56875 out logs/shop10/smoke_lane_2_20261113T175547Z.out status logs/shop10/smoke_lane_2_20261113T175547Z.status

@@ -1,0 +1,75 @@
+# shop19 build smoke (15 Nov 2026, 15:19-15:24 SGT; status file times are UTC 07:19-07:24)
+
+Script: `notes/decisions/rust_port/shop19/build/smoke.sh`, run once at commit d9f4c46 in a scratch clone on the Mac
+(`~/jru/shop19_work/build/clone`). Training venv `~/jru/shop10_work/module/venv` (module sha256 a6471310...,
+pinned by the lane); panel venv `~/jru/venvs/py-rust023`. At most two lanes ran at once. Outputs are in `smoke/`. The
+status file is `smoke/smoke_status.txt`, ALLDONE.
+
+## What changed since the plan, and why the smoke checks it
+- Sol plan r1 (relayed by the coordinator): `MaskablePPO.load` restores the zip's saved `seed`. It then seeds torch,
+  numpy and the vector env from that seed (`_setup_model -> set_random_seed`). `train_ppo_baseline.py` passed no seed
+  override, so `--seed` never reached a continued model. The shop13c and shop18c/d finals all carry the lineage seed:
+  `shop18d_s1/final.zip` data has `"seed": 1`, not 11 (grep on the Mac). shop18d therefore differed from shop18c
+  only in the deal stream, and without a fix the three R copies of a lineage would share both the PPO seed and the
+  stream. The fix is the opt-in `--reseed`, which adds `seed=args.seed` to the load overrides, records
+  `effective.seed`, and refuses a mismatch on resume. All 18 shop19 lanes use it.
+- `env.seed(seed)` runs at load, so each env's first reset plays the numeric deal `str(seed + i)` and uses counter 0.
+  The prefix deals start at `_1`.
+
+## Results (evidence lines from `smoke/`)
+1. Start models pinned (`start_sha256.txt` = shop13 pins 164f0d2c / e0a25f7e / 68de30e4). Module pinned by the lane.
+2. Refusals: `--deal-seed` without `--seed-in-prefix` exit 2; `--reseed` without `--init-from` exit 2; no run folder.
+3. Lanes at 51,200 steps (one gate at START + 50,000): `shop19ra_s1` exit 0, `shop19fa_s1` exit 0, then `shop19rb_s1`
+   exit 0. Each gates folder holds untrunk/health/stop passes at 6056272, untrunk_final, stop_s1_final.readout and
+   lane_done.
+4. Deal names (`deal_names_*.txt`, logged with `BALATRO_DEAL_LOG=8`; the getter `game_seed_of`, nothing else
+   changed):
+   - ra (seed 21, deal seed 1): `env 0 deal 0 21 (first reset)` ... `env 4 deal 0 25`, then `TRAIN1x1_1`,
+     `TRAIN1x4_1`, `TRAIN1x0_1`, `TRAIN1x0_2` ...
+   - fa (seed 51): `51` ... `55`, then `TRAIN51x0_1`, `TRAIN51x1_1`, `TRAIN51x4_1` ...
+   - rb (seed 31, deal seed 1): `31`, `32` ..., then `TRAIN1x1_1`, `TRAIN1x1_2` (the same stream as ra).
+5. Seeds (`seeds.txt`):
+   - `shop19ra: args {'seed': 21, 'deal_seed': 1, 'reseed': True, 'seed_in_prefix': True} effective.seed 21; zip "seed": 21; policy.pth 807590a0c7289525`
+   - `shop19fa: args {'seed': 51, 'deal_seed': None, 'reseed': True, ...} effective.seed 51; zip "seed": 51; policy.pth 6241b5f956b59715`
+   - `shop19rb: args {'seed': 31, 'deal_seed': 1, 'reseed': True, ...} effective.seed 31; zip "seed": 31; policy.pth 08d34c4672a85e05`
+   - `shop13c_s1 (start): zip "seed": 1`.
+   ra and rb share the stream but have different policies, so the reseed reaches the model.
+6. DRY lines (`dry_fresh.txt`, K = 2): ra/rb/rc `--reseed --deal-seed 2 --seed 22/32/42`; fa/fb/fc `--reseed --seed
+   52/62/72` and no `--deal-seed`. Recovery line (`dry_recover.txt`, from a scratch copy of ra_s1's checkpoint as
+   shop19ra_s3, removed after): `next recover shop19ra_s3: --resume .../ppo_6056272_steps.zip ... --reseed --deal-seed 3
+   --seed 23`.
+7. Fresh prefixes: 48 manifests read with grep on the Mac (shop10_run ... shop17_run, shop18_work/run; the lineages'
+   shop08c, shop10v, shop12c/t, shop13c/l, shop18c/d/t). Seeds found: 1, 2 and 3 (15 each) and 11, 12 and 13 (shop18d).
+   No manifest has 51, 61, 71, 52, 62, 72, 53, 63 or 73 (`lineage_manifest_seeds.txt`). Afterwards, a separate grep
+   in `~/jru/wt_shop04` read shop03_s1-s3 and shop04c_s1-s3: seeds 1, 2 and 3, all with `seed_in_prefix: true`.
+   shop04c_s2 has one recovery. So the chain shop03 -> shop18 never used a fresh-prefix seed.
+8. 10-deal AO panel on 960000-960009 (never 950000) with shop19ra_s1 and shop19fa_s1: `shop19_check expected
+   --agents` wrote 2 agents and 4 cells. `validity --block smoke`: PASS, with 0 masked actions, dead ends and
+   truncations. `readout --block smoke` ran all its code paths and printed "NO CONFIRMATORY READING", "an empty cell:
+   no S", the per-copy means (14.600 and 14.500), the Obelisk lines and the diagnostics (`readout.txt`). The same
+   results checked as the reserved fresh block fail validity (exit 1, missing 950000.., extra 960000..). The
+   results.json (sha256 in `panel_smoke_results.sha256`) is kept outside the repository.
+9. Unit tests (Mac, py-rust023, final code): `tests/test_shop19.py` 33 passed. The full list in `pytest.txt` gave
+   94 passed, 11 skipped and 2 failed. The two failures are the known stale-count tests
+   (`test_shop10_registry::test_trained_version_registry`, `test_shop09_versioning::...covers_ov2_models`) and were
+   failing before this pass. The statistics tests cover unequal cells, t(12) = 2.17881, chi-square(12) 4.40379 and
+   23.33666, an empty cell, residual df 0, the deal part, the budget (ceil 44 at s = 0.25) and the Satterthwaite df.
+   The flag tests cover legacy argv equal to shop18c_s1's recorded manifest args, the prefix with and without
+   `--deal-seed`, and the resume guards including Sol r2's seed and prefix check. The lane tests run DRY for all 18
+   copies and a stub trainer for the fresh and recovery lines. The first scripted run of the list stopped at a
+   collection error: `test_run09_flags.py` imports the legacy engine, which is absent from that venv. It was dropped
+   and the list rerun by hand once.
+
+After the smoke, `shop19_check.py` gained the plan section 9 item 4 route line (budget above 12 copies per arm) and the
+FRESH HELPS wording. These are text only. `tests/test_shop19.py` was rerun at 7be302b8 and passed: 33 passed, with the
+new route assertion.
+
+## Not exercised by the smoke
+`pipeline.sh` itself, including its crash-restart branch; `verify-pins`; `expected --lanes` with shop18c/d; `agents`;
+panel-block validity with arm A; `record`. Unit tests not run: the other test files that import the trainer or
+`reevaluate.py` (test_native_F*, test_machine_and_launch, test_rs_*, test_run10_recipe, test_run09_flags,
+test_shop08_rule, test_shop09_native, test_shop_in_loop, test_shop10_lanes, test_wrapper_terminals and the rest of the
+19 that import reevaluate).
+
+## Not run
+No production. No clean-clone regression: `native/` and the observation code are unchanged.

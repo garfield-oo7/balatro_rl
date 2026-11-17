@@ -1,0 +1,8 @@
+runs/jackdaw_0.2.3+scoreapi.597d581/shop04c_s1/final.zip: OK
+runs/jackdaw_0.2.3+scoreapi.597d581/shop04c_s2/final.zip: OK
+runs/jackdaw_0.2.3+scoreapi.597d581/shop04c_s3/final.zip: OK
+runs/jackdaw_0.2.3/drift_states/s1.npz: OK
+runs/jackdaw_0.2.3/drift_states/s2.npz: OK
+runs/jackdaw_0.2.3/drift_states/s3.npz: OK
+Darwin arm64, 15 physical cores (15 threads), 24.0 GB total, 10.4 GB available -> 11 workers
+refuse: copy 2: a recovery was already attempted (runs/jackdaw_0.2.3+scoreapi.597d581/shop10v_s2.recovery_attempt: attempt 2026-11-13T17:55:47Z lane_pid 56887 checkpoint runs/jackdaw_0.2.3+scoreapi.597d581/shop10v_s2/ckpt/ppo_3052992_steps.zip milestone 3052992 num_timesteps 3052992 sha256 31b231d5853fea741d917ff3247b2f2c7805088d1125b90bc3da24168f105035 target 3105392 start 3002992 recoveries_before 0 complete_milestones 3052992); one recovery per copy, so the copy stops and the thread goes to the owner (plan section 6)

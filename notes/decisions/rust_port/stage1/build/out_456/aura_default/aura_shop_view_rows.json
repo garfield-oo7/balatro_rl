@@ -1,0 +1,13 @@
+{
+ "states": 246,
+ "auras_in_pack/1": 202,
+ "some_entry_past_n_rows": 0,
+ "all_entries_within_n_rows": 214,
+ "over_cap_py": 74,
+ "over_cap_rs": 80,
+ "over_cap_only_with_expansion": 6,
+ "entries_expanded": 2114,
+ "no_entry": 32,
+ "auras_in_pack/2": 12,
+ "max_last_aura_index": 24
+}

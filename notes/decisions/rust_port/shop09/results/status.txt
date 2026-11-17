@@ -1,0 +1,12 @@
+2026-11-13T08:06:23Z start mode=fresh pid=69489 head=70731034c563789c5d49a6204f8f245019d338c6
+2026-11-13T08:06:23Z step1 verify-manifest exit=0
+2026-11-13T08:06:23Z step1 expected_identities sha256=aa597138825dd71a6955d978fa7795779ed6028a9063f4c97cf53b48203ad333
+2026-11-13T08:06:23Z step1 digest=7d6e289596972040c4f5ca082a0321488bdee785b700c3f759ca685051e50357
+2026-11-13T08:32:15Z step2 panel exit=0
+2026-11-13T08:32:16Z step3 validity exit=0
+2026-11-13T08:32:17Z step4 results sha256=49e9ce1f57c80b3168aabeff855e7f16aa1be9679a16a1a2a2217af92d9ef3f6
+2026-11-13T08:32:19Z step4 record exit=0
+/Users/garfield007/jru/shop09_run/panel/results.json: OK
+2026-11-13T08:32:20Z step4 shasum-check exit=0
+2026-11-13T08:32:21Z step5 verdict exit=2 ESCALATE_TO_OWNER
+2026-11-13T08:32:21Z ALLDONE

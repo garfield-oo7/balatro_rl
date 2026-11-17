@@ -1,0 +1,9 @@
+AOS deal 930900: blinds 16 (AO 16), routed 24, labels 24, LH would change 15
+AOS deal 930901: blinds 10 (AO 10), routed 0, labels 0, LH would change 0
+AOS deal 930902: blinds 19 (AO 19), routed 43, labels 43, LH would change 34
+AOS deal 930903: blinds 17 (AO 17), routed 23, labels 23, LH would change 14
+AOS shop13c_s1+ov2: routed decisions over the deals 90
+LHK shop13c_s1+ov2: {"changed": 45, "decisions": 69, "disc_net_greedy": 8, "disc_net_kept": 8, "disc_replaced": 13, "forced_filtered": 0, "play": 53}; lh {"changed": 51, "decisions": 69, "face_down": 0, "games_changed": 3, "games_with_decisions": 3, "replaced": 69, "stepped_aside": 0}; blinds [14, 10, 19, 17]
+shadow labels deal 930900: n 24 labels 24 blinds 16 vs AOS row: equal
+shadow labels deal 930901: n 0 labels 0 blinds 10 vs AOS row: equal
+smoke arms check: PASS

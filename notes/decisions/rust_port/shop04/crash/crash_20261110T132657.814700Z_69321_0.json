@@ -1,0 +1,3936 @@
+{
+ "route": "native",
+ "source": "NativeVecEnv.step_wait",
+ "time_utc": "20261110T132657.811546Z",
+ "pid": 69321,
+ "exception": {
+  "type": "_native.IllegalActionError",
+  "message": "the consumable can't be used now"
+ },
+ "traceback": "Traceback (most recent call last):\n  File \"/Users/garfield007/jru/wt_launch/scripts/crash_capture.py\", line 167, in step_vec_captured\n    return vec.step(actions)\n           ~~~~~~~~^^^^^^^^^\n_native.IllegalActionError: the consumable can't be used now\n",
+ "candidates": [
+  4
+ ],
+ "reported_index": 4,
+ "note": "candidate = env whose (episode_count, step_count) did not move in the failed step; not a proven culprit. The vector raises the lowest failing index's error (py_vec.rs:54-56).",
+ "context": {},
+ "envs": [
+  {
+   "index": 0,
+   "pre": {
+    "action": 3,
+    "episode_count": 1229,
+    "step_count": 80,
+    "game_seed": "TRAIN2x0_1228",
+    "phase": "shop"
+   },
+   "now": {
+    "episode_count": 1229,
+    "step_count": 81
+   },
+   "candidate": false
+  },
+  {
+   "index": 1,
+   "pre": {
+    "action": 8,
+    "episode_count": 1248,
+    "step_count": 84,
+    "game_seed": "TRAIN2x1_1247",
+    "phase": "selecting_hand"
+   },
+   "now": {
+    "episode_count": 1248,
+    "step_count": 85
+   },
+   "candidate": false
+  },
+  {
+   "index": 2,
+   "pre": {
+    "action": 0,
+    "episode_count": 1238,
+    "step_count": 26,
+    "game_seed": "TRAIN2x2_1237",
+    "phase": "shop"
+   },
+   "now": {
+    "episode_count": 1238,
+    "step_count": 27
+   },
+   "candidate": false
+  },
+  {
+   "index": 3,
+   "pre": {
+    "action": 0,
+    "episode_count": 1237,
+    "step_count": 10,
+    "game_seed": "TRAIN2x3_1236",
+    "phase": "round_eval"
+   },
+   "now": {
+    "episode_count": 1237,
+    "step_count": 11
+   },
+   "candidate": false
+  },
+  {
+   "index": 4,
+   "pre": {
+    "action": 131,
+    "episode_count": 1221,
+    "step_count": 191,
+    "game_seed": "TRAIN2x4_1220",
+    "phase": "selecting_hand"
+   },
+   "now": {
+    "episode_count": 1221,
+    "step_count": 191
+   },
+   "candidate": true
+  }
+ ],
+ "detail": [
+  {
+   "index": 4,
+   "action": 131,
+   "game_seed": "TRAIN2x4_1220",
+   "phase": "selecting_hand",
+   "table_entry": [
+    11,
+    0,
+    [
+     1
+    ]
+   ],
+   "table_len": 160,
+   "mask_bit": true,
+   "mask_legal_count": 80,
+   "state_hash": "4fcc268eafb529966e53e41f92271269f2ad447741eb49196d95fca9882359b8",
+   "wrapper_state_pre": {
+    "base": {
+     "seed_prefix": "TRAIN2x4",
+     "episode_count": 1221,
+     "step_count": 191,
+     "game_seed": "TRAIN2x4_1220",
+     "np_rng": {
+      "state": "0x9b84b176a326010d10db551da28c97dc",
+      "inc": "0x2422da21591a8d02c94be043bd69356b",
+      "has_uint32": false,
+      "uinteger": 2886117979
+     },
+     "ep_max_ante": 8.0,
+     "ep_blinds": 23,
+     "episode_won": false,
+     "not_ported_count": 0,
+     "last_action_type": 9
+    },
+    "wrapper": {
+     "obs_compat": {
+      "rec": {
+       "blind_cols": [
+        16.194622039794922,
+        0.0,
+        0.0,
+        0.375,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+       ],
+       "blind_chips": 75000.0,
+       "chips": 83900.0,
+       "hands_left": 0,
+       "discards_left": 4,
+       "next_on_deck": "Boss",
+       "after_boss": false
+      },
+      "active": true,
+      "post_round": false,
+      "last_hand": {
+       "cols": [
+        16.609655380249023,
+        1.0,
+        0.0,
+        0.5,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+       ],
+       "blind_chips": 100000.0,
+       "on_deck": "Boss"
+      },
+      "prev": null,
+      "rr": null,
+      "rr_read": true
+     },
+     "memo": {
+      "value": 4
+     },
+     "scored": [
+      [
+       [
+        0
+       ],
+       [
+        16430,
+        16430
+       ]
+      ],
+      [
+       [
+        0,
+        1,
+        2,
+        3,
+        4
+       ],
+       [
+        16430,
+        16430
+       ]
+      ]
+     ],
+     "score_check": {
+      "checks": 66,
+      "matches": 66,
+      "mismatch_random": 0,
+      "mismatch_view": 0,
+      "mismatch_unexplained": 0
+     },
+     "run": {
+      "blinds": 23,
+      "max_ante": 8,
+      "prev_phase": "selecting_hand",
+      "won": false,
+      "agent_steps": 191,
+      "action_counts": [
+       [
+        "SelectBlind",
+        24
+       ],
+       [
+        "Discard",
+        19
+       ],
+       [
+        "PlayHand",
+        70
+       ],
+       [
+        "CashOut",
+        23
+       ],
+       [
+        "OpenBooster",
+        2
+       ],
+       [
+        "PickPackCard",
+        2
+       ],
+       [
+        "NextRound",
+        23
+       ],
+       [
+        "BuyCard",
+        8
+       ],
+       [
+        "Reroll",
+        14
+       ],
+       [
+        "SellJoker",
+        6
+       ]
+      ]
+     }
+    }
+   },
+   "wrapper_state_now": {
+    "base": {
+     "seed_prefix": "TRAIN2x4",
+     "episode_count": 1221,
+     "step_count": 191,
+     "game_seed": "TRAIN2x4_1220",
+     "np_rng": {
+      "state": "0x9b84b176a326010d10db551da28c97dc",
+      "inc": "0x2422da21591a8d02c94be043bd69356b",
+      "has_uint32": false,
+      "uinteger": 2886117979
+     },
+     "ep_max_ante": 8.0,
+     "ep_blinds": 23,
+     "episode_won": false,
+     "not_ported_count": 0,
+     "last_action_type": 9
+    },
+    "wrapper": {
+     "obs_compat": {
+      "rec": {
+       "blind_cols": [
+        16.194622039794922,
+        0.0,
+        0.0,
+        0.375,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+       ],
+       "blind_chips": 75000.0,
+       "chips": 83900.0,
+       "hands_left": 0,
+       "discards_left": 4,
+       "next_on_deck": "Boss",
+       "after_boss": false
+      },
+      "active": true,
+      "post_round": false,
+      "last_hand": {
+       "cols": [
+        16.609655380249023,
+        1.0,
+        0.0,
+        0.5,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+       ],
+       "blind_chips": 100000.0,
+       "on_deck": "Boss"
+      },
+      "prev": null,
+      "rr": null,
+      "rr_read": true
+     },
+     "memo": {
+      "value": 4
+     },
+     "scored": [
+      [
+       [
+        0
+       ],
+       [
+        16430,
+        16430
+       ]
+      ],
+      [
+       [
+        0,
+        1,
+        2,
+        3,
+        4
+       ],
+       [
+        16430,
+        16430
+       ]
+      ]
+     ],
+     "score_check": {
+      "checks": 66,
+      "matches": 66,
+      "mismatch_random": 0,
+      "mismatch_view": 0,
+      "mismatch_unexplained": 0
+     },
+     "run": {
+      "blinds": 23,
+      "max_ante": 8,
+      "prev_phase": "selecting_hand",
+      "won": false,
+      "agent_steps": 192,
+      "action_counts": [
+       [
+        "SelectBlind",
+        24
+       ],
+       [
+        "Discard",
+        19
+       ],
+       [
+        "PlayHand",
+        70
+       ],
+       [
+        "CashOut",
+        23
+       ],
+       [
+        "OpenBooster",
+        2
+       ],
+       [
+        "PickPackCard",
+        2
+       ],
+       [
+        "NextRound",
+        23
+       ],
+       [
+        "BuyCard",
+        8
+       ],
+       [
+        "Reroll",
+        14
+       ],
+       [
+        "SellJoker",
+        6
+       ],
+       [
+        "UseConsumable",
+        1
+       ]
+      ]
+     }
+    }
+   },
+   "snapshot": {
+    "areas": {
+     "consumables": [
+      {
+       "ability": {
+        "bonus": 0,
+        "d_size": 0,
+        "extra": null,
+        "extra_value": 0,
+        "forced_selection": null,
+        "h_dollars": 0,
+        "h_mult": 0,
+        "h_size": 0,
+        "h_x_mult": 0,
+        "hands_played_at_create": 37,
+        "mult": 0,
+        "p_dollars": 0,
+        "perma_bonus": 0,
+        "t_chips": 0,
+        "t_mult": 0,
+        "x_mult": 1
+       },
+       "added_to_deck": true,
+       "base": null,
+       "center": "c_tower",
+       "costs": {
+        "base_cost": 3,
+        "cost": 3,
+        "extra_cost": 0,
+        "sell_cost": 1
+       },
+       "debuff": false,
+       "edition": null,
+       "facing": "front",
+       "front": null,
+       "seal": null,
+       "sort_id": 120,
+       "stickers": {
+        "eternal": false,
+        "perish_tally": null,
+        "perishable": false,
+        "pinned": false,
+        "rental": false
+       }
+      },
+      {
+       "ability": {
+        "bonus": 0,
+        "d_size": 0,
+        "extra": null,
+        "extra_value": 0,
+        "forced_selection": null,
+        "h_dollars": 0,
+        "h_mult": 0,
+        "h_size": 0,
+        "h_x_mult": 0,
+        "hands_played_at_create": 39,
+        "mult": 0,
+        "p_dollars": 0,
+        "perma_bonus": 0,
+        "t_chips": 0,
+        "t_mult": 0,
+        "x_mult": 1
+       },
+       "added_to_deck": true,
+       "base": null,
+       "center": "c_justice",
+       "costs": {
+        "base_cost": 3,
+        "cost": 3,
+        "extra_cost": 0,
+        "sell_cost": 1
+       },
+       "debuff": false,
+       "edition": null,
+       "facing": "front",
+       "front": null,
+       "seal": null,
+       "sort_id": 128,
+       "stickers": {
+        "eternal": false,
+        "perish_tally": null,
+        "perishable": false,
+        "pinned": false,
+        "rental": false
+       }
+      }
+     ],
+     "deck": [
+      {
+       "ability": {
+        "bonus": 0,
+        "d_size": 0,
+        "extra": null,
+        "extra_value": 0,
+        "forced_selection": null,
+        "h_dollars": 0,
+        "h_mult": 0,
+        "h_size": 0,
+        "h_x_mult": 0,
+        "hands_played_at_create": 0,
+        "mult": 0,
+        "p_dollars": 0,
+        "perma_bonus": 0,
+        "t_chips": 0,
+        "t_mult": 0,
+        "x_mult": 1
+       },
+       "added_to_deck": false,
+       "base": {
+        "face_nominal": 0,
+        "id": 5,
+        "nominal": 5,
+        "original_value": "5",
+        "suit": "Diamonds",
+        "suit_nominal": 0.01,
+        "suit_nominal_original": 0.001,
+        "times_played": 3,
+        "value": "5"
+       },
+       "center": "c_base",
+       "costs": {
+        "base_cost": 1,
+        "cost": 1,
+        "extra_cost": 0,
+        "sell_cost": 1
+       },
+       "debuff": false,
+       "edition": null,
+       "facing": "front",
+       "front": "D_5",
+       "seal": null,
+       "sort_id": 17,
+       "stickers": {
+        "eternal": false,
+        "perish_tally": null,
+        "perishable": false,
+        "pinned": false,
+        "rental": false
+       }
+      },
+      {
+       "ability": {
+        "bonus": 0,
+        "d_size": 0,
+        "extra": null,
+        "extra_value": 0,
+        "forced_selection": null,
+        "h_dollars": 0,
+        "h_mult": 0,
+        "h_size": 0,
+        "h_x_mult": 0,
+        "hands_played_at_create": 0,
+        "mult": 0,
+        "p_dollars": 0,
+        "perma_bonus": 0,
+        "played_this_ante": true,
+        "t_chips": 0,
+        "t_mult": 0,
+        "x_mult": 1
+       },
+       "added_to_deck": false,
+       "base": {
+        "face_nominal": 0.4,
+        "id": 14,
+        "nominal": 11,
+        "original_value": "Ace",
+        "suit": "Clubs",
+        "suit_nominal": 0.02,
+        "suit_nominal_original": 0.002,
+        "times_played": 6,
+        "value": "Ace"
+       },
+       "center": "c_base",
+       "costs": {
+        "base_cost": 1,
+        "cost": 1,
+        "extra_cost": 0,
+        "sell_cost": 1
+       },
+       "debuff": false,
+       "edition": null,
+       "facing": "front",
+       "front": "C_A",
+       "seal": null,
+       "sort_id": 9,
+       "stickers": {
+        "eternal": false,
+        "perish_tally": null,
+        "perishable": false,
+        "pinned": false,
+        "rental": false
+       }
+      },
+      {
+       "ability": {
+        "bonus": 0,
+        "d_size": 0,
+        "extra": null,
+        "extra_value": 0,
+        "forced_selection": null,
+        "h_dollars": 0,
+        "h_mult": 0,
+        "h_size": 0,
+        "h_x_mult": 0,
+        "hands_played_at_create": 0,
+        "mult": 0,
+        "p_dollars": 0,
+        "perma_bonus": 0,
+        "t_chips": 0,
+        "t_mult": 0,
+        "x_mult": 1
+       },
+       "added_to_deck": false,
+       "base": {
+        "face_nominal": 0,
+        "id": 2,
+        "nominal": 2,
+        "original_value": "2",
+        "suit": "Clubs",
+        "suit_nominal": 0.02,
+        "suit_nominal_original": 0.002,
+        "times_played": 2,
+        "value": "2"
+       },
+       "center": "c_base",
+       "costs": {
+        "base_cost": 1,
+        "cost": 1,
+        "extra_cost": 0,
+        "sell_cost": 1
+       },
+       "debuff": false,
+       "edition": null,
+       "facing": "front",
+       "front": "C_2",
+       "seal": null,
+       "sort_id": 1,
+       "stickers": {
+        "eternal": false,
+        "perish_tally": null,
+        "perishable": false,
+        "pinned": false,
+        "rental": false
+       }
+      },
+      {
+       "ability": {
+        "bonus": 0,
+        "d_size": 0,
+        "extra": null,
+        "extra_value": 0,
+        "forced_selection": null,
+        "h_dollars": 0,
+        "h_mult": 0,
+        "h_size": 0,
+        "h_x_mult": 0,
+        "hands_played_at_create": 0,
+        "mult": 0,
+        "p_dollars": 0,
+        "perma_bonus": 0,
+        "played_this_ante": true,
+        "t_chips": 0,
+        "t_mult": 0,
+        "x_mult": 1
+       },
+       "added_to_deck": false,
+       "base": {
+        "face_nominal": 0.4,
+        "id": 14,
+        "nominal": 11,
+        "original_value": "Ace",
+        "suit": "Diamonds",
+        "suit_nominal": 0.01,
+        "suit_nominal_original": 0.001,
+        "times_played": 7,
+        "value": "Ace"
+       },
+       "center": "c_base",
+       "costs": {
+        "base_cost": 1,
+        "cost": 1,
+        "extra_cost": 0,
+        "sell_cost": 1
+       },
+       "debuff": false,
+       "edition": null,
+       "facing": "front",
+       "front": "D_A",
+       "seal": null,
+       "sort_id": 22,
+       "stickers": {
+        "eternal": false,
+        "perish_tally": null,
+        "perishable": false,
+        "pinned": false,
+        "rental": false
+       }
+      },
+      {
+       "ability": {
+        "bonus": 0,
+        "d_size": 0,
+        "extra": null,
+        "extra_value": 0,
+        "forced_selection": null,
+        "h_dollars": 0,
+        "h_mult": 0,
+        "h_size": 0,
+        "h_x_mult": 0,
+        "hands_played_at_create": 0,
+        "mult": 0,
+        "p_dollars": 0,
+        "perma_bonus": 0,
+        "played_this_ante": true,
+        "t_chips": 0,
+        "t_mult": 0,
+        "x_mult": 1
+       },
+       "added_to_deck": false,
+       "base": {
+        "face_nominal": 0,
+        "id": 7,
+        "nominal": 7,
+        "original_value": "7",
+        "suit": "Clubs",
+        "suit_nominal": 0.02,
+        "suit_nominal_original": 0.002,
+        "times_played": 5,
+        "value": "7"
+       },
+       "center": "c_base",
+       "costs": {
+        "base_cost": 1,
+        "cost": 1,
+        "extra_cost": 0,
+        "sell_cost": 1
+       },
+       "debuff": false,
+       "edition": null,
+       "facing": "front",
+       "front": "C_7",
+       "seal": null,
+       "sort_id": 6,
+       "stickers": {
+        "eternal": false,
+        "perish_tally": null,
+        "perishable": false,
+        "pinned": false,
+        "rental": false
+       }
+      },
+      {
+       "ability": {
+        "bonus": 0,
+        "d_size": 0,
+        "extra": null,
+        "extra_value": 0,
+        "forced_selection": null,
+        "h_dollars": 0,
+        "h_mult": 0,
+        "h_size": 0,
+        "h_x_mult": 0,
+        "hands_played_at_create": 0,
+        "mult": 0,
+        "p_dollars": 0,
+        "perma_bonus": 0,
+        "t_chips": 0,
+        "t_mult": 0,
+        "x_mult": 1
+       },
+       "added_to_deck": false,
+       "base": {
+        "face_nominal": 0,
+        "id": 9,
+        "nominal": 9,
+        "original_value": "9",
+        "suit": "Diamonds",
+        "suit_nominal": 0.01,
+        "suit_nominal_original": 0.001,
+        "times_played": 4,
+        "value": "9"
+       },
+       "center": "c_base",
+       "costs": {
+        "base_cost": 1,
+        "cost": 1,
+        "extra_cost": 0,
+        "sell_cost": 1
+       },
+       "debuff": false,
+       "edition": null,
+       "facing": "front",
+       "front": "D_9",
+       "seal": null,
+       "sort_id": 21,
+       "stickers": {
+        "eternal": false,
+        "perish_tally": null,
+        "perishable": false,
+        "pinned": false,
+        "rental": false
+       }
+      },
+      {
+       "ability": {
+        "bonus": 0,
+        "d_size": 0,
+        "extra": null,
+        "extra_value": 0,
+        "forced_selection": null,
+        "h_dollars": 0,
+        "h_mult": 0,
+        "h_size": 0,
+        "h_x_mult": 0,
+        "hands_played_at_create": 0,
+        "mult": 0,
+        "p_dollars": 0,
+        "perma_bonus": 0,
+        "played_this_ante": true,
+        "t_chips": 0,
+        "t_mult": 0,
+        "x_mult": 1
+       },
+       "added_to_deck": false,
+       "base": {
+        "face_nominal": 0.4,
+        "id": 14,
+        "nominal": 11,
+        "original_value": "Ace",
+        "suit": "Spades",
+        "suit_nominal": 0.04,
+        "suit_nominal_original": 0.004,
+        "times_played": 2,
+        "value": "Ace"
+       },
+       "center": "c_base",
+       "costs": {
+        "base_cost": 1,
+        "cost": 1,
+        "extra_cost": 0,
+        "sell_cost": 1
+       },
+       "debuff": false,
+       "edition": null,
+       "facing": "front",
+       "front": "S_A",
+       "seal": null,
+       "sort_id": 48,
+       "stickers": {
+        "eternal": false,
+        "perish_tally": null,
+        "perishable": false,
+        "pinned": false,
+        "rental": false
+       }
+      },
+      {
+       "ability": {
+        "bonus": 0,
+        "d_size": 0,
+        "extra": null,
+        "extra_value": 0,
+        "forced_selection": null,
+        "h_dollars": 0,
+        "h_mult": 0,
+        "h_size": 0,
+        "h_x_mult": 0,
+        "hands_played_at_create": 0,
+        "mult": 0,
+        "p_dollars": 0,
+        "perma_bonus": 0,
+        "t_chips": 0,
+        "t_mult": 0,
+        "x_mult": 1
+       },
+       "added_to_deck": false,
+       "base": {
+        "face_nominal": 0,
+        "id": 4,
+        "nominal": 4,
+        "original_value": "4",
+        "suit": "Clubs",
+        "suit_nominal": 0.02,
+        "suit_nominal_original": 0.002,
+        "times_played": 3,
+        "value": "4"
+       },
+       "center": "c_base",
+       "costs": {
+        "base_cost": 1,
+        "cost": 1,
+        "extra_cost": 0,
+        "sell_cost": 1
+       },
+       "debuff": false,
+       "edition": null,
+       "facing": "front",
+       "front": "C_4",
+       "seal": null,
+       "sort_id": 3,
+       "stickers": {
+        "eternal": false,
+        "perish_tally": null,
+        "perishable": false,
+        "pinned": false,
+        "rental": false
+       }
+      },
+      {
+       "ability": {
+        "bonus": 0,
+        "d_size": 0,
+        "extra": null,
+        "extra_value": 0,
+        "forced_selection": null,
+        "h_dollars": 0,
+        "h_mult": 0,
+        "h_size": 0,
+        "h_x_mult": 0,
+        "hands_played_at_create": 0,
+        "mult": 0,
+        "p_dollars": 0,
+        "perma_bonus": 0,
+        "played_this_ante": true,
+        "t_chips": 0,
+        "t_mult": 0,
+        "x_mult": 1
+       },
+       "added_to_deck": false,
+       "base": {
+        "face_nominal": 0,
+        "id": 8,
+        "nominal": 8,
+        "original_value": "8",
+        "suit": "Spades",
+        "suit_nominal": 0.04,
+        "suit_nominal_original": 0.004,
+        "times_played": 3,
+        "value": "8"
+       },
+       "center": "c_base",
+       "costs": {
+        "base_cost": 1,
+        "cost": 1,
+        "extra_cost": 0,
+        "sell_cost": 1
+       },
+       "debuff": false,
+       "edition": null,
+       "facing": "front",
+       "front": "S_8",
+       "seal": null,
+       "sort_id": 46,
+       "stickers": {
+        "eternal": false,
+        "perish_tally": null,
+        "perishable": false,
+        "pinned": false,
+        "rental": false
+       }
+      },
+      {
+       "ability": {
+        "bonus": 0,
+        "d_size": 0,
+        "extra": null,
+        "extra_value": 0,
+        "forced_selection": null,
+        "h_dollars": 0,
+        "h_mult": 0,
+        "h_size": 0,
+        "h_x_mult": 0,
+        "hands_played_at_create": 0,
+        "mult": 0,
+        "p_dollars": 0,
+        "perma_bonus": 0,
+        "t_chips": 0,
+        "t_mult": 0,
+        "x_mult": 1
+       },
+       "added_to_deck": false,
+       "base": {
+        "face_nominal": 0,
+        "id": 6,
+        "nominal": 6,
+        "original_value": "6",
+        "suit": "Clubs",
+        "suit_nominal": 0.02,
+        "suit_nominal_original": 0.002,
+        "times_played": 0,
+        "value": "6"
+       },
+       "center": "c_base",
+       "costs": {
+        "base_cost": 1,
+        "cost": 1,
+        "extra_cost": 0,
+        "sell_cost": 1
+       },
+       "debuff": false,
+       "edition": null,
+       "facing": "front",
+       "front": "C_6",
+       "seal": null,
+       "sort_id": 5,
+       "stickers": {
+        "eternal": false,
+        "perish_tally": null,
+        "perishable": false,
+        "pinned": false,
+        "rental": false
+       }
+      },
+      {
+       "ability": {
+        "bonus": 0,
+        "d_size": 0,
+        "extra": null,
+        "extra_value": 0,
+        "forced_selection": null,
+        "h_dollars": 0,
+        "h_mult": 0,
+        "h_size": 0,
+        "h_x_mult": 0,
+        "hands_played_at_create": 0,
+        "mult": 0,
+        "p_dollars": 0,
+        "perma_bonus": 0,
+        "t_chips": 0,
+        "t_mult": 0,
+        "x_mult": 1
+       },
+       "added_to_deck": false,
+       "base": {
+        "face_nominal": 0,
+        "id": 3,
+        "nominal": 3,
+        "original_value": "3",
+        "suit": "Clubs",
+        "suit_nominal": 0.02,
+        "suit_nominal_original": 0.002,
+        "times_played": 5,
+        "value": "3"
+       },
+       "center": "c_base",
+       "costs": {
+        "base_cost": 1,
+        "cost": 1,
+        "extra_cost": 0,
+        "sell_cost": 1
+       },
+       "debuff": false,
+       "edition": null,
+       "facing": "front",
+       "front": "C_3",
+       "seal": null,
+       "sort_id": 2,
+       "stickers": {
+        "eternal": false,
+        "perish_tally": null,
+        "perishable": false,
+        "pinned": false,
+        "rental": false
+       }
+      },
+      {
+       "ability": {
+        "bonus": 0,
+        "d_size": 0,
+        "extra": null,
+        "extra_value": 0,
+        "forced_selection": null,
+        "h_dollars": 0,
+        "h_mult": 0,
+        "h_size": 0,
+        "h_x_mult": 0,
+        "hands_played_at_create": 0,
+        "mult": 0,
+        "p_dollars": 0,
+        "perma_bonus": 0,
+        "played_this_ante": true,
+        "t_chips": 0,
+        "t_mult": 0,
+        "x_mult": 1
+       },
+       "added_to_deck": false,
+       "base": {
+        "face_nominal": 0.3,
+        "id": 13,
+        "nominal": 10,
+        "original_value": "King",
+        "suit": "Clubs",
+        "suit_nominal": 0.02,
+        "suit_nominal_original": 0.002,
+        "times_played": 3,
+        "value": "King"
+       },
+       "center": "c_base",
+       "costs": {
+        "base_cost": 1,
+        "cost": 1,
+        "extra_cost": 0,
+        "sell_cost": 1
+       },
+       "debuff": false,
+       "edition": null,
+       "facing": "front",
+       "front": "C_K",
+       "seal": null,
+       "sort_id": 11,
+       "stickers": {
+        "eternal": false,
+        "perish_tally": null,
+        "perishable": false,
+        "pinned": false,
+        "rental": false
+       }
+      },
+      {
+       "ability": {
+        "bonus": 0,
+        "d_size": 0,
+        "extra": null,
+        "extra_value": 0,
+        "forced_selection": null,
+        "h_dollars": 0,
+        "h_mult": 0,
+        "h_size": 0,
+        "h_x_mult": 0,
+        "hands_played_at_create": 0,
+        "mult": 0,
+        "p_dollars": 0,
+        "perma_bonus": 0,
+        "t_chips": 0,
+        "t_mult": 0,
+        "x_mult": 1
+       },
+       "added_to_deck": false,
+       "base": {
+        "face_nominal": 0,
+        "id": 2,
+        "nominal": 2,
+        "original_value": "2",
+        "suit": "Spades",
+        "suit_nominal": 0.04,
+        "suit_nominal_original": 0.004,
+        "times_played": 1,
+        "value": "2"
+       },
+       "center": "c_base",
+       "costs": {
+        "base_cost": 1,
+        "cost": 1,
+        "extra_cost": 0,
+        "sell_cost": 1
+       },
+       "debuff": false,
+       "edition": null,
+       "facing": "front",
+       "front": "S_2",
+       "seal": null,
+       "sort_id": 40,
+       "stickers": {
+        "eternal": false,
+        "perish_tally": null,
+        "perishable": false,
+        "pinned": false,
+        "rental": false
+       }
+      },
+      {
+       "ability": {
+        "bonus": 0,
+        "d_size": 0,
+        "extra": null,
+        "extra_value": 0,
+        "forced_selection": null,
+        "h_dollars": 0,
+        "h_mult": 0,
+        "h_size": 0,
+        "h_x_mult": 0,
+        "hands_played_at_create": 0,
+        "mult": 0,
+        "p_dollars": 0,
+        "perma_bonus": 0,
+        "played_this_ante": true,
+        "t_chips": 0,
+        "t_mult": 0,
+        "x_mult": 1
+       },
+       "added_to_deck": false,
+       "base": {
+        "face_nominal": 0.1,
+        "id": 11,
+        "nominal": 10,
+        "original_value": "Jack",
+        "suit": "Clubs",
+        "suit_nominal": 0.02,
+        "suit_nominal_original": 0.002,
+        "times_played": 4,
+        "value": "Jack"
+       },
+       "center": "c_base",
+       "costs": {
+        "base_cost": 1,
+        "cost": 1,
+        "extra_cost": 0,
+        "sell_cost": 1
+       },
+       "debuff": false,
+       "edition": null,
+       "facing": "front",
+       "front": "C_J",
+       "seal": null,
+       "sort_id": 10,
+       "stickers": {
+        "eternal": false,
+        "perish_tally": null,
+        "perishable": false,
+        "pinned": false,
+        "rental": false
+       }
+      },
+      {
+       "ability": {
+        "bonus": 0,
+        "d_size": 0,
+        "extra": null,
+        "extra_value": 0,
+        "forced_selection": null,
+        "h_dollars": 0,
+        "h_mult": 0,
+        "h_size": 0,
+        "h_x_mult": 0,
+        "hands_played_at_create": 0,
+        "mult": 0,
+        "p_dollars": 0,
+        "perma_bonus": 0,
+        "t_chips": 0,
+        "t_mult": 0,
+        "x_mult": 1
+       },
+       "added_to_deck": false,
+       "base": {
+        "face_nominal": 0,
+        "id": 6,
+        "nominal": 6,
+        "original_value": "6",
+        "suit": "Spades",
+        "suit_nominal": 0.04,
+        "suit_nominal_original": 0.004,
+        "times_played": 1,
+        "value": "6"
+       },
+       "center": "c_base",
+       "costs": {
+        "base_cost": 1,
+        "cost": 1,
+        "extra_cost": 0,
+        "sell_cost": 1
+       },
+       "debuff": false,
+       "edition": null,
+       "facing": "front",
+       "front": "S_6",
+       "seal": null,
+       "sort_id": 44,
+       "stickers": {
+        "eternal": false,
+        "perish_tally": null,
+        "perishable": false,
+        "pinned": false,
+        "rental": false
+       }
+      },
+      {
+       "ability": {
+        "bonus": 0,
+        "d_size": 0,
+        "extra": null,
+        "extra_value": 0,
+        "forced_selection": null,
+        "h_dollars": 0,
+        "h_mult": 0,
+        "h_size": 0,
+        "h_x_mult": 0,
+        "hands_played_at_create": 0,
+        "mult": 0,
+        "p_dollars": 0,
+        "perma_bonus": 0,
+        "played_this_ante": true,
+        "t_chips": 0,
+        "t_mult": 0,
+        "x_mult": 1
+       },
+       "added_to_deck": false,
+       "base": {
+        "face_nominal": 0,
+        "id": 9,
+        "nominal": 9,
+        "original_value": "9",
+        "suit": "Hearts",
+        "suit_nominal": 0.03,
+        "suit_nominal_original": 0.003,
+        "times_played": 7,
+        "value": "9"
+       },
+       "center": "c_base",
+       "costs": {
+        "base_cost": 1,
+        "cost": 1,
+        "extra_cost": 0,
+        "sell_cost": 1
+       },
+       "debuff": false,
+       "edition": null,
+       "facing": "front",
+       "front": "H_9",
+       "seal": null,
+       "sort_id": 34,
+       "stickers": {
+        "eternal": false,
+        "perish_tally": null,
+        "perishable": false,
+        "pinned": false,
+        "rental": false
+       }
+      },
+      {
+       "ability": {
+        "bonus": 0,
+        "d_size": 0,
+        "extra": null,
+        "extra_value": 0,
+        "forced_selection": null,
+        "h_dollars": 0,
+        "h_mult": 0,
+        "h_size": 0,
+        "h_x_mult": 0,
+        "hands_played_at_create": 0,
+        "mult": 0,
+        "p_dollars": 0,
+        "perma_bonus": 0,
+        "played_this_ante": true,
+        "t_chips": 0,
+        "t_mult": 0,
+        "x_mult": 1
+       },
+       "added_to_deck": false,
+       "base": {
+        "face_nominal": 0.2,
+        "id": 12,
+        "nominal": 10,
+        "original_value": "Queen",
+        "suit": "Spades",
+        "suit_nominal": 0.04,
+        "suit_nominal_original": 0.004,
+        "times_played": 6,
+        "value": "Queen"
+       },
+       "center": "c_base",
+       "costs": {
+        "base_cost": 1,
+        "cost": 1,
+        "extra_cost": 0,
+        "sell_cost": 1
+       },
+       "debuff": false,
+       "edition": null,
+       "facing": "front",
+       "front": "S_Q",
+       "seal": null,
+       "sort_id": 51,
+       "stickers": {
+        "eternal": false,
+        "perish_tally": null,
+        "perishable": false,
+        "pinned": false,
+        "rental": false
+       }
+      },
+      {
+       "ability": {
+        "bonus": 0,
+        "d_size": 0,
+        "extra": null,
+        "extra_value": 0,
+        "forced_selection": null,
+        "h_dollars": 0,
+        "h_mult": 0,
+        "h_size": 0,
+        "h_x_mult": 0,
+        "hands_played_at_create": 0,
+        "mult": 0,
+        "p_dollars": 0,
+        "perma_bonus": 0,
+        "t_chips": 0,
+        "t_mult": 0,
+        "x_mult": 1
+       },
+       "added_to_deck": false,
+       "base": {
+        "face_nominal": 0,
+        "id": 4,
+        "nominal": 4,
+        "original_value": "4",
+        "suit": "Diamonds",
+        "suit_nominal": 0.01,
+        "suit_nominal_original": 0.001,
+        "times_played": 3,
+        "value": "4"
+       },
+       "center": "c_base",
+       "costs": {
+        "base_cost": 1,
+        "cost": 1,
+        "extra_cost": 0,
+        "sell_cost": 1
+       },
+       "debuff": false,
+       "edition": null,
+       "facing": "front",
+       "front": "D_4",
+       "seal": null,
+       "sort_id": 16,
+       "stickers": {
+        "eternal": false,
+        "perish_tally": null,
+        "perishable": false,
+        "pinned": false,
+        "rental": false
+       }
+      },
+      {
+       "ability": {
+        "bonus": 0,
+        "d_size": 0,
+        "extra": null,
+        "extra_value": 0,
+        "forced_selection": null,
+        "h_dollars": 0,
+        "h_mult": 0,
+        "h_size": 0,
+        "h_x_mult": 0,
+        "hands_played_at_create": 0,
+        "mult": 0,
+        "p_dollars": 0,
+        "perma_bonus": 0,
+        "played_this_ante": true,
+        "t_chips": 0,
+        "t_mult": 0,
+        "x_mult": 1
+       },
+       "added_to_deck": false,
+       "base": {
+        "face_nominal": 0,
+        "id": 5,
+        "nominal": 5,
+        "original_value": "5",
+        "suit": "Clubs",
+        "suit_nominal": 0.02,
+        "suit_nominal_original": 0.002,
+        "times_played": 4,
+        "value": "5"
+       },
+       "center": "c_base",
+       "costs": {
+        "base_cost": 1,
+        "cost": 1,
+        "extra_cost": 0,
+        "sell_cost": 1
+       },
+       "debuff": false,
+       "edition": null,
+       "facing": "front",
+       "front": "C_5",
+       "seal": null,
+       "sort_id": 4,
+       "stickers": {
+        "eternal": false,
+        "perish_tally": null,
+        "perishable": false,
+        "pinned": false,
+        "rental": false
+       }
+      },
+      {
+       "ability": {
+        "bonus": 0,
+        "d_size": 0,
+        "extra": null,
+        "extra_value": 0,
+        "forced_selection": null,
+        "h_dollars": 0,
+        "h_mult": 0,
+        "h_size": 0,
+        "h_x_mult": 0,
+        "hands_played_at_create": 0,
+        "mult": 0,
+        "p_dollars": 0,
+        "perma_bonus": 0,
+        "t_chips": 0,
+        "t_mult": 0,
+        "x_mult": 1
+       },
+       "added_to_deck": false,
+       "base": {
+        "face_nominal": 0,
+        "id": 3,
+        "nominal": 3,
+        "original_value": "3",
+        "suit": "Diamonds",
+        "suit_nominal": 0.01,
+        "suit_nominal_original": 0.001,
+        "times_played": 3,
+        "value": "3"
+       },
+       "center": "c_base",
+       "costs": {
+        "base_cost": 1,
+        "cost": 1,
+        "extra_cost": 0,
+        "sell_cost": 1
+       },
+       "debuff": false,
+       "edition": null,
+       "facing": "front",
+       "front": "D_3",
+       "seal": null,
+       "sort_id": 15,
+       "stickers": {
+        "eternal": false,
+        "perish_tally": null,
+        "perishable": false,
+        "pinned": false,
+        "rental": false
+       }
+      },
+      {
+       "ability": {
+        "bonus": 0,
+        "d_size": 0,
+        "extra": null,
+        "extra_value": 0,
+        "forced_selection": null,
+        "h_dollars": 0,
+        "h_mult": 0,
+        "h_size": 0,
+        "h_x_mult": 0,
+        "hands_played_at_create": 0,
+        "mult": 0,
+        "p_dollars": 0,
+        "perma_bonus": 0,
+        "t_chips": 0,
+        "t_mult": 0,
+        "x_mult": 1
+       },
+       "added_to_deck": false,
+       "base": {
+        "face_nominal": 0.2,
+        "id": 12,
+        "nominal": 10,
+        "original_value": "Queen",
+        "suit": "Diamonds",
+        "suit_nominal": 0.01,
+        "suit_nominal_original": 0.001,
+        "times_played": 4,
+        "value": "Queen"
+       },
+       "center": "c_base",
+       "costs": {
+        "base_cost": 1,
+        "cost": 1,
+        "extra_cost": 0,
+        "sell_cost": 1
+       },
+       "debuff": false,
+       "edition": null,
+       "facing": "front",
+       "front": "D_Q",
+       "seal": null,
+       "sort_id": 25,
+       "stickers": {
+        "eternal": false,
+        "perish_tally": null,
+        "perishable": false,
+        "pinned": false,
+        "rental": false
+       }
+      },
+      {
+       "ability": {
+        "bonus": 0,
+        "d_size": 0,
+        "extra": null,
+        "extra_value": 0,
+        "forced_selection": null,
+        "h_dollars": 0,
+        "h_mult": 0,
+        "h_size": 0,
+        "h_x_mult": 0,
+        "hands_played_at_create": 0,
+        "mult": 0,
+        "p_dollars": 0,
+        "perma_bonus": 0,
+        "t_chips": 0,
+        "t_mult": 0,
+        "x_mult": 1
+       },
+       "added_to_deck": false,
+       "base": {
+        "face_nominal": 0.3,
+        "id": 13,
+        "nominal": 10,
+        "original_value": "King",
+        "suit": "Diamonds",
+        "suit_nominal": 0.01,
+        "suit_nominal_original": 0.001,
+        "times_played": 4,
+        "value": "King"
+       },
+       "center": "c_base",
+       "costs": {
+        "base_cost": 1,
+        "cost": 1,
+        "extra_cost": 0,
+        "sell_cost": 1
+       },
+       "debuff": false,
+       "edition": null,
+       "facing": "front",
+       "front": "D_K",
+       "seal": null,
+       "sort_id": 24,
+       "stickers": {
+        "eternal": false,
+        "perish_tally": null,
+        "perishable": false,
+        "pinned": false,
+        "rental": false
+       }
+      },
+      {
+       "ability": {
+        "bonus": 0,
+        "d_size": 0,
+        "extra": null,
+        "extra_value": 0,
+        "forced_selection": null,
+        "h_dollars": 0,
+        "h_mult": 0,
+        "h_size": 0,
+        "h_x_mult": 0,
+        "hands_played_at_create": 0,
+        "mult": 0,
+        "p_dollars": 0,
+        "perma_bonus": 0,
+        "played_this_ante": true,
+        "t_chips": 0,
+        "t_mult": 0,
+        "x_mult": 1
+       },
+       "added_to_deck": false,
+       "base": {
+        "face_nominal": 0,
+        "id": 4,
+        "nominal": 4,
+        "original_value": "4",
+        "suit": "Hearts",
+        "suit_nominal": 0.03,
+        "suit_nominal_original": 0.003,
+        "times_played": 3,
+        "value": "4"
+       },
+       "center": "c_base",
+       "costs": {
+        "base_cost": 1,
+        "cost": 1,
+        "extra_cost": 0,
+        "sell_cost": 1
+       },
+       "debuff": false,
+       "edition": null,
+       "facing": "front",
+       "front": "H_4",
+       "seal": null,
+       "sort_id": 29,
+       "stickers": {
+        "eternal": false,
+        "perish_tally": null,
+        "perishable": false,
+        "pinned": false,
+        "rental": false
+       }
+      },
+      {
+       "ability": {
+        "bonus": 0,
+        "d_size": 0,
+        "extra": null,
+        "extra_value": 0,
+        "forced_selection": null,
+        "h_dollars": 0,
+        "h_mult": 0,
+        "h_size": 0,
+        "h_x_mult": 0,
+        "hands_played_at_create": 0,
+        "mult": 0,
+        "p_dollars": 0,
+        "perma_bonus": 0,
+        "played_this_ante": true,
+        "t_chips": 0,
+        "t_mult": 0,
+        "x_mult": 1
+       },
+       "added_to_deck": false,
+       "base": {
+        "face_nominal": 0,
+        "id": 10,
+        "nominal": 10,
+        "original_value": "10",
+        "suit": "Diamonds",
+        "suit_nominal": 0.01,
+        "suit_nominal_original": 0.001,
+        "times_played": 3,
+        "value": "10"
+       },
+       "center": "c_base",
+       "costs": {
+        "base_cost": 1,
+        "cost": 1,
+        "extra_cost": 0,
+        "sell_cost": 1
+       },
+       "debuff": false,
+       "edition": null,
+       "facing": "front",
+       "front": "D_T",
+       "seal": null,
+       "sort_id": 26,
+       "stickers": {
+        "eternal": false,
+        "perish_tally": null,
+        "perishable": false,
+        "pinned": false,
+        "rental": false
+       }
+      },
+      {
+       "ability": {
+        "bonus": 0,
+        "d_size": 0,
+        "extra": null,
+        "extra_value": 0,
+        "forced_selection": null,
+        "h_dollars": 0,
+        "h_mult": 0,
+        "h_size": 0,
+        "h_x_mult": 0,
+        "hands_played_at_create": 0,
+        "mult": 0,
+        "p_dollars": 0,
+        "perma_bonus": 0,
+        "played_this_ante": true,
+        "t_chips": 0,
+        "t_mult": 0,
+        "x_mult": 1
+       },
+       "added_to_deck": false,
+       "base": {
+        "face_nominal": 0,
+        "id": 7,
+        "nominal": 7,
+        "original_value": "7",
+        "suit": "Spades",
+        "suit_nominal": 0.04,
+        "suit_nominal_original": 0.004,
+        "times_played": 6,
+        "value": "7"
+       },
+       "center": "c_base",
+       "costs": {
+        "base_cost": 1,
+        "cost": 1,
+        "extra_cost": 0,
+        "sell_cost": 1
+       },
+       "debuff": false,
+       "edition": null,
+       "facing": "front",
+       "front": "S_7",
+       "seal": null,
+       "sort_id": 45,
+       "stickers": {
+        "eternal": false,
+        "perish_tally": null,
+        "perishable": false,
+        "pinned": false,
+        "rental": false
+       }
+      },
+      {
+       "ability": {
+        "bonus": 0,
+        "d_size": 0,
+        "extra": null,
+        "extra_value": 0,
+        "forced_selection": null,
+        "h_dollars": 0,
+        "h_mult": 0,
+        "h_size": 0,
+        "h_x_mult": 0,
+        "hands_played_at_create": 0,
+        "mult": 0,
+        "p_dollars": 0,
+        "perma_bonus": 0,
+        "t_chips": 0,
+        "t_mult": 0,
+        "x_mult": 1
+       },
+       "added_to_deck": false,
+       "base": {
+        "face_nominal": 0,
+        "id": 10,
+        "nominal": 10,
+        "original_value": "10",
+        "suit": "Hearts",
+        "suit_nominal": 0.03,
+        "suit_nominal_original": 0.003,
+        "times_played": 3,
+        "value": "10"
+       },
+       "center": "c_base",
+       "costs": {
+        "base_cost": 1,
+        "cost": 1,
+        "extra_cost": 0,
+        "sell_cost": 1
+       },
+       "debuff": false,
+       "edition": null,
+       "facing": "front",
+       "front": "H_T",
+       "seal": null,
+       "sort_id": 39,
+       "stickers": {
+        "eternal": false,
+        "perish_tally": null,
+        "perishable": false,
+        "pinned": false,
+        "rental": false
+       }
+      },
+      {
+       "ability": {
+        "bonus": 0,
+        "d_size": 0,
+        "extra": null,
+        "extra_value": 0,
+        "forced_selection": null,
+        "h_dollars": 0,
+        "h_mult": 0,
+        "h_size": 0,
+        "h_x_mult": 0,
+        "hands_played_at_create": 0,
+        "mult": 0,
+        "p_dollars": 0,
+        "perma_bonus": 0,
+        "played_this_ante": true,
+        "t_chips": 0,
+        "t_mult": 0,
+        "x_mult": 1
+       },
+       "added_to_deck": false,
+       "base": {
+        "face_nominal": 0,
+        "id": 8,
+        "nominal": 8,
+        "original_value": "8",
+        "suit": "Diamonds",
+        "suit_nominal": 0.01,
+        "suit_nominal_original": 0.001,
+        "times_played": 6,
+        "value": "8"
+       },
+       "center": "c_base",
+       "costs": {
+        "base_cost": 1,
+        "cost": 1,
+        "extra_cost": 0,
+        "sell_cost": 1
+       },
+       "debuff": false,
+       "edition": null,
+       "facing": "front",
+       "front": "D_8",
+       "seal": null,
+       "sort_id": 20,
+       "stickers": {
+        "eternal": false,
+        "perish_tally": null,
+        "perishable": false,
+        "pinned": false,
+        "rental": false
+       }
+      },
+      {
+       "ability": {
+        "bonus": 0,
+        "d_size": 0,
+        "extra": null,
+        "extra_value": 0,
+        "forced_selection": null,
+        "h_dollars": 0,
+        "h_mult": 0,
+        "h_size": 0,
+        "h_x_mult": 0,
+        "hands_played_at_create": 0,
+        "mult": 0,
+        "p_dollars": 0,
+        "perma_bonus": 0,
+        "played_this_ante": true,
+        "t_chips": 0,
+        "t_mult": 0,
+        "x_mult": 1
+       },
+       "added_to_deck": false,
+       "base": {
+        "face_nominal": 0,
+        "id": 6,
+        "nominal": 6,
+        "original_value": "6",
+        "suit": "Diamonds",
+        "suit_nominal": 0.01,
+        "suit_nominal_original": 0.001,
+        "times_played": 2,
+        "value": "6"
+       },
+       "center": "c_base",
+       "costs": {
+        "base_cost": 1,
+        "cost": 1,
+        "extra_cost": 0,
+        "sell_cost": 1
+       },
+       "debuff": false,
+       "edition": null,
+       "facing": "front",
+       "front": "D_6",
+       "seal": null,
+       "sort_id": 18,
+       "stickers": {
+        "eternal": false,
+        "perish_tally": null,
+        "perishable": false,
+        "pinned": false,
+        "rental": false
+       }
+      },
+      {
+       "ability": {
+        "bonus": 0,
+        "d_size": 0,
+        "extra": null,
+        "extra_value": 0,
+        "forced_selection": null,
+        "h_dollars": 0,
+        "h_mult": 0,
+        "h_size": 0,
+        "h_x_mult": 0,
+        "hands_played_at_create": 0,
+        "mult": 0,
+        "p_dollars": 0,
+        "perma_bonus": 0,
+        "played_this_ante": true,
+        "t_chips": 0,
+        "t_mult": 0,
+        "x_mult": 1
+       },
+       "added_to_deck": false,
+       "base": {
+        "face_nominal": 0,
+        "id": 8,
+        "nominal": 8,
+        "original_value": "8",
+        "suit": "Hearts",
+        "suit_nominal": 0.03,
+        "suit_nominal_original": 0.003,
+        "times_played": 6,
+        "value": "8"
+       },
+       "center": "c_base",
+       "costs": {
+        "base_cost": 1,
+        "cost": 1,
+        "extra_cost": 0,
+        "sell_cost": 1
+       },
+       "debuff": false,
+       "edition": null,
+       "facing": "front",
+       "front": "H_8",
+       "seal": null,
+       "sort_id": 33,
+       "stickers": {
+        "eternal": false,
+        "perish_tally": null,
+        "perishable": false,
+        "pinned": false,
+        "rental": false
+       }
+      },
+      {
+       "ability": {
+        "bonus": 0,
+        "d_size": 0,
+        "extra": null,
+        "extra_value": 0,
+        "forced_selection": null,
+        "h_dollars": 0,
+        "h_mult": 0,
+        "h_size": 0,
+        "h_x_mult": 0,
+        "hands_played_at_create": 0,
+        "mult": 0,
+        "p_dollars": 0,
+        "perma_bonus": 0,
+        "played_this_ante": true,
+        "t_chips": 0,
+        "t_mult": 0,
+        "x_mult": 1
+       },
+       "added_to_deck": false,
+       "base": {
+        "face_nominal": 0.2,
+        "id": 12,
+        "nominal": 10,
+        "original_value": "Queen",
+        "suit": "Clubs",
+        "suit_nominal": 0.02,
+        "suit_nominal_original": 0.002,
+        "times_played": 4,
+        "value": "Queen"
+       },
+       "center": "c_base",
+       "costs": {
+        "base_cost": 1,
+        "cost": 1,
+        "extra_cost": 0,
+        "sell_cost": 1
+       },
+       "debuff": false,
+       "edition": null,
+       "facing": "front",
+       "front": "C_Q",
+       "seal": null,
+       "sort_id": 12,
+       "stickers": {
+        "eternal": false,
+        "perish_tally": null,
+        "perishable": false,
+        "pinned": false,
+        "rental": false
+       }
+      },
+      {
+       "ability": {
+        "bonus": 0,
+        "d_size": 0,
+        "extra": null,
+        "extra_value": 0,
+        "forced_selection": null,
+        "h_dollars": 0,
+        "h_mult": 0,
+        "h_size": 0,
+        "h_x_mult": 0,
+        "hands_played_at_create": 0,
+        "mult": 0,
+        "p_dollars": 0,
+        "perma_bonus": 0,
+        "t_chips": 0,
+        "t_mult": 0,
+        "x_mult": 1
+       },
+       "added_to_deck": false,
+       "base": {
+        "face_nominal": 0,
+        "id": 2,
+        "nominal": 2,
+        "original_value": "2",
+        "suit": "Hearts",
+        "suit_nominal": 0.03,
+        "suit_nominal_original": 0.003,
+        "times_played": 1,
+        "value": "2"
+       },
+       "center": "c_base",
+       "costs": {
+        "base_cost": 1,
+        "cost": 1,
+        "extra_cost": 0,
+        "sell_cost": 1
+       },
+       "debuff": false,
+       "edition": null,
+       "facing": "front",
+       "front": "H_2",
+       "seal": null,
+       "sort_id": 27,
+       "stickers": {
+        "eternal": false,
+        "perish_tally": null,
+        "perishable": false,
+        "pinned": false,
+        "rental": false
+       }
+      },
+      {
+       "ability": {
+        "bonus": 0,
+        "d_size": 0,
+        "extra": null,
+        "extra_value": 0,
+        "forced_selection": null,
+        "h_dollars": 0,
+        "h_mult": 0,
+        "h_size": 0,
+        "h_x_mult": 0,
+        "hands_played_at_create": 0,
+        "mult": 0,
+        "p_dollars": 0,
+        "perma_bonus": 0,
+        "played_this_ante": true,
+        "t_chips": 0,
+        "t_mult": 0,
+        "x_mult": 1
+       },
+       "added_to_deck": false,
+       "base": {
+        "face_nominal": 0.1,
+        "id": 11,
+        "nominal": 10,
+        "original_value": "Jack",
+        "suit": "Hearts",
+        "suit_nominal": 0.03,
+        "suit_nominal_original": 0.003,
+        "times_played": 8,
+        "value": "Jack"
+       },
+       "center": "c_base",
+       "costs": {
+        "base_cost": 1,
+        "cost": 1,
+        "extra_cost": 0,
+        "sell_cost": 1
+       },
+       "debuff": false,
+       "edition": null,
+       "facing": "front",
+       "front": "H_J",
+       "seal": null,
+       "sort_id": 36,
+       "stickers": {
+        "eternal": false,
+        "perish_tally": null,
+        "perishable": false,
+        "pinned": false,
+        "rental": false
+       }
+      },
+      {
+       "ability": {
+        "bonus": 0,
+        "d_size": 0,
+        "extra": null,
+        "extra_value": 0,
+        "forced_selection": null,
+        "h_dollars": 0,
+        "h_mult": 0,
+        "h_size": 0,
+        "h_x_mult": 0,
+        "hands_played_at_create": 0,
+        "mult": 0,
+        "p_dollars": 0,
+        "perma_bonus": 0,
+        "t_chips": 0,
+        "t_mult": 0,
+        "x_mult": 1
+       },
+       "added_to_deck": false,
+       "base": {
+        "face_nominal": 0,
+        "id": 10,
+        "nominal": 10,
+        "original_value": "10",
+        "suit": "Spades",
+        "suit_nominal": 0.04,
+        "suit_nominal_original": 0.004,
+        "times_played": 7,
+        "value": "10"
+       },
+       "center": "c_base",
+       "costs": {
+        "base_cost": 1,
+        "cost": 1,
+        "extra_cost": 0,
+        "sell_cost": 1
+       },
+       "debuff": false,
+       "edition": null,
+       "facing": "front",
+       "front": "S_T",
+       "seal": null,
+       "sort_id": 52,
+       "stickers": {
+        "eternal": false,
+        "perish_tally": null,
+        "perishable": false,
+        "pinned": false,
+        "rental": false
+       }
+      },
+      {
+       "ability": {
+        "bonus": 0,
+        "d_size": 0,
+        "extra": null,
+        "extra_value": 0,
+        "forced_selection": null,
+        "h_dollars": 0,
+        "h_mult": 0,
+        "h_size": 0,
+        "h_x_mult": 0,
+        "hands_played_at_create": 0,
+        "mult": 0,
+        "p_dollars": 0,
+        "perma_bonus": 0,
+        "t_chips": 0,
+        "t_mult": 0,
+        "x_mult": 1
+       },
+       "added_to_deck": false,
+       "base": {
+        "face_nominal": 0,
+        "id": 5,
+        "nominal": 5,
+        "original_value": "5",
+        "suit": "Spades",
+        "suit_nominal": 0.04,
+        "suit_nominal_original": 0.004,
+        "times_played": 2,
+        "value": "5"
+       },
+       "center": "c_base",
+       "costs": {
+        "base_cost": 1,
+        "cost": 1,
+        "extra_cost": 0,
+        "sell_cost": 1
+       },
+       "debuff": false,
+       "edition": null,
+       "facing": "front",
+       "front": "S_5",
+       "seal": null,
+       "sort_id": 43,
+       "stickers": {
+        "eternal": false,
+        "perish_tally": null,
+        "perishable": false,
+        "pinned": false,
+        "rental": false
+       }
+      },
+      {
+       "ability": {
+        "bonus": 0,
+        "d_size": 0,
+        "extra": null,
+        "extra_value": 0,
+        "forced_selection": null,
+        "h_dollars": 0,
+        "h_mult": 0,
+        "h_size": 0,
+        "h_x_mult": 0,
+        "hands_played_at_create": 0,
+        "mult": 0,
+        "p_dollars": 0,
+        "perma_bonus": 0,
+        "t_chips": 0,
+        "t_mult": 0,
+        "x_mult": 1
+       },
+       "added_to_deck": false,
+       "base": {
+        "face_nominal": 0,
+        "id": 8,
+        "nominal": 8,
+        "original_value": "8",
+        "suit": "Clubs",
+        "suit_nominal": 0.02,
+        "suit_nominal_original": 0.002,
+        "times_played": 5,
+        "value": "8"
+       },
+       "center": "c_base",
+       "costs": {
+        "base_cost": 1,
+        "cost": 1,
+        "extra_cost": 0,
+        "sell_cost": 1
+       },
+       "debuff": false,
+       "edition": null,
+       "facing": "front",
+       "front": "C_8",
+       "seal": null,
+       "sort_id": 7,
+       "stickers": {
+        "eternal": false,
+        "perish_tally": null,
+        "perishable": false,
+        "pinned": false,
+        "rental": false
+       }
+      },
+      {
+       "ability": {
+        "bonus": 0,
+        "d_size": 0,
+        "extra": null,
+        "extra_value": 0,
+        "forced_selection": null,
+        "h_dollars": 0,
+        "h_mult": 0,
+        "h_size": 0,
+        "h_x_mult": 0,
+        "hands_played_at_create": 0,
+        "mult": 0,
+        "p_dollars": 0,
+        "perma_bonus": 0,
+        "t_chips": 0,
+        "t_mult": 0,
+        "x_mult": 1
+       },
+       "added_to_deck": false,
+       "base": {
+        "face_nominal": 0,
+        "id": 6,
+        "nominal": 6,
+        "original_value": "6",
+        "suit": "Hearts",
+        "suit_nominal": 0.03,
+        "suit_nominal_original": 0.003,
+        "times_played": 1,
+        "value": "6"
+       },
+       "center": "c_base",
+       "costs": {
+        "base_cost": 1,
+        "cost": 1,
+        "extra_cost": 0,
+        "sell_cost": 1
+       },
+       "debuff": false,
+       "edition": null,
+       "facing": "front",
+       "front": "H_6",
+       "seal": null,
+       "sort_id": 31,
+       "stickers": {
+        "eternal": false,
+        "perish_tally": null,
+        "perishable": false,
+        "pinned": false,
+        "rental": false
+       }
+      },
+      {
+       "ability": {
+        "bonus": 0,
+        "d_size": 0,
+        "extra": null,
+        "extra_value": 0,
+        "forced_selection": null,
+        "h_dollars": 0,
+        "h_mult": 0,
+        "h_size": 0,
+        "h_x_mult": 0,
+        "hands_played_at_create": 0,
+        "mult": 0,
+        "p_dollars": 0,
+        "perma_bonus": 0,
+        "t_chips": 0,
+        "t_mult": 0,
+        "x_mult": 1
+       },
+       "added_to_deck": false,
+       "base": {
+        "face_nominal": 0,
+        "id": 4,
+        "nominal": 4,
+        "original_value": "4",
+        "suit": "Spades",
+        "suit_nominal": 0.04,
+        "suit_nominal_original": 0.004,
+        "times_played": 2,
+        "value": "4"
+       },
+       "center": "c_base",
+       "costs": {
+        "base_cost": 1,
+        "cost": 1,
+        "extra_cost": 0,
+        "sell_cost": 1
+       },
+       "debuff": false,
+       "edition": null,
+       "facing": "front",
+       "front": "S_4",
+       "seal": null,
+       "sort_id": 42,
+       "stickers": {
+        "eternal": false,
+        "perish_tally": null,
+        "perishable": false,
+        "pinned": false,
+        "rental": false
+       }
+      },
+      {
+       "ability": {
+        "bonus": 0,
+        "d_size": 0,
+        "extra": null,
+        "extra_value": 0,
+        "forced_selection": null,
+        "h_dollars": 0,
+        "h_mult": 0,
+        "h_size": 0,
+        "h_x_mult": 0,
+        "hands_played_at_create": 0,
+        "mult": 0,
+        "p_dollars": 0,
+        "perma_bonus": 0,
+        "played_this_ante": true,
+        "t_chips": 0,
+        "t_mult": 0,
+        "x_mult": 1
+       },
+       "added_to_deck": false,
+       "base": {
+        "face_nominal": 0.3,
+        "id": 13,
+        "nominal": 10,
+        "original_value": "King",
+        "suit": "Spades",
+        "suit_nominal": 0.04,
+        "suit_nominal_original": 0.004,
+        "times_played": 8,
+        "value": "King"
+       },
+       "center": "c_base",
+       "costs": {
+        "base_cost": 1,
+        "cost": 1,
+        "extra_cost": 0,
+        "sell_cost": 1
+       },
+       "debuff": false,
+       "edition": null,
+       "facing": "front",
+       "front": "S_K",
+       "seal": null,
+       "sort_id": 50,
+       "stickers": {
+        "eternal": false,
+        "perish_tally": null,
+        "perishable": false,
+        "pinned": false,
+        "rental": false
+       }
+      },
+      {
+       "ability": {
+        "bonus": 0,
+        "d_size": 0,
+        "extra": null,
+        "extra_value": 0,
+        "forced_selection": null,
+        "h_dollars": 0,
+        "h_mult": 0,
+        "h_size": 0,
+        "h_x_mult": 0,
+        "hands_played_at_create": 0,
+        "mult": 0,
+        "p_dollars": 0,
+        "perma_bonus": 0,
+        "t_chips": 0,
+        "t_mult": 0,
+        "x_mult": 1
+       },
+       "added_to_deck": false,
+       "base": {
+        "face_nominal": 0,
+        "id": 7,
+        "nominal": 7,
+        "original_value": "7",
+        "suit": "Diamonds",
+        "suit_nominal": 0.01,
+        "suit_nominal_original": 0.001,
+        "times_played": 3,
+        "value": "7"
+       },
+       "center": "c_base",
+       "costs": {
+        "base_cost": 1,
+        "cost": 1,
+        "extra_cost": 0,
+        "sell_cost": 1
+       },
+       "debuff": false,
+       "edition": null,
+       "facing": "front",
+       "front": "D_7",
+       "seal": null,
+       "sort_id": 19,
+       "stickers": {
+        "eternal": false,
+        "perish_tally": null,
+        "perishable": false,
+        "pinned": false,
+        "rental": false
+       }
+      },
+      {
+       "ability": {
+        "bonus": 0,
+        "d_size": 0,
+        "extra": null,
+        "extra_value": 0,
+        "forced_selection": null,
+        "h_dollars": 0,
+        "h_mult": 0,
+        "h_size": 0,
+        "h_x_mult": 0,
+        "hands_played_at_create": 0,
+        "mult": 0,
+        "p_dollars": 0,
+        "perma_bonus": 0,
+        "played_this_ante": true,
+        "t_chips": 0,
+        "t_mult": 0,
+        "x_mult": 1
+       },
+       "added_to_deck": false,
+       "base": {
+        "face_nominal": 0.1,
+        "id": 11,
+        "nominal": 10,
+        "original_value": "Jack",
+        "suit": "Spades",
+        "suit_nominal": 0.04,
+        "suit_nominal_original": 0.004,
+        "times_played": 8,
+        "value": "Jack"
+       },
+       "center": "c_base",
+       "costs": {
+        "base_cost": 1,
+        "cost": 1,
+        "extra_cost": 0,
+        "sell_cost": 1
+       },
+       "debuff": false,
+       "edition": null,
+       "facing": "front",
+       "front": "S_J",
+       "seal": null,
+       "sort_id": 49,
+       "stickers": {
+        "eternal": false,
+        "perish_tally": null,
+        "perishable": false,
+        "pinned": false,
+        "rental": false
+       }
+      },
+      {
+       "ability": {
+        "bonus": 0,
+        "d_size": 0,
+        "extra": null,
+        "extra_value": 0,
+        "forced_selection": null,
+        "h_dollars": 0,
+        "h_mult": 0,
+        "h_size": 0,
+        "h_x_mult": 0,
+        "hands_played_at_create": 0,
+        "mult": 0,
+        "p_dollars": 0,
+        "perma_bonus": 0,
+        "t_chips": 0,
+        "t_mult": 0,
+        "x_mult": 1
+       },
+       "added_to_deck": false,
+       "base": {
+        "face_nominal": 0.4,
+        "id": 14,
+        "nominal": 11,
+        "original_value": "Ace",
+        "suit": "Hearts",
+        "suit_nominal": 0.03,
+        "suit_nominal_original": 0.003,
+        "times_played": 4,
+        "value": "Ace"
+       },
+       "center": "c_base",
+       "costs": {
+        "base_cost": 1,
+        "cost": 1,
+        "extra_cost": 0,
+        "sell_cost": 1
+       },
+       "debuff": false,
+       "edition": null,
+       "facing": "front",
+       "front": "H_A",
+       "seal": null,
+       "sort_id": 35,
+       "stickers": {
+        "eternal": false,
+        "perish_tally": null,
+        "perishable": false,
+        "pinned": false,
+        "rental": false
+       }
+      },
+      {
+       "ability": {
+        "bonus": 0,
+        "d_size": 0,
+        "extra": null,
+        "extra_value": 0,
+        "forced_selection": null,
+        "h_dollars": 0,
+        "h_mult": 0,
+        "h_size": 0,
+        "h_x_mult": 0,
+        "hands_played_at_create": 0,
+        "mult": 0,
+        "p_dollars": 0,
+        "perma_bonus": 0,
+        "t_chips": 0,
+        "t_mult": 0,
+        "x_mult": 1
+       },
+       "added_to_deck": false,
+       "base": {
+        "face_nominal": 0,
+        "id": 10,
+        "nominal": 10,
+        "original_value": "10",
+        "suit": "Clubs",
+        "suit_nominal": 0.02,
+        "suit_nominal_original": 0.002,
+        "times_played": 6,
+        "value": "10"
+       },
+       "center": "c_base",
+       "costs": {
+        "base_cost": 1,
+        "cost": 1,
+        "extra_cost": 0,
+        "sell_cost": 1
+       },
+       "debuff": false,
+       "edition": null,
+       "facing": "front",
+       "front": "C_T",
+       "seal": null,
+       "sort_id": 13,
+       "stickers": {
+        "eternal": false,
+        "perish_tally": null,
+        "perishable": false,
+        "pinned": false,
+        "rental": false
+       }
+      },
+      {
+       "ability": {
+        "bonus": 0,
+        "d_size": 0,
+        "extra": null,
+        "extra_value": 0,
+        "forced_selection": null,
+        "h_dollars": 0,
+        "h_mult": 0,
+        "h_size": 0,
+        "h_x_mult": 0,
+        "hands_played_at_create": 0,
+        "mult": 0,
+        "p_dollars": 0,
+        "perma_bonus": 0,
+        "t_chips": 0,
+        "t_mult": 0,
+        "x_mult": 1
+       },
+       "added_to_deck": false,
+       "base": {
+        "face_nominal": 0.2,
+        "id": 12,
+        "nominal": 10,
+        "original_value": "Queen",
+        "suit": "Hearts",
+        "suit_nominal": 0.03,
+        "suit_nominal_original": 0.003,
+        "times_played": 7,
+        "value": "Queen"
+       },
+       "center": "c_base",
+       "costs": {
+        "base_cost": 1,
+        "cost": 1,
+        "extra_cost": 0,
+        "sell_cost": 1
+       },
+       "debuff": false,
+       "edition": null,
+       "facing": "front",
+       "front": "H_Q",
+       "seal": null,
+       "sort_id": 38,
+       "stickers": {
+        "eternal": false,
+        "perish_tally": null,
+        "perishable": false,
+        "pinned": false,
+        "rental": false
+       }
+      },
+      {
+       "ability": {
+        "bonus": 0,
+        "d_size": 0,
+        "extra": null,
+        "extra_value": 0,
+        "forced_selection": null,
+        "h_dollars": 0,
+        "h_mult": 0,
+        "h_size": 0,
+        "h_x_mult": 0,
+        "hands_played_at_create": 0,
+        "mult": 0,
+        "p_dollars": 0,
+        "perma_bonus": 0,
+        "t_chips": 0,
+        "t_mult": 0,
+        "x_mult": 1
+       },
+       "added_to_deck": false,
+       "base": {
+        "face_nominal": 0,
+        "id": 3,
+        "nominal": 3,
+        "original_value": "3",
+        "suit": "Hearts",
+        "suit_nominal": 0.03,
+        "suit_nominal_original": 0.003,
+        "times_played": 3,
+        "value": "3"
+       },
+       "center": "c_base",
+       "costs": {
+        "base_cost": 1,
+        "cost": 1,
+        "extra_cost": 0,
+        "sell_cost": 1
+       },
+       "debuff": false,
+       "edition": null,
+       "facing": "front",
+       "front": "H_3",
+       "seal": null,
+       "sort_id": 28,
+       "stickers": {
+        "eternal": false,
+        "perish_tally": null,
+        "perishable": false,
+        "pinned": false,
+        "rental": false
+       }
+      }
+     ],
+     "discard": [
+      {
+       "ability": {
+        "bonus": 0,
+        "d_size": 0,
+        "extra": null,
+        "extra_value": 0,
+        "forced_selection": null,
+        "h_dollars": 0,
+        "h_mult": 0,
+        "h_size": 0,
+        "h_x_mult": 0,
+        "hands_played_at_create": 0,
+        "mult": 0,
+        "p_dollars": 0,
+        "perma_bonus": 0,
+        "played_this_ante": true,
+        "t_chips": 0,
+        "t_mult": 0,
+        "x_mult": 1
+       },
+       "added_to_deck": false,
+       "base": {
+        "face_nominal": 0,
+        "id": 9,
+        "nominal": 9,
+        "original_value": "9",
+        "suit": "Spades",
+        "suit_nominal": 0.04,
+        "suit_nominal_original": 0.004,
+        "times_played": 3,
+        "value": "9"
+       },
+       "center": "c_base",
+       "costs": {
+        "base_cost": 1,
+        "cost": 1,
+        "extra_cost": 0,
+        "sell_cost": 1
+       },
+       "debuff": false,
+       "edition": null,
+       "facing": "front",
+       "front": "S_9",
+       "seal": null,
+       "sort_id": 47,
+       "stickers": {
+        "eternal": false,
+        "perish_tally": null,
+        "perishable": false,
+        "pinned": false,
+        "rental": false
+       }
+      },
+      {
+       "ability": {
+        "bonus": 0,
+        "d_size": 0,
+        "extra": null,
+        "extra_value": 0,
+        "forced_selection": null,
+        "h_dollars": 0,
+        "h_mult": 0,
+        "h_size": 0,
+        "h_x_mult": 0,
+        "hands_played_at_create": 0,
+        "mult": 0,
+        "p_dollars": 0,
+        "perma_bonus": 0,
+        "played_this_ante": true,
+        "t_chips": 0,
+        "t_mult": 0,
+        "x_mult": 1
+       },
+       "added_to_deck": false,
+       "base": {
+        "face_nominal": 0,
+        "id": 9,
+        "nominal": 9,
+        "original_value": "9",
+        "suit": "Clubs",
+        "suit_nominal": 0.02,
+        "suit_nominal_original": 0.002,
+        "times_played": 4,
+        "value": "9"
+       },
+       "center": "c_base",
+       "costs": {
+        "base_cost": 1,
+        "cost": 1,
+        "extra_cost": 0,
+        "sell_cost": 1
+       },
+       "debuff": false,
+       "edition": null,
+       "facing": "front",
+       "front": "C_9",
+       "seal": null,
+       "sort_id": 8,
+       "stickers": {
+        "eternal": false,
+        "perish_tally": null,
+        "perishable": false,
+        "pinned": false,
+        "rental": false
+       }
+      }
+     ],
+     "hand": [
+      {
+       "ability": {
+        "bonus": 0,
+        "d_size": 0,
+        "extra": null,
+        "extra_value": 0,
+        "forced_selection": null,
+        "h_dollars": 0,
+        "h_mult": 0,
+        "h_size": 0,
+        "h_x_mult": 0,
+        "hands_played_at_create": 0,
+        "mult": 0,
+        "p_dollars": 0,
+        "perma_bonus": 0,
+        "t_chips": 0,
+        "t_mult": 0,
+        "x_mult": 1
+       },
+       "added_to_deck": false,
+       "base": {
+        "face_nominal": 0.3,
+        "id": 13,
+        "nominal": 10,
+        "original_value": "King",
+        "suit": "Hearts",
+        "suit_nominal": 0.03,
+        "suit_nominal_original": 0.003,
+        "times_played": 4,
+        "value": "King"
+       },
+       "center": "c_base",
+       "costs": {
+        "base_cost": 1,
+        "cost": 1,
+        "extra_cost": 0,
+        "sell_cost": 1
+       },
+       "debuff": false,
+       "edition": null,
+       "facing": "front",
+       "front": "H_K",
+       "seal": null,
+       "sort_id": 37,
+       "stickers": {
+        "eternal": false,
+        "perish_tally": null,
+        "perishable": false,
+        "pinned": false,
+        "rental": false
+       }
+      },
+      {
+       "ability": {
+        "bonus": 0,
+        "d_size": 0,
+        "extra": null,
+        "extra_value": 0,
+        "forced_selection": null,
+        "h_dollars": 0,
+        "h_mult": 0,
+        "h_size": 0,
+        "h_x_mult": 0,
+        "hands_played_at_create": 0,
+        "mult": 0,
+        "p_dollars": 0,
+        "perma_bonus": 0,
+        "played_this_ante": true,
+        "t_chips": 0,
+        "t_mult": 0,
+        "x_mult": 1
+       },
+       "added_to_deck": false,
+       "base": {
+        "face_nominal": 0.1,
+        "id": 11,
+        "nominal": 10,
+        "original_value": "Jack",
+        "suit": "Diamonds",
+        "suit_nominal": 0.01,
+        "suit_nominal_original": 0.001,
+        "times_played": 4,
+        "value": "Jack"
+       },
+       "center": "c_base",
+       "costs": {
+        "base_cost": 1,
+        "cost": 1,
+        "extra_cost": 0,
+        "sell_cost": 1
+       },
+       "debuff": false,
+       "edition": null,
+       "facing": "front",
+       "front": "D_J",
+       "seal": null,
+       "sort_id": 23,
+       "stickers": {
+        "eternal": false,
+        "perish_tally": null,
+        "perishable": false,
+        "pinned": false,
+        "rental": false
+       }
+      },
+      {
+       "ability": {
+        "bonus": 0,
+        "d_size": 0,
+        "extra": null,
+        "extra_value": 0,
+        "forced_selection": true,
+        "h_dollars": 0,
+        "h_mult": 0,
+        "h_size": 0,
+        "h_x_mult": 0,
+        "hands_played_at_create": 0,
+        "mult": 0,
+        "p_dollars": 0,
+        "perma_bonus": 0,
+        "t_chips": 0,
+        "t_mult": 0,
+        "x_mult": 1
+       },
+       "added_to_deck": false,
+       "base": {
+        "face_nominal": 0,
+        "id": 7,
+        "nominal": 7,
+        "original_value": "7",
+        "suit": "Hearts",
+        "suit_nominal": 0.03,
+        "suit_nominal_original": 0.003,
+        "times_played": 3,
+        "value": "7"
+       },
+       "center": "c_base",
+       "costs": {
+        "base_cost": 1,
+        "cost": 1,
+        "extra_cost": 0,
+        "sell_cost": 1
+       },
+       "debuff": false,
+       "edition": null,
+       "facing": "front",
+       "front": "H_7",
+       "seal": null,
+       "sort_id": 32,
+       "stickers": {
+        "eternal": false,
+        "perish_tally": null,
+        "perishable": false,
+        "pinned": false,
+        "rental": false
+       }
+      },
+      {
+       "ability": {
+        "bonus": 0,
+        "d_size": 0,
+        "extra": null,
+        "extra_value": 0,
+        "forced_selection": null,
+        "h_dollars": 0,
+        "h_mult": 0,
+        "h_size": 0,
+        "h_x_mult": 0,
+        "hands_played_at_create": 0,
+        "mult": 0,
+        "p_dollars": 0,
+        "perma_bonus": 0,
+        "played_this_ante": true,
+        "t_chips": 0,
+        "t_mult": 0,
+        "x_mult": 1
+       },
+       "added_to_deck": false,
+       "base": {
+        "face_nominal": 0,
+        "id": 5,
+        "nominal": 5,
+        "original_value": "5",
+        "suit": "Hearts",
+        "suit_nominal": 0.03,
+        "suit_nominal_original": 0.003,
+        "times_played": 2,
+        "value": "5"
+       },
+       "center": "c_base",
+       "costs": {
+        "base_cost": 1,
+        "cost": 1,
+        "extra_cost": 0,
+        "sell_cost": 1
+       },
+       "debuff": false,
+       "edition": null,
+       "facing": "front",
+       "front": "H_5",
+       "seal": null,
+       "sort_id": 30,
+       "stickers": {
+        "eternal": false,
+        "perish_tally": null,
+        "perishable": false,
+        "pinned": false,
+        "rental": false
+       }
+      },
+      {
+       "ability": {
+        "bonus": 0,
+        "d_size": 0,
+        "extra": null,
+        "extra_value": 0,
+        "forced_selection": null,
+        "h_dollars": 0,
+        "h_mult": 0,
+        "h_size": 0,
+        "h_x_mult": 0,
+        "hands_played_at_create": 0,
+        "mult": 0,
+        "p_dollars": 0,
+        "perma_bonus": 0,
+        "t_chips": 0,
+        "t_mult": 0,
+        "x_mult": 1
+       },
+       "added_to_deck": false,
+       "base": {
+        "face_nominal": 0,
+        "id": 3,
+        "nominal": 3,
+        "original_value": "3",
+        "suit": "Spades",
+        "suit_nominal": 0.04,
+        "suit_nominal_original": 0.004,
+        "times_played": 2,
+        "value": "3"
+       },
+       "center": "c_base",
+       "costs": {
+        "base_cost": 1,
+        "cost": 1,
+        "extra_cost": 0,
+        "sell_cost": 1
+       },
+       "debuff": false,
+       "edition": null,
+       "facing": "front",
+       "front": "S_3",
+       "seal": null,
+       "sort_id": 41,
+       "stickers": {
+        "eternal": false,
+        "perish_tally": null,
+        "perishable": false,
+        "pinned": false,
+        "rental": false
+       }
+      },
+      {
+       "ability": {
+        "bonus": 0,
+        "d_size": 0,
+        "extra": null,
+        "extra_value": 0,
+        "forced_selection": null,
+        "h_dollars": 0,
+        "h_mult": 0,
+        "h_size": 0,
+        "h_x_mult": 0,
+        "hands_played_at_create": 0,
+        "mult": 0,
+        "p_dollars": 0,
+        "perma_bonus": 0,
+        "t_chips": 0,
+        "t_mult": 0,
+        "x_mult": 1
+       },
+       "added_to_deck": false,
+       "base": {
+        "face_nominal": 0,
+        "id": 2,
+        "nominal": 2,
+        "original_value": "2",
+        "suit": "Diamonds",
+        "suit_nominal": 0.01,
+        "suit_nominal_original": 0.001,
+        "times_played": 2,
+        "value": "2"
+       },
+       "center": "c_base",
+       "costs": {
+        "base_cost": 1,
+        "cost": 1,
+        "extra_cost": 0,
+        "sell_cost": 1
+       },
+       "debuff": false,
+       "edition": null,
+       "facing": "front",
+       "front": "D_2",
+       "seal": null,
+       "sort_id": 14,
+       "stickers": {
+        "eternal": false,
+        "perish_tally": null,
+        "perishable": false,
+        "pinned": false,
+        "rental": false
+       }
+      }
+     ],
+     "jokers": [
+      {
+       "ability": {
+        "bonus": 0,
+        "d_size": 0,
+        "extra": {
+         "Xmult": 3
+        },
+        "extra_value": 0,
+        "forced_selection": null,
+        "h_dollars": 0,
+        "h_mult": 0,
+        "h_size": 0,
+        "h_x_mult": 0,
+        "hands_played_at_create": 3,
+        "mult": 0,
+        "p_dollars": 0,
+        "perma_bonus": 0,
+        "t_chips": 0,
+        "t_mult": 0,
+        "x_mult": 1
+       },
+       "added_to_deck": true,
+       "base": null,
+       "center": "j_card_sharp",
+       "costs": {
+        "base_cost": 6,
+        "cost": 6,
+        "extra_cost": 0,
+        "sell_cost": 3
+       },
+       "debuff": false,
+       "edition": null,
+       "facing": "front",
+       "front": null,
+       "seal": null,
+       "sort_id": 59,
+       "stickers": {
+        "eternal": false,
+        "perish_tally": null,
+        "perishable": false,
+        "pinned": false,
+        "rental": false
+       }
+      },
+      {
+       "ability": {
+        "bonus": 0,
+        "d_size": 0,
+        "extra": {
+         "discard_sub": 1,
+         "hand_add": 1
+        },
+        "extra_value": 0,
+        "forced_selection": null,
+        "h_dollars": 0,
+        "h_mult": 0,
+        "h_size": 0,
+        "h_x_mult": 0,
+        "hands_played_at_create": 12,
+        "mult": 50,
+        "p_dollars": 0,
+        "perma_bonus": 0,
+        "t_chips": 0,
+        "t_mult": 0,
+        "x_mult": 1
+       },
+       "added_to_deck": true,
+       "base": null,
+       "center": "j_green_joker",
+       "costs": {
+        "base_cost": 4,
+        "cost": 4,
+        "extra_cost": 0,
+        "sell_cost": 2
+       },
+       "debuff": false,
+       "edition": null,
+       "facing": "front",
+       "front": null,
+       "seal": null,
+       "sort_id": 70,
+       "stickers": {
+        "eternal": false,
+        "perish_tally": null,
+        "perishable": false,
+        "pinned": false,
+        "rental": false
+       }
+      },
+      {
+       "ability": {
+        "bonus": 0,
+        "d_size": 0,
+        "extra": null,
+        "extra_value": 0,
+        "forced_selection": null,
+        "h_dollars": 0,
+        "h_mult": 0,
+        "h_size": 0,
+        "h_x_mult": 0,
+        "hands_played_at_create": 34,
+        "mult": 0,
+        "p_dollars": 0,
+        "perma_bonus": 0,
+        "t_chips": 0,
+        "t_mult": 0,
+        "x_mult": 1
+       },
+       "added_to_deck": true,
+       "base": null,
+       "center": "j_superposition",
+       "costs": {
+        "base_cost": 4,
+        "cost": 7,
+        "extra_cost": 3,
+        "sell_cost": 3
+       },
+       "debuff": false,
+       "edition": {
+        "holo": true,
+        "mult": 10,
+        "type": "holo"
+       },
+       "facing": "front",
+       "front": null,
+       "seal": null,
+       "sort_id": 115,
+       "stickers": {
+        "eternal": false,
+        "perish_tally": null,
+        "perishable": false,
+        "pinned": false,
+        "rental": false
+       }
+      },
+      {
+       "ability": {
+        "bonus": 0,
+        "d_size": 0,
+        "extra": {
+         "chip_mod": 250,
+         "h_size": 2
+        },
+        "extra_value": 0,
+        "forced_selection": null,
+        "h_dollars": 0,
+        "h_mult": 0,
+        "h_size": 0,
+        "h_x_mult": 0,
+        "hands_played_at_create": 40,
+        "mult": 0,
+        "p_dollars": 0,
+        "perma_bonus": 0,
+        "t_chips": 0,
+        "t_mult": 0,
+        "x_mult": 1
+       },
+       "added_to_deck": true,
+       "base": null,
+       "center": "j_stuntman",
+       "costs": {
+        "base_cost": 7,
+        "cost": 7,
+        "extra_cost": 0,
+        "sell_cost": 3
+       },
+       "debuff": false,
+       "edition": null,
+       "facing": "front",
+       "front": null,
+       "seal": null,
+       "sort_id": 129,
+       "stickers": {
+        "eternal": false,
+        "perish_tally": null,
+        "perishable": false,
+        "pinned": false,
+        "rental": false
+       }
+      }
+     ],
+     "pack_cards": [],
+     "play": [],
+     "shop_booster": [],
+     "shop_jokers": [],
+     "shop_vouchers": []
+    },
+    "blind": {
+     "boss": true,
+     "chips": 100000,
+     "disabled": false,
+     "discards_sub": null,
+     "dollars": 8,
+     "eye_hands": [],
+     "hands_sub": null,
+     "key": "bl_final_bell",
+     "mouth_hand": null,
+     "mult": 2,
+     "prepped": false,
+     "triggered": false
+    },
+    "consumeable_usage": {
+     "by_key": {},
+     "totals": {}
+    },
+    "current_round": {
+     "ancient_card": {
+      "suit": "Spades"
+     },
+     "castle_card": {
+      "suit": "Clubs"
+     },
+     "discards_left": 4,
+     "discards_used": 0,
+     "free_rerolls": 0,
+     "hands_left": 3,
+     "hands_played": 1,
+     "idol_card": {
+      "id": 7,
+      "rank": "7",
+      "suit": "Diamonds"
+     },
+     "jokers_purchased": 0,
+     "mail_card": {
+      "id": 14,
+      "rank": "Ace"
+     },
+     "most_played_poker_hand": "High Card",
+     "reroll_cost": 5,
+     "reroll_cost_increase": 0,
+     "voucher": "v_telescope"
+    },
+    "game": {
+     "bankrupt_at": 0,
+     "base_reroll_cost": 5,
+     "blind_on_deck": "Boss",
+     "chips": 21406,
+     "consumable_slots": 2,
+     "discount_percent": 0,
+     "dollars": 63,
+     "ecto_minus": 1,
+     "edition_rate": 1,
+     "first_shop_buffoon": true,
+     "hand_size": 6,
+     "hand_sort": "desc",
+     "hands_played": 70,
+     "inflation": 0,
+     "interest_amount": 1,
+     "interest_cap": 25,
+     "joker_rate": 20,
+     "joker_slots": 5,
+     "last_hand_played": "Pair",
+     "last_tarot_planet": null,
+     "orbital_choices": {
+      "1": {
+       "Big": "Full House",
+       "Boss": "Two Pair",
+       "Small": "Pair"
+      },
+      "2": {
+       "Big": "Two Pair",
+       "Boss": "Full House",
+       "Small": "Full House"
+      },
+      "3": {
+       "Big": "Flush",
+       "Boss": "Flush",
+       "Small": "Four of a Kind"
+      },
+      "4": {
+       "Big": "Three of a Kind",
+       "Boss": "Four of a Kind",
+       "Small": "Pair"
+      },
+      "5": {
+       "Big": "High Card",
+       "Boss": "Flush",
+       "Small": "Two Pair"
+      },
+      "6": {
+       "Big": "Straight Flush",
+       "Boss": "Full House",
+       "Small": "Straight Flush"
+      },
+      "7": {
+       "Big": "Three of a Kind",
+       "Boss": "Straight Flush",
+       "Small": "Two Pair"
+      },
+      "8": {
+       "Big": "Two Pair",
+       "Boss": "Full House",
+       "Small": "Pair"
+      }
+     },
+     "pack_size": 2,
+     "perishable_rounds": 5,
+     "planet_rate": 4,
+     "playing_card_rate": 0,
+     "probabilities_normal": 1,
+     "rental_rate": 3,
+     "round": 24,
+     "shop_joker_max": 2,
+     "skips": 0,
+     "spectral_rate": 0,
+     "starting_deck_size": 52,
+     "tarot_rate": 4,
+     "unused_discards": 73
+    },
+    "hands": {
+     "Five of a Kind": {
+      "chips": 120,
+      "level": 1,
+      "mult": 12,
+      "played": 0,
+      "played_this_round": 0,
+      "visible": false
+     },
+     "Flush": {
+      "chips": 35,
+      "level": 1,
+      "mult": 4,
+      "played": 3,
+      "played_this_round": 0,
+      "visible": true
+     },
+     "Flush Five": {
+      "chips": 160,
+      "level": 1,
+      "mult": 16,
+      "played": 0,
+      "played_this_round": 0,
+      "visible": false
+     },
+     "Flush House": {
+      "chips": 140,
+      "level": 1,
+      "mult": 14,
+      "played": 0,
+      "played_this_round": 0,
+      "visible": false
+     },
+     "Four of a Kind": {
+      "chips": 60,
+      "level": 1,
+      "mult": 7,
+      "played": 0,
+      "played_this_round": 0,
+      "visible": true
+     },
+     "Full House": {
+      "chips": 40,
+      "level": 1,
+      "mult": 4,
+      "played": 3,
+      "played_this_round": 0,
+      "visible": true
+     },
+     "High Card": {
+      "chips": 5,
+      "level": 1,
+      "mult": 1,
+      "played": 30,
+      "played_this_round": 0,
+      "visible": true
+     },
+     "Pair": {
+      "chips": 10,
+      "level": 1,
+      "mult": 2,
+      "played": 15,
+      "played_this_round": 1,
+      "visible": true
+     },
+     "Straight": {
+      "chips": 30,
+      "level": 1,
+      "mult": 4,
+      "played": 5,
+      "played_this_round": 0,
+      "visible": true
+     },
+     "Straight Flush": {
+      "chips": 100,
+      "level": 1,
+      "mult": 8,
+      "played": 0,
+      "played_this_round": 0,
+      "visible": true
+     },
+     "Three of a Kind": {
+      "chips": 30,
+      "level": 1,
+      "mult": 3,
+      "played": 6,
+      "played_this_round": 0,
+      "visible": true
+     },
+     "Two Pair": {
+      "chips": 20,
+      "level": 1,
+      "mult": 2,
+      "played": 8,
+      "played_this_round": 0,
+      "visible": true
+     }
+    },
+    "modifiers": {},
+    "pack": null,
+    "phase": "selecting_hand",
+    "rng": {
+     "hashed_seed": 0.22788909859326623,
+     "seed": "TRAIN2x4_1220",
+     "streams": {
+      "Joker1buf3": 0.1618207538201,
+      "Joker1buf3_resample2": 0.9598559776958,
+      "Joker1sho1": 0.7327273671591,
+      "Joker1sho2": 0.2095636731115,
+      "Joker1sho3": 0.5066069131976,
+      "Joker1sho4": 0.5713802067047,
+      "Joker1sho5": 0.9516889714757,
+      "Joker1sho6": 0.7917771869126,
+      "Joker1sho7": 0.5592922713772,
+      "Joker1sho8": 0.9748195503741,
+      "Joker1sho8_resample2": 0.7892781177952,
+      "Joker2buf1": 0.2666114944771,
+      "Joker2sho3": 0.4070112734873,
+      "Joker2sho4": 0.217860433017,
+      "Joker2sho5": 0.7691645274893,
+      "Joker2sho5_resample2": 0.4810363856639,
+      "Joker2sho7": 0.1302212677557,
+      "Joker2sho8": 0.4270821410263,
+      "Joker2sho8_resample2": 0.5505896470038,
+      "Joker3sho2": 0.0490431550217,
+      "Joker3sho5": 0.2346473224517,
+      "Joker3sho6": 0.6847818015517,
+      "Planetsho1": 0.2728857634615,
+      "Planetsho2": 0.2236646886472,
+      "Planetsho3": 0.963810824752,
+      "Planetsho3_resample2": 0.2404786616811,
+      "Planetsho4": 0.4402283226987,
+      "Planetsho5": 0.0740562334051,
+      "Planetsho6": 0.0485428047435,
+      "Planetsho7": 0.3611295134564,
+      "Planetsho7_resample2": 0.0969028984701,
+      "Planetsho8": 0.2097695296479,
+      "Tag1": 0.7517305379678,
+      "Tag1_resample2": 0.9689986186578,
+      "Tag2": 0.2844987047238,
+      "Tag3": 0.0665203767889,
+      "Tag4": 0.8394657993397,
+      "Tag5": 0.3030220959542,
+      "Tag6": 0.1840372726368,
+      "Tag7": 0.7415109651139,
+      "Tag8": 0.3346893584614,
+      "Tarotsho1": 0.5314097242678,
+      "Tarotsho2": 0.6660317308038,
+      "Tarotsho3": 0.8371426885297,
+      "Tarotsho4": 0.4018864847634,
+      "Tarotsho6": 0.5568265926086,
+      "Tarotsho6_resample2": 0.7785836461727,
+      "Tarotsho7": 0.4621785494043,
+      "Tarotsho8": 0.3841655056708,
+      "Tarotsup4": 0.9893238924613,
+      "Tarotsup5": 0.6260631380367,
+      "Voucher1": 0.7390868954889,
+      "Voucher1_resample2": 0.5318224143715,
+      "Voucher1_resample3": 0.8728225085692,
+      "Voucher1_resample4": 0.592975800996,
+      "Voucher2": 0.4652972836531,
+      "Voucher2_resample2": 0.849575467771,
+      "Voucher2_resample3": 0.2937802052849,
+      "Voucher2_resample4": 0.936992568374,
+      "Voucher2_resample5": 0.3812881928327,
+      "Voucher2_resample6": 0.6449062585952,
+      "Voucher3": 0.3528263988421,
+      "Voucher3_resample2": 0.4236190430128,
+      "Voucher4": 0.0193510126509,
+      "Voucher5": 0.3716989981004,
+      "Voucher5_resample2": 0.2570033729295,
+      "Voucher5_resample3": 0.3344165986777,
+      "Voucher6": 0.73463050421,
+      "Voucher6_resample2": 0.2518760233276,
+      "Voucher6_resample3": 0.5120488517029,
+      "Voucher6_resample4": 0.7579098538189,
+      "Voucher6_resample5": 0.7654552606259,
+      "Voucher7": 0.4429280888915,
+      "Voucher7_resample2": 0.7949894196207,
+      "Voucher7_resample3": 0.8440022749622,
+      "Voucher7_resample4": 0.4299393477599,
+      "Voucher8": 0.6205426912198,
+      "anc1": 0.7954275592678,
+      "anc2": 0.5907774276179,
+      "anc3": 0.1679592547695,
+      "anc4": 0.6688199670969,
+      "anc5": 0.4929931177204,
+      "anc6": 0.9048368124019,
+      "anc7": 0.5512587553476,
+      "anc8": 0.1252826348898,
+      "boss": 0.9259045545501,
+      "cas1": 0.6151165220249,
+      "cas2": 0.8266468811743,
+      "cas3": 0.2823578269564,
+      "cas4": 0.6224426337339,
+      "cas5": 0.2983302829026,
+      "cas6": 0.819881075848,
+      "cas7": 0.4303731576259,
+      "cas8": 0.4622378002112,
+      "cashout1": 0.7312624811719,
+      "cashout2": 0.6148946853206,
+      "cashout3": 0.3238104982672,
+      "cashout4": 0.7961409889407,
+      "cashout5": 0.5236276445913,
+      "cashout6": 0.7820891320477,
+      "cashout7": 0.4665065073466,
+      "cashout8": 0.3643291056851,
+      "cdt1": 0.8887438539182,
+      "cdt2": 0.0982801844395,
+      "cdt3": 0.6494038383396,
+      "cdt4": 0.3711559737478,
+      "cdt5": 0.1466813938339,
+      "cdt6": 0.063580746115,
+      "cdt7": 0.9383492454963,
+      "cdt8": 0.4627837510747,
+      "cerulean_bell": 0.4290944964482,
+      "edibuf1": 0.7541289709363,
+      "edibuf3": 0.1792998004864,
+      "edisho1": 0.8580857483921,
+      "edisho2": 0.8665222590256,
+      "edisho3": 0.7596841679795,
+      "edisho4": 0.0447582883984,
+      "edisho5": 0.7821240606361,
+      "edisho6": 0.5326775005019,
+      "edisho7": 0.4181265425366,
+      "edisho8": 0.6149247964331,
+      "etperpoll1": 0.2566490413815,
+      "etperpoll2": 0.8384123966249,
+      "etperpoll3": 0.0971001829316,
+      "etperpoll4": 0.8087652464751,
+      "etperpoll5": 0.5124017987341,
+      "etperpoll6": 0.7781550401731,
+      "etperpoll7": 0.3333875374091,
+      "etperpoll8": 0.8769999268094,
+      "idol1": 0.7706829621423,
+      "idol2": 0.5143418349724,
+      "idol3": 0.7830758783532,
+      "idol4": 0.0887833296111,
+      "idol5": 0.0997703384498,
+      "idol6": 0.436998299247,
+      "idol7": 0.8324296011873,
+      "idol8": 0.3579127483904,
+      "mail1": 0.7518678423805,
+      "mail2": 0.4766561455374,
+      "mail3": 0.3698378065949,
+      "mail4": 0.9827394209471,
+      "mail5": 0.5501082907937,
+      "mail6": 0.3333131462786,
+      "mail7": 0.9427333951673,
+      "mail8": 0.5846306970094,
+      "nr1": 0.1830531238092,
+      "nr2": 0.1388424376216,
+      "nr3": 0.8358437929747,
+      "nr4": 0.1869507350738,
+      "nr5": 0.4126039683873,
+      "nr6": 0.5909811260952,
+      "nr7": 0.4752278373392,
+      "nr8": 0.4868877222018,
+      "orbital": 0.4278513148574,
+      "packetper1": 0.0064894881508,
+      "packetper3": 0.5026013845095,
+      "rarity1buf": 0.0102349725379,
+      "rarity1sho": 0.9504293985587,
+      "rarity2sho": 0.5071668049279,
+      "rarity3buf": 0.0706080287987,
+      "rarity3sho": 0.588185484065,
+      "rarity4sho": 0.5597890183353,
+      "rarity5sho": 0.6979889966041,
+      "rarity6sho": 0.9972952196489,
+      "rarity7sho": 0.918394184302,
+      "rarity8sho": 0.7169649084237,
+      "shop_pack1": 0.1438452199265,
+      "shop_pack2": 0.1440299043435,
+      "shop_pack3": 0.3290281516677,
+      "shop_pack4": 0.9477516277451,
+      "shop_pack5": 0.0043297352752,
+      "shop_pack6": 0.3212895901431,
+      "shop_pack7": 0.4993406172986,
+      "shop_pack8": 0.5882751753451,
+      "shuffle": 0.6688934431521,
+      "to_do": 0.1466646819467
+     }
+    },
+    "round_bonus": {
+     "discards": 0,
+     "next_hands": 0
+    },
+    "round_resets": {
+     "ante": 8,
+     "blind_ante": 8,
+     "blind_choices": {
+      "Big": "bl_big",
+      "Boss": "bl_final_bell",
+      "Small": "bl_small"
+     },
+     "blind_states": {
+      "Big": "Defeated",
+      "Boss": "Current",
+      "Small": "Defeated"
+     },
+     "blind_tags": {
+      "Big": "tag_d_six",
+      "Small": "tag_d_six"
+     },
+     "boss_rerolled": false,
+     "discards": 4,
+     "hands": 4,
+     "reroll_cost": 5,
+     "temp_handsize": null,
+     "temp_reroll_cost": null
+    },
+    "run": {
+     "back": "b_red",
+     "challenge": null,
+     "seed": "TRAIN2x4_1220",
+     "stake": 1,
+     "win_ante": 8,
+     "won": false
+    },
+    "schema": "jackdaw.snapshot/1",
+    "sets": {
+     "banned_keys": [],
+     "bosses_used": {
+      "bl_arm": 1,
+      "bl_club": 1,
+      "bl_eye": 0,
+      "bl_final_acorn": 0,
+      "bl_final_bell": 1,
+      "bl_final_heart": 0,
+      "bl_final_leaf": 0,
+      "bl_final_vessel": 0,
+      "bl_fish": 0,
+      "bl_flint": 0,
+      "bl_goad": 1,
+      "bl_head": 0,
+      "bl_hook": 0,
+      "bl_house": 1,
+      "bl_manacle": 0,
+      "bl_mark": 0,
+      "bl_mouth": 1,
+      "bl_needle": 1,
+      "bl_ox": 0,
+      "bl_pillar": 0,
+      "bl_plant": 1,
+      "bl_psychic": 0,
+      "bl_serpent": 0,
+      "bl_tooth": 0,
+      "bl_wall": 0,
+      "bl_water": 0,
+      "bl_wheel": 0,
+      "bl_window": 0
+     },
+     "pool_flags": {},
+     "used_jokers": [
+      "c_justice",
+      "c_tower",
+      "j_card_sharp",
+      "j_green_joker",
+      "j_stuntman",
+      "j_superposition"
+     ],
+     "used_vouchers": []
+    },
+    "sim": {
+     "hand_last_poll_size": 0,
+     "last_blind_was_boss": true,
+     "last_score": {
+      "chips": 278,
+      "debuffed": false,
+      "dollars": 0,
+      "hand_type": "Pair",
+      "mult": 77,
+      "total": 21406
+     },
+     "next_sort_id": 202,
+     "pending_cashout": 0,
+     "pending_deck_bottom": [],
+     "pending_tag_packs": [],
+     "shop_d6ed": false,
+     "shop_free": false,
+     "tag_history": []
+    },
+    "starting_params": {
+     "ante_scaling": 1,
+     "consumable_slots": 2,
+     "discards": 4,
+     "dollars": 4,
+     "erratic_suits_and_ranks": false,
+     "hand_size": 8,
+     "hands": 4,
+     "joker_slots": 5,
+     "no_faces": false,
+     "reroll_cost": 5
+    },
+    "tags": []
+   },
+   "dead_end_index": false
+  }
+ ]
+}

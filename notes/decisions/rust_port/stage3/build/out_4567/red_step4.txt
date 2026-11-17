@@ -1,0 +1,5 @@
+=========================== short test summary info ============================
+ERROR tests/test_rs_shop_valuation.py
+ERROR tests/test_rs_hand_pool.py
+!!!!!!!!!!!!!!!!!!! Interrupted: 2 errors during collection !!!!!!!!!!!!!!!!!!!!
+2 errors in 0.27s

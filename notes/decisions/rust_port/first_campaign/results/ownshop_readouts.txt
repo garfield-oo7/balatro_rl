@@ -1,0 +1,20 @@
+== shop02 own shop (arm A), 3 copies x 300 panel games
+  s1: hand-phase joker sells 11 in 5 blinds; blinds with 2+ sells 3 (games among them ending with 0 jokers: 2); games ending with 0 jokers 4/300
+      Spectral events {'PickPackCard c_familiar': 1, 'PickPackCard c_ouija': 1}; games with Ectoplasm used 2+ times 0
+      per game: shop visits 13.07, joker buys 6.23, pack picks 1.60, packs opened 1.75, rerolls 6.38, swaps 0.00, hand decisions 39.4, jokers at end 4.56
+  s2: hand-phase joker sells 95 in 24 blinds; blinds with 2+ sells 19 (games among them ending with 0 jokers: 17); games ending with 0 jokers 20/300
+      Spectral events none; games with Ectoplasm used 2+ times 0
+      per game: shop visits 13.08, joker buys 6.93, pack picks 1.64, packs opened 1.79, rerolls 7.32, swaps 0.00, hand decisions 38.8, jokers at end 4.22
+  s3: hand-phase joker sells 24 in 15 blinds; blinds with 2+ sells 6 (games among them ending with 0 jokers: 3); games ending with 0 jokers 7/300
+      Spectral events none; games with Ectoplasm used 2+ times 0
+      per game: shop visits 13.59, joker buys 6.96, pack picks 1.50, packs opened 1.50, rerolls 5.64, swaps 0.00, hand decisions 40.7, jokers at end 4.70
+== shop03 own shop (arm A), 3 copies x 300 panel games
+  s1: hand-phase joker sells 0 in 0 blinds; blinds with 2+ sells 0 (games among them ending with 0 jokers: 0); games ending with 0 jokers 1/300
+      Spectral events {'PickPackCard c_familiar': 1}; games with Ectoplasm used 2+ times 0
+      per game: shop visits 13.54, joker buys 6.63, pack picks 1.64, packs opened 1.80, rerolls 2.71, swaps 0.00, hand decisions 39.8, jokers at end 4.83
+  s2: hand-phase joker sells 14 in 6 blinds; blinds with 2+ sells 4 (games among them ending with 0 jokers: 0); games ending with 0 jokers 3/300
+      Spectral events {'PickPackCard c_grim': 1}; games with Ectoplasm used 2+ times 0
+      per game: shop visits 13.59, joker buys 6.46, pack picks 1.45, packs opened 1.64, rerolls 4.95, swaps 0.00, hand decisions 39.7, jokers at end 4.65
+  s3: hand-phase joker sells 64 in 25 blinds; blinds with 2+ sells 15 (games among them ending with 0 jokers: 9); games ending with 0 jokers 13/300
+      Spectral events none; games with Ectoplasm used 2+ times 0
+      per game: shop visits 14.20, joker buys 6.75, pack picks 1.62, packs opened 1.67, rerolls 6.04, swaps 0.00, hand decisions 41.7, jokers at end 4.58

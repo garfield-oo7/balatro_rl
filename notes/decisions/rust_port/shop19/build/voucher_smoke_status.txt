@@ -1,0 +1,8 @@
+2026-11-15T08:02:29Z start head=05ddfe3 dirty=0 old=eee27e17b
+2026-11-15T08:02:34Z models match the pins (build and old tree)
+2026-11-15T08:05:18Z old-tree AO done real 164.28
+2026-11-15T08:10:46Z new-tree AO + AOV done real 328.35
+2026-11-15T08:10:46Z check rc=0 RESULT PASS
+2026-11-15T08:10:47Z refusal ok: arm AOV: deal 970000 is reserved (((950000, 950999), (970000, 971999))); only rust_shop_panel.py --aov-production may play it
+2026-11-15T08:12:42Z tests 3 failed, 250 passed, 26 skipped in 113.67s (0:01:53)
+2026-11-15T08:12:42Z ALLDONE

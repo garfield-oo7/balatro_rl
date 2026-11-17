@@ -1,0 +1,16 @@
+{
+ "a": "out/final/rr21_positive_python.jsonl.gz",
+ "b": "out/final/rr21_positive_native.jsonl.gz",
+ "route_a": "python:inject",
+ "route_b": "native",
+ "corrupt": null,
+ "steps_compared": 7,
+ "games": 1,
+ "games_differing": 0,
+ "diff_fields": {},
+ "first_diff": {},
+ "classes": {
+  "exceptions": 0
+ },
+ "PASS": true
+}

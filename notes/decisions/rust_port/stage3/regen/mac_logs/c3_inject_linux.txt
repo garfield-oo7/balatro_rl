@@ -1,0 +1,12 @@
+{"seed": 794201, "tag": "C3_inject", "blinds": 14, "ante": 5, "visits": 14, "s": 58.4}
+{"seed": 794202, "tag": "C3_inject", "blinds": 0, "ante": 1, "visits": 0, "s": 0.2}
+{"seed": 794203, "tag": "C3_inject", "blinds": 8, "ante": 3, "visits": 8, "s": 39.9}
+{"seed": 794204, "tag": "C3_inject", "blinds": 23, "ante": 8, "visits": 23, "s": 60.9}
+{"seed": 794205, "tag": "C3_inject", "blinds": 0, "ante": 1, "visits": 0, "s": 0.2}
+{"seed": 794206, "tag": "C3_inject", "blinds": 8, "ante": 3, "visits": 8, "s": 22.6}
+{"seed": 794207, "tag": "C3_inject", "blinds": 0, "ante": 1, "visits": 0, "s": 0.2}
+{"seed": 794208, "tag": "C3_inject", "blinds": 2, "ante": 1, "visits": 2, "s": 1.0}
+{"seed": 794209, "tag": "C3_inject", "blinds": 0, "ante": 1, "visits": 0, "s": 0.2}
+{"seed": 794210, "tag": "C3_inject", "blinds": 0, "ante": 1, "visits": 0, "s": 0.1}
+{"seed": 794211, "tag": "C3_inject", "blinds": 17, "ante": 6, "visits": 17, "s": 111.5}
+{"seed": 794212, "tag": "C3_inject", "blinds": 0, "ante": 1, "visits": 0, "s": 0.2}

@@ -1,0 +1,3 @@
+p1: 1 passed in 24.21s
+deep: 1 passed in 27.65s
+tapes3: 1 passed in 24.39s

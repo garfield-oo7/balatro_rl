@@ -1,0 +1,29 @@
+engine: jackdaw 0.2.3 (ACTION_VERSION 2) mode: rust_view
+== shop02_s1_final.zip
+  observation_space: EQUAL
+  action_space: EQUAL
+  policy_class: <class 'shop_head.ShopHeadPolicy'> num_timesteps: 1001472
+  played 200 steps, 2 finished games (blinds [17, 5]), seeds 796001-796003, 21.5 steps/s
+  phases {'blind_select': 34, 'selecting_hand': 64, 'round_eval': 32, 'shop': 66, 'pack_opening': 4}
+  action types {'2': 34, '0': 56, '4': 32, '8': 17, '13': 4, '14': 2, '6': 32, '9': 2, '11': 3, '5': 8, '1': 8, '7': 2}
+  non-finite obs arrays: 0; over_cap {}
+  RESULT spaces_equal=True
+== shop02_s2_final.zip
+  observation_space: EQUAL
+  action_space: EQUAL
+  policy_class: <class 'shop_head.ShopHeadPolicy'> num_timesteps: 1001472
+  played 200 steps, 1 finished games (blinds [17]), seeds 796001-796002, 14.7 steps/s
+  phases {'blind_select': 29, 'selecting_hand': 66, 'round_eval': 28, 'shop': 75, 'pack_opening': 2}
+  action types {'2': 29, '0': 53, '4': 28, '8': 20, '13': 2, '14': 1, '6': 28, '5': 16, '9': 9, '1': 13, '7': 1}
+  non-finite obs arrays: 0; over_cap {}
+  RESULT spaces_equal=True
+== shop02_s3_final.zip
+  observation_space: EQUAL
+  action_space: EQUAL
+  policy_class: <class 'shop_head.ShopHeadPolicy'> num_timesteps: 1001472
+  played 200 steps, 1 finished games (blinds [17]), seeds 796001-796002, 21.3 steps/s
+  phases {'blind_select': 32, 'selecting_hand': 63, 'round_eval': 31, 'shop': 70, 'pack_opening': 4}
+  action types {'2': 32, '0': 57, '4': 31, '8': 18, '13': 4, '14': 3, '6': 31, '1': 6, '5': 9, '9': 5, '11': 3, '7': 1}
+  non-finite obs arrays: 0; over_cap {}
+  RESULT spaces_equal=True
+exit 0

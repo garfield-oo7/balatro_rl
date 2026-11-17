@@ -1,0 +1,41 @@
+{"num_timesteps": 4006912, "steps": 1, "ce": 3.00989, "acc_batch": 0.4336, "kl_rollout": 3.956645377911627e-05, "heldout": {"n": 39, "n_all": 39, "target_all": 0.2564, "kind_all": 0.8462, "play_exact_all": 0.1667, "n_forced": 23, "target_forced": 0.1739, "kind_forced": 0.9565, "play_exact_forced": 0.1739, "n_searched": 16, "target_searched": 0.375, "kind_searched": 0.6875, "play_exact_searched": 0.1429}}
+{"num_timesteps": 4009472, "steps": 1, "ce": 3.00315, "acc_batch": 0.4336, "kl_rollout": 8.873709884937853e-05}
+{"num_timesteps": 4012032, "steps": 1, "ce": 2.69827, "acc_batch": 0.457, "kl_rollout": 8.822156814858317e-05}
+{"num_timesteps": 4014592, "steps": 1, "ce": 2.67268, "acc_batch": 0.4688, "kl_rollout": 3.9032252971082926e-05}
+{"num_timesteps": 4017152, "steps": 1, "ce": 2.59763, "acc_batch": 0.4688, "kl_rollout": 4.678982077166438e-05}
+{"num_timesteps": 4019712, "steps": 1, "ce": 2.54804, "acc_batch": 0.4766, "kl_rollout": 3.808590190601535e-05}
+{"num_timesteps": 4022272, "steps": 1, "ce": 2.48779, "acc_batch": 0.4766, "kl_rollout": 6.879581633256748e-05}
+{"num_timesteps": 4024832, "steps": 1, "ce": 2.36938, "acc_batch": 0.4844, "kl_rollout": 3.4046126529574394e-05}
+{"num_timesteps": 4027392, "steps": 1, "ce": 2.39326, "acc_batch": 0.5273, "kl_rollout": 5.245618012850173e-05}
+{"num_timesteps": 4029952, "steps": 1, "ce": 2.27524, "acc_batch": 0.5195, "kl_rollout": 5.345745012164116e-05}
+{"num_timesteps": 4032512, "steps": 1, "ce": 2.27185, "acc_batch": 0.5156, "kl_rollout": 3.182475848007016e-05}
+{"num_timesteps": 4035072, "steps": 1, "ce": 2.26377, "acc_batch": 0.5234, "kl_rollout": 5.1735129090957344e-05}
+{"num_timesteps": 4037632, "steps": 1, "ce": 2.1693, "acc_batch": 0.5352, "kl_rollout": 0.00011082417040597647}
+{"num_timesteps": 4040192, "steps": 1, "ce": 2.06836, "acc_batch": 0.5625, "kl_rollout": 5.196050551603548e-05}
+{"num_timesteps": 4042752, "steps": 1, "ce": 2.06525, "acc_batch": 0.5391, "kl_rollout": 1.3306585969985463e-05}
+{"num_timesteps": 4045312, "steps": 1, "ce": 1.8511, "acc_batch": 0.582, "kl_rollout": 6.849791679996997e-05}
+{"num_timesteps": 4047872, "steps": 1, "ce": 1.97511, "acc_batch": 0.5898, "kl_rollout": 3.916899731848389e-05}
+{"num_timesteps": 4050432, "steps": 1, "ce": 1.85599, "acc_batch": 0.5586, "kl_rollout": 2.8594842660822906e-05}
+{"num_timesteps": 4052992, "steps": 1, "ce": 1.8867, "acc_batch": 0.5703, "kl_rollout": 4.9699548981152475e-05}
+{"num_timesteps": 4055552, "steps": 1, "ce": 1.85193, "acc_batch": 0.5742, "kl_rollout": 2.7730817237170413e-05}
+{"num_timesteps": 4056912, "steps": 1, "ce": 1.76106, "acc_batch": 0.6133, "kl_rollout": 6.958124868106097e-05, "heldout": {"n": 39, "n_all": 39, "target_all": 0.4359, "kind_all": 0.9231, "play_exact_all": 0.3, "n_forced": 23, "target_forced": 0.3478, "kind_forced": 0.9565, "play_exact_forced": 0.3478, "n_searched": 16, "target_searched": 0.5625, "kind_searched": 0.875, "play_exact_searched": 0.1429}}
+{"num_timesteps": 4059472, "steps": 1, "ce": 1.66328, "acc_batch": 0.6094, "kl_rollout": 7.237208046717569e-05}
+{"num_timesteps": 4062032, "steps": 1, "ce": 1.75473, "acc_batch": 0.5898, "kl_rollout": 3.6264373193262145e-05}
+{"num_timesteps": 4064592, "steps": 1, "ce": 1.716, "acc_batch": 0.6172, "kl_rollout": 3.4760701964842156e-05}
+{"num_timesteps": 4067152, "steps": 1, "ce": 1.6083, "acc_batch": 0.6289, "kl_rollout": 9.828591282712296e-05}
+{"num_timesteps": 4069712, "steps": 1, "ce": 1.52734, "acc_batch": 0.6172, "kl_rollout": 6.303453119471669e-05}
+{"num_timesteps": 4072272, "steps": 1, "ce": 1.59282, "acc_batch": 0.6211, "kl_rollout": 2.463201599312015e-05}
+{"num_timesteps": 4074832, "steps": 1, "ce": 1.56849, "acc_batch": 0.6289, "kl_rollout": 6.154752190923318e-05}
+{"num_timesteps": 4077392, "steps": 1, "ce": 1.5946, "acc_batch": 0.6328, "kl_rollout": 6.56364718452096e-05}
+{"num_timesteps": 4079952, "steps": 1, "ce": 1.50509, "acc_batch": 0.625, "kl_rollout": 8.888209413271397e-05}
+{"num_timesteps": 4082512, "steps": 1, "ce": 1.54057, "acc_batch": 0.6523, "kl_rollout": 1.450751005904749e-05}
+{"num_timesteps": 4085072, "steps": 1, "ce": 1.49161, "acc_batch": 0.6523, "kl_rollout": 1.342457744613057e-05}
+{"num_timesteps": 4087632, "steps": 1, "ce": 1.42494, "acc_batch": 0.6758, "kl_rollout": 1.026414793159347e-05}
+{"num_timesteps": 4090192, "steps": 1, "ce": 1.45746, "acc_batch": 0.6484, "kl_rollout": 1.5415187590406276e-05}
+{"num_timesteps": 4092752, "steps": 1, "ce": 1.43441, "acc_batch": 0.6797, "kl_rollout": 2.510983540560119e-05}
+{"num_timesteps": 4095312, "steps": 1, "ce": 1.38173, "acc_batch": 0.668, "kl_rollout": 1.515630356152542e-05}
+{"num_timesteps": 4097872, "steps": 1, "ce": 1.43254, "acc_batch": 0.668, "kl_rollout": 2.5427940272493288e-05}
+{"num_timesteps": 4100432, "steps": 1, "ce": 1.42479, "acc_batch": 0.6641, "kl_rollout": 7.544871550635435e-06}
+{"num_timesteps": 4102992, "steps": 1, "ce": 1.39718, "acc_batch": 0.668, "kl_rollout": 2.2932519641472027e-05}
+{"num_timesteps": 4105552, "steps": 1, "ce": 1.34937, "acc_batch": 0.707, "kl_rollout": 1.2847107427660376e-05}
+{"num_timesteps": 4108112, "steps": 1, "ce": 1.26598, "acc_batch": 0.6914, "kl_rollout": 7.385920071101282e-06, "heldout": {"n": 39, "n_all": 39, "target_all": 0.4872, "kind_all": 0.9231, "play_exact_all": 0.3667, "n_forced": 23, "target_forced": 0.4348, "kind_forced": 0.9565, "play_exact_forced": 0.4348, "n_searched": 16, "target_searched": 0.5625, "kind_searched": 0.875, "play_exact_searched": 0.1429}}

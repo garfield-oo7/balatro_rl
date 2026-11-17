@@ -1,0 +1,14 @@
+phase pack_opening pack_opening same actions so far True
+obs differ: []
+mask hash 004ed37d315f legal 15 len 500
+mask hash 2b8672883d1a legal 22 len 500
+differing slots [15, 16, 17, 18, 19, 20, 21]
+table lens 15 22
+15 f6 0 None | rs 1 {'type': 14, 'card': [1], 'entity': 1}
+16 f6 0 None | rs 1 {'type': 14, 'card': [2], 'entity': 1}
+17 f6 0 None | rs 1 {'type': 14, 'card': [3], 'entity': 1}
+18 f6 0 None | rs 1 {'type': 14, 'card': [4], 'entity': 1}
+19 f6 0 None | rs 1 {'type': 14, 'card': [5], 'entity': 1}
+20 f6 0 None | rs 1 {'type': 14, 'card': [6], 'entity': 1}
+21 f6 0 None | rs 1 {'type': 14, 'card': [7], 'entity': 1}
+tables equal: False

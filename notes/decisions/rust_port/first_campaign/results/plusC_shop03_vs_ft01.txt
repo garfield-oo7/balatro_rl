@@ -1,0 +1,5 @@
++ C readout (descriptive, preregistration secondary 1): shop03_sK + C minus ft01_sK@1M + C, paired per panel seed, data/jackdaw_0.2.3/per_seed.csv
+seed 1: 11.72 vs 11.08; d +0.643 +/- 0.531 (CI +0.113 to +1.174); better 110 / worse 69 / same 121
+seed 2: 11.43 vs 11.24; d +0.193 +/- 0.395 (CI -0.201 to +0.588); better 92 / worse 84 / same 124
+seed 3: 11.22 vs 11.32; d -0.100 +/- 0.470 (CI -0.570 to +0.370); better 95 / worse 96 / same 109
+copies-mean: +0.246 +/- 0.277 (CI -0.031 to +0.522)

@@ -1,0 +1,55 @@
+         43174108 function calls (43174042 primitive calls) in 18.147 seconds
+
+   Ordered by: cumulative time
+   List reduced from 590 to 45 due to restriction <45>
+
+   ncalls  tottime  percall  cumtime  percall filename:lineno(function)
+        1    0.330    0.330   18.594   18.594 /home/lostcase/.t3/worktrees/balatro_rl/jackdaw-rust-upgrade/notes/decisions/rust_port/stage1/speed/bench_speed.py:43(run)
+    20000    0.160    0.000   12.770    0.001 /home/lostcase/.t3/worktrees/balatro_rl/pre-rust-port/scripts/balatro_wrappers.py:256(step)
+    20000    0.103    0.000   12.446    0.001 /home/lostcase/.cache/jdvenvs/py-42404f6/lib/python3.13/site-packages/jackdaw/env/gymnasium_wrapper.py:270(step)
+    20000    0.134    0.000   11.177    0.001 /home/lostcase/.cache/jdvenvs/py-42404f6/lib/python3.13/site-packages/jackdaw/env/balatro_env.py:128(step)
+    22253    0.157    0.000    6.161    0.000 /home/lostcase/.cache/jdvenvs/py-42404f6/lib/python3.13/site-packages/jackdaw/env/observation.py:1148(encode_observation)
+     2253    0.013    0.000    4.542    0.002 /home/lostcase/.t3/worktrees/balatro_rl/pre-rust-port/scripts/balatro_wrappers.py:224(reset)
+     2253    0.042    0.000    4.511    0.002 /home/lostcase/.cache/jdvenvs/py-42404f6/lib/python3.13/site-packages/jackdaw/env/gymnasium_wrapper.py:246(reset)
+     2253    0.052    0.000    4.297    0.002 /home/lostcase/.cache/jdvenvs/py-42404f6/lib/python3.13/site-packages/jackdaw/env/balatro_env.py:95(reset)
+    20000    0.030    0.000    4.089    0.000 /home/lostcase/.cache/jdvenvs/py-42404f6/lib/python3.13/site-packages/jackdaw/env/game_interface.py:163(step)
+     2253    0.007    0.000    3.992    0.002 /home/lostcase/.cache/jdvenvs/py-42404f6/lib/python3.13/site-packages/jackdaw/env/game_interface.py:148(reset)
+     2253    0.034    0.000    3.959    0.002 /home/lostcase/.cache/jdvenvs/py-42404f6/lib/python3.13/site-packages/jackdaw/engine/run_init.py:188(initialize_run)
+    20000    0.017    0.000    3.854    0.000 /home/lostcase/.cache/jdvenvs/py-42404f6/lib/python3.13/site-packages/jackdaw/engine/game.py:60(step)
+    20000    0.040    0.000    3.833    0.000 /home/lostcase/.cache/jdvenvs/py-42404f6/lib/python3.13/site-packages/jackdaw/engine/game.py:77(_dispatch)
+    22253    1.512    0.000    3.784    0.000 /home/lostcase/.cache/jdvenvs/py-42404f6/lib/python3.13/site-packages/jackdaw/env/observation.py:703(encode_global_context)
+     9054    0.248    0.000    2.323    0.000 /home/lostcase/.cache/jdvenvs/py-42404f6/lib/python3.13/site-packages/jackdaw/engine/game.py:573(_handle_play_hand)
+     2253    0.103    0.000    2.080    0.001 /home/lostcase/.cache/jdvenvs/py-42404f6/lib/python3.13/site-packages/jackdaw/engine/deck_builder.py:24(build_deck)
+   117156    0.102    0.000    1.799    0.000 /home/lostcase/.cache/jdvenvs/py-42404f6/lib/python3.13/site-packages/jackdaw/engine/card_factory.py:182(card_from_control)
+   117156    0.198    0.000    1.662    0.000 /home/lostcase/.cache/jdvenvs/py-42404f6/lib/python3.13/site-packages/jackdaw/engine/card_factory.py:71(create_playing_card)
+ 13577689    1.532    0.000    1.532    0.000 {method 'get' of 'dict' objects}
+     9054    0.299    0.000    1.158    0.000 /home/lostcase/.cache/jdvenvs/py-42404f6/lib/python3.13/site-packages/jackdaw/engine/scoring.py:424(score_hand)
+    44506    0.648    0.000    1.074    0.000 /home/lostcase/.cache/jdvenvs/py-42404f6/lib/python3.13/site-packages/jackdaw/env/observation.py:997(encode_playing_cards_batch)
+    22520    0.163    0.000    1.055    0.000 /home/lostcase/.cache/jdvenvs/py-42404f6/lib/python3.13/site-packages/jackdaw/env/observation.py:581(_compute_hand_analysis)
+   116759    0.114    0.000    0.991    0.000 {built-in method builtins.sum}
+  2860772    0.647    0.000    0.926    0.000 /home/lostcase/.local/share/uv/python/cpython-3.13.16-linux-x86_64-gnu/lib/python3.13/enum.py:200(__get__)
+    27501    0.121    0.000    0.914    0.000 /home/lostcase/.cache/jdvenvs/py-42404f6/lib/python3.13/site-packages/jackdaw/engine/hand_eval.py:314(evaluate_poker_hand)
+     4534    0.070    0.000    0.855    0.000 /home/lostcase/.cache/jdvenvs/py-42404f6/lib/python3.13/site-packages/jackdaw/engine/rng.py:459(shuffle)
+   118069    0.523    0.000    0.849    0.000 /home/lostcase/.cache/jdvenvs/py-42404f6/lib/python3.13/site-packages/jackdaw/engine/card.py:214(set_ability)
+     2253    0.020    0.000    0.836    0.000 /home/lostcase/.cache/jdvenvs/py-42404f6/lib/python3.13/site-packages/jackdaw/engine/tags.py:431(assign_ante_blinds)
+    20001    0.245    0.000    0.757    0.000 /home/lostcase/.cache/jdvenvs/py-42404f6/lib/python3.13/site-packages/jackdaw/env/gymnasium_wrapper.py:329(_enumerate_actions)
+     2267    0.072    0.000    0.757    0.000 /home/lostcase/.cache/jdvenvs/py-42404f6/lib/python3.13/site-packages/jackdaw/engine/game.py:140(_handle_select_blind)
+    18447    0.083    0.000    0.750    0.000 /home/lostcase/.cache/jdvenvs/py-42404f6/lib/python3.13/site-packages/jackdaw/engine/hand_eval.py:449(get_best_hand)
+   255637    0.129    0.000    0.733    0.000 /home/lostcase/.cache/jdvenvs/py-42404f6/lib/python3.13/site-packages/jackdaw/engine/rng.py:258(_luajit_random_int)
+    20000    0.328    0.000    0.591    0.000 /home/lostcase/.t3/worktrees/balatro_rl/pre-rust-port/scripts/balatro_wrappers.py:206(action_masks)
+    22253    0.018    0.000    0.590    0.000 /home/lostcase/.cache/jdvenvs/py-42404f6/lib/python3.13/site-packages/jackdaw/env/balatro_env.py:177(_action_mask)
+    41270    0.169    0.000    0.583    0.000 {method 'sort' of 'list' objects}
+   256488    0.175    0.000    0.582    0.000 /home/lostcase/.cache/jdvenvs/py-42404f6/lib/python3.13/site-packages/jackdaw/engine/rng.py:249(_luajit_random)
+    22253    0.167    0.000    0.567    0.000 /home/lostcase/.cache/jdvenvs/py-42404f6/lib/python3.13/site-packages/jackdaw/env/action_space.py:193(get_action_mask)
+    24441    0.026    0.000    0.557    0.000 /home/lostcase/.cache/jdvenvs/py-42404f6/lib/python3.13/site-packages/jackdaw/engine/rng.py:444(element)
+     6608    0.094    0.000    0.536    0.000 /home/lostcase/.cache/jdvenvs/py-42404f6/lib/python3.13/site-packages/jackdaw/engine/game.py:893(_handle_discard)
+     9054    0.099    0.000    0.510    0.000 /home/lostcase/.cache/jdvenvs/py-42404f6/lib/python3.13/site-packages/jackdaw/engine/hand_eval.py:515(evaluate_hand)
+     2267    0.049    0.000    0.464    0.000 /home/lostcase/.cache/jdvenvs/py-42404f6/lib/python3.13/site-packages/jackdaw/engine/round_lifecycle.py:177(reset_round_targets)
+     2253    0.003    0.000    0.463    0.000 /home/lostcase/.cache/jdvenvs/py-42404f6/lib/python3.13/site-packages/jackdaw/engine/run_init.py:436(_shuffle_deck)
+    42253    0.216    0.000    0.461    0.000 /home/lostcase/.cache/jdvenvs/py-42404f6/lib/python3.13/site-packages/jackdaw/env/game_interface.py:57(_snapshot)
+  1267677    0.295    0.000    0.439    0.000 /home/lostcase/.cache/jdvenvs/py-42404f6/lib/python3.13/site-packages/jackdaw/env/observation.py:297(_log_scale)
+     5222    0.014    0.000    0.419    0.000 /home/lostcase/.cache/jdvenvs/py-42404f6/lib/python3.13/site-packages/jackdaw/engine/pools.py:308(pick_card_from_pool)
+
+
+
+{"engine": "jackdaw 0.1.0 (42404f6)", "kind": "plain", "profile": true, "seconds": 18.588, "steps_per_s": 1075.9, "episodes": 2252, "steps_per_episode": 8.88, "truncated": 0, "dead_ends": 0, "wins": 0, "mask_frac": 0.033, "step_frac": 0.689, "reset_frac": 0.244, "traj": "f95eebaa49da"}

@@ -1,0 +1,2332 @@
+....FFF....FF.....F..........s.......................................... [ 10%]
+........................................................................ [ 20%]
+........................................................FF.F.F..s.....F. [ 30%]
+........................................................................ [ 40%]
+........................................................................ [ 51%]
+........................................................................ [ 61%]
+........................................................................ [ 71%]
+............................................ss.......................... [ 81%]
+...............................................FF.Fss.F....FF...FFFF.ss. [ 91%]
+.....s..............sF..FF.FFF.Fs..FFF.FF..........F...s.                [100%]
+==================================== ERRORS ====================================
+___________________ ERROR collecting tests/test_baselines.py ___________________
+ImportError while importing test module '/Users/garfield007/jru/native_obs/final/wt_jru/tests/test_baselines.py'.
+Hint: make sure your test modules/packages have valid Python names.
+Traceback:
+../../../../.local/share/uv/python/cpython-3.13.14-macos-aarch64-none/lib/python3.13/importlib/__init__.py:88: in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_baselines.py:8: in <module>
+    from baselines import all_combos, best_play, keep_sets, structural_combos  # noqa: E402
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+scripts/baselines.py:42: in <module>
+    from diagnose_hand_play import prepare_state  # noqa: E402
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+scripts/diagnose_hand_play.py:32: in <module>
+    from pure_score import Scorer, mismatch_reasons, score_total, scoring_view  # noqa: E402
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+scripts/pure_score.py:61: in <module>
+    from jackdaw.engine import card as _card_module
+E   ImportError: cannot import name 'card' from 'jackdaw.engine' (/Users/garfield007/jru/native_obs/final/venv/lib/python3.13/site-packages/jackdaw/engine/__init__.py)
+__________________ ERROR collecting tests/test_c3_teacher.py ___________________
+ImportError while importing test module '/Users/garfield007/jru/native_obs/final/wt_jru/tests/test_c3_teacher.py'.
+Hint: make sure your test modules/packages have valid Python names.
+Traceback:
+../../../../.local/share/uv/python/cpython-3.13.14-macos-aarch64-none/lib/python3.13/importlib/__init__.py:88: in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_c3_teacher.py:16: in <module>
+    import deck_value as dv  # noqa: E402
+    ^^^^^^^^^^^^^^^^^^^^^^^
+scripts/deck_value.py:32: in <module>
+    import pure_score
+scripts/pure_score.py:61: in <module>
+    from jackdaw.engine import card as _card_module
+E   ImportError: cannot import name 'card' from 'jackdaw.engine' (/Users/garfield007/jru/native_obs/final/venv/lib/python3.13/site-packages/jackdaw/engine/__init__.py)
+_________________ ERROR collecting tests/test_deck_precheck.py _________________
+ImportError while importing test module '/Users/garfield007/jru/native_obs/final/wt_jru/tests/test_deck_precheck.py'.
+Hint: make sure your test modules/packages have valid Python names.
+Traceback:
+../../../../.local/share/uv/python/cpython-3.13.14-macos-aarch64-none/lib/python3.13/importlib/__init__.py:88: in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_deck_precheck.py:14: in <module>
+    import deck_precheck as dp  # noqa: E402
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^
+scripts/deck_precheck.py:40: in <module>
+    import pure_score  # noqa: E402
+    ^^^^^^^^^^^^^^^^^
+scripts/pure_score.py:61: in <module>
+    from jackdaw.engine import card as _card_module
+E   ImportError: cannot import name 'card' from 'jackdaw.engine' (/Users/garfield007/jru/native_obs/final/venv/lib/python3.13/site-packages/jackdaw/engine/__init__.py)
+_________________ ERROR collecting tests/test_hand_features.py _________________
+ImportError while importing test module '/Users/garfield007/jru/native_obs/final/wt_jru/tests/test_hand_features.py'.
+Hint: make sure your test modules/packages have valid Python names.
+Traceback:
+../../../../.local/share/uv/python/cpython-3.13.14-macos-aarch64-none/lib/python3.13/importlib/__init__.py:88: in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_hand_features.py:12: in <module>
+    from diagnose_hand_play import prepare_state, score_combo  # noqa: E402
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+scripts/diagnose_hand_play.py:32: in <module>
+    from pure_score import Scorer, mismatch_reasons, score_total, scoring_view  # noqa: E402
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+scripts/pure_score.py:61: in <module>
+    from jackdaw.engine import card as _card_module
+E   ImportError: cannot import name 'card' from 'jackdaw.engine' (/Users/garfield007/jru/native_obs/final/venv/lib/python3.13/site-packages/jackdaw/engine/__init__.py)
+___________________ ERROR collecting tests/test_hand_pool.py ___________________
+ImportError while importing test module '/Users/garfield007/jru/native_obs/final/wt_jru/tests/test_hand_pool.py'.
+Hint: make sure your test modules/packages have valid Python names.
+Traceback:
+../../../../.local/share/uv/python/cpython-3.13.14-macos-aarch64-none/lib/python3.13/importlib/__init__.py:88: in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_hand_pool.py:18: in <module>
+    import pure_score  # noqa: E402
+    ^^^^^^^^^^^^^^^^^
+scripts/pure_score.py:61: in <module>
+    from jackdaw.engine import card as _card_module
+E   ImportError: cannot import name 'card' from 'jackdaw.engine' (/Users/garfield007/jru/native_obs/final/venv/lib/python3.13/site-packages/jackdaw/engine/__init__.py)
+__________________ ERROR collecting tests/test_honest_view.py __________________
+ImportError while importing test module '/Users/garfield007/jru/native_obs/final/wt_jru/tests/test_honest_view.py'.
+Hint: make sure your test modules/packages have valid Python names.
+Traceback:
+../../../../.local/share/uv/python/cpython-3.13.14-macos-aarch64-none/lib/python3.13/importlib/__init__.py:88: in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_honest_view.py:17: in <module>
+    from jackdaw.engine.card_factory import create_joker  # noqa: E402
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   ModuleNotFoundError: No module named 'jackdaw.engine.card_factory'
+_____________ ERROR collecting tests/test_lookahead_shop_panel.py ______________
+ImportError while importing test module '/Users/garfield007/jru/native_obs/final/wt_jru/tests/test_lookahead_shop_panel.py'.
+Hint: make sure your test modules/packages have valid Python names.
+Traceback:
+../../../../.local/share/uv/python/cpython-3.13.14-macos-aarch64-none/lib/python3.13/importlib/__init__.py:88: in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_lookahead_shop_panel.py:14: in <module>
+    import scripted_shop as ss  # noqa: E402
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^
+scripts/scripted_shop.py:66: in <module>
+    import pure_score  # noqa: E402
+    ^^^^^^^^^^^^^^^^^
+scripts/pure_score.py:61: in <module>
+    from jackdaw.engine import card as _card_module
+E   ImportError: cannot import name 'card' from 'jackdaw.engine' (/Users/garfield007/jru/native_obs/final/venv/lib/python3.13/site-packages/jackdaw/engine/__init__.py)
+__________________ ERROR collecting tests/test_pure_score.py ___________________
+ImportError while importing test module '/Users/garfield007/jru/native_obs/final/wt_jru/tests/test_pure_score.py'.
+Hint: make sure your test modules/packages have valid Python names.
+Traceback:
+../../../../.local/share/uv/python/cpython-3.13.14-macos-aarch64-none/lib/python3.13/importlib/__init__.py:88: in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_pure_score.py:21: in <module>
+    from jackdaw.engine.blind import Blind  # noqa: E402
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   ModuleNotFoundError: No module named 'jackdaw.engine.blind'
+________________ ERROR collecting tests/test_recipe_readouts.py ________________
+ImportError while importing test module '/Users/garfield007/jru/native_obs/final/wt_jru/tests/test_recipe_readouts.py'.
+Hint: make sure your test modules/packages have valid Python names.
+Traceback:
+../../../../.local/share/uv/python/cpython-3.13.14-macos-aarch64-none/lib/python3.13/importlib/__init__.py:88: in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_recipe_readouts.py:18: in <module>
+    import board_matched as bm  # noqa: E402
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^
+scripts/board_matched.py:50: in <module>
+    import failure_analysis as fa  # noqa: E402
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+scripts/failure_analysis.py:43: in <module>
+    import scripted_shop as ss  # noqa: E402
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^
+scripts/scripted_shop.py:66: in <module>
+    import pure_score  # noqa: E402
+    ^^^^^^^^^^^^^^^^^
+scripts/pure_score.py:61: in <module>
+    from jackdaw.engine import card as _card_module
+E   ImportError: cannot import name 'card' from 'jackdaw.engine' (/Users/garfield007/jru/native_obs/final/venv/lib/python3.13/site-packages/jackdaw/engine/__init__.py)
+_________________ ERROR collecting tests/test_run08_tooling.py _________________
+ImportError while importing test module '/Users/garfield007/jru/native_obs/final/wt_jru/tests/test_run08_tooling.py'.
+Hint: make sure your test modules/packages have valid Python names.
+Traceback:
+../../../../.local/share/uv/python/cpython-3.13.14-macos-aarch64-none/lib/python3.13/importlib/__init__.py:88: in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_run08_tooling.py:16: in <module>
+    import board_matched as bm  # noqa: E402
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^
+scripts/board_matched.py:50: in <module>
+    import failure_analysis as fa  # noqa: E402
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+scripts/failure_analysis.py:43: in <module>
+    import scripted_shop as ss  # noqa: E402
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^
+scripts/scripted_shop.py:66: in <module>
+    import pure_score  # noqa: E402
+    ^^^^^^^^^^^^^^^^^
+scripts/pure_score.py:61: in <module>
+    from jackdaw.engine import card as _card_module
+E   ImportError: cannot import name 'card' from 'jackdaw.engine' (/Users/garfield007/jru/native_obs/final/venv/lib/python3.13/site-packages/jackdaw/engine/__init__.py)
+__________________ ERROR collecting tests/test_run09_flags.py __________________
+ImportError while importing test module '/Users/garfield007/jru/native_obs/final/wt_jru/tests/test_run09_flags.py'.
+Hint: make sure your test modules/packages have valid Python names.
+Traceback:
+../../../../.local/share/uv/python/cpython-3.13.14-macos-aarch64-none/lib/python3.13/importlib/__init__.py:88: in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_run09_flags.py:14: in <module>
+    import scripted_shop as ss  # noqa: E402
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^
+scripts/scripted_shop.py:66: in <module>
+    import pure_score  # noqa: E402
+    ^^^^^^^^^^^^^^^^^
+scripts/pure_score.py:61: in <module>
+    from jackdaw.engine import card as _card_module
+E   ImportError: cannot import name 'card' from 'jackdaw.engine' (/Users/garfield007/jru/native_obs/final/venv/lib/python3.13/site-packages/jackdaw/engine/__init__.py)
+_________________ ERROR collecting tests/test_run10_recipe.py __________________
+ImportError while importing test module '/Users/garfield007/jru/native_obs/final/wt_jru/tests/test_run10_recipe.py'.
+Hint: make sure your test modules/packages have valid Python names.
+Traceback:
+../../../../.local/share/uv/python/cpython-3.13.14-macos-aarch64-none/lib/python3.13/importlib/__init__.py:88: in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_run10_recipe.py:17: in <module>
+    import pure_score  # noqa: E402
+    ^^^^^^^^^^^^^^^^^
+scripts/pure_score.py:61: in <module>
+    from jackdaw.engine import card as _card_module
+E   ImportError: cannot import name 'card' from 'jackdaw.engine' (/Users/garfield007/jru/native_obs/final/venv/lib/python3.13/site-packages/jackdaw/engine/__init__.py)
+__________________ ERROR collecting tests/test_scored_menu.py __________________
+ImportError while importing test module '/Users/garfield007/jru/native_obs/final/wt_jru/tests/test_scored_menu.py'.
+Hint: make sure your test modules/packages have valid Python names.
+Traceback:
+../../../../.local/share/uv/python/cpython-3.13.14-macos-aarch64-none/lib/python3.13/importlib/__init__.py:88: in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_scored_menu.py:13: in <module>
+    from diagnose_hand_play import prepare_state, score_combo  # noqa: E402
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+scripts/diagnose_hand_play.py:32: in <module>
+    from pure_score import Scorer, mismatch_reasons, score_total, scoring_view  # noqa: E402
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+scripts/pure_score.py:61: in <module>
+    from jackdaw.engine import card as _card_module
+E   ImportError: cannot import name 'card' from 'jackdaw.engine' (/Users/garfield007/jru/native_obs/final/venv/lib/python3.13/site-packages/jackdaw/engine/__init__.py)
+_________________ ERROR collecting tests/test_scripted_shop.py _________________
+ImportError while importing test module '/Users/garfield007/jru/native_obs/final/wt_jru/tests/test_scripted_shop.py'.
+Hint: make sure your test modules/packages have valid Python names.
+Traceback:
+../../../../.local/share/uv/python/cpython-3.13.14-macos-aarch64-none/lib/python3.13/importlib/__init__.py:88: in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_scripted_shop.py:17: in <module>
+    import pure_score  # noqa: E402
+    ^^^^^^^^^^^^^^^^^
+scripts/pure_score.py:61: in <module>
+    from jackdaw.engine import card as _card_module
+E   ImportError: cannot import name 'card' from 'jackdaw.engine' (/Users/garfield007/jru/native_obs/final/venv/lib/python3.13/site-packages/jackdaw/engine/__init__.py)
+_________________ ERROR collecting tests/test_shop_in_loop.py __________________
+ImportError while importing test module '/Users/garfield007/jru/native_obs/final/wt_jru/tests/test_shop_in_loop.py'.
+Hint: make sure your test modules/packages have valid Python names.
+Traceback:
+../../../../.local/share/uv/python/cpython-3.13.14-macos-aarch64-none/lib/python3.13/importlib/__init__.py:88: in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_shop_in_loop.py:17: in <module>
+    import scripted_shop as ss  # noqa: E402
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^
+scripts/scripted_shop.py:66: in <module>
+    import pure_score  # noqa: E402
+    ^^^^^^^^^^^^^^^^^
+scripts/pure_score.py:61: in <module>
+    from jackdaw.engine import card as _card_module
+E   ImportError: cannot import name 'card' from 'jackdaw.engine' (/Users/garfield007/jru/native_obs/final/venv/lib/python3.13/site-packages/jackdaw/engine/__init__.py)
+__________________ ERROR collecting tests/test_shop_labels.py __________________
+ImportError while importing test module '/Users/garfield007/jru/native_obs/final/wt_jru/tests/test_shop_labels.py'.
+Hint: make sure your test modules/packages have valid Python names.
+Traceback:
+../../../../.local/share/uv/python/cpython-3.13.14-macos-aarch64-none/lib/python3.13/importlib/__init__.py:88: in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_shop_labels.py:16: in <module>
+    import scripted_shop as ss  # noqa: E402
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^
+scripts/scripted_shop.py:66: in <module>
+    import pure_score  # noqa: E402
+    ^^^^^^^^^^^^^^^^^
+scripts/pure_score.py:61: in <module>
+    from jackdaw.engine import card as _card_module
+E   ImportError: cannot import name 'card' from 'jackdaw.engine' (/Users/garfield007/jru/native_obs/final/venv/lib/python3.13/site-packages/jackdaw/engine/__init__.py)
+___________________ ERROR collecting tests/test_shop_view.py ___________________
+ImportError while importing test module '/Users/garfield007/jru/native_obs/final/wt_jru/tests/test_shop_view.py'.
+Hint: make sure your test modules/packages have valid Python names.
+Traceback:
+../../../../.local/share/uv/python/cpython-3.13.14-macos-aarch64-none/lib/python3.13/importlib/__init__.py:88: in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_shop_view.py:13: in <module>
+    import scripted_shop as ss  # noqa: E402
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^
+scripts/scripted_shop.py:66: in <module>
+    import pure_score  # noqa: E402
+    ^^^^^^^^^^^^^^^^^
+scripts/pure_score.py:61: in <module>
+    from jackdaw.engine import card as _card_module
+E   ImportError: cannot import name 'card' from 'jackdaw.engine' (/Users/garfield007/jru/native_obs/final/venv/lib/python3.13/site-packages/jackdaw/engine/__init__.py)
+=================================== FAILURES ===================================
+_______________ test_mask_keeps_only_combos_with_the_forced_card _______________
+
+    def test_mask_keeps_only_combos_with_the_forced_card():
+        env = RunWrapper(make_base_env(seed_prefix="BELL"))
+        env.reset(seed=100001)
+        table = env.env._action_table  # noqa: SLF001
+        env.step(next(i for i, a in enumerate(table) if a.action_type == ActionType.SelectBlind))
+>       hand = env.raw_state["hand"]
+               ^^^^^^^^^^^^^
+E       AttributeError: 'RunWrapper' object has no attribute 'raw_state'
+
+tests/test_forced_card.py:15: AttributeError
+__________ test_table_built_under_the_bell_keeps_every_combo_in_order __________
+
+    def test_table_built_under_the_bell_keeps_every_combo_in_order():
+        """jackdaw 42404f6 (issue #31) drops combos without the forced card from the action table itself, which moves every
+        later index; our networks and the slot head read index k as the k-th combo of the hand. The wrapper keeps the full
+        table (install_full_card_table) and leaves legality to the mask. The table is rebuilt from the engine's mask with
+        the flag set (a SortHandRank step), the path a real Bell round takes."""
+        from itertools import combinations
+        env = RunWrapper(make_base_env(seed_prefix="BELL"))
+        env.reset(seed=100001)
+        base = env.env
+        base.step(next(i for i, a in enumerate(base._action_table) if a.action_type == ActionType.SelectBlind))  # noqa: SLF001
+>       assert len(env.raw_state["hand"]) == 8
+                   ^^^^^^^^^^^^^
+E       AttributeError: 'RunWrapper' object has no attribute 'raw_state'
+
+tests/test_forced_card.py:37: AttributeError
+_____ test_ft01_is_registered_with_the_run10_encoding_and_its_checkpoints ______
+
+    def test_ft01_is_registered_with_the_run10_encoding_and_its_checkpoints():
+        import reevaluate
+>       import scripted_shop as ss
+
+tests/test_ft01_tooling.py:22: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+scripts/scripted_shop.py:66: in <module>
+    import pure_score  # noqa: E402
+    ^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+    """Hypothetical scoring that leaves the game alone (notebook entry 19).
+    
+    jackdaw's `score_hand` is third-party code (TylerFlar/jackdaw-balatro, pinned in requirements.txt,
+    installed under .balatro/). It writes to what it is given, because the game calls it once per real
+    play. Every "what would this combo score" query in this project (hand summary, scored menu,
+    hand-play diagnostic, scripted baselines, menu ceiling) goes through `pure_score` here, which hands
+    score_hand copies of everything it can write and nothing else. The writes (jackdaw e66de78):
+    
+      what it writes                                   where                                    copied as
+      hand_levels.record_play, level_up (Arm, Space)   scoring.py:487, 570, 621                 hand_levels
+      blind.triggered, only_hand, hands_used           scoring.py:574, 646; blind.py:223-289    blind
+      played/held cards: set_ability (Vampire, Midas   jokers.py:1787-1788, 2297, 2312;         played, held
+        Mask), ability["perma_bonus"] (Hiker),           scoring.py:632, 712; card.py:643, 731
+        vampired, lucky_trigger
+      jokers' ability dicts (every scaling joker)      jokers.py, e.g. 1509-1923, 2383-2610     jokers
+      rng streams (Misprint, Lucky, Bloodstone, ...)   jokers.py:446-2453; card.py:641, 729     rng
+      game_state["last_hand_played"]                   scoring.py:490                           dict(view)
+      held consumables (read in Phase 9: Observatory)  scoring.py score_hand, jackdaw ca0c061   consumables
+    
+    Jokers see a value-type GameSnapshot (scoring.py:436-460), never the state dict. Dollars are a
+    local. Card creation (DNA, 8 Ball, Sixth Sense), destruction (Glass) and joker removal (Ice Cream,
+    Popcorn) come back in the ScoreResult and are applied by game.py, which is not run here. The copies
+    are the ones commit 62577d8 made, in the same shape, so the numbers are the ones run05r and run06
+    were trained on (tests/test_pure_score.py replays a golden walk bit for bit).
+    
+    Guard: BALATRO_SCORE_GUARD=1 in the environment, or `set_guard(True)`, pickles every object reachable
+    from the view before and after each call and raises ScoreGuardError naming what changed. About
+    0.3 ms per call, so it is off by default and on in the tests.
+    
+    What the view cannot know (classified by `mismatch_reasons`, counted by HandSummaryWrapper): the
+    game decrements hands_left before scoring, the view reads it before the play (Acrobat, Dusk read
+    it); The Hook discards two held cards before scoring; Misprint, Bloodstone, Space Joker and played
+    Lucky cards roll the dice on the real play.
+    
+    Which rng the view rolls with (BALATRO_SCORE_RNG, or `set_rng_mode`): "copy", the default and what
+    run05r and run06 were trained on, rolls a copy of the game's own rng, so a prediction contains the
+    roll the real play is about to make (entry 20: the menu sees random outcomes before they happen).
+    "independent" rolls a fresh PseudoRandom per frozen state, seeded NOPEEK0, NOPEEK1, ... and never
+    from the game, so predictions keep the same spread but carry no information about the real roll;
+    it exists for the no-peek check (notes/decisions/run07_honest_observation.tsv). Either way the
+    thawed rng counts its rolls by stream key in `roll_counts`, which does not change any number.
+    
+    Bounds (run07, `Scorer.bounds`): the play is scored with a stand-in rng that returns the most
+    extreme value the real one can. Every chance check in score_hand is `roll < normal / odds` with
+    roll in [0, 1), so "low" returns the largest float below 1 (an effect fires only when it is
+    certain, e.g. Bloodstone under Oops! All 6s) and "high" returns 0 (it fires whenever possible);
+    range rolls (Misprint) return their min and max. Every score-changing random effect only adds,
+    so these are the lowest and highest totals the real play can produce; the in-bounds test checks
+    the engine's actual score against them. No joker is named: odds come from the state. When the
+    low pass requests no roll at all, the play is deterministic and high = low without a second pass.
+    """
+    from __future__ import annotations
+    
+    import os
+    import pickle
+    from collections import Counter
+    from contextlib import contextmanager, nullcontext as _nullcontext
+    from itertools import count
+    from typing import Any
+    
+>   from jackdaw.engine import card as _card_module
+E   ImportError: cannot import name 'card' from 'jackdaw.engine' (/Users/garfield007/jru/native_obs/final/venv/lib/python3.13/site-packages/jackdaw/engine/__init__.py)
+
+scripts/pure_score.py:61: ImportError
+________________ test_game_outcome_identical_under_both_tables _________________
+
+    def test_game_outcome_identical_under_both_tables():
+        """Lockstep: the same card choices in both envs give the same chips, dollars and phases."""
+        for seed in (100000, 100001, 100002, 100003):
+            envs = [RunWrapper(make_base_env(seed_prefix="T", full_combos=f)) for f in (True, False)]
+            for e in envs:
+                e.reset(seed=seed)
+            decisions = 0
+            for _ in range(40):
+                tables = [e.env._action_table for e in envs]  # noqa: SLF001
+                if not all(tables):
+                    break
+                plays = [{tuple(a.card_target): i for i, a in enumerate(t) if a.action_type == ActionType.PlayHand} for t in tables]
+                if plays[0]:
+                    hand = envs[0].raw_state["hand"]
+                    want = tuple(sorted(sorted(range(len(hand)), key=lambda k: -hand[k].get_nominal())[:5]))
+                    if want not in plays[1]:  # dropped by the legacy table: take the first combo both offer
+                        want = next(c for c in plays[0] if c in plays[1])
+                    idx = [plays[0][want], plays[1][want]]
+                    decisions += 1
+                else:
+                    idx = [next(i for i, a in enumerate(t) if a.action_type not in (15, 16, 17, 18, 19, 20)) for t in tables]
+                outs = [e.step(i) for e, i in zip(envs, idx)]
+>               states = [(e.raw_state.get("chips"), e.raw_state.get("dollars"), e._phase()) for e in envs]  # noqa: SLF001
+                           ^^^^^^^^^^^
+E               AttributeError: 'RunWrapper' object has no attribute 'raw_state'
+
+tests/test_full_combo_table.py:60: AttributeError
+__________ test_gap_weight_zero_trains_exactly_as_slot01s_frozen_code __________
+
+tmp_path = PosixPath('/private/var/folders/4w/1l_dhjc55dn9cmg8b_h1y27r0000gn/T/pytest-of-garfield007/pytest-45/test_gap_weight_zero_trains_ex0')
+
+    def test_gap_weight_zero_trains_exactly_as_slot01s_frozen_code(tmp_path):
+        golden = json.loads((FIX / "golden.json").read_text())["policy_sha256"]
+        log = _train(tmp_path / "w0", "--gap-weight", "0")
+        assert log["args"]["gap_weight"] == 0
+>       assert _policy_sha(tmp_path / "w0/final.zip") == golden
+E       AssertionError: assert '7418f0a51e09...6866d5cb93a94' == 'a7294627e505...c1223f4120c32'
+E         
+E         - a7294627e505becb07602206092f4ebdbbd55439201bbb957b9c1223f4120c32
+E         + 7418f0a51e09c141f37c89bc9754b5909aa41db5181b08aa8636866d5cb93a94
+
+tests/test_gap_weight.py:43: AssertionError
+______________ test_gapw01_is_registered_with_the_run10_encoding _______________
+
+    def test_gapw01_is_registered_with_the_run10_encoding():
+        import reevaluate
+>       import scripted_shop as ss
+
+tests/test_gap_weight.py:138: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+scripts/scripted_shop.py:66: in <module>
+    import pure_score  # noqa: E402
+    ^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+    """Hypothetical scoring that leaves the game alone (notebook entry 19).
+    
+    jackdaw's `score_hand` is third-party code (TylerFlar/jackdaw-balatro, pinned in requirements.txt,
+    installed under .balatro/). It writes to what it is given, because the game calls it once per real
+    play. Every "what would this combo score" query in this project (hand summary, scored menu,
+    hand-play diagnostic, scripted baselines, menu ceiling) goes through `pure_score` here, which hands
+    score_hand copies of everything it can write and nothing else. The writes (jackdaw e66de78):
+    
+      what it writes                                   where                                    copied as
+      hand_levels.record_play, level_up (Arm, Space)   scoring.py:487, 570, 621                 hand_levels
+      blind.triggered, only_hand, hands_used           scoring.py:574, 646; blind.py:223-289    blind
+      played/held cards: set_ability (Vampire, Midas   jokers.py:1787-1788, 2297, 2312;         played, held
+        Mask), ability["perma_bonus"] (Hiker),           scoring.py:632, 712; card.py:643, 731
+        vampired, lucky_trigger
+      jokers' ability dicts (every scaling joker)      jokers.py, e.g. 1509-1923, 2383-2610     jokers
+      rng streams (Misprint, Lucky, Bloodstone, ...)   jokers.py:446-2453; card.py:641, 729     rng
+      game_state["last_hand_played"]                   scoring.py:490                           dict(view)
+      held consumables (read in Phase 9: Observatory)  scoring.py score_hand, jackdaw ca0c061   consumables
+    
+    Jokers see a value-type GameSnapshot (scoring.py:436-460), never the state dict. Dollars are a
+    local. Card creation (DNA, 8 Ball, Sixth Sense), destruction (Glass) and joker removal (Ice Cream,
+    Popcorn) come back in the ScoreResult and are applied by game.py, which is not run here. The copies
+    are the ones commit 62577d8 made, in the same shape, so the numbers are the ones run05r and run06
+    were trained on (tests/test_pure_score.py replays a golden walk bit for bit).
+    
+    Guard: BALATRO_SCORE_GUARD=1 in the environment, or `set_guard(True)`, pickles every object reachable
+    from the view before and after each call and raises ScoreGuardError naming what changed. About
+    0.3 ms per call, so it is off by default and on in the tests.
+    
+    What the view cannot know (classified by `mismatch_reasons`, counted by HandSummaryWrapper): the
+    game decrements hands_left before scoring, the view reads it before the play (Acrobat, Dusk read
+    it); The Hook discards two held cards before scoring; Misprint, Bloodstone, Space Joker and played
+    Lucky cards roll the dice on the real play.
+    
+    Which rng the view rolls with (BALATRO_SCORE_RNG, or `set_rng_mode`): "copy", the default and what
+    run05r and run06 were trained on, rolls a copy of the game's own rng, so a prediction contains the
+    roll the real play is about to make (entry 20: the menu sees random outcomes before they happen).
+    "independent" rolls a fresh PseudoRandom per frozen state, seeded NOPEEK0, NOPEEK1, ... and never
+    from the game, so predictions keep the same spread but carry no information about the real roll;
+    it exists for the no-peek check (notes/decisions/run07_honest_observation.tsv). Either way the
+    thawed rng counts its rolls by stream key in `roll_counts`, which does not change any number.
+    
+    Bounds (run07, `Scorer.bounds`): the play is scored with a stand-in rng that returns the most
+    extreme value the real one can. Every chance check in score_hand is `roll < normal / odds` with
+    roll in [0, 1), so "low" returns the largest float below 1 (an effect fires only when it is
+    certain, e.g. Bloodstone under Oops! All 6s) and "high" returns 0 (it fires whenever possible);
+    range rolls (Misprint) return their min and max. Every score-changing random effect only adds,
+    so these are the lowest and highest totals the real play can produce; the in-bounds test checks
+    the engine's actual score against them. No joker is named: odds come from the state. When the
+    low pass requests no roll at all, the play is deterministic and high = low without a second pass.
+    """
+    from __future__ import annotations
+    
+    import os
+    import pickle
+    from collections import Counter
+    from contextlib import contextmanager, nullcontext as _nullcontext
+    from itertools import count
+    from typing import Any
+    
+>   from jackdaw.engine import card as _card_module
+E   ImportError: cannot import name 'card' from 'jackdaw.engine' (/Users/garfield007/jru/native_obs/final/venv/lib/python3.13/site-packages/jackdaw/engine/__init__.py)
+
+scripts/pure_score.py:61: ImportError
+_______ test_jackdaw_commit_names_the_wheel_version_and_the_data_folder ________
+
+    def test_jackdaw_commit_names_the_wheel_version_and_the_data_folder():
+        import reevaluate
+>       assert reevaluate.jackdaw_commit() == "0.2.3"
+E       AssertionError: assert '0.2.3+scoreapi.597d581' == '0.2.3'
+E         
+E         - 0.2.3
+E         + 0.2.3+scoreapi.597d581
+
+tests/test_rs_first_campaign.py:71: AssertionError
+_____________ test_engine_provenance_names_a_known_official_wheel ______________
+
+    def test_engine_provenance_names_a_known_official_wheel():
+        from balatro_wrappers import OFFICIAL_WHEELS, engine_provenance
+        p = engine_provenance()
+>       assert p["version"] == "0.2.3" and p["label"].startswith("jackdaw 0.2.3")
+E       AssertionError: assert ('0.2.3+scoreapi.597d581' == '0.2.3'
+E         
+E         - 0.2.3
+E         + 0.2.3+scoreapi.597d581)
+
+tests/test_rs_first_campaign.py:79: AssertionError
+_____________________ test_run_manifest_runs_on_the_wheel ______________________
+
+    def test_run_manifest_runs_on_the_wheel():
+        import train_ppo_baseline as t
+        args = t.build_parser().parse_args(["--shop-actions", "--discard-menu", "--actions", "640"])
+        m = t.run_manifest(args)
+>       assert m["jackdaw_commit"] == "0.2.3"
+E       AssertionError: assert '0.2.3+scoreapi.597d581' == '0.2.3'
+E         
+E         - 0.2.3
+E         + 0.2.3+scoreapi.597d581
+
+tests/test_rs_first_campaign.py:98: AssertionError
+___________ test_output_folder_new_for_init_from_existing_for_resume ___________
+
+tmp_path = PosixPath('/private/var/folders/4w/1l_dhjc55dn9cmg8b_h1y27r0000gn/T/pytest-of-garfield007/pytest-45/test_output_folder_new_for_ini0')
+
+    def test_output_folder_new_for_init_from_existing_for_resume(tmp_path):
+        import train_ppo_baseline as t
+        out = t.output_dir(argparse.Namespace(run_name="w1", resume=None, init_from="a.zip"), root=tmp_path)
+>       assert out.is_dir() and out.parent.name == "jackdaw_0.2.3"
+E       AssertionError: assert (True and 'jackdaw_0.2....reapi.597d581' == 'jackdaw_0.2.3'
+E        +  where True = is_dir()
+E        +    where is_dir = PosixPath('/private/var/folders/4w/1l_dhjc55dn9cmg8b_h1y27r0000gn/T/pytest-of-garfield007/pytest-45/test_output_folder_new_for_ini0/jackdaw_0.2.3+scoreapi.597d581/w1').is_dir
+E         
+E         - jackdaw_0.2.3
+E         + jackdaw_0.2.3+scoreapi.597d581)
+
+tests/test_rs_first_campaign.py:125: AssertionError
+_________ test_lane_fails_closed_when_a_required_milestone_is_missing __________
+
+tmp_path = PosixPath('/private/var/folders/4w/1l_dhjc55dn9cmg8b_h1y27r0000gn/T/pytest-of-garfield007/pytest-45/test_lane_fails_closed_when_a_0')
+
+    def test_lane_fails_closed_when_a_required_milestone_is_missing(tmp_path):
+        """Sol r2 finding 1: a folder with final.zip but no 500k sidecar must not be marked done; with every milestone
+        present and every check passing, it is."""
+        for case, have in (("missing", (1251472, 1751472)), ("complete", (1251472, 1501472, 1751472))):
+            root, run = _lane(tmp_path / case, "shop03", "1", DRY="")
+            d = root / "runs" / "jackdaw_0.2.3" / "shop03_s1"
+            (d / "ckpt").mkdir(parents=True)
+            (d / "final.zip").write_bytes(b"z")
+            for n in have:
+                (d / "ckpt" / f"ppo_{n}_steps.zip").write_bytes(b"z")
+                (d / "ckpt" / f"ppo_{n}_steps.json").write_text("{}")
+            r = run()
+            log = (root / "logs" / "first_campaign" / "shop03_lanes.log").read_text()
+            done = (root / "runs" / "jackdaw_0.2.3" / "shop03_s1.gates" / "lane_done").exists()
+            if case == "missing":
+>               assert r.returncode == 1 and not done and "required milestone 1501472" in log, log
+E               AssertionError: 2026-11-09T21:43:01Z [shop03 93598] check untrunk_s1_1251472 broken (exit 127): 
+E                 
+E               assert (1 == 1 and not False and 'required milestone 1501472' in '2026-11-09T21:43:01Z [shop03 93598] check untrunk_s1_1251472 broken (exit 127): \n')
+E                +  where 1 = CompletedProcess(args=['bash', '/private/var/folders/4w/1l_dhjc55dn9cmg8b_h1y27r0000gn/T/pytest-of-garfield007/pytest-...lane_fails_closed_when_a_0/missing/wt/scripts/shop03_mac_lanes.sh', 'shop03', '1'], returncode=1, stdout='', stderr='').returncode
+
+tests/test_rs_first_campaign.py:351: AssertionError
+_________________ test_the_pipeline_runs_in_order_and_resumes __________________
+
+tmp_path = PosixPath('/private/var/folders/4w/1l_dhjc55dn9cmg8b_h1y27r0000gn/T/pytest-of-garfield007/pytest-45/test_the_pipeline_runs_in_orde0')
+
+    def test_the_pipeline_runs_in_order_and_resumes(tmp_path):
+        runs = tmp_path / "runs"
+        runs.mkdir()
+        out = _next(runs)
+        assert out.startswith("next labels_r0:") and f"--student {runs}/ft01_s1/ckpt/ppo_1000000_steps.zip --beta 1 --round 0 --games 3000 --first-seed 0" in out
+        (runs / "shop01_labels_r0").mkdir()
+        (runs / "shop01_labels_r0/.done").write_text("")
+        out = _next(runs)
+        assert out.startswith("next bc_shop01_r0_s1:") and f"--data {runs}/shop01_labels_r0 --policy shop --init {runs}/ft01_s1/" in out
+        assert "--seed 1 " in out and "--epochs 60 --lr 3e-3 --batch 256 --val-frac 0.1 " in out
+        _bc(runs, "shop01_r0_s1", hard=0.39)
+>       assert _next(runs).startswith("GATE G0 FIRES: G0 held-out hard-set agreement 0.39")
+               ^^^^^^^^^^^
+
+tests/test_shop01_lanes.py:57: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+runs = PosixPath('/private/var/folders/4w/1l_dhjc55dn9cmg8b_h1y27r0000gn/T/pytest-of-garfield007/pytest-45/test_the_pipeline_runs_in_orde0/runs')
+
+    def _next(runs: Path) -> str:
+        env = {**os.environ, "RUNS_DIR": str(runs), "DRY": "1"}
+        r = subprocess.run(["bash", str(ROOT / "scripts/shop01_lanes.sh")], capture_output=True, text=True, cwd=ROOT, env=env)
+>       assert r.returncode == 0, r.stderr
+E       AssertionError: /Users/garfield007/jru/native_obs/final/wt_jru/scripts/shop01_lanes.sh: line 54: .balatro/bin/python: No such file or directory
+E         
+E       assert 1 == 0
+E        +  where 1 = CompletedProcess(args=['bash', '/Users/garfield007/jru/native_obs/final/wt_jru/scripts/shop01_lanes.sh'], returncode=1...eld007/jru/native_obs/final/wt_jru/scripts/shop01_lanes.sh: line 54: .balatro/bin/python: No such file or directory\n').returncode
+
+tests/test_shop01_lanes.py:21: AssertionError
+________________ test_gates_g2_and_g1_stop_before_seeds_2_and_3 ________________
+
+tmp_path = PosixPath('/private/var/folders/4w/1l_dhjc55dn9cmg8b_h1y27r0000gn/T/pytest-of-garfield007/pytest-45/test_gates_g2_and_g1_stop_befo0')
+
+    def test_gates_g2_and_g1_stop_before_seeds_2_and_3(tmp_path):
+        runs = tmp_path / "runs"
+        for d in ("shop01_labels_r0", "shop01_labels_r1", "shop01_labels_r2"):
+            (runs / d).mkdir(parents=True)
+            (runs / d / ".done").write_text("")
+        for name in ("shop01_r0_s1", "shop01_r1_s1", "shop01_s1"):
+            _bc(runs, name)
+        _panel(runs, 1, own=9.0, change_seed=100123)
+>       out = _next(runs)
+              ^^^^^^^^^^^
+
+tests/test_shop01_lanes.py:88: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+runs = PosixPath('/private/var/folders/4w/1l_dhjc55dn9cmg8b_h1y27r0000gn/T/pytest-of-garfield007/pytest-45/test_gates_g2_and_g1_stop_befo0/runs')
+
+    def _next(runs: Path) -> str:
+        env = {**os.environ, "RUNS_DIR": str(runs), "DRY": "1"}
+        r = subprocess.run(["bash", str(ROOT / "scripts/shop01_lanes.sh")], capture_output=True, text=True, cwd=ROOT, env=env)
+>       assert r.returncode == 0, r.stderr
+E       AssertionError: /Users/garfield007/jru/native_obs/final/wt_jru/scripts/shop01_lanes.sh: line 54: .balatro/bin/python: No such file or directory
+E         
+E       assert 1 == 0
+E        +  where 1 = CompletedProcess(args=['bash', '/Users/garfield007/jru/native_obs/final/wt_jru/scripts/shop01_lanes.sh'], returncode=1...eld007/jru/native_obs/final/wt_jru/scripts/shop01_lanes.sh: line 54: .balatro/bin/python: No such file or directory\n').returncode
+
+tests/test_shop01_lanes.py:21: AssertionError
+___________ test_shop01_is_registered_with_the_shop_actions_encoding ___________
+
+    def test_shop01_is_registered_with_the_shop_actions_encoding():
+        import reevaluate
+>       import scripted_shop as ss
+
+tests/test_shop01_tooling.py:19: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+scripts/scripted_shop.py:66: in <module>
+    import pure_score  # noqa: E402
+    ^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+    """Hypothetical scoring that leaves the game alone (notebook entry 19).
+    
+    jackdaw's `score_hand` is third-party code (TylerFlar/jackdaw-balatro, pinned in requirements.txt,
+    installed under .balatro/). It writes to what it is given, because the game calls it once per real
+    play. Every "what would this combo score" query in this project (hand summary, scored menu,
+    hand-play diagnostic, scripted baselines, menu ceiling) goes through `pure_score` here, which hands
+    score_hand copies of everything it can write and nothing else. The writes (jackdaw e66de78):
+    
+      what it writes                                   where                                    copied as
+      hand_levels.record_play, level_up (Arm, Space)   scoring.py:487, 570, 621                 hand_levels
+      blind.triggered, only_hand, hands_used           scoring.py:574, 646; blind.py:223-289    blind
+      played/held cards: set_ability (Vampire, Midas   jokers.py:1787-1788, 2297, 2312;         played, held
+        Mask), ability["perma_bonus"] (Hiker),           scoring.py:632, 712; card.py:643, 731
+        vampired, lucky_trigger
+      jokers' ability dicts (every scaling joker)      jokers.py, e.g. 1509-1923, 2383-2610     jokers
+      rng streams (Misprint, Lucky, Bloodstone, ...)   jokers.py:446-2453; card.py:641, 729     rng
+      game_state["last_hand_played"]                   scoring.py:490                           dict(view)
+      held consumables (read in Phase 9: Observatory)  scoring.py score_hand, jackdaw ca0c061   consumables
+    
+    Jokers see a value-type GameSnapshot (scoring.py:436-460), never the state dict. Dollars are a
+    local. Card creation (DNA, 8 Ball, Sixth Sense), destruction (Glass) and joker removal (Ice Cream,
+    Popcorn) come back in the ScoreResult and are applied by game.py, which is not run here. The copies
+    are the ones commit 62577d8 made, in the same shape, so the numbers are the ones run05r and run06
+    were trained on (tests/test_pure_score.py replays a golden walk bit for bit).
+    
+    Guard: BALATRO_SCORE_GUARD=1 in the environment, or `set_guard(True)`, pickles every object reachable
+    from the view before and after each call and raises ScoreGuardError naming what changed. About
+    0.3 ms per call, so it is off by default and on in the tests.
+    
+    What the view cannot know (classified by `mismatch_reasons`, counted by HandSummaryWrapper): the
+    game decrements hands_left before scoring, the view reads it before the play (Acrobat, Dusk read
+    it); The Hook discards two held cards before scoring; Misprint, Bloodstone, Space Joker and played
+    Lucky cards roll the dice on the real play.
+    
+    Which rng the view rolls with (BALATRO_SCORE_RNG, or `set_rng_mode`): "copy", the default and what
+    run05r and run06 were trained on, rolls a copy of the game's own rng, so a prediction contains the
+    roll the real play is about to make (entry 20: the menu sees random outcomes before they happen).
+    "independent" rolls a fresh PseudoRandom per frozen state, seeded NOPEEK0, NOPEEK1, ... and never
+    from the game, so predictions keep the same spread but carry no information about the real roll;
+    it exists for the no-peek check (notes/decisions/run07_honest_observation.tsv). Either way the
+    thawed rng counts its rolls by stream key in `roll_counts`, which does not change any number.
+    
+    Bounds (run07, `Scorer.bounds`): the play is scored with a stand-in rng that returns the most
+    extreme value the real one can. Every chance check in score_hand is `roll < normal / odds` with
+    roll in [0, 1), so "low" returns the largest float below 1 (an effect fires only when it is
+    certain, e.g. Bloodstone under Oops! All 6s) and "high" returns 0 (it fires whenever possible);
+    range rolls (Misprint) return their min and max. Every score-changing random effect only adds,
+    so these are the lowest and highest totals the real play can produce; the in-bounds test checks
+    the engine's actual score against them. No joker is named: odds come from the state. When the
+    low pass requests no roll at all, the play is deterministic and high = low without a second pass.
+    """
+    from __future__ import annotations
+    
+    import os
+    import pickle
+    from collections import Counter
+    from contextlib import contextmanager, nullcontext as _nullcontext
+    from itertools import count
+    from typing import Any
+    
+>   from jackdaw.engine import card as _card_module
+E   ImportError: cannot import name 'card' from 'jackdaw.engine' (/Users/garfield007/jru/native_obs/final/venv/lib/python3.13/site-packages/jackdaw/engine/__init__.py)
+
+scripts/pure_score.py:61: ImportError
+_____________ test_offers_read_the_valid_rows_only_and_round_trip ______________
+
+tmp_path = PosixPath('/private/var/folders/4w/1l_dhjc55dn9cmg8b_h1y27r0000gn/T/pytest-of-garfield007/pytest-45/test_offers_read_the_valid_row0')
+
+    def test_offers_read_the_valid_rows_only_and_round_trip(tmp_path):
+        from sb3_contrib import MaskablePPO
+        model = _offer_model(tmp_path)
+        pol = model.policy
+>       obs, mask = _shop_obs()
+                    ^^^^^^^^^^^
+
+tests/test_shop01b.py:64: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/test_shop_head.py:33: in _shop_obs
+    from test_shop_view import _play
+../venv/lib/python3.13/site-packages/_pytest/assertion/rewrite.py:188: in exec_module
+    exec(co, module.__dict__)
+tests/test_shop_view.py:13: in <module>
+    import scripted_shop as ss  # noqa: E402
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^
+scripts/scripted_shop.py:66: in <module>
+    import pure_score  # noqa: E402
+    ^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+    """Hypothetical scoring that leaves the game alone (notebook entry 19).
+    
+    jackdaw's `score_hand` is third-party code (TylerFlar/jackdaw-balatro, pinned in requirements.txt,
+    installed under .balatro/). It writes to what it is given, because the game calls it once per real
+    play. Every "what would this combo score" query in this project (hand summary, scored menu,
+    hand-play diagnostic, scripted baselines, menu ceiling) goes through `pure_score` here, which hands
+    score_hand copies of everything it can write and nothing else. The writes (jackdaw e66de78):
+    
+      what it writes                                   where                                    copied as
+      hand_levels.record_play, level_up (Arm, Space)   scoring.py:487, 570, 621                 hand_levels
+      blind.triggered, only_hand, hands_used           scoring.py:574, 646; blind.py:223-289    blind
+      played/held cards: set_ability (Vampire, Midas   jokers.py:1787-1788, 2297, 2312;         played, held
+        Mask), ability["perma_bonus"] (Hiker),           scoring.py:632, 712; card.py:643, 731
+        vampired, lucky_trigger
+      jokers' ability dicts (every scaling joker)      jokers.py, e.g. 1509-1923, 2383-2610     jokers
+      rng streams (Misprint, Lucky, Bloodstone, ...)   jokers.py:446-2453; card.py:641, 729     rng
+      game_state["last_hand_played"]                   scoring.py:490                           dict(view)
+      held consumables (read in Phase 9: Observatory)  scoring.py score_hand, jackdaw ca0c061   consumables
+    
+    Jokers see a value-type GameSnapshot (scoring.py:436-460), never the state dict. Dollars are a
+    local. Card creation (DNA, 8 Ball, Sixth Sense), destruction (Glass) and joker removal (Ice Cream,
+    Popcorn) come back in the ScoreResult and are applied by game.py, which is not run here. The copies
+    are the ones commit 62577d8 made, in the same shape, so the numbers are the ones run05r and run06
+    were trained on (tests/test_pure_score.py replays a golden walk bit for bit).
+    
+    Guard: BALATRO_SCORE_GUARD=1 in the environment, or `set_guard(True)`, pickles every object reachable
+    from the view before and after each call and raises ScoreGuardError naming what changed. About
+    0.3 ms per call, so it is off by default and on in the tests.
+    
+    What the view cannot know (classified by `mismatch_reasons`, counted by HandSummaryWrapper): the
+    game decrements hands_left before scoring, the view reads it before the play (Acrobat, Dusk read
+    it); The Hook discards two held cards before scoring; Misprint, Bloodstone, Space Joker and played
+    Lucky cards roll the dice on the real play.
+    
+    Which rng the view rolls with (BALATRO_SCORE_RNG, or `set_rng_mode`): "copy", the default and what
+    run05r and run06 were trained on, rolls a copy of the game's own rng, so a prediction contains the
+    roll the real play is about to make (entry 20: the menu sees random outcomes before they happen).
+    "independent" rolls a fresh PseudoRandom per frozen state, seeded NOPEEK0, NOPEEK1, ... and never
+    from the game, so predictions keep the same spread but carry no information about the real roll;
+    it exists for the no-peek check (notes/decisions/run07_honest_observation.tsv). Either way the
+    thawed rng counts its rolls by stream key in `roll_counts`, which does not change any number.
+    
+    Bounds (run07, `Scorer.bounds`): the play is scored with a stand-in rng that returns the most
+    extreme value the real one can. Every chance check in score_hand is `roll < normal / odds` with
+    roll in [0, 1), so "low" returns the largest float below 1 (an effect fires only when it is
+    certain, e.g. Bloodstone under Oops! All 6s) and "high" returns 0 (it fires whenever possible);
+    range rolls (Misprint) return their min and max. Every score-changing random effect only adds,
+    so these are the lowest and highest totals the real play can produce; the in-bounds test checks
+    the engine's actual score against them. No joker is named: odds come from the state. When the
+    low pass requests no roll at all, the play is deterministic and high = low without a second pass.
+    """
+    from __future__ import annotations
+    
+    import os
+    import pickle
+    from collections import Counter
+    from contextlib import contextmanager, nullcontext as _nullcontext
+    from itertools import count
+    from typing import Any
+    
+>   from jackdaw.engine import card as _card_module
+E   ImportError: cannot import name 'card' from 'jackdaw.engine' (/Users/garfield007/jru/native_obs/final/venv/lib/python3.13/site-packages/jackdaw/engine/__init__.py)
+
+scripts/pure_score.py:61: ImportError
+______________ test_the_pipeline_runs_in_order_gates_and_resumes _______________
+
+tmp_path = PosixPath('/private/var/folders/4w/1l_dhjc55dn9cmg8b_h1y27r0000gn/T/pytest-of-garfield007/pytest-45/test_the_pipeline_runs_in_orde1')
+
+    def test_the_pipeline_runs_in_order_gates_and_resumes(tmp_path):
+        runs = tmp_path / "runs"
+        for r in (0, 1, 2):
+            (runs / f"shop01_labels_r{r}").mkdir(parents=True)
+        assert _next(runs) == "exit 1"                                          # label folders must be finished
+        for r in (0, 1, 2):
+            (runs / f"shop01_labels_r{r}/.done").write_text("")
+        out = _next(runs)
+        assert out.startswith("next bc_s1:")
+        assert (f"--data {runs}/shop01_labels_r0 {runs}/shop01_labels_r1 {runs}/shop01_labels_r2 --policy shop --offers "
+                f"--init {runs}/ft01_s1/ckpt/ppo_1000000_steps.zip --seed 1 --holdout 0.1 --epochs 60 --lr 3e-3 --batch 256 --val-frac 0.1 ") in out
+        for kw, msg in ((dict(auc=0.849), "full-slot sell AUC 0.849"), (dict(sell=0.149), "SellJoker 0.149"), (dict(hard=0.39), "hard-set agreement 0.39")):
+            _bc(runs, 1, **kw)
+            out = _next(runs)
+>           assert out.startswith("GATE G0b FIRES") and msg in out, out
+E           AssertionError: exit 1
+E           assert (False)
+E            +  where False = <built-in method startswith of str object at 0x14e67f870>('GATE G0b FIRES')
+E            +    where <built-in method startswith of str object at 0x14e67f870> = 'exit 1'.startswith
+
+tests/test_shop01b_lanes.py:61: AssertionError
+______________________________ test_registration _______________________________
+
+    def test_registration():
+        import reevaluate
+>       import scripted_shop
+
+tests/test_shop01b_lanes.py:90: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+scripts/scripted_shop.py:66: in <module>
+    import pure_score  # noqa: E402
+    ^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+    """Hypothetical scoring that leaves the game alone (notebook entry 19).
+    
+    jackdaw's `score_hand` is third-party code (TylerFlar/jackdaw-balatro, pinned in requirements.txt,
+    installed under .balatro/). It writes to what it is given, because the game calls it once per real
+    play. Every "what would this combo score" query in this project (hand summary, scored menu,
+    hand-play diagnostic, scripted baselines, menu ceiling) goes through `pure_score` here, which hands
+    score_hand copies of everything it can write and nothing else. The writes (jackdaw e66de78):
+    
+      what it writes                                   where                                    copied as
+      hand_levels.record_play, level_up (Arm, Space)   scoring.py:487, 570, 621                 hand_levels
+      blind.triggered, only_hand, hands_used           scoring.py:574, 646; blind.py:223-289    blind
+      played/held cards: set_ability (Vampire, Midas   jokers.py:1787-1788, 2297, 2312;         played, held
+        Mask), ability["perma_bonus"] (Hiker),           scoring.py:632, 712; card.py:643, 731
+        vampired, lucky_trigger
+      jokers' ability dicts (every scaling joker)      jokers.py, e.g. 1509-1923, 2383-2610     jokers
+      rng streams (Misprint, Lucky, Bloodstone, ...)   jokers.py:446-2453; card.py:641, 729     rng
+      game_state["last_hand_played"]                   scoring.py:490                           dict(view)
+      held consumables (read in Phase 9: Observatory)  scoring.py score_hand, jackdaw ca0c061   consumables
+    
+    Jokers see a value-type GameSnapshot (scoring.py:436-460), never the state dict. Dollars are a
+    local. Card creation (DNA, 8 Ball, Sixth Sense), destruction (Glass) and joker removal (Ice Cream,
+    Popcorn) come back in the ScoreResult and are applied by game.py, which is not run here. The copies
+    are the ones commit 62577d8 made, in the same shape, so the numbers are the ones run05r and run06
+    were trained on (tests/test_pure_score.py replays a golden walk bit for bit).
+    
+    Guard: BALATRO_SCORE_GUARD=1 in the environment, or `set_guard(True)`, pickles every object reachable
+    from the view before and after each call and raises ScoreGuardError naming what changed. About
+    0.3 ms per call, so it is off by default and on in the tests.
+    
+    What the view cannot know (classified by `mismatch_reasons`, counted by HandSummaryWrapper): the
+    game decrements hands_left before scoring, the view reads it before the play (Acrobat, Dusk read
+    it); The Hook discards two held cards before scoring; Misprint, Bloodstone, Space Joker and played
+    Lucky cards roll the dice on the real play.
+    
+    Which rng the view rolls with (BALATRO_SCORE_RNG, or `set_rng_mode`): "copy", the default and what
+    run05r and run06 were trained on, rolls a copy of the game's own rng, so a prediction contains the
+    roll the real play is about to make (entry 20: the menu sees random outcomes before they happen).
+    "independent" rolls a fresh PseudoRandom per frozen state, seeded NOPEEK0, NOPEEK1, ... and never
+    from the game, so predictions keep the same spread but carry no information about the real roll;
+    it exists for the no-peek check (notes/decisions/run07_honest_observation.tsv). Either way the
+    thawed rng counts its rolls by stream key in `roll_counts`, which does not change any number.
+    
+    Bounds (run07, `Scorer.bounds`): the play is scored with a stand-in rng that returns the most
+    extreme value the real one can. Every chance check in score_hand is `roll < normal / odds` with
+    roll in [0, 1), so "low" returns the largest float below 1 (an effect fires only when it is
+    certain, e.g. Bloodstone under Oops! All 6s) and "high" returns 0 (it fires whenever possible);
+    range rolls (Misprint) return their min and max. Every score-changing random effect only adds,
+    so these are the lowest and highest totals the real play can produce; the in-bounds test checks
+    the engine's actual score against them. No joker is named: odds come from the state. When the
+    low pass requests no roll at all, the play is deterministic and high = low without a second pass.
+    """
+    from __future__ import annotations
+    
+    import os
+    import pickle
+    from collections import Counter
+    from contextlib import contextmanager, nullcontext as _nullcontext
+    from itertools import count
+    from typing import Any
+    
+>   from jackdaw.engine import card as _card_module
+E   ImportError: cannot import name 'card' from 'jackdaw.engine' (/Users/garfield007/jru/native_obs/final/venv/lib/python3.13/site-packages/jackdaw/engine/__init__.py)
+
+scripts/pure_score.py:61: ImportError
+_ test_in_the_shop_the_rule_matches_the_numpy_reference_and_only_inside_its_scope[mass] _
+
+tmp_path = PosixPath('/private/var/folders/4w/1l_dhjc55dn9cmg8b_h1y27r0000gn/T/pytest-of-garfield007/pytest-45/test_in_the_shop_the_rule_matc0')
+rule = 'mass'
+
+    @pytest.mark.parametrize("rule", ["mass", "ln3"])
+    def test_in_the_shop_the_rule_matches_the_numpy_reference_and_only_inside_its_scope(tmp_path, rule):
+>       obs, mask = _shop_obs(80)
+                    ^^^^^^^^^^^^^
+
+tests/test_shop01c.py:83: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/test_shop_head.py:33: in _shop_obs
+    from test_shop_view import _play
+../venv/lib/python3.13/site-packages/_pytest/assertion/rewrite.py:188: in exec_module
+    exec(co, module.__dict__)
+tests/test_shop_view.py:13: in <module>
+    import scripted_shop as ss  # noqa: E402
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^
+scripts/scripted_shop.py:66: in <module>
+    import pure_score  # noqa: E402
+    ^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+    """Hypothetical scoring that leaves the game alone (notebook entry 19).
+    
+    jackdaw's `score_hand` is third-party code (TylerFlar/jackdaw-balatro, pinned in requirements.txt,
+    installed under .balatro/). It writes to what it is given, because the game calls it once per real
+    play. Every "what would this combo score" query in this project (hand summary, scored menu,
+    hand-play diagnostic, scripted baselines, menu ceiling) goes through `pure_score` here, which hands
+    score_hand copies of everything it can write and nothing else. The writes (jackdaw e66de78):
+    
+      what it writes                                   where                                    copied as
+      hand_levels.record_play, level_up (Arm, Space)   scoring.py:487, 570, 621                 hand_levels
+      blind.triggered, only_hand, hands_used           scoring.py:574, 646; blind.py:223-289    blind
+      played/held cards: set_ability (Vampire, Midas   jokers.py:1787-1788, 2297, 2312;         played, held
+        Mask), ability["perma_bonus"] (Hiker),           scoring.py:632, 712; card.py:643, 731
+        vampired, lucky_trigger
+      jokers' ability dicts (every scaling joker)      jokers.py, e.g. 1509-1923, 2383-2610     jokers
+      rng streams (Misprint, Lucky, Bloodstone, ...)   jokers.py:446-2453; card.py:641, 729     rng
+      game_state["last_hand_played"]                   scoring.py:490                           dict(view)
+      held consumables (read in Phase 9: Observatory)  scoring.py score_hand, jackdaw ca0c061   consumables
+    
+    Jokers see a value-type GameSnapshot (scoring.py:436-460), never the state dict. Dollars are a
+    local. Card creation (DNA, 8 Ball, Sixth Sense), destruction (Glass) and joker removal (Ice Cream,
+    Popcorn) come back in the ScoreResult and are applied by game.py, which is not run here. The copies
+    are the ones commit 62577d8 made, in the same shape, so the numbers are the ones run05r and run06
+    were trained on (tests/test_pure_score.py replays a golden walk bit for bit).
+    
+    Guard: BALATRO_SCORE_GUARD=1 in the environment, or `set_guard(True)`, pickles every object reachable
+    from the view before and after each call and raises ScoreGuardError naming what changed. About
+    0.3 ms per call, so it is off by default and on in the tests.
+    
+    What the view cannot know (classified by `mismatch_reasons`, counted by HandSummaryWrapper): the
+    game decrements hands_left before scoring, the view reads it before the play (Acrobat, Dusk read
+    it); The Hook discards two held cards before scoring; Misprint, Bloodstone, Space Joker and played
+    Lucky cards roll the dice on the real play.
+    
+    Which rng the view rolls with (BALATRO_SCORE_RNG, or `set_rng_mode`): "copy", the default and what
+    run05r and run06 were trained on, rolls a copy of the game's own rng, so a prediction contains the
+    roll the real play is about to make (entry 20: the menu sees random outcomes before they happen).
+    "independent" rolls a fresh PseudoRandom per frozen state, seeded NOPEEK0, NOPEEK1, ... and never
+    from the game, so predictions keep the same spread but carry no information about the real roll;
+    it exists for the no-peek check (notes/decisions/run07_honest_observation.tsv). Either way the
+    thawed rng counts its rolls by stream key in `roll_counts`, which does not change any number.
+    
+    Bounds (run07, `Scorer.bounds`): the play is scored with a stand-in rng that returns the most
+    extreme value the real one can. Every chance check in score_hand is `roll < normal / odds` with
+    roll in [0, 1), so "low" returns the largest float below 1 (an effect fires only when it is
+    certain, e.g. Bloodstone under Oops! All 6s) and "high" returns 0 (it fires whenever possible);
+    range rolls (Misprint) return their min and max. Every score-changing random effect only adds,
+    so these are the lowest and highest totals the real play can produce; the in-bounds test checks
+    the engine's actual score against them. No joker is named: odds come from the state. When the
+    low pass requests no roll at all, the play is deterministic and high = low without a second pass.
+    """
+    from __future__ import annotations
+    
+    import os
+    import pickle
+    from collections import Counter
+    from contextlib import contextmanager, nullcontext as _nullcontext
+    from itertools import count
+    from typing import Any
+    
+>   from jackdaw.engine import card as _card_module
+E   ImportError: cannot import name 'card' from 'jackdaw.engine' (/Users/garfield007/jru/native_obs/final/venv/lib/python3.13/site-packages/jackdaw/engine/__init__.py)
+
+scripts/pure_score.py:61: ImportError
+_ test_in_the_shop_the_rule_matches_the_numpy_reference_and_only_inside_its_scope[ln3] _
+
+tmp_path = PosixPath('/private/var/folders/4w/1l_dhjc55dn9cmg8b_h1y27r0000gn/T/pytest-of-garfield007/pytest-45/test_in_the_shop_the_rule_matc1')
+rule = 'ln3'
+
+    @pytest.mark.parametrize("rule", ["mass", "ln3"])
+    def test_in_the_shop_the_rule_matches_the_numpy_reference_and_only_inside_its_scope(tmp_path, rule):
+>       obs, mask = _shop_obs(80)
+                    ^^^^^^^^^^^^^
+
+tests/test_shop01c.py:83: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/test_shop_head.py:33: in _shop_obs
+    from test_shop_view import _play
+../venv/lib/python3.13/site-packages/_pytest/assertion/rewrite.py:188: in exec_module
+    exec(co, module.__dict__)
+tests/test_shop_view.py:13: in <module>
+    import scripted_shop as ss  # noqa: E402
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^
+scripts/scripted_shop.py:66: in <module>
+    import pure_score  # noqa: E402
+    ^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+    """Hypothetical scoring that leaves the game alone (notebook entry 19).
+    
+    jackdaw's `score_hand` is third-party code (TylerFlar/jackdaw-balatro, pinned in requirements.txt,
+    installed under .balatro/). It writes to what it is given, because the game calls it once per real
+    play. Every "what would this combo score" query in this project (hand summary, scored menu,
+    hand-play diagnostic, scripted baselines, menu ceiling) goes through `pure_score` here, which hands
+    score_hand copies of everything it can write and nothing else. The writes (jackdaw e66de78):
+    
+      what it writes                                   where                                    copied as
+      hand_levels.record_play, level_up (Arm, Space)   scoring.py:487, 570, 621                 hand_levels
+      blind.triggered, only_hand, hands_used           scoring.py:574, 646; blind.py:223-289    blind
+      played/held cards: set_ability (Vampire, Midas   jokers.py:1787-1788, 2297, 2312;         played, held
+        Mask), ability["perma_bonus"] (Hiker),           scoring.py:632, 712; card.py:643, 731
+        vampired, lucky_trigger
+      jokers' ability dicts (every scaling joker)      jokers.py, e.g. 1509-1923, 2383-2610     jokers
+      rng streams (Misprint, Lucky, Bloodstone, ...)   jokers.py:446-2453; card.py:641, 729     rng
+      game_state["last_hand_played"]                   scoring.py:490                           dict(view)
+      held consumables (read in Phase 9: Observatory)  scoring.py score_hand, jackdaw ca0c061   consumables
+    
+    Jokers see a value-type GameSnapshot (scoring.py:436-460), never the state dict. Dollars are a
+    local. Card creation (DNA, 8 Ball, Sixth Sense), destruction (Glass) and joker removal (Ice Cream,
+    Popcorn) come back in the ScoreResult and are applied by game.py, which is not run here. The copies
+    are the ones commit 62577d8 made, in the same shape, so the numbers are the ones run05r and run06
+    were trained on (tests/test_pure_score.py replays a golden walk bit for bit).
+    
+    Guard: BALATRO_SCORE_GUARD=1 in the environment, or `set_guard(True)`, pickles every object reachable
+    from the view before and after each call and raises ScoreGuardError naming what changed. About
+    0.3 ms per call, so it is off by default and on in the tests.
+    
+    What the view cannot know (classified by `mismatch_reasons`, counted by HandSummaryWrapper): the
+    game decrements hands_left before scoring, the view reads it before the play (Acrobat, Dusk read
+    it); The Hook discards two held cards before scoring; Misprint, Bloodstone, Space Joker and played
+    Lucky cards roll the dice on the real play.
+    
+    Which rng the view rolls with (BALATRO_SCORE_RNG, or `set_rng_mode`): "copy", the default and what
+    run05r and run06 were trained on, rolls a copy of the game's own rng, so a prediction contains the
+    roll the real play is about to make (entry 20: the menu sees random outcomes before they happen).
+    "independent" rolls a fresh PseudoRandom per frozen state, seeded NOPEEK0, NOPEEK1, ... and never
+    from the game, so predictions keep the same spread but carry no information about the real roll;
+    it exists for the no-peek check (notes/decisions/run07_honest_observation.tsv). Either way the
+    thawed rng counts its rolls by stream key in `roll_counts`, which does not change any number.
+    
+    Bounds (run07, `Scorer.bounds`): the play is scored with a stand-in rng that returns the most
+    extreme value the real one can. Every chance check in score_hand is `roll < normal / odds` with
+    roll in [0, 1), so "low" returns the largest float below 1 (an effect fires only when it is
+    certain, e.g. Bloodstone under Oops! All 6s) and "high" returns 0 (it fires whenever possible);
+    range rolls (Misprint) return their min and max. Every score-changing random effect only adds,
+    so these are the lowest and highest totals the real play can produce; the in-bounds test checks
+    the engine's actual score against them. No joker is named: odds come from the state. When the
+    low pass requests no roll at all, the play is deterministic and high = low without a second pass.
+    """
+    from __future__ import annotations
+    
+    import os
+    import pickle
+    from collections import Counter
+    from contextlib import contextmanager, nullcontext as _nullcontext
+    from itertools import count
+    from typing import Any
+    
+>   from jackdaw.engine import card as _card_module
+E   ImportError: cannot import name 'card' from 'jackdaw.engine' (/Users/garfield007/jru/native_obs/final/venv/lib/python3.13/site-packages/jackdaw/engine/__init__.py)
+
+scripts/pure_score.py:61: ImportError
+____________ test_sampled_and_unmasked_predictions_ignore_the_rule _____________
+
+tmp_path = PosixPath('/private/var/folders/4w/1l_dhjc55dn9cmg8b_h1y27r0000gn/T/pytest-of-garfield007/pytest-45/test_sampled_and_unmasked_pred0')
+
+    def test_sampled_and_unmasked_predictions_ignore_the_rule(tmp_path):
+>       obs, mask = _shop_obs(40)
+                    ^^^^^^^^^^^^^
+
+tests/test_shop01c.py:95: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/test_shop_head.py:33: in _shop_obs
+    from test_shop_view import _play
+../venv/lib/python3.13/site-packages/_pytest/assertion/rewrite.py:188: in exec_module
+    exec(co, module.__dict__)
+tests/test_shop_view.py:13: in <module>
+    import scripted_shop as ss  # noqa: E402
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^
+scripts/scripted_shop.py:66: in <module>
+    import pure_score  # noqa: E402
+    ^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+    """Hypothetical scoring that leaves the game alone (notebook entry 19).
+    
+    jackdaw's `score_hand` is third-party code (TylerFlar/jackdaw-balatro, pinned in requirements.txt,
+    installed under .balatro/). It writes to what it is given, because the game calls it once per real
+    play. Every "what would this combo score" query in this project (hand summary, scored menu,
+    hand-play diagnostic, scripted baselines, menu ceiling) goes through `pure_score` here, which hands
+    score_hand copies of everything it can write and nothing else. The writes (jackdaw e66de78):
+    
+      what it writes                                   where                                    copied as
+      hand_levels.record_play, level_up (Arm, Space)   scoring.py:487, 570, 621                 hand_levels
+      blind.triggered, only_hand, hands_used           scoring.py:574, 646; blind.py:223-289    blind
+      played/held cards: set_ability (Vampire, Midas   jokers.py:1787-1788, 2297, 2312;         played, held
+        Mask), ability["perma_bonus"] (Hiker),           scoring.py:632, 712; card.py:643, 731
+        vampired, lucky_trigger
+      jokers' ability dicts (every scaling joker)      jokers.py, e.g. 1509-1923, 2383-2610     jokers
+      rng streams (Misprint, Lucky, Bloodstone, ...)   jokers.py:446-2453; card.py:641, 729     rng
+      game_state["last_hand_played"]                   scoring.py:490                           dict(view)
+      held consumables (read in Phase 9: Observatory)  scoring.py score_hand, jackdaw ca0c061   consumables
+    
+    Jokers see a value-type GameSnapshot (scoring.py:436-460), never the state dict. Dollars are a
+    local. Card creation (DNA, 8 Ball, Sixth Sense), destruction (Glass) and joker removal (Ice Cream,
+    Popcorn) come back in the ScoreResult and are applied by game.py, which is not run here. The copies
+    are the ones commit 62577d8 made, in the same shape, so the numbers are the ones run05r and run06
+    were trained on (tests/test_pure_score.py replays a golden walk bit for bit).
+    
+    Guard: BALATRO_SCORE_GUARD=1 in the environment, or `set_guard(True)`, pickles every object reachable
+    from the view before and after each call and raises ScoreGuardError naming what changed. About
+    0.3 ms per call, so it is off by default and on in the tests.
+    
+    What the view cannot know (classified by `mismatch_reasons`, counted by HandSummaryWrapper): the
+    game decrements hands_left before scoring, the view reads it before the play (Acrobat, Dusk read
+    it); The Hook discards two held cards before scoring; Misprint, Bloodstone, Space Joker and played
+    Lucky cards roll the dice on the real play.
+    
+    Which rng the view rolls with (BALATRO_SCORE_RNG, or `set_rng_mode`): "copy", the default and what
+    run05r and run06 were trained on, rolls a copy of the game's own rng, so a prediction contains the
+    roll the real play is about to make (entry 20: the menu sees random outcomes before they happen).
+    "independent" rolls a fresh PseudoRandom per frozen state, seeded NOPEEK0, NOPEEK1, ... and never
+    from the game, so predictions keep the same spread but carry no information about the real roll;
+    it exists for the no-peek check (notes/decisions/run07_honest_observation.tsv). Either way the
+    thawed rng counts its rolls by stream key in `roll_counts`, which does not change any number.
+    
+    Bounds (run07, `Scorer.bounds`): the play is scored with a stand-in rng that returns the most
+    extreme value the real one can. Every chance check in score_hand is `roll < normal / odds` with
+    roll in [0, 1), so "low" returns the largest float below 1 (an effect fires only when it is
+    certain, e.g. Bloodstone under Oops! All 6s) and "high" returns 0 (it fires whenever possible);
+    range rolls (Misprint) return their min and max. Every score-changing random effect only adds,
+    so these are the lowest and highest totals the real play can produce; the in-bounds test checks
+    the engine's actual score against them. No joker is named: odds come from the state. When the
+    low pass requests no roll at all, the play is deterministic and high = low without a second pass.
+    """
+    from __future__ import annotations
+    
+    import os
+    import pickle
+    from collections import Counter
+    from contextlib import contextmanager, nullcontext as _nullcontext
+    from itertools import count
+    from typing import Any
+    
+>   from jackdaw.engine import card as _card_module
+E   ImportError: cannot import name 'card' from 'jackdaw.engine' (/Users/garfield007/jru/native_obs/final/venv/lib/python3.13/site-packages/jackdaw/engine/__init__.py)
+
+scripts/pure_score.py:61: ImportError
+________________________ test_rule_changes_are_counted _________________________
+
+tmp_path = PosixPath('/private/var/folders/4w/1l_dhjc55dn9cmg8b_h1y27r0000gn/T/pytest-of-garfield007/pytest-45/test_rule_changes_are_counted0')
+
+    def test_rule_changes_are_counted(tmp_path):
+>       obs, mask = _shop_obs(80)
+                    ^^^^^^^^^^^^^
+
+tests/test_shop01c.py:110: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/test_shop_head.py:33: in _shop_obs
+    from test_shop_view import _play
+../venv/lib/python3.13/site-packages/_pytest/assertion/rewrite.py:188: in exec_module
+    exec(co, module.__dict__)
+tests/test_shop_view.py:13: in <module>
+    import scripted_shop as ss  # noqa: E402
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^
+scripts/scripted_shop.py:66: in <module>
+    import pure_score  # noqa: E402
+    ^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+    """Hypothetical scoring that leaves the game alone (notebook entry 19).
+    
+    jackdaw's `score_hand` is third-party code (TylerFlar/jackdaw-balatro, pinned in requirements.txt,
+    installed under .balatro/). It writes to what it is given, because the game calls it once per real
+    play. Every "what would this combo score" query in this project (hand summary, scored menu,
+    hand-play diagnostic, scripted baselines, menu ceiling) goes through `pure_score` here, which hands
+    score_hand copies of everything it can write and nothing else. The writes (jackdaw e66de78):
+    
+      what it writes                                   where                                    copied as
+      hand_levels.record_play, level_up (Arm, Space)   scoring.py:487, 570, 621                 hand_levels
+      blind.triggered, only_hand, hands_used           scoring.py:574, 646; blind.py:223-289    blind
+      played/held cards: set_ability (Vampire, Midas   jokers.py:1787-1788, 2297, 2312;         played, held
+        Mask), ability["perma_bonus"] (Hiker),           scoring.py:632, 712; card.py:643, 731
+        vampired, lucky_trigger
+      jokers' ability dicts (every scaling joker)      jokers.py, e.g. 1509-1923, 2383-2610     jokers
+      rng streams (Misprint, Lucky, Bloodstone, ...)   jokers.py:446-2453; card.py:641, 729     rng
+      game_state["last_hand_played"]                   scoring.py:490                           dict(view)
+      held consumables (read in Phase 9: Observatory)  scoring.py score_hand, jackdaw ca0c061   consumables
+    
+    Jokers see a value-type GameSnapshot (scoring.py:436-460), never the state dict. Dollars are a
+    local. Card creation (DNA, 8 Ball, Sixth Sense), destruction (Glass) and joker removal (Ice Cream,
+    Popcorn) come back in the ScoreResult and are applied by game.py, which is not run here. The copies
+    are the ones commit 62577d8 made, in the same shape, so the numbers are the ones run05r and run06
+    were trained on (tests/test_pure_score.py replays a golden walk bit for bit).
+    
+    Guard: BALATRO_SCORE_GUARD=1 in the environment, or `set_guard(True)`, pickles every object reachable
+    from the view before and after each call and raises ScoreGuardError naming what changed. About
+    0.3 ms per call, so it is off by default and on in the tests.
+    
+    What the view cannot know (classified by `mismatch_reasons`, counted by HandSummaryWrapper): the
+    game decrements hands_left before scoring, the view reads it before the play (Acrobat, Dusk read
+    it); The Hook discards two held cards before scoring; Misprint, Bloodstone, Space Joker and played
+    Lucky cards roll the dice on the real play.
+    
+    Which rng the view rolls with (BALATRO_SCORE_RNG, or `set_rng_mode`): "copy", the default and what
+    run05r and run06 were trained on, rolls a copy of the game's own rng, so a prediction contains the
+    roll the real play is about to make (entry 20: the menu sees random outcomes before they happen).
+    "independent" rolls a fresh PseudoRandom per frozen state, seeded NOPEEK0, NOPEEK1, ... and never
+    from the game, so predictions keep the same spread but carry no information about the real roll;
+    it exists for the no-peek check (notes/decisions/run07_honest_observation.tsv). Either way the
+    thawed rng counts its rolls by stream key in `roll_counts`, which does not change any number.
+    
+    Bounds (run07, `Scorer.bounds`): the play is scored with a stand-in rng that returns the most
+    extreme value the real one can. Every chance check in score_hand is `roll < normal / odds` with
+    roll in [0, 1), so "low" returns the largest float below 1 (an effect fires only when it is
+    certain, e.g. Bloodstone under Oops! All 6s) and "high" returns 0 (it fires whenever possible);
+    range rolls (Misprint) return their min and max. Every score-changing random effect only adds,
+    so these are the lowest and highest totals the real play can produce; the in-bounds test checks
+    the engine's actual score against them. No joker is named: odds come from the state. When the
+    low pass requests no roll at all, the play is deterministic and high = low without a second pass.
+    """
+    from __future__ import annotations
+    
+    import os
+    import pickle
+    from collections import Counter
+    from contextlib import contextmanager, nullcontext as _nullcontext
+    from itertools import count
+    from typing import Any
+    
+>   from jackdaw.engine import card as _card_module
+E   ImportError: cannot import name 'card' from 'jackdaw.engine' (/Users/garfield007/jru/native_obs/final/venv/lib/python3.13/site-packages/jackdaw/engine/__init__.py)
+
+scripts/pure_score.py:61: ImportError
+_____ test_in_the_shop_the_head_scores_the_rows_and_the_model_round_trips ______
+
+tmp_path = PosixPath('/private/var/folders/4w/1l_dhjc55dn9cmg8b_h1y27r0000gn/T/pytest-of-garfield007/pytest-45/test_in_the_shop_the_head_scor1')
+
+    def test_in_the_shop_the_head_scores_the_rows_and_the_model_round_trips(tmp_path):
+        from sb3_contrib import MaskablePPO
+        model, _ = sh.build_from(str(_base_model(tmp_path)), seed=1)
+        with th.no_grad():
+            for p in model.policy.shop_out.parameters():   # zero-initialised last layer: give it weights
+                p.add_(0.1 * th.randn_like(p))
+>       obs, mask = _shop_obs()
+                    ^^^^^^^^^^^
+
+tests/test_shop_head.py:86: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/test_shop_head.py:33: in _shop_obs
+    from test_shop_view import _play
+../venv/lib/python3.13/site-packages/_pytest/assertion/rewrite.py:188: in exec_module
+    exec(co, module.__dict__)
+tests/test_shop_view.py:13: in <module>
+    import scripted_shop as ss  # noqa: E402
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^
+scripts/scripted_shop.py:66: in <module>
+    import pure_score  # noqa: E402
+    ^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+    """Hypothetical scoring that leaves the game alone (notebook entry 19).
+    
+    jackdaw's `score_hand` is third-party code (TylerFlar/jackdaw-balatro, pinned in requirements.txt,
+    installed under .balatro/). It writes to what it is given, because the game calls it once per real
+    play. Every "what would this combo score" query in this project (hand summary, scored menu,
+    hand-play diagnostic, scripted baselines, menu ceiling) goes through `pure_score` here, which hands
+    score_hand copies of everything it can write and nothing else. The writes (jackdaw e66de78):
+    
+      what it writes                                   where                                    copied as
+      hand_levels.record_play, level_up (Arm, Space)   scoring.py:487, 570, 621                 hand_levels
+      blind.triggered, only_hand, hands_used           scoring.py:574, 646; blind.py:223-289    blind
+      played/held cards: set_ability (Vampire, Midas   jokers.py:1787-1788, 2297, 2312;         played, held
+        Mask), ability["perma_bonus"] (Hiker),           scoring.py:632, 712; card.py:643, 731
+        vampired, lucky_trigger
+      jokers' ability dicts (every scaling joker)      jokers.py, e.g. 1509-1923, 2383-2610     jokers
+      rng streams (Misprint, Lucky, Bloodstone, ...)   jokers.py:446-2453; card.py:641, 729     rng
+      game_state["last_hand_played"]                   scoring.py:490                           dict(view)
+      held consumables (read in Phase 9: Observatory)  scoring.py score_hand, jackdaw ca0c061   consumables
+    
+    Jokers see a value-type GameSnapshot (scoring.py:436-460), never the state dict. Dollars are a
+    local. Card creation (DNA, 8 Ball, Sixth Sense), destruction (Glass) and joker removal (Ice Cream,
+    Popcorn) come back in the ScoreResult and are applied by game.py, which is not run here. The copies
+    are the ones commit 62577d8 made, in the same shape, so the numbers are the ones run05r and run06
+    were trained on (tests/test_pure_score.py replays a golden walk bit for bit).
+    
+    Guard: BALATRO_SCORE_GUARD=1 in the environment, or `set_guard(True)`, pickles every object reachable
+    from the view before and after each call and raises ScoreGuardError naming what changed. About
+    0.3 ms per call, so it is off by default and on in the tests.
+    
+    What the view cannot know (classified by `mismatch_reasons`, counted by HandSummaryWrapper): the
+    game decrements hands_left before scoring, the view reads it before the play (Acrobat, Dusk read
+    it); The Hook discards two held cards before scoring; Misprint, Bloodstone, Space Joker and played
+    Lucky cards roll the dice on the real play.
+    
+    Which rng the view rolls with (BALATRO_SCORE_RNG, or `set_rng_mode`): "copy", the default and what
+    run05r and run06 were trained on, rolls a copy of the game's own rng, so a prediction contains the
+    roll the real play is about to make (entry 20: the menu sees random outcomes before they happen).
+    "independent" rolls a fresh PseudoRandom per frozen state, seeded NOPEEK0, NOPEEK1, ... and never
+    from the game, so predictions keep the same spread but carry no information about the real roll;
+    it exists for the no-peek check (notes/decisions/run07_honest_observation.tsv). Either way the
+    thawed rng counts its rolls by stream key in `roll_counts`, which does not change any number.
+    
+    Bounds (run07, `Scorer.bounds`): the play is scored with a stand-in rng that returns the most
+    extreme value the real one can. Every chance check in score_hand is `roll < normal / odds` with
+    roll in [0, 1), so "low" returns the largest float below 1 (an effect fires only when it is
+    certain, e.g. Bloodstone under Oops! All 6s) and "high" returns 0 (it fires whenever possible);
+    range rolls (Misprint) return their min and max. Every score-changing random effect only adds,
+    so these are the lowest and highest totals the real play can produce; the in-bounds test checks
+    the engine's actual score against them. No joker is named: odds come from the state. When the
+    low pass requests no roll at all, the play is deterministic and high = low without a second pass.
+    """
+    from __future__ import annotations
+    
+    import os
+    import pickle
+    from collections import Counter
+    from contextlib import contextmanager, nullcontext as _nullcontext
+    from itertools import count
+    from typing import Any
+    
+>   from jackdaw.engine import card as _card_module
+E   ImportError: cannot import name 'card' from 'jackdaw.engine' (/Users/garfield007/jru/native_obs/final/venv/lib/python3.13/site-packages/jackdaw/engine/__init__.py)
+
+scripts/pure_score.py:61: ImportError
+__________ test_slot_map_matches_the_live_action_table_and_card_rows ___________
+
+    def test_slot_map_matches_the_live_action_table_and_card_rows():
+        """Random legal play on the recording env (shop C in the shop): wherever the head is on, its play and discard slots
+        are exactly the table's PlayHand and Discard entries, and the card rows it reads are the engine's hand in order.
+        Random play discards often, so tables without a Discard block are covered."""
+        from record_teacher import make_teacher_env
+        from slot_head import slot_layout
+>       states = _hand_obs(make_teacher_env(), np.random.default_rng(0))
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_slot_head.py:85: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/test_slot_head.py:28: in _hand_obs
+    import scripted_shop as ss
+scripts/scripted_shop.py:66: in <module>
+    import pure_score  # noqa: E402
+    ^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+    """Hypothetical scoring that leaves the game alone (notebook entry 19).
+    
+    jackdaw's `score_hand` is third-party code (TylerFlar/jackdaw-balatro, pinned in requirements.txt,
+    installed under .balatro/). It writes to what it is given, because the game calls it once per real
+    play. Every "what would this combo score" query in this project (hand summary, scored menu,
+    hand-play diagnostic, scripted baselines, menu ceiling) goes through `pure_score` here, which hands
+    score_hand copies of everything it can write and nothing else. The writes (jackdaw e66de78):
+    
+      what it writes                                   where                                    copied as
+      hand_levels.record_play, level_up (Arm, Space)   scoring.py:487, 570, 621                 hand_levels
+      blind.triggered, only_hand, hands_used           scoring.py:574, 646; blind.py:223-289    blind
+      played/held cards: set_ability (Vampire, Midas   jokers.py:1787-1788, 2297, 2312;         played, held
+        Mask), ability["perma_bonus"] (Hiker),           scoring.py:632, 712; card.py:643, 731
+        vampired, lucky_trigger
+      jokers' ability dicts (every scaling joker)      jokers.py, e.g. 1509-1923, 2383-2610     jokers
+      rng streams (Misprint, Lucky, Bloodstone, ...)   jokers.py:446-2453; card.py:641, 729     rng
+      game_state["last_hand_played"]                   scoring.py:490                           dict(view)
+      held consumables (read in Phase 9: Observatory)  scoring.py score_hand, jackdaw ca0c061   consumables
+    
+    Jokers see a value-type GameSnapshot (scoring.py:436-460), never the state dict. Dollars are a
+    local. Card creation (DNA, 8 Ball, Sixth Sense), destruction (Glass) and joker removal (Ice Cream,
+    Popcorn) come back in the ScoreResult and are applied by game.py, which is not run here. The copies
+    are the ones commit 62577d8 made, in the same shape, so the numbers are the ones run05r and run06
+    were trained on (tests/test_pure_score.py replays a golden walk bit for bit).
+    
+    Guard: BALATRO_SCORE_GUARD=1 in the environment, or `set_guard(True)`, pickles every object reachable
+    from the view before and after each call and raises ScoreGuardError naming what changed. About
+    0.3 ms per call, so it is off by default and on in the tests.
+    
+    What the view cannot know (classified by `mismatch_reasons`, counted by HandSummaryWrapper): the
+    game decrements hands_left before scoring, the view reads it before the play (Acrobat, Dusk read
+    it); The Hook discards two held cards before scoring; Misprint, Bloodstone, Space Joker and played
+    Lucky cards roll the dice on the real play.
+    
+    Which rng the view rolls with (BALATRO_SCORE_RNG, or `set_rng_mode`): "copy", the default and what
+    run05r and run06 were trained on, rolls a copy of the game's own rng, so a prediction contains the
+    roll the real play is about to make (entry 20: the menu sees random outcomes before they happen).
+    "independent" rolls a fresh PseudoRandom per frozen state, seeded NOPEEK0, NOPEEK1, ... and never
+    from the game, so predictions keep the same spread but carry no information about the real roll;
+    it exists for the no-peek check (notes/decisions/run07_honest_observation.tsv). Either way the
+    thawed rng counts its rolls by stream key in `roll_counts`, which does not change any number.
+    
+    Bounds (run07, `Scorer.bounds`): the play is scored with a stand-in rng that returns the most
+    extreme value the real one can. Every chance check in score_hand is `roll < normal / odds` with
+    roll in [0, 1), so "low" returns the largest float below 1 (an effect fires only when it is
+    certain, e.g. Bloodstone under Oops! All 6s) and "high" returns 0 (it fires whenever possible);
+    range rolls (Misprint) return their min and max. Every score-changing random effect only adds,
+    so these are the lowest and highest totals the real play can produce; the in-bounds test checks
+    the engine's actual score against them. No joker is named: odds come from the state. When the
+    low pass requests no roll at all, the play is deterministic and high = low without a second pass.
+    """
+    from __future__ import annotations
+    
+    import os
+    import pickle
+    from collections import Counter
+    from contextlib import contextmanager, nullcontext as _nullcontext
+    from itertools import count
+    from typing import Any
+    
+>   from jackdaw.engine import card as _card_module
+E   ImportError: cannot import name 'card' from 'jackdaw.engine' (/Users/garfield007/jru/native_obs/final/venv/lib/python3.13/site-packages/jackdaw/engine/__init__.py)
+
+scripts/pure_score.py:61: ImportError
+___ test_head_is_zero_outside_hand_play_above_hand_size_8_and_off_card_slots ___
+
+    def test_head_is_zero_outside_hand_play_above_hand_size_8_and_off_card_slots():
+        from train_bc import build_model
+        from record_teacher import make_teacher_env
+>       states = _hand_obs(make_teacher_env(), np.random.default_rng(1), steps=60)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_slot_head.py:106: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/test_slot_head.py:28: in _hand_obs
+    import scripted_shop as ss
+scripts/scripted_shop.py:66: in <module>
+    import pure_score  # noqa: E402
+    ^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+    """Hypothetical scoring that leaves the game alone (notebook entry 19).
+    
+    jackdaw's `score_hand` is third-party code (TylerFlar/jackdaw-balatro, pinned in requirements.txt,
+    installed under .balatro/). It writes to what it is given, because the game calls it once per real
+    play. Every "what would this combo score" query in this project (hand summary, scored menu,
+    hand-play diagnostic, scripted baselines, menu ceiling) goes through `pure_score` here, which hands
+    score_hand copies of everything it can write and nothing else. The writes (jackdaw e66de78):
+    
+      what it writes                                   where                                    copied as
+      hand_levels.record_play, level_up (Arm, Space)   scoring.py:487, 570, 621                 hand_levels
+      blind.triggered, only_hand, hands_used           scoring.py:574, 646; blind.py:223-289    blind
+      played/held cards: set_ability (Vampire, Midas   jokers.py:1787-1788, 2297, 2312;         played, held
+        Mask), ability["perma_bonus"] (Hiker),           scoring.py:632, 712; card.py:643, 731
+        vampired, lucky_trigger
+      jokers' ability dicts (every scaling joker)      jokers.py, e.g. 1509-1923, 2383-2610     jokers
+      rng streams (Misprint, Lucky, Bloodstone, ...)   jokers.py:446-2453; card.py:641, 729     rng
+      game_state["last_hand_played"]                   scoring.py:490                           dict(view)
+      held consumables (read in Phase 9: Observatory)  scoring.py score_hand, jackdaw ca0c061   consumables
+    
+    Jokers see a value-type GameSnapshot (scoring.py:436-460), never the state dict. Dollars are a
+    local. Card creation (DNA, 8 Ball, Sixth Sense), destruction (Glass) and joker removal (Ice Cream,
+    Popcorn) come back in the ScoreResult and are applied by game.py, which is not run here. The copies
+    are the ones commit 62577d8 made, in the same shape, so the numbers are the ones run05r and run06
+    were trained on (tests/test_pure_score.py replays a golden walk bit for bit).
+    
+    Guard: BALATRO_SCORE_GUARD=1 in the environment, or `set_guard(True)`, pickles every object reachable
+    from the view before and after each call and raises ScoreGuardError naming what changed. About
+    0.3 ms per call, so it is off by default and on in the tests.
+    
+    What the view cannot know (classified by `mismatch_reasons`, counted by HandSummaryWrapper): the
+    game decrements hands_left before scoring, the view reads it before the play (Acrobat, Dusk read
+    it); The Hook discards two held cards before scoring; Misprint, Bloodstone, Space Joker and played
+    Lucky cards roll the dice on the real play.
+    
+    Which rng the view rolls with (BALATRO_SCORE_RNG, or `set_rng_mode`): "copy", the default and what
+    run05r and run06 were trained on, rolls a copy of the game's own rng, so a prediction contains the
+    roll the real play is about to make (entry 20: the menu sees random outcomes before they happen).
+    "independent" rolls a fresh PseudoRandom per frozen state, seeded NOPEEK0, NOPEEK1, ... and never
+    from the game, so predictions keep the same spread but carry no information about the real roll;
+    it exists for the no-peek check (notes/decisions/run07_honest_observation.tsv). Either way the
+    thawed rng counts its rolls by stream key in `roll_counts`, which does not change any number.
+    
+    Bounds (run07, `Scorer.bounds`): the play is scored with a stand-in rng that returns the most
+    extreme value the real one can. Every chance check in score_hand is `roll < normal / odds` with
+    roll in [0, 1), so "low" returns the largest float below 1 (an effect fires only when it is
+    certain, e.g. Bloodstone under Oops! All 6s) and "high" returns 0 (it fires whenever possible);
+    range rolls (Misprint) return their min and max. Every score-changing random effect only adds,
+    so these are the lowest and highest totals the real play can produce; the in-bounds test checks
+    the engine's actual score against them. No joker is named: odds come from the state. When the
+    low pass requests no roll at all, the play is deterministic and high = low without a second pass.
+    """
+    from __future__ import annotations
+    
+    import os
+    import pickle
+    from collections import Counter
+    from contextlib import contextmanager, nullcontext as _nullcontext
+    from itertools import count
+    from typing import Any
+    
+>   from jackdaw.engine import card as _card_module
+E   ImportError: cannot import name 'card' from 'jackdaw.engine' (/Users/garfield007/jru/native_obs/final/venv/lib/python3.13/site-packages/jackdaw/engine/__init__.py)
+
+scripts/pure_score.py:61: ImportError
+___ test_untrained_slot_policy_equals_the_baseline_and_shares_its_trunk_init ___
+
+    def test_untrained_slot_policy_equals_the_baseline_and_shares_its_trunk_init():
+        """The head is built after the baseline's layers (same seed, same draws) and its last layer starts at zero."""
+        from train_bc import build_model
+        from record_teacher import make_teacher_env
+        base, slot = build_model(1).policy, build_model(1, policy="slot").policy
+        bs, ss_ = base.state_dict(), slot.state_dict()
+        assert set(ss_) - set(bs) and all(k.startswith("slot_head.") for k in set(ss_) - set(bs)) and set(bs) <= set(ss_)
+        assert all(th.equal(bs[k], ss_[k]) for k in bs)
+>       states = _hand_obs(make_teacher_env(), np.random.default_rng(2), steps=60)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_slot_head.py:159: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/test_slot_head.py:28: in _hand_obs
+    import scripted_shop as ss
+scripts/scripted_shop.py:66: in <module>
+    import pure_score  # noqa: E402
+    ^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+    """Hypothetical scoring that leaves the game alone (notebook entry 19).
+    
+    jackdaw's `score_hand` is third-party code (TylerFlar/jackdaw-balatro, pinned in requirements.txt,
+    installed under .balatro/). It writes to what it is given, because the game calls it once per real
+    play. Every "what would this combo score" query in this project (hand summary, scored menu,
+    hand-play diagnostic, scripted baselines, menu ceiling) goes through `pure_score` here, which hands
+    score_hand copies of everything it can write and nothing else. The writes (jackdaw e66de78):
+    
+      what it writes                                   where                                    copied as
+      hand_levels.record_play, level_up (Arm, Space)   scoring.py:487, 570, 621                 hand_levels
+      blind.triggered, only_hand, hands_used           scoring.py:574, 646; blind.py:223-289    blind
+      played/held cards: set_ability (Vampire, Midas   jokers.py:1787-1788, 2297, 2312;         played, held
+        Mask), ability["perma_bonus"] (Hiker),           scoring.py:632, 712; card.py:643, 731
+        vampired, lucky_trigger
+      jokers' ability dicts (every scaling joker)      jokers.py, e.g. 1509-1923, 2383-2610     jokers
+      rng streams (Misprint, Lucky, Bloodstone, ...)   jokers.py:446-2453; card.py:641, 729     rng
+      game_state["last_hand_played"]                   scoring.py:490                           dict(view)
+      held consumables (read in Phase 9: Observatory)  scoring.py score_hand, jackdaw ca0c061   consumables
+    
+    Jokers see a value-type GameSnapshot (scoring.py:436-460), never the state dict. Dollars are a
+    local. Card creation (DNA, 8 Ball, Sixth Sense), destruction (Glass) and joker removal (Ice Cream,
+    Popcorn) come back in the ScoreResult and are applied by game.py, which is not run here. The copies
+    are the ones commit 62577d8 made, in the same shape, so the numbers are the ones run05r and run06
+    were trained on (tests/test_pure_score.py replays a golden walk bit for bit).
+    
+    Guard: BALATRO_SCORE_GUARD=1 in the environment, or `set_guard(True)`, pickles every object reachable
+    from the view before and after each call and raises ScoreGuardError naming what changed. About
+    0.3 ms per call, so it is off by default and on in the tests.
+    
+    What the view cannot know (classified by `mismatch_reasons`, counted by HandSummaryWrapper): the
+    game decrements hands_left before scoring, the view reads it before the play (Acrobat, Dusk read
+    it); The Hook discards two held cards before scoring; Misprint, Bloodstone, Space Joker and played
+    Lucky cards roll the dice on the real play.
+    
+    Which rng the view rolls with (BALATRO_SCORE_RNG, or `set_rng_mode`): "copy", the default and what
+    run05r and run06 were trained on, rolls a copy of the game's own rng, so a prediction contains the
+    roll the real play is about to make (entry 20: the menu sees random outcomes before they happen).
+    "independent" rolls a fresh PseudoRandom per frozen state, seeded NOPEEK0, NOPEEK1, ... and never
+    from the game, so predictions keep the same spread but carry no information about the real roll;
+    it exists for the no-peek check (notes/decisions/run07_honest_observation.tsv). Either way the
+    thawed rng counts its rolls by stream key in `roll_counts`, which does not change any number.
+    
+    Bounds (run07, `Scorer.bounds`): the play is scored with a stand-in rng that returns the most
+    extreme value the real one can. Every chance check in score_hand is `roll < normal / odds` with
+    roll in [0, 1), so "low" returns the largest float below 1 (an effect fires only when it is
+    certain, e.g. Bloodstone under Oops! All 6s) and "high" returns 0 (it fires whenever possible);
+    range rolls (Misprint) return their min and max. Every score-changing random effect only adds,
+    so these are the lowest and highest totals the real play can produce; the in-bounds test checks
+    the engine's actual score against them. No joker is named: odds come from the state. When the
+    low pass requests no roll at all, the play is deterministic and high = low without a second pass.
+    """
+    from __future__ import annotations
+    
+    import os
+    import pickle
+    from collections import Counter
+    from contextlib import contextmanager, nullcontext as _nullcontext
+    from itertools import count
+    from typing import Any
+    
+>   from jackdaw.engine import card as _card_module
+E   ImportError: cannot import name 'card' from 'jackdaw.engine' (/Users/garfield007/jru/native_obs/final/venv/lib/python3.13/site-packages/jackdaw/engine/__init__.py)
+
+scripts/pure_score.py:61: ImportError
+_________________ test_head_is_trained_and_survives_save_load __________________
+
+tmp_path = PosixPath('/private/var/folders/4w/1l_dhjc55dn9cmg8b_h1y27r0000gn/T/pytest-of-garfield007/pytest-45/test_head_is_trained_and_survi1')
+
+    def test_head_is_trained_and_survives_save_load(tmp_path):
+        from train_bc import build_model
+        model = build_model(1, policy="slot")
+        params = {id(p) for g in model.policy.optimizer.param_groups for p in g["params"]}
+        assert all(id(p) in params for p in model.policy.slot_head.parameters())
+        from record_teacher import make_teacher_env
+>       states = _hand_obs(make_teacher_env(), np.random.default_rng(3), steps=60)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_slot_head.py:173: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/test_slot_head.py:28: in _hand_obs
+    import scripted_shop as ss
+scripts/scripted_shop.py:66: in <module>
+    import pure_score  # noqa: E402
+    ^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+    """Hypothetical scoring that leaves the game alone (notebook entry 19).
+    
+    jackdaw's `score_hand` is third-party code (TylerFlar/jackdaw-balatro, pinned in requirements.txt,
+    installed under .balatro/). It writes to what it is given, because the game calls it once per real
+    play. Every "what would this combo score" query in this project (hand summary, scored menu,
+    hand-play diagnostic, scripted baselines, menu ceiling) goes through `pure_score` here, which hands
+    score_hand copies of everything it can write and nothing else. The writes (jackdaw e66de78):
+    
+      what it writes                                   where                                    copied as
+      hand_levels.record_play, level_up (Arm, Space)   scoring.py:487, 570, 621                 hand_levels
+      blind.triggered, only_hand, hands_used           scoring.py:574, 646; blind.py:223-289    blind
+      played/held cards: set_ability (Vampire, Midas   jokers.py:1787-1788, 2297, 2312;         played, held
+        Mask), ability["perma_bonus"] (Hiker),           scoring.py:632, 712; card.py:643, 731
+        vampired, lucky_trigger
+      jokers' ability dicts (every scaling joker)      jokers.py, e.g. 1509-1923, 2383-2610     jokers
+      rng streams (Misprint, Lucky, Bloodstone, ...)   jokers.py:446-2453; card.py:641, 729     rng
+      game_state["last_hand_played"]                   scoring.py:490                           dict(view)
+      held consumables (read in Phase 9: Observatory)  scoring.py score_hand, jackdaw ca0c061   consumables
+    
+    Jokers see a value-type GameSnapshot (scoring.py:436-460), never the state dict. Dollars are a
+    local. Card creation (DNA, 8 Ball, Sixth Sense), destruction (Glass) and joker removal (Ice Cream,
+    Popcorn) come back in the ScoreResult and are applied by game.py, which is not run here. The copies
+    are the ones commit 62577d8 made, in the same shape, so the numbers are the ones run05r and run06
+    were trained on (tests/test_pure_score.py replays a golden walk bit for bit).
+    
+    Guard: BALATRO_SCORE_GUARD=1 in the environment, or `set_guard(True)`, pickles every object reachable
+    from the view before and after each call and raises ScoreGuardError naming what changed. About
+    0.3 ms per call, so it is off by default and on in the tests.
+    
+    What the view cannot know (classified by `mismatch_reasons`, counted by HandSummaryWrapper): the
+    game decrements hands_left before scoring, the view reads it before the play (Acrobat, Dusk read
+    it); The Hook discards two held cards before scoring; Misprint, Bloodstone, Space Joker and played
+    Lucky cards roll the dice on the real play.
+    
+    Which rng the view rolls with (BALATRO_SCORE_RNG, or `set_rng_mode`): "copy", the default and what
+    run05r and run06 were trained on, rolls a copy of the game's own rng, so a prediction contains the
+    roll the real play is about to make (entry 20: the menu sees random outcomes before they happen).
+    "independent" rolls a fresh PseudoRandom per frozen state, seeded NOPEEK0, NOPEEK1, ... and never
+    from the game, so predictions keep the same spread but carry no information about the real roll;
+    it exists for the no-peek check (notes/decisions/run07_honest_observation.tsv). Either way the
+    thawed rng counts its rolls by stream key in `roll_counts`, which does not change any number.
+    
+    Bounds (run07, `Scorer.bounds`): the play is scored with a stand-in rng that returns the most
+    extreme value the real one can. Every chance check in score_hand is `roll < normal / odds` with
+    roll in [0, 1), so "low" returns the largest float below 1 (an effect fires only when it is
+    certain, e.g. Bloodstone under Oops! All 6s) and "high" returns 0 (it fires whenever possible);
+    range rolls (Misprint) return their min and max. Every score-changing random effect only adds,
+    so these are the lowest and highest totals the real play can produce; the in-bounds test checks
+    the engine's actual score against them. No joker is named: odds come from the state. When the
+    low pass requests no roll at all, the play is deterministic and high = low without a second pass.
+    """
+    from __future__ import annotations
+    
+    import os
+    import pickle
+    from collections import Counter
+    from contextlib import contextmanager, nullcontext as _nullcontext
+    from itertools import count
+    from typing import Any
+    
+>   from jackdaw.engine import card as _card_module
+E   ImportError: cannot import name 'card' from 'jackdaw.engine' (/Users/garfield007/jru/native_obs/final/venv/lib/python3.13/site-packages/jackdaw/engine/__init__.py)
+
+scripts/pure_score.py:61: ImportError
+_____ test_train_bc_slot_policy_logs_head_off_share_and_the_non_tie_curve ______
+
+tmp_path = PosixPath('/private/var/folders/4w/1l_dhjc55dn9cmg8b_h1y27r0000gn/T/pytest-of-garfield007/pytest-45/test_train_bc_slot_policy_logs0')
+
+    def test_train_bc_slot_policy_logs_head_off_share_and_the_non_tie_curve(tmp_path):
+        data, bc = tmp_path / "data", tmp_path / "bc"
+>       subprocess.run([PY, str(ROOT / "scripts/record_teacher.py"), "--teacher", "greedy", "--games", "3", "--out", str(data)],
+                       capture_output=True, text=True, check=True, cwd=ROOT)
+
+tests/test_slot_head.py:203: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+input = None, capture_output = True, timeout = None, check = True
+popenargs = (['/Users/garfield007/jru/native_obs/final/wt_jru/../venv/bin/python', '/Users/garfield007/jru/native_obs/final/wt_jru/scripts/record_teacher.py', '--teacher', 'greedy', '--games', '3', ...],)
+kwargs = {'text': True, 'cwd': PosixPath('/Users/garfield007/jru/native_obs/final/wt_jru'), 'stdout': -1, 'stderr': -1}
+
+    def run(*popenargs,
+            input=None, capture_output=False, timeout=None, check=False, **kwargs):
+        """Run command with arguments and return a CompletedProcess instance.
+    
+        The returned instance will have attributes args, returncode, stdout and
+        stderr. By default, stdout and stderr are not captured, and those attributes
+        will be None. Pass stdout=PIPE and/or stderr=PIPE in order to capture them,
+        or pass capture_output=True to capture both.
+    
+        If check is True and the exit code was non-zero, it raises a
+        CalledProcessError. The CalledProcessError object will have the return code
+        in the returncode attribute, and output & stderr attributes if those streams
+        were captured.
+    
+        If timeout (seconds) is given and the process takes too long,
+         a TimeoutExpired exception will be raised.
+    
+        There is an optional argument "input", allowing you to
+        pass bytes or a string to the subprocess's stdin.  If you use this argument
+        you may not also use the Popen constructor's "stdin" argument, as
+        it will be used internally.
+    
+        By default, all communication is in bytes, and therefore any "input" should
+        be bytes, and the stdout and stderr will be bytes. If in text mode, any
+        "input" should be a string, and stdout and stderr will be strings decoded
+        according to locale encoding, or by "encoding" if set. Text mode is
+        triggered by setting any of text, encoding, errors or universal_newlines.
+    
+        The other arguments are the same as for the Popen constructor.
+        """
+        if input is not None:
+            if kwargs.get('stdin') is not None:
+                raise ValueError('stdin and input arguments may not both be used.')
+            kwargs['stdin'] = PIPE
+    
+        if capture_output:
+            if kwargs.get('stdout') is not None or kwargs.get('stderr') is not None:
+                raise ValueError('stdout and stderr arguments may not be used '
+                                 'with capture_output.')
+            kwargs['stdout'] = PIPE
+            kwargs['stderr'] = PIPE
+    
+        with Popen(*popenargs, **kwargs) as process:
+            try:
+                stdout, stderr = process.communicate(input, timeout=timeout)
+            except TimeoutExpired as exc:
+                process.kill()
+                if _mswindows:
+                    # Windows accumulates the output in a single blocking
+                    # read() call run on child threads, with the timeout
+                    # being done in a join() on those threads.  communicate()
+                    # _after_ kill() is required to collect that and add it
+                    # to the exception.
+                    exc.stdout, exc.stderr = process.communicate()
+                else:
+                    # POSIX _communicate already populated the output so
+                    # far into the TimeoutExpired exception.
+                    process.wait()
+                raise
+            except:  # Including KeyboardInterrupt, communicate handled that.
+                process.kill()
+                # We don't call process.wait() as .__exit__ does that for us.
+                raise
+            retcode = process.poll()
+            if check and retcode:
+>               raise CalledProcessError(retcode, process.args,
+                                         output=stdout, stderr=stderr)
+E               subprocess.CalledProcessError: Command '['/Users/garfield007/jru/native_obs/final/wt_jru/../venv/bin/python', '/Users/garfield007/jru/native_obs/final/wt_jru/scripts/record_teacher.py', '--teacher', 'greedy', '--games', '3', '--out', '/private/var/folders/4w/1l_dhjc55dn9cmg8b_h1y27r0000gn/T/pytest-of-garfield007/pytest-45/test_train_bc_slot_policy_logs0/data']' returned non-zero exit status 1.
+
+../../../../.local/share/uv/python/cpython-3.13.14-macos-aarch64-none/lib/python3.13/subprocess.py:577: CalledProcessError
+______________ test_slot01_is_registered_with_the_run10_encoding _______________
+
+    def test_slot01_is_registered_with_the_run10_encoding():
+        import reevaluate
+>       import scripted_shop as ss
+
+tests/test_slot_head.py:228: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+scripts/scripted_shop.py:66: in <module>
+    import pure_score  # noqa: E402
+    ^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+    """Hypothetical scoring that leaves the game alone (notebook entry 19).
+    
+    jackdaw's `score_hand` is third-party code (TylerFlar/jackdaw-balatro, pinned in requirements.txt,
+    installed under .balatro/). It writes to what it is given, because the game calls it once per real
+    play. Every "what would this combo score" query in this project (hand summary, scored menu,
+    hand-play diagnostic, scripted baselines, menu ceiling) goes through `pure_score` here, which hands
+    score_hand copies of everything it can write and nothing else. The writes (jackdaw e66de78):
+    
+      what it writes                                   where                                    copied as
+      hand_levels.record_play, level_up (Arm, Space)   scoring.py:487, 570, 621                 hand_levels
+      blind.triggered, only_hand, hands_used           scoring.py:574, 646; blind.py:223-289    blind
+      played/held cards: set_ability (Vampire, Midas   jokers.py:1787-1788, 2297, 2312;         played, held
+        Mask), ability["perma_bonus"] (Hiker),           scoring.py:632, 712; card.py:643, 731
+        vampired, lucky_trigger
+      jokers' ability dicts (every scaling joker)      jokers.py, e.g. 1509-1923, 2383-2610     jokers
+      rng streams (Misprint, Lucky, Bloodstone, ...)   jokers.py:446-2453; card.py:641, 729     rng
+      game_state["last_hand_played"]                   scoring.py:490                           dict(view)
+      held consumables (read in Phase 9: Observatory)  scoring.py score_hand, jackdaw ca0c061   consumables
+    
+    Jokers see a value-type GameSnapshot (scoring.py:436-460), never the state dict. Dollars are a
+    local. Card creation (DNA, 8 Ball, Sixth Sense), destruction (Glass) and joker removal (Ice Cream,
+    Popcorn) come back in the ScoreResult and are applied by game.py, which is not run here. The copies
+    are the ones commit 62577d8 made, in the same shape, so the numbers are the ones run05r and run06
+    were trained on (tests/test_pure_score.py replays a golden walk bit for bit).
+    
+    Guard: BALATRO_SCORE_GUARD=1 in the environment, or `set_guard(True)`, pickles every object reachable
+    from the view before and after each call and raises ScoreGuardError naming what changed. About
+    0.3 ms per call, so it is off by default and on in the tests.
+    
+    What the view cannot know (classified by `mismatch_reasons`, counted by HandSummaryWrapper): the
+    game decrements hands_left before scoring, the view reads it before the play (Acrobat, Dusk read
+    it); The Hook discards two held cards before scoring; Misprint, Bloodstone, Space Joker and played
+    Lucky cards roll the dice on the real play.
+    
+    Which rng the view rolls with (BALATRO_SCORE_RNG, or `set_rng_mode`): "copy", the default and what
+    run05r and run06 were trained on, rolls a copy of the game's own rng, so a prediction contains the
+    roll the real play is about to make (entry 20: the menu sees random outcomes before they happen).
+    "independent" rolls a fresh PseudoRandom per frozen state, seeded NOPEEK0, NOPEEK1, ... and never
+    from the game, so predictions keep the same spread but carry no information about the real roll;
+    it exists for the no-peek check (notes/decisions/run07_honest_observation.tsv). Either way the
+    thawed rng counts its rolls by stream key in `roll_counts`, which does not change any number.
+    
+    Bounds (run07, `Scorer.bounds`): the play is scored with a stand-in rng that returns the most
+    extreme value the real one can. Every chance check in score_hand is `roll < normal / odds` with
+    roll in [0, 1), so "low" returns the largest float below 1 (an effect fires only when it is
+    certain, e.g. Bloodstone under Oops! All 6s) and "high" returns 0 (it fires whenever possible);
+    range rolls (Misprint) return their min and max. Every score-changing random effect only adds,
+    so these are the lowest and highest totals the real play can produce; the in-bounds test checks
+    the engine's actual score against them. No joker is named: odds come from the state. When the
+    low pass requests no roll at all, the play is deterministic and high = low without a second pass.
+    """
+    from __future__ import annotations
+    
+    import os
+    import pickle
+    from collections import Counter
+    from contextlib import contextmanager, nullcontext as _nullcontext
+    from itertools import count
+    from typing import Any
+    
+>   from jackdaw.engine import card as _card_module
+E   ImportError: cannot import name 'card' from 'jackdaw.engine' (/Users/garfield007/jru/native_obs/final/venv/lib/python3.13/site-packages/jackdaw/engine/__init__.py)
+
+scripts/pure_score.py:61: ImportError
+____________ test_recorder_saves_legal_labels_in_the_run10_encoding ____________
+
+tmp_path = PosixPath('/private/var/folders/4w/1l_dhjc55dn9cmg8b_h1y27r0000gn/T/pytest-of-garfield007/pytest-45/test_recorder_saves_legal_labe0')
+
+    def test_recorder_saves_legal_labels_in_the_run10_encoding(tmp_path):
+        from record_teacher import make_teacher_env
+>       _record(tmp_path, "--games", "2", "--first-seed", "1")
+
+tests/test_teacher_route.py:26: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/test_teacher_route.py:21: in _record
+    return subprocess.run(cmd, capture_output=True, text=True, check=True, cwd=ROOT).stdout
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+input = None, capture_output = True, timeout = None, check = True
+popenargs = (['/Users/garfield007/jru/native_obs/final/wt_jru/../venv/bin/python', '/Users/garfield007/jru/native_obs/final/wt_jru...ar/folders/4w/1l_dhjc55dn9cmg8b_h1y27r0000gn/T/pytest-of-garfield007/pytest-45/test_recorder_saves_legal_labe0', ...],)
+kwargs = {'text': True, 'cwd': PosixPath('/Users/garfield007/jru/native_obs/final/wt_jru'), 'stdout': -1, 'stderr': -1}
+
+    def run(*popenargs,
+            input=None, capture_output=False, timeout=None, check=False, **kwargs):
+        """Run command with arguments and return a CompletedProcess instance.
+    
+        The returned instance will have attributes args, returncode, stdout and
+        stderr. By default, stdout and stderr are not captured, and those attributes
+        will be None. Pass stdout=PIPE and/or stderr=PIPE in order to capture them,
+        or pass capture_output=True to capture both.
+    
+        If check is True and the exit code was non-zero, it raises a
+        CalledProcessError. The CalledProcessError object will have the return code
+        in the returncode attribute, and output & stderr attributes if those streams
+        were captured.
+    
+        If timeout (seconds) is given and the process takes too long,
+         a TimeoutExpired exception will be raised.
+    
+        There is an optional argument "input", allowing you to
+        pass bytes or a string to the subprocess's stdin.  If you use this argument
+        you may not also use the Popen constructor's "stdin" argument, as
+        it will be used internally.
+    
+        By default, all communication is in bytes, and therefore any "input" should
+        be bytes, and the stdout and stderr will be bytes. If in text mode, any
+        "input" should be a string, and stdout and stderr will be strings decoded
+        according to locale encoding, or by "encoding" if set. Text mode is
+        triggered by setting any of text, encoding, errors or universal_newlines.
+    
+        The other arguments are the same as for the Popen constructor.
+        """
+        if input is not None:
+            if kwargs.get('stdin') is not None:
+                raise ValueError('stdin and input arguments may not both be used.')
+            kwargs['stdin'] = PIPE
+    
+        if capture_output:
+            if kwargs.get('stdout') is not None or kwargs.get('stderr') is not None:
+                raise ValueError('stdout and stderr arguments may not be used '
+                                 'with capture_output.')
+            kwargs['stdout'] = PIPE
+            kwargs['stderr'] = PIPE
+    
+        with Popen(*popenargs, **kwargs) as process:
+            try:
+                stdout, stderr = process.communicate(input, timeout=timeout)
+            except TimeoutExpired as exc:
+                process.kill()
+                if _mswindows:
+                    # Windows accumulates the output in a single blocking
+                    # read() call run on child threads, with the timeout
+                    # being done in a join() on those threads.  communicate()
+                    # _after_ kill() is required to collect that and add it
+                    # to the exception.
+                    exc.stdout, exc.stderr = process.communicate()
+                else:
+                    # POSIX _communicate already populated the output so
+                    # far into the TimeoutExpired exception.
+                    process.wait()
+                raise
+            except:  # Including KeyboardInterrupt, communicate handled that.
+                process.kill()
+                # We don't call process.wait() as .__exit__ does that for us.
+                raise
+            retcode = process.poll()
+            if check and retcode:
+>               raise CalledProcessError(retcode, process.args,
+                                         output=stdout, stderr=stderr)
+E               subprocess.CalledProcessError: Command '['/Users/garfield007/jru/native_obs/final/wt_jru/../venv/bin/python', '/Users/garfield007/jru/native_obs/final/wt_jru/scripts/record_teacher.py', '--teacher', 'greedy', '--out', '/private/var/folders/4w/1l_dhjc55dn9cmg8b_h1y27r0000gn/T/pytest-of-garfield007/pytest-45/test_recorder_saves_legal_labe0', '--games', '2', '--first-seed', '1']' returned non-zero exit status 1.
+
+../../../../.local/share/uv/python/cpython-3.13.14-macos-aarch64-none/lib/python3.13/subprocess.py:577: CalledProcessError
+_____ test_cloning_saves_a_run10_model_and_dagger_labels_with_the_teacher ______
+
+tmp_path = PosixPath('/private/var/folders/4w/1l_dhjc55dn9cmg8b_h1y27r0000gn/T/pytest-of-garfield007/pytest-45/test_cloning_saves_a_run10_mod0')
+
+    def test_cloning_saves_a_run10_model_and_dagger_labels_with_the_teacher(tmp_path):
+        data, bc, dagger = tmp_path / "data", tmp_path / "bc", tmp_path / "dagger"
+>       _record(data, "--games", "3")
+
+tests/test_teacher_route.py:50: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/test_teacher_route.py:21: in _record
+    return subprocess.run(cmd, capture_output=True, text=True, check=True, cwd=ROOT).stdout
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+input = None, capture_output = True, timeout = None, check = True
+popenargs = (['/Users/garfield007/jru/native_obs/final/wt_jru/../venv/bin/python', '/Users/garfield007/jru/native_obs/final/wt_jru...lders/4w/1l_dhjc55dn9cmg8b_h1y27r0000gn/T/pytest-of-garfield007/pytest-45/test_cloning_saves_a_run10_mod0/data', ...],)
+kwargs = {'text': True, 'cwd': PosixPath('/Users/garfield007/jru/native_obs/final/wt_jru'), 'stdout': -1, 'stderr': -1}
+
+    def run(*popenargs,
+            input=None, capture_output=False, timeout=None, check=False, **kwargs):
+        """Run command with arguments and return a CompletedProcess instance.
+    
+        The returned instance will have attributes args, returncode, stdout and
+        stderr. By default, stdout and stderr are not captured, and those attributes
+        will be None. Pass stdout=PIPE and/or stderr=PIPE in order to capture them,
+        or pass capture_output=True to capture both.
+    
+        If check is True and the exit code was non-zero, it raises a
+        CalledProcessError. The CalledProcessError object will have the return code
+        in the returncode attribute, and output & stderr attributes if those streams
+        were captured.
+    
+        If timeout (seconds) is given and the process takes too long,
+         a TimeoutExpired exception will be raised.
+    
+        There is an optional argument "input", allowing you to
+        pass bytes or a string to the subprocess's stdin.  If you use this argument
+        you may not also use the Popen constructor's "stdin" argument, as
+        it will be used internally.
+    
+        By default, all communication is in bytes, and therefore any "input" should
+        be bytes, and the stdout and stderr will be bytes. If in text mode, any
+        "input" should be a string, and stdout and stderr will be strings decoded
+        according to locale encoding, or by "encoding" if set. Text mode is
+        triggered by setting any of text, encoding, errors or universal_newlines.
+    
+        The other arguments are the same as for the Popen constructor.
+        """
+        if input is not None:
+            if kwargs.get('stdin') is not None:
+                raise ValueError('stdin and input arguments may not both be used.')
+            kwargs['stdin'] = PIPE
+    
+        if capture_output:
+            if kwargs.get('stdout') is not None or kwargs.get('stderr') is not None:
+                raise ValueError('stdout and stderr arguments may not be used '
+                                 'with capture_output.')
+            kwargs['stdout'] = PIPE
+            kwargs['stderr'] = PIPE
+    
+        with Popen(*popenargs, **kwargs) as process:
+            try:
+                stdout, stderr = process.communicate(input, timeout=timeout)
+            except TimeoutExpired as exc:
+                process.kill()
+                if _mswindows:
+                    # Windows accumulates the output in a single blocking
+                    # read() call run on child threads, with the timeout
+                    # being done in a join() on those threads.  communicate()
+                    # _after_ kill() is required to collect that and add it
+                    # to the exception.
+                    exc.stdout, exc.stderr = process.communicate()
+                else:
+                    # POSIX _communicate already populated the output so
+                    # far into the TimeoutExpired exception.
+                    process.wait()
+                raise
+            except:  # Including KeyboardInterrupt, communicate handled that.
+                process.kill()
+                # We don't call process.wait() as .__exit__ does that for us.
+                raise
+            retcode = process.poll()
+            if check and retcode:
+>               raise CalledProcessError(retcode, process.args,
+                                         output=stdout, stderr=stderr)
+E               subprocess.CalledProcessError: Command '['/Users/garfield007/jru/native_obs/final/wt_jru/../venv/bin/python', '/Users/garfield007/jru/native_obs/final/wt_jru/scripts/record_teacher.py', '--teacher', 'greedy', '--out', '/private/var/folders/4w/1l_dhjc55dn9cmg8b_h1y27r0000gn/T/pytest-of-garfield007/pytest-45/test_cloning_saves_a_run10_mod0/data', '--games', '3']' returned non-zero exit status 1.
+
+../../../../.local/share/uv/python/cpython-3.13.14-macos-aarch64-none/lib/python3.13/subprocess.py:577: CalledProcessError
+___________ test_recorded_observations_replay_bitwise_in_a_fresh_env ___________
+
+tmp_path = PosixPath('/private/var/folders/4w/1l_dhjc55dn9cmg8b_h1y27r0000gn/T/pytest-of-garfield007/pytest-45/test_recorded_observations_rep0')
+
+    def test_recorded_observations_replay_bitwise_in_a_fresh_env(tmp_path):
+        """The advisor's encoding gate: replaying a recorded game's actions in a fresh make_teacher_env reproduces every
+        recorded observation exactly, so the student trains on what it will see."""
+>       import scripted_shop as ss
+
+tests/test_teacher_route.py:71: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+scripts/scripted_shop.py:66: in <module>
+    import pure_score  # noqa: E402
+    ^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+    """Hypothetical scoring that leaves the game alone (notebook entry 19).
+    
+    jackdaw's `score_hand` is third-party code (TylerFlar/jackdaw-balatro, pinned in requirements.txt,
+    installed under .balatro/). It writes to what it is given, because the game calls it once per real
+    play. Every "what would this combo score" query in this project (hand summary, scored menu,
+    hand-play diagnostic, scripted baselines, menu ceiling) goes through `pure_score` here, which hands
+    score_hand copies of everything it can write and nothing else. The writes (jackdaw e66de78):
+    
+      what it writes                                   where                                    copied as
+      hand_levels.record_play, level_up (Arm, Space)   scoring.py:487, 570, 621                 hand_levels
+      blind.triggered, only_hand, hands_used           scoring.py:574, 646; blind.py:223-289    blind
+      played/held cards: set_ability (Vampire, Midas   jokers.py:1787-1788, 2297, 2312;         played, held
+        Mask), ability["perma_bonus"] (Hiker),           scoring.py:632, 712; card.py:643, 731
+        vampired, lucky_trigger
+      jokers' ability dicts (every scaling joker)      jokers.py, e.g. 1509-1923, 2383-2610     jokers
+      rng streams (Misprint, Lucky, Bloodstone, ...)   jokers.py:446-2453; card.py:641, 729     rng
+      game_state["last_hand_played"]                   scoring.py:490                           dict(view)
+      held consumables (read in Phase 9: Observatory)  scoring.py score_hand, jackdaw ca0c061   consumables
+    
+    Jokers see a value-type GameSnapshot (scoring.py:436-460), never the state dict. Dollars are a
+    local. Card creation (DNA, 8 Ball, Sixth Sense), destruction (Glass) and joker removal (Ice Cream,
+    Popcorn) come back in the ScoreResult and are applied by game.py, which is not run here. The copies
+    are the ones commit 62577d8 made, in the same shape, so the numbers are the ones run05r and run06
+    were trained on (tests/test_pure_score.py replays a golden walk bit for bit).
+    
+    Guard: BALATRO_SCORE_GUARD=1 in the environment, or `set_guard(True)`, pickles every object reachable
+    from the view before and after each call and raises ScoreGuardError naming what changed. About
+    0.3 ms per call, so it is off by default and on in the tests.
+    
+    What the view cannot know (classified by `mismatch_reasons`, counted by HandSummaryWrapper): the
+    game decrements hands_left before scoring, the view reads it before the play (Acrobat, Dusk read
+    it); The Hook discards two held cards before scoring; Misprint, Bloodstone, Space Joker and played
+    Lucky cards roll the dice on the real play.
+    
+    Which rng the view rolls with (BALATRO_SCORE_RNG, or `set_rng_mode`): "copy", the default and what
+    run05r and run06 were trained on, rolls a copy of the game's own rng, so a prediction contains the
+    roll the real play is about to make (entry 20: the menu sees random outcomes before they happen).
+    "independent" rolls a fresh PseudoRandom per frozen state, seeded NOPEEK0, NOPEEK1, ... and never
+    from the game, so predictions keep the same spread but carry no information about the real roll;
+    it exists for the no-peek check (notes/decisions/run07_honest_observation.tsv). Either way the
+    thawed rng counts its rolls by stream key in `roll_counts`, which does not change any number.
+    
+    Bounds (run07, `Scorer.bounds`): the play is scored with a stand-in rng that returns the most
+    extreme value the real one can. Every chance check in score_hand is `roll < normal / odds` with
+    roll in [0, 1), so "low" returns the largest float below 1 (an effect fires only when it is
+    certain, e.g. Bloodstone under Oops! All 6s) and "high" returns 0 (it fires whenever possible);
+    range rolls (Misprint) return their min and max. Every score-changing random effect only adds,
+    so these are the lowest and highest totals the real play can produce; the in-bounds test checks
+    the engine's actual score against them. No joker is named: odds come from the state. When the
+    low pass requests no roll at all, the play is deterministic and high = low without a second pass.
+    """
+    from __future__ import annotations
+    
+    import os
+    import pickle
+    from collections import Counter
+    from contextlib import contextmanager, nullcontext as _nullcontext
+    from itertools import count
+    from typing import Any
+    
+>   from jackdaw.engine import card as _card_module
+E   ImportError: cannot import name 'card' from 'jackdaw.engine' (/Users/garfield007/jru/native_obs/final/venv/lib/python3.13/site-packages/jackdaw/engine/__init__.py)
+
+scripts/pure_score.py:61: ImportError
+________ test_train_bc_keep_best_saves_the_best_heldout_hand_play_epoch ________
+
+tmp_path = PosixPath('/private/var/folders/4w/1l_dhjc55dn9cmg8b_h1y27r0000gn/T/pytest-of-garfield007/pytest-45/test_train_bc_keep_best_saves_0')
+
+    def test_train_bc_keep_best_saves_the_best_heldout_hand_play_epoch(tmp_path):
+        """teacher01 amendment 1: --keep-best saves the epoch with the best held-out selecting_hand agreement, logs it, and the
+        saved model reproduces that epoch's held-out figure."""
+        import sys
+        sys.path.insert(0, str(ROOT / "scripts"))
+        import train_bc
+        data, bc = tmp_path / "data", tmp_path / "bc"
+>       _record(data, "--games", "4")
+
+tests/test_teacher_route.py:133: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/test_teacher_route.py:21: in _record
+    return subprocess.run(cmd, capture_output=True, text=True, check=True, cwd=ROOT).stdout
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+input = None, capture_output = True, timeout = None, check = True
+popenargs = (['/Users/garfield007/jru/native_obs/final/wt_jru/../venv/bin/python', '/Users/garfield007/jru/native_obs/final/wt_jru...lders/4w/1l_dhjc55dn9cmg8b_h1y27r0000gn/T/pytest-of-garfield007/pytest-45/test_train_bc_keep_best_saves_0/data', ...],)
+kwargs = {'text': True, 'cwd': PosixPath('/Users/garfield007/jru/native_obs/final/wt_jru'), 'stdout': -1, 'stderr': -1}
+
+    def run(*popenargs,
+            input=None, capture_output=False, timeout=None, check=False, **kwargs):
+        """Run command with arguments and return a CompletedProcess instance.
+    
+        The returned instance will have attributes args, returncode, stdout and
+        stderr. By default, stdout and stderr are not captured, and those attributes
+        will be None. Pass stdout=PIPE and/or stderr=PIPE in order to capture them,
+        or pass capture_output=True to capture both.
+    
+        If check is True and the exit code was non-zero, it raises a
+        CalledProcessError. The CalledProcessError object will have the return code
+        in the returncode attribute, and output & stderr attributes if those streams
+        were captured.
+    
+        If timeout (seconds) is given and the process takes too long,
+         a TimeoutExpired exception will be raised.
+    
+        There is an optional argument "input", allowing you to
+        pass bytes or a string to the subprocess's stdin.  If you use this argument
+        you may not also use the Popen constructor's "stdin" argument, as
+        it will be used internally.
+    
+        By default, all communication is in bytes, and therefore any "input" should
+        be bytes, and the stdout and stderr will be bytes. If in text mode, any
+        "input" should be a string, and stdout and stderr will be strings decoded
+        according to locale encoding, or by "encoding" if set. Text mode is
+        triggered by setting any of text, encoding, errors or universal_newlines.
+    
+        The other arguments are the same as for the Popen constructor.
+        """
+        if input is not None:
+            if kwargs.get('stdin') is not None:
+                raise ValueError('stdin and input arguments may not both be used.')
+            kwargs['stdin'] = PIPE
+    
+        if capture_output:
+            if kwargs.get('stdout') is not None or kwargs.get('stderr') is not None:
+                raise ValueError('stdout and stderr arguments may not be used '
+                                 'with capture_output.')
+            kwargs['stdout'] = PIPE
+            kwargs['stderr'] = PIPE
+    
+        with Popen(*popenargs, **kwargs) as process:
+            try:
+                stdout, stderr = process.communicate(input, timeout=timeout)
+            except TimeoutExpired as exc:
+                process.kill()
+                if _mswindows:
+                    # Windows accumulates the output in a single blocking
+                    # read() call run on child threads, with the timeout
+                    # being done in a join() on those threads.  communicate()
+                    # _after_ kill() is required to collect that and add it
+                    # to the exception.
+                    exc.stdout, exc.stderr = process.communicate()
+                else:
+                    # POSIX _communicate already populated the output so
+                    # far into the TimeoutExpired exception.
+                    process.wait()
+                raise
+            except:  # Including KeyboardInterrupt, communicate handled that.
+                process.kill()
+                # We don't call process.wait() as .__exit__ does that for us.
+                raise
+            retcode = process.poll()
+            if check and retcode:
+>               raise CalledProcessError(retcode, process.args,
+                                         output=stdout, stderr=stderr)
+E               subprocess.CalledProcessError: Command '['/Users/garfield007/jru/native_obs/final/wt_jru/../venv/bin/python', '/Users/garfield007/jru/native_obs/final/wt_jru/scripts/record_teacher.py', '--teacher', 'greedy', '--out', '/private/var/folders/4w/1l_dhjc55dn9cmg8b_h1y27r0000gn/T/pytest-of-garfield007/pytest-45/test_train_bc_keep_best_saves_0/data', '--games', '4']' returned non-zero exit status 1.
+
+../../../../.local/share/uv/python/cpython-3.13.14-macos-aarch64-none/lib/python3.13/subprocess.py:577: CalledProcessError
+____ test_panel_prefix_only_for_labelling_a_student_and_never_for_training _____
+
+tmp_path = PosixPath('/private/var/folders/4w/1l_dhjc55dn9cmg8b_h1y27r0000gn/T/pytest-of-garfield007/pytest-45/test_panel_prefix_only_for_lab0')
+
+    def test_panel_prefix_only_for_labelling_a_student_and_never_for_training(tmp_path):
+        """teacher01 readout 2 (agreement on matched panel states): record_teacher --prefix EVAL plays panel deals, so it
+        must have a student acting (beta 0: the teacher only labels) and train_bc must refuse such a folder."""
+        bad = subprocess.run([PY, str(ROOT / "scripts/record_teacher.py"), "--teacher", "greedy", "--prefix", "EVAL", "--games", "1",
+                              "--out", str(tmp_path / "x")], capture_output=True, text=True, cwd=ROOT)
+        assert bad.returncode != 0 and "--prefix EVAL needs --student" in bad.stderr
+        data, bc = tmp_path / "data", tmp_path / "bc"
+>       _record(data, "--games", "2")
+
+tests/test_teacher_route.py:155: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/test_teacher_route.py:21: in _record
+    return subprocess.run(cmd, capture_output=True, text=True, check=True, cwd=ROOT).stdout
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+input = None, capture_output = True, timeout = None, check = True
+popenargs = (['/Users/garfield007/jru/native_obs/final/wt_jru/../venv/bin/python', '/Users/garfield007/jru/native_obs/final/wt_jru...lders/4w/1l_dhjc55dn9cmg8b_h1y27r0000gn/T/pytest-of-garfield007/pytest-45/test_panel_prefix_only_for_lab0/data', ...],)
+kwargs = {'text': True, 'cwd': PosixPath('/Users/garfield007/jru/native_obs/final/wt_jru'), 'stdout': -1, 'stderr': -1}
+
+    def run(*popenargs,
+            input=None, capture_output=False, timeout=None, check=False, **kwargs):
+        """Run command with arguments and return a CompletedProcess instance.
+    
+        The returned instance will have attributes args, returncode, stdout and
+        stderr. By default, stdout and stderr are not captured, and those attributes
+        will be None. Pass stdout=PIPE and/or stderr=PIPE in order to capture them,
+        or pass capture_output=True to capture both.
+    
+        If check is True and the exit code was non-zero, it raises a
+        CalledProcessError. The CalledProcessError object will have the return code
+        in the returncode attribute, and output & stderr attributes if those streams
+        were captured.
+    
+        If timeout (seconds) is given and the process takes too long,
+         a TimeoutExpired exception will be raised.
+    
+        There is an optional argument "input", allowing you to
+        pass bytes or a string to the subprocess's stdin.  If you use this argument
+        you may not also use the Popen constructor's "stdin" argument, as
+        it will be used internally.
+    
+        By default, all communication is in bytes, and therefore any "input" should
+        be bytes, and the stdout and stderr will be bytes. If in text mode, any
+        "input" should be a string, and stdout and stderr will be strings decoded
+        according to locale encoding, or by "encoding" if set. Text mode is
+        triggered by setting any of text, encoding, errors or universal_newlines.
+    
+        The other arguments are the same as for the Popen constructor.
+        """
+        if input is not None:
+            if kwargs.get('stdin') is not None:
+                raise ValueError('stdin and input arguments may not both be used.')
+            kwargs['stdin'] = PIPE
+    
+        if capture_output:
+            if kwargs.get('stdout') is not None or kwargs.get('stderr') is not None:
+                raise ValueError('stdout and stderr arguments may not be used '
+                                 'with capture_output.')
+            kwargs['stdout'] = PIPE
+            kwargs['stderr'] = PIPE
+    
+        with Popen(*popenargs, **kwargs) as process:
+            try:
+                stdout, stderr = process.communicate(input, timeout=timeout)
+            except TimeoutExpired as exc:
+                process.kill()
+                if _mswindows:
+                    # Windows accumulates the output in a single blocking
+                    # read() call run on child threads, with the timeout
+                    # being done in a join() on those threads.  communicate()
+                    # _after_ kill() is required to collect that and add it
+                    # to the exception.
+                    exc.stdout, exc.stderr = process.communicate()
+                else:
+                    # POSIX _communicate already populated the output so
+                    # far into the TimeoutExpired exception.
+                    process.wait()
+                raise
+            except:  # Including KeyboardInterrupt, communicate handled that.
+                process.kill()
+                # We don't call process.wait() as .__exit__ does that for us.
+                raise
+            retcode = process.poll()
+            if check and retcode:
+>               raise CalledProcessError(retcode, process.args,
+                                         output=stdout, stderr=stderr)
+E               subprocess.CalledProcessError: Command '['/Users/garfield007/jru/native_obs/final/wt_jru/../venv/bin/python', '/Users/garfield007/jru/native_obs/final/wt_jru/scripts/record_teacher.py', '--teacher', 'greedy', '--out', '/private/var/folders/4w/1l_dhjc55dn9cmg8b_h1y27r0000gn/T/pytest-of-garfield007/pytest-45/test_panel_prefix_only_for_lab0/data', '--games', '2']' returned non-zero exit status 1.
+
+../../../../.local/share/uv/python/cpython-3.13.14-macos-aarch64-none/lib/python3.13/subprocess.py:577: CalledProcessError
+______________ test_won_flag_ends_the_episode_with_the_win_reward ______________
+
+    def test_won_flag_ends_the_episode_with_the_win_reward():
+        env = RunWrapper(make_base_env(seed_prefix="WIN"))
+        env.reset(seed=100001)
+        table = env.env._action_table  # noqa: SLF001
+        env.step(next(i for i, a in enumerate(table) if a.action_type == ActionType.SelectBlind))
+>       env.raw_state["won"] = True                      # what the engine does when the Ante 8 boss falls
+        ^^^^^^^^^^^^^
+E       AttributeError: 'RunWrapper' object has no attribute 'raw_state'
+
+tests/test_win_terminates.py:15: AttributeError
+=============================== warnings summary ===============================
+tests/test_rs_feat_ported.py::test_policy_trains_the_menu_weight_and_survives_save_load
+  /Users/garfield007/jru/native_obs/final/wt_jru/tests/test_rs_feat_ported.py:160: UserWarning: Converting a tensor with requires_grad=True to a scalar may lead to unexpected behavior.
+  Consider using tensor.detach() first. (Triggered internally at /Users/runner/work/pytorch/pytorch/torch/csrc/autograd/generated/python_variable_methods.cpp:821.)
+    w0 = float(model.policy.menu_weight)
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+SKIPPED [1] tests/test_reevaluate_modes.py:50: run07_s1 model not present (runs/ is git-ignored)
+SKIPPED [1] tests/test_rs_first_campaign.py:168: runs/shop02_s1/final.zip not copied into this checkout
+SKIPPED [1] tests/test_rs_shop_panel.py:58: runs/shop02_s1/final.zip not copied into this checkout
+SKIPPED [1] tests/test_rs_shop_panel.py:75: runs/shop02_s1/final.zip not copied into this checkout
+SKIPPED [1] tests/test_shop01_tooling.py:27: runs/ft01_s1 not present (runs/ is git-ignored)
+SKIPPED [1] tests/test_shop01b.py:31: runs/shop01_s1 not present (runs/ is git-ignored)
+SKIPPED [2] tests/test_shop01c.py:139: runs/shop01b_s1 not present (runs/ is git-ignored)
+SKIPPED [1] tests/test_shop02.py:78: runs/shop01b_s1 not present (runs/ is git-ignored)
+SKIPPED [1] tests/test_shop_head.py:66: runs/ft01_s1 not present (runs/ is git-ignored)
+SKIPPED [1] tests/test_slot_head.py:236: run07_s1 model not present (runs/ is git-ignored)
+SKIPPED [1] tests/test_wrapper_terminals.py:69: run07_s1 model not present (runs/ is git-ignored)
+34 failed, 659 passed, 12 skipped, 1 warning, 17 errors in 8773.33s (2:26:13)

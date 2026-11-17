@@ -1,0 +1,10 @@
+('j_acrobat+j_dusk', True) 257
+('j_banner+j_mystic_summit', True) 246
+('j_blue_joker+j_bloodstone+j_misprint', True) 256
+('j_blue_joker+j_space+j_oops', True) 289
+('j_blue_joker+j_steel_joker+j_stone+j_erosion+j_drivers_license+j_acrobat+j_bull', True) 228
+('j_bootstraps+j_matador', True) 267
+('j_drivers_license+j_bloodstone+j_misprint', True) 249
+('j_erosion+j_bloodstone+j_misprint', True) 264
+('j_joker', True) 273
+('j_steel_joker+j_stone+j_bloodstone+j_misprint', True) 258

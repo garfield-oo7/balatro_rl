@@ -1,0 +1,2574 @@
+{
+ "antes_1_4": {
+  "D": 0.012555555555555561,
+  "better": 336,
+  "h": 0.05325904116979187,
+  "lower": -0.040703485614236305,
+  "upper": 0.06581459672534742,
+  "worse": 320
+ },
+ "antes_1_4_S": 0.012555555555556097,
+ "confirmatory": true,
+ "copies": {
+  "shop18c_s1+ov2": {
+   "antes_1_4": 11.149,
+   "crash_restarts": [],
+   "descriptive_only": true,
+   "from_ante_5": 3.419,
+   "lineage": 1,
+   "mean": 14.568,
+   "recovered": false,
+   "role": "R",
+   "wins": 16
+  },
+  "shop18c_s2+ov2": {
+   "antes_1_4": 11.147,
+   "crash_restarts": [],
+   "descriptive_only": true,
+   "from_ante_5": 3.477,
+   "lineage": 2,
+   "mean": 14.624,
+   "recovered": false,
+   "role": "R",
+   "wins": 17
+  },
+  "shop18c_s3+ov2": {
+   "antes_1_4": 10.963,
+   "crash_restarts": [],
+   "descriptive_only": true,
+   "from_ante_5": 3.589,
+   "lineage": 3,
+   "mean": 14.552,
+   "recovered": false,
+   "role": "R",
+   "wins": 28
+  },
+  "shop18d_s1+ov2": {
+   "antes_1_4": 11.364,
+   "crash_restarts": [],
+   "descriptive_only": true,
+   "from_ante_5": 3.805,
+   "lineage": 1,
+   "mean": 15.169,
+   "recovered": false,
+   "role": "F",
+   "wins": 11
+  },
+  "shop18d_s2+ov2": {
+   "antes_1_4": 11.227,
+   "crash_restarts": [],
+   "descriptive_only": true,
+   "from_ante_5": 3.721,
+   "lineage": 2,
+   "mean": 14.948,
+   "recovered": false,
+   "role": "F",
+   "wins": 17
+  },
+  "shop18d_s3+ov2": {
+   "antes_1_4": 11.007,
+   "crash_restarts": [],
+   "descriptive_only": true,
+   "from_ante_5": 3.354,
+   "lineage": 3,
+   "mean": 14.361,
+   "recovered": false,
+   "role": "F",
+   "wins": 22
+  },
+  "shop19fa_s1+ov2": {
+   "antes_1_4": 11.214,
+   "crash_restarts": [],
+   "descriptive_only": false,
+   "from_ante_5": 3.596,
+   "lineage": 1,
+   "mean": 14.81,
+   "recovered": false,
+   "role": "F",
+   "wins": 16
+  },
+  "shop19fa_s2+ov2": {
+   "antes_1_4": 11.207,
+   "crash_restarts": [],
+   "descriptive_only": false,
+   "from_ante_5": 3.395,
+   "lineage": 2,
+   "mean": 14.602,
+   "recovered": false,
+   "role": "F",
+   "wins": 16
+  },
+  "shop19fa_s3+ov2": {
+   "antes_1_4": 10.986,
+   "crash_restarts": [],
+   "descriptive_only": false,
+   "from_ante_5": 3.682,
+   "lineage": 3,
+   "mean": 14.668,
+   "recovered": false,
+   "role": "F",
+   "wins": 33
+  },
+  "shop19fb_s1+ov2": {
+   "antes_1_4": 11.357,
+   "crash_restarts": [],
+   "descriptive_only": false,
+   "from_ante_5": 3.718,
+   "lineage": 1,
+   "mean": 15.075,
+   "recovered": false,
+   "role": "F",
+   "wins": 19
+  },
+  "shop19fb_s2+ov2": {
+   "antes_1_4": 11.178,
+   "crash_restarts": [],
+   "descriptive_only": false,
+   "from_ante_5": 3.569,
+   "lineage": 2,
+   "mean": 14.747,
+   "recovered": false,
+   "role": "F",
+   "wins": 17
+  },
+  "shop19fb_s3+ov2": {
+   "antes_1_4": 11.099,
+   "crash_restarts": [],
+   "descriptive_only": false,
+   "from_ante_5": 3.69,
+   "lineage": 3,
+   "mean": 14.789,
+   "recovered": false,
+   "role": "F",
+   "wins": 33
+  },
+  "shop19fc_s1+ov2": {
+   "antes_1_4": 11.36,
+   "crash_restarts": [],
+   "descriptive_only": false,
+   "from_ante_5": 3.474,
+   "lineage": 1,
+   "mean": 14.834,
+   "recovered": false,
+   "role": "F",
+   "wins": 14
+  },
+  "shop19fc_s2+ov2": {
+   "antes_1_4": 11.193,
+   "crash_restarts": [],
+   "descriptive_only": false,
+   "from_ante_5": 3.266,
+   "lineage": 2,
+   "mean": 14.459,
+   "recovered": false,
+   "role": "F",
+   "wins": 16
+  },
+  "shop19fc_s3+ov2": {
+   "antes_1_4": 11.152,
+   "crash_restarts": [],
+   "descriptive_only": false,
+   "from_ante_5": 3.572,
+   "lineage": 3,
+   "mean": 14.724,
+   "recovered": false,
+   "role": "F",
+   "wins": 21
+  },
+  "shop19ra_s1+ov2": {
+   "antes_1_4": 11.346,
+   "crash_restarts": [],
+   "descriptive_only": false,
+   "from_ante_5": 3.573,
+   "lineage": 1,
+   "mean": 14.919,
+   "recovered": false,
+   "role": "R",
+   "wins": 17
+  },
+  "shop19ra_s2+ov2": {
+   "antes_1_4": 11.155,
+   "crash_restarts": [],
+   "descriptive_only": false,
+   "from_ante_5": 3.449,
+   "lineage": 2,
+   "mean": 14.604,
+   "recovered": false,
+   "role": "R",
+   "wins": 18
+  },
+  "shop19ra_s3+ov2": {
+   "antes_1_4": 11.098,
+   "crash_restarts": [],
+   "descriptive_only": false,
+   "from_ante_5": 3.588,
+   "lineage": 3,
+   "mean": 14.686,
+   "recovered": false,
+   "role": "R",
+   "wins": 29
+  },
+  "shop19rb_s1+ov2": {
+   "antes_1_4": 11.21,
+   "crash_restarts": [],
+   "descriptive_only": false,
+   "from_ante_5": 3.674,
+   "lineage": 1,
+   "mean": 14.884,
+   "recovered": false,
+   "role": "R",
+   "wins": 12
+  },
+  "shop19rb_s2+ov2": {
+   "antes_1_4": 11.23,
+   "crash_restarts": [],
+   "descriptive_only": false,
+   "from_ante_5": 3.577,
+   "lineage": 2,
+   "mean": 14.807,
+   "recovered": false,
+   "role": "R",
+   "wins": 21
+  },
+  "shop19rb_s3+ov2": {
+   "antes_1_4": 11.128,
+   "crash_restarts": [],
+   "descriptive_only": false,
+   "from_ante_5": 3.453,
+   "lineage": 3,
+   "mean": 14.581,
+   "recovered": false,
+   "role": "R",
+   "wins": 18
+  },
+  "shop19rc_s1+ov2": {
+   "antes_1_4": 11.257,
+   "crash_restarts": [],
+   "descriptive_only": false,
+   "from_ante_5": 3.518,
+   "lineage": 1,
+   "mean": 14.775,
+   "recovered": false,
+   "role": "R",
+   "wins": 24
+  },
+  "shop19rc_s2+ov2": {
+   "antes_1_4": 11.2,
+   "crash_restarts": [],
+   "descriptive_only": false,
+   "from_ante_5": 3.661,
+   "lineage": 2,
+   "mean": 14.861,
+   "recovered": false,
+   "role": "R",
+   "wins": 14
+  },
+  "shop19rc_s3+ov2": {
+   "antes_1_4": 11.009,
+   "crash_restarts": [],
+   "descriptive_only": false,
+   "from_ante_5": 3.232,
+   "lineage": 3,
+   "mean": 14.241,
+   "recovered": false,
+   "role": "R",
+   "wins": 23
+  }
+ },
+ "crash_restarts": {},
+ "diagnostics": {
+  "shop18c_s1+ov2+shopAO": {
+   "ao": {
+    "ao_changing_firings": 593,
+    "ao_firings": 9649,
+    "ao_noop_baseball": 94,
+    "ao_noop_dagger": 72,
+    "ao_noop_gt6": 0,
+    "ao_noop_lt2": 1,
+    "ao_noop_pinned": 0,
+    "ao_swaps": 1237,
+    "ao_unreadable": 0
+   },
+   "ao_games_changed": 317,
+   "final_ante": {
+    "1": 23,
+    "2": 28,
+    "3": 51,
+    "4": 139,
+    "5": 301,
+    "6": 262,
+    "7": 123,
+    "8": 57,
+    "9": 16
+   },
+   "games": 1000,
+   "games_18plus": 196,
+   "hand_phase_actions": {
+    "SellJoker": 131,
+    "UseConsumable": 6
+   },
+   "lh": "n/a",
+   "lh_games_changed": "n/a",
+   "loophole": {
+    "dead_ends": 0,
+    "masked_taken": 0,
+    "sort_swap_shop_actions": 0,
+    "truncated": 0
+   },
+   "mean_blinds": 14.568,
+   "mean_steps": 108.458,
+   "shop_actions": {
+    "BuyCard": 8204,
+    "NextRound": 14552,
+    "OpenBooster": 1698,
+    "PickPackCard": 1683,
+    "Reroll": 3586,
+    "SellJoker": 3895,
+    "SkipPack": 94,
+    "UseConsumable": 734
+   },
+   "shop_use_consumable": 734,
+   "wins": 16
+  },
+  "shop18c_s2+ov2+shopAO": {
+   "ao": {
+    "ao_changing_firings": 543,
+    "ao_firings": 9705,
+    "ao_noop_baseball": 102,
+    "ao_noop_dagger": 54,
+    "ao_noop_gt6": 15,
+    "ao_noop_lt2": 5,
+    "ao_noop_pinned": 0,
+    "ao_swaps": 1181,
+    "ao_unreadable": 0
+   },
+   "ao_games_changed": 310,
+   "final_ante": {
+    "1": 19,
+    "2": 34,
+    "3": 49,
+    "4": 135,
+    "5": 300,
+    "6": 255,
+    "7": 135,
+    "8": 56,
+    "9": 17
+   },
+   "games": 1000,
+   "games_18plus": 208,
+   "hand_phase_actions": {
+    "SellJoker": 112,
+    "UseConsumable": 12
+   },
+   "lh": "n/a",
+   "lh_games_changed": "n/a",
+   "loophole": {
+    "dead_ends": 0,
+    "masked_taken": 0,
+    "sort_swap_shop_actions": 0,
+    "truncated": 0
+   },
+   "mean_blinds": 14.624,
+   "mean_steps": 109.996,
+   "shop_actions": {
+    "BuyCard": 7768,
+    "NextRound": 14607,
+    "OpenBooster": 1403,
+    "PickPackCard": 1361,
+    "Reroll": 5388,
+    "SellJoker": 3382,
+    "SkipPack": 77,
+    "UseConsumable": 340
+   },
+   "shop_use_consumable": 340,
+   "wins": 17
+  },
+  "shop18c_s3+ov2+shopAO": {
+   "ao": {
+    "ao_changing_firings": 564,
+    "ao_firings": 9667,
+    "ao_noop_baseball": 228,
+    "ao_noop_dagger": 66,
+    "ao_noop_gt6": 18,
+    "ao_noop_lt2": 0,
+    "ao_noop_pinned": 0,
+    "ao_swaps": 1229,
+    "ao_unreadable": 0
+   },
+   "ao_games_changed": 324,
+   "final_ante": {
+    "1": 31,
+    "2": 40,
+    "3": 54,
+    "4": 135,
+    "5": 270,
+    "6": 255,
+    "7": 123,
+    "8": 64,
+    "9": 28
+   },
+   "games": 1000,
+   "games_18plus": 215,
+   "hand_phase_actions": {
+    "SellJoker": 73,
+    "UseConsumable": 5
+   },
+   "lh": "n/a",
+   "lh_games_changed": "n/a",
+   "loophole": {
+    "dead_ends": 0,
+    "masked_taken": 0,
+    "sort_swap_shop_actions": 0,
+    "truncated": 0
+   },
+   "mean_blinds": 14.552,
+   "mean_steps": 110.333,
+   "shop_actions": {
+    "BuyCard": 9113,
+    "NextRound": 14524,
+    "OpenBooster": 1602,
+    "PickPackCard": 1527,
+    "Reroll": 3733,
+    "SellJoker": 3538,
+    "SkipPack": 133,
+    "UseConsumable": 1760
+   },
+   "shop_use_consumable": 1760,
+   "wins": 28
+  },
+  "shop18d_s1+ov2+shopAO": {
+   "ao": {
+    "ao_changing_firings": 616,
+    "ao_firings": 10223,
+    "ao_noop_baseball": 78,
+    "ao_noop_dagger": 44,
+    "ao_noop_gt6": 8,
+    "ao_noop_lt2": 0,
+    "ao_noop_pinned": 0,
+    "ao_swaps": 1365,
+    "ao_unreadable": 0
+   },
+   "ao_games_changed": 330,
+   "final_ante": {
+    "1": 16,
+    "2": 28,
+    "3": 30,
+    "4": 117,
+    "5": 278,
+    "6": 299,
+    "7": 159,
+    "8": 62,
+    "9": 11
+   },
+   "games": 1000,
+   "games_18plus": 232,
+   "hand_phase_actions": {
+    "SellJoker": 9,
+    "UseConsumable": 1
+   },
+   "lh": "n/a",
+   "lh_games_changed": "n/a",
+   "loophole": {
+    "dead_ends": 0,
+    "masked_taken": 0,
+    "sort_swap_shop_actions": 0,
+    "truncated": 0
+   },
+   "mean_blinds": 15.169,
+   "mean_steps": 115.623,
+   "shop_actions": {
+    "BuyCard": 8906,
+    "NextRound": 15158,
+    "OpenBooster": 1586,
+    "PickPackCard": 1603,
+    "Reroll": 6465,
+    "SellJoker": 3827,
+    "SkipPack": 50,
+    "UseConsumable": 1298
+   },
+   "shop_use_consumable": 1298,
+   "wins": 11
+  },
+  "shop18d_s2+ov2+shopAO": {
+   "ao": {
+    "ao_changing_firings": 630,
+    "ao_firings": 10034,
+    "ao_noop_baseball": 81,
+    "ao_noop_dagger": 46,
+    "ao_noop_gt6": 10,
+    "ao_noop_lt2": 3,
+    "ao_noop_pinned": 0,
+    "ao_swaps": 1358,
+    "ao_unreadable": 0
+   },
+   "ao_games_changed": 328,
+   "final_ante": {
+    "1": 26,
+    "2": 22,
+    "3": 42,
+    "4": 133,
+    "5": 290,
+    "6": 256,
+    "7": 142,
+    "8": 72,
+    "9": 17
+   },
+   "games": 1000,
+   "games_18plus": 231,
+   "hand_phase_actions": {
+    "SellJoker": 161,
+    "UseConsumable": 1
+   },
+   "lh": "n/a",
+   "lh_games_changed": "n/a",
+   "loophole": {
+    "dead_ends": 0,
+    "masked_taken": 0,
+    "sort_swap_shop_actions": 0,
+    "truncated": 0
+   },
+   "mean_blinds": 14.948,
+   "mean_steps": 112.001,
+   "shop_actions": {
+    "BuyCard": 8067,
+    "NextRound": 14931,
+    "OpenBooster": 1841,
+    "PickPackCard": 1755,
+    "Reroll": 6337,
+    "SellJoker": 3976,
+    "SkipPack": 157,
+    "UseConsumable": 416
+   },
+   "shop_use_consumable": 416,
+   "wins": 17
+  },
+  "shop18d_s3+ov2+shopAO": {
+   "ao": {
+    "ao_changing_firings": 455,
+    "ao_firings": 9418,
+    "ao_noop_baseball": 122,
+    "ao_noop_dagger": 66,
+    "ao_noop_gt6": 0,
+    "ao_noop_lt2": 2,
+    "ao_noop_pinned": 0,
+    "ao_swaps": 998,
+    "ao_unreadable": 0
+   },
+   "ao_games_changed": 277,
+   "final_ante": {
+    "1": 19,
+    "2": 56,
+    "3": 52,
+    "4": 135,
+    "5": 299,
+    "6": 244,
+    "7": 110,
+    "8": 63,
+    "9": 22
+   },
+   "games": 1000,
+   "games_18plus": 195,
+   "hand_phase_actions": {
+    "SellJoker": 356,
+    "UseConsumable": 12
+   },
+   "lh": "n/a",
+   "lh_games_changed": "n/a",
+   "loophole": {
+    "dead_ends": 0,
+    "masked_taken": 0,
+    "sort_swap_shop_actions": 0,
+    "truncated": 0
+   },
+   "mean_blinds": 14.361,
+   "mean_steps": 106.493,
+   "shop_actions": {
+    "BuyCard": 7689,
+    "NextRound": 14339,
+    "OpenBooster": 1556,
+    "PickPackCard": 1556,
+    "Reroll": 3877,
+    "SellJoker": 2764,
+    "SkipPack": 61,
+    "UseConsumable": 1120
+   },
+   "shop_use_consumable": 1120,
+   "wins": 22
+  },
+  "shop19fa_s1+ov2": {
+   "ao": "n/a",
+   "ao_games_changed": "n/a",
+   "final_ante": {
+    "1": 6,
+    "2": 11,
+    "3": 18,
+    "4": 43,
+    "5": 86,
+    "6": 84,
+    "7": 31,
+    "8": 14,
+    "9": 7
+   },
+   "games": 300,
+   "games_18plus": 52,
+   "hand_phase_actions": {
+    "SellJoker": 120,
+    "UseConsumable": 4
+   },
+   "lh": "n/a",
+   "lh_games_changed": "n/a",
+   "loophole": {
+    "dead_ends": 0,
+    "masked_taken": 0,
+    "sort_swap_shop_actions": 0,
+    "truncated": 0
+   },
+   "mean_blinds": 14.37,
+   "mean_steps": 106.99666666666667,
+   "shop_actions": {
+    "BuyCard": 2512,
+    "NextRound": 4304,
+    "OpenBooster": 570,
+    "PickPackCard": 539,
+    "Reroll": 1002,
+    "SellJoker": 939,
+    "SkipPack": 62,
+    "UseConsumable": 482
+   },
+   "shop_use_consumable": 482,
+   "wins": 7
+  },
+  "shop19fa_s1+ov2+shopAO": {
+   "ao": {
+    "ao_changing_firings": 149,
+    "ao_firings": 2922,
+    "ao_noop_baseball": 81,
+    "ao_noop_dagger": 0,
+    "ao_noop_gt6": 0,
+    "ao_noop_lt2": 0,
+    "ao_noop_pinned": 0,
+    "ao_swaps": 302,
+    "ao_unreadable": 0
+   },
+   "ao_games_changed": 84,
+   "final_ante": {
+    "1": 6,
+    "2": 11,
+    "3": 17,
+    "4": 35,
+    "5": 82,
+    "6": 93,
+    "7": 30,
+    "8": 19,
+    "9": 7
+   },
+   "games": 300,
+   "games_18plus": 56,
+   "hand_phase_actions": {
+    "SellJoker": 108,
+    "UseConsumable": 4
+   },
+   "lh": "n/a",
+   "lh_games_changed": "n/a",
+   "loophole": {
+    "dead_ends": 0,
+    "masked_taken": 0,
+    "sort_swap_shop_actions": 0,
+    "truncated": 0
+   },
+   "mean_blinds": 14.68,
+   "mean_steps": 110.10666666666667,
+   "shop_actions": {
+    "BuyCard": 2560,
+    "NextRound": 4397,
+    "OpenBooster": 573,
+    "PickPackCard": 541,
+    "Reroll": 1022,
+    "SellJoker": 963,
+    "SkipPack": 63,
+    "UseConsumable": 512
+   },
+   "shop_use_consumable": 512,
+   "wins": 7
+  },
+  "shop19fa_s2+ov2": {
+   "ao": "n/a",
+   "ao_games_changed": "n/a",
+   "final_ante": {
+    "1": 9,
+    "2": 10,
+    "3": 9,
+    "4": 44,
+    "5": 88,
+    "6": 72,
+    "7": 45,
+    "8": 16,
+    "9": 7
+   },
+   "games": 300,
+   "games_18plus": 68,
+   "hand_phase_actions": {},
+   "lh": "n/a",
+   "lh_games_changed": "n/a",
+   "loophole": {
+    "dead_ends": 0,
+    "masked_taken": 0,
+    "sort_swap_shop_actions": 0,
+    "truncated": 0
+   },
+   "mean_blinds": 14.623333333333333,
+   "mean_steps": 108.14333333333333,
+   "shop_actions": {
+    "BuyCard": 2262,
+    "NextRound": 4380,
+    "OpenBooster": 769,
+    "PickPackCard": 623,
+    "Reroll": 1121,
+    "SellJoker": 1043,
+    "SkipPack": 171,
+    "UseConsumable": 123
+   },
+   "shop_use_consumable": 123,
+   "wins": 7
+  },
+  "shop19fa_s2+ov2+shopAO": {
+   "ao": {
+    "ao_changing_firings": 176,
+    "ao_firings": 2993,
+    "ao_noop_baseball": 18,
+    "ao_noop_dagger": 8,
+    "ao_noop_gt6": 3,
+    "ao_noop_lt2": 0,
+    "ao_noop_pinned": 0,
+    "ao_swaps": 356,
+    "ao_unreadable": 0
+   },
+   "ao_games_changed": 92,
+   "final_ante": {
+    "1": 9,
+    "2": 10,
+    "3": 9,
+    "4": 41,
+    "5": 83,
+    "6": 72,
+    "7": 51,
+    "8": 20,
+    "9": 5
+   },
+   "games": 300,
+   "games_18plus": 76,
+   "hand_phase_actions": {},
+   "lh": "n/a",
+   "lh_games_changed": "n/a",
+   "loophole": {
+    "dead_ends": 0,
+    "masked_taken": 0,
+    "sort_swap_shop_actions": 0,
+    "truncated": 0
+   },
+   "mean_blinds": 14.86,
+   "mean_steps": 110.65666666666667,
+   "shop_actions": {
+    "BuyCard": 2276,
+    "NextRound": 4453,
+    "OpenBooster": 755,
+    "PickPackCard": 618,
+    "Reroll": 1175,
+    "SellJoker": 1047,
+    "SkipPack": 160,
+    "UseConsumable": 129
+   },
+   "shop_use_consumable": 129,
+   "wins": 5
+  },
+  "shop19fa_s3+ov2": {
+   "ao": "n/a",
+   "ao_games_changed": "n/a",
+   "final_ante": {
+    "1": 4,
+    "2": 15,
+    "3": 12,
+    "4": 46,
+    "5": 79,
+    "6": 68,
+    "7": 40,
+    "8": 24,
+    "9": 12
+   },
+   "games": 300,
+   "games_18plus": 76,
+   "hand_phase_actions": {
+    "SellJoker": 11,
+    "UseConsumable": 1
+   },
+   "lh": "n/a",
+   "lh_games_changed": "n/a",
+   "loophole": {
+    "dead_ends": 0,
+    "masked_taken": 0,
+    "sort_swap_shop_actions": 0,
+    "truncated": 0
+   },
+   "mean_blinds": 14.953333333333333,
+   "mean_steps": 107.72,
+   "shop_actions": {
+    "BuyCard": 2120,
+    "NextRound": 4474,
+    "OpenBooster": 519,
+    "PickPackCard": 497,
+    "Reroll": 1421,
+    "SellJoker": 828,
+    "SkipPack": 42,
+    "UseConsumable": 165
+   },
+   "shop_use_consumable": 165,
+   "wins": 12
+  },
+  "shop19fa_s3+ov2+shopAO": {
+   "ao": {
+    "ao_changing_firings": 170,
+    "ao_firings": 3078,
+    "ao_noop_baseball": 83,
+    "ao_noop_dagger": 4,
+    "ao_noop_gt6": 0,
+    "ao_noop_lt2": 0,
+    "ao_noop_pinned": 0,
+    "ao_swaps": 348,
+    "ao_unreadable": 0
+   },
+   "ao_games_changed": 98,
+   "final_ante": {
+    "1": 4,
+    "2": 15,
+    "3": 15,
+    "4": 39,
+    "5": 68,
+    "6": 77,
+    "7": 39,
+    "8": 33,
+    "9": 10
+   },
+   "games": 300,
+   "games_18plus": 82,
+   "hand_phase_actions": {
+    "SellJoker": 7,
+    "UseConsumable": 1
+   },
+   "lh": "n/a",
+   "lh_games_changed": "n/a",
+   "loophole": {
+    "dead_ends": 0,
+    "masked_taken": 0,
+    "sort_swap_shop_actions": 0,
+    "truncated": 0
+   },
+   "mean_blinds": 15.236666666666666,
+   "mean_steps": 110.49666666666667,
+   "shop_actions": {
+    "BuyCard": 2142,
+    "NextRound": 4561,
+    "OpenBooster": 518,
+    "PickPackCard": 500,
+    "Reroll": 1459,
+    "SellJoker": 844,
+    "SkipPack": 39,
+    "UseConsumable": 170
+   },
+   "shop_use_consumable": 170,
+   "wins": 10
+  },
+  "shop19fb_s1+ov2": {
+   "ao": "n/a",
+   "ao_games_changed": "n/a",
+   "final_ante": {
+    "2": 13,
+    "3": 17,
+    "4": 39,
+    "5": 83,
+    "6": 88,
+    "7": 37,
+    "8": 19,
+    "9": 4
+   },
+   "games": 300,
+   "games_18plus": 60,
+   "hand_phase_actions": {
+    "SellJoker": 2
+   },
+   "lh": "n/a",
+   "lh_games_changed": "n/a",
+   "loophole": {
+    "dead_ends": 0,
+    "masked_taken": 0,
+    "sort_swap_shop_actions": 0,
+    "truncated": 0
+   },
+   "mean_blinds": 14.846666666666666,
+   "mean_steps": 113.46666666666667,
+   "shop_actions": {
+    "BuyCard": 3078,
+    "NextRound": 4450,
+    "OpenBooster": 486,
+    "PickPackCard": 480,
+    "Reroll": 1663,
+    "SellJoker": 1209,
+    "SkipPack": 29,
+    "UseConsumable": 732
+   },
+   "shop_use_consumable": 732,
+   "wins": 4
+  },
+  "shop19fb_s1+ov2+shopAO": {
+   "ao": {
+    "ao_changing_firings": 201,
+    "ao_firings": 3057,
+    "ao_noop_baseball": 87,
+    "ao_noop_dagger": 4,
+    "ao_noop_gt6": 1,
+    "ao_noop_lt2": 0,
+    "ao_noop_pinned": 0,
+    "ao_swaps": 409,
+    "ao_unreadable": 0
+   },
+   "ao_games_changed": 110,
+   "final_ante": {
+    "2": 13,
+    "3": 17,
+    "4": 37,
+    "5": 78,
+    "6": 81,
+    "7": 46,
+    "8": 24,
+    "9": 4
+   },
+   "games": 300,
+   "games_18plus": 74,
+   "hand_phase_actions": {
+    "SellJoker": 1
+   },
+   "lh": "n/a",
+   "lh_games_changed": "n/a",
+   "loophole": {
+    "dead_ends": 0,
+    "masked_taken": 0,
+    "sort_swap_shop_actions": 0,
+    "truncated": 0
+   },
+   "mean_blinds": 15.19,
+   "mean_steps": 116.80666666666667,
+   "shop_actions": {
+    "BuyCard": 3130,
+    "NextRound": 4553,
+    "OpenBooster": 484,
+    "PickPackCard": 481,
+    "Reroll": 1701,
+    "SellJoker": 1202,
+    "SkipPack": 27,
+    "UseConsumable": 777
+   },
+   "shop_use_consumable": 777,
+   "wins": 4
+  },
+  "shop19fb_s2+ov2": {
+   "ao": "n/a",
+   "ao_games_changed": "n/a",
+   "final_ante": {
+    "1": 3,
+    "2": 10,
+    "3": 11,
+    "4": 53,
+    "5": 99,
+    "6": 59,
+    "7": 48,
+    "8": 14,
+    "9": 3
+   },
+   "games": 300,
+   "games_18plus": 65,
+   "hand_phase_actions": {
+    "SellJoker": 111,
+    "UseConsumable": 3
+   },
+   "lh": "n/a",
+   "lh_games_changed": "n/a",
+   "loophole": {
+    "dead_ends": 0,
+    "masked_taken": 0,
+    "sort_swap_shop_actions": 0,
+    "truncated": 0
+   },
+   "mean_blinds": 14.5,
+   "mean_steps": 106.63666666666667,
+   "shop_actions": {
+    "BuyCard": 2276,
+    "NextRound": 4347,
+    "OpenBooster": 512,
+    "PickPackCard": 480,
+    "Reroll": 1543,
+    "SellJoker": 1042,
+    "SkipPack": 51,
+    "UseConsumable": 91
+   },
+   "shop_use_consumable": 91,
+   "wins": 3
+  },
+  "shop19fb_s2+ov2+shopAO": {
+   "ao": {
+    "ao_changing_firings": 163,
+    "ao_firings": 2988,
+    "ao_noop_baseball": 12,
+    "ao_noop_dagger": 0,
+    "ao_noop_gt6": 6,
+    "ao_noop_lt2": 0,
+    "ao_noop_pinned": 0,
+    "ao_swaps": 305,
+    "ao_unreadable": 0
+   },
+   "ao_games_changed": 99,
+   "final_ante": {
+    "1": 3,
+    "2": 10,
+    "3": 10,
+    "4": 43,
+    "5": 94,
+    "6": 67,
+    "7": 52,
+    "8": 18,
+    "9": 3
+   },
+   "games": 300,
+   "games_18plus": 73,
+   "hand_phase_actions": {
+    "SellJoker": 119,
+    "UseConsumable": 3
+   },
+   "lh": "n/a",
+   "lh_games_changed": "n/a",
+   "loophole": {
+    "dead_ends": 0,
+    "masked_taken": 0,
+    "sort_swap_shop_actions": 0,
+    "truncated": 0
+   },
+   "mean_blinds": 14.916666666666666,
+   "mean_steps": 110.59666666666666,
+   "shop_actions": {
+    "BuyCard": 2305,
+    "NextRound": 4472,
+    "OpenBooster": 513,
+    "PickPackCard": 481,
+    "Reroll": 1636,
+    "SellJoker": 1068,
+    "SkipPack": 50,
+    "UseConsumable": 90
+   },
+   "shop_use_consumable": 90,
+   "wins": 3
+  },
+  "shop19fb_s3+ov2": {
+   "ao": "n/a",
+   "ao_games_changed": "n/a",
+   "final_ante": {
+    "1": 6,
+    "2": 15,
+    "3": 15,
+    "4": 41,
+    "5": 82,
+    "6": 77,
+    "7": 36,
+    "8": 17,
+    "9": 11
+   },
+   "games": 300,
+   "games_18plus": 64,
+   "hand_phase_actions": {},
+   "lh": "n/a",
+   "lh_games_changed": "n/a",
+   "loophole": {
+    "dead_ends": 0,
+    "masked_taken": 0,
+    "sort_swap_shop_actions": 0,
+    "truncated": 0
+   },
+   "mean_blinds": 14.573333333333334,
+   "mean_steps": 107.02333333333333,
+   "shop_actions": {
+    "BuyCard": 2228,
+    "NextRound": 4361,
+    "OpenBooster": 455,
+    "PickPackCard": 459,
+    "Reroll": 1759,
+    "SellJoker": 939,
+    "SkipPack": 15,
+    "UseConsumable": 138
+   },
+   "shop_use_consumable": 138,
+   "wins": 11
+  },
+  "shop19fb_s3+ov2+shopAO": {
+   "ao": {
+    "ao_changing_firings": 194,
+    "ao_firings": 3004,
+    "ao_noop_baseball": 78,
+    "ao_noop_dagger": 8,
+    "ao_noop_gt6": 4,
+    "ao_noop_lt2": 0,
+    "ao_noop_pinned": 0,
+    "ao_swaps": 402,
+    "ao_unreadable": 0
+   },
+   "ao_games_changed": 107,
+   "final_ante": {
+    "1": 6,
+    "2": 15,
+    "3": 14,
+    "4": 36,
+    "5": 77,
+    "6": 76,
+    "7": 43,
+    "8": 20,
+    "9": 13
+   },
+   "games": 300,
+   "games_18plus": 76,
+   "hand_phase_actions": {
+    "SellJoker": 4
+   },
+   "lh": "n/a",
+   "lh_games_changed": "n/a",
+   "loophole": {
+    "dead_ends": 0,
+    "masked_taken": 0,
+    "sort_swap_shop_actions": 0,
+    "truncated": 0
+   },
+   "mean_blinds": 14.94,
+   "mean_steps": 110.24,
+   "shop_actions": {
+    "BuyCard": 2238,
+    "NextRound": 4469,
+    "OpenBooster": 454,
+    "PickPackCard": 459,
+    "Reroll": 1819,
+    "SellJoker": 939,
+    "SkipPack": 15,
+    "UseConsumable": 139
+   },
+   "shop_use_consumable": 139,
+   "wins": 13
+  },
+  "shop19fc_s1+ov2": {
+   "ao": "n/a",
+   "ao_games_changed": "n/a",
+   "final_ante": {
+    "1": 4,
+    "2": 9,
+    "3": 13,
+    "4": 49,
+    "5": 96,
+    "6": 76,
+    "7": 37,
+    "8": 12,
+    "9": 4
+   },
+   "games": 300,
+   "games_18plus": 53,
+   "hand_phase_actions": {
+    "SellJoker": 36,
+    "UseConsumable": 3
+   },
+   "lh": "n/a",
+   "lh_games_changed": "n/a",
+   "loophole": {
+    "dead_ends": 0,
+    "masked_taken": 0,
+    "sort_swap_shop_actions": 0,
+    "truncated": 0
+   },
+   "mean_blinds": 14.423333333333334,
+   "mean_steps": 104.17666666666666,
+   "shop_actions": {
+    "BuyCard": 2283,
+    "NextRound": 4323,
+    "OpenBooster": 534,
+    "PickPackCard": 514,
+    "Reroll": 867,
+    "SellJoker": 921,
+    "SkipPack": 45,
+    "UseConsumable": 269
+   },
+   "shop_use_consumable": 269,
+   "wins": 4
+  },
+  "shop19fc_s1+ov2+shopAO": {
+   "ao": {
+    "ao_changing_firings": 161,
+    "ao_firings": 2945,
+    "ao_noop_baseball": 69,
+    "ao_noop_dagger": 4,
+    "ao_noop_gt6": 0,
+    "ao_noop_lt2": 0,
+    "ao_noop_pinned": 0,
+    "ao_swaps": 313,
+    "ao_unreadable": 0
+   },
+   "ao_games_changed": 92,
+   "final_ante": {
+    "1": 4,
+    "2": 9,
+    "3": 11,
+    "4": 46,
+    "5": 89,
+    "6": 76,
+    "7": 45,
+    "8": 15,
+    "9": 5
+   },
+   "games": 300,
+   "games_18plus": 65,
+   "hand_phase_actions": {
+    "SellJoker": 30,
+    "UseConsumable": 4
+   },
+   "lh": "n/a",
+   "lh_games_changed": "n/a",
+   "loophole": {
+    "dead_ends": 0,
+    "masked_taken": 0,
+    "sort_swap_shop_actions": 0,
+    "truncated": 0
+   },
+   "mean_blinds": 14.77,
+   "mean_steps": 107.35,
+   "shop_actions": {
+    "BuyCard": 2295,
+    "NextRound": 4426,
+    "OpenBooster": 532,
+    "PickPackCard": 516,
+    "Reroll": 912,
+    "SellJoker": 923,
+    "SkipPack": 42,
+    "UseConsumable": 280
+   },
+   "shop_use_consumable": 280,
+   "wins": 5
+  },
+  "shop19fc_s2+ov2": {
+   "ao": "n/a",
+   "ao_games_changed": "n/a",
+   "final_ante": {
+    "1": 4,
+    "2": 10,
+    "3": 11,
+    "4": 50,
+    "5": 91,
+    "6": 76,
+    "7": 37,
+    "8": 15,
+    "9": 6
+   },
+   "games": 300,
+   "games_18plus": 58,
+   "hand_phase_actions": {
+    "SellJoker": 54
+   },
+   "lh": "n/a",
+   "lh_games_changed": "n/a",
+   "loophole": {
+    "dead_ends": 0,
+    "masked_taken": 0,
+    "sort_swap_shop_actions": 0,
+    "truncated": 0
+   },
+   "mean_blinds": 14.56,
+   "mean_steps": 103.96333333333334,
+   "shop_actions": {
+    "BuyCard": 2082,
+    "NextRound": 4362,
+    "OpenBooster": 529,
+    "PickPackCard": 503,
+    "Reroll": 761,
+    "SellJoker": 816,
+    "SkipPack": 45,
+    "UseConsumable": 131
+   },
+   "shop_use_consumable": 131,
+   "wins": 6
+  },
+  "shop19fc_s2+ov2+shopAO": {
+   "ao": {
+    "ao_changing_firings": 136,
+    "ao_firings": 2956,
+    "ao_noop_baseball": 56,
+    "ao_noop_dagger": 0,
+    "ao_noop_gt6": 0,
+    "ao_noop_lt2": 0,
+    "ao_noop_pinned": 0,
+    "ao_swaps": 293,
+    "ao_unreadable": 0
+   },
+   "ao_games_changed": 81,
+   "final_ante": {
+    "1": 4,
+    "2": 10,
+    "3": 9,
+    "4": 46,
+    "5": 90,
+    "6": 81,
+    "7": 35,
+    "8": 18,
+    "9": 7
+   },
+   "games": 300,
+   "games_18plus": 60,
+   "hand_phase_actions": {
+    "SellJoker": 59
+   },
+   "lh": "n/a",
+   "lh_games_changed": "n/a",
+   "loophole": {
+    "dead_ends": 0,
+    "masked_taken": 0,
+    "sort_swap_shop_actions": 0,
+    "truncated": 0
+   },
+   "mean_blinds": 14.816666666666666,
+   "mean_steps": 106.49333333333334,
+   "shop_actions": {
+    "BuyCard": 2105,
+    "NextRound": 4438,
+    "OpenBooster": 526,
+    "PickPackCard": 504,
+    "Reroll": 774,
+    "SellJoker": 832,
+    "SkipPack": 41,
+    "UseConsumable": 130
+   },
+   "shop_use_consumable": 130,
+   "wins": 7
+  },
+  "shop19fc_s3+ov2": {
+   "ao": "n/a",
+   "ao_games_changed": "n/a",
+   "final_ante": {
+    "1": 1,
+    "2": 12,
+    "3": 16,
+    "4": 41,
+    "5": 92,
+    "6": 74,
+    "7": 41,
+    "8": 16,
+    "9": 7
+   },
+   "games": 300,
+   "games_18plus": 64,
+   "hand_phase_actions": {
+    "SellJoker": 61,
+    "UseConsumable": 4
+   },
+   "lh": "n/a",
+   "lh_games_changed": "n/a",
+   "loophole": {
+    "dead_ends": 0,
+    "masked_taken": 0,
+    "sort_swap_shop_actions": 0,
+    "truncated": 0
+   },
+   "mean_blinds": 14.806666666666667,
+   "mean_steps": 106.35,
+   "shop_actions": {
+    "BuyCard": 2371,
+    "NextRound": 4435,
+    "OpenBooster": 464,
+    "PickPackCard": 465,
+    "Reroll": 1090,
+    "SellJoker": 836,
+    "SkipPack": 18,
+    "UseConsumable": 348
+   },
+   "shop_use_consumable": 348,
+   "wins": 7
+  },
+  "shop19fc_s3+ov2+shopAO": {
+   "ao": {
+    "ao_changing_firings": 168,
+    "ao_firings": 3020,
+    "ao_noop_baseball": 95,
+    "ao_noop_dagger": 16,
+    "ao_noop_gt6": 0,
+    "ao_noop_lt2": 0,
+    "ao_noop_pinned": 0,
+    "ao_swaps": 320,
+    "ao_unreadable": 0
+   },
+   "ao_games_changed": 91,
+   "final_ante": {
+    "1": 1,
+    "2": 12,
+    "3": 16,
+    "4": 41,
+    "5": 82,
+    "6": 72,
+    "7": 49,
+    "8": 19,
+    "9": 8
+   },
+   "games": 300,
+   "games_18plus": 76,
+   "hand_phase_actions": {
+    "SellJoker": 49,
+    "UseConsumable": 4
+   },
+   "lh": "n/a",
+   "lh_games_changed": "n/a",
+   "loophole": {
+    "dead_ends": 0,
+    "masked_taken": 0,
+    "sort_swap_shop_actions": 0,
+    "truncated": 0
+   },
+   "mean_blinds": 15.076666666666666,
+   "mean_steps": 108.81333333333333,
+   "shop_actions": {
+    "BuyCard": 2380,
+    "NextRound": 4515,
+    "OpenBooster": 464,
+    "PickPackCard": 468,
+    "Reroll": 1110,
+    "SellJoker": 845,
+    "SkipPack": 15,
+    "UseConsumable": 352
+   },
+   "shop_use_consumable": 352,
+   "wins": 8
+  },
+  "shop19ra_s1+ov2": {
+   "ao": "n/a",
+   "ao_games_changed": "n/a",
+   "final_ante": {
+    "1": 8,
+    "2": 8,
+    "3": 12,
+    "4": 38,
+    "5": 88,
+    "6": 91,
+    "7": 42,
+    "8": 11,
+    "9": 2
+   },
+   "games": 300,
+   "games_18plus": 55,
+   "hand_phase_actions": {},
+   "lh": "n/a",
+   "lh_games_changed": "n/a",
+   "loophole": {
+    "dead_ends": 0,
+    "masked_taken": 0,
+    "sort_swap_shop_actions": 0,
+    "truncated": 0
+   },
+   "mean_blinds": 14.573333333333334,
+   "mean_steps": 110.01,
+   "shop_actions": {
+    "BuyCard": 2710,
+    "NextRound": 4370,
+    "OpenBooster": 490,
+    "PickPackCard": 469,
+    "Reroll": 1580,
+    "SellJoker": 1068,
+    "SkipPack": 44,
+    "UseConsumable": 535
+   },
+   "shop_use_consumable": 535,
+   "wins": 2
+  },
+  "shop19ra_s1+ov2+shopAO": {
+   "ao": {
+    "ao_changing_firings": 206,
+    "ao_firings": 3052,
+    "ao_noop_baseball": 51,
+    "ao_noop_dagger": 0,
+    "ao_noop_gt6": 0,
+    "ao_noop_lt2": 1,
+    "ao_noop_pinned": 0,
+    "ao_swaps": 415,
+    "ao_unreadable": 0
+   },
+   "ao_games_changed": 110,
+   "final_ante": {
+    "1": 8,
+    "2": 8,
+    "3": 11,
+    "4": 33,
+    "5": 80,
+    "6": 88,
+    "7": 50,
+    "8": 18,
+    "9": 4
+   },
+   "games": 300,
+   "games_18plus": 72,
+   "hand_phase_actions": {
+    "SellJoker": 1
+   },
+   "lh": "n/a",
+   "lh_games_changed": "n/a",
+   "loophole": {
+    "dead_ends": 0,
+    "masked_taken": 0,
+    "sort_swap_shop_actions": 0,
+    "truncated": 0
+   },
+   "mean_blinds": 15.083333333333334,
+   "mean_steps": 115.17,
+   "shop_actions": {
+    "BuyCard": 2796,
+    "NextRound": 4521,
+    "OpenBooster": 495,
+    "PickPackCard": 476,
+    "Reroll": 1682,
+    "SellJoker": 1101,
+    "SkipPack": 44,
+    "UseConsumable": 581
+   },
+   "shop_use_consumable": 581,
+   "wins": 4
+  },
+  "shop19ra_s2+ov2": {
+   "ao": "n/a",
+   "ao_games_changed": "n/a",
+   "final_ante": {
+    "1": 4,
+    "2": 21,
+    "3": 7,
+    "4": 47,
+    "5": 85,
+    "6": 76,
+    "7": 36,
+    "8": 19,
+    "9": 5
+   },
+   "games": 300,
+   "games_18plus": 60,
+   "hand_phase_actions": {
+    "SellJoker": 24,
+    "UseConsumable": 2
+   },
+   "lh": "n/a",
+   "lh_games_changed": "n/a",
+   "loophole": {
+    "dead_ends": 0,
+    "masked_taken": 0,
+    "sort_swap_shop_actions": 0,
+    "truncated": 0
+   },
+   "mean_blinds": 14.46,
+   "mean_steps": 107.52333333333333,
+   "shop_actions": {
+    "BuyCard": 2238,
+    "NextRound": 4333,
+    "OpenBooster": 651,
+    "PickPackCard": 601,
+    "Reroll": 1246,
+    "SellJoker": 899,
+    "SkipPack": 86,
+    "UseConsumable": 235
+   },
+   "shop_use_consumable": 235,
+   "wins": 5
+  },
+  "shop19ra_s2+ov2+shopAO": {
+   "ao": {
+    "ao_changing_firings": 153,
+    "ao_firings": 2939,
+    "ao_noop_baseball": 40,
+    "ao_noop_dagger": 6,
+    "ao_noop_gt6": 4,
+    "ao_noop_lt2": 0,
+    "ao_noop_pinned": 0,
+    "ao_swaps": 307,
+    "ao_unreadable": 0
+   },
+   "ao_games_changed": 90,
+   "final_ante": {
+    "1": 4,
+    "2": 21,
+    "3": 9,
+    "4": 40,
+    "5": 85,
+    "6": 71,
+    "7": 39,
+    "8": 24,
+    "9": 7
+   },
+   "games": 300,
+   "games_18plus": 70,
+   "hand_phase_actions": {
+    "SellJoker": 22,
+    "UseConsumable": 2
+   },
+   "lh": "n/a",
+   "lh_games_changed": "n/a",
+   "loophole": {
+    "dead_ends": 0,
+    "masked_taken": 0,
+    "sort_swap_shop_actions": 0,
+    "truncated": 0
+   },
+   "mean_blinds": 14.74,
+   "mean_steps": 110.02333333333333,
+   "shop_actions": {
+    "BuyCard": 2267,
+    "NextRound": 4415,
+    "OpenBooster": 642,
+    "PickPackCard": 592,
+    "Reroll": 1287,
+    "SellJoker": 916,
+    "SkipPack": 84,
+    "UseConsumable": 242
+   },
+   "shop_use_consumable": 242,
+   "wins": 7
+  },
+  "shop19ra_s3+ov2": {
+   "ao": "n/a",
+   "ao_games_changed": "n/a",
+   "final_ante": {
+    "1": 8,
+    "2": 11,
+    "3": 11,
+    "4": 45,
+    "5": 79,
+    "6": 79,
+    "7": 45,
+    "8": 16,
+    "9": 6
+   },
+   "games": 300,
+   "games_18plus": 67,
+   "hand_phase_actions": {
+    "SellJoker": 4
+   },
+   "lh": "n/a",
+   "lh_games_changed": "n/a",
+   "loophole": {
+    "dead_ends": 0,
+    "masked_taken": 0,
+    "sort_swap_shop_actions": 0,
+    "truncated": 0
+   },
+   "mean_blinds": 14.636666666666667,
+   "mean_steps": 107.84333333333333,
+   "shop_actions": {
+    "BuyCard": 2373,
+    "NextRound": 4385,
+    "OpenBooster": 469,
+    "PickPackCard": 454,
+    "Reroll": 1435,
+    "SellJoker": 942,
+    "SkipPack": 31,
+    "UseConsumable": 254
+   },
+   "shop_use_consumable": 254,
+   "wins": 6
+  },
+  "shop19ra_s3+ov2+shopAO": {
+   "ao": {
+    "ao_changing_firings": 182,
+    "ao_firings": 3025,
+    "ao_noop_baseball": 93,
+    "ao_noop_dagger": 11,
+    "ao_noop_gt6": 0,
+    "ao_noop_lt2": 0,
+    "ao_noop_pinned": 0,
+    "ao_swaps": 379,
+    "ao_unreadable": 0
+   },
+   "ao_games_changed": 98,
+   "final_ante": {
+    "1": 8,
+    "2": 11,
+    "3": 11,
+    "4": 42,
+    "5": 66,
+    "6": 87,
+    "7": 45,
+    "8": 24,
+    "9": 6
+   },
+   "games": 300,
+   "games_18plus": 75,
+   "hand_phase_actions": {
+    "SellJoker": 4,
+    "UseConsumable": 1
+   },
+   "lh": "n/a",
+   "lh_games_changed": "n/a",
+   "loophole": {
+    "dead_ends": 0,
+    "masked_taken": 0,
+    "sort_swap_shop_actions": 0,
+    "truncated": 0
+   },
+   "mean_blinds": 14.976666666666667,
+   "mean_steps": 111.44,
+   "shop_actions": {
+    "BuyCard": 2409,
+    "NextRound": 4487,
+    "OpenBooster": 471,
+    "PickPackCard": 457,
+    "Reroll": 1512,
+    "SellJoker": 968,
+    "SkipPack": 30,
+    "UseConsumable": 262
+   },
+   "shop_use_consumable": 262,
+   "wins": 6
+  },
+  "shop19rb_s1+ov2": {
+   "ao": "n/a",
+   "ao_games_changed": "n/a",
+   "final_ante": {
+    "1": 2,
+    "2": 13,
+    "3": 17,
+    "4": 40,
+    "5": 84,
+    "6": 87,
+    "7": 40,
+    "8": 10,
+    "9": 7
+   },
+   "games": 300,
+   "games_18plus": 57,
+   "hand_phase_actions": {
+    "SellJoker": 75,
+    "UseConsumable": 2
+   },
+   "lh": "n/a",
+   "lh_games_changed": "n/a",
+   "loophole": {
+    "dead_ends": 0,
+    "masked_taken": 0,
+    "sort_swap_shop_actions": 0,
+    "truncated": 0
+   },
+   "mean_blinds": 14.64,
+   "mean_steps": 109.74666666666667,
+   "shop_actions": {
+    "BuyCard": 2468,
+    "NextRound": 4385,
+    "OpenBooster": 507,
+    "PickPackCard": 514,
+    "Reroll": 1633,
+    "SellJoker": 998,
+    "SkipPack": 19,
+    "UseConsumable": 356
+   },
+   "shop_use_consumable": 356,
+   "wins": 7
+  },
+  "shop19rb_s1+ov2+shopAO": {
+   "ao": {
+    "ao_changing_firings": 207,
+    "ao_firings": 3062,
+    "ao_noop_baseball": 56,
+    "ao_noop_dagger": 7,
+    "ao_noop_gt6": 0,
+    "ao_noop_lt2": 2,
+    "ao_noop_pinned": 0,
+    "ao_swaps": 418,
+    "ao_unreadable": 0
+   },
+   "ao_games_changed": 109,
+   "final_ante": {
+    "1": 2,
+    "2": 13,
+    "3": 15,
+    "4": 35,
+    "5": 73,
+    "6": 86,
+    "7": 48,
+    "8": 20,
+    "9": 8
+   },
+   "games": 300,
+   "games_18plus": 76,
+   "hand_phase_actions": {
+    "SellJoker": 71,
+    "UseConsumable": 1
+   },
+   "lh": "n/a",
+   "lh_games_changed": "n/a",
+   "loophole": {
+    "dead_ends": 0,
+    "masked_taken": 0,
+    "sort_swap_shop_actions": 0,
+    "truncated": 0
+   },
+   "mean_blinds": 15.203333333333333,
+   "mean_steps": 115.09333333333333,
+   "shop_actions": {
+    "BuyCard": 2533,
+    "NextRound": 4553,
+    "OpenBooster": 507,
+    "PickPackCard": 515,
+    "Reroll": 1750,
+    "SellJoker": 1016,
+    "SkipPack": 19,
+    "UseConsumable": 382
+   },
+   "shop_use_consumable": 382,
+   "wins": 8
+  },
+  "shop19rb_s2+ov2": {
+   "ao": "n/a",
+   "ao_games_changed": "n/a",
+   "final_ante": {
+    "1": 5,
+    "2": 10,
+    "3": 10,
+    "4": 47,
+    "5": 88,
+    "6": 82,
+    "7": 44,
+    "8": 8,
+    "9": 6
+   },
+   "games": 300,
+   "games_18plus": 58,
+   "hand_phase_actions": {
+    "SellJoker": 84,
+    "UseConsumable": 5
+   },
+   "lh": "n/a",
+   "lh_games_changed": "n/a",
+   "loophole": {
+    "dead_ends": 0,
+    "masked_taken": 0,
+    "sort_swap_shop_actions": 0,
+    "truncated": 0
+   },
+   "mean_blinds": 14.566666666666666,
+   "mean_steps": 108.62333333333333,
+   "shop_actions": {
+    "BuyCard": 2509,
+    "NextRound": 4364,
+    "OpenBooster": 501,
+    "PickPackCard": 486,
+    "Reroll": 1215,
+    "SellJoker": 1190,
+    "SkipPack": 30,
+    "UseConsumable": 188
+   },
+   "shop_use_consumable": 188,
+   "wins": 6
+  },
+  "shop19rb_s2+ov2+shopAO": {
+   "ao": {
+    "ao_changing_firings": 164,
+    "ao_firings": 2996,
+    "ao_noop_baseball": 90,
+    "ao_noop_dagger": 2,
+    "ao_noop_gt6": 3,
+    "ao_noop_lt2": 0,
+    "ao_noop_pinned": 0,
+    "ao_swaps": 324,
+    "ao_unreadable": 0
+   },
+   "ao_games_changed": 92,
+   "final_ante": {
+    "1": 5,
+    "2": 10,
+    "3": 10,
+    "4": 42,
+    "5": 80,
+    "6": 84,
+    "7": 45,
+    "8": 17,
+    "9": 7
+   },
+   "games": 300,
+   "games_18plus": 69,
+   "hand_phase_actions": {
+    "SellJoker": 68,
+    "UseConsumable": 5
+   },
+   "lh": "n/a",
+   "lh_games_changed": "n/a",
+   "loophole": {
+    "dead_ends": 0,
+    "masked_taken": 0,
+    "sort_swap_shop_actions": 0,
+    "truncated": 0
+   },
+   "mean_blinds": 14.926666666666666,
+   "mean_steps": 111.79333333333334,
+   "shop_actions": {
+    "BuyCard": 2546,
+    "NextRound": 4471,
+    "OpenBooster": 495,
+    "PickPackCard": 483,
+    "Reroll": 1263,
+    "SellJoker": 1219,
+    "SkipPack": 27,
+    "UseConsumable": 190
+   },
+   "shop_use_consumable": 190,
+   "wins": 7
+  },
+  "shop19rb_s3+ov2": {
+   "ao": "n/a",
+   "ao_games_changed": "n/a",
+   "final_ante": {
+    "1": 7,
+    "2": 9,
+    "3": 15,
+    "4": 40,
+    "5": 71,
+    "6": 89,
+    "7": 45,
+    "8": 13,
+    "9": 11
+   },
+   "games": 300,
+   "games_18plus": 69,
+   "hand_phase_actions": {
+    "SellJoker": 18,
+    "UseConsumable": 2
+   },
+   "lh": "n/a",
+   "lh_games_changed": "n/a",
+   "loophole": {
+    "dead_ends": 0,
+    "masked_taken": 0,
+    "sort_swap_shop_actions": 0,
+    "truncated": 0
+   },
+   "mean_blinds": 14.853333333333333,
+   "mean_steps": 107.87333333333333,
+   "shop_actions": {
+    "BuyCard": 2428,
+    "NextRound": 4445,
+    "OpenBooster": 452,
+    "PickPackCard": 465,
+    "Reroll": 1126,
+    "SellJoker": 908,
+    "SkipPack": 6,
+    "UseConsumable": 393
+   },
+   "shop_use_consumable": 393,
+   "wins": 11
+  },
+  "shop19rb_s3+ov2+shopAO": {
+   "ao": {
+    "ao_changing_firings": 176,
+    "ao_firings": 3075,
+    "ao_noop_baseball": 81,
+    "ao_noop_dagger": 4,
+    "ao_noop_gt6": 0,
+    "ao_noop_lt2": 0,
+    "ao_noop_pinned": 0,
+    "ao_swaps": 361,
+    "ao_unreadable": 0
+   },
+   "ao_games_changed": 97,
+   "final_ante": {
+    "1": 7,
+    "2": 9,
+    "3": 14,
+    "4": 35,
+    "5": 69,
+    "6": 90,
+    "7": 45,
+    "8": 19,
+    "9": 12
+   },
+   "games": 300,
+   "games_18plus": 76,
+   "hand_phase_actions": {
+    "SellJoker": 13,
+    "UseConsumable": 2
+   },
+   "lh": "n/a",
+   "lh_games_changed": "n/a",
+   "loophole": {
+    "dead_ends": 0,
+    "masked_taken": 0,
+    "sort_swap_shop_actions": 0,
+    "truncated": 0
+   },
+   "mean_blinds": 15.183333333333334,
+   "mean_steps": 110.74666666666667,
+   "shop_actions": {
+    "BuyCard": 2441,
+    "NextRound": 4543,
+    "OpenBooster": 452,
+    "PickPackCard": 464,
+    "Reroll": 1163,
+    "SellJoker": 905,
+    "SkipPack": 7,
+    "UseConsumable": 403
+   },
+   "shop_use_consumable": 403,
+   "wins": 12
+  },
+  "shop19rc_s1+ov2": {
+   "ao": "n/a",
+   "ao_games_changed": "n/a",
+   "final_ante": {
+    "1": 4,
+    "2": 4,
+    "3": 7,
+    "4": 52,
+    "5": 92,
+    "6": 71,
+    "7": 43,
+    "8": 16,
+    "9": 11
+   },
+   "games": 300,
+   "games_18plus": 70,
+   "hand_phase_actions": {},
+   "lh": "n/a",
+   "lh_games_changed": "n/a",
+   "loophole": {
+    "dead_ends": 0,
+    "masked_taken": 0,
+    "sort_swap_shop_actions": 0,
+    "truncated": 0
+   },
+   "mean_blinds": 15.133333333333333,
+   "mean_steps": 111.97666666666667,
+   "shop_actions": {
+    "BuyCard": 2590,
+    "NextRound": 4529,
+    "OpenBooster": 510,
+    "PickPackCard": 486,
+    "Reroll": 1377,
+    "SellJoker": 787,
+    "SkipPack": 46,
+    "UseConsumable": 674
+   },
+   "shop_use_consumable": 674,
+   "wins": 11
+  },
+  "shop19rc_s1+ov2+shopAO": {
+   "ao": {
+    "ao_changing_firings": 167,
+    "ao_firings": 3131,
+    "ao_noop_baseball": 80,
+    "ao_noop_dagger": 0,
+    "ao_noop_gt6": 5,
+    "ao_noop_lt2": 1,
+    "ao_noop_pinned": 0,
+    "ao_swaps": 340,
+    "ao_unreadable": 0
+   },
+   "ao_games_changed": 106,
+   "final_ante": {
+    "1": 4,
+    "2": 4,
+    "3": 7,
+    "4": 49,
+    "5": 82,
+    "6": 77,
+    "7": 43,
+    "8": 23,
+    "9": 11
+   },
+   "games": 300,
+   "games_18plus": 77,
+   "hand_phase_actions": {},
+   "lh": "n/a",
+   "lh_games_changed": "n/a",
+   "loophole": {
+    "dead_ends": 0,
+    "masked_taken": 0,
+    "sort_swap_shop_actions": 0,
+    "truncated": 0
+   },
+   "mean_blinds": 15.426666666666666,
+   "mean_steps": 114.90333333333334,
+   "shop_actions": {
+    "BuyCard": 2623,
+    "NextRound": 4617,
+    "OpenBooster": 513,
+    "PickPackCard": 486,
+    "Reroll": 1415,
+    "SellJoker": 793,
+    "SkipPack": 49,
+    "UseConsumable": 694
+   },
+   "shop_use_consumable": 694,
+   "wins": 11
+  },
+  "shop19rc_s2+ov2": {
+   "ao": "n/a",
+   "ao_games_changed": "n/a",
+   "final_ante": {
+    "1": 4,
+    "2": 13,
+    "3": 9,
+    "4": 30,
+    "5": 102,
+    "6": 81,
+    "7": 38,
+    "8": 18,
+    "9": 5
+   },
+   "games": 300,
+   "games_18plus": 61,
+   "hand_phase_actions": {
+    "SellJoker": 33,
+    "UseConsumable": 4
+   },
+   "lh": "n/a",
+   "lh_games_changed": "n/a",
+   "loophole": {
+    "dead_ends": 0,
+    "masked_taken": 0,
+    "sort_swap_shop_actions": 0,
+    "truncated": 0
+   },
+   "mean_blinds": 14.853333333333333,
+   "mean_steps": 111.42333333333333,
+   "shop_actions": {
+    "BuyCard": 2479,
+    "NextRound": 4451,
+    "OpenBooster": 613,
+    "PickPackCard": 521,
+    "Reroll": 1652,
+    "SellJoker": 1208,
+    "SkipPack": 110,
+    "UseConsumable": 196
+   },
+   "shop_use_consumable": 196,
+   "wins": 5
+  },
+  "shop19rc_s2+ov2+shopAO": {
+   "ao": {
+    "ao_changing_firings": 211,
+    "ao_firings": 3111,
+    "ao_noop_baseball": 49,
+    "ao_noop_dagger": 1,
+    "ao_noop_gt6": 0,
+    "ao_noop_lt2": 0,
+    "ao_noop_pinned": 0,
+    "ao_swaps": 407,
+    "ao_unreadable": 0
+   },
+   "ao_games_changed": 107,
+   "final_ante": {
+    "1": 4,
+    "2": 13,
+    "3": 9,
+    "4": 27,
+    "5": 89,
+    "6": 83,
+    "7": 44,
+    "8": 24,
+    "9": 7
+   },
+   "games": 300,
+   "games_18plus": 75,
+   "hand_phase_actions": {
+    "SellJoker": 28,
+    "UseConsumable": 4
+   },
+   "lh": "n/a",
+   "lh_games_changed": "n/a",
+   "loophole": {
+    "dead_ends": 0,
+    "masked_taken": 0,
+    "sort_swap_shop_actions": 0,
+    "truncated": 0
+   },
+   "mean_blinds": 15.326666666666666,
+   "mean_steps": 115.92,
+   "shop_actions": {
+    "BuyCard": 2545,
+    "NextRound": 4591,
+    "OpenBooster": 629,
+    "PickPackCard": 532,
+    "Reroll": 1751,
+    "SellJoker": 1269,
+    "SkipPack": 115,
+    "UseConsumable": 206
+   },
+   "shop_use_consumable": 206,
+   "wins": 7
+  },
+  "shop19rc_s3+ov2": {
+   "ao": "n/a",
+   "ao_games_changed": "n/a",
+   "final_ante": {
+    "1": 11,
+    "2": 14,
+    "3": 12,
+    "4": 54,
+    "5": 88,
+    "6": 68,
+    "7": 31,
+    "8": 13,
+    "9": 9
+   },
+   "games": 300,
+   "games_18plus": 53,
+   "hand_phase_actions": {
+    "SellJoker": 17
+   },
+   "lh": "n/a",
+   "lh_games_changed": "n/a",
+   "loophole": {
+    "dead_ends": 0,
+    "masked_taken": 0,
+    "sort_swap_shop_actions": 0,
+    "truncated": 0
+   },
+   "mean_blinds": 13.963333333333333,
+   "mean_steps": 99.68666666666667,
+   "shop_actions": {
+    "BuyCard": 2083,
+    "NextRound": 4180,
+    "OpenBooster": 440,
+    "PickPackCard": 447,
+    "Reroll": 817,
+    "SellJoker": 768,
+    "SkipPack": 11,
+    "UseConsumable": 184
+   },
+   "shop_use_consumable": 184,
+   "wins": 9
+  },
+  "shop19rc_s3+ov2+shopAO": {
+   "ao": {
+    "ao_changing_firings": 149,
+    "ao_firings": 2808,
+    "ao_noop_baseball": 70,
+    "ao_noop_dagger": 7,
+    "ao_noop_gt6": 0,
+    "ao_noop_lt2": 0,
+    "ao_noop_pinned": 0,
+    "ao_swaps": 308,
+    "ao_unreadable": 0
+   },
+   "ao_games_changed": 81,
+   "final_ante": {
+    "1": 11,
+    "2": 14,
+    "3": 11,
+    "4": 54,
+    "5": 81,
+    "6": 66,
+    "7": 36,
+    "8": 17,
+    "9": 10
+   },
+   "games": 300,
+   "games_18plus": 63,
+   "hand_phase_actions": {
+    "SellJoker": 9,
+    "UseConsumable": 1
+   },
+   "lh": "n/a",
+   "lh_games_changed": "n/a",
+   "loophole": {
+    "dead_ends": 0,
+    "masked_taken": 0,
+    "sort_swap_shop_actions": 0,
+    "truncated": 0
+   },
+   "mean_blinds": 14.226666666666667,
+   "mean_steps": 102.00333333333333,
+   "shop_actions": {
+    "BuyCard": 2096,
+    "NextRound": 4258,
+    "OpenBooster": 444,
+    "PickPackCard": 451,
+    "Reroll": 822,
+    "SellJoker": 781,
+    "SkipPack": 11,
+    "UseConsumable": 185
+   },
+   "shop_use_consumable": 185,
+   "wins": 10
+  }
+ },
+ "from_ante_5": {
+  "D": 0.026333333333333334,
+  "better": 471,
+  "h": 0.06889661363343877,
+  "lower": -0.042563280300105436,
+  "upper": 0.0952299469667721,
+  "worse": 477
+ },
+ "from_ante_5_S": 0.026333333333333393,
+ "inputs": {
+  "notes/decisions/rust_port/shop19/results/out/fresh/results.json": "142445e4a5b801024e4550cbb6743d97aa6e58e1b9fe0edc57454ca6a1c05a19",
+  "notes/decisions/rust_port/shop19/results/out/lanes.json": "1708673144ab5e31a3d6ec7015722ba91df027bbd9979fdaf4fe51c914ccf1b7",
+  "notes/decisions/rust_port/shop19/results/out/panel/results.json": "68065bd9f1fbcb24c6232c3abd766027f716f70b494495ec1885d5c1c57fb7a8",
+  "notes/decisions/rust_port/shop19/results/out/validity_fresh.json": "0977a2015edd8477a7de19eac3bebfd1fd46228ffa6af1b666ec52d76cb5a553",
+  "notes/decisions/rust_port/shop19/results/out/validity_panel.json": "2ec229c4ed8d6fb939ceefe75e7a21477f1a1a6e91c47c7bf808c4c44d29b7c6"
+ },
+ "m": 1000,
+ "obelisk": {
+  "F": {
+   "per_copy": [
+    "shop19fa_s1+ov2+shopAO: games 8 | Antes 1-5: hands 134 reset 0.25 lead>=6 0.00 >=10 0.00 | Ante 6+: hands 21 reset 0.43 lead>=6 0.00 >=10 0.00",
+    "shop19fa_s2+ov2+shopAO: games 12 | Antes 1-5: hands 80 reset 0.24 lead>=6 0.00 >=10 0.00 | Ante 6+: hands 18 reset 0.56 lead>=6 1.00 >=10 1.00",
+    "shop19fa_s3+ov2+shopAO: games 8 | Antes 1-5: hands 119 reset 0.27 lead>=6 0.03 >=10 0.00 | Ante 6+: hands 34 reset 0.24 lead>=6 0.24 >=10 0.00",
+    "shop19fb_s1+ov2+shopAO: games 9 | Antes 1-5: hands 92 reset 0.26 lead>=6 0.00 >=10 0.00 | Ante 6+: hands 7 reset 0.57 lead>=6 0.00 >=10 0.00",
+    "shop19fb_s2+ov2+shopAO: games 8 | Antes 1-5: hands 63 reset 0.37 lead>=6 0.00 >=10 0.00 | Ante 6+: hands 7 reset 0.71 lead>=6 1.00 >=10 1.00",
+    "shop19fb_s3+ov2+shopAO: games 11 | Antes 1-5: hands 180 reset 0.27 lead>=6 0.06 >=10 0.00 | Ante 6+: hands 24 reset 0.17 lead>=6 0.12 >=10 0.00",
+    "shop19fc_s1+ov2+shopAO: games 6 | Antes 1-5: hands 64 reset 0.28 lead>=6 0.00 >=10 0.00 | Ante 6+: hands 0 reset n/a lead>=6 n/a >=10 n/a",
+    "shop19fc_s2+ov2+shopAO: games 6 | Antes 1-5: hands 68 reset 0.25 lead>=6 0.00 >=10 0.00 | Ante 6+: hands 12 reset 0.25 lead>=6 0.00 >=10 0.00",
+    "shop19fc_s3+ov2+shopAO: games 10 | Antes 1-5: hands 114 reset 0.29 lead>=6 0.00 >=10 0.00 | Ante 6+: hands 10 reset 0.50 lead>=6 0.60 >=10 0.00",
+    "shopF+AO Obelisk xMult on board (entry+end readings, pooled): n 1141 mean 1.43 share>=x2 0.09"
+   ],
+   "pooled": [
+    "shopF+AO: games holding Obelisk 78 (9 copies); Obelisk hands 1047; most-played 0.28 (same antes without 0.38); lead>=6 0.05, >=10 0.02"
+   ]
+  },
+  "R": {
+   "per_copy": [
+    "shop19ra_s1+ov2+shopAO: games 7 | Antes 1-5: hands 78 reset 0.32 lead>=6 0.00 >=10 0.00 | Ante 6+: hands 19 reset 0.32 lead>=6 0.37 >=10 0.00",
+    "shop19ra_s2+ov2+shopAO: games 13 | Antes 1-5: hands 118 reset 0.31 lead>=6 0.02 >=10 0.00 | Ante 6+: hands 22 reset 0.32 lead>=6 0.77 >=10 0.00",
+    "shop19ra_s3+ov2+shopAO: games 10 | Antes 1-5: hands 119 reset 0.27 lead>=6 0.00 >=10 0.00 | Ante 6+: hands 23 reset 0.17 lead>=6 0.00 >=10 0.00",
+    "shop19rb_s1+ov2+shopAO: games 8 | Antes 1-5: hands 104 reset 0.30 lead>=6 0.00 >=10 0.00 | Ante 6+: hands 22 reset 0.14 lead>=6 0.00 >=10 0.00",
+    "shop19rb_s2+ov2+shopAO: games 10 | Antes 1-5: hands 123 reset 0.25 lead>=6 0.00 >=10 0.00 | Ante 6+: hands 2 reset 0.50 lead>=6 0.00 >=10 0.00",
+    "shop19rb_s3+ov2+shopAO: games 15 | Antes 1-5: hands 186 reset 0.28 lead>=6 0.06 >=10 0.00 | Ante 6+: hands 17 reset 0.12 lead>=6 0.76 >=10 0.00",
+    "shop19rc_s1+ov2+shopAO: games 3 | Antes 1-5: hands 45 reset 0.24 lead>=6 0.07 >=10 0.00 | Ante 6+: hands 28 reset 0.18 lead>=6 0.07 >=10 0.00",
+    "shop19rc_s2+ov2+shopAO: games 15 | Antes 1-5: hands 118 reset 0.26 lead>=6 0.09 >=10 0.00 | Ante 6+: hands 23 reset 0.17 lead>=6 0.83 >=10 0.04",
+    "shop19rc_s3+ov2+shopAO: games 7 | Antes 1-5: hands 103 reset 0.26 lead>=6 0.00 >=10 0.00 | Ante 6+: hands 22 reset 0.45 lead>=6 0.36 >=10 0.00",
+    "shopR+AO Obelisk xMult on board (entry+end readings, pooled): n 1250 mean 1.43 share>=x2 0.10"
+   ],
+   "pooled": [
+    "shopR+AO: games holding Obelisk 88 (9 copies); Obelisk hands 1172; most-played 0.27 (same antes without 0.38); lead>=6 0.08, >=10 0.00"
+   ]
+  },
+  "shop18c": {
+   "per_copy": [
+    "shop18c_s1+ov2+shopAO: games 6 | Antes 1-5: hands 41 reset 0.20 lead>=6 0.00 >=10 0.00 | Ante 6+: hands 10 reset 0.30 lead>=6 0.00 >=10 0.00",
+    "shop18c_s2+ov2+shopAO: games 7 | Antes 1-5: hands 75 reset 0.39 lead>=6 0.08 >=10 0.00 | Ante 6+: hands 11 reset 0.64 lead>=6 0.27 >=10 0.00",
+    "shop18c_s3+ov2+shopAO: games 14 | Antes 1-5: hands 118 reset 0.32 lead>=6 0.08 >=10 0.00 | Ante 6+: hands 27 reset 0.04 lead>=6 0.26 >=10 0.00",
+    "shopshop18c+AO Obelisk xMult on board (entry+end readings, pooled): n 306 mean 1.55 share>=x2 0.14"
+   ],
+   "pooled": [
+    "shopshop18c+AO: games holding Obelisk 27 (3 copies); Obelisk hands 282; most-played 0.30 (same antes without 0.37); lead>=6 0.09, >=10 0.00"
+   ]
+  },
+  "shop18d": {
+   "per_copy": [
+    "shop18d_s1+ov2+shopAO: games 6 | Antes 1-5: hands 52 reset 0.33 lead>=6 0.08 >=10 0.00 | Ante 6+: hands 3 reset 0.00 lead>=6 0.00 >=10 0.00",
+    "shop18d_s2+ov2+shopAO: games 10 | Antes 1-5: hands 86 reset 0.30 lead>=6 0.05 >=10 0.00 | Ante 6+: hands 38 reset 0.26 lead>=6 0.00 >=10 0.00",
+    "shop18d_s3+ov2+shopAO: games 11 | Antes 1-5: hands 119 reset 0.30 lead>=6 0.02 >=10 0.00 | Ante 6+: hands 19 reset 0.21 lead>=6 0.00 >=10 0.00",
+    "shopshop18d+AO Obelisk xMult on board (entry+end readings, pooled): n 344 mean 1.35 share>=x2 0.06"
+   ],
+   "pooled": [
+    "shopshop18d+AO: games holding Obelisk 27 (3 copies); Obelisk hands 317; most-played 0.29 (same antes without 0.38); lead>=6 0.03, >=10 0.00"
+   ]
+  }
+ },
+ "paired": {
+  "D": 0.03888888888888888,
+  "better": 479,
+  "h": 0.10291349553324633,
+  "lower": -0.06402460664435744,
+  "upper": 0.14180238442213522,
+  "worse": 486
+ },
+ "panel": {
+  "shop19fa_s1+ov2": {
+   "A": 14.37,
+   "AO": 14.68
+  },
+  "shop19fa_s2+ov2": {
+   "A": 14.623333333333333,
+   "AO": 14.86
+  },
+  "shop19fa_s3+ov2": {
+   "A": 14.953333333333333,
+   "AO": 15.236666666666666
+  },
+  "shop19fb_s1+ov2": {
+   "A": 14.846666666666666,
+   "AO": 15.19
+  },
+  "shop19fb_s2+ov2": {
+   "A": 14.5,
+   "AO": 14.916666666666666
+  },
+  "shop19fb_s3+ov2": {
+   "A": 14.573333333333334,
+   "AO": 14.94
+  },
+  "shop19fc_s1+ov2": {
+   "A": 14.423333333333334,
+   "AO": 14.77
+  },
+  "shop19fc_s2+ov2": {
+   "A": 14.56,
+   "AO": 14.816666666666666
+  },
+  "shop19fc_s3+ov2": {
+   "A": 14.806666666666667,
+   "AO": 15.076666666666666
+  },
+  "shop19ra_s1+ov2": {
+   "A": 14.573333333333334,
+   "AO": 15.083333333333334
+  },
+  "shop19ra_s2+ov2": {
+   "A": 14.46,
+   "AO": 14.74
+  },
+  "shop19ra_s3+ov2": {
+   "A": 14.636666666666667,
+   "AO": 14.976666666666667
+  },
+  "shop19rb_s1+ov2": {
+   "A": 14.64,
+   "AO": 15.203333333333333
+  },
+  "shop19rb_s2+ov2": {
+   "A": 14.566666666666666,
+   "AO": 14.926666666666666
+  },
+  "shop19rb_s3+ov2": {
+   "A": 14.853333333333333,
+   "AO": 15.183333333333334
+  },
+  "shop19rc_s1+ov2": {
+   "A": 15.133333333333333,
+   "AO": 15.426666666666666
+  },
+  "shop19rc_s2+ov2": {
+   "A": 14.853333333333333,
+   "AO": 15.326666666666666
+  },
+  "shop19rc_s3+ov2": {
+   "A": 13.963333333333333,
+   "AO": 14.226666666666667
+  }
+ },
+ "primary": {
+  "N": {
+   "F": {
+    "df": 6,
+    "lower": 0.07969287957748439,
+    "s": 0.12367115894805679,
+    "upper": 0.2723320682528844
+   },
+   "R": {
+    "df": 6,
+    "lower": 0.10397922126477507,
+    "s": 0.16135984630632272,
+    "upper": 0.35532504952124805
+   },
+   "all": {
+    "df": 12,
+    "lower": 0.10308538859895114,
+    "s": 0.14375596605977023,
+    "upper": 0.23730302462331104
+   }
+  },
+  "S": 0.03888888888888727,
+  "budget": {
+   "at_s": 14.418214760094049,
+   "at_s_upper": 39.28857547242049
+  },
+  "deal_part": {
+   "per_cell": {
+    "1F": 0.010773960293626962,
+    "1R": 0.011223583249916583,
+    "2F": 0.011293890890890891,
+    "2R": 0.012093064064064065,
+    "3F": 0.013282949282615948,
+    "3R": 0.012494052385719052
+   },
+   "pooled": 0.011860250027805585
+  },
+  "df": 12,
+  "hetero": {
+   "df": 11.240662841379994,
+   "lower": -0.10987704848600663,
+   "se": 0.0677672122912578,
+   "t": 2.1952494775129656,
+   "upper": 0.1876548262637812
+  },
+  "lower": -0.10876318268208776,
+  "n": {
+   "1F": 3,
+   "1R": 3,
+   "2F": 3,
+   "2R": 3,
+   "3F": 3,
+   "3R": 3
+  },
+  "s": 0.14375596605977023,
+  "se": 0.0677672122912578,
+  "sigma_train": {
+   "note": "",
+   "sigma_train": 0.09383777357744708,
+   "sigma_train2": 0.008805527749972225
+  },
+  "t": 2.1788128296672262,
+  "upper": 0.18654096045986232,
+  "verdict": "NO MEASURED READING"
+ },
+ "recovered": [],
+ "stops": {},
+ "tool": "shop19_check readout",
+ "valid": true,
+ "with_shop18": {
+  "N": {
+   "F": {
+    "df": 9,
+    "lower": 0.13239135328790552,
+    "s": 0.19247539525294594,
+    "upper": 0.3513850414582577
+   },
+   "R": {
+    "df": 9,
+    "lower": 0.11115557874501818,
+    "s": 0.16160204894190638,
+    "upper": 0.2950223460643708
+   },
+   "all": {
+    "df": 18,
+    "lower": 0.13428025247263567,
+    "s": 0.17771043863543873,
+    "upper": 0.26280255697314714
+   }
+  },
+  "S": 0.0903333333333336,
+  "budget": {
+   "at_s": 22.03360769843203,
+   "at_s_upper": 48.18578160318325
+  },
+  "df": 18,
+  "hetero": {
+   "df": 17.476511748761325,
+   "lower": -0.062416445392394215,
+   "se": 0.07254998277050109,
+   "t": 2.1054419710742653,
+   "upper": 0.2430831120590614
+  },
+  "lower": -0.06208852448831956,
+  "n": {
+   "1F": 4,
+   "1R": 4,
+   "2F": 4,
+   "2R": 4,
+   "3F": 4,
+   "3R": 4
+  },
+  "s": 0.17771043863543873,
+  "se": 0.07254998277050109,
+  "t": 2.100922040241036,
+  "upper": 0.24275519115498675,
+  "verdict": "NO MEASURED READING"
+ }
+}

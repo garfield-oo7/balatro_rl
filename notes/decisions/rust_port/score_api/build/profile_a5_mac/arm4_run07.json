@@ -1,0 +1,47 @@
+{
+ "env": "run07",
+ "engine": "rust_score",
+ "route_setting": "auto",
+ "steps": 5066,
+ "traj": "9e5e011878dc6134",
+ "env_step_s": 5.93,
+ "predict_s": 0.96,
+ "steps_per_s_with_policy": 735.2,
+ "rows": {
+  "Game._view (JSON view decode)": {
+   "s": 3.61,
+   "share_of_env_step": 0.607,
+   "calls_per_step": 8.28
+  },
+  "compute_honest_features": {
+   "s": 3.32,
+   "share_of_env_step": 0.559,
+   "calls_per_step": 1.01
+  },
+  "Game.deck": {
+   "s": 3.11,
+   "share_of_env_step": 0.524,
+   "calls_per_step": 1.01
+  },
+  "score_bounds": {
+   "s": 1.13,
+   "share_of_env_step": 0.19,
+   "calls_per_step": 1.01
+  },
+  "Game.to_dict": {
+   "s": 0.66,
+   "share_of_env_step": 0.111,
+   "calls_per_step": 0.15
+  },
+  "Scorer.__init__": {
+   "s": 0.65,
+   "share_of_env_step": 0.11,
+   "calls_per_step": 0.45
+  },
+  "Game.replace_state": {
+   "s": 0.14,
+   "share_of_env_step": 0.023,
+   "calls_per_step": 0.02
+  }
+ }
+}

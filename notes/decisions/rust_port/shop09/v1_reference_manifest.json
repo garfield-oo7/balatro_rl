@@ -1,0 +1,174 @@
+{
+ "baseline_commit": "44acc66214aae7c4effe2dc51a5fff905168ca2d",
+ "copies": {
+  "1": {
+   "model": "runs/jackdaw_0.2.3+scoreapi.597d581/shop04c_s1/final.zip",
+   "model_sha256": "4ef81db9d98a15b6ad6b5d63a0e314de22be1ab450bafdd36059186e34ba0dea",
+   "refs": {
+    "A": {
+     "arm": "A",
+     "deals": [
+      100000,
+      100299
+     ],
+     "engine": {
+      "version": "0.2.3",
+      "wheel": "jackdaw-0.2.3-cp312-abi3-macosx_11_0_arm64.whl",
+      "wheel_sha256": "cded1ff536fd55edd5ef2499b4710f5123916c282f1970b669793437c17c4cd1"
+     },
+     "eval_obs_version": "v1",
+     "folder": "data/jackdaw_0.2.3/shop_baseline/shop04c_s1+ownshopG0",
+     "identity_canonical_sha256": "264bf21f1941754c71fb55927302e8027874961cbe2be80f4ebd697db4760f19",
+     "identity_sha256": "16929daa1890af679c8e05cb5e3c08e57e49afa12721c0c8f514458b2955ff75",
+     "mode": "greedy",
+     "n_deals": 300,
+     "name": "shop04c_s1",
+     "rows_sha256": "3850ea537775c2d3ea745906f7453d6ba76172775524cb2eb2442bf7233f7f1f",
+     "rows_source": "data/jackdaw_0.2.3/per_seed.csv",
+     "runs_sha256": "f5a476c238ca1b91daf7081cbbcace9ea46667349441f2c84ddb9f1964dd5b77",
+     "trained_obs_version": "v1"
+    },
+    "AO": {
+     "arm": "AO",
+     "deals": [
+      100000,
+      100299
+     ],
+     "engine": {
+      "version": "0.2.3",
+      "wheel": "jackdaw-0.2.3-cp312-abi3-macosx_11_0_arm64.whl",
+      "wheel_sha256": "cded1ff536fd55edd5ef2499b4710f5123916c282f1970b669793437c17c4cd1"
+     },
+     "eval_obs_version": "v1",
+     "folder": "data/jackdaw_0.2.3/shop_baseline/shop04c_s1+shopAO",
+     "identity_canonical_sha256": "58d0509537da8c3be3d1029914056564e2b3d78d771e91117ec8854e81ad60cd",
+     "identity_sha256": "6a79aaaf5e59b0697413cedb139790d74b58c8cfe3adb23471942b705b6cc65a",
+     "mode": "greedy",
+     "n_deals": 300,
+     "name": "shop04c_s1+shopAO",
+     "rows_sha256": "21b5f6febef8e9afd3747c035b16e24977b5d1287ffb0cbadeaa9b97514695ac",
+     "rows_source": "data/jackdaw_0.2.3/per_seed.csv",
+     "runs_sha256": "c5705d0b690aaaccc57d583fb826a785157131f68f596e64c169166946209b16",
+     "trained_obs_version": "v1"
+    }
+   }
+  },
+  "2": {
+   "model": "runs/jackdaw_0.2.3+scoreapi.597d581/shop04c_s2/final.zip",
+   "model_sha256": "a7967a0a8e1be269200cdcea9253be0a6057d86b1a70b0b0900da0cfa51d0bc4",
+   "refs": {
+    "A": {
+     "arm": "A",
+     "deals": [
+      100000,
+      100299
+     ],
+     "engine": {
+      "version": "0.2.3",
+      "wheel": "jackdaw-0.2.3-cp312-abi3-macosx_11_0_arm64.whl",
+      "wheel_sha256": "cded1ff536fd55edd5ef2499b4710f5123916c282f1970b669793437c17c4cd1"
+     },
+     "eval_obs_version": "v1",
+     "folder": "data/jackdaw_0.2.3/shop_baseline/shop04c_s2+ownshopG0",
+     "identity_canonical_sha256": "ccb68670d1673a34653b9314eefe7bbf2f8f26190dc367d9f3e5b0506e85a4f1",
+     "identity_sha256": "c944ccbb1535294930ceede9365c4dea6456448db27aed17a832f36d8ec232f7",
+     "mode": "greedy",
+     "n_deals": 300,
+     "name": "shop04c_s2",
+     "rows_sha256": "4fc10879b9ef0cdc405029604be335b56b6daf3812bf380c7ccd4af1e8a4a77a",
+     "rows_source": "data/jackdaw_0.2.3/per_seed.csv",
+     "runs_sha256": "c38e99642aedde91069cba248ce1132625dc7703b0a1353f1eb3a6aab918d793",
+     "trained_obs_version": "v1"
+    },
+    "AO": {
+     "arm": "AO",
+     "deals": [
+      100000,
+      100299
+     ],
+     "engine": {
+      "version": "0.2.3",
+      "wheel": "jackdaw-0.2.3-cp312-abi3-macosx_11_0_arm64.whl",
+      "wheel_sha256": "cded1ff536fd55edd5ef2499b4710f5123916c282f1970b669793437c17c4cd1"
+     },
+     "eval_obs_version": "v1",
+     "folder": "data/jackdaw_0.2.3/shop_baseline/shop04c_s2+shopAO",
+     "identity_canonical_sha256": "d7adba545aef7962be8f381bcc82b52f9d1d776708cb71fb6a2b5fd8de5913df",
+     "identity_sha256": "154c4ac0c0dea8e73b030441916c79e69b2fec656cf5bb30cd7751b5c7df2634",
+     "mode": "greedy",
+     "n_deals": 300,
+     "name": "shop04c_s2+shopAO",
+     "rows_sha256": "4ba841a523938985c0d6ccb31dea2a819263e95e109ea7669c6c992d72f01298",
+     "rows_source": "data/jackdaw_0.2.3/per_seed.csv",
+     "runs_sha256": "568f014185c4651d370030fffccbc1cdfeb3b5d5d72e3c482f7724404065fe9c",
+     "trained_obs_version": "v1"
+    }
+   }
+  },
+  "3": {
+   "model": "runs/jackdaw_0.2.3+scoreapi.597d581/shop04c_s3/final.zip",
+   "model_sha256": "1da68d9e67e31c8310180e896582313df9cb8bdd2daf90e1a0f1432b273aa6ed",
+   "refs": {
+    "A": {
+     "arm": "A",
+     "deals": [
+      100000,
+      100299
+     ],
+     "engine": {
+      "version": "0.2.3",
+      "wheel": "jackdaw-0.2.3-cp312-abi3-macosx_11_0_arm64.whl",
+      "wheel_sha256": "cded1ff536fd55edd5ef2499b4710f5123916c282f1970b669793437c17c4cd1"
+     },
+     "eval_obs_version": "v1",
+     "folder": "data/jackdaw_0.2.3/shop_baseline/shop04c_s3+ownshopG0",
+     "identity_canonical_sha256": "a7226da5cbed965d7860f4d169451403809fbd0cc71b8c36849b89e94296b9e8",
+     "identity_sha256": "8080eef419cc0beb559999b0705f21c0f30bcdf7e00299e2680d6a766940ff7e",
+     "mode": "greedy",
+     "n_deals": 300,
+     "name": "shop04c_s3",
+     "rows_sha256": "da8e23e2040eeff432ddf9c757d895c853cb845cf0d30fd0af15dbc72568d2e8",
+     "rows_source": "data/jackdaw_0.2.3/per_seed.csv",
+     "runs_sha256": "f3487f0784faea242ebad427d13ac803cc56cdf0228f63887ff13e5f9ce1772e",
+     "trained_obs_version": "v1"
+    },
+    "AO": {
+     "arm": "AO",
+     "deals": [
+      100000,
+      100299
+     ],
+     "engine": {
+      "version": "0.2.3",
+      "wheel": "jackdaw-0.2.3-cp312-abi3-macosx_11_0_arm64.whl",
+      "wheel_sha256": "cded1ff536fd55edd5ef2499b4710f5123916c282f1970b669793437c17c4cd1"
+     },
+     "eval_obs_version": "v1",
+     "folder": "data/jackdaw_0.2.3/shop_baseline/shop04c_s3+shopAO",
+     "identity_canonical_sha256": "47dfc62ee85ab4449e7d825af06a079fecc4cfdf64aa024e503222d66540b074",
+     "identity_sha256": "1f7f90dd5262ac435a8acc991b00d32523a08fe81a9fe4fab5f239f8897e188a",
+     "mode": "greedy",
+     "n_deals": 300,
+     "name": "shop04c_s3+shopAO",
+     "rows_sha256": "c96ee2ffacceb83ba09cd79848f8f9c1f3dec77c0ba610f754b4cfb2b338f881",
+     "rows_source": "data/jackdaw_0.2.3/per_seed.csv",
+     "runs_sha256": "cf7cd9f7f11a1b1899929058ab7506dd431c4d6c4556abaeede7b9f315d821bf",
+     "trained_obs_version": "v1"
+    }
+   }
+  }
+ },
+ "data_dir": "data/jackdaw_0.2.3",
+ "eval_obs_version": "v1",
+ "format": 1,
+ "panel": {
+  "first": 100000,
+  "last": 100299,
+  "n": 300
+ },
+ "per_seed": "data/jackdaw_0.2.3/per_seed.csv",
+ "row_hash_form": "seed,blinds lines sorted by integer seed, LF, CR stripped, trailing LF",
+ "start_models": "notes/decisions/rust_port/shop05/start_models.sha256",
+ "tool": "shop09_check manifest",
+ "trained_obs_version": "v1"
+}

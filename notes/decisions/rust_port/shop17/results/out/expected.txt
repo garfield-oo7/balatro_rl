@@ -1,0 +1,1 @@
+expected identities written: out/E17.json (sha256 126dba5258424159ae2a4149c84187b180b839f19fb4262181f9e2d505e6c2b2); 6 cells; LH2AO = recorded shop13 AO + lh, lh = shop11's (E11 and the recorded LH2AO, which differ from these only in model_sha256)

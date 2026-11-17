@@ -1,0 +1,8 @@
+................................................................         [100%]
+=============================== warnings summary ===============================
+tests/test_native_W2.py::test_obscompat_rebuild_with_huge_ints
+  /Users/garfield007/jru/native_obs/final/wt/scripts/obs_compat.py:259: RuntimeWarning: overflow encountered in cast
+    v[13] = r.hands_left / 10.0                                  # H
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+64 passed, 1 warning in 51.63s

@@ -1,0 +1,41 @@
+# tests at 05ddfe3, 2026-11-15T08:10:47Z
+            ao_row, ao_ev, _, ao_trace = t6.play(eng, "AO", snap)
+>           assert row["aov_redeems"] == 0 and row["aov_missed"] == 0
+E           assert (1 == 0)
+
+tests/test_shop19_voucher.py:222: AssertionError
+________________________ test_trained_version_registry _________________________
+
+    def test_trained_version_registry():
+        t = reevaluate.TRAINED_OBS_VERSION
+        for k in (1, 2, 3):
+            assert t[f"{RUNS}/shop04c_s{k}/final.zip"] == "v1"
+            assert t[f"{RUNS}/shop08c_s{k}/final.zip"] == "v1"
+            assert t[f"{RUNS}/shop10v_s{k}/final.zip"] == "v2"
+>       assert len(t) == 9
+E       AssertionError: assert 48 == 9
+E        +  where 48 = len({'runs/jackdaw_0.2.3+scoreapi.597d581/shop04c_s1/final.zip': 'v1', 'runs/jackdaw_0.2.3+scoreapi.597d581/shop04c_s2/fin....3+scoreapi.597d581/shop04c_s3/final.zip': 'v1', 'runs/jackdaw_0.2.3+scoreapi.597d581/shop10v_s1/final.zip': 'v2', ...})
+
+tests/test_shop10_registry.py:51: AssertionError
+_______________ test_trained_version_registry_covers_ov2_models ________________
+
+    def test_trained_version_registry_covers_ov2_models():
+        for agent, path, _m, flags in reevaluate.ROWS:
+            if flags.get("obs_version") == "v2":
+                # shop10 (plan section 3): the shop10v continuations were trained on v2; every other model on v1
+>               assert reevaluate.TRAINED_OBS_VERSION[path] == ("v2" if agent.startswith("shop10v_") else "v1"), agent
+E               AssertionError: shop12t_s1+ov2
+E               assert 'v2' == 'v1'
+E                 
+E                 - v1
+E                 + v2
+
+tests/test_shop09_versioning.py:71: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_shop19_voucher.py::test_engine_no_firing_is_aos_game - asse...
+FAILED tests/test_shop10_registry.py::test_trained_version_registry - Asserti...
+FAILED tests/test_shop09_versioning.py::test_trained_version_registry_covers_ov2_models
+3 failed, 250 passed, 26 skipped in 113.67s (0:01:53)
+real 114.40
+user 113.61
+sys 0.66

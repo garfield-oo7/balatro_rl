@@ -1,0 +1,3 @@
+scripts/shop08_mac_lanes.sh: child setpgid (47017 to 47017): Operation not permitted
+scripts/shop08_mac_lanes.sh: child setpgid (48651 to 48651): Operation not permitted
+LANE_EXIT 0

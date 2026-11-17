@@ -1,0 +1,37 @@
+2026-11-14T07:33:39Z start head=4ba22ae6
+2026-11-14T07:33:39Z start models pinned
+2026-11-14T07:33:39Z wave shop13c started (pids 16253 16254 16255)
+2026-11-14T07:54:58Z wave shop13c exit=0
+2026-11-14T07:54:58Z wave shop13l started (pids 17618 17619 17620)
+2026-11-14T08:17:58Z wave shop13l exit=0
+6a0fe3c9bbea1b4d03a4f366acd20c252e7b5673eab51d6a3902975414ebc11f  runs/jackdaw_0.2.3+scoreapi.597d581/shop13l_s1/final.zip
+1e5beca7c8d5b53b2336f30538ee9d09711125ad04dbee333d00486315b642f9  runs/jackdaw_0.2.3+scoreapi.597d581/shop13l_s2/final.zip
+98ea52893e3e9c0b24d24f2761960e7961342ddacbed7cf79dce6b0a8c7fb8f7  runs/jackdaw_0.2.3+scoreapi.597d581/shop13l_s3/final.zip
+164f0d2cc0358cbb461d181a39eacd54ff9136a05db58c9041a531fd376eaa20  runs/jackdaw_0.2.3+scoreapi.597d581/shop13c_s1/final.zip
+e0a25f7e0112ce558d0700d635a9a056391ad1c06aceb923a2cbbd2e1e174d02  runs/jackdaw_0.2.3+scoreapi.597d581/shop13c_s2/final.zip
+68de30e4347998cc0929ccb4fe9cd1202d3e400f49612e49aae8fd640087e7ce  runs/jackdaw_0.2.3+scoreapi.597d581/shop13c_s3/final.zip
+2026-11-14T08:17:59Z verify-pins ok
+2026-11-14T08:18:00Z exposure (layer) {"total_steps": 1000960, "late_steps": 245235, "share": 0.24499980019181586} {"total_steps": 1000960, "late_steps": 245234, "share": 0.24499880115089515} {"total_steps": 1000960, "late_steps": 245627, "share": 0.24539142423273658} 
+2026-11-14T08:18:01Z expected ok
+2026-11-14T08:18:01Z panel start workers=12
+2026-11-14T08:44:41Z panel workers=12 exit=0
+2026-11-14T08:44:43Z validity exit=0
+2026-11-14T08:44:46Z record exit=0
+out/panel/results.json: OK
+2026-11-14T08:44:49Z readout exit=0
+ M data/jackdaw_0.2.3/eval_histogram.csv
+ M data/jackdaw_0.2.3/eval_summary.csv
+ M data/jackdaw_0.2.3/per_seed.csv
+?? data/jackdaw_0.2.3/shop_baseline/shop13c_s1+ov2+ownshop/
+?? data/jackdaw_0.2.3/shop_baseline/shop13c_s1+ov2+shopAO/
+?? data/jackdaw_0.2.3/shop_baseline/shop13c_s2+ov2+ownshop/
+?? data/jackdaw_0.2.3/shop_baseline/shop13c_s2+ov2+shopAO/
+?? data/jackdaw_0.2.3/shop_baseline/shop13c_s3+ov2+ownshop/
+?? data/jackdaw_0.2.3/shop_baseline/shop13c_s3+ov2+shopAO/
+?? data/jackdaw_0.2.3/shop_baseline/shop13l_s1+ov2+ownshop/
+?? data/jackdaw_0.2.3/shop_baseline/shop13l_s1+ov2+shopAO/
+?? data/jackdaw_0.2.3/shop_baseline/shop13l_s2+ov2+ownshop/
+?? data/jackdaw_0.2.3/shop_baseline/shop13l_s2+ov2+shopAO/
+?? data/jackdaw_0.2.3/shop_baseline/shop13l_s3+ov2+ownshop/
+?? data/jackdaw_0.2.3/shop_baseline/shop13l_s3+ov2+shopAO/
+2026-11-14T08:44:49Z ALLDONE

@@ -1,0 +1,41 @@
+{
+ "model": "runs/jackdaw_0.2.3+scoreapi.597d581/shop04c_s3/final.zip",
+ "model_sha256": "1da68d9e67e31c8310180e896582313df9cb8bdd2daf90e1a0f1432b273aa6ed",
+ "engine": {
+  "version": "0.2.3",
+  "wheel": "jackdaw-0.2.3-cp312-abi3-macosx_11_0_arm64.whl",
+  "wheel_sha256": "cded1ff536fd55edd5ef2499b4710f5123916c282f1970b669793437c17c4cd1"
+ },
+ "flags": {
+  "actions": 640,
+  "discard_menu": true,
+  "honest_menu": true,
+  "shop_actions": true
+ },
+ "bell_guard": 1,
+ "recorder": {
+  "version": 1,
+  "streams": [
+   "blinds",
+   "hands",
+   "game_end"
+  ]
+ },
+ "lh": {
+  "version": 1,
+  "from_ante": 5,
+  "draws": 8,
+  "depth": 2,
+  "view": "honest",
+  "rng": "independent, NOPEEK base deal*10^12 + k*10^7 (span asserted); draws default_rng([deal, k])",
+  "deck": "canonical_key order",
+  "face_down": "fixed placeholder (base 2 of Spades), sort id and forced flag kept",
+  "placeholder": "{\"ability\": {\"bonus\": 0, \"d_size\": 0, \"extra\": null, \"extra_value\": 0, \"forced_selection\": null, \"h_dollars\": 0, \"h_mult\": 0, \"h_size\": 0, \"h_x_mult\": 0, \"hands_played_at_create\": 0, \"mult\": 0, \"p_dollars\": 0, \"perma_bonus\": 0, \"t_chips\": 0, \"t_mult\": 0, \"x_mult\": 1}, \"added_to_deck\": true, \"base\": {\"face_nominal\": 0, \"id\": 2, \"nominal\": 2, \"original_value\": \"2\", \"suit\": \"Spades\", \"suit_nominal\": 0.04, \"suit_nominal_original\": 0.004, \"times_played\": 0, \"value\": \"2\"}, \"center\": \"c_base\", \"costs\": {\"base_cost\": 1, \"cost\": 1, \"extra_cost\": 0, \"sell_cost\": 1}, \"debuff\": false, \"edition\": null, \"facing\": \"front\", \"front\": \"S_2\", \"seal\": null, \"stickers\": {\"eternal\": false, \"perish_tally\": null, \"perishable\": false, \"pinned\": false, \"rental\": false}}",
+  "routing": "network first; its PlayHand/Discard always replaced; other actions kept"
+ },
+ "thresholds": {
+  "buy_bar": 0.01,
+  "swap_margin": 0.3,
+  "econ_discount": 0.5
+ }
+}

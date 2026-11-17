@@ -1,0 +1,29 @@
+commit f00997fa55819bb3291f1c88a07042761a4ddb49 dirty        0
+2026-11-13T17:53:41Z links rc=0
+Darwin arm64, 15 physical cores (15 threads), 24.0 GB total, 8.0 GB available -> 8 workers
+2026-11-13T17:53:41Z dry rc=0
+2026-11-13T17:53:41Z start rc=0
+2026-11-13T17:55:47Z lane2-exited rc=0
+2026-11-13T17:55:47Z recover2 rc=0
+2026-11-13T17:56:52Z lane1-done rc=0
+2026-11-13T17:56:57Z lane2-done rc=0
+2026-11-13T17:56:57Z lane3-done rc=0
+2026-11-13T17:56:57Z check1 rc=0
+2026-11-13T17:56:57Z check2 rc=0
+2026-11-13T17:56:57Z check3 rc=0
+2026-11-13T17:56:58Z second-recover-refused(rc=1,msg) rc=0
+dirty_after        0
+2026-11-13T17:58:40Z idsmoke rc=0
+commit f00997fa55819bb3291f1c88a07042761a4ddb49 dirty        0
+2026-11-13T17:57:01Z verify-pins rc=0
+2026-11-13T17:57:02Z expect-smoke rc=0
+2026-11-13T17:58:39Z panel rc=0
+2026-11-13T17:58:39Z validity rc=0
+2026-11-13T17:58:40Z record rc=0
+2026-11-13T17:58:40Z bytes-kept rc=0
+2026-11-13T17:58:40Z readout rc=1 expected-refusal "REFUSED validity was not run on the panel" PASS
+2026-11-13T17:58:40Z r4-diagnostics rc=0
+2026-11-13T17:58:40Z neg-expect-smoke rc=1 expected-refusal "the registry says trained on obs v2 but the training manifest says v1" PASS
+dirty_after        0
+ALLDONE
+ALLDONE

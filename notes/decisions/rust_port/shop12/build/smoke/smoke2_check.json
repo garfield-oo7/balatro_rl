@@ -1,0 +1,70 @@
+{
+ "shop12t_s1": {
+  "zips": 3
+ },
+ "shop12c_s1": {
+  "zips": 3
+ },
+ "killed_segment_updates": [
+  4055552
+ ],
+ "records": 41,
+ "updates_twice": 0,
+ "kl_median": 3.9032252971082926e-05,
+ "kl_p90": 8.822156814858317e-05,
+ "ce_first": 3.00989,
+ "ce_last": 1.26598,
+ "heldout_first": {
+  "n": 39,
+  "n_all": 39,
+  "target_all": 0.2564,
+  "kind_all": 0.8462,
+  "play_exact_all": 0.1667,
+  "n_forced": 23,
+  "target_forced": 0.1739,
+  "kind_forced": 0.9565,
+  "play_exact_forced": 0.1739,
+  "n_searched": 16,
+  "target_searched": 0.375,
+  "kind_searched": 0.6875,
+  "play_exact_searched": 0.1429
+ },
+ "heldout_last": {
+  "n": 39,
+  "n_all": 39,
+  "target_all": 0.4872,
+  "kind_all": 0.9231,
+  "play_exact_all": 0.3667,
+  "n_forced": 23,
+  "target_forced": 0.4348,
+  "kind_forced": 0.9565,
+  "play_exact_forced": 0.4348,
+  "n_searched": 16,
+  "target_searched": 0.5625,
+  "kind_searched": 0.875,
+  "play_exact_searched": 0.1429
+ },
+ "calibration": "TEACH_COEF 1.0 (unchanged)",
+ "teacher": [
+  {
+   "dirs": [
+    "runs/shop12_smoke_labels/s1"
+   ],
+   "digest": "f88419ecdd2b0b28837d972c742fa6f974ffb8bde7067c2eb6a191e3b1d92d8c",
+   "coef": 1.0,
+   "steps": 1,
+   "batch": 256,
+   "n_train": 291,
+   "n_heldout": 39,
+   "heldout_rule": "deal % 10 == 9",
+   "kinds": [
+    "forced",
+    "searched"
+   ],
+   "version": 1,
+   "at": 4004352
+  }
+ ],
+ "fails": [],
+ "verdict": "PASS"
+}

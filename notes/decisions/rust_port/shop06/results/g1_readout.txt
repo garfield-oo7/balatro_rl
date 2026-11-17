@@ -1,0 +1,49 @@
+== shop04c_s1 arm A: 300 games
+games ending inside a blind: 296 (lost 296, truncated 0, dead end 0)
+final blind by ante and Boss: n, chips/target median [p25, p75], hands left, discards left, jokers
+  ante 1 S/B   n    3  0.84 [0.77, 0.86]  hands 0.00  discards 1.33  jokers 0.67
+  ante 1 Boss  n    2  0.51 [0.43, 0.58]  hands 0.00  discards 0.00  jokers 2.00
+  ante 2 S/B   n    5  0.69 [0.48, 0.71]  hands 0.00  discards 0.80  jokers 3.20
+  ante 2 Boss  n   10  0.84 [0.65, 0.90]  hands 0.00  discards 1.20  jokers 3.80
+  ante 3 S/B   n    2  0.58 [0.46, 0.69]  hands 0.00  discards 0.00  jokers 3.00
+  ante 3 Boss  n    9  0.56 [0.34, 0.66]  hands 0.00  discards 1.22  jokers 4.78
+  ante 4 S/B   n    7  0.85 [0.68, 0.91]  hands 0.00  discards 0.86  jokers 4.86
+  ante 4 Boss  n   43  0.75 [0.57, 0.89]  hands 0.00  discards 1.33  jokers 4.79
+  ante 5 S/B   n   37  0.86 [0.72, 0.94]  hands 0.00  discards 2.05  jokers 4.92
+  ante 5 Boss  n   64  0.79 [0.54, 0.88]  hands 0.00  discards 1.41  jokers 4.83
+  ante 6 S/B   n   31  0.78 [0.68, 0.92]  hands 0.00  discards 2.42  jokers 4.97
+  ante 6 Boss  n   49  0.79 [0.65, 0.90]  hands 0.00  discards 1.94  jokers 5.04
+  ante 7 S/B   n   10  0.84 [0.78, 0.91]  hands 0.00  discards 2.40  jokers 5.10
+  ante 7 Boss  n   15  0.70 [0.46, 0.78]  hands 0.00  discards 1.53  jokers 5.00
+  ante 8 S/B   n    2  0.90 [0.86, 0.94]  hands 0.00  discards 1.00  jokers 5.00
+  ante 8 Boss  n    7  0.63 [0.32, 0.81]  hands 0.00  discards 1.57  jokers 5.00
+blinds beaten narrowly (chips/target < 1.25, a descriptive cut): 1717 of 4177; below 1 (a joker saved the run): 3
+  narrow: hands left 1.64, discards left 3.31, jokers 3.98, xMult 0.41
+per-ante pass rates (blind rows entered, beaten) and money at shop entry by ante (visits):
+  ante 1: entered 895, beaten 890 (99.4%); $ at shop entry 8.8 over 595 visits
+  ante 2: entered 878, beaten 863 (98.3%); $ at shop entry 13.3 over 878 visits
+  ante 3: entered 836, beaten 825 (98.7%); $ at shop entry 26.6 over 836 visits
+  ante 4: entered 799, beaten 749 (93.7%); $ at shop entry 48.2 over 799 visits
+  ante 5: entered 611, beaten 510 (83.5%); $ at shop entry 68.9 over 611 visits
+  ante 6: entered 316, beaten 236 (74.7%); $ at shop entry 87.8 over 316 visits
+  ante 7: entered 102, beaten 77 (75.5%); $ at shop entry 115.0 over 102 visits
+  ante 8: entered 36, beaten 27 (75.0%); $ at shop entry 134.4 over 36 visits
+wins 4
+played-hand mix by ante (share of hands):
+  ante 1: n 1672  Two Pair 34%, Straight 17%, Pair 14%, Flush 11%, High Card 9%
+  ante 2: n 1373  Two Pair 27%, High Card 23%, Pair 22%, Straight 10%, Flush 6%
+  ante 3: n 1389  High Card 28%, Two Pair 25%, Pair 24%, Straight 9%, Three of a Kind 5%
+  ante 4: n 1779  Pair 26%, Two Pair 26%, High Card 24%, Straight 9%, Full House 5%
+  ante 5: n 1776  Pair 29%, Two Pair 26%, High Card 24%, Straight 8%, Three of a Kind 6%
+  ante 6: n 1028  Pair 37%, High Card 24%, Two Pair 21%, Straight 7%, Three of a Kind 5%
+  ante 7: n 336  Pair 43%, High Card 28%, Two Pair 18%, Three of a Kind 4%, Straight 4%
+  ante 8: n 126  Pair 40%, High Card 37%, Two Pair 13%, Three of a Kind 4%, Straight 3%
+board at blind entry by ante: jokers, xMult, copy (means)
+  ante 1: n 895  jokers 1.32  xMult 0.11  copy 0.00
+  ante 2: n 878  jokers 3.94  xMult 0.35  copy 0.01
+  ante 3: n 836  jokers 4.85  xMult 0.44  copy 0.02
+  ante 4: n 799  jokers 4.96  xMult 0.51  copy 0.02
+  ante 5: n 611  jokers 5.01  xMult 0.59  copy 0.02
+  ante 6: n 316  jokers 5.06  xMult 0.67  copy 0.02
+  ante 7: n 102  jokers 5.05  xMult 0.73  copy 0.00
+  ante 8: n 36  jokers 5.00  xMult 0.89  copy 0.00

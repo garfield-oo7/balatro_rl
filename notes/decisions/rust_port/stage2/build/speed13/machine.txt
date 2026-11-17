@@ -1,0 +1,1 @@
+Linux x86_64, 8 physical cores (16 threads), 14.5 GB total, 9.1 GB available -> 8 workers

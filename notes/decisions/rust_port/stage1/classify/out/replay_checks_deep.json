@@ -1,0 +1,2454 @@
+{
+ "agg": {
+  "tapes": 120,
+  "steps": 3710,
+  "first_table_diffs": [
+   {
+    "tape": "p1_710041_b200_a640.jsonl.gz",
+    "t": 26,
+    "phase": "round_eval",
+    "len_py": 1,
+    "len_rs": 417
+   },
+   {
+    "tape": "p1_710051_b200_a500.jsonl.gz",
+    "t": 20,
+    "phase": "selecting_hand",
+    "len_py": 253,
+    "len_rs": 417
+   },
+   {
+    "tape": "p1_710051_b218_a500.jsonl.gz",
+    "t": 29,
+    "phase": "selecting_hand",
+    "len_py": 252,
+    "len_rs": 452
+   }
+  ],
+  "mismatch": {
+   "rng_after": 2
+  },
+  "obs_steps_differ_before_divergence": 0,
+  "obs_after_divergence": 14,
+  "first_state_divergences": 44,
+  "not_ported": 0,
+  "examples": []
+ },
+ "runs": [
+  {
+   "tape": "p1_710031_b200_a500.jsonl.gz",
+   "steps": 37,
+   "first_table_diff": null,
+   "first_state_divergence": null,
+   "obs_after_divergence": 0,
+   "mismatch": {},
+   "obs_cols": {},
+   "obs_steps_differ": 0,
+   "examples": [],
+   "not_ported": 0
+  },
+  {
+   "tape": "p1_710031_b200_a640.jsonl.gz",
+   "steps": 20,
+   "first_table_diff": null,
+   "first_state_divergence": null,
+   "obs_after_divergence": 0,
+   "mismatch": {},
+   "obs_cols": {},
+   "obs_steps_differ": 0,
+   "examples": [],
+   "not_ported": 0
+  },
+  {
+   "tape": "p1_710031_b218_a500.jsonl.gz",
+   "steps": 47,
+   "first_table_diff": null,
+   "first_state_divergence": {
+    "t": 25,
+    "phase": "pack_opening",
+    "after_action": [
+     "OpenBooster",
+     0
+    ],
+    "paths": {
+     "$.areas.pack_cards[*].costs.cost": [
+      "0 != 1",
+      "0 != 1"
+     ],
+     "$.areas.pack_cards[*].costs.sell_cost": [
+      "0 != 1",
+      "0 != 1"
+     ]
+    }
+   },
+   "obs_after_divergence": 0,
+   "mismatch": {},
+   "obs_cols": {},
+   "obs_steps_differ": 0,
+   "examples": [],
+   "not_ported": 0
+  },
+  {
+   "tape": "p1_710031_b218_a640.jsonl.gz",
+   "steps": 25,
+   "first_table_diff": null,
+   "first_state_divergence": null,
+   "obs_after_divergence": 0,
+   "mismatch": {},
+   "obs_cols": {},
+   "obs_steps_differ": 0,
+   "examples": [],
+   "not_ported": 0
+  },
+  {
+   "tape": "p1_710032_b200_a500.jsonl.gz",
+   "steps": 6,
+   "first_table_diff": null,
+   "first_state_divergence": null,
+   "obs_after_divergence": 0,
+   "mismatch": {},
+   "obs_cols": {},
+   "obs_steps_differ": 0,
+   "examples": [],
+   "not_ported": 0
+  },
+  {
+   "tape": "p1_710032_b200_a640.jsonl.gz",
+   "steps": 33,
+   "first_table_diff": null,
+   "first_state_divergence": {
+    "t": 30,
+    "phase": "selecting_hand",
+    "after_action": [
+     "PlayHand",
+     [
+      0
+     ]
+    ],
+    "paths": {
+     "$.areas.discard[*].base.face_nominal": [
+      "0.0 != 0.3",
+      "0.3 != 0"
+     ],
+     "$.areas.discard[*].base.id": [
+      "4 != 13",
+      "13 != 4"
+     ],
+     "$.areas.discard[*].base.nominal": [
+      "4 != 10",
+      "10 != 4"
+     ],
+     "$.areas.discard[*].base.suit": [
+      "\"Spades\" != \"Diamonds\"",
+      "\"Diamonds\" != \"Spades\""
+     ],
+     "$.areas.discard[*].base.suit_nominal": [
+      "0.04 != 0.01",
+      "0.01 != 0.04"
+     ],
+     "$.areas.discard[*].base.suit_nominal_original": [
+      "0.004 != 0.001",
+      "0.001 != 0.004"
+     ]
+    }
+   },
+   "obs_after_divergence": 0,
+   "mismatch": {},
+   "obs_cols": {},
+   "obs_steps_differ": 0,
+   "examples": [],
+   "not_ported": 0
+  },
+  {
+   "tape": "p1_710032_b218_a500.jsonl.gz",
+   "steps": 28,
+   "first_table_diff": null,
+   "first_state_divergence": {
+    "t": 21,
+    "phase": "selecting_hand",
+    "after_action": [
+     "PlayHand",
+     [
+      2,
+      3
+     ]
+    ],
+    "paths": {
+     "$.areas.discard[*].ability.played_this_ante": [
+      "<missing> != true",
+      "true != <missing>"
+     ],
+     "$.areas.discard[*].base.face_nominal": [
+      "0.0 != 0.4",
+      "0.4 != 0"
+     ],
+     "$.areas.discard[*].base.id": [
+      "5 != 14",
+      "14 != 5"
+     ],
+     "$.areas.discard[*].base.nominal": [
+      "5 != 11",
+      "11 != 5"
+     ],
+     "$.areas.discard[*].base.suit": [
+      "\"Hearts\" != \"Spades\"",
+      "\"Spades\" != \"Hearts\""
+     ],
+     "$.areas.discard[*].base.suit_nominal": [
+      "0.03 != 0.04",
+      "0.04 != 0.03"
+     ]
+    }
+   },
+   "obs_after_divergence": 0,
+   "mismatch": {},
+   "obs_cols": {},
+   "obs_steps_differ": 0,
+   "examples": [],
+   "not_ported": 0
+  },
+  {
+   "tape": "p1_710032_b218_a640.jsonl.gz",
+   "steps": 65,
+   "first_table_diff": null,
+   "first_state_divergence": {
+    "t": 19,
+    "phase": "round_eval",
+    "after_action": [
+     "PlayHand",
+     [
+      1,
+      2,
+      3,
+      4,
+      6
+     ]
+    ],
+    "paths": {
+     "$.areas.deck[*].base.id": [
+      "7 != 9",
+      "9 != 7"
+     ],
+     "$.areas.deck[*].base.nominal": [
+      "7 != 9",
+      "9 != 7"
+     ],
+     "$.areas.deck[*].base.value": [
+      "\"7\" != \"9\"",
+      "\"9\" != \"7\""
+     ],
+     "$.areas.deck[*].front": [
+      "\"H_7\" != \"H_9\"",
+      "\"H_9\" != \"H_7\""
+     ]
+    }
+   },
+   "obs_after_divergence": 0,
+   "mismatch": {},
+   "obs_cols": {},
+   "obs_steps_differ": 0,
+   "examples": [],
+   "not_ported": 0
+  },
+  {
+   "tape": "p1_710033_b200_a500.jsonl.gz",
+   "steps": 43,
+   "first_table_diff": null,
+   "first_state_divergence": {
+    "t": 17,
+    "phase": "shop",
+    "after_action": [
+     "CashOut"
+    ],
+    "paths": {
+     "$.areas.shop_jokers[*].ability.to_do_poker_hand": [
+      "\"Straight Flush\" != \"Four of a Kind\""
+     ]
+    }
+   },
+   "obs_after_divergence": 0,
+   "mismatch": {},
+   "obs_cols": {},
+   "obs_steps_differ": 0,
+   "examples": [],
+   "not_ported": 0
+  },
+  {
+   "tape": "p1_710033_b200_a640.jsonl.gz",
+   "steps": 27,
+   "first_table_diff": null,
+   "first_state_divergence": null,
+   "obs_after_divergence": 0,
+   "mismatch": {},
+   "obs_cols": {},
+   "obs_steps_differ": 0,
+   "examples": [],
+   "not_ported": 0
+  },
+  {
+   "tape": "p1_710033_b218_a500.jsonl.gz",
+   "steps": 58,
+   "first_table_diff": null,
+   "first_state_divergence": {
+    "t": 19,
+    "phase": "shop",
+    "after_action": [
+     "CashOut"
+    ],
+    "paths": {
+     "$.areas.shop_jokers[*].ability.to_do_poker_hand": [
+      "\"Straight Flush\" != \"Four of a Kind\""
+     ]
+    }
+   },
+   "obs_after_divergence": 0,
+   "mismatch": {},
+   "obs_cols": {},
+   "obs_steps_differ": 0,
+   "examples": [],
+   "not_ported": 0
+  },
+  {
+   "tape": "p1_710033_b218_a640.jsonl.gz",
+   "steps": 30,
+   "first_table_diff": null,
+   "first_state_divergence": {
+    "t": 11,
+    "phase": "shop",
+    "after_action": [
+     "CashOut"
+    ],
+    "paths": {
+     "$.areas.shop_jokers[*].ability.to_do_poker_hand": [
+      "\"Straight Flush\" != \"Four of a Kind\""
+     ]
+    }
+   },
+   "obs_after_divergence": 0,
+   "mismatch": {},
+   "obs_cols": {},
+   "obs_steps_differ": 0,
+   "examples": [],
+   "not_ported": 0
+  },
+  {
+   "tape": "p1_710034_b200_a500.jsonl.gz",
+   "steps": 29,
+   "first_table_diff": null,
+   "first_state_divergence": {
+    "t": 20,
+    "phase": "pack_opening",
+    "after_action": [
+     "OpenBooster",
+     0
+    ],
+    "paths": {
+     "$.areas.pack_cards[*].costs.cost": [
+      "0 != 1",
+      "0 != 1"
+     ],
+     "$.areas.pack_cards[*].costs.sell_cost": [
+      "0 != 1",
+      "0 != 1"
+     ]
+    }
+   },
+   "obs_after_divergence": 0,
+   "mismatch": {},
+   "obs_cols": {},
+   "obs_steps_differ": 0,
+   "examples": [],
+   "not_ported": 0
+  },
+  {
+   "tape": "p1_710034_b200_a640.jsonl.gz",
+   "steps": 31,
+   "first_table_diff": null,
+   "first_state_divergence": null,
+   "obs_after_divergence": 0,
+   "mismatch": {},
+   "obs_cols": {},
+   "obs_steps_differ": 0,
+   "examples": [],
+   "not_ported": 0
+  },
+  {
+   "tape": "p1_710034_b218_a500.jsonl.gz",
+   "steps": 41,
+   "first_table_diff": null,
+   "first_state_divergence": null,
+   "obs_after_divergence": 0,
+   "mismatch": {},
+   "obs_cols": {},
+   "obs_steps_differ": 0,
+   "examples": [],
+   "not_ported": 0
+  },
+  {
+   "tape": "p1_710034_b218_a640.jsonl.gz",
+   "steps": 21,
+   "first_table_diff": null,
+   "first_state_divergence": null,
+   "obs_after_divergence": 0,
+   "mismatch": {},
+   "obs_cols": {},
+   "obs_steps_differ": 0,
+   "examples": [],
+   "not_ported": 0
+  },
+  {
+   "tape": "p1_710035_b200_a500.jsonl.gz",
+   "steps": 36,
+   "first_table_diff": null,
+   "first_state_divergence": null,
+   "obs_after_divergence": 0,
+   "mismatch": {},
+   "obs_cols": {},
+   "obs_steps_differ": 0,
+   "examples": [],
+   "not_ported": 0
+  },
+  {
+   "tape": "p1_710035_b200_a640.jsonl.gz",
+   "steps": 8,
+   "first_table_diff": null,
+   "first_state_divergence": null,
+   "obs_after_divergence": 0,
+   "mismatch": {},
+   "obs_cols": {},
+   "obs_steps_differ": 0,
+   "examples": [],
+   "not_ported": 0
+  },
+  {
+   "tape": "p1_710035_b218_a500.jsonl.gz",
+   "steps": 53,
+   "first_table_diff": null,
+   "first_state_divergence": {
+    "t": 21,
+    "phase": "round_eval",
+    "after_action": [
+     "PlayHand",
+     [
+      1,
+      2,
+      3,
+      4,
+      5
+     ]
+    ],
+    "paths": {
+     "$.areas.deck[*].base.id": [
+      "2 != 6",
+      "6 != 2"
+     ],
+     "$.areas.deck[*].base.nominal": [
+      "2 != 6",
+      "6 != 2"
+     ],
+     "$.areas.deck[*].base.suit": [
+      "\"Clubs\" != \"Diamonds\"",
+      "\"Diamonds\" != \"Clubs\""
+     ],
+     "$.areas.deck[*].base.suit_nominal": [
+      "0.02 != 0.01",
+      "0.01 != 0.02"
+     ],
+     "$.areas.deck[*].base.suit_nominal_original": [
+      "0.002 != 0.001",
+      "0.001 != 0.002"
+     ],
+     "$.areas.deck[*].base.value": [
+      "\"2\" != \"6\"",
+      "\"6\" != \"2\""
+     ]
+    }
+   },
+   "obs_after_divergence": 0,
+   "mismatch": {},
+   "obs_cols": {},
+   "obs_steps_differ": 0,
+   "examples": [],
+   "not_ported": 0
+  },
+  {
+   "tape": "p1_710035_b218_a640.jsonl.gz",
+   "steps": 43,
+   "first_table_diff": null,
+   "first_state_divergence": {
+    "t": 14,
+    "phase": "selecting_hand",
+    "after_action": [
+     "PlayHand",
+     [
+      2,
+      3
+     ]
+    ],
+    "paths": {
+     "$.areas.discard[*].base.id": [
+      "4 != 5",
+      "5 != 4"
+     ],
+     "$.areas.discard[*].base.nominal": [
+      "4 != 5",
+      "5 != 4"
+     ],
+     "$.areas.discard[*].base.suit": [
+      "\"Diamonds\" != \"Hearts\"",
+      "\"Hearts\" != \"Diamonds\""
+     ],
+     "$.areas.discard[*].base.suit_nominal": [
+      "0.01 != 0.03",
+      "0.03 != 0.01"
+     ],
+     "$.areas.discard[*].base.suit_nominal_original": [
+      "0.001 != 0.003",
+      "0.003 != 0.001"
+     ],
+     "$.areas.discard[*].base.value": [
+      "\"4\" != \"5\"",
+      "\"5\" != \"4\""
+     ]
+    }
+   },
+   "obs_after_divergence": 2,
+   "mismatch": {},
+   "obs_cols": {},
+   "obs_steps_differ": 0,
+   "examples": [],
+   "not_ported": 0
+  },
+  {
+   "tape": "p1_710036_b200_a500.jsonl.gz",
+   "steps": 8,
+   "first_table_diff": null,
+   "first_state_divergence": null,
+   "obs_after_divergence": 0,
+   "mismatch": {},
+   "obs_cols": {},
+   "obs_steps_differ": 0,
+   "examples": [],
+   "not_ported": 0
+  },
+  {
+   "tape": "p1_710036_b200_a640.jsonl.gz",
+   "steps": 44,
+   "first_table_diff": null,
+   "first_state_divergence": null,
+   "obs_after_divergence": 0,
+   "mismatch": {},
+   "obs_cols": {},
+   "obs_steps_differ": 0,
+   "examples": [],
+   "not_ported": 0
+  },
+  {
+   "tape": "p1_710036_b218_a500.jsonl.gz",
+   "steps": 9,
+   "first_table_diff": null,
+   "first_state_divergence": null,
+   "obs_after_divergence": 0,
+   "mismatch": {},
+   "obs_cols": {},
+   "obs_steps_differ": 0,
+   "examples": [],
+   "not_ported": 0
+  },
+  {
+   "tape": "p1_710036_b218_a640.jsonl.gz",
+   "steps": 21,
+   "first_table_diff": null,
+   "first_state_divergence": null,
+   "obs_after_divergence": 0,
+   "mismatch": {},
+   "obs_cols": {},
+   "obs_steps_differ": 0,
+   "examples": [],
+   "not_ported": 0
+  },
+  {
+   "tape": "p1_710037_b200_a500.jsonl.gz",
+   "steps": 20,
+   "first_table_diff": null,
+   "first_state_divergence": null,
+   "obs_after_divergence": 0,
+   "mismatch": {},
+   "obs_cols": {},
+   "obs_steps_differ": 0,
+   "examples": [],
+   "not_ported": 0
+  },
+  {
+   "tape": "p1_710037_b200_a640.jsonl.gz",
+   "steps": 16,
+   "first_table_diff": null,
+   "first_state_divergence": {
+    "t": 7,
+    "phase": "pack_opening",
+    "after_action": [
+     "OpenBooster",
+     0
+    ],
+    "paths": {
+     "$.areas.pack_cards[*].ability.to_do_poker_hand": [
+      "\"Pair\" != \"Flush\""
+     ]
+    }
+   },
+   "obs_after_divergence": 0,
+   "mismatch": {},
+   "obs_cols": {},
+   "obs_steps_differ": 0,
+   "examples": [],
+   "not_ported": 0
+  },
+  {
+   "tape": "p1_710037_b218_a500.jsonl.gz",
+   "steps": 32,
+   "first_table_diff": null,
+   "first_state_divergence": {
+    "t": 10,
+    "phase": "pack_opening",
+    "after_action": [
+     "OpenBooster",
+     1
+    ],
+    "paths": {
+     "$.areas.pack_cards[*].costs.cost": [
+      "0 != 1",
+      "0 != 1"
+     ],
+     "$.areas.pack_cards[*].costs.sell_cost": [
+      "0 != 1",
+      "0 != 1"
+     ]
+    }
+   },
+   "obs_after_divergence": 0,
+   "mismatch": {},
+   "obs_cols": {},
+   "obs_steps_differ": 0,
+   "examples": [],
+   "not_ported": 0
+  },
+  {
+   "tape": "p1_710037_b218_a640.jsonl.gz",
+   "steps": 44,
+   "first_table_diff": null,
+   "first_state_divergence": null,
+   "obs_after_divergence": 0,
+   "mismatch": {},
+   "obs_cols": {},
+   "obs_steps_differ": 0,
+   "examples": [],
+   "not_ported": 0
+  },
+  {
+   "tape": "p1_710038_b200_a500.jsonl.gz",
+   "steps": 6,
+   "first_table_diff": null,
+   "first_state_divergence": null,
+   "obs_after_divergence": 0,
+   "mismatch": {},
+   "obs_cols": {},
+   "obs_steps_differ": 0,
+   "examples": [],
+   "not_ported": 0
+  },
+  {
+   "tape": "p1_710038_b200_a640.jsonl.gz",
+   "steps": 22,
+   "first_table_diff": null,
+   "first_state_divergence": null,
+   "obs_after_divergence": 0,
+   "mismatch": {},
+   "obs_cols": {},
+   "obs_steps_differ": 0,
+   "examples": [],
+   "not_ported": 0
+  },
+  {
+   "tape": "p1_710038_b218_a500.jsonl.gz",
+   "steps": 33,
+   "first_table_diff": null,
+   "first_state_divergence": null,
+   "obs_after_divergence": 0,
+   "mismatch": {},
+   "obs_cols": {},
+   "obs_steps_differ": 0,
+   "examples": [],
+   "not_ported": 0
+  },
+  {
+   "tape": "p1_710038_b218_a640.jsonl.gz",
+   "steps": 6,
+   "first_table_diff": null,
+   "first_state_divergence": null,
+   "obs_after_divergence": 0,
+   "mismatch": {},
+   "obs_cols": {},
+   "obs_steps_differ": 0,
+   "examples": [],
+   "not_ported": 0
+  },
+  {
+   "tape": "p1_710039_b200_a500.jsonl.gz",
+   "steps": 40,
+   "first_table_diff": null,
+   "first_state_divergence": {
+    "t": 12,
+    "phase": "selecting_hand",
+    "after_action": [
+     "PlayHand",
+     [
+      1,
+      2,
+      4,
+      5,
+      6
+     ]
+    ],
+    "paths": {
+     "$.areas.discard[*].base.face_nominal": [
+      "0.0 != 0.3",
+      "0.3 != 0"
+     ],
+     "$.areas.discard[*].base.id": [
+      "9 != 13",
+      "13 != 9"
+     ],
+     "$.areas.discard[*].base.nominal": [
+      "9 != 10",
+      "10 != 9"
+     ],
+     "$.areas.discard[*].base.suit": [
+      "\"Clubs\" != \"Hearts\"",
+      "\"Hearts\" != \"Clubs\""
+     ],
+     "$.areas.discard[*].base.suit_nominal": [
+      "0.02 != 0.03",
+      "0.03 != 0.02"
+     ],
+     "$.areas.discard[*].base.suit_nominal_original": [
+      "0.002 != 0.003",
+      "0.003 != 0.002"
+     ]
+    }
+   },
+   "obs_after_divergence": 0,
+   "mismatch": {},
+   "obs_cols": {},
+   "obs_steps_differ": 0,
+   "examples": [],
+   "not_ported": 0
+  },
+  {
+   "tape": "p1_710039_b200_a640.jsonl.gz",
+   "steps": 45,
+   "first_table_diff": null,
+   "first_state_divergence": {
+    "t": 23,
+    "phase": "selecting_hand",
+    "after_action": [
+     "PlayHand",
+     [
+      0,
+      1,
+      2
+     ]
+    ],
+    "paths": {
+     "$.areas.discard[*].base.face_nominal": [
+      "0.0 != 0.2",
+      "0.2 != 0"
+     ],
+     "$.areas.discard[*].base.id": [
+      "5 != 12",
+      "12 != 5"
+     ],
+     "$.areas.discard[*].base.nominal": [
+      "5 != 10",
+      "10 != 5"
+     ],
+     "$.areas.discard[*].base.value": [
+      "\"5\" != \"Queen\"",
+      "\"Queen\" != \"5\""
+     ],
+     "$.areas.discard[*].front": [
+      "\"D_5\" != \"D_Q\"",
+      "\"D_Q\" != \"D_5\""
+     ]
+    }
+   },
+   "obs_after_divergence": 0,
+   "mismatch": {},
+   "obs_cols": {},
+   "obs_steps_differ": 0,
+   "examples": [],
+   "not_ported": 0
+  },
+  {
+   "tape": "p1_710039_b218_a500.jsonl.gz",
+   "steps": 42,
+   "first_table_diff": null,
+   "first_state_divergence": {
+    "t": 22,
+    "phase": "selecting_hand",
+    "after_action": [
+     "PlayHand",
+     [
+      1,
+      2,
+      3
+     ]
+    ],
+    "paths": {
+     "$.areas.discard[*].ability.played_this_ante": [
+      "<missing> != true",
+      "true != <missing>"
+     ],
+     "$.areas.discard[*].base.face_nominal": [
+      "0.0 != 0.1",
+      "0.1 != 0"
+     ],
+     "$.areas.discard[*].base.id": [
+      "10 != 11",
+      "11 != 10"
+     ],
+     "$.areas.discard[*].base.suit": [
+      "\"Clubs\" != \"Diamonds\"",
+      "\"Diamonds\" != \"Clubs\""
+     ],
+     "$.areas.discard[*].base.suit_nominal": [
+      "0.02 != 0.01",
+      "0.01 != 0.02"
+     ],
+     "$.areas.discard[*].base.suit_nominal_original": [
+      "0.002 != 0.001",
+      "0.001 != 0.002"
+     ]
+    }
+   },
+   "obs_after_divergence": 0,
+   "mismatch": {},
+   "obs_cols": {},
+   "obs_steps_differ": 0,
+   "examples": [],
+   "not_ported": 0
+  },
+  {
+   "tape": "p1_710039_b218_a640.jsonl.gz",
+   "steps": 34,
+   "first_table_diff": null,
+   "first_state_divergence": {
+    "t": 16,
+    "phase": "pack_opening",
+    "after_action": [
+     "OpenBooster",
+     1
+    ],
+    "paths": {
+     "$.areas.pack_cards[*].costs.cost": [
+      "0 != 1",
+      "0 != 1"
+     ],
+     "$.areas.pack_cards[*].costs.sell_cost": [
+      "0 != 1",
+      "0 != 1"
+     ]
+    }
+   },
+   "obs_after_divergence": 0,
+   "mismatch": {},
+   "obs_cols": {},
+   "obs_steps_differ": 0,
+   "examples": [],
+   "not_ported": 0
+  },
+  {
+   "tape": "p1_710040_b200_a500.jsonl.gz",
+   "steps": 7,
+   "first_table_diff": null,
+   "first_state_divergence": null,
+   "obs_after_divergence": 0,
+   "mismatch": {},
+   "obs_cols": {},
+   "obs_steps_differ": 0,
+   "examples": [],
+   "not_ported": 0
+  },
+  {
+   "tape": "p1_710040_b200_a640.jsonl.gz",
+   "steps": 45,
+   "first_table_diff": null,
+   "first_state_divergence": null,
+   "obs_after_divergence": 0,
+   "mismatch": {},
+   "obs_cols": {},
+   "obs_steps_differ": 0,
+   "examples": [],
+   "not_ported": 0
+  },
+  {
+   "tape": "p1_710040_b218_a500.jsonl.gz",
+   "steps": 44,
+   "first_table_diff": null,
+   "first_state_divergence": null,
+   "obs_after_divergence": 0,
+   "mismatch": {},
+   "obs_cols": {},
+   "obs_steps_differ": 0,
+   "examples": [],
+   "not_ported": 0
+  },
+  {
+   "tape": "p1_710040_b218_a640.jsonl.gz",
+   "steps": 21,
+   "first_table_diff": null,
+   "first_state_divergence": null,
+   "obs_after_divergence": 0,
+   "mismatch": {},
+   "obs_cols": {},
+   "obs_steps_differ": 0,
+   "examples": [],
+   "not_ported": 0
+  },
+  {
+   "tape": "p1_710041_b200_a500.jsonl.gz",
+   "steps": 32,
+   "first_table_diff": null,
+   "first_state_divergence": null,
+   "obs_after_divergence": 0,
+   "mismatch": {},
+   "obs_cols": {},
+   "obs_steps_differ": 0,
+   "examples": [],
+   "not_ported": 0
+  },
+  {
+   "tape": "p1_710041_b200_a640.jsonl.gz",
+   "steps": 26,
+   "first_table_diff": {
+    "t": 26,
+    "phase": "round_eval",
+    "len_py": 1,
+    "len_rs": 417
+   },
+   "first_state_divergence": {
+    "t": 21,
+    "phase": "selecting_hand",
+    "after_action": [
+     "SelectBlind"
+    ],
+    "paths": {
+     "$.areas.deck[*].ability.bonus": [
+      "50 != 0",
+      "0 != 50"
+     ],
+     "$.areas.deck[*].ability.played_this_ante": [
+      "<missing> != true",
+      "true != <missing>"
+     ],
+     "$.areas.deck[*].base.face_nominal": [
+      "0.2 != 0",
+      "0.0 != 0.2"
+     ],
+     "$.areas.deck[*].base.id": [
+      "12 != 2",
+      "10 != 4"
+     ],
+     "$.areas.deck[*].base.nominal": [
+      "10 != 2",
+      "10 != 4"
+     ],
+     "$.areas.deck[*].base.suit": [
+      "\"Spades\" != \"Diamonds\"",
+      "\"Clubs\" != \"Hearts\""
+     ]
+    }
+   },
+   "obs_after_divergence": 5,
+   "mismatch": {
+    "rng_after": 1
+   },
+   "obs_cols": {},
+   "obs_steps_differ": 0,
+   "examples": [],
+   "not_ported": 0
+  },
+  {
+   "tape": "p1_710041_b218_a500.jsonl.gz",
+   "steps": 9,
+   "first_table_diff": null,
+   "first_state_divergence": null,
+   "obs_after_divergence": 0,
+   "mismatch": {},
+   "obs_cols": {},
+   "obs_steps_differ": 0,
+   "examples": [],
+   "not_ported": 0
+  },
+  {
+   "tape": "p1_710041_b218_a640.jsonl.gz",
+   "steps": 104,
+   "first_table_diff": null,
+   "first_state_divergence": {
+    "t": 22,
+    "phase": "shop",
+    "after_action": [
+     "PickPackCard",
+     0,
+     [
+      2,
+      3,
+      4
+     ]
+    ],
+    "paths": {
+     "$.areas.deck[*].base.suit_nominal_original": [
+      "0.001 != 0.004",
+      "0.001 != 0.002"
+     ]
+    }
+   },
+   "obs_after_divergence": 3,
+   "mismatch": {},
+   "obs_cols": {},
+   "obs_steps_differ": 0,
+   "examples": [],
+   "not_ported": 0
+  },
+  {
+   "tape": "p1_710042_b200_a500.jsonl.gz",
+   "steps": 83,
+   "first_table_diff": null,
+   "first_state_divergence": {
+    "t": 10,
+    "phase": "pack_opening",
+    "after_action": [
+     "OpenBooster",
+     1
+    ],
+    "paths": {
+     "$.areas.pack_cards[*].costs.cost": [
+      "0 != 1",
+      "0 != 1"
+     ],
+     "$.areas.pack_cards[*].costs.sell_cost": [
+      "0 != 1",
+      "0 != 1"
+     ]
+    }
+   },
+   "obs_after_divergence": 0,
+   "mismatch": {},
+   "obs_cols": {},
+   "obs_steps_differ": 0,
+   "examples": [],
+   "not_ported": 0
+  },
+  {
+   "tape": "p1_710042_b200_a640.jsonl.gz",
+   "steps": 6,
+   "first_table_diff": null,
+   "first_state_divergence": null,
+   "obs_after_divergence": 0,
+   "mismatch": {},
+   "obs_cols": {},
+   "obs_steps_differ": 0,
+   "examples": [],
+   "not_ported": 0
+  },
+  {
+   "tape": "p1_710042_b218_a500.jsonl.gz",
+   "steps": 8,
+   "first_table_diff": null,
+   "first_state_divergence": null,
+   "obs_after_divergence": 0,
+   "mismatch": {},
+   "obs_cols": {},
+   "obs_steps_differ": 0,
+   "examples": [],
+   "not_ported": 0
+  },
+  {
+   "tape": "p1_710042_b218_a640.jsonl.gz",
+   "steps": 18,
+   "first_table_diff": null,
+   "first_state_divergence": null,
+   "obs_after_divergence": 0,
+   "mismatch": {},
+   "obs_cols": {},
+   "obs_steps_differ": 0,
+   "examples": [],
+   "not_ported": 0
+  },
+  {
+   "tape": "p1_710043_b200_a500.jsonl.gz",
+   "steps": 41,
+   "first_table_diff": null,
+   "first_state_divergence": {
+    "t": 1,
+    "phase": "blind_select",
+    "after_action": [
+     "SkipBlind"
+    ],
+    "paths": {
+     "$.round_resets.boss_rerolled": [
+      "false != true"
+     ]
+    }
+   },
+   "obs_after_divergence": 0,
+   "mismatch": {},
+   "obs_cols": {},
+   "obs_steps_differ": 0,
+   "examples": [],
+   "not_ported": 0
+  },
+  {
+   "tape": "p1_710043_b200_a640.jsonl.gz",
+   "steps": 24,
+   "first_table_diff": null,
+   "first_state_divergence": {
+    "t": 16,
+    "phase": "shop",
+    "after_action": [
+     "CashOut"
+    ],
+    "paths": {
+     "$.areas.shop_jokers[*].ability.to_do_poker_hand": [
+      "\"Four of a Kind\" != \"Three of a Kind\""
+     ]
+    }
+   },
+   "obs_after_divergence": 0,
+   "mismatch": {},
+   "obs_cols": {},
+   "obs_steps_differ": 0,
+   "examples": [],
+   "not_ported": 0
+  },
+  {
+   "tape": "p1_710043_b218_a500.jsonl.gz",
+   "steps": 61,
+   "first_table_diff": null,
+   "first_state_divergence": {
+    "t": 20,
+    "phase": "selecting_hand",
+    "after_action": [
+     "UseConsumable",
+     1,
+     [
+      0,
+      3,
+      4
+     ]
+    ],
+    "paths": {
+     "$.areas.hand[*].base.suit_nominal_original": [
+      "0.004 != 0.002",
+      "0.004 != 0.002"
+     ]
+    }
+   },
+   "obs_after_divergence": 3,
+   "mismatch": {},
+   "obs_cols": {},
+   "obs_steps_differ": 0,
+   "examples": [],
+   "not_ported": 0
+  },
+  {
+   "tape": "p1_710043_b218_a640.jsonl.gz",
+   "steps": 23,
+   "first_table_diff": null,
+   "first_state_divergence": null,
+   "obs_after_divergence": 0,
+   "mismatch": {},
+   "obs_cols": {},
+   "obs_steps_differ": 0,
+   "examples": [],
+   "not_ported": 0
+  },
+  {
+   "tape": "p1_710044_b200_a500.jsonl.gz",
+   "steps": 22,
+   "first_table_diff": null,
+   "first_state_divergence": null,
+   "obs_after_divergence": 0,
+   "mismatch": {},
+   "obs_cols": {},
+   "obs_steps_differ": 0,
+   "examples": [],
+   "not_ported": 0
+  },
+  {
+   "tape": "p1_710044_b200_a640.jsonl.gz",
+   "steps": 8,
+   "first_table_diff": null,
+   "first_state_divergence": null,
+   "obs_after_divergence": 0,
+   "mismatch": {},
+   "obs_cols": {},
+   "obs_steps_differ": 0,
+   "examples": [],
+   "not_ported": 0
+  },
+  {
+   "tape": "p1_710044_b218_a500.jsonl.gz",
+   "steps": 42,
+   "first_table_diff": null,
+   "first_state_divergence": {
+    "t": 27,
+    "phase": "shop",
+    "after_action": [
+     "PickPackCard",
+     0,
+     [
+      0,
+      3
+     ]
+    ],
+    "paths": {
+     "$.areas.deck[*].base.suit_nominal_original": [
+      "0.001 != 0.003"
+     ]
+    }
+   },
+   "obs_after_divergence": 0,
+   "mismatch": {},
+   "obs_cols": {},
+   "obs_steps_differ": 0,
+   "examples": [],
+   "not_ported": 0
+  },
+  {
+   "tape": "p1_710044_b218_a640.jsonl.gz",
+   "steps": 53,
+   "first_table_diff": null,
+   "first_state_divergence": {
+    "t": 43,
+    "phase": "shop",
+    "after_action": [
+     "PickPackCard",
+     0,
+     [
+      4,
+      5
+     ]
+    ],
+    "paths": {
+     "$.areas.deck[*].base.suit_nominal_original": [
+      "0.001 != 0.003",
+      "0.001 != 0.004"
+     ]
+    }
+   },
+   "obs_after_divergence": 0,
+   "mismatch": {},
+   "obs_cols": {},
+   "obs_steps_differ": 0,
+   "examples": [],
+   "not_ported": 0
+  },
+  {
+   "tape": "p1_710045_b200_a500.jsonl.gz",
+   "steps": 6,
+   "first_table_diff": null,
+   "first_state_divergence": null,
+   "obs_after_divergence": 0,
+   "mismatch": {},
+   "obs_cols": {},
+   "obs_steps_differ": 0,
+   "examples": [],
+   "not_ported": 0
+  },
+  {
+   "tape": "p1_710045_b200_a640.jsonl.gz",
+   "steps": 39,
+   "first_table_diff": null,
+   "first_state_divergence": null,
+   "obs_after_divergence": 0,
+   "mismatch": {},
+   "obs_cols": {},
+   "obs_steps_differ": 0,
+   "examples": [],
+   "not_ported": 0
+  },
+  {
+   "tape": "p1_710045_b218_a500.jsonl.gz",
+   "steps": 25,
+   "first_table_diff": null,
+   "first_state_divergence": null,
+   "obs_after_divergence": 0,
+   "mismatch": {},
+   "obs_cols": {},
+   "obs_steps_differ": 0,
+   "examples": [],
+   "not_ported": 0
+  },
+  {
+   "tape": "p1_710045_b218_a640.jsonl.gz",
+   "steps": 42,
+   "first_table_diff": null,
+   "first_state_divergence": null,
+   "obs_after_divergence": 0,
+   "mismatch": {},
+   "obs_cols": {},
+   "obs_steps_differ": 0,
+   "examples": [],
+   "not_ported": 0
+  },
+  {
+   "tape": "p1_710046_b200_a500.jsonl.gz",
+   "steps": 40,
+   "first_table_diff": null,
+   "first_state_divergence": null,
+   "obs_after_divergence": 0,
+   "mismatch": {},
+   "obs_cols": {},
+   "obs_steps_differ": 0,
+   "examples": [],
+   "not_ported": 0
+  },
+  {
+   "tape": "p1_710046_b200_a640.jsonl.gz",
+   "steps": 41,
+   "first_table_diff": null,
+   "first_state_divergence": null,
+   "obs_after_divergence": 0,
+   "mismatch": {},
+   "obs_cols": {},
+   "obs_steps_differ": 0,
+   "examples": [],
+   "not_ported": 0
+  },
+  {
+   "tape": "p1_710046_b218_a500.jsonl.gz",
+   "steps": 6,
+   "first_table_diff": null,
+   "first_state_divergence": null,
+   "obs_after_divergence": 0,
+   "mismatch": {},
+   "obs_cols": {},
+   "obs_steps_differ": 0,
+   "examples": [],
+   "not_ported": 0
+  },
+  {
+   "tape": "p1_710046_b218_a640.jsonl.gz",
+   "steps": 50,
+   "first_table_diff": null,
+   "first_state_divergence": null,
+   "obs_after_divergence": 0,
+   "mismatch": {},
+   "obs_cols": {},
+   "obs_steps_differ": 0,
+   "examples": [],
+   "not_ported": 0
+  },
+  {
+   "tape": "p1_710047_b200_a500.jsonl.gz",
+   "steps": 40,
+   "first_table_diff": null,
+   "first_state_divergence": {
+    "t": 31,
+    "phase": "pack_opening",
+    "after_action": [
+     "SkipBlind"
+    ],
+    "paths": {
+     "$.areas.pack_cards[*].costs.cost": [
+      "0 != 1",
+      "0 != 1"
+     ],
+     "$.areas.pack_cards[*].costs.sell_cost": [
+      "0 != 1",
+      "0 != 1"
+     ]
+    }
+   },
+   "obs_after_divergence": 0,
+   "mismatch": {},
+   "obs_cols": {},
+   "obs_steps_differ": 0,
+   "examples": [],
+   "not_ported": 0
+  },
+  {
+   "tape": "p1_710047_b200_a640.jsonl.gz",
+   "steps": 104,
+   "first_table_diff": null,
+   "first_state_divergence": {
+    "t": 26,
+    "phase": "pack_opening",
+    "after_action": [
+     "OpenBooster",
+     0
+    ],
+    "paths": {
+     "$.areas.pack_cards[*].costs.cost": [
+      "0 != 1",
+      "0 != 1"
+     ],
+     "$.areas.pack_cards[*].costs.sell_cost": [
+      "0 != 1",
+      "0 != 1"
+     ]
+    }
+   },
+   "obs_after_divergence": 0,
+   "mismatch": {},
+   "obs_cols": {},
+   "obs_steps_differ": 0,
+   "examples": [],
+   "not_ported": 0
+  },
+  {
+   "tape": "p1_710047_b218_a500.jsonl.gz",
+   "steps": 24,
+   "first_table_diff": null,
+   "first_state_divergence": {
+    "t": 1,
+    "phase": "blind_select",
+    "after_action": [
+     "SkipBlind"
+    ],
+    "paths": {
+     "$.round_resets.boss_rerolled": [
+      "false != true"
+     ]
+    }
+   },
+   "obs_after_divergence": 0,
+   "mismatch": {},
+   "obs_cols": {},
+   "obs_steps_differ": 0,
+   "examples": [],
+   "not_ported": 0
+  },
+  {
+   "tape": "p1_710047_b218_a640.jsonl.gz",
+   "steps": 36,
+   "first_table_diff": null,
+   "first_state_divergence": null,
+   "obs_after_divergence": 0,
+   "mismatch": {},
+   "obs_cols": {},
+   "obs_steps_differ": 0,
+   "examples": [],
+   "not_ported": 0
+  },
+  {
+   "tape": "p1_710048_b200_a500.jsonl.gz",
+   "steps": 19,
+   "first_table_diff": null,
+   "first_state_divergence": null,
+   "obs_after_divergence": 0,
+   "mismatch": {},
+   "obs_cols": {},
+   "obs_steps_differ": 0,
+   "examples": [],
+   "not_ported": 0
+  },
+  {
+   "tape": "p1_710048_b200_a640.jsonl.gz",
+   "steps": 36,
+   "first_table_diff": null,
+   "first_state_divergence": null,
+   "obs_after_divergence": 0,
+   "mismatch": {},
+   "obs_cols": {},
+   "obs_steps_differ": 0,
+   "examples": [],
+   "not_ported": 0
+  },
+  {
+   "tape": "p1_710048_b218_a500.jsonl.gz",
+   "steps": 47,
+   "first_table_diff": null,
+   "first_state_divergence": null,
+   "obs_after_divergence": 0,
+   "mismatch": {},
+   "obs_cols": {},
+   "obs_steps_differ": 0,
+   "examples": [],
+   "not_ported": 0
+  },
+  {
+   "tape": "p1_710048_b218_a640.jsonl.gz",
+   "steps": 34,
+   "first_table_diff": null,
+   "first_state_divergence": null,
+   "obs_after_divergence": 0,
+   "mismatch": {},
+   "obs_cols": {},
+   "obs_steps_differ": 0,
+   "examples": [],
+   "not_ported": 0
+  },
+  {
+   "tape": "p1_710049_b200_a500.jsonl.gz",
+   "steps": 51,
+   "first_table_diff": null,
+   "first_state_divergence": {
+    "t": 21,
+    "phase": "selecting_hand",
+    "after_action": [
+     "PlayHand",
+     [
+      0,
+      4,
+      5,
+      6,
+      7
+     ]
+    ],
+    "paths": {
+     "$.areas.discard[*].ability.played_this_ante": [
+      "<missing> != true",
+      "true != <missing>"
+     ],
+     "$.areas.discard[*].base.face_nominal": [
+      "0.0 != 0.4",
+      "0.4 != 0"
+     ],
+     "$.areas.discard[*].base.id": [
+      "7 != 14",
+      "14 != 7"
+     ],
+     "$.areas.discard[*].base.nominal": [
+      "7 != 11",
+      "11 != 7"
+     ],
+     "$.areas.discard[*].base.suit": [
+      "\"Hearts\" != \"Clubs\"",
+      "\"Clubs\" != \"Hearts\""
+     ],
+     "$.areas.discard[*].base.suit_nominal": [
+      "0.03 != 0.02",
+      "0.02 != 0.03"
+     ]
+    }
+   },
+   "obs_after_divergence": 0,
+   "mismatch": {},
+   "obs_cols": {},
+   "obs_steps_differ": 0,
+   "examples": [],
+   "not_ported": 0
+  },
+  {
+   "tape": "p1_710049_b200_a640.jsonl.gz",
+   "steps": 24,
+   "first_table_diff": null,
+   "first_state_divergence": null,
+   "obs_after_divergence": 0,
+   "mismatch": {},
+   "obs_cols": {},
+   "obs_steps_differ": 0,
+   "examples": [],
+   "not_ported": 0
+  },
+  {
+   "tape": "p1_710049_b218_a500.jsonl.gz",
+   "steps": 7,
+   "first_table_diff": null,
+   "first_state_divergence": null,
+   "obs_after_divergence": 0,
+   "mismatch": {},
+   "obs_cols": {},
+   "obs_steps_differ": 0,
+   "examples": [],
+   "not_ported": 0
+  },
+  {
+   "tape": "p1_710049_b218_a640.jsonl.gz",
+   "steps": 31,
+   "first_table_diff": null,
+   "first_state_divergence": {
+    "t": 24,
+    "phase": "selecting_hand",
+    "after_action": [
+     "PlayHand",
+     [
+      0,
+      3,
+      4,
+      5,
+      7
+     ]
+    ],
+    "paths": {
+     "$.areas.discard[*].ability.played_this_ante": [
+      "true != <missing>",
+      "<missing> != true"
+     ],
+     "$.areas.discard[*].base.face_nominal": [
+      "0.0 != 0.3",
+      "0.3 != 0"
+     ],
+     "$.areas.discard[*].base.id": [
+      "9 != 13",
+      "13 != 9"
+     ],
+     "$.areas.discard[*].base.nominal": [
+      "9 != 10",
+      "10 != 9"
+     ],
+     "$.areas.discard[*].base.suit": [
+      "\"Spades\" != \"Hearts\"",
+      "\"Hearts\" != \"Spades\""
+     ],
+     "$.areas.discard[*].base.suit_nominal": [
+      "0.04 != 0.03",
+      "0.03 != 0.04"
+     ]
+    }
+   },
+   "obs_after_divergence": 0,
+   "mismatch": {},
+   "obs_cols": {},
+   "obs_steps_differ": 0,
+   "examples": [],
+   "not_ported": 0
+  },
+  {
+   "tape": "p1_710050_b200_a500.jsonl.gz",
+   "steps": 42,
+   "first_table_diff": null,
+   "first_state_divergence": {
+    "t": 16,
+    "phase": "shop",
+    "after_action": [
+     "CashOut"
+    ],
+    "paths": {
+     "$.areas.shop_jokers[*].ability.to_do_poker_hand": [
+      "\"Full House\" != \"Two Pair\""
+     ]
+    }
+   },
+   "obs_after_divergence": 0,
+   "mismatch": {},
+   "obs_cols": {},
+   "obs_steps_differ": 0,
+   "examples": [],
+   "not_ported": 0
+  },
+  {
+   "tape": "p1_710050_b200_a640.jsonl.gz",
+   "steps": 30,
+   "first_table_diff": null,
+   "first_state_divergence": {
+    "t": 19,
+    "phase": "shop",
+    "after_action": [
+     "CashOut"
+    ],
+    "paths": {
+     "$.areas.shop_jokers[*].ability.to_do_poker_hand": [
+      "\"Full House\" != \"Two Pair\""
+     ]
+    }
+   },
+   "obs_after_divergence": 0,
+   "mismatch": {},
+   "obs_cols": {},
+   "obs_steps_differ": 0,
+   "examples": [],
+   "not_ported": 0
+  },
+  {
+   "tape": "p1_710050_b218_a500.jsonl.gz",
+   "steps": 43,
+   "first_table_diff": null,
+   "first_state_divergence": {
+    "t": 19,
+    "phase": "shop",
+    "after_action": [
+     "CashOut"
+    ],
+    "paths": {
+     "$.areas.shop_jokers[*].ability.to_do_poker_hand": [
+      "\"Full House\" != \"Two Pair\""
+     ]
+    }
+   },
+   "obs_after_divergence": 0,
+   "mismatch": {},
+   "obs_cols": {},
+   "obs_steps_differ": 0,
+   "examples": [],
+   "not_ported": 0
+  },
+  {
+   "tape": "p1_710050_b218_a640.jsonl.gz",
+   "steps": 34,
+   "first_table_diff": null,
+   "first_state_divergence": {
+    "t": 20,
+    "phase": "shop",
+    "after_action": [
+     "CashOut"
+    ],
+    "paths": {
+     "$.areas.shop_jokers[*].ability.to_do_poker_hand": [
+      "\"Full House\" != \"Two Pair\""
+     ]
+    }
+   },
+   "obs_after_divergence": 0,
+   "mismatch": {},
+   "obs_cols": {},
+   "obs_steps_differ": 0,
+   "examples": [],
+   "not_ported": 0
+  },
+  {
+   "tape": "p1_710051_b200_a500.jsonl.gz",
+   "steps": 20,
+   "first_table_diff": {
+    "t": 20,
+    "phase": "selecting_hand",
+    "len_py": 253,
+    "len_rs": 417
+   },
+   "first_state_divergence": null,
+   "obs_after_divergence": 0,
+   "mismatch": {
+    "rng_after": 1
+   },
+   "obs_cols": {},
+   "obs_steps_differ": 0,
+   "examples": [],
+   "not_ported": 0
+  },
+  {
+   "tape": "p1_710051_b200_a640.jsonl.gz",
+   "steps": 24,
+   "first_table_diff": null,
+   "first_state_divergence": null,
+   "obs_after_divergence": 0,
+   "mismatch": {},
+   "obs_cols": {},
+   "obs_steps_differ": 0,
+   "examples": [],
+   "not_ported": 0
+  },
+  {
+   "tape": "p1_710051_b218_a500.jsonl.gz",
+   "steps": 29,
+   "first_table_diff": {
+    "t": 29,
+    "phase": "selecting_hand",
+    "len_py": 252,
+    "len_rs": 452
+   },
+   "first_state_divergence": null,
+   "obs_after_divergence": 0,
+   "mismatch": {},
+   "obs_cols": {},
+   "obs_steps_differ": 0,
+   "examples": [],
+   "not_ported": 0
+  },
+  {
+   "tape": "p1_710051_b218_a640.jsonl.gz",
+   "steps": 43,
+   "first_table_diff": null,
+   "first_state_divergence": {
+    "t": 27,
+    "phase": "selecting_hand",
+    "after_action": [
+     "PlayHand",
+     [
+      2,
+      3,
+      4,
+      5,
+      6
+     ]
+    ],
+    "paths": {
+     "$.areas.discard[*].ability.played_this_ante": [
+      "<missing> != true",
+      "true != <missing>"
+     ],
+     "$.areas.discard[*].base.id": [
+      "3 != 9",
+      "9 != 3"
+     ],
+     "$.areas.discard[*].base.nominal": [
+      "3 != 9",
+      "9 != 3"
+     ],
+     "$.areas.discard[*].base.suit": [
+      "\"Diamonds\" != \"Clubs\"",
+      "\"Clubs\" != \"Diamonds\""
+     ],
+     "$.areas.discard[*].base.suit_nominal": [
+      "0.01 != 0.02",
+      "0.02 != 0.01"
+     ],
+     "$.areas.discard[*].base.suit_nominal_original": [
+      "0.001 != 0.002",
+      "0.002 != 0.001"
+     ]
+    }
+   },
+   "obs_after_divergence": 0,
+   "mismatch": {},
+   "obs_cols": {},
+   "obs_steps_differ": 0,
+   "examples": [],
+   "not_ported": 0
+  },
+  {
+   "tape": "p1_710052_b200_a500.jsonl.gz",
+   "steps": 22,
+   "first_table_diff": null,
+   "first_state_divergence": null,
+   "obs_after_divergence": 0,
+   "mismatch": {},
+   "obs_cols": {},
+   "obs_steps_differ": 0,
+   "examples": [],
+   "not_ported": 0
+  },
+  {
+   "tape": "p1_710052_b200_a640.jsonl.gz",
+   "steps": 24,
+   "first_table_diff": null,
+   "first_state_divergence": null,
+   "obs_after_divergence": 0,
+   "mismatch": {},
+   "obs_cols": {},
+   "obs_steps_differ": 0,
+   "examples": [],
+   "not_ported": 0
+  },
+  {
+   "tape": "p1_710052_b218_a500.jsonl.gz",
+   "steps": 31,
+   "first_table_diff": null,
+   "first_state_divergence": null,
+   "obs_after_divergence": 0,
+   "mismatch": {},
+   "obs_cols": {},
+   "obs_steps_differ": 0,
+   "examples": [],
+   "not_ported": 0
+  },
+  {
+   "tape": "p1_710052_b218_a640.jsonl.gz",
+   "steps": 8,
+   "first_table_diff": null,
+   "first_state_divergence": null,
+   "obs_after_divergence": 0,
+   "mismatch": {},
+   "obs_cols": {},
+   "obs_steps_differ": 0,
+   "examples": [],
+   "not_ported": 0
+  },
+  {
+   "tape": "p1_710053_b200_a500.jsonl.gz",
+   "steps": 7,
+   "first_table_diff": null,
+   "first_state_divergence": null,
+   "obs_after_divergence": 0,
+   "mismatch": {},
+   "obs_cols": {},
+   "obs_steps_differ": 0,
+   "examples": [],
+   "not_ported": 0
+  },
+  {
+   "tape": "p1_710053_b200_a640.jsonl.gz",
+   "steps": 23,
+   "first_table_diff": null,
+   "first_state_divergence": null,
+   "obs_after_divergence": 0,
+   "mismatch": {},
+   "obs_cols": {},
+   "obs_steps_differ": 0,
+   "examples": [],
+   "not_ported": 0
+  },
+  {
+   "tape": "p1_710053_b218_a500.jsonl.gz",
+   "steps": 33,
+   "first_table_diff": null,
+   "first_state_divergence": {
+    "t": 1,
+    "phase": "blind_select",
+    "after_action": [
+     "SkipBlind"
+    ],
+    "paths": {
+     "$.round_resets.boss_rerolled": [
+      "false != true"
+     ]
+    }
+   },
+   "obs_after_divergence": 0,
+   "mismatch": {},
+   "obs_cols": {},
+   "obs_steps_differ": 0,
+   "examples": [],
+   "not_ported": 0
+  },
+  {
+   "tape": "p1_710053_b218_a640.jsonl.gz",
+   "steps": 44,
+   "first_table_diff": null,
+   "first_state_divergence": {
+    "t": 25,
+    "phase": "pack_opening",
+    "after_action": [
+     "OpenBooster",
+     1
+    ],
+    "paths": {
+     "$.areas.pack_cards[*].costs.cost": [
+      "0 != 3",
+      "0 != 1"
+     ],
+     "$.areas.pack_cards[*].costs.extra_cost": [
+      "0 != 2"
+     ],
+     "$.areas.pack_cards[*].costs.sell_cost": [
+      "0 != 1",
+      "0 != 1"
+     ]
+    }
+   },
+   "obs_after_divergence": 0,
+   "mismatch": {},
+   "obs_cols": {},
+   "obs_steps_differ": 0,
+   "examples": [],
+   "not_ported": 0
+  },
+  {
+   "tape": "p1_710054_b200_a500.jsonl.gz",
+   "steps": 19,
+   "first_table_diff": null,
+   "first_state_divergence": null,
+   "obs_after_divergence": 0,
+   "mismatch": {},
+   "obs_cols": {},
+   "obs_steps_differ": 0,
+   "examples": [],
+   "not_ported": 0
+  },
+  {
+   "tape": "p1_710054_b200_a640.jsonl.gz",
+   "steps": 63,
+   "first_table_diff": null,
+   "first_state_divergence": {
+    "t": 47,
+    "phase": "pack_opening",
+    "after_action": [
+     "OpenBooster",
+     0
+    ],
+    "paths": {
+     "$.areas.pack_cards[*].costs.cost": [
+      "0 != 1",
+      "0 != 1"
+     ],
+     "$.areas.pack_cards[*].costs.sell_cost": [
+      "0 != 1",
+      "0 != 1"
+     ],
+     "$.areas.pack_cards[*].costs.extra_cost": [
+      "0 != 2"
+     ]
+    }
+   },
+   "obs_after_divergence": 0,
+   "mismatch": {},
+   "obs_cols": {},
+   "obs_steps_differ": 0,
+   "examples": [],
+   "not_ported": 0
+  },
+  {
+   "tape": "p1_710054_b218_a500.jsonl.gz",
+   "steps": 39,
+   "first_table_diff": null,
+   "first_state_divergence": null,
+   "obs_after_divergence": 0,
+   "mismatch": {},
+   "obs_cols": {},
+   "obs_steps_differ": 0,
+   "examples": [],
+   "not_ported": 0
+  },
+  {
+   "tape": "p1_710054_b218_a640.jsonl.gz",
+   "steps": 19,
+   "first_table_diff": null,
+   "first_state_divergence": null,
+   "obs_after_divergence": 0,
+   "mismatch": {},
+   "obs_cols": {},
+   "obs_steps_differ": 0,
+   "examples": [],
+   "not_ported": 0
+  },
+  {
+   "tape": "p1_710055_b200_a500.jsonl.gz",
+   "steps": 32,
+   "first_table_diff": null,
+   "first_state_divergence": null,
+   "obs_after_divergence": 0,
+   "mismatch": {},
+   "obs_cols": {},
+   "obs_steps_differ": 0,
+   "examples": [],
+   "not_ported": 0
+  },
+  {
+   "tape": "p1_710055_b200_a640.jsonl.gz",
+   "steps": 25,
+   "first_table_diff": null,
+   "first_state_divergence": null,
+   "obs_after_divergence": 0,
+   "mismatch": {},
+   "obs_cols": {},
+   "obs_steps_differ": 0,
+   "examples": [],
+   "not_ported": 0
+  },
+  {
+   "tape": "p1_710055_b218_a500.jsonl.gz",
+   "steps": 25,
+   "first_table_diff": null,
+   "first_state_divergence": null,
+   "obs_after_divergence": 0,
+   "mismatch": {},
+   "obs_cols": {},
+   "obs_steps_differ": 0,
+   "examples": [],
+   "not_ported": 0
+  },
+  {
+   "tape": "p1_710055_b218_a640.jsonl.gz",
+   "steps": 11,
+   "first_table_diff": null,
+   "first_state_divergence": null,
+   "obs_after_divergence": 0,
+   "mismatch": {},
+   "obs_cols": {},
+   "obs_steps_differ": 0,
+   "examples": [],
+   "not_ported": 0
+  },
+  {
+   "tape": "p1_710056_b200_a500.jsonl.gz",
+   "steps": 100,
+   "first_table_diff": null,
+   "first_state_divergence": {
+    "t": 99,
+    "phase": "game_over",
+    "after_action": [
+     "PlayHand",
+     [
+      0,
+      3,
+      4,
+      7
+     ]
+    ],
+    "paths": {
+     "$.game.hand_size": [
+      "11 != 12"
+     ]
+    }
+   },
+   "obs_after_divergence": 1,
+   "mismatch": {},
+   "obs_cols": {},
+   "obs_steps_differ": 0,
+   "examples": [],
+   "not_ported": 0
+  },
+  {
+   "tape": "p1_710056_b200_a640.jsonl.gz",
+   "steps": 8,
+   "first_table_diff": null,
+   "first_state_divergence": null,
+   "obs_after_divergence": 0,
+   "mismatch": {},
+   "obs_cols": {},
+   "obs_steps_differ": 0,
+   "examples": [],
+   "not_ported": 0
+  },
+  {
+   "tape": "p1_710056_b218_a500.jsonl.gz",
+   "steps": 18,
+   "first_table_diff": null,
+   "first_state_divergence": {
+    "t": 8,
+    "phase": "pack_opening",
+    "after_action": [
+     "OpenBooster",
+     1
+    ],
+    "paths": {
+     "$.areas.pack_cards[*].costs.cost": [
+      "0 != 1",
+      "0 != 1"
+     ],
+     "$.areas.pack_cards[*].costs.sell_cost": [
+      "0 != 1",
+      "0 != 1"
+     ]
+    }
+   },
+   "obs_after_divergence": 0,
+   "mismatch": {},
+   "obs_cols": {},
+   "obs_steps_differ": 0,
+   "examples": [],
+   "not_ported": 0
+  },
+  {
+   "tape": "p1_710056_b218_a640.jsonl.gz",
+   "steps": 18,
+   "first_table_diff": null,
+   "first_state_divergence": null,
+   "obs_after_divergence": 0,
+   "mismatch": {},
+   "obs_cols": {},
+   "obs_steps_differ": 0,
+   "examples": [],
+   "not_ported": 0
+  },
+  {
+   "tape": "p1_710057_b200_a500.jsonl.gz",
+   "steps": 23,
+   "first_table_diff": null,
+   "first_state_divergence": null,
+   "obs_after_divergence": 0,
+   "mismatch": {},
+   "obs_cols": {},
+   "obs_steps_differ": 0,
+   "examples": [],
+   "not_ported": 0
+  },
+  {
+   "tape": "p1_710057_b200_a640.jsonl.gz",
+   "steps": 19,
+   "first_table_diff": null,
+   "first_state_divergence": null,
+   "obs_after_divergence": 0,
+   "mismatch": {},
+   "obs_cols": {},
+   "obs_steps_differ": 0,
+   "examples": [],
+   "not_ported": 0
+  },
+  {
+   "tape": "p1_710057_b218_a500.jsonl.gz",
+   "steps": 7,
+   "first_table_diff": null,
+   "first_state_divergence": null,
+   "obs_after_divergence": 0,
+   "mismatch": {},
+   "obs_cols": {},
+   "obs_steps_differ": 0,
+   "examples": [],
+   "not_ported": 0
+  },
+  {
+   "tape": "p1_710057_b218_a640.jsonl.gz",
+   "steps": 7,
+   "first_table_diff": null,
+   "first_state_divergence": null,
+   "obs_after_divergence": 0,
+   "mismatch": {},
+   "obs_cols": {},
+   "obs_steps_differ": 0,
+   "examples": [],
+   "not_ported": 0
+  },
+  {
+   "tape": "p1_710058_b200_a500.jsonl.gz",
+   "steps": 31,
+   "first_table_diff": null,
+   "first_state_divergence": {
+    "t": 24,
+    "phase": "selecting_hand",
+    "after_action": [
+     "PlayHand",
+     [
+      0,
+      1,
+      4,
+      5
+     ]
+    ],
+    "paths": {
+     "$.areas.discard[*].base.id": [
+      "3 != 6",
+      "6 != 3"
+     ],
+     "$.areas.discard[*].base.nominal": [
+      "3 != 6",
+      "6 != 3"
+     ],
+     "$.areas.discard[*].base.suit": [
+      "\"Clubs\" != \"Spades\"",
+      "\"Spades\" != \"Clubs\""
+     ],
+     "$.areas.discard[*].base.suit_nominal": [
+      "0.02 != 0.04",
+      "0.04 != 0.02"
+     ],
+     "$.areas.discard[*].base.suit_nominal_original": [
+      "0.002 != 0.004",
+      "0.004 != 0.002"
+     ],
+     "$.areas.discard[*].base.value": [
+      "\"3\" != \"6\"",
+      "\"6\" != \"3\""
+     ]
+    }
+   },
+   "obs_after_divergence": 0,
+   "mismatch": {},
+   "obs_cols": {},
+   "obs_steps_differ": 0,
+   "examples": [],
+   "not_ported": 0
+  },
+  {
+   "tape": "p1_710058_b200_a640.jsonl.gz",
+   "steps": 51,
+   "first_table_diff": null,
+   "first_state_divergence": {
+    "t": 12,
+    "phase": "pack_opening",
+    "after_action": [
+     "OpenBooster",
+     1
+    ],
+    "paths": {
+     "$.areas.pack_cards[*].costs.cost": [
+      "0 != 1",
+      "0 != 1"
+     ],
+     "$.areas.pack_cards[*].costs.sell_cost": [
+      "0 != 1",
+      "0 != 1"
+     ]
+    }
+   },
+   "obs_after_divergence": 0,
+   "mismatch": {},
+   "obs_cols": {},
+   "obs_steps_differ": 0,
+   "examples": [],
+   "not_ported": 0
+  },
+  {
+   "tape": "p1_710058_b218_a500.jsonl.gz",
+   "steps": 40,
+   "first_table_diff": null,
+   "first_state_divergence": {
+    "t": 26,
+    "phase": "selecting_hand",
+    "after_action": [
+     "PlayHand",
+     [
+      0,
+      1,
+      3,
+      4
+     ]
+    ],
+    "paths": {
+     "$.areas.discard[*].base.face_nominal": [
+      "0.0 != 0.3",
+      "0.3 != 0"
+     ],
+     "$.areas.discard[*].base.id": [
+      "2 != 13",
+      "13 != 2"
+     ],
+     "$.areas.discard[*].base.nominal": [
+      "2 != 10",
+      "10 != 2"
+     ],
+     "$.areas.discard[*].base.value": [
+      "\"2\" != \"King\"",
+      "\"King\" != \"2\""
+     ],
+     "$.areas.discard[*].front": [
+      "\"C_2\" != \"C_K\"",
+      "\"C_K\" != \"C_2\""
+     ]
+    }
+   },
+   "obs_after_divergence": 0,
+   "mismatch": {},
+   "obs_cols": {},
+   "obs_steps_differ": 0,
+   "examples": [],
+   "not_ported": 0
+  },
+  {
+   "tape": "p1_710058_b218_a640.jsonl.gz",
+   "steps": 39,
+   "first_table_diff": null,
+   "first_state_divergence": null,
+   "obs_after_divergence": 0,
+   "mismatch": {},
+   "obs_cols": {},
+   "obs_steps_differ": 0,
+   "examples": [],
+   "not_ported": 0
+  },
+  {
+   "tape": "p1_710059_b200_a500.jsonl.gz",
+   "steps": 16,
+   "first_table_diff": null,
+   "first_state_divergence": null,
+   "obs_after_divergence": 0,
+   "mismatch": {},
+   "obs_cols": {},
+   "obs_steps_differ": 0,
+   "examples": [],
+   "not_ported": 0
+  },
+  {
+   "tape": "p1_710059_b200_a640.jsonl.gz",
+   "steps": 19,
+   "first_table_diff": null,
+   "first_state_divergence": {
+    "t": 8,
+    "phase": "shop",
+    "after_action": [
+     "PickPackCard",
+     1,
+     [
+      3,
+      4,
+      5
+     ]
+    ],
+    "paths": {
+     "$.areas.deck[*].base.suit_nominal_original": [
+      "0.001 != 0.002",
+      "0.001 != 0.003"
+     ]
+    }
+   },
+   "obs_after_divergence": 0,
+   "mismatch": {},
+   "obs_cols": {},
+   "obs_steps_differ": 0,
+   "examples": [],
+   "not_ported": 0
+  },
+  {
+   "tape": "p1_710059_b218_a500.jsonl.gz",
+   "steps": 17,
+   "first_table_diff": null,
+   "first_state_divergence": null,
+   "obs_after_divergence": 0,
+   "mismatch": {},
+   "obs_cols": {},
+   "obs_steps_differ": 0,
+   "examples": [],
+   "not_ported": 0
+  },
+  {
+   "tape": "p1_710059_b218_a640.jsonl.gz",
+   "steps": 31,
+   "first_table_diff": null,
+   "first_state_divergence": null,
+   "obs_after_divergence": 0,
+   "mismatch": {},
+   "obs_cols": {},
+   "obs_steps_differ": 0,
+   "examples": [],
+   "not_ported": 0
+  },
+  {
+   "tape": "p1_710060_b200_a500.jsonl.gz",
+   "steps": 25,
+   "first_table_diff": null,
+   "first_state_divergence": {
+    "t": 16,
+    "phase": "pack_opening",
+    "after_action": [
+     "OpenBooster",
+     0
+    ],
+    "paths": {
+     "$.areas.pack_cards[*].costs.cost": [
+      "0 != 1",
+      "0 != 1"
+     ],
+     "$.areas.pack_cards[*].costs.sell_cost": [
+      "0 != 1",
+      "0 != 1"
+     ],
+     "$.areas.pack_cards[*].costs.extra_cost": [
+      "0 != 3"
+     ]
+    }
+   },
+   "obs_after_divergence": 0,
+   "mismatch": {},
+   "obs_cols": {},
+   "obs_steps_differ": 0,
+   "examples": [],
+   "not_ported": 0
+  },
+  {
+   "tape": "p1_710060_b200_a640.jsonl.gz",
+   "steps": 16,
+   "first_table_diff": null,
+   "first_state_divergence": null,
+   "obs_after_divergence": 0,
+   "mismatch": {},
+   "obs_cols": {},
+   "obs_steps_differ": 0,
+   "examples": [],
+   "not_ported": 0
+  },
+  {
+   "tape": "p1_710060_b218_a500.jsonl.gz",
+   "steps": 34,
+   "first_table_diff": null,
+   "first_state_divergence": null,
+   "obs_after_divergence": 0,
+   "mismatch": {},
+   "obs_cols": {},
+   "obs_steps_differ": 0,
+   "examples": [],
+   "not_ported": 0
+  },
+  {
+   "tape": "p1_710060_b218_a640.jsonl.gz",
+   "steps": 19,
+   "first_table_diff": null,
+   "first_state_divergence": null,
+   "obs_after_divergence": 0,
+   "mismatch": {},
+   "obs_cols": {},
+   "obs_steps_differ": 0,
+   "examples": [],
+   "not_ported": 0
+  }
+ ]
+}

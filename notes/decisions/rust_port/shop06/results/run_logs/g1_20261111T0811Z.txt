@@ -1,0 +1,8 @@
+START 2026-11-11T08:11:05Z
+[machine] Darwin arm64, 15 physical cores (15 threads), 24.0 GB total, 8.8 GB available -> 9 workers; using 9 workers
+thresholds {'buy_bar': 0.01, 'swap_margin': 0.3, 'econ_discount': 0.5}; seeds 100000..100299
+{"agent": "shop04c_s1", "arm": "A", "n": 300, "mean_blinds": 13.9233, "blinds_ci95": 0.4906, "wins": 4, "mean_steps": 104.1267, "visits": 4173, "joker_buys_per_visit": 0.5241, "rerolls_per_visit": 0.3309, "dollars_at_entry": 39.3254, "interest_per_round": 2.8299, "ante_hist": {"1": 5, "2": 15, "3": 11, "4": 50, "5": 101, "6": 80, "7": 25, "8": 9, "9": 4}, "masked_taken": 0, "dead_ends": 0, "hand_phase_events": {"SellJoker j_crazy": 1, "SellJoker j_half": 1, "SellJoker j_jolly": 1, "SellJoker j_popcorn": 1, "SellJoker j_trio": 1, "UseConsumable c_tower": 1}, "blind_rows": 4473, "hand_rows": 9479, "score_checks": 8377, "score_matches": 8349, "score_mismatch_random": 0, "score_mismatch_view": 28, "score_mismatch_unexplained": 0}
+real 202.41
+user 688.54
+sys 3.96
+PASS_EXIT 0 2026-11-11T08:14:27Z

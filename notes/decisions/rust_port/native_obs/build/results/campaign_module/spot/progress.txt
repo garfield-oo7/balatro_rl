@@ -1,0 +1,9 @@
+rec g3_run07 rc=0
+cmp g3_run07 rc=0
+rec g3_run10 rc=0
+cmp g3_run10 rc=0
+rec g8_run10_w0 rc=0
+cmp g8_run10_w0 rc=0
+rec g8_shop03_w0 rc=0
+cmp g8_shop03_w0 rc=0
+DONE

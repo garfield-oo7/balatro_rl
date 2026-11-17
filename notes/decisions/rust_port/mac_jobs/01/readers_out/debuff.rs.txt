@@ -1,0 +1,6 @@
+stencil2_one_debuffed        combos   22  rust==42404f6    0  rust==lua-rule   22  42404f6!=lua-rule   22  jokers(center,debuff,x_mult,mult) [('j_stencil', False, 4, 0), ('j_stencil', True, 4, 0), ('j_joker', False, 1, 4)]
+stencil2_control             combos   22  rust==42404f6   22  rust==lua-rule   22  42404f6!=lua-rule    0  jokers(center,debuff,x_mult,mult) [('j_stencil', False, 4, 0), ('j_stencil', False, 4, 0), ('j_joker', False, 1, 4)]
+stencil_neighbour_debuffed   combos   22  rust==42404f6   22  rust==lua-rule   22  42404f6!=lua-rule    0  jokers(center,debuff,x_mult,mult) [('j_stencil', False, 4, 0), ('j_joker', True, 1, 4)]
+swash_neighbour_debuffed     combos   22  rust==42404f6    0  rust==lua-rule   22  42404f6!=lua-rule   22  jokers(center,debuff,x_mult,mult) [('j_swashbuckler', False, 1, 5), ('j_joker', True, 1, 4), ('j_egg', False, 1, 0)]
+swash_control                combos   22  rust==42404f6   22  rust==lua-rule   22  42404f6!=lua-rule    0  jokers(center,debuff,x_mult,mult) [('j_swashbuckler', False, 1, 5), ('j_joker', False, 1, 4), ('j_egg', False, 1, 0)]
+both                         combos   22  rust==42404f6    0  rust==lua-rule   22  42404f6!=lua-rule   22  jokers(center,debuff,x_mult,mult) [('j_stencil', False, 3, 0), ('j_swashbuckler', False, 1, 10), ('j_stencil', True, 3, 0), ('j_abstract', True, 1, 0)]

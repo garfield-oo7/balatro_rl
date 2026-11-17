@@ -1,0 +1,4 @@
+# rerun of tests/test_shop19_voucher.py at 70d20eb after the test fix (2 commits): the earlier failure was the test assuming no later firing
+..........                                                               [100%]
+10 passed in 1.11s
+DONE

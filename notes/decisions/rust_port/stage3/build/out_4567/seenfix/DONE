@@ -1,0 +1,4 @@
+p0.log: 3 passed in 1216.49s (0:20:16) exit 0
+p1.log: 4 passed in 2392.00s (0:39:51) exit 0
+p2.log: 10 passed in 1483.07s (0:24:43) exit 0
+no failures/errors/skips
