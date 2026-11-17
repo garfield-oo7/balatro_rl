@@ -81,3 +81,20 @@ Kept, not in this list: shop10_work/module, shop18_work/{run,facts}, shop19_work
 | `~/jru/shop20_work/pins_all` | 0.00 |
 | `~/jru/shop20_work/smoke1_e4db3c1f` | 0.00 |
 | `~/jru/shop20_work/smoke_games_976000` | 0.00 |
+
+## Checks before removal (owner's go, 17 Nov 2026)
+
+- Git: all 50 repositories in the 77 folders checked (HEAD, every branch, tag and stash) against `origin` in the new
+  home. All on GitHub except the jackdaw copy at cb107f4 in `shop10_work/clean1/wt/native/third_party/jackdaw`,
+  which is clean and equal to `~/jru/native_obs/jd_cb107f4.bundle` (sha256 4084513e..., also on Linux
+  `~/balatro_backup/from_mac/`).
+- Nothing kept points into the 77 folders: no symlink, worktree `.git` file, alternates, remote URL, venv `.pth` or
+  `direct_url.json` in `~/jru`, the new home, `~/.cache`, `~/.t3/worktrees` or `~/balatro_backup`. No process has a
+  working directory or open file there (the four idle shop19 workers sit in the kept `shop19_work/money`).
+- Untracked files: every file not tracked by git (apart from build output, `site-packages` and uv cache) was hashed.
+  `step2_manifest.tsv.gz` lists each one with its sha256 and where its copy lives:
+  - 19,857 files have an identical copy elsewhere. Some of those copies sit in `~/jru` folders that later steps
+    slim, so later steps check this manifest before removing a last copy.
+  - 1,715 files existed only here (1.90 GB, models 0.53 GB among them). They are in
+    `archive/step2_unique/<path under ~/jru>`, text gzipped (0.61 GB stored), each checked by sha256 after copying.
+  - 7 bundles: all their heads are on GitHub.
