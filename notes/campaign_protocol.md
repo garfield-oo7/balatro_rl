@@ -16,11 +16,17 @@ e.g. run10, teacher01) gets one **thread**. The files carry the state between th
 
 ### 2. Pre-register before anything trains
 Question, hypothesis, recipe (one change from a named baseline), primary verdict rule with its pairing, secondary
-readouts, stop rules, monitoring, expected cost measured on this box. Draft it, the owner approves, then **freeze**:
+readouts, stop rules, monitoring, expected cost measured on this box, and **expected disk use** (job copies, the
+checkpoints each run keeps under `--keep-ckpt`, games x recorder output; `scripts/disk_report.py` measures). Draft it, the owner approves, then **freeze**:
 sha256 and commit in a log row. Every later change is a dated **amendment** row, written before it takes effect.
 Seeds are never dropped or replaced quietly; a stopped seed is reported and counts against robustness.
 
 ### 3. Launch
+- Work in `jobs/<experiment>/` inside the project home, never in a new folder elsewhere: one build copy and one run
+  copy per experiment, made as APFS clones of a committed, pushed head (recipe: `notes/decisions/disk/move_home.md`),
+  never `git clone` of a bundle. Models come in by explicit copy with their sha256, never the whole `runs/`.
+- Training: pass `--keep-ckpt 2` (the newest two checkpoints plus one per million steps) unless the plan names
+  other checkpoints to keep.
 - Size from `scripts/machine.py`. One run normally fills the Linux box; run two side by side only when measured
   CPU says the run is lockstep-bound (run10: about 2 of 8 cores busy), as an infrastructure amendment.
 - Launch every long job (training, panels, readouts) as a **systemd user unit** (`systemd-run --user --unit=NAME
@@ -64,7 +70,11 @@ run name (log to `logs/<run>.resume.log`), restart the queues, and log a crash a
 Delete the heartbeat (`delete_scheduled_task`): it wakes this thread only, so the next thread arms its own. Verdict
 per the frozen rule; then AGENTS.md "After every training run" (data rows, results page, notebook entry,
 README row, failure analysis, next hypothesis); the show-me-your-work audit and independent trail review with an
-"Attention" section. **Done when** all of that is committed and the handoff (step 8) is written.
+"Attention" section. Then the **storage step**: `scripts/finalize_panel.py` on every recorded panel `--out`; write
+`notes/decisions/<experiment>/retention.md` (finals, milestones, raw record, their sha256, where each lives); copy
+what git cannot carry to the other machine over ssh (explicit file list, sha256 checked); move the kept files to
+`archive/<experiment>/`; remove the `jobs/<experiment>/` copies; print `scripts/disk_report.py` into the close-out
+row. **Done when** all of that is committed and the handoff (step 8) is written.
 
 ### 8. Hand off to the next thread
 1. Rewrite `notes/decisions/handoff.md` (template below) and commit it.

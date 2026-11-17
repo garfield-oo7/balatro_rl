@@ -308,6 +308,77 @@ def milestone_callback(save_dir: Path, anchor: int, every: int = MILESTONE, laye
     return MilestoneCheckpoint()
 
 
+def ckpt_to_prune(saves: list[int], complete: set[int], keep_latest: int, keep_every: int, anchor: int,
+                  keep_at: tuple = (), protect: set[int] = frozenset()) -> list[int]:
+    """--keep-ckpt (disk review, 17 Nov 2026): which saved checkpoints to remove. Only complete saves are ever removed
+    or counted. Keeps the newest `keep_latest` complete saves; for each threshold, the first complete save at or past
+    it, read from the saves on disk (SB3's CheckpointCallback names drift off round numbers and restart their spacing
+    on a resume, so no fixed interval is assumed); the thresholds are anchor + k * keep_every (k >= 1) and the steps
+    in `keep_at` (a plan's gates and readouts); and every step in `protect` (recovery sources the manifest names).
+    keep_latest 0 keeps all."""
+    if keep_latest <= 0:
+        return []
+    done = sorted(s for s in saves if s in complete)
+    if not done:
+        return []
+    keep = set(done[-keep_latest:]) | set(protect)
+    thresholds = set(keep_at)
+    if keep_every > 0:
+        thresholds |= set(range(anchor + keep_every, done[-1] + 1, keep_every))
+    for t in thresholds:
+        first = next((s for s in done if s >= t), None)
+        if first is not None:
+            keep.add(first)
+    return [s for s in done if s not in keep]
+
+
+def ckpt_complete(zip_path: Path, sidecar: bool) -> bool:
+    """A save is complete when its zip reads back whole and holds system_info.txt, the member SB3's
+    save_to_zip_file writes last (an interrupted save can close the archive with valid CRCs but missing members,
+    Sol review r2 finding 1), and, with `sidecar` (the milestone callback, which writes it last), its .json parses."""
+    import zipfile
+    try:
+        with zipfile.ZipFile(zip_path) as z:
+            if "system_info.txt" not in z.namelist() or z.testzip() is not None:
+                return False
+        if sidecar:
+            json.loads(zip_path.with_suffix(".json").read_text())
+        return True
+    except (OSError, ValueError, zipfile.BadZipFile):
+        return False
+
+
+def ckpt_prune_callback(save_dir: Path, keep_latest: int, keep_every: int, anchor: int, interval: int,
+                        sidecar: bool, keep_at: tuple = (), protect: set[int] = frozenset()):
+    """Runs after the checkpoint callback: removes the saves ckpt_to_prune names. A removed save's files go in the
+    order .json, .layer.json, .zip, so a half-removed save never looks complete."""
+    import re
+
+    from stable_baselines3.common.callbacks import BaseCallback
+    pat = re.compile(r"ppo_(\d+)_steps\.zip$")
+
+    class PruneCheckpoints(BaseCallback):
+        last = -interval                                # scan the folder twice per save interval, not every step
+        checked: dict = {}                              # step -> complete, so each zip is read back once
+
+        def _on_step(self) -> bool:
+            if self.num_timesteps - self.last < interval // 2 or not save_dir.exists():
+                return True
+            self.last = self.num_timesteps
+            saves = [int(m.group(1)) for f in save_dir.iterdir() if (m := pat.match(f.name))]
+            for st in saves:
+                if not self.checked.get(st):
+                    self.checked[st] = ckpt_complete(save_dir / f"ppo_{st}_steps.zip", sidecar)
+            complete = {st for st in saves if self.checked[st]}
+            for st in ckpt_to_prune(saves, complete, keep_latest, keep_every, anchor, keep_at, protect):
+                for suffix in (".json", ".layer.json", ".zip"):
+                    (save_dir / f"ppo_{st}_steps{suffix}").unlink(missing_ok=True)
+                self.checked.pop(st, None)
+            return True
+
+    return PruneCheckpoints()
+
+
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser()
     p.add_argument("--timesteps", type=int, default=300_000)
@@ -332,6 +403,14 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--torch-threads", type=int, default=0, help="cap torch threads in the learner (0: torch default)")
     p.add_argument("--device", default="cpu", help="torch device for the learner (default cpu: SB3's 'auto' would pick the Linux box's GPU, "
                    "which measured no faster for this MLP and would split the history between CPU and CUDA numerics)")
+    p.add_argument("--keep-ckpt", type=int, default=argparse.SUPPRESS, metavar="N", help="keep only the newest N complete "
+                   "checkpoints plus the milestones below and the manifest's recovery sources (absent: keep every "
+                   "checkpoint, as before, and the manifest's args are unchanged; disk review 17 Nov 2026)")
+    p.add_argument("--keep-ckpt-every", type=int, default=argparse.SUPPRESS, help="with --keep-ckpt: also keep the first "
+                   "checkpoint at or past every multiple of this many steps from the start or warm-start anchor "
+                   "(default 1000000; 0 keeps none)")
+    p.add_argument("--keep-ckpt-at", type=int, nargs="+", default=argparse.SUPPRESS, help="with --keep-ckpt: also keep "
+                   "the first checkpoint at or past each of these steps (the plan's gates and readouts)")
     p.add_argument("--resume", default=None, help="continue from this checkpoint .zip up to --timesteps total (same run folder and TensorBoard log)")
     p.add_argument("--init-from", default=None, help="warm start: a NEW run folder that starts from this checkpoint .zip (weights, optimizer, "
                    "step counter), trained up to --timesteps total; the zip's sha256 goes in the manifest (first Rust campaign, shop03)")
@@ -436,6 +515,10 @@ def check_resume_deal_seed(p, args, old_manifest: dict) -> None:
 
 
 def check_args(p: argparse.ArgumentParser, args) -> None:
+    if (hasattr(args, "keep_ckpt_every") or hasattr(args, "keep_ckpt_at")) and not hasattr(args, "keep_ckpt"):
+        p.error("--keep-ckpt-every and --keep-ckpt-at need --keep-ckpt")
+    if getattr(args, "keep_ckpt", 1) < 1:
+        p.error("--keep-ckpt needs N >= 1 (leave it out to keep every checkpoint)")
     if hasattr(args, "deal_seed") and not args.seed_in_prefix:
         p.error("--deal-seed needs --seed-in-prefix (it sets the TRAIN<n>x prefix)")
     if reseeded(args) and not (args.resume or args.init_from):
@@ -799,6 +882,14 @@ def main() -> None:
     anchor = manifest.get("milestone_anchor")                # set by --init-from, kept through recoveries
     callbacks.append(milestone_callback(out / "ckpt", anchor, layer=layer) if anchor is not None else
                      CheckpointCallback(save_freq=max(50_000 // args.n_envs, 1), save_path=str(out / "ckpt"), name_prefix="ppo"))
+    if getattr(args, "keep_ckpt", 0):                        # opt-in retention, after the save of the same step
+        import re
+        interval = MILESTONE if anchor is not None else max(50_000 // args.n_envs, 1) * args.n_envs
+        sources = [r.get("checkpoint", {}).get("path") or "" for r in manifest.get("recoveries", [])] + [args.resume or ""]
+        protect = {int(m.group(1)) for x in sources if (m := re.search(r"ppo_(\d+)_steps\.zip$", x))}
+        callbacks.append(ckpt_prune_callback(out / "ckpt", args.keep_ckpt, getattr(args, "keep_ckpt_every", 1_000_000),
+                                             anchor or 0, interval, sidecar=anchor is not None,
+                                             keep_at=tuple(getattr(args, "keep_ckpt_at", ())), protect=protect))
     t0 = time.perf_counter()
     try:
         model.learn(total_timesteps=remaining, callback=callbacks, tb_log_name="ppo", reset_num_timesteps=not start)

@@ -646,7 +646,8 @@ def record_results(args, results: list[dict], th: dict) -> None:
 def load_results_for_record(path: str, agents: list[str], arms: list[str], seeds: int, offset: int) -> tuple[dict, list[dict]]:
     """(thresholds, results) of a finished results.json, read only (never rewritten). Refuses a file whose jobs are not
     exactly agents x arms, once each, over deals offset..offset+seeds-1 once each."""
-    return check_results_for_record(json.loads(Path(path).read_text()), path, agents, arms, seeds, offset)
+    from raw_files import read_bytes                   # results.json or, after finalize_panel.py, results.json.gz
+    return check_results_for_record(json.loads(read_bytes(path)), path, agents, arms, seeds, offset)
 
 
 def check_results_for_record(data: dict, path: str, agents: list[str], arms: list[str], seeds: int,
