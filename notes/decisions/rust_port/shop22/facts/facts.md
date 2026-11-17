@@ -69,3 +69,14 @@ Every swap had exactly one passing pair or more; 455 swaps in 1,350 games.
 - Linux disk is ext4 (no copy-on-write clones): a job copy of the tracked files is about 3.7 GB plus .git 643 MB.
 - Shop21 compressed panels on the Mac: Stage B 27 MB, Stage A 7.3 MB.
 - Deals of the disk thread's 10-deal LH2RAOa4 test panel are not recorded; shop22 avoids 976000-976099.
+
+## F3 correction (after Sol plan r1, 18 Nov 2026)
+The probe had no jokers, level-1 hands and no play history, so it missed bosses that act through them.
+`preview_play` plays the hand for real on a copy. Reproduced on deal 961020 (Sol's fixtures): Hook with Raised Fist
+changes 191 of 218 subset totals (it discards two held cards first); Ox with Bootstraps 95 (money set to $0 on the most
+played hand); Tooth with Bootstraps 218 ($1 per card played); Pillar with every card `played_this_ante` 218; Arm with
+level-2 hands 218 (Sol). Water with Raised Fist: 0. Corrected grouping, Antes 5-6 boss encounters in shop21's R arm:
+13 bosses can change a one-hand score (Flint, Psychic, Head, Goad, Club, Window, Plant, Pillar, Manacle, Arm, Hook,
+Ox, Tooth): **184 of 505 boss losses, 867 of 1,614 encounters**; Water, Needle, Wall 123 / 189; the rest 198 / 558.
+"Ante 4-7 pool" in F3 should read "the bosses of Antes 4-6": R's scope runs from the shop after the Ante 3 Boss to
+the shop after the Ante 6 Big Blind, so the bosses RB scores are those of Antes 4, 5 and 6.
