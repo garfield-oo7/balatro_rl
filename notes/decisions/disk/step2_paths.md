@@ -98,3 +98,9 @@ Kept, not in this list: shop10_work/module, shop18_work/{run,facts}, shop19_work
   - 1,715 files existed only here (1.90 GB, models 0.53 GB among them). They are in
     `archive/step2_unique/<path under ~/jru>`, text gzipped (0.61 GB stored), each checked by sha256 after copying.
   - 7 bundles: all their heads are on GitHub.
+
+## Removed (17 Nov 2026)
+
+All 77 folders were removed (one small folder first, then the rest from this list, each checked to be a real
+directory matching `~/jru/shop1X_work/<name>`). Free space on the Mac data volume went from 460.6 to 535.2 GiB
+(df -k: +74.55 million KiB, about 76 GB). `du -sh ~/jru` is now 152G (was 224G).
