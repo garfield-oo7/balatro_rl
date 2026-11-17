@@ -1,6 +1,15 @@
 # Handoff (updated 17 Nov 2026 by the disk-review thread mcp:1c1e0b19)
 
-## Current: project home moved; NEW RUNS ALLOWED again (owner, 17 Nov 2026, after the disk process changes)
+## Current: disk review CLOSED (18 Nov 2026); NEW RUNS ALLOWED; next = Round 23 (shop22), its own thread
+- Disk review done: steps 1-7 and the `~/jru` retirement (Mac about 196 GB freed, Linux about 10.5 GB). `~/jru/main`
+  is removed once the disk-review thread ends. Step 8 (uv cache trim) not done: both caches are locked by always-on
+  services of other projects (Mac: the Blender MCP server via `uvx`; Linux: `f1-backend.service` via `uv run`), and
+  the gain (at most about 8 GB each, plenty of free space) is not worth stopping them.
+- Next experiment: see the shop21 section below ("Next candidate": a boss-aware replacement scorer vs unchanged
+  LH2RAOa4 on fresh deals). Follow `notes/campaign_protocol.md` from step 1, with the storage rules in `AGENTS.md`.
+  Linux is the main machine; the Mac helps when it is free.
+
+## Earlier: project home moved; NEW RUNS ALLOWED again (owner, 17 Nov 2026, after the disk process changes)
 - **Home on both machines: `~/personal_projects/balatro_rl`** (owner, 17 Nov 2026). This supersedes "single checkout
   `~/jru/main`" below. Python: `.venvs/py-rust023/bin/python` (identical packages and engine binary to
   `~/jru/venvs/py-rust023`). Job copies: clone-copy recipe into `jobs/<experiment>/` (`notes/decisions/disk/move_home.md`);
