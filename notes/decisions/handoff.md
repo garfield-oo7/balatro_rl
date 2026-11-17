@@ -13,6 +13,11 @@
 - **Disk clean-up:** steps 2-8 approved in principle (`notes/decisions/disk/synthesis.md`). Each step goes to the owner with
   its path list before anything is removed. "No cleanup of `~/jru`" below is lifted only step by step. Done: steps 1-3
   (`step2_paths.md`, `step3_paths.md`; raw results' second copy in `backup/README.md`). Next: steps 4-8.
+- **Old experiment copies archived (disk step 5):** every `~/jru/shop1X_run`, `~/jru/shopNN_work/...` and `~/jru/wt_launch`
+  path named in the sections below now lives at `archive/jru/<same path>` in the home (files git does not hold, and
+  checkpoints the notes name; manifest `notes/decisions/disk/step5_manifest.tsv.gz`). The shop13c finals are at
+  `archive/jru/shop20_work/run/runs/jackdaw_0.2.3+scoreapi.597d581/shop13c_s{1,2,3}/final.zip`: copy them into a job,
+  checking sha256, never link.
 - **New-run rules (`notes/campaign_protocol.md`):** work in `jobs/<experiment>/`; train with `--keep-ckpt 2` unless the
   plan names other checkpoints (`--keep-ckpt-at`); at close-out run `scripts/finalize_panel.py` on every recorded panel,
   write the retention list, copy what git cannot carry to the other machine, archive, remove the job copies, and print

@@ -1,6 +1,6 @@
 # Step 5 path list: archive the old experiment copies and retire them (for the owner's go; nothing removed yet)
 
-27 folders under `~/jru`: `shop10_run`-`shop17_run`, `shop10_work`-`shop21_work`, `wt_launch` (the shop03-shop09
+21 folders under `~/jru`: `shop10_run`-`shop17_run`, `shop10_work`-`shop21_work`, `wt_launch` (the shop03-shop09
 launch copy). After this step `~/jru` holds only `main`, `venvs`, `wheel023`, `wt_sapi` (wheels and engine sources),
 `native_obs` (data and kept items), `pre-rust-port` and a few loose scripts; those go when `~/jru` is retired.
 
@@ -48,3 +48,9 @@ launch copy). After this step `~/jru` holds only `main`, `venvs`, `wheel023`, `w
 | `~/jru/shop20_work` | 10.11 |
 | `~/jru/shop21_work` | 4.99 |
 | `~/jru/wt_launch` | 4.79 |
+
+## Done (18 Nov 2026, owner's go)
+
+The four idle shop19 workers were stopped, then all 21 folders removed (the first draft of this note said 27; the
+list always had 21, and the removal script refused to run until the count was corrected). Free space on the Mac
+data volume went from 653.3 to 680.6 GiB (df -k: +27.37 million KiB, about 28 GB).
