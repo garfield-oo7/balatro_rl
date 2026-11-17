@@ -38,3 +38,11 @@ to step 5 (archive). All of them also have a copy on Linux since step 1.
 | `shop21_work/stageA_games_A_933150` | 0.00 | 0.17 |
 | `shop21_work/stageB_games_B_952000` | 0.00 | 0.56 |
 | **Total** | **35.91** | **16.83** |
+
+## Done (17 Nov 2026, owner's go)
+
+Every listed file was handled; none had changed since the list (each `data/` file re-hashed against the home just
+before removal). Removed 28,454 identical `data/` files (35.91 GB); compressed 1,433 raw files (16.83 GB), each read
+back and sha256 checked before its original went. Record with old and new sha256: `step3_done.tsv.gz`. Free space on
+the Mac data volume went from 534.1 to 576.2 GiB (df -k: +42.10 million KiB, about 43 GB). Less than the listed 52 GB
+because some of the removed files were clones sharing blocks with copies that remain.
