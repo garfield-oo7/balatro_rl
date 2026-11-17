@@ -1,6 +1,6 @@
 # Handoff (updated 17 Nov 2026 by the disk-review thread mcp:1c1e0b19)
 
-## Current: project home moved; NEW RUNS STILL PAUSED until the owner approves the next disk step
+## Current: project home moved; NEW RUNS ALLOWED again (owner, 17 Nov 2026, after the disk process changes)
 - **Home on both machines: `~/personal_projects/balatro_rl`** (owner, 17 Nov 2026). This supersedes "single checkout
   `~/jru/main`" below. Python: `.venvs/py-rust023/bin/python` (identical packages and engine binary to
   `~/jru/venvs/py-rust023`). Job copies: clone-copy recipe into `jobs/<experiment>/` (`notes/decisions/disk/move_home.md`);
@@ -11,7 +11,12 @@
 - **Second copy done:** every model file that existed on only one machine is now on both, sha256 verified
   (`notes/decisions/disk/backup/README.md`): Mac -> Linux `~/balatro_backup/from_mac/`, Linux -> Mac `~/balatro_backup/from_linux/`.
 - **Disk clean-up:** steps 2-8 approved in principle (`notes/decisions/disk/synthesis.md`). Each step goes to the owner with
-  its path list before anything is removed. "No cleanup of `~/jru`" below is lifted only step by step.
+  its path list before anything is removed. "No cleanup of `~/jru`" below is lifted only step by step. Done: steps 1-3
+  (`step2_paths.md`, `step3_paths.md`; raw results' second copy in `backup/README.md`). Next: steps 4-8.
+- **New-run rules (`notes/campaign_protocol.md`):** work in `jobs/<experiment>/`; train with `--keep-ckpt 2` unless the
+  plan names other checkpoints (`--keep-ckpt-at`); at close-out run `scripts/finalize_panel.py` on every recorded panel,
+  write the retention list, copy what git cannot carry to the other machine, archive, remove the job copies, and print
+  `scripts/disk_report.py`. A 10-deal LH2RAOa4 test panel passed with these changes (16.5 min on 2 workers).
 
 # Handoff (updated 17 Nov 2026, about 04:30 SGT, by the shop21 owning Mac thread, close)
 
