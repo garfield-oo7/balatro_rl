@@ -3,6 +3,11 @@ same numbers the fixed scorer of commit 62577d8 gave (the run05r / run06 models 
 them), and the game must be identical with and without the hand summary (notebook entry 19)."""
 from __future__ import annotations
 
+import pytest  # noqa: E402
+
+pytest.importorskip("jackdaw.engine.card", reason="needs the retired Python engine (jackdaw 42404f6/ca0c061); "
+                    "rebuild recipe: notes/decisions/disk/python_engine/README.md")
+
 import os
 import subprocess
 import sys

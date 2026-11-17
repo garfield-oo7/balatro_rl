@@ -3,6 +3,11 @@ reproduces the recorded greedy baseline seed for seed; the lookahead is determin
 arm C the shop acts."""
 from __future__ import annotations
 
+import pytest  # noqa: E402
+
+pytest.importorskip("jackdaw.engine.card", reason="needs the retired Python engine (jackdaw 42404f6/ca0c061); "
+                    "rebuild recipe: notes/decisions/disk/python_engine/README.md")
+
 import json
 import sys
 from pathlib import Path

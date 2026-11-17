@@ -4,6 +4,11 @@ space can be 640 wide; a training seed in the deal prefix changes the games; the
 and reloads."""
 from __future__ import annotations
 
+import pytest  # noqa: E402
+
+pytest.importorskip("jackdaw.engine.card", reason="needs the retired Python engine (jackdaw 42404f6/ca0c061); "
+                    "rebuild recipe: notes/decisions/disk/python_engine/README.md")
+
 import subprocess
 import sys
 import time

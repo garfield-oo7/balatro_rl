@@ -3,6 +3,11 @@ before/after deck test; with its additions off it is C exactly; it never changes
 estimate agrees with the plain paired estimate."""
 from __future__ import annotations
 
+import pytest  # noqa: E402
+
+pytest.importorskip("jackdaw.engine.card", reason="needs the retired Python engine (jackdaw 42404f6/ca0c061); "
+                    "rebuild recipe: notes/decisions/disk/python_engine/README.md")
+
 import math
 import sys
 from pathlib import Path

@@ -4,6 +4,11 @@ visits, purchases, blinds, total reward); a controller failure ends the episode 
 pool changes nothing; run07's network loads on the wrapped env; training seeds stay off the panel."""
 from __future__ import annotations
 
+import pytest  # noqa: E402
+
+pytest.importorskip("jackdaw.engine.card", reason="needs the retired Python engine (jackdaw 42404f6/ca0c061); "
+                    "rebuild recipe: notes/decisions/disk/python_engine/README.md")
+
 import math
 import sys
 from pathlib import Path

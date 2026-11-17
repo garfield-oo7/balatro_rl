@@ -48,16 +48,14 @@ A steady win rate needs a better learned shop and economy.
 
 ## Setup
 
-Home on both machines: `~/personal_projects/balatro_rl` (owner, 17 Nov 2026; `~/jru` is retired). Two Python 3.13
-setups, both git-ignored: `.venvs/py-rust023/` (current Rust engine, `requirements-rust.txt`, jackdaw installed from
-the local wheel in `.venvs/wheels/` so `engine_provenance()` reports `official: True`) for all current work, and
-`.balatro/` (`requirements.txt`, the old Python engine pin) only to reproduce pre-Rust results. Nothing is installed
-globally. Recipe and checks: `notes/decisions/disk/move_home.md`.
+Home on both machines: `~/personal_projects/balatro_rl` (owner, 17 Nov 2026; `~/jru` is retired). One Python 3.13
+setup, git-ignored: `.venvs/py-rust023/` (current Rust engine, `requirements-rust.txt`, jackdaw installed from the local
+wheel in `.venvs/wheels/` so `engine_provenance()` reports `official: True`). Nothing is installed globally. Recipe and
+checks: `notes/decisions/disk/move_home.md`. The old Python engine is retired; to re-check a pre-Rust result, rebuild
+its setup from `notes/decisions/disk/python_engine/README.md`.
 
 ```bash
-uv venv .balatro --python 3.13 && uv pip install --python .balatro/bin/python -r requirements.txt
-.balatro/bin/python scripts/sim_smoke.py 20     # simulator alive? prints steps/s
-.balatro/bin/python -m pytest -q                # tests
+.venvs/py-rust023/bin/python -m pytest -q        # tests
 ```
 
 Training, evaluation and page scripts are in `scripts/`; each has a usage line in its

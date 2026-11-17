@@ -1,5 +1,10 @@
 """The hand-summary features must agree with the exhaustive diagnostic scorer, be observable
 only (no deck order), and stay cheap."""
+import pytest  # noqa: E402
+
+pytest.importorskip("jackdaw.engine.card", reason="needs the retired Python engine (jackdaw 42404f6/ca0c061); "
+                    "rebuild recipe: notes/decisions/disk/python_engine/README.md")
+
 import sys
 import time
 from itertools import combinations
