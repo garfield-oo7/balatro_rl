@@ -142,6 +142,10 @@ Linux owns the experiment: plan, reviews, decisions, Stage A, recording, write-u
   its own `--out` (`jobs/shop22/out_B_mac_s12/`, `jobs/shop22/out_B_linux_s3/`) and `--shop22-production B`. If the
   identity check's timings put the two finishes more than 30% apart, the split is changed by a logged amendment before
   launch (for example s3's deals divided), never after.
+- **Mac power rule (owner, 18 Nov 2026; AGENTS.md):** before each Mac launch (identity check, Stage B share),
+  `ssh mac 'pmset -g batt'`. On AC power: launch. On battery: ask the owner and start a 5-minute wake timer; yes:
+  launch on the Mac; no, or no answer when the timer fires: the Mac's share runs on Linux after the Linux share
+  (copies s1-s3 all on Linux; the identity check is then not needed), logged as an amendment.
 - **Launch:** Linux: systemd user unit (`systemd-run --user --unit=shop22-B-linux --same-dir ...`). Mac: `nohup perl -e
   'setpgrp(0,0); exec @ARGV' caffeinate -i bash <script> > <log> 2>&1 &` (shop20/21 pattern), started over `ssh mac`;
   the script writes `DONE` (or `FAILED` with the exit code) into its `--out`.

@@ -27,6 +27,8 @@ Seeds are never dropped or replaced quietly; a stopped seed is reported and coun
   never `git clone` of a bundle. Models come in by explicit copy with their sha256, never the whole `runs/`.
 - Training: pass `--keep-ckpt 2` (the newest two checkpoints plus one per million steps) unless the plan names
   other checkpoints to keep.
+- MacBook jobs follow the power rule in AGENTS.md: launch there only on AC power, or with the owner's permission;
+  without an answer within 5 minutes, run the work on the Linux box.
 - Size from `scripts/machine.py`. One run normally fills the Linux box; run two side by side only when measured
   CPU says the run is lockstep-bound (run10: about 2 of 8 cores busy), as an infrastructure amendment.
 - Launch every long job (training, panels, readouts) as a **systemd user unit** (`systemd-run --user --unit=NAME

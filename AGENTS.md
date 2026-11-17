@@ -66,6 +66,16 @@ TensorBoard logs under `runs/` are git-ignored and never committed.
 Two machines share the work. **The Linux box (8 cores, 14 GB, a GPU the project does not use) is the main machine**;
 the MacBook (15 cores, 24 GB) runs jobs when it is available, to get them done faster (owner, 18 Nov 2026). Both run
 everything on the CPU and give the same numbers.
+
+**MacBook power rule (owner, 18 Nov 2026).** Training and evaluation jobs run on the MacBook only when it is on
+charge, or with the owner's permission:
+1. Before each Mac launch, run `ssh mac 'pmset -g batt'`. If it says `Now drawing from 'AC Power'`, launch, and put
+   the line in the launch log row.
+2. If the Mac is on battery, ask the owner in the thread whether to run there, and start a 5-minute timer that wakes
+   the thread (a background `sleep 300` with `run_in_background`).
+3. If the owner says yes, launch on the Mac. If the owner says no, or has not answered when the timer fires, run the
+   work on the Linux box instead, and log which happened.
+Small checks that are not training or evaluation (`git pull`, `pmset`, `ls`, sha256 lists) need no power check.
 Before a run or a panel, print `scripts/machine.py` and size `--workers` and concurrency from
 it: on the Linux box one training run already fills the cores, so seeds run one after the
 other, and 12 panel workers swapped. Code, data and notes move through git (commit, push,
