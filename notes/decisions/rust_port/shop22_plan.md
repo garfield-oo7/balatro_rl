@@ -54,11 +54,12 @@ board, each from its own base) with the actual boss, from public inputs only, an
 production (SelectBlind would run round-start joker effects, a shuffle and draws):
 1. **Active or disabled:** the boss is disabled on a board that holds Chicot (the engine disables it at round
    start). A disabled boss gives R's neutral board for that board (no debuffs, no hand-size change, neutral blind).
-2. **Blind record:** for an active boss, a round-start record for B: key B, `boss: True`, `disabled: False`, chips
-   from `rust_shop_state.blind_chips` at the ante (not read by `preview_play`; logged), `mult`/`dollars` from the
-   engine's blind table, no Mouth hand, no Eye hands, no triggered flag. Test 2 pins every field to the record the
-   engine itself writes at a real SelectBlind of B. `preview_play` then applies Flint, Psychic, Arm, Hook, Ox and
-   Tooth itself, on the board's fresh `NOPEEK` RNG (Hook's random discards come from that public seed).
+2. **Blind record:** for an active boss, the record the engine holds for B at the first decision of B's round, every
+   field (key B, `boss: True`, `disabled: False`, chips at the ante, `mult`, `dollars`, `prepped`, `triggered`,
+   empty Mouth / Eye history, Water's `discards_sub`, Needle's `hands_sub`), built from a frozen per-boss table and
+   pinned field by field to the engine (test 2). The board's round counters stay R's neutral ones (full hands and
+   discards); the record's `*_sub` fields are not applied to them. `preview_play` then applies Flint, Psychic, Arm,
+   Hook, Ox and Tooth itself, on the board's fresh `NOPEEK` RNG (Hook's random discards come from that public seed).
 3. **Card debuffs:** each pool card's debuff flag set by B's rule (`from_dict` does not re-apply cleared debuffs, F3):
    Head / Goad / Club / Window by the engine's `is_suit(suit, bypass_debuff=true, flush_calc=false)` semantics (Wild
    is every suit, Stone none, Smeared Joker on that board joins the colours); Plant by `is_face(true)` with
@@ -66,8 +67,15 @@ production (SelectBlind would run round-start joker effects, a shuffle and draws
    `ability.played_this_ante` is true (the player saw them played this ante). No flags for other bosses.
 4. **Hand size:** each base's own `game.hand_size` (so a post-trade Stuntman, Juggler or Turtle Bean keeps its own
    size), minus 1 for an active Manacle.
-5. Everything else as R: the neutral round counters (full hands and discards), pool, samples, board RNG, AO order,
-   pre-flight, post-trade states, cash term.
+5. **Pool order under an active Pillar (Sol r2 MF1).** R's pool is sorted by `public_view.public_key`, which does not
+   hold `played_this_ante`; equal-key cards then keep the live deck order, harmless for R but not for Pillar (Sol's
+   fixture on 961020: swapping two equal-key cards with opposite histories in the live deck moved sample 17 from 120
+   to 135, reproduced by the coordinator). When B is an active Pillar, RB's pool is R's scrubbed pool re-sorted,
+   stably, by (`public_key`, `played_this_ante`), then the sort ids reassigned as R does; the samples are R's index
+   draws on that pool. For every other B (and a disabled Pillar), RB's pool is R's pool. The global public key and
+   the observation are unchanged. Test 4 holds the duplicate-card / opposite-history regression.
+6. Everything else as R: the neutral round counters (full hands and discards), samples (index draws), board RNG, AO
+   order, pre-flight, post-trade states, cash term.
 
 **Consequence used as a check.** For the bosses that change no round-start one-hand score (Water, Needle, Wall,
 House, Fish, Wheel, Mark, Mouth, Eye, Serpent) and for a disabled boss, RB's per-pair scores equal R's exactly
@@ -91,9 +99,13 @@ would swap, RB does not) or `other_pair`. The first divergent firing of a game i
 - A firing with any RB or shadow failure is **tainted**: it is never counted as divergent or toward exposure, and
   the checker flags a tainted firing as the first divergence boundary candidate only if the arms then differ (which
   is an evidence failure, below). Never a neutral-R or hand-written fallback.
-- Failure share = (current_fail + preflight_fail + scorer_fail + shadow_current_fail + shadow_scorer_fail) /
-  (2 x current attempts + preflight attempts + 2 x preflight successes), both scorers' attempts counted whether
-  they succeed or fail.
+- **Schedule (Sol r2 SF1).** Each firing that reaches scoring attempts both current boards (RB's and the shadow's).
+  If either fails, the firing is tainted and stops: no pre-flight, no swap. Otherwise every eligible pair gets one
+  shared pre-flight; after a good pre-flight both scorers attempt the replacement board, each independently (a
+  failure in one does not skip the other). A failed shadow result is recorded as failed, never as "none".
+- Failure share = (current_fail + shadow_current_fail + preflight_fail + scorer_fail + shadow_scorer_fail) / (the
+  sum of the five logged attempt counts: `rb_current_attempts`, `shadow_current_attempts`, `preflight_attempts`,
+  `rb_scorer_attempts`, `shadow_scorer_attempts`), every attempt counted whether it succeeds or fails.
 
 **Retention (`rb_track`):** as `rao_track`.
 
@@ -107,8 +119,13 @@ would swap, RB does not) or `other_pair`. The first divergent firing of a game i
     the RAO arm actually did at the same (copy, deal, visit), pair by sort ids.
   - **Prefix identity:** no divergent firing: the RBAO game equals its RAO game end to end (runs row and every blind
     row without the named rule and timing fields, step counts). With one: complete blind rows with `blind_no <=
-    blinds_done` at the first divergent firing are equal, and the shop-action sequence (`events`) is equal through
-    that firing. The next blind may differ.
+    blinds_done` at the first divergent firing are equal (inclusive), and the shop-action sequence (`events`) is
+    equal **before** that firing's differing swap is executed (exclusive, Sol r2 MF2): `rb_log` records
+    `events_before`, the length of the game's event list when the firing starts, and the control's first
+    `events_before` events must equal the RB arm's. The swap actions of the divergent firing and everything after
+    may differ.
+  - A tainted firing at which the two arms' later actions differ is an evidence failure, never a quiet
+    non-divergence.
   - Any failure: INVALID EVIDENCE, no Stage B, diagnosis to the owner.
 - **Stop rules (on valid evidence; any one stops shop22 before Stage B and goes to the owner):**
   1. *Negligible exposure:* fewer than **45 of 450** RBAO games pooled (10%) with a divergent firing, or any copy
@@ -170,8 +187,9 @@ Linux owns the experiment: plan, reviews, decisions, Stage A, recording, write-u
   evidence; nothing is rewritten.
 - **Identity check (before Stage B):** deals **961010-961019**, all three copies, both Stage B arms (60 LH games) on
   each machine with its own `--out`. Compared from the raw results (`results.json`, `ckpt/*.jsonl`) in their real
-  schema: game rows (with the nested `visits`), and the streams `lh_log`, `ao_log`, `rao_log` / `rb_log`,
-  `rao_track` / `rb_track`, the blind recorder's blind / hand / event rows. Pass = equal after removing only keys named
+  schema: game rows (with the nested `visits`) and every stream `rust_shop_panel.arm_streams` gives the arm, plus the
+  driver streams: `events`, `hand_events`, `blinds`, `hands`, `game_end`, `af_changes`, `af_sales`, `ao_log`,
+  `lh_log`, and `rao_log` + `rao_track` (LH2RAOa4) or `rb_log` + `rb_track` (LH2RBAOa4). Pass = equal after removing only keys named
   `seconds`, `rao_seconds`, `rb_seconds`, `valuation_seconds`, `decision_seconds` at any depth; scores, targets,
   choices, state hashes and seeds stay in. Model paths and metadata go to the provenance comparison above. A stream
   missing on either side is a failure, never skipped. Printed: games and firings that exercised RB with a changed
@@ -209,23 +227,36 @@ descriptive.
   (identity, Stage A measures and stop rules, multi-`--out` combine, Stage B verdict).
 - **Tests** (once, at the final code, on Linux):
   1. RB with its builder switched off gives games identical to RAO on 3 deals (null control).
-  2. Builder vs the engine, every boss that can appear in Antes 4-6: on real boss rounds built through SelectBlind in a
-     fixture (several deals; jokers Bull, Bootstraps, Raised Fist, Baron, Smeared Joker, Pareidolia, Chicot; Wild and
-     Stone cards; level-2 hands for Arm; `played_this_ante` cards for Pillar), RB's blind record fields, debuff flags
-     and hand size equal the engine's, and RB's board `preview_play` totals equal the real round's for the same cards
-     and jokers on every subset of the hand.
+  2. Builder vs the engine (Sol r2 MF3: exact where exact, score-equivalent where normalized), every boss that can
+     appear in Antes 4-6, on real boss rounds built through SelectBlind in a fixture (several deals; jokers Bull,
+     Bootstraps, Raised Fist, Baron, Smeared Joker, Pareidolia, Chicot; Wild and Stone cards; level-2 hands for Arm;
+     `played_this_ante` cards for Pillar):
+     - *Active boss, exact:* RB's blind record equals the engine's at the first decision, every field; RB's debuff
+       flags equal the engine's on every hand and deck card; RB's hand size equals the engine's.
+     - *Active boss, score-equivalent:* on the same sampled cards in the same order, the same joker state, the same
+       `NOPEEK` RNG, and round counters normalized to R's neutral ones, RB's `preview_play` totals equal those of the
+       engine's real record and flags on every subset of the hand.
+     - *Disabled boss (Chicot), score-equivalent:* the engine's real disabled round (key B, `disabled: True`) has no
+       debuffs and Manacle's size restored; RB's neutral board matches those flags and that size, and its totals equal
+       the real disabled round's under the same normalization. RB's neutral record equals R's `small_blind_dict`
+       contract (not the engine's disabled record).
   3. For Water, Needle, Wall, House, Fish, Wheel, Mark, Mouth, Eye, Serpent and a Chicot-disabled boss, RB's per-pair
      scores equal R's at the same state.
   4. No peeking: test 2 of shop21 (shuffled live deck, changed private fields) extended to RB's record, flags, sizes,
-     scores and choice.
+     scores and choice; plus Sol r2's regression: two equal-public-key cards with opposite `played_this_ante`,
+     swapped in the live deck, give the same RB samples (with their histories), scores and choice under an active
+     Pillar.
   5. Shadow R equals R: on 3 deals, the shadow outcome at every firing equals RAO's executed outcome at the same
      state up to the first divergence.
-  6. Forced failures: a builder exception on the current board (`current_fail`, no swap), on a replacement
-     (`scorer_fail`), and a shadow failure; each counted once, the firing tainted, never divergent.
+  6. Forced failures, one fixture each: RB current board, shadow current board, shared pre-flight, RB replacement,
+     shadow replacement. Each is counted once in its own counter and its attempt counter, the firing is tainted and
+     never divergent, the schedule of section 3 holds (a current failure stops the firing; a replacement failure in
+     one scorer does not skip the other), and a failed shadow is never recorded as "none".
   7. Checker fixture: identity pass (only an allowlisted timing key differs) and fail (a blind row, a state hash, a
      missing stream); platform pins (Linux and Mac identities accepted, any other wheel refused); multi-`--out`
-     duplicates and gaps refused; shadow mismatch and prefix failure at the boundary; the shop21 fixture cases with
-     divergence in place of swaps.
+     duplicates and gaps refused; shadow mismatch at the boundary; valid `rb_only`, `r_only` and `other_pair`
+     boundaries (events differ only from `events_before` on: pass) and a different earlier shop prefix (fail); an
+     arm difference after a tainted firing (fail); the shop21 fixture cases with divergence in place of swaps.
 - **Smoke:** RBAO and LH2RBAOa4 on deals **961000-961009**, copy s1, Linux, through the production script, with
   timing.
 
@@ -267,3 +298,18 @@ Review: `rust_port/advisor/shop22_plan_sol_r1.md`. Coordinator checks: MF1's cou
   (section 5). **SF3** shop21 Stage A rule 4 not inherited; rule 3's 30-swap minimum stated as a change; divergence
   by type printed (section 4). **SF4** identity coverage printed, Monitor ends on FAILED / unit failure / broken ssh,
   verdict bound to both input hashes and the sizing record (section 6).
+
+### 12b. Sol plan review r2 (DISAGREE) and the fixes (18 Nov 2026)
+Review: `rust_port/advisor/shop22_plan_sol_r2.md` (r1 MF4, MF5, SF1-SF4 CLOSED; MF1-MF3 partly closed). Coordinator
+reproduced the Pillar counterexample with Sol's script on 961020 (sample 17: 120 vs 135; means 143.40625 vs 143.875).
+- **MF1** Under an active Pillar, RB's pool is re-sorted by (public key, `played_this_ante`); other bosses keep R's
+  pool; test 4 holds the regression (section 3 item 5, test 4).
+- **MF2** Event prefix exclusive of the divergent firing's swap, joined by `events_before` in `rb_log`; blind rows
+  and the shadow check stay inclusive; boundary fixtures for all three divergence types and a different earlier
+  prefix (section 4, test 7).
+- **MF3** Test 2 split into exact record / flags / size for active bosses, score-equivalence under R's normalized
+  counters and the same RNG, cards and jokers, and a disabled-boss contract against the real disabled round plus R's
+  neutral record (section 3 item 2, test 2).
+- **SF1** Scoring schedule and five logged attempt counters; fixtures for each failure kind (section 3, test 6).
+  **SF2** Stream set enumerated, `game_end` included (section 6). **SF3** Owner Q1 wording: the boss's first-play
+  rules with R's neutral resources and joker state, not a full boss-round simulation (owner_questions.md).

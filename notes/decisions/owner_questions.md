@@ -897,7 +897,7 @@ the rule taken from each.
 
 | # | Question | Options | Recommendation |
 |---|---|---|---|
-| 1 | What "boss-aware" means | **(a) R's one-hand score played against the coming boss for real (corrected after Sol r1: 13 bosses can change it, e.g. Flint, Psychic, suit and face debuffs, Pillar, Manacle, Arm, Hook, Ox, Tooth; about a third of Ante 5-6 boss losses)**; (b) a clear-the-target objective that also sees Water, Needle, Wall (new estimator, its own design step, about a day more) | (a): one change to R, cheap, Stage A stops it early if exposure is low |
+| 1 | What "boss-aware" means | **(a) R's one-hand score with the coming boss's first-play rules, R's neutral hands, discards and joker state unchanged (not a full boss-round simulation; corrected after Sol r1: 13 bosses can change it, e.g. Flint, Psychic, suit and face debuffs, Pillar, Manacle, Arm, Hook, Ox, Tooth; about a third of Ante 5-6 boss losses)**; (b) a clear-the-target objective that also sees Water, Needle, Wall (new estimator, its own design step, about a day more) | (a): one change to R, cheap, Stage A stops it early if exposure is low |
 | 2 | Is the upcoming boss public in the shop (Run Info)? | yes / no | Yes; the engine rolls it at cash-out, as the game does |
 | 3 | Which blind each exit scores | **(a) the ante's boss at every exit**; (b) only at the exit right before the boss, neutral elsewhere; (c) a pair must pass on both | (a): equals R exactly for the 10 bosses with no round-start one-hand effect |
 | 4 | Effect bar and exposure gate | **+0.15 blinds; 10% of games with a divergent decision** | Keep shop21's |
