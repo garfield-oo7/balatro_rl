@@ -16,3 +16,11 @@ Each copy keeps the path relative to the home folder, plus small manifest files 
 `target/`) and `native_obs/jd_cb107f4.bundle`. Copy lists: `mac_to_linux.list.gz`, `linux_to_mac.list.gz`.
 Nothing at the source was changed. Raw game results (`results.json`, `blinds.csv`) still have one copy; they are kept
 in place until the slim archive is built.
+
+## Raw game results to Linux (17 Nov 2026, owner's go)
+
+Every `results.json`, `results.json.gz`, `blinds.csv` and `blinds.csv.gz` on the Mac (`~/jru`, the home; 3,370 files,
+341 distinct contents by sha256, 16.0 GB distinct) was compared with the same files on Linux (374) and with the
+git-tracked copies (decompressed). 97 contents existed only on the Mac (10.4 GB); one copy of each went to Linux
+`~/balatro_backup/from_mac/<path under home>`. `raw_mac_only.sha256`: all OK on Linux. The other 39 not on Linux are in
+git.
