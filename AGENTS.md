@@ -63,8 +63,9 @@ docstring, and `README.md` has the table. Training runs take minutes to a day: l
 them in the background with output to a log file and check the log. Models, checkpoints and
 TensorBoard logs under `runs/` are git-ignored and never committed.
 
-Two machines share the work, the MacBook (15 cores, 24 GB) and a Linux box (8 cores, 14 GB,
-a GPU the project does not use). Both run everything on the CPU and give the same numbers.
+Two machines share the work. **The Linux box (8 cores, 14 GB, a GPU the project does not use) is the main machine**;
+the MacBook (15 cores, 24 GB) runs jobs when it is available, to get them done faster (owner, 18 Nov 2026). Both run
+everything on the CPU and give the same numbers.
 Before a run or a panel, print `scripts/machine.py` and size `--workers` and concurrency from
 it: on the Linux box one training run already fills the cores, so seeds run one after the
 other, and 12 panel workers swapped. Code, data and notes move through git (commit, push,
@@ -72,6 +73,37 @@ pull). Files git cannot carry (models, raw results) move over ssh with rsync fro
 whole-folder or deleting sync, and are checked by sha256 on arrival. No bundles. Never copy a Python setup between
 machines. Details and measurements: `README.md` "Python environment and
 the two machines" and `notes/decisions/linux_dev_box_audit.md`.
+
+## Storage and housekeeping (owner, 17-18 Nov 2026)
+
+Decided in the disk-space review (`notes/decisions/disk/`: reviews, `synthesis.md`, each step's path list and
+manifest). It found the same data copied many times over in throwaway folders and git bundles on the Mac. The rules
+that came out of it:
+- **One home, same path on both machines:** `~/personal_projects/balatro_rl`. The old Mac folder `~/jru` is retired;
+  nothing new goes there. On Linux, work happens in T3 worktrees of that repository; the main checkout stays on `main`
+  and serves `site/` (`balatro-site.service`, system Python, 127.0.0.1:8090, tailnet http :8080).
+- **Branches:** `jackdaw-rust-upgrade` was merged into `main` on 18 Nov 2026. Work still lands on
+  `jackdaw-rust-upgrade`; merge it into `main` (a plain merge, never a rewrite) when `main` should catch up.
+- **Engine:** the Rust engine only. The Python engine is retired; its setups are gone, and the rebuild recipe for
+  re-checking an old result is `notes/decisions/disk/python_engine/README.md`. Tests that need it skip with a reason.
+- **Job copies:** `jobs/<experiment>/{build,run}` inside the home, made as APFS clones of a committed, pushed head
+  (recipe: `notes/decisions/disk/move_home.md`). Never `git clone` of a bundle, never a new folder elsewhere. Models come
+  in by explicit copy with sha256, never the whole `runs/`.
+- **Checkpoints:** train with `--keep-ckpt 2` (newest two, one per million steps, recovery sources), plus
+  `--keep-ckpt-at STEP...` for checkpoints the plan names. Leaving the flag out keeps everything, as before.
+- **Finished panels:** `scripts/finalize_panel.py OUT` compresses `results.json` and `ckpt/*.jsonl` with a
+  verified read-back; `rust_shop_panel.py --record-from` reads the `.gz`.
+- **Close-out storage step** (`notes/campaign_protocol.md` step 7): finalize panels, write
+  `notes/decisions/<experiment>/retention.md`, copy what git cannot carry to the other machine, move kept files to
+  `archive/<experiment>/`, remove the job copies, print `scripts/disk_report.py`. Pre-registrations estimate disk use.
+- **Archive:** `archive/` in the home (git-ignored) holds closed experiments. `archive/jru/<old path>` holds what was
+  kept from `~/jru` (models, finals, raw results, logs; `notes/decisions/disk/step*_manifest.tsv.gz` give every file's
+  sha256 and where its other copy lives). The shop13c finals are `archive/jru/shop20_work/run/runs/
+  jackdaw_0.2.3+scoreapi.597d581/shop13c_s{1,2,3}/final.zip`.
+- **Second copies:** models and raw results that existed on one machine only were copied to the other's
+  `~/balatro_backup/from_mac/` or `from_linux/` (sha256 lists in `notes/decisions/disk/backup/`). Before removing any
+  model or raw file, check those lists so a last copy is never removed.
+- **Clean-up approvals:** anything that removes files goes to the owner first with its path list.
 
 ## Tests: the minimum, then run (owner, 14 Nov 2026)
 
