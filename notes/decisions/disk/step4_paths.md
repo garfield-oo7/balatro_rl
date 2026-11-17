@@ -81,3 +81,9 @@ ref_upgrade_9a990be, wheels}`; `wt_sapi/{wheels, src_ctl, src_patched}` and `whe
 | `~/jru/wt_sapi/src_dev` | 0.95 |
 | `~/jru/wt_sapi/tools` | 0.00 |
 | **Total** | **56.5** |
+
+## Removed (18 Nov 2026, owner's go)
+
+All 58 folders removed (one small folder first, then the rest from this list; each checked to be a real path under
+`~/jru` and not one of the kept items). Free space on the Mac data volume went from 565.3 to 610.7 GiB (df -k:
++45.32 million KiB, about 46 GB). The kept `~/jru/venvs/py-rust023` still reports `official: True`.
