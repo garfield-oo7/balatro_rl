@@ -14,3 +14,9 @@ What is left in `~/jru` and what happens to it:
 | `~/jru/main` (old checkout; clean, at b101cccb, everything on GitHub, nothing outside git but caches) | removed **after this disk-review thread ends**, because the thread runs inside it |
 
 Every archived file was sha256 checked after copying: `step9_manifest.tsv.gz` (876 archived, 399 already elsewhere).
+
+## Done (18 Nov 2026, owner's go)
+
+Removed: `native_obs`, `wt_sapi`, `wheel023`, `pre-rust-port`, `venvs` and the loose files; the links
+`~/.cache/jdvenvs` and `~/.t3/worktrees/balatro_rl/pre-rust-port`. `~/jru` now holds only `main` (3.9 GB), to be
+removed after the disk-review thread ends: `rm -rf ~/jru` from any other folder.

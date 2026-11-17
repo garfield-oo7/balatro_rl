@@ -19,3 +19,12 @@ Linux has 261 GB free of 468 GB. This step removes about 10 GB.
 
 Not in this step: `~/.cache/jru_score_api` (4.3 GB of raw score evidence), the old Rust setups in `~/.cache/jdvenvs`,
 and the build cache of the active worktree.
+
+## Done (18 Nov 2026, owner's go)
+
+- The 4 Linux-only commits were pushed to GitHub as `analysis/strategy-review-2026-11-09` and `rust-native-obs`.
+- Ignored files from the worktrees (logs of `jackdaw-42404f6`, one error log of `rust-native-obs`) were saved to Linux
+  `~/balatro_backup/linux_worktree_ignored/` and the Mac `archive/linux_worktree_ignored/` (sha256 checked).
+- 17 worktrees removed (each clean, with nothing unpushed); left: the main checkout and `jackdaw-rust-upgrade`.
+- 3 bundles removed. 1,022 checkpoints removed (6.57 GB), each sha256 re-checked on Linux first; sidecars with them.
+- Linux free space went from 260.1 to 269.9 GiB (df -k: +10.29 million KiB, about 10.5 GB).
