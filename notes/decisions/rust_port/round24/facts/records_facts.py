@@ -229,3 +229,64 @@ print("games", n, "wins", wins)
 for a in range(1, 9):
     row = {s: v for (aa, s), v in E.items() if aa == a}
     print(a, sum(row.values()), dict(sorted(row.items())))
+
+# F2 by boss, excluding antes where R swapped (the losing board already holds the swap)
+print("\n## F2 by boss: antes 5-6 boss losses, antes where R swapped excluded")
+print("boss | losses (no swap in ante) | with eligible pair | needed gain q25 q50 q75 | best r q50 q75 q90 | best r >= needed | >= half")
+G2 = collections.defaultdict(lambda: [0, [], [], 0, 0, 0])
+for k, D in R.items():
+    best = collections.defaultdict(lambda: None); swapped = set()
+    for r in D["rao"]:
+        key = (r["seed"], int(r["blinds_done"]) // 3 + 1)
+        if r["outcome"] == "swap": swapped.add(key)
+        if int(r["preflight_ok"]) > 0 and r["r"] not in ("", "nan"):
+            v = float(r["r"])
+            if best[key] is None or v > best[key]: best[key] = v
+    for b in D["blinds"]:
+        key = (b["seed"], int(b["ante"]))
+        if b["slot"] == "Boss" and int(b["ante"]) in (5, 6) and b["outcome"] != "beaten" and key not in swapped:
+            g = b["blind_key"] if b["blind_key"] in RES else grp(b["blind_key"]); x = G2[g]; x[0] += 1
+            need = int(b["target"]) / max(1, int(b["chips"])) - 1; x[1].append(need); bb = best[key]
+            if bb is not None:
+                x[3] += 1; x[2].append(bb); x[4] += bb >= need; x[5] += bb >= 0.5 * need
+for g, x in sorted(G2.items()):
+    print(f"{g} | {x[0]} | {x[3]} | {q(x[1], (.25,.5,.75))} | {q(x[2], (.5,.75,.9))} | {x[4]} | {x[5]}")
+
+# shop-time prediction of the boss outcome from what is public at the exit before the boss (antes 4-6)
+import numpy as np
+print("\n## Shop-time prediction of the boss clear from the ante's own record (public at the exit before the boss), antes 4-6")
+print("features: m = log(best single hand in this ante's Small+Big / boss target), h = hands played at Big, c = log(Big chips / boss target)")
+recs = []
+for k, D in R.items():
+    hmax = collections.defaultdict(int)
+    for h in D["hands"]:
+        if h["slot"] in ("Small", "Big"):
+            hmax[(h["seed"], int(h["ante"]))] = max(hmax[(h["seed"], int(h["ante"]))], int(float(h["total"])))
+    big = {(b["seed"], int(b["ante"])): b for b in D["blinds"] if b["slot"] == "Big"}
+    for b in D["blinds"]:
+        kk = (b["seed"], int(b["ante"]))
+        if b["slot"] == "Boss" and int(b["ante"]) in (4, 5, 6) and kk in big and hmax[kk] > 0:
+            t = int(b["target"]); bg = big[kk]
+            recs.append(dict(copy=k, fold=int(b["seed"]) % 3, boss=b["blind_key"], g=b["blind_key"] if b["blind_key"] in RES else grp(b["blind_key"]),
+                             m=math.log(hmax[kk] / t), h=int(bg["hands_played"]), c=math.log(max(1, int(bg["chips"])) / t),
+                             y=b["outcome"] == "beaten"))
+def fit(X, y, l2=1e-2, it=500):
+    X = np.c_[np.ones(len(X)), X]; w = np.zeros(X.shape[1])
+    for _ in range(it):  # Newton steps on L2-penalised logistic loss
+        p = 1 / (1 + np.exp(-X @ w)); g = X.T @ (p - y) + l2 * np.r_[0, w[1:]]
+        H = X.T @ (X * (p * (1 - p))[:, None]) + l2 * np.diag(np.r_[0, np.ones(len(w) - 1)])
+        w -= np.linalg.solve(H, g)
+    return w
+def pred(w, X): return 1 / (1 + np.exp(-(np.c_[np.ones(len(X)), X] @ w)))
+print("group | n | clear rate | AUC m alone | AUC h alone (fewer hands = better) | held-out logistic (m,h,c; 3 folds by deal = seed mod 3, all copies of a deal in one fold): AUC, Brier, Brier of the base rate")
+for g in sorted({r["g"] for r in recs}):
+    rs = [r for r in recs if r["g"] == g]; ys = [r["y"] for r in rs]
+    a_m = auc([(r["m"], r["y"]) for r in rs]); a_h = auc([(-r["h"], r["y"]) for r in rs])
+    oof = []
+    for k in (1, 2, 3):
+        tr = [r for r in rs if r["fold"] != k - 1]; te = [r for r in rs if r["fold"] == k - 1]
+        w = fit(np.array([[r["m"], r["h"], r["c"]] for r in tr]), np.array([r["y"] for r in tr], float))
+        p = pred(w, np.array([[r["m"], r["h"], r["c"]] for r in te])); base = np.mean([r["y"] for r in tr])
+        oof += [(float(pi), r["y"], base) for pi, r in zip(p, te)]
+    br = np.mean([(p - y) ** 2 for p, y, _ in oof]); b0 = np.mean([(b - y) ** 2 for _, y, b in oof])
+    print(f"{g} | {len(rs)} | {np.mean(ys):.3f} | {a_m:.3f} | {a_h:.3f} | {auc([(p, y) for p, y, _ in oof]):.3f}, {br:.3f}, {b0:.3f}")

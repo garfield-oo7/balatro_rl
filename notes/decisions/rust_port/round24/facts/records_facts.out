@@ -190,3 +190,22 @@ games 1350 wins 44
 6 355 {'Big': 106, 'Boss:face_down': 67, 'Boss:one_hand': 93, 'Boss:other': 25, 'Boss:resource': 55, 'Small': 9}
 7 233 {'Big': 70, 'Boss:face_down': 29, 'Boss:one_hand': 70, 'Boss:other': 14, 'Boss:resource': 33, 'Small': 17}
 8 100 {'Big': 15, 'Boss:other': 84, 'Small': 1}
+
+## F2 by boss: antes 5-6 boss losses, antes where R swapped excluded
+boss | losses (no swap in ante) | with eligible pair | needed gain q25 q50 q75 | best r q50 q75 q90 | best r >= needed | >= half
+bl_needle | 33 | 26 | 0.49 0.97 1.62 | -0.07 -0.01 0.07 | 0 | 0
+bl_wall | 22 | 14 | 0.90 1.37 2.14 | -0.05 0.02 0.06 | 0 | 0
+bl_water | 49 | 37 | 0.25 0.72 1.62 | -0.06 -0.04 0.04 | 0 | 1
+face_down | 117 | 98 | 0.16 0.37 0.75 | -0.05 0.04 0.12 | 4 | 7
+one_hand | 164 | 133 | 0.23 0.38 0.68 | -0.06 0.00 0.10 | 3 | 7
+other | 49 | 38 | 0.22 0.53 1.39 | -0.04 0.03 0.11 | 1 | 1
+
+## Shop-time prediction of the boss clear from the ante's own record (public at the exit before the boss), antes 4-6
+features: m = log(best single hand in this ante's Small+Big / boss target), h = hands played at Big, c = log(Big chips / boss target)
+group | n | clear rate | AUC m alone | AUC h alone (fewer hands = better) | held-out logistic (m,h,c; 3 folds by deal = seed mod 3, all copies of a deal in one fold): AUC, Brier, Brier of the base rate
+bl_needle | 117 | 0.641 | 0.836 | 0.822 | 0.837, 0.165, 0.239
+bl_wall | 117 | 0.581 | 0.884 | 0.901 | 0.893, 0.132, 0.258
+bl_water | 133 | 0.481 | 0.823 | 0.830 | 0.816, 0.171, 0.251
+face_down | 566 | 0.686 | 0.810 | 0.806 | 0.842, 0.144, 0.216
+one_hand | 1500 | 0.861 | 0.798 | 0.803 | 0.830, 0.092, 0.120
+other | 354 | 0.816 | 0.733 | 0.766 | 0.785, 0.124, 0.151
