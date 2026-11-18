@@ -739,9 +739,11 @@ RULE_LABEL = "RAO"
 RB_BUILDER = True
 
 RB_OUTCOMES = ("free_slot", "no_offer", "hidden", "stone", "current_fail", "shadow_current_fail", "no_pass", "swap")
-#: the shadow's outcome: R's outcomes, or `not_reached` (RB's current board failed first, so the firing stopped before
-#: the shadow decided; its current board was still attempted)
-SHADOW_OUTCOMES = (*OUTCOMES, "not_reached")
+#: the shadow's outcome: R's outcomes; `scorer_fail` when a shadow replacement board failed (a failed shadow is never
+#: recorded as a plain "none"); `not_reached` when RB's current board failed and the firing stopped before the shadow
+#: decided (its current board was still attempted). `shadow_decision` is R's own decision at the firing (what the RAO
+#: arm's R does at the same state, a failed pair skipped as R skips it); '' when not reached.
+SHADOW_OUTCOMES = (*OUTCOMES, "scorer_fail", "not_reached")
 DIVERGENCE = ("rb_only", "r_only", "other_pair")
 ATTEMPTS = ("rb_current_attempts", "shadow_current_attempts", "preflight_attempts", "rb_scorer_attempts",
             "shadow_scorer_attempts")
@@ -750,7 +752,8 @@ RB_PAIR_COUNTS = ("pairs_legal", *(f"inel_{r}" for r in REASONS), "preflight_ok"
                   "shadow_degenerate", "shadow_passing")
 RB_LOG_COLUMNS = ("seed", "ante", "visit", "step", "blinds_done", "events_before", "dollars", "n_jokers", "slots",
                   "n_offers", "boss", "boss_active", "boss_disabled", "pillar_pool", "boss_changed", "boss_met",
-                  "outcome", "shadow_outcome", "divergence", "raw_divergence", "tainted", *ATTEMPTS, *FAILURES,
+                  "outcome", "shadow_outcome", "shadow_decision", "divergence", "raw_divergence", "tainted", *ATTEMPTS,
+                  *FAILURES,
                   *RB_PAIR_COUNTS, "best_passes", "sell_key", "sell_index", "sell_sid", "buy_key", "buy_slot", "buy_sid",
                   "cost", "sell_value", "a", "mean_old", "mean_new", "r", "lb", "wins", "shadow_sell_key",
                   "shadow_sell_sid", "shadow_buy_key", "shadow_buy_sid", "shadow_mean_old", "shadow_mean_new",
@@ -1045,7 +1048,7 @@ def evaluate_rb(d: dict[str, Any], *, sellable, hidden: bool, owns_stone: bool, 
     elif owns_stone and any(key_of(j) in pv.STONE_SUPPRESS for j in jokers):
         rec.outcome = "stone"
     if rec.outcome:
-        row["outcome"] = row["shadow_outcome"] = rec.outcome
+        row["outcome"] = row["shadow_outcome"] = row["shadow_decision"] = rec.outcome
         return rec
     eligible = []
     for i in sorted(int(x) for x in sellable):
@@ -1062,7 +1065,7 @@ def evaluate_rb(d: dict[str, Any], *, sellable, hidden: bool, owns_stone: bool, 
                              "buy_key": key_of(c), "buy_sid": int(c["sort_id"]), "cost": cost, "sell_value": sv,
                              "a": int(g["dollars"]) + sv - cost})
     if not eligible:
-        rec.outcome = row["outcome"] = row["shadow_outcome"] = "no_pass"
+        rec.outcome = row["outcome"] = row["shadow_outcome"] = row["shadow_decision"] = "no_pass"
         return rec
     # both current boards are attempted (section 3 schedule)
     row["rb_current_attempts"] = 1
@@ -1086,6 +1089,7 @@ def evaluate_rb(d: dict[str, Any], *, sellable, hidden: bool, owns_stone: bool, 
         row["tainted"] = 1
         rec.outcome = row["outcome"] = "current_fail" if row["current_fail"] else "shadow_current_fail"
         row["shadow_outcome"] = "current_fail" if row["shadow_current_fail"] else "not_reached"
+        row["shadow_decision"] = "current_fail" if row["shadow_current_fail"] else ""
         return rec
     rec.old, rec.shadow_old = old_rb, old_sh
     changed = not np.array_equal(old_rb, old_sh)
@@ -1125,7 +1129,7 @@ def evaluate_rb(d: dict[str, Any], *, sellable, hidden: bool, owns_stone: bool, 
         if "new" in p["rb"] and "new" in p["sh"] and not np.array_equal(p["rb"]["new"], p["sh"]["new"]):
             changed = True
     row["boss_changed"] = int(changed)
-    row["tainted"] = int(bool(row["scorer_fail"] or row["shadow_scorer_fail"]))
+    row["tainted"] = int(any(row[k] for k in FAILURES))          # the shared pre-flight's failure taints it too
     choice, best = _decide(rec.pairs, "rb")
     sh_choice, sh_best = _decide(rec.pairs, "sh")
     if best is not None:
@@ -1141,7 +1145,8 @@ def evaluate_rb(d: dict[str, Any], *, sellable, hidden: bool, owns_stone: bool, 
                    shadow_buy_key=sh_choice["buy_key"], shadow_buy_sid=sh_choice["buy_sid"])
     rec.choice, rec.shadow = choice, sh_choice
     rec.outcome = row["outcome"] = "swap" if choice is not None else "no_pass"
-    row["shadow_outcome"] = "swap" if sh_choice is not None else "no_pass"
+    row["shadow_decision"] = "swap" if sh_choice is not None else "no_pass"
+    row["shadow_outcome"] = "scorer_fail" if row["shadow_scorer_fail"] else row["shadow_decision"]
     raw = divergence_of(choice, sh_choice)
     row["raw_divergence"] = raw
     row["divergence"] = "" if row["tainted"] else raw
