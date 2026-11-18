@@ -1,6 +1,6 @@
 # shop25 amendment A1 (PROPOSED, 19 Nov 2026, about 07:30 SGT): Stage B size and block
 
-Status: proposed to the council (Sol + Opus), revision r2. Not in effect until both AGREE and a log row records it.
+Status: proposed to the council (Sol + Opus), revision r2 (code at 14aac3c80). Not in effect until both AGREE and a log row records it.
 
 ## Facts (all from committed files)
 - Plan `rust_port/shop25_plan.md` FROZEN (sha256 9a830a89). Section 5 sizing, fixed before Stage A data:
@@ -34,6 +34,12 @@ Status: proposed to the council (Sol + Opus), revision r2. Not in effect until b
      row>` and only when `deals` is null, N is a multiple of 50 with 1000 < N <= len(amended block); it then resolves
      to [964000, 964000 + N). It refuses the record without the reference, with N 900 or 1,300, or with any `deals`
      value. These cases are a checker fixture in `tests/test_shop25_check.py`.
+   - **Game path unchanged (Opus r1 B2):** the Stage B head differs from c816ced66 (the head of the smoke, Stage A and
+     the identity games) on the game path (`rust_scripted_shop.py`, `rust_shop_panel.py`, `replacement_rule.py`) only
+     in the `SHOP25_BLOCKS["B"]` constant, its comment and the `--shop25-production` help text; R's and RR's config
+     digests stay 1a1ade4a / c0a5989a. Checked at 14aac3c80 (`git diff c816ced66 14aac3c80 -- <those files>`: 3 lines
+     changed, as listed). The launch row repeats that diff and the digests at the launch head; both job copies move to
+     that pushed head. Any other game-path change means rerunning the identity games before any Mac chunk counts.
 4. **Machines:** the chunk manifest `round25/chunks.tsv` is written and committed before the first Stage B launch. It
    covers all 1,250 deals exactly once, each chunk with one owner and its own output path. The Mac allocation is
    recomputed from the actual launch time (W=12, 91 worker-s per game, tail x1.2): 50-deal chunks from 964000 upwards,
@@ -42,15 +48,26 @@ Status: proposed to the council (Sol + Opus), revision r2. Not in effect until b
    reconciled, the unfinished Mac work is stopped, its partial output is kept and marked `excluded`, and each unfinished
    chunk moves whole to Linux with a new output path. After 14:00 SGT the Mac may take only whole, unstarted chunks
    already in the partition, under the power rule (on AC at launch, logged), each reassignment committed before its
-   launch. Dispatch uses only completion, timing and availability. The reconciled manifest is passed to Stage B
-   validity (`--manifest`).
-5. The alternative, **cancel Stage B**: shop25 closes on Stage A alone, which has no verdict (section 4: descriptive
+   launch. The running Mac job stops at 14:00 SGT even if the Mac is on charge. After the cutoff the Mac takes only whole
+   chunks Linux has not started; a chunk started on Linux never moves. Dispatch uses only completion, timing and
+   availability, never game results. The manifest names every chunk with its exact deals, including Linux's remainder
+   chunk. The reconciled manifest is passed to Stage B validity (`--manifest`).
+5. **Order of records (Opus r1 SF4):** the code above is committed at 14aac3c80 for review only; it is not used for
+   any production game before adoption. After the council passes: the A1 adoption row (N, block, the council files),
+   then the minimum tests at the launch head, push, both job copies to that head, the committed manifest, the launch
+   row, then the first Stage B game.
+6. **Cost (Opus r1 SF5):** N = 1,250 is 7,500 LH games: about 89 h on Linux alone, about 58 h of Linux time when the
+   Mac plays its share before 14:00 SGT today, against the plan's 54-61 h for N = 800-900 on Linux alone.
+7. The alternative, **cancel Stage B**: shop25 closes on Stage A alone, which has no verdict (section 4: descriptive
    except stop rule 4), so RR could not replace R as the reference.
 
 ## Revisions
 - r2 (after Sol r1, DISAGREE, `advisor/shop25_A1_sol_r1.md`): item 3 added (guard and checker path, with tests);
   item 4 made exact (full partition, recomputed allocation, reassignment within the partition); the projection
   labelled as from the recorded start; the spread wording narrowed.
+- r2 also takes Opus r1 (DISAGREE, `advisor/shop25_A1_opus_r1.md`): B1 is item 3's checker path (already in r2); B2 the
+  game-path condition in item 3; SF1-SF2 item 4 (recomputed allocation, named remainder chunk); SF3 the cutoff rules
+  in item 4; SF4 item 5; SF5 item 6.
 
 ## Questions for the council
 - Q1: Accept N = 1,250 with the block 964000-965249, or cancel Stage B?
