@@ -7,9 +7,9 @@ sys.path.insert(0, "scripts")
 csv.field_size_limit(sys.maxsize)
 from raw_files import read_bytes
 MAC = Path("data/shop21_rao_952000/shop_baseline/shop13c_s1+ov2+shopLH2RAOa4")
-STREAMS = ("blinds", "hands", "events", "rao_log", "ao_log", "lh_decisions", "game_end", "rao_track")
+STREAMS = ("blinds", "hands", "events", "rao_log", "ao_log", "lh_log", "game_end", "rao_track")
 MAC_FILES = {"blinds": "blinds.csv.gz", "hands": "hands.csv", "events": "events.csv", "rao_log": "rao_log.csv",
-             "ao_log": "ao_firings.csv", "lh_decisions": "lh_decisions.csv", "game_end": "game_end.csv",
+             "ao_log": "ao_firings.csv", "lh_log": "lh_decisions.csv", "game_end": "game_end.csv",
              "rao_track": "rao_track.csv", "rows": "runs.csv"}
 
 def nt(r):
