@@ -18,3 +18,9 @@ the facts (commit df7cdf990). All questions are blocking for the plan draft.
 "continue doing this project autonomly without my help". Taken as: every recommendation accepted (1A, 2A, 3A, 4A, 5A),
 and the owner's approval of the plan is delegated to the Sol council (AGREE with no open objection, at most 3 rounds).
 Anything that removes files, spends unseen deals or changes the reference still goes to the owner.
+
+## Round 24 decision 2 (owner, 18 Nov 2026, about 13:45 SGT)
+After the plan council ended DISAGREE: **A**, score the saved shop states after the replay, then review the result. The
+review is a **council of Sol + Opus**: a fresh codex gpt-6.2-sol (xhigh, priority) and a fresh Opus 5.5 reviewer, each
+independent with its own output file; it passes when both AGREE with no open objection, at most 3 rounds, then the
+owner. "Continue building like this": the same council pattern for Round 24's later reviews.
