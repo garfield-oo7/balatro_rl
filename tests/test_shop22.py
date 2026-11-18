@@ -578,3 +578,419 @@ def test_shadow_equals_rao_through_the_first_divergence(model_flags, rao_games):
     assert compared >= 3 and secs
     print(f"\nshop22 RB: {compared} shadow comparisons on {list(rao_games)}, {divergent_games} games diverged; "
           f"RB seconds per scored firing mean {np.mean(secs):.3f}, max {max(secs):.3f} ({len(secs)} firings)")
+
+
+# ------------------------------------------------------------------------------------------------ test 7: the checker
+import shop22_check as c22  # noqa: E402
+
+R_ZERO = {f"rao_{k}": 0 for k in rao.Tracker.COLUMNS}
+SID_R, SID_RB = (10, 20), (11, 21)
+
+
+def _blinds(seed, n_beaten, tail=0, score=100.0):
+    rows, hands = [], []
+    for i in range(1, n_beaten + 2):
+        rows.append({"seed": seed, "blind_no": i, "ante": (i - 1) // 3 + 1, "slot": ("Small", "Big", "Boss")[(i - 1) % 3],
+                     "blind_index": i, "blind_key": "bl_small", "outcome": "beaten" if i <= n_beaten else "lost",
+                     "chips": 100, "target": 50, "entry_board": "[]", "end_board": "[]", "tail": tail if i > 3 else 0})
+        hands.append({"seed": seed, "blind_no": i, "ante": (i - 1) // 3 + 1, "hand_type": "Pair", "null": 0,
+                      "chips": score if i > 3 else 100.0, "mult": 1.0})
+    return rows, hands
+
+
+def _events(seed, n, tag=""):
+    return [{"seed": seed, "ante": 4, "phase": "shop", "action": "BuyCard", "key": f"j_{tag}{i}", "set": "Joker",
+             "cost": 5, "dollars": 40, "rule": ""} for i in range(n)]
+
+
+def _swap_events(seed, sids):
+    return [{"seed": seed, "ante": 4, "phase": "shop", "action": a, "key": f"j_{sid}", "set": "Joker", "cost": 5,
+             "dollars": 40, "rule": rao.RULE_LABEL} for a, sid in (("SellJoker", sids[0]), ("BuyCard", sids[1]))]
+
+
+def _rao_row(seed, swap_sids=None):
+    lg = {k: 0 for k in rao.LOG_COLUMNS}
+    lg.update(seed=seed, ante=4, visit=3, step=30, outcome="no_pass", dollars=40, r="", lb="", a="", sell_sid="",
+              buy_sid="", seconds=0.2)
+    if swap_sids:
+        lg.update(outcome="swap", current_attempt=1, pairs_legal=1, preflight_attempts=1, preflight_ok=1, passing=1,
+                  r=0.2, lb=10.0, a=30, sell_key="j_half", buy_key="j_clever", sell_sid=swap_sids[0],
+                  buy_sid=swap_sids[1], sale_hash="h1", buy_hash="h2")
+    return lg
+
+
+def _rb_log(seed, rb_sids=None, sh_sids=None, tainted=False, sh_decision=None):
+    e = {k: 0 for k in rao.RB_LOG_COLUMNS}
+    e.update(seed=seed, ante=4, visit=3, step=30, blinds_done=3, events_before=6, dollars=40, boss="bl_flint",
+             boss_active=1, boss_met="bl_flint", outcome="no_pass", shadow_outcome="no_pass", shadow_decision="no_pass",
+             divergence="", raw_divergence="", r="", lb="", a="", sell_sid="", buy_sid="", sell_key="", buy_key="",
+             shadow_sell_sid="", shadow_buy_sid="", shadow_sell_key="", shadow_buy_key="", seconds=0.4,
+             rb_current_attempts=1, shadow_current_attempts=1, pairs_legal=1, preflight_attempts=1, preflight_ok=1,
+             rb_scorer_attempts=1, shadow_scorer_attempts=1)
+    if rb_sids:
+        e.update(outcome="swap", passing=1, r=0.2, lb=10.0, a=30, sell_key="j_half", buy_key="j_clever",
+                 sell_sid=rb_sids[0], buy_sid=rb_sids[1], sale_hash="h1", buy_hash="h2", boss_changed=1)
+    if sh_sids:
+        e.update(shadow_outcome="swap", shadow_decision="swap", shadow_passing=1, shadow_sell_sid=sh_sids[0],
+                 shadow_buy_sid=sh_sids[1], shadow_sell_key="j_half", shadow_buy_key="j_x", boss_changed=1)
+    if sh_decision:
+        e["shadow_decision"] = sh_decision
+    raw = rao.divergence_of({"sell_sid": rb_sids[0], "buy_sid": rb_sids[1]} if rb_sids else None,
+                            {"sell_sid": sh_sids[0], "buy_sid": sh_sids[1]} if sh_sids else None)
+    e["raw_divergence"] = raw
+    if tainted:
+        e.update(scorer_fail=1, tainted=1)
+    e["divergence"] = "" if tainted else raw
+    return e
+
+
+def _rb_counts(lg: list[dict]) -> dict:
+    t = rao.RBTracker()
+    for e in lg:
+        t.add(rao.Firing(outcome=e["outcome"], row=dict(e), steps=2 if e["outcome"] == "swap" else 0))
+    return t.row_fields()
+
+
+def _track(seed):
+    tr = {k: "" for k in rao.TRACK_COLUMNS}
+    tr.update(seed=seed, swap_no=1, first=1, visit=3, blinds_done=3, next_blind_no=4, end_blinds_done=5, r=0.2,
+              bought_back=0, picked_back=0)
+    return tr
+
+
+def _pair_game(seed, kind, stage):
+    """(control parts, RB parts) of one synthetic deal. kind: same, rb_only, r_only, other_pair, tainted_differs,
+    early_prefix (rb_only whose events differ before events_before)."""
+    base = {"seed": seed, "won": 0, "masked_taken": 0, "dead_end": 0, "rule_swaps": 1, "ao_swaps": 1, "ao_firings": 1,
+            **({"lh_decisions": 0, "lh_replaced": 0, "lh_changed": 0, "lh_face_down": 0} if stage == "B" else {})}
+    aol = [{"seed": seed, "ante": 4, "reason": "", "swaps": 1, "step": 30}]
+    end = [{"seed": seed, "outcome": "lost"}]
+    r_swap = kind in ("r_only", "other_pair")
+    rb_swap = kind in ("rb_only", "other_pair", "early_prefix")
+    cb, ch = _blinds(seed, 5)
+    ev = _events(seed, 6)
+    c_row = {**base, **R_ZERO, "blinds": 5, "steps": 50, "engine_steps": 50, "agent_steps": 49, "rao_firings": 1}
+    c_log = _rao_row(seed, SID_R if r_swap else None)
+    if r_swap:
+        c_row.update(steps=52, engine_steps=52, rao_steps=2, rao_swaps=1, rao_out_swap=1, rao_current_attempts=1,
+                     rao_pairs_legal=1, rao_preflight_attempts=1, rao_preflight_ok=1, rao_passing=1)
+    else:
+        c_row["rao_out_no_pass"] = 1
+    c_ev = ev + (_swap_events(seed, SID_R) if r_swap else []) + _events(seed, 2, "c")
+    ctrl = {"row": c_row, "blinds": cb, "hands": ch, "game_end": end, "ao_log": aol, "events": c_ev,
+            "rao_log": [c_log], "rao_track": [_track(seed)] if r_swap else []}
+    if kind == "same":
+        lg = _rb_log(seed, SID_R if r_swap else None, SID_R if r_swap else None)
+        nb, nh, n_ev = cb, ch, list(c_ev)
+        steps = 50
+    elif kind == "tainted_differs":
+        lg = _rb_log(seed, tainted=True)
+        nb, nh = _blinds(seed, 4, tail=1, score=150.0)
+        n_ev, steps = list(c_ev), 50
+    else:
+        lg = _rb_log(seed, SID_RB if rb_swap else None, SID_R if r_swap else None)
+        nb, nh = _blinds(seed, 4, tail=1, score=150.0)
+        n_ev = ev + (_swap_events(seed, SID_RB) if rb_swap else []) + _events(seed, 3, "n")
+        if kind == "early_prefix":
+            n_ev[2] = dict(n_ev[2], key="j_other")
+        steps = 50 + (2 if rb_swap else 0)
+    n_row = {**base, "blinds": 4 if kind not in ("same",) else 5, "steps": steps, "engine_steps": steps,
+             "agent_steps": 49, **_rb_counts([lg])}
+    if kind == "same":
+        n_row["blinds"] = c_row["blinds"]
+        n_row.update(steps=c_row["steps"], engine_steps=c_row["engine_steps"])
+    if kind == "tainted_differs":
+        n_row["blinds"] = 4
+    new = {"row": n_row, "blinds": nb, "hands": nh, "game_end": end, "ao_log": aol, "events": n_ev, "rb_log": [lg],
+           "rb_track": [_track(seed)] if lg["outcome"] == "swap" else []}
+    return ctrl, new
+
+
+def _jobs(stage, deals, div_per_copy, kinds=None, engine="linux", split_copy3=False):
+    """Synthetic (file, job) list and the expected document; the first div_per_copy[k] deals of copy k diverge
+    (rb_only, r_only, other_pair in turn) unless `kinds` maps deal -> kind."""
+    ref, new = c22.arms(stage)
+    jobs, expected = [], {"cells": {}}
+    for k, n_div in zip(c22.COPIES, div_per_copy):
+        parts = []
+        for i, s in enumerate(deals):
+            kind = (kinds or {}).get(s) or ((("rb_only", "r_only", "other_pair")[i % 3]) if i < n_div else "same")
+            parts.append(_pair_game(s, kind, stage))
+        for arm, side in ((ref, 0), (new, 1)):
+            ident = {"model_sha256": c22.PINS[k], "arm": arm, "flags": {}, "engine": c22.PLATFORM_ENGINES[engine]}
+            expected["cells"][c22.cell(k, arm)] = {**ident, "engine": c22.PLATFORM_ENGINES["mac"]}
+            chunks = [parts[:len(parts) // 2], parts[len(parts) // 2:]] if (split_copy3 and k == 3) else [parts]
+            for ci, ch in enumerate(chunks):
+                j = {"agent": c22.agent(k), "arm": arm, "identity": ident, "seconds": 1.0 * len(ch),
+                     "rows": [p[side]["row"] for p in ch], "lh_log": [], "af_changes": [], "af_sales": [],
+                     "hand_events": []}
+                for key in ("blinds", "hands", "game_end", "ao_log", "events",
+                            *(("rao_log", "rao_track") if side == 0 else ("rb_log", "rb_track"))):
+                    j[key] = [x for p in ch for x in p[side][key]]
+                jobs.append((f"out{ci}/results.json", j))
+    return jobs, expected
+
+
+def _validity(stage, deals, jobs, expected):
+    V, _ = c22.validity_doc(jobs, stage, deals, c22.COPIES, expected, {})
+    return V
+
+
+def _cells(jobs):
+    merged, bad = c22.combine(jobs)
+    assert not bad
+    return {c22.sc.cell_name(j["agent"], j["arm"]): j for j in merged}
+
+
+def test_checker_stage_a_valid_and_threshold_equality():
+    deals = c22.STAGES["A"]["block"]
+    jobs, exp = _jobs("A", deals, (8, 18, 19))                      # pooled 45 of 450, copy 1 at 8 of 150
+    V = _validity("A", deals, jobs, exp)
+    assert V["status"] == c22.PASS, {g: f[:3] for g, f in V["gate_failures"].items()}
+    assert V["prefix"]["1"]["with_divergence"] == 8 and V["shadow"]["1"]["compared"] == 150
+    R = c22.compute_a(_cells(jobs), deals, c22.COPIES, V["gates"], False)
+    r1 = R["stop_rules"]["1_exposure"]
+    assert (r1["pooled"], r1["need_pooled"], r1["need_copy"][1], r1["copies"][1]) == (45, 45, 8, 8) and not r1["fired"]
+    assert R["status"] == c22.PASS and R["sizing"]["status"] == "SIZED" and R["sizing"]["N"] >= 400
+    assert R["measures"]["divergence_by_type"] == {"rb_only": 16, "r_only": 15, "other_pair": 14}
+    assert c22.text_a(R)
+    for dv in ((7, 19, 19), (8, 18, 18)):                            # one below either threshold: rule 1 fires
+        jobs2, exp2 = _jobs("A", deals, dv)
+        V2 = _validity("A", deals, jobs2, exp2)
+        R2 = c22.compute_a(_cells(jobs2), deals, c22.COPIES, V2["gates"], False)
+        assert R2["status"] == c22.STOP and "1_exposure" in R2["fired"] and R2["sizing"] is None
+
+
+def test_checker_platform_pins():
+    deals = c22.STAGES["A"]["block"]
+    for eng in ("linux", "mac"):
+        jobs, exp = _jobs("A", deals, (15, 15, 15), engine=eng)
+        assert _validity("A", deals, jobs, exp)["gates"]["pins"]
+    jobs, exp = _jobs("A", deals, (15, 15, 15))
+    other = {**c22.PLATFORM_ENGINES["linux"], "wheel": "jackdaw-0.2.3-cp312-abi3-win_amd64.whl"}
+    jobs[0][1]["identity"] = {**jobs[0][1]["identity"], "engine": other}
+    V = _validity("A", deals, jobs, exp)
+    assert not V["gates"]["pins"] and V["status"] == c22.INVALID
+    jobs, exp = _jobs("A", deals, (15, 15, 15))
+    jobs[0][1]["identity"] = {**jobs[0][1]["identity"], "flags": {"x": 1}}      # beyond the engine: refused
+    assert not _validity("A", deals, jobs, exp)["gates"]["pins"]
+
+
+def test_checker_multi_out_combine_duplicates_and_gaps():
+    deals = c22.STAGES["A"]["block"]
+    jobs, exp = _jobs("A", deals, (15, 15, 15), split_copy3=True)
+    V = _validity("A", deals, jobs, exp)
+    assert V["status"] == c22.PASS and len(V["cells"][c22.cell(3, "RBAO")]["parts"]) == 2
+    dup = [(f, dict(j, rows=j["rows"] + j["rows"][:1])) if (f.startswith("out1") and j["arm"] == "RBAO") else (f, j)
+           for f, j in jobs]
+    jobs_d = [(f, j) for f, j in jobs if not (f.startswith("out1") and j["arm"] == "RBAO")]
+    first_half = next(j for f, j in jobs if f.startswith("out0") and j["arm"] == "RBAO" and j["agent"].endswith("s3+ov2"))
+    jobs_d.append(("out1/results.json", dict(next(j for f, j in dup if f.startswith("out1") and j["arm"] == "RBAO"),
+                                             rows=next(j for f, j in dup if f.startswith("out1") and j["arm"] ==
+                                                       "RBAO")["rows"] + first_half["rows"][:1])))
+    merged, bad = c22.combine(jobs_d)
+    assert any("duplicate (copy, deal, arm)" in b for b in bad)
+    assert _validity("A", deals, jobs_d, exp)["status"] == c22.INVALID
+    gap = [(f, dict(j, rows=j["rows"][1:])) if (f.startswith("out1") and j["arm"] == "RBAO") else (f, j)
+           for f, j in jobs]
+    Vg = _validity("A", deals, gap, exp)
+    assert not Vg["gates"]["validity"] and any("missing" in x or "deals" in x for x in Vg["gate_failures"]["validity"])
+
+
+def _one_deal_jobs(kind, stage="A"):
+    deals = c22.STAGES[stage]["block"][:3] if stage == "A" else c22.STAGES["B"]["block"][:3]
+    jobs, exp = _jobs(stage, deals, (0, 0, 0), kinds={deals[0]: kind})
+    return deals, jobs, exp
+
+
+@pytest.mark.parametrize("kind", ["rb_only", "r_only", "other_pair"])
+def test_checker_valid_boundaries(kind):
+    """Events differ only from events_before on, blind rows equal through blinds_done: pass."""
+    deals, jobs, exp = _one_deal_jobs(kind)
+    V, _ = c22.validity_doc(jobs, "A", deals, c22.COPIES, exp, {})
+    assert V["status"] == c22.PASS, {g: f[:3] for g, f in V["gate_failures"].items()}
+    assert V["prefix"]["1"]["with_divergence"] == 1
+
+
+def test_checker_boundary_failures():
+    # a different earlier shop prefix (before events_before): prefix fails
+    deals, jobs, exp = _one_deal_jobs("early_prefix")
+    V, _ = c22.validity_doc(jobs, "A", deals, c22.COPIES, exp, {})
+    assert not V["gates"]["prefix"] and any("shop-action prefix" in x for x in V["gate_failures"]["prefix"])
+    # the shadow disagrees with the control's R at the boundary (other_pair with a wrong shadow pair): shadow fails
+    deals, jobs, exp = _one_deal_jobs("other_pair")
+    for f, j in jobs:
+        if j["arm"] == "RBAO":
+            j["rb_log"][0] = dict(j["rb_log"][0], shadow_sell_sid=99)
+    V, _ = c22.validity_doc(jobs, "A", deals, c22.COPIES, exp, {})
+    assert not V["gates"]["shadow"] and any("first divergence" in x for x in V["gate_failures"]["shadow"])
+    # an arm difference after a tainted firing (no divergence counted): prefix fails, the taint named
+    deals, jobs, exp = _one_deal_jobs("tainted_differs")
+    V, _ = c22.validity_doc(jobs, "A", deals, c22.COPIES, exp, {})
+    assert V["gates"]["validity"], V["gate_failures"]["validity"][:3]
+    assert not V["gates"]["prefix"] and any("tainted" in x for x in V["gate_failures"]["prefix"])
+    # a blind row before the boundary differs: prefix fails
+    deals, jobs, exp = _one_deal_jobs("rb_only")
+    for f, j in jobs:
+        if j["arm"] == "RBAO":
+            j["blinds"][1] = dict(j["blinds"][1], chips=99)
+    V, _ = c22.validity_doc(jobs, "A", deals, c22.COPIES, exp, {})
+    assert not V["gates"]["prefix"]
+
+
+def _break(kind, jobs):
+    new = [j for f, j in jobs if j["arm"] in ("RBAO", "LH2RBAOa4")][0]
+    if kind == "pins":
+        new["identity"] = {**new["identity"], "model_sha256": "0" * 64}
+    elif kind == "prefix":
+        b = next(b for b in new["blinds"] if b["blind_no"] == 2 and b["seed"] == new["rows"][0]["seed"])
+        new["blinds"][new["blinds"].index(b)] = {**b, "chips": 99}
+    elif kind == "loophole":
+        new["rows"][0] = {**new["rows"][0], "won": 1}
+
+
+@pytest.mark.parametrize("kind", ["pins", "prefix", "loophole"])
+def test_checker_failed_gates_give_no_route(kind):
+    deals = c22.STAGES["A"]["block"]
+    jobs, exp = _jobs("A", deals, (15, 15, 15))
+    _break(kind, jobs)
+    V = _validity("A", deals, jobs, exp)
+    assert V["status"] == c22.INVALID and not V["gates"][kind] and isinstance(V["gates"][kind], bool)
+    R = c22.compute_a(_cells(jobs), deals, c22.COPIES, V["gates"], False)
+    assert R["status"] == c22.INVALID and R["stop_rules"] is None and R["sizing"] is None
+    nb = c22.STAGES["B"]["block"][:400]
+    jb, eb = _jobs("B", nb, (40, 40, 40))
+    _break(kind, jb)
+    VB = _validity("B", nb, jb, eb)
+    RB = c22.compute_b(_cells(jb), nb, c22.COPIES, VB["gates"], False)
+    assert VB["status"] == c22.INVALID and RB["verdict"] == c22.INVALID and RB["routes"] == []
+
+
+def test_checker_stage_b_exposure_and_routes():
+    deals = c22.STAGES["B"]["block"][:400]
+    jobs, exp = _jobs("B", deals, (40, 40, 40))                     # every copy at ceil(0.10 x 400) = 40
+    V = _validity("B", deals, jobs, exp)
+    assert V["status"] == c22.PASS, {g: f[:3] for g, f in V["gate_failures"].items()}
+    R = c22.compute_b(_cells(jobs), deals, c22.COPIES, V["gates"], False)
+    assert R["primary"]["exposure"]["need"] == 40 and R["primary"]["exposure"]["met"]
+    assert R["verdict"] in (c22.HURTS, c22.NMR) and R["routes"]
+    assert c22.text_b(R)
+    jobs2, exp2 = _jobs("B", deals, (40, 39, 40))
+    V2 = _validity("B", deals, jobs2, exp2)
+    R2 = c22.compute_b(_cells(jobs2), deals, c22.COPIES, V2["gates"], False)
+    assert V2["status"] == c22.PASS and R2["verdict"] == c22.NEX and R2["routes"] == []
+    assert c22.verdict_b(True, True, 0.01, 0.3) == (c22.HELPS, [c22.ROUTE_HELPS])
+    assert c22.verdict_b(True, True, -0.1, 0.1) == (c22.NMR, [c22.ROUTE_BOUND])
+    assert c22.verdict_b(True, True, -0.3, -0.1) == (c22.HURTS, [c22.ROUTE_BOUND])
+    assert c22.verdict_b(True, True, -0.1, 0.2) == (c22.NMR, [c22.ROUTE_OTHER])
+    assert c22.verdict_b(True, True, 0.0, 0.2)[0] == c22.NMR                  # lower = 0 is not above 0
+    assert c22.verdict_b(False, True, 0.5, 0.9) == (c22.INVALID, [])
+
+
+def test_checker_failure_share_and_undone_rules():
+    lg = [{**{k: 0 for k in (*rao.ATTEMPTS, *rao.FAILURES)}, "rb_current_attempts": 1, "shadow_current_attempts": 1,
+           "preflight_attempts": 32, "rb_scorer_attempts": 33, "shadow_scorer_attempts": 33, "scorer_fail": 1}]
+    fr = c22.failure_share(lg)
+    assert (fr["attempts"], fr["failures"], fr["rate"]) == (100, 1, 0.01)
+    r = c22.stop_rules({1: 10}, {1: 10}, fr, c21_retention([]))
+    assert r["2_failure"]["applicable"] and not r["2_failure"]["fired"]             # 1% is not above 1%
+    fr2 = dict(fr, failures=2, rate=0.02)
+    assert c22.stop_rules({1: 10}, {1: 10}, fr2, c21_retention([]))["2_failure"]["fired"]
+    zero = c22.failure_share([])
+    assert not c22.stop_rules({1: 10}, {1: 10}, zero, c21_retention([]))["2_failure"]["applicable"]
+    t = lambda how, rem, end: {"blinds_done": 3, "end_blinds_done": 3 + end, "removed_by": how,  # noqa: E731
+                               "removed_blinds_done": "" if not how else 3 + rem}
+    ret29 = c21_retention([t("agent_shop", 1, 4)] * 29)
+    r3 = c22.stop_rules({1: 10}, {1: 10}, fr, ret29)["3_undone"]
+    assert not r3["applicable"] and not r3["fired"]                                  # 29 < 30: descriptive
+    ret30 = c21_retention([t("agent_shop", 1, 4)] * 15 + [t("", None, 4)] * 15)
+    assert c22.stop_rules({1: 10}, {1: 10}, fr, ret30)["3_undone"]["fired"]         # 50% of 30 fires
+    ret31 = c21_retention([t("agent_shop", 1, 4)] * 15 + [t("", None, 4)] * 16)
+    assert not c22.stop_rules({1: 10}, {1: 10}, fr, ret31)["3_undone"]["fired"]
+
+
+def c21_retention(tracks):
+    return c22.c21.retention(tracks)
+
+
+def test_checker_sizing_and_rounding():
+    s = c22.sizing(0.3)
+    assert s["s_plan"] == 0.933 and (s["n_raw"], s["N"], s["status"]) == (304, 400, "SIZED")
+    s = c22.sizing(1.69 / 1.0533)
+    assert s["status"] == "SIZED" and s["N"] == 1000
+    big = c22.sizing(1.70 / 1.0533)
+    assert big["N"] is None and big["status"] == "OWNER_DECISION" and big["n_raw"] > 1000
+    assert c22.ceil_pct(10, 450) == 45 and c22.ceil_pct(5, 150) == 8 and c22.ceil_pct(10, 400) == 40
+    with pytest.raises(c22.Refused):
+        c22.block_of("A", (961100, 10), (1,))                       # a test block inside Stage A's block
+    with pytest.raises(c22.Refused):
+        c22.block_of("A", (961010, 10), (1,))                       # the identity deals
+    assert c22.block_of("A", (961000, 10), (1,)) == range(961000, 961010)   # the smoke
+
+
+def _identity_pair():
+    deals = c22.STAGES["A"]["block"][:3]
+    jobs, _ = _jobs("A", deals, (1, 0, 0))
+    a = {"results": [j for f, j in jobs if j["agent"].endswith("s1+ov2")]}
+    for j in a["results"]:
+        j["identity"] = {**j["identity"], "flags": {}}
+        for r in j["rows"]:
+            r["visits"] = [{"valuation_seconds": 0.1, "decision_seconds": 0.2, "dollars_in": 10}]
+    b = copy.deepcopy(a)
+    b["results"][0]["identity"] = {**b["results"][0]["identity"], "engine": c22.PLATFORM_ENGINES["mac"]}
+    return a, b
+
+
+def test_checker_identity_comparison():
+    a, b = _identity_pair()
+    for j in b["results"]:                                           # allowlisted timing keys only
+        j["seconds"] = 99.0
+        for r in j["rows"]:
+            r["visits"][0].update(valuation_seconds=5.0, decision_seconds=7.0)
+            r["rb_seconds"] = r["rao_seconds"] = 3.0
+        for e in j.get("rb_log", []) + j.get("rao_log", []):
+            e["seconds"] = 9.0
+    R = c22.identity_compare(a, b)
+    assert R["pass"], R["failures"][:5]
+    assert R["coverage"]["games"] == 6 and R["coverage"]["rb_divergent"] == 1
+    for breaker in ("blind", "hash", "stream", "dollars"):
+        b2 = copy.deepcopy(b)
+        j = next(j for j in b2["results"] if j["arm"] == "RBAO")
+        if breaker == "blind":
+            j["blinds"][0] = dict(j["blinds"][0], chips=1)
+        elif breaker == "hash":
+            j["rb_log"][0] = dict(j["rb_log"][0], sale_hash="other")
+        elif breaker == "stream":
+            del j["ao_log"]
+        else:
+            j["rows"][0]["visits"][0]["dollars_in"] = 11
+        R2 = c22.identity_compare(a, b2)
+        assert not R2["pass"], breaker
+        if breaker == "stream":
+            assert any("missing" in x for x in R2["failures"])
+    b3 = copy.deepcopy(b)
+    b3["results"][0]["identity"] = {**b3["results"][0]["identity"],
+                                    "engine": {**c22.PLATFORM_ENGINES["linux"], "wheel_sha256": "0" * 64}}
+    assert not c22.identity_compare(a, b3)["pass"]
+
+
+def test_checker_reads_real_games(model_flags):
+    """run_job's real rows and streams for RAO and RBAO on 796020-796021 pass every gate (test block)."""
+    from dataclasses import asdict
+    import json
+
+    import rust_shop_panel as rsp
+    th = asdict(rss.THRESHOLDS)
+    deals = range(796020, 796022)
+    jobs = [rsp.run_job((AGENT, arm, len(deals), deals.start, th)) for arm in ("RAO", "RBAO")]
+    jobs = json.loads(json.dumps(jobs))
+    expected = {"cells": {c22.cell(1, j["arm"]): j["identity"] for j in jobs}}
+    V, lines = c22.validity_doc([("real/results.json", j) for j in jobs], "A", deals, (1,), expected, {})
+    assert V["status"] == c22.PASS, {g: f[:3] for g, f in V["gate_failures"].items()}
+    cells = _cells([("real/results.json", j) for j in jobs])
+    R = c22.compute_a(cells, deals, (1,), V["gates"], True)
+    assert R["status"] in (c22.PASS, c22.STOP) and c22.text_a(R)
+    s = rsp.summarize(jobs[1])
+    assert s["rb_firings"] == len(jobs[1]["rb_log"]) and "rb_games_divergent" in s
+    assert all(e["boss_met"] in rao.BOSS_TABLE or e["boss_met"] == "" for e in jobs[1]["rb_log"])
+    assert all(e["events_before"] >= 0 for e in jobs[1]["rb_log"])
