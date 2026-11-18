@@ -82,13 +82,14 @@ def policy_step(g, e: dict[str, Any], preview_seed: str) -> tuple[str, tuple[int
     n = len(hand)
     cr = e["current_round"]
     need = float(e["blind"]["chips"]) - float(e["game"]["chips"])
-    cs = COMBOS[n]
+    forced = [i for i, c in enumerate(hand) if (c.get("ability") or {}).get("forced_selection")]
+    cs = [c for c in COMBOS[n] if all(i in c for i in forced)]                 # The Bell's forced card (Sol r3 finding 6)
     pg = rs.game_from_dict(reseed(e, preview_seed))
     tot = [int(pg.preview_play(c).total) for c in cs]
     bi = max(range(len(cs)), key=lambda i: (tot[i], -len(cs[i]), -i))
     if tot[bi] >= need or int(cr["discards_left"]) <= 0 or tot[bi] * int(cr["hands_left"]) >= need:
         return "play", cs[bi]
-    rest = sorted((i for i in range(n) if i not in cs[bi]), key=lambda i: (int(hand[i]["base"]["id"]), i))[:5]
+    rest = sorted((i for i in range(n) if i not in cs[bi] and i not in forced), key=lambda i: (int(hand[i]["base"]["id"]), i))[:5]
     return ("discard", tuple(rest)) if rest else ("play", cs[bi])
 
 
@@ -96,10 +97,13 @@ def play_round(g, seed: str) -> dict[str, Any]:
     e = g.to_dict()
     entry = {"blind": e["blind"].get("key"), "chips_target": e["blind"].get("chips"),
              "hands": int(e["current_round"]["hands_left"]), "discards": int(e["current_round"]["discards_left"]),
-             "hand_size": int(e["game"]["hand_size"])}
+             "hand_size": int(e["game"]["hand_size"]), "dollars": int(e["game"]["dollars"]),
+             "jokers": [str(j.get("center")) for j in e["areas"]["jokers"]]}
     plays = discards = 0
     for t in range(MAX_ROUND_STEPS):
         if e["phase"] != "selecting_hand":
+            if e["phase"] not in ("round_eval", "game_over"):
+                raise Unsupported(f"round ended in phase {e['phase']}")
             reached = float(e["game"]["chips"]) >= float(entry["chips_target"])
             return {**entry, "cleared": e["phase"] == "round_eval", "end_phase": e["phase"], "reached": reached,
                     "saved": e["phase"] == "round_eval" and not reached,       # Mr. Bones (Sol r2 finding 5)
@@ -167,41 +171,48 @@ def ao_ordered(post: dict[str, Any]) -> dict[str, Any]:
     return out
 
 
+LEGAL_REFUSALS = ("PreflightFail", "IllegalActionError")
+
+
 def candidates(s: dict[str, Any], sellable: list[int], hidden: bool, owns_stone: bool) -> list[dict[str, Any]]:
-    """Moves on sanitized shop dict `s`: dicts with kind ('sell_buy', 'buy_only'), i, slot, keys, cost, a, in_r (R's
-    eligibility), r_reason, reserve_ok, board_key (AO-ordered joker list) or error."""
+    """Moves on sanitized shop dict `s` (Sol r3 finding 3: buy-only and sell-then-buy enumerated independently, also at
+    free-slot exits). Each: kind ('sell_buy', 'buy_only'), i, slot, keys, cost, a (cash after), in_r (R's eligibility;
+    R abstains at free-slot exits), r_reason, reserve_ok (a >= 25), and after a feasibility check on the sanitized dict
+    either `feasible` True, or `refused` (a legal refusal: the move is not available) or `error` (unexpected: the set
+    holding it is unknown)."""
     if hidden:
         return []
     g, areas = s["game"], s["areas"]
     jokers = list(areas["jokers"])
     slots = int(g.get("joker_slots", 5))
+    free = len(jokers) < slots
     offers = [(k, c) for k, c in enumerate(areas["shop_jokers"]) if rao.is_joker_offer(c) and not ohr.is_negative(c)]
     moves = []
     for k, c in offers:
         if owns_stone and rao.key_of(c) in pv.STONE_SUPPRESS:
             continue
         cost = rao.cost_of(c)
-        if len(jokers) < slots:
-            if rs3.spendable_dollars(g) < cost:
-                continue
+        if free and rs3.spendable_dollars(g) >= cost:
             moves.append({"kind": "buy_only", "i": None, "slot": k, "sell_key": "", "buy_key": rao.key_of(c),
                           "buy_sid": int(c["sort_id"]), "cost": cost, "a": int(g["dollars"]) - cost, "in_r": False,
                           "r_reason": "free_slot"})
-            continue
         for i in sorted(int(x) for x in sellable):
             j = jokers[i]
             sv = rao.sell_value(j)
             if ohr.is_negative(j) or ohr.is_eternal(j) or rs3.spendable_dollars(g) + sv < cost:
                 continue
-            why = rao.ineligible(s, i, c, owns_stone, rao.CONFIG)
+            why = "free_slot" if free else rao.ineligible(s, i, c, owns_stone, rao.CONFIG)
             moves.append({"kind": "sell_buy", "i": i, "slot": k, "sell_key": rao.key_of(j), "buy_key": rao.key_of(c),
                           "buy_sid": int(c["sort_id"]), "cost": cost, "a": int(g["dollars"]) + sv - cost,
                           "in_r": why == "", "r_reason": why})
     for m in moves:
         m["reserve_ok"] = m["a"] >= rao.CONFIG.reserve
         try:
-            m["board_key"] = rao.board_list(ao_ordered(apply(s, m)))     # feasibility on the sanitized dict
-            m["board_key"] = [list(x) for x in m["board_key"]]
-        except Exception as ex:  # noqa: BLE001 (counted per move)
-            m["error"] = f"{type(ex).__name__}: {ex}"[:200]
+            post = apply(s, m)
+            if int(post["game"]["dollars"]) != m["a"]:
+                raise rao.PreflightFail(f"cash {post['game']['dollars']} != {m['a']}")
+            m["feasible"] = True
+        except Exception as ex:  # noqa: BLE001
+            name = type(ex).__name__
+            m["refused" if name in LEGAL_REFUSALS else "error"] = f"{name}: {ex}"[:200]
     return moves
