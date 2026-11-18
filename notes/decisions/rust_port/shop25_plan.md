@@ -39,26 +39,54 @@ At the agent's greedy NextRound in a `shop` phase with ante 4-6 (R's `in_scope`)
 1. **k = 0:** an R evaluation exactly as frozen (same estimator seeds `deal x 100 + visit`, same samples). If its
    outcome is `swap`, execute it (R's executor) and stop: RR is then identical to R at this exit.
 2. **Stop without rerolling** if the outcome is `free_slot`, `hidden`, `stone` or `current_fail` (R would do nothing;
-   RR does nothing more).
-3. **Reroll condition** (outcome `no_pass` or `no_offer`): the Reroll entry is legal in the base mask, and
-   `dollars - reroll_cost >= 25` with `reroll_cost` the live `current_round.reroll_cost` (so $25 stays after paying:
-   full interest kept), and fewer than **5** rerolls have been made by RR at this exit. Otherwise stop.
-4. **Reroll:** RR steps Reroll under `RunWrapper.scripted` with R's executor pattern (cap +1 per step, kept for the
-   game; isolation asserted before and after; the step must not end the episode). Asserted afterwards: dollars fell
-   by exactly the paid cost; the shop's joker offers have new sort ids; agent steps unchanged; base steps +1.
+   RR does nothing more). Also stop when the evaluation counted any `preflight_fail` or `scorer_fail` (fail closed:
+   RR never spends after a failed scoring). Because R returns `no_offer` before its gate J and Stone checks, on a
+   `no_offer` outcome RR applies those two guards itself (gate J hidden, or a Stone owned with a held
+   `STONE_SUPPRESS` joker): either one stops RR without rerolling (Sol r1 SF1).
+3. **Reroll condition** (outcome `no_pass` or `no_offer`): the unique live shop Reroll entry (action type 5, no
+   target) is legal in the current base mask; `dollars - reroll_cost >= 25`, with `reroll_cost` the live
+   `current_round.reroll_cost` read just before the step (the amount the engine charges, including $0 for a free
+   reroll and any earlier agent rerolls or voucher discounts already reflected in it); and fewer than **5** rerolls
+   have been made by RR at this exit. A free reroll counts against the 5 and the $25 floor applies to it as well.
+   Otherwise stop. ($25 is the ordinary interest cap and this experiment's fixed floor; interest vouchers are not
+   modelled by the floor.)
+4. **Reroll (live step):** under `RunWrapper.scripted`, R's executor pattern: cap +1 for the step, kept for the game.
+   The full `isolation_state` equality is asserted around each R evaluation and each pre-flight (the live game must not
+   change while scoring), never across the reroll itself, which legitimately changes the game hash. After the step the
+   price, mask, snapshot and board are re-read, and asserted: no episode end; dollars fell by exactly the charged
+   `reroll_cost`; the held jokers (keys, sort ids, editions) unchanged except for effects the engine applies on a
+   reroll (Flash Card's Mult); the sort ids of the **whole** refreshed `shop_jokers` area disjoint from the old ones
+   (the new shop may hold no Joker at all; that is a `no_offer` at k + 1); agent steps and blind progression
+   unchanged; scripted flag restored; base steps and cap each +1. The engine's own shop RNG and held-joker effects run
+   as in the real game.
 5. **k = k + 1:** a new R evaluation on the new shop, with the **same estimator seeds** as k = 0 (the pool and samples
-   do not depend on the shop), the same margin, reserve and classes. `swap`: execute and stop. Otherwise back to 3.
+   do not depend on the shop), the same margin, reserve and classes. `swap`: execute with R's executor and stop.
+   Otherwise back to 2.
 6. At most one swap per exit (R's rule). Money spent on rerolls is never refunded; a later swap must still leave
-   `a >= 25`.
+   `a >= 25` (R's reserve check, separate from the reroll floor).
+7. After the loop the original NextRound is re-resolved from the final table and mask (no second policy call), then
+   AO runs once, as after R.
 
 Notes:
 - The reroll draws from the game's own shop RNG: exactly what a real player sees on rerolling. No peeking: the
   estimator, pool and samples are R's (shop21 test 2 covers them); no future offer is read before its reroll.
 - RR never rerolls where the agent's own policy is acting: it fires only at the agent's chosen NextRound, after all
   the agent's shop actions, as R does. Pack openings, blinds and the agent's other choices are untouched.
-- **Logs.** `rr_log`, one row per firing in scope: R's row for each evaluation k (with `k`), the number of rerolls,
-  dollars before and after, reroll spend, the k of the swap (or none), outcome per k, seconds. `rao_track` as R for
-  executed swaps, plus `k`. Runs row: `rr_firings`, `rr_rerolls`, `rr_spend`, `rr_swaps`, `rr_swaps_k0`.
+- **Logs (Sol r1 B2: fail closed).**
+  - **Event labels:** a swap at k = 0 is labelled `RAO` in the event stream (identical to R's); every RR reroll and
+    every swap at k >= 1 is labelled `RR`.
+  - **Firing boundary, both arms:** every firing in scope records `visit`, driver `step`, `blinds_done`,
+    `events_before` (the length of the game's event list when the firing starts) and `hash_before` (the live game's
+    state hash before any rule action). In the RAO arm these are added as logging-only columns to `rao_log` (R's
+    behaviour unchanged; test 1 shows the games are identical).
+  - `rr_log`, one row per evaluation (firing id, `k`, R's row) plus one row per executed reroll (action index, price
+    charged, dollars before and after, hash after). `rao_track` as R for executed swaps, plus `k`.
+  - Runs row: `rr_firings`, `rr_rerolls`, `rr_spend`, `rr_swaps`, `rr_swaps_k0`, and `engine_steps = agent_steps + AO
+    reorder steps + rerolls + 2 x swaps` reconciled per game.
+  - `rr_log` is a declared stream of the arm: written to `results.json` and the per-game checkpoint records; a
+    missing stream is a failure.
+  - Descriptive: per rerolled visit, held Bull, Bootstraps and Flash Card counts (cash-scaled jokers lose from spend;
+    Flash Card gains Mult per reroll).
 - **Config pin:** R's config hash plus `{max_rerolls: 5, floor: 25, seeds: "same as k0"}`.
 
 ## 4. Stage A: AO diagnostic (no verdict)
@@ -69,17 +97,20 @@ Notes:
   arm; dollars at shop entry by ante per arm; R/RR failures; RR seconds per game; blinds per arm and RRAO - RAO
   deal-paired with a 95% interval, descriptive except for stop rule 4.
 - **Evidence gates first:** as shop21 section 4 (completeness, pins, validity, step accounting, loophole checks), with:
-  - **Prefix identity:** each RRAO game equals its RAO game up to RR's first executed reroll: complete blind rows with
-    `blind_no <= blinds_done` at that firing are equal, and the shop event sequence before that reroll is equal
-    (`rr_log` records `events_before`, the length of the game's event list when the firing starts; the control's first
-    `events_before` events must equal the RR arm's). Games where RR never rerolled equal the control end to end (runs
-    row without rule fields, every blind row, step count).
-  - **k = 0 equals R:** at every firing up to and including the first reroll, RR's k = 0 outcome and choice equal what
-    RAO did at the same (copy, deal, visit), pair by sort ids.
+  - **Firings match up to the first reroll (fail closed):** the RR arm's firings and the RAO arm's firings form
+    complete, unique sequences by (copy, deal, visit); up to and including the RR arm's first firing with a reroll
+    (or through the whole game when there is none), each pair has equal `step`, `blinds_done`, `events_before`,
+    `hash_before`, and RR's k = 0 outcome and executed pair (by sort ids) equal RAO's. A missing firing, boundary or
+    stream fails even when the remaining rows agree.
+  - **Prefix identity:** at the first rerolling firing, the RR arm's event `events_before` is its first `RR`-labelled
+    reroll; the two arms' first `events_before` events are equal, and every complete blind row with `blind_no <=
+    blinds_done` is equal. Games with no RR reroll equal the control end to end: runs row without rule fields, every
+    blind row, the complete ordered event stream and step count.
+  - Accounting: event, firing, retention and step totals reconcile (section 3 logs).
   - Any failure: INVALID EVIDENCE, no Stage B, diagnosis to the council.
 - **Stop rules (valid evidence; any one stops shop25 before Stage B; the council reviews the diagnosis):**
   1. *Negligible exposure:* fewer than 45 of 450 RRAO games with an RR-only swap (k >= 1), pooled, or any copy under
-     8 of 150. Equality passes.
+     8 of 150. Equality passes. (Stage A keeps this stop for compute; every stop that fired is reported.)
   2. *Scorer failure:* R's failure share (shop21 rule 2) over all RR evaluations above 1% (strict).
   3. *Upgrades undone:* 50% or more of RR-only bought jokers with at least 1 completed blind after are sold by the agent
      within 1 completed blind (only when at least 30 are eligible; else descriptive).
@@ -93,14 +124,18 @@ Notes:
 - **Arms:** LH2RAOa4 vs LH2RRAOa4, all three copies, greedy.
 - **Primary P = LH2RRAOa4 - LH2RAOa4**, mean blinds beaten, deal-paired (per deal the mean over the three copies of the
   arm difference; P the mean over N deals; 95% half-width 1.96 x sd / sqrt(N)).
-- **Verdict, in this order:** (1) evidence gates (as Stage A, plus the loophole review): failure = INVALID EVIDENCE;
-  (2) exposure gate: in every copy at least ceil(0.10 x N) games with an RR-only swap, else INSUFFICIENT EXPOSURE;
-  (3) HELPS = lower end above 0, HURTS = upper end below 0, else NO MEASURED READING; strict. Per-copy differences
-  beside; wins descriptive. Scope: test-time change on three fixed copies; the deal is the unit; mean blinds beaten.
+- **Verdict, in this order (Sol r1 B3):** (1) evidence gates (as Stage A, plus the loophole review): failure =
+  INVALID EVIDENCE. (2) The all-deal estimate and interval are always reported, with games with any RR reroll and
+  games with an RR-only swap, per copy and pooled. (3) **HURTS** = upper end below 0, whatever the swap exposure
+  (rerolls are exposure to spending even without a swap). (4) **HELPS** = lower end above 0 **and** the exposure gate:
+  in every copy at least ceil(0.10 x N) games with an RR-only swap; a positive interval without that exposure is
+  reported as INSUFFICIENT SWAP EXPOSURE, no promotion, diagnosis to the council. (5) Otherwise NO MEASURED READING.
+  Strict inequalities. Per-copy differences beside; wins descriptive. Scope: test-time change on three fixed copies;
+  the deal is the unit; mean blinds beaten.
 - **Sizing (fixed before Stage A data):** s_A = sd over the 150 Stage A deals of the deal-mean RRAO - RAO difference;
   s_plan = max(s_A x 1.0533, 0.933) (0.933 = shop21 Stage B's per-deal sd of P; a planning proxy, not a power
   guarantee); N = ceil(7.85 x s_plan^2 / 0.15^2), rounded up to a multiple of 50, minimum 400. At the floor N = 400.
-  Above s_plan 1.693 (N > 1,000) the council decides first. N and the range go into a logged sizing record before any
+  If the computed integer N exceeds 1,000 (about s_plan 1.693) the council decides first. N and the range go into a logged sizing record before any
   Stage B game; no extension.
 - **Cost:** LH arms about 100 worker-s per game on the Mac, about 300 on Linux (Round 24 copy 1 replay: 450 games in
   5.1 h at W=8). N = 400: 2,400 games, about 5.6 h on the Mac alone at W=12, about 25 h on Linux alone.
@@ -118,14 +153,23 @@ Notes:
   0.2.3 wheels; wheel names and sha256 as frozen in `shop22_plan.md` section 6). Job copies: Linux `git worktree add
   --detach jobs/shop25/run <sha>`, Mac APFS clone (`notes/decisions/disk/move_home.md`). Models copied from the pinned
   paths with sha256 checks, never linked.
-- **Identity:** Round 24 showed the Linux and Mac builds give identical LH2RAOa4 games on 450 deals x 3 copies (every
-  stream). The new arm adds only scripted engine steps (Reroll) to R, so the identity check is short: deals
-  **963010-963019**, copy s1, both Stage B arms (20 LH games) on each machine, compared as in `shop22_plan.md` section 6
-  (all streams, timing keys removed; any difference: stop, diagnose, no cross-machine panel).
-- **Stage B split by 50-deal chunks:** the Mac (W=12) takes chunks from the start of the block, Linux (W=8) from the end,
-  each chunk a resumable job with its own `--out` (both arms, three copies). A chunk counts only when complete. At
-  14:00 SGT the Mac stops (or earlier if the power rule says so); its unfinished chunk is re-run whole on Linux (same
-  deals, so the same games by the identity check); the Mac's partial output is kept and labelled not counted. Combine:
+- **Identity (Sol r1 B4):** Round 24 showed the Linux and Mac builds give identical LH2RAOa4 games on 450 deals x 3
+  copies (every stream). The new path must be covered too: deals **963010-963019**, copy s1, both Stage B arms (20 LH
+  games) on each machine, compared as in `shop22_plan.md` section 6 (all streams incl. `rr_log`, timing keys removed;
+  missing stream or game fails). **Coverage required:** at least one matched RR game with a legal reroll followed by
+  an R scoring attempt, and at least one matched executed post-reroll (k >= 1) swap; coverage counts are printed. If
+  the ten deals lack coverage, the predeclared diagnostic-only supplement **963030-963059** (copy s1, LH2RRAOa4 only)
+  is compared the same way. Any difference, or no coverage after the supplement: no Mac chunk counts; Stage B runs on
+  Linux. If the check cannot finish before the Mac's cutoff, Stage B runs on Linux.
+- **Stage B split by 50-deal chunks:** a shared manifest (`jobs/shop25/chunks.tsv`, committed before launch) gives
+  each chunk one owner and one `--out`. The Mac (W=12) takes chunks from the start of the block, Linux (W=8) from the
+  end; each chunk is a resumable job (both arms, three copies) with internal job splits sized from `scripts/machine.py`
+  (printed at launch) to keep the workers busy; dispatch uses the smoke's measured worker time with a tail allowance
+  (a 50-deal chunk is about 42 min at 100 worker-s/game and W=12, about 3.4 h on Linux at about 326). A chunk counts
+  only when complete and checked against its platform wheel, the common code and run pins, with provenance kept. At
+  14:00 SGT (or earlier under the power rule): reconcile the Mac's finished chunks, stop the Mac job, then reassign
+  each unfinished chunk to Linux whole, with a new `--out`, in the manifest; the Mac's partial output is kept and
+  labelled not counted. Combine:
   `finalize_panel.py` on the Mac, rsync from an explicit list into `jobs/shop25/from_mac/`, `sha256sum -c` on arrival;
   the checker reads all chunk folders and checks each (copy, deal, arm) once.
 - **Launch and wake:** Linux systemd user units; Mac `nohup perl -e 'setpgrp(0,0); exec @ARGV' caffeinate -i bash ...`
@@ -153,7 +197,10 @@ dollars below 25 at the moment of the reroll. Obelisk tracking line in every rea
   4. Checker fixture: prefix identity pass and fail (an earlier shop event differs; a blind row differs before the first
      reroll); no-reroll games must be identical end to end; duplicate or missing (copy, deal, arm) refused; a partial
      chunk refused.
-  5. Production guard: arms refused outside their reserved blocks and other arms refused inside them.
+  5. Production guard: arms refused outside their reserved blocks and other arms refused inside them; smoke,
+     identity and test runs use the same executable without the A/B flag on their own deals.
+  6. Reroll executor at $0 (a free reroll, still counted and floored) and at an already escalated price (an agent
+     reroll earlier in the visit).
 - **Smoke:** RRAO and LH2RRAOa4 on deals **963000-963009**, copy s1, Linux, through the production script, with timing.
   Expensive runs are gated on their own soundness: the smoke, the minimum tests and Stage A's evidence gates. Code is
   not sent to another council round unless a gate fails.
@@ -176,3 +223,11 @@ Mac: the clone shares blocks; outputs about 25 MB. Close-out per protocol step 7
 - Rerolls change the shop RNG stream, so later shops differ between arms after the first reroll: expected; the deal
   stays the unit and prefix identity is checked only up to that point.
 - The Mac leaves at 14:00 SGT: chunks keep the split clean (section 6).
+
+## 12. Council r1 (19 Nov 2026)
+Sol r1 DISAGREE (`advisor/shop25_plan_sol_r1.md`), 4 blocking, all taken: B1 live reroll spec and assertions
+(section 3 steps 3-4, 7; test 6); B2 fail-closed records (section 3 Logs; section 4 gates); B3 HURTS without the
+swap-exposure gate, HELPS with it (section 5); B4 identity coverage of the new path, chunk manifest, Linux fallback
+(section 6). Should-fix taken: SF1 (no_offer guards, fail closed after scoring failures), SF2 (wording, held-joker
+counts), SF3 (integer N, flags for smoke and identity runs, machine.py and chunk timing).
+
