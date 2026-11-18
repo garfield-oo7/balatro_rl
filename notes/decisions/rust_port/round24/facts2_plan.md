@@ -1,6 +1,7 @@
 # Round 24 facts pass 2: shop exit states and a clear-the-target estimate (plan v2, 18 Nov 2026)
 
-Status: DRAFT v2 for Sol plan review r2 (r1 DISAGREE: `advisor/round24_facts2_plan_sol_r1.md`; responses in section 9).
+Status: DRAFT v3 for Sol plan review r3, the last council round (r1, r2 DISAGREE: `advisor/round24_facts2_plan_sol_r{1,2}.md`;
+responses in sections 9 and 10).
 The owner delegated approval to the Sol council. This is a **facts pass**: no verdict, no rows in `data/`, no unseen
 deals, no page. "Blocking" for this pass means a flaw that would change the reading in section 7.
 
@@ -36,12 +37,15 @@ confirmed, useful amount, above all right before Water, Needle and Wall? (M4) At
 
 ## 3. The engine estimate of a clear (public information only)
 For a board B (a shop snapshot dict) at an exit:
-1. **Sanitize** (once per exit, before any candidate): deck := R's scrubbed public pool (`pool_of`: deck + hand +
-   discard, debuffs cleared, face up, sorted by public key, sort ids reassigned); `rng` := `rust_score.fresh_rng(seed)`
+1. **Sanitize** (once per exit, before any candidate; R's base invariants asserted first): deck := R's scrubbed public
+   pool (`pool_of`: deck + hand + discard, debuffs cleared, face up, sorted by public key, ties then by
+   `played_this_ante` as in `pillar_pool`, sort ids reassigned); `rng` := `rust_score.fresh_rng(seed)`
    and `run.seed` := seed, with analysis seeds `R24SEL<k>` / `R24CONF<k>` that do not depend on the deal. Probe
    (`round24/probe/engine_round_probe.py`): the dealt hand at blind select depends only on the RNG seed (raw deck order
    reversed or reshuffled: same hand), so the live deck order cannot reach the estimate.
-2. **Candidate boards** from the sanitized dict: SellJoker then BuyCard (R's `preflight` on the sanitized copy), and a
+2. **Candidate boards**: each move is checked once on the sanitized dict, then **rebuilt per sample** on the sanitized
+   dict re-seeded with that sample's seed (so a random sale or buy effect is drawn per sample); a move refused on a
+   sample falls back to the no-trade board for that sample, counted. Moves: SellJoker then BuyCard (R's `preflight` on the sanitized copy), and a
    new **buy-only pre-flight** (BuyCard into a free slot; legal in the mask, cash = dollars - cost, joker held). Jokers
    in AO's order. A candidate whose pre-flight step draws on the RNG in a way the public view cannot see (a sale or buy
    whose effect is random, e.g. Invisible Joker's copy) is still built from the fresh seeded RNG, so no live outcome
@@ -51,11 +55,15 @@ For a board B (a shop snapshot dict) at an exit:
    setting effects: Needle 1 hand, Water 0 discards, Wall's target, Manacle, Burglar, Chicot, boss debuffs and
    face-down cards, joker carry-over within the round; probe: Needle entered with 1 hand, Water with 0 discards, Wall
    at twice the chips). Then a fixed public policy until the round ends: preview every 1-5 card combo of the visible
-   hand (under House, Fish, Wheel and Mark `preview_play` sees through face-down cards; their identities are draws
+   hand **on a copy re-seeded with a decision-indexed seed (`<sample seed>/P<t>`, shared by all combos)**, so a preview never
+   sees the roll the stepped action gets from the round's own RNG (Misprint and other chance jokers; test
+   `tests/test_round24_clear.py::test_policy_ignores_the_round_rng`: in 3 of 20 made-up states the old preview's choice
+   depended on the round RNG, the new one never) (under House, Fish, Wheel and Mark `preview_play` sees through face-down cards; their identities are draws
    from the public pool, not the real game's, so nothing real leaks, but the policy is optimistic there: those bosses
    are reported apart); play the best (ties: fewer cards, then the first) when it clears the rest of the target, or no discard
    is left, or best x hands left reaches the rest; otherwise discard the up to 5 cards outside the best combo, lowest
-   rank first (none outside: play). Cleared = phase `round_eval`; lost = `game_over`. One sample = one seed.
+   rank first (none outside: play). Cleared = phase `round_eval`; lost = `game_over`; a `round_eval` below the target (Mr. Bones) counts as cleared, as in
+   the game, and is counted apart. One sample = one seed.
 4. **Which blind**: at every exit, the **next scheduled blind** (the engine's own `blind_on_deck` after NextRound). The
    ante's Boss is scored only at the exit right before it (after Big), where the next blind is the Boss. No forecasts
    across intervening blinds or shops. The cost of that narrowing, stated: an eligible pair existed before 78% of
@@ -63,13 +71,17 @@ For a board B (a shop snapshot dict) at an exit:
 5. Known limits, reported with the results: a weaker hand policy than LH (no lookahead), so p is a policy-specific
    clear rate, not LH's; consumables are not used; a round's money effects are ignored after the round.
 
-## 4. Two sample banks
-- **Selection bank**: 32 seeds `R24SEL0-31`, the same for every board at an exit (paired).
-- **Confirmation bank**: 128 seeds `R24CONF0-127`, run only on the current board, the no-trade board, R's actual
-  choice and the board each set selects; size checked on the smoke (SE of a paired difference); raise to 256 if the
-  smoke shows discordant pairs too rare to resolve 0.05.
-Every reported gain is the confirmation-bank difference with a deal-clustered interval (bootstrap over deals).
-Reported with each: discordant pairs, tied and saturated (p = 0 or 1) shares, failures per board.
+## 4. Two sample banks and the confirmation rule
+- **Selection bank**: 32 seeds `R24SEL0-31`, the same for every move at an exit. Each set's selected move = the highest
+  selection-bank clear rate; ties to the higher R one-hand `mean(new)` where logged, then the lower held index, then
+  the lower offer slot. Selection is fixed before confirmation.
+- **Confirmation bank A**: seeds `R24CONFA0-255`, run on the observed board, the no-trade board and each selected move.
+  A second fixed bank **B** (`R24CONFB0-255`) is run on the resource cohort only, as a sensitivity check.
+- **Paired difference** per exit: d_k = cleared(selected, k) - cleared(reference, k), k over the bank; gain = mean(d);
+  SE = sqrt((q - gain^2) / (n - 1)), q = the discordant share. **Confirmed gain >= g** when gain >= g and gain -
+  1.645 SE > 0 (one-sided 95%). If the gain is within 2 SE of 0.10 at n = 256, the exit is labelled **unresolved**.
+- **Shares** (section 7) carry an interval from a bootstrap that resamples deals and, jointly, confirmation seed indices
+  (the same seed index resampled across all exits and contrasts), 2,000 replicates.
 
 ## 5. Boards and sets at each exit
 - **no-trade**: the sanitized pre-R board (also the board R saw).
@@ -82,9 +94,11 @@ Reported with each: discordant pairs, tied and saturated (p = 0 or 1) shares, fa
   boards, which the engine scores natively here because the policy previews every combo).
 
 ## 6. Measurements (Linux replay, 450 deals, Antes 4-6 exits)
-- **M1 prediction**: p(observed board, next blind) on the confirmation bank against the replayed outcome of that blind.
-  AUC and Brier by blind type (Small, Big, boss group; resource bosses each), against the base rate and against the
-  records predictor of facts F5 refitted on these 450 deals at the same exits (pre-boss only, 3 deal folds).
+- **M1 prediction**: p(observed board, next blind) on confirmation bank A against the replayed outcome of that blind,
+  at **every** exit (no filter on offers or free slots). AUC and Brier by blind type (Small, Big, boss group; resource
+  bosses pooled and each), with the base rate; the records predictor of facts F5 refitted on the Linux replay's 450
+  deals (pre-boss, 3 deal folds) is reported beside it, descriptive only (Sol's Mac refit: Water 0.78, Needle 0.61,
+  Wall 0.73).
 - **M2 ranking (R set)**: the best pair by p versus the best by R's `mean(new)`; share of exits where they differ,
   among exits with 2+ distinct p values; ties marked. Separately: R's actual pass/no-pass versus "best p - no-trade
   p >= 0.05 confirmed".
@@ -96,20 +110,32 @@ Reported with each: discordant pairs, tied and saturated (p = 0 or 1) shares, fa
   No summed "extra clears" bound.
 - **M4 cost**: seconds per exit (selection + confirmation), mean / q90 / max, per worker core.
 
-## 7. Reading rule (for the advisor and Sol, before any experiment)
-- M1 predicts about as well as F5 (resource-boss AUC >= 0.75) and confirmed gains >= 0.10 occur before a meaningful
-  share of resource-boss encounters (>= 15%): a clear-scorer experiment is a candidate; its plan goes to a new
-  questions round.
-- M1 predicts well but confirmed gains are rare: single trades at R's exits have little to act on; the next lever is
-  elsewhere (more options per shop, economy, the hand player).
-- M1 predicts poorly (resource AUC < 0.65): the estimate (this policy) is not trusted; the pass is inconclusive, not
-  a null.
+## 7. Reading rule (frozen; for the advisor and Sol, before any experiment)
+**Resource cohort** = every Ante 4-6 Water, Needle or Wall boss whose pre-boss exit (after Big) is in the replay and
+joins to the boss's recorded entry (deal, `blinds_done + 1`, ante, slot, key, target, entry resources all match); about
+119 in the Mac record. Exits without an offer or a free slot are in the cohort with no opportunity; failures count as
+unknown and are reported as both bounds.
+- **M1 (resource AUC)** = AUC of p(observed, boss) against the replayed boss outcome over the pooled cohort.
+- **Opportunity share** = share of the cohort with a **confirmed gain >= 0.10 over the observed board** (what R actually
+  did) for the wide set's selected move at reserve $25 (the set and reserve that govern; R set, reserve $0 and the
+  one-hand criterion are reported beside it). Unresolved exits are counted as no-gain for the point estimate and as
+  gain for the upper bound.
+Readings:
+1. **Candidate**: resource AUC >= 0.70, opportunity share point >= 0.15 and its interval's lower bound >= 0.08: a
+   clear-scorer experiment is a candidate; its plan goes to a new questions round.
+2. **Little to act on**: resource AUC >= 0.70 and the share's interval upper bound < 0.15: single trades at R's exits,
+   for this policy and these candidate sets, have little to act on; the next lever is elsewhere (more options per shop,
+   economy, the hand player).
+3. **Inconclusive**: resource AUC < 0.70, or the share's interval straddles 0.15 without meeting 1: no conclusion;
+   reported as such, not as a null.
+High M1 validates prediction on observed boards only; it does not validate the estimate on counterfactual boards.
 
 ## 8. Cost, disk, checks
 - Replay 4.4 h (8 workers). Analysis: probe rounds took 0.025-0.045 s without jokers; with full boards assume 0.1 s;
-  per exit about 12 boards x 32 + 4 x 128 rounds, about 90 s; about 1,500 exits with an eligible pair or a free slot
-  -> about 4.7 h on 8 workers; the smoke measures it and the analysis is cut to the pre-boss exits plus a sample of
-  the others if the projection exceeds 8 h (an amendment row).
+  identical boards deduplicated; per exit about 12 moves x 32 + about 4 x 256 rounds; about 2,950 exits (2,414 with a
+  joker offer). Projection from the smoke by hand size, boss and bank size before the full analysis. If it exceeds 10 h on
+  8 workers: the whole resource cohort is kept, and the other exits are sampled by a deal-independent rule frozen before
+  any gain is seen (deal mod 3 == 0), as an amendment row.
 - Disk: a job worktree `jobs/round24/run` (git worktree at the pushed head, about 3.9 GB of tracked files), the model
   copy 22 MB, raw panel about 90 MB (compressed by `finalize_panel.py` at close), sidecars estimated from the smoke
   (about 0.2 MB per exit gz -> about 0.6 GB). Free space 292 GB.
@@ -142,3 +168,16 @@ Reported with each: discordant pairs, tied and saturated (p = 0 or 1) shares, fa
    reading rule section 7).
 8. Budget: **accepted**, measured on the smoke, projection before the full analysis.
 9. Operations: **accepted** (allowlist, pinned env path, retention, log rows, minimum tests once).
+
+## 10. Responses to Sol r2
+1. Preview sees the round's roll: **accepted**: previews on a decision-seeded copy (section 3.3), with a test.
+2. Cohort and comparator: **accepted**: section 7 frozen (cohort, AUC pooling, threshold, set and reserve, reference =
+   the observed board, empty = no opportunity, failures as bounds, inconclusive band).
+3. Confirmation: **accepted**: paired SE from discordance, one-sided rule, unresolved band, two fixed banks, joint
+   deal and seed-index bootstrap, selection fixed first, per-sample rebuild, refusal fallback counted.
+4. Ties: **accepted**: `pillar_pool` tie-break, invariants asserted before the swap of the deck.
+5. Entry checks: **accepted**: AO applied to every board (no-trade included), join and match checks, unmatched excluded
+   from M1 and the cohort and counted, Mr. Bones counted.
+6. Budget: **accepted**: dedup, projection from the smoke, frozen sampling rule if needed.
+7. Scope amendment and identity: **accepted**: the 450-deal scope is logged as an amendment at freeze; allowlist on
+   every job; launch prints model and wheel sha256, `engine_provenance()`, package versions and the pushed revision.

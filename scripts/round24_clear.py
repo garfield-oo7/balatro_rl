@@ -49,7 +49,7 @@ def sanitize(d: dict[str, Any], seed: str = "R24SAN") -> dict[str, Any]:
     if bad:
         raise Unsupported("shop base: " + "; ".join(bad))
     s = copy.deepcopy(d)
-    s["areas"]["deck"] = rao.pool_of(s)
+    s["areas"]["deck"] = rao.pillar_pool(rao.pool_of(s))   # ties broken by played_this_ante too (Sol r2 finding 4)
     return reseed(s, seed)
 
 
@@ -58,8 +58,9 @@ def _legal(g, name: str) -> list:
 
 
 def enter(board: dict[str, Any], seed: str):
-    """The engine game at the first hand decision of the next blind (NextRound, SelectBlind) under RNG `seed`."""
-    g = rs.game_from_dict(reseed(board, seed))
+    """The engine game at the first hand decision of the next blind (NextRound, SelectBlind); the board's own RNG
+    (already seeded per sample by `sample`)."""
+    g = rs.game_from_dict(board)
     nr = _legal(g, "NextRound")
     if not nr:
         raise Unsupported("NextRound not legal")
@@ -71,8 +72,10 @@ def enter(board: dict[str, Any], seed: str):
     return g
 
 
-def policy_step(g, e: dict[str, Any]) -> tuple[str, tuple[int, ...]]:
-    """Plan section 3.3: preview every 1-5 card combo; play the best (ties: fewer cards, then first) when it clears the
+def policy_step(g, e: dict[str, Any], preview_seed: str) -> tuple[str, tuple[int, ...]]:
+    """The previews run on a copy of the visible state re-seeded with `preview_seed` (one per decision, shared by all
+    combos), so a preview never reveals the roll the stepped action will get on the round's own RNG (Sol r2 finding 1).
+    Plan section 3.3: preview every 1-5 card combo; play the best (ties: fewer cards, then first) when it clears the
     rest, no discard is left, or best x hands left reaches the rest; else discard up to 5 cards outside the best combo,
     lowest rank first; none outside: play."""
     hand = e["areas"]["hand"]
@@ -80,7 +83,8 @@ def policy_step(g, e: dict[str, Any]) -> tuple[str, tuple[int, ...]]:
     cr = e["current_round"]
     need = float(e["blind"]["chips"]) - float(e["game"]["chips"])
     cs = COMBOS[n]
-    tot = [int(g.preview_play(c).total) for c in cs]
+    pg = rs.game_from_dict(reseed(e, preview_seed))
+    tot = [int(pg.preview_play(c).total) for c in cs]
     bi = max(range(len(cs)), key=lambda i: (tot[i], -len(cs[i]), -i))
     if tot[bi] >= need or int(cr["discards_left"]) <= 0 or tot[bi] * int(cr["hands_left"]) >= need:
         return "play", cs[bi]
@@ -88,17 +92,19 @@ def policy_step(g, e: dict[str, Any]) -> tuple[str, tuple[int, ...]]:
     return ("discard", tuple(rest)) if rest else ("play", cs[bi])
 
 
-def play_round(g) -> dict[str, Any]:
+def play_round(g, seed: str) -> dict[str, Any]:
     e = g.to_dict()
     entry = {"blind": e["blind"].get("key"), "chips_target": e["blind"].get("chips"),
              "hands": int(e["current_round"]["hands_left"]), "discards": int(e["current_round"]["discards_left"]),
              "hand_size": int(e["game"]["hand_size"])}
     plays = discards = 0
-    for _ in range(MAX_ROUND_STEPS):
+    for t in range(MAX_ROUND_STEPS):
         if e["phase"] != "selecting_hand":
-            return {**entry, "cleared": e["phase"] == "round_eval", "end_phase": e["phase"],
+            reached = float(e["game"]["chips"]) >= float(entry["chips_target"])
+            return {**entry, "cleared": e["phase"] == "round_eval", "end_phase": e["phase"], "reached": reached,
+                    "saved": e["phase"] == "round_eval" and not reached,       # Mr. Bones (Sol r2 finding 5)
                     "chips": e["game"]["chips"], "plays": plays, "discards_used": discards}
-        kind, idx = policy_step(g, e)
+        kind, idx = policy_step(g, e, f"{seed}/P{t}")
         g.step(PlayHand(card_indices=idx) if kind == "play" else Discard(card_indices=idx))
         plays += kind == "play"
         discards += kind == "discard"
@@ -106,14 +112,33 @@ def play_round(g) -> dict[str, Any]:
     raise Unsupported("round did not end")
 
 
-def clear_rate(board: dict[str, Any], seeds: list[str]) -> tuple[np.ndarray, dict[str, Any]]:
-    """Per-seed cleared flags (1/0) and the first sample's entry record."""
-    out, first = np.zeros(len(seeds)), None
-    for k, s in enumerate(seeds):
-        r = play_round(enter(board, s))
-        out[k] = 1.0 if r["cleared"] else 0.0
-        first = first or r
-    return out, first
+def sample(s: dict[str, Any], move: dict[str, Any] | None, seed: str) -> dict[str, Any]:
+    """One sample: the sanitized shop dict re-seeded with `seed`, the move applied on it (so a move with a random
+    effect is rebuilt per sample), AO's order, then the next blind entered and played. A move refused on this sample
+    falls back to the no-trade board (`refused` set; Sol r2 finding 3)."""
+    base = reseed(s, seed)
+    refused = ""
+    board = base
+    if move is not None:
+        try:
+            board = apply(base, move)
+        except Exception as ex:  # noqa: BLE001 (counted)
+            refused, board = f"{type(ex).__name__}: {ex}"[:120], base
+    r = play_round(enter(ao_ordered(board), seed), seed)
+    r["refused"] = refused
+    return r
+
+
+def apply(base: dict[str, Any], m: dict[str, Any]) -> dict[str, Any]:
+    if m["kind"] == "sell_buy":
+        return rao.preflight(base, m["i"], m["buy_sid"], m["a"])
+    return buy_only(base, m["buy_sid"])
+
+
+def clear_rate(s: dict[str, Any], move: dict[str, Any] | None, seeds: list[str]) -> tuple[np.ndarray, list[dict]]:
+    """Per-seed cleared flags (1/0) and the per-sample records."""
+    recs = [sample(s, move, k) for k in seeds]
+    return np.array([1.0 if r["cleared"] else 0.0 for r in recs]), recs
 
 
 # ------------------------------------------------------------------------------------------------ candidate boards
@@ -144,7 +169,7 @@ def ao_ordered(post: dict[str, Any]) -> dict[str, Any]:
 
 def candidates(s: dict[str, Any], sellable: list[int], hidden: bool, owns_stone: bool) -> list[dict[str, Any]]:
     """Moves on sanitized shop dict `s`: dicts with kind ('sell_buy', 'buy_only'), i, slot, keys, cost, a, in_r (R's
-    eligibility), r_reason, reserve_ok, board (post-move dict in AO order) or error."""
+    eligibility), r_reason, reserve_ok, board_key (AO-ordered joker list) or error."""
     if hidden:
         return []
     g, areas = s["game"], s["areas"]
@@ -175,8 +200,8 @@ def candidates(s: dict[str, Any], sellable: list[int], hidden: bool, owns_stone:
     for m in moves:
         m["reserve_ok"] = m["a"] >= rao.CONFIG.reserve
         try:
-            post = rao.preflight(s, m["i"], m["buy_sid"], m["a"]) if m["kind"] == "sell_buy" else buy_only(s, m["buy_sid"])
-            m["board"] = ao_ordered(post)
+            m["board_key"] = rao.board_list(ao_ordered(apply(s, m)))     # feasibility on the sanitized dict
+            m["board_key"] = [list(x) for x in m["board_key"]]
         except Exception as ex:  # noqa: BLE001 (counted per move)
             m["error"] = f"{type(ex).__name__}: {ex}"[:200]
     return moves
