@@ -1,6 +1,7 @@
-# shop25 amendment A1 (PROPOSED, 19 Nov 2026, about 07:30 SGT): Stage B size and block
+# shop25 amendment A1 (ADOPTED, 19 Nov 2026): Stage B size and block
 
-Status: proposed to the council (Sol + Opus), revision r2 (code at 14aac3c80). Not in effect until both AGREE and a log row records it.
+Status: **ADOPTED** (council PASS: Sol r2 AGREE, Opus r2 AGREE; `advisor/shop25_A1_{sol,opus}_r2.md`), revision r2, code at
+14aac3c80. In effect from the campaign-log row `amendment` that names this file's sha256.
 
 ## Facts (all from committed files)
 - Plan `rust_port/shop25_plan.md` FROZEN (sha256 9a830a89). Section 5 sizing, fixed before Stage A data:
@@ -15,7 +16,7 @@ Status: proposed to the council (Sol + Opus), revision r2 (code at 14aac3c80). N
 - Sizing record (`round25/stageA/sizing.json`, sha256 a6a39127): s_plan 1.8729, raw N 1224, **N = 1250**.
 - Identity Linux = Mac PASS with coverage (`round25/stageA/ID.json`). Prices: Mac about 91 worker-s per LH game
   (mean of the two arms), Linux 285.5 (smoke). 1,250 deals = 7,500 LH games. Projection from the recorded start
-  (07:19 SGT, tail x1.2): the Mac could play 430 deals before 14:00 SGT today (recomputed from the actual launch time); Linux 820 deals in about 58.5 h; Linux alone about 89 h. After 14:00 SGT the Mac
+  (07:19 SGT, tail x1.2): the Mac could have played 430 deals before 14:00 SGT today (the launch allocation is recomputed, item 4); Linux 820 deals in about 58.5 h; Linux alone about 89 h. After 14:00 SGT the Mac
   can keep working under the power rule (on AC), which would shorten that.
 - Deals: 963000-969999 is unseen except shop25's own reservations (963000-963059, 963100-963249, 964000-964999);
   965000-965249 has never been played.
@@ -73,3 +74,6 @@ Status: proposed to the council (Sol + Opus), revision r2 (code at 14aac3c80). N
 - Q1: Accept N = 1,250 with the block 964000-965249, or cancel Stage B?
 - Q2: Is the machine arrangement in 4 sound, and the code change in 3 correct (manifest committed first; Mac chunks added after 14:00 SGT only under the
   power rule and written into the manifest before launch)?
+- Council r2 (19 Nov 2026): Sol r2 AGREE (no blocking), Opus r2 AGREE (no blocking; non-blocking: the adoption row
+  records this file's sha256 and the code head; the launch row and the Stage B readout note name the A1 row as the
+  `--council-confirmed` reference; one Facts sentence reworded). **Council PASSES; A1 adopted.**
