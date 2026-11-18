@@ -14,5 +14,7 @@ the facts (commit df7cdf990). All questions are blocking for the plan draft.
 5. **Which bosses** the replay reports. A) every Ante 4-6 boss, resource bosses reported separately (recommended);
    B) Water, Needle and Wall only.
 
-## Answers
-(pending)
+## Answers (owner, 18 Nov 2026, about 12:40 SGT)
+"continue doing this project autonomly without my help". Taken as: every recommendation accepted (1A, 2A, 3A, 4A, 5A),
+and the owner's approval of the plan is delegated to the Sol council (AGREE with no open objection, at most 3 rounds).
+Anything that removes files, spends unseen deals or changes the reference still goes to the owner.
