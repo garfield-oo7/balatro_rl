@@ -1,0 +1,8 @@
+copy 1: model runs/jackdaw_0.2.3+scoreapi.597d581/shop13c_s1/final.zip sha256 164f0d2cc0358cbb461d181a39eacd54ff9136a05db58c9041a531fd376eaa20 (pinned)
+copy 1: RAO identity sha256 7e3dcf9496dc4fca; engine platform linux; RBAO rb digest 896caa8cfac730fe
+copy 2: model runs/jackdaw_0.2.3+scoreapi.597d581/shop13c_s2/final.zip sha256 e0a25f7e0112ce558d0700d635a9a056391ad1c06aceb923a2cbbd2e1e174d02 (pinned)
+copy 2: RAO identity sha256 8739a2bdb047a6c9; engine platform linux; RBAO rb digest 896caa8cfac730fe
+copy 3: model runs/jackdaw_0.2.3+scoreapi.597d581/shop13c_s3/final.zip sha256 68de30e4347998cc0929ccb4fe9cd1202d3e400f49612e49aae8fd640087e7ce (pinned)
+copy 3: RAO identity sha256 4c76f47f03e72d2f; engine platform linux; RBAO rb digest 896caa8cfac730fe
+expected identities written: notes/decisions/rust_port/shop22/results/stageA/E22_A.json (sha256 b0cbe22c8d4ff57c); 6 cells
+pins: PASS

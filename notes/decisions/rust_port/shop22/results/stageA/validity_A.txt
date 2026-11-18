@@ -1,0 +1,11 @@
+shop13c_s1+ov2+shopRAO: games 150; validity failures 0, identity/pin failures 0, loophole failures 0
+shop13c_s1+ov2+shopRBAO: games 150; validity failures 0, identity/pin failures 0, loophole failures 0
+shop13c_s2+ov2+shopRAO: games 150; validity failures 0, identity/pin failures 0, loophole failures 0
+shop13c_s2+ov2+shopRBAO: games 150; validity failures 0, identity/pin failures 0, loophole failures 0
+shop13c_s3+ov2+shopRAO: games 150; validity failures 0, identity/pin failures 0, loophole failures 0
+shop13c_s3+ov2+shopRBAO: games 150; validity failures 0, identity/pin failures 0, loophole failures 0
+copy 1: shadow {'compared': 894, 'failures': 0}; prefix {'deals': 150, 'with_divergence': 4, 'no_divergence': 146, 'failures': 0}
+copy 2: shadow {'compared': 908, 'failures': 0}; prefix {'deals': 150, 'with_divergence': 11, 'no_divergence': 139, 'failures': 0}
+copy 3: shadow {'compared': 899, 'failures': 0}; prefix {'deals': 150, 'with_divergence': 9, 'no_divergence': 141, 'failures': 0}
+gates: validity PASS, pins PASS, shadow PASS, prefix PASS, loophole PASS
+validity Stage A (deals 961100..961249): PASS

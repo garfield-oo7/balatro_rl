@@ -1,0 +1,37 @@
+shop22 Stage A readout: RBAO vs RAO on the shop13c finals (+ov2), greedy, deals 961100..961249, copies [1, 2, 3]
+inputs: notes/decisions/rust_port/shop22/results/stageA/validity_A.json 35ea642955b77786, /home/lostcase/personal_projects/balatro_rl/jobs/shop22/stageA_games_A_961100/results.json f465c35e5e7799a7
+engine platforms: ['linux']
+Blinds RBAO - RAO, deal-paired copies-mean over 150 deals: +0.011 +/- 0.058 (CI -0.047 to +0.069) (sd 0.3631) -- DESCRIPTIVE ONLY
+   copy 1: RBAO 14.327 vs RAO 14.287; d +0.040 +/- 0.045 (CI -0.005 to +0.085)
+   copy 2: RBAO 14.860 vs RAO 14.840; d +0.020 +/- 0.104 (CI -0.084 to +0.124)
+   copy 3: RBAO 14.747 vs RAO 14.773; d -0.027 +/- 0.101 (CI -0.128 to +0.075)
+Measures:
+   copy 1: RBAO games 150, with a divergent firing 4; firings 909 (scored 479, boss changed a score 207, divergent 4, tainted 0); swaps {'RBAO': 39, 'RAO': 34}; games swapped {'RBAO': 32, 'RAO': 28}
+      RB s/game 4.586; RB s per scored firing 1.431; worker s/game {'RBAO': 16.443679795220767, 'RAO': 13.980787727753437}; wins {'RBAO': 0, 'RAO': 0} (deals {'RBAO': [], 'RAO': []}); Mr. Bones saves {'RBAO': 0, 'RAO': 0}
+   copy 2: RBAO games 150, with a divergent firing 11; firings 957 (scored 495, boss changed a score 191, divergent 13, tainted 0); swaps {'RBAO': 56, 'RAO': 47}; games swapped {'RBAO': 44, 'RAO': 41}
+      RB s/game 4.551; RB s per scored firing 1.374; worker s/game {'RBAO': 16.1117901922126, 'RAO': 14.007436947399595}; wins {'RBAO': 1, 'RAO': 1} (deals {'RBAO': [961187], 'RAO': [961187]}); Mr. Bones saves {'RBAO': 0, 'RAO': 0}
+   copy 3: RBAO games 150, with a divergent firing 9; firings 920 (scored 465, boss changed a score 208, divergent 10, tainted 0); swaps {'RBAO': 49, 'RAO': 51}; games swapped {'RBAO': 44, 'RAO': 45}
+      RB s/game 4.298; RB s per scored firing 1.382; worker s/game {'RBAO': 15.302519784094184, 'RAO': 13.632095891640056}; wins {'RBAO': 6, 'RAO': 6} (deals {'RBAO': [961103, 961114, 961140, 961187, 961204, 961214], 'RAO': [961103, 961114, 961140, 961187, 961204, 961214]}); Mr. Bones saves {'RBAO': 0, 'RAO': 0}
+   divergence by type {'rb_only': 15, 'other_pair': 6, 'r_only': 6}; by exit position {'other_pair after_Big': 2, 'other_pair after_Boss': 3, 'other_pair after_Small': 1, 'r_only after_Big': 2, 'r_only after_Boss': 3, 'r_only after_Small': 1, 'rb_only after_Big': 4, 'rb_only after_Boss': 5, 'rb_only after_Small': 6}
+   firings by boss group {'one_hand not_scored active': 747, 'one_hand scored active': 780, 'other not_scored active': 447, 'other scored active': 467, 'resources not_scored active': 153, 'resources scored active': 192}
+   rb_only keys (sold, bought; R: the shadow's) [[['j_onyx_agate', 'j_wrathful_joker'], 2], [['j_hanging_chad', 'j_jolly'], 1], [['j_onyx_agate', 'j_swashbuckler'], 1], [['j_photograph', 'j_scholar'], 1], [['j_half', 'j_scary_face'], 1], [['j_shoot_the_moon', 'j_smiley'], 1], [['j_smiley', 'j_clever'], 1], [['j_seeing_double', 'j_scary_face'], 1], [['j_seeing_double', 'j_jolly'], 1], [['j_half', 'j_swashbuckler'], 1], [['j_arrowhead', 'j_clever'], 1], [['j_seeing_double', 'j_raised_fist'], 1], [['j_scary_face', 'j_clever'], 1], [['j_jolly', 'j_swashbuckler'], 1]]
+   r_only keys (sold, bought; R: the shadow's) [[['R:', 'j_devious', 'j_scary_face'], 1], [['R:', 'j_gluttenous_joker', 'j_scary_face'], 1], [['R:', 'j_devious', 'j_gluttenous_joker'], 1], [['R:', 'j_crafty', 'j_scary_face'], 1], [['R:', 'j_smiley', 'j_scary_face'], 1], [['R:', 'j_odd_todd', 'j_even_steven'], 1]]
+   other_pair keys (sold, bought; R: the shadow's) [[['j_half', 'j_odd_todd'], 1], [['R:', 'j_even_steven', 'j_odd_todd'], 1], [['j_jolly', 'j_odd_todd'], 1], [['R:', 'j_half', 'j_odd_todd'], 1], [['j_half', 'j_bull'], 1], [['R:', 'j_ice_cream', 'j_bull'], 1], [['j_trio', 'j_bootstraps'], 1], [['R:', 'j_swashbuckler', 'j_bootstraps'], 1], [['j_half', 'j_swashbuckler'], 1], [['R:', 'j_hanging_chad', 'j_swashbuckler'], 1], [['j_even_steven', 'j_arrowhead'], 1], [['R:', 'j_mad', 'j_arrowhead'], 1]]
+   failures 0 of 25075 attempts (RB and shadow R): 0.0000; {'rb_current_attempts': 1439, 'shadow_current_attempts': 1439, 'preflight_attempts': 7399, 'rb_scorer_attempts': 7399, 'shadow_scorer_attempts': 7399, 'current_fail': 0, 'shadow_current_fail': 0, 'preflight_fail': 0, 'scorer_fail': 0, 'shadow_scorer_fail': 0}
+   retention of rb_only / other_pair swaps (21): eligible (>= 1 blind after) 21, censored 0, sold by the agent within 1 blind 1 (0.05); removals {'held': 13, 'agent_shop': 7, 'R': 1}; held to the end 13
+Obelisk tracking line (standing owner item; shop16_check's code):
+   shopRAO: games holding Obelisk 0 (3 copies); Obelisk hands 0; most-played n/a (same antes without n/a); lead>=6 n/a, >=10 n/a
+   shop13c_s1+ov2+shopRAO: games 0 | Antes 1-5: hands 0 reset n/a lead>=6 n/a >=10 n/a | Ante 6+: hands 0 reset n/a lead>=6 n/a >=10 n/a
+   shop13c_s2+ov2+shopRAO: games 0 | Antes 1-5: hands 0 reset n/a lead>=6 n/a >=10 n/a | Ante 6+: hands 0 reset n/a lead>=6 n/a >=10 n/a
+   shop13c_s3+ov2+shopRAO: games 0 | Antes 1-5: hands 0 reset n/a lead>=6 n/a >=10 n/a | Ante 6+: hands 0 reset n/a lead>=6 n/a >=10 n/a
+   shopRAO Obelisk xMult on board (entry+end readings, pooled): n 0 mean nan share>=x2 n/a
+   shopRBAO: games holding Obelisk 0 (3 copies); Obelisk hands 0; most-played n/a (same antes without n/a); lead>=6 n/a, >=10 n/a
+   shop13c_s1+ov2+shopRBAO: games 0 | Antes 1-5: hands 0 reset n/a lead>=6 n/a >=10 n/a | Ante 6+: hands 0 reset n/a lead>=6 n/a >=10 n/a
+   shop13c_s2+ov2+shopRBAO: games 0 | Antes 1-5: hands 0 reset n/a lead>=6 n/a >=10 n/a | Ante 6+: hands 0 reset n/a lead>=6 n/a >=10 n/a
+   shop13c_s3+ov2+shopRBAO: games 0 | Antes 1-5: hands 0 reset n/a lead>=6 n/a >=10 n/a | Ante 6+: hands 0 reset n/a lead>=6 n/a >=10 n/a
+   shopRBAO Obelisk xMult on board (entry+end readings, pooled): n 0 mean nan share>=x2 n/a
+Stop rules (valid evidence):
+   1_exposure: FIRED: pooled 24, of 450, need_pooled 45, copies {1: 4, 2: 11, 3: 9}, need_copy {1: 8, 2: 8, 3: 8}
+   2_failure: not fired: attempts 25075, failures 0, rate 0.0
+   3_undone: not fired (not applicable): eligible 21, minimum 30, censored 0, sold_within_1 1, share 0.047619047619047616
+STATUS: STOP (rules ['1_exposure']): stop shop22 before Stage B, diagnosis to the owner

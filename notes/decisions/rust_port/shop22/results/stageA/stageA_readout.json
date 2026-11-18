@@ -1,0 +1,571 @@
+{
+ "blinds": {
+  "P": 0.01111111111111111,
+  "copies": [
+   {
+    "better": 3,
+    "copy": 1,
+    "d": 0.04,
+    "h": 0.044959447798084945,
+    "mean_x": 14.326666666666666,
+    "mean_y": 14.286666666666667,
+    "same": 147,
+    "worse": 0
+   },
+   {
+    "better": 3,
+    "copy": 2,
+    "d": 0.02,
+    "h": 0.10401133650138993,
+    "mean_x": 14.86,
+    "mean_y": 14.84,
+    "same": 144,
+    "worse": 3
+   },
+   {
+    "better": 2,
+    "copy": 3,
+    "d": -0.02666666666666667,
+    "h": 0.10146273146437453,
+    "mean_x": 14.746666666666666,
+    "mean_y": 14.773333333333333,
+    "same": 146,
+    "worse": 2
+   }
+  ],
+  "h": 0.05811364547908839,
+  "lower": -0.047002534367977286,
+  "n": 150,
+  "sd": 0.36313463907338017,
+  "upper": 0.0692247565901995
+ },
+ "copies": [
+  1,
+  2,
+  3
+ ],
+ "fired": [
+  "1_exposure"
+ ],
+ "gates": {
+  "loophole": true,
+  "pins": true,
+  "prefix": true,
+  "shadow": true,
+  "validity": true
+ },
+ "inputs": {
+  "/home/lostcase/personal_projects/balatro_rl/jobs/shop22/stageA_games_A_961100/results.json": "f465c35e5e7799a7fa08253b3918b6d07fae46fd04571768c7a8166c0dd349ff",
+  "notes/decisions/rust_port/shop22/results/stageA/validity_A.json": "35ea642955b77786da255adac96cf9dbb152c6e62bcad2ba8c2024435cc4e20c"
+ },
+ "measures": {
+  "copies": {
+   "1": {
+    "boss_changed_firings": 207,
+    "divergent_firings": 4,
+    "firings": 909,
+    "games": 150,
+    "games_divergent": 4,
+    "games_swapped": {
+     "RAO": 28,
+     "RBAO": 32
+    },
+    "mr_bones_saves": {
+     "RAO": 0,
+     "RBAO": 0
+    },
+    "rb_seconds_per_game": 4.585552666666667,
+    "rb_seconds_per_scored_firing": 1.4313179540709813,
+    "scored_firings": 479,
+    "swaps": {
+     "RAO": 34,
+     "RBAO": 39
+    },
+    "tainted_firings": 0,
+    "wins": {
+     "RAO": 0,
+     "RBAO": 0
+    },
+    "wins_deals": {
+     "RAO": [],
+     "RBAO": []
+    },
+    "worker_seconds_per_game": {
+     "RAO": 13.980787727753437,
+     "RBAO": 16.443679795220767
+    }
+   },
+   "2": {
+    "boss_changed_firings": 191,
+    "divergent_firings": 13,
+    "firings": 957,
+    "games": 150,
+    "games_divergent": 11,
+    "games_swapped": {
+     "RAO": 41,
+     "RBAO": 44
+    },
+    "mr_bones_saves": {
+     "RAO": 0,
+     "RBAO": 0
+    },
+    "rb_seconds_per_game": 4.5508679999999995,
+    "rb_seconds_per_scored_firing": 1.3742272727272726,
+    "scored_firings": 495,
+    "swaps": {
+     "RAO": 47,
+     "RBAO": 56
+    },
+    "tainted_firings": 0,
+    "wins": {
+     "RAO": 1,
+     "RBAO": 1
+    },
+    "wins_deals": {
+     "RAO": [
+      961187
+     ],
+     "RBAO": [
+      961187
+     ]
+    },
+    "worker_seconds_per_game": {
+     "RAO": 14.007436947399595,
+     "RBAO": 16.1117901922126
+    }
+   },
+   "3": {
+    "boss_changed_firings": 208,
+    "divergent_firings": 10,
+    "firings": 920,
+    "games": 150,
+    "games_divergent": 9,
+    "games_swapped": {
+     "RAO": 45,
+     "RBAO": 44
+    },
+    "mr_bones_saves": {
+     "RAO": 0,
+     "RBAO": 0
+    },
+    "rb_seconds_per_game": 4.2981126666666665,
+    "rb_seconds_per_scored_firing": 1.3815513978494622,
+    "scored_firings": 465,
+    "swaps": {
+     "RAO": 51,
+     "RBAO": 49
+    },
+    "tainted_firings": 0,
+    "wins": {
+     "RAO": 6,
+     "RBAO": 6
+    },
+    "wins_deals": {
+     "RAO": [
+      961103,
+      961114,
+      961140,
+      961187,
+      961204,
+      961214
+     ],
+     "RBAO": [
+      961103,
+      961114,
+      961140,
+      961187,
+      961204,
+      961214
+     ]
+    },
+    "worker_seconds_per_game": {
+     "RAO": 13.632095891640056,
+     "RBAO": 15.302519784094184
+    }
+   }
+  },
+  "divergence_by_exit": {
+   "other_pair after_Big": 2,
+   "other_pair after_Boss": 3,
+   "other_pair after_Small": 1,
+   "r_only after_Big": 2,
+   "r_only after_Boss": 3,
+   "r_only after_Small": 1,
+   "rb_only after_Big": 4,
+   "rb_only after_Boss": 5,
+   "rb_only after_Small": 6
+  },
+  "divergence_by_type": {
+   "other_pair": 6,
+   "r_only": 6,
+   "rb_only": 15
+  },
+  "divergent_keys": {
+   "other_pair": [
+    [
+     [
+      "j_half",
+      "j_odd_todd"
+     ],
+     1
+    ],
+    [
+     [
+      "R:",
+      "j_even_steven",
+      "j_odd_todd"
+     ],
+     1
+    ],
+    [
+     [
+      "j_jolly",
+      "j_odd_todd"
+     ],
+     1
+    ],
+    [
+     [
+      "R:",
+      "j_half",
+      "j_odd_todd"
+     ],
+     1
+    ],
+    [
+     [
+      "j_half",
+      "j_bull"
+     ],
+     1
+    ],
+    [
+     [
+      "R:",
+      "j_ice_cream",
+      "j_bull"
+     ],
+     1
+    ],
+    [
+     [
+      "j_trio",
+      "j_bootstraps"
+     ],
+     1
+    ],
+    [
+     [
+      "R:",
+      "j_swashbuckler",
+      "j_bootstraps"
+     ],
+     1
+    ],
+    [
+     [
+      "j_half",
+      "j_swashbuckler"
+     ],
+     1
+    ],
+    [
+     [
+      "R:",
+      "j_hanging_chad",
+      "j_swashbuckler"
+     ],
+     1
+    ],
+    [
+     [
+      "j_even_steven",
+      "j_arrowhead"
+     ],
+     1
+    ],
+    [
+     [
+      "R:",
+      "j_mad",
+      "j_arrowhead"
+     ],
+     1
+    ]
+   ],
+   "r_only": [
+    [
+     [
+      "R:",
+      "j_devious",
+      "j_scary_face"
+     ],
+     1
+    ],
+    [
+     [
+      "R:",
+      "j_gluttenous_joker",
+      "j_scary_face"
+     ],
+     1
+    ],
+    [
+     [
+      "R:",
+      "j_devious",
+      "j_gluttenous_joker"
+     ],
+     1
+    ],
+    [
+     [
+      "R:",
+      "j_crafty",
+      "j_scary_face"
+     ],
+     1
+    ],
+    [
+     [
+      "R:",
+      "j_smiley",
+      "j_scary_face"
+     ],
+     1
+    ],
+    [
+     [
+      "R:",
+      "j_odd_todd",
+      "j_even_steven"
+     ],
+     1
+    ]
+   ],
+   "rb_only": [
+    [
+     [
+      "j_onyx_agate",
+      "j_wrathful_joker"
+     ],
+     2
+    ],
+    [
+     [
+      "j_hanging_chad",
+      "j_jolly"
+     ],
+     1
+    ],
+    [
+     [
+      "j_onyx_agate",
+      "j_swashbuckler"
+     ],
+     1
+    ],
+    [
+     [
+      "j_photograph",
+      "j_scholar"
+     ],
+     1
+    ],
+    [
+     [
+      "j_half",
+      "j_scary_face"
+     ],
+     1
+    ],
+    [
+     [
+      "j_shoot_the_moon",
+      "j_smiley"
+     ],
+     1
+    ],
+    [
+     [
+      "j_smiley",
+      "j_clever"
+     ],
+     1
+    ],
+    [
+     [
+      "j_seeing_double",
+      "j_scary_face"
+     ],
+     1
+    ],
+    [
+     [
+      "j_seeing_double",
+      "j_jolly"
+     ],
+     1
+    ],
+    [
+     [
+      "j_half",
+      "j_swashbuckler"
+     ],
+     1
+    ],
+    [
+     [
+      "j_arrowhead",
+      "j_clever"
+     ],
+     1
+    ],
+    [
+     [
+      "j_seeing_double",
+      "j_raised_fist"
+     ],
+     1
+    ],
+    [
+     [
+      "j_scary_face",
+      "j_clever"
+     ],
+     1
+    ],
+    [
+     [
+      "j_jolly",
+      "j_swashbuckler"
+     ],
+     1
+    ]
+   ]
+  },
+  "failure_share": {
+   "attempts": 25075,
+   "counters": {
+    "current_fail": 0,
+    "preflight_attempts": 7399,
+    "preflight_fail": 0,
+    "rb_current_attempts": 1439,
+    "rb_scorer_attempts": 7399,
+    "scorer_fail": 0,
+    "shadow_current_attempts": 1439,
+    "shadow_current_fail": 0,
+    "shadow_scorer_attempts": 7399,
+    "shadow_scorer_fail": 0
+   },
+   "failures": 0,
+   "rate": 0.0
+  },
+  "firings_by_group": {
+   "one_hand not_scored active": 747,
+   "one_hand scored active": 780,
+   "other not_scored active": 447,
+   "other scored active": 467,
+   "resources not_scored active": 153,
+   "resources scored active": 192
+  },
+  "obelisk": {
+   "RAO": {
+    "per_copy": [
+     "shop13c_s1+ov2+shopRAO: games 0 | Antes 1-5: hands 0 reset n/a lead>=6 n/a >=10 n/a | Ante 6+: hands 0 reset n/a lead>=6 n/a >=10 n/a",
+     "shop13c_s2+ov2+shopRAO: games 0 | Antes 1-5: hands 0 reset n/a lead>=6 n/a >=10 n/a | Ante 6+: hands 0 reset n/a lead>=6 n/a >=10 n/a",
+     "shop13c_s3+ov2+shopRAO: games 0 | Antes 1-5: hands 0 reset n/a lead>=6 n/a >=10 n/a | Ante 6+: hands 0 reset n/a lead>=6 n/a >=10 n/a",
+     "shopRAO Obelisk xMult on board (entry+end readings, pooled): n 0 mean nan share>=x2 n/a"
+    ],
+    "pooled": [
+     "shopRAO: games holding Obelisk 0 (3 copies); Obelisk hands 0; most-played n/a (same antes without n/a); lead>=6 n/a, >=10 n/a"
+    ]
+   },
+   "RBAO": {
+    "per_copy": [
+     "shop13c_s1+ov2+shopRBAO: games 0 | Antes 1-5: hands 0 reset n/a lead>=6 n/a >=10 n/a | Ante 6+: hands 0 reset n/a lead>=6 n/a >=10 n/a",
+     "shop13c_s2+ov2+shopRBAO: games 0 | Antes 1-5: hands 0 reset n/a lead>=6 n/a >=10 n/a | Ante 6+: hands 0 reset n/a lead>=6 n/a >=10 n/a",
+     "shop13c_s3+ov2+shopRBAO: games 0 | Antes 1-5: hands 0 reset n/a lead>=6 n/a >=10 n/a | Ante 6+: hands 0 reset n/a lead>=6 n/a >=10 n/a",
+     "shopRBAO Obelisk xMult on board (entry+end readings, pooled): n 0 mean nan share>=x2 n/a"
+    ],
+    "pooled": [
+     "shopRBAO: games holding Obelisk 0 (3 copies); Obelisk hands 0; most-played n/a (same antes without n/a); lead>=6 n/a, >=10 n/a"
+    ]
+   }
+  },
+  "retention_divergent": {
+   "bought_back": 0,
+   "by": {
+    "R": 1,
+    "agent_shop": 7,
+    "held": 13
+   },
+   "censored1": 0,
+   "censored3": 6,
+   "eligible1": 21,
+   "eligible3": 15,
+   "held_through1": 21,
+   "held_through3": 11,
+   "held_to_end": 13,
+   "picked_back": 0,
+   "sold1": 1,
+   "sold1_all": 1,
+   "sold3": 5,
+   "sold3_all": 6,
+   "swaps": 21,
+   "undone_share": 0.047619047619047616
+  }
+ },
+ "n_deals": 150,
+ "platform_engines": {
+  "linux": {
+   "version": "0.2.3",
+   "wheel": "jackdaw-0.2.3-cp312-abi3-manylinux_2_28_x86_64.whl",
+   "wheel_sha256": "07d093d1ec1669cf76fe2cc6966fb33e35671fc591f442737412ffd16f1025a8"
+  }
+ },
+ "platforms": [
+  "linux"
+ ],
+ "sizing": null,
+ "stage": "A",
+ "status": "STOP",
+ "stop_rules": {
+  "1_exposure": {
+   "applicable": true,
+   "copies": {
+    "1": 4,
+    "2": 11,
+    "3": 9
+   },
+   "fired": true,
+   "need_copy": {
+    "1": 8,
+    "2": 8,
+    "3": 8
+   },
+   "need_pooled": 45,
+   "of": 450,
+   "pooled": 24
+  },
+  "2_failure": {
+   "applicable": true,
+   "attempts": 25075,
+   "failures": 0,
+   "fired": false,
+   "rate": 0.0
+  },
+  "3_undone": {
+   "applicable": false,
+   "censored": 0,
+   "eligible": 21,
+   "fired": false,
+   "minimum": 30,
+   "share": 0.047619047619047616,
+   "sold_within_1": 1
+  }
+ },
+ "test_block": false,
+ "tool": "shop22_check stage-a",
+ "valid": true
+}

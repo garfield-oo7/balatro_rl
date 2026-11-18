@@ -1,0 +1,39 @@
+2026-11-18T03:22:17Z start mode=stageA head=7818741af dirty=0 deals 961100+150 copies 1 2 3 stages A
+2026-11-18T03:22:17Z engine jackdaw-0.2.3-cp312-abi3-manylinux_2_28_x86_64.whl 07d093d1ec1669cf True
+2026-11-18T03:22:17Z models pinned: 164f0d2c e0a25f7e 68de30e4 
+2026-11-18T03:22:17Z machine.py suggests 8 workers; WORKERS=unset
+2026-11-18T03:22:19Z pins A pins: PASS
+2026-11-18T03:22:19Z games A start workers=8 chunks=30 arms RAO RBAO agents shop13c_s1+ov2 shop13c_s2+ov2 shop13c_s3+ov2
+2026-11-18T03:50:48Z games A exit=0 real 1709.05
+2026-11-18T03:50:48Z results A f465c35e5e7799a7
+2026-11-18T03:50:49Z validity A exit=0 validity Stage A (deals 961100..961249): PASS
+2026-11-18T03:50:51Z A| Measures:
+2026-11-18T03:50:51Z A| copy 1: RBAO games 150, with a divergent firing 4; firings 909 (scored 479, boss changed a score 207, divergent 4, tainted 0); swaps {'RBAO': 39, 'RAO': 34}; games swapped {'RBAO': 32, 'RAO': 28}
+2026-11-18T03:50:51Z A| RB s/game 4.586; RB s per scored firing 1.431; worker s/game {'RBAO': 16.443679795220767, 'RAO': 13.980787727753437}; wins {'RBAO': 0, 'RAO': 0} (deals {'RBAO': [], 'RAO': []}); Mr. Bones saves {'RBAO': 0, 'RAO': 0}
+2026-11-18T03:50:51Z A| copy 2: RBAO games 150, with a divergent firing 11; firings 957 (scored 495, boss changed a score 191, divergent 13, tainted 0); swaps {'RBAO': 56, 'RAO': 47}; games swapped {'RBAO': 44, 'RAO': 41}
+2026-11-18T03:50:51Z A| RB s/game 4.551; RB s per scored firing 1.374; worker s/game {'RBAO': 16.1117901922126, 'RAO': 14.007436947399595}; wins {'RBAO': 1, 'RAO': 1} (deals {'RBAO': [961187], 'RAO': [961187]}); Mr. Bones saves {'RBAO': 0, 'RAO': 0}
+2026-11-18T03:50:51Z A| copy 3: RBAO games 150, with a divergent firing 9; firings 920 (scored 465, boss changed a score 208, divergent 10, tainted 0); swaps {'RBAO': 49, 'RAO': 51}; games swapped {'RBAO': 44, 'RAO': 45}
+2026-11-18T03:50:51Z A| RB s/game 4.298; RB s per scored firing 1.382; worker s/game {'RBAO': 15.302519784094184, 'RAO': 13.632095891640056}; wins {'RBAO': 6, 'RAO': 6} (deals {'RBAO': [961103, 961114, 961140, 961187, 961204, 961214], 'RAO': [961103, 961114, 961140, 961187, 961204, 961214]}); Mr. Bones saves {'RBAO': 0, 'RAO': 0}
+2026-11-18T03:50:51Z A| divergence by type {'rb_only': 15, 'other_pair': 6, 'r_only': 6}; by exit position {'other_pair after_Big': 2, 'other_pair after_Boss': 3, 'other_pair after_Small': 1, 'r_only after_Big': 2, 'r_only after_Boss': 3, 'r_only after_Small': 1, 'rb_only after_Big': 4, 'rb_only after_Boss': 5, 'rb_only after_Small': 6}
+2026-11-18T03:50:51Z A| firings by boss group {'one_hand not_scored active': 747, 'one_hand scored active': 780, 'other not_scored active': 447, 'other scored active': 467, 'resources not_scored active': 153, 'resources scored active': 192}
+2026-11-18T03:50:51Z A| rb_only keys (sold, bought; R: the shadow's) [[['j_onyx_agate', 'j_wrathful_joker'], 2], [['j_hanging_chad', 'j_jolly'], 1], [['j_onyx_agate', 'j_swashbuckler'], 1], [['j_photograph', 'j_scholar'], 1], [['j_half', 'j_scary_face'], 1], [['j_shoot_the_moon', 'j_smiley'], 1], [['j_smiley', 'j_clever'], 1], [['j_seeing_double', 'j_scary_face'], 1], [['j_seeing_double', 'j_jolly'], 1], [['j_half', 'j_swashbuckler'], 1], [['j_arrowhead', 'j_clever'], 1], [['j_seeing_double', 'j_raised_fist'], 1], [['j_scary_face', 'j_clever'], 1], [['j_jolly', 'j_swashbuckler'], 1]]
+2026-11-18T03:50:51Z A| r_only keys (sold, bought; R: the shadow's) [[['R:', 'j_devious', 'j_scary_face'], 1], [['R:', 'j_gluttenous_joker', 'j_scary_face'], 1], [['R:', 'j_devious', 'j_gluttenous_joker'], 1], [['R:', 'j_crafty', 'j_scary_face'], 1], [['R:', 'j_smiley', 'j_scary_face'], 1], [['R:', 'j_odd_todd', 'j_even_steven'], 1]]
+2026-11-18T03:50:51Z A| other_pair keys (sold, bought; R: the shadow's) [[['j_half', 'j_odd_todd'], 1], [['R:', 'j_even_steven', 'j_odd_todd'], 1], [['j_jolly', 'j_odd_todd'], 1], [['R:', 'j_half', 'j_odd_todd'], 1], [['j_half', 'j_bull'], 1], [['R:', 'j_ice_cream', 'j_bull'], 1], [['j_trio', 'j_bootstraps'], 1], [['R:', 'j_swashbuckler', 'j_bootstraps'], 1], [['j_half', 'j_swashbuckler'], 1], [['R:', 'j_hanging_chad', 'j_swashbuckler'], 1], [['j_even_steven', 'j_arrowhead'], 1], [['R:', 'j_mad', 'j_arrowhead'], 1]]
+2026-11-18T03:50:51Z A| failures 0 of 25075 attempts (RB and shadow R): 0.0000; {'rb_current_attempts': 1439, 'shadow_current_attempts': 1439, 'preflight_attempts': 7399, 'rb_scorer_attempts': 7399, 'shadow_scorer_attempts': 7399, 'current_fail': 0, 'shadow_current_fail': 0, 'preflight_fail': 0, 'scorer_fail': 0, 'shadow_scorer_fail': 0}
+2026-11-18T03:50:51Z A| retention of rb_only / other_pair swaps (21): eligible (>= 1 blind after) 21, censored 0, sold by the agent within 1 blind 1 (0.05); removals {'held': 13, 'agent_shop': 7, 'R': 1}; held to the end 13
+2026-11-18T03:50:51Z A| Obelisk tracking line (standing owner item; shop16_check's code):
+2026-11-18T03:50:51Z A| shopRAO: games holding Obelisk 0 (3 copies); Obelisk hands 0; most-played n/a (same antes without n/a); lead>=6 n/a, >=10 n/a
+2026-11-18T03:50:51Z A| shop13c_s1+ov2+shopRAO: games 0 | Antes 1-5: hands 0 reset n/a lead>=6 n/a >=10 n/a | Ante 6+: hands 0 reset n/a lead>=6 n/a >=10 n/a
+2026-11-18T03:50:51Z A| shop13c_s2+ov2+shopRAO: games 0 | Antes 1-5: hands 0 reset n/a lead>=6 n/a >=10 n/a | Ante 6+: hands 0 reset n/a lead>=6 n/a >=10 n/a
+2026-11-18T03:50:51Z A| shop13c_s3+ov2+shopRAO: games 0 | Antes 1-5: hands 0 reset n/a lead>=6 n/a >=10 n/a | Ante 6+: hands 0 reset n/a lead>=6 n/a >=10 n/a
+2026-11-18T03:50:51Z A| shopRAO Obelisk xMult on board (entry+end readings, pooled): n 0 mean nan share>=x2 n/a
+2026-11-18T03:50:51Z A| shopRBAO: games holding Obelisk 0 (3 copies); Obelisk hands 0; most-played n/a (same antes without n/a); lead>=6 n/a, >=10 n/a
+2026-11-18T03:50:51Z A| shop13c_s1+ov2+shopRBAO: games 0 | Antes 1-5: hands 0 reset n/a lead>=6 n/a >=10 n/a | Ante 6+: hands 0 reset n/a lead>=6 n/a >=10 n/a
+2026-11-18T03:50:51Z A| shop13c_s2+ov2+shopRBAO: games 0 | Antes 1-5: hands 0 reset n/a lead>=6 n/a >=10 n/a | Ante 6+: hands 0 reset n/a lead>=6 n/a >=10 n/a
+2026-11-18T03:50:51Z A| shop13c_s3+ov2+shopRBAO: games 0 | Antes 1-5: hands 0 reset n/a lead>=6 n/a >=10 n/a | Ante 6+: hands 0 reset n/a lead>=6 n/a >=10 n/a
+2026-11-18T03:50:51Z A| shopRBAO Obelisk xMult on board (entry+end readings, pooled): n 0 mean nan share>=x2 n/a
+2026-11-18T03:50:51Z A| Stop rules (valid evidence):
+2026-11-18T03:50:51Z A| 1_exposure: FIRED: pooled 24, of 450, need_pooled 45, copies {1: 4, 2: 11, 3: 9}, need_copy {1: 8, 2: 8, 3: 8}
+2026-11-18T03:50:51Z A| 2_failure: not fired: attempts 25075, failures 0, rate 0.0
+2026-11-18T03:50:51Z A| 3_undone: not fired (not applicable): eligible 21, minimum 30, censored 0, sold_within_1 1, share 0.047619047619047616
+2026-11-18T03:50:51Z A| STATUS: STOP (rules ['1_exposure']): stop shop22 before Stage B, diagnosis to the owner

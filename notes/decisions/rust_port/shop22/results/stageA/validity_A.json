@@ -1,0 +1,205 @@
+{
+ "cells": {
+  "shop13c_s1+ov2+shopRAO": {
+   "agent": "shop13c_s1+ov2",
+   "arm": "RAO",
+   "copy": 1,
+   "failures": {
+    "loophole": [],
+    "pins": [],
+    "validity": []
+   },
+   "games": 150,
+   "identity_sha256": "91030689e78408dda1a6d3bcebd8baf74ef702bb73f8dbe4d6d0de984c08f5ea",
+   "parts": [
+    {
+     "deals": 150,
+     "file": "/home/lostcase/personal_projects/balatro_rl/jobs/shop22/stageA_games_A_961100/results.json",
+     "platform": "linux",
+     "seconds": 2097.1181591630157
+    }
+   ],
+   "seconds": 2097.1181591630157
+  },
+  "shop13c_s1+ov2+shopRBAO": {
+   "agent": "shop13c_s1+ov2",
+   "arm": "RBAO",
+   "copy": 1,
+   "failures": {
+    "loophole": [],
+    "pins": [],
+    "validity": []
+   },
+   "games": 150,
+   "identity_sha256": "d8583b7c363122345fd1c0bb55b4812fe9cb2bf353368a52a6716796f7268db2",
+   "parts": [
+    {
+     "deals": 150,
+     "file": "/home/lostcase/personal_projects/balatro_rl/jobs/shop22/stageA_games_A_961100/results.json",
+     "platform": "linux",
+     "seconds": 2466.551969283115
+    }
+   ],
+   "seconds": 2466.551969283115
+  },
+  "shop13c_s2+ov2+shopRAO": {
+   "agent": "shop13c_s2+ov2",
+   "arm": "RAO",
+   "copy": 2,
+   "failures": {
+    "loophole": [],
+    "pins": [],
+    "validity": []
+   },
+   "games": 150,
+   "identity_sha256": "70e1f6e52bf23128c3b8f0f4870d2e5fe59ed762d4bda2606a09aad282ee8b37",
+   "parts": [
+    {
+     "deals": 150,
+     "file": "/home/lostcase/personal_projects/balatro_rl/jobs/shop22/stageA_games_A_961100/results.json",
+     "platform": "linux",
+     "seconds": 2101.1155421099393
+    }
+   ],
+   "seconds": 2101.1155421099393
+  },
+  "shop13c_s2+ov2+shopRBAO": {
+   "agent": "shop13c_s2+ov2",
+   "arm": "RBAO",
+   "copy": 2,
+   "failures": {
+    "loophole": [],
+    "pins": [],
+    "validity": []
+   },
+   "games": 150,
+   "identity_sha256": "6558c8341dc40300be8bb42116397da126e8a2a92cbc1e1a284aa12d2c43b1ed",
+   "parts": [
+    {
+     "deals": 150,
+     "file": "/home/lostcase/personal_projects/balatro_rl/jobs/shop22/stageA_games_A_961100/results.json",
+     "platform": "linux",
+     "seconds": 2416.76852883189
+    }
+   ],
+   "seconds": 2416.76852883189
+  },
+  "shop13c_s3+ov2+shopRAO": {
+   "agent": "shop13c_s3+ov2",
+   "arm": "RAO",
+   "copy": 3,
+   "failures": {
+    "loophole": [],
+    "pins": [],
+    "validity": []
+   },
+   "games": 150,
+   "identity_sha256": "a4f5443ae37fe5364c44f007f941b13aadc2478e078adffa26b7f5dfe5d34e5b",
+   "parts": [
+    {
+     "deals": 150,
+     "file": "/home/lostcase/personal_projects/balatro_rl/jobs/shop22/stageA_games_A_961100/results.json",
+     "platform": "linux",
+     "seconds": 2044.8143837460084
+    }
+   ],
+   "seconds": 2044.8143837460084
+  },
+  "shop13c_s3+ov2+shopRBAO": {
+   "agent": "shop13c_s3+ov2",
+   "arm": "RBAO",
+   "copy": 3,
+   "failures": {
+    "loophole": [],
+    "pins": [],
+    "validity": []
+   },
+   "games": 150,
+   "identity_sha256": "bcf1866c927e38876f1ac11c085a120bf6b8505afaf986d056d39ae6959985ce",
+   "parts": [
+    {
+     "deals": 150,
+     "file": "/home/lostcase/personal_projects/balatro_rl/jobs/shop22/stageA_games_A_961100/results.json",
+     "platform": "linux",
+     "seconds": 2295.3779676141276
+    }
+   ],
+   "seconds": 2295.3779676141276
+  }
+ },
+ "copies": [
+  1,
+  2,
+  3
+ ],
+ "expected": {
+  "notes/decisions/rust_port/shop22/results/stageA/E22_A.json": "b0cbe22c8d4ff57c3a50044460105e267d29ece8a5b923747963afb9e7833bb1"
+ },
+ "gate_failures": {
+  "loophole": [],
+  "pins": [],
+  "prefix": [],
+  "shadow": [],
+  "validity": []
+ },
+ "gates": {
+  "loophole": true,
+  "pins": true,
+  "prefix": true,
+  "shadow": true,
+  "validity": true
+ },
+ "platforms": [
+  "linux"
+ ],
+ "prefix": {
+  "1": {
+   "deals": 150,
+   "failures": 0,
+   "no_divergence": 146,
+   "with_divergence": 4
+  },
+  "2": {
+   "deals": 150,
+   "failures": 0,
+   "no_divergence": 139,
+   "with_divergence": 11
+  },
+  "3": {
+   "deals": 150,
+   "failures": 0,
+   "no_divergence": 141,
+   "with_divergence": 9
+  }
+ },
+ "results": [
+  {
+   "path": "/home/lostcase/personal_projects/balatro_rl/jobs/shop22/stageA_games_A_961100/results.json",
+   "sha256": "f465c35e5e7799a7fa08253b3918b6d07fae46fd04571768c7a8166c0dd349ff"
+  }
+ ],
+ "seeds": [
+  961100,
+  961250
+ ],
+ "shadow": {
+  "1": {
+   "compared": 894,
+   "failures": 0
+  },
+  "2": {
+   "compared": 908,
+   "failures": 0
+  },
+  "3": {
+   "compared": 899,
+   "failures": 0
+  }
+ },
+ "sizing": {},
+ "stage": "A",
+ "status": "PASS",
+ "structure_failures": [],
+ "test_block": false,
+ "tool": "shop22_check validity"
+}
