@@ -59,7 +59,8 @@ At the agent's greedy NextRound in a `shop` phase with ante 4-6 (R's `in_scope`)
    change while scoring), never across the reroll itself, which legitimately changes the game hash. After the step the
    price, mask, snapshot and board are re-read, and asserted: no episode end; dollars fell by exactly the charged
    `reroll_cost`; the held jokers (keys, sort ids, editions) unchanged except for effects the engine applies on a
-   reroll (Flash Card's Mult); the sort ids of the **whole** refreshed `shop_jokers` area disjoint from the old ones
+   reroll (Flash Card's Mult); the sort ids of the **whole** refreshed shop-card area (`areas["shop_jokers"]` in the
+   snapshot dict, `shop_cards` in the raw snapshot) disjoint from the old ones
    (the new shop may hold no Joker at all; that is a `no_offer` at k + 1); agent steps and blind progression
    unchanged; scripted flag restored; base steps and cap each +1. The engine's own shop RNG and held-joker effects run
    as in the real game.
@@ -163,14 +164,18 @@ Notes:
   s_plan = max(s_A x 1.0533 x 1.129, 0.933) (1.129 = 0.9326 / 0.8258, shop21's Stage B over Stage A per-deal sd;
   0.933 = shop21 Stage B's per-deal sd of P; a planning proxy, not a power guarantee; Opus r1 SF1). RR diverges at
   the first reroll, in about 81% of games, so N near 800-900 is expected (Opus r1 B2); N = ceil(7.85 x s_plan^2 / 0.15^2), rounded up to a multiple of 50, minimum 400. At the floor N = 400.
+  "Confirms" means the council accepts the computed N or cancels Stage B; it never picks a smaller N. Every Stage B
+  plays at least 964000-964399, so once the sizing record is logged and the identity check has passed, the Mac may
+  start those chunks while the council confirms (no outcome is read before the verdict; Opus r2 SF1-SF2).
   The sizing record prints the projected games and hours under the machine split, repriced from the smoke's measured
   worker time, counting only whole Mac chunks that fit before its cutoff (for scale: 800-900 deals on Linux alone are
   about 54-61 h before tails, Sol r2 SF3); a block outside 964000-964999 is a logged amendment with the production
   guard updated before launch. If the computed integer N exceeds
   **600**, the council (Sol + Opus) confirms before any Stage B game (Opus r1 B2); above 1,000 it decides the block. N and the range go into a logged sizing record before any
   Stage B game; no extension.
-- **Cost:** LH arms about 100 worker-s per game on the Mac, about 300 on Linux (Round 24 copy 1 replay: 450 games in
-  5.1 h at W=8). N = 400: 2,400 games, about 5.6 h on the Mac alone at W=12, about 25 h on Linux alone.
+- **Cost:** LH arms about 100 worker-s per game on the Mac, about 326 on Linux (Round 24 copy 1 replay: 450 games in
+  5.1 h at W=8). N = 400: 2,400 games, about 5.6 h on the Mac alone at W=12, about 27 h on Linux alone; N = 800-900:
+  4,800-5,400 games, about 54-61 h on Linux alone. Expect Stage B mostly on Linux (Opus r2 SF7).
 - **Routes (fixed before data):** HELPS: RR replaces R in the reference shop rule (LH2RRAOa4) and is the next
   baseline. HURTS, or NMR with the upper end below +0.15: rerolls at this budget and check add little on these finals;
   the next lever is chosen by the council from the facts (Antes 3 and 7 scope, packs, the hand player). NMR otherwise:
@@ -178,7 +183,8 @@ Notes:
   the council.
 
 ## 6. Two machines
-- Linux owns the experiment (plan, reviews, Stage A, recording, write-up). The MacBook is available until **14:00 SGT
+- Linux owns the experiment (plan, reviews, recording, write-up); Stage A runs on the Mac while it is available
+  (section 4). The MacBook is available until **14:00 SGT
   19 Nov** (owner); after that it is used only under the power rule (AGENTS.md).
 - **Code** through GitHub, branch `jackdaw-rust-upgrade`; both job copies at the same committed, pushed head. Setups:
   Linux `~/.cache/jdvenvs/py-rust023`, Mac `~/personal_projects/balatro_rl/.venvs/py-rust023` (both official jackdaw
@@ -194,7 +200,8 @@ Notes:
   the required sets, not only by agreement between the two outputs). **Coverage required:** at least one matched RR game with a legal reroll followed by
   an R scoring attempt, and at least one matched executed post-reroll (k >= 1) swap; coverage counts are printed. If
   the ten deals lack coverage, the predeclared diagnostic-only supplement **963030-963059** (copy s1, LH2RRAOa4 only)
-  is compared the same way. Any difference, or no coverage after the supplement: no Mac chunk counts; Stage B runs on
+  is compared the same way. The identity games run right after the smoke, beside Stage A on the Mac, so they never
+  delay the Mac's Stage B chunks (Opus r2 SF3). Any difference, or no coverage after the supplement: no Mac chunk counts; Stage B runs on
   Linux. If the check cannot finish before the Mac's cutoff, Stage B runs on Linux.
 - **Stage B split by 50-deal chunks:** a shared manifest (`notes/decisions/rust_port/round25/chunks.tsv`, committed
   before launch) gives
@@ -205,7 +212,8 @@ Notes:
   only when complete and checked against its platform wheel, the common code and run pins, with provenance kept. At
   14:00 SGT (or earlier under the power rule): reconcile the Mac's finished chunks, stop the Mac job, then reassign
   each unfinished chunk to Linux whole, with a new `--out`, in the manifest; the Mac's partial output is kept and
-  labelled not counted. The Mac's last chunks before its cutoff are 10 deals each, so little is lost (Opus r1 SF8). Combine:
+  labelled not counted. The Mac's last chunks before its cutoff are 10 deals each, so little is lost (Opus r1 SF8); those 10-deal chunks
+  are written into the manifest before launch, never added later (Opus r2 SF4). Combine:
   `finalize_panel.py` on the Mac, rsync from an explicit list into `jobs/shop25/from_mac/`, `sha256sum -c` on arrival;
   the checker reads all chunk folders and checks each (copy, deal, arm) once.
 - **Launch and wake:** Linux systemd user units; Mac `nohup perl -e 'setpgrp(0,0); exec @ARGV' caffeinate -i bash ...`
@@ -285,4 +293,7 @@ Council r2 (19 Nov 2026): Sol r2 DISAGREE (`advisor/shop25_plan_sol_r2.md`), 2 b
 driver's in-scope NextRound events, with a fixture. Should-fix taken: tracked chunk manifest path, identity in the
 order and the supplement in the deal ledger, identity against required sets, repricing in the sizing record, failure
 fraction by arm, one exposure label.
+Opus r2 AGREE (`advisor/shop25_plan_opus_r2.md`, reviewed at 8ef1051c6), no blocking; text should-fixes SF1-SF6 applied
+(early Mac chunks while the council confirms N, "confirms" defined, identity beside Stage A, tail chunks in the
+manifest, wording and cost at 326 worker-s, snapshot key names). Next: Sol r3.
 
