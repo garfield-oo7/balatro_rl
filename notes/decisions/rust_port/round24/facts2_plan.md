@@ -181,3 +181,34 @@ High M1 validates prediction on observed boards only; it does not validate the e
 6. Budget: **accepted**: dedup, projection from the smoke, frozen sampling rule if needed.
 7. Scope amendment and identity: **accepted**: the 450-deal scope is logged as an amendment at freeze; allowlist on
    every job; launch prints model and wheel sha256, `engine_provenance()`, package versions and the pushed revision.
+
+## 11. Sol r3 (last council round, DISAGREE) and how the pass continues
+The council ended DISAGREE after three rounds; this plan is **not council-approved**. Per the advisor (Fable tool) and
+the owner's "continue without my help" (18 Nov), the work is split: the replay (no replay-side flaw found in r3 beyond the
+verifier) launches after a passing smoke; the scoring runs offline on the saved states and its result goes to a fresh Sol
+result review (protocol step 6) together with r3 and the fixes below. Section 7 as amended here was **committed before any
+real exit is scored**.
+1. Fixed denominator: the resource cohort comes from the replay's own recorder rows (every Antes 4-6 Water / Needle /
+   Wall boss); each joins to its pre-boss exit; the observed board's first bank-A sample entry must match the recorder
+   on key, target, hands, discards, dollars and the ordered joker keys, else the row is **unknown** (no in the lower,
+   yes in the upper bound). M1's 0.70 floor uses the worst-case AUC (missing cleared scored 0, missing lost 1); the
+   complete-case AUC is printed beside it. The observed board is the saved post-R state (captured after R's swap), so a
+   random trade effect is the one actually played.
+2. Confirmation: `|gain - 0.10| <= 2 SE` -> unresolved is checked **first**, then confirmed = gain >= 0.10 and
+   gain - 1.645 SE > 0. The same rule in every bootstrap replicate with selection fixed. Lower bound: 2.5th percentile of
+   confirmed-only shares; upper: 97.5th percentile of shares counting unresolved and unknown as yes; empty sets are zero
+   in both. Bank A governs; bank B is descriptive.
+3. Free-slot exits: buy-only and sell-then-buy enumerated independently; R abstains there (not in the R set); exact
+   post-move cash checked; reserve $25 and $0 floors on cash after the move.
+4. Selector: highest selection-bank rate; ties to the higher raw one-hand mean (R's Estimator on every feasible move),
+   then the lower held index (buy-only first), then the lower slot. A set with an unexpected pre-flight error, a failed
+   selection bank, or a tie that needs a missing one-hand mean is **unknown**; a legal refusal (PreflightFail,
+   IllegalActionError) removes the move; a per-sample refusal falls back to the same-seed no-trade sample, counted. No
+   board deduplication (each move scored as itself).
+5. Sidecars bound to their replay: verify checks deal coverage once each, agent and arm, every sidecar's deal, its row
+   core against the replay's row, its full non-timing R rows against the replay's rao_log, and the snapshot schema; the
+   analysis refuses an unverified replay and binds its resume to the sidecars' and scripts' sha256.
+6. The Bell's forced card is kept in every play and discard; an unexpected end phase is unsupported. M2 compares the
+   clear-rate pick with the raw one-hand pick on R-set moves only.
+7. Isolation compares the full action table; model and wheel sha256 and the training manifest are asserted at start;
+   a new `--out` is required unless `--resume`.
