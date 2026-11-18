@@ -1,0 +1,105 @@
+
+######## arm LH2RAOa4: 3 copies
+E1 visits by ante: n, dollars_in q25/med/q75, mean per visit: joker_buys planet_buys packs_opened rerolls reroll_spend econ_buys
+  ante 1: n=2674 $ 8/9/9 | joker_buys=0.711 planet_buys=0.030 packs_opened=0.514 rerolls=0.079 reroll_spend=0.322 econ_buys=0.000 pack_picks=0.481
+  ante 2: n=3909 $ 9/13/16 | joker_buys=0.676 planet_buys=0.051 packs_opened=0.158 rerolls=0.237 reroll_spend=1.036 econ_buys=0.000 pack_picks=0.135
+  ante 3: n=3762 $ 17/25/34 | joker_buys=0.463 planet_buys=0.057 packs_opened=0.055 rerolls=0.290 reroll_spend=1.369 econ_buys=0.000 pack_picks=0.043
+  ante 4: n=3573 $ 34/48/59 | joker_buys=0.390 planet_buys=0.084 packs_opened=0.035 rerolls=0.431 reroll_spend=2.129 econ_buys=0.000 pack_picks=0.020
+  ante 5: n=3119 $ 52/68/83 | joker_buys=0.362 planet_buys=0.111 packs_opened=0.034 rerolls=0.553 reroll_spend=2.774 econ_buys=0.000 pack_picks=0.013
+  ante 6: n=2072 $ 69/86/104 | joker_buys=0.291 planet_buys=0.116 packs_opened=0.042 rerolls=0.659 reroll_spend=3.306 econ_buys=0.000 pack_picks=0.008
+  ante 7: n=1027 $ 85/106/126 | joker_buys=0.142 planet_buys=0.118 packs_opened=0.041 rerolls=0.695 reroll_spend=3.508 econ_buys=0.000 pack_picks=0.007
+  ante 8: n=415 $ 94/126/152 | joker_buys=0.084 planet_buys=0.118 packs_opened=0.034 rerolls=0.692 reroll_spend=3.492 econ_buys=0.000 pack_picks=0.005
+E2 event counts (phase, action, set): total
+   ('shop', 'NextRound', '') 20551
+   ('shop', 'BuyCard', 'Joker') 9591
+   ('shop', 'Reroll', '') 7863
+   ('shop', 'SellJoker', 'Joker') 4454
+   ('shop', 'OpenBooster', 'Booster') 2575
+   ('pack_opening', 'PickPackCard', 'Joker') 2110
+   ('shop', 'UseConsumable', 'Planet') 1641
+   ('shop', 'BuyCard', 'Planet') 1550
+   ('pack_opening', 'PickPackCard', 'Planet') 240
+   ('pack_opening', 'SkipPack', '') 236
+   ('shop', 'BuyCard', 'Tarot') 172
+   ('shop', 'UseConsumable', 'Tarot') 162
+   ('pack_opening', 'SellJoker', 'Joker') 46
+   ('pack_opening', 'PickPackCard', 'Enhanced') 41
+   ('pack_opening', 'PickPackCard', 'Default') 24
+   ('pack_opening', 'PickPackCard', 'Spectral') 10
+   ('pack_opening', 'PickPackCard', 'Tarot') 7
+   ('shop', 'RedeemVoucher', 'Voucher') 1
+   ('pack_opening', 'UseConsumable', 'Planet') 1
+   ('pack_opening', 'UseConsumable', 'Tarot') 1
+E2b events per ante for top shop actions
+  ante 1 NextRound/=2674 BuyCard/Joker=1902 Reroll/=212 SellJoker/Joker=12 OpenBooster/Booster=1374 PickPackCard/Joker=1285 UseConsumable/Planet=80 BuyCard/Planet=80 PickPackCard/Planet=41 SkipPack/=48 UseConsumable/Tarot=3
+  ante 2 NextRound/=3909 BuyCard/Joker=2642 Reroll/=927 SellJoker/Joker=421 OpenBooster/Booster=618 PickPackCard/Joker=527 UseConsumable/Planet=200 BuyCard/Planet=200 PickPackCard/Planet=84 SkipPack/=33 BuyCard/Tarot=3 UseConsumable/Tarot=15
+  ante 3 NextRound/=3762 BuyCard/Joker=1740 Reroll/=1091 SellJoker/Joker=1156 OpenBooster/Booster=208 PickPackCard/Joker=162 UseConsumable/Planet=225 BuyCard/Planet=215 PickPackCard/Planet=24 SkipPack/=24 BuyCard/Tarot=25 UseConsumable/Tarot=20
+  ante 4 NextRound/=3573 BuyCard/Joker=1394 Reroll/=1541 SellJoker/Joker=1211 OpenBooster/Booster=125 PickPackCard/Joker=71 UseConsumable/Planet=329 BuyCard/Planet=299 PickPackCard/Planet=27 SkipPack/=37 BuyCard/Tarot=44 UseConsumable/Tarot=35
+  ante 5 NextRound/=3119 BuyCard/Joker=1130 Reroll/=1725 SellJoker/Joker=987 OpenBooster/Booster=107 PickPackCard/Joker=39 UseConsumable/Planet=369 BuyCard/Planet=345 PickPackCard/Planet=25 SkipPack/=32 BuyCard/Tarot=43 UseConsumable/Tarot=35
+  ante 6 NextRound/=2072 BuyCard/Joker=602 Reroll/=1366 SellJoker/Joker=518 OpenBooster/Booster=87 PickPackCard/Joker=17 UseConsumable/Planet=259 BuyCard/Planet=241 PickPackCard/Planet=23 SkipPack/=37 BuyCard/Tarot=41 UseConsumable/Tarot=37
+  ante 7 NextRound/=1027 BuyCard/Joker=146 Reroll/=714 SellJoker/Joker=122 OpenBooster/Booster=42 PickPackCard/Joker=7 UseConsumable/Planet=130 BuyCard/Planet=121 PickPackCard/Planet=14 SkipPack/=18 BuyCard/Tarot=9 UseConsumable/Tarot=12
+  ante 8 NextRound/=415 BuyCard/Joker=35 Reroll/=287 SellJoker/Joker=27 OpenBooster/Booster=14 PickPackCard/Joker=2 UseConsumable/Planet=49 BuyCard/Planet=49 PickPackCard/Planet=2 SkipPack/=7 BuyCard/Tarot=7 UseConsumable/Tarot=5
+E3 dollars at the final blind (last blinds row) by outcome, ante: n q25/med/q75
+  ('beaten', 8): n=44 114/138/155
+  ('lost', 1): n=39 2/4/5
+  ('lost', 2): n=52 5/8/13
+  ('lost', 3): n=56 14/23/36
+  ('lost', 4): n=137 20/37/52
+  ('lost', 5): n=334 44/62/80
+  ('lost', 6): n=355 59/78/96
+  ('lost', 7): n=233 76/101/120
+  ('lost', 8): n=100 89/116/152
+E4 interest per run (sum) and shop visits: mean
+  interest mean 46.0, median 48; visits mean 15.2
+
+######## arm LH2AOa4: 3 copies
+E1 visits by ante: n, dollars_in q25/med/q75, mean per visit: joker_buys planet_buys packs_opened rerolls reroll_spend econ_buys
+  ante 1: n=2674 $ 8/9/9 | joker_buys=0.711 planet_buys=0.030 packs_opened=0.514 rerolls=0.079 reroll_spend=0.322 econ_buys=0.000 pack_picks=0.481
+  ante 2: n=3909 $ 9/13/16 | joker_buys=0.676 planet_buys=0.051 packs_opened=0.158 rerolls=0.237 reroll_spend=1.036 econ_buys=0.000 pack_picks=0.135
+  ante 3: n=3762 $ 17/25/34 | joker_buys=0.463 planet_buys=0.057 packs_opened=0.055 rerolls=0.290 reroll_spend=1.369 econ_buys=0.000 pack_picks=0.043
+  ante 4: n=3573 $ 34/48/59 | joker_buys=0.342 planet_buys=0.084 packs_opened=0.034 rerolls=0.435 reroll_spend=2.146 econ_buys=0.000 pack_picks=0.020
+  ante 5: n=3063 $ 53/68/83 | joker_buys=0.309 planet_buys=0.114 packs_opened=0.033 rerolls=0.565 reroll_spend=2.836 econ_buys=0.000 pack_picks=0.011
+  ante 6: n=1931 $ 70/87/104 | joker_buys=0.231 planet_buys=0.121 packs_opened=0.043 rerolls=0.672 reroll_spend=3.374 econ_buys=0.000 pack_picks=0.009
+  ante 7: n=875 $ 84/105/125 | joker_buys=0.159 planet_buys=0.130 packs_opened=0.039 rerolls=0.697 reroll_spend=3.511 econ_buys=0.000 pack_picks=0.011
+  ante 8: n=318 $ 96/126/154 | joker_buys=0.085 planet_buys=0.142 packs_opened=0.035 rerolls=0.673 reroll_spend=3.387 econ_buys=0.000 pack_picks=0.009
+E2 event counts (phase, action, set): total
+   ('shop', 'NextRound', '') 20105
+   ('shop', 'BuyCard', 'Joker') 9066
+   ('shop', 'Reroll', '') 7638
+   ('shop', 'SellJoker', 'Joker') 3904
+   ('shop', 'OpenBooster', 'Booster') 2552
+   ('pack_opening', 'PickPackCard', 'Joker') 2110
+   ('shop', 'UseConsumable', 'Planet') 1628
+   ('shop', 'BuyCard', 'Planet') 1536
+   ('pack_opening', 'PickPackCard', 'Planet') 229
+   ('pack_opening', 'SkipPack', '') 228
+   ('shop', 'BuyCard', 'Tarot') 164
+   ('shop', 'UseConsumable', 'Tarot') 157
+   ('pack_opening', 'SellJoker', 'Joker') 48
+   ('pack_opening', 'PickPackCard', 'Enhanced') 38
+   ('pack_opening', 'PickPackCard', 'Default') 22
+   ('pack_opening', 'PickPackCard', 'Spectral') 11
+   ('pack_opening', 'PickPackCard', 'Tarot') 6
+   ('shop', 'RedeemVoucher', 'Voucher') 1
+   ('pack_opening', 'UseConsumable', 'Tarot') 1
+E2b events per ante for top shop actions
+  ante 1 NextRound/=2674 BuyCard/Joker=1902 Reroll/=212 SellJoker/Joker=12 OpenBooster/Booster=1374 PickPackCard/Joker=1285 UseConsumable/Planet=80 BuyCard/Planet=80 PickPackCard/Planet=41 SkipPack/=48 UseConsumable/Tarot=3
+  ante 2 NextRound/=3909 BuyCard/Joker=2642 Reroll/=927 SellJoker/Joker=421 OpenBooster/Booster=618 PickPackCard/Joker=527 UseConsumable/Planet=200 BuyCard/Planet=200 PickPackCard/Planet=84 SkipPack/=33 BuyCard/Tarot=3 UseConsumable/Tarot=15
+  ante 3 NextRound/=3762 BuyCard/Joker=1740 Reroll/=1091 SellJoker/Joker=1156 OpenBooster/Booster=208 PickPackCard/Joker=162 UseConsumable/Planet=225 BuyCard/Planet=215 PickPackCard/Planet=24 SkipPack/=24 BuyCard/Tarot=25 UseConsumable/Tarot=20
+  ante 4 NextRound/=3573 BuyCard/Joker=1223 Reroll/=1554 SellJoker/Joker=1033 OpenBooster/Booster=123 PickPackCard/Joker=71 UseConsumable/Planet=330 BuyCard/Planet=300 PickPackCard/Planet=26 SkipPack/=36 BuyCard/Tarot=43 UseConsumable/Tarot=34
+  ante 5 NextRound/=3063 BuyCard/Joker=947 Reroll/=1732 SellJoker/Joker=788 OpenBooster/Booster=101 PickPackCard/Joker=35 UseConsumable/Planet=368 BuyCard/Planet=348 PickPackCard/Planet=24 SkipPack/=33 BuyCard/Tarot=40 UseConsumable/Tarot=31
+  ante 6 NextRound/=1931 BuyCard/Joker=446 Reroll/=1298 SellJoker/Joker=361 OpenBooster/Booster=83 PickPackCard/Joker=17 UseConsumable/Planet=252 BuyCard/Planet=234 PickPackCard/Planet=20 SkipPack/=37 BuyCard/Tarot=35 UseConsumable/Tarot=33
+  ante 7 NextRound/=875 BuyCard/Joker=139 Reroll/=610 SellJoker/Joker=111 OpenBooster/Booster=34 PickPackCard/Joker=10 UseConsumable/Planet=127 BuyCard/Planet=114 PickPackCard/Planet=9 SkipPack/=14 BuyCard/Tarot=10 UseConsumable/Tarot=14
+  ante 8 NextRound/=318 BuyCard/Joker=27 Reroll/=214 SellJoker/Joker=22 OpenBooster/Booster=11 PickPackCard/Joker=3 UseConsumable/Planet=46 BuyCard/Planet=45 PickPackCard/Planet=1 SkipPack/=3 BuyCard/Tarot=8 UseConsumable/Tarot=7
+E3 dollars at the final blind (last blinds row) by outcome, ante: n q25/med/q75
+  ('beaten', 8): n=31 104/134/152
+  ('lost', 1): n=39 2/4/5
+  ('lost', 2): n=52 5/8/13
+  ('lost', 3): n=56 14/23/36
+  ('lost', 4): n=148 25/39/53
+  ('lost', 5): n=363 44/62/80
+  ('lost', 6): n=367 61/81/100
+  ('lost', 7): n=215 71/99/117
+  ('lost', 8): n=79 93/116/162
+E4 interest per run (sum) and shop visits: mean
+  interest mean 44.3, median 45; visits mean 14.9

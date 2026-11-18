@@ -1,0 +1,68 @@
+exits 8764, scored 8764, blinds 21901
+cost field probe: {'base_cost': 8, 'cost': 8, 'extra_cost': 0, 'sell_cost': 4}
+
+S1. Antes 4-6 exits joined to the next blind: 8764
+  ante 4 all: n=3573 | $ q25/med/q75 30/44/56 | spare above $25 5/19/31 | reroll cost 5/5/6 | rerolls the spare buys 1/3/4 (0: 0.25) | free joker slot 0.06 | consumable slot free 0.99 | agent rerolled this visit 0.40
+  ante 5 all: n=3119 | $ q25/med/q75 47/64/79 | spare above $25 22/39/54 | reroll cost 5/6/6 | rerolls the spare buys 3/5/6 (0: 0.09) | free joker slot 0.03 | consumable slot free 0.98 | agent rerolled this visit 0.52
+  ante 6 all: n=2072 | $ q25/med/q75 64/82/100 | spare above $25 39/57/75 | reroll cost 5/6/6 | rerolls the spare buys 5/6/8 (0: 0.04) | free joker slot 0.02 | consumable slot free 0.98 | agent rerolled this visit 0.62
+  before a resource boss, lost: n=160 | $ q25/med/q75 49/66/84 | spare above $25 24/41/59 | reroll cost 6/6/6 | rerolls the spare buys 3/5/6 (0: 0.13) | free joker slot 0.07 | consumable slot free 0.99 | agent rerolled this visit 0.79
+  before a resource boss, beaten: n=207 | $ q25/med/q75 46/62/74 | spare above $25 20/37/49 | reroll cost 5/5/6 | rerolls the spare buys 3/5/6 (0: 0.09) | free joker slot 0.03 | consumable slot free 0.98 | agent rerolled this visit 0.48
+  before any blind lost: n=826 | $ q25/med/q75 43/65/85 | spare above $25 18/40/60 | reroll cost 6/6/6 | rerolls the spare buys 2/5/6 (0: 0.14) | free joker slot 0.07 | consumable slot free 0.98 | agent rerolled this visit 0.81
+
+S2. Packs and vouchers on offer at Antes 4-6 exits (still in the shop at exit, i.e. not bought)
+  boosters per exit 1.96 {'p_standard_normal': 3182, 'p_arcana_normal': 3136, 'p_celestial_normal': 3024, 'p_standard_jumbo': 1661, 'p_arcana_jumbo': 1562, 'p_celestial_jumbo': 1551, 'p_buffoon_normal': 816, 'p_spectral_normal': 421, 'p_celestial_mega': 419, 'p_arcana_mega': 405, 'p_buffoon_jumbo': 372, 'p_standard_mega': 313}
+  booster cost [(4, 10565), (6, 5332), (8, 1286), (0, 26)]
+  voucher present 1.0 cost [(10, 8764)]
+  voucher keys {'v_seed_money': 619, 'v_hone': 605, 'v_overstock_norm': 592, 'v_magic_trick': 591, 'v_telescope': 585, 'v_blank': 577, 'v_grabber': 571, 'v_crystal_ball': 548, 'v_wasteful': 541, 'v_clearance_sale': 540, 'v_directors_cut': 533, 'v_planet_merchant': 514, 'v_hieroglyph': 508, 'v_reroll_surplus': 489, 'v_tarot_merchant': 487, 'v_paint_brush': 464}
+  exits where the voucher is affordable keeping $25: 7147 of 8764
+
+H1. Calibration: fixed-policy clear rate p of the observed board (bank A, 256 draws) vs the real LH outcome, Antes 4-6
+  Small: n=3001, cleared 0.992, mean p 0.983; expected losses sum(1-p) 50 vs real 25
+     p in [0.00,0.05): n=2 mean p 0.012 LH cleared 0.000
+     p in [0.05,0.25): n=14 mean p 0.160 LH cleared 0.571
+     p in [0.25,0.50): n=17 mean p 0.392 LH cleared 0.588
+     p in [0.50,0.75): n=22 mean p 0.662 LH cleared 0.864
+     p in [0.75,0.95): n=124 mean p 0.888 LH cleared 0.968
+     p in [0.95,1.00): n=2822 mean p 0.998 LH cleared 0.999
+  Big: n=2976, cleared 0.936, mean p 0.921; expected losses sum(1-p) 237 vs real 189
+     p in [0.00,0.05): n=59 mean p 0.011 LH cleared 0.119
+     p in [0.05,0.25): n=64 mean p 0.157 LH cleared 0.344
+     p in [0.25,0.50): n=67 mean p 0.381 LH cleared 0.582
+     p in [0.50,0.75): n=116 mean p 0.634 LH cleared 0.724
+     p in [0.75,0.95): n=260 mean p 0.870 LH cleared 0.904
+     p in [0.95,1.00): n=2410 mean p 0.997 LH cleared 0.996
+  Boss resource (Water, Needle, Wall): n=367, cleared 0.564, mean p 0.557; expected losses sum(1-p) 163 vs real 160
+     p in [0.00,0.05): n=97 mean p 0.004 LH cleared 0.000
+     p in [0.05,0.25): n=30 mean p 0.138 LH cleared 0.133
+     p in [0.25,0.50): n=41 mean p 0.373 LH cleared 0.390
+     p in [0.50,0.75): n=26 mean p 0.652 LH cleared 0.808
+     p in [0.75,0.95): n=37 mean p 0.867 LH cleared 0.838
+     p in [0.95,1.00): n=136 mean p 0.997 LH cleared 0.993
+    bl_water: n=133, cleared 0.481, mean p 0.527; expected losses sum(1-p) 63 vs real 69
+     p in [0.00,0.05): n=36 mean p 0.006 LH cleared 0.000
+     p in [0.05,0.25): n=15 mean p 0.124 LH cleared 0.200
+     p in [0.25,0.50): n=16 mean p 0.361 LH cleared 0.188
+     p in [0.50,0.75): n=6 mean p 0.609 LH cleared 0.500
+     p in [0.75,0.95): n=8 mean p 0.832 LH cleared 0.500
+     p in [0.95,1.00): n=52 mean p 0.999 LH cleared 0.981
+    bl_needle: n=117, cleared 0.641, mean p 0.586; expected losses sum(1-p) 48 vs real 42
+     p in [0.00,0.05): n=28 mean p 0.001 LH cleared 0.000
+     p in [0.05,0.25): n=7 mean p 0.156 LH cleared 0.143
+     p in [0.25,0.50): n=11 mean p 0.375 LH cleared 0.636
+     p in [0.50,0.75): n=16 mean p 0.669 LH cleared 0.875
+     p in [0.75,0.95): n=18 mean p 0.875 LH cleared 0.889
+     p in [0.95,1.00): n=37 mean p 0.996 LH cleared 1.000
+    bl_wall: n=117, cleared 0.581, mean p 0.562; expected losses sum(1-p) 51 vs real 49
+     p in [0.00,0.05): n=33 mean p 0.004 LH cleared 0.000
+     p in [0.05,0.25): n=8 mean p 0.147 LH cleared 0.000
+     p in [0.25,0.50): n=14 mean p 0.384 LH cleared 0.429
+     p in [0.50,0.75): n=4 mean p 0.647 LH cleared 1.000
+     p in [0.75,0.95): n=11 mean p 0.880 LH cleared 1.000
+     p in [0.95,1.00): n=47 mean p 0.995 LH cleared 1.000
+  Boss other (face-down bosses included: their previews see hidden cards): n=2420, cleared 0.813, mean p 0.822; expected losses sum(1-p) 430 vs real 452
+     p in [0.00,0.05): n=149 mean p 0.010 LH cleared 0.047
+     p in [0.05,0.25): n=98 mean p 0.131 LH cleared 0.265
+     p in [0.25,0.50): n=131 mean p 0.374 LH cleared 0.481
+     p in [0.50,0.75): n=185 mean p 0.634 LH cleared 0.632
+     p in [0.75,0.95): n=331 mean p 0.872 LH cleared 0.837
+     p in [0.95,1.00): n=1526 mean p 0.996 LH cleared 0.969
