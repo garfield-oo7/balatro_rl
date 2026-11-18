@@ -908,3 +908,13 @@ Owner answers (18 Nov 2026, about 02:45 SGT): "I approve all the other designs."
 (Q1 a, Q2 yes, Q3 a, Q4 keep, Q5 worktree, Q7 plan approved for freeze). **Q6 replaced:** the owner takes the MacBook
 away; no training and no evaluation on the Mac, even on AC power; everything runs on the Linux box for now (plan
 section 6). Also: no training now (shop22 has none).
+
+## shop22 close-out decisions (18 Nov 2026, about 12:25 SGT): ANSWERED "yes to all recommendations"
+
+| # | Question | Rule taken |
+|---|---|---|
+| 1 | Close shop22 as STOPPED (Stage A exposure stop, 24 of 450 games diverged) | Closed STOPPED, no verdict, as the frozen plan says; no post-hoc rule change, no Stage B |
+| 2 | Next experiment (Round 24) | A no-games facts stage on shop21's saved records for a clear-the-target scorer (chance to beat the boss target with the round's hands and discards; sees Water, Needle, Wall); its own questions round and plan |
+| 3 | Close-out storage | Approved: compress the raw results (stageA_games_A_961100, smoke_games_A/B_961000) and move them to archive/shop22/ with the logs; second copy on the Mac's ~/balatro_backup/from_linux/shop22/; remove the job copies jobs/shop22/{build,run,writeup} and the merged branches shop22-build, shop22-writeup |
+
+Owner also (18 Nov, about 12:20 SGT): the MacBook is available for training and evaluation until 18:00 SGT today.
