@@ -34,15 +34,27 @@ Rule: reading 1 needed share >= 0.15 with lower bound >= 0.08; reading 2 needs A
 0.130 < 0.15. Copy 1 alone sits exactly on the edge (upper 0.150), which is why the pooled sample was needed.
 
 ## What it means (and does not)
-- **The estimate works.** Letting the engine play the next blind from the shop state, under a fixed public policy,
-  predicts whether the board clears it very well (resource bosses AUC 0.975; Small 0.96, Big 0.96, other bosses 0.91).
-  The board's chance against Water, Needle and Wall is visible at the shop.
-- **A one-joker trade at R's exits rarely changes it.** Even with every joker class, buy-only into a free slot and no
-  money floor, a trade raised the clear chance by a confirmed 0.10 or more before only about 6% of resource-boss fights
-  (at most 13-14%). Widening the pair set roughly doubles R's share (3.3% -> 6.3%); scoring by clear rate instead of
-  R's one-hand score adds a little (4.4% -> 6.3%) and picks a different trade at 551 of 2,875 exits with 2+ distinct R
-  candidates (19%). Before Small, Big and other bosses the share is 0.5%, 1.3% and 2.8%.
-- **Not shown:** the estimate on boards the game never played (counterfactual boards) is not validated; the policy is
-  weaker than LH; consumables, packs, rerolls and vouchers were not candidates; a single trade per exit only.
-- **Next lever** (section 7, reading 2): elsewhere than single trades at R's exits: more options per shop (rerolls,
-  packs, several moves), the economy that funds them, or the hand player.
+- **The estimate ranks the boards the game reached.** Letting the engine play the next blind from the shop state, under
+  a fixed public policy, discriminates retrospectively between the observed boards that cleared and those that did not:
+  resource bosses AUC 0.975 (0.974 on the 346 exits without an R swap), Small 0.96, Big 0.96. The other-boss AUC (0.91)
+  includes House, Fish, Wheel and Mark, where the simulated player's previews see the identities of the simulated
+  face-down cards (never the real game's): an information advantage the real player lacks; the three resource bosses have
+  no such effect. M1 does not validate the estimate on counterfactual (traded) boards. (Sol result r1 finding 3.)
+- **The selected one-joker trades rarely changed it.** The trade each set selected (by 32 selection draws) showed a
+  confirmed clear-chance gain of 0.10 or more before 6.3% of resource-boss fights with the wide set at $25 and 6.8% with
+  no cash floor; the bootstrap upper endpoints were 13.0% and 14.0%. These hold the selected move fixed: they are not a cap
+  on what any one-joker trade could do, and the pass does not bound smaller gains, gains on later blinds, or gains under a
+  different hand policy. Among the 286 fights with at least one feasible move, the share is 8.0% (upper 16.5%; descriptive,
+  the frozen denominator includes the 81 fights with none). (Sol result r1 findings 2 and 8.)
+- **Scoring vs widening.** With the wide $25 set fixed, picking by clear rate instead of R's one-hand score raises the share
+  from 4.4% to 6.3%; widening R's pair set raises it from 3.3% (R set) to 6.3%. On the R set, the two criteria pick a
+  different trade at 551 of the 2,875 exits that have 2+ distinct selection-bank clear rates among feasible R-set moves
+  (19%; 4,478 exits have 2+ feasible R-set moves). Before Small, Big and other bosses the share is 0.5%, 1.3% and 2.8%.
+  (Sol result r1 finding 1.)
+- **Not shown:** counterfactual validity of the estimate; the hand policy is simpler than LH, with no lookahead (the two
+  were not compared on identical rounds); consumables, packs, rerolls, vouchers and multiple moves per exit were not
+  candidates; held Negative jokers were never offered for sale (2 Needle fights on deal 952305 had 3 such affordable
+  pairs; counting both as gains in every draw gives an upper endpoint of 0.135, still reading 2). The interval is
+  conditional on the three trained copies and their spent deals.
+- **Next pass** (section 7, reading 2): improving the tested selector at R's exits is deprioritized. Hypotheses for the next
+  pass, unranked: more options per shop (rerolls, packs, several moves), the economy that funds them, the hand player.
