@@ -156,6 +156,14 @@ starting or continuing any training campaign; the current state is in `notes/dec
 effort **high**, unless the owner names another model or effort for that thread. This replaces the global default of
 medium effort for this project.
 
+**Autonomy (owner, 19 Nov 2026): the Sol + Opus council decides the moves.** Decisions that would otherwise wait on the
+owner (lever choice, plan approval, freezes, amendments, verdict routes, the next experiment) go to a council of Sol
+(codex `gpt-6.2-sol`, xhigh, priority) and Opus (`claude-opus-5-5`, high); it passes when both AGREE with no open
+objection, at most 3 rounds; if it still disagrees after 3 rounds, take the more conservative option and log why. Keep
+going round after round toward the goal (Red Deck, White Stake wins, then the Blue Deck bar) without stopping to ask.
+Still the owner's alone: removing or deleting any file (path list first), and moving to Blue Deck (tell the owner
+first). Report each finished step to the owner in plain language as before; questions become council briefs.
+
 ## The advisor
 
 The **advisor** is a second, stronger model that plans, reviews and decides where the owner has delegated it. Consult
