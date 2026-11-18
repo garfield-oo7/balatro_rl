@@ -29,6 +29,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 ALLOW = (952000, 952449)
 AGENT, ARM = "shop13c_s1+ov2", "LH2RAOa4"
 EXITS_ENV = "R24_EXITS_DIR"
+CORE = ("seed", "blinds", "ante", "won", "steps", "agent_steps", "engine_steps", "rao_firings", "rao_swaps")
+MODEL_SHA = "164f0d2cc0358cbb461d181a39eacd54ff9136a05db58c9041a531fd376eaa20"
+WHEEL_SHA = "07d093d1ec1669cf76fe2cc6966fb33e35671fc591f442737412ffd16f1025a8"
 _buf: list[dict] = []
 _installed = False
 
@@ -43,7 +46,7 @@ def _state(rw) -> tuple:
     inner = rw.env._inner                                                  # noqa: SLF001
     mask = np.asarray(rw.env.action_masks(), dtype=bool)
     return (rss.isolation_state(rw), inner._max_steps, inner._step_count, rw.scripted,  # noqa: SLF001
-            mask.tobytes(), len(rw.action_table))
+            mask.tobytes(), repr(list(rw.action_table)))
 
 
 def install() -> None:
@@ -69,12 +72,17 @@ def install() -> None:
         hidden, stone = bool(pv.gate_j(game)), bool(pv.owns_stone(game, list(game.hand)))
         assert _state(rw) == s0, f"round24 capture changed the live state (seed {seed}, step {step})"
         rec = orig_fire(env, rw, seed, step, visit, *a, **k)
+        post = None
+        if rec.outcome == "swap":                     # the real post-R shop state (random trade effects as played)
+            s1 = _state(rw)
+            post = copy.deepcopy(rs3.snapshot_of(rw.cache).d)
+            assert _state(rw) == s1, f"round24 capture (post) changed the live state (seed {seed}, step {step})"
         ch = rec.choice or {}
         _buf.append({"deal": int(seed), "step": int(step), "visit": int(visit), "blinds_done": int(bd),
                      "sellable": sellable, "hidden": hidden, "owns_stone": stone,
                      "r_outcome": rec.outcome, "r_row": {k2: v for k2, v in rec.row.items() if k2 != "seconds"},
                      "r_choice": {k2: ch.get(k2) for k2 in ("i", "slot", "sell_sid", "buy_sid", "sell_key", "buy_key", "a")}
-                     if ch else None, "snapshot": snap})
+                     if ch else None, "snapshot": snap, "post_snapshot": post})
         return rec
 
     def play_seed(env, model, ctrl, seed, *a, **k):
@@ -84,8 +92,9 @@ def install() -> None:
         out = Path(os.environ[EXITS_ENV])
         out.mkdir(parents=True, exist_ok=True)
         tmp = out / f".{seed}.json.gz.tmp"
+        core = {kk: row.get(kk) for kk in CORE}
         with gzip.open(tmp, "wt") as f:
-            json.dump({"deal": int(seed), "exits": list(_buf)}, f)
+            json.dump({"deal": int(seed), "agent": AGENT, "arm": ARM, "row_core": core, "exits": list(_buf)}, f)
         os.replace(tmp, out / f"{seed}.json.gz")
         _buf.clear()
         return row
@@ -101,27 +110,68 @@ def run_job_captured(args: tuple) -> dict:
     return rsp.run_job(*args)
 
 
-def verify(out: Path) -> int:
-    """Every replayed deal has a sidecar whose rows match the replay's rao_log rows (step, visit, outcome)."""
+def _nt(r: dict) -> dict:
+    return {k: v for k, v in r.items() if "second" not in k}
+
+
+def verify(out: Path, first: int, last: int) -> int:
+    """The replay covers deals first..last exactly once for AGENT / ARM, and each deal's sidecar belongs to that
+    replay: same deal, agent and arm, the core row fields equal the replay's row, and the captured R rows equal the
+    replay's rao_log rows of that deal in order (every non-timing field)."""
     from raw_files import read_bytes
-    res = json.loads(read_bytes(str(out / "results.json")))
-    rows = [r for x in res["results"] for r in x["rao_log"]]
-    deals = sorted({int(r["seed"]) for x in res["results"] for r in x["rows"]})
+    p = out / "results.json"
+    res = json.loads(read_bytes(str(p if p.exists() else out / "results.json.gz")))
     bad = 0
-    for s in deals:
+    jobs = [(x["agent"], x["arm"]) for x in res["results"]]
+    if not jobs or any((a_, m) != (AGENT, ARM) for a_, m in jobs):
+        print(f"jobs {sorted(set(jobs))} are not {AGENT} {ARM}")
+        bad += 1
+    rows = [r for x in res["results"] for r in x["rows"]]
+    seeds = sorted(int(r["seed"]) for r in rows)
+    if seeds != list(range(first, last + 1)):
+        print(f"replay rows cover {len(seeds)} deals, not {first}-{last} once each")
+        bad += 1
+    rao_rows = [r for x in res["results"] for r in x["rao_log"]]
+    by_row = {int(r["seed"]): r for r in rows}
+    for s in range(first, last + 1):
         p = out / "exits" / f"{s}.json.gz"
-        want = [(int(r["step"]), int(r["visit"]), r["outcome"]) for r in rows if int(r["seed"]) == s]
+        want = [_nt(r) for r in rao_rows if int(r["seed"]) == s]
         if not p.exists():
             print(f"missing sidecar {s} ({len(want)} firings)")
             bad += 1
             continue
-        got = [(e["step"], e["visit"], e["r_outcome"]) for e in json.load(gzip.open(p, "rt"))["exits"]]
-        if got != want:
-            print(f"sidecar {s}: {len(got)} rows vs rao_log {len(want)}; first difference "
-                  f"{next((i for i, (x, y) in enumerate(zip(got, want)) if x != y), min(len(got), len(want)))}")
+        sc = json.load(gzip.open(p, "rt"))
+        got = [_nt(e["r_row"]) for e in sc["exits"]]
+        core = {k: by_row.get(s, {}).get(k) for k in CORE}
+        why = []
+        if sc.get("deal") != s or sc.get("agent") != AGENT or sc.get("arm") != ARM:
+            why.append("deal/agent/arm")
+        if sc.get("row_core") != core:
+            why.append(f"row core {sc.get('row_core')} != {core}")
+        if [json.dumps(x, sort_keys=True, default=str) for x in got] != [json.dumps(x, sort_keys=True, default=str) for x in want]:
+            why.append(f"R rows differ ({len(got)} vs {len(want)})")
+        if any(e["snapshot"] is None or (e["r_outcome"] == "swap") != (e.get("post_snapshot") is not None) for e in sc["exits"]):
+            why.append("snapshot schema")
+        if why:
+            print(f"sidecar {s}: " + "; ".join(why)[:300])
             bad += 1
-    print(f"verify: {len(deals)} deals, {bad} bad")
+    print(f"verify: deals {first}-{last}, {bad} bad")
     return bad
+
+
+def check_pins(model_path: str) -> None:
+    import hashlib
+    from balatro_wrappers import engine_provenance
+    root = Path(__file__).resolve().parents[1]
+    got = hashlib.sha256((root / model_path).read_bytes()).hexdigest()
+    if got != MODEL_SHA:
+        raise SystemExit(f"model {model_path} sha256 {got} != {MODEL_SHA}")
+    if not (root / Path(model_path).parent / "manifest.json").exists():
+        raise SystemExit("the model's training manifest.json is missing")
+    prov = engine_provenance()
+    if prov.get("wheel_sha256") != WHEEL_SHA or not prov.get("official"):
+        raise SystemExit(f"engine {prov} is not the pinned official Linux wheel")
+    print(f"pins ok: model {MODEL_SHA[:12]}, engine {prov}", flush=True)
 
 
 def main() -> None:
@@ -132,16 +182,21 @@ def main() -> None:
     p.add_argument("--workers", type=int, default=8)
     p.add_argument("--chunks", type=int, default=16)
     p.add_argument("--verify", action="store_true")
+    p.add_argument("--resume", action="store_true", help="continue an interrupted replay in the same --out; games served "
+                   "from the checkpoint write no sidecar and must be replayed into a new --out (verify lists them)")
     a = p.parse_args()
     out = Path(a.out).resolve()
     if a.verify:
-        raise SystemExit(1 if verify(out) else 0)
+        raise SystemExit(1 if verify(out, a.first, a.last) else 0)
     for s in (a.first, a.last):
         check_deal(s)
     if a.last < a.first:
         raise SystemExit("--last < --first")
+    if not a.resume and ((out / "results.json").exists() or (out / "exits").exists() or (out / "ckpt").exists()):
+        raise SystemExit(f"{out} already holds a replay; use a new --out, or --resume on purpose")
     os.environ[EXITS_ENV] = str(out / "exits")
     import rust_shop_panel as rsp
+    check_pins(rsp.agent_row(AGENT)[0])
     rsp._run_job_ckpt = run_job_captured                                   # noqa: SLF001 (the pool's worker entry)
     sys.argv = [sys.argv[0], "--agents", AGENT, "--arms", ARM, "--seeds", str(a.last - a.first + 1),
                 "--seed-offset", str(a.first), "--workers", str(a.workers), "--chunks", str(a.chunks),
