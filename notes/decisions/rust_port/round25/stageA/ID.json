@@ -1,0 +1,46 @@
+{
+ "coverage": {
+  "games_matched": 20,
+  "rr_games_matched": 10,
+  "rr_games_reroll_then_scoring": 8,
+  "rr_post_reroll_swaps": 9
+ },
+ "covered": true,
+ "failures": [],
+ "inputs": {
+  "/home/lostcase/personal_projects/balatro_rl/jobs/shop25/from_mac/identity_mac_r2/results.json.gz": "0286975373e8fc6b209beb66369af6d91bb59ace2afe02b849b5766a47e554c0",
+  "/home/lostcase/personal_projects/balatro_rl/jobs/shop25/out/identity_linux/results.json": "84f4ff281eb55447b9e132ba573eb0c4a7a095e68a7411b3debe7b0e1efe9c60"
+ },
+ "pass": true,
+ "platforms": {
+  "shop13c_s1+ov2 LH2RAOa4 side a": [
+   "linux"
+  ],
+  "shop13c_s1+ov2 LH2RAOa4 side b": [
+   "mac"
+  ],
+  "shop13c_s1+ov2 LH2RRAOa4 side a": [
+   "linux"
+  ],
+  "shop13c_s1+ov2 LH2RRAOa4 side b": [
+   "mac"
+  ]
+ },
+ "required": 20,
+ "supplement": false,
+ "timing_keys": [
+  "seconds",
+  "rao_seconds",
+  "rb_seconds",
+  "valuation_seconds",
+  "decision_seconds",
+  "rr_seconds"
+ ],
+ "tool": "shop25_check identity",
+ "worker_seconds_per_game": {
+  "shop13c_s1+ov2 LH2RAOa4 side a": 235.90029516649375,
+  "shop13c_s1+ov2 LH2RAOa4 side b": 79.98989289591555,
+  "shop13c_s1+ov2 LH2RRAOa4 side a": 286.1031957033003,
+  "shop13c_s1+ov2 LH2RRAOa4 side b": 101.87504248328041
+ }
+}

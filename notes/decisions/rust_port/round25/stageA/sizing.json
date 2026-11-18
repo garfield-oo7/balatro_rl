@@ -1,0 +1,51 @@
+{
+ "N": 1250,
+ "block_amendment": true,
+ "council_confirms": true,
+ "deals": null,
+ "floor": 0.933,
+ "multiplier": 1.0533,
+ "n_raw": 1224,
+ "projection": {
+  "N": 1250,
+  "games": 7500,
+  "linux_alone_hours": 89.22,
+  "linux_deals": 820,
+  "linux_games": 4920,
+  "linux_hours": 58.53,
+  "linux_seconds_per_game": 285.5,
+  "mac_alone_hours": 18.96,
+  "mac_chunks": [
+   50,
+   50,
+   50,
+   50,
+   50,
+   50,
+   50,
+   50,
+   10,
+   10,
+   10
+  ],
+  "mac_cutoff": "2026-11-19T06:00:00+00:00",
+  "mac_deals": 430,
+  "mac_games": 2580,
+  "mac_hours": 6.52,
+  "mac_seconds_per_game": 91.0,
+  "mac_start": "2026-11-18T23:19:43+00:00",
+  "tail_factor": 1.2,
+  "workers": {
+   "linux": 8,
+   "mac": 12
+  }
+ },
+ "ratio": 1.129,
+ "s_A": 1.5749467832665964,
+ "s_plan": 1.872888443453803,
+ "stage_a_readout": {
+  "/home/lostcase/personal_projects/balatro_rl/jobs/shop25/rd/readoutA.json": "7bae939fcc6871daefff4acb3beffd45f37b6afdc966ec55570810379627588d"
+ },
+ "status": "BLOCK_AMENDMENT",
+ "tool": "shop25_check sizing"
+}

@@ -1,0 +1,58 @@
+shop25 Stage A readout: RRAO vs RAO on the shop13c finals (+ov2), greedy, deals 963100..963249, copies [1, 2, 3], arms read ['RAO', 'RRAO']
+inputs: /home/lostcase/personal_projects/balatro_rl/jobs/shop25/rd/VA.json eda8b8ab7b003ba0, /home/lostcase/personal_projects/balatro_rl/jobs/shop25/from_mac/stageA_mac_r2/results.json.gz 7a2fb108e0521756
+engine platforms: ['mac']
+gates: validity PASS, pins PASS, exits PASS, firing_match PASS, prefix PASS, loophole PASS
+Blinds RRAO - RAO, deal-paired copies-mean over 150 deals: +0.591 +/- 0.252 (CI +0.339 to +0.843) (sd 1.5749) -- DESCRIPTIVE except stop rule 4
+   copy 1: RRAO 15.647 vs RAO 15.207; d +0.440 +/- 0.411 (CI +0.029 to +0.851)
+   copy 2: RRAO 15.553 vs RAO 14.833; d +0.720 +/- 0.429 (CI +0.291 to +1.149)
+   copy 3: RRAO 15.493 vs RAO 14.880; d +0.613 +/- 0.398 (CI +0.215 to +1.012)
+Measures:
+   copy 1: RRAO games 150; firings 992 (RAO 960); rerolls 1182 (7.88/game, 1.19/firing, hist {'0': 350, '1': 219, '2': 333, '3': 68, '4': 17, '5': 5}); spend/game 44.55; games rerolled 117; games with an RR-only swap 63 (92 swaps); k=0 swaps 36 (RAO swaps 45)
+      stops {'cap5': 5, 'cash_joker': 121, 'floor': 679, 'illegal': 5, 'outcome': 54, 'swap': 128}; RR s/game 2.006; R failures {'RRAO': {'attempts': 7277, 'failures': 0, 'rate': 0.0}, 'RAO': {'attempts': 2806, 'failures': 0, 'rate': 0.0}}
+   copy 2: RRAO games 150; firings 997 (RAO 946); rerolls 1068 (7.12/game, 1.07/firing, hist {'0': 391, '1': 266, '2': 253, '3': 61, '4': 17, '5': 9}); spend/game 41.35; games rerolled 117; games with an RR-only swap 65 (86 swaps); k=0 swaps 48 (RAO swaps 52)
+      stops {'cap5': 9, 'cash_joker': 162, 'floor': 664, 'illegal': 4, 'outcome': 24, 'swap': 134}; RR s/game 2.042; R failures {'RRAO': {'attempts': 7006, 'failures': 0, 'rate': 0.0}, 'RAO': {'attempts': 2978, 'failures': 0, 'rate': 0.0}}
+   copy 3: RRAO games 150; firings 987 (RAO 943); rerolls 814 (5.43/game, 0.82/firing, hist {'0': 470, '1': 277, '2': 197, '3': 33, '4': 6, '5': 4}); spend/game 31.41; games rerolled 104; games with an RR-only swap 36 (43 swaps); k=0 swaps 42 (RAO swaps 41)
+      stops {'cap5': 4, 'cash_joker': 158, 'floor': 716, 'illegal': 3, 'outcome': 21, 'swap': 85}; RR s/game 1.569; R failures {'RRAO': {'attempts': 5815, 'failures': 0, 'rate': 0.0}, 'RAO': {'attempts': 3077, 'failures': 0, 'rate': 0.0}}
+   RAO copy 1: blinds 15.206666666666667; wins 4 [963145, 963180, 963186, 963229]; losses by ante {'1': 2, '2': 6, '3': 9, '4': 17, '5': 36, '6': 39, '7': 26, '8': 11}; Mr. Bones saves 0 []; worker s/game 5.24
+      dollars at shop entry by ante {ante: mean} {'1': 8.7, '2': 13.5, '3': 26.9, '4': 48.6, '5': 69.1, '6': 88.2, '7': 99.0, '8': 113.4}; Antes 7-8: dollars {'7': 99.0, '8': 113.4}, agent joker buys/game 0.18, agent rerolls/game 0.78
+   RAO copy 2: blinds 14.833333333333334; wins 1 [963186]; losses by ante {'1': 1, '2': 3, '3': 10, '4': 17, '5': 46, '6': 38, '7': 31, '8': 3}; Mr. Bones saves 0 []; worker s/game 4.67
+      dollars at shop entry by ante {ante: mean} {'1': 9.0, '2': 13.8, '3': 26.5, '4': 48.3, '5': 68.9, '6': 87.1, '7': 106.4, '8': 126.0}; Antes 7-8: dollars {'7': 106.4, '8': 126.0}, agent joker buys/game 0.11, agent rerolls/game 0.53
+   RAO copy 3: blinds 14.88; wins 3 [963160, 963186, 963234]; losses by ante {'1': 5, '2': 6, '3': 5, '4': 21, '5': 34, '6': 38, '7': 27, '8': 11}; Mr. Bones saves 0 []; worker s/game 4.95
+      dollars at shop entry by ante {ante: mean} {'1': 9.2, '2': 15.2, '3': 25.8, '4': 40.7, '5': 61.4, '6': 79.8, '7': 89.3, '8': 120.2}; Antes 7-8: dollars {'7': 89.3, '8': 120.2}, agent joker buys/game 0.17, agent rerolls/game 0.59
+   RRAO copy 1: blinds 15.646666666666667; wins 3 [963136, 963180, 963229]; losses by ante {'1': 2, '2': 6, '3': 9, '4': 12, '5': 39, '6': 36, '7': 24, '8': 19}; Mr. Bones saves 0 []; worker s/game 6.57
+      dollars at shop entry by ante {ante: mean} {'1': 8.7, '2': 13.5, '3': 26.9, '4': 41.2, '5': 43.1, '6': 48.1, '7': 63.5, '8': 82.3}; Antes 7-8: dollars {'7': 63.5, '8': 82.3}, agent joker buys/game 0.24, agent rerolls/game 0.54
+   RRAO copy 2: blinds 15.553333333333333; wins 3 [963177, 963186, 963245]; losses by ante {'1': 1, '2': 3, '3': 10, '4': 14, '5': 37, '6': 42, '7': 31, '8': 9}; Mr. Bones saves 0 []; worker s/game 6.53
+      dollars at shop entry by ante {ante: mean} {'1': 9.0, '2': 13.8, '3': 26.5, '4': 40.3, '5': 42.6, '6': 47.7, '7': 58.3, '8': 80.1}; Antes 7-8: dollars {'7': 58.3, '8': 80.1}, agent joker buys/game 0.10, agent rerolls/game 0.63
+   RRAO copy 3: blinds 15.493333333333334; wins 5 [963150, 963160, 963186, 963234, 963245]; losses by ante {'1': 5, '2': 6, '3': 5, '4': 19, '5': 26, '6': 38, '7': 31, '8': 15}; Mr. Bones saves 0 []; worker s/game 5.50
+      dollars at shop entry by ante {ante: mean} {'1': 9.2, '2': 15.2, '3': 25.8, '4': 35.8, '5': 42.0, '6': 46.0, '7': 56.0, '8': 90.3}; Antes 7-8: dollars {'7': 56.0, '8': 90.3}, agent joker buys/game 0.17, agent rerolls/game 0.70
+   RR spend by ante {'4': 7356, '5': 6067, '6': 4174}; swaps by k {'0': 126, '1': 136, '2': 55, '3': 25, '4': 5}; stops {'cap5': 18, 'cash_joker': 441, 'floor': 2059, 'illegal': 12, 'outcome': 99, 'swap': 347}
+   executed swaps k0: r {'n': 126, 'mean': 0.3657992401796402, 'median': 0.29781038019558337, 'min': 0.15204372623574147, 'max': 1.7261126085836613}; lb {'n': 126, 'mean': 1914.5911329740097, 'median': 1151.3304196966083, 'min': 15.261695007139906, 'max': 24420.152300659058}; top sold [('j_jolly', 16), ('j_ice_cream', 12), ('j_scary_face', 10), ('j_odd_todd', 9), ('j_mad', 8), ('j_even_steven', 7), ('j_crazy', 6), ('j_hanging_chad', 5)]; top bought [('j_jolly', 8), ('j_bootstraps', 7), ('j_seeing_double', 7), ('j_misprint', 6), ('j_clever', 6), ('j_duo', 5), ('j_half', 5), ('j_swashbuckler', 5)]
+   executed swaps rr_only: r {'n': 221, 'mean': 0.6394886892658236, 'median': 0.3321648189533033, 'min': 0.15020994888709538, 'max': 20.716285278413427}; lb {'n': 221, 'mean': 2204.9353857822816, 'median': 1128.155427346185, 'min': 29.618098069058306, 'max': 16794.861539205962}; top sold [('j_mad', 15), ('j_odd_todd', 13), ('j_shoot_the_moon', 11), ('j_hanging_chad', 10), ('j_scary_face', 10), ('j_clever', 10), ('j_smiley', 9), ('j_ice_cream', 9)]; top bought [('j_misprint', 23), ('j_blue_joker', 19), ('j_half', 16), ('j_abstract', 14), ('j_swashbuckler', 14), ('j_seeing_double', 14), ('j_jolly', 12), ('j_bull', 12)]
+   executed swaps RAO: r {'n': 138, 'mean': 0.44729248959383705, 'median': 0.3554444338734565, 'min': 0.15194072435938577, 'max': 2.4326600047730653}; lb {'n': 138, 'mean': 1811.6649407353557, 'median': 1212.8679714994896, 'min': 15.261695007139906, 'max': 24420.152300659058}; top sold [('j_ice_cream', 13), ('j_jolly', 10), ('j_half', 9), ('j_mad', 8), ('j_odd_todd', 8), ('j_even_steven', 7), ('j_raised_fist', 6), ('j_clever', 6)]; top bought [('j_bootstraps', 10), ('j_even_steven', 9), ('j_supernova', 8), ('j_misprint', 8), ('j_hanging_chad', 8), ('j_splash', 5), ('j_raised_fist', 4), ('j_blue_joker', 4)]
+   R failure share (shop21 rule 2) by arm: {'RRAO': {'attempts': 20098, 'failures': 0, 'rate': 0.0}, 'RAO': {'attempts': 8861, 'failures': 0, 'rate': 0.0}}
+   retention rr_only (221 buys): sold by the agent within 1 completed blind 12/221 eligible (0.05), within 3 16/204 (0.08); held to the end 160; removals {'agent_shop': 38, 'held': 160, 'R': 21, 'agent_blind': 2}
+   retention k0 (126 buys): sold by the agent within 1 completed blind 16/126 eligible (0.13), within 3 29/117 (0.25); held to the end 73; removals {'held': 73, 'agent_shop': 42, 'R': 10, 'agent_blind': 1}
+   retention RAO (138 buys): sold by the agent within 1 completed blind 22/138 eligible (0.16), within 3 36/114 (0.32); held to the end 82; removals {'agent_shop': 52, 'held': 82, 'R': 4}
+   held Bull / Bootstraps / Flash per rerolled visit: {'visits': 1765, 'held_bull': {'visits_holding': 0, 'mean': 0.0}, 'held_bootstraps': {'visits_holding': 0, 'mean': 0.0}, 'held_flash': {'visits_holding': 0, 'mean': 0.0}}
+   predicted r of executed swaps: {'k0': {'n': 126, 'mean': 0.3657992401796402, 'median': 0.29781038019558337, 'min': 0.15204372623574147, 'max': 1.7261126085836613}, 'rr_only': {'n': 221, 'mean': 0.6394886892658236, 'median': 0.3321648189533033, 'min': 0.15020994888709538, 'max': 20.716285278413427}, 'RAO': {'n': 138, 'mean': 0.44729248959383705, 'median': 0.3554444338734565, 'min': 0.15194072435938577, 'max': 2.4326600047730653}}
+   next blind after the first RR-only swap (vs the control's same blind): matched 159, sign pairs 155, RR higher 107 (0.6903225806451613); realized ratio mean +0.379 vs predicted r +0.686
+Obelisk tracking line (standing owner item; shop16_check's code):
+   shopRAO: games holding Obelisk 0 (3 copies); Obelisk hands 0; most-played n/a (same antes without n/a); lead>=6 n/a, >=10 n/a
+   shop13c_s1+ov2+shopRAO: games 0 | Antes 1-5: hands 0 reset n/a lead>=6 n/a >=10 n/a | Ante 6+: hands 0 reset n/a lead>=6 n/a >=10 n/a
+   shop13c_s2+ov2+shopRAO: games 0 | Antes 1-5: hands 0 reset n/a lead>=6 n/a >=10 n/a | Ante 6+: hands 0 reset n/a lead>=6 n/a >=10 n/a
+   shop13c_s3+ov2+shopRAO: games 0 | Antes 1-5: hands 0 reset n/a lead>=6 n/a >=10 n/a | Ante 6+: hands 0 reset n/a lead>=6 n/a >=10 n/a
+   shopRAO Obelisk xMult on board (entry+end readings, pooled): n 0 mean nan share>=x2 n/a
+   shopRRAO: games holding Obelisk 0 (3 copies); Obelisk hands 0; most-played n/a (same antes without n/a); lead>=6 n/a, >=10 n/a
+   shop13c_s1+ov2+shopRRAO: games 0 | Antes 1-5: hands 0 reset n/a lead>=6 n/a >=10 n/a | Ante 6+: hands 0 reset n/a lead>=6 n/a >=10 n/a
+   shop13c_s2+ov2+shopRRAO: games 0 | Antes 1-5: hands 0 reset n/a lead>=6 n/a >=10 n/a | Ante 6+: hands 0 reset n/a lead>=6 n/a >=10 n/a
+   shop13c_s3+ov2+shopRRAO: games 0 | Antes 1-5: hands 0 reset n/a lead>=6 n/a >=10 n/a | Ante 6+: hands 0 reset n/a lead>=6 n/a >=10 n/a
+   shopRRAO Obelisk xMult on board (entry+end readings, pooled): n 0 mean nan share>=x2 n/a
+Stop rules (valid evidence):
+   1_exposure: not fired: pooled 164, of 450, need_pooled 45, copies {1: 63, 2: 65, 3: 36}, need_copy {1: 8, 2: 8, 3: 8}
+   2_failure: not fired: attempts 20098, failures 0, rate 0.0
+   3_undone: not fired: eligible 221, minimum 30, censored 0, sold_within_1 12, share 0.05429864253393665
+   4_harm: not fired: upper 0.8431550891924493
+STATUS: PASS
+Sizing: s_A 1.5749 x 1.0533 x 1.129 -> s_plan 1.8729 (floor 0.933); raw N 1224; N 1250 (BLOCK_AMENDMENT); N > 600: the council confirms before any Stage B game; N > 1000: the block amendment is settled and logged first
+Projection (N 1250, 7500 games): Mac 430 deals in chunks [50, 50, 50, 50, 50, 50, 50, 50, 10, 10, 10] (6.52 h before 2026-11-19T06:00:00+00:00); Linux 820 deals (58.53 h); Linux alone 89.22 h; tail x1.2
+sizing record written: /home/lostcase/personal_projects/balatro_rl/jobs/shop25/rd/sizing.json (BLOCK_AMENDMENT, N 1250)

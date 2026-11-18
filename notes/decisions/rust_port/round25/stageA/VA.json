@@ -1,0 +1,251 @@
+{
+ "arms_read": [
+  "RAO",
+  "RRAO"
+ ],
+ "cells": {
+  "shop13c_s1+ov2+shopRAO": {
+   "agent": "shop13c_s1+ov2",
+   "arm": "RAO",
+   "copy": 1,
+   "failures": {
+    "exits": [],
+    "loophole": [],
+    "pins": [],
+    "validity": []
+   },
+   "games": 150,
+   "identity_sha256": "91030689e78408dda1a6d3bcebd8baf74ef702bb73f8dbe4d6d0de984c08f5ea",
+   "parts": [
+    {
+     "deals": 150,
+     "file": "/home/lostcase/personal_projects/balatro_rl/jobs/shop25/from_mac/stageA_mac_r2/results.json.gz",
+     "platform": "mac",
+     "seconds": 786.0975620828103
+    }
+   ],
+   "seconds": 786.0975620828103
+  },
+  "shop13c_s1+ov2+shopRRAO": {
+   "agent": "shop13c_s1+ov2",
+   "arm": "RRAO",
+   "copy": 1,
+   "failures": {
+    "exits": [],
+    "loophole": [],
+    "pins": [],
+    "validity": []
+   },
+   "games": 150,
+   "identity_sha256": "93bd56938666ded4250a7eccb582fac07b8a4439e7f2387db27cb512fe4b9ed1",
+   "parts": [
+    {
+     "deals": 150,
+     "file": "/home/lostcase/personal_projects/balatro_rl/jobs/shop25/from_mac/stageA_mac_r2/results.json.gz",
+     "platform": "mac",
+     "seconds": 985.8959432509728
+    }
+   ],
+   "seconds": 985.8959432509728
+  },
+  "shop13c_s2+ov2+shopRAO": {
+   "agent": "shop13c_s2+ov2",
+   "arm": "RAO",
+   "copy": 2,
+   "failures": {
+    "exits": [],
+    "loophole": [],
+    "pins": [],
+    "validity": []
+   },
+   "games": 150,
+   "identity_sha256": "70e1f6e52bf23128c3b8f0f4870d2e5fe59ed762d4bda2606a09aad282ee8b37",
+   "parts": [
+    {
+     "deals": 150,
+     "file": "/home/lostcase/personal_projects/balatro_rl/jobs/shop25/from_mac/stageA_mac_r2/results.json.gz",
+     "platform": "mac",
+     "seconds": 699.8350659171119
+    }
+   ],
+   "seconds": 699.8350659171119
+  },
+  "shop13c_s2+ov2+shopRRAO": {
+   "agent": "shop13c_s2+ov2",
+   "arm": "RRAO",
+   "copy": 2,
+   "failures": {
+    "exits": [],
+    "loophole": [],
+    "pins": [],
+    "validity": []
+   },
+   "games": 150,
+   "identity_sha256": "daa76155dae978dc8be6b7c09f99a3ff82fdd8ddbd702785873e3a139edd9432",
+   "parts": [
+    {
+     "deals": 150,
+     "file": "/home/lostcase/personal_projects/balatro_rl/jobs/shop25/from_mac/stageA_mac_r2/results.json.gz",
+     "platform": "mac",
+     "seconds": 978.9524394576438
+    }
+   ],
+   "seconds": 978.9524394576438
+  },
+  "shop13c_s3+ov2+shopRAO": {
+   "agent": "shop13c_s3+ov2",
+   "arm": "RAO",
+   "copy": 3,
+   "failures": {
+    "exits": [],
+    "loophole": [],
+    "pins": [],
+    "validity": []
+   },
+   "games": 150,
+   "identity_sha256": "a4f5443ae37fe5364c44f007f941b13aadc2478e078adffa26b7f5dfe5d34e5b",
+   "parts": [
+    {
+     "deals": 150,
+     "file": "/home/lostcase/personal_projects/balatro_rl/jobs/shop25/from_mac/stageA_mac_r2/results.json.gz",
+     "platform": "mac",
+     "seconds": 742.8597137499601
+    }
+   ],
+   "seconds": 742.8597137499601
+  },
+  "shop13c_s3+ov2+shopRRAO": {
+   "agent": "shop13c_s3+ov2",
+   "arm": "RRAO",
+   "copy": 3,
+   "failures": {
+    "exits": [],
+    "loophole": [],
+    "pins": [],
+    "validity": []
+   },
+   "games": 150,
+   "identity_sha256": "3ba3478a60fe940899cab3816438295e867ce92be2060baeeac573a99a02a97e",
+   "parts": [
+    {
+     "deals": 150,
+     "file": "/home/lostcase/personal_projects/balatro_rl/jobs/shop25/from_mac/stageA_mac_r2/results.json.gz",
+     "platform": "mac",
+     "seconds": 824.8461629571393
+    }
+   ],
+   "seconds": 824.8461629571393
+  }
+ },
+ "copies": [
+  1,
+  2,
+  3
+ ],
+ "council_confirmed": null,
+ "exits": {
+  "shop13c_s1+ov2+shopRAO": {
+   "exits": 960,
+   "failures": 0,
+   "firings": 960
+  },
+  "shop13c_s1+ov2+shopRRAO": {
+   "exits": 992,
+   "failures": 0,
+   "firings": 992
+  },
+  "shop13c_s2+ov2+shopRAO": {
+   "exits": 946,
+   "failures": 0,
+   "firings": 946
+  },
+  "shop13c_s2+ov2+shopRRAO": {
+   "exits": 997,
+   "failures": 0,
+   "firings": 997
+  },
+  "shop13c_s3+ov2+shopRAO": {
+   "exits": 943,
+   "failures": 0,
+   "firings": 943
+  },
+  "shop13c_s3+ov2+shopRRAO": {
+   "exits": 987,
+   "failures": 0,
+   "firings": 987
+  }
+ },
+ "expected": {
+  "/home/lostcase/personal_projects/balatro_rl/jobs/shop25/rd/E25A.json": "1ef2522dd51077395e7a219f5791ecbcb11863a3b84606181eba377fbe33d7d4"
+ },
+ "firing_match": {
+  "1": {
+   "compared": 314,
+   "failures": 0
+  },
+  "2": {
+   "compared": 320,
+   "failures": 0
+  },
+  "3": {
+   "compared": 399,
+   "failures": 0
+  }
+ },
+ "gate_failures": {
+  "exits": [],
+  "firing_match": [],
+  "loophole": [],
+  "pins": [],
+  "prefix": [],
+  "validity": []
+ },
+ "gates": {
+  "exits": true,
+  "firing_match": true,
+  "loophole": true,
+  "pins": true,
+  "prefix": true,
+  "validity": true
+ },
+ "manifest": null,
+ "platforms": [
+  "mac"
+ ],
+ "prefix": {
+  "1": {
+   "deals": 150,
+   "failures": 0,
+   "no_reroll": 33,
+   "with_reroll": 117
+  },
+  "2": {
+   "deals": 150,
+   "failures": 0,
+   "no_reroll": 33,
+   "with_reroll": 117
+  },
+  "3": {
+   "deals": 150,
+   "failures": 0,
+   "no_reroll": 46,
+   "with_reroll": 104
+  }
+ },
+ "results": [
+  {
+   "path": "/home/lostcase/personal_projects/balatro_rl/jobs/shop25/from_mac/stageA_mac_r2/results.json.gz",
+   "sha256": "7a2fb108e05217560a0c2e61402d6342dc4bf35ba0a5f11c3ba7d069147d73ca"
+  }
+ ],
+ "seeds": [
+  963100,
+  963250
+ ],
+ "sizing": {},
+ "stage": "A",
+ "status": "PASS",
+ "structure_failures": [],
+ "test_block": false,
+ "tool": "shop25_check validity"
+}
