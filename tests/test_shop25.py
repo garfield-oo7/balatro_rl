@@ -152,12 +152,12 @@ def test_rr_arms_identity_and_streams(monkeypatch):
 
 def test_shop25_production_guard(monkeypatch):
     monkeypatch.delenv(rss.SHOP25_PRODUCTION_ENV, raising=False)
-    for deal in (963100, 963249, 964000, 964999):
+    for deal in (963100, 963249, 964000, 964999, 965000, 965249):
         with pytest.raises(rss.Shop25ReservedDeal):
             rss.check_shop25_deal(deal, "RAO")
         with pytest.raises(rss.Shop25ReservedDeal):
             rss.ShopController("AO").start(deal)
-    for deal in (963000, 963009, 963010, 963019, 963020, 963059, 963099, 963250, 963999, 965000):
+    for deal in (963000, 963009, 963010, 963019, 963020, 963059, 963099, 963250, 963999, 965250):
         rss.check_shop25_deal(deal, "RRAO")                              # smoke, identity, tests: no flag needed
         rss.check_shop25_deal(deal, "LH2RRAOa4")
     monkeypatch.setenv(rss.SHOP25_PRODUCTION_ENV, "A")
@@ -167,8 +167,10 @@ def test_shop25_production_guard(monkeypatch):
         with pytest.raises(rss.Shop25ReservedDeal):
             rss.check_shop25_deal(deal, arm)
     monkeypatch.setenv(rss.SHOP25_PRODUCTION_ENV, "B")
-    rss.check_shop25_deal(964999, "LH2RRAOa4")
+    rss.check_shop25_deal(965249, "LH2RRAOa4")
     rss.check_shop25_deal(964000, "LH2RAOa4")
+    rss.check_shop25_deal(965000, "LH2RAOa4")                            # amendment A1: 965000-965249 are Stage B
+    rss.check_shop25_deal(965249, "LH2RAOa4")
     for deal, arm in ((963100, "RRAO"), (964000, "LH2AOa4"), (964000, "RRAO")):
         with pytest.raises(rss.Shop25ReservedDeal):
             rss.check_shop25_deal(deal, arm)
@@ -180,6 +182,9 @@ def test_panel_flag_limits(monkeypatch):
     for argv in (["--shop25-production", "A", "--arms", "RRAO", "LH2RRAOa4", "--seed-offset", "963100", "--seeds", "150"],
                  ["--shop25-production", "A", "--arms", "RAO", "RRAO", "--seed-offset", "963100", "--seeds", "151"],
                  ["--shop25-production", "B", "--arms", "LH2RAOa4", "--seed-offset", "963990", "--seeds", "20"],
+                 ["--shop25-production", "B", "--arms", "LH2RAOa4", "--seed-offset", "965240", "--seeds", "11"],
+                 ["--shop25-production", "B", "--arms", "LH2RRAOa4", "--seed-offset", "965250", "--seeds", "1"],
+                 ["--arms", "LH2RRAOa4", "--seed-offset", "965249", "--seeds", "1"],
                  ["--arms", "RRAO", "--seed-offset", "963240", "--seeds", "20"]):
         monkeypatch.setattr(sys, "argv", ["rust_shop_panel.py", "--agents", AGENT, *argv])
         monkeypatch.delenv(rss.SHOP25_PRODUCTION_ENV, raising=False)

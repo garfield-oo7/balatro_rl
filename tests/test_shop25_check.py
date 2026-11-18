@@ -551,8 +551,12 @@ def test_sizing_rounding_and_flags():
     with pytest.raises(c25.Refused):
         c25.block_of("B", None, c25.COPIES, rec)                     # N > 600 without the logged confirmation
     assert c25.block_of("B", None, c25.COPIES, rec, "log row 12") == range(964000, 964650)
-    with pytest.raises(c25.Refused):
-        c25.block_of("B", None, c25.COPIES, dict(rec, status=c25.AMEND, N=1050, deals=None), "x")
+    amend = dict(rec, status=c25.AMEND, N=1250, deals=None)      # amendment A1: the block is 964000-965249
+    assert c25.block_of("B", None, c25.COPIES, amend, "A1 log row") == range(964000, 965250)
+    for bad, ref in ((amend, None), (dict(amend, N=1300), "x"), (dict(amend, N=900), "x"),
+                     (dict(amend, deals=[964000, 965250]), "x")):
+        with pytest.raises(c25.Refused):
+            c25.block_of("B", None, c25.COPIES, bad, ref)
 
 
 def test_projection_counts_whole_mac_chunks_before_the_cutoff():

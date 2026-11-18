@@ -623,7 +623,7 @@ def main() -> None:
                    "961100-961249 (arms RAO, RBAO) or Stage B's 962000-962999 (arms LH2RAOa4, LH2RBAOa4), deals inside "
                    "the stage's block only")
     p.add_argument("--shop25-production", choices=("A", "B"), default=None, help="shop25: allow Stage A's deals "
-                   "963100-963249 (arms RAO, RRAO) or Stage B's 964000-964999 (arms LH2RAOa4, LH2RRAOa4), deals inside "
+                   "963100-963249 (arms RAO, RRAO) or Stage B's 964000-965249 (amendment A1; arms LH2RAOa4, LH2RRAOa4), deals inside "
                    "the stage's block only")
     args = p.parse_args()
     if args.aov_production:                            # shop19: read by voucher_rule.check_deal in every worker

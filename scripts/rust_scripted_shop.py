@@ -220,10 +220,10 @@ def check_shop22_deal(seed: int, arm: str | None = None) -> None:
 
 
 # shop25 (shop25_plan.md sections 4, 5, 8 and 9): Stage A's block 963100-963249 (arms RAO and RRAO) and Stage B's block
-# 964000-964999 (arms LH2RAOa4 and LH2RRAOa4) are reserved for the production runs. Any arm on any of their deals is
+# 964000-965249 (amendment A1; arms LH2RAOa4 and LH2RRAOa4) are reserved for the production runs. Any arm on any of their deals is
 # refused unless SHOP25_PRODUCTION_ENV names the deal's stage and the arm is one of that stage's; only
 # `rust_shop_panel.py --shop25-production` sets it. Smoke, identity and test deals (963000-963059) need no flag.
-SHOP25_BLOCKS = {"A": (963100, 963249), "B": (964000, 964999)}
+SHOP25_BLOCKS = {"A": (963100, 963249), "B": (964000, 965249)}   # B extended by amendment A1 (N = 1250)
 SHOP25_ARMS = {"A": ("RAO", "RRAO"), "B": ("LH2RAOa4", "LH2RRAOa4")}
 SHOP25_PRODUCTION_ENV = "SHOP25_PRODUCTION"
 

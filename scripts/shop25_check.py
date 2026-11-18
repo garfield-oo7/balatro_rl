@@ -117,7 +117,7 @@ import shop22_check as c22  # noqa: E402
 
 COPIES = (1, 2, 3)
 STAGES = {"A": {"ref": "RAO", "new": "RRAO", "block": range(963_100, 963_250)},
-          "B": {"ref": "LH2RAOa4", "new": "LH2RRAOa4", "block": range(964_000, 965_000)}}
+          "B": {"ref": "LH2RAOa4", "new": "LH2RRAOa4", "block": range(964_000, 965_250)}}   # amendment A1
 RR_ARMS = ("RRAO", "LH2RRAOa4")
 PANEL = range(100_000, 100_300)
 SMOKE, IDENTITY_DEALS, TEST_DEALS = range(963_000, 963_010), range(963_010, 963_020), range(963_020, 963_030)
@@ -205,13 +205,16 @@ def block_of(stage: str, test_block, copies, sizing: dict | None = None, council
                           f"use fewer)")
         if stage == "A":
             return STAGES["A"]["block"]
-        if not sizing or sizing.get("tool") != SIZING_TOOL or sizing.get("status") not in (SIZED, COUNCIL):
+        if not sizing or sizing.get("tool") != SIZING_TOOL or sizing.get("status") not in (SIZED, COUNCIL, AMEND):
             raise Refused("Stage B needs a shop25 sizing record (--sizing) with status SIZED or COUNCIL_CONFIRM (a "
                           "BLOCK_AMENDMENT needs the amendment and an updated checker)")
-        if sizing.get("status") == COUNCIL and not council_confirmed:
+        if sizing.get("status") in (COUNCIL, AMEND) and not council_confirmed:
             raise Refused("N > 600: the council's confirmation must be logged first; name it with --council-confirmed")
         lo, n = STAGES["B"]["block"].start, int(sizing["N"])
-        if sizing.get("deals") != [lo, lo + n] or not N_MIN <= n <= N_BLOCK or n % N_STEP:
+        if sizing.get("status") == AMEND:            # amendment A1: N > 1000 on the extended block, deals None
+            if sizing.get("deals") is not None or not N_BLOCK < n <= len(STAGES["B"]["block"]) or n % N_STEP:
+                raise Refused(f"BLOCK_AMENDMENT N {n} does not fit the amended block {STAGES['B']['block']}")
+        elif sizing.get("deals") != [lo, lo + n] or not N_MIN <= n <= N_BLOCK or n % N_STEP:
             raise Refused(f"the sizing record's deals {sizing.get('deals')} are not 964000 + N, N {n}")
         return range(lo, lo + n)
     b = range(int(test_block[0]), int(test_block[0]) + int(test_block[1]))
