@@ -1,3 +1,35 @@
+# Handoff (updated 19 Nov 2026, about 05:00 SGT, by the Round 24 thread, close)
+
+## Current: Round 24 (facts pass 2, clear-the-target shop estimate) DONE: reading 2 "little to act on"; next = Round 25, its own thread
+- **Experiment:** Round 24 facts pass (no training, no new games). Plan `rust_port/round24/facts2_plan.md` (v3 + sections
+  11-12); plan council (Sol, 3 rounds) ended DISAGREE, owner chose to proceed (option A, `round24/owner_questions.md`).
+  Facts `round24/facts/facts.md` (records only). Campaign log `notes/decisions/jackdaw_rust_upgrade_campaign.tsv`
+  (rows 18-19 Nov). Heartbeat scheduled-task:9a1bd5c8 deleted at close.
+- **Result** (`round24/results/results.md`, `pooled_summary.txt`): replays of shop21 Stage B (LH2RAOa4, shop13c copies
+  1-3, deals 952000-952449, spent) with every rule-R exit captured; 8,764 exits scored by an engine clear estimate (the
+  engine plays the next blind from the shop's public state with a fixed policy). Water / Needle / Wall (367 fights):
+  AUC 0.975 on observed boards; the selected one-joker trade (wide set, $25) raised the clear chance by a confirmed 0.10
+  or more before **6.3% [3.5%, 13.0%]** of fights (R's own pairs 3.3%). Reading 2 (little to act on). Copy 1 alone
+  5.9% [1.7%, 15.0%] (reading 3). Result council (owner: Sol + Opus) r1-r2 wording fixes, **r3 both AGREE**.
+- **Identity:** Linux replay = Mac records on all 450 deals x 3 copies (every stream); Linux and Mac score identically.
+  Cross-machine panels of LH2RAOa4 are therefore safe to mix.
+- **Write-up:** notebook entry 63 `#round24-clear-the-target`, README row; merged into main and live (HTTP 200).
+- **Storage:** retention list `notes/decisions/round24/retention.md`; **removals wait for the owner's approval**
+  (job copies Linux and Mac `jobs/round24/run`, about 4 GB each; raw outputs to `archive/round24/`). Nothing removed.
+- **Next (Round 25, hypotheses from reading 2, unranked):** more options per shop (rerolls, packs, several moves per
+  exit), the economy that funds them, or the hand player. Not decided. Start with facts -> advisor -> questions round ->
+  plan -> council -> owner. Useful tools from Round 24: `scripts/round24_replay.py` (capture shop states from a replay of
+  spent deals), `scripts/round24_clear.py` (engine clear estimate; public deck, preview RNG split), the saved 8,764
+  shop states (Linux `jobs/round24/run/replay_*/exits/`).
+- **Owner's standing instructions added in Round 24:** reviews of plans and results are a **council of Sol + Opus**
+  (codex gpt-6.2-sol xhigh priority, and claude-opus-5-5; pass when both AGREE, at most 3 rounds, then the owner);
+  "continue building like this". Process lesson (log): gate the expensive step on its own soundness; review offline
+  analysis on its result, so councils do not keep reviewing new code.
+- **Deals spent by Round 24:** none new (952000-952449 were already spent by shop21). Unseen deals as in the shop22
+  section below.
+- **Machines:** Linux main (8 workers); MacBook (`ssh mac`, 12 workers, on AC overnight) available until 10:00 SGT
+  19 Nov, then the power rule. Mac scores about 2.6-3x faster per exit than Linux.
+
 # Handoff (updated 18 Nov 2026, about 12:45 SGT, by the shop22 owning Linux thread, close)
 
 ## Current: shop22 CLOSED STOPPED (Stage A exposure stop: RB decided differently from R in 24 of 450 games); next = Round 24, a no-games facts stage for a clear-the-target scorer, in its own thread
