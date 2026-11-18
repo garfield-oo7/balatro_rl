@@ -52,6 +52,7 @@ def install() -> None:
     if _installed:
         return
     import owner_habits_rule as ohr
+    import public_view as pv
     import replacement_rule as rao
     import rust_scripted_shop as rss
     import rust_shop_state as rs3
@@ -61,10 +62,16 @@ def install() -> None:
         s0 = _state(rw)
         snap = copy.deepcopy(rs3.snapshot_of(rw.cache).d)
         bd = ohr.blinds_done(env)
+        table, base = rw.action_table, np.asarray(rw.env.action_masks(), dtype=bool)   # as rao.fire reads them
+        n = len(snap["areas"]["jokers"])
+        sellable = [i for i in range(n) if (e := rao._entry(table, rao.SELL_JOKER, i)) is not None and base[e]]  # noqa: SLF001
+        game = rw.cache.game
+        hidden, stone = bool(pv.gate_j(game)), bool(pv.owns_stone(game, list(game.hand)))
         assert _state(rw) == s0, f"round24 capture changed the live state (seed {seed}, step {step})"
         rec = orig_fire(env, rw, seed, step, visit, *a, **k)
         ch = rec.choice or {}
         _buf.append({"deal": int(seed), "step": int(step), "visit": int(visit), "blinds_done": int(bd),
+                     "sellable": sellable, "hidden": hidden, "owns_stone": stone,
                      "r_outcome": rec.outcome, "r_row": {k2: v for k2, v in rec.row.items() if k2 != "seconds"},
                      "r_choice": {k2: ch.get(k2) for k2 in ("i", "slot", "sell_sid", "buy_sid", "sell_key", "buy_key", "a")}
                      if ch else None, "snapshot": snap})
