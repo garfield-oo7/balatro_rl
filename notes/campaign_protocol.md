@@ -58,8 +58,8 @@ run name (log to `logs/<run>.resume.log`), restart the queues, and log a crash a
    When an arm or a pre-registered verdict finishes, or at the latest once a day while results arrive, also write
    the lab-notebook entry and rebuild the results page (AGENTS.md "After every training run"); interim entries
    are fine and say they are interim. The notebook is the owner's view; the log is the agents'.
-2. Send it to the **advisor**: a fresh GPT-6.1-Sol reviewer that did not do the work (owner, 9 Nov 2026): T3
-   `delegate_task` with providerInstanceId `codex`, model `gpt-6.1-sol`, reasoningEffort xhigh, serviceTier priority (owner, 12 Nov 2026: xhigh, fast);
+2. Send it to the **advisor**: a fresh GPT-6.2-Sol reviewer that did not do the work (owner, 9 Nov 2026): T3
+   `delegate_task` with providerInstanceId `codex`, model `gpt-6.2-sol` (owner, 18 Nov 2026; was `gpt-6.1-sol`), reasoningEffort xhigh, serviceTier priority (owner, 12 Nov 2026: xhigh, fast);
    a new `delegate_task` per round, carrying the earlier findings. Brief it with
    file paths, the question, its limits (no code edits, no runs, at most 2 cores of small diagnostics) and an
    output path `notes/decisions/advisor/<topic>.md`.
