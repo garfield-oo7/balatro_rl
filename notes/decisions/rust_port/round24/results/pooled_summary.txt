@@ -1,0 +1,49 @@
+pooled copies [1, 2, 3]
+exits scored 8764, fatal 0
+Antes 4-6 blinds with an exit before them: 8764; unknown 20
+  unknown 952027 10 bl_small jokers
+  unknown 952027 11 bl_big jokers
+  unknown 952040 10 bl_small jokers
+  unknown 952040 11 bl_big jokers
+  unknown 952040 13 bl_small jokers
+  unknown 952367 11 bl_big jokers
+  unknown 952367 13 bl_small jokers
+  unknown 952367 14 bl_big jokers
+
+## M1: p(observed board, next blind), bank A (complete cases; worst case with missing scores)
+group | n | missing | cleared | mean p | AUC | AUC worst case | Brier | base-rate Brier
+Small | 3001 | 8 | 0.992 | 0.983 | 0.962 | 0.938 | 0.007 | 0.008
+Big | 2976 | 12 | 0.937 | 0.921 | 0.964 | 0.954 | 0.033 | 0.059
+Boss: resource (pooled) | 367 | 0 | 0.564 | 0.557 | 0.975 | 0.975 | 0.063 | 0.246
+Boss: bl_water | 133 | 0 | 0.481 | 0.527 | 0.970 | 0.970 | 0.077 | 0.250
+Boss: bl_needle | 117 | 0 | 0.641 | 0.586 | 0.967 | 0.967 | 0.070 | 0.230
+Boss: bl_wall | 117 | 0 | 0.581 | 0.562 | 0.990 | 0.990 | 0.042 | 0.243
+Boss: other | 2420 | 0 | 0.813 | 0.822 | 0.910 | 0.910 | 0.081 | 0.152
+
+## Section 7: resource cohort 367 (fixed denominator from the replay's recorder rows)
+set r: confirmed >= 0.1 over observed 0.033 [0.012, 0.081]; counts {'yes': 12, 'no': 173, 'unresolved': 8, 'unknown': 0, 'empty': 174}; over no-trade 0.044
+set wide25: confirmed >= 0.1 over observed 0.063 [0.035, 0.130]; counts {'yes': 23, 'no': 251, 'unresolved': 12, 'unknown': 0, 'empty': 81}; over no-trade 0.074
+set wide0: confirmed >= 0.1 over observed 0.068 [0.039, 0.140]; counts {'yes': 25, 'no': 276, 'unresolved': 13, 'unknown': 0, 'empty': 53}; over no-trade 0.079
+set wide25_onehand: confirmed >= 0.1 over observed 0.044 [0.022, 0.090]; counts {'yes': 16, 'no': 263, 'unresolved': 7, 'unknown': 0, 'empty': 81}; over no-trade 0.057
+bank B (descriptive), wide25: 0.054 [0.031, 0.128]
+
+READING (section 7): 2 LITTLE TO ACT ON (resource AUC 0.975, worst case 0.975; share 0.063 [0.035, 0.130])
+
+## M2: R set, best by clear rate vs best by R's raw one-hand mean (exits with 2+ distinct R-set rates)
+exits 2875; the two criteria pick different trades at 551
+
+## M3: share of exits with a confirmed gain >= 0.10 over the observed board, by next blind
+Small r: n 3001 share 0.002 [0.000, 0.013] {'yes': 6, 'no': 1458, 'unresolved': 11, 'unknown': 8, 'empty': 1518}
+Small wide25: n 3001 share 0.005 [0.002, 0.017] {'yes': 14, 'no': 2153, 'unresolved': 14, 'unknown': 8, 'empty': 812}
+Small wide25_onehand: n 3001 share 0.003 [0.002, 0.015] {'yes': 10, 'no': 2159, 'unresolved': 12, 'unknown': 8, 'empty': 812}
+Big r: n 2976 share 0.007 [0.004, 0.034] {'yes': 20, 'no': 1455, 'unresolved': 38, 'unknown': 12, 'empty': 1451}
+Big wide25: n 2976 share 0.013 [0.009, 0.044] {'yes': 40, 'no': 2118, 'unresolved': 46, 'unknown': 12, 'empty': 760}
+Big wide25_onehand: n 2976 share 0.011 [0.007, 0.038] {'yes': 32, 'no': 2134, 'unresolved': 38, 'unknown': 12, 'empty': 760}
+Boss: other r: n 2420 share 0.015 [0.010, 0.046] {'yes': 37, 'no': 1241, 'unresolved': 48, 'unknown': 0, 'empty': 1094}
+Boss: other wide25: n 2420 share 0.028 [0.021, 0.065] {'yes': 68, 'no': 1778, 'unresolved': 65, 'unknown': 0, 'empty': 509}
+Boss: other wide25_onehand: n 2420 share 0.017 [0.012, 0.048] {'yes': 41, 'no': 1817, 'unresolved': 53, 'unknown': 0, 'empty': 509}
+Boss: resource (pooled) r: n 367 share 0.033 [0.014, 0.085] {'yes': 12, 'no': 173, 'unresolved': 8, 'unknown': 0, 'empty': 174}
+Boss: resource (pooled) wide25: n 367 share 0.063 [0.036, 0.131] {'yes': 23, 'no': 251, 'unresolved': 12, 'unknown': 0, 'empty': 81}
+Boss: resource (pooled) wide25_onehand: n 367 share 0.044 [0.024, 0.090] {'yes': 16, 'no': 263, 'unresolved': 7, 'unknown': 0, 'empty': 81}
+
+## M4: seconds per exit (one core): mean 32.6, q90 67.1, max 476.0
