@@ -39,13 +39,18 @@ Rule: reading 1 needed share >= 0.15 with lower bound >= 0.08; reading 2 needs A
   resource bosses AUC 0.975 (0.974 on the 346 exits without an R swap), Small 0.96, Big 0.96. The other-boss AUC (0.91)
   includes House, Fish, Wheel and Mark, where the simulated player's previews see the identities of the simulated
   face-down cards (never the real game's): an information advantage the real player lacks; the three resource bosses have
-  no such effect. M1 does not validate the estimate on counterfactual (traded) boards. (Sol result r1 finding 3.)
+  no such effect. M1 does not validate the estimate on counterfactual (traded) boards. Much of the 0.975 comes from boards
+  already decided (233 of 367 with p <= 0.05 or >= 0.95); on the 134 contested boards the AUC is 0.83, still above the
+  0.70 floor. (Sol result r1 finding 3; Opus result r1 finding 1.)
 - **The selected one-joker trades rarely changed it.** The trade each set selected (by 32 selection draws) showed a
   confirmed clear-chance gain of 0.10 or more before 6.3% of resource-boss fights with the wide set at $25 and 6.8% with
   no cash floor; the bootstrap upper endpoints were 13.0% and 14.0%. These hold the selected move fixed: they are not a cap
   on what any one-joker trade could do, and the pass does not bound smaller gains, gains on later blinds, or gains under a
   different hand policy. Among the 286 fights with at least one feasible move, the share is 8.0% (upper 16.5%; descriptive,
-  the frozen denominator includes the 81 fights with none). (Sol result r1 findings 2 and 8.)
+  the frozen denominator includes the 81 fights with none); Opus reports 12.7% (upper 18.7%) of the contested fights and
+  8.1% (upper 13.1%) of the lost resource bosses. The section 7 figure (6.3% [3.5%, 13.0%], from the section 7 table of
+  `pooled_summary.txt`) governs; the M3 table's resource row uses 300 bootstrap draws and differs slightly. (Sol result r1
+  findings 2 and 8; Opus result r1 findings 2 and 4.)
 - **Scoring vs widening.** With the wide $25 set fixed, picking by clear rate instead of R's one-hand score raises the share
   from 4.4% to 6.3%; widening R's pair set raises it from 3.3% (R set) to 6.3%. On the R set, the two criteria pick a
   different trade at 551 of the 2,875 exits that have 2+ distinct selection-bank clear rates among feasible R-set moves
@@ -55,6 +60,9 @@ Rule: reading 1 needed share >= 0.15 with lower bound >= 0.08; reading 2 needs A
   were not compared on identical rounds); consumables, packs, rerolls, vouchers and multiple moves per exit were not
   candidates; held Negative jokers were never offered for sale (2 Needle fights on deal 952305 had 3 such affordable
   pairs; counting both as gains in every draw gives an upper endpoint of 0.135, still reading 2). The interval is
-  conditional on the three trained copies and their spent deals.
+  conditional on the three trained copies and their spent deals. **A boss was scored only from the shop right before
+  it**: trades at the ante's two earlier shops were not tested against the boss (facts F3: an eligible pair existed at some
+  exit before 78% of resource losses, at the exit right before the boss in 53%). Not reported: the 0.05 and 0.20
+  thresholds, the F5 refit and R's pass / no-pass contrast (plan section 6, descriptive). (Opus result r1 findings 3-4.)
 - **Next pass** (section 7, reading 2): improving the tested selector at R's exits is deprioritized. Hypotheses for the next
   pass, unranked: more options per shop (rerolls, packs, several moves), the economy that funds them, the hand player.
