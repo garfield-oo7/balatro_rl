@@ -1,0 +1,192 @@
+
+## R arm (LH2RAOa4): boss blinds, antes (5, 6)
+boss | group | entered | lost | loss% | lost chips/target q10 q25 q50 q75 q90 | lost hands_played mean | lost discards_used mean | entry hands/discards (mode)
+bl_fish | face_down | 87 | 43 | 49 | 0.55 0.62 0.71 0.85 0.92 | 4.00 | 3.23 | ('4', '4')
+bl_house | face_down | 81 | 41 | 51 | 0.44 0.58 0.78 0.88 0.95 | 4.00 | 2.24 | ('4', '4')
+bl_mark | face_down | 67 | 20 | 30 | 0.45 0.49 0.64 0.87 0.96 | 4.00 | 2.75 | ('4', '4')
+bl_wheel | face_down | 88 | 37 | 42 | 0.40 0.60 0.79 0.90 0.97 | 4.00 | 2.22 | ('4', '4')
+bl_arm | one_hand | 75 | 11 | 15 | 0.48 0.53 0.73 0.84 0.89 | 4.00 | 2.91 | ('4', '4')
+bl_club | one_hand | 53 | 8 | 15 | 0.39 0.60 0.67 0.80 0.99 | 4.00 | 2.12 | ('4', '4')
+bl_flint | one_hand | 72 | 21 | 29 | 0.35 0.61 0.73 0.82 0.87 | 4.00 | 2.48 | ('4', '4')
+bl_goad | one_hand | 62 | 13 | 21 | 0.49 0.54 0.67 0.83 0.91 | 4.00 | 2.92 | ('4', '4')
+bl_head | one_hand | 71 | 11 | 15 | 0.58 0.58 0.69 0.74 0.77 | 4.27 | 2.00 | ('4', '4')
+bl_hook | one_hand | 55 | 9 | 16 | 0.31 0.65 0.75 0.87 0.99 | 4.00 | 2.44 | ('4', '4')
+bl_manacle | one_hand | 54 | 21 | 39 | 0.49 0.56 0.68 0.78 0.87 | 4.00 | 1.95 | ('4', '4')
+bl_ox | one_hand | 33 | 10 | 30 | 0.64 0.67 0.83 0.85 0.90 | 4.00 | 3.60 | ('4', '4')
+bl_pillar | one_hand | 63 | 20 | 32 | 0.32 0.48 0.71 0.80 0.94 | 4.00 | 1.65 | ('4', '4')
+bl_plant | one_hand | 86 | 17 | 20 | 0.13 0.65 0.76 0.86 0.94 | 4.00 | 2.24 | ('4', '4')
+bl_psychic | one_hand | 70 | 19 | 27 | 0.27 0.58 0.74 0.78 0.84 | 4.00 | 1.89 | ('4', '4')
+bl_tooth | one_hand | 104 | 11 | 11 | 0.53 0.55 0.67 0.78 0.85 | 4.00 | 3.00 | ('4', '4')
+bl_window | one_hand | 69 | 13 | 19 | 0.60 0.65 0.78 0.92 0.98 | 4.00 | 2.69 | ('4', '4')
+bl_eye | other | 65 | 19 | 29 | 0.39 0.48 0.66 0.79 0.96 | 4.00 | 2.84 | ('4', '4')
+bl_mouth | other | 93 | 24 | 26 | 0.26 0.35 0.65 0.84 0.97 | 4.00 | 3.00 | ('4', '4')
+bl_serpent | other | 77 | 14 | 18 | 0.41 0.62 0.71 0.82 0.87 | 4.00 | 2.79 | ('4', '4')
+bl_needle | resource | 69 | 38 | 55 | 0.20 0.38 0.51 0.67 0.88 | 1.00 | 1.24 | ('1', '4')
+bl_wall | resource | 37 | 27 | 73 | 0.25 0.33 0.47 0.70 0.92 | 4.00 | 0.33 | ('4', '4')
+bl_water | resource | 83 | 58 | 70 | 0.24 0.38 0.58 0.82 0.94 | 4.00 | 0.00 | ('4', '0')
+group | entered | lost | loss% | lost chips/target q10..q90 | share of losses >= 0.5 / 0.75 / 0.9 of target
+one_hand | 867 | 184 | 21 | 0.39 0.58 0.72 0.82 0.92 | 0.82 / 0.41 / 0.12
+resource | 189 | 123 | 65 | 0.24 0.37 0.53 0.77 0.91 | 0.54 / 0.27 / 0.11
+face_down | 323 | 141 | 44 | 0.45 0.58 0.74 0.87 0.94 | 0.84 / 0.50 / 0.19
+other | 235 | 57 | 24 | 0.27 0.42 0.66 0.82 0.94 | 0.67 / 0.39 / 0.16
+
+## Control (LH2AOa4): boss blinds, antes (5, 6)
+boss | group | entered | lost | loss% | lost chips/target q10 q25 q50 q75 q90 | lost hands_played mean | lost discards_used mean | entry hands/discards (mode)
+bl_fish | face_down | 82 | 40 | 49 | 0.55 0.62 0.70 0.84 0.89 | 4.00 | 3.02 | ('4', '4')
+bl_house | face_down | 81 | 43 | 53 | 0.44 0.55 0.77 0.89 0.95 | 4.00 | 2.28 | ('4', '4')
+bl_mark | face_down | 65 | 20 | 31 | 0.40 0.48 0.58 0.80 0.91 | 4.00 | 3.20 | ('4', '4')
+bl_wheel | face_down | 83 | 37 | 45 | 0.40 0.53 0.79 0.89 0.98 | 4.00 | 2.14 | ('4', '4')
+bl_arm | one_hand | 71 | 11 | 15 | 0.47 0.63 0.73 0.84 0.89 | 4.00 | 3.27 | ('4', '4')
+bl_club | one_hand | 51 | 7 | 14 | 0.39 0.52 0.66 0.73 0.99 | 4.00 | 1.43 | ('4', '4')
+bl_flint | one_hand | 64 | 17 | 27 | 0.34 0.43 0.74 0.76 0.97 | 4.00 | 2.06 | ('4', '4')
+bl_goad | one_hand | 56 | 10 | 18 | 0.49 0.53 0.66 0.92 0.98 | 4.00 | 3.10 | ('4', '4')
+bl_head | one_hand | 67 | 14 | 21 | 0.61 0.73 0.77 0.85 0.95 | 4.21 | 2.64 | ('4', '4')
+bl_hook | one_hand | 52 | 13 | 25 | 0.40 0.68 0.75 0.87 0.97 | 4.00 | 3.00 | ('4', '4')
+bl_manacle | one_hand | 54 | 22 | 41 | 0.37 0.55 0.70 0.76 0.85 | 4.00 | 2.05 | ('4', '4')
+bl_ox | one_hand | 31 | 7 | 23 | 0.58 0.67 0.84 0.85 0.87 | 4.00 | 3.29 | ('4', '4')
+bl_pillar | one_hand | 61 | 21 | 34 | 0.31 0.48 0.70 0.76 0.80 | 4.00 | 1.48 | ('4', '4')
+bl_plant | one_hand | 79 | 17 | 22 | 0.26 0.71 0.80 0.87 0.93 | 4.00 | 2.00 | ('4', '4')
+bl_psychic | one_hand | 65 | 19 | 29 | 0.27 0.58 0.74 0.80 0.92 | 4.00 | 2.05 | ('4', '4')
+bl_tooth | one_hand | 95 | 11 | 12 | 0.53 0.55 0.68 0.78 0.85 | 4.00 | 2.91 | ('4', '4')
+bl_window | one_hand | 67 | 18 | 27 | 0.44 0.60 0.69 0.87 0.99 | 4.00 | 2.22 | ('4', '4')
+bl_eye | other | 60 | 18 | 30 | 0.35 0.41 0.54 0.79 0.91 | 4.00 | 2.89 | ('4', '4')
+bl_mouth | other | 90 | 31 | 34 | 0.26 0.30 0.47 0.78 0.90 | 4.00 | 2.90 | ('4', '4')
+bl_serpent | other | 74 | 14 | 19 | 0.42 0.68 0.81 0.83 0.90 | 4.00 | 2.86 | ('4', '4')
+bl_needle | resource | 67 | 39 | 58 | 0.27 0.40 0.54 0.67 0.88 | 1.00 | 1.28 | ('1', '4')
+bl_wall | resource | 37 | 27 | 73 | 0.26 0.33 0.46 0.55 0.74 | 4.00 | 0.30 | ('4', '4')
+bl_water | resource | 77 | 56 | 73 | 0.30 0.41 0.65 0.80 0.90 | 4.00 | 0.00 | ('4', '0')
+group | entered | lost | loss% | lost chips/target q10..q90 | share of losses >= 0.5 / 0.75 / 0.9 of target
+one_hand | 813 | 187 | 23 | 0.40 0.60 0.73 0.83 0.94 | 0.83 / 0.43 / 0.13
+resource | 181 | 122 | 67 | 0.28 0.38 0.54 0.73 0.88 | 0.59 / 0.22 / 0.07
+face_down | 311 | 140 | 45 | 0.43 0.55 0.71 0.88 0.94 | 0.82 / 0.46 / 0.16
+other | 224 | 63 | 28 | 0.28 0.41 0.61 0.82 0.90 | 0.59 / 0.33 / 0.14
+
+## R arm (LH2RAOa4): boss blinds, antes (4,)
+boss | group | entered | lost | loss% | lost chips/target q10 q25 q50 q75 q90 | lost hands_played mean | lost discards_used mean | entry hands/discards (mode)
+bl_fish | face_down | 82 | 13 | 16 | 0.56 0.58 0.65 0.80 0.92 | 4.00 | 3.31 | ('4', '4')
+bl_house | face_down | 65 | 12 | 18 | 0.57 0.70 0.86 0.93 0.95 | 4.00 | 2.08 | ('4', '4')
+bl_mark | face_down | 44 | 5 | 11 | 0.44 0.59 0.90 0.96 1.00 | 4.00 | 1.80 | ('4', '4')
+bl_wheel | face_down | 52 | 7 | 13 | 0.51 0.61 0.74 0.96 0.97 | 4.00 | 2.29 | ('4', '4')
+bl_arm | one_hand | 58 | 1 | 2 | 0.76 0.76 0.76 0.76 0.76 | 4.00 | 4.00 | ('4', '4')
+bl_club | one_hand | 41 | 3 | 7 | 0.69 0.69 0.94 0.95 0.95 | 4.00 | 4.00 | ('4', '4')
+bl_flint | one_hand | 56 | 3 | 5 | 0.59 0.59 0.64 0.99 0.99 | 4.00 | 2.67 | ('4', '4')
+bl_goad | one_hand | 54 | 2 | 4 | 0.23 0.23 0.76 0.76 0.76 | 4.00 | 2.00 | ('4', '4')
+bl_head | one_hand | 37 | 3 | 8 | 0.61 0.61 0.77 0.84 0.84 | 4.00 | 2.67 | ('4', '4')
+bl_hook | one_hand | 61 | 0 | 0 | - | 0.00 | 0.00 | ('4', '4')
+bl_manacle | one_hand | 53 | 1 | 2 | 0.67 0.67 0.67 0.67 0.67 | 4.00 | 4.00 | ('4', '4')
+bl_pillar | one_hand | 36 | 1 | 3 | 0.74 0.74 0.74 0.74 0.74 | 4.00 | 3.00 | ('4', '4')
+bl_plant | one_hand | 47 | 4 | 9 | 0.32 0.72 0.87 0.98 0.98 | 4.00 | 4.00 | ('4', '4')
+bl_psychic | one_hand | 61 | 4 | 7 | 0.35 0.48 0.86 0.88 0.88 | 4.00 | 1.75 | ('4', '4')
+bl_tooth | one_hand | 73 | 0 | 0 | - | 0.00 | 0.00 | ('4', '4')
+bl_window | one_hand | 56 | 3 | 5 | 0.46 0.46 0.52 0.87 0.87 | 4.00 | 4.00 | ('4', '4')
+bl_eye | other | 75 | 4 | 5 | 0.45 0.51 0.69 0.90 0.90 | 4.00 | 3.75 | ('4', '4')
+bl_mouth | other | 44 | 4 | 9 | 0.27 0.50 0.75 0.81 0.81 | 4.75 | 3.00 | ('4', '4')
+bl_needle | resource | 48 | 4 | 8 | 0.14 0.82 0.87 0.87 0.87 | 1.00 | 2.25 | ('1', '4')
+bl_wall | resource | 80 | 22 | 28 | 0.51 0.56 0.74 0.80 0.91 | 4.00 | 3.41 | ('4', '4')
+bl_water | resource | 50 | 11 | 22 | 0.06 0.08 0.67 0.85 0.86 | 4.00 | 0.00 | ('4', '0')
+group | entered | lost | loss% | lost chips/target q10..q90 | share of losses >= 0.5 / 0.75 / 0.9 of target
+one_hand | 633 | 25 | 4 | 0.35 0.59 0.74 0.87 0.95 | 0.80 / 0.48 / 0.16
+resource | 178 | 37 | 21 | 0.14 0.55 0.70 0.85 0.90 | 0.81 / 0.46 / 0.11
+face_down | 243 | 37 | 15 | 0.51 0.60 0.74 0.92 0.96 | 0.92 / 0.49 / 0.30
+other | 119 | 8 | 7 | 0.27 0.50 0.69 0.81 0.90 | 0.62 / 0.25 / 0.00
+
+## R arm (LH2RAOa4): boss blinds, antes (7, 8)
+boss | group | entered | lost | loss% | lost chips/target q10 q25 q50 q75 q90 | lost hands_played mean | lost discards_used mean | entry hands/discards (mode)
+bl_fish | face_down | 8 | 4 | 50 | 0.34 0.64 0.81 0.92 0.92 | 4.00 | 3.75 | ('4', '4')
+bl_house | face_down | 20 | 9 | 45 | 0.53 0.72 0.76 0.94 0.95 | 4.00 | 2.11 | ('4', '4')
+bl_mark | face_down | 16 | 13 | 81 | 0.39 0.52 0.74 0.83 0.91 | 4.00 | 3.38 | ('4', '4')
+bl_wheel | face_down | 8 | 3 | 38 | 0.45 0.45 0.69 0.93 0.93 | 4.00 | 3.00 | ('4', '4')
+bl_arm | one_hand | 10 | 4 | 40 | 0.48 0.49 0.53 0.87 0.87 | 4.00 | 2.00 | ('4', '4')
+bl_club | one_hand | 1 | 1 | 100 | 0.68 0.68 0.68 0.68 0.68 | 4.00 | 3.00 | ('4', '4')
+bl_flint | one_hand | 12 | 3 | 25 | 0.82 0.82 0.92 0.93 0.93 | 4.00 | 4.00 | ('4', '4')
+bl_goad | one_hand | 23 | 12 | 52 | 0.65 0.75 0.88 0.92 0.94 | 4.00 | 2.42 | ('4', '4')
+bl_head | one_hand | 14 | 10 | 71 | 0.61 0.64 0.76 0.82 0.99 | 4.00 | 2.20 | ('4', '4')
+bl_hook | one_hand | 12 | 4 | 33 | 0.33 0.49 0.76 0.91 0.91 | 4.00 | 1.50 | ('4', '4')
+bl_manacle | one_hand | 17 | 7 | 41 | 0.60 0.62 0.65 0.86 0.91 | 4.00 | 1.86 | ('4', '4')
+bl_ox | one_hand | 23 | 14 | 61 | 0.54 0.62 0.76 0.92 0.94 | 3.93 | 2.14 | ('4', '4')
+bl_pillar | one_hand | 13 | 6 | 46 | 0.28 0.66 0.83 0.88 0.99 | 4.00 | 2.33 | ('4', '4')
+bl_plant | one_hand | 3 | 1 | 33 | 0.60 0.60 0.60 0.60 0.60 | 4.00 | 0.00 | ('4', '4')
+bl_psychic | one_hand | 4 | 1 | 25 | 0.49 0.49 0.49 0.49 0.49 | 4.00 | 0.00 | ('4', '4')
+bl_tooth | one_hand | 19 | 6 | 32 | 0.55 0.84 0.90 0.98 0.98 | 4.00 | 2.83 | ('4', '4')
+bl_window | one_hand | 9 | 1 | 11 | 0.91 0.91 0.91 0.91 0.91 | 4.00 | 4.00 | ('4', '4')
+bl_eye | other | 4 | 1 | 25 | 0.74 0.74 0.74 0.74 0.74 | 4.00 | 1.00 | ('4', '4')
+bl_final_acorn | other | 13 | 10 | 77 | 0.14 0.25 0.36 0.59 0.72 | 4.00 | 3.60 | ('4', '4')
+bl_final_bell | other | 28 | 6 | 21 | 0.38 0.69 0.85 0.85 0.99 | 4.00 | 0.67 | ('4', '4')
+bl_final_heart | other | 27 | 20 | 74 | 0.38 0.48 0.66 0.79 0.89 | 4.00 | 1.15 | ('4', '4')
+bl_final_leaf | other | 30 | 18 | 60 | 0.21 0.59 0.74 0.84 0.88 | 4.00 | 0.50 | ('4', '4')
+bl_final_vessel | other | 30 | 30 | 100 | 0.19 0.30 0.41 0.52 0.62 | 4.00 | 0.23 | ('4', '4')
+bl_mouth | other | 14 | 6 | 43 | 0.33 0.43 0.78 0.81 0.85 | 4.00 | 1.50 | ('4', '4')
+bl_serpent | other | 12 | 7 | 58 | 0.64 0.76 0.79 0.95 0.98 | 4.00 | 2.71 | ('4', '4')
+bl_needle | resource | 16 | 13 | 81 | 0.33 0.46 0.52 0.63 0.69 | 1.00 | 0.23 | ('1', '4')
+bl_wall | resource | 11 | 10 | 91 | 0.42 0.42 0.47 0.48 0.53 | 4.00 | 0.00 | ('4', '4')
+bl_water | resource | 21 | 10 | 48 | 0.38 0.40 0.66 0.77 0.96 | 4.00 | 0.00 | ('4', '0')
+group | entered | lost | loss% | lost chips/target q10..q90 | share of losses >= 0.5 / 0.75 / 0.9 of target
+one_hand | 160 | 70 | 44 | 0.53 0.62 0.76 0.90 0.94 | 0.90 / 0.56 / 0.24
+resource | 48 | 33 | 69 | 0.33 0.42 0.50 0.63 0.71 | 0.52 / 0.09 / 0.06
+face_down | 52 | 29 | 56 | 0.39 0.53 0.75 0.88 0.94 | 0.86 / 0.48 / 0.24
+other | 158 | 98 | 62 | 0.25 0.38 0.58 0.76 0.85 | 0.60 / 0.28 / 0.06
+
+## R arm, Small/Big losses antes 5-6: chips/target
+Small 19 0.49 0.67 0.81 0.97 0.99
+Big 165 0.39 0.59 0.74 0.89 0.97
+
+## R arm, antes 5-6 resource bosses: the same ante's earlier record vs this boss's target
+boss | n | outcome | max single hand in this ante's Small+Big / boss target q10..q90 | Big chips scored / boss target q10..q90 | Big hands played mean
+bl_needle | 38 | lost | 0.60 0.70 0.81 0.93 1.07 | 1.56 1.65 1.77 1.99 2.25 | 3.16
+bl_needle | 31 | beaten | 0.70 0.84 1.02 1.37 2.70 | 1.56 1.69 1.91 2.35 2.92 | 2.39
+bl_wall | 27 | lost | 0.14 0.15 0.20 0.25 0.29 | 0.39 0.39 0.42 0.48 0.56 | 3.30
+bl_wall | 10 | beaten | 0.28 0.29 0.44 0.44 0.59 | 0.43 0.44 0.44 0.52 0.57 | 1.40
+bl_water | 58 | lost | 0.28 0.31 0.41 0.51 0.61 | 0.77 0.79 0.84 0.91 1.00 | 3.22
+bl_water | 25 | beaten | 0.33 0.45 0.56 0.67 0.76 | 0.76 0.77 0.86 0.92 1.25 | 2.24
+
+## R arm: scored exits (rao_log) in the boss's own ante, joined to that boss's outcome (antes 4-6)
+exit = blinds_done mod 3: 0 after the previous Boss (next Small), 1 after Small, 2 after Big (next = this Boss)
+('face_down', 'beaten') {'enc_any_eligible': 332, 'enc_any_swap': 61, 'enc_eligible_at_pos2': 223, 'enc_free_slot_any': 21, 'enc_full_board_offer_pos2': 337, 'enc_no_exit_logged': 0, 'encounters': 388, 'exits_pos0': 388, 'exits_pos1': 388, 'exits_pos2': 388, 'exits_with_eligible_pair': 620, 'out_free_slot': 28, 'out_no_offer': 155, 'out_no_pass': 917, 'out_swap': 64}
+('face_down', 'lost') {'enc_any_eligible': 141, 'enc_any_swap': 26, 'enc_eligible_at_pos2': 82, 'enc_free_slot_any': 18, 'enc_full_board_offer_pos2': 147, 'enc_no_exit_logged': 0, 'encounters': 178, 'exits_pos0': 178, 'exits_pos1': 178, 'exits_pos2': 178, 'exits_with_eligible_pair': 260, 'out_free_slot': 28, 'out_no_offer': 75, 'out_no_pass': 403, 'out_swap': 28}
+('one_hand', 'beaten') {'enc_any_eligible': 1075, 'enc_any_swap': 194, 'enc_eligible_at_pos2': 685, 'enc_free_slot_any': 79, 'enc_full_board_offer_pos2': 1060, 'enc_no_exit_logged': 0, 'encounters': 1291, 'exits_pos0': 1291, 'exits_pos1': 1291, 'exits_pos2': 1291, 'exits_with_eligible_pair': 1978, 'out_free_slot': 115, 'out_no_offer': 653, 'out_no_pass': 2901, 'out_swap': 204}
+('one_hand', 'lost') {'enc_any_eligible': 171, 'enc_any_swap': 22, 'enc_eligible_at_pos2': 116, 'enc_free_slot_any': 22, 'enc_full_board_offer_pos2': 174, 'enc_no_exit_logged': 0, 'encounters': 209, 'exits_pos0': 209, 'exits_pos1': 209, 'exits_pos2': 209, 'exits_with_eligible_pair': 314, 'out_free_slot': 28, 'out_no_offer': 105, 'out_no_pass': 472, 'out_swap': 22}
+('other', 'beaten') {'enc_any_eligible': 258, 'enc_any_swap': 48, 'enc_eligible_at_pos2': 186, 'enc_free_slot_any': 23, 'enc_full_board_offer_pos2': 238, 'enc_no_exit_logged': 0, 'encounters': 289, 'exits_pos0': 289, 'exits_pos1': 289, 'exits_pos2': 289, 'exits_with_eligible_pair': 475, 'out_free_slot': 35, 'out_no_offer': 145, 'out_no_pass': 634, 'out_swap': 53}
+('other', 'lost') {'enc_any_eligible': 53, 'enc_any_swap': 8, 'enc_eligible_at_pos2': 34, 'enc_free_slot_any': 4, 'enc_full_board_offer_pos2': 54, 'enc_no_exit_logged': 0, 'encounters': 65, 'exits_pos0': 65, 'exits_pos1': 65, 'exits_pos2': 65, 'exits_with_eligible_pair': 96, 'out_free_slot': 7, 'out_no_offer': 27, 'out_no_pass': 153, 'out_swap': 8}
+('resource', 'beaten') {'enc_any_eligible': 177, 'enc_any_swap': 43, 'enc_eligible_at_pos2': 109, 'enc_free_slot_any': 19, 'enc_full_board_offer_pos2': 174, 'enc_no_exit_logged': 0, 'encounters': 207, 'exits_pos0': 207, 'exits_pos1': 207, 'exits_pos2': 207, 'exits_with_eligible_pair': 325, 'out_free_slot': 26, 'out_no_offer': 83, 'out_no_pass': 469, 'out_swap': 43}
+('resource', 'lost') {'enc_any_eligible': 124, 'enc_any_swap': 20, 'enc_eligible_at_pos2': 84, 'enc_free_slot_any': 20, 'enc_full_board_offer_pos2': 124, 'enc_no_exit_logged': 0, 'encounters': 160, 'exits_pos0': 160, 'exits_pos1': 160, 'exits_pos2': 160, 'exits_with_eligible_pair': 237, 'out_free_slot': 29, 'out_no_offer': 61, 'out_no_pass': 370, 'out_swap': 20}
+eligible pairs per exit with any: 4510 exits; mean 5.03 q 3.00 4.00 5.00 5.00 8.00
+pair counts over scored exits: {'inel_class': 25846, 'inel_neg_capacity': 202, 'inel_unaffordable': 43, 'inel_reserve': 2427, 'inel_stone': 5, 'pairs_legal': 51222, 'eligible': 22699}
+
+## R arm: from a shop exit, how often the game reaches the ante's Boss (antes 4-6)
+ante 4: entered Small 1203, reached Boss 1173 (97.5%)
+ante 4: entered Big 1197, reached Boss 1173 (98.0%)
+ante 5: entered Small 1066, reached Boss 997 (93.5%)
+ante 5: entered Big 1056, reached Boss 997 (94.4%)
+ante 6: entered Small 732, reached Boss 617 (84.3%)
+ante 6: entered Big 723, reached Boss 617 (85.3%)
+
+## LH (hand player) first-decision clear estimate vs outcome, R arm, antes 4-8
+group | n | clear rate | mean estimate | Brier | AUC | bins (est range: n, observed clear rate)
+all | 9415 | 0.909 | 0.886 | 0.053 | 0.929 | [0,0.25): 721, 0.29; [0.25,0.5): 280, 0.68; [0.5,0.75): 326, 0.74; [0.75,0.999): 943, 0.88; [0.999,1.01): 7145, 0.99
+one_hand | 1657 | 0.832 | 0.788 | 0.095 | 0.913 | [0,0.25): 259, 0.30; [0.25,0.5): 83, 0.69; [0.5,0.75): 94, 0.69; [0.75,0.999): 200, 0.85; [0.999,1.01): 1021, 0.99
+other | 498 | 0.695 | 0.729 | 0.106 | 0.912 | [0,0.25): 110, 0.13; [0.25,0.5): 20, 0.35; [0.5,0.75): 25, 0.52; [0.75,0.999): 60, 0.67; [0.999,1.01): 283, 0.96
+resource | 268 | 0.575 | 0.562 | 0.062 | 0.974 | [0,0.25): 99, 0.04; [0.25,0.5): 17, 0.47; [0.5,0.75): 14, 0.71; [0.75,0.999): 33, 0.85; [0.999,1.01): 105, 0.99
+small_big | 6992 | 0.955 | 0.933 | 0.039 | 0.906 | [0,0.25): 253, 0.43; [0.25,0.5): 160, 0.74; [0.5,0.75): 193, 0.80; [0.75,0.999): 650, 0.92; [0.999,1.01): 5736, 0.99
+first decisions with no search and no clear (excluded; True = resource boss): {'bl_water': 146, 'non_resource': 14, 'bl_needle': 1}
+LH seconds per decision: n 30053 mean 3.995 q 0.01 0.01 2.61 6.55 10.53
+R seconds per firing: n 8764 mean 0.136 q 0.00 0.00 0.14 0.25 0.30
+
+## R arm, antes 5-6 boss losses: needed gain (target/chips - 1) vs the best one-hand gain r among the ante's scored exits
+r = mean(new)/mean(old) - 1 of the best pair by mean(new) at each exit with an eligible pair (R's own log, Small-blind one-hand score)
+group | losses | with an eligible exit | needed gain q10..q90 | best r q10..q90 | best r >= needed | best r >= 0.5*needed
+one_hand | 184 | 153 | 0.09 0.22 0.39 0.72 1.53 | -0.22 -0.12 -0.05 0.09 0.24 | 10 | 21
+other | 57 | 46 | 0.06 0.22 0.52 1.39 2.70 | -0.16 -0.10 -0.02 0.11 0.34 | 4 | 7
+face_down | 141 | 122 | 0.06 0.14 0.34 0.73 1.23 | -0.17 -0.10 -0.01 0.13 0.33 | 21 | 28
+resource | 123 | 96 | 0.10 0.30 0.90 1.68 3.18 | -0.22 -0.13 -0.04 0.08 0.37 | 7 | 10
+executed swaps: n 455 r q10..q90 0.17 0.21 0.31 0.49 0.74
+
+## R arm: where games end (last blind lost), by ante and slot; boss group for Boss losses
+games 1350 wins 44
+1 39 {'Big': 12, 'Boss:one_hand': 20, 'Small': 7}
+2 52 {'Big': 8, 'Boss:face_down': 12, 'Boss:one_hand': 4, 'Boss:other': 7, 'Boss:resource': 13, 'Small': 8}
+3 56 {'Big': 7, 'Boss:face_down': 9, 'Boss:one_hand': 9, 'Boss:other': 2, 'Boss:resource': 25, 'Small': 4}
+4 137 {'Big': 24, 'Boss:face_down': 37, 'Boss:one_hand': 25, 'Boss:other': 8, 'Boss:resource': 37, 'Small': 6}
+5 334 {'Big': 59, 'Boss:face_down': 74, 'Boss:one_hand': 91, 'Boss:other': 32, 'Boss:resource': 68, 'Small': 10}
+6 355 {'Big': 106, 'Boss:face_down': 67, 'Boss:one_hand': 93, 'Boss:other': 25, 'Boss:resource': 55, 'Small': 9}
+7 233 {'Big': 70, 'Boss:face_down': 29, 'Boss:one_hand': 70, 'Boss:other': 14, 'Boss:resource': 33, 'Small': 17}
+8 100 {'Big': 15, 'Boss:other': 84, 'Small': 1}
