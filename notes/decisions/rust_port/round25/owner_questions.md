@@ -66,3 +66,8 @@ until the Round 25 plan says it needs nothing from it (then about 4 GB is freed 
   jobs until 14:00 SGT 19 Nov without the power check; after that the power rule applies.
 - **Q6 (storage): not answered.** Nothing is moved or removed until the owner approves explicitly.
 - Same time, owner: new threads for this project launch on Opus 5.5 at high reasoning effort (added to `AGENTS.md`).
+- 19 Nov about 06:20 SGT, owner: "Recommended approach for all questions." So **Q1-Q6 all A**. Q6 A: Round 24 storage
+  steps 1-2 now (finalize the three replays, move replays, analyses, smoke and logs to Linux `archive/round24/`; copy
+  copy 1's replay and analysis to the Mac `~/balatro_backup/from_linux/round24/`, sha256 checked); the Mac's copy 2-3
+  originals are moved (not deleted) into that same Mac folder; both job copies stay until the Round 25 plan says it
+  needs nothing from them.
