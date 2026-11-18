@@ -212,3 +212,18 @@ real exit is scored**.
    clear-rate pick with the raw one-hand pick on R-set moves only.
 7. Isolation compares the full action table; model and wheel sha256 and the training manifest are asserted at start;
    a new `--out` is required unless `--resume`.
+
+## 12. Amendment (18 Nov 2026, about 21:40 SGT, before the copy-1 summary exists or is read): copies 2 and 3
+The owner made the MacBook available overnight (until 10:00 SGT 19 Nov). It replays and scores **copies 2 and 3**
+(shop13c_s2+ov2, shop13c_s3+ov2, final.zip sha256 e0a25f7e... / 68de30e4...) on the same spent deals 952000-952449,
+arm LH2RAOa4, with the same code (`round24_clear.py` byte-identical; the replay and analysis scripts gain only a copy
+argument and per-platform wheel pins). No training; no unseen deals.
+- **Governing reading = the three copies pooled** (about 367 resource-boss encounters instead of about 119; AGENTS.md
+  judges a recipe across its copies). Same section 7 thresholds and rules; the bootstrap resamples **deals** (all copies
+  of a deal together, since the copies share deals) and seed indices jointly. Copy 1 alone is reported beside it.
+- A copy enters the pool only if fully replayed, verified (0 bad) and scored. If copies 2 and 3 do not both finish, the
+  governing reading is copy 1 alone, as frozen in section 7, and the partial copies are descriptive.
+- Mac/Linux equivalence of scoring is checked first: the 952003 sidecar scored on the Mac must give the same flags as on
+  Linux (`smoke/a_952003`). If it differs, Mac scores are descriptive only.
+- If the Mac's measured throughput says both copies cannot be scored by about 08:00 SGT, the frozen sampling rule
+  `--sample-mod 3` (all resource pre-boss exits kept) applies to the copy that would not finish.
