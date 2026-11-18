@@ -1,77 +1,144 @@
-# Round 24 facts pass 2: shop exit states and a clear-the-target estimate (plan draft, 18 Nov 2026)
+# Round 24 facts pass 2: shop exit states and a clear-the-target estimate (plan v2, 18 Nov 2026)
 
-Status: DRAFT for the Sol plan review. The owner delegated approval to the Sol council (owner_questions.md answers).
-This is a facts pass, not an experiment: no verdict, no recorded rows in `data/`, no unseen deals.
+Status: DRAFT v2 for Sol plan review r2 (r1 DISAGREE: `advisor/round24_facts2_plan_sol_r1.md`; responses in section 9).
+The owner delegated approval to the Sol council. This is a **facts pass**: no verdict, no rows in `data/`, no unseen
+deals, no page. "Blocking" for this pass means a flaw that would change the reading in section 7.
 
 ## 1. Question
-At the shop exits where rule R fires (Antes 4-6), does an estimate of the chance to **clear the target with the round's
-hands and discards** (a) predict the coming blind's outcome, (b) rank candidate boards differently from R's one-hand
-score, and (c) find candidate boards (R's trades, trades of any key class, or a buy into a free slot) that raise that
-chance by a useful amount, especially before Water, Needle and Wall? And what does it cost per exit?
-Why: facts.md F2 shows R's eligible trades offered almost no one-hand gain before resource-boss losses; F5 shows the
-boss outcome is predictable from public information. Pass 2 decides whether a clear scorer has anything to act on.
+At rule R's shop exits (Antes 4-6), does the chance to **clear the target with the round's hands and discards**, as
+the engine plays it under a fixed public policy, (M1) predict the coming blind, (M2) rank R's candidate trades
+differently from R's one-hand score, and (M3) find trades, from R's set or a wider set, that raise that chance by a
+confirmed, useful amount, above all right before Water, Needle and Wall? (M4) At what cost per exit?
 
-## 2. Replay (the only games)
-- Agent shop13c_s1+ov2 (final.zip sha256 164f0d2c...), arm LH2RAOa4 unchanged, deals **952000-952149** (shop21 Stage B,
-  spent; recorded on the Mac). Linux, 8 workers, one systemd user unit, `--out` for resume. About 150 x 280 worker-s
-  / 8 = 1.5 h.
-- Driver `scripts/round24_replay.py`: sets `SHOP21_PRODUCTION=B` (the arm and block are the ones shop21 recorded), wraps
-  `replacement_rule.fire` so that, before R runs, it writes the exit's snapshot dict `rs3.snapshot_of(rw.cache).d`
-  plus deal, step, visit, blinds_done, `sellable`, `hidden`, `owns_stone` to a per-worker `exits_*.jsonl.gz`. The
-  wrapper asserts `rust_scripted_shop.isolation_state(rw)` is unchanged around the dump. Nothing else changes; R, AO,
-  LH and the agent decide as recorded.
-- **Identity check (also the cross-machine check):** each replayed deal's blinds beaten and its R log (outcome, best
-  pair, r per firing) must equal the committed Mac records (`data/shop21_rao_952000/.../shop13c_s1+ov2+shopLH2RAOa4/`).
-  Report the count of identical deals. If some differ, the pass still uses the Linux games and their own outcomes
-  (the measurement needs a consistent state and outcome, not the Mac's), and the difference is reported as a finding
-  about cross-machine identity.
-- Smoke first: deals 952000-952001 on 2 workers, check the dump loads, the identity holds on them, and the wrapper adds
-  no steps.
+## 2. Replay (the only games), Linux
+- Agent shop13c_s1+ov2, `final.zip` sha256 `164f0d2cc0358cbb461d181a39eacd54ff9136a05db58c9041a531fd376eaa20`, copied
+  with its sha256 checked; arm LH2RAOa4 unchanged; deals **952000-952449** (all of shop21 Stage B for copy 1; spent;
+  450 games; 52 resource-boss losses and 199 boss losses in Antes 4-6 in the Mac record, against 15 / 64 in the
+  first 150, which is too few to read). Engine: the official Linux wheel jackdaw 0.2.3 (sha256 07d093d1...), python
+  `~/.cache/jdvenvs/py-rust023`, source = the pushed head named in the launch row; the run prints `engine_provenance()`.
+- Driver `scripts/round24_replay.py` wraps `rust_shop_panel` jobs: **hard allowlist 952000-952449 and arm LH2RAOa4
+  only**, checked before `SHOP21_PRODUCTION=B` is set (that flag alone would open 952450-952999, which are unseen);
+  `--chunks 16`, 8 workers (`scripts/machine.py`), a new `--out`, one systemd user unit. About 450 x 280 / 8 = 4.4 h.
+- Capture: the hook is installed inside each worker (process initializer). It wraps `replacement_rule.fire`: before R
+  runs it deep-copies the snapshot dict R reads (`rs3.snapshot_of(rw.cache).d`, memoized, read-only) plus deal, step,
+  visit and blinds_done. It asserts unchanged around the copy: `isolation_state(rw)`, the inner step cap, the base and
+  agent step counts, the scripted flag, and the action table and mask. Dumps collect per game and are written when the
+  game returns, as one atomic per-deal file `exits/<deal>.json.gz` (write then rename). On resume a cached game has no
+  dump; the driver lists deals whose game is cached but whose sidecar is missing and replays them into a second
+  `--out` (same code), so every deal has exactly one complete sidecar. Check: sidecar rows = the deal's `rao_log`
+  rows, same order and steps.
+- Identity (reported, not a gate): for all 450 deals, compare the replay's non-timing records to the Mac's committed
+  ones (`data/shop21_rao_952000/.../shop13c_s1+ov2+shopLH2RAOa4/`): blinds, hands, events, rao_log (incl. sale/buy
+  hashes), ao_firings, lh_decisions (non-timing columns), game_end, runs (non-timing). Report identical deals and, for
+  each differing deal, the first differing stream and field. **Every measurement uses the Linux replay's own states and
+  outcomes and is labelled "Linux replay"**; equality with the Mac record is a separate finding about cross-machine
+  identity, never assumed.
 
-## 3. Candidate boards at each dumped exit (offline, no live game)
-Built from the snapshot with the existing pre-flight (`replacement_rule.preflight`: SellJoker then BuyCard on a copy;
-or BuyCard alone for a free slot), every board in AO's order (`ao_order`):
-- **current**: the board as it leaves the shop.
-- **R set**: R's eligible pairs (same eligibility as shop21, reserve $25).
-- **wide set**: every sellable held joker x every non-Negative joker offer, any key class, affordable (spendable +
-  sale >= cost), reserve $0 reported separately from reserve $25; plus a **buy into a free slot** when a slot is free.
-No rerolls, packs, vouchers or consumables (owner Q2 = A).
+## 3. The engine estimate of a clear (public information only)
+For a board B (a shop snapshot dict) at an exit:
+1. **Sanitize** (once per exit, before any candidate): deck := R's scrubbed public pool (`pool_of`: deck + hand +
+   discard, debuffs cleared, face up, sorted by public key, sort ids reassigned); `rng` := `rust_score.fresh_rng(seed)`
+   and `run.seed` := seed, with analysis seeds `R24SEL<k>` / `R24CONF<k>` that do not depend on the deal. Probe
+   (`round24/probe/engine_round_probe.py`): the dealt hand at blind select depends only on the RNG seed (raw deck order
+   reversed or reshuffled: same hand), so the live deck order cannot reach the estimate.
+2. **Candidate boards** from the sanitized dict: SellJoker then BuyCard (R's `preflight` on the sanitized copy), and a
+   new **buy-only pre-flight** (BuyCard into a free slot; legal in the mask, cash = dollars - cost, joker held). Jokers
+   in AO's order. A candidate whose pre-flight step draws on the RNG in a way the public view cannot see (a sale or buy
+   whose effect is random, e.g. Invisible Joker's copy) is still built from the fresh seeded RNG, so no live outcome
+   leaks; such moves are counted and reported as their own stratum. Face-down jokers (gate J) are excluded from all
+   sets, as in R; the Stone exclusions are kept.
+3. **Play the round in the engine**: step NextRound and SelectBlind on a copy (the engine applies the blind and its
+   setting effects: Needle 1 hand, Water 0 discards, Wall's target, Manacle, Burglar, Chicot, boss debuffs and
+   face-down cards, joker carry-over within the round; probe: Needle entered with 1 hand, Water with 0 discards, Wall
+   at twice the chips). Then a fixed public policy until the round ends: preview every 1-5 card combo of the visible
+   hand (under House, Fish, Wheel and Mark `preview_play` sees through face-down cards; their identities are draws
+   from the public pool, not the real game's, so nothing real leaks, but the policy is optimistic there: those bosses
+   are reported apart); play the best (ties: fewer cards, then the first) when it clears the rest of the target, or no discard
+   is left, or best x hands left reaches the rest; otherwise discard the up to 5 cards outside the best combo, lowest
+   rank first (none outside: play). Cleared = phase `round_eval`; lost = `game_over`. One sample = one seed.
+4. **Which blind**: at every exit, the **next scheduled blind** (the engine's own `blind_on_deck` after NextRound). The
+   ante's Boss is scored only at the exit right before it (after Big), where the next blind is the Boss. No forecasts
+   across intervening blinds or shops. The cost of that narrowing, stated: an eligible pair existed before 78% of
+   resource losses at some exit, but at the exit right before the boss in 53% (facts F3).
+5. Known limits, reported with the results: a weaker hand policy than LH (no lookahead), so p is a policy-specific
+   clear rate, not LH's; consumables are not used; a round's money effects are ignored after the round.
 
-## 4. The clear estimate (public information only)
-For a board B and a target blind T with its hands H, discards D and chips needed N:
-- Pool = R's scrubbed public pool (`pool_of`), same 32 permutations per exit as R's Estimator (seed deal x 100 + visit).
-- Round simulation per sample: draw `hand_size` cards from the permutation; repeat: best play by `preview_play` over
-  `structural_combos_v2` (R's ShopBoard boards, NOPEEK seeds, AO order); if best + chips >= N, cleared; else if a discard
-  is left and best < (N - chips) / hands_left, discard the up to 5 non-scoring cards of the best play's hand and
-  redraw; else play it, add its total, redraw. Lost when hands run out.
-- Targets: **next blind** (Small, Big or the boss) and **the ante's boss** with its public rules: Water D = 0, Needle
-  H = 1, Wall N from `blind_chips("bl_wall", ante)`; other bosses get N from `rust_shop_state.boss_target` with their
-  usual H and D (their other rules are not modelled; reported as such). H and D from `round_resets`.
-- p(B, T) = cleared samples / 32. Known limits: one-hand scoring per play (no carry-over joker state), a simple discard
-  rule (weaker than LH), no boss card effects except through the target and resources.
+## 4. Two sample banks
+- **Selection bank**: 32 seeds `R24SEL0-31`, the same for every board at an exit (paired).
+- **Confirmation bank**: 128 seeds `R24CONF0-127`, run only on the current board, the no-trade board, R's actual
+  choice and the board each set selects; size checked on the smoke (SE of a paired difference); raise to 256 if the
+  smoke shows discordant pairs too rare to resolve 0.05.
+Every reported gain is the confirmation-bank difference with a deal-clustered interval (bootstrap over deals).
+Reported with each: discordant pairs, tied and saturated (p = 0 or 1) shares, failures per board.
 
-## 5. Measurements (all per exit, grouped by exit position 0/1/2 and by the ante's boss group)
-- **M1 prediction**: p(current, next blind) and p(current, boss) against the replayed outcomes; AUC and Brier by boss
-  group, compared to the records predictor (facts F5: AUC 0.82-0.89 for resource bosses). No fitting, so no fold split.
-- **M2 ranking**: among the R set, the best pair by p(., boss) vs the best by R's `mean(new)`; share of exits where they
-  differ; Spearman over the set.
-- **M3 opportunity**: dp = max over a set of p(B, boss) - p(current, boss), for the R set and the wide set, and the
-  same for the next blind; share of exits with dp >= 0.05 / 0.10 / 0.20; sum of dp before resource bosses (an upper
-  bound on extra boss clears if the estimate were right and the trade made). Also dp for the next blind of the trade
-  that maximises the boss dp (does a boss-aimed trade hurt the Small or Big first?).
-- **M4 cost**: seconds per exit for the wide set, mean / q90 / max, on one Linux core.
-Thresholds for "worth an experiment" are not pre-set; the result goes to the advisor and Sol, then to a questions round.
+## 5. Boards and sets at each exit
+- **no-trade**: the sanitized pre-R board (also the board R saw).
+- **observed**: the board that actually left the shop: the no-trade board plus R's logged swap (if any) in AO order
+  (`execute` asserts the live jokers equal the pre-flight's); checked against the next blind's recorded
+  `entry_board` (keys, order) for every exit, mismatches counted.
+- **R set**: R's eligible pairs, R's rules. **Wide set**: every sellable held joker x every non-Negative joker offer,
+  any key class, affordable; reserve $25 and $0 reported apart; plus buy-only into a free slot. Coverage reported:
+  exits, sets of size 0 / 1 / 2+, strata (reserve, buy-only, random-effect moves, Four Fingers / Shortcut / Smeared
+  boards, which the engine scores natively here because the policy previews every combo).
 
-## 6. Cost, disk, deals
-Replay 1.5 h (8 workers). Analysis: about 1,300 exits x up to about 12 boards x 2 targets x 32 samples x about 5 plays;
-at R's 1.4 ms per scoring about 5 s per exit, about 15 min on 8 workers. Disk: a T3 job worktree `jobs/round24/run`
-(git worktree at a pushed head, about 3.7 GB tracked files), dumps about 50 MB gz, raw panel about 30 MB; finalized and
-archived at close. Deals: only 952000-952149 (spent). No unseen deals.
+## 6. Measurements (Linux replay, 450 deals, Antes 4-6 exits)
+- **M1 prediction**: p(observed board, next blind) on the confirmation bank against the replayed outcome of that blind.
+  AUC and Brier by blind type (Small, Big, boss group; resource bosses each), against the base rate and against the
+  records predictor of facts F5 refitted on these 450 deals at the same exits (pre-boss only, 3 deal folds).
+- **M2 ranking (R set)**: the best pair by p versus the best by R's `mean(new)`; share of exits where they differ,
+  among exits with 2+ distinct p values; ties marked. Separately: R's actual pass/no-pass versus "best p - no-trade
+  p >= 0.05 confirmed".
+- **M3 opportunity**: for each set and each criterion (p, and R's one-hand mean on the same wide set, to separate
+  widening from scoring), the selected board's confirmed gain over no-trade **and** over R's actual choice. Shares of
+  exits with a confirmed gain >= 0.05 / 0.10 / 0.20, by exit position and next-blind group, on lost and on won blind
+  rows; unique deal-ante coverage among resource-boss losses. For a trade selected at an exit after Small or after a
+  Boss, its effect on that next (non-boss) blind is the measured gain (a trade may also hurt that blind; reported).
+  No summed "extra clears" bound.
+- **M4 cost**: seconds per exit (selection + confirmation), mean / q90 / max, per worker core.
 
-## 7. Stop rules and checks
-- Stop the pass if the wrapper changes any step count or isolation state (an assertion), or if the smoke's dump does not
-  rebuild a board that scores the same as R's logged `mean_old` on that exit (pins the rebuild to R).
-- Any scorer exception on a board is counted per board and reported, never silently dropped.
-- Tests (minimum): the dump wrapper leaves a 1-deal game identical to an unwrapped run; the round simulator clears a
-  trivially easy target with p = 1 and a huge one with p = 0; Needle's H = 1 gives p = share of samples whose first
-  best play reaches N.
+## 7. Reading rule (for the advisor and Sol, before any experiment)
+- M1 predicts about as well as F5 (resource-boss AUC >= 0.75) and confirmed gains >= 0.10 occur before a meaningful
+  share of resource-boss encounters (>= 15%): a clear-scorer experiment is a candidate; its plan goes to a new
+  questions round.
+- M1 predicts well but confirmed gains are rare: single trades at R's exits have little to act on; the next lever is
+  elsewhere (more options per shop, economy, the hand player).
+- M1 predicts poorly (resource AUC < 0.65): the estimate (this policy) is not trusted; the pass is inconclusive, not
+  a null.
+
+## 8. Cost, disk, checks
+- Replay 4.4 h (8 workers). Analysis: probe rounds took 0.025-0.045 s without jokers; with full boards assume 0.1 s;
+  per exit about 12 boards x 32 + 4 x 128 rounds, about 90 s; about 1,500 exits with an eligible pair or a free slot
+  -> about 4.7 h on 8 workers; the smoke measures it and the analysis is cut to the pre-boss exits plus a sample of
+  the others if the projection exceeds 8 h (an amendment row).
+- Disk: a job worktree `jobs/round24/run` (git worktree at the pushed head, about 3.9 GB of tracked files), the model
+  copy 22 MB, raw panel about 90 MB (compressed by `finalize_panel.py` at close), sidecars estimated from the smoke
+  (about 0.2 MB per exit gz -> about 0.6 GB). Free space 292 GB.
+- **One smoke** at the final code, on spent deals 952003 (R swapped there) and 952000: 2 workers, 2 chunks; checks:
+  wrapped vs unwrapped full action / state-hash traces identical (existing trace hook); sidecar rows = rao_log rows;
+  rebuilt no-trade board's R scores equal R's logged `mean_old` where logged; observed board = next `entry_board`;
+  entry resources of every replayed blind equal the recorder's; timing; zero masked actions, dead ends, truncations.
+- Minimum unit tests (`notes/minimum_tests.md`) once at final code; three small new tests: the sanitized dealt hand
+  does not depend on raw deck order; a trivially easy target gives p = 1 and an impossible one p = 0; the deal
+  allowlist refuses 952450.
+- Log rows: frozen scope (sha256), smoke, launch, completion, results. Wake: the unit runs with a Monitor on its
+  status file plus a 2-hour heartbeat bound to this thread. Close-out: finalize, retention list with file lists and
+  sha256, archive; removals of the job worktree go to the owner.
+
+## 9. Responses to Sol r1
+1. Identity: **narrowed**. Full non-timing stream comparison on all 450 deals, first difference reported (section 2);
+   not a gate, because the pass uses the Linux games' own states and outcomes, labelled; Mac equality is not needed for
+   the reading. Engine, model and source pinned and printed.
+2. Capture: **accepted** (worker-local hook, extra assertions, per-deal atomic sidecars, resume gap replay, multiple
+   chunks, allowlist, new `--out`, trace comparison in the one smoke).
+3. Round start: **accepted by design change**: the engine itself steps NextRound and SelectBlind and plays the round,
+   so blind slot, key, target, resources and blind/joker setting effects are the engine's (section 3).
+4. Round transitions: **accepted by design change**: real engine steps carry state, chips, counters, deck and RNG;
+   policy fully specified (section 3.3); every combo previewed, so Four Fingers / Shortcut / Smeared are native.
+5. Public view: **accepted**: sanitized deck and fresh deal-independent RNG before any candidate step; probe shows the
+   dealt hand independent of raw order; random-effect moves a stratum; hidden jokers gated.
+6. Observed vs alternatives: **accepted** (observed board, buy-only pre-flight, gains over no-trade and over R's choice,
+   both criteria on the wide set, ties). Boss scored only right before it (no conditional forecasts).
+7. Noise: **accepted** (paired selection bank, independent confirmation bank, deal-clustered intervals, no summed bound,
+   reading rule section 7).
+8. Budget: **accepted**, measured on the smoke, projection before the full analysis.
+9. Operations: **accepted** (allowlist, pinned env path, retention, log rows, minimum tests once).
