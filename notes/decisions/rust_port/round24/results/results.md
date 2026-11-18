@@ -30,8 +30,9 @@ Sources: the facts (`../facts/facts.md`), the campaign log, raw-derived diagnost
 | Same, wide set picked by R's one-hand score instead of clear rate | 0.044 [0.022, 0.090] | 0.042 |
 | Bank B (independent seeds), wide set | 0.054 [0.031, 0.128] | |
 
-Counts (pooled, wide $25): 23 confirmed, 251 no, 12 unresolved, 0 unknown, 81 with no feasible move.
-Rule: reading 1 needed share >= 0.15 with lower bound >= 0.08; reading 2 needs AUC >= 0.70 and the upper bound < 0.15:
+Counts (pooled, wide $25): 23 confirmed, 251 no, 12 unresolved, 0 unknown, 81 with no feasible move at the $25 reserve
+(53 with no feasible move at all).
+Rule: reading 1 needed AUC >= 0.70, share >= 0.15 and lower bound >= 0.08; reading 2 needs AUC >= 0.70 and the upper bound < 0.15:
 0.130 < 0.15. Copy 1 alone sits exactly on the edge (upper 0.150), which is why the pooled sample was needed.
 
 ## What it means (and does not)
@@ -52,13 +53,13 @@ Rule: reading 1 needed share >= 0.15 with lower bound >= 0.08; reading 2 needs A
   the frozen denominator includes the 81 fights with none); the share is 17/134 = 12.7% of the fights with estimates
   between 5% and 95% (25/134 = 18.7% counting unresolved as gains at the original counts; bootstrap upper endpoint 25.9%)
   and 13/160 = 8.1% of the lost resource bosses (21/160 = 13.1% counting unresolved; bootstrap upper 19.0%; Sol r2).
-  Neither subgroup governs. The section 7 figure (6.3% [3.5%, 13.0%], from the section 7 table of
+  Neither subgroup is bounded below 15%; the full 367-fight figure governs. The section 7 figure (6.3% [3.5%, 13.0%], from the section 7 table of
   `pooled_summary.txt`) governs; the M3 table's resource row uses 300 bootstrap draws and differs slightly. (Sol result r1
   findings 2 and 8; Opus result r1 findings 2 and 4.)
 - **Scoring vs widening.** With the wide $25 set fixed, picking by clear rate instead of R's one-hand score raises the share
   from 4.4% to 6.3%; widening R's pair set raises it from 3.3% (R set) to 6.3%. On the R set, the two criteria pick a
   different trade at 551 of the 2,875 exits that have 2+ distinct selection-bank clear rates among feasible R-set moves
-  (19%; 4,478 exits have 2+ feasible R-set moves; the raw one-hand pick breaks ties by list order, 40 exits). Before Small, Big and other bosses the share is 0.5%, 1.3% and 2.8%.
+  (19%; 4,478 exits have 2+ feasible R-set moves; the raw one-hand pick breaks ties by list order, 40 exits). Before Small, Big and other bosses the share (wide set, $25) is 0.5%, 1.3% and 2.8%.
   (Sol result r1 finding 1.)
 - **Not shown:** counterfactual validity of the estimate; the hand policy is simpler than LH, with no lookahead (the two
   were not compared on identical rounds); consumables, packs, rerolls, vouchers and multiple moves per exit were not
