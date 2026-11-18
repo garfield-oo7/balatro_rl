@@ -684,3 +684,544 @@ class Tracker:
 
     def row_fields(self) -> dict[str, Any]:
         return {**{f"rao_{k}": v for k, v in self.counts.items()}, "rao_seconds": round(self.seconds, 4)}
+
+
+# ================================================================================================ shop22 rule RB
+# notes/decisions/rust_port/shop22_plan.md section 3 (frozen 18 Nov 2026; Sol plan r1-r3, sections 12 and 12b). RB is
+# R with one switch, the blind each board is scored against: B = round_resets.blind_choices.Boss at the exit. Everything
+# above (R, `evaluate`, `Estimator`, `fire`, `Tracker`, `config`) is unchanged; RB's code is added beside it.
+#
+# **Board builder** (`boss_spec`, `apply_boss`; production never steps SelectBlind). Per board (the current one and
+# every post-trade board, each from its own base): a board holding a non-debuffed Chicot disables B (`disabled`), and
+# a disabled boss gives R's neutral board (no record, no flags, no size change). Else `active`: the blind record the
+# engine holds for B at the first decision of B's round (`boss_record`: key, boss, disabled False, chips at the ante,
+# mult, dollars, prepped False, triggered False, empty Eye / Mouth history, Water's discards_sub, Needle's hands_sub;
+# the frozen table `BOSS_TABLE`); each pool card's debuff flag by B's rule (`boss_flag`: Head / Goad / Club / Window by
+# the engine's `is_suit(suit, bypass_debuff=true, flush_calc=false, smeared)`, Plant by `is_face(true, pareidolia)`,
+# Pillar by the public `ability.played_this_ante`); hand size = the base's own `game.hand_size` minus 1 for Manacle.
+# The round counters stay R's neutral ones (ShopBoard); `preview_play` applies Flint, Psychic, Arm, Ox, Hook and Tooth
+# itself on the board's NOPEEK RNG. Pads (ShopBoard's inert deck fillers) are not pool cards: no flag.
+#
+# **Pool** (`BossEstimator`): R's scrubbed pool and R's index draws; under an active Pillar the pool is re-sorted,
+# stably, by (public_key, played_this_ante), the sort ids reassigned as R does and the pad template taken from it.
+#
+# **One firing** (`evaluate_rb`): R's gates and pairs; then the schedule of section 3: both current boards (RB's and
+# the shadow R's, each its own estimator) are attempted; if either fails the firing is tainted and stops (no
+# pre-flight, no swap). Else every eligible pair gets one shared pre-flight and, after a good one, both scorers attempt
+# the replacement board independently. RB executes its best passing pair (R's decision rule); the shadow's decision is
+# recorded beside it. Divergent = RB's executed outcome differs from the shadow's (`rb_only`, `r_only`, `other_pair`,
+# pairs by (held sort id, offer sort id)); a tainted firing is never divergent.
+RB_VERSION = 1
+#: the 23 non-showdown bosses (the bosses of Antes 4-6) from the pinned engine's blind table
+#: (crates/jackdaw-data/src/generated.rs at cb107f4d): key -> (name, mult, dollars, debuff rule)
+BOSS_TABLE: dict[str, tuple[str, float, float, tuple | None]] = {
+    "bl_hook": ("The Hook", 2.0, 5.0, None), "bl_ox": ("The Ox", 2.0, 5.0, None),
+    "bl_house": ("The House", 2.0, 5.0, None), "bl_wall": ("The Wall", 4.0, 5.0, None),
+    "bl_wheel": ("The Wheel", 2.0, 5.0, None), "bl_arm": ("The Arm", 2.0, 5.0, None),
+    "bl_club": ("The Club", 2.0, 5.0, ("suit", "Clubs")), "bl_fish": ("The Fish", 2.0, 5.0, None),
+    "bl_psychic": ("The Psychic", 2.0, 5.0, None), "bl_goad": ("The Goad", 2.0, 5.0, ("suit", "Spades")),
+    "bl_water": ("The Water", 2.0, 5.0, None), "bl_window": ("The Window", 2.0, 5.0, ("suit", "Diamonds")),
+    "bl_manacle": ("The Manacle", 2.0, 5.0, None), "bl_eye": ("The Eye", 2.0, 5.0, None),
+    "bl_mouth": ("The Mouth", 2.0, 5.0, None), "bl_plant": ("The Plant", 2.0, 5.0, ("face",)),
+    "bl_serpent": ("The Serpent", 2.0, 5.0, None), "bl_pillar": ("The Pillar", 2.0, 5.0, ("pillar",)),
+    "bl_needle": ("The Needle", 1.0, 5.0, None), "bl_head": ("The Head", 2.0, 5.0, ("suit", "Hearts")),
+    "bl_tooth": ("The Tooth", 2.0, 5.0, None), "bl_flint": ("The Flint", 2.0, 5.0, None),
+    "bl_mark": ("The Mark", 2.0, 5.0, None)}
+#: bosses that change no round-start one-hand score under R's neutral counters (plan section 3, test 3)
+NEUTRAL_BOSSES = ("bl_water", "bl_needle", "bl_wall", "bl_house", "bl_fish", "bl_wheel", "bl_mark", "bl_mouth", "bl_eye",
+                  "bl_serpent")
+RED_SUITS = ("Hearts", "Diamonds")
+#: RB's swap steps carry R's rule label in the event stream, so a swap both arms make gives equal events (the prefix
+#: check compares the first `events_before` events exactly)
+RULE_LABEL = "RAO"
+#: tests only (the null control, plan test 1): False gives R's neutral board for every B. rust_shop_panel refuses to
+#: play an RB arm unless it is True.
+RB_BUILDER = True
+
+RB_OUTCOMES = ("free_slot", "no_offer", "hidden", "stone", "current_fail", "shadow_current_fail", "no_pass", "swap")
+#: the shadow's outcome: R's outcomes; `scorer_fail` when a shadow replacement board failed (a failed shadow is never
+#: recorded as a plain "none"); `not_reached` when RB's current board failed and the firing stopped before the shadow
+#: decided (its current board was still attempted). `shadow_decision` is R's own decision at the firing (what the RAO
+#: arm's R does at the same state, a failed pair skipped as R skips it); '' when not reached.
+SHADOW_OUTCOMES = (*OUTCOMES, "scorer_fail", "not_reached")
+DIVERGENCE = ("rb_only", "r_only", "other_pair")
+ATTEMPTS = ("rb_current_attempts", "shadow_current_attempts", "preflight_attempts", "rb_scorer_attempts",
+            "shadow_scorer_attempts")
+FAILURES = ("current_fail", "shadow_current_fail", "preflight_fail", "scorer_fail", "shadow_scorer_fail")
+RB_PAIR_COUNTS = ("pairs_legal", *(f"inel_{r}" for r in REASONS), "preflight_ok", "degenerate", "passing",
+                  "shadow_degenerate", "shadow_passing")
+RB_LOG_COLUMNS = ("seed", "ante", "visit", "step", "blinds_done", "events_before", "dollars", "n_jokers", "slots",
+                  "n_offers", "boss", "boss_active", "boss_disabled", "pillar_pool", "boss_changed", "boss_met",
+                  "outcome", "shadow_outcome", "shadow_decision", "divergence", "raw_divergence", "tainted", *ATTEMPTS,
+                  *FAILURES,
+                  *RB_PAIR_COUNTS, "best_passes", "sell_key", "sell_index", "sell_sid", "buy_key", "buy_slot", "buy_sid",
+                  "cost", "sell_value", "a", "mean_old", "mean_new", "r", "lb", "wins", "shadow_sell_key",
+                  "shadow_sell_sid", "shadow_buy_key", "shadow_buy_sid", "shadow_mean_old", "shadow_mean_new",
+                  "shadow_r", "shadow_lb", "seconds", "sale_action", "sale_hash", "buy_action", "buy_hash")
+
+
+def boss_table_digest() -> str:
+    return hashlib.sha256(json.dumps({k: list(v[:3]) + [list(v[3]) if v[3] else None] for k, v in BOSS_TABLE.items()},
+                                     sort_keys=True).encode()).hexdigest()
+
+
+def rb_config(cfg: Config = CONFIG) -> dict[str, Any]:
+    """RB's identity block: R's config (its digest included) plus the boss-rule table and the builder's contract."""
+    body = {"version": RB_VERSION, "r": config(cfg), "boss_table": {k: [v[0], v[1], v[2], list(v[3]) if v[3] else None]
+                                                                    for k, v in BOSS_TABLE.items()},
+            "boss_table_sha256": boss_table_digest(), "neutral_bosses": list(NEUTRAL_BOSSES),
+            "boss": "round_resets.blind_choices.Boss at the exit",
+            "disabled": "a non-debuffed j_chicot on the board: R's neutral board",
+            "record": "first-decision record: key, boss True, disabled False, chips at the ante, mult, dollars, prepped "
+                      "False, triggered False, empty eye_hands / mouth_hand, Water discards_sub, Needle hands_sub",
+            "flags": "suit bosses: is_suit(bypass_debuff, not flush_calc, smeared); Plant: is_face(true, pareidolia); "
+                     "Pillar: ability.played_this_ante; pool cards only",
+            "hand_size": "the base's own game.hand_size, minus 1 for an active Manacle",
+            "pillar_pool": "active Pillar: R's pool stably re-sorted by (public_key, played_this_ante), sort ids "
+                           "reassigned, pad from it",
+            "schedule": "both current boards, then one shared pre-flight per pair, both replacement scorers",
+            "shadow": "R's decision at the same firing, own estimator, same samples and pre-flights",
+            "rule_label": RULE_LABEL, "outcomes": list(RB_OUTCOMES), "shadow_outcomes": list(SHADOW_OUTCOMES),
+            "divergence": list(DIVERGENCE), "owner": "Round 23, shop22_plan.md section 3, Sol plan r1-r3"}
+    body["digest"] = hashlib.sha256(json.dumps(body, sort_keys=True).encode()).hexdigest()
+    return body
+
+
+def boss_of(d: dict[str, Any]) -> str:
+    """B: the boss named at the exit (round_resets.blind_choices.Boss)."""
+    return str(d["round_resets"]["blind_choices"]["Boss"])
+
+
+def _held(base: dict[str, Any], jokers: list[dict[str, Any]] | None, center: str) -> bool:
+    """The engine's `has_joker_center`: a non-debuffed card with that center in the jokers or the consumables."""
+    jk = base["areas"]["jokers"] if jokers is None else jokers
+    return any(str(c.get("center")) == center and not c.get("debuff") for c in
+               [*jk, *(base["areas"].get("consumables") or [])])
+
+
+@dataclass(frozen=True)
+class BossSpec:
+    """RB's view of one board: B, whether it is active, the record, the flag rule and the size change."""
+    key: str
+    active: bool
+    disabled: bool
+    record: dict | None = None
+    rule: tuple | None = None
+    smeared: bool = False
+    pareidolia: bool = False
+    size_delta: int = 0
+
+
+def boss_record(key: str, base: dict[str, Any]) -> dict[str, Any]:
+    """The record the engine holds for an active B at the first decision of B's round (blind.rs set_blind; prepped is
+    cleared by the first draw)."""
+    if key not in BOSS_TABLE:
+        raise ValueError(f"RB: no boss-table entry for {key!r}")
+    _, mult, dollars, _ = BOSS_TABLE[key]
+    rr = base["round_resets"]
+    nbr = ((base.get("modifiers") or {}).get("no_blind_reward") or {})
+    rec = {"key": key, "chips": float(rs3.blind_chips(key, rr["ante"], rs3._scaling(base), rs3._ante_scaling(base))),   # noqa: SLF001
+           "mult": mult, "dollars": 0.0 if isinstance(nbr, dict) and nbr.get("Boss") else dollars, "boss": True,
+           "disabled": False, "triggered": False, "prepped": False, "eye_hands": [], "mouth_hand": None,
+           "discards_sub": None, "hands_sub": None}
+    if key == "bl_water":                    # new_round_body: discards_left = max(round_resets + round_bonus, 0)
+        rb = base.get("round_bonus") or {}
+        rec["discards_sub"] = max(rr["discards"] + rb.get("discards", 0), 0)
+    elif key == "bl_needle":
+        rec["hands_sub"] = rr["hands"] - 1
+    return rec
+
+
+def boss_spec(key: str, base: dict[str, Any], jokers: list[dict[str, Any]] | None = None) -> BossSpec:
+    """RB's spec for a board of `base` with `jokers` (default the base's). Raises on an unknown B."""
+    if key not in BOSS_TABLE:
+        raise ValueError(f"RB: no boss-table entry for {key!r}")
+    if _held(base, jokers, "j_chicot"):
+        return BossSpec(key, active=False, disabled=True)
+    return BossSpec(key, active=True, disabled=False, record=boss_record(key, base), rule=BOSS_TABLE[key][3],
+                    smeared=_held(base, jokers, "j_smeared"), pareidolia=_held(base, jokers, "j_pareidolia"),
+                    size_delta=-1 if key == "bl_manacle" else 0)
+
+
+NEUTRAL_SPEC = BossSpec("", active=False, disabled=False)
+
+
+def _is_stone(c: dict) -> bool:
+    return str(c.get("center")) == "m_stone"
+
+
+def is_suit_boss(c: dict, suit: str, smeared: bool) -> bool:
+    """card.rs `is_suit(suit, bypass_debuff=true, flush_calc=false, smeared) == Some(true)` on a card dict."""
+    b = c.get("base")
+    if not b:
+        return False
+    if _is_stone(c):
+        return False
+    if str(c.get("center")) == "m_wild":
+        return True
+    if smeared and (b["suit"] in RED_SUITS) == (suit in RED_SUITS):
+        return True
+    return b["suit"] == suit
+
+
+def is_face_boss(c: dict, pareidolia: bool) -> bool:
+    """card.rs `is_face(from_boss=true, pareidolia)`: get_id in 11..13 (a Stone has none unless vampired), or
+    Pareidolia."""
+    if pareidolia:
+        return True
+    if _is_stone(c) and not c.get("vampired"):
+        return False
+    b = c.get("base")
+    return bool(b) and 11 <= int(b["id"]) <= 13
+
+
+def boss_flag(c: dict, spec: BossSpec) -> bool:
+    """The debuff flag B's rule gives card `c` (blind.rs debuff_card_at); False when inactive or ruleless."""
+    if not spec.active or spec.rule is None:
+        return False
+    kind = spec.rule[0]
+    if kind == "suit":
+        return is_suit_boss(c, spec.rule[1], spec.smeared)
+    if kind == "face":
+        return is_face_boss(c, spec.pareidolia)
+    if kind == "pillar":
+        return bool((c.get("ability") or {}).get("played_this_ante"))
+    raise ValueError(f"RB: unknown debuff rule {spec.rule!r}")
+
+
+def apply_boss(board: dict[str, Any], spec: BossSpec, n_pads: int = 0) -> None:
+    """Write an active spec on a ShopBoard board dict (its own fresh dict): the record, and the flags on the hand and
+    the deck's pool cards (the last `n_pads` deck cards are pads, left alone). The size is the caller's."""
+    if not spec.active:
+        return
+    board["blind"] = dict(spec.record)
+    areas = board["areas"]
+    deck = list(areas["deck"])
+    k = len(deck) - int(n_pads)
+    board["areas"] = dict(areas, hand=[dict(c, debuff=boss_flag(c, spec)) for c in areas["hand"]],
+                          deck=[dict(c, debuff=boss_flag(c, spec)) for c in deck[:k]] + deck[k:])
+
+
+def pillar_pool(pool: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """R's pool re-sorted, stably, by (public_key, played_this_ante), the sort ids reassigned in order (plan section 3
+    item 5)."""
+    sids = sorted(int(c["sort_id"]) for c in pool)
+    out = [dict(c) for c in sorted(pool, key=lambda c: (pv.public_key(c),
+                                                       bool((c.get("ability") or {}).get("played_this_ante"))))]
+    for c, s in zip(out, sids):
+        c["sort_id"] = s
+    return out
+
+
+class BossEstimator(Estimator):
+    """RB's board scorer for one firing: R's estimator (pool, index draws, seeds) with the boss builder; under an
+    active Pillar its own re-sorted pool. Never shares a combos cache with the shadow's Estimator."""
+
+    def __init__(self, d: dict[str, Any], deal: int, visit: int, samples: int = CONFIG.samples,
+                 builder: bool | None = None) -> None:
+        super().__init__(d, deal, visit, samples)
+        self.builder = RB_BUILDER if builder is None else bool(builder)
+        self.boss = boss_of(d)
+        self.current = self.spec(d, list(d["areas"]["jokers"]))
+        self.pillar = bool(self.current.active and self.boss == "bl_pillar")
+        if self.pillar:
+            self.pool = pillar_pool(self.pool)
+            self.pad = pad_template(self.pool)
+            if self.pad is None:
+                raise CurrentFail("no non-Stone card for the pad template")
+
+    def spec(self, base: dict[str, Any], jokers: list[dict[str, Any]]) -> BossSpec:
+        return boss_spec(self.boss, base, jokers) if self.builder else NEUTRAL_SPEC
+
+    def board_size(self, base: dict[str, Any], spec: BossSpec) -> int:
+        return max(1, min(int(base["game"]["hand_size"]) + spec.size_delta, self.max_size))
+
+    def scores(self, base: dict[str, Any]) -> np.ndarray:
+        bad = invariant_failures(base)
+        if bad:
+            raise ScorerFail("base: " + "; ".join(bad))
+        jokers, _ = ao_order(base)
+        spec = self.spec(base, jokers)
+        if bool(spec.active and self.boss == "bl_pillar") != self.pillar:
+            raise ScorerFail("Pillar's activity differs from the current board's (its pool would differ)")
+        sb = self.shop_board(base)
+        size = self.board_size(base, spec)
+        hands, normal = base["hands"], base["game"]["probabilities_normal"]
+        control = None
+        if spec.active:
+            def control(bd, ctx, _s=spec):
+                apply_boss(bd, _s, ctx["pads"])
+        out = np.empty(len(self.draws))
+        for k, draw in enumerate(self.draws):
+            out[k] = sb.best(draw[:size], self.combos(k, size), jokers, hands, size, normal,
+                             f"NOPEEK{self.seed_base + k}", control)
+        self.boards += 1
+        if not np.all(np.isfinite(out)):
+            raise ScorerFail("non-finite board score")
+        return out
+
+
+def _pair_stats(p: dict, new, old: np.ndarray, m_old: float, cfg: Config) -> dict:
+    """R's per-pair statistics (as `evaluate`): raises ScorerFail on a malformed or non-finite value; status
+    `degenerate` for a finite mean(old) <= 0, else `pass` / `fail`."""
+    new = np.asarray(new, dtype=float)
+    if new.shape != old.shape:
+        raise ScorerFail("malformed replacement scores")
+    dk = new - old
+    m_new, m_d, sd = float(new.mean()), float(dk.mean()), float(dk.std(ddof=1))
+    if not np.all(np.isfinite(new)) or not _finite(m_new, m_d, sd):
+        raise ScorerFail("non-finite replacement score or statistic")
+    out = {"new": new, "mean_new": m_new, "mean_old": m_old, "wins": int((dk > 0).sum())}
+    if m_old <= 0:
+        return {**out, "status": "degenerate", "passes": False}
+    r = m_new / m_old - 1.0
+    lb = m_d - cfg.z * sd / math.sqrt(len(dk))
+    if not _finite(r, lb):
+        raise ScorerFail("non-finite r or lower bound")
+    passes = bool(r >= cfg.margin and lb > 0 and p["a"] >= cfg.reserve)
+    return {**out, "r": r, "lb": lb, "passes": passes, "status": "pass" if passes else "fail"}
+
+
+def _rank(p: dict):
+    return (-p["mean_new"], -p["lb"], p["i"], p["slot"])
+
+
+def _decide(pairs: list[dict], side: str) -> tuple[dict | None, dict | None]:
+    """(the executed pair, the best pair for the log) of one scorer, R's rule: the passing pair with the highest
+    mean(new), then lb, lower i, lower slot; no passing pair: none executed, the best scored pair logged."""
+    scored = [{**p, **p[side]} for p in pairs if (p.get(side) or {}).get("status") in ("pass", "fail")]
+    passing = sorted((p for p in scored if p["passes"]), key=_rank)
+    best = passing[0] if passing else (sorted(scored, key=_rank)[0] if scored else None)
+    return (passing[0] if passing else None), best
+
+
+def _check_current(old, cfg: Config) -> np.ndarray:
+    old = np.asarray(old, dtype=float)
+    if old.shape != (cfg.samples,) or not np.all(np.isfinite(old)) or not math.isfinite(float(old.mean())):
+        raise CurrentFail("non-finite or malformed current-board scores")
+    return old
+
+
+def divergence_of(rb_choice: dict | None, sh_choice: dict | None) -> str:
+    """'' (same outcome), `rb_only`, `r_only` or `other_pair`; pairs by (held sort id, offer sort id)."""
+    if rb_choice is None and sh_choice is None:
+        return ""
+    if sh_choice is None:
+        return "rb_only"
+    if rb_choice is None:
+        return "r_only"
+    same = (rb_choice["sell_sid"], rb_choice["buy_sid"]) == (sh_choice["sell_sid"], sh_choice["buy_sid"])
+    return "" if same else "other_pair"
+
+
+def evaluate_rb(d: dict[str, Any], *, sellable, hidden: bool, owns_stone: bool, deal: int, visit: int,
+                cfg: Config | None = None, isolation: Callable[[], Any] | None = None,
+                rb_scorer: Callable[[Estimator, dict], np.ndarray] | None = None,
+                shadow_scorer: Callable[[Estimator, dict], np.ndarray] | None = None,
+                pre: Callable[[dict, int, int, int], dict] | None = None, builder: bool | None = None) -> Firing:
+    """RB's decision and the shadow R's on snapshot `d` (no live step; module section shop22). `rb_scorer` /
+    `shadow_scorer` / `pre` replace the scorers and the pre-flight (tests: forced failures). `rec.choice` is RB's
+    executed pair; `rec.shadow` the shadow's (None: no swap)."""
+    cfg = ACTIVE if cfg is None else cfg
+    rb_scorer = rb_scorer or (lambda est, base: est.scores(base))
+    shadow_scorer = shadow_scorer or (lambda est, base: est.scores(base))
+    pre = pre or preflight
+    g, areas = d["game"], d["areas"]
+    jokers = list(areas["jokers"])
+    slots = int(g.get("joker_slots", 5))
+    offers = [(k, c) for k, c in enumerate(areas["shop_jokers"]) if is_joker_offer(c)]
+    rec = Firing()
+    rec.shadow = None
+    rec.rb_estimator = rec.shadow_estimator = None
+    row = {k: "" for k in RB_LOG_COLUMNS}
+    row.update(seed=int(deal), ante=int(d["round_resets"]["ante"]), visit=int(visit), dollars=int(g["dollars"]),
+               n_jokers=len(jokers), slots=slots, n_offers=len(offers), boss=str(d["round_resets"]["blind_choices"].get(
+                   "Boss", "")), boss_active=0, boss_disabled=0, pillar_pool=0, boss_changed=0, tainted=0,
+               best_passes=0, **{k: 0 for k in (*ATTEMPTS, *FAILURES, *RB_PAIR_COUNTS)})
+    rec.row = row
+    if len(jokers) < slots:
+        rec.outcome = "free_slot"
+    elif not offers:
+        rec.outcome = "no_offer"
+    elif hidden:
+        rec.outcome = "hidden"
+    elif owns_stone and any(key_of(j) in pv.STONE_SUPPRESS for j in jokers):
+        rec.outcome = "stone"
+    if rec.outcome:
+        row["outcome"] = row["shadow_outcome"] = row["shadow_decision"] = rec.outcome
+        return rec
+    eligible = []
+    for i in sorted(int(x) for x in sellable):
+        for k, c in offers:
+            if ohr.is_negative(c):
+                continue
+            row["pairs_legal"] += 1
+            why = ineligible(d, i, c, owns_stone, cfg)
+            if why:
+                row[f"inel_{why}"] += 1
+                continue
+            sv, cost = sell_value(jokers[i]), cost_of(c)
+            eligible.append({"i": i, "slot": k, "sell_key": key_of(jokers[i]), "sell_sid": int(jokers[i]["sort_id"]),
+                             "buy_key": key_of(c), "buy_sid": int(c["sort_id"]), "cost": cost, "sell_value": sv,
+                             "a": int(g["dollars"]) + sv - cost})
+    if not eligible:
+        rec.outcome = row["outcome"] = row["shadow_outcome"] = row["shadow_decision"] = "no_pass"
+        return rec
+    # both current boards are attempted (section 3 schedule)
+    row["rb_current_attempts"] = 1
+    old_rb = est_rb = None
+    try:
+        est_rb = BossEstimator(d, deal, visit, cfg.samples, builder)
+        row.update(boss_active=int(est_rb.current.active), boss_disabled=int(est_rb.current.disabled),
+                   pillar_pool=int(est_rb.pillar))
+        old_rb = _check_current(rb_scorer(est_rb, d), cfg)
+    except Exception:  # noqa: BLE001 (RB's current board failed: counted, the firing stops)
+        row["current_fail"] = 1
+    row["shadow_current_attempts"] = 1
+    old_sh = est_sh = None
+    try:
+        est_sh = Estimator(d, deal, visit, cfg.samples)
+        old_sh = _check_current(shadow_scorer(est_sh, d), cfg)
+    except Exception:  # noqa: BLE001 (the shadow's current board failed: counted, the firing stops)
+        row["shadow_current_fail"] = 1
+    rec.rb_estimator, rec.shadow_estimator = est_rb, est_sh
+    if row["current_fail"] or row["shadow_current_fail"]:
+        row["tainted"] = 1
+        rec.outcome = row["outcome"] = "current_fail" if row["current_fail"] else "shadow_current_fail"
+        row["shadow_outcome"] = "current_fail" if row["shadow_current_fail"] else "not_reached"
+        row["shadow_decision"] = "current_fail" if row["shadow_current_fail"] else ""
+        return rec
+    rec.old, rec.shadow_old = old_rb, old_sh
+    changed = not np.array_equal(old_rb, old_sh)
+    m_rb, m_sh = float(old_rb.mean()), float(old_sh.mean())
+    for p in eligible:
+        row["preflight_attempts"] += 1
+        iso = isolation() if isolation is not None else None
+        try:
+            post = pre(d, p["i"], p["buy_sid"], p["a"])
+        except Exception:  # noqa: BLE001 (a refused or wrong throwaway trade, counted once for both scorers)
+            post = None
+        if isolation is not None:
+            assert isolation() == iso, f"RB: a pre-flight changed the live game or a generator (deal {deal}, visit {visit})"
+        p["post"] = post
+        rec.pairs.append(p)
+        if post is None:
+            row["preflight_fail"] += 1
+            p["status"] = "preflight_fail"
+            continue
+        row["preflight_ok"] += 1
+        p["status"] = "scored"
+        row["rb_scorer_attempts"] += 1
+        try:
+            p["rb"] = _pair_stats(p, rb_scorer(est_rb, post), old_rb, m_rb, cfg)
+        except Exception:  # noqa: BLE001 (RB's replacement board failed, counted; the shadow still scores)
+            row["scorer_fail"] += 1
+            p["rb"] = {"status": "scorer_fail"}
+        row["shadow_scorer_attempts"] += 1
+        try:
+            p["sh"] = _pair_stats(p, shadow_scorer(est_sh, post), old_sh, m_sh, cfg)
+        except Exception:  # noqa: BLE001 (the shadow's replacement board failed, counted; never a "none")
+            row["shadow_scorer_fail"] += 1
+            p["sh"] = {"status": "scorer_fail"}
+        for side, deg, pas in (("rb", "degenerate", "passing"), ("sh", "shadow_degenerate", "shadow_passing")):
+            row[deg] += int(p[side]["status"] == "degenerate")
+            row[pas] += int(p[side]["status"] == "pass")
+        if "new" in p["rb"] and "new" in p["sh"] and not np.array_equal(p["rb"]["new"], p["sh"]["new"]):
+            changed = True
+    row["boss_changed"] = int(changed)
+    row["tainted"] = int(any(row[k] for k in FAILURES))          # the shared pre-flight's failure taints it too
+    choice, best = _decide(rec.pairs, "rb")
+    sh_choice, sh_best = _decide(rec.pairs, "sh")
+    if best is not None:
+        row.update(best_passes=int(best["passes"]), sell_key=best["sell_key"], sell_index=best["i"],
+                   sell_sid=best["sell_sid"], buy_key=best["buy_key"], buy_slot=best["slot"], buy_sid=best["buy_sid"],
+                   cost=best["cost"], sell_value=best["sell_value"], a=best["a"], mean_old=round(m_rb, 6),
+                   mean_new=round(best["mean_new"], 6), r=float(best["r"]), lb=float(best["lb"]), wins=best["wins"])
+    if sh_best is not None:
+        row.update(shadow_mean_old=round(m_sh, 6), shadow_mean_new=round(sh_best["mean_new"], 6),
+                   shadow_r=float(sh_best["r"]), shadow_lb=float(sh_best["lb"]))
+    if sh_choice is not None:
+        row.update(shadow_sell_key=sh_choice["sell_key"], shadow_sell_sid=sh_choice["sell_sid"],
+                   shadow_buy_key=sh_choice["buy_key"], shadow_buy_sid=sh_choice["buy_sid"])
+    rec.choice, rec.shadow = choice, sh_choice
+    rec.outcome = row["outcome"] = "swap" if choice is not None else "no_pass"
+    row["shadow_decision"] = "swap" if sh_choice is not None else "no_pass"
+    row["shadow_outcome"] = "scorer_fail" if row["shadow_scorer_fail"] else row["shadow_decision"]
+    raw = divergence_of(choice, sh_choice)
+    row["raw_divergence"] = raw
+    row["divergence"] = "" if row["tainted"] else raw
+    return rec
+
+
+def fire_rb(env, rw, seed: int, step: int, visit: int, cfg: Config | None = None, on_step: Callable | None = None,
+            events_before: int = -1) -> Firing:
+    """RB's firing at an agent NextRound in scope (as `fire`): scores (read-only, isolation asserted), then executes
+    RB's chosen pair with R's executor. `events_before`: the length of the game's event list at the firing's start
+    (-1: no event list)."""
+    import rust_scripted_shop as rss
+    t0 = time.perf_counter()
+    cfg = ACTIVE if cfg is None else cfg
+    d = rs3.snapshot_of(rw.cache).d
+    table = rw.action_table
+    base = np.asarray(rw.env.action_masks(), dtype=bool)
+    n = len(d["areas"]["jokers"])
+    sellable = [i for i in range(n) if (e := _entry(table, SELL_JOKER, i)) is not None and base[e]]
+    game = rw.cache.game
+    hidden = pv.gate_j(game)
+    stone = pv.owns_stone(game, list(game.hand))
+    iso = rss.isolation_state(rw)
+    rec = evaluate_rb(d, sellable=sellable, hidden=hidden, owns_stone=stone, deal=seed, visit=visit, cfg=cfg,
+                      isolation=lambda: rss.isolation_state(rw))
+    assert rss.isolation_state(rw) == iso, f"RB: scoring changed the live game or a generator (seed {seed}, step {step})"
+    rec.row.update(step=step, blinds_done=ohr.blinds_done(env), events_before=int(events_before))
+    if rec.outcome == "swap":
+        execute(env, rw, rec, seed, step, on_step)
+    rec.row["seconds"] = round(time.perf_counter() - t0, 4)
+    return rec
+
+
+def recorder_blinds(env) -> list[dict] | None:
+    """The BlindRecorder's blind rows in the wrapper stack (None when there is none)."""
+    e = env
+    while e is not None:
+        if type(e).__name__ == "BlindRecorder":
+            return list(e.blinds)
+        e = getattr(e, "env", None)
+    return None
+
+
+class RBTracker(Tracker):
+    """Per-game RB counters (row fields prefixed rb_), the firing log `rb_log` (RB_LOG_COLUMNS) and the retention
+    tracker `rb_track` (as `rao_track`)."""
+
+    COLUMNS = ("firings", "swaps", "steps", *(f"out_{o}" for o in RB_OUTCOMES), "divergent",
+               *(f"div_{t}" for t in DIVERGENCE), "tainted", "boss_changed", *ATTEMPTS, *FAILURES, *RB_PAIR_COUNTS)
+
+    def add(self, rec: Firing) -> None:
+        c, row = self.counts, rec.row
+        c["firings"] += 1
+        c[f"out_{rec.outcome}"] += 1
+        c["steps"] += rec.steps
+        c["swaps"] += int(rec.outcome == "swap" and rec.steps == 2)
+        c["divergent"] += int(bool(row["divergence"]))
+        if row["divergence"]:
+            c[f"div_{row['divergence']}"] += 1
+        c["tainted"] += int(row["tainted"])
+        c["boss_changed"] += int(row["boss_changed"])
+        for k in (*ATTEMPTS, *FAILURES, *RB_PAIR_COUNTS):
+            c[k] += int(row[k])
+        self.seconds += float(row.get("seconds") or 0.0)
+        self.log.append({k: row.get(k, "") for k in RB_LOG_COLUMNS})
+
+    def finish(self, blinds_done: int, blinds: list[dict] | None = None) -> None:
+        """Game end: the tracked swaps' horizon, and each firing's `boss_met`, the key of the first Boss blind entered
+        after it ('' when the game ended first or no recorder rows are given)."""
+        super().finish(blinds_done)
+        for e in self.log:
+            b = int(e["blinds_done"]) if str(e.get("blinds_done", "")).lstrip("-").isdigit() else -1
+            met = next((x for x in (blinds or []) if int(x["blind_no"]) > b and x.get("slot") == "Boss"), None)
+            e["boss_met"] = "" if met is None else str(met.get("blind_key", ""))
+
+    def row_fields(self) -> dict[str, Any]:
+        return {**{(k if k.startswith("rb_") else f"rb_{k}"): v for k, v in self.counts.items()},
+                "rb_seconds": round(self.seconds, 4)}
