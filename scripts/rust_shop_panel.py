@@ -113,8 +113,9 @@ OH_STREAMS = ("oh_log",)                                # shop14 OH only (writte
 OWNER_STREAMS = ("oh_owner_log",)                       # shop16 variant O only (written for oh="O" arms alone)
 RAO_STREAMS = ("rao_log", "rao_track")                  # shop21 R only (written for the rao-flag arms alone)
 RB_STREAMS = ("rb_log", "rb_track")                     # shop22 RB only (written for the rb-flag arms alone)
+RR_STREAMS = ("rr_log", "rr_track")                     # shop25 RR only (written for the rr-flag arms alone)
 STREAMS = ("events", "hand_events", "offers", *RECORDER_STREAMS, *AF_STREAMS, *AO_STREAMS, *LH_STREAMS, *SWAP_STREAMS,
-           *OH_STREAMS, *OWNER_STREAMS, *RAO_STREAMS, *RB_STREAMS)
+           *OH_STREAMS, *OWNER_STREAMS, *RAO_STREAMS, *RB_STREAMS, *RR_STREAMS)
 
 
 def arm_streams(arm: str, flags: dict | None = None) -> tuple[str, ...]:
@@ -125,7 +126,8 @@ def arm_streams(arm: str, flags: dict | None = None) -> tuple[str, ...]:
     return (*RECORDER_STREAMS, *AF_STREAMS, *(AO_STREAMS if rss.ARMS[arm].get("ao") else ()),
             *(LH_STREAMS if rss.ARMS[arm].get("lh") else ()), *(SWAP_STREAMS if (flags or {}).get("shop_swaps") else ()),
             *(OH_STREAMS if rss.ARMS[arm].get("oh") else ()), *(OWNER_STREAMS if owner_arm(arm) else ()),
-            *(RAO_STREAMS if rss.ARMS[arm].get("rao") else ()), *(RB_STREAMS if rss.ARMS[arm].get("rb") else ()))
+            *(RAO_STREAMS if rss.ARMS[arm].get("rao") else ()), *(RB_STREAMS if rss.ARMS[arm].get("rb") else ()),
+            *(RR_STREAMS if rss.ARMS[arm].get("rr") else ()))
 
 
 def owner_arm(arm: str) -> bool:
@@ -247,6 +249,9 @@ def identity(model_path: str, flags: dict, arm: str = "A") -> dict:
     if rss.ARMS[arm].get("rb"):                                          # shop22 RB: R's config + the boss-rule table
         import replacement_rule as rao
         out["rb"] = rao.rb_config()
+    if rss.ARMS[arm].get("rr"):                                          # shop25 RR: R's config + RR's constants
+        import replacement_rule as rao
+        out["rr"] = rao.rr_config()
     return out
 
 
@@ -270,6 +275,11 @@ def run_job(job: tuple, ckpt: str | None = None, tag: str = "", offer_log: bool 
         if rao.ACTIVE != rao.CONFIG or rao.RB_BUILDER is not True:
             raise SystemExit(f"{agent} {arm}: replacement_rule.ACTIVE {rao.ACTIVE} / RB_BUILDER {rao.RB_BUILDER} is "
                              f"not the frozen RB")
+    if rss.ARMS[arm].get("rr"):                         # shop25: RR plays only its frozen configs (test 1 changes them)
+        import replacement_rule as rao
+        if rao.ACTIVE != rao.CONFIG or rao.RR_ACTIVE != rao.RR_CONFIG:
+            raise SystemExit(f"{agent} {arm}: replacement_rule.ACTIVE {rao.ACTIVE} / RR_ACTIVE {rao.RR_ACTIVE} is not "
+                             f"the frozen RR")
     import obs_version as ov
     v2 = flags.get("obs_version", "v1") != "v1"
     if rss.ARMS[arm].get("lh") == 2 and not v2:         # shop09 plan 3: LH v2 runs on obs v2 only (shop11: by flag)
@@ -364,7 +374,7 @@ def merge_chunks(results: list[dict]) -> list[dict]:
     for r in results:
         key = (r["agent"], r["arm"])
         if key not in merged:
-            merged[key] = {**r, "rows": list(r["rows"]), **{k: list(r.get(k, [])) for k in STREAMS if k in r or k not in (*SWAP_STREAMS, *OH_STREAMS, *OWNER_STREAMS, *RAO_STREAMS, *RB_STREAMS)}}
+            merged[key] = {**r, "rows": list(r["rows"]), **{k: list(r.get(k, [])) for k in STREAMS if k in r or k not in (*SWAP_STREAMS, *OH_STREAMS, *OWNER_STREAMS, *RAO_STREAMS, *RB_STREAMS, *RR_STREAMS)}}
         else:
             m = merged[key]
             if m.get("identity") != r.get("identity"):
@@ -437,6 +447,13 @@ def summarize(res: dict) -> dict:
             "rb_games_swapped": sum(1 for r in rows if r.get("rb_swaps", 0) > 0),
             "rb_games_divergent": sum(1 for r in rows if r.get("rb_divergent", 0) > 0)}
            if rss.ARMS[res["arm"]].get("rb") else {}),                      # shop22 RB only
+        **({**{f"rr_{k}": sum(r.get(f"rr_{k}", 0) for r in rows) for k in ("firings", "evaluations", "rerolls", "spend",
+                                                                             "swaps", "swaps_k0", "swaps_rr", "steps",
+                                                                             "current_fails", "preflight_fail",
+                                                                             "scorer_fail")},
+            "rr_games_rerolled": sum(1 for r in rows if r.get("rr_rerolls", 0) > 0),
+            "rr_games_rr_swap": sum(1 for r in rows if r.get("rr_swaps_rr", 0) > 0)}
+           if rss.ARMS[res["arm"]].get("rr") else {}),                      # shop25 RR only
         **{f"score_{k}": sum(r.get(f"score_{k}", 0) for r in rows) for k in rss.SCORE_CHECK},
         **({k: sum(r.get(k, 0) for r in rows) for k in ("exposure_decisions", "exposure_conditions", "exposure_diff_any",
                                                         "exposure_diff_core")}
@@ -514,6 +531,10 @@ def record(results: list[dict], th: dict, entry: str, out: Path | None = None, o
             import replacement_rule as rao
             _write_csv(d / "rb_log.csv", r["rb_log"], rao.RB_LOG_COLUMNS)
             _write_csv(d / "rb_track.csv", r["rb_track"], rao.TRACK_COLUMNS)
+        if rss.ARMS[r["arm"]].get("rr"):                 # shop25: RR's firing log (both row kinds) and retention tracker
+            import replacement_rule as rao
+            _write_csv(d / "rr_log.csv", r["rr_log"], rao.RR_LOG_COLUMNS)
+            _write_csv(d / "rr_track.csv", r["rr_track"], rao.RR_TRACK_COLUMNS)
         if r["identity"]["flags"].get("shop_swaps"):    # shop08: the agent-swap log, shop_swaps agents only
             import shop_swap_rule as ssr
             _write_csv(d / "swaps.csv", r["swap_log"], ssr.SWAP_COLUMNS)
@@ -601,6 +622,9 @@ def main() -> None:
     p.add_argument("--shop22-production", choices=("A", "B"), default=None, help="shop22: allow Stage A's deals "
                    "961100-961249 (arms RAO, RBAO) or Stage B's 962000-962999 (arms LH2RAOa4, LH2RBAOa4), deals inside "
                    "the stage's block only")
+    p.add_argument("--shop25-production", choices=("A", "B"), default=None, help="shop25: allow Stage A's deals "
+                   "963100-963249 (arms RAO, RRAO) or Stage B's 964000-964999 (arms LH2RAOa4, LH2RRAOa4), deals inside "
+                   "the stage's block only")
     args = p.parse_args()
     if args.aov_production:                            # shop19: read by voucher_rule.check_deal in every worker
         import voucher_rule as vr
@@ -623,11 +647,18 @@ def main() -> None:
         if set(args.arms) - set(rss.SHOP22_ARMS[st]) or not (lo <= args.seed_offset and args.seed_offset + args.seeds - 1 <= hi):
             raise SystemExit(f"--shop22-production {st}: arms {rss.SHOP22_ARMS[st]} on deals {lo}-{hi} only")
         os.environ[rss.SHOP22_PRODUCTION_ENV] = st
+    if args.shop25_production:                         # shop25: read by rss.check_shop25_deal in every worker
+        st = args.shop25_production
+        lo, hi = rss.SHOP25_BLOCKS[st]
+        if set(args.arms) - set(rss.SHOP25_ARMS[st]) or not (lo <= args.seed_offset and args.seed_offset + args.seeds - 1 <= hi):
+            raise SystemExit(f"--shop25-production {st}: arms {rss.SHOP25_ARMS[st]} on deals {lo}-{hi} only")
+        os.environ[rss.SHOP25_PRODUCTION_ENV] = st
     for s in range(args.seed_offset, args.seed_offset + args.seeds):   # shop20: refuse the reserved block before any game
         rss.check_shop20_deal(s)
         for arm in args.arms:                          # shop21 / shop22: their reserved blocks, every arm
             rss.check_shop21_deal(s, arm)
             rss.check_shop22_deal(s, arm)
+            rss.check_shop25_deal(s, arm)
     if args.record_from:                               # shop09 freeze r1.1: record an already validated results.json
         if not args.record:
             raise SystemExit("--record-from needs --record")

@@ -113,7 +113,11 @@ ARMS = {"A": dict(scripted=False, money=False), "B": dict(scripted=False, money=
         # shop22 (shop22_plan.md sections 2-3; replacement_rule RB): R scored against the upcoming boss, before AO.
         # RBAO = AO plus RB (Stage A); LH2RBAOa4 = LH2AOa4 plus RB (Stage B). Flag `rb` (never `rao`)
         "RBAO": dict(scripted=False, money=False, ao=True, rb=True),
-        "LH2RBAOa4": dict(scripted=False, money=False, lh=2, ao=True, lh_var=(8, 2, 4, False, 8), rb=True)}
+        "LH2RBAOa4": dict(scripted=False, money=False, lh=2, ao=True, lh_var=(8, 2, 4, False, 8), rb=True),
+        # shop25 (shop25_plan.md sections 2-3; replacement_rule RR): R plus up to 5 score-checked rerolls at the exit,
+        # before AO. RRAO = AO plus RR (Stage A); LH2RRAOa4 = LH2AOa4 plus RR (Stage B). Flag `rr` (never `rao`)
+        "RRAO": dict(scripted=False, money=False, ao=True, rr=True),
+        "LH2RRAOa4": dict(scripted=False, money=False, lh=2, ao=True, lh_var=(8, 2, 4, False, 8), rr=True)}
 
 
 def lh_config(arm: str) -> dict[str, Any]:
@@ -213,6 +217,39 @@ def check_shop22_deal(seed: int, arm: str | None = None) -> None:
                                  f"--shop22-production may play it")
     if arm is not None and arm not in SHOP22_ARMS[st]:
         raise Shop22ReservedDeal(f"deal {seed} (shop22 Stage {st}) is for arms {SHOP22_ARMS[st]} only, not {arm}")
+
+
+# shop25 (shop25_plan.md sections 4, 5, 8 and 9): Stage A's block 963100-963249 (arms RAO and RRAO) and Stage B's block
+# 964000-964999 (arms LH2RAOa4 and LH2RRAOa4) are reserved for the production runs. Any arm on any of their deals is
+# refused unless SHOP25_PRODUCTION_ENV names the deal's stage and the arm is one of that stage's; only
+# `rust_shop_panel.py --shop25-production` sets it. Smoke, identity and test deals (963000-963059) need no flag.
+SHOP25_BLOCKS = {"A": (963100, 963249), "B": (964000, 964999)}
+SHOP25_ARMS = {"A": ("RAO", "RRAO"), "B": ("LH2RAOa4", "LH2RRAOa4")}
+SHOP25_PRODUCTION_ENV = "SHOP25_PRODUCTION"
+
+
+class Shop25ReservedDeal(SystemExit):
+    """A shop25 reserved deal requested without the production flag, or by another arm."""
+
+
+def shop25_stage(seed: int) -> str | None:
+    """'A' or 'B' when the deal is in a shop25 reserved block, else None."""
+    return next((st for st, (lo, hi) in SHOP25_BLOCKS.items() if lo <= int(seed) <= hi), None)
+
+
+def check_shop25_deal(seed: int, arm: str | None = None) -> None:
+    """Every arm, every game (ShopController.start) and the panel's pre-check: refuse a shop25 reserved deal unless the
+    production flag set the environment to its stage and the arm (when given) is one of that stage's arms."""
+    import os
+    st = shop25_stage(seed)
+    if st is None:
+        return
+    lo, hi = SHOP25_BLOCKS[st]
+    if os.environ.get(SHOP25_PRODUCTION_ENV) != st:
+        raise Shop25ReservedDeal(f"deal {seed} is reserved for shop25 Stage {st} ({lo}-{hi}); only rust_shop_panel.py "
+                                 f"--shop25-production may play it")
+    if arm is not None and arm not in SHOP25_ARMS[st]:
+        raise Shop25ReservedDeal(f"deal {seed} (shop25 Stage {st}) is for arms {SHOP25_ARMS[st]} only, not {arm}")
 
 
 LHK_CONFIG ={"version": 1, "play": "LH's exact slot",
@@ -685,6 +722,8 @@ class ShopController:
         self.rao_tracker = rao.Tracker()               # shop21: R counters, firing log and retention per game
         self.rb = ARMS[arm].get("rb", False)            # shop22 RB (absent: the old path)
         self.rb_tracker = rao.RBTracker()              # shop22: RB counters, firing log and retention per game
+        self.rr = ARMS[arm].get("rr", False)            # shop25 RR (absent: the old path)
+        self.rr_tracker = rao.RRTracker()              # shop25: RR counters, firing log and retention per game
         self.rule_visits = sr.VisitCounter()           # shop05: k (AM) or r (AR) per shop visit
         self.last_bound = False
         self.rule_counts: dict[str, int] = {}
@@ -710,6 +749,7 @@ class ShopController:
         check_shop20_deal(seed)                        # shop20: the reserved block, every arm
         check_shop21_deal(seed, self.arm)              # shop21: the reserved blocks, every arm
         check_shop22_deal(seed, self.arm)              # shop22: the reserved blocks, every arm
+        check_shop25_deal(seed, self.arm)              # shop25: the reserved blocks, every arm
         if self.aov:                                  # shop19: reserved blocks only with the production flag
             vr.check_deal(seed)
         self.episode_seed = seed
@@ -1426,7 +1466,9 @@ def _play_seed(env, model, ctrl: ShopController, seed: int, events: list | None 
                     decisions.append((_st[0], phase, None, "RAO"))
                 ctrl.record_action(s, phase, fa_r, "RAO")
                 _st[0] += 1
+            r_ev0, r_h0 = -1 if events is None else len(events), rw.cache.game.state_hash()   # shop25 boundary
             r_fired = rao.fire(env, rw, seed, steps, len(ctrl.visits), on_step=rao_step)
+            r_fired.row.update(events_before=r_ev0, hash_before=r_h0)   # logging only (shop25 plan section 3)
             ctrl.rao_tracker.add(r_fired)
             steps += r_fired.steps
             if trace is not None:
@@ -1454,6 +1496,31 @@ def _play_seed(env, model, ctrl: ShopController, seed: int, events: list | None 
                 trace += [(None, sa, h) for sa, h in b_fired.trace]
             if b_fired.steps:                            # NextRound re-resolved from the final table, no policy call
                 ctrl.rb_tracker.swapped(b_fired, ohr.blinds_done(env))
+                table = rw.action_table
+                snap = rs3.snapshot_of(rw.cache)
+                a = jor.next_round_index(table, env.action_masks())
+        if ctrl.rr and decision is None and snap is not None and int(a) < len(table) \
+                and int(table[int(a)].action_type) == NEXT_ROUND and rao.in_scope(phase, snap.d):   # shop25 RR, before AO
+
+            def rr_step(s, fa_r, _st=[steps]):           # swaps under R's label (visit stats as R); rerolls under "RR",
+                rr_reroll = int(fa_r.action_type) == rao.REROLL   # kept out of the visit stats (plan section 3, Logs)
+                label = rao.RR_LABEL if rr_reroll else rao.RULE_LABEL
+                if events is not None:
+                    events.append(event(s, phase, fa_r, seed, label))
+                if decisions is not None:
+                    decisions.append((_st[0], phase, None, label))
+                if not rr_reroll:
+                    ctrl.record_action(s, phase, fa_r, label)
+                _st[0] += 1
+            q_fired = rao.fire_rr(env, rw, seed, steps, len(ctrl.visits), on_step=rr_step,
+                                  events_before=-1 if events is None else len(events))
+            ctrl.rr_tracker.add(q_fired)
+            steps += q_fired.steps
+            if trace is not None:
+                trace += [(None, sa, h) for sa, h in q_fired.trace]
+            if q_fired.swap is not None:                 # retention only for an executed swap (plan section 3 step 7)
+                ctrl.rr_tracker.swapped_rr(q_fired, ohr.blinds_done(env))
+            if q_fired.steps:                            # NextRound re-resolved from the final table, no policy call
                 table = rw.action_table
                 snap = rs3.snapshot_of(rw.cache)
                 a = jor.next_round_index(table, env.action_masks())
@@ -1520,11 +1587,16 @@ def _play_seed(env, model, ctrl: ShopController, seed: int, events: list | None 
         rb_watch = ctrl.rb and fa is not None and ctrl.rb_tracker.watching()
         if rb_watch:                                     # shop22: the same retention tracking for RB's buys
             ctrl.rb_tracker.before_step(phase, fa, rw.cache.game, len(ctrl.visits), steps, ohr.blinds_done(env))
+        rr_watch = ctrl.rr and fa is not None and ctrl.rr_tracker.watching()
+        if rr_watch:                                     # shop25: the same retention tracking for RR's buys
+            ctrl.rr_tracker.before_step(phase, fa, rw.cache.game, len(ctrl.visits), steps, ohr.blinds_done(env))
         obs, _, term, trunc, info = env.step(int(a))
         if rao_watch:
             ctrl.rao_tracker.after_step(rw.cache.game, rw._phase(), len(ctrl.visits), steps, ohr.blinds_done(env))  # noqa: SLF001
         if rb_watch:
             ctrl.rb_tracker.after_step(rw.cache.game, rw._phase(), len(ctrl.visits), steps, ohr.blinds_done(env))  # noqa: SLF001
+        if rr_watch:
+            ctrl.rr_tracker.after_step(rw.cache.game, rw._phase(), len(ctrl.visits), steps, ohr.blinds_done(env))  # noqa: SLF001
         if aov_step:
             rw.scripted = False
             assert not (term or trunc), f"AOV: a redemption ended the episode (seed {seed}, step {steps}, {info})"
@@ -1540,6 +1612,8 @@ def _play_seed(env, model, ctrl: ShopController, seed: int, events: list | None 
         ctrl.rao_tracker.finish(ohr.blinds_done(env))
     if ctrl.rb:                                      # shop22: the swaps' horizon and each firing's boss met
         ctrl.rb_tracker.finish(ohr.blinds_done(env), rao.recorder_blinds(env))
+    if ctrl.rr:                                      # shop25: the game-end horizon of every tracked RR swap
+        ctrl.rr_tracker.finish(ohr.blinds_done(env))
     jokers = [item(j)[0] for j in end.get("jokers") or []]
     extra = {"sell_rule_changed": pol.sell_rule_changed - changed0} if ruled else {}
     if ctrl.deck:
@@ -1574,6 +1648,8 @@ def _play_seed(env, model, ctrl: ShopController, seed: int, events: list | None 
                 "rao_track": ctrl.rao_tracker.track} if ctrl.rao else {}),
             **({**ctrl.rb_tracker.row_fields(), "rb_log": ctrl.rb_tracker.log,          # shop22 RB only
                 "rb_track": ctrl.rb_tracker.track} if ctrl.rb else {}),
+            **({**ctrl.rr_tracker.row_fields(), "rr_log": ctrl.rr_tracker.log,          # shop25 RR only
+                "rr_track": ctrl.rr_tracker.track} if ctrl.rr else {}),
             **({**ctrl.oh_tracker.row_fields(), "engine_steps": steps, "rule_swaps": rule_swaps,   # shop14 OH only
                 "agent_steps": int(info.get("run/agent_steps", -1)), "oh_log": ctrl.oh_tracker.log}
                if ctrl.oh else {}),

@@ -143,10 +143,15 @@ OUTCOMES = ("free_slot", "no_offer", "hidden", "stone", "current_fail", "no_pass
 REASONS = ("class", "neg_capacity", "unaffordable", "reserve", "stone")
 PAIR_COUNTS = ("pairs_legal", *(f"inel_{r}" for r in REASONS), "preflight_attempts", "preflight_ok", "preflight_fail",
                "scorer_fail", "degenerate", "passing")
-LOG_COLUMNS = ("seed", "ante", "visit", "step", "blinds_done", "dollars", "n_jokers", "slots", "n_offers", "outcome",
-               "current_attempt", "current_fail", *PAIR_COUNTS, "best_passes", "sell_key", "sell_index", "sell_sid",
-               "buy_key", "buy_slot", "buy_sid", "cost", "sell_value", "a", "mean_old", "mean_new", "r", "lb", "wins",
-               "seconds", "sale_action", "sale_hash", "buy_action", "buy_hash")
+R_FIELDS = ("seed", "ante", "visit", "step", "blinds_done", "dollars", "n_jokers", "slots", "n_offers", "outcome",
+            "current_attempt", "current_fail", *PAIR_COUNTS, "best_passes", "sell_key", "sell_index", "sell_sid",
+            "buy_key", "buy_slot", "buy_sid", "cost", "sell_value", "a", "mean_old", "mean_new", "r", "lb", "wins",
+            "seconds", "sale_action", "sale_hash", "buy_action", "buy_hash")
+#: shop25 (shop25_plan.md section 3, Logs): the firing boundary, logging only. `events_before` = the length of the
+#: game's event list when the firing starts (-1: no event list); `hash_before` = the live game's state hash before any
+#: rule action. R's behaviour is unchanged (shop25 test 1).
+BOUNDARY = ("events_before", "hash_before")
+LOG_COLUMNS = (*R_FIELDS, *BOUNDARY)
 TRACK_COLUMNS = ("seed", "swap_no", "first", "ante", "visit", "step", "blinds_done", "next_blind_no", "sold_key",
                  "sold_sid", "bought_key", "bought_sid", "cost", "sell_value", "a", "dollars_before", "r", "lb",
                  "removed_by", "removed_phase", "removed_visit", "removed_step", "removed_blinds_done",
@@ -1225,3 +1230,305 @@ class RBTracker(Tracker):
     def row_fields(self) -> dict[str, Any]:
         return {**{(k if k.startswith("rb_") else f"rb_{k}"): v for k, v in self.counts.items()},
                 "rb_seconds": round(self.seconds, 4)}
+
+
+# ================================================================================================ shop25 rule RR
+# notes/decisions/rust_port/shop25_plan.md section 3 (frozen 19 Nov 2026, sha256 9a830a89; council Sol r1-r3 + Opus
+# r1-r2, section 12). RR = R plus up to 5 score-checked rerolls at the same exit. R (`evaluate`, `execute`, `Estimator`,
+# `config`) is unchanged; RR wraps it.
+#
+# **One firing** (`fire_rr`, at the agent's greedy NextRound in R's scope, before AO): k = 0 is an R evaluation exactly
+# as frozen (same estimator seeds deal x 100 + visit). `swap`: R's executor, stop. `free_slot` / `hidden` / `stone` /
+# `current_fail`: stop (`outcome`). Any `preflight_fail` or `scorer_fail` in the evaluation (and no swap): stop
+# (`failure`, fail closed). `no_offer` with gate J hidden, or a Stone owned with a held STONE_SUPPRESS joker: stop
+# (`guard`; R returns `no_offer` before those checks). Else (`no_pass` / `no_offer`) the reroll gate (`reroll_stop`, in
+# this order): a class C joker held (Bull, Bootstraps) -> `cash_joker`; `max_rerolls` already made at this exit ->
+# `cap5`; the unique Reroll entry (type 5, no target) not legal in the base mask -> `illegal`; `dollars - reroll_cost <
+# floor` -> `floor`, where `reroll_cost` = the live `current_round.reroll_cost` (0 while a free reroll is available:
+# the engine's own price, checked by the debit) and `floor = max(25, game.interest_cap)` read just before the step
+# (a missing cap raises). Otherwise one live reroll (`reroll`), then k + 1: a new R evaluation on the new shop with the
+# same seeds, and back to the start of the loop. At most one swap per exit.
+#
+# **Live reroll** (`reroll`): under `RunWrapper.scripted`, the inner cap +1 for the step, kept for the game. Asserted
+# after the step: no episode end; still the `shop` phase; dollars fell by exactly the price read before it; the held
+# jokers' (key, sort id, edition) unchanged (abilities may change: Flash Card); the refreshed `shop_jokers` sort ids
+# disjoint from the old ones; agent steps and blinds unchanged; scripted flag restored; base steps and cap +1 each.
+# Isolation (`rust_scripted_shop.isolation_state`) is asserted around each evaluation (and each pre-flight inside it),
+# never across the reroll.
+#
+# **Logs.** `rr_log` (RR_LOG_COLUMNS), one declared stream with two row kinds in firing order: `eval` rows (R's full row
+# plus `k`, the boundary, the held Bull / Bootstraps / Flash Card counts and the firing summary) and `reroll` rows (the
+# action index, the price charged, dollars before and after, the pre-step `interest_cap`, the floor, the hash after).
+# Swap steps carry R's label (`RULE_LABEL`), reroll steps `RR_LABEL`. `rr_track` = R's track rows plus `k`. Rule
+# rerolls are never counted in the visit stats (`VisitStats.rerolls`, `reroll_spend`).
+RR_VERSION = 1
+RR_LABEL = "RR"
+REROLL = 5
+CASH_CLASSES = ("C",)
+FLASH, BULL, BOOTSTRAPS = "j_flash", "j_bull", "j_bootstraps"
+
+
+@dataclass(frozen=True)
+class RRConfig:
+    """RR's frozen constants (plan section 3)."""
+    max_rerolls: int = 5          # rerolls by RR at one exit
+    floor_min: int = 25           # floor = max(floor_min, interest_cap)
+
+
+RR_CONFIG = RRConfig()
+#: the RR config `fire_rr` uses when none is passed. Tests only may replace it (test 1's null control, max_rerolls 0);
+#: rust_shop_panel refuses to play an RR arm unless it is RR_CONFIG.
+RR_ACTIVE = RR_CONFIG
+
+RR_STOPS = ("swap", "cap5", "floor", "cash_joker", "illegal", "failure", "guard", "outcome")
+RR_KINDS = ("eval", "reroll")
+RR_EVAL_FIELDS = ("held_bull", "held_bootstraps", "held_flash")
+RR_FIRING_FIELDS = ("firing_evaluations", "firing_rerolls", "firing_spend", "firing_stop", "firing_swap_k")
+RR_REROLL_FIELDS = ("action", "price", "dollars_before", "dollars_after", "interest_cap", "floor", "hash_after")
+RR_LOG_COLUMNS = ("kind", "k", *LOG_COLUMNS, *RR_EVAL_FIELDS, *RR_FIRING_FIELDS, *RR_REROLL_FIELDS)
+RR_TRACK_COLUMNS = (*TRACK_COLUMNS, "k")
+
+
+class RerollFail(AssertionError):
+    """A live RR reroll that was refused, ended the episode or did not give the expected state: the run is invalid."""
+
+
+def rr_config(cfg: Config = CONFIG, rrc: RRConfig = RR_CONFIG) -> dict[str, Any]:
+    """RR's identity block: R's config (its digest included) plus RR's constants (plan section 3, Config pin)."""
+    body = {"version": RR_VERSION, "r": config(cfg), "r_digest": config(cfg)["digest"], **asdict(rrc),
+            "floor": "max(25, interest_cap)", "condition": "dollars - reroll_cost >= floor",
+            "reroll_cost": "current_round.reroll_cost read just before the step (0 while a free reroll is available)",
+            "no_reroll_classes": list(CASH_CLASSES), "seeds": "same as k0", "stops": list(RR_STOPS),
+            "gate_order": ["cash_joker", "cap5", "illegal", "floor"],
+            "no_offer_guards": "gate J hidden; a Stone owned with a held STONE_SUPPRESS joker",
+            "fail_closed": "no reroll after an evaluation with any preflight_fail or scorer_fail",
+            "labels": {"swap": RULE_LABEL, "reroll": RR_LABEL}, "max_swaps_per_exit": 1,
+            "owner": "Round 25 (owner Q1-Q6 A), shop25_plan.md section 3, council Sol r1-r3 + Opus r1-r2"}
+    body["digest"] = hashlib.sha256(json.dumps(body, sort_keys=True).encode()).hexdigest()
+    return body
+
+
+def reroll_price(d: dict[str, Any]) -> int:
+    """The engine's price of the next reroll: `current_round.reroll_cost` (0 while a free reroll is available)."""
+    return int(d["current_round"]["reroll_cost"])
+
+
+def rr_floor(d: dict[str, Any], rrc: RRConfig | None = None) -> int:
+    """floor = max(25, interest_cap); a snapshot without `game.interest_cap` raises (KeyError), never a default."""
+    rrc = RR_ACTIVE if rrc is None else rrc
+    return max(int(rrc.floor_min), int(d["game"]["interest_cap"]))
+
+
+def held_count(d: dict[str, Any], key: str) -> int:
+    return sum(1 for j in d["areas"]["jokers"] if key_of(j) == key)
+
+
+def cash_held(d: dict[str, Any]) -> bool:
+    """A class C joker (Bull, Bootstraps) held: RR never rerolls (`cash_joker`)."""
+    return any(CLASS_OF.get(key_of(j)) in CASH_CLASSES for j in d["areas"]["jokers"])
+
+
+def no_offer_guard(d: dict[str, Any], hidden: bool, owns_stone: bool) -> bool:
+    """R's gate J and Stone checks, which R skips on `no_offer`: either one stops RR (`guard`)."""
+    return bool(hidden) or bool(owns_stone and any(key_of(j) in pv.STONE_SUPPRESS for j in d["areas"]["jokers"]))
+
+
+def reroll_stop(d: dict[str, Any], rerolls: int, legal: bool, rrc: RRConfig | None = None) -> str:
+    """'' when RR may reroll now, else the stop reason, checked in the order cash_joker, cap5, illegal, floor."""
+    rrc = RR_ACTIVE if rrc is None else rrc
+    if cash_held(d):
+        return "cash_joker"
+    if int(rerolls) >= int(rrc.max_rerolls):
+        return "cap5"
+    if not legal:
+        return "illegal"
+    if int(d["game"]["dollars"]) - reroll_price(d) < rr_floor(d, rrc):
+        return "floor"
+    return ""
+
+
+def held_identity(d: dict[str, Any]) -> list[tuple]:
+    """The held jokers compared across a reroll: (key, sort id, edition) in order (abilities may change: Flash Card)."""
+    return [(key_of(j), int(j["sort_id"]), json.dumps(j.get("edition"), sort_keys=True)) for j in d["areas"]["jokers"]]
+
+
+def reroll(env, rw, seed: int, step: int, k: int, on_step: Callable | None = None, rrc: RRConfig | None = None) -> dict:
+    """One live RR reroll (module section shop25, Live reroll). Returns its `reroll` row (without the firing fields);
+    raises RerollFail on any mismatch."""
+    inner = rw.env._inner                                              # noqa: SLF001
+    cap0, sc0, ag0, bl0 = inner._max_steps, inner._step_count, rw._agent_steps, rw._blinds   # noqa: SLF001
+    prev = rw.scripted
+    snap = rs3.snapshot_of(rw.cache)
+    d = snap.d
+    table = rw.action_table
+    base = np.asarray(rw.env.action_masks(), dtype=bool)
+    e = _entry(table, REROLL, None)
+    if e is None or not base[e]:
+        raise RerollFail(f"RR: Reroll not legal (seed {seed}, step {step})")
+    price, cap, floor = reroll_price(d), int(d["game"]["interest_cap"]), rr_floor(d, rrc)
+    before = int(d["game"]["dollars"])
+    if before - price < floor:
+        raise RerollFail(f"RR: dollars {before} - price {price} below the floor {floor} (seed {seed}, step {step})")
+    held0 = held_identity(d)
+    shop0 = {int(c["sort_id"]) for c in d["areas"]["shop_jokers"]}
+    rw.scripted = True
+    try:
+        if on_step is not None:
+            on_step(snap, table[e])
+        inner._max_steps += 1                                          # noqa: SLF001 (kept for the game)
+        _, _, term, trunc, info = env.step(e)
+        if term or trunc:
+            raise RerollFail(f"RR: a reroll ended the episode (seed {seed}, step {step}, {info})")
+    finally:
+        rw.scripted = prev
+    after = rs3.snapshot_of(rw.cache).d
+    h = rw.cache.game.state_hash()
+    got = int(after["game"]["dollars"])
+    problems = []
+    if rw.scripted is not prev:
+        problems.append("scripted flag not restored")
+    if after.get("phase") != PHASE:
+        problems.append(f"phase {after.get('phase')}")
+    if before - got != price:
+        problems.append(f"debit {before - got} != price {price}")
+    if got < floor:
+        problems.append(f"dollars {got} below the floor {floor}")
+    if held_identity(after) != held0:
+        problems.append("held jokers changed")
+    shop1 = {int(c["sort_id"]) for c in after["areas"]["shop_jokers"]}
+    if shop1 & shop0:
+        problems.append(f"shop sort ids {sorted(shop1 & shop0)} survived the reroll")
+    if inner._max_steps != cap0 + 1 or inner._step_count != sc0 + 1:        # noqa: SLF001
+        problems.append(f"cap {inner._max_steps} (was {cap0}) / base steps {inner._step_count} (was {sc0}) not +1")  # noqa: SLF001
+    if rw._agent_steps != ag0 or rw._blinds != bl0:                         # noqa: SLF001
+        problems.append("agent steps or blinds changed")
+    if problems:
+        raise RerollFail(f"RR reroll (seed {seed}, step {step}, k {k}): " + "; ".join(problems))
+    return {"kind": "reroll", "k": int(k), "action": int(e), "price": int(price), "dollars_before": before,
+            "dollars_after": got, "interest_cap": cap, "floor": floor, "hash_after": h}
+
+
+@dataclass
+class RRFiring:
+    """One RR firing: its evaluations (R's Firing per k), reroll rows, rr_log rows in order, the swap (if any)."""
+    evals: list = field(default_factory=list)
+    rerolls: list = field(default_factory=list)
+    rows: list = field(default_factory=list)
+    swap: Firing | None = None
+    swap_k: int = -1
+    stop: str = ""
+    steps: int = 0
+    spend: int = 0
+    trace: list = field(default_factory=list)       # (action index, state hash after) per step, in order
+    seconds: float = 0.0
+
+    @property
+    def outcome(self) -> str:
+        """The k = 0 outcome (R's)."""
+        return self.evals[0].outcome if self.evals else ""
+
+
+def fire_rr(env, rw, seed: int, step: int, visit: int, cfg: Config | None = None, rrc: RRConfig | None = None,
+            on_step: Callable | None = None, events_before: int = -1) -> RRFiring:
+    """One RR firing at an agent NextRound in scope (the caller checks `in_scope` and the choice): module section
+    shop25. `on_step(snapshot, action)` is called before every rule step (swap steps and rerolls)."""
+    import rust_scripted_shop as rss
+    t0 = time.perf_counter()
+    cfg = ACTIVE if cfg is None else cfg
+    rrc = RR_ACTIVE if rrc is None else rrc
+    out = RRFiring()
+    hash_before = rw.cache.game.state_hash()
+    blinds = ohr.blinds_done(env)
+    k = 0
+    while True:
+        t1 = time.perf_counter()
+        d = rs3.snapshot_of(rw.cache).d
+        table = rw.action_table
+        base = np.asarray(rw.env.action_masks(), dtype=bool)
+        n = len(d["areas"]["jokers"])
+        sellable = [i for i in range(n) if (e := _entry(table, SELL_JOKER, i)) is not None and base[e]]
+        game = rw.cache.game
+        hidden = pv.gate_j(game)
+        stone = pv.owns_stone(game, list(game.hand))
+        iso = rss.isolation_state(rw)
+        rec = evaluate(d, sellable=sellable, hidden=hidden, owns_stone=stone, deal=seed, visit=visit, cfg=cfg,
+                       isolation=lambda: rss.isolation_state(rw))
+        assert rss.isolation_state(rw) == iso, f"RR: scoring changed the live game or a generator (seed {seed}, k {k})"
+        rec.row.update(step=step, blinds_done=blinds, events_before=int(events_before), hash_before=hash_before)
+        out.evals.append(rec)
+        row = {c: "" for c in RR_LOG_COLUMNS}
+        row.update(rec.row)
+        row.update(kind="eval", k=k, held_bull=held_count(d, BULL), held_bootstraps=held_count(d, BOOTSTRAPS),
+                   held_flash=held_count(d, FLASH))
+        out.rows.append(row)
+        if rec.outcome == "swap":
+            execute(env, rw, rec, seed, step, on_step)
+            out.steps += rec.steps
+            out.trace += rec.trace
+            out.swap, out.swap_k, out.stop = rec, k, "swap"
+            row.update({c: rec.row[c] for c in ("sale_action", "sale_hash", "buy_action", "buy_hash")})
+        elif rec.outcome not in ("no_pass", "no_offer"):
+            out.stop = "outcome"
+        elif rec.row["preflight_fail"] or rec.row["scorer_fail"]:
+            out.stop = "failure"
+        elif rec.outcome == "no_offer" and no_offer_guard(d, hidden, stone):
+            out.stop = "guard"
+        else:
+            e = _entry(table, REROLL, None)
+            out.stop = reroll_stop(d, k, e is not None and bool(base[e]), rrc)
+        row["seconds"] = rec.row["seconds"] = round(time.perf_counter() - t1, 4)
+        if out.stop:
+            break
+        rrow = reroll(env, rw, seed, step, k + 1, on_step, rrc)
+        out.steps += 1
+        out.spend += rrow["price"]
+        out.trace.append((rrow["action"], rrow["hash_after"]))
+        r = {c: "" for c in RR_LOG_COLUMNS}
+        r.update(seed=int(seed), ante=row["ante"], visit=int(visit), step=step, blinds_done=blinds,
+                 events_before=int(events_before), hash_before=hash_before, **rrow)
+        out.rerolls.append(r)
+        out.rows.append(r)
+        k += 1
+    summary = {"firing_evaluations": len(out.evals), "firing_rerolls": len(out.rerolls), "firing_spend": out.spend,
+               "firing_stop": out.stop, "firing_swap_k": out.swap_k}
+    for r in out.rows:
+        r.update(summary)
+    out.seconds = round(time.perf_counter() - t0, 4)
+    return out
+
+
+class RRTracker(Tracker):
+    """Per-game RR counters (row fields prefixed rr_), the firing log `rr_log` (RR_LOG_COLUMNS, both row kinds) and the
+    retention tracker `rr_track` (RR_TRACK_COLUMNS: R's plus `k`)."""
+
+    COLUMNS = ("firings", "evaluations", "rerolls", "spend", "swaps", "swaps_k0", "swaps_rr", "steps",
+               *(f"out_{o}" for o in OUTCOMES), *(f"stop_{s}" for s in RR_STOPS), "current_attempts", "current_fails",
+               *PAIR_COUNTS)
+
+    def add(self, f: RRFiring) -> None:  # type: ignore[override]
+        c = self.counts
+        c["firings"] += 1
+        c["evaluations"] += len(f.evals)
+        c["rerolls"] += len(f.rerolls)
+        c["spend"] += f.spend
+        c["swaps"] += int(f.swap is not None)
+        c["swaps_k0"] += int(f.swap_k == 0)
+        c["swaps_rr"] += int(f.swap_k >= 1)
+        c["steps"] += f.steps
+        c[f"stop_{f.stop}"] += 1
+        for rec in f.evals:
+            c[f"out_{rec.outcome}"] += 1
+            c["current_attempts"] += int(rec.row["current_attempt"])
+            c["current_fails"] += int(rec.row["current_fail"])
+            for k in PAIR_COUNTS:
+                c[k] += int(rec.row[k])
+        self.seconds += float(f.seconds)
+        self.log += [{k: r.get(k, "") for k in RR_LOG_COLUMNS} for r in f.rows]
+
+    def swapped_rr(self, f: RRFiring, blinds_done: int) -> None:
+        """After an executed RR swap: R's retention record, plus the evaluation `k` that chose it."""
+        self.swapped(f.swap, blinds_done)
+        self.track[-1]["k"] = f.swap_k
+
+    def row_fields(self) -> dict[str, Any]:
+        return {**{f"rr_{k}": v for k, v in self.counts.items()}, "rr_seconds": round(self.seconds, 4)}
