@@ -1,6 +1,6 @@
 R1. rule R outcome at the 8,764 captured exits: {'no_pass': 6632, 'no_offer': 1354, 'swap': 455, 'free_slot': 323}
 
-R2. Boss fights in Antes 4-6: fixed-policy clear rate of the board at the exit before the ante's Small (pos 0), before Big (pos 1) and before the Boss (pos 2); p is for the NEXT blind at each exit, so only pos 2 is scored on the boss
+R2. Boss fights in Antes 4-6: fixed-policy clear rate of the board at the exit right before the boss
   resource lost: n=160; boss p<0.05 0.61, <0.25 0.77, >=0.75 0.04
   resource beaten: n=207; boss p<0.05 0.00, <0.25 0.02, >=0.75 0.80
   other boss lost: n=452; boss p<0.05 0.31, <0.25 0.47, >=0.75 0.23

@@ -1,6 +1,7 @@
 """Round 25 facts R1-R2 (no engine calls). Usage: python r_facts.py RUN_DIR
-R1: how rule R ended at each captured exit (Antes 4-6). R2: for resource-boss and Ante 4-6 losses, the fixed-policy
-clear rate of the observed board at the ante's earlier exits (did the board look hopeless already before the last shop?)."""
+R1: how rule R ended at each captured exit (Antes 4-6). R2: for Antes 4-6 boss fights, the fixed-policy clear rate of
+the board at the exit right before the boss (earlier exits are scored only for their own next blind, so not here).
+R3: every Antes 4-6 loss by the clear rate of the board at the exit before it."""
 import gzip, json, os, sys
 from collections import Counter, defaultdict
 import numpy as np
@@ -19,8 +20,7 @@ print('R1. rule R outcome at the 8,764 captured exits:', dict(rout.most_common()
 def p(k):
     o = ((scored.get(k) or {}).get('conf', {}).get('A', {}) or {}).get('observed')
     return None if not o else float(np.mean([ch == '1' for ch in o['flags']]))
-print('\nR2. Boss fights in Antes 4-6: fixed-policy clear rate of the board at the exit before the ante\'s Small (pos 0),'
-      ' before Big (pos 1) and before the Boss (pos 2); p is for the NEXT blind at each exit, so only pos 2 is scored on the boss')
+print('\nR2. Boss fights in Antes 4-6: fixed-policy clear rate of the board at the exit right before the boss')
 for name, f in (('resource lost', lambda b: b['blind_key'] in RES and b['outcome'] != 'beaten'),
                 ('resource beaten', lambda b: b['blind_key'] in RES and b['outcome'] == 'beaten'),
                 ('other boss lost', lambda b: b['blind_key'] not in RES and b['outcome'] != 'beaten')):

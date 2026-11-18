@@ -1,0 +1,44 @@
+O1. Per offered joker (best feasible $25-reserve move buying it) vs the observed board, selection bank (32 draws)
+    p-bin of observed board | exits | offers | offers with gain >= 0.10 | share | exits with any | mean offers/exit | 1-(1-s)^10
+    [0.00,0.05) | 307 | 346 | 38 | 0.110 | 34 | 1.13 | 0.69
+    [0.05,0.25) | 206 | 226 | 40 | 0.177 | 40 | 1.10 | 0.86
+    [0.25,0.50) | 256 | 265 | 57 | 0.215 | 52 | 1.04 | 0.91
+    [0.50,0.75) | 349 | 383 | 64 | 0.167 | 60 | 1.10 | 0.84
+    [0.75,0.95) | 752 | 795 | 65 | 0.082 | 58 | 1.06 | 0.57
+    [0.95,1.00) | 6894 | 7407 | 49 | 0.007 | 42 | 1.07 | 0.06
+
+O2. Antes 4-6 exits whose board holds a cash-scaled joker: {'j_bull': 692, 'any': 1255, 'j_bootstraps': 577} of 8764
+
+O3. Antes 7-8 lost blinds, R arm (3 copies): by slot/boss, chips/target median, hands played
+   ante 7 Big: 70 lost, chips/target median 0.75, within 25% 0.50
+   ante 7 Small: 17 lost, chips/target median 0.75, within 25% 0.53
+   ante 7 bl_ox: 14 lost, chips/target median 0.74, within 25% 0.50
+   ante 7 bl_mark: 13 lost, chips/target median 0.74, within 25% 0.46
+   ante 7 bl_needle: 13 lost, chips/target median 0.52, within 25% 0.00
+   ante 7 bl_goad: 12 lost, chips/target median 0.85, within 25% 0.67
+   ante 7 bl_wall: 10 lost, chips/target median 0.47, within 25% 0.00
+   ante 7 bl_water: 10 lost, chips/target median 0.61, within 25% 0.30
+   ante 7 bl_head: 10 lost, chips/target median 0.74, within 25% 0.50
+   ante 7 bl_house: 9 lost, chips/target median 0.76, within 25% 0.56
+   ante 7 bl_serpent: 7 lost, chips/target median 0.79, within 25% 0.86
+   ante 7 bl_manacle: 7 lost, chips/target median 0.65, within 25% 0.43
+   ante 7 bl_pillar: 6 lost, chips/target median 0.83, within 25% 0.67
+   ante 7 bl_mouth: 6 lost, chips/target median 0.61, within 25% 0.50
+   ante 7 bl_tooth: 6 lost, chips/target median 0.88, within 25% 0.83
+   ante 7 bl_hook: 4 lost, chips/target median 0.63, within 25% 0.50
+   ante 7 bl_fish: 4 lost, chips/target median 0.72, within 25% 0.50
+   ante 7 bl_arm: 4 lost, chips/target median 0.51, within 25% 0.25
+   ante 7 bl_flint: 3 lost, chips/target median 0.92, within 25% 1.00
+   ante 7 bl_wheel: 3 lost, chips/target median 0.69, within 25% 0.33
+   ante 7 bl_plant: 1 lost, chips/target median 0.60, within 25% 0.00
+   ante 7 bl_club: 1 lost, chips/target median 0.68, within 25% 0.00
+   ante 7 bl_psychic: 1 lost, chips/target median 0.49, within 25% 0.00
+   ante 7 bl_window: 1 lost, chips/target median 0.91, within 25% 1.00
+   ante 7 bl_eye: 1 lost, chips/target median 0.74, within 25% 0.00
+   ante 8 bl_final_vessel: 30 lost, chips/target median 0.40, within 25% 0.03
+   ante 8 bl_final_heart: 20 lost, chips/target median 0.64, within 25% 0.30
+   ante 8 bl_final_leaf: 18 lost, chips/target median 0.74, within 25% 0.44
+   ante 8 Big: 15 lost, chips/target median 0.70, within 25% 0.47
+   ante 8 bl_final_acorn: 10 lost, chips/target median 0.33, within 25% 0.00
+   ante 8 bl_final_bell: 6 lost, chips/target median 0.79, within 25% 0.50
+   ante 8 Small: 1 lost, chips/target median 0.87, within 25% 1.00
