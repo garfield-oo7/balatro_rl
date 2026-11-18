@@ -1,4 +1,4 @@
-# shop25 plan: score-checked rerolls at the shop exit (fixed shop13c finals, obs v2, no training) — DRAFT
+# shop25 plan: score-checked rerolls at the shop exit (fixed shop13c finals, obs v2, no training) — FROZEN 19 Nov 2026
 
 Round 25 (`round25/owner_questions.md`: owner chose the recommendations Q1-Q6 A, 19 Nov 2026). Facts:
 `round25/facts/facts.md`. Baseline: shop21's frozen rule R and arm LH2RAOa4 (`shop21_plan.md`, sha256 da8d17bd, frozen
@@ -32,8 +32,9 @@ there (section 3; Opus r1 B1). Per offer, a clear-chance gain of 0.10 or more sh
 - **Stage A arms (AO hand player, cheap):** `RAO` (frozen, shop21) and `RRAO` (RR then AO).
 - **Stage B arms:** `LH2RAOa4` (frozen, shop21) and `LH2RRAOa4` (identical plus the change).
 - **Order:** this draft -> council (Sol + Opus) -> freeze (sha256 + commit in a log row) -> build and minimum tests ->
-  smoke -> Stage A -> stop rules -> Stage B sizing record -> cross-machine identity (gate for counting any Mac chunk)
-  -> Stage B -> verdict -> result council.
+  smoke -> Stage A and cross-machine identity in the same post-smoke window (each within its machine's worker budget)
+  -> stop rules -> Stage B sizing record -> Mac Stage B eligibility (after both) -> Stage B -> verdict -> result
+  council.
 
 ## 3. Rule RR (to FREEZE)
 At the agent's greedy NextRound in a `shop` phase with ante 4-6 (R's `in_scope`), before AO, one RR firing per exit:
@@ -164,9 +165,13 @@ Notes:
   s_plan = max(s_A x 1.0533 x 1.129, 0.933) (1.129 = 0.9326 / 0.8258, shop21's Stage B over Stage A per-deal sd;
   0.933 = shop21 Stage B's per-deal sd of P; a planning proxy, not a power guarantee; Opus r1 SF1). RR diverges at
   the first reroll, in about 81% of games, so N near 800-900 is expected (Opus r1 B2); N = ceil(7.85 x s_plan^2 / 0.15^2), rounded up to a multiple of 50, minimum 400. At the floor N = 400.
-  "Confirms" means the council accepts the computed N or cancels Stage B; it never picks a smaller N. Every Stage B
-  plays at least 964000-964399, so once the sizing record is logged and the identity check has passed, the Mac may
-  start those chunks while the council confirms (no outcome is read before the verdict; Opus r2 SF1-SF2).
+  "Confirms" means the council accepts the computed N or cancels Stage B; it never picks a smaller N.
+  **Early launch exception (the only one; Sol r3 SF1):** for 600 < N <= 1,000, once Stage A has passed, the sizing
+  record is logged, the manifest is committed and the cross-machine identity check has passed, the Mac may play whole
+  chunks already assigned to it within 964000-964399 while confirmation is pending. Only launch status, completion and
+  timing are used for dispatch; game outcomes stay out of the confirmation decision; if the council cancels, those
+  outputs are marked excluded. Every other Stage B launch waits for confirmation. For N > 1,000 the block amendment is
+  settled and logged and the production guard updated before any production launch.
   The sizing record prints the projected games and hours under the machine split, repriced from the smoke's measured
   worker time, counting only whole Mac chunks that fit before its cutoff (for scale: 800-900 deals on Linux alone are
   about 54-61 h before tails, Sol r2 SF3); a block outside 964000-964999 is a logged amendment with the production
@@ -200,8 +205,10 @@ Notes:
   the required sets, not only by agreement between the two outputs). **Coverage required:** at least one matched RR game with a legal reroll followed by
   an R scoring attempt, and at least one matched executed post-reroll (k >= 1) swap; coverage counts are printed. If
   the ten deals lack coverage, the predeclared diagnostic-only supplement **963030-963059** (copy s1, LH2RRAOa4 only)
-  is compared the same way. The identity games run right after the smoke, beside Stage A on the Mac, so they never
-  delay the Mac's Stage B chunks (Opus r2 SF3). Any difference, or no coverage after the supplement: no Mac chunk counts; Stage B runs on
+  is compared the same way. The identity games run right after the smoke, in the same window as Stage A (Opus r2
+  SF3); a supplement or limited capacity can still put identity on the critical path, and the Linux fallback covers a
+  failure or a missed cutoff. The sizing record prices Linux from the Linux smoke and the Mac from the Mac identity
+  games, with allowance for short jobs and slow final workers (Sol r3 SF2). Any difference, or no coverage after the supplement: no Mac chunk counts; Stage B runs on
   Linux. If the check cannot finish before the Mac's cutoff, Stage B runs on Linux.
 - **Stage B split by 50-deal chunks:** a shared manifest (`notes/decisions/rust_port/round25/chunks.tsv`, committed
   before launch) gives
@@ -296,4 +303,8 @@ fraction by arm, one exposure label.
 Opus r2 AGREE (`advisor/shop25_plan_opus_r2.md`, reviewed at 8ef1051c6), no blocking; text should-fixes SF1-SF6 applied
 (early Mac chunks while the council confirms N, "confirms" defined, identity beside Stage A, tail chunks in the
 manifest, wording and cost at 326 worker-s, snapshot key names). Next: Sol r3.
+
+Council r3: Sol r3 AGREE at 7a85d8d42 (`advisor/shop25_plan_sol_r3.md`), no blocking; its two wording should-fixes
+applied at freeze (one early-launch exception in section 5; identity beside Stage A in the order). Opus r2 AGREE.
+**Council PASSES (Sol + Opus AGREE).** FROZEN 19 Nov 2026 (sha256 in the campaign log row `freeze`).
 
