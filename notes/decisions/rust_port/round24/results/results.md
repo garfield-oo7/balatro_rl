@@ -59,12 +59,12 @@ Rule: reading 1 needed AUC >= 0.70, share >= 0.15 and lower bound >= 0.08; readi
 - **Scoring vs widening.** With the wide $25 set fixed, picking by clear rate instead of R's one-hand score raises the share
   from 4.4% to 6.3%; widening R's pair set raises it from 3.3% (R set) to 6.3%. On the R set, the two criteria pick a
   different trade at 551 of the 2,875 exits that have 2+ distinct selection-bank clear rates among feasible R-set moves
-  (19%; 4,478 exits have 2+ feasible R-set moves; the raw one-hand pick breaks ties by list order, 40 exits). Before Small, Big and other bosses the share (wide set, $25) is 0.5%, 1.3% and 2.8%.
+  (19%; the raw one-hand pick breaks ties by list order at 40 of those 2,875; 4,478 exits have 2+ feasible R-set moves). Before Small, Big and other bosses the share (wide set, $25) is 0.5%, 1.3% and 2.8%.
   (Sol result r1 finding 1.)
 - **Not shown:** counterfactual validity of the estimate; the hand policy is simpler than LH, with no lookahead (the two
   were not compared on identical rounds); consumables, packs, rerolls, vouchers and multiple moves per exit were not
   candidates; held Negative jokers were never offered for sale (at a full board the sale removes the
-  slot the purchase needs; 2 Needle fights on deal 952305 had 3 such affordable
+  slot the purchase needs; 2 Needle fights on deal 952305, at exits with a free slot, had 3 such affordable
   pairs; counting both as gains in every draw gives an upper endpoint of 0.135, still reading 2). The interval is
   conditional on the three trained copies and their spent deals. **A boss was scored only from the shop right before
   it**: trades at the ante's two earlier shops were not tested against the boss (facts F3: an eligible pair existed at some
