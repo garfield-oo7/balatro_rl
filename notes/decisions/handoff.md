@@ -1,3 +1,35 @@
+# Handoff (updated 19 Nov 2026, about 06:35 SGT, by the Round 25 planning thread)
+
+## Current: shop25 (Round 25) PLAN FROZEN; next = build, tests, smoke, Stage A + identity, Stage B, in its own thread
+- **Experiment:** shop25, rule **RR** = shop21's R plus up to 5 score-checked rerolls at the agent's shop exit in
+  Antes 4-6 (reroll only after R finds no passing pair or no offer, while `dollars - reroll_cost >= max(25,
+  interest_cap)`, never with Bull or Bootstraps held; at most one swap per exit). Plan
+  `rust_port/shop25_plan.md` **FROZEN** (sha256 9a830a89..., commit b2a333cbb; log row `freeze`). Council (owner's
+  rule, Sol + Opus): r1 both DISAGREE, r2 Sol DISAGREE / Opus AGREE, r3 Sol AGREE -> PASS
+  (`rust_port/advisor/shop25_plan_{sol,opus}_r*.md`). Campaign log `notes/decisions/jackdaw_rust_upgrade_campaign.tsv`.
+- **Why (facts `rust_port/round25/facts/facts.md`):** the reference dies rich (median $62 at an Ante 5 loss), holds
+  $39-57 above $25 at Antes 5-6 exits (about 5 rerolls) unspent; R finds no passing pair at 91% of exits; unscored
+  spend rules were all flat; the score-checked R helped (+0.340).
+- **Owner decisions (round25/owner_questions.md):** Q1-Q6 all A (19 Nov). Round 24 storage steps 1-2 done
+  (`round24/retention.md`); both `jobs/round24/run` job copies kept until shop25 says it needs nothing from them, then
+  their removal goes to the owner.
+- **Standing owner instructions added 19 Nov (AGENTS.md):** new threads launch on Opus 5.5 at **high** effort; the
+  **Sol + Opus council decides the moves** (plans, freezes, amendments, verdict routes, the next experiment) and work
+  continues autonomously toward the goal; deletions and the Blue Deck move stay with the owner. Report each finished
+  step to the owner plainly, times in SGT.
+- **Machines:** the MacBook (`ssh mac`, W=12, on AC) is home until **14:00 SGT 19 Nov** (owner): no power check needed
+  before then; after that the power rule (AGENTS.md). Linux W=8 (`~/.cache/jdvenvs/py-rust023`; the home has no
+  `.venvs/` on Linux). Models pinned and present on both (Linux `~/balatro_backup/from_mac/jru/shop19_work/aov/runs/
+  jackdaw_0.2.3+scoreapi.597d581/shop13c_s{1,2,3}/final.zip`, Mac `archive/jru/shop20_work/run/runs/...`).
+- **Next, in order (plan sections 2-8):** build (RR in `scripts/replacement_rule.py`, arms RRAO / LH2RRAOa4,
+  `--shop25-production A|B`, `rr_log`, logging-only boundary columns in `rao_log`, `scripts/shop25_check.py`) ->
+  minimum tests (section 8, once at the final code) -> smoke 963000-963009 (Linux) -> Stage A 963100-963249 on the Mac
+  + identity 963010-963019 (both machines) -> stop rules -> sizing record (N > 600: council confirms; early-launch
+  exception in section 5) -> chunk manifest `rust_port/round25/chunks.tsv` -> Stage B 964000+ -> verdict -> result
+  council -> write-up -> close-out (incl. Round 24 job copies).
+- **Deals reserved by shop25:** 963000-963059, 963100-963249, 964000-964999. Unseen otherwise as in the shop22
+  section below.
+
 # Handoff (updated 19 Nov 2026, about 05:00 SGT, by the Round 24 thread, close)
 
 ## Current: Round 24 (facts pass 2, clear-the-target shop estimate) DONE: reading 2 "little to act on"; next = Round 25, its own thread
