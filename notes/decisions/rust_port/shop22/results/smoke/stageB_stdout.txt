@@ -1,0 +1,26 @@
+shop22 Stage B readout: LH2RBAOa4 vs LH2RAOa4 on the shop13c finals (+ov2), greedy, deals 961000..961009, copies [1]
+TEST BLOCK: no reading is taken
+inputs: notes/decisions/rust_port/shop22/results/smoke/validity_B.json a37889c5ab3740e6, /home/lostcase/personal_projects/balatro_rl/jobs/shop22/smoke_games_B_961000/results.json b504bbd6c4e767aa
+engine platforms: ['linux']
+Primary P = LH2RBAOa4 minus LH2RAOa4, blinds beaten, deal-paired copies-mean over 10 deals (z 1.96)
+   copy 1: LH2RBAOa4 16.600 vs LH2RAOa4 16.600; d +0.000 +/- 0.000 (CI +0.000 to +0.000); better 0 / worse 0 / same 10
+   P: +0.000 +/- 0.000 (CI +0.000 to +0.000) (sd 0.0000; unrounded lower 0.0, upper 0.0)
+   exposure gate (every copy >= 1 of 10 games with a divergent firing): NOT MET; copy 1 0
+   TEST BLOCK: no verdict and no route are taken
+Descriptive (wins, Mr. Bones, RB measures):
+   copy 1: LH2RBAOa4 games 10, with a divergent firing 0; firings 74 (scored 34, boss changed a score 12, divergent 0, tainted 0); swaps {'LH2RBAOa4': 6, 'LH2RAOa4': 6}; games swapped {'LH2RBAOa4': 4, 'LH2RAOa4': 4}
+      RB s/game 4.963; RB s per scored firing 1.454; worker s/game {'LH2RBAOa4': 269.52988999089865, 'LH2RAOa4': 289.3217717965017}; wins {'LH2RBAOa4': 0, 'LH2RAOa4': 0} (deals {'LH2RBAOa4': [], 'LH2RAOa4': []}); Mr. Bones saves {'LH2RBAOa4': 0, 'LH2RAOa4': 0}
+   divergence by type {}; by exit position {}
+   firings by boss group {'one_hand not_scored active': 23, 'one_hand scored active': 15, 'other not_scored active': 14, 'other scored active': 10, 'resources not_scored active': 3, 'resources scored active': 9}
+   rb_only keys (sold, bought; R: the shadow's) []
+   r_only keys (sold, bought; R: the shadow's) []
+   other_pair keys (sold, bought; R: the shadow's) []
+   failures 0 of 647 attempts (RB and shadow R): 0.0000; {'rb_current_attempts': 34, 'shadow_current_attempts': 34, 'preflight_attempts': 193, 'rb_scorer_attempts': 193, 'shadow_scorer_attempts': 193, 'current_fail': 0, 'shadow_current_fail': 0, 'preflight_fail': 0, 'scorer_fail': 0, 'shadow_scorer_fail': 0}
+   retention of rb_only / other_pair swaps (0): eligible (>= 1 blind after) 0, censored 0, sold by the agent within 1 blind 0 (n/a); removals {}; held to the end 0
+Obelisk tracking line (standing owner item; shop16_check's code):
+   shopLH2RAOa4: games holding Obelisk 0 (1 copies); Obelisk hands 0; most-played n/a (same antes without n/a); lead>=6 n/a, >=10 n/a
+   shop13c_s1+ov2+shopLH2RAOa4: games 0 | Antes 1-5: hands 0 reset n/a lead>=6 n/a >=10 n/a | Ante 6+: hands 0 reset n/a lead>=6 n/a >=10 n/a
+   shopLH2RAOa4 Obelisk xMult on board (entry+end readings, pooled): n 0 mean nan share>=x2 n/a
+   shopLH2RBAOa4: games holding Obelisk 0 (1 copies); Obelisk hands 0; most-played n/a (same antes without n/a); lead>=6 n/a, >=10 n/a
+   shop13c_s1+ov2+shopLH2RBAOa4: games 0 | Antes 1-5: hands 0 reset n/a lead>=6 n/a >=10 n/a | Ante 6+: hands 0 reset n/a lead>=6 n/a >=10 n/a
+   shopLH2RBAOa4 Obelisk xMult on board (entry+end readings, pooled): n 0 mean nan share>=x2 n/a

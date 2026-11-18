@@ -1,0 +1,836 @@
+{
+ "cells": {
+  "shop13c_s1+ov2+shopRAO": {
+   "ao": {
+    "antes": [
+     3,
+     4,
+     5,
+     6,
+     7,
+     8
+    ],
+    "base_mult": "4",
+    "cap": "inner _max_steps + 1 per rule swap",
+    "default": {
+     "plus": "4",
+     "x": "3/2"
+    },
+    "holo": "10",
+    "keys": [
+     "S max (exact)",
+     "P poly positions min",
+     "M kendall min",
+     "R perm min"
+    ],
+    "max_jokers": 6,
+    "move": "SwapJokersLeft by sort_id",
+    "noop": [
+     "lt2",
+     "gt6",
+     "pinned",
+     "dagger",
+     "baseball"
+    ],
+    "owner": {
+     "Q1": "both",
+     "Q2": "B",
+     "Q3": "score first"
+    },
+    "phase": "shop",
+    "poly": "3/2",
+    "values_sha256": "80dadaf8ecf83c228571306f47c2edb710db3a7688e194b96341425bca0ab566",
+    "version": 1
+   },
+   "bell_guard": 1,
+   "engine": {
+    "version": "0.2.3",
+    "wheel": "jackdaw-0.2.3-cp312-abi3-manylinux_2_28_x86_64.whl",
+    "wheel_sha256": "07d093d1ec1669cf76fe2cc6966fb33e35671fc591f442737412ffd16f1025a8"
+   },
+   "flags": {
+    "actions": 640,
+    "discard_menu": true,
+    "honest_menu": true,
+    "obs_version": "v2",
+    "shop_actions": true
+   },
+   "model_sha256": "164f0d2cc0358cbb461d181a39eacd54ff9136a05db58c9041a531fd376eaa20",
+   "obs": {
+    "eval_obs_version": "v2",
+    "exposure": true,
+    "trained_obs_version": "v2",
+    "v2_digest": "7d6e289596972040c4f5ca082a0321488bdee785b700c3f759ca685051e50357"
+   },
+   "rao": {
+    "antes": [
+     4,
+     5,
+     6
+    ],
+    "board_rng": "NOPEEK{((deal*100+visit) mod 10^6)*1000 + k}",
+    "buy_classes": [
+     "S",
+     "C",
+     "G",
+     "N",
+     "K"
+    ],
+    "classes": {
+     "C": [
+      "j_bull",
+      "j_bootstraps"
+     ],
+     "D": [
+      "j_popcorn",
+      "j_ice_cream",
+      "j_gros_michel",
+      "j_turtle_bean",
+      "j_selzer",
+      "j_ramen",
+      "j_banner"
+     ],
+     "E": [
+      "j_golden",
+      "j_credit_card",
+      "j_delayed_grat",
+      "j_egg",
+      "j_business",
+      "j_faceless",
+      "j_todo_list",
+      "j_cloud_9",
+      "j_rocket",
+      "j_gift",
+      "j_reserved_parking",
+      "j_mail",
+      "j_to_the_moon",
+      "j_satellite",
+      "j_matador",
+      "j_trading",
+      "j_ticket",
+      "j_rough_gem",
+      "j_vagabond",
+      "j_diet_cola",
+      "j_chaos",
+      "j_astronomer"
+     ],
+     "G": [
+      "j_ride_the_bus",
+      "j_green_joker",
+      "j_trousers",
+      "j_runner",
+      "j_square",
+      "j_wee",
+      "j_hiker",
+      "j_constellation",
+      "j_vampire",
+      "j_hologram",
+      "j_obelisk",
+      "j_lucky_cat",
+      "j_campfire",
+      "j_throwback",
+      "j_glass",
+      "j_hit_the_road",
+      "j_caino",
+      "j_yorick",
+      "j_flash",
+      "j_red_card",
+      "j_castle",
+      "j_fortune_teller",
+      "j_supernova"
+     ],
+     "K": [
+      "j_blueprint",
+      "j_brainstorm"
+     ],
+     "N": [
+      "j_four_fingers",
+      "j_shortcut",
+      "j_smeared"
+     ],
+     "R": [
+      "j_acrobat",
+      "j_dusk",
+      "j_loyalty_card",
+      "j_card_sharp",
+      "j_mystic_summit",
+      "j_burglar",
+      "j_drunkard",
+      "j_merry_andy",
+      "j_troubadour"
+     ],
+     "S": [
+      "j_joker",
+      "j_greedy_joker",
+      "j_lusty_joker",
+      "j_wrathful_joker",
+      "j_gluttenous_joker",
+      "j_jolly",
+      "j_zany",
+      "j_mad",
+      "j_crazy",
+      "j_droll",
+      "j_sly",
+      "j_wily",
+      "j_clever",
+      "j_devious",
+      "j_crafty",
+      "j_half",
+      "j_stencil",
+      "j_misprint",
+      "j_raised_fist",
+      "j_fibonacci",
+      "j_scary_face",
+      "j_abstract",
+      "j_even_steven",
+      "j_odd_todd",
+      "j_scholar",
+      "j_blackboard",
+      "j_bloodstone",
+      "j_arrowhead",
+      "j_onyx_agate",
+      "j_smiley",
+      "j_walkie_talkie",
+      "j_sock_and_buskin",
+      "j_hack",
+      "j_photograph",
+      "j_baron",
+      "j_shoot_the_moon",
+      "j_triboulet",
+      "j_mime",
+      "j_duo",
+      "j_trio",
+      "j_family",
+      "j_order",
+      "j_tribe",
+      "j_seeing_double",
+      "j_flower_pot",
+      "j_cavendish",
+      "j_idol",
+      "j_ancient",
+      "j_stuntman",
+      "j_baseball",
+      "j_swashbuckler",
+      "j_drivers_license",
+      "j_steel_joker",
+      "j_stone",
+      "j_erosion",
+      "j_blue_joker",
+      "j_splash",
+      "j_juggler",
+      "j_hanging_chad",
+      "j_pareidolia"
+     ],
+     "U": [
+      "j_mr_bones",
+      "j_luchador",
+      "j_invisible",
+      "j_burnt",
+      "j_ring_master",
+      "j_chicot",
+      "j_perkeo",
+      "j_oops",
+      "j_space",
+      "j_midas_mask",
+      "j_sixth_sense",
+      "j_seance",
+      "j_superposition",
+      "j_dna",
+      "j_marble",
+      "j_certificate",
+      "j_riff_raff",
+      "j_cartomancer",
+      "j_hallucination",
+      "j_8_ball",
+      "j_ceremonial",
+      "j_madness"
+     ]
+    },
+    "classes_sha256": "2ab225536e56ada910790cb095dbee645f880c1682d6556a9d3d6758df8a8195",
+    "combos": "public_view.structural_combos_v2 on rust_view.adapt(sampled cards)",
+    "decision": "r >= margin, mean(d) - z sd(d, ddof 1)/sqrt(samples) > 0, a >= reserve; best mean(new), then lb, lower i, lower slot",
+    "digest": "1a1ade4acaf6ef17604855030d0043207be9b5b5c9aac947570cdd401a4951b1",
+    "draws": "np.random.default_rng(deal*100+visit); first min(pool, hand_size+6) of a permutation per sample",
+    "eternal": "never sold",
+    "execution": "SellJoker, BuyCard under RunWrapper.scripted, cap +1 per step kept for the game; a refused buy raises",
+    "ineligibility": [
+     "class",
+     "neg_capacity",
+     "unaffordable",
+     "reserve",
+     "stone"
+    ],
+    "margin": 0.15,
+    "negative_offer": "not a pair",
+    "order": "joker_order_rule target per board (noop_reason boards keep their order)",
+    "outcomes": [
+     "free_slot",
+     "no_offer",
+     "hidden",
+     "stone",
+     "current_fail",
+     "no_pass",
+     "swap"
+    ],
+    "owner": "Round 22 (decided by recommendation), shop21_plan.md section 3, Sol plan r1-r3",
+    "pad": "rust_score.pad_card(first non-Stone pool card) on R's ShopBoard instances",
+    "phase": "shop",
+    "pool": "deck+hand+discard, debuff off, face up, lookahead_hand_rule.scrub, public_view.public_key order, own sort ids reassigned in order",
+    "replacement": "throwaway game_from_dict, SellCard(i), BuyCard(c by sort id); its post-trade dict is the base",
+    "reserve": 25,
+    "samples": 32,
+    "sell_classes": [
+     "S",
+     "D"
+    ],
+    "stone_suppress": [
+     "j_midas_mask",
+     "j_vampire"
+    ],
+    "version": 1,
+    "z": 2.33
+   },
+   "recorder": {
+    "streams": [
+     "blinds",
+     "hands",
+     "game_end"
+    ],
+    "version": 1
+   }
+  },
+  "shop13c_s1+ov2+shopRBAO": {
+   "ao": {
+    "antes": [
+     3,
+     4,
+     5,
+     6,
+     7,
+     8
+    ],
+    "base_mult": "4",
+    "cap": "inner _max_steps + 1 per rule swap",
+    "default": {
+     "plus": "4",
+     "x": "3/2"
+    },
+    "holo": "10",
+    "keys": [
+     "S max (exact)",
+     "P poly positions min",
+     "M kendall min",
+     "R perm min"
+    ],
+    "max_jokers": 6,
+    "move": "SwapJokersLeft by sort_id",
+    "noop": [
+     "lt2",
+     "gt6",
+     "pinned",
+     "dagger",
+     "baseball"
+    ],
+    "owner": {
+     "Q1": "both",
+     "Q2": "B",
+     "Q3": "score first"
+    },
+    "phase": "shop",
+    "poly": "3/2",
+    "values_sha256": "80dadaf8ecf83c228571306f47c2edb710db3a7688e194b96341425bca0ab566",
+    "version": 1
+   },
+   "bell_guard": 1,
+   "engine": {
+    "version": "0.2.3",
+    "wheel": "jackdaw-0.2.3-cp312-abi3-manylinux_2_28_x86_64.whl",
+    "wheel_sha256": "07d093d1ec1669cf76fe2cc6966fb33e35671fc591f442737412ffd16f1025a8"
+   },
+   "flags": {
+    "actions": 640,
+    "discard_menu": true,
+    "honest_menu": true,
+    "obs_version": "v2",
+    "shop_actions": true
+   },
+   "model_sha256": "164f0d2cc0358cbb461d181a39eacd54ff9136a05db58c9041a531fd376eaa20",
+   "obs": {
+    "eval_obs_version": "v2",
+    "exposure": true,
+    "trained_obs_version": "v2",
+    "v2_digest": "7d6e289596972040c4f5ca082a0321488bdee785b700c3f759ca685051e50357"
+   },
+   "rb": {
+    "boss": "round_resets.blind_choices.Boss at the exit",
+    "boss_table": {
+     "bl_arm": [
+      "The Arm",
+      2.0,
+      5.0,
+      null
+     ],
+     "bl_club": [
+      "The Club",
+      2.0,
+      5.0,
+      [
+       "suit",
+       "Clubs"
+      ]
+     ],
+     "bl_eye": [
+      "The Eye",
+      2.0,
+      5.0,
+      null
+     ],
+     "bl_fish": [
+      "The Fish",
+      2.0,
+      5.0,
+      null
+     ],
+     "bl_flint": [
+      "The Flint",
+      2.0,
+      5.0,
+      null
+     ],
+     "bl_goad": [
+      "The Goad",
+      2.0,
+      5.0,
+      [
+       "suit",
+       "Spades"
+      ]
+     ],
+     "bl_head": [
+      "The Head",
+      2.0,
+      5.0,
+      [
+       "suit",
+       "Hearts"
+      ]
+     ],
+     "bl_hook": [
+      "The Hook",
+      2.0,
+      5.0,
+      null
+     ],
+     "bl_house": [
+      "The House",
+      2.0,
+      5.0,
+      null
+     ],
+     "bl_manacle": [
+      "The Manacle",
+      2.0,
+      5.0,
+      null
+     ],
+     "bl_mark": [
+      "The Mark",
+      2.0,
+      5.0,
+      null
+     ],
+     "bl_mouth": [
+      "The Mouth",
+      2.0,
+      5.0,
+      null
+     ],
+     "bl_needle": [
+      "The Needle",
+      1.0,
+      5.0,
+      null
+     ],
+     "bl_ox": [
+      "The Ox",
+      2.0,
+      5.0,
+      null
+     ],
+     "bl_pillar": [
+      "The Pillar",
+      2.0,
+      5.0,
+      [
+       "pillar"
+      ]
+     ],
+     "bl_plant": [
+      "The Plant",
+      2.0,
+      5.0,
+      [
+       "face"
+      ]
+     ],
+     "bl_psychic": [
+      "The Psychic",
+      2.0,
+      5.0,
+      null
+     ],
+     "bl_serpent": [
+      "The Serpent",
+      2.0,
+      5.0,
+      null
+     ],
+     "bl_tooth": [
+      "The Tooth",
+      2.0,
+      5.0,
+      null
+     ],
+     "bl_wall": [
+      "The Wall",
+      4.0,
+      5.0,
+      null
+     ],
+     "bl_water": [
+      "The Water",
+      2.0,
+      5.0,
+      null
+     ],
+     "bl_wheel": [
+      "The Wheel",
+      2.0,
+      5.0,
+      null
+     ],
+     "bl_window": [
+      "The Window",
+      2.0,
+      5.0,
+      [
+       "suit",
+       "Diamonds"
+      ]
+     ]
+    },
+    "boss_table_sha256": "edb77546c1c29dba20293618cc6bd4d34d419cb84dccce0fcdeddde763291b1b",
+    "digest": "896caa8cfac730fe46c580631677e39a2e07be37653afdb1676c4d3299515852",
+    "disabled": "a non-debuffed j_chicot on the board: R's neutral board",
+    "divergence": [
+     "rb_only",
+     "r_only",
+     "other_pair"
+    ],
+    "flags": "suit bosses: is_suit(bypass_debuff, not flush_calc, smeared); Plant: is_face(true, pareidolia); Pillar: ability.played_this_ante; pool cards only",
+    "hand_size": "the base's own game.hand_size, minus 1 for an active Manacle",
+    "neutral_bosses": [
+     "bl_water",
+     "bl_needle",
+     "bl_wall",
+     "bl_house",
+     "bl_fish",
+     "bl_wheel",
+     "bl_mark",
+     "bl_mouth",
+     "bl_eye",
+     "bl_serpent"
+    ],
+    "outcomes": [
+     "free_slot",
+     "no_offer",
+     "hidden",
+     "stone",
+     "current_fail",
+     "shadow_current_fail",
+     "no_pass",
+     "swap"
+    ],
+    "owner": "Round 23, shop22_plan.md section 3, Sol plan r1-r3",
+    "pillar_pool": "active Pillar: R's pool stably re-sorted by (public_key, played_this_ante), sort ids reassigned, pad from it",
+    "r": {
+     "antes": [
+      4,
+      5,
+      6
+     ],
+     "board_rng": "NOPEEK{((deal*100+visit) mod 10^6)*1000 + k}",
+     "buy_classes": [
+      "S",
+      "C",
+      "G",
+      "N",
+      "K"
+     ],
+     "classes": {
+      "C": [
+       "j_bull",
+       "j_bootstraps"
+      ],
+      "D": [
+       "j_popcorn",
+       "j_ice_cream",
+       "j_gros_michel",
+       "j_turtle_bean",
+       "j_selzer",
+       "j_ramen",
+       "j_banner"
+      ],
+      "E": [
+       "j_golden",
+       "j_credit_card",
+       "j_delayed_grat",
+       "j_egg",
+       "j_business",
+       "j_faceless",
+       "j_todo_list",
+       "j_cloud_9",
+       "j_rocket",
+       "j_gift",
+       "j_reserved_parking",
+       "j_mail",
+       "j_to_the_moon",
+       "j_satellite",
+       "j_matador",
+       "j_trading",
+       "j_ticket",
+       "j_rough_gem",
+       "j_vagabond",
+       "j_diet_cola",
+       "j_chaos",
+       "j_astronomer"
+      ],
+      "G": [
+       "j_ride_the_bus",
+       "j_green_joker",
+       "j_trousers",
+       "j_runner",
+       "j_square",
+       "j_wee",
+       "j_hiker",
+       "j_constellation",
+       "j_vampire",
+       "j_hologram",
+       "j_obelisk",
+       "j_lucky_cat",
+       "j_campfire",
+       "j_throwback",
+       "j_glass",
+       "j_hit_the_road",
+       "j_caino",
+       "j_yorick",
+       "j_flash",
+       "j_red_card",
+       "j_castle",
+       "j_fortune_teller",
+       "j_supernova"
+      ],
+      "K": [
+       "j_blueprint",
+       "j_brainstorm"
+      ],
+      "N": [
+       "j_four_fingers",
+       "j_shortcut",
+       "j_smeared"
+      ],
+      "R": [
+       "j_acrobat",
+       "j_dusk",
+       "j_loyalty_card",
+       "j_card_sharp",
+       "j_mystic_summit",
+       "j_burglar",
+       "j_drunkard",
+       "j_merry_andy",
+       "j_troubadour"
+      ],
+      "S": [
+       "j_joker",
+       "j_greedy_joker",
+       "j_lusty_joker",
+       "j_wrathful_joker",
+       "j_gluttenous_joker",
+       "j_jolly",
+       "j_zany",
+       "j_mad",
+       "j_crazy",
+       "j_droll",
+       "j_sly",
+       "j_wily",
+       "j_clever",
+       "j_devious",
+       "j_crafty",
+       "j_half",
+       "j_stencil",
+       "j_misprint",
+       "j_raised_fist",
+       "j_fibonacci",
+       "j_scary_face",
+       "j_abstract",
+       "j_even_steven",
+       "j_odd_todd",
+       "j_scholar",
+       "j_blackboard",
+       "j_bloodstone",
+       "j_arrowhead",
+       "j_onyx_agate",
+       "j_smiley",
+       "j_walkie_talkie",
+       "j_sock_and_buskin",
+       "j_hack",
+       "j_photograph",
+       "j_baron",
+       "j_shoot_the_moon",
+       "j_triboulet",
+       "j_mime",
+       "j_duo",
+       "j_trio",
+       "j_family",
+       "j_order",
+       "j_tribe",
+       "j_seeing_double",
+       "j_flower_pot",
+       "j_cavendish",
+       "j_idol",
+       "j_ancient",
+       "j_stuntman",
+       "j_baseball",
+       "j_swashbuckler",
+       "j_drivers_license",
+       "j_steel_joker",
+       "j_stone",
+       "j_erosion",
+       "j_blue_joker",
+       "j_splash",
+       "j_juggler",
+       "j_hanging_chad",
+       "j_pareidolia"
+      ],
+      "U": [
+       "j_mr_bones",
+       "j_luchador",
+       "j_invisible",
+       "j_burnt",
+       "j_ring_master",
+       "j_chicot",
+       "j_perkeo",
+       "j_oops",
+       "j_space",
+       "j_midas_mask",
+       "j_sixth_sense",
+       "j_seance",
+       "j_superposition",
+       "j_dna",
+       "j_marble",
+       "j_certificate",
+       "j_riff_raff",
+       "j_cartomancer",
+       "j_hallucination",
+       "j_8_ball",
+       "j_ceremonial",
+       "j_madness"
+      ]
+     },
+     "classes_sha256": "2ab225536e56ada910790cb095dbee645f880c1682d6556a9d3d6758df8a8195",
+     "combos": "public_view.structural_combos_v2 on rust_view.adapt(sampled cards)",
+     "decision": "r >= margin, mean(d) - z sd(d, ddof 1)/sqrt(samples) > 0, a >= reserve; best mean(new), then lb, lower i, lower slot",
+     "digest": "1a1ade4acaf6ef17604855030d0043207be9b5b5c9aac947570cdd401a4951b1",
+     "draws": "np.random.default_rng(deal*100+visit); first min(pool, hand_size+6) of a permutation per sample",
+     "eternal": "never sold",
+     "execution": "SellJoker, BuyCard under RunWrapper.scripted, cap +1 per step kept for the game; a refused buy raises",
+     "ineligibility": [
+      "class",
+      "neg_capacity",
+      "unaffordable",
+      "reserve",
+      "stone"
+     ],
+     "margin": 0.15,
+     "negative_offer": "not a pair",
+     "order": "joker_order_rule target per board (noop_reason boards keep their order)",
+     "outcomes": [
+      "free_slot",
+      "no_offer",
+      "hidden",
+      "stone",
+      "current_fail",
+      "no_pass",
+      "swap"
+     ],
+     "owner": "Round 22 (decided by recommendation), shop21_plan.md section 3, Sol plan r1-r3",
+     "pad": "rust_score.pad_card(first non-Stone pool card) on R's ShopBoard instances",
+     "phase": "shop",
+     "pool": "deck+hand+discard, debuff off, face up, lookahead_hand_rule.scrub, public_view.public_key order, own sort ids reassigned in order",
+     "replacement": "throwaway game_from_dict, SellCard(i), BuyCard(c by sort id); its post-trade dict is the base",
+     "reserve": 25,
+     "samples": 32,
+     "sell_classes": [
+      "S",
+      "D"
+     ],
+     "stone_suppress": [
+      "j_midas_mask",
+      "j_vampire"
+     ],
+     "version": 1,
+     "z": 2.33
+    },
+    "record": "first-decision record: key, boss True, disabled False, chips at the ante, mult, dollars, prepped False, triggered False, empty eye_hands / mouth_hand, Water discards_sub, Needle hands_sub",
+    "rule_label": "RAO",
+    "schedule": "both current boards, then one shared pre-flight per pair, both replacement scorers",
+    "shadow": "R's decision at the same firing, own estimator, same samples and pre-flights",
+    "shadow_outcomes": [
+     "free_slot",
+     "no_offer",
+     "hidden",
+     "stone",
+     "current_fail",
+     "no_pass",
+     "swap",
+     "scorer_fail",
+     "not_reached"
+    ],
+    "version": 1
+   },
+   "recorder": {
+    "streams": [
+     "blinds",
+     "hands",
+     "game_end"
+    ],
+    "version": 1
+   }
+  }
+ },
+ "control_source_sha256": {
+  "1": "ed416723477f755d69ff5680249500e6dd43b33195c4a428c01b6b553d3f5eb4"
+ },
+ "copies": [
+  1
+ ],
+ "models": {
+  "1": "164f0d2cc0358cbb461d181a39eacd54ff9136a05db58c9041a531fd376eaa20"
+ },
+ "platform_engines": {
+  "linux": {
+   "version": "0.2.3",
+   "wheel": "jackdaw-0.2.3-cp312-abi3-manylinux_2_28_x86_64.whl",
+   "wheel_sha256": "07d093d1ec1669cf76fe2cc6966fb33e35671fc591f442737412ffd16f1025a8"
+  },
+  "mac": {
+   "version": "0.2.3",
+   "wheel": "jackdaw-0.2.3-cp312-abi3-macosx_11_0_arm64.whl",
+   "wheel_sha256": "cded1ff536fd55edd5ef2499b4710f5123916c282f1970b669793437c17c4cd1"
+  }
+ },
+ "rao_digest": "1a1ade4acaf6ef17604855030d0043207be9b5b5c9aac947570cdd401a4951b1",
+ "rb_digest": "896caa8cfac730fe46c580631677e39a2e07be37653afdb1676c4d3299515852",
+ "stage": "A",
+ "tool": "shop22_check pins"
+}

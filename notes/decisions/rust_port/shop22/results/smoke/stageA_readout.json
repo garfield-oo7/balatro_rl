@@ -1,0 +1,196 @@
+{
+ "blinds": {
+  "P": 0.0,
+  "copies": [
+   {
+    "better": 0,
+    "copy": 1,
+    "d": 0.0,
+    "h": 0.0,
+    "mean_x": 16.2,
+    "mean_y": 16.2,
+    "same": 10,
+    "worse": 0
+   }
+  ],
+  "h": 0.0,
+  "lower": 0.0,
+  "n": 10,
+  "sd": 0.0,
+  "upper": 0.0
+ },
+ "copies": [
+  1
+ ],
+ "fired": [
+  "1_exposure"
+ ],
+ "gates": {
+  "loophole": true,
+  "pins": true,
+  "prefix": true,
+  "shadow": true,
+  "validity": true
+ },
+ "inputs": {
+  "/home/lostcase/personal_projects/balatro_rl/jobs/shop22/smoke_games_A_961000/results.json": "b560eabd952d9c7768adb6de01683342db8c8885552797645343cc5094398a08",
+  "notes/decisions/rust_port/shop22/results/smoke/validity_A.json": "d0677a181714cb63bf36005b32f203f99df7b299f4d44b06a51607ea775dbc2e"
+ },
+ "measures": {
+  "copies": {
+   "1": {
+    "boss_changed_firings": 16,
+    "divergent_firings": 0,
+    "firings": 69,
+    "games": 10,
+    "games_divergent": 0,
+    "games_swapped": {
+     "RAO": 4,
+     "RBAO": 4
+    },
+    "mr_bones_saves": {
+     "RAO": 0,
+     "RBAO": 0
+    },
+    "rb_seconds_per_game": 4.95757,
+    "rb_seconds_per_scored_firing": 1.3728166666666668,
+    "scored_firings": 36,
+    "swaps": {
+     "RAO": 7,
+     "RBAO": 7
+    },
+    "tainted_firings": 0,
+    "wins": {
+     "RAO": 0,
+     "RBAO": 0
+    },
+    "wins_deals": {
+     "RAO": [],
+     "RBAO": []
+    },
+    "worker_seconds_per_game": {
+     "RAO": 18.91340501290106,
+     "RBAO": 19.945540025600348
+    }
+   }
+  },
+  "divergence_by_exit": {},
+  "divergence_by_type": {},
+  "divergent_keys": {
+   "other_pair": [],
+   "r_only": [],
+   "rb_only": []
+  },
+  "failure_share": {
+   "attempts": 678,
+   "counters": {
+    "current_fail": 0,
+    "preflight_attempts": 202,
+    "preflight_fail": 0,
+    "rb_current_attempts": 36,
+    "rb_scorer_attempts": 202,
+    "scorer_fail": 0,
+    "shadow_current_attempts": 36,
+    "shadow_current_fail": 0,
+    "shadow_scorer_attempts": 202,
+    "shadow_scorer_fail": 0
+   },
+   "failures": 0,
+   "rate": 0.0
+  },
+  "firings_by_group": {
+   "one_hand not_scored active": 19,
+   "one_hand scored active": 19,
+   "other not_scored active": 10,
+   "other scored active": 11,
+   "resources not_scored active": 4,
+   "resources scored active": 6
+  },
+  "obelisk": {
+   "RAO": {
+    "per_copy": [
+     "shop13c_s1+ov2+shopRAO: games 0 | Antes 1-5: hands 0 reset n/a lead>=6 n/a >=10 n/a | Ante 6+: hands 0 reset n/a lead>=6 n/a >=10 n/a",
+     "shopRAO Obelisk xMult on board (entry+end readings, pooled): n 0 mean nan share>=x2 n/a"
+    ],
+    "pooled": [
+     "shopRAO: games holding Obelisk 0 (1 copies); Obelisk hands 0; most-played n/a (same antes without n/a); lead>=6 n/a, >=10 n/a"
+    ]
+   },
+   "RBAO": {
+    "per_copy": [
+     "shop13c_s1+ov2+shopRBAO: games 0 | Antes 1-5: hands 0 reset n/a lead>=6 n/a >=10 n/a | Ante 6+: hands 0 reset n/a lead>=6 n/a >=10 n/a",
+     "shopRBAO Obelisk xMult on board (entry+end readings, pooled): n 0 mean nan share>=x2 n/a"
+    ],
+    "pooled": [
+     "shopRBAO: games holding Obelisk 0 (1 copies); Obelisk hands 0; most-played n/a (same antes without n/a); lead>=6 n/a, >=10 n/a"
+    ]
+   }
+  },
+  "retention_divergent": {
+   "bought_back": 0,
+   "by": {},
+   "censored1": 0,
+   "censored3": 0,
+   "eligible1": 0,
+   "eligible3": 0,
+   "held_through1": 0,
+   "held_through3": 0,
+   "held_to_end": 0,
+   "picked_back": 0,
+   "sold1": 0,
+   "sold1_all": 0,
+   "sold3": 0,
+   "sold3_all": 0,
+   "swaps": 0,
+   "undone_share": null
+  }
+ },
+ "n_deals": 10,
+ "platform_engines": {
+  "linux": {
+   "version": "0.2.3",
+   "wheel": "jackdaw-0.2.3-cp312-abi3-manylinux_2_28_x86_64.whl",
+   "wheel_sha256": "07d093d1ec1669cf76fe2cc6966fb33e35671fc591f442737412ffd16f1025a8"
+  }
+ },
+ "platforms": [
+  "linux"
+ ],
+ "sizing": null,
+ "stage": "A",
+ "status": "STOP",
+ "stop_rules": {
+  "1_exposure": {
+   "applicable": true,
+   "copies": {
+    "1": 0
+   },
+   "fired": true,
+   "need_copy": {
+    "1": 1
+   },
+   "need_pooled": 1,
+   "of": 10,
+   "pooled": 0
+  },
+  "2_failure": {
+   "applicable": true,
+   "attempts": 678,
+   "failures": 0,
+   "fired": false,
+   "rate": 0.0
+  },
+  "3_undone": {
+   "applicable": false,
+   "censored": 0,
+   "eligible": 0,
+   "fired": false,
+   "minimum": 30,
+   "share": null,
+   "sold_within_1": 0
+  }
+ },
+ "test_block": true,
+ "tool": "shop22_check stage-a",
+ "valid": true
+}

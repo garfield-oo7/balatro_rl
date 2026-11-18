@@ -1,0 +1,4 @@
+copy 1: model runs/jackdaw_0.2.3+scoreapi.597d581/shop13c_s1/final.zip sha256 164f0d2cc0358cbb461d181a39eacd54ff9136a05db58c9041a531fd376eaa20 (pinned)
+copy 1: LH2RAOa4 identity sha256 19a01600fa8e4fa9; engine platform linux; LH2RBAOa4 rb digest 896caa8cfac730fe
+expected identities written: notes/decisions/rust_port/shop22/results/smoke/E22_B.json (sha256 3f209ed5a27c9257); 2 cells
+pins: PASS

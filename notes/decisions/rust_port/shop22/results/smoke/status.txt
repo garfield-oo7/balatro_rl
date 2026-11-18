@@ -1,0 +1,68 @@
+2026-11-18T03:05:02Z start mode=smoke head=7818741af dirty=0 deals 961000+10 copies 1 stages A B
+2026-11-18T03:05:02Z engine jackdaw-0.2.3-cp312-abi3-manylinux_2_28_x86_64.whl 07d093d1ec1669cf True
+2026-11-18T03:05:03Z models pinned: 164f0d2c e0a25f7e 68de30e4 
+2026-11-18T03:05:03Z machine.py suggests 8 workers; WORKERS=unset
+2026-11-18T03:05:06Z pins A pins: PASS
+2026-11-18T03:05:06Z games A start workers=8 chunks=10 arms RAO RBAO agents shop13c_s1+ov2
+2026-11-18T03:06:09Z games A exit=0 real 63.58
+2026-11-18T03:06:09Z results A b560eabd952d9c77
+2026-11-18T03:06:10Z validity A exit=0 validity Stage A (deals 961000..961009): PASS
+2026-11-18T03:06:10Z A| shop22 Stage A readout: RBAO vs RAO on the shop13c finals (+ov2), greedy, deals 961000..961009, copies [1]
+2026-11-18T03:06:10Z A| TEST BLOCK: no reading is taken
+2026-11-18T03:06:10Z A| inputs: notes/decisions/rust_port/shop22/results/smoke/validity_A.json d0677a181714cb63, /home/lostcase/personal_projects/balatro_rl/jobs/shop22/smoke_games_A_961000/results.json b560eabd952d9c77
+2026-11-18T03:06:10Z A| engine platforms: ['linux']
+2026-11-18T03:06:10Z A| Blinds RBAO - RAO, deal-paired copies-mean over 10 deals: +0.000 +/- 0.000 (CI +0.000 to +0.000) (sd 0.0000) -- DESCRIPTIVE ONLY
+2026-11-18T03:06:10Z A| copy 1: RBAO 16.200 vs RAO 16.200; d +0.000 +/- 0.000 (CI +0.000 to +0.000)
+2026-11-18T03:06:10Z A| Measures:
+2026-11-18T03:06:10Z A| copy 1: RBAO games 10, with a divergent firing 0; firings 69 (scored 36, boss changed a score 16, divergent 0, tainted 0); swaps {'RBAO': 7, 'RAO': 7}; games swapped {'RBAO': 4, 'RAO': 4}
+2026-11-18T03:06:10Z A| RB s/game 4.958; RB s per scored firing 1.373; worker s/game {'RBAO': 19.945540025600348, 'RAO': 18.91340501290106}; wins {'RBAO': 0, 'RAO': 0} (deals {'RBAO': [], 'RAO': []}); Mr. Bones saves {'RBAO': 0, 'RAO': 0}
+2026-11-18T03:06:10Z A| divergence by type {}; by exit position {}
+2026-11-18T03:06:10Z A| firings by boss group {'one_hand not_scored active': 19, 'one_hand scored active': 19, 'other not_scored active': 10, 'other scored active': 11, 'resources not_scored active': 4, 'resources scored active': 6}
+2026-11-18T03:06:10Z A| rb_only keys (sold, bought; R: the shadow's) []
+2026-11-18T03:06:10Z A| r_only keys (sold, bought; R: the shadow's) []
+2026-11-18T03:06:10Z A| other_pair keys (sold, bought; R: the shadow's) []
+2026-11-18T03:06:10Z A| failures 0 of 678 attempts (RB and shadow R): 0.0000; {'rb_current_attempts': 36, 'shadow_current_attempts': 36, 'preflight_attempts': 202, 'rb_scorer_attempts': 202, 'shadow_scorer_attempts': 202, 'current_fail': 0, 'shadow_current_fail': 0, 'preflight_fail': 0, 'scorer_fail': 0, 'shadow_scorer_fail': 0}
+2026-11-18T03:06:10Z A| retention of rb_only / other_pair swaps (0): eligible (>= 1 blind after) 0, censored 0, sold by the agent within 1 blind 0 (n/a); removals {}; held to the end 0
+2026-11-18T03:06:10Z A| Obelisk tracking line (standing owner item; shop16_check's code):
+2026-11-18T03:06:10Z A| shopRAO: games holding Obelisk 0 (1 copies); Obelisk hands 0; most-played n/a (same antes without n/a); lead>=6 n/a, >=10 n/a
+2026-11-18T03:06:10Z A| shop13c_s1+ov2+shopRAO: games 0 | Antes 1-5: hands 0 reset n/a lead>=6 n/a >=10 n/a | Ante 6+: hands 0 reset n/a lead>=6 n/a >=10 n/a
+2026-11-18T03:06:10Z A| shopRAO Obelisk xMult on board (entry+end readings, pooled): n 0 mean nan share>=x2 n/a
+2026-11-18T03:06:10Z A| shopRBAO: games holding Obelisk 0 (1 copies); Obelisk hands 0; most-played n/a (same antes without n/a); lead>=6 n/a, >=10 n/a
+2026-11-18T03:06:10Z A| shop13c_s1+ov2+shopRBAO: games 0 | Antes 1-5: hands 0 reset n/a lead>=6 n/a >=10 n/a | Ante 6+: hands 0 reset n/a lead>=6 n/a >=10 n/a
+2026-11-18T03:06:10Z A| shopRBAO Obelisk xMult on board (entry+end readings, pooled): n 0 mean nan share>=x2 n/a
+2026-11-18T03:06:10Z A| Stop rules (valid evidence):
+2026-11-18T03:06:10Z A| 1_exposure: FIRED: pooled 0, of 10, need_pooled 1, copies {1: 0}, need_copy {1: 1}
+2026-11-18T03:06:10Z A| 2_failure: not fired: attempts 678, failures 0, rate 0.0
+2026-11-18T03:06:10Z A| 3_undone: not fired (not applicable): eligible 0, minimum 30, censored 0, sold_within_1 0, share None
+2026-11-18T03:06:10Z A| STATUS: STOP (rules ['1_exposure']): stop shop22 before Stage B, diagnosis to the owner
+2026-11-18T03:06:12Z pins B pins: PASS
+2026-11-18T03:06:12Z games B start workers=8 chunks=10 arms LH2RAOa4 LH2RBAOa4 agents shop13c_s1+ov2
+2026-11-18T03:21:49Z games B exit=0 real 936.91
+2026-11-18T03:21:49Z results B b504bbd6c4e767aa
+2026-11-18T03:21:49Z validity B exit=0 validity Stage B (deals 961000..961009): PASS
+2026-11-18T03:21:49Z B| shop22 Stage B readout: LH2RBAOa4 vs LH2RAOa4 on the shop13c finals (+ov2), greedy, deals 961000..961009, copies [1]
+2026-11-18T03:21:49Z B| TEST BLOCK: no reading is taken
+2026-11-18T03:21:49Z B| inputs: notes/decisions/rust_port/shop22/results/smoke/validity_B.json a37889c5ab3740e6, /home/lostcase/personal_projects/balatro_rl/jobs/shop22/smoke_games_B_961000/results.json b504bbd6c4e767aa
+2026-11-18T03:21:49Z B| engine platforms: ['linux']
+2026-11-18T03:21:49Z B| Primary P = LH2RBAOa4 minus LH2RAOa4, blinds beaten, deal-paired copies-mean over 10 deals (z 1.96)
+2026-11-18T03:21:49Z B| copy 1: LH2RBAOa4 16.600 vs LH2RAOa4 16.600; d +0.000 +/- 0.000 (CI +0.000 to +0.000); better 0 / worse 0 / same 10
+2026-11-18T03:21:49Z B| P: +0.000 +/- 0.000 (CI +0.000 to +0.000) (sd 0.0000; unrounded lower 0.0, upper 0.0)
+2026-11-18T03:21:49Z B| exposure gate (every copy >= 1 of 10 games with a divergent firing): NOT MET; copy 1 0
+2026-11-18T03:21:49Z B| TEST BLOCK: no verdict and no route are taken
+2026-11-18T03:21:49Z B| Descriptive (wins, Mr. Bones, RB measures):
+2026-11-18T03:21:49Z B| copy 1: LH2RBAOa4 games 10, with a divergent firing 0; firings 74 (scored 34, boss changed a score 12, divergent 0, tainted 0); swaps {'LH2RBAOa4': 6, 'LH2RAOa4': 6}; games swapped {'LH2RBAOa4': 4, 'LH2RAOa4': 4}
+2026-11-18T03:21:49Z B| RB s/game 4.963; RB s per scored firing 1.454; worker s/game {'LH2RBAOa4': 269.52988999089865, 'LH2RAOa4': 289.3217717965017}; wins {'LH2RBAOa4': 0, 'LH2RAOa4': 0} (deals {'LH2RBAOa4': [], 'LH2RAOa4': []}); Mr. Bones saves {'LH2RBAOa4': 0, 'LH2RAOa4': 0}
+2026-11-18T03:21:49Z B| divergence by type {}; by exit position {}
+2026-11-18T03:21:49Z B| firings by boss group {'one_hand not_scored active': 23, 'one_hand scored active': 15, 'other not_scored active': 14, 'other scored active': 10, 'resources not_scored active': 3, 'resources scored active': 9}
+2026-11-18T03:21:49Z B| rb_only keys (sold, bought; R: the shadow's) []
+2026-11-18T03:21:49Z B| r_only keys (sold, bought; R: the shadow's) []
+2026-11-18T03:21:49Z B| other_pair keys (sold, bought; R: the shadow's) []
+2026-11-18T03:21:49Z B| failures 0 of 647 attempts (RB and shadow R): 0.0000; {'rb_current_attempts': 34, 'shadow_current_attempts': 34, 'preflight_attempts': 193, 'rb_scorer_attempts': 193, 'shadow_scorer_attempts': 193, 'current_fail': 0, 'shadow_current_fail': 0, 'preflight_fail': 0, 'scorer_fail': 0, 'shadow_scorer_fail': 0}
+2026-11-18T03:21:49Z B| retention of rb_only / other_pair swaps (0): eligible (>= 1 blind after) 0, censored 0, sold by the agent within 1 blind 0 (n/a); removals {}; held to the end 0
+2026-11-18T03:21:49Z B| Obelisk tracking line (standing owner item; shop16_check's code):
+2026-11-18T03:21:49Z B| shopLH2RAOa4: games holding Obelisk 0 (1 copies); Obelisk hands 0; most-played n/a (same antes without n/a); lead>=6 n/a, >=10 n/a
+2026-11-18T03:21:49Z B| shop13c_s1+ov2+shopLH2RAOa4: games 0 | Antes 1-5: hands 0 reset n/a lead>=6 n/a >=10 n/a | Ante 6+: hands 0 reset n/a lead>=6 n/a >=10 n/a
+2026-11-18T03:21:49Z B| shopLH2RAOa4 Obelisk xMult on board (entry+end readings, pooled): n 0 mean nan share>=x2 n/a
+2026-11-18T03:21:49Z B| shopLH2RBAOa4: games holding Obelisk 0 (1 copies); Obelisk hands 0; most-played n/a (same antes without n/a); lead>=6 n/a, >=10 n/a
+2026-11-18T03:21:49Z B| shop13c_s1+ov2+shopLH2RBAOa4: games 0 | Antes 1-5: hands 0 reset n/a lead>=6 n/a >=10 n/a | Ante 6+: hands 0 reset n/a lead>=6 n/a >=10 n/a
+2026-11-18T03:21:49Z B| shopLH2RBAOa4 Obelisk xMult on board (entry+end readings, pooled): n 0 mean nan share>=x2 n/a

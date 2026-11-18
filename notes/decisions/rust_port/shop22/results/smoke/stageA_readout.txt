@@ -1,0 +1,28 @@
+shop22 Stage A readout: RBAO vs RAO on the shop13c finals (+ov2), greedy, deals 961000..961009, copies [1]
+TEST BLOCK: no reading is taken
+inputs: notes/decisions/rust_port/shop22/results/smoke/validity_A.json d0677a181714cb63, /home/lostcase/personal_projects/balatro_rl/jobs/shop22/smoke_games_A_961000/results.json b560eabd952d9c77
+engine platforms: ['linux']
+Blinds RBAO - RAO, deal-paired copies-mean over 10 deals: +0.000 +/- 0.000 (CI +0.000 to +0.000) (sd 0.0000) -- DESCRIPTIVE ONLY
+   copy 1: RBAO 16.200 vs RAO 16.200; d +0.000 +/- 0.000 (CI +0.000 to +0.000)
+Measures:
+   copy 1: RBAO games 10, with a divergent firing 0; firings 69 (scored 36, boss changed a score 16, divergent 0, tainted 0); swaps {'RBAO': 7, 'RAO': 7}; games swapped {'RBAO': 4, 'RAO': 4}
+      RB s/game 4.958; RB s per scored firing 1.373; worker s/game {'RBAO': 19.945540025600348, 'RAO': 18.91340501290106}; wins {'RBAO': 0, 'RAO': 0} (deals {'RBAO': [], 'RAO': []}); Mr. Bones saves {'RBAO': 0, 'RAO': 0}
+   divergence by type {}; by exit position {}
+   firings by boss group {'one_hand not_scored active': 19, 'one_hand scored active': 19, 'other not_scored active': 10, 'other scored active': 11, 'resources not_scored active': 4, 'resources scored active': 6}
+   rb_only keys (sold, bought; R: the shadow's) []
+   r_only keys (sold, bought; R: the shadow's) []
+   other_pair keys (sold, bought; R: the shadow's) []
+   failures 0 of 678 attempts (RB and shadow R): 0.0000; {'rb_current_attempts': 36, 'shadow_current_attempts': 36, 'preflight_attempts': 202, 'rb_scorer_attempts': 202, 'shadow_scorer_attempts': 202, 'current_fail': 0, 'shadow_current_fail': 0, 'preflight_fail': 0, 'scorer_fail': 0, 'shadow_scorer_fail': 0}
+   retention of rb_only / other_pair swaps (0): eligible (>= 1 blind after) 0, censored 0, sold by the agent within 1 blind 0 (n/a); removals {}; held to the end 0
+Obelisk tracking line (standing owner item; shop16_check's code):
+   shopRAO: games holding Obelisk 0 (1 copies); Obelisk hands 0; most-played n/a (same antes without n/a); lead>=6 n/a, >=10 n/a
+   shop13c_s1+ov2+shopRAO: games 0 | Antes 1-5: hands 0 reset n/a lead>=6 n/a >=10 n/a | Ante 6+: hands 0 reset n/a lead>=6 n/a >=10 n/a
+   shopRAO Obelisk xMult on board (entry+end readings, pooled): n 0 mean nan share>=x2 n/a
+   shopRBAO: games holding Obelisk 0 (1 copies); Obelisk hands 0; most-played n/a (same antes without n/a); lead>=6 n/a, >=10 n/a
+   shop13c_s1+ov2+shopRBAO: games 0 | Antes 1-5: hands 0 reset n/a lead>=6 n/a >=10 n/a | Ante 6+: hands 0 reset n/a lead>=6 n/a >=10 n/a
+   shopRBAO Obelisk xMult on board (entry+end readings, pooled): n 0 mean nan share>=x2 n/a
+Stop rules (valid evidence):
+   1_exposure: FIRED: pooled 0, of 10, need_pooled 1, copies {1: 0}, need_copy {1: 1}
+   2_failure: not fired: attempts 678, failures 0, rate 0.0
+   3_undone: not fired (not applicable): eligible 0, minimum 30, censored 0, sold_within_1 0, share None
+STATUS: STOP (rules ['1_exposure']): stop shop22 before Stage B, diagnosis to the owner

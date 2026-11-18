@@ -1,0 +1,170 @@
+{
+ "copies": [
+  1
+ ],
+ "gates": {
+  "loophole": true,
+  "pins": true,
+  "prefix": true,
+  "shadow": true,
+  "validity": true
+ },
+ "inputs": {
+  "/home/lostcase/personal_projects/balatro_rl/jobs/shop22/smoke_games_B_961000/results.json": "b504bbd6c4e767aaab19c47a0a32744d4ffa9fc4cf80f3f166b9746c04635c69",
+  "notes/decisions/rust_port/shop22/results/smoke/validity_B.json": "a37889c5ab3740e62d559d36c96fc16bf52e43aff3672b4e269ca41a8dfacce0"
+ },
+ "measures": {
+  "copies": {
+   "1": {
+    "boss_changed_firings": 12,
+    "divergent_firings": 0,
+    "firings": 74,
+    "games": 10,
+    "games_divergent": 0,
+    "games_swapped": {
+     "LH2RAOa4": 4,
+     "LH2RBAOa4": 4
+    },
+    "mr_bones_saves": {
+     "LH2RAOa4": 0,
+     "LH2RBAOa4": 0
+    },
+    "rb_seconds_per_game": 4.9633400000000005,
+    "rb_seconds_per_scored_firing": 1.4539823529411766,
+    "scored_firings": 34,
+    "swaps": {
+     "LH2RAOa4": 6,
+     "LH2RBAOa4": 6
+    },
+    "tainted_firings": 0,
+    "wins": {
+     "LH2RAOa4": 0,
+     "LH2RBAOa4": 0
+    },
+    "wins_deals": {
+     "LH2RAOa4": [],
+     "LH2RBAOa4": []
+    },
+    "worker_seconds_per_game": {
+     "LH2RAOa4": 289.3217717965017,
+     "LH2RBAOa4": 269.52988999089865
+    }
+   }
+  },
+  "divergence_by_exit": {},
+  "divergence_by_type": {},
+  "divergent_keys": {
+   "other_pair": [],
+   "r_only": [],
+   "rb_only": []
+  },
+  "failure_share": {
+   "attempts": 647,
+   "counters": {
+    "current_fail": 0,
+    "preflight_attempts": 193,
+    "preflight_fail": 0,
+    "rb_current_attempts": 34,
+    "rb_scorer_attempts": 193,
+    "scorer_fail": 0,
+    "shadow_current_attempts": 34,
+    "shadow_current_fail": 0,
+    "shadow_scorer_attempts": 193,
+    "shadow_scorer_fail": 0
+   },
+   "failures": 0,
+   "rate": 0.0
+  },
+  "firings_by_group": {
+   "one_hand not_scored active": 23,
+   "one_hand scored active": 15,
+   "other not_scored active": 14,
+   "other scored active": 10,
+   "resources not_scored active": 3,
+   "resources scored active": 9
+  },
+  "obelisk": {
+   "LH2RAOa4": {
+    "per_copy": [
+     "shop13c_s1+ov2+shopLH2RAOa4: games 0 | Antes 1-5: hands 0 reset n/a lead>=6 n/a >=10 n/a | Ante 6+: hands 0 reset n/a lead>=6 n/a >=10 n/a",
+     "shopLH2RAOa4 Obelisk xMult on board (entry+end readings, pooled): n 0 mean nan share>=x2 n/a"
+    ],
+    "pooled": [
+     "shopLH2RAOa4: games holding Obelisk 0 (1 copies); Obelisk hands 0; most-played n/a (same antes without n/a); lead>=6 n/a, >=10 n/a"
+    ]
+   },
+   "LH2RBAOa4": {
+    "per_copy": [
+     "shop13c_s1+ov2+shopLH2RBAOa4: games 0 | Antes 1-5: hands 0 reset n/a lead>=6 n/a >=10 n/a | Ante 6+: hands 0 reset n/a lead>=6 n/a >=10 n/a",
+     "shopLH2RBAOa4 Obelisk xMult on board (entry+end readings, pooled): n 0 mean nan share>=x2 n/a"
+    ],
+    "pooled": [
+     "shopLH2RBAOa4: games holding Obelisk 0 (1 copies); Obelisk hands 0; most-played n/a (same antes without n/a); lead>=6 n/a, >=10 n/a"
+    ]
+   }
+  },
+  "retention_divergent": {
+   "bought_back": 0,
+   "by": {},
+   "censored1": 0,
+   "censored3": 0,
+   "eligible1": 0,
+   "eligible3": 0,
+   "held_through1": 0,
+   "held_through3": 0,
+   "held_to_end": 0,
+   "picked_back": 0,
+   "sold1": 0,
+   "sold1_all": 0,
+   "sold3": 0,
+   "sold3_all": 0,
+   "swaps": 0,
+   "undone_share": null
+  }
+ },
+ "n_deals": 10,
+ "platform_engines": {
+  "linux": {
+   "version": "0.2.3",
+   "wheel": "jackdaw-0.2.3-cp312-abi3-manylinux_2_28_x86_64.whl",
+   "wheel_sha256": "07d093d1ec1669cf76fe2cc6966fb33e35671fc591f442737412ffd16f1025a8"
+  }
+ },
+ "platforms": [
+  "linux"
+ ],
+ "primary": {
+  "P": 0.0,
+  "copies": [
+   {
+    "better": 0,
+    "copy": 1,
+    "d": 0.0,
+    "h": 0.0,
+    "mean_x": 16.6,
+    "mean_y": 16.6,
+    "same": 10,
+    "worse": 0
+   }
+  ],
+  "exposure": {
+   "copies": {
+    "1": 0
+   },
+   "met": false,
+   "need": 1,
+   "of": 10
+  },
+  "h": 0.0,
+  "lower": 0.0,
+  "n": 10,
+  "sd": 0.0,
+  "upper": 0.0
+ },
+ "routes": [],
+ "stage": "B",
+ "test_block": true,
+ "tool": "shop22_check stage-b",
+ "valid": true,
+ "verdict": null
+}

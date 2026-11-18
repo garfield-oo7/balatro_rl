@@ -1,0 +1,99 @@
+{
+ "cells": {
+  "shop13c_s1+ov2+shopLH2RAOa4": {
+   "agent": "shop13c_s1+ov2",
+   "arm": "LH2RAOa4",
+   "copy": 1,
+   "failures": {
+    "loophole": [],
+    "pins": [],
+    "validity": []
+   },
+   "games": 10,
+   "identity_sha256": "ccdc1600b41502472bed4028326ca7e50f926490a274b39b050527b2eae66b71",
+   "parts": [
+    {
+     "deals": 10,
+     "file": "/home/lostcase/personal_projects/balatro_rl/jobs/shop22/smoke_games_B_961000/results.json",
+     "platform": "linux",
+     "seconds": 2893.217717965017
+    }
+   ],
+   "seconds": 2893.217717965017
+  },
+  "shop13c_s1+ov2+shopLH2RBAOa4": {
+   "agent": "shop13c_s1+ov2",
+   "arm": "LH2RBAOa4",
+   "copy": 1,
+   "failures": {
+    "loophole": [],
+    "pins": [],
+    "validity": []
+   },
+   "games": 10,
+   "identity_sha256": "cf0d9624e05ca3cec5f8db64c94ae97db8213dec9fbb3e09e815d8a477f6b688",
+   "parts": [
+    {
+     "deals": 10,
+     "file": "/home/lostcase/personal_projects/balatro_rl/jobs/shop22/smoke_games_B_961000/results.json",
+     "platform": "linux",
+     "seconds": 2695.2988999089866
+    }
+   ],
+   "seconds": 2695.2988999089866
+  }
+ },
+ "copies": [
+  1
+ ],
+ "expected": {
+  "notes/decisions/rust_port/shop22/results/smoke/E22_B.json": "3f209ed5a27c92577273514fc2b9578b34e5887adfa250e143effb170f58996e"
+ },
+ "gate_failures": {
+  "loophole": [],
+  "pins": [],
+  "prefix": [],
+  "shadow": [],
+  "validity": []
+ },
+ "gates": {
+  "loophole": true,
+  "pins": true,
+  "prefix": true,
+  "shadow": true,
+  "validity": true
+ },
+ "platforms": [
+  "linux"
+ ],
+ "prefix": {
+  "1": {
+   "deals": 10,
+   "failures": 0,
+   "no_divergence": 10,
+   "with_divergence": 0
+  }
+ },
+ "results": [
+  {
+   "path": "/home/lostcase/personal_projects/balatro_rl/jobs/shop22/smoke_games_B_961000/results.json",
+   "sha256": "b504bbd6c4e767aaab19c47a0a32744d4ffa9fc4cf80f3f166b9746c04635c69"
+  }
+ ],
+ "seeds": [
+  961000,
+  961010
+ ],
+ "shadow": {
+  "1": {
+   "compared": 74,
+   "failures": 0
+  }
+ },
+ "sizing": {},
+ "stage": "B",
+ "status": "PASS",
+ "structure_failures": [],
+ "test_block": true,
+ "tool": "shop22_check validity"
+}
