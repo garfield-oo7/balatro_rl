@@ -1,3 +1,38 @@
+# Handoff (updated 18 Nov 2026, about 12:45 SGT, by the shop22 owning Linux thread, close)
+
+## Current: shop22 CLOSED STOPPED (Stage A exposure stop: RB decided differently from R in 24 of 450 games); next = Round 24, a no-games facts stage for a clear-the-target scorer, in its own thread
+- **Experiment:** shop22, rule RB = shop21's R scored against the coming boss's first-play rules. Plan
+  `rust_port/shop22_plan.md` FROZEN (sha256 3d24fbd7..., commit 174041c67; Sol plan r1/r2 DISAGREE, r3 AGREE). Campaign log
+  `notes/decisions/jackdaw_rust_upgrade_campaign.tsv` (rows from 2026-11-17T18:13Z). Heartbeat scheduled-task:737f9016 deleted.
+- **Result:** smoke PASS (961000-961009). Stage A (961100-961249, 3 copies, RAO vs RBAO, 900 games, Linux, 28 min) VALID
+  EVIDENCE, all five gates PASS, 0 failures of 25,075 attempts; **stop rule 1 FIRED: 24 of 450 games diverged (need 45; per
+  copy 4/11/9)**. Descriptive: blinds +0.011 +/- 0.058, wins 7 vs 7. Sol Stage A review (gpt-6.2-sol) AGREE
+  (`rust_port/advisor/shop22_stageA_sol_r1.md`): the boss changed a score at 606 of 1,439 scored exits but 530 had no passing
+  pair on either side; 27 divergences, 21 under Psychic/Club/Plant; Water/Needle/Wall (123 of 189 Ante 5-6 encounters lost
+  in shop21's R arm) never change a one-hand score. Closed STOPPED by the owner, no verdict, no Stage B.
+- **Write-up:** entry 62 `#shop22-boss-aware-replacement`, Rust card shop22 row (STOPPED), README row; on main and the live
+  site (tailnet URLs HTTP 200 with shop22). Facts `rust_port/shop22/facts/facts.md` (incl. the F3 correction: 13 bosses, not 8).
+- **Storage:** done (`notes/decisions/shop22/retention.md`): raw results compressed in `archive/shop22/` on Linux (11 MB),
+  second copy on the Mac `~/balatro_backup/from_linux/shop22/` (231 files sha256 OK); job worktrees and branches removed
+  (owner approved). `jobs/` is empty.
+- **Next (owner, 18 Nov "yes to all"): Round 24 = a no-games facts stage** for a clear-the-target scorer (chance to beat the
+  boss target with the round's hands and discards). Sol's start: from shop21's saved reference records
+  (`data/shop21_rao_952000/`), target shortfall and resources by boss; losses joined to earlier scoped exits with an affordable,
+  eligible trade; whether a public clear-probability estimate ranks boards differently from R; held-out prediction of clears;
+  per-exit cost; how often a boss-targeted choice must first survive a Small or Big Blind. Then its own questions round
+  and plan (facts -> advisor -> plan -> owner approval).
+- **Deals spent by shop22:** 961000-961009 (smoke), 961020-961023 (build fixtures), 961100-961249 (Stage A). Reserved
+  but unused: 961010-961019 (identity check), 962000-962999 (Stage B): treat as unseen. Unseen otherwise: 922000-929999,
+  933300-940999, 944000-949999, 951800-951999, 952450-959999, 961250-961999 (except as above), 963000-969999, 971000-974999,
+  976100+. 976000-976099: avoid (disk thread's test panel deals unrecorded).
+- **Machines:** Linux is the main machine (setup `~/.cache/jdvenvs/py-rust023`, 8 workers; LH games about 280 worker-s each,
+  AO about 15). MacBook (`ssh mac`, `.venvs/py-rust023`, 12 workers) available for training and evaluation until 18:00
+  SGT 18 Nov (owner), then by the **MacBook power rule** (AGENTS.md: AC power or the owner's permission; no answer in 5
+  min -> Linux). A cross-machine panel needs the identity check first (shop22 plan section 6).
+- **Standing owner instructions in force:** Sol reviews use `gpt-6.2-sol` (xhigh, priority) from 18 Nov; never delete runs,
+  checkpoints or files without the owner's explicit approval; "Decision needed" first in every waiting reply; times in SGT;
+  questions in one round; no Fable sub-agents.
+
 # Handoff (updated 17 Nov 2026 by the disk-review thread mcp:1c1e0b19)
 
 ## Current: disk review CLOSED (18 Nov 2026); NEW RUNS ALLOWED; next = Round 23 (shop22), its own thread
