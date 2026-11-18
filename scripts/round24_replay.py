@@ -27,11 +27,19 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 ALLOW = (952000, 952449)
-AGENT, ARM = "shop13c_s1+ov2", "LH2RAOa4"
+ARM = "LH2RAOa4"
+AGENT = os.environ.get("R24_AGENT", "shop13c_s1+ov2")       # set by --copy before any worker starts (spawn-safe)
 EXITS_ENV = "R24_EXITS_DIR"
 CORE = ("seed", "blinds", "ante", "won", "steps", "agent_steps", "engine_steps", "rao_firings", "rao_swaps")
-MODEL_SHA = "164f0d2cc0358cbb461d181a39eacd54ff9136a05db58c9041a531fd376eaa20"
-WHEEL_SHA = "07d093d1ec1669cf76fe2cc6966fb33e35671fc591f442737412ffd16f1025a8"
+MODEL_SHAS = {1: "164f0d2cc0358cbb461d181a39eacd54ff9136a05db58c9041a531fd376eaa20",
+              2: "e0a25f7e0112ce558d0700d635a9a056391ad1c06aceb923a2cbbd2e1e174d02",
+              3: "68de30e4347998cc0929ccb4fe9cd1202d3e400f49612e49aae8fd640087e7ce"}
+WHEEL_SHAS = {"linux": "07d093d1ec1669cf76fe2cc6966fb33e35671fc591f442737412ffd16f1025a8",    # official manylinux
+              "darwin": "cded1ff536fd55edd5ef2499b4710f5123916c282f1970b669793437c17c4cd1"}   # official macOS arm64
+
+
+def copy_of(agent: str) -> int:
+    return int(agent.split("+")[0].rsplit("_s", 1)[1])
 _buf: list[dict] = []
 _installed = False
 
@@ -164,14 +172,15 @@ def check_pins(model_path: str) -> None:
     from balatro_wrappers import engine_provenance
     root = Path(__file__).resolve().parents[1]
     got = hashlib.sha256((root / model_path).read_bytes()).hexdigest()
-    if got != MODEL_SHA:
-        raise SystemExit(f"model {model_path} sha256 {got} != {MODEL_SHA}")
+    want = MODEL_SHAS[copy_of(AGENT)]
+    if got != want:
+        raise SystemExit(f"model {model_path} sha256 {got} != {want}")
     if not (root / Path(model_path).parent / "manifest.json").exists():
         raise SystemExit("the model's training manifest.json is missing")
     prov = engine_provenance()
-    if prov.get("wheel_sha256") != WHEEL_SHA or not prov.get("official"):
+    if prov.get("wheel_sha256") != WHEEL_SHAS.get(sys.platform) or not prov.get("official"):
         raise SystemExit(f"engine {prov} is not the pinned official Linux wheel")
-    print(f"pins ok: model {MODEL_SHA[:12]}, engine {prov}", flush=True)
+    print(f"pins ok: {AGENT} model {want[:12]}, engine {prov}", flush=True)
 
 
 def main() -> None:
@@ -181,10 +190,13 @@ def main() -> None:
     p.add_argument("--last", type=int, default=ALLOW[1])
     p.add_argument("--workers", type=int, default=8)
     p.add_argument("--chunks", type=int, default=16)
+    p.add_argument("--copy", type=int, choices=(1, 2, 3), default=1, help="shop13c copy (agent shop13c_sK+ov2)")
     p.add_argument("--verify", action="store_true")
     p.add_argument("--resume", action="store_true", help="continue an interrupted replay in the same --out; games served "
                    "from the checkpoint write no sidecar and must be replayed into a new --out (verify lists them)")
     a = p.parse_args()
+    global AGENT
+    AGENT = os.environ["R24_AGENT"] = f"shop13c_s{a.copy}+ov2"            # inherited by spawned workers
     out = Path(a.out).resolve()
     if a.verify:
         raise SystemExit(1 if verify(out, a.first, a.last) else 0)

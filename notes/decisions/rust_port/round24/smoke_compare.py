@@ -6,7 +6,8 @@ from pathlib import Path
 sys.path.insert(0, "scripts")
 csv.field_size_limit(sys.maxsize)
 from raw_files import read_bytes
-MAC = Path("data/shop21_rao_952000/shop_baseline/shop13c_s1+ov2+shopLH2RAOa4")
+COPY = next((int(a.split("=")[1]) for a in sys.argv if a.startswith("--copy=")), 1)
+MAC = Path(f"data/shop21_rao_952000/shop_baseline/shop13c_s{COPY}+ov2+shopLH2RAOa4")
 STREAMS = ("blinds", "hands", "events", "rao_log", "ao_log", "lh_log", "game_end", "rao_track")
 MAC_FILES = {"blinds": "blinds.csv.gz", "hands": "hands.csv", "events": "events.csv", "rao_log": "rao_log.csv",
              "ao_log": "ao_firings.csv", "lh_log": "lh_decisions.csv", "game_end": "game_end.csv",

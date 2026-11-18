@@ -148,6 +148,7 @@ def _sha(p: Path) -> str:
 
 def cmd_score(a) -> None:
     import round24_replay as rr
+    rr.AGENT = os.environ["R24_AGENT"] = f"shop13c_s{a.copy}+ov2"
     replay, res = Path(a.replay), Path(a.res)
     first, last = (int(v) for v in a.deals.split("-"))
     if rr.verify(replay, first, last):
@@ -155,7 +156,7 @@ def cmd_score(a) -> None:
     files = sorted((replay / "exits").glob("*.json.gz"))
     man = {"replay": str(replay.resolve()), "sidecars": {p.name: _sha(p) for p in files},
            "analysis_sha256": _sha(Path(__file__)), "clear_sha256": _sha(Path(__file__).with_name("round24_clear.py")),
-           "sample_mod": a.sample_mod}
+           "sample_mod": a.sample_mod, "copy": a.copy}
     res.mkdir(parents=True, exist_ok=True)
     mp = res / "manifest.json"
     if mp.exists() and json.load(open(mp)) != man:
@@ -212,19 +213,23 @@ def entry_ok(r: dict, b: dict) -> tuple[bool, str]:
 
 def cmd_summary(a) -> None:
     from raw_files import read_bytes
-    replay = Path(a.replay)
-    p = replay / "results.json"
-    data = json.loads(read_bytes(str(p if p.exists() else replay / "results.json.gz")))
-    blinds = {(int(b["seed"]), int(b["blind_no"])): b for x in data["results"] for b in x["blinds"]}
-    rows = [json.loads(line) for line in open(Path(a.res) / "exits.jsonl")]
-    by_exit = {(r["deal"], r["blinds_done"] + 1): r for r in rows}
+    triples = [(a.replay, a.res, a.copy)] + [(t.split(":")[0], t.split(":")[1], int(t.split(":")[2])) for t in a.pool]
+    blinds, rows = {}, []
+    for rp, rs_, c in triples:
+        replay = Path(rp)
+        p = replay / "results.json"
+        data = json.loads(read_bytes(str(p if p.exists() else replay / "results.json.gz")))
+        blinds.update({(c, int(b["seed"]), int(b["blind_no"])): dict(b, copy=c) for x in data["results"] for b in x["blinds"]})
+        rows += [dict(json.loads(line), copy=c) for line in open(Path(rs_) / "exits.jsonl")]
+    print(f"pooled copies {[c for _, _, c in triples]}")
+    by_exit = {(r["copy"], r["deal"], r["blinds_done"] + 1): r for r in rows}
     print(f"exits scored {len(rows)}, fatal {sum('fatal' in r for r in rows)}")
     # every exit joined to the next blind it leads to; status per exit: ok / unknown (fatal, no row, entry drift)
     joined = []
-    for (deal, bn), b in sorted(blinds.items()):
+    for (c, deal, bn), b in sorted(blinds.items()):
         if not 4 <= int(b["ante"]) <= 6:
             continue
-        r = by_exit.get((deal, bn))
+        r = by_exit.get((c, deal, bn))
         if r is None or "fatal" in r:
             joined.append({"b": b, "r": r, "status": "unknown", "why": "no row" if r is None else "fatal"})
             continue
@@ -348,6 +353,8 @@ def main() -> None:
     p.add_argument("--workers", type=int, default=8)
     p.add_argument("--sample-mod", type=int, default=1)
     p.add_argument("--deals", default="952000-952449", help="the replay's deal range (verify checks it exactly)")
+    p.add_argument("--copy", type=int, choices=(1, 2, 3), default=1)
+    p.add_argument("--pool", nargs="*", default=[], help="summary: more REPLAY:RES:COPY triples pooled with --replay/--res/--copy")
     a = p.parse_args()
     os.environ.setdefault("OMP_NUM_THREADS", "1")
     {"score": cmd_score, "summary": cmd_summary}[a.cmd](a)
