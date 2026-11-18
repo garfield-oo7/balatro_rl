@@ -109,6 +109,9 @@ def _rb_side(real, pre, spec, nopeek):
 def test_builder_matches_the_engine_active(key):
     """Active B: exact record, flags and hand size at the first decision; score-equivalent totals on every subset."""
     n_scored = 0
+    for ante in (4, 6):                                                  # the record's chips at each ante of R's scope
+        pre, real = boss_round(FIXTURE_DEALS[0], key, ante=ante)
+        assert rao.boss_spec(key, pre).record == real["blind"], (ante, real["blind"])
     for si, seed in enumerate(FIXTURE_DEALS):
         for jokers in JOKER_SETS:
             pre, real = boss_round(seed, key, jokers, level2=(key == "bl_arm" and si == 1))
@@ -319,9 +322,27 @@ def _rb_signature(st, d, owns_stone=None):
             "choice": None if f.choice is None else (f.choice["i"], f.choice["slot"])}
 
 
-@pytest.mark.parametrize("key", ["bl_pillar", "bl_head", "bl_plant", "bl_manacle", "bl_hook"])
-def test_rb_deterministic_and_public(scored_states, key):
-    st = scored_states[0]
+NO_PEEK_BOSSES = ["bl_psychic", "bl_pillar", "bl_head", "bl_plant", "bl_manacle", "bl_hook"]
+
+
+@pytest.fixture(scope="module")
+def choice_state(scored_states):
+    """A scored exit where RB chooses a swap under at least one no-peeking boss (796021's late exits under The
+    Psychic, found by probing), so test 4 checks the choice itself, not only None == None."""
+    st = next((s for s in scored_states if ev_rb(s, with_boss(s, "bl_psychic")).choice is not None), None)
+    assert st is not None, "no scored exit where RB swaps under The Psychic"
+    return st
+
+
+def test_no_peek_fixture_has_a_choice(choice_state):
+    """Not vacuous: on the no-peeking state at least one of the bosses gives RB a swap to choose."""
+    st = choice_state
+    assert any(ev_rb(st, with_boss(st, k)).choice is not None for k in NO_PEEK_BOSSES)
+
+
+@pytest.mark.parametrize("key", NO_PEEK_BOSSES)
+def test_rb_deterministic_and_public(choice_state, key):
+    st = choice_state
     d0 = with_boss(st, key)
     for c in d0["areas"]["deck"][::4]:
         c["ability"]["played_this_ante"] = True
@@ -389,9 +410,9 @@ def test_pillar_duplicate_history_regression(monkeypatch):
     assert hx2 != hy2 and sx2 != sy2
 
 
-def test_pillar_duplicate_history_choice(scored_states):
+def test_pillar_duplicate_history_choice(choice_state):
     """The same regression on a scored shop exit: samples, scores and RB's choice unchanged."""
-    st = scored_states[0]
+    st = choice_state
     d, e = _duplicate_pair(with_boss(st, "bl_pillar"))
     assert _rb_signature(st, d) == _rb_signature(st, e)
 
@@ -510,7 +531,7 @@ def test_shop22_production_guard(monkeypatch):
 def test_run_job_refuses_builder_off(monkeypatch):
     import rust_shop_panel as rsp
     monkeypatch.setattr(rao, "RB_BUILDER", False)
-    with pytest.raises(SystemExit):
+    with pytest.raises(SystemExit, match="RB_BUILDER False is not the frozen RB"):
         rsp.run_job((AGENT, "RBAO", 1, 796020, {}))
 
 
@@ -974,23 +995,36 @@ def test_checker_identity_comparison():
     assert not c22.identity_compare(a, b3)["pass"]
 
 
-def test_checker_reads_real_games(model_flags):
-    """run_job's real rows and streams for RAO and RBAO on 796020-796021 pass every gate (test block)."""
+def test_checker_reads_real_games(model_flags, monkeypatch):
+    """run_job's real rows and streams for RAO and RBAO on 796021-796022 pass every gate (test block), including a
+    real divergent game: RB's estimator is given The Psychic as B (rao.boss_of patched for the RBAO job only; R never
+    reads B), which makes RB swap where R does not at 796021's visit 15 (an rb_only divergence through the executor)."""
     from dataclasses import asdict
     import json
 
     import rust_shop_panel as rsp
     th = asdict(rss.THRESHOLDS)
-    deals = range(796020, 796022)
-    jobs = [rsp.run_job((AGENT, arm, len(deals), deals.start, th)) for arm in ("RAO", "RBAO")]
+    deals = range(796021, 796023)
+    jobs = [rsp.run_job((AGENT, "RAO", len(deals), deals.start, th))]
+    monkeypatch.setattr(rao, "boss_of", lambda d: "bl_psychic")
+    jobs.append(rsp.run_job((AGENT, "RBAO", len(deals), deals.start, th)))
+    monkeypatch.undo()
     jobs = json.loads(json.dumps(jobs))
     expected = {"cells": {c22.cell(1, j["arm"]): j["identity"] for j in jobs}}
     V, lines = c22.validity_doc([("real/results.json", j) for j in jobs], "A", deals, (1,), expected, {})
     assert V["status"] == c22.PASS, {g: f[:3] for g, f in V["gate_failures"].items()}
+    assert V["prefix"]["1"]["with_divergence"] >= 1 and V["shadow"]["1"]["compared"] >= 3
+    rb_rows = jobs[1]["rows"]
+    assert sum(r["rb_swaps"] for r in rb_rows) >= 1 and sum(r["rb_divergent"] for r in rb_rows) >= 1
+    div = [e for e in jobs[1]["rb_log"] if e["divergence"]]
+    assert div[0]["divergence"] == "rb_only" and div[0]["events_before"] > 0 and div[0]["blinds_done"] > 0
+    assert len(c22.divergent_tracks(jobs[1])) >= 1                   # the rb_track join on (deal, visit)
     cells = _cells([("real/results.json", j) for j in jobs])
     R = c22.compute_a(cells, deals, (1,), V["gates"], True)
     assert R["status"] in (c22.PASS, c22.STOP) and c22.text_a(R)
+    assert R["measures"]["copies"]["1"]["games_divergent"] >= 1
     s = rsp.summarize(jobs[1])
-    assert s["rb_firings"] == len(jobs[1]["rb_log"]) and "rb_games_divergent" in s
+    assert s["rb_firings"] == len(jobs[1]["rb_log"]) and s["rb_games_divergent"] >= 1
     assert all(e["boss_met"] in rao.BOSS_TABLE or e["boss_met"] == "" for e in jobs[1]["rb_log"])
+    assert any(e["boss_met"] for e in jobs[1]["rb_log"])
     assert all(e["events_before"] >= 0 for e in jobs[1]["rb_log"])
