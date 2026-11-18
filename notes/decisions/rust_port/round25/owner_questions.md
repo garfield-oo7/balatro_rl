@@ -59,4 +59,10 @@ so every raw file keeps two copies. The saved shop states also feed any later of
 until the Round 25 plan says it needs nothing from it (then about 4 GB is freed on each machine).
 
 ## Answers
-(pending)
+
+- 19 Nov about 06:10 SGT, owner: "MacBook will be home till 2 pm, continue work as you are here." Taken as the go-ahead
+  on the recommendations for Q1-Q5: **Q1 A** (score-checked rerolls), **Q2 A** (games, two stages), **Q3 A** (Antes 4-6),
+  **Q4 A** ($25 plus the next reroll's price stays, at most 5 per exit), **Q5 A** (R's one-hand check). The Mac may run
+  jobs until 14:00 SGT 19 Nov without the power check; after that the power rule applies.
+- **Q6 (storage): not answered.** Nothing is moved or removed until the owner approves explicitly.
+- Same time, owner: new threads for this project launch on Opus 5.5 at high reasoning effort (added to `AGENTS.md`).

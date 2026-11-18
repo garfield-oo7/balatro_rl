@@ -151,6 +151,11 @@ following `notes/campaign_protocol.md`: pick-up, pre-registration, systemd launc
 an advisor round after every finished run and evaluation, and the hand-off to the next thread. Read it before
 starting or continuing any training campaign; the current state is in `notes/decisions/handoff.md`.
 
+**New threads run on Opus 5.5 at high reasoning effort (owner, 19 Nov 2026).** Every thread spun up for this project
+(`t3_thread_launch`, `create_threads`, or a hand-off at protocol step 8) launches on `claude-opus-5-5` with reasoning
+effort **high**, unless the owner names another model or effort for that thread. This replaces the global default of
+medium effort for this project.
+
 ## The advisor
 
 The **advisor** is a second, stronger model that plans, reviews and decides where the owner has delegated it. Consult
