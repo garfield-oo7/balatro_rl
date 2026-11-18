@@ -890,7 +890,7 @@ by recommendation; owner may overrule before the freeze; plan section 12):
   least 30 matched untied pairs, under 55% (strict) stops; it is a resource gate, not proof R is no better than a coin.
 - Gate order: invalid evidence first (no reading, no Stage B), then stop rules / exposure, then the CI.
 
-## Round 23 (shop22, 18 Nov 2026): OPEN, asked in the shop22 Linux thread
+## Round 23 (shop22, 18 Nov 2026): ANSWERED (owner, about 02:45 SGT 18 Nov, shop22 Linux thread)
 
 Inputs: `rust_port/shop22/facts/facts.md` (F1-F5), plan draft `rust_port/shop22_plan.md`. Answers recorded here with
 the rule taken from each.
@@ -903,3 +903,8 @@ the rule taken from each.
 | 4 | Effect bar and exposure gate | **+0.15 blinds; 10% of games with a divergent decision** | Keep shop21's |
 | 5 | Linux job copy (ext4, no clones) | **`git worktree add --detach jobs/shop22/run <sha>`**; a full file copy | Worktree: shares .git, removed at close-out |
 | 6 | Stage B split | **Mac s1+s2 (W=12), Linux s3 (W=8); rebalanced before launch from the identity check's timings** | As the owner proposed |
+
+Owner answers (18 Nov 2026, about 02:45 SGT): "I approve all the other designs." Q1-Q5 and Q7 as recommended
+(Q1 a, Q2 yes, Q3 a, Q4 keep, Q5 worktree, Q7 plan approved for freeze). **Q6 replaced:** the owner takes the MacBook
+away; no training and no evaluation on the Mac, even on AC power; everything runs on the Linux box for now (plan
+section 6). Also: no training now (shop22 has none).

@@ -1,10 +1,11 @@
-# shop22 plan: a boss-aware replacement scorer (fixed shop13c finals, obs v2, no training) — DRAFT, not frozen
+# shop22 plan: a boss-aware replacement scorer (fixed shop13c finals, obs v2, no training) — FROZEN 18 Nov 2026
 
 Round 23 (`notes/decisions/owner_questions.md`, Round 23). Source: Sol's next-pass view after shop21
 (`rust_port/advisor/shop21_eval_sol_r1.md:118-120`). Facts: `rust_port/shop22/facts/facts.md` (F1-F5). Baseline:
 shop21's frozen rule R and arm LH2RAOa4 (`rust_port/shop21_plan.md`, sha256 da8d17bd, frozen at 992cc428).
 Everything this plan does not change is as frozen in shop21 sections 3-7 and is cited, not repeated. Draft by the
-owning Linux thread, 18 Nov 2026. Never a reward term: nothing is trained.
+owning Linux thread, 18 Nov 2026; Sol plan r1 DISAGREE, r2 DISAGREE, r3 AGREE; owner approval and Round 23 answers
+18 Nov about 02:45 SGT; FROZEN (sha256 in the campaign log row `freeze`). Never a reward term: nothing is trained.
 
 ## 1. Question and why it matters for the win rate
 **Question.** When R scores each board against the boss the player will actually meet in this ante (that boss's
@@ -158,8 +159,8 @@ would swap, RB does not) or `other_pair`. The first divergent firing of a game i
   Above s_plan 1.693 (N > 1,000) the owner decides first. N and the range are written to a logged sizing record
   before any Stage B game; no extension.
 - **Cost:** LH arms about 100 worker-s per game on the Mac (shop20/21); Linux per-game time is measured in the smoke.
-  N = 400: 2,400 games. With the split below, about 3.7 h on the Mac (1,600 games, W=12) and, if Linux runs at
-  130 s per game, about 3.6 h on Linux (800 games, W=8).
+  N = 400: 2,400 games. All on Linux (section 6, owner 18 Nov): at 100-130 worker-s per game and W=8, about
+  8.3-10.8 h; N = 800 about 17-22 h. The smoke's measured time replaces this estimate in the sizing record.
 - **Routes (fixed before data):** HELPS: RB replaces R in the reference shop rule (LH2RBAOa4). HURTS or NMR with the
   upper end below +0.15: this RB specification at this margin is bounded on these three finals; other boss-aware
   estimators are not shown exhausted, and moving board work on (for example to a clear-the-target objective) is a
@@ -167,7 +168,14 @@ would swap, RB does not) or `other_pair`. The first divergent firing of a game i
   or INSUFFICIENT EXPOSURE: no route; diagnosis to the owner.
 
 ## 6. Two machines (owner, 18 Nov 2026)
-Linux owns the experiment: plan, reviews, decisions, Stage A, recording, write-up. The Mac runs a share of Stage B.
+**Owner, 18 Nov 2026, about 02:45 SGT (Round 23 Q6, replaces the split below): everything runs on Linux.** The owner
+takes the MacBook away; no job runs on it, even on AC power. Smoke, Stage A and Stage B (all three copies) run on
+Linux at W=8 with one `--out` per stage under `jobs/shop22/`; no cross-machine identity check is run. The rest of
+this section stays as the frozen procedure for a later amendment that brings the Mac back: such an amendment must run
+the identity check below before any Mac game counts, and may move only copies whose Stage B games have not started.
+
+Linux owns the experiment: plan, reviews, decisions, Stage A, recording, write-up. (Superseded above: the Mac runs a
+share of Stage B.)
 - **Code:** only through GitHub, branch `jackdaw-rust-upgrade`; both job copies at the same committed, pushed head
   (sha in the launch row). No bundles.
 - **Setups:** Linux `~/.cache/jdvenvs/py-rust023`; Mac `~/personal_projects/balatro_rl/.venvs/py-rust023`. Both are
