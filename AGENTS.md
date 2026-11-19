@@ -184,6 +184,13 @@ question, its limits (read-only, at most 2 cores of small diagnostics) and an ou
 `notes/decisions/advisor/`. Check every claim against the code or data
 before you relay it.
 
+## Fable sub-agents allowed again (owner, 19 Nov 2026)
+
+In this project the global rule "No Fable sub-agents" (owner, 9 Nov 2026, in `~/.claude/AGENTS.md`) no longer
+applies. The owner set it while Anthropic usage was running low. Fable (`claude-fable-5-2`) may run sub-agents
+(Agent tool `model: fable`) and delegated threads here, the same as Opus 5.5. The council stays Sol + Opus (see
+"Autonomy") until the owner changes it.
+
 ## Which skill for which task
 
 | When you are about to… | Reach for |
