@@ -1,6 +1,7 @@
 # shop25 amendment A2 (PROPOSED, 19 Nov 2026): the Mac runs all unstarted Stage B chunks
 
-Status: **PROPOSED**, revision r2 (r1 withdrawn before review: the owner's second message settles the battery case). Takes effect from the campaign-log row `amendment` that names this file's sha256,
+Status: **PROPOSED**, revision r3 (r2: the owner's second message settles the battery case; r3: Sol r1,
+`advisor/shop25_A2_sol_r1.md`, DISAGREE, items B1-B3 and the projection). Takes effect from the campaign-log row `amendment` that names this file's sha256,
 after the council (Sol + Opus) passes it.
 
 ## Why
@@ -31,25 +32,40 @@ Owner, 19 Nov 2026 about 10:15 SGT, after the thread offered to keep Linux takin
    (B11 964420 x80, then B12 ... B25). B26 stays on Linux (a started chunk never moves). Linux starts nothing more.
 3. **Manifest first:** `round25/chunks.tsv` is updated (owner and out of B11-B25) and committed and pushed before the
    Mac queue gets them.
-4. **Power rule kept for the Mac; no Linux fallback.** Every Mac chunk launch needs the Mac on AC. A guard on the Mac
-   checks `pmset -g batt` every 15 s and records it at each chunk start (`logs/power_mac.log`). On battery it creates
-   `STOP_queue_mac` (no new chunk starts; the running chunk finishes) and an `ON_BATTERY` marker that wakes the thread at
-   once. The thread asks the owner and starts the 5-minute timer. If the owner says yes, the Mac continues. If the
-   owner says no or does not answer, the Mac starts nothing new and **the work waits for the Mac to be back on AC**;
-   it does not go to Linux. This departs from the AGENTS.md power rule's "run the work on the Linux box instead" for
-   shop25 Stage B only, on the owner's two messages above (a 3 h Linux chunk is slower than waiting for the Mac); it
-   keeps the rule's purpose (no Mac launch on battery without permission). The thread re-asks at each heartbeat
-   while waiting and resumes the Mac queue when `pmset` shows AC (logged). A started chunk never moves.
-5. **Watching:** a new watcher wakes the thread on: a FAILED marker on either machine, the `ON_BATTERY` marker, the
-   Mac runner or guard gone, three ssh failures in a row (about 6 min), or the Linux runner ending (once, to record
-   B26).
+4. **Power rule for the Mac, as a launch gate plus a pause; no Linux fallback (Sol r1 B1-B2).**
+   - **Gate:** the Mac runner is `logs/runner2.sh` (same queue format and chunk command as `runner.sh`). Immediately
+     before each launch it reads `pmset -g batt` and launches only if the line says `AC Power` or `logs/PERMIT_BATTERY`
+     exists (written by the thread only after the owner's yes, holding the owner's words and time). Otherwise it holds,
+     rechecking every 15 s, and logs the hold. Each launch line in `runner_mac.log` carries the power line (and the
+     permission, if used).
+   - **Pause during a chunk:** `logs/power_guard.sh` reads `pmset` every 15 s. When neither AC nor permission holds it
+     suspends the running chunk (SIGSTOP to every descendant of runner2) and writes `ON_BATTERY`; when AC or permission
+     returns it resumes them (SIGCONT) and writes `AC_BACK`. Games are seeded and the panel has no wall-clock timeout
+     (`grep timeout|time.time|monotonic scripts/rust_shop_panel.py`: none), so a pause changes no game. A paused chunk
+     stays on the Mac and is never restarted, so no partial-output or `--fresh` question arises.
+   - **The owner's answer:** on `ON_BATTERY` the thread asks the owner and arms a 5-minute wake timer. Yes: the
+     thread writes `PERMIT_BATTERY` (the guard resumes, the gate opens). No, or no answer: the Mac stays paused or held
+     and **the work waits for AC**; it does not go to Linux. This overrides the AGENTS.md power rule's "run the work on
+     the Linux box instead" for shop25 Stage B chunks only, on the owner's two messages above, and is logged when it
+     happens; the rule's purpose (no Mac running on battery without permission) is kept. `AC_BACK` wakes the thread to
+     log the resume. A started chunk never moves; B26 stays on Linux.
+   - **Handover (done 19 Nov, logged):** at about 10:05 SGT the retired `runner.sh` was told to stop at its chunk
+     boundary (`STOP_queue_mac`), and a one-shot `logs/handover.sh` starts `runner2.sh` (under `caffeinate -i`, same
+     queue) and the guard as soon as `runner.sh` exits after B04. Only one runner dispatches at any time. This only adds
+     the power gate to A1's own Mac chunks (B05-B10); it moves no chunk.
+5. **Watching (Sol r1 B3):** `logs/watch2.sh` on Linux (replaces `watch.sh`; run in the background by the thread,
+   re-armed every heartbeat) polls every 60 s and wakes the thread on: a FAILED marker on either machine; `ON_BATTERY`
+   or `AC_BACK` (acknowledged once per event by moving it into `logs/power_events.log`); the Mac runner or guard gone;
+   three ssh failures in a row; the Linux runner ending (once: then `linux_ended_ack`); and, while A2 is not adopted,
+   A1's 13:50 SGT cutoff window (off once `logs/A2_adopted` exists). The 2-hour heartbeat stays.
 6. Unchanged: dispatch uses only completion, timing and availability, never game results; every Mac chunk is
-   finalized, copied with sha256 and spot-checked on Linux; validity reads the reconciled manifest (`--manifest`).
+   finalized, copied with sha256 and spot-checked on Linux; validity reads the reconciled manifest (`--manifest`), with
+   the A1 sizing confirmation reference.
 
-## Projection
-Mac remaining after B04: B05-B10 (320 deals) + B11-B25 (780 deals) = 1,100 deals, about 16 h at 44 min per 50 deals:
-Stage B ends about 02:30-03:30 SGT 20 Nov. Under A1 it would have ended after about 58 h of Linux time (about
-17:00 SGT 21 Nov).
+## Projection (corrected, Sol r1)
+Mac remaining after B04: B05-B10 (220 deals) + B11-B25 (780 deals) = 1,000 deals, about 14 h 40 min of chunk time at
+44 min per 50 deals from the end of B04 (about 10:26 SGT), so Stage B ends about 01:10 SGT 20 Nov plus any power hold.
+Under A1 it would have ended after about 58 h of Linux time (about 17:00 SGT 21 Nov).
 
 ## Question for the council
 Q1: Are the mechanics in Change 1-6 sound and complete for the owner's decision (validity, manifest, power rule,
