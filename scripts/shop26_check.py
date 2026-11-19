@@ -3,7 +3,7 @@ pattern). Each command prints PASS or FAIL lines and exits 1 on any FAIL. Every 
 reads is present once, with each listed deal once (freeze council r2, Sol M4-M5): missing or duplicated evidence fails.
 
     shop26_check.py validity OUT --deal-list FILE          every cell of OUT/results.json(.gz)
-    shop26_check.py pairs FAMILY BASE_OUT KK_OUT KF_OUT --deal-list FILE
+    shop26_check.py pairs FAMILY BASE_OUT KK_OUT KF_OUT --base-list FILE --k-list FILE --partition LO-HI [LO-HI...]
                                                            prefix identity and the same trade on every eligible game
     shop26_check.py rank-order OUT                         K's ranked order = the order played at the exit
     shop26_check.py control AO26_OUT AO2_OUT --controls FILE
@@ -34,6 +34,10 @@ TRADE = ("step", "outcome", "path", "sell_sid", "buy_sid", "hash_after")
 #: row and stream fields a control comparison leaves out: timings, arm labels and the new diagnostics (prereg 7.3)
 CONTROL_SKIP = ("seconds", "arm", "lineage")
 CONTROL_SKIP_PREFIX = ("ao2_", "k_", "kk_")
+#: the streams every control comparison requires on both sides (Sol r3 3): shop and hand events, the blind recorder,
+#: AF's streams, AO's log and the shop26 streams
+CONTROL_STREAMS = ("events", "hand_events", "blinds", "hands", "game_end", "af_changes", "af_sales", "ao_log",
+                   "s26_exits", "ao2_log", "k_log")
 
 
 def load(out: str) -> dict:
@@ -133,6 +137,9 @@ def validity(out: str, lists: dict[str, list[int]]) -> Report:
             beaten[int(b["seed"])] = beaten.get(int(b["seed"]), 0) + int(b["outcome"] == "beaten")
         bad = [d for d, x in rows.items() if beaten.get(d, 0) != int(x["blinds"])]
         rep.check(not bad, f"{cell}: beaten blind rows = the row's blinds (bad {bad[:5]})")
+        if r.get("s26_exits"):
+            odd = [(x["seed"], x["step"]) for x in r["s26_exits"] if int(x["blinds_done"]) != int(x["round"])]
+            print(f"INFO {cell}: recorder exits with game.round != blinds_done: {len(odd)} {odd[:5]}")
         flags = rss.ARMS[arm]
         if flags.get("ao") or flags.get("ao2"):
             bad = [d for d, x in rows.items()
@@ -177,51 +184,87 @@ def validity(out: str, lists: dict[str, list[int]]) -> Report:
 
 
 # ------------------------------------------------------------------------------------------------ pairs
-def pairs(family: str, base_out: str, kk_out: str, kf_out: str, lists: dict[str, list[int]]) -> Report:
-    """Prefix identity and the same trade on the complete eligible set of one K family (prereg sections 5 and 9)."""
+def parse_partition(ranges: list[str]) -> list[tuple[int, int]]:
+    out = []
+    for r in ranges:
+        lo, hi = (int(x) for x in r.split("-"))
+        out.append((lo, hi))
+    return out
+
+
+def in_partition(deal: int, part: list[tuple[int, int]]) -> bool:
+    return any(lo <= deal <= hi for lo, hi in part)
+
+
+def pairs(family: str, base_out: str, kk_out: str, kf_out: str, base_list: dict[str, list[int]],
+          k_list: dict[str, list[int]], part: list[tuple[int, int]]) -> Report:
+    """Prefix identity and the same trade for one K family on one declared partition (prereg sections 5 and 9;
+    Sol r3 2). The baseline is checked against its own list; on the partition the K list equals the baseline's
+    eligible games; Kk and Kf each hold exactly the K list."""
     rep = Report()
     arms = FAMILY[family]
     srcs = [cells(load(o), rep, o) for o in (base_out, kk_out, kf_out)]
-    for agent in sorted(lists):
+    rep.check(set(k_list) <= set(base_list), f"K list lineages {sorted(k_list)} are baseline lineages")
+    for agent in sorted(base_list):
         cs = [s.get((agent, arm)) for s, arm in zip(srcs, arms)]
-        rep.check(all(c is not None for c in cs), f"{agent}: cells {arms} present")
-        if not all(cs):
+        want_k = sorted(k_list.get(agent, []))
+        b = cs[0]
+        rep.check(b is not None, f"{agent}: baseline cell {arms[0]} present")
+        if b is None:
             continue
-        base, kk, kf = cs
-        rows = [by_deal(c["rows"], rep, f"{agent} {c['arm']}") for c in cs]
-        fe = [first_eligible(c, rep, f"{agent} {c['arm']}") for c in cs]
-        ks = [None, by_deal(kk["k_log"], rep, f"{agent} {kk['arm']} k_log"),
-              by_deal(kf["k_log"], rep, f"{agent} {kf['arm']} k_log")]
-        elig = sorted(fe[0])
-        want = set(lists[agent])
-        rep.check(all(set(r) == want for r in rows), f"{agent}: all three cells hold the list's {len(want)} deals")
-        rep.check(set(elig) <= want, f"{agent}: eligible games are listed deals")
+        rows_b = by_deal(b["rows"], rep, f"{agent} {arms[0]}")
+        rep.check(sorted(rows_b) == sorted(base_list[agent]), f"{agent} {arms[0]}: {len(rows_b)} deals = the baseline "
+                                                             f"list's {len(base_list[agent])}")
+        fe_b = first_eligible(b, rep, f"{agent} {arms[0]}")
+        bad = [d for d, x in rows_b.items() if (int(x["s26_first_eligible_step"]) >= 0) != (d in fe_b)
+               or (d in fe_b and int(fe_b[d]["step"]) != int(x["s26_first_eligible_step"]))]
+        rep.check(not bad, f"{agent} {arms[0]}: game summary agrees with the first eligible row (bad {bad[:5]})")
+        elig = sorted(d for d in fe_b if in_partition(d, part))
+        rep.check(want_k == elig, f"{agent}: K list on the partition = the baseline's {len(elig)} eligible games "
+                                  f"(K list {len(want_k)})")
+        rep.check(all(in_partition(d, part) for d in want_k), f"{agent}: K list inside the partition")
+        if not want_k and not elig:
+            rep.check(cs[1] is None or not cs[1]["rows"], f"{agent}: no K games where none are eligible")
+            continue
+        rep.check(cs[1] is not None and cs[2] is not None, f"{agent}: cells {arms[1:]} present")
+        if cs[1] is None or cs[2] is None:
+            continue
+        kk, kf = cs[1], cs[2]
+        rows = [rows_b, by_deal(kk["rows"], rep, f"{agent} {arms[1]}"), by_deal(kf["rows"], rep, f"{agent} {arms[2]}")]
+        rep.check(sorted(rows[1]) == want_k and sorted(rows[2]) == want_k,
+                  f"{agent}: {arms[1]} and {arms[2]} each hold exactly the K list's {len(want_k)} games")
+        fe = [fe_b, first_eligible(kk, rep, f"{agent} {arms[1]}"), first_eligible(kf, rep, f"{agent} {arms[2]}")]
+        ks = [None, by_deal(kk["k_log"], rep, f"{agent} {arms[1]} k_log"),
+              by_deal(kf["k_log"], rep, f"{agent} {arms[2]} k_log")]
         bad = []
         for i in (1, 2):
-            extra = sorted((set(fe[i]) | set(ks[i])) - set(elig))
+            extra = sorted((set(fe[i]) | set(ks[i])) - set(want_k))
             if extra:
-                bad.append((arms[i], "eligible or fired where the baseline is not", extra[:3]))
-        for d in elig:
-            b = fe[0][d]
-            if rows[0][d]["s26_stratum"] == "":
+                bad.append((arms[i], "eligible or fired outside the K list", extra[:3]))
+        for d in want_k:
+            x0 = fe_b.get(d)
+            if x0 is None or d not in rows_b:
+                bad.append((d, "not an eligible baseline game"))
+                continue
+            if rows_b[d]["s26_stratum"] == "":
                 bad.append((d, "no stratum"))
             for i in (1, 2):
                 x = fe[i].get(d)
                 if x is None:
                     bad.append((d, arms[i], "no first eligible exit"))
                     continue
-                diff = [f for f in PREFIX if str(b[f]) != str(x[f])]
+                diff = [f for f in PREFIX if str(x0[f]) != str(x[f])]
                 if diff:
                     bad.append((d, arms[i], diff))
-                if rows[i][d]["s26_stratum"] != rows[0][d]["s26_stratum"]:
+                if rows[i].get(d, {}).get("s26_stratum") != rows_b[d]["s26_stratum"]:
                     bad.append((d, arms[i], "stratum"))
                 k = ks[i].get(d)
                 if k is None or int(k["step"]) != int(x["step"]):
                     bad.append((d, arms[i], "K did not fire at the first eligible exit"))
-        rep.check(not bad, f"{agent} {family}: prefix identity and one K firing on {len(elig)} eligible games "
+        rep.check(not bad, f"{agent} {family}: prefix identity and one K firing on {len(want_k)} eligible games "
                            f"(bad {bad[:3]})")
-        diff = [d for d in elig if d in ks[1] and d in ks[2]
-                and [str(ks[1][d].get(f)) for f in TRADE] != [str(ks[2][d].get(f)) for f in TRADE]]
+        diff = [d for d in want_k if d not in ks[1] or d not in ks[2]
+                or [str(ks[1][d].get(f)) for f in TRADE] != [str(ks[2][d].get(f)) for f in TRADE]]
         rep.check(not diff, f"{agent} {family}: Kk and Kf execute the same trade on every eligible game "
                             f"(differ {diff[:5]})")
     return rep
@@ -235,12 +278,13 @@ def rank_order(out: str) -> Report:
     for (agent, arm), r in sorted(cells(load(out), rep, out).items()):
         bad, n = [], 0
         for x in r.get("k_log", []):
-            if not x.get("exit_order"):
+            if x.get("exit_order", "") == "":                     # "-" is a recorded empty board
                 bad.append((int(x["seed"]), "no exit order"))
                 continue
-            if x["outcome"] == "trade" and x.get("rank_order"):    # ranked: several feasible trades were scored
+            ranked = x["outcome"] == "trade" and int(x.get("n_trades") or 0) > 1     # several feasible trades scored
+            if ranked:
                 n += 1
-                if x["rank_order"] != x["exit_order"]:
+                if x.get("rank_order", "") in ("", None) or x["rank_order"] != x["exit_order"]:
                     bad.append(int(x["seed"]))
         rep.check(not bad, f"{agent} {arm}: K's ranked order = the order played, {n} ranked trades (bad {bad[:5]})")
     return rep
@@ -267,8 +311,12 @@ def control(ao_out: str, ao2_out: str, controls: dict[str, list[int]]) -> Report
         miss = [d for d in want if d not in ra or d not in rb]
         rep.check(not miss and len(want) == len(set(want)), f"{agent}: every one of {len(want)} controls played on "
                                                             f"both sides (missing {miss[:5]})")
-        streams = sorted((set(a) & set(b)) - {"rows", "identity", "agent", "arm", "model", "seconds", "offer_log"})
-        streams = [s for s in streams if isinstance(a[s], list)]
+        absent = [s for s in CONTROL_STREAMS if not isinstance(a.get(s), list) or not isinstance(b.get(s), list)]
+        rep.check(not absent, f"{agent}: every control stream present on both sides (absent {absent})")
+        extra = sorted(s for s in (set(a) ^ set(b)) if isinstance((a.get(s) if s in a else b.get(s)), list)
+                       and s not in ("rows",))
+        rep.check(not extra, f"{agent}: no stream present on one side only ({extra})")
+        streams = [s for s in CONTROL_STREAMS if s not in absent]
         bad = []
         for d in want:
             if d in miss:
@@ -301,7 +349,9 @@ def main() -> None:
     q.add_argument("base_out")
     q.add_argument("kk_out")
     q.add_argument("kf_out")
-    q.add_argument("--deal-list", required=True)
+    q.add_argument("--base-list", required=True, help="the baseline cell's committed list")
+    q.add_argument("--k-list", required=True, help="the K cells' committed list (one partition)")
+    q.add_argument("--partition", nargs="+", required=True, help="the K list's deal ranges, LO-HI")
     o = sub.add_parser("rank-order")
     o.add_argument("out")
     c = sub.add_parser("control")
@@ -312,7 +362,8 @@ def main() -> None:
     if a.cmd == "validity":
         validity(a.out, deal_list(a.deal_list)).done()
     elif a.cmd == "pairs":
-        pairs(a.family, a.base_out, a.kk_out, a.kf_out, deal_list(a.deal_list)).done()
+        pairs(a.family, a.base_out, a.kk_out, a.kf_out, deal_list(a.base_list), deal_list(a.k_list),
+              parse_partition(a.partition)).done()
     elif a.cmd == "rank-order":
         rank_order(a.out).done()
     else:

@@ -299,6 +299,12 @@ def execute(env, rw, rec: KFiring, seed: int, step: int, on_step: Callable | Non
         rec.trace.append((a, h))
         return h
 
+    sold = []                                    # set once K's sale has stepped the live game
+
+    def half(e: BaseException) -> HalfSwap:
+        return HalfSwap(f"K: trade failed after selling {t.sale_key} ({t.sale_sid}) to buy {t.key} ({t.sid}): "
+                        f"{type(e).__name__}: {e} (seed {seed}, step {step})")
+
     rw.scripted = True
     try:
         snap, table, base = now()
@@ -310,35 +316,33 @@ def execute(env, rw, rec: KFiring, seed: int, step: int, on_step: Callable | Non
             assert e is not None and base[e], f"K: SellJoker {t.sale} not legal (seed {seed}, step {step})"
             rec.row["sale_action"] = e
             play(snap, table, e)
+            sold.append(1)
             snap, table, base = now()
         k = rs3.find(snap.d["areas"]["shop_jokers"], t.sid)
         b = None if k is None else rr._entry(table, BUY, k)              # noqa: SLF001
         if b is None or not base[b]:
-            if t.sale is not None:
-                raise HalfSwap(f"K: buy of {t.key} ({t.sid}) refused after selling {t.sale_key} ({t.sale_sid}) "
-                               f"(seed {seed}, step {step})")
-            raise AssertionError(f"K: direct buy of {t.key} not legal (seed {seed}, step {step})")
+            raise AssertionError(f"K: buy of {t.key} ({t.sid}) not legal (seed {seed}, step {step})")
         rec.row["buy_action"] = b
-        try:
-            rec.row["hash_after"] = play(snap, table, b)
-            held = [int(j["sort_id"]) for j in rs3.snapshot_of(rw.cache).d["areas"]["jokers"]]
-            if t.sid not in held:
-                raise AssertionError("bought copier not held")
-        except Exception as e:                   # noqa: BLE001
-            if t.sale is not None:               # any failure of the buy after a live sale: the run is invalid
-                raise HalfSwap(f"K: buy of {t.key} ({t.sid}) failed after selling {t.sale_key} ({t.sale_sid}): "
-                               f"{type(e).__name__}: {e} (seed {seed}, step {step})") from e
-            raise
+        rec.row["hash_after"] = play(snap, table, b)
+        after = rs3.snapshot_of(rw.cache).d
+        n = 1 if t.sale is None else 2
+        sids = [int(j["sort_id"]) for j in after["areas"]["jokers"]]
+        assert t.sid in sids and (t.sale_sid is None or t.sale_sid not in sids), \
+            f"K: board after the trade {sids} (seed {seed})"
+        assert int(after["game"]["dollars"]) == int(t.post["game"]["dollars"]), \
+            f"K: dollars differ from the pre-flight (seed {seed})"
+        assert rr.board_list(after) == rr.board_list(t.post), f"K: live board differs from the pre-flight's (seed {seed})"
+        assert inner._max_steps == cap0 + n and inner._step_count == sc0 + n, \
+            f"K: cap / base steps not +{n} (seed {seed})"                                       # noqa: SLF001
+        assert rw._agent_steps == ag0, f"K: agent steps changed (seed {seed})"   # noqa: SLF001
+    except HalfSwap:
+        raise
+    except Exception as e:                       # noqa: BLE001 (Sol r3 should-fix 2: any failure after a live sale)
+        if sold:
+            raise half(e) from e
+        raise
     finally:
         rw.scripted = prev
-    after = rs3.snapshot_of(rw.cache).d
-    n = 1 if t.sale is None else 2
-    sids = [int(j["sort_id"]) for j in after["areas"]["jokers"]]
-    assert t.sid in sids and (t.sale_sid is None or t.sale_sid not in sids), f"K: board after the trade {sids} (seed {seed})"
-    assert int(after["game"]["dollars"]) == int(t.post["game"]["dollars"]), f"K: dollars differ from the pre-flight (seed {seed})"
-    assert rr.board_list(after) == rr.board_list(t.post), f"K: live board differs from the pre-flight's (seed {seed})"
-    assert inner._max_steps == cap0 + n and inner._step_count == sc0 + n, f"K: cap / base steps not +{n} (seed {seed})"   # noqa: SLF001
-    assert rw._agent_steps == ag0, f"K: agent steps changed (seed {seed})"   # noqa: SLF001
     rec.row["dollars_after"] = int(after["game"]["dollars"])
 
 

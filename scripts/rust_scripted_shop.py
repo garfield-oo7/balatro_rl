@@ -1644,7 +1644,7 @@ def _play_seed(env, model, ctrl: ShopController, seed: int, events: list | None 
             krow = ctrl.k_tracker.log[-1]                # and the bought copier's target as the blind starts (M6)
             ex_jk = rs3.snapshot_of(rw.cache).d["areas"]["jokers"]
             ex_sids, ex_keys = [int(c["sort_id"]) for c in ex_jk], [str(c["center"]) for c in ex_jk]
-            krow["exit_order"] = " ".join(map(str, ex_sids))
+            krow["exit_order"] = " ".join(map(str, ex_sids)) or "-"      # "-": an empty board, recorded
             if krow.get("buy_sid") not in ("", None) and int(krow["buy_sid"]) in ex_sids:
                 t = jor.assignment(ex_keys, ex_sids).get(int(krow["buy_sid"]))
                 krow["exit_target_sid"] = "-" if t is None else t

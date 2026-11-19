@@ -124,7 +124,7 @@ def arm_streams(arm: str, flags: dict | None = None) -> tuple[str, ...]:
     every earlier arm's checkpoint lines and CSVs stay as they were. shop08: a `shop_swaps` agent's games
     also carry the agent-swap log, in every arm (flag-off agents' streams unchanged)."""
     import rust_scripted_shop as rss
-    return (*RECORDER_STREAMS, *AF_STREAMS, *(AO_STREAMS if rss.ARMS[arm].get("ao") else ()),
+    return (*RECORDER_STREAMS, *AF_STREAMS, *(AO_STREAMS if rss.ARMS[arm].get("ao") or rss.ARMS[arm].get("ao2") else ()),
             *(LH_STREAMS if rss.ARMS[arm].get("lh") else ()), *(SWAP_STREAMS if (flags or {}).get("shop_swaps") else ()),
             *(OH_STREAMS if rss.ARMS[arm].get("oh") else ()), *(OWNER_STREAMS if owner_arm(arm) else ()),
             *(RAO_STREAMS if rss.ARMS[arm].get("rao") else ()), *(RB_STREAMS if rss.ARMS[arm].get("rb") else ()),
@@ -313,25 +313,25 @@ def run_job(job: tuple, ckpt: str | None = None, tag: str = "", offer_log: bool 
                         if any(k not in d for k in arm_streams(arm, flags)):
                             raise SystemExit(f"{path}: cached games without the recorder streams; use a new --out")
                         done[d["row"]["seed"]] = d
-                    elif d.get("thresholds") == th:
-                        raise SystemExit(f"{path}: cached games from another model, engine or flags; use a new --out")
+                    elif d.get("thresholds") == th or rss.ARMS[arm].get("s26"):    # shop26: every line must match
+                        raise SystemExit(f"{path}: cached games from another model, engine, flags or thresholds; use a new --out")
     side_dir = None if not ckpt else Path(ckpt).parent / "side" / f"{agent}_{arm}"   # shop26 snapshots and labels
     if rss.ARMS[arm].get("s26") and done:                # shop26: a game counts only with its rows and side record
         stray = sorted(set(done) - set(deals))
         if stray:
             raise SystemExit(f"{path}: cached games {stray[:5]} outside this cell's deal list; use a new --out")
-        for sd in [x for x, g in done.items() if g["row"].get("s26_exits_n", 0)]:
+        for sd in [x for x, g in done.items() if g["row"].get("s26_exits_n", 0) or g["row"].get("k_labels", 0)]:
             f = None if side_dir is None else side_dir / f"{sd}.json.gz"
-            if f is None or not f.exists():
-                del done[sd]                              # replayed: identical by its seed
-                continue
+            if f is None or not f.exists():                # Sol r3 1: fail closed, never a second line for the deal
+                raise SystemExit(f"{path}: deal {sd} is cached but its side record {f} is missing; use a new --out")
             import gzip
             try:                                          # Sol r2 M1: readable, this deal and arm, one snapshot per row
                 side = json.loads(gzip.open(f, "rt").read())
             except (OSError, EOFError, ValueError) as e:
                 raise SystemExit(f"{f}: unreadable side record ({e}); use a new --out")
-            if (side.get("deal"), side.get("arm"), len(side.get("snapshots", []))) != (sd, arm, done[sd]["row"]["s26_exits_n"]):
-                raise SystemExit(f"{f}: side record does not match the cached game (deal, arm, snapshot count)")
+            if (side.get("deal"), side.get("arm"), len(side.get("snapshots", [])), len(side.get("labels", []))) != \
+                    (sd, arm, done[sd]["row"]["s26_exits_n"], done[sd]["row"].get("k_labels", 0)):
+                raise SystemExit(f"{f}: side record does not match the cached game (deal, arm, snapshot or label count)")
     model = MaskablePPO.load(str(ROOT / model_path), device="cpu")
     from blind_recorder import BlindRecorder
     base_env = make_env(**flags)
@@ -360,7 +360,7 @@ def run_job(job: tuple, ckpt: str | None = None, tag: str = "", offer_log: bool 
         env.events = []
         row = rss.play_seed(env, model, ctrl, seed, ev, offer_log=of)
         side = row.pop("s26_side", None)
-        if side_dir is not None and side is not None and (side["snapshots"] or side["labels"]):
+        if side_dir is not None and side is not None and (side["snapshots"] or side["labels"]):   # written before the line
             import gzip
             side_dir.mkdir(parents=True, exist_ok=True)
             tmp = side_dir / f".{seed}.json.gz.tmp"
@@ -815,6 +815,7 @@ def pin_manifest(out: Path, args, lists: dict | None) -> None:
         file_sha = hashlib.sha256(Path(args.deal_list).read_bytes()).hexdigest()
     man = {"deals": {"list_sha256": deal_list_sha(lists), "file_sha256": file_sha} if lists
            else {"offset": args.seed_offset, "n": args.seeds},
+           **({"chunks": args.chunks, "offer_log": bool(args.offer_log)} if lists else {}),   # Sol r3 1: same shards
            "agents": list(args.agents), "arms": list(args.arms), "identities": idents, "git": git,
            "git_dirty": bool(dirty)}
     if lists and dirty:                                 # shop26: a Stage B game runs committed code only

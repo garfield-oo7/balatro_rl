@@ -1,23 +1,33 @@
 """shop26 Stage B readouts (notes/decisions/rust_port/shop26/stageB_prereg.md section 7; plan 3.4-3.6). Frozen with
 the build (freeze council r2, Opus S4), so only frozen code reads Stage B outcomes. Each command reads only what its
-step of prereg section 7 may read; the steps run in that order.
+step of prereg section 7 may read; the steps run in that order. Every command first validates its inputs as complete
+sets (freeze council r3, Sol must-fix 3): the scan holds the three pinned lineages on exactly the declared blocks
+(922000-926999, plus 927000-929999 with --extension), AO2 holds exactly each block's union and controls, the controls'
+AO2 rows equal their AO26 rows (row fields, final state hash, action chain), and each K arm holds exactly the family's
+eligible games of its partition. Anything missing or extra stops the command before a number is printed.
 
-    shop26_readout.py lists SCAN_OUT [SCAN_OUT...] --dir DIR
-        step 2-3: per lineage the union (AO game held a copier or had a K-eligible exit) and the 100 controls; writes
-        DIR/ao2_union.txt, DIR/controls.txt, DIR/ao2_list.txt (union then controls). Counts only.
-    shop26_readout.py extension --scan OUT [OUT...] --ao2 OUT [OUT...]
-        step 4: Blueprint-only eligible counts per family and lineage, and the extension decision. Counts only.
-    shop26_readout.py o2 --scan OUT [OUT...] --ao2 OUT [OUT...]
+    shop26_readout.py lists --scan OUT... [--extension] --dir DIR
+        steps 2-3: per block and lineage the union (AO game held a copier or had a K-eligible exit) and the 100
+        controls (smallest sha256("shop26-control|<lineage>|<deal>")); writes DIR/{ao2_union,controls,ao2_list}_<block>.txt.
+        Counts only.
+    shop26_readout.py extension --scan OUT... --ao2 OUT...
+        step 4 (initial block only): Blueprint-only eligible counts per family and lineage, and the extension decision.
+        Counts only.
+    shop26_readout.py o2 --scan OUT... --ao2 OUT... [--extension]
         step 5: O2 = AO2 - AO on games whose AO game held a copier, the shadow's status counts and idle counts, and the
         reorder choice.
-    shop26_readout.py k-lists FAMILY --scan OUT [OUT...] [--ao2 OUT [OUT...]] --dir DIR
-        steps 6-7: the family's eligible games, split into the sizing tranche (922000-922999) and the rest.
-    shop26_readout.py tranche FAMILY --base OUT [OUT...] --kk OUT [OUT...] --kf OUT [OUT...] --full-list FILE
+    shop26_readout.py k-lists FAMILY --scan OUT... [--ao2 OUT...] [--extension] --dir DIR
+        steps 6-7: the family's eligible games: the sizing tranche (922000-922999), the rest, and the full list.
+    shop26_readout.py tranche FAMILY --scan OUT... [--ao2 OUT...] [--extension] --kk OUT... --kf OUT...
         step 6: N, G, paired sd and clustered SE per stratum and pooled, and the smallest effect detected with 80% power
         on the full block. Never a mean.
-    shop26_readout.py gate FAMILY --scan OUT [OUT...] --base ... --kk ... --kf ... [--flags-agent AGENT]
+    shop26_readout.py gate FAMILY --scan OUT... [--ao2 OUT...] [--extension] --kk OUT... --kf OUT... [--flags-agent A]
         step 8: V, Kf - base, Kk - Kf per stratum and pooled; stratum shares; the all-scan contrast; coverage; the
-        route of plan 3.5.
+        route of plan 3.5 with its reasons.
+    --smoke (any command but bank): the smoke's block 972000-972009 replaces the Stage B block and tranche, no
+    extension; the smoke's lists and checks go through the same code as production.
+    shop26_readout.py bank FAMILY --kk OUT...
+        the fitting bank's sha256 over the canonically ordered valid fitting labels (prereg section 6), before Stage C.
 
 Statistics (prereg section 7): the unit is the lineage-by-deal difference, each distinct deal one cluster;
 `SE^2 = G / (G - 1) * sum_g (sum_{i in g} (d_i - mean))^2 / N^2`; interval `mean +/- t(0.975, G - 1) * SE`;
@@ -106,19 +116,23 @@ def _phi(x: float) -> float:
     return 0.5 * (1 + math.erf(x / math.sqrt(2)))
 
 
-def nct_power(ncp: float, df: float, crit: float, n: int = 20000) -> float:
-    """P(|T| > crit) for T noncentral t(df, ncp): T = (Z + ncp) / sqrt(V / df), V chi-square(df), integrated over V
-    on a fixed grid (trapezoid)."""
+def nct_power(ncp: float, df: float, crit: float, n: int = 40001) -> float:
+    """P(|T| > crit) for T noncentral t(df, ncp): T = (Z + ncp) / (U / sqrt(df)), U = sqrt(V), V chi-square(df).
+    Integrated over U with density 2^(1 - df/2) u^(df - 1) exp(-u^2 / 2) / Gamma(df / 2), which is finite at 0 for
+    every df >= 1 (sqrt(2/pi) at df 1), on a fixed grid (trapezoid; Sol r3 must-fix 4)."""
     import numpy as np
-    top = df + 40 * math.sqrt(2 * df) + 50
-    v = np.linspace(1e-9, top, n)
-    logpdf = (df / 2 - 1) * np.log(v) - v / 2 - (df / 2) * math.log(2) - math.lgamma(df / 2)
+    top = math.sqrt(df + 40 * math.sqrt(2 * df) + 50)
+    u = np.linspace(0.0, top, n)
+    with np.errstate(divide="ignore", invalid="ignore"):
+        logpdf = (1 - df / 2) * math.log(2) + (df - 1) * np.log(u) - u * u / 2 - math.lgamma(df / 2)
     pdf = np.exp(logpdf)
-    s = np.sqrt(v / df)
+    if df == 1:
+        pdf[0] = math.sqrt(2 / math.pi)
+    s = u / math.sqrt(df)
     erf = np.vectorize(math.erf)
     up = 1 - 0.5 * (1 + erf((crit * s - ncp) / math.sqrt(2)))
     down = 0.5 * (1 + erf((-crit * s - ncp) / math.sqrt(2)))
-    return float(np.trapezoid((up + down) * pdf, v))
+    return float(np.trapezoid((up + down) * pdf, u))
 
 
 def cr1(d: list[float], cluster: list) -> dict:
@@ -184,31 +198,110 @@ def in_range(deal: int, rng: tuple[int, int]) -> bool:
     return rng[0] <= deal <= rng[1]
 
 
-def gather(outs: list[str], arm: str) -> tuple[dict, dict]:
-    """(rows, k_log) keyed by (agent, deal) over several outs, one arm; a key twice raises."""
+SMOKE = (972000, 972009)
+
+
+def use_smoke() -> None:
+    """The smoke (prereg section 10): its 10 deals stand for the block and the tranche, no extension."""
+    global BLOCK, TRANCHE, FIT, PROBE
+    BLOCK = TRANCHE = SMOKE
+    FIT, PROBE = (SMOKE,), (0, -1)
+
+
+def blocks(extension: bool) -> list[tuple[int, int]]:
+    return [BLOCK, EXTENSION] if extension else [BLOCK]
+
+
+def block_of(deal: int) -> tuple[int, int] | None:
+    return next((b for b in (BLOCK, EXTENSION) if in_range(deal, b)), None)
+
+
+def gather(outs: list[str], arm: str) -> tuple[dict, dict, dict]:
+    """(rows, k_log, cells) keyed by (agent, deal) over several outs, one arm; a game twice stops."""
     import shop26_check as c26
     rows: dict = {}
     klog: dict = {}
+    cells: dict = {}
     rep = c26.Report()
     for o in outs:
         for (agent, a), r in c26.cells(c26.load(o), rep, o).items():
             if a != arm:
                 continue
+            cells.setdefault(agent, []).append((o, r))
             for x in r["rows"]:
                 key = (agent, int(x["seed"]))
                 if key in rows:
                     raise SystemExit(f"{o}: {key} {arm} twice")
                 rows[key] = x
             for x in r.get("k_log", []):
-                klog[(agent, int(x["seed"]))] = x
+                key = (agent, int(x["seed"]))
+                if key in klog:
+                    raise SystemExit(f"{o}: K fired twice in {key}")
+                klog[key] = x
     if rep.fails:
         raise SystemExit("a cell appears twice")
-    return rows, klog
+    return rows, klog, cells
+
+
+def require_keys(have, want, what: str) -> None:
+    have, want = set(have), set(want)
+    if have != want:
+        miss, extra = sorted(want - have), sorted(have - want)
+        raise SystemExit(f"{what}: {len(miss)} missing {miss[:3]}, {len(extra)} extra {extra[:3]}")
 
 
 def eligible(rows: dict) -> dict:
     """(agent, deal) -> stratum, for games with a first eligible exit."""
     return {k: x["s26_stratum"] for k, x in rows.items() if int(x.get("s26_first_eligible_step", -1)) >= 0}
+
+
+def scan_rows(scan: list[str], extension: bool) -> dict:
+    """The AO26 scan: the three pinned lineages on exactly the declared blocks."""
+    import shop26_check as c26
+    rows, _, _ = gather(scan, "AO26")
+    want = {(a, d) for a in c26.MODEL_SHA256 for lo, hi in blocks(extension) for d in range(lo, hi + 1)}
+    require_keys(rows, want, "scan (AO26)")
+    return rows
+
+
+def union_controls(ao: dict, extension: bool) -> tuple[list, list]:
+    """Per block and lineage: the union and the 100 controls, chosen independently in each block (prereg 7.2-7.4)."""
+    union, controls = [], []
+    for blk in blocks(extension):
+        for a in sorted({k[0] for k in ao}):
+            mine = sorted(d for (b, d) in ao if b == a and in_range(d, blk))
+            u = [d for d in mine if ao[(a, d)]["s26_copier_held_any"] or int(ao[(a, d)]["s26_first_eligible_step"]) >= 0]
+            us = set(u)
+            rest = sorted((d for d in mine if d not in us), key=lambda d: (control_key(a, d), d))[:N_CONTROLS]
+            union += [(a, d) for d in u]
+            controls += [(a, d) for d in sorted(rest)]
+    return union, controls
+
+
+def ao2_rows(ao: dict, ao2: list[str], extension: bool) -> tuple[dict, list, list]:
+    """AO2's games: exactly each block's union and controls; the controls' rows equal AO26's (row fields, final state
+    hash and action chain; `shop26_check.py control` checks the streams)."""
+    import shop26_check as c26
+    union, controls = union_controls(ao, extension)
+    a2, _, _ = gather(ao2, "AO2")
+    require_keys(a2, set(union) | set(controls), "AO2 (union and controls)")
+    bad = [k for k in controls if c26._strip(a2[k]) != c26._strip(ao[k]) or not a2[k].get("s26_final_hash")
+           or a2[k]["s26_final_hash"] != ao[k].get("s26_final_hash") or a2[k]["s26_chain_end"] != ao[k].get("s26_chain_end")]
+    if bad:
+        raise SystemExit(f"controls: AO2 differs from AO26 on {len(bad)} games, e.g. {bad[:3]}; no contrast opens")
+    return a2, union, controls
+
+
+def family_rows(family: str, scan: list[str], ao2: list[str] | None, extension: bool) -> tuple[dict, dict]:
+    """(baseline rows, scan rows) of the family: AO26 for AO; for AO2 the AO2 games on the union and controls and
+    AO26's elsewhere, which the passed controls license (prereg 7.3)."""
+    ao = scan_rows(scan, extension)
+    if family == "AO":
+        return ao, ao
+    if not ao2:
+        raise SystemExit("family AO2 needs --ao2")
+    a2, _, _ = ao2_rows(ao, ao2, extension)
+    return {k: a2.get(k, x) for k, x in ao.items()}, ao
 
 
 def write_list(path: Path, keys) -> str:
@@ -217,69 +310,69 @@ def write_list(path: Path, keys) -> str:
     return hashlib.sha256(text.encode()).hexdigest()
 
 
+def name_of(blk: tuple[int, int]) -> str:
+    return "initial" if blk == BLOCK else "extension"
+
+
 # ------------------------------------------------------------------------------------------------ commands
-def cmd_lists(scan: list[str], out_dir: str) -> None:
-    rows, _ = gather(scan, "AO26")
-    agents = sorted({a for a, _ in rows})
-    union, controls = [], []
-    for a in agents:
-        mine = sorted(d for (b, d) in rows if b == a)
-        u = [d for d in mine if rows[(a, d)]["s26_copier_held_any"] or int(rows[(a, d)]["s26_first_eligible_step"]) >= 0]
-        rest = sorted((d for d in mine if d not in set(u)), key=lambda d: (control_key(a, d), d))[:N_CONTROLS]
-        union += [(a, d) for d in u]
-        controls += [(a, d) for d in sorted(rest)]
-        print(json.dumps({"agent": a, "scanned": len(mine), "union": len(u), "controls": len(rest)}))
+def cmd_lists(scan: list[str], extension: bool, out_dir: str) -> None:
+    ao = scan_rows(scan, extension)
+    union, controls = union_controls(ao, extension)
     p = Path(out_dir)
     p.mkdir(parents=True, exist_ok=True)
-    shas = {"ao2_union.txt": write_list(p / "ao2_union.txt", union),
-            "controls.txt": write_list(p / "controls.txt", controls),
-            "ao2_list.txt": write_list(p / "ao2_list.txt", union + controls)}
+    shas = {}
+    for blk in blocks(extension):
+        u = [k for k in union if in_range(k[1], blk)]
+        c = [k for k in controls if in_range(k[1], blk)]
+        n = name_of(blk)
+        shas[f"ao2_union_{n}.txt"] = write_list(p / f"ao2_union_{n}.txt", u)
+        shas[f"controls_{n}.txt"] = write_list(p / f"controls_{n}.txt", c)
+        shas[f"ao2_list_{n}.txt"] = write_list(p / f"ao2_list_{n}.txt", u + c)
+        for a in sorted({k[0] for k in ao}):
+            print(json.dumps({"block": n, "agent": a, "union": sum(1 for k in u if k[0] == a),
+                              "controls": sum(1 for k in c if k[0] == a)}))
     print(json.dumps({"sha256": shas}))
 
 
 def extension_counts(scan: list[str], ao2: list[str]) -> dict:
-    """Blueprint-only eligible games per family: total over 922000-926999, per lineage over 922000-925499."""
+    """Blueprint-only eligible games per family on the initial block: in total over 922000-926999, and per lineage over
+    922000-925499. Counts only."""
+    ao = scan_rows(scan, False)
+    a2, _, _ = ao2_rows(ao, ao2, False)
     out = {}
-    for fam, (outs, arm) in {"AO": (scan, "AO26"), "AO2": (ao2, "AO2")}.items():
-        rows, _ = gather(outs, arm)
-        el = {k: s for k, s in eligible(rows).items() if s == BP and in_range(k[1], BLOCK)}
-        agents = sorted({a for a, _ in rows})
+    for fam, rows in {"AO": ao, "AO2": {k: a2.get(k, x) for k, x in ao.items()}}.items():
+        el = {k: s for k, s in eligible(rows).items() if s == BP}
         out[fam] = {"total": len(el), "per_lineage_fit": {a: sum(1 for (b, d) in el if b == a and d <= FIT[0][1])
-                                                          for a in agents}}
+                                                          for a in sorted({k[0] for k in ao})}}
     out["extend"] = any(v["total"] < EXT_TOTAL or any(n < EXT_LINEAGE for n in v["per_lineage_fit"].values())
-                        for v in out.values() if isinstance(v, dict) and "total" in v)
+                        for v in (out["AO"], out["AO2"]))
     return out
 
 
-def o2_readout(scan: list[str], ao2: list[str]) -> dict:
-    import shop26_check as c26
-    ao, _ = gather(scan, "AO26")
-    a2, _ = gather(ao2, "AO2")
+def o2_readout(scan: list[str], ao2: list[str], extension: bool) -> dict:
+    ao = scan_rows(scan, extension)
+    a2, _, _ = ao2_rows(ao, ao2, extension)
     held = sorted(k for k, x in ao.items() if x["s26_copier_held_any"])
-    miss = [k for k in held if k not in a2]
-    if miss:
-        raise SystemExit(f"o2: AO2 games missing for {len(miss)} held-copier games, e.g. {miss[:3]}")
     d = [float(a2[k]["blinds"]) - float(ao[k]["blinds"]) for k in held]
     c = cr1(d, [k[1] for k in held])
     status: dict[str, int] = {}
     idle_ao = idle_ao2 = copiers = hidden = 0
     vs_ao = vs_live = 0
-    rep = c26.Report()
-    for o in scan:
-        for (agent, arm), r in c26.cells(c26.load(o), rep, o).items():
-            if arm != "AO26":
-                continue
+    _, _, cells = gather(scan, "AO26")
+    for agent, lst in cells.items():
+        for _, r in lst:
             for x in r.get("s26_exits", []):
                 if not x.get("held_copiers"):
                     continue
-                st = x.get("ao2_status") or "missing"
+                st = x.get("ao2_status") or ""
+                if st == "":
+                    raise SystemExit(f"o2: a held-copier exit without a shadow status ({agent} {x['seed']} {x['step']})")
                 status[st] = status.get(st, 0) + 1
                 if st == "hidden":
                     hidden += 1
                     continue
-                if x.get("ao2_idle_ao") in ("", None):
-                    status["no_idle_" + st] = status.get("no_idle_" + st, 0) + 1
-                    continue
+                if x.get("ao2_idle_ao") in ("", None) or x.get("ao2_idle_chosen") in ("", None):
+                    raise SystemExit(f"o2: a public held-copier board without idle counts ({agent} {x['seed']} {x['step']})")
                 idle_ao += int(x["ao2_idle_ao"])
                 idle_ao2 += int(x["ao2_idle_chosen"])
                 copiers += int(x["n_copiers"])
@@ -292,18 +385,9 @@ def o2_readout(scan: list[str], ao2: list[str]) -> dict:
             "ao2_differs_from_live": vs_live, "reorder": "AO2" if choose else "AO"}
 
 
-def family_rows(family: str, scan: list[str], ao2: list[str] | None) -> dict:
-    """The family's baseline rows: AO26 for AO; for AO2 the AO2 games, AO26's outside the union (prereg 7.3)."""
-    ao, _ = gather(scan, "AO26")
-    if family == "AO":
-        return ao
-    a2, _ = gather(ao2 or [], "AO2")
-    return {k: a2.get(k, x) for k, x in ao.items()}
-
-
-def cmd_k_lists(family: str, scan: list[str], ao2: list[str] | None, out_dir: str) -> None:
-    el = eligible(family_rows(family, scan, ao2))
-    keys = sorted(el, key=lambda k: (k[0], k[1]))
+def cmd_k_lists(family: str, scan: list[str], ao2: list[str] | None, extension: bool, out_dir: str) -> None:
+    fam, _ = family_rows(family, scan, ao2, extension)
+    keys = sorted(eligible(fam))
     tr = [k for k in keys if in_range(k[1], TRANCHE)]
     rest = [k for k in keys if not in_range(k[1], TRANCHE)]
     p = Path(out_dir)
@@ -311,7 +395,11 @@ def cmd_k_lists(family: str, scan: list[str], ao2: list[str] | None, out_dir: st
     shas = {f"k_{family}_tranche.txt": write_list(p / f"k_{family}_tranche.txt", tr),
             f"k_{family}_rest.txt": write_list(p / f"k_{family}_rest.txt", rest),
             f"k_{family}_full.txt": write_list(p / f"k_{family}_full.txt", keys)}
-    print(json.dumps({"family": family, "eligible": len(keys), "tranche": len(tr), "rest": len(rest), "sha256": shas}))
+    print(json.dumps({"family": family, "eligible": len(keys), "tranche": len(tr), "rest": len(rest),
+                      "tranche_partition": f"{TRANCHE[0]}-{TRANCHE[1]}",
+                      "rest_partition": " ".join(f"{lo}-{hi}" for lo, hi in
+                                                 [(TRANCHE[1] + 1, BLOCK[1])] + ([EXTENSION] if extension else [])),
+                      "sha256": shas}))
 
 
 def _diffs(a: dict, b: dict, keys: list) -> tuple[list[float], list[int]]:
@@ -321,111 +409,157 @@ def _diffs(a: dict, b: dict, keys: list) -> tuple[list[float], list[int]]:
     return [float(a[k]["blinds"]) - float(b[k]["blinds"]) for k in keys], [k[1] for k in keys]
 
 
-def cmd_tranche(family: str, base: list[str], kk: list[str], kf: list[str], full_list: str) -> None:
-    import shop26_check as c26
+def k_cells(family: str, kk: list[str], kf: list[str], want) -> tuple[dict, dict, dict]:
+    """Kk and Kf rows and Kk's k_log, each holding exactly `want`."""
     from shop26_check import FAMILY
-    b_arm, kk_arm, kf_arm = FAMILY[family]
-    rb, _ = gather(base, b_arm)
-    rk, _ = gather(kk, kk_arm)
-    rf, _ = gather(kf, kf_arm)
-    full = {(a, d) for a, ds in c26.deal_list(full_list).items() for d in ds}
-    strata = {k: rb[k]["s26_stratum"] for k in full if k in rb}
+    _, kk_arm, kf_arm = FAMILY[family]
+    rk, klog, _ = gather(kk, kk_arm)
+    rf, _, _ = gather(kf, kf_arm)
+    require_keys(rk, want, kk_arm)
+    require_keys(rf, want, kf_arm)
+    return rk, rf, klog
+
+
+def cmd_tranche(family: str, scan: list[str], ao2: list[str] | None, extension: bool, kk: list[str],
+                kf: list[str]) -> None:
+    fam, _ = family_rows(family, scan, ao2, extension)
+    el = eligible(fam)
+    tranche = sorted(k for k in el if in_range(k[1], TRANCHE))
+    rk, rf, _ = k_cells(family, kk, kf, tranche)
     out = {"family": family}
     for name, sel in (("blueprint", lambda s: s == BP), ("pooled", lambda s: True)):
-        keys = sorted(k for k in rk if in_range(k[1], TRANCHE) and sel(strata.get(k, "")))
-        g_full = len({k[1] for k in full if sel(strata.get(k, ""))})
-        for cname, (x, y) in (("Kk-base", (rk, rb)), ("Kf-base", (rf, rb))):
+        keys = [k for k in tranche if sel(el[k])]
+        g_full = len({k[1] for k, s in el.items() if sel(s)})
+        for cname, (x, y) in (("Kk-base", (rk, fam)), ("Kf-base", (rf, fam))):
             d, cl = _diffs(x, y, keys)
             out[f"{name} {cname}"] = sizing(d, cl, g_full)
     print(json.dumps(out, indent=1))
 
 
-def coverage(family: str, kk: list[str], flags_agent: str | None) -> dict:
+def _side(o: str, agent: str, arm: str, deal: int) -> dict:
+    import gzip
+    return json.loads(gzip.open(Path(o) / "side" / f"{agent}_{arm}" / f"{deal}.json.gz", "rt").read())
+
+
+def coverage(family: str, kk: list[str], strata: dict, flags_agent: str | None) -> dict:
     """Per lineage, on the Blueprint-only stratum of the Kk arm: valid executed Blueprint purchases on fitting deals,
     the full-board sale-and-buy pairs among them, and evaluable full-board Blueprint probe paths (the rebuilt
-    pre-sale state stepped through the sale reproduces the saved buy decision; prereg section 6)."""
-    import gzip
-
+    pre-sale state stepped through the sale reproduces the saved buy decision; prereg section 6). Every executed
+    trade is also broken down by copier, decision type, board type and exit target."""
     import numpy as np
 
     import shop26_check as c26
     import shop26_stage_b as s26
-    from shop26_check import FAMILY
-    arm = FAMILY[family][1]
-    out: dict = {}
+    arm = c26.FAMILY[family][1]
     flags = None
     if flags_agent:
         from rust_shop_panel import agent_row
         flags = agent_row(flags_agent)[1]
-    rep = c26.Report()
-    for o in kk:
-        for (agent, a), r in c26.cells(c26.load(o), rep, o).items():
-            if a != arm:
-                continue
-            c = out.setdefault(agent, {"purchases": 0, "pairs": 0, "probe_paths": 0, "probe_paths_tried": 0,
-                                       "by_kind": {}})
-            rows = {int(x["seed"]): x for x in r["rows"]}
+    out = {a: {"purchases": 0, "pairs": 0, "probe_paths": 0, "probe_paths_tried": 0, "breakdown": {}}
+           for a in c26.MODEL_SHA256}
+    _, _, cells = gather(kk, arm)
+    for agent, lst in cells.items():
+        c = out[agent]
+        for o, r in lst:
             for x in r["k_log"]:
                 deal = int(x["seed"])
-                if x["outcome"] != "trade" or x["buy_key"] != "j_blueprint" or rows[deal]["s26_stratum"] != BP:
+                if x["outcome"] != "trade":
                     continue
-                side = json.loads(gzip.open(Path(o) / "side" / f"{agent}_{a}" / f"{deal}.json.gz", "rt").read())
-                labs = [lab for lab in side["labels"] if lab["step"] == int(x["step"])]
-                if not labs or not all(lab["pair_valid"] == 1 for lab in labs):
+                labs = [lab for lab in _side(o, agent, arm, deal)["labels"] if lab["step"] == int(x["step"])]
+                valid = bool(labs) and all(lab["pair_valid"] == 1 for lab in labs)
+                kind = ("sale" if x["path"] == "sale" else "direct") + ("_full" if int(x["pre_full"]) else "_free")
+                key = f"{x['buy_key']}|{kind}|target {x.get('exit_target_key') or '-'}|{'valid' if valid else 'invalid'}"
+                c["breakdown"][key] = c["breakdown"].get(key, 0) + 1
+                if not valid or x["buy_key"] != "j_blueprint" or strata.get((agent, deal)) != BP:
                     continue
-                kind = ("full_pair" if x["path"] == "sale" else "direct") + ("_full" if int(x["pre_full"]) else "")
-                c["by_kind"][kind] = c["by_kind"].get(kind, 0) + 1
                 if any(in_range(deal, f) for f in FIT):
                     c["purchases"] += 1
                     c["pairs"] += int(x["path"] == "sale" and int(x["pre_full"]) == 1)
-                elif in_range(deal, PROBE) and x["path"] == "sale" and int(x["pre_full"]) == 1 and flags is not None:
+                elif in_range(deal, PROBE) and x["path"] == "sale" and int(x["pre_full"]) == 1:
+                    if flags is None:
+                        raise SystemExit("coverage: probe paths need --flags-agent")
                     c["probe_paths_tried"] += 1
                     sale, buy = labs
                     rb = s26.Rebuilt(flags, sale["d"], sale["rebuild"])
                     rb.step(sale["row"], scripted=True)
                     ok = (s26.obs_sha(rb.obs) == buy["obs_sha"]
                           and np.flatnonzero(rb.mask()).tolist() == buy["mask_true"]
-                          and [list(t) if isinstance(t, tuple) else t for t in map(_aslist, s26.table_rows(rb.table()))]
-                          == [_aslist(t) for t in buy["table"]])
+                          and json.dumps(s26.table_rows(rb.table())) == json.dumps(buy["table"]))
                     c["probe_paths"] += int(ok)
     for c in out.values():
-        c["met"] = all(c[k] >= v for k, v in COVERAGE.items())
+        c["short"] = {k: f"{c[k]} < {v}" for k, v in COVERAGE.items() if c[k] < v}
+        c["met"] = not c["short"]
     return out
 
 
-def _aslist(t):
-    return [list(x) if isinstance(x, tuple) else x for x in t]
+def bank(family: str, kk: list[str]) -> dict:
+    """The fitting bank: every valid label of the Kk arm on fitting deals, in (lineage, deal, step, k_step) order;
+    its sha256 over (lineage, deal, step, k_step, kind, row, obs sha256, mask, table)."""
+    import shop26_check as c26
+    arm = c26.FAMILY[family][1]
+    _, _, cells = gather(kk, arm)
+    rows = []
+    for agent, lst in cells.items():
+        for o, r in lst:
+            for x in r["rows"]:
+                deal = int(x["seed"])
+                if not x.get("k_labels") or not any(in_range(deal, f) for f in FIT):
+                    continue
+                for lab in _side(o, agent, arm, deal)["labels"]:
+                    if lab["pair_valid"] == 1:
+                        rows.append((lineage(agent), deal, int(lab["step"]), int(lab["k_step"]), lab["kind"],
+                                     int(lab["row"]), lab["obs_sha"], lab["mask_true"], lab["table"]))
+    rows.sort(key=lambda t: t[:4])
+    return {"family": family, "labels": len(rows),
+            "sha256": hashlib.sha256(json.dumps(rows, separators=(",", ":")).encode()).hexdigest()}
 
 
-def cmd_gate(family: str, scan: list[str], ao2: list[str] | None, base: list[str], kk: list[str], kf: list[str],
+HALF_WIDTH_ORDINARY = 0.11      # plan 3.5: an ordinary-deal comparison at 15 copies per arm (F6b)
+
+
+def cmd_gate(family: str, scan: list[str], ao2: list[str] | None, extension: bool, kk: list[str], kf: list[str],
              flags_agent: str | None) -> None:
-    from shop26_check import FAMILY
-    b_arm, kk_arm, kf_arm = FAMILY[family]
-    rb, _ = gather(base, b_arm)
-    fam = family_rows(family, scan, ao2)
-    rk, _ = gather(kk, kk_arm)
-    rf, _ = gather(kf, kf_arm)
+    fam, _ = family_rows(family, scan, ao2, extension)
     el = eligible(fam)
+    rk, rf, klog = k_cells(family, kk, kf, el)
     scanned = sorted(fam)
-    out: dict = {"family": family, "scanned_games": len(scanned)}
+    out: dict = {"family": family, "scanned_games": len(scanned), "extension": extension}
     for name in (*STRATA, "pooled"):
         keys = sorted(k for k, s in el.items() if name == "pooled" or s == name)
-        out[name] = {"games": len(keys), "share": len(keys) / len(scanned) if scanned else None}
-        for cname, (x, y) in (("V Kk-base", (rk, rb)), ("Kf-base", (rf, rb)), ("Kk-Kf", (rk, rf))):
+        out[name] = {"games": len(keys), "share": len(keys) / len(scanned)}
+        for cname, (x, y) in (("V Kk-base", (rk, fam)), ("Kf-base", (rf, fam)), ("Kk-Kf", (rk, rf))):
             d, cl = _diffs(x, y, keys)
             out[name][cname] = cr1(d, cl)
         v = out[name]["V Kk-base"]["mean"]
-        out[name]["share_x_V"] = None if v is None or out[name]["share"] is None else out[name]["share"] * v
-    d_all = [float(rk[k]["blinds"]) - float(rb[k]["blinds"]) if k in el else 0.0 for k in scanned]
+        out[name]["share_x_V"] = None if v is None else out[name]["share"] * v
+    d_all = [float(rk[k]["blinds"]) - float(fam[k]["blinds"]) if k in el else 0.0 for k in scanned]
     out["all_scan V"] = cr1(d_all, [k[1] for k in scanned])
-    cov = coverage(family, kk, flags_agent)
+    out["ordinary_deal_half_width"] = HALF_WIDTH_ORDINARY
+    cov = coverage(family, kk, el, flags_agent)
     out["coverage"] = cov
+    if family == "AO":
+        out["limit"] = "AO kept: a copier K buys in Antes 1-2 is not ordered until Ante 3 (plan 3.5)"
+    bp_keys = sorted(k for k, s in el.items() if s == BP)
     v = out[BP]["V Kk-base"]
-    if not cov or not all(c["met"] for c in cov.values()) or len(cov) < 3:
-        route = "HOLD: coverage missing (plan 3.5 gate 1)"
+    if not all(c["met"] for c in cov.values()):
+        route = "HOLD: coverage missing (plan 3.5 gate 1): " + "; ".join(
+            f"{a} {', '.join(c['short'].values())}" for a, c in cov.items() if not c["met"])
     elif v["mean"] is None or v["mean"] <= 0:
-        route = "STOP: V for Blueprint at or below zero (plan 3.5 gate 2)"
-    elif v["lo"] is not None and v["lo"] > 0:
+        sold: dict[str, int] = {}
+        unsupported = 0
+        for k in bp_keys:
+            x = klog.get(k)
+            if x and x["outcome"] == "trade":
+                sold[x["sell_key"] or "(direct)"] = sold.get(x["sell_key"] or "(direct)", 0) + 1
+            elif x:
+                unsupported += 1
+        resold = sum(int(rf[k].get("k_copier_removed", 0)) for k in bp_keys)
+        route = (f"STOP: V for Blueprint at or below zero (plan 3.5 gate 2); interval {v['lo']}..{v['hi']}; K sold "
+                 f"{dict(sorted(sold.items()))}; Kf copier removed in {resold} of {len(bp_keys)}; K unsupported "
+                 f"{unsupported}")
+    elif v["lo"] is None:
+        route = "C1: value not confirmed (interval unavailable, fewer than two clusters)"
+    elif v["lo"] > 0:
         route = "C1: value confirmed"
     else:
         route = "C1: value not confirmed (interval spans zero)"
@@ -436,43 +570,54 @@ def cmd_gate(family: str, scan: list[str], ao2: list[str] | None, base: list[str
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     sub = p.add_subparsers(dest="cmd", required=True)
-    a = sub.add_parser("lists")
-    a.add_argument("scan", nargs="+")
-    a.add_argument("--dir", required=True)
-    for name in ("extension", "o2"):
-        s = sub.add_parser(name)
+
+    def common(s, ao2_required=False):
+        s.add_argument("--smoke", action="store_true", help="the smoke's deals 972000-972009 as the block")
         s.add_argument("--scan", nargs="+", required=True)
-        s.add_argument("--ao2", nargs="+", required=True)
-    k = sub.add_parser("k-lists")
-    k.add_argument("family", choices=("AO", "AO2"))
-    k.add_argument("--scan", nargs="+", required=True)
-    k.add_argument("--ao2", nargs="+")
-    k.add_argument("--dir", required=True)
-    t = sub.add_parser("tranche")
-    t.add_argument("family", choices=("AO", "AO2"))
-    for x in ("--base", "--kk", "--kf"):
-        t.add_argument(x, nargs="+", required=True)
-    t.add_argument("--full-list", required=True)
-    g = sub.add_parser("gate")
-    g.add_argument("family", choices=("AO", "AO2"))
-    g.add_argument("--scan", nargs="+", required=True)
-    g.add_argument("--ao2", nargs="+")
-    for x in ("--base", "--kk", "--kf"):
-        g.add_argument(x, nargs="+", required=True)
-    g.add_argument("--flags-agent", default="shop13c_s1+ov2")
+        s.add_argument("--ao2", nargs="+", required=ao2_required)
+        s.add_argument("--extension", action="store_true", help="the extension block 927000-929999 was taken")
+    a = sub.add_parser("lists")
+    common(a)
+    a.add_argument("--dir", required=True)
+    e = sub.add_parser("extension")
+    e.add_argument("--scan", nargs="+", required=True)
+    e.add_argument("--ao2", nargs="+", required=True)
+    e.add_argument("--smoke", action="store_true")
+    o = sub.add_parser("o2")
+    common(o, True)
+    for name in ("k-lists", "tranche", "gate"):
+        s = sub.add_parser(name)
+        s.add_argument("family", choices=("AO", "AO2"))
+        common(s)
+        if name == "k-lists":
+            s.add_argument("--dir", required=True)
+        else:
+            s.add_argument("--kk", nargs="+", required=True)
+            s.add_argument("--kf", nargs="+", required=True)
+        if name == "gate":
+            s.add_argument("--flags-agent", default="shop13c_s1+ov2")
+    b = sub.add_parser("bank")
+    b.add_argument("family", choices=("AO", "AO2"))
+    b.add_argument("--kk", nargs="+", required=True)
     args = p.parse_args()
+    if getattr(args, "smoke", False):
+        if getattr(args, "extension", False):
+            raise SystemExit("--smoke has no extension")
+        use_smoke()
     if args.cmd == "lists":
-        cmd_lists(args.scan, args.dir)
+        cmd_lists(args.scan, args.extension, args.dir)
     elif args.cmd == "extension":
         print(json.dumps(extension_counts(args.scan, args.ao2), indent=1))
     elif args.cmd == "o2":
-        print(json.dumps(o2_readout(args.scan, args.ao2), indent=1))
+        print(json.dumps(o2_readout(args.scan, args.ao2, args.extension), indent=1))
     elif args.cmd == "k-lists":
-        cmd_k_lists(args.family, args.scan, args.ao2, args.dir)
+        cmd_k_lists(args.family, args.scan, args.ao2, args.extension, args.dir)
     elif args.cmd == "tranche":
-        cmd_tranche(args.family, args.base, args.kk, args.kf, args.full_list)
+        cmd_tranche(args.family, args.scan, args.ao2, args.extension, args.kk, args.kf)
+    elif args.cmd == "gate":
+        cmd_gate(args.family, args.scan, args.ao2, args.extension, args.kk, args.kf, args.flags_agent)
     else:
-        cmd_gate(args.family, args.scan, args.ao2, args.base, args.kk, args.kf, args.flags_agent)
+        print(json.dumps(bank(args.family, args.kk), indent=1))
 
 
 if __name__ == "__main__":

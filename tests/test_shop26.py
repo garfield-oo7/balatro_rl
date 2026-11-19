@@ -284,6 +284,17 @@ def test_face_down_guard(exits):
     assert dec.row["unsupported"] == "hidden" and dec.row["chosen"] == "live"
 
 
+def test_stone_gate_before_candidates(exits):
+    """Sol r3 should-fix 1: a Stone card owned with a STONE_SUPPRESS joker held keeps AO's baseline, logged `stone`,
+    before any candidate is built or scored."""
+    d = _with(_late(exits), ["j_vampire", "j_blueprint", "j_joker"])
+    d["areas"]["deck"][0] = dict(d["areas"]["deck"][0], center="m_stone")
+    calls = []
+    dec = jor.decide_v2(d, scorer=lambda nd, orders: calls.append(1) or [np.ones(32) for _ in orders])
+    assert calls == [] and dec.row["status"] == "stone" and dec.order == [int(x) for x in dec.row["sids_base"].split()]
+    assert dec.row["n_cands"] == ""
+
+
 def test_ties_and_failures_keep_the_baseline(exits):
     d = _with(_late(exits), ["j_blueprint", "j_joker", "j_cavendish"])
     same = jor.decide_v2(d, scorer=lambda nd, orders: [np.ones(32) for _ in orders])
@@ -426,12 +437,19 @@ def k_games(model_flags):
 
 
 def _cell(row, arm, agent=AGENT):
-    """A runner result cell built from play_seed rows (streams split out as run_job does)."""
-    rows = row if isinstance(row, list) else [row]
-    streams = ("s26_exits", "ao2_log", "k_log", "ao_log", "s26_side")      # run_job pops the side record too
-    return {"agent": agent, "arm": arm, "identity": {}, "rows": [{k: v for k, v in r.items() if k not in streams}
-                                                                 for r in rows],
-            **{k: [x for r in rows for x in r.get(k, [])] for k in streams if k != "s26_side"}}
+    """A runner result cell built from play_seed rows, split into streams exactly as run_job splits them (the
+    recorder streams are empty: _play has no BlindRecorder)."""
+    from rust_shop_panel import RECORDER_STREAMS, arm_streams
+    rows = [dict(r) for r in (row if isinstance(row, list) else [row])]
+    names = [k for k in arm_streams(arm, {}) if k not in RECORDER_STREAMS]
+    out = {"agent": agent, "arm": arm, "identity": {}, "rows": [], "events": [], "hand_events": [], "offers": [],
+           **{k: [] for k in RECORDER_STREAMS}, **{k: [] for k in names}, "ao_log": [], "lh_log": []}
+    for r in rows:
+        r.pop("s26_side", None)
+        for k in names:
+            out[k] += r.pop(k, [])
+        out["rows"].append(r)
+    return out
 
 
 def _first(row):
@@ -490,10 +508,12 @@ def _bank(labels):
 
 
 def test_label_bank_replays_independently(k_games, model_flags):
-    """An independent replay of the Kk game gives the same valid label bank (hash), not the same object."""
-    again, _ = _play(model_flags, "KkAO2", 972018)
-    assert again is not k_games[("KkAO2", 972018)]
-    assert _bank(again["s26_side"]["labels"]) == _bank(k_games[("KkAO2", 972018)]["s26_side"]["labels"])
+    """An independent replay of each Kk game (sale-funded 972018, direct 972025) gives the same valid label bank
+    (hash), not the same object."""
+    for deal in K_DEALS:
+        again, _ = _play(model_flags, "KkAO2", deal)
+        assert again is not k_games[("KkAO2", deal)]
+        assert _bank(again["s26_side"]["labels"]) == _bank(k_games[("KkAO2", deal)]["s26_side"]["labels"])
 
 
 def test_rebuilt_sale_steps_to_the_saved_buy_boundary(k_games, model_flags):
@@ -522,9 +542,11 @@ def test_ao_family_k_arms_on_972018(k_games):
     real = c26.load
     c26.load = data.__getitem__
     try:
-        assert c26.pairs("AO", "base", "kk", "kf", {AGENT: [972018]}).fails == 0
+        one = {AGENT: [972018]}
+        assert c26.pairs("AO", "base", "kk", "kf", one, one, [(972000, 972099)]).fails == 0
         assert c26.rank_order("kk").fails == 0 and c26.rank_order("kf").fails == 0
-        assert c26.pairs("AO", "base", "kk", "kf", {AGENT: [972018, 972019]}).fails > 0     # a missing deal fails
+        two = {AGENT: [972018, 972019]}
+        assert c26.pairs("AO", "base", "kk", "kf", two, two, [(972000, 972099)]).fails > 0     # a missing deal fails
     finally:
         c26.load = real
     assert k_games[("KkAO", 972018)]["k_traded"] == 1
@@ -537,11 +559,14 @@ def test_kk_masks_the_bought_copier(k_games):
 
 
 def test_k_checks_refuse_missing_evidence(k_games):
-    """Sol r2 M4-M5: the AO2-family pairs check passes on the real games and fails on a missing cell, a missing K row
-    or a control absent from one side."""
+    """Sol r2 M4-M5, r3 2: the AO2-family pairs check passes on the real games with a sparse K list (the baseline also
+    holds an ineligible game) and fails on a missing cell, a missing K row or a K list short of an eligible game."""
     import shop26_check as c26
     deals = sorted(K_DEALS)
-    data = {"base": {"results": [_cell([k_games[("AO2", d)] for d in deals], "AO2")]},
+    idle = dict(k_games[("AO2", 972018)], seed=972040, s26_first_eligible_step=-1, s26_stratum="", s26_exits=[],
+                ao2_log=[], ao_log=[])
+    base = _cell([k_games[("AO2", d)] for d in deals] + [idle], "AO2")
+    data = {"base": {"results": [base]},
             "kk": {"results": [_cell([k_games[("KkAO2", d)] for d in deals], "KkAO2")]},
             "kf": {"results": [_cell([k_games[("KfAO2", d)] for d in deals], "KfAO2")]},
             "kf_nok": {"results": [dict(_cell([k_games[("KfAO2", d)] for d in deals], "KfAO2"), k_log=[])]},
@@ -549,26 +574,37 @@ def test_k_checks_refuse_missing_evidence(k_games):
     real = c26.load
     c26.load = data.__getitem__
     try:
-        assert c26.pairs("AO2", "base", "kk", "kf", {AGENT: deals}).fails == 0
-        assert c26.pairs("AO2", "base", "kk", "kf_nok", {AGENT: deals}).fails > 0
-        assert c26.pairs("AO2", "base", "kk", "none", {AGENT: deals}).fails > 0
+        bl, kl = {AGENT: deals + [972040]}, {AGENT: deals}
+        assert c26.pairs("AO2", "base", "kk", "kf", bl, kl, [(972000, 972099)]).fails == 0
+        assert c26.pairs("AO2", "base", "kk", "kf_nok", bl, kl, [(972000, 972099)]).fails > 0
+        assert c26.pairs("AO2", "base", "kk", "none", bl, kl, [(972000, 972099)]).fails > 0
+        assert c26.pairs("AO2", "base", "kk", "kf", bl, {AGENT: deals[:1]}, [(972000, 972099)]).fails > 0
         assert c26.rank_order("kk").fails == 0
     finally:
         c26.load = real
 
 
 def test_control_check_requires_every_control(model_flags):
+    """Opus r3 N2: AO26 and AO2 cells built by the runner itself (run_job, merge_chunks) on a no-copier deal pass
+    `control`; a missing control, a wrong arm or a stream absent on one side fails."""
+    from dataclasses import asdict
+
     import shop26_check as c26
-    games = {arm: _play(model_flags, arm, 972012)[0] for arm in ("AO26", "AO2")}
-    assert games["AO26"]["s26_copier_held_any"] == 0 and games["AO2"]["ao2_firings"] == 0
-    data = {"a": {"results": [_cell(games["AO26"], "AO26")]}, "b": {"results": [_cell(games["AO2"], "AO2")]},
-            "wrong": {"results": [_cell(games["AO2"], "AO26")]}}
+    from rust_shop_panel import merge_chunks, run_job
+    th = asdict(rss.THRESHOLDS)
+    cells = {arm: merge_chunks([run_job((AGENT, arm, 1, (972012,), th))])[0] for arm in ("AO26", "AO2")}
+    assert cells["AO26"]["rows"][0]["s26_copier_held_any"] == 0 and cells["AO2"]["rows"][0]["ao2_firings"] == 0
+    assert "ao_log" not in cells["AO2"]["rows"][0] and isinstance(cells["AO2"]["ao_log"], list)
+    data = {"a": {"results": [cells["AO26"]]}, "b": {"results": [cells["AO2"]]},
+            "wrong": {"results": [dict(cells["AO2"], arm="AO26")]},
+            "noev": {"results": [{k: v for k, v in cells["AO2"].items() if k != "events"}]}}
     real = c26.load
     c26.load = data.__getitem__
     try:
         assert c26.control("a", "b", {AGENT: [972012]}).fails == 0
         assert c26.control("a", "b", {AGENT: [972012, 972013]}).fails > 0          # a control missing on both sides
         assert c26.control("a", "wrong", {AGENT: [972012]}).fails > 0              # wrong arm
+        assert c26.control("a", "noev", {AGENT: [972012]}).fails > 0               # a stream absent on one side (r3 3)
     finally:
         c26.load = real
 
@@ -621,5 +657,51 @@ def test_readout_statistics_on_synthetic_data():
     assert "mean" not in s and abs(s["se_full"] - c["se"] * (3 / 30) ** 0.5) < 1e-12
     assert abs(s["mde80"] / s["se_full"] - 2.8987) < 2e-3          # df 29, two-sided 0.05, 80% power
     assert ro.sizing([1.0, 2.0], [7, 7], 30)["mde80"].startswith("unavailable")
+    for df in (1, 2, 29):                                             # Sol r3 4: size 0.05 at zero effect
+        assert abs(ro.nct_power(0.0, df, ro.t_quantile(0.975, df)) - 0.05) < 1e-3
+    s1 = ro.sizing([1.0, 2.0, 3.0, 0.5], [1, 1, 2, 2], 2)
+    assert abs(s1["mde80"] / s1["se_full"] - 16.334) < 2e-3          # df 1
     assert ro.cr1([1.0, 2.0], [7, 7])["lo"] is None                  # G < 2: no interval
     assert ro.control_key("shop13c_s1+ov2", 922000) == hashlib.sha256(b"shop26-control|shop13c_s1|922000").hexdigest()
+
+
+def test_readout_refuses_incomplete_inputs(monkeypatch):
+    """Sol r3 3: the readout's scan, AO2 and K key sets must be exactly the declared ones before any number."""
+    import shop26_check as c26
+    import shop26_readout as ro
+
+    def row(deal, held=0, el=-1, stratum="", blinds=5):
+        return {"seed": deal, "blinds": blinds, "s26_copier_held_any": held, "s26_first_eligible_step": el,
+                "s26_stratum": stratum, "s26_final_hash": f"h{deal}", "s26_chain_end": f"c{deal}"}
+    monkeypatch.setattr(ro, "BLOCK", (922000, 922299))
+    agents = list(c26.MODEL_SHA256)
+    scan = {"results": [{"agent": a, "arm": "AO26", "rows": [row(d, held=int(d % 7 == 0), el=3 if d % 11 == 0 else -1,
+                                                                 stratum="blueprint" if d % 11 == 0 else "")
+                                                             for d in range(922000, 922300)]} for a in agents]}
+    short = {"results": [dict(c, rows=c["rows"][:-1]) for c in scan["results"]]}
+    data = {"scan": scan, "short": short}
+    monkeypatch.setattr(c26, "load", data.__getitem__)
+    ao = ro.scan_rows(["scan"], False)
+    with pytest.raises(SystemExit):
+        ro.scan_rows(["short"], False)                                   # a missing scan game
+    union, controls = ro.union_controls(ao, False)
+    assert len(controls) == 3 * ro.N_CONTROLS and not set(union) & set(controls)
+    a2 = {"results": [{"agent": a, "arm": "AO2", "rows": [ao[(a, d)] for (b, d) in union + controls if b == a]}
+                      for a in agents]}
+    a2_missing = {"results": [dict(c, rows=c["rows"][1:]) for c in a2["results"]]}
+    data.update(a2=a2, a2_missing=a2_missing)
+    fam, _ = ro.family_rows("AO2", ["scan"], ["a2"], False)
+    with pytest.raises(SystemExit):
+        ro.family_rows("AO2", ["scan"], ["a2_missing"], False)           # a union game missing in AO2
+    with pytest.raises(SystemExit):
+        ro.family_rows("AO2", ["scan"], None, False)                     # no AO2 input at all
+    el = sorted(ro.eligible(fam))
+    tranche = [k for k in el if ro.in_range(k[1], ro.TRANCHE)]
+    kk = {"results": [{"agent": a, "arm": "KkAO2", "rows": [dict(ao[k], blinds=6) for k in tranche if k[0] == a],
+                       "k_log": []} for a in agents]}
+    kf = {"results": [{"agent": a, "arm": "KfAO2", "rows": [ao[k] for k in tranche if k[0] == a]} for a in agents]}
+    kk_short = {"results": [dict(c, rows=c["rows"][1:]) for c in kk["results"]]}
+    data.update(kk=kk, kf=kf, kk_short=kk_short)
+    ro.cmd_tranche("AO2", ["scan"], ["a2"], False, ["kk"], ["kf"])
+    with pytest.raises(SystemExit):
+        ro.cmd_tranche("AO2", ["scan"], ["a2"], False, ["kk_short"], ["kf"])   # a tranche game missing in Kk

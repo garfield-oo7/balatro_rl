@@ -622,6 +622,16 @@ def decide_v2(d: dict[str, Any], scorer=None) -> Decision2:
                    idle_ao=idle_count([key_of[s] for s in base], base), idle_chosen=idle_count(keys, sids),
                    seconds=round(time.perf_counter() - t0, 4))
         return Decision2(order=list(sids), kind="copier", row=row)
+    import public_view as pv
+    pool = [c for a in ("deck", "hand", "discard", "play") for c in (d["areas"].get(a) or [])]
+    if any(pv.is_stone(c) for c in pool) and any(k in pv.STONE_SUPPRESS for k in keys):
+        # R's Stone gate, before any candidate is built or scored (Sol r3 should-fix 1): the protected baseline
+        row.update(kind="copier", chosen="baseline", protect_live=0, status="stone", unsupported="stone",
+                   sids_base=" ".join(map(str, base)), targets_live=_targets_text(keys, sids), targets_base=ao_text,
+                   sids_chosen=" ".join(map(str, base)), targets_chosen=ao_text,
+                   idle_ao=idle_count([key_of[s] for s in base], base),
+                   idle_chosen=idle_count([key_of[s] for s in base], base), seconds=round(time.perf_counter() - t0, 4))
+        return Decision2(order=list(base), kind="copier", row=row)
     need = {c: t for a in (live_a, base_a) for c, t in a.items() if t is not None and key_of[t] in prot}
     # AO's best order per reachable joint assignment (keys S, P, M, R among the orderings that produce it)
     best: dict[tuple, tuple] = {}
@@ -651,11 +661,6 @@ def decide_v2(d: dict[str, Any], scorer=None) -> Decision2:
                compat_targets=" ".join(sorted({key_of[s] for s in sids if key_of[s] in COMPAT and key_of[s] not in COPIERS})))
     chosen, unsupported = base, ""
     by_sid = {int(c["sort_id"]): c for c in jk}
-    import public_view as pv
-    pool = [c for a in ("deck", "hand", "discard", "play") for c in (d["areas"].get(a) or [])]
-    if any(pv.is_stone(c) for c in pool) and any(k in pv.STONE_SUPPRESS for k in keys):
-        unsupported = "stone"                          # R's Stone gate: the public pool hides a suppressed tally
-        cands = cands[:1]
     res = None
     if len(cands) > 1:
         nd = rr.neutral(d)

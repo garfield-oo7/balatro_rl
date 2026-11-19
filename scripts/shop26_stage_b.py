@@ -289,7 +289,11 @@ def ao2_exit(env, rw, ctrl, seed: int, step: int, snap) -> jor.Firing | None:
     if any(c.get("facing") == "back" for c in jk):    # the public-order guard first, as in decide_v2 and AO
         if int(d["round_resets"]["ante"]) in jor.ANTES:
             raise AssertionError(f"AO2: a joker is face down (seed {seed}, step {step})")
-        return None                                    # Antes 1-2: no rule fires on a hidden board
+        if any(c["center"] in jor.COPIERS for c in jk):  # Antes 1-2: no move; a copier board is logged `hidden`
+            g26h: Game26 = ctrl.g26
+            r = {**jor.decide_v2(d).row, "seed": seed, "step": step, "visit": len(ctrl.visits), "swaps": 0, "changed": 0}
+            g26h.ao2_log.append({k: r.get(k, "") for k in jor.AO2_COLUMNS})
+        return None
     board = [jor.classify(c, jor.board_ctx(d)) for c in jk]
     copier = any(j.key in jor.COPIERS for j in board) and not jor.noop_reason(board)
     if copier:
