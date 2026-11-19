@@ -32,7 +32,7 @@ n = len(diff); m = sum(diff) / n
 sd = math.sqrt(sum((x - m) ** 2 for x in diff) / (n - 1)); hw = 1.96 * sd / math.sqrt(n)
 print(f"INTERIM, NOT A TEST (A4; non-binding; no action may cite it). {n} of 1250 deals, {len(sys.argv) - 1} chunks; "
       f"deals {deals[0]}..{deals[-1]} (not contiguous across chunks)")
-print(f"P = RRAO - RAO = {m:+.3f} blinds, sd {sd:.3f}, naive 95% interval {m - hw:+.3f} to {m + hw:+.3f}")
+print(f"P = LH2RRAOa4 - LH2RAOa4 = {m:+.3f} blinds, sd {sd:.3f}, naive 95% interval {m - hw:+.3f} to {m + hw:+.3f}")
 for c in copies:
     dc = [blinds[(c, s)][RR] - blinds[(c, s)][R] for s in deals]
     e = expo[c]

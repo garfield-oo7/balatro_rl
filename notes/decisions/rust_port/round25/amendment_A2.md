@@ -1,6 +1,6 @@
 # shop25 amendment A2 (ADOPTED 19 Nov 2026 as the more conservative option after 3 council rounds, NOT a council pass; campaign-log row 2026-11-19T02:35:26Z `amendment`, sha256 65f28192 of the r5 text before this header line changed): the Mac runs all unstarted Stage B chunks
 
-Status: **PROPOSED**, revision r5. r2: the owner's second message settles the battery case. r3: Sol r1. r4: Sol r2 and
+Status: **ADOPTED as the conservative option (see the heading; this line said PROPOSED until 20 Nov)**, revision r5. r2: the owner's second message settles the battery case. r3: Sol r1. r4: Sol r2 and
 Opus r1. r5: Sol r3 (`advisor/shop25_A2_sol_r3.md`, DISAGREE, B1-B5): the gate and the pause move into one process
 (`dispatcher.sh`) so they share one power sample sequence; a battery permission is tied to one battery episode; the new
 chunks go into a queue file the retired runner never reads; one dispatcher by exclusive lock only; a watchdog kills a
