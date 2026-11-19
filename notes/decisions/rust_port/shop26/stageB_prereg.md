@@ -134,8 +134,8 @@ changes the action.
 
 **Gate inputs.** The AO26 scan records AO2's decision in shadow at every exit with a held copier (Antes 1-8), excluded
 and hidden boards included, isolation asserted. Each such recorder row holds `n_copiers`, `ao2_status`
-(`protect_live`, `unsupported`, `single_candidate`, `changed`, `margin_refused`, `baseline_best`, `excluded_<reason>`
-or `hidden`), `ao2_vs_ao` (AO2's order differs from AO's), `ao2_vs_live` (it differs from the live order), both idle
+(`protect_live`, `stone`, `unsupported`, `single_candidate`, `changed`, `margin_refused`, `baseline_best`,
+`excluded_<reason>` or `hidden`), `ao2_vs_ao` (AO2's order differs from AO's), `ao2_vs_live` (it differs from the live order), both idle
 counts, the candidate count and the margin bound. On the public boards the idle counts for AO's order and AO2's order
 use one resolver and one denominator (copiers). Hidden boards have no idle count; they are left out of both sides and
 their number is printed. `shop26_readout.py o2` prints the status counts, the AO-relative and live-relative change
@@ -312,7 +312,20 @@ firings and trades, AO2 firings, masked actions, dead ends), never blinds, wins 
 Outcomes are read only through `scripts/shop26_readout.py`, committed with the build, one command per step: `lists`
 (steps 2-3), `extension` (step 4, counts only), `o2` (step 5), `k-lists` and `tranche` (step 6), `gate` (step 8), and
 `bank` (the fitting bank's sha256 before Stage C). Contrasts open only in this order. Every command first validates its
-inputs as complete sets and stops before printing a number if anything is missing or extra:
+inputs as complete sets and stops before printing a number if anything is missing or extra (council 19 Nov, Sol r4):
+- every cell's game summaries agree with its recorder stream (recorder row count, the first eligible row and step, the
+  stratum), and no stream row belongs to another game (`shop26_check.reconcile_cell`);
+- each step follows the recorded decisions: `extension --record` writes the extension decision, `o2` requires it and
+  writes the reorder decision, and `k-lists`, `tranche`, `gate` and `bank` require that record, its family and its
+  block choice (`lists --extension` requires the decision to extend). Each record holds the sha256 of the results it
+  read;
+- a control's AO2 game equals its AO26 game in rows, final state, action chain and every stream present on both
+  sides (the required control streams and `offers`);
+- a side record matches its game (deal, arm, snapshot and label counts) and each K firing's labels are valid as a
+  whole group or not at all, before coverage or the bank uses them; a probe path counts only through
+  `shop26_stage_b.sale_reaches_buy`, which also compares the step counters, with the rebuild flags taken from the
+  cell's own identity;
+- `-` stands for an empty partition's K outs in `pairs`, `tranche`, `gate` and `bank`; given paths are always read.
 - the scan holds the three pinned lineages on exactly the declared blocks (922000-926999, plus 927000-929999 when the
   extension is declared);
 - each block's union and controls are chosen from that block alone, and AO2 holds exactly the union and controls;
@@ -462,7 +475,8 @@ production. It starts with `--expect` on the committed file, runs `shop26_check.
 partition), `rank-order` and `control` (on at least one real control deal) on its outputs. A check with nothing to
 check on the smoke (no eligible game for a lineage, no sale-funded or ranked trade) is reported "not exercised", not
 passed. The smoke restarts one cell into its own `--out` to exercise the resume checks, and reports worker-seconds per
-game, per estimator call and per recorder exit, and the recorder, side-file and merge bytes. One known scorer-firing fixture is chosen from a recorded snapshot before the smoke. No
+game and per recorder exit, and the recorder, side-file and merge bytes. The recorder and AO2 timers include the work
+around them and there is no per-estimator-call timer, so per-call times are reported as estimates (labelled so). One known scorer-firing fixture is chosen from a recorded snapshot before the smoke. No
 native clean-clone regression is needed, because neither `native/` nor the observation code changes.
 
 ## 11. Cost, disk and machines
@@ -547,4 +561,6 @@ conservative option, with both seats' should-fixes.
 | Opus r3 S-a to S-g | S-a, S-b, S-c, S-d, S-e as Sol r3 4, 3 and should-fixes (`--ao2` required for AO2: `family_rows` stops without it); S-f section 7 step 4; S-g section 6 |
 | Advisor (Fable, built-in tool) before the freeze | no frozen scan list: `scan-list`; restarts no longer compare the git commit (code pins bind the code); `CODE_FILES` was missing 9 modules a played game imports (now complete, with a fresh-process test); smoke K lists name only lineages with games, "not exercised" reported as such |
 | `review-diff` of the round-3 delta (Opus standards and spec reviewers) | the `k-lists` rest list mixed two blocks: one list per partition now (test); `bank` validates the Kk set; the sale step itself is inside `HalfSwap`; Stone no longer counts as unsupported; `pairs` checks Kf on empty lineages and prints "NOT EXERCISED"; four conditionally imported modules added to `CODE_FILES`; stale docstrings |
+| Today's council (Fable 5.2 + Sol) on the post-round-3 changes: Sol r4 1-4 | 1: `expected_identity.json` is generated and committed at the freeze; 2: section 7 (reconciled cells, decision records, control streams incl. `offers`, side-record checks); 3: `-` for empty partitions, given paths read, exact cell keys, stray first rows refused; 4: `sale_reaches_buy` with counters, identity flags |
+| Sol r4 should-fixes | the STOP report (sold, resold vs removed, no-trade causes, the gain still in the interval), `n_trades` required on traded rows, malformed side records and missing event streams refused on restart, git return codes and rename paths, `machine.py` pinned, `stone` in the status list, smoke timings labelled |
 | Build finding: arm AO2 left AO's log inside its game rows | `rust_shop_panel.arm_streams` splits `ao_log` for `ao2` arms too, so AO2 and AO26 rows compare field by field; the test cells now split rows exactly as `run_job` does |

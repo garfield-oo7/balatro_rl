@@ -51,7 +51,8 @@ CODE_FILES = ("balatro_wrappers.py", "blind_recorder.py", "compat_env.py", "copi
               "rust_shop_state.py", "rust_shop_view.py", "rust_view.py", "scored_menu.py", "shop26_stage_b.py",
               "shop_head.py", "shop_search_rule.py", "shop_view.py", "slot_head.py", "voucher_rule.py",
               # imported on paths a Stage B game can take but the fixture game did not (review-diff r3)
-              "lh_teacher.py", "rust_baselines.py", "rust_deck_value.py", "shop_swap_rule.py")
+              "lh_teacher.py", "rust_baselines.py", "rust_deck_value.py", "shop_swap_rule.py",
+              "machine.py")                       # sets each worker's torch threads
 
 
 #: the deals a Stage B cell may play (stageB_prereg.md section 7): the Stage B blocks and the smoke / fixture deals
@@ -272,6 +273,25 @@ def shadow_fields(d: dict[str, Any]) -> dict[str, Any]:
                 ao2_idle_ao=r2.get("idle_ao", ""), ao2_idle_chosen=r2.get("idle_chosen", ""),
                 ao2_unsupported=r2.get("unsupported", ""), ao2_n_cands=r2.get("n_cands_protected", ""),
                 ao2_lb=r2.get("lb", ""))
+
+
+def sale_reaches_buy(flags: dict, sale: dict[str, Any], buy: dict[str, Any]) -> bool:
+    """The chosen-sale comparison (prereg section 6; the 972018 fixture and probe-path coverage use this one test): the
+    rebuilt pre-sale state, stepped through K's sale as a scripted step, reproduces the saved buy decision's
+    observation, mask, ordered table and counters, and the counters moved as one scripted step (cap +1, base steps +1,
+    agent steps unchanged)."""
+    import json
+    rb = Rebuilt(flags, sale["d"], sale["rebuild"])
+    c0 = rb.counters()
+    rb.step(sale["row"], scripted=True)
+    c1 = rb.counters()
+    want = {k: int(buy["rebuild"][k]) for k in ("max_steps", "step_count", "agent_steps")}
+    return (obs_sha(rb.obs) == buy["obs_sha"] and np.flatnonzero(rb.mask()).tolist() == list(buy["mask_true"])
+            and json.dumps(table_rows(rb.table())) == json.dumps([list(t) if isinstance(t, tuple) else t
+                                                                   for t in buy["table"]])
+            and c0 == {k: int(sale["rebuild"][k]) for k in want}
+            and c1 == want == {"max_steps": c0["max_steps"] + 1, "step_count": c0["step_count"] + 1,
+                               "agent_steps": c0["agent_steps"]})
 
 
 def rebuild_state(rw) -> dict[str, Any]:

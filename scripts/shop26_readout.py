@@ -219,17 +219,35 @@ def block_of(deal: int) -> tuple[int, int] | None:
     return next((b for b in (BLOCK, EXTENSION) if in_range(deal, b)), None)
 
 
+_LOADED: dict = {}
+
+
+def _load(o: str) -> dict:
+    """One results file, read once per process; its sha256 is kept for the decision records."""
+    import shop26_check as c26
+    if o not in _LOADED:
+        _LOADED[o] = c26.load(o)
+    return _LOADED[o]
+
+
 def gather(outs: list[str], arm: str) -> tuple[dict, dict, dict]:
-    """(rows, k_log, cells) keyed by (agent, deal) over several outs, one arm; a game twice stops."""
+    """(rows, k_log, cells) keyed by (agent, deal) over several outs, one arm. `-` stands for no out (an empty
+    partition, Sol r4 3). A game twice, a cell of another arm, or a cell whose summaries disagree with its recorder
+    stream stops (Sol r4 2)."""
     import shop26_check as c26
     rows: dict = {}
     klog: dict = {}
     cells: dict = {}
     rep = c26.Report()
     for o in outs:
-        for (agent, a), r in c26.cells(c26.load(o), rep, o).items():
+        if o == "-":
+            continue
+        for (agent, a), r in c26.cells(_load(o), rep, o).items():
             if a != arm:
-                continue
+                raise SystemExit(f"{o}: a {a} cell where only {arm} cells belong")
+            bad = c26.reconcile_cell(r)
+            if bad:
+                raise SystemExit(f"{o} {agent} {a}: summaries disagree with the recorder stream: {bad[:3]}")
             cells.setdefault(agent, []).append((o, r))
             for x in r["rows"]:
                 key = (agent, int(x["seed"]))
@@ -261,10 +279,15 @@ def eligible(rows: dict) -> dict:
 def scan_rows(scan: list[str], extension: bool) -> dict:
     """The AO26 scan: the three pinned lineages on exactly the declared blocks."""
     import shop26_check as c26
+    global _SCAN
+    _SCAN = list(scan)
     rows, _, _ = gather(scan, "AO26")
     want = {(a, d) for a in c26.MODEL_SHA256 for lo, hi in blocks(extension) for d in range(lo, hi + 1)}
     require_keys(rows, want, "scan (AO26)")
     return rows
+
+
+_SCAN: list = []
 
 
 def union_controls(ao: dict, extension: bool) -> tuple[list, list]:
@@ -286,10 +309,18 @@ def ao2_rows(ao: dict, ao2: list[str], extension: bool) -> tuple[dict, list, lis
     hash and action chain; `shop26_check.py control` checks the streams)."""
     import shop26_check as c26
     union, controls = union_controls(ao, extension)
-    a2, _, _ = gather(ao2, "AO2")
+    a2, _, b_cells = gather(ao2, "AO2")
     require_keys(a2, set(union) | set(controls), "AO2 (union and controls)")
-    bad = [k for k in controls if c26._strip(a2[k]) != c26._strip(ao[k]) or not a2[k].get("s26_final_hash")
-           or a2[k]["s26_final_hash"] != ao[k].get("s26_final_hash") or a2[k]["s26_chain_end"] != ao[k].get("s26_chain_end")]
+    _, _, a_cells = gather(_SCAN, "AO26")
+    bad = []
+    for agent, deal in controls:                     # rows, final state, action chain and every compared stream
+        a = next(r for _, r in a_cells[agent] if any(int(x["seed"]) == deal for x in r["rows"]))
+        b = next(r for _, r in b_cells[agent] if any(int(x["seed"]) == deal for x in r["rows"]))
+        streams, problems = c26.compared_streams(a, b)
+        w = "; ".join(problems) or c26.game_diff(a, b, {deal: ao[(agent, deal)]}, {deal: a2[(agent, deal)]}, deal,
+                                                 streams)
+        if w:
+            bad.append(((agent, deal), w))
     if bad:
         raise SystemExit(f"controls: AO2 differs from AO26 on {len(bad)} games, e.g. {bad[:3]}; no contrast opens")
     return a2, union, controls
@@ -451,31 +482,47 @@ def _side(o: str, agent: str, arm: str, deal: int) -> dict:
     return json.loads(gzip.open(Path(o) / "side" / f"{agent}_{arm}" / f"{deal}.json.gz", "rt").read())
 
 
+def side_labels(o: str, agent: str, arm: str, deal: int, row: dict) -> list[dict]:
+    """A game's saved labels, after checking the side record against the game (Sol r4 2): its deal and arm, one
+    snapshot per recorder row, the game's label count, and each K firing's labels valid as a whole group or not at
+    all (a direct buy one label, a sale-funded buy two)."""
+    side = _side(o, agent, arm, deal)
+    if (side.get("deal"), side.get("arm"), len(side.get("snapshots", [])), len(side.get("labels", []))) != \
+            (deal, arm, int(row["s26_exits_n"]), int(row.get("k_labels", 0))):
+        raise SystemExit(f"{o} {agent} {arm} {deal}: side record does not match the game")
+    groups: dict[int, list] = {}
+    for lab in side["labels"]:
+        groups.setdefault(int(lab["step"]), []).append(lab)
+    for step, labs in groups.items():
+        flags = {int(lab["pair_valid"]) for lab in labs}
+        kinds = [lab["kind"] for lab in labs]
+        if len(flags) != 1 or (flags == {1} and kinds not in (["buy"], ["sale", "buy"])):
+            raise SystemExit(f"{o} {agent} {arm} {deal} step {step}: a partial or malformed label group {kinds}")
+    return side["labels"]
+
+
 def coverage(family: str, kk: list[str], strata: dict, flags_agent: str | None) -> dict:
     """Per lineage, on the Blueprint-only stratum of the Kk arm: valid executed Blueprint purchases on fitting deals,
     the full-board sale-and-buy pairs among them, and evaluable full-board Blueprint probe paths (the rebuilt
     pre-sale state stepped through the sale reproduces the saved buy decision; prereg section 6). Every executed
     trade is also broken down by copier, decision type, board type and exit target."""
-    import numpy as np
-
     import shop26_check as c26
     import shop26_stage_b as s26
     arm = c26.FAMILY[family][1]
-    flags = None
-    if flags_agent:
-        from rust_shop_panel import agent_row
-        flags = agent_row(flags_agent)[1]
+    del flags_agent                               # Sol r4 4: the rebuild flags come from each cell's own identity
     out = {a: {"purchases": 0, "pairs": 0, "probe_paths": 0, "probe_paths_tried": 0, "breakdown": {}}
            for a in c26.MODEL_SHA256}
     _, _, cells = gather(kk, arm)
     for agent, lst in cells.items():
         c = out[agent]
         for o, r in lst:
+            flags = dict(r["identity"]["flags"])
+            rows = {int(x["seed"]): x for x in r["rows"]}
             for x in r["k_log"]:
                 deal = int(x["seed"])
                 if x["outcome"] != "trade":
                     continue
-                labs = [lab for lab in _side(o, agent, arm, deal)["labels"] if lab["step"] == int(x["step"])]
+                labs = [lab for lab in side_labels(o, agent, arm, deal, rows[deal]) if lab["step"] == int(x["step"])]
                 valid = bool(labs) and all(lab["pair_valid"] == 1 for lab in labs)
                 kind = ("sale" if x["path"] == "sale" else "direct") + ("_full" if int(x["pre_full"]) else "_free")
                 key = f"{x['buy_key']}|{kind}|target {x.get('exit_target_key') or '-'}|{'valid' if valid else 'invalid'}"
@@ -486,16 +533,8 @@ def coverage(family: str, kk: list[str], strata: dict, flags_agent: str | None) 
                     c["purchases"] += 1
                     c["pairs"] += int(x["path"] == "sale" and int(x["pre_full"]) == 1)
                 elif in_range(deal, PROBE) and x["path"] == "sale" and int(x["pre_full"]) == 1:
-                    if flags is None:
-                        raise SystemExit("coverage: probe paths need --flags-agent")
                     c["probe_paths_tried"] += 1
-                    sale, buy = labs
-                    rb = s26.Rebuilt(flags, sale["d"], sale["rebuild"])
-                    rb.step(sale["row"], scripted=True)
-                    ok = (s26.obs_sha(rb.obs) == buy["obs_sha"]
-                          and np.flatnonzero(rb.mask()).tolist() == buy["mask_true"]
-                          and json.dumps(s26.table_rows(rb.table())) == json.dumps(buy["table"]))
-                    c["probe_paths"] += int(ok)
+                    c["probe_paths"] += int(s26.sale_reaches_buy(flags, *labs))
     for c in out.values():
         c["short"] = {k: f"{c[k]} < {v}" for k, v in COVERAGE.items() if c[k] < v}
         c["met"] = not c["short"]
@@ -518,7 +557,7 @@ def bank(family: str, scan: list[str], ao2: list[str] | None, extension: bool, k
                 deal = int(x["seed"])
                 if not x.get("k_labels") or not any(in_range(deal, f) for f in FIT):
                     continue
-                for lab in _side(o, agent, arm, deal)["labels"]:
+                for lab in side_labels(o, agent, arm, deal, x):
                     if lab["pair_valid"] == 1:
                         rows.append((lineage(agent), deal, int(lab["step"]), int(lab["k_step"]), lab["kind"],
                                      int(lab["row"]), lab["obs_sha"], lab["mask_true"], lab["table"]))
@@ -556,20 +595,28 @@ def cmd_gate(family: str, scan: list[str], ao2: list[str] | None, extension: boo
     v = out[BP]["V Kk-base"]
     if not all(c["met"] for c in cov.values()):
         route = "HOLD: coverage missing (plan 3.5 gate 1): " + "; ".join(
-            f"{a} {', '.join(c['short'].values())}" for a, c in cov.items() if not c["met"])
+            f"{a} " + ", ".join(f"{k} {txt}" for k, txt in c["short"].items()) for a, c in cov.items() if not c["met"])
     elif v["mean"] is None or v["mean"] <= 0:
         sold: dict[str, int] = {}
-        unsupported = 0
+        causes: dict[str, int] = {}
         for k in bp_keys:
             x = klog.get(k)
             if x and x["outcome"] == "trade":
-                sold[x["sell_key"] or "(direct)"] = sold.get(x["sell_key"] or "(direct)", 0) + 1
+                name = x["sell_key"] or "(direct)"
+                sold[name] = sold.get(name, 0) + 1
             elif x:
-                unsupported += 1
-        resold = sum(int(rf[k].get("k_copier_removed", 0)) for k in bp_keys)
-        route = (f"STOP: V for Blueprint at or below zero (plan 3.5 gate 2); interval {v['lo']}..{v['hi']}; K sold "
-                 f"{dict(sorted(sold.items()))}; Kf copier removed in {resold} of {len(bp_keys)}; K unsupported "
-                 f"{unsupported}")
+                cause = f"{x['outcome']}: {x.get('unsupported') or '-'}"
+                causes[cause] = causes.get(cause, 0) + 1
+        traded = [k for k in bp_keys if klog.get(k, {}).get("outcome") == "trade"]
+        removed = [k for k in traded if int(rf[k].get("k_copier_removed") or 0)]
+        resold = sum(1 for k in removed if str(rf[k].get("k_removed_sold")) in ("1", "True"))
+        out["stop_report"] = {"interval": [v["lo"], v["hi"]], "k_sold": dict(sorted(sold.items())),
+                              "kf_copier_removed": f"{len(removed)} of {len(traded)} trades",
+                              "kf_copier_resold": resold, "kf_removed_otherwise": len(removed) - resold,
+                              "k_no_trade_causes": dict(sorted(causes.items())),
+                              "gain_still_compatible": None if v["hi"] is None else max(0.0, v["hi"])}
+        route = (f"STOP: V for Blueprint at or below zero (plan 3.5 gate 2); interval {v['lo']}..{v['hi']}; "
+                 f"details in stop_report")
     elif v["lo"] is None:
         route = "C1: value not confirmed (interval unavailable, fewer than two clusters)"
     elif v["lo"] > 0:
@@ -578,6 +625,34 @@ def cmd_gate(family: str, scan: list[str], ao2: list[str] | None, extension: boo
         route = "C1: value not confirmed (interval spans zero)"
     out["route"] = route
     print(json.dumps(out, indent=1, default=str))
+
+
+def results_sha(outs: list[str]) -> dict[str, str]:
+    """sha256 of each out's results file, for the decision records."""
+    out = {}
+    for o in outs:
+        if o == "-":
+            continue
+        f = Path(o) / "results.json"
+        f = f if f.exists() else Path(str(f) + ".gz")
+        out[o] = hashlib.sha256(f.read_bytes()).hexdigest()
+    return out
+
+
+def write_record(path: str, body: dict) -> None:
+    """A decision record (Sol r4 2): what a step decided and the sha256 of the results it read. Later steps require it,
+    so a readout cannot run past or around a decision."""
+    if Path(path).exists():
+        raise SystemExit(f"{path} exists: a decision record is written once")
+    Path(path).write_text(json.dumps(body, indent=1, sort_keys=True))
+
+
+def check_record(path: str, step: str, **want) -> dict:
+    rec = json.loads(Path(path).read_text())
+    bad = {k: (rec.get(k), v) for k, v in {"step": step, **want}.items() if rec.get(k) != v}
+    if bad:
+        raise SystemExit(f"{path}: this command does not follow the recorded decision {bad}")
+    return rec
 
 
 def main() -> None:
@@ -591,13 +666,17 @@ def main() -> None:
         s.add_argument("--extension", action="store_true", help="the extension block 927000-929999 was taken")
     a = sub.add_parser("lists")
     common(a)
+    a.add_argument("--extension-record", default=None)
     a.add_argument("--dir", required=True)
     e = sub.add_parser("extension")
     e.add_argument("--scan", nargs="+", required=True)
     e.add_argument("--ao2", nargs="+", required=True)
     e.add_argument("--smoke", action="store_true")
+    e.add_argument("--record", required=True, help="write the extension decision record here")
     o = sub.add_parser("o2")
     common(o, True)
+    o.add_argument("--extension-record", required=True)
+    o.add_argument("--record", required=True, help="write the reorder decision record here")
     for name in ("k-lists", "tranche", "gate"):
         s = sub.add_parser(name)
         s.add_argument("family", choices=("AO", "AO2"))
@@ -608,7 +687,8 @@ def main() -> None:
             s.add_argument("--kk", nargs="+", required=True)
             s.add_argument("--kf", nargs="+", required=True)
         if name == "gate":
-            s.add_argument("--flags-agent", default="shop13c_s1+ov2")
+            s.add_argument("--flags-agent", default=None, help="ignored: rebuild flags come from each cell's identity")
+        s.add_argument("--o2-record", required=True, help="the reorder decision record (o2 --record)")
     sl = sub.add_parser("scan-list")
     sl.add_argument("--block", choices=("initial", "extension", "smoke"), required=True)
     sl.add_argument("--out", required=True)
@@ -616,11 +696,18 @@ def main() -> None:
     b.add_argument("family", choices=("AO", "AO2"))
     common(b)
     b.add_argument("--kk", nargs="+", required=True)
+    b.add_argument("--o2-record", required=True)
     args = p.parse_args()
     if getattr(args, "smoke", False):
         if getattr(args, "extension", False):
             raise SystemExit("--smoke has no extension")
         use_smoke()
+    if args.cmd in ("k-lists", "tranche", "gate", "bank"):   # only the selected family, on the decided blocks
+        check_record(args.o2_record, "o2", reorder=args.family, extension=args.extension, smoke=args.smoke)
+    if args.cmd == "lists" and args.extension:              # the extension's lists only after the decision to extend
+        if not args.extension_record:
+            raise SystemExit("lists --extension needs --extension-record")
+        check_record(args.extension_record, "extension", extend=True, smoke=args.smoke)
     if args.cmd == "scan-list":
         import shop26_check as c26
         lo, hi = {"initial": BLOCK, "extension": EXTENSION, "smoke": SMOKE}[args.block]
@@ -629,9 +716,18 @@ def main() -> None:
     elif args.cmd == "lists":
         cmd_lists(args.scan, args.extension, args.dir)
     elif args.cmd == "extension":
-        print(json.dumps(extension_counts(args.scan, args.ao2), indent=1))
+        res = extension_counts(args.scan, args.ao2)
+        write_record(args.record, {"step": "extension", "extend": res["extend"], "smoke": args.smoke,
+                                   "inputs": results_sha(args.scan + args.ao2)})
+        print(json.dumps(res, indent=1))
     elif args.cmd == "o2":
-        print(json.dumps(o2_readout(args.scan, args.ao2, args.extension), indent=1))
+        ext = check_record(args.extension_record, "extension", extend=args.extension, smoke=args.smoke)
+        res = o2_readout(args.scan, args.ao2, args.extension)
+        write_record(args.record, {"step": "o2", "reorder": res["reorder"], "extension": args.extension,
+                                   "smoke": args.smoke, "extension_record": hashlib.sha256(
+                                       json.dumps(ext, sort_keys=True).encode()).hexdigest(),
+                                   "inputs": results_sha(args.scan + args.ao2)})
+        print(json.dumps(res, indent=1))
     elif args.cmd == "k-lists":
         cmd_k_lists(args.family, args.scan, args.ao2, args.extension, args.dir)
     elif args.cmd == "tranche":

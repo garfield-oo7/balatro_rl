@@ -308,6 +308,9 @@ def run_job(job: tuple, ckpt: str | None = None, tag: str = "", offer_log: bool 
                     if d.get("thresholds") == th and d.get("identity") == ident:
                         if rss.ARMS[arm].get("s26") and d["row"]["seed"] in done:      # Sol r2 M1: one line per deal
                             raise SystemExit(f"{path}: deal {d['row']['seed']} cached twice; use a new --out")
+                        if rss.ARMS[arm].get("s26") and not all(isinstance(d.get(k), list)
+                                                                for k in ("events", "hand_events")):
+                            raise SystemExit(f"{path}: deal {d['row']['seed']} cached without its event streams")
                         if offer_log and "offers" not in d:
                             raise SystemExit(f"{path}: cached games without the offer log; use a new --out")
                         if any(k not in d for k in arm_streams(arm, flags)):
@@ -329,6 +332,9 @@ def run_job(job: tuple, ckpt: str | None = None, tag: str = "", offer_log: bool 
                 side = json.loads(gzip.open(f, "rt").read())
             except (OSError, EOFError, ValueError) as e:
                 raise SystemExit(f"{f}: unreadable side record ({e}); use a new --out")
+            if not (isinstance(side, dict) and isinstance(side.get("snapshots"), list)
+                    and isinstance(side.get("labels"), list)):
+                raise SystemExit(f"{f}: malformed side record; use a new --out")
             if (side.get("deal"), side.get("arm"), len(side.get("snapshots", [])), len(side.get("labels", []))) != \
                     (sd, arm, done[sd]["row"]["s26_exits_n"], done[sd]["row"].get("k_labels", 0)):
                 raise SystemExit(f"{f}: side record does not match the cached game (deal, arm, snapshot or label count)")
@@ -799,7 +805,10 @@ def pin_manifest(out: Path, args, lists: dict | None) -> None:
     bind the code (stageB_prereg.md section 8)."""
     import hashlib
     import subprocess
-    git = subprocess.run(["git", "-C", str(ROOT), "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
+    g = subprocess.run(["git", "-C", str(ROOT), "rev-parse", "HEAD"], capture_output=True, text=True)
+    if lists and g.returncode != 0:
+        raise SystemExit(f"shop26: git rev-parse failed: {g.stderr.strip()}")
+    git = g.stdout.strip()
     dirty = subprocess.run(["git", "-C", str(ROOT), "status", "--porcelain", "--untracked-files=no"],
                            capture_output=True, text=True).stdout.strip()
     idents = {}
@@ -821,9 +830,12 @@ def pin_manifest(out: Path, args, lists: dict | None) -> None:
            "agents": list(args.agents), "arms": list(args.arms), "identities": idents, "git": git,
            "git_dirty": bool(dirty)}
     if lists:                                           # shop26: a Stage B game runs committed code only
-        status = subprocess.run(["git", "-C", str(ROOT), "status", "--porcelain", "--untracked-files=no"],
-                                capture_output=True, text=True).stdout
-        code = [ln for ln in status.splitlines() if ln[3:].startswith(("scripts/", "native/", "requirements"))]
+        st = subprocess.run(["git", "-C", str(ROOT), "status", "--porcelain=v1", "-z", "--untracked-files=no"],
+                            capture_output=True, text=True)
+        if st.returncode != 0:
+            raise SystemExit(f"shop26: git status failed: {st.stderr.strip()}")
+        paths = [e[3:] if len(e) > 3 and e[2] == " " else e for e in st.stdout.split("\0") if e]   # renames: both
+        code = [x for x in paths if x.startswith(("scripts/", "native/", "requirements"))]
         if code:
             raise SystemExit(f"shop26: uncommitted changes to tracked code:\n" + "\n".join(code))
     path = out / "manifest.json"

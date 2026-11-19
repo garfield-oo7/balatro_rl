@@ -105,6 +105,69 @@ def first_eligible(r: dict, rep: Report, what: str) -> dict[int, dict]:
     return out
 
 
+def reconcile_cell(r: dict) -> list:
+    """Problems between an s26 cell's game summaries and its recorder stream (council 19 Nov, Sol r4 2): per game the
+    recorder rows number `s26_exits_n`; a first eligible row exists exactly when `s26_first_eligible_step >= 0`, once,
+    at that step; the stratum is set exactly for eligible games; every stream row belongs to a game of the cell."""
+    rows: dict[int, dict] = {}
+    bad: list = []
+    for x in r["rows"]:
+        if int(x["seed"]) in rows:
+            bad.append((int(x["seed"]), "game twice"))
+        rows[int(x["seed"])] = x
+    if not rows or "s26_exits_n" not in next(iter(rows.values())):
+        return bad
+    n: dict[int, int] = {}
+    first: dict[int, list] = {}
+    for e in r.get("s26_exits", []):
+        d = int(e["seed"])
+        n[d] = n.get(d, 0) + 1
+        if int(e["first_eligible"]) == 1:
+            first.setdefault(d, []).append(int(e["step"]))
+    for d, x in rows.items():
+        if n.get(d, 0) != int(x["s26_exits_n"]):
+            bad.append((d, "recorder rows != s26_exits_n"))
+        step = int(x["s26_first_eligible_step"])
+        if (step >= 0) != (d in first) or (d in first and first[d] != [step]):
+            bad.append((d, "first eligible row != summary"))
+        if (step >= 0) != bool(x.get("s26_stratum")):
+            bad.append((d, "stratum != eligibility"))
+    for name, lst in r.items():
+        if name == "rows" or not isinstance(lst, list):
+            continue
+        stray = sorted({int(e["seed"]) for e in lst if isinstance(e, dict) and "seed" in e} - set(rows))
+        if stray:
+            bad.append((stray[:3], f"{name} rows for games outside the cell"))
+    return bad
+
+
+def compared_streams(a: dict, b: dict) -> tuple[list[str], list[str]]:
+    """(streams to compare, problems) for two cells of one game: every `CONTROL_STREAMS` stream must be a list on both
+    sides; every other list stream present on both (`offers` included) is compared too; a list stream on one side only
+    is a problem."""
+    problems = [f"{s} absent" for s in CONTROL_STREAMS if not isinstance(a.get(s), list) or not isinstance(b.get(s), list)]
+    one = sorted(s for s in (set(a) ^ set(b)) if s != "rows" and isinstance(a.get(s, b.get(s)), list))
+    problems += [f"{s} on one side only" for s in one]
+    both = sorted(s for s in set(a) & set(b) if s != "rows" and isinstance(a[s], list) and isinstance(b[s], list))
+    return both, problems
+
+
+def game_diff(a: dict, b: dict, ra: dict, rb: dict, d: int, streams: list[str]) -> str | None:
+    """The first difference between one game in two cells (row fields, final state hash, action chain, every compared
+    stream), leaving out timings, arm labels and the new diagnostics; None when equal."""
+    x, y = ra[d], rb[d]
+    if _strip(x) != _strip(y):
+        diff = sorted(k for k in set(_strip(x)) | set(_strip(y)) if _strip(x).get(k) != _strip(y).get(k))
+        return f"row {diff[:4]}"
+    if not x.get("s26_final_hash") or x["s26_final_hash"] != y.get("s26_final_hash") \
+            or x.get("s26_chain_end") != y.get("s26_chain_end"):
+        return "final state or action chain"
+    for s in streams:
+        if [_strip(e) for e in stream_of(a, s, d)] != [_strip(e) for e in stream_of(b, s, d)]:
+            return s
+    return None
+
+
 # ------------------------------------------------------------------------------------------------ validity
 def validity(out: str, lists: dict[str, list[int]]) -> Report:
     import rust_scripted_shop as rss
@@ -140,6 +203,8 @@ def validity(out: str, lists: dict[str, list[int]]) -> Report:
         if r.get("s26_exits"):
             odd = [(x["seed"], x["step"]) for x in r["s26_exits"] if int(x["blinds_done"]) != int(x["round"])]
             print(f"INFO {cell}: recorder exits with game.round != blinds_done: {len(odd)} {odd[:5]}")
+        bad = reconcile_cell(r)
+        rep.check(not bad, f"{cell}: game summaries agree with the recorder stream (bad {bad[:3]})")
         flags = rss.ARMS[arm]
         if flags.get("ao") or flags.get("ao2"):
             bad = [d for d, x in rows.items()
@@ -203,10 +268,17 @@ def pairs(family: str, base_out: str, kk_out: str, kf_out: str, base_list: dict[
     eligible games; Kk and Kf each hold exactly the K list."""
     rep = Report()
     arms = FAMILY[family]
-    if not any(k_list.values()):                       # an empty partition: no K game to check
+    empty = not any(k_list.values())
+    if empty:                                          # an empty partition: no K game to check (Sol r4 3)
         print(f"NOT EXERCISED {family} pairs: the K list is empty on {part}")
-        kk_out = kf_out = "-"
-    srcs = [cells(load(o), rep, o) if o != "-" else {} for o in (base_out, kk_out, kf_out)]
+    rep.check(empty or (kk_out != "-" and kf_out != "-"), "K outs given for a non-empty K list ('-' only when empty)")
+    srcs = [cells(load(o), rep, o) if o != "-" else {} for o in (base_out, kk_out, kf_out)]   # given paths are read
+    for src, arm, o in zip(srcs, arms, (base_out, kk_out, kf_out)):
+        other = sorted(k for k in src if k[1] != arm or k[0] not in base_list)
+        rep.check(not other, f"{o}: only {arm} cells of the listed lineages (other {other[:3]})")
+        for key, c in src.items():
+            bad = reconcile_cell(c)
+            rep.check(not bad, f"{o} {key}: game summaries agree with the recorder stream (bad {bad[:3]})")
     rep.check(set(k_list) <= set(base_list), f"K list lineages {sorted(k_list)} are baseline lineages")
     for agent in sorted(base_list):
         cs = [s.get((agent, arm)) for s, arm in zip(srcs, arms)]
@@ -237,6 +309,8 @@ def pairs(family: str, base_out: str, kk_out: str, kf_out: str, base_list: dict[
         rep.check(sorted(rows[1]) == want_k and sorted(rows[2]) == want_k,
                   f"{agent}: {arms[1]} and {arms[2]} each hold exactly the K list's {len(want_k)} games")
         fe = [fe_b, first_eligible(kk, rep, f"{agent} {arms[1]}"), first_eligible(kf, rep, f"{agent} {arms[2]}")]
+        stray = sorted(d for i in (1, 2) for d in fe[i] if d not in rows[i])
+        rep.check(not stray, f"{agent}: no first eligible row outside its cell's games (stray {stray[:3]})")
         ks = [None, by_deal(kk["k_log"], rep, f"{agent} {arms[1]} k_log"),
               by_deal(kf["k_log"], rep, f"{agent} {arms[2]} k_log")]
         bad = []
@@ -284,7 +358,10 @@ def rank_order(out: str) -> Report:
             if x.get("exit_order", "") == "":                     # "-" is a recorded empty board
                 bad.append((int(x["seed"]), "no exit order"))
                 continue
-            ranked = x["outcome"] == "trade" and int(x.get("n_trades") or 0) > 1     # several feasible trades scored
+            if x["outcome"] == "trade" and x.get("n_trades") in ("", None):
+                bad.append((int(x["seed"]), "traded row without n_trades"))
+                continue
+            ranked = x["outcome"] == "trade" and int(x["n_trades"]) > 1     # several feasible trades scored
             if ranked:
                 n += 1
                 if x.get("rank_order", "") in ("", None) or x["rank_order"] != x["exit_order"]:
@@ -316,29 +393,9 @@ def control(ao_out: str, ao2_out: str, controls: dict[str, list[int]]) -> Report
         miss = [d for d in want if d not in ra or d not in rb]
         rep.check(not miss and len(want) == len(set(want)), f"{agent}: every one of {len(want)} controls played on "
                                                             f"both sides (missing {miss[:5]})")
-        absent = [s for s in CONTROL_STREAMS if not isinstance(a.get(s), list) or not isinstance(b.get(s), list)]
-        rep.check(not absent, f"{agent}: every control stream present on both sides (absent {absent})")
-        extra = sorted(s for s in (set(a) ^ set(b)) if isinstance((a.get(s) if s in a else b.get(s)), list)
-                       and s not in ("rows",))
-        rep.check(not extra, f"{agent}: no stream present on one side only ({extra})")
-        streams = [s for s in CONTROL_STREAMS if s not in absent]
-        bad = []
-        for d in want:
-            if d in miss:
-                continue
-            x, y = ra[d], rb[d]
-            if _strip(x) != _strip(y):
-                diff = sorted(k for k in set(_strip(x)) | set(_strip(y)) if _strip(x).get(k) != _strip(y).get(k))
-                bad.append((d, "row", diff[:4]))
-                continue
-            if not x.get("s26_final_hash") or x["s26_final_hash"] != y.get("s26_final_hash") \
-                    or x["s26_chain_end"] != y.get("s26_chain_end"):
-                bad.append((d, "final state or action chain"))
-                continue
-            for s in streams:
-                if [_strip(e) for e in stream_of(a, s, d)] != [_strip(e) for e in stream_of(b, s, d)]:
-                    bad.append((d, s))
-                    break
+        streams, problems = compared_streams(a, b)
+        rep.check(not problems, f"{agent}: control streams present on both sides ({problems})")
+        bad = [(d, w) for d in want if d not in miss and (w := game_diff(a, b, ra, rb, d, streams))]
         rep.check(not bad, f"{agent}: AO2 equals AO26 on {len(want) - len(miss)} control games (differ {bad[:3]})")
     return rep
 

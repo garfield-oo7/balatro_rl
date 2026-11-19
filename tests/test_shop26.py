@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import copy
 import hashlib
+import json
 import sys
 from pathlib import Path
 
@@ -522,15 +523,9 @@ def test_rebuilt_sale_steps_to_the_saved_buy_boundary(k_games, model_flags):
     import shop26_stage_b as s26
     _, flags = model_flags
     sale, buy = k_games[("KkAO2", 972018)]["s26_side"]["labels"]
-    rb = s26.Rebuilt(flags, sale["d"], sale["rebuild"])
-    c0 = rb.counters()
-    rb.step(sale["row"], scripted=True)
-    assert s26.obs_sha(rb.obs) == buy["obs_sha"]
-    assert np.flatnonzero(rb.mask()).tolist() == buy["mask_true"]
-    assert s26.table_rows(rb.table()) == [tuple(x) if isinstance(x, list) else x for x in buy["table"]]
-    c1 = rb.counters()
-    assert c1 == {"max_steps": c0["max_steps"] + 1, "step_count": c0["step_count"] + 1, "agent_steps": c0["agent_steps"]}
-    assert c1 == {k: buy["rebuild"][k] for k in ("max_steps", "step_count", "agent_steps")}
+    assert s26.sale_reaches_buy(flags, sale, buy)                    # the predicate coverage counts with
+    bad = dict(buy, rebuild=dict(buy["rebuild"], max_steps=int(buy["rebuild"]["max_steps"]) + 1))
+    assert not s26.sale_reaches_buy(flags, sale, bad)                # a wrong cap is not evaluable (Sol r4 4)
 
 
 def test_ao_family_k_arms_on_972018(k_games):
@@ -673,11 +668,14 @@ def test_readout_refuses_incomplete_inputs(monkeypatch):
     def row(deal, held=0, el=-1, stratum="", blinds=5):
         return {"seed": deal, "blinds": blinds, "s26_copier_held_any": held, "s26_first_eligible_step": el,
                 "s26_stratum": stratum, "s26_final_hash": f"h{deal}", "s26_chain_end": f"c{deal}"}
+    monkeypatch.setattr(ro, "_LOADED", {})                          # the readout reads each out once per process
     monkeypatch.setattr(ro, "BLOCK", (922000, 922299))
     agents = list(c26.MODEL_SHA256)
-    scan = {"results": [{"agent": a, "arm": "AO26", "rows": [row(d, held=int(d % 7 == 0), el=3 if d % 11 == 0 else -1,
-                                                                 stratum="blueprint" if d % 11 == 0 else "")
-                                                             for d in range(922000, 922300)]} for a in agents]}
+    streams = {s: [] for s in c26.CONTROL_STREAMS}
+    scan = {"results": [{"agent": a, "arm": "AO26", **streams,
+                         "rows": [row(d, held=int(d % 7 == 0), el=3 if d % 11 == 0 else -1,
+                                      stratum="blueprint" if d % 11 == 0 else "") for d in range(922000, 922300)]}
+                        for a in agents]}
     short = {"results": [dict(c, rows=c["rows"][:-1]) for c in scan["results"]]}
     data = {"scan": scan, "short": short}
     monkeypatch.setattr(c26, "load", data.__getitem__)
@@ -686,11 +684,16 @@ def test_readout_refuses_incomplete_inputs(monkeypatch):
         ro.scan_rows(["short"], False)                                   # a missing scan game
     union, controls = ro.union_controls(ao, False)
     assert len(controls) == 3 * ro.N_CONTROLS and not set(union) & set(controls)
-    a2 = {"results": [{"agent": a, "arm": "AO2", "rows": [ao[(a, d)] for (b, d) in union + controls if b == a]}
+    a2 = {"results": [{"agent": a, "arm": "AO2", **streams, "rows": [ao[(a, d)] for (b, d) in union + controls if b == a]}
                       for a in agents]}
+    a2_offers = {"results": [dict(c, offers=[{"seed": controls[0][1], "key": "x"}]) if c["agent"] == controls[0][0]
+                             else c for c in a2["results"]]}
     a2_missing = {"results": [dict(c, rows=c["rows"][1:]) for c in a2["results"]]}
     data.update(a2=a2, a2_missing=a2_missing)
     fam, _ = ro.family_rows("AO2", ["scan"], ["a2"], False)
+    data["a2_offers"] = a2_offers
+    with pytest.raises(SystemExit):
+        ro.family_rows("AO2", ["scan"], ["a2_offers"], False)            # a control differs in the offers stream
     with pytest.raises(SystemExit):
         ro.family_rows("AO2", ["scan"], ["a2_missing"], False)           # a union game missing in AO2
     with pytest.raises(SystemExit):
@@ -743,6 +746,7 @@ def test_k_lists_one_per_block(monkeypatch):
                 "s26_stratum": "blueprint" if el else ""}
     scan = {"results": [{"agent": a, "arm": "AO26", "rows": [row(d) for lo, hi in (ro.BLOCK, ro.EXTENSION)
                                                              for d in range(lo, hi + 1)]} for a in agents]}
+    monkeypatch.setattr(ro, "_LOADED", {})                          # the readout reads each out once per process
     monkeypatch.setattr(c26, "load", {"scan": scan}.__getitem__)
     written = {}
     monkeypatch.setattr(ro, "write_list", lambda path, keys: written.setdefault(Path(path).name, list(keys)) and "x")
@@ -752,3 +756,27 @@ def test_k_lists_one_per_block(monkeypatch):
     for name, rng in (("tranche", ro.TRANCHE), ("rest", (ro.TRANCHE[1] + 1, ro.BLOCK[1])), ("extension", ro.EXTENSION)):
         ks = written[f"k_AO_{name}.txt"]
         assert ks and all(rng[0] <= d <= rng[1] for _, d in ks)
+
+
+def test_reconcile_and_decision_records(monkeypatch, k_games):
+    """Sol r4 2-3: a cell whose summary disagrees with its recorder stream is refused; a readout must follow the
+    recorded decisions; `pairs` reads explicitly given K outs even for an empty list."""
+    import shop26_check as c26
+    import shop26_readout as ro
+    cell = _cell(k_games[("AO26", 972018)], "AO26")
+    assert c26.reconcile_cell(cell) == []
+    short = dict(cell, s26_exits=cell["s26_exits"][1:])
+    assert c26.reconcile_cell(short)                                     # a recorder row missing
+    rec = {"step": "o2", "reorder": "AO", "extension": False, "smoke": False}
+    monkeypatch.setattr(Path, "read_text", lambda self: json.dumps(rec))
+    ro.check_record("x", "o2", reorder="AO", extension=False, smoke=False)
+    with pytest.raises(SystemExit):
+        ro.check_record("x", "o2", reorder="AO2", extension=False, smoke=False)     # an unselected family
+    with pytest.raises(SystemExit):
+        ro.check_record("x", "o2", reorder="AO", extension=True, smoke=False)       # past an initial-only decision
+    monkeypatch.undo()
+    data = {"base": {"results": [cell]}, "kk": {"results": [_cell(k_games[("KkAO", 972018)], "KkAO")]}}
+    monkeypatch.setattr(c26, "load", data.__getitem__)
+    base_only = {AGENT: [972018]}
+    assert c26.pairs("AO", "base", "kk", "kk", base_only, {}, [(972100, 972199)]).fails > 0   # given K rows, empty list
+    assert c26.pairs("AO", "base", "-", "-", base_only, {}, [(972100, 972199)]).fails == 0
