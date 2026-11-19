@@ -14,11 +14,11 @@
   epoch, line 2 the owner's words and time, line 3 the **episode id** = the id of the current `BATTERY` event. A
   failed chunk stops the dispatcher: rerun it whole as `B<k>_mac2_<start>` (manifest row first; A2 item 7). Restart
   the dispatcher only after checking `dispatcher.lock` holder and the `chunk.pgid` group are gone.
-- **A3 (ADOPTED 19 Nov ~13:20 SGT, council PASS r3, `round25/amendment_A3.md`, sha256 ea47e59a):** Linux starts a chunk
+- **A3 (ADOPTED 19 Nov ~12:55 SGT, council PASS r3, `round25/amendment_A3.md`, sha256 ea47e59a):** Linux starts a chunk
   only while the Mac is away (owner's word; `logs/mac_away` on Linux), unreachable (`logs/mac_unreach` + a fresh
   failed probe), or on battery with the owner's no / no answer for that episode (ask + 5-min timer first). Linux runs
   only claimed rows: `jobs/shop25/logs/claim.sh B<k>` (witness fence; manifest row owner linux, out
-  `out/B<k>_linux_<start>`, only after CLAIM OK). It keeps one claimed reserve (now **B25**, claimed 13:2x SGT, not
+  `out/B<k>_linux_<start>`, only after CLAIM OK). It keeps one claimed reserve (now **B25**, claimed ~12:56 SGT, not
   started). Launch: `systemd-run --user --unit shop25-B<k>-linux` running `runner.sh` (W=8) over
   `logs/queue_linux_B<k>.tsv`; a background wait on the unit; result from DONE/FAILED. After each Linux start, claim
   the next reserve. A stale `logs/queue_edit.lock` on the Mac (ssh drop) is cleared by hand.
