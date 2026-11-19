@@ -378,10 +378,11 @@ executor assertions stop the run.
 `tests/test_shop26.py` uses fixture deals 972010-972029. On Linux it runs once at the final code with exactly
 
 ```bash
-PYTHONDONTWRITEBYTECODE=1 nice taskset -c 0,1 .venvs/py-rust023/bin/python -m pytest -q -p no:cacheprovider \
+PYTHONDONTWRITEBYTECODE=1 nice taskset -c 0,1 ~/.cache/jdvenvs/py-rust023/bin/python -m pytest -q -p no:cacheprovider \
     tests/test_shop26.py tests/test_shop21.py tests/test_shop25.py tests/test_shop07_ao.py
 ```
 
+The interpreter is the T3 worktree's link to the Linux box's `py-rust023` setup (worktrees have no `.venvs/`).
 `notes/minimum_tests.md` item 1 says "on the Mac" with the machine's cores. The Mac belongs to shop25 and the Linux box
 runs shop25's units, so the run uses two Linux cores; this deviation gets its own log row with the command and its
 result. The tests cover:
