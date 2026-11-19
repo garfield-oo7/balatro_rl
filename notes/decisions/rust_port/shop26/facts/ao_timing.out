@@ -1,0 +1,8 @@
+target n=2: median 0.01 ms, max 0.05 ms
+target n=3: median 0.03 ms, max 0.04 ms
+target n=4: median 0.11 ms, max 0.18 ms
+target n=5: median 0.69 ms, max 0.84 ms
+target n=6: median 4.45 ms, max 6.22 ms
+snapshot json bytes: 45173
+snapshot_of median 0.91 ms; table+mask 0.07 ms; step_one_arrays median 0.10 ms; phases {'blind_select': 94, 'selecting_hand': 304, 'pack_opening': 2}
+board_ctx+classify 0.009 ms

@@ -1,0 +1,47 @@
+shop19fa_s1 | 1000 | 14.81 | 0 | 10 | 0 | 9 | 18 | 10 | 9
+shop19fa_s2 | 1000 | 14.60 | 0 | 19 | 0 | 13 | 27 | 19 | 13
+shop19fa_s3 | 1000 | 14.67 | 1 | 26 | 1 | 17 | 39 | 27 | 18
+shop19fb_s1 | 1000 | 15.07 | 0 | 20 | 0 | 15 | 29 | 20 | 15
+shop19fb_s2 | 1000 | 14.75 | 0 | 15 | 0 | 7 | 27 | 15 | 7
+shop19fb_s3 | 1000 | 14.79 | 0 | 38 | 0 | 26 | 52 | 38 | 26
+shop19fc_s1 | 1000 | 14.83 | 0 | 12 | 0 | 8 | 17 | 12 | 8
+shop19fc_s2 | 1000 | 14.46 | 1 | 15 | 1 | 9 | 24 | 16 | 10
+shop19fc_s3 | 1000 | 14.72 | 1 | 28 | 0 | 18 | 40 | 29 | 18
+shop19ra_s1 | 1000 | 14.92 | 0 | 10 | 0 | 8 | 15 | 10 | 8
+shop19ra_s2 | 1000 | 14.60 | 0 | 16 | 0 | 11 | 21 | 16 | 11
+shop19ra_s3 | 1000 | 14.69 | 0 | 28 | 0 | 17 | 40 | 28 | 17
+shop19rb_s1 | 1000 | 14.88 | 0 | 10 | 0 | 8 | 18 | 10 | 8
+shop19rb_s2 | 1000 | 14.81 | 1 | 18 | 1 | 11 | 28 | 19 | 12
+shop19rb_s3 | 1000 | 14.58 | 2 | 28 | 1 | 18 | 41 | 30 | 19
+shop19rc_s1 | 1000 | 14.78 | 0 | 11 | 0 | 7 | 21 | 11 | 7
+shop19rc_s2 | 1000 | 14.86 | 0 | 15 | 0 | 9 | 27 | 15 | 9
+shop19rc_s3 | 1000 | 14.24 | 1 | 18 | 1 | 10 | 29 | 19 | 11
+shop18c_s1 | 1000 | 14.57 | 1 | 20 | 1 | 14 | 27 | 21 | 15
+shop18c_s2 | 1000 | 14.62 | 0 | 19 | 0 | 12 | 26 | 19 | 12
+shop18c_s3 | 1000 | 14.55 | 1 | 30 | 0 | 19 | 46 | 31 | 19
+shop18d_s1 | 1000 | 15.17 | 1 | 6 | 1 | 5 | 12 | 7 | 6
+shop18d_s2 | 1000 | 14.95 | 0 | 21 | 0 | 13 | 32 | 21 | 13
+shop18d_s3 | 1000 | 14.36 | 0 | 21 | 0 | 11 | 32 | 21 | 11
+shop13c_s1 | 1000 | 14.52 | 1 | 7 | 1 | 5 | 16 | 8 | 6
+shop13c_s2 | 1000 | 14.25 | 3 | 8 | 2 | 4 | 20 | 11 | 6
+shop13c_s3 | 1000 | 14.39 | 4 | 23 | 2 | 11 | 39 | 27 | 13
+9 F copies (fa,fb,fc) any38: mean 20.7 sd 9.1 per 1000 games (min 10 max 38)
+9 F copies (fa,fb,fc) any47: mean 13.8 sd 6.2 per 1000 games (min 7 max 26)
+9 F copies (fa,fb,fc) BS47: mean 13.6 sd 6.2 per 1000 games (min 7 max 26)
+9 F copies (fa,fb,fc) BP47: mean 0.2 sd 0.4 per 1000 games (min 0 max 1)
+9 F copies (fa,fb,fc) held: mean 30.3 sd 11.4 per 1000 games (min 17 max 52)
+9 R copies (ra,rb,rc) any38: mean 17.6 sd 7.4 per 1000 games (min 10 max 30)
+9 R copies (ra,rb,rc) any47: mean 11.3 sd 4.2 per 1000 games (min 7 max 19)
+9 R copies (ra,rb,rc) BS47: mean 11.0 sd 3.9 per 1000 games (min 7 max 18)
+9 R copies (ra,rb,rc) BP47: mean 0.3 sd 0.5 per 1000 games (min 0 max 1)
+9 R copies (ra,rb,rc) held: mean 26.7 sd 9.1 per 1000 games (min 15 max 41)
+all 18 shop19 any38: mean 19.1 sd 8.2 per 1000 games (min 10 max 38)
+all 18 shop19 any47: mean 12.6 sd 5.2 per 1000 games (min 7 max 26)
+all 18 shop19 BS47: mean 12.3 sd 5.2 per 1000 games (min 7 max 26)
+all 18 shop19 BP47: mean 0.3 sd 0.5 per 1000 games (min 0 max 1)
+all 18 shop19 held: mean 28.5 sd 10.2 per 1000 games (min 15 max 52)
+3 shop13c finals (970000) any38: mean 15.3 sd 10.2 per 1000 games (min 8 max 27)
+3 shop13c finals (970000) any47: mean 8.3 sd 4.0 per 1000 games (min 6 max 13)
+3 shop13c finals (970000) BS47: mean 6.7 sd 3.8 per 1000 games (min 4 max 11)
+3 shop13c finals (970000) BP47: mean 1.7 sd 0.6 per 1000 games (min 1 max 2)
+3 shop13c finals (970000) held: mean 25.0 sd 12.3 per 1000 games (min 16 max 39)
