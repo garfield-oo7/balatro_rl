@@ -1,4 +1,4 @@
-# Round 27 plan: RR78, score-checked rerolls at the Ante 7-8 shops (fixed shop13c finals, obs v2, no training) — DRAFT r1
+# Round 27 plan: RR78, score-checked rerolls at the Ante 7-8 shops (fixed shop13c finals, obs v2, no training) — FROZEN 20 Nov 2026
 
 Round 27 (council PASS 20 Nov 2026, `advisor/next_after_shop25_{sol,opus}_r1.md`). Facts: `round27/facts/data_facts.md`
 (recorded shop25 games) and `round27/facts/code_facts.md` (code and engine). Baseline: **LH2RRAOa4**, shop25's arm and
@@ -72,8 +72,10 @@ checker can test them:
 game has at least one agent shop exit at ante 7 or 8: an `events` row with `phase == "shop"`, `action == "NextRound"`,
 an empty rule label and `ante in {7, 8}`, the same predicate the hook tests (`rust_scripted_shop.py:1520`: phase, the
 agent's NextRound choice, the snapshot's ante). No exit count is used. "Reached exit 18" only describes the historical
-Stage A set, where the two coincide (checked on all 3,750 recorded games); the checker reports any eligible pair with
-blinds < 18 or ineligible pair with blinds >= 18 as a descriptive count, not as a rule.
+Stage A set, where the two coincide (checked on all 3,750 recorded games). The checker reports an eligible pair with
+blinds < 18 as a descriptive count; an **ineligible pair with blinds >= 18 is added to the treatment set and must equal
+its control end to end** (Opus r2 SF1: otherwise it would be zero-filled with no check; none is expected). Control stream completeness is reconciled per game against the independent AO firing log,
+which fires at every agent exit from Ante 3 before the driver records `NextRound` (Sol r2).
 
 **Divergence cut.** The arms first differ at the treatment's first rule-labelled event (`RAO` sale of a swap, any k,
 or `RR` reroll) at an ante 7-8 firing; prefix checks cut both event lists at that firing's `events_before` and compare
@@ -83,7 +85,8 @@ every complete blind row up to its `blinds_done`.
 rule swap (any k) at a firing with ante >= 7. Rerolls without a swap are counted and reported but are not exposure.
 
 **No interim looks (Opus r1 SF3).** Per-chunk checks report validity only (gates, counts, hashes); they print no arm
-difference, mean, win count or exposure count. Dispatch uses only launch status, completion and timing. Each stage's
+difference, mean, win count or exposure count; the panel runner's end-of-run summary on every Round 27 route prints
+counts and timing only (Sol r2). Dispatch uses only launch status, completion and timing. Each stage's
 outcome measures are computed once, when the stage is complete. No extension of N, no verdict on partial chunks.
 
 ## 4. Stage A: sizing and exposure on spent deals (descriptive, no verdict)
@@ -120,15 +123,17 @@ outcome measures are computed once, when the stage is complete. No extension of 
      `engine_by_chunk`; `thresholds` checked separately against shop25's; the control's non-platform identity equals
      shop25's recorded `identity.json`; the treatment's equals it plus `rr78` (section 3 item 4); the engine wheel is the
      exact pinned wheel of its platform for each archived chunk (its recording platform) and for each new job; models by
-     sha256. **Code binding (Sol r1 B2, Opus r1 SF1):** every Round 27 out (smoke, Stage A, Stage B, identity) has a
-     manifest whose git head equals the frozen build head logged at launch, strict on restart (no relaxed head for
-     lists), with the dependency freeze and the absence of scorer override variables (`BALATRO_SCORE_GUARD`,
+     sha256. **Code binding (Sol r1 B2, Opus r1 SF1):** every Round 27 out (smoke, Stage A, Stage B, identity; list
+     runs and range runs alike: the Stage B and smoke controls and the identity runs get the same manifest, Opus r2 SF3)
+     has a manifest whose git head equals the frozen build head logged at launch, strict on restart (no relaxed head for
+     lists), refuses dirty tracked gameplay files (`scripts/`, `native/`, `requirements*`) on every route (Sol r2),
+     with the dependency freeze and the absence of scorer override variables (`BALATRO_SCORE_GUARD`,
      `BALATRO_SCORE_ROUTE`, `BALATRO_SCORE_RNG`: refused at launch, as shop26). A code fix during the round means a new
      build head, new job copies and new outs, logged.
   3. Firing completeness: treatment one `rr_log` k = 0 row per agent shop exit at antes 4-8, with consecutive k inside
      each firing; control (recorded) one per exit at antes 4-6.
   4. Firing match: every Ante 4-6 treatment `rr_log` row equals the recorded control's row in every field except
-     `seconds`; extra treatment firings are all at ante >= 7.
+     shop25's full set of timing keys (as gate 6, Opus r2 SF5); extra treatment firings are all at ante >= 7.
   5. Prefix identity: up to the first 7-8 firing with steps > 0, the event lists are equal (that firing's
      `events_before` cuts both) and every complete blind row with `blind_no <= blinds_done` is equal. Where the treatment
      took no 7-8 step, the whole game equals the control (runs row without rule fields, blind rows, ordered events, step
@@ -169,14 +174,16 @@ outcome measures are computed once, when the stage is complete. No extension of 
   required only if the trigger cannot be read from the control's events.
 - **Lists (Opus r1 B1, Sol r1 B1):** after a chunk's control job ends, `round27_check.py lists-b` validates it
   (complete, all required streams, pins, manifest) and only then derives the treatment list; its sha256 is appended to
-  the chunk's manifest row and committed before the treatment job starts. At readout the checker rebuilds the expected
-  treatment set independently from every chunk's control games and the hash rule and requires an exact match with the
-  games played: a missing or extra pair fails. A copy with no eligible pair in a chunk gets no treatment job for that
+  the chunk's manifest row and committed before the treatment job starts. These commits are made in the Linux notes
+  checkout, never inside a job copy, whose head must stay at the frozen build head (Opus r2 SF2). At readout the
+  checker rebuilds the expected treatment set independently from every chunk's control games and the hash rule and
+  requires an exact match with both the parsed treatment list and the games played: a missing or extra pair fails. A copy with no eligible pair in a chunk gets no treatment job for that
   copy and an expected empty set.
 - **Primary P = LH2RR78AOa4 - LH2RRAOa4**, mean blinds beaten, deal-paired: per deal the mean over the three copies of
   the zero-filled arm difference; P the mean over N deals; 95% half-width 1.96 x sample sd (ddof 1) / sqrt(N). The
   readout also prints the actual sd, the count of non-zero deal differences, and planned vs achieved half-width.
-- **Sizing (fixed before Stage A data):** s_A = sd over the 1,250 Stage A deals of D_A's per-deal values; s_plan =
+- **Sizing (fixed before Stage A data):** s_A = sample sd (ddof 1) over the 1,250 Stage A deals of D_A's per-deal
+  values; s_plan =
   1.10 x s_A (a budget margin for heavy tails and a different deal sample, not a power guarantee; Stage A's control
   already carries RR at Antes 4-6, as Stage B's does); **N = ceil(7.85 x s_plan^2 / 0.05^2)**, rounded up to a
   multiple of 50, minimum 600 (nominal 80% planning power for +0.05 blinds at 95%, under the assumed variance). For scale: s_A = 0.53 (the analog in data facts Q4) gives N = 1,100. N > 2,000 is stop rule S5.
@@ -297,10 +304,12 @@ outcome measures are computed once, when the stage is complete. No extension of 
   Plus the existing `test_shop25.py`, `test_shop25_check.py`, `test_shop21.py` and
   `test_shop26.py::test_code_files_cover_a_played_game`, once.
 - **Smoke (Mac):** both arms, copy s1, spent deals 963000, 963003, 963005, 963006, 963010, 963014, 963015, 963018,
-  963019 (they reach Ante 7 under LH2RRAOa4), through the production script, with timing. The control runs as a range
-  and the treatment through the new per-copy list option from a list `round27_check.py` derives from the smoke control
+  963019 (they reach Ante 7 under LH2RRAOa4), through the production script, with timing. The control runs as the range
+  963000-963019 (copy s1; the nine deals are exactly its eligible pairs, Sol r2) and the treatment through the new
+  per-copy list option from a list `round27_check.py` derives from the smoke control
   (the Stage B route end to end: save, finalize, read-back by the checker, list rebuild and exact match). The control
-  must equal shop25's archived records of those games. **Coverage required:** at least one 7-8 reroll followed by an R evaluation
+  must equal shop25's archived smoke and identity records of those games, whose files are listed with their sha256 in
+  `round27/smoke/archive_inputs.sha256` before the smoke (Opus r2 SF4). **Coverage required:** at least one 7-8 reroll followed by an R evaluation
   and at least one executed 7-8 swap; if missing, a diagnostic supplement on 963020-963059 copy s2-s3 (treatment and
   control) before Stage A. Expensive runs are gated on the smoke, the minimum tests and Stage A's gates; code is not sent
   to another council round unless a gate fails.
@@ -308,7 +317,7 @@ outcome measures are computed once, when the stage is complete. No extension of 
 ## 9. Deals, disk, risks
 - **Deals:** tests and smoke on spent 963000-963059; Stage A on spent 964000-965249 (recorded pairs and the two check
   samples); Stage B 966000-967999 (first N); Linux identity (only if Linux is released) 968000-968059. 965250-965999,
-  968060-969999 stay unseen. Checked against the campaign log, plans, guards and tests on every branch (data facts Q6).
+  968060-969999 stay unseen by convention (no guard reserves them). Checked against the campaign log, plans, guards and tests on every branch (data facts Q6).
 - **Disk (expected):** Mac job copies are APFS clones (shared blocks; about 3.9 GB in `du`); models 3 x 7 MB per copy.
   Outputs compressed: Stage A about 15 MB, Stage B up to about 45 MB (8,000 games), smoke and checks under 10 MB, the
   panel row about 10 MB. Linux: `jobs/round27/from_mac` copies of the outputs only. Close-out per protocol step 7.
@@ -349,3 +358,12 @@ SF1 code binding (with Sol B2); SF2 both (a) S1 raised to 4% pooled / 40 per cop
 tests stay on `round27`; SF6 cost, wording, no overlap with the panel row, one machine per chunk, empty lists.
 Both seats approved the zero-fill design, Stage A on spent deals, waiting for AC instead of Linux (a stated deviation
 from the power rule's fallback, to be logged at freeze and told to the owner) and the code-landing rule.
+
+Council r2 (20 Nov 2026): Sol r2 AGREE (`advisor/round27_plan_sol_r2.md`) and Opus r2 AGREE
+(`advisor/round27_plan_opus_r2.md`): all round-1 blocking items resolved, no new blocking items. **Council PASSES.**
+Should-fix applied at freeze as text: Opus SF1 (an ineligible pair with blinds >= 18 is replayed and must equal its
+control), SF2 (list commits in the Linux notes checkout, never in a job copy), SF3 (manifest for range runs), SF4 (smoke
+archive inputs pinned), SF5 (gate 4 strips shop25's timing keys), SF6 (ddof 1 for s_A, smoke control range, unseen by
+convention); Sol r2 (runner summary prints counts and timing only on Round 27 routes; smoke control 963000-963019;
+parsed list compared with the rebuilt set; late exits reconciled with the AO firing log; dirty gameplay files refused
+on every route). FROZEN 20 Nov 2026 (sha256 in the campaign log row `freeze`).
