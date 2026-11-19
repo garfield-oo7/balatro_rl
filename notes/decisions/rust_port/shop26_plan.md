@@ -1,4 +1,4 @@
-# shop26 plan v4: the agent learns what copy jokers are worth (order, value, buying) — DRAFT
+# shop26 plan v4: the agent learns what copy jokers are worth (order, value, buying) — for the owner's approval
 
 Round 26. Draft by the Round 26 planning thread, 19 Nov 2026. v1 (`shop26/plan_v1_superseded.md`) is superseded; v2 and v3
 are this file at commits 1bde6939e and fddec741f.
@@ -64,7 +64,7 @@ to the owner in plain language. A STOP comes back to the owner with a recommenda
 Rule R's `Estimator` (`replacement_rule.py:257-314`) re-sorts every board into AO's order and seeds from an integer
 deal and a visit count. Stage B adds, without changing R's defaults or results: (a) `scores_in_order(base, order)`,
 which scores a board in a given joker order on the same draws; (b) a draw seed taken from the game state alone (a
-hash of the game seed string and the count of blinds beaten), identical on the evaluation route and in the training
+sha256 of the game seed string and the count of blinds beaten, never Python's per-process `hash()`), identical on the evaluation route and in the training
 layer, so no visit counter and no saved state. Scores are reused only inside one firing; nothing is cached across
 firings.
 
@@ -123,7 +123,7 @@ At the agent's first greedy shop NextRound of a game with an eligible offer, **o
   lineage and deal.
 - **Scan:** arm `AO` with a shadow recorder: one row per exit with a copier on offer (key, cost, dollars, free slots,
   sale candidates, K-eligible by 3.3's test, the reason when not) and one flag per game "a copier was held at some
-  exit". Test: the scan equals plain AO on 3 deals.
+  shop exit of Antes 1-8". Test: the scan equals plain AO on 3 deals.
 - **AO2 baseline:** `AO2` is played on the union {AO game held a copier} + {AO game had a K-eligible exit}. Outside the
   union an AO2 game equals the AO game by construction; a sample of 300 other deals is played to prove it. K's
   eligible exits for the AO2 family are read from the AO2 games' own shadow rows.
@@ -148,7 +148,8 @@ At the agent's first greedy shop NextRound of a game with an eligible offer, **o
 - **O2 = AO2 - AO** on games where the AO game held a copier. AO2 replaces AO (in evaluation, training, K's ranking and
   the labels) if at least 150 such games exist, O2's point estimate is at or above 0, its lower end is above -0.5
   blinds per such game, and idle copiers fall (3.2's common count). Otherwise AO stays, and "the reorder" below means
-  AO. One reorder is used for everything after this point.
+  AO. One reorder is used for everything after this point. If AO stays, a copier K buys in Antes 1-2 is
+  not ordered until Ante 3; V's report names this limit.
 - **What the K contrasts are.** `Kk - baseline` (**V**) estimates the effect of the scripted trade plus the sale
   restriction on the fixed agents. `Kf - baseline` estimates the trade under the agent's ordinary resale. `Kk - Kf`
   estimates the effect of the sale restriction after that trade, later changes in play included. None of them bounds
@@ -162,7 +163,7 @@ At the agent's first greedy shop NextRound of a game with an eligible offer, **o
   3. Otherwise C1 runs, reported as "value confirmed" (lower end above 0) or "value not confirmed" (interval spans
      zero). A Brainstorm result never clears or blocks this gate.
 - Reported beside V: each stratum's implied all-scan contribution (its share of the scan times its V) and the actual
-  all-scan contrast, next to C2's half-width.
+  all-scan contrast, next to the half-width of an ordinary-deal comparison (0.11 at 15 copies per arm, F6b).
 
 ### 3.6 Labels and probe states
 - Every trade of arm `Kk(reorder)` is recorded for the teacher: the real policy observation, full agent mask, action
@@ -171,7 +172,8 @@ At the agent's first greedy shop NextRound of a game with an eligible offer, **o
   the stack; the bank is hashed.
 - **Split by deal, frozen now:** 922000-925499 and, if the extension is taken, 927000-929999 give fitting labels;
   925500-926999 give probe states, held out from fitting and tuning (probe games do count in the Stage B contrasts
-  and gates). Probe deals are never used for labels, starts or any later selection.
+  and gates). Probe deals are never used for labels, tuning, starts, or the selection of labels,
+  models or arms; all nine C1 copies play them for the counts and the deal variability that section 6 needs.
 - **Coverage, per lineage, before C1:** at least 40 executed Blueprint trades in the fitting bank, of which at least 20
   full-board sale-and-buy pairs; at least 10 evaluable full-board Blueprint probe paths. Probe labels and trades that
   fail the full-mask checks do not count toward the fitting minimum. Coverage is reported by copier, decision type,
@@ -216,14 +218,19 @@ At the agent's first greedy shop NextRound of a game with an eligible offer, **o
   - (stayed) at the final checkpoint it is at least 0.01 and at least ten times the matched P copy's value;
   - (games) each candidate lineage acquires more Blueprints (shop buys and pack picks) and reaches more blind entries
     with a live-target Blueprint per 1,000 games than its matched P copy;
-  - (kept) at least 30 Blueprint acquisitions pooled across the candidate copies, with at most 25% sold within one
-    blind (reference: 50% for rule-bought Blueprints, 10% for R's other buys); games that end before another blind,
-    and acquired Blueprints that reach it with a live target, are reported separately;
+  - (kept) read on **Blueprint alone**, pooled across the candidate copies; Brainstorm is printed beside it and never
+    clears or blocks the line. At least 30 Blueprint acquisitions; at most 25% of them sold within one blind
+    (reference: 50% for rule-bought Blueprints, 10% for R's other buys); and at least half of the blind entries that
+    hold a Blueprint hold it with a live target. With fewer than 30 acquisitions, all nine C1 copies play one more
+    fresh block (973000-973999; decided by that count alone, before any resale share is read), and (games) and
+    (kept) are read on the two blocks together. Games that end before another blind are reported separately;
   - (no collapse) pooled across lineages, mean blinds at most 0.33 below P's.
   The all-sale and direct-buy probes and Brainstorm's numbers are printed beside these. The thresholds screen
   behaviour; the effect on blinds is measured in C2.
-- **Routes.** Missing probe coverage or fewer than 30 Blueprint acquisitions: HOLD for insufficient evidence. All
-  met: C2 with OT. Acquisitions rise without useful holds: copier-board training starts (stage D). Took but did not
+- **Routes.** Missing probe coverage, or fewer than 30 Blueprint acquisitions after the extra block: HOLD for
+  insufficient evidence, no C2; the council reads training exposure first, then names the route (copier-board
+  training starts, stage D). All met: C2 with OT. Any combination not listed here: no C2; the council names the route
+  and reports it to the owner. Acquisitions rise without useful holds: copier-board training starts (stage D). Took but did not
   stay: under 100 sampled games holding a Blueprint per copy in training the reading is "too little experience"
   (starts), otherwise the offer-value feature. Did not take: first the implementation and the achieved agreement on
   the fitting labels; low agreement with a valid implementation is a failure of this recipe to fit the labels; high
@@ -265,7 +272,9 @@ At the agent's first greedy shop NextRound of a game with an eligible offer, **o
   and deal seeds, in mixed waves balanced by lineage and machine. C1's copies are not counted.
 - **Primary (the one confirmatory endpoint): B** = the equal-lineage difference in mean blinds on the lineage lists,
   copies as the unit, pooled within-cell variance, 24 residual df, 95% interval. HELPS: lower end above zero. HURTS:
-  upper end below zero. Otherwise inconclusive. A HELPS result supports the recipe on the studied lineages; it does not
+  upper end below zero **and** the ordinary block's point estimate also below zero (the parent-selected deals tilt
+  slightly against the taught arm, because plain copies stay closer to the parent whose game selected them; the tilt
+  is not measured). Otherwise inconclusive. A HELPS result supports the recipe on the studied lineages; it does not
   establish an all-games or panel win-rate gain.
 - **If a screen fails,** C2 does not run as a benefit test. An ordinary-deal harm check may run only under an amendment
   before C2 that fixes a meaningful loss margin, the sample size that margin needs, and an interval rule that can
@@ -324,7 +333,9 @@ checks on the sale and buy path; the alternate-sale replay; the teacher's batch 
 decision type; rollout and sidecar health windows, the teacher's KL logged on rollout states and how it is used; the
 probe checkpoint bound to the completed update count (the final ZIP may pass +1M by part of a rollout); acquisition
 and sale events recorded for P by the same instrumentation as O and OT; numeric initial deal seeds logged; estimator
-draws keyed by the public seed and independent of the hidden deck order.
+draws keyed by the public seed and independent of the hidden deck order. From Fable r3: C1's PPO and deal-stream
+seeds prelisted and unused by shop19; the probe checkpoint may be the +500k milestone file if its sidecar shows 195
+updates trained (S9); the lane script's `stop_sK` pass files changed for all three arms alike (S11).
 
 ## 10. Machines, time and disk (estimates; shop25 holds both machines now and nothing here starts before it ends)
 Workers from `scripts/machine.py`; the Mac under the power rule. The estimator costs a median 0.24 s per attempted
@@ -336,6 +347,7 @@ K or AO2 is re-measured at the smoke and has a stated budget.
 | B replays | AO2 on the union and 300 control deals; 2 K arms on eligible games (a few thousand games in all); the extension block and the AO-family K arms if needed | about 1-2 h, budget 4 h (6 h with the extension) | under 1 GB |
 | C1 training | 9 lanes, 3 waves | about 1.5 h, more if copier boards become common | 9 x about 60 MB |
 | C1 evaluation and probes | 9,000 games + probes | about 1.2 h | about 1.5 GB |
+| C1 extra block, only if under 30 Blueprint acquisitions | 9,000 games | about 1.2 h | about 1.5 GB |
 | C2 scan and training | 15,000 parent games; 30 lanes, 10 waves | about 1.7 h + 4-5 h | 2.5 GB + 30 x about 60 MB |
 | C2 evaluation + panel | primary deals + 30,000 ordinary-block + 18,000 panel games | about 6-7 h | about 8 GB |
 Linux (W=8, one lane at a time) is the fallback, roughly two to three times as long for training; a stage is not split
@@ -344,7 +356,7 @@ B about one and a half days of agent work, Stage C about two. Close-out per prot
 
 ## 11. Deals
 Stage B 922000-926999 (labels 922000-925499; probes 925500-926999; extension 927000-929999); C1 evaluation
-971000-971999; smoke 972000-972009; tests 972010-972029; C2 parent scan 934000-938999; C2 ordinary block
+971000-971999; C1 extra block for the (kept) line 973000-973999; smoke 972000-972009; tests 972010-972029; C2 parent scan 934000-938999; C2 ordinary block
 939000-939999 (descriptive). All unseen (`handoff.md`, "Deals spent by shop22" and "Deals reserved by shop25"); none near shop25's
 963000-965249. Reserved from this freeze on; smoke, tests and debugging stay inside their own ranges.
 
@@ -375,6 +387,11 @@ count). M2 sections 3.3, 3.6 (one legality and cash test, ranking, full-mask lab
 rule). M3 sections 3.4-3.6 (strata, extension rule, extension deals feed labels, coverage in the fitting bank). M4
 sections 3.4, 3.5 (AO-family K arms; what the contrasts mean). M5 section 4 (Blueprint-specific gate, HOLD, routes).
 M6 section 6 (parent-selected Blueprint deals, two screens, harm check only under an amendment).
+**Fable r3 (v3):** 1 section 4 ((kept) on Blueprint alone with the live-target share, the extra block 973000-973999,
+routes), sections 10, 11. Should-fixes S1-S8, S10, S12, S13 are covered by Sol r3's text or taken here (sha256 seed,
+the HURTS guard, the probe-deal wording, the Antes 1-8 flag); S9 and S11 go to the build freeze. Where the two seats
+differ the stricter text stands: the extension's deals all feed fitting labels (Sol M3) and no 70/30 split of the
+extension (Fable S2); the final probe floor is 0.01 (Sol M5), above Fable's 0.005.
 Should-fixes taken: label and probe counts stated; exposure wording; stage D names training starts;
 K's one-step path; joint targets for two copiers; the hypothesis wording; cost re-measured. The facts ledger's deal
 proposal (F6e) is superseded by section 11.
