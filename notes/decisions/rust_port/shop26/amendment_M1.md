@@ -1,6 +1,9 @@
 # shop26 Stage B amendment M1 (draft r3): the MacBook for arms not yet started
 
 Run thread, 20 Nov 2026, about 02:40 SGT. Status: r3 for council round 3, the last (Sol + Opus). Nothing takes effect
+
+**Outcome (20 Nov ~02:20 SGT): NOT ADOPTED.** Council round 3 (the last): Sol DISAGREE with four must-fixes; the round
+could not pass, so the conservative option holds and all of Stage B stays on Linux.
 until the council passes it and a dated amendment row is written. Earlier drafts and the reviews
 (`advisor/shop26_M1_{sol,opus}_r{1,2}.md`) are in git history; the maps are at the end. If round 3 does not pass,
 the conservative option holds: all of Stage B stays on Linux.
