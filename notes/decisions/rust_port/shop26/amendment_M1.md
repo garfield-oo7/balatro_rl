@@ -1,8 +1,9 @@
-# shop26 Stage B amendment M1 (draft r2): the MacBook for arms not yet started
+# shop26 Stage B amendment M1 (draft r3): the MacBook for arms not yet started
 
-Run thread, 20 Nov 2026, about 02:30 SGT. Status: r2 for council round 2 (Sol + Opus). Nothing takes effect until the
-council passes it and a dated amendment row is written. r1 and the round-1 reviews
-(`advisor/shop26_M1_{sol,opus}_r1.md`) are in git history; the r1 -> r2 map is at the end.
+Run thread, 20 Nov 2026, about 02:40 SGT. Status: r3 for council round 3, the last (Sol + Opus). Nothing takes effect
+until the council passes it and a dated amendment row is written. Earlier drafts and the reviews
+(`advisor/shop26_M1_{sol,opus}_r{1,2}.md`) are in git history; the maps are at the end. If round 3 does not pass,
+the conservative option holds: all of Stage B stays on Linux.
 
 ## Why
 
@@ -24,30 +25,39 @@ section 6 moves only work that has not started. A fresh full Mac scan from 05:45
 Spent deals 972010-972029 (the test fixtures; the runner allows them), all three lineages: list
 `stageB/lists/fixture_972010_972029.txt` (60 lines, sha256 6672b08e...). Six arms, one out each, on both machines, the
 same `--chunks 4`: AO26, AO2, KkAO, KfAO, KkAO2, KfAO2 (script `jobs/shop26/run/fixture.sh`). Linux runs it at W=2,
-nice 19, beside the scan (preparation on spent deals, started 02:20 SGT, plays no Stage B deal). The Mac runs it only
-when shop25's Mac queue is idle (or on at most 3 spare cores while shop25 runs; spent deals only), on AC or with the
-owner's permission (`pmset -g batt` line in the row), from the Mac job copy `jobs/shop26/build` (head 0314a13b2,
+nice 19, beside the scan (preparation on spent deals, started 02:06 SGT, plays no Stage B deal). The Mac runs it only
+when shop25's Mac queue is idle (no spare-core use, Sol r1 5), on AC or with the owner's permission (`pmset -g batt` line in the row), from the Mac job copy `jobs/shop26/build` (head 0314a13b2,
 code-equal to 97fa9d015; `--expect` binds the code) with `--expect expected_identity_mac.json` (sha256
 1711e0a4baa47e348b233217095203ccb71f9ace0cf81da89175682c4b11f5b4, committed). The fixture list goes to the Mac by git
 pull of this branch's pushed head, its sha256 checked there.
 
-**Comparison** (`stageB/compare_platforms.py`, its sha256 in the amendment row; run on Linux on the received Mac outs):
-per arm, the same cell set; each cell's unhashed `identity` equal except exactly `engine.wheel`,
-`engine.wheel_sha256`, `s26.deps.python` and `s26.deps.torch` (Linux 3.13.16 and 2.14.1+cpu, Mac 3.13.14 and 2.14.1;
-both CPU builds run single-threaded; the arm64 versus x86 float risk is what the game comparison tests); every other
-cell key equal after removing keys named `seconds` or ending in `_seconds` at any depth, with the streams `rows`,
-`events`, `hand_events`, `blinds`, `hands`, `game_end`, `af_changes`, `af_sales`, `ao_log`, `s26_exits`, `ao2_log`,
-`k_log`, `offers`, `lh_log`, `offer_log` required on both sides (`ao2_*`, `k_*`, `kk_*` kept in); the same checkpoint
-file names and each file's parsed lines equal; the same side-file set and each decompressed record (snapshots, rebuild
-state, labels) equal. `model` (path) and `manifest.json` are provenance, printed. This amends `shop22_plan.md` section
-6's "only the wheel name and hash" for shop26 to these four fields. **Rebuild:** every valid sale-funded label group
-of the Mac Kk outs is rebuilt on Linux with `shop26_stage_b.sale_reaches_buy` and must reproduce the buy decision.
+**Comparison** (`stageB/compare_platforms.py ARM LINUX_OUT MAC_OUT`, its sha256 in the amendment row; run on Linux on
+the received Mac outs; its docstring is the specification). In order:
+1. manifests only, before any result file is opened: arm, lineages, `--chunks 4`, no offer log, the pinned fixture list
+   (file sha256 6672b08e..., equal parsed-list digests), and identity digests equal to their own platform's committed
+   expectation file (Linux 28c8713d..., Mac 1711e0a4..., both files' sha256 checked);
+2. inventory per side: the results header (n 60, the manifest's list digest), the exact cell set, each cell's 20 deals
+   once, the 12 checkpoint shards with 60 unique lines covering the list, and the exact side-file set the rows imply
+   (snapshot and label counts equal to the rows'); required streams present as lists;
+3. identity: every cell's and every checkpoint line's `identity` hashes to its own platform's expected digest; across
+   machines the identities differ only in `engine.wheel`, `engine.wheel_sha256`, `s26.deps.python` and
+   `s26.deps.torch`, each holding its platform's pinned value (Linux 3.13.16 and 2.14.1+cpu, Mac 3.13.14 and 2.14.1;
+   both CPU builds run single-threaded; the arm64 versus x86 float risk is what the game comparison tests). This
+   amends `shop22_plan.md` section 6's "only the wheel name and hash" for shop26 to these four fields;
+4. equality: the results header, every cell key and stream (key sets explicit, a missing key differs from null), each
+   checkpoint line without its `identity`, and each decompressed side record (snapshots, rebuild state, labels), after
+   removing only the timer keys `seconds`, `decision_seconds`, `valuation_seconds`, `rao_seconds`, `rb_seconds`;
+5. rebuild (Kk arms): every K trade's label group passes `shop26_readout.trade_labels`; every valid sale-funded group of
+   the Mac out is rebuilt on Linux with `shop26_stage_b.sale_reaches_buy` and must reproduce the buy decision. A
+   malformed group or a failed rebuild is a FAIL.
 
-**Coverage required to move each arm** (counted on the matched fixture; `COVERAGE` line):
-- AO2 replays and the extension's AO26 scan and AO2 replays: at least one AO2 firing (live, `ao2_log`) or AO26 shadow
-  row scoring two or more candidates;
-- a family's K arms (Kk and Kf together): that family's Kk fixture holds at least one executed Blueprint trade and at
-  least one executed sale-funded trade, both matched, and the rebuild above passes on at least one Mac label group.
+**Coverage required to move each arm** (the `RESULT` line, counted after equality passes; a board counts only if the
+scorer ran: status `changed`, `margin_refused` or `baseline_best`, two or more candidates, `unsupported` empty):
+- AO2 replays (initial and extension): at least one live AO2 firing scored in the AO2 fixture;
+- the extension's AO26 scan: at least one AO26 shadow row scored in the AO26 fixture;
+- a family's K arms (Kk and Kf together): in that family's Kk fixture at least one executed Blueprint trade, one
+  executed sale-funded trade, one ranked trade with two or more scored trades, and one Mac sale-funded label group
+  rebuilt on Linux; for family AO2 also at least one live AO2 firing scored in the KkAO2 and KfAO2 fixtures.
 
 Missing coverage keeps that arm on Linux. **Any FAIL:** nothing runs on the Mac; diagnose and report.
 
@@ -61,23 +71,31 @@ After a PASS, whole unstarted arms may run on the Mac, each out wholly on one ma
 Rules:
 1. **Assignment before launch, independent of outcomes.** Each arm's machine is logged in its launch row before it
    starts, from the PASS, the coverage gates, shop25's queue state, power and the 09:30 rule only. A Mac arm starts
-   only if its estimated end (from the fixture's Mac worker-seconds per game for that arm) is before 09:30 SGT.
+   only if its estimated end, from the fixture's Mac worker-seconds per game for that arm plus 25%, is before 09:30
+   SGT. For a K partition the rule tests both arms together (Kk and Kf run on one machine, one after the other).
 2. **Machines.** Every Stage B arm on the Mac waits until shop25's Mac queue is idle (no chunk running or queued); no
    spare-core use for Stage B. Power rule: `pmset -g batt` showing AC in the launch row, or the owner's permission
    (ask, 5-minute timer, then Linux). W=12, `--chunks` set so every worker is busy (about 50 shards per lineage).
+   The Mac job copy pulls branch `jackdaw-rust-upgrade` at a pushed head whose `scripts/ native/ requirements*` equal
+   97fa9d015 (checked), so the lists and this amendment are present; the fixture script checks the list sha256.
 3. **Runs.** Frozen code, committed lists (git pull, sha256 checked), `--expect expected_identity_mac.json`, `--out`
    under `~/personal_projects/balatro_rl/jobs/shop26/mac/`, `--fresh`. Monitor by line counts and DONE/FAILED markers
    only. On arrival on Linux (rsync of an explicit inventory: results.json, manifest.json, ckpt/*, side/**; sender's
    sha256 list checked): `manifest.json` identities equal the Mac expected digests, its list sha256 equals the
    committed list, `chunks` and `arms` as launched. Then the usual checks and readouts, on Linux only, in prereg order.
-4. **Failure paths.** If a Mac out fails transfer, its manifest check, `validity`, `control` or `pairs`, or is
-   abandoned (the Mac leaves, power), the arm is rerun whole on Linux into a fresh out (the Mac out may instead resume
-   on the Mac, same out, if the Mac returns first); the Mac out is kept, named excluded in a row and never passed to a
-   readout. The rerun decision cites only checker PASS/FAIL lines. If a decision record has already bound a Mac out,
-   stop and return to the council.
-5. **Disclosure.** Every readout row and the gate report name which outs came from which machine, and that for moved
-   K arms Kk - base and Kf - base pair a Mac K game with a Linux baseline; the cross-machine evidence for post-trade play
-   is the fixture, and for a Mac extension block its controls compare Mac with Mac.
+4. **Failure paths.** If a Mac out fails transfer, its manifest check or `validity`, or is abandoned (the Mac leaves,
+   power), that out is replaced whole on Linux in a fresh out; for a K partition both K outs are replaced on Linux. If
+   a joint check (`control`, `pairs`) fails, the next contrast is withheld; the Mac outs in it are replaced on Linux
+   and the check rerun; if it still fails, stop and return to the council. A Mac out may instead resume on the Mac
+   (same out) only if the Mac returns before any Linux rerun starts and it still fits the 09:30 rule; once a Linux rerun
+   starts, the Mac out is excluded for good. Excluded outs are kept, named in a row and never passed to a readout. The
+   rerun decision cites only checker PASS/FAIL lines and operational facts. **Any Mac failure ends Mac use for arms not
+   yet launched.** If a decision record has already bound a Mac out, stop and return to the council.
+5. **Disclosure.** Every readout row and the gate report name the machine of each out actually read, per block: the
+   scan, AO2's replays (AO26 games standing in for AO2 off the union come from the scan's machine), and each K
+   partition's outs. Where K outs and their baseline come from different machines, the report says that Kk - base and
+   Kf - base cross machines after the trade, and that the cross-machine evidence for play after the trade is the
+   fixture.
 
 ## 3. Time
 
@@ -96,3 +114,28 @@ Mac, which is where most of the gain lies. The 09:30 rule keeps a Mac arm from b
 | Sol 4: Linux rebuild of Mac labels; bind transferred outs | rebuild gate; arrival checks (rule 3) |
 | Sol 5, Opus 4, 5: assignment, failure paths, spare cores | rules 1, 2, 4 |
 | Sol should 1, 2, 3; Opus should 1-7 | scan paragraph; time section; Kk and Kf same machine; disclosure (rule 5) |
+
+## r2 -> r3
+
+| Finding | Change |
+|---|---|
+| Sol r2 1, Opus r2 1: checkpoint identity, platform binding | comparer steps 1 and 3: identities hashed against each platform's expectation in cells and checkpoint lines; the four allowed fields hold their pinned values |
+| Sol r2 2: inventories, header, key sets, timer allowlist | comparer steps 2 and 4 |
+| Sol r2 3, Opus r2 2: scored paths only | coverage gates: status scored, `unsupported` empty; ranked scored K trades; live AO2 in KkAO2/KfAO2; separate gates per arm |
+| Sol r2 4: rebuild mandatory, `trade_labels` | comparer step 5; coverage needs one rebuilt group per K family |
+| Sol r2 5: manifests before results; transfer binding | comparer step 1; rule 3 unchanged (arrival checks) |
+| Sol r2 6, Opus r2 3: whole K partition, joint failures, end Mac use | rules 1, 4, 5 |
+| Sol r1 5 (fixture spare cores) | removed: the Mac fixture waits for an idle shop25 queue |
+| Opus r2 should-fixes | start time 02:06 SGT; 25% margin on the 09:30 estimate; list sha256 check in `fixture.sh`; header digest and missing identity fields covered by steps 1-4 |
+
+## Comparer tests (r3, 20 Nov about 02:50 SGT)
+
+On the finished Linux AO26 fixture out (`jobs/shop26/run/fixture_linux/AO26`, spent deals) with
+`stageB/fake_mac_test.py` (a copy with only the four allowed identity fields set to the Mac pins and the manifest
+digests recomputed; those recomputed digests equal the committed Mac expectation's, so the platforms' identities differ
+only in the four fields):
+- unchanged copy: PASS (`shadow_scored` 34, so the AO26 shadow scorer ran on the fixture);
+- one row field changed: FAIL at that field; one side file removed: FAIL; one checkpoint line removed: FAIL; one other
+  identity field changed (numpy): FAIL (the cell identity no longer hashes to the Mac expectation).
+The first test run found that NaN values (`best_value` and others on visits without a swap) never compare equal in
+Python; the comparer now treats NaN on both sides as equal. Comparer sha256 78af79fc209b062113ec897f426856624ff5e6c3e56402a1ac068a5506976ebc.
