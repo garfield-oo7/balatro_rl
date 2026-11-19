@@ -223,11 +223,18 @@ _LOADED: dict = {}
 
 
 def _load(o: str) -> dict:
-    """One results file, read once per process; its sha256 is kept for the decision records."""
+    """One results file, read once per process, with the sha256 of the parsed payload (canonical JSON, so a finalized
+    `.gz` and the plain file give one digest); the decision records hold these digests (Sol r5 2)."""
     import shop26_check as c26
     if o not in _LOADED:
-        _LOADED[o] = c26.load(o)
-    return _LOADED[o]
+        data = c26.load(o)
+        _LOADED[o] = (data, hashlib.sha256(json.dumps(data, sort_keys=True, separators=(",", ":")).encode()).hexdigest())
+    return _LOADED[o][0]
+
+
+def digest(o: str) -> str:
+    _load(o)
+    return _LOADED[o][1]
 
 
 def gather(outs: list[str], arm: str) -> tuple[dict, dict, dict]:
@@ -238,7 +245,7 @@ def gather(outs: list[str], arm: str) -> tuple[dict, dict, dict]:
     rows: dict = {}
     klog: dict = {}
     cells: dict = {}
-    rep = c26.Report()
+    rep = c26.Report(quiet=True)
     for o in outs:
         if o == "-":
             continue
@@ -288,6 +295,7 @@ def scan_rows(scan: list[str], extension: bool) -> dict:
 
 
 _SCAN: list = []
+_AO2_CELLS: dict = {}
 
 
 def union_controls(ao: dict, extension: bool) -> tuple[list, list]:
@@ -311,6 +319,8 @@ def ao2_rows(ao: dict, ao2: list[str], extension: bool) -> tuple[dict, list, lis
     union, controls = union_controls(ao, extension)
     a2, _, b_cells = gather(ao2, "AO2")
     require_keys(a2, set(union) | set(controls), "AO2 (union and controls)")
+    _AO2_CELLS.clear()
+    _AO2_CELLS.update(b_cells)
     _, _, a_cells = gather(_SCAN, "AO26")
     bad = []
     for agent, deal in controls:                     # rows, final state, action chain and every compared stream
@@ -330,11 +340,18 @@ def family_rows(family: str, scan: list[str], ao2: list[str] | None, extension: 
     """(baseline rows, scan rows) of the family: AO26 for AO; for AO2 the AO2 games on the union and controls and
     AO26's elsewhere, which the passed controls license (prereg 7.3)."""
     ao = scan_rows(scan, extension)
+    _, _, ca = gather(scan, "AO26")
+    _BASE_FIRST.clear()
+    _BASE_FIRST.update(first_rows(ca))
     if family == "AO":
         return ao, ao
     if not ao2:
         raise SystemExit("family AO2 needs --ao2")
     a2, _, _ = ao2_rows(ao, ao2, extension)
+    own = first_rows(_AO2_CELLS)                     # AO2's own first rows on its games, AO26's elsewhere
+    for k in set(a2):
+        _BASE_FIRST.pop(k, None)
+    _BASE_FIRST.update(own)
     return {k: a2.get(k, x) for k, x in ao.items()}, ao
 
 
@@ -450,14 +467,51 @@ def _diffs(a: dict, b: dict, keys: list) -> tuple[list[float], list[int]]:
     return [float(a[k]["blinds"]) - float(b[k]["blinds"]) for k in keys], [k[1] for k in keys]
 
 
-def k_cells(family: str, kk: list[str], kf: list[str], want) -> tuple[dict, dict, dict]:
-    """Kk and Kf rows and Kk's k_log, each holding exactly `want`."""
-    from shop26_check import FAMILY
-    _, kk_arm, kf_arm = FAMILY[family]
-    rk, klog, _ = gather(kk, kk_arm)
-    rf, _, _ = gather(kf, kf_arm)
+def first_rows(cells: dict) -> dict:
+    """(agent, deal) -> the game's first eligible recorder row, from reconciled cells."""
+    out = {}
+    for agent, lst in cells.items():
+        for _, r in lst:
+            for e in r["s26_exits"]:
+                if int(e["first_eligible"]) == 1:
+                    out[(agent, int(e["seed"]))] = e
+    return out
+
+
+_BASE_FIRST: dict = {}
+
+
+def k_cells(family: str, kk: list[str], kf: list[str] | None, want) -> tuple[dict, dict, dict]:
+    """Kk and Kf rows and Kk's k_log, each holding exactly `want`, with the pairs check's core done here (Sol r5 2):
+    each K game's first eligible exit equals its baseline's in the prefix fields, K fired there once, and Kk and Kf
+    made the same trade. Needs `family_rows` first (it records the baseline's first eligible rows)."""
+    import shop26_check as c26
+    _, kk_arm, kf_arm = c26.FAMILY[family]
+    rk, klog, ck = gather(kk, kk_arm)
     require_keys(rk, want, kk_arm)
-    require_keys(rf, want, kf_arm)
+    sides = [(rk, klog, first_rows(ck), kk_arm)]
+    rf: dict = {}
+    if kf is not None:
+        rf, flog, cf = gather(kf, kf_arm)
+        require_keys(rf, want, kf_arm)
+        sides.append((rf, flog, first_rows(cf), kf_arm))
+    bad = []
+    for k in want:
+        b = _BASE_FIRST.get(k)
+        if b is None:
+            bad.append((k, "no baseline first eligible row"))
+            continue
+        for _, log, fr, arm in sides:
+            x, f = fr.get(k), log.get(k)
+            if x is None or [str(x[p]) for p in c26.PREFIX] != [str(b[p]) for p in c26.PREFIX]:
+                bad.append((k, arm, "prefix"))
+            elif f is None or int(f["step"]) != int(x["step"]):
+                bad.append((k, arm, "K did not fire at the first eligible exit"))
+        if kf is not None and k in klog and k in sides[1][1] and \
+                [str(klog[k].get(t)) for t in c26.TRADE] != [str(sides[1][1][k].get(t)) for t in c26.TRADE]:
+            bad.append((k, "Kk and Kf trades differ"))
+    if bad:
+        raise SystemExit(f"K games: {len(bad)} fail the pairs checks, e.g. {bad[:3]}")
     return rk, rf, klog
 
 
@@ -482,23 +536,39 @@ def _side(o: str, agent: str, arm: str, deal: int) -> dict:
     return json.loads(gzip.open(Path(o) / "side" / f"{agent}_{arm}" / f"{deal}.json.gz", "rt").read())
 
 
-def side_labels(o: str, agent: str, arm: str, deal: int, row: dict) -> list[dict]:
-    """A game's saved labels, after checking the side record against the game (Sol r4 2): its deal and arm, one
-    snapshot per recorder row, the game's label count, and each K firing's labels valid as a whole group or not at
-    all (a direct buy one label, a sale-funded buy two)."""
+def trade_labels(o: str, agent: str, arm: str, deal: int, row: dict, krow: dict | None) -> list[dict]:
+    """A game's label group, checked against the side record and the game's one K firing (Sol r4 2, r5 4). The side
+    record must name this deal and arm and hold one snapshot per recorder row and the game's label count; every label
+    belongs to the K firing's step; a non-trade has none. For a trade the group is exactly `[buy]` (direct) or
+    `[sale, buy]` (sale-funded) in `k_step` order, all flagged valid or all not. A group flagged valid must pass
+    `shop26_stage_b.label_ok` with the trade's own sort ids, or the command stops. Returns the valid group, or [] for
+    a group flagged invalid (it counts nowhere)."""
+    import shop26_stage_b as s26
     side = _side(o, agent, arm, deal)
-    if (side.get("deal"), side.get("arm"), len(side.get("snapshots", [])), len(side.get("labels", []))) != \
+    if not (isinstance(side, dict) and isinstance(side.get("snapshots"), list) and isinstance(side.get("labels"), list)):
+        raise SystemExit(f"{o} {agent} {arm} {deal}: malformed side record")
+    if (side.get("deal"), side.get("arm"), len(side["snapshots"]), len(side["labels"])) != \
             (deal, arm, int(row["s26_exits_n"]), int(row.get("k_labels", 0))):
         raise SystemExit(f"{o} {agent} {arm} {deal}: side record does not match the game")
-    groups: dict[int, list] = {}
-    for lab in side["labels"]:
-        groups.setdefault(int(lab["step"]), []).append(lab)
-    for step, labs in groups.items():
-        flags = {int(lab["pair_valid"]) for lab in labs}
-        kinds = [lab["kind"] for lab in labs]
-        if len(flags) != 1 or (flags == {1} and kinds not in (["buy"], ["sale", "buy"])):
-            raise SystemExit(f"{o} {agent} {arm} {deal} step {step}: a partial or malformed label group {kinds}")
-    return side["labels"]
+    labs = side["labels"]
+    if krow is None or krow["outcome"] != "trade":
+        if labs:
+            raise SystemExit(f"{o} {agent} {arm} {deal}: labels without a K trade")
+        return []
+    want = ["buy"] if krow["path"] == "direct" else ["sale", "buy"]
+    if [int(lab["step"]) for lab in labs] != [int(krow["step"])] * len(labs) or \
+            [lab["kind"] for lab in labs] != want or [int(lab["k_step"]) for lab in labs] != list(range(len(want))):
+        raise SystemExit(f"{o} {agent} {arm} {deal}: label group {[lab['kind'] for lab in labs]} does not match the "
+                         f"{krow['path']} trade at step {krow['step']}")
+    flags = {int(lab["pair_valid"]) for lab in labs}
+    if flags == {0}:
+        return []
+    ids = {"copier_sid": int(krow["buy_sid"]), "sold_sid": None if krow["path"] == "direct" else int(krow["sell_sid"])}
+    own = all(int(lab.get("copier_sid", -1)) == ids["copier_sid"] and
+              (ids["sold_sid"] is None or int(lab.get("sold_sid") or -1) == ids["sold_sid"]) for lab in labs)
+    if flags != {1} or not own or not all(s26.label_ok({**lab, **ids}) for lab in labs):
+        raise SystemExit(f"{o} {agent} {arm} {deal}: a label group flagged valid fails its checks")
+    return labs
 
 
 def coverage(family: str, kk: list[str], strata: dict, flags_agent: str | None) -> dict:
@@ -520,10 +590,10 @@ def coverage(family: str, kk: list[str], strata: dict, flags_agent: str | None) 
             rows = {int(x["seed"]): x for x in r["rows"]}
             for x in r["k_log"]:
                 deal = int(x["seed"])
+                labs = trade_labels(o, agent, arm, deal, rows[deal], x)
                 if x["outcome"] != "trade":
                     continue
-                labs = [lab for lab in side_labels(o, agent, arm, deal, rows[deal]) if lab["step"] == int(x["step"])]
-                valid = bool(labs) and all(lab["pair_valid"] == 1 for lab in labs)
+                valid = bool(labs)
                 kind = ("sale" if x["path"] == "sale" else "direct") + ("_full" if int(x["pre_full"]) else "_free")
                 key = f"{x['buy_key']}|{kind}|target {x.get('exit_target_key') or '-'}|{'valid' if valid else 'invalid'}"
                 c["breakdown"][key] = c["breakdown"].get(key, 0) + 1
@@ -551,19 +621,18 @@ def bank(family: str, scan: list[str], ao2: list[str] | None, extension: bool, k
     import shop26_check as c26
     arm = c26.FAMILY[family][1]
     fam, _ = family_rows(family, scan, ao2, extension)
-    rk, _, cells = gather(kk, arm)
-    require_keys(rk, eligible(fam), arm)
+    k_cells(family, kk, None, eligible(fam))           # exactly the eligible games, each with its K firing
+    _, klog, cells = gather(kk, arm)
     rows = []
     for agent, lst in cells.items():
         for o, r in lst:
             for x in r["rows"]:
                 deal = int(x["seed"])
-                if not x.get("k_labels") or not any(in_range(deal, f) for f in FIT):
+                if not any(in_range(deal, f) for f in FIT):
                     continue
-                for lab in side_labels(o, agent, arm, deal, x):
-                    if lab["pair_valid"] == 1:
-                        rows.append((lineage(agent), deal, int(lab["step"]), int(lab["k_step"]), lab["kind"],
-                                     int(lab["row"]), lab["obs_sha"], lab["mask_true"], lab["table"]))
+                for lab in trade_labels(o, agent, arm, deal, x, klog.get((agent, deal))):
+                    rows.append((lineage(agent), deal, int(lab["step"]), int(lab["k_step"]), lab["kind"],
+                                 int(lab["row"]), lab["obs_sha"], lab["mask_true"], lab["table"]))
     rows.sort(key=lambda t: t[:4])
     return {"family": family, "labels": len(rows),
             "sha256": hashlib.sha256(json.dumps(rows, separators=(",", ":")).encode()).hexdigest()}
@@ -630,16 +699,28 @@ def cmd_gate(family: str, scan: list[str], ao2: list[str] | None, extension: boo
     print(json.dumps(out, indent=1, default=str))
 
 
-def results_sha(outs: list[str]) -> dict[str, str]:
-    """sha256 of each out's results file, for the decision records."""
-    out = {}
-    for o in outs:
+def role_digests(outs: list[str] | None, block: str | None = None) -> list[list[str]]:
+    """[block name, digest] of each out, sorted; an out's games all lie in one block. With `block`, only that block's
+    outs. The decision records hold these, and later steps compare them (Sol r5 2)."""
+    import shop26_check as c26
+    out = []
+    for o in outs or []:
         if o == "-":
             continue
-        f = Path(o) / "results.json"
-        f = f if f.exists() else Path(str(f) + ".gz")
-        out[o] = hashlib.sha256(f.read_bytes()).hexdigest()
-    return out
+        blks = {block_of(int(x["seed"])) for r in c26.cells(_load(o), c26.Report(quiet=True), o).values()
+                for x in r["rows"]}
+        if len(blks) != 1 or None in blks:
+            raise SystemExit(f"{o}: an out's games must lie in one declared block, not {sorted(map(str, blks))}")
+        n = name_of(blks.pop())
+        if block in (None, n):
+            out.append([n, digest(o)])
+    return sorted(out)
+
+
+def same_inputs(rec: dict, path: str, role: str, have: list) -> None:
+    if rec["inputs"][role] != have:
+        raise SystemExit(f"{path}: the {role} results differ from the ones this decision read "
+                         f"({len(have)} given, {len(rec['inputs'][role])} recorded)")
 
 
 def write_record(path: str, body: dict) -> None:
@@ -705,12 +786,16 @@ def main() -> None:
         if getattr(args, "extension", False):
             raise SystemExit("--smoke has no extension")
         use_smoke()
-    if args.cmd in ("k-lists", "tranche", "gate", "bank"):   # only the selected family, on the decided blocks
-        check_record(args.o2_record, "o2", reorder=args.family, extension=args.extension, smoke=args.smoke)
+    if args.cmd in ("k-lists", "tranche", "gate", "bank"):   # only the selected family, on the decided blocks and
+        rec = check_record(args.o2_record, "o2", reorder=args.family, extension=args.extension, smoke=args.smoke)
+        same_inputs(rec, args.o2_record, "scan", role_digests(args.scan))        # the very results it read
+        if args.family == "AO2" or args.ao2:
+            same_inputs(rec, args.o2_record, "ao2", role_digests(args.ao2))
     if args.cmd == "lists" and args.extension:              # the extension's lists only after the decision to extend
         if not args.extension_record:
             raise SystemExit("lists --extension needs --extension-record")
-        check_record(args.extension_record, "extension", extend=True, smoke=args.smoke)
+        rec = check_record(args.extension_record, "extension", extend=True, smoke=args.smoke)
+        same_inputs(rec, args.extension_record, "scan", role_digests(args.scan, "initial"))
     if args.cmd == "scan-list":
         import shop26_check as c26
         lo, hi = {"initial": BLOCK, "extension": EXTENSION, "smoke": SMOKE}[args.block]
@@ -720,16 +805,20 @@ def main() -> None:
         cmd_lists(args.scan, args.extension, args.dir)
     elif args.cmd == "extension":
         res = extension_counts(args.scan, args.ao2)
+        if args.smoke:                                       # the smoke never extends (prereg 10, Sol r5 1)
+            res["extend"], res["reason"] = False, "smoke: no extension block"
         write_record(args.record, {"step": "extension", "extend": res["extend"], "smoke": args.smoke,
-                                   "inputs": results_sha(args.scan + args.ao2)})
+                                   "inputs": {"scan": role_digests(args.scan), "ao2": role_digests(args.ao2)}})
         print(json.dumps(res, indent=1))
     elif args.cmd == "o2":
         ext = check_record(args.extension_record, "extension", extend=args.extension, smoke=args.smoke)
+        for role, outs in (("scan", args.scan), ("ao2", args.ao2)):       # the initial block as the decision read it
+            same_inputs(ext, args.extension_record, role, role_digests(outs, "initial"))
         res = o2_readout(args.scan, args.ao2, args.extension)
         write_record(args.record, {"step": "o2", "reorder": res["reorder"], "extension": args.extension,
                                    "smoke": args.smoke, "extension_record": hashlib.sha256(
                                        json.dumps(ext, sort_keys=True).encode()).hexdigest(),
-                                   "inputs": results_sha(args.scan + args.ao2)})
+                                   "inputs": {"scan": role_digests(args.scan), "ao2": role_digests(args.ao2)}})
         print(json.dumps(res, indent=1))
     elif args.cmd == "k-lists":
         cmd_k_lists(args.family, args.scan, args.ao2, args.extension, args.dir)

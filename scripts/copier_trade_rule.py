@@ -55,7 +55,8 @@ FAMILIES = ("AO2", "AO")
 LOG_COLUMNS = ("seed", "lineage", "arm", "step", "visit", "ante", "round", "dollars", "n_jokers", "slots", "outcome",
                "n_trades", "k_scorer_fail", "rank_order", "path", "buy_key", "buy_sid", "buy_slot", "cost", "sell_key", "sell_class", "sell_index",
                "sell_sid", "sell_value", "dollars_after", "mean_best", "scores", "kk", "seconds", "sale_action",
-               "buy_action", "hash_before", "hash_after", "pre_full", "exit_order", "exit_target_sid", "exit_target_key")
+               "buy_action", "hash_before", "hash_after", "pre_full", "exit_order", "exit_target_sid", "exit_target_key",
+               "unsupported")
 
 
 class HalfSwap(RuntimeError):

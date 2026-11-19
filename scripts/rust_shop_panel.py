@@ -691,6 +691,8 @@ def main() -> None:
             raise SystemExit("shop26: a Stage B run needs --out, --expect and --deal-list")
         if args.record or args.record_from:
             raise SystemExit("shop26: Stage B rows are exported by the Stage B readout, not --record")
+        if len(args.arms) != 1:                        # Sol r5 5: the readouts read one arm per out
+            raise SystemExit("shop26: a Stage B run plays one arm per --out (Kk and Kf in separate outs)")
         for deal in {x for v in lists.values() for x in v}:
             s26.check_stage_b_deal(deal)
     if args.aov_production:                            # shop19: read by voucher_rule.check_deal in every worker

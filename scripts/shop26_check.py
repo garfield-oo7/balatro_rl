@@ -47,11 +47,13 @@ def load(out: str) -> dict:
 
 
 class Report:
-    def __init__(self) -> None:
+    def __init__(self, quiet: bool = False) -> None:
         self.fails = 0
+        self.quiet = quiet                              # the readout keeps its stdout for JSON (Sol r5)
 
     def check(self, ok: bool, what: str) -> None:
-        print(("PASS " if ok else "FAIL ") + what)
+        if not self.quiet or not ok:
+            print(("PASS " if ok else "FAIL ") + what, file=sys.stderr if self.quiet else sys.stdout)
         self.fails += int(not ok)
 
     def done(self) -> None:
@@ -105,39 +107,64 @@ def first_eligible(r: dict, rep: Report, what: str) -> dict[int, dict]:
     return out
 
 
+#: the Stage B game-summary and recorder fields every s26 cell must carry (Sol r5 3)
+S26_ROW_FIELDS = ("s26_exits_n", "s26_first_eligible_step", "s26_stratum", "s26_copier_held_any", "s26_final_hash",
+                  "s26_chain_end")
+S26_EXIT_FIELDS = ("seed", "step", "first_eligible", "k_eligible", "eligible_keys", "held_copiers")
+
+
 def reconcile_cell(r: dict) -> list:
-    """Problems between an s26 cell's game summaries and its recorder stream (council 19 Nov, Sol r4 2): per game the
-    recorder rows number `s26_exits_n`; a first eligible row exists exactly when `s26_first_eligible_step >= 0`, once,
-    at that step; the stratum is set exactly for eligible games; every stream row belongs to a game of the cell."""
+    """Problems between an s26 cell's game summaries and its recorder stream (council 19 Nov, Sol r4 2, r5 3): every
+    summary and recorder field present; per game the recorder rows number `s26_exits_n`; the first eligible row is the
+    earliest `k_eligible` row, once, at `s26_first_eligible_step`; the stratum is the one its eligible keys give; the
+    held flag is set exactly when a recorder row holds a copier; every stream row belongs to a game of the cell, an
+    empty cell included."""
+    import shop26_stage_b as s26
     rows: dict[int, dict] = {}
     bad: list = []
     for x in r["rows"]:
         if int(x["seed"]) in rows:
             bad.append((int(x["seed"]), "game twice"))
         rows[int(x["seed"])] = x
-    if not rows or "s26_exits_n" not in next(iter(rows.values())):
-        return bad
-    n: dict[int, int] = {}
-    first: dict[int, list] = {}
-    for e in r.get("s26_exits", []):
-        d = int(e["seed"])
-        n[d] = n.get(d, 0) + 1
-        if int(e["first_eligible"]) == 1:
-            first.setdefault(d, []).append(int(e["step"]))
-    for d, x in rows.items():
-        if n.get(d, 0) != int(x["s26_exits_n"]):
-            bad.append((d, "recorder rows != s26_exits_n"))
-        step = int(x["s26_first_eligible_step"])
-        if (step >= 0) != (d in first) or (d in first and first[d] != [step]):
-            bad.append((d, "first eligible row != summary"))
-        if (step >= 0) != bool(x.get("s26_stratum")):
-            bad.append((d, "stratum != eligibility"))
     for name, lst in r.items():
         if name == "rows" or not isinstance(lst, list):
             continue
         stray = sorted({int(e["seed"]) for e in lst if isinstance(e, dict) and "seed" in e} - set(rows))
         if stray:
             bad.append((stray[:3], f"{name} rows for games outside the cell"))
+    import rust_scripted_shop as rss
+    if not rss.ARMS.get(r.get("arm", ""), {}).get("s26"):
+        return bad
+    if not isinstance(r.get("s26_exits"), list):
+        return bad + [("s26_exits", "stream missing")]
+    for d, x in rows.items():
+        miss = [f for f in S26_ROW_FIELDS if f not in x or x[f] is None]
+        if miss:
+            bad.append((d, f"summary fields missing {miss}"))
+    by: dict[int, list] = {}
+    for e in r["s26_exits"]:
+        miss = [f for f in S26_EXIT_FIELDS if f not in e]
+        if miss:
+            bad.append((e.get("seed"), f"recorder fields missing {miss}"))
+            continue
+        by.setdefault(int(e["seed"]), []).append(e)
+    if bad:
+        return bad
+    for d, x in rows.items():
+        ex = sorted(by.get(d, []), key=lambda e: int(e["step"]))
+        if len(ex) != int(x["s26_exits_n"]):
+            bad.append((d, "recorder rows != s26_exits_n"))
+        firsts = [e for e in ex if int(e["first_eligible"]) == 1]
+        elig = [e for e in ex if int(e["k_eligible"]) == 1]
+        step = int(x["s26_first_eligible_step"])
+        if [int(e["step"]) for e in firsts] != ([step] if step >= 0 else []) or \
+                (elig and (not firsts or firsts[0] is not elig[0])) or (firsts and not elig):
+            bad.append((d, "first eligible row != the earliest eligible exit or the summary"))
+        want = s26.stratum_of(str(elig[0]["eligible_keys"]).split()) if elig else ""
+        if x["s26_stratum"] != want:
+            bad.append((d, f"stratum {x['s26_stratum']!r} != {want!r} from the eligible keys"))
+        if int(x["s26_copier_held_any"]) != int(any(e["held_copiers"] for e in ex)):
+            bad.append((d, "held flag != the recorder rows"))
     return bad
 
 
@@ -146,7 +173,7 @@ def compared_streams(a: dict, b: dict) -> tuple[list[str], list[str]]:
     sides; every other list stream present on both (`offers` included) is compared too; a list stream on one side only
     is a problem."""
     problems = [f"{s} absent" for s in CONTROL_STREAMS if not isinstance(a.get(s), list) or not isinstance(b.get(s), list)]
-    one = sorted(s for s in (set(a) ^ set(b)) if s != "rows" and isinstance(a.get(s, b.get(s)), list))
+    one = sorted(s for s in set(a) | set(b) if s != "rows" and isinstance(a.get(s), list) != isinstance(b.get(s), list))
     problems += [f"{s} on one side only" for s in one]
     both = sorted(s for s in set(a) & set(b) if s != "rows" and isinstance(a[s], list) and isinstance(b[s], list))
     return both, problems
@@ -159,9 +186,9 @@ def game_diff(a: dict, b: dict, ra: dict, rb: dict, d: int, streams: list[str]) 
     if _strip(x) != _strip(y):
         diff = sorted(k for k in set(_strip(x)) | set(_strip(y)) if _strip(x).get(k) != _strip(y).get(k))
         return f"row {diff[:4]}"
-    if not x.get("s26_final_hash") or x["s26_final_hash"] != y.get("s26_final_hash") \
-            or x.get("s26_chain_end") != y.get("s26_chain_end"):
-        return "final state or action chain"
+    if not x.get("s26_final_hash") or not x.get("s26_chain_end") or x["s26_final_hash"] != y.get("s26_final_hash") \
+            or x["s26_chain_end"] != y.get("s26_chain_end"):
+        return "final state or action chain (missing or different)"
     for s in streams:
         if [_strip(e) for e in stream_of(a, s, d)] != [_strip(e) for e in stream_of(b, s, d)]:
             return s
@@ -355,7 +382,7 @@ def rank_order(out: str) -> Report:
     for (agent, arm), r in sorted(cells(load(out), rep, out).items()):
         bad, n = [], 0
         for x in r.get("k_log", []):
-            if x.get("exit_order", "") == "":                     # "-" is a recorded empty board
+            if x.get("exit_order") in ("", None):                 # "-" is a recorded empty board
                 bad.append((int(x["seed"]), "no exit order"))
                 continue
             if x["outcome"] == "trade" and x.get("n_trades") in ("", None):

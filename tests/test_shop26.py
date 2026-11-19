@@ -559,7 +559,7 @@ def test_k_checks_refuse_missing_evidence(k_games):
     import shop26_check as c26
     deals = sorted(K_DEALS)
     idle = dict(k_games[("AO2", 972018)], seed=972040, s26_first_eligible_step=-1, s26_stratum="", s26_exits=[],
-                ao2_log=[], ao_log=[])
+                s26_exits_n=0, s26_copier_held_any=0, k_labels=0, ao2_log=[], ao_log=[])
     base = _cell([k_games[("AO2", d)] for d in deals] + [idle], "AO2")
     data = {"base": {"results": [base]},
             "kk": {"results": [_cell([k_games[("KkAO2", d)] for d in deals], "KkAO2")]},
@@ -660,6 +660,31 @@ def test_readout_statistics_on_synthetic_data():
     assert ro.control_key("shop13c_s1+ov2", 922000) == hashlib.sha256(b"shop26-control|shop13c_s1|922000").hexdigest()
 
 
+def _syn(agent, arm, rows, k=False):
+    """A synthetic s26 cell whose recorder stream agrees with its summaries (`shop26_check.reconcile_cell`): a held
+    copier gives a recorder row at step 1, an eligible game its first eligible row at `s26_first_eligible_step`, and
+    with `k` K's firing there (no trade)."""
+    import shop26_check as c26
+    out = {"agent": agent, "arm": arm, **{s: [] for s in c26.CONTROL_STREAMS}, "rows": []}
+    for x in rows:
+        x, d = dict(x), int(x["seed"])
+        el, ex = int(x.get("s26_first_eligible_step", -1)), []
+        if int(x.get("s26_copier_held_any", 0)):
+            ex.append({**{p: f"{p}{d}h" for p in c26.PREFIX}, "seed": d, "step": 1, "first_eligible": 0,
+                       "k_eligible": 0, "eligible_keys": "", "held_copiers": "j_blueprint"})
+        if el >= 0:
+            ex.append({**{p: f"{p}{d}" for p in c26.PREFIX}, "seed": d, "step": el, "first_eligible": 1,
+                       "k_eligible": 1, "eligible_keys": "j_blueprint", "held_copiers": ""})
+            if k:
+                out["k_log"].append({"seed": d, "step": el, "outcome": "no_trade_unsupported", "path": "",
+                                     "sell_sid": "", "buy_sid": "", "hash_after": "", "exit_order": "-",
+                                     "unsupported": "synthetic"})
+        x.update(s26_exits_n=len(ex), s26_final_hash=f"h{d}", s26_chain_end=f"c{d}", k_labels=0)
+        out["s26_exits"] += ex
+        out["rows"].append(x)
+    return out
+
+
 def test_readout_refuses_incomplete_inputs(monkeypatch):
     """Sol r3 3: the readout's scan, AO2 and K key sets must be exactly the declared ones before any number."""
     import shop26_check as c26
@@ -672,11 +697,10 @@ def test_readout_refuses_incomplete_inputs(monkeypatch):
     monkeypatch.setattr(ro, "BLOCK", (922000, 922299))
     agents = list(c26.MODEL_SHA256)
     streams = {s: [] for s in c26.CONTROL_STREAMS}
-    scan = {"results": [{"agent": a, "arm": "AO26", **streams,
-                         "rows": [row(d, held=int(d % 7 == 0), el=3 if d % 11 == 0 else -1,
-                                      stratum="blueprint" if d % 11 == 0 else "") for d in range(922000, 922300)]}
+    scan = {"results": [_syn(a, "AO26", [row(d, held=int(d % 7 == 0), el=3 if d % 11 == 0 else -1,
+                                             stratum="blueprint" if d % 11 == 0 else "") for d in range(922000, 922300)])
                         for a in agents]}
-    short = {"results": [dict(c, rows=c["rows"][:-1]) for c in scan["results"]]}
+    short = {"results": [_syn(c["agent"], "AO26", c["rows"][:-1]) for c in scan["results"]]}
     data = {"scan": scan, "short": short}
     monkeypatch.setattr(c26, "load", data.__getitem__)
     ao = ro.scan_rows(["scan"], False)
@@ -684,11 +708,10 @@ def test_readout_refuses_incomplete_inputs(monkeypatch):
         ro.scan_rows(["short"], False)                                   # a missing scan game
     union, controls = ro.union_controls(ao, False)
     assert len(controls) == 3 * ro.N_CONTROLS and not set(union) & set(controls)
-    a2 = {"results": [{"agent": a, "arm": "AO2", **streams, "rows": [ao[(a, d)] for (b, d) in union + controls if b == a]}
-                      for a in agents]}
+    a2 = {"results": [_syn(a, "AO2", [ao[(a, d)] for (b, d) in sorted(union + controls) if b == a]) for a in agents]}
     a2_offers = {"results": [dict(c, offers=[{"seed": controls[0][1], "key": "x"}]) if c["agent"] == controls[0][0]
                              else c for c in a2["results"]]}
-    a2_missing = {"results": [dict(c, rows=c["rows"][1:]) for c in a2["results"]]}
+    a2_missing = {"results": [_syn(c["agent"], "AO2", c["rows"][1:]) for c in a2["results"]]}
     data.update(a2=a2, a2_missing=a2_missing)
     fam, _ = ro.family_rows("AO2", ["scan"], ["a2"], False)
     data["a2_offers"] = a2_offers
@@ -700,14 +723,16 @@ def test_readout_refuses_incomplete_inputs(monkeypatch):
         ro.family_rows("AO2", ["scan"], None, False)                     # no AO2 input at all
     el = sorted(ro.eligible(fam))
     tranche = [k for k in el if ro.in_range(k[1], ro.TRANCHE)]
-    kk = {"results": [{"agent": a, "arm": "KkAO2", "rows": [dict(ao[k], blinds=6) for k in tranche if k[0] == a],
-                       "k_log": []} for a in agents]}
-    kf = {"results": [{"agent": a, "arm": "KfAO2", "rows": [ao[k] for k in tranche if k[0] == a]} for a in agents]}
-    kk_short = {"results": [dict(c, rows=c["rows"][1:]) for c in kk["results"]]}
-    data.update(kk=kk, kf=kf, kk_short=kk_short)
+    kk = {"results": [_syn(a, "KkAO2", [dict(ao[k], blinds=6) for k in tranche if k[0] == a], k=True) for a in agents]}
+    kf = {"results": [_syn(a, "KfAO2", [ao[k] for k in tranche if k[0] == a], k=True) for a in agents]}
+    kk_short = {"results": [_syn(c["agent"], "KkAO2", c["rows"][1:], k=True) for c in kk["results"]]}
+    kf_nofire = {"results": [dict(c, k_log=c["k_log"][1:]) for c in kf["results"]]}
+    data.update(kk=kk, kf=kf, kk_short=kk_short, kf_nofire=kf_nofire)
     ro.cmd_tranche("AO2", ["scan"], ["a2"], False, ["kk"], ["kf"])
     with pytest.raises(SystemExit):
         ro.cmd_tranche("AO2", ["scan"], ["a2"], False, ["kk_short"], ["kf"])   # a tranche game missing in Kk
+    with pytest.raises(SystemExit):
+        ro.cmd_tranche("AO2", ["scan"], ["a2"], False, ["kk"], ["kf_nofire"])  # complete rows, a K firing missing
 
 
 def test_code_files_cover_a_played_game():
@@ -744,8 +769,8 @@ def test_k_lists_one_per_block(monkeypatch):
         el = d % 13 == 0
         return {"seed": d, "blinds": 5, "s26_copier_held_any": 0, "s26_first_eligible_step": 3 if el else -1,
                 "s26_stratum": "blueprint" if el else ""}
-    scan = {"results": [{"agent": a, "arm": "AO26", "rows": [row(d) for lo, hi in (ro.BLOCK, ro.EXTENSION)
-                                                             for d in range(lo, hi + 1)]} for a in agents]}
+    scan = {"results": [_syn(a, "AO26", [row(d) for lo, hi in (ro.BLOCK, ro.EXTENSION) for d in range(lo, hi + 1)])
+                        for a in agents]}
     monkeypatch.setattr(ro, "_LOADED", {})                          # the readout reads each out once per process
     monkeypatch.setattr(c26, "load", {"scan": scan}.__getitem__)
     written = {}
@@ -780,3 +805,71 @@ def test_reconcile_and_decision_records(monkeypatch, k_games):
     base_only = {AGENT: [972018]}
     assert c26.pairs("AO", "base", "kk", "kk", base_only, {}, [(972100, 972199)]).fails > 0   # given K rows, empty list
     assert c26.pairs("AO", "base", "-", "-", base_only, {}, [(972100, 972199)]).fails == 0
+
+
+def test_label_group_must_match_the_k_trade(monkeypatch, k_games):
+    """Sol r5 4: a game's labels count only as the complete group of its one K trade (path kinds in k_step order, the
+    trade's step and sort ids); a group flagged invalid counts zero; a group flagged valid that fails stops."""
+    import shop26_readout as ro
+    for deal, kinds in K_DEALS.items():
+        row = k_games[("KkAO2", deal)]
+        side, krow = row["s26_side"], row["k_log"][0]
+        summary = {k: v for k, v in row.items() if not isinstance(v, (list, dict))}
+
+        def check(labels, k=krow, n=None):
+            s = dict(side, labels=labels)
+            monkeypatch.setattr(ro, "_side", lambda *a: s)
+            return ro.trade_labels("o", AGENT, "KkAO2", deal, dict(summary, k_labels=len(labels) if n is None else n), k)
+        assert [lab["kind"] for lab in check(side["labels"])] == list(kinds)
+        assert check([dict(lab, pair_valid=0) for lab in side["labels"]]) == []          # counts zero
+        bad = [[dict(lab, step=lab["step"] + 1) for lab in side["labels"]],                 # another step
+               [dict(lab, copier_sid=-5) for lab in side["labels"]],                        # another copier
+               side["labels"][1:] if len(kinds) == 2 else side["labels"] * 2]               # a partial or doubled group
+        for labels in bad:
+            with pytest.raises(SystemExit):
+                check(labels)
+        with pytest.raises(SystemExit):
+            check(side["labels"], k=None)                                               # labels without a firing
+        with pytest.raises(SystemExit):
+            check(side["labels"], n=len(side["labels"]) + 1)                            # the game's label count
+
+
+def test_decision_records_bind_their_inputs(monkeypatch, tmp_path):
+    """Sol r5 1-2: on the smoke the record chain runs from disk (extension never extends; o2 decides from the smoke's
+    games), and a later command given results other than the recorded ones stops."""
+    import shop26_check as c26
+    import shop26_readout as ro
+    for name in ("BLOCK", "TRANCHE", "FIT", "PROBE", "_LOADED", "_SCAN"):
+        monkeypatch.setattr(ro, name, getattr(ro, name))
+    monkeypatch.setattr(ro, "_LOADED", {})
+    ro.use_smoke()
+    agents = list(c26.MODEL_SHA256)
+
+    def row(d, blinds=5):
+        el = d % 3 == 0
+        return {"seed": d, "blinds": blinds, "s26_copier_held_any": 0, "s26_first_eligible_step": 4 if el else -1,
+                "s26_stratum": "blueprint" if el else ""}
+    deals = range(ro.SMOKE[0], ro.SMOKE[1] + 1)
+    scan = {"results": [_syn(a, "AO26", [row(d) for d in deals]) for a in agents]}
+    scan_b = {"results": [_syn(a, "AO26", [row(d, 6) for d in deals]) for a in agents]}
+    data = {"scan": scan, "scan_b": scan_b}
+    monkeypatch.setattr(c26, "load", data.__getitem__)
+    ao = ro.scan_rows(["scan"], False)
+    union, controls = ro.union_controls(ao, False)
+    data["a2"] = {"results": [_syn(a, "AO2", [ao[(a, d)] for b, d in sorted(union + controls) if b == a])
+                              for a in agents]}
+    ext, o2 = str(tmp_path / "ext.json"), str(tmp_path / "o2.json")
+
+    def run(*argv):
+        monkeypatch.setattr(sys, "argv", ["shop26_readout.py", *argv])
+        ro.main()
+    run("extension", "--smoke", "--scan", "scan", "--ao2", "a2", "--record", ext)
+    assert json.loads(Path(ext).read_text())["extend"] is False
+    with pytest.raises(SystemExit):
+        run("o2", "--smoke", "--scan", "scan_b", "--ao2", "a2", "--extension-record", ext, "--record", o2)
+    run("o2", "--smoke", "--scan", "scan", "--ao2", "a2", "--extension-record", ext, "--record", o2)
+    rec = json.loads(Path(o2).read_text())
+    assert rec["reorder"] == "AO" and rec["inputs"]["scan"] == [["initial", ro.digest("scan")]]
+    run("k-lists", "AO", "--smoke", "--scan", "scan", "--o2-record", o2, "--dir", str(tmp_path / "k"))
+    with pytest.raises(SystemExit):
+        run("k-lists", "AO", "--smoke", "--scan", "scan_b", "--o2-record", o2, "--dir", str(tmp_path / "k2"))

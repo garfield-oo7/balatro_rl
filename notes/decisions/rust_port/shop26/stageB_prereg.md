@@ -313,16 +313,24 @@ Outcomes are read only through `scripts/shop26_readout.py`, committed with the b
 (steps 2-3), `extension` (step 4, counts only), `o2` (step 5), `k-lists` and `tranche` (step 6), `gate` (step 8), and
 `bank` (the fitting bank's sha256 before Stage C). Contrasts open only in this order. Every command first validates its
 inputs as complete sets and stops before printing a number if anything is missing or extra (council 19 Nov, Sol r4):
-- every cell's game summaries agree with its recorder stream (recorder row count, the first eligible row and step, the
-  stratum), and no stream row belongs to another game (`shop26_check.reconcile_cell`);
+- every cell's game summaries agree with its recorder stream (every summary and recorder field present, the recorder
+  row count, the first eligible row as the earliest eligible exit at the summary's step, the stratum its eligible keys
+  give, the held flag), and no stream row belongs to another game, an empty cell included
+  (`shop26_check.reconcile_cell`);
 - each step follows the recorded decisions: `extension --record` writes the extension decision, `o2` requires it and
   writes the reorder decision, and `k-lists`, `tranche`, `gate` and `bank` require that record, its family and its
-  block choice (`lists --extension` requires the decision to extend). Each record holds the sha256 of the results it
-  read;
+  block choice (`lists --extension` requires the decision to extend). Each record holds, by role (scan, AO2) and
+  block, the sha256 of the parsed results it read (canonical JSON, so a finalized `.gz` gives the same digest).
+  `lists --extension` and `o2` check the initial block's results against the extension record, and `k-lists`,
+  `tranche`, `gate` and `bank` check the scan (and AO2's replays for family AO2, or whenever given) against the o2
+  record, so a step cannot read results other than the ones its decision read;
 - a control's AO2 game equals its AO26 game in rows, final state, action chain and every stream present on both
   sides (the required control streams and `offers`);
-- a side record matches its game (deal, arm, snapshot and label counts) and each K firing's labels are valid as a
-  whole group or not at all, before coverage or the bank uses them; a probe path counts only through
+- a side record matches its game (deal, arm, snapshot and label counts), and a game's labels are exactly the group
+  of its one K trade: `[buy]` for a direct trade or `[sale, buy]` for a sale-funded one, in `k_step` order, at the
+  firing's step, carrying the trade's sort ids, and all flagged valid or all not; a group flagged invalid counts
+  nowhere, and a group flagged valid that fails `shop26_stage_b.label_ok` with the trade's sort ids stops the command
+  (`shop26_readout.trade_labels`, used by coverage and the bank); a probe path counts only through
   `shop26_stage_b.sale_reaches_buy`, which also compares the step counters, with the rebuild flags taken from the
   cell's own identity;
 - `-` stands for an empty partition's K outs in `pairs`, `tranche`, `gate` and `bank`; given paths are always read.
@@ -358,7 +366,9 @@ proven-unchanged games.
 ## 8. Runner and expected identities
 
 - A Stage B run (any s26 arm, or a `--deal-list`) refuses to start without `--out`, `--expect` and `--deal-list`, and
-  refuses `--record`. Every listed deal must be in 922000-929999 or 972000-972029.
+  refuses `--record`. It plays one arm per `--out`: the scan, AO2's replays, Kk and Kf each go to their own out,
+  because every readout and `pairs` reads one arm per out. Every listed deal must be in 922000-929999 or
+  972000-972029.
 - `rust_shop_panel.py --deal-list FILE` takes `agent deal` lines. Each lineage plays its own list in file order, and
   duplicates or unknown agents are refused. The production lists are written by `shop26_readout.py` from the frozen
   union, control and eligibility rows and committed with their sha256. Each `--out` pins a `manifest.json`: the
@@ -470,8 +480,11 @@ result. The tests cover:
   df-29 power factor) and the G < 2 case.
 
 The smoke runs on 972000-972009 with all three lineages through AO26, then `shop26_readout.py lists --smoke` gives
-AO2's list (the smoke's union and its controls), and `k-lists AO2 --smoke` gives KkAO2's and KfAO2's list, as in
-production. It starts with `--expect` on the committed file, runs `shop26_check.py validity`, `pairs` (on the k-lists
+AO2's list (the smoke's union and its controls). The smoke's `extension --smoke` record never extends, and its `o2
+--smoke` record decides the family from the smoke's own games with the production thresholds (with at most 30 games
+it cannot reach 150 held games, so it records AO). `k-lists` on that family gives the K lists, and Kk and Kf run in
+separate outs, as in production. The AO2-family K arms are covered by the tests on 972018 and 972025, not by the
+smoke. It starts with `--expect` on the committed file, runs `shop26_check.py validity`, `pairs` (on the k-lists
 partition), `rank-order` and `control` (on at least one real control deal) on its outputs. A check with nothing to
 check on the smoke (no eligible game for a lineage, no sale-funded or ranked trade) is reported "not exercised", not
 passed. The smoke then runs every readout command on its own outs, read back from disk, in the production order: `extension`
@@ -569,4 +582,6 @@ conservative option, with both seats' should-fixes.
 | Today's council (Fable 5.2 + Sol) on the post-round-3 changes: Sol r4 1-4 | 1: `expected_identity.json` is generated and committed at the freeze; 2: section 7 (reconciled cells, decision records, control streams incl. `offers`, side-record checks); 3: `-` for empty partitions, given paths read, exact cell keys, stray first rows refused; 4: `sale_reaches_buy` with counters, identity flags |
 | Sol r4 should-fixes | the STOP report (sold, resold vs removed, no-trade causes, the gain still in the interval), `n_trades` required on traded rows, malformed side records and missing event streams refused on restart, git return codes and rename paths, `machine.py` pinned, `stone` in the status list, smoke timings labelled |
 | Fable r4 (AGREE at 0cd1275f5) should-fixes | the smoke runs every readout command from disk and records peak memory for a production projection; failed probe rebuilds listed by deal; 1eb9e2757 goes to the council's second round |
+| Today's council round 2: Sol r5 1-5 | 1: the smoke's extension record never extends and the smoke follows its own o2 record (section 10); 2: records hold digests by role and block, checked by every later step (test with a substituted scan); `k_cells` runs the pairs checks inside `tranche`, `gate` and `bank`; 3: `reconcile_cell` checks fields, the earliest eligible exit, the stratum from the keys, the held flag and stray rows in empty cells; 4: `trade_labels` ties each label group to its K trade (test); 5: one arm per `--out` (section 8) |
+| Sol r5 should-fixes | `unsupported` kept in K's log (the STOP report's causes); `exit_order` null or blank refused; checker PASS lines kept off the readouts' JSON |
 | Build finding: arm AO2 left AO's log inside its game rows | `rust_shop_panel.arm_streams` splits `ao_log` for `ao2` arms too, so AO2 and AO26 rows compare field by field; the test cells now split rows exactly as `run_job` does |
