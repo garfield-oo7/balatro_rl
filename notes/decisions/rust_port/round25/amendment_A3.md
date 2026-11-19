@@ -1,6 +1,7 @@
-# shop25 amendment A3 (PROPOSED, 19 Nov 2026): Linux takes chunks while the Mac cannot run
+# shop25 amendment A3 (ADOPTED, 19 Nov 2026): Linux takes chunks while the Mac cannot run
 
-Status: **PROPOSED**, revision r3. Changes only A2 items 2, 4 and 5 (who may take an unstarted chunk, the no-answer
+Status: **ADOPTED**, revision r3 (council PASS: Sol r3 AGREE, Opus r3 AGREE; `advisor/shop25_A3_{sol,opus}_r3.md`;
+Opus r3 script notes R1-R4 taken in `stageB_scripts/claim.sh` and `watch4.sh`). Changes only A2 items 2, 4 and 5 (who may take an unstarted chunk, the no-answer
 default on battery, and one watcher rule). Everything else in A1 and A2 stays: the dispatcher, its pause, the battery permission, the chunk
 command, the manifest and the checks. Takes effect from the campaign-log row `amendment` that names this file's sha256,
 after the council (Sol + Opus) passes it or after 3 rounds as the more conservative option.
