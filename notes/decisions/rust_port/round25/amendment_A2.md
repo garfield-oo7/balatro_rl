@@ -1,12 +1,14 @@
 # shop25 amendment A2 (PROPOSED, 19 Nov 2026): the Mac runs all unstarted Stage B chunks
 
-Status: **PROPOSED**, revision r1. Takes effect from the campaign-log row `amendment` that names this file's sha256,
+Status: **PROPOSED**, revision r2 (r1 withdrawn before review: the owner's second message settles the battery case). Takes effect from the campaign-log row `amendment` that names this file's sha256,
 after the council (Sol + Opus) passes it.
 
 ## Why
-Owner, 19 Nov 2026 09:5x SGT, in the shop25 thread: "don't pass any chunk to Linux, since the Mac can run all so much
+Owner, 19 Nov 2026 about 09:55 SGT, in the shop25 thread: "don't pass any chunk to Linux, since the Mac can run all so much
 faster than Linux". This is the owner's decision; the council reviews only the mechanics below (whether they keep
 Stage B valid and follow the standing rules), not whether the Mac runs the work.
+Owner, 19 Nov 2026 about 10:15 SGT, after the thread offered to keep Linux taking chunks from the top in parallel:
+"that is wasting time to send chunks to Linux when the Mac is available". So Linux takes no Stage B chunk at all.
 
 ## Facts
 - A1 (`round25/amendment_A1.md`, ADOPTED, sha256 ce7488af) item 4: the Mac plays B01-B10 (964000-964419) before
@@ -29,14 +31,15 @@ Stage B valid and follow the standing rules), not whether the Mac runs the work.
    (B11 964420 x80, then B12 ... B25). B26 stays on Linux (a started chunk never moves). Linux starts nothing more.
 3. **Manifest first:** `round25/chunks.tsv` is updated (owner and out of B11-B25) and committed and pushed before the
    Mac queue gets them.
-4. **Power rule unchanged (AGENTS.md):** every Mac chunk launch needs the Mac on AC. A guard on the Mac checks
-   `pmset -g batt` every 15 s and records it at each chunk start (`logs/power_mac.log`). On battery it creates
+4. **Power rule kept for the Mac; no Linux fallback.** Every Mac chunk launch needs the Mac on AC. A guard on the Mac
+   checks `pmset -g batt` every 15 s and records it at each chunk start (`logs/power_mac.log`). On battery it creates
    `STOP_queue_mac` (no new chunk starts; the running chunk finishes) and an `ON_BATTERY` marker that wakes the thread at
    once. The thread asks the owner and starts the 5-minute timer. If the owner says yes, the Mac continues. If the
-   owner says no or does not answer: the two owner rules collide (power rule: "run the work on the Linux box";
-   this request: no chunk to Linux). Default: Linux takes the **next whole unstarted chunk from the top of the
-   block** (B25, then down) only while the Mac is on battery; the Mac resumes from the bottom when back on AC. Each such
-   move is committed in the manifest before its launch and logged. A started chunk never moves.
+   owner says no or does not answer, the Mac starts nothing new and **the work waits for the Mac to be back on AC**;
+   it does not go to Linux. This departs from the AGENTS.md power rule's "run the work on the Linux box instead" for
+   shop25 Stage B only, on the owner's two messages above (a 3 h Linux chunk is slower than waiting for the Mac); it
+   keeps the rule's purpose (no Mac launch on battery without permission). The thread re-asks at each heartbeat
+   while waiting and resumes the Mac queue when `pmset` shows AC (logged). A started chunk never moves.
 5. **Watching:** a new watcher wakes the thread on: a FAILED marker on either machine, the `ON_BATTERY` marker, the
    Mac runner or guard gone, three ssh failures in a row (about 6 min), or the Linux runner ending (once, to record
    B26).
