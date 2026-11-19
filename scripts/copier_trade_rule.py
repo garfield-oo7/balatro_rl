@@ -55,11 +55,21 @@ FAMILIES = ("AO2", "AO")
 LOG_COLUMNS = ("seed", "lineage", "arm", "step", "visit", "ante", "round", "dollars", "n_jokers", "slots", "outcome",
                "n_trades", "k_scorer_fail", "rank_order", "path", "buy_key", "buy_sid", "buy_slot", "cost", "sell_key", "sell_class", "sell_index",
                "sell_sid", "sell_value", "dollars_after", "mean_best", "scores", "kk", "seconds", "sale_action",
-               "buy_action", "hash_before", "hash_after")
+               "buy_action", "hash_before", "hash_after", "pre_full", "exit_order", "exit_target_sid", "exit_target_key")
 
 
 class HalfSwap(RuntimeError):
     """A buy refused on the live game after K's sale: the run is invalid."""
+
+
+def _refusals() -> tuple:
+    """What drops a pre-flight path with a logged reason: the engine refusing a step as illegal, or a failed declared
+    postcondition. A not-ported step, a snapshot fault or any other exception propagates and stops the game."""
+    from jackdaw import _core
+    return (_core.IllegalActionError, rr.PreflightFail)
+
+
+PATH_REFUSALS = _refusals()
 
 
 def config(variant: str, family: str) -> dict[str, Any]:
@@ -158,7 +168,7 @@ def paths(d: dict[str, Any], sellable: list[int], buyable: dict[int, bool], hidd
             try:
                 out.trades.append(Trade(slot, sid, key, cost, None, post=pre(d, None, sid)))
                 row["path"] = "direct"
-            except Exception as e:               # noqa: BLE001 (logged reason)
+            except PATH_REFUSALS as e:           # engine-illegal step or failed postcondition (other faults raise)
                 row["reason"] = f"preflight_direct_{type(e).__name__}"
             continue
         cands = [i for i in sellable if i < len(jokers)
@@ -179,7 +189,7 @@ def paths(d: dict[str, Any], sellable: list[int], buyable: dict[int, bool], hidd
                 out.trades.append(Trade(slot, sid, key, cost, i, int(j["sort_id"]), rr.key_of(j), ohr.sell_value(j),
                                         post))
                 ok.append(i)
-            except Exception as e:               # noqa: BLE001 (logged reason)
+            except PATH_REFUSALS as e:           # engine-illegal step or failed postcondition (other faults raise)
                 why = f"preflight_{type(e).__name__}"
         row["path"] = "sale" if ok else ""
         row["sales"] = " ".join(map(str, ok))
@@ -280,8 +290,10 @@ def execute(env, rw, rec: KFiring, seed: int, step: int, on_step: Callable | Non
         if on_step is not None:
             on_step(snap, table[a])
         inner._max_steps += 1                                          # noqa: SLF001 (kept for the game)
-        cur["obs"], _, term, trunc, info = env.step(a)
+        cur["obs"], reward, term, trunc, info = env.step(a)
         assert not (term or trunc), f"K: a rule step ended the episode (seed {seed}, step {step}, {info})"
+        assert float(reward) == 0.0, f"K: a scripted step returned reward {reward} (seed {seed}, step {step})"
+        assert rw._phase() == PHASE, f"K: a rule step left the shop (seed {seed}, step {step})"   # noqa: SLF001
         h = rw.cache.game.state_hash()
         rec.steps += 1
         rec.trace.append((a, h))
@@ -303,10 +315,20 @@ def execute(env, rw, rec: KFiring, seed: int, step: int, on_step: Callable | Non
         b = None if k is None else rr._entry(table, BUY, k)              # noqa: SLF001
         if b is None or not base[b]:
             if t.sale is not None:
-                raise HalfSwap(f"K: buy of {t.key} refused after selling {t.sale_key} (seed {seed}, step {step})")
+                raise HalfSwap(f"K: buy of {t.key} ({t.sid}) refused after selling {t.sale_key} ({t.sale_sid}) "
+                               f"(seed {seed}, step {step})")
             raise AssertionError(f"K: direct buy of {t.key} not legal (seed {seed}, step {step})")
         rec.row["buy_action"] = b
-        rec.row["hash_after"] = play(snap, table, b)
+        try:
+            rec.row["hash_after"] = play(snap, table, b)
+            held = [int(j["sort_id"]) for j in rs3.snapshot_of(rw.cache).d["areas"]["jokers"]]
+            if t.sid not in held:
+                raise AssertionError("bought copier not held")
+        except Exception as e:                   # noqa: BLE001
+            if t.sale is not None:               # any failure of the buy after a live sale: the run is invalid
+                raise HalfSwap(f"K: buy of {t.key} ({t.sid}) failed after selling {t.sale_key} ({t.sale_sid}): "
+                               f"{type(e).__name__}: {e} (seed {seed}, step {step})") from e
+            raise
     finally:
         rw.scripted = prev
     after = rs3.snapshot_of(rw.cache).d
@@ -336,6 +358,7 @@ def fire(env, rw, seed: int, step: int, visit: int, family: str, facts=None, on_
     row.update(seed=seed, step=step, visit=visit, ante=int(d["round_resets"]["ante"]), round=int(d["game"]["round"]),
                dollars=int(d["game"]["dollars"]), n_jokers=len(d["areas"]["jokers"]),
                slots=int(d["game"].get("joker_slots", 5)), hash_before=rw.cache.game.state_hash(),
+               pre_full=int(len(d["areas"]["jokers"]) >= int(d["game"].get("joker_slots", 5))),
                **{k: v for k, v in info.items() if k in LOG_COLUMNS})
     rec.row = row
     if trade is None:
@@ -387,6 +410,7 @@ class Tracker:
         self.log: list[dict] = []
         self.removed: dict | None = None
         self.trace_last: list = []
+        self._pending: dict | None = None
 
     def add(self, rec: KFiring) -> None:
         self.spent = True
@@ -401,13 +425,27 @@ class Tracker:
         rec.row["kk"] = int(self.variant == "Kk")
         self.log.append({k: rec.row.get(k, "") for k in LOG_COLUMNS})
 
+    def before_step(self, joker_sids: list[int], phase: str, step: int, fa) -> None:
+        """Called before every agent step after the trade: remembers the step until the copier leaves the board."""
+        if self.bought is None or self.removed is not None or self.bought not in joker_sids:
+            self._pending = None
+            return
+        i = joker_sids.index(self.bought)
+        sold = fa is not None and int(fa.action_type) == SELL_JOKER and fa.entity_target == i
+        self._pending = {"step": step, "phase": phase, "action_type": None if fa is None else int(fa.action_type),
+                         "sold": int(sold)}
+
+    def after_step(self, joker_sids: list[int], done: bool) -> None:
+        """The first transition that removes the bought copier: its step, phase and whether it was the agent's sale."""
+        if self._pending is not None and self.bought not in joker_sids:
+            self.removed = dict(self._pending, final=int(done))
+            self.counts["k_copier_removed"] += 1
+        self._pending = None
+
     def restrict(self, mask: np.ndarray, table: list, joker_sids: list[int], phase: str, step: int) -> np.ndarray:
-        """The agent's mask under Kk (other variants: unchanged); notes when the copier leaves the board."""
+        """The agent's mask under Kk (other variants: unchanged)."""
         if self.bought is None:
             return mask
-        if self.bought not in joker_sids and self.removed is None:
-            self.removed = {"phase": phase, "step": step}
-            self.counts["k_copier_removed"] += 1
         if self.variant != "Kk":
             return mask
         m, n, lift = kk_mask(mask, table, joker_sids, self.bought)
@@ -416,5 +454,7 @@ class Tracker:
         return m
 
     def row_fields(self) -> dict[str, Any]:
-        return dict(self.counts, k_bought_key=self.bought_key,
-                    k_removed_phase="" if self.removed is None else self.removed["phase"])
+        r = self.removed or {}
+        return dict(self.counts, k_bought_key=self.bought_key, k_bought_sid=self.bought or "",
+                    k_removed_phase=r.get("phase", ""), k_removed_step=r.get("step", ""),
+                    k_removed_sold=r.get("sold", ""), k_removed_final=r.get("final", ""))

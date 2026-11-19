@@ -1,12 +1,13 @@
-# shop26 Stage B pre-registration (draft r2 for the freeze council)
+# shop26 Stage B pre-registration (draft r3 for the freeze council)
 
-Build-and-run thread, 19 Nov 2026. Status: DRAFT r2, not frozen. This file pins how Stage B of
+Build-and-run thread, 19 Nov 2026. Status: DRAFT r3, not frozen. This file pins how Stage B of
 `notes/decisions/rust_port/shop26_plan.md` is built, run and read. It follows plan v4.1: plan v4 (approved by the owner
 at 17:30 SGT on 19 Nov 2026) plus the freeze council's round-1 plan text. Plan sections 3, 7, 8, 9 and 11 stay in
 force. This file adds the details the plan leaves to the build freeze. Where it and the plan differ, the plan wins
 unless a dated amendment row in `notes/decisions/jackdaw_rust_upgrade_campaign.tsv` says otherwise.
 
-Round 1 of the freeze council (`advisor/shop26_freeze_{sol,opus}_r1.md`) asked for the changes listed in section 14.
+Rounds 1 and 2 of the freeze council (`advisor/shop26_freeze_{sol,opus}_r{1,2}.md`) asked for the changes listed in
+section 14.
 Stage B trains nothing. It plays the three fixed shop13c finals with test-time rules. No reward term exists anywhere
 in Stage B.
 
@@ -16,7 +17,7 @@ Scripts and outputs are in `shop26/facts/protected/`.
 
 - **Protected targets** (`count_protected.py`, `.out`). The engine's copy rule was applied to the logged AO boards:
 
-  | Records | Copier firings | Holding a copyable joker of class R, E, U or G | AO moves a copier off such a live target |
+  | Records | Copier firings | Holding a copyable joker of class R, E, U or G | AO moves a copier off a live R, E, U or G target (any copyability) |
   |---|---|---|---|
   | shop13c finals, AO, 970000-970999 | 597 in 84 games | 274 (46%) | 16, of which 5 off a key that cannot be copied |
   | nine shop19 F copies, AO, 950000-950999 | 1,805 in 285 games | 743 (41%) | 22, of which 5 off a key that cannot be copied |
@@ -73,16 +74,19 @@ shared `play_moves`. AO2 has its own `config_v2()` digest in the panel identity.
 a board AO excludes (`noop_reason`), AO2 makes exactly AO's decision: no move in Antes 1-2, AO's own firing in Antes
 3-8.
 
-**Guards, before any resolver or score.** A face-down joker: in Antes 3-8 AO2 fails closed as AO does (the run stops);
-in Antes 1-2 it keeps the live order, logged `hidden`. A Stone card owned and a `public_view.STONE_SUPPRESS` joker held:
-AO2 plays the protected baseline, logged `stone`.
+**Guards, before any resolver or score.** The face-down guard runs first, before the board is classified or either
+order is computed, in `decide_v2` and in the exit dispatch (`shop26_stage_b.ao2_exit`). A face-down joker: in Antes 3-8
+AO2 fails closed as AO does (the run stops), excluded boards included; in Antes 1-2 it keeps the live order, logged
+`hidden`. A Stone card owned and a `public_view.STONE_SUPPRESS` joker held: AO2 plays the protected baseline, logged
+`stone`, before any candidate is built or scored.
 
 **Baseline.** The baseline is the order the AO arm would play at this exit: AO's target in Antes 3-8, the live order
 in Antes 1-2.
 
 **Resolver.** `resolve(order)` returns each copier's target sort id under the engine rule of section 1 (no target,
 self-copy and loop give "none"). One function serves AO2's candidates, protection and the idle counts. A copier is
-**idle** when its target is none or a key whose `blueprint_compat` is false. `COMPAT` (121 keys) is vendored from
+**idle** when its target is none or a key whose `blueprint_compat` is false. Idle is a structural metadata measure:
+it reads positions and `blueprint_compat`, not engine debuffs or the target's current effect. `COMPAT` (121 keys) is vendored from
 jackdaw-data `generated.rs` at a9604a6 with sha256 `ae32e473...` of its JSON list, and a test checks it against the
 source when the source is present. Compatibility is a metadata readout. Scores always come from the engine.
 
@@ -92,8 +96,10 @@ copied effects the neutral first-hand score does not value: round position, mone
 because a growth joker's main effect grows during the blind (Green Joker gains Mult per hand, `batch_b.rs:443-450`),
 so the first-hand score undervalues the copy. A copier on a key that cannot be copied copies nothing and is idle, so
 such a key is not protected. Plan 3.2 protects "a target whose effect the first-hand scorer cannot value", and a
-target with no copied effect has nothing to protect. This list is the one place where the seats differed in round 1
-(Sol: all 76 keys; Opus: the 54). The build uses the 54, for the reason above, and the council rules on it in round 2.
+target with no copied effect has nothing to protect. The council ruled for the 54 in round 2, both seats agreeing. The
+engine copies no effect of any of the 22 non-compatible R, E and U keys: 13 are passive (`mod.rs:202-223`), and no
+config gives them `x_mult`, `t_mult` or `t_chips`; the other 9 refuse a copy through `ctx.blueprint` or the
+end-of-round guard (`mod.rs:325-327`). `config_v2()` hashes the same compact JSON list (separators `,` and `:`).
 
 - If AO's baseline moves a copier off a protected live target (compared by target sort id), AO2 plays the exact live
   order. No candidate is scored. The row is logged `protect_live = 1`, `chosen = live`.
@@ -122,12 +128,17 @@ and the chosen order, and seconds.
 
 **Copier ablation score difference** (logging only): for each copier in the chosen order, the mean score minus the mean
 score with that copier marked `debuff` in place. It is approximate: debuffing can change what another copier resolves
-to. An unscorable ablation is logged as missing and never changes the action.
+to. An unscorable ablation is logged as missing for that copier only, keeps the other copiers' values, and never
+changes the action.
 
-**Gate inputs.** The AO26 scan records AO2's decision in shadow at every copier-board exit (Antes 1-8), isolation
-asserted. On these same pre-exit boards the idle counts for AO's order and AO2's order use one resolver and one
-denominator (copiers). The O2 report prints supported, unsupported, protected-fallback, margin-refused and changed
-counts and rates over all copier-board firings, and idle counts per copier.
+**Gate inputs.** The AO26 scan records AO2's decision in shadow at every exit with a held copier (Antes 1-8), excluded
+and hidden boards included, isolation asserted. Each such recorder row holds `n_copiers`, `ao2_status`
+(`protect_live`, `unsupported`, `single_candidate`, `changed`, `margin_refused`, `baseline_best`, `excluded_<reason>`
+or `hidden`), `ao2_vs_ao` (AO2's order differs from AO's), `ao2_vs_live` (it differs from the live order), both idle
+counts, the candidate count and the margin bound. On the public boards the idle counts for AO's order and AO2's order
+use one resolver and one denominator (copiers). Hidden boards have no idle count; they are left out of both sides and
+their number is printed. `shop26_readout.py o2` prints the status counts, the AO-relative and live-relative change
+counts and the idle totals.
 
 ## 4. Rule K (plan 3.3)
 
@@ -150,8 +161,10 @@ does a Stone card owned together with a held `STONE_SUPPRESS` joker (`stone`).
    is materialised on a fresh clone: SellCard, then the offer found again by sort id, then BuyCard.
 
 On both paths the clone must show the copier held, the sold joker gone, dollars equal to
-`dollars + sell_value - cost` and phase `shop`. A failing path is dropped with its reason (`no_cash`,
-`no_sale_candidate`, `preflight_*`). An offer with no path is ineligible.
+`dollars + sell_value - cost` and phase `shop`. A path is dropped, with its reason (`no_cash`, `no_sale_candidate`,
+`preflight_*`), only on an engine-illegal step (`IllegalActionError`) or a failed post-condition (`PreflightFail`). Any
+other fault in a pre-flight (snapshot, isolation, an unported engine path) stops the game. An offer with no path is
+ineligible.
 
 **Choice.** One feasible trade executes without scoring. With several, each post-trade clone board gets its family's
 order from the same pure function the live reorder uses (`decide_v2`, or AO's target in Antes 3-8 and the live order
@@ -168,15 +181,17 @@ checked again. After the trade the following are asserted:
 - dollars and the ordered joker list equal the clone's;
 - the inner step count and cap both rose by exactly the number of K steps;
 - agent steps are unchanged;
-- no step ended the episode.
+- each K step returns reward 0, leaves the phase `shop`, and neither terminates nor truncates the episode.
 
-A buy refused after the sale raises `HalfSwap`, which invalidates the run. Kk and Kf execute the same trade before
+Any failure of the buy after a live sale (a refused row, an engine error or a failed post-condition) raises
+`HalfSwap` with the deal and both sort ids, which invalidates the run. Kk and Kf execute the same trade before
 the sale mask can matter. `shop26_check.py same-trade` checks the sold and bought sort ids and the post-trade state
 hash.
 
 **`Kk`.** After the trade the agent's mask, before predict and in every phase, drops each SellJoker row whose target is
-the bought copier. If that leaves no legal action, the row stays for that one decision (`kk_lifts`). The step and
-phase where the copier leaves the board are logged (`k_copier_removed`). K's state resets with every game. `Kf` adds
+the bought copier. If that leaves no legal action, the row stays for that one decision (`kk_lifts`). In both variants
+the first transition that removes the bought sort id is traced: its step, phase, whether it was a sale, and whether it
+was the game's final transition (`k_removed_*`). K's state resets with every game. `Kf` adds
 no mask.
 
 **Arms.** `AO26` (AO plus the recorder: the scan), `AO2`, `KkAO2`, `KfAO2`, `KkAO`, `KfAO`. No arm uses LH. All are
@@ -192,21 +207,31 @@ game (isolation asserted). It writes one `s26_exits` row at every exit where a c
 - the prefix fields: agent step index; sha256 of the observation (keyed dtype, shape and bytes), of the agent mask
   and of the ordered action table; the game state hash; sha256 of the table generator's state;
   `prefix_chain` (a running sha256 over every agent action and the state hash after it); `blinds_done`; the remaining
-  step budget.
+  step budget;
+- in arm AO26, the shadow fields of section 3.
+
+Per game every s26 arm also records the engine's own end flags (`s26_terminated`, `s26_truncated`), the base step
+counter (`s26_inner_steps`), the final state hash (`s26_final_hash`) and the action chain at the end
+(`s26_chain_end`). K's log row also holds the pre-trade fullness (`pre_full`), the joker order when the agent's
+NextRound is played (`exit_order`, after the reorder, a no-swap exit included) and the bought copier's resolved target
+there (`exit_target_sid`, `exit_target_key`).
 
 Per game the recorder sets `s26_copier_held_any` (a copier on the board at some shop exit of Antes 1-8), the first
 eligible step, and the stratum. At every recorded exit it saves the pre-exit snapshot with its rebuild state: the
 table generator's state after enumeration, the ObsCompat object, the step cap, the step count and the agent steps.
-These go to the game's side file `<out>/side/<agent>_<arm>/<deal>.json.gz`. A cached game with recorder rows counts as
-done only if its side file exists.
+These go to the game's side file `<out>/side/<agent>_<arm>/<deal>.json.gz`, which holds the deal and the arm. A
+cached game with recorder rows counts as done only if its side file is readable, names the same deal and arm, and holds
+one snapshot per recorder row; a missing file is replayed, a mismatched or unreadable one stops the run.
 
-**Prefix identity** (`shop26_check.py prefix`). For every deal of a K cell:
-- the baseline and the K game must agree on whether a first eligible exit exists, and on its step;
-- they must agree on all eight prefix fields at that exit, the chain included;
-- K must have fired there.
+**Prefix identity** (`shop26_check.py pairs`). For the selected family, the baseline cell and both K cells must each
+hold the list's deals once. For every game eligible in the baseline:
+- each K game has exactly one first eligible exit, at the same step;
+- the two agree on the prefix fields (step, agent steps, the obs, mask and table sha256s, state hash, table generator,
+  `prefix_chain`, `blinds_done`, budget, ante, round, dollars, eligible keys) and on the stratum;
+- K fired there exactly once, an eligible no-trade included.
 
-An eligible no-trade is checked the same way. A first eligible exit that is missing on one side, or present on only
-one side, is a failure.
+A K game eligible or firing where its baseline is not, or a missing cell, row or K firing, is a failure. On the same
+complete set Kk and Kf must show the same outcome, path, sold and bought sort ids and post-trade state hash.
 
 ## 6. Labels and the probe inputs (plan 3.6)
 
@@ -216,17 +241,23 @@ In arm `Kk(reorder)` the label recorder saves, before each K step:
 - the legal alternate SellJoker rows;
 - the snapshot and the rebuild state of section 5.
 
-A direct buy gives one state (label: BuyCard). A sale-funded buy gives two (labels: SellJoker, then BuyCard). A label is
-kept only if its row is legal in the full agent mask and its sort ids match the board. A pair with an illegal or
-missing row is marked `pair_valid = 0` and never enters fitting or coverage. Coverage counts executed purchases, not
-rows.
+A direct buy gives one state (label: BuyCard). A sale-funded buy gives two (labels: SellJoker, then BuyCard). Each
+label is checked against its own saved boundary (`shop26_stage_b.label_ok`): the row is in the saved mask, its table
+kind is the label's kind, and its target in the saved board is the trade's sort id (the copier in `shop_jokers` for a
+buy, the sold joker for a sale). A trade's labels are `pair_valid = 1` only if every label passes and the kinds are
+exactly `[buy]` (direct) or `[sale, buy]`; otherwise all of them are 0 and never enter fitting or coverage. Coverage
+counts executed purchases, not rows. The fitting bank's sha256 (over each valid label's kind, row, obs sha256, mask
+and table) is committed before Stage C uses it, and a test checks that an independent replay gives the same hash.
 
 `shop26_stage_b.Rebuilt` restores a saved state into a fresh evaluation stack, by the F4b injector's route with the
-saved ObsCompat object and table generator state. The tests check that it reproduces the saved observation, mask and
-table exactly. In Stage C the probe tool replays each legal alternate sale from that state, finds the same offered
-copier by sort id, and sums P(sale) x P(buy | sale). A path counts as evaluable only after the rebuilt chosen-sale path
-reproduces the saved post-sale observation, mask and table. Stage B owns these inputs and the rebuild fixture. Stage C
-owns the model evaluation.
+saved ObsCompat object. It sets the saved table generator state before enumerating and asserts that enumeration leaves
+it unchanged. `Rebuilt.step(a, scripted=True)` takes a rule's step with the live semantics (cap +1, agent steps
+unchanged). The tests check that it reproduces the saved observation, mask and table exactly, and that the rebuilt
+pre-sale state of 972018, stepped through K's sale, reproduces the saved buy decision's observation, mask, table and
+counters. In Stage C the probe tool replays each legal alternate sale from that state, finds the same offered copier
+by sort id, and sums P(sale) x P(buy | sale). A full-board probe path counts as evaluable only after that same
+rebuilt-sale comparison passes for it (`shop26_readout.py gate`, coverage). Stage B owns these inputs and the rebuild
+fixture. Stage C owns the model evaluation.
 
 **Split.** Fitting deals are 922000-925499, plus all of 927000-929999 if the extension is taken. Probe deals are
 925500-926999. **Coverage for C1, per lineage,** is counted on the selected family's first-exit Blueprint-only stratum:
@@ -234,8 +265,8 @@ owns the model evaluation.
 - at least 20 of them full-board sale-and-buy pairs;
 - at least 10 evaluable full-board Blueprint probe paths.
 
-Each trade's record carries the selected reorder's resolved target and whether the board was full. Coverage is also
-reported by decision type, copier, board type and target.
+Each trade's record carries the selected reorder's resolved target at shop exit and whether the board was full.
+Coverage is also reported by decision type, copier, board type and target.
 
 ## 7. Order of work, samples and estimators (plan 3.4, 3.5)
 
@@ -258,11 +289,19 @@ reported by decision type, copier, board type and target.
    0, its lower 95% end is above -0.5 blinds, and AO2's idle count on the common boards is below AO's. Otherwise AO
    is kept.
 6. **Sizing tranche.** The selected family's two K arms play their baseline's eligible games of 922000-922999. The
-   tranche prints N, G, the paired sd and the clustered SE for the Blueprint-only stratum and pooled, never a mean. It
-   scales the SE by `sqrt(G_tranche / G_full)`, using the full block's eligible counts (already frozen), and solves
-   two-sided noncentral-t power at alpha 0.05 with `G_full - 1` df for the effect seen 80% of the time. With fewer
-   than two clusters it reports the estimate as unavailable. No tranche output changes a gate.
+   tranche prints N, G, the paired sd and the clustered SE for the Blueprint-only stratum and pooled, never a mean
+   (the mean enters only the centring inside the SE). It scales the SE by `sqrt(G_tranche / G_full)`, using the full
+   block's eligible counts (already frozen), and solves two-sided noncentral-t power at alpha 0.05 with `G_full - 1`
+   df for the smallest effect detected with 80% power. This assumes the full block's clusters have the tranche's
+   composition and spread, and the output says so. With fewer than two clusters it reports the estimate as
+   unavailable. No tranche output changes a gate.
 7. **K arms** on the rest of the selected family's eligible games (plan 3.4, freeze council P1).
+**Sealed outputs.** For every s26 run the runner prints counts only (games, deal range, eligible games and strata, K
+firings and trades, AO2 firings, masked actions, dead ends), never blinds, wins or means, and `--record` is refused.
+Outcomes are read only through `scripts/shop26_readout.py`, committed with the build, one command per step: `lists`
+(steps 2-3), `extension` (step 4, counts only), `o2` (step 5), `k-lists` and `tranche` (step 6), `gate` (step 8).
+Contrasts open only in this order.
+
 8. **Readouts and the gate to C1**, plan 3.5 as written. The report prints:
    - both arms with their N and G;
    - each stratum's share times V;
@@ -280,50 +319,77 @@ proven-unchanged games.
 
 ## 8. Runner and expected identities
 
+- A Stage B run (any s26 arm, or a `--deal-list`) refuses to start without `--out`, `--expect` and `--deal-list`, and
+  refuses `--record`. Every listed deal must be in 922000-929999 or 972000-972029.
 - `rust_shop_panel.py --deal-list FILE` takes `agent deal` lines. Each lineage plays its own list in file order, and
-  duplicates or unknown agents are refused. The production lists are generated from the frozen union, control and
-  eligibility rows and committed with their sha256. Each `--out` pins a `manifest.json`: the deal list's sha256,
-  agents, arms, each identity's sha256, the git commit and whether the tree is dirty. A restart that differs is
-  refused. A cached game outside the cell's list is refused.
+  duplicates or unknown agents are refused. The production lists are written by `shop26_readout.py` from the frozen
+  union, control and eligibility rows and committed with their sha256. Each `--out` pins a `manifest.json`: the
+  parsed lists' sha256 and the file's bytes' sha256, agents, arms, each identity's sha256 and the git commit. A start
+  from a checkout with uncommitted changes to tracked files is refused. A restart that differs is refused, and the
+  expected identities are compared again on every start.
+- On resume a cached line counts only with the same thresholds and identity. A deal cached twice, a cached game
+  outside the cell's list, or a side record that is unreadable or names another deal, arm or snapshot count stops the
+  run.
 - **Expected identities.** `scripts/shop26_expected_identity.py` writes
   `notes/decisions/rust_port/shop26/expected_identity.json`. Before writing it checks the three model sha256s
   (`164f0d2c...`, `e0a25f7e...`, `68de30e4...`, full values in `shop26_check.MODEL_SHA256`) and the platform's official
-  jackdaw 0.2.3 wheel (Linux `07d093d1...`, Mac `cded1ff5...`; `shop22_plan.md` section 6). It records the sha256 of
-  every lineage-by-arm identity: model, engine, evaluation flags (obs v2, 640 actions), thresholds, Bell guard,
-  BlindRecorder, obs-v2 digest, and the AO, AO2, K and recorder configs. It is committed at the final code. The smoke
-  and every production run start with `--expect` on it, so a mismatch stops the run before its first game.
+  jackdaw 0.2.3 wheel (Linux `07d093d1...`, Mac `cded1ff5...`; `shop22_plan.md` section 6). For each lineage it then
+  checks the AO stack independently: the flags, thresholds, Bell guard, BlindRecorder, obs-v2 digest and AO config of
+  arm AO must equal `data/shop19_aov970000/shop_baseline/<agent>+shopAO/identity.json`, and the model sha256 too. It
+  records the sha256 of every lineage-by-arm identity. For s26 arms the identity holds the model, engine, evaluation
+  flags (obs v2, 640 actions), thresholds, Bell guard, BlindRecorder, obs-v2 digest, the AO, AO2, K and recorder
+  configs, the sha256 of each project file a game runs (`shop26_stage_b.CODE_FILES`) and the Python and dependency
+  versions (jackdaw, torch, numpy, stable-baselines3, sb3-contrib, gymnasium). The file therefore belongs to one
+  platform and one commit. It is committed at the final code (Linux). The smoke and every production run start with
+  `--expect` on it, so a mismatch stops the run before its first game. A Mac run needs its own file, logged as an
+  amendment first (section 11).
 
 ## 9. Validity (plan 7) and `shop26_check.py`
 
-`shop26_check.py validity` fails on any of these:
+Every command first checks that each cell it reads appears once and holds each listed deal once.
+`shop26_check.py validity OUT --deal-list FILE` fails on any of these:
 - a model sha256 off its pin;
-- a cell missing a deal or holding one twice;
-- a masked action taken, a dead end or a truncation;
+- a cell missing a deal or holding one twice, or lineages other than the list's;
+- a masked action taken or a dead end;
+- a game without exactly one game-end row, a truncated game-end row, or an s26 game whose engine flags are not
+  terminated and untruncated;
 - a game above 24 blinds, or a win without 24;
 - a game whose count of beaten blind rows differs from its row's blinds;
-- `engine_steps` differing from `agent_steps + rule_swaps + k_rule_steps`;
-- a K trade whose dollars differ from the computed amount;
-- K firing twice in a game;
-- a missing side file.
+- `engine_steps` differing from `agent_steps + rule_swaps + k_rule_steps`, or from the engine's base step counter;
+- a missing final state hash or action chain;
+- a game whose recorder rows differ in number from its `s26_exits_n`;
+- a missing, unreadable or mismatched side record (deal, arm, snapshot and label counts);
+- a K trade whose dollars differ from the computed amount, K firing twice in a game, or a K row for an unlisted game.
 
-The other commands each check one thing:
-- `prefix`: prefix identity (section 5);
-- `same-trade`: Kk and Kf execute the same trade;
-- `rank-order`: K's ranked order is the order the reorder plays;
-- `control`: the control games.
+The other commands:
+- `pairs FAMILY BASE KK KF --deal-list FILE`: prefix identity and the same trade on the complete eligible set
+  (section 5);
+- `rank-order OUT`: every K row has an `exit_order`, and every ranked trade's order (several feasible trades scored)
+  equals it;
+- `control AO26_OUT AO2_OUT --controls FILE`: every listed control has one AO26 game and one AO2 game, equal in every
+  row field, stream row and event, in the final state hash and in the action chain, leaving out only timings, arm
+  labels and the new diagnostics (`ao2_*`, `k_*`, `kk_*`); a missing control or a wrong arm fails.
 
 An engine win below 24 blinds keeps its trace, and the stage is invalid until it is diagnosed. Isolation and
 executor assertions stop the run.
 
 ## 10. Tests (plan 9; once at the final code)
 
-`tests/test_shop26.py` uses fixture deals 972010-972029. On Linux it runs once at the final code, under
-`nice taskset -c 0,1`, beside the existing tests of the changed files (`tests/test_shop21.py`,
-`tests/test_shop25.py`, AO's tests). `notes/minimum_tests.md` item 1 says "on the Mac". The Mac belongs to shop25,
-so this deviation gets its own log row. The tests cover:
+`tests/test_shop26.py` uses fixture deals 972010-972029. On Linux it runs once at the final code with exactly
+
+```bash
+PYTHONDONTWRITEBYTECODE=1 nice taskset -c 0,1 .venvs/py-rust023/bin/python -m pytest -q -p no:cacheprovider \
+    tests/test_shop26.py tests/test_shop21.py tests/test_shop25.py tests/test_shop07_ao.py
+```
+
+`notes/minimum_tests.md` item 1 says "on the Mac" with the machine's cores. The Mac belongs to shop25 and the Linux box
+runs shop25's units, so the run uses two Linux cores; this deviation gets its own log row with the command and its
+result. The tests cover:
 - the estimator: seed vectors, determinism under a hidden deck shuffle, R's own seeding unchanged,
   `scores_in_order` against `scores`, the neutral snapshot, and Card Sharp's stale history;
-- the resolver: right neighbour, leftmost, self-copy, chain, loop and idle;
+- the resolver: right neighbour, leftmost, self-copy, chain, loop and idle; on all 24 orders of {Brainstorm,
+  Blueprint, Brainstorm, Joker}, orders with the same resolved number of Joker copies score the same in the engine
+  and more copies score more;
 - the protected list and its digest, and `COMPAT` against the engine source;
 - AO2 equal to AO without a copier;
 - the owner's boards:
@@ -333,19 +399,29 @@ so this deviation gets its own log row. The tests cover:
   - Blueprint stays on Acrobat;
   - a Blueprint copying Mail-In Rebate keeps the live order;
   - an Ante 1 copier board uses the live order as its baseline;
-- terminal `protect_live` (no scoring), the face-down guard, and ties and failures keeping the baseline;
+- terminal `protect_live` (zero scorer calls, counted), the face-down guard, and ties and failures keeping the
+  baseline;
 - K's paths: a free slot, a full board selling only score jokers, a Negative copier, no sale candidate, Credit Card
   debt, the gates, mixed direct and sale ranking, partial and total scoring failure, and the `Kk` mask and lift;
 - the scan equal to plain AO on 3 deals (972012-972014);
 - real K games on 972018 (sale-funded Brainstorm) and 972025 (direct Brainstorm), arms AO2, KkAO2 and KfAO2:
   - prefix identity and the same trade in Kk and Kf;
   - engine-step and dollar accounting;
-  - label legality, sort ids and pair validity;
-  - the rebuild reproducing the saved observation, mask and table.
+  - label legality, sort ids and pair validity (`label_ok`), pre-trade fullness and the exit target;
+  - the rebuild reproducing the saved observation, mask and table;
+  - the rebuilt pre-sale state stepped through the sale reproducing the saved buy decision;
+  - the label bank's hash equal on an independent replay;
+- KkAO and KfAO on 972018 against AO26: `pairs`, `rank-order`, and a missing deal failing;
+- the checkers refusing missing evidence: a missing cell or K row (`pairs`), a missing control or wrong arm
+  (`control`);
+- the AO26 shadow fields on a held-copier board; the runner's Stage B deal ranges, sealed summary and code pins;
+- the readout statistics on synthetic data: t quantiles, CR1 SE and interval, the sizing output (no mean, the
+  df-29 power factor) and the G < 2 case.
 
 The smoke runs on 972000-972009 with all three lineages through AO26, then AO2, KkAO2 and KfAO2 on the smoke's union.
-It starts with `--expect` and reports worker-seconds per game, per estimator call and per recorder exit, and the
-recorder and merge bytes. One known scorer-firing fixture is chosen from a recorded snapshot before the smoke. No
+It starts with `--expect` on the committed file, runs `shop26_check.py validity`, `pairs`, `rank-order` and `control`
+on its outputs, restarts one cell into its own `--out` to exercise the resume checks, and reports worker-seconds per
+game, per estimator call and per recorder exit, and the recorder, side-file and merge bytes. One known scorer-firing fixture is chosen from a recorded snapshot before the smoke. No
 native clean-clone regression is needed, because neither `native/` nor the observation code changes.
 
 ## 11. Cost, disk and machines
@@ -398,3 +474,19 @@ fixture with shop22 section 6's comparison method, logged as an amendment first.
 | Sol B5 replay inputs, prefix chain, label pairs, blind reconciliation | sections 5, 6, 9 |
 | Opus SF3 (no tranche mean), SF4 (G reason), SF5 (label and resolver tests), SF6 (same trade, rank order, blinds), SF7 (nice, taskset), SF8 (round field), SF9 (face-down), SF10 (ablation by debuff) | sections 3, 4, 7, 9, 10 |
 | Sol should-fixes (seed evidence limits, facts labels, fixtures, budget, section 13 map) | sections 1, 2, 10, 11, 13 |
+
+Round 2 (`advisor/shop26_freeze_{sol,opus}_r2.md`; Sol DISAGREE with six must-fixes; Opus DISAGREE with one
+must-fix, the control check's final state, and six should-fixes). Both seats agree with the 54 protected keys.
+
+| Finding | Disposition |
+|---|---|
+| Sol M1 / Opus S5 expected identity and resume fail closed | section 8; `rust_shop_panel.main`, `identity`, `run_job`, `pin_manifest`; `shop26_expected_identity.py` (AO stack checked against the shop19 records); `shop26_stage_b.CODE_FILES`, `STAGE_B_DEALS` |
+| Sol M2 / Opus S2 guard first; shadow gate inputs | section 3 (guards, gate inputs); `decide_v2`, `ao2_exit`, the AO26 shadow block |
+| Sol M3 / Opus S3 K boundary and visible pre-flight faults | section 4; `copier_trade_rule` (`PATH_REFUSALS`, `play`, `HalfSwap`, `Tracker` removal trace) |
+| Sol M4 / Opus M1 (control check, final state) controls and sealed outputs | sections 7 (sealed outputs), 9 (`control`); `shop26_stage_b.sealed_summary` |
+| Sol M5 / Opus SF6 checks bound to complete sets | sections 5, 9; `shop26_check.py` rewritten (`pairs`, `validity`, `rank-order`) |
+| Sol M6 label pairs, chosen-sale transition, bank hash | sections 5, 6, 10; `label_ok`, `Rebuilt.step(scripted=True)`, the 972018 transition test, the bank replay test |
+| Opus S4 readout code before step 4 | section 7; `scripts/shop26_readout.py` with a synthetic-data test |
+| Opus S6, S7; Sol S2 wording and digest | sections 1, 3, 7; `config_v2` compact JSON |
+| Sol S1 fixtures | section 10 (engine-scored chain and loop, zero scorer calls, KkAO and KfAO on 972018) |
+| Sol S3 test record; Sol S4 runner diagnostics | sections 8, 10; the sealed summary prints per-lineage deal counts and ranges |

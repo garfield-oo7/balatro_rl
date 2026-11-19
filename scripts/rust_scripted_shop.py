@@ -1542,6 +1542,7 @@ def _play_seed(env, model, ctrl: ShopController, seed: int, events: list | None 
                 table = rw.action_table
                 snap = rs3.snapshot_of(rw.cache)
                 a = jor.next_round_index(table, env.action_masks())
+        k_exit = False
         if ctrl.s26 and decision is None and snap is not None and int(a) < len(table) \
                 and int(table[int(a)].action_type) == NEXT_ROUND and s26.in_scope(phase, snap.d):   # shop26, before AO
 
@@ -1553,6 +1554,7 @@ def _play_seed(env, model, ctrl: ShopController, seed: int, events: list | None 
                 ctrl.record_action(s, phase, fa_k, "K")
                 _st[0] += 1
             x26 = s26.at_exit(env, rw, ctrl, seed, steps, obs, mask, table, snap, phase, k_step)
+            k_exit = x26.fired
             steps += x26.steps
             if trace is not None and x26.steps:
                 trace += [(None, sa, h) for sa, h in (ctrl.k_tracker.trace_last or [])]
@@ -1638,9 +1640,26 @@ def _play_seed(env, model, ctrl: ShopController, seed: int, events: list | None 
         rr_watch = ctrl.rr and fa is not None and ctrl.rr_tracker.watching()
         if rr_watch:                                     # shop25: the same retention tracking for RR's buys
             ctrl.rr_tracker.before_step(phase, fa, rw.cache.game, len(ctrl.visits), steps, ohr.blinds_done(env))
+        if k_exit:                                       # shop26: the order K's ranking must equal (rank-order check)
+            krow = ctrl.k_tracker.log[-1]                # and the bought copier's target as the blind starts (M6)
+            ex_jk = rs3.snapshot_of(rw.cache).d["areas"]["jokers"]
+            ex_sids, ex_keys = [int(c["sort_id"]) for c in ex_jk], [str(c["center"]) for c in ex_jk]
+            krow["exit_order"] = " ".join(map(str, ex_sids))
+            if krow.get("buy_sid") not in ("", None) and int(krow["buy_sid"]) in ex_sids:
+                t = jor.assignment(ex_keys, ex_sids).get(int(krow["buy_sid"]))
+                krow["exit_target_sid"] = "-" if t is None else t
+                krow["exit_target_key"] = "-" if t is None else ex_keys[ex_sids.index(t)]
+        k_watch = ctrl.k and ctrl.k_tracker.bought is not None and ctrl.k_tracker.removed is None
+        if k_watch:                                      # shop26: the first transition that removes K's copier
+            ctrl.k_tracker.before_step([int(j.sort_id) for j in rw.cache.game.jokers], phase, steps, fa)
         obs, _, term, trunc, info = env.step(int(a))
+        if k_watch:
+            ctrl.k_tracker.after_step([int(j.sort_id) for j in rw.cache.game.jokers], bool(term or trunc))
         if ctrl.s26:                                     # shop26: the prefix chain the K-vs-baseline check compares
             ctrl.g26.chain_step(int(a), rw.cache.game.state_hash())
+            ctrl.g26.end = {"s26_terminated": int(bool(term)), "s26_truncated": int(bool(trunc)),
+                            "s26_inner_steps": int(rw.env._inner._step_count),                  # noqa: SLF001
+                            "s26_final_hash": rw.cache.game.state_hash(), "s26_chain_end": ctrl.g26.chain}
         if rao_watch:
             ctrl.rao_tracker.after_step(rw.cache.game, rw._phase(), len(ctrl.visits), steps, ohr.blinds_done(env))  # noqa: SLF001
         if rb_watch:

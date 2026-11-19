@@ -244,11 +244,34 @@ def test_ante1_copier_board_baseline_is_live(exits):
 
 def test_protect_live_is_terminal(exits):
     d = _with(_late(exits), ["j_joker", "j_blueprint", "j_mail"])
+    calls = []
 
     def never(nd, orders):
+        calls.append(len(orders))
         raise AssertionError("protect_live must not score candidates")
     dec = jor.decide_v2(d, scorer=never)
-    assert dec.row["protect_live"] == 1 and dec.row["chosen"] == "live"
+    assert calls == [] and dec.row["protect_live"] == 1 and dec.row["chosen"] == "live"
+    assert dec.row["status"] == "protect_live" and dec.order == [int(c["sort_id"]) for c in d["areas"]["jokers"]]
+
+
+def test_resolver_chain_and_loop_match_engine_scoring(exits):
+    """Sol r2 S1: on every order of {Brainstorm, Blueprint, Brainstorm, Joker} (chains and loops), orders the resolver
+    gives the same number of Joker copies score the same in the engine, and more copies score more."""
+    import itertools
+    d = _with(_late(exits), ["j_brainstorm", "j_blueprint", "j_brainstorm", "j_joker"])
+    jk = d["areas"]["jokers"]
+    joker = next(int(c["sort_id"]) for c in jk if c["center"] == "j_joker")
+    est, nd = rao.Estimator.from_state(d), rao.neutral(d)
+    by_n: dict[int, list] = {}
+    for perm in itertools.permutations(jk):
+        keys, sids = [c["center"] for c in perm], [int(c["sort_id"]) for c in perm]
+        n = sum(1 for t in jor.assignment(keys, sids).values() if t == joker)
+        by_n.setdefault(n, []).append(np.asarray(est.scores_in_order(nd, list(perm)), dtype=float))
+    assert sorted(by_n) == [0, 1, 2, 3], sorted(by_n)
+    for n, ss in by_n.items():
+        assert all(np.array_equal(x, ss[0]) for x in ss), n
+    means = [float(np.mean(by_n[n][0])) for n in sorted(by_n)]
+    assert all(a < b for a, b in zip(means, means[1:])), means
 
 
 def test_face_down_guard(exits):
@@ -397,7 +420,18 @@ def test_scan_equals_plain_ao(model_flags):
 
 @pytest.fixture(scope="module")
 def k_games(model_flags):
-    return {(arm, deal): _play(model_flags, arm, deal)[0] for deal in K_DEALS for arm in ("AO2", "KkAO2", "KfAO2")}
+    out = {(arm, deal): _play(model_flags, arm, deal)[0] for deal in K_DEALS for arm in ("AO2", "KkAO2", "KfAO2")}
+    out.update({(arm, 972018): _play(model_flags, arm, 972018)[0] for arm in ("AO26", "KkAO", "KfAO")})   # Sol r2 S1
+    return out
+
+
+def _cell(row, arm, agent=AGENT):
+    """A runner result cell built from play_seed rows (streams split out as run_job does)."""
+    rows = row if isinstance(row, list) else [row]
+    streams = ("s26_exits", "ao2_log", "k_log", "ao_log", "s26_side")      # run_job pops the side record too
+    return {"agent": agent, "arm": arm, "identity": {}, "rows": [{k: v for k, v in r.items() if k not in streams}
+                                                                 for r in rows],
+            **{k: [x for r in rows for x in r.get(k, [])] for k in streams if k != "s26_side"}}
 
 
 def _first(row):
@@ -438,14 +472,154 @@ def test_k_labels_valid_and_rebuilt(k_games, model_flags):
                 assert t == kr.SELL_JOKER and int(d["areas"]["jokers"][e]["sort_id"]) == int(k["sell_sid"])
             else:
                 assert t == kr.BUY and int(d["areas"]["shop_jokers"][e]["sort_id"]) == int(k["buy_sid"])
+            assert s26.label_ok(lab)
             rb = s26.Rebuilt(flags, d, lab["rebuild"])          # the probe tool's route restores the decision
             assert s26.obs_sha(rb.obs) == lab["obs_sha"]
             assert np.flatnonzero(rb.mask()).tolist() == lab["mask_true"]
             assert s26.table_rows(rb.table()) == [tuple(x) if isinstance(x, list) else x for x in lab["table"]]
-        assert row["s26_side"]["labels"] == k_games[("KkAO2", deal)]["s26_side"]["labels"]
+        assert k["pre_full"] == int(kinds == ("sale", "buy")) and k["exit_order"]
+        assert str(k["exit_target_sid"]) != "" and k["exit_target_key"] != ""
+
+
+def _bank(labels):
+    """The bank hash of a game's valid labels: what fitting reads (Sol r2 M6)."""
+    import json
+    rows = [(lab["kind"], lab["row"], lab["obs_sha"], lab["mask_true"], json.dumps(lab["table"]))
+            for lab in labels if lab["pair_valid"] == 1]
+    return hashlib.sha256(json.dumps(rows).encode()).hexdigest()
+
+
+def test_label_bank_replays_independently(k_games, model_flags):
+    """An independent replay of the Kk game gives the same valid label bank (hash), not the same object."""
+    again, _ = _play(model_flags, "KkAO2", 972018)
+    assert again is not k_games[("KkAO2", 972018)]
+    assert _bank(again["s26_side"]["labels"]) == _bank(k_games[("KkAO2", 972018)]["s26_side"]["labels"])
+
+
+def test_rebuilt_sale_steps_to_the_saved_buy_boundary(k_games, model_flags):
+    """Sol r2 M6: the rebuilt pre-sale state, stepped through K's sale as a scripted step, reaches the saved buy
+    decision: its observation, mask, ordered table and counters (cap +1, base steps +1, agent steps unchanged)."""
+    import shop26_stage_b as s26
+    _, flags = model_flags
+    sale, buy = k_games[("KkAO2", 972018)]["s26_side"]["labels"]
+    rb = s26.Rebuilt(flags, sale["d"], sale["rebuild"])
+    c0 = rb.counters()
+    rb.step(sale["row"], scripted=True)
+    assert s26.obs_sha(rb.obs) == buy["obs_sha"]
+    assert np.flatnonzero(rb.mask()).tolist() == buy["mask_true"]
+    assert s26.table_rows(rb.table()) == [tuple(x) if isinstance(x, list) else x for x in buy["table"]]
+    c1 = rb.counters()
+    assert c1 == {"max_steps": c0["max_steps"] + 1, "step_count": c0["step_count"] + 1, "agent_steps": c0["agent_steps"]}
+    assert c1 == {k: buy["rebuild"][k] for k in ("max_steps", "step_count", "agent_steps")}
+
+
+def test_ao_family_k_arms_on_972018(k_games):
+    """Sol r2 S1: KkAO and KfAO pass the prefix, same-trade and rank-order checks against AO26 on 972018."""
+    import shop26_check as c26
+    data = {"base": {"results": [_cell(k_games[("AO26", 972018)], "AO26")]},
+            "kk": {"results": [_cell(k_games[("KkAO", 972018)], "KkAO")]},
+            "kf": {"results": [_cell(k_games[("KfAO", 972018)], "KfAO")]}}
+    real = c26.load
+    c26.load = data.__getitem__
+    try:
+        assert c26.pairs("AO", "base", "kk", "kf", {AGENT: [972018]}).fails == 0
+        assert c26.rank_order("kk").fails == 0 and c26.rank_order("kf").fails == 0
+        assert c26.pairs("AO", "base", "kk", "kf", {AGENT: [972018, 972019]}).fails > 0     # a missing deal fails
+    finally:
+        c26.load = real
+    assert k_games[("KkAO", 972018)]["k_traded"] == 1
 
 
 def test_kk_masks_the_bought_copier(k_games):
     kk, kf = k_games[("KkAO2", 972025)], k_games[("KfAO2", 972025)]
     assert kk["kk_lifts"] == 0 and kf["kk_masked_steps"] == 0
     assert kk["kk_masked_steps"] > 0 or kk["k_copier_removed"] == 1
+
+
+def test_k_checks_refuse_missing_evidence(k_games):
+    """Sol r2 M4-M5: the AO2-family pairs check passes on the real games and fails on a missing cell, a missing K row
+    or a control absent from one side."""
+    import shop26_check as c26
+    deals = sorted(K_DEALS)
+    data = {"base": {"results": [_cell([k_games[("AO2", d)] for d in deals], "AO2")]},
+            "kk": {"results": [_cell([k_games[("KkAO2", d)] for d in deals], "KkAO2")]},
+            "kf": {"results": [_cell([k_games[("KfAO2", d)] for d in deals], "KfAO2")]},
+            "kf_nok": {"results": [dict(_cell([k_games[("KfAO2", d)] for d in deals], "KfAO2"), k_log=[])]},
+            "none": {"results": []}}
+    real = c26.load
+    c26.load = data.__getitem__
+    try:
+        assert c26.pairs("AO2", "base", "kk", "kf", {AGENT: deals}).fails == 0
+        assert c26.pairs("AO2", "base", "kk", "kf_nok", {AGENT: deals}).fails > 0
+        assert c26.pairs("AO2", "base", "kk", "none", {AGENT: deals}).fails > 0
+        assert c26.rank_order("kk").fails == 0
+    finally:
+        c26.load = real
+
+
+def test_control_check_requires_every_control(model_flags):
+    import shop26_check as c26
+    games = {arm: _play(model_flags, arm, 972012)[0] for arm in ("AO26", "AO2")}
+    assert games["AO26"]["s26_copier_held_any"] == 0 and games["AO2"]["ao2_firings"] == 0
+    data = {"a": {"results": [_cell(games["AO26"], "AO26")]}, "b": {"results": [_cell(games["AO2"], "AO2")]},
+            "wrong": {"results": [_cell(games["AO2"], "AO26")]}}
+    real = c26.load
+    c26.load = data.__getitem__
+    try:
+        assert c26.control("a", "b", {AGENT: [972012]}).fails == 0
+        assert c26.control("a", "b", {AGENT: [972012, 972013]}).fails > 0          # a control missing on both sides
+        assert c26.control("a", "wrong", {AGENT: [972012]}).fails > 0              # wrong arm
+    finally:
+        c26.load = real
+
+
+def test_scan_shadow_fields(exits):
+    """Sol r2 M2: the AO26 shadow on held-copier boards: a scored board, an excluded board (still idle-counted), and a
+    hidden Ante 2 board (no idle count). AO-relative and live-relative changes are separate fields."""
+    import shop26_stage_b as s26
+    d = _with(_late(exits), ["j_blueprint", "j_joker", "j_cavendish"])
+    f = s26.shadow_fields(d)
+    assert f["n_copiers"] == 1 and f["ao2_status"] in ("changed", "margin_refused", "baseline_best", "single_candidate")
+    assert f["ao2_idle_ao"] != "" and f["ao2_vs_ao"] in (0, 1) and f["ao2_vs_live"] in (0, 1)
+    x = _with(_late(exits), ["j_blueprint", "j_ceremonial", "j_joker"])          # Ceremonial Dagger: AO excludes
+    f = s26.shadow_fields(x)
+    assert f["ao2_status"] == "excluded_dagger" and f["ao2_idle_ao"] != "" and f["ao2_vs_ao"] == 0
+    h = _with(_late(exits), ["j_cavendish", "j_blueprint", "j_joker"])
+    h["areas"]["jokers"][2]["facing"] = "back"
+    h["round_resets"] = dict(h["round_resets"], ante=2)
+    f = s26.shadow_fields(h)
+    assert f["ao2_status"] == "hidden" and f["ao2_idle_ao"] == "" and f["ao2_vs_ao"] == 0
+
+
+def test_runner_stage_b_gates():
+    import shop26_stage_b as s26
+    s26.check_stage_b_deal(922000)
+    s26.check_stage_b_deal(972029)
+    for bad in (921999, 930000, 972030, 973000):
+        with pytest.raises(SystemExit):
+            s26.check_stage_b_deal(bad)
+    cell = {"agent": AGENT, "arm": "KkAO2", "rows": [{"seed": 922000, "blinds": 7, "won": 0, "s26_first_eligible_step": 3,
+                                                      "s26_stratum": "blueprint", "ao2_firings": 1, "masked_taken": 0,
+                                                      "dead_end": 0}], "k_log": [{"outcome": "trade"}]}
+    out = s26.sealed_summary(cell)
+    assert out["eligible"] == 1 and out["k_trades"] == 1
+    assert not {"blinds", "won", "mean_blinds", "win_rate"} & set(out) and "7" not in str(out.get("strata"))
+    pins = s26.code_pins()
+    assert set(pins) == set(s26.CODE_FILES) and all(len(v) == 64 for v in pins.values())
+
+
+# ------------------------------------------------------------------------------------------------ readout (synthetic)
+def test_readout_statistics_on_synthetic_data():
+    """Opus r2 S4: the frozen readout's t quantile, CR1 SE, sizing output and G < 2 case on known values."""
+    import shop26_readout as ro
+    assert abs(ro.t_quantile(0.975, 10) - 2.228139) < 1e-5 and abs(ro.t_quantile(0.975, 1) - 12.7062) < 1e-3
+    d, cl = [1.0, 2.0, 3.0, 4.0, 0.0, -1.0], [1, 1, 2, 2, 3, 3]
+    c = ro.cr1(d, cl)
+    assert c["N"] == 6 and c["G"] == 3 and abs(c["se"] - 1.1547005383792515) < 1e-12
+    assert abs(c["lo"] - (1.5 - ro.t_quantile(0.975, 2) * c["se"])) < 1e-9
+    s = ro.sizing(d, cl, 30)
+    assert "mean" not in s and abs(s["se_full"] - c["se"] * (3 / 30) ** 0.5) < 1e-12
+    assert abs(s["mde80"] / s["se_full"] - 2.8987) < 2e-3          # df 29, two-sided 0.05, 80% power
+    assert ro.sizing([1.0, 2.0], [7, 7], 30)["mde80"].startswith("unavailable")
+    assert ro.cr1([1.0, 2.0], [7, 7])["lo"] is None                  # G < 2: no interval
+    assert ro.control_key("shop13c_s1+ov2", 922000) == hashlib.sha256(b"shop26-control|shop13c_s1|922000").hexdigest()

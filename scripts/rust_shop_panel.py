@@ -258,7 +258,9 @@ def identity(model_path: str, flags: dict, arm: str = "A") -> dict:
         import joker_order_rule as jor
         import shop26_stage_b as s26
         out["s26"] = {"recorder": s26.config(), **({"ao2": jor.config_v2()} if rss.ARMS[arm].get("ao2") else {}),
-                      **({"k": kr.config(rss.ARMS[arm]["k"], rss.ARMS[arm]["kfam"])} if rss.ARMS[arm].get("k") else {})}
+                      **({"k": kr.config(rss.ARMS[arm]["k"], rss.ARMS[arm]["kfam"])} if rss.ARMS[arm].get("k") else {}),
+                      "thresholds": asdict(rss.ARM_THRESHOLDS[arm] if rss.ARMS[arm]["scripted"] else rss.THRESHOLDS),
+                      "code": s26.code_pins(), "deps": s26.dep_versions()}        # Sol r2 M1: bound to the expectation
     return out
 
 
@@ -304,6 +306,8 @@ def run_job(job: tuple, ckpt: str | None = None, tag: str = "", offer_log: bool 
                 if line.strip():
                     d = json.loads(line)
                     if d.get("thresholds") == th and d.get("identity") == ident:
+                        if rss.ARMS[arm].get("s26") and d["row"]["seed"] in done:      # Sol r2 M1: one line per deal
+                            raise SystemExit(f"{path}: deal {d['row']['seed']} cached twice; use a new --out")
                         if offer_log and "offers" not in d:
                             raise SystemExit(f"{path}: cached games without the offer log; use a new --out")
                         if any(k not in d for k in arm_streams(arm, flags)):
@@ -317,8 +321,17 @@ def run_job(job: tuple, ckpt: str | None = None, tag: str = "", offer_log: bool 
         if stray:
             raise SystemExit(f"{path}: cached games {stray[:5]} outside this cell's deal list; use a new --out")
         for sd in [x for x, g in done.items() if g["row"].get("s26_exits_n", 0)]:
-            if side_dir is None or not (side_dir / f"{sd}.json.gz").exists():
+            f = None if side_dir is None else side_dir / f"{sd}.json.gz"
+            if f is None or not f.exists():
                 del done[sd]                              # replayed: identical by its seed
+                continue
+            import gzip
+            try:                                          # Sol r2 M1: readable, this deal and arm, one snapshot per row
+                side = json.loads(gzip.open(f, "rt").read())
+            except (OSError, EOFError, ValueError) as e:
+                raise SystemExit(f"{f}: unreadable side record ({e}); use a new --out")
+            if (side.get("deal"), side.get("arm"), len(side.get("snapshots", []))) != (sd, arm, done[sd]["row"]["s26_exits_n"]):
+                raise SystemExit(f"{f}: side record does not match the cached game (deal, arm, snapshot count)")
     model = MaskablePPO.load(str(ROOT / model_path), device="cpu")
     from blind_recorder import BlindRecorder
     base_env = make_env(**flags)
@@ -664,10 +677,19 @@ def main() -> None:
                    "deals in file order (replaces --seeds and --seed-offset); the --out manifest pins it")
     args = p.parse_args()
     lists = read_deal_list(args.deal_list, args.agents) if args.deal_list else None
+    import rust_scripted_shop as rss
+    s26_run = bool(lists) or any(rss.ARMS[a].get("s26") for a in args.arms)
+    if s26_run:                                        # shop26 (Sol r2 M1): fail closed before any game
+        import shop26_stage_b as s26
+        if not (args.out and args.expect and lists):
+            raise SystemExit("shop26: a Stage B run needs --out, --expect and --deal-list")
+        if args.record or args.record_from:
+            raise SystemExit("shop26: Stage B rows are exported by the Stage B readout, not --record")
+        for deal in {x for v in lists.values() for x in v}:
+            s26.check_stage_b_deal(deal)
     if args.aov_production:                            # shop19: read by voucher_rule.check_deal in every worker
         import voucher_rule as vr
         os.environ[vr.PRODUCTION_ENV] = "1"
-    import rust_scripted_shop as rss
     if args.shop20_production:                         # shop20: read by rss.check_shop20_deal in every worker
         lo, hi = rss.SHOP20_RESERVED
         if set(args.arms) - set(rss.SHOP20_ARMS) or not (lo <= args.seed_offset and args.seed_offset + args.seeds - 1 <= hi):
@@ -731,6 +753,12 @@ def main() -> None:
         head = ({"seed_offset": None, "n": sum(len(v) for v in lists.values()),
                  "deal_list_sha256": deal_list_sha(lists)} if lists else {"seed_offset": args.seed_offset, "n": args.seeds})
         json.dump({"thresholds": th, **head, "results": results}, open(Path(args.out) / "results.json", "w"))
+    if s26_run:                                        # shop26 (Sol r2 M4, S4): sealed, counts and deal ranges only
+        print(f"thresholds {th}; deal list {args.deal_list} " +
+              ", ".join(f"{a} {len(v)} deals {min(v)}..{max(v)}" for a, v in lists.items()))
+        for res in results:
+            print(json.dumps(s26.sealed_summary(res)))
+        return
     print(f"thresholds {th}; seeds {args.seed_offset}..{args.seed_offset + args.seeds - 1}")
     for res in results:
         s = summarize(res)
@@ -780,12 +808,17 @@ def pin_manifest(out: Path, args, lists: dict | None) -> None:
                                                       .encode()).hexdigest()
     if getattr(args, "expect", None):                   # shop26 B1: the committed expected identities
         exp = json.loads(Path(args.expect).read_text())["identities"]
-        bad = sorted(k for k, v in idents.items() if exp.get(k) != v)
+        bad = sorted(k for k, v in idents.items() if k not in exp or exp[k] != v)
         if bad:
             raise SystemExit(f"--expect {args.expect}: identities differ for {bad}")
-    man = {"deals": {"list_sha256": deal_list_sha(lists)} if lists else {"offset": args.seed_offset, "n": args.seeds},
+    if lists:                                           # Sol r2 M1: the supplied file's bytes, besides the parsed lists
+        file_sha = hashlib.sha256(Path(args.deal_list).read_bytes()).hexdigest()
+    man = {"deals": {"list_sha256": deal_list_sha(lists), "file_sha256": file_sha} if lists
+           else {"offset": args.seed_offset, "n": args.seeds},
            "agents": list(args.agents), "arms": list(args.arms), "identities": idents, "git": git,
            "git_dirty": bool(dirty)}
+    if lists and dirty:                                 # shop26: a Stage B game runs committed code only
+        raise SystemExit(f"shop26: the checkout has uncommitted changes to tracked files:\n{dirty}")
     path = out / "manifest.json"
     if path.exists():
         old = json.loads(path.read_text())

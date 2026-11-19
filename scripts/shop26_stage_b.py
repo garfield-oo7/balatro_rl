@@ -28,8 +28,9 @@ ANTES = (1, 2, 3, 4, 5, 6, 7, 8)
 EXIT_COLUMNS = ("seed", "step", "visit", "ante", "round", "dollars", "n_jokers", "slots", "free_slots", "held_copiers",
                 "offered", "offer_keys", "offer_sids", "offer_costs", "offer_paths", "offer_reasons", "offer_sales",
                 "gate", "k_eligible", "eligible_keys", "first_eligible", "agent_steps", "obs_sha", "mask_sha",
-                "table_sha", "state_hash", "table_rng_sha", "prefix_chain", "blinds_done", "budget", "ao2_chosen", "ao2_changed", "ao2_idle_ao", "ao2_idle_chosen",
-                "ao2_unsupported", "ao2_n_cands", "seconds")
+                "table_sha", "state_hash", "table_rng_sha", "prefix_chain", "blinds_done", "budget", "n_copiers", "ao2_status",
+                "ao2_chosen", "ao2_vs_ao", "ao2_vs_live", "ao2_idle_ao", "ao2_idle_chosen", "ao2_unsupported", "ao2_n_cands",
+                "ao2_lb", "seconds")
 
 
 def config() -> dict[str, Any]:
@@ -38,6 +39,55 @@ def config() -> dict[str, Any]:
             "snapshots": "pre-exit snapshot at every recorded exit", "labels": "Kk arms: before each K step"}
     body["digest"] = hashlib.sha256(repr(sorted(body.items())).encode()).hexdigest()
     return body
+
+
+#: the project files a Stage B game runs (Sol r2 M1): their sha256s enter every s26 identity, so a cached game or an
+#: expected identity from other code is refused
+CODE_FILES = ("balatro_wrappers.py", "blind_recorder.py", "compat_env.py", "copier_trade_rule.py", "crash_capture.py",
+              "evaluate.py", "fading_ban_rule.py", "hand_combos.py", "joker_order_rule.py", "lookahead_hand_rule.py",
+              "obs_compat.py", "obs_exposure.py", "obs_version.py", "owner_habits_rule.py", "public_view.py",
+              "reevaluate.py", "replacement_rule.py", "rust_rng.py", "rust_score.py", "rust_scripted_shop.py",
+              "rust_shop_panel.py", "rust_shop_state.py", "rust_view.py", "shop26_stage_b.py", "shop_search_rule.py",
+              "voucher_rule.py")
+#: the deals a Stage B cell may play (stageB_prereg.md section 7): the Stage B blocks and the smoke / fixture deals
+STAGE_B_DEALS = ((922000, 929999), (972000, 972029))
+
+
+def check_stage_b_deal(deal: int) -> None:
+    if not any(lo <= deal <= hi for lo, hi in STAGE_B_DEALS):
+        raise SystemExit(f"shop26: deal {deal} is outside the Stage B blocks {STAGE_B_DEALS}")
+
+
+def sealed_summary(res: dict) -> dict[str, Any]:
+    """What the runner prints for a shop26 cell (Sol r2 M4): counts only, no outcome (no blinds, wins or means)."""
+    rows = res["rows"]
+    strata: dict[str, int] = {}
+    for x in rows:
+        if int(x.get("s26_first_eligible_step", -1)) >= 0:
+            strata[x["s26_stratum"]] = strata.get(x["s26_stratum"], 0) + 1
+    k = [x for x in res.get("k_log", [])]
+    return {"agent": res["agent"], "arm": res["arm"], "games": len(rows),
+            "deals": f"{min(int(x['seed']) for x in rows)}..{max(int(x['seed']) for x in rows)}" if rows else "",
+            "eligible": sum(strata.values()), "strata": dict(sorted(strata.items())),
+            "k_fired": len(k), "k_trades": sum(1 for x in k if x.get("outcome") == "trade"),
+            "ao2_firings": sum(int(x.get("ao2_firings", 0)) for x in rows),
+            "masked_taken": sum(int(x.get("masked_taken", 0)) for x in rows),
+            "dead_end": sum(int(x.get("dead_end", 0)) for x in rows)}
+
+
+DEPS = ("jackdaw", "torch", "numpy", "stable-baselines3", "sb3-contrib", "gymnasium")
+
+
+def code_pins() -> dict[str, str]:
+    from pathlib import Path
+    here = Path(__file__).resolve().parent
+    return {f: hashlib.sha256((here / f).read_bytes()).hexdigest() for f in CODE_FILES}
+
+
+def dep_versions() -> dict[str, str]:
+    import importlib.metadata as md
+    import platform
+    return {"python": platform.python_version(), **{p: md.version(p) for p in DEPS}}
 
 
 def in_scope(phase: str, d: dict[str, Any]) -> bool:
@@ -88,6 +138,7 @@ class Game26:
     k_steps: int = 0
     labels_illegal: int = 0
     chain: str = ""                      # running sha256 over (agent action, state hash after) of every agent step
+    end: dict = field(default_factory=dict)   # terminal/truncation flags, inner step count, final hash, chain
 
     def chain_step(self, action: int, state_hash) -> None:
         self.chain = hashlib.sha256(f"{self.chain}|{action}|{state_hash}".encode()).hexdigest()
@@ -96,7 +147,8 @@ class Game26:
         return {"s26_copier_held_any": self.copier_held_any, "s26_first_eligible_step": self.first_eligible_step,
                 "s26_stratum": self.stratum, "s26_exits_n": len(self.exits), "ao2_firings": self.ao2_firings,
                 "ao2_changed": self.ao2_changed, "ao2_swaps": self.ao2_swaps, "ao2_unsupported": self.ao2_unsupported,
-                "k_rule_steps": self.k_steps, "k_labels": len(self.labels), "k_labels_illegal": self.labels_illegal}
+                "k_rule_steps": self.k_steps, "k_labels": len(self.labels), "k_labels_illegal": self.labels_illegal,
+                **self.end}
 
     def side(self, seed: int) -> dict[str, Any]:
         return {"deal": seed, "arm": self.arm, "snapshots": self.snapshots, "labels": self.labels}
@@ -110,6 +162,7 @@ def stratum_of(keys: list[str]) -> str:
 @dataclass
 class ExitResult:
     steps: int = 0                       # scripted steps taken here (K's trade)
+    fired: bool = False                  # K fired at this exit (traded or not)
 
 
 def at_exit(env, rw, ctrl, seed: int, step: int, obs, mask, table, snap, phase: str, on_step) -> ExitResult:
@@ -150,12 +203,8 @@ def at_exit(env, rw, ctrl, seed: int, step: int, obs, mask, table, snap, phase: 
                state_hash=rw.cache.game.state_hash(), table_rng_sha=_sha(repr(inner._np_rng.bit_generator.state)),   # noqa: SLF001
                prefix_chain=g26.chain, blinds_done=ohr.blinds_done(env),
                budget=int(inner._inner._max_steps) - int(inner._inner._step_count))                   # noqa: SLF001
-    if ctrl.arm == "AO26" and held:              # the scan: AO2's decision in shadow on the AO arm's board (idle counts)
-        dec = jor.decide_v2(d)
-        if dec.kind == "copier":
-            row.update(ao2_chosen=dec.row["chosen"], ao2_changed=int(dec.order != [int(c["sort_id"]) for c in jk]),
-                       ao2_idle_ao=dec.row["idle_ao"], ao2_idle_chosen=dec.row["idle_chosen"],
-                       ao2_unsupported=dec.row["unsupported"], ao2_n_cands=dec.row["n_cands_protected"])
+    if ctrl.arm == "AO26" and held:              # the scan: AO2's decision in shadow on the AO arm's board (gate inputs)
+        row.update(shadow_fields(d))
     g26.snapshots.append({"step": step, "d": copy.deepcopy(d), "rebuild": rebuild_state(rw)})
     assert rss.isolation_state(rw) == iso, f"shop26 recorder changed the live game or a generator (seed {seed}, step {step})"
     row["seconds"] = round(time.perf_counter() - t0, 4)
@@ -183,13 +232,41 @@ def at_exit(env, rw, ctrl, seed: int, step: int, obs, mask, table, snap, phase: 
                 lab.update(direct=int(rec.trade.sale is None), copier_sid=rec.trade.sid, copier_key=rec.trade.key,
                            sold_sid=rec.trade.sale_sid, sold_key=rec.trade.sale_key)
         mine = [lab for lab in g26.labels if lab["step"] == step]
-        valid = rec.trade is not None and len(mine) == rec.steps and all(lab["kind"] for lab in mine)
+        valid = rec.trade is not None and len(mine) == rec.steps and all(label_ok(lab) for lab in mine) and \
+            [lab["kind"] for lab in mine] == (["buy"] if rec.trade.sale is None else ["sale", "buy"])
         for lab in mine:
             lab["pair_valid"] = int(valid)                  # a partial pair never enters fitting or coverage
         ctrl.k_tracker.add(rec)
-        res.steps = rec.steps
+        res.steps, res.fired = rec.steps, True
         g26.k_steps += rec.steps
     return res
+
+
+def label_ok(lab: dict[str, Any]) -> bool:
+    """A saved K label checked against its own saved boundary (Sol r2 M6): the row is in the saved mask, its table
+    kind is the label's kind, and its target in the saved board is the trade's sort id (the copier for a buy, the sold
+    joker for a sale). A direct trade gives one valid row; a sale-funded trade both rows or neither (the caller)."""
+    t, target, _ = lab["table"][lab["row"]]
+    if lab["row"] not in lab["mask_true"] or t != (kr.BUY if lab["kind"] == "buy" else kr.SELL_JOKER) or target is None:
+        return False
+    area = lab["d"]["areas"]["shop_jokers" if lab["kind"] == "buy" else "jokers"]
+    want = lab.get("copier_sid") if lab["kind"] == "buy" else lab.get("sold_sid")
+    return target < len(area) and want is not None and int(area[target]["sort_id"]) == int(want)
+
+
+def shadow_fields(d: dict[str, Any]) -> dict[str, Any]:
+    """AO2's decision in shadow on a board holding a copier (prereg section 3, gate inputs): every such board, excluded
+    and hidden ones included. `ao2_vs_ao` compares with AO's order on this board, `ao2_vs_live` with the live order."""
+    jk = d["areas"]["jokers"]
+    dec = jor.decide_v2(d)
+    r2 = dec.row
+    base = [int(x) for x in str(r2.get("sids_base", "")).split()]
+    return dict(ao2_status=r2.get("status", ""), ao2_chosen=r2["chosen"],
+                n_copiers=sum(1 for c in jk if c["center"] in jor.COPIERS),
+                ao2_vs_ao=int(dec.order != base), ao2_vs_live=int(dec.order != [int(c["sort_id"]) for c in jk]),
+                ao2_idle_ao=r2.get("idle_ao", ""), ao2_idle_chosen=r2.get("idle_chosen", ""),
+                ao2_unsupported=r2.get("unsupported", ""), ao2_n_cands=r2.get("n_cands_protected", ""),
+                ao2_lb=r2.get("lb", ""))
 
 
 def rebuild_state(rw) -> dict[str, Any]:
@@ -209,6 +286,10 @@ def ao2_exit(env, rw, ctrl, seed: int, step: int, snap) -> jor.Firing | None:
     gets AO's own firing (the same record as arm AO); Antes 1-2 non-copier boards get nothing."""
     d = snap.d
     jk = d["areas"]["jokers"]
+    if any(c.get("facing") == "back" for c in jk):    # the public-order guard first, as in decide_v2 and AO
+        if int(d["round_resets"]["ante"]) in jor.ANTES:
+            raise AssertionError(f"AO2: a joker is face down (seed {seed}, step {step})")
+        return None                                    # Antes 1-2: no rule fires on a hidden board
     board = [jor.classify(c, jor.board_ctx(d)) for c in jk]
     copier = any(j.key in jor.COPIERS for j in board) and not jor.noop_reason(board)
     if copier:
@@ -252,8 +333,10 @@ class Rebuilt:
         inner._state = state_                                                                # noqa: SLF001
         info = {"game": game, "state": state_, "shop_splits": splits, "observation": obs_, "action_mask": mask_}
         base._hand_memo = None                                                               # noqa: SLF001
-        base._action_table = base._enumerate_actions(_action_mask_to_game(mask_), info)      # noqa: SLF001
         base._np_rng.bit_generator.state = rb["table_rng"]                                   # noqa: SLF001
+        base._action_table = base._enumerate_actions(_action_mask_to_game(mask_), info)      # noqa: SLF001
+        assert base._np_rng.bit_generator.state == rb["table_rng"], \
+            "Rebuilt: enumeration moved the table generator"                                 # Sol r2 M6
         inner._max_steps, inner._step_count = rb["max_steps"], rb["step_count"]             # noqa: SLF001
         self.rw._agent_steps = rb["agent_steps"]                                             # noqa: SLF001
         obs = base._output(base._build_obs(obs_.to_game_observation()))                      # noqa: SLF001
@@ -278,7 +361,21 @@ class Rebuilt:
     def table(self) -> list:
         return list(self.rw.action_table)
 
-    def step(self, a: int):
+    def step(self, a: int, scripted: bool = False):
+        """One step. `scripted`: a rule's step (K's sale or buy, AO's swap) with the live game's semantics: the cap
+        is raised by one and the agent step counter does not move. Otherwise an agent step, as in a game."""
+        if not scripted:
+            self.obs, *_ = self.py.step(a)
+            return self.obs
         self.rw.env._inner._max_steps += 1                                                   # noqa: SLF001
-        self.obs, *_ = self.py.step(a)
+        prev, self.rw.scripted = self.rw.scripted, True
+        try:
+            self.obs, *_ = self.py.step(a)
+        finally:
+            self.rw.scripted = prev
         return self.obs
+
+    def counters(self) -> dict[str, int]:
+        inner = self.rw.env._inner                                                           # noqa: SLF001
+        return {"max_steps": int(inner._max_steps), "step_count": int(inner._step_count),   # noqa: SLF001
+                "agent_steps": int(self.rw._agent_steps)}                                    # noqa: SLF001

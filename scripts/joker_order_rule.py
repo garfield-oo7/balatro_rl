@@ -500,7 +500,7 @@ COMPAT = ('j_8_ball', 'j_abstract', 'j_acrobat', 'j_ancient', 'j_arrowhead', 'j_
           'j_triboulet', 'j_trio', 'j_trousers', 'j_vagabond', 'j_vampire', 'j_walkie_talkie', 'j_wee', 'j_wily',
           'j_wrathful_joker', 'j_yorick', 'j_zany')
 COMPAT_SHA256 = "ae32e47366e3dc9d73820f38656ac454feff6b12344edae625dbf9e7a8b34411"
-AO2_COLUMNS = ("seed", "step", "visit", "ante", "round", "n_jokers", "kind", "chosen", "protect_live", "unsupported",
+AO2_COLUMNS = ("seed", "step", "visit", "ante", "round", "n_jokers", "kind", "status", "chosen", "protect_live", "unsupported",
                "n_cands", "n_cands_protected", "mean_base", "mean_best", "lb", "swaps", "changed", "keys_live",
                "sids_live", "sids_base", "sids_chosen", "targets_live", "targets_base", "targets_chosen", "compat_targets",
                "contrib", "idle_ao", "idle_chosen", "seconds")
@@ -550,7 +550,7 @@ def idle_count(keys: list[str], sids: list[int]) -> int:
 def config_v2() -> dict[str, Any]:
     body = {"version": VERSION_2, "antes": list(ANTES_2), "phase": PHASE, "base": "AO VERSION 1 decision (Antes 1-2: "
             "live order)", "protected_classes": list(PROTECTED_CLASSES), "protected": "classes R/E/U/G keys in COMPAT",
-            "protected_sha256": hashlib.sha256(json.dumps(protected_keys()).encode()).hexdigest(),
+            "protected_sha256": hashlib.sha256(json.dumps(list(protected_keys()), separators=(",", ":")).encode()).hexdigest(),
             "compat_sha256": COMPAT_SHA256, "z": Z_2, "samples": 32,
             "candidates": "baseline, live, AO keys S,P,M,R best per joint assignment (lexicographic, None first)",
             "score": "replacement_rule.Estimator.from_state; scores_in_order on neutral(d)", "tie": "earlier candidate",
@@ -581,36 +581,42 @@ def decide_v2(d: dict[str, Any], scorer=None) -> Decision2:
     import replacement_rule as rr
     t0 = time.perf_counter()
     jk = list((d.get("areas") or {}).get("jokers") or [])
+    ante = int(d["round_resets"]["ante"])
+    row = {k: "" for k in AO2_COLUMNS}
+    row.update(ante=ante, round=int(d["game"]["round"]), n_jokers=len(jk))
+    if any(c.get("facing") == "back" for c in jk):     # AO's public-order guard, before anything reads the board
+        if ante in ANTES:
+            raise AssertionError("AO2: a joker is face down; the rule reads only public order")
+        live = [int(c["sort_id"]) for c in jk]
+        row.update(kind="hidden", status="hidden", chosen="live", unsupported="hidden",
+                   sids_live=" ".join(map(str, live)), sids_base=" ".join(map(str, live)),
+                   sids_chosen=" ".join(map(str, live)))
+        return Decision2(order=live, kind="hidden", row=row)
     ctx = board_ctx(d)
     board = [classify(c, ctx) for c in jk]
     sids = [j.sid for j in board]
     keys = [j.key for j in board]
-    ante = int(d["round_resets"]["ante"])
     reason = noop_reason(board)
     in_ao = ante in ANTES and not reason
     base_perm = target(board).perm if in_ao else tuple(range(len(board)))
     base = [sids[i] for i in base_perm]
     ao_sids = list(base)                                   # the order the AO arm plays on this board
-    row = {k: "" for k in AO2_COLUMNS}
-    row.update(ante=ante, round=int(d["game"]["round"]), n_jokers=len(board), keys_live=" ".join(keys),
-               sids_live=" ".join(map(str, sids)))
-    if reason or not any(k in COPIERS for k in keys):
-        row.update(kind="ao", chosen="baseline")
-        return Decision2(order=base, kind="ao", row=row)
+    row.update(keys_live=" ".join(keys), sids_live=" ".join(map(str, sids)), sids_base=" ".join(map(str, base)))
     key_of = dict(zip(sids, keys))
-    if any(c.get("facing") == "back" for c in jk):     # AO's public-order guard (shop09 blast decision 6)
-        if ante in ANTES:
-            raise AssertionError("AO2: a joker is face down; the rule reads only public order")
-        row.update(kind="copier", chosen="live", unsupported="hidden", sids_base=" ".join(map(str, base)),
-                   sids_chosen=" ".join(map(str, sids)))
-        return Decision2(order=list(sids), kind="copier", row=row)
+    if reason or not any(k in COPIERS for k in keys):
+        has = any(k in COPIERS for k in keys)
+        row.update(kind="ao", chosen="baseline", status=("excluded_" + reason) if (reason and has) else "no_copier",
+                   sids_chosen=" ".join(map(str, base)),
+                   **({"idle_ao": idle_count([key_of[s] for s in base], base),
+                       "idle_chosen": idle_count([key_of[s] for s in base], base)} if has else {}))
+        return Decision2(order=base, kind="ao", row=row)
     prot = set(protected_keys())
     live_a = assignment(keys, sids)
     base_a = assignment([key_of[s] for s in base], base)
     ao_text = _targets_text([key_of[s] for s in base], base)
     protect_live = any(t is not None and key_of[t] in prot and base_a.get(c) != t for c, t in live_a.items())
     if protect_live:                                   # plan 3.2: AO moves a copier off a protected live target
-        row.update(kind="copier", chosen="live", protect_live=1, sids_base=" ".join(map(str, base)),
+        row.update(kind="copier", chosen="live", protect_live=1, status="protect_live", sids_base=" ".join(map(str, base)),
                    targets_live=_targets_text(keys, sids), targets_base=ao_text, sids_chosen=" ".join(map(str, sids)),
                    targets_chosen=_targets_text(keys, sids),
                    idle_ao=idle_count([key_of[s] for s in base], base), idle_chosen=idle_count(keys, sids),
@@ -675,19 +681,32 @@ def decide_v2(d: dict[str, Any], scorer=None) -> Decision2:
                 chosen = cands[b]
                 row["chosen"] = "live" if cands[b] == list(sids) else f"candidate_{b}"
         if scorer is None:                       # logging only: copier ablation score difference (debuffed in place)
+            order_d = [by_sid[s] for s in chosen]
             try:
-                order_d = [by_sid[s] for s in chosen]
                 full = float(np.mean(est.scores_in_order(nd, order_d)))
-                contrib = []
-                for c in order_d:
-                    if str(c.get("center")) in COPIERS:
+            except Exception:                    # noqa: BLE001 (logging only)
+                full = None
+            contrib = []
+            for c in order_d:
+                if str(c.get("center")) in COPIERS:
+                    try:                         # a failed ablation is missing for that copier only
                         off = [dict(x, debuff=True) if x is c else x for x in order_d]
                         contrib.append(f"{c['sort_id']}:{full - float(np.mean(est.scores_in_order(nd, off))):.3f}")
-                row["contrib"] = " ".join(contrib)
-            except Exception as e:               # noqa: BLE001
-                row["contrib"] = f"fail:{type(e).__name__}"
+                    except Exception:            # noqa: BLE001
+                        contrib.append(f"{c['sort_id']}:missing")
+            row["contrib"] = " ".join(contrib)
     row["chosen"] = row["chosen"] or "baseline"
-    row.update(unsupported=unsupported, protect_live=0, sids_chosen=" ".join(map(str, chosen)),
+    if unsupported:
+        status = "unsupported"
+    elif len(cands) == 1:
+        status = "single_candidate"
+    elif row["chosen"] != "baseline":
+        status = "changed"
+    elif row.get("lb", "") != "":
+        status = "margin_refused"
+    else:
+        status = "baseline_best"
+    row.update(unsupported=unsupported, protect_live=0, status=status, sids_chosen=" ".join(map(str, chosen)),
                targets_chosen=_targets_text([key_of[s] for s in chosen], chosen),
                idle_ao=idle_count([key_of[s] for s in ao_sids], ao_sids),
                idle_chosen=idle_count([key_of[s] for s in chosen], chosen), seconds=round(time.perf_counter() - t0, 4))
