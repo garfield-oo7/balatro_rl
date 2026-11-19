@@ -254,12 +254,41 @@ def blind_chips_of(d: dict[str, Any]) -> float:
                                   "starting_params": d.get("starting_params")})
 
 
+STATE_SEED_TAG = "shop26"
+
+
+def state_seed(d: dict[str, Any]) -> int:
+    """shop26 draw seed from the game state alone (stageB_prereg.md section 2): the first 8 bytes, big-endian, of
+    sha256("shop26|<run.seed>|<game.round>"). Never Python's per-process `hash()`; no visit counter."""
+    key = hashlib.sha256(f"{STATE_SEED_TAG}|{d['run']['seed']}|{int(d['game']['round'])}".encode("utf-8")).digest()
+    return int.from_bytes(key[:8], "big")
+
+
+def neutral(d: dict[str, Any]) -> dict[str, Any]:
+    """shop26 neutral first-hand snapshot: a copy of `d` with every hand type's `played_this_round` at 0 (a fresh
+    round's hand-history field; Card Sharp reads it). `ShopBoard` resets `current_round` itself; nothing else changes."""
+    out = dict(d)
+    out["hands"] = {k: dict(h, played_this_round=0) for k, h in d["hands"].items()}
+    return out
+
+
 class Estimator:
     """R's board scorer for one firing: the current snapshot's public pool and draws, the board RNG seeds. `scores(base)`
     scores one base snapshot (the current one, or a pre-flight's post-trade dict). Raises on any failure; the caller
     classifies it."""
 
     def __init__(self, d: dict[str, Any], deal: int, visit: int, samples: int = CONFIG.samples) -> None:
+        self._setup(d, int(deal) * 100 + int(visit), samples)
+
+    @classmethod
+    def from_state(cls, d: dict[str, Any], samples: int = CONFIG.samples) -> "Estimator":
+        """shop26 (stageB_prereg.md section 2): the same estimator seeded from the game state alone (`state_seed`), so
+        the evaluation route and a training layer draw the same hands with no visit counter."""
+        est = cls.__new__(cls)
+        est._setup(d, state_seed(d), samples)
+        return est
+
+    def _setup(self, d: dict[str, Any], seed: int, samples: int) -> None:
         bad = invariant_failures(d)
         if bad:
             raise CurrentFail("current base: " + "; ".join(bad))
@@ -267,7 +296,6 @@ class Estimator:
         self.pad = pad_template(self.pool)
         if self.pad is None:
             raise CurrentFail("no non-Stone card for the pad template")
-        seed = int(deal) * 100 + int(visit)
         rng = np.random.default_rng(seed)
         self.max_size = min(len(self.pool), int(d["game"]["hand_size"]) + 6)
         self.draws = [rng.permutation(len(self.pool))[:self.max_size] for _ in range(samples)]
@@ -302,6 +330,17 @@ class Estimator:
         if bad:
             raise ScorerFail("base: " + "; ".join(bad))
         jokers, _ = ao_order(base)
+        return self._score(base, jokers)
+
+    def scores_in_order(self, base: dict[str, Any], jokers: list[dict[str, Any]]) -> np.ndarray:
+        """shop26 (stageB_prereg.md section 2): `base` scored with its jokers in the given order (no `ao_order`), on
+        this firing's draws and board seeds. The caller passes `neutral(base)` for a first-hand reading."""
+        bad = invariant_failures(base)
+        if bad:
+            raise ScorerFail("base: " + "; ".join(bad))
+        return self._score(base, list(jokers))
+
+    def _score(self, base: dict[str, Any], jokers: list[dict[str, Any]]) -> np.ndarray:
         sb = self.shop_board(base)
         size = self.size(base)
         hands, normal = base["hands"], base["game"]["probabilities_normal"]

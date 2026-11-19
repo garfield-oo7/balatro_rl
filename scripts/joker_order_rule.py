@@ -357,8 +357,6 @@ def fire(env, rw, seed: int, step: int, visit: int, null: bool = False) -> Firin
     """One firing at a shop exit in scope (the caller checks `in_scope` and that the greedy choice is NextRound).
     Plays the swaps through `env` (the full wrapper stack) and returns the record. `null` (tests only): instead of
     the target, swap joker 0 right then back left when n >= 2 (the blast-radius identity check)."""
-    import numpy as np
-
     import rust_shop_state as rs3
     d = rs3.snapshot_of(rw.cache).d
     if any(c.get("facing") == "back" for c in (d.get("areas") or {}).get("jokers") or []):   # shop09 blast decision 6
@@ -383,6 +381,31 @@ def fire(env, rw, seed: int, step: int, visit: int, null: bool = False) -> Firin
         moves.append((direction, cur[i]))
         j = i - 1 if direction == "L" else i + 1
         cur[i], cur[j] = cur[j], cur[i]
+    play_moves(env, rw, moves, seed, step, rec)
+    final = [int(c["sort_id"]) for c in rs3.snapshot_of(rw.cache).d["areas"]["jokers"]]
+    before = [j.sid for j in board]
+    if choice is not None:
+        want = [board[i].sid for i in choice.perm]
+        assert final == want, f"AO: board not in the target order after the swaps (seed {seed}, step {step})"
+    elif not null:
+        assert final == before, f"AO: a no-op firing changed the board (seed {seed}, step {step})"
+    rec.changed = final != before
+    after_board = [next(j for j in board if j.sid == s) for s in final]
+    rec.row.update({"reason": reason, "swaps": rec.swaps, "changed": int(rec.changed),
+                    "board_after": describe(after_board), "sids_after": " ".join(map(str, final)),
+                    "s_before": str(surrogate(board)) if board else "", "s_after": str(surrogate(after_board)) if board else "",
+                    "n_max": choice.n_max if choice is not None else "",
+                    "copies_before": copy_targets(board), "copies_after": copy_targets(after_board)})
+    return rec
+
+
+def play_moves(env, rw, moves: list, seed: int, step: int, rec) -> None:
+    """The executor's swap loop (shared by AO and AO2): each (direction, sort_id) move is one scripted SwapJokersLeft
+    or SwapJokersRight, chosen by the moving joker's id, in the base mask, with the inner cap raised by one; counts and
+    traces go to `rec.swaps` / `rec.trace`."""
+    import numpy as np
+
+    import rust_shop_state as rs3
     inner = rw.env._inner                                            # noqa: SLF001
     prev = rw.scripted
     rw.scripted = True
@@ -408,21 +431,6 @@ def fire(env, rw, seed: int, step: int, visit: int, null: bool = False) -> Firin
             rec.trace.append((a, rw.cache.game.state_hash()))
     finally:
         rw.scripted = prev
-    final = [int(c["sort_id"]) for c in rs3.snapshot_of(rw.cache).d["areas"]["jokers"]]
-    before = [j.sid for j in board]
-    if choice is not None:
-        want = [board[i].sid for i in choice.perm]
-        assert final == want, f"AO: board not in the target order after the swaps (seed {seed}, step {step})"
-    elif not null:
-        assert final == before, f"AO: a no-op firing changed the board (seed {seed}, step {step})"
-    rec.changed = final != before
-    after_board = [next(j for j in board if j.sid == s) for s in final]
-    rec.row.update({"reason": reason, "swaps": rec.swaps, "changed": int(rec.changed),
-                    "board_after": describe(after_board), "sids_after": " ".join(map(str, final)),
-                    "s_before": str(surrogate(board)) if board else "", "s_after": str(surrogate(after_board)) if board else "",
-                    "n_max": choice.n_max if choice is not None else "",
-                    "copies_before": copy_targets(board), "copies_after": copy_targets(after_board)})
-    return rec
 
 
 def next_round_index(table, mask) -> int:
@@ -460,3 +468,234 @@ class Tracker:
 
     def row_fields(self) -> dict[str, int]:
         return {f"ao_{k}": v for k, v in self.counts.items()}
+
+
+# ================================================================================================ AO2 (VERSION 2)
+# shop26 Stage B (notes/decisions/rust_port/shop26/stageB_prereg.md section 3; plan section 3.2). AO (VERSION 1) above
+# is unchanged. AO2 runs at the agent's greedy shop NextRound in Antes 1-8. On a board without a copier, or one AO
+# excludes (`noop_reason`), AO2 makes AO's decision (no move in Antes 1-2). On a copier board it compares the baseline
+# (the order the AO arm would play), the live order and AO's best order under each reachable joint copy assignment by
+# the estimator's first-hand score, after protecting targets the score cannot value.
+VERSION_2 = 2
+ANTES_2 = (1, 2, 3, 4, 5, 6, 7, 8)
+PROTECTED_CLASSES = ("R", "E", "U", "G")       # replacement_rule.CLASSES: round-position, money, utility, growth
+Z_2 = 2.33
+#: jackdaw-data generated.rs `blueprint_compat: true` (jackdaw a9604a6; test_shop26 checks it against the source).
+COMPAT = ('j_8_ball', 'j_abstract', 'j_acrobat', 'j_ancient', 'j_arrowhead', 'j_banner', 'j_baron', 'j_baseball',
+          'j_blackboard', 'j_bloodstone', 'j_blue_joker', 'j_blueprint', 'j_bootstraps', 'j_brainstorm', 'j_bull',
+          'j_burglar', 'j_burnt', 'j_business', 'j_caino', 'j_campfire', 'j_card_sharp', 'j_cartomancer', 'j_castle',
+          'j_cavendish', 'j_ceremonial', 'j_certificate', 'j_clever', 'j_constellation', 'j_crafty', 'j_crazy',
+          'j_devious', 'j_diet_cola', 'j_dna', 'j_drivers_license', 'j_droll', 'j_duo', 'j_dusk', 'j_erosion',
+          'j_even_steven', 'j_faceless', 'j_family', 'j_fibonacci', 'j_flash', 'j_flower_pot', 'j_fortune_teller',
+          'j_glass', 'j_gluttenous_joker', 'j_greedy_joker', 'j_green_joker', 'j_gros_michel', 'j_hack', 'j_half',
+          'j_hallucination', 'j_hanging_chad', 'j_hiker', 'j_hit_the_road', 'j_hologram', 'j_ice_cream', 'j_idol',
+          'j_joker', 'j_jolly', 'j_loyalty_card', 'j_luchador', 'j_lucky_cat', 'j_lusty_joker', 'j_mad', 'j_madness',
+          'j_mail', 'j_marble', 'j_matador', 'j_mime', 'j_misprint', 'j_mystic_summit', 'j_obelisk', 'j_odd_todd',
+          'j_onyx_agate', 'j_order', 'j_perkeo', 'j_photograph', 'j_popcorn', 'j_raised_fist', 'j_ramen', 'j_red_card',
+          'j_reserved_parking', 'j_ride_the_bus', 'j_riff_raff', 'j_rough_gem', 'j_runner', 'j_scary_face',
+          'j_scholar', 'j_seance', 'j_seeing_double', 'j_selzer', 'j_shoot_the_moon', 'j_sly', 'j_smiley',
+          'j_sock_and_buskin', 'j_space', 'j_square', 'j_steel_joker', 'j_stencil', 'j_stone', 'j_stuntman',
+          'j_supernova', 'j_superposition', 'j_swashbuckler', 'j_throwback', 'j_ticket', 'j_todo_list', 'j_tribe',
+          'j_triboulet', 'j_trio', 'j_trousers', 'j_vagabond', 'j_vampire', 'j_walkie_talkie', 'j_wee', 'j_wily',
+          'j_wrathful_joker', 'j_yorick', 'j_zany')
+COMPAT_SHA256 = "ae32e47366e3dc9d73820f38656ac454feff6b12344edae625dbf9e7a8b34411"
+AO2_COLUMNS = ("seed", "step", "visit", "ante", "round", "n_jokers", "kind", "chosen", "protect_live", "unsupported",
+               "n_cands", "n_cands_protected", "mean_base", "mean_best", "lb", "swaps", "changed", "keys_live",
+               "sids_live", "sids_base", "sids_chosen", "targets_live", "targets_base", "targets_chosen", "compat_targets",
+               "contrib", "idle_ao", "idle_chosen", "seconds")
+
+
+def protected_keys() -> tuple[str, ...]:
+    import replacement_rule as rr
+    return tuple(sorted(k for c in PROTECTED_CLASSES for k in rr.CLASSES[c]))
+
+
+def resolve(keys: list[str], pos: int) -> int | None:
+    """The position the copier at `pos` copies under the engine's rule (jackdaw-core joker/mod.rs:299-322): Blueprint
+    the joker to its right, Brainstorm the leftmost; never itself; a chain through copiers is followed; a loop or no
+    target gives None. Unlike `copy_target`, the target's effect does not matter."""
+    n, cur, seen = len(keys), pos, {pos}
+    while True:
+        nxt = cur + 1 if keys[cur] == BLUEPRINT else 0
+        if nxt >= n or nxt == cur:
+            return None
+        if keys[nxt] not in COPIERS:
+            return nxt
+        if nxt in seen:
+            return None
+        seen.add(nxt)
+        cur = nxt
+
+
+def assignment(keys: list[str], sids: list[int]) -> dict[int, int | None]:
+    """Copier sort id -> the sort id it copies (None: nothing), for one order."""
+    out = {}
+    for p, k in enumerate(keys):
+        if k in COPIERS:
+            t = resolve(keys, p)
+            out[sids[p]] = None if t is None else sids[t]
+    return out
+
+
+def idle_count(keys: list[str], sids: list[int]) -> int:
+    """Copiers that copy nothing: no resolved target, or a target whose engine `blueprint_compat` is false."""
+    key_of = dict(zip(sids, keys))
+    return sum(1 for t in assignment(keys, sids).values() if t is None or key_of[t] not in COMPAT)
+
+
+def config_v2() -> dict[str, Any]:
+    body = {"version": VERSION_2, "antes": list(ANTES_2), "phase": PHASE, "base": "AO VERSION 1 decision (Antes 1-2: "
+            "live order)", "protected_classes": list(PROTECTED_CLASSES),
+            "protected_sha256": hashlib.sha256(json.dumps(protected_keys()).encode()).hexdigest(),
+            "compat_sha256": COMPAT_SHA256, "z": Z_2, "samples": 32,
+            "candidates": "baseline, live, AO keys S,P,M,R best per joint assignment (lexicographic, None first)",
+            "score": "replacement_rule.Estimator.from_state; scores_in_order on neutral(d)", "tie": "earlier candidate",
+            "margin": "mean(d) - z sd(d, ddof 1)/sqrt(32) > 0 against the baseline", "ao": config()}
+    body["digest"] = hashlib.sha256(json.dumps(body, sort_keys=True).encode()).hexdigest()
+    return body
+
+
+@dataclass
+class Decision2:
+    order: list[int]                   # chosen order as sort ids
+    kind: str                          # "ao" (AO's decision) or "copier"
+    row: dict[str, Any] = field(default_factory=dict)
+
+
+def _targets_text(keys, sids) -> str:
+    key_of = dict(zip(sids, keys))
+    return " ".join(f"{s}->{t if t is not None else '-'}:{key_of.get(t, '-')}" for s, t in assignment(keys, sids).items())
+
+
+def decide_v2(d: dict[str, Any], scorer=None) -> Decision2:
+    """AO2's decision on a shop snapshot `d` (no live step). `scorer(d, orders) -> list[np.ndarray]` (tests) replaces
+    the estimator; it gets the neutral snapshot and joker-dict orders."""
+    import time
+
+    import numpy as np
+
+    import replacement_rule as rr
+    t0 = time.perf_counter()
+    jk = list((d.get("areas") or {}).get("jokers") or [])
+    ctx = board_ctx(d)
+    board = [classify(c, ctx) for c in jk]
+    sids = [j.sid for j in board]
+    keys = [j.key for j in board]
+    ante = int(d["round_resets"]["ante"])
+    reason = noop_reason(board)
+    in_ao = ante in ANTES and not reason
+    base_perm = target(board).perm if in_ao else tuple(range(len(board)))
+    base = [sids[i] for i in base_perm]
+    ao_sids = list(base)                                   # the order the AO arm plays on this board
+    row = {k: "" for k in AO2_COLUMNS}
+    row.update(ante=ante, round=int(d["game"]["round"]), n_jokers=len(board), keys_live=" ".join(keys),
+               sids_live=" ".join(map(str, sids)))
+    if reason or not any(k in COPIERS for k in keys):
+        row.update(kind="ao", chosen="baseline")
+        return Decision2(order=base, kind="ao", row=row)
+    key_of = dict(zip(sids, keys))
+    prot = set(protected_keys())
+    live_a = assignment(keys, sids)
+    base_a = assignment([key_of[s] for s in base], base)
+    protect_live = any(t is not None and key_of[t] in prot and base_a.get(c) != t for c, t in live_a.items())
+    if protect_live:
+        base, base_a = list(sids), live_a
+    need = {c: t for a in (live_a, base_a) for c, t in a.items() if t is not None and key_of[t] in prot}
+    # AO's best order per reachable joint assignment (keys S, P, M, R among the orderings that produce it)
+    best: dict[tuple, tuple] = {}
+    for perm in itertools.permutations(range(len(board))):
+        order = [board[i] for i in perm]
+        osids = [sids[i] for i in perm]
+        a = assignment([key_of[s] for s in osids], osids)
+        akey = tuple(-1 if a[c] is None else a[c] for c in sids if c in a)
+        k = (-surrogate(order), poly_positions(order), kendall(perm), perm)
+        if akey not in best or k < best[akey]:
+            best[akey] = k
+    cands = [base] + ([list(sids)] if list(sids) != base else [])
+    for akey in sorted(best):
+        o = [sids[i] for i in best[akey][3]]
+        if o not in cands:
+            cands.append(o)
+
+    def ok(o):
+        a = assignment([key_of[s] for s in o], o)
+        return all(a.get(c) == t for c, t in need.items())
+    n_all = len(cands)
+    cands = [o for o in cands if ok(o)]
+    assert cands and cands[0] == base, "AO2: the protected baseline must stay a candidate"
+    row.update(kind="copier", protect_live=int(protect_live), n_cands=n_all, n_cands_protected=len(cands),
+               sids_base=" ".join(map(str, base)), targets_live=_targets_text(keys, sids),
+               targets_base=_targets_text([key_of[s] for s in base], base),
+               compat_targets=" ".join(sorted({key_of[s] for s in sids if key_of[s] in COMPAT and key_of[s] not in COPIERS})))
+    chosen, unsupported = base, ""
+    by_sid = {int(c["sort_id"]): c for c in jk}
+    res = None
+    if len(cands) > 1:
+        nd = rr.neutral(d)
+        try:
+            if scorer is None:
+                est = rr.Estimator.from_state(d)
+                res = [est.scores_in_order(nd, [by_sid[s] for s in o]) for o in cands]
+            else:
+                res = scorer(nd, [[by_sid[s] for s in o] for o in cands])
+            if not all(np.all(np.isfinite(r)) for r in res):
+                raise rr.ScorerFail("non-finite candidate score")
+        except Exception as e:                       # noqa: BLE001 (any scoring failure: logged, protected fallback)
+            res, unsupported = None, f"{type(e).__name__}: {str(e)[:80]}"
+    if res is not None:
+        means = [float(np.mean(r)) for r in res]
+        b = max(range(len(cands)), key=lambda i: (means[i], -i))
+        row.update(mean_base=means[0], mean_best=means[b])
+        if b != 0:
+            dd = res[b] - res[0]
+            lb = float(np.mean(dd) - Z_2 * np.std(dd, ddof=1) / np.sqrt(len(dd)))
+            row["lb"] = lb
+            if lb > 0:
+                chosen = cands[b]
+                row["chosen"] = "live" if cands[b] == list(sids) else f"candidate_{b}"
+        if scorer is None:                       # logging only: each copier's share of the chosen order's score
+            try:
+                order_d = [by_sid[s] for s in chosen]
+                full = float(np.mean(est.scores_in_order(nd, order_d)))
+                contrib = []
+                for c in order_d:
+                    if str(c.get("center")) in COPIERS:
+                        rest = [x for x in order_d if x is not c]
+                        contrib.append(f"{c['sort_id']}:{full - float(np.mean(est.scores_in_order(nd, rest))):.3f}")
+                row["contrib"] = " ".join(contrib)
+            except Exception as e:               # noqa: BLE001
+                row["contrib"] = f"fail:{type(e).__name__}"
+    row["chosen"] = row["chosen"] or "baseline"
+    row.update(unsupported=unsupported, sids_chosen=" ".join(map(str, chosen)),
+               targets_chosen=_targets_text([key_of[s] for s in chosen], chosen),
+               idle_ao=idle_count([key_of[s] for s in ao_sids], ao_sids),
+               idle_chosen=idle_count([key_of[s] for s in chosen], chosen), seconds=round(time.perf_counter() - t0, 4))
+    return Decision2(order=chosen, kind="copier", row=row)
+
+
+def perm_to(current: list[int], order: list[int]) -> tuple[int, ...]:
+    return tuple(current.index(s) for s in order)
+
+
+def fire_v2(env, rw, seed: int, step: int, visit: int) -> tuple[Firing, Decision2]:
+    """One AO2 firing on a copier board at a shop exit of Antes 1-8 (the caller checks scope, the greedy NextRound and
+    that `decide_v2` returns kind "copier"; other boards go to `fire`). Plays the swaps; returns AO's record type."""
+    import rust_shop_state as rs3
+    d = rs3.snapshot_of(rw.cache).d
+    if any(c.get("facing") == "back" for c in (d.get("areas") or {}).get("jokers") or []):
+        raise AssertionError(f"AO2 fire at seed {seed} step {step}: a joker is face down")
+    dec = decide_v2(d)
+    before = [int(c["sort_id"]) for c in d["areas"]["jokers"]]
+    perm = perm_to(before, dec.order)
+    moves, cur = [], list(before)
+    for i in swap_plan(perm):
+        moves.append(("L", cur[i]))
+        cur[i - 1], cur[i] = cur[i], cur[i - 1]
+    rec = Firing()
+    play_moves(env, rw, moves, seed, step, rec)
+    final = [int(c["sort_id"]) for c in rs3.snapshot_of(rw.cache).d["areas"]["jokers"]]
+    assert final == dec.order, f"AO2: board not in the chosen order (seed {seed}, step {step})"
+    rec.changed = final != before
+    dec.row.update(seed=seed, step=step, visit=visit, swaps=rec.swaps, changed=int(rec.changed))
+    rec.row = dict(dec.row)
+    return rec, dec
