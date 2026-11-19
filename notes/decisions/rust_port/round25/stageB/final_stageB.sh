@@ -9,5 +9,5 @@ R=$(awk -F'\t' -v J="$J" '$6=="done" {print J "/" $5 "/results.json.gz"}' $M)
 for f in $R; do test -s "$f"; done
 $PY scripts/shop25_check.py validity --stage B --results $R --expected $D/stageA/E25B.json --json-out $D/stageB/VB.json \
   --sizing $D/stageA/sizing.json --council-confirmed "$CC" --manifest $M | tee $D/stageB/validityB.txt
-$PY scripts/shop25_check.py stage-b --results $R --validity $D/stageB/VB.json --out $D/stageB/readoutB.txt \
+$PY scripts/shop25_check.py stage-b --results $R --validity $D/stageB/VB.json --out $D/stageB/readoutB.json \
   --sizing $D/stageA/sizing.json --council-confirmed "$CC"
