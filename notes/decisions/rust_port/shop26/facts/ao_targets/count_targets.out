@@ -1,0 +1,8 @@
+engine blueprint_compat jokers: 121 | of them in AO's table: 51 | compat but outside the table: 68
+outside the table: 8_ball ancient arrowhead banner baron baseball bloodstone blue_joker bull burglar burnt business cartomancer castle certificate clever crafty devious diet_cola dna dusk even_steven faceless fibonacci gluttenous_joker greedy_joker hack hallucination hanging_chad hiker ice_cream idol luchador lusty_joker mail marble matador mime odd_todd onyx_agate perkeo photograph raised_fist reserved_parking riff_raff rough_gem runner scary_face scholar seance selzer shoot_the_moon sly smiley sock_and_buskin space square stone stuntman superposition ticket todo_list triboulet vagabond walkie_talkie wee wily wrathful_joker
+shop13c finals, AO, 970000-970999: firings 28475; with a copier 597 in 84 games; a compat joker outside the table on the board at 565 (95%) in 82 games
+  copier copies nothing after AO at 48; of those, a compat joker outside the table is on the board at 48 (100%)
+  most common: [('j_ice_cream', 111), ('j_blue_joker', 98), ('j_banner', 98), ('j_odd_todd', 89), ('j_arrowhead', 67), ('j_raised_fist', 66), ('j_sly', 54), ('j_bull', 52), ('j_even_steven', 48), ('j_shoot_the_moon', 48)]
+9 shop19 F copies, AO, 950000-950999: firings 88379; with a copier 1805 in 285 games; a compat joker outside the table on the board at 1704 (94%) in 275 games
+  copier copies nothing after AO at 246; of those, a compat joker outside the table is on the board at 243 (99%)
+  most common: [('j_blue_joker', 460), ('j_banner', 325), ('j_fibonacci', 251), ('j_smiley', 233), ('j_arrowhead', 224), ('j_ice_cream', 215), ('j_bull', 176), ('j_odd_todd', 162), ('j_scary_face', 152), ('j_raised_fist', 149)]

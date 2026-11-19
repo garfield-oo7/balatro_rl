@@ -1,198 +1,223 @@
-# shop26 plan: joker order inside training (AO as a free scripted step at every shop exit) — DRAFT
+# shop26 plan v2: the agent learns what copy jokers are worth (order, value, buying) — DRAFT
 
-Round 26. Owner decision, 19 Nov 2026: option (a), run the joker-order rule AO inside training as a free, automatic
-reorder at each shop exit; option (b), learned swaps, is the follow-up if copy-joker buying does not rise
-(`notes/research/training_review_2026-11-19/owner_decision_joker_order.md`). Facts: `rust_port/shop26/facts/facts.md`
-(F1-F7). Baseline recipe: the plain +1M continuation of the shop13c finals on fresh training deals, exactly as shop19's
-F copies (`shop19_plan.md` sections 2-3). Draft by the Round 26 planning thread (Opus 5.5), 19 Nov 2026. Review: a fresh
-GPT-6.2-Sol reviewer (at most 3 rounds), then the owner approves. Never a reward term: AO is a scripted step of the
-environment; it adds no reward and PPO never sees it as an action.
+Round 26. Draft by the Round 26 planning thread, 19 Nov 2026. v1 (`shop26/plan_v1_superseded.md`: AO in training alone,
+15 vs 15 copies) is superseded.
+- **Owner decisions** (`shop26/owner_questions.md`): 0a joker order goes into training as a free scripted reorder; 0c
+  the goal widens to buying, "the main priority now"; 0e-0g his own rule: he always buys Blueprint; it copies the
+  strongest xMult joker, or a flat +Mult joker when the xMult is weak, or a money joker such as Mail-In Rebate; which
+  joker he sells depends on the board.
+- **Facts:** `shop26/facts/facts.md` (F1-F7, F4b-F4d), `shop26/owner_play/audit_{sol,fable}_r1.md`.
+- **Reviews so far:** Sol plan r1 on v1, DISAGREE, 7 must-fix (`advisor/shop26_plan_sol_r1.md`; section 12 says where
+  each went); built-in advisor (`advisor/shop26_builtin_advisor_2026-11-19.md`).
+- **Never a reward term.** Everything here is a scripted step of the environment, a test-time rule, or teacher labels.
 
-## 1. Question and why it matters for the win rate
-**Question.** When every training game has its jokers put in AO's order at each shop exit of Antes 3-8, as every
-evaluation game already has, does a +1M continuation of the shop13c finals (a) buy more copy jokers (Blueprint,
-Brainstorm) and (b) beat more blinds under arm AO, than a plain +1M continuation?
+## 1. What went wrong (post-mortem) and the question
+**Post-mortem.** After run01's stall the agent's joker moves were masked. In shop07 a fixed reorder rule (AO) was added
+at evaluation only, because it was cheap and read +0.31 blinds. Its side effect on learning was never counted: in every
+training game a bought joker sat at the right end, so a Blueprint copied nothing, and the agent learned that Blueprint
+is a weak card. Evidence:
+- The shop13c line buys Blueprint 0-2 times per 1,000 games (F4).
+- With Blueprint affordable and a slot free, it ranks the buy about 3,000 times below its best action; by the late
+  sell-then-buy route it would try the move about 0.03 times in a +1M continuation (F4b). It does chain a sale and a
+  buy for jokers it wants (Ice Cream at 92% of late offers, `improvements.md:97-99`), so the mechanics are not the
+  obstacle; the valuation is.
+- When rule R bought it a Blueprint and AO placed it, the agent sold 19 of 28 (14 at the next shop), against 38% (10%)
+  for R's other buys (`advisor/shop26_builtin_advisor_2026-11-19.md`).
+- AO itself is half blind: 68 of the engine's 121 copyable jokers are outside its value table, and nearly every copier
+  that still copies nothing after AO sits on a board with such a joker (F4d). The owner's targets Baron and Mail-In
+  Rebate are among them.
 
-**Why.** Training and evaluation disagree about joker order. In training a bought joker lands at the right end of the
-row and stays there (jackdaw `jackdaw-core/src/shop.rs:277-279`, `area.rs:375-379`), and the network cannot move it (swaps are masked,
-`native/crates/balatro_native/src/table.rs:234-244`). A Blueprint at the right end copies nothing, so in training Blueprint is worth little and the
-network learns to pass it by. At evaluation AO moves it next to a +Mult or xMult joker, where it copies that joker.
-The shop13c line buys Blueprint 0-2 times per 1,000 games, and in 8,764 late shop exits with Blueprint
-left on offer it bought none; when rule R bought Blueprint and AO placed it to copy a joker, the network sold 19 of 28
-at a later shop, 14 at the very next one (facts F4 items 1, 2, 4). Copy jokers double the best joker on the board; more of them should move games
-past the Ante 5-6 bosses, where most runs end, and so towards Antes 7-8, where the wins are.
-A second, broader route (proposal P5, `improvements.md`): the network learns the value of boards that are later
-reordered without ever playing them in that order. Training on AO-ordered boards removes that mismatch.
+**Question.** Can the agent be brought to buy, keep and use copy jokers by (1) a reorder that sees every copy target,
+run in training and evaluation alike, and (2) a teacher that shows the sale-then-buy the owner makes; and does it then
+beat more blinds?
 
-**Forecast before data.** Blinds: no measured reading is the likely outcome even at 15 copies per arm. AO changes the
-order at about 5.6% of exits (shop07: 486 of 8,608), and training changes on the shop13c line have all read no measured
-reading (shop12, shop13, shop18, shop19). Copy-joker buying: the training signal is thin. PPO learns only from what it
-samples; at 0-2 Blueprint buys per 1,000 greedy games a training copy buys Blueprint perhaps a few dozen times in +1M
-steps (about 9,000 games), so **a rise in Blueprint buying is unlikely to be measurable**; the readout will mostly see
-Brainstorm, bought about ten times as often (facts F4 items 2 and 7). AO also leaves some copiers idle: Brainstorm
-still copied nothing after AO in 28-61% of the firings where it did before (F4 item 6). In shop07 AO changed what a
-copier copies at about 9-11 exits per 300 games (`shop07/results/ao_readout.txt`), about 300 per copy in +1M steps.
+**Why it matters for the win rate.** The owner calls Blueprint one of the strongest cards: beside a x3 joker it makes
+x9. Games end at the Ante 5-6 bosses for lack of score. Stage B measures what a copier is worth to this agent before
+any training is spent on it.
 
-## 2. Design
-- **Start models:** shop13c_s1-s3 finals, sha256 164f0d2c / e0a25f7e / 68de30e4, re-pinned at launch.
-- **Recipe (both arms):** shop19 F's flags exactly: `--native --shop-actions --discard-menu --actions 640
-  --seed-in-prefix --obs-version v2 --reseed --init-from shop13c_sK/final.zip --resume-lr 1e-4 --resume-ent-coef 0.01`,
-  n_envs 5, n_steps 512, batch 1024, +1,000,000 steps, `--keep-ckpt 2`. Fresh training deals (`TRAIN{seed}x`, prefixes
-  checked absent from lineage K's chain manifests, as shop19).
-- **One change:** treatment adds `--ao-train` (section 3).
-- **Treatment T:** 5 copies per lineage, `shop26o{a..e}_sK`, PPO seeds K+80, K+90, K+100, K+110, K+120: 15 copies.
-- **Control C:** 5 plain copies per lineage, 15 in total. The 9 shop19 F copies (`shop19f{a,b,c}_sK`, seeds K+50, K+60,
-  K+70) count as controls if gate G0 passes (section 5); then 6 new plain copies `shop26c{d,e}_sK`, seeds K+130, K+140.
-  If G0 fails, 15 new plain copies `shop26c{a..e}_sK`, seeds K+130..K+170, and the shop19 copies become a descriptive row.
-- **Ante scope:** Antes 3-8, the same as AO at evaluation (owner question 3).
-- **Evaluation:** arm AO, greedy, every copy of both arms on the fresh block **971000-971999** (1,000 deals; 30 cells,
-  30,000 games). Descriptive (AGENTS.md "After every training run"): panel 100000-100299, arms A and AO, for every new
-  copy.
-- **Order:** this draft -> Sol review -> owner approval -> freeze (sha256 + commit in a log row) -> build and tests
-  (section 8) -> smoke -> G0 -> training waves -> exposure gates -> evaluation -> verdicts -> Sol result review ->
-  write-up. The build-and-run thread starts only after the owner approves this plan.
+**Forecast before data.** Stage B: unknown; the owner's five wins held a copier in two and Blueprint in none, and part
+of his value came from re-pointing the copier during a blind, which this plan does not give the agent. Stage C1: the
+teacher will raise the buy probability while it is on (shop18's teaching "took"); whether the habit stays once the
+teacher is off is the open point. Blinds at C1 (3 copies per arm) will read no measured reading.
 
-## 3. The training layer (to FREEZE)
-**Native scripted step.** New call `step_one_scripted(i, a)` on the native vector (and `NativeEnv::step_scripted`): the
-same stack as `step` (engine step, observation, ObsCompat with the step's action type, hand-summary and shop-row
-counters as the Python route's `_augment`) except, as the Python route's `RunWrapper.scripted` and AO's cap raise do
-(`balatro_wrappers.py:370, 379`; `joker_order_rule.py:401`): no `R_STEP` (reward 0 for a swap), no `agent_steps` or
-action-count increment, and the step does not count toward the 600-step cap. It refuses any action other than
-SwapJokersLeft (type 15) in phase `shop` (fail closed). It must not end the episode; if it would, it raises.
+## 2. Stages and gates (each stage runs only if the one before passes)
+| Stage | What | Training? | Decides |
+|---|---|---|---|
+| A | Facts from records (done: F4, F4b, F4c, F4d) | no | the redesign |
+| B | Test-time, fixed shop13c finals: **AO2** (reorder that sees every copy target) and rule **K** (the owner's "buy the copier" as a scripted trade) | no | whether a copier is worth blinds to this agent, and whether AO2 replaces AO |
+| C1 | Three training arms, 3 copies each, +1M: plain, AO2 in training, AO2 in training + copier teacher | yes | whether the agent's own buying changes and stays changed |
+| C2 | Confirmation: the arm that passed C1 against plain, 15 vs 15 copies | yes | blinds verdict (the one primary endpoint of shop26) |
+| D | Named follow-ups, each with its own plan: an offer-value feature; a one-move reorder action for the agent ("move joker i leftmost", the refined option (b)); re-pointing a copier during a blind | - | not in this plan |
 
-**Layer** `JokerOrderLayer` (`scripts/joker_order_layer.py`, a `VecEnvWrapper` around `NativeVecEnv`, after the
-Spectral and other layers' pattern). In `step_async`, for each env i:
-1. If `phase_of(i) == "shop"`, the ante (`round_resets.ante`) is in 3-8, and `table_of(i)[a_i]` is NextRound:
-2. read `snapshot_of(i)`; build the board with `joker_order_rule.board_ctx` / `classify`; if `noop_reason` is empty,
-   take `target(board)` and `swap_plan(perm)`; play each swap with `step_one_scripted`, choosing the entry by the
-   moving joker's `sort_id` as `fire` does (`joker_order_rule.py:356-403`);
-3. assert the board is in the target order, NextRound is still legal under the agent's mask and at the same table
-   index (re-resolved; a mismatch raises);
-4. then the vector steps every env with the actions PPO chose.
-PPO stores the NextRound it sampled with its own log-probability, and that NextRound is executed: the rollout contract
-of `spectral_layer.py:17-23` holds, and no swap reaches the rollout buffer. AO's code is imported, never copied: one
-implementation for training and evaluation (the shop05 precedent, `shop_search_rule.py:3-4`).
+The owner approves this plan once. Stage gates are read by the Sol + Opus council (AGENTS.md "Autonomy") and reported
+to the owner in plain language; a failed gate stops the campaign and comes back to the owner with a recommendation.
 
-**Readouts.** Per episode in `info` and the layer log: `ao/firings`, `ao/ran`, `ao/changed`, `ao/swaps`, no-op counts
-by reason, `ao/copy_changed` (a copier's target changed), `ao/unreadable`, `ao/s_up`, and `ao/copier_buys` (the
-policy's sampled BuyCard / PickPackCard of Blueprint or Brainstorm, read from the snapshot only on those actions). The manifest records the layer
-config, `joker_order_rule.config()` (version 1, value-table sha256) and the module sha256s. No sidecar: the layer has no
-state across steps (facts F1c item 4).
+## 3. Stage B: what a copier is worth, and AO2 (no training)
+**AO2** (`joker_order_rule` VERSION 2, to FREEZE in the build's pre-registration). Identical to AO on every board
+without a copier. On a board holding Blueprint or Brainstorm, in a shop of **Antes 1-8**:
+1. candidate orders: for each joker the copier could copy (and "copies nothing"), AO's best order under that
+   constraint (keys S, P, M, R as today);
+2. each candidate is scored by the engine on the same 32 hands sampled from the public deck, with rule R's estimator
+   (`replacement_rule.Estimator`: no peeking, deterministic per deal and visit);
+3. the candidate with the highest mean score wins; ties keep AO's choice. Baseball Card, Dagger, pinned and more than 6
+   jokers stay no-ops.
+Limits stated up front: the engine score counts chips and Mult of the next hand, so a copy of a money joker (Mail-In
+Rebate) or of a growth joker gains nothing in it; the owner's case 0g is outside AO2. The build's facts step counts
+such boards from records before the freeze.
 
-**What stays unchanged.** Reward table, masks, observation, the network, hyperparameters, evaluation arms, AO itself.
+**Rule K** (the owner's rule 0e-0g as a test-time trade, to FREEZE). At the agent's greedy NextRound in any shop where
+Blueprint or Brainstorm is on offer and `dollars >= cost` (after the sale, if one is needed):
+- slot free: buy it;
+- board full: sell the held joker whose removal leaves the highest estimated score for the new board in AO2's order
+  (the same estimator; never a hand-written ranking, per 0g), then buy;
+- at most one trade per exit; no trade when the buy would leave no legal sale or the board holds an eternal-only row;
+- then AO2, then NextRound. The trade is scripted (no agent step, no step cost), executed with R's executor.
+Variants: **Kk** also masks the sale of a copier K bought, for the rest of the game (keep forced); **Kf** leaves the
+agent free to sell it.
 
-## 4. Readouts and rules (fixed before data)
-**Unit:** the training copy. Lineage K is a fixed block, as shop19: for a measure y, D = mean over K of (mean of T_K
-copies - mean of C_K copies); SE from the pooled within-cell variance (6 cells, 24 residual df at 5 + 5 per lineage);
-95% CI with t(24) = 2.064. Copies that stop are dropped and the df printed from the actual counts.
+**Arms** (hand player and shop are the network's own; greedy): `AO`, `AO2`, `KfAO`, `KkAO`, `KkAO2`, `KfAO2`.
+**Design.** A scan plays arm AO on **5,000 fresh deals x 3 copies** (922000-926999). A deal is *exposed* when a copier
+is affordable at some shop exit in the AO game. Every other arm replays only the exposed deals; games are identical to
+the AO game until the first firing (prefix identity checked), so unexposed deals need no replay. `AO2` is also
+replayed on every deal where the AO game ever held a copier.
+**Readouts** (unit: the deal, mean over the three copies, 95% interval over exposed deals; the first exposure per game
+defines the firing):
+- **V = KkAO2 - AO2**: blinds a kept copier adds on this agent's boards. Primary of Stage B.
+- KfAO2 - AO2: the same with the agent free to sell (how much its resale habit costs); KkAO - AO (the value under
+  today's AO); **O2 = AO2 - AO** on games holding a copier (AO2's own effect); all by copier (Blueprint, Brainstorm)
+  and by target class (in AO's table or not).
+- Counts: exposed deals per copier and ante, trades, resales within one blind, firings where AO2's order differs from
+  AO's, idle copiers after AO and after AO2.
+**Sizing.** Expected exposure about 5-8% of games (F4: 41 Blueprint and 21 Brainstorm final-roll offers in 1,350 games at
+Antes 4-6 alone), so about 250-400 exposed deals. The per-deal sd of a paired difference is not known for this
+design; the scan's first 1,000 deals give it, and the council may extend the block (927000-929999) once, before any
+Stage B readout is opened.
+**Gates.**
+- AO2 replaces AO as the evaluation and training reorder if O2's interval is not below zero and the idle-copier
+  count falls; otherwise AO stays and the campaign continues with AO.
+- Stage C runs if V's lower end is above 0 for Blueprint and Brainstorm pooled. If V's interval spans zero or is
+  negative, the campaign stops and comes back to the owner: a copier is then not shown to help this agent as it
+  plays today, and the next candidate is the in-blind use of copiers (stage D), not more buying.
+**Labels.** Every K firing in the exposed games is saved as teacher labels for Stage C: the observation and legal mask
+before the sale with the SellJoker row K chose, and the observation after it with the BuyCard row (free-slot firings:
+the buy alone). Deals 922000-925999 give training labels; 926000-926999 give the **held-out probe states** and are
+never trained on.
 
-**Readout M, copy-joker buying (mechanism; decides the route to option (b)).** y = a copy's network acquisitions of
-Blueprint or Brainstorm (shop BuyCard plus Buffoon-pack PickPackCard, `rule` empty in `events.csv`) per 1,000 games,
-Antes 3-8, on the 1,000-deal block under arm AO. Per game rather than per offer because no shop13c record has an offer
-log, so only this form can be sized from data (facts F4 items 1 and 7). The evaluation runs with `--offer-log`
-(logging only; `rust_shop_panel.py:258, 331-348`), so the rate per affordable offer (price <= dollars; an offer at a
-full board counts, as in `shop06_facts.md:90-93`) is printed beside M as a secondary readout.
-- **RISES** if the lower end of D_M's CI is above 0. **FALLS** if the upper end is below 0. Otherwise **NOT SHOWN TO RISE**.
-- Route: RISES -> option (b) stays parked; the write-up says order in training changed what the agent buys. NOT SHOWN
-  TO RISE or FALLS -> option (b) (learned swaps with a cap, no step cost, no undo of the last swap) is planned next, as
-  the owner set.
-- Sizing (facts F6b'): pooled within-cell sd 4.3-5.0 per 1,000 games on a mean of about 20; at 15 vs 15 the 95%
-  half-width is about 3.2-3.8 and a rise of about 5 per 1,000 (about +25%) is seen 80% of the time.
-- Descriptive beside M: Blueprint and Brainstorm separately (Blueprint expected too rare to read), games holding a
-  copier at an Ante 4+ blind entry or AO exit, copier sales, and training-side copier buys per copy (layer count).
+## 4. Stage C1: does the agent's own buying change, and does it stay? (training, 3 copies per arm)
+- **Start:** shop13c_s1-s3 finals (sha256 164f0d2c / e0a25f7e / 68de30e4). **Recipe:** shop19 F's flags, +1,000,000
+  steps, `--reseed`, fresh training deals, n_envs 5 (`shop19_plan.md` section 2); one copy per lineage per arm, all 9
+  lanes in three mixed waves on one machine. No historical controls are reused.
+- **Arms:** `P` plain. `O` the same plus `--ao-train` (the reorder, AO2 if it passed Stage B, as a free scripted step at
+  every shop exit in its evaluation scope: section 5). `OT` = O plus the copier teacher.
+- **Copier teacher** (never a reward): the existing imitation step after each PPO update (`--teacher-labels`, shop12 /
+  shop18) with a new target for shop rows: cross-entropy on the labelled SellJoker or BuyCard row over the legal shop
+  actions, on Stage B's label states of the copy's own lineage. Coefficient and batch as shop18 (1.0, 256). **On for
+  the first 500,000 steps, off for the last 500,000**, so the end state shows what the game's own reward keeps.
+  Checkpoints kept at +500k and +1M (`--keep-ckpt-at`).
+- **Readouts per copy, at +500k and +1M:**
+  1. **Probe:** on the held-out probe states, median log10 P(buy the copier | slot free) and P(acquire), by copier
+     (`shop26/facts/buy_probability/` made a tool). Controls sit at about -1.8 to -3.8 for Blueprint with a
+     within-lineage sd of 0.44 (F4c).
+  2. **Games:** arm AO2 (or AO), greedy, 1,000 fresh deals (971000-971999) per copy at +1M: acquisitions per 1,000
+     games by copier (shop buys and pack picks, Antes 1-8), resale within one blind, blind entries with a copier that
+     has a live target, blinds.
+- **Gate to C2 (all in every OT copy):** (took) probe P(buy Blueprint | slot free) median at least 0.1 at +500k;
+  (stayed) at +1M still at least 1 log10 above the P arm's mean; (games) more Blueprint acquisitions than every P copy;
+  (no collapse) OT's copies-mean blinds not more than 0.33 below P's. Arm O is read the same way without "took":
+  it shows what order alone does (forecast: nothing for Blueprint, F4b).
+- **Routes.** OT passes: C2 with OT. OT took but did not stay: the reward does not back the purchase for this agent;
+  report, and go to the offer-value feature (stage D), not to more teaching. Nothing took: a build fault until shown
+  otherwise.
 
-**Readout B, blinds (decides whether later continuations train with AO).** y = a copy's mean blinds beaten under arm AO
-on the block. **HELPS** if the lower end of D_B's CI > 0; **HURTS** if the upper end < 0; else **NO MEASURED READING**.
-Expected half-width about 0.11 (s = 0.144 from shop19; facts F6b). Route: HELPS -> AO in training becomes part of the
-continuation recipe. HURTS -> it does not, and the write-up looks for why before any (b) build. NO MEASURED READING ->
-AO in training stays off by default (one change at a time); the recipe choice goes to the council with M's reading.
+## 5. The training reorder layer (to FREEZE; unchanged from v1 except where Sol r1 item 1 applies)
+- **Native scripted step** `step_one_scripted(i, a)`: the same stack as `step`, except no step cost, no agent-step or
+  action-count increment, and no use of the 600-step cap; SwapJokersLeft in a shop only; fails closed on an illegal,
+  unported, rewarded or episode-ending step. Policy-visible counters agree with the evaluation route.
+- **Layer** `scripts/joker_order_layer.py` (`VecEnvWrapper`): the action batch is queued in `step_async`; in
+  `step_wait`, before the vector's batch step, each env whose sampled action is NextRound in a shop in scope gets the
+  rule's target order from `joker_order_rule` (imported, never copied) and its swaps, with evaluation's guards (scope,
+  face-down, entry by sort id, base mask, moved id, final permutation). NextRound then runs at its original index.
+  PPO stores only the NextRound it sampled. Eligible NextRounds and firings are counted one to one.
+- Per-episode readouts in `info`, reset at each autoreset; the manifest records the layer, the rule version and the
+  module hashes. No sidecar. An interrupted lane restarts from its parent with the same seeds (no checkpoint resume).
 
-Two readouts answer two separate decisions; neither is used to rescue the other.
+## 6. Stage C2: confirmation (15 vs 15 copies)
+- The passing arm against `P`, 5 copies per lineage per arm, all 30 trained fresh in mixed waves (the 3 + 3 C1 copies
+  count if their seeds were named for C2 in the freeze; otherwise 30 new).
+- **Primary (the one confirmatory endpoint): B** = mean blinds under the evaluation reorder on a fresh 1,000-deal
+  block (973000-973999), copy as the unit, lineage as a block, 95% interval, t(24): HELPS / HURTS / NO MEASURED
+  READING. Half-width about 0.11 at s = 0.144 (shop19); +0.15 is seen about 80% of the time, less if s is larger.
+- **Full cohort.** A required copy that stops, is invalid, or was resumed from a checkpoint gives NO CONFIRMATORY
+  READING; survivor contrasts are descriptive. A failed campaign does not trigger any follow-up by itself.
+- Secondary, descriptive: acquisitions and holds by copier, wins (counts), the panel rows (A and the reorder arm),
+  Antes 1-4 against 5+, the Obelisk line, unequal-variance and deal-only sensitivities.
+- Routes: HELPS: the arm becomes the continuation recipe on this lineage. NO MEASURED READING with the C1 gates met:
+  the behaviour changed without a measured gain; the council weighs stage D. HURTS: reverted, written up.
 
-**Descriptive** (no verdict): per copy and arm: copy-joker holds (Ante 4+ blind entries with Blueprint or Brainstorm,
-per game), copy jokers sold, Blueprint and Brainstorm buy rates separately, buy rates of the 28 xMult jokers, wins
-(counts), Antes 1-4 against Ante 5+ blinds, per-ante pass rates; AO at evaluation: firings that changed the order,
-copy targets changed; training-side: the layer's per-copy counts (section 3) and training blinds per 100k steps; the
-Obelisk tracking line (standard). Deal-paired copies-mean T - C with its deal-only interval, labelled fixed-copy.
+## 7. Validity
+Minimum list (`notes/minimum_tests.md`): models and module pinned; each evaluation cell complete, once each; no masked
+action taken, no dead end, no truncation; identities as pinned. Stage B: prefix identity up to the first firing;
+`engine_steps = agent_steps + rule steps`; K's trades leave dollars as computed; the estimator's isolation asserts
+(as R). Stage C: implementation failures (wrong scope, bad read, illegal swap, cap or done violation, accounting
+error) are faults that stop a lane; low exposure in a correctly run copy is a result, not a fault. Training deals are
+`TRAIN...` strings and each env's first seeded reset is checked against every evaluation, label and probe block.
 
-## 5. Gates and stop rules
-- **G0, flag-off reproduction (only if the shop19 copies are to be reused):** on the Mac, with the build's code and the
-  flag off, shop19fa_s1's command for 50,000 steps. PASS if its 50k checkpoint's parameters equal
-  `shop19fa_s1/ckpt/ppo_6056272_steps.zip` bit for bit (or, if the Mac's torch is not bit-reproducible, the same
-  rerun twice differs as much as from shop19's: the plan then counts it as FAIL). FAIL -> 15 new controls (section 2).
-- **Lane gates:** as shop19's lanes (`scripts/shop19_mac_lanes.sh`: stop checks at +250k / +500k / +750k and on
-  final.zip; one recovery per copy; a fired gate stops only its own copy, never replaced).
-- **Exposure gates, every T copy (from the layer log):** firings only in Antes 3-8 and only at NextRound; 0 swaps that
-  ended an episode; 0 `unreadable`; order changed at 2% to 15% of in-scope firings (shop07 5.3-5.6%); at least 50
-  firings with a copier whose target changed over the +1M. A miss makes that copy INVALID (reported, counted against
-  the recipe, not replaced).
-- **Speed:** if the smoke's T lane runs below 0.75 x the control lane's steps/s, stop before the waves and port
-  `target` to Rust (a plan amendment).
-- **Evaluation validity:** INVALID RUN on any failure of section 6.
+## 8. Loophole review
+- No reward is added anywhere. The teacher is a loss on labelled states, switched off for the second half; whatever
+  remains at +1M was kept by blinds beaten.
+- Scripted steps (reorder swaps, K's trades) are not agent actions, cost nothing, and cannot be chosen or repeated by
+  the agent; the agent's own step cap is unchanged.
+- "Buys copiers then sells them" would pass a buy count: the gate also reads resale and live-target holds.
+- Blinds from blind rows match runs.csv; no game above 24; every win has 24; an engine win below 24 is traced.
 
-## 6. Validity checks
-Minimum list (`notes/minimum_tests.md` items 1-4): start models and module pinned; each evaluation cell 1,000 deals
-once each (300 for the panel); no masked action, dead end or truncation; identities as pinned; the same AO (version 1,
-value-table sha256) at evaluation in both arms. Plus: every T manifest records the layer; no C manifest does; prefixes
-fresh; training deals never include 971000-971999 or the panel (they are `TRAIN...` strings).
+## 9. Build and tests (the minimum, once at the final code; `blast-radius` before, `tdd`, `review-diff` after)
+- **Stage B build** (no `native/`, no observation change): AO2 in `joker_order_rule.py` (VERSION 2 beside VERSION 1),
+  rule K and its arms in `rust_scripted_shop.ARMS`, the label recorder, `scripts/shop26_check.py`. Tests: AO2 equals AO
+  on boards without a copier (recorded boards); the owner's two boards (Blueprint with Cavendish x3 goes left of it at
+  the right end; with Ramen x1.3 it copies the +Mult joker; `owner_questions.md` 0f) and a Baron board; K's executor
+  on fixtures (free slot, full board, unaffordable, no legal sale); null control (K with no copier offered equals
+  AO2 on 3 deals); prefix identity; a 10-deal smoke with timing.
+- **Stage C build** (`native/` changes: golden records and the clean-clone regression): the scripted step, the layer,
+  the shop-row teacher target, `--ao-train`, the probe tool, lanes. Tests: flag off leaves the trainer's arguments,
+  manifest and golden records unchanged; the whole AO-plus-NextRound transition equals the Python evaluation route
+  on the same live state (game hash, next observation with shop rows, table, mask, reward, counters), including a
+  multi-swap exit at charged step 599, the cap on the 600th agent decision, a second env finishing normally, and
+  the table RNG after the swaps (a shop with consumables included; an unexplained mismatch blocks launch); `classify`
+  gives identical jokers from the native and the evaluation snapshot with 0 unreadable; the teacher loss on a
+  fixture batch moves only the labelled rows' logits upward and is exactly off after 500k; one smoke of an OT lane
+  (50k) and of the evaluation.
 
-## 7. Loophole review
-- The layer adds no reward. Its swaps cost nothing and are not agent steps; the agent cannot take them, choose them or
-  repeat them, so there is nothing to stall on (the run01 stall came from idle actions the agent chose).
-- AO fires once per exit, at the agent's NextRound: the agent cannot trigger extra firings.
-- Truncation and the step cap: unchanged for the agent's own steps. A T game cannot run longer in agent steps because of
-  the layer.
-- Checks at the readout: blinds from blind rows match runs.csv; no game above 24; every win has 24; truncations 0.
-- A T copy that "wins" M by buying copy jokers and then selling them at once would show in the holds and sales line;
-  the write-up reports it.
+## 10. Machines, time and disk (estimates; shop25 holds both machines now and nothing here starts before it ends)
+| Step | Games or lanes | Mac (W=12, 3 lanes) | Disk |
+|---|---|---|---|
+| B scan, arm AO | 15,000 games | about 1.7 h (shop19: 24,000 in 2 h 52 min) | about 1.3 GB raw |
+| B exposed replays, 5 arms | about 1,000-1,200 exposed games x 5 | under 1 h (K and AO2 score with the estimator) | under 0.5 GB |
+| C1 training | 9 lanes, 3 waves | about 1.2-1.5 h | 9 x about 40 MB |
+| C1 evaluation and probes | 9,000 games | about 1 h | about 0.8 GB raw |
+| C2 training | 30 lanes, 10 waves | about 4-5 h | 30 x about 30 MB |
+| C2 evaluation + panel | 30,000 + 18,000 games | about 3.4 h + 2.2 h | about 2.5 + 1.5 GB merged, the same again as per-game files until finalized |
+Linux (W=8, one lane at a time) is the fallback under the usual power rule, about twice as long; a stage is not split
+across machines without the identity check. Job copies `jobs/shop26/{build,run}` about 3.7 GB each. Build time: Stage B
+about one day of agent work, Stage C about two. Close-out per protocol step 7; sizes re-measured at each smoke.
 
-## 8. Build and tests (minimum list, once at the final code)
-It changes `native/` and the training env stack, so: `blast-radius` before the build, `tdd` for the tests below,
-`review-diff` after, the golden-record check and the clean-clone regression (AGENTS.md "Tests"; `minimum_tests.md`
-last paragraph). Code: `native/` scripted step and binding; `scripts/joker_order_layer.py`; `--ao-train` in
-`train_ppo_baseline.py` (refused with the other layers and with `--late-starts`, as they refuse each other); a lane
-script `scripts/shop26_mac_lanes.sh` copied from shop19's; `scripts/shop26_check.py` (exposure gates, M and B, G0).
-Tests:
-1. Flag off: the trainer's argument list and manifest unchanged; the native golden records pass; `step` unchanged.
-2. `step_scripted` on recorded shop states equals the Python route's scripted swap: same state hash, reward 0, agent
-   steps, action counts and step count unchanged; any other action type refused; a would-be terminal raises.
-3. The layer on recorded shop states (several Ante 3-8 boards, one with Blueprint rightmost, one per no-op reason):
-   the board after the layer equals `joker_order_rule.target` for the same snapshot taken through the evaluation route
-   (`rs3.snapshot_of`), `classify` gives identical jokers from both snapshots with 0 unreadable.
-4. Rollout contract: with a stub policy that picks NextRound in a shop, the stored action is NextRound at the same
-   index, the reward of that transition equals the run without the layer, and no done comes from a swap.
-5. The table RNG state is unchanged by a scripted shop swap.
-6. Smoke (one, at the final code, Linux): a T lane and a C lane of 50k steps each from shop13c_s1: firings in scope
-   only, changed share, copy changes, steps/s of each, manifests, and one evaluation of the T smoke model on 972000-972009
-   with arm AO.
+## 11. Deals
+Stage B scan 922000-926999 (labels from 922000-925999; probe states from 926000-926999; one extension 927000-929999);
+C1 evaluation 971000-971999; smoke 972000-972009; tests 972010-972029; C2 evaluation 973000-973999. All unseen
+(`handoff.md`, "Deals spent by shop22" and "Deals reserved by shop25"); none near shop25's 963000-965249.
 
-## 9. Machines and schedule
-- shop25 Stage B holds both machines now (handoff). shop26 starts when shop25 releases them; nothing here runs before.
-- Training on the Mac (three lanes per wave, about 21 min; T lanes about 23-25 min, facts F2), under the power rule.
-  New lanes: 15 T + 6 C = 21 lanes, 7 waves, about 2.8 h (G0 PASS); or 30 lanes, 10 waves, about 4 h (G0 FAIL).
-  Each wave mixes arms (T and C in the same wave where both remain) so time and machine load fall on both arms.
-- Linux only when the Mac cannot run, one lane at a time (about 20-25 min each, UNVERIFIED), with T and C balanced
-  between machines; the readout prints the machine per copy.
-- Evaluation: 30,000 AO games, about 3.4 h on the Mac at W=12 (shop19: 24,000 in 2 h 52 min); panel A and AO for 21
-  new copies, 12,600 games, about 1.5 h. On Linux W=8 about twice as long (UNVERIFIED).
-- Build and tests about 4-6 h of agent time, including the clean-clone regression.
+## 12. Where Sol r1's must-fixes went
+1 (full transition contract): sections 5 and 9. 2 (G0 and historical controls): dropped; every control is trained in
+the same waves. 3 (no survivor verdicts; lane gates under retention): section 6, `--keep-ckpt-at`. 4 (M with pack
+picks; a computable offer diagnostic): acquisitions count buys and picks by copier; Stage B's exposure is defined on
+recorded exits; the per-offer rate is dropped. 5 (faults against exposure; copier targets by sort id): sections 5 and
+7; AO2 logs copier and target sort ids. 6 (error control, joint rule): one confirmatory endpoint (B at C2); stages
+B and C1 are gates with thresholds fixed here. 7 (budget, bound records): section 10; `shop26_check.py` binds every
+readout to validated records.
 
-## 10. Deals
-Evaluation 971000-971999; smoke 972000-972009; tests 972010-972029. All from the unseen 971000-974999 range (facts
-F6e), away from shop25's 963000-965249.
-
-## 11. Disk (expected)
-Models: 21 new copies x about 30 MB with `--keep-ckpt 2`, about 0.65 GB (shop19 copies kept every 50k: 149 MB each).
-Evaluation records: shop19's 24 fresh cells took 2.0 GB raw (`shop19_work/run/notes/decisions/rust_port/shop19/
-results/out/fresh`), so 30 cells about 2.5 GB raw, compressed by `finalize_panel.py` at close (the ratio is not
-measured here). Panel 12,600 games about 0.3 GB raw. Job copies `jobs/shop26/{build,run}` about 3.7 GB each on each
-machine used. Close-out per protocol step 7.
-
-## 12. Risks
-- +1M may be too short for a thin signal (section 1). Raising the budget breaks the reuse of shop19's +1M controls.
-- Python work in the training loop slows lanes (facts F2). The speed gate catches a large slowdown.
-- The network sees the board after AO only at the next decision; it never learns why the order changed. That is the
-  design of option (a); option (b) is where the network chooses the order.
-- AO's S does not see chips or money jokers, so a Blueprint next to Bull stays where it is (facts F3).
-- Reused controls were trained on 15 Nov; anything that drifted since (Mac OS updates, library builds) would differ
-  between arms. G0 tests the main path.
+## 13. Risks
+- Stage B may show a copier is worth little to this agent (its hand play differs from the owner's; no in-blind
+  re-pointing). Then no training is spent, by design.
+- AO2's engine score misses money and growth targets (0g).
+- The teacher may only hold while it is on. The 500k switch-off is there to show that.
+- Probe states are few for Blueprint (41 today); Stage B's scan should give several hundred.
+- Estimator calls inside the training loop slow copier boards (about 0.1 s each, cached by board); the smoke measures it.

@@ -186,6 +186,33 @@ choice was NextRound at 8,764 of 8,764 exits, as recorded. I recomputed the head
 Blueprint useful but puts no gradient on the buy; the fix has to act on the sale-then-buy decision itself (a feature
 the buy can read, or teacher labels), with AO in training so that the bought joker then pays off.
 
+## F4c. Spread of the probe readout across trained copies (19 Nov, records and saved states, no games)
+`buy_probability/spread.py`, `spread.jsonl`, `spread_summary.py`, `spread_summary.out`: every shop19 F and R copy of
+lineage K read the same copy-joker exits as its parent (13-14 Blueprint and 2-6 Brainstorm exits per lineage).
+- Median log10 P(buy Blueprint | slot free): parents -4.15 / -3.70 / -2.81; the nine F copies -1.79 to -3.81. Shift
+  from the parent: F mean +0.67 (sd 0.85, range -0.11 to +2.37); R mean +0.39 (sd 0.91). All six lineage-1 copies rose
+  by +1.0 to +2.4; lineages 2 and 3 moved little.
+- Pooled within-lineage sd of the level: 0.44 (F) and 0.59 (R) log10 units. With 3 copies per arm (one per lineage) a
+  difference between arms has SE about 0.4-0.5, so a shift of 1.5 log10 or more can be read; a taught policy
+  (P near 0.1 to 1) sits 1.5-3 log10 above these controls.
+- Brainstorm: every copy already at -1.1 to 0.0; within-lineage sd 0.16.
+- Limit: 41 Blueprint states in all, from Antes 4-6 exits of one arm. A larger held-out set is part of the plan.
+
+## F4d. Copy targets AO cannot see (19 Nov, records only)
+`ao_targets/count_targets.py`, `count_targets.out`.
+- The engine marks 121 jokers `blueprint_compat` (jackdaw-data `generated.rs`); AO's value table holds 51 of them.
+  **68 copyable jokers are outside the table**: chips (Blue Joker, Banner, Ice Cream, Stuntman, Runner, Castle, Square,
+  Bull), per-card and held-card (Baron, Photograph, Fibonacci, Smiley, Scary Face, Even Steven, Odd Todd, Shoot the
+  Moon, Triboulet, Idol, Bloodstone, Arrowhead), retriggers (Mime, Hack, Sock and Buskin, Dusk, Hanging Chad), money
+  (Mail-In Rebate, Business Card, To-Do List) and others. The owner's observed targets Baron, Mail-In Rebate and Space
+  Joker are among them.
+- shop13c finals, arm AO, 970000-970999 (3,000 games): 597 AO firings hold a copier (84 games); at 565 (95%) a copyable
+  joker outside the table is on the board. The copier copies nothing after AO at 48 firings, and at all 48 a
+  copyable joker outside the table was on the board. Nine shop19 F copies (9,000 games): 1,805 copier firings in 285
+  games; idle after AO at 246, of which 243 (99%) had such a joker.
+- So nearly every "copier copies nothing after AO" case is AO's own blind spot, and rule R, which scores each board in
+  AO's order (`replacement_rule.py` docstring), inherits it.
+
 ## F5. Can the network see the order it will play with?
 - `obs["joker"]` is 5 rows of 15 numbers, the held jokers in board order; rows past 5 are dropped
   (`native/crates/balatro_native/src/types.rs:15` `MAX_COUNTS = [8, 5, 2, 10, 5]`; `env.rs:72-85` `encode_base`).

@@ -1,0 +1,48 @@
+j_blueprint | reader: n, median log10 P(buy|slot free), median log10 P(acquire), shift of the first from the parent
+  shop13c_s1    n 13   -4.15   -6.92  +0.00
+  shop19fa_s1   n 13   -2.59   -5.70  +1.56
+  shop19fb_s1   n 13   -1.79   -5.87  +2.37
+  shop19fc_s1   n 13   -3.03   -5.25  +1.12
+  shop19ra_s1   n 13   -2.47   -5.58  +1.68
+  shop19rb_s1   n 13   -2.69   -5.34  +1.46
+  shop19rc_s1   n 13   -3.13   -6.12  +1.02
+  shop13c_s2    n 14   -3.70   -6.92  +0.00
+  shop19fa_s2   n 14   -3.09   -5.61  +0.61
+  shop19fb_s2   n 14   -3.67   -6.54  +0.03
+  shop19fc_s2   n 14   -3.81   -6.44  -0.11
+  shop19ra_s2   n 14   -3.57   -6.60  +0.13
+  shop19rb_s2   n 14   -2.99   -4.70  +0.71
+  shop19rc_s2   n 14   -4.41   -7.11  -0.71
+  shop13c_s3    n 14   -2.81   -6.20  +0.00
+  shop19fa_s3   n 14   -2.69   -5.62  +0.12
+  shop19fb_s3   n 14   -2.46   -7.00  +0.34
+  shop19fc_s3   n 14   -2.86   -5.30  -0.05
+  shop19ra_s3   n 14   -3.67   -6.23  -0.86
+  shop19rb_s3   n 14   -2.37   -6.76  +0.44
+  shop19rc_s3   n 14   -3.13   -6.68  -0.32
+  F copies: shift from parent mean +0.67 sd 0.85 (min -0.11, max +2.37); pooled within-lineage sd of the level 0.44 log10 units
+  R copies: shift from parent mean +0.39 sd 0.91 (min -0.86, max +1.68); pooled within-lineage sd of the level 0.59 log10 units
+j_brainstorm | reader: n, median log10 P(buy|slot free), median log10 P(acquire), shift of the first from the parent
+  shop13c_s1    n  6   -1.12   -4.14  +0.00
+  shop19fa_s1   n  6   -0.80   -3.85  +0.32
+  shop19fb_s1   n  6   -0.69   -2.59  +0.43
+  shop19fc_s1   n  6   -0.83   -2.66  +0.30
+  shop19ra_s1   n  6   -0.74   -3.56  +0.38
+  shop19rb_s1   n  6   -0.93   -3.04  +0.19
+  shop19rc_s1   n  6   -0.75   -3.53  +0.37
+  shop13c_s2    n  6   -0.31   -2.08  +0.00
+  shop19fa_s2   n  6   -0.03   -0.55  +0.27
+  shop19fb_s2   n  6   -0.24   -1.86  +0.06
+  shop19fc_s2   n  6   -0.07   -2.22  +0.24
+  shop19ra_s2   n  6   -0.05   -1.18  +0.26
+  shop19rb_s2   n  6   -0.08   -1.06  +0.23
+  shop19rc_s2   n  6   -0.04   -1.06  +0.27
+  shop13c_s3    n  2   -0.74   -1.64  +0.00
+  shop19fa_s3   n  2   -0.20   -0.26  +0.54
+  shop19fb_s3   n  2   -0.57   -0.58  +0.16
+  shop19fc_s3   n  2   -0.64   -0.80  +0.09
+  shop19ra_s3   n  2   -0.85   -0.93  -0.11
+  shop19rb_s3   n  2   -0.46   -1.29  +0.27
+  shop19rc_s3   n  2   -0.95   -1.59  -0.22
+  F copies: shift from parent mean +0.27 sd 0.15 (min +0.06, max +0.54); pooled within-lineage sd of the level 0.16 log10 units
+  R copies: shift from parent mean +0.18 sd 0.21 (min -0.22, max +0.38); pooled within-lineage sd of the level 0.16 log10 units
