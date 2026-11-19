@@ -1,10 +1,14 @@
 # shop25 amendment A2 (PROPOSED, 19 Nov 2026): the Mac runs all unstarted Stage B chunks
 
-Status: **PROPOSED**, revision r4. r2: the owner's second message settles the battery case. r3: Sol r1
-(`advisor/shop25_A2_sol_r1.md`, DISAGREE). r4: Sol r2 (`shop25_A2_sol_r2.md`, DISAGREE, B1-B4 on the scripts) and
-Opus r1 (`shop25_A2_opus_r1.md`, on r3, DISAGREE, B1 permission scope, S1-S6). Takes effect from the campaign-log row
-`amendment` that names this file's sha256, after the council (Sol + Opus) passes it. The job scripts are copied in
-`round25/stageB_scripts/` (identical to `jobs/shop25/logs/` on both machines).
+Status: **PROPOSED**, revision r5. r2: the owner's second message settles the battery case. r3: Sol r1. r4: Sol r2 and
+Opus r1. r5: Sol r3 (`advisor/shop25_A2_sol_r3.md`, DISAGREE, B1-B5): the gate and the pause move into one process
+(`dispatcher.sh`) so they share one power sample sequence; a battery permission is tied to one battery episode; the new
+chunks go into a queue file the retired runner never reads; one dispatcher by exclusive lock only; a watchdog kills a
+chunk left without its dispatcher; the transfer script fails hard. Sol's three rounds are used up; under AGENTS.md
+"Autonomy" the council's more conservative option applies, which Sol r3 names: unstarted chunks run only under guarded
+Mac dispatch. r5 is that option. Takes effect from the campaign-log row `amendment` that names this file's sha256.
+Scripts: `round25/stageB_scripts/` (identical to `jobs/shop25/logs/` on both machines). `runner2.sh` and
+`power_guard.sh` there are r4's, superseded and never run in production.
 
 ## Why
 Owner, 19 Nov 2026 about 09:55 SGT, in the shop25 thread: "don't pass any chunk to Linux, since the Mac can run all so much
@@ -34,64 +38,68 @@ Owner, 19 Nov 2026 about 10:15 SGT, after the thread offered to keep Linux takin
    (B11 964420 x80, then B12 ... B25). B26 stays on Linux (a started chunk never moves). Linux starts nothing more.
 3. **Manifest first:** `round25/chunks.tsv` is updated (owner and out of B11-B25) and committed and pushed before the
    Mac queue gets them.
-4. **Power rule for the Mac: a launch gate and a pause; no Linux fallback** (scripts `runner2.sh`, `power_guard.sh`).
-   - **One dispatcher:** `runner2.sh` holds the lock `logs/runner2.lock` (a second start refuses while the holder
-     lives) and refuses while the retired `runner.sh` runs. Same queue format and chunk command as `runner.sh`.
-   - **Gate:** at each dispatch decision `runner2.sh` takes **one** `pmset -g batt` sample; it launches only if that
-     sample says `AC Power`, or a valid permission exists (below), **and** the guard is ready (`guard.alive` touched
-     within 45 s, `guard.state` = running). Otherwise it holds and rechecks every 15 s (logged once per hold); the stop
-     file is checked again just before launch. The launch line logs that same sample and the permission text.
-   - **Pause:** each panel runs in its own process group (`setpgid` before `exec`; pgid in `logs/chunk.pgid`).
-     `power_guard.sh` reads `pmset` every 10 s. When neither AC nor a valid permission holds, it sets `guard.state`
-     = paused (the gate shuts) and sends SIGSTOP to the whole group **on every pass while paused** (late children
-     are caught), checks every member shows state T and records `PAUSE CONFIRMED: n processes` once. Allowed again:
-     SIGCONT to the group, `guard.state` = running. A pgid whose leader is not a panel process is ignored (stale or
-     reused). Games are seeded and nothing in the game path compares time with a limit (Opus r1: only recorded
-     `seconds`, so a paused chunk's worker-seconds are inflated; the readout says so for a paused chunk). A paused
-     chunk stays on the Mac and is resumed, never restarted.
-   - **Permission (Opus r1 B1):** after the owner's yes the thread writes `logs/PERMIT_BATTERY` (line 1 an expiry
-     epoch, at most the time the owner names, else 12 h; line 2 the owner's words and time). It lasts until that
-     expiry **or until the Mac is next seen on AC**, whichever is first: on AC the guard retires the file into the
-     events log, so a later unplug needs a new yes.
+4. **Power rule for the Mac: one dispatcher decides, launches and pauses; no Linux fallback** (`dispatcher.sh`,
+   `watchdog.sh`).
+   - **One process, one sample sequence (Sol r3 B4):** every 10 s the dispatcher takes one `pmset -g batt` sample and
+     from it alone decides `allowed`, retires or checks the permission, pauses or resumes the running chunk, and (with
+     no chunk running) launches the next one, logging that sample in the launch line. No second power reader exists.
+   - **Battery episodes and permission (Opus r1 B1, Sol r3 B4):** a sample without `AC Power` opens a battery episode
+     whose id is its `BATTERY` event id. `logs/PERMIT_BATTERY` (line 1 expiry epoch, at most the time the owner names,
+     else 12 h; line 2 the owner's words and time; line 3 the episode id) allows that episode only. The first AC sample
+     ends the episode and retires the file (`permit_retired_<ts>`). A permission naming another episode, or expired,
+     is moved to `permit_rejected_<ts>` and logged; so a late yes to an earlier battery event cannot reopen the gate.
+   - **Pause (Sol r3 B3):** each panel runs in its own process group (the leader `setpgid`s and writes its pid to
+     `logs/chunk.pgid` before `exec`). While not allowed the dispatcher sends SIGSTOP to the group on every pass and
+     records `PAUSE CONFIRMED: n processes` once every member shows state T (`PAUSE PENDING` if the group is not yet
+     known). When allowed again: SIGCONT and `RESUMED`. The chunk counts as running until its leader's exit code is
+     written **and** its group is empty, so pool workers that outlive the leader stay covered (killed after 120 s on AC).
+   - **Lost dispatcher (Sol r3 B3):** `watchdog.sh` checks every 5 s that the dispatcher pid is alive and is still
+     `dispatcher.sh`; if not, it kills the chunk's process group and logs `DISPATCHER LOST`; that chunk then reruns
+     whole under item 7. The dispatcher restarts a dead watchdog. On a normal exit with a group still alive, the
+     watchdog is left to kill it.
+   - **One dispatcher (Sol r3 B2):** only a successful `mkdir logs/dispatcher.lock` lets a dispatcher run; there is no
+     automatic stale-lock takeover (a leftover lock is cleared by hand, logged, after checking its holder and chunk
+     group are gone). It also refuses while `runner.sh` runs.
    - **Owner's answer:** each `BATTERY` event wakes the thread (item 5); it asks the owner and arms a 5-minute wake
-     timer (background `sleep 300`). Yes: permission as above. No, or no answer: the Mac stays paused or held and
-     **the work waits for AC**; it does not go to Linux. This overrides the AGENTS.md power rule's "run the work on
-     the Linux box instead" for shop25 Stage B chunks only, on the owner's two messages above, logged when it happens;
-     the rule's purpose (no Mac running on battery without a yes) is kept. It also replaces A1's and plan section 6's
-     battery route for the Mac's own chunks B05-B10 ("stop, move unfinished chunks to Linux") with pause-and-wait, on
-     the owner's word (Opus r1 S5).
-   - Dry test on the Mac (fake panel with a 3-worker spawn pool, fake power reader; 19 Nov 10:12-10:19 SGT): pause
-     confirmed 5 of 5 processes stopped (leader + spawn helper + 3 workers) and resumed to rc 0; a second runner2
-     refused on the lock; a battery sample held the next launch; a permission launched it with the text logged;
-     removing the permission paused it; the permission was retired on AC and the next unplug paused again; an empty
-     queue idled, `QUEUE_FINAL` ended it.
-5. **Events and watching (Sol r2 B4):** every guard transition is one line in the append-only
-   `logs/power_events.log` with a sequential id (GUARD START, BATTERY, PAUSE CONFIRMED, RESUMED, PERMIT RETIRED).
-   `watch2.sh` on Linux (run in the background by the thread, re-armed every heartbeat) makes one bounded Mac probe
-   per minute (`timeout 60`, ssh keep-alive) and one pass of Linux checks, and exits with **every** reason found in
-   that pass: FAILED markers on either machine; Mac events with an id above `logs/power_ack` (the thread writes the
-   last handled id there after reading all of them, and rechecks `pmset` before asking or logging a resume); no
-   dispatcher on the Mac (`RUNNER_GONE` with `runner2.state`: done, exited); the dispatcher idle on an empty queue
-   (`STATE idle`, until `idle_ack`); `GUARD_STALE`; three failed probes in a row; the Linux runner ending (until
-   `linux_ended_ack`); A1's 13:50 SGT cutoff window while A2 is not adopted (until `A2_adopted`). Wake delivery: the
-   thread runs it with `run_in_background`, whose exit re-invokes the thread (this is how every shop25 wake so far
-   arrived).
-6. **Queue end:** `runner2.sh` does not exit on an empty queue; it idles until chunks are appended (write new, then
-   `mv`), and exits only when `logs/QUEUE_FINAL` exists (written after the last chunk is queued) or on its stop file.
-7. **A Mac chunk that dies (Opus r1 S2):** if a Mac chunk ends FAILED or without DONE (crash, reboot, a drained
-   battery), its partial output is kept and marked `excluded` in the manifest, and the chunk reruns whole on the Mac
-   under a new out path `B<k>_mac2_<start>`, its manifest row committed and pushed before the queue gets it. A started
-   chunk never moves machine. Dispatch uses only completion, timing and availability, never game results.
-8. **Order (Opus r1 S4):** after the council passes: the A2 adoption row (this file's final sha256) -> the manifest
-   (owner and out of B11-B25) committed and pushed -> the queue append on the Mac (write new, then `mv`), then
-   `QUEUE_FINAL` -> `logs/A2_adopted` on Linux (the cutoff wake stays armed until here) -> the handover at the next
-   Mac chunk boundary: `touch logs/STOP_queue_mac`, then the one-shot `handover.sh` waits for `runner.sh` to exit,
-   starts the guard, waits for it to be ready, then starts `runner2.sh` under `caffeinate -i` -> the handover row,
-   citing `runner_mac.log` (runner.sh "STOP file: exiting", then the handover lines) and `pgrep -fl runner` showing
-   one `runner2.sh` and no `runner.sh`. The earlier handover armed at about 10:05 SGT was disarmed at about 10:06 SGT
-   before it fired (logged); `runner.sh` kept running B04 and goes on to B05+ until the handover.
-9. Unchanged: every Mac chunk is finalized, copied with sha256 and spot-checked on Linux (`pull_chunk.sh`); validity
-   reads the reconciled manifest (`--manifest`) with the A1 sizing confirmation reference.
+     timer. Yes: a permission for that episode. No, or no answer: the Mac stays paused or held and **the work waits
+     for AC**; it does not go to Linux. This overrides the AGENTS.md power rule's "run the work on the Linux box
+     instead" for shop25 Stage B chunks only, on the owner's two messages above, logged when it happens; the rule's
+     purpose (no Mac running on battery without a yes) is kept. It also replaces A1's and plan section 6's battery
+     route for the Mac's own chunks B05-B10 with pause-and-wait, on the owner's word.
+   - **Dry test on the Mac** (fake panel with a 3-worker spawn pool, fake power reader; 19 Nov 10:25-10:28 SGT):
+     battery mid-chunk: PAUSE CONFIRMED, 5 of 5 processes in state T; a second dispatcher refused on the lock; a
+     permission naming another episode was rejected; the right one resumed the chunk, and the next chunk launched on
+     battery with the permission text in its launch line; AC retired it; the next battery sample opened a new episode
+     and held; an empty queue idled; `kill -9` of the dispatcher mid-chunk: the watchdog killed all 5 processes and
+     logged DISPATCHER LOST; with `QUEUE_FINAL` and a second empty scan the dispatcher exited and released its lock.
+5. **Events and watching:** the dispatcher (and the watchdog, only after the dispatcher is gone) appends every
+   transition to `logs/power_events.log` with a sequential id (DISPATCHER START, BATTERY, PAUSE CONFIRMED/PENDING,
+   PERMIT ACCEPTED/REJECTED/RETIRED, RESUMED, AC, ORPHANS, WATCHDOG (RE)STARTED, DISPATCHER LOST). `watch2.sh` on
+   Linux (run in the background by the thread, re-armed every heartbeat) makes one bounded Mac probe per minute
+   (`timeout 60`) plus the Linux checks, and exits with every reason found in that pass: FAILED markers on either
+   machine; Mac events with an id above `logs/power_ack` (the thread reads all of them, writes the last handled id,
+   and rechecks `pmset` before asking or logging a resume); no Mac dispatcher (`RUNNER_GONE` with `dispatcher.state`)
+   unless a handover is in progress; `STATE idle` (until `idle_ack`); `DISPATCHER_STALE`; three failed probes in a
+   row; the Linux runner ending (until `linux_ended_ack`); A1's 13:50 SGT cutoff window while A2 is not adopted.
+6. **Queue end:** the dispatcher idles on an empty queue and exits only when `logs/QUEUE_FINAL` exists and a second
+   scan after seeing it is still empty (Sol r3 should-fix), or on `logs/STOP_dispatcher` between chunks.
+7. **A Mac chunk that dies** (FAILED, no DONE, DISPATCHER LOST, reboot, drained battery): its partial output is kept
+   and marked `excluded` in the manifest, and the chunk reruns whole on the Mac under a new out path
+   `B<k>_mac2_<start>`, its manifest row committed and pushed before the queue gets it; if the dispatcher has exited,
+   it is restarted through the same lock and gate. A started chunk never moves machine. Dispatch uses only
+   completion, timing and availability, never game results.
+8. **Order (Sol r3 B1):** the A2 adoption row (this file's final sha256) -> the manifest (owner and out of B11-B25)
+   committed and pushed -> on the Mac `touch logs/STOP_queue_mac` and the one-shot `handover.sh`: it waits until
+   `runner.sh` has exited at its chunk boundary, then starts `dispatcher.sh` under `caffeinate -i` on
+   **`queue_mac_A2.tsv`**, a new file that `runner.sh` never reads (all of B05-B25; rows whose out exists are skipped,
+   so chunks `runner.sh` already ran or started are never rerun) -> `QUEUE_FINAL` -> the handover row, citing
+   `runner_mac.log` (runner.sh "STOP file: exiting", then the handover lines and `pgrep` showing one dispatcher and no
+   runner.sh) -> `logs/A2_adopted` on Linux (the cutoff wake stays armed until here). The earlier handover armed at
+   about 10:05 SGT was disarmed at about 10:06 SGT before it fired (logged).
+9. Unchanged: every Mac chunk is finalized, copied with sha256 and spot-checked on Linux. `pull_chunk.sh` now runs
+   with `pipefail` on both ends and stops with "SHA MISMATCH: not counted" before the spot check if any checksum fails
+   (Sol r3 B5); only chunks that pass reach validity, which reads the reconciled manifest (`--manifest`) with the A1
+   sizing confirmation reference. A paused chunk's recorded seconds include the pause; the readout says so.
 
 ## Projection (corrected, Sol r1)
 Mac remaining after B04: B05-B10 (220 deals) + B11-B25 (780 deals) = 1,000 deals, about 14 h 40 min of chunk time at
@@ -99,5 +107,5 @@ Mac remaining after B04: B05-B10 (220 deals) + B11-B25 (780 deals) = 1,000 deals
 Under A1 it would have ended after about 58 h of Linux time (about 17:00 SGT 21 Nov).
 
 ## Question for the council
-Q1: Are the mechanics in Change 1-9 sound and complete for the owner's decision (validity, manifest, power rule,
+Q1: Are the mechanics in Change 1-9 (r5) sound and complete for the owner's decision (validity, manifest, power rule,
 the collision default in 4, watching)?

@@ -1,9 +1,9 @@
 #!/bin/bash
 # shop25 Stage B watcher (Linux; A2). Every 60 s one bounded probe of the Mac (timeout 60 s) and the Linux checks; exits,
 # waking the thread, with every reason found in that pass: FAILED markers (either machine); new Mac power events (ids
-# above logs/power_ack; the thread writes the last handled id there); Mac dispatcher state (runner.sh or runner2.sh
-# absent = RUNNER_GONE with runner2.state; state idle = QUEUE_IDLE unless logs/idle_ack); guard stale (guard.alive older
-# than 60 s, once a guard has started); three failed probes in a row; the Linux runner ending (until
+# above logs/power_ack; the thread writes the last handled id there); no Mac dispatcher (runner.sh or dispatcher.sh, or
+# a handover in progress) = RUNNER_GONE with dispatcher.state; state idle unless logs/idle_ack; dispatcher.alive older
+# than 60 s; three failed probes in a row; the Linux runner ending (until
 # logs/linux_ended_ack); A1's 13:50 SGT cutoff window while A2 is not adopted (until logs/A2_adopted).
 J=~/personal_projects/balatro_rl/jobs/shop25; fails=0
 CUT=$(date -u -d 2026-11-19T05:50:00Z +%s)
@@ -14,10 +14,11 @@ while true; do
 L=~/personal_projects/balatro_rl/jobs/shop25/logs
 for f in $L/../out/B*/FAILED; do [ -e "$f" ] && echo "FAILED $f"; done
 [ -e $L/power_events.log ] && awk -v a="$1" '$1+0 > a+0 {print "EVENT " $0}' $L/power_events.log
-if pgrep -f "logs/runner\.sh" >/dev/null; then :; elif pgrep -f "logs/runner2\.sh" >/dev/null; then
-  [ "$(cat $L/runner2.state 2>/dev/null)" = idle ] && echo "STATE idle"
-else echo "RUNNER_GONE runner2.state=$(cat $L/runner2.state 2>/dev/null)"; fi
-[ -e $L/guard.alive ] && [ $(( $(date +%s) - $(stat -f %m $L/guard.alive) )) -gt 60 ] && echo "GUARD_STALE"
+if pgrep -f "logs/runner\.sh" >/dev/null; then :; elif pgrep -f "logs/dispatcher\.sh" >/dev/null; then
+  [ "$(cat $L/dispatcher.state 2>/dev/null)" = idle ] && echo "STATE idle"
+  [ -e $L/dispatcher.alive ] && [ $(( $(date +%s) - $(stat -f %m $L/dispatcher.alive) )) -gt 60 ] && echo "DISPATCHER_STALE"
+elif [ -e $L/handover.lock ]; then :
+else echo "RUNNER_GONE dispatcher.state=$(cat $L/dispatcher.state 2>/dev/null)"; fi
 echo "TAIL $(tail -1 $L/runner_mac.log)"; echo ALIVE
 PROBE
 )
@@ -26,7 +27,7 @@ PROBE
 MAC UNREACHABLE (3 failed probes)"
   else
     fails=0
-    r=$(echo "$m" | grep -E '^(FAILED|EVENT|RUNNER_GONE|GUARD_STALE)')
+    r=$(echo "$m" | grep -E '^(FAILED|EVENT|RUNNER_GONE|DISPATCHER_STALE)')
     [ ! -e $J/logs/idle_ack ] && r="$r
 $(echo "$m" | grep '^STATE idle')"
     r=$(echo "$r" | sed '/^$/d'); [ -n "$r" ] && why="$why
