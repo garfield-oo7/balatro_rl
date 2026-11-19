@@ -23,5 +23,5 @@ B21	964950	50	mac	from_mac/B21_mac_964950	planned
 B22	965000	50	mac	from_mac/B22_mac_965000	planned
 B23	965050	50	mac	from_mac/B23_mac_965050	planned
 B24	965100	50	mac	from_mac/B24_mac_965100	planned
-B25	965150	50	mac	from_mac/B25_mac_965150	planned
+B25	965150	50	linux	out/B25_linux_965150	planned
 B26	965200	50	linux	out/B26_linux_965200	planned
