@@ -18,3 +18,14 @@
   battery with the owner's permission. The pause changes no game (A2 review: no timing steers a choice).
 - **Machines:** Mac B01-B22 (B22 was Linux's reserve, returned under A3 item 3), Linux B23-B26; the cross-machine
   identity check (`../stageA/ID.json`) covers the split.
+- **Where the gain sits (descriptive only; groups chosen by what happened after the rule acted, so not a causal split;
+  Opus result review):** RR games with no reroll equal their control exactly (972 games, difference 0); rerolled games
+  without an RR-only swap +0.02; games with at least one RR-only swap +0.92. All 26,733 RR rerolls charged their price,
+  none left the agent below the interest floor, all in Antes 4-6; the money gap at shop entry (about $43 vs $71 at Ante 5)
+  is the reroll spending (about $41 per game). Agents keep RR-bought jokers more often than R's (6% sold within one
+  blind vs 12%).
+- **Spot checks of B04 and B05** were run at pull time but first logged in the campaign log on 20 Nov about 02:50 SGT
+  (re-run: sha256 OK, clean); both result reviewers re-checked them.
+- **Council:** result council PASS, Sol r1 AGREE + Opus r1 AGREE (`advisor/shop25_result_{sol,opus}_r1.md`). A2 was
+  adopted as the conservative option, not a council pass; A4 was reviewed by Sol (AGREE) and analysed by Fable 5.2 (the
+  owner's council for that window), not by Opus.
