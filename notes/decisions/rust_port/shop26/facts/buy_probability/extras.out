@@ -1,0 +1,15 @@
+(a) greedy net shop BuyCard of j_blueprint, panel 100000, own shop (events.csv)
+  s2 seed 100130 ante 5 dollars 75 cost 12 | same visit before: ['SellJoker:j_flower_pot']
+  s3 seed 100110 ante 4 dollars 74 cost 12 | same visit before: ['SellJoker:j_crazy']
+  s3 seed 100121 ante 2 dollars 21 cost 13 | same visit before: []
+  s3 seed 100172 ante 3 dollars 25 cost 12 | same visit before: ['SellJoker:j_joker']
+(b) net BuyCard of j_brainstorm in the Round 24 replays (Antes 4-6): a net SellJoker earlier in that visit?
+  copy 1 seed 952216 ante 6 dollars 65 net sales before in visit: []
+  copy 2 seed 952196 ante 4 dollars 55 net sales before in visit: ['j_splash']
+  copy 2 seed 952204 ante 6 dollars 39 net sales before in visit: []
+  copy 2 seed 952298 ante 5 dollars 82 net sales before in visit: ['j_even_steven']
+  copy 3 seed 952041 ante 5 dollars 57 net sales before in visit: ['j_even_steven']
+  copy 3 seed 952126 ante 4 dollars 51 net sales before in visit: []
+  copy 3 seed 952308 ante 5 dollars 92 net sales before in visit: ['j_raised_fist']
+  copy 3 seed 952196 ante 4 dollars 55 net sales before in visit: ['j_splash']
+(c) network decisions on the final roll at the copy-joker exits (NextRound included): {1: 38, 2: 4, 3: 8, 4: 2, 5: 2, 8: 1} mean 1.75 n 55

@@ -1,0 +1,45 @@
+== P(acquire) = P(buy now) + sum_j P(sell j) P(buy | sold j), own model at its own exits
+BP pooled       n  41 median 1.37e-07 mean 6.29e-05 max 8.84e-04 >1% 0 >0.1% 0
+BP copy 1       n  13 median 1.20e-07 mean 6.82e-05 max 8.13e-04 >1% 0 >0.1% 0
+BP copy 2       n  14 median 1.20e-07 mean 5.01e-05 max 6.96e-04 >1% 0 >0.1% 0
+BP copy 3       n  14 median 1.12e-06 mean 7.08e-05 max 8.84e-04 >1% 0 >0.1% 0
+BS pooled       n  14 median 1.58e-03 mean 8.09e-02 max 3.76e-01 >1% 5 >0.1% 9
+BS copy 1       n   6 median 7.45e-05 mean 3.14e-02 max 1.87e-01 >1% 1 >0.1% 2
+BS copy 2       n   6 median 9.42e-03 mean 9.72e-02 max 3.76e-01 >1% 3 >0.1% 5
+BS copy 3       n   2 median 1.80e-01 mean 1.80e-01 max 3.59e-01 >1% 1 >0.1% 2
+other pooled       n  31 median 1.67e-04 mean 2.24e-02 max 4.66e-01 >1% 5 >0.1% 11
+other copy 1       n  12 median 2.73e-04 mean 5.23e-02 max 4.66e-01 >1% 2 >0.1% 4
+other copy 2       n  10 median 1.12e-04 mean 1.79e-03 max 9.87e-03 >1% 0 >0.1% 2
+other copy 3       n   9 median 1.43e-03 mean 5.28e-03 max 2.10e-02 >1% 3 >0.1% 5
+
+== exit-state probabilities at copy-joker exits (one row per exit and copy joker)
+BP: full boards 39/41; P(next) median 0.892; P(reroll) median 0.081 max 0.491; total P(sell) median 1.52e-03 max 2.13e-01
+   free slot: copy 1 deal 952367 j_blueprint P(buy now) 8.13e-04 P(next) 0.466
+   free slot: copy 2 deal 952271 j_blueprint P(buy now) 6.96e-04 P(next) 0.508
+BS: full boards 14/14; P(next) median 0.728; P(reroll) median 0.017 max 0.316; total P(sell) median 1.68e-02 max 5.05e-01
+
+== P(buy offer | after a sale) (a slot just freed): per state, mean over legal sales / after the most likely sale
+BP mean-over-sales  n  41 median 5.35e-04 mean 2.99e-03 max 2.66e-02 >1% 5 >0.1% 16
+BP after top sale   n  41 median 2.52e-04 mean 2.25e-03 max 2.08e-02 >1% 3 >0.1% 11
+BP log-prob gap buy vs best action after top sale: median -8.01 min(closest) -3.55 max -34.28 nats
+BP best action type after top sale: {5: 16, 6: 9, 8: 8, 13: 8}
+BS mean-over-sales  n  14 median 4.94e-01 mean 5.12e-01 max 1.00e+00 >1% 12 >0.1% 13
+BS after top sale   n  14 median 4.91e-01 mean 4.81e-01 max 1.00e+00 >1% 12 >0.1% 13
+BS log-prob gap buy vs best action after top sale: median 0.00 min(closest) 0.00 max -23.20 nats
+BS best action type after top sale: {5: 3, 8: 10, 13: 1}
+other mean-over-sales  n  31 median 4.55e-02 mean 2.14e-01 max 1.00e+00 >1% 25 >0.1% 31
+other after top sale   n  31 median 3.95e-02 mean 2.47e-01 max 1.00e+00 >1% 26 >0.1% 31
+other log-prob gap buy vs best action after top sale: median -2.45 min(closest) 0.00 max -6.34 nats
+other best action type after top sale: {5: 13, 6: 2, 8: 12, 13: 4}
+
+== same exits read by a +1M continuation (shop19 F) vs its parent; log10 P(buy | after top sale), paired
+shop19fa_s1 vs shop13c_s1 BP: n 13 median shift +1.49 log10 (range +0.16..+2.07); child P(acquire) n  13 median 1.98e-06 mean 3.24e-03 max 4.03e-02 >1% 1 >0.1% 2
+shop19fa_s1 vs shop13c_s1 BS: n 6 median shift +0.39 log10 (range -0.19..+2.35); child P(acquire) n   6 median 1.41e-04 mean 4.53e-03 max 1.55e-02 >1% 2 >0.1% 2
+shop19fa_s1 vs shop13c_s1 other: n 12 median shift +0.45 log10 (range -0.50..+1.44); child P(acquire) n  12 median 4.70e-04 mean 5.79e-02 max 5.73e-01 >1% 3 >0.1% 4
+shop19fb_s3 vs shop13c_s3 BP: n 14 median shift -0.10 log10 (range -8.49..+3.58); child P(acquire) n  14 median 1.00e-07 mean 1.81e-04 max 2.46e-03 >1% 0 >0.1% 1
+shop19fb_s3 vs shop13c_s3 BS: n 2 median shift +0.16 log10 (range -0.00..+0.32); child P(acquire) n   2 median 5.35e-01 mean 5.35e-01 max 9.99e-01 >1% 2 >0.1% 2
+shop19fb_s3 vs shop13c_s3 other: n 9 median shift +0.01 log10 (range -9.02..+0.10); child P(acquire) n   9 median 4.27e-05 mean 4.70e-03 max 2.26e-02 >1% 2 >0.1% 2
+
+== sensitivity: record left out (probes_norecord.jsonl)
+BP no record  n  41 median 1.70e-03 mean 5.73e-02 max 5.68e-01 >1% 15 >0.1% 22
+BS no record  n  14 median 6.04e-01 mean 5.53e-01 max 1.00e+00 >1% 13 >0.1% 13

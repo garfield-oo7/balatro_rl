@@ -159,6 +159,33 @@ greedy games, a training copy may buy Blueprint only a few dozen times in +1M st
 policy buys somewhat more often than the greedy one, by an amount not measured). AO can show Blueprint's value only in
 those games. Brainstorm is bought about ten times as often and is the copier the readout can see.
 
+## F4b. How likely the sampled policy is to acquire a copy joker (measured 19 Nov, no games)
+Full note, scripts and outputs: `rust_port/shop26/facts/buy_probability/` (Opus 5.5 sub-agent). Each of Round 24's 8,764
+saved shop exits was rebuilt in the evaluation stack and read by the copy that played it; the rebuilt network's top
+choice was NextRound at 8,764 of 8,764 exits, as recorded. I recomputed the headline rows from `probes.jsonl`.
+
+| At exits with the joker on offer and affordable (Antes 4-6) | Blueprint (41) | Brainstorm (14) |
+|---|---|---|
+| Full board | 39 of 41 | 14 of 14 |
+| Total P(sell a joker), median | 1.5e-3 | 1.7e-2 |
+| P(buy it) once a slot is free (after the most likely sale), median | **2.5e-4** | **0.49** |
+| Gap to the network's best action then | **-8.0 nats (about 1/3,000)** | 0 (it is the best action) |
+| P(acquire) = sale then buy, or a direct buy: median / mean / max | 1.4e-7 / 6.3e-5 / 8.8e-4 | 1.6e-3 / 0.081 / 0.38 |
+
+- **Blueprint is blocked twice:** the network rarely sells to make room, and with room it still ranks Blueprint about
+  3,000 times below its best action. Brainstorm is its top choice once a slot is free; only the sale is in the way.
+- Expected sampled Blueprint acquisitions by this late route in +1M steps (about 9,000 games): **about 0.03** for the
+  shop13c finals (offer rate 0.030 per game, a lower bound; ten times more offers gives 0.3).
+- Two shop19 plain continuations read on the same states: shop19fa_s1 raised P(buy Blueprint | slot free) by about 30x
+  (median +1.49 log10, n 13); shop19fb_s3 did not move (-0.10, n 14). Plain training can move it by chance; the
+  between-copy spread of this readout is not yet known.
+- Not measured: Antes 1-3 (where most free-slot Blueprint offers fall) and Buffoon packs. Brainstorm's row is biased
+  low (the 7 offers the network did buy are not in the sample).
+
+**Consequence.** PPO cannot learn Blueprint's value from experience it never samples. AO in training makes a held
+Blueprint useful but puts no gradient on the buy; the fix has to act on the sale-then-buy decision itself (a feature
+the buy can read, or teacher labels), with AO in training so that the bought joker then pays off.
+
 ## F5. Can the network see the order it will play with?
 - `obs["joker"]` is 5 rows of 15 numbers, the held jokers in board order; rows past 5 are dropped
   (`native/crates/balatro_native/src/types.rs:15` `MAX_COUNTS = [8, 5, 2, 10, 5]`; `env.rs:72-85` `encode_base`).
