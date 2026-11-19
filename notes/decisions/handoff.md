@@ -30,18 +30,26 @@
   round25/stageA/sizing.json --council-confirmed "A1 amendment row 2026-11-19" --manifest round25/chunks.tsv` ->
   stage-b -> verdict -> result council -> write-up -> close-out (Round 24 + shop25 job copies to the owner).
 
-## Also current: shop26 (Round 26) build-and-run thread, Linux (from 19 Nov 2026, about 17:35 SGT)
+## Also current: shop26 (Round 26) Stage B FROZEN, smoke passed; next = Stage B runs in their own run thread
 - **Experiment:** shop26, the agent learns what copy jokers (Blueprint, Brainstorm) are worth. Plan
-  `rust_port/shop26_plan.md` v4, owner-approved 19 Nov 17:30 SGT (all stages B, C1, C2), **not yet frozen**. Stage B
-  pre-registration draft `rust_port/shop26/stageB_prereg.md`; freeze council r1 (Sol `advisor/shop26_freeze_sol_r1.md`,
-  Opus `advisor/shop26_freeze_opus_r1.md`) checks v4 against both r3 reviews and the pre-registration. Campaign log
-  `jackdaw_rust_upgrade_campaign.tsv` (rows tagged shop26).
-- **Machines:** shop25 has priority on both. Stage B games start on Linux only when no shop25 unit needs the cores;
-  code and small tests run at 1-2 cores meanwhile. Stage B needs no `balatro_native` (evaluation route only).
-- **Deals reserved by shop26 (unspent so far):** 922000-929999, 934000-939999, 971000-971999, 972000-972029,
-  973000-973999.
-- **Next:** freeze -> Stage B build (estimator entry point, AO2, K, recorder, deal-list runner, labels,
-  `shop26_check.py`) -> tests once -> smoke 972000-972009 -> scan in its own run thread -> gate (council) -> owner.
+  `rust_port/shop26_plan.md` v4, owner-approved 19 Nov 17:30 SGT (stages B, C1, C2). Stage B pre-registration
+  `rust_port/shop26/stageB_prereg.md`, **frozen 19 Nov 21:05 SGT at code 97fa9d015** (prereg sha256 9e71f086...,
+  `expected_identity.json` sha256 28c8713d..., campaign row 2026-11-19T13:05:56Z). Councils: freeze council (Sol + Opus
+  r1-r3), advisor, review-diff, today's council (Fable 5.2 + Sol r1-r3, `advisor/shop26_freeze_{sol,fable}_r{4,5,6}.md`),
+  each closed with the more conservative option. Pinned tests at the final code: 184 passed, 15 skipped.
+  Campaign log `jackdaw_rust_upgrade_campaign.tsv` (rows tagged shop26).
+- **Smoke (19 Nov 23:36-23:43 SGT, Linux):** passed; `rust_port/shop26/smoke_report.md`. 10.5 worker-seconds per scan
+  game on an idle box (scan about 5.5 h at W=8); a full-scan readout peaks at about 4-5 GB.
+- **Machines:** shop25 has priority on both. Stage B games run on Linux only when no shop25 unit needs the cores (shop25
+  leaves Linux free while the Mac is on AC, its row 2026-11-19T13:46:32Z), and on the Mac only with shop25's Mac queue
+  idle. The Mac has a shop26 job copy `jobs/shop26/build` (frozen head, 3 models by sha256) and
+  `expected_identity_mac.json` (prepared, not an amendment: a stage split across machines first needs the shop22
+  section 6 comparison logged as an amendment, prereg section 11). Owner: Mac online until 10:00 SGT 20 Nov.
+- **Deals reserved by shop26:** 922000-929999 (Stage B), 934000-939999, 971000-971999, 973000-973999 unspent.
+  Spent: 972000-972009 (smoke), 972018 (smoke K arms, shop13c_s1). Tests use 972010-972029.
+- **Next:** the Stage B run thread runs prereg section 7 steps 1-8 (scan, lists, AO2, controls, extension, o2,
+  k-lists and tranche, K arms, gate, bank) with the exact command walk in the prereg and `smoke.sh` as the pattern,
+  then the gate goes to the council and the owner is told.
 
 # Handoff (updated 19 Nov 2026, about 06:35 SGT, by the Round 25 planning thread)
 
