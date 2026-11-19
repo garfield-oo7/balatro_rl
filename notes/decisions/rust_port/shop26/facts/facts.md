@@ -285,7 +285,8 @@ The within-cell sd is about the counting floor, so 2,000 evaluation deals per co
   922000-929999, 933300-940999, 944000-949999, 951800-951999, 952450-959999, 961250-961999, 962000-962999 (reserved by
   shop22, unused, "treat as unseen"), 963250-963999 (except shop25's 963000-963059, 963100-963249), 965250-969999,
   971000-974999, 976100+.
-- Proposed for shop26: evaluation **966000-966999**, smoke 967000-967009.
+- Deal blocks for shop26: see the plan's section 11 (an earlier proposal here, 966000-966999, is withdrawn: it sat
+  next to shop25's block).
 
 ### F6f. Disk (estimates)
 - A copy kept with `--keep-ckpt 2`: final.zip 7.4 MB plus two rolling checkpoints and one per million steps, about
