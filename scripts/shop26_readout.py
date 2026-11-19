@@ -26,6 +26,8 @@ eligible games of its partition. Anything missing or extra stops the command bef
         route of plan 3.5 with its reasons.
     --smoke (any command but bank): the smoke's block 972000-972009 replaces the Stage B block and tranche, no
     extension; the smoke's lists and checks go through the same code as production.
+    shop26_readout.py scan-list --block initial|extension|smoke --out FILE
+        the scan's deal list (step 1): each of the three pinned lineages on every deal of the block, in deal order.
     shop26_readout.py bank FAMILY --kk OUT...
         the fitting bank's sha256 over the canonically ordered valid fitting labels (prereg section 6), before Stage C.
 
@@ -392,10 +394,13 @@ def cmd_k_lists(family: str, scan: list[str], ao2: list[str] | None, extension: 
     rest = [k for k in keys if not in_range(k[1], TRANCHE)]
     p = Path(out_dir)
     p.mkdir(parents=True, exist_ok=True)
+    # an empty file is never written for a lineage: `read_deal_list` refuses an agent with no deals, so each list
+    # names only the lineages that have games, and the K run passes only those as --agents
     shas = {f"k_{family}_tranche.txt": write_list(p / f"k_{family}_tranche.txt", tr),
             f"k_{family}_rest.txt": write_list(p / f"k_{family}_rest.txt", rest),
             f"k_{family}_full.txt": write_list(p / f"k_{family}_full.txt", keys)}
     print(json.dumps({"family": family, "eligible": len(keys), "tranche": len(tr), "rest": len(rest),
+                      "agents": {n: sorted({a for a, _ in ks}) for n, ks in (("tranche", tr), ("rest", rest))},
                       "tranche_partition": f"{TRANCHE[0]}-{TRANCHE[1]}",
                       "rest_partition": " ".join(f"{lo}-{hi}" for lo, hi in
                                                  [(TRANCHE[1] + 1, BLOCK[1])] + ([EXTENSION] if extension else [])),
@@ -596,6 +601,9 @@ def main() -> None:
             s.add_argument("--kf", nargs="+", required=True)
         if name == "gate":
             s.add_argument("--flags-agent", default="shop13c_s1+ov2")
+    sl = sub.add_parser("scan-list")
+    sl.add_argument("--block", choices=("initial", "extension", "smoke"), required=True)
+    sl.add_argument("--out", required=True)
     b = sub.add_parser("bank")
     b.add_argument("family", choices=("AO", "AO2"))
     b.add_argument("--kk", nargs="+", required=True)
@@ -604,7 +612,12 @@ def main() -> None:
         if getattr(args, "extension", False):
             raise SystemExit("--smoke has no extension")
         use_smoke()
-    if args.cmd == "lists":
+    if args.cmd == "scan-list":
+        import shop26_check as c26
+        lo, hi = {"initial": BLOCK, "extension": EXTENSION, "smoke": SMOKE}[args.block]
+        sha = write_list(Path(args.out), [(a, d) for a in c26.MODEL_SHA256 for d in range(lo, hi + 1)])
+        print(json.dumps({"block": args.block, "deals": f"{lo}-{hi}", "lineages": 3, "sha256": sha}))
+    elif args.cmd == "lists":
         cmd_lists(args.scan, args.extension, args.dir)
     elif args.cmd == "extension":
         print(json.dumps(extension_counts(args.scan, args.ao2), indent=1))

@@ -43,12 +43,15 @@ def config() -> dict[str, Any]:
 
 #: the project files a Stage B game runs (Sol r2 M1): their sha256s enter every s26 identity, so a cached game or an
 #: expected identity from other code is refused
-CODE_FILES = ("balatro_wrappers.py", "blind_recorder.py", "compat_env.py", "copier_trade_rule.py", "crash_capture.py",
-              "evaluate.py", "fading_ban_rule.py", "hand_combos.py", "joker_order_rule.py", "lookahead_hand_rule.py",
-              "obs_compat.py", "obs_exposure.py", "obs_version.py", "owner_habits_rule.py", "public_view.py",
-              "reevaluate.py", "replacement_rule.py", "rust_rng.py", "rust_score.py", "rust_scripted_shop.py",
-              "rust_shop_panel.py", "rust_shop_state.py", "rust_view.py", "shop26_stage_b.py", "shop_search_rule.py",
-              "voucher_rule.py")
+CODE_FILES = ("balatro_wrappers.py", "blind_recorder.py", "compat_env.py", "copier_trade_rule.py",
+              "crash_capture.py", "discard_menu.py", "evaluate.py", "fading_ban_rule.py", "hand_combos.py",
+              "hand_features.py", "honest_view.py", "joker_order_rule.py", "lookahead_hand_rule.py", "obs_compat.py",
+              "obs_exposure.py", "obs_version.py", "owner_habits_rule.py", "public_view.py", "reevaluate.py",
+              "replacement_rule.py", "rust_rng.py", "rust_score.py", "rust_scripted_shop.py", "rust_shop_panel.py",
+              "rust_shop_state.py", "rust_shop_view.py", "rust_view.py", "scored_menu.py", "shop26_stage_b.py",
+              "shop_head.py", "shop_search_rule.py", "shop_view.py", "slot_head.py", "voucher_rule.py")
+
+
 #: the deals a Stage B cell may play (stageB_prereg.md section 7): the Stage B blocks and the smoke / fixture deals
 STAGE_B_DEALS = ((922000, 929999), (972000, 972029))
 

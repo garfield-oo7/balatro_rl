@@ -818,13 +818,20 @@ def pin_manifest(out: Path, args, lists: dict | None) -> None:
            **({"chunks": args.chunks, "offer_log": bool(args.offer_log)} if lists else {}),   # Sol r3 1: same shards
            "agents": list(args.agents), "arms": list(args.arms), "identities": idents, "git": git,
            "git_dirty": bool(dirty)}
-    if lists and dirty:                                 # shop26: a Stage B game runs committed code only
-        raise SystemExit(f"shop26: the checkout has uncommitted changes to tracked files:\n{dirty}")
+    if lists:                                           # shop26: a Stage B game runs committed code only
+        status = subprocess.run(["git", "-C", str(ROOT), "status", "--porcelain", "--untracked-files=no"],
+                                capture_output=True, text=True).stdout
+        code = [ln for ln in status.splitlines() if ln[3:].startswith(("scripts/", "native/", "requirements"))]
+        if code:
+            raise SystemExit(f"shop26: uncommitted changes to tracked code:\n" + "\n".join(code))
     path = out / "manifest.json"
+    # shop26: the code pins inside each identity bind the code, so a later commit of notes or logs in the run checkout
+    # (git head, dirty notes) does not block a restart; the first start's head stays recorded
+    loose = ("git", "git_dirty") if lists else ()
     if path.exists():
         old = json.loads(path.read_text())
-        if old != man:
-            diff = sorted(k for k in set(old) | set(man) if old.get(k) != man.get(k))
+        if {k: v for k, v in old.items() if k not in loose} != {k: v for k, v in man.items() if k not in loose}:
+            diff = sorted(k for k in set(old) | set(man) if k not in loose and old.get(k) != man.get(k))
             raise SystemExit(f"{path}: this start differs from the pinned manifest in {diff}; use a new --out")
         return
     out.mkdir(parents=True, exist_ok=True)

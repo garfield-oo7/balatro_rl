@@ -348,9 +348,13 @@ proven-unchanged games.
 - `rust_shop_panel.py --deal-list FILE` takes `agent deal` lines. Each lineage plays its own list in file order, and
   duplicates or unknown agents are refused. The production lists are written by `shop26_readout.py` from the frozen
   union, control and eligibility rows and committed with their sha256. Each `--out` pins a `manifest.json`: the
-  parsed lists' sha256 and the file's bytes' sha256, agents, arms, each identity's sha256 and the git commit. A start
-  from a checkout with uncommitted changes to tracked files is refused. A restart that differs is refused, and the
-  expected identities are compared again on every start.
+  parsed lists' sha256 and the file's bytes' sha256, agents, arms, `--chunks`, `--offer-log`, each identity's sha256
+  and the first start's git commit. A start from a checkout with uncommitted changes to tracked code (`scripts/`,
+  `native/`, the requirements files) is refused. A restart that differs in anything but the git commit is refused; the
+  code sha256s inside each identity bind the code, so a commit of notes or logs in the run checkout does not block a
+  restart. The expected identities are compared again on every start.
+- `shop26_readout.py scan-list --block initial|extension|smoke` writes the scan's list (the three lineages on every deal
+  of the block); a K list names only the lineages that have games, and the K run passes only those as `--agents`.
 - On resume a cached line counts only with the same thresholds and identity. A deal cached twice, a cached game
   outside the cell's list, or a side record that is unreadable or names another deal, arm or snapshot count stops the
   run.
@@ -362,7 +366,8 @@ proven-unchanged games.
   arm AO must equal `data/shop19_aov970000/shop_baseline/<agent>+shopAO/identity.json`, and the model sha256 too. It
   records the sha256 of every lineage-by-arm identity. For s26 arms the identity holds the model, engine, evaluation
   flags (obs v2, 640 actions), thresholds, Bell guard, BlindRecorder, obs-v2 digest, the AO, AO2, K and recorder
-  configs, the sha256 of each project file a game runs (`shop26_stage_b.CODE_FILES`) and the Python and dependency
+  configs, the sha256 of each project file a game runs (`shop26_stage_b.CODE_FILES`: every `scripts/` module a played
+  KkAO2 game imports in a fresh process, checked by a test) and the Python and dependency
   versions (jackdaw, torch, numpy, stable-baselines3, sb3-contrib, gymnasium). The file therefore belongs to one
   platform and one commit. It is committed at the final code (Linux). The smoke and every production run start with
   `--expect` on it, so a mismatch stops the run before its first game. A Mac run needs its own file, logged as an
@@ -448,10 +453,12 @@ result. The tests cover:
 - the readout statistics on synthetic data: t quantiles, CR1 SE and interval, the sizing output (no mean, the
   df-29 power factor) and the G < 2 case.
 
-The smoke runs on 972000-972009 with all three lineages through AO26, then `shop26_readout.py --smoke lists` gives
+The smoke runs on 972000-972009 with all three lineages through AO26, then `shop26_readout.py lists --smoke` gives
 AO2's list (the smoke's union and its controls), and `k-lists AO2 --smoke` gives KkAO2's and KfAO2's list, as in
 production. It starts with `--expect` on the committed file, runs `shop26_check.py validity`, `pairs` (on the k-lists
-partition), `rank-order` and `control` (on at least one real control deal) on its outputs, restarts one cell into its own `--out` to exercise the resume checks, and reports worker-seconds per
+partition), `rank-order` and `control` (on at least one real control deal) on its outputs. A check with nothing to
+check on the smoke (no eligible game for a lineage, no sale-funded or ranked trade) is reported "not exercised", not
+passed. The smoke restarts one cell into its own `--out` to exercise the resume checks, and reports worker-seconds per
 game, per estimator call and per recorder exit, and the recorder, side-file and merge bytes. One known scorer-firing fixture is chosen from a recorded snapshot before the smoke. No
 native clean-clone regression is needed, because neither `native/` nor the observation code changes.
 
@@ -535,4 +542,5 @@ conservative option, with both seats' should-fixes.
 | Sol r3 should-fixes 1-5 | sections 3, 4, 6, 7, 9; the Stone gate before candidates (test), hidden early boards logged, every post-sale failure a `HalfSwap`, `exit_order` `-`, ranked trades by `n_trades`, the INFO round count, the short-win replay, the gate's reasons and breakdowns, `bank`, the direct-buy bank replay |
 | Opus r3 N1 `pairs` on the production layout; N2 AO's log in AO2 rows | the same fixes as Sol r3 2 and the build finding below; the control test builds its cells through `run_job` and `merge_chunks`; the smoke's K lists come from `k-lists` |
 | Opus r3 S-a to S-g | S-a, S-b, S-c, S-d, S-e as Sol r3 4, 3 and should-fixes (`--ao2` required for AO2: `family_rows` stops without it); S-f section 7 step 4; S-g section 6 |
+| Advisor (Fable, built-in tool) before the freeze | no frozen scan list: `scan-list`; restarts no longer compare the git commit (code pins bind the code); `CODE_FILES` was missing 9 modules a played game imports (now complete, with a fresh-process test); smoke K lists name only lineages with games, "not exercised" reported as such |
 | Build finding: arm AO2 left AO's log inside its game rows | `rust_shop_panel.arm_streams` splits `ao_log` for `ao2` arms too, so AO2 and AO26 rows compare field by field; the test cells now split rows exactly as `run_job` does |

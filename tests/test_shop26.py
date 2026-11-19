@@ -705,3 +705,26 @@ def test_readout_refuses_incomplete_inputs(monkeypatch):
     ro.cmd_tranche("AO2", ["scan"], ["a2"], False, ["kk"], ["kf"])
     with pytest.raises(SystemExit):
         ro.cmd_tranche("AO2", ["scan"], ["a2"], False, ["kk_short"], ["kf"])   # a tranche game missing in Kk
+
+
+def test_code_files_cover_a_played_game():
+    """Advisor (build review): every project module a Stage B game imports, in a fresh process that plays one KkAO2
+    game through run_job, is pinned in `shop26_stage_b.CODE_FILES`."""
+    import json
+    import os
+    import subprocess
+    import shop26_stage_b as s26
+    code = (
+        "import sys, json; from pathlib import Path; from dataclasses import asdict\n"
+        f"sys.path.insert(0, {str(ROOT / 'scripts')!r})\n"
+        "import rust_scripted_shop as rss\n"
+        "from rust_shop_panel import run_job\n"
+        f"run_job(({AGENT!r}, 'KkAO2', 1, (972018,), asdict(rss.THRESHOLDS)))\n"
+        f"here = Path({str(ROOT / 'scripts')!r}).resolve()\n"
+        "print(json.dumps(sorted({Path(m.__file__).name for m in list(sys.modules.values())\n"
+        "      if getattr(m, '__file__', None) and Path(m.__file__).resolve().parent == here})))\n")
+    out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=True,
+                         env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1"})
+    ran = set(json.loads(out.stdout.strip().splitlines()[-1]))
+    tools = {"machine.py", "raw_files.py"}
+    assert ran - tools <= set(s26.CODE_FILES), sorted(ran - tools - set(s26.CODE_FILES))
