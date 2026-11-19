@@ -1,3 +1,29 @@
+# Handoff (updated 19 Nov 2026, about 10:40 SGT, by the shop25 thread)
+
+## Current: shop25 Stage B RUNNING under amendments A1 + A2 (Mac only after B26; no cutoff)
+- **Done:** build, tests, smoke, Stage A (all gates PASS; RRAO - RAO +0.591, CI +0.339..+0.843, descriptive), identity
+  Linux = Mac PASS, sizing N = 1,250 -> A1 (ADOPTED: block 964000-965249, `round25/amendment_A1.md`).
+- **A2 (ADOPTED 19 Nov ~10:35 SGT as the conservative option after 3 council rounds, `round25/amendment_A2.md` r5,
+  sha256 65f28192):** owner: the Mac runs every unstarted chunk; Linux finishes B26 (965200-965249, its only chunk)
+  and takes nothing more (`logs/STOP_queue_linux`). **No 14:00 SGT cutoff.** Manifest `round25/chunks.tsv`: B01-B25
+  Mac (`from_mac/B<k>_mac_<start>`), B26 Linux. On battery without the owner's yes the Mac pauses and the work waits
+  for AC (never Linux).
+- **Mac dispatch:** `jobs/shop25/logs/dispatcher.sh` (under `caffeinate -i`) on `logs/queue_mac_A2.tsv` (B05-B25),
+  started by `handover.sh` when the retired `runner.sh` exits (STOP_queue_mac). Events: Mac `logs/power_events.log`
+  (ids). **Battery permission** (only after the owner's yes): write Mac `logs/PERMIT_BATTERY` with line 1 an expiry
+  epoch, line 2 the owner's words and time, line 3 the **episode id** = the id of the current `BATTERY` event. A
+  failed chunk stops the dispatcher: rerun it whole as `B<k>_mac2_<start>` (manifest row first; A2 item 7). Restart
+  the dispatcher only after checking `dispatcher.lock` holder and the `chunk.pgid` group are gone.
+- **Watching:** Linux `jobs/shop25/logs/watch2.sh` in the background (re-arm every heartbeat; after handling events
+  write the last id to `logs/power_ack`; `linux_ended_ack` after B26 is recorded). Heartbeat scheduled-task:d8d45637.
+- **Each finished Mac chunk:** `jobs/shop25/logs/pull_chunk.sh <folder>` (finalize, rsync, sha256, spot check).
+  Done: B01-B03.
+- **Open owner question (19 Nov ~10:30 SGT):** the Mac may leave home about 16:00 SGT; while it is away, should Linux
+  take whole chunks from the top (B25 down)? Default until answered: no (A2). A yes needs a new amendment.
+- **After all chunks:** manifest statuses done/excluded -> `shop25_check.py validity --stage B --sizing
+  round25/stageA/sizing.json --council-confirmed "A1 amendment row 2026-11-19" --manifest round25/chunks.tsv` ->
+  stage-b -> verdict -> result council -> write-up -> close-out (Round 24 + shop25 job copies to the owner).
+
 # Handoff (updated 19 Nov 2026, about 06:35 SGT, by the Round 25 planning thread)
 
 ## Current: shop25 (Round 25) PLAN FROZEN; next = build, tests, smoke, Stage A + identity, Stage B, in its own thread
