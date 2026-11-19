@@ -1,7 +1,7 @@
-# shop26 plan v3: the agent learns what copy jokers are worth (order, value, buying) — DRAFT
+# shop26 plan v4: the agent learns what copy jokers are worth (order, value, buying) — DRAFT
 
-Round 26. Draft by the Round 26 planning thread, 19 Nov 2026. v1 (`shop26/plan_v1_superseded.md`) is superseded; v2 is
-this file at commit 1bde6939e.
+Round 26. Draft by the Round 26 planning thread, 19 Nov 2026. v1 (`shop26/plan_v1_superseded.md`) is superseded; v2 and v3
+are this file at commits 1bde6939e and fddec741f.
 - **Owner decisions** (`shop26/owner_questions.md`): 0a joker order goes into training as a free scripted reorder; 0c
   the goal widens to buying, "the main priority now"; 0e-0g his own rule: he always buys Blueprint; it copies the
   strongest xMult joker, a flat +Mult joker when the xMult is weak, or a money joker such as Mail-In Rebate; which
@@ -9,7 +9,8 @@ this file at commit 1bde6939e.
 - **Facts:** `shop26/facts/facts.md` (F1-F7, F4b-F4d), `shop26/owner_play/audit_{sol,fable}_r1.md`.
 - **Reviews:** Sol plan r1 on v1 (`advisor/shop26_plan_sol_r1.md`); built-in advisor
   (`advisor/shop26_builtin_advisor_2026-11-19.md`); council r2 on v2, both DISAGREE
-  (`advisor/shop26_plan_{sol,fable}_r2.md`). Section 13 says where each must-fix went.
+  (`advisor/shop26_plan_{sol,fable}_r2.md`); council r3 on v3 (`advisor/shop26_plan_{sol,fable}_r3.md`). Section 13
+  says where each must-fix went.
 - **Never a reward term.** Everything here is a scripted step of the environment, a test-time rule, or teacher labels.
 
 ## 1. What went wrong (post-mortem), the hypothesis and the question
@@ -38,7 +39,8 @@ beat more blinds?
 by Stage B's scan; a rough 5-8%, taken from leftover offers in a different arm, so uncertain). If a kept copier adds V
 blinds in such a game, the gain over all games is about that share times V: about 0.03-0.10 blinds for V between 0.5
 and 1.2. That is below what a 15-copy comparison on ordinary deals can see (half-width 0.11). So the confirmation
-(section 6) is judged on deals where a copier is offered.
+(section 6) is judged on deals where the parent agent is offered a Blueprint it can buy, and it runs only if such
+deals are common enough and the comparison can be precise enough.
 
 **Forecast before data.** Stage B: unknown; the owner's five wins held a copier in two and Blueprint in none, and part
 of his value came from re-pointing the copier during a blind, which this plan does not give the agent. Stage C1: the
@@ -51,7 +53,7 @@ arm, C1 cannot measure a change in blinds; it reads behaviour.
 | A | Facts from records (done: F4, F4b, F4c, F4d) | no | the redesign |
 | B | Test-time, fixed shop13c finals: **AO2** (a reorder that scores copier targets with the engine) and rule **K** (the owner's "buy the copier" as a scripted trade) | no | what a kept copier adds for this agent; whether AO2 replaces AO; the teacher's labels |
 | C1 | Three training arms, 3 copies each, +1M: plain, reorder in training, reorder in training + copier teacher | yes | whether the agent's own buying and keeping change |
-| C2 | Confirmation of the passing arm against plain, 30 new copies | yes | blinds verdict (the one confirmatory endpoint) |
+| C2 | Confirmation of the passing arm against plain, 30 new copies, on deals with a Blueprint opportunity; runs only if two screens pass (section 6) | yes | blinds verdict (the one confirmatory endpoint) |
 | D | Named follow-ups, each with its own plan: copier-board training starts (Stage B's recorded games are the bank); an offer-value feature; a one-move reorder action for the agent ("move joker i leftmost", the refined option (b)); re-pointing a copier during a blind | - | not in this plan |
 
 The owner approves this plan once. Stage gates are read by the Sol + Opus council (AGENTS.md "Autonomy") and reported
@@ -70,82 +72,110 @@ firings.
 What it is: a search over a few orders by the engine's score of the **next blind's first hand** on 32 hands sampled
 from the public deck. It is not a full valuation: money (Mail-In Rebate, owner 0g), growth, repeat-hand and
 round-position effects and boss rules are outside that score.
-- Boards without a copier: exactly AO (Antes 3-8).
-- Boards holding Blueprint or Brainstorm, in a shop of **Antes 1-8**:
-  1. Candidates: AO's own order; the live order; and for each joint assignment of copy targets to the copiers on the
-     board (targets resolved by sort id with the engine's chain rules; every `blueprint_compat` joker and "nothing"),
-     AO's best order under that assignment (keys S, P, M, R). Scope as AO: at most 6 jokers; Baseball Card, Dagger and
-     pinned boards are no-ops.
-  2. AO2 leaves AO's order only when the best candidate beats AO's order on the same 32 hands with a positive paired
-     lower bound (`mean(d) - 2.33 sd(d) / sqrt(32) > 0`, R's test), **and** no copier's target in AO's order is a
-     joker the estimator cannot value (R's class R: Card Sharp, Acrobat, Loyalty Card, Mystic Summit, Dusk and the
-     rest of that list, `replacement_rule.py:130-132`). Otherwise AO's order stands. A scorer failure keeps AO's
-     order and is counted.
-  3. Logged per firing: copier and target sort ids before and after, the candidate count, both scores.
-- The build's facts step counts from records, before the freeze: copier boards holding a class R joker, and copier
+- **Baseline order:** the order the evaluation AO arm would actually play at this exit. In Antes 1-2, or when AO would
+  do nothing, that is the live order. On boards without a copier and on excluded boards (Baseball Card, Dagger,
+  pinned, more than 6 jokers) AO2 makes exactly AO's decision.
+- **Boards holding Blueprint or Brainstorm, in a shop of Antes 1-8:**
+  1. One pinned engine-compatible resolver gives the joint copy targets of all copiers (by sort id; chains, loops and
+     "no target" as the engine resolves them).
+  2. **Protection, applied before any scoring:** from either the live or the baseline order, any existing target whose
+     effect the first-hand scorer cannot value is preserved: round-position jokers (R's class R: Card Sharp, Acrobat,
+     Loyalty Card, Mystic Summit, Dusk and the rest of that list, `replacement_rule.py:130-132`), money, utility and
+     growth jokers. If AO itself would move a copier off a protected live target, AO2 keeps the live order on that
+     board.
+  3. Candidates: the baseline order; the live order; and, for each joint assignment of targets, AO's best order
+     under that assignment (keys S, P, M, R). They are scored with `scores_in_order` on a neutral first-hand
+     snapshot (a fresh round's hand-history fields) and shared draws.
+  4. AO2 leaves the baseline only when the best candidate beats it on the same 32 hands with a positive paired margin
+     (`mean(d) - 2.33 sd(d) / sqrt(32) > 0`; a search threshold, not a calibrated interval). Ties and every failed
+     test keep the baseline. An unsupported scorer state uses the protected fallback and is logged with its reason.
+  5. Logged per firing: copier and target sort ids before and after, compatible targets, which effects contributed to
+     the sampled score, the candidate count, both scores, support and refusal.
+- Idle-copier rates for AO and AO2 are computed with the same resolver on the same pre-exit AO boards, with a common
+  denominator.
+- The build's facts step counts from records, before the freeze: copier boards holding a protected joker, and copier
   boards whose only useful target is a money joker.
 
 ### 3.3 Rule K (the owner's rule 0e-0g as a scripted trade, to FREEZE)
-**Eligibility** (one function, used by the scan's shadow recorder and by K): the agent's greedy NextRound in a shop;
-Blueprint or Brainstorm on offer (not already held as the same key by a K buy; K never replaces or sells a copier);
-R's `hidden` and `stone` gates do not apply; and either a legal direct BuyCard exists (a free slot, or a Negative
-copier), or a sale candidate exists with `dollars + sell_value >= cost` (cash only, no credit; no reserve, since the
-owner's $25 is "not a hard rule").
-**Sale candidates:** held jokers of R's classes S and D, the jokers the estimator can value; never a copier, an
-eternal or a Negative joker. This is a list of what the scorer can see, not a ranking: among candidates the estimator
-chooses the sale that leaves the highest estimated score for the new board in the reorder's order (owner 0g). Ties:
-the lower held index. No candidate: no trade, counted `no_sale`. With both copiers eligible: the trade with the
-higher estimated score. (Whether money jokers may also be sold is owner question 2.)
-**Firing:** at the **first eligible exit of a game, once per game** (an index-trade study). Preflight and execution use
-R's isolated executor pattern with an optional sale (one step for a direct buy, two for sale then buy); cash, phase,
-bought id, removed id and cap increments are asserted. Then the reorder, then NextRound.
-**Variants:** `Kk` masks SellJoker of the bought copier's sort id for the rest of the game, in every phase where the
-sale is legal (if the mask would leave no legal action it is lifted for that step and counted). `Kf` leaves the agent
-free to sell it.
+At the agent's first greedy shop NextRound of a game with an eligible offer, **once per game** (an index-trade study):
+- K considers Blueprint and Brainstorm on offer, a naturally offered duplicate included. K never sells a held copier.
+  R's `hidden` and `stone` guards apply.
+- **Paths, one shared legality and cash test.** Direct buy: the offer's BuyCard row is legal and the price is zero or
+  cash covers it (cash only, no credit; a Negative copier is bought this way when legal). Otherwise a sale-funded buy:
+  only legal sales of jokers in R's classes S and D that are not Eternal, not Negative and not copiers; cash after the
+  sale must cover the price, and capacity and BuyCard legality must hold in an isolated preflight, the offer resolved
+  by sort id. An offer with neither path is ineligible and its reason is logged. The scan's shadow recorder uses this
+  same test, without scoring or stepping the live game.
+- **Choice.** Feasible trades are ranked by the estimated score of the post-trade board in the selected reorder's
+  order, then by the lower held index among sales, then by shop slot. At most one trade, before the reorder and
+  NextRound. If ranking is needed and supported scoring selects no trade, a no-trade is logged and K does not move on
+  to a later exit.
+- **Execution.** R's isolated executor pattern with an optional sale (one step for a direct buy, two for sale then
+  buy); ids, cash, phase and counters are asserted in the live executor; the sold joker's class is recorded.
+- The sale filter is a list of what the scorer can value, not a ranking of jokers (owner 0g: the sale depends on the
+  board, and among candidates the board comparison decides). Money jokers stay outside this experiment's sale rule.
+- **Variants:** `Kk` masks SellJoker of the bought copier's sort id for the rest of the game, in every phase where the
+  sale is legal; if the mask would leave no legal action it is lifted for that step; the engine's forced removals
+  apply; both are reported. `Kf` leaves the agent free to sell it.
 
 ### 3.4 Design
-- **Block:** 5,000 fresh deals x 3 copies, 922000-926999, frozen. One extension, 927000-929999, is taken if and only
-  if fewer than 150 Blueprint-eligible games exist after the block (a rule on exposure counts alone, decided before
-  any contrast is opened).
+- **Block:** 5,000 fresh deals x 3 copies, 922000-926999, frozen. Replay lists are keyed by reorder family (AO or AO2),
+  lineage and deal.
 - **Scan:** arm `AO` with a shadow recorder: one row per exit with a copier on offer (key, cost, dollars, free slots,
-  sale candidates, K-eligible) and one flag per game "a copier was held at some exit". Test: the scan equals plain AO
-  on 3 deals.
+  sale candidates, K-eligible by 3.3's test, the reason when not) and one flag per game "a copier was held at some
+  exit". Test: the scan equals plain AO on 3 deals.
 - **AO2 baseline:** `AO2` is played on the union {AO game held a copier} + {AO game had a K-eligible exit}. Outside the
-  union an AO2 game equals the AO game by construction (AO2 is AO without a copier); a sample of 300 other deals is
-  played to prove it. K's eligible exits for the AO2 family are read from the AO2 games' own shadow rows.
-- **K arms:** `KkAO2` and `KfAO2` are played on the games K-eligible in their AO2 baseline. `KkAO` (against `AO`) is
-  played only if AO2 fails its gate. Each K game must equal its baseline through the pre-trade state (agent-step
-  index, observation, mask, table, state hash, table RNG): prefix identity, checked for every game.
-- **Unit and interval:** the eligible game (copy x deal). A contrast is the mean of paired game differences (K arm
-  minus its baseline) over eligible games; the 95% interval clusters games by deal. Also printed: eligible counts per
-  copy, copier and ante; the all-scan effect with unchanged games as zero; games where K was eligible but did not
-  trade (they stay in the contrast).
-- **Sizing tranche:** the first 1,000 deals are run through every arm first. From them the smallest V the block can
-  see (80% power) is logged, for Blueprint and pooled, before the rest is read.
+  union an AO2 game equals the AO game by construction; a sample of 300 other deals is played to prove it. K's
+  eligible exits for the AO2 family are read from the AO2 games' own shadow rows.
+- **Strata, fixed before scoring:** in each baseline the first eligible exit of a game is classed Blueprint only,
+  Brainstorm only, or both, from the eligible offers. Every eligible game stays in its stratum even if K makes no
+  trade. **The Blueprint-only stratum gates C1.** Brainstorm-only, both and pooled are reported separately, with the
+  all-scan effect (proven unchanged rows as zero).
+- **K arms:** `KkAO2` and `KfAO2` against `AO2` on its eligible games. If AO is selected instead (3.5), `KkAO` and
+  `KfAO` against `AO` on AO's eligible games. The two variants execute the same index trade before their sale
+  permissions diverge. Each K game must equal its baseline through the pre-trade state (agent-step index,
+  observation, mask, table, state hash, table RNG): prefix identity, checked for every game.
+- **Unit and interval:** the eligible game, paired by lineage and deal; a contrast is the mean of paired differences;
+  the 95% interval clusters by deal.
+- **One extension, by counts alone:** before any contrast is opened, the two baseline scans' counts decide: the
+  reserved block 927000-929999 is added if either family has fewer than 150 Blueprint-only eligible games in total,
+  or any lineage has fewer than 40 in its fitting range (3.6).
+- **Sizing tranche:** the first 1,000 deals are run through every arm of the selected family first. They give a
+  planning estimate of the smallest V the block can see (80% power), logged before the rest is read; it changes
+  neither the extension rule nor any gate.
 
 ### 3.5 Readouts and gates
 - **O2 = AO2 - AO** on games where the AO game held a copier. AO2 replaces AO (in evaluation, training, K's ranking and
   the labels) if at least 150 such games exist, O2's point estimate is at or above 0, its lower end is above -0.5
-  blinds per such game, and idle copiers after the reorder fall. Otherwise AO stays, and "the reorder" below means AO.
-- **V = Kk(reorder) - (reorder)**, per eligible game, read **for Blueprint and Brainstorm separately** (strata by the
-  copier at the first eligible exit, a pre-trade fact). V is the effect of the forced trade plus the sale restriction
-  on an agent that was never trained with a working copier: a floor for a taught agent, not its value.
-  `Kf - baseline` shows the same trade with the agent free to resell; `Kk - Kf` the cost of its resale habit.
-- **Gate to C1, on Blueprint:**
-  - HOLD and diagnose: fewer than 40 Blueprint K trades in any lineage after the extension (too few labels).
-  - STOP and return to the owner: V for Blueprint has its upper end below 0, or its point estimate at or below 0.
-    The report separates trade quality (what K sold), early resale (Kf) and target support (boards AO2 cannot score).
-  - Otherwise C1 runs, reported as "value confirmed" (lower end above 0) or "value not confirmed" (interval spans
-    zero). A Brainstorm result never clears or blocks this gate.
-- Reported beside V: exposure x V, the implied all-games effect, next to C2's half-width.
+  blinds per such game, and idle copiers fall (3.2's common count). Otherwise AO stays, and "the reorder" below means
+  AO. One reorder is used for everything after this point.
+- **What the K contrasts are.** `Kk - baseline` (**V**) estimates the effect of the scripted trade plus the sale
+  restriction on the fixed agents. `Kf - baseline` estimates the trade under the agent's ordinary resale. `Kk - Kf`
+  estimates the effect of the sale restriction after that trade, later changes in play included. None of them bounds
+  the effect of teaching: a forced late buy costs cash and a joker, and the agent was never trained with a working
+  copier.
+- **Gate to C1, on the Blueprint-only stratum, in this order:**
+  1. Coverage (3.6). Missing after the one extension: HOLD for insufficient data.
+  2. V for Blueprint at or below zero (point estimate): STOP this pilot under the spending rule fixed here, and
+     return to the owner with the interval, what K sold, resale under Kf, and the unsupported-target breakdown. If the
+     interval still includes a worthwhile gain, the report says the benefit of teaching is unresolved.
+  3. Otherwise C1 runs, reported as "value confirmed" (lower end above 0) or "value not confirmed" (interval spans
+     zero). A Brainstorm result never clears or blocks this gate.
+- Reported beside V: each stratum's implied all-scan contribution (its share of the scan times its V) and the actual
+  all-scan contrast, next to C2's half-width.
 
 ### 3.6 Labels and probe states
 - Every trade of arm `Kk(reorder)` is recorded for the teacher: the real policy observation, full agent mask, action
   table and row index before the sale (label: K's SellJoker row) and after it (label: the BuyCard row); a direct buy
-  is one labelled state. Sort ids and legality are checked against the stack; the bank is hashed.
-- **Split by deal, frozen now:** 922000-925499 give training labels; 925500-926999 give probe states (held out from
-  fitting; they do count in V). Probe deals are never used for labels, tuning, starts or any later selection.
-  Expected: about 30-50 Blueprint probe states per lineage, as few as today's 13-14 if exposure is low.
+  is one labelled state. Labels are saved only for rows legal in the full policy mask; sort ids are checked against
+  the stack; the bank is hashed.
+- **Split by deal, frozen now:** 922000-925499 and, if the extension is taken, 927000-929999 give fitting labels;
+  925500-926999 give probe states, held out from fitting and tuning (probe games do count in the Stage B contrasts
+  and gates). Probe deals are never used for labels, starts or any later selection.
+- **Coverage, per lineage, before C1:** at least 40 executed Blueprint trades in the fitting bank, of which at least 20
+  full-board sale-and-buy pairs; at least 10 evaluable full-board Blueprint probe paths. Probe labels and trades that
+  fail the full-mask checks do not count toward the fitting minimum. Coverage is reported by copier, decision type,
+  board type and target.
 - For each probe state the alternate legal sales are saved, so the all-sale P(acquire) of F4b can be computed.
 
 ## 4. Stage C1: do the agent's own buying and keeping change? (training, 3 copies per arm)
@@ -157,7 +187,7 @@ free to sell it.
   own lineage: masked cross-entropy of the labelled row over the state's full agent mask, so NextRound, Reroll and
   every other legal action compete. A new shop loader (not `lh_teacher`'s hand loader): batch `min(256, n)` drawn
   without replacement in a fixed seeded order; every batch holds Blueprint sale and buy rows when the lineage has
-  them. Coefficient 1.0. Minimum to launch a lineage: 40 Blueprint trades (the Stage B gate). **On for PPO updates
+  them. Coefficient 1.0. Minimum to launch a lineage: the coverage of 3.6. **On for PPO updates
   1-195 (the first 499,200 steps), off afterwards**; a probe checkpoint is saved right after update 195, and
   `final.zip` gives the +1M reading. Logged per update: teacher loss, KL of the teacher step, agreement on the
   training labels.
@@ -179,22 +209,27 @@ free to sell it.
      endings shown separately); blind entries with a copier that has a live target, per 1,000 games; blinds.
   4. **Training exposure:** sampled copier acquisitions, sales and games holding a copier per 100k steps, from the
      layer's per-episode `info`, all arms.
-- **Gate to C2, OT against the P copy of the same lineage, all in every lineage:**
-  - (took) after update 195, the Blueprint path probability's median is at least 0.05;
-  - (stayed) at +1M it is still at least 1 log10 above the same lineage's P copy;
-  - (games) more Blueprint acquisitions than the same lineage's P copy;
-  - (kept) pooled over the three OT copies, read when they hold at least 30 acquisitions: at most 25% of acquired
-    copiers sold within one blind (reference: 50% for rule-bought Blueprints, 10% for R's other buys), and
-    live-target copier entries per 1,000 games above the same lineage's P copy;
-  - (no collapse) OT's copies-mean blinds not more than 0.33 below P's.
-  OT against O is printed the same way (what the teacher adds to the reorder), and O against P (what the reorder
-  alone does; forecast: nothing for Blueprint).
-- **Routes.** All met: C2 with OT. Took, bought, not kept: copier-board training starts (stage D) are the next step.
-  Took but did not stay: read training exposure first; under 100 sampled copier games per copy the reading is "too
-  little experience" (again starts), otherwise the offer-value feature. Nothing took with high agreement on the
-  training labels: a generalisation result, to the feature. Nothing took with low agreement: a build fault. O alone
-  meets the gates: C2 with O. "Stayed" means the habit was not unlearned in 500k steps without the teacher; only
-  C2's blinds say whether it pays.
+- **Gate to C2** (P, O and OT are evaluated with the same reorder; a candidate arm is compared with the P copy of
+  the same lineage):
+  - (took) at update 195, each candidate copy's median P(K's Blueprint sale, then the Blueprint buy) on the frozen
+    full-board probe states is at least 0.05;
+  - (stayed) at the final checkpoint it is at least 0.01 and at least ten times the matched P copy's value;
+  - (games) each candidate lineage acquires more Blueprints (shop buys and pack picks) and reaches more blind entries
+    with a live-target Blueprint per 1,000 games than its matched P copy;
+  - (kept) at least 30 Blueprint acquisitions pooled across the candidate copies, with at most 25% sold within one
+    blind (reference: 50% for rule-bought Blueprints, 10% for R's other buys); games that end before another blind,
+    and acquired Blueprints that reach it with a live target, are reported separately;
+  - (no collapse) pooled across lineages, mean blinds at most 0.33 below P's.
+  The all-sale and direct-buy probes and Brainstorm's numbers are printed beside these. The thresholds screen
+  behaviour; the effect on blinds is measured in C2.
+- **Routes.** Missing probe coverage or fewer than 30 Blueprint acquisitions: HOLD for insufficient evidence. All
+  met: C2 with OT. Acquisitions rise without useful holds: copier-board training starts (stage D). Took but did not
+  stay: under 100 sampled games holding a Blueprint per copy in training the reading is "too little experience"
+  (starts), otherwise the offer-value feature. Did not take: first the implementation and the achieved agreement on
+  the fitting labels; low agreement with a valid implementation is a failure of this recipe to fit the labels; high
+  agreement with a low probe is a failure to generalise (the feature). OT is preferred when it passes; O may advance
+  only if it passes the same gates. O against P and OT against O are reported. "Stayed" means the habit was not
+  unlearned in 500k steps without the teacher; it does not show that the reward reinforced it.
 
 ## 5. The training reorder layer (to FREEZE)
 - **Native scripted step** `step_one_scripted(i, a)`: the same stack as `step` (observation work, ObsCompat with the
@@ -211,29 +246,36 @@ free to sell it.
 - Per-episode readouts in `info`, reset at vector reset and at each autoreset; the manifest records the layer, the rule
   version and the module hashes; the first deal names played by each env are logged.
 
-## 6. Stage C2: confirmation (30 new copies)
-- The passing arm against `P`: 5 copies per lineage per arm, **all 30 trained new** with prelisted, unused PPO and deal
-  seeds, in mixed waves balanced by lineage and machine. C1's copies are not counted.
-- **Primary block: deals where a copier is offered.** A fresh block (934000-938999 x 3 parents) is scanned with the
-  **parent** copies (arm reorder, shadow recorder); deals K-eligible in the parent's game are the lineage's primary
-  deals (the selection uses the parents only, so it is the same for both arms). Every C2 copy plays its lineage's
-  primary deals and the common no-harm block 939000-939999.
-- **Rule for the endpoint, fixed by a count from C1, not by an outcome:** C1's P copies play the probe-block deals
-  that were K-eligible for their parent; if a copier is affordable at an exit in at least 20% of those games, C2's
-  primary endpoint is blinds on the primary deals. If not (paths diverge too much for parent selection to work), C2's
-  primary endpoint is blinds on the no-harm block, declared a no-harm check with no HELPS expected, and the council
-  may cut C2 to 3 copies per lineage per arm by an amendment before any C2 lane trains.
-- **Primary (the one confirmatory endpoint): B** = a copy's mean blinds on its primary deals under the evaluation
-  reorder; copy as the unit, lineage as a block (equal weight per lineage, pooled within-cell variance, 24 df), 95%
-  interval: HELPS / HURTS / NO MEASURED READING. Scope: these three parents and these blocks. The half-width on
-  primary deals is not known; C1's nine copies give a first estimate, logged before C2 trains.
+## 6. Stage C2: confirmation on Blueprint opportunities (30 new copies), run only if it can answer the question
+- **The benefit test is conditional on parent-selected Blueprint opportunities.** The three frozen parents scan a fresh
+  block (934000-938999) under the chosen reorder with the shadow recorder. For each lineage the deals where the
+  parent's first eligible K exit is Blueprint only are frozen as that lineage's list (the selection uses the parents
+  only, so it is the same for both arms). Both arms play their lineage's list in full, whatever their own offers,
+  buys or survival. The result is a continuation effect on these three parent-selected blocks; the panel and the
+  ordinary block 939000-939999 are descriptive in this design.
+- **Two screens before any C2 lane trains.** (1) Overlap: in C1, on the probe-block deals selected by the same parent
+  rule, the P copy of every lineage has a legal cash-funded Blueprint opportunity (a qualifying buy before the exit
+  included) in at least 20% of games. (2) Precision: the smallest conditional gain worth the campaign is fixed by the council
+  after Stage B and before any C1 readout is opened (planning value, this thread's own choice: +0.30 blinds per
+  parent-selected deal); the design needs a credible path to 80% power at that gain, judged from
+  C1's deal variability and a conservative range for training-copy variability (C1 has one copy per cell, so it gives
+  no within-cell variance). The council records both screens, the deal lists, the endpoint, the analysis and the
+  cohort in an amendment before any C2 training or readout.
+- **Cohort:** the passing arm against `P`, 5 copies per lineage per arm, all 30 trained new with prelisted, unused PPO
+  and deal seeds, in mixed waves balanced by lineage and machine. C1's copies are not counted.
+- **Primary (the one confirmatory endpoint): B** = the equal-lineage difference in mean blinds on the lineage lists,
+  copies as the unit, pooled within-cell variance, 24 residual df, 95% interval. HELPS: lower end above zero. HURTS:
+  upper end below zero. Otherwise inconclusive. A HELPS result supports the recipe on the studied lineages; it does not
+  establish an all-games or panel win-rate gain.
+- **If a screen fails,** C2 does not run as a benefit test. An ordinary-deal harm check may run only under an amendment
+  before C2 that fixes a meaningful loss margin, the sample size that margin needs, and an interval rule that can
+  exclude that loss; otherwise ordinary-deal readouts stay descriptive, and the campaign reports C1's behaviour result
+  with no blinds claim.
 - **Full cohort.** A required copy that stops, is invalid, or was resumed from a checkpoint gives NO CONFIRMATORY
   READING; survivor contrasts are descriptive. A failed campaign does not trigger any follow-up by itself.
-- Lane checks and checkpoints as C1. Descriptive: the no-harm block, acquisitions and holds by copier, wins
+- Lane checks and checkpoints as C1. Descriptive: the ordinary block, acquisitions and holds by copier, wins
   (counts), the panel rows (A and the reorder arm), Antes 1-4 against 5+, the Obelisk line, unequal-variance and
-  deal-only sensitivities.
-- Routes: HELPS: the arm becomes the continuation recipe on this lineage. NO MEASURED READING with C1's gates met: the
-  behaviour changed without a measured gain; the council weighs stage D. HURTS: reverted, written up.
+  deal-only sensitivities; all reported before any recommendation to promote the recipe.
 
 ## 7. Validity
 Minimum list (`notes/minimum_tests.md`): models and module pinned; each expected cell and deal present once; no masked
@@ -247,19 +289,21 @@ the saved checkpoints and the evaluator identities.
 
 ## 8. Loophole review
 - No reward is added anywhere. The teacher is a loss on labelled states, off for the second half.
-- Scripted steps (reorder swaps, K's trades) are not agent actions, cost nothing, and cannot be chosen or repeated by
-  the agent; the agent's own step cap is unchanged.
+- Scripted steps (reorder swaps, K's trades) are not agent actions, carry no agent-step cost, and cannot be chosen or
+  repeated by the agent; a trade still pays the shop price after any sale proceeds; the agent's own step cap is
+  unchanged.
 - "Buys copiers then sells them" would pass a buy count: the C1 gate has the (kept) line for it.
 - A teacher that makes the agent buy copiers everywhere would pass a probe: the weak-board control shows it.
 - Blinds from blind rows match runs.csv; no game above 24; every win has 24; an engine win below 24 is traced.
 
 ## 9. Build and tests (the minimum, once at the final code; `blast-radius` before, `tdd`, `review-diff` after)
 - **Stage B build** (no `native/`, no observation change): the estimator entry point; AO2 beside AO v1; rule K with
-  its eligibility function, executor path, `Kk` mask hook and arms; the scan's shadow recorder; an explicit-deal
+  its shared eligibility test, executor path, `Kk` mask hook and arms for both reorder families; the scan's shadow recorder; an explicit-deal
   runner with a restart-pinned manifest; the label recorder; `scripts/shop26_check.py`. Tests: R's results unchanged
   by the new entry point (recorded firings); AO2 equals AO on boards without a copier; the owner's boards (Blueprint
   with Cavendish x3 sits left of it at the right end; with Ramen x1.3 it copies the +Mult joker; a Baron board; and
-  Blueprint + Acrobat + Joker, where Blueprint stays on Acrobat); K's executor on fixtures (free slot, full board,
+  Blueprint + Acrobat + Joker, where Blueprint stays on Acrobat; a Blueprint already copying Mail-In Rebate keeps the
+  live order; an Ante 1 copier board is compared with the live order); K's executor on fixtures (free slot, full board,
   Negative copier, no candidate, a board with Acrobat and a plain Joker sells the Joker); the scan equals AO; prefix
   identity; one smoke on 10 deals plus one known scorer-firing fixture, with worker-seconds per estimator call.
 - **Stage C build** (`native/` changes: golden records and the clean-clone regression): the scripted step, the layer,
@@ -273,6 +317,15 @@ the saved checkpoints and the evaluator identities.
   sale label and a buy label, and no teacher step after update 195; one smoke of an OT lane (50k steps, reporting
   steps/s once copier boards are common) and of the evaluation.
 
+**For the build freeze** (Sol r3's should-fixes; the build thread pins them and the freeze review checks them): the
+engine compatibility source, public-pool canonical order, seed serialisation, candidate tie-break and how score
+contributions are attributed; support and refusal rates beside the idle and target counts; the legal and counter
+checks on the sale and buy path; the alternate-sale replay; the teacher's batch composition and coverage floors by
+decision type; rollout and sidecar health windows, the teacher's KL logged on rollout states and how it is used; the
+probe checkpoint bound to the completed update count (the final ZIP may pass +1M by part of a rollout); acquisition
+and sale events recorded for P by the same instrumentation as O and OT; numeric initial deal seeds logged; estimator
+draws keyed by the public seed and independent of the hidden deck order.
+
 ## 10. Machines, time and disk (estimates; shop25 holds both machines now and nothing here starts before it ends)
 Workers from `scripts/machine.py`; the Mac under the power rule. The estimator costs a median 0.24 s per attempted
 exit in rule R's records (p90 0.40 s; Sol r2's recount of `data/shop21_rao_952000/.../rao_log.csv`), so every line with
@@ -280,25 +333,26 @@ K or AO2 is re-measured at the smoke and has a stated budget.
 | Step | Work | Mac (W=12, 3 lanes) | Disk (per-game files and merged, until finalized) |
 |---|---|---|---|
 | B scan, arm AO | 15,000 games | about 1.7 h (shop19: 24,000 in 2 h 52 min) | about 2.5 GB |
-| B replays | AO2 on the union and 300 control deals; 2 K arms on eligible games (a few thousand games in all) | about 1-2 h, budget 4 h | under 1 GB |
+| B replays | AO2 on the union and 300 control deals; 2 K arms on eligible games (a few thousand games in all); the extension block and the AO-family K arms if needed | about 1-2 h, budget 4 h (6 h with the extension) | under 1 GB |
 | C1 training | 9 lanes, 3 waves | about 1.5 h, more if copier boards become common | 9 x about 60 MB |
 | C1 evaluation and probes | 9,000 games + probes | about 1.2 h | about 1.5 GB |
 | C2 scan and training | 15,000 parent games; 30 lanes, 10 waves | about 1.7 h + 4-5 h | 2.5 GB + 30 x about 60 MB |
-| C2 evaluation + panel | primary deals + 30,000 no-harm + 18,000 panel games | about 6-7 h | about 8 GB |
+| C2 evaluation + panel | primary deals + 30,000 ordinary-block + 18,000 panel games | about 6-7 h | about 8 GB |
 Linux (W=8, one lane at a time) is the fallback, roughly two to three times as long for training; a stage is not split
 across machines without the identity check. Job copies `jobs/shop26/{build,run}` about 3.7 GB each. Build time: Stage
 B about one and a half days of agent work, Stage C about two. Close-out per protocol step 7.
 
 ## 11. Deals
 Stage B 922000-926999 (labels 922000-925499; probes 925500-926999; extension 927000-929999); C1 evaluation
-971000-971999; smoke 972000-972009; tests 972010-972029; C2 parent scan 934000-938999; C2 no-harm block
-939000-939999. All unseen (`handoff.md`, "Deals spent by shop22" and "Deals reserved by shop25"); none near shop25's
+971000-971999; smoke 972000-972009; tests 972010-972029; C2 parent scan 934000-938999; C2 ordinary block
+939000-939999 (descriptive). All unseen (`handoff.md`, "Deals spent by shop22" and "Deals reserved by shop25"); none near shop25's
 963000-965249. Reserved from this freeze on; smoke, tests and debugging stay inside their own ranges.
 
 ## 12. Risks
 - Stage B may show a copier is worth little to this agent as it plays today. Then no training is spent, by design.
-- AO2 scores only the next hand: money, growth and round-position targets are outside it; the class R guard keeps
-  AO's order there. The owner's Mail-In Rebate case (0g) is not served.
+- AO2 scores only the next blind's first hand: money, growth and round-position targets are outside it. AO2 keeps a
+  copier on such a target when it is already there, but never seeks one. The owner's Mail-In Rebate use (0g) and his
+  re-pointing of a copier during a blind are outside this training pass.
 - K may sell only jokers the scorer can value, so on some boards it passes a trade the owner would make.
 - The teacher has few labels (a few hundred rows per lineage, each reused about 100 times); it may fit them without
   generalising. Agreement on training labels and the held-out probe separate the two.
@@ -316,6 +370,11 @@ probe, kept line, routes, wording). 5 section 6 (30 new copies), section 4 (lane
 **Fable r2 (v2):** 1 section 3.2 (paired margin, class R guard, state seed), 5. 2 section 3.3 (classes S and D, open
 cases). 3 section 3.4. 4 sections 1 (size), 3.5 (three-outcome gate), 6 (primary deals where a copier is offered).
 5 section 4 (kept, same-lineage stayed, training exposure, wording). 6 section 4 (lane checks, checkpoints).
-Should-fixes taken: label and probe counts stated; exposure wording; stage D names training starts; `KfAO` cut;
+**Sol r3 (v3):** M1 section 3.2 (baseline is the order AO plays, protected targets, neutral snapshot, common idle
+count). M2 sections 3.3, 3.6 (one legality and cash test, ranking, full-mask labels, money jokers outside the sale
+rule). M3 sections 3.4-3.6 (strata, extension rule, extension deals feed labels, coverage in the fitting bank). M4
+sections 3.4, 3.5 (AO-family K arms; what the contrasts mean). M5 section 4 (Blueprint-specific gate, HOLD, routes).
+M6 section 6 (parent-selected Blueprint deals, two screens, harm check only under an amendment).
+Should-fixes taken: label and probe counts stated; exposure wording; stage D names training starts;
 K's one-step path; joint targets for two copiers; the hypothesis wording; cost re-measured. The facts ledger's deal
 proposal (F6e) is superseded by section 11.
