@@ -21,9 +21,13 @@ substance in v4 (`shop26_plan.md` at 8df1d2caf and the commit after it). Neither
 
 | # | Question | Options | Recommendation | Owner's answer | Rule taken |
 |---|---|---|---|---|---|
-| 1 | Approve plan v4? | A. Approve all stages; the council reads each gate and reports. B. Approve Stage B only (test-time measurement, no training) and come back before any training. C. Not yet: say what to change. | A | | |
-| 2 | Both reviewers disagreed with v3 and neither has read v4. Who checks v4? | A. The build thread's freeze council checks v4 against both round-3 reviews before anything is frozen. B. One extra review round now, before the build thread starts. | A | | |
-| 3 | This pass does not serve two things the owner does: Blueprint copying Mail-In Rebate (the scorer cannot value money), and re-pointing a copier during a blind. Accept that for this pass? | A. Accept; both are named follow-ups. B. Add one of them now (a bigger build; name which). | A | | |
+| 1 | Approve plan v4? | A. Approve all stages; the council reads each gate and reports. B. Approve Stage B only (test-time measurement, no training) and come back before any training. C. Not yet: say what to change. | A | A (19 Nov, 17:30 SGT: "Yes I agree with all of these recommendations") | Plan v4 approved, all stages; the council reads each gate and reports to the owner. |
+| 2 | Both reviewers disagreed with v3 and neither has read v4. Who checks v4? | A. The build thread's freeze council checks v4 against both round-3 reviews before anything is frozen. B. One extra review round now, before the build thread starts. | A | A (19 Nov, 17:30 SGT: "Yes I agree with all of these recommendations") | The build thread's freeze council (Sol + Opus) checks v4 against both round-3 reviews before any freeze. |
+| 3 | This pass does not serve two things the owner does: Blueprint copying Mail-In Rebate (the scorer cannot value money), and re-pointing a copier during a blind. Accept that for this pass? | A. Accept; both are named follow-ups. B. Add one of them now (a bigger build; name which). | A | A (19 Nov, 17:30 SGT: "Yes I agree with all of these recommendations") | Mail-In Rebate copies and in-blind re-pointing stay out of this pass; both are named follow-ups (stage D). |
 
 Stated defaults, not questions (the owner may overrule): rule K sells only score jokers (classes S and D), never a
 money, utility, growth or round-position joker (closed by 0g). C1 may end as "too few Blueprints seen". C2 may not run.
+
+The owner added: "start the [build] right up on the linux box and see what you can do for this" (dictated; my reading: start
+the build now, on the Linux box). Rule taken: the build-and-run thread starts at once on Linux; shop25 keeps priority
+on both machines, so games and training wait until its jobs leave room.

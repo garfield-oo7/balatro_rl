@@ -1,4 +1,4 @@
-# shop26 plan v4: the agent learns what copy jokers are worth (order, value, buying) — for the owner's approval
+# shop26 plan v4: the agent learns what copy jokers are worth (order, value, buying) — APPROVED by the owner, 19 Nov 2026 17:30 SGT (all stages; `shop26/owner_questions.md` round 1); not yet frozen
 
 Round 26. Draft by the Round 26 planning thread, 19 Nov 2026. v1 (`shop26/plan_v1_superseded.md`) is superseded; v2 and v3
 are this file at commits 1bde6939e and fddec741f.
