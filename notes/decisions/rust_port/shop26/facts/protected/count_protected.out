@@ -1,0 +1,26 @@
+compat jokers 121; protected classes ('R', 'E', 'U', 'G')
+  class S: 60 keys, 57 compat
+  class K: 2 keys, 2 compat
+  class C: 2 keys, 2 compat
+  class G: 23 keys, 23 compat
+  class N: 3 keys, 0 compat
+  class D: 7 keys, 6 compat
+  class E: 22 keys, 10 compat
+  class R: 9 keys, 6 compat
+  class U: 22 keys, 15 compat
+
+shop13c finals, AO, 970000-970999 (3 files): firings 28475; copier firings 597 in 84 games
+  copier boards holding a compat joker of a protected class ('R', 'E', 'U', 'G'): 274 (46%)
+  copier boards whose only compat targets outside classes E/R/U are none and a money (E) joker is held: 0
+  live copier targets by class ('-' = none): {'-': 14, 'C': 9, 'D': 70, 'E': 4, 'G': 82, 'R': 32, 'S': 371, 'U': 15}
+  AO copier targets by class: {'-': 6, 'C': 10, 'D': 70, 'G': 83, 'R': 36, 'S': 378, 'U': 14}
+  copiers AO moves off a protected live target: 16 {'G': 8, 'E': 4, 'R': 2, 'U': 2}
+  protected live targets by key: [('j_green_joker', 76), ('j_card_sharp', 29), ('j_superposition', 13), ('j_runner', 3), ('j_castle', 3), ('j_credit_card', 3), ('j_burglar', 2), ('j_egg', 1), ('j_mystic_summit', 1), ('j_seance', 1), ('j_sixth_sense', 1)]
+
+9 shop19 F copies, AO, 950000-950999 (9 files): firings 88379; copier firings 1805 in 285 games
+  copier boards holding a compat joker of a protected class ('R', 'E', 'U', 'G'): 743 (41%)
+  copier boards whose only compat targets outside classes E/R/U are none and a money (E) joker is held: 0
+  live copier targets by class ('-' = none): {'-': 127, 'C': 46, 'D': 185, 'E': 24, 'G': 178, 'N': 1, 'R': 30, 'S': 1213, 'U': 1}
+  AO copier targets by class: {'-': 122, 'C': 44, 'D': 201, 'E': 20, 'G': 200, 'R': 42, 'S': 1176}
+  copiers AO moves off a protected live target: 22 {'E': 4, 'G': 13, 'R': 4, 'U': 1}
+  protected live targets by key: [('j_green_joker', 162), ('j_card_sharp', 16), ('j_egg', 16), ('j_mystic_summit', 13), ('j_supernova', 10), ('j_ride_the_bus', 5), ('j_credit_card', 4), ('j_mail', 3), ('j_hologram', 1), ('j_merry_andy', 1), ('j_8_ball', 1), ('j_golden', 1)]
