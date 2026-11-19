@@ -2783,5 +2783,103 @@ shop22_check.py validity --stage A ...; shop22_check.py stage-a ... (stop rules)
   <li>Primer, section 4.3 (model-based and search): the engine used as a simulator gives a good estimate of the present board; whether it ranks hypothetical boards as well is a separate question.</li></ul>
 </div>
 
+<div class="entry" id="shop25-score-checked-rerolls">
+  <div class="head"><span class="num">64</span><h2>shop25: score-checked rerolls at the shop exit. With no training, a rule that rerolls the shop when R finds no good trade, and runs R&rsquo;s unchanged score check on the new offers, added +0.366 blinds per game to the reference player LH2RAOa4 on 1,250 deals no agent had played (95% CI +0.274 to +0.459): HELPS. LH2RRAOa4 becomes the next baseline for the fixed shop13c copies. It is a scripted rule at test time, not a better network. Wins: 118 against 99 of 3,750 games, descriptive only.</h2><span class="date">20 Nov 2026</span></div>
+  <p class="note">Reviewed: result council PASS, Sol r1 (GPT-6.2-Sol) AGREE and Opus r1 (Opus 5.5) AGREE, no blocking item (notes/decisions/rust_port/advisor/shop25_result_{sol,opus}_r1.md). Both recomputed P, the per-copy differences and the exposure counts from the 26 raw results files and checked every reroll&rsquo;s debit; the limits and disclosures below are theirs. Plan council (Sol + Opus): r1 both DISAGREE, r2 Sol DISAGREE and Opus AGREE, r3 Sol AGREE; plan frozen 06:30 SGT 19 Nov at b2a333cbb (sha256 9a830a89&hellip;). Amendments: A1 (N = 1,250 on an extended block) council PASS; A2 (the Mac runs the unstarted chunks) adopted as the conservative option after three rounds, <b>not a council pass</b> (log row 2026-11-19T02:35:26Z, sha256 65f28192; the file header still reads PROPOSED); A3 (when Linux may take a chunk) council PASS; A4 (interim looks) in effect on the owner&rsquo;s direct instruction, reviewed by Sol (AGREE) and analysed by Fable 5.2, not by Opus. Plan notes/decisions/rust_port/shop25_plan.md; facts round25/facts/; readout round25/stageB/readoutB.txt and .json, validity VB.json, disclosures readoutB_notes.md; manifest round25/chunks.tsv. Branch <code>jackdaw-rust-upgrade</code>: build c816ced66, Stage B job copies at d02654fca, readout f4f6f4ed2, verdict f05dfb0c2.</p>
+  <div class="files">scripts/replacement_rule.py (rule RR beside R: fire_rr, the reroll step, its stops, RRTracker, rr_log and rr_track), shop25_check.py (pins, validity, exits, firing match, prefix identity, loophole checks, Stage A stop rules and sizing, cross-machine identity, Stage B readout), shop25_interim.py (A4 looks), shop25_record.py, rust_scripted_shop.py (arms RRAO and LH2RRAOa4), rust_shop_panel.py (<code>--shop25-production</code> guard); tests/test_shop25.py, test_shop25_check.py; notes/decisions/rust_port/round25/ (facts/, stageA/, stageB/, interim/, chunks.tsv, amendment_A1.md&ndash;A4.md) &middot; data/shop25_rr_964000/ (the six Stage B cells, kept apart from the panel)</div>
+  <h3>Why</h3>
+  <p>Entry 63 found that a single joker trade at R&rsquo;s exits rarely changes the chance of beating the coming boss, and named more options per shop as one way forward. The Round 25 facts showed the agent dies rich: a median $62 left at an Ante 5 loss and $78 at Ante 6. At Ante 5&ndash;6 exits it holds $39&ndash;57 above $25, about five rerolls&rsquo; worth, and leaves without spending it. R sees only the jokers still on offer at the exit, about 1.1 on average, and at 91% of exits it finds no passing trade or no offer at all (6,632 no_pass and 1,354 no_offer of 8,764 exits). Every earlier unscored spending rule on these copies was flat or worse; R, the one score-checked shop rule, helped. RR keeps R&rsquo;s check and gives it more offers to check, paid for with money the agent does not use.</p>
+  <p><b>Hypothesis</b> (Round 25, fixed before data): on the shop13c copies under LH2RAOa4, letting R reroll the shop when it finds no passing trade, spending only money above the interest cap, raises mean blinds beaten. The plan made no forecast of the size; it sized the test to detect +0.15.</p>
+  <h3>The rule RR</h3>
+  <ul><li><b>When.</b> At the agent&rsquo;s own shop exit in Antes 4, 5 and 6, where R already acts, before AO runs. First R evaluates the shop exactly as frozen in shop21. If R trades, RR is R and stops.</li>
+  <li><b>The reroll.</b> If R finds no passing pair or no joker on offer, RR rerolls the shop and R evaluates the new offers with the same estimator seeds. RR repeats this up to 5 times and makes at most one trade per exit, as R does.</li>
+  <li><b>The money floor.</b> RR rerolls only while the money after paying for the reroll stays at or above max($25, the interest cap), so it spends only money that earns no interest. R&rsquo;s own $25 reserve for a trade is a separate check and is unchanged.</li>
+  <li><b>No reroll with Bull or Bootstraps.</b> Those jokers turn money into score, so spending would weaken them; RR does not reroll when either is held.</li>
+  <li><b>Fail closed.</b> After any scoring failure RR spends nothing more at that exit.</li>
+  <li><b>Never a reward term.</b> Nothing is trained. RR is a scripted shop decision played at test time. The rerolls use the game&rsquo;s own shop random state, exactly what a player sees on rerolling; RR never reads an offer before rerolling to it.</li></ul>
+  <h3>Stage A: the AO diagnostic (deals 963100&ndash;963249, now spent; no verdict)</h3>
+  <p>RR ran first on the cheap AO player: 150 deals &times; 3 copies &times; {RAO, RRAO}, 900 games in 12 minutes on the Mac. All gates passed and no stop rule fired. RR made a trade after a reroll (an RR-only swap) in 164 of 450 games, against a minimum of 45. The agent sold 12 of 221 RR-only buys within one blind (5%). RRAO &minus; RAO read +0.591 &plusmn; 0.252. <b>That number is not a result.</b> AO is not the reference player, and Stage A&rsquo;s only job was to size Stage B: the spread of deal differences gave N = 1,224, rounded to 1,250 deals. That N was above the block the plan had reserved, so amendment A1 extended the block to 964000&ndash;965249 (council PASS) before any Stage B game.</p>
+  <h3>Command</h3>
+  <pre># Plan frozen 06:30 SGT 19 Nov (b2a333cbb). Build c816ced66; Stage B job copies at d02654fca
+# (game path differs from c816ced66 only in the block constant). Smoke on Linux 06:46-07:02 SGT, deals 963000-963009.
+# Stage A on the Mac (W=12) 07:03-07:15 SGT; identity games 963010-963019 on both machines.
+rust_shop_panel.py --shop25-production A --agents shop13c_s1+ov2 shop13c_s2+ov2 shop13c_s3+ov2 \
+    --arms RAO RRAO --seed-offset 963100 --seeds 150 --workers 12 --chunks 4 --out jobs/shop25/out/stageA_mac_r2
+# Stage B, 07:30 SGT 19 Nov - 06:18 SGT 20 Nov, 26 chunks of round25/chunks.tsv
+# (Mac B01-B22 at W=12, Linux B23-B26 at W=8), each chunk by round25/stageB_runner.sh:
+rust_shop_panel.py --agents shop13c_s1+ov2 shop13c_s2+ov2 shop13c_s3+ov2 --arms LH2RAOa4 LH2RRAOa4 \
+    --seeds N --seed-offset START --workers W --chunks 10 --out jobs/shop25/OUT --fresh --shop25-production B
+# then, on Linux, on the 26 done chunks:
+bash notes/decisions/rust_port/round25/stageB/final_stageB.sh    # shop25_check.py validity, then stage-b
+# afterwards, on the branch: shop25_record.py (the six cells into data/shop25_rr_964000/)</pre>
+  <h3>What was measured</h3>
+  <ul><li><b>The block.</b> The three shop13c finals each played 1,250 deals no agent had played, 964000&ndash;965249, greedy on obs v2, in both arms: 7,500 games. The two arms differ in one thing, the rerolls.</li>
+  <li><b>The primary P</b> = LH2RRAOa4 minus LH2RAOa4, blinds beaten. For each deal, the mean over the three copies of the difference; P is the mean over 1,250 deals, with a 95% interval. The deal is the unit, after averaging the copies.</li>
+  <li><b>The order of the verdict.</b> First the evidence gates: every deal once, pins, validity, every in-scope exit fired, the RR arm&rsquo;s first evaluations matching the control&rsquo;s R evaluations one to one up to the first reroll, prefix identity (both arms identical until RR&rsquo;s first reroll, and end to end in a game without one) and the loophole checks. Then exposure: at least 125 of 1,250 games with an RR-only swap in every copy. Only then HELPS (lower end above 0), HURTS (upper end below 0) or NO MEASURED READING.</li>
+  <li><b>The route, fixed before data.</b> HELPS: RR replaces R in the reference shop rule for the fixed agents, and LH2RRAOa4 is the next baseline.</li></ul>
+  <h3>What was observed</h3>
+  <ul><li><b>Every gate passed.</b> 6 cells of 1,250 games, every deal once; no masked action, dead end or game cut short; pins PASS. All 25,295 in-scope exits of the RR arm fired, 0 failures. Prefix identity held on every deal; the 972 games with no reroll matched the control end to end.</li></ul>
+  <div class="tablewrap"><table><thead><tr><th>Fresh 964000&ndash;965249 (1,250 deals), shop13c copies</th><th>LH2RAOa4</th><th>LH2RRAOa4</th><th>LH2RRAOa4 &minus; LH2RAOa4 (95%)</th><th>CI</th><th>Better / worse / same deals</th><th>Games rerolled</th><th>Games with an RR-only swap</th><th>Wins RR / control</th></tr></thead>
+  <tbody><tr><td>Copy 1</td><td>15.177</td><td>15.694</td><td>+0.517 &plusmn; 0.145</td><td>+0.372 to +0.661</td><td>350 / 196 / 704</td><td>979</td><td>594</td><td>34 / 26</td></tr>
+  <tr><td>Copy 2</td><td>15.389</td><td>15.714</td><td>+0.326 &plusmn; 0.150</td><td>+0.176 to +0.476</td><td>310 / 227 / 713</td><td>953</td><td>487</td><td>30 / 23</td></tr>
+  <tr><td>Copy 3</td><td>15.286</td><td>15.542</td><td>+0.257 &plusmn; 0.133</td><td>+0.124 to +0.390</td><td>257 / 179 / 814</td><td>846</td><td>383</td><td>54 / 50</td></tr>
+  <tr><td><b>P, mean of the copies (1,250 deals)</b></td><td></td><td></td><td><b>+0.366 &plusmn; 0.092</b></td><td>+0.274 to +0.459</td><td></td><td>2,778</td><td>1,464</td><td>118 / 99 of 3,750</td></tr></tbody></table></div>
+  <ul><li><b>P: HELPS.</b> The lower end, +0.274, is above zero, every copy&rsquo;s interval is above zero, the exposure gate is met (minimum 125 per copy) and the loophole review was clean. Recomputed from the recorded per_seed.csv: +0.3664, half-width 0.0924, the readout&rsquo;s unrounded bounds.</li>
+  <li><b>The HELPS route fired.</b> RR replaces R in the reference shop rule for the fixed agents: later tests on these copies measure against LH2RRAOa4.</li>
+  <li><b>The copies differ.</b> +0.52, +0.33 and +0.26. The spread follows how much RR spent: $49, $43 and $32 per game (8.5, 7.4 and 5.5 rerolls).</li>
+  <li><b>RR itself.</b> 26,733 rerolls costing $154,622, all in Antes 4&ndash;6, about $41 per game. 0 scoring failures in 173,726 attempts (control: 0 in 76,677). 3,154 trades: 1,160 at the first look, as R would make, and 1,994 after a reroll. Most bought after a reroll: Blue Joker 219, Abstract Joker 183, Half Joker 164, Misprint 141. Most sold: Ice Cream 137, Hanging Chad 119, Odd Todd 111.</li>
+  <li><b>The agent keeps the new jokers.</b> It sold an RR-only buy within one blind 6% of the time (121 of 1,994), and within three blinds 12%; under the control it sold R&rsquo;s buys within one blind 12% of the time.</li>
+  <li><b>The next blind.</b> In the first blind after the first RR-only swap, the best hand under RR scored higher than the control on the same deal in 1,060 of 1,386 untied pairs (76%). This compares best-hand scores, not blinds won.</li>
+  <li><b>Wins</b> 118 against 99 of 3,750 games (3.1% against 2.6%), descriptive. They do not show a higher chance of winning.</li></ul>
+  <h3>Where the gain sits (descriptive, not causal)</h3>
+  <p>The groups below are chosen by what happened after RR acted, so they do not split the effect into causes. They show the mechanism the plan named.</p>
+  <div class="tablewrap"><table><thead><tr><th>RR-arm games, grouped by what RR did (all copies)</th><th>Games</th><th>Mean blinds, RR &minus; control</th></tr></thead>
+  <tbody><tr><td>No reroll</td><td>972</td><td>0 exactly (identical games)</td></tr>
+  <tr><td>Rerolled, no RR-only swap</td><td>1,314</td><td>+0.02</td></tr>
+  <tr><td>At least one RR-only swap</td><td>1,464</td><td>+0.92</td></tr></tbody></table></div>
+  <p>Rerolling alone neither gained nor lost blinds. The gain came through R&rsquo;s score-checked trades on the new offers. Recomputed from the recorded runs.csv (columns rr_rerolls, rr_swaps and rr_swaps_k0).</p>
+  <h3>Loophole review and money</h3>
+  <ul><li><b>Every reroll is accounted for</b> (Opus, checked over all 26,733). Each charged its price, none was free, the floor was max($25, the interest cap) every time, the money after a reroll never fell below it, and each game&rsquo;s rr_spend equals the sum of its reroll prices. No reroll happened with Bull or Bootstraps held. Beaten blinds from the blind rows equal the run rows in all 7,500 games; no game is above 24, and every win has 24.</li>
+  <li><b>The money is lower, as intended.</b> At Ante 5 shop entry the agent holds about $43 under RR against $71 under the control, and about $63 against $108 at Ante 7. The gap is the reroll spending. Interest per round barely moved (4.83 against 4.80 at Ante 5), because no reroll went below the floor.</li>
+  <li><b>The spending has costs.</b> The agent rerolls less on its own (5.04 against 5.80 per game), and interest is slightly lower at Ante 8 (4.74 against 4.86). Its own joker buys stayed about the same (7.30 against 7.14 per game). The measured P is the net of all of these.</li>
+  <li><b>Mr. Bones</b> saved 4 games under RR and 8 under the control.</li></ul>
+  <h3>Disclosures</h3>
+  <ul><li><b>Three interim looks</b> (A4), at 950, 1,000 and 1,150 deals (01:50, 02:42 and 04:42 SGT 20 Nov): P read +0.358, +0.345 and +0.364. The owner directed them and saw each one. They were non-binding and none was acted on: no stop and no change to N, the block, the arms, the dispatch or the gates. Stage B ran to all 1,250 deals.</li>
+  <li><b>A2 was the conservative option</b> after three council rounds, not a council pass.</li>
+  <li><b>Two machines.</b> The Mac played B01&ndash;B22 (1,050 deals) and Linux B23&ndash;B26 (200 deals); both arms of a deal always ran in one chunk on one machine. The cross-machine identity check (round25/stageA/ID.json) matched all 20 identity games, including games with a reroll followed by scoring. By machine, descriptive: Mac +0.359 &plusmn; 0.100, Linux +0.403 &plusmn; 0.239 (Opus).</li>
+  <li><b>B11 and B12 were paused</b> for hours (power rule) and ran partly on battery with the owner&rsquo;s permission. Their recorded seconds include the pause; the games do not depend on timing.</li>
+  <li><b>B25&rsquo;s first attempt is excluded.</b> It started with a wrong Python path and played no game. The rerun (B25_linux2) counts.</li></ul>
+  <h3>Obelisk tracking (descriptive, standing owner item)</h3>
+  <p>Obelisk was held in 30 games of 3,750 under LH2RAOa4 and 34 under LH2RRAOa4. The agent played its most-played hand type on 24% and 23% of Obelisk hands, against 39&ndash;40% at the same antes without Obelisk. A lead of 10 or more appeared on 0% and 2% of Obelisk hands. No build.</p>
+  <h3>How the agent fails now</h3>
+  <p>Where games end, per arm, from the readout&rsquo;s losses by ante; the share of games reaching each ante that end there is this entry&rsquo;s arithmetic. These are end counts per arm, not a tracking of which games moved.</p>
+  <div class="tablewrap"><table><thead><tr><th>Games ending in (of 3,750); share of games reaching that ante</th><th>Antes 1&ndash;3</th><th>Ante 4</th><th>Ante 5</th><th>Ante 6</th><th>Ante 7</th><th>Ante 8</th><th>Won</th></tr></thead>
+  <tbody><tr><td>LH2RAOa4</td><td>369</td><td>407 (12.0%)</td><td>921 (31.0%)</td><td>1,037 (50.5%)</td><td>626 (61.6%)</td><td>291 (74.6%)</td><td>99</td></tr>
+  <tr><td>LH2RRAOa4</td><td>369</td><td>315 (9.3%)</td><td>865 (28.2%)</td><td>1,053 (47.8%)</td><td>706 (61.5%)</td><td>324 (73.3%)</td><td>118</td></tr></tbody></table></div>
+  <ul><li><b>RR lowers the loss share only where it acts.</b> At Antes 4, 5 and 6 a smaller share of the games that reach the ante end there. At Ante 7 the share is the same (61.6% against 61.5%), and at Ante 8 it is close (74.6% against 73.3%). More games reach Antes 7&ndash;8 under RR, and they lose there at the old rate.</li>
+  <li><b>Antes 5 and 6 still end about half of all games</b> (1,918 of 3,750 under RR).</li>
+  <li><b>RR&rsquo;s scope ends at Ante 6, while the money is still there.</b> Under RR the agent enters the Ante 7 shop with about $63 and the Ante 8 shop with about $92 (pooled means of the copies&rsquo; readout lines), and neither R nor RR acts there.</li>
+  <li><b>The money floor stops most firings.</b> 17,335 of 25,295 RR firings (69%) ended because a reroll would have taken the money below the floor; Bull or Bootstraps stopped 3,682.</li></ul>
+  <h3>What this does and does not mean</h3>
+  <ul><li><b>More offers to check helps.</b> On these three copies, letting R see up to five more shops, paid for with money that earns no interest, adds about a third of a blind per game to the reference player, on 1,250 deals no agent had seen.</li>
+  <li><b>The scope is narrow.</b> A test-time rule on the three pinned shop13c finals, greedy, obs v2, with LH2RAOa4 and AO, on Red Deck, White Stake. It is not a training result or a recipe across training seeds. The interval covers deal luck for these three copies, not newly trained copies.</li>
+  <li><b>The deal is the unit and the measure is mean blinds.</b> The block is 1,250 fresh deals (964000&ndash;965249), not the 300-seed panel, so these numbers are not directly comparable with panel rows.</li>
+  <li><b>HELPS means more blinds, not more wins.</b> 118 against 99 of 3,750 is not a shown win-rate change.</li>
+  <li><b>Do not add this to shop21.</b> shop21 measured R over LH2AOa4 (+0.340) on deals 952000&ndash;952449, and shop25 measured RR over LH2RAOa4 (+0.366) on deals 964000&ndash;965249. These are two paired contrasts on different deal blocks; their sum has no interval of its own.</li>
+  <li><b>Stage A&rsquo;s +0.591 is not a result.</b> It came from the AO player on 150 deals and only sized Stage B.</li>
+  <li><b>Other settings are not tested.</b> The cap of 5 rerolls, the floor, the Bull and Bootstraps stop and Antes 4&ndash;6 were fixed choices.</li></ul>
+  <h3>Costs</h3>
+  <p>Stage A 900 games in 12 min at 12 workers on the Mac. Stage B 7,500 games from 07:30 SGT 19 Nov to 06:18 SGT 20 Nov on two machines, with pauses: a 50-deal chunk (300 games) took about 40&ndash;55 min on the Mac at 12 workers and about 2 h 40 min to 3 h 10 min on Linux at 8 workers. RR about 2.2&ndash;3.2 s per game. Recorded data 111 MB in data/shop25_rr_964000/.</p>
+  <h3>What this suggests next</h3>
+  <p>Not decided: the council (Sol + Opus) picks the next experiment. Two hypotheses, proposals only, each against LH2RRAOa4 on fresh deals:</p>
+  <ul><li><b>RR at Antes 7&ndash;8.</b> The loss share falls only at the antes where RR acts, and the agent still carries $63&ndash;92 into the Ante 7&ndash;8 shops. Extending RR&rsquo;s scope (R&rsquo;s trade and the rerolls) to Antes 7 and 8 could lower the Ante 7&ndash;8 loss share. Neither R nor RR has been tested there.</li>
+  <li><b>The floor.</b> The money floor ends 69% of firings. Whether rerolling below the interest cap in Ante 6, the last ante in scope, gains more blinds than the interest it costs is untested. The logs cannot show what one more reroll would have offered, so a first step would replay saved shops, as Round 24 did, before any new rule.</li></ul>
+  <p>shop26, already running on the same branch, tests copy jokers, a different question. Never a reward term.</p>
+  <h3>Learn</h3>
+  <ul class="learn"><li><a href="https://claude.ai/artifact/AeNegG3AcgUxvGq4E2E5iA">Primer</a> (01_rl_primer.md), section 4.3 (model-based and search): RR widens R&rsquo;s search. R tries each trade on a copy of the game; RR also lets the real game show more offers before R searches again.</li>
+  <li>Primer, section 6.6 (evaluation): the result comes from fresh deals played in both arms, so each deal&rsquo;s luck cancels in the difference. A larger N (1,250) was needed here because the deal differences spread more than in shop21.</li>
+  <li>Primer, section 5 (reward hacking): the loophole review checks that the gain is better play and not a trick in the money. Every reroll was paid for, and the money gap is exactly the spending.</li></ul>
+</div>
+
 <p class="foot">Lab notebook · appended as the project moves · the repo is the source of truth when they disagree.</p>
 </div>
