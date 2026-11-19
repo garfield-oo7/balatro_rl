@@ -1,0 +1,11 @@
+shop13c_s1+ov2+shopLH2RAOa4: games 1250; validity failures 0, identity/pin failures 0, loophole failures 0, exits {'exits': 8139, 'firings': 8139, 'failures': 0}
+shop13c_s1+ov2+shopLH2RRAOa4: games 1250; validity failures 0, identity/pin failures 0, loophole failures 0, exits {'exits': 8536, 'firings': 8536, 'failures': 0}
+shop13c_s2+ov2+shopLH2RAOa4: games 1250; validity failures 0, identity/pin failures 0, loophole failures 0, exits {'exits': 8315, 'firings': 8315, 'failures': 0}
+shop13c_s2+ov2+shopLH2RRAOa4: games 1250; validity failures 0, identity/pin failures 0, loophole failures 0, exits {'exits': 8548, 'firings': 8548, 'failures': 0}
+shop13c_s3+ov2+shopLH2RAOa4: games 1250; validity failures 0, identity/pin failures 0, loophole failures 0, exits {'exits': 8010, 'firings': 8010, 'failures': 0}
+shop13c_s3+ov2+shopLH2RRAOa4: games 1250; validity failures 0, identity/pin failures 0, loophole failures 0, exits {'exits': 8211, 'firings': 8211, 'failures': 0}
+copy 1: firing match {'compared': 2554, 'failures': 0}; prefix {'deals': 1250, 'with_reroll': 979, 'no_reroll': 271, 'failures': 0}
+copy 2: firing match {'compared': 2850, 'failures': 0}; prefix {'deals': 1250, 'with_reroll': 953, 'no_reroll': 297, 'failures': 0}
+copy 3: firing match {'compared': 3396, 'failures': 0}; prefix {'deals': 1250, 'with_reroll': 846, 'no_reroll': 404, 'failures': 0}
+gates: validity PASS, pins PASS, exits PASS, firing_match PASS, prefix PASS, loophole PASS
+validity Stage B (deals 964000..965249, arms ['LH2RAOa4', 'LH2RRAOa4']): PASS
