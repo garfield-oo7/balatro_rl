@@ -1,0 +1,1256 @@
+{
+ "arms_read": [
+  "LH2RAOa4",
+  "LH2RRAOa4"
+ ],
+ "cells": {
+  "shop13c_s1+ov2+shopLH2RAOa4": {
+   "agent": "shop13c_s1+ov2",
+   "arm": "LH2RAOa4",
+   "copy": 1,
+   "failures": {
+    "exits": [],
+    "loophole": [],
+    "pins": [],
+    "validity": []
+   },
+   "games": 1250,
+   "identity_sha256": "ccdc1600b41502472bed4028326ca7e50f926490a274b39b050527b2eae66b71",
+   "parts": [
+    {
+     "deals": 50,
+     "file": "/home/lostcase/personal_projects/balatro_rl/jobs/shop25/from_mac/B01_mac_964000/results.json.gz",
+     "platform": "mac",
+     "seconds": 5196.902097250102
+    },
+    {
+     "deals": 50,
+     "file": "/home/lostcase/personal_projects/balatro_rl/jobs/shop25/from_mac/B02_mac_964050/results.json.gz",
+     "platform": "mac",
+     "seconds": 5121.844866126077
+    },
+    {
+     "deals": 50,
+     "file": "/home/lostcase/personal_projects/balatro_rl/jobs/shop25/from_mac/B03_mac_964100/results.json.gz",
+     "platform": "mac",
+     "seconds": 4561.851073377067
+    },
+    {
+     "deals": 50,
+     "file": "/home/lostcase/personal_projects/balatro_rl/jobs/shop25/from_mac/B04_mac_964150/results.json.gz",
+     "platform": "mac",
+     "seconds": 4994.969178084051
+    },
+    {
+     "deals": 50,
+     "file": "/home/lostcase/personal_projects/balatro_rl/jobs/shop25/from_mac/B05_mac_964200/results.json.gz",
+     "platform": "mac",
+     "seconds": 3896.6365386249963
+    },
+    {
+     "deals": 50,
+     "file": "/home/lostcase/personal_projects/balatro_rl/jobs/shop25/from_mac/B06_mac_964250/results.json.gz",
+     "platform": "mac",
+     "seconds": 5607.127421665937
+    },
+    {
+     "deals": 50,
+     "file": "/home/lostcase/personal_projects/balatro_rl/jobs/shop25/from_mac/B07_mac_964300/results.json.gz",
+     "platform": "mac",
+     "seconds": 5380.762942125555
+    },
+    {
+     "deals": 50,
+     "file": "/home/lostcase/personal_projects/balatro_rl/jobs/shop25/from_mac/B08_mac_964350/results.json.gz",
+     "platform": "mac",
+     "seconds": 5620.190687167924
+    },
+    {
+     "deals": 10,
+     "file": "/home/lostcase/personal_projects/balatro_rl/jobs/shop25/from_mac/B09_mac_964400/results.json.gz",
+     "platform": "mac",
+     "seconds": 1014.7390823327005
+    },
+    {
+     "deals": 10,
+     "file": "/home/lostcase/personal_projects/balatro_rl/jobs/shop25/from_mac/B10_mac_964410/results.json.gz",
+     "platform": "mac",
+     "seconds": 1090.6609651260078
+    },
+    {
+     "deals": 80,
+     "file": "/home/lostcase/personal_projects/balatro_rl/jobs/shop25/from_mac/B11_mac_964420/results.json.gz",
+     "platform": "mac",
+     "seconds": 8246.240069373744
+    },
+    {
+     "deals": 50,
+     "file": "/home/lostcase/personal_projects/balatro_rl/jobs/shop25/from_mac/B12_mac_964500/results.json.gz",
+     "platform": "mac",
+     "seconds": 11403.391226583859
+    },
+    {
+     "deals": 50,
+     "file": "/home/lostcase/personal_projects/balatro_rl/jobs/shop25/from_mac/B13_mac_964550/results.json.gz",
+     "platform": "mac",
+     "seconds": 5103.592423541471
+    },
+    {
+     "deals": 50,
+     "file": "/home/lostcase/personal_projects/balatro_rl/jobs/shop25/from_mac/B14_mac_964600/results.json.gz",
+     "platform": "mac",
+     "seconds": 6077.564584459644
+    },
+    {
+     "deals": 50,
+     "file": "/home/lostcase/personal_projects/balatro_rl/jobs/shop25/from_mac/B15_mac_964650/results.json.gz",
+     "platform": "mac",
+     "seconds": 5249.159985583974
+    },
+    {
+     "deals": 50,
+     "file": "/home/lostcase/personal_projects/balatro_rl/jobs/shop25/from_mac/B16_mac_964700/results.json.gz",
+     "platform": "mac",
+     "seconds": 4550.8656648329925
+    },
+    {
+     "deals": 50,
+     "file": "/home/lostcase/personal_projects/balatro_rl/jobs/shop25/from_mac/B17_mac_964750/results.json.gz",
+     "platform": "mac",
+     "seconds": 4645.729784956668
+    },
+    {
+     "deals": 50,
+     "file": "/home/lostcase/personal_projects/balatro_rl/jobs/shop25/from_mac/B18_mac_964800/results.json.gz",
+     "platform": "mac",
+     "seconds": 6243.821012250148
+    },
+    {
+     "deals": 50,
+     "file": "/home/lostcase/personal_projects/balatro_rl/jobs/shop25/from_mac/B19_mac_964850/results.json.gz",
+     "platform": "mac",
+     "seconds": 4489.599179001292
+    },
+    {
+     "deals": 50,
+     "file": "/home/lostcase/personal_projects/balatro_rl/jobs/shop25/from_mac/B20_mac_964900/results.json.gz",
+     "platform": "mac",
+     "seconds": 5074.85340741626
+    },
+    {
+     "deals": 50,
+     "file": "/home/lostcase/personal_projects/balatro_rl/jobs/shop25/from_mac/B21_mac_964950/results.json.gz",
+     "platform": "mac",
+     "seconds": 5652.151896208292
+    },
+    {
+     "deals": 50,
+     "file": "/home/lostcase/personal_projects/balatro_rl/jobs/shop25/from_mac/B22_mac_965000/results.json.gz",
+     "platform": "mac",
+     "seconds": 5140.624148335308
+    },
+    {
+     "deals": 50,
+     "file": "/home/lostcase/personal_projects/balatro_rl/jobs/shop25/out/B23_linux_965050/results.json.gz",
+     "platform": "linux",
+     "seconds": 12967.490631511959
+    },
+    {
+     "deals": 50,
+     "file": "/home/lostcase/personal_projects/balatro_rl/jobs/shop25/out/B24_linux_965100/results.json.gz",
+     "platform": "linux",
+     "seconds": 13249.12916314404
+    },
+    {
+     "deals": 50,
+     "file": "/home/lostcase/personal_projects/balatro_rl/jobs/shop25/out/B25_linux2_965150/results.json.gz",
+     "platform": "linux",
+     "seconds": 12899.768599187984
+    },
+    {
+     "deals": 50,
+     "file": "/home/lostcase/personal_projects/balatro_rl/jobs/shop25/out/B26_linux_965200/results.json.gz",
+     "platform": "linux",
+     "seconds": 13948.224842292984
+    }
+   ],
+   "seconds": 167427.89147056104
+  },
+  "shop13c_s1+ov2+shopLH2RRAOa4": {
+   "agent": "shop13c_s1+ov2",
+   "arm": "LH2RRAOa4",
+   "copy": 1,
+   "failures": {
+    "exits": [],
+    "loophole": [],
+    "pins": [],
+    "validity": []
+   },
+   "games": 1250,
+   "identity_sha256": "aea79e656dbaa4b7559bcb795341d3234321dec33831951c300bc92b600ba55f",
+   "parts": [
+    {
+     "deals": 50,
+     "file": "/home/lostcase/personal_projects/balatro_rl/jobs/shop25/from_mac/B01_mac_964000/results.json.gz",
+     "platform": "mac",
+     "seconds": 5100.207506583305
+    },
+    {
+     "deals": 50,
+     "file": "/home/lostcase/personal_projects/balatro_rl/jobs/shop25/from_mac/B02_mac_964050/results.json.gz",
+     "platform": "mac",
+     "seconds": 4845.787627040176
+    },
+    {
+     "deals": 50,
+     "file": "/home/lostcase/personal_projects/balatro_rl/jobs/shop25/from_mac/B03_mac_964100/results.json.gz",
+     "platform": "mac",
+     "seconds": 4889.0668776673265
+    },
+    {
+     "deals": 50,
+     "file": "/home/lostcase/personal_projects/balatro_rl/jobs/shop25/from_mac/B04_mac_964150/results.json.gz",
+     "platform": "mac",
+     "seconds": 5561.473916041432
+    },
+    {
+     "deals": 50,
+     "file": "/home/lostcase/personal_projects/balatro_rl/jobs/shop25/from_mac/B05_mac_964200/results.json.gz",
+     "platform": "mac",
+     "seconds": 4487.402761624195
+    },
+    {
+     "deals": 50,
+     "file": "/home/lostcase/personal_projects/balatro_rl/jobs/shop25/from_mac/B06_mac_964250/results.json.gz",
+     "platform": "mac",
+     "seconds": 5513.465168959694
+    },
+    {
+     "deals": 50,
+     "file": "/home/lostcase/personal_projects/balatro_rl/jobs/shop25/from_mac/B07_mac_964300/results.json.gz",
+     "platform": "mac",
+     "seconds": 5936.26567112701
+    },
+    {
+     "deals": 50,
+     "file": "/home/lostcase/personal_projects/balatro_rl/jobs/shop25/from_mac/B08_mac_964350/results.json.gz",
+     "platform": "mac",
+     "seconds": 5600.024966208963
+    },
+    {
+     "deals": 10,
+     "file": "/home/lostcase/personal_projects/balatro_rl/jobs/shop25/from_mac/B09_mac_964400/results.json.gz",
+     "platform": "mac",
+     "seconds": 994.2777205829043
+    },
+    {
+     "deals": 10,
+     "file": "/home/lostcase/personal_projects/balatro_rl/jobs/shop25/from_mac/B10_mac_964410/results.json.gz",
+     "platform": "mac",
+     "seconds": 986.2720680418424
+    },
+    {
+     "deals": 80,
+     "file": "/home/lostcase/personal_projects/balatro_rl/jobs/shop25/from_mac/B11_mac_964420/results.json.gz",
+     "platform": "mac",
+     "seconds": 8418.80353825097
+    },
+    {
+     "deals": 50,
+     "file": "/home/lostcase/personal_projects/balatro_rl/jobs/shop25/from_mac/B12_mac_964500/results.json.gz",
+     "platform": "mac",
+     "seconds": 11053.55466604163
+    },
+    {
+     "deals": 50,
+     "file": "/home/lostcase/personal_projects/balatro_rl/jobs/shop25/from_mac/B13_mac_964550/results.json.gz",
+     "platform": "mac",
+     "seconds": 5858.134800083004
+    },
+    {
+     "deals": 50,
+     "file": "/home/lostcase/personal_projects/balatro_rl/jobs/shop25/from_mac/B14_mac_964600/results.json.gz",
+     "platform": "mac",
+     "seconds": 6369.418960832991
+    },
+    {
+     "deals": 50,
+     "file": "/home/lostcase/personal_projects/balatro_rl/jobs/shop25/from_mac/B15_mac_964650/results.json.gz",
+     "platform": "mac",
+     "seconds": 5827.285562750651
+    },
+    {
+     "deals": 50,
+     "file": "/home/lostcase/personal_projects/balatro_rl/jobs/shop25/from_mac/B16_mac_964700/results.json.gz",
+     "platform": "mac",
+     "seconds": 4814.958587458124
+    },
+    {
+     "deals": 50,
+     "file": "/home/lostcase/personal_projects/balatro_rl/jobs/shop25/from_mac/B17_mac_964750/results.json.gz",
+     "platform": "mac",
+     "seconds": 4824.308740292909
+    },
+    {
+     "deals": 50,
+     "file": "/home/lostcase/personal_projects/balatro_rl/jobs/shop25/from_mac/B18_mac_964800/results.json.gz",
+     "platform": "mac",
+     "seconds": 6532.864712167531
+    },
+    {
+     "deals": 50,
+     "file": "/home/lostcase/personal_projects/balatro_rl/jobs/shop25/from_mac/B19_mac_964850/results.json.gz",
+     "platform": "mac",
+     "seconds": 5715.222601791145
+    },
+    {
+     "deals": 50,
+     "file": "/home/lostcase/personal_projects/balatro_rl/jobs/shop25/from_mac/B20_mac_964900/results.json.gz",
+     "platform": "mac",
+     "seconds": 5313.412493499927
+    },
+    {
+     "deals": 50,
+     "file": "/home/lostcase/personal_projects/balatro_rl/jobs/shop25/from_mac/B21_mac_964950/results.json.gz",
+     "platform": "mac",
+     "seconds": 5375.084135373589
+    },
+    {
+     "deals": 50,
+     "file": "/home/lostcase/personal_projects/balatro_rl/jobs/shop25/from_mac/B22_mac_965000/results.json.gz",
+     "platform": "mac",
+     "seconds": 5065.00402787514
+    },
+    {
+     "deals": 50,
+     "file": "/home/lostcase/personal_projects/balatro_rl/jobs/shop25/out/B23_linux_965050/results.json.gz",
+     "platform": "linux",
+     "seconds": 12293.173745812004
+    },
+    {
+     "deals": 50,
+     "file": "/home/lostcase/personal_projects/balatro_rl/jobs/shop25/out/B24_linux_965100/results.json.gz",
+     "platform": "linux",
+     "seconds": 12545.027774030954
+    },
+    {
+     "deals": 50,
+     "file": "/home/lostcase/personal_projects/balatro_rl/jobs/shop25/out/B25_linux2_965150/results.json.gz",
+     "platform": "linux",
+     "seconds": 11932.336187579029
+    },
+    {
+     "deals": 50,
+     "file": "/home/lostcase/personal_projects/balatro_rl/jobs/shop25/out/B26_linux_965200/results.json.gz",
+     "platform": "linux",
+     "seconds": 13419.98195160093
+    }
+   ],
+   "seconds": 169272.81676931737
+  },
+  "shop13c_s2+ov2+shopLH2RAOa4": {
+   "agent": "shop13c_s2+ov2",
+   "arm": "LH2RAOa4",
+   "copy": 2,
+   "failures": {
+    "exits": [],
+    "loophole": [],
+    "pins": [],
+    "validity": []
+   },
+   "games": 1250,
+   "identity_sha256": "f3fbe4672398fd126d1c9c6b7ec874a07ae630938b9f6c6a2298230344ec9519",
+   "parts": [
+    {
+     "deals": 50,
+     "file": "/home/lostcase/personal_projects/balatro_rl/jobs/shop25/from_mac/B01_mac_964000/results.json.gz",
+     "platform": "mac",
+     "seconds": 4973.746992373839
+    },
+    {
+     "deals": 50,
+     "file": "/home/lostcase/personal_projects/balatro_rl/jobs/shop25/from_mac/B02_mac_964050/results.json.gz",
+     "platform": "mac",
+     "seconds": 4888.09118624893
+    },
+    {
+     "deals": 50,
+     "file": "/home/lostcase/personal_projects/balatro_rl/jobs/shop25/from_mac/B03_mac_964100/results.json.gz",
+     "platform": "mac",
+     "seconds": 4897.279561041389
+    },
+    {
+     "deals": 50,
+     "file": "/home/lostcase/personal_projects/balatro_rl/jobs/shop25/from_mac/B04_mac_964150/results.json.gz",
+     "platform": "mac",
+     "seconds": 5247.555307083996
+    },
+    {
+     "deals": 50,
+     "file": "/home/lostcase/personal_projects/balatro_rl/jobs/shop25/from_mac/B05_mac_964200/results.json.gz",
+     "platform": "mac",
+     "seconds": 5184.878746958915
+    },
+    {
+     "deals": 50,
+     "file": "/home/lostcase/personal_projects/balatro_rl/jobs/shop25/from_mac/B06_mac_964250/results.json.gz",
+     "platform": "mac",
+     "seconds": 5395.631439663703
+    },
+    {
+     "deals": 50,
+     "file": "/home/lostcase/personal_projects/balatro_rl/jobs/shop25/from_mac/B07_mac_964300/results.json.gz",
+     "platform": "mac",
+     "seconds": 5212.565853209002
+    },
+    {
+     "deals": 50,
+     "file": "/home/lostcase/personal_projects/balatro_rl/jobs/shop25/from_mac/B08_mac_964350/results.json.gz",
+     "platform": "mac",
+     "seconds": 4938.939814957557
+    },
+    {
+     "deals": 10,
+     "file": "/home/lostcase/personal_projects/balatro_rl/jobs/shop25/from_mac/B09_mac_964400/results.json.gz",
+     "platform": "mac",
+     "seconds": 1095.1134529588744
+    },
+    {
+     "deals": 10,
+     "file": "/home/lostcase/personal_projects/balatro_rl/jobs/shop25/from_mac/B10_mac_964410/results.json.gz",
+     "platform": "mac",
+     "seconds": 1342.9621864587534
+    },
+    {
+     "deals": 80,
+     "file": "/home/lostcase/personal_projects/balatro_rl/jobs/shop25/from_mac/B11_mac_964420/results.json.gz",
+     "platform": "mac",
+     "seconds": 7993.8459014992695
+    },
+    {
+     "deals": 50,
+     "file": "/home/lostcase/personal_projects/balatro_rl/jobs/shop25/from_mac/B12_mac_964500/results.json.gz",
+     "platform": "mac",
+     "seconds": 32407.410163750406
+    },
+    {
+     "deals": 50,
+     "file": "/home/lostcase/personal_projects/balatro_rl/jobs/shop25/from_mac/B13_mac_964550/results.json.gz",
+     "platform": "mac",
+     "seconds": 5480.528171917191
+    },
+    {
+     "deals": 50,
+     "file": "/home/lostcase/personal_projects/balatro_rl/jobs/shop25/from_mac/B14_mac_964600/results.json.gz",
+     "platform": "mac",
+     "seconds": 6614.717992457794
+    },
+    {
+     "deals": 50,
+     "file": "/home/lostcase/personal_projects/balatro_rl/jobs/shop25/from_mac/B15_mac_964650/results.json.gz",
+     "platform": "mac",
+     "seconds": 5218.624742833665
+    },
+    {
+     "deals": 50,
+     "file": "/home/lostcase/personal_projects/balatro_rl/jobs/shop25/from_mac/B16_mac_964700/results.json.gz",
+     "platform": "mac",
+     "seconds": 4995.798232499277
+    },
+    {
+     "deals": 50,
+     "file": "/home/lostcase/personal_projects/balatro_rl/jobs/shop25/from_mac/B17_mac_964750/results.json.gz",
+     "platform": "mac",
+     "seconds": 4804.913181292126
+    },
+    {
+     "deals": 50,
+     "file": "/home/lostcase/personal_projects/balatro_rl/jobs/shop25/from_mac/B18_mac_964800/results.json.gz",
+     "platform": "mac",
+     "seconds": 7254.224888915429
+    },
+    {
+     "deals": 50,
+     "file": "/home/lostcase/personal_projects/balatro_rl/jobs/shop25/from_mac/B19_mac_964850/results.json.gz",
+     "platform": "mac",
+     "seconds": 6108.271897667786
+    },
+    {
+     "deals": 50,
+     "file": "/home/lostcase/personal_projects/balatro_rl/jobs/shop25/from_mac/B20_mac_964900/results.json.gz",
+     "platform": "mac",
+     "seconds": 5139.289351873798
+    },
+    {
+     "deals": 50,
+     "file": "/home/lostcase/personal_projects/balatro_rl/jobs/shop25/from_mac/B21_mac_964950/results.json.gz",
+     "platform": "mac",
+     "seconds": 6223.015686207684
+    },
+    {
+     "deals": 50,
+     "file": "/home/lostcase/personal_projects/balatro_rl/jobs/shop25/from_mac/B22_mac_965000/results.json.gz",
+     "platform": "mac",
+     "seconds": 6283.549327959074
+    },
+    {
+     "deals": 50,
+     "file": "/home/lostcase/personal_projects/balatro_rl/jobs/shop25/out/B23_linux_965050/results.json.gz",
+     "platform": "linux",
+     "seconds": 14900.654954894067
+    },
+    {
+     "deals": 50,
+     "file": "/home/lostcase/personal_projects/balatro_rl/jobs/shop25/out/B24_linux_965100/results.json.gz",
+     "platform": "linux",
+     "seconds": 16133.969788585993
+    },
+    {
+     "deals": 50,
+     "file": "/home/lostcase/personal_projects/balatro_rl/jobs/shop25/out/B25_linux2_965150/results.json.gz",
+     "platform": "linux",
+     "seconds": 11292.51423700602
+    },
+    {
+     "deals": 50,
+     "file": "/home/lostcase/personal_projects/balatro_rl/jobs/shop25/out/B26_linux_965200/results.json.gz",
+     "platform": "linux",
+     "seconds": 14553.746477170003
+    }
+   ],
+   "seconds": 198581.83953748454
+  },
+  "shop13c_s2+ov2+shopLH2RRAOa4": {
+   "agent": "shop13c_s2+ov2",
+   "arm": "LH2RRAOa4",
+   "copy": 2,
+   "failures": {
+    "exits": [],
+    "loophole": [],
+    "pins": [],
+    "validity": []
+   },
+   "games": 1250,
+   "identity_sha256": "5f996222ca55aa5f30a96d9e1b159d6bfe7aa2f484c9805437dcb747f3c3f7b4",
+   "parts": [
+    {
+     "deals": 50,
+     "file": "/home/lostcase/personal_projects/balatro_rl/jobs/shop25/from_mac/B01_mac_964000/results.json.gz",
+     "platform": "mac",
+     "seconds": 5015.131035620812
+    },
+    {
+     "deals": 50,
+     "file": "/home/lostcase/personal_projects/balatro_rl/jobs/shop25/from_mac/B02_mac_964050/results.json.gz",
+     "platform": "mac",
+     "seconds": 5281.949160583317
+    },
+    {
+     "deals": 50,
+     "file": "/home/lostcase/personal_projects/balatro_rl/jobs/shop25/from_mac/B03_mac_964100/results.json.gz",
+     "platform": "mac",
+     "seconds": 4599.858218291076
+    },
+    {
+     "deals": 50,
+     "file": "/home/lostcase/personal_projects/balatro_rl/jobs/shop25/from_mac/B04_mac_964150/results.json.gz",
+     "platform": "mac",
+     "seconds": 4891.64894554182
+    },
+    {
+     "deals": 50,
+     "file": "/home/lostcase/personal_projects/balatro_rl/jobs/shop25/from_mac/B05_mac_964200/results.json.gz",
+     "platform": "mac",
+     "seconds": 5510.506655831821
+    },
+    {
+     "deals": 50,
+     "file": "/home/lostcase/personal_projects/balatro_rl/jobs/shop25/from_mac/B06_mac_964250/results.json.gz",
+     "platform": "mac",
+     "seconds": 5870.459317457629
+    },
+    {
+     "deals": 50,
+     "file": "/home/lostcase/personal_projects/balatro_rl/jobs/shop25/from_mac/B07_mac_964300/results.json.gz",
+     "platform": "mac",
+     "seconds": 5243.922382333782
+    },
+    {
+     "deals": 50,
+     "file": "/home/lostcase/personal_projects/balatro_rl/jobs/shop25/from_mac/B08_mac_964350/results.json.gz",
+     "platform": "mac",
+     "seconds": 5345.959418085404
+    },
+    {
+     "deals": 10,
+     "file": "/home/lostcase/personal_projects/balatro_rl/jobs/shop25/from_mac/B09_mac_964400/results.json.gz",
+     "platform": "mac",
+     "seconds": 1041.1840861658566
+    },
+    {
+     "deals": 10,
+     "file": "/home/lostcase/personal_projects/balatro_rl/jobs/shop25/from_mac/B10_mac_964410/results.json.gz",
+     "platform": "mac",
+     "seconds": 1504.535705999937
+    },
+    {
+     "deals": 80,
+     "file": "/home/lostcase/personal_projects/balatro_rl/jobs/shop25/from_mac/B11_mac_964420/results.json.gz",
+     "platform": "mac",
+     "seconds": 36864.02520429203
+    },
+    {
+     "deals": 50,
+     "file": "/home/lostcase/personal_projects/balatro_rl/jobs/shop25/from_mac/B12_mac_964500/results.json.gz",
+     "platform": "mac",
+     "seconds": 53691.96043220931
+    },
+    {
+     "deals": 50,
+     "file": "/home/lostcase/personal_projects/balatro_rl/jobs/shop25/from_mac/B13_mac_964550/results.json.gz",
+     "platform": "mac",
+     "seconds": 5425.7910279603675
+    },
+    {
+     "deals": 50,
+     "file": "/home/lostcase/personal_projects/balatro_rl/jobs/shop25/from_mac/B14_mac_964600/results.json.gz",
+     "platform": "mac",
+     "seconds": 6278.96711499989
+    },
+    {
+     "deals": 50,
+     "file": "/home/lostcase/personal_projects/balatro_rl/jobs/shop25/from_mac/B15_mac_964650/results.json.gz",
+     "platform": "mac",
+     "seconds": 4564.623596667312
+    },
+    {
+     "deals": 50,
+     "file": "/home/lostcase/personal_projects/balatro_rl/jobs/shop25/from_mac/B16_mac_964700/results.json.gz",
+     "platform": "mac",
+     "seconds": 5171.898972166935
+    },
+    {
+     "deals": 50,
+     "file": "/home/lostcase/personal_projects/balatro_rl/jobs/shop25/from_mac/B17_mac_964750/results.json.gz",
+     "platform": "mac",
+     "seconds": 4341.239214624977
+    },
+    {
+     "deals": 50,
+     "file": "/home/lostcase/personal_projects/balatro_rl/jobs/shop25/from_mac/B18_mac_964800/results.json.gz",
+     "platform": "mac",
+     "seconds": 6623.66625733464
+    },
+    {
+     "deals": 50,
+     "file": "/home/lostcase/personal_projects/balatro_rl/jobs/shop25/from_mac/B19_mac_964850/results.json.gz",
+     "platform": "mac",
+     "seconds": 6796.527188624954
+    },
+    {
+     "deals": 50,
+     "file": "/home/lostcase/personal_projects/balatro_rl/jobs/shop25/from_mac/B20_mac_964900/results.json.gz",
+     "platform": "mac",
+     "seconds": 5834.379538041772
+    },
+    {
+     "deals": 50,
+     "file": "/home/lostcase/personal_projects/balatro_rl/jobs/shop25/from_mac/B21_mac_964950/results.json.gz",
+     "platform": "mac",
+     "seconds": 6008.975959873991
+    },
+    {
+     "deals": 50,
+     "file": "/home/lostcase/personal_projects/balatro_rl/jobs/shop25/from_mac/B22_mac_965000/results.json.gz",
+     "platform": "mac",
+     "seconds": 5828.920969998697
+    },
+    {
+     "deals": 50,
+     "file": "/home/lostcase/personal_projects/balatro_rl/jobs/shop25/out/B23_linux_965050/results.json.gz",
+     "platform": "linux",
+     "seconds": 13867.011519915075
+    },
+    {
+     "deals": 50,
+     "file": "/home/lostcase/personal_projects/balatro_rl/jobs/shop25/out/B24_linux_965100/results.json.gz",
+     "platform": "linux",
+     "seconds": 14526.458778436005
+    },
+    {
+     "deals": 50,
+     "file": "/home/lostcase/personal_projects/balatro_rl/jobs/shop25/out/B25_linux2_965150/results.json.gz",
+     "platform": "linux",
+     "seconds": 12048.630167381954
+    },
+    {
+     "deals": 50,
+     "file": "/home/lostcase/personal_projects/balatro_rl/jobs/shop25/out/B26_linux_965200/results.json.gz",
+     "platform": "linux",
+     "seconds": 14384.076251918945
+    }
+   ],
+   "seconds": 246562.3071203583
+  },
+  "shop13c_s3+ov2+shopLH2RAOa4": {
+   "agent": "shop13c_s3+ov2",
+   "arm": "LH2RAOa4",
+   "copy": 3,
+   "failures": {
+    "exits": [],
+    "loophole": [],
+    "pins": [],
+    "validity": []
+   },
+   "games": 1250,
+   "identity_sha256": "cac8e056d9028e6ac11edc4c93d71fb3bbea4b8ab127dd5ceba1381ea83237c8",
+   "parts": [
+    {
+     "deals": 50,
+     "file": "/home/lostcase/personal_projects/balatro_rl/jobs/shop25/from_mac/B01_mac_964000/results.json.gz",
+     "platform": "mac",
+     "seconds": 4563.901247083442
+    },
+    {
+     "deals": 50,
+     "file": "/home/lostcase/personal_projects/balatro_rl/jobs/shop25/from_mac/B02_mac_964050/results.json.gz",
+     "platform": "mac",
+     "seconds": 4201.927590168314
+    },
+    {
+     "deals": 50,
+     "file": "/home/lostcase/personal_projects/balatro_rl/jobs/shop25/from_mac/B03_mac_964100/results.json.gz",
+     "platform": "mac",
+     "seconds": 5009.779232417699
+    },
+    {
+     "deals": 50,
+     "file": "/home/lostcase/personal_projects/balatro_rl/jobs/shop25/from_mac/B04_mac_964150/results.json.gz",
+     "platform": "mac",
+     "seconds": 4606.504961791914
+    },
+    {
+     "deals": 50,
+     "file": "/home/lostcase/personal_projects/balatro_rl/jobs/shop25/from_mac/B05_mac_964200/results.json.gz",
+     "platform": "mac",
+     "seconds": 4452.385530874366
+    },
+    {
+     "deals": 50,
+     "file": "/home/lostcase/personal_projects/balatro_rl/jobs/shop25/from_mac/B06_mac_964250/results.json.gz",
+     "platform": "mac",
+     "seconds": 5438.975467458367
+    },
+    {
+     "deals": 50,
+     "file": "/home/lostcase/personal_projects/balatro_rl/jobs/shop25/from_mac/B07_mac_964300/results.json.gz",
+     "platform": "mac",
+     "seconds": 5269.283833335619
+    },
+    {
+     "deals": 50,
+     "file": "/home/lostcase/personal_projects/balatro_rl/jobs/shop25/from_mac/B08_mac_964350/results.json.gz",
+     "platform": "mac",
+     "seconds": 5008.015705375234
+    },
+    {
+     "deals": 10,
+     "file": "/home/lostcase/personal_projects/balatro_rl/jobs/shop25/from_mac/B09_mac_964400/results.json.gz",
+     "platform": "mac",
+     "seconds": 807.1965063340031
+    },
+    {
+     "deals": 10,
+     "file": "/home/lostcase/personal_projects/balatro_rl/jobs/shop25/from_mac/B10_mac_964410/results.json.gz",
+     "platform": "mac",
+     "seconds": 1253.2992939995602
+    },
+    {
+     "deals": 80,
+     "file": "/home/lostcase/personal_projects/balatro_rl/jobs/shop25/from_mac/B11_mac_964420/results.json.gz",
+     "platform": "mac",
+     "seconds": 111532.70278241695
+    },
+    {
+     "deals": 50,
+     "file": "/home/lostcase/personal_projects/balatro_rl/jobs/shop25/from_mac/B12_mac_964500/results.json.gz",
+     "platform": "mac",
+     "seconds": 5742.2632160822395
+    },
+    {
+     "deals": 50,
+     "file": "/home/lostcase/personal_projects/balatro_rl/jobs/shop25/from_mac/B13_mac_964550/results.json.gz",
+     "platform": "mac",
+     "seconds": 5631.044887875672
+    },
+    {
+     "deals": 50,
+     "file": "/home/lostcase/personal_projects/balatro_rl/jobs/shop25/from_mac/B14_mac_964600/results.json.gz",
+     "platform": "mac",
+     "seconds": 5720.574661376886
+    },
+    {
+     "deals": 50,
+     "file": "/home/lostcase/personal_projects/balatro_rl/jobs/shop25/from_mac/B15_mac_964650/results.json.gz",
+     "platform": "mac",
+     "seconds": 4326.795152083039
+    },
+    {
+     "deals": 50,
+     "file": "/home/lostcase/personal_projects/balatro_rl/jobs/shop25/from_mac/B16_mac_964700/results.json.gz",
+     "platform": "mac",
+     "seconds": 4237.497375707142
+    },
+    {
+     "deals": 50,
+     "file": "/home/lostcase/personal_projects/balatro_rl/jobs/shop25/from_mac/B17_mac_964750/results.json.gz",
+     "platform": "mac",
+     "seconds": 5265.7851063758135
+    },
+    {
+     "deals": 50,
+     "file": "/home/lostcase/personal_projects/balatro_rl/jobs/shop25/from_mac/B18_mac_964800/results.json.gz",
+     "platform": "mac",
+     "seconds": 6920.410605082987
+    },
+    {
+     "deals": 50,
+     "file": "/home/lostcase/personal_projects/balatro_rl/jobs/shop25/from_mac/B19_mac_964850/results.json.gz",
+     "platform": "mac",
+     "seconds": 6027.520558791701
+    },
+    {
+     "deals": 50,
+     "file": "/home/lostcase/personal_projects/balatro_rl/jobs/shop25/from_mac/B20_mac_964900/results.json.gz",
+     "platform": "mac",
+     "seconds": 5395.585690666921
+    },
+    {
+     "deals": 50,
+     "file": "/home/lostcase/personal_projects/balatro_rl/jobs/shop25/from_mac/B21_mac_964950/results.json.gz",
+     "platform": "mac",
+     "seconds": 4607.033437917242
+    },
+    {
+     "deals": 50,
+     "file": "/home/lostcase/personal_projects/balatro_rl/jobs/shop25/from_mac/B22_mac_965000/results.json.gz",
+     "platform": "mac",
+     "seconds": 5365.234047668055
+    },
+    {
+     "deals": 50,
+     "file": "/home/lostcase/personal_projects/balatro_rl/jobs/shop25/out/B23_linux_965050/results.json.gz",
+     "platform": "linux",
+     "seconds": 13972.324846505973
+    },
+    {
+     "deals": 50,
+     "file": "/home/lostcase/personal_projects/balatro_rl/jobs/shop25/out/B24_linux_965100/results.json.gz",
+     "platform": "linux",
+     "seconds": 13578.175579739036
+    },
+    {
+     "deals": 50,
+     "file": "/home/lostcase/personal_projects/balatro_rl/jobs/shop25/out/B25_linux2_965150/results.json.gz",
+     "platform": "linux",
+     "seconds": 12197.761303119943
+    },
+    {
+     "deals": 50,
+     "file": "/home/lostcase/personal_projects/balatro_rl/jobs/shop25/out/B26_linux_965200/results.json.gz",
+     "platform": "linux",
+     "seconds": 15559.125153197994
+    }
+   ],
+   "seconds": 266691.1037734461
+  },
+  "shop13c_s3+ov2+shopLH2RRAOa4": {
+   "agent": "shop13c_s3+ov2",
+   "arm": "LH2RRAOa4",
+   "copy": 3,
+   "failures": {
+    "exits": [],
+    "loophole": [],
+    "pins": [],
+    "validity": []
+   },
+   "games": 1250,
+   "identity_sha256": "d5c7cd053defd7ce583d917744f309adbd826dfaa7a75ab61187604a1ff6e6e1",
+   "parts": [
+    {
+     "deals": 50,
+     "file": "/home/lostcase/personal_projects/balatro_rl/jobs/shop25/from_mac/B01_mac_964000/results.json.gz",
+     "platform": "mac",
+     "seconds": 3872.6509526672307
+    },
+    {
+     "deals": 50,
+     "file": "/home/lostcase/personal_projects/balatro_rl/jobs/shop25/from_mac/B02_mac_964050/results.json.gz",
+     "platform": "mac",
+     "seconds": 3922.348112792708
+    },
+    {
+     "deals": 50,
+     "file": "/home/lostcase/personal_projects/balatro_rl/jobs/shop25/from_mac/B03_mac_964100/results.json.gz",
+     "platform": "mac",
+     "seconds": 4441.772263665684
+    },
+    {
+     "deals": 50,
+     "file": "/home/lostcase/personal_projects/balatro_rl/jobs/shop25/from_mac/B04_mac_964150/results.json.gz",
+     "platform": "mac",
+     "seconds": 3761.3914997912943
+    },
+    {
+     "deals": 50,
+     "file": "/home/lostcase/personal_projects/balatro_rl/jobs/shop25/from_mac/B05_mac_964200/results.json.gz",
+     "platform": "mac",
+     "seconds": 3931.6681597935967
+    },
+    {
+     "deals": 50,
+     "file": "/home/lostcase/personal_projects/balatro_rl/jobs/shop25/from_mac/B06_mac_964250/results.json.gz",
+     "platform": "mac",
+     "seconds": 5089.715833207127
+    },
+    {
+     "deals": 50,
+     "file": "/home/lostcase/personal_projects/balatro_rl/jobs/shop25/from_mac/B07_mac_964300/results.json.gz",
+     "platform": "mac",
+     "seconds": 4964.000114749884
+    },
+    {
+     "deals": 50,
+     "file": "/home/lostcase/personal_projects/balatro_rl/jobs/shop25/from_mac/B08_mac_964350/results.json.gz",
+     "platform": "mac",
+     "seconds": 4364.220179084456
+    },
+    {
+     "deals": 10,
+     "file": "/home/lostcase/personal_projects/balatro_rl/jobs/shop25/from_mac/B09_mac_964400/results.json.gz",
+     "platform": "mac",
+     "seconds": 684.5662508762907
+    },
+    {
+     "deals": 10,
+     "file": "/home/lostcase/personal_projects/balatro_rl/jobs/shop25/from_mac/B10_mac_964410/results.json.gz",
+     "platform": "mac",
+     "seconds": 1084.8016545402352
+    },
+    {
+     "deals": 80,
+     "file": "/home/lostcase/personal_projects/balatro_rl/jobs/shop25/from_mac/B11_mac_964420/results.json.gz",
+     "platform": "mac",
+     "seconds": 54440.387233459856
+    },
+    {
+     "deals": 50,
+     "file": "/home/lostcase/personal_projects/balatro_rl/jobs/shop25/from_mac/B12_mac_964500/results.json.gz",
+     "platform": "mac",
+     "seconds": 5617.641137541505
+    },
+    {
+     "deals": 50,
+     "file": "/home/lostcase/personal_projects/balatro_rl/jobs/shop25/from_mac/B13_mac_964550/results.json.gz",
+     "platform": "mac",
+     "seconds": 4973.1777001651935
+    },
+    {
+     "deals": 50,
+     "file": "/home/lostcase/personal_projects/balatro_rl/jobs/shop25/from_mac/B14_mac_964600/results.json.gz",
+     "platform": "mac",
+     "seconds": 5163.419909040909
+    },
+    {
+     "deals": 50,
+     "file": "/home/lostcase/personal_projects/balatro_rl/jobs/shop25/from_mac/B15_mac_964650/results.json.gz",
+     "platform": "mac",
+     "seconds": 3745.7914090841077
+    },
+    {
+     "deals": 50,
+     "file": "/home/lostcase/personal_projects/balatro_rl/jobs/shop25/from_mac/B16_mac_964700/results.json.gz",
+     "platform": "mac",
+     "seconds": 3562.755280040903
+    },
+    {
+     "deals": 50,
+     "file": "/home/lostcase/personal_projects/balatro_rl/jobs/shop25/from_mac/B17_mac_964750/results.json.gz",
+     "platform": "mac",
+     "seconds": 4586.255248625996
+    },
+    {
+     "deals": 50,
+     "file": "/home/lostcase/personal_projects/balatro_rl/jobs/shop25/from_mac/B18_mac_964800/results.json.gz",
+     "platform": "mac",
+     "seconds": 5735.65444216691
+    },
+    {
+     "deals": 50,
+     "file": "/home/lostcase/personal_projects/balatro_rl/jobs/shop25/from_mac/B19_mac_964850/results.json.gz",
+     "platform": "mac",
+     "seconds": 4644.3578159571625
+    },
+    {
+     "deals": 50,
+     "file": "/home/lostcase/personal_projects/balatro_rl/jobs/shop25/from_mac/B20_mac_964900/results.json.gz",
+     "platform": "mac",
+     "seconds": 4921.096851416631
+    },
+    {
+     "deals": 50,
+     "file": "/home/lostcase/personal_projects/balatro_rl/jobs/shop25/from_mac/B21_mac_964950/results.json.gz",
+     "platform": "mac",
+     "seconds": 5325.767543167807
+    },
+    {
+     "deals": 50,
+     "file": "/home/lostcase/personal_projects/balatro_rl/jobs/shop25/from_mac/B22_mac_965000/results.json.gz",
+     "platform": "mac",
+     "seconds": 4495.042371376883
+    },
+    {
+     "deals": 50,
+     "file": "/home/lostcase/personal_projects/balatro_rl/jobs/shop25/out/B23_linux_965050/results.json.gz",
+     "platform": "linux",
+     "seconds": 14048.016145627043
+    },
+    {
+     "deals": 50,
+     "file": "/home/lostcase/personal_projects/balatro_rl/jobs/shop25/out/B24_linux_965100/results.json.gz",
+     "platform": "linux",
+     "seconds": 11602.352107041981
+    },
+    {
+     "deals": 50,
+     "file": "/home/lostcase/personal_projects/balatro_rl/jobs/shop25/out/B25_linux2_965150/results.json.gz",
+     "platform": "linux",
+     "seconds": 10976.467703074013
+    },
+    {
+     "deals": 50,
+     "file": "/home/lostcase/personal_projects/balatro_rl/jobs/shop25/out/B26_linux_965200/results.json.gz",
+     "platform": "linux",
+     "seconds": 13496.155090189015
+    }
+   ],
+   "seconds": 193451.47300914442
+  }
+ },
+ "copies": [
+  1,
+  2,
+  3
+ ],
+ "council_confirmed": "A1 amendment row 2026-11-19",
+ "exits": {
+  "shop13c_s1+ov2+shopLH2RAOa4": {
+   "exits": 8139,
+   "failures": 0,
+   "firings": 8139
+  },
+  "shop13c_s1+ov2+shopLH2RRAOa4": {
+   "exits": 8536,
+   "failures": 0,
+   "firings": 8536
+  },
+  "shop13c_s2+ov2+shopLH2RAOa4": {
+   "exits": 8315,
+   "failures": 0,
+   "firings": 8315
+  },
+  "shop13c_s2+ov2+shopLH2RRAOa4": {
+   "exits": 8548,
+   "failures": 0,
+   "firings": 8548
+  },
+  "shop13c_s3+ov2+shopLH2RAOa4": {
+   "exits": 8010,
+   "failures": 0,
+   "firings": 8010
+  },
+  "shop13c_s3+ov2+shopLH2RRAOa4": {
+   "exits": 8211,
+   "failures": 0,
+   "firings": 8211
+  }
+ },
+ "expected": {
+  "notes/decisions/rust_port/round25/stageA/E25B.json": "b12ff00d98296469c5cb95798c932183c0fbb242f7937b1e0e169a1e647dd908"
+ },
+ "firing_match": {
+  "1": {
+   "compared": 2554,
+   "failures": 0
+  },
+  "2": {
+   "compared": 2850,
+   "failures": 0
+  },
+  "3": {
+   "compared": 3396,
+   "failures": 0
+  }
+ },
+ "gate_failures": {
+  "exits": [],
+  "firing_match": [],
+  "loophole": [],
+  "pins": [],
+  "prefix": [],
+  "validity": []
+ },
+ "gates": {
+  "exits": true,
+  "firing_match": true,
+  "loophole": true,
+  "pins": true,
+  "prefix": true,
+  "validity": true
+ },
+ "manifest": {
+  "notes/decisions/rust_port/round25/chunks.tsv": "7b55b9f79fad0522a5b0a03834c39366ddf3dfbaaf83236586c230ebb6a4c8f2"
+ },
+ "platforms": [
+  "linux",
+  "mac"
+ ],
+ "prefix": {
+  "1": {
+   "deals": 1250,
+   "failures": 0,
+   "no_reroll": 271,
+   "with_reroll": 979
+  },
+  "2": {
+   "deals": 1250,
+   "failures": 0,
+   "no_reroll": 297,
+   "with_reroll": 953
+  },
+  "3": {
+   "deals": 1250,
+   "failures": 0,
+   "no_reroll": 404,
+   "with_reroll": 846
+  }
+ },
+ "results": [
+  {
+   "path": "/home/lostcase/personal_projects/balatro_rl/jobs/shop25/from_mac/B01_mac_964000/results.json.gz",
+   "sha256": "2b19c6ec6f33e21d716104da3f8a328626d69ebbd4d9679df8746808091d5424"
+  },
+  {
+   "path": "/home/lostcase/personal_projects/balatro_rl/jobs/shop25/from_mac/B02_mac_964050/results.json.gz",
+   "sha256": "d6e01bcbcb06e065166426d14c255eccf0b628ed45ac71d4cfb0ff515eda22bf"
+  },
+  {
+   "path": "/home/lostcase/personal_projects/balatro_rl/jobs/shop25/from_mac/B03_mac_964100/results.json.gz",
+   "sha256": "5c578ce385f743069032ab036b55ee9905e759e081c90dde2c2baab0183266e2"
+  },
+  {
+   "path": "/home/lostcase/personal_projects/balatro_rl/jobs/shop25/from_mac/B04_mac_964150/results.json.gz",
+   "sha256": "6083f673cba8d9d5588c8a1721f058ea4520d31c4ae200604e9877b365f29bce"
+  },
+  {
+   "path": "/home/lostcase/personal_projects/balatro_rl/jobs/shop25/from_mac/B05_mac_964200/results.json.gz",
+   "sha256": "0d9309a777a8470c2b07b8dfba77d54fdf96a700113fae33919990f9feee3786"
+  },
+  {
+   "path": "/home/lostcase/personal_projects/balatro_rl/jobs/shop25/from_mac/B06_mac_964250/results.json.gz",
+   "sha256": "f4597dd00bf5035896d892fab2499a95832ae64f2fb2180ee2da577a38d4dc68"
+  },
+  {
+   "path": "/home/lostcase/personal_projects/balatro_rl/jobs/shop25/from_mac/B07_mac_964300/results.json.gz",
+   "sha256": "36bb3eb21aabaa2c6722fba0ce50dd4c9c9cfc418765f26c081ab7f27c5aa9e6"
+  },
+  {
+   "path": "/home/lostcase/personal_projects/balatro_rl/jobs/shop25/from_mac/B08_mac_964350/results.json.gz",
+   "sha256": "d71f03114c29957bee263b0d457aca462e811225b53d7e5c61c2fc1300a39ed3"
+  },
+  {
+   "path": "/home/lostcase/personal_projects/balatro_rl/jobs/shop25/from_mac/B09_mac_964400/results.json.gz",
+   "sha256": "41203e55902afa95656ecd1e67607a010c0e5623b17fd4a42136db512fae06e8"
+  },
+  {
+   "path": "/home/lostcase/personal_projects/balatro_rl/jobs/shop25/from_mac/B10_mac_964410/results.json.gz",
+   "sha256": "c2592b215e8331b8763679e8572063067ffd08109b38023863ac3fcb2ab52c69"
+  },
+  {
+   "path": "/home/lostcase/personal_projects/balatro_rl/jobs/shop25/from_mac/B11_mac_964420/results.json.gz",
+   "sha256": "855b5cd049535aab5fb823c1a44eec47eeb81d2502ae170472096e337fbe85fa"
+  },
+  {
+   "path": "/home/lostcase/personal_projects/balatro_rl/jobs/shop25/from_mac/B12_mac_964500/results.json.gz",
+   "sha256": "cf3effe67967a68993e8a095532867ff3e9e441dcf0c1ff43a7d3f9fc15d8f00"
+  },
+  {
+   "path": "/home/lostcase/personal_projects/balatro_rl/jobs/shop25/from_mac/B13_mac_964550/results.json.gz",
+   "sha256": "f05379eb565083e1f15324ab7c89cf8195870c7455a5ef40404d5667edeeea98"
+  },
+  {
+   "path": "/home/lostcase/personal_projects/balatro_rl/jobs/shop25/from_mac/B14_mac_964600/results.json.gz",
+   "sha256": "d3ae43933e47255eefce9432b3ed9a31bd3b0b27768baf0cb5a1ceedeb84c57a"
+  },
+  {
+   "path": "/home/lostcase/personal_projects/balatro_rl/jobs/shop25/from_mac/B15_mac_964650/results.json.gz",
+   "sha256": "3a84e1cd9599fd31f668291ab5a6cc034cc8e8fed321620d4281031a7c70a9b9"
+  },
+  {
+   "path": "/home/lostcase/personal_projects/balatro_rl/jobs/shop25/from_mac/B16_mac_964700/results.json.gz",
+   "sha256": "55561e21a9617c0680f739089476dbf9b012d938bec798b6ac883a52c9ef86f3"
+  },
+  {
+   "path": "/home/lostcase/personal_projects/balatro_rl/jobs/shop25/from_mac/B17_mac_964750/results.json.gz",
+   "sha256": "99d8f3167446039b7e1670a81536fccad3dabe68a7ad37b8b62b3a790429952f"
+  },
+  {
+   "path": "/home/lostcase/personal_projects/balatro_rl/jobs/shop25/from_mac/B18_mac_964800/results.json.gz",
+   "sha256": "39a8a6909a0723ed3e9b635259dc4afc1bdee3f1fbbe03b9cea9e56d81b2e706"
+  },
+  {
+   "path": "/home/lostcase/personal_projects/balatro_rl/jobs/shop25/from_mac/B19_mac_964850/results.json.gz",
+   "sha256": "059321091b232c3f2ee3f554835a19d711ab0ce00dd353a0bf345f67905bd147"
+  },
+  {
+   "path": "/home/lostcase/personal_projects/balatro_rl/jobs/shop25/from_mac/B20_mac_964900/results.json.gz",
+   "sha256": "f605e842f51c66e7b0c41d29d24883228c20dfc650a538f23259cc0d33d0205d"
+  },
+  {
+   "path": "/home/lostcase/personal_projects/balatro_rl/jobs/shop25/from_mac/B21_mac_964950/results.json.gz",
+   "sha256": "d25ef7bede94ab7707aff98b123c5ffb04b2f9d040ea718e693d077246809192"
+  },
+  {
+   "path": "/home/lostcase/personal_projects/balatro_rl/jobs/shop25/from_mac/B22_mac_965000/results.json.gz",
+   "sha256": "9ee92b9af433e87ffff1b5268767afa529b0e20dee96f02f5f81559649c3362f"
+  },
+  {
+   "path": "/home/lostcase/personal_projects/balatro_rl/jobs/shop25/out/B23_linux_965050/results.json.gz",
+   "sha256": "ce9fe951b315582510b5221e7ff4886e77113c8a610d568ebb01e0306afc71b8"
+  },
+  {
+   "path": "/home/lostcase/personal_projects/balatro_rl/jobs/shop25/out/B24_linux_965100/results.json.gz",
+   "sha256": "71ea1d706709dc1203d16a7a935dc66d2841c5a299d5c9f938527ca1872c0482"
+  },
+  {
+   "path": "/home/lostcase/personal_projects/balatro_rl/jobs/shop25/out/B25_linux2_965150/results.json.gz",
+   "sha256": "66e53d97e16cfa9e5fcdde347706b6b14b29e04ecb386b1db08d8d2e22e28e80"
+  },
+  {
+   "path": "/home/lostcase/personal_projects/balatro_rl/jobs/shop25/out/B26_linux_965200/results.json.gz",
+   "sha256": "5184ddfbcc6023aa8a2dec94dfe3f644b442f7a8e2030160f71e8907e6810cbf"
+  }
+ ],
+ "seeds": [
+  964000,
+  965250
+ ],
+ "sizing": {
+  "notes/decisions/rust_port/round25/stageA/sizing.json": "a6a391278f9a66f2096b1b68b136c4665420c5c55ae8667ae8877c2c8c2955ad"
+ },
+ "stage": "B",
+ "status": "PASS",
+ "structure_failures": [],
+ "test_block": false,
+ "tool": "shop25_check validity"
+}
