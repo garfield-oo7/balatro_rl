@@ -53,7 +53,7 @@ SALE_CLASSES = ("S", "D")
 NEXT_ROUND, BUY, SELL_JOKER = rr.NEXT_ROUND, rr.BUY, rr.SELL_JOKER
 FAMILIES = ("AO2", "AO")
 LOG_COLUMNS = ("seed", "lineage", "arm", "step", "visit", "ante", "round", "dollars", "n_jokers", "slots", "outcome",
-               "n_trades", "path", "buy_key", "buy_sid", "buy_slot", "cost", "sell_key", "sell_class", "sell_index",
+               "n_trades", "k_scorer_fail", "rank_order", "path", "buy_key", "buy_sid", "buy_slot", "cost", "sell_key", "sell_class", "sell_index",
                "sell_sid", "sell_value", "dollars_after", "mean_best", "scores", "kk", "seconds", "sale_action",
                "buy_action", "hash_before", "hash_after")
 
@@ -216,22 +216,37 @@ def family_order(post: dict[str, Any], family: str) -> list[dict[str, Any]]:
 def choose(d: dict[str, Any], trades: list[Trade], family: str, scorer: Callable | None = None) -> tuple[Trade | None, dict]:
     """K's choice among feasible trades (module docstring). Returns (trade or None, info)."""
     if len(trades) == 1:
-        return trades[0], {"n_trades": 1}
+        return trades[0], {"n_trades": 1, "k_scorer_fail": 0}
+    means: list[float | None] = [None] * len(trades)
+    orders: list[str] = [""] * len(trades)
     try:
-        if scorer is None:
-            est = rr.Estimator.from_state(d)
-            res = [est.scores_in_order(rr.neutral(t.post), family_order(t.post, family)) for t in trades]
-        else:
-            res = scorer(d, trades)
-        means = [float(np.mean(r)) for r in res]
-        if not all(np.isfinite(means)):
-            raise rr.ScorerFail("non-finite")
-    except Exception as e:                       # noqa: BLE001 (logged)
-        return None, {"n_trades": len(trades), "unsupported": f"{type(e).__name__}: {str(e)[:80]}"}
-    order = sorted(range(len(trades)), key=lambda k: (-means[k], trades[k].sale is not None,
-                                                      -1 if trades[k].sale is None else trades[k].sale, trades[k].slot))
-    b = order[0]
-    return trades[b], {"n_trades": len(trades), "mean_best": means[b], "scores": " ".join(f"{m:.2f}" for m in means)}
+        est = rr.Estimator.from_state(d) if scorer is None else None
+    except Exception as e:                       # noqa: BLE001 (logged): no trade can be scored
+        return None, {"n_trades": len(trades), "k_scorer_fail": len(trades),
+                      "unsupported": f"{type(e).__name__}: {str(e)[:80]}"}
+    for k, t in enumerate(trades):               # a trade that cannot be scored is skipped and counted
+        try:
+            if scorer is None:
+                order = family_order(t.post, family)
+                orders[k] = " ".join(str(int(c["sort_id"])) for c in order)
+                r = est.scores_in_order(rr.neutral(t.post), order)
+            else:
+                r = scorer(d, [t])[0]
+            m = float(np.mean(r))
+            if np.isfinite(m):
+                means[k] = m
+        except Exception:                        # noqa: BLE001
+            pass
+    ok = [k for k in range(len(trades)) if means[k] is not None]
+    info = {"n_trades": len(trades), "k_scorer_fail": len(trades) - len(ok),
+            "scores": " ".join("-" if m is None else f"{m:.2f}" for m in means)}
+    if not ok:
+        info["unsupported"] = "every trade failed scoring"
+        return None, info
+    b = min(ok, key=lambda k: (-means[k], trades[k].sale is not None, -1 if trades[k].sale is None else trades[k].sale,
+                               trades[k].slot))
+    info.update(mean_best=means[b], rank_order=orders[b])
+    return trades[b], info
 
 
 # ------------------------------------------------------------------------------------------------ execution
@@ -246,7 +261,9 @@ class KFiring:
 
 
 def execute(env, rw, rec: KFiring, seed: int, step: int, on_step: Callable | None = None,
-            on_label: Callable | None = None) -> None:
+            on_label: Callable | None = None, obs=None) -> None:
+    """The chosen trade on the live game (module docstring, Execution). `on_label(table, a, obs, mask)` (the label
+    recorder) is called before each K step with the policy observation and the agent's full mask at that state."""
     t = rec.trade
     inner = rw.env._inner                                              # noqa: SLF001
     cap0, sc0, ag0 = inner._max_steps, inner._step_count, rw._agent_steps   # noqa: SLF001
@@ -255,13 +272,15 @@ def execute(env, rw, rec: KFiring, seed: int, step: int, on_step: Callable | Non
     def now():
         return rs3.snapshot_of(rw.cache), rw.action_table, np.asarray(rw.env.action_masks(), dtype=bool)
 
+    cur = {"obs": obs}
+
     def play(snap, table, a: int) -> str:
         if on_label is not None:
-            on_label(table, a)
+            on_label(table, a, cur["obs"], np.asarray(env.action_masks(), dtype=bool))
         if on_step is not None:
             on_step(snap, table[a])
         inner._max_steps += 1                                          # noqa: SLF001 (kept for the game)
-        _, _, term, trunc, info = env.step(a)
+        cur["obs"], _, term, trunc, info = env.step(a)
         assert not (term or trunc), f"K: a rule step ended the episode (seed {seed}, step {step}, {info})"
         h = rw.cache.game.state_hash()
         rec.steps += 1
@@ -302,7 +321,7 @@ def execute(env, rw, rec: KFiring, seed: int, step: int, on_step: Callable | Non
 
 
 def fire(env, rw, seed: int, step: int, visit: int, family: str, facts=None, on_step: Callable | None = None,
-         on_label: Callable | None = None) -> KFiring:
+         on_label: Callable | None = None, obs=None) -> KFiring:
     """K at an eligible exit (the caller checks scope, the greedy NextRound, that K is not spent and `paths(...)
     .eligible`). Chooses (isolation asserted), then executes."""
     import rust_scripted_shop as rss
@@ -329,7 +348,7 @@ def fire(env, rw, seed: int, step: int, visit: int, family: str, facts=None, on_
                    sell_class=rr.CLASS_OF.get(trade.sale_key, "") if trade.sale_key else "",
                    sell_index="" if trade.sale is None else trade.sale, sell_sid=trade.sale_sid or "",
                    sell_value=trade.sale_value)
-        execute(env, rw, rec, seed, step, on_step, on_label)
+        execute(env, rw, rec, seed, step, on_step, on_label, obs)
     row["seconds"] = round(time.perf_counter() - t0, 4)
     return rec
 
@@ -367,11 +386,13 @@ class Tracker:
         self.counts = {k: 0 for k in self.COLUMNS}
         self.log: list[dict] = []
         self.removed: dict | None = None
+        self.trace_last: list = []
 
     def add(self, rec: KFiring) -> None:
         self.spent = True
         self.counts["k_fired"] += 1
         self.counts["k_steps"] += rec.steps
+        self.trace_last = list(rec.trace)
         if rec.outcome == "trade":
             self.counts["k_traded"] += 1
             self.bought, self.bought_key = rec.trade.sid, rec.trade.key

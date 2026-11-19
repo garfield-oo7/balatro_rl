@@ -479,6 +479,7 @@ class Tracker:
 VERSION_2 = 2
 ANTES_2 = (1, 2, 3, 4, 5, 6, 7, 8)
 PROTECTED_CLASSES = ("R", "E", "U", "G")       # replacement_rule.CLASSES: round-position, money, utility, growth
+#                                               (only their COMPAT keys are protected: `protected_keys`)
 Z_2 = 2.33
 #: jackdaw-data generated.rs `blueprint_compat: true` (jackdaw a9604a6; test_shop26 checks it against the source).
 COMPAT = ('j_8_ball', 'j_abstract', 'j_acrobat', 'j_ancient', 'j_arrowhead', 'j_banner', 'j_baron', 'j_baseball',
@@ -506,8 +507,11 @@ AO2_COLUMNS = ("seed", "step", "visit", "ante", "round", "n_jokers", "kind", "ch
 
 
 def protected_keys() -> tuple[str, ...]:
+    """Targets AO2 never moves a copier off: rule R's classes R, E, U and G (round-position, money, utility, growth;
+    their copied effect is outside the neutral first-hand score or grows during the blind), restricted to keys a
+    copier can copy (`COMPAT`; a copier on any other key is idle, so nothing is protected). 54 keys (freeze council r1)."""
     import replacement_rule as rr
-    return tuple(sorted(k for c in PROTECTED_CLASSES for k in rr.CLASSES[c]))
+    return tuple(sorted(k for c in PROTECTED_CLASSES for k in rr.CLASSES[c] if k in COMPAT))
 
 
 def resolve(keys: list[str], pos: int) -> int | None:
@@ -545,7 +549,7 @@ def idle_count(keys: list[str], sids: list[int]) -> int:
 
 def config_v2() -> dict[str, Any]:
     body = {"version": VERSION_2, "antes": list(ANTES_2), "phase": PHASE, "base": "AO VERSION 1 decision (Antes 1-2: "
-            "live order)", "protected_classes": list(PROTECTED_CLASSES),
+            "live order)", "protected_classes": list(PROTECTED_CLASSES), "protected": "classes R/E/U/G keys in COMPAT",
             "protected_sha256": hashlib.sha256(json.dumps(protected_keys()).encode()).hexdigest(),
             "compat_sha256": COMPAT_SHA256, "z": Z_2, "samples": 32,
             "candidates": "baseline, live, AO keys S,P,M,R best per joint assignment (lexicographic, None first)",
@@ -594,12 +598,24 @@ def decide_v2(d: dict[str, Any], scorer=None) -> Decision2:
         row.update(kind="ao", chosen="baseline")
         return Decision2(order=base, kind="ao", row=row)
     key_of = dict(zip(sids, keys))
+    if any(c.get("facing") == "back" for c in jk):     # AO's public-order guard (shop09 blast decision 6)
+        if ante in ANTES:
+            raise AssertionError("AO2: a joker is face down; the rule reads only public order")
+        row.update(kind="copier", chosen="live", unsupported="hidden", sids_base=" ".join(map(str, base)),
+                   sids_chosen=" ".join(map(str, sids)))
+        return Decision2(order=list(sids), kind="copier", row=row)
     prot = set(protected_keys())
     live_a = assignment(keys, sids)
     base_a = assignment([key_of[s] for s in base], base)
+    ao_text = _targets_text([key_of[s] for s in base], base)
     protect_live = any(t is not None and key_of[t] in prot and base_a.get(c) != t for c, t in live_a.items())
-    if protect_live:
-        base, base_a = list(sids), live_a
+    if protect_live:                                   # plan 3.2: AO moves a copier off a protected live target
+        row.update(kind="copier", chosen="live", protect_live=1, sids_base=" ".join(map(str, base)),
+                   targets_live=_targets_text(keys, sids), targets_base=ao_text, sids_chosen=" ".join(map(str, sids)),
+                   targets_chosen=_targets_text(keys, sids),
+                   idle_ao=idle_count([key_of[s] for s in base], base), idle_chosen=idle_count(keys, sids),
+                   seconds=round(time.perf_counter() - t0, 4))
+        return Decision2(order=list(sids), kind="copier", row=row)
     need = {c: t for a in (live_a, base_a) for c, t in a.items() if t is not None and key_of[t] in prot}
     # AO's best order per reachable joint assignment (keys S, P, M, R among the orderings that produce it)
     best: dict[tuple, tuple] = {}
@@ -629,6 +645,11 @@ def decide_v2(d: dict[str, Any], scorer=None) -> Decision2:
                compat_targets=" ".join(sorted({key_of[s] for s in sids if key_of[s] in COMPAT and key_of[s] not in COPIERS})))
     chosen, unsupported = base, ""
     by_sid = {int(c["sort_id"]): c for c in jk}
+    import public_view as pv
+    pool = [c for a in ("deck", "hand", "discard", "play") for c in (d["areas"].get(a) or [])]
+    if any(pv.is_stone(c) for c in pool) and any(k in pv.STONE_SUPPRESS for k in keys):
+        unsupported = "stone"                          # R's Stone gate: the public pool hides a suppressed tally
+        cands = cands[:1]
     res = None
     if len(cands) > 1:
         nd = rr.neutral(d)
@@ -653,20 +674,20 @@ def decide_v2(d: dict[str, Any], scorer=None) -> Decision2:
             if lb > 0:
                 chosen = cands[b]
                 row["chosen"] = "live" if cands[b] == list(sids) else f"candidate_{b}"
-        if scorer is None:                       # logging only: each copier's share of the chosen order's score
+        if scorer is None:                       # logging only: copier ablation score difference (debuffed in place)
             try:
                 order_d = [by_sid[s] for s in chosen]
                 full = float(np.mean(est.scores_in_order(nd, order_d)))
                 contrib = []
                 for c in order_d:
                     if str(c.get("center")) in COPIERS:
-                        rest = [x for x in order_d if x is not c]
-                        contrib.append(f"{c['sort_id']}:{full - float(np.mean(est.scores_in_order(nd, rest))):.3f}")
+                        off = [dict(x, debuff=True) if x is c else x for x in order_d]
+                        contrib.append(f"{c['sort_id']}:{full - float(np.mean(est.scores_in_order(nd, off))):.3f}")
                 row["contrib"] = " ".join(contrib)
             except Exception as e:               # noqa: BLE001
                 row["contrib"] = f"fail:{type(e).__name__}"
     row["chosen"] = row["chosen"] or "baseline"
-    row.update(unsupported=unsupported, sids_chosen=" ".join(map(str, chosen)),
+    row.update(unsupported=unsupported, protect_live=0, sids_chosen=" ".join(map(str, chosen)),
                targets_chosen=_targets_text([key_of[s] for s in chosen], chosen),
                idle_ao=idle_count([key_of[s] for s in ao_sids], ao_sids),
                idle_chosen=idle_count([key_of[s] for s in chosen], chosen), seconds=round(time.perf_counter() - t0, 4))
@@ -682,9 +703,7 @@ def fire_v2(env, rw, seed: int, step: int, visit: int) -> tuple[Firing, Decision
     that `decide_v2` returns kind "copier"; other boards go to `fire`). Plays the swaps; returns AO's record type."""
     import rust_shop_state as rs3
     d = rs3.snapshot_of(rw.cache).d
-    if any(c.get("facing") == "back" for c in (d.get("areas") or {}).get("jokers") or []):
-        raise AssertionError(f"AO2 fire at seed {seed} step {step}: a joker is face down")
-    dec = decide_v2(d)
+    dec = decide_v2(d)                                 # raises on a face-down joker in Antes 3-8, as AO does
     before = [int(c["sort_id"]) for c in d["areas"]["jokers"]]
     perm = perm_to(before, dec.order)
     moves, cur = [], list(before)

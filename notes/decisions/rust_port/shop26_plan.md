@@ -1,4 +1,4 @@
-# shop26 plan v4: the agent learns what copy jokers are worth (order, value, buying) — APPROVED by the owner, 19 Nov 2026 17:30 SGT (all stages; `shop26/owner_questions.md` round 1); not yet frozen
+# shop26 plan v4.1: the agent learns what copy jokers are worth (order, value, buying) — APPROVED by the owner, 19 Nov 2026 17:30 SGT (all stages; `shop26/owner_questions.md` round 1); v4.1 = v4 plus the freeze council's round-1 text (section 13); not yet frozen
 
 Round 26. Draft by the Round 26 planning thread, 19 Nov 2026. v1 (`shop26/plan_v1_superseded.md`) is superseded; v2 and v3
 are this file at commits 1bde6939e and fddec741f.
@@ -131,18 +131,20 @@ At the agent's first greedy shop NextRound of a game with an eligible offer, **o
   Brainstorm only, or both, from the eligible offers. Every eligible game stays in its stratum even if K makes no
   trade. **The Blueprint-only stratum gates C1.** Brainstorm-only, both and pooled are reported separately, with the
   all-scan effect (proven unchanged rows as zero).
-- **K arms:** `KkAO2` and `KfAO2` against `AO2` on its eligible games. If AO is selected instead (3.5), `KkAO` and
-  `KfAO` against `AO` on AO's eligible games. The two variants execute the same index trade before their sale
-  permissions diverge. Each K game must equal its baseline through the pre-trade state (agent-step index,
+- **K arms (freeze council r1, P1):** both reorder baselines run first, then the extension and O2 gates. In production
+  only the selected family's two K variants run: `KkAO2` and `KfAO2` against `AO2` if AO2 passes, otherwise `KkAO` and
+  `KfAO` against `AO`, each on its own baseline's eligible games. The two variants execute the same index trade before
+  their sale permissions diverge. Both families are built and fixture-tested. Each K game must equal its baseline through the pre-trade state (agent-step index,
   observation, mask, table, state hash, table RNG): prefix identity, checked for every game.
 - **Unit and interval:** the eligible game, paired by lineage and deal; a contrast is the mean of paired differences;
   the 95% interval clusters by deal.
 - **One extension, by counts alone:** before any contrast is opened, the two baseline scans' counts decide: the
   reserved block 927000-929999 is added if either family has fewer than 150 Blueprint-only eligible games in total,
   or any lineage has fewer than 40 in its fitting range (3.6).
-- **Sizing tranche:** the first 1,000 deals are run through every arm of the selected family first. They give a
-  planning estimate of the smallest V the block can see (80% power), logged before the rest is read; it changes
-  neither the extension rule nor any gate.
+- **Sizing tranche:** the selected family's K arms play its eligible games of 922000-922999 first. Only a sizing
+  summary is published (counts and the spread of the paired differences, never their mean), with the planning
+  estimate of the smallest V the block can see at 80% power, before the remaining K outcomes are read. It changes
+  neither the extension decision nor any gate.
 
 ### 3.5 Readouts and gates
 - **O2 = AO2 - AO** on games where the AO game held a copier. AO2 replaces AO (in evaluation, training, K's ranking and
@@ -172,8 +174,10 @@ At the agent's first greedy shop NextRound of a game with an eligible offer, **o
   the stack; the bank is hashed.
 - **Split by deal, frozen now:** 922000-925499 and, if the extension is taken, 927000-929999 give fitting labels;
   925500-926999 give probe states, held out from fitting and tuning (probe games do count in the Stage B contrasts
-  and gates). Probe deals are never used for labels, tuning, starts, or the selection of labels,
-  models or arms; all nine C1 copies play them for the counts and the deal variability that section 6 needs.
+  and gates). Probe deals are never used for labels, tuning, starts, or the choice of labels or
+  checkpoints; they are the held-out states the C1 gate is read on. All nine C1 copies play their own lineage's
+  parent-selected subset of the probe block, under the evaluation reorder, for the counts and deal variability of
+  section 6.
 - **Coverage, per lineage, before C1:** at least 40 executed Blueprint trades in the fitting bank, of which at least 20
   full-board sale-and-buy pairs; at least 10 evaluable full-board Blueprint probe paths. Probe labels and trades that
   fail the full-mask checks do not count toward the fitting minimum. Coverage is reported by copier, decision type,
@@ -215,7 +219,11 @@ At the agent's first greedy shop NextRound of a game with an eligible offer, **o
      had a legal cash-funded Blueprint opportunity (a buy before the exit included), and blinds. The number of such
      deals per lineage is printed beside the 20% share; it is expected to be a few dozen, so the share is coarse.
   5. **Training exposure:** sampled copier acquisitions, sales and games holding a copier per 100k steps, from the
-     layer's per-episode `info`, all arms.
+     layer's per-episode `info`, all arms; by arm, lineage and copier, with the absolute count of Blueprint-holding
+     training games over the full budget (the 100-game routing rule below).
+  6. **Blueprint trace** (freeze council r1): in evaluation each Blueprint acquisition is followed by sort id to the
+     next blind entry: how many reach it with a live target, how many are sold first, and how many games end before
+     it.
 - **Gate to C2** (P, O and OT are evaluated with the same reorder; a candidate arm is compared with the P copy of
   the same lineage):
   - (took) at update 195, each candidate copy's median P(K's Blueprint sale, then the Blueprint buy) on the frozen
@@ -223,25 +231,30 @@ At the agent's first greedy shop NextRound of a game with an eligible offer, **o
   - (stayed) at the final checkpoint it is at least 0.01 and at least ten times the matched P copy's value;
   - (games) each candidate lineage acquires more Blueprints (shop buys and pack picks) and reaches more blind entries
     with a live-target Blueprint per 1,000 games than its matched P copy;
-  - (kept) read on **Blueprint alone**, pooled across the candidate copies; Brainstorm is printed beside it and never
-    clears or blocks the line. At least 30 Blueprint acquisitions; at most 25% of them sold within one blind
-    (reference: 50% for rule-bought Blueprints, 10% for R's other buys); and at least half of the blind entries that
-    hold a Blueprint hold it with a live target. With fewer than 30 acquisitions, all nine C1 copies play one more
-    fresh block (973000-973999; decided by that count alone, before any resale share is read), and (games) and
-    (kept) are read on the two blocks together. Games that end before another blind are reported separately;
+  - (kept) read on **Blueprint alone**, within each candidate arm, pooled over its three copies; Brainstorm is printed
+    beside it and never clears or blocks the line. At least 30 Blueprint acquisitions in the arm; at most 25% of them
+    sold within one blind (reference: 50% for rule-bought Blueprints, 10% for R's other buys); and at least half of the
+    blind entries that hold a Blueprint hold it with a live target. **One extra block, one count rule** (freeze council
+    r1, P2): Blueprint acquisitions are counted separately over the three O copies and over the three OT copies on
+    971000-971999. If either count is below 30, all nine copies play the one extra block 973000-973999, decided by
+    those counts alone, before any resale share or other behaviour readout is opened, and (games) and (kept) are read
+    on the two blocks together for both candidate arms and their matched P copies. Games that end before another blind
+    are reported separately;
   - (no collapse) pooled across lineages, mean blinds at most 0.33 below P's.
   The all-sale and direct-buy probes and Brainstorm's numbers are printed beside these. The thresholds screen
   behaviour; the effect on blinds is measured in C2.
-- **Routes.** Missing probe coverage, or fewer than 30 Blueprint acquisitions after the extra block: HOLD for
-  insufficient evidence, no C2; the council reads training exposure first, then names the route (copier-board
-  training starts, stage D). All met: C2 with OT. Any combination not listed here: no C2; the council names the route
-  and reports it to the owner. Acquisitions rise without useful holds: copier-board training starts (stage D). Took but did not
-  stay: under 100 sampled games holding a Blueprint per copy in training the reading is "too little experience"
-  (starts), otherwise the offer-value feature. Did not take: first the implementation and the achieved agreement on
-  the fitting labels; low agreement with a valid implementation is a failure of this recipe to fit the labels; high
-  agreement with a low probe is a failure to generalise (the feature). OT is preferred when it passes; O may advance
-  only if it passes the same gates. O against P and OT against O are reported. "Stayed" means the habit was not
-  unlearned in 500k steps without the teacher; it does not show that the reward reinforced it.
+- **Routes.** An arm with missing probe coverage, or with fewer than 30 Blueprint acquisitions after the allowed
+  extra block, is HOLD for insufficient evidence and cannot advance; the council reads its Blueprint training exposure
+  first, then names the route (copier-board training starts, stage D). OT is preferred when it passes every line; O
+  may advance only if it passes the same lines; either arm's advance is subject to section 6's two screens. All met
+  for the advancing arm: C2. Acquisitions rise without useful holds: copier-board training starts (stage D). Took but
+  did not stay: under 100 sampled games holding a Blueprint per copy in training the reading is "too little
+  experience" (starts), otherwise the offer-value feature. Did not take: first the implementation and the achieved
+  agreement on the fitting labels; low agreement with a valid implementation is a failure of this recipe to fit the
+  labels; high agreement with a low probe is a failure to generalise (the feature). O against P and OT against O are
+  reported. "Stayed" means the habit was not unlearned in 500k steps without the teacher; it does not show that the
+  reward reinforced it. Any combination not listed here: no C2; the council names the route and reports it to the
+  owner.
 
 ## 5. The training reorder layer (to FREEZE)
 - **Native scripted step** `step_one_scripted(i, a)`: the same stack as `step` (observation work, ObsCompat with the
@@ -271,15 +284,17 @@ At the agent's first greedy shop NextRound of a game with an eligible offer, **o
   after Stage B and before any C1 readout is opened (planning value, this thread's own choice: +0.30 blinds per
   parent-selected deal); the design needs a credible path to 80% power at that gain, judged from
   C1's deal variability and a conservative range for training-copy variability (C1 has one copy per cell, so it gives
-  no within-cell variance). The council records both screens, the deal lists, the endpoint, the analysis and the
+  no within-cell variance). **Before any C1 readout the council also freezes the power method** (freeze council r1):
+  the formula, the conservative range for the training-copy sd, how C1's deal variability enters, and how an earlier
+  qualifying cash-funded Blueprint buy counts in the overlap screen. The council records both screens, the deal lists, the endpoint, the analysis and the
   cohort in an amendment before any C2 training or readout.
 - **Cohort:** the passing arm against `P`, 5 copies per lineage per arm, all 30 trained new with prelisted, unused PPO
   and deal seeds, in mixed waves balanced by lineage and machine. C1's copies are not counted.
 - **Primary (the one confirmatory endpoint): B** = the equal-lineage difference in mean blinds on the lineage lists,
   copies as the unit, pooled within-cell variance, 24 residual df, 95% interval. HELPS: lower end above zero. HURTS:
-  upper end below zero **and** the ordinary block's point estimate also below zero (the parent-selected deals tilt
-  slightly against the taught arm, because plain copies stay closer to the parent whose game selected them; the tilt
-  is not measured; this is the ordinary block's one use in a verdict rule, and it can only withhold a HURTS call).
+  upper end below zero **and** the ordinary block's point estimate also below zero (parent selection may favour
+  continuations that stay closer to the parent; its direction and size have not been measured; this is the ordinary
+  block's one use in a verdict rule, and it can only withhold a HURTS call).
   Otherwise inconclusive. A HELPS result supports the recipe on the studied lineages; it does not
   establish an all-games or panel win-rate gain.
 - **If a screen fails,** C2 does not run as a benefit test. An ordinary-deal harm check may run only under an amendment
@@ -407,3 +422,8 @@ text. The fixes are applied in substance, and Fable's (kept) text is reworded (c
 Should-fixes taken: label and probe counts stated; exposure wording; stage D names training starts;
 K's one-step path; joint targets for two copiers; the hypothesis wording; cost re-measured. The facts ledger's deal
 proposal (F6e) is superseded by section 11.
+**Freeze council r1 (v4 -> v4.1, build thread, 19 Nov):** Sol (`advisor/shop26_freeze_sol_r1.md`) P1 section 3.4
+(selected family's K arms only; tranche publishes no mean), P2 section 4 (one count rule for the extra block, per-arm
+(kept), routes, readouts 5-6), S5 section 6 (selection-tilt wording), S6 section 3.6 (probe wording); Opus
+(`advisor/shop26_freeze_opus_r1.md`) SF1 section 6 (power method frozen before C1 readouts), SF2 section 3.6, routes
+order. Stage B pins (Sol B1-B5, Opus FM1-FM4) are in `shop26/stageB_prereg.md`.

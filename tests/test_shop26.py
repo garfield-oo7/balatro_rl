@@ -20,6 +20,9 @@ import rust_shop_state as rs3  # noqa: E402
 
 AGENT = "shop13c_s1+ov2"
 FIXTURE_DEALS = (972010, 972011)
+SEED_972010_4 = 10661780614186550568           # rao.state_seed vectors, computed at the freeze build
+SEED_TRAIN_12 = 730871049691296144
+K_DEALS = {972018: ("sale", "buy"), 972025: ("buy",)}   # deals of the test range with a K-eligible exit (scan)
 
 
 def _model():
@@ -71,6 +74,11 @@ def _with(d, keys, sell_all=True):
 
 
 # ------------------------------------------------------------------------------------------------ the estimator
+def test_state_seed_known_vectors():
+    assert rao.state_seed({"run": {"seed": "972010"}, "game": {"round": 4}}) == SEED_972010_4
+    assert rao.state_seed({"run": {"seed": "TRAIN3x1_17"}, "game": {"round": 12}}) == SEED_TRAIN_12
+
+
 def test_state_seed_is_sha256_of_seed_and_round(exits):
     d = exits[0]["d"]
     key = hashlib.sha256(f"shop26|{d['run']['seed']}|{int(d['game']['round'])}".encode("utf-8")).digest()
@@ -157,9 +165,14 @@ def test_compat_list_matches_engine_source():
     assert hashlib.sha256(json.dumps(compat).encode()).hexdigest() == jor.COMPAT_SHA256
 
 
-def test_protected_keys_are_classes_r_e_u_g():
-    assert len(jor.protected_keys()) == 76
-    assert {"j_acrobat", "j_mail", "j_green_joker", "j_space"} <= set(jor.protected_keys())
+def test_protected_keys_are_copyable_r_e_u_g():
+    import json
+    keys = jor.protected_keys()
+    assert len(keys) == 54 and set(keys) <= set(jor.COMPAT)
+    assert {"j_acrobat", "j_mail", "j_green_joker", "j_space"} <= set(keys)
+    assert not {"j_credit_card", "j_egg", "j_golden"} & set(keys)          # not copyable: a copier there is idle
+    assert hashlib.sha256(json.dumps(list(keys), separators=(",", ":")).encode()).hexdigest() == \
+        "6171e1b46fa70f30188ef777eb002093dd0996521b9252909813324c176a567f"
 
 
 def test_resolver_follows_engine_rule():
@@ -227,6 +240,25 @@ def test_ante1_copier_board_baseline_is_live(exits):
     d["round_resets"] = dict(d["round_resets"], ante=1)
     dec = jor.decide_v2(d)
     assert dec.kind == "copier" and dec.row["sids_base"] == dec.row["sids_live"]
+
+
+def test_protect_live_is_terminal(exits):
+    d = _with(_late(exits), ["j_joker", "j_blueprint", "j_mail"])
+
+    def never(nd, orders):
+        raise AssertionError("protect_live must not score candidates")
+    dec = jor.decide_v2(d, scorer=never)
+    assert dec.row["protect_live"] == 1 and dec.row["chosen"] == "live"
+
+
+def test_face_down_guard(exits):
+    d = _with(_late(exits), ["j_cavendish", "j_blueprint", "j_joker"])
+    d["areas"]["jokers"][2]["facing"] = "back"
+    with pytest.raises(AssertionError):
+        jor.decide_v2(d)                                                 # Antes 3-8: fail closed, as AO
+    d["round_resets"] = dict(d["round_resets"], ante=2)
+    dec = jor.decide_v2(d)
+    assert dec.row["unsupported"] == "hidden" and dec.row["chosen"] == "live"
 
 
 def test_ties_and_failures_keep_the_baseline(exits):
@@ -317,10 +349,17 @@ def test_k_choice_ties_prefer_direct_then_lower_index():
     assert t is trades[1]
     t, _ = kr.choose({}, [trades[0], trades[2]], "AO2", scorer=lambda d, ts: [np.ones(4) for _ in ts])
     assert t is trades[2]
-    t, info = kr.choose({}, trades, "AO2", scorer=lambda d, ts: [np.ones(4) * (k == 0) for k in range(len(ts))])
+    t, info = kr.choose({}, trades, "AO2", scorer=lambda d, ts: [np.ones(4) * (ts[0] is trades[0])])
     assert t is trades[0]
+
+    def part(d, ts):                                                    # trade 1 cannot be scored: skipped, counted
+        if ts[0] is trades[1]:
+            raise ValueError("x")
+        return [np.ones(4) * (2 if ts[0] is trades[2] else 1)]
+    t, info = kr.choose({}, trades, "AO2", scorer=part)
+    assert t is trades[2] and info["k_scorer_fail"] == 1
     t, info = kr.choose({}, trades, "AO2", scorer=lambda d, ts: (_ for _ in ()).throw(ValueError("x")))
-    assert t is None and info["unsupported"].startswith("ValueError")
+    assert t is None and info["k_scorer_fail"] == 3 and info["unsupported"]
 
 
 def test_kk_mask_and_lift():
@@ -335,3 +374,78 @@ def test_kk_mask_and_lift():
     tr = kr.Tracker("Kf")
     tr.bought = 9
     assert tr.restrict(np.array([True, True, True]), table, [7, 9], "shop", 1).tolist() == [True, True, True]
+
+
+# ------------------------------------------------------------------------------------------------ integration
+def _play(model_flags, arm, deal):
+    model, flags = model_flags
+    from evaluate import make_env
+    tr = []
+    ctrl = rss.ShopController(arm)
+    row = rss.play_seed(make_env(**flags), model, ctrl, deal, [], trace=tr)
+    return row, tr
+
+
+def test_scan_equals_plain_ao(model_flags):
+    """The recorder never changes the game: AO26 plays exactly AO's game (every step, action and state hash)."""
+    for deal in (972012, 972013, 972014):
+        a_row, a_tr = _play(model_flags, "AO", deal)
+        s_row, s_tr = _play(model_flags, "AO26", deal)
+        assert a_tr == s_tr and a_row["blinds"] == s_row["blinds"] and a_row["ao_log"] == s_row["ao_log"]
+        assert s_row["engine_steps"] == s_row["agent_steps"] + s_row["rule_swaps"]
+
+
+@pytest.fixture(scope="module")
+def k_games(model_flags):
+    return {(arm, deal): _play(model_flags, arm, deal)[0] for deal in K_DEALS for arm in ("AO2", "KkAO2", "KfAO2")}
+
+
+def _first(row):
+    return next(x for x in row["s26_exits"] if int(x["first_eligible"]) == 1)
+
+
+def test_k_prefix_identity_same_trade_and_accounting(k_games):
+    import shop26_check as c26
+    for deal in K_DEALS:
+        base = k_games[("AO2", deal)]
+        assert base["s26_first_eligible_step"] >= 0 and base["k_fired"] == 0 if "k_fired" in base else True
+        trades = []
+        for arm in ("KkAO2", "KfAO2"):
+            row = k_games[(arm, deal)]
+            assert {f: str(_first(row)[f]) for f in c26.PREFIX} == {f: str(_first(base)[f]) for f in c26.PREFIX}
+            assert row["k_fired"] == 1 and row["k_traded"] == 1 and len(row["k_log"]) == 1
+            k = row["k_log"][0]
+            assert int(k["step"]) == int(_first(row)["step"])
+            trades.append((k["sell_sid"], k["buy_sid"], k["hash_after"]))
+            assert row["engine_steps"] == row["agent_steps"] + row["rule_swaps"] + row["k_rule_steps"]
+            assert int(k["dollars_after"]) == int(k["dollars"]) + int(k["sell_value"] or 0) - int(k["cost"])
+        assert trades[0] == trades[1]
+
+
+def test_k_labels_valid_and_rebuilt(k_games, model_flags):
+    import shop26_stage_b as s26
+    _, flags = model_flags
+    for deal, kinds in K_DEALS.items():
+        row = k_games[("KkAO2", deal)]
+        labs = row["s26_side"]["labels"]
+        assert tuple(lab["kind"] for lab in labs) == kinds and row["k_labels_illegal"] == 0
+        k = row["k_log"][0]
+        for lab in labs:
+            assert lab["pair_valid"] == 1 and lab["row"] in lab["mask_true"]
+            t, e = lab["table"][lab["row"]][0], lab["table"][lab["row"]][1]
+            d = lab["d"]
+            if lab["kind"] == "sale":
+                assert t == kr.SELL_JOKER and int(d["areas"]["jokers"][e]["sort_id"]) == int(k["sell_sid"])
+            else:
+                assert t == kr.BUY and int(d["areas"]["shop_jokers"][e]["sort_id"]) == int(k["buy_sid"])
+            rb = s26.Rebuilt(flags, d, lab["rebuild"])          # the probe tool's route restores the decision
+            assert s26.obs_sha(rb.obs) == lab["obs_sha"]
+            assert np.flatnonzero(rb.mask()).tolist() == lab["mask_true"]
+            assert s26.table_rows(rb.table()) == [tuple(x) if isinstance(x, list) else x for x in lab["table"]]
+        assert row["s26_side"]["labels"] == k_games[("KkAO2", deal)]["s26_side"]["labels"]
+
+
+def test_kk_masks_the_bought_copier(k_games):
+    kk, kf = k_games[("KkAO2", 972025)], k_games[("KfAO2", 972025)]
+    assert kk["kk_lifts"] == 0 and kf["kk_masked_steps"] == 0
+    assert kk["kk_masked_steps"] > 0 or kk["k_copier_removed"] == 1

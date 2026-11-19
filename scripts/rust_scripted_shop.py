@@ -41,6 +41,8 @@ import owner_habits_rule as ohr
 import replacement_rule as rao
 import shop_search_rule as sr
 import voucher_rule as vr
+import copier_trade_rule as kr
+import shop26_stage_b as s26
 from hand_combos import structural_combos
 
 HAND_TYPES = ["High Card", "Pair", "Two Pair", "Three of a Kind", "Straight", "Flush", "Full House", "Four of a Kind",
@@ -117,7 +119,16 @@ ARMS = {"A": dict(scripted=False, money=False), "B": dict(scripted=False, money=
         # shop25 (shop25_plan.md sections 2-3; replacement_rule RR): R plus up to 5 score-checked rerolls at the exit,
         # before AO. RRAO = AO plus RR (Stage A); LH2RRAOa4 = LH2AOa4 plus RR (Stage B). Flag `rr` (never `rao`)
         "RRAO": dict(scripted=False, money=False, ao=True, rr=True),
-        "LH2RRAOa4": dict(scripted=False, money=False, lh=2, ao=True, lh_var=(8, 2, 4, False, 8), rr=True)}
+        "LH2RRAOa4": dict(scripted=False, money=False, lh=2, ao=True, lh_var=(8, 2, 4, False, 8), rr=True),
+        # shop26 Stage B (shop26/stageB_prereg.md; shop26_stage_b, copier_trade_rule, joker_order_rule AO2): AO26 = AO
+        # plus the shadow recorder (the scan); AO2 replaces AO; Kk / Kf = rule K (copier trade) before the reorder,
+        # with (Kk) or without (Kf) the sale mask on the bought copier. Flags `s26`, `ao2`, `k`, `kfam` (never `rao`)
+        "AO26": dict(scripted=False, money=False, ao=True, s26=True),
+        "AO2": dict(scripted=False, money=False, ao2=True, s26=True),
+        "KkAO2": dict(scripted=False, money=False, ao2=True, s26=True, k="Kk", kfam="AO2"),
+        "KfAO2": dict(scripted=False, money=False, ao2=True, s26=True, k="Kf", kfam="AO2"),
+        "KkAO": dict(scripted=False, money=False, ao=True, s26=True, k="Kk", kfam="AO"),
+        "KfAO": dict(scripted=False, money=False, ao=True, s26=True, k="Kf", kfam="AO")}
 
 
 def lh_config(arm: str) -> dict[str, Any]:
@@ -724,6 +735,11 @@ class ShopController:
         self.rb_tracker = rao.RBTracker()              # shop22: RB counters, firing log and retention per game
         self.rr = ARMS[arm].get("rr", False)            # shop25 RR (absent: the old path)
         self.rr_tracker = rao.RRTracker()              # shop25: RR counters, firing log and retention per game
+        self.s26 = ARMS[arm].get("s26", False)          # shop26 Stage B (absent: the old path)
+        self.ao2 = ARMS[arm].get("ao2", False)
+        self.k, self.kfam = ARMS[arm].get("k", ""), ARMS[arm].get("kfam", "")
+        self.g26 = s26.Game26(arm=arm)                 # shop26: recorder rows, AO2 log, snapshots, labels per game
+        self.k_tracker = kr.Tracker(self.k, self.kfam)  # shop26: K's once-per-game state and the Kk mask
         self.rule_visits = sr.VisitCounter()           # shop05: k (AM) or r (AR) per shop visit
         self.last_bound = False
         self.rule_counts: dict[str, int] = {}
@@ -1388,6 +1404,8 @@ def _play_seed(env, model, ctrl: ShopController, seed: int, events: list | None 
         else:
             rule = ""
             m = ctrl.restrict(snap, phase, mask, table) if snap is not None else mask
+            if ctrl.k and ctrl.k_tracker.bought is not None:   # shop26 Kk: the bought copier's sale masked (Kf: notes)
+                m = ctrl.k_tracker.restrict(m, table, [int(j.sort_id) for j in rw.cache.game.jokers], phase, steps)
             af = fbr.apply(phase, snap.raw if snap is not None else None, table, m) if ctrl.af else None
             if af is not None and af.status == fbr.REMOVED:  # shop06 AF: both greedy choices from one forward pass
                 a_base, a = fbr.greedy_pair(model, obs, m, af.mask)
@@ -1524,6 +1542,36 @@ def _play_seed(env, model, ctrl: ShopController, seed: int, events: list | None 
                 table = rw.action_table
                 snap = rs3.snapshot_of(rw.cache)
                 a = jor.next_round_index(table, env.action_masks())
+        if ctrl.s26 and decision is None and snap is not None and int(a) < len(table) \
+                and int(table[int(a)].action_type) == NEXT_ROUND and s26.in_scope(phase, snap.d):   # shop26, before AO
+
+            def k_step(s, fa_k, _st=[steps]):            # K's steps in the event stream (rule "K"), as R's
+                if events is not None:
+                    events.append(event(s, phase, fa_k, seed, "K"))
+                if decisions is not None:
+                    decisions.append((_st[0], phase, None, "K"))
+                ctrl.record_action(s, phase, fa_k, "K")
+                _st[0] += 1
+            x26 = s26.at_exit(env, rw, ctrl, seed, steps, obs, mask, table, snap, phase, k_step)
+            steps += x26.steps
+            if trace is not None and x26.steps:
+                trace += [(None, sa, h) for sa, h in (ctrl.k_tracker.trace_last or [])]
+            if x26.steps:                                # NextRound re-resolved from the final table, no policy call
+                table = rw.action_table
+                snap = rs3.snapshot_of(rw.cache)
+                a = jor.next_round_index(table, env.action_masks())
+        if ctrl.ao2 and decision is None and snap is not None and int(a) < len(table) \
+                and int(table[int(a)].action_type) == NEXT_ROUND and s26.in_scope(phase, snap.d):   # shop26 AO2
+            fired = s26.ao2_exit(env, rw, ctrl, seed, steps, snap)
+            if fired is not None:
+                steps += fired.swaps
+                rule_swaps += fired.swaps
+                if trace is not None:
+                    trace += [(None, sa, h) for sa, h in fired.trace]
+                if fired.swaps:
+                    table = rw.action_table
+                    snap = rs3.snapshot_of(rw.cache)
+                    a = jor.next_round_index(table, env.action_masks())
         if (ctrl.ao or ao_null) and decision is None and snap is not None and int(a) < len(table) \
                 and int(table[int(a)].action_type) == NEXT_ROUND and jor.in_scope(phase, snap.d):
             fired = jor.fire(env, rw, seed, steps, len(ctrl.visits), null=ao_null)   # shop07 AO: one firing per exit
@@ -1591,6 +1639,8 @@ def _play_seed(env, model, ctrl: ShopController, seed: int, events: list | None 
         if rr_watch:                                     # shop25: the same retention tracking for RR's buys
             ctrl.rr_tracker.before_step(phase, fa, rw.cache.game, len(ctrl.visits), steps, ohr.blinds_done(env))
         obs, _, term, trunc, info = env.step(int(a))
+        if ctrl.s26:                                     # shop26: the prefix chain the K-vs-baseline check compares
+            ctrl.g26.chain_step(int(a), rw.cache.game.state_hash())
         if rao_watch:
             ctrl.rao_tracker.after_step(rw.cache.game, rw._phase(), len(ctrl.visits), steps, ohr.blinds_done(env))  # noqa: SLF001
         if rb_watch:
@@ -1642,7 +1692,10 @@ def _play_seed(env, model, ctrl: ShopController, seed: int, events: list | None 
                if ctrl.af else {}),
             **({**ctrl.ao_tracker.row_fields(), "engine_steps": steps, "rule_swaps": rule_swaps,
                 "agent_steps": int(info.get("run/agent_steps", -1)), "ao_log": ctrl.ao_tracker.firings}
-               if (ctrl.ao or ao_null) else {}),
+               if (ctrl.ao or ao_null or ctrl.ao2) else {}),
+            **({**ctrl.g26.row_fields(), **ctrl.k_tracker.row_fields(), "s26_exits": ctrl.g26.exits,   # shop26 only
+                "ao2_log": ctrl.g26.ao2_log, "k_log": ctrl.k_tracker.log, "s26_side": ctrl.g26.side(seed)}
+               if ctrl.s26 else {}),
             **(ctrl.aov_tracker.row_fields() if ctrl.aov else {}),                    # shop19 AOV only
             **({**ctrl.rao_tracker.row_fields(), "rao_log": ctrl.rao_tracker.log,       # shop21 R only
                 "rao_track": ctrl.rao_tracker.track} if ctrl.rao else {}),

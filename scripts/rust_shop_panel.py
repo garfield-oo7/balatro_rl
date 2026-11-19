@@ -114,8 +114,9 @@ OWNER_STREAMS = ("oh_owner_log",)                       # shop16 variant O only 
 RAO_STREAMS = ("rao_log", "rao_track")                  # shop21 R only (written for the rao-flag arms alone)
 RB_STREAMS = ("rb_log", "rb_track")                     # shop22 RB only (written for the rb-flag arms alone)
 RR_STREAMS = ("rr_log", "rr_track")                     # shop25 RR only (written for the rr-flag arms alone)
+S26_STREAMS = ("s26_exits", "ao2_log", "k_log")         # shop26 Stage B only (written for the s26-flag arms alone)
 STREAMS = ("events", "hand_events", "offers", *RECORDER_STREAMS, *AF_STREAMS, *AO_STREAMS, *LH_STREAMS, *SWAP_STREAMS,
-           *OH_STREAMS, *OWNER_STREAMS, *RAO_STREAMS, *RB_STREAMS, *RR_STREAMS)
+           *OH_STREAMS, *OWNER_STREAMS, *RAO_STREAMS, *RB_STREAMS, *RR_STREAMS, *S26_STREAMS)
 
 
 def arm_streams(arm: str, flags: dict | None = None) -> tuple[str, ...]:
@@ -127,7 +128,7 @@ def arm_streams(arm: str, flags: dict | None = None) -> tuple[str, ...]:
             *(LH_STREAMS if rss.ARMS[arm].get("lh") else ()), *(SWAP_STREAMS if (flags or {}).get("shop_swaps") else ()),
             *(OH_STREAMS if rss.ARMS[arm].get("oh") else ()), *(OWNER_STREAMS if owner_arm(arm) else ()),
             *(RAO_STREAMS if rss.ARMS[arm].get("rao") else ()), *(RB_STREAMS if rss.ARMS[arm].get("rb") else ()),
-            *(RR_STREAMS if rss.ARMS[arm].get("rr") else ()))
+            *(RR_STREAMS if rss.ARMS[arm].get("rr") else ()), *(S26_STREAMS if rss.ARMS[arm].get("s26") else ()))
 
 
 def owner_arm(arm: str) -> bool:
@@ -252,6 +253,12 @@ def identity(model_path: str, flags: dict, arm: str = "A") -> dict:
     if rss.ARMS[arm].get("rr"):                                          # shop25 RR: R's config + RR's constants
         import replacement_rule as rao
         out["rr"] = rao.rr_config()
+    if rss.ARMS[arm].get("s26"):                                         # shop26: recorder, AO2 and K configs
+        import copier_trade_rule as kr
+        import joker_order_rule as jor
+        import shop26_stage_b as s26
+        out["s26"] = {"recorder": s26.config(), **({"ao2": jor.config_v2()} if rss.ARMS[arm].get("ao2") else {}),
+                      **({"k": kr.config(rss.ARMS[arm]["k"], rss.ARMS[arm]["kfam"])} if rss.ARMS[arm].get("k") else {})}
     return out
 
 
@@ -260,6 +267,7 @@ def run_job(job: tuple, ckpt: str | None = None, tag: str = "", offer_log: bool 
     <ckpt>/<agent>_<arm><tag>.jsonl and a restarted job skips the seeds already there (each game is seeded by its own
     seed, so a resumed job gives the same rows)."""
     agent, arm, n_seeds, offset, th = job
+    deals = list(offset) if isinstance(offset, (list, tuple)) else list(range(offset, offset + n_seeds))   # shop26 lists
     import rust_scripted_shop as rss
     from crash_capture import CrashCaptureWrapper
     from evaluate import make_env
@@ -303,6 +311,14 @@ def run_job(job: tuple, ckpt: str | None = None, tag: str = "", offer_log: bool 
                         done[d["row"]["seed"]] = d
                     elif d.get("thresholds") == th:
                         raise SystemExit(f"{path}: cached games from another model, engine or flags; use a new --out")
+    side_dir = None if not ckpt else Path(ckpt).parent / "side" / f"{agent}_{arm}"   # shop26 snapshots and labels
+    if rss.ARMS[arm].get("s26") and done:                # shop26: a game counts only with its rows and side record
+        stray = sorted(set(done) - set(deals))
+        if stray:
+            raise SystemExit(f"{path}: cached games {stray[:5]} outside this cell's deal list; use a new --out")
+        for sd in [x for x, g in done.items() if g["row"].get("s26_exits_n", 0)]:
+            if side_dir is None or not (side_dir / f"{sd}.json.gz").exists():
+                del done[sd]                              # replayed: identical by its seed
     model = MaskablePPO.load(str(ROOT / model_path), device="cpu")
     from blind_recorder import BlindRecorder
     base_env = make_env(**flags)
@@ -317,8 +333,7 @@ def run_job(job: tuple, ckpt: str | None = None, tag: str = "", offer_log: bool 
     extra: dict[str, list] = {k: [] for k in arm_streams(arm, flags)}
     t0 = time.perf_counter()
     seconds = sum(d.get("seconds", 0.0) for d in done.values())
-    for k in range(n_seeds):
-        seed = offset + k
+    for seed in deals:
         if seed in done:
             rows.append(done[seed]["row"])
             events += done[seed]["events"]
@@ -331,6 +346,14 @@ def run_job(job: tuple, ckpt: str | None = None, tag: str = "", offer_log: bool 
         of = [] if offer_log else None
         env.events = []
         row = rss.play_seed(env, model, ctrl, seed, ev, offer_log=of)
+        side = row.pop("s26_side", None)
+        if side_dir is not None and side is not None and (side["snapshots"] or side["labels"]):
+            import gzip
+            side_dir.mkdir(parents=True, exist_ok=True)
+            tmp = side_dir / f".{seed}.json.gz.tmp"
+            with gzip.open(tmp, "wt") as f:
+                json.dump(side, f)
+            os.replace(tmp, side_dir / f"{seed}.json.gz")
         if exposure is not None:
             row.update(exposure.game_fields())
         got = {**rec.streams(), **{k: row.pop(k, []) for k in arm_streams(arm, flags) if k not in RECORDER_STREAMS}}
@@ -364,7 +387,10 @@ def chunk_jobs(jobs: list[tuple], chunks: int) -> list[tuple[tuple, str]]:
         start = 0
         for c in range(k):
             size = n // k + (1 if c < n % k else 0)
-            out.append(((agent, arm, size, offset + start, th), f"_part{c}of{k}"))
+            if isinstance(offset, (list, tuple)):            # shop26: an explicit deal list, split in order
+                out.append(((agent, arm, size, tuple(offset[start:start + size]), th), f"_part{c}of{k}"))
+            else:
+                out.append(((agent, arm, size, offset + start, th), f"_part{c}of{k}"))
             start += size
     return out
 
@@ -374,7 +400,7 @@ def merge_chunks(results: list[dict]) -> list[dict]:
     for r in results:
         key = (r["agent"], r["arm"])
         if key not in merged:
-            merged[key] = {**r, "rows": list(r["rows"]), **{k: list(r.get(k, [])) for k in STREAMS if k in r or k not in (*SWAP_STREAMS, *OH_STREAMS, *OWNER_STREAMS, *RAO_STREAMS, *RB_STREAMS, *RR_STREAMS)}}
+            merged[key] = {**r, "rows": list(r["rows"]), **{k: list(r.get(k, [])) for k in STREAMS if k in r or k not in (*SWAP_STREAMS, *OH_STREAMS, *OWNER_STREAMS, *RAO_STREAMS, *RB_STREAMS, *RR_STREAMS, *S26_STREAMS)}}
         else:
             m = merged[key]
             if m.get("identity") != r.get("identity"):
@@ -535,6 +561,13 @@ def record(results: list[dict], th: dict, entry: str, out: Path | None = None, o
             import replacement_rule as rao
             _write_csv(d / "rr_log.csv", r["rr_log"], rao.RR_LOG_COLUMNS)
             _write_csv(d / "rr_track.csv", r["rr_track"], rao.RR_TRACK_COLUMNS)
+        if rss.ARMS[r["arm"]].get("s26"):                # shop26: recorder rows, AO2 log, K log
+            import copier_trade_rule as kr
+            import joker_order_rule as jor
+            import shop26_stage_b as s26
+            _write_csv(d / "s26_exits.csv", r["s26_exits"], s26.EXIT_COLUMNS)
+            _write_csv(d / "ao2_log.csv", r["ao2_log"], jor.AO2_COLUMNS)
+            _write_csv(d / "k_log.csv", r["k_log"], kr.LOG_COLUMNS)
         if r["identity"]["flags"].get("shop_swaps"):    # shop08: the agent-swap log, shop_swaps agents only
             import shop_swap_rule as ssr
             _write_csv(d / "swaps.csv", r["swap_log"], ssr.SWAP_COLUMNS)
@@ -625,7 +658,12 @@ def main() -> None:
     p.add_argument("--shop25-production", choices=("A", "B"), default=None, help="shop25: allow Stage A's deals "
                    "963100-963249 (arms RAO, RRAO) or Stage B's 964000-965249 (amendment A1; arms LH2RAOa4, LH2RRAOa4), deals inside "
                    "the stage's block only")
+    p.add_argument("--expect", default=None, help="shop26: an expected-identity file (shop26_expected_identity.py); "
+                   "every (agent, arm) identity must match it before any game")
+    p.add_argument("--deal-list", default=None, help="shop26: a file of 'agent deal' lines; each agent plays its own "
+                   "deals in file order (replaces --seeds and --seed-offset); the --out manifest pins it")
     args = p.parse_args()
+    lists = read_deal_list(args.deal_list, args.agents) if args.deal_list else None
     if args.aov_production:                            # shop19: read by voucher_rule.check_deal in every worker
         import voucher_rule as vr
         os.environ[vr.PRODUCTION_ENV] = "1"
@@ -653,7 +691,9 @@ def main() -> None:
         if set(args.arms) - set(rss.SHOP25_ARMS[st]) or not (lo <= args.seed_offset and args.seed_offset + args.seeds - 1 <= hi):
             raise SystemExit(f"--shop25-production {st}: arms {rss.SHOP25_ARMS[st]} on deals {lo}-{hi} only")
         os.environ[rss.SHOP25_PRODUCTION_ENV] = st
-    for s in range(args.seed_offset, args.seed_offset + args.seeds):   # shop20: refuse the reserved block before any game
+    all_deals = sorted({x for v in lists.values() for x in v}) if lists else range(args.seed_offset,
+                                                                                    args.seed_offset + args.seeds)
+    for s in all_deals:                                # shop20: refuse the reserved block before any game
         rss.check_shop20_deal(s)
         for arm in args.arms:                          # shop21 / shop22: their reserved blocks, every arm
             rss.check_shop21_deal(s, arm)
@@ -677,20 +717,84 @@ def main() -> None:
     if len(frozen) > 1:
         raise SystemExit("these scripted arms were frozen with different thresholds; run them separately")
     th = asdict(frozen.pop() if frozen else rss.THRESHOLDS)
-    jobs = [(agent, arm, args.seeds, args.seed_offset, th) for agent in args.agents for arm in args.arms]
+    if lists:
+        jobs = [(agent, arm, len(lists[agent]), tuple(lists[agent]), th) for agent in args.agents for arm in args.arms]
+    else:
+        jobs = [(agent, arm, args.seeds, args.seed_offset, th) for agent in args.agents for arm in args.arms]
+    if args.out and (lists or any(rss.ARMS[a].get("s26") for a in args.arms)):
+        pin_manifest(Path(args.out), args, lists)       # shop26: a restart must match the first start exactly
     ckpt = str(Path(args.out) / "ckpt") if args.out else None
     with ProcessPoolExecutor(args.workers, initializer=cap_torch_threads, initargs=(args.worker_threads,)) as pool:
         results = merge_chunks(list(pool.map(_run_job_ckpt, [(j, ckpt, t, args.offer_log) for j, t in chunk_jobs(jobs, args.chunks)])))
     if args.out:
         Path(args.out).mkdir(parents=True, exist_ok=True)
-        json.dump({"thresholds": th, "seed_offset": args.seed_offset, "n": args.seeds, "results": results},
-                  open(Path(args.out) / "results.json", "w"))
+        head = ({"seed_offset": None, "n": sum(len(v) for v in lists.values()),
+                 "deal_list_sha256": deal_list_sha(lists)} if lists else {"seed_offset": args.seed_offset, "n": args.seeds})
+        json.dump({"thresholds": th, **head, "results": results}, open(Path(args.out) / "results.json", "w"))
     print(f"thresholds {th}; seeds {args.seed_offset}..{args.seed_offset + args.seeds - 1}")
     for res in results:
         s = summarize(res)
         print(json.dumps({k: (round(v, 4) if isinstance(v, float) else v) for k, v in s.items()}))
     if args.record:
         record_results(args, results, th)
+
+
+def read_deal_list(path: str, agents: list[str]) -> dict[str, list[int]]:
+    """shop26 `--deal-list`: 'agent deal' lines ('#' comments) -> agent -> deals in file order. Every --agents entry
+    needs at least one deal; a deal twice for one agent, or an agent not in --agents, is refused."""
+    out: dict[str, list[int]] = {a: [] for a in agents}
+    for n, line in enumerate(open(path), 1):
+        line = line.split("#", 1)[0].strip()
+        if not line:
+            continue
+        agent, deal = line.split()
+        if agent not in out:
+            raise SystemExit(f"{path}:{n}: agent {agent} not in --agents")
+        if int(deal) in out[agent]:
+            raise SystemExit(f"{path}:{n}: deal {deal} twice for {agent}")
+        out[agent].append(int(deal))
+    empty = [a for a, v in out.items() if not v]
+    if empty:
+        raise SystemExit(f"{path}: no deals for {empty}")
+    return out
+
+
+def deal_list_sha(lists: dict[str, list[int]]) -> str:
+    import hashlib
+    return hashlib.sha256(json.dumps(lists, sort_keys=True).encode()).hexdigest()
+
+
+def pin_manifest(out: Path, args, lists: dict | None) -> None:
+    """shop26: `<out>/manifest.json` with the deals, agents, arms, every (agent, arm) identity digest, the git commit
+    and the engine. Written at the first start; a restart into the same --out refuses unless it matches exactly."""
+    import hashlib
+    import subprocess
+    git = subprocess.run(["git", "-C", str(ROOT), "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
+    dirty = subprocess.run(["git", "-C", str(ROOT), "status", "--porcelain", "--untracked-files=no"],
+                           capture_output=True, text=True).stdout.strip()
+    idents = {}
+    for agent in args.agents:
+        model_path, flags = agent_row(agent)
+        for arm in args.arms:
+            idents[f"{agent}|{arm}"] = hashlib.sha256(json.dumps(identity(model_path, flags, arm), sort_keys=True)
+                                                      .encode()).hexdigest()
+    if getattr(args, "expect", None):                   # shop26 B1: the committed expected identities
+        exp = json.loads(Path(args.expect).read_text())["identities"]
+        bad = sorted(k for k, v in idents.items() if exp.get(k) != v)
+        if bad:
+            raise SystemExit(f"--expect {args.expect}: identities differ for {bad}")
+    man = {"deals": {"list_sha256": deal_list_sha(lists)} if lists else {"offset": args.seed_offset, "n": args.seeds},
+           "agents": list(args.agents), "arms": list(args.arms), "identities": idents, "git": git,
+           "git_dirty": bool(dirty)}
+    path = out / "manifest.json"
+    if path.exists():
+        old = json.loads(path.read_text())
+        if old != man:
+            diff = sorted(k for k in set(old) | set(man) if old.get(k) != man.get(k))
+            raise SystemExit(f"{path}: this start differs from the pinned manifest in {diff}; use a new --out")
+        return
+    out.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(man, indent=1, sort_keys=True))
 
 
 def record_results(args, results: list[dict], th: dict) -> None:
