@@ -1,6 +1,19 @@
 # Handoff (updated 19 Nov 2026, about 10:40 SGT, by the shop25 thread)
 
-## Current: shop25 Stage B RUNNING under amendments A1 + A2 + A3 (Mac on its queue; Linux only while the Mac cannot run)
+## Current: shop25 VERDICT HELPS (20 Nov 2026); write-up in progress; then close-out and the next-experiment council
+- **Result:** Stage B P = LH2RRAOa4 - LH2RAOa4 = +0.366 +/- 0.092 blinds (CI +0.274 to +0.459), N 1,250 deals
+  964000-965249, copies +0.517 / +0.326 / +0.257, exposure gate met, validity PASS. Result council PASS (Sol r1 +
+  Opus r1 AGREE, `advisor/shop25_result_{sol,opus}_r1.md`). Route: RR replaces R in the reference shop rule;
+  **LH2RRAOa4 is the next baseline.** Readout `round25/stageB/readoutB.txt`, disclosures `readoutB_notes.md`
+  (A4 interim looks, paused chunks, mechanism split), analysis `round25/stageB/final_stageB.sh`.
+- **All Stage B jobs ended:** Mac dispatcher exited 06:18 SGT 20 Nov (queue empty after QUEUE_FINAL); no shop25 unit
+  on Linux. Linux is shared with shop26 (its own units).
+- **Next:** write-up by a delegated Opus 5.5 child (record script `scripts/shop25_record.py` -> `data/shop25_rr_964000/`,
+  README row, notebook entry, results page, URLs); then close-out (retention.md, archive, removal path list for the
+  owner covering Round 24 + shop25 job copies, delete heartbeat scheduled-task:d8d45637); then the council picks the
+  next experiment and a new Opus 5.5 high thread takes it.
+
+## Earlier: shop25 Stage B RAN under amendments A1 + A2 + A3 + A4 (Mac on its queue; Linux only while the Mac cannot run)
 - **Done:** build, tests, smoke, Stage A (all gates PASS; RRAO - RAO +0.591, CI +0.339..+0.843, descriptive), identity
   Linux = Mac PASS, sizing N = 1,250 -> A1 (ADOPTED: block 964000-965249, `round25/amendment_A1.md`).
 - **A2 (ADOPTED 19 Nov ~10:35 SGT as the conservative option after 3 council rounds, `round25/amendment_A2.md` r5,
