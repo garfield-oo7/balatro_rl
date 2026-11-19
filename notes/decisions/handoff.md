@@ -22,6 +22,11 @@
   started). Launch: `systemd-run --user --unit shop25-B<k>-linux` running `runner.sh` (W=8) over
   `logs/queue_linux_B<k>.tsv`; a background wait on the unit; result from DONE/FAILED. After each Linux start, claim
   the next reserve. A stale `logs/queue_edit.lock` on the Mac (ssh drop) is cleared by hand.
+- **Linux shared with shop26 (19 Nov ~23:50 SGT):** the shop26 run thread (thread id
+  `mcp:launch:7b23b5fcf7c8cb99f17f45e7cba90ff717485aedf9e3f4f806f29b9d2133e468`) runs systemd unit `shop26-scan-initial`
+  (8 workers, to about 06:00 SGT 20 Nov) while the Mac is on AC. If shop25 needs Linux (reserve B22 must start under
+  A3 item 1): message that thread first; if no answer in a few minutes, `systemctl --user kill -s STOP
+  shop26-scan-initial` and tell it. **Never `systemctl stop` that unit** (a cut checkpoint forces a full rerun).
 - **Watching:** Linux `jobs/shop25/logs/watch4.sh` (A3; replaced watch2/3) in the background (re-arm every heartbeat; after handling events
   write the last id to `logs/power_ack`; `linux_ended_ack` after B26 is recorded). Heartbeat scheduled-task:d8d45637.
 - **Each finished Mac chunk:** `jobs/shop25/logs/pull_chunk.sh <folder>` (finalize, rsync, sha256, spot check).
