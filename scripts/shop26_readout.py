@@ -10,12 +10,14 @@ eligible games of its partition. Anything missing or extra stops the command bef
         steps 2-3: per block and lineage the union (AO game held a copier or had a K-eligible exit) and the 100
         controls (smallest sha256("shop26-control|<lineage>|<deal>")); writes DIR/{ao2_union,controls,ao2_list}_<block>.txt.
         Counts only.
-    shop26_readout.py extension --scan OUT... --ao2 OUT...
-        step 4 (initial block only): Blueprint-only eligible counts per family and lineage, and the extension decision.
-        Counts only.
-    shop26_readout.py o2 --scan OUT... --ao2 OUT... [--extension]
+    shop26_readout.py extension --scan OUT... --ao2 OUT... --record EXT.json
+        step 4 (initial block only): Blueprint-only eligible counts per family and lineage, and the extension decision,
+        written once to EXT.json with the digests of the results read. Counts only.
+    shop26_readout.py o2 --scan OUT... --ao2 OUT... [--extension] --extension-record EXT.json --record O2.json
         step 5: O2 = AO2 - AO on games whose AO game held a copier, the shadow's status counts and idle counts, and the
-        reorder choice.
+        reorder choice, written once to O2.json. k-lists, tranche, gate and bank take --o2-record O2.json and stop
+        unless the family, the block choice and the results' digests are the recorded ones. One arm per out: an out
+        holding another arm's cells is refused, so Kk and Kf runs go to separate outs.
     shop26_readout.py k-lists FAMILY --scan OUT... [--ao2 OUT...] [--extension] --dir DIR
         steps 6-7: the family's eligible games, one list per partition: the sizing tranche (922000-922999), the rest
         of the initial block, and the extension block when declared.
@@ -26,7 +28,8 @@ eligible games of its partition. Anything missing or extra stops the command bef
         step 8: V, Kf - base, Kk - Kf per stratum and pooled; stratum shares; the all-scan contrast; coverage; the
         route of plan 3.5 with its reasons.
     --smoke (every command but scan-list, which takes --block smoke): the smoke's block 972000-972009 replaces the
-    Stage B block and tranche, no extension; the smoke's lists and checks go through the same code as production.
+    Stage B block and tranche, no extension (its extension record never extends) and no probe range; the smoke's lists
+    and checks go through the same code as production.
     shop26_readout.py scan-list --block initial|extension|smoke --out FILE
         the scan's deal list (step 1): each of the three pinned lineages on every deal of the block, in deal order.
     shop26_readout.py bank FAMILY --scan OUT... [--ao2 OUT...] [--extension] --kk OUT...
@@ -223,7 +226,7 @@ _LOADED: dict = {}
 
 
 def _load(o: str) -> dict:
-    """One results file, read once per process, with the sha256 of the parsed payload (canonical JSON, so a finalized
+    """One results file, read once per process; `digest` gives the sha256 of the parsed payload (canonical JSON, so a finalized
     `.gz` and the plain file give one digest); the decision records hold these digests (Sol r5 2)."""
     import shop26_check as c26
     if o not in _LOADED:
@@ -604,10 +607,13 @@ def coverage(family: str, kk: list[str], strata: dict, flags_agent: str | None) 
                     c["pairs"] += int(x["path"] == "sale" and int(x["pre_full"]) == 1)
                 elif in_range(deal, PROBE) and x["path"] == "sale" and int(x["pre_full"]) == 1:
                     c["probe_paths_tried"] += 1
-                    ok = s26.sale_reaches_buy(flags, *labs)
+                    try:
+                        ok, why = s26.sale_reaches_buy(flags, *labs), "differs"
+                    except Exception as e:            # Fable r5: a rebuild that raises is named with its error
+                        ok, why = False, f"{type(e).__name__}: {str(e)[:80]}"
                     c["probe_paths"] += int(ok)
                     if not ok:                        # Fable r4: a failed rebuild is named, never silent
-                        c.setdefault("probe_paths_failed", []).append(deal)
+                        c.setdefault("probe_paths_failed", []).append([deal, why])
     for c in out.values():
         c["short"] = {k: f"{c[k]} < {v}" for k, v in COVERAGE.items() if c[k] < v}
         c["met"] = not c["short"]
@@ -782,6 +788,8 @@ def main() -> None:
     b.add_argument("--kk", nargs="+", required=True)
     b.add_argument("--o2-record", required=True)
     args = p.parse_args()
+    if getattr(args, "record", None) and Path(args.record).exists():   # Fable r5: before the readout runs
+        raise SystemExit(f"{args.record} exists: a decision record is written once")
     if getattr(args, "smoke", False):
         if getattr(args, "extension", False):
             raise SystemExit("--smoke has no extension")

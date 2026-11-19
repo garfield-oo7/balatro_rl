@@ -302,9 +302,13 @@ def run_job(job: tuple, ckpt: str | None = None, tag: str = "", offer_log: bool 
         path = Path(ckpt) / f"{agent}_{arm}{tag}.jsonl"
         path.parent.mkdir(parents=True, exist_ok=True)
         if path.exists():
-            for line in open(path):
+            for i, line in enumerate(open(path)):
                 if line.strip():
-                    d = json.loads(line)
+                    try:
+                        d = json.loads(line)
+                    except json.JSONDecodeError as e:          # Fable r5: a line cut by a kill
+                        raise SystemExit(f"{path} line {i + 1} is not a whole JSON line ({e}); the cell cannot be "
+                                         f"resumed: restart the whole --out from its deal list into a new --out")
                     if d.get("thresholds") == th and d.get("identity") == ident:
                         if rss.ARMS[arm].get("s26") and d["row"]["seed"] in done:      # Sol r2 M1: one line per deal
                             raise SystemExit(f"{path}: deal {d['row']['seed']} cached twice; use a new --out")
@@ -691,6 +695,9 @@ def main() -> None:
             raise SystemExit("shop26: a Stage B run needs --out, --expect and --deal-list")
         if args.record or args.record_from:
             raise SystemExit("shop26: Stage B rows are exported by the Stage B readout, not --record")
+        over = [k for k in ("BALATRO_SCORE_GUARD", "BALATRO_SCORE_ROUTE", "BALATRO_SCORE_RNG") if k in os.environ]
+        if over:                                       # Fable r5: scorer overrides are in no identity
+            raise SystemExit(f"shop26: a Stage B run starts without scorer overrides; unset {over}")
         if len(args.arms) != 1:                        # Sol r5 5: the readouts read one arm per out
             raise SystemExit("shop26: a Stage B run plays one arm per --out (Kk and Kf in separate outs)")
         for deal in {x for v in lists.values() for x in v}:

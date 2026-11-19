@@ -488,8 +488,8 @@ smoke. It starts with `--expect` on the committed file, runs `shop26_check.py va
 partition), `rank-order` and `control` (on at least one real control deal) on its outputs. A check with nothing to
 check on the smoke (no eligible game for a lineage, no sale-funded or ranked trade) is reported "not exercised", not
 passed. The smoke then runs every readout command on its own outs, read back from disk, in the production order: `extension`
-(with its record), `o2`, `k-lists`, `tranche`, `gate` (coverage rebuilds from saved side files) and `bank`, with
-`--smoke`; a coverage rebuild that fails is listed by deal (`probe_paths_failed`), never only counted. It records the
+(with its record), `o2`, `k-lists`, `tranche`, `gate` and `bank`, with `--smoke`. The smoke has no probe range, so
+its coverage runs no probe rebuild; the rebuild from saved labels is covered by the tests on 972018; a coverage rebuild that fails is listed by deal (`probe_paths_failed`), never only counted. It records the
 peak memory of each checker and readout command, and the run thread projects the production scan's peak from it
 before step 1 (14 GB box, shop25 beside it). The smoke restarts one cell into its own `--out` to exercise the resume
 checks, and reports worker-seconds per
@@ -583,5 +583,6 @@ conservative option, with both seats' should-fixes.
 | Sol r4 should-fixes | the STOP report (sold, resold vs removed, no-trade causes, the gain still in the interval), `n_trades` required on traded rows, malformed side records and missing event streams refused on restart, git return codes and rename paths, `machine.py` pinned, `stone` in the status list, smoke timings labelled |
 | Fable r4 (AGREE at 0cd1275f5) should-fixes | the smoke runs every readout command from disk and records peak memory for a production projection; failed probe rebuilds listed by deal; 1eb9e2757 goes to the council's second round |
 | Today's council round 2: Sol r5 1-5 | 1: the smoke's extension record never extends and the smoke follows its own o2 record (section 10); 2: records hold digests by role and block, checked by every later step (test with a substituted scan); `k_cells` runs the pairs checks inside `tranche`, `gate` and `bank`; 3: `reconcile_cell` checks fields, the earliest eligible exit, the stratum from the keys, the held flag and stray rows in empty cells; 4: `trade_labels` ties each label group to its K trade (test); 5: one arm per `--out` (section 8) |
+| Fable r5 (DISAGREE at 671b73574) 1-2 and should-fixes | 1 and 2 as Sol r5 1 and 5; a probe rebuild that raises is listed with its error; a decision record's path must be free before the readout runs; a cut checkpoint line stops with the whole-out recovery instruction; a Stage B run refuses the scorer override variables; the smoke text no longer claims a probe rebuild; usage text |
 | Sol r5 should-fixes | `unsupported` kept in K's log (the STOP report's causes); `exit_order` null or blank refused; checker PASS lines kept off the readouts' JSON |
 | Build finding: arm AO2 left AO's log inside its game rows | `rust_shop_panel.arm_streams` splits `ao_log` for `ao2` arms too, so AO2 and AO26 rows compare field by field; the test cells now split rows exactly as `run_job` does |
