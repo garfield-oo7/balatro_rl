@@ -639,6 +639,25 @@ def test_runner_stage_b_gates():
     assert set(pins) == set(s26.CODE_FILES) and all(len(v) == 64 for v in pins.values())
 
 
+
+def test_runner_refuses_two_arms_and_score_overrides(monkeypatch, tmp_path):
+    """Sol r5 5, Fable r5: a Stage B run plays one arm per --out and starts without scorer override variables; both
+    refusals come before any game or file."""
+    import rust_shop_panel as rsp
+    lst = tmp_path / "list.txt"
+    lst.write_text(f"{AGENT} 972018\n")
+    base = ["rust_shop_panel.py", "--agents", AGENT, "--deal-list", str(lst), "--expect", str(tmp_path / "id.json"),
+            "--out", str(tmp_path / "out")]
+    monkeypatch.setattr(sys, "argv", [*base, "--arms", "KkAO2", "KfAO2"])
+    with pytest.raises(SystemExit, match="one arm per"):
+        rsp.main()
+    monkeypatch.setenv("BALATRO_SCORE_RNG", "copy")
+    monkeypatch.setattr(sys, "argv", [*base, "--arms", "KkAO2"])
+    with pytest.raises(SystemExit, match="scorer overrides"):
+        rsp.main()
+    assert not (tmp_path / "out").exists()
+
+
 # ------------------------------------------------------------------------------------------------ readout (synthetic)
 def test_readout_statistics_on_synthetic_data():
     """Opus r2 S4: the frozen readout's t quantile, CR1 SE, sizing output and G < 2 case on known values."""
