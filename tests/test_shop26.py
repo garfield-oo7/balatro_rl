@@ -238,3 +238,100 @@ def test_ties_and_failures_keep_the_baseline(exits):
         raise ValueError("forced")
     bad = jor.decide_v2(d, scorer=boom)
     assert bad.row["unsupported"].startswith("ValueError") and bad.row["sids_chosen"] == bad.row["sids_base"]
+
+
+# ------------------------------------------------------------------------------------------------ rule K
+import copier_trade_rule as kr  # noqa: E402
+
+
+def _offer(d, held, offer="j_blueprint", dollars=20, edition=None):
+    """`d` with jokers `held` and a single joker offer `offer` (an engine-made card moved into the shop)."""
+    g = rs.game_from_dict(copy.deepcopy(d))
+    while rs.game_to_dict(g)["areas"]["jokers"]:
+        g.step(["SellCard", "jokers", 0])
+    for k in held:
+        g.debug_add(k)
+    sid = g.debug_add(offer, **({"edition": edition} if edition else {}))
+    x = rs.game_to_dict(g)
+    card = next(c for c in x["areas"]["jokers"] if int(c["sort_id"]) == int(sid))
+    x["areas"]["jokers"] = [c for c in x["areas"]["jokers"] if int(c["sort_id"]) != int(sid)]
+    x["areas"]["shop_jokers"] = [dict(card, added_to_deck=False)]
+    x["game"] = dict(x["game"], dollars=dollars)
+    return rs.game_to_dict(rs.game_from_dict(x))      # round trip through the engine
+
+
+def _all_sellable(d):
+    return list(range(len(d["areas"]["jokers"])))
+
+
+def test_k_free_slot_is_a_direct_buy(exits):
+    d = _offer(_late(exits), ["j_joker", "j_cavendish"], dollars=20)
+    p = kr.paths(d, _all_sellable(d), {0: True}, False, False)
+    assert p.eligible and [t.sale for t in p.trades] == [None] and p.offers[0]["path"] == "direct"
+    post = p.trades[0].post
+    assert int(post["game"]["dollars"]) == 20 - p.trades[0].cost
+    assert "j_blueprint" in [c["center"] for c in post["areas"]["jokers"]]
+
+
+def test_k_full_board_sells_only_score_jokers(exits):
+    d = _offer(_late(exits), ["j_acrobat", "j_joker", "j_mail", "j_green_joker", "j_space"], dollars=9)
+    p = kr.paths(d, _all_sellable(d), {0: False}, False, False)
+    assert p.eligible and len(p.trades) == 1
+    t = p.trades[0]
+    assert t.sale_key == "j_joker" and p.offers[0]["path"] == "sale"   # Acrobat (R), Mail (E), Green (G), Space (U) kept
+    keys = [c["center"] for c in t.post["areas"]["jokers"]]
+    assert "j_joker" not in keys and "j_blueprint" in keys
+
+
+def test_k_negative_copier_direct_on_a_full_board(exits):
+    d = _offer(_late(exits), ["j_acrobat", "j_joker", "j_mail", "j_green_joker", "j_space"], dollars=20,
+               edition="negative")
+    p = kr.paths(d, _all_sellable(d), {0: True}, False, False)
+    assert p.eligible and p.trades[0].sale is None and p.offers[0]["negative"] == 1
+
+
+def test_k_no_sale_candidate(exits):
+    d = _offer(_late(exits), ["j_acrobat", "j_mail", "j_green_joker", "j_space", "j_dusk"], dollars=30)
+    p = kr.paths(d, _all_sellable(d), {0: False}, False, False)
+    assert not p.eligible and p.offers[0]["reason"] == "no_sale_candidate"
+
+
+def test_k_credit_is_not_cash(exits):
+    d = _offer(_late(exits), ["j_credit_card", "j_acrobat"], dollars=3)
+    p = kr.paths(d, _all_sellable(d), {0: True}, False, False)      # the engine would allow the buy into debt
+    assert not p.eligible and p.offers[0]["reason"] == "no_cash"
+
+
+def test_k_gates(exits):
+    d = _offer(_late(exits), ["j_joker"], dollars=20)
+    assert kr.paths(d, [0], {0: True}, True, False).gate == "hidden"
+    s = _offer(_late(exits), ["j_vampire"], dollars=20)
+    p = kr.paths(s, [0], {0: True}, False, True)
+    assert p.gate == "stone" and not p.eligible
+
+
+def test_k_choice_ties_prefer_direct_then_lower_index():
+    trades = [kr.Trade(1, 11, "j_blueprint", 10, 3), kr.Trade(0, 10, "j_brainstorm", 10, None),
+              kr.Trade(1, 11, "j_blueprint", 10, 1)]
+    t, info = kr.choose({}, trades, "AO2", scorer=lambda d, ts: [np.ones(4) for _ in ts])
+    assert t is trades[1]
+    t, _ = kr.choose({}, [trades[0], trades[2]], "AO2", scorer=lambda d, ts: [np.ones(4) for _ in ts])
+    assert t is trades[2]
+    t, info = kr.choose({}, trades, "AO2", scorer=lambda d, ts: [np.ones(4) * (k == 0) for k in range(len(ts))])
+    assert t is trades[0]
+    t, info = kr.choose({}, trades, "AO2", scorer=lambda d, ts: (_ for _ in ()).throw(ValueError("x")))
+    assert t is None and info["unsupported"].startswith("ValueError")
+
+
+def test_kk_mask_and_lift():
+    class FA:
+        def __init__(self, t, e):
+            self.action_type, self.entity_target = t, e
+    table = [FA(kr.NEXT_ROUND, None), FA(kr.SELL_JOKER, 0), FA(kr.SELL_JOKER, 1)]
+    m, n, lift = kr.kk_mask(np.array([True, True, True]), table, [7, 9], 9)
+    assert m.tolist() == [True, True, False] and n == 1 and lift == 0
+    m, n, lift = kr.kk_mask(np.array([False, False, True]), table, [7, 9], 9)
+    assert m.tolist() == [False, False, True] and lift == 1
+    tr = kr.Tracker("Kf")
+    tr.bought = 9
+    assert tr.restrict(np.array([True, True, True]), table, [7, 9], "shop", 1).tolist() == [True, True, True]
