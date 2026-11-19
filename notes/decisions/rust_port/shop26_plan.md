@@ -210,11 +210,11 @@ At the agent's first greedy shop NextRound of a game with an eligible offer, **o
      by copier (shop buys and pack picks, Antes 1-8); of acquired copiers, the share sold within one blind (game
      endings shown separately); blind entries holding a copier, and those where it has a live target, per 1,000 games
      and by copier (the denominator and numerator of the (kept) line's live-target share); blinds.
-  5. **Screen games for section 6:** every C1 copy plays, under the evaluation reorder, the probe-block deals
+  4. **Screen games for section 6:** every C1 copy plays, under the evaluation reorder, the probe-block deals
      (925500-926999) that the parent rule of section 6 selects for its lineage. Recorded per game: whether the copy
      had a legal cash-funded Blueprint opportunity (a buy before the exit included), and blinds. The number of such
      deals per lineage is printed beside the 20% share; it is expected to be a few dozen, so the share is coarse.
-  4. **Training exposure:** sampled copier acquisitions, sales and games holding a copier per 100k steps, from the
+  5. **Training exposure:** sampled copier acquisitions, sales and games holding a copier per 100k steps, from the
      layer's per-episode `info`, all arms.
 - **Gate to C2** (P, O and OT are evaluated with the same reorder; a candidate arm is compared with the P copy of
   the same lineage):
