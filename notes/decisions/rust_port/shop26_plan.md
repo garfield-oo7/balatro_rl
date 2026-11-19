@@ -208,7 +208,12 @@ At the agent's first greedy shop NextRound of a game with an eligible offer, **o
      same probabilities, to see whether a rise is contextual or indiscriminate.
   3. **Games at +1M:** arm (reorder), greedy, 1,000 fresh deals (971000-971999) per copy: acquisitions per 1,000 games
      by copier (shop buys and pack picks, Antes 1-8); of acquired copiers, the share sold within one blind (game
-     endings shown separately); blind entries with a copier that has a live target, per 1,000 games; blinds.
+     endings shown separately); blind entries holding a copier, and those where it has a live target, per 1,000 games
+     and by copier (the denominator and numerator of the (kept) line's live-target share); blinds.
+  5. **Screen games for section 6:** every C1 copy plays, under the evaluation reorder, the probe-block deals
+     (925500-926999) that the parent rule of section 6 selects for its lineage. Recorded per game: whether the copy
+     had a legal cash-funded Blueprint opportunity (a buy before the exit included), and blinds. The number of such
+     deals per lineage is printed beside the 20% share; it is expected to be a few dozen, so the share is coarse.
   4. **Training exposure:** sampled copier acquisitions, sales and games holding a copier per 100k steps, from the
      layer's per-episode `info`, all arms.
 - **Gate to C2** (P, O and OT are evaluated with the same reorder; a candidate arm is compared with the P copy of
@@ -274,7 +279,8 @@ At the agent's first greedy shop NextRound of a game with an eligible offer, **o
   copies as the unit, pooled within-cell variance, 24 residual df, 95% interval. HELPS: lower end above zero. HURTS:
   upper end below zero **and** the ordinary block's point estimate also below zero (the parent-selected deals tilt
   slightly against the taught arm, because plain copies stay closer to the parent whose game selected them; the tilt
-  is not measured). Otherwise inconclusive. A HELPS result supports the recipe on the studied lineages; it does not
+  is not measured; this is the ordinary block's one use in a verdict rule, and it can only withhold a HURTS call).
+  Otherwise inconclusive. A HELPS result supports the recipe on the studied lineages; it does not
   establish an all-games or panel win-rate gain.
 - **If a screen fails,** C2 does not run as a benefit test. An ordinary-deal harm check may run only under an amendment
   before C2 that fixes a meaningful loss margin, the sample size that margin needs, and an interval rule that can
@@ -347,6 +353,7 @@ K or AO2 is re-measured at the smoke and has a stated budget.
 | B replays | AO2 on the union and 300 control deals; 2 K arms on eligible games (a few thousand games in all); the extension block and the AO-family K arms if needed | about 1-2 h, budget 4 h (6 h with the extension) | under 1 GB |
 | C1 training | 9 lanes, 3 waves | about 1.5 h, more if copier boards become common | 9 x about 60 MB |
 | C1 evaluation and probes | 9,000 games + probes | about 1.2 h | about 1.5 GB |
+| C1 screen games for section 6 | the parent-selected probe-block deals x 9 copies (under 1,000 games expected) | minutes | under 0.2 GB |
 | C1 extra block, only if under 30 Blueprint acquisitions | 9,000 games | about 1.2 h | about 1.5 GB |
 | C2 scan and training | 15,000 parent games; 30 lanes, 10 waves | about 1.7 h + 4-5 h | 2.5 GB + 30 x about 60 MB |
 | C2 evaluation + panel | primary deals + 30,000 ordinary-block + 18,000 panel games | about 6-7 h | about 8 GB |
@@ -369,6 +376,9 @@ Stage B 922000-926999 (labels 922000-925499; probes 925500-926999; extension 927
 - The teacher has few labels (a few hundred rows per lineage, each reused about 100 times); it may fit them without
   generalising. Agreement on training labels and the held-out probe separate the two.
 - Probe states are few for Blueprint (about 30-50 per lineage).
+- If Blueprint is eligible in about 1% of games, 3,000 games hold about 30 chances, so the (kept) line's 30
+  acquisitions may be out of reach even with the extra block. C1 then ends as HOLD, "too few Blueprints seen", and C2
+  does not run.
 - Estimator calls inside the training loop slow copier boards; the smoke measures an OT lane after the teacher took.
 
 ## 13. Where the reviews' must-fixes went
@@ -391,7 +401,9 @@ M6 section 6 (parent-selected Blueprint deals, two screens, harm check only unde
 routes), sections 10, 11. Should-fixes S1-S8, S10, S12, S13 are covered by Sol r3's text or taken here (sha256 seed,
 the HURTS guard, the probe-deal wording, the Antes 1-8 flag); S9 and S11 go to the build freeze. Where the two seats
 differ the stricter text stands: the extension's deals all feed fitting labels (Sol M3) and no 70/30 split of the
-extension (Fable S2); the final probe floor is 0.01 (Sol M5), above Fable's 0.005.
+extension (Fable S2); the final probe floor is 0.01 (Sol M5), above Fable's 0.005; the HURTS guard (Fable S5) is added to Sol M6's verdict
+text. The fixes are applied in substance, and Fable's (kept) text is reworded (candidate copies; HOLD in place of
+"not met"). Neither seat has read v4: the build thread's freeze council checks v4 against both r3 files.
 Should-fixes taken: label and probe counts stated; exposure wording; stage D names training starts;
 K's one-step path; joint targets for two copiers; the hypothesis wording; cost re-measured. The facts ledger's deal
 proposal (F6e) is superseded by section 11.
