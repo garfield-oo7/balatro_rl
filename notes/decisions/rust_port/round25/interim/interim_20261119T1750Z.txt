@@ -1,0 +1,9 @@
+INTERIM, NOT A TEST (A4; non-binding; no action may cite it). 950 of 1250 deals, 20 chunks; deals 964000..965249 (not contiguous across chunks)
+P = RRAO - RAO = +0.358 blinds, sd 1.630, naive 95% interval +0.255 to +0.462
+  shop13c_s1+ov2: +0.482; RR games 950, rerolled 739, with an RR-only swap 457 (final gate needs >= 125 of 1250)
+  shop13c_s2+ov2: +0.327; RR games 950, rerolled 725, with an RR-only swap 359 (final gate needs >= 125 of 1250)
+  shop13c_s3+ov2: +0.265; RR games 950, rerolled 630, with an RR-only swap 289 (final gate needs >= 125 of 1250)
+  mean blinds LH2RAOa4: 15.271
+  mean blinds LH2RRAOa4: 15.629
+
+chunks: B01_mac_964000 B02_mac_964050 B03_mac_964100 B04_mac_964150 B05_mac_964200 B06_mac_964250 B07_mac_964300 B08_mac_964350 B09_mac_964400 B10_mac_964410 B11_mac_964420 B12_mac_964500 B13_mac_964550 B14_mac_964600 B15_mac_964650 B16_mac_964700 B23_linux_965050 B24_linux_965100 B25_linux2_965150 B26_linux_965200 
