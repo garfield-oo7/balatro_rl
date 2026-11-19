@@ -328,8 +328,9 @@ inputs as complete sets and stops before printing a number if anything is missin
   sides (the required control streams and `offers`);
 - a side record matches its game (deal, arm, snapshot and label counts), and a game's labels are exactly the group
   of its one K trade: `[buy]` for a direct trade or `[sale, buy]` for a sale-funded one, in `k_step` order, at the
-  firing's step, carrying the trade's sort ids, and all flagged valid or all not; a group flagged invalid counts
-  nowhere, and a group flagged valid that fails `shop26_stage_b.label_ok` with the trade's sort ids stops the command
+  firing's step, carrying the trade's sort ids, and all flagged valid or all not; a group flagged invalid (the
+  recorder marks a capture invalid when it skipped a masked step, so the group may be partial) or an empty capture
+  counts nowhere, and a group flagged valid that fails `shop26_stage_b.label_ok` with the trade's sort ids stops the command
   (`shop26_readout.trade_labels`, used by coverage and the bank); a probe path counts only through
   `shop26_stage_b.sale_reaches_buy`, which also compares the step counters, with the rebuild flags taken from the
   cell's own identity;
@@ -584,5 +585,6 @@ conservative option, with both seats' should-fixes.
 | Fable r4 (AGREE at 0cd1275f5) should-fixes | the smoke runs every readout command from disk and records peak memory for a production projection; failed probe rebuilds listed by deal; 1eb9e2757 goes to the council's second round |
 | Today's council round 2: Sol r5 1-5 | 1: the smoke's extension record never extends and the smoke follows its own o2 record (section 10); 2: records hold digests by role and block, checked by every later step (test with a substituted scan); `k_cells` runs the pairs checks inside `tranche`, `gate` and `bank`; 3: `reconcile_cell` checks fields, the earliest eligible exit, the stratum from the keys, the held flag and stray rows in empty cells; 4: `trade_labels` ties each label group to its K trade (test); 5: one arm per `--out` (section 8) |
 | Fable r5 (DISAGREE at 671b73574) 1-2 and should-fixes | 1 and 2 as Sol r5 1 and 5; a probe rebuild that raises is listed with its error; a decision record's path must be free before the readout runs; a cut checkpoint line stops with the whole-out recovery instruction; a Stage B run refuses the scorer override variables; the smoke text no longer claims a probe rebuild; usage text |
+| Today's council round 3: Sol r6 (DISAGREE at d2bcf2e26) | the must-fix: a capture flagged invalid, partial or empty, counts zero instead of stopping `gate` and `bank`; mixed flags still stop (test); should-fixes: the STOP report's teaching caveat, a blank `exit_order` refused |
 | Sol r5 should-fixes | `unsupported` kept in K's log (the STOP report's causes); `exit_order` null or blank refused; checker PASS lines kept off the readouts' JSON |
 | Build finding: arm AO2 left AO's log inside its game rows | `rust_shop_panel.arm_streams` splits `ao_log` for `ao2` arms too, so AO2 and AO26 rows compare field by field; the test cells now split rows exactly as `run_job` does |

@@ -382,7 +382,7 @@ def rank_order(out: str) -> Report:
     for (agent, arm), r in sorted(cells(load(out), rep, out).items()):
         bad, n = [], 0
         for x in r.get("k_log", []):
-            if x.get("exit_order") in ("", None):                 # "-" is a recorded empty board
+            if not str(x.get("exit_order") or "").strip():         # "-" is a recorded empty board
                 bad.append((int(x["seed"]), "no exit order"))
                 continue
             if x["outcome"] == "trade" and x.get("n_trades") in ("", None):

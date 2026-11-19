@@ -558,18 +558,20 @@ def trade_labels(o: str, agent: str, arm: str, deal: int, row: dict, krow: dict 
         if labs:
             raise SystemExit(f"{o} {agent} {arm} {deal}: labels without a K trade")
         return []
-    want = ["buy"] if krow["path"] == "direct" else ["sale", "buy"]
-    if [int(lab["step"]) for lab in labs] != [int(krow["step"])] * len(labs) or \
-            [lab["kind"] for lab in labs] != want or [int(lab["k_step"]) for lab in labs] != list(range(len(want))):
-        raise SystemExit(f"{o} {agent} {arm} {deal}: label group {[lab['kind'] for lab in labs]} does not match the "
-                         f"{krow['path']} trade at step {krow['step']}")
+    if [int(lab["step"]) for lab in labs] != [int(krow["step"])] * len(labs):
+        raise SystemExit(f"{o} {agent} {arm} {deal}: labels at another step than the K trade's ({krow['step']})")
     flags = {int(lab["pair_valid"]) for lab in labs}
-    if flags == {0}:
+    if not labs or flags == {0}:          # Sol r6: a capture the recorder marked invalid (a masked step skipped) counts 0
         return []
+    want = ["buy"] if krow["path"] == "direct" else ["sale", "buy"]
+    if flags != {1} or [lab["kind"] for lab in labs] != want or \
+            [int(lab["k_step"]) for lab in labs] != list(range(len(want))):
+        raise SystemExit(f"{o} {agent} {arm} {deal}: label group {[lab['kind'] for lab in labs]} flagged "
+                         f"{sorted(flags)} does not match the {krow['path']} trade at step {krow['step']}")
     ids = {"copier_sid": int(krow["buy_sid"]), "sold_sid": None if krow["path"] == "direct" else int(krow["sell_sid"])}
     own = all(int(lab.get("copier_sid", -1)) == ids["copier_sid"] and
               (ids["sold_sid"] is None or int(lab.get("sold_sid") or -1) == ids["sold_sid"]) for lab in labs)
-    if flags != {1} or not own or not all(s26.label_ok({**lab, **ids}) for lab in labs):
+    if not own or not all(s26.label_ok({**lab, **ids}) for lab in labs):
         raise SystemExit(f"{o} {agent} {arm} {deal}: a label group flagged valid fails its checks")
     return labs
 
@@ -692,7 +694,9 @@ def cmd_gate(family: str, scan: list[str], ao2: list[str] | None, extension: boo
                               "kf_copier_removed": f"{len(removed)} of {len(traded)} trades",
                               "kf_copier_resold": resold, "kf_removed_otherwise": len(removed) - resold,
                               "k_no_trade_causes": dict(sorted(causes.items())),
-                              "gain_still_compatible": None if v["hi"] is None else max(0.0, v["hi"])}
+                              "gain_still_compatible": None if v["hi"] is None else max(0.0, v["hi"]),
+                              "caveat": "the interval bounds the scripted trade's effect (K's rule); what a taught "
+                                        "policy would gain from copiers is a separate effect Stage B does not measure"}
         route = (f"STOP: V for Blueprint at or below zero (plan 3.5 gate 2); interval {v['lo']}..{v['hi']}; "
                  f"details in stop_report")
     elif v["lo"] is None:

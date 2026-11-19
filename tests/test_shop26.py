@@ -822,9 +822,12 @@ def test_label_group_must_match_the_k_trade(monkeypatch, k_games):
             return ro.trade_labels("o", AGENT, "KkAO2", deal, dict(summary, k_labels=len(labels) if n is None else n), k)
         assert [lab["kind"] for lab in check(side["labels"])] == list(kinds)
         assert check([dict(lab, pair_valid=0) for lab in side["labels"]]) == []          # counts zero
+        assert check([]) == []                                                          # nothing captured
+        assert check([dict(side["labels"][-1], pair_valid=0, k_step=0)]) == []           # a partial capture, invalid
         bad = [[dict(lab, step=lab["step"] + 1) for lab in side["labels"]],                 # another step
                [dict(lab, copier_sid=-5) for lab in side["labels"]],                        # another copier
-               side["labels"][1:] if len(kinds) == 2 else side["labels"] * 2]               # a partial or doubled group
+               side["labels"][1:] if len(kinds) == 2 else side["labels"] * 2,               # a partial or doubled group
+               [dict(lab, pair_valid=i % 2) for i, lab in enumerate(side["labels"] * 2)]]   # mixed flags
         for labels in bad:
             with pytest.raises(SystemExit):
                 check(labels)
