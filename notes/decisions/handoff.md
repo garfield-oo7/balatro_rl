@@ -1,6 +1,6 @@
 # Handoff (updated 19 Nov 2026, about 10:40 SGT, by the shop25 thread)
 
-## Current: shop25 Stage B RUNNING under amendments A1 + A2 (Mac only after B26; no cutoff)
+## Current: shop25 Stage B RUNNING under amendments A1 + A2 + A3 (Mac on its queue; Linux only while the Mac cannot run)
 - **Done:** build, tests, smoke, Stage A (all gates PASS; RRAO - RAO +0.591, CI +0.339..+0.843, descriptive), identity
   Linux = Mac PASS, sizing N = 1,250 -> A1 (ADOPTED: block 964000-965249, `round25/amendment_A1.md`).
 - **A2 (ADOPTED 19 Nov ~10:35 SGT as the conservative option after 3 council rounds, `round25/amendment_A2.md` r5,
@@ -14,12 +14,18 @@
   epoch, line 2 the owner's words and time, line 3 the **episode id** = the id of the current `BATTERY` event. A
   failed chunk stops the dispatcher: rerun it whole as `B<k>_mac2_<start>` (manifest row first; A2 item 7). Restart
   the dispatcher only after checking `dispatcher.lock` holder and the `chunk.pgid` group are gone.
-- **Watching:** Linux `jobs/shop25/logs/watch2.sh` in the background (re-arm every heartbeat; after handling events
+- **A3 (ADOPTED 19 Nov ~13:20 SGT, council PASS r3, `round25/amendment_A3.md`, sha256 ea47e59a):** Linux starts a chunk
+  only while the Mac is away (owner's word; `logs/mac_away` on Linux), unreachable (`logs/mac_unreach` + a fresh
+  failed probe), or on battery with the owner's no / no answer for that episode (ask + 5-min timer first). Linux runs
+  only claimed rows: `jobs/shop25/logs/claim.sh B<k>` (witness fence; manifest row owner linux, out
+  `out/B<k>_linux_<start>`, only after CLAIM OK). It keeps one claimed reserve (now **B25**, claimed 13:2x SGT, not
+  started). Launch: `systemd-run --user --unit shop25-B<k>-linux` running `runner.sh` (W=8) over
+  `logs/queue_linux_B<k>.tsv`; a background wait on the unit; result from DONE/FAILED. After each Linux start, claim
+  the next reserve. A stale `logs/queue_edit.lock` on the Mac (ssh drop) is cleared by hand.
+- **Watching:** Linux `jobs/shop25/logs/watch4.sh` (A3; replaced watch2/3) in the background (re-arm every heartbeat; after handling events
   write the last id to `logs/power_ack`; `linux_ended_ack` after B26 is recorded). Heartbeat scheduled-task:d8d45637.
 - **Each finished Mac chunk:** `jobs/shop25/logs/pull_chunk.sh <folder>` (finalize, rsync, sha256, spot check).
-  Done: B01-B03.
-- **Open owner question (19 Nov ~10:30 SGT):** the Mac may leave home about 16:00 SGT; while it is away, should Linux
-  take whole chunks from the top (B25 down)? Default until answered: no (A2). A yes needs a new amendment.
+  Done: B01-B07 (Mac) + B26 (Linux). Owner answered the away question (B) -> A3.
 - **After all chunks:** manifest statuses done/excluded -> `shop25_check.py validity --stage B --sizing
   round25/stageA/sizing.json --council-confirmed "A1 amendment row 2026-11-19" --manifest round25/chunks.tsv` ->
   stage-b -> verdict -> result council -> write-up -> close-out (Round 24 + shop25 job copies to the owner).
