@@ -10,7 +10,12 @@ Mac dispatch. r5 is that option. Opus r2 (`shop25_A2_opus_r2.md`, on r4) AGREEs 
 be stopped before any new chunk is published where it can see it) and C2 (never restart a dispatcher while a chunk
 group is alive); r5 meets both (item 8: the new chunks go only into `queue_mac_A2.tsv`; item 4: the dispatcher refuses
 to start while an earlier chunk group lives) and takes its should-fixes S2-S8 that apply (S6: a FAILED chunk stops the
-dispatcher; S8: transfer lists named per chunk folder; S5: `$HOME` paths). Owner, about 10:30 SGT: the Mac may be home
+dispatcher; S8: transfer lists named per chunk folder; S5: `$HOME` paths). Neither reviewer has read `dispatcher.sh` or `watchdog.sh` (Sol r3 reviewed r4's `runner2.sh`/`power_guard.sh`;
+Opus r2 limits its AGREE to r4, or an r5 that changes only item 8's order). So this is **not a council pass**: the
+council did not pass in 3 rounds, and r5 is adopted as the more conservative option under AGENTS.md "Autonomy",
+stricter than r4 on every point either reviewer raised; the evidence for the new scripts is the thread's Mac dry tests
+(item 4) and a real-path check (10:40 SGT: the setpgid wrapper exec'd the real `scripts/rust_shop_panel.py --help`
+from `jobs/shop25/run` on the Mac, rc 0). Owner, about 10:30 SGT: the Mac may be home
 until about 16:00 SGT today. Takes effect from the campaign-log row `amendment` that names this file's sha256.
 Scripts: `round25/stageB_scripts/` (identical to `jobs/shop25/logs/` on both machines). `runner2.sh` and
 `power_guard.sh` there are r4's, superseded and never run in production.
