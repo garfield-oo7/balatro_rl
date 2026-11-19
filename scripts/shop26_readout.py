@@ -534,7 +534,10 @@ def coverage(family: str, kk: list[str], strata: dict, flags_agent: str | None) 
                     c["pairs"] += int(x["path"] == "sale" and int(x["pre_full"]) == 1)
                 elif in_range(deal, PROBE) and x["path"] == "sale" and int(x["pre_full"]) == 1:
                     c["probe_paths_tried"] += 1
-                    c["probe_paths"] += int(s26.sale_reaches_buy(flags, *labs))
+                    ok = s26.sale_reaches_buy(flags, *labs)
+                    c["probe_paths"] += int(ok)
+                    if not ok:                        # Fable r4: a failed rebuild is named, never silent
+                        c.setdefault("probe_paths_failed", []).append(deal)
     for c in out.values():
         c["short"] = {k: f"{c[k]} < {v}" for k, v in COVERAGE.items() if c[k] < v}
         c["met"] = not c["short"]

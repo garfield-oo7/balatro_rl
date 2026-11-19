@@ -474,7 +474,12 @@ AO2's list (the smoke's union and its controls), and `k-lists AO2 --smoke` gives
 production. It starts with `--expect` on the committed file, runs `shop26_check.py validity`, `pairs` (on the k-lists
 partition), `rank-order` and `control` (on at least one real control deal) on its outputs. A check with nothing to
 check on the smoke (no eligible game for a lineage, no sale-funded or ranked trade) is reported "not exercised", not
-passed. The smoke restarts one cell into its own `--out` to exercise the resume checks, and reports worker-seconds per
+passed. The smoke then runs every readout command on its own outs, read back from disk, in the production order: `extension`
+(with its record), `o2`, `k-lists`, `tranche`, `gate` (coverage rebuilds from saved side files) and `bank`, with
+`--smoke`; a coverage rebuild that fails is listed by deal (`probe_paths_failed`), never only counted. It records the
+peak memory of each checker and readout command, and the run thread projects the production scan's peak from it
+before step 1 (14 GB box, shop25 beside it). The smoke restarts one cell into its own `--out` to exercise the resume
+checks, and reports worker-seconds per
 game and per recorder exit, and the recorder, side-file and merge bytes. The recorder and AO2 timers include the work
 around them and there is no per-estimator-call timer, so per-call times are reported as estimates (labelled so). One known scorer-firing fixture is chosen from a recorded snapshot before the smoke. No
 native clean-clone regression is needed, because neither `native/` nor the observation code changes.
@@ -563,4 +568,5 @@ conservative option, with both seats' should-fixes.
 | `review-diff` of the round-3 delta (Opus standards and spec reviewers) | the `k-lists` rest list mixed two blocks: one list per partition now (test); `bank` validates the Kk set; the sale step itself is inside `HalfSwap`; Stone no longer counts as unsupported; `pairs` checks Kf on empty lineages and prints "NOT EXERCISED"; four conditionally imported modules added to `CODE_FILES`; stale docstrings |
 | Today's council (Fable 5.2 + Sol) on the post-round-3 changes: Sol r4 1-4 | 1: `expected_identity.json` is generated and committed at the freeze; 2: section 7 (reconciled cells, decision records, control streams incl. `offers`, side-record checks); 3: `-` for empty partitions, given paths read, exact cell keys, stray first rows refused; 4: `sale_reaches_buy` with counters, identity flags |
 | Sol r4 should-fixes | the STOP report (sold, resold vs removed, no-trade causes, the gain still in the interval), `n_trades` required on traded rows, malformed side records and missing event streams refused on restart, git return codes and rename paths, `machine.py` pinned, `stone` in the status list, smoke timings labelled |
+| Fable r4 (AGREE at 0cd1275f5) should-fixes | the smoke runs every readout command from disk and records peak memory for a production projection; failed probe rebuilds listed by deal; 1eb9e2757 goes to the council's second round |
 | Build finding: arm AO2 left AO's log inside its game rows | `rust_shop_panel.arm_streams` splits `ao_log` for `ao2` arms too, so AO2 and AO26 rows compare field by field; the test cells now split rows exactly as `run_job` does |
