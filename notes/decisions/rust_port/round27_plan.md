@@ -1,0 +1,252 @@
+# Round 27 plan: RR78, score-checked rerolls at the Ante 7-8 shops (fixed shop13c finals, obs v2, no training) — DRAFT r0
+
+Round 27 (council PASS 20 Nov 2026, `advisor/next_after_shop25_{sol,opus}_r1.md`). Facts: `round27/facts/data_facts.md`
+(recorded shop25 games) and `round27/facts/code_facts.md` (code and engine). Baseline: **LH2RRAOa4**, shop25's arm and
+the reference since shop25 (HELPS, +0.366 +/- 0.092, entry 64; `shop25_plan.md`, frozen at b2a333cbb). Everything this
+plan does not change is as frozen in `shop25_plan.md` sections 3 and 7 (and shop21 sections 3-7 through it) and is
+cited, not repeated. Draft by the Round 27 thread (Opus 5.5, high), 20 Nov 2026. Review: council of Sol (codex
+gpt-6.2-sol, xhigh, priority) + Opus (claude-opus-5-5, high); passes when both AGREE with no open objection, at most 3
+rounds; after 3 rounds without agreement the more conservative option is taken and logged (AGENTS.md, Autonomy).
+Nothing is trained, so nothing can enter a reward.
+
+## 1. Question and why it matters for the win rate
+**Question.** When shop25's rule RR, unchanged, may also act at the agent's shop exits in Antes 7 and 8, do the fixed
+shop13c finals under the reference hand player beat more blinds?
+
+**Why (facts, corrected from the council's premise).**
+- Games that get far die late: of the 1,148 RR-arm games (3 copies x 1,250 deals) that reach an Ante 7 exit, 706 lose at
+  Ante 7 (61.5%) and 324 of the 442 that reach Ante 8 lose there (73.3%); 118 win (data facts Q3). Most of those
+  losses are at the Boss (61% at Ante 7, 79% at Ante 8). A saved game there is worth more wins per point of loss share
+  than a save at Antes 4-6 (Opus r1, C3).
+- Under RR the agent's shop at Antes 7-8 is left alone: R and RR stop at Ante 6, and the agent buys 0.10-0.12 jokers per
+  visit there itself (Opus r1, C2).
+- **The money is less than the council read.** The $63 / $93 shop-entry figures are means with a long tail. At exit 18
+  (the first Ante 7 exit, the only one the recorded control can tell us cleanly) the RR arm holds a median $38 (mean
+  $52.8); exits that can trade afford 1.52 rerolls on average, about what RR had at Antes 4-6 (1.35-1.98); 11% cannot
+  afford one. Later exits look richer (2.3-4.1 rerolls) but those are upper bounds, because RR78's spending at the
+  earlier Ante 7 exits will lower them (data facts Q2).
+- **Bull or Bootstraps blocks more rerolls late:** held at 25% of Ante 7 exits and 34% of Ante 8 exits (12-20% at Antes
+  4-6). RR does not reroll there (`cash_joker`); R's one look still runs. Free slots are rare (about 1%), so R acts at
+  almost every exit.
+- **The per-look hit rate falls with the ante:** RR-only swaps per reroll 10.4% / 6.1% / 4.0% at Antes 4 / 5 / 6.
+  Estimated games with a 7-8 trade: 18-35 per copy (exit 18 only, 2.5-4% per look) to 83-133 (every 7-8 exit at the
+  recorded money) (data facts Q2c). Stage A measures it.
+- R's one-hand check cannot see the Ante 8 showdown bosses (Amber Acorn, Violet Vessel, Crimson Heart, Verdant Leaf,
+  Cerulean Bell all act only in the boss round; code facts Q3) or The Wall / Needle / Water at Ante 7. RR78 can only
+  help through boards R scores as stronger in general.
+
+**Forecast (heuristic, Opus r1):** +0.03 to +0.10 blinds, up to about +0.5 points of win rate. This plan sizes for
++0.05 blinds (section 5). Wins are a declared secondary, not the primary: the paired win difference is too rare an
+event to resolve at an affordable N.
+
+## 2. Design
+- **Agents:** shop13c_s1-s3 finals (+ov2), sha256 164f0d2c / e0a25f7e / 68de30e4 (pins in `shop20/results/out/pins.txt`),
+  copied into each job with their training manifests and re-pinned at launch.
+- **One change:** rule **RR78** = RR with its scope Antes (4, 5, 6, 7, 8) instead of (4, 5, 6). Nothing else changes:
+  R's check (margin 0.15, z 2.33, 32 samples, reserve $25, classes, estimator seeds `deal x 100 + visit`), RR's 5-reroll
+  cap, floor `max(25, interest_cap)`, the `cash_joker` stop, the guards, one trade per exit, labels and logs. AO stays at
+  `joker_order_rule.VERSION = 1` in both arms whatever shop26 decides about AO2.
+- **Arms:** control `LH2RRAOa4` (frozen, shop25); treatment **`LH2RR78AOa4`** (identical plus the scope).
+- **Order:** this draft -> council (Sol + Opus) -> freeze (sha256 + commit in a log row) -> build on branch `round27`
+  (section 8) and minimum tests -> smoke (Mac) -> Stage A (Mac) -> stop rules and sizing record -> Stage B (Mac) ->
+  verdict -> result council -> write-up and close-out.
+
+## 3. Rule RR78 (to FREEZE)
+RR exactly as `shop25_plan.md` section 3, with `in_scope` reading the arm's antes (4-8). Consequences, stated so the
+checker can test them:
+1. Through Ante 6 the two arms are the same rule on the same game: every Ante 4-6 firing is identical (rows, steps,
+   hashes).
+2. The arms first differ at the treatment's first firing at ante >= 7 **that takes any step** (a k = 0 swap or a
+   reroll). A 7-8 firing that takes no step (R finds nothing and the floor, cap, `cash_joker` or a guard stops RR) leaves
+   the game unchanged (R's isolation assertions; shop25 test 1). A k = 0 swap at Ante 7-8 is part of the change: the
+   control never fires there.
+3. The firing at exit 23 (the shop before the Ante 8 Boss) keeps the $25 floor and R's $25 reserve, although money has
+   no later use there. Deliberate: one change at a time (variant B1 is the named follow-up, section 9).
+4. Identity: the treatment's identity is the control's recorded identity plus one block `rr78` = {version 1, the RR
+  block and its digest, antes [4, 5, 6, 7, 8], owner}. R's digest 1a1ade4a and RR's digest c0a5989a stay byte-identical;
+  the embedded `rr.r.antes` keeps reading [4, 5, 6] (R's identity), and the scope is read from `rr78.antes`.
+5. The ante never falls within these games (0 decreases in 7,500 recorded games; no LH arm buys vouchers), so "ante >=
+   7" is a clean divergence key. The checker asserts it per game.
+
+**Exposure unit (used by stop rules and the verdict):** a game is *exposed* when the treatment executed at least one
+rule swap (any k) at a firing with ante >= 7. Rerolls without a swap are counted and reported but are not exposure.
+
+## 4. Stage A: sizing and exposure on spent deals (descriptive, no verdict)
+- **Pairs:** the 1,148 (copy, deal) pairs of 964000-965249 whose recorded LH2RRAOa4 game reached exit 18
+  (`round27/facts/stageA_pairs.tsv`: 388 / 369 / 391). The treatment plays only these; the control is shop25's recorded
+  game (raw record `archive/shop25/` on Linux, second copy on the Mac). Every other pair has difference 0 by
+  construction (section 3 item 2) and is filled with 0.
+- **Why spent deals are acceptable here:** the RR78 idea came from these deals' descriptive statistics, so Stage A only
+  sizes Stage B, checks exposure and guards against harm. It is never evidence for the verdict.
+- **Two check samples, chosen by rule before any Stage A game:**
+  - *Control rerun (48 pairs):* within each copy, rank the Stage A pairs by `sha256("r27rerunA:<copy>:<deal>")`; take the
+    first 4 recorded on Linux (deals 965050-965249) and the first 12 recorded on the Mac. Rerun as LH2RRAOa4 on the Mac
+    and compare the whole game with the recorded one, every stream, timing keys removed. This covers both recording
+    platforms and all three copies (code facts item 8).
+  - *Skip check (30 pairs):* among pairs that did **not** reach exit 18 and ended at 15-17 blinds (lost in Ante 6, so all
+    of RR's Ante 4-6 path ran), rank by `sha256("r27skipA:<copy>:<deal>")` and take the first 10 per copy. Play the
+    treatment and compare the whole game with the recorded control (must be identical).
+- **Cost (Mac, W=12):** 1,148 x about 142 worker-s + 48 x 138 + 30 x about 110, x 1.10 wall overhead / 12: **about 4.4 h**
+  (data facts Q5; battery pauses excluded).
+- **Evidence gates (any failure: INVALID EVIDENCE, no Stage B, diagnosis to the council):**
+  1. Completeness: every expected (copy, deal, arm) played exactly once, from the committed lists (not by agreement
+     between outputs); no extra game; a partial out refused.
+  2. Pins: models, engine wheel per platform, control identity = shop25's recorded `identity.json`; treatment identity =
+     control + `rr78` (section 3 item 4).
+  3. Firing completeness: treatment one `rr_log` k = 0 row per agent shop exit at antes 4-8, with consecutive k inside
+     each firing; control (recorded) one per exit at antes 4-6.
+  4. Firing match: every Ante 4-6 treatment `rr_log` row equals the recorded control's row in every field except
+     `seconds`; extra treatment firings are all at ante >= 7.
+  5. Prefix identity: up to the first 7-8 firing with steps > 0, the event lists are equal (that firing's
+     `events_before` cuts both) and every complete blind row with `blind_no <= blinds_done` is equal. Where the treatment
+     took no 7-8 step, the whole game equals the control (runs row without rule fields, blind rows, ordered events, step
+     count).
+  6. The two check samples above are identical end to end.
+  7. Accounting and loopholes as shop25 section 7 (steps = agent + AO + rerolls + 2 x swaps; reroll debit = price;
+     dollars never below the floor after a rule reroll; blinds from blind rows = runs row; no game above 24; every win
+     has 24; ante never falls).
+- **Stop rules (valid evidence; any one stops Round 27 before Stage B; the council reviews the diagnosis):**
+  - S1 *Negligible exposure:* fewer than 75 exposed games pooled (2% of 3,750), or any copy under 20 of 1,250.
+  - S2 *Scorer failure:* R's failure share (shop21 rule 2) over all treatment evaluations at antes 7-8 above 1%
+    (strict).
+  - S3 *Upgrades undone:* 50% or more of 7-8 rule-bought jokers with at least 1 completed blind after are sold by the
+    agent within 1 completed blind (only when at least 30 are eligible; else descriptive).
+  - S4 *Harm:* the upper end of the 95% interval of D_A (below) under 0.
+  - S5 *Too small to measure:* the sized N (section 5) above 2,000.
+- **Measures (descriptive):** D_A = per deal the mean over the three copies of (treatment - recorded control) blinds,
+  zero-filled, mean and 95% interval over the 1,250 deals, and per copy; exposed games per copy; firings, rerolls, spend,
+  stops (incl. `cash_joker`, `floor`, `cap5`) and swaps by ante and by k (k = 0 vs k >= 1); money at 7-8 shop entry;
+  retention of 7-8 rule buys; R/RR failures; seconds per firing; wins gained and lost; Ante 7 and Ante 8 loss shares;
+  Ante 8 boss beaten rate by boss.
+
+## 5. Stage B: confirmation on fresh deals
+- **Block:** fresh deals **966000-967999** reserved; the first N are played (N from the sizing rule).
+- **Arms and pairs:** the control LH2RRAOa4 plays every (copy, deal). The treatment LH2RR78AOa4 plays (a) every pair
+  whose control game reached exit 18, and (b) a skip-check sample: control pairs that did not reach exit 18, ended at
+  15-17 blinds and have `int(sha256("r27skipB:<copy>:<deal>"), 16) % 10 == 0`. All other pairs are filled with
+  difference 0 (section 3 item 2). The plan council must approve this design explicitly; the fallback, if it does not,
+  is the treatment on every pair (about 1.5x the games).
+- **Primary P = LH2RR78AOa4 - LH2RRAOa4**, mean blinds beaten, deal-paired: per deal the mean over the three copies of
+  the zero-filled arm difference; P the mean over N deals; 95% half-width 1.96 x sd / sqrt(N).
+- **Sizing (fixed before Stage A data):** s_A = sd over the 1,250 Stage A deals of D_A's per-deal values; s_plan =
+  1.10 x s_A (a margin for heavy tails and a different deal sample; Stage A's control already carries RR at Antes 4-6, as
+  Stage B's does); **N = ceil(7.85 x s_plan^2 / 0.05^2)**, rounded up to a multiple of 50, minimum 600 (80% power for
+  +0.05 blinds at 95%). For scale: s_A = 0.53 (the analog in data facts Q4) gives N = 1,100. N > 2,000 is stop rule S5.
+  Why +0.05 blinds: the low half of the forecast, and the largest N the Mac can play in about a day (2,000 deals is
+  about 22 h). N and its projected hours go into a logged sizing record before any Stage B game. N <= 1,500: launch
+  after the record. 1,500 < N <= 2,000: the council confirms the computed N or cancels; it never picks a smaller N.
+- **Evidence gates:** as Stage A gates 1-5 and 7, with the control from the same chunk instead of the shop25 record; the
+  Stage B skip-check pairs must be identical end to end; each chunk counts only when both its jobs are complete and
+  checked.
+- **Verdict, in this order (strict inequalities):**
+  1. Any gate failure: INVALID EVIDENCE.
+  2. The all-deal estimate, interval and per-copy differences are always reported, with exposed games per copy.
+  3. **HURTS** = upper end below 0, whatever the exposure (rerolls spend money even without a swap).
+  4. **HELPS** = lower end above 0 **and** the exposure gate: every copy has at least ceil(0.5 x e_min x N) exposed
+     games, where e_min = the lowest copy's Stage A exposed share (exposed games / 1,250), frozen in the sizing record. A
+     positive interval without that exposure is INSUFFICIENT EXPOSURE: no promotion, diagnosis to the council.
+  5. Otherwise NO MEASURED READING (NMR).
+- **Secondaries (declared now, all descriptive):** paired win-rate difference with its 95% interval, wins gained and
+  lost per copy; Ante 7 and Ante 8 loss shares among games that reach them; Ante 8 boss beaten rate by boss; swaps by
+  ante and by k; rerolls, spend and stop reasons by ante; money at 7-8 shop entry; retention of 7-8 rule buys; R
+  failure fraction by arm; seconds per game.
+- **Routes (fixed before data):** HELPS: RR78 replaces RR in the reference shop rule; LH2RR78AOa4 is the next baseline.
+  HURTS, or NMR with the upper end below +0.05: RR at its current floor adds nothing measurable at Antes 7-8; the next
+  lever goes to the council (section 9). NMR otherwise: recorded, not rerun without a new reason. INVALID EVIDENCE or
+  INSUFFICIENT EXPOSURE: no route; diagnosis to the council.
+- **Cost (Mac, W=12):** per deal 3 control games x about 103 worker-s + about 0.92 treatment games x about 142 + skip
+  checks (about 0.03 x 110), x 1.10 / 12: about 41 s of wall time per deal. N = 1,100: about 12.5 h; N = 2,000: about
+  23 h. With the fallback (treatment on every pair): about 1.5x.
+
+## 6. Machines and chunks
+- **The Mac runs Round 27.** Linux belongs to shop26 (the owner's brief for this round). Every Mac launch follows the
+  MacBook power rule: `pmset -g batt` before each launch and at each chunk start; on battery, ask the owner and start a
+  5-minute timer. **Deviation from the power rule's fallback, stated:** without the owner's yes the work waits for AC
+  rather than moving to Linux, because Linux is shop26's. Linux is used only if the shop26 thread releases it in
+  writing (logged), and only after a Linux-Mac identity check of the new path: deals 968000-968019, copy s1, both arms
+  on each machine, every stream compared (timing removed), with coverage of at least one 7-8 reroll followed by an R
+  evaluation and one executed 7-8 swap; if the 20 deals lack coverage, a diagnostic supplement 968020-968059 (copy s1,
+  treatment only).
+- **Chunks:** Stage B in 50-deal chunks from 966000 upward, listed in a manifest `round27/chunks.tsv` committed before
+  launch (one owner and one `--out` pair per chunk). Each chunk is two resumable jobs on the Mac: the control on all
+  pairs, then the treatment on the list derived from that control (`round27_check.py lists`, the list's sha256 in the
+  manifest). A dispatcher under `caffeinate -i` runs chunks in order, writes DONE / FAILED per job and stops on a
+  failure; a failed job is rerun whole into a new `--out` with a manifest row first.
+- **Wake:** the protocol heartbeat (scheduled-task:aae96510, 2 h, bound to this thread) plus a background until-loop on
+  the markers. Each finished chunk: finalize, rsync from an explicit list to Linux `jobs/round27/from_mac/`, `sha256sum
+  -c`, spot check. The checker runs on Linux (at most 2 cores, `nice`), reading all chunk folders.
+
+## 7. Where the code lands (shop26 safety)
+- RR78's play-path edits (`replacement_rule.py`, `rust_scripted_shop.py`, `rust_shop_panel.py`) change
+  `shop26_stage_b.code_pins()`. shop26's running units execute code from the worktree `shop26-run`, which merges
+  `origin/jackdaw-rust-upgrade`, and a shop26 cell launched from a head carrying the edits fails `--expect` (fail
+  closed; code facts item 1).
+- So the **build lives on branch `round27`, pushed**; Round 27 job copies are made from its head. Notes, plans, logs and
+  data go to `jackdaw-rust-upgrade` as usual (no file under `scripts/` except new non-play-path files such as
+  `round27_check.py`, which `CODE_FILES` does not list). The code merges into `jackdaw-rust-upgrade` only when shop26's
+  Stage B is banked or the shop26 thread agrees in writing (logged). The shop26 thread is told this plan before the
+  build starts.
+- No new module on the play path (`test_shop26.py::test_code_files_cover_a_played_game`); RR78 lives inside the three
+  existing files.
+
+## 8. Build and tests (minimum list, `notes/minimum_tests.md`; once, at the final code)
+- **Code** (no `native/`, no observation change: no clean-clone regression):
+  - `replacement_rule.py`: `ANTES_78 = (4, 5, 6, 7, 8)`; `in_scope(phase, d, antes=ANTES)` (default keeps every caller);
+    `rr78_config()` (section 3 item 4). `config()`, `rr_config()`, `CONFIG`, `RR_CONFIG`, the estimator untouched.
+  - `rust_scripted_shop.py`: arm `LH2RR78AOa4` = LH2RRAOa4's entry with a distinct flag `rr78` (the `rr` flag stays on
+    its two shop25 arms, `test_shop25.py:137`); the controller reads the arm's antes; the RR hook calls `in_scope` with
+    them; a Round 27 guard: Stage A lists on 964000-965249 allowed only for LH2RR78AOa4 and LH2RRAOa4 under
+    `--round27-production A`; 966000-967999 reserved for those two arms under `--round27-production B`; 968000-968059
+    for the identity check only.
+  - `rust_shop_panel.py`: identity block `rr78`; the `run_job` guard; streams (`rr_log`, `rr_track`) for `rr78`; a
+    per-copy deal-list option for LH arms that does not switch on the shop26 path (shop26 runs unchanged: same flags,
+    same checks).
+  - `scripts/round27_check.py` (new, not on the play path): Stage A and B lists, gates, measures, stop rules, sizing,
+    chunk manifest, multi-out combine with a recorded control, zero fill, verdict, identity compare. Built from
+    `shop25_check.py` (touch points in code facts Q5).
+- **Tests** (on the Mac, at the final code): `tests/test_round27.py`:
+  1. Identity: R and RR digests unchanged (1a1ade4a, c0a5989a); treatment identity = control's + `rr78`; `rr78.antes`
+     = [4..8].
+  2. Equal through Ante 6: on a spent deal that reaches Ante 7 for copy s1 (963000), the treatment's Ante 4-6 `rr_log`
+     rows and events up to its first 7-8 step equal the control's.
+  3. Scope: a 7-8 firing occurs in the treatment and never in the control on that deal; a 7-8 firing with no step
+     leaves the game unchanged (whole-game equality on a deal where the treatment takes no 7-8 step, if one exists in
+     the spent list; else a fixture).
+  4. Guards: arms refused outside their blocks and other arms refused inside them; the LH deal-list option refuses
+     shop26 arms and shop26 lists keep their path.
+  5. Checker fixtures: divergence key (first ante >= 7 firing with steps > 0, k = 0 swap included); zero fill; a missing
+     treatment pair on the list, an extra pair, a skip-check mismatch, a prefix mismatch, an Ante 4-6 row mismatch and
+     a missing 7-8 exit row each fail; a falling ante fails.
+  Plus the existing `test_shop25.py`, `test_shop25_check.py`, `test_shop21.py` and
+  `test_shop26.py::test_code_files_cover_a_played_game`, once.
+- **Smoke (Mac):** both arms, copy s1, spent deals 963000, 963003, 963005, 963006, 963010, 963014, 963015, 963018,
+  963019 (they reach Ante 7 under LH2RRAOa4), through the production script, with timing. The control must equal
+  shop25's archived records of those games. **Coverage required:** at least one 7-8 reroll followed by an R evaluation
+  and at least one executed 7-8 swap; if missing, a diagnostic supplement on 963020-963059 copy s2-s3 (treatment and
+  control) before Stage A. Expensive runs are gated on the smoke, the minimum tests and Stage A's gates; code is not sent
+  to another council round unless a gate fails.
+
+## 9. Deals, disk, risks
+- **Deals:** tests and smoke on spent 963000-963059; Stage A on spent 964000-965249 (recorded pairs and the two check
+  samples); Stage B 966000-967999 (first N); Linux identity (only if Linux is released) 968000-968059. 965250-965999,
+  968060-969999 stay unseen. Checked against the campaign log, plans, guards and tests on every branch (data facts Q6).
+- **Disk (expected):** Mac job copies are APFS clones (shared blocks; about 3.9 GB in `du`); models 3 x 7 MB per copy.
+  Outputs compressed: Stage A about 15 MB, Stage B up to about 45 MB (8,000 games), smoke and checks under 10 MB, the
+  panel row about 10 MB. Linux: `jobs/round27/from_mac` copies of the outputs only. Close-out per protocol step 7.
+- **Risks:**
+  - Exposure too low (falling hit rate per look, `cash_joker` at 25-34% of exits): S1 and S5.
+  - Spending at Ante 7 lowers money at Ante 8 and the agent's own Ante 8 buys: Stage A prints money and agent buys at
+    7-8 entry per arm; S4 catches clear harm.
+  - Winner's curse from scoring more offers: realized vs predicted r for 7-8 swaps beside Antes 4-6, as shop25.
+  - The Ante 8 Boss is a showdown boss R cannot see; Acorn flips and shuffles jokers in the boss round. Descriptive
+    readout by boss.
+  - The recorded control was played at d02654fca; 16 commits since change no LH2RRAOa4 game (inferred from the diffs;
+    identities equal, measured). Stage A's prefix gate on all 1,148 pairs and the 48-pair rerun prove it or fail closed.
+  - Mac availability: chunks keep partial work; the work waits for AC (section 6).
+- **Named follow-ups (not in this round):** B1, rerolls below the interest cap at Ante 6 or a $0 floor in the last shop
+  before the Ante 8 Boss (needs a saved-shop replay first, entry 64); "RR as a teacher" after shop26's Stage C.
+
+## 10. Optional: the reference on the panel
+A descriptive 300-seed panel row for LH2RRAOa4 (900 games, deals 100000-100299) started 20 Nov 07:28 SGT on the Mac in
+the owner's AC window (log row `launch`), so the headline panel win rate sits on the current reference. It is not part
+of the verdict. If RR78 HELPS, the same row for LH2RR78AOa4 follows.

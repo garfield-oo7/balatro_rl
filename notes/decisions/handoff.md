@@ -1,6 +1,39 @@
-# Handoff (updated 19 Nov 2026, about 10:40 SGT, by the shop25 thread)
+# Handoff (updated 20 Nov 2026, about 07:45 SGT, by the shop25 thread)
 
-## Current: shop25 VERDICT HELPS (20 Nov 2026); write-up in progress; then close-out and the next-experiment council
+## Current: Round 27 (RR78: score-checked rerolls at Antes 7-8) to PLAN; shop25 CLOSED HELPS; shop26 runs on Linux
+- **Next experiment (council PASS, 20 Nov):** Sol and Opus both chose **RR78**: shop25's rule RR, unchanged, allowed to
+  act at the Ante 7-8 shops too, against the new baseline **LH2RRAOa4**; primary = change in mean blinds (wins
+  descriptive), deal the unit, three fixed shop13c copies (+ov2), greedy. Notes:
+  `notes/decisions/rust_port/advisor/next_after_shop25_{sol,opus}_r1.md`. They differ on stage 1, which the plan
+  settles: Sol, a 150-deal pilot of how often late RR finds an executable upgrade; Opus, a sizing Stage A replaying
+  only the new arm on the 1,148 shop25 games that reached Ante 7 against the recorded baseline (stop if too few late
+  trades or N > 2,000), then Stage B on fresh deals (about 1,000-1,250; the new arm may skip pre-Ante-7 play only if
+  the plan council approves). Opus's risks: fewer trades per look in late antes (10% at Ante 4 to 4% at Ante 6),
+  forecast +0.03 to +0.10 blinds (may be too small to resolve), the Ante 8 boss and R's one-hand check, the panel
+  tool's deal-list option is tied to shop26's run path. Deferred: rerolling below the interest floor (needs a
+  saved-shop replay first). Check deal block 966000-967249 against the campaign log before reserving it. Optional: a
+  300-seed panel row for LH2RRAOa4 (about 2-3 h Mac) to put the headline win rate on the baseline.
+- **Machines:** Linux belongs to shop26 (its scan, AO2 replays and K arms; its own heartbeat
+  scheduled-task:1c4be51e; never `systemctl stop` its units). Round 27 runs on the **Mac** under the MacBook power
+  rule; the owner said the Mac is home until about 10:00 SGT 20 Nov, and the Mac is idle (no shop25 process).
+- **shop26:** shop25's new baseline is a Round 27 matter only; shop26 keeps its frozen controls (both council seats).
+- **Heartbeat:** shop25's (scheduled-task:d8d45637) deleted 20 Nov. The Round 27 thread arms its own before its first
+  long job.
+- **Open owner decision (shop25 close-out):** removing about 15 GB of job copies with nothing unique: Linux
+  `jobs/shop25/run`, `jobs/shop25/rd`, `jobs/round24/run`; Mac `jobs/shop25/run`, `jobs/round24/run`
+  (`round25/retention.md`). Asked in the shop25 thread; whoever gets the owner's yes removes them and logs
+  `scripts/disk_report.py`.
+- **Standing owner instructions:** AGENTS.md (council Sol + Opus decides moves; deletions only with the owner's path-list
+  approval; MacBook power rule; times in SGT; new threads Opus 5.5 high; Fable sub-agents allowed again in this
+  project since 20 Nov). shop25 lessons: on Linux the Python is `~/.cache/jdvenvs/py-rust023/bin/python`
+  (`~/personal_projects/balatro_rl/.venvs/` exists only on the Mac); background waits stop after 2 h and must be
+  re-armed; never edit a running bash script in place.
+
+## Earlier: shop25 CLOSED, VERDICT HELPS (20 Nov 2026)
+- **Write-up:** entry 64, `data/shop25_rr_964000/` (`scripts/shop25_record.py`), README row, results page; published
+  (main at 2735d149d). Trail review `advisor/shop25_trail_review_sol.md` (Attention items corrected or logged).
+- **Storage:** raw record in Linux `archive/shop25/` (1,801 files, 117 MB) with a second copy on the Mac
+  `~/balatro_backup/from_linux/shop25/`; Mac originals in Mac `archive/shop25/` (`round25/retention.md`).
 - **Result:** Stage B P = LH2RRAOa4 - LH2RAOa4 = +0.366 +/- 0.092 blinds (CI +0.274 to +0.459), N 1,250 deals
   964000-965249, copies +0.517 / +0.326 / +0.257, exposure gate met, validity PASS. Result council PASS (Sol r1 +
   Opus r1 AGREE, `advisor/shop25_result_{sol,opus}_r1.md`). Route: RR replaces R in the reference shop rule;
