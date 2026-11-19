@@ -6,7 +6,12 @@ Opus r1. r5: Sol r3 (`advisor/shop25_A2_sol_r3.md`, DISAGREE, B1-B5): the gate a
 chunks go into a queue file the retired runner never reads; one dispatcher by exclusive lock only; a watchdog kills a
 chunk left without its dispatcher; the transfer script fails hard. Sol's three rounds are used up; under AGENTS.md
 "Autonomy" the council's more conservative option applies, which Sol r3 names: unstarted chunks run only under guarded
-Mac dispatch. r5 is that option. Takes effect from the campaign-log row `amendment` that names this file's sha256.
+Mac dispatch. r5 is that option. Opus r2 (`shop25_A2_opus_r2.md`, on r4) AGREEs on condition C1 (the old runner must
+be stopped before any new chunk is published where it can see it) and C2 (never restart a dispatcher while a chunk
+group is alive); r5 meets both (item 8: the new chunks go only into `queue_mac_A2.tsv`; item 4: the dispatcher refuses
+to start while an earlier chunk group lives) and takes its should-fixes S2-S8 that apply (S6: a FAILED chunk stops the
+dispatcher; S8: transfer lists named per chunk folder; S5: `$HOME` paths). Owner, about 10:30 SGT: the Mac may be home
+until about 16:00 SGT today. Takes effect from the campaign-log row `amendment` that names this file's sha256.
 Scripts: `round25/stageB_scripts/` (identical to `jobs/shop25/logs/` on both machines). `runner2.sh` and
 `power_guard.sh` there are r4's, superseded and never run in production.
 
@@ -57,9 +62,11 @@ Owner, 19 Nov 2026 about 10:15 SGT, after the thread offered to keep Linux takin
      `dispatcher.sh`; if not, it kills the chunk's process group and logs `DISPATCHER LOST`; that chunk then reruns
      whole under item 7. The dispatcher restarts a dead watchdog. On a normal exit with a group still alive, the
      watchdog is left to kill it.
-   - **One dispatcher (Sol r3 B2):** only a successful `mkdir logs/dispatcher.lock` lets a dispatcher run; there is no
-     automatic stale-lock takeover (a leftover lock is cleared by hand, logged, after checking its holder and chunk
-     group are gone). It also refuses while `runner.sh` runs.
+   - **One dispatcher (Sol r3 B2, Opus r2 C2):** only a successful `mkdir logs/dispatcher.lock` lets a dispatcher run;
+     there is no automatic stale-lock takeover (a leftover lock is cleared by hand, logged, after checking its holder
+     and chunk group are gone). It refuses while `runner.sh` runs, and while `chunk.pgid` names a live process group.
+   - **A failed chunk stops dispatching (Opus r2 S6):** after a chunk ends with a non-zero code the dispatcher marks it
+     FAILED and exits (state `failed`); the watcher wakes the thread, which reconciles under item 7.
    - **Owner's answer:** each `BATTERY` event wakes the thread (item 5); it asks the owner and arms a 5-minute wake
      timer. Yes: a permission for that episode. No, or no answer: the Mac stays paused or held and **the work waits
      for AC**; it does not go to Linux. This overrides the AGENTS.md power rule's "run the work on the Linux box
@@ -72,6 +79,8 @@ Owner, 19 Nov 2026 about 10:15 SGT, after the thread offered to keep Linux takin
      battery with the permission text in its launch line; AC retired it; the next battery sample opened a new episode
      and held; an empty queue idled; `kill -9` of the dispatcher mid-chunk: the watchdog killed all 5 processes and
      logged DISPATCHER LOST; with `QUEUE_FINAL` and a second empty scan the dispatcher exited and released its lock.
+     10:32 SGT: a panel exiting with code 3 made the dispatcher mark F1 FAILED and exit without launching F2; with a
+     live process group named in `chunk.pgid` a new dispatcher refused to start.
 5. **Events and watching:** the dispatcher (and the watchdog, only after the dispatcher is gone) appends every
    transition to `logs/power_events.log` with a sequential id (DISPATCHER START, BATTERY, PAUSE CONFIRMED/PENDING,
    PERMIT ACCEPTED/REJECTED/RETIRED, RESUMED, AC, ORPHANS, WATCHDOG (RE)STARTED, DISPATCHER LOST). `watch2.sh` on

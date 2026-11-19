@@ -13,11 +13,12 @@
 # One dispatcher: only a successful `mkdir logs/dispatcher.lock` lets it run (no automatic stale-lock takeover; a
 # leftover lock is cleared by hand after checking the holder and its chunk group are gone). Refuses while runner.sh
 # runs. A watchdog (watchdog.sh) kills the chunk group if this dispatcher dies; the dispatcher restarts a dead watchdog.
+# A FAILED chunk stops the dispatcher (no further launches). It refuses to start while an earlier chunk group is alive.
 # Queue: as runner.sh (chunk start n out; first row whose out does not exist). Empty queue: idle, until QUEUE_FINAL is
 # seen and a second scan after it is still empty. Stop file: logs/STOP_dispatcher (between chunks).
 # Events: logs/power_events.log, append-only, sequential ids. Test hooks: SHOP25_J, SHOP25_POWER_CMD, SHOP25_PANEL.
 PY=$1; W=$2; Q=$3
-J=${SHOP25_J:-~/personal_projects/balatro_rl/jobs/shop25}; L=$J/logs
+J=${SHOP25_J:-$HOME/personal_projects/balatro_rl/jobs/shop25}; L=$J/logs
 PANEL=${SHOP25_PANEL:-scripts/rust_shop_panel.py}
 log() { echo "$(date -u +%FT%TZ) $*"; }
 ev() { EVN=$(( $(cat $L/power_events.log 2>/dev/null | wc -l) + 1 )); echo "$EVN $(date -u +%FT%TZ) $*" >> $L/power_events.log; }
@@ -26,6 +27,9 @@ state() { echo "$1" > $L/dispatcher.state; }
 mkdir $L/dispatcher.lock 2>/dev/null || { log "lock exists (holder $(cat $L/dispatcher.lock/pid 2>/dev/null)): refusing"; exit 1; }
 echo $$ > $L/dispatcher.lock/pid
 if [ -z "${SHOP25_J:-}" ] && pgrep -f "logs/runner\.sh" >/dev/null; then log "runner.sh still running: refusing"; rm -rf $L/dispatcher.lock; exit 1; fi
+og=$(cat $L/chunk.pgid 2>/dev/null)
+if [ -n "$og" ] && [ -n "$(pgrep -g $og 2>/dev/null)" ]; then
+  log "a chunk group ($og) from an earlier dispatcher is still alive: refusing (Opus r2 C2; recover by hand)"; rm -rf $L/dispatcher.lock; exit 1; fi
 cd $J/run || { rm -rf $L/dispatcher.lock; exit 1; }
 $PY scripts/machine.py
 rm -f $L/chunk.pgid $L/chunk.rc
@@ -35,7 +39,8 @@ start_wd() { nohup bash $HERE/watchdog.sh $$ $J >> $L/watchdog.out 2>&1 & WDP=$!
 members() { [ -n "$g" ] && pgrep -g $g 2>/dev/null | tr '\n' ' '; }
 cleanup() {   # the watchdog stays if a chunk group is still alive (it then kills the group); the lock stays with it
   [ -z "$g" ] && [ -s $L/chunk.pgid ] && g=$(cat $L/chunk.pgid)
-  if [ -z "$(members)" ]; then [ -n "$WDP" ] && kill $WDP 2>/dev/null; rm -rf $L/dispatcher.lock; fi; state exited; }
+  if [ -z "$(members)" ]; then [ -n "$WDP" ] && kill $WDP 2>/dev/null; rm -rf $L/dispatcher.lock; fi
+  case "$(cat $L/dispatcher.state 2>/dev/null)" in done|failed) ;; *) state exited;; esac; }
 trap cleanup EXIT
 start_wd
 EP=0; c=""; g=""; paused=0; conf=0; acc=0; final_seen=0; st=""; done_at=0
@@ -80,6 +85,7 @@ while true; do
       if [ "$rc" = 0 ]; then touch "$J/$o/DONE"; else mkdir -p "$J/$o"; touch "$J/$o/FAILED"; fi
       log "chunk $c ended rc $rc: $(ls $J/$o | tr '\n' ' ')"
       rm -f $L/chunk.pgid $L/chunk.rc; c=""; g=""; paused=0; conf=0; done_at=0
+      [ "$rc" != 0 ] && { log "chunk failed: dispatching stops (Opus r2 S6); the thread reconciles under A2 item 7"; state failed; exit 1; }
     elif [ -e $L/chunk.rc ] && [ -n "$m" ]; then
       [ $done_at = 0 ] && done_at=$(date +%s)
       if [ $allowed = 1 ] && [ $(( $(date +%s) - done_at )) -gt 120 ]; then

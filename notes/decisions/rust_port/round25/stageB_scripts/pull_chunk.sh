@@ -3,7 +3,7 @@
 # and spot-check (deals, masked actions, dead ends, step accounting, RR failures; no game results printed).
 # Usage: pull_chunk.sh B02_mac_964050
 set -e -o pipefail
-C=$1; J=~/personal_projects/balatro_rl/jobs/shop25; T=${C%%_*}
+C=$1; J=~/personal_projects/balatro_rl/jobs/shop25; T=$C   # list files named by the full chunk folder (a mac2 rerun gets its own; Opus r2 S8)
 ssh mac "set -o pipefail; cd personal_projects/balatro_rl/jobs/shop25 && test -e out/$C/DONE && ../../.venvs/py-rust023/bin/python run/scripts/finalize_panel.py out/$C | tail -1 && cd out && find $C -type f | sort > ../logs/from_mac_$T.list && xargs shasum -a 256 < ../logs/from_mac_$T.list > ../logs/from_mac_$T.sha256"
 scp -q mac:personal_projects/balatro_rl/jobs/shop25/logs/from_mac_$T.{list,sha256} $J/logs/
 rsync -a --files-from=$J/logs/from_mac_$T.list mac:personal_projects/balatro_rl/jobs/shop25/out/ $J/from_mac/
