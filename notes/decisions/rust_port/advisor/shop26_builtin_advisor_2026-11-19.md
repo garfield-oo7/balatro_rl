@@ -1,4 +1,4 @@
-# shop26: built-in advisor (Fable, the Claude Code advisor tool), 19 Nov 2026, about 15:00 SGT
+# shop26: built-in advisor (Fable, the Claude Code advisor tool), 19 Nov 2026, about 14:10 SGT
 
 Asked at the owner's request ("ask what the advisor would do and review everything; this has been a big mistake").
 The advisor read the whole planning thread. Its findings, and what the planning thread checked.
