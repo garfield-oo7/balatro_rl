@@ -30,6 +30,19 @@
   round25/stageA/sizing.json --council-confirmed "A1 amendment row 2026-11-19" --manifest round25/chunks.tsv` ->
   stage-b -> verdict -> result council -> write-up -> close-out (Round 24 + shop25 job copies to the owner).
 
+## Also current: shop26 (Round 26) build-and-run thread, Linux (from 19 Nov 2026, about 17:35 SGT)
+- **Experiment:** shop26, the agent learns what copy jokers (Blueprint, Brainstorm) are worth. Plan
+  `rust_port/shop26_plan.md` v4, owner-approved 19 Nov 17:30 SGT (all stages B, C1, C2), **not yet frozen**. Stage B
+  pre-registration draft `rust_port/shop26/stageB_prereg.md`; freeze council r1 (Sol `advisor/shop26_freeze_sol_r1.md`,
+  Opus `advisor/shop26_freeze_opus_r1.md`) checks v4 against both r3 reviews and the pre-registration. Campaign log
+  `jackdaw_rust_upgrade_campaign.tsv` (rows tagged shop26).
+- **Machines:** shop25 has priority on both. Stage B games start on Linux only when no shop25 unit needs the cores;
+  code and small tests run at 1-2 cores meanwhile. Stage B needs no `balatro_native` (evaluation route only).
+- **Deals reserved by shop26 (unspent so far):** 922000-929999, 934000-939999, 971000-971999, 972000-972029,
+  973000-973999.
+- **Next:** freeze -> Stage B build (estimator entry point, AO2, K, recorder, deal-list runner, labels,
+  `shop26_check.py`) -> tests once -> smoke 972000-972009 -> scan in its own run thread -> gate (council) -> owner.
+
 # Handoff (updated 19 Nov 2026, about 06:35 SGT, by the Round 25 planning thread)
 
 ## Current: shop25 (Round 25) PLAN FROZEN; next = build, tests, smoke, Stage A + identity, Stage B, in its own thread
