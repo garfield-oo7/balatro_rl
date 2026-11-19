@@ -728,3 +728,27 @@ def test_code_files_cover_a_played_game():
     ran = set(json.loads(out.stdout.strip().splitlines()[-1]))
     tools = {"machine.py", "raw_files.py"}
     assert ran - tools <= set(s26.CODE_FILES), sorted(ran - tools - set(s26.CODE_FILES))
+
+
+def test_k_lists_one_per_block(monkeypatch):
+    """review-diff r3 (both axes): k-lists writes one list per partition inside one block (tranche, rest, extension),
+    so `pairs` reads each against that block's baseline."""
+    import shop26_check as c26
+    import shop26_readout as ro
+    agents = list(c26.MODEL_SHA256)
+
+    def row(d):
+        el = d % 13 == 0
+        return {"seed": d, "blinds": 5, "s26_copier_held_any": 0, "s26_first_eligible_step": 3 if el else -1,
+                "s26_stratum": "blueprint" if el else ""}
+    scan = {"results": [{"agent": a, "arm": "AO26", "rows": [row(d) for lo, hi in (ro.BLOCK, ro.EXTENSION)
+                                                             for d in range(lo, hi + 1)]} for a in agents]}
+    monkeypatch.setattr(c26, "load", {"scan": scan}.__getitem__)
+    written = {}
+    monkeypatch.setattr(ro, "write_list", lambda path, keys: written.setdefault(Path(path).name, list(keys)) and "x")
+    monkeypatch.setattr(Path, "mkdir", lambda self, **kw: None)
+    ro.cmd_k_lists("AO", ["scan"], None, True, "unused")
+    assert set(written) == {"k_AO_tranche.txt", "k_AO_rest.txt", "k_AO_extension.txt"}
+    for name, rng in (("tranche", ro.TRANCHE), ("rest", (ro.TRANCHE[1] + 1, ro.BLOCK[1])), ("extension", ro.EXTENSION)):
+        ks = written[f"k_AO_{name}.txt"]
+        assert ks and all(rng[0] <= d <= rng[1] for _, d in ks)

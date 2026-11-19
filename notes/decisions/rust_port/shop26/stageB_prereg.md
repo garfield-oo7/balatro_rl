@@ -79,7 +79,7 @@ order is computed, in `decide_v2` and in the exit dispatch (`shop26_stage_b.ao2_
 AO2 fails closed as AO does (the run stops), excluded boards included; in Antes 1-2 it keeps the live order, and a
 copier board is logged `hidden` in `ao2_log`. A Stone card owned and a `public_view.STONE_SUPPRESS` joker held: after
 the terminal live protection and before any candidate is built or scored, AO2 plays AO's baseline, logged with status
-`stone` (distinct from a scorer failure, `unsupported`).
+`stone` and an empty `unsupported`, so the per-game unsupported count holds scorer failures only.
 
 **Baseline.** The baseline is the order the AO arm would play at this exit: AO's target in Antes 3-8, the live order
 in Antes 1-2.
@@ -318,7 +318,8 @@ inputs as complete sets and stops before printing a number if anything is missin
 - each block's union and controls are chosen from that block alone, and AO2 holds exactly the union and controls;
 - every control's AO2 row equals its AO26 row (all non-diagnostic fields, final state hash, action chain) before any
   AO26 row stands in for an AO2 game;
-- each K arm holds exactly the family's eligible games of the partition read (`tranche`: the tranche; `gate`: all);
+- each K arm holds exactly the family's eligible games of the partition read (`tranche`: the tranche; `gate` and
+  `bank`: all);
 - a held-copier recorder row needs a shadow status, and a public one needs both idle counts.
 
 The gate output names the reasons with its route: the lineages and floors short for HOLD; the interval, what K sold,
@@ -392,7 +393,9 @@ Every command first checks that each cell it reads appears once and holds each l
 
 The other commands:
 - `pairs FAMILY BASE KK KF --base-list FILE --k-list FILE --partition LO-HI...`: prefix identity and the same trade on
-  one partition's complete eligible set (section 5);
+  one partition's complete eligible set (section 5). `k-lists` writes one list per partition, each inside one block:
+  the tranche, the rest of the initial block, and the extension. An empty K list is reported "NOT EXERCISED" with `-`
+  for the K outs, and `rank-order` reports "NOT EXERCISED" when no trade was ranked;
 - `rank-order OUT`: every K row has an `exit_order` (`-` records an empty board), and every ranked trade (more than one
   feasible trade scored) has a ranked order equal to it;
 - `control AO26_OUT AO2_OUT --controls FILE`: every listed control has one AO26 game and one AO2 game, equal in every
@@ -543,4 +546,5 @@ conservative option, with both seats' should-fixes.
 | Opus r3 N1 `pairs` on the production layout; N2 AO's log in AO2 rows | the same fixes as Sol r3 2 and the build finding below; the control test builds its cells through `run_job` and `merge_chunks`; the smoke's K lists come from `k-lists` |
 | Opus r3 S-a to S-g | S-a, S-b, S-c, S-d, S-e as Sol r3 4, 3 and should-fixes (`--ao2` required for AO2: `family_rows` stops without it); S-f section 7 step 4; S-g section 6 |
 | Advisor (Fable, built-in tool) before the freeze | no frozen scan list: `scan-list`; restarts no longer compare the git commit (code pins bind the code); `CODE_FILES` was missing 9 modules a played game imports (now complete, with a fresh-process test); smoke K lists name only lineages with games, "not exercised" reported as such |
+| `review-diff` of the round-3 delta (Opus standards and spec reviewers) | the `k-lists` rest list mixed two blocks: one list per partition now (test); `bank` validates the Kk set; the sale step itself is inside `HalfSwap`; Stone no longer counts as unsupported; `pairs` checks Kf on empty lineages and prints "NOT EXERCISED"; four conditionally imported modules added to `CODE_FILES`; stale docstrings |
 | Build finding: arm AO2 left AO's log inside its game rows | `rust_shop_panel.arm_streams` splits `ao_log` for `ao2` arms too, so AO2 and AO26 rows compare field by field; the test cells now split rows exactly as `run_job` does |

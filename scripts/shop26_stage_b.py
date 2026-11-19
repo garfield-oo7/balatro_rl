@@ -49,7 +49,9 @@ CODE_FILES = ("balatro_wrappers.py", "blind_recorder.py", "compat_env.py", "copi
               "obs_exposure.py", "obs_version.py", "owner_habits_rule.py", "public_view.py", "reevaluate.py",
               "replacement_rule.py", "rust_rng.py", "rust_score.py", "rust_scripted_shop.py", "rust_shop_panel.py",
               "rust_shop_state.py", "rust_shop_view.py", "rust_view.py", "scored_menu.py", "shop26_stage_b.py",
-              "shop_head.py", "shop_search_rule.py", "shop_view.py", "slot_head.py", "voucher_rule.py")
+              "shop_head.py", "shop_search_rule.py", "shop_view.py", "slot_head.py", "voucher_rule.py",
+              # imported on paths a Stage B game can take but the fixture game did not (review-diff r3)
+              "lh_teacher.py", "rust_baselines.py", "rust_deck_value.py", "shop_swap_rule.py")
 
 
 #: the deals a Stage B cell may play (stageB_prereg.md section 7): the Stage B blocks and the smoke / fixture deals
@@ -286,7 +288,8 @@ def rebuild_state(rw) -> dict[str, Any]:
 
 def ao2_exit(env, rw, ctrl, seed: int, step: int, snap) -> jor.Firing | None:
     """AO2 at a greedy shop NextRound of Antes 1-8: a copier board gets AO2's firing; any other board in AO's scope
-    gets AO's own firing (the same record as arm AO); Antes 1-2 non-copier boards get nothing."""
+    gets AO's own firing (the same record as arm AO); Antes 1-2 non-copier boards get nothing. A face-down joker is
+    checked first: Antes 3-8 raise; in Antes 1-2 nothing moves, and a copier board gets an `ao2_log` row `hidden`."""
     d = snap.d
     jk = d["areas"]["jokers"]
     if any(c.get("facing") == "back" for c in jk):    # the public-order guard first, as in decide_v2 and AO

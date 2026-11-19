@@ -626,7 +626,7 @@ def decide_v2(d: dict[str, Any], scorer=None) -> Decision2:
     pool = [c for a in ("deck", "hand", "discard", "play") for c in (d["areas"].get(a) or [])]
     if any(pv.is_stone(c) for c in pool) and any(k in pv.STONE_SUPPRESS for k in keys):
         # R's Stone gate, before any candidate is built or scored (Sol r3 should-fix 1): the protected baseline
-        row.update(kind="copier", chosen="baseline", protect_live=0, status="stone", unsupported="stone",
+        row.update(kind="copier", chosen="baseline", protect_live=0, status="stone", unsupported="",
                    sids_base=" ".join(map(str, base)), targets_live=_targets_text(keys, sids), targets_base=ao_text,
                    sids_chosen=" ".join(map(str, base)), targets_chosen=ao_text,
                    idle_ao=idle_count([key_of[s] for s in base], base),

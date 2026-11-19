@@ -20,8 +20,8 @@ way (BuyCard only) to get the post-trade board for ranking.
 highest mean wins; ties: the direct buy, then the lower held index of the sale, then the lower shop slot. Every scoring
 failing: `no_trade_unsupported`, K spent.
 
-**Execution** under `RunWrapper.scripted`, inner cap +1 per step kept for the game (as R); a buy refused after the sale
-raises `HalfSwap` (the run is invalid). Asserted after: the copier held, the sold joker gone, dollars and the joker list
+**Execution** under `RunWrapper.scripted`, inner cap +1 per step kept for the game (as R); any failure once the
+sale has been stepped raises `HalfSwap` (the run is invalid). Asserted after: the copier held, the sold joker gone, dollars and the joker list
 equal to the pre-flight's, base steps + K steps, agent steps unchanged, no step ended the episode.
 
 **Kk.** After the trade, the agent's mask drops every SellJoker row whose target is the bought copier, in every phase;
@@ -59,7 +59,8 @@ LOG_COLUMNS = ("seed", "lineage", "arm", "step", "visit", "ante", "round", "doll
 
 
 class HalfSwap(RuntimeError):
-    """A buy refused on the live game after K's sale: the run is invalid."""
+    """Any failure on the live game once K's sale has been stepped (a refused or failed buy, a failed post-condition):
+    the run is invalid."""
 
 
 def _refusals() -> tuple:
@@ -315,8 +316,8 @@ def execute(env, rw, rec: KFiring, seed: int, step: int, on_step: Callable | Non
             e = rr._entry(table, SELL_JOKER, t.sale)                   # noqa: SLF001
             assert e is not None and base[e], f"K: SellJoker {t.sale} not legal (seed {seed}, step {step})"
             rec.row["sale_action"] = e
+            sold.append(1)                       # from here on the live game may hold the sale: any failure is HalfSwap
             play(snap, table, e)
-            sold.append(1)
             snap, table, base = now()
         k = rs3.find(snap.d["areas"]["shop_jokers"], t.sid)
         b = None if k is None else rr._entry(table, BUY, k)              # noqa: SLF001
@@ -335,8 +336,6 @@ def execute(env, rw, rec: KFiring, seed: int, step: int, on_step: Callable | Non
         assert inner._max_steps == cap0 + n and inner._step_count == sc0 + n, \
             f"K: cap / base steps not +{n} (seed {seed})"                                       # noqa: SLF001
         assert rw._agent_steps == ag0, f"K: agent steps changed (seed {seed})"   # noqa: SLF001
-    except HalfSwap:
-        raise
     except Exception as e:                       # noqa: BLE001 (Sol r3 should-fix 2: any failure after a live sale)
         if sold:
             raise half(e) from e

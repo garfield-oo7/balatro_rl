@@ -17,18 +17,19 @@ eligible games of its partition. Anything missing or extra stops the command bef
         step 5: O2 = AO2 - AO on games whose AO game held a copier, the shadow's status counts and idle counts, and the
         reorder choice.
     shop26_readout.py k-lists FAMILY --scan OUT... [--ao2 OUT...] [--extension] --dir DIR
-        steps 6-7: the family's eligible games: the sizing tranche (922000-922999), the rest, and the full list.
+        steps 6-7: the family's eligible games, one list per partition: the sizing tranche (922000-922999), the rest
+        of the initial block, and the extension block when declared.
     shop26_readout.py tranche FAMILY --scan OUT... [--ao2 OUT...] [--extension] --kk OUT... --kf OUT...
         step 6: N, G, paired sd and clustered SE per stratum and pooled, and the smallest effect detected with 80% power
         on the full block. Never a mean.
     shop26_readout.py gate FAMILY --scan OUT... [--ao2 OUT...] [--extension] --kk OUT... --kf OUT... [--flags-agent A]
         step 8: V, Kf - base, Kk - Kf per stratum and pooled; stratum shares; the all-scan contrast; coverage; the
         route of plan 3.5 with its reasons.
-    --smoke (any command but bank): the smoke's block 972000-972009 replaces the Stage B block and tranche, no
-    extension; the smoke's lists and checks go through the same code as production.
+    --smoke (every command but scan-list, which takes --block smoke): the smoke's block 972000-972009 replaces the
+    Stage B block and tranche, no extension; the smoke's lists and checks go through the same code as production.
     shop26_readout.py scan-list --block initial|extension|smoke --out FILE
         the scan's deal list (step 1): each of the three pinned lineages on every deal of the block, in deal order.
-    shop26_readout.py bank FAMILY --kk OUT...
+    shop26_readout.py bank FAMILY --scan OUT... [--ao2 OUT...] [--extension] --kk OUT...
         the fitting bank's sha256 over the canonically ordered valid fitting labels (prereg section 6), before Stage C.
 
 Statistics (prereg section 7): the unit is the lineage-by-deal difference, each distinct deal one cluster;
@@ -390,21 +391,25 @@ def o2_readout(scan: list[str], ao2: list[str], extension: bool) -> dict:
 def cmd_k_lists(family: str, scan: list[str], ao2: list[str] | None, extension: bool, out_dir: str) -> None:
     fam, _ = family_rows(family, scan, ao2, extension)
     keys = sorted(eligible(fam))
-    tr = [k for k in keys if in_range(k[1], TRANCHE)]
-    rest = [k for k in keys if not in_range(k[1], TRANCHE)]
+    # one list per partition, each inside one block, so `shop26_check.py pairs` reads it against that block's
+    # baseline out (Sol r3 2; review-diff r3): the tranche, the rest of the initial block, the extension
+    parts = {"tranche": [TRANCHE]}
+    if TRANCHE[1] < BLOCK[1]:
+        parts["rest"] = [(TRANCHE[1] + 1, BLOCK[1])]
+    if extension:
+        parts["extension"] = [EXTENSION]
     p = Path(out_dir)
     p.mkdir(parents=True, exist_ok=True)
-    # an empty file is never written for a lineage: `read_deal_list` refuses an agent with no deals, so each list
-    # names only the lineages that have games, and the K run passes only those as --agents
-    shas = {f"k_{family}_tranche.txt": write_list(p / f"k_{family}_tranche.txt", tr),
-            f"k_{family}_rest.txt": write_list(p / f"k_{family}_rest.txt", rest),
-            f"k_{family}_full.txt": write_list(p / f"k_{family}_full.txt", keys)}
-    print(json.dumps({"family": family, "eligible": len(keys), "tranche": len(tr), "rest": len(rest),
-                      "agents": {n: sorted({a for a, _ in ks}) for n, ks in (("tranche", tr), ("rest", rest))},
-                      "tranche_partition": f"{TRANCHE[0]}-{TRANCHE[1]}",
-                      "rest_partition": " ".join(f"{lo}-{hi}" for lo, hi in
-                                                 [(TRANCHE[1] + 1, BLOCK[1])] + ([EXTENSION] if extension else [])),
-                      "sha256": shas}))
+    out: dict = {"family": family, "eligible": len(keys), "partitions": {}}
+    for name, rngs in parts.items():
+        ks = [k for k in keys if any(in_range(k[1], r) for r in rngs)]
+        # a list names only the lineages that have games (`read_deal_list` refuses an agent with no deals); the K run
+        # passes only those as --agents, and an empty partition is run by nobody and checked "not exercised"
+        sha = write_list(p / f"k_{family}_{name}.txt", ks)
+        out["partitions"][name] = {"file": f"k_{family}_{name}.txt", "games": len(ks), "sha256": sha,
+                                   "partition": " ".join(f"{lo}-{hi}" for lo, hi in rngs),
+                                   "agents": sorted({a for a, _ in ks})}
+    print(json.dumps(out, indent=1))
 
 
 def _diffs(a: dict, b: dict, keys: list) -> tuple[list[float], list[int]]:
@@ -497,12 +502,15 @@ def coverage(family: str, kk: list[str], strata: dict, flags_agent: str | None) 
     return out
 
 
-def bank(family: str, kk: list[str]) -> dict:
+def bank(family: str, scan: list[str], ao2: list[str] | None, extension: bool, kk: list[str]) -> dict:
     """The fitting bank: every valid label of the Kk arm on fitting deals, in (lineage, deal, step, k_step) order;
-    its sha256 over (lineage, deal, step, k_step, kind, row, obs sha256, mask, table)."""
+    its sha256 over (lineage, deal, step, k_step, kind, row, obs sha256, mask, table). The Kk outs must hold exactly
+    the family's eligible games (all partitions), so a partial bank is never hashed."""
     import shop26_check as c26
     arm = c26.FAMILY[family][1]
-    _, _, cells = gather(kk, arm)
+    fam, _ = family_rows(family, scan, ao2, extension)
+    rk, _, cells = gather(kk, arm)
+    require_keys(rk, eligible(fam), arm)
     rows = []
     for agent, lst in cells.items():
         for o, r in lst:
@@ -606,6 +614,7 @@ def main() -> None:
     sl.add_argument("--out", required=True)
     b = sub.add_parser("bank")
     b.add_argument("family", choices=("AO", "AO2"))
+    common(b)
     b.add_argument("--kk", nargs="+", required=True)
     args = p.parse_args()
     if getattr(args, "smoke", False):
@@ -630,7 +639,7 @@ def main() -> None:
     elif args.cmd == "gate":
         cmd_gate(args.family, args.scan, args.ao2, args.extension, args.kk, args.kf, args.flags_agent)
     else:
-        print(json.dumps(bank(args.family, args.kk), indent=1))
+        print(json.dumps(bank(args.family, args.scan, args.ao2, args.extension, args.kk), indent=1))
 
 
 if __name__ == "__main__":

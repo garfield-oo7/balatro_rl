@@ -794,7 +794,9 @@ def deal_list_sha(lists: dict[str, list[int]]) -> str:
 
 def pin_manifest(out: Path, args, lists: dict | None) -> None:
     """shop26: `<out>/manifest.json` with the deals, agents, arms, every (agent, arm) identity digest, the git commit
-    and the engine. Written at the first start; a restart into the same --out refuses unless it matches exactly."""
+    and the engine. Written at the first start; a restart into the same --out refuses unless it matches exactly, except
+    that a Stage B (deal-list) restart ignores the git commit and dirty notes: the code sha256s inside each identity
+    bind the code (stageB_prereg.md section 8)."""
     import hashlib
     import subprocess
     git = subprocess.run(["git", "-C", str(ROOT), "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()

@@ -203,7 +203,10 @@ def pairs(family: str, base_out: str, kk_out: str, kf_out: str, base_list: dict[
     eligible games; Kk and Kf each hold exactly the K list."""
     rep = Report()
     arms = FAMILY[family]
-    srcs = [cells(load(o), rep, o) for o in (base_out, kk_out, kf_out)]
+    if not any(k_list.values()):                       # an empty partition: no K game to check
+        print(f"NOT EXERCISED {family} pairs: the K list is empty on {part}")
+        kk_out = kf_out = "-"
+    srcs = [cells(load(o), rep, o) if o != "-" else {} for o in (base_out, kk_out, kf_out)]
     rep.check(set(k_list) <= set(base_list), f"K list lineages {sorted(k_list)} are baseline lineages")
     for agent in sorted(base_list):
         cs = [s.get((agent, arm)) for s, arm in zip(srcs, arms)]
@@ -224,7 +227,7 @@ def pairs(family: str, base_out: str, kk_out: str, kf_out: str, base_list: dict[
                                   f"(K list {len(want_k)})")
         rep.check(all(in_partition(d, part) for d in want_k), f"{agent}: K list inside the partition")
         if not want_k and not elig:
-            rep.check(cs[1] is None or not cs[1]["rows"], f"{agent}: no K games where none are eligible")
+            rep.check(all(c is None or not c["rows"] for c in cs[1:]), f"{agent}: no K games where none are eligible")
             continue
         rep.check(cs[1] is not None and cs[2] is not None, f"{agent}: cells {arms[1:]} present")
         if cs[1] is None or cs[2] is None:
@@ -286,6 +289,8 @@ def rank_order(out: str) -> Report:
                 n += 1
                 if x.get("rank_order", "") in ("", None) or x["rank_order"] != x["exit_order"]:
                     bad.append(int(x["seed"]))
+        if n == 0 and not bad:
+            print(f"NOT EXERCISED {agent} {arm}: no ranked trade (fewer than two feasible trades at every K firing)")
         rep.check(not bad, f"{agent} {arm}: K's ranked order = the order played, {n} ranked trades (bad {bad[:5]})")
     return rep
 
@@ -347,8 +352,8 @@ def main() -> None:
     q = sub.add_parser("pairs")
     q.add_argument("family", choices=sorted(FAMILY))
     q.add_argument("base_out")
-    q.add_argument("kk_out")
-    q.add_argument("kf_out")
+    q.add_argument("kk_out", help="'-' when the partition's K list is empty")
+    q.add_argument("kf_out", help="'-' when the partition's K list is empty")
     q.add_argument("--base-list", required=True, help="the baseline cell's committed list")
     q.add_argument("--k-list", required=True, help="the K cells' committed list (one partition)")
     q.add_argument("--partition", nargs="+", required=True, help="the K list's deal ranges, LO-HI")
