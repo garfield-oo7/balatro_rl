@@ -25,7 +25,8 @@ shop25_check (their per-game checks, `TIMING_KEYS`, the gameplay identity projec
 **Official readouts (SHOULD-FIX).** `stage1` writes `stage1_readout.json` and `sizing.json`, `stage2` writes
 `stage2_readout.json`, each at a fixed destination in OFFICIAL_DIR (~/personal_projects/balatro_rl/jobs/round28/out),
 created once and only on PASS; an existing one refuses the run. A gate failure (or Stage 2's scorer ceiling) writes a
-stamped file under OFFICIAL_DIR/diagnosis/ and exits 1.
+stamped file under OFFICIAL_DIR/diagnosis/ and exits 1. Every other command refuses those three paths as its `--out`
+(Sol r2 should-fix).
 
 **Gate receipts (Sol code review MUST-FIX 1).** On PASS, `smoke1`, `smoke2` (with coverage), `identity-1a` and the
 Stage 2 smoke (`smoke2 --route stage2`) write a receipt beside their report (`X.json` -> `X.receipt.json`, created
@@ -1264,7 +1265,7 @@ def go_rule(gates_ok: bool, W: dict, M: dict, sz: dict) -> dict:
 
 
 def write_doc(path, doc: dict) -> Path:
-    p = resolve(path)
+    p = caller_output(path)
     p.parent.mkdir(parents=True, exist_ok=True)
     p.write_text(s10.text_json(doc))
     return p
@@ -1272,6 +1273,15 @@ def write_doc(path, doc: dict) -> Path:
 
 def official(name: str) -> Path:
     return OFFICIAL_DIR / name
+
+
+def caller_output(path) -> Path:
+    """A caller-selected report or list path, refused when it is one of the three official readouts (Sol r2
+    should-fix: only stage1 and stage2 create those, exclusively)."""
+    p = resolve(path)
+    if p.resolve() in {official(n).resolve() for n in (STAGE1_READOUT, SIZING_RECORD, STAGE2_READOUT)}:
+        raise Refused(f"{rel(p)} is an official readout path, written only by stage1 / stage2")
+    return p
 
 
 def refuse_existing(*names: str) -> None:
@@ -1306,6 +1316,7 @@ def receipt_path(report) -> Path:
 
 
 def no_receipt_yet(report) -> None:
+    caller_output(report)
     if receipt_path(report).exists():
         raise Refused(f"{rel(receipt_path(report))} exists: a gate's receipt is written once (give a new --out)")
 
@@ -1456,6 +1467,7 @@ def cmd_lists_2(a) -> int:
     """Stage 2's list of one chunk from its validated control (plan section 7, Lists). A measured chunk needs the
     Stage 2 smoke receipt its control was launched under; on PASS it gets a stage2-chunk receipt beside the list,
     which its B1 launch needs (Sol r2 finding 2)."""
+    caller_output(a.out)
     sz, sz_sha = sizing_doc(a.sizing, a.sizing_sha256)
     exp = stage2_deals(sz)
     platform_refusal(a.platform, a)

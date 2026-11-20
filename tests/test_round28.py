@@ -1424,8 +1424,6 @@ def test_smoke2_rr_log_equal_on_trigger_games(monkeypatch, deal):
 
 
 # ------------------------------------------------------------------------------------------------ Fix round 2 (Sol r2)
-
-
 def _mac_smoke_out():
     """Sol r2 finding 1's probe: smoke 1's 20 games assembled from the two Mac smoke references (11 RR78 games, the 9
     RR games) under an otherwise valid Mac manifest at head a*40."""
@@ -1620,3 +1618,20 @@ def test_b1_preflights_need_a_scored_current_board():
     assert r28.count_failures(e) == []
     e.update(current_attempt=0, current_fail=0)
     assert r28.count_failures(e)
+
+
+def test_official_paths_refused_as_caller_outputs(monkeypatch, tmp_path):
+    """Sol r2 should-fix: the three official readout paths are refused as any caller-selected report or list output
+    (before any work), so only the fixed readout commands create them."""
+    t = tmp_path
+    _lists2_world(monkeypatch, t, "-")
+    off = t / "official"
+    smoke = ["lists-2", "--control", "c", "--deals", "976200", "20", "--sizing", "s", "--sizing-sha256", "s" * 64,
+             "--build-head", "a" * 40, "--out"]
+    for name in (r28.STAGE1_READOUT, r28.SIZING_RECORD, r28.STAGE2_READOUT):
+        assert r28.main([*smoke, str(off / name)]) == 2 and not (off / name).exists(), name
+        with pytest.raises(r28.Refused):
+            r28.no_receipt_yet(off / name)
+        with pytest.raises(r28.Refused):
+            r28.write_doc(off / ".." / "official" / name, {})
+    assert r28.main([*smoke, str(t / "smoke_list.txt")]) == 0
