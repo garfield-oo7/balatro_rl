@@ -79,6 +79,7 @@ from rust_view import adapt
 
 VERSION = 1
 ANTES = (4, 5, 6)
+ANTES_78 = (4, 5, 6, 7, 8)                 # Round 27 RR78: RR at every agent shop exit of Antes 4-8
 PHASE = "shop"
 NEXT_ROUND, BUY, SELL_JOKER, PICK = 6, 8, 9, 14
 SHOP_PHASES = ("shop", "pack_opening")
@@ -204,8 +205,8 @@ def config(cfg: Config = CONFIG) -> dict[str, Any]:
     return body
 
 
-def in_scope(phase: str, d: dict[str, Any]) -> bool:
-    return phase == PHASE and int((d.get("round_resets") or {}).get("ante", 0) or 0) in ANTES
+def in_scope(phase: str, d: dict[str, Any], antes: tuple[int, ...] = ANTES) -> bool:
+    return phase == PHASE and int((d.get("round_resets") or {}).get("ante", 0) or 0) in antes
 
 
 # ------------------------------------------------------------------------------------------------ the estimator
@@ -1343,6 +1344,19 @@ def rr_config(cfg: Config = CONFIG, rrc: RRConfig = RR_CONFIG) -> dict[str, Any]
             "fail_closed": "no reroll after an evaluation with any preflight_fail or scorer_fail",
             "labels": {"swap": RULE_LABEL, "reroll": RR_LABEL}, "max_swaps_per_exit": 1,
             "owner": "Round 25 (owner Q1-Q6 A), shop25_plan.md section 3, council Sol r1-r3 + Opus r1-r2"}
+    body["digest"] = hashlib.sha256(json.dumps(body, sort_keys=True).encode()).hexdigest()
+    return body
+
+
+RR78_VERSION = 1
+
+
+def rr78_config() -> dict[str, Any]:
+    """Round 27 RR78's identity block: RR unchanged (its block and digest) with its scope Antes 4-8. `rr.r.antes` stays
+    R's own [4, 5, 6]; the scope is `antes` here (round27_plan.md section 3 item 4)."""
+    rr = rr_config()
+    body = {"version": RR78_VERSION, "rr": rr, "rr_digest": rr["digest"], "antes": list(ANTES_78),
+            "owner": "Round 27 (council Sol + Opus r1-r2), round27_plan.md section 3"}
     body["digest"] = hashlib.sha256(json.dumps(body, sort_keys=True).encode()).hexdigest()
     return body
 

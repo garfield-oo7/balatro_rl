@@ -120,6 +120,9 @@ ARMS = {"A": dict(scripted=False, money=False), "B": dict(scripted=False, money=
         # before AO. RRAO = AO plus RR (Stage A); LH2RRAOa4 = LH2AOa4 plus RR (Stage B). Flag `rr` (never `rao`)
         "RRAO": dict(scripted=False, money=False, ao=True, rr=True),
         "LH2RRAOa4": dict(scripted=False, money=False, lh=2, ao=True, lh_var=(8, 2, 4, False, 8), rr=True),
+        # Round 27 (round27_plan.md sections 2-3): RR78 = RR unchanged with its scope Antes 4-8 (replacement_rule.ANTES_78).
+        # LH2RR78AOa4 = LH2RRAOa4 with flag `rr78` (never `rr`, so shop25's two `rr` arms stay the only ones)
+        "LH2RR78AOa4": dict(scripted=False, money=False, lh=2, ao=True, lh_var=(8, 2, 4, False, 8), rr78=True),
         # shop26 Stage B (shop26/stageB_prereg.md; shop26_stage_b, copier_trade_rule, joker_order_rule AO2): AO26 = AO
         # plus the shadow recorder (the scan); AO2 replaces AO; Kk / Kf = rule K (copier trade) before the reorder,
         # with (Kk) or without (Kf) the sale mask on the bought copier. Flags `s26`, `ao2`, `k`, `kfam` (never `rao`)
@@ -129,6 +132,16 @@ ARMS = {"A": dict(scripted=False, money=False), "B": dict(scripted=False, money=
         "KfAO2": dict(scripted=False, money=False, ao2=True, s26=True, k="Kf", kfam="AO2"),
         "KkAO": dict(scripted=False, money=False, ao=True, s26=True, k="Kk", kfam="AO"),
         "KfAO": dict(scripted=False, money=False, ao=True, s26=True, k="Kf", kfam="AO")}
+
+
+def rr_arm(arm: str) -> bool:
+    """RR plays in this arm: shop25's `rr` arms and Round 27's `rr78` arm."""
+    return bool(ARMS[arm].get("rr") or ARMS[arm].get("rr78"))
+
+
+def rr_antes(arm: str) -> tuple[int, ...]:
+    """The antes whose agent shop exits RR fires at in this arm: R's own (4-6), or 4-8 for `rr78`."""
+    return rao.ANTES_78 if ARMS[arm].get("rr78") else rao.ANTES
 
 
 def lh_config(arm: str) -> dict[str, Any]:
@@ -239,6 +252,40 @@ SHOP25_ARMS = {"A": ("RAO", "RRAO"), "B": ("LH2RAOa4", "LH2RRAOa4")}
 SHOP25_PRODUCTION_ENV = "SHOP25_PRODUCTION"
 
 
+# Round 27 (round27_plan.md section 8, the frozen permission table): Stage A replays on shop25's Stage B block
+# 964000-965249 (admitted by check_shop25_deal), Stage B 966000-967999, the Linux identity check 968000-968059. Arms
+# LH2RRAOa4 and LH2RR78AOa4 only, and only when ROUND27_PRODUCTION_ENV names the deal's stage; only
+# `rust_shop_panel.py --round27-production` sets it.
+ROUND27_BLOCKS = {"A": (964000, 965249), "B": (966000, 967999), "I": (968000, 968059)}
+ROUND27_ARMS = ("LH2RRAOa4", "LH2RR78AOa4")
+ROUND27_PRODUCTION_ENV = "ROUND27_PRODUCTION"
+
+
+class Round27ReservedDeal(SystemExit):
+    """A Round 27 reserved deal requested without the production flag, or by another arm."""
+
+
+def round27_stage(seed: int) -> str | None:
+    """'A', 'B' or 'I' when the deal is in a Round 27 block, else None."""
+    return next((st for st, (lo, hi) in ROUND27_BLOCKS.items() if lo <= int(seed) <= hi), None)
+
+
+def check_round27_deal(seed: int, arm: str | None = None) -> None:
+    """Every arm, every game (ShopController.start) and the panel's pre-check: refuse a Round 27 Stage B or identity
+    deal unless the production flag set the environment to its stage and the arm (when given) is a Round 27 arm.
+    Stage A's deals are shop25's; check_shop25_deal admits them."""
+    import os
+    st = round27_stage(seed)
+    if st is None or st == "A":
+        return
+    lo, hi = ROUND27_BLOCKS[st]
+    if os.environ.get(ROUND27_PRODUCTION_ENV) != st:
+        raise Round27ReservedDeal(f"deal {seed} is reserved for Round 27 Stage {st} ({lo}-{hi}); only rust_shop_panel.py "
+                                  f"--round27-production {st} may play it")
+    if arm is not None and arm not in ROUND27_ARMS:
+        raise Round27ReservedDeal(f"deal {seed} (Round 27 Stage {st}) is for arms {ROUND27_ARMS} only, not {arm}")
+
+
 class Shop25ReservedDeal(SystemExit):
     """A shop25 reserved deal requested without the production flag, or by another arm."""
 
@@ -257,6 +304,8 @@ def check_shop25_deal(seed: int, arm: str | None = None) -> None:
         return
     lo, hi = SHOP25_BLOCKS[st]
     if os.environ.get(SHOP25_PRODUCTION_ENV) != st:
+        if st == "B" and os.environ.get(ROUND27_PRODUCTION_ENV) == "A" and (arm is None or arm in ROUND27_ARMS):
+            return                                   # Round 27 Stage A: its own permission (round27_plan.md section 8)
         raise Shop25ReservedDeal(f"deal {seed} is reserved for shop25 Stage {st} ({lo}-{hi}); only rust_shop_panel.py "
                                  f"--shop25-production may play it")
     if arm is not None and arm not in SHOP25_ARMS[st]:
@@ -733,7 +782,8 @@ class ShopController:
         self.rao_tracker = rao.Tracker()               # shop21: R counters, firing log and retention per game
         self.rb = ARMS[arm].get("rb", False)            # shop22 RB (absent: the old path)
         self.rb_tracker = rao.RBTracker()              # shop22: RB counters, firing log and retention per game
-        self.rr = ARMS[arm].get("rr", False)            # shop25 RR (absent: the old path)
+        self.rr = rr_arm(arm)                           # shop25 RR, Round 27 RR78 (absent: the old path)
+        self.rr_antes = rr_antes(arm)                   # Round 27: RR's scope, 4-6 or (rr78) 4-8
         self.rr_tracker = rao.RRTracker()              # shop25: RR counters, firing log and retention per game
         self.s26 = ARMS[arm].get("s26", False)          # shop26 Stage B (absent: the old path)
         self.ao2 = ARMS[arm].get("ao2", False)
@@ -766,6 +816,7 @@ class ShopController:
         check_shop21_deal(seed, self.arm)              # shop21: the reserved blocks, every arm
         check_shop22_deal(seed, self.arm)              # shop22: the reserved blocks, every arm
         check_shop25_deal(seed, self.arm)              # shop25: the reserved blocks, every arm
+        check_round27_deal(seed, self.arm)             # Round 27: the reserved blocks, every arm
         if self.aov:                                  # shop19: reserved blocks only with the production flag
             vr.check_deal(seed)
         self.episode_seed = seed
@@ -1518,7 +1569,7 @@ def _play_seed(env, model, ctrl: ShopController, seed: int, events: list | None 
                 snap = rs3.snapshot_of(rw.cache)
                 a = jor.next_round_index(table, env.action_masks())
         if ctrl.rr and decision is None and snap is not None and int(a) < len(table) \
-                and int(table[int(a)].action_type) == NEXT_ROUND and rao.in_scope(phase, snap.d):   # shop25 RR, before AO
+                and int(table[int(a)].action_type) == NEXT_ROUND and rao.in_scope(phase, snap.d, ctrl.rr_antes):   # RR, before AO
 
             def rr_step(s, fa_r, _st=[steps]):           # swaps under R's label (visit stats as R); rerolls under "RR",
                 rr_reroll = int(fa_r.action_type) == rao.REROLL   # kept out of the visit stats (plan section 3, Logs)
