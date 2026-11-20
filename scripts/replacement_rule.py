@@ -64,7 +64,7 @@ import hashlib
 import json
 import math
 import time
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, replace
 from typing import Any, Callable
 
 import numpy as np
@@ -1405,9 +1405,11 @@ def held_identity(d: dict[str, Any]) -> list[tuple]:
     return [(key_of(j), int(j["sort_id"]), json.dumps(j.get("edition"), sort_keys=True)) for j in d["areas"]["jokers"]]
 
 
-def reroll(env, rw, seed: int, step: int, k: int, on_step: Callable | None = None, rrc: RRConfig | None = None) -> dict:
+def reroll(env, rw, seed: int, step: int, k: int, on_step: Callable | None = None, rrc: RRConfig | None = None,
+           floor: int | None = None) -> dict:
     """One live RR reroll (module section shop25, Live reroll). Returns its `reroll` row (without the firing fields);
-    raises RerollFail on any mismatch."""
+    raises RerollFail on any mismatch. `floor` (Round 28 B1 only): the cash floor in place of `rr_floor` (None, the
+    default: RR's floor)."""
     inner = rw.env._inner                                              # noqa: SLF001
     cap0, sc0, ag0, bl0 = inner._max_steps, inner._step_count, rw._agent_steps, rw._blinds   # noqa: SLF001
     prev = rw.scripted
@@ -1418,7 +1420,8 @@ def reroll(env, rw, seed: int, step: int, k: int, on_step: Callable | None = Non
     e = _entry(table, REROLL, None)
     if e is None or not base[e]:
         raise RerollFail(f"RR: Reroll not legal (seed {seed}, step {step})")
-    price, cap, floor = reroll_price(d), int(d["game"]["interest_cap"]), rr_floor(d, rrc)
+    price, cap = reroll_price(d), int(d["game"]["interest_cap"])
+    floor = rr_floor(d, rrc) if floor is None else int(floor)
     before = int(d["game"]["dollars"])
     if before - price < floor:
         raise RerollFail(f"RR: dollars {before} - price {price} below the floor {floor} (seed {seed}, step {step})")
@@ -1585,3 +1588,300 @@ class RRTracker(Tracker):
 
     def row_fields(self) -> dict[str, Any]:
         return {**{f"rr_{k}": v for k, v in self.counts.items()}, "rr_seconds": round(self.seconds, 4)}
+
+
+# ================================================================================================ Round 28 rule B1
+# notes/decisions/rust_port/round28_plan.md section 3 (frozen 21 Nov 2026, sha256 03109dea; council Sol + Opus r1-r3).
+# B1 continues after RR78's firing at the last shop before the Ante 8 Boss when that firing stopped on its cash floor:
+# R's evaluation of the current shelf at reserve 0, a trade through R's executor, else rerolls down to $0 of raw cash.
+# R, RR and RR78 (constants, columns, stops, digests, `rr_log` rows) are unchanged: B1 is a continuation after
+# `fire_rr` returns, with its own stream (`b1_log`), labels (`B1` both steps of a trade, `B1R` a reroll), counters
+# (`b1_*` row fields) and retention rows (`b1_track`).
+#
+# **Trigger** (`b1_trigger`): the RR78 firing's rows carry blinds_done 23 and ante 8, and its stop is `floor`.
+# **Loop** (`fire_b1`): R's `evaluate` with R's config at reserve 0 (`b1_r_config`), the estimator and board seeds R and
+# RR use (deal x 100 + visit: the same draws at every look), isolation asserted around it; one `eval` row; the stop from
+# `B1_GATES` (the first that holds, in that order); a swap through R's `execute`; else one `reroll` at floor 0, one
+# `reroll` row, k + 1, and back. k starts at RR78's reroll count at this exit, so scripted rerolls stay at most 5.
+# **Live checks** (`B1Checks`, wrapped around the caller's on_step; R's executor and `reroll` call it just before each
+# step): raw dollars >= 0 before and after every B1 SellJoker, Buy and Reroll; the sale credit equals the evaluated
+# sale value; the live price of the offer after the sale equals the evaluated cost. `reroll` asserts the debit equals
+# the price read just before the step, `execute` that final dollars equal `a`. Any failure raises (B1CheckFail,
+# HalfSwap, RerollFail, AssertionError): the game is invalid evidence.
+B1_VERSION = 1
+B1_LABEL, B1R_LABEL = "B1", "B1R"
+
+
+@dataclass(frozen=True)
+class B1Config:
+    """B1's frozen constants (round28_plan.md section 3)."""
+    blinds_done: int = 23         # trigger: RR78's firing at a shop exit with 23 blinds done,
+    ante: int = 8                 # at Ante 8,
+    rr_stop: str = "floor"        # that stopped on RR's cash floor
+    reserve: int = 0              # R's reserve at B1's evaluation (Config(reserve=0))
+    floor: int = 0                # a reroll needs raw dollars - price >= floor
+    max_scripted: int = 5         # scripted rerolls (RR + B1) at the exit
+
+
+B1_CONFIG = B1Config()
+#: the B1 config `fire_b1` uses when none is passed. Tests only may replace it; rust_shop_panel refuses to play a B1 arm
+#: unless it is B1_CONFIG.
+B1_ACTIVE = B1_CONFIG
+
+B1_STOPS = ("b1_failure", "b1_swap", "b1_outcome", "b1_guard", "cash_joker", "cap5", "floor0", "illegal")
+
+
+@dataclass(frozen=True)
+class B1Look:
+    """One B1 look: everything the stop decision reads (`b1_stop`)."""
+    outcome: str                  # R's outcome at reserve 0
+    failed: bool                  # any current_fail, preflight_fail or scorer_fail in the evaluation
+    guard: bool                   # RR's no-offer guard (gate J hidden; a Stone owned with a STONE_SUPPRESS joker held)
+    cash_joker: bool              # a class C joker held (Bull, Bootstraps)
+    scripted: int                 # scripted rerolls made at this exit so far (RR's and B1's)
+    dollars: int                  # raw dollars
+    price: int                    # the engine's price of the next reroll
+    legal: bool                   # the Reroll entry legal in the base mask
+
+
+#: the stop decision in the plan's order (section 3 steps 2-5): the first gate that holds names the stop
+B1_GATES: tuple[tuple[str, Callable[[B1Look, B1Config], bool]], ...] = (
+    ("b1_failure", lambda x, c: x.failed),
+    ("b1_swap", lambda x, c: x.outcome == "swap"),
+    ("b1_outcome", lambda x, c: x.outcome not in ("no_pass", "no_offer")),
+    ("b1_guard", lambda x, c: x.outcome == "no_offer" and x.guard),
+    ("cash_joker", lambda x, c: x.cash_joker),
+    ("cap5", lambda x, c: x.scripted >= c.max_scripted),
+    ("floor0", lambda x, c: x.dollars - x.price < c.floor),
+    ("illegal", lambda x, c: not x.legal),
+)
+assert tuple(n for n, _ in B1_GATES) == B1_STOPS
+
+
+def b1_stop(look: B1Look, b1c: B1Config | None = None) -> str:
+    """'' when B1 may reroll after this look, else the stop's name (the first gate of B1_GATES that holds)."""
+    b1c = B1_ACTIVE if b1c is None else b1c
+    return next((name for name, holds in B1_GATES if holds(look, b1c)), "")
+
+
+def b1_r_config(b1c: B1Config = B1_CONFIG, cfg: Config = CONFIG) -> Config:
+    """R's config at B1's reserve, every other R constant unchanged."""
+    return replace(cfg, reserve=b1c.reserve)
+
+
+def b1_config(b1c: B1Config = B1_CONFIG) -> dict[str, Any]:
+    """B1's identity block (plan section 3, consequence 4): RR78's block and digest, R at reserve 0 and its digest, the
+    trigger, floor 0 on raw dollars, the scripted cap, the gate order, the fail-closed rule, labels, seeds, owner."""
+    rr78, r0 = rr78_config(), config(b1_r_config(b1c))
+    body = {"version": B1_VERSION, "rr78": rr78, "rr78_digest": rr78["digest"], "r": r0, "r_digest": r0["digest"],
+            **asdict(b1c),
+            "trigger": "the RR78 firing at a shop exit with blinds_done == 23 and ante == 8 ended with firing_stop == "
+                       "floor (pre-divergence)",
+            "continuation": "after fire_rr returns; RR78's rows untouched; one b1_log eval row per look",
+            "evaluation": "R's evaluate on the current shelf with R's config at reserve 0, every other R constant "
+                          "unchanged; R's isolation assertion around it",
+            "floor0": "a reroll only when raw dollars - current_round.reroll_cost >= 0 (never spendable_dollars or "
+                      "the mask); a free reroll has price 0",
+            "trade": "R's pass test with a = dollars + sell_value - cost >= 0 on raw dollars, R's executor",
+            "scripted_cap": "RR's and B1's rerolls at the exit together at most 5; k continues from RR78's count; the "
+                            "agent's own rerolls are not counted",
+            "max_trades_per_exit": 1, "gate_order": list(B1_STOPS),
+            "fail_closed": "any current_fail, preflight_fail or scorer_fail in an evaluation stops b1_failure before "
+                           "any step, even with a passing pair",
+            "live_checks": "raw dollars >= 0 before and after every B1 SellJoker, Buy and Reroll; reroll debit = the "
+                           "price read just before; sale credit = the evaluated sale value; live buy price after the "
+                           "sale = the evaluated cost; final dollars = a; any failure or a half swap invalidates the game",
+            "labels": {"swap": B1_LABEL, "reroll": B1R_LABEL},
+            "seeds": "R's and RR's: estimator deal*100+visit, board NOPEEK per sample; the same draws at every look",
+            "next_round": "re-resolved after any B1 step", "step_cap": "+1 per B1 step, kept for the game",
+            "retention": "an RR-bought joker sold by B1 closes its rr_track row with removed_by B1; B1's buy gets a "
+                         "b1_track row",
+            "owner": "Round 28 (council Sol + Opus r1-r3), round28_plan.md section 3"}
+    body["digest"] = hashlib.sha256(json.dumps(body, sort_keys=True).encode()).hexdigest()
+    return body
+
+
+B1_EVAL_FIELDS = ("rr_rerolls", "look_price", "reroll_legal", "guard", "failed")
+B1_TRADE_FIELDS = ("sale_credit", "buy_price_live", "dollars_after_trade")
+B1_LOG_COLUMNS = ("kind", "k", *LOG_COLUMNS, *RR_EVAL_FIELDS, *B1_EVAL_FIELDS, *B1_TRADE_FIELDS, *RR_FIRING_FIELDS,
+                  *RR_REROLL_FIELDS)
+B1_TRACK_COLUMNS = RR_TRACK_COLUMNS
+
+
+class B1CheckFail(AssertionError):
+    """A B1 live check failed (plan section 3, Live checks): the run is invalid evidence."""
+
+
+def b1_trigger(f: RRFiring, b1c: B1Config | None = None) -> bool:
+    """The RR78 firing that just returned is B1's trigger (written by RR78 before B1 acts)."""
+    b1c = B1_ACTIVE if b1c is None else b1c
+    if not f.rows:
+        return False
+    h = f.rows[0]
+    return f.stop == b1c.rr_stop and int(h["blinds_done"]) == b1c.blinds_done and int(h["ante"]) == b1c.ante
+
+
+class B1Checks:
+    """B1's live checks, called as `on_step(snapshot, action)` just before each B1 step (R's `execute` and `reroll` call
+    it), then the caller's own on_step. `trade(choice)` before a swap; `after(d)` after each step. Raises B1CheckFail."""
+
+    def __init__(self, seed: int, on_step: Callable | None = None) -> None:
+        self.seed, self.on_step = seed, on_step
+        self.choice: dict | None = None
+        self.before_sale: int | None = None
+        self.sale_credit: int | None = None
+        self.buy_price: int | None = None
+
+    def _fail(self, msg: str) -> None:
+        raise B1CheckFail(f"B1 (seed {self.seed}): {msg}")
+
+    def trade(self, choice: dict) -> None:
+        self.choice, self.before_sale, self.sale_credit, self.buy_price = choice, None, None, None
+
+    def __call__(self, snap, fa) -> None:
+        d = snap.d
+        dollars, t = int(d["game"]["dollars"]), int(fa.action_type)
+        if dollars < 0:
+            self._fail(f"raw dollars {dollars} before a step of type {t}")
+        if t == SELL_JOKER and self.choice is not None and self.before_sale is None:
+            self.before_sale = dollars
+        elif t == BUY and self.choice is not None and self.before_sale is not None:
+            self.sale_credit = dollars - self.before_sale
+            if self.sale_credit != int(self.choice["sell_value"]):
+                self._fail(f"sale credit {self.sale_credit} != evaluated sale value {self.choice['sell_value']}")
+            k = rs3.find(d["areas"]["shop_jokers"], self.choice["buy_sid"])
+            if k is None:
+                self._fail(f"offer {self.choice['buy_sid']} not in the shop after the sale")
+            self.buy_price = cost_of(d["areas"]["shop_jokers"][k])
+            if self.buy_price != int(self.choice["cost"]):
+                self._fail(f"live buy price {self.buy_price} != evaluated cost {self.choice['cost']}")
+        elif t != REROLL:
+            self._fail(f"unexpected step type {t}")
+        if self.on_step is not None:
+            self.on_step(snap, fa)
+
+    def after(self, d: dict[str, Any]) -> int:
+        dollars = int(d["game"]["dollars"])
+        if dollars < 0:
+            self._fail(f"raw dollars {dollars} after a step")
+        return dollars
+
+
+@dataclass
+class B1Firing(RRFiring):
+    """One B1 continuation: RRFiring's fields (evals, reroll rows, b1_log rows, swap, stop, steps, spend, trace) plus
+    RR78's reroll count at this exit (where k starts)."""
+    rr_rerolls: int = 0
+
+
+def fire_b1(env, rw, seed: int, step: int, visit: int, prior: RRFiring, on_step: Callable | None = None,
+            events_before: int = -1, b1c: B1Config | None = None) -> B1Firing:
+    """B1 after RR78's firing `prior` (the caller checks `b1_trigger`): module section Round 28. `on_step(snapshot,
+    action)` is called before every B1 step, after the live checks."""
+    import rust_scripted_shop as rss
+    t0 = time.perf_counter()
+    b1c = B1_ACTIVE if b1c is None else b1c
+    cfg = b1_r_config(b1c, ACTIVE)
+    out = B1Firing(rr_rerolls=len(prior.rerolls))
+    checks = B1Checks(seed, on_step)
+    hash_before = rw.cache.game.state_hash()
+    blinds = ohr.blinds_done(env)
+    k = out.rr_rerolls
+    while True:
+        t1 = time.perf_counter()
+        d = rs3.snapshot_of(rw.cache).d
+        table = rw.action_table
+        base = np.asarray(rw.env.action_masks(), dtype=bool)
+        n = len(d["areas"]["jokers"])
+        sellable = [i for i in range(n) if (e := _entry(table, SELL_JOKER, i)) is not None and base[e]]
+        game = rw.cache.game
+        hidden = pv.gate_j(game)
+        stone = pv.owns_stone(game, list(game.hand))
+        iso = rss.isolation_state(rw)
+        rec = evaluate(d, sellable=sellable, hidden=hidden, owns_stone=stone, deal=seed, visit=visit, cfg=cfg,
+                       isolation=lambda: rss.isolation_state(rw))
+        assert rss.isolation_state(rw) == iso, f"B1: scoring changed the live game or a generator (seed {seed}, k {k})"
+        rec.row.update(step=step, blinds_done=blinds, events_before=int(events_before), hash_before=hash_before)
+        e = _entry(table, REROLL, None)
+        look = B1Look(outcome=rec.outcome,
+                      failed=bool(rec.row["current_fail"] or rec.row["preflight_fail"] or rec.row["scorer_fail"]),
+                      guard=rec.outcome == "no_offer" and no_offer_guard(d, hidden, stone), cash_joker=cash_held(d),
+                      scripted=k, dollars=int(d["game"]["dollars"]), price=reroll_price(d),
+                      legal=e is not None and bool(base[e]))
+        out.evals.append(rec)
+        row = {c: "" for c in B1_LOG_COLUMNS}
+        row.update(rec.row)
+        row.update(kind="eval", k=k, held_bull=held_count(d, BULL), held_bootstraps=held_count(d, BOOTSTRAPS),
+                   held_flash=held_count(d, FLASH), rr_rerolls=out.rr_rerolls, look_price=look.price,
+                   reroll_legal=int(look.legal), guard=int(look.guard), failed=int(look.failed))
+        out.rows.append(row)
+        out.stop = b1_stop(look, b1c)
+        if out.stop == "b1_swap":
+            checks.trade(rec.choice)
+            execute(env, rw, rec, seed, step, checks)
+            got = checks.after(rs3.snapshot_of(rw.cache).d)
+            out.steps += rec.steps
+            out.trace += rec.trace
+            out.swap, out.swap_k = rec, k
+            row.update({c: rec.row[c] for c in ("sale_action", "sale_hash", "buy_action", "buy_hash")})
+            row.update(sale_credit=checks.sale_credit, buy_price_live=checks.buy_price, dollars_after_trade=got)
+        row["seconds"] = rec.row["seconds"] = round(time.perf_counter() - t1, 4)
+        if out.stop:
+            break
+        rrow = reroll(env, rw, seed, step, k + 1, checks, floor=b1c.floor)
+        checks.after(rs3.snapshot_of(rw.cache).d)
+        out.steps += 1
+        out.spend += rrow["price"]
+        out.trace.append((rrow["action"], rrow["hash_after"]))
+        r = {c: "" for c in B1_LOG_COLUMNS}
+        r.update(seed=int(seed), ante=row["ante"], visit=int(visit), step=step, blinds_done=blinds,
+                 events_before=int(events_before), hash_before=hash_before, rr_rerolls=out.rr_rerolls, **rrow)
+        out.rerolls.append(r)
+        out.rows.append(r)
+        k += 1
+    summary = {"firing_evaluations": len(out.evals), "firing_rerolls": len(out.rerolls), "firing_spend": out.spend,
+               "firing_stop": out.stop, "firing_swap_k": out.swap_k}
+    for r in out.rows:
+        r.update(summary)
+    out.seconds = round(time.perf_counter() - t0, 4)
+    return out
+
+
+class B1Tracker(Tracker):
+    """Per-game B1 counters (row fields prefixed b1_), the log `b1_log` (B1_LOG_COLUMNS, both row kinds) and the
+    retention rows `b1_track` (B1_TRACK_COLUMNS) of B1's buys. Off-trigger games: no rows, every counter 0."""
+
+    COLUMNS = ("firings", "evaluations", "rerolls", "spend", "swaps", "swaps_first_look", "swaps_after_reroll", "steps",
+               *(f"out_{o}" for o in OUTCOMES), *(f"stop_{s}" for s in B1_STOPS), "current_attempts", "current_fails",
+               *PAIR_COUNTS)
+
+    def add(self, f: B1Firing) -> None:  # type: ignore[override]
+        c = self.counts
+        c["firings"] += 1
+        c["evaluations"] += len(f.evals)
+        c["rerolls"] += len(f.rerolls)
+        c["spend"] += f.spend
+        c["swaps"] += int(f.swap is not None)
+        c["swaps_first_look"] += int(f.swap is not None and not f.rerolls)
+        c["swaps_after_reroll"] += int(f.swap is not None and bool(f.rerolls))
+        c["steps"] += f.steps
+        c[f"stop_{f.stop}"] += 1
+        for rec in f.evals:
+            c[f"out_{rec.outcome}"] += 1
+            c["current_attempts"] += int(rec.row["current_attempt"])
+            c["current_fails"] += int(rec.row["current_fail"])
+            for k in PAIR_COUNTS:
+                c[k] += int(rec.row[k])
+        self.seconds += float(f.seconds)
+        self.log += [{k: r.get(k, "") for k in B1_LOG_COLUMNS} for r in f.rows]
+
+    def swapped_b1(self, f: B1Firing, blinds_done: int, rr: RRTracker) -> None:
+        """After an executed B1 swap: an RR-bought joker sold by B1 closes its rr_track row (removed_by B1); B1's buy is
+        followed from here (b1_track, with the look's k)."""
+        p, row = f.swap.choice, f.swap.row
+        rr._remove(p["sell_sid"], B1_LABEL, PHASE, row["visit"], row["step"], blinds_done)   # noqa: SLF001
+        self.swapped(f.swap, blinds_done)
+        self.track[-1]["k"] = f.swap_k
+
+    def row_fields(self) -> dict[str, Any]:
+        return {f"b1_{k}": v for k, v in self.counts.items()}
