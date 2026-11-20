@@ -12,6 +12,8 @@ never calls git, not on the play path. Built on shop25_check's per-game checks.
                               [--platform mac] [--control-seconds S --treatment-seconds S --skip-seconds S]
     round27_check.py stage-b  --schedule chunks.tsv --sizing SIZING.json --build-head SHA --out READOUT.json
                               [--council-confirmed REF]
+    round27_check.py chunk    --chunk ID --control OUT --treatment OUT|- --deals START N --list-sha256 SHA
+                              --build-head SHA [--machine mac|linux]
     round27_check.py smoke    --pins FILE --archive DIR --control OUT --treatment OUT --build-head SHA --out SMOKE.json
                               [--platform mac]
     round27_check.py identity --a OUT [..] --b OUT [..] --out ID.json [--supplement]
@@ -53,7 +55,8 @@ done / counted, or excluded / not_counted / cancelled / partial; treatment_out '
 copies) must tile 966000 + N with counted chunks. Per chunk the gates above with the chunk's control; one machine and
 wheel per chunk; one build head for all. P = mean over deals of the copy-mean zero-filled difference. Verdict order:
 INVALID EVIDENCE; HURTS (upper < 0); HELPS (lower > 0 and every copy at the exposure floor) else INSUFFICIENT
-EXPOSURE; NO MEASURED READING. `lists-b` prints counts and hashes only, never an outcome.
+EXPOSURE; NO MEASURED READING. `lists-b` and `chunk` (one finished chunk, validity only) print gates, counts and
+hashes, never an outcome.
 """
 from __future__ import annotations
 
@@ -217,6 +220,11 @@ def expected_treatment(ctrl: dict, copies, deals, skip: str) -> dict[int, list[i
             low = [d for d in low if int(h("r27skipB", k, d), 16) % 10 == 0]
         out[k] = sorted(el + hi + low)
     return out
+
+
+def eligible_below_18(ctrl: dict) -> int:
+    """Section 3's descriptive count: eligible pairs whose control ended below 18 blinds."""
+    return sum(1 for g in ctrl.values() if eligible(g) and int(g["row"]["blinds"]) < 18)
 
 
 def rerun_sample(ctrl: dict) -> dict[int, list[int]]:
@@ -735,7 +743,7 @@ def cmd_lists_a(a) -> int:
               f"({', '.join(f'copy {k} {len(v)}' for k, v in lists.items())}); sha256 {sha256_file(od / name)}")
     n_hi = sum(1 for k in COPIES for d in treat[k] if not eligible(ctrl[(k, d)]) and int(ctrl[(k, d)]["row"]["blinds"]) >= 18)
     print(f"eligible {len(el)} ({', '.join(f'copy {k} {sum(1 for x in el if x[0] == k)}' for k in COPIES)}); "
-          f"ineligible with blinds >= 18: {n_hi}; skip sample {sum(len(v) for v in treat.values()) - len(el) - n_hi}")
+          f"eligible with blinds < 18: {eligible_below_18(ctrl)}; ineligible with blinds >= 18: {n_hi}; skip sample {sum(len(v) for v in treat.values()) - len(el) - n_hi}")
     return 0
 
 
@@ -771,7 +779,8 @@ def cmd_lists_b(a) -> int:
     out = resolve(a.out)
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(list_text(lists))
-    print("\n".join(lines + [f"lists-b {a.stage} {deals.start}+{len(deals)}: "
+    print("\n".join(lines + [f"eligible pairs with blinds < 18: {eligible_below_18(ctrl)}",
+                             f"lists-b {a.stage} {deals.start}+{len(deals)}: "
                              f"{', '.join(f'copy {k} {len(v)} pairs' for k, v in lists.items())} -> {rel(out)} "
                              f"sha256 {sha256_file(out)}"]))
     return 0
@@ -832,6 +841,7 @@ def cmd_stage_a(a) -> int:
     status = status_of(gates)
     R = {"tool": "round27_check stage-a", "status": status, "gates": {g: not v for g, v in gates.items()},
          "gate_failures": gates, "pair_stats": dict(stats), "lists": {"treatment": sha_t, "rerun": sha_r},
+         "eligible_below_18": eligible_below_18(ctrl),
          "inputs": {"pins": sha256_file(resolve(a.pins)), "treatment": [o["sha256"] for o in touts],
                     "rerun": [o["sha256"] for o in routs]}}
     lines = gate_lines(gates)
@@ -899,6 +909,39 @@ def route(v: str, upper: float) -> str:
     return ROUTES[v]
 
 
+def check_chunk(r: dict, head: str, stats: collections.Counter) -> tuple[dict, dict, dict]:
+    """(control games, treatment games, gates) of one schedule row: the chunk's control, the treatment set rebuilt from
+    it, the treatment out ('-': none, valid only when the set is empty), the list hash, one machine and head."""
+    cd = range(int(r["start"]), int(r["start"]) + int(r["n"]))
+    co = read_out(r["control_out"])
+    c, g = control_checks([co], cd, COPIES, head, "B", r["machine"])
+    want = expected_treatment(c, COPIES, cd, "B") if not g["complete"] else {}
+    if r["treatment_out"] == "-":
+        if keyset(want):
+            g["complete"].append(f"no treatment out but {len(keyset(want))} pairs to play")
+        return c, {}, g
+    to = read_out(r["treatment_out"])
+    if (to["manifest"].get("deals") or {}).get("file_sha256") != r["list_sha256"]:
+        g["complete"].append("treatment list sha256 is not the schedule's")
+    parsed = {copy_of(ag): [int(x) for x in v] for ag, v in ((to["manifest"].get("deals") or {}).get("lists") or {}).items()}
+    t = treatment_checks([to], c, want, {k: parsed.get(k, []) for k in COPIES}, head, "B", r["machine"], g, stats)
+    if canonical(to["manifest"].get("deps")) != canonical(co["manifest"].get("deps")):
+        g["pins"].append("control and treatment dependency sets differ")
+    return c, t, g
+
+
+def cmd_chunk(a) -> int:
+    """One finished Stage B chunk, validity only (plan section 3, no interim looks): gates and counts, no outcome."""
+    r = {"chunk": a.chunk, "start": a.deals[0], "n": a.deals[1], "machine": a.machine, "control_out": a.control,
+         "treatment_out": a.treatment, "list_sha256": a.list_sha256}
+    if not (STAGE_B.start <= int(r["start"]) and int(r["start"]) + int(r["n"]) - 1 <= STAGE_B[-1]):
+        raise Refused(f"--deals {r['start']}+{r['n']} is outside Stage B")
+    c, t, g = check_chunk(r, a.build_head, collections.Counter())
+    st = status_of(g)
+    print("\n".join(gate_lines(g) + [f"chunk {a.chunk}: control games {len(c)}, treatment games {len(t)}; {st}"]))
+    return 0 if st == PASS else 1
+
+
 def cmd_stage_b(a) -> int:
     sz, _ = s10.load_doc(resolve(a.sizing), SIZING_TOOL)
     if sz.get("status") not in (SIZED, COUNCIL):
@@ -911,35 +954,17 @@ def cmd_stage_b(a) -> int:
     tiles = [d for r in rows for d in range(int(r["start"]), int(r["start"]) + int(r["n"]))]
     if tiles != list(deals):
         gates["complete"].append(f"counted chunks tile {len(tiles)} deals, not {deals.start}+{len(deals)} once each")
-    ctrl, treat, heads = {}, {}, set()
+    ctrl, treat = {}, {}
     for r in rows:
-        cd = range(int(r["start"]), int(r["start"]) + int(r["n"]))
-        co = read_out(r["control_out"])
-        c, g = control_checks([co], cd, COPIES, a.build_head, "B", r["machine"])
-        want = expected_treatment(c, COPIES, cd, "B") if not g["complete"] else {}
-        if r["treatment_out"] == "-":
-            gates["complete"] += [] if not keyset(want) else [f"chunk {r['chunk']}: no treatment out but "
-                                                               f"{len(keyset(want))} pairs to play"]
-            t = {}
-        else:
-            to = read_out(r["treatment_out"])
-            if (to["manifest"].get("deals") or {}).get("file_sha256") != r["list_sha256"]:
-                g["complete"].append(f"chunk {r['chunk']}: treatment list sha256 is not the schedule's")
-            parsed = {copy_of(ag): [int(x) for x in v] for ag, v in to["manifest"]["deals"]["lists"].items()}
-            t = treatment_checks([to], c, want, {k: parsed.get(k, []) for k in COPIES}, a.build_head, "B",
-                                 r["machine"], g, stats)
-            if canonical(to["manifest"].get("deps")) != canonical(co["manifest"].get("deps")):
-                g["pins"].append(f"chunk {r['chunk']}: control and treatment dependency sets differ")
-        heads |= {co["manifest"].get("git")}
+        c, t, g = check_chunk(r, a.build_head, stats)
         for x in GATES:
             gates[x] += [f"chunk {r['chunk']}: {m}" for m in g[x]]
         ctrl.update(c)
         treat.update(t)
-    if len(heads) > 1:
-        gates["pins"].append(f"counted chunks carry {len(heads)} build heads")
     status = status_of(gates)
     R = {"tool": "round27_check stage-b", "status": status, "gates": {g: not v for g, v in gates.items()},
-         "gate_failures": gates, "pair_stats": dict(stats), "N": len(deals), "sizing": sz}
+         "gate_failures": gates, "pair_stats": dict(stats), "N": len(deals), "sizing": sz,
+         "eligible_below_18": eligible_below_18(ctrl)}
     lines = gate_lines(gates)
     if status == PASS:
         M = measures(ctrl, treat, COPIES, list(deals))
@@ -1090,6 +1115,11 @@ def main(argv: list[str] | None = None) -> int:
     for f in ("--schedule", "--sizing", "--build-head", "--out"):
         x.add_argument(f, required=True)
     x.add_argument("--council-confirmed", default=None)
+    x = sub.add_parser("chunk")
+    for f in ("--chunk", "--control", "--treatment", "--list-sha256", "--build-head"):
+        x.add_argument(f, required=True)
+    x.add_argument("--deals", nargs=2, type=int, required=True, metavar=("START", "N"))
+    x.add_argument("--machine", choices=tuple(PLATFORM_ENGINES), default="mac")
     x = sub.add_parser("smoke")
     for f in ("--pins", "--archive", "--control", "--treatment", "--build-head", "--out"):
         x.add_argument(f, required=True)
@@ -1101,7 +1131,7 @@ def main(argv: list[str] | None = None) -> int:
     x.add_argument("--supplement", action="store_true")
     a = p.parse_args(argv)
     cmd = {"pin-archive": cmd_pin_archive, "lists-a": cmd_lists_a, "lists-b": cmd_lists_b, "stage-a": cmd_stage_a,
-           "stage-b": cmd_stage_b, "smoke": cmd_smoke, "identity": cmd_identity}[a.cmd]
+           "stage-b": cmd_stage_b, "chunk": cmd_chunk, "smoke": cmd_smoke, "identity": cmd_identity}[a.cmd]
     try:
         return cmd(a)
     except Refused as e:
