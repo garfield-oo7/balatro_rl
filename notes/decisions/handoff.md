@@ -1,6 +1,39 @@
-# Handoff (updated 20 Nov 2026, about 07:45 SGT, by the shop25 thread)
+# Handoff (updated 20 Nov 2026, about 15:20 SGT, by the Round 27 thread)
 
-## Current: Round 27 (RR78: score-checked rerolls at Antes 7-8) to PLAN; shop25 CLOSED HELPS; shop26 runs on Linux
+## Current: Round 27 (RR78) Stage B RUNNING on the Mac; plan FROZEN; Stage A PASS (N = 600)
+- **Experiment:** RR78 = shop25's rule RR unchanged, scope Antes 4-8, arm **LH2RR78AOa4** vs the baseline **LH2RRAOa4**
+  (three fixed shop13c finals +ov2, greedy). Plan `rust_port/round27_plan.md`, **FROZEN** (sha256 5c21485c...,
+  484c685c0; council Sol + Opus r1 DISAGREE -> r2 both AGREE). Facts `rust_port/round27/facts/`. Campaign log
+  `jackdaw_rust_upgrade_campaign.tsv` (rows tagged Round 27). Heartbeat **scheduled-task:aae96510** (2 h, bound to the
+  Round 27 thread).
+- **Build head 2342c2b9f** (branch `round27`; merged into jackdaw-rust-upgrade after shop26's written release; game code
+  identical). Every Round 27 out is bound to it (strict manifest). Job copies: Mac `jobs/round27/run` (APFS clone),
+  Linux `jobs/round27/run` (git worktree); both detached at 2342c2b9f, finals = pins.
+- **Done:** smoke PASS (Mac); panel row LH2RRAOa4 on 100000-100299: 15.78 / 15.70 / 16.05 blinds, 22 wins of 900
+  (descriptive, not yet recorded to data/); Stage A PASS, all gates, no stop (`round27/stageA/readoutA.*`, descriptive
+  D_A +0.033 [+0.018, +0.048]); sizing record `round27/stageA/sizing.json` (sha256 01688182): **N = 600**, deals
+  966000-966599, HELPS exposure floor 17 per copy.
+- **Running (Stage B):** 12 chunks B01-B12 (`round27/stageB/chunks.tsv`). Mac `jobs/round27/logs/stageB_mac.sh` under
+  caffeinate (status `out/stageB_status.txt`; markers `Bk_control_DONE`, `Bk_TOKEN`, `Bk_treatment_DONE`,
+  `stageB_WAIT_AC`, `stageB_FAILED`, `stageB_games_DONE`; stop between chunks with `out/STOP_stageB`). Linux systemd
+  unit **round27-stageB-linux** (`jobs/round27/logs/stageB_linux.sh`, status `logs/stageB_linux_status.txt`, failure
+  marker `jobs/round27/out/STAGEB_FAILED`, end `STAGEB_ALL_DONE`): pulls each control to `jobs/round27/from_mac`,
+  derives and commits the list from its own notes checkout `~/.t3/worktrees/balatro_rl/round27-sched`, writes the token,
+  pulls the treatment, runs the validity-only chunk check, marks the row done. Expected about 7 h from 15:10 SGT.
+- **Rules in force:** no outcome reads before all 12 chunks are done (only `round27_check.py chunk`); verdict once with
+  `round27_check.py stage-b --schedule ... --sizing ... --build-head 2342c2b9f...`, then the result council (Sol + Opus).
+  **Owner (14:35 SGT 20 Nov): Stage B on the Mac only**; the Linux-Mac identity check was cancelled (Linux half kept,
+  not used). Power: on battery the Mac job is paused and the thread asks the owner (5-minute timer); without a yes it
+  waits for AC (stated deviation, plan section 6). A yes = Mac `out/PERMIT_BATTERY` with line 1 an expiry epoch (removed
+  automatically on return to AC). 7-day deadline from the first Stage B launch.
+- **Notes checkouts:** the Round 27 thread commits log rows from `~/.t3/worktrees/balatro_rl/round27-notes`
+  (detached, push HEAD:jackdaw-rust-upgrade); the committer unit uses `round27-sched`. Always `pull --rebase` and keep
+  both sides' TSV rows.
+- **shop26:** Stage B DONE and BANKED (its thread released Linux and the code). Its Stage C must pin the code it rebuilds
+  saved states with (e.g. 97fa9d015). Do not touch `jobs/shop26/run` (about 4 GB).
+- **Open owner decision (from shop25):** removing about 15 GB of old job copies (`round25/retention.md`).
+
+## Earlier: Round 27 (RR78) to PLAN; shop25 CLOSED HELPS; shop26 runs on Linux
 - **Next experiment (council PASS, 20 Nov):** Sol and Opus both chose **RR78**: shop25's rule RR, unchanged, allowed to
   act at the Ante 7-8 shops too, against the new baseline **LH2RRAOa4**; primary = change in mean blinds (wins
   descriptive), deal the unit, three fixed shop13c copies (+ov2), greedy. Notes:
