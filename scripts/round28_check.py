@@ -206,8 +206,8 @@ def archive_list(archive: Path) -> dict[str, str]:
     return {p: sha for sha, p in rc.read_pins(archive / "sha256.txt")}
 
 
-def load_pinned(pins, archive: Path, paths) -> list[tuple[str, dict]]:
-    """The jobs of exactly the pinned `paths` (each pinned, hash checked)."""
+def load_pinned(pins, archive: Path, paths, thresholds: dict | None = None) -> list[tuple[str, dict]]:
+    """The jobs of exactly the pinned `paths` (each pinned, hash checked); `thresholds` collects {path: thresholds}."""
     want = dict((p, sha) for sha, p in rc.read_pins(pins))
     jobs = []
     for p in paths:
@@ -217,11 +217,13 @@ def load_pinned(pins, archive: Path, paths) -> list[tuple[str, dict]]:
         if hashlib.sha256(raw).hexdigest() != want[p]:
             raise Refused(f"{archive / p}: sha256 is not the pinned {want[p][:16]}")
         jobs += [(p, j) for j in doc["results"]]
+        if thresholds is not None:
+            thresholds[p] = doc.get("thresholds")
     return jobs
 
 
-def mac_record(pins, archive: Path) -> tuple[dict, list[str]]:
-    return games_of(load_pinned(pins, archive, RAW_OUTS), CTRL)
+def mac_record(pins, archive: Path, thresholds: dict | None = None) -> tuple[dict, list[str]]:
+    return games_of(load_pinned(pins, archive, RAW_OUTS, thresholds), CTRL)
 
 
 def stage1_lists(ctrl: dict) -> tuple[dict[int, list[int]], dict]:
@@ -693,10 +695,12 @@ def cmd_smoke1(a) -> int:
     """Smoke 1 (plan section 4): LH2RR78AOa4 s1 963000-963019 on Linux at the build head; the 11 Mac smoke-treatment
     pairs equal the Mac record, the other 9 the archived Mac LH2RRAOa4 smoke control on every gameplay stream."""
     archive = Path(a.archive).expanduser()
-    mac78, d1 = games_of(load_pinned(a.pins, archive, (SMOKE_TREATMENT,)), CTRL)
+    th: dict = {}
+    mac78, d1 = games_of(load_pinned(a.pins, archive, (SMOKE_TREATMENT,), th), CTRL)
     macrr, d2 = rc.games_of(load_pinned(a.pins, archive, (SMOKE_CONTROL,)), rc.CTRL)
     gates = new_gates()
     gates["complete"] += d1 + d2
+    gates["pins"] += [f"Mac record: {x}" for x in pin_failures(mac78, "mac", th.get)]
     run = [read_out(a.run)]
     want = {(1, d) for d in SMOKE}
     lin = arm_checks(run, CTRL, want, a.build_head, "smoke", a.platform, gates)
@@ -738,7 +742,7 @@ def cmd_smoke2(a) -> int:
     m = b1_measures_smoke(treat)
     doc = {"tool": "round28_check smoke2", "status": st, "gates": {g: not v for g, v in gates.items()},
            "gate_failures": gates, "deals": [deals.start, len(deals)], "copies": list(a.copies), **m,
-           "covered": m["b1_trades"] >= 1,
+           "covered": m["b1_trades"] >= 1 or a.route == "stage2",       # trade coverage: smoke 2 only
            "seconds_per_game": {CTRL: float(np.mean([g["seconds_per_game"] for g in ctrl.values()] or [0])),
                                 TREAT: float(np.mean([g["seconds_per_game"] for g in treat.values()] or [0]))}}
     write_doc(a.out, doc)
@@ -754,8 +758,10 @@ def stage1_inputs(a) -> tuple[dict, dict[int, list[int]], str, dict]:
     """(Mac record, the rebuilt list, the list file's sha256, gates) after checking the list file equals the rebuilt
     list."""
     gates = new_gates()
-    mac, dup = mac_record(a.pins, Path(a.archive).expanduser())
+    th: dict = {}
+    mac, dup = mac_record(a.pins, Path(a.archive).expanduser(), th)
     gates["complete"] += dup
+    gates["pins"] += [f"Mac record: {x}" for x in pin_failures(mac, "mac", th.get)]   # each platform's wheel apart
     lists, parts = stage1_lists(mac)
     gates["complete"] += set_failures("pool vs the facts TSVs", tsv_pairs(), parts["pool"])
     parsed, sha = parse_list(a.list)
@@ -983,9 +989,10 @@ def cmd_stage1(a) -> int:
          "list_sha256": sha, "inputs": {"pins": sha256_file(resolve(a.pins)), "rerun": [o["sha256"] for o in routs],
                                         "b1": [o["sha256"] for o in bouts]}}
     lines = gate_lines(gates)
-    if st != PASS:
+    if st != PASS:                                    # no interim looks: (gate, copy, deal) only; details in --out
         write_doc(a.out, R)
-        print("\n".join(lines + [f"stage1: {INVALID} -> {a.out} (no measures, no sizing record)"]))
+        print("\n".join(gate_lines(gates, redact=True) + [f"stage1: {INVALID} -> {a.out} (no measures, no sizing "
+                                                          f"record; failure details in the readout)"]))
         return 1
     world_ctrl = {key: g for key, g in rerun.items()}
     W = win_measures(world_ctrl, b1, COPIES, BLOCKS)
@@ -1137,10 +1144,11 @@ def cmd_stage2(a) -> int:
     R = {"tool": STAGE2_TOOL, "status": st, "gates": {g: not v for g, v in gates.items()}, "gate_failures": gates,
          "N_run": len(deals), "sizing_sha256": sha256_file(resolve(a.sizing))}
     lines = gate_lines(gates)
-    if st != PASS:
+    if st != PASS:                                    # no interim looks: (gate, copy, deal) only; details in --out
         R.update(route=INVALID)
         write_doc(a.out, R)
-        print("\n".join(lines + [f"stage2: route {INVALID} -> {a.out}"]))
+        print("\n".join(gate_lines(gates, redact=True) + [f"stage2: route {INVALID} -> {a.out} (failure details in "
+                                                          f"the readout)"]))
         return 1
     W = win_measures(ctrl, treat, COPIES, {"E": deals})
     M = mechanism(ctrl, treat, COPIES)

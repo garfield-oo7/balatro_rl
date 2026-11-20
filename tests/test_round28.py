@@ -809,8 +809,8 @@ def _play(model, flags, arm, deal):
     env = HandEventWrapper(rec)
     ev_ = []
     row = rss.play_seed(env, model, rss.ShopController(arm, agent=AGENT), deal, ev_)
-    streams = {k: row.pop(k) for k in ("rr_log", "rr_track", "ao_log", "lh_log", "af_changes", "af_sales", "b1_log",
-                                       "b1_track") if k in row}
+    import rust_shop_panel as rsp
+    streams = {k: row.pop(k, []) for k in rsp.arm_streams(arm, flags) if k not in rsp.RECORDER_STREAMS}   # run_job's
     return {"row": row, "events": ev_, "hand_events": env.events, **rec.streams(), **streams,
             "identity": {"flags": flags}, "arm": arm}
 
