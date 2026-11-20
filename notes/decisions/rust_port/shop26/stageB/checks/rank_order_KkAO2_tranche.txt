@@ -1,0 +1,7 @@
+PASS /home/lostcase/personal_projects/balatro_rl/jobs/shop26/run/out/KkAO2_tranche: cell ('shop13c_s1+ov2', 'KkAO2') once
+PASS /home/lostcase/personal_projects/balatro_rl/jobs/shop26/run/out/KkAO2_tranche: cell ('shop13c_s2+ov2', 'KkAO2') once
+PASS /home/lostcase/personal_projects/balatro_rl/jobs/shop26/run/out/KkAO2_tranche: cell ('shop13c_s3+ov2', 'KkAO2') once
+PASS shop13c_s1+ov2 KkAO2: K's ranked order = the order played, 62 ranked trades (bad [])
+PASS shop13c_s2+ov2 KkAO2: K's ranked order = the order played, 66 ranked trades (bad [])
+PASS shop13c_s3+ov2 KkAO2: K's ranked order = the order played, 53 ranked trades (bad [])
+PASS: 0 failing checks

@@ -81,26 +81,29 @@
   round25/stageA/sizing.json --council-confirmed "A1 amendment row 2026-11-19" --manifest round25/chunks.tsv` ->
   stage-b -> verdict -> result council -> write-up -> close-out (Round 24 + shop25 job copies to the owner).
 
-## Also current: shop26 (Round 26) Stage B FROZEN, smoke passed; next = Stage B runs in their own run thread
+## Also current: shop26 (Round 26) Stage B DONE, gate route "C1: value confirmed" (with the council); Stage C needs its own plan step
 - **Experiment:** shop26, the agent learns what copy jokers (Blueprint, Brainstorm) are worth. Plan
   `rust_port/shop26_plan.md` v4, owner-approved 19 Nov 17:30 SGT (stages B, C1, C2). Stage B pre-registration
-  `rust_port/shop26/stageB_prereg.md`, **frozen 19 Nov 21:05 SGT at code 97fa9d015** (prereg sha256 9e71f086...,
-  `expected_identity.json` sha256 28c8713d..., campaign row 2026-11-19T13:05:56Z). Councils: freeze council (Sol + Opus
-  r1-r3), advisor, review-diff, today's council (Fable 5.2 + Sol r1-r3, `advisor/shop26_freeze_{sol,fable}_r{4,5,6}.md`),
-  each closed with the more conservative option. Pinned tests at the final code: 184 passed, 15 skipped.
-  Campaign log `jackdaw_rust_upgrade_campaign.tsv` (rows tagged shop26).
-- **Smoke (19 Nov 23:36-23:43 SGT, Linux):** passed; `rust_port/shop26/smoke_report.md`. 10.5 worker-seconds per scan
-  game on an idle box (scan about 5.5 h at W=8); a full-scan readout peaks at about 4-5 GB.
-- **Machines:** shop25 has priority on both. Stage B games run on Linux only when no shop25 unit needs the cores (shop25
-  leaves Linux free while the Mac is on AC, its row 2026-11-19T13:46:32Z), and on the Mac only with shop25's Mac queue
-  idle. The Mac has a shop26 job copy `jobs/shop26/build` (frozen head, 3 models by sha256) and
-  `expected_identity_mac.json` (prepared, not an amendment: a stage split across machines first needs the shop22
-  section 6 comparison logged as an amendment, prereg section 11). Owner: Mac online until 10:00 SGT 20 Nov.
-- **Deals reserved by shop26:** 922000-929999 (Stage B), 934000-939999, 971000-971999, 973000-973999 unspent.
-  Spent: 972000-972009 (smoke), 972018 (smoke K arms, shop13c_s1). Tests use 972010-972029.
-- **Next:** the Stage B run thread runs prereg section 7 steps 1-8 (scan, lists, AO2, controls, extension, o2,
-  k-lists and tranche, K arms, gate, bank) with the exact command walk in the prereg and `smoke.sh` as the pattern,
-  then the gate goes to the council and the owner is told.
+  `rust_port/shop26/stageB_prereg.md`, frozen 19 Nov 21:05 SGT at code 97fa9d015 (prereg sha256 9e71f086...,
+  `expected_identity.json` sha256 28c8713d...). Campaign log `jackdaw_rust_upgrade_campaign.tsv` (rows tagged shop26).
+- **Run thread** (`mcp:launch:7b23b5fcf7c8cb99f17f45e7cba90ff717485aedf9e3f4f806f29b9d2133e468`, heartbeat
+  scheduled-task:1c4be51e, 2 h). Everything ran on Linux, W=8, frozen code; amendment M1 (Mac for unstarted arms) was
+  NOT adopted after 3 council rounds (`shop26/amendment_M1.md`).
+- **Stage B results (20 Nov):** scan 15,000 AO26 games 23:51-06:40 SGT, validity PASS; AO2 1,629 games, validity and
+  300 controls PASS; extension not needed (Blueprint-only 573 / 572); O2 = AO2 - AO +0.107 (CI -0.116..+0.331, N 363),
+  idle copiers 158 -> 41, family **AO2**; K tranche and rest (KkAO2, KfAO2 on 982 eligible games) validity, pairs,
+  rank-order PASS. **Gate (records/gate.txt): V Blueprint = Kk - base +0.832 (CI +0.553..+1.111, 572 games, 324
+  deals), Kf - base +0.131 (-0.141..+0.403), Kk - Kf +0.701; Brainstorm Kk - base +0.634; all-scan V +0.049; coverage
+  met; route C1: value confirmed.** Bank: 1,336 labels, sha256 1f6f13cf... (records/bank.txt). Decision records
+  `shop26/stageB/records/{extension,o2}.json`, lists `shop26/stageB/lists/`. Raw outputs
+  `~/personal_projects/balatro_rl/jobs/shop26/run/out/` (git-ignored; about 4 GB; not yet finalized).
+- **Machines:** Linux no longer needed by shop26 Stage B once the gate council closes (Round 27 asked for a written
+  release). Round 27 keeps CODE_FILES edits on branch `round27` until shop26 says Stage B is banked.
+- **Deals:** spent 922000-926999 (Stage B initial block), 972000-972009 (smoke), 972018 (smoke K arms), 972010-972029
+  (tests; M1 fixture AO26/AO2 on Linux). Unspent: 927000-929999 (extension not taken), 934000-939999, 971000-971999,
+  973000-973999.
+- **Next:** gate council (Sol + Opus, `advisor/shop26_gate_{sol,opus}_r*.md`) -> report to the owner -> notebook
+  entry and close-out storage steps for Stage B -> Stage C's own plan step (not started by the run thread).
 
 # Handoff (updated 19 Nov 2026, about 06:35 SGT, by the Round 25 planning thread)
 
