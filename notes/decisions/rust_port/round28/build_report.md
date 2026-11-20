@@ -1,0 +1,154 @@
+# Round 28 build report (B1 and its run routes)
+
+21 Nov 2026. Builder: Claude Opus 5.5 implementation sub-agent, worktree branch `round28` (base 45016aa5c). Plan:
+`round28_plan.md` (FROZEN, sha256 03109dea99c1..., not edited), with the 21 Nov clarification row of
+`jackdaw_rust_upgrade_campaign.tsv`. Nothing was trained and no B1 game was played. The only games played were the
+existing Round 27 / shop25 test games on 963000 and 963020-963022 (RR, RR78; no B1).
+
+## Commits
+
+In order on `round28` (base 45016aa5c), each pushed to `origin round28`:
+1. `38656309d` replacement_rule: B1 (`B1Config`, `B1_GATES`, `fire_b1`, `B1Checks`, `B1Tracker`, `b1_config`), `reroll(..., floor=None)`.
+2. `2ffc3d1b0` rust_scripted_shop: arm `LH2RR78B1AOa4`, the hook, retention, `b1_*` fields, the permission table.
+3. `99dec76ff` rust_shop_panel: the Round 28 route, admission, identity block, streams, `run_job` guard.
+4. `c93c26672` round28_check (new, not on the play path).
+5. `7cc246b67` tests/test_round28.py.
+6. This report (notes only; no gameplay file changes). **The build head is the commit that adds this report**
+   (`git rev-parse origin/round28` after the push); `--round28-head` must name it.
+
+## Frozen section -> code
+
+| Plan | Where |
+|---|---|
+| 3 Trigger | `replacement_rule.py:b1_trigger`; hook `rust_scripted_shop.py:_play_seed` (`if ctrl.b1 and rao.b1_trigger(q_fired)`, right after RR's NextRound re-resolution) |
+| 3 Loop steps 1-6 | `replacement_rule.py:fire_b1` (R's `evaluate` at `b1_r_config()` = `Config(reserve=0)`, R's seeds, isolation asserted; one `b1_log` eval row per look; `execute` for a swap; `reroll(..., floor=0)`) |
+| 3 Stop order (fail closed first, swap, outcome, guard, cash_joker, cap5, floor0, illegal) | `replacement_rule.py:B1_GATES` (an ordered table) + `b1_stop`, input record `B1Look` |
+| 3 Live checks | `replacement_rule.py:B1Checks` (wraps the hook's on_step; called by `execute` and `reroll` just before each step; `after()` after each step); `reroll` asserts debit = price, `execute` asserts final dollars = a; failures raise `B1CheckFail` / `HalfSwap` / `RerollFail` |
+| 3 k continues from RR78, scripted cap 5 | `fire_b1` (`k = len(prior.rerolls)`), gate `cap5` (`B1Config.max_scripted`) |
+| 3 Step cap | `reroll` and `execute` raise `_max_steps` per step (unchanged code) |
+| 3 NextRound re-resolution | hook: after any B1 step (`b_fired.steps`) |
+| 3 Retention | `replacement_rule.py:B1Tracker.swapped_b1` (RR row closed `removed_by="B1"`, `b1_track` row with k); watch / finish in `_play_seed` |
+| 3 Labels, counters, stream | `B1_LABEL`/`B1R_LABEL`, `B1Tracker` (`b1_*` row fields, B1 arm only), `B1_LOG_COLUMNS`, `B1_TRACK_COLUMNS` |
+| 3 Consequence 4 (identity) | `replacement_rule.py:b1_config` (digest 34690350...); `rust_shop_panel.py:identity` adds `b1` for the B1 arm |
+| 2 Arms | `rust_scripted_shop.py:ARMS["LH2RR78B1AOa4"]` = LH2RR78AOa4 + `b1=True`; `b1_arm` |
+| 9 Deal permissions | `rust_scripted_shop.py`: `ROUND28_ROUTES`, `round28_admits`, `check_round28_deal`, `check_deal` (one function for worker entry and the panel precheck); `ShopController.start` (arm, copy via the new `agent` kwarg, deal); `rust_shop_panel.py:round28_precheck` (route, hashes, admission in `ROUND28_ADMISSION_ENV`) |
+| 9 Strict head manifest | `rust_shop_panel.py:round28_manifest` (Round 27's builder with a `round28` key, the admission hash and the input hashes; Round 27's manifest unchanged) |
+| 9 run_job guard | `rust_shop_panel.py:run_job` (`B1_ACTIVE == B1_CONFIG`) |
+| 9 Streams, merge, end summary | `B1_STREAMS`, `arm_streams`, `merge_chunks` exclusion tuple, counts-and-timing summary for `r27 or r28` |
+| 4 Pool, skips, pins | `round28_check.py:lists-1` (`pool_and_skips`, `stage1_lists`, `archive_pins.sha256`, `stage1_list.txt`) |
+| 4 Smoke 1 | `round28_check.py:smoke1` |
+| 4 Smoke 2 (and the Stage 2 smoke) | `round28_check.py:smoke2` (`--route smoke` / `--route stage2`) |
+| 4 Stage 1a identity gate | `round28_check.py:identity-1a` |
+| 4 Comparison rule | `shop25_check.TIMING_KEYS` via `strip_timing` / `compare_games`; `round27_check.gameplay`; `b1_free` drops only the B1 additions; `track_prefix` |
+| 4 Gates 1-7 | `arm_checks`, `stream_failures`, `pin_failures`, `manifest_failures`, `game_gates` (RR78's checks on `rr_view` + `b1_failures` + `termination_failures`), `pair_failures` (gates 4-6) |
+| 4 No interim looks | `chunk` (redacted failures), `lists-2`, `identity-1a` print gates / counts / hashes only; `stage1` / `stage2` print gates only on failure and refuse an existing --out |
+| 5 Measures | `round28_check.py:win_measures`, `mechanism`, `sign_flip` |
+| 7 Go rule, sizing record | `go_rule`, `sizing`, `cmd_stage1` (writes `--sizing-out`, tool `round28_check sizing`) |
+| 7 Stage 2 lists, gates, routes | `lists-2` (`stage2_list`), `stage2` (`check_chunk`, `route_of`) |
+
+## Choices and ambiguities (closest reading to the text; no rule changed)
+
+1. **A failed live check raises** (`B1CheckFail`, or R's `HalfSwap` / `RerollFail` / `AssertionError`), as RR does.
+   The worker job stops, so the game has no record and gate 1 (completeness) fails: INVALID EVIDENCE, diagnosis to the
+   council. A resumed job hits the same game again. (`replacement_rule.py:B1Checks`, `fire_b1`.)
+2. **Sign-flip draws.** The plan fixes `default_rng(28)` and 1,000,000 patterns but not the draw call. Chosen:
+   `rng.random((draws, m)) < 0.5` -> +1, read row by row in batches of 50,000 (the result does not depend on the batch
+   size; tested). Exact enumeration for m <= 20. (`round28_check.py:sign_flip`.)
+3. **No list hash in play-path code.** The panel takes `--list-sha256` (and `--sizing-sha256`, `--verdict-sha256`) as
+   the logged values and checks the file bytes; `round28_check` gate 1 requires every out's manifest `file_sha256` to
+   equal the list file and the file's text to equal the rebuilt list. On the Round 28 route `--list-sha256` is required
+   whenever `--lh-deal-list` is given (also on smoke deals; stricter than Round 27).
+4. **Admission transport.** The precheck writes the verified admission (route + `{arm: {agent: [deals]}}`) to the
+   environment variable `ROUND28_ADMISSION`, which workers inherit (fork on Linux, spawn on the Mac). The panel
+   refuses to start when that variable is already set. Worker entry checks arm, copy and deal: `ShopController` gained
+   an `agent` keyword (passed by `run_job`, kept across the re-init in `start`). A controller built without `agent`
+   (tests) is checked for "any copy".
+5. **Reserved range.** All of 976200-979999 is refused for every arm without a Stage 2 admission (the handoff
+   registers the whole range), so 976220-976999 is unplayable. Stage 2 admits 976200-976219 (`shop13c_s1+ov2` only;
+   B1 only with the full 20-deal list) or deals inside 977000 .. 977000 + N_run - 1 (B1 only with a list). One
+   invocation plays smoke deals or experiment deals, not both.
+6. **Routes without a production flag:** `smoke` when every deal is in 963000-963059 (any copy; this admits the smoke-2
+   supplement on 963020-963059 copies s2-s3); `panel` with a hashed Stage 2 readout whose `route` is `HELPS`. The Round
+   28 route plays only LH2RR78AOa4 and LH2RR78B1AOa4.
+7. **Visit stats.** B1 trade steps are recorded in the visit stats (as R's and RR's swaps); B1 rerolls are not (as
+   RR's). (`rust_scripted_shop.py`, `b1_step`.)
+8. **No `b1_seconds` row field.** A timing field outside `shop25_check.TIMING_KEYS` would break a same-arm replay
+   compare; B1's timing is the `seconds` of its `b1_log` rows (a timing key).
+9. **Prefix gate scope.** Besides the plan's event list, blind rows 1-23 and the rr_track prefix, the cut also compares
+   hand rows 1-23 and the hand-phase events before the Ante 8 Boss (both lie before the cut; stricter, never looser).
+   The rr_track prefix keeps acquisitions before the cut step and blanks removal / buy-back / pick-back updates at or
+   after it, and `end_blinds_done` (`round28_check.py:track_prefix`).
+10. **Identity gate 1a** compares results games (row and every declared stream), not the checkpoint lines.
+11. **Provisional Mac hours** in the sizing record: N_run / 100 x [0.83, 1.07] (the plan's Round 27 rate, sections 7
+    and 10). The smoke-repriced estimate is the thread's separate log row.
+12. **k on `b1_log` rows:** an eval row's k is the scripted reroll count (RR + B1) at that look; a reroll row's k is
+    the count after it (RR's convention). `trades by look`: `first_look` = a trade with no B1 reroll before it.
+13. **Exit-23 firing** = the `rr_log` firing with blinds_done 23 and ante 8; a game with two such firings refuses.
+14. **Fixture tests of `fire_b1`.** Before smoke 1 no B1 game is played. `fire_b1` runs in tests on engine shop states
+    built from seeds 963040-963044 (`test_shop25.shop_state`: debug jokers, no agent, no episode) behind a fake wrapper,
+    with `Estimator.scores` stubbed. They exercise the real executor, `reroll` at floor 0, the live checks, fail-closed
+    and the Credit Card case. The thread should confirm this reading of clarification (1) (fixtures, not B1 games).
+15. **Run once.** `stage1` and `stage2` refuse an existing `--out` (and `--sizing-out`).
+16. **Shop26.** The three play-path files changed, so `shop26_stage_b.code_pins()` changed (plan section 9 says so).
+    `test_shop26.py::test_code_files_cover_a_played_game` fails here as at base (it needs the model manifest and plays
+    972018, outside what this build may play); B1 adds no play-path module.
+
+## Tests
+
+Linux, `~/.cache/jdvenvs/py-rust023/bin/python`, nice 19, one process.
+
+- Base 45016aa5c, no models in the worktree: `pytest tests/test_round27.py tests/test_shop25.py tests/test_shop26.py`
+  -> 61 passed, 46 skipped, 3 failed (all three need the shop13c model manifest).
+- Build, models linked read-only from `jobs/round27/run/runs` (games only on 963000 and 963020-963022, no B1):
+  `pytest tests/test_round28.py tests/test_round27.py tests/test_shop25.py` -> **118 passed, 2 skipped** (the two
+  smoke-2 B1 games), 12 min.
+- Build, `pytest tests/test_round28.py` (after the last test edit) -> 57 passed, 2 skipped (no models: 3 more skip).
+- Build, no models: `pytest tests/test_shop26.py` -> 12 passed, 35 skipped, 1 failed (the base failure above).
+- `round28_check.py lists-1 --out <scratch>`: pool 353 (Stage A 240, Stage B 113) on 254 deals = the two TSVs; skip 35
+  (illegal 5, hash 30); 388 pairs (copy 1 130, copy 2 116, copy 3 142). `archive_pins.sha256` (15 files, each equal to
+  `archive/round27/sha256.txt`) sha256 `1280e8232e06f0ab911b22072a6029d84c22391234c850bcff52db4cdfc9bbf8`;
+  `stage1_list.txt` sha256 `4e0ab668f2e1e38d89b31c8795493306b2b7f95ba1296763f1a57699dbc37184`.
+- Smoke-1 compare logic on the archive (ad hoc): the Mac smoke treatment equals itself; 963011 and 963013 pass the
+  cross-arm compare with the Mac LH2RRAOa4 control; the 9 pairs with Ante 7-8 RR rows fail it; one changed rr_log
+  field fails.
+
+## Commands for smoke 1 (Linux, the thread)
+
+`H` = the pushed build head. Paths are examples; `lists-1` and the checker resolve relative paths against the repo
+root, so give absolute paths.
+
+```bash
+H=$(git -C ~/personal_projects/balatro_rl rev-parse origin/round28)
+cd ~/personal_projects/balatro_rl && git fetch origin && git worktree add --detach jobs/round28/run $H
+# models: shop13c_s{1,2,3}/final.zip + manifest.json into jobs/round28/run/runs/jackdaw_0.2.3+scoreapi.597d581/,
+# sha256 164f0d2c / e0a25f7e / 68de30e4 checked on arrival
+cd jobs/round28/run && PY=~/.cache/jdvenvs/py-rust023/bin/python && O=~/personal_projects/balatro_rl/jobs/round28/out
+$PY scripts/machine.py
+$PY scripts/round28_check.py lists-1 --out $O/stage1          # commit archive_pins.sha256 + stage1_list.txt, log sha256s
+nice -n 19 $PY -m pytest -q tests/test_round28.py tests/test_round27.py tests/test_shop25.py   # no B1 game
+$PY scripts/rust_shop_panel.py --agents shop13c_s1+ov2 --arms LH2RR78AOa4 --seed-offset 963000 --seeds 20 \
+    --workers 8 --chunks 8 --out $O/smoke1 --round28-head $H
+$PY scripts/round28_check.py smoke1 --pins $O/stage1/archive_pins.sha256 --run $O/smoke1 --build-head $H \
+    --out $O/smoke1.json
+```
+
+After smoke 1 passes (smoke 2, then Stage 1a):
+
+```bash
+$PY scripts/rust_shop_panel.py --agents shop13c_s1+ov2 --arms LH2RR78B1AOa4 --seed-offset 963000 --seeds 20 \
+    --workers 8 --chunks 8 --out $O/smoke2 --round28-head $H
+$PY scripts/round28_check.py smoke2 --control $O/smoke1 --treatment $O/smoke2 --deals 963000 20 --copies 1 \
+    --build-head $H --out $O/smoke2.json
+ROUND28_SMOKE2=1 nice -n 19 $PY -m pytest -q tests/test_round28.py -k smoke2
+# supplement only if smoke2 has no B1 trade: both arms on --agents shop13c_s2+ov2 shop13c_s3+ov2 --seed-offset 963020
+# --seeds 40, then smoke2 --deals 963020 40 --copies 2 3
+L=$O/stage1/stage1_list.txt; LS=$(sha256sum $L | cut -d' ' -f1)
+$PY scripts/rust_shop_panel.py --agents shop13c_s1+ov2 shop13c_s2+ov2 shop13c_s3+ov2 --arms LH2RR78AOa4 \
+    --round28-production 1 --lh-deal-list $L --list-sha256 $LS --workers 8 --chunks 8 --out $O/stage1a --round28-head $H
+$PY scripts/round28_check.py chunk --arm control --outs $O/stage1a --list $L --route stage1 --build-head $H
+$PY scripts/round28_check.py identity-1a --pins $O/stage1/archive_pins.sha256 --list $L --rerun $O/stage1a \
+    --build-head $H --out $O/identity_1a.json
+# Stage 1b: the same panel line with --arms LH2RR78B1AOa4 --out $O/stage1b; chunk --arm b1; then once:
+# round28_check.py stage1 --pins ... --list $L --rerun $O/stage1a --b1 $O/stage1b --build-head $H \
+#     --out $O/stage1_readout.json --sizing-out $O/sizing.json
+```
