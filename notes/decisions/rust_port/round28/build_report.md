@@ -235,9 +235,9 @@ Each test fails at `ec03b79dc` (run against a copy of the base scripts with the 
 | MUST-FIX 3: a named copy at worker entry; list bytes read once | `35608367c` | `test_worker_permission_table` (4 new rows with no copy), `test_precheck_parses_the_bytes_it_hashed` |
 | MUST-FIX 4: `offers`; streams before content; both Mac references; 11/9 split | `88ada1069`, `982ea6282` | `test_offers_is_a_declared_stream`, `test_smoke1_references_pinned_and_split` (real archive; a changed RR-control model pin and a missing stream fail) |
 | MUST-FIX 5: blinds_done vs blind rows; game end; Ante 8 Boss at 24 | `88ada1069` | `test_termination_and_boundary_from_the_records` (Sol's 23 -> 22 relabel and `dead_end` game end) |
-| MUST-FIX 6: B1 validity from the evidence | `88ada1069` | `test_b1_validity_from_the_evidence` (Sol's `scorer_fail` with `failed=0`, step -1, event price / ante, raw cash before the sale, open or mislabelled RR close, b1_track ids), `test_b1_checks_pass_on_the_fixture_path` (the real `fire_b1` path: reroll then trade) |
-| MUST-FIX 7: per-copy sign-flip p | `88ada1069` | `test_per_copy_sign_flip` |
-| SHOULD-FIX 1: fixed, exclusive readout destinations | `e60a0cc75` | `test_stage1_official_destinations`, `test_stage2_readout_once_and_scorer_ceiling` |
+| MUST-FIX 6: B1 validity from the evidence | `88ada1069`, `0261d0319` | `test_b1_validity_from_the_evidence`, 9 cases, each red at base (Sol's `scorer_fail` with `failed=0` and matching counters, inconsistent counts, step -1, event price, event ante, raw cash before the sale, open RR close, mislabelled RR close, b1_track ids), `test_b1_checks_pass_on_the_fixture_path` (the real `fire_b1` path: reroll then trade); count checks on the `fire_b1` fixture rows |
+| MUST-FIX 7: per-copy sign-flip p | `88ada1069`, `0261d0319` | `test_per_copy_sign_flip`, `test_stage1_pass_path_writes_both_once` (printed and stored in the readout) |
+| SHOULD-FIX 1: fixed, exclusive readout destinations | `e60a0cc75`, `0261d0319` | `test_stage1_official_destinations`, `test_stage1_pass_path_writes_both_once`, `test_stage2_readout_once_and_scorer_ceiling` |
 | SHOULD-FIX 2: Stage 2 scorer ceiling INVALID, exit 1 | `e60a0cc75` | `test_stage2_readout_once_and_scorer_ceiling` |
 | SHOULD-FIX 3: export of the descriptive panel after HELPS | `0fb51158a` | `test_panel_export_after_helps`, `test_panel_check_refuses_without_helps_or_games` |
 | SHOULD-FIX 4: the B1 sale's own step | `64d8711d1` | `test_b1_close_of_an_rr_buy_and_b1_track` |
@@ -317,6 +317,22 @@ results), `read_deal_list` and `round27_manifest` (optional arguments, old paths
 manifest and new Round 28 helpers. R `1a1ade4a`, RR `c0a5989a`, RR78 `8c0bc928` and B1 `34690350` digests unchanged
 (`test_digests_unchanged_and_b1_block`).
 
+**Supersedes.** This round replaces choice 15 (an existing `--out` refused) with fixed official destinations, and the
+command forms in "Route checks" and "Commands for smoke 1" above (`smoke2 --deals / --copies`, `stage1 --out /
+--sizing-out`, `stage2 --out`, `lists-2` without `--sizing-sha256`, Stage 1a / 1b and B1 smoke launches without a
+receipt).
+
+**Probe (no code change).** On the archived Round 27 record (1,803 games, 22,905 RR firings) every firing has
+`ante == blinds_done // 3 + 1`. Relabelling the exit-23 firing of copy 1 deal 964019 (a trigger) to ante 7 fails gate
+`exits`; relabelling its `firing_stop` to `cap5`, `cash_joker` or `illegal` fails gate `accounting` (RR78's existing
+checks). With `blinds_done` now reconciled against the blind rows, none of the three trigger fields can be changed
+without a gate failure, so no ante rule was added. The new termination, boundary, stream and Mac-reference checks were
+run on all 1,834 archived games (13 raw outs, both smoke references): zero failures.
+
+**Not yet run for real.** No changed `round28_check` subcommand has run on a real out at this head, and the B1 hook has
+still never run in a game. Smoke 1 and smoke 2 at the new head are their first real execution. Any later head needs
+smoke 1 and smoke 2 again (their receipts bind the head).
+
 ### Choices made here (closest reading; no rule changed)
 
 19. Receipts sit beside their reports and are named from them (`smoke1.json` -> `smoke1.receipt.json`); give each run
@@ -326,16 +342,21 @@ manifest and new Round 28 helpers. R `1a1ade4a`, RR `c0a5989a`, RR78 `8c0bc928` 
 22. Findings 4-7 landed in one checker commit (`88ada1069`), with a test each.
 23. The precheck does not enforce smoke 2's pair set (the checker does, exactly); a B1 smoke launch needs the smoke1
     receipt.
+24. `OFFICIAL_DIR` = `~/personal_projects/balatro_rl/jobs/round28/out` (the same home path on both machines) is this
+    build's reading of "a fixed output destination per official readout".
 
 ### Tests (fix round 1)
 
 Linux, `~/.cache/jdvenvs/py-rust023/bin/python`, nice 19, `taskset` 4 cores, one process.
-- No models: `pytest tests/test_round28.py` -> 74 passed, 5 skipped.
-- Base `ec03b79dc` scripts with the new test file: 21 failed, 53 passed, 5 skipped. The 21 are exactly the tests named
-  in the table above (4 of them the new `test_worker_permission_table` rows).
+- No models, final head: `pytest tests/test_round28.py` -> 83 passed, 5 skipped.
+- Base `ec03b79dc` scripts with the final test file: 31 failed, 52 passed, 5 skipped. The 31 are the tests named in the
+  table above (the 4 new `test_worker_permission_table` rows and the 9 finding-6 cases each red on their own) plus the
+  three `fire_b1` fixture tests, which now also call the new `count_failures`.
 - Models linked read-only from `jobs/round28/run/runs` (link removed afterwards; games only on 963000 and
   963020-963022, control arms, no B1), at `0fb51158a`: `pytest tests/test_round28.py tests/test_round27.py
-  tests/test_shop25.py` -> **139 passed, 2 skipped** (the two smoke-2 B1 games), 12 min 11 s.
+  tests/test_shop25.py` -> **139 passed, 2 skipped** (the two smoke-2 B1 games), 12 min 11 s. The commits after
+  `0fb51158a` change only `scripts/round28_check.py`, `tests/test_round28.py` and this report (no play-path file), so
+  that run stands; `tests/test_round28.py` was rerun at the final head (above).
 
 ### Commands from smoke 1 (Linux, the thread), replacing the earlier block
 
