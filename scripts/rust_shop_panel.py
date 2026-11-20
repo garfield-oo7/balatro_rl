@@ -28,6 +28,10 @@ checkpoint, `summarize`, `--record`, the arm A check) over builder A's `rust_scr
   version and the training manifest beside the model records the same version (launch and every recovery, args and
   engine agreeing). A missing or unreadable manifest refuses too. Other models read no manifest; nothing is added to
   the identity.
+- Round 27 (round27_plan.md section 8): `--round27-head SHA` (the logged build head) puts a run on the Round 27 route:
+  `--out` with a strict manifest (round27_manifest), counts and timing only at the end, no `--record`.
+  `--round27-production A|B|I` admits the Round 27 blocks (A needs `--lh-deal-list` and `--list-sha256`);
+  `--lh-deal-list` gives each copy its own deals for LH arms, skipping a copy without any.
 - Not ported: `--pilot`, `--versus`, the stage-2 report; the shop recipes' verdicts use logs/shop01c_primary.py.
 """
 from __future__ import annotations
