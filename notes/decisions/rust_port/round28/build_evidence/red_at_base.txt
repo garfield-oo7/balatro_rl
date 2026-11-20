@@ -1,0 +1,48 @@
+FFFFFF                                                                   [100%]
+=================================== FAILURES ===================================
+E   AssertionError: assert 0 == 2
+     +  where 0 = <function main at 0x780a1d03e840>(['smoke1', '--pins', '/tmp/pytest-of-lostcase/pytest-72/test_smoke1_is_the_linux_smoke0/pins', '--run', 'x', '--build-head', ...])
+     +    where <function main at 0x780a1d03e840> = r28.main
+----------------------------- Captured stdout call -----------------------------
+gates: complete PASS, streams PASS, pins PASS, identity PASS, exits PASS, firing_match PASS, prefix PASS, termination PASS, accounting PASS
+smoke1: 20 games; 11 vs the Mac RR78 record, 9 vs the Mac RR control; PASS -> /tmp/pytest-of-lostcase/pytest-72/test_smoke1_is_the_linux_smoke0/m.json
+receipt smoke1 -> /tmp/pytest-of-lostcase/pytest-72/test_smoke1_is_the_linux_smoke0/m.receipt.json sha256 d26ad51e7fd72c7d2ab033316bcd0183be08124ecf712e7ed7149fdec199ce6e
+/home/lostcase/.t3/worktrees/balatro_rl/round28-f1bec53789dd735e/tests/test_round28.py:1444: AssertionError: assert 0 == 2
+E   AssertionError: assert 0 == 2
+     +  where 0 = <function main at 0x780a1d03e840>(['smoke2', '--treatment', 'b1', '--build-head', 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', '--control', ...])
+     +    where <function main at 0x780a1d03e840> = r28.main
+----------------------------- Captured stdout call -----------------------------
+gates: complete PASS, streams PASS, pins PASS, identity PASS, exits PASS, firing_match PASS, prefix PASS, termination PASS, accounting PASS
+smoke2 route smoke (20 pairs): trigger games 20, B1 trades 20, B1 rerolls 0; PASS -> /tmp/pytest-of-lostcase/pytest-72/test_smoke2_control_is_smoke1s0/a.json
+receipt smoke2 -> /tmp/pytest-of-lostcase/pytest-72/test_smoke2_control_is_smoke1s0/a.receipt.json sha256 a095d2f7208179d02ef3b7a0b4bdf816dc06a44c844d735bf8bd1ade3e4a281d
+/home/lostcase/.t3/worktrees/balatro_rl/round28-f1bec53789dd735e/tests/test_round28.py:1480: AssertionError: assert 0 == 2
+E   AssertionError: assert (0 == 2)
+     +  where 0 = <function main at 0x780a1d03e840>(['lists-2', '--control', 'c', '--deals', '977000', '50', ...])
+     +    where <function main at 0x780a1d03e840> = r28.main
+----------------------------- Captured stdout call -----------------------------
+gates: complete PASS, streams PASS, pins PASS, identity PASS, exits PASS, firing_match PASS, prefix PASS, termination PASS, accounting PASS
+lists-2 977000+50: copy 1 8, copy 2 7, copy 3 4 -> /tmp/pytest-of-lostcase/pytest-72/test_lists2_measured_chunk_rec0/no.txt sha256 2ffbfd076fc0e83a5a5856b74c54803a535d6d621e463fc0951560708463771e
+/home/lostcase/.t3/worktrees/balatro_rl/round28-f1bec53789dd735e/tests/test_round28.py:1513: AssertionError: assert (0 == 2)
+E   AssertionError: assert (not False and [])
+     +  where False = <function is_trigger at 0x780a1d0232e0>({'row': {'seed': 966020, 'blinds': 23, 'ante': 8, 'won': 0, ...}, 'events': [{'seed': 966020, 'ante': 1, 'phase': 'sho....}, {'seed': 966020, 'ante': 2, 'phase': 'shop', 'action': 'BuyCard', ...}, ...], 'hand_events': [], 'offers': [], ...})
+     +    where <function is_trigger at 0x780a1d0232e0> = r28.is_trigger
+     +  and   [] = <function test_rr_firings_anchor_to_ao_and_cash_joker_holds.<locals>.exits at 0x780a2a7945e0>({'row': {'seed': 966020, 'blinds': 23, 'ante': 8, 'won': 0, ...}, 'events': [{'seed': 966020, 'ante': 1, 'phase': 'sho....}, {'seed': 966020, 'ante': 2, 'phase': 'shop', 'action': 'BuyCard', ...}, ...], 'hand_events': [], 'offers': [], ...})
+/home/lostcase/.t3/worktrees/balatro_rl/round28-f1bec53789dd735e/tests/test_round28.py:1571: AssertionError: assert (not False and [])
+E   assert []
+/home/lostcase/.t3/worktrees/balatro_rl/round28-f1bec53789dd735e/tests/test_round28.py:1595: assert []
+E   AssertionError: stage1_readout.json
+    assert (0 == 2)
+     +  where 0 = <function main at 0x780a1d03e840>(['lists-2', '--control', 'c', '--deals', '976200', '20', ...])
+     +    where <function main at 0x780a1d03e840> = r28.main
+----------------------------- Captured stdout call -----------------------------
+gates: complete PASS, streams PASS, pins PASS, identity PASS, exits PASS, firing_match PASS, prefix PASS, termination PASS, accounting PASS
+lists-2 976200+20: copy 1 20 -> /tmp/pytest-of-lostcase/pytest-72/test_official_paths_refused_as0/official/stage1_readout.json sha256 3966f018f47b56bba40a9162eb84787544033340883913687dae2778bcbbc991
+/home/lostcase/.t3/worktrees/balatro_rl/round28-f1bec53789dd735e/tests/test_round28.py:1615: AssertionError: stage1_readout.json
+=========================== short test summary info ============================
+FAILED tests/test_round28.py::test_smoke1_is_the_linux_smoke - AssertionError...
+FAILED tests/test_round28.py::test_smoke2_control_is_smoke1s_linux_out - Asse...
+FAILED tests/test_round28.py::test_lists2_measured_chunk_receipt - AssertionE...
+FAILED tests/test_round28.py::test_rr_firings_anchor_to_ao_and_cash_joker_holds
+FAILED tests/test_round28.py::test_b1_preflights_need_a_scored_current_board
+FAILED tests/test_round28.py::test_official_paths_refused_as_caller_outputs
+6 failed, 88 deselected in 1.66s

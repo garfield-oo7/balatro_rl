@@ -1,0 +1,36 @@
+B01_control done
+B01_treatment done
+B02_control done
+B02_treatment done
+B03_control done
+B03_treatment done
+B04_control done
+B04_treatment done
+B05_control done
+B05_treatment done
+B06_control done
+B06_treatment done
+B07_control done
+B07_treatment done
+B08_control done
+B08_treatment done
+B09_control done
+B09_treatment done
+B10_control done
+B10_treatment done
+B11_control done
+B11_treatment done
+B12_control done
+B12_treatment done
+panel_LH2RR78AOa4 done
+panel_LH2RRAOa4 done
+smoke_control done
+smoke_treatment done
+stageA_rerun done
+964033 exit-23 firing: 176 23 floor rerolls 0 trigger True
+964033 original: trigger True; failing gates {}
+964033 step 172 / 22 blinds: trigger False; failing gates {'exits': ["s1 964033: RR firing at visit 23 (ante 8) entry 172 + 0 steps is not AO's entry there (AO rows at steps [176])"]}
+964033 floor -> cash_joker: trigger False; failing gates {'exits': ['s1 964033: RR firing at visit 23 stops cash_joker with no Bull or Bootstraps recorded on its last look']}
+stageA_treatment done
+TOTALS {'duplicates': 0, 'LH2RRAOa4 games': 2768, 'LH2RRAOa4 firings': 18996, 'LH2RRAOa4 firings with rerolls': 11445, 'LH2RRAOa4 firings with a swap': 2276, 'LH2RRAOa4 cash_joker stops': 2755, 'eval rows': 101039, 'eval rows current_attempt 0 current_fail 0': 43153, 'eval rows current_attempt 1 current_fail 0': 57886, 'LH2RR78AOa4 games': 2714, 'LH2RR78AOa4 firings': 30331, 'LH2RR78AOa4 firings with rerolls': 17642, 'LH2RR78AOa4 firings with a swap': 3357, 'LH2RR78AOa4 cash_joker stops': 6691, 'RR78 games through game_gates': 2714}
+FAILURES {'preflight': 0, 'anchor': 0, 'game_gates complete': 0, 'game_gates streams': 0, 'game_gates pins': 0, 'game_gates identity': 0, 'game_gates exits': 0, 'game_gates firing_match': 0, 'game_gates prefix': 0, 'game_gates termination': 0, 'game_gates accounting': 0}
