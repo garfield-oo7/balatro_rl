@@ -46,7 +46,7 @@ commit() {  # commit MESSAGE: chunks.tsv and the lists, pushed to jackdaw-rust-u
   done
   die "push failed: $1"
 }
-st "start (build head $H)"
+mkdir -p $N/$SD/lists; st "start (build head $H)"
 for k in $(seq 1 12); do
   K=$(printf B%02d $k); S=$((966000 + (k - 1) * 50))
   [ "$(field $K status)" = done ] && continue
