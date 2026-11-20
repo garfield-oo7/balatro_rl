@@ -452,7 +452,7 @@ def game_gates(gates: dict, game: dict, lab: str, k: int, d: int) -> None:
     """Exits, termination and accounting of one game (either arm): RR78's checks on `rr_view`, B1's own on the B1 arm."""
     view = rr_view(game)
     ex, acc = rc.game_failures({(k, d): view}, k, rc.TREAT, [d])     # round27_check's TREAT is RR78 (Antes 4-8)
-    gates["exits"] += ex + boundary_failures(lab, game)
+    gates["exits"] += ex + boundary_failures(lab, game) + anchor_failures(lab, game)
     gates["accounting"] += acc
     gates["termination"] += termination_failures(lab, game)
     try:
@@ -519,6 +519,34 @@ def boundary_failures(lab: str, game: dict) -> list[str]:
         if n is None or bd != n:
             bad.append(f"{lab}: {what} at step {hd.get('step')} (visit {hd.get('visit')}) records blinds_done "
                        f"{hd.get('blinds_done')}, {n} blinds beaten by then")
+    return bad
+
+
+def anchor_failures(lab: str, game: dict) -> list[str]:
+    """Sol r2 finding 3: each RR firing ends where AO's firing at the same visit and ante starts (RR's entry step plus
+    its executed steps, a reroll each and 2 for a swap, plus B1's steps at B1's exit, is AO's entry step), so a
+    firing's step cannot move with its blinds_done; a cash_joker stop holds a Bull or Bootstraps on the firing's last
+    look. Both held on every archived Round 27 RR and RR78 firing."""
+    ao = collections.defaultdict(list)
+    for x in game.get("ao_log") or []:
+        ao[(_i(x.get("visit")), _i(x.get("ante")))].append(x)
+    b1 = game.get("b1_log") or []
+    b1_at = (_i(b1[0].get("visit")), _i(b1[0].get("ante"))) if b1 else None
+    bad = []
+    for f in c25.parse_firings(game.get("rr_log", []))[0]:
+        hd = f["head"]
+        at, st = (_i(hd.get("visit")), _i(hd.get("ante"))), _i(hd.get("step"))
+        n = len(f["rerolls"]) + (2 if _i(hd.get("firing_swap_k")) not in (-1, None) else 0) + \
+            (b1_steps(game["row"]) if at == b1_at else 0)
+        m = ao.get(at, [])
+        if st is None or len(m) != 1 or _i(m[0].get("step")) != st + n:
+            bad.append(f"{lab}: RR firing at visit {hd.get('visit')} (ante {hd.get('ante')}) entry {hd.get('step')} + "
+                       f"{n} steps is not AO's entry there (AO rows at steps {[x.get('step') for x in m]})")
+        last = f["evals"][-1]
+        if hd.get("firing_stop") == "cash_joker" and (_i(last.get("held_bull")) or 0) + \
+                (_i(last.get("held_bootstraps")) or 0) <= 0:
+            bad.append(f"{lab}: RR firing at visit {hd.get('visit')} stops cash_joker with no Bull or Bootstraps "
+                       f"recorded on its last look")
     return bad
 
 

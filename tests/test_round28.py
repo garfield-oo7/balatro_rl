@@ -1559,3 +1559,41 @@ def test_lists2_measured_chunk_receipt(monkeypatch, tmp_path):
     for k, v in (("machine", "linux"), ("sizing_sha256", "0" * 64), ("chunk_start", 977050), ("list_sha256", "0" * 64)):
         bad = receipt(t, "stage2-chunk", name=f"bad_{k}.json", **{**bound, k: v})
         assert run(t / "l.txt", sha, *bad) != "ok", k
+
+
+def _archived_trigger():
+    """Copy 1 deal 966020 of the archived Round 27 RR78 out B01_treatment: its exit-23 firing stopped on its floor at
+    step 173 (blind 22 ended at step 157, blind 23 at 170)."""
+    import shop22_check as c22
+    doc, _ = c22.read_results_file(ARCHIVE / "from_mac/B01_treatment/results.json")
+    games, _ = r28.games_of([("B01", j) for j in doc["results"] if j["agent"] == AGENT], CTRL)
+    return games[(1, 966020)]
+
+
+def test_rr_firings_anchor_to_ao_and_cash_joker_holds(monkeypatch):
+    """Sol r2 finding 3 on an archived game: it passes every per-game gate; moving its exit-23 firing to step 165 with
+    22 blinds, or relabelling its floor stop cash_joker with the run counters, removes the pair from the Stage 2 list
+    and must fail the exits gate (RR's entry + its steps is AO's entry at the same visit; a cash_joker stop holds Bull
+    or Bootstraps on its last look)."""
+    if not (ARCHIVE / "sha256.txt").exists():
+        pytest.skip("Round 27 archive absent")
+    g = _archived_trigger()
+
+    def exits(game):
+        gates = r28.new_gates()
+        r28.game_gates(gates, game, "x", 1, 966020)
+        return gates["exits"] + gates["accounting"] + gates["termination"]
+    assert r28.is_trigger(g) and exits(g) == []
+    g1 = copy.deepcopy(g)
+    for r in r28.exit23(g1)["rows"]:
+        r.update(step=165, blinds_done=22)
+    assert not r28.is_trigger(g1) and exits(g1)
+    g2 = copy.deepcopy(g)
+    for r in r28.exit23(g2)["rows"]:
+        r["firing_stop"] = "cash_joker"
+    g2["row"]["rr_stop_floor"] = int(g2["row"]["rr_stop_floor"]) - 1
+    g2["row"]["rr_stop_cash_joker"] = int(g2["row"]["rr_stop_cash_joker"]) + 1
+    assert not r28.is_trigger(g2) and exits(g2)
+    g3 = copy.deepcopy(g)
+    del g3["ao_log"]
+    assert exits(g3)                                           # no AO record: a failure, not a crash
