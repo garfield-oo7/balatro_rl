@@ -32,6 +32,13 @@ checkpoint, `summarize`, `--record`, the arm A check) over builder A's `rust_scr
   `--out` with a strict manifest (round27_manifest), counts and timing only at the end, no `--record`.
   `--round27-production A|B|I` admits the Round 27 blocks (A needs `--lh-deal-list` and `--list-sha256`);
   `--lh-deal-list` gives each copy its own deals for LH arms, skipping a copy without any.
+- Round 28 (round28_plan.md sections 4, 7 and 9): `--round28-head SHA` puts a run on the Round 28 route (a strict
+  manifest with its own `round28` key, counts and timing only, no `--record`, LH2RR78AOa4 / LH2RR78B1AOa4 only, no other
+  production flag). `--round28-production 1` admits the committed Stage 1 list (`--lh-deal-list` + `--list-sha256`) on
+  964000-965249 / 966000-966599; `--round28-production 2` admits Stage 2 (976200-976219 smoke, the first N_run deals
+  from 977000) with the committed sizing record (`--round28-sizing` + `--sizing-sha256`); without a production flag B1
+  plays 963000-963059, or 100000-100299 with the logged Stage 2 HELPS verdict (`--round28-verdict` +
+  `--verdict-sha256`). The verified admission reaches every worker (rust_scripted_shop.ROUND28_ADMISSION_ENV).
 - Not ported: `--pilot`, `--versus`, the stage-2 report; the shop recipes' verdicts use logs/shop01c_primary.py.
 """
 from __future__ import annotations
@@ -118,9 +125,10 @@ OWNER_STREAMS = ("oh_owner_log",)                       # shop16 variant O only 
 RAO_STREAMS = ("rao_log", "rao_track")                  # shop21 R only (written for the rao-flag arms alone)
 RB_STREAMS = ("rb_log", "rb_track")                     # shop22 RB only (written for the rb-flag arms alone)
 RR_STREAMS = ("rr_log", "rr_track")                     # shop25 RR only (written for the rr-flag arms alone)
+B1_STREAMS = ("b1_log", "b1_track")                     # Round 28 B1 only (written for the b1-flag arms alone)
 S26_STREAMS = ("s26_exits", "ao2_log", "k_log")         # shop26 Stage B only (written for the s26-flag arms alone)
 STREAMS = ("events", "hand_events", "offers", *RECORDER_STREAMS, *AF_STREAMS, *AO_STREAMS, *LH_STREAMS, *SWAP_STREAMS,
-           *OH_STREAMS, *OWNER_STREAMS, *RAO_STREAMS, *RB_STREAMS, *RR_STREAMS, *S26_STREAMS)
+           *OH_STREAMS, *OWNER_STREAMS, *RAO_STREAMS, *RB_STREAMS, *RR_STREAMS, *S26_STREAMS, *B1_STREAMS)
 
 
 def arm_streams(arm: str, flags: dict | None = None) -> tuple[str, ...]:
@@ -132,7 +140,8 @@ def arm_streams(arm: str, flags: dict | None = None) -> tuple[str, ...]:
             *(LH_STREAMS if rss.ARMS[arm].get("lh") else ()), *(SWAP_STREAMS if (flags or {}).get("shop_swaps") else ()),
             *(OH_STREAMS if rss.ARMS[arm].get("oh") else ()), *(OWNER_STREAMS if owner_arm(arm) else ()),
             *(RAO_STREAMS if rss.ARMS[arm].get("rao") else ()), *(RB_STREAMS if rss.ARMS[arm].get("rb") else ()),
-            *(RR_STREAMS if rss.rr_arm(arm) else ()), *(S26_STREAMS if rss.ARMS[arm].get("s26") else ()))
+            *(RR_STREAMS if rss.rr_arm(arm) else ()), *(S26_STREAMS if rss.ARMS[arm].get("s26") else ()),
+            *(B1_STREAMS if rss.b1_arm(arm) else ()))
 
 
 def owner_arm(arm: str) -> bool:
@@ -260,6 +269,9 @@ def identity(model_path: str, flags: dict, arm: str = "A") -> dict:
     if rss.ARMS[arm].get("rr78"):                                        # Round 27 RR78: RR's block + its scope
         import replacement_rule as rao
         out["rr78"] = rao.rr78_config()
+    if rss.b1_arm(arm):                                                  # Round 28 B1: RR78's block + B1's constants
+        import replacement_rule as rao
+        out["b1"] = rao.b1_config()
     if rss.ARMS[arm].get("s26"):                                         # shop26: recorder, AO2 and K configs
         import copier_trade_rule as kr
         import joker_order_rule as jor
@@ -297,6 +309,10 @@ def run_job(job: tuple, ckpt: str | None = None, tag: str = "", offer_log: bool 
         if rao.ACTIVE != rao.CONFIG or rao.RR_ACTIVE != rao.RR_CONFIG:
             raise SystemExit(f"{agent} {arm}: replacement_rule.ACTIVE {rao.ACTIVE} / RR_ACTIVE {rao.RR_ACTIVE} is not "
                              f"the frozen RR")
+    if rss.b1_arm(arm):                                 # Round 28: B1 plays only its frozen config
+        import replacement_rule as rao
+        if rao.B1_ACTIVE != rao.B1_CONFIG:
+            raise SystemExit(f"{agent} {arm}: replacement_rule.B1_ACTIVE {rao.B1_ACTIVE} is not the frozen B1")
     import obs_version as ov
     v2 = flags.get("obs_version", "v1") != "v1"
     if rss.ARMS[arm].get("lh") == 2 and not v2:         # shop09 plan 3: LH v2 runs on obs v2 only (shop11: by flag)
@@ -358,7 +374,7 @@ def run_job(job: tuple, ckpt: str | None = None, tag: str = "", offer_log: bool 
         base_env = exposure = ExposureWrapper(base_env)
     rec = BlindRecorder(CrashCaptureWrapper(base_env, source=f"rust_shop_panel {agent} {arm}"))
     env = HandEventWrapper(rec)
-    ctrl = rss.ShopController(arm, rss.Thresholds(**th))
+    ctrl = rss.ShopController(arm, rss.Thresholds(**th), agent=agent)
     rows, events, hand_events, offers = [], [], [], []
     extra: dict[str, list] = {k: [] for k in arm_streams(arm, flags)}
     t0 = time.perf_counter()
@@ -430,7 +446,7 @@ def merge_chunks(results: list[dict]) -> list[dict]:
     for r in results:
         key = (r["agent"], r["arm"])
         if key not in merged:
-            merged[key] = {**r, "rows": list(r["rows"]), **{k: list(r.get(k, [])) for k in STREAMS if k in r or k not in (*SWAP_STREAMS, *OH_STREAMS, *OWNER_STREAMS, *RAO_STREAMS, *RB_STREAMS, *RR_STREAMS, *S26_STREAMS)}}
+            merged[key] = {**r, "rows": list(r["rows"]), **{k: list(r.get(k, [])) for k in STREAMS if k in r or k not in (*SWAP_STREAMS, *OH_STREAMS, *OWNER_STREAMS, *RAO_STREAMS, *RB_STREAMS, *RR_STREAMS, *S26_STREAMS, *B1_STREAMS)}}
         else:
             m = merged[key]
             if m.get("identity") != r.get("identity"):
@@ -591,6 +607,10 @@ def record(results: list[dict], th: dict, entry: str, out: Path | None = None, o
             import replacement_rule as rao
             _write_csv(d / "rr_log.csv", r["rr_log"], rao.RR_LOG_COLUMNS)
             _write_csv(d / "rr_track.csv", r["rr_track"], rao.RR_TRACK_COLUMNS)
+        if rss.b1_arm(r["arm"]):                         # Round 28: B1's log (both row kinds) and retention tracker
+            import replacement_rule as rao
+            _write_csv(d / "b1_log.csv", r["b1_log"], rao.B1_LOG_COLUMNS)
+            _write_csv(d / "b1_track.csv", r["b1_track"], rao.B1_TRACK_COLUMNS)
         if rss.ARMS[r["arm"]].get("s26"):                # shop26: recorder rows, AO2 log, K log
             import copier_trade_rule as kr
             import joker_order_rule as jor
@@ -701,10 +721,24 @@ def main() -> None:
                    "(required with --round27-production A)")
     p.add_argument("--round27-head", default=None, help="Round 27: the frozen build head logged at launch; the --out "
                    "manifest requires git HEAD to equal it at every start (needed on every Round 27 route)")
+    p.add_argument("--round28-production", choices=("1", "2"), default=None, help="Round 28: Stage 1 (the committed "
+                   "list on 964000-965249 / 966000-966599) or Stage 2 (976200-976219, 977000 + N_run with the sizing "
+                   "record); arms LH2RR78AOa4 and LH2RR78B1AOa4 only")
+    p.add_argument("--round28-head", default=None, help="Round 28: the frozen build head; puts the run on the Round 28 "
+                   "route (strict --out manifest, counts and timing only)")
+    p.add_argument("--round28-sizing", default=None, help="Round 28 Stage 2: the committed sizing record")
+    p.add_argument("--sizing-sha256", default=None, help="Round 28 Stage 2: the logged sha256 of --round28-sizing")
+    p.add_argument("--round28-verdict", default=None, help="Round 28: the logged Stage 2 readout (route HELPS) that "
+                   "admits B1 on the panel 100000-100299")
+    p.add_argument("--verdict-sha256", default=None, help="Round 28: the logged sha256 of --round28-verdict")
     args = p.parse_args()
     import rust_scripted_shop as rss
-    r27 = bool(args.round27_production or args.lh_deal_list or args.round27_head or args.list_sha256)
-    lh_lists = round27_precheck(args) if r27 else None
+    if rss.ROUND28_ADMISSION_ENV in os.environ:        # Round 28: the admission comes from round28_precheck only
+        raise SystemExit(f"{rss.ROUND28_ADMISSION_ENV} is set in the environment; only the Round 28 precheck sets it")
+    r28 = bool(args.round28_production or args.round28_head or args.round28_sizing or args.sizing_sha256 or
+               args.round28_verdict or args.verdict_sha256)
+    r27 = not r28 and bool(args.round27_production or args.lh_deal_list or args.round27_head or args.list_sha256)
+    lh_lists = round28_precheck(args) if r28 else round27_precheck(args) if r27 else None
     lists = read_deal_list(args.deal_list, args.agents) if args.deal_list else None
     s26_run = bool(lists) or any(rss.ARMS[a].get("s26") for a in args.arms)
     if s26_run:                                        # shop26 (Sol r2 M1): fail closed before any game
@@ -748,13 +782,9 @@ def main() -> None:
         os.environ[rss.SHOP25_PRODUCTION_ENV] = st
     all_deals = sorted({x for v in (lists or lh_lists).values() for x in v}) if (lists or lh_lists) else \
         range(args.seed_offset, args.seed_offset + args.seeds)
-    for s in all_deals:                                # shop20: refuse the reserved block before any game
-        rss.check_shop20_deal(s)
-        for arm in args.arms:                          # shop21 / shop22: their reserved blocks, every arm
-            rss.check_shop21_deal(s, arm)
-            rss.check_shop22_deal(s, arm)
-            rss.check_shop25_deal(s, arm)
-            rss.check_round27_deal(s, arm)
+    for s in all_deals:                                # every reserved block before any game (the workers' table)
+        for arm in args.arms:
+            rss.check_deal(s, arm)
     if args.record_from:                               # shop09 freeze r1.1: record an already validated results.json
         if not args.record:
             raise SystemExit("--record-from needs --record")
@@ -782,6 +812,11 @@ def main() -> None:
         jobs = [(agent, arm, args.seeds, args.seed_offset, th) for agent in args.agents for arm in args.arms]
     if args.out and (lists or any(rss.ARMS[a].get("s26") for a in args.arms)):
         pin_manifest(Path(args.out), args, lists)       # shop26: a restart must match the first start exactly
+    if r28:                                            # Round 28: each (copy, arm, deal) as a worker will check it
+        for agent, arm, n, offset, _ in jobs:
+            for s in (offset if isinstance(offset, tuple) else range(offset, offset + n)):
+                rss.check_deal(s, arm, agent)
+        round28_manifest(Path(args.out), args, lh_lists)
     if r27:
         round27_manifest(Path(args.out), args, lh_lists)
     ckpt = str(Path(args.out) / "ckpt") if args.out else None
@@ -799,7 +834,7 @@ def main() -> None:
         for res in results:
             print(json.dumps(s26.sealed_summary(res)))
         return
-    if r27:                                            # Round 27 (plan section 3): counts and timing only
+    if r27 or r28:                                     # Round 27 / 28 (no interim looks): counts and timing only
         print(f"thresholds {th}; " + (f"lh deal list {args.lh_deal_list} " + ", ".join(
             f"{a} {len(v)} deals" for a, v in lh_lists.items()) if lh_lists else
             f"seeds {args.seed_offset}..{args.seed_offset + args.seeds - 1}"))
@@ -890,19 +925,22 @@ def git_state() -> tuple[str, list[str]]:
     return g.stdout.strip(), [x for x in paths if x.startswith(("scripts/", "native/", "requirements"))]
 
 
-def round27_manifest(out: Path, args, lists: dict | None) -> None:
+def round27_manifest(out: Path, args, lists: dict | None, want_head: str | None = None, tag: dict | None = None,
+                     label: str = "Round 27") -> None:
     """Round 27 (round27_plan.md section 4 gate 2): `<out>/manifest.json` binds every start, list or range, to the logged
     build head: git HEAD must equal --round27-head, tracked gameplay files clean, no scorer override; a restart into
-    the same --out must match the first start exactly (the head included)."""
+    the same --out must match the first start exactly (the head included). Round 28 (`round28_manifest`) passes its own
+    head, its `round28` tag in place of `round27`, and its label."""
     import hashlib
 
     import shop26_stage_b as s26
     from balatro_wrappers import engine_provenance
+    want_head = args.round27_head if want_head is None else want_head
     head, dirty = git_state()
-    if head != args.round27_head:
-        raise SystemExit(f"Round 27: git HEAD {head} is not the logged build head {args.round27_head}")
+    if head != want_head:
+        raise SystemExit(f"{label}: git HEAD {head} is not the logged build head {want_head}")
     if dirty:
-        raise SystemExit("Round 27: uncommitted changes to tracked gameplay files:\n" + "\n".join(dirty))
+        raise SystemExit(f"{label}: uncommitted changes to tracked gameplay files:\n" + "\n".join(dirty))
     idents = {}
     for agent in args.agents:
         model_path, flags = agent_row(agent)
@@ -913,7 +951,7 @@ def round27_manifest(out: Path, args, lists: dict | None) -> None:
     deals = ({"lists": lists, "list_sha256": deal_list_sha(lists),
               "file_sha256": hashlib.sha256(Path(args.lh_deal_list).read_bytes()).hexdigest()} if lists
              else {"offset": args.seed_offset, "n": args.seeds})
-    man = {"round27": args.round27_production or "", "deals": deals, "chunks": args.chunks,
+    man = {**({"round27": args.round27_production or ""} if tag is None else tag), "deals": deals, "chunks": args.chunks,
            "offer_log": bool(args.offer_log), "agents": list(args.agents), "arms": list(args.arms),
            "identities": idents, "git": head, "engine": {k: eng[k] for k in ("version", "wheel", "wheel_sha256")},
            "deps": s26.dep_versions(), "scorer_overrides": []}
@@ -926,6 +964,116 @@ def round27_manifest(out: Path, args, lists: dict | None) -> None:
         return
     out.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(man, indent=1, sort_keys=True))
+
+
+ROUND28_SMOKE_AGENT = "shop13c_s1+ov2"                  # the Stage 2 smoke plays copy s1 only (plan section 9)
+ROUND28_SIZING_TOOL, ROUND28_VERDICT_TOOL = "round28_check sizing", "round28_check stage2"
+ROUND28_N_RUN = (600, 2000)
+
+
+def _hashed_doc(path: str | None, sha: str | None, what: str) -> dict:
+    """A committed JSON record whose bytes hash to the logged sha256 (else SystemExit)."""
+    import hashlib
+    if not (path and sha):
+        raise SystemExit(f"Round 28: {what} needs the file and its logged sha256")
+    raw = Path(path).read_bytes()
+    if hashlib.sha256(raw).hexdigest() != sha:
+        raise SystemExit(f"Round 28: {path}: sha256 {hashlib.sha256(raw).hexdigest()} is not the logged {sha}")
+    return json.loads(raw)
+
+
+def round28_precheck(args) -> dict[str, list[int]] | None:
+    """Round 28 (round28_plan.md section 9, the frozen deal permissions; Sol r2 B4): every Round 28 route fails closed
+    before any game. Verifies the route's hashes (list, sizing record, verdict), builds the admission ({route, pairs:
+    {arm: {agent: [deals]}}}) and passes it to the workers in rust_scripted_shop.ROUND28_ADMISSION_ENV. Returns the
+    parsed LH deal list, or None for a range."""
+    import hashlib
+
+    import rust_scripted_shop as rss
+    if not (args.out and args.round28_head):
+        raise SystemExit("Round 28: a run needs --out and --round28-head (the logged build head)")
+    if args.record or args.record_from or args.deal_list or args.expect:
+        raise SystemExit("Round 28: no --record, --record-from, --deal-list or --expect (the checker reads the outs)")
+    if args.aov_production or args.shop20_production or args.shop21_production or args.shop22_production or \
+            args.shop25_production or args.round27_production or args.round27_head:
+        raise SystemExit("Round 28: no other production flag (--round28-production and the Round 27 / shop25 flags are "
+                         "mutually exclusive)")
+    if over := [k for k in SCORER_OVERRIDES if k in os.environ]:
+        raise SystemExit(f"Round 28: a run starts without scorer overrides; unset {over}")
+    if bad := [a for a in args.arms if a not in rss.ROUND28_ARMS]:
+        raise SystemExit(f"Round 28: arms {rss.ROUND28_ARMS} only, not {bad}")
+    lists = read_deal_list(args.lh_deal_list, args.agents, allow_empty=True) if args.lh_deal_list else None
+    if lists is not None or args.list_sha256 is not None:
+        if not (args.lh_deal_list and args.list_sha256):
+            raise SystemExit("Round 28: --lh-deal-list needs its logged --list-sha256 (and the reverse)")
+        got = hashlib.sha256(Path(args.lh_deal_list).read_bytes()).hexdigest()
+        if got != args.list_sha256:
+            raise SystemExit(f"--lh-deal-list {args.lh_deal_list}: sha256 {got} is not the logged {args.list_sha256}")
+    per = lists if lists is not None else {a: list(range(args.seed_offset, args.seed_offset + args.seeds))
+                                           for a in args.agents}
+    deals = [x for v in per.values() for x in v]
+    inside = lambda rng: bool(deals) and all(rng[0] <= x <= rng[1] for x in deals)  # noqa: E731
+    b1 = any(rss.b1_arm(a) for a in args.arms)
+    if (args.round28_sizing or args.sizing_sha256) and args.round28_production != "2":
+        raise SystemExit("Round 28: the sizing record belongs to --round28-production 2")
+    if (args.round28_verdict or args.verdict_sha256) and args.round28_production:
+        raise SystemExit("Round 28: the HELPS verdict admits the panel without a production flag")
+    route = None
+    if args.round28_production == "1":
+        if lists is None:
+            raise SystemExit("--round28-production 1: plays the committed Stage 1 list only (--lh-deal-list and "
+                             "--list-sha256)")
+        if not all(any(lo <= x <= hi for lo, hi in rss.ROUND28_ROUTES["stage1"]) for x in deals) or not deals:
+            raise SystemExit(f"--round28-production 1: deals in {rss.ROUND28_ROUTES['stage1']} only")
+        route = "stage1"
+    elif args.round28_production == "2":
+        sz = _hashed_doc(args.round28_sizing, args.sizing_sha256, "--round28-production 2 (the sizing record)")
+        n_run = sz.get("N_run")
+        if sz.get("tool") != ROUND28_SIZING_TOOL or sz.get("go") is not True or not isinstance(n_run, int) or \
+                not ROUND28_N_RUN[0] <= n_run <= ROUND28_N_RUN[1]:
+            raise SystemExit(f"Round 28: {args.round28_sizing} is not a go sizing record with N_run in {ROUND28_N_RUN}")
+        exp = (rss.ROUND28_EXPERIMENT[0], rss.ROUND28_EXPERIMENT[0] + n_run - 1)
+        if inside(rss.ROUND28_SMOKE2):
+            smoke = list(range(rss.ROUND28_SMOKE2[0], rss.ROUND28_SMOKE2[1] + 1))
+            if list(per) != [ROUND28_SMOKE_AGENT] or (b1 and (lists is None or sorted(lists[ROUND28_SMOKE_AGENT]) != smoke)):
+                raise SystemExit(f"Round 28 Stage 2 smoke: {ROUND28_SMOKE_AGENT} only, B1 on the committed full list "
+                                 f"{smoke[0]}-{smoke[-1]}")
+        elif inside(exp):
+            if b1 and lists is None:
+                raise SystemExit("Round 28 Stage 2: B1 plays the committed chunk list only (--lh-deal-list and "
+                                 "--list-sha256)")
+        else:
+            raise SystemExit(f"--round28-production 2: deals {rss.ROUND28_SMOKE2[0]}-{rss.ROUND28_SMOKE2[1]} or the "
+                             f"first N_run = {n_run} from {exp[0]} ({exp[0]}-{exp[1]}) only")
+        route = "stage2"
+    elif args.round28_verdict or args.verdict_sha256:
+        v = _hashed_doc(args.round28_verdict, args.verdict_sha256, "B1 on the panel (the Stage 2 verdict)")
+        if v.get("tool") != ROUND28_VERDICT_TOOL or v.get("route") != "HELPS":
+            raise SystemExit(f"Round 28: {args.round28_verdict} is not a Stage 2 readout with route HELPS")
+        if not inside(rss.ROUND28_ROUTES["panel"][0]):
+            raise SystemExit(f"Round 28: the HELPS verdict admits the panel {rss.ROUND28_ROUTES['panel'][0]} only")
+        route = "panel"
+    elif inside(rss.ROUND28_ROUTES["smoke"][0]):
+        route = "smoke"
+    elif b1:
+        raise SystemExit("Round 28: B1 plays only Stage 1's list, Stage 2, 963000-963059, or the panel after HELPS")
+    if route is not None:
+        adm = {"route": route, "pairs": {arm: {a: [int(x) for x in v] for a, v in per.items() if v} for arm in args.arms}}
+        os.environ[rss.ROUND28_ADMISSION_ENV] = json.dumps(adm, sort_keys=True)
+    return lists
+
+
+def round28_manifest(out: Path, args, lists: dict | None) -> None:
+    """Round 28: Round 27's strict manifest at --round28-head, tagged `round28` with the route, the admission's sha256
+    and the hashes of the inputs that admitted it."""
+    import hashlib
+
+    import rust_scripted_shop as rss
+    adm = os.environ.get(rss.ROUND28_ADMISSION_ENV, "")
+    tag = {"round28": json.loads(adm)["route"] if adm else "", "admission_sha256": hashlib.sha256(adm.encode()).hexdigest()
+           if adm else "", "inputs": {"list_sha256": args.list_sha256 or "", "sizing_sha256": args.sizing_sha256 or "",
+                                      "verdict_sha256": args.verdict_sha256 or ""}}
+    round27_manifest(out, args, lists, want_head=args.round28_head, tag=tag, label="Round 28")
 
 
 def deal_list_sha(lists: dict[str, list[int]]) -> str:
