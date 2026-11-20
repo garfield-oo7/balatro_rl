@@ -1,0 +1,3 @@
+gates: complete PASS, pins PASS, exits PASS, firing_match PASS, prefix PASS, end_to_end PASS, accounting PASS
+eligible pairs with blinds < 18: 0
+lists-b B 966050+50: copy 1 15 pairs, copy 2 13 pairs, copy 3 22 pairs -> /home/lostcase/.t3/worktrees/balatro_rl/round27-sched/notes/decisions/rust_port/round27/stageB/lists/B02.txt sha256 c5acca2cf461f527d5e1ceec33dacf4e763bc560af4a4bebe108a02c8eb553fc
