@@ -1,4 +1,4 @@
-# Round 28 plan: B1, a $0 floor and $0 trade reserve where RR78 stops on its cash floor at the last shop before the Ante 8 Boss (fixed shop13c finals, obs v2, no training) — DRAFT r3, 21 Nov 2026
+# Round 28 plan: B1, a $0 floor and $0 trade reserve where RR78 stops on its cash floor at the last shop before the Ante 8 Boss (fixed shop13c finals, obs v2, no training) — FROZEN 21 Nov 2026
 
 Round 28 (council PASS r2, 21 Nov 2026: `advisor/next_after_round27_{sol,opus}_r{1,2}.md`). Facts:
 `round28/facts/code_facts.md` (code and engine) and `round28/facts/data_facts.md` (recorded Round 27 games, sizing,
@@ -9,6 +9,12 @@ is cited, not repeated. Draft by the Round 28 thread (Opus 5.5, high). Review: c
 xhigh, priority) + Opus (claude-opus-5-5, high); passes when both AGREE with no open objection, at most 3 rounds; after
 3 rounds without agreement the more conservative option is taken and logged (AGENTS.md, Autonomy). Nothing is trained,
 so nothing can enter a reward.
+
+**Freeze (21 Nov 2026).** Council r3 (`advisor/round28_plan_{sol,opus}_r3.md`): Opus AGREE, Q4b ACCEPT; Sol DISAGREE
+with 2 blocking items (empty Stage 2 chunks vs the completion gate; the sizing record vs the smoke it authorizes), each
+with exact replacement text, Q4b ACCEPT. Opus r3 raised the same two as should-fixes. After 3 rounds the conservative
+option is taken (AGENTS.md, Autonomy): Sol r3's two replacement texts are applied verbatim, with the editorial
+should-fixes of both seats that do not change a rule. Q4b is adopted (both seats accept).
 
 **Changes from r2** (council r2: `advisor/round28_plan_{sol,opus}_r2.md`; Opus AGREE, Sol DISAGREE with 4 blocking
 items, each with exact text, all taken verbatim or nearly so):
@@ -21,15 +27,14 @@ items, each with exact text, all taken verbatim or nearly so):
   outside N, B1 on smoke and panel deals) (Sol r2 B4; Opus r2 SF5).
 - Smoke 2 before Stage 1a is a deliberate change from Sol r1 B3's order; Sol r2 accepted it (Opus r2 SF3).
 - **One rule change for both seats (Opus r2 SF1), Q4b:** Stage 2 runs at N_run = min(N, 2,000) instead of stopping
-  when N > 2,000. **If either seat objects to Q4b in r3, the r2 rule (stop when N > 2,000) stands as the conservative
-  option and everything else freezes as written.**
+  when N > 2,000. Both seats accepted it in r3.
 - Sign-flip statistic, Monte Carlo formula and labels; scorer numerator and denominator; repricing; pilot trades per
   copy in the sizing record (Sol r2 should-fix; Opus r2 SF8).
 
 **Changes from r1** (council r1: `advisor/round28_plan_{sol,opus}_r1.md`, both DISAGREE):
 - Q2 settled the conservative way (Sol B1; Opus had agreed to the r1 rule): **both spent blocks are descriptive; only a
   fresh Stage 2 HELPS adopts B1.** Section 6 of r1 (adoption on the held-out block) is removed. Consequence stated in
-  section 7: a positive ending now needs Stage 2, which the go rule opens only for a low-variance, one-sided pilot.
+  section 7: a positive ending now needs Stage 2.
 - B1's failure precedence (fail-closed before any mutation), live cash checks, gate order `floor0` before `illegal`
   (Sol B2, Opus SF12).
 - Execution order and the identity gate made executable: an RR78-only Linux smoke compared with the Mac smoke record
@@ -47,7 +52,7 @@ items, each with exact text, all taken verbatim or nearly so):
 - **Q3 B1's free choices (section 3):** looks before money for buys, a hard $0 floor on raw cash for rerolls and trades,
   the same estimator seeds at every look of a visit. Both seats agreed in r1, with the precedence fixes now in section 3.
 - **Q4 Go rule and budget (section 7):** net flips >= 10, at least 15 B1 trades with trades in every copy, scorer
-  failures <= 1%. **Q4b (new in r3):** Stage 2 then runs at N_run = min(N, 2,000) deals.
+  failures <= 1%. **Q4b (r3, both seats accept):** Stage 2 then runs at N_run = min(N, 2,000) deals.
 - **Q5 Endings (section 8):** a pilot stop keeps LH2RR78AOa4; Round 29 is LHF (own facts and plan council, no new
   choice-of-lever council) in every ending.
 
@@ -96,7 +101,8 @@ shop (code facts Q3; measured on every Round 27 game). Other stops (`cash_joker`
 offered no reroll) stay outside.
 
 **Action.** A continuation after `fire_rr` returns, never inside RR78's firing (code facts Q2; Opus r1 check 4: the
-firing summary is written before `fire_rr` returns, so `rr_log` stays byte-identical). Its own stream `b1_log`, its own
+firing summary is written before `fire_rr` returns, so the B1 continuation leaves RR78's firing rows untouched;
+equality across runs uses section 4's comparison rule). Its own stream `b1_log`, its own
 labels (`B1` for both steps of a B1 trade, `B1R` for a B1 reroll), its own counters. `k` continues from RR78's
 scripted reroll count at that exit, so scripted rerolls (RR + B1) at the exit stay at most 5 (the agent's own rerolls
 raise the price but are not counted, as in RR). Loop:
@@ -115,8 +121,8 @@ raise the price but are not counted, as in RR). Loop:
 After any B1 step, the agent's NextRound choice is re-resolved (also when RR78 took no step at this exit).
 
 **Live checks (any failure: the game is invalid evidence, Sol r1 B2, r2 B1).** Immediately before and after each B1
-SellJoker, Buy or Reroll, assert raw dollars >= 0 (so a Credit Card game with negative cash before the sale cannot
-trade even if the estimated final cash is >= 0). A reroll's debit equals the engine price read just before the step.
+SellJoker, Buy or Reroll, assert raw dollars >= 0 (so a Credit Card trade from negative cash fails this check and
+the game is invalid evidence, even if the estimated final cash is >= 0; no pool stop had cash below $6). A reroll's debit equals the engine price read just before the step.
 Check the sale credit against the evaluated sale value, and the live buy price after the sale and before Buy against
 the evaluated cost. Final dollars equal R's estimate `a` (R's executor already asserts this). A failed check or a
 half-swap (sale without buy) invalidates the game. B1's steps raise the episode step cap as `reroll()` does for RR.
@@ -139,7 +145,8 @@ half-swap (sale without buy) invalidates the game. B1's steps raise the episode 
 **Consequences, stated so the checker can test them.**
 1. The B1 arm's `rr_log` equals the control's in every game.
 2. The arms first differ at the first event labelled `B1` or `B1R`. A trigger whose B1 loop takes no step leaves the
-   game unchanged end to end, apart from the enumerated B1 additions: the `b1_log` rows and `b1_*` row fields.
+   game unchanged end to end, apart from the enumerated B1 additions: the `b1_log` and `b1_track` rows and `b1_*` row
+   fields.
 3. Off-trigger games of the B1 arm have no `b1_log` rows and zero `b1_*` counters; on-trigger games have at least one
    `b1_log` eval row.
 4. Identity: the treatment's identity is the control's recorded identity plus one block `b1` = {version 1, the `rr78`
@@ -241,21 +248,25 @@ Q5), so they are part of the effect and reported apart, with the public cash and
    and Stage 2 has its own (route 1);
 5. **N = ceil(7.85 x (1.10 x s1)^2 / 0.0020^2)**, rounded up to a multiple of 50, minimum 600. Sized for +0.20 points
    (fixed now; the pilot's own estimate is not the target). **Q4b: N_run = min(N, 2,000).** If N > 2,000, Stage 2
-   still runs at 2,000 deals, and the sizing record prints the nominal power at +0.20 points for 2,000 deals. (r2
-   rule, kept as the fallback if a seat objects to Q4b: stop when N > 2,000.) The sizing record (logged before any
-   Stage 2 game) prints s1, N, N_run, the projected Mac hours (repriced from the Stage 2 smoke and the frozen skip
-   rule), actual pilot trades per copy and the per-copy trade projection.
+   still runs at 2,000 deals, and the sizing record prints the nominal power at +0.20 points for 2,000 deals.  The nominal power is
+   Phi(sqrt(7.85 x 2,000 / N*) - 1.96) with N* the unrounded N (margin included); it is below 0.5 when N > about
+   4,100. Before any Stage 2 game, commit the sizing record with the go decision, s1, N, N_run, actual pilot trades per
+   copy, the per-copy trade projection, and a provisional Mac-hours estimate using Round 27 timing and the frozen skip
+   rule. After the smoke passes and before the first measured chunk, log a separate runtime estimate using only the
+   smoke timings and the frozen skip rule. Keep the committed sizing record and measured deal list fixed.
 
 **Why Q4b (Opus r2 SF1).** Win outcomes are 0/+-1 per pair and non-trigger pairs are zero-filled, so s1 grows with the
-number of flips, and an N sized at a fixed +0.20 points grows with the effect itself. Under the r2 rule (stop when N >
+number of flips (possibly: the placement and signs of flips within each deal also matter), and an N sized at a fixed +0.20 points grows with the effect itself. Under the r2 rule (stop when N >
 2,000), Opus r2's model on the real 353 pairs (conditions 2 and 5 only, trade gates not modelled) gives P(go) 0.24-0.49
 at +0.20 points, 0.04-0.24 at +0.30, 0.00-0.03 at +0.40 and 0 at +0.60 (effect only), and 0.05 / 0.001 at +0.20 points
 with 2% / 4.56% baseline flips in both directions, while P(net flips >= 10) is 0.65 / 0.96 / 1.00 / 1.00 over the same
 effects and 0.000-0.006 with no effect. So the r2 rule would end a clearly positive pilot as a stop. With N_run =
 min(N, 2,000): at 2,000 fresh deals the nominal normal-interval power is about 0.99 at +0.30 points and 0.59 at +0.20
-points with 7.8% total flips. Going on pilot data cannot raise false adoption, because only a fresh Stage 2 HELPS adopts;
+points with 7.8% total flips (Opus r2's model, s from its median N; sign-flip and trade conditions not modelled).
+Under the stated null assumptions, the fresh test controls the false-adoption rate conditional on the pilot and fixed
+N_run. Opening more confirmations can increase the unconditional chance relative to stopping at the pilot;
 the cost stays within the plan's own 2,000-deal cap (about 17-21 Mac hours). This departs from Round 27's "the council
-never picks a smaller N" (S5), where s did not grow with the effect.
+never picks a smaller N" (`round27_plan.md` section 5; S5 is the N > 2,000 stop), where s did not grow with the effect.
 
 **Expected:** with the pooled clustering of both blocks (1.23x independent copies) and B1 discordance about 0.29% of
 pairs, N is about 2,340 before the margin and about 2,850 with it (3,500 at Stage B's 1.51), so Stage 2, if it runs,
@@ -273,8 +284,11 @@ runs at N_run = 2,000.
   exact match with what was played. If a chunk's rebuilt treatment list is empty, its hash is committed and zero
   treatment games are expected; no treatment job starts.
 - **Gates (Sol r2 B3):** as Stage 1 gates 1-7 with the chunk's own control in place of the rerun; pair comparisons
-  apply to the selected pairs; zero-fill only after checking the validated control and its rebuilt list; each chunk
-  counts only when both jobs are complete, checked, ran on one machine with one wheel and carry the frozen build head.
+  apply to the selected pairs; zero-fill only after checking the validated control and its rebuilt list. Each chunk
+  counts only after its control job passes validation and its committed treatment list matches the independently
+  rebuilt list. For a nonempty list, require the treatment job to pass all gates on the same machine, wheel, and frozen
+  build head as the control. For an empty list, verify the committed empty-list hash and zero treatment games. The
+  validated control and empty list complete the chunk.
   Print counts and validity only until one final readout after all N_run deals pass.
 - **Primary P2 = B1 - RR78 paired win difference**, per deal the mean over 3 copies, zero-filled; 95% interval as P1;
   count of non-zero deals printed. **Sign-flip p** (two-sided, symmetric null over deals): statistic S = |sum over
@@ -283,14 +297,15 @@ runs at N_run = 2,000.
   over 1,000,000 random patterns from `numpy.random.default_rng(28)`, ties counted as extreme.
 - **Routes, in this order:**
   1. Any gate failure, or B1's scorer failure rate over Stage 2's B1 eval rows above 1% (numerator and denominator
-     printed): INVALID EVIDENCE -> diagnosis to the council before any other route.
+     printed; a zero denominator passes and is printed as zero attempts; the exposure rule still precludes HELPS with
+     zero trades): INVALID EVIDENCE -> diagnosis to the council before any other route.
   2. **HURTS** (an interval-only decision): interval upper end < 0.
   3. **HELPS:** interval lower end > 0, sign-flip p <= 0.05 in the same direction, and at least 5 executed B1 trades in
      every copy. **HELPS alone adopts B1** (the next baseline becomes LH2RR78B1AOa4).
   4. Interval lower end > 0 but the sign-flip or exposure condition fails: NOT SHOWN (positive, under-exposed or
      sparse); baseline unchanged.
   5. Otherwise: NOT SHOWN (inconclusive); baseline unchanged.
-- **Machines:** the Mac under the power rule (0.83-1.07 h per 100 deals, repriced from the smoke). On battery without
+- **Machines:** the Mac under the power rule (0.83-1.07 h per 100 deals, repriced from the smoke in its own log row). On battery without
   the owner's yes the work waits for AC; Linux only by a logged amendment. Deadline: 7 days from the first Stage 2
   launch, after which the council decides (continue or stop with the chunks counted so far reported as incomplete,
   never as a verdict).
@@ -299,8 +314,7 @@ runs at N_run = 2,000.
 
 ## 8. Endings (Q5)
 - **Stop at the pilot** (go rule fails): worded as a descriptive result on spent deals ("net flips X: G gained, L lost,
-  P1 with its interval and sign-flip p, per block"), never as "B1 does not work"; if the fallback r2 rule applies, a
-  stop with net flips >= 10 is a positive descriptive result that the budget rule did not test. The baseline stays LH2RR78AOa4.
+  P1 with its interval and sign-flip p, per block"), never as "B1 does not work". The baseline stays LH2RR78AOa4.
 - **Harm signal at the pilot:** pooled P1 upper end < 0 -> reported as harm on spent deals; B1 is not pursued.
 - **Stage 2 HELPS:** B1 adopted; a descriptive 300-seed panel row for LH2RR78B1AOa4 (Mac, about 2.5 h).
 - **Stage 2 NOT SHOWN / HURTS:** baseline stays LH2RR78AOa4.
@@ -329,7 +343,9 @@ runs at N_run = 2,000.
   precheck verifies the manifest and list or sizing hashes and passes the verified per-arm admission to worker entry,
   which checks arm, copy and deal. B1 on 963000-963059 requires the strict head manifest with no production flag. B1 on
   100000-100299 requires the strict head manifest and the logged Stage 2 HELPS verdict, with no production flag.
-  Refuse B1 on all other deals (966600-967999 stays Round 27 arms only). `--round28-production` and the Round 27 /
+  Reserve both Stage 2 ranges at panel precheck and worker entry. Admit only LH2RR78AOa4 and LH2RR78B1AOa4 under the
+  applicable Stage 2 permission. Verify the strict head manifest, the committed sizing record hash, and every
+  applicable treatment list hash before passing admission to worker entry. Refuse B1 on all other deals (966600-967999 stays Round 27 arms only). `--round28-production` and the Round 27 /
   shop25 production flags are mutually exclusive. 976200-979999 is registered as reserved in the handoff at the
   freeze.
 - **Tests (minimum, `notes/minimum_tests.md` plus):** B1 never fires off-trigger (cash_joker / swap / cap5 / outcome /
@@ -337,7 +353,8 @@ runs at N_run = 2,000.
   equal to RR78 under the comparison rule on smoke trigger games 963000, 963019 (a B1-playing test: runs in smoke 2,
   after smoke 1); digests unchanged and the `b1` block present; floor0 on raw
   dollars with a Credit Card fixture; the scripted cap; labels counted; the permission table row by row; the
-  `removed_by = "B1"` close.
+  `removed_by = "B1"` close. B1-playing tests run through `rust_shop_panel.py` at the build head with the strict
+  manifest, or set the worker admission as `tests/test_round27.py:160-172` sets the production environment.
 - **Shop26:** edits to these three play-path files change `shop26_stage_b.code_pins()`; shop26 Stage C must pin the
   code it rebuilds with (handoff). Checked 21 Nov: no other branch differs from jackdaw-rust-upgrade under `scripts/`,
   `native/`, `tests/`.
@@ -350,7 +367,7 @@ runs at N_run = 2,000.
 - **Stage 1a + 1b (Linux, W = 8, `--chunks 8`):** 388 + 388 whole games reaching the Ante 8 shop x about 356 worker-s
   / 8 x 1.05 = about **5 h + 5 h** (data facts 5; Opus r1 check 6). `scripts/machine.py` printed before each launch.
 - **Stage 2 (only through section 7):** Mac, at most 2,000 deals, about 17-21 h at Round 27's 0.83-1.07 h per 100 deals
-  (the frozen skip rule adds about 5% of control pairs to the B1 jobs; repriced from the Stage 2 smoke).
+  (the frozen skip rule adds about 5% of control pairs to the B1 jobs; repriced from the Stage 2 smoke in that row).
 - **Monitoring:** systemd user units; a heartbeat (T3 scheduled task bound to this thread, about 2 h) armed before the
   first long unit and logged; per-job validity checks only.
 - **Disk:** job copy about 0.1 GB of code + 22 MB of models; Stage 1 outs 776 games at about 0.5 MB = about 0.4 GB;
