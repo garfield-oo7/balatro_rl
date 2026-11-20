@@ -2,7 +2,9 @@
 
 21 Nov 2026. Builder: Claude Opus 5.5 implementation sub-agent, worktree branch `round28` (base 45016aa5c). Plan:
 `round28_plan.md` (FROZEN, sha256 03109dea99c1..., not edited), with the 21 Nov clarification row of
-`jackdaw_rust_upgrade_campaign.tsv`. Nothing was trained and no B1 game was played. The only games played were the
+`jackdaw_rust_upgrade_campaign.tsv`. Nothing was trained and no B1 game was played: **the B1 hook has never run in
+a real `run_job` game.** Smoke 2 is its first execution (963000 copy 1 is a known trigger, Route checks item 2). The
+only games played were the
 existing Round 27 / shop25 test games on 963000 and 963020-963022 (RR, RR78; no B1), and one real-route check of the
 control arm LH2RR78AOa4 s1 on 963000-963001 (section "Route checks" below).
 
@@ -18,7 +20,8 @@ In order on `round28` (base 45016aa5c), each pushed to `origin round28`:
 7. `17939d4c1` round28_check: the Mac record's pin gate (thresholds, wheel) in smoke1 and stage1; the Stage 2 smoke
    exempt from smoke 2's trade-coverage rule; stage1 / stage2 print redacted gate lines on failure; the test helper
    `_play` takes `run_job`'s stream list.
-8. This report, updated (notes only; no gameplay file changes). **The build head is the commit that adds this
+8. `afa79a43c` this report, route checks.
+9. This report, final (notes only; no gameplay file changes). **The build head is the commit that adds this
    version of the report** (`git rev-parse origin/round28` after the push); `--round28-head` must name it.
 
 ## Frozen section -> code
@@ -102,6 +105,9 @@ In order on `round28` (base 45016aa5c), each pushed to `origin round28`:
     (`tests/test_round28.py:267`-`:331`.)
 15. **Run once.** `stage1` and `stage2` refuse an existing `--out` (and `--sizing-out`). (`scripts/round28_check.py:967`,
     `:1126`.)
+16. **Shop26.** The three play-path files changed, so `shop26_stage_b.code_pins()` changed (plan section 9 says so).
+    `test_shop26.py::test_code_files_cover_a_played_game` fails here as at base (it needs the model manifest and plays
+    972018, outside what this build may play); B1 adds no play-path module.
 17. **Readouts print their measures.** "No outcome prints on any Round 28 route" is read as the panel runs and the
     per-chunk / list / identity checks: `rust_shop_panel.py` prints counts and timing only on a Round 28 route
     (`scripts/rust_shop_panel.py:837`), and `chunk`, `lists-1`, `lists-2`, `identity-1a`, `smoke1` print gates, counts
@@ -110,10 +116,6 @@ In order on `round28` (base 45016aa5c), each pushed to `origin round28`:
 18. **Stage 2 smoke and trade coverage.** Smoke 2 needs at least one executed B1 trade (else the supplement). The
     Stage 2 smoke (`smoke2 --route stage2`, 976200-976219) is a gates-only check, so it passes without a trade
     (`scripts/round28_check.py:745`). The thread should confirm this reading of section 7.
-16. **Shop26.** The three play-path files changed, so `shop26_stage_b.code_pins()` changed (plan section 9 says so).
-    `test_shop26.py::test_code_files_cover_a_played_game` fails here as at base (it needs the model manifest and plays
-    972018, outside what this build may play); B1 adds no play-path module.
-
 ## Tests
 
 Linux, `~/.cache/jdvenvs/py-rust023/bin/python`, nice 19, one process.
@@ -139,12 +141,14 @@ Run because the advisor's final review asked for the real route and every checke
 end before the thread runs smoke 1. Scratch only; nothing here is a Round 28 result.
 
 1. **Real control route.** `rust_shop_panel.py --agents shop13c_s1+ov2 --arms LH2RR78AOa4 --seed-offset 963000 --seeds
-   2 --workers 2 --chunks 2 --round28-head ff95d458b...` (models linked read-only from `jobs/round27/run/runs`; link
+   2 --workers 2 --chunks 2 --round28-head ff95d458b...` at commit 6 (models linked read-only from `jobs/round27/run/runs`; link
    removed afterwards). 2 games, 197 s per game. `round28_check chunk --arm control --deals 963000 2 --copies 1 --route
    smoke`: all nine gates PASS. `smoke1` restricted to these two deals: gate `identity` PASS, 963000 against the Mac
    RR78 smoke record and 963001 against the Mac LH2RRAOa4 smoke control, every gameplay stream (the `complete` gate
    fails only for the 18 Mac deals not rerun). This stands in for the blast-radius proof that the RR / RR78 play path
-   is unchanged: the build head plays RR78 byte-identical to the Mac record, timing keys aside.
+   is unchanged: commit 6 plays RR78 identical to the Mac record, timing keys aside. The three play-path files
+   (`replacement_rule.py`, `rust_scripted_shop.py`, `rust_shop_panel.py`) have an empty diff from commit 6 to the
+   build head, so the result holds for the build head.
 2. **963000 is a B1 trigger game for copy 1** (RR78's exit-23 firing stops on `floor`). A synthetic B1 out made from
    the control (arm renamed, `b1` identity block, zero `b1_*` fields, empty B1 streams) fails gate `exits` on 963000
    ("a trigger game without a b1_log eval row"), as it should. The synthetic checks below use 963001 (no trigger).
@@ -158,6 +162,14 @@ end before the thread runs smoke 1. Scratch only; nothing here is a Round 28 res
    (sha256 of the empty file), schedule row with B1 out `-`, stage2 all gates PASS, route NOT SHOWN (inconclusive);
    with `stage2_list` stubbed to 963001 and a synthetic B1 out on the committed list, the same. Each stage2 readout
    refuses a second run.
+7. **Real Stage 1 inputs** (`stage1_inputs`, not stubbed, on the real archive with `archive_pins.sha256` and
+   `stage1_list.txt`): 1,803 Mac record games, 388 pairs, list sha256 `4e0ab668...`, every gate empty (the Mac
+   record's new pin gate included, copies 1-3).
+8. **INVALID branches.** `stage1` and `stage2` with a wrong `--build-head`: exit 1, only redacted `FAIL [pins]`
+   lines (the out path, or `chunk 1`) and the gate summary, no P / flip / trade line, no sizing file; the stage2
+   readout records route INVALID EVIDENCE.
+9. **`chunk --list --route stage1`** with `--arm control` and `--arm b1` on the synthetic one-pair outs: all gates
+   PASS. **`identity-1a`** on the synthetic control (inputs stubbed to the one-pair list): PASS.
 
 **Review substitutes.** No separate blast-radius or review-diff sub-agent run was made. The blast radius was checked
 by the R / RR / RR78 digest tests (1751dbea at reserve 0, 1a1ade4a, c0a5989a, 8c0bc928), the Round 27 and shop25
