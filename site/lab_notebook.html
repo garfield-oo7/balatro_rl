@@ -2985,7 +2985,8 @@ shop26_readout.py bank AO2 --scan J/scan_initial --ao2 J/ao2_initial --kk J/KkAO
   <h3>Command</h3>
   <pre># Plan frozen 07:53 SGT 20 Nov (484c685c0). Build 2342c2b9f; every Round 27 out is bound to it (--round27-head).
 # Smoke on the Mac 09:46-10:32 SGT, deals 963000-963019 (copy s1): all gates PASS.
-# Stage A on the Mac (W=12) 10:36-15:07 SGT, the 1,148 eligible pairs plus 30 skip checks and 48 control reruns:
+# Stage A on the Mac (W=12) from 10:36 SGT, the 1,148 eligible pairs plus 30 skip checks and 48 control reruns;
+# readout on Linux at 15:07 SGT:
 rust_shop_panel.py --agents shop13c_s1+ov2 shop13c_s2+ov2 shop13c_s3+ov2 --arms LH2RR78AOa4 --round27-production A \
     --lh-deal-list stageA_treatment.txt --list-sha256 23ca41c4... --workers 12 --chunks 12 --out stageA_treatment --round27-head H
 round27_check.py stage-a ... --out round27/stageA/readoutA.json --sizing-out round27/stageA/sizing.json
@@ -3051,7 +3052,7 @@ round27_check.py stage-b --schedule round27/stageB/chunks.tsv --sizing round27/s
   <li><b>Do not add this to shop25.</b> shop25 measured RR over LH2RAOa4 on deals 964000&ndash;965249, and Round 27 measured RR78 over LH2RRAOa4 on 966000&ndash;966599. Their sum has no interval of its own.</li>
   <li><b>Some questions stay open.</b> This test does not measure a lower floor in the last shop, a benefit against particular bosses, or the rerolls on their own.</li></ul>
   <h3>Costs</h3>
-  <p>Smoke 31 games and Stage A 1,226 games on the Mac at 12 workers, 10:36&ndash;15:07 SGT. Stage B 2,425 games from 15:10 to 23:20 SGT 20 Nov on the Mac at 12 workers, about 33 min per 50-deal chunk; the sizing record projected 6.7 h. Recorded data 63 MB in data/round27_rr78_966000/ and 71 MB for the panel row.</p>
+  <p>Smoke 31 games on the Mac at 10 and 11 workers, 09:46&ndash;10:32 SGT. Stage A 1,226 games on the Mac at 12 workers from 10:36 SGT, read out on Linux at 15:07 SGT. Stage B 2,425 games from 15:10 to 23:20 SGT 20 Nov on the Mac at 12 workers: 8 h 10 min against the 6.7 h the sizing record projected, 37&ndash;45 min per 50-deal chunk, with no power pause. The first chunk also carries the 16 minutes of the incident. Recorded data 63 MB in data/round27_rr78_966000/ and 71 MB for the panel row.</p>
   <h3>What this suggests next</h3>
   <p>Not decided: the council (Sol + Opus) picks the next experiment. Candidates, each against LH2RR78AOa4 on fresh deals:</p>
   <ul><li><b>B1, a $0 floor at the last shop before the Ante 8 Boss.</b> Money has no later use there. The floor is the commonest late stop. The 17 games with a swap at the last two Ante 8 shops include 9 of the 17 games that gained a win (descriptive). A first step would replay saved shops, as Round 24 did, before any new rule.</li>
