@@ -708,8 +708,338 @@ def main():
         assert res.returncode in (0, 1), (ref, res.stderr[:300])
         files = [x.split(":", 1)[1] for x in res.stdout.split()]
         P(f"   {ref}: {len(files)} files: {', '.join(files[:12])}{' ...' if len(files) > 12 else ''}")
+    addendum(W, raw, sec)
     with open(os.path.join(HERE, "data_facts.out"), "w") as fh:
         fh.write(_out.getvalue())
+
+
+# =====================================================================================================================
+# Addendum (21 Nov 2026): Round 27 Stage A pool (LH2RR78AOa4 on spent deals 964000-965249, Mac, build 2342c2b9f),
+# its control = shop25's recorded LH2RRAOa4 games (data/shop25_rr_964000), and the combined 353-fork pool.
+# =====================================================================================================================
+SA_DIR = os.path.join(A27, "from_mac", "stageA_treatment")
+SA_LIST = os.path.join(ROOT, "notes/decisions/rust_port/round27/stageA/stageA_treatment.txt")
+S25 = os.path.join(ROOT, "data/shop25_rr_964000/shop_baseline")
+SA_DEALS = range(964000, 965250)
+TSV_COLS = ["copy", "deal", "chunk", "fill_source", "raw_file", "final_blinds", "won", "ctrl_won", "boss_key", "boss_outcome",
+            "boss_chips", "boss_target", "chips_over_target", "k0_dollars", "cash_at_stop", "firing_evaluations",
+            "firing_rerolls", "headroom_to_5", "last_rr_price", "next_price", "agent_paid_rerolls_this_visit", "floor",
+            "inel_reserve_last", "inel_reserve_any_eval", "last_outcome", "held_bull", "held_bootstraps", "n_jokers", "slots",
+            "free_slot", "b1_looks_0floor", "b1_cash_after_looks", "game_seconds_mac", "raw_row_match"]
+
+
+def _i(x):
+    return int(x) if x not in ("", None) else 0
+
+
+def pool_report(name, pool, deals):
+    """pool[c]: runs {seed: (blinds, won)} for the treatment WORLD, ctrl {seed: (blinds, won)}, boss {seed: blind-24 row},
+    rr [rows], events {seed: [rows]}, ao {(seed, visit): row}, played set, raw_file {seed}, secs {seed}, chunk {seed},
+    match {seed: bool or None}. Returns the floor-stop records and the per-firing summaries."""
+    P(f"\n--- {name}: exit-23 firings (last eval row per (copy, deal, visit) at blinds_done 23)")
+    fir = {}
+    for c in COPIES:
+        g = collections.defaultdict(list)
+        for r in pool[c]["rr"]:
+            if _i(r["blinds_done"]) == 23:
+                g[_i(r["seed"])].append(r)
+        for s_, L in g.items():
+            ev = [r for r in L if r["kind"] == "eval"]
+            rr = [r for r in L if r["kind"] == "reroll"]
+            assert {_i(r["visit"]) for r in L} == {23}
+            last = ev[-1]
+            assert len(rr) == _i(last["firing_rerolls"]) and all(str(r["firing_stop"]) == str(last["firing_stop"]) for r in L)
+            fir[(c, s_)] = {"c": c, "s": s_, "last": last, "first": ev[0], "ev": ev, "rr": rr}
+    reach = {(c, s_) for c in COPIES for s_, (b, w) in pool[c]["runs"].items() if b >= 23}
+    P(f"games reaching exit 23 {len(reach)}; with an exit-23 firing {len(reach & set(fir))}; firings outside {len(set(fir) - reach)}; "
+      f"firing games played {sum(fir_k[1] in pool[fir_k[0]]['played'] for fir_k in fir)} of {len(fir)}")
+    stops = collections.Counter((str(f["last"]["firing_stop"]), f["c"]) for f in fir.values())
+    for r_ in sorted({k[0] for k in stops}):
+        L = [f for f in fir.values() if str(f["last"]["firing_stop"]) == r_]
+        P(f"   {r_}: " + "/".join(str(stops[(r_, c)]) for c in COPIES) + f" = {len(L)}; won "
+          f"{sum(pool[f['c']]['runs'][f['s']][1] for f in L)}; last outcome {dict(collections.Counter(str(f['last']['outcome']) for f in L))}; "
+          f"k of last eval {dict(collections.Counter(_i(f['last']['k']) for f in L))}; Bull/Bootstraps held "
+          f"{sum(_i(f['last']['held_bull']) + _i(f['last']['held_bootstraps']) > 0 for f in L)}; cash median "
+          f"{q([_i(f['last']['dollars']) for f in L], 50):.0f}")
+    P(f"   firings by copy {[sum(f['c'] == c for f in fir.values()) for c in COPIES]} = {len(fir)}; exit-23 RR reroll rows "
+      f"{sum(len(f['rr']) for f in fir.values())}")
+    # prices and floor condition
+    pchk = collections.Counter()
+    for (c, s_), f in fir.items():
+        evs = pool[c]["events"][s_]
+        paid = free = k = 0
+        for e in evs:
+            if e["phase"] == "shop" and e["action"] == "Reroll" and e["rule"] == "":
+                if _i(e["cost"]) > 0:
+                    paid += 1
+                else:
+                    free += 1
+            if e["phase"] == "shop" and e["action"] == "NextRound" and e["rule"] == "":
+                k += 1
+                if k == 23:
+                    break
+                paid = free = 0
+        ao = pool[c]["ao"].get((s_, 23))
+        keys = [x.split("/")[0] for x in ao["board_before"].split()] if ao else []
+        chaos = "j_chaos" in keys
+        f["credit"] = "j_credit_card" in keys
+        p0 = 0 if (chaos and free == 0) else 5 + paid
+        f.update(p0=p0, paid=paid, chaos=chaos)
+        if f["rr"]:
+            pchk["n"] += 1
+            pchk["eq"] += _i(f["rr"][0]["price"]) == p0
+            lp = _i(f["rr"][-1]["price"])
+            f["last_price"], f["next_price"] = lp, (lp + 1 if lp > 0 else 5 + paid)
+            f["floor_v"], f["icap"] = _i(f["rr"][-1]["floor"]), _i(f["rr"][-1]["interest_cap"])
+        else:
+            f["last_price"], f["next_price"], f["floor_v"], f["icap"] = None, p0, 25, None
+    fl = sorted((f for f in fir.values() if str(f["last"]["firing_stop"]) == "floor"), key=lambda f: (f["c"], f["s"]))
+    P(f"price check: derived pre-firing price == first RR price on {pchk['eq']} of {pchk['n']} firings with a reroll; "
+      f"floor condition cash - next price < floor on {sum(_i(f['last']['dollars']) - f['next_price'] < f['floor_v'] for f in fl)} of {len(fl)}; "
+      f"interest_cap on floor stops' reroll rows {dict(collections.Counter(f['icap'] for f in fl))}; Chaos {sum(f['chaos'] for f in fl)}; "
+      f"Credit Card held at exit 23: floor stops {sum(f['credit'] for f in fl)}, all firings {sum(f['credit'] for f in fir.values())}")
+    deals_ = {f["s"] for f in fl}
+    won = sum(pool[f["c"]]["runs"][f["s"]][1] for f in fl)
+    P(f"floor stops {len(fl)} (by copy {[sum(f['c'] == c for f in fl) for c in COPIES]}) on {len(deals_)} deals "
+      f"({dict(sorted(collections.Counter(collections.Counter(f['s'] for f in fl).values()).items()))} copies per deal); "
+      f"won {won}, lost {len(fl) - won}; played {sum(f['s'] in pool[f['c']]['played'] for f in fl)}; raw rows match "
+      f"{sum(bool(pool[f['c']]['match'].get(f['s'])) for f in fl)}")
+    cw = sum(pool[f["c"]]["ctrl"][f["s"]][1] for f in fl)
+    P(f"   control won {cw}; T won & C lost {sum(pool[f['c']]['runs'][f['s']][1] and not pool[f['c']]['ctrl'][f['s']][1] for f in fl)}, "
+      f"T lost & C won {sum(pool[f['c']]['ctrl'][f['s']][1] and not pool[f['c']]['runs'][f['s']][1] for f in fl)}")
+    P(f"   Bull/Bootstraps held (first or last eval): {sum(_i(f['last']['held_bull']) + _i(f['last']['held_bootstraps']) + _i(f['first']['held_bull']) + _i(f['first']['held_bootstraps']) > 0 for f in fl)}; "
+      f"jokers/slots {dict(sorted(collections.Counter((_i(f['last']['n_jokers']), _i(f['last']['slots'])) for f in fl).items()))}; "
+      f"free slot {sum(_i(f['last']['n_jokers']) < _i(f['last']['slots']) for f in fl)}; last outcome "
+      f"{dict(collections.Counter(str(f['last']['outcome']) for f in fl))}")
+    cash = sorted(_i(f["last"]["dollars"]) for f in fl)
+    P(f"   cash at stop: min {cash[0]}, q25 {q(cash, 25):.0f}, median {q(cash, 50):.0f}, q75 {q(cash, 75):.0f}, max {cash[-1]}, "
+      f"mean {mean(cash):.1f}; below $25: {sum(x < 25 for x in cash)}; at firing start median {q([_i(f['first']['dollars']) for f in fl], 50):.0f}")
+    P(f"   RR rerolls used {dict(sorted(collections.Counter(_i(f['last']['firing_rerolls']) for f in fl).items()))}; next price "
+      f"{dict(sorted(collections.Counter(f['next_price'] for f in fl).items()))}")
+    for f in fl:
+        f["looks"], f["left"] = looks(_i(f["last"]["dollars"]), f["next_price"], _i(f["last"]["firing_rerolls"]))
+        b = pool[f["c"]]["boss"][f["s"]]
+        f["boss"], f["ratio"] = b["blind_key"], _i(b["chips"]) / _i(b["target"])
+        f["won"], f["ctrl_won"] = pool[f["c"]]["runs"][f["s"]][1], pool[f["c"]]["ctrl"][f["s"]][1]
+        assert (b["outcome"] == "beaten") == bool(f["won"]), (f["c"], f["s"])
+    lk = [f["looks"] for f in fl]
+    P(f"   B1 looks ($0 floor, cap 5): {dict(sorted(collections.Counter(lk).items()))}, mean {mean(lk):.2f}; cash left median "
+      f"{q([f['left'] for f in fl], 50):.0f}; keeping >= $6: mean "
+      f"{mean([looks(_i(f['last']['dollars']), f['next_price'], _i(f['last']['firing_rerolls']), floor=6)[0] for f in fl]):.2f}")
+    ir = [f for f in fl if _i(f["last"]["inel_reserve"]) > 0]
+    P(f"   inel_reserve > 0 on the last eval {len(ir)} (any eval {sum(any(_i(e['inel_reserve']) > 0 for e in f['ev']) for f in fl)}); "
+      f"won {sum(f['won'] for f in ir)}")
+    P("   boss | stops | lost | won | losses' ratio q25/med/q75 | losses >= 0.5 | >= 0.75")
+    for b in sorted({f["boss"] for f in fl}, key=lambda b: -sum(f["boss"] == b for f in fl)) + ["ALL"]:
+        L = [f for f in fl if b == "ALL" or f["boss"] == b]
+        lo = sorted(f["ratio"] for f in L if not f["won"])
+        P(f"   {b} | {len(L)} | {len(lo)} | {len(L) - len(lo)} | {q(lo, 25):.2f}/{q(lo, 50):.2f}/{q(lo, 75):.2f} | "
+          f"{sum(r >= 0.5 for r in lo)} | {sum(r >= 0.75 for r in lo)}")
+    return fl, fir
+
+
+def write_tsv(path, fl, pool, raw_source):
+    with open(path, "w") as fh:
+        fh.write("\t".join(TSV_COLS + ["raw_source"]) + "\n")
+        for f in fl:
+            c, s_ = f["c"], f["s"]
+            last = f["last"]
+            b = pool[c]["boss"][s_]
+            row = [c, s_, pool[c]["chunk"].get(s_, ""), "played" if s_ in pool[c]["played"] else "control_fill",
+                   pool[c]["raw_file"].get(s_, ""), pool[c]["runs"][s_][0], int(f["won"]), int(f["ctrl_won"]), b["blind_key"],
+                   b["outcome"], b["chips"], b["target"], f"{f['ratio']:.4f}", f["first"]["dollars"], last["dollars"],
+                   last["firing_evaluations"], last["firing_rerolls"], CAP - _i(last["firing_rerolls"]),
+                   "" if f["last_price"] is None else f["last_price"], f["next_price"], f["paid"], f["floor_v"],
+                   last["inel_reserve"], int(any(_i(e["inel_reserve"]) > 0 for e in f["ev"])), last["outcome"],
+                   last["held_bull"], last["held_bootstraps"], last["n_jokers"], last["slots"],
+                   int(_i(last["n_jokers"]) < _i(last["slots"])), f["looks"], f["left"],
+                   f"{pool[c]['secs'].get(s_, float('nan')):.1f}", int(bool(pool[c]["match"].get(s_))), raw_source]
+            fh.write("\t".join(map(str, row)) + "\n")
+
+
+def addendum(W, raw, sec):
+    P("\n\n== Addendum (21 Nov 2026): Round 27 Stage A pool (deals 964000-965249) and the combined pool")
+    # ---- Stage B as a pool (validates pool_report against the main sections)
+    poolB = {}
+    for c in COPIES:
+        T_ = W[(c, TRT)]
+        ev = collections.defaultdict(list)
+        for e in T_["events"]:
+            ev[int(e["seed"])].append(e)
+        poolB[c] = {"runs": {s_: (int(r["blinds"]), int(r["won"])) for s_, r in T_["runs"].items()},
+                    "ctrl": {s_: (int(r["blinds"]), int(r["won"])) for s_, r in W[(c, CTRL)]["runs"].items()},
+                    "boss": T_["boss"], "rr": T_["rr"], "events": ev, "ao": T_["ao"],
+                    "played": {s_ for s_, r in T_["fill"].items() if r["source"] == "played"},
+                    "raw_file": {s_: raw[(cc, s_)] for (cc, s_) in raw if cc == c},
+                    "secs": {s_: sec[(cc, s_)][0] for (cc, s_) in sec if cc == c},
+                    "chunk": {s_: r["chunk"] for s_, r in T_["fill"].items()},
+                    "match": {s_: True for s_, r in T_["fill"].items() if r["source"] == "played"}}   # checked in Q1 (198 of 198)
+    flB, firB = pool_report("Stage B (check: must equal sections Q1-Q3)", poolB, DEALS)
+    assert len(flB) == 113 and len(firB) == 198
+
+    # ---- Stage A raw
+    P("\nStage A inputs: results.json (primary) and ckpt/ (file mapping, seconds, row check)")
+    lst = collections.defaultdict(set)
+    for line in open(SA_LIST):
+        if line.strip():
+            a, d = line.split()
+            lst[int(a.split("_s")[1][0])].add(int(d))
+    P(f"list {SA_LIST.split(ROOT + '/')[1]}: {[len(lst[c]) for c in COPIES]} pairs")
+    with open(os.path.join(SA_DIR, "results.json")) as fh:
+        R = json.load(fh)
+    P(f"results.json: seed_offset {R.get('seed_offset')}, deal_list_sha256 {str(R.get('deal_list_sha256'))[:16]}..., cells "
+      f"{[(x['agent'], x['arm'], len(x['rows'])) for x in R['results']]}")
+    ck = {}
+    for f in ckpt_files(SA_DIR):
+        c, arm = file_meta(f)
+        for g in iter_ckpt(f):
+            s_ = int(g["row"]["seed"])
+            assert (c, s_) not in ck
+            r23 = [r for r in g["rr_log"] if int(r["blinds_done"]) == 23]
+            ck[(c, s_)] = (os.path.relpath(f, HOME), g["seconds"], int(g["row"]["blinds"]), int(g["row"]["won"]), r23,
+                           "macosx" in g["identity"]["engine"]["wheel"])
+    P(f"ckpt games {len(ck)}; all Mac wheel: {all(v[5] for v in ck.values())}")
+    poolA = {}
+    for x in R["results"]:
+        c = int(x["agent"].split("_s")[1][0])
+        assert x["arm"] == TRT
+        rows = {int(r["seed"]): r for r in x["rows"]}
+        assert set(rows) == lst[c], c
+        ctrl = {int(r["seed"]): (int(r["blinds"]), int(r["won"])) for r in rd(os.path.join(S25, f"shop13c_s{c}+ov2+shopLH2RRAOa4", "runs.csv"))}
+        assert sorted(ctrl) == list(SA_DEALS)
+        world = dict(ctrl)
+        for s_, r in rows.items():
+            world[s_] = (int(r["blinds"]), int(r["won"]))
+            assert (int(r["blinds"]) == 24) == (int(r["won"]) == 1)
+        boss = {}
+        for b in x["blinds"]:
+            if int(b["blind_no"]) == 24:
+                boss[int(b["seed"])] = b
+        ev = collections.defaultdict(list)
+        for e in x["events"]:
+            ev[int(e["seed"])].append(e)
+        ao = {(int(a["seed"]), int(a["visit"])): a for a in x["ao_log"]}
+        rr = x["rr_log"]
+        # raw row check: results.json exit-23 rows == ckpt exit-23 rows
+        by = collections.defaultdict(list)
+        for r in rr:
+            if int(r["blinds_done"]) == 23:
+                by[int(r["seed"])].append(r)
+        match = {s_: by[s_] == ck[(c, s_)][4] for s_ in rows}
+        poolA[c] = {"runs": world, "ctrl": ctrl, "boss": boss, "rr": rr, "events": ev, "ao": ao, "played": set(rows),
+                    "raw_file": {s_: ck[(c, s_)][0] for s_ in rows}, "secs": {s_: ck[(c, s_)][1] for s_ in rows},
+                    "chunk": {s_: "stageA" for s_ in rows}, "match": match}
+        assert all(ck[(c, s_)][2] == world[s_][0] and ck[(c, s_)][3] == world[s_][1] for s_ in rows)
+        vou = sum(1 for e in x["events"] if e["set"] == "Voucher" or "Voucher" in e["action"])
+        el = {s_ for s_, (b, w) in ctrl.items() if b >= 18}
+        skip = lst[c] - el
+        P(f"copy {c}: played {len(rows)} = eligible (control blinds >= 18) {len(el & lst[c])} of {len(el)} + skip {len(skip)} "
+          f"(skip control blinds {dict(sorted(collections.Counter(ctrl[s_][0] for s_ in skip).items()))}); eligible not played "
+          f"{len(el - lst[c])}; control games reaching exit 23 not played {sum(1 for s_, (b, w) in ctrl.items() if b >= 23 and s_ not in lst[c])}; "
+          f"skip games equal to control (blinds, won) {sum(world[s_] == ctrl[s_] for s_ in skip)} of {len(skip)}; voucher events {vou}")
+    P("   (an unplayed pair has control blinds < 18, so RR78 never reaches an Ante 7-8 exit there and the game equals the control)")
+    wA = {arm: 0 for arm in ("C", "T")}
+    for c in COPIES:
+        wA["C"] += sum(w for b, w in poolA[c]["ctrl"].values())
+        wA["T"] += sum(w for b, w in poolA[c]["runs"].values())
+    P(f"Stage A wins over 3,750 (copy, deal) pairs: control {wA['C']}, treatment world {wA['T']}")
+    flA, firA = pool_report("Stage A (964000-965249)", poolA, SA_DEALS)
+    write_tsv(os.path.join(HERE, "floor_stops_stageA.tsv"), flA, poolA,
+              os.path.relpath(os.path.join(SA_DIR, "results.json"), HOME))
+    P(f"wrote floor_stops_stageA.tsv ({len(flA)} rows)")
+    sA = [poolA[f["c"]]["secs"][f["s"]] for f in flA]
+    P(f"Stage A floor-stop games' Mac seconds: mean {mean(sA):.1f}, median {st.median(sA):.1f} (the Mac also ran another owner "
+      f"job during Stage A: campaign log 2026-11-20T06:33Z row, 126.5-147.4 s per game by copy)")
+
+    # ---- combined
+    fl = flA + flB
+    P(f"\n--- Combined pool: {len(fl)} floor-stop forks (Stage A {len(flA)} + Stage B {len(flB)}) on "
+      f"{len({('A', f['s']) for f in flA}) + len({('B', f['s']) for f in flB})} deals; won {sum(f['won'] for f in fl)}, "
+      f"lost {sum(not f['won'] for f in fl)}")
+    cash = sorted(_i(f["last"]["dollars"]) for f in fl)
+    P(f"   cash at stop median {q(cash, 50):.0f} (q25 {q(cash, 25):.0f}, q75 {q(cash, 75):.0f}); looks "
+      f"{dict(sorted(collections.Counter(f['looks'] for f in fl).items()))}, mean {mean([f['looks'] for f in fl]):.2f}; "
+      f"inel_reserve > 0 {sum(_i(f['last']['inel_reserve']) > 0 for f in fl)}; Bull/Bootstraps 0: "
+      f"{all(_i(f['last']['held_bull']) + _i(f['last']['held_bootstraps']) == 0 for f in fl)}; free slots "
+      f"{sum(_i(f['last']['n_jokers']) < _i(f['last']['slots']) for f in fl)}")
+    P("   boss | stops | lost | won | losses' median ratio | losses >= 0.5 | >= 0.75")
+    for b in sorted({f["boss"] for f in fl}, key=lambda b: -sum(f["boss"] == b for f in fl)) + ["ALL"]:
+        L = [f for f in fl if b == "ALL" or f["boss"] == b]
+        lo = sorted(f["ratio"] for f in L if not f["won"])
+        P(f"   {b} | {len(L)} | {len(lo)} | {len(L) - len(lo)} | {q(lo, 50):.2f} | {sum(r >= 0.5 for r in lo)} | "
+          f"{sum(r >= 0.75 for r in lo)}")
+    allfir = list(firA.values()) + list(firB.values())
+    P(f"   all exit-23 firings {len(allfir)}: stops {dict(collections.Counter(str(f['last']['firing_stop']) for f in allfir))}")
+
+    # ---- sizing analog
+    P("\n--- Per-deal win-difference analog (treatment world - control, mean of 3 copies)")
+    tot = {}
+    for name, pool, deals in (("Stage A", poolA, SA_DEALS), ("Stage B", poolB, DEALS)):
+        dd, gain, loss = [], 0, 0
+        acted = {(c, _i(r["seed"])) for c in COPIES for r in pool[c]["rr"]
+                 if _i(r["ante"]) >= 7 and (r["kind"] == "reroll" or str(r["outcome"]) == "swap")}
+        ag = al = 0
+        for s_ in deals:
+            x = 0
+            for c in COPIES:
+                wt, wc = pool[c]["runs"][s_][1], pool[c]["ctrl"][s_][1]
+                gain += wt and not wc
+                loss += wc and not wt
+                x += wt - wc
+                if (c, s_) in acted:
+                    ag += wt and not wc
+                    al += wc and not wt
+            dd.append(x / 3)
+        dd = np.array(dd)
+        n = len(deals)
+        d = (gain + loss) / (3 * n)
+        sd = float(np.std(dd, ddof=1))
+        tot[name] = (dd, gain, loss, len(acted), ag, al)
+        P(f"   {name}: deals {n}; discordant {gain + loss} (gains {gain}, losses {loss}); d {d:.5f}; mean {100 * dd.mean():+.3f} pp; "
+          f"sd {sd:.5f}; clustering sd^2/(d/3) {sd ** 2 / (d / 3):.2f}; acted pairs {len(acted)}, discordant among them "
+          f"{ag + al} (flip rate {(ag + al) / len(acted):.4f})")
+    dd = np.concatenate([tot["Stage A"][0], tot["Stage B"][0]])
+    disc = sum(tot[k][1] + tot[k][2] for k in tot)
+    nact = sum(tot[k][3] for k in tot)
+    dact = sum(tot[k][4] + tot[k][5] for k in tot)
+    n = len(dd)
+    d = disc / (3 * n)
+    sd = float(np.std(dd, ddof=1))
+    clus = sd ** 2 / (d / 3)
+    fr = dact / nact
+    trig = len(fl) / (3 * n)
+    dB1 = fr * trig
+    P(f"   combined: deals {n}; discordant {disc}; d {d:.5f}; sd {sd:.5f}; clustering {clus:.2f}; acted {nact}, discordant among "
+      f"them {dact}, flip rate {fr:.4f}; trigger rate (floor stops per pair) {len(fl)}/{3 * n} = {trig:.4f}")
+    P(f"   B1 implied discordance = flip rate x trigger rate = {dB1:.5f}")
+    effs = (0.0015, 0.0020, 0.0025, 0.0050)
+    for lbl_, s2 in (("(a) sd^2 = clustering x d/3", clus * dB1 / 3), ("(b) sd^2 = d/3", dB1 / 3)):
+        P(f"   {lbl_}: N80 at +0.15 / +0.20 / +0.25 / +0.50 pp = " +
+          " / ".join("x" if e > dB1 else f"{7.85 * s2 / e ** 2:,.0f}" for e in effs))
+
+    # ---- deal blocks against every ref after a fetch
+    P("\n--- Proposed blocks against every local branch and origin ref (whole tree, every file type)")
+    refs = subprocess.run(["git", "-C", ROOT, "for-each-ref", "--format=%(refname:short)", "refs/heads", "refs/remotes/origin"],
+                          capture_output=True, text=True, check=True).stdout.split()
+    pat = r"\b(97[7-9][0-9]{3}|9762[01][0-9])\b"
+    files = collections.Counter()
+    tsvhits = []
+    for ref in refs:
+        if ref == "origin":
+            continue
+        res = subprocess.run(["git", "-C", ROOT, "grep", "-I", "-lE", pat, ref], capture_output=True, text=True)
+        assert res.returncode in (0, 1), (ref, res.stderr[:300])
+        for x in res.stdout.split():
+            files[x.split(":", 1)[1]] += 1
+        t = subprocess.run(["git", "-C", ROOT, "grep", "-hoE", r".{0,60}\b(97[7-9][0-9]{3}|9762[01][0-9])\b.{0,30}", ref, "--",
+                            "notes/decisions/jackdaw_rust_upgrade_campaign.tsv", "notes/decisions/handoff.md"],
+                           capture_output=True, text=True)
+        tsvhits += [(ref, h) for h in t.stdout.splitlines()]
+    head = subprocess.run(["git", "-C", ROOT, "rev-parse", "--short", "origin/jackdaw-rust-upgrade"], capture_output=True, text=True).stdout.strip()
+    P(f"   refs searched {len(refs)} (origin/jackdaw-rust-upgrade at {head}); files with a number in 977000-979999 or 976200-976219:")
+    for f_, k in sorted(files.items()):
+        P(f"      {f_} ({k} refs)")
+    P(f"   matches in the campaign log or handoff on any ref: {len(tsvhits)}" + "".join(f"\n      {r}: {h}" for r, h in tsvhits[:10]))
 
 
 if __name__ == "__main__":

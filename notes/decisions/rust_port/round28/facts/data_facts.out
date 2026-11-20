@@ -75,8 +75,8 @@ non-floor exit-23 firings: 85
 == Q3. Boss mix of the floor stops (Ante 8 Boss = blind 24 of blinds.csv.gz)
 boss | floor stops | lost | won | losses' chips/target q25 / median / q75 | losses >= 0.5 | >= 0.75 | >= 0.9
 bl_final_leaf | 33 | 16 | 17 | 0.44 / 0.67 / 0.85 | 11 | 7 | 3
-bl_final_vessel | 24 | 23 | 1 | 0.30 / 0.34 / 0.38 | 3 | 1 | 0
 bl_final_heart | 24 | 24 | 0 | 0.39 / 0.45 / 0.57 | 10 | 0 | 0
+bl_final_vessel | 24 | 23 | 1 | 0.30 / 0.34 / 0.38 | 3 | 1 | 0
 bl_final_acorn | 19 | 19 | 0 | 0.10 / 0.18 / 0.39 | 3 | 0 | 0
 bl_final_bell | 13 | 3 | 10 | 0.68 / 0.79 / 0.86 | 3 | 2 | 1
 ALL | 113 | 85 | 28 | 0.30 / 0.40 / 0.56 | 30 | 10 | 4
@@ -198,10 +198,10 @@ Linux(W=8, shop25 LH2RRAOa4) / Mac(W=12, R27 control LH2RRAOa4) s/game: games >=
    Round 27 Stage B overall: 2,425 games (1,800 control + 625 treatment) in 8 h 10 min = 297 games/h on the Mac
 
 == Q6. Deal numbers >= 950000 in committed text (git grep over refs; csv/jsonl/json/gz/html data files excluded)
-   ref HEAD: 6641 matches
+   ref HEAD: 7158 matches
    ref main: 6639 matches
    ref jackdaw-rust-upgrade: 3201 matches
-   ref origin/jackdaw-rust-upgrade: 6641 matches
+   ref origin/jackdaw-rust-upgrade: 7158 matches
    ref round27: 4681 matches
    ref shop26-run: 4683 matches
    ref shop26-build: 2799 matches
@@ -210,33 +210,37 @@ Linux(W=8, shop25 LH2RRAOa4) / Mac(W=12, R27 control LH2RRAOa4) s/game: games >=
    950000-950999: 950000, 950001, 950002, 950003, 950004, 950666, ... (8 distinct)
    951000-951999: 951000, 951005, 951017, 951061, 951086, 951111, ... (51 distinct)
    952000-952999: 952000, 952001, 952002, 952003, 952004, 952005, ... (452 distinct)
-   953000-953999: 953000
-   956000-956999: 956000
-   959000-959999: 959999
-   960000-960999: 960000, 960001, 960002, 960003, 960004, 960009, ... (7 distinct)
+   953000-953999: 953000, 953999
+   956000-956999: 956000, 956999
+   959000-959999: 959000, 959999
+   960000-960999: 960000, 960001, 960002, 960003, 960004, 960009, ... (8 distinct)
    961000-961999: 961000, 961009, 961010, 961019, 961020, 961021, ... (24 distinct)
    962000-962999: 962000, 962999
    963000-963999: 963000, 963003, 963005, 963006, 963009, 963010, ... (39 distinct)
    964000-964999: 964000, 964004, 964005, 964008, 964009, 964010, ... (554 distinct)
    965000-965999: 965000, 965002, 965004, 965006, 965007, 965008, ... (142 distinct)
    966000-966999: 966000, 966001, 966003, 966004, 966007, 966008, ... (356 distinct)
-   967000-967999: 967249, 967500, 967999
-   968000-968999: 968000, 968019, 968020, 968050, 968059, 968060
-   969000-969999: 969990, 969999
+   967000-967999: 967000, 967249, 967500, 967999
+   968000-968999: 968000, 968019, 968020, 968050, 968059, 968060, ... (7 distinct)
+   969000-969999: 969000, 969990, 969999
    970000-970999: 970000, 970010, 970999
    971000-971999: 971000, 971999
-   972000-972999: 972000, 972003, 972009, 972010, 972011, 972012, ... (28 distinct)
+   972000-972999: 972000, 972003, 972009, 972010, 972011, 972012, ... (29 distinct)
    973000-973999: 973000, 973999
    974000-974999: 974000, 974195, 974970, 974999
-   975000-975999: 975000, 975029
-   976000-976999: 976000, 976009, 976010, 976012, 976018, 976019, ... (12 distinct)
-   977000-977999: 977000
-   979000-979999: 979999
-   987000-987999: 987654
-   990000-990999: 990001, 990002, 990003, 990004, 990005, 990006, ... (9 distinct)
-   991000-991999: 991232
-   998000-998999: 998433
-   999000-999999: 999424, 999998, 999999
+   975000-975999: 975000, 975029, 975999
+   976000-976999: 976000, 976009, 976010, 976012, 976018, 976019, ... (15 distinct)
+   977000-977999: 977000, 977999
+   978000-978999: 978087
+   979000-979999: 979000, 979999
+   980000-980999: 980000
+   982000-982999: 982999
+   986000-986999: 986999
+   987000-987999: 987000, 987654, 987999
+   990000-990999: 990000, 990001, 990002, 990003, 990004, 990005, ... (12 distinct)
+   991000-991999: 991000, 991232, 991999
+   998000-998999: 998000, 998433, 998999
+   999000-999999: 999000, 999424, 999998, 999999
 recorded games in data/*/per_seed.csv with seed >= 950000, by 1000-block (distinct seeds):
    shop19_fresh950000: 950000-950999 (1000 seeds)
    shop20_lh4_951000: 951000-951799 (800 seeds)
@@ -253,15 +257,160 @@ recorded games in data/*/per_seed.csv with seed >= 950000, by 1000-block (distin
    code voucher_rule.py RESERVED = ((950000, 950999), (970000, 971999))
    code round24_replay.py ALLOW = (952000, 952449)
    code shop26_stage_b.py STAGE_B_DEALS = ((922000, 929999), (972000, 972029))
-   proposed fresh block 977000-979999: committed-text numbers inside [977000, 979999]; guard overlaps none
-   proposed smoke block 976200-976219: committed-text numbers inside none; guard overlaps none
-   alternative block 980000-982999: committed-text numbers inside none; guard overlaps none
+   proposed fresh block 977000-979999: committed-text numbers inside [977000, 977999, 978087, 979000, 979999]; guard overlaps none
+   proposed smoke block 976200-976219: committed-text numbers inside [976200, 976219]; guard overlaps none
+   alternative block 980000-982999: committed-text numbers inside [980000, 982999]; guard overlaps none
 unfiltered check (every file type, whole tree, every ref) for the proposed blocks:
-   HEAD: 11 files: data/training_curves.csv, data/training_curves.json, logs/shop02/shop02_s1.log, logs/shop02/shop02_s2.log, logs/shop02/shop02_s3.log, native/crates/balatro_native/tests/data/g0.json, notes/decisions/rust_port/round27/facts/data_facts.md, notes/decisions/rust_port/shop05/facts/curves.csv, notes/decisions/rust_port/stage0/deckvalue/out2/steel_chariot_a.jsonl, notes/decisions/rust_port/stage0/deckvalue/out2/steel_death.jsonl, site/results_dashboard.html
+   HEAD: 14 files: data/training_curves.csv, data/training_curves.json, logs/shop02/shop02_s1.log, logs/shop02/shop02_s2.log, logs/shop02/shop02_s3.log, native/crates/balatro_native/tests/data/g0.json, notes/decisions/rust_port/round27/facts/data_facts.md, notes/decisions/rust_port/round28/facts/data_facts.md, notes/decisions/rust_port/round28/facts/data_facts.out, notes/decisions/rust_port/round28/facts/data_facts.py, notes/decisions/rust_port/shop05/facts/curves.csv, notes/decisions/rust_port/stage0/deckvalue/out2/steel_chariot_a.jsonl ...
    main: 11 files: data/training_curves.csv, data/training_curves.json, logs/shop02/shop02_s1.log, logs/shop02/shop02_s2.log, logs/shop02/shop02_s3.log, native/crates/balatro_native/tests/data/g0.json, notes/decisions/rust_port/round27/facts/data_facts.md, notes/decisions/rust_port/shop05/facts/curves.csv, notes/decisions/rust_port/stage0/deckvalue/out2/steel_chariot_a.jsonl, notes/decisions/rust_port/stage0/deckvalue/out2/steel_death.jsonl, site/results_dashboard.html
    jackdaw-rust-upgrade: 10 files: data/training_curves.csv, data/training_curves.json, logs/shop02/shop02_s1.log, logs/shop02/shop02_s2.log, logs/shop02/shop02_s3.log, native/crates/balatro_native/tests/data/g0.json, notes/decisions/rust_port/shop05/facts/curves.csv, notes/decisions/rust_port/stage0/deckvalue/out2/steel_chariot_a.jsonl, notes/decisions/rust_port/stage0/deckvalue/out2/steel_death.jsonl, site/results_dashboard.html
-   origin/jackdaw-rust-upgrade: 11 files: data/training_curves.csv, data/training_curves.json, logs/shop02/shop02_s1.log, logs/shop02/shop02_s2.log, logs/shop02/shop02_s3.log, native/crates/balatro_native/tests/data/g0.json, notes/decisions/rust_port/round27/facts/data_facts.md, notes/decisions/rust_port/shop05/facts/curves.csv, notes/decisions/rust_port/stage0/deckvalue/out2/steel_chariot_a.jsonl, notes/decisions/rust_port/stage0/deckvalue/out2/steel_death.jsonl, site/results_dashboard.html
+   origin/jackdaw-rust-upgrade: 14 files: data/training_curves.csv, data/training_curves.json, logs/shop02/shop02_s1.log, logs/shop02/shop02_s2.log, logs/shop02/shop02_s3.log, native/crates/balatro_native/tests/data/g0.json, notes/decisions/rust_port/round27/facts/data_facts.md, notes/decisions/rust_port/round28/facts/data_facts.md, notes/decisions/rust_port/round28/facts/data_facts.out, notes/decisions/rust_port/round28/facts/data_facts.py, notes/decisions/rust_port/shop05/facts/curves.csv, notes/decisions/rust_port/stage0/deckvalue/out2/steel_chariot_a.jsonl ...
    round27: 11 files: data/training_curves.csv, data/training_curves.json, logs/shop02/shop02_s1.log, logs/shop02/shop02_s2.log, logs/shop02/shop02_s3.log, native/crates/balatro_native/tests/data/g0.json, notes/decisions/rust_port/round27/facts/data_facts.md, notes/decisions/rust_port/shop05/facts/curves.csv, notes/decisions/rust_port/stage0/deckvalue/out2/steel_chariot_a.jsonl, notes/decisions/rust_port/stage0/deckvalue/out2/steel_death.jsonl, site/results_dashboard.html
    shop26-run: 11 files: data/training_curves.csv, data/training_curves.json, logs/shop02/shop02_s1.log, logs/shop02/shop02_s2.log, logs/shop02/shop02_s3.log, native/crates/balatro_native/tests/data/g0.json, notes/decisions/rust_port/round27/facts/data_facts.md, notes/decisions/rust_port/shop05/facts/curves.csv, notes/decisions/rust_port/stage0/deckvalue/out2/steel_chariot_a.jsonl, notes/decisions/rust_port/stage0/deckvalue/out2/steel_death.jsonl, site/results_dashboard.html
    shop26-build: 10 files: data/training_curves.csv, data/training_curves.json, logs/shop02/shop02_s1.log, logs/shop02/shop02_s2.log, logs/shop02/shop02_s3.log, native/crates/balatro_native/tests/data/g0.json, notes/decisions/rust_port/shop05/facts/curves.csv, notes/decisions/rust_port/stage0/deckvalue/out2/steel_chariot_a.jsonl, notes/decisions/rust_port/stage0/deckvalue/out2/steel_death.jsonl, site/results_dashboard.html
    joker-order-training-plan: 10 files: data/training_curves.csv, data/training_curves.json, logs/shop02/shop02_s1.log, logs/shop02/shop02_s2.log, logs/shop02/shop02_s3.log, native/crates/balatro_native/tests/data/g0.json, notes/decisions/rust_port/shop05/facts/curves.csv, notes/decisions/rust_port/stage0/deckvalue/out2/steel_chariot_a.jsonl, notes/decisions/rust_port/stage0/deckvalue/out2/steel_death.jsonl, site/results_dashboard.html
+
+
+== Addendum (21 Nov 2026): Round 27 Stage A pool (deals 964000-965249) and the combined pool
+
+--- Stage B (check: must equal sections Q1-Q3): exit-23 firings (last eval row per (copy, deal, visit) at blinds_done 23)
+games reaching exit 23 198; with an exit-23 firing 198; firings outside 0; firing games played 198 of 198
+   cap5: 0/3/0 = 3; won 0; last outcome {'no_offer': 1, 'no_pass': 2}; k of last eval {5: 3}; Bull/Bootstraps held 0; cash median 46
+   cash_joker: 19/16/38 = 73; won 35; last outcome {'no_pass': 67, 'no_offer': 6}; k of last eval {0: 73}; Bull/Bootstraps held 73; cash median 134
+   floor: 40/28/45 = 113; won 28; last outcome {'no_pass': 104, 'no_offer': 9}; k of last eval {1: 45, 2: 48, 3: 1, 0: 19}; Bull/Bootstraps held 0; cash median 27
+   outcome: 0/1/2 = 3; won 0; last outcome {'free_slot': 3}; k of last eval {0: 3}; Bull/Bootstraps held 0; cash median 27
+   swap: 1/4/1 = 6; won 3; last outcome {'swap': 6}; k of last eval {4: 1, 0: 5}; Bull/Bootstraps held 2; cash median 56
+   firings by copy [60, 52, 86] = 198; exit-23 RR reroll rows 163
+price check: derived pre-firing price == first RR price on 98 of 98 firings with a reroll; floor condition cash - next price < floor on 113 of 113; interest_cap on floor stops' reroll rows {25: 94, None: 19}; Chaos 0; Credit Card held at exit 23: floor stops 2, all firings 2
+floor stops 113 (by copy [40, 28, 45]) on 81 deals ({1: 53, 2: 24, 3: 4} copies per deal); won 28, lost 85; played 113; raw rows match 113
+   control won 23; T won & C lost 7, T lost & C won 2
+   Bull/Bootstraps held (first or last eval): 0; jokers/slots {(5, 5): 109, (6, 6): 4}; free slot 0; last outcome {'no_pass': 104, 'no_offer': 9}
+   cash at stop: min 7, q25 26, median 27, q75 29, max 31, mean 26.7; below $25: 9; at firing start median 35
+   RR rerolls used {0: 19, 1: 45, 2: 48, 3: 1}; next price {5: 5, 6: 30, 7: 75, 8: 3}
+   B1 looks ($0 floor, cap 5): {1: 3, 2: 5, 3: 94, 4: 11}, mean 3.00; cash left median 3; keeping >= $6: mean 2.19
+   inel_reserve > 0 on the last eval 39 (any eval 39); won 8
+   boss | stops | lost | won | losses' ratio q25/med/q75 | losses >= 0.5 | >= 0.75
+   bl_final_leaf | 33 | 16 | 17 | 0.44/0.67/0.85 | 11 | 7
+   bl_final_heart | 24 | 24 | 0 | 0.39/0.45/0.57 | 10 | 0
+   bl_final_vessel | 24 | 23 | 1 | 0.30/0.34/0.38 | 3 | 1
+   bl_final_acorn | 19 | 19 | 0 | 0.10/0.18/0.39 | 3 | 0
+   bl_final_bell | 13 | 3 | 10 | 0.68/0.79/0.86 | 3 | 2
+   ALL | 113 | 85 | 28 | 0.30/0.40/0.56 | 30 | 10
+
+Stage A inputs: results.json (primary) and ckpt/ (file mapping, seconds, row check)
+list notes/decisions/rust_port/round27/stageA/stageA_treatment.txt: [398, 379, 401] pairs
+results.json: seed_offset None, deal_list_sha256 53d611c640bdb733..., cells [('shop13c_s1+ov2', 'LH2RR78AOa4', 398), ('shop13c_s2+ov2', 'LH2RR78AOa4', 379), ('shop13c_s3+ov2', 'LH2RR78AOa4', 401)]
+ckpt games 1178; all Mac wheel: True
+copy 1: played 398 = eligible (control blinds >= 18) 388 of 388 + skip 10 (skip control blinds {16: 2, 17: 8}); eligible not played 0; control games reaching exit 23 not played 0; skip games equal to control (blinds, won) 10 of 10; voucher events 0
+copy 2: played 379 = eligible (control blinds >= 18) 369 of 369 + skip 10 (skip control blinds {15: 1, 16: 4, 17: 5}); eligible not played 0; control games reaching exit 23 not played 0; skip games equal to control (blinds, won) 10 of 10; voucher events 0
+copy 3: played 401 = eligible (control blinds >= 18) 391 of 391 + skip 10 (skip control blinds {15: 1, 16: 3, 17: 6}); eligible not played 0; control games reaching exit 23 not played 0; skip games equal to control (blinds, won) 10 of 10; voucher events 0
+   (an unplayed pair has control blinds < 18, so RR78 never reaches an Ante 7-8 exit there and the game equals the control)
+Stage A wins over 3,750 (copy, deal) pairs: control 118, treatment world 135
+
+--- Stage A (964000-965249): exit-23 firings (last eval row per (copy, deal, visit) at blinds_done 23)
+games reaching exit 23 402; with an exit-23 firing 402; firings outside 0; firing games played 402 of 402
+   cap5: 0/1/0 = 1; won 0; last outcome {'no_pass': 1}; k of last eval {5: 1}; Bull/Bootstraps held 0; cash median 43
+   cash_joker: 32/35/71 = 138; won 60; last outcome {'no_pass': 122, 'no_offer': 16}; k of last eval {0: 138}; Bull/Bootstraps held 138; cash median 152
+   floor: 78/76/86 = 240; won 68; last outcome {'no_pass': 216, 'no_offer': 24}; k of last eval {2: 93, 0: 48, 1: 92, 4: 1, 3: 6}; Bull/Bootstraps held 0; cash median 27
+   illegal: 2/2/1 = 5; won 2; last outcome {'no_pass': 4, 'no_offer': 1}; k of last eval {0: 5}; Bull/Bootstraps held 0; cash median 3
+   outcome: 3/2/0 = 5; won 1; last outcome {'free_slot': 5}; k of last eval {0: 5}; Bull/Bootstraps held 2; cash median 43
+   swap: 8/2/3 = 13; won 4; last outcome {'swap': 13}; k of last eval {0: 5, 1: 4, 2: 3, 5: 1}; Bull/Bootstraps held 2; cash median 33
+   firings by copy [123, 118, 161] = 402; exit-23 RR reroll rows 320
+price check: derived pre-firing price == first RR price on 201 of 201 firings with a reroll; floor condition cash - next price < floor on 240 of 240; interest_cap on floor stops' reroll rows {25: 192, None: 48}; Chaos 2; Credit Card held at exit 23: floor stops 0, all firings 2
+floor stops 240 (by copy [78, 76, 86]) on 173 deals ({1: 121, 2: 37, 3: 15} copies per deal); won 68, lost 172; played 240; raw rows match 240
+   control won 56; T won & C lost 18, T lost & C won 6
+   Bull/Bootstraps held (first or last eval): 0; jokers/slots {(5, 5): 210, (6, 6): 28, (7, 7): 2}; free slot 0; last outcome {'no_pass': 216, 'no_offer': 24}
+   cash at stop: min 6, q25 26, median 27, q75 29, max 31, mean 26.6; below $25: 21; at firing start median 35
+   RR rerolls used {0: 48, 1: 92, 2: 93, 3: 6, 4: 1}; next price {5: 14, 6: 63, 7: 155, 8: 7, 10: 1}
+   B1 looks ($0 floor, cap 5): {1: 8, 2: 13, 3: 184, 4: 35}, mean 3.02; cash left median 3; keeping >= $6: mean 2.23
+   inel_reserve > 0 on the last eval 93 (any eval 93); won 25
+   boss | stops | lost | won | losses' ratio q25/med/q75 | losses >= 0.5 | >= 0.75
+   bl_final_acorn | 72 | 66 | 6 | 0.18/0.31/0.47 | 16 | 7
+   bl_final_leaf | 47 | 16 | 31 | 0.47/0.72/0.81 | 11 | 8
+   bl_final_vessel | 44 | 44 | 0 | 0.27/0.34/0.45 | 7 | 1
+   bl_final_heart | 39 | 35 | 4 | 0.51/0.58/0.75 | 27 | 10
+   bl_final_bell | 38 | 11 | 27 | 0.65/0.75/0.89 | 9 | 6
+   ALL | 240 | 172 | 68 | 0.27/0.43/0.63 | 70 | 32
+wrote floor_stops_stageA.tsv (240 rows)
+Stage A floor-stop games' Mac seconds: mean 127.2, median 107.2 (the Mac also ran another owner job during Stage A: campaign log 2026-11-20T06:33Z row, 126.5-147.4 s per game by copy)
+
+--- Combined pool: 353 floor-stop forks (Stage A 240 + Stage B 113) on 254 deals; won 96, lost 257
+   cash at stop median 27 (q25 26, q75 29); looks {1: 11, 2: 18, 3: 278, 4: 46}, mean 3.02; inel_reserve > 0 132; Bull/Bootstraps 0: True; free slots 0
+   boss | stops | lost | won | losses' median ratio | losses >= 0.5 | >= 0.75
+   bl_final_acorn | 91 | 85 | 6 | 0.30 | 19 | 7
+   bl_final_leaf | 80 | 32 | 48 | 0.69 | 22 | 15
+   bl_final_vessel | 68 | 67 | 1 | 0.34 | 10 | 2
+   bl_final_heart | 63 | 59 | 4 | 0.56 | 37 | 10
+   bl_final_bell | 51 | 14 | 37 | 0.76 | 12 | 8
+   ALL | 353 | 257 | 96 | 0.41 | 100 | 42
+   all exit-23 firings 600: stops {'cash_joker': 211, 'floor': 353, 'swap': 19, 'illegal': 5, 'outcome': 8, 'cap5': 4}
+
+--- Per-deal win-difference analog (treatment world - control, mean of 3 copies)
+   Stage A: deals 1250; discordant 39 (gains 28, losses 11); d 0.01040; mean +0.453 pp; sd 0.06168; clustering sd^2/(d/3) 1.10; acted pairs 855, discordant among them 39 (flip rate 0.0456)
+   Stage B: deals 600; discordant 19 (gains 17, losses 2); d 0.01056; mean +0.833 pp; sd 0.07287; clustering sd^2/(d/3) 1.51; acted pairs 416, discordant among them 19 (flip rate 0.0457)
+   combined: deals 1850; discordant 58; d 0.01045; sd 0.06552; clustering 1.23; acted 1271, discordant among them 58, flip rate 0.0456; trigger rate (floor stops per pair) 353/5550 = 0.0636
+   B1 implied discordance = flip rate x trigger rate = 0.00290
+   (a) sd^2 = clustering x d/3: N80 at +0.15 / +0.20 / +0.25 / +0.50 pp = 4,160 / 2,340 / 1,498 / x
+   (b) sd^2 = d/3: N80 at +0.15 / +0.20 / +0.25 / +0.50 pp = 3,375 / 1,899 / 1,215 / x
+
+--- Proposed blocks against every local branch and origin ref (whole tree, every file type)
+   refs searched 35 (origin/jackdaw-rust-upgrade at 0f19497d5); files with a number in 977000-979999 or 976200-976219:
+      data/training_curves.csv (34 refs)
+      data/training_curves.json (34 refs)
+      logs/ft01_s1.log (1 refs)
+      logs/ft01_s2.log (1 refs)
+      logs/ft01_s3.log (1 refs)
+      logs/run07_s1.log (1 refs)
+      logs/run07_s2.log (1 refs)
+      logs/run07_s3.log (1 refs)
+      logs/run08_s1.log (1 refs)
+      logs/run08_s2.log (1 refs)
+      logs/run08_s3.log (1 refs)
+      logs/run09_s1.log (1 refs)
+      logs/run09m_s1.log (1 refs)
+      logs/run09m_s2.log (1 refs)
+      logs/run09m_s3.log (1 refs)
+      logs/run09m_s4.log (1 refs)
+      logs/run09m_s5.log (1 refs)
+      logs/run10_s1.log (1 refs)
+      logs/run10_s2.log (1 refs)
+      logs/run10_s2_stopped_1M.log (1 refs)
+      logs/run10_s3.log (1 refs)
+      logs/run10_s4.log (1 refs)
+      logs/run10_s5.log (1 refs)
+      logs/run10_s6.log (1 refs)
+      logs/shop02/shop02_s1.log (30 refs)
+      logs/shop02/shop02_s2.log (30 refs)
+      logs/shop02/shop02_s3.log (30 refs)
+      native/crates/balatro_native/tests/data/g0.json (26 refs)
+      notes/decisions/rust_port/round27/facts/data_facts.md (7 refs)
+      notes/decisions/rust_port/round28/facts/data_facts.md (2 refs)
+      notes/decisions/rust_port/round28/facts/data_facts.out (2 refs)
+      notes/decisions/rust_port/round28/facts/data_facts.py (2 refs)
+      notes/decisions/rust_port/shop05/facts/curves.csv (12 refs)
+      notes/decisions/rust_port/stage0/deckvalue/out2/steel_chariot_a.jsonl (27 refs)
+      notes/decisions/rust_port/stage0/deckvalue/out2/steel_death.jsonl (27 refs)
+      runs_run01.log (1 refs)
+      runs_run02.log (1 refs)
+      runs_run02_s1.log (1 refs)
+      runs_run02_s2.log (1 refs)
+      runs_run02_s3.log (1 refs)
+      runs_run03.log (1 refs)
+      runs_run03_s1.log (1 refs)
+      runs_run03_s2.log (1 refs)
+      runs_run03_s3.log (1 refs)
+      runs_run04_s1.log (1 refs)
+      runs_run04_s2.log (1 refs)
+      runs_run04_s3.log (1 refs)
+      runs_run05_s1.log (1 refs)
+      runs_run05_s2.log (1 refs)
+      runs_run05_s3.log (1 refs)
+      runs_run05_s3_crashed.log (1 refs)
+      runs_run05r_s1.log (1 refs)
+      runs_run05r_s2.log (1 refs)
+      runs_run05r_s3.log (1 refs)
+      runs_run06_s1.log (1 refs)
+      runs_run06_s2.log (1 refs)
+      runs_run06_s3.log (1 refs)
+      site/results_dashboard.html (34 refs)
+   matches in the campaign log or handoff on any ref: 0

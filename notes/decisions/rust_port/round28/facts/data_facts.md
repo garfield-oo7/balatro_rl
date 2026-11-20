@@ -282,3 +282,132 @@ The boss result is the T game's Ante 8 Boss row (`blinds.csv.gz`, blind 24).
 - **The 113 pairs are not identical to the control.** RR78's Ante 7 and earlier Ante 8 actions already decided 9 of them (7 gains, 2 losses against C). The pilot's exact pair must be B1 against the recorded LH2RR78AOa4 game, not against `LH2RRAOa4`.
 - **Linux per-game cost for late games is about 3 times the Mac's** (356 s against 112-124 s). The fresh stage is a Mac job: about 3 Linux days for 2,900 deals. The 226-game pilot replay fits in about 3 h on Linux if `--chunks` is at least 4. At `--chunks 1` it takes 4.6 h.
 - **The identity_linux figures (174-184 s) are low-load figures.** That run used 2 processes, not 8.
+
+## Addendum (21 Nov 2026, about 03:00 SGT): the Stage A pool, the combined 353 forks, deal blocks, negative cash
+
+This addendum answers the coordinator's follow-up. The same script produces it: out "Addendum", and `floor_stops_stageA.tsv` written next to the script. No games were played and nothing was committed.
+
+**Stage A replays the Stage B code, as a check.** The new section runs one routine on both pools. On Stage B it reproduces every number in sections 1-3: 198 / 113 / 81 / 28, the stop table, cash, looks, the 39 reserve-excluded stops and the boss table.
+
+### A1. The Stage A pool (deals 964000-965249, LH2RR78AOa4, Mac, build 2342c2b9f)
+
+**Inputs.**
+- `archive/round27/from_mac/stageA_treatment/results.json` is the primary source. Its `ckpt/` gives the file of each game, its seconds and a row check.
+- The control is shop25's recorded LH2RRAOa4 (`data/shop25_rr_964000`).
+- The list is `round27/stageA/stageA_treatment.txt`: 398 / 379 / 401 pairs.
+
+**Every game that reaches exit 23 was played.**
+- Per copy, the played pairs are all of the eligible pairs (control blinds >= 18: 388 / 369 / 391, none left out) plus 10 skip pairs each.
+- No control game that reaches exit 23 sits outside the list.
+- All 30 skip games equal their controls in blinds and win. Their control games ended at 15-17 blinds.
+- A pair off the list has control blinds below 18. RR78 therefore never reaches an Ante 7-8 exit there, and the game equals the control.
+- **Wins over 3,750 pairs:** control 118, treatment world 135.
+
+**Exit-23 firings.** 402 games reach exit 23, and all 402 have a firing (123 / 118 / 161 by copy). They hold 320 RR rerolls.
+
+| Stop reason | by copy | total | won | Notes |
+|---|---|---|---|---|
+| `floor` | 78 / 76 / 86 | **240** | 68 | |
+| `cash_joker` | 32 / 35 / 71 | 138 | 60 | all hold Bull or Bootstraps; median cash $152 |
+| `swap` | 8 / 2 / 3 | 13 | 4 | |
+| `illegal` | 2 / 2 / 1 | **5** | 2 | all at k=0, median cash $3: the engine's mask did not offer a reroll because cash was below the price |
+| `outcome` | 3 / 2 / 0 | 5 | 1 | all `free_slot` |
+| `cap5` | 0 / 1 / 0 | 1 | 0 | |
+
+**The 240 floor stops.** They confirm the coordinator's claim.
+- **Deals:** 173 (121 with one copy, 37 with two, 15 with three). 68 won, 172 lost.
+- **Played and checked:** all 240 were played, and all 240 have raw `results.json` rows equal to the `ckpt` rows.
+- **Prices:** the derived price equals the logged price on 201 of 201 firings with a reroll. The floor condition holds on 240 of 240.
+- **Control:** it won 56 of these pairs. T won and C lost on 18, and T lost and C won on 6.
+- **Bull and Bootstraps:** 0. **Free slots:** 0 (210 hold 5 of 5 jokers, 28 hold 6 of 6, 2 hold 7 of 7). Chaos is held on 2.
+- **Cash at the stop:** median $27 (quartiles $26-29), range $6-31, 21 below $25. The firing started at a median of $35.
+- **RR rerolls used:** 0: 48, 1: 92, 2: 93, 3: 6, 4: 1.
+- **B1 looks at $0 with the cap:** 1: 8, 2: 13, 3: 184, 4: 35, a mean of 3.02. The median left after them is $3, and the mean is 2.23 looks if $6 is kept back.
+- **Reserve:** `inel_reserve > 0` on **93** stops, 25 of which won.
+
+| Ante 8 Boss | Stops | Lost | Won | Losses' chips / target, q25 / median / q75 | Losses >= 0.5 | >= 0.75 |
+|---|---|---|---|---|---|---|
+| Amber Acorn | 72 | 66 | 6 | 0.18 / 0.31 / 0.47 | 16 | 7 |
+| Verdant Leaf | 47 | 16 | 31 | 0.47 / 0.72 / 0.81 | 11 | 8 |
+| Violet Vessel | 44 | 44 | 0 | 0.27 / 0.34 / 0.45 | 7 | 1 |
+| Crimson Heart | 39 | 35 | 4 | 0.51 / 0.58 / 0.75 | 27 | 10 |
+| Cerulean Bell | 38 | 11 | 27 | 0.65 / 0.75 / 0.89 | 9 | 6 |
+| **All** | **240** | **172** | **68** | 0.27 / 0.43 / 0.63 | 70 | **32** |
+
+- **Differs from Stage B:** Stage A has proportionally more near misses: 32 of 172 losses reach 0.75, against 10 of 85 in Stage B. They include 10 Heart and 7 Acorn losses.
+- **Timing:** the Stage A floor-stop games took a mean of 127 s on the Mac. The Mac was also running another of the owner's jobs during Stage A (campaign log row 2026-11-20T06:33Z), so this figure is not used for costs.
+
+### A2. The combined pool: 353 forks
+
+The 353 forks are Stage A 240 plus Stage B 113.
+- **Deals and results:** 254 deals (173 + 81, all different deals); **96 won, 257 lost**.
+- **Cash and looks:** median cash $27 (quartiles $26-29). Looks under B1: 1: 11, 2: 18, 3: 278, 4: 46, a mean of 3.02.
+- **Reserve and holdings:** `inel_reserve > 0` on 132. No fork holds Bull or Bootstraps, and none has a free slot.
+
+| Ante 8 Boss | Forks | Lost | Won | Losses' median chips / target | Losses >= 0.5 | >= 0.75 |
+|---|---|---|---|---|---|---|
+| Amber Acorn | 91 | 85 | 6 | 0.30 | 19 | 7 |
+| Verdant Leaf | 80 | 32 | 48 | 0.69 | 22 | 15 |
+| Violet Vessel | 68 | 67 | 1 | 0.34 | 10 | 2 |
+| Crimson Heart | 63 | 59 | 4 | 0.56 | 37 | 10 |
+| Cerulean Bell | 51 | 14 | 37 | 0.76 | 12 | 8 |
+| **All** | **353** | **257** | **96** | 0.41 | 100 | **42** |
+
+**All 600 exit-23 firings by stop reason:** floor 353, cash_joker 211, swap 19, outcome 8, illegal 5, cap5 4.
+
+**The per-deal sizing analog** (treatment world - control, wins, mean of 3 copies):
+
+| | Deals | Discordant pairs (gains / losses) | d | sd | Clustering sd² / (d/3) | Flip rate per acted pair |
+|---|---|---|---|---|---|---|
+| Stage A | 1,250 | 39 (28 / 11) | 1.04% | 0.0617 | 1.10 | 39 / 855 = 4.56% |
+| Stage B | 600 | 19 (17 / 2) | 1.06% | 0.0729 | 1.51 | 19 / 416 = 4.57% |
+| Combined | 1,850 | 58 | 1.05% | 0.0655 | **1.23** | 58 / 1,271 = **4.56%** |
+
+- **The flip rate is the same in both blocks.** The combined trigger rate is 353 / 5,550 pairs = 6.36%, so the implied B1 discordance is 4.56% x 6.36% = **0.290%**.
+- **N80** at +0.15 / +0.20 / +0.25 pp:
+  - (a) with the combined clustering 1.23: **4,160 / 2,340 / 1,498** deals.
+  - (b) with sd² = d/3: 3,375 / 1,899 / 1,215 deals.
+  - +0.5 pp is impossible (it exceeds d).
+- **What this changes:** Stage B's clustering of 1.51 was high. With the combined 1.23, (a) at +0.20 pp falls from 2,831 to 2,340 deals.
+- **Assumption, as in section 4:** B1's flip rate per acted pair equals RR78's.
+- **Limit of the pilot:** the 353 forks are spent deals, so their exact-pair net flips are the pilot readout. They are not a fresh estimate.
+
+### A3. Deal blocks, rechecked after `git fetch`
+
+**Method.**
+- `git fetch origin` was run first; origin/jackdaw-rust-upgrade is at 0f19497d5, the same as this worktree's HEAD.
+- The script searched all 35 local branches and origin refs, whole tree and every file type, for any number in 977000-979999 or 976200-976219.
+
+**Result.**
+- **Campaign log and `handoff.md`:** 0 matches on any ref.
+- **Other files:** every match is a value, not a deal:
+  - training `total_timesteps` 978944 in `data/training_curves.{csv,json}`, `site/results_dashboard.html`, `logs/shop02/*.log`, and the old run logs (`logs/run*.log`, `runs_run*.log`) on `origin/backup-2026-11-08`;
+  - the RNG test value 978087 in `native/.../g0.json`;
+  - the data values in `shop05/facts/curves.csv` and `stage0/deckvalue/out2/*.jsonl`;
+  - the "unseen" range mentions in the Round 27 and Round 28 facts.
+- **Guards:** no code guard overlaps either block.
+
+**The proposal stands:** fresh stage 977000-979999, smoke 976200-976219.
+
+### A4. Can a reroll leave cash below $0? Yes, with Credit Card
+
+**Engine source.** I read `~/personal_projects/jackdaw-wt/score-api-023/crates/jackdaw-core/src/`. This is the score-api tree the Sol r2 note cites. I did not diff it against the official 0.2.3 wheel.
+- **Reroll legality:** a reroll is in the legal list when `free_rerolls > 0 || spend_ok(reroll_cost)` (`legal.rs:185`).
+- **`spend_ok`:** `spend_ok(cost) = cost <= 0 || cost <= dollars - bankrupt_at` (`legal.rs:146-148`). The same rule gates buys and boosters.
+- **`bankrupt_at`:** starts at 0 (`run.rs:82`). Credit Card subtracts its `extra` from it on add and returns it on removal (`cards.rs:105` and `:182`). Credit Card's `extra` is 20 (`jackdaw-data/src/generated.rs`, center `j_credit_card`).
+- **The debit:** `reroll_shop` simply debits the price (`shop.rs:198-204`).
+
+**So:**
+- **Without Credit Card**, a legal reroll cannot take cash below $0.
+- **With Credit Card**, the mask allows rerolls and buys down to **-$20**.
+
+**The project code.**
+- RR's reroll gate is `dollars - reroll_cost >= floor`, checked after the mask's `illegal` check (`replacement_rule.py:1286-1288`).
+- R's `unaffordable` test uses `rust_shop_state.spendable_dollars = dollars - bankrupt_at` (`replacement_rule.py:382`, `rust_shop_state.py:234-236`). With Credit Card held, R can therefore already count a buy as affordable below $0.
+- The `reserve` test uses raw `dollars` (`replacement_rule.py:384`).
+
+**Consequences for B1.**
+- A "$0 floor" written as `dollars - price >= 0` never goes negative.
+- A rule written as "any reroll legal in the mask" or "spendable dollars", or a $0 reserve tested on spendable dollars, would allow debt with Credit Card.
+- **In the recorded pools:** 2 Stage B floor stops hold Credit Card at exit 23. They are both copies 1 and 2 of deal 966106, at $27-28 against Verdant Leaf; copy 1 won and copy 2 lost. No Stage A floor stop holds it, and 2 Stage A firings of other stop types do.
+- The looks counted above assume a hard $0 floor on `dollars`.
