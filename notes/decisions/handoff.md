@@ -19,7 +19,7 @@
 
 # (earlier header) Round 27 thread, 21 Nov 2026 about 02:30 SGT
 
-## Current: Round 28 (B1: $0 floor at the last shop before the Ante 8 Boss) to PLAN; Round 27 CLOSED HELPS
+## Earlier: Round 28 (B1) to PLAN; Round 27 CLOSED HELPS (superseded by the section above)
 - **Next experiment (council PASS r2, 21 Nov):** Sol r1-r2 and Opus r2 chose **B1**: RR78 with a **$0 reroll floor and a
   $0 trade reserve only where RR78 stops on its cash floor at the last shop before the Ante 8 Boss** (blinds_done 23,
   Ante 8), against the new baseline **LH2RR78AOa4** (three fixed shop13c finals +ov2, greedy). Notes
@@ -44,7 +44,7 @@
 - **Open owner decisions:** (1) Round 27 close-out: remove three job copies with nothing unique (about 12 GB): Linux
   `jobs/round27/run` (git worktree, `git worktree remove`), Mac `jobs/round27/run` and `jobs/round27/panel` (APFS
   clones) — `rust_port/round27/retention.md`; asked in the Round 27 thread. (2) shop25's earlier list (about 15 GB,
-  `round25/retention.md`), asked in the shop25 thread. Whoever gets a yes removes and logs `scripts/disk_report.py`.
+  `round25/retention.md`), asked in the shop25 thread. Whoever gets a yes removes and logs `scripts/disk_report.py`. **Exception (Round 28, 21 Nov): keep Linux `jobs/round27/run` until Round 28 Stage 1a passes**; the Round 27 thread was told.
 - **Standing owner instructions:** AGENTS.md (council Sol + Opus decides moves; deletions only with the owner's
   path-list approval; MacBook power rule; times in SGT; new threads Opus 5.5 high; Fable sub-agents allowed in this
   project). Linux Python `~/.cache/jdvenvs/py-rust023/bin/python`; never edit a running script in place.
