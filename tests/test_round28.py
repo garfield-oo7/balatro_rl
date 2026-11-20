@@ -724,7 +724,7 @@ def b1_game(stepped=True):
         rows = [b1row("eval", 1, dollars=9, look_price=6, **look),
                 b1row("reroll", 2, price=6, dollars_before=9, dollars_after=3, floor=0),
                 b1row("eval", 2, dollars=3, look_price=7, **look)]
-        events += [ev("Reroll", "B1R")]
+        events += [{**ev("Reroll", "B1R"), "cost": 6}]
     else:
         rows = [b1row("eval", 1, dollars=4, look_price=6, **look)]
     rer = [r for r in rows if r["kind"] == "reroll"]
@@ -769,6 +769,162 @@ def test_b1_log_checks():
     g = b1_game()
     g["b1_log"], g["row"]["b1_firings"] = [], 0
     assert r28.b1_failures("x", g)[0]                         # a trigger without an eval row
+
+
+def b1_swap_game(rr_sold=True):
+    """A B1-arm game whose first look trades (sale of j_mime, sid 50, bought by RR at Ante 6; buy of j_wee, sid 60):
+    the b1_log, events, counters, b1_track row and the RR row B1 closes."""
+    g = b1_game(stepped=False)
+    sale = dict(outcome="swap", sell_key="j_mime", sell_sid=50, buy_key="j_wee", buy_sid=60, cost=6, sell_value=3,
+                a=1, r=0.3, lb=2.0, sale_hash="s", buy_hash="b", sale_credit=3, buy_price_live=6,
+                dollars_after_trade=1, passing=1, preflight_attempts=1, preflight_ok=1, pairs_legal=1)
+    row = g["b1_log"][0]
+    row.update(dollars=4, **sale, firing_stop="b1_swap", firing_swap_k=1)
+    g["events"] = g["events"][:-1] + [{**ev("SellJoker", "B1"), "key": "j_mime", "dollars": 4},
+                                      {**ev("BuyCard", "B1"), "key": "j_wee", "cost": 6, "dollars": 7}, ev("NextRound")]
+    g["row"].update(steps=102, engine_steps=102, b1_steps=2, b1_swaps=1, b1_swaps_first_look=1, b1_stop_floor0=0,
+                    b1_stop_b1_swap=1, b1_out_no_pass=0, b1_out_swap=1, b1_passing=1, b1_preflight_attempts=1,
+                    b1_preflight_ok=1, b1_pairs_legal=1)
+    t0 = {c: "" for c in rao.RR_TRACK_COLUMNS}
+    g["b1_track"] = [dict(t0, seed=1, swap_no=1, step=201, sold_key="j_mime", sold_sid=50, bought_key="j_wee",
+                          bought_sid=60, k=1)]
+    g["rr_track"] = [dict(t0, seed=1, swap_no=1, step=150, bought_key="j_mime", bought_sid=50, k=0,
+                          **({"removed_by": "B1", "removed_step": 201} if rr_sold else {}))]
+    return g
+
+
+def test_b1_validity_from_the_evidence():
+    """Sol code review MUST-FIX 6: B1's validity comes from the counts, the RR78 firing and the retention rows, not
+    from the log's own `failed` bit, its stated cut step or a row count."""
+    g = b1_game()
+    g["b1_log"][0]["scorer_fail"] = 1                        # a failed look (failed=0 logged) followed by a reroll
+    assert r28.b1_failures("x", g)[0]
+    g = b1_game()
+    g["b1_log"][0].update(preflight_attempts=1, preflight_ok=0, preflight_fail=0)   # counts that do not add up
+    assert r28.b1_failures("x", g)[0]
+    g = b1_game()
+    for r in g["b1_log"]:
+        r["step"] = -1                                       # a self-reported cut off RR78's firing entry + rerolls
+    assert r28.b1_failures("x", g)[0]
+    g = b1_game()
+    g["events"][-2]["cost"] = 5                              # the B1R event's price is not the reroll row's
+    assert r28.b1_failures("x", g)[0]
+    g = b1_game()
+    g["events"][-2]["ante"] = 7
+    assert r28.b1_failures("x", g)[0]
+    assert r28.b1_failures("x", b1_swap_game()) == ([], [])
+    assert r28.b1_failures("x", b1_swap_game(rr_sold=False))[1]           # the sold RR buy left open
+    g = b1_swap_game()
+    g["rr_track"][0]["removed_by"] = "destroyed"                          # mislabelled close
+    assert r28.b1_failures("x", g)[1]
+    g = b1_swap_game()
+    g["b1_track"][0]["bought_sid"] = 61
+    assert r28.b1_failures("x", g)[1]
+    g = b1_swap_game()
+    g["b1_log"][0].update(dollars=-2, sell_value=3, sale_credit=3, cost=1, buy_price_live=1, a=0, dollars_after_trade=0)
+    g["events"][-3]["dollars"], g["events"][-2].update(cost=1, dollars=1)
+    assert r28.b1_failures("x", g)[1]                        # raw cash below 0 before the sale
+
+
+def test_b1_checks_pass_on_the_fixture_path(monkeypatch):
+    """The event, retention and log checks hold on what the real fire_b1 path emits (engine shop states, events built
+    by rust_scripted_shop.event in on_step, the trackers): a reroll then a trade."""
+    looks = {"n": 0}
+    real_eval = rao.evaluate
+
+    def counting(*a, **k):
+        looks["n"] += 1
+        return real_eval(*a, **k)
+
+    def scores(self, base):                                  # no pair passes at the first look; any new joker after
+        new = sum(rao.key_of(j) not in JOKERS5 for j in base["areas"]["jokers"])
+        return np.full(len(self.draws), 100.0 + (50.0 * new if looks["n"] >= 2 else 0.0))
+    monkeypatch.setattr(rao, "evaluate", counting)
+    monkeypatch.setattr(rao.Estimator, "scores", scores)
+    import rust_score as rs
+    d = fixture_game(dollars=30).to_dict()
+    d["round_resets"]["ante"] = 8                             # exit 23 is at Ante 8
+    env = FakeEnv(rs.game_from_dict(d))
+    rw = FakeRW(env)
+    events = []
+
+    def on_step(snap, fa):
+        lab = rao.B1R_LABEL if int(fa.action_type) == rao.REROLL else rao.B1_LABEL
+        events.append(rss.event(snap, "shop", fa, 963042, lab))
+    f = rao.fire_b1(env, rw, 963042, 100, 7, rr_firing(rerolls=1), on_step=on_step, events_before=40)
+    assert f.stop == "b1_swap" and f.rerolls and f.steps == len(f.rerolls) + 2 and len(events) == f.steps
+    assert {e["ante"] for e in events} == {8}
+    evals = [r for r in f.rows if r["kind"] == "eval"]
+    assert r28.b1_event_failures(events, f.rerolls, [evals[-1]]) == []
+    bad = [dict(e) for e in events]
+    bad[0]["cost"] = int(bad[0]["cost"]) + 1
+    assert r28.b1_event_failures(bad, f.rerolls, [evals[-1]])
+    rr = rao.RRTracker()
+    sold = f.swap.choice
+    rr.swapped(rao.Firing(outcome="swap", choice={"sell_sid": 1, "buy_sid": sold["sell_sid"], "sell_key": "j_x",
+                                                  "buy_key": sold["sell_key"], "cost": 5, "sell_value": 1, "a": 30,
+                                                  "r": 0.2, "lb": 1.0},
+                          row={"seed": 963042, "ante": 6, "visit": 3, "step": 50, "dollars": 34}), 15)
+    b1 = rao.B1Tracker()
+    b1.swapped_b1(f, 23, rr)
+    assert r28.retention_failures(evals[-1], b1.track, rr.track, 100, 100 + len(f.rerolls)) == []
+    assert r28.retention_failures(evals[-1], b1.track, rr.track, 100, 100)          # the sale is not at the entry
+
+
+def test_termination_and_boundary_from_the_records():
+    """Sol code review MUST-FIX 5: a firing's blinds_done must match the beaten blind rows ended by its step; the
+    game_end outcome must agree with the run row; an exit-23 game needs its Ante 8 Boss row at blind 24."""
+    t = b1_game()
+    blinds = [{"seed": 1, "blind_no": n, "ante": 1 + (n - 1) // 3, "slot": ("Small", "Big", "Boss")[(n - 1) % 3],
+               "outcome": "beaten", "blind_index": n, "blind_key": f"b{n}", "end_step": 8 * n} for n in range(1, 25)]
+    blinds[-1]["outcome"] = "lost"
+    t.update(blinds=blinds, game_end=[{"seed": 1, "outcome": "lost"}])
+    g = {**t, "row": {**t["row"], "dead_end": 0}}
+    assert r28.termination_failures("x", g) == []
+
+    def control_gates(game):
+        c = {**game, "arm": CTRL, "row": {k: v for k, v in game["row"].items() if not k.startswith("b1_")}}
+        c.pop("b1_log")
+        c.pop("b1_track")
+        gates = r28.new_gates()
+        r28.game_gates(gates, c, "x", 1, 1)
+        return gates
+    g2 = copy.deepcopy(g)
+    for r in g2["rr_log"]:
+        r["blinds_done"] = 22                                # relabel the exit-23 firing (it leaves the pool)
+    assert not r28.is_trigger(g2)
+    clean, relabelled = control_gates(g), control_gates(g2)
+    assert set(relabelled["exits"]) - set(clean["exits"])   # the control's own gate refuses it before list derivation
+    g3 = copy.deepcopy(g)
+    g3["game_end"][0]["outcome"] = "dead_end"
+    assert r28.termination_failures("x", g3)
+    g4 = copy.deepcopy(g)
+    g4["blinds"][-1]["blind_index"] = 23
+    assert r28.termination_failures("x", g4)
+    g5 = copy.deepcopy(g)
+    g5["game_end"][0]["outcome"] = "won"
+    assert r28.termination_failures("x", g5)
+
+
+def test_offers_is_a_declared_stream():
+    """Sol code review MUST-FIX 4: `offers` is compared in identity and no-step checks, and its absence fails gate 2."""
+    assert "offers" in r28.declared_streams(CTRL) and "offers" in r28.declared_streams(TREAT)
+    a = {"row": {"seed": 1}, **{s: [] for s in r28.declared_streams(CTRL)}}
+    b = copy.deepcopy(a)
+    b["offers"] = [{"seed": 1, "key": "j_x"}]
+    assert r28.identity_failures({(1, 1): a}, {(1, 1): b}, {(1, 1)})
+    job = {"agent": AGENT, "arm": CTRL, "rows": [], **{s: [] for s in r28.declared_streams(CTRL)}}
+    del job["offers"]
+    assert r28.stream_failures("x", [("f", job)])
+
+
+def test_per_copy_sign_flip():
+    """Sol code review MUST-FIX 7: each copy's record has its own sign-flip test on its zero-filled differences."""
+    ctrl = {(k, d): {"row": {"won": 0}, "blinds": []} for k in (1, 2, 3) for d in range(10)}
+    treat = {(k, d): {"row": {"won": int(k == 1 and d < 4)}, "b1_log": []} for k in (1, 2, 3) for d in range(10)}
+    W = r28.win_measures(ctrl, treat, (1, 2, 3), {"A": range(10)})
+    assert W["copies"]["1"]["sign_flip"] == r28.sign_flip([1, 1, 1, 1] + [0] * 6)
+    assert W["copies"]["2"]["sign_flip"]["m"] == 0
 
 
 def test_rr_view_restores_rr78_accounting():

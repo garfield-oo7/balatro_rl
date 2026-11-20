@@ -76,6 +76,7 @@ POOL_A, POOL_B = range(964_000, 965_250), range(966_000, 966_600)
 BLOCKS = {"A": POOL_A, "B": POOL_B}
 SMOKE = range(963_000, 963_020)
 SMOKE2 = range(976_200, 976_220)
+SMOKE1_SPLIT = (11, 9)          # smoke 1: 11 pairs against the Mac RR78 record, 9 against the Mac RR control
 EXPERIMENT = range(977_000, 980_000)
 EXIT_BLINDS, EXIT_ANTE, WIN_BLINDS = 23, 8, 24
 SKIP_TAG, SKIP_PER_COPY, SKIP2_TAG = "r28skip", 10, "r28skipB"
@@ -135,7 +136,9 @@ def games_of(jobs: list[tuple[str, dict]], arm: str) -> tuple[dict, list[str]]:
 
 
 def declared_streams(arm: str, flags: dict | None = None) -> tuple[str, ...]:
-    return c25.expected_streams(arm, flags or {})
+    """Every stream a job of `arm` carries: shop25_check's list plus `offers` (written by every run_job, a list even
+    without --offer-log), so each identity and no-step compare covers it."""
+    return (*c25.expected_streams(arm, flags or {}), "offers")
 
 
 def stream_failures(label: str, jobs: list[tuple[str, dict]]) -> list[str]:
@@ -413,7 +416,7 @@ def game_gates(gates: dict, game: dict, lab: str, k: int, d: int) -> None:
     """Exits, termination and accounting of one game (either arm): RR78's checks on `rr_view`, B1's own on the B1 arm."""
     view = rr_view(game)
     ex, acc = rc.game_failures({(k, d): view}, k, rc.TREAT, [d])     # round27_check's TREAT is RR78 (Antes 4-8)
-    gates["exits"] += ex
+    gates["exits"] += ex + boundary_failures(lab, game)
     gates["accounting"] += acc
     gates["termination"] += termination_failures(lab, game)
     try:
@@ -428,26 +431,58 @@ def game_gates(gates: dict, game: dict, lab: str, k: int, d: int) -> None:
 
 
 def termination_failures(lab: str, game: dict) -> list[str]:
-    """Gate 6 per game: blind counts reconcile with the row; a win clears blind 24 and is recorded at 24 blinds; no
-    truncation or dead end (each named)."""
+    """Gate 6 per game: blind counts reconcile with the row; a win clears blind 24 and is recorded at 24 blinds; the
+    game_end outcome, the run row and the blind rows agree (a win, or a loss on the last blind row); no truncation or
+    dead end from any of them (each named); an exit-23 game has its Ante 8 Boss row at blind 24 (index 24)."""
     bad = []
-    r = game["row"]
-    beaten = [b for b in game.get("blinds", []) if b.get("outcome") == "beaten"]
+    r, blinds = game["row"], game.get("blinds", [])
+    won = bool(int(r["won"]))
+    beaten = [b for b in blinds if b.get("outcome") == "beaten"]
     if len(beaten) != int(r["blinds"]):
         bad.append(f"{lab}: {len(beaten)} beaten blind rows, game row blinds {r['blinds']}")
-    if int(r["won"]):
-        b24 = [b for b in game.get("blinds", []) if int(b["blind_no"]) == WIN_BLINDS]
+    if won:
+        b24 = [b for b in blinds if int(b["blind_no"]) == WIN_BLINDS]
         if int(r["blinds"]) != WIN_BLINDS or len(b24) != 1 or b24[0].get("outcome") != "beaten":
             bad.append(f"{lab}: a win not recorded at 24 blinds with blind 24 beaten")
     elif int(r["blinds"]) >= WIN_BLINDS:
         bad.append(f"{lab}: 24 blinds without a win")
     if int(r.get("dead_end", 0)):
         bad.append(f"{lab}: dead end")
+    if odd := sorted({b.get("outcome") for b in blinds} - {"beaten", "lost"}):
+        bad.append(f"{lab}: blind rows ending {odd} (a dead end or truncation)")
+    last = blinds[-1].get("outcome") if blinds else None
+    if last != ("beaten" if won else "lost"):
+        bad.append(f"{lab}: the last blind row ends {last!r}, the run row says won {int(won)}")
     ends = game.get("game_end", [])
     if len(ends) != 1:
         bad.append(f"{lab}: {len(ends)} game_end rows")
     elif ends[0].get("outcome") == "truncated":
         bad.append(f"{lab}: truncated by a step cap")
+    elif ends[0].get("outcome") == "dead_end":
+        bad.append(f"{lab}: dead end (game_end)")
+    elif ends[0].get("outcome") != ("won" if won else "lost"):
+        bad.append(f"{lab}: game_end outcome {ends[0].get('outcome')!r}, the run row says won {int(won)}")
+    if exit23(game) is not None:
+        boss = [b for b in blinds if _i(b.get("ante")) == EXIT_ANTE and b.get("slot") == "Boss"]
+        if len(boss) != 1 or _i(boss[0].get("blind_index")) != WIN_BLINDS or _i(boss[0].get("blind_no")) != WIN_BLINDS:
+            bad.append(f"{lab}: an exit-23 game without one Ante 8 Boss row at blind 24 (index 24)")
+    return bad
+
+
+def boundary_failures(lab: str, game: dict) -> list[str]:
+    """Each RR firing's (and B1's) recorded blinds_done equals the beaten BlindRecorder rows that ended at or before
+    the firing's step (plan section 3: the trigger is read from these fields, so they are checked against the blind
+    record, not trusted)."""
+    ends = [_i(b.get("end_step")) for b in game.get("blinds", []) if b.get("outcome") == "beaten"]
+    heads = [("RR firing", f["head"]) for f in c25.parse_firings(game.get("rr_log", []))[0]]
+    heads += [("B1", game["b1_log"][0])] if game.get("b1_log") else []
+    bad = []
+    for what, hd in heads:
+        st, bd = _i(hd.get("step")), _i(hd.get("blinds_done"))
+        n = None if st is None else sum(1 for e in ends if e is not None and e <= st)
+        if n is None or bd != n:
+            bad.append(f"{lab}: {what} at step {hd.get('step')} (visit {hd.get('visit')}) records blinds_done "
+                       f"{hd.get('blinds_done')}, {n} blinds beaten by then")
     return bad
 
 
@@ -472,15 +507,97 @@ def parse_b1(rows: list[dict]) -> tuple[list[dict], list[dict], list[str]]:
     return evals, rr, bad
 
 
+FAIL_COUNTS = ("current_fail", "preflight_fail", "scorer_fail")
+
+
+def failed_of(e: dict) -> bool:
+    """An eval row's fail-closed bit, derived from its three failure counts (never the logged `failed` field)."""
+    return any((_i(e.get(c)) or 0) != 0 for c in FAIL_COUNTS)
+
+
+def count_failures(e: dict) -> list[str]:
+    """An eval row's failure and attempt counts are consistent: current_fail <= current_attempt <= 1; preflight ok +
+    fail = attempts; scorer failures + degenerate <= preflight ok; the logged `failed` is the derived bit."""
+    c = {x: _i(e.get(x)) for x in ("current_attempt", "current_fail", "preflight_attempts", "preflight_ok",
+                                   "preflight_fail", "scorer_fail", "degenerate", "failed")}
+    if any(v is None or v < 0 for v in c.values()):
+        return [f"counts unreadable or negative {c}"]
+    bad = []
+    if not (c["current_fail"] <= c["current_attempt"] <= 1 and
+            c["preflight_ok"] + c["preflight_fail"] == c["preflight_attempts"] and
+            c["scorer_fail"] + c["degenerate"] <= c["preflight_ok"]):
+        bad.append(f"failure counts disagree with their attempts {c}")
+    if bool(c["failed"]) != failed_of(e):
+        bad.append(f"logged failed {c['failed']}, the failure counts say {int(failed_of(e))}")
+    return bad
+
+
 def look_of(e: dict) -> rao.B1Look:
-    """The B1Look an eval row records (the stop decision's whole input)."""
-    return rao.B1Look(outcome=e.get("outcome"), failed=bool(_i(e.get("failed"), 1)), guard=bool(_i(e.get("guard"), 1)),
+    """The B1Look an eval row records (the stop decision's whole input), its failure bit derived from the counts."""
+    return rao.B1Look(outcome=e.get("outcome"), failed=failed_of(e), guard=bool(_i(e.get("guard"), 1)),
                       cash_joker=(_i(e.get("held_bull"), 0) + _i(e.get("held_bootstraps"), 0)) > 0,
                       scripted=_i(e.get("k"), 99), dollars=_i(e.get("dollars"), -1), price=_i(e.get("look_price"), 999),
                       legal=bool(_i(e.get("reroll_legal"), 0)))
 
 
 B1_BOUND = ("seed", "visit", "step", "blinds_done", "events_before", "hash_before", "rr_rerolls")
+
+
+def cut_of(f23: dict) -> tuple[int | None, int | None]:
+    """(step, event index) where B1 starts, derived from RR78's exit-23 firing: its entry plus its executed rerolls (a
+    trigger firing stopped on its floor, so it took no swap)."""
+    n = len(f23["rerolls"])
+    st, eb = _i(f23["head"].get("step")), _i(f23["head"].get("events_before"))
+    return (None if st is None else st + n), (None if eb is None else eb + n)
+
+
+def b1_event_failures(seg: list[dict], rr: list[dict], swaps: list[dict]) -> list[str]:
+    """B1's events against its log: each B1R reroll in the shop at Ante 8 at the row's price and dollars before; the
+    trade's sale of the evaluated joker at the look's dollars and its buy of the evaluated offer at its cost after the
+    sale credit."""
+    bad = []
+    for j, (e, x) in enumerate(zip(seg, rr)):
+        if (e.get("phase"), _i(e.get("ante")), _i(e.get("cost")), _i(e.get("dollars"))) != \
+                ("shop", EXIT_ANTE, _i(x.get("price")), _i(x.get("dollars_before"))):
+            bad.append(f"B1R event {j + 1} (phase {e.get('phase')}, ante {e.get('ante')}, cost {e.get('cost')}, "
+                       f"dollars {e.get('dollars')}) is not its reroll row's (price {x.get('price')}, dollars "
+                       f"{x.get('dollars_before')})")
+    if swaps:
+        sale, buy, x = seg[len(rr)], seg[len(rr) + 1], swaps[0]
+        d0, sv = _i(x.get("dollars")), _i(x.get("sale_credit"))
+        if (sale.get("phase"), _i(sale.get("ante")), sale.get("key"), _i(sale.get("dollars"))) != \
+                ("shop", EXIT_ANTE, x.get("sell_key"), d0):
+            bad.append(f"B1 sale event {sale} is not the evaluated sale of {x.get('sell_key')} at {d0}")
+        if (buy.get("phase"), _i(buy.get("ante")), buy.get("key"), _i(buy.get("cost")), _i(buy.get("dollars"))) != \
+                ("shop", EXIT_ANTE, x.get("buy_key"), _i(x.get("cost")), None if None in (d0, sv) else d0 + sv):
+            bad.append(f"B1 buy event {buy} is not the evaluated buy of {x.get('buy_key')} at cost {x.get('cost')} "
+                       f"after the sale credit")
+    return bad
+
+
+def retention_failures(swap: dict | None, b1_track: list[dict], rr_track: list[dict], entry: int | None,
+                       sale_step: int | None) -> list[str]:
+    """B1's retention rows against its trade: the b1_track row names the sold and bought jokers of the evaluated pair
+    (step B1's entry); an RR acquisition of the sold joker still open at the sale closes with removed_by B1 at the
+    sale's step; no other rr_track row is closed by B1."""
+    bad = []
+    sid = None if swap is None else _i(swap.get("sell_sid"))
+    if swap is not None and len(b1_track) == 1:
+        t = b1_track[0]
+        got = (_i(t.get("sold_sid")), _i(t.get("bought_sid")), t.get("sold_key"), t.get("bought_key"), _i(t.get("step")))
+        want = (sid, _i(swap.get("buy_sid")), swap.get("sell_key"), swap.get("buy_key"), entry)
+        if got != want:
+            bad.append(f"b1_track row (sold sid, bought sid, keys, step) {got}, the trade {want}")
+    for t in rr_track:
+        by, rs_ = t.get("removed_by") or "", _i(t.get("removed_step"))
+        mine = sid is not None and _i(t.get("bought_sid")) == sid
+        if by == rao.B1_LABEL and not (mine and rs_ == sale_step):
+            bad.append(f"rr_track row {t.get('swap_no')} closed by B1 at step {t.get('removed_step')}, not B1's sale of "
+                       f"sid {sid} at step {sale_step}")
+        elif mine and by != rao.B1_LABEL and not (by and rs_ is not None and sale_step is not None and rs_ < sale_step):
+            bad.append(f"rr_track row {t.get('swap_no')} (sid {sid}) open at B1's sale but not closed removed_by B1 "
+                       f"(removed_by {by!r} at {t.get('removed_step')})")
+    return bad
 
 
 def b1_failures(lab: str, game: dict) -> tuple[list[str], list[str]]:
@@ -517,12 +634,16 @@ def b1_failures(lab: str, game: dict) -> tuple[list[str], list[str]]:
     n_rr = len(f23["rerolls"])
     if _i(head.get("rr_rerolls")) != n_rr or _i(head.get("k")) != n_rr:
         ex.append(f"{lab}: B1's first look k {head.get('k')} / rr_rerolls {head.get('rr_rerolls')}, RR78 rerolled {n_rr}")
+    cut_step, cut_ev = cut_of(f23)
+    if _i(head.get("step")) != cut_step:
+        ex.append(f"{lab}: B1 at step {head.get('step')}, RR78's exit-23 firing entry + its rerolls is {cut_step}")
     if _i(head.get("visit")) != _i(f23["head"].get("visit")):
         ex.append(f"{lab}: B1 at visit {head.get('visit')}, RR78's exit-23 firing at {f23['head'].get('visit')}")
     stop = head.get("firing_stop")
     if stop not in rao.B1_STOPS:
         ex.append(f"{lab}: unknown B1 stop {stop!r}")
     for j, e in enumerate(evals):
+        ex += [f"{lab}: look {j + 1}: {x}" for x in count_failures(e)]
         got = rao.b1_stop(look_of(e))
         want = "" if j + 1 < len(evals) else stop
         if got != want:
@@ -544,12 +665,13 @@ def b1_failures(lab: str, game: dict) -> tuple[list[str], list[str]]:
         if _num(evals[j + 1].get("dollars")) != a_:
             acc.append(f"{lab}: the look after B1 reroll {j + 1} does not start at its dollars_after")
     for e in swaps:
-        sv, cost, a_ = _i(e.get("sell_value")), _i(e.get("cost")), _i(e.get("a"))
+        sv, cost, a_, d0 = _i(e.get("sell_value")), _i(e.get("cost")), _i(e.get("a")), _i(e.get("dollars"))
         if not (e.get("sale_hash") and e.get("buy_hash")) or _i(e.get("sale_credit")) != sv or \
                 _i(e.get("buy_price_live")) != cost or _i(e.get("dollars_after_trade")) != a_ or a_ is None or a_ < 0 or \
-                a_ != _i(e.get("dollars"), 0) + (sv or 0) - (cost or 0) or _num(e.get("r")) is None or \
+                None in (sv, cost, d0) or d0 < 0 or d0 + sv < 0 or a_ != d0 + sv - cost or _num(e.get("r")) is None or \
                 float(e["r"]) < rao.CONFIG.margin or (_num(e.get("lb")) or 0) <= 0:
-            acc.append(f"{lab}: B1 trade fails a live check or R's pass test at reserve 0 (look k {e.get('k')})")
+            acc.append(f"{lab}: B1 trade fails a live check (raw cash before and after the sale, final cash) or R's pass "
+                       f"test at reserve 0 (look k {e.get('k')})")
     if n_rr + len(rr) > rao.B1_CONFIG.max_scripted or (f23["head"].get("firing_swap_k") not in (-1, "-1") and swaps):
         acc.append(f"{lab}: scripted rerolls {n_rr} + {len(rr)} at exit 23, or two trades")
     # events: B1's steps right after RR78's at exit 23, before the exit
@@ -559,8 +681,10 @@ def b1_failures(lab: str, game: dict) -> tuple[list[str], list[str]]:
     got = [(e.get("action"), e.get("rule")) for e in ev[eb:eb + len(want)]]
     rr_eb = _i(f23["head"].get("events_before"), -1)
     rr_n = len(f23["rerolls"])
-    if eb < 0 or eb != rr_eb + rr_n or got != want:
+    if eb < 0 or eb != cut_ev or got != want:
         ex.append(f"{lab}: B1 events {got} at {eb} (RR78's firing at {rr_eb} with {rr_n} steps), expected {want}")
+    else:
+        ex += [f"{lab}: {x}" for x in b1_event_failures(ev[eb:eb + len(want)], rr, swaps)]
     nxt = ev[eb + len(want)] if 0 <= eb + len(want) < len(ev) else {}
     if want and not (nxt.get("action") == "NextRound" and nxt.get("rule") == "" and nxt.get("phase") == "shop"):
         ex.append(f"{lab}: B1's steps are not followed by the agent's exit")
@@ -582,6 +706,8 @@ def b1_failures(lab: str, game: dict) -> tuple[list[str], list[str]]:
     tr = game.get("b1_track", [])
     if len(tr) != len(swaps) or any(_i(t.get("k")) != swap_k for t in tr):
         acc.append(f"{lab}: {len(tr)} b1_track rows for {len(swaps)} B1 trades")
+    acc += [f"{lab}: {x}" for x in retention_failures(swaps[0] if swaps else None, tr, game.get("rr_track", []),
+                                                         cut_step, cut_step + len(rr))]
     if not (int(r["engine_steps"]) == int(r["steps"]) == int(r["agent_steps"]) + int(r["rule_swaps"]) +
             int(r["rr_steps"]) + q("steps")):
         acc.append(f"{lab}: steps {r['steps']} engine {r['engine_steps']} != agent {r['agent_steps']} + AO "
@@ -632,11 +758,16 @@ def pair_failures(lab: str, c: dict, t: dict) -> tuple[list[str], list[str], lis
         pf += c25.compare_games(f"{lab} (no B1 step)", b1_free(c), b1_free(t), declared_streams(CTRL, flags))
     else:
         head = (t.get("b1_log") or [{}])[0]
-        cut, cut_step = _i(head.get("events_before"), -1), _i(head.get("step"), -1)
+        f23 = exit23(c)
+        cut_step, cut = cut_of(f23) if f23 is not None else (None, None)   # from the control's RR78 firing, never b1_log
         ec, et = c.get("events", []), t.get("events", [])
         first = next((i for i, e in enumerate(et) if e.get("rule") in B1_LABELS), None)
+        if cut is None or cut_step is None or (_i(head.get("events_before")), _i(head.get("step"))) != (cut, cut_step):
+            pf.append(f"{lab}: B1 at event {head.get('events_before')} step {head.get('step')}, the control's exit-23 "
+                      f"firing gives {cut} / {cut_step}")
+            cut, cut_step = -1, -1
         if cut < 0 or first != cut or len(ec) < cut:
-            pf.append(f"{lab}: first B1 event {first}, b1_log events_before {cut}, control events {len(ec)}")
+            pf.append(f"{lab}: first B1 event {first}, the derived cut {cut}, control events {len(ec)}")
         elif canonical(strip_timing(ec[:cut])) != canonical(strip_timing(et[:cut])):
             pf.append(f"{lab}: events differ before the first B1 event")
         hc = [x for x in c.get("hand_events", []) if not (_i(x.get("ante")) == EXIT_ANTE and x.get("boss"))]
@@ -663,6 +794,8 @@ def pair_failures(lab: str, c: dict, t: dict) -> tuple[list[str], list[str], lis
 
 
 def pair_gates(gates: dict, ctrl: dict, treat: dict, keys) -> None:
+    if gates["streams"]:                              # stream presence before any content compare
+        return
     for k, d in sorted(keys):
         c, t, lab = ctrl.get((k, d)), treat.get((k, d)), f"copy {k} deal {d}"
         if c is None or t is None:
@@ -696,18 +829,26 @@ def cmd_smoke1(a) -> int:
     pairs equal the Mac record, the other 9 the archived Mac LH2RRAOa4 smoke control on every gameplay stream."""
     archive = Path(a.archive).expanduser()
     th: dict = {}
-    mac78, d1 = games_of(load_pinned(a.pins, archive, (SMOKE_TREATMENT,), th), CTRL)
-    macrr, d2 = rc.games_of(load_pinned(a.pins, archive, (SMOKE_CONTROL,)), rc.CTRL)
+    j78 = load_pinned(a.pins, archive, (SMOKE_TREATMENT,), th)
+    jrr = load_pinned(a.pins, archive, (SMOKE_CONTROL,), th)
+    mac78, d1 = games_of(j78, CTRL)
+    macrr, d2 = rc.games_of(jrr, rc.CTRL)
     gates = new_gates()
     gates["complete"] += d1 + d2
+    gates["streams"] += stream_failures("Mac RR78 record", j78) + stream_failures("Mac RR control", jrr)
     gates["pins"] += [f"Mac record: {x}" for x in pin_failures(mac78, "mac", th.get)]
+    gates["pins"] += [f"Mac RR control: {x}" for x in rc.pin_failures(macrr, rc.CTRL, lambda f: "mac", th.get)]
     run = [read_out(a.run)]
     want = {(1, d) for d in SMOKE}
     lin = arm_checks(run, CTRL, want, a.build_head, "smoke", a.platform, gates)
     gates["complete"] += set_failures("Mac smoke control", want, set(macrr))
     eleven = set(mac78) & want
-    gates["identity"] += identity_failures(mac78, lin, eleven)
-    gates["identity"] += identity_failures(macrr, lin, want - eleven)
+    if (len(eleven), len(want - eleven)) != SMOKE1_SPLIT or set(mac78) - want:
+        gates["complete"].append(f"the Mac smoke record splits {len(eleven)} / {len(want - eleven)} (games outside "
+                                 f"s1 {SMOKE.start}-{SMOKE[-1]}: {len(set(mac78) - want)}), not {SMOKE1_SPLIT}")
+    if not gates["streams"]:                          # stream presence before any content compare
+        gates["identity"] += identity_failures(mac78, lin, eleven)
+        gates["identity"] += identity_failures(macrr, lin, want - eleven)
     st = status_of(gates)
     doc = {"tool": "round28_check smoke1", "status": st, "gates": {g: not v for g, v in gates.items()},
            "gate_failures": gates, "pairs_vs_rr78_record": len(eleven), "pairs_vs_rr_control": len(want - eleven),
@@ -759,8 +900,10 @@ def stage1_inputs(a) -> tuple[dict, dict[int, list[int]], str, dict]:
     list."""
     gates = new_gates()
     th: dict = {}
-    mac, dup = mac_record(a.pins, Path(a.archive).expanduser(), th)
+    jobs = load_pinned(a.pins, Path(a.archive).expanduser(), RAW_OUTS, th)
+    mac, dup = games_of(jobs, CTRL)
     gates["complete"] += dup
+    gates["streams"] += stream_failures("Mac record", [(f, j) for f, j in jobs if j.get("arm") == CTRL])
     gates["pins"] += [f"Mac record: {x}" for x in pin_failures(mac, "mac", th.get)]   # each platform's wheel apart
     lists, parts = stage1_lists(mac)
     gates["complete"] += set_failures("pool vs the facts TSVs", tsv_pairs(), parts["pool"])
@@ -777,7 +920,8 @@ def cmd_identity_1a(a) -> int:
     outs = outs_of(a.rerun)
     gates["complete"] += list_file_failures(outs, sha, "Stage 1 list")
     rerun = arm_checks(outs, CTRL, keyset(lists), a.build_head, "stage1", a.platform, gates)
-    gates["identity"] += identity_failures(mac, rerun, keyset(lists))
+    if not gates["streams"]:                          # stream presence before any content compare
+        gates["identity"] += identity_failures(mac, rerun, keyset(lists))
     st = status_of(gates)
     doc = {"tool": "round28_check identity-1a", "status": st, "gates": {g: not v for g, v in gates.items()},
            "gate_failures": gates, "pairs": len(keyset(lists)), "list_sha256": sha,
@@ -844,6 +988,10 @@ def sign_flip(net) -> dict:
             "draws": FLIP_DRAWS, "rng": f"default_rng({FLIP_SEED}).random((draws, m)) < 0.5"}
 
 
+def flip_text(f: dict) -> str:
+    return f"p {f['p']:.4g} (S {f['S']}, m {f['m']}, {'exact' if f['exact'] else 'Monte Carlo'})"
+
+
 def boss_of(game: dict) -> str:
     b = [x for x in game.get("blinds", []) if _i(x.get("ante")) == EXIT_ANTE and x.get("slot") == "Boss"]
     return b[0].get("blind_key", "") if b else ""
@@ -884,9 +1032,10 @@ def win_measures(ctrl: dict, treat: dict, copies, blocks: dict) -> dict:
         vb, nb = deal_values(diff, copies, list(rng))
         out["blocks"][b] = {**interval(vb), "sign_flip": sign_flip(nb),
                             "flips": flips(diff, [x for x in diff if x[1] in rng])}
-    for k in copies:
-        vk = np.array([diff.get((k, d), 0) for d in all_deals], dtype=float)
-        out["copies"][str(k)] = {**interval(vk), "flips": flips(diff, [x for x in diff if x[0] == k])}
+    for k in copies:                                  # per copy: its zero-filled integer differences by deal
+        nk = np.array([diff.get((k, d), 0) for d in all_deals], dtype=int)
+        out["copies"][str(k)] = {**interval(nk.astype(float)), "sign_flip": sign_flip(nk),
+                                 "flips": flips(diff, [x for x in diff if x[0] == k])}
     kinds = collections.defaultdict(list)
     bosses = collections.defaultdict(list)
     for key, t in treat.items():
@@ -978,7 +1127,8 @@ def cmd_stage1(a) -> int:
     b1 = arm_checks(bouts, TREAT, want, a.build_head, "stage1", a.platform, gates)
     if len({canonical(o["manifest"].get("deps")) for o in routs + bouts}) > 1:
         gates["pins"].append("rerun and B1 outs carry different dependency sets")
-    gates["identity"] += identity_failures(mac, rerun, want)
+    if not gates["streams"]:                          # stream presence before any content compare
+        gates["identity"] += identity_failures(mac, rerun, want)
     pool = stage1_lists(mac)[1]["pool"]
     for key in sorted(want & set(rerun)):
         if (key in pool) != is_trigger(rerun[key]):
@@ -1018,7 +1168,10 @@ def cmd_stage1(a) -> int:
               f"{P['sign_flip']['m']}, {'exact' if P['sign_flip']['exact'] else 'Monte Carlo'})",
               "per block " + ", ".join(f"{b}: {x['P']:+.5f} [{x['lower']:+.5f}, {x['upper']:+.5f}] flips {x['flips']}"
                                       for b, x in W["blocks"].items()),
-              "per copy " + ", ".join(f"{k}: {x['P']:+.5f} flips {x['flips']}" for k, x in W["copies"].items()),
+              "per block sign-flip " + ", ".join(f"{b}: {flip_text(x['sign_flip'])}" for b, x in W["blocks"].items()),
+              "per copy " + ", ".join(f"{k}: {x['P']:+.5f} [{x['lower']:+.5f}, {x['upper']:+.5f}] non-zero deals "
+                                      f"{x['nonzero_deals']} sign-flip {flip_text(x['sign_flip'])} flips {x['flips']}"
+                                      for k, x in W["copies"].items()),
               f"net flips {W['flips']}; by kind {W['by_kind']}",
               f"B1 trades {M['trades']} {M['trades_per_copy']}; stops {M['stops']}; scorer failures "
               f"{M['scorer_failure']['failures']} / {M['scorer_failure']['attempts']}",
