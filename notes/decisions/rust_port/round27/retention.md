@@ -37,8 +37,9 @@ cancelled the Linux-Mac comparison at 14:32 SGT 20 Nov; the Mac half never ran. 
 **Not compressed.** `scripts/finalize_panel.py` needs a range (`seed_offset`); the list runs (`B*_treatment`,
 `smoke_treatment`, `stageA_treatment`, `stageA_rerun`) have none and stay as written. The range runs
 `B*_control` and `out/identity_linux` were also left uncompressed: the `B*_control` bytes are the ones the
-`xfer_B*.sha256` lists and the readout name, and finalizing deletes the uncompressed file, which this step did not
-do. The two panels and `smoke_control` were finalized on the Mac before transfer. Compressing the rest would save
+`xfer_B*.sha256` lists name, and finalizing deletes the uncompressed file, which this step did not do. Finalizing
+later also changes bytes listed in `archive/round27/sha256.txt` (and, for `identity_linux`, the Mac backup's list), so
+those lists would need rewriting. The two panels and `smoke_control` were finalized on the Mac before transfer. Compressing the rest would save
 about 1.1 GB on each machine (estimate: 1.15 GB of uncompressed JSON at the 30-45x ratio finalize_panel.py states); it needs a list-run finalizer and the owner's approval.
 
 The committed records (`round27/stageB/chunks.tsv`, the campaign log, `handoff.md`, entry 66, the result reviews) name the files at
