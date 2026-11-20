@@ -364,9 +364,12 @@ def test_b1_close_of_an_rr_buy_and_b1_track():
     f.swap = rao.Firing(outcome="swap", choice={"sell_sid": 50, "buy_sid": 60, "sell_key": "j_mime", "buy_key": "j_wee",
                                                  "cost": 6, "sell_value": 2, "a": 3, "r": 0.3, "lb": 2.0},
                         row={"seed": 7, "ante": 8, "visit": 20, "step": 600, "dollars": 7})
+    f.rerolls = [{}, {}]                                          # B1 rerolled twice before the trade
     b1.swapped_b1(f, 23, rr)
-    assert rr.track[0]["removed_by"] == "B1" and rr.track[0]["removed_step"] == 600 and not rr._open   # noqa: SLF001
+    assert rr.track[0]["removed_by"] == "B1" and not rr._open   # noqa: SLF001
+    assert rr.track[0]["removed_step"] == 602                    # the sale's own step: entry 600 + 2 B1 rerolls
     assert b1.track[0]["k"] == 4 and b1.track[0]["bought_key"] == "j_wee" and b1.track[0]["blinds_done"] == 23
+    assert b1.track[0]["step"] == 600                            # b1_track step: B1's firing entry (RR's convention)
     assert set(b1.track[0]) == set(rao.B1_TRACK_COLUMNS)
 
 

@@ -1876,10 +1876,12 @@ class B1Tracker(Tracker):
         self.log += [{k: r.get(k, "") for k in B1_LOG_COLUMNS} for r in f.rows]
 
     def swapped_b1(self, f: B1Firing, blinds_done: int, rr: RRTracker) -> None:
-        """After an executed B1 swap: an RR-bought joker sold by B1 closes its rr_track row (removed_by B1); B1's buy is
-        followed from here (b1_track, with the look's k)."""
+        """After an executed B1 swap: an RR-bought joker sold by B1 closes its rr_track row (removed_by B1) at the sale's
+        own step, B1's firing entry plus its rerolls; B1's buy is followed from here (b1_track, with the look's k). The
+        b1_track row's `step` is B1's firing entry, as an rr_track row's `step` is its RR firing's entry."""
         p, row = f.swap.choice, f.swap.row
-        rr._remove(p["sell_sid"], B1_LABEL, PHASE, row["visit"], row["step"], blinds_done)   # noqa: SLF001
+        sale_step = int(row["step"]) + len(f.rerolls)
+        rr._remove(p["sell_sid"], B1_LABEL, PHASE, row["visit"], sale_step, blinds_done)   # noqa: SLF001
         self.swapped(f.swap, blinds_done)
         self.track[-1]["k"] = f.swap_k
 
