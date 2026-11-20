@@ -1192,13 +1192,15 @@ def refuse_existing(*names: str) -> None:
         raise Refused(f"{done} exist: an official readout is written once")
 
 
-def create_once(name: str, doc: dict) -> Path:
-    """An official readout at its fixed destination, created exclusively."""
-    p = official(name)
-    p.parent.mkdir(parents=True, exist_ok=True)
-    with open(p, "x") as f:
-        f.write(s10.text_json(doc))
-    return p
+def create_once(*named: tuple[str, dict]) -> list[Path]:
+    """Official readouts at their fixed destinations, each created exclusively; every document is serialized before
+    the first file is created."""
+    texts = [(official(n), s10.text_json(doc)) for n, doc in named]
+    for p, text in texts:
+        p.parent.mkdir(parents=True, exist_ok=True)
+        with open(p, "x") as f:
+            f.write(text)
+    return [p for p, _ in texts]
 
 
 def write_diagnosis(tool: str, doc: dict) -> Path:
@@ -1281,8 +1283,7 @@ def cmd_stage1(a) -> int:
                          "(trigger + illegal + 10% of other exit-23 firings) adds about 5% of control pairs to B1 jobs",
            "linux_seconds_per_game": secs, "readout_inputs": R["inputs"], "list_sha256": sha}
     R.update(measures={"wins": W, "mechanism": M}, sizing=rec, go=G)
-    sp = create_once(SIZING_RECORD, rec)
-    rp = create_once(STAGE1_READOUT, R)
+    sp, rp = create_once((SIZING_RECORD, rec), (STAGE1_READOUT, R))
     P = W["P"]
     lines += [f"P1 {P['P']:+.5f} [{P['lower']:+.5f}, {P['upper']:+.5f}] over {P['n']} deals; non-zero deals "
               f"{P['nonzero_deals']}; sign-flip p {P['sign_flip']['p']:.4g} (S {P['sign_flip']['S']}, m "
@@ -1479,7 +1480,7 @@ def cmd_stage2(a) -> int:
     P, flip = W["P"], W["P"]["sign_flip"]
     route = route_of(True, M["scorer_failure"], P, flip, M["trades_per_copy"])
     R.update(measures={"wins": W, "mechanism": M}, route=route)
-    rp = create_once(STAGE2_READOUT, R)
+    (rp,) = create_once((STAGE2_READOUT, R))
     fr = M["scorer_failure"]
     print("\n".join(lines + [f"P2 {P['P']:+.5f} [{P['lower']:+.5f}, {P['upper']:+.5f}] over {P['n']} deals; non-zero "
                              f"deals {P['nonzero_deals']}; sign-flip p {flip['p']:.4g} (S {flip['S']}, sum {flip['sum']},"

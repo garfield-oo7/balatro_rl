@@ -283,7 +283,7 @@ def test_fire_b1_trades_a_reserve_pair(monkeypatch):
     assert row["firing_stop"] == "b1_swap" and row["events_before"] == 40 and row["rr_rerolls"] == 0
     assert int(g.to_dict()["game"]["dollars"]) == row["a"]
     assert set(rao.B1_LOG_COLUMNS) == set(row)
-    assert r28.rao.b1_stop(r28.look_of(row)) == "b1_swap"
+    assert r28.rao.b1_stop(r28.look_of(row)) == "b1_swap" and r28.count_failures(row) == []
 
 
 def test_fire_b1_fail_closed_with_a_passing_pair(monkeypatch):
@@ -302,6 +302,7 @@ def test_fire_b1_fail_closed_with_a_passing_pair(monkeypatch):
     (row,) = f.rows
     assert row["outcome"] == "swap" and row["passing"] > 0 and row["preflight_fail"] > 0
     assert f.stop == "b1_failure" and f.steps == 0 and steps == [] and g.state_hash() == h0 and row["failed"] == 1
+    assert r28.count_failures(row) == [] and r28.rao.b1_stop(r28.look_of(row)) == "b1_failure"
 
 
 def test_fire_b1_rerolls_to_the_scripted_cap(monkeypatch):
@@ -316,6 +317,7 @@ def test_fire_b1_rerolls_to_the_scripted_cap(monkeypatch):
         assert r["floor"] == 0 and r["price"] == r["dollars_before"] - r["dollars_after"] and r["dollars_after"] >= 0
     assert f.spend == sum(r["price"] for r in f.rerolls) and env._inner._max_steps == 602
     assert all(r["firing_stop"] == "cap5" and r["firing_rerolls"] == 2 for r in f.rows)
+    assert all(r28.count_failures(r) == [] for r in f.rows if r["kind"] == "eval")
 
 
 def test_fire_b1_floor0_on_raw_dollars(monkeypatch):
@@ -919,6 +921,36 @@ def test_stage1_official_destinations(monkeypatch, tmp_path):
     assert r28.main(argv) == 2
 
 
+def test_stage1_pass_path_writes_both_once(monkeypatch, tmp_path, capsys):
+    """Sol code review MUST-FIX 7 and SHOULD-FIX 1 on the Stage 1 PASS path (inputs stubbed, every gate passing): the
+    readout and the sizing record are created at their fixed destinations, the readout prints each copy's sign-flip
+    test and holds it, and a second run refuses."""
+    monkeypatch.setattr(r28, "OFFICIAL_DIR", tmp_path / "out")
+    pairs = [(k, d) for k in (1, 2, 3) for d in (964000, 964001, 966000)]
+    lists = {k: [d for kk, d in pairs if kk == k] for k in (1, 2, 3)}
+    ev_ = {"kind": "eval", "current_attempt": 1, "preflight_attempts": 1, "current_fail": 0, "preflight_fail": 0,
+           "scorer_fail": 0}
+    rerun = {x: {"row": {"won": 0}, "blinds": [], "seconds_per_game": 300.0} for x in pairs}
+    b1 = {x: {"row": {"won": int(x[0] == 1), "b1_swaps": 0}, "b1_log": [{**ev_, "firing_stop": "floor0"}],
+              "blinds": [], "seconds_per_game": 310.0} for x in pairs}
+    monkeypatch.setattr(r28, "stage1_inputs", lambda a: ({}, lists, "l" * 64, r28.new_gates()))
+    monkeypatch.setattr(r28, "outs_of", lambda paths: [])
+    monkeypatch.setattr(r28, "arm_checks", lambda outs, arm, want, *a: rerun if arm == CTRL else b1)
+    monkeypatch.setattr(r28, "stage1_lists", lambda mac: (lists, {"pool": set(pairs)}))
+    monkeypatch.setattr(r28, "is_trigger", lambda g: True)
+    monkeypatch.setattr(r28, "identity_failures", lambda *a: [])
+    monkeypatch.setattr(r28, "pair_gates", lambda *a: None)
+    monkeypatch.setattr(r28, "sha256_file", lambda p: "0" * 64)
+    argv = ["stage1", "--pins", "p", "--list", "l", "--rerun", "r", "--b1", "b", "--build-head", "a" * 40]
+    assert r28.main(argv) == 0
+    out = capsys.readouterr().out
+    assert "per copy 1:" in out and "sign-flip p" in out
+    R = json.loads(r28.official(r28.STAGE1_READOUT).read_text())
+    sz = json.loads(r28.official(r28.SIZING_RECORD).read_text())
+    assert R["measures"]["wins"]["copies"]["1"]["sign_flip"]["m"] == 3 and sz["tool"] == r28.SIZING_TOOL
+    assert r28.main(argv) == 2
+
+
 def rrlog(stop, blinds=23, ante=8, rerolls=0, eb=10, visit=20):
     head = {"kind": "eval", "k": 0, "seed": 1, "ante": ante, "visit": visit, "step": 200, "blinds_done": blinds,
             "events_before": eb, "hash_before": "h", "outcome": "no_pass", "firing_stop": stop,
@@ -1040,37 +1072,58 @@ def b1_swap_game(rr_sold=True):
     return g
 
 
-def test_b1_validity_from_the_evidence():
-    """Sol code review MUST-FIX 6: B1's validity comes from the counts, the RR78 firing and the retention rows, not
-    from the log's own `failed` bit, its stated cut step or a row count."""
-    g = b1_game()
-    g["b1_log"][0]["scorer_fail"] = 1                        # a failed look (failed=0 logged) followed by a reroll
-    assert r28.b1_failures("x", g)[0]
-    g = b1_game()
+def _m_scorer(g):
+    g["b1_log"][0]["scorer_fail"] = 1                        # a failed look (failed=0 logged) followed by a reroll,
+    g["row"]["b1_scorer_fail"] = 1                           # with matching counters (Sol's probe)
+
+
+def _m_counts(g):
     g["b1_log"][0].update(preflight_attempts=1, preflight_ok=0, preflight_fail=0)   # counts that do not add up
-    assert r28.b1_failures("x", g)[0]
-    g = b1_game()
+    g["row"]["b1_preflight_attempts"] = 1
+
+
+def _m_step(g):
     for r in g["b1_log"]:
         r["step"] = -1                                       # a self-reported cut off RR78's firing entry + rerolls
-    assert r28.b1_failures("x", g)[0]
-    g = b1_game()
+
+
+def _m_price(g):
     g["events"][-2]["cost"] = 5                              # the B1R event's price is not the reroll row's
-    assert r28.b1_failures("x", g)[0]
-    g = b1_game()
+
+
+def _m_ante(g):
     g["events"][-2]["ante"] = 7
-    assert r28.b1_failures("x", g)[0]
-    assert r28.b1_failures("x", b1_swap_game()) == ([], [])
-    assert r28.b1_failures("x", b1_swap_game(rr_sold=False))[1]           # the sold RR buy left open
-    g = b1_swap_game()
-    g["rr_track"][0]["removed_by"] = "destroyed"                          # mislabelled close
-    assert r28.b1_failures("x", g)[1]
-    g = b1_swap_game()
+
+
+def _m_open(g):
+    g["rr_track"][0].update(removed_by="", removed_step="")  # the sold RR buy left open
+
+
+def _m_label(g):
+    g["rr_track"][0]["removed_by"] = "destroyed"             # mislabelled close
+
+
+def _m_bought(g):
     g["b1_track"][0]["bought_sid"] = 61
-    assert r28.b1_failures("x", g)[1]
-    g = b1_swap_game()
+
+
+def _m_cash(g):
     g["b1_log"][0].update(dollars=-2, sell_value=3, sale_credit=3, cost=1, buy_price_live=1, a=0, dollars_after_trade=0)
-    g["events"][-3]["dollars"], g["events"][-2].update(cost=1, dollars=1)
-    assert r28.b1_failures("x", g)[1]                        # raw cash below 0 before the sale
+    g["events"][-3]["dollars"] = -2
+    g["events"][-2].update(cost=1, dollars=1)                # raw cash below 0 before the sale
+
+
+@pytest.mark.parametrize("mutate,swap", [(_m_scorer, False), (_m_counts, False), (_m_step, False), (_m_price, False),
+                                         (_m_ante, False), (_m_open, True), (_m_label, True), (_m_bought, True),
+                                         (_m_cash, True)])
+def test_b1_validity_from_the_evidence(mutate, swap):
+    """Sol code review MUST-FIX 6: B1's validity comes from the counts, the RR78 firing, the events and the retention
+    rows, not from the log's own `failed` bit, its stated cut step or a row count: each mutation fails."""
+    g = b1_swap_game() if swap else b1_game()
+    assert r28.b1_failures("x", g) == ([], [])
+    mutate(g)
+    ex, acc = r28.b1_failures("x", g)
+    assert ex or acc
 
 
 def test_b1_checks_pass_on_the_fixture_path(monkeypatch):
@@ -1331,8 +1384,8 @@ def _play(model, flags, arm, deal):
     row = rss.play_seed(env, model, rss.ShopController(arm, agent=AGENT), deal, ev_)
     import rust_shop_panel as rsp
     streams = {k: row.pop(k, []) for k in rsp.arm_streams(arm, flags) if k not in rsp.RECORDER_STREAMS}   # run_job's
-    return {"row": row, "events": ev_, "hand_events": env.events, **rec.streams(), **streams,
-            "identity": {"flags": flags}, "arm": arm}
+    return {"row": row, "events": ev_, "hand_events": env.events, "offers": [], **rec.streams(), **streams,
+            "identity": {"flags": flags}, "arm": arm}                 # offers: run_job's list without --offer-log
 
 
 @smoke2
