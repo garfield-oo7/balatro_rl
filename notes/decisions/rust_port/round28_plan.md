@@ -1,4 +1,4 @@
-# Round 28 plan: B1, a $0 floor and $0 trade reserve where RR78 stops on its cash floor at the last shop before the Ante 8 Boss (fixed shop13c finals, obs v2, no training) — DRAFT 21 Nov 2026
+# Round 28 plan: B1, a $0 floor and $0 trade reserve where RR78 stops on its cash floor at the last shop before the Ante 8 Boss (fixed shop13c finals, obs v2, no training) — DRAFT r2, 21 Nov 2026
 
 Round 28 (council PASS r2, 21 Nov 2026: `advisor/next_after_round27_{sol,opus}_r{1,2}.md`). Facts:
 `round28/facts/code_facts.md` (code and engine) and `round28/facts/data_facts.md` (recorded Round 27 games, sizing,
@@ -10,209 +10,292 @@ xhigh, priority) + Opus (claude-opus-5-5, high); passes when both AGREE with no 
 3 rounds without agreement the more conservative option is taken and logged (AGENTS.md, Autonomy). Nothing is trained,
 so nothing can enter a reward.
 
-## 0. Questions this plan settles (for the council)
-Each is settled in the section named; the council may change any of them before the freeze.
-- **Q1 Pilot pool (section 4):** all 353 recorded exit-23 floor stops (Round 27 Stage B 113 on 966000-966599 + Stage A
-  240 on 964000-965249), fixed now, before any game. Not 113 first and 240 later.
-- **Q2 May the held-out block carry an adoption decision (section 6)?** Recommended: yes, under a stricter rule than a
-  fresh test, because B1 has no parameter fitted to any deal and the Stage A block was not used to choose it.
-- **Q3 B1's free choices (section 3):** looks before money for buys (reroll whenever cash covers the price), explicit $0
-  floor for both rerolls and trades, the same estimator seeds at every look.
-- **Q4 Go rule and budget for a fresh stage (section 7):** go only if pooled net flips >= 9 over the 5,550 games of the
-  two blocks (+0.16 points), at least 15 executed B1 trades, and the sized N <= 2,000 deals (about 17-21
-  Mac hours).
-- **Q5 What a pilot-only ending means (section 8):** the wording, the baseline, and whether Round 29 is LHF without a new
-  design council (Opus r2 term 3).
+**Changes from r1** (council r1: `advisor/round28_plan_{sol,opus}_r1.md`, both DISAGREE):
+- Q2 settled the conservative way (Sol B1; Opus had agreed to the r1 rule): **both spent blocks are descriptive; only a
+  fresh Stage 2 HELPS adopts B1.** Section 6 of r1 (adoption on the held-out block) is removed. Consequence stated in
+  section 7: a positive ending now needs Stage 2, which the go rule opens only for a low-variance, one-sided pilot.
+- B1's failure precedence (fail-closed before any mutation), live cash checks, gate order `floor0` before `illegal`
+  (Sol B2, Opus SF12).
+- Execution order and the identity gate made executable: an RR78-only Linux smoke compared with the Mac smoke record
+  first, skip-check pairs rerun in Stage 1a, stream presence, named exclusions, a pre-declared mismatch response (Sol B3,
+  Opus SF1-3).
+- A frozen deal-permission table and a fully specified Stage 2 (lists, per-chunk skip rule, readout, routes, exact
+  sign-flip safeguard) (Sol B4, Opus B1).
+- Should-fix items: retention of an RR buy that B1 sells, scorer-failure ceiling, trades per copy, net-flip floor 10,
+  applied sizing, disclosures of the blocks' earlier uses, Round 29 in every ending, build guards.
+
+## 0. Questions this plan settles
+- **Q1 Pilot pool (section 4):** all 353 recorded exit-23 floor stops (Stage B 113 on 966000-966599 + Stage A 240 on
+  964000-965249), fixed now. Both seats agreed in r1.
+- **Q2 Adoption:** only through a fresh Stage 2 HELPS (section 7). Both pilot blocks are descriptive.
+- **Q3 B1's free choices (section 3):** looks before money for buys, a hard $0 floor on raw cash for rerolls and trades,
+  the same estimator seeds at every look of a visit. Both seats agreed in r1, with the precedence fixes now in section 3.
+- **Q4 Go rule and budget (section 7):** net flips >= 10, at least 15 B1 trades with trades in every copy, scorer
+  failures <= 1%, and the sized N <= 2,000 deals.
+- **Q5 Endings (section 8):** a pilot stop keeps LH2RR78AOa4; Round 29 is LHF (own facts and plan council, no new
+  choice-of-lever council) in every ending.
 
 ## 1. Question and why it matters for the win rate
 **Question.** When RR78 stops on its cash floor at the last shop before the Ante 8 Boss, does letting it spend the
 rest of its money there (a $0 trade reserve on the current shelf, then rerolls down to $0) win more games?
 
 **Why.**
-- Money has almost no use after that shop: interest is paid after the boss only if the game continues, and a win ends
+- Money has almost no use after that shop: interest is paid only if the game continues past the boss, and a win ends
   the game. The two jokers that score from cash (Bull, Bootstraps) already stop RR there (`cash_joker`); Vagabond is the
   only other cash-dependent effect in the engine and was held in none of the 353 games (code facts Q6).
 - RR78 stops on the floor at that shop in 113 of the 198 Stage B games that reach it (40 / 28 / 45 by copy, 81 deals),
   with a median $27 in hand (quartiles $26-29); 39 of the 113 had a trade blocked only by the $25 reserve (data facts
   1-2). 85 of the 113 lost the Ante 8 Boss.
-- **The pool that a trade can rescue is small.** 66 of the 85 losses are Amber Acorn, Crimson Heart or Violet Vessel,
-  which need a board two to three times stronger; only 1 of them reached 75% of the chip target. 9 of the 10 near
-  misses (>= 75%) are Verdant Leaf or Cerulean Bell (data facts 3). Stage A's 240 have more near misses: 32 of 172
-  losses at >= 75% (10 of them Crimson Heart); pooled 42 of 257 (data facts addendum).
-- **Looks and buys draw on the same money:** under a $0 floor and the cap of five rerolls per exit, the $27 buys 1-4
-  more looks (mean 3.00), 2.1-2.5 if $4-8 must stay for a buy (data facts 2).
+- **The pool that a trade can rescue is small.** 66 of the 85 Stage B losses are Amber Acorn, Crimson Heart or Violet
+  Vessel; only 1 of them reached 75% of the chip target; 9 of the 10 near misses (>= 75%) are Verdant Leaf or Cerulean
+  Bell (data facts 3). Stage A's 240: 32 of 172 losses at >= 75% (10 of them Crimson Heart); pooled 42 of 257 (data
+  facts addendum).
+- **Looks and buys draw on the same money:** under a $0 floor and the cap of five scripted rerolls per exit, the $27
+  buys 1-4 more looks (mean 3.00), 2.1-2.5 if $4-8 must stay for a buy (data facts 2).
 
-**Forecast (Opus r2):** +1 to +5 net wins per 1,800 games (+0.06 to +0.28 points of win rate). Sol's +0.5 points needs
-discordance of at least 0.5% of pairs, nearly every near miss rescued. The plan sizes for +0.20 points.
-
-**What is measured, in one sentence:** at this trigger the game ends at the boss either way, so the paired difference
-in blinds beaten equals the paired difference in wins (0 or +-1 per game); the primary is the paired win difference.
+**Forecast (Opus r2):** +1 to +5 net wins per 1,800 games (+0.06 to +0.28 points of win rate). The plan sizes for
++0.20 points. At this trigger the game ends at the Ante 8 Boss either way, so the paired difference in blinds beaten
+equals the paired difference in wins (0 or +-1 per game); the measure is the paired win difference.
 
 ## 2. Design
-- **Agents:** shop13c_s1-s3 finals (+ov2), sha256 164f0d2c / e0a25f7e / 68de30e4 (pins in `shop20/results/out/pins.txt`),
-  copied into the job with their training manifests and re-pinned at launch (source on Linux:
-  `jobs/round27/run/runs/jackdaw_0.2.3+scoreapi.597d581/shop13c_s{1,2,3}/`, second copy in `~/balatro_backup/from_mac/`;
-  copy before any Round 27 job-copy removal).
-- **One change:** rule **B1** (section 3). Nothing else changes: RR78 (R, RR, scope 4-8, every constant, digest and log)
-  runs as frozen; AO stays at `joker_order_rule.VERSION = 1`; LH v2 as frozen.
+- **Agents:** shop13c_s1-s3 finals (+ov2), sha256 164f0d2c / e0a25f7e / 68de30e4 (pins in `shop20/results/out/pins.txt`;
+  checked equal at `jobs/round27/run/runs/jackdaw_0.2.3+scoreapi.597d581/shop13c_s{1,2,3}/final.zip`, Opus r1 check 3),
+  copied into the job with their training manifests and re-pinned at launch.
+- **One change:** rule **B1** (section 3). RR78 (R, RR, scope 4-8, every constant, digest and `rr_log` row) runs as
+  frozen; AO stays at `joker_order_rule.VERSION = 1`; LH v2 as frozen.
 - **Arms:** control **LH2RR78AOa4** (frozen, Round 27); treatment **LH2RR78B1AOa4** = the control plus B1.
-- **Unit:** a (copy, deal) pair; the deal is the unit of the interval (mean of the three copies per deal).
-- **Order:** this draft -> council (Sol + Opus) -> freeze (sha256 + commit in a log row) -> build on branch `round28`
-  (section 9) and minimum tests -> smoke (Linux) -> Stage 1a control reruns (Linux) -> identity gate -> Stage 1b B1 games
-  (Linux) -> pilot readout once -> adoption / go / stop (sections 6-7) -> result council -> write-up and close-out; a
-  fresh Stage 2 only through the go rule.
+- **Unit:** a (copy, deal) pair; the deal is the unit of every interval (mean of the three copies per deal).
+- **Order (section 10 has the gates between steps):** this draft -> council -> freeze (sha256 + commit in a log row) ->
+  build on branch `round28` with unit tests that play no pool deal -> **smoke 1: RR78 on Linux vs the Mac smoke record**
+  -> smoke 2: B1 on smoke deals -> **Stage 1a: RR78 reruns of the 353 pool + 35 skip pairs on Linux, identity gate** ->
+  Stage 1b: B1 on the same 388 pairs -> pilot readout once -> go / stop (section 7) -> result council -> [Stage 2 on
+  the Mac] -> write-up and close-out.
 
 ## 3. Rule B1 (to FREEZE)
 **Trigger (pre-divergence).** The game's RR78 firing at a shop exit with `blinds_done == 23` and `ante == 8` ended with
 `firing_stop == "floor"`. All three are written by RR78 before B1 acts (code facts Q3). `blinds_done == 23` at a shop
 is the last shop before the Ante 8 Boss in these games: no skips, the ante never falls, the boss is drawn before that
-shop (code facts Q3; measured on every Round 27 game). Stops `cash_joker`, `cap5`, `illegal`, `swap`, `outcome`,
-`failure`, `guard` are not triggers (Stage A's 5 exit-23 `illegal` stops at k = 0, cash $0-5, stay outside).
+shop (code facts Q3; measured on every Round 27 game). Other stops (`cash_joker`, `cap5`, `illegal`, `swap`,
+`outcome`, `failure`, `guard`) are not triggers; Stage A's 5 exit-23 `illegal` stops (k = 0, about $3, the engine
+offered no reroll) stay outside.
 
-**Action.** A continuation after `fire_rr` returns, never inside RR78's firing (code facts Q2). Its own stream
-`b1_log`, its own labels (`B1` for a B1 swap's steps, `B1R` for a B1 reroll), its own counters. Loop, with `k`
-continuing from RR78's reroll count at that exit (so total rerolls at the exit stay at most 5):
+**Action.** A continuation after `fire_rr` returns, never inside RR78's firing (code facts Q2; Opus r1 check 4: the
+firing summary is written before `fire_rr` returns, so `rr_log` stays byte-identical). Its own stream `b1_log`, its own
+labels (`B1` for both steps of a B1 trade, `B1R` for a B1 reroll), its own counters. `k` continues from RR78's
+scripted reroll count at that exit, so scripted rerolls (RR + B1) at the exit stay at most 5 (the agent's own rerolls
+raise the price but are not counted, as in RR). Loop:
 1. Evaluate the current shelf with R's config at **reserve 0** (`Config(reserve=0)`, digest 1751dbea), every other R
-   constant unchanged, estimator seeds `deal x 100 + visit` as R and RR (the same draws at every look; code facts Q1).
-2. R's outcome `swap` (a pair passes the score check): execute it (sale then buy, one trade), stop `b1_swap`.
-3. Outcome not `no_pass` / `no_offer`, any `preflight_fail` / `scorer_fail`, or RR's no-offer guard: stop (`b1_outcome`,
-   `b1_failure`, `b1_guard`), as RR.
-4. Gates in this order: `cash_joker` (a class C joker held), `cap5` (k >= 5), `illegal` (Reroll not legal in the base
-   mask), `floor0` (`dollars - reroll_price < 0`). Any: stop with that name.
-5. Otherwise one reroll at the engine price (a free reroll passes the gate), one `b1_log` reroll row, k += 1, back to 1.
+   constant unchanged, estimator and board seeds `deal x 100 + visit` as R and RR (the same draws at every look of the
+   visit). R's isolation assertion is kept around the evaluation. One `b1_log` eval row.
+2. **Fail closed first (Sol r1 B2):** any `current_fail`, `preflight_fail` or `scorer_fail` in the evaluation -> stop
+   `b1_failure` before any step, even if a pair passed. (RR78's own precedence and rows are untouched.)
+3. R's outcome `swap` (a pair passes): execute the sale then the buy through R's live executor, stop `b1_swap`.
+4. Outcome not `no_pass` / `no_offer` -> stop `b1_outcome`; RR's no-offer guard -> stop `b1_guard`.
+5. Gates in this order: `cash_joker` (a class C joker held), `cap5` (scripted rerolls at the exit >= 5), **`floor0`**
+   (`dollars - reroll_price < 0`, raw dollars), `illegal` (Reroll not legal in the base mask). Any: stop with that
+   name. (`floor0` before `illegal` so an ordinary out-of-money stop is named `floor0`; Opus r1 SF12. A free reroll has
+   price 0 and passes `floor0`.)
+6. One reroll at the engine price, one `b1_log` reroll row, k += 1, back to 1.
+After any B1 step, the agent's NextRound choice is re-resolved (also when RR78 took no step at this exit).
+
+**Live checks (any failure: the game is invalid evidence, Sol r1 B2).** Before and after each B1 reroll: raw dollars
+>= 0, debit = the engine price read just before the step. For a trade: the live sale credit equals the evaluated sale
+value; the live buy price after the sale equals the evaluated cost; raw dollars >= 0 after each of the two steps; final
+dollars equal R's estimate `a` (R's executor already asserts this). A half-executed trade (sale without buy) is invalid
+evidence. B1's steps raise the episode step cap as `reroll()` does for RR.
 
 **Free choices, frozen (Q3).**
-- *Looks before money for buys:* B1 rerolls whenever the price leaves cash >= $0. It holds nothing back for a later buy,
-  because any hold-back amount would be a parameter with no evidence behind it. The cost is stated: a reroll can leave
-  too little for the trade it reveals (data facts 2: 1-4 looks, mean 3.00).
-- *No debt (Credit Card lets the engine mask allow down to -$20, `legal.rs:147,185`; held at 2 Stage B floor stops, deal 966106):* a trade passes only with `a = dollars + sell_value - cost >= 0` (R's own reserve test at 0; with Credit
-  Card, `spendable_dollars` could otherwise allow less); a reroll needs `dollars - price >= 0`. Both are asserted before
-  and after each step, as `reroll()` does for RR's floor.
-- *Seeds:* R's estimator seeds and board seeds, unchanged at every look (as RR, "seeds same as k0").
-- *Kept guards:* one trade per exit, the cap of five rerolls per exit in total, `cash_joker`, R's classes and score
-  check (margin 0.15, z 2.33, 32 samples), fail-closed after any scorer or preflight failure, no use of future offers,
-  hidden draws or boss outcomes.
+- *Looks before money for buys:* B1 rerolls whenever the price leaves raw cash >= $0. It holds nothing back, because a
+  hold-back amount would be a parameter with no evidence behind it. Cost stated: a reroll can leave too little for the
+  trade it reveals.
+- *No debt:* Credit Card lets the engine's mask allow cash down to -$20 (`legal.rs:147,185`; held at 2 Stage B floor
+  stops, deal 966106). B1 never relies on the mask or on `spendable_dollars` for its floor: a trade passes only with
+  `a = dollars + sell_value - cost >= 0` (R's reserve test on raw dollars at 0) and a reroll only with `dollars - price
+  >= 0`.
+- *Kept guards:* one trade per exit (RR's and B1's together), `cash_joker`, R's classes and score check (margin 0.15,
+  z 2.33, 32 samples), no use of future offers, hidden draws or boss outcomes.
+
+**Retention (Opus r1 SF4).** A B1 trade can sell a joker RR bought at an earlier exit. B1's swap path closes that
+`rr_track` row with `removed_by = "B1"` (not the default `destroyed`), and B1's own buy gets a `b1_track` row.
+`rr_track` is therefore expected to differ from the control after the first B1 event and is compared only up to it.
 
 **Consequences, stated so the checker can test them.**
-1. The B1 arm's `rr_log` equals RR78's in every game (exit 23 is RR78's last firing; B1 never writes to `rr_log`).
-2. The arms first differ at the first event labelled `B1` or `B1R`. A trigger whose B1 loop takes no step (evaluation
-   finds nothing and the first gate stops it) leaves the game unchanged end to end.
-3. Identity: the treatment's identity is RR78's recorded identity plus one block `b1` = {version 1, the `rr78` block
-   and its digest (8c0bc928), R config at reserve 0 and its digest, trigger, floor 0, total cap 5, gate order, labels,
-   seeds, owner, digest}. R 1a1ade4a, RR c0a5989a and RR78 8c0bc928 stay byte-identical.
+1. The B1 arm's `rr_log` equals the control's in every game.
+2. The arms first differ at the first event labelled `B1` or `B1R`. A trigger whose B1 loop takes no step leaves the
+   game unchanged end to end, apart from the enumerated B1 additions: the `b1_log` rows and `b1_*` row fields.
+3. Off-trigger games of the B1 arm have no `b1_log` rows and zero `b1_*` counters; on-trigger games have at least one
+   `b1_log` eval row.
+4. Identity: the treatment's identity is the control's recorded identity plus one block `b1` = {version 1, the `rr78`
+   block and its digest (8c0bc928), R config at reserve 0 and its digest, trigger, floor0 on raw dollars, scripted
+   cap 5, gate order, fail-closed rule, labels, seeds, owner, digest}. R 1a1ade4a, RR c0a5989a and RR78 8c0bc928 stay
+   byte-identical. `b1_*` row fields and `b1_log` exist on the B1 arm only.
 
-**Exposure unit:** a pair is *exposed* when B1 executed a trade. Pairs where B1 rerolled without a trade are counted
-and reported apart (*reroll-only*); they can still change the boss fight through Flash Card, the network's cash input
-or Vagabond (code facts Q5), so they are part of the effect.
+**Exposure unit:** a pair is *exposed* when B1 executed a trade. Pairs where B1 rerolled without a trade are
+*reroll-only*; they can still change the boss fight through Flash Card, the network's cash input or Vagabond (code facts
+Q5), so they are part of the effect and reported apart, with the public cash and board change of each reroll-only flip.
 
-## 4. Stage 1: exact-pair pilot on spent deals (Linux)
+## 4. Stage 1: exact-pair pilot on spent deals (Linux, descriptive)
 - **Pool (Q1), fixed now:** every exit-23 floor stop in Round 27's recorded LH2RR78AOa4 games on both spent blocks:
-  Stage B 113 pairs (966000-966599; `floor_stops.tsv`) and Stage A 240 pairs (964000-965249; `floor_stops_stageA.tsv`),
-  353 pairs on 254 deals (data facts addendum: 96 won, 257 lost). Every other pair on the 1,850 deals is
-  difference 0 by construction (section 3, consequence 2) and is zero-filled. The checker rebuilds the pool from the
-  pinned raw outs (`archive/round27/from_mac/{B01..B12,stageA}_treatment/`, sha256 list committed before any game) and
-  requires it to equal the two TSVs.
-- **Skip checks (outside the trigger, must be identical end to end under B1):** among exit-23 firings that did not stop
-  on the floor (Stage A + Stage B pooled), rank by `sha256("r28skip:<copy>:<deal>")` and take the first 10 per copy;
-  plus all 5 `illegal` exit-23 stops.
-- **Stage 1a, control reruns (first):** LH2RR78AOa4 on all 353 pool pairs on Linux at the frozen build head. **Identity
-  gate:** each rerun equals the Mac record end to end on every stream (shop25's timing-key exclusions). This settles the
-  open question whether RR78's Ante 7-8 play is the same on Linux and the Mac (code facts Q4: never compared) and gives a
-  same-machine control. **Any mismatch: stop before any B1 game, diagnose, take it to the council.** It is not answered
-  by switching to a different fork set or a different control.
-- **Stage 1b, B1:** LH2RR78B1AOa4 on the 353 pool pairs and the 35 skip-check pairs, Linux, same build head.
-- **Why two blocks in one pool:** 353 forks resolve about 3 times the flips of 113 for about 3 times the Linux time
-  (section 10), and the go/no-go is the decision this stage exists for. The Stage B block's 113 forks shaped the council's
-  choice of B1 (their size, cash and boss mix); the Stage A block's 240 did not (they were counted after the choice).
-  Section 6 uses that difference.
-- **Evidence gates (any failure: INVALID EVIDENCE, no readout):** as `round27_plan.md` section 4 gates 1-7, with these
-  changes: (1) completeness against the pool + skip sample, each (copy, deal, arm) exactly once; (2) pins: control
-  identity = RR78's recorded identity, treatment = it plus `b1`; Linux wheel; models by sha256; strict build-head
-  manifest on every route; (3)-(4) firing completeness and match over the whole `rr_log` (B1 arm = rerun = Mac record);
-  (5) prefix identity up to the first `B1`/`B1R` event (events and complete blind rows); a trigger with no B1 step equals
-  the rerun end to end; (6) skip checks and identity gate as above; (7) accounting: steps = agent + AO + RR rerolls +
-  2 x RR swaps + B1 rerolls + 2 x B1 swaps; B1 reroll debit = engine price; cash never below $0 after a B1 step; at
-  most 5 rerolls (RR + B1) and 1 trade at exit 23; every win has 24 blinds and its Ante 8 Boss row cleared; ante never
-  falls; `b1_log` present exactly on trigger games.
+  Stage B 113 pairs (966000-966599, `floor_stops.tsv`) and Stage A 240 pairs (964000-965249,
+  `floor_stops_stageA.tsv`), 353 pairs on 254 deals (96 won, 257 lost). Rebuilt independently from the raw checkpoints
+  by both seats (Opus r1 check 1, Sol r1 checks). Every other pair on the 1,850 deals is difference 0 by construction
+  (section 3, consequence 2) and is zero-filled. The checker rebuilds the pool from the pinned raw outs
+  (`archive/round27/from_mac/{B01..B12,stageA}_treatment/`, sha256 list committed before any game) and requires it to
+  equal the two TSVs.
+- **Skip checks (35 distinct pairs):** all 5 exit-23 `illegal` stops, plus, among the other exit-23 non-trigger firings
+  of both blocks (`illegal` excluded from the draw), the first 10 per copy ranked by `sha256("r28skip:<copy>:<deal>")`
+  (hex of the ASCII string, copy 1-3, deal decimal).
+- **Disclosure of the blocks' earlier uses.** 964000-965249 was shop25's Stage B block and Round 27's Stage A block
+  (its readout counted Ante 8 floor stops by ante; `round27/stageA/readoutA.json`); 966000-966599 was Round 27's Stage
+  B block, whose 113 forks shaped the choice of B1. The facts addendum described Stage A's fork boss mix before this
+  plan. No B1 outcome exists on either block. The pilot is therefore an unbiased estimate of B1's effect on these
+  deals, but it adopts nothing.
+- **Smoke 1 (RR78 only, before any B1 game; Sol B3, Opus SF1):** LH2RR78AOa4 copy s1 on 963000-963019 on Linux at the
+  build head. Gate: the 11 pairs the Mac recorded as Round 27 smoke treatment (`archive/round27/from_mac/smoke_treatment`,
+  9 with Ante 7-8 RR steps, 963000 and 963019 exit-23 floor stops) equal the Mac record end to end; the other 9 (no Ante 7-8 exit,
+  so RR78 = RR there) equal the archived Mac LH2RRAOa4 smoke control on every gameplay stream (identity compared apart). This is the first cross-machine test of RR78's Ante 7-8 path and costs minutes.
+- **Smoke 2 (B1, smoke deals only):** LH2RR78B1AOa4 copy s1 on 963000-963019; all section 3 checks; at least one
+  executed B1 trade, else a supplement on 963020-963059 copies s2-s3 until one. These deals are outside the pool, so
+  no pool outcome is seen; running it before Stage 1a means a B1 code fix found here does not void 4.5 h of reruns
+  bound to the build head.
+- **Stage 1a, RR78 reruns (Linux):** LH2RR78AOa4 on all 388 pairs (pool + skip). **Identity gate:** each rerun equals
+  its Mac record end to end. **No B1 game on a pool or skip pair before the gate passes.**
+- **Mismatch response, pre-declared (Opus SF3):** stop; rerun the mismatching pairs on Linux at Round 27's build head
+  2342c2b9f (`jobs/round27/run`, kept until Stage 1a passes) to separate the machine from the build; take the
+  diagnosis to the council. Allowed outcomes of that council: fix and rebuild (new head, Stage 1a again), or run all of
+  Stage 1 on the Mac (the record's machine) under the power rule. Never a different fork set or a mixed-machine pair.
+- **Stage 1b, B1 (Linux):** LH2RR78B1AOa4 on the same 388 pairs, same build head. Each pair's control is its Linux
+  rerun (which equals the Mac record).
+- **Evidence gates (any failure: INVALID EVIDENCE, no readout, diagnosis to the council):**
+  1. Completeness: each expected (copy, deal, arm) exactly once; a partial out is refused.
+  2. Stream presence (Round 27 correction): every declared stream exists in every out before any content compare.
+  3. Pins: control identity = RR78's recorded identity; treatment = it plus `b1`; each platform's wheel pinned
+     separately (Mac record `cded1ff5...`, Linux `07d093d1...`); models by sha256; a strict build-head manifest on every
+     Round 28 route, clean tracked gameplay files, no scorer override variables.
+  4. Firing completeness and match: the whole `rr_log` of the B1 game equals its rerun's.
+  5. Prefix identity up to the first `B1`/`B1R` event (event lists, every complete blind row, `rr_track` rows);
+     a trigger game with no B1 step and every skip pair equal their reruns end to end on every shared gameplay stream,
+     removing only shop25's named timing fields and the enumerated B1 additions (section 3, consequence 2); section 3
+     consequence 3 holds.
+  6. Boss boundary, both arms: the Ante 8 Boss row exists with the same blind index and boss key as the rerun; a win has
+     24 blinds and that row cleared; truncations and dead ends are flagged and counted separately, never as losses.
+  7. Accounting: steps = agent + AO + RR rerolls + 2 x RR swaps + B1 rerolls + 2 x B1 swaps; every live check in section
+     3 held; ante never falls; at most 5 scripted rerolls and 1 trade at exit 23.
 - **No interim looks:** per-job checks report validity only (counts, gates, hashes); no win counts, flips or exposure
-  before all Stage 1b games are done. The panel's end summary on the Round 28 route prints counts and timing only.
+  before all Stage 1b games are done and gated. The panel's end summary on Round 28 routes prints counts and timing only.
 
 ## 5. Stage 1 measures (computed once, after every Stage 1 game)
-- **Primary P1 = B1 - RR78 paired win difference** on the 1,850 deals: per deal the mean over 3 copies of the
-  zero-filled win difference (B1 game vs the Linux rerun); mean and 95% interval (1.96 x sd ddof 1 / sqrt(N)). Reported
-  pooled, for the Stage A block alone (N 1,250) and the Stage B block alone (N 600), and per copy.
+- **P1 = B1 - RR78 paired win difference** on the 1,850 deals: per deal the mean over 3 copies of the zero-filled win
+  difference; mean, 95% interval (1.96 x sd ddof 1 / sqrt(N)), the count of non-zero deals, and the exact deal
+  sign-flip p (section 7). Pooled, per block (Stage A N 1,250; Stage B N 600) and per copy.
 - **Net flips:** gains (rerun lost, B1 won) and losses (rerun won, B1 lost), pooled, per block, per copy; split into
-  exposed (B1 trade) and reroll-only pairs, and by Ante 8 Boss.
-- **Mechanism:** B1 firings, looks, spend, stops by name, trades by look k (k equal to RR78's count = the reserve-0
-  recheck of the current shelf, versus later looks), cash left at the boss, scorer failure rate, the bought jokers.
+  exposed and reroll-only pairs, and by Ante 8 Boss.
+- **Mechanism:** B1 firings, looks, spend, stops by name, trades by look (the reserve-0 recheck of the current shelf vs
+  later looks), cash left at the boss, the bought and sold jokers, scorer failure rate =
+  (`current_fail + preflight_fail + scorer_fail`) / (`current_attempt + preflight_attempts`) over B1 eval rows.
 - **Sizing input:** s1 = sd (ddof 1) of the pooled per-deal values.
 
-## 6. Adoption on the held-out block (Q2)
-B1 is adopted into the reference rule (the next baseline becomes LH2RR78B1AOa4) without a fresh stage only if **all**:
-1. every gate passes;
-2. the Stage A block (held out from the choice of B1) gives a 95% interval for P1 with lower end > 0;
-3. the Stage B block's point estimate is >= 0 (no reversal on the block that shaped the choice);
-4. at least 15 executed B1 trades pooled, with trades in every copy.
+## 6. (removed in r2: adoption on a spent block; see Changes from r1)
 
-Why a held-out spent block may carry this: the pairs are exact (same deal, same copy, same state up to the trigger);
-the trigger is fixed before divergence and does not depend on any outcome; B1 has no constant fitted to any deal; and no
-one looked at B1 outcomes or at the Stage A forks before the choice. What remains spent about the block is that RR78 was
-played on it before. The stricter rule (one block's interval, the other's sign) is the price of not using fresh deals.
-The council may reject this section, in which case adoption needs Stage 2.
+## 7. Go rule and Stage 2 (fresh confirmation on the Mac)
+**Go rule (Q4).** Stage 2 runs only if **all**:
+1. every Stage 1 gate passes;
+2. pooled net flips >= 10 (Opus r2's "fewer than 3 per 1,800 games" rescaled to 5,550 games is 9.25, rounded up);
+3. at least 15 executed B1 trades pooled and at least 1 in every copy, and the projected Stage 2 trades per copy
+   (pilot trades of that copy x N / 1,850) at least 5;
+4. B1's scorer failure rate <= 1% (a zero denominator passes);
+5. **N = ceil(7.85 x (1.10 x s1)^2 / 0.0020^2)**, rounded up to a multiple of 50, minimum 600, is at most **2,000
+   deals**. Sized for +0.20 points (fixed now; the pilot's own estimate is not the target). The sizing record (logged
+   before any Stage 2 game) prints s1, N, the projected Mac hours and the per-copy trade projection.
 
-## 7. Go rule for a fresh Stage 2 (Q4)
-If section 6 does not adopt B1, Stage 2 runs only if **all**:
-1. every gate passes;
-2. pooled net flips >= 9 (about +0.16 points over 5,550 games; Opus r2's "below 3 per 1,800" rescaled);
-3. at least 15 executed B1 trades pooled;
-4. **N = ceil(7.85 x (1.10 x s1)^2 / 0.0020^2)**, rounded up to 50, minimum 600, is at most **2,000 deals** (about
-   17-21 Mac hours at Round 27's 0.83-1.07 h per 100 deals; data facts 5). Sized for +0.20 points, fixed now; the
-   pilot's own estimate is not used as the target (it is selected to be high when it passes).
-For scale: at B1 discordance 0.29% of pairs and the pooled clustering of both blocks (1.23x independent copies), N80 at
-+0.20 points is about 2,340 deals (data facts addendum; about 3,400 with Stage B's 1.51 and the 1.10 margin), so the
-expected outcome is a stop at the pilot. Stage 2, if it runs, is frozen now by reference: `round27_plan.md` section 5 with the
-arms of this plan, the B1 trigger as the treatment list predicate (the control's `rr_log` exit-23 firing stopped on the
-floor) plus the section 4 skip rule with salt `r28skipB`, block **977000-979999** (first N), smoke block 976200-976219,
-primary P2 = paired win difference, HELPS / HURTS / NOT SHOWN by the 95% interval, exposure floor 5 trades per copy. Mac
-under the power rule; Linux only by a logged amendment.
+**Expected:** with the pooled clustering of both blocks (1.23x independent copies) and B1 discordance about 0.29% of
+pairs, N is about 2,340 before the margin and about 2,850 with it (3,500 at Stage B's 1.51), so the expected outcome is a
+stop at the pilot. Opus r1 check 6 modelled the go rule alone: P(go) about 0.15 at +0.20 points and 4.56% flips per
+triggered pair. Stage 2 opens only for a pilot whose flips are rare and one-sided. That is the price of not adopting
+on spent deals; this plan accepts it.
+
+**Stage 2, frozen now (Sol B4, Opus B1).**
+- **Block:** smoke 976200-976219 (copy s1, both arms, all gates; Mac); experiment **977000-979999**, the first N deals
+  by the sizing record, chunks of 50 deals.
+- **Lists:** the control LH2RR78AOa4 plays every (copy, deal). After a chunk's control job ends, `round28_check.py
+  lists-2` validates it (complete, streams present, pins, manifest) and only then derives the B1 list: every pair whose
+  control has the trigger (section 3), every pair with an exit-23 `illegal` stop, and every other pair with an exit-23
+  non-trigger firing whose `int(sha256("r28skipB:<copy>:<deal>"), 16) % 10 == 0`. Its sha256 is committed from the
+  notes checkout before the B1 job starts. At readout the checker rebuilds the lists independently and requires an
+  exact match with what was played.
+- **Gates:** as Stage 1 gates 1-7 with the chunk's own control in place of the rerun; each chunk counts only when both
+  jobs are complete, checked, ran on one machine with one wheel and carry the frozen build head.
+- **Primary P2 = B1 - RR78 paired win difference**, per deal the mean over 3 copies, zero-filled; 95% interval as P1;
+  exact two-sided deal sign-flip p under the symmetric null (all 2^m sign patterns of the m non-zero deal values when
+  m <= 20; otherwise 1,000,000 random patterns with numpy seed 28); count of non-zero deals printed.
+- **Routes, in this order:**
+  1. Any gate failure: INVALID EVIDENCE -> diagnosis to the council before any other route.
+  2. **HURTS:** interval upper end < 0.
+  3. **HELPS:** interval lower end > 0, sign-flip p <= 0.05 in the same direction, and at least 5 executed B1 trades in
+     every copy. **HELPS alone adopts B1** (the next baseline becomes LH2RR78B1AOa4).
+  4. Interval lower end > 0 but the sign-flip or exposure condition fails: NOT SHOWN (positive, under-exposed or
+     sparse); baseline unchanged.
+  5. Otherwise: NOT SHOWN (inconclusive); baseline unchanged.
+- **Machines:** the Mac under the power rule (0.83-1.07 h per 100 deals, repriced from the smoke). On battery without
+  the owner's yes the work waits for AC; Linux only by a logged amendment. Deadline: 7 days from the first Stage 2
+  launch, after which the council decides (continue or stop with the chunks counted so far reported as incomplete,
+  never as a verdict).
+- **Control identity pinned** so Round 29 (LHF) can reuse Stage 2's control games (Opus r2, "Shared controls").
 
 ## 8. Endings (Q5)
-- **Adopted (section 6):** "B1 helps on exact pairs on held-out spent deals"; LH2RR78B1AOa4 becomes the baseline; a
-  descriptive 300-seed panel row (Mac, about 2.5 h) puts a win rate on it.
-- **Stop at the pilot:** worded as a descriptive result on spent deals ("net flips X: G gained, L lost, P1 with its
-  interval"), never as "B1 does not work". The baseline stays LH2RR78AOa4. **Round 29 is LHF** (LH v2 plays The Wheel /
-  House / Mark / Fish from public information) with its own facts and plan council but **no new choice-of-lever
-  council** (Opus r2 term 3); Sol r2's conditions (a public unseen pool, no face-down discard identities, a proved deal
-  screen or full controls) go into its facts brief.
-- **Harm signal:** pooled P1 interval upper end < 0: reported as harm on spent deals; B1 is not pursued.
+- **Stop at the pilot** (go rule fails): worded as a descriptive result on spent deals ("net flips X: G gained, L lost,
+  P1 with its interval and sign-flip p, per block"), never as "B1 does not work". The baseline stays LH2RR78AOa4.
+- **Harm signal at the pilot:** pooled P1 upper end < 0 -> reported as harm on spent deals; B1 is not pursued.
+- **Stage 2 HELPS:** B1 adopted; a descriptive 300-seed panel row for LH2RR78B1AOa4 (Mac, about 2.5 h).
+- **Stage 2 NOT SHOWN / HURTS:** baseline stays LH2RR78AOa4.
+- **Round 29 is LHF in every ending** (LH v2 plays The Wheel / House / Mark / Fish from public information), with its
+  own facts and plan council and no new choice-of-lever council (Opus r2 term 3, both seats r1). Its baseline is
+  whichever arm this round leaves. Sol r2's conditions go into its facts brief as blocking items for its plan council:
+  a public unseen pool, no face-down discard identities, a proved deal screen or full controls. LHF's read-only facts
+  work may start while Stage 1 runs.
 
 ## 9. Build (branch `round28`, merged into jackdaw-rust-upgrade by a plain merge after tests)
-- Files (code facts Q2): `scripts/replacement_rule.py` (`B1Config`, `b1_config()`, `fire_b1`, a floor argument for
-  `reroll` / `reroll_stop` with the default unchanged, `B1Tracker`, `b1_log`); `scripts/rust_scripted_shop.py` (ARMS
-  entry, hook after `fire_rr`, NextRound re-resolution when B1 took a step, retention watch, row fields, a Round 28 deal
-  permission for 964000-965249 and 966000-966599 under `ROUND28_PRODUCTION`, refusing every other arm there and the B1
-  arm everywhere else except the smoke range); `scripts/rust_shop_panel.py` (identity block, streams, a `--round28-head`
-  strict manifest route, mutually exclusive with the Round 27 flags; `--lh-deal-list` + `--list-sha256`);
-  `scripts/round28_check.py` (lists, identity gate, pilot readout); `tests/test_round28.py`.
-- Tests (minimum, `notes/minimum_tests.md` plus): B1 never fires off-trigger (cash_joker / swap / cap5 / outcome /
-  illegal exits, other antes); `rr_log` byte-equal to RR78 on a trigger game (smoke deals 963000, 963019: code facts
-  Q7); identity digests unchanged and the `b1` block present; floor 0 and the total cap hold; labels counted.
-- Shop26: any edit to these three play-path files changes `shop26_stage_b.code_pins()`; shop26 Stage C must pin the
+- **Files** (code facts Q2): `scripts/replacement_rule.py` (`B1Config`, `B1_CONFIG` / `B1_ACTIVE`, `b1_config()`,
+  `fire_b1`, a floor argument for `reroll` with the default unchanged, `B1Tracker`, `b1_log`, `b1_track`, the
+  `removed_by = "B1"` close); `scripts/rust_scripted_shop.py` (ARMS entry, hook after `fire_rr`, NextRound
+  re-resolution, retention, `b1_*` row fields on the B1 arm only, the permission below in every worker at
+  `ShopController.start`); `scripts/rust_shop_panel.py` (identity block, streams, a `--round28-head` strict manifest
+  route, the permission in the panel precheck, the `run_job` guard extended to `B1_ACTIVE == B1_CONFIG`, end summary
+  counts and timing only); `scripts/round28_check.py` (pool and lists, smoke 1 compare, identity gate, gates, pilot
+  readout, sizing record, Stage 2 lists and readout); `tests/test_round28.py`.
+- **Deal permissions (frozen; checked at the panel precheck and at worker entry; older permissions unchanged):**
+
+  | Deals | Arms admitted | Requirement |
+  |---|---|---|
+  | 963000-963059 (smoke, tests) | any arm | none (as today) |
+  | 100000-100299 (panel) | any arm | none (as today); the B1 row only after Stage 2 HELPS |
+  | 964000-965249 | as today (shop25 arms; Round 27 arms under `ROUND27_PRODUCTION=A`); **plus** LH2RR78AOa4 and LH2RR78B1AOa4 under `ROUND28_PRODUCTION=1` | `--round28-head` manifest; `--lh-deal-list` with `--list-sha256` equal to the logged Stage 1 list |
+  | 966000-966599 | as today (Round 27 arms under `ROUND27_PRODUCTION=B`); **plus** the same two arms under `ROUND28_PRODUCTION=1` | the same |
+  | 966600-967999 | Round 27 arms only, as today; B1 refused | unchanged |
+  | 976200-976219, 977000-979999 | LH2RR78AOa4 and LH2RR78B1AOa4 only, under `ROUND28_PRODUCTION=2`; every other arm refused | `--round28-head` manifest; B1 jobs need a committed list (`--list-sha256`); refused at the precheck unless the sizing record exists and the deal is within the first N |
+
+  `ROUND28_PRODUCTION` and the Round 27 / shop25 production flags are mutually exclusive.
+- **Tests (minimum, `notes/minimum_tests.md` plus):** B1 never fires off-trigger (cash_joker / swap / cap5 / outcome /
+  illegal exits, other antes); fail-closed with a passing pair and a failed alternative in one evaluation; `rr_log`
+  byte-equal to RR78 on smoke trigger games 963000, 963019; digests unchanged and the `b1` block present; floor0 on raw
+  dollars with a Credit Card fixture; the scripted cap; labels counted; the permission table row by row; the
+  `removed_by = "B1"` close.
+- **Shop26:** edits to these three play-path files change `shop26_stage_b.code_pins()`; shop26 Stage C must pin the
   code it rebuilds with (handoff). Checked 21 Nov: no other branch differs from jackdaw-rust-upgrade under `scripts/`,
   `native/`, `tests/`.
-- Job copy: Linux `jobs/round28/run` (git worktree, detached at the build head); models copied with sha256.
+- **Job copy:** Linux `jobs/round28/run` (git worktree, detached at the build head); models copied with sha256. Stage 2
+  on the Mac: `jobs/round28/run` as an APFS clone of the pushed build head (`notes/decisions/disk/move_home.md`).
 
-## 10. Smoke, cost, machines, disk
-- **Smoke (Linux):** both arms on 963000-963019, copy s1 (40 games), all gates; at least one trigger game with a B1
-  step. Cost about 0.5 h.
-- **Stage 1 (Linux, W = 8, `--chunks 8`):** 353 reruns + 353 B1 + 35 skip checks = 741 whole games that reach the Ante
-  8 shop, x about 356 worker-s / 8 x 1.05 = **about 9.5 h** (1a about 4.5 h, 1b about 5 h; data facts 5 scaled from
-  226 games = 3 h). `scripts/machine.py` printed before each launch. Mac not needed.
-- **Stage 2 (only through section 7):** Mac, 0.83-1.07 h per 100 deals; at most 2,000 deals.
+## 10. Cost, machines, monitoring, disk
+- **Smoke 1 + 2 (Linux):** 40 games, about 0.5-1 h.
+- **Stage 1a + 1b (Linux, W = 8, `--chunks 8`):** 388 + 388 whole games reaching the Ante 8 shop x about 356 worker-s
+  / 8 x 1.05 = about **5 h + 5 h** (data facts 5; Opus r1 check 6). `scripts/machine.py` printed before each launch.
+- **Stage 2 (only through section 7):** Mac, at most 2,000 deals, about 17-21 h at Round 27's 0.83-1.07 h per 100 deals.
 - **Monitoring:** systemd user units; a heartbeat (T3 scheduled task bound to this thread, about 2 h) armed before the
-  first long unit, logged; per-job validity checks only.
-- **Disk:** job copy about 0.1 GB of code + 22 MB of models; Stage 1 outs about 741 games at Round 27's about 0.5 MB
-  per game = about 0.4 GB; smoke 20 MB. Close-out per protocol step 7.
+  first long unit and logged; per-job validity checks only.
+- **Disk:** job copy about 0.1 GB of code + 22 MB of models; Stage 1 outs 776 games at about 0.5 MB = about 0.4 GB;
+  smokes about 20 MB; Stage 2 up to about 6,300 games = about 3 GB. Close-out per protocol step 7. `jobs/round27/run`
+  is kept until Stage 1a passes (mismatch diagnosis).
 
 ## 11. What this round does not do
 No change to R, RR, RR78, AO, LH or the agents; no training; no reward. No hold-back amount, no boss-aware scoring, no
