@@ -1,0 +1,2 @@
+gates: complete PASS, pins PASS, exits PASS, firing_match PASS, prefix PASS, end_to_end PASS, accounting PASS
+chunk B08: control games 150, treatment games 63; PASS
