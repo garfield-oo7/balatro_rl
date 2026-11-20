@@ -1,0 +1,424 @@
+{
+ "eligible_below_18": 0,
+ "gate_failures": {
+  "accounting": [],
+  "complete": [],
+  "end_to_end": [],
+  "exits": [],
+  "firing_match": [],
+  "pins": [],
+  "prefix": []
+ },
+ "gates": {
+  "accounting": true,
+  "complete": true,
+  "end_to_end": true,
+  "exits": true,
+  "firing_match": true,
+  "pins": true,
+  "prefix": true
+ },
+ "inputs": {
+  "pins": "1cdba2a00059aaf3d4d43592f6b099adebc47d5586706bf1611a69bdf0be7e46",
+  "rerun": [
+   "4e156d0fa8d12faaa8dd352b72e8f9dcea49eed2db8458d8a3354c7ffd2708d8"
+  ],
+  "treatment": [
+   "d217fe20dc9e5ca81173771c1cb068712fbbcfa7d7e08acff74fb06d575fcda9"
+  ]
+ },
+ "lists": {
+  "rerun": "586a2883d6757550d4f5311d96e2154c71919433dd68f58ad0cd729835f9beb3",
+  "treatment": "23ca41c471363302bbc4431ff3588958d5ef39f88977b0571d31cbe08c814dce"
+ },
+ "measures": {
+  "P": {
+   "P": 0.03333333333333333,
+   "copies": [
+    {
+     "better": 41,
+     "copy": 1,
+     "d": 0.032,
+     "h": 0.030202497280085346,
+     "mean_x": 15.7256,
+     "mean_y": 15.6936,
+     "same": 1184,
+     "worse": 25
+    },
+    {
+     "better": 34,
+     "copy": 2,
+     "d": 0.0304,
+     "h": 0.02320534136464016,
+     "mean_x": 15.7448,
+     "mean_y": 15.7144,
+     "same": 1204,
+     "worse": 12
+    },
+    {
+     "better": 37,
+     "copy": 3,
+     "d": 0.0376,
+     "h": 0.02311971870030916,
+     "mean_x": 15.58,
+     "mean_y": 15.5424,
+     "same": 1201,
+     "worse": 12
+    }
+   ],
+   "h": 0.015032112588070303,
+   "lower": 0.018301220745263032,
+   "n": 1250,
+   "nonzero_deals": 135,
+   "sd": 0.27115583537204524,
+   "upper": 0.048365445921403634
+  },
+  "arms": {
+   "LH2RR78AOa4": {
+    "ante8_boss": {
+     "bl_final_acorn": {
+      "beaten": 15,
+      "met": 111
+     },
+     "bl_final_bell": {
+      "beaten": 49,
+      "met": 64
+     },
+     "bl_final_heart": {
+      "beaten": 23,
+      "met": 80
+     },
+     "bl_final_leaf": {
+      "beaten": 45,
+      "met": 67
+     },
+     "bl_final_vessel": {
+      "beaten": 3,
+      "met": 80
+     }
+    },
+    "dollars_at_entry": {
+     "7": {
+      "mean": 57.16894686605154,
+      "median": 39.0,
+      "n": 3143
+     },
+     "8": {
+      "mean": 71.21631736526946,
+      "median": 39.0,
+      "n": 1336
+     }
+    },
+    "loss_share": {
+     "7": {
+      "lost": 677,
+      "reach": 1148,
+      "share": 0.5897212543554007
+     },
+     "8": {
+      "lost": 336,
+      "reach": 471,
+      "share": 0.7133757961783439
+     }
+    },
+    "wins": 135
+   },
+   "LH2RRAOa4": {
+    "ante8_boss": {
+     "bl_final_acorn": {
+      "beaten": 12,
+      "met": 103
+     },
+     "bl_final_bell": {
+      "beaten": 40,
+      "met": 57
+     },
+     "bl_final_heart": {
+      "beaten": 23,
+      "met": 79
+     },
+     "bl_final_leaf": {
+      "beaten": 40,
+      "met": 61
+     },
+     "bl_final_vessel": {
+      "beaten": 3,
+      "met": 73
+     }
+    },
+    "dollars_at_entry": {
+     "7": {
+      "mean": 62.86423310918988,
+      "median": 48.0,
+      "n": 3123
+     },
+     "8": {
+      "mean": 92.55208333333333,
+      "median": 79.0,
+      "n": 1248
+     }
+    },
+    "loss_share": {
+     "7": {
+      "lost": 706,
+      "reach": 1148,
+      "share": 0.6149825783972126
+     },
+     "8": {
+      "lost": 324,
+      "reach": 442,
+      "share": 0.7330316742081447
+     }
+    },
+    "wins": 118
+   }
+  },
+  "failure_by_arm": {
+   "LH2RR78AOa4": {
+    "attempts": 203022,
+    "failures": 0,
+    "rate": 0.0
+   },
+   "LH2RRAOa4": {
+    "attempts": 173726,
+    "failures": 0,
+    "rate": 0.0
+   }
+  },
+  "rr78": {
+   "firings_by_ante": {
+    "4": 3534,
+    "5": 3534,
+    "6": 3521,
+    "7": 3143,
+    "8": 1336
+   },
+   "late_failure": {
+    "attempts": 29296,
+    "failures": 0,
+    "rate": 0.0
+   },
+   "late_retention": {
+    "bought_back": 1,
+    "by": {
+     "R": 4,
+     "agent_blind": 8,
+     "agent_shop": 28,
+     "held": 180
+    },
+    "censored1": 0,
+    "censored3": 79,
+    "eligible1": 220,
+    "eligible3": 141,
+    "held_through1": 220,
+    "held_through3": 117,
+    "held_to_end": 180,
+    "picked_back": 0,
+    "sold1": 15,
+    "sold1_all": 15,
+    "sold3": 25,
+    "sold3_all": 29,
+    "swaps": 220,
+    "undone_share": 0.06818181818181818
+   },
+   "per_copy": {
+    "1": {
+     "exposed": 68,
+     "played": 398,
+     "rerolled_late": 918
+    },
+    "2": {
+     "exposed": 68,
+     "played": 379,
+     "rerolled_late": 802
+    },
+    "3": {
+     "exposed": 69,
+     "played": 401,
+     "rerolled_late": 768
+    }
+   },
+   "predicted_r_late": {
+    "max": 3.212079296236208,
+    "mean": 0.3991736859115527,
+    "median": 0.2738495782466438,
+    "min": 0.15032760682536805,
+    "n": 220
+   },
+   "rerolls_by_ante": {
+    "4": 4276,
+    "5": 3767,
+    "6": 3647,
+    "7": 3080,
+    "8": 1173
+   },
+   "seconds_per_late_firing": 0.2991974547890154,
+   "spend_by_ante": {
+    "4": 25348,
+    "5": 21417,
+    "6": 20783,
+    "7": 17930,
+    "8": 6758
+   },
+   "stops_by_ante": {
+    "4": {
+     "cap5": 59,
+     "cash_joker": 660,
+     "floor": 1972,
+     "illegal": 13,
+     "outcome": 129,
+     "swap": 701
+    },
+    "5": {
+     "cap5": 23,
+     "cash_joker": 841,
+     "floor": 2136,
+     "illegal": 1,
+     "outcome": 72,
+     "swap": 461
+    },
+    "6": {
+     "cap5": 23,
+     "cash_joker": 885,
+     "floor": 2244,
+     "illegal": 6,
+     "outcome": 36,
+     "swap": 327
+    },
+    "7": {
+     "cap5": 55,
+     "cash_joker": 766,
+     "floor": 2121,
+     "illegal": 15,
+     "outcome": 22,
+     "swap": 164
+    },
+    "8": {
+     "cap5": 19,
+     "cash_joker": 427,
+     "floor": 805,
+     "illegal": 16,
+     "outcome": 13,
+     "swap": 56
+    }
+   },
+   "swaps_by_ante_k": {
+    "4|k0": 213,
+    "4|k>=1": 488,
+    "5|k0": 188,
+    "5|k>=1": 273,
+    "6|k0": 161,
+    "6|k>=1": 166,
+    "7|k0": 104,
+    "7|k>=1": 60,
+    "8|k0": 30,
+    "8|k>=1": 26
+   }
+  },
+  "wins": {
+   "P": 0.004533333333333333,
+   "lower": 0.0011138371488523353,
+   "per_copy": {
+    "1": {
+     "gained": 7,
+     "lost": 5
+    },
+    "2": {
+     "gained": 9,
+     "lost": 3
+    },
+    "3": {
+     "gained": 12,
+     "lost": 3
+    }
+   },
+   "upper": 0.007952829517814331
+  }
+ },
+ "pair_stats": {
+  "ineligible_checked": 30,
+  "late_step": 855,
+  "no_late_step": 293
+ },
+ "sizing": {
+  "N": 600,
+  "deals": [
+   966000,
+   966600
+  ],
+  "exposure_floor": 17,
+  "min_A_count": 68,
+  "n_raw": 280,
+  "projected_hours": 6.67,
+  "readout_inputs": {
+   "pins": "1cdba2a00059aaf3d4d43592f6b099adebc47d5586706bf1611a69bdf0be7e46",
+   "rerun": [
+    "4e156d0fa8d12faaa8dd352b72e8f9dcea49eed2db8458d8a3354c7ffd2708d8"
+   ],
+   "treatment": [
+    "d217fe20dc9e5ca81173771c1cb068712fbbcfa7d7e08acff74fb06d575fcda9"
+   ]
+  },
+  "s_A": 0.27115583537204524,
+  "s_plan": 0.2982714189092498,
+  "seconds_per_game": {
+   "control": 100.8,
+   "skip": 110.0,
+   "treatment": 136.0
+  },
+  "skip_games_per_deal": 0.0848,
+  "status": "SIZED",
+  "stops_fired": [],
+  "tool": "round27_check sizing",
+  "treatment_games_per_deal": 0.9184
+ },
+ "status": "PASS",
+ "stop_rules": {
+  "S1_exposure": {
+   "copies": {
+    "1": 68,
+    "2": 68,
+    "3": 69
+   },
+   "fired": false,
+   "need_copy": 40,
+   "need_pooled": 150,
+   "pooled": 205
+  },
+  "S2_scorer": {
+   "applicable": true,
+   "attempts": 29296,
+   "failures": 0,
+   "fired": false,
+   "rate": 0.0
+  },
+  "S3_undone": {
+   "applicable": true,
+   "by": {
+    "R": 4,
+    "agent_blind": 8,
+    "agent_shop": 28,
+    "held": 180
+   },
+   "eligible": 220,
+   "fired": false,
+   "sold_within_1": 15
+  },
+  "S4_harm": {
+   "fired": false,
+   "upper": 0.048365445921403634
+  },
+  "S5_size": {
+   "N": 600,
+   "fired": false,
+   "max": 2000
+  },
+  "S6_futility": {
+   "bound": 0.025,
+   "fired": false,
+   "upper": 0.048365445921403634
+  }
+ },
+ "stops_fired": [],
+ "tool": "round27_check stage-a"
+}

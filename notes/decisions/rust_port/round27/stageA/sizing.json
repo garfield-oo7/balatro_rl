@@ -1,0 +1,32 @@
+{
+ "N": 600,
+ "deals": [
+  966000,
+  966600
+ ],
+ "exposure_floor": 17,
+ "min_A_count": 68,
+ "n_raw": 280,
+ "projected_hours": 6.67,
+ "readout_inputs": {
+  "pins": "1cdba2a00059aaf3d4d43592f6b099adebc47d5586706bf1611a69bdf0be7e46",
+  "rerun": [
+   "4e156d0fa8d12faaa8dd352b72e8f9dcea49eed2db8458d8a3354c7ffd2708d8"
+  ],
+  "treatment": [
+   "d217fe20dc9e5ca81173771c1cb068712fbbcfa7d7e08acff74fb06d575fcda9"
+  ]
+ },
+ "s_A": 0.27115583537204524,
+ "s_plan": 0.2982714189092498,
+ "seconds_per_game": {
+  "control": 100.8,
+  "skip": 110.0,
+  "treatment": 136.0
+ },
+ "skip_games_per_deal": 0.0848,
+ "status": "SIZED",
+ "stops_fired": [],
+ "tool": "round27_check sizing",
+ "treatment_games_per_deal": 0.9184
+}

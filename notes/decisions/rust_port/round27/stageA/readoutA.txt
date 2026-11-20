@@ -1,0 +1,7 @@
+gates: complete PASS, pins PASS, exits PASS, firing_match PASS, prefix PASS, end_to_end PASS, accounting PASS
+sizing record -> /home/lostcase/.t3/worktrees/balatro_rl/round27-notes/notes/decisions/rust_port/round27/stageA/sizing.json sha256 0168818243c715e020fd9e375ff84ec37a9b53f3b0ce4587bf5ea68868e372f5
+D_A +0.0333 [+0.0183, +0.0484] sd 0.2712, non-zero deals 135; per copy 1: +0.0320, 2: +0.0304, 3: +0.0376
+exposed games per copy {'1': 68, '2': 68, '3': 69}
+stops: S1_exposure no, S2_scorer no, S3_undone no, S4_harm no, S5_size no, S6_futility no
+sizing: s_A 0.2712, N 600 (SIZED), exposure floor 17, about 6.67 h
+stage-a: PASS -> /home/lostcase/.t3/worktrees/balatro_rl/round27-notes/notes/decisions/rust_port/round27/stageA/readoutA.json
