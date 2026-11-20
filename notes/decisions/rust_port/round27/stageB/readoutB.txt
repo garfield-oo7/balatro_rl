@@ -1,0 +1,6 @@
+gates: complete PASS, pins PASS, exits PASS, firing_match PASS, prefix PASS, end_to_end PASS, accounting PASS
+P +0.0494 [+0.0256, +0.0733]; sd 0.2983; non-zero deals 72; half-width planned 0.0239, achieved 0.0239
+per copy 1: +0.0417 +/- 0.0443, 2: +0.0617 +/- 0.0374, 3: +0.0450 +/- 0.0381
+exposed games per copy {'1': 40, '2': 30, '3': 34} (floor 17); wins {'P': 0.008333333333333333, 'lower': 0.002502662451412123, 'upper': 0.014164004215254544, 'per_copy': {'1': {'gained': 6, 'lost': 2}, '2': {'gained': 6, 'lost': 0}, '3': {'gained': 5, 'lost': 0}}}
+verdict: HELPS; route: RR78 replaces RR in the reference shop rule; LH2RR78AOa4 is the next baseline
+stage-b -> /home/lostcase/.t3/worktrees/balatro_rl/round27-notes/notes/decisions/rust_port/round27/stageB/readoutB.json
