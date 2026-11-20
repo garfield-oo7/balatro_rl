@@ -1,4 +1,23 @@
-# Handoff (updated 21 Nov 2026, about 02:30 SGT, by the Round 27 thread)
+# Handoff (updated 21 Nov 2026, by the Round 28 thread)
+
+## Current: Round 28 (B1) plan FROZEN; next: build
+- **Plan:** `rust_port/round28_plan.md`, FROZEN 21 Nov 2026, sha256 03109dea99c19ee9c5d8d5d9a302fdb102f9edc87fca90c2981f8b11f0c807d1
+  (commit b7475fbc0). Council: r1 both DISAGREE; r2 Opus AGREE / Sol DISAGREE; r3 Opus AGREE / Sol DISAGREE on 2 text
+  conflicts whose exact replacement text was applied verbatim (conservative option after 3 rounds); Q4b (Stage 2 at
+  N_run = min(N, 2,000)) accepted by both. Notes `rust_port/advisor/round28_plan_{sol,opus}_r{1,2,3}.md`. Facts
+  `rust_port/round28/facts/`.
+- **Design in one line:** B1 = after RR78 stops on its cash floor at exit 23 (last shop before the Ante 8 Boss), recheck
+  the shelf at a $0 reserve and reroll down to $0 (5 scripted rerolls per exit in total, one trade). Stage 1 = exact-pair
+  pilot on the 353 spent forks (Round 27 Stage A 240 + Stage B 113) on Linux: smoke 1 (RR78 vs the Mac smoke record),
+  smoke 2 (B1), Stage 1a (388 RR78 reruns, identity gate vs the Mac record), Stage 1b (388 B1). Descriptive; go rule
+  (net flips >= 10, >= 15 trades with trades in every copy, scorer failures <= 1%) opens a fresh Mac Stage 2 at
+  N_run = min(N, 2,000); only Stage 2 HELPS adopts B1. Round 29 = LHF in every ending.
+- **Reserved deals:** 976200-976219 (Stage 2 smoke) and 977000-979999 (Stage 2 experiment), Round 28 arms only.
+- **Keep** `jobs/round27/run` (Linux) until Stage 1a passes (mismatch diagnosis at 2342c2b9f).
+- **Machines:** Linux for smokes and Stage 1 (about 10-12 h). The Mac only for Stage 2, under the power rule.
+- **Heartbeat:** none yet; armed before the first long unit.
+
+# (earlier header) Round 27 thread, 21 Nov 2026 about 02:30 SGT
 
 ## Current: Round 28 (B1: $0 floor at the last shop before the Ante 8 Boss) to PLAN; Round 27 CLOSED HELPS
 - **Next experiment (council PASS r2, 21 Nov):** Sol r1-r2 and Opus r2 chose **B1**: RR78 with a **$0 reroll floor and a
