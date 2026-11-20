@@ -87,7 +87,7 @@
   `rust_port/shop26/stageB_prereg.md`, frozen 19 Nov 21:05 SGT at code 97fa9d015 (prereg sha256 9e71f086...,
   `expected_identity.json` sha256 28c8713d...). Campaign log `jackdaw_rust_upgrade_campaign.tsv` (rows tagged shop26).
 - **Run thread** (`mcp:launch:7b23b5fcf7c8cb99f17f45e7cba90ff717485aedf9e3f4f806f29b9d2133e468`, heartbeat
-  scheduled-task:1c4be51e, 2 h). Everything ran on Linux, W=8, frozen code; amendment M1 (Mac for unstarted arms) was
+  scheduled-task:1c4be51e deleted 20 Nov after Stage B banked). Everything ran on Linux, W=8, frozen code; amendment M1 (Mac for unstarted arms) was
   NOT adopted after 3 council rounds (`shop26/amendment_M1.md`).
 - **Stage B results (20 Nov):** scan 15,000 AO26 games 23:51-06:40 SGT, validity PASS; AO2 1,629 games, validity and
   300 controls PASS; extension not needed (Blueprint-only 573 / 572); O2 = AO2 - AO +0.107 (CI -0.116..+0.331, N 363),
@@ -107,7 +107,8 @@
 - **Deals:** spent 922000-926999 (Stage B initial block), 972000-972009 (smoke), 972018 (smoke K arms), 972010-972029
   (tests; M1 fixture AO26/AO2 on Linux). Unspent: 927000-929999 (extension not taken), 934000-939999, 971000-971999,
   973000-973999.
-- **Next:** Stage B notebook entry and results page (delegated write-up) -> Stage C's own plan step, carrying both
+- **Next:** publish entry 65 and the results page (written on jackdaw-rust-upgrade, commits 31559ac9f, 478eb8e9c;
+  needs a main merge for the tailnet site, then the claude.ai pages) -> Stage C's own plan step, carrying both
   gate seats' Stage C points (buy-only labels never teach keeping or declining; Kf +0.13 is the nearer guide for a
   buy-only teacher; Brainstorm rows in the bank; C2 effect size and power fixed before any C1 readout; AO2 inside
   training speed; code pin against Round 27) -> Stage B storage close-out when Stage C says what it needs.
