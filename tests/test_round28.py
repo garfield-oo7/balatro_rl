@@ -516,6 +516,8 @@ def test_precheck_gate_order_and_stage2_shape(monkeypatch, tmp_path):
     r_st2 = receipt(t, "stage2-smoke", sizing_sha256=ssz)
     r_st2_other = receipt(t, "stage2-smoke", name="o2.json", sizing_sha256="0" * 64)
     r_old = receipt(t, "smoke1", head="b" * 40, name="old.json")
+    r_chunk = receipt(t, "stage2-chunk", machine="mac", sizing_sha256=ssz, chunk_start=977000, control_sha256="c" * 64,
+                      list_sha256=sex)
     rc_ = lambda r: dict(round28_receipt=r[0], receipt_sha256=r[1])  # noqa: E731
     p1 = dict(round28_production="1", lh_deal_list=str(l1), list_sha256=s1)
     p2 = dict(round28_production="2", round28_sizing=str(sz), sizing_sha256=ssz)
@@ -538,7 +540,7 @@ def test_precheck_gate_order_and_stage2_shape(monkeypatch, tmp_path):
           dict(arms=[TREAT], **p2, lh_deal_list=str(sm), list_sha256=ssm),
           dict(arms=[CTRL], **p2, **exp3, **rc_(r_st2)),                       # a measured control chunk
           dict(arms=[CTRL], **p2, agents=AGENTS3, seed_offset=978950, seeds=50, **rc_(r_st2)),
-          dict(arms=[TREAT], **p2, lh_deal_list=str(ex), list_sha256=sex, **rc_(r_st2))]
+          dict(arms=[TREAT], **p2, lh_deal_list=str(ex), list_sha256=sex, **rc_(r_chunk))]
     smoke_machine = lambda kw: "mac" if kw.get("round28_production") else "linux"  # noqa: E731
     for kw in ok:
         assert run(smoke_machine(kw), **kw) == "ok", kw
@@ -557,6 +559,7 @@ def test_precheck_gate_order_and_stage2_shape(monkeypatch, tmp_path):
                dict(arms=[CTRL], **p2, agents=AGENTS3, seed_offset=977010, seeds=50, **rc_(r_st2)),
                dict(arms=[CTRL], **p2, agents=AGENTS3, seed_offset=977000, seeds=100, **rc_(r_st2)),
                dict(arms=[TREAT], **p2, lh_deal_list=str(ex2), list_sha256=sex2, **rc_(r_st2)),  # two chunks
+               dict(arms=[TREAT], **p2, lh_deal_list=str(ex), list_sha256=sex, **rc_(r_st2)),    # Sol r2 finding 2
                dict(arms=[CTRL, TREAT], **p2, **exp3, **rc_(r_st2)),
                dict(arms=[CTRL], agents=["shop13c_s4+ov2"])]
     for kw in refused:
@@ -731,6 +734,8 @@ def test_cli_permission_table(cli):
     r_s1, r_s2 = receipt(t, "smoke1", platform="linux", control_sha256="c" * 64), receipt(t, "smoke2")
     r_id = receipt(t, "identity-1a", list_sha256=s1)
     r_st2 = receipt(t, "stage2-smoke", sizing_sha256=ssz)
+    r_chunk = receipt(t, "stage2-chunk", machine="mac", sizing_sha256=ssz, chunk_start=977000, control_sha256="c" * 64,
+                      list_sha256=sex)
     ok = [("--round28-production", 1, "--lh-deal-list", l1, "--list-sha256", s1, "--arms", TREAT, "--out", t / "o1", *head,
            *rc_(r_id)),
           ("--round28-production", 1, "--lh-deal-list", l1, "--list-sha256", s1, "--arms", CTRL, "--out", t / "o2", *head,
@@ -739,7 +744,7 @@ def test_cli_permission_table(cli):
           ("--arms", TREAT, "--seed-offset", 963000, "--seeds", 20, "--out", t / "o4", *head, *rc_(r_s1)),     # smoke 2
           (*p2, "--arms", CTRL, "--seed-offset", 976200, "--seeds", 20, "--out", t / "o5", *head),
           (*p2, "--lh-deal-list", sm, "--list-sha256", ssm, "--arms", TREAT, "--out", t / "o6", *head),
-          (*p2, "--lh-deal-list", ex, "--list-sha256", sex, "--arms", TREAT, "--out", t / "o8", *head, *rc_(r_st2)),
+          (*p2, "--lh-deal-list", ex, "--list-sha256", sex, "--arms", TREAT, "--out", t / "o8", *head, *rc_(r_chunk)),
           ("--round28-verdict", v, "--verdict-sha256", sv, "--arms", TREAT, "--seed-offset", 100000, "--seeds", 300,
            "--out", t / "o9", *head),
           ("--arms", CTRL, "--seed-offset", 100000, "--seeds", 300)]                          # ordinary panel use
@@ -751,6 +756,8 @@ def test_cli_permission_table(cli):
                agents=(AGENT, AGENT2, "shop13c_s3+ov2")) == "ok"
     assert cli(*p2, "--arms", CTRL, "--seed-offset", 977000, "--seeds", 50, "--out", t / "o7", *head,
                *rc_(r_st2)) != "ok"                                                           # one copy (MUST-FIX 2)
+    assert cli(*p2, "--lh-deal-list", ex, "--list-sha256", sex, "--arms", TREAT, "--out", t / "o13", *head,
+               *rc_(r_st2)) != "ok"                                                           # Sol r2 finding 2
     assert cli("--arms", TREAT, "--seed-offset", 963000, "--seeds", 20, "--out", t / "o11", *head,
                on="linux") != "ok"                                                            # no receipt
     refused = [("--arms", TREAT, "--seed-offset", 963000, "--seeds", 20),                     # B1 without the head
@@ -1497,3 +1504,58 @@ def test_smoke2_control_is_smoke1s_linux_out(monkeypatch, tmp_path):
     assert not r28.receipt_path(t / "d.json").exists()
     assert r28.main([*base, "--control", "ctl", "--out", str(t / "e.json"), *rc_(r_lin)]) == 0
     assert json.loads(r28.receipt_path(t / "e.json").read_text())["inputs"]["smoke1_receipt"] == r_lin[1]
+
+
+def _lists2_world(monkeypatch, tmp_path, receipt_sha):
+    """cmd_lists_2 with the sizing record and the control stubbed: a 600-deal Stage 2; the control (launched under
+    the Stage 2 smoke receipt `receipt_sha`) passes, copy 1 deal 977003 a trigger."""
+    monkeypatch.setattr(r28, "OFFICIAL_DIR", tmp_path / "official")
+    sz = {"tool": "round28_check sizing", "go": True, "N": 600, "N_run": 600}
+    monkeypatch.setattr(r28, "sizing_doc", lambda path, sha: (sz, "s" * 64))
+    co = {"path": "ctl", "sha256": "c" * 64, "manifest": {"inputs": {"receipt_sha256": receipt_sha}}}
+    monkeypatch.setattr(r28, "read_out", lambda p: co)
+    games = {(k, d): {"row": {"seed": d}, "rr_log": rrlog("floor" if (k, d) == (1, 977003) else "cash_joker")}
+             for k in (1, 2, 3) for d in range(977000, 977050)}
+    monkeypatch.setattr(r28, "control_checks", lambda *a: games)
+
+
+def test_lists2_measured_chunk_receipt(monkeypatch, tmp_path):
+    """Sol r2 finding 2: lists-2 on a measured chunk needs the Stage 2 smoke receipt the control was launched under,
+    and on PASS writes a stage2-chunk receipt (head, machine, sizing, chunk start, control and list hashes); the
+    panel's measured B1 launch needs exactly that receipt, not the Stage 2 smoke's."""
+    import rust_shop_panel as rsp
+    t = tmp_path
+    r_st2 = receipt(t, "stage2-smoke", sizing_sha256="s" * 64)
+    _lists2_world(monkeypatch, t, r_st2[1])
+    base = ["lists-2", "--control", "c", "--deals", "977000", "50", "--sizing", "s", "--sizing-sha256", "s" * 64,
+            "--build-head", "a" * 40]
+    smk = ["--stage2-smoke-receipt", r_st2[0], "--stage2-smoke-receipt-sha256", r_st2[1]]
+    assert r28.main([*base, "--out", str(t / "no.txt")]) == 2 and not (t / "no.txt").exists()
+    assert r28.main([*base, "--out", str(t / "l.txt"), *smk]) == 0
+    sha = hashlib.sha256((t / "l.txt").read_bytes()).hexdigest()
+    rp = r28.receipt_path(t / "l.txt")
+    rec = json.loads(rp.read_text())
+    assert rec["gate"] == "stage2-chunk" and rec["binds"] == {"machine": "mac", "sizing_sha256": "s" * 64,
+                                                              "chunk_start": 977000, "control_sha256": "c" * 64,
+                                                              "list_sha256": sha}
+    _lists2_world(monkeypatch, t, "0" * 64)                     # a control launched under another receipt
+    assert r28.main([*base, "--out", str(t / "x.txt"), *smk]) == 1 and not (t / "x.txt").exists()
+    sz, ssz = _doc(t, "sizing.json", {"tool": "round28_check sizing", "go": True, "N": 600, "N_run": 600})
+
+    def run(lst, lsha, r, rsha, machine="mac"):
+        clear_env(monkeypatch)
+        monkeypatch.setattr(rsp, "round28_machine", lambda: machine, raising=False)
+        try:
+            rsp.round28_precheck(pargs(arms=[TREAT], agents=AGENTS3, round28_production="2", round28_sizing=str(sz),
+                                       sizing_sha256=ssz, lh_deal_list=str(lst), list_sha256=lsha, round28_receipt=r,
+                                       receipt_sha256=rsha))
+            return "ok"
+        except SystemExit as e:
+            return str(e)
+    bound = dict(machine="mac", sizing_sha256=ssz, chunk_start=977000, control_sha256="c" * 64, list_sha256=sha)
+    good = receipt(t, "stage2-chunk", name="good.json", **bound)
+    assert run(t / "l.txt", sha, *good) == "ok"
+    assert run(t / "l.txt", sha, *r_st2) != "ok"                                   # the smoke receipt alone
+    for k, v in (("machine", "linux"), ("sizing_sha256", "0" * 64), ("chunk_start", 977050), ("list_sha256", "0" * 64)):
+        bad = receipt(t, "stage2-chunk", name=f"bad_{k}.json", **{**bound, k: v})
+        assert run(t / "l.txt", sha, *bad) != "ok", k

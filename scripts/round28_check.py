@@ -16,6 +16,7 @@ shop25_check (their per-game checks, `TIMING_KEYS`, the gameplay identity projec
     round28_check.py stage1      --pins FILE --list FILE --rerun OUT [..] --b1 OUT [..] --build-head SHA [--archive DIR]
     round28_check.py lists-2     --control OUT --deals START N --sizing FILE --sizing-sha256 SHA --build-head SHA
                                  --out FILE [--platform mac|linux] [--amendment FILE --amendment-sha256 SHA]
+                                 [--stage2-smoke-receipt FILE --stage2-smoke-receipt-sha256 SHA]   (a measured chunk)
     round28_check.py stage2      --schedule chunks.tsv --sizing FILE --sizing-sha256 SHA --build-head SHA
                                  [--amendment FILE --amendment-sha256 SHA]
     round28_check.py panel       --panel OUT --verdict FILE --verdict-sha256 SHA --build-head SHA --out PANEL.json
@@ -39,7 +40,10 @@ sizing record) before a measured Stage 2 chunk. Smoke checks use the exact pair 
 **Stage 2 (MUST-FIX 2):** the sizing record is read once and must hash to the logged `--sizing-sha256`, which every
 contributing out's manifest must name; N and N_run are checked by rust_shop_panel.round28_n_run; the counted chunks are
 exactly the aligned 50-deal partition; the Mac only, Linux with a logged amendment (JSON with
-`"round28_stage2_linux": true`, by path and sha256).
+`"round28_stage2_linux": true`, by path and sha256). **Measured chunks (Sol r2 finding 2):** `lists-2` on a measured
+chunk needs the Stage 2 smoke receipt its control was launched under and, after validating the control, writes a
+`stage2-chunk` receipt beside the list (head, machine, sizing hash, chunk start, control results hash, list hash);
+the chunk's B1 launch needs it. An empty list is a completed control-only chunk (no B1 launch).
 
 **Pool (plan section 4).** Every exit-23 firing (the `rr_log` firing with blinds_done 23 at Ante 8) whose
 `firing_stop` is `floor`, in the pinned Round 27 LH2RR78AOa4 outs (`archive/round27/from_mac/{B01..B12,stageA}_treatment
@@ -1392,7 +1396,19 @@ def control_checks(cout: dict, deals, copies, head: str, platform: str, gates: d
     return arm_checks([cout], CTRL, {(k, d) for k in copies for d in deals}, head, "stage2", platform, gates)
 
 
+def stage2_smoke_receipt(a, sizing_sha: str) -> dict:
+    """A measured chunk's prerequisite: the Stage 2 smoke's PASS receipt at the build head on this sizing record."""
+    try:
+        return rsp.round28_receipt(a.stage2_smoke_receipt, a.stage2_smoke_receipt_sha256, "stage2-smoke", a.build_head,
+                                   sizing_sha256=sizing_sha)
+    except SystemExit as e:
+        raise Refused(f"a measured chunk's list needs the Stage 2 smoke's PASS receipt: {e}") from None
+
+
 def cmd_lists_2(a) -> int:
+    """Stage 2's list of one chunk from its validated control (plan section 7, Lists). A measured chunk needs the
+    Stage 2 smoke receipt its control was launched under; on PASS it gets a stage2-chunk receipt beside the list,
+    which its B1 launch needs (Sol r2 finding 2)."""
     sz, sz_sha = sizing_doc(a.sizing, a.sizing_sha256)
     exp = stage2_deals(sz)
     platform_refusal(a.platform, a)
@@ -1401,9 +1417,17 @@ def cmd_lists_2(a) -> int:
     if not (smoke or (len(deals) == N_STEP and rsp.round28_chunk(deals, len(exp)) == deals.start)):
         raise Refused(f"--deals {deals.start}+{len(deals)} is neither the smoke {SMOKE2.start} 20 nor one aligned "
                       f"{N_STEP}-deal chunk of {exp.start}-{exp[-1]}")
+    smk = None
+    if not smoke:
+        no_receipt_yet(a.out)
+        smk = stage2_smoke_receipt(a, sz_sha)
     copies = (1,) if smoke else COPIES
     gates = new_gates()
-    ctrl = control_checks(read_out(a.control), deals, copies, a.build_head, a.platform, gates, sz_sha)
+    co = read_out(a.control)
+    ctrl = control_checks(co, deals, copies, a.build_head, a.platform, gates, sz_sha)
+    if smk is not None and (co["manifest"].get("inputs") or {}).get("receipt_sha256") != a.stage2_smoke_receipt_sha256:
+        gates["pins"].append(f"{co['path']}: launched under receipt "
+                             f"{(co['manifest'].get('inputs') or {}).get('receipt_sha256')!r}, not the Stage 2 smoke's")
     if status_of(gates) != PASS:
         print("\n".join(gate_lines(gates, redact=True) + ["lists-2: INVALID control (no list written)"]))
         return 1
@@ -1416,6 +1440,11 @@ def cmd_lists_2(a) -> int:
                                          f"{', '.join(f'copy {k} {len(v)}' for k, v in lists.items())} -> {rel(out)} "
                                          f"sha256 {sha256_file(out)}" + ("; empty: zero B1 games expected, no B1 job"
                                                                          if n == 0 else "")]))
+    if smk is not None:
+        write_receipt("stage2-chunk", out, a.build_head, {"machine": a.platform, "sizing_sha256": sz_sha,
+                                                          "chunk_start": deals.start, "control_sha256": co["sha256"],
+                                                          "list_sha256": sha256_file(out)},
+                      [co], {"stage2_smoke_receipt": a.stage2_smoke_receipt_sha256})
     return 0
 
 
@@ -1610,7 +1639,7 @@ def main(argv: list[str] | None = None) -> int:
         x.add_argument(f, required=True)
     x.add_argument("--deals", nargs=2, type=int, required=True, metavar=("START", "N"))
     x.add_argument("--platform", default="mac", **plat)
-    for f in amend:
+    for f in (*amend, "--stage2-smoke-receipt", "--stage2-smoke-receipt-sha256"):
         x.add_argument(f, default=None)
     x = sub.add_parser("stage2")
     for f in ("--schedule", "--sizing", "--sizing-sha256", "--build-head"):
