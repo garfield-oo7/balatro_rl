@@ -216,3 +216,178 @@ $PY scripts/round28_check.py identity-1a --pins $O/stage1/archive_pins.sha256 --
 # round28_check.py stage1 --pins ... --list $L --rerun $O/stage1a --b1 $O/stage1b --build-head $H \
 #     --out $O/stage1_readout.json --sizing-out $O/sizing.json
 ```
+
+## Fix round 1 (21 Nov 2026): Sol's code review
+
+Builder: Claude Opus 5.5 implementation sub-agent. Review: `advisor/round28_code_review_sol.md` (FIX REQUIRED at
+`ec03b79dc`: 7 MUST-FIX, 4 SHOULD-FIX). Plan and clarification rows unchanged. No game was played on a pool, smoke-2,
+Stage 2 or panel deal, and no B1 game anywhere: B1 ran only on the engine-shop-state fixtures, as before. **Smoke 1 must
+be rerun at the new build head** (the play-path files changed; see "What changed on the play path").
+
+### Finding -> commit -> regression test
+
+Each test fails at `ec03b79dc` (run against a copy of the base scripts with the new test file) and passes at the new head.
+
+| Finding | Commit | Test (`tests/test_round28.py`) |
+|---|---|---|
+| MUST-FIX 1: gate receipts; exact smoke sets | `bf3745c6c` | `test_precheck_gate_order_and_stage2_shape`, `test_receipt_written_by_the_checker_admits_the_route`, `test_stage2_chunk_partition_and_smoke_sets`, `test_smoke1_receipt_guard`; `test_cli_permission_table` (model) now refuses B1 smoke without a receipt |
+| MUST-FIX 2: sizing hash, N / N_run, aligned 50-deal chunks, copies, the Mac | `bf3745c6c` | `test_sizing_record_shape` (`N_run=1` refused), `test_precheck_gate_order_and_stage2_shape` (one-copy and misaligned controls, two-chunk B1 list, Linux without an amendment refused), `test_stage2_chunk_partition_and_smoke_sets` |
+| MUST-FIX 3: a named copy at worker entry; list bytes read once | `35608367c` | `test_worker_permission_table` (4 new rows with no copy), `test_precheck_parses_the_bytes_it_hashed` |
+| MUST-FIX 4: `offers`; streams before content; both Mac references; 11/9 split | `88ada1069`, `982ea6282` | `test_offers_is_a_declared_stream`, `test_smoke1_references_pinned_and_split` (real archive; a changed RR-control model pin and a missing stream fail) |
+| MUST-FIX 5: blinds_done vs blind rows; game end; Ante 8 Boss at 24 | `88ada1069` | `test_termination_and_boundary_from_the_records` (Sol's 23 -> 22 relabel and `dead_end` game end) |
+| MUST-FIX 6: B1 validity from the evidence | `88ada1069` | `test_b1_validity_from_the_evidence` (Sol's `scorer_fail` with `failed=0`, step -1, event price / ante, raw cash before the sale, open or mislabelled RR close, b1_track ids), `test_b1_checks_pass_on_the_fixture_path` (the real `fire_b1` path: reroll then trade) |
+| MUST-FIX 7: per-copy sign-flip p | `88ada1069` | `test_per_copy_sign_flip` |
+| SHOULD-FIX 1: fixed, exclusive readout destinations | `e60a0cc75` | `test_stage1_official_destinations`, `test_stage2_readout_once_and_scorer_ceiling` |
+| SHOULD-FIX 2: Stage 2 scorer ceiling INVALID, exit 1 | `e60a0cc75` | `test_stage2_readout_once_and_scorer_ceiling` |
+| SHOULD-FIX 3: export of the descriptive panel after HELPS | `0fb51158a` | `test_panel_export_after_helps`, `test_panel_check_refuses_without_helps_or_games` |
+| SHOULD-FIX 4: the B1 sale's own step | `64d8711d1` | `test_b1_close_of_an_rr_buy_and_b1_track` |
+
+### What each fix does
+
+1. **Receipts (MUST-FIX 1).** `round28_check` writes `X.receipt.json` beside the report `X.json`, once (`open(..., "x")`),
+   only on PASS: `smoke1`, `smoke2` (PASS and at least one trade), `identity-1a` (binds the list sha256), the Stage 2
+   smoke (`smoke2 --route stage2`, gate `stage2-smoke`, binds the sizing sha256) and `panel` (binds the verdict and the
+   results sha256). Each holds gate, PASS, build head, binds, outs, their sha256 and the report's sha256.
+   `rust_shop_panel.round28_receipt` validates one by path and logged sha256 (`--round28-receipt`, `--receipt-sha256`);
+   the precheck requires: smoke1 before B1 on smoke deals (smoke 2 and its supplement), smoke2 before Stage 1a,
+   identity-1a on the same list before Stage 1b, stage2-smoke on the same sizing record before a measured chunk. The
+   B1-playing tests (`ROUND28_SMOKE2=1`) call the same validator against `git rev-parse HEAD` and fail without
+   `ROUND28_SMOKE1_RECEIPT` / `ROUND28_SMOKE1_RECEIPT_SHA256`. `smoke2` has no `--deals` / `--copies` any more: smoke 2
+   is exactly s1 x 963000-963019, with `--supplement` also s2, s3 x 963020-963059; the Stage 2 smoke exactly s1 x
+   976200-976219. Smoke 1 already required exactly s1 x 963000-963019.
+2. **Stage 2 binding (MUST-FIX 2).** One check, `rust_shop_panel.round28_n_run` (integer N, a multiple of 50, >= 600,
+   N_run = min(N, 2000)), used by the panel and by `round28_check.stage2_deals`. `lists-2`, the Stage 2 smoke check and
+   `stage2` read the sizing record once, require its sha256 to equal `--sizing-sha256`, and require every contributing
+   manifest's `inputs.sizing_sha256` to equal it. `stage2` requires the counted chunks to be exactly the aligned 50-deal
+   partition; `lists-2` takes the smoke or one aligned chunk. The panel admits a measured control only as one whole
+   aligned chunk (`--seed-offset 977000 + 50 i --seeds 50`) on all three copies, a B1 launch only on a committed list
+   inside one aligned chunk, one arm per launch. Empty-list chunks are unchanged. Stage 2 routes need the Mac; Linux
+   needs a logged amendment (reading: a JSON file with `"round28_stage2_linux": true`, given by path and sha256 to the
+   panel as `--round28-amendment` / `--amendment-sha256` and to the checker as `--amendment` / `--amendment-sha256`).
+3. **Worker entry (MUST-FIX 3).** `round28_admits` admits nothing without a named copy; only the panel's preliminary
+   range scan passes `any_copy=True`, and the per-job check names each copy as before. The precheck reads the list
+   file once, hashes those bytes, parses the same bytes (`read_deal_list(..., text=)`), and the manifest records that
+   hash (`round27_manifest(..., file_sha256=)`; Round 27's call is unchanged).
+4. **Streams and Mac references (MUST-FIX 4).** `declared_streams` adds `offers` (Round 28's own list;
+   `shop25_check.expected_streams` unchanged). Stream presence is checked on the Mac records too, and every identity and
+   pair compare runs only when gate `streams` is empty. `smoke1_reference` pins both archived smoke jobs (RR78 record
+   against RR78's recorded identity, RR control against RR's via `round27_check.pin_failures`; model, thresholds, Mac
+   wheel) and requires the 11 / 9 split.
+5. **Boundaries (MUST-FIX 5).** `boundary_failures` (gate `exits`, both arms): every RR firing's and B1's `blinds_done`
+   equals the beaten blind rows whose `end_step` <= the firing's step. `termination_failures`: blind rows end only
+   `beaten` / `lost`, the last blind row matches the win, `game_end` must be `won` / `lost` and agree with the run row
+   (dead ends and truncations from any source are named), and an exit-23 game needs one Ante 8 Boss row at blind 24,
+   index 24. Lists are derived only after these pass (`lists-2`, `stage1`).
+6. **B1 from the evidence (MUST-FIX 6).** The fail-closed bit comes from `current_fail + preflight_fail + scorer_fail`
+   (`failed_of`), the counts are checked against their attempts and the logged `failed` (`count_failures`); the cut is
+   RR78's exit-23 firing entry + its rerolls (`cut_of`), required equal to B1's step and events_before, and used in
+   `pair_failures` (never read from `b1_log`). `b1_event_failures`: each B1R event in the shop at Ante 8 at the row's
+   price and dollars before; the sale event of the evaluated joker at the look's dollars, the buy event of the evaluated
+   offer at its cost after the sale credit. Swap cash: raw dollars >= 0 before the sale, after the sale and at the end.
+   `retention_failures`: the b1_track row names the evaluated sold / bought sids and keys at B1's entry step; an RR
+   acquisition of the sold joker still open at the sale must close `removed_by=B1` at the sale's step; no other row
+   may be closed by B1.
+7. **Per-copy sign-flip (MUST-FIX 7).** Each copy's record carries `sign_flip` on its zero-filled integer differences
+   by deal (exact for m <= 20, else the frozen Monte Carlo); the readout prints it per copy and per block.
+8. **Fixed destinations (SHOULD-FIX 1).** `stage1` writes `stage1_readout.json` and `sizing.json`, `stage2` writes
+   `stage2_readout.json`, all in `OFFICIAL_DIR` = `~/personal_projects/balatro_rl/jobs/round28/out`, created exclusively
+   and only on PASS; `--out` / `--sizing-out` are gone; an existing official file refuses the run. A failure writes
+   `OFFICIAL_DIR/diagnosis/<tool>_<UTC stamp>_<n>.json` (gates only), so a failed run never takes the official name and
+   nothing has to be deleted. The sizing record stays fixed across Stage 2 launches through the stage2-smoke receipt.
+9. **Scorer ceiling (SHOULD-FIX 2).** After all gates pass, `stage2` computes only the scorer failure rate first; above
+   1% it writes a diagnosis with `status` and `route` INVALID EVIDENCE and the numerator / denominator, prints those two
+   numbers, computes no measure and exits 1.
+10. **Panel export (SHOULD-FIX 3).** `round28_check panel --panel OUT --verdict FILE --verdict-sha256 SHA --build-head H
+    --out PANEL.json` validates the complete B1 panel (3 copies x 100000-100299, route `panel`, launched under that
+    verdict, every game gate) and writes the `panel` receipt. `rust_shop_panel.py --agents <3 copies> --arms
+    LH2RR78B1AOa4 --seed-offset 100000 --seeds 300 --record --record-from OUT/results.json --round28-head H
+    --round28-verdict FILE --verdict-sha256 SHA --round28-receipt PANEL.receipt.json --receipt-sha256 SHA [--entry ...]`
+    reads the results bytes once, checks them against the receipt and records through the existing exporter. Record
+    from the same file the checker read (finalize the panel after recording).
+11. **Sale step (SHOULD-FIX 4).** `B1Tracker.swapped_b1` closes the RR row at `step + len(rerolls)` (the sale). A
+    b1_track row's `step` stays B1's firing entry, as an rr_track row's `step` is its firing's entry (docstring). RR's
+    own retention is unchanged.
+
+### What changed on the play path
+
+AST comparison with `ec03b79dc`: `replacement_rule.py` only `B1Tracker.swapped_b1`; `rust_scripted_shop.py` only
+`round28_admits`, `check_round28_deal`, `check_deal` (a new `any_copy` argument, default off); `rust_shop_panel.py`
+`main` (the preliminary scan passes `any_copy=True`, the Round 28 flags, `--record-from` reuses the precheck's parsed
+results), `read_deal_list` and `round27_manifest` (optional arguments, old paths unchanged), and the Round 28 precheck,
+manifest and new Round 28 helpers. R `1a1ade4a`, RR `c0a5989a`, RR78 `8c0bc928` and B1 `34690350` digests unchanged
+(`test_digests_unchanged_and_b1_block`).
+
+### Choices made here (closest reading; no rule changed)
+
+19. Receipts sit beside their reports and are named from them (`smoke1.json` -> `smoke1.receipt.json`); give each run
+    a new `--out` name (a second receipt for the same report refuses).
+20. The Linux amendment's form (above) is this build's reading of "a logged amendment".
+21. The precheck also limits every Round 28 route to the three frozen copies, and a measured Stage 2 launch to one arm.
+22. Findings 4-7 landed in one checker commit (`88ada1069`), with a test each.
+23. The precheck does not enforce smoke 2's pair set (the checker does, exactly); a B1 smoke launch needs the smoke1
+    receipt.
+
+### Tests (fix round 1)
+
+Linux, `~/.cache/jdvenvs/py-rust023/bin/python`, nice 19, `taskset` 4 cores, one process.
+- No models: `pytest tests/test_round28.py` -> 74 passed, 5 skipped.
+- Base `ec03b79dc` scripts with the new test file: 21 failed, 53 passed, 5 skipped. The 21 are exactly the tests named
+  in the table above (4 of them the new `test_worker_permission_table` rows).
+- Models linked read-only from `jobs/round28/run/runs` (link removed afterwards; games only on 963000 and
+  963020-963022, control arms, no B1), at `0fb51158a`: `pytest tests/test_round28.py tests/test_round27.py
+  tests/test_shop25.py` -> **139 passed, 2 skipped** (the two smoke-2 B1 games), 12 min 11 s.
+
+### Commands from smoke 1 (Linux, the thread), replacing the earlier block
+
+`H` = the pushed build head (the commit adding this section). Use new out names: the smoke-1 unit at `ec03b79dc` used
+`$O/smoke1`.
+
+```bash
+H=$(git -C ~/personal_projects/balatro_rl rev-parse origin/round28)
+# job copy at $H as before (jobs/round28/run; models copied with sha256)
+cd ~/personal_projects/balatro_rl/jobs/round28/run && PY=~/.cache/jdvenvs/py-rust023/bin/python
+O=~/personal_projects/balatro_rl/jobs/round28/out; P=$O/stage1/archive_pins.sha256
+nice -n 19 $PY -m pytest -q tests/test_round28.py tests/test_round27.py tests/test_shop25.py   # no B1 game
+# smoke 1
+$PY scripts/rust_shop_panel.py --agents shop13c_s1+ov2 --arms LH2RR78AOa4 --seed-offset 963000 --seeds 20 \
+    --workers 8 --chunks 8 --out $O/smoke1b --round28-head $H
+$PY scripts/round28_check.py smoke1 --pins $P --run $O/smoke1b --build-head $H --out $O/smoke1b.json
+R1=$O/smoke1b.receipt.json; R1S=$(sha256sum $R1 | cut -d' ' -f1)          # log both
+# smoke 2 (needs the smoke1 receipt)
+$PY scripts/rust_shop_panel.py --agents shop13c_s1+ov2 --arms LH2RR78B1AOa4 --seed-offset 963000 --seeds 20 \
+    --workers 8 --chunks 8 --out $O/smoke2b --round28-head $H --round28-receipt $R1 --receipt-sha256 $R1S
+$PY scripts/round28_check.py smoke2 --control $O/smoke1b --treatment $O/smoke2b --build-head $H --out $O/smoke2b.json
+ROUND28_SMOKE2=1 ROUND28_SMOKE1_RECEIPT=$R1 ROUND28_SMOKE1_RECEIPT_SHA256=$R1S nice -n 19 $PY -m pytest -q \
+    tests/test_round28.py -k smoke2
+# only if smoke2 printed "no B1 trade: supplement" (no receipt written): both arms on s2, s3 x 963020-963059
+$PY scripts/rust_shop_panel.py --agents shop13c_s2+ov2 shop13c_s3+ov2 --arms LH2RR78AOa4 --seed-offset 963020 \
+    --seeds 40 --workers 8 --chunks 8 --out $O/supp_ctrl --round28-head $H
+$PY scripts/rust_shop_panel.py --agents shop13c_s2+ov2 shop13c_s3+ov2 --arms LH2RR78B1AOa4 --seed-offset 963020 \
+    --seeds 40 --workers 8 --chunks 8 --out $O/supp_b1 --round28-head $H --round28-receipt $R1 --receipt-sha256 $R1S
+$PY scripts/round28_check.py smoke2 --control $O/smoke1b $O/supp_ctrl --treatment $O/smoke2b $O/supp_b1 --supplement \
+    --build-head $H --out $O/smoke2s.json
+R2=$O/smoke2b.receipt.json   # or $O/smoke2s.receipt.json after a supplement
+R2S=$(sha256sum $R2 | cut -d' ' -f1)
+# Stage 1a (needs the smoke2 receipt)
+L=$O/stage1/stage1_list.txt; LS=$(sha256sum $L | cut -d' ' -f1)
+$PY scripts/rust_shop_panel.py --agents shop13c_s1+ov2 shop13c_s2+ov2 shop13c_s3+ov2 --arms LH2RR78AOa4 \
+    --round28-production 1 --lh-deal-list $L --list-sha256 $LS --workers 8 --chunks 8 --out $O/stage1a \
+    --round28-head $H --round28-receipt $R2 --receipt-sha256 $R2S
+$PY scripts/round28_check.py chunk --arm control --outs $O/stage1a --list $L --route stage1 --build-head $H
+$PY scripts/round28_check.py identity-1a --pins $P --list $L --rerun $O/stage1a --build-head $H --out $O/identity_1a.json
+RI=$O/identity_1a.receipt.json; RIS=$(sha256sum $RI | cut -d' ' -f1)
+# Stage 1b (needs the identity-1a receipt on the same list)
+$PY scripts/rust_shop_panel.py --agents shop13c_s1+ov2 shop13c_s2+ov2 shop13c_s3+ov2 --arms LH2RR78B1AOa4 \
+    --round28-production 1 --lh-deal-list $L --list-sha256 $LS --workers 8 --chunks 8 --out $O/stage1b \
+    --round28-head $H --round28-receipt $RI --receipt-sha256 $RIS
+$PY scripts/round28_check.py chunk --arm b1 --outs $O/stage1b --list $L --route stage1 --build-head $H
+# once: writes $O/stage1_readout.json and $O/sizing.json (fixed), or a diagnosis under $O/diagnosis/
+$PY scripts/round28_check.py stage1 --pins $P --list $L --rerun $O/stage1a --b1 $O/stage1b --build-head $H
+```
+
+Stage 2 (Mac), for reference: `S=<committed sizing.json>`, `SS` its logged sha256. The Stage 2 smoke runs `--round28-
+production 2 --round28-sizing $S --sizing-sha256 $SS` on 976200 + 20 (control) and on the full smoke list (B1), then
+`smoke2 --route stage2 --sizing $S --sizing-sha256 $SS --platform mac` writes the `stage2-smoke` receipt. Each measured
+chunk: the control on all three copies with `--seed-offset 977000+50i --seeds 50` and that receipt; `lists-2 --control
+OUT --deals START 50 --sizing $S --sizing-sha256 $SS`; B1 on the committed list with the same receipt; once at the end
+`stage2 --schedule chunks.tsv --sizing $S --sizing-sha256 $SS --build-head $H` (fixed `stage2_readout.json`).
