@@ -1,0 +1,75 @@
+DISAGREE
+
+Sol round 1, shop26-run at `4cfcc3395`. The recorded numbers select `C1: value confirmed` under plan §3.5. The Kf rank-order check was omitted in both partitions. Report the numerical result with that qualification and hold the Stage C handoff pending the check and council disposition.
+
+## Must-fixes
+
+1. Complete the frozen rank-order check on KfAO2's tranche and rest. Prereg §§4 and 9 require the order used to score each ranked trade to match the played exit order. The freeze walkthrough specifies `rank-order` on each K out. The launcher calls it only for KkAO2, and both rank logs list KkAO2 only. `validity` checks cash and game integrity. `pairs` checks the prefix and post-trade hash, which precedes AO2, and compares neither rank nor exit order. The gate reruns the core pairing checks and omits rank order too. [Prereg §4][pr4] [Prereg §9][pr9] [Freeze walkthrough][freeze] [Launcher][launcher] [Tranche rank log][rankt] [Rest rank log][rankr] [Pair fields][trade] [Gate pairing][gatepairs]
+2. Have the run thread run the frozen checker on the same Kf outs already used by the recorded gate and retain both PASS logs. Record that the tranche and gate opened before the missing checks, then bring that deviation and the disposition back to council. A late PASS can close the evidence gap without new games or changed thresholds. A failure needs diagnosis before clearance. Preserve the original decision records and readouts.
+
+## Execution and numerical route
+
+1. The pinned tests and final-code smoke passed as logged. Linux ran the production work with the frozen prereg and Linux identity. M1 was declined. The AO26 scan covered 5,000 deals per lineage. AO2 replayed 1,329 union games plus 300 controls. I reproduced the control selection from the committed scan and union lists and verified that the lists are disjoint and combine to exactly the AO2 list. Scan and replay validity passed, and all control games matched across the required streams. [Test record][tests] [Smoke][smoke] [M1][m1] [Campaign scan and lists][scan] [Control log][controls]
+2. Extension came first and printed counts only. Blueprint-only totals were 573 for AO and 572 for AO2, above the 150 floor. The fitting counts were 130/138/138 and 130/137/138, all above 40. O2 then selected AO2. On 363 games across 247 deals where AO held a copier, AO2 minus AO was +0.107 blinds, with a 95% interval of −0.116 to +0.331. The point was nonnegative and the lower end cleared −0.5. Idle copiers fell from 158 to 41 of 3,236 copiers on the same public boards. The O2 rule passed with an interval that still includes zero. [Extension counts][extlog] [O2 readout][o2log] [Prereg §§3 and 7][denom]
+3. The extension and O2 records entered Git in successive commits, `27ebd5b97` and `d2ba94450`. Their file hashes match the campaign log. I verified that O2 contains the canonical hash of the extension record and the same initial scan and replay digests. The frozen CLI refuses an existing decision path, verifies the extension and input digests before O2, and requires the matching O2 record and baseline digests for K lists, tranche, gate, and bank. The successful readouts attest to those checks. This audit did not recompute hashes from raw outcomes. [Extension record][ext] [O2 record][o2] [Record guards][guards] [Record readback][readback] [Step chronology][chrono]
+4. Both K variants completed 205 tranche games and 777 rest games, with one trade in every eligible game. The committed partition lists are disjoint and match the logged digests. Both partitions passed validity on each arm and pairing across both arms. The paired checks confirm the same pre-trade state and trade. Kk passed rank order in each partition. The sealed summaries printed counts only, and the sizing readout printed no means before the rest launch. The gate followed the rest. The bank followed the gate in the campaign record. [Tranche log][kt] [Rest log][kr] [Sizing][sizing] [Campaign sizing and rest][schedule] [Gate and bank chronology][finish]
+5. Coverage passes first under prereg §6. In lineage order, valid fitting Blueprint purchases were 130/137/138 versus 40 required, full-board sale-and-buy pairs were 99/105/118 versus 20, and evaluable full-board probe paths were 36/41/39 versus 10. Every attempted path rebuilt through K's sale. On the selected AO2 family's first-eligible Blueprint-only stratum, V is +0.832 blinds per eligible game, and its deal-clustered 95% lower end is +0.553. Both clear zero, so the code reaches `C1: value confirmed` in the frozen branch order. Brainstorm cannot change that route. [Coverage rules][pr6] [Gate code][code] [Lineage 1][cov1] [Lineage 2][cov2] [Lineage 3][cov3] [Blueprint result][bp]
+
+## Should-fixes and owner report
+
+1. Distinguish the two interventions. K makes the same cash-funded index trade in each arm, sometimes selling a joker first. Kk blocks voluntary sale of the bought sort id, with a one-step lift if no legal action would remain. Forced removals still apply. Kf leaves resale to the fixed agent. On 572 Blueprint-only games across 324 deals, Kk versus AO2 was +0.832 [0.553, 1.111], Kf versus AO2 was +0.131 [−0.141, 0.403], and Kk versus Kf was +0.701 [0.529, 0.873] blinds, with paired 95% intervals clustered by deal. The last contrast measures the sale restriction and all subsequent changes in play. It cannot identify how often the agent sold the joker, or how much changing its sale decisions through teaching would help. V measures the scripted trade plus restriction on these three fixed parents. The effect of teaching, including on wins, remains unknown. [Plan §3.5][plan35] [K rules][mask] [Blueprint result][bp]
+2. Give the denominator and the whole-scan scale. Blueprint-only opportunities were 572 of 15,000 games and contributed +0.0317 blinds per scanned game. Brainstorm-only was 410 games across 259 deals, with V +0.634 [0.319, 0.949] and +0.0173 per scanned game. No game had both eligible at the index exit. Pooled V was +0.749 [0.541, 0.958] on 982 games across 571 deals. Actual all-scan V was +0.049 [0.035, 0.063], beside the plan's 0.11-blind half-width for an ordinary-deal comparison at 15 training copies per arm. Include the extension and AO2 decisions, per-lineage coverage, and the exact rank-check disposition. [Blueprint and ancillary strata][bp] [Pooled and all-scan][all]
+3. Report the bank as 1,336 valid fitting **action labels** across both copiers, with its committed hash. Saved-mask membership, action kind, and sort-id matching establish legal labels. A two-step trade counts only as a valid pair, and the probe rebuild checks K's sale and its resulting buy state. Neither check establishes that the trade was a good strategic decision. The breakdown spans fitting and probe deals: 438 of 572 Blueprint trades were full-board sale-funded, 36 were sale-funded with a slot free, and 98 were direct buys. All breakdown entries were valid. Eleven Blueprint trades had no resolved target at exit, including three full-board sales. Card Sharp accounted for 54 Blueprint targets, and many targets were sparse. Keep the frozen coverage rule. Make the scope of the breakdown and the distinction between a resolved target and a useful copy explicit. [Label checks][labels] [Coverage breakdown code][breakdown] [Coverage output][cov1] [Bank][bank]
+4. Fix the O2 denominator label in the owner report. The campaign row calls the 3,236 denominator copier boards. The readout sums copies of jokers across public shop-exit boards. Preserve the status counts, including refused, protected, and excluded boards, beside the idle counts. For the Blueprint mechanism, a later authorized summary can show Kf voluntary resales versus forced removals and their timing, plus Kk lifts. The supplied C1 output has no such rates. [Campaign O2 row][o2campaign] [Denominator code][dencode] [Removal fields][mask]
+
+## Stage C's own plan step
+
+1. After the gate is cleared, freeze what counts as useful retention. The Blueprint gap makes the plain test whether the agent, with ordinary sale freedom, buys and keeps a Blueprint long enough to enter a blind with a live target. Keep P, O and OT paired by parent lineage, with AO2 in both reorder training arms and in every evaluation arm. OT teaches the index trade through the full policy mask, then stops after update 195. Preserve the held-out deal split and the hash of the fitting bank. Freeze shared instrumentation for buys and pack picks, Blueprint sort-id traces to the next blind, early sales, other removals, game ends, and training exposure. Include weak and no-target controls and the all-sale probe. Use the frozen took/stayed/games/kept/no-collapse rules and the count-only extra-block decision. [C1 design][c1] [C1 gate][c1gate]
+2. Before any C1 readout opens, have council fix the smallest worthwhile C2 conditional gain and the power method. The plan's +0.30 blinds on a parent-selected Blueprint-opportunity deal is a planning value. Specify the 80% power calculation, conservative training-copy variability range, and use of C1 deal variability. Freeze the 20% overlap calculation for each P lineage, including qualifying buys before the exit. C1 screens behaviour. C2 is the conditional blinds test only if behaviour, overlap and precision qualify. [C2 screens][c2]
+3. Freeze the native AO2 transition and accounting parity checks, bank loader and fixed batches, alternate-sale reconstruction, teacher KL and health windows, update-195 checkpoint binding, fresh paired seeds, and lane pass files. Require the native clean-clone regression and planned smoke before launch. This review ran no games or training and opened no raw outcome files. [Stage C acceptance][ctests] [Stage C freeze items][cfreeze]
+
+[pr4]: /home/lostcase/.t3/worktrees/balatro_rl/shop26-run-39e6316809111123/notes/decisions/rust_port/shop26/stageB_prereg.md:170
+[pr9]: /home/lostcase/.t3/worktrees/balatro_rl/shop26-run-39e6316809111123/notes/decisions/rust_port/shop26/stageB_prereg.md:418
+[freeze]: /home/lostcase/.t3/worktrees/balatro_rl/shop26-run-39e6316809111123/notes/decisions/rust_port/advisor/shop26_freeze_sol_r5.md:36
+[launcher]: /home/lostcase/personal_projects/balatro_rl/jobs/shop26/run/k_part.sh:27
+[rankt]: /home/lostcase/personal_projects/balatro_rl/jobs/shop26/run/logs/rank_order_tranche.txt:1
+[rankr]: /home/lostcase/personal_projects/balatro_rl/jobs/shop26/run/logs/rank_order_rest.txt:1
+[trade]: /home/lostcase/.t3/worktrees/balatro_rl/shop26-run-39e6316809111123/scripts/shop26_check.py:27
+[gatepairs]: /home/lostcase/.t3/worktrees/balatro_rl/shop26-run-39e6316809111123/scripts/shop26_readout.py:487
+[tests]: /home/lostcase/.t3/worktrees/balatro_rl/shop26-run-39e6316809111123/notes/decisions/jackdaw_rust_upgrade_campaign.tsv:864
+[smoke]: /home/lostcase/.t3/worktrees/balatro_rl/shop26-run-39e6316809111123/notes/decisions/rust_port/shop26/smoke_report.md:8
+[m1]: /home/lostcase/.t3/worktrees/balatro_rl/shop26-run-39e6316809111123/notes/decisions/rust_port/shop26/amendment_M1.md:3
+[scan]: /home/lostcase/.t3/worktrees/balatro_rl/shop26-run-39e6316809111123/notes/decisions/jackdaw_rust_upgrade_campaign.tsv:899
+[controls]: /home/lostcase/personal_projects/balatro_rl/jobs/shop26/run/logs/control_initial.txt:7
+[extlog]: /home/lostcase/personal_projects/balatro_rl/jobs/shop26/run/logs/extension_record.txt:1
+[o2log]: /home/lostcase/personal_projects/balatro_rl/jobs/shop26/run/logs/o2_record.txt:1
+[denom]: /home/lostcase/.t3/worktrees/balatro_rl/shop26-run-39e6316809111123/notes/decisions/rust_port/shop26/stageB_prereg.md:135
+[ext]: /home/lostcase/.t3/worktrees/balatro_rl/shop26-run-39e6316809111123/notes/decisions/rust_port/shop26/stageB/records/extension.json:1
+[o2]: /home/lostcase/.t3/worktrees/balatro_rl/shop26-run-39e6316809111123/notes/decisions/rust_port/shop26/stageB/records/o2.json:1
+[guards]: /home/lostcase/.t3/worktrees/balatro_rl/shop26-run-39e6316809111123/scripts/shop26_readout.py:795
+[readback]: /home/lostcase/.t3/worktrees/balatro_rl/shop26-run-39e6316809111123/scripts/shop26_readout.py:818
+[chrono]: /home/lostcase/.t3/worktrees/balatro_rl/shop26-run-39e6316809111123/notes/decisions/jackdaw_rust_upgrade_campaign.tsv:912
+[kt]: /home/lostcase/personal_projects/balatro_rl/jobs/shop26/run/logs/k_tranche.log:15
+[kr]: /home/lostcase/personal_projects/balatro_rl/jobs/shop26/run/logs/k_rest.log:15
+[sizing]: /home/lostcase/personal_projects/balatro_rl/jobs/shop26/run/logs/tranche_readout.txt:1
+[schedule]: /home/lostcase/.t3/worktrees/balatro_rl/shop26-run-39e6316809111123/notes/decisions/jackdaw_rust_upgrade_campaign.tsv:922
+[finish]: /home/lostcase/.t3/worktrees/balatro_rl/shop26-run-39e6316809111123/notes/decisions/jackdaw_rust_upgrade_campaign.tsv:927
+[pr6]: /home/lostcase/.t3/worktrees/balatro_rl/shop26-run-39e6316809111123/notes/decisions/rust_port/shop26/stageB_prereg.md:252
+[code]: /home/lostcase/.t3/worktrees/balatro_rl/shop26-run-39e6316809111123/scripts/shop26_readout.py:670
+[cov1]: /home/lostcase/.t3/worktrees/balatro_rl/shop26-run-39e6316809111123/notes/decisions/rust_port/shop26/stageB/records/gate.txt:130
+[cov2]: /home/lostcase/.t3/worktrees/balatro_rl/shop26-run-39e6316809111123/notes/decisions/rust_port/shop26/stageB/records/gate.txt:258
+[cov3]: /home/lostcase/.t3/worktrees/balatro_rl/shop26-run-39e6316809111123/notes/decisions/rust_port/shop26/stageB/records/gate.txt:383
+[bp]: /home/lostcase/.t3/worktrees/balatro_rl/shop26-run-39e6316809111123/notes/decisions/rust_port/shop26/stageB/records/gate.txt:5
+[plan35]: /home/lostcase/.t3/worktrees/balatro_rl/shop26-run-39e6316809111123/notes/decisions/rust_port/shop26_plan.md:149
+[mask]: /home/lostcase/.t3/worktrees/balatro_rl/shop26-run-39e6316809111123/notes/decisions/rust_port/shop26/stageB_prereg.md:194
+[all]: /home/lostcase/.t3/worktrees/balatro_rl/shop26-run-39e6316809111123/notes/decisions/rust_port/shop26/stageB/records/gate.txt:92
+[labels]: /home/lostcase/.t3/worktrees/balatro_rl/shop26-run-39e6316809111123/scripts/shop26_readout.py:542
+[breakdown]: /home/lostcase/.t3/worktrees/balatro_rl/shop26-run-39e6316809111123/scripts/shop26_readout.py:596
+[bank]: /home/lostcase/.t3/worktrees/balatro_rl/shop26-run-39e6316809111123/notes/decisions/rust_port/shop26/stageB/records/bank.txt:1
+[o2campaign]: /home/lostcase/.t3/worktrees/balatro_rl/shop26-run-39e6316809111123/notes/decisions/jackdaw_rust_upgrade_campaign.tsv:914
+[dencode]: /home/lostcase/.t3/worktrees/balatro_rl/shop26-run-39e6316809111123/scripts/shop26_readout.py:406
+[c1]: /home/lostcase/.t3/worktrees/balatro_rl/shop26-run-39e6316809111123/notes/decisions/rust_port/shop26_plan.md:187
+[c1gate]: /home/lostcase/.t3/worktrees/balatro_rl/shop26-run-39e6316809111123/notes/decisions/rust_port/shop26_plan.md:227
+[c2]: /home/lostcase/.t3/worktrees/balatro_rl/shop26-run-39e6316809111123/notes/decisions/rust_port/shop26_plan.md:274
+[ctests]: /home/lostcase/.t3/worktrees/balatro_rl/shop26-run-39e6316809111123/notes/decisions/rust_port/shop26_plan.md:339
+[cfreeze]: /home/lostcase/.t3/worktrees/balatro_rl/shop26-run-39e6316809111123/notes/decisions/rust_port/shop26/stageB_prereg.md:540
