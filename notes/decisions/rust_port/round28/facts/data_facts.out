@@ -1,0 +1,267 @@
+== 0. Checks
+copy 1 LH2RRAOa4: games 600, wins 14, won != (blinds == 24): 0
+copy 1 LH2RR78AOa4: games 600, wins 18, won != (blinds == 24): 0
+copy 1 LH2RR78AOa4: voucher events 0; fill sources {'played': 205, 'control_fill': 395}
+   RR reroll rows (interest_cap, floor): {('25', '25'): 6029}
+copy 2 LH2RRAOa4: games 600, wins 14, won != (blinds == 24): 0
+copy 2 LH2RR78AOa4: games 600, wins 20, won != (blinds == 24): 0
+copy 2 LH2RR78AOa4: voucher events 0; fill sources {'played': 187, 'control_fill': 413}
+   RR reroll rows (interest_cap, floor): {('25', '25'): 4899}
+copy 3 LH2RRAOa4: games 600, wins 23, won != (blinds == 24): 0
+copy 3 LH2RR78AOa4: games 600, wins 28, won != (blinds == 24): 0
+copy 3 LH2RR78AOa4: voucher events 0; fill sources {'played': 233, 'control_fill': 367}
+   RR reroll rows (interest_cap, floor): {('25', '25'): 4007}
+wins pooled: control 51, treatment world 66
+
+== Q1. Exit-23 firings in the treatment world (last eval row per (copy, deal, visit) at blinds_done 23)
+stop reason: cap5 0/3/0 = 3; cash_joker 19/16/38 = 73; floor 40/28/45 = 113; outcome 0/1/2 = 3; swap 1/4/1 = 6
+firings by copy [60, 52, 86] = 198
+RR reroll rows at exit 23 (all firings): 163
+treatment-world games with blinds >= 23 (reach exit 23): 198; with an exit-23 firing: 198; firings in games not reaching 23: 0
+fill source of the 198 firing games: {'played': 198}
+fill source of the 113 floor-stop games: {'played': 113}
+
+raw-out mapping (archive/round27/from_mac/B??_treatment/ckpt), and raw exit-23 rr_log rows vs data/
+treatment games in raw ckpt files: 625; played per fill.csv: 625; equal sets: True
+exit-23 firings whose raw last-eval row equals data/ (11 fields + row count): 198 of 198
+raw blinds == runs.csv blinds on played games: 625 of 625
+
+floor stops 113 on 81 deals; won 28, lost 85
+deals by number of copies with a floor stop: {1: 53, 2: 24, 3: 4}
+price derivation check (the exit-23 firings with at least one RR reroll): derived pre-firing price == first logged RR price: 98 of 98
+last RR reroll dollars_after == last-eval dollars: 198 of 198
+floor-stop condition dollars - next_price < floor holds on 113 of 113 floor stops
+floor stops with Chaos held: 0; next price != 5 + RR rerolls (agent rerolled first): 45
+floor stops holding Bull or Bootstraps at the last eval: 0; at the first eval: 0
+floor stops' interest_cap on their reroll rows: {25: 94, None: 19}
+floor stops by joker count / slots (last eval): {(5, 5): 109, (6, 6): 4}; free slot (n_jokers < slots): 0
+floor stops by last-eval outcome: {'no_pass': 104, 'no_offer': 9}
+wrote floor_stops.tsv (113 rows)
+floor-stop games by chunk: {'B01': 8, 'B02': 8, 'B03': 11, 'B04': 4, 'B05': 6, 'B06': 16, 'B07': 9, 'B08': 23, 'B09': 5, 'B10': 2, 'B11': 12, 'B12': 9}
+floor-stop pairs where the control (LH2RRAOa4) game won: 23; treatment won & control lost 7, treatment lost & control won 2
+   T != C on copy 1 deal 966080: T won 1, C won 0, C blinds 23; T RR78 reroll/swap before exit 23 at blinds_done [18, 19, 20, 21, 22]; exit-23 rerolls 2
+   T != C on copy 1 deal 966295: T won 1, C won 0, C blinds 22; T RR78 reroll/swap before exit 23 at blinds_done [18, 19, 20, 21, 22]; exit-23 rerolls 3
+   T != C on copy 1 deal 966341: T won 0, C won 1, C blinds 24; T RR78 reroll/swap before exit 23 at blinds_done [18, 19, 20, 21, 22]; exit-23 rerolls 1
+   T != C on copy 1 deal 966527: T won 0, C won 1, C blinds 24; T RR78 reroll/swap before exit 23 at blinds_done [18, 19, 20, 21, 22]; exit-23 rerolls 2
+   T != C on copy 1 deal 966580: T won 1, C won 0, C blinds 20; T RR78 reroll/swap before exit 23 at blinds_done [18, 19, 20, 21, 22]; exit-23 rerolls 2
+   T != C on copy 2 deal 966045: T won 1, C won 0, C blinds 20; T RR78 reroll/swap before exit 23 at blinds_done [18, 19, 20, 21, 22]; exit-23 rerolls 2
+   T != C on copy 2 deal 966295: T won 1, C won 0, C blinds 23; T RR78 reroll/swap before exit 23 at blinds_done [18, 19, 20, 21, 22]; exit-23 rerolls 2
+   T != C on copy 3 deal 966294: T won 1, C won 0, C blinds 22; T RR78 reroll/swap before exit 23 at blinds_done [18, 19, 20, 22]; exit-23 rerolls 2
+   T != C on copy 3 deal 966297: T won 1, C won 0, C blinds 20; T RR78 reroll/swap before exit 23 at blinds_done [18, 19, 21, 22]; exit-23 rerolls 0
+
+== Q2. Headroom at the 113 floor stops
+cash at stop: min 7, q25 26, median 27, q75 29, max 31, mean 26.7
+   histogram: {7: 1, 10: 1, 12: 1, 15: 1, 16: 1, 19: 1, 21: 1, 24: 2, 25: 15, 26: 18, 27: 16, 28: 17, 29: 22, 30: 15, 31: 1}
+cash at firing start (k=0 eval): q25 32, median 35, q75 38
+RR rerolls already used in the firing: {0: 19, 1: 45, 2: 48, 3: 1}
+next reroll price at the stop: {5: 5, 6: 30, 7: 75, 8: 3}
+B1 extra looks ($0 floor, total <= 5 per exit): {1: 3, 2: 5, 3: 94, 4: 11}; mean 3.00; total 339
+   cash left after all those looks: median 3, q25 2, q75 5
+   Opus r2 method ($5 for no-reroll firings): {1: 2, 2: 6, 3: 88, 4: 17}; mean 3.06
+   no-reroll floor stops 19: their next price {5: 5, 6: 14}
+   looks keeping >= $4 for a buy after the look: mean 2.50, dist {0: 1, 1: 2, 2: 50, 3: 60}
+   looks keeping >= $6 for a buy after the look: mean 2.19, dist {0: 2, 1: 3, 2: 80, 3: 28}
+   looks keeping >= $8 for a buy after the look: mean 2.09, dist {0: 3, 1: 2, 2: 90, 3: 18}
+floor stops whose LAST eval excluded >= 1 pair on the reserve (inel_reserve > 0): 39; any eval in the firing: 39
+   inel_reserve on the last eval (count of pairs): {0: 74, 1: 3, 2: 5, 3: 9, 4: 5, 5: 14, 7: 1, 8: 1, 10: 1}
+   of those 39: won 8, last outcome {'no_pass': 39}
+non-floor exit-23 firings: 85
+   cap5: 3 (by copy [0, 3, 0]); last outcome {'no_offer': 1, 'no_pass': 2}; holding Bull/Bootstraps 0; rerolls {5: 3}; swap_k {'-1': 3}; won 0; cash median 46
+   cash_joker: 73 (by copy [19, 16, 38]); last outcome {'no_pass': 67, 'no_offer': 6}; holding Bull/Bootstraps 73; rerolls {0: 73}; swap_k {'-1': 73}; won 35; cash median 134
+   outcome: 3 (by copy [0, 1, 2]); last outcome {'free_slot': 3}; holding Bull/Bootstraps 0; rerolls {0: 3}; swap_k {'-1': 3}; won 0; cash median 27
+   swap: 6 (by copy [1, 4, 1]); last outcome {'swap': 6}; holding Bull/Bootstraps 2; rerolls {0: 5, 4: 1}; swap_k {'4': 1, '0': 5}; won 3; cash median 56
+   cash_joker detail: Bull 48, Bootstraps 33
+
+== Q3. Boss mix of the floor stops (Ante 8 Boss = blind 24 of blinds.csv.gz)
+boss | floor stops | lost | won | losses' chips/target q25 / median / q75 | losses >= 0.5 | >= 0.75 | >= 0.9
+bl_final_leaf | 33 | 16 | 17 | 0.44 / 0.67 / 0.85 | 11 | 7 | 3
+bl_final_vessel | 24 | 23 | 1 | 0.30 / 0.34 / 0.38 | 3 | 1 | 0
+bl_final_heart | 24 | 24 | 0 | 0.39 / 0.45 / 0.57 | 10 | 0 | 0
+bl_final_acorn | 19 | 19 | 0 | 0.10 / 0.18 / 0.39 | 3 | 0 | 0
+bl_final_bell | 13 | 3 | 10 | 0.68 / 0.79 / 0.86 | 3 | 2 | 1
+ALL | 113 | 85 | 28 | 0.30 / 0.40 / 0.56 | 30 | 10 | 4
+all 198 exit-23 firings by boss (games, won): bl_final_acorn 43 (4), bl_final_bell 34 (25), bl_final_heart 37 (5), bl_final_leaf 50 (30), bl_final_vessel 34 (2)
+floor-stop losses with inel_reserve > 0 on the last eval, by boss: {'bl_final_acorn': 9, 'bl_final_heart': 9, 'bl_final_leaf': 5, 'bl_final_vessel': 7, 'bl_final_bell': 1}
+
+== Q4. Variance of the paired per-deal WIN difference (Round 27 Stage B, zero-filled world, per_seed.csv)
+discordant (copy, deal) pairs: 19 of 1800 (1.1%): gains 17, losses 2, net 15
+deals with a non-zero mean-of-3 win difference: 15; values {np.float64(-0.3333): 2, np.float64(0.0): 585, np.float64(0.3333): 10, np.float64(0.6667): 2, np.float64(1.0): 1}
+per-deal mean +0.00833 (+0.833 pp), sd 0.07287 (ddof 1), sd^2 0.005310, 95% CI +0.250 to +1.416 pp
+discordance per pair d27 = 0.01056; d27/3 = 0.003519; observed sd^2 / (d27/3) = 1.509 (clustering factor)
+blinds difference for reference: mean +0.0494, sd 0.2983 (README: +0.0494, sd 0.2983)
+analog (descriptive): Round 27 pairs whose first RR78 reroll or swap at Antes 7-8 is at exit 23
+   pairs 5 (control also reached exit 23: 5; with a swap at 23: 3); win gains 1, losses 0, both won 0; flip rate 20.0%
+   if B1 changes all 113 floor-stop pairs at that flip rate: discordance 0.01256 per pair (an analog, not a measurement of B1)
+Round 27 flip rate per ACTED pair (treatment rr_log has a reroll or a swap at Antes 7-8; played games only):
+   acted pairs 416; discordant among them 19 (gains 17, losses 2); flip rate 0.0457; discordant pairs outside the acted set 0
+   B1 implied discordance if all 113 floor-stop pairs act and flip at that rate: 0.0457 x 113 / 1800 = 0.00287
+   bound: every floor-stop pair flips -> 113 / 1800 = 0.06278; only the 85 losses can gain, only the 28 wins can lose
+
+N80 = 7.85 sd^2 / effect^2 (deals; 3 copies per deal). 'x' = effect exceeds discordance (impossible).
+(a) sd^2 = sd27^2 x d/d27 (sd27^2 0.005310, d27 0.01056); (b) sd^2 = d/3
+d | (a) sd | (a) N80 at +0.15 / +0.20 / +0.25 / +0.50 pp | (b) sd | (b) N80 at +0.15 / +0.20 / +0.25 / +0.50 pp
+0.00250 | 0.0355 | 4,388 / 2,468 / 1,580 / x | 0.0289 | 2,907 / 1,635 / 1,047 / x
+0.00300 | 0.0388 | 5,265 / 2,962 / 1,895 / x | 0.0316 | 3,489 / 1,962 / 1,256 / x
+0.00400 | 0.0449 | 7,020 / 3,949 / 2,527 / x | 0.0365 | 4,652 / 2,617 / 1,675 / x
+0.00287 (R27 acted-pair flip rate x 113/1800) | 0.0380 | 5,032 / 2,831 / 1,812 / x | 0.0309 | 3,335 / 1,876 / 1,200 / x
+0.00500 | 0.0502 | 8,775 / 4,936 / 3,159 / 790 | 0.0408 | 5,815 / 3,271 / 2,093 / 523
+0.01256 (20% of 113/1800, hypothetical) | 0.0795 | 22,035 / 12,395 / 7,933 / 1,983 | 0.0647 | 14,602 / 8,213 / 5,257 / 1,314
+unit checks: Opus r2 (+0.15 pp, d 0.25%, sd^2 = d/3) 2,907; (+0.25 pp, d 0.4%) 1,675; Sol r2 (+0.20 pp, d 0.30%) independent 1,962, perfect within-deal correlation 5,888
+
+== Q5. Cost (per-game `seconds` from ckpt records = worker-seconds per game)
+Mac, Round 27 Stage B (W=12, chunks 4: 12 processes on 15 cores, full load), by arm and final blinds:
+   LH2RRAOa4 all: n 1800, mean 95.9, median 89.9, p90 182.5, sum 172,555
+   LH2RRAOa4 >=18: n 577, mean 128.5, median 123.1, p90 218.0, sum 74,147
+   LH2RRAOa4 >=21: n 207, mean 125.4, median 117.3, p90 217.3, sum 25,963
+   LH2RRAOa4 >=23: n 177, mean 118.7, median 107.6, p90 204.5, sum 21,007
+   LH2RRAOa4 <18: n 1223, mean 80.5, median 75.4, p90 155.6, sum 98,409
+   LH2RR78AOa4 all: n 625, mean 121.4, median 111.0, p90 200.7, sum 75,851
+   LH2RR78AOa4 >=18: n 577, mean 122.4, median 112.1, p90 201.5, sum 70,645
+   LH2RR78AOa4 >=21: n 228, mean 115.3, median 103.0, p90 201.1, sum 26,279
+   LH2RR78AOa4 >=23: n 198, mean 111.5, median 98.7, p90 197.7, sum 22,071
+   LH2RR78AOa4 <18: n 48, mean 108.5, median 102.6, p90 171.8, sum 5,206
+Mac, Round 27 panel 100000-100299 (W=12, chunks 12, full games of every deal):
+   LH2RRAOa4 all: n 900, mean 100.8, median 95.4, p90 194.5, sum 90,690
+   LH2RRAOa4 >=18: n 285, mean 133.6, median 127.3, p90 222.4, sum 38,084
+   LH2RRAOa4 >=21: n 113, mean 142.3, median 114.1, p90 261.3, sum 16,084
+   LH2RRAOa4 >=23: n 86, mean 134.1, median 110.5, p90 259.1, sum 11,536
+   LH2RRAOa4 <18: n 615, mean 85.5, median 80.6, p90 163.5, sum 52,606
+   LH2RR78AOa4 all: n 900, mean 98.5, median 92.3, p90 193.3, sum 88,622
+   LH2RR78AOa4 >=18: n 285, mean 129.5, median 122.2, p90 222.4, sum 36,919
+   LH2RR78AOa4 >=21: n 118, mean 134.5, median 107.9, p90 255.9, sum 15,873
+   LH2RR78AOa4 >=23: n 95, mean 124.0, median 102.1, p90 251.2, sum 11,782
+   LH2RR78AOa4 <18: n 615, mean 84.1, median 79.3, p90 159.3, sum 51,703
+Mac per-chunk mean s/game (control, treatment):
+   B01 85 / 121; B02 92 / 110; B03 98 / 123; B04 104 / 133; B05 93 / 129; B06 94 / 119; B07 105 / 125; B08 99 / 121; B09 95 / 110; B10 92 / 112; B11 94 / 125; B12 100 / 127
+Linux, shop25 Stage B chunks B23-B26 (W=8, 6 cells x 10 chunks: 8 processes on 8 cores, full load):
+   LH2RRAOa4 all: n 600, mean 258.6, median 247.8, p90 480.0, sum 155,139
+   LH2RRAOa4 >=18: n 179, mean 355.4, median 352.9, p90 610.7, sum 63,618
+   LH2RRAOa4 >=21: n 71, mean 363.0, median 354.6, p90 635.5, sum 25,772
+   LH2RRAOa4 >=23: n 64, mean 355.6, median 339.3, p90 632.7, sum 22,755
+   LH2RRAOa4 <18: n 421, mean 217.4, median 216.1, p90 421.6, sum 91,521
+   LH2RAOa4 all: n 600, mean 275.4, median 262.4, p90 548.6, sum 165,252
+   LH2RAOa4 >=18: n 163, mean 395.2, median 378.9, p90 628.0, sum 64,418
+   LH2RAOa4 >=21: n 50, mean 410.2, median 381.9, p90 725.6, sum 20,511
+   LH2RAOa4 >=23: n 40, mean 381.3, median 368.6, p90 637.8, sum 15,252
+   LH2RAOa4 <18: n 437, mean 230.7, median 216.6, p90 456.4, sum 100,834
+   per-chunk Linux mean s/game (both arms): B23 273 (n 300), B24 272 (n 300), B25 238 (n 300), B26 285 (n 300)
+Linux, Round 27 identity 968000-968019 copy s1 (W=8 but chunks 1 x 2 arms = 2 processes: LOW load):
+   LH2RRAOa4 all: n 20, mean 173.5, median 142.8, p90 299.2, sum 3,470
+   LH2RRAOa4 >=18: n 7, mean 210.2, median 146.2, p90 342.2, sum 1,471
+   LH2RRAOa4 >=21: n 3, mean 110.4, median 140.9, p90 145.1, sum 331
+   LH2RR78AOa4 all: n 20, mean 183.6, median 144.6, p90 319.1, sum 3,672
+   LH2RR78AOa4 >=18: n 7, mean 239.0, median 276.2, p90 377.6, sum 1,673
+   LH2RR78AOa4 >=21: n 4, mean 173.1, median 146.2, p90 290.9, sum 693
+   identity_linux game-seconds 7,142: / 8 = 15 min, / 2 = 60 min; observed wall 61 min (campaign log 2026-11-20T03:41Z row: 02:37-03:38Z; manifest 10:37:31 -> results 11:38:44 SGT)
+wall-time cross-checks:
+   Mac B01 control: game-seconds 12,687 / 12 = 18 min vs wall 21 min (campaign log) -> factor 1.19
+   Mac B01 treatment: game-seconds 5,804 / 12 = 8 min vs wall 12 min (campaign log) -> factor 1.49
+   Mac panel LH2RR78AOa4: game-seconds 88,622 / 12 = 123 min vs wall 137 min (campaign log) -> factor 1.11
+   Mac panel LH2RRAOa4: game-seconds 90,690 / 12 = 126 min vs wall 137 min (campaign log) -> factor 1.09
+   Linux shop25 B23_linux_965050: wall 178 min; game-seconds 82,048 / 8 = 171 min -> factor 1.04
+   Linux shop25 B24_linux_965100: wall 182 min; game-seconds 81,635 / 8 = 170 min -> factor 1.07
+   Linux shop25 B25_linux2_965150: wall 161 min; game-seconds 71,347 / 8 = 149 min -> factor 1.09
+
+the 113 floor-stop games as recorded (Mac, treatment): mean 118.4 s, median 102.1, p90 202.2, max 362.6, sum 13,382 s
+Linux(W=8, shop25 LH2RRAOa4) / Mac(W=12, R27 control LH2RRAOa4) s/game: games >= 23 blinds 3.00, all games 2.70
+(i) Linux replay, 113 B1 + 113 unchanged-RR78 reruns = 226 whole games at 355 s (scaled from the 113 Mac seconds x ratio): 80,180 game-s / 8 workers = 2.78 h, x 1.05 overhead = 2.92 h
+(i) Linux replay, 113 B1 + 113 unchanged-RR78 reruns = 226 whole games at 356 s (Linux shop25 LH2RRAOa4 games >= 23 blinds mean): 80,354 game-s / 8 workers = 2.79 h, x 1.05 overhead = 2.93 h
+   longest single game (tail): Mac max 363 s x 3.00 = 18 min on Linux
+   Mac alternative (W=12, x1.10): 0.68 h
+   Round 27 Stage B pipeline factor: games 07:10-15:20Z = 490 min wall (campaign log 15:30:49Z row) vs game-seconds 248,407 / 12 = 345 min -> factor 1.42 (includes list commits and pulls between halves)
+   chunk granularity, simulated (226 games = 113 pairs x 2 arms; 6 jobs = 3 copies x 2 arms; durations = recorded Mac s x 3.00; 8 workers; tasks taken in order):
+      --chunks 1: 6 tasks, makespan 4.57 h (ideal 2.78 h)
+      --chunks 2: 12 tasks, makespan 3.92 h (ideal 2.78 h)
+      --chunks 4: 24 tasks, makespan 3.10 h (ideal 2.78 h)
+      --chunks 6: 36 tasks, makespan 3.22 h (ideal 2.78 h)
+      --chunks 8: 48 tasks, makespan 3.01 h (ideal 2.78 h)
+      --chunks 12: 72 tasks, makespan 3.01 h (ideal 2.78 h)
+
+(ii) Fresh stage per 100 deals: control = LH2RR78AOa4 on every (copy, deal); treatment B1 only on pairs whose control floor-stops at exit 23, plus a skip sample
+   trigger rate: 113 floor-stop pairs / 600 deals = 18.8 pairs per 100 deals (6.3% of pairs)
+   skip sample: Round 27 used 48 sampled pairs per 600 deals = 8 pairs per 100 deals (assumed same rate)
+   Mac (W=12, x1.1): control 300 x 98 = 29,541 s; treatment 18.8 x 111 + 8 x 98 = 2,887 s; total 32,428 game-s -> 0.83 h wall per 100 deals
+      100 deals: 0.8 h (at the Round 27 pipeline factor 1.42: 1.1 h)
+      600 deals: 5.0 h (at the Round 27 pipeline factor 1.42: 6.4 h)
+      1700 deals: 14.0 h (at the Round 27 pipeline factor 1.42: 18.1 h)
+      1960 deals: 16.2 h (at the Round 27 pipeline factor 1.42: 20.9 h)
+      2900 deals: 23.9 h (at the Round 27 pipeline factor 1.42: 30.9 h)
+      3000 deals: 24.8 h (at the Round 27 pipeline factor 1.42: 32.0 h)
+   Linux (W=8, x1.05): control 300 x 259 = 77,569 s; treatment 18.8 x 356 + 8 x 259 = 8,765 s; total 86,334 game-s -> 3.15 h wall per 100 deals
+      100 deals: 3.1 h
+      600 deals: 18.9 h
+      1700 deals: 53.5 h
+      1960 deals: 61.7 h
+      2900 deals: 91.3 h
+      3000 deals: 94.4 h
+   (Mac s/game: control = panel LH2RR78AOa4 all-games mean; treatment = Stage B LH2RR78AOa4 played games >= 23 blinds. Linux: shop25 LH2RRAOa4 W=8 means, all games and >= 23 blinds.)
+   Round 27 Stage B overall: 2,425 games (1,800 control + 625 treatment) in 8 h 10 min = 297 games/h on the Mac
+
+== Q6. Deal numbers >= 950000 in committed text (git grep over refs; csv/jsonl/json/gz/html data files excluded)
+   ref HEAD: 6641 matches
+   ref main: 6639 matches
+   ref jackdaw-rust-upgrade: 3201 matches
+   ref origin/jackdaw-rust-upgrade: 6641 matches
+   ref round27: 4681 matches
+   ref shop26-run: 4683 matches
+   ref shop26-build: 2799 matches
+   ref joker-order-training-plan: 2620 matches
+1000-block: distinct numbers seen (refs)
+   950000-950999: 950000, 950001, 950002, 950003, 950004, 950666, ... (8 distinct)
+   951000-951999: 951000, 951005, 951017, 951061, 951086, 951111, ... (51 distinct)
+   952000-952999: 952000, 952001, 952002, 952003, 952004, 952005, ... (452 distinct)
+   953000-953999: 953000
+   956000-956999: 956000
+   959000-959999: 959999
+   960000-960999: 960000, 960001, 960002, 960003, 960004, 960009, ... (7 distinct)
+   961000-961999: 961000, 961009, 961010, 961019, 961020, 961021, ... (24 distinct)
+   962000-962999: 962000, 962999
+   963000-963999: 963000, 963003, 963005, 963006, 963009, 963010, ... (39 distinct)
+   964000-964999: 964000, 964004, 964005, 964008, 964009, 964010, ... (554 distinct)
+   965000-965999: 965000, 965002, 965004, 965006, 965007, 965008, ... (142 distinct)
+   966000-966999: 966000, 966001, 966003, 966004, 966007, 966008, ... (356 distinct)
+   967000-967999: 967249, 967500, 967999
+   968000-968999: 968000, 968019, 968020, 968050, 968059, 968060
+   969000-969999: 969990, 969999
+   970000-970999: 970000, 970010, 970999
+   971000-971999: 971000, 971999
+   972000-972999: 972000, 972003, 972009, 972010, 972011, 972012, ... (28 distinct)
+   973000-973999: 973000, 973999
+   974000-974999: 974000, 974195, 974970, 974999
+   975000-975999: 975000, 975029
+   976000-976999: 976000, 976009, 976010, 976012, 976018, 976019, ... (12 distinct)
+   977000-977999: 977000
+   979000-979999: 979999
+   987000-987999: 987654
+   990000-990999: 990001, 990002, 990003, 990004, 990005, 990006, ... (9 distinct)
+   991000-991999: 991232
+   998000-998999: 998433
+   999000-999999: 999424, 999998, 999999
+recorded games in data/*/per_seed.csv with seed >= 950000, by 1000-block (distinct seeds):
+   shop19_fresh950000: 950000-950999 (1000 seeds)
+   shop20_lh4_951000: 951000-951799 (800 seeds)
+   shop21_rao_952000: 952000-952449 (450 seeds)
+   shop25_rr_964000: 964000-964999 (1000 seeds)
+   shop25_rr_964000: 965000-965249 (250 seeds)
+   round27_rr78_966000: 966000-966599 (600 seeds)
+   shop19_aov970000: 970000-970999 (1000 seeds)
+   code SHOP20_RESERVED = (951000, 951799)
+   code SHOP21_BLOCKS = {"A": (933150, 933299), "B": (952000, 952999)}
+   code SHOP22_BLOCKS = {"A": (961100, 961249), "B": (962000, 962999)}
+   code SHOP25_BLOCKS = {"A": (963100, 963249), "B": (964000, 965249)}
+   code ROUND27_BLOCKS = {"A": (964000, 965249), "B": (966000, 967999), "I": (968000, 968059)}
+   code voucher_rule.py RESERVED = ((950000, 950999), (970000, 971999))
+   code round24_replay.py ALLOW = (952000, 952449)
+   code shop26_stage_b.py STAGE_B_DEALS = ((922000, 929999), (972000, 972029))
+   proposed fresh block 977000-979999: committed-text numbers inside [977000, 979999]; guard overlaps none
+   proposed smoke block 976200-976219: committed-text numbers inside none; guard overlaps none
+   alternative block 980000-982999: committed-text numbers inside none; guard overlaps none
+unfiltered check (every file type, whole tree, every ref) for the proposed blocks:
+   HEAD: 11 files: data/training_curves.csv, data/training_curves.json, logs/shop02/shop02_s1.log, logs/shop02/shop02_s2.log, logs/shop02/shop02_s3.log, native/crates/balatro_native/tests/data/g0.json, notes/decisions/rust_port/round27/facts/data_facts.md, notes/decisions/rust_port/shop05/facts/curves.csv, notes/decisions/rust_port/stage0/deckvalue/out2/steel_chariot_a.jsonl, notes/decisions/rust_port/stage0/deckvalue/out2/steel_death.jsonl, site/results_dashboard.html
+   main: 11 files: data/training_curves.csv, data/training_curves.json, logs/shop02/shop02_s1.log, logs/shop02/shop02_s2.log, logs/shop02/shop02_s3.log, native/crates/balatro_native/tests/data/g0.json, notes/decisions/rust_port/round27/facts/data_facts.md, notes/decisions/rust_port/shop05/facts/curves.csv, notes/decisions/rust_port/stage0/deckvalue/out2/steel_chariot_a.jsonl, notes/decisions/rust_port/stage0/deckvalue/out2/steel_death.jsonl, site/results_dashboard.html
+   jackdaw-rust-upgrade: 10 files: data/training_curves.csv, data/training_curves.json, logs/shop02/shop02_s1.log, logs/shop02/shop02_s2.log, logs/shop02/shop02_s3.log, native/crates/balatro_native/tests/data/g0.json, notes/decisions/rust_port/shop05/facts/curves.csv, notes/decisions/rust_port/stage0/deckvalue/out2/steel_chariot_a.jsonl, notes/decisions/rust_port/stage0/deckvalue/out2/steel_death.jsonl, site/results_dashboard.html
+   origin/jackdaw-rust-upgrade: 11 files: data/training_curves.csv, data/training_curves.json, logs/shop02/shop02_s1.log, logs/shop02/shop02_s2.log, logs/shop02/shop02_s3.log, native/crates/balatro_native/tests/data/g0.json, notes/decisions/rust_port/round27/facts/data_facts.md, notes/decisions/rust_port/shop05/facts/curves.csv, notes/decisions/rust_port/stage0/deckvalue/out2/steel_chariot_a.jsonl, notes/decisions/rust_port/stage0/deckvalue/out2/steel_death.jsonl, site/results_dashboard.html
+   round27: 11 files: data/training_curves.csv, data/training_curves.json, logs/shop02/shop02_s1.log, logs/shop02/shop02_s2.log, logs/shop02/shop02_s3.log, native/crates/balatro_native/tests/data/g0.json, notes/decisions/rust_port/round27/facts/data_facts.md, notes/decisions/rust_port/shop05/facts/curves.csv, notes/decisions/rust_port/stage0/deckvalue/out2/steel_chariot_a.jsonl, notes/decisions/rust_port/stage0/deckvalue/out2/steel_death.jsonl, site/results_dashboard.html
+   shop26-run: 11 files: data/training_curves.csv, data/training_curves.json, logs/shop02/shop02_s1.log, logs/shop02/shop02_s2.log, logs/shop02/shop02_s3.log, native/crates/balatro_native/tests/data/g0.json, notes/decisions/rust_port/round27/facts/data_facts.md, notes/decisions/rust_port/shop05/facts/curves.csv, notes/decisions/rust_port/stage0/deckvalue/out2/steel_chariot_a.jsonl, notes/decisions/rust_port/stage0/deckvalue/out2/steel_death.jsonl, site/results_dashboard.html
+   shop26-build: 10 files: data/training_curves.csv, data/training_curves.json, logs/shop02/shop02_s1.log, logs/shop02/shop02_s2.log, logs/shop02/shop02_s3.log, native/crates/balatro_native/tests/data/g0.json, notes/decisions/rust_port/shop05/facts/curves.csv, notes/decisions/rust_port/stage0/deckvalue/out2/steel_chariot_a.jsonl, notes/decisions/rust_port/stage0/deckvalue/out2/steel_death.jsonl, site/results_dashboard.html
+   joker-order-training-plan: 10 files: data/training_curves.csv, data/training_curves.json, logs/shop02/shop02_s1.log, logs/shop02/shop02_s2.log, logs/shop02/shop02_s3.log, native/crates/balatro_native/tests/data/g0.json, notes/decisions/rust_port/shop05/facts/curves.csv, notes/decisions/rust_port/stage0/deckvalue/out2/steel_chariot_a.jsonl, notes/decisions/rust_port/stage0/deckvalue/out2/steel_death.jsonl, site/results_dashboard.html
