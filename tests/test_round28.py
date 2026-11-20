@@ -508,7 +508,9 @@ def test_precheck_gate_order_and_stage2_shape(monkeypatch, tmp_path):
     sm, ssm = _list(t, "sm.txt", list(range(976200, 976220)))
     sz, ssz = _doc(t, "sizing.json", {"tool": "round28_check sizing", "go": True, "N": 2500, "N_run": 2000})
     am, sam = _doc(t, "am.json", {"round28_stage2_linux": True})
-    r_s1, r_s2 = receipt(t, "smoke1"), receipt(t, "smoke2")
+    r_s1, r_s2 = receipt(t, "smoke1", platform="linux", control_sha256="c" * 64), receipt(t, "smoke2")
+    r_s1_mac = receipt(t, "smoke1", name="s1mac.json", platform="mac", control_sha256="c" * 64)
+    r_s1_unbound = receipt(t, "smoke1", name="s1unbound.json")
     r_id, r_id_other = receipt(t, "identity-1a", list_sha256=s1), receipt(t, "identity-1a", name="o.json",
                                                                          list_sha256="0" * 64)
     r_st2 = receipt(t, "stage2-smoke", sizing_sha256=ssz)
@@ -537,8 +539,11 @@ def test_precheck_gate_order_and_stage2_shape(monkeypatch, tmp_path):
           dict(arms=[CTRL], **p2, **exp3, **rc_(r_st2)),                       # a measured control chunk
           dict(arms=[CTRL], **p2, agents=AGENTS3, seed_offset=978950, seeds=50, **rc_(r_st2)),
           dict(arms=[TREAT], **p2, lh_deal_list=str(ex), list_sha256=sex, **rc_(r_st2))]
+    smoke_machine = lambda kw: "mac" if kw.get("round28_production") else "linux"  # noqa: E731
     for kw in ok:
-        assert run(**kw) == "ok", kw
+        assert run(smoke_machine(kw), **kw) == "ok", kw
+    assert run("mac", arms=[CTRL]) != "ok" and run("mac", arms=[TREAT], **rc_(r_s1)) != "ok"   # Sol r2 finding 1
+    assert run("linux", arms=[TREAT], **rc_(r_s1_mac)) != "ok" and run("linux", arms=[TREAT], **rc_(r_s1_unbound)) != "ok"
     assert run("linux", arms=[CTRL], **p2, **exp3, **rc_(r_st2), round28_amendment=str(am), amendment_sha256=sam) == "ok"
     refused = [dict(arms=[TREAT]),                                             # B1 smoke before smoke 1
                dict(arms=[TREAT], **rc_(r_s2)), dict(arms=[TREAT], **rc_(r_old)),
@@ -555,7 +560,7 @@ def test_precheck_gate_order_and_stage2_shape(monkeypatch, tmp_path):
                dict(arms=[CTRL, TREAT], **p2, **exp3, **rc_(r_st2)),
                dict(arms=[CTRL], agents=["shop13c_s4+ov2"])]
     for kw in refused:
-        assert run(**kw) != "ok", kw
+        assert run(smoke_machine(kw), **kw) != "ok", kw
     assert run("linux", arms=[CTRL], **p2, **exp3, **rc_(r_st2)) != "ok"      # Linux without an amendment
     bad_am, sbad = _doc(t, "bad_am.json", {"note": "no"})
     assert run("linux", arms=[CTRL], **p2, **exp3, **rc_(r_st2), round28_amendment=str(bad_am),
@@ -679,10 +684,12 @@ def cli(monkeypatch, tmp_path):
         pytest.skip("model absent (the manifest hashes it)")
     monkeypatch.setattr(rsp, "ProcessPoolExecutor", NoPool)
     monkeypatch.setattr(rsp, "git_state", lambda: ("a" * 40, []))
-    monkeypatch.setattr(rsp, "round28_machine", lambda: "mac")       # Stage 2's machine (plan section 7)
+    machine = {"now": "mac"}                                          # Stage 2's machine (plan section 7)
+    monkeypatch.setattr(rsp, "round28_machine", lambda: machine["now"])
 
-    def run(*argv, agents=(AGENT,)):
+    def run(*argv, agents=(AGENT,), on="mac"):
         clear_env(monkeypatch)
+        machine["now"] = on
         monkeypatch.setattr(sys, "argv", ["rust_shop_panel.py", "--agents", *agents, *map(str, argv)])
         try:
             rsp.main()
@@ -721,7 +728,8 @@ def test_cli_permission_table(cli):
     vn, svn = _doc(t, "vn.json", {"tool": "round28_check stage2", "route": "NOT SHOWN (inconclusive)"})
     p2 = ("--round28-production", 2, "--round28-sizing", sz, "--sizing-sha256", ssz)
     rc_ = lambda r: ("--round28-receipt", r[0], "--receipt-sha256", r[1])  # noqa: E731
-    r_s1, r_s2, r_id = receipt(t, "smoke1"), receipt(t, "smoke2"), receipt(t, "identity-1a", list_sha256=s1)
+    r_s1, r_s2 = receipt(t, "smoke1", platform="linux", control_sha256="c" * 64), receipt(t, "smoke2")
+    r_id = receipt(t, "identity-1a", list_sha256=s1)
     r_st2 = receipt(t, "stage2-smoke", sizing_sha256=ssz)
     ok = [("--round28-production", 1, "--lh-deal-list", l1, "--list-sha256", s1, "--arms", TREAT, "--out", t / "o1", *head,
            *rc_(r_id)),
@@ -735,13 +743,16 @@ def test_cli_permission_table(cli):
           ("--round28-verdict", v, "--verdict-sha256", sv, "--arms", TREAT, "--seed-offset", 100000, "--seeds", 300,
            "--out", t / "o9", *head),
           ("--arms", CTRL, "--seed-offset", 100000, "--seeds", 300)]                          # ordinary panel use
+    smoke = lambda argv: "linux" if 963000 in argv else "mac"  # noqa: E731  (the smoke deals: Linux only)
     for argv in ok:
-        assert cli(*argv) == "ok", argv
+        assert cli(*argv, on=smoke(argv)) == "ok", argv
+    assert cli("--arms", CTRL, "--seed-offset", 963000, "--seeds", 20, "--out", t / "o12", *head) != "ok"  # Mac smoke
     assert cli(*p2, "--arms", CTRL, "--seed-offset", 977000, "--seeds", 50, "--out", t / "o10", *head, *rc_(r_st2),
                agents=(AGENT, AGENT2, "shop13c_s3+ov2")) == "ok"
     assert cli(*p2, "--arms", CTRL, "--seed-offset", 977000, "--seeds", 50, "--out", t / "o7", *head,
                *rc_(r_st2)) != "ok"                                                           # one copy (MUST-FIX 2)
-    assert cli("--arms", TREAT, "--seed-offset", 963000, "--seeds", 20, "--out", t / "o11", *head) != "ok"   # no receipt
+    assert cli("--arms", TREAT, "--seed-offset", 963000, "--seeds", 20, "--out", t / "o11", *head,
+               on="linux") != "ok"                                                            # no receipt
     refused = [("--arms", TREAT, "--seed-offset", 963000, "--seeds", 20),                     # B1 without the head
                ("--arms", TREAT, "--seed-offset", 100000, "--seeds", 300, "--out", t / "r", *head),
                ("--arms", TREAT, "--seed-offset", 966600, "--seeds", 5, "--out", t / "r", *head),
@@ -1339,25 +1350,25 @@ def smoke1_passed() -> None:
     if not (path and sha):
         pytest.fail(f"a B1 game needs smoke 1's receipt: set {SMOKE1_RECEIPT_ENV}")
     head = subprocess.run(["git", "-C", str(ROOT), "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
-    rsp.round28_receipt(path, sha, "smoke1", head)
+    rsp.round28_receipt(path, sha, "smoke1", head, platform="linux")
 
 
 def test_smoke1_receipt_guard(monkeypatch, tmp_path):
     """The B1-playing tests' guard: no receipt, a wrong head or a wrong gate fails; a PASS smoke1 receipt at HEAD
-    passes (Sol code review MUST-FIX 1)."""
+    passes (Sol code review MUST-FIX 1); a receipt not bound to Linux fails (Sol r2 finding 1)."""
     import subprocess
     head = subprocess.run(["git", "-C", str(ROOT), "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
     for k in SMOKE1_RECEIPT_ENV:
         monkeypatch.delenv(k, raising=False)
     with pytest.raises(pytest.fail.Exception):
         smoke1_passed()
-    for gate, h in (("smoke1", "b" * 40), ("smoke2", head)):
-        p, sha = receipt(tmp_path, gate, head=h, name=f"{gate}{h[:3]}.json")
+    for gate, h, plat in (("smoke1", "b" * 40, "linux"), ("smoke2", head, "linux"), ("smoke1", head, "mac")):
+        p, sha = receipt(tmp_path, gate, head=h, name=f"{gate}{h[:3]}{plat}.json", platform=plat)
         monkeypatch.setenv(SMOKE1_RECEIPT_ENV[0], p)
         monkeypatch.setenv(SMOKE1_RECEIPT_ENV[1], sha)
         with pytest.raises(SystemExit):
             smoke1_passed()
-    p, sha = receipt(tmp_path, "smoke1", head=head)
+    p, sha = receipt(tmp_path, "smoke1", head=head, platform="linux")
     monkeypatch.setenv(SMOKE1_RECEIPT_ENV[0], p)
     monkeypatch.setenv(SMOKE1_RECEIPT_ENV[1], sha)
     smoke1_passed()
@@ -1403,3 +1414,86 @@ def test_smoke2_rr_log_equal_on_trigger_games(monkeypatch, deal):
     assert r28.strip_timing(c["rr_log"]) == r28.strip_timing(t["rr_log"])
     assert r28.b1_failures("t", t) == ([], [])
     assert r28.pair_failures("p", c, t) == ([], [], [])
+
+
+# ------------------------------------------------------------------------------------------------ Fix round 2 (Sol r2)
+
+
+def _mac_smoke_out():
+    """Sol r2 finding 1's probe: smoke 1's 20 games assembled from the two Mac smoke references (11 RR78 games, the 9
+    RR games) under an otherwise valid Mac manifest at head a*40."""
+    import shop22_check as c22
+    t, _ = c22.read_results_file(ARCHIVE / r28.SMOKE_TREATMENT)
+    c, _ = c22.read_results_file(ARCHIVE / r28.SMOKE_CONTROL)
+    j = copy.deepcopy([x for x in t["results"] if x["arm"] == CTRL][0])
+    have = {int(r["seed"]) for r in j["rows"]}
+    for s in [k for k, v in j.items() if isinstance(v, list)]:
+        j[s] = j[s] + [x for x in c["results"][0].get(s, []) if int(x.get("seed", -1)) not in have]
+    m = {"git": "a" * 40, "round28": "smoke", "scorer_overrides": [], "engine": r28.PLATFORM_ENGINES["mac"], "deps": {},
+         "agents": [j["agent"]], "arms": [j["arm"]], "deals": {"offset": 963000, "n": 20}}
+    o = {"path": "mac_smoke", "doc": {"results": [j], "thresholds": t.get("thresholds")}, "sha256": "f" * 64,
+         "manifest": m, "ckpt": None}
+    _pin_identity(o)
+    return o
+
+
+def _pin_identity(o):
+    j = o["doc"]["results"][0]
+    o["manifest"]["identities"] = {f"{j['agent']}|{j['arm']}": hashlib.sha256(json.dumps(j.get("identity"),
+                                                                                         sort_keys=True).encode()).hexdigest()}
+
+
+def test_smoke1_is_the_linux_smoke(monkeypatch, tmp_path):
+    """Sol r2 finding 1: Mac games under a Mac manifest pass every smoke-1 gate, so `smoke1 --platform mac` is refused
+    and the same out fails pins under the default Linux platform: no receipt either way. A Linux PASS receipt binds the
+    platform and the smoke 1 out's sha256."""
+    if not (ARCHIVE / "sha256.txt").exists():
+        pytest.skip("Round 27 archive absent")
+    o = _mac_smoke_out()
+    monkeypatch.setattr(r28, "read_out", lambda p: o)
+    pins = tmp_path / "pins"
+    pins.write_text("".join(f"{r28.sha256_file(ARCHIVE / p)}  {p}\n" for p in (r28.SMOKE_TREATMENT, r28.SMOKE_CONTROL)))
+    base = ["smoke1", "--pins", str(pins), "--run", "x", "--build-head", "a" * 40]
+    assert r28.main([*base, "--out", str(tmp_path / "m.json"), "--platform", "mac"]) == 2
+    assert r28.main([*base, "--out", str(tmp_path / "l.json")]) == 1
+    assert not r28.receipt_path(tmp_path / "m.json").exists() and not r28.receipt_path(tmp_path / "l.json").exists()
+    o["manifest"]["engine"] = o["doc"]["results"][0]["identity"]["engine"] = r28.PLATFORM_ENGINES["linux"]
+    _pin_identity(o)
+    assert r28.main([*base, "--out", str(tmp_path / "ok.json")]) == 0
+    rec = json.loads(r28.receipt_path(tmp_path / "ok.json").read_text())
+    assert rec["binds"] == {"platform": "linux", "control_sha256": "f" * 64}
+
+
+def _smoke2_world(monkeypatch, shas):
+    """cmd_smoke2 with outs and per-game gates stubbed (every gate passing, one B1 trade): the control games of copy 1
+    come from the out named by the first --control path; `shas` maps each out path to its results sha256."""
+    outs = lambda paths: [{"path": p, "sha256": shas[p], "manifest": {"deps": {}}, "doc": {"results": []}}  # noqa: E731
+                          for p in paths]
+    monkeypatch.setattr(r28, "outs_of", outs)
+    seen = {}
+
+    def arm_checks(o, arm, want, *a):
+        if arm == CTRL:
+            seen["ctrl"] = o[0]["path"]
+            return {x: {"file": o[0]["path"], "row": {}, "seconds_per_game": 1.0} for x in want}
+        return {x: {"row": {"b1_swaps": 1, "b1_rerolls": 0}, "b1_log": [{}], "seconds_per_game": 1.0} for x in want}
+    monkeypatch.setattr(r28, "arm_checks", arm_checks)
+    monkeypatch.setattr(r28, "pair_gates", lambda *a: None)
+
+
+def test_smoke2_control_is_smoke1s_linux_out(monkeypatch, tmp_path):
+    """Sol r2 finding 1: smoke 2 is checked on Linux only, needs smoke 1's Linux PASS receipt, and its 20 original
+    control games must come from the out that receipt binds."""
+    t = tmp_path
+    _smoke2_world(monkeypatch, {"ctl": "c" * 64, "other": "d" * 64, "b1": "e" * 64})
+    r_lin = receipt(t, "smoke1", platform="linux", control_sha256="c" * 64)
+    r_mac = receipt(t, "smoke1", name="mac.json", platform="mac", control_sha256="c" * 64)
+    base = ["smoke2", "--treatment", "b1", "--build-head", "a" * 40]
+    rc_ = lambda r: ["--smoke1-receipt", r[0], "--smoke1-receipt-sha256", r[1]]  # noqa: E731
+    assert r28.main([*base, "--control", "ctl", "--out", str(t / "a.json")]) == 2                   # no smoke 1 receipt
+    assert r28.main([*base, "--control", "ctl", "--out", str(t / "b.json"), *rc_(r_mac)]) == 2      # a Mac smoke 1
+    assert r28.main([*base, "--control", "ctl", "--out", str(t / "c.json"), "--platform", "mac", *rc_(r_lin)]) == 2
+    assert r28.main([*base, "--control", "other", "--out", str(t / "d.json"), *rc_(r_lin)]) == 1    # another control
+    assert not r28.receipt_path(t / "d.json").exists()
+    assert r28.main([*base, "--control", "ctl", "--out", str(t / "e.json"), *rc_(r_lin)]) == 0
+    assert json.loads(r28.receipt_path(t / "e.json").read_text())["inputs"]["smoke1_receipt"] == r_lin[1]

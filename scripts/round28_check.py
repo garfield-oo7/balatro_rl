@@ -8,6 +8,7 @@ shop25_check (their per-game checks, `TIMING_KEYS`, the gameplay identity projec
     round28_check.py smoke1      --pins FILE --run OUT --build-head SHA --out SMOKE1.json [--archive DIR]
     round28_check.py smoke2      --control OUT [..] --treatment OUT [..] [--supplement] --build-head SHA
                                  --out SMOKE2.json [--route smoke|stage2] [--platform linux|mac]
+                                 [--smoke1-receipt FILE --smoke1-receipt-sha256 SHA]   (route smoke)
                                  [--sizing FILE --sizing-sha256 SHA] [--amendment FILE --amendment-sha256 SHA]
     round28_check.py identity-1a --pins FILE --list FILE --rerun OUT [..] --build-head SHA --out ID.json [--archive DIR]
     round28_check.py chunk       --arm control|b1 --outs OUT [..] (--list FILE | --deals START N [--copies K ..])
@@ -28,6 +29,9 @@ stamped file under OFFICIAL_DIR/diagnosis/ and exits 1.
 **Gate receipts (Sol code review MUST-FIX 1).** On PASS, `smoke1`, `smoke2` (with coverage), `identity-1a` and the
 Stage 2 smoke (`smoke2 --route stage2`) write a receipt beside their report (`X.json` -> `X.receipt.json`, created
 once): gate, PASS, build head, the hash it binds (the Stage 1 list, the sizing record), the outs and their sha256.
+**Smoke 1 and smoke 2 are the Linux cross-machine smoke (Sol r2 finding 1):** both refuse `--platform mac`; the smoke1
+receipt binds the platform and its out's results sha256, and smoke 2 (`--route smoke`) needs that receipt
+(`--smoke1-receipt`, `--smoke1-receipt-sha256`) and its 20 original control games from that very out.
 rust_shop_panel's Round 28 precheck takes it by path and logged sha256 (`--round28-receipt`, `--receipt-sha256`):
 smoke1 before B1 on smoke deals, smoke2 before Stage 1a, identity-1a (same list) before Stage 1b, stage2-smoke (same
 sizing record) before a measured Stage 2 chunk. Smoke checks use the exact pair sets: smoke 2 is s1 on
@@ -98,6 +102,7 @@ BLOCKS = {"A": POOL_A, "B": POOL_B}
 SMOKE = range(963_000, 963_020)
 SMOKE2 = range(976_200, 976_220)
 SMOKE1_SPLIT = (11, 9)          # smoke 1: 11 pairs against the Mac RR78 record, 9 against the Mac RR control
+SMOKE_PLATFORM = "linux"        # smoke 1 and smoke 2 run on Linux against the Mac references (Sol r2 finding 1)
 EXPERIMENT = range(977_000, 980_000)
 EXIT_BLINDS, EXIT_ANTE, WIN_BLINDS = 23, 8, 24
 SKIP_TAG, SKIP_PER_COPY, SKIP2_TAG = "r28skip", 10, "r28skipB"
@@ -873,10 +878,32 @@ def smoke1_reference(pins, archive: Path, gates: dict) -> tuple[dict, dict]:
     return mac78, macrr
 
 
+def linux_smoke(platform: str, what: str) -> None:
+    if platform != SMOKE_PLATFORM:
+        raise Refused(f"{what} is the Linux cross-machine smoke against the Mac references: --platform {platform}")
+
+
+def smoke1_receipt(a) -> dict:
+    """Smoke 2's prerequisite: smoke 1's PASS receipt on Linux at the build head, by path and logged sha256."""
+    try:
+        return rsp.round28_receipt(a.smoke1_receipt, a.smoke1_receipt_sha256, "smoke1", a.build_head,
+                                   platform=SMOKE_PLATFORM)
+    except SystemExit as e:
+        raise Refused(f"smoke 2 needs smoke 1's Linux PASS receipt: {e}") from None
+
+
+def smoke1_control_failures(couts: list[dict], ctrl: dict, bound) -> list[str]:
+    """Smoke 2's 20 original control games (s1 963000-963019) come from the out smoke 1's receipt binds."""
+    sha = {o["path"]: o["sha256"] for o in couts}
+    return [f"copy 1 deal {d}: control game from {g['file']} (sha256 {str(sha.get(g['file']))[:16]}), not smoke 1's "
+            f"out {str(bound)[:16]}" for d in SMOKE if (g := ctrl.get((1, d))) is not None and sha.get(g["file"]) != bound]
+
+
 def cmd_smoke1(a) -> int:
     """Smoke 1 (plan section 4): LH2RR78AOa4 s1 963000-963019 on Linux at the build head; the 11 Mac smoke-treatment
     pairs equal the Mac record, the other 9 the archived Mac LH2RRAOa4 smoke control on every gameplay stream. On PASS
-    the smoke1 receipt (B1 on smoke deals needs it)."""
+    the smoke1 receipt binding the platform and the out (B1 on smoke deals and smoke 2 need it)."""
+    linux_smoke(a.platform, "smoke 1")
     no_receipt_yet(a.out)
     gates = new_gates()
     mac78, macrr = smoke1_reference(a.pins, Path(a.archive).expanduser(), gates)
@@ -896,7 +923,8 @@ def cmd_smoke1(a) -> int:
                                          f"{len(want - eleven)} vs the Mac RR control; {st} -> {a.out}"]))
     if st != PASS:
         return 1
-    write_receipt("smoke1", a.out, a.build_head, {}, run, {"pins": sha256_file(resolve(a.pins))})
+    write_receipt("smoke1", a.out, a.build_head, {"platform": SMOKE_PLATFORM, "control_sha256": run[0]["sha256"]}, run,
+                  {"pins": sha256_file(resolve(a.pins))})
     return 0
 
 
@@ -920,9 +948,14 @@ def cmd_smoke2(a) -> int:
     """Smoke 2 (B1 on smoke deals; plan section 4) or the Stage 2 smoke (976200-976219, --route stage2, under the
     logged sizing record): the B1 arm on the route's exact pair set against its control at the same head, all gates;
     smoke 2 needs at least one executed B1 trade. On PASS (and, for smoke 2, coverage) the smoke2 / stage2-smoke
-    receipt (Stage 1a / measured Stage 2 chunks need it)."""
+    receipt (Stage 1a / measured Stage 2 chunks need it). Smoke 2 runs on Linux after smoke 1's Linux PASS, its 20
+    original control games from smoke 1's out."""
     no_receipt_yet(a.out)
     want = smoke2_pairs(a.route, a.supplement)
+    s1 = None
+    if a.route == "smoke":
+        linux_smoke(a.platform, "smoke 2")
+        s1 = smoke1_receipt(a)
     gates = new_gates()
     couts, touts = outs_of(a.control), outs_of(a.treatment)
     sz_sha = None
@@ -935,6 +968,8 @@ def cmd_smoke2(a) -> int:
         platform_refusal(a.platform, a)
         gates["pins"] += sizing_ref_failures(couts + touts, sz_sha)
     ctrl = arm_checks(couts, CTRL, want, a.build_head, a.route, a.platform, gates)
+    if s1 is not None:
+        gates["pins"] += smoke1_control_failures(couts, ctrl, (s1.get("binds") or {}).get("control_sha256"))
     treat = arm_checks(touts, TREAT, want, a.build_head, a.route, a.platform, gates)
     if len({canonical(o["manifest"].get("deps")) for o in couts + touts}) > 1:
         gates["pins"].append("control and B1 outs carry different dependency sets")
@@ -955,7 +990,8 @@ def cmd_smoke2(a) -> int:
         return 1
     gate, binds = ("stage2-smoke", {"sizing_sha256": sz_sha}) if a.route == "stage2" else \
         ("smoke2", {"supplement": bool(a.supplement)})
-    write_receipt(gate, a.out, a.build_head, binds, couts + touts, {})
+    write_receipt(gate, a.out, a.build_head, binds, couts + touts,
+                  {} if s1 is None else {"smoke1_receipt": a.smoke1_receipt_sha256})
     return 0
 
 
@@ -1545,7 +1581,7 @@ def main(argv: list[str] | None = None) -> int:
         x.add_argument(f, required=True)
     x.add_argument("--route", choices=("smoke", "stage2"), default="smoke")
     x.add_argument("--platform", default="linux", **plat)
-    for f in ("--sizing", "--sizing-sha256", *amend):
+    for f in ("--sizing", "--sizing-sha256", *amend, "--smoke1-receipt", "--smoke1-receipt-sha256"):
         x.add_argument(f, default=None)
     x = sub.add_parser("identity-1a")
     for f in ("--pins", "--list", "--build-head", "--out"):
