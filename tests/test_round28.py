@@ -410,7 +410,11 @@ WORKER_ROWS = [  # (admission route or None, pairs, deal, arm, copy agent, accep
     ("smoke", {TREAT: {AGENT: [964000]}}, 964000, TREAT, AGENT, False),
     ("panel", {TREAT: {AGENT: [100000]}}, 100000, TREAT, AGENT, True),
     ("panel", {TREAT: {AGENT: [100300]}}, 100300, TREAT, AGENT, False),
-    ("smoke", {TREAT: {AGENT: [100000]}}, 100000, TREAT, AGENT, False)]
+    ("smoke", {TREAT: {AGENT: [100000]}}, 100000, TREAT, AGENT, False),
+    # a controller without a named copy gets no Round 28 permission (Sol code review MUST-FIX 3)
+    ("stage1", STAGE1, 964000, CTRL, "", False), ("stage1", STAGE1, 966010, TREAT, "", False),
+    ("stage2", {CTRL: {AGENT: [977000]}}, 977000, CTRL, "", False),
+    ("smoke", {TREAT: {AGENT: [963000]}}, 963000, TREAT, "", False)]
 
 
 @pytest.mark.parametrize("route,pairs,deal,arm,ag,ok", WORKER_ROWS)
@@ -440,6 +444,37 @@ def test_round27_permissions_unchanged_by_a_stage1_admission(monkeypatch):
     with pytest.raises(SystemExit):
         rss.ShopController(CTRL, agent=AGENT).start(966011)
     rss.ShopController(CTRL, agent=AGENT).start(966010)
+
+
+def pargs(**kw):
+    """rust_shop_panel's parsed arguments for round28_precheck (no model needed)."""
+    import argparse
+    base = dict(out="o", round28_head="a" * 40, record=None, record_from=None, deal_list=None, expect=None,
+                aov_production=False, shop20_production=False, shop21_production=None, shop22_production=None,
+                shop25_production=None, round27_production=None, round27_head=None, arms=[CTRL], agents=[AGENT],
+                lh_deal_list=None, list_sha256=None, seed_offset=963000, seeds=20, round28_production=None,
+                round28_sizing=None, sizing_sha256=None, round28_verdict=None, verdict_sha256=None)
+    return argparse.Namespace(**{**base, **kw})
+
+
+def test_precheck_parses_the_bytes_it_hashed(monkeypatch, tmp_path):
+    """The list file is read once: the pairs sent to workers come from the bytes whose sha256 was checked, even if the
+    file is read again elsewhere with other content (Sol code review MUST-FIX 3)."""
+    import io
+    import builtins
+    import rust_shop_panel as rsp
+    clear_env(monkeypatch)
+    p = tmp_path / "l.txt"
+    logged = f"{AGENT} 964000\n"                       # the bytes on disk, hashed and logged
+    p.write_text(logged)
+    other = f"{AGENT} 964001\n"                        # what a second read would see after a replacement
+    real_open = builtins.open
+    monkeypatch.setattr(rsp, "open", lambda f, *a, **k: io.StringIO(other) if str(f) == str(p) else real_open(f, *a, **k),
+                        raising=False)
+    sha = hashlib.sha256(logged.encode()).hexdigest()
+    got = rsp.round28_precheck(pargs(round28_production="1", lh_deal_list=str(p), list_sha256=sha))
+    assert got == {AGENT: [964000]}
+    assert json.loads(os.environ[rss.ROUND28_ADMISSION_ENV])["pairs"][CTRL] == {AGENT: [964000]}
 
 
 # ------------------------------------------------------------------------------------------------ CLI

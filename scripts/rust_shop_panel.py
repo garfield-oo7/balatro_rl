@@ -782,9 +782,9 @@ def main() -> None:
         os.environ[rss.SHOP25_PRODUCTION_ENV] = st
     all_deals = sorted({x for v in (lists or lh_lists).values() for x in v}) if (lists or lh_lists) else \
         range(args.seed_offset, args.seed_offset + args.seeds)
-    for s in all_deals:                                # every reserved block before any game (the workers' table)
-        for arm in args.arms:
-            rss.check_deal(s, arm)
+    for s in all_deals:                                # every reserved block before any game (the workers' table;
+        for arm in args.arms:                          # any copy here, each named copy in the per-job check below)
+            rss.check_deal(s, arm, any_copy=True)
     if args.record_from:                               # shop09 freeze r1.1: record an already validated results.json
         if not args.record:
             raise SystemExit("--record-from needs --record")
@@ -851,12 +851,12 @@ def main() -> None:
         record_results(args, results, th)
 
 
-def read_deal_list(path: str, agents: list[str], allow_empty: bool = False) -> dict[str, list[int]]:
+def read_deal_list(path: str, agents: list[str], allow_empty: bool = False, text: str | None = None) -> dict[str, list[int]]:
     """shop26 `--deal-list`: 'agent deal' lines ('#' comments) -> agent -> deals in file order. Every --agents entry
     needs at least one deal (Round 27's `--lh-deal-list`: `allow_empty`, at least one deal in all); a deal twice for one
-    agent, or an agent not in --agents, is refused."""
+    agent, or an agent not in --agents, is refused. `text` (Round 28): parse these already hashed bytes, not the file."""
     out: dict[str, list[int]] = {a: [] for a in agents}
-    for n, line in enumerate(open(path), 1):
+    for n, line in enumerate(open(path) if text is None else text.splitlines(), 1):
         line = line.split("#", 1)[0].strip()
         if not line:
             continue
@@ -926,11 +926,11 @@ def git_state() -> tuple[str, list[str]]:
 
 
 def round27_manifest(out: Path, args, lists: dict | None, want_head: str | None = None, tag: dict | None = None,
-                     label: str = "Round 27") -> None:
+                     label: str = "Round 27", file_sha256: str | None = None) -> None:
     """Round 27 (round27_plan.md section 4 gate 2): `<out>/manifest.json` binds every start, list or range, to the logged
     build head: git HEAD must equal --round27-head, tracked gameplay files clean, no scorer override; a restart into
     the same --out must match the first start exactly (the head included). Round 28 (`round28_manifest`) passes its own
-    head, its `round28` tag in place of `round27`, and its label."""
+    head, its `round28` tag in place of `round27`, its label, and the sha256 of the list bytes its precheck parsed."""
     import hashlib
 
     import shop26_stage_b as s26
@@ -949,7 +949,7 @@ def round27_manifest(out: Path, args, lists: dict | None, want_head: str | None 
                                                       .encode()).hexdigest()
     eng = engine_provenance()
     deals = ({"lists": lists, "list_sha256": deal_list_sha(lists),
-              "file_sha256": hashlib.sha256(Path(args.lh_deal_list).read_bytes()).hexdigest()} if lists
+              "file_sha256": file_sha256 or hashlib.sha256(Path(args.lh_deal_list).read_bytes()).hexdigest()} if lists
              else {"offset": args.seed_offset, "n": args.seeds})
     man = {**({"round27": args.round27_production or ""} if tag is None else tag), "deals": deals, "chunks": args.chunks,
            "offer_log": bool(args.offer_log), "agents": list(args.agents), "arms": list(args.arms),
@@ -1002,13 +1002,15 @@ def round28_precheck(args) -> dict[str, list[int]] | None:
         raise SystemExit(f"Round 28: a run starts without scorer overrides; unset {over}")
     if bad := [a for a in args.arms if a not in rss.ROUND28_ARMS]:
         raise SystemExit(f"Round 28: arms {rss.ROUND28_ARMS} only, not {bad}")
-    lists = read_deal_list(args.lh_deal_list, args.agents, allow_empty=True) if args.lh_deal_list else None
-    if lists is not None or args.list_sha256 is not None:
+    lists = None
+    if args.lh_deal_list or args.list_sha256 is not None:
         if not (args.lh_deal_list and args.list_sha256):
             raise SystemExit("Round 28: --lh-deal-list needs its logged --list-sha256 (and the reverse)")
-        got = hashlib.sha256(Path(args.lh_deal_list).read_bytes()).hexdigest()
+        raw = Path(args.lh_deal_list).read_bytes()      # read once: these bytes are hashed, parsed and sent to workers
+        got = hashlib.sha256(raw).hexdigest()
         if got != args.list_sha256:
             raise SystemExit(f"--lh-deal-list {args.lh_deal_list}: sha256 {got} is not the logged {args.list_sha256}")
+        lists = read_deal_list(args.lh_deal_list, args.agents, allow_empty=True, text=raw.decode())
     per = lists if lists is not None else {a: list(range(args.seed_offset, args.seed_offset + args.seeds))
                                            for a in args.agents}
     deals = [x for v in per.values() for x in v]
@@ -1073,7 +1075,8 @@ def round28_manifest(out: Path, args, lists: dict | None) -> None:
     tag = {"round28": json.loads(adm)["route"] if adm else "", "admission_sha256": hashlib.sha256(adm.encode()).hexdigest()
            if adm else "", "inputs": {"list_sha256": args.list_sha256 or "", "sizing_sha256": args.sizing_sha256 or "",
                                       "verdict_sha256": args.verdict_sha256 or ""}}
-    round27_manifest(out, args, lists, want_head=args.round28_head, tag=tag, label="Round 28")
+    round27_manifest(out, args, lists, want_head=args.round28_head, tag=tag, label="Round 28",
+                     file_sha256=args.list_sha256 if lists else None)
 
 
 def deal_list_sha(lists: dict[str, list[int]]) -> str:

@@ -351,42 +351,47 @@ def round28_admission() -> dict | None:
     return json.loads(raw) if raw else None
 
 
-def round28_admits(seed: int, arm: str, agent: str | None = None, routes=tuple(ROUND28_ROUTES)) -> bool:
-    """The admission names (arm, agent, deal) under one of `routes`, and the deal is inside its route's ranges
-    (agent None: any copy, the panel's per-deal precheck)."""
+def round28_admits(seed: int, arm: str, agent: str | None = None, routes=tuple(ROUND28_ROUTES),
+                   any_copy: bool = False) -> bool:
+    """The admission names (arm, agent, deal) under one of `routes`, and the deal is inside its route's ranges. Without
+    a named copy nothing is admitted, unless `any_copy` (the panel's preliminary range scan only; worker entry and the
+    panel's per-job check always name the copy)."""
     adm = round28_admission()
     if adm is None or adm.get("route") not in routes or arm not in ROUND28_ARMS:
         return False
     if not any(lo <= int(seed) <= hi for lo, hi in ROUND28_ROUTES[adm["route"]]):
         return False
+    if not (agent or any_copy):
+        return False
     per = (adm.get("pairs") or {}).get(arm) or {}
-    lists = per.values() if agent is None else [per.get(agent) or []]
+    lists = per.values() if not agent else [per.get(agent) or []]
     return any(int(seed) in {int(x) for x in v} for v in lists)
 
 
-def check_round28_deal(seed: int, arm: str, agent: str | None = None) -> None:
+def check_round28_deal(seed: int, arm: str, agent: str | None = None, any_copy: bool = False) -> None:
     """Every arm, every game (ShopController.start) and the panel's pre-check: a B1 game, or any game on the reserved
     976200-979999, only inside the verified Round 28 admission (the reserved range under route stage2 only)."""
     lo, hi = ROUND28_RESERVED
     reserved = lo <= int(seed) <= hi
     if not (reserved or b1_arm(arm)):
         return
-    if not round28_admits(seed, arm, agent, ("stage2",) if reserved else tuple(ROUND28_ROUTES)):
+    if not round28_admits(seed, arm, agent, ("stage2",) if reserved else tuple(ROUND28_ROUTES), any_copy):
         raise Round28ReservedDeal(f"deal {seed} arm {arm} copy {agent or '-'}: outside the verified Round 28 admission "
                                   f"(B1 only on the committed Round 28 lists and routes; {lo}-{hi} reserved for Stage 2); "
                                   f"only rust_shop_panel.py's Round 28 routes may play it")
 
 
-def check_deal(seed: int, arm: str, agent: str | None = None) -> None:
+def check_deal(seed: int, arm: str, agent: str | None = None, any_copy: bool = False) -> None:
     """Every reserved-block refusal, in the order ShopController.start applies them (the panel's precheck calls the same
-    function). The verified Round 28 Stage 1 admission bypasses the shop25 / Round 27 refusal for its pairs only."""
+    function). The verified Round 28 Stage 1 admission bypasses the shop25 / Round 27 refusal for its pairs only, and
+    only for a named copy (`any_copy`: the panel's preliminary range scan, before the per-job check names each copy)."""
     check_shop20_deal(seed)                        # shop20: the reserved block, every arm
     check_shop21_deal(seed, arm)                   # shop21: the reserved blocks, every arm
     check_shop22_deal(seed, arm)                   # shop22: the reserved blocks, every arm
-    if not round28_admits(seed, arm, agent, ("stage1",)):
+    if not round28_admits(seed, arm, agent, ("stage1",), any_copy):
         check_shop25_deal(seed, arm)               # shop25: the reserved blocks, every arm
         check_round27_deal(seed, arm)              # Round 27: the reserved blocks, every arm
-    check_round28_deal(seed, arm, agent)           # Round 28: B1 and the Stage 2 reservation
+    check_round28_deal(seed, arm, agent, any_copy)  # Round 28: B1 and the Stage 2 reservation
 
 
 LHK_CONFIG ={"version": 1, "play": "LH's exact slot",
