@@ -983,6 +983,49 @@ def test_lists_1_on_the_archive(tmp_path):
     assert len((tmp_path / "archive_pins.sha256").read_text().splitlines()) == 15
 
 
+def _smoke_archive(tmp_path, mutate=None):
+    """A copy of the two Mac smoke references (the RR control mutated by `mutate(doc)`) and its pin list."""
+    import gzip
+    import shop22_check as c22
+    out = tmp_path / "arch"
+    lines = []
+    for p in (r28.SMOKE_TREATMENT, r28.SMOKE_CONTROL):
+        doc, raw = c22.read_results_file(ARCHIVE / p)
+        if mutate and p == r28.SMOKE_CONTROL:
+            mutate(doc)
+            raw = gzip.compress(json.dumps(doc).encode())
+        (out / p).parent.mkdir(parents=True, exist_ok=True)
+        (out / p).write_bytes(raw)
+        lines.append(f"{hashlib.sha256(raw).hexdigest()}  {p}\n")
+    (out / "pins").write_text("".join(lines))
+    return out
+
+
+def test_smoke1_references_pinned_and_split(tmp_path):
+    """Sol code review MUST-FIX 4: both Mac smoke references pass their own pins and stream presence with the 11 / 9
+    split; a changed model pin or a missing stream on the RR control fails."""
+    if not (ARCHIVE / "sha256.txt").exists():
+        pytest.skip("Round 27 archive absent")
+    arch = _smoke_archive(tmp_path)
+    gates = r28.new_gates()
+    mac78, macrr = r28.smoke1_reference(arch / "pins", arch, gates)
+    assert not any(gates.values()) and len(mac78) == 11 and len(macrr) == 20
+
+    def model(doc):
+        doc["results"][0]["identity"]["model_sha256"] = "0" * 64
+    arch = _smoke_archive(tmp_path / "m", model)
+    gates = r28.new_gates()
+    r28.smoke1_reference(arch / "pins", arch, gates)
+    assert gates["pins"] and not gates["streams"]
+
+    def no_offers(doc):
+        del doc["results"][0]["offers"]
+    arch = _smoke_archive(tmp_path / "o", no_offers)
+    gates = r28.new_gates()
+    r28.smoke1_reference(arch / "pins", arch, gates)
+    assert gates["streams"]
+
+
 # ------------------------------------------------------------------------------------------------ smoke 2 (B1 games)
 def _model():
     import rust_shop_panel as rsp

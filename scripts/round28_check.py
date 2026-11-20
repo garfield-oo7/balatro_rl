@@ -824,28 +824,37 @@ def identity_failures(ref: dict, new: dict, keys) -> list[str]:
 
 
 # ------------------------------------------------------------------------------------------------ smoke 1 and 2
-def cmd_smoke1(a) -> int:
-    """Smoke 1 (plan section 4): LH2RR78AOa4 s1 963000-963019 on Linux at the build head; the 11 Mac smoke-treatment
-    pairs equal the Mac record, the other 9 the archived Mac LH2RRAOa4 smoke control on every gameplay stream."""
-    archive = Path(a.archive).expanduser()
+def smoke1_reference(pins, archive: Path, gates: dict) -> tuple[dict, dict]:
+    """Smoke 1's two Mac references (the RR78 smoke record, the RR smoke control), each pinned, every declared stream
+    present, identity / model / thresholds / Mac wheel checked against its own recorded identity (RR78's, RR's), and
+    the archived 11 / 9 split over s1 963000-963019."""
     th: dict = {}
-    j78 = load_pinned(a.pins, archive, (SMOKE_TREATMENT,), th)
-    jrr = load_pinned(a.pins, archive, (SMOKE_CONTROL,), th)
+    j78 = load_pinned(pins, archive, (SMOKE_TREATMENT,), th)
+    jrr = load_pinned(pins, archive, (SMOKE_CONTROL,), th)
     mac78, d1 = games_of(j78, CTRL)
     macrr, d2 = rc.games_of(jrr, rc.CTRL)
-    gates = new_gates()
     gates["complete"] += d1 + d2
     gates["streams"] += stream_failures("Mac RR78 record", j78) + stream_failures("Mac RR control", jrr)
     gates["pins"] += [f"Mac record: {x}" for x in pin_failures(mac78, "mac", th.get)]
     gates["pins"] += [f"Mac RR control: {x}" for x in rc.pin_failures(macrr, rc.CTRL, lambda f: "mac", th.get)]
-    run = [read_out(a.run)]
     want = {(1, d) for d in SMOKE}
-    lin = arm_checks(run, CTRL, want, a.build_head, "smoke", a.platform, gates)
     gates["complete"] += set_failures("Mac smoke control", want, set(macrr))
     eleven = set(mac78) & want
     if (len(eleven), len(want - eleven)) != SMOKE1_SPLIT or set(mac78) - want:
         gates["complete"].append(f"the Mac smoke record splits {len(eleven)} / {len(want - eleven)} (games outside "
                                  f"s1 {SMOKE.start}-{SMOKE[-1]}: {len(set(mac78) - want)}), not {SMOKE1_SPLIT}")
+    return mac78, macrr
+
+
+def cmd_smoke1(a) -> int:
+    """Smoke 1 (plan section 4): LH2RR78AOa4 s1 963000-963019 on Linux at the build head; the 11 Mac smoke-treatment
+    pairs equal the Mac record, the other 9 the archived Mac LH2RRAOa4 smoke control on every gameplay stream."""
+    gates = new_gates()
+    mac78, macrr = smoke1_reference(a.pins, Path(a.archive).expanduser(), gates)
+    run = [read_out(a.run)]
+    want = {(1, d) for d in SMOKE}
+    lin = arm_checks(run, CTRL, want, a.build_head, "smoke", a.platform, gates)
+    eleven = set(mac78) & want
     if not gates["streams"]:                          # stream presence before any content compare
         gates["identity"] += identity_failures(mac78, lin, eleven)
         gates["identity"] += identity_failures(macrr, lin, want - eleven)
