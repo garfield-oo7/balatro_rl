@@ -1,0 +1,3 @@
+chunks 12, jobs 72, games 2425, failures 0
+
+streams: PASS
