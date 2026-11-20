@@ -948,7 +948,8 @@ def smoke1_control_failures(couts: list[dict], ctrl: dict, bound) -> list[str]:
     """Smoke 2's 20 original control games (s1 963000-963019) come from the out smoke 1's receipt binds."""
     sha = {o["path"]: o["sha256"] for o in couts}
     return [f"copy 1 deal {d}: control game from {g['file']} (sha256 {str(sha.get(g['file']))[:16]}), not smoke 1's "
-            f"out {str(bound)[:16]}" for d in SMOKE if (g := ctrl.get((1, d))) is not None and sha.get(g["file"]) != bound]
+            f"out {str(bound)[:16]}"
+            for d in SMOKE if (g := ctrl.get((1, d))) is not None and sha.get(g["file"]) != bound]
 
 
 def cmd_smoke1(a) -> int:

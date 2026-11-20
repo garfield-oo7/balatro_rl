@@ -1044,9 +1044,10 @@ def round28_machine() -> str:
 def round28_precheck(args) -> dict[str, list[int]] | None:
     """Round 28 (round28_plan.md section 9, the frozen deal permissions; Sol r2 B4): every Round 28 route fails closed
     before any game. Verifies the route's hashes (list, sizing record, verdict), the receipt of the gate the route
-    waits on (Sol code review MUST-FIX 1: smoke 1's Linux PASS before B1 on smoke deals, which run on Linux only, smoke 2 before Stage 1a, identity-1a on
-    the same list before Stage 1b, the Stage 2 smoke on the same sizing record before a measured control, lists-2's
-    stage2-chunk receipt for the chunk's committed list before its B1 launch), Stage 2's
+    waits on (Sol code review MUST-FIX 1: smoke 1's Linux PASS before B1 on smoke deals, which run on Linux only,
+    smoke 2 before Stage 1a, identity-1a on the same list before Stage 1b, the Stage 2 smoke on the same sizing record
+    before a measured control, lists-2's stage2-chunk receipt for the chunk's committed list before its B1 launch),
+    Stage 2's
     shape (one aligned 50-deal chunk, the three frozen copies on a control, the committed list on B1, the Mac unless a
     logged amendment), builds the admission ({route, pairs: {arm: {agent: [deals]}}}) and passes it to the workers in
     rust_scripted_shop.ROUND28_ADMISSION_ENV. Returns the parsed LH deal list, or None for a range."""

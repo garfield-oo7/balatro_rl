@@ -545,7 +545,8 @@ def test_precheck_gate_order_and_stage2_shape(monkeypatch, tmp_path):
     for kw in ok:
         assert run(smoke_machine(kw), **kw) == "ok", kw
     assert run("mac", arms=[CTRL]) != "ok" and run("mac", arms=[TREAT], **rc_(r_s1)) != "ok"   # Sol r2 finding 1
-    assert run("linux", arms=[TREAT], **rc_(r_s1_mac)) != "ok" and run("linux", arms=[TREAT], **rc_(r_s1_unbound)) != "ok"
+    assert run("linux", arms=[TREAT], **rc_(r_s1_mac)) != "ok"
+    assert run("linux", arms=[TREAT], **rc_(r_s1_unbound)) != "ok"
     assert run("linux", arms=[CTRL], **p2, **exp3, **rc_(r_st2), round28_amendment=str(am), amendment_sha256=sam) == "ok"
     refused = [dict(arms=[TREAT]),                                             # B1 smoke before smoke 1
                dict(arms=[TREAT], **rc_(r_s2)), dict(arms=[TREAT], **rc_(r_old)),
@@ -1444,8 +1445,8 @@ def _mac_smoke_out():
 
 def _pin_identity(o):
     j = o["doc"]["results"][0]
-    o["manifest"]["identities"] = {f"{j['agent']}|{j['arm']}": hashlib.sha256(json.dumps(j.get("identity"),
-                                                                                         sort_keys=True).encode()).hexdigest()}
+    pin = hashlib.sha256(json.dumps(j.get("identity"), sort_keys=True).encode()).hexdigest()
+    o["manifest"]["identities"] = {f"{j['agent']}|{j['arm']}": pin}
 
 
 def test_smoke1_is_the_linux_smoke(monkeypatch, tmp_path):
@@ -1612,7 +1613,7 @@ def test_b1_preflights_need_a_scored_current_board():
     assert ex
     e = dict(b1_game(stepped=False)["b1_log"][0])
     assert r28.count_failures(e) == []
-    e.update(preflight_attempts=3, preflight_ok=3)              # a scored board, 3 preflights, no eligible pair recorded
+    e.update(preflight_attempts=3, preflight_ok=3)              # a scored board, 3 preflights, no eligible pair
     assert r28.count_failures(e)
     e.update(pairs_legal=5, inel_class=2)                       # 5 legal, 2 ineligible: the 3 eligible pairs
     assert r28.count_failures(e) == []
