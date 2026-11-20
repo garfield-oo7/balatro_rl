@@ -1597,3 +1597,26 @@ def test_rr_firings_anchor_to_ao_and_cash_joker_holds(monkeypatch):
     g3 = copy.deepcopy(g)
     del g3["ao_log"]
     assert exits(g3)                                           # no AO record: a failure, not a crash
+
+
+def test_b1_preflights_need_a_scored_current_board():
+    """Sol r2 finding 4: a current_fail look with 100 successful preflights (counters matching) passes the old counts
+    and dilutes the scorer rate to 1 / 101; preflights need a successful current board, and then equal the eligible
+    pairs (pairs_legal minus the ineligible counts)."""
+    g = b1_game(stepped=False)
+    row = g["b1_log"][0]
+    row.update(outcome="current_fail", current_fail=1, preflight_attempts=100, preflight_ok=100, failed=1,
+               firing_stop="b1_failure")
+    g["row"].update(b1_stop_floor0=0, b1_stop_b1_failure=1, b1_out_no_pass=0, b1_out_current_fail=1, b1_current_fails=1,
+                    b1_preflight_attempts=100, b1_preflight_ok=100)
+    assert r28.failure_rate({(1, 1): g}) == {**r28.failure_rate({(1, 1): g}), "failures": 1, "attempts": 101}
+    ex, acc = r28.b1_failures("x", g)
+    assert ex
+    e = dict(b1_game(stepped=False)["b1_log"][0])
+    assert r28.count_failures(e) == []
+    e.update(preflight_attempts=3, preflight_ok=3)              # a scored board, 3 preflights, no eligible pair recorded
+    assert r28.count_failures(e)
+    e.update(pairs_legal=5, inel_class=2)                       # 5 legal, 2 ineligible: the 3 eligible pairs
+    assert r28.count_failures(e) == []
+    e.update(current_attempt=0, current_fail=0)
+    assert r28.count_failures(e)

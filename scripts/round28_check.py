@@ -579,14 +579,33 @@ def failed_of(e: dict) -> bool:
     return any((_i(e.get(c)) or 0) != 0 for c in FAIL_COUNTS)
 
 
+INEL = tuple(c for c in rao.PAIR_COUNTS if c.startswith("inel_"))
+
+
+def preflight_failures(e: dict) -> list[str]:
+    """Sol r2 finding 4: R pre-flights only after a scored current board (current_attempt 1, current_fail 0), and then
+    each eligible pair once (pairs_legal minus the ineligible counts); after a current-board failure, or with no
+    current attempt, there is none (replacement_rule.evaluate; held on every archived Round 27 RR and RR78 eval row)."""
+    c = {x: _i(e.get(x)) for x in ("current_attempt", "current_fail", "preflight_attempts", "pairs_legal", *INEL)}
+    if any(v is None or v < 0 for v in c.values()):
+        return [f"preflight counts unreadable or negative {c}"]
+    if c["current_attempt"] == 0 or c["current_fail"] == 1:
+        return [] if c["preflight_attempts"] == 0 else \
+            [f"{c['preflight_attempts']} preflights without a scored current board {c}"]
+    eligible = c["pairs_legal"] - sum(c[x] for x in INEL)
+    return [] if c["preflight_attempts"] == eligible else \
+        [f"{c['preflight_attempts']} preflights, {eligible} eligible pairs (pairs_legal minus ineligible) {c}"]
+
+
 def count_failures(e: dict) -> list[str]:
     """An eval row's failure and attempt counts are consistent: current_fail <= current_attempt <= 1; preflight ok +
-    fail = attempts; scorer failures + degenerate <= preflight ok; the logged `failed` is the derived bit."""
+    fail = attempts; scorer failures + degenerate <= preflight ok; preflights only after a scored current board, one
+    per eligible pair (`preflight_failures`); the logged `failed` is the derived bit."""
     c = {x: _i(e.get(x)) for x in ("current_attempt", "current_fail", "preflight_attempts", "preflight_ok",
                                    "preflight_fail", "scorer_fail", "degenerate", "failed")}
     if any(v is None or v < 0 for v in c.values()):
         return [f"counts unreadable or negative {c}"]
-    bad = []
+    bad = preflight_failures(e)
     if not (c["current_fail"] <= c["current_attempt"] <= 1 and
             c["preflight_ok"] + c["preflight_fail"] == c["preflight_attempts"] and
             c["scorer_fail"] + c["degenerate"] <= c["preflight_ok"]):
