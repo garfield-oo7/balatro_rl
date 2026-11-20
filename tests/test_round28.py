@@ -1,0 +1,830 @@
+"""Round 28 (round28_plan.md section 9, Tests): rule B1 (replacement_rule.fire_b1), arm LH2RR78B1AOa4, the Round 28
+permission table, the panel's Round 28 route and round28_check's lists, gates and readout pieces.
+
+Before smoke 1 nothing here plays a B1 game (clarification, 21 Nov): B1 runs on fake snapshots and on engine shop states
+built from seeds 963040-963049 (`test_shop25.shop_state`: no agent, no episode) behind a fake wrapper. The B1-playing
+tests (rr_log equal to RR78 on smoke trigger games 963000 and 963019) are marked `smoke2`: they are skipped unless
+ROUND28_SMOKE2=1 is set (checked before any model loads); the Round 28 thread runs them in smoke 2. CLI tests need the
+shop13c_s1+ov2 model and its training manifest (the manifest hashes them; skipped where absent). The archive test reads
+~/personal_projects/balatro_rl/archive/round27 (skipped where absent)."""
+from __future__ import annotations
+
+import copy
+import hashlib
+import json
+import os
+import sys
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "scripts"))
+sys.path.insert(0, str(ROOT / "tests"))
+import replacement_rule as rao  # noqa: E402
+import round28_check as r28  # noqa: E402
+import rust_scripted_shop as rss  # noqa: E402
+
+AGENT, AGENT2 = "shop13c_s1+ov2", "shop13c_s2+ov2"
+CTRL, TREAT = "LH2RR78AOa4", "LH2RR78B1AOa4"
+ENVS = (rss.ROUND27_PRODUCTION_ENV, rss.SHOP25_PRODUCTION_ENV, rss.ROUND28_ADMISSION_ENV)
+SMOKE2 = os.environ.get("ROUND28_SMOKE2") == "1"
+smoke2 = pytest.mark.skipif(not SMOKE2, reason="plays B1: runs only in smoke 2 (ROUND28_SMOKE2=1), after smoke 1")
+
+
+def clear_env(monkeypatch):
+    import rust_shop_panel as rsp
+    for k in ENVS + rsp.SCORER_OVERRIDES:
+        monkeypatch.setenv(k, "")
+        monkeypatch.delenv(k)
+
+
+def admit(monkeypatch, route, pairs):
+    monkeypatch.setenv(rss.ROUND28_ADMISSION_ENV, json.dumps({"route": route, "pairs": pairs}))
+
+
+# ------------------------------------------------------------------------------------------------ identity
+def test_digests_unchanged_and_b1_block(monkeypatch):
+    """R 1a1ade4a, RR c0a5989a, RR78 8c0bc928 and R at reserve 0 1751dbea stay byte-identical; the B1 arm's identity
+    is RR78's plus one block `b1`; R / RR's constants, stops and columns unchanged."""
+    import rust_shop_panel as rsp
+    assert rao.config()["digest"].startswith("1a1ade4a") and rao.rr_config()["digest"].startswith("c0a5989a")
+    assert rao.rr78_config()["digest"].startswith("8c0bc928")
+    assert rao.config(rao.Config(reserve=0))["digest"].startswith("1751dbea")
+    assert rao.CONFIG == rao.Config(0.15, 2.33, 32, 25) and rao.RR_CONFIG == rao.RRConfig(5, 25)
+    assert rao.RR_STOPS == ("swap", "cap5", "floor", "cash_joker", "illegal", "failure", "guard", "outcome")
+    assert rao.RR_LOG_COLUMNS[:2] == ("kind", "k") and rao.RR_TRACK_COLUMNS == (*rao.TRACK_COLUMNS, "k")
+    b = rao.b1_config()
+    assert b["rr78"] == rao.rr78_config() and b["rr78_digest"].startswith("8c0bc928")
+    assert b["r"] == rao.config(rao.Config(reserve=0)) and b["r_digest"].startswith("1751dbea")
+    assert (b["blinds_done"], b["ante"], b["rr_stop"], b["reserve"], b["floor"], b["max_scripted"]) == (23, 8, "floor", 0, 0, 5)
+    assert b["gate_order"] == list(rao.B1_STOPS) and b["labels"] == {"swap": "B1", "reroll": "B1R"}
+    assert rss.ARMS[TREAT] == {**rss.ARMS[CTRL], "b1": True} and rss.b1_arm(TREAT) and not rss.b1_arm(CTRL)
+    assert rss.rr_arm(TREAT) and rss.rr_antes(TREAT) == rao.ANTES_78
+    assert not any(v.get("b1") for k, v in rss.ARMS.items() if k != TREAT)
+    monkeypatch.setattr(rsp, "check_trained_version", lambda p: None)
+    path, flags = "tests/test_round28.py", {"actions": 640}
+    x, y = rsp.identity(path, flags, CTRL), rsp.identity(path, flags, TREAT)
+    assert {k: v for k, v in y.items() if k != "b1"} == x and y["b1"] == b
+    assert rsp.arm_streams(TREAT) == (*rsp.arm_streams(CTRL), *rsp.B1_STREAMS) and "b1_log" not in rsp.arm_streams(CTRL)
+
+
+def test_merge_keeps_b1_streams_off_other_arms():
+    import rust_shop_panel as rsp
+    base = {"agent": AGENT, "arm": CTRL, "identity": {}, "rows": [{"seed": 1}], "seconds": 1.0,
+            **{k: [] for k in ("events", "hand_events", "offers", "blinds", "hands", "game_end", "af_changes", "af_sales",
+                               "ao_log", "lh_log", "rr_log", "rr_track")}}
+    (m,) = rsp.merge_chunks([base])
+    assert "b1_log" not in m and "b1_track" not in m
+    (t,) = rsp.merge_chunks([{**base, "arm": TREAT, "b1_log": [{"seed": 1, "k": 0}], "b1_track": []}])
+    assert t["b1_log"] == [{"seed": 1, "k": 0}] and t["b1_track"] == []
+
+
+# ------------------------------------------------------------------------------------------------ the stop table
+def look(**kw):
+    base = dict(outcome="no_pass", failed=False, guard=False, cash_joker=False, scripted=0, dollars=30, price=5,
+                legal=True)
+    return rao.B1Look(**{**base, **kw})
+
+
+def test_gate_order_is_the_plans():
+    """Section 3 steps 2-5: fail closed first (even with a pass), swap, outcome, guard, then cash_joker, cap5, floor0
+    on raw dollars, illegal; a free reroll passes floor0; otherwise ''."""
+    assert rao.B1_STOPS == ("b1_failure", "b1_swap", "b1_outcome", "b1_guard", "cash_joker", "cap5", "floor0", "illegal")
+    cases = [(dict(outcome="swap", failed=True), "b1_failure"), (dict(outcome="current_fail", failed=True), "b1_failure"),
+             (dict(outcome="swap"), "b1_swap"), (dict(outcome="free_slot"), "b1_outcome"),
+             (dict(outcome="hidden"), "b1_outcome"), (dict(outcome="stone"), "b1_outcome"),
+             (dict(outcome="no_offer", guard=True), "b1_guard"), (dict(outcome="no_offer"), ""),
+             (dict(cash_joker=True, scripted=5, dollars=0, legal=False), "cash_joker"),
+             (dict(scripted=5, dollars=0, legal=False), "cap5"), (dict(scripted=4), ""),
+             (dict(dollars=4, price=5, legal=False), "floor0"), (dict(dollars=5, price=5), ""),
+             (dict(dollars=0, price=0), ""), (dict(dollars=0, price=0, legal=False), "illegal"),
+             (dict(dollars=-5, price=0), "floor0"), (dict(dollars=-20, price=5), "floor0"),
+             (dict(legal=False), "illegal")]
+    for kw, want in cases:
+        assert rao.b1_stop(look(**kw)) == want, kw
+
+
+def test_reserve0_admits_reserve_pairs_only_on_raw_dollars():
+    """R at reserve 0 admits a pair RR's 25 reserve refuses; with Credit Card (bankrupt_at -20) a trade from negative
+    cash stays refused (a = dollars + sell - cost < 0 is `reserve` at 0), though `unaffordable` reads spendable dollars."""
+    cfg0 = rao.b1_r_config()
+    assert cfg0 == rao.Config(reserve=0)
+    held = {"center": "j_joker", "sort_id": 1, "costs": {"sell_cost": 1}, "ability": {}}
+    offer = {"center": "j_mime", "sort_id": 9, "costs": {"cost": 5}}
+    d = {"game": {"dollars": 10, "bankrupt_at": 0}, "areas": {"jokers": [held]}}
+    sv, cost = rao.sell_value(held), rao.cost_of(offer)
+    a = 10 + sv - cost
+    assert 0 <= a < 25
+    assert rao.ineligible(d, 0, offer, False, rao.CONFIG) == "reserve"
+    assert rao.ineligible(d, 0, offer, False, cfg0) == ""
+    cc = {"game": {"dollars": cost - sv - 3, "bankrupt_at": -20}, "areas": {"jokers": [held]}}
+    assert rao.ineligible(cc, 0, offer, False, cfg0) == "reserve"
+    broke = {"game": {"dollars": cost - sv - 3, "bankrupt_at": 0}, "areas": {"jokers": [held]}}
+    assert rao.ineligible(broke, 0, offer, False, cfg0) == "unaffordable"
+
+
+def rr_firing(stop="floor", blinds=23, ante=8, rerolls=0):
+    f = rao.RRFiring(stop=stop)
+    f.rows = [{"blinds_done": blinds, "ante": ante}]
+    f.rerolls = [{}] * rerolls
+    return f
+
+
+def test_trigger():
+    """Only RR78's floor stop at exit 23, Ante 8 triggers B1 (other stops, antes, blinds never)."""
+    assert rao.b1_trigger(rr_firing())
+    for kw in (dict(stop=s) for s in rao.RR_STOPS if s != "floor"):
+        assert not rao.b1_trigger(rr_firing(**kw)), kw
+    for kw in (dict(blinds=22), dict(blinds=20, ante=7), dict(ante=7), dict(blinds=24)):
+        assert not rao.b1_trigger(rr_firing(**kw)), kw
+    assert not rao.b1_trigger(rao.RRFiring(stop="floor"))
+
+
+# ------------------------------------------------------------------------------------------------ live checks
+class Snap:
+    def __init__(self, dollars, shop=()):
+        self.d = {"game": {"dollars": dollars}, "areas": {"shop_jokers": list(shop)}}
+
+
+class FA:
+    def __init__(self, t, target=None):
+        self.action_type, self.entity_target, self.card_target = t, target, None
+
+
+def test_live_checks():
+    """Raw dollars >= 0 before and after every step; sale credit = the evaluated sale value; live buy price after the
+    sale = the evaluated cost; any other step type fails; the caller's on_step runs after the checks."""
+    seen = []
+    ch = rao.B1Checks(1, lambda s, fa: seen.append(int(fa.action_type)))
+    ch(Snap(3), FA(rao.REROLL))
+    with pytest.raises(rao.B1CheckFail):
+        ch(Snap(-1), FA(rao.REROLL))
+    with pytest.raises(rao.B1CheckFail):
+        ch.after({"game": {"dollars": -2}})
+    with pytest.raises(rao.B1CheckFail):
+        ch(Snap(3), FA(rao.NEXT_ROUND))
+    offer = {"center": "j_mime", "sort_id": 9, "costs": {"cost": 5}}
+    choice = {"sell_value": 2, "cost": 5, "buy_sid": 9}
+    ch.trade(choice)
+    ch(Snap(10), FA(rao.SELL_JOKER, 0))
+    ch(Snap(12, [offer]), FA(rao.BUY, 0))
+    assert (ch.sale_credit, ch.buy_price) == (2, 5) and seen == [rao.REROLL, rao.SELL_JOKER, rao.BUY]
+    for after_sale, shop in ((13, [offer]), (12, [{**offer, "costs": {"cost": 6}}]), (12, [])):
+        ch.trade(choice)
+        ch(Snap(10), FA(rao.SELL_JOKER, 0))
+        with pytest.raises(rao.B1CheckFail):
+            ch(Snap(after_sale, shop), FA(rao.BUY, 0))
+    ch.trade(choice)
+    with pytest.raises(rao.B1CheckFail):                       # a trade starting from negative cash (Credit Card)
+        ch(Snap(-3), FA(rao.SELL_JOKER, 0))
+
+
+# ------------------------------------------------------------------------------------------------ fire_b1 on fixtures
+class FakeInner:
+    def __init__(self):
+        self._max_steps, self._step_count = 600, 0
+
+
+class FakeCache:
+    def __init__(self, game):
+        self.game, self.state = game, object()
+
+
+class FakeEnv:
+    """The env and RunWrapper.env roles over a live engine Game in the shop: a flat table of BuyCard, SellJoker,
+    Reroll and NextRound; every entry legal."""
+
+    def __init__(self, game):
+        self._inner, self._np_rng, self.game = FakeInner(), np.random.default_rng(0), game
+        self.cache = FakeCache(game)
+
+    def table(self):
+        out = []
+        for a in self.game.legal_actions():
+            n = type(a).__name__
+            if n == "BuyCard":
+                out.append(FA(rao.BUY, int(a.shop_index)))
+            elif n == "SellCard" and a.area == "jokers":
+                out.append(FA(rao.SELL_JOKER, int(a.card_index)))
+            elif n == "Reroll":
+                out.append(FA(rao.REROLL))
+            elif n == "NextRound":
+                out.append(FA(rao.NEXT_ROUND))
+        return out
+
+    def action_masks(self):
+        return np.ones(len(self.table()), dtype=bool)
+
+    def step(self, e):
+        fa = self.table()[e]
+        t = int(fa.action_type)
+        self.game.step(["Reroll"] if t == rao.REROLL else ["SellCard", "jokers", fa.entity_target]
+                       if t == rao.SELL_JOKER else ["BuyCard", fa.entity_target])
+        self._inner._step_count += 1
+        self.cache.state = object()
+        return None, 0.0, False, False, {}
+
+
+class FakeRW:
+    def __init__(self, env):
+        self.env, self.cache, self.scripted = env, env.cache, False
+        self._agent_steps, self._blinds, self._max_ante, self._prev_phase = 0, 0, 8, "shop"
+
+    @property
+    def action_table(self):
+        return self.env.table()
+
+
+JOKERS5 = ("j_joker", "j_greedy_joker", "j_jolly", "j_zany", "j_mad")
+
+
+def fixture_game(seed="963042", dollars=10):
+    """Engine shop state (no agent): five S jokers, offers j_mime ($5) and j_ride_the_bus ($6) on 963042."""
+    import rust_score as rs
+    from test_shop25 import shop_state
+    d = shop_state(seed, jokers=JOKERS5, dollars=200).to_dict()
+    d["game"]["dollars"] = dollars
+    return rs.game_from_dict(d)
+
+
+def fake_scores(target):
+    def scores(self, base):
+        return np.full(len(self.draws), 100.0 + 50.0 * sum(rao.key_of(j) == target for j in base["areas"]["jokers"]))
+    return scores
+
+
+def run_b1(game, rr_rerolls=0, **kw):
+    env = FakeEnv(game)
+    rw = FakeRW(env)
+    steps = []
+    f = rao.fire_b1(env, rw, 963042, 100, 7, rr_firing(rerolls=rr_rerolls),
+                    on_step=lambda s, fa: steps.append(int(fa.action_type)), events_before=40, **kw)
+    return f, steps, env
+
+
+def test_fire_b1_trades_a_reserve_pair(monkeypatch):
+    """A pair R's $25 reserve refuses is traded at reserve 0 through R's executor: sale then buy, final dollars a, the
+    live checks recorded, the step cap +2, one eval row."""
+    monkeypatch.setattr(rao.Estimator, "scores", fake_scores("j_mime"))
+    g = fixture_game(dollars=10)
+    d0 = g.to_dict()
+    assert any(rao.key_of(c) == "j_mime" for c in d0["areas"]["shop_jokers"])
+    f, steps, env = run_b1(g)
+    assert f.stop == "b1_swap" and f.swap is not None and f.steps == 2 and steps == [rao.SELL_JOKER, rao.BUY]
+    assert env._inner._max_steps == 602 and not f.rerolls and f.swap_k == 0
+    (row,) = f.rows
+    sv, cost = rao.sell_value(d0["areas"]["jokers"][row["sell_index"]]), 5
+    assert row["kind"] == "eval" and row["outcome"] == "swap" and row["buy_key"] == "j_mime" and row["a"] == 10 + sv - cost
+    assert (row["sale_credit"], row["buy_price_live"], row["dollars_after_trade"]) == (sv, cost, row["a"])
+    assert row["firing_stop"] == "b1_swap" and row["events_before"] == 40 and row["rr_rerolls"] == 0
+    assert int(g.to_dict()["game"]["dollars"]) == row["a"]
+    assert set(rao.B1_LOG_COLUMNS) == set(row)
+    assert r28.rao.b1_stop(r28.look_of(row)) == "b1_swap"
+
+
+def test_fire_b1_fail_closed_with_a_passing_pair(monkeypatch):
+    """One evaluation with a passing pair and a failed alternative: stop b1_failure before any step."""
+    monkeypatch.setattr(rao.Estimator, "scores", fake_scores("j_mime"))
+    real = rao.preflight
+
+    def pre(d, i, c_sid, a):
+        if rao.key_of(next(c for c in d["areas"]["shop_jokers"] if int(c["sort_id"]) == c_sid)) == "j_ride_the_bus":
+            raise rao.PreflightFail("forced")
+        return real(d, i, c_sid, a)
+    monkeypatch.setattr(rao, "preflight", pre)
+    g = fixture_game(dollars=10)
+    h0 = g.state_hash()
+    f, steps, _ = run_b1(g)
+    (row,) = f.rows
+    assert row["outcome"] == "swap" and row["passing"] > 0 and row["preflight_fail"] > 0
+    assert f.stop == "b1_failure" and f.steps == 0 and steps == [] and g.state_hash() == h0 and row["failed"] == 1
+
+
+def test_fire_b1_rerolls_to_the_scripted_cap(monkeypatch):
+    """No pair passes: B1 rerolls at the engine price on raw dollars (floor 0), k continuing from RR78's 3 rerolls,
+    and stops at cap5 after 2; each debit is the price, dollars never negative, events labelled by the caller."""
+    monkeypatch.setattr(rao.Estimator, "scores", fake_scores("j_none"))
+    g = fixture_game(dollars=30)
+    f, steps, env = run_b1(g, rr_rerolls=3)
+    assert f.stop == "cap5" and len(f.rerolls) == 2 and steps == [rao.REROLL] * 2 and f.steps == 2
+    assert [r["k"] for r in f.rows] == [3, 4, 4, 5, 5] and [r["kind"] for r in f.rows] == ["eval", "reroll"] * 2 + ["eval"]
+    for r in f.rerolls:
+        assert r["floor"] == 0 and r["price"] == r["dollars_before"] - r["dollars_after"] and r["dollars_after"] >= 0
+    assert f.spend == sum(r["price"] for r in f.rerolls) and env._inner._max_steps == 602
+    assert all(r["firing_stop"] == "cap5" and r["firing_rerolls"] == 2 for r in f.rows)
+
+
+def test_fire_b1_floor0_on_raw_dollars(monkeypatch):
+    """With $7 and price 5 B1 rerolls once (to $2), then stops floor0 (2 - 6 < 0); RR's floor would have refused at once."""
+    monkeypatch.setattr(rao.Estimator, "scores", fake_scores("j_none"))
+    g = fixture_game(dollars=7)
+    assert rao.reroll_stop(g.to_dict(), 0, True) == "floor"
+    f, _, _ = run_b1(g)
+    assert f.stop == "floor0" and len(f.rerolls) == 1 and f.rows[-1]["dollars"] == 2
+    with pytest.raises(rao.RerollFail):                       # the default floor path is RR's, unchanged
+        env = FakeEnv(fixture_game(dollars=7))
+        rao.reroll(env, FakeRW(env), 1, 1, 1)
+
+
+def test_fire_b1_credit_card_floor0(monkeypatch):
+    """Credit Card held (bankrupt_at -20): the engine's mask allows a reroll with $3 at price 5, B1's floor0 on raw
+    dollars refuses it; nothing is stepped."""
+    import rust_score as rs
+    from test_shop25 import shop_state
+    monkeypatch.setattr(rao.Estimator, "scores", fake_scores("j_none"))
+    d = shop_state("963044", jokers=("j_credit_card", *JOKERS5[:4]), dollars=200).to_dict()
+    d["game"]["dollars"] = 3
+    g = rs.game_from_dict(d)
+    assert d["game"]["bankrupt_at"] == -20 and rao.reroll_price(d) == 5
+    assert any(type(a).__name__ == "Reroll" for a in g.legal_actions())
+    h0 = g.state_hash()
+    f, steps, _ = run_b1(g)
+    assert f.stop == "floor0" and f.steps == 0 and steps == [] and g.state_hash() == h0
+    assert f.rows[0]["reroll_legal"] == 1 and f.rows[0]["look_price"] == 5 and f.rows[0]["dollars"] == 3
+
+
+def test_reroll_floor_default_unchanged():
+    import inspect
+    sig = inspect.signature(rao.reroll)
+    assert list(sig.parameters)[-1] == "floor" and sig.parameters["floor"].default is None
+
+
+# ------------------------------------------------------------------------------------------------ trackers
+def test_b1_close_of_an_rr_buy_and_b1_track():
+    """B1 selling a joker RR bought closes its rr_track row with removed_by B1; B1's buy gets a b1_track row with k."""
+    rr = rao.RRTracker()
+    rr_rec = rao.Firing(outcome="swap", choice={"sell_sid": 1, "buy_sid": 50, "sell_key": "j_joker", "buy_key": "j_mime",
+                                                 "cost": 5, "sell_value": 1, "a": 30, "r": 0.2, "lb": 1.0},
+                        row={"seed": 7, "ante": 6, "visit": 12, "step": 300, "dollars": 34})
+    rr.swapped(rr_rec, 15)
+    b1 = rao.B1Tracker()
+    f = rao.B1Firing(stop="b1_swap", swap_k=4, rr_rerolls=2)
+    f.swap = rao.Firing(outcome="swap", choice={"sell_sid": 50, "buy_sid": 60, "sell_key": "j_mime", "buy_key": "j_wee",
+                                                 "cost": 6, "sell_value": 2, "a": 3, "r": 0.3, "lb": 2.0},
+                        row={"seed": 7, "ante": 8, "visit": 20, "step": 600, "dollars": 7})
+    b1.swapped_b1(f, 23, rr)
+    assert rr.track[0]["removed_by"] == "B1" and rr.track[0]["removed_step"] == 600 and not rr._open   # noqa: SLF001
+    assert b1.track[0]["k"] == 4 and b1.track[0]["bought_key"] == "j_wee" and b1.track[0]["blinds_done"] == 23
+    assert set(b1.track[0]) == set(rao.B1_TRACK_COLUMNS)
+
+
+def test_b1_counters_and_labels():
+    t = rao.B1Tracker()
+    assert set(t.row_fields().values()) == {0} and all(k.startswith("b1_") for k in t.row_fields())
+    f = rao.B1Firing(stop="floor0", rr_rerolls=1, spend=11, steps=2)
+    f.evals = [rao.Firing(outcome="no_pass", row={"current_attempt": 1, "current_fail": 0,
+                                                  **{k: 0 for k in rao.PAIR_COUNTS}})] * 3
+    f.rerolls = [{}, {}]
+    t.add(f)
+    rf = t.row_fields()
+    assert (rf["b1_firings"], rf["b1_evaluations"], rf["b1_rerolls"], rf["b1_spend"], rf["b1_stop_floor0"],
+            rf["b1_steps"], rf["b1_swaps"]) == (1, 3, 2, 11, 1, 2, 0)
+    assert rao.B1_LABEL == "B1" and rao.B1R_LABEL == "B1R" and rao.RR_LABEL == "RR" and rao.RULE_LABEL == "RAO"
+
+
+# ------------------------------------------------------------------------------------------------ permissions
+STAGE1 = {CTRL: {AGENT: [964000, 966010]}, TREAT: {AGENT: [964000, 966010]}}
+WORKER_ROWS = [  # (admission route or None, pairs, deal, arm, copy agent, accepted)
+    (None, None, 963000, TREAT, AGENT, False), (None, None, 963000, CTRL, AGENT, True),
+    (None, None, 100000, TREAT, AGENT, False), (None, None, 100000, CTRL, AGENT, True),
+    (None, None, 966600, TREAT, AGENT, False), (None, None, 964000, TREAT, AGENT, False),
+    (None, None, 976200, CTRL, AGENT, False), (None, None, 977000, "LH2AOa4", AGENT, False),
+    (None, None, 976500, CTRL, AGENT, False), (None, None, 979999, "AO", AGENT, False),
+    ("stage1", STAGE1, 964000, TREAT, AGENT, True), ("stage1", STAGE1, 966010, CTRL, AGENT, True),
+    ("stage1", STAGE1, 964000, TREAT, AGENT2, False), ("stage1", STAGE1, 964001, TREAT, AGENT, False),
+    ("stage1", STAGE1, 964001, CTRL, AGENT, False), ("stage1", STAGE1, 966600, TREAT, AGENT, False),
+    ("stage1", STAGE1, 964000, "LH2RRAOa4", AGENT, False), ("stage1", STAGE1, 963000, TREAT, AGENT, False),
+    ("stage2", {CTRL: {AGENT: [977000]}, TREAT: {AGENT: [977000]}}, 977000, TREAT, AGENT, True),
+    ("stage2", {CTRL: {AGENT: [976200]}}, 976200, CTRL, AGENT, True),
+    ("stage2", {CTRL: {AGENT: [977000]}}, 977001, CTRL, AGENT, False),
+    ("stage2", {CTRL: {AGENT: [976500]}}, 976500, CTRL, AGENT, False),
+    ("stage2", {"LH2RRAOa4": {AGENT: [977000]}}, 977000, "LH2RRAOa4", AGENT, False),
+    ("stage1", {CTRL: {AGENT: [977000]}}, 977000, CTRL, AGENT, False),
+    ("smoke", {TREAT: {AGENT: [963000, 963019]}}, 963019, TREAT, AGENT, True),
+    ("smoke", {TREAT: {AGENT: [963000]}}, 963001, TREAT, AGENT, False),
+    ("smoke", {TREAT: {AGENT: [964000]}}, 964000, TREAT, AGENT, False),
+    ("panel", {TREAT: {AGENT: [100000]}}, 100000, TREAT, AGENT, True),
+    ("panel", {TREAT: {AGENT: [100300]}}, 100300, TREAT, AGENT, False),
+    ("smoke", {TREAT: {AGENT: [100000]}}, 100000, TREAT, AGENT, False)]
+
+
+@pytest.mark.parametrize("route,pairs,deal,arm,ag,ok", WORKER_ROWS)
+def test_worker_permission_table(monkeypatch, route, pairs, deal, arm, ag, ok):
+    """Section 9: every row of the permission table at worker entry (ShopController.start, arm, copy and deal)."""
+    clear_env(monkeypatch)
+    if route:
+        admit(monkeypatch, route, pairs)
+    ctrl = rss.ShopController(arm, agent=ag)
+    if ok:
+        ctrl.start(deal)
+    else:
+        with pytest.raises(SystemExit):
+            ctrl.start(deal)
+
+
+def test_round27_permissions_unchanged_by_a_stage1_admission(monkeypatch):
+    """Older admissions keep their flags: without Round 28's admission the Round 27 / shop25 rows are as before, and a
+    Round 28 Stage 1 admission opens only its own pairs."""
+    clear_env(monkeypatch)
+    monkeypatch.setenv(rss.ROUND27_PRODUCTION_ENV, "A")
+    rss.ShopController(CTRL, agent=AGENT).start(964001)
+    with pytest.raises(SystemExit):
+        rss.ShopController(TREAT, agent=AGENT).start(964001)
+    clear_env(monkeypatch)
+    admit(monkeypatch, "stage1", STAGE1)
+    with pytest.raises(SystemExit):
+        rss.ShopController(CTRL, agent=AGENT).start(966011)
+    rss.ShopController(CTRL, agent=AGENT).start(966010)
+
+
+# ------------------------------------------------------------------------------------------------ CLI
+class Reached(Exception):
+    pass
+
+
+class NoPool:
+    def __init__(self, *a, **kw):
+        raise Reached
+
+
+@pytest.fixture
+def cli(monkeypatch, tmp_path):
+    import rust_shop_panel as rsp
+    if not (ROOT / rsp.agent_row(AGENT)[0]).exists():
+        pytest.skip("model absent (the manifest hashes it)")
+    monkeypatch.setattr(rsp, "ProcessPoolExecutor", NoPool)
+    monkeypatch.setattr(rsp, "git_state", lambda: ("a" * 40, []))
+
+    def run(*argv, agents=(AGENT,)):
+        clear_env(monkeypatch)
+        monkeypatch.setattr(sys, "argv", ["rust_shop_panel.py", "--agents", *agents, *map(str, argv)])
+        try:
+            rsp.main()
+        except Reached:
+            return "ok"
+        except SystemExit as e:
+            return str(e)
+        return "returned"
+    run.tmp = tmp_path
+    return run
+
+
+def _list(tmp_path, name, deals, agent=AGENT):
+    p = tmp_path / name
+    p.write_text("".join(f"{agent} {d}\n" for d in deals))
+    return p, hashlib.sha256(p.read_bytes()).hexdigest()
+
+
+def _doc(tmp_path, name, doc):
+    p = tmp_path / name
+    p.write_text(json.dumps(doc))
+    return p, hashlib.sha256(p.read_bytes()).hexdigest()
+
+
+def test_cli_permission_table(cli):
+    """Section 9 at the CLI: each Round 28 route accepted with its hashes, refused without them, for other arms or
+    deals, and with the Round 27 / shop25 production flags."""
+    t, H = cli.tmp, "a" * 40
+    head = ("--round28-head", H)
+    l1, s1 = _list(t, "s1.txt", [964000, 966010])
+    sm, ssm = _list(t, "sm.txt", list(range(976200, 976220)))
+    ex, sex = _list(t, "ex.txt", [977000, 977049])
+    sz, ssz = _doc(t, "sizing.json", {"tool": "round28_check sizing", "go": True, "N_run": 2000})
+    nogo, snogo = _doc(t, "nogo.json", {"tool": "round28_check sizing", "go": False, "N_run": 2000})
+    v, sv = _doc(t, "v.json", {"tool": "round28_check stage2", "route": "HELPS"})
+    vn, svn = _doc(t, "vn.json", {"tool": "round28_check stage2", "route": "NOT SHOWN (inconclusive)"})
+    p2 = ("--round28-production", 2, "--round28-sizing", sz, "--sizing-sha256", ssz)
+    ok = [("--round28-production", 1, "--lh-deal-list", l1, "--list-sha256", s1, "--arms", TREAT, "--out", t / "o1", *head),
+          ("--round28-production", 1, "--lh-deal-list", l1, "--list-sha256", s1, "--arms", CTRL, "--out", t / "o2", *head),
+          ("--arms", CTRL, "--seed-offset", 963000, "--seeds", 20, "--out", t / "o3", *head),                  # smoke 1
+          ("--arms", TREAT, "--seed-offset", 963000, "--seeds", 20, "--out", t / "o4", *head),                 # smoke 2
+          (*p2, "--arms", CTRL, "--seed-offset", 976200, "--seeds", 20, "--out", t / "o5", *head),
+          (*p2, "--lh-deal-list", sm, "--list-sha256", ssm, "--arms", TREAT, "--out", t / "o6", *head),
+          (*p2, "--arms", CTRL, "--seed-offset", 977000, "--seeds", 50, "--out", t / "o7", *head),
+          (*p2, "--lh-deal-list", ex, "--list-sha256", sex, "--arms", TREAT, "--out", t / "o8", *head),
+          ("--round28-verdict", v, "--verdict-sha256", sv, "--arms", TREAT, "--seed-offset", 100000, "--seeds", 300,
+           "--out", t / "o9", *head),
+          ("--arms", CTRL, "--seed-offset", 100000, "--seeds", 300)]                          # ordinary panel use
+    for argv in ok:
+        assert cli(*argv) == "ok", argv
+    assert cli(*p2, "--arms", CTRL, "--seed-offset", 977000, "--seeds", 50, "--out", t / "o10", *head,
+               agents=(AGENT, AGENT2, "shop13c_s3+ov2")) == "ok"
+    refused = [("--arms", TREAT, "--seed-offset", 963000, "--seeds", 20),                     # B1 without the head
+               ("--arms", TREAT, "--seed-offset", 100000, "--seeds", 300, "--out", t / "r", *head),
+               ("--arms", TREAT, "--seed-offset", 966600, "--seeds", 5, "--out", t / "r", *head),
+               ("--arms", TREAT, "--seed-offset", 964000, "--seeds", 5, "--out", t / "r", *head),
+               ("--round28-production", 1, "--arms", TREAT, "--seed-offset", 964000, "--seeds", 5, "--out", t / "r", *head),
+               ("--round28-production", 1, "--lh-deal-list", l1, "--arms", TREAT, "--out", t / "r", *head),
+               ("--round28-production", 1, "--lh-deal-list", l1, "--list-sha256", "0" * 64, "--arms", TREAT,
+                "--out", t / "r", *head),
+               ("--round28-production", 1, "--lh-deal-list", l1, "--list-sha256", s1, "--arms", "LH2RRAOa4",
+                "--out", t / "r", *head),
+               ("--round28-production", 1, "--lh-deal-list", l1, "--list-sha256", s1, "--arms", TREAT, *head),
+               ("--round28-production", 1, "--lh-deal-list", l1, "--list-sha256", s1, "--arms", TREAT, "--out", t / "r"),
+               ("--round28-production", 1, "--lh-deal-list", l1, "--list-sha256", s1, "--round27-production", "A",
+                "--arms", TREAT, "--out", t / "r", *head),
+               ("--round28-production", 1, "--lh-deal-list", l1, "--list-sha256", s1, "--shop25-production", "B",
+                "--arms", TREAT, "--out", t / "r", *head),
+               ("--round28-production", 1, "--lh-deal-list", l1, "--list-sha256", s1, "--arms", TREAT, "--out", t / "r",
+                "--record", *head),
+               ("--round28-production", 1, "--lh-deal-list", _list(t, "x.txt", [966600])[0], "--list-sha256",
+                _list(t, "x.txt", [966600])[1], "--arms", TREAT, "--out", t / "r", *head),
+               ("--round28-production", 2, "--arms", CTRL, "--seed-offset", 977000, "--seeds", 50, "--out", t / "r", *head),
+               ("--round28-production", 2, "--round28-sizing", sz, "--sizing-sha256", "0" * 64, "--arms", CTRL,
+                "--seed-offset", 977000, "--seeds", 50, "--out", t / "r", *head),
+               ("--round28-production", 2, "--round28-sizing", nogo, "--sizing-sha256", snogo, "--arms", CTRL,
+                "--seed-offset", 977000, "--seeds", 50, "--out", t / "r", *head),
+               (*p2, "--arms", CTRL, "--seed-offset", 978990, "--seeds", 20, "--out", t / "r", *head),   # past N_run
+               (*p2, "--arms", TREAT, "--seed-offset", 977000, "--seeds", 50, "--out", t / "r", *head),  # B1 needs a list
+               (*p2, "--lh-deal-list", _list(t, "y.txt", [976200])[0], "--list-sha256", _list(t, "y.txt", [976200])[1],
+                "--arms", TREAT, "--out", t / "r", *head),                                       # not the full smoke list
+               (*p2, "--arms", CTRL, "--seed-offset", 976200, "--seeds", 30, "--out", t / "r", *head),
+               ("--arms", CTRL, "--seed-offset", 976200, "--seeds", 20),                         # reserved, no flag
+               ("--arms", CTRL, "--seed-offset", 977000, "--seeds", 20, "--out", t / "r", *head),
+               ("--round28-verdict", vn, "--verdict-sha256", svn, "--arms", TREAT, "--seed-offset", 100000, "--seeds", 300,
+                "--out", t / "r", *head),
+               ("--round28-verdict", v, "--verdict-sha256", "0" * 64, "--arms", TREAT, "--seed-offset", 100000,
+                "--seeds", 300, "--out", t / "r", *head),
+               ("--round28-production", 1, "--lh-deal-list", l1, "--list-sha256", s1, "--arms", TREAT, "--out", t / "r",
+                "--round27-head", H, *head)]
+    for argv in refused:
+        assert cli(*argv) != "ok", argv
+    assert cli(*p2, "--arms", CTRL, "--seed-offset", 976200, "--seeds", 20, "--out", t / "r2", *head,
+               agents=(AGENT2,)) != "ok"                                                     # the smoke is s1 only
+
+
+def test_cli_manifest_and_admission_env(cli, monkeypatch):
+    """The Round 28 manifest carries its own `round28` key (Round 27's is unchanged) and the admission's hash; a
+    pre-set admission variable is refused."""
+    import rust_shop_panel as rsp
+    t, H = cli.tmp, "a" * 40
+    l1, s1 = _list(t, "s1.txt", [964000, 966010])
+    assert cli("--round28-production", 1, "--lh-deal-list", l1, "--list-sha256", s1, "--arms", CTRL, TREAT,
+               "--out", t / "m", "--round28-head", H) == "ok"
+    m = json.loads((t / "m" / "manifest.json").read_text())
+    assert m["round28"] == "stage1" and "round27" not in m and m["git"] == H and m["inputs"]["list_sha256"] == s1
+    assert m["admission_sha256"] and m["deals"]["file_sha256"] == s1
+    clear_env(monkeypatch)
+    monkeypatch.setenv(rss.ROUND28_ADMISSION_ENV, "{}")
+    monkeypatch.setattr(sys, "argv", ["rust_shop_panel.py", "--agents", AGENT, "--arms", CTRL, "--seed-offset", "963000",
+                                      "--seeds", "2"])
+    with pytest.raises(SystemExit, match="only the Round 28 precheck"):
+        rsp.main()
+
+
+def test_run_job_refuses_a_changed_b1(monkeypatch):
+    import rust_shop_panel as rsp
+    if not (ROOT / rsp.agent_row(AGENT)[0]).exists():
+        pytest.skip("model absent (identity reads it)")
+    monkeypatch.setattr(rao, "B1_ACTIVE", rao.B1Config(floor=25))
+    with pytest.raises(SystemExit, match="not the frozen B1"):
+        rsp.run_job((AGENT, TREAT, 1, 963020, {}))
+
+
+# ------------------------------------------------------------------------------------------------ checker pieces
+def test_sign_flip_exact_and_monte_carlo(monkeypatch):
+    """Exact over 2^m for m <= 20; the Monte Carlo route (default_rng(28)) agrees with exact on a small m; ties count."""
+    net = [1, 1, 1, -1, 2, 0, 0, 1]
+    ex = r28.sign_flip(net)
+    assert ex["exact"] and ex["m"] == 6 and ex["S"] == 5
+    xs = [1, 1, 1, -1, 2, 1]
+    from itertools import product
+    want = sum(abs(sum(s * x for s, x in zip(sg, xs))) >= 5 for sg in product((1, -1), repeat=6)) / 64
+    assert ex["p"] == pytest.approx(want)
+    monkeypatch.setattr(r28, "FLIP_EXACT_MAX", 0)
+    monkeypatch.setattr(r28, "FLIP_DRAWS", 200_000)
+    mc = r28.sign_flip(net)
+    assert not mc["exact"] and abs(mc["p"] - want) < 0.01
+    monkeypatch.setattr(r28, "FLIP_BATCH", 7_000)
+    assert r28.sign_flip(net)["p"] == mc["p"]                 # batch-size free
+    assert r28.sign_flip([0, 0])["p"] == 1.0
+
+
+def test_sizing_and_go_rule():
+    sz = r28.sizing(0.0)
+    assert sz["N"] == 600 and sz["N_run"] == 600
+    s = 0.03
+    raw = 7.85 * (1.1 * s) ** 2 / 0.002 ** 2
+    sz = r28.sizing(s)
+    assert sz["N"] == max(600, -(-int(np.ceil(raw)) // 50) * 50) and sz["N_run"] == min(sz["N"], 2000)
+    big = r28.sizing(0.08)
+    assert big["N"] > 2000 and big["N_run"] == 2000 and big["power_at_2000"] < 0.5
+    W = {"flips": {"net": 10}}
+    M = {"trades": 15, "trades_per_copy": {"1": 5, "2": 5, "3": 5}, "scorer_failure": {"attempts": 0, "failures": 0}}
+    assert r28.go_rule(True, W, M, {"N_run": 2000})["go"]
+    assert not r28.go_rule(True, {"flips": {"net": 9}}, M, {"N_run": 2000})["go"]
+    assert not r28.go_rule(True, W, {**M, "trades_per_copy": {"1": 13, "2": 2, "3": 0}}, {"N_run": 2000})["go"]
+    assert not r28.go_rule(True, W, M, {"N_run": 600})["go"]          # projected 5 x 600 / 1850 < 5
+    assert not r28.go_rule(True, W, {**M, "scorer_failure": {"attempts": 100, "failures": 2}}, {"N_run": 2000})["go"]
+    assert not r28.go_rule(False, W, M, {"N_run": 2000})["go"]
+
+
+def test_stage2_routes():
+    fr0 = {"attempts": 0, "failures": 0}
+    tr = {"1": 5, "2": 5, "3": 5}
+    P = {"lower": 0.001, "upper": 0.01}
+    assert r28.route_of(True, fr0, P, {"p": 0.04, "sum": 3}, tr) == r28.HELPS
+    assert r28.route_of(True, fr0, P, {"p": 0.06, "sum": 3}, tr) == r28.NS_POS
+    assert r28.route_of(True, fr0, P, {"p": 0.04, "sum": 3}, {**tr, "2": 4}) == r28.NS_POS
+    assert r28.route_of(True, fr0, {"lower": -0.01, "upper": -0.001}, {"p": 0.04, "sum": -3}, tr) == r28.HURTS
+    assert r28.route_of(True, fr0, {"lower": -0.01, "upper": 0.01}, {"p": 0.5, "sum": 1}, tr) == r28.NS_INC
+    assert r28.route_of(True, {"attempts": 100, "failures": 2}, P, {"p": 0.01, "sum": 3}, tr) == r28.INVALID
+    assert r28.route_of(False, fr0, P, {"p": 0.01, "sum": 3}, tr) == r28.INVALID
+
+
+def rrlog(stop, blinds=23, ante=8, rerolls=0, eb=10, visit=20):
+    head = {"kind": "eval", "k": 0, "seed": 1, "ante": ante, "visit": visit, "step": 200, "blinds_done": blinds,
+            "events_before": eb, "hash_before": "h", "outcome": "no_pass", "firing_stop": stop,
+            "firing_rerolls": rerolls, "firing_swap_k": -1, "firing_evaluations": rerolls + 1, "firing_spend": 0}
+    rows = [head]
+    for j in range(rerolls):
+        rows += [{**head, "kind": "reroll", "k": j + 1}, {**head, "k": j + 1}]
+    return rows
+
+
+def test_pool_skips_and_stage2_list():
+    """Pool = exit-23 floor stops; skips = every exit-23 illegal stop plus the first 10 per copy by the r28skip hash;
+    Stage 2's list adds the r28skipB % 10 sample."""
+    games = {}
+    for d in range(966000, 966040):
+        stop = "floor" if d % 7 == 0 else "illegal" if d == 966003 else "cash_joker"
+        games[(1, d)] = {"row": {"seed": d}, "rr_log": rrlog(stop)}
+    games[(1, 966041)] = {"row": {"seed": 966041}, "rr_log": rrlog("floor", blinds=20, ante=7)}
+    games[(1, 966042)] = {"row": {"seed": 966042}, "rr_log": []}
+    pool, illegal, hashed = r28.pool_and_skips(games)
+    assert pool == {(1, d) for d in range(966000, 966040) if d % 7 == 0} and illegal == {(1, 966003)}
+    others = [d for d in range(966000, 966040) if d % 7 and d != 966003]
+    assert hashed == {(1, d) for d in sorted(others, key=lambda d: r28.h("r28skip", 1, d))[:10]}
+    assert r28.h("r28skip", 1, 966000) == hashlib.sha256(b"r28skip:1:966000").hexdigest()
+    lst = r28.stage2_list(games, (1,), sorted(d for _, d in games))[1]
+    assert lst == sorted({d for d in range(966000, 966040) if d % 7 == 0 or d == 966003} |
+                         {d for d in others if int(r28.h("r28skipB", 1, d), 16) % 10 == 0})
+
+
+def ev(action, rule="", ante=8, phase="shop"):
+    return {"seed": 1, "ante": ante, "phase": phase, "action": action, "key": "", "set": "", "cost": 0, "dollars": 9,
+            "rule": rule}
+
+
+def b1row(kind, k, **kw):
+    r = {c: "" for c in rao.B1_LOG_COLUMNS}
+    r.update(kind=kind, k=k, seed=1, ante=8, visit=20, step=201, blinds_done=23, events_before=11, hash_before="h2",
+             rr_rerolls=1, **kw)
+    return r
+
+
+def b1_game(stepped=True):
+    """A B1-arm game shape at exit 23: RR78 rerolled once then stopped on its floor; B1 rerolled once then stopped
+    floor0 (stepped) or stopped floor0 at its first look."""
+    rr = rrlog("floor", rerolls=1)
+    events = [ev("BuyCard", ante=7)] * 10 + [ev("Reroll", "RR")]
+    look = dict(outcome="no_pass", failed=0, guard=0, held_bull=0, held_bootstraps=0, reroll_legal=1, current_attempt=1,
+                current_fail=0, **{c: 0 for c in rao.PAIR_COUNTS})
+    if stepped:
+        rows = [b1row("eval", 1, dollars=9, look_price=6, **look),
+                b1row("reroll", 2, price=6, dollars_before=9, dollars_after=3, floor=0),
+                b1row("eval", 2, dollars=3, look_price=7, **look)]
+        events += [ev("Reroll", "B1R")]
+    else:
+        rows = [b1row("eval", 1, dollars=4, look_price=6, **look)]
+    rer = [r for r in rows if r["kind"] == "reroll"]
+    summ = {"firing_evaluations": len(rows) - len(rer), "firing_rerolls": len(rer), "firing_spend": 6 * len(rer),
+            "firing_stop": "floor0", "firing_swap_k": -1}
+    for r in rows:
+        r.update(summ)
+    events += [ev("NextRound")]
+    n = len(rer)
+    counts = {c: 0 for c in rao.B1Tracker.COLUMNS}
+    counts.update(firings=1, evaluations=len(rows) - n, rerolls=n, spend=6 * n, steps=n, stop_floor0=1,
+                  out_no_pass=len(rows) - n, current_attempts=len(rows) - n)
+    row = {"seed": 1, "blinds": 23, "won": 0, "steps": 100 + n, "engine_steps": 100 + n, "agent_steps": 90,
+           "rule_swaps": 9, "rr_steps": 1, **{f"b1_{c}": v for c, v in counts.items()}}
+    return {"row": row, "rr_log": rr, "events": events, "b1_log": rows, "b1_track": [], "arm": TREAT}
+
+
+def test_b1_log_checks():
+    """B1's per-game gate on a fixture: passes as built; each mutation fails (a stop the gate table does not give, a
+    debit other than the price, an unlabelled step, a counter, consequence 3 off the trigger)."""
+    for st in (True, False):
+        g = b1_game(st)
+        assert r28.b1_failures("x", g) == ([], []), st
+    g = b1_game()
+    g["b1_log"][-1]["look_price"] = 1                        # 3 - 1 >= 0: the gate table says reroll, not floor0
+    assert r28.b1_failures("x", g)[0]
+    g = b1_game()
+    g["b1_log"][1]["dollars_after"] = 4
+    assert r28.b1_failures("x", g)[1]
+    g = b1_game()
+    g["events"][-2]["rule"] = "RR"
+    assert r28.b1_failures("x", g)[0]
+    g = b1_game()
+    g["row"]["b1_spend"] = 5
+    assert r28.b1_failures("x", g)[1]
+    g = b1_game()
+    g["rr_log"] = rrlog("cash_joker", rerolls=1)
+    assert r28.b1_failures("x", g)[0]                         # B1 rows off the trigger
+    g["b1_log"], g["events"] = [], [e for e in g["events"] if e["rule"] != "B1R"]
+    g["row"].update({f"b1_{c}": 0 for c in rao.B1Tracker.COLUMNS})
+    assert r28.b1_failures("x", g) == ([], [])
+    g = b1_game()
+    g["b1_log"], g["row"]["b1_firings"] = [], 0
+    assert r28.b1_failures("x", g)[0]                         # a trigger without an eval row
+
+
+def test_rr_view_restores_rr78_accounting():
+    g = b1_game()
+    v = r28.rr_view(g)
+    assert v["row"]["steps"] == 100 and not any(k.startswith("b1_") for k in v["row"])
+    assert all(e["rule"] not in ("B1", "B1R") for e in v["events"]) and "b1_log" not in v
+
+
+def test_track_prefix():
+    """rr_track compared strictly before the cut: removals, buy-backs, pick-backs at or after it and end_blinds_done
+    ignored; a B1 close at the cut equals the control's open row."""
+    t0 = {c: "" for c in rao.RR_TRACK_COLUMNS}
+    t0.update(seed=1, swap_no=1, step=100, bought_back=0, picked_back=0, end_blinds_done=23, k=0)
+    ctrl = [dict(t0, end_blinds_done=24, bought_back=1, bought_back_step=400)]
+    b1 = [dict(t0, removed_by="B1", removed_step=300)]
+    assert r28.track_prefix(ctrl, 300) == r28.track_prefix(b1, 300)
+    early = [dict(t0, removed_by="agent_shop", removed_step=250)]
+    assert r28.track_prefix(early, 300) != r28.track_prefix(ctrl, 300)
+
+
+def test_pair_prefix_and_no_step():
+    """Gate 5: a stepped B1 game equals its control before the first B1 event; a changed earlier event fails; a game
+    without a B1 step must equal its control end to end apart from the B1 additions."""
+    t = b1_game()
+    blinds = [{"seed": 1, "blind_no": n, "ante": 1 + (n - 1) // 3, "slot": ("Small", "Big", "Boss")[(n - 1) % 3],
+               "outcome": "beaten", "blind_index": n, "blind_key": f"b{n}"} for n in range(1, 25)]
+    blinds[-1]["outcome"] = "lost"
+    t.update(blinds=blinds, hands=[], hand_events=[], rr_track=[])
+    c = {**copy.deepcopy(t), "events": [e for e in t["events"] if e["rule"] != "B1R"], "arm": CTRL}
+    c["row"] = {k: v for k, v in t["row"].items() if not k.startswith("b1_")}
+    c.pop("b1_log")
+    c.pop("b1_track")
+    assert r28.pair_failures("x", c, t) == ([], [], [])
+    c2 = copy.deepcopy(c)
+    c2["events"][0]["cost"] = 5
+    assert r28.pair_failures("x", c2, t)[1]
+    c3 = copy.deepcopy(c)
+    c3["blinds"][-1]["blind_key"] = "other"
+    assert r28.pair_failures("x", c3, t)[2]
+    c4 = copy.deepcopy(c)
+    c4["rr_log"][0]["dollars"] = 1
+    assert r28.pair_failures("x", c4, t)[0]
+
+
+ARCHIVE = Path("~/personal_projects/balatro_rl/archive/round27").expanduser()
+
+
+def test_lists_1_on_the_archive(tmp_path):
+    """The Stage 1 pool from the pinned raw outs equals the two TSVs: 353 + 35 = 388 pairs (130 / 116 / 142)."""
+    if not (ARCHIVE / "sha256.txt").exists():
+        pytest.skip("Round 27 archive absent")
+    assert r28.main(["lists-1", "--out", str(tmp_path)]) == 0
+    lists, _ = r28.parse_list(tmp_path / "stage1_list.txt")
+    assert {k: len(v) for k, v in lists.items()} == {1: 130, 2: 116, 3: 142}
+    assert len((tmp_path / "archive_pins.sha256").read_text().splitlines()) == 15
+
+
+# ------------------------------------------------------------------------------------------------ smoke 2 (B1 games)
+def _model():
+    import rust_shop_panel as rsp
+    path, flags = rsp.agent_row(AGENT)
+    if not (ROOT / path).exists():
+        pytest.skip("model absent")
+    from sb3_contrib import MaskablePPO
+    return MaskablePPO.load(str(ROOT / path), device="cpu"), flags
+
+
+def _play(model, flags, arm, deal):
+    from blind_recorder import BlindRecorder
+    from crash_capture import CrashCaptureWrapper
+    from evaluate import make_env
+    from obs_exposure import ExposureWrapper
+    from rust_shop_panel import HandEventWrapper
+    rec = BlindRecorder(CrashCaptureWrapper(ExposureWrapper(make_env(**flags)), source="test_round28"))
+    env = HandEventWrapper(rec)
+    ev_ = []
+    row = rss.play_seed(env, model, rss.ShopController(arm, agent=AGENT), deal, ev_)
+    streams = {k: row.pop(k) for k in ("rr_log", "rr_track", "ao_log", "lh_log", "af_changes", "af_sales", "b1_log",
+                                       "b1_track") if k in row}
+    return {"row": row, "events": ev_, "hand_events": env.events, **rec.streams(), **streams,
+            "identity": {"flags": flags}, "arm": arm}
+
+
+@smoke2
+@pytest.mark.parametrize("deal", [963000, 963019])
+def test_smoke2_rr_log_equal_on_trigger_games(monkeypatch, deal):
+    """Section 9: on smoke trigger games 963000 and 963019 the B1 game's rr_log equals RR78's (comparison rule), B1
+    fires after RR78's floor stop, and the per-game and pair gates pass."""
+    clear_env(monkeypatch)
+    model, flags = _model()
+    admit(monkeypatch, "smoke", {TREAT: {AGENT: [deal]}})
+    c, t = _play(model, flags, CTRL, deal), _play(model, flags, TREAT, deal)
+    assert r28.is_trigger(c) and t["b1_log"] and t["b1_log"][0]["kind"] == "eval"
+    assert r28.strip_timing(c["rr_log"]) == r28.strip_timing(t["rr_log"])
+    assert r28.b1_failures("t", t) == ([], [])
+    assert r28.pair_failures("p", c, t) == ([], [], [])
