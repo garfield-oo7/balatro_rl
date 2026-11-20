@@ -1,6 +1,45 @@
-# Handoff (updated 20 Nov 2026, about 15:20 SGT, by the Round 27 thread)
+# Handoff (updated 21 Nov 2026, about 02:30 SGT, by the Round 27 thread)
 
-## Current: Round 27 (RR78) Stage B RUNNING on the Mac; plan FROZEN; Stage A PASS (N = 600)
+## Current: Round 28 (B1: $0 floor at the last shop before the Ante 8 Boss) to PLAN; Round 27 CLOSED HELPS
+- **Next experiment (council PASS r2, 21 Nov):** Sol r1-r2 and Opus r2 chose **B1**: RR78 with a **$0 reroll floor and a
+  $0 trade reserve only where RR78 stops on its cash floor at the last shop before the Ante 8 Boss** (blinds_done 23,
+  Ante 8), against the new baseline **LH2RR78AOa4** (three fixed shop13c finals +ov2, greedy). Notes
+  `rust_port/advisor/next_after_round27_{sol,opus}_r{1,2}.md`. Stage 1: an exact-pair replay of the recorded floor-stop
+  forks on spent Round 27 deals (113 floor stops at that shop, 85 of those games lost; Opus: 66 of the 85 lost to
+  Crimson Heart / Amber Acorn / Violet Vessel, about 19 plausibly convertible) with a stop rule frozen before it runs;
+  a fresh paired confirmation only if the replay shows enough net extra wins (Opus: realistic +0.15 to +0.25 pp wins,
+  below Sol's +0.5 pp planning figure; a fresh confirmation would need about 1,700-2,900 deals, 17-30 Mac h). Opus's
+  plan-stage conditions are in its r2 note. **Proposed Round 29: LHF** (LH v2 plays The Wheel / House / Mark / Fish
+  boss blinds at Antes 4-7 from public information; needs an honesty rule first).
+- **Machines:** Linux is free (shop26 Stage B banked and released it; shop26 Stage C not started and needs its own
+  plan). The Mac is the owner's laptop: MacBook power rule. Owner (20 Nov 14:32 SGT, Round 27): Round 27 Stage B on the
+  Mac only; that decision was for Round 27 — ask or let the plan council decide machines for Round 28.
+- **Round 27 code** (RR78 arm, `--round27-production`, `--lh-deal-list`, `--round27-head` strict manifests,
+  `scripts/round27_check.py`, `tests/test_round27.py`) is on jackdaw-rust-upgrade and main (build head 2342c2b9f). The
+  Stage B dispatcher pair (`round27/stageB/stageB_mac.sh` Mac side with a per-minute power gate, `stageB_linux.sh` Linux
+  committer with list commits and validity-only chunk checks) is a reusable pattern; lessons: create every output
+  folder in the script (git does not carry empty folders), Mac and Linux timing per chunk 37-43 min, and the 2-hour
+  limit on background waits (use the heartbeat).
+- **Heartbeat:** Round 27's (scheduled-task:aae96510) deleted 21 Nov. The Round 28 thread arms its own before its first
+  long job.
+- **Open owner decisions:** (1) Round 27 close-out: remove three job copies with nothing unique (about 12 GB): Linux
+  `jobs/round27/run` (git worktree, `git worktree remove`), Mac `jobs/round27/run` and `jobs/round27/panel` (APFS
+  clones) — `rust_port/round27/retention.md`; asked in the Round 27 thread. (2) shop25's earlier list (about 15 GB,
+  `round25/retention.md`), asked in the shop25 thread. Whoever gets a yes removes and logs `scripts/disk_report.py`.
+- **Standing owner instructions:** AGENTS.md (council Sol + Opus decides moves; deletions only with the owner's
+  path-list approval; MacBook power rule; times in SGT; new threads Opus 5.5 high; Fable sub-agents allowed in this
+  project). Linux Python `~/.cache/jdvenvs/py-rust023/bin/python`; never edit a running script in place.
+
+## Earlier: Round 27 (RR78) CLOSED, VERDICT HELPS (21 Nov 2026)
+- **Result:** Stage B P = LH2RR78AOa4 - LH2RRAOa4 = +0.0494 blinds [+0.0256, +0.0733], N 600 deals 966000-966599,
+  copies +0.042 / +0.062 / +0.045, exposure 40/30/34 (floor 17), all gates PASS; result council PASS (Sol + Opus).
+  Wins 51 -> 66 of 1,800 (descriptive). Panel rows (descriptive): LH2RRAOa4 22 of 900, **LH2RR78AOa4 28 of 900
+  (3.1%)**. **LH2RR78AOa4 is the baseline.** Write-up entry 66 (`round27-rr78-late-rerolls`),
+  `data/round27_rr78_966000/`, README row, results page; trail review (Sol) fixes applied (e63a74b2c).
+- **Storage:** archives `archive/round27/` on both machines (Linux 530 files, Mac 618, sha256 checked), second copies in
+  `~/balatro_backup/from_{mac,linux}/round27/`; `rust_port/round27/retention.md`.
+
+## Earlier: Round 27 (RR78) Stage B RAN on the Mac; plan FROZEN; Stage A PASS (N = 600)
 - **Experiment:** RR78 = shop25's rule RR unchanged, scope Antes 4-8, arm **LH2RR78AOa4** vs the baseline **LH2RRAOa4**
   (three fixed shop13c finals +ov2, greedy). Plan `rust_port/round27_plan.md`, **FROZEN** (sha256 5c21485c...,
   484c685c0; council Sol + Opus r1 DISAGREE -> r2 both AGREE). Facts `rust_port/round27/facts/`. Campaign log
