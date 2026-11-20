@@ -43,7 +43,9 @@ checkpoint, `summarize`, `--record`, the arm A check) over builder A's `rust_scr
   + `--receipt-sha256`): smoke1 before B1 on smoke deals, smoke2 before Stage 1a, identity-1a (same list) before Stage
   1b, stage2-smoke (same sizing record) before a measured Stage 2 chunk. A measured Stage 2 launch is one arm on one
   aligned 50-deal chunk (a control on all three copies); Stage 2 runs on the Mac, on Linux only with a logged amendment
-  (`--round28-amendment` + `--amendment-sha256`).
+  (`--round28-amendment` + `--amendment-sha256`). After HELPS the descriptive B1 panel row is exported with
+  `--record --record-from <panel out>/results.json --round28-head H --round28-verdict ... --verdict-sha256 ...
+  --round28-receipt <round28_check panel receipt> --receipt-sha256 ...` (round28_record_precheck).
 - Not ported: `--pilot`, `--versus`, the stage-2 report; the shop recipes' verdicts use logs/shop01c_primary.py.
 """
 from __future__ import annotations
@@ -801,7 +803,8 @@ def main() -> None:
     if args.record_from:                               # shop09 freeze r1.1: record an already validated results.json
         if not args.record:
             raise SystemExit("--record-from needs --record")
-        th, results = load_results_for_record(args.record_from, args.agents, args.arms, args.seeds, args.seed_offset)
+        th, results = getattr(args, "round28_record", None) or \
+            load_results_for_record(args.record_from, args.agents, args.arms, args.seeds, args.seed_offset)
         record_results(args, results, th)
         return
     if args.fresh and (not args.out or Path(args.out).exists()):
@@ -1049,6 +1052,8 @@ def round28_precheck(args) -> dict[str, list[int]] | None:
     import hashlib
 
     import rust_scripted_shop as rss
+    if args.record_from:                               # the descriptive panel's export after HELPS (no game)
+        return round28_record_precheck(args)
     if not (args.out and args.round28_head):
         raise SystemExit("Round 28: a run needs --out and --round28-head (the logged build head)")
     if args.record or args.record_from or args.deal_list or args.expect:
@@ -1147,6 +1152,39 @@ def round28_precheck(args) -> dict[str, list[int]] | None:
         adm = {"route": route, "pairs": {arm: {a: [int(x) for x in v] for a, v in per.items() if v} for arm in args.arms}}
         os.environ[rss.ROUND28_ADMISSION_ENV] = json.dumps(adm, sort_keys=True)
     return lists
+
+
+def round28_record_precheck(args) -> None:
+    """Round 28's export of the descriptive 300-deal B1 panel (plan section 8, Stage 2 HELPS): `--record-from` the
+    panel's results file with `--record`, the logged HELPS verdict and the PASS `panel` receipt of round28_check (which
+    validated that complete, verdict-authorized out and binds the verdict and the results file's sha256). The results
+    bytes are read once: hashed against the receipt, then parsed and checked as the ordinary --record-from does; the
+    parsed results ride on `args.round28_record`. Plays nothing."""
+    import gzip
+    import hashlib
+
+    import rust_scripted_shop as rss
+    if not (args.record and args.round28_head):
+        raise SystemExit("Round 28: --record-from needs --record and --round28-head (the panel's build head)")
+    if args.round28_production or args.deal_list or args.lh_deal_list or args.expect or args.out or \
+            args.round27_production or args.round27_head or args.shop25_production:
+        raise SystemExit("Round 28: --record-from records the HELPS panel only (no production flag, list or --out)")
+    if args.arms != [rss.ROUND28_ARMS[1]] or sorted(args.agents) != list(ROUND28_AGENTS) or \
+            (args.seed_offset, args.seeds) != (rss.ROUND28_ROUTES["panel"][0][0], 300):
+        raise SystemExit(f"Round 28: the panel row is {rss.ROUND28_ARMS[1]} x {ROUND28_AGENTS} on 100000 + 300")
+    v = _hashed_doc(args.round28_verdict, args.verdict_sha256, "the panel export (the Stage 2 verdict)")
+    if v.get("tool") != ROUND28_VERDICT_TOOL or v.get("route") != "HELPS":
+        raise SystemExit(f"Round 28: {args.round28_verdict} is not a Stage 2 readout with route HELPS")
+    raw = Path(args.record_from).read_bytes()          # read once: hashed against the receipt, then parsed
+    round28_receipt(args.round28_receipt, args.receipt_sha256, "panel", args.round28_head,
+                    verdict_sha256=args.verdict_sha256, results_sha256=hashlib.sha256(raw).hexdigest())
+    text = gzip.decompress(raw) if str(args.record_from).endswith(".gz") else raw
+    args.round28_record = check_results_for_record(json.loads(text), args.record_from, args.agents, args.arms,
+                                                   args.seeds, args.seed_offset)
+    per = {a: list(range(args.seed_offset, args.seed_offset + args.seeds)) for a in args.agents}
+    adm = {"route": "panel", "pairs": {arm: per for arm in args.arms}}   # the reserved-block scan before recording
+    os.environ[rss.ROUND28_ADMISSION_ENV] = json.dumps(adm, sort_keys=True)
+    return None
 
 
 def round28_manifest(out: Path, args, lists: dict | None) -> None:

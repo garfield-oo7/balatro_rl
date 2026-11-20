@@ -607,6 +607,59 @@ def test_receipt_written_by_the_checker_admits_the_route(tmp_path):
         r28.no_receipt_yet(rep)
 
 
+def test_panel_export_after_helps(monkeypatch, tmp_path):
+    """SHOULD-FIX: the descriptive B1 panel is exported through rust_shop_panel's --record-from on the Round 28 route,
+    after the logged HELPS verdict and round28_check's PASS `panel` receipt binding the results file's sha256; without
+    the receipt, with other results bytes or another verdict it is refused (no game is played)."""
+    import rust_shop_panel as rsp
+    t = tmp_path
+    res = {"seed_offset": 100000, "n": 300, "thresholds": {"x": 1},
+           "results": [{"agent": a, "arm": TREAT, "rows": [{"seed": d} for d in range(100000, 100300)]} for a in AGENTS3]}
+    rf, rsha = _doc(t, "results.json", res)
+    v, sv = _doc(t, "v.json", {"tool": "round28_check stage2", "route": "HELPS", "status": "PASS"})
+    vn, svn = _doc(t, "vn.json", {"tool": "round28_check stage2", "route": "NOT SHOWN (inconclusive)"})
+    rp = receipt(t, "panel", verdict_sha256=sv, results_sha256=rsha)
+    other = receipt(t, "panel", name="other.json", verdict_sha256=sv, results_sha256="0" * 64)
+    got = []
+    monkeypatch.setattr(rsp, "record_results", lambda args, results, th: got.append((th, len(results))))
+
+    def run(*argv):
+        clear_env(monkeypatch)
+        monkeypatch.setattr(sys, "argv", ["rust_shop_panel.py", "--agents", *AGENTS3, "--arms", TREAT, "--seed-offset",
+                                          "100000", "--seeds", "300", "--record", "--record-from", str(rf),
+                                          "--round28-head", "a" * 40, *map(str, argv)])
+        try:
+            rsp.main()
+            return "ok"
+        except SystemExit as e:
+            return str(e)
+    assert run("--round28-verdict", v, "--verdict-sha256", sv, "--round28-receipt", rp[0], "--receipt-sha256",
+               rp[1]) == "ok" and got == [({"x": 1}, 3)]
+    assert run("--round28-verdict", v, "--verdict-sha256", sv) != "ok"
+    assert run("--round28-verdict", v, "--verdict-sha256", sv, "--round28-receipt", other[0], "--receipt-sha256",
+               other[1]) != "ok"
+    assert run("--round28-verdict", vn, "--verdict-sha256", svn, "--round28-receipt", rp[0], "--receipt-sha256",
+               rp[1]) != "ok"
+    assert len(got) == 1
+
+
+def test_panel_check_refuses_without_helps_or_games(tmp_path):
+    """round28_check panel: another verdict, or a non-HELPS one, refuses; an out without the 900 B1 games fails its
+    gates and writes no receipt."""
+    t = tmp_path
+    v, sv = _doc(t, "v.json", {"tool": "round28_check stage2", "route": "HELPS", "status": "PASS"})
+    vn, svn = _doc(t, "vn.json", {"tool": "round28_check stage2", "route": "HURTS", "status": "PASS"})
+    out = t / "panel"
+    out.mkdir()
+    (out / "results.json").write_text(json.dumps({"results": []}))
+    (out / "manifest.json").write_text(json.dumps({"inputs": {"verdict_sha256": sv}, "round28": "panel"}))
+    base = ["panel", "--panel", str(out), "--build-head", "a" * 40]
+    assert r28.main([*base, "--verdict", str(v), "--verdict-sha256", "0" * 64, "--out", str(t / "p0.json")]) == 2
+    assert r28.main([*base, "--verdict", str(vn), "--verdict-sha256", svn, "--out", str(t / "p1.json")]) == 2
+    assert r28.main([*base, "--verdict", str(v), "--verdict-sha256", sv, "--out", str(t / "p2.json")]) == 1
+    assert not r28.receipt_path(t / "p2.json").exists()
+
+
 # ------------------------------------------------------------------------------------------------ CLI
 class Reached(Exception):
     pass

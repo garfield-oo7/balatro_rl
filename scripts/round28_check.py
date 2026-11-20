@@ -17,6 +17,8 @@ shop25_check (their per-game checks, `TIMING_KEYS`, the gameplay identity projec
                                  --out FILE [--platform mac|linux] [--amendment FILE --amendment-sha256 SHA]
     round28_check.py stage2      --schedule chunks.tsv --sizing FILE --sizing-sha256 SHA --build-head SHA
                                  [--amendment FILE --amendment-sha256 SHA]
+    round28_check.py panel       --panel OUT --verdict FILE --verdict-sha256 SHA --build-head SHA --out PANEL.json
+                                 [--platform mac|linux]
 
 **Official readouts (SHOULD-FIX).** `stage1` writes `stage1_readout.json` and `sizing.json`, `stage2` writes
 `stage2_readout.json`, each at a fixed destination in OFFICIAL_DIR (~/personal_projects/balatro_rl/jobs/round28/out),
@@ -1488,6 +1490,38 @@ def cmd_stage2(a) -> int:
     return 0
 
 
+PANEL = range(100_000, 100_300)
+
+
+def cmd_panel(a) -> int:
+    """The descriptive 300-deal B1 panel after HELPS (plan section 8), validity only: the logged HELPS verdict; the
+    out's manifest names it at the build head (route `panel`); every (copy, deal) of the three copies on
+    100000-100299 once; streams, pins and each game's own gates. On PASS the `panel` receipt binding the verdict and the
+    results file's sha256, which rust_shop_panel's `--record-from` needs to export the rows. Prints gates and counts."""
+    no_receipt_yet(a.out)
+    raw = resolve(a.verdict).read_bytes()
+    if hashlib.sha256(raw).hexdigest() != a.verdict_sha256:
+        raise Refused(f"{a.verdict}: sha256 is not the logged verdict {a.verdict_sha256[:16]}")
+    v = json.loads(raw)
+    if v.get("tool") != STAGE2_TOOL or v.get("route") != HELPS or v.get("status") != PASS:
+        raise Refused(f"{a.verdict}: not a PASS Stage 2 readout with route HELPS")
+    o = read_out(a.panel)
+    gates = new_gates()
+    if (o["manifest"].get("inputs") or {}).get("verdict_sha256") != a.verdict_sha256:
+        gates["pins"].append(f"{o['path']}: launched under another verdict")
+    games = arm_checks([o], TREAT, {(k, d) for k in COPIES for d in PANEL}, a.build_head, "panel", a.platform, gates)
+    st = status_of(gates)
+    write_doc(a.out, {"tool": "round28_check panel", "status": st, "gates": {g: not x for g, x in gates.items()},
+                      "gate_failures": gates, "games": len(games), "results_sha256": o["sha256"]})
+    print("\n".join(gate_lines(gates, redact=True) + [f"panel: {len(games)} B1 games of {3 * len(PANEL)}; results "
+                                                      f"sha256 {o['sha256']}; {st} -> {a.out}"]))
+    if st != PASS:
+        return 1
+    write_receipt("panel", a.out, a.build_head, {"verdict_sha256": a.verdict_sha256, "results_sha256": o["sha256"]},
+                  [o], {"verdict": a.verdict_sha256})
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -1546,11 +1580,16 @@ def main(argv: list[str] | None = None) -> int:
         x.add_argument(f, required=True)
     for f in amend:
         x.add_argument(f, default=None)
+    x = sub.add_parser("panel")
+    for f in ("--panel", "--verdict", "--verdict-sha256", "--build-head", "--out"):
+        x.add_argument(f, required=True)
+    x.add_argument("--platform", default="mac", **plat)
     a = p.parse_args(argv)
     if a.cmd == "chunk" and (a.list is None) == (a.deals is None):
         p.error("chunk: give --list or --deals")
     cmd = {"lists-1": cmd_lists_1, "smoke1": cmd_smoke1, "smoke2": cmd_smoke2, "identity-1a": cmd_identity_1a,
-           "chunk": cmd_chunk, "stage1": cmd_stage1, "lists-2": cmd_lists_2, "stage2": cmd_stage2}[a.cmd]
+           "chunk": cmd_chunk, "stage1": cmd_stage1, "lists-2": cmd_lists_2, "stage2": cmd_stage2,
+           "panel": cmd_panel}[a.cmd]
     try:
         return cmd(a)
     except Refused as e:
