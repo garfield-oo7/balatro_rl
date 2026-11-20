@@ -81,7 +81,7 @@
   round25/stageA/sizing.json --council-confirmed "A1 amendment row 2026-11-19" --manifest round25/chunks.tsv` ->
   stage-b -> verdict -> result council -> write-up -> close-out (Round 24 + shop25 job copies to the owner).
 
-## Also current: shop26 (Round 26) Stage B DONE, gate route "C1: value confirmed" (with the council); Stage C needs its own plan step
+## Also current: shop26 (Round 26) Stage B DONE and BANKED, gate "C1: value confirmed" (council PASS); Stage C needs its own plan step
 - **Experiment:** shop26, the agent learns what copy jokers (Blueprint, Brainstorm) are worth. Plan
   `rust_port/shop26_plan.md` v4, owner-approved 19 Nov 17:30 SGT (stages B, C1, C2). Stage B pre-registration
   `rust_port/shop26/stageB_prereg.md`, frozen 19 Nov 21:05 SGT at code 97fa9d015 (prereg sha256 9e71f086...,
@@ -97,13 +97,20 @@
   met; route C1: value confirmed.** Bank: 1,336 labels, sha256 1f6f13cf... (records/bank.txt). Decision records
   `shop26/stageB/records/{extension,o2}.json`, lists `shop26/stageB/lists/`. Raw outputs
   `~/personal_projects/balatro_rl/jobs/shop26/run/out/` (git-ignored; about 4 GB; not yet finalized).
-- **Machines:** Linux no longer needed by shop26 Stage B once the gate council closes (Round 27 asked for a written
-  release). Round 27 keeps CODE_FILES edits on branch `round27` until shop26 says Stage B is banked.
+- **Council:** gate council PASS (Opus r1 AGREE, Sol r2 AGREE after the late KfAO2 rank-order PASS; deviation logged;
+  `advisor/shop26_gate_{sol,opus}_r*.md`). Not read: K lift counts and copier-removal counts (recorded, no committed
+  code prints them outside STOP). Check logs `shop26/stageB/checks/`.
+- **Machines:** Linux released to Round 27 in writing (20 Nov ~09:35 SGT); Round 27 may push its CODE_FILES edits. Stage C
+  must pin the code it rebuilds Stage B's side files with (e.g. 97fa9d015), not branch head.
+- **Raw outputs kept for Stage C** (probe rebuilds read the side files): `jobs/shop26/run/out/` on Linux, not finalized
+  or archived yet; the storage close-out waits for the Stage C plan to say what it needs.
 - **Deals:** spent 922000-926999 (Stage B initial block), 972000-972009 (smoke), 972018 (smoke K arms), 972010-972029
   (tests; M1 fixture AO26/AO2 on Linux). Unspent: 927000-929999 (extension not taken), 934000-939999, 971000-971999,
   973000-973999.
-- **Next:** gate council (Sol + Opus, `advisor/shop26_gate_{sol,opus}_r*.md`) -> report to the owner -> notebook
-  entry and close-out storage steps for Stage B -> Stage C's own plan step (not started by the run thread).
+- **Next:** Stage B notebook entry and results page (delegated write-up) -> Stage C's own plan step, carrying both
+  gate seats' Stage C points (buy-only labels never teach keeping or declining; Kf +0.13 is the nearer guide for a
+  buy-only teacher; Brainstorm rows in the bank; C2 effect size and power fixed before any C1 readout; AO2 inside
+  training speed; code pin against Round 27) -> Stage B storage close-out when Stage C says what it needs.
 
 # Handoff (updated 19 Nov 2026, about 06:35 SGT, by the Round 25 planning thread)
 
