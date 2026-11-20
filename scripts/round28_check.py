@@ -6,16 +6,30 @@ shop25_check (their per-game checks, `TIMING_KEYS`, the gameplay identity projec
 
     round28_check.py lists-1     --out DIR [--archive DIR]
     round28_check.py smoke1      --pins FILE --run OUT --build-head SHA --out SMOKE1.json [--archive DIR]
-    round28_check.py smoke2      --control OUT [..] --treatment OUT [..] --deals START N [--copies K ..]
-                                 --build-head SHA --out SMOKE2.json [--route smoke|stage2] [--platform linux|mac]
+    round28_check.py smoke2      --control OUT [..] --treatment OUT [..] [--supplement] --build-head SHA
+                                 --out SMOKE2.json [--route smoke|stage2] [--platform linux|mac]
+                                 [--sizing FILE --sizing-sha256 SHA] [--amendment FILE --amendment-sha256 SHA]
     round28_check.py identity-1a --pins FILE --list FILE --rerun OUT [..] --build-head SHA --out ID.json [--archive DIR]
     round28_check.py chunk       --arm control|b1 --outs OUT [..] (--list FILE | --deals START N [--copies K ..])
                                  --route stage1|stage2|smoke --build-head SHA [--platform linux|mac]
     round28_check.py stage1      --pins FILE --list FILE --rerun OUT [..] --b1 OUT [..] --build-head SHA --out R.json
                                  --sizing-out SIZING.json [--archive DIR]
-    round28_check.py lists-2     --control OUT --deals START N --sizing FILE --build-head SHA --out FILE
-                                 [--platform mac|linux]
-    round28_check.py stage2      --schedule chunks.tsv --sizing FILE --build-head SHA --out READOUT.json
+    round28_check.py lists-2     --control OUT --deals START N --sizing FILE --sizing-sha256 SHA --build-head SHA
+                                 --out FILE [--platform mac|linux] [--amendment FILE --amendment-sha256 SHA]
+    round28_check.py stage2      --schedule chunks.tsv --sizing FILE --sizing-sha256 SHA --build-head SHA --out R.json
+                                 [--amendment FILE --amendment-sha256 SHA]
+
+**Gate receipts (Sol code review MUST-FIX 1).** On PASS, `smoke1`, `smoke2` (with coverage), `identity-1a` and the
+Stage 2 smoke (`smoke2 --route stage2`) write a receipt beside their report (`X.json` -> `X.receipt.json`, created
+once): gate, PASS, build head, the hash it binds (the Stage 1 list, the sizing record), the outs and their sha256.
+rust_shop_panel's Round 28 precheck takes it by path and logged sha256 (`--round28-receipt`, `--receipt-sha256`):
+smoke1 before B1 on smoke deals, smoke2 before Stage 1a, identity-1a (same list) before Stage 1b, stage2-smoke (same
+sizing record) before a measured Stage 2 chunk. Smoke checks use the exact pair sets: smoke 2 is s1 on
+963000-963019, with `--supplement` also s2 and s3 on 963020-963059; the Stage 2 smoke is s1 on 976200-976219.
+**Stage 2 (MUST-FIX 2):** the sizing record is read once and must hash to the logged `--sizing-sha256`, which every
+contributing out's manifest must name; N and N_run are checked by rust_shop_panel.round28_n_run; the counted chunks are
+exactly the aligned 50-deal partition; the Mac only, Linux with a logged amendment (JSON with
+`"round28_stage2_linux": true`, by path and sha256).
 
 **Pool (plan section 4).** Every exit-23 firing (the `rr_log` firing with blinds_done 23 at Ante 8) whose
 `firing_stop` is `floor`, in the pinned Round 27 LH2RR78AOa4 outs (`archive/round27/from_mac/{B01..B12,stageA}_treatment
@@ -64,6 +78,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 import replacement_rule as rao  # noqa: E402
 import round27_check as rc  # noqa: E402
+import rust_shop_panel as rsp  # noqa: E402
 import shop09_check as sc  # noqa: E402
 import shop10_check as s10  # noqa: E402
 import shop21_check as c21  # noqa: E402
@@ -103,6 +118,8 @@ STAGE2_TRADES_COPY = 5
 Z95 = 1.96
 FLIP_DRAWS, FLIP_SEED, FLIP_EXACT_MAX, FLIP_BATCH = 1_000_000, 28, 20, 50_000
 SIZING_TOOL, STAGE1_TOOL, STAGE2_TOOL = "round28_check sizing", "round28_check stage1", "round28_check stage2"
+RECEIPT_TOOL, AMENDMENT_KEY = rsp.ROUND28_RECEIPT_TOOL, rsp.ROUND28_AMENDMENT_KEY
+SUPPLEMENT, SUPPLEMENT_COPIES = range(963_020, 963_060), (2, 3)
 HELPS, HURTS = "HELPS", "HURTS"
 NS_POS, NS_INC = "NOT SHOWN (positive, under-exposed or sparse)", "NOT SHOWN (inconclusive)"
 COUNTED, NOT_COUNTED = ("done", "counted"), ("excluded", "not_counted", "cancelled", "partial")
@@ -848,7 +865,9 @@ def smoke1_reference(pins, archive: Path, gates: dict) -> tuple[dict, dict]:
 
 def cmd_smoke1(a) -> int:
     """Smoke 1 (plan section 4): LH2RR78AOa4 s1 963000-963019 on Linux at the build head; the 11 Mac smoke-treatment
-    pairs equal the Mac record, the other 9 the archived Mac LH2RRAOa4 smoke control on every gameplay stream."""
+    pairs equal the Mac record, the other 9 the archived Mac LH2RRAOa4 smoke control on every gameplay stream. On PASS
+    the smoke1 receipt (B1 on smoke deals needs it)."""
+    no_receipt_yet(a.out)
     gates = new_gates()
     mac78, macrr = smoke1_reference(a.pins, Path(a.archive).expanduser(), gates)
     run = [read_out(a.run)]
@@ -865,7 +884,10 @@ def cmd_smoke1(a) -> int:
     write_doc(a.out, doc)
     print("\n".join(gate_lines(gates) + [f"smoke1: {len(lin)} games; {len(eleven)} vs the Mac RR78 record, "
                                          f"{len(want - eleven)} vs the Mac RR control; {st} -> {a.out}"]))
-    return 0 if st == PASS else 1
+    if st != PASS:
+        return 1
+    write_receipt("smoke1", a.out, a.build_head, {}, run, {"pins": sha256_file(resolve(a.pins))})
+    return 0
 
 
 def b1_measures_smoke(treat: dict) -> dict:
@@ -874,15 +896,34 @@ def b1_measures_smoke(treat: dict) -> dict:
             "b1_rerolls": sum(_i(g["row"].get("b1_rerolls"), 0) for g in treat.values())}
 
 
+def smoke2_pairs(route: str, supplement: bool) -> set[tuple[int, int]]:
+    """The exact (copy, deal) set of a B1 smoke: smoke 2 is s1 on 963000-963019, with the paired supplement s2 and s3
+    on 963020-963059 when it was run; the Stage 2 smoke is s1 on 976200-976219."""
+    if route == "stage2":
+        if supplement:
+            raise Refused("the Stage 2 smoke has no supplement")
+        return {(1, d) for d in SMOKE2}
+    return {(1, d) for d in SMOKE} | ({(k, d) for k in SUPPLEMENT_COPIES for d in SUPPLEMENT} if supplement else set())
+
+
 def cmd_smoke2(a) -> int:
-    """Smoke 2 (B1 on smoke deals; plan section 4) or the Stage 2 smoke (976200-976219, --route stage2): the B1 arm on
-    every listed pair against its control at the same head, all gates, at least one executed B1 trade."""
-    deals = range(a.deals[0], a.deals[0] + a.deals[1])
-    if not (all(d in range(963_000, 963_060) for d in deals) or all(d in SMOKE2 for d in deals)):
-        raise Refused(f"--deals {deals.start}+{len(deals)}: smoke deals only (963000-963059 or 976200-976219)")
-    want = {(k, d) for k in a.copies for d in deals}
+    """Smoke 2 (B1 on smoke deals; plan section 4) or the Stage 2 smoke (976200-976219, --route stage2, under the
+    logged sizing record): the B1 arm on the route's exact pair set against its control at the same head, all gates;
+    smoke 2 needs at least one executed B1 trade. On PASS (and, for smoke 2, coverage) the smoke2 / stage2-smoke
+    receipt (Stage 1a / measured Stage 2 chunks need it)."""
+    no_receipt_yet(a.out)
+    want = smoke2_pairs(a.route, a.supplement)
     gates = new_gates()
     couts, touts = outs_of(a.control), outs_of(a.treatment)
+    sz_sha = None
+    if a.route == "stage2":
+        if not (a.sizing and a.sizing_sha256):
+            raise Refused("--route stage2: the Stage 2 smoke is checked under the logged sizing record (--sizing, "
+                          "--sizing-sha256)")
+        sz, sz_sha = sizing_doc(a.sizing, a.sizing_sha256)
+        stage2_deals(sz)
+        platform_refusal(a.platform, a)
+        gates["pins"] += sizing_ref_failures(couts + touts, sz_sha)
     ctrl = arm_checks(couts, CTRL, want, a.build_head, a.route, a.platform, gates)
     treat = arm_checks(touts, TREAT, want, a.build_head, a.route, a.platform, gates)
     if len({canonical(o["manifest"].get("deps")) for o in couts + touts}) > 1:
@@ -891,16 +932,21 @@ def cmd_smoke2(a) -> int:
     st = status_of(gates)
     m = b1_measures_smoke(treat)
     doc = {"tool": "round28_check smoke2", "status": st, "gates": {g: not v for g, v in gates.items()},
-           "gate_failures": gates, "deals": [deals.start, len(deals)], "copies": list(a.copies), **m,
+           "gate_failures": gates, "route": a.route, "supplement": bool(a.supplement), "pairs": len(want), **m,
            "covered": m["b1_trades"] >= 1 or a.route == "stage2",       # trade coverage: smoke 2 only
            "seconds_per_game": {CTRL: float(np.mean([g["seconds_per_game"] for g in ctrl.values()] or [0])),
                                 TREAT: float(np.mean([g["seconds_per_game"] for g in treat.values()] or [0]))}}
     write_doc(a.out, doc)
-    print("\n".join(gate_lines(gates) + [f"smoke2 {deals.start}+{len(deals)} copies {list(a.copies)}: trigger games "
-                                         f"{m['trigger_games']}, B1 trades {m['b1_trades']}, B1 rerolls "
-                                         f"{m['b1_rerolls']}; {st}{'' if doc['covered'] else ' (no B1 trade: supplement)'}"
-                                         f" -> {a.out}"]))
-    return 0 if st == PASS and doc["covered"] else 1
+    print("\n".join(gate_lines(gates) + [f"smoke2 route {a.route}{' + supplement' if a.supplement else ''} "
+                                         f"({len(want)} pairs): trigger games {m['trigger_games']}, B1 trades "
+                                         f"{m['b1_trades']}, B1 rerolls {m['b1_rerolls']}; {st}"
+                                         f"{'' if doc['covered'] else ' (no B1 trade: supplement)'} -> {a.out}"]))
+    if st != PASS or not doc["covered"]:
+        return 1
+    gate, binds = ("stage2-smoke", {"sizing_sha256": sz_sha}) if a.route == "stage2" else \
+        ("smoke2", {"supplement": bool(a.supplement)})
+    write_receipt(gate, a.out, a.build_head, binds, couts + touts, {})
+    return 0
 
 
 # ------------------------------------------------------------------------------------------------ Stage 1
@@ -924,7 +970,9 @@ def stage1_inputs(a) -> tuple[dict, dict[int, list[int]], str, dict]:
 
 
 def cmd_identity_1a(a) -> int:
-    """Stage 1a's identity gate (plan section 4): each Linux RR78 rerun equals its Mac record end to end."""
+    """Stage 1a's identity gate (plan section 4): each Linux RR78 rerun equals its Mac record end to end. On PASS the
+    identity-1a receipt bound to the list (Stage 1b needs it)."""
+    no_receipt_yet(a.out)
     mac, lists, sha, gates = stage1_inputs(a)
     outs = outs_of(a.rerun)
     gates["complete"] += list_file_failures(outs, sha, "Stage 1 list")
@@ -938,7 +986,10 @@ def cmd_identity_1a(a) -> int:
     write_doc(a.out, doc)
     print("\n".join(gate_lines(gates) + [f"identity-1a: {len(rerun)} reruns of {len(keyset(lists))} pairs; "
                                          f"list sha256 {sha}; {st} -> {a.out}"]))
-    return 0 if st == PASS else 1
+    if st != PASS:
+        return 1
+    write_receipt("identity-1a", a.out, a.build_head, {"list_sha256": sha}, outs, {"pins": sha256_file(resolve(a.pins))})
+    return 0
 
 
 def cmd_chunk(a) -> int:
@@ -1122,6 +1173,31 @@ def write_doc(path, doc: dict) -> Path:
     return p
 
 
+def receipt_path(report) -> Path:
+    """A gate's receipt sits beside its report: smoke1.json -> smoke1.receipt.json."""
+    p = resolve(report)
+    return p.with_name(p.stem + ".receipt.json")
+
+
+def no_receipt_yet(report) -> None:
+    if receipt_path(report).exists():
+        raise Refused(f"{rel(receipt_path(report))} exists: a gate's receipt is written once (give a new --out)")
+
+
+def write_receipt(gate: str, report, head: str, binds: dict, outs: list[dict], inputs: dict) -> Path:
+    """The gate's receipt, written only on its PASS and only by this tool, created exclusively beside the report:
+    gate, PASS, the build head, the hashes it binds, the outs and the sha256 of every input. rust_shop_panel's Round 28
+    precheck (rust_shop_panel.round28_receipt) needs it, by path and logged sha256, for the route the gate opens."""
+    rp, rep = receipt_path(report), resolve(report)
+    doc = {"tool": RECEIPT_TOOL, "gate": gate, "status": PASS, "build_head": head, "binds": binds,
+           "outs": [o["path"] for o in outs], "inputs": {**inputs, "outs": [o["sha256"] for o in outs]},
+           "report": rel(rep), "report_sha256": sha256_file(rep)}
+    with open(rp, "x") as f:
+        f.write(s10.text_json(doc))
+    print(f"receipt {gate} -> {rel(rp)} sha256 {sha256_file(rp)}")
+    return rp
+
+
 def cmd_stage1(a) -> int:
     """Stage 1 readout, run once (plan sections 4, 5 and 7): gates 1-7, then the measures, the go rule and the sizing
     record. On a gate failure: gates only, INVALID EVIDENCE."""
@@ -1193,28 +1269,68 @@ def cmd_stage1(a) -> int:
 
 # ------------------------------------------------------------------------------------------------ Stage 2
 def stage2_deals(sz: dict) -> range:
-    if sz.get("tool") != SIZING_TOOL or sz.get("go") is not True:
-        raise Refused("the sizing record is not a go record: no Stage 2")
-    return range(EXPERIMENT.start, EXPERIMENT.start + int(sz["N_run"]))
+    """The measured deals of a go sizing record (rust_shop_panel.round28_n_run, the panel's own check)."""
+    try:
+        n_run = rsp.round28_n_run(sz)
+    except SystemExit as e:
+        raise Refused(f"no Stage 2: {e}") from None
+    return range(EXPERIMENT.start, EXPERIMENT.start + n_run)
 
 
-def control_checks(cout: dict, deals, copies, head: str, platform: str, gates: dict) -> dict:
+def sizing_doc(path, logged: str) -> tuple[dict, str]:
+    """(the sizing record, its sha256) from one read; its sha256 must be the logged one."""
+    sz, sha = s10.load_doc(resolve(path), SIZING_TOOL)
+    if sha != logged:
+        raise Refused(f"{path}: sha256 {sha} is not the logged sizing record {logged}")
+    return sz, sha
+
+
+def sizing_ref_failures(outs: list[dict], sha: str) -> list[str]:
+    """Every contributing out was launched under the logged sizing record (its manifest's inputs)."""
+    return [f"{o['path']}: launched under sizing record {((o['manifest'].get('inputs') or {}).get('sizing_sha256'))!r}, "
+            f"not the logged {sha[:16]}" for o in outs
+            if (o["manifest"].get("inputs") or {}).get("sizing_sha256") != sha]
+
+
+def platform_refusal(platform: str, a) -> None:
+    """Stage 2 runs on the Mac; Linux only with a logged amendment (plan section 7, Machines)."""
+    if platform == "mac":
+        return
+    path, sha = getattr(a, "amendment", None), getattr(a, "amendment_sha256", None)
+    if not (path and sha):
+        raise Refused(f"Stage 2 on {platform}: only with a logged amendment (--amendment FILE --amendment-sha256 SHA)")
+    raw = resolve(path).read_bytes()
+    if hashlib.sha256(raw).hexdigest() != sha or json.loads(raw).get(AMENDMENT_KEY) is not True:
+        raise Refused(f"{path}: not the logged amendment {sha[:16]} authorizing Stage 2 on Linux ({AMENDMENT_KEY!r})")
+
+
+def aligned_chunks(starts_n: list[tuple[int, int]], deals: range) -> list[str]:
+    """Stage 2's counted chunks are exactly the aligned 50-deal partition of the measured deals, each once."""
+    want = [(s, N_STEP) for s in range(deals.start, deals.stop, N_STEP)]
+    return [] if sorted(starts_n) == want else \
+        [f"counted chunks {sorted(starts_n)[:4]}... are not the aligned {N_STEP}-deal partition of "
+         f"{deals.start}-{deals[-1]} ({len(want)} chunks)"]
+
+
+def control_checks(cout: dict, deals, copies, head: str, platform: str, gates: dict, sizing_sha: str) -> dict:
     """A chunk's control, fully validated (completeness, streams, pins, manifest, firing completeness, termination,
-    accounting) before any list is derived."""
+    accounting, launched under the logged sizing record) before any list is derived."""
+    gates["pins"] += sizing_ref_failures([cout], sizing_sha)
     return arm_checks([cout], CTRL, {(k, d) for k in copies for d in deals}, head, "stage2", platform, gates)
 
 
 def cmd_lists_2(a) -> int:
-    sz, _ = s10.load_doc(resolve(a.sizing), SIZING_TOOL)
+    sz, sz_sha = sizing_doc(a.sizing, a.sizing_sha256)
     exp = stage2_deals(sz)
+    platform_refusal(a.platform, a)
     deals = range(a.deals[0], a.deals[0] + a.deals[1])
-    smoke = all(d in SMOKE2 for d in deals)
-    if not (smoke or all(d in exp for d in deals)):
-        raise Refused(f"--deals {deals.start}+{len(deals)} is neither the smoke {SMOKE2.start}-{SMOKE2[-1]} nor inside "
-                      f"{exp.start}-{exp[-1]}")
+    smoke = list(deals) == list(SMOKE2)
+    if not (smoke or (len(deals) == N_STEP and rsp.round28_chunk(deals, len(exp)) == deals.start)):
+        raise Refused(f"--deals {deals.start}+{len(deals)} is neither the smoke {SMOKE2.start} 20 nor one aligned "
+                      f"{N_STEP}-deal chunk of {exp.start}-{exp[-1]}")
     copies = (1,) if smoke else COPIES
     gates = new_gates()
-    ctrl = control_checks(read_out(a.control), deals, copies, a.build_head, a.platform, gates)
+    ctrl = control_checks(read_out(a.control), deals, copies, a.build_head, a.platform, gates, sz_sha)
     if status_of(gates) != PASS:
         print("\n".join(gate_lines(gates, redact=True) + ["lists-2: INVALID control (no list written)"]))
         return 1
@@ -1240,13 +1356,13 @@ def read_schedule(path) -> list[dict]:
     return [r for r in rows if r["status"] in COUNTED]
 
 
-def check_chunk(r: dict, head: str, gates: dict) -> tuple[dict, dict]:
+def check_chunk(r: dict, head: str, gates: dict, sizing_sha: str) -> tuple[dict, dict]:
     """One schedule row (plan section 7, Gates): the validated control, its independently rebuilt list against the
-    committed hash, then the B1 job on the same machine, wheel and head (none for an empty list)."""
+    committed hash, then the B1 job on the same machine, wheel, head and sizing record (none for an empty list)."""
     deals = range(int(r["start"]), int(r["start"]) + int(r["n"]))
     co = read_out(r["control_out"])
     g = new_gates()
-    ctrl = control_checks(co, deals, COPIES, head, r["machine"], g)
+    ctrl = control_checks(co, deals, COPIES, head, r["machine"], g, sizing_sha)
     if status_of(g) != PASS:
         for x in GATES:
             gates[x] += [f"chunk {r['chunk']}: {m}" for m in g[x]]
@@ -1264,6 +1380,7 @@ def check_chunk(r: dict, head: str, gates: dict) -> tuple[dict, dict]:
     else:
         to = read_out(r["treatment_out"])
         g["complete"] += list_file_failures([to], r["list_sha256"], "committed chunk list")
+        g["pins"] += sizing_ref_failures([to], sizing_sha)
         treat = arm_checks([to], TREAT, keyset(lists), head, "stage2", r["machine"], g)
         if canonical(to["manifest"].get("deps")) != canonical(co["manifest"].get("deps")):
             g["pins"].append("control and B1 dependency sets differ")
@@ -1288,23 +1405,23 @@ def route_of(valid: bool, fr: dict, P: dict, flip: dict, trades: dict) -> str:
 def cmd_stage2(a) -> int:
     if resolve(a.out).exists():
         raise Refused(f"{a.out} exists: the Stage 2 readout runs once")
-    sz, _ = s10.load_doc(resolve(a.sizing), SIZING_TOOL)
+    sz, sz_sha = sizing_doc(a.sizing, a.sizing_sha256)
     deals = stage2_deals(sz)
     rows = sorted(read_schedule(a.schedule), key=lambda r: int(r["start"]))
     gates = new_gates()
-    tiles = [d for r in rows for d in range(int(r["start"]), int(r["start"]) + int(r["n"]))]
-    if tiles != list(deals):
-        gates["complete"].append(f"counted chunks tile {len(tiles)} deals, not {deals.start}+{len(deals)} once each")
+    gates["complete"] += aligned_chunks([(int(r["start"]), int(r["n"])) for r in rows], deals)
     if len({r["machine"] for r in rows}) > 1:
         gates["pins"].append("chunks on more than one machine")
+    for m in {r["machine"] for r in rows}:
+        platform_refusal(m, a)
     ctrl, treat = {}, {}
     for r in rows:
-        c, t = check_chunk(r, a.build_head, gates)
+        c, t = check_chunk(r, a.build_head, gates, sz_sha)
         ctrl.update(c)
         treat.update(t)
     st = status_of(gates)
     R = {"tool": STAGE2_TOOL, "status": st, "gates": {g: not v for g, v in gates.items()}, "gate_failures": gates,
-         "N_run": len(deals), "sizing_sha256": sha256_file(resolve(a.sizing))}
+         "N_run": len(deals), "sizing_sha256": sz_sha}
     lines = gate_lines(gates)
     if st != PASS:                                    # no interim looks: (gate, copy, deal) only; details in --out
         R.update(route=INVALID)
@@ -1340,15 +1457,18 @@ def main(argv: list[str] | None = None) -> int:
         x.add_argument(f, required=True)
     x.add_argument("--archive", default=str(ARCHIVE))
     x.add_argument("--platform", default="linux", **plat)
+    amend = ("--amendment", "--amendment-sha256")
     x = sub.add_parser("smoke2")
     x.add_argument("--control", nargs="+", required=True)
     x.add_argument("--treatment", nargs="+", required=True)
-    x.add_argument("--deals", nargs=2, type=int, required=True, metavar=("START", "N"))
-    x.add_argument("--copies", nargs="+", type=int, default=[1])
+    x.add_argument("--supplement", action="store_true", help="smoke 2 with the paired supplement (s2, s3 on "
+                   "963020-963059) played")
     for f in ("--build-head", "--out"):
         x.add_argument(f, required=True)
     x.add_argument("--route", choices=("smoke", "stage2"), default="smoke")
     x.add_argument("--platform", default="linux", **plat)
+    for f in ("--sizing", "--sizing-sha256", *amend):
+        x.add_argument(f, default=None)
     x = sub.add_parser("identity-1a")
     for f in ("--pins", "--list", "--build-head", "--out"):
         x.add_argument(f, required=True)
@@ -1372,13 +1492,17 @@ def main(argv: list[str] | None = None) -> int:
     x.add_argument("--archive", default=str(ARCHIVE))
     x.add_argument("--platform", default="linux", **plat)
     x = sub.add_parser("lists-2")
-    for f in ("--control", "--sizing", "--build-head", "--out"):
+    for f in ("--control", "--sizing", "--sizing-sha256", "--build-head", "--out"):
         x.add_argument(f, required=True)
     x.add_argument("--deals", nargs=2, type=int, required=True, metavar=("START", "N"))
     x.add_argument("--platform", default="mac", **plat)
+    for f in amend:
+        x.add_argument(f, default=None)
     x = sub.add_parser("stage2")
-    for f in ("--schedule", "--sizing", "--build-head", "--out"):
+    for f in ("--schedule", "--sizing", "--sizing-sha256", "--build-head", "--out"):
         x.add_argument(f, required=True)
+    for f in amend:
+        x.add_argument(f, default=None)
     a = p.parse_args(argv)
     if a.cmd == "chunk" and (a.list is None) == (a.deals is None):
         p.error("chunk: give --list or --deals")

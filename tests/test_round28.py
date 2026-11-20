@@ -4,7 +4,9 @@ permission table, the panel's Round 28 route and round28_check's lists, gates an
 Before smoke 1 nothing here plays a B1 game (clarification, 21 Nov): B1 runs on fake snapshots and on engine shop states
 built from seeds 963040-963049 (`test_shop25.shop_state`: no agent, no episode) behind a fake wrapper. The B1-playing
 tests (rr_log equal to RR78 on smoke trigger games 963000 and 963019) are marked `smoke2`: they are skipped unless
-ROUND28_SMOKE2=1 is set (checked before any model loads); the Round 28 thread runs them in smoke 2. CLI tests need the
+ROUND28_SMOKE2=1 is set (checked before any model loads), and then fail unless smoke 1's PASS receipt at this
+checkout's head is given (ROUND28_SMOKE1_RECEIPT, ROUND28_SMOKE1_RECEIPT_SHA256); the Round 28 thread runs them in
+smoke 2. CLI tests need the
 shop13c_s1+ov2 model and its training manifest (the manifest hashes them; skipped where absent). The archive test reads
 ~/personal_projects/balatro_rl/archive/round27 (skipped where absent)."""
 from __future__ import annotations
@@ -453,8 +455,17 @@ def pargs(**kw):
                 aov_production=False, shop20_production=False, shop21_production=None, shop22_production=None,
                 shop25_production=None, round27_production=None, round27_head=None, arms=[CTRL], agents=[AGENT],
                 lh_deal_list=None, list_sha256=None, seed_offset=963000, seeds=20, round28_production=None,
-                round28_sizing=None, sizing_sha256=None, round28_verdict=None, verdict_sha256=None)
+                round28_sizing=None, sizing_sha256=None, round28_verdict=None, verdict_sha256=None,
+                round28_receipt=None, receipt_sha256=None, round28_amendment=None, amendment_sha256=None)
     return argparse.Namespace(**{**base, **kw})
+
+
+def receipt(tmp_path, gate, head="a" * 40, name=None, **binds):
+    """A receipt file as round28_check writes it on a gate's PASS, and its sha256."""
+    doc = {"tool": "round28_check receipt", "gate": gate, "status": "PASS", "build_head": head, "binds": binds}
+    p = tmp_path / (name or f"{gate}.receipt.json")
+    p.write_text(json.dumps(doc))
+    return str(p), hashlib.sha256(p.read_bytes()).hexdigest()
 
 
 def test_precheck_parses_the_bytes_it_hashed(monkeypatch, tmp_path):
@@ -472,9 +483,128 @@ def test_precheck_parses_the_bytes_it_hashed(monkeypatch, tmp_path):
     monkeypatch.setattr(rsp, "open", lambda f, *a, **k: io.StringIO(other) if str(f) == str(p) else real_open(f, *a, **k),
                         raising=False)
     sha = hashlib.sha256(logged.encode()).hexdigest()
-    got = rsp.round28_precheck(pargs(round28_production="1", lh_deal_list=str(p), list_sha256=sha))
+    rp, rs = receipt(tmp_path, "smoke2")
+    got = rsp.round28_precheck(pargs(round28_production="1", lh_deal_list=str(p), list_sha256=sha, round28_receipt=rp,
+                                     receipt_sha256=rs))
     assert got == {AGENT: [964000]}
     assert json.loads(os.environ[rss.ROUND28_ADMISSION_ENV])["pairs"][CTRL] == {AGENT: [964000]}
+
+
+AGENTS3 = [AGENT, AGENT2, "shop13c_s3+ov2"]
+
+
+def test_precheck_gate_order_and_stage2_shape(monkeypatch, tmp_path):
+    """Sol code review MUST-FIX 1 and 2 at the panel precheck (no model): each route waits on its gate's PASS receipt
+    at the build head (smoke 1 before B1 smoke deals, smoke 2 before Stage 1a, identity-1a on the same list before
+    Stage 1b, the Stage 2 smoke on the same sizing record before a measured chunk); a measured control is one aligned
+    50-deal chunk on all three copies, B1 one chunk's committed list; Stage 2 needs the Mac or a logged amendment."""
+    import rust_shop_panel as rsp
+    t = tmp_path
+    l1, s1 = _list(t, "s1.txt", [964000, 966010])
+    ex, sex = _list(t, "ex.txt", [977000, 977049])
+    ex2, sex2 = _list(t, "ex2.txt", [977049, 977050])
+    sm, ssm = _list(t, "sm.txt", list(range(976200, 976220)))
+    sz, ssz = _doc(t, "sizing.json", {"tool": "round28_check sizing", "go": True, "N": 2500, "N_run": 2000})
+    am, sam = _doc(t, "am.json", {"round28_stage2_linux": True})
+    r_s1, r_s2 = receipt(t, "smoke1"), receipt(t, "smoke2")
+    r_id, r_id_other = receipt(t, "identity-1a", list_sha256=s1), receipt(t, "identity-1a", name="o.json",
+                                                                         list_sha256="0" * 64)
+    r_st2 = receipt(t, "stage2-smoke", sizing_sha256=ssz)
+    r_st2_other = receipt(t, "stage2-smoke", name="o2.json", sizing_sha256="0" * 64)
+    r_old = receipt(t, "smoke1", head="b" * 40, name="old.json")
+    rc_ = lambda r: dict(round28_receipt=r[0], receipt_sha256=r[1])  # noqa: E731
+    p1 = dict(round28_production="1", lh_deal_list=str(l1), list_sha256=s1)
+    p2 = dict(round28_production="2", round28_sizing=str(sz), sizing_sha256=ssz)
+    exp3 = dict(agents=AGENTS3, seed_offset=977000, seeds=50)
+
+    def run(machine="mac", **kw):
+        clear_env(monkeypatch)
+        monkeypatch.setattr(rsp, "round28_machine", lambda: machine, raising=False)
+        try:
+            rsp.round28_precheck(pargs(**kw))
+            return "ok"
+        except SystemExit as e:
+            return str(e)
+    ok = [dict(arms=[CTRL]),                                                   # smoke 1: no receipt
+          dict(arms=[TREAT], **rc_(r_s1)),                                     # smoke 2 after smoke 1
+          dict(arms=[TREAT], agents=[AGENT2], seed_offset=963020, seeds=40, **rc_(r_s1)),   # the supplement
+          dict(arms=[CTRL], **p1, **rc_(r_s2)),                                # Stage 1a after smoke 2
+          dict(arms=[TREAT], **p1, **rc_(r_id)),                               # Stage 1b after identity-1a
+          dict(arms=[CTRL], **p2, seed_offset=976200, seeds=20),               # the Stage 2 smoke: no receipt
+          dict(arms=[TREAT], **p2, lh_deal_list=str(sm), list_sha256=ssm),
+          dict(arms=[CTRL], **p2, **exp3, **rc_(r_st2)),                       # a measured control chunk
+          dict(arms=[CTRL], **p2, agents=AGENTS3, seed_offset=978950, seeds=50, **rc_(r_st2)),
+          dict(arms=[TREAT], **p2, lh_deal_list=str(ex), list_sha256=sex, **rc_(r_st2))]
+    for kw in ok:
+        assert run(**kw) == "ok", kw
+    assert run("linux", arms=[CTRL], **p2, **exp3, **rc_(r_st2), round28_amendment=str(am), amendment_sha256=sam) == "ok"
+    refused = [dict(arms=[TREAT]),                                             # B1 smoke before smoke 1
+               dict(arms=[TREAT], **rc_(r_s2)), dict(arms=[TREAT], **rc_(r_old)),
+               dict(arms=[TREAT], round28_receipt=r_s1[0], receipt_sha256="0" * 64),
+               dict(arms=[CTRL], **p1), dict(arms=[CTRL], **p1, **rc_(r_s1)),  # Stage 1a before smoke 2
+               dict(arms=[TREAT], **p1, **rc_(r_s2)), dict(arms=[TREAT], **p1, **rc_(r_id_other)),   # 1b
+               dict(arms=[CTRL], **p2, **exp3),                                # a measured chunk before its smoke
+               dict(arms=[CTRL], **p2, **exp3, **rc_(r_st2_other)),
+               dict(arms=[CTRL], **p2, seed_offset=977001, seeds=49, **rc_(r_st2)),            # one copy, misaligned
+               dict(arms=[CTRL], **p2, seed_offset=977000, seeds=50, **rc_(r_st2)),            # one copy
+               dict(arms=[CTRL], **p2, agents=AGENTS3, seed_offset=977010, seeds=50, **rc_(r_st2)),
+               dict(arms=[CTRL], **p2, agents=AGENTS3, seed_offset=977000, seeds=100, **rc_(r_st2)),
+               dict(arms=[TREAT], **p2, lh_deal_list=str(ex2), list_sha256=sex2, **rc_(r_st2)),  # two chunks
+               dict(arms=[CTRL, TREAT], **p2, **exp3, **rc_(r_st2)),
+               dict(arms=[CTRL], agents=["shop13c_s4+ov2"])]
+    for kw in refused:
+        assert run(**kw) != "ok", kw
+    assert run("linux", arms=[CTRL], **p2, **exp3, **rc_(r_st2)) != "ok"      # Linux without an amendment
+    bad_am, sbad = _doc(t, "bad_am.json", {"note": "no"})
+    assert run("linux", arms=[CTRL], **p2, **exp3, **rc_(r_st2), round28_amendment=str(bad_am),
+               amendment_sha256=sbad) != "ok"
+    for doc in ({"N": 600, "N_run": 1}, {"N": 630, "N_run": 630}, {"N": 2500, "N_run": 2500},
+                {"N": 650.0, "N_run": 650}, {"N": True, "N_run": 600}, {"N_run": 600}):
+        szb, sszb = _doc(t, "szb.json", {"tool": "round28_check sizing", "go": True, **doc})
+        assert run(arms=[CTRL], round28_production="2", round28_sizing=str(szb), sizing_sha256=sszb,
+                   seed_offset=976200, seeds=20) != "ok", doc
+
+
+def test_sizing_record_shape():
+    """Sol code review MUST-FIX 2: the checker's sizing reader is the panel's (integer N, a multiple of 50, >= 600,
+    N_run = min(N, 2000))."""
+    rec = {"tool": "round28_check sizing", "go": True}
+    with pytest.raises(r28.Refused):
+        r28.stage2_deals({**rec, "N_run": 1})
+    with pytest.raises(r28.Refused):
+        r28.stage2_deals({**rec, "N": 2500, "N_run": 2500})
+    assert r28.stage2_deals({**rec, "N": 650, "N_run": 650}) == range(977000, 977650)
+    assert r28.stage2_deals({**rec, "N": 2850, "N_run": 2000}) == range(977000, 979000)
+
+
+def test_stage2_chunk_partition_and_smoke_sets():
+    """Sol code review MUST-FIX 1 and 2: Stage 2 counts exactly the aligned 50-deal partition; smoke 2 checks exactly s1
+    on 963000-963019 (plus the full paired supplement), the Stage 2 smoke s1 on 976200-976219."""
+    deals = range(977000, 977100)
+    assert r28.aligned_chunks([(977000, 50), (977050, 50)], deals) == []
+    assert r28.aligned_chunks([(977000, 30), (977030, 70)], deals)
+    assert r28.aligned_chunks([(977000, 50)], deals)
+    assert r28.smoke2_pairs("smoke", False) == {(1, d) for d in range(963000, 963020)}
+    sup = r28.smoke2_pairs("smoke", True)
+    assert len(sup) == 20 + 80 and (2, 963020) in sup and (3, 963059) in sup and (2, 963000) not in sup
+    assert r28.smoke2_pairs("stage2", False) == {(1, d) for d in range(976200, 976220)}
+
+
+def test_receipt_written_by_the_checker_admits_the_route(tmp_path):
+    """A receipt round28_check writes on PASS is accepted by the panel's validator for its gate, head and binding, and
+    only once per report."""
+    import rust_shop_panel as rsp
+    rep = tmp_path / "smoke1.json"
+    rep.write_text("{}")
+    out = {"path": "out/smoke1", "sha256": "f" * 64}
+    rp = r28.write_receipt("smoke1", rep, "a" * 40, {}, [out], {"pins": "e" * 64})
+    sha = hashlib.sha256(rp.read_bytes()).hexdigest()
+    assert rsp.round28_receipt(str(rp), sha, "smoke1", "a" * 40)["outs"] == ["out/smoke1"]
+    for gate, head in (("smoke2", "a" * 40), ("smoke1", "b" * 40)):
+        with pytest.raises(SystemExit):
+            rsp.round28_receipt(str(rp), sha, gate, head)
+    with pytest.raises(r28.Refused):
+        r28.no_receipt_yet(rep)
 
 
 # ------------------------------------------------------------------------------------------------ CLI
@@ -494,6 +624,7 @@ def cli(monkeypatch, tmp_path):
         pytest.skip("model absent (the manifest hashes it)")
     monkeypatch.setattr(rsp, "ProcessPoolExecutor", NoPool)
     monkeypatch.setattr(rsp, "git_state", lambda: ("a" * 40, []))
+    monkeypatch.setattr(rsp, "round28_machine", lambda: "mac")       # Stage 2's machine (plan section 7)
 
     def run(*argv, agents=(AGENT,)):
         clear_env(monkeypatch)
@@ -529,26 +660,33 @@ def test_cli_permission_table(cli):
     l1, s1 = _list(t, "s1.txt", [964000, 966010])
     sm, ssm = _list(t, "sm.txt", list(range(976200, 976220)))
     ex, sex = _list(t, "ex.txt", [977000, 977049])
-    sz, ssz = _doc(t, "sizing.json", {"tool": "round28_check sizing", "go": True, "N_run": 2000})
-    nogo, snogo = _doc(t, "nogo.json", {"tool": "round28_check sizing", "go": False, "N_run": 2000})
+    sz, ssz = _doc(t, "sizing.json", {"tool": "round28_check sizing", "go": True, "N": 2850, "N_run": 2000})
+    nogo, snogo = _doc(t, "nogo.json", {"tool": "round28_check sizing", "go": False, "N": 2850, "N_run": 2000})
     v, sv = _doc(t, "v.json", {"tool": "round28_check stage2", "route": "HELPS"})
     vn, svn = _doc(t, "vn.json", {"tool": "round28_check stage2", "route": "NOT SHOWN (inconclusive)"})
     p2 = ("--round28-production", 2, "--round28-sizing", sz, "--sizing-sha256", ssz)
-    ok = [("--round28-production", 1, "--lh-deal-list", l1, "--list-sha256", s1, "--arms", TREAT, "--out", t / "o1", *head),
-          ("--round28-production", 1, "--lh-deal-list", l1, "--list-sha256", s1, "--arms", CTRL, "--out", t / "o2", *head),
+    rc_ = lambda r: ("--round28-receipt", r[0], "--receipt-sha256", r[1])  # noqa: E731
+    r_s1, r_s2, r_id = receipt(t, "smoke1"), receipt(t, "smoke2"), receipt(t, "identity-1a", list_sha256=s1)
+    r_st2 = receipt(t, "stage2-smoke", sizing_sha256=ssz)
+    ok = [("--round28-production", 1, "--lh-deal-list", l1, "--list-sha256", s1, "--arms", TREAT, "--out", t / "o1", *head,
+           *rc_(r_id)),
+          ("--round28-production", 1, "--lh-deal-list", l1, "--list-sha256", s1, "--arms", CTRL, "--out", t / "o2", *head,
+           *rc_(r_s2)),
           ("--arms", CTRL, "--seed-offset", 963000, "--seeds", 20, "--out", t / "o3", *head),                  # smoke 1
-          ("--arms", TREAT, "--seed-offset", 963000, "--seeds", 20, "--out", t / "o4", *head),                 # smoke 2
+          ("--arms", TREAT, "--seed-offset", 963000, "--seeds", 20, "--out", t / "o4", *head, *rc_(r_s1)),     # smoke 2
           (*p2, "--arms", CTRL, "--seed-offset", 976200, "--seeds", 20, "--out", t / "o5", *head),
           (*p2, "--lh-deal-list", sm, "--list-sha256", ssm, "--arms", TREAT, "--out", t / "o6", *head),
-          (*p2, "--arms", CTRL, "--seed-offset", 977000, "--seeds", 50, "--out", t / "o7", *head),
-          (*p2, "--lh-deal-list", ex, "--list-sha256", sex, "--arms", TREAT, "--out", t / "o8", *head),
+          (*p2, "--lh-deal-list", ex, "--list-sha256", sex, "--arms", TREAT, "--out", t / "o8", *head, *rc_(r_st2)),
           ("--round28-verdict", v, "--verdict-sha256", sv, "--arms", TREAT, "--seed-offset", 100000, "--seeds", 300,
            "--out", t / "o9", *head),
           ("--arms", CTRL, "--seed-offset", 100000, "--seeds", 300)]                          # ordinary panel use
     for argv in ok:
         assert cli(*argv) == "ok", argv
-    assert cli(*p2, "--arms", CTRL, "--seed-offset", 977000, "--seeds", 50, "--out", t / "o10", *head,
+    assert cli(*p2, "--arms", CTRL, "--seed-offset", 977000, "--seeds", 50, "--out", t / "o10", *head, *rc_(r_st2),
                agents=(AGENT, AGENT2, "shop13c_s3+ov2")) == "ok"
+    assert cli(*p2, "--arms", CTRL, "--seed-offset", 977000, "--seeds", 50, "--out", t / "o7", *head,
+               *rc_(r_st2)) != "ok"                                                           # one copy (MUST-FIX 2)
+    assert cli("--arms", TREAT, "--seed-offset", 963000, "--seeds", 20, "--out", t / "o11", *head) != "ok"   # no receipt
     refused = [("--arms", TREAT, "--seed-offset", 963000, "--seeds", 20),                     # B1 without the head
                ("--arms", TREAT, "--seed-offset", 100000, "--seeds", 300, "--out", t / "r", *head),
                ("--arms", TREAT, "--seed-offset", 966600, "--seeds", 5, "--out", t / "r", *head),
@@ -599,10 +737,12 @@ def test_cli_manifest_and_admission_env(cli, monkeypatch):
     import rust_shop_panel as rsp
     t, H = cli.tmp, "a" * 40
     l1, s1 = _list(t, "s1.txt", [964000, 966010])
+    rp, rs = receipt(t, "identity-1a", list_sha256=s1)
     assert cli("--round28-production", 1, "--lh-deal-list", l1, "--list-sha256", s1, "--arms", CTRL, TREAT,
-               "--out", t / "m", "--round28-head", H) == "ok"
+               "--out", t / "m", "--round28-head", H, "--round28-receipt", rp, "--receipt-sha256", rs) == "ok"
     m = json.loads((t / "m" / "manifest.json").read_text())
     assert m["round28"] == "stage1" and "round27" not in m and m["git"] == H and m["inputs"]["list_sha256"] == s1
+    assert m["inputs"]["receipt_sha256"] == rs
     assert m["admission_sha256"] and m["deals"]["file_sha256"] == s1
     clear_env(monkeypatch)
     monkeypatch.setenv(rss.ROUND28_ADMISSION_ENV, "{}")
@@ -1027,6 +1167,42 @@ def test_smoke1_references_pinned_and_split(tmp_path):
 
 
 # ------------------------------------------------------------------------------------------------ smoke 2 (B1 games)
+SMOKE1_RECEIPT_ENV = ("ROUND28_SMOKE1_RECEIPT", "ROUND28_SMOKE1_RECEIPT_SHA256")
+
+
+def smoke1_passed() -> None:
+    """The B1-playing tests run after smoke 1 only: its PASS receipt at this checkout's git HEAD (the panel's own
+    validator), else the test fails before any game."""
+    import subprocess
+    import rust_shop_panel as rsp
+    path, sha = (os.environ.get(k) for k in SMOKE1_RECEIPT_ENV)
+    if not (path and sha):
+        pytest.fail(f"a B1 game needs smoke 1's receipt: set {SMOKE1_RECEIPT_ENV}")
+    head = subprocess.run(["git", "-C", str(ROOT), "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
+    rsp.round28_receipt(path, sha, "smoke1", head)
+
+
+def test_smoke1_receipt_guard(monkeypatch, tmp_path):
+    """The B1-playing tests' guard: no receipt, a wrong head or a wrong gate fails; a PASS smoke1 receipt at HEAD
+    passes (Sol code review MUST-FIX 1)."""
+    import subprocess
+    head = subprocess.run(["git", "-C", str(ROOT), "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
+    for k in SMOKE1_RECEIPT_ENV:
+        monkeypatch.delenv(k, raising=False)
+    with pytest.raises(pytest.fail.Exception):
+        smoke1_passed()
+    for gate, h in (("smoke1", "b" * 40), ("smoke2", head)):
+        p, sha = receipt(tmp_path, gate, head=h, name=f"{gate}{h[:3]}.json")
+        monkeypatch.setenv(SMOKE1_RECEIPT_ENV[0], p)
+        monkeypatch.setenv(SMOKE1_RECEIPT_ENV[1], sha)
+        with pytest.raises(SystemExit):
+            smoke1_passed()
+    p, sha = receipt(tmp_path, "smoke1", head=head)
+    monkeypatch.setenv(SMOKE1_RECEIPT_ENV[0], p)
+    monkeypatch.setenv(SMOKE1_RECEIPT_ENV[1], sha)
+    smoke1_passed()
+
+
 def _model():
     import rust_shop_panel as rsp
     path, flags = rsp.agent_row(AGENT)
@@ -1056,7 +1232,9 @@ def _play(model, flags, arm, deal):
 @pytest.mark.parametrize("deal", [963000, 963019])
 def test_smoke2_rr_log_equal_on_trigger_games(monkeypatch, deal):
     """Section 9: on smoke trigger games 963000 and 963019 the B1 game's rr_log equals RR78's (comparison rule), B1
-    fires after RR78's floor stop, and the per-game and pair gates pass."""
+    fires after RR78's floor stop, and the per-game and pair gates pass. Plays B1, so it first requires smoke 1's PASS
+    receipt at this checkout's head (ROUND28_SMOKE1_RECEIPT, ROUND28_SMOKE1_RECEIPT_SHA256), as the panel does."""
+    smoke1_passed()
     clear_env(monkeypatch)
     model, flags = _model()
     admit(monkeypatch, "smoke", {TREAT: {AGENT: [deal]}})
