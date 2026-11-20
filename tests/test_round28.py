@@ -812,6 +812,60 @@ def test_stage2_routes():
     assert r28.route_of(False, fr0, P, {"p": 0.01, "sum": 3}, tr) == r28.INVALID
 
 
+def _stage2_world(monkeypatch, tmp_path, scorer_fail=0):
+    """cmd_stage2 with its inputs stubbed (a 50-deal Stage 2, one counted chunk, every gate passing) and its official
+    directory in tmp_path; B1 eval rows with `scorer_fail` failures in 100 attempts."""
+    monkeypatch.setattr(r28, "OFFICIAL_DIR", tmp_path / "out")
+    sz = {"tool": "round28_check sizing", "go": True, "N": 600, "N_run": 600}
+    monkeypatch.setattr(r28, "sizing_doc", lambda path, sha: (sz, "s" * 64))
+    monkeypatch.setattr(r28, "stage2_deals", lambda _sz: range(977000, 977050))
+    monkeypatch.setattr(r28, "read_schedule", lambda path: [{"chunk": "1", "start": "977000", "n": "50",
+                                                             "machine": "mac"}])
+    ev_ = {"kind": "eval", "current_attempt": 50, "preflight_attempts": 50, "current_fail": 0, "preflight_fail": 0,
+           "scorer_fail": scorer_fail}
+    ctrl = {(k, d): {"row": {"won": 0}, "blinds": []} for k in (1, 2, 3) for d in range(977000, 977050)}
+    treat = {(1, 977000): {"row": {"won": 1, "b1_swaps": 1}, "b1_log": [{**ev_, "firing_stop": "b1_swap",
+                                                                         "outcome": "swap"}], "blinds": []}}
+    monkeypatch.setattr(r28, "check_chunk", lambda r, head, gates, sha: (ctrl, treat))
+    return ["stage2", "--schedule", "x", "--sizing", "s", "--sizing-sha256", "s" * 64, "--build-head", "a" * 40]
+
+
+def test_stage2_readout_once_and_scorer_ceiling(monkeypatch, tmp_path, capsys):
+    """SHOULD-FIX: the Stage 2 readout has one fixed destination, created once and only on a valid route; a scorer
+    failure rate above 1% is INVALID EVIDENCE with exit 1 and its numerator and denominator kept in a diagnosis file,
+    which leaves the official destination free and prints no measure."""
+    argv = _stage2_world(monkeypatch, tmp_path, scorer_fail=2)
+    assert r28.main(argv) == 1
+    out = capsys.readouterr().out
+    assert "P2" not in out and "2 / 100" in out
+    assert not (tmp_path / "out" / r28.STAGE2_READOUT).exists()
+    (diag,) = (tmp_path / "out" / "diagnosis").iterdir()
+    d = json.loads(diag.read_text())
+    assert d["status"] == r28.INVALID and d["route"] == r28.INVALID and d["scorer_failure"]["failures"] == 2
+    assert "measures" not in d
+    argv = _stage2_world(monkeypatch, tmp_path, scorer_fail=0)
+    assert r28.main(argv) == 0 and json.loads((tmp_path / "out" / r28.STAGE2_READOUT).read_text())["route"]
+    assert r28.main(argv) == 2                                  # refused: written once
+
+
+def test_stage1_official_destinations(monkeypatch, tmp_path):
+    """SHOULD-FIX: Stage 1's readout and sizing record have fixed, distinct destinations; an existing one refuses the
+    run before any work; a gate failure writes a diagnosis and leaves both free."""
+    monkeypatch.setattr(r28, "OFFICIAL_DIR", tmp_path / "out")
+    assert r28.official(r28.STAGE1_READOUT) != r28.official(r28.SIZING_RECORD)
+    gates = r28.new_gates()
+    gates["pins"].append("copy 1 deal 964000: x")
+    monkeypatch.setattr(r28, "stage1_inputs", lambda a: ({}, {1: [964000]}, "l" * 64, gates))
+    monkeypatch.setattr(r28, "outs_of", lambda paths: [])
+    argv = ["stage1", "--pins", "p", "--list", "l", "--rerun", "r", "--b1", "b", "--build-head", "a" * 40]
+    monkeypatch.setattr(r28, "sha256_file", lambda p: "0" * 64)
+    assert r28.main(argv) == 1
+    assert not r28.official(r28.STAGE1_READOUT).exists() and not r28.official(r28.SIZING_RECORD).exists()
+    assert len(list((tmp_path / "out" / "diagnosis").iterdir())) == 1
+    r28.official(r28.SIZING_RECORD).write_text("{}")
+    assert r28.main(argv) == 2
+
+
 def rrlog(stop, blinds=23, ante=8, rerolls=0, eb=10, visit=20):
     head = {"kind": "eval", "k": 0, "seed": 1, "ante": ante, "visit": visit, "step": 200, "blinds_done": blinds,
             "events_before": eb, "hash_before": "h", "outcome": "no_pass", "firing_stop": stop,

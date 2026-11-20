@@ -12,12 +12,16 @@ shop25_check (their per-game checks, `TIMING_KEYS`, the gameplay identity projec
     round28_check.py identity-1a --pins FILE --list FILE --rerun OUT [..] --build-head SHA --out ID.json [--archive DIR]
     round28_check.py chunk       --arm control|b1 --outs OUT [..] (--list FILE | --deals START N [--copies K ..])
                                  --route stage1|stage2|smoke --build-head SHA [--platform linux|mac]
-    round28_check.py stage1      --pins FILE --list FILE --rerun OUT [..] --b1 OUT [..] --build-head SHA --out R.json
-                                 --sizing-out SIZING.json [--archive DIR]
+    round28_check.py stage1      --pins FILE --list FILE --rerun OUT [..] --b1 OUT [..] --build-head SHA [--archive DIR]
     round28_check.py lists-2     --control OUT --deals START N --sizing FILE --sizing-sha256 SHA --build-head SHA
                                  --out FILE [--platform mac|linux] [--amendment FILE --amendment-sha256 SHA]
-    round28_check.py stage2      --schedule chunks.tsv --sizing FILE --sizing-sha256 SHA --build-head SHA --out R.json
+    round28_check.py stage2      --schedule chunks.tsv --sizing FILE --sizing-sha256 SHA --build-head SHA
                                  [--amendment FILE --amendment-sha256 SHA]
+
+**Official readouts (SHOULD-FIX).** `stage1` writes `stage1_readout.json` and `sizing.json`, `stage2` writes
+`stage2_readout.json`, each at a fixed destination in OFFICIAL_DIR (~/personal_projects/balatro_rl/jobs/round28/out),
+created once and only on PASS; an existing one refuses the run. A gate failure (or Stage 2's scorer ceiling) writes a
+stamped file under OFFICIAL_DIR/diagnosis/ and exits 1.
 
 **Gate receipts (Sol code review MUST-FIX 1).** On PASS, `smoke1`, `smoke2` (with coverage), `identity-1a` and the
 Stage 2 smoke (`smoke2 --route stage2`) write a receipt beside their report (`X.json` -> `X.receipt.json`, created
@@ -55,7 +59,7 @@ the ante never falls).
 
 **No interim looks.** `chunk`, `lists-2` and `identity-1a` print gates, counts and hashes only, and `chunk` prints a
 failing game as (gate, copy, deal) only. `stage1` and `stage2` compute everything before printing; on a gate failure they
-print the gates only (INVALID EVIDENCE). `stage1` and `stage2` refuse an existing --out (run once).
+print the gates only (INVALID EVIDENCE). `stage1` and `stage2` refuse an existing official readout (run once).
 
 **Sign-flip p (section 7):** S = |sum over deals of the integer net flips per deal|; m non-zero deals; exact over all 2^m
 sign patterns when m <= 20; otherwise p = (1 + #{|S*| >= S}) / (1 + 1,000,000) with the signs of pattern i drawn as
@@ -96,6 +100,10 @@ EXPERIMENT = range(977_000, 980_000)
 EXIT_BLINDS, EXIT_ANTE, WIN_BLINDS = 23, 8, 24
 SKIP_TAG, SKIP_PER_COPY, SKIP2_TAG = "r28skip", 10, "r28skipB"
 ARCHIVE = Path("~/personal_projects/balatro_rl/archive/round27").expanduser()
+# The official readouts (SHOULD-FIX: one fixed destination each, created once and only on PASS; the same home path on
+# both machines). A gate failure or Stage 2's scorer ceiling writes a stamped diagnosis file under diagnosis/ instead.
+OFFICIAL_DIR = Path("~/personal_projects/balatro_rl/jobs/round28/out").expanduser()
+STAGE1_READOUT, SIZING_RECORD, STAGE2_READOUT = "stage1_readout.json", "sizing.json", "stage2_readout.json"
 RAW_OUTS = tuple(f"from_mac/B{i:02d}_treatment/results.json" for i in range(1, 13)) + \
     ("from_mac/stageA_treatment/results.json",)
 SMOKE_TREATMENT, SMOKE_CONTROL = "from_mac/smoke_treatment/results.json", "from_mac/smoke_control/results.json.gz"
@@ -1173,6 +1181,33 @@ def write_doc(path, doc: dict) -> Path:
     return p
 
 
+def official(name: str) -> Path:
+    return OFFICIAL_DIR / name
+
+
+def refuse_existing(*names: str) -> None:
+    if done := [rel(official(n)) for n in names if official(n).exists()]:
+        raise Refused(f"{done} exist: an official readout is written once")
+
+
+def create_once(name: str, doc: dict) -> Path:
+    """An official readout at its fixed destination, created exclusively."""
+    p = official(name)
+    p.parent.mkdir(parents=True, exist_ok=True)
+    with open(p, "x") as f:
+        f.write(s10.text_json(doc))
+    return p
+
+
+def write_diagnosis(tool: str, doc: dict) -> Path:
+    """A failed readout's diagnosis (gates, or Stage 2's scorer failures; no measure), stamped so it never takes the
+    official destination."""
+    import time
+    stamp = time.strftime("%Y%m%dT%H%M%SZ", time.gmtime())
+    p = OFFICIAL_DIR / "diagnosis" / f"{tool}_{stamp}_{time.perf_counter_ns() % 10**6:06d}.json"
+    return write_doc(p, doc)
+
+
 def receipt_path(report) -> Path:
     """A gate's receipt sits beside its report: smoke1.json -> smoke1.receipt.json."""
     p = resolve(report)
@@ -1200,10 +1235,9 @@ def write_receipt(gate: str, report, head: str, binds: dict, outs: list[dict], i
 
 def cmd_stage1(a) -> int:
     """Stage 1 readout, run once (plan sections 4, 5 and 7): gates 1-7, then the measures, the go rule and the sizing
-    record. On a gate failure: gates only, INVALID EVIDENCE."""
-    for f in (a.out, a.sizing_out):
-        if resolve(f).exists():
-            raise Refused(f"{f} exists: the Stage 1 readout runs once")
+    record, created once at their fixed destinations (OFFICIAL_DIR). On a gate failure: gates only, INVALID EVIDENCE,
+    in a diagnosis file (the official destinations stay free)."""
+    refuse_existing(STAGE1_READOUT, SIZING_RECORD)
     mac, lists, sha, gates = stage1_inputs(a)
     want = keyset(lists)
     routs, bouts = outs_of(a.rerun), outs_of(a.b1)
@@ -1224,10 +1258,10 @@ def cmd_stage1(a) -> int:
          "list_sha256": sha, "inputs": {"pins": sha256_file(resolve(a.pins)), "rerun": [o["sha256"] for o in routs],
                                         "b1": [o["sha256"] for o in bouts]}}
     lines = gate_lines(gates)
-    if st != PASS:                                    # no interim looks: (gate, copy, deal) only; details in --out
-        write_doc(a.out, R)
-        print("\n".join(gate_lines(gates, redact=True) + [f"stage1: {INVALID} -> {a.out} (no measures, no sizing "
-                                                          f"record; failure details in the readout)"]))
+    if st != PASS:                                    # no interim looks: (gate, copy, deal) only; details in diagnosis
+        dp = write_diagnosis("stage1", R)
+        print("\n".join(gate_lines(gates, redact=True) + [f"stage1: {INVALID} -> {rel(dp)} (no measures, no sizing "
+                                                          f"record; failure details in the diagnosis)"]))
         return 1
     world_ctrl = {key: g for key, g in rerun.items()}
     W = win_measures(world_ctrl, b1, COPIES, BLOCKS)
@@ -1245,8 +1279,8 @@ def cmd_stage1(a) -> int:
                          "(trigger + illegal + 10% of other exit-23 firings) adds about 5% of control pairs to B1 jobs",
            "linux_seconds_per_game": secs, "readout_inputs": R["inputs"], "list_sha256": sha}
     R.update(measures={"wins": W, "mechanism": M}, sizing=rec, go=G)
-    write_doc(a.out, R)
-    sp = write_doc(a.sizing_out, rec)
+    sp = create_once(SIZING_RECORD, rec)
+    rp = create_once(STAGE1_READOUT, R)
     P = W["P"]
     lines += [f"P1 {P['P']:+.5f} [{P['lower']:+.5f}, {P['upper']:+.5f}] over {P['n']} deals; non-zero deals "
               f"{P['nonzero_deals']}; sign-flip p {P['sign_flip']['p']:.4g} (S {P['sign_flip']['S']}, m "
@@ -1263,7 +1297,7 @@ def cmd_stage1(a) -> int:
               f"go {G['go']} {G['conditions']}; s1 {sz['s1']:.5f}, N {sz['N']} (N* {sz['N_star']:.0f}), N_run "
               f"{sz['N_run']}, power at 2000 {sz['power_at_2000']:.3f}",
               f"sizing record -> {rel(sp)} sha256 {sha256_file(sp)}"]
-    print("\n".join(lines + [f"stage1: {PASS} -> {a.out}"]))
+    print("\n".join(lines + [f"stage1: {PASS} -> {rel(rp)}"]))
     return 0
 
 
@@ -1403,8 +1437,10 @@ def route_of(valid: bool, fr: dict, P: dict, flip: dict, trades: dict) -> str:
 
 
 def cmd_stage2(a) -> int:
-    if resolve(a.out).exists():
-        raise Refused(f"{a.out} exists: the Stage 2 readout runs once")
+    """Stage 2 readout, run once (plan section 7): every counted chunk's gates, then the route, created once at its
+    fixed destination. A gate failure or a scorer failure rate above 1% is INVALID EVIDENCE: a diagnosis file (the
+    scorer numerator and denominator kept), exit 1, no measure."""
+    refuse_existing(STAGE2_READOUT)
     sz, sz_sha = sizing_doc(a.sizing, a.sizing_sha256)
     deals = stage2_deals(sz)
     rows = sorted(read_schedule(a.schedule), key=lambda r: int(r["start"]))
@@ -1423,25 +1459,32 @@ def cmd_stage2(a) -> int:
     R = {"tool": STAGE2_TOOL, "status": st, "gates": {g: not v for g, v in gates.items()}, "gate_failures": gates,
          "N_run": len(deals), "sizing_sha256": sz_sha}
     lines = gate_lines(gates)
-    if st != PASS:                                    # no interim looks: (gate, copy, deal) only; details in --out
+    if st != PASS:                                    # no interim looks: (gate, copy, deal) only; details in diagnosis
         R.update(route=INVALID)
-        write_doc(a.out, R)
-        print("\n".join(gate_lines(gates, redact=True) + [f"stage2: route {INVALID} -> {a.out} (failure details in "
-                                                          f"the readout)"]))
+        dp = write_diagnosis("stage2", R)
+        print("\n".join(gate_lines(gates, redact=True) + [f"stage2: route {INVALID} -> {rel(dp)} (failure details in "
+                                                          f"the diagnosis)"]))
+        return 1
+    fr = failure_rate(treat)
+    if fr["attempts"] and fr["failures"] > FAIL_MAX * fr["attempts"]:   # route 1: the scorer ceiling, before any measure
+        R.update(status=INVALID, route=INVALID, scorer_failure=fr)
+        dp = write_diagnosis("stage2", R)
+        print("\n".join(lines + [f"B1 scorer failures {fr['failures']} / {fr['attempts']} above {FAIL_MAX:.0%}",
+                                 f"stage2: route {INVALID} -> {rel(dp)}"]))
         return 1
     W = win_measures(ctrl, treat, COPIES, {"E": deals})
     M = mechanism(ctrl, treat, COPIES)
     P, flip = W["P"], W["P"]["sign_flip"]
     route = route_of(True, M["scorer_failure"], P, flip, M["trades_per_copy"])
     R.update(measures={"wins": W, "mechanism": M}, route=route)
-    write_doc(a.out, R)
+    rp = create_once(STAGE2_READOUT, R)
     fr = M["scorer_failure"]
     print("\n".join(lines + [f"P2 {P['P']:+.5f} [{P['lower']:+.5f}, {P['upper']:+.5f}] over {P['n']} deals; non-zero "
                              f"deals {P['nonzero_deals']}; sign-flip p {flip['p']:.4g} (S {flip['S']}, sum {flip['sum']},"
                              f" m {flip['m']}, {'exact' if flip['exact'] else 'Monte Carlo'})",
                              f"B1 trades per copy {M['trades_per_copy']}; scorer failures {fr['failures']} / "
                              f"{fr['attempts']}{' (zero attempts)' if not fr['attempts'] else ''}",
-                             f"stage2: route {route} -> {a.out}"]))
+                             f"stage2: route {route} -> {rel(rp)}"]))
     return 0
 
 
@@ -1485,7 +1528,7 @@ def main(argv: list[str] | None = None) -> int:
     x.add_argument("--build-head", required=True)
     x.add_argument("--platform", default="linux", **plat)
     x = sub.add_parser("stage1")
-    for f in ("--pins", "--list", "--build-head", "--out", "--sizing-out"):
+    for f in ("--pins", "--list", "--build-head"):
         x.add_argument(f, required=True)
     x.add_argument("--rerun", nargs="+", required=True)
     x.add_argument("--b1", nargs="+", required=True)
@@ -1499,7 +1542,7 @@ def main(argv: list[str] | None = None) -> int:
     for f in amend:
         x.add_argument(f, default=None)
     x = sub.add_parser("stage2")
-    for f in ("--schedule", "--sizing", "--sizing-sha256", "--build-head", "--out"):
+    for f in ("--schedule", "--sizing", "--sizing-sha256", "--build-head"):
         x.add_argument(f, required=True)
     for f in amend:
         x.add_argument(f, default=None)
