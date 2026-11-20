@@ -123,6 +123,10 @@ ARMS = {"A": dict(scripted=False, money=False), "B": dict(scripted=False, money=
         # Round 27 (round27_plan.md sections 2-3): RR78 = RR unchanged with its scope Antes 4-8 (replacement_rule.ANTES_78).
         # LH2RR78AOa4 = LH2RRAOa4 with flag `rr78` (never `rr`, so shop25's two `rr` arms stay the only ones)
         "LH2RR78AOa4": dict(scripted=False, money=False, lh=2, ao=True, lh_var=(8, 2, 4, False, 8), rr78=True),
+        # Round 28 (round28_plan.md sections 2-3): B1 = a $0 floor and $0 trade reserve after RR78's floor stop at the
+        # last shop before the Ante 8 Boss (replacement_rule.fire_b1). LH2RR78B1AOa4 = LH2RR78AOa4 plus flag `b1`
+        "LH2RR78B1AOa4": dict(scripted=False, money=False, lh=2, ao=True, lh_var=(8, 2, 4, False, 8), rr78=True,
+                              b1=True),
         # shop26 Stage B (shop26/stageB_prereg.md; shop26_stage_b, copier_trade_rule, joker_order_rule AO2): AO26 = AO
         # plus the shadow recorder (the scan); AO2 replaces AO; Kk / Kf = rule K (copier trade) before the reorder,
         # with (Kk) or without (Kf) the sale mask on the bought copier. Flags `s26`, `ao2`, `k`, `kfam` (never `rao`)
@@ -310,6 +314,79 @@ def check_shop25_deal(seed: int, arm: str | None = None) -> None:
                                  f"--shop25-production may play it")
     if arm is not None and arm not in SHOP25_ARMS[st]:
         raise Shop25ReservedDeal(f"deal {seed} (shop25 Stage {st}) is for arms {SHOP25_ARMS[st]} only, not {arm}")
+
+
+# Round 28 (round28_plan.md section 9, the frozen deal permissions; Sol r2 B4). Older admissions keep their own flags
+# and requirements. `rust_shop_panel.py` (--round28-production 1|2, --round28-head) verifies the strict head manifest
+# and the list / sizing / verdict hashes, then passes the verified admission (route + {arm: {agent: [deals]}}) in
+# ROUND28_ADMISSION_ENV; every worker checks arm, copy and deal against it (`check_deal`, ShopController.start).
+# - stage1: LH2RR78AOa4 / LH2RR78B1AOa4 on the committed Stage 1 (copy, deal) list; bypasses the shop25 / Round 27
+#   block refusal on 964000-965249 and 966000-966599 for exactly those pairs.
+# - stage2: the reserved 976200-979999 (smoke 976200-976219, experiment 977000-979999); every arm refused there
+#   without it.
+# - smoke: B1 on 963000-963059 (strict head manifest, no production flag).
+# - panel: B1 on 100000-100299 (strict head manifest and the logged Stage 2 HELPS verdict, no production flag).
+# B1 is refused on every other deal (966600-967999 stays Round 27's arms only).
+ROUND28_ARMS = ("LH2RR78AOa4", "LH2RR78B1AOa4")
+ROUND28_RESERVED = (976200, 979999)
+ROUND28_SMOKE2, ROUND28_EXPERIMENT = (976200, 976219), (977000, 979999)
+ROUND28_ROUTES = {"stage1": ((964000, 965249), (966000, 966599)), "stage2": (ROUND28_SMOKE2, ROUND28_EXPERIMENT),
+                  "smoke": ((963000, 963059),), "panel": ((100000, 100299),)}
+ROUND28_ADMISSION_ENV = "ROUND28_ADMISSION"
+
+
+class Round28ReservedDeal(SystemExit):
+    """A Round 28 reserved deal, or a B1 game, outside the verified Round 28 admission."""
+
+
+def b1_arm(arm: str) -> bool:
+    return bool(ARMS[arm].get("b1"))
+
+
+def round28_admission() -> dict | None:
+    """The verified admission rust_shop_panel's precheck passed to the workers ({"route", "pairs"}), or None."""
+    import json
+    import os
+    raw = os.environ.get(ROUND28_ADMISSION_ENV)
+    return json.loads(raw) if raw else None
+
+
+def round28_admits(seed: int, arm: str, agent: str | None = None, routes=tuple(ROUND28_ROUTES)) -> bool:
+    """The admission names (arm, agent, deal) under one of `routes`, and the deal is inside its route's ranges
+    (agent None: any copy, the panel's per-deal precheck)."""
+    adm = round28_admission()
+    if adm is None or adm.get("route") not in routes or arm not in ROUND28_ARMS:
+        return False
+    if not any(lo <= int(seed) <= hi for lo, hi in ROUND28_ROUTES[adm["route"]]):
+        return False
+    per = (adm.get("pairs") or {}).get(arm) or {}
+    lists = per.values() if agent is None else [per.get(agent) or []]
+    return any(int(seed) in {int(x) for x in v} for v in lists)
+
+
+def check_round28_deal(seed: int, arm: str, agent: str | None = None) -> None:
+    """Every arm, every game (ShopController.start) and the panel's pre-check: a B1 game, or any game on the reserved
+    976200-979999, only inside the verified Round 28 admission (the reserved range under route stage2 only)."""
+    lo, hi = ROUND28_RESERVED
+    reserved = lo <= int(seed) <= hi
+    if not (reserved or b1_arm(arm)):
+        return
+    if not round28_admits(seed, arm, agent, ("stage2",) if reserved else tuple(ROUND28_ROUTES)):
+        raise Round28ReservedDeal(f"deal {seed} arm {arm} copy {agent or '-'}: outside the verified Round 28 admission "
+                                  f"(B1 only on the committed Round 28 lists and routes; {lo}-{hi} reserved for Stage 2); "
+                                  f"only rust_shop_panel.py's Round 28 routes may play it")
+
+
+def check_deal(seed: int, arm: str, agent: str | None = None) -> None:
+    """Every reserved-block refusal, in the order ShopController.start applies them (the panel's precheck calls the same
+    function). The verified Round 28 Stage 1 admission bypasses the shop25 / Round 27 refusal for its pairs only."""
+    check_shop20_deal(seed)                        # shop20: the reserved block, every arm
+    check_shop21_deal(seed, arm)                   # shop21: the reserved blocks, every arm
+    check_shop22_deal(seed, arm)                   # shop22: the reserved blocks, every arm
+    if not round28_admits(seed, arm, agent, ("stage1",)):
+        check_shop25_deal(seed, arm)               # shop25: the reserved blocks, every arm
+        check_round27_deal(seed, arm)              # Round 27: the reserved blocks, every arm
+    check_round28_deal(seed, arm, agent)           # Round 28: B1 and the Stage 2 reservation
 
 
 LHK_CONFIG ={"version": 1, "play": "LH's exact slot",
@@ -751,7 +828,7 @@ class ShopController:
     for transferred 42404f6 states (the step 2.1 replay). `switched` (gates) is passed to every Valuation."""
 
     def __init__(self, arm: str, thresholds: Thresholds | None = None, *, native: bool = True, control: str = "",
-                 switched=()) -> None:
+                 switched=(), agent: str = "") -> None:
         if control and control not in CONTROLS:
             raise ValueError(control)
         self.arm, self.th = arm, ARM_THRESHOLDS.get(arm, THRESHOLDS) if thresholds is None else thresholds
@@ -785,6 +862,9 @@ class ShopController:
         self.rr = rr_arm(arm)                           # shop25 RR, Round 27 RR78 (absent: the old path)
         self.rr_antes = rr_antes(arm)                   # Round 27: RR's scope, 4-6 or (rr78) 4-8
         self.rr_tracker = rao.RRTracker()              # shop25: RR counters, firing log and retention per game
+        self.b1 = b1_arm(arm)                           # Round 28 B1 (absent: the old path)
+        self.b1_tracker = rao.B1Tracker()              # Round 28: B1 counters, log and retention per game
+        self.agent = agent                              # Round 28: the copy, for the admission check at start
         self.s26 = ARMS[arm].get("s26", False)          # shop26 Stage B (absent: the old path)
         self.ao2 = ARMS[arm].get("ao2", False)
         self.k, self.kfam = ARMS[arm].get("k", ""), ARMS[arm].get("kfam", "")
@@ -811,12 +891,9 @@ class ShopController:
         self.deck_control = ""                     # tests: a rust_deck_value control on every DeckValuation
 
     def start(self, seed: int) -> None:
-        self.__init__(self.arm, self.th, native=self.native, control=self.control, switched=self.switched)
-        check_shop20_deal(seed)                        # shop20: the reserved block, every arm
-        check_shop21_deal(seed, self.arm)              # shop21: the reserved blocks, every arm
-        check_shop22_deal(seed, self.arm)              # shop22: the reserved blocks, every arm
-        check_shop25_deal(seed, self.arm)              # shop25: the reserved blocks, every arm
-        check_round27_deal(seed, self.arm)             # Round 27: the reserved blocks, every arm
+        self.__init__(self.arm, self.th, native=self.native, control=self.control, switched=self.switched,
+                      agent=self.agent)
+        check_deal(seed, self.arm, self.agent or None)   # shop20-27 reserved blocks; Round 28 admission (every arm)
         if self.aov:                                  # shop19: reserved blocks only with the production flag
             vr.check_deal(seed)
         self.episode_seed = seed
@@ -1593,6 +1670,30 @@ def _play_seed(env, model, ctrl: ShopController, seed: int, events: list | None 
                 table = rw.action_table
                 snap = rs3.snapshot_of(rw.cache)
                 a = jor.next_round_index(table, env.action_masks())
+            if ctrl.b1 and rao.b1_trigger(q_fired):     # Round 28 B1: RR78 stopped on its floor at exit 23
+
+                def b1_step(s, fa_b, _st=[steps]):       # trade steps "B1" (visit stats as R's), rerolls "B1R" (kept
+                    b1_reroll = int(fa_b.action_type) == rao.REROLL   # out of the visit stats, as RR's)
+                    label = rao.B1R_LABEL if b1_reroll else rao.B1_LABEL
+                    if events is not None:
+                        events.append(event(s, phase, fa_b, seed, label))
+                    if decisions is not None:
+                        decisions.append((_st[0], phase, None, label))
+                    if not b1_reroll:
+                        ctrl.record_action(s, phase, fa_b, label)
+                    _st[0] += 1
+                b_fired = rao.fire_b1(env, rw, seed, steps, len(ctrl.visits), q_fired, on_step=b1_step,
+                                      events_before=-1 if events is None else len(events))
+                ctrl.b1_tracker.add(b_fired)
+                steps += b_fired.steps
+                if trace is not None:
+                    trace += [(None, sa, h) for sa, h in b_fired.trace]
+                if b_fired.swap is not None:             # retention: RR's buy sold by B1, B1's own buy
+                    ctrl.b1_tracker.swapped_b1(b_fired, ohr.blinds_done(env), ctrl.rr_tracker)
+                if b_fired.steps:                        # NextRound re-resolved after any B1 step, no policy call
+                    table = rw.action_table
+                    snap = rs3.snapshot_of(rw.cache)
+                    a = jor.next_round_index(table, env.action_masks())
         k_exit = False
         if ctrl.s26 and decision is None and snap is not None and int(a) < len(table) \
                 and int(table[int(a)].action_type) == NEXT_ROUND and s26.in_scope(phase, snap.d):   # shop26, before AO
@@ -1691,6 +1792,9 @@ def _play_seed(env, model, ctrl: ShopController, seed: int, events: list | None 
         rr_watch = ctrl.rr and fa is not None and ctrl.rr_tracker.watching()
         if rr_watch:                                     # shop25: the same retention tracking for RR's buys
             ctrl.rr_tracker.before_step(phase, fa, rw.cache.game, len(ctrl.visits), steps, ohr.blinds_done(env))
+        b1_watch = ctrl.b1 and fa is not None and ctrl.b1_tracker.watching()
+        if b1_watch:                                     # Round 28: the same retention tracking for B1's buys
+            ctrl.b1_tracker.before_step(phase, fa, rw.cache.game, len(ctrl.visits), steps, ohr.blinds_done(env))
         if k_exit:                                       # shop26: the order K's ranking must equal (rank-order check)
             krow = ctrl.k_tracker.log[-1]                # and the bought copier's target as the blind starts (M6)
             ex_jk = rs3.snapshot_of(rw.cache).d["areas"]["jokers"]
@@ -1717,6 +1821,8 @@ def _play_seed(env, model, ctrl: ShopController, seed: int, events: list | None 
             ctrl.rb_tracker.after_step(rw.cache.game, rw._phase(), len(ctrl.visits), steps, ohr.blinds_done(env))  # noqa: SLF001
         if rr_watch:
             ctrl.rr_tracker.after_step(rw.cache.game, rw._phase(), len(ctrl.visits), steps, ohr.blinds_done(env))  # noqa: SLF001
+        if b1_watch:
+            ctrl.b1_tracker.after_step(rw.cache.game, rw._phase(), len(ctrl.visits), steps, ohr.blinds_done(env))  # noqa: SLF001
         if aov_step:
             rw.scripted = False
             assert not (term or trunc), f"AOV: a redemption ended the episode (seed {seed}, step {steps}, {info})"
@@ -1734,6 +1840,8 @@ def _play_seed(env, model, ctrl: ShopController, seed: int, events: list | None 
         ctrl.rb_tracker.finish(ohr.blinds_done(env), rao.recorder_blinds(env))
     if ctrl.rr:                                      # shop25: the game-end horizon of every tracked RR swap
         ctrl.rr_tracker.finish(ohr.blinds_done(env))
+    if ctrl.b1:                                      # Round 28: the game-end horizon of B1's buys
+        ctrl.b1_tracker.finish(ohr.blinds_done(env))
     jokers = [item(j)[0] for j in end.get("jokers") or []]
     extra = {"sell_rule_changed": pol.sell_rule_changed - changed0} if ruled else {}
     if ctrl.deck:
@@ -1773,6 +1881,8 @@ def _play_seed(env, model, ctrl: ShopController, seed: int, events: list | None 
                 "rb_track": ctrl.rb_tracker.track} if ctrl.rb else {}),
             **({**ctrl.rr_tracker.row_fields(), "rr_log": ctrl.rr_tracker.log,          # shop25 RR only
                 "rr_track": ctrl.rr_tracker.track} if ctrl.rr else {}),
+            **({**ctrl.b1_tracker.row_fields(), "b1_log": ctrl.b1_tracker.log,          # Round 28 B1 only
+                "b1_track": ctrl.b1_tracker.track} if ctrl.b1 else {}),
             **({**ctrl.oh_tracker.row_fields(), "engine_steps": steps, "rule_swaps": rule_swaps,   # shop14 OH only
                 "agent_steps": int(info.get("run/agent_steps", -1)), "oh_log": ctrl.oh_tracker.log}
                if ctrl.oh else {}),
