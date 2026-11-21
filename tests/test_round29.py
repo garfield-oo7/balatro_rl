@@ -1733,6 +1733,18 @@ def test_checker_divergence_and_prefix_cut():
     assert any("non-F LH rows" in x for x in C.prefix_failures("p", c, t6, True)[0])
 
 
+def test_rows_without_a_step_never_drop_out_of_the_prefix_cut():
+    """Sweep (class d): a treatment ao_log, rr_log, rr_track, hands or lh_log row with a missing or non-integer step
+    used to fall outside every `step < S*` cut (the default was the cut itself); each now fails the prefix gate."""
+    import round29_check as C
+    c, t, B = pair_fixture()
+    assert C.prefix_failures("p", c, t, True)[0] == []
+    for name in C.STEP_STREAMS:
+        x = _copy.deepcopy(t)
+        x[name] = list(x.get(name, [])) + [{"seed": 1, "ante": 4, "step": None, "key": "extra"}]
+        assert any(f"{name} rows without an integer step" in y for y in C.prefix_failures("p", c, x, True)[0]), name
+
+
 def test_checker_rr_buy_retained_past_the_cut():
     """An RR acquisition before S* whose removal lands after the cut compares as retained in both arms; a removal
     before the cut is part of the prefix."""

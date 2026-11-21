@@ -402,10 +402,22 @@ def is_int(x) -> bool:
 hand_step_failures = rsp.round29_hand_step_failures
 
 
+STEP_STREAMS = ("lh_log", "ao_log", "rr_log", "rr_track", "hands")   # the streams section 5 cuts by step
+
+
+def step_field_failures(lab: str, game: dict) -> list[str]:
+    """Sweep (class d): every row of a stream the prefix cuts by step carries an integer step, in both arms (every
+    archived reference row does), so no row drops out of a step-cut comparison by a missing value."""
+    return [f"{lab}: {name} rows without an integer step ({n})" for name in STEP_STREAMS
+            if (n := sum(not is_int(x.get("step")) for x in game.get(name, [])))]
+
+
 def prefix_failures(lab: str, c: dict, t: dict, archive: bool) -> tuple[list[str], bool]:
     """Section 5 on one eligible pair (`c` the reference / control game, `t` the treatment's); (failures, exposed).
     `archive`: the reference has no hand-event step (smoke and Stage A); the new games' steps are validated first
     (hand_step_failures), so no event can drop out of a step-cut comparison."""
+    if steps := step_field_failures(f"{lab} treatment", t) + step_field_failures(f"{lab} control", c):
+        return steps, exposed(t) if all(is_int(r.get("step")) for r in f_rows(t)) else True
     bad = f_row_failures(lab, t) + hand_step_failures(f"{lab} treatment", t) + \
         ([] if archive else hand_step_failures(f"{lab} control", c))
     fc, ft = first_f(c), first_f(t)
