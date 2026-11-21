@@ -1470,7 +1470,8 @@ def list_out(tmp_path, lists, rows=None, ck=None, arm=TREAT, tag=None):
     ck = ck if ck is not None else rows
     (out / "results.json").write_text(json.dumps({"seed_offset": None, "n": sum(len(v) for v in lists.values()),
                                                   "deal_list_sha256": sha, "results": [
-        {"agent": a, "arm": arm, "rows": [{"seed": s} for s in v]} for a, v in rows.items()]}))
+        {"agent": a, "arm": arm, "rows": [{"seed": s} for s in v], "ao_log": [{"changed": 1}]}   # AO rule: one reorder
+        for a, v in rows.items()]}))
     for a, v in ck.items():
         (out / "ckpt" / f"{a}_{arm}.jsonl").write_text("".join(json.dumps({"row": {"seed": s}}) + "\n" for s in v))
     return out, lf
@@ -1506,7 +1507,7 @@ def test_list_finalization_checks_pairs_multiplicity_hash_and_reads_back(tmp_pat
     rng = tmp_path / "range"                                                # the contiguous-range path is unchanged
     (rng / "ckpt").mkdir(parents=True)
     (rng / "results.json").write_text(json.dumps({"seed_offset": 5, "n": 2, "results": [
-        {"agent": S1, "arm": CTRL, "rows": [{"seed": 5}, {"seed": 6}]}]}))
+        {"agent": S1, "arm": CTRL, "rows": [{"seed": 5}, {"seed": 6}], "ao_log": [{"changed": 1}]}]}))
     assert "results.json" in fp.finalize(rng)
 
 
