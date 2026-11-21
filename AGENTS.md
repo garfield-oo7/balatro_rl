@@ -76,6 +76,11 @@ charge, or with the owner's permission:
 3. If the owner says yes, launch on the Mac. If the owner says no, or has not answered when the timer fires, run the
    work on the Linux box instead, and log which happened.
 Small checks that are not training or evaluation (`git pull`, `pmset`, `ls`, sha256 lists) need no power check.
+
+**Use the Mac when it is idle and on charge (owner, 21 Nov 2026).** When a plan picks machines or a job launches, check
+the Mac (`ssh mac uptime`, no project job running, and `pmset` on AC). If it is idle and on charge, run the work there:
+it plays a late game about 3 times faster than the Linux box at W=8 (`round28/facts/data_facts.md`). Re-check the
+choice whenever a plan changes how much a stage plays. A plan frozen before this rule keeps its machines unless amended.
 Before a run or a panel, print `scripts/machine.py` and size `--workers` and concurrency from
 it: on the Linux box one training run already fills the cores, so seeds run one after the
 other, and 12 panel workers swapped. Code, data and notes move through git (commit, push,
