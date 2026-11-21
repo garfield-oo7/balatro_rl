@@ -1396,6 +1396,16 @@ def test_cli_launch_pins_host_and_out_state_before_any_worker(cli, monkeypatch):
     with monkeypatch.context() as m:
         m.setitem(s20.PINS, 3, "0" * 64)
         assert "model sha256" in B("bmodel")
+    sm = frozen("smoke.txt")                                           # review r3 blocker 1: a repeated copy
+    S = lambda o, agents: cli("--round29-production", "smoke", "--lh-deal-list", sm[0], "--list-sha256",  # noqa: E731
+                              sm[1], "--arms", TREAT, "--out", t / o, "--round29-head", H, agents=agents, on="linux",
+                              env={L.H2_ENV: "1"})
+    import os
+
+    import rust_scripted_shop as rss
+    got = S("dup", (*AGENTS3, S1))
+    assert "repeated" in got and not (t / "dup").exists() and rss.ROUND29_ADMISSION_ENV not in os.environ, got
+    assert S("uniq", AGENTS3) == "ok"                                   # the unique three-copy launch reaches the pool
 
 
 # ------------------------------------------------------------------------------------------------ finalization (section 10)

@@ -1335,6 +1335,8 @@ def round29_precheck(args) -> dict[str, list[int]] | None:
     import hashlib
 
     import rust_scripted_shop as rss
+    if dup := sorted({a for a in args.agents if args.agents.count(a) > 1}):
+        raise SystemExit(f"Round 29: --agents names {dup} more than once (repeated copies would play each pair twice)")
     if args.record_from:                               # the descriptive panel's export after HELPS (no game)
         return round29_record_precheck(args)
     head = args.round29_head
