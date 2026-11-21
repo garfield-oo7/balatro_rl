@@ -81,20 +81,28 @@ def list_pairs(out: Path, data: dict, list_file: Path | None = None) -> dict | N
     if got != want or data.get("n") != sum(len(v) for v in lists.values()):
         raise SystemExit(f"{label}: results pairs differ from the pinned list ({sum(got.values())} vs "
                          f"{sum(want.values())}; missing {sorted(want - got)[:3]}, extra {sorted(got - want)[:3]})")
-    ck: Counter = Counter()
-    jobs = sorted({(a, arm) for a, arm, _ in want}, key=lambda j: -len(f"{j[0]}_{j[1]}"))
-    for name in sorted({f.name.split(".jsonl")[0] for f in (out / "ckpt").glob("*.jsonl*")}):
-        job = next(((a, arm) for a, arm in jobs if name == f"{a}_{arm}" or name.startswith(f"{a}_{arm}_part")), None)
-        if job is None:
-            raise SystemExit(f"{label}: checkpoint {name} belongs to no listed job")
-        for line in read_bytes(out / "ckpt" / f"{name}.jsonl").decode().splitlines():   # one copy (.jsonl or .gz)
-            if line.strip():
-                ck[(*job, int(json.loads(line)["row"]["seed"]))] += 1
+    ck = ckpt_pairs(out, want)
     if ck != want:
         raise SystemExit(f"{label}: checkpoint pairs differ from the pinned list ({sum(ck.values())} vs "
                          f"{sum(want.values())}; missing {sorted(want - ck)[:3]}, extra {sorted(ck - want)[:3]})")
     return None if list_file is None else {"file_sha256": deals.get("file_sha256"), "list_sha256": sha,
                                            "pairs": sum(want.values())}
+
+
+def ckpt_pairs(out: Path, want) -> "Counter":
+    """The (agent, arm, deal) pairs in OUT/ckpt (each checkpoint read once, .jsonl or its .gz), counted with
+    multiplicity; a checkpoint of no (agent, arm) job in `want` raises SystemExit."""
+    from collections import Counter
+    ck: Counter = Counter()
+    jobs = sorted({(a, arm) for a, arm, _ in want}, key=lambda j: -len(f"{j[0]}_{j[1]}"))
+    for name in sorted({f.name.split(".jsonl")[0] for f in (out / "ckpt").glob("*.jsonl*")}):
+        job = next(((a, arm) for a, arm in jobs if name == f"{a}_{arm}" or name.startswith(f"{a}_{arm}_part")), None)
+        if job is None:
+            raise SystemExit(f"{out}: checkpoint {name} belongs to no listed job")
+        for line in read_bytes(out / "ckpt" / f"{name}.jsonl").decode().splitlines():   # one copy (.jsonl or .gz)
+            if line.strip():
+                ck[(*job, int(json.loads(line)["row"]["seed"]))] += 1
+    return ck
 
 
 def fsync_dir(d: Path) -> None:

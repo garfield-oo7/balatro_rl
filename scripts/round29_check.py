@@ -1201,6 +1201,18 @@ def finalized_failures(o: dict) -> list[str]:
         name = Path(ck).name
         if not name.endswith(".gz") or (rec.get(f"ckpt/{name[:-3]}") or {}).get("gz_sha256") != sha256_file(ck):
             bad.append(f"{o['path']}: checkpoint {name} is not a finalized, read-back copy")
+    have = {Path(ck).name[:-3] for ck in o["ckpt"]}
+    if lost := sorted(k[5:] for k in rec if k.startswith("ckpt/") and k[5:] not in have):
+        bad.append(f"{o['path']}: finalized checkpoints {lost[:3]} are missing")
+    want = collections.Counter((ag, arm, int(x)) for ag, v in (deals.get("lists") or {}).items()
+                               for arm in o["manifest"].get("arms") or [] for x in v)
+    try:
+        got = fp.ckpt_pairs(p, want)
+    except (SystemExit, OSError, ValueError, KeyError) as e:
+        return bad + [f"{o['path']}: checkpoints unreadable ({e})"]
+    if got != want:
+        bad.append(f"{o['path']}: checkpoint pairs ({sum(got.values())}) are not the pinned list's "
+                   f"({sum(want.values())}; missing {sorted(want - got)[:3]})")
     return bad
 
 

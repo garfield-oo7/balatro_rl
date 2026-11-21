@@ -2329,6 +2329,28 @@ def test_smoke_extension_needs_the_admission_of_the_uncovered_initial_outs(monke
     assert run([p1, p2], need, admission=adm) == (0, "smoke")
 
 
+def test_smoke_receipt_needs_every_finalized_checkpoint(monkeypatch, tmp_path):
+    """Review r2 D: the finalized gate reconciles the physical checkpoint files with finalized.json and their parsed
+    pairs (with multiplicity) with the pinned manifest: on a real finalized list output one or every checkpoint
+    missing fails; through the smoke command a copy with one or all checkpoints lost gets no receipt."""
+    import finalize_panel as fp
+    import round29_check as C
+    lists = {S1: [964000, 965010], S2: [], AGENTS3[2]: [964500]}
+    for drop in (0, 1, 2):
+        o, f = list_out(tmp_path / f"real{drop}", lists, tag={"round29": "smoke"})
+        fp.finalize(o, f)
+        for c in sorted((o / "ckpt").glob("*.gz"))[:drop]:
+            c.unlink()
+        bad = C.finalized_failures(C.read_out(o))
+        assert (bad == []) is (drop == 0), (drop, bad)
+    first = {1: [964001, 964002], 2: [964003], 3: [964004]}
+    run = smoke_harness(monkeypatch, tmp_path / "h", first, {1: [964005], 2: [], 3: []})
+    pairs = [(k, d) for k, v in first.items() for d in v]
+    assert run([pairs], covered_games(pairs)) == (0, "smoke")
+    assert run([pairs], covered_games(pairs), drop_ckpt=1) == (1, None)
+    assert run([pairs], covered_games(pairs), drop_ckpt=99) == (1, None)
+
+
 def test_stage_b_chunk_provenance_binds_list_receipt_control_and_inputs(monkeypatch, tmp_path):
     """Must-fix 6: a chunk counts only with its committed list's bytes, a chunk-control receipt bound to the very
     control results it was derived from, and both jobs' manifests carrying the readout's schedule / sizing / approval
