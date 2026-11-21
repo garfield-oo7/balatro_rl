@@ -133,6 +133,22 @@ small fix. Rules:
 - If the same tests keep being rerun, stop and find out why (a plan that asks for too much, review rounds that each
   change code), write it down, and fix the process rather than run again.
 
+## Joker reorder: never drop it (owner, 22 Nov 2026)
+
+The scripted joker reorder at the shop exit (AO, flag `ao=True` in `scripts/rust_scripted_shop.py` `ARMS`) is worth
++0.31 blinds per game (lab notebook entry 47). Every baseline, treatment and evaluation route keeps it, as AO or a
+better version such as AO2 (`ao2=True`). Rules:
+- A new arm sets `ao` or `ao2`. Only the owner can waive this for an arm, with explicit sign-off. The council cannot.
+- The arms without a reorder are the 16 legacy arms in `scripts/ao_check.py` `LEGACY_NO_REORDER_ARMS` (A, B, C, the
+  pre-AO shop arms). They exist only to re-check old results. Adding to that set needs the owner's sign-off.
+- `tests/test_ao_rule.py` fails when an arm outside the legacy set lacks `ao` and `ao2`, when the legacy set changes,
+  or when a route constant (`ROUND27_ARMS`, `ROUND28_ARMS`, `ROUND29_ARMS`, `ROUND29_ROUTE_ARMS` and the others it
+  scans) names an arm without a reorder.
+- `scripts/ao_check.py OUT` fails a finished panel output when an arm has no `ao_log` stream or no reorder event (a
+  logged firing with `changed` 1) in all its games. `scripts/finalize_panel.py` runs the same check and refuses to
+  finalize such an output unless the arm is a legacy arm.
+- Swapping AO2 into a baseline needs its own AO2 vs AO test first.
+
 ## After every training run
 
 1. Evaluate on the shared panel (same seeds, same mode as every earlier agent) and record the
