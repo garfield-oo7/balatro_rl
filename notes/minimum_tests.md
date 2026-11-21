@@ -10,6 +10,10 @@ that really happened, with the date and the incident.
 3. **Start models and module pinned:** the start models' sha256 and the module hash match their pins.
 4. **Panel validity** after the panel: 300 deals per cell once each, no masked actions taken, no dead ends, no
    truncation, identity as pinned.
+5. **Joker reorder kept** (owner, 22 Nov 2026; AGENTS.md "Joker reorder: never drop it"): `tests/test_ao_rule.py`
+   passes, and `scripts/ao_check.py OUT` passes on every panel output of a current arm before it is recorded. `finalize_panel.py`
+   runs the same check. Incident: an audit found nothing forced a new arm or route to keep AO, worth +0.31 blinds
+   per game.
 
 Run more only when the pass changes something these do not cover (for example `native/` or the observation code: then
 the golden-record check), and say why.
