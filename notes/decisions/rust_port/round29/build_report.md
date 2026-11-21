@@ -6,7 +6,7 @@ panel, no systemd unit.
 
 ## Build head and files
 
-Build head: **d669514a8** (the last code commit; this report is committed after it and changes no code).
+Build head: **487a87596** (the last code commit; this report is committed after it and changes no code).
 
 | File | Status | What |
 |---|---|---|
@@ -16,13 +16,15 @@ Build head: **d669514a8** (the last code commit; this report is committed after 
 | `scripts/finalize_panel.py` | edited | list outputs: exact pairs with multiplicity, list hash, optional `--list` file check, compressed read-back |
 | `scripts/boss_list.py` | new | the no-play boss list (engine and replica methods, must agree) |
 | `scripts/round29_check.py` | new | pins, reference worlds and lists, smoke, Stage A, lists-b, chunk, Stage B, panel, receipts |
-| `tests/test_round29.py` | new | 51 tests (section 11 list) |
+| `tests/test_round29.py` | new | 52 tests (section 11 list) |
 | `notes/decisions/rust_port/round29/stageA/pairs.tsv` | new | the 697 Stage A pairs the plan names as committed (written by `round29_check.py lists`; the checker asserts equality). Outside the brief's edit list, named by plan section 7 |
 | this report | new | |
 
 Commits on `origin/round29`: 5614b0e30 (LHF core), 42a8c21a2 (tracker tests), 802700c16 (H1 / H2 / 3.4 / T1 tests),
 fe87d9ee1 (arm, hooks, identity), 66911979d (permissions, routes, finalization, boss list, whole games), d669514a8
-(checker, pairs.tsv, checker tests, whole-game test on 963014), then this report.
+(checker, pairs.tsv, checker tests, whole-game test on 963014), 54ba976fd (report), 487a87596 (checker fixes from the
+advisor's final review: skip check strips `lhf_*`, termination, reference-world gates, contract tests), then this
+report update.
 
 ## Plan to code
 
@@ -37,13 +39,14 @@ fe87d9ee1 (arm, hooks, identity), 66911979d (permissions, routes, finalization, 
 | 3.7 logging and identity | `lhf_rule.py:767` `note`, `:779` `note_aside`, `:786` `row_fields`, `:71` `config`; identity `rust_shop_panel.py:253`; live count checks `rust_scripted_shop.py:1524` `_lhf_live_check`, called at `:1662` |
 | play-loop hooks (inert for other arms) | `rust_scripted_shop.py:931` (player), `:1604` (observe every state), `:1657` (aside row), `:1662` (live checks), `:1911` (executed action) |
 | 4 honesty tests H1-H5 | `tests/test_round29.py` (tracker H3-H5, H1 on five fixtures and the plain path, H2 provenance and both paths, live H2 on / off) |
-| 5 eligibility, divergence, prefix, Δ1 | `round29_check.py:157` `f_fights` / `eligible`, `:196` `s_star`, `:239` `f_row_failures`, `:253` `prefix_failures`, `:214` `normalized` (no-change strip list), `:683` `delta1` |
+| 5 eligibility, divergence, prefix, Δ1 | `round29_check.py:157` `f_fights` / `eligible`, `:196` `s_star`, `:239` `f_row_failures`, `:253` `prefix_failures`, `:214` `normalized` (no-change strip list), `:704` `delta1` |
 | 5 hand-event step | `rust_shop_panel.py:84-111` (`record_step`, `n_steps`), set at `:392` from the admission |
-| 6 boss list (diagnostic) and progression gate | `boss_list.py`; `round29_check.py:316` `progression_failures`, `:1211` `cmd_boss_list` |
-| 7 smoke checker parts | `round29_check.py:616` `smoke_world`, `:631` `smoke_lists`, `:916` `coverage`, `:924` `cmd_smoke` |
-| 7 Stage A checker parts | `round29_check.py:589` `stage_a_world`, `:642` `stage_a_lists`, `:979` `cmd_stage_a`, `:782` `stop_rules`, `:772` `sizing_n`, `:799` `sizing_record`, `:559` `ckpt_seconds` |
-| 7 adapted LH scope check, honesty counters | `round29_check.py:332` `lh_scope_failures`, `:374` `honesty_failures`, `:355` `game_failures` |
-| 8 Stage B checker parts | `round29_check.py:657` `stage_b_list`, `:1054` `cmd_lists_b` (chunk-control receipt), `:1079` `check_chunk`, `:1104` `cmd_chunk`, `:1128` `cmd_stage_b` (verdict, helps receipt), `:1187` `cmd_panel` |
+| 6 boss list (diagnostic) and progression gate | `boss_list.py`; `round29_check.py:318` `progression_failures`, `:1232` `cmd_boss_list` |
+| 7 smoke checker parts | `round29_check.py:637` `smoke_world`, `:652` `smoke_lists`, `:937` `coverage`, `:945` `cmd_smoke` |
+| 7 Stage A checker parts | `round29_check.py:608` `stage_a_world`, `:663` `stage_a_lists`, `:1000` `cmd_stage_a`, `:803` `stop_rules`, `:793` `sizing_n`, `:820` `sizing_record`, `:559` `ckpt_seconds` |
+| 7 archive checks on the reference games (streams, accounting, progression, termination) | `round29_check.py:589` `reference_failures` (called by `stage_a_world` and `smoke_world`) |
+| 7 adapted LH scope check, honesty counters | `round29_check.py:334` `lh_scope_failures`, `:378` `honesty_failures`, `:357` `game_failures` |
+| 8 Stage B checker parts | `round29_check.py:678` `stage_b_list`, `:1075` `cmd_lists_b` (chunk-control receipt), `:1100` `check_chunk`, `:1125` `cmd_chunk`, `:1149` `cmd_stage_b` (verdict, helps receipt), `:1208` `cmd_panel` |
 | 10 permissions | `rust_scripted_shop.py:402-466` (`ROUND29_*`, `round29_admits`, `check_round29_deal`, `check_deal`); CLI `rust_shop_panel.py:1192-1430` (`round29_precheck`, `round29_record_precheck`, `round29_manifest`, `round29_receipt`, `round29_n`, `round29_schedule`); main `:774-782`, worker check `:861` |
 | 10 list finalization | `finalize_panel.py:40` `list_pairs`, `:115` `finalize` |
 | 11 tests | `tests/test_round29.py`; the existing files named in section 11 (results below) |
@@ -60,7 +63,7 @@ sha256 a23fe4a2... all equal the recorded ones. The treatment's identity is the 
 
 ## Tests
 
-Run once at the build head d669514a8, Linux, nice 10, three processes, no xdist (`notes/minimum_tests.md` item 1 plus
+Run at d669514a8, Linux, nice 10, three processes, no xdist (`notes/minimum_tests.md` item 1 plus
 the section 11 list):
 
 ```bash
@@ -71,7 +74,10 @@ $PY -m pytest -q -rs tests/test_shop09_lh.py tests/test_shop20_arms.py tests/tes
     tests/test_shop25.py "tests/test_shop26.py::test_code_files_cover_a_played_game"   # 90 passed, 1 skipped (14 min 47 s)
 ```
 
-**281 passed, 3 skipped, 0 failed.** Skips: `test_round28.py:1410` x2 (plays B1, runs only in Round 28's smoke 2),
+**281 passed, 3 skipped, 0 failed at d669514a8.** After the advisor's final review, 487a87596 changed only
+`round29_check.py` and `tests/test_round29.py`; no other suite imports the checker (`rust_shop_panel.py` names only its
+tool strings), so only `tests/test_round29.py` was rerun at the build head 487a87596: **52 passed** (7 min 2 s). The
+whole set at the build head: 282 passed, 3 skipped. Skips: `test_round28.py:1410` x2 (plays B1, runs only in Round 28's smoke 2),
 `test_shop07_lh.py:332` (no shop04c_s1 model on Linux). Whole games in tests use only the spent deals 963000-963059
 (963001, 963014; the permission test names 963009 without playing it); no game on 964000-965249, 966000-966599,
 980000-982499 or the panel. Models: the shop13c_s1-s3 `final.zip` copied (not linked) into the git-ignored
@@ -82,7 +88,8 @@ archive path is absent on Linux), sha256 prefixes 164f0d2c / e0a25f7e / 68de30e4
 references, 387 control fills) = `stageA/pairs.tsv` (sha256 01d38aae...), treatment list 727 pairs (697 + 30 skip
 check), rerun 36 (12 per copy), smoke 24 pairs (7 / 7 / 6 + 4 skip pairs), extension 20 (7 / 7 / 6). Five scratch LHF
 games (963003, 963006, 963009, 963011, 963014) pass the checker's prefix, honesty, accounting and pin gates against the
-archived Round 28 smoke control.
+archived Round 28 smoke control (rechecked at 487a87596). The reference worlds' own gates pass on all 1,800 Stage A
+and 1,178 smoke reference games.
 
 ## Measured cost of single F decisions (Linux, nice 10, one process; for repricing only)
 
@@ -172,6 +179,12 @@ control steps aside on, so it costs what an LH v2 decision costs with a full sea
 15. **Unsorted hand insertions.** The engine inserts into the hand without a sort only for consumables
     (`consumables/hand.rs:217,284`) and DNA's copy (`joker/batch_d.rs:342`); the order guard drops on both. Certificate
     sorts (`batch_d.rs:322`). No open question.
+16. **Termination and the reference games.** Every game's accounting gate includes `round28_check.termination_failures`
+    (blind counts, a win at 24, game_end, no truncation or dead end), and the reference worlds get the same streams,
+    accounting, progression and termination checks (section 7's archive bullet, section 6 on the controls); a Round 27
+    control fill is checked under Round 27's own RR scope (Antes 4-6).
+17. **Skip check.** End-to-end comparisons drop the five `lhf_*` row fields: every LHF game row carries them, as zeros
+    when the deal has no F boss.
 
 ## Open questions
 
