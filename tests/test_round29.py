@@ -2675,6 +2675,22 @@ def test_stage_b_readout_counts_an_unchanged_mac_chunk_and_a_reassigned_linux_ch
                                                          ("linux", 980050, launched), ("linux", 980100, good)))
 
 
+def test_stage_a_world_reports_a_missing_played_reference_instead_of_raising(monkeypatch):
+    """Review r3 should-fix (archive diagnostics): a Round 27 listed pair with no played LH2RR78AOa4 game is returned
+    as the recorded completeness failure (so the gate result is written), not a KeyError while building the world."""
+    import round29_check as C
+    c27 = {(k, d): {"row": {"blinds": 3}, "file": "c"} for k in C.COPIES for d in C.STAGE_A}
+    t27 = {(1, 966000): {"row": {"blinds": 4}, "file": "t"}}           # (1, 966001) listed but missing
+    monkeypatch.setattr(C, "check_repo_pins", lambda pins: None)
+    monkeypatch.setattr(C, "load_files", lambda pins, archive, files: ([], {}))
+    monkeypatch.setattr(C.r28, "games_of", lambda jobs, arm: (dict(c27 if arm == C.R27_CTRL else t27), []))
+    monkeypatch.setattr(C.rc, "pin_failures", lambda *a: [])
+    monkeypatch.setattr(C.rc, "expected_treatment", lambda ctrl, copies, deals, stage: {1: [966000, 966001]}
+                        if deals.start == 966000 else {})
+    world, prov, bad = C.stage_a_world(None, Path("."))
+    assert world == {} and any("966001" in x or "(1, 966001)" in x for x in bad), bad
+
+
 def test_parsed_list_digest_recomputed_and_manifest_lists_bound_to_the_file(monkeypatch, tmp_path):
     """Review r2 E: the parsed-list digest is recomputed from the manifest's lists (matching wrong declarations in the
     manifest and the results fail; Round 27's check compared only the two declarations), and the treatment manifest's

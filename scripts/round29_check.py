@@ -938,6 +938,8 @@ def stage_a_world(pins, archive: Path) -> tuple[dict, dict, list[str]]:
         deals = range(STAGE_A.start + CHUNK * i, STAGE_A.start + CHUNK * (i + 1))
         want |= keyset(rc.expected_treatment(c27, COPIES, deals, "B"))
     bad += set_failures("Round 27 played LH2RR78AOa4 games vs Round 27's listed pairs", want, set(t27))
+    if want - set(t27):                                # the recorded failure, not a KeyError (review r3 should-fix)
+        return {}, {}, bad
     bad += rc.pin_failures(c27, R27_CTRL, lambda f: "mac", th.get) + rc.pin_failures(t27, CTRL, lambda f: "mac", th.get)
     world = {key: (t27[key] if key in want else c27[key]) for key in c27}
     prov = {key: "played" if key in want else "control_fill" for key in c27}
