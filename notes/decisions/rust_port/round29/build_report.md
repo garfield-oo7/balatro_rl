@@ -6,7 +6,7 @@ panel, no systemd unit.
 
 ## Review fix round 2 (fresh Sol review of 8646ea922, `advisor/round29_code_review_sol_r2.md`: FIX REQUIRED)
 
-Builder: Claude Opus 5.5 implementation sub-agent, 21 Nov 2026. **Build head: f59f7ed1f** (the last code commit; this
+Builder: Claude Opus 5.5 implementation sub-agent, 21 Nov 2026. **Build head: 1aa10cba1** (the last code commit; this
 report is committed after it and changes no code). Round 1's items 1, 3 and 7 stay resolved. The review left items 2,
 4, 5 and 6 open as findings A to H. Each finding has one commit with its regression test, after the review note
 (33d8a341a). File:line references are at f59f7ed1f.
@@ -22,6 +22,7 @@ report is committed after it and changes no code). Round 1's items 1, 3 and 7 st
 | G. Preflight admitted forbidden machines and gameplay inputs | 68d851a65 | `round29_launch_check` (same call site, before the pool, every route including the panel): Stage A only on the Mac (`ROUND29_STAGE_A_MACHINE`); this machine's exact wheel equal to `shop22_check.PLATFORM_ENGINES`; each copy's model sha256 equal to `shop20_check.PINS`; thresholds equal to Round 27's recorded identity (the same pins `round29_check.pin_failures` reads). It does not import `round29_check`, so the control still never imports `lhf_rule`. The chunk-control receipt binds the same `round29_engine()` reading | the same test: Stage A on Linux, an unofficial wheel, a substituted model and other thresholds, each varied alone, refuse at the pool boundary; the matching inputs pass |
 | H. A loss followed by more blinds passed accounting | b3e6e7432 | `round29_check.py:503` `blind_row_failures`, in `game_failures` (`:548`) and on the reference fills (`:906`): every blind before the last is beaten, the last blind's outcome matches the run, `blind_index` equals `blind_no`, and the step intervals are integer, non-empty and increasing without overlap. All 1,800 Stage A references and the smoke references pass it (`test_checker_reference_worlds_and_lists`) | `test_accounting_refuses_a_loss_before_the_last_blind_and_bad_intervals` (`:1921`); the whole-game test mutates the real 963014 game (an earlier loss with the beaten count adjusted, which `round28_check.termination_failures` alone accepts; an overlapping interval) and both fail `game_failures` |
 | Sweep (class d) | f59f7ed1f | `round29_check.py:408` `step_field_failures`, first in `prefix_failures` (`:415`): every `lh_log`, `ao_log`, `rr_log`, `rr_track` and `hands` row carries an integer step in both arms before any cut (every archived reference row does) | `test_rows_without_a_step_never_drop_out_of_the_prefix_cut` (`:1736`) |
+| Sweep follow-ups | 1aa10cba1 | `blind_row_failures` also requires every blind interval inside the run row's recorded `steps`, which covers B's "verify blind intervals against game steps". `chunk_control` compares the Stage B control manifest's chunk list with multiplicity (class a, E's pattern on the control side). `round29_check.STAGE_A_PLATFORM` now reads `rust_shop_panel.ROUND29_STAGE_A_MACHINE` (one pin) | the H unit test gains an interval past the run's steps; the chunk test gains a repeated pair in the control manifest (both fail at f59f7ed1f); `test_checker_reference_worlds_and_lists` asserts the step and blind-row rules on all 1,800 Stage A and 1,178 smoke references; G's test gains a Stage B control with an unpinned wheel or model; the extension admission passes `rust_shop_panel.round29_receipt` |
 
 **How each test was checked against the old code.** The changed module was swapped back to its ff710d30d version
 (for F and the sweep, to the commit before the fix), the new test was run, and the file was restored.
@@ -70,12 +71,22 @@ $PY -m pytest -q -rs tests/test_shop09_lh.py tests/test_shop20_arms.py tests/tes
                                                                                # 106 passed, 1 skipped (15 min 15 s)
 ```
 
-**325 passed, 3 skipped, 0 failed.** The skips are as before: `test_round28.py:1410` x2 (B1, smoke 2 only) and
+**325 passed, 3 skipped, 0 failed at f59f7ed1f.** The follow-up commit 1aa10cba1 changes only `round29_check.py`
+and the tests, so only `tests/test_round29.py` was rerun there: **79 passed** (7 min 20 s). No suite touched by
+`rust_shop_panel.py`, `rust_scripted_shop.py` or `finalize_panel.py` changed after f59f7ed1f. The skips are as before: `test_round28.py:1410` x2 (B1, smoke 2 only) and
 `test_shop07_lh.py:332` (no shop04c_s1 model on Linux). Whole games were played only on the spent deals 963001 and
 963014.
 
+**The real CLI entry point.** `python scripts/rust_shop_panel.py` ran as a subprocess on Linux, at the smoke route,
+with the frozen `smoke.txt`, all three copies, `LHF_H2_CHECK=1`, a scratch `--out` and a deliberately wrong
+`--round29-head`. It refused at the manifest's "git HEAD ... is not the logged build head", which comes after
+`round29_launch_check` passed on the real wheel, models and thresholds. No `--out` was created and nothing played.
+A fresh interpreter importing `round28_check`, `shop20_check`, `shop22_check` and `rust_shop_panel` leaves `lhf_rule`
+unimported. The real Linux `engine_provenance()` equals `PLATFORM_ENGINES["linux"]`. The Mac side of G is covered by
+the tests with a mocked engine reading only; the first Mac launch is its live check.
+
 Baseline integrity: `git diff 13d428923 -- scripts/lookahead_hand_rule.py scripts/rust_baselines.py` plus the 12
-`V2_SOURCES` files and `native/` is empty (0 bytes) at f59f7ed1f. The hooks stay inert for the other arms:
+`V2_SOURCES` files and `native/` is empty (0 bytes) at 1aa10cba1. The hooks stay inert for the other arms:
 `test_hooks_are_inert_for_every_other_arm` and `test_lhf_rule_is_never_imported_for_the_control` pass. The control's
 streams are unchanged; only `LHF2RR78AOa4` gains `lhf_exec` (`test_arm_identity_block_and_baseline_digests`). The
 `lhf` block's `module_sha256` changed again (`lhf_rule.py` changed in A and B).
