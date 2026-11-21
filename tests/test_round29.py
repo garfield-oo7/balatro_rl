@@ -1106,7 +1106,10 @@ def test_cli_permission_table_and_refusals(cli):
     r_smoke = receipt(t, "smoke", list_sha256=sm[1])
     wheel = engine_provenance()["wheel_sha256"]
     r_chunk = receipt(t, "chunk-control", chunk_start=980000, machine="mac", wheel_sha256=wheel, sizing_sha256=sz[1],
-                      list_sha256=trt[1], control_results_sha256="c" * 64)
+                      schedule_sha256=sch[1], approval_sha256="", list_sha256=trt[1], control_results_sha256="c" * 64)
+    r_chunk_old_schedule = receipt(t, "chunk-control", chunk_start=980000, machine="mac", wheel_sha256=wheel,
+                                   sizing_sha256=sz[1], schedule_sha256="7" * 64, approval_sha256="",
+                                   list_sha256=trt[1], control_results_sha256="c" * 64)
     v = _doc(t, "v.json", {"tool": "round29_check stageB", "verdict": "HELPS", "build_head": H})
     r_helps = receipt(t, "helps", verdict_sha256=v[1])
     pan = ("--round29-verdict", v[0], "--round29-verdict-sha256", v[1], *rc(r_helps), "--arms", TREAT,
@@ -1156,13 +1159,17 @@ def test_cli_permission_table_and_refusals(cli):
         "B_treatment_stale_chunk_receipt": (("--round29-production", "B", *szc, *li(trt), "--arms", TREAT, "--out",
                                              t / "b10", *head, *rc(receipt(
                                                  t, "chunk-control", chunk_start=980050, machine="mac",
-                                                 wheel_sha256=wheel, sizing_sha256=sz[1], list_sha256=trt[1],
+                                                 wheel_sha256=wheel, sizing_sha256=sz[1], schedule_sha256=sch[1],
+                                                 approval_sha256="", list_sha256=trt[1],
                                                  control_results_sha256="c" * 64))), (S1,), {}),
         "B_treatment_no_control_output": (("--round29-production", "B", *szc, *li(trt), "--arms", TREAT, "--out",
                                            t / "b11", *head, *rc(receipt(
                                                t, "chunk-control", chunk_start=980000, machine="mac",
-                                               wheel_sha256=wheel, sizing_sha256=sz[1], list_sha256=trt[1]))),
+                                               wheel_sha256=wheel, sizing_sha256=sz[1], schedule_sha256=sch[1],
+                                               approval_sha256="", list_sha256=trt[1]))),
                                           (S1,), {}),
+        "B_treatment_receipt_of_another_schedule": (("--round29-production", "B", *szc, *li(trt), "--arms", TREAT,
+                                                     "--out", t / "b27", *head, *rc(r_chunk_old_schedule)), (S1,), {}),
         "B_beyond_N": (("--round29-production", "B", *szc, *li(_list(t, "far.txt", [(S1, 980600)])), "--arms", TREAT,
                         "--out", t / "b12", *head, *rc(r_chunk)), (S1,), {}),
         "B_wrong_machine": (("--round29-production", "B", *szc, *li(ctl), "--arms", CTRL, "--out", t / "b13", *head),
@@ -1201,7 +1208,8 @@ def test_cli_permission_table_and_refusals(cli):
            "with_round28_flag": "round28_head", "h2_off_smoke": "runs in the smoke and only there",
            "empty_list": "no deals", "unfrozen_copy": "frozen copies", "smoke_without_h2": "runs in the smoke and only there",
            "A_receipt_of_another_list": "not a PASS smoke receipt", "smoke_wrong_list_own_hash": "not the frozen",
-           "A_rerun_list_for_the_treatment": "not the frozen stageA_treatment.txt"}
+           "A_rerun_list_for_the_treatment": "not the frozen stageA_treatment.txt",
+           "B_treatment_receipt_of_another_schedule": "chunk-control receipt"}
     for name, (argv, agents, kw) in bad.items():
         got = cli(*argv, agents=agents, **kw)
         assert WHY[name] in got, (name, got)
@@ -1246,6 +1254,8 @@ def test_cli_manifest_admission_and_record_from_receipt(cli, monkeypatch):
     import round29_check as C                                          # the manifest the checker reads (the contract)
     o = {"path": "o1", "manifest": man, "doc": {"results": []}}
     assert C.manifest_failures([o], H, "smoke", {"list_sha256": sm[1]}) == []
+    bad_adm = {**o, "manifest": {**man, "admission_sha256": "0" * 64}}           # an arbitrary non-empty digest
+    assert any("admission" in x for x in C.manifest_failures([bad_adm], H, "smoke", {"list_sha256": sm[1]}))
     assert C.manifest_failures([o], H, "A") and C.manifest_failures([o], "b" * 40, "smoke")
     res = t / "results.json"
     res.write_text(json.dumps({"seed_offset": 100000, "n": 300, "thresholds": {}, "results": [
@@ -1893,8 +1903,9 @@ def test_checker_stage_b_readout_opens_the_panel_route(tmp_path, monkeypatch):
     sched = tmp_path / "chunks.tsv"
     sched.write_text("chunk\tstart\tmachine\n" + "".join(f"{i}\t{980000 + 50 * i}\tmac\n" for i in range(12)))
     rows = tmp_path / "outs.tsv"
-    rows.write_text("chunk\tstart\tmachine\tcontrol_out\ttreatment_out\tlist_sha256\tstatus\n" +
-                    "".join(f"{i}\t{980000 + 50 * i}\tmac\tc{i}\tt{i}\tx\tdone\n" for i in range(12)))
+    rows.write_text("chunk\tstart\tmachine\tcontrol_out\ttreatment_out\tlist_file\tlist_sha256\treceipt\treceipt_sha256\t"
+                    "status\n" + "".join(f"{i}\t{980000 + 50 * i}\tmac\tc{i}\tt{i}\tl{i}\tx\tr{i}\ty\tdone\n"
+                                         for i in range(12)))
 
     def game(arm, exposed_):
         b = _blinds(4, "bl_house")
@@ -1903,10 +1914,11 @@ def test_checker_stage_b_readout_opens_the_panel_route(tmp_path, monkeypatch):
              "lh_log": [_lh(121, 4, "bl_house", 1, True)] if exposed_ else []}
         return g
 
-    def chunk(r, head, sizing_sha, stats):
+    def chunk(r, head, inputs, stats):
         st = int(r["start"])
         keys = [(k, d) for k in C.COPIES for d in range(st, st + 50)]
-        return ({x: game(C.CTRL, False) for x in keys}, {x: game(C.TREAT, True) for x in keys}, C.new_gates())
+        return ({x: game(C.CTRL, False) for x in keys}, {x: game(C.TREAT, True) for x in keys}, C.new_gates(),
+                [{"path": f"c{st}", "sha256": "c" * 64}, {"path": f"t{st}", "sha256": "d" * 64}])
     monkeypatch.setattr(C, "check_chunk", chunk)
     out = tmp_path / "readoutB.json"
     sha = lambda f: hashlib.sha256(Path(f).read_bytes()).hexdigest()  # noqa: E731
@@ -1916,6 +1928,9 @@ def test_checker_stage_b_readout_opens_the_panel_route(tmp_path, monkeypatch):
     assert (v["tool"], v["verdict"], v["build_head"]) == (rsp.ROUND29_VERDICT_TOOL, "HELPS", H)
     rp = C.receipt_path(out)
     rsp.round29_receipt(str(rp), sha(rp), "helps", H, verdict_sha256=sha(out))
+    doc = json.loads(rp.read_text())                                   # the readout and receipt bind every chunk's artifacts
+    assert len(v["chunks"]) == 12 and v["chunks"][0]["control_results_sha256"] == "c" * 64
+    assert len(doc["outs"]) == 24 and doc["inputs"]["chunks"] == v["chunks"]
 
 
 # ------------------------------------------------------------------------------------------------ review fixes (Sol, build 487a87596)
@@ -2129,3 +2144,64 @@ def test_smoke_lists_are_the_initial_list_or_initial_plus_the_whole_needed_exten
     assert run([p1, p2], need) == (0, True)
     assert run([p1, p2[:1]], need) == (1, False)                       # a partial extension
     assert run([p1, p2 + [p1[0]]], need) == (1, False)                 # a pair in two list files
+
+
+def test_stage_b_chunk_provenance_binds_list_receipt_control_and_inputs(monkeypatch, tmp_path):
+    """Must-fix 6: a chunk counts only with its committed list's bytes, a chunk-control receipt bound to the very
+    control results it was derived from, and both jobs' manifests carrying the readout's schedule / sizing / approval
+    and their real admission digest; an empty list needs its own list file and receipt and no treatment job."""
+    import round29_check as C
+    H, start = "a" * 40, 980000
+    monkeypatch.setattr(C, "resolve", lambda p: Path(p))
+    monkeypatch.setattr(C, "rel", lambda p: str(p))
+    monkeypatch.setattr(C, "out_platform", lambda o: "mac")
+    monkeypatch.setattr(C, "pair_gates", lambda *a, **k: None)
+    keys = [(k, d) for k in C.COPIES for d in range(start, start + 50)]
+    elig = {"row": {"blinds": 12}, "blinds": _blinds(4, "bl_house")}
+    plain = {"row": {"blinds": 1}, "blinds": []}
+    world = {"ctrl": {x: elig if x == (1, start) else plain for x in keys}, "treat": {(1, start): elig}}
+
+    def arm_checks(outs, arm, want, head, route, gates, inputs=None, platform=None):
+        gates["pins"] += C.manifest_failures(outs, head, route, {**(inputs or {}), "h2_check": "0"})
+        src = world["ctrl"] if arm == C.CTRL else world["treat"]
+        return {x: src[x] for x in want if x in src}
+    monkeypatch.setattr(C, "arm_checks", arm_checks)
+    INP = C.b_inputs("5" * 64, "6" * 64, None)
+
+    def out(name, arm, lists, sha_res, list_sha="", receipt_sha="", **over):
+        m = {"round29": "B", "arms": [arm], "agents": list(AGENTS3), "git": H, "scorer_overrides": [], "deps": {},
+             "identities": {}, "deals": {"lists": lists, "file_sha256": list_sha},
+             "inputs": {**INP, "list_sha256": list_sha, "receipt_sha256": receipt_sha, "h2_check": "0"}}
+        m["admission_sha256"] = C.admission_sha256(m)
+        for k, v in over.items():
+            (m["inputs"] if k in m["inputs"] else m)[k] = v
+        return {"path": name, "sha256": sha_res, "manifest": m, "doc": {"results": []}, "ckpt": []}
+    ctl_lists = {a: list(range(start, start + 50)) for a in AGENTS3}
+
+    def chunk(pairs, control_sha="c" * 64, receipt_ctl="c" * 64, row_receipt_sha=None, t_over=None, treatment=True):
+        lf = tmp_path / f"list{len(list(tmp_path.iterdir()))}.txt"
+        lf.write_text("".join(f"shop13c_s{k}+ov2 {d}\n" for k, d in pairs))
+        lsha = hashlib.sha256(lf.read_bytes()).hexdigest()
+        binds = {"chunk_start": start, "machine": "mac", "wheel_sha256": C.PLATFORM_ENGINES["mac"]["wheel_sha256"],
+                 "list_sha256": lsha, "control_results_sha256": receipt_ctl, **INP}
+        rp = tmp_path / f"receipt{len(list(tmp_path.iterdir()))}.json"
+        rp.write_text(json.dumps({"tool": C.RECEIPT_TOOL, "gate": "chunk-control", "status": "PASS",
+                                  "build_head": H, "binds": binds}))
+        rsha = hashlib.sha256(rp.read_bytes()).hexdigest()
+        outs = {"co": out("co", C.CTRL, ctl_lists, control_sha),
+                "to": out("to", C.TREAT, {S1: [d for _, d in pairs]} if pairs else {}, "d" * 64, lsha, rsha,
+                          **(t_over or {}))}
+        monkeypatch.setattr(C, "read_out", lambda x: outs[x])
+        r = {"start": start, "machine": "mac", "control_out": "co", "treatment_out": "to" if treatment else "-",
+             "list_file": str(lf), "list_sha256": lsha, "receipt": str(rp), "receipt_sha256": row_receipt_sha or rsha}
+        return [f for v in C.check_chunk(r, H, INP, collections.Counter())[2].values() for f in v]
+    assert chunk([(1, start)]) == []
+    assert chunk([(1, start)], control_sha="e" * 64)                   # another control yielding the same list
+    assert chunk([(1, start)], row_receipt_sha="0" * 64)               # a stale receipt hash
+    assert chunk([(1, start)], t_over={"schedule_sha256": "7" * 64})   # a job under an earlier schedule
+    assert chunk([(1, start)], t_over={"admission_sha256": "0" * 64})  # an incorrect admission digest
+    assert chunk([], treatment=False)                                  # the list file is not the rebuilt list
+    world["ctrl"] = {x: plain for x in keys}                           # an empty chunk
+    assert chunk([], treatment=False) == []
+    assert chunk([(1, start)], treatment=False)                        # an unbound list for an empty chunk
+    assert chunk([], treatment=False, receipt_ctl="e" * 64)            # its receipt names another control

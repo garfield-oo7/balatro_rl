@@ -542,6 +542,21 @@ def out_platform(o: dict) -> str | None:
     return c22.engine_platform(o["manifest"].get("engine"))
 
 
+def admission_sha256(m: dict) -> str | None:
+    """The sha256 of the admission rust_shop_panel.round29_precheck derives for this manifest's route, single arm and
+    lists (or the panel's range over its agents); None when the manifest cannot carry one."""
+    deals, arms = m.get("deals") or {}, m.get("arms") or []
+    if len(arms) != 1 or not m.get("round29"):
+        return None
+    try:
+        per = deals["lists"] if isinstance(deals.get("lists"), dict) else \
+            {a: list(range(int(deals["offset"]), int(deals["offset"]) + int(deals["n"]))) for a in m.get("agents") or []}
+        doc = rsp.round29_admission_doc(m["round29"], arms[0], per)
+    except (KeyError, TypeError, ValueError):
+        return None
+    return hashlib.sha256(json.dumps(doc, sort_keys=True).encode()).hexdigest()
+
+
 def manifest_failures(outs: list[dict], head: str, route: str, inputs: dict | None = None) -> list[str]:
     """The strict Round 29 manifest: build head, route, admission hash, no scorer override, a platform wheel, one
     dependency set, the identities the games', and (when given) the input hashes the route was launched under."""
@@ -552,8 +567,9 @@ def manifest_failures(outs: list[dict], head: str, route: str, inputs: dict | No
             bad.append(f"{lab}: manifest git {m.get('git')} is not the build head {head}")
         if m.get("round29") != route or "round27" in m or "round28" in m:
             bad.append(f"{lab}: manifest route {m.get('round29')!r}, expected {route!r} (no other round's tag)")
-        if not m.get("admission_sha256"):
-            bad.append(f"{lab}: no admission hash in the manifest")
+        if m.get("admission_sha256") != admission_sha256(m):
+            bad.append(f"{lab}: manifest admission_sha256 {str(m.get('admission_sha256'))[:16]} is not the admission "
+                       f"its route, arm and deals give")
         if m.get("scorer_overrides") != []:
             bad.append(f"{lab}: scorer overrides {m.get('scorer_overrides')}")
         if out_platform(o) is None:
@@ -1210,10 +1226,23 @@ def cmd_stage_a(a) -> int:
     return 0 if status == PASS else 1
 
 
-def chunk_control(cout: dict, start: int, machine: str, head: str, sizing_sha: str, gates: dict) -> dict:
+def b_inputs(sizing_sha: str, schedule_sha: str, approval_sha: str | None) -> dict:
+    """The Stage B input hashes every job's manifest must carry (the sizing record, the approved schedule, and the
+    council's approval of N above 1,800, else none)."""
+    return {"sizing_sha256": sizing_sha, "schedule_sha256": schedule_sha, "approval_sha256": approval_sha or ""}
+
+
+def chunk_control(cout: dict, start: int, machine: str, head: str, inputs: dict, gates: dict) -> dict:
     deals = range(start, start + CHUNK)
-    return arm_checks([cout], CTRL, {(k, d) for k in COPIES for d in deals}, head, "B", gates,
-                      {"sizing_sha256": sizing_sha}, machine)
+    want = {(k, d) for k in COPIES for d in deals}
+    lists = (cout["manifest"].get("deals") or {}).get("lists") or {}
+    try:
+        got = {(copy_of(ag), int(d)) for ag, v in lists.items() for d in v}
+    except Refused as e:
+        got = set()
+        gates["complete"].append(str(e))
+    gates["complete"] += set_failures("the control manifest's list vs the whole chunk", want, got)
+    return arm_checks([cout], CTRL, want, head, "B", gates, inputs, machine)
 
 
 def chunk_start(start: int, n: int) -> None:
@@ -1228,7 +1257,8 @@ def cmd_lists_b(a) -> int:
     no_receipt_yet(a.out)
     co = read_out(a.control)
     gates = new_gates()
-    ctrl = chunk_control(co, a.deals[0], a.machine, a.build_head, a.sizing_sha256, gates)
+    ctrl = chunk_control(co, a.deals[0], a.machine, a.build_head, b_inputs(a.sizing_sha256, a.schedule_sha256,
+                                                                           a.approval_sha256), gates)
     if status_of(gates) != PASS:
         print("\n".join(gate_lines(gates, redact=True) + ["lists-b: INVALID control (no list written)"]))
         return 1
@@ -1242,43 +1272,80 @@ def cmd_lists_b(a) -> int:
     write_receipt("chunk-control", out, a.build_head,
                   {"chunk_start": a.deals[0], "machine": a.machine,
                    "wheel_sha256": PLATFORM_ENGINES[a.machine]["wheel_sha256"], "sizing_sha256": a.sizing_sha256,
+                   "schedule_sha256": a.schedule_sha256, "approval_sha256": a.approval_sha256 or "",
                    "list_sha256": sha, "control_results_sha256": co["sha256"]}, [co], {"sizing": a.sizing_sha256})
     return 0
 
 
-def check_chunk(r: dict, head: str, sizing_sha: str, stats: collections.Counter) -> tuple[dict, dict, dict]:
-    """(control, treatment, gates) of one counted chunk: its control validated, the treatment set rebuilt from it and
-    equal to the treatment out's list and games ('-': none, valid only when the set is empty)."""
+def receipt_failures(r: dict, co: dict, head: str, inputs: dict) -> list[str]:
+    """The chunk-control receipt named in the chunk row: its bytes hash to the logged sha256, a PASS chunk-control
+    receipt at the build head binding this chunk, machine, platform wheel, sizing record, schedule, approval, the
+    committed list's sha256 and this control's results sha256."""
+    try:
+        doc = logged_doc(r["receipt"], r["receipt_sha256"], "chunk-control receipt")
+    except (Refused, OSError, ValueError) as e:
+        return [f"chunk-control receipt {r.get('receipt')}: {e}"]
+    m = r["machine"]
+    want = {"chunk_start": int(r["start"]), "machine": m, "wheel_sha256": (PLATFORM_ENGINES.get(m) or {}).get(
+        "wheel_sha256"), "list_sha256": r["list_sha256"], "control_results_sha256": co["sha256"], **inputs}
+    got = doc.get("binds") or {}
+    bad = sorted(k for k, v in want.items() if got.get(k) != v)
+    if doc.get("tool") != RECEIPT_TOOL or doc.get("gate") != "chunk-control" or doc.get("status") != PASS or \
+            doc.get("build_head") != head or bad:
+        return [f"chunk-control receipt {r['receipt']}: not a PASS chunk-control receipt at {head} binding this chunk "
+                f"(differs in {bad})"]
+    return []
+
+
+def check_chunk(r: dict, head: str, inputs: dict, stats: collections.Counter) -> tuple[dict, dict, dict, list[dict]]:
+    """(control, treatment, gates, outs) of one counted chunk: its control validated with the Stage B inputs
+    (`b_inputs`); the treatment set rebuilt from it and equal to the committed list file's bytes (the logged
+    sha256) and parse; the chunk-control receipt bound to this control's results, chunk, machine, wheel and inputs;
+    then the treatment out's list, receipt and games ('-': none, valid only when the rebuilt list is empty)."""
     g = new_gates()
     start = int(r["start"])
     co = read_out(r["control_out"])
-    c = chunk_control(co, start, r["machine"], head, sizing_sha, g)
+    outs = [co]
+    c = chunk_control(co, start, r["machine"], head, inputs, g)
     want = stage_b_list(c, COPIES, range(start, start + CHUNK)) if not g["complete"] else {k: [] for k in COPIES}
+    try:
+        lst, sha = parse_list(r["list_file"])
+        if sha != r["list_sha256"]:
+            g["complete"].append(f"list file {r['list_file']}: sha256 {sha[:16]} is not the logged {r['list_sha256'][:16]}")
+        elif {k: sorted(v) for k, v in lst.items()} != {k: sorted(v) for k, v in want.items()}:
+            g["complete"].append(f"list file {r['list_file']} is not the list rebuilt from the validated control")
+    except (Refused, OSError, ValueError, KeyError) as e:
+        g["complete"].append(f"list file {r.get('list_file')}: unreadable ({e})")
+    g["pins"] += receipt_failures(r, co, head, inputs)
     if r["treatment_out"] == "-":
         if keyset(want):
             g["complete"].append(f"no treatment out but {len(keyset(want))} pairs to play")
-        return c, {}, g
+        return c, {}, g, outs
+    if not keyset(want):
+        g["complete"].append("a treatment out for an empty list (an empty chunk launches no treatment job)")
     to = read_out(r["treatment_out"])
+    outs.append(to)
     if (to["manifest"].get("deals") or {}).get("file_sha256") != r["list_sha256"]:
-        g["complete"].append("the treatment out played a list other than the schedule's")
+        g["complete"].append("the treatment out played a list other than the chunk's")
     parsed = {copy_of(ag): [int(x) for x in v] for ag, v in ((to["manifest"].get("deals") or {}).get("lists") or {}).items()}
     g["complete"] += set_failures("treatment manifest's list vs the rebuilt set", keyset(want), keyset(parsed))
-    t = arm_checks([to], TREAT, keyset(want), head, "B", g, {"sizing_sha256": sizing_sha, "list_sha256": r["list_sha256"]},
-                   r["machine"])
+    t = arm_checks([to], TREAT, keyset(want), head, "B", g, {**inputs, "list_sha256": r["list_sha256"],
+                                                            "receipt_sha256": r["receipt_sha256"]}, r["machine"])
     if canonical(to["manifest"].get("deps")) != canonical(co["manifest"].get("deps")):
         g["pins"].append("control and treatment dependency sets differ")
     pair_gates(g, c, t, keyset(want) & set(t), False, stats)
-    return c, t, g
+    return c, t, g, outs
 
 
 def cmd_chunk(a) -> int:
     """One finished Stage B chunk, validity only: gates and counts, failing games as (copy, deal)."""
     chunk_start(*a.deals)
     passed_sizing(a.sizing, a.sizing_sha256, a.build_head)
-    lst = "-" if a.treatment == "-" else (read_out(a.treatment)["manifest"].get("deals") or {}).get("file_sha256")
     r = {"start": a.deals[0], "machine": a.machine, "control_out": a.control, "treatment_out": a.treatment,
-         "list_sha256": lst}
-    c, t, g = check_chunk(r, a.build_head, a.sizing_sha256, collections.Counter())
+         "list_file": a.list, "list_sha256": sha256_file(resolve(a.list)), "receipt": a.receipt,
+         "receipt_sha256": a.receipt_sha256}
+    c, t, g, _ = check_chunk(r, a.build_head, b_inputs(a.sizing_sha256, a.schedule_sha256, a.approval_sha256),
+                             collections.Counter())
     st = status_of(g)
     print("\n".join(gate_lines(g, redact=True) + [f"chunk {a.deals[0]}: control games {len(c)}, treatment games "
                                                   f"{len(t)}; {st}"]))
@@ -1287,7 +1354,8 @@ def cmd_chunk(a) -> int:
 
 def read_chunks(path) -> list[dict]:
     rows = list(csv.DictReader(open(resolve(path)), delimiter="\t"))
-    cols = ("chunk", "start", "machine", "control_out", "treatment_out", "list_sha256", "status")
+    cols = ("chunk", "start", "machine", "control_out", "treatment_out", "list_file", "list_sha256", "receipt",
+            "receipt_sha256", "status")
     if not rows or any(c not in rows[0] for c in cols):
         raise Refused(f"{path}: columns {cols} needed")
     if bad := [r["status"] for r in rows if r["status"] not in (*COUNTED, *NOT_COUNTED)]:
@@ -1316,18 +1384,25 @@ def cmd_stage_b(a) -> int:
     tiles = [d for r in rows for d in range(int(r["start"]), int(r["start"]) + CHUNK)]
     if tiles != list(deals):
         gates["complete"].append(f"counted chunks tile {len(tiles)} deals, not {deals.start}+{n} once each")
-    ctrl, treat = {}, {}
+    ctrl, treat, outs, bound = {}, {}, [], []
+    inputs = b_inputs(a.sizing_sha256, a.schedule_sha256, a.approval_sha256 if n > N_AUTO else None)
     for r in rows:
         if sched.get(int(r["start"])) != r["machine"]:
             gates["pins"].append(f"chunk {r['chunk']}: ran on {r['machine']}, scheduled on {sched.get(int(r['start']))}")
-        c, t, g = check_chunk(r, a.build_head, a.sizing_sha256, stats)
+        c, t, g, o = check_chunk(r, a.build_head, inputs, stats)
         for x in GATES:
             gates[x] += [f"chunk {r['chunk']}: {m}" for m in g[x]]
         ctrl.update(c)
         treat.update(t)
+        outs += o
+        bound.append({"chunk": r["chunk"], "start": int(r["start"]), "machine": r["machine"],
+                      "control_results_sha256": o[0]["sha256"],
+                      "treatment_results_sha256": o[1]["sha256"] if len(o) > 1 else "",
+                      "list_sha256": r["list_sha256"], "receipt_sha256": r["receipt_sha256"]})
     status = status_of(gates)
     R = {"tool": VERDICT_TOOL, "status": status, "build_head": a.build_head, "gates": {g: not v for g, v in gates.items()},
-         "gate_failures": gates, "pair_stats": dict(stats), "N": n, "sizing_sha256": a.sizing_sha256}
+         "gate_failures": gates, "pair_stats": dict(stats), "N": n, "sizing_sha256": a.sizing_sha256,
+         "inputs": {**inputs, "chunks_tsv_sha256": sha256_file(resolve(a.chunks))}, "chunks": bound}
     lines = gate_lines(gates)
     if status == PASS:
         M = measures(ctrl, treat, COPIES, list(deals))
@@ -1349,8 +1424,8 @@ def cmd_stage_b(a) -> int:
     p = write_doc(a.out, R)
     print("\n".join(lines + [f"stage-b -> {rel(p)} sha256 {sha256_file(p)}"]))
     if R["verdict"] == HELPS:
-        write_receipt("helps", a.out, a.build_head, {"verdict_sha256": sha256_file(p)}, [],
-                      {"sizing": a.sizing_sha256, "schedule": a.schedule_sha256})
+        write_receipt("helps", a.out, a.build_head, {"verdict_sha256": sha256_file(p)}, outs,
+                      {**R["inputs"], "chunks": bound})
     return 0 if status == PASS else 1
 
 
@@ -1411,8 +1486,12 @@ def main(argv: list[str] | None = None) -> int:
     x.add_argument("--archive", default=str(ARCHIVE))
     for name in ("lists-b", "chunk"):
         x = sub.add_parser(name)
-        for f in ("--control", "--sizing", "--sizing-sha256", "--build-head"):
+        for f in ("--control", "--sizing", "--sizing-sha256", "--schedule-sha256", "--build-head"):
             x.add_argument(f, required=True)
+        x.add_argument("--approval-sha256", default=None)
+        if name == "chunk":
+            for f in ("--list", "--receipt", "--receipt-sha256"):
+                x.add_argument(f, required=True)
         x.add_argument("--deals", nargs=2, type=int, required=True, metavar=("START", "N"))
         x.add_argument("--machine", **mach)
         x.add_argument("--out" if name == "lists-b" else "--treatment", required=True)

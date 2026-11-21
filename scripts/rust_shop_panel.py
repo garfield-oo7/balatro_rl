@@ -1240,6 +1240,12 @@ def round29_hand_step_failures(lab: str, game: dict) -> list[str]:
     return bad
 
 
+def round29_admission_doc(route: str, arm: str, per: dict) -> dict:
+    """The verified admission a Round 29 precheck passes to the workers (its sha256 is the manifest's
+    admission_sha256; round29_check recomputes it from the manifest's own lists or range)."""
+    return {"route": route, "pairs": {arm: {a: [int(x) for x in v] for a, v in per.items() if v}}}
+
+
 def round29_doc(path: str | None, sha: str | None, what: str) -> dict:
     """A committed Round 29 JSON record whose bytes hash to the logged sha256 (else SystemExit)."""
     import hashlib
@@ -1411,6 +1417,7 @@ def round29_precheck(args) -> dict[str, list[int]] | None:
         else:                                          # the treatment: the chunk's passed control receipt
             receipt("chunk-control", need=("control_results_sha256",), chunk_start=start, machine=round28_machine(),
                     wheel_sha256=engine_provenance()["wheel_sha256"], sizing_sha256=args.round29_sizing_sha256,
+                    schedule_sha256=args.round29_schedule_sha256, approval_sha256=args.round29_approval_sha256 or "",
                     list_sha256=args.list_sha256)
     elif route == "panel":
         v = round29_doc(args.round29_verdict, args.round29_verdict_sha256, "LHF on the panel (the Stage B readout)")
@@ -1422,7 +1429,7 @@ def round29_precheck(args) -> dict[str, list[int]] | None:
     if round29_h2() != (route in ROUND29_H2_ROUTES):
         raise SystemExit(f"Round 29: the live H2 debug check ({ROUND29_H2_ENV}=1) runs in the smoke and only there "
                          f"(route {route}, check {'on' if round29_h2() else 'off'})")
-    adm = {"route": route, "pairs": {arm: {a: [int(x) for x in v] for a, v in per.items() if v}}}
+    adm = round29_admission_doc(route, arm, per)
     os.environ[rss.ROUND29_ADMISSION_ENV] = json.dumps(adm, sort_keys=True)
     return lists
 
