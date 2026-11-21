@@ -219,3 +219,154 @@ def test_stand_in_scores_as_the_real_card_with_its_key():
             return [int(sc.total(t)) for t in combos]
     assert totals(real) == totals(standins)
     assert len(set(totals(real))) > 10
+
+
+# ------------------------------------------------------------------------------------------------ the tracker (H3-H5)
+def step_exact(r, t: int, targets=None, entity=None):
+    """Step the action of type `t` with exactly these card targets (and entity), legal under the mask."""
+    import shop09_support as S
+    return r.step_type(t, lambda e: (targets is None or e[2] == list(targets)) and (entity is None or e[1] == entity))
+
+
+def drive(r, tr, t: int, targets=None, entity=None):
+    """One live step under the tracker, as the play loop drives it: observe the state, `before` the action, step."""
+    d = snapshot(r)
+    tr.observe(d)
+    tr.before(d, t, targets)
+    step_exact(r, t, targets, entity)
+    d2 = snapshot(r)
+    tr.observe(d2)
+    return d2
+
+
+def ids(cards) -> list[int]:
+    return [int(c["sort_id"]) for c in cards]
+
+
+def test_h3_memory_after_face_down_and_face_up_discards_reveal_and_removal():
+    """The House: discarding face-down cards records their opaque ids (M), a face-up discard and a revealed play do
+    not; Pi = draw pile + face-down hand + M; after both face-down discards remove every hidden hand card, the F
+    decision is valid with no hidden hand slot and M non-empty (the hidden path); an M id leaving the pile drops."""
+    import shop09_support as S
+    r = route_state("bl_house")
+    tr = L.Tracker()
+    d0 = snapshot(r)
+    tr.observe(d0)
+    assert tr.token is not None and tr.m == [] and tr.guard_mark and tr.guard_order
+    down0 = ids(d0["areas"]["hand"])
+    d1 = drive(r, tr, S.DISCARD, [0, 1, 2, 3, 4])
+    assert tr.m == down0[:5] and all(i in ids(d1["areas"]["discard"]) for i in tr.m)
+    hand = d1["areas"]["hand"]
+    assert [c["facing"] for c in hand].count("back") == 3           # The House: later draws are face up
+    pub = L.project(d1, tr.live_m(), tr.guard_mark, tr.guard_order, None)
+    assert pub["m_size"] == 5 and pub["n_face_down"] == 3 and len(pub["pool"]) == len(d1["areas"]["deck"]) + 8
+    up = [i for i, c in enumerate(hand) if c["facing"] == "front"]
+    d2 = drive(r, tr, S.DISCARD, [up[0]])                              # a face-up discard: M unchanged
+    assert tr.m == down0[:5]
+    pub2 = L.project(d2, tr.live_m(), True, True, None)
+    assert pub2["m_size"] == 5 and len(pub2["known"]) == 1
+    down = [i for i, c in enumerate(d2["areas"]["hand"]) if c["facing"] == "back"]
+    d3 = drive(r, tr, S.DISCARD, down)                                  # the last face-down hand cards
+    assert len(tr.m) == 8
+    pub3 = L.project(d3, tr.live_m(), True, True, None)
+    assert pub3["n_face_down"] == 0 and pub3["m_size"] == 8           # anonymous discards only: the hidden path
+    d4 = drive(r, tr, S.PLAY, [0])                                      # a revealed play goes to known out-of-draw
+    pub4 = L.project(d4, tr.live_m(), True, True, None)
+    assert pub4["m_size"] == 8 and len(pub4["known"]) == len(d4["areas"]["discard"]) - 8
+    d5 = copy.deepcopy(d4)                                              # an M card removed from the pile
+    d5["areas"]["discard"] = [c for c in d5["areas"]["discard"] if int(c["sort_id"]) != tr.m[0]]
+    tr.observe(d5)
+    assert len(tr.m) == 7
+
+
+def test_h3_disable_and_new_blind_reset_memory():
+    import shop09_support as S
+    r = route_state("bl_house")
+    tr = L.Tracker()
+    drive(r, tr, S.DISCARD, [0, 1])
+    assert len(tr.m) == 2
+    d = copy.deepcopy(snapshot(r))
+    d["blind"]["disabled"] = True                                       # Chicot / Luchador: Pi = draw pile, M ignored
+    for c in d["areas"]["hand"]:
+        c["facing"] = "front"
+    tr.observe(d)
+    assert tr.live_m() == [] and tr.disabled
+    pub = L.project(d, [999999], True, True, None)                      # M is ignored when disabled
+    assert pub["m_size"] == 0 and len(pub["pool"]) == len(d["areas"]["deck"]) and pub["disabled"]
+    d2 = copy.deepcopy(snapshot(r))
+    d2["game"]["round"] = int(d2["game"]["round"]) + 3                  # another blind: everything resets
+    tr.observe(d2)
+    assert tr.m == [] and not tr.disabled and tr.guard_mark and tr.guard_order
+    d3 = copy.deepcopy(d2)
+    d3["blind"]["key"] = "bl_club"                                      # out of scope: idle
+    tr.observe(d3)
+    assert tr.token is None and tr.m == []
+
+
+def test_h3_h4_consumable_on_a_hidden_card_and_cryptid_copy_drop_both_guards():
+    """3.2 consumable cases: Strength on a face-down card keeps it hidden and unsorted (its new key joins Pi in place of
+    the old one, a loss of the vanilla reveal link) and drops both guards; Cryptid's copies of a face-down card arrive
+    face up (visible, outside Pi), Pi unchanged."""
+    for spec in ("c_strength", "c_cryptid"):
+        r = route_state("bl_house")
+        r.game._g.apply_setup(json.dumps({"op": "add", "key": spec}))  # noqa: SLF001
+        r.inject(json.dumps(r.snap()))
+        tr = L.Tracker()
+        d0 = snapshot(r)
+        tr.observe(d0)
+        assert tr.guard_mark and tr.guard_order
+        pool0 = L.project(d0, [], True, True, None)["pool"]
+        d1 = drive(r, tr, L.USE_CONSUMABLE, [0], 0)
+        assert not tr.guard_mark and not tr.guard_order and tr.consumable
+        pub = L.project(d1, tr.live_m(), tr.guard_mark, tr.guard_order, None)
+        hand = d1["areas"]["hand"]
+        assert pub["mark"] is False and pub["guard_order"] is False and len(pub["pool"]) == len(pool0)
+        if spec == "c_strength":
+            c = hand[0]
+            assert int(c["sort_id"]) == ids(d0["areas"]["hand"])[0] and c["facing"] == "back"
+            assert L.public_key(c) != L.public_key(d0["areas"]["hand"][0]) and L.public_key(c) in pub["pool"]
+        else:
+            new = [c for c in hand if int(c["sort_id"]) not in ids(d0["areas"]["hand"])]
+            assert len(new) == 2 and all(c["facing"] == "front" for c in new) and pub["pool"] == pool0
+
+
+def test_h4_pareidolia_held_or_sold_drops_only_the_mark_guard():
+    tr = L.Tracker()
+    r = route_state("bl_mark")
+    d = snapshot(r)
+    tr.observe(d)
+    assert tr.guard_mark and tr.guard_order
+    pub = L.project(d, [], tr.guard_mark, tr.guard_order, None)
+    assert pub["mark"] is True
+    d2 = copy.deepcopy(d)
+    d2["areas"]["jokers"] = [{**copy.deepcopy(d2["areas"]["jokers"][0] if d2["areas"]["jokers"] else
+                                               {"sort_id": 9999, "ability": {}}), "center": "j_pareidolia"}]
+    tr.observe(d2)                                    # held at any time in the blind
+    tr.observe(d)                                     # then sold (or an Invisible Joker copy gone): stays dropped
+    assert not tr.guard_mark and tr.guard_order
+    pub = L.project(d, [], tr.guard_mark, tr.guard_order, None)
+    assert pub["mark"] is False and pub["guard_order"] is True
+
+
+def test_h5_dna_play_drops_only_the_order_guard_and_unsorted_face_up_cards_drop_it():
+    tr = L.Tracker()
+    r = route_state("bl_wheel")
+    d = snapshot(r)
+    tr.observe(d)
+    d2 = copy.deepcopy(d)
+    d2["areas"]["jokers"] = [{"sort_id": 9998, "center": "j_dna", "ability": {}}]
+    tr.before(d2, L.PLAY, [0])                        # a PlayHand with DNA in the pre-action jokers
+    assert not tr.guard_order and tr.guard_mark
+    tr2 = L.Tracker()
+    tr2.observe(d)
+    d3 = copy.deepcopy(d)                             # an unsorted DNA insertion with zero sorting draws
+    up = [i for i, c in enumerate(d3["areas"]["hand"]) if c["facing"] == "front"]
+    h = d3["areas"]["hand"]
+    h[up[0]], h[up[-1]] = h[up[-1]], h[up[0]]
+    tr2.observe(d3)
+    assert not tr2.guard_order and tr2.guard_mark
+    tr3 = L.Tracker()
+    d4 = copy.deepcopy(d)
+    d4["game"]["hand_sort"] = "suit desc"
+    tr3.observe(d4)
+    assert not tr3.guard_order and tr3.guard_mark
