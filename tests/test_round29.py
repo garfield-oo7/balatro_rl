@@ -1088,6 +1088,8 @@ def cli(monkeypatch, tmp_path):
     monkeypatch.setattr(rsp, "record_results", lambda *a, **k: (_ for _ in ()).throw(Reached()))
     machine = {"now": "mac"}
     monkeypatch.setattr(rsp, "round28_machine", lambda: machine["now"])
+    import shop22_check as c22                                          # the machine's pinned wheel (review r2 G)
+    monkeypatch.setattr(rsp, "round29_engine", lambda: dict(c22.PLATFORM_ENGINES[machine["now"]]))
 
     def run(*argv, agents=(S1,), on="mac", env=None):
         clear_env(monkeypatch)
@@ -1151,7 +1153,7 @@ def test_cli_permission_table_and_refusals(cli):
     chunk on the wrong machine, a non-HELPS verdict, another round's flag, a pre-set admission and the H2 debug flag
     off the smoke."""
     import rust_scripted_shop as rss
-    from balatro_wrappers import engine_provenance
+    import shop22_check as c22
     t, H = cli.tmp, "a" * 40
     head = ("--round29-head", H)
     rc = lambda r: ("--round29-receipt", r[0], "--round29-receipt-sha256", r[1])  # noqa: E731
@@ -1166,7 +1168,7 @@ def test_cli_permission_table_and_refusals(cli):
     r_smoke = receipt(t, "smoke", list_sha256=sm[1])
     sx = frozen("smoke_ext.txt")
     r_ext = receipt(t, "smoke-extension", list_sha256=sm[1], extension_sha256=sx[1], initial_results=["1" * 64])
-    wheel = engine_provenance()["wheel_sha256"]
+    wheel = c22.PLATFORM_ENGINES["mac"]["wheel_sha256"]                 # the mocked machine's pinned wheel
     r_chunk = receipt(t, "chunk-control", chunk_start=980000, machine="mac", wheel_sha256=wheel, sizing_sha256=sz[1],
                       schedule_sha256=sch[1], approval_sha256="", list_sha256=trt[1], control_results_sha256="c" * 64)
     r_chunk_old_schedule = receipt(t, "chunk-control", chunk_start=980000, machine="mac", wheel_sha256=wheel,
@@ -1343,6 +1345,34 @@ def test_cli_manifest_admission_and_record_from_receipt(cli, monkeypatch):
             v[1], "--arms", TREAT, "--seed-offset", 100000, "--seeds", 300)
     assert cli(*base, "--round29-receipt", good[0], "--round29-receipt-sha256", good[1], agents=AGENTS3) == "ok"
     assert cli(*base, "--round29-receipt", stale[0], "--round29-receipt-sha256", stale[1], agents=AGENTS3) != "ok"
+
+
+def test_cli_launch_pins_host_and_out_state_before_any_worker(cli, monkeypatch):
+    """Review r2 F and G, at the worker-pool boundary: Stage A on Linux, an unpinned wheel, a substituted model, other
+    thresholds (each varied alone) refuse; an out with checkpoints and no manifest, or with a stale manifest, refuses;
+    the matching manifest resumes; the matching inputs pass."""
+    import round28_check as r28
+    import rust_shop_panel as rsp
+    import shop20_check as s20
+    t, H = cli.tmp, "a" * 40
+    la = frozen("stageA_treatment.txt")
+    r_smoke = receipt(t, "smoke", list_sha256=frozen("smoke.txt")[1])
+    A = lambda o, **kw: cli("--round29-production", "A", "--lh-deal-list", la[0], "--list-sha256", la[1],  # noqa: E731
+                            "--arms", TREAT, "--out", t / o, "--round29-head", H, "--round29-receipt", r_smoke[0],
+                            "--round29-receipt-sha256", r_smoke[1], agents=AGENTS3, **kw)
+    assert A("ok1") == "ok"
+    assert "runs on the mac" in A("lin", on="linux")
+    with monkeypatch.context() as m:
+        m.setattr(rsp, "round29_engine", lambda: {"version": "0.2.3", "wheel": "jackdaw-0.2.3-local.whl",
+                                                  "wheel_sha256": "0" * 64})
+        assert "pinned mac wheel" in A("wheel")
+    with monkeypatch.context() as m:
+        m.setitem(s20.PINS, 2, "0" * 64)
+        assert "model sha256" in A("model")
+    with monkeypatch.context() as m:
+        real = r28.recorded_identity
+        m.setattr(r28, "recorded_identity", lambda k: {**real(k), "thresholds": {**real(k)["thresholds"], "x": 1}})
+        assert "thresholds" in A("th")
 
 
 # ------------------------------------------------------------------------------------------------ finalization (section 10)

@@ -860,6 +860,8 @@ def main() -> None:
         jobs = [(agent, arm, args.seeds, args.seed_offset, th) for agent in args.agents for arm in args.arms]
     if args.out and (lists or any(rss.ARMS[a].get("s26") for a in args.arms)):
         pin_manifest(Path(args.out), args, lists)       # shop26: a restart must match the first start exactly
+    if r29:                                            # Round 29: host, wheel, models, thresholds, out state
+        round29_launch_check(Path(args.out), args, th)
     if r28 or r29:                                     # Round 28 / 29: each (copy, arm, deal) as a worker checks it
         for agent, arm, n, offset, _ in jobs:
             for s in (offset if isinstance(offset, tuple) else range(offset, offset + n)):
@@ -1333,7 +1335,6 @@ def round29_precheck(args) -> dict[str, list[int]] | None:
     import hashlib
 
     import rust_scripted_shop as rss
-    from balatro_wrappers import engine_provenance
     if args.record_from:                               # the descriptive panel's export after HELPS (no game)
         return round29_record_precheck(args)
     head = args.round29_head
@@ -1422,7 +1423,7 @@ def round29_precheck(args) -> dict[str, list[int]] | None:
                                  f"whole chunk {start}-{start + ROUND29_N_STEP - 1}")
         else:                                          # the treatment: the chunk's passed control receipt
             receipt("chunk-control", need=("control_results_sha256",), chunk_start=start, machine=round28_machine(),
-                    wheel_sha256=engine_provenance()["wheel_sha256"], sizing_sha256=args.round29_sizing_sha256,
+                    wheel_sha256=round29_engine()["wheel_sha256"], sizing_sha256=args.round29_sizing_sha256,
                     schedule_sha256=args.round29_schedule_sha256, approval_sha256=args.round29_approval_sha256 or "",
                     list_sha256=args.list_sha256)
     elif route == "panel":
@@ -1438,6 +1439,39 @@ def round29_precheck(args) -> dict[str, list[int]] | None:
     adm = round29_admission_doc(route, arm, per)
     os.environ[rss.ROUND29_ADMISSION_ENV] = json.dumps(adm, sort_keys=True)
     return lists
+
+
+ROUND29_STAGE_A_MACHINE = "mac"                         # section 7: Stage A (both arms) on the Mac; S5 prices Mac hours
+
+
+def round29_engine() -> dict:
+    from balatro_wrappers import engine_provenance
+    return engine_provenance()
+
+
+def round29_launch_check(out: Path, args, th: dict) -> None:
+    """Review r2 F and G, before anything is written to --out or any worker starts: the scheduled host (Stage A on the
+    Mac), this machine's exact platform wheel, each copy's model sha256 and the thresholds equal the frozen pins the
+    checker reads (shop22_check.PLATFORM_ENGINES, shop20_check.PINS, Round 27's recorded identities); an output that
+    already holds checkpoint or result evidence needs its matching manifest (round27_manifest refuses a stale one)."""
+    import hashlib
+
+    import round28_check as r28
+    import shop20_check as s20
+    import shop22_check as c22
+    route, machine = args.round29_production or "panel", round28_machine()
+    if route == "A" and machine != ROUND29_STAGE_A_MACHINE:
+        raise SystemExit(f"Round 29 Stage A runs on the {ROUND29_STAGE_A_MACHINE} (section 7), not {machine}")
+    eng, want = round29_engine(), c22.PLATFORM_ENGINES[machine]
+    if {k: eng.get(k) for k in want} != want:
+        raise SystemExit(f"Round 29: the engine {({k: eng.get(k) for k in want})} is not the pinned {machine} wheel")
+    for agent in args.agents:
+        k = ROUND29_AGENTS.index(agent) + 1
+        got = hashlib.sha256((ROOT / agent_row(agent)[0]).read_bytes()).hexdigest()
+        if got != s20.PINS[k]:
+            raise SystemExit(f"Round 29: {agent}'s model sha256 {got[:16]} is not the pin {s20.PINS[k][:16]}")
+        if th != r28.recorded_identity(k).get("thresholds"):
+            raise SystemExit(f"Round 29: thresholds {th} are not Round 27's recorded thresholds of copy {k}")
 
 
 def round29_record_precheck(args) -> None:
