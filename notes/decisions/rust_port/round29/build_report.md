@@ -52,9 +52,17 @@ $PY -m pytest -q -rs tests/test_shop09_lh.py tests/test_shop20_arms.py tests/tes
 rerun: **65 passed** (7 min 32 s). Skips as before: `test_round28.py:1410` x2 (B1, smoke 2 only), `test_shop07_lh.py:332` (no
 shop04c_s1 model on Linux). Whole games only on the spent deals 963001 and 963014.
 
+**A real game with the live H2 check on** (a scratch test outside the suite, 963014 played in-process by the LHF arm,
+copy s1, `LHF_H2_CHECK=1`, 209 s): 10 F decisions (9 hidden, 1 plain), every row's `h2_boards` equal to its `seeds`
+(8 to 6,065), and `honesty_failures(..., h2=True)`, `h2_failures`, `f_log_failures` and `hand_step_failures` all
+empty. Only Scorer builds took seeds on these boards (`Board` also takes one, but no F path built one). 963014 has no
+hand events, so the hand-step gate is fixture-tested only on real data so far. The live check serialises every card
+of every board twice, so smoke seconds per decision include it; Scorer builds (`seeds`) are the clean repricing
+measure.
+
 Baseline integrity: `git diff 13d428923 -- scripts/lookahead_hand_rule.py scripts/rust_baselines.py` plus the 12
 `V2_SOURCES` files and `native/` is empty (0 bytes) at the head; the digests stay pinned by
-`test_arm_identity_and_digests` (passed); the hooks stay inert for the other arms (`test_hooks_are_inert_for_every_other_arm`,
+`test_arm_identity_block_and_baseline_digests` (passed); the hooks stay inert for the other arms (`test_hooks_are_inert_for_every_other_arm`,
 `test_lhf_rule_is_never_imported_for_the_control`, passed). The `lhf` block's `module_sha256` is now
 cd0667f7ec6be266... (`lhf_rule.py` changed in fixes 1, 2 and 4).
 
@@ -75,10 +83,11 @@ cites) and the vanilla Lua from the owner's `Balatro.exe` (sha256 0d75fe16...).
 | `sim.pending_deck_bottom` | snapshot import only | must be empty (unchanged) |
 | `sim` other (`next_sort_id`, `last_score`, `hand_last_poll_size`, shop and tag flags) | the allocation counter (plan 3.6), public results | kept |
 | `blind`, `hands`, `round_resets`, `game`, `tags`, `sets`, `consumeable_usage`, `starting_params`, `modifiers` | public state or run rules; none reads a hidden card | kept |
-| non-playing areas (`jokers`, `consumables`, shop areas, `pack_cards`) | held or shown items | kept |
+| non-playing areas (`jokers`, `consumables`, shop areas, `pack_cards`) | held or shown items. No card ability field holds a playing card's id or identity (`card.rs:576-621` `Ability`: numeric counters, `extra`, the To Do hand, tallies, flags; the only joker writes keyed by name are `chips`, `h_size`, `dollars`). Counters that grow on face-down discards (Castle's chips, Hit the Road's xmult) are the values the joker's tooltip shows | kept |
 
-Public source kept and tested: The Idol's and Ancient Joker's targets while that joker is held
-(`test_held_idol_and_ancient_targets_stay_public_and_scored`). The H1 pairs (`test_h1_private_round_targets_never_reach_the_boards`)
+Public source kept and tested: The Idol's and Ancient Joker's targets stay in the public inputs while that joker is
+held (`test_held_idol_and_ancient_targets_stay_public_and_scored`; it asserts the public inputs, which every board
+copies, not a scored total). The H1 pairs (`test_h1_private_round_targets_never_reach_the_boards`)
 change only the four targets with none of those jokers held. On both paths they give byte-identical public JSON,
 scorer boards, action, decision row and seed count.
 
@@ -100,6 +109,16 @@ scorer boards, action, decision row and seed count.
 - **Should-fix taken** (small, in files already touched): the precheck and manifest read `LHF_H2_CHECK` through
   `rust_shop_panel.round29_h2` and no longer import `lhf_rule` for the control (identity still imports it for the
   LHF arm only).
+
+### What the smoke operator must do differently
+
+- Launch the smoke with `LHF_H2_CHECK=1` (the route refuses it off; every other route refuses it on).
+- Smoke and Stage A play only the frozen files in `notes/decisions/rust_port/round29/lists/`. Each holds all three
+  copies, so `--agents` names all three.
+- Finalize every smoke out with `finalize_panel.py OUT --list <its list file>` before `round29_check.py smoke`.
+- Stage B: the chunks TSV gains `list_file`, `receipt` and `receipt_sha256`; `lists-b` and `chunk` take
+  `--schedule-sha256` (and `--approval-sha256` above N = 1,800); `chunk` takes `--list`, `--receipt` and
+  `--receipt-sha256`.
 
 ### Should-fix deferred (not done in this round)
 
