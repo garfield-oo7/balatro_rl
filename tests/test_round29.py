@@ -1247,10 +1247,11 @@ def test_whole_lhf_games_against_the_recorded_control(monkeypatch, tmp_path):
     """Two spent test deals played by the LHF arm (copy s1), admitted in-process, against the archived Round 28 smoke
     control (LH2RR78AOa4 s1, the same identity as today's control):
     - 963001 (no F boss): every stream and every row field equal to the control (timing and the lhf_* zeros aside);
-    - 963009 (The House at Ante 4): everything before the first F decision S* equal to the control (lh rows, hands,
-      shops, AO / RR rows, blinds before the House and the House's entry fields), the F rows carry the lhf fields,
-      every F decision passed the live counts check, and each F row's m_size equals an independent count of the
-      face-down cards discarded in that blind so far;
+    - 963014 (The Mark at Ante 4, unchanged; The Fish later, where LHF diverges, with face-down discards in M): the
+      checker's section 5 prefix gate, honesty, accounting and pins pass on the real streams; independently,
+      everything before the first F decision equals the control; every F decision passed the live counts check; each
+      F row's m_size equals an independent count of the face-down cards discarded in that blind so far (and some are
+      non-zero), and each F row's step is a step the wrapper executed;
     - the hand-event step counter: on under the admission, reset per game, equal to the play loop's steps."""
     import rust_scripted_shop as rss
     import rust_shop_panel as rsp
@@ -1261,7 +1262,7 @@ def test_whole_lhf_games_against_the_recorded_control(monkeypatch, tmp_path):
     if not (ROOT / rsp.agent_row(S1)[0]).exists():
         pytest.skip("model absent")
     clear_env(monkeypatch)
-    deals = (963001, 963009)
+    deals = (963001, 963014)
     admit_test_deals(monkeypatch, {TREAT: {S1: list(deals)}})
     seen = {"record_step": [], "end_steps": {}, "fd_before": {}}
     real_step = rsp.HandEventWrapper.step
@@ -1307,30 +1308,38 @@ def test_whole_lhf_games_against_the_recorded_control(monkeypatch, tmp_path):
     assert norm({k: v for k, v in row.items() if k not in lhf_fields}) == norm(crow)
     for k in GAME_STREAMS:
         assert norm(of(res, k, s)) == norm(of(ctl, k, s)), k
-    # 963009: the House at Ante 4
-    s = 963009
+    # 963014: The Mark (unchanged), then The Fish (changed, M non-empty)
+    import round29_check as C
+    s = 963014
     row = next(r for r in res["rows"] if r["seed"] == s)
     f_rows = [r for r in of(res, "lh_log", s) if r.get("lhf") == 1]
-    assert f_rows and {r["blind_key"] for r in f_rows} == {"bl_house"} and row["lhf_decisions"] == len(f_rows)
-    assert row["lhf_live_checks"] == row["lhf_hidden"] + row["lhf_plain"] == len(f_rows)
-    s_star = min(r["step"] for r in f_rows)
+    assert {r["blind_key"] for r in f_rows} == {"bl_mark", "bl_fish"} and row["lhf_decisions"] == len(f_rows)
+    assert row["lhf_live_checks"] == row["lhf_hidden"] + row["lhf_plain"] == len(f_rows) and row["lhf_plain"] >= 1
     for r in f_rows:
         assert r["m_size"] == seen["fd_before"][(s, r["step"])], r
-        assert {"path", "pool_size", "m_size", "n_cand", "guard_mark", "guard_order", "mark", "v_gap",
-                "shortcut"} <= set(r)
-    for k in ("lh_log", "hands", "ao_log", "rr_log", "hand_events"):
-        pre = lambda src: [{kk: v for kk, v in e.items() if kk != "step" or k != "hand_events"}  # noqa: E731
-                           for e in of(src, k, s) if e.get("step", -1) < s_star]
+    assert any(r["m_size"] > 0 for r in f_rows)
+    games = {}
+    for src, arm in ((res, TREAT), (ctl, CTRL)):
+        r0 = next(r for r in src["rows"] if r["seed"] == s)
+        games[arm] = {"row": r0, **{k: of(src, k, s) for k in GAME_STREAMS}, "arm": arm, "file": arm,
+                      "identity": src["identity"]}
+    t, c = games[TREAT], games[CTRL]
+    assert C.eligible(c) and C.first_f(c)["blind_key"] == "bl_mark" and C.s_star(t) > max(
+        r["step"] for r in f_rows if r["blind_key"] == "bl_mark")
+    assert C.prefix_failures("963014", c, t, True) == ([], True)
+    assert C.honesty_failures("t", t) == [] and C.honesty_failures("c", c) == []
+    assert C.game_failures("t", t, 1, s) == [] and C.game_failures("c", c, 1, s) == []
+    assert C.pin_failures({(1, s): t}, lambda f: "linux", lambda f: asdict(rss.THRESHOLDS)) == []
+    first = min(r["step"] for r in f_rows)
+    for k in ("lh_log", "hands", "ao_log", "rr_log"):
+        pre = lambda src: [e for e in of(src, k, s) if e.get("step", -1) < first]  # noqa: E731
         assert norm(pre(res)) == norm(pre(ctl)), k
-    assert not any("lhf" in r for r in of(res, "lh_log", s) if r["step"] < s_star)
-    house = next(b for b in of(res, "blinds", s) if b["blind_key"] == "bl_house")["blind_no"]
-    bl = lambda src: [b for b in of(src, "blinds", s) if b["blind_no"] < house]  # noqa: E731
-    assert norm(bl(res)) == norm(bl(ctl))
-    entry = lambda src: {k: v for k, v in next(b for b in of(src, "blinds", s) if b["blind_no"] == house).items()  # noqa: E731
-                         if k.startswith("entry_") or k in ("blind_key", "target", "ante", "n_jokers_entry")}
-    assert entry(res) == entry(ctl)
-    ev = lambda src: [e for e in of(src, "events", s) if e["ante"] < 4]  # noqa: E731
-    assert ev(res) == ev(ctl)
+    mark = next(b for b in of(res, "blinds", s) if b["blind_key"] == "bl_mark")["blind_no"]
+    bl = lambda src: [b for b in of(src, "blinds", s) if b["blind_no"] <= mark]  # noqa: E731
+    assert norm(bl(res)) == norm(bl(ctl))                              # the unchanged Mark fight is identical
+    g1 = [{"row": {k: v for k, v in next(r for r in src["rows"] if r["seed"] == 963001).items() if k not in lhf_fields},
+           **{k: of(src, k, 963001) for k in GAME_STREAMS}, "identity": src["identity"]} for src in (ctl, res)]
+    assert C.end_to_end_failures("963001", *g1, True) == []          # the checker's end-to-end rule, lhf_* zeros aside
 
 
 def test_hand_event_step_off_by_default_and_counts_every_step():
@@ -1377,3 +1386,359 @@ def test_hand_event_step_off_by_default_and_counts_every_step():
         assert ("step" in e) is on and (not on or e["step"] == 2)
         env.reset(seed=963010)
         assert env.n_steps == 0
+
+
+# ------------------------------------------------------------------------------------------------ the checker (sections 5-8, 11)
+import copy as _copy  # noqa: E402
+import math  # noqa: E402
+
+
+def _blinds(f_ante=4, f_key="bl_house", n=None, lost_at=None):
+    """Blind rows 1..n in the full progression; the Ante f_ante Boss is f_key; the game is lost at blind lost_at."""
+    n = n or 3 * f_ante
+    lost_at = lost_at or n
+    out = []
+    for i in range(1, n + 1):
+        ante, slot = (i - 1) // 3 + 1, ("Small", "Big", "Boss")[(i - 1) % 3]
+        key = {"Small": "bl_small", "Big": "bl_big"}.get(slot, f_key if ante == f_ante else "bl_hook")
+        out.append({"seed": 1, "blind_no": i, "ante": ante, "slot": slot, "blind_index": i, "blind_key": key,
+                    "boss": slot == "Boss", "target": 100 * i, "entry_step": 10 * i, "entry_dollars": i,
+                    "entry_hands_left": 4, "entry_discards_left": 4, "n_jokers_entry": 2, "entry_board": "[]",
+                    "end_step": 10 * i + 9, "outcome": "lost" if i == lost_at else "beaten", "chips": 50 * i})
+    return out
+
+
+def _lh(step, ante, key, changed=0, f=False, **kw):
+    r = {"seed": 1, "step": step, "k": 0, "ante": ante, "blind_key": key, "net_type": 0, "net_targets": "0 1",
+         "lh_type": 0, "lh_targets": "0 1" if not changed else "2 3", "changed": changed, "need": 100, "hands_left": 4,
+         "discards_left": 4, "n_face_down": 0, "n_hand": 8, "seeds": 1, "seconds": 0.01, "best_value": -1.0,
+         "best_score": 10.0}
+    if f:
+        r.update(lhf=1, path="hidden", pool_size=40, m_size=0, n_cand=5, guard_mark=1, guard_order=1, mark=0,
+                 v_gap=0.1, shortcut="", n_face_down=3)
+    r.update(kw)
+    return r
+
+
+def pair_fixture(f_ante=4):
+    """A control game (an F Boss at Ante f_ante, blind 3 x f_ante, lost there) and a treatment copy with two F rows in
+    that Boss: a common play at step B+1 (changed 0) and the divergence S* = B+2 (changed 1), B = the Boss's entry."""
+    import round29_check as C
+    bl = _blinds(f_ante)
+    boss = bl[-1]
+    B = boss["entry_step"]
+    c = {"row": {"seed": 1, "blinds": len(bl) - 1, "won": 0, "steps": B + 9, "lh_decisions": 1, "lh_replaced": 1,
+                 "lh_changed": 0, "lh_face_down": 0, "lh_stepped_aside": 2, "lh_draw_checked": 0, "lh_draw_back": 0,
+                 "lh_draw_front": 0, "seconds": 3.0},
+         "blinds": bl, "lh_log": [_lh(B - 5, f_ante, "bl_big")],
+         "hands": [{"seed": 1, "blind_no": len(bl) - 1, "step": B - 4, "total": 50},
+                   {"seed": 1, "blind_no": len(bl), "step": B + 2, "total": 60},
+                   {"seed": 1, "blind_no": len(bl), "step": B + 3, "total": 70}],
+         "events": [{"seed": 1, "ante": a, "phase": "shop", "action": "BuyCard", "key": f"j_{a}", "rule": ""}
+                    for a in range(1, f_ante + 1)],
+         "hand_events": [{"seed": 1, "ante": f_ante, "boss": False, "action": "UseConsumable", "key": "c_moon"},
+                         {"seed": 1, "ante": f_ante, "boss": True, "action": "UseConsumable", "key": "c_star"},
+                         {"seed": 1, "ante": f_ante, "boss": True, "action": "SellJoker", "key": "j_x"}],
+         "ao_log": [], "rr_log": [], "rr_track": [], "game_end": [], "af_changes": [], "af_sales": [], "offers": [],
+         "arm": C.CTRL, "identity": {"flags": {}}, "file": "c"}
+    t = _copy.deepcopy(c)
+    t["arm"] = C.TREAT
+    t["lh_log"] += [_lh(B + 1, f_ante, f_key, 0, True) for f_key in [boss["blind_key"]]] + \
+        [_lh(B + 2, f_ante, boss["blind_key"], 1, True)]
+    t["row"].update(lh_decisions=3, lh_replaced=3, lh_changed=1, lh_face_down=2, lh_stepped_aside=0,
+                    lhf_decisions=2, lhf_hidden=2, lhf_plain=0, lhf_asides=0, lhf_live_checks=2)
+    return c, t, B
+
+
+def test_checker_divergence_and_prefix_cut():
+    """Section 5 / 11: S* is the first changed F row; a cut after a common play and before the next action keeps the
+    hand score row the common play wrote (post-action step <= S*) and drops what follows; the F rows' changed flags
+    must match their entries; the first F entry must match."""
+    import round29_check as C
+    c, t, B = pair_fixture()
+    assert C.s_star(t) == B + 2 and C.exposed(t) and C.eligible(c) and not C.exposed(c)
+    assert C.prefix_failures("p", c, t, True) == ([], True)
+    t2 = _copy.deepcopy(t)
+    t2["hands"][2]["total"] = 999                      # after the cut: free
+    t2["hands"].append({"seed": 1, "blind_no": 12, "step": B + 5, "total": 1})
+    assert C.prefix_failures("p", c, t2, True)[0] == []
+    t3 = _copy.deepcopy(t)
+    t3["hands"][1]["total"] = 999                      # the common play's row (post-action step S*): in the prefix
+    assert any("hand score rows" in x for x in C.prefix_failures("p", c, t3, True)[0])
+    t4 = _copy.deepcopy(t)
+    t4["lh_log"][-1]["changed"] = 0                    # the flag disagrees with the entries
+    t4["lh_log"][-2]["changed"] = 1
+    assert any("has changed" in x for x in C.prefix_failures("p", c, t4, True)[0])
+    t5 = _copy.deepcopy(t)
+    t5["blinds"][-1]["entry_dollars"] = 99             # the divergence (and first F) blind's entry differs
+    bad = C.prefix_failures("p", c, t5, True)[0]
+    assert any("first F fight's entry" in x for x in bad) and any("entry fields differ" in x for x in bad)
+    t6 = _copy.deepcopy(t)
+    t6["lh_log"][0]["lh_targets"] = "4"                # a non-F LH row before S*
+    assert any("non-F LH rows" in x for x in C.prefix_failures("p", c, t6, True)[0])
+
+
+def test_checker_rr_buy_retained_past_the_cut():
+    """An RR acquisition before S* whose removal lands after the cut compares as retained in both arms; a removal
+    before the cut is part of the prefix."""
+    import round29_check as C
+    c, t, B = pair_fixture()
+    row = {"seed": 1, "swap_no": 1, "first": 1, "ante": 3, "visit": 7, "step": 40, "blinds_done": 8, "next_blind_no": 9,
+           "sold_key": "j_a", "sold_sid": 5, "bought_key": "j_b", "bought_sid": 9, "cost": 4, "sell_value": 2, "a": 1,
+           "dollars_before": 9, "r": 0.1, "lb": 1.0, "removed_by": "", "removed_phase": "", "removed_visit": "",
+           "removed_step": "", "removed_blinds_done": "", "end_blinds_done": 11, "bought_back": 0,
+           "bought_back_step": "", "picked_back": 0, "picked_back_step": "", "k": 0}
+    c["rr_track"] = [dict(row, removed_by="agent", removed_phase="shop", removed_visit=13, removed_step=B + 30,
+                          removed_blinds_done=12, end_blinds_done=12)]
+    t["rr_track"] = [dict(row, end_blinds_done=11)]    # kept to the end in the treatment
+    assert C.prefix_failures("p", c, t, True)[0] == []
+    t["rr_track"] = [dict(row, removed_by="agent", removed_phase="shop", removed_visit=9, removed_step=60,
+                          removed_blinds_done=9)]
+    assert any("rr_track" in x for x in C.prefix_failures("p", c, t, True)[0])
+
+
+def test_checker_eligibility_includes_a_disabled_boss():
+    """Eligibility reads the control's Boss rows: GATED key at Antes 4-7, disabled or not (a disabled boss keeps its
+    row and key); other bosses, Ante 3 and Ante 8 are not eligible."""
+    import round29_check as C
+    for f_ante, key, want in ((4, "bl_house", True), (7, "bl_fish", True), (5, "bl_mark", True), (6, "bl_wheel", True),
+                              (4, "bl_wall", False), (3, "bl_house", False), (8, "bl_house", False)):
+        g = {"blinds": _blinds(f_ante, key)}
+        assert C.eligible(g) is want, (f_ante, key)
+    g = {"blinds": _blinds(4, "bl_house")}
+    g["blinds"][11]["disabled"] = True                 # a recorder never drops a disabled boss's row
+    assert C.eligible(g)
+
+
+def test_checker_no_change_pair_strips_only_the_named_fields():
+    """Section 5: with no changed F row the whole game must equal the control after stripping timing, F and aside
+    rows, the four LH counts, the three draw diagnostics, the lhf_* fields and (archive) the hand-event step;
+    lh_changed and everything else stay in the comparison."""
+    import round29_check as C
+    c, t, B = pair_fixture()
+    for r in t["lh_log"]:
+        if r.get("lhf"):
+            r["changed"], r["lh_targets"] = 0, r["net_targets"]
+    t["lh_log"].append({"row": "lhf_aside", "seed": 1, "step": B + 3, "k": 0, "ante": 4, "blind_key": "bl_house",
+                        "reason": "gate_j", "n_face_down": 2, "n_hand": 8})
+    t["row"].update(lh_changed=0, lh_draw_checked=5, lh_draw_back=4, lh_draw_front=1, seconds=9.9, lhf_asides=1)
+    for e in t["hand_events"]:
+        e["step"] = 3
+    assert C.s_star(t) is None
+    assert C.prefix_failures("p", c, t, True) == ([], False)
+    assert C.prefix_failures("p", c, t, False)[0]                      # a fresh control keeps the step
+    t2 = _copy.deepcopy(t)
+    t2["row"]["lh_changed"] = 1
+    assert any("game rows differ" in x for x in C.prefix_failures("p", c, t2, True)[0])
+    t3 = _copy.deepcopy(t)
+    t3["row"]["score_checks"] = 7
+    assert C.prefix_failures("p", c, t3, True)[0]                      # not on the strip list
+
+
+def test_checker_shop_and_hand_event_prefix():
+    """Ante 6 shop mismatch before an Ante 6 F Boss; a Boss hand event before S* (archive: the ordered partial check;
+    fresh control: step < S*); one after S* in a fresh control is free."""
+    import round29_check as C
+    c, t, B = pair_fixture(6)
+    s = C.s_star(t)
+    assert C.prefix_failures("p", c, t, True)[0] == []
+    t1 = _copy.deepcopy(t)
+    t1["events"][-1]["key"] = "j_other"                                # the Ante 6 shop before the Boss
+    assert any("shop and pack events through Ante 6" in x for x in C.prefix_failures("p", c, t1, True)[0])
+    t2 = _copy.deepcopy(t)
+    t2["events"].append({"seed": 1, "ante": 7, "phase": "shop", "action": "BuyCard", "key": "j_late", "rule": ""})
+    assert C.prefix_failures("p", c, t2, True)[0] == []                # the Boss's cash-out shop is the next ante
+    t3 = _copy.deepcopy(t)                                             # archive: one Boss event before S*, changed
+    for e in t3["hand_events"]:
+        e["step"] = s - 1
+    t3["hand_events"] = t3["hand_events"][:2]
+    t3["hand_events"][1]["key"] = "c_sun"
+    assert any("ordered partial" in x for x in C.prefix_failures("p", c, t3, True)[0])
+    t3["hand_events"][1]["key"] = "c_star"
+    assert C.prefix_failures("p", c, t3, True)[0] == []
+    c4, t4 = _copy.deepcopy(c), _copy.deepcopy(t)                      # fresh control: steps on both arms
+    for g in (c4, t4):
+        for i, e in enumerate(g["hand_events"]):
+            e["step"] = (s - 3, s - 1, s + 1)[i]
+    t4["hand_events"][2]["key"] = "j_y"                                # after S*: free
+    assert C.prefix_failures("p", c4, t4, False)[0] == []
+    t4["hand_events"][1]["key"] = "c_sun"                              # before S*
+    assert any("hand events before S*" in x for x in C.prefix_failures("p", c4, t4, False)[0])
+
+
+def test_checker_skip_check_progression_and_lists():
+    """A skip-check mismatch fails end to end; a skipped blind, an ante decrease or a glyph fails accounting; Stage B
+    lists keep eligible pairs and the hash-sampled 15+ skip pairs, an empty copy list is allowed, and a missing or
+    extra pair is a completeness failure."""
+    import round29_check as C
+    c, t, B = pair_fixture()
+    c["blinds"] = t["blinds"] = _blinds(4, "bl_wall")
+    assert C.end_to_end_failures("s", c, _copy.deepcopy(c), True) == []
+    t2 = _copy.deepcopy(c)
+    t2["events"][0]["key"] = "j_z"
+    assert C.end_to_end_failures("s", c, t2, True)
+    g = {"blinds": _blinds(4), "events": []}
+    assert C.progression_failures("g", g) == []
+    g1 = {"blinds": [b for b in _blinds(4) if b["blind_no"] != 2], "events": []}
+    assert any("complete progression" in x for x in C.progression_failures("g", g1))
+    g2 = {"blinds": _blinds(4), "events": [{"ante": 3}, {"ante": 2}]}
+    assert any("ante falls" in x for x in C.progression_failures("g", g2))
+    g3 = {"blinds": _blinds(4), "events": [{"ante": 3, "key": "v_petroglyph"}]}
+    assert any("glyph" in x for x in C.progression_failures("g", g3))
+    deals = range(980000, 980050)
+    ctrl = {}
+    for k in C.COPIES:
+        for d in deals:
+            el = k == 1 and d % 5 == 0
+            ctrl[(k, d)] = {"blinds": _blinds(4, "bl_house" if el else "bl_wall"),
+                            "row": {"blinds": 16 if k == 3 else 9}}
+    lists = C.stage_b_list(ctrl, C.COPIES, deals)
+    assert lists[1] == [d for d in deals if d % 5 == 0] and lists[2] == []
+    assert lists[3] == [d for d in deals if int(C.h("r29skipB", 3, d), 16) % 10 == 0]
+    assert "shop13c_s2" not in C.list_text(lists)
+    want = C.keyset(lists)
+    assert C.set_failures("x", want, want) == []
+    assert C.set_failures("x", want, want - {(1, 980000)}) and C.set_failures("x", want, want | {(2, 980001)})
+
+
+def test_checker_measures_sizing_stops_and_verdict():
+    """The plan's sizing examples (s_A 0.77 -> N 1,600; 1.109 -> 3,250), the 600 floor, the HELPS exposure floor,
+    Δ1 by its formula, S1-S5 and the verdict order."""
+    import round29_check as C
+    assert C.sizing_n(0.77)["N"] == 1600 and C.sizing_n(1.109)["N"] == 3250 and C.sizing_n(0.1)["N"] == 600
+    assert C.exposure_floor(100, 1600) == 134 and C.exposure_floor(90, 600) == 45
+    won, lost = {"outcome": "beaten"}, {"outcome": "lost"}
+
+    def g(out, eligible=True):
+        b = _blinds(4, "bl_house" if eligible else "bl_wall")
+        b[-1]["outcome"] = out["outcome"]
+        return {"blinds": b, "row": {"blinds": 11, "won": 0}}
+    ref = {(1, 1): g(lost), (2, 1): g(lost), (1, 2): g(won), (2, 2): g(won, False), (1, 3): g(lost, False),
+           (2, 3): g(lost, False)}
+    world = dict(ref)
+    world[(1, 1)], world[(1, 2)] = g(won), g(lost)
+    D = C.delta1(ref, world, (1, 2), [1, 2, 3])
+    Y, m = np.array([-1.0, 1.0, 0.0]), np.array([2.0, 1.0, 0.0])
+    d1 = Y.sum() / m.sum()
+    assert D["delta1"] == pytest.approx(d1) and D["pairs"] == 3
+    assert D["half_width"] == pytest.approx(1.96 * math.sqrt(3 * np.var(Y - d1 * m, ddof=1)) / m.sum())
+    M = {"exposure": {"1": {"eligible": 10, "exposed": 6}, "2": {"eligible": 10, "exposed": 5}},
+         "P": {"upper": 0.2}, "delta1": {"delta1": -0.02}}
+    secs = {"c": 100.0, "t": 200.0, "u": 100.0}
+    r = C.stop_rules(M, 600, secs, 1.0, 0.01)
+    assert not any(x["fired"] for x in r.values())
+    assert r["S5"]["hours"] == pytest.approx(600 * (300 + 200 + 1) * 1.42 / 43200)
+    M2 = {**M, "exposure": {"1": {"eligible": 10, "exposed": 6}, "2": {"eligible": 10, "exposed": 3}}}
+    assert C.stop_rules(M2, 600, secs, 1.0, 0.01)["S1"]["fired"]
+    assert C.stop_rules({**M, "P": {"upper": -0.01}}, 600, secs, 1.0, 0.01)["S2"]["fired"]
+    assert C.stop_rules({**M, "delta1": {"delta1": -0.01}}, 600, secs, 1.0, 0.01)["S3"]["fired"]
+    assert C.stop_rules({**M, "P": {"upper": 0.029}}, 600, secs, 1.0, 0.01)["S4"]["fired"]
+    assert C.stop_rules(M, 2550, secs, 1.0, 0.01)["S5"]["fired"]
+    assert C.stop_rules(M, 2000, {"c": 300.0, "t": 300.0, "u": 0.0}, 1.0, 0.0)["S5"]["fired"]   # hours > 40
+    assert C.verdict(False, 1, 2, True) == C.INVALID and C.verdict(True, -2, -1, True) == C.HURTS
+    assert C.verdict(True, 0.01, 1, True) == C.HELPS and C.verdict(True, 0.01, 1, False) == C.NEX
+    assert C.verdict(True, -0.1, 0.1, True) == C.NMR
+    assert C.route_of(C.NMR, 0.05) == C.ROUTES["LOW"] and C.route_of(C.NMR, 0.07) == C.ROUTES[C.NMR]
+
+
+def test_checker_honesty_and_adapted_scope():
+    """3.7: undeclared keys, out-of-scope rows, path / face-down disagreement and counter mismatches fail; the
+    control carries no LHF trace; the adapted LH scope check accepts F rows with face-down cards, excludes aside rows
+    and still rejects a face-down non-F row."""
+    import round29_check as C
+    c, t, B = pair_fixture()
+    assert C.honesty_failures("t", t) == [] and C.honesty_failures("c", c) == []
+    assert C.lh_scope_failures("t", t, True) == [] and C.lh_scope_failures("c", c, False) == []
+    t1 = _copy.deepcopy(t)
+    t1["lh_log"][-1]["sort_id"] = 17
+    assert any("undeclared keys" in x for x in C.honesty_failures("t", t1))
+    t2 = _copy.deepcopy(t)
+    t2["row"]["lhf_live_checks"] = 1
+    assert any("lhf counters" in x for x in C.honesty_failures("t", t2))
+    t3 = _copy.deepcopy(t)
+    t3["lh_log"][-1]["n_face_down"], t3["lh_log"][-1]["path"] = 0, "hidden"
+    assert any("path" in x for x in C.honesty_failures("t", t3))
+    t4 = _copy.deepcopy(t)
+    t4["lh_log"].append({"row": "lhf_aside", "seed": 1, "step": B + 4, "k": 0, "ante": 4, "blind_key": "bl_house",
+                         "reason": "gate_j", "n_face_down": 1, "n_hand": 8})
+    assert any("lhf counters" in x for x in C.honesty_failures("t", t4))
+    t4["row"]["lhf_asides"] = 1
+    assert C.honesty_failures("t", t4) == [] and C.lh_scope_failures("t", t4, True) == []
+    c1 = _copy.deepcopy(c)
+    c1["row"]["lhf_decisions"] = 0
+    assert C.honesty_failures("c", c1)
+    t5 = _copy.deepcopy(t)
+    t5["lh_log"][0]["n_face_down"] = 1
+    t5["row"]["lh_face_down"] = 3
+    assert any("outside an F row" in x for x in C.lh_scope_failures("t", t5, True))
+
+
+def test_checker_documents_pass_the_route(tmp_path, monkeypatch):
+    """The contract both ways: receipts the checker writes pass rust_shop_panel.round29_receipt (smoke, chunk-control
+    with all six binds, helps, panel), its sizing record passes round29_n and a fired stop does not."""
+    import round29_check as C
+    import rust_shop_panel as rsp
+    H = "a" * 40
+    monkeypatch.setattr(C, "resolve", lambda p: Path(p))
+    monkeypatch.setattr(C, "rel", lambda p: str(p))
+    o = {"path": "out", "sha256": "f" * 64}
+    cases = {"smoke": {"list_sha256": "1" * 64},
+             "chunk-control": {"chunk_start": 980050, "machine": "mac", "wheel_sha256": "2" * 64,
+                               "sizing_sha256": "3" * 64, "list_sha256": "4" * 64, "control_results_sha256": "5" * 64},
+             "helps": {"verdict_sha256": "6" * 64}, "panel": {"verdict_sha256": "6" * 64, "results_sha256": "7" * 64}}
+    for gate, binds in cases.items():
+        rep = tmp_path / f"{gate}.json"
+        rep.write_text("{}")
+        rp = C.write_receipt(gate, rep, H, binds, [o], {})
+        sha = hashlib.sha256(rp.read_bytes()).hexdigest()
+        need = ("control_results_sha256",) if gate == "chunk-control" else ()
+        rsp.round29_receipt(str(rp), sha, gate, H, need, **{k: v for k, v in binds.items()
+                                                             if k != "control_results_sha256"})
+        with pytest.raises(SystemExit):
+            rsp.round29_receipt(str(rp), sha, gate, "b" * 40, need)
+        with pytest.raises(OSError):
+            C.write_receipt(gate, rep, H, binds, [o], {})                 # created once
+    M = {"exposure": {"1": {"eligible": 230, "exposed": 150}, "2": {"eligible": 230, "exposed": 140},
+                      "3": {"eligible": 237, "exposed": 160}}, "P": {"upper": 0.2}, "delta1": {"delta1": -0.05}}
+    sz = C.sizing_n(0.7)
+    rules = C.stop_rules(M, sz["N"], {"c": 100.0, "t": 150.0, "u": 100.0}, 697 / 600, 0.01)
+    rec = C.sizing_record(M, sz, rules, H, {})
+    assert rsp.round29_n(rec, H) == sz["N"] and rec["exposure_floor"] == C.exposure_floor(140, sz["N"])
+    rec2 = C.sizing_record({**M, "delta1": {"delta1": 0.0}}, sz, C.stop_rules({**M, "delta1": {"delta1": 0.0}},
+                                                                              sz["N"], {"c": 100.0, "t": 150.0,
+                                                                                        "u": 100.0}, 1.16, 0.01), H, {})
+    assert rec2["go"] is False
+    with pytest.raises(SystemExit):
+        rsp.round29_n(rec2, H)
+    assert (C.RECEIPT_TOOL, C.SIZING_TOOL, C.VERDICT_TOOL) == (rsp.ROUND29_RECEIPT_TOOL, rsp.ROUND29_SIZING_TOOL,
+                                                               rsp.ROUND29_VERDICT_TOOL)
+
+
+def test_checker_reference_worlds_and_lists():
+    """Against the pinned Round 27 archive (read only): the Stage A world is 1,800 pairs, each once, provenance equal
+    to fill.csv; 697 eligible (310 played, 387 fills) = the committed pairs.tsv; lists 727 / 36; smoke 7 / 7 / 6 plus 4
+    LHF-ineligible Round 27 skip pairs (of 30), extension 7 / 7 / 6."""
+    import round29_check as C
+    if not (C.ARCHIVE / "sha256.txt").exists():
+        pytest.skip("Round 27 archive absent")
+    pins = Path(__file__).parent / "_r29_pins.tmp"
+    try:
+        assert C.main(["pin-archive", "--out", str(pins)]) == 0
+        world, prov, bad = C.stage_a_world(pins, C.ARCHIVE)
+        ref, bad2 = C.smoke_world(pins, C.ARCHIVE)
+    finally:
+        pins.unlink(missing_ok=True)
+    assert bad == [] and bad2 == [] and len(world) == 1800
+    assert C.pairs_tsv_text(world, prov) == C.PAIRS_TSV.read_text()
+    treat, rerun, el, skip = C.stage_a_lists(world)
+    assert (len(el), sum(prov[x] == "played" for x in el), len(skip)) == (697, 310, 30)
+    assert sum(map(len, treat.values())) == 727 and {k: len(v) for k, v in rerun.items()} == {1: 12, 2: 12, 3: 12}
+    assert len(ref) == 1178 and len(C.r27_skip_pairs(ref)) == 30
+    first, ext = C.smoke_lists(ref)
+    sk = {(k, d) for k, v in first.items() for d in v if not C.eligible(ref[(k, d)])}
+    assert len(sk) == 4 and sk <= C.r27_skip_pairs(ref)
+    assert {k: len(v) for k, v in first.items()} == {k: n + sum(1 for kk, _ in sk if kk == k)
+                                                      for k, n in C.SMOKE_SPLIT.items()}
+    assert {k: len(v) for k, v in ext.items()} == C.SMOKE_SPLIT and not C.keyset(first) & C.keyset(ext)
+    secs = C.ckpt_seconds(C.archive_ckpt(C.ARCHIVE, [Path(p).parent.as_posix() for p in C.STAGE_A_FILES]))
+    assert all((k, C.CTRL if prov[(k, d)] == "played" else C.R27_CTRL, d) in secs for k, d in world)  # S5's c
