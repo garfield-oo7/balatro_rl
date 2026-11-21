@@ -243,6 +243,9 @@ def identity(model_path: str, flags: dict, arm: str = "A") -> dict:
         out["ao"] = jor.config()
     if rss.ARMS[arm].get("lh"):                                          # shop07 LH: the full lookahead configuration
         out["lh"] = rss.lh_config(arm)                                   # shop20: a variant arm carries its own
+    if rss.lhf_arm(arm):                                                 # Round 29 LHF: its block + the module hash
+        import lhf_rule
+        out["lhf"] = lhf_rule.config(*rss.ARMS[arm]["lh_var"][:2])
     if rss.ARMS[arm].get("aov"):                                         # shop19 AOV (flag on only)
         import voucher_rule as vr
         out["aov"] = vr.CONFIG

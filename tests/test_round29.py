@@ -405,6 +405,7 @@ def lhf_decide(r, m_ids=(), guard_mark=True, guard_order=True, k=3, boards=None)
     p.start(1)
     p.k = k
     p.tracker.m, p.tracker.pareidolia, p.tracker.dna = list(m_ids), not guard_mark, not guard_order
+    p.tracker.token = L.Tracker.blind_token(d)
     live0 = r.game._g.snapshot()  # noqa: SLF001
     gen0 = copy.deepcopy(r.base._np_rng.bit_generator.state)  # noqa: SLF001
     np_state = np.random.get_state()[1].copy()
@@ -526,6 +527,7 @@ def test_h1_invariance_under_hidden_changes(name, scorer_inputs):
         got = lhf_decide(r, m2, gm, go, boards=scorer_inputs)
         for part in ("pub", "action", "row", "boards", "k"):
             assert got[part] == base[part], f"{name} {kind}: {part} differs"
+        assert got["f"].get("values") == base["f"].get("values")        # H4: the candidate values too
         r.inject(json.dumps(s0))
 
 
@@ -742,3 +744,122 @@ def test_t1_non_f_decisions_are_lh_v2s_own():
                      {x: v for x, v in p.row_fields().items() if x.startswith("lh_")})
     assert rows["v2"] == rows["lhf"]
     assert rows["lhf"][3]["lh_draw_checked"] == 1
+
+
+def test_h2_both_paths_import_synthetic_ids_above_the_live_counter(scorer_inputs, monkeypatch):
+    """R3-B1 (H2, both F paths): every imported board has reconstructed ids at or above the live sim.next_sort_id and
+    its own counter above its largest id, and the live counter is unchanged; on the hidden path the scorer imports
+    exactly the areas World.board prepared (no swap edit)."""
+    import shop09_support as S
+    prepared: list = []
+    orig = L.World.board
+
+    def board(self, hand, deck):
+        b = orig(self, hand, deck)
+        prepared.append(json.dumps({a: [int(c["sort_id"]) for c in b["areas"][a]] for a in L.PLAYING}))
+        return b
+    monkeypatch.setattr(L.World, "board", board)
+    r = route_state("bl_wheel", chips=300, edit=short_round)
+    nid = int(snapshot(r)["sim"]["next_sort_id"])
+    up = {int(c["sort_id"]) for c in snapshot(r)["areas"]["hand"] if c["facing"] == "front"}
+    n_a = len(scorer_inputs)
+    out = lhf_decide(r, boards=scorer_inputs)
+    mine = scorer_inputs[n_a:]
+    assert out["f"]["path"] == "hidden" and len(mine) == len(prepared)
+    imported = [json.dumps({a: [int(c["sort_id"]) for c in b["areas"][a]] for a in L.PLAYING}) for b in mine]
+    assert imported == prepared
+    r2 = route_state("bl_house", chips=300)
+    tr = L.Tracker()
+    drive(r2, tr, S.DISCARD, [0, 1])
+    s = short_round(r2.snap())
+    s["blind"]["disabled"] = True
+    for c in s["areas"]["hand"]:
+        c["facing"] = "front"
+    r2.inject(json.dumps(s))
+    up2 = {int(c["sort_id"]) for c in snapshot(r2)["areas"]["hand"]}
+    nid2 = int(snapshot(r2)["sim"]["next_sort_id"])
+    n0 = len(scorer_inputs)
+    out2 = lhf_decide(r2, tr.live_m(), boards=scorer_inputs)
+    assert out2["f"]["path"] == "plain" and len(scorer_inputs) > n0
+    for b, live_nid, faceup in [(b, nid, up) for b in mine] + [(b, nid2, up2) for b in scorer_inputs[n0:]]:
+        got = [int(c["sort_id"]) for a in L.PLAYING for c in b["areas"][a]]
+        assert b["sim"]["next_sort_id"] > max(got) and len(got) == len(set(got))
+        assert all(i >= live_nid for i in set(got) - faceup)
+        assert any(i >= live_nid for i in got)
+    assert int(snapshot(r2)["sim"]["next_sort_id"]) == nid2 and int(snapshot(r)["sim"]["next_sort_id"]) == nid
+
+
+def test_live_h2_check_on_and_off_play_the_same(monkeypatch):
+    """The smoke's live H2 check (LHF_H2_CHECK=1) checks every board and changes nothing in play."""
+    r = route_state("bl_mark", chips=300, edit=short_round)
+    off = lhf_decide(r)
+    monkeypatch.setenv(L.H2_ENV, "1")
+    n0 = L._H2["checked"]
+    on = lhf_decide(r)
+    assert L._H2["checked"] > n0 and L._H2["forbidden"] is None
+    for part in ("pub", "action", "row", "k"):
+        assert on[part] == off[part]
+
+
+def test_tracker_fails_closed_when_the_hooks_did_not_observe_the_blind():
+    r = route_state("bl_house", chips=300)
+    d = snapshot(r)
+    p = L.LHFHand(8, 2, 4, False, 8)
+    p.start(1)
+    with pytest.raises(AssertionError, match="tracker did not observe"):
+        p.choose(r.rw, d, r.base._action_table, r.mask())  # noqa: SLF001
+    p.tracker.observe(d)
+    assert p.choose(r.rw, d, r.base._action_table, r.mask()) is not None  # noqa: SLF001
+
+
+# ------------------------------------------------------------------------------------------------ arm, identity, inertness (3.7, 11)
+LH_BLOCK_SHA = "a23fe4a22c2e1f35c0c52d441bc8e6ee71a83737190400a9e8ee3c9a7246ebf8"   # Round 27's recorded LH2RR78AOa4 lh
+
+
+def test_arm_identity_block_and_baseline_digests(monkeypatch):
+    """LHF2RR78AOa4 = LH2RR78AOa4 + `lhf`; its identity is the control's plus one `lhf` block binding the module's
+    sha256; obs v2 7d6e2895, RR c0a5989a, RR78 8c0bc928 and the control's lh block (Round 27's recorded bytes) hold."""
+    import hashlib
+    import public_view as pv
+    import replacement_rule as rao
+    import rust_scripted_shop as rss
+    import rust_shop_panel as rsp
+    assert rss.ARMS[TREAT] == {**rss.ARMS[CTRL], "lhf": True}
+    assert [a for a, v in rss.ARMS.items() if v.get("lhf")] == [TREAT] and rss.lhf_arm(TREAT) and not rss.lhf_arm(CTRL)
+    assert pv.digest().startswith("7d6e2895") and rao.rr_config()["digest"].startswith("c0a5989a")
+    assert rao.rr78_config()["digest"].startswith("8c0bc928")
+    assert hashlib.sha256(json.dumps(rss.lh_config(CTRL), sort_keys=True).encode()).hexdigest() == LH_BLOCK_SHA
+    assert rss.lh_config(TREAT) == rss.lh_config(CTRL)
+    monkeypatch.setattr(rsp, "check_trained_version", lambda p: None)
+    path, flags = "tests/test_round29.py", {"actions": 640}
+    x, y = rsp.identity(path, flags, CTRL), rsp.identity(path, flags, TREAT)
+    assert {k: v for k, v in y.items() if k != "lhf"} == x and "lhf" not in x
+    b = y["lhf"]
+    assert b == L.config(8, 2) and b["module_sha256"] == hashlib.sha256((ROOT / "scripts/lhf_rule.py").read_bytes()).hexdigest()
+    assert (b["version"], b["S"], b["pool"], b["mark_constraint"], b["order_channel"], b["streams"],
+            b["continuation_draws"]) == (1, 8, "remaining_view_v1", "guarded", "guarded", 29, 1)
+    assert b["plain_path"] == {"look": "wrapped", "draws": 8, "depth": 2}
+    assert rsp.arm_streams(TREAT) == rsp.arm_streams(CTRL)
+    assert lhr.DECISION_COLUMNS[-1] == "seconds" and len(lhr.DECISION_COLUMNS) == 17
+
+
+def test_lhf_rule_is_never_imported_for_the_control():
+    """Section 11: lhf_rule is imported only for an `lhf` arm (a fresh interpreter builds the control's controller
+    and identity)."""
+    import subprocess
+    code = ("import sys; sys.path.insert(0, 'scripts'); import rust_scripted_shop as rss, rust_shop_panel as rsp; "
+            "rsp.check_trained_version = lambda p: None; c = rss.ShopController('LH2RR78AOa4'); "
+            "rsp.identity('tests/test_round29.py', {'actions': 640}, 'LH2RR78AOa4'); "
+            "assert type(c.lh_player).__name__ == 'LookaheadHandV2Var' and not c.lhf; "
+            "assert 'lhf_rule' not in sys.modules, 'imported'; "
+            "c2 = rss.ShopController('LHF2RR78AOa4'); assert 'lhf_rule' in sys.modules and c2.lhf; print('ok')")
+    out = subprocess.run([sys.executable, "-c", code], cwd=ROOT, capture_output=True, text=True)
+    assert out.returncode == 0 and out.stdout.strip() == "ok", out.stderr[-2000:]
+
+
+def test_hooks_are_inert_for_every_other_arm():
+    import rust_scripted_shop as rss
+    for arm in rss.ARMS:
+        c = rss.ShopController(arm)
+        assert c.lhf == (arm == TREAT)
+        assert (type(c.lh_player).__name__ == "LHFHand") == (arm == TREAT)

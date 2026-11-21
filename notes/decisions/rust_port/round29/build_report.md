@@ -21,3 +21,32 @@
 4. **Projection base.** The public inputs carry the decision snapshot's non-playing sections with `rng` replaced by a
    constant fresh RNG and `run.seed` by a constant (the Scorer replaces both per board anyway); `sim.pending_deck_bottom`
    must be empty (the engine never fills it outside snapshot import).
+
+## Measured cost of single F decisions (fixtures, Linux, nice 10, one process; for repricing only)
+
+Fixture route (`tests/shop09_support.PyRoute`, S9H deals 909450/909451, forced boss at Ante 4, full counters 4 hands /
+4 discards, LH v2 config 8 draws, depth 2). Seconds are wall clock of one `LHFHand.choose`; builds are NOPEEK seeds
+(one per Scorer build).
+
+| Fixture | Path | Candidates | Scorer builds | Seconds |
+|---|---|---|---|---|
+| House, all 8 face down, target 10,000 (909450) | hidden | 22 | 4,268 | 9.08 |
+| House, all 8 face down, target 400 (909451) | hidden | 22 | 3,550 | 7.44 |
+| Mark, 2 face down, target 400 | hidden | 11 | 1,700 | 3.62 |
+| Wheel, 2 face down, target 400 | hidden | 6 | 881 | 2.06 |
+| Fish before its first play (no face down), target 400 | plain | 4 options | 4,080 | 9.25 |
+
+About 2.1-2.3 ms per build here (Linux), against 1.48 ms on the Mac for LH v2 (code facts Q3).
+
+## Log formats (3.7)
+
+- F decision row (`lh_log`, LHF arm only): LH v2's `DECISION_COLUMNS` + `best_value`, `best_score` (as every
+  LH2RR78AOa4 row) + `lhf` 1, `path` (`hidden` / `plain`), `pool_size`, `m_size`, `n_cand`, `guard_mark`,
+  `guard_order`, `mark` (The Mark constraint active), `v_gap` (best minus second-best mean value, -1 without a search),
+  `shortcut` (`clear`, `no_discard` or empty). `n_face_down` and `seeds` are the existing columns. Non-F rows carry
+  no `lhf` key.
+- Step-aside row (`lh_log`): `row` `lhf_aside`, `seed`, `step`, `k`, `ante`, `blind_key`, `reason` (`gate_j` /
+  `suppressed`), `n_face_down`, `n_hand`.
+- Per-game fields (LHF arm only): `lhf_decisions`, `lhf_hidden`, `lhf_plain`, `lhf_asides`, `lhf_live_checks`. LH v2's
+  `lh_*` fields keep their keys; F decisions move counts from `lh_stepped_aside` to `lh_decisions` / `lh_replaced`
+  (and `lh_face_down`), as section 5 expects.

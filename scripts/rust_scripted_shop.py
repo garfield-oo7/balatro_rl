@@ -127,6 +127,10 @@ ARMS = {"A": dict(scripted=False, money=False), "B": dict(scripted=False, money=
         # last shop before the Ante 8 Boss (replacement_rule.fire_b1). LH2RR78B1AOa4 = LH2RR78AOa4 plus flag `b1`
         "LH2RR78B1AOa4": dict(scripted=False, money=False, lh=2, ao=True, lh_var=(8, 2, 4, False, 8), rr78=True,
                               b1=True),
+        # Round 29 (round29_plan.md sections 2-3; lhf_rule): LHF = LH v2 also plays The Wheel / House / Mark / Fish at
+        # Antes 4-7 from public information. LHF2RR78AOa4 = LH2RR78AOa4 plus flag `lhf` (lhf_rule imported for it only)
+        "LHF2RR78AOa4": dict(scripted=False, money=False, lh=2, ao=True, lh_var=(8, 2, 4, False, 8), rr78=True,
+                             lhf=True),
         # shop26 Stage B (shop26/stageB_prereg.md; shop26_stage_b, copier_trade_rule, joker_order_rule AO2): AO26 = AO
         # plus the shadow recorder (the scan); AO2 replaces AO; Kk / Kf = rule K (copier trade) before the reorder,
         # with (Kk) or without (Kf) the sale mask on the bought copier. Flags `s26`, `ao2`, `k`, `kfam` (never `rao`)
@@ -146,6 +150,11 @@ def rr_arm(arm: str) -> bool:
 def rr_antes(arm: str) -> tuple[int, ...]:
     """The antes whose agent shop exits RR fires at in this arm: R's own (4-6), or 4-8 for `rr78`."""
     return rao.ANTES_78 if ARMS[arm].get("rr78") else rao.ANTES
+
+
+def lhf_arm(arm: str) -> bool:
+    """Round 29: LHF plays this arm's F decisions (`lhf_rule.LHFHand`)."""
+    return bool(ARMS[arm].get("lhf"))
 
 
 def lh_config(arm: str) -> dict[str, Any]:
@@ -856,6 +865,10 @@ class ShopController:
                           else None)
         if ARMS[arm].get("lh_var") is not None:          # shop20 facts variants (absent: the old path)
             self.lh_player = lhr.LookaheadHandV2Var(*ARMS[arm]["lh_var"])
+        self.lhf = lhf_arm(arm)                         # Round 29 LHF (absent: the old path)
+        if self.lhf:
+            import lhf_rule
+            self.lh_player = lhf_rule.LHFHand(*ARMS[arm]["lh_var"])
         self.lh_kind = ARMS[arm].get("lh_kind", False)   # shop18 LHK (absent: the old path)
         self.lh_shadow = ARMS[arm].get("lh_shadow", False)   # shop18 AOS (absent: the old path)
         self.lhk_counts = {k: 0 for k in LHK_COUNTERS}
@@ -1445,6 +1458,20 @@ def _lhk_choose(ctrl: "ShopController", rw, model, obs, mask, table: list, a_net
     return a
 
 
+def _lhf_live_check(ctrl: "ShopController", rw, d: dict, seed: int, steps: int) -> None:
+    """Round 29 (plan 3.7): the F row's face-down count against the pre-action hand and its M count against M's ids
+    still in the live discard pile (none when the blind is disabled); a disagreement stops the game before it is
+    written as complete."""
+    row, tr = ctrl.lh_player.log[-1], ctrl.lh_player.tracker
+    down = sum(c.get("facing") == "back" for c in d["areas"]["hand"])
+    live = {int(c.sort_id) for c in rw.cache.game.discard_pile}
+    m = 0 if (d.get("blind") or {}).get("disabled") else len(set(tr.m) & live)
+    if row.get("lhf") != 1 or int(row["n_face_down"]) != down or int(row["m_size"]) != m:
+        raise AssertionError(f"LHF live check (seed {seed}, step {steps}): row n_face_down {row.get('n_face_down')} "
+                             f"m_size {row.get('m_size')}, live {down} and {m}")
+    ctrl.lh_player.lhf_counts["live_checks"] += 1
+
+
 def _sids(snap) -> list[int] | None:
     """shop08: the board's joker sort_ids from a decision snapshot (None when the step read none)."""
     return None if snap is None else [int(c["sort_id"]) for c in (snap.d.get("areas") or {}).get("jokers") or []]
@@ -1511,6 +1538,8 @@ def _play_seed(env, model, ctrl: ShopController, seed: int, events: list | None 
             if phase == "shop":
                 assert rw.swaps.visit == len(ctrl.visits), f"shop08: visit counters disagree (seed {seed}, step {steps})"
         mask = env.action_masks()
+        if ctrl.lhf:                                     # Round 29 LHF: M and the guards see every state of an F blind
+            ctrl.lh_player.tracker.observe_live(rw, phase)
         if offer_log is not None and phase == "shop":    # shop05: what this decision shows (keys and costs only)
             offer_log += shop_offers(snap, seed, steps, len(ctrl.visits), last_action)
         if shadow is not None:
@@ -1562,9 +1591,13 @@ def _play_seed(env, model, ctrl: ShopController, seed: int, events: list | None 
                         lh_sink.append(lh_teacher.label_record(obs, m, table, int(a), a_lh, ctrl.lh_player, seed, steps, k_lh, d_lh))
                     if ctrl.lh_shadow:                   # shop18 AOS: LH labels only; the network's choice stands
                         _lhs_count(ctrl, table, int(a), a_lh, m)
+                    elif a_lh is None and ctrl.lhf and ctrl.lh_player.last_f is not None:   # Round 29: an F step-aside
+                        ctrl.lh_player.note_aside(seed, steps, k_lh, d_lh)
                     elif a_lh is not None:              # shop09 LH v2: None = stepped aside, the network's choice stands
                         assert m[a_lh], f"LH chose an action outside the agent's mask (seed {seed}, step {steps})"
                         ctrl.lh_player.note(seed, steps, k_lh, d_lh, table, int(a), a_lh, time.perf_counter() - t_lh)
+                        if ctrl.lhf and ctrl.lh_player.last_f is not None:   # Round 29: the 3.7 live count checks
+                            _lhf_live_check(ctrl, rw, d_lh, seed, steps)
                         if ctrl.lh_kind:                 # shop18 LHK: LH's play exactly, the network's discard
                             a_lh = _lhk_choose(ctrl, rw, model, obs, m, table, int(a), a_lh, seed, steps)
                         if a_lh != int(a):
@@ -1812,6 +1845,8 @@ def _play_seed(env, model, ctrl: ShopController, seed: int, events: list | None 
         k_watch = ctrl.k and ctrl.k_tracker.bought is not None and ctrl.k_tracker.removed is None
         if k_watch:                                      # shop26: the first transition that removes K's copier
             ctrl.k_tracker.before_step([int(j.sort_id) for j in rw.cache.game.jokers], phase, steps, fa)
+        if ctrl.lhf and fa is not None:                  # Round 29 LHF: the executed action (after every replacement)
+            ctrl.lh_player.tracker.before_live(rw, int(fa.action_type), fa.card_target)
         obs, _, term, trunc, info = env.step(int(a))
         if k_watch:
             ctrl.k_tracker.after_step([int(j.sort_id) for j in rw.cache.game.jokers], bool(term or trunc))

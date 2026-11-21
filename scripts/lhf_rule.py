@@ -386,6 +386,31 @@ class Tracker:
     def live_m(self) -> list[int]:
         return [] if self.disabled else list(self.m)
 
+    @staticmethod
+    def live_scope(rw, phase: str) -> bool:
+        """The scope test on the live game (no snapshot read outside an F blind)."""
+        g = rw.cache.game
+        b = g.blind
+        return phase == lhr.PHASE and b is not None and bool(b.boss) and str(b.key) in pv.GATED_BOSSES and \
+            int(g.ante) in ANTES
+
+    def observe_live(self, rw, phase: str) -> None:
+        """The play loop's hook on every state (treatment only): reads the snapshot only inside an F blind."""
+        if not self.live_scope(rw, phase):
+            if self.token is not None or self.m or self.pending:
+                self.token = None
+                self.reset()
+            return
+        import rust_shop_state as rs3
+        self.observe(rs3.snapshot_of(rw.cache).d)
+
+    def before_live(self, rw, action_type: int, targets) -> None:
+        """The play loop's hook with the executed action, just before the engine step (treatment only)."""
+        if self.token is None:
+            return
+        import rust_shop_state as rs3
+        self.before(rs3.snapshot_of(rw.cache).d, int(action_type), targets)
+
 
 # ------------------------------------------------------------------------------------------------ boards (3.6)
 class World:
@@ -439,6 +464,8 @@ class World:
         every = [int(c["sort_id"]) for a in PLAYING for c in areas[a]]
         if len(every) != len(set(every)) or max(every, default=-1) >= self.counter:
             raise AssertionError(f"LHF: board card ids not unique or not below the preview counter {self.counter}")
+        if _H2["forbidden"] is not None:
+            h2_board_check([c.source for c in hand] + areas["deck"] + areas["discard"], self.registry, pub, d)
         if self.capture is not None:
             self.capture.append({"hand": [c.source for c in hand], "deck": list(areas["deck"]),
                                  "discard": list(areas["discard"]), "play": list(areas["play"]), "board": d})
@@ -624,6 +651,9 @@ def canonical_snapshot(pub: dict[str, Any]) -> tuple[dict[str, Any], dict[int, d
         reg[int(c["sort_id"])] = c
     if len(reg) != len(v["areas"]["hand"]) + len(deck) + len(known) + len(v["areas"]["play"]) or max(reg) >= nid:
         raise AssertionError("LHF: canonical snapshot ids not unique or not below its counter")
+    if _H2["forbidden"] is not None:
+        h2_board_check(hand + deck + known, {**{int(c["sort_id"]): c for c in hand}, **{int(c["sort_id"]): c
+                                                                                       for c in deck + known}}, pub, v)
     return v, reg
 
 
@@ -688,7 +718,6 @@ class LHFHand(lhr.LookaheadHandV2Var):
         return self.choose_f(rw, d, table, mask)
 
     def choose_f(self, rw, d: dict[str, Any], table: list, mask):
-        import rust_score as rs
         from hand_features import any_phase_hand
         game = rw.cache.game
         j_on = pv.gate_j(game)
@@ -704,22 +733,36 @@ class LHFHand(lhr.LookaheadHandV2Var):
             return None
         forced = rw.forced_card_index()
         tr = self.tracker
+        if tr.token != Tracker.blind_token(d):          # the hooks saw this blind (fail closed, never an empty M)
+            raise AssertionError(f"LHF: the tracker did not observe this F blind ({tr.token} vs {Tracker.blind_token(d)})")
         pub = project(d, tr.live_m(), tr.guard_mark, tr.guard_order, forced)
         self.last_pub = pub
         play, disc = offered(table, mask, forced)
         hidden = pub["n_face_down"] > 0 or pub["m_size"] > 0
-        if hidden:
-            with rs.rng_context("independent", lhr.seed_base(lhr.LH_SEED + STREAM, k)) as used:
-                out, info = decide_hidden(pub, k, game, play, disc)
-        else:
-            with rs.rng_context("independent", lhr.seed_base(lhr.LH_SEED, k)) as used:
-                out, info = decide_plain(pub, k, game, play, disc, self.look.draws, self.look.depth)
+        if h2_check_enabled():                         # the debug check alone reads the live ids it must not meet
+            a = d["areas"]
+            _H2["forbidden"] = {int(c["sort_id"]) for c in a["deck"] + (a.get("discard") or [])} | \
+                {int(c["sort_id"]) for c in a["hand"] if c.get("facing") == "back"}
+        try:
+            out, info, used = self._decide(pub, k, game, play, disc, hidden)
+        finally:
+            _H2["forbidden"] = None
         assert used["used"] < lhr.SEED_SPAN, f"LHF: {used['used']} preview seeds in one decision (span {lhr.SEED_SPAN})"
         self.seeds_used = used["used"]
         self.last_options = [(("f", ()), info["best_value"])] if info["best_value"] >= 0 else []
         self.last_best = ((), info.get("best_score", -1.0))
         self.last_f = {"aside": "", "k": k, "path": "hidden" if hidden else "plain", "pub": pub, **info}
         return out
+
+    def _decide(self, pub, k, game, play, disc, hidden):
+        import rust_score as rs
+        if hidden:
+            with rs.rng_context("independent", lhr.seed_base(lhr.LH_SEED + STREAM, k)) as used:
+                out, info = decide_hidden(pub, k, game, play, disc)
+        else:
+            with rs.rng_context("independent", lhr.seed_base(lhr.LH_SEED, k)) as used:
+                out, info = decide_plain(pub, k, game, play, disc, self.look.draws, self.look.depth)
+        return out, info, used
 
     def note(self, seed: int, step: int, k: int, d: dict, table: list, a_net: int, a_lh: int, seconds: float) -> None:
         super().note(seed, step, k, d, table, a_net, a_lh, seconds)
@@ -746,3 +789,22 @@ class LHFHand(lhr.LookaheadHandV2Var):
 
 def h2_check_enabled() -> bool:
     return os.environ.get(H2_ENV) == "1"
+
+
+_H2: dict[str, Any] = {"forbidden": None, "checked": 0}
+
+
+def h2_board_check(cards: list[dict], registry: dict[int, dict], pub: dict[str, Any], board: dict[str, Any]) -> None:
+    """The live H2 provenance check (smoke only, `LHF_H2_CHECK=1`): every playing card on a board is a registry object
+    (a face-up card's own scrubbed dict or a factory stand-in), a reconstructed card has a synthetic id at or above
+    the live counter, no live hidden id (draw pile, face-down hand, discard pile) appears, ids are unique and the
+    board's own counter is above them."""
+    up = {id(s["card"]) for s in pub["slots"] if not s["down"]}
+    reg = {id(c) for c in registry.values()}
+    got = [int(c["sort_id"]) for c in cards]
+    bad = [c for c in cards if id(c) not in reg or (id(c) not in up and (int(c["sort_id"]) < pub["next_sort_id"]
+                                                                      or c.get("facing") != "front"))]
+    if bad or len(got) != len(set(got)) or set(got) & _H2["forbidden"] or \
+            board["sim"]["next_sort_id"] <= max(got, default=-1):
+        raise AssertionError(f"LHF live H2: provenance failure on a board ({len(bad)} foreign cards)")
+    _H2["checked"] += 1
