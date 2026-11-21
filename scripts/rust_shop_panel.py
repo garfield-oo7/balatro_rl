@@ -1360,8 +1360,7 @@ def round29_precheck(args) -> dict[str, list[int]] | None:
     route = args.round29_production or ("panel" if (args.round29_verdict or args.round29_verdict_sha256) else None)
     if route is None:
         raise SystemExit("Round 29: name the route: --round29-production smoke|A|B, or the panel's HELPS verdict")
-    stray = {"smoke": ("sizing", "schedule", "approval", "verdict", "receipt"), "A": ("sizing", "schedule", "approval",
-                                                                                     "verdict"),
+    stray = {"smoke": ("sizing", "schedule", "approval", "verdict"), "A": ("sizing", "schedule", "approval", "verdict"),
              "B": ("verdict",), "panel": ("sizing", "schedule", "approval")}[route]
     if bad := [x for x in stray if getattr(args, f"round29_{x}") or getattr(args, f"round29_{x}_sha256")]:
         raise SystemExit(f"Round 29 route {route}: {bad} do not belong to it")
@@ -1393,6 +1392,12 @@ def round29_precheck(args) -> dict[str, list[int]] | None:
         raise SystemExit(f"Round 29 route {route}: deals in {rss.ROUND29_ROUTES[route]} only")
     if arm not in rss.ROUND29_ROUTE_ARMS[route]:
         raise SystemExit(f"Round 29 route {route}: arms {rss.ROUND29_ROUTE_ARMS[route]} only")
+    if route == "smoke":                               # the extension only on the admission of uncovered initial outs
+        if args.list_sha256 == ROUND29_LISTS["smoke"]["smoke_ext.txt"]:
+            receipt("smoke-extension", need=("initial_results",), list_sha256=ROUND29_LISTS["smoke"]["smoke.txt"],
+                    extension_sha256=ROUND29_LISTS["smoke"]["smoke_ext.txt"])
+        elif args.round29_receipt or args.round29_receipt_sha256:
+            raise SystemExit("Round 29 smoke: the initial list launches without a receipt")
     if route == "A":                                   # Stage A requires the passed smoke receipt of the frozen list
         receipt("smoke", list_sha256=ROUND29_LISTS["smoke"]["smoke.txt"])
     elif route == "B":

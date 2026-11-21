@@ -1164,6 +1164,8 @@ def test_cli_permission_table_and_refusals(cli):
     szc = ("--round29-sizing", sz[0], "--round29-sizing-sha256", sz[1], "--round29-schedule", sch[0],
            "--round29-schedule-sha256", sch[1])
     r_smoke = receipt(t, "smoke", list_sha256=sm[1])
+    sx = frozen("smoke_ext.txt")
+    r_ext = receipt(t, "smoke-extension", list_sha256=sm[1], extension_sha256=sx[1], initial_results=["1" * 64])
     wheel = engine_provenance()["wheel_sha256"]
     r_chunk = receipt(t, "chunk-control", chunk_start=980000, machine="mac", wheel_sha256=wheel, sizing_sha256=sz[1],
                       schedule_sha256=sch[1], approval_sha256="", list_sha256=trt[1], control_results_sha256="c" * 64)
@@ -1175,8 +1177,8 @@ def test_cli_permission_table_and_refusals(cli):
     pan = ("--round29-verdict", v[0], "--round29-verdict-sha256", v[1], *rc(r_helps), "--arms", TREAT,
            "--seed-offset", 100000, "--seeds", 300)
     ok = [(("--round29-production", "smoke", *li(sm), "--arms", TREAT, "--out", t / "o1", *head), AGENTS3),
-          (("--round29-production", "smoke", *li(frozen("smoke_ext.txt")), "--arms", TREAT, "--out", t / "o1x",
-            *head), AGENTS3),
+          (("--round29-production", "smoke", *li(sx), "--arms", TREAT, "--out", t / "o1x", *head, *rc(r_ext)),
+           AGENTS3),
           (("--round29-production", "A", *li(la), "--arms", TREAT, "--out", t / "o2", *head, *rc(r_smoke)), AGENTS3),
           (("--round29-production", "A", *li(lr), "--arms", CTRL, "--out", t / "o3", *head, *rc(r_smoke)), AGENTS3),
           (("--round29-production", "B", *szc, *li(ctl), "--arms", CTRL, "--out", t / "o4", *head), AGENTS3),
@@ -1256,6 +1258,17 @@ def test_cli_permission_table_and_refusals(cli):
                            "--arms", TREAT, "--out", t / "b21", *head), ("shop13c_s1",), {}),
         "smoke_without_h2": (("--round29-production", "smoke", *li(sm), "--arms", TREAT, "--out", t / "b23", *head),
                              AGENTS3, {}),
+        "ext_without_admission": (("--round29-production", "smoke", *li(sx), "--arms", TREAT, "--out", t / "b28",
+                                   *head), AGENTS3, {"env": {L.H2_ENV: "1"}}),
+        "ext_with_the_smoke_receipt": (("--round29-production", "smoke", *li(sx), "--arms", TREAT, "--out", t / "b29",
+                                        *head, *rc(r_smoke)), AGENTS3, {"env": {L.H2_ENV: "1"}}),
+        "ext_admission_of_another_build": (("--round29-production", "smoke", *li(sx), "--arms", TREAT, "--out",
+                                            t / "b30", *head, *rc(receipt(t, "smoke-extension", head="b" * 40,
+                                                                          list_sha256=sm[1], extension_sha256=sx[1],
+                                                                          initial_results=["1" * 64]))),
+                                           AGENTS3, {"env": {L.H2_ENV: "1"}}),
+        "initial_with_a_receipt": (("--round29-production", "smoke", *li(sm), "--arms", TREAT, "--out", t / "b31",
+                                    *head, *rc(r_ext)), AGENTS3, {"env": {L.H2_ENV: "1"}}),
     }
     WHY = {"lhf_without_route": "plays only on a Round 29 route", "smoke_control": "arms ('LHF2RR78AOa4',) only",
            "smoke_list_hash": "sha256", "smoke_no_head": "--round29-head", "A_without_smoke_receipt": "smoke receipt",
@@ -1269,7 +1282,10 @@ def test_cli_permission_table_and_refusals(cli):
            "empty_list": "no deals", "unfrozen_copy": "frozen copies", "smoke_without_h2": "runs in the smoke and only there",
            "A_receipt_of_another_list": "not a PASS smoke receipt", "smoke_wrong_list_own_hash": "not the frozen",
            "A_rerun_list_for_the_treatment": "not the frozen stageA_treatment.txt",
-           "B_treatment_receipt_of_another_schedule": "chunk-control receipt"}
+           "B_treatment_receipt_of_another_schedule": "chunk-control receipt",
+           "ext_without_admission": "smoke-extension receipt", "ext_with_the_smoke_receipt": "smoke-extension receipt",
+           "ext_admission_of_another_build": "smoke-extension receipt",
+           "initial_with_a_receipt": "launches without a receipt"}
     for name, (argv, agents, kw) in bad.items():
         got = cli(*argv, agents=agents, **kw)
         assert WHY[name] in got, (name, got)
@@ -2012,9 +2028,14 @@ def test_checker_stage_b_readout_opens_the_panel_route(tmp_path, monkeypatch):
 # ------------------------------------------------------------------------------------------------ review fixes (Sol, build 487a87596)
 def smoke_harness(monkeypatch, tmp_path, first, ext):
     """cmd_smoke with the archive, per-game gates and pair checks stubbed (each tested on its own above): the smoke's
-    own list, finalization, live H2 and receipt logic over two machines' fake outs, one out per (machine, list file).
-    Returns run(lists, games, finalized=True) -> (exit code, receipt written)."""
+    own list, finalization (real gzip checkpoints and results recorded in finalized.json), live H2, extension
+    admission and receipt logic over two machines' fake outs, one out per (machine, list file). Returns
+    run(lists, games, finalized=True, admission=None, drop_ckpt=0) -> (exit code, the gate of the receipt written or
+    None); `admission`: the extension admission file the extension outs launched under (given to the checker)."""
+    import gzip
+
     import round29_check as C
+    import rust_shop_panel as rsp
     monkeypatch.setattr(C, "resolve", lambda p: Path(p))
     monkeypatch.setattr(C, "rel", lambda p: str(p))
     monkeypatch.setattr(C, "smoke_world", lambda pins, archive: ({}, []))
@@ -2022,6 +2043,9 @@ def smoke_harness(monkeypatch, tmp_path, first, ext):
     monkeypatch.setattr(C, "pair_gates", lambda *a, **k: None)
     monkeypatch.setattr(C, "end_to_end_failures", lambda *a, **k: [])
     monkeypatch.setattr(C, "out_platform", lambda o: o["plat"])
+    ext_text = "".join(f"shop13c_s{k}+ov2 {d}\n" for k, v in ext.items() for d in v)   # the harness's frozen extension
+    monkeypatch.setitem(rsp.ROUND29_LISTS["smoke"], "smoke_ext.txt", hashlib.sha256(ext_text.encode()).hexdigest())
+    tmp_path.mkdir(exist_ok=True)
     pins = tmp_path / "pins.sha256"
     pins.write_text("")
     state = {}
@@ -2030,9 +2054,10 @@ def smoke_harness(monkeypatch, tmp_path, first, ext):
                         {key: g for key, g in state["games"].items() if key in want})
     n = [0]
 
-    def run(lists, games, finalized=True):
+    def run(lists, games, finalized=True, admission=None, drop_ckpt=0):
         n[0] += 1
         files, state["outs"], side = [], {}, {"mac": [], "linux": []}
+        adm = hashlib.sha256(Path(admission).read_bytes()).hexdigest() if admission else ""
         for i, ls in enumerate(lists):
             f = tmp_path / f"run{n[0]}_list{i}.txt"
             f.write_text("".join(f"shop13c_s{k}+ov2 {d}\n" for k, d in ls))
@@ -2041,22 +2066,34 @@ def smoke_harness(monkeypatch, tmp_path, first, ext):
             per = {f"shop13c_s{k}+ov2": [d for kk, d in ls if kk == k] for k in (1, 2, 3)}
             for m in side:
                 o = tmp_path / f"run{n[0]}_{m}_{i}"
-                o.mkdir()
+                (o / "ckpt").mkdir(parents=True)
                 (o / "results.json.gz").write_bytes(f"{m}{i}".encode())
                 gz = hashlib.sha256(f"{m}{i}".encode()).hexdigest()
-                man = {"deals": {"file_sha256": sha, "list_sha256": f"lists{i}", "lists": per}, "arms": [TREAT],
-                       "inputs": {"h2_check": "1"}}
+                man = {"deals": {"file_sha256": sha, "list_sha256": rsp.deal_list_sha(per), "lists": per},
+                       "arms": [TREAT], "inputs": {"h2_check": "1", "receipt_sha256": adm if i else ""}}
+                rec, ck = {"results.json": {"gz_sha256": gz}, "list_file": {
+                    "file_sha256": sha, "list_sha256": rsp.deal_list_sha(per), "pairs": len(ls)}}, []
+                for ag, ds in per.items():
+                    if ds:
+                        c = o / "ckpt" / f"{ag}_{TREAT}.jsonl.gz"
+                        c.write_bytes(gzip.compress("".join(json.dumps({"row": {"seed": d}}) + "\n"
+                                                            for d in ds).encode(), mtime=0))
+                        rec[f"ckpt/{ag}_{TREAT}.jsonl"] = {"gz_sha256": hashlib.sha256(c.read_bytes()).hexdigest()}
+                        ck.append(str(c))
+                for c in ck[:drop_ckpt]:                               # a lost or partial transfer
+                    Path(c).unlink()
                 if finalized:
-                    (o / "finalized.json").write_text(json.dumps({"results.json": {"gz_sha256": gz}, "list_file": {
-                        "file_sha256": sha, "list_sha256": f"lists{i}", "pairs": len(ls)}}))
-                state["outs"][str(o)] = {"path": str(o), "sha256": gz, "plat": m, "manifest": man, "ckpt": [],
-                                         "doc": {"results": []}}
+                    (o / "finalized.json").write_text(json.dumps(rec))
+                state["outs"][str(o)] = {"path": str(o), "sha256": gz, "plat": m, "manifest": man,
+                                         "ckpt": ck[drop_ckpt:], "doc": {"results": []}}
                 side[m].append(str(o))
         state["games"] = games
         out = tmp_path / f"smoke{n[0]}.json"
         code = C.main(["smoke", "--pins", str(pins), "--list", *map(str, files), "--treatment", *side["mac"],
-                       "--other", *side["linux"], "--build-head", "a" * 40, "--out", str(out)])
-        return code, C.receipt_path(out).exists()
+                       "--other", *side["linux"], "--build-head", "a" * 40, "--out", str(out),
+                       *(["--extension-admission", str(admission)] if admission else [])])
+        run.last = rp = C.receipt_path(out)
+        return code, json.loads(rp.read_text())["gate"] if rp.exists() else None
     return run
 
 
@@ -2077,8 +2114,8 @@ def test_smoke_receipt_needs_live_h2_evidence_on_both_machines(monkeypatch, tmp_
     first = {1: [964001, 964002], 2: [964003], 3: [964004]}
     run = smoke_harness(monkeypatch, tmp_path, first, {1: [964005], 2: [], 3: []})
     pairs = [(k, d) for k, v in first.items() for d in v]
-    assert run([pairs], covered_games(pairs)) == (0, True)
-    assert run([pairs], covered_games(pairs, h2=False)) == (1, False)
+    assert run([pairs], covered_games(pairs)) == (0, "smoke")
+    assert run([pairs], covered_games(pairs, h2=False)) == (1, None)
     import round29_check as C                                        # per row: on in the smoke, off elsewhere
     g = {**covered_games(pairs)[(1, 964001)], "arm": C.TREAT, "row": {}}
     assert not any("live H2" in x for x in C.honesty_failures("x", g, True))
@@ -2245,17 +2282,51 @@ def test_smoke_lists_are_the_initial_list_or_initial_plus_the_whole_needed_exten
     p1 = [(k, d) for k, v in first.items() for d in v]
     p2 = [(k, d) for k, v in ext.items() for d in v]
     cov = {**covered_games(p2), **covered_games(p1)}                   # the initial games alone are covered
-    assert run([p1], cov) == (0, True)
-    assert run([p1], cov, finalized=False) == (1, False)
-    assert run([p1, p2], cov) == (1, False)                           # the initial games were covered: unsolicited
+    assert run([p1], cov) == (0, "smoke")
+    assert run([p1], cov, finalized=False) == (1, None)
+    assert run([p1, p2], cov) == (1, None)                            # the initial games were covered: unsolicited
+    need = _need_extension(p1, p2)
+    assert run([p1], need) == (1, "smoke-extension")                  # the initial games alone lack coverage
+    adm = run.last
+    assert run([p1, p2], need, admission=adm) == (0, "smoke")
+    assert run([p1, p2[:1]], need, admission=adm) == (1, None)        # a partial extension
+    assert run([p1, p2 + [p1[0]]], need, admission=adm) == (1, None)  # a pair in two list files
+
+
+def _need_extension(p1, p2):
     bosses = sorted(L.pv.GATED_BOSSES)                                 # coverage only with the extension (M non-empty)
     need = {key: {"lh_log": [_lh(100, 4, bosses[i], 1, True, m_size=0, seeds=40, h2_boards=40)]}
             for i, key in enumerate(p1)}
     need.update({key: {"lh_log": [_lh(100, 4, "bl_mark", 1, True, m_size=1, seeds=40, h2_boards=40)]} for key in p2})
-    assert run([p1], need)[1] is False                                 # the initial games alone lack coverage
-    assert run([p1, p2], need) == (0, True)
-    assert run([p1, p2[:1]], need) == (1, False)                       # a partial extension
-    assert run([p1, p2 + [p1[0]]], need) == (1, False)                 # a pair in two list files
+    return need
+
+
+def test_smoke_extension_needs_the_admission_of_the_uncovered_initial_outs(monkeypatch, tmp_path):
+    """Review r2 C: valid initial outs that lack coverage get a distinct `smoke-extension` admission (not the smoke
+    receipt) binding the build, the initial and extension list hashes and the initial outs' results; the combined
+    readout needs that admission, recomputed from its bytes, issued on these initial outs and named by every extension
+    out's manifest (and by no initial out's)."""
+    import round29_check as C
+    first = {1: [964001, 964002], 2: [964003], 3: [964004]}
+    ext = {1: [964005], 2: [964006], 3: []}
+    run = smoke_harness(monkeypatch, tmp_path, first, ext)
+    p1 = [(k, d) for k, v in first.items() for d in v]
+    p2 = [(k, d) for k, v in ext.items() for d in v]
+    need = _need_extension(p1, p2)
+    assert run([p1], {**covered_games(p2), **covered_games(p1)}) == (0, "smoke")   # covered: no admission
+    smoke_receipt = run.last
+    assert run([p1], need) == (1, "smoke-extension")
+    adm = run.last
+    b = json.loads(adm.read_text())["binds"]
+    assert b["extension_sha256"] == C.rsp.ROUND29_LISTS["smoke"]["smoke_ext.txt"] and len(b["initial_results"]) == 2
+    assert run([p1, p2], need) == (1, None)                           # no admission
+    assert run([p1, p2], need, admission=smoke_receipt) == (1, None)   # the smoke receipt is not the admission
+    forged = tmp_path / "forged.json"
+    doc = json.loads(adm.read_text())
+    doc["binds"]["initial_results"] = ["0" * 64, "1" * 64]             # issued on other initial outs
+    forged.write_text(json.dumps(doc))
+    assert run([p1, p2], need, admission=forged) == (1, None)
+    assert run([p1, p2], need, admission=adm) == (0, "smoke")
 
 
 def test_stage_b_chunk_provenance_binds_list_receipt_control_and_inputs(monkeypatch, tmp_path):

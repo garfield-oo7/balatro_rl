@@ -7,6 +7,7 @@ calls git, not on the play path. Built on round27_check / round28_check / shop25
     round29_check.py pin-archive --out PINS [--archive DIR]
     round29_check.py lists       --pins PINS --out-dir DIR [--archive DIR]
     round29_check.py smoke       --pins PINS --list FILE [..] --treatment OUT [..] --other OUT [..] --build-head SHA
+                                 [--extension-admission FILE]
                                  --out SMOKE.json [--archive DIR]
     round29_check.py stage-a     --pins PINS --treatment-list FILE --rerun-list FILE --treatment OUT [..] --rerun OUT [..]
                                  --build-head SHA --out READOUT.json --sizing-out SIZING.json [--archive DIR]
@@ -1203,6 +1204,30 @@ def finalized_failures(o: dict) -> list[str]:
     return bad
 
 
+def extension_admission_failures(path, head: str, shas: dict, init_outs: list[dict], ext_outs: list[dict]) -> list[str]:
+    """Review r2 C: the played extension's `smoke-extension` admission, read from its bytes: a PASS admission at the
+    build head binding the initial list's and the frozen extension's hashes and the results of exactly these initial
+    outs, named (its sha256) by every extension out's manifest."""
+    if not path:
+        return ["the ranked extension was played without its smoke-extension admission (--extension-admission)"]
+    try:
+        raw = resolve(path).read_bytes()
+        doc, sha = json.loads(raw), hashlib.sha256(raw).hexdigest()
+    except (OSError, ValueError) as e:
+        return [f"extension admission {path}: unreadable ({e})"]
+    b, pin = doc.get("binds") or {}, rsp.ROUND29_LISTS["smoke"]["smoke_ext.txt"]
+    want = {"list_sha256": shas.get("initial"), "extension_sha256": pin,
+            "initial_results": sorted(o["sha256"] for o in init_outs)}
+    bad = []
+    if doc.get("tool") != RECEIPT_TOOL or doc.get("gate") != "smoke-extension" or doc.get("status") != PASS or \
+            doc.get("build_head") != head or any(b.get(k) != v for k, v in want.items()) or shas.get("extension") != pin:
+        bad.append(f"extension admission {path}: not a PASS smoke-extension admission at {head} for these initial "
+                   f"outs and the frozen extension (differs in {sorted(k for k, v in want.items() if b.get(k) != v)})")
+    bad += [f"{o['path']}: the extension out launched with receipt {(o['manifest'].get('inputs') or {}).get('receipt_sha256')!r}, "
+            f"not the admission {sha[:16]}" for o in ext_outs if (o["manifest"].get("inputs") or {}).get("receipt_sha256") != sha]
+    return bad
+
+
 def coverage(treat: dict) -> dict:
     """Section 7: a scored hidden-path decision (no shortcut) at each of the four bosses, and one with M non-empty."""
     rows = [x for g in treat.values() for x in f_rows(g) if x.get("path") == "hidden" and not x.get("shortcut")]
@@ -1235,6 +1260,15 @@ def cmd_smoke(a) -> int:
     if rep := sorted(x for x, m in seen.items() if m > 1):
         gates["complete"].append(f"smoke list files repeat pairs {rep[:5]}")
     outs, others = [read_out(x) for x in a.treatment], [read_out(x) for x in a.other]
+    played = lambda kind: [o for o in outs + others  # noqa: E731
+                           if kind in shas and (o["manifest"].get("deals") or {}).get("file_sha256") == shas[kind]]
+    gates["complete"] += [f"{o['path']}: an initial-list out launched with a receipt" for o in played("initial")
+                          if (o["manifest"].get("inputs") or {}).get("receipt_sha256")]
+    if "extension" in kinds:
+        gates["complete"] += extension_admission_failures(a.extension_admission, a.build_head, shas, played("initial"),
+                                                          played("extension"))
+    elif a.extension_admission:
+        gates["complete"].append("an extension admission without the extension list")
     for side in (outs, others):
         files = {(o["manifest"].get("deals") or {}).get("file_sha256") for o in side}
         if files - set(shas.values()):
@@ -1268,6 +1302,12 @@ def cmd_smoke(a) -> int:
     write_doc(a.out, doc)
     print("\n".join(gate_lines(gates) + [f"pairs {dict(stats)}; coverage {cov}",
                                          f"smoke: {status}{'' if cov['covered'] else ' (coverage MISSING)'} -> {a.out}"]))
+    if status == PASS and not cov["covered"] and kinds == ["initial"]:   # the extension's launch admission
+        write_receipt("smoke-extension", a.out, a.build_head,
+                      {"list_sha256": shas["initial"], "extension_sha256": rsp.ROUND29_LISTS["smoke"]["smoke_ext.txt"],
+                       "initial_results": sorted(o["sha256"] for o in outs + others)},
+                      outs + others, {"pins": sha256_file(resolve(a.pins))})
+        return 1
     if status != PASS or not cov["covered"]:
         return 1
     write_receipt("smoke", a.out, a.build_head, {"list_sha256": shas["initial"], "extension_sha256": shas.get("extension", "")},
@@ -1598,6 +1638,7 @@ def main(argv: list[str] | None = None) -> int:
         x.add_argument(f, required=True)
     for f in ("--list", "--treatment", "--other"):
         x.add_argument(f, nargs="+", required=True)
+    x.add_argument("--extension-admission", default=None)
     x.add_argument("--archive", default=str(ARCHIVE))
     x = sub.add_parser("stage-a")
     for f in ("--pins", "--treatment-list", "--rerun-list", "--build-head", "--out", "--sizing-out"):
