@@ -4,6 +4,115 @@
 `round29_plan.md` (FROZEN, sha256 e7e6a836..., not edited). Built and tested only: no smoke, no Stage A or B, no
 panel, no systemd unit.
 
+## Review fix round 2 (fresh Sol review of 8646ea922, `advisor/round29_code_review_sol_r2.md`: FIX REQUIRED)
+
+Builder: Claude Opus 5.5 implementation sub-agent, 21 Nov 2026. **Build head: f59f7ed1f** (the last code commit; this
+report is committed after it and changes no code). Round 1's items 1, 3 and 7 stay resolved. The review left items 2,
+4, 5 and 6 open as findings A to H. Each finding has one commit with its regression test, after the review note
+(33d8a341a). File:line references are at f59f7ed1f.
+
+| Item | Commit | Fix (file:line) | Regression test (`tests/test_round29.py`) |
+|---|---|---|---|
+| A. Live H2 accepted a missing or rearranged card | b00d2c7ad | `lhf_rule.py:868` `h2_scorer_check` compares each area's ordered card ids on the scorer's board with the board model's expected ids for that node hand. Hidden path: `World.board`'s areas (`:495`). Plain path: `:903` `plain_layout`, the frozen `DecisionLive.node` + `Scorer` swap convention, short nodes included (`:685`). `:894` `h2_conserved` requires every model card exactly once. The value, forbidden-id and counter checks are kept | `test_live_h2_check_catches_a_missing_moved_or_reordered_card_after_the_swap` (`:897`, 6 cases: omit, move and reorder on both paths, injected into the real dict scorer's `_edited_dict` result for the second build); `test_live_h2_check_passes_plain_short_nodes` (`:918`, no false positive when the draw pile runs dry) |
+| B. F evidence allowed a false divergence | cc6c29b13 | The recorder logs a new treatment stream, `lhf_exec`: the executed table entry (type and slots, after every replacement) at every F-blind step. It is written by `lhf_rule.py:740` `LHFHand.before_live`, called at `rust_scripted_shop.py:1912` and stored at `:1996`. `rust_shop_panel.py:142` adds it to `arm_streams`, the merge and resume for LHF arms only. `round29_check.py:334` `exec_failures` (called from `f_log_failures` `:294`) checks each F and aside row against the record at its step (type; an F row's slots too), each executed PlayHand or Discard has exactly one row, every record lies inside one F Boss blind, and each executed SellJoker / UseConsumable is the hand event at that step and the reverse. `:251` `targets_of` accepts only the canonical spelling, `changed` compares parsed slots, and `:739` `games_of` carries the stream | `test_f_rows_must_equal_the_recorded_executed_actions` (`:2298`): a discard claimed at the sale step, a trailing-space target, changed in-range slots, an executed play with no row, a missing stream, and two spellings of one action counted as a change. The whole-game test (`:1476`) asserts the `lhf_exec` binding on the real 963014 game |
+| C. The smoke extension had no launch gate | 7ffcb012a | `round29_check.py:1387`: valid initial outs that lack coverage get a distinct `smoke-extension` admission. It binds the initial list hash, the frozen extension hash and the initial outs' results. `rust_shop_panel.py:1396`: the extension list launches only on that admission, and the initial list refuses any receipt. `round29_check.py:1290` `extension_admission_failures`: at the combined readout (`--extension-admission FILE`), the admission is read from its bytes, must be issued on exactly these initial outs, and its sha256 must be in every extension out's manifest (and in no initial out's) | `test_smoke_extension_needs_the_admission_of_the_uncovered_initial_outs` (`:2383`); CLI cases `ext_without_admission`, `ext_with_the_smoke_receipt`, `ext_admission_of_another_build` and `initial_with_a_receipt`; the former positive extension launch now carries the admission (`test_cli_permission_table_and_refusals`, `:1150`) |
+| D. Smoke finalization passed with checkpoints missing | 77457bf08 | `round29_check.py:1254` `finalized_failures`: every checkpoint recorded in `finalized.json` must be present on disk, and the parsed pairs of the physical checkpoints must equal the pinned manifest's lists × arms, with multiplicity. The pair count uses `finalize_panel.py:92` `ckpt_pairs`, shared with the finalizer | `test_smoke_receipt_needs_every_finalized_checkpoint` (`:2411`): one or all checkpoints missing on a real finalized list output, and through `cmd_smoke`. The smoke harness now writes real gzip checkpoints and real list hashes |
+| E. The parsed-list digest was taken from declarations | c23a4ce84 | `round29_check.py:701` `out_complete_failures` recomputes `deal_list_sha` from the manifest's lists and requires it equal to both declarations. `:717` `list_binding_failures`: every smoke, Stage A and Stage B out's manifest lists equal the parse of the list file it played, pair multiplicity included (used in `cmd_smoke`, `cmd_stage_a` and `check_chunk`) | `test_parsed_list_digest_recomputed_and_manifest_lists_bound_to_the_file` (`:2496`): matching wrong declarations pass Round 27's check and fail here; a duplicated pair. Plus `check_chunk` with a duplicated pair in the treatment manifest (`test_stage_b_chunk_provenance_...`) |
+| F. A new manifest could claim old checkpoints | c87b04cd6 | `rust_shop_panel.py` `round29_launch_check` (called at `:864`, before anything is written to `--out`): an output that holds checkpoints or results without its manifest refuses. A stale manifest still refuses (`round27_manifest`), and the matching manifest resumes | `test_cli_launch_pins_host_and_out_state_before_any_worker` (`:1350`): orphan checkpoints, stale manifest, matching resume |
+| G. Preflight admitted forbidden machines and gameplay inputs | 68d851a65 | `round29_launch_check` (same call site, before the pool, every route including the panel): Stage A only on the Mac (`ROUND29_STAGE_A_MACHINE`); this machine's exact wheel equal to `shop22_check.PLATFORM_ENGINES`; each copy's model sha256 equal to `shop20_check.PINS`; thresholds equal to Round 27's recorded identity (the same pins `round29_check.pin_failures` reads). It does not import `round29_check`, so the control still never imports `lhf_rule`. The chunk-control receipt binds the same `round29_engine()` reading | the same test: Stage A on Linux, an unofficial wheel, a substituted model and other thresholds, each varied alone, refuse at the pool boundary; the matching inputs pass |
+| H. A loss followed by more blinds passed accounting | b3e6e7432 | `round29_check.py:503` `blind_row_failures`, in `game_failures` (`:548`) and on the reference fills (`:906`): every blind before the last is beaten, the last blind's outcome matches the run, `blind_index` equals `blind_no`, and the step intervals are integer, non-empty and increasing without overlap. All 1,800 Stage A references and the smoke references pass it (`test_checker_reference_worlds_and_lists`) | `test_accounting_refuses_a_loss_before_the_last_blind_and_bad_intervals` (`:1921`); the whole-game test mutates the real 963014 game (an earlier loss with the beaten count adjusted, which `round28_check.termination_failures` alone accepts; an overlapping interval) and both fail `game_failures` |
+| Sweep (class d) | f59f7ed1f | `round29_check.py:408` `step_field_failures`, first in `prefix_failures` (`:415`): every `lh_log`, `ao_log`, `rr_log`, `rr_track` and `hands` row carries an integer step in both arms before any cut (every archived reference row does) | `test_rows_without_a_step_never_drop_out_of_the_prefix_cut` (`:1736`) |
+
+**How each test was checked against the old code.** The changed module was swapped back to its ff710d30d version
+(for F and the sweep, to the commit before the fix), the new test was run, and the file was restored.
+- **False passes (the old code accepts the bad input):**
+  - A: all 6 cases raised nothing.
+  - B: the sale-step discard gave no honesty failure.
+  - C: the old checker wrote no extension admission and, per the review's own reproduction, the old CLI admitted the extension.
+  - D: one missing checkpoint gave no failure.
+  - E: the duplicated pair passed `check_chunk`.
+  - F: the orphan out was admitted to the pool.
+  - G: Linux Stage A was admitted to the pool. This was a scratch copy of the test, because the old CLI has no `round29_engine` hook to mock.
+  - Sweep: through `pair_gates`, rows without a step in `ao_log`, `rr_log`, `rr_track` and `hands` gave 0 prefix failures; `lh_log` crashed into "pair unreadable".
+- **Signature errors:**
+  - E's digest test needs the new wrapper. Its first assertion shows Round 27's check passes the matching wrong digests.
+  - H's unit test needs `blind_row_failures`. It asserts that the inherited termination gate alone accepts the two-loss game.
+
+### Class sweep (process lesson)
+
+Searched `round29_check.py`, the Round 29 route of `rust_shop_panel.py`, `finalize_panel.py` and `lhf_rule.py`.
+- **Method:** grep for `_sha256` comparisons, `.get(...)` and `_i(..., default)` reads that feed a gate, receipt or admission, step cuts, and launch-time reads of operator hashes or platforms.
+- **Rule:** each hit was marked recomputed, pinned or declaration-only. Only declaration-only hits feeding a gate were fixed.
+
+| Class | Hits and disposition |
+|---|---|
+| (a) declaration instead of bytes | Fixed: the parsed-list digest (E); `finalized.json` against manifest list evidence, now backed by the physical checkpoint pairs (D), by `list_binding_failures` against the list bytes (E) and by the recomputed digest. Recomputed already: `admission_sha256`, list file sha256s (`parse_list`), receipts and sizing records (`logged_doc`), identities in `manifest_failures`, the HELPS verdict in `cmd_panel` |
+| (b) launch trusts operator input | Fixed: the extension list (C); host, wheel, model and thresholds (G). Already pinned: the list bytes by route (`ROUND29_LISTS`), the receipts by gate, head and binds, the Stage B schedule machine, the chunk receipt (now bound to the same engine reading) |
+| (c) rows not bound to an executed step | Fixed: F and aside rows to `lhf_exec`, and hand events to the executed sales and consumables (B). Non-F LH rows and the AO, RR and hand-score streams are compared to the control row by row (prefix identity), with steps now required (sweep) |
+| (d) gates passing on missing data | Fixed: missing checkpoints (D); a missing `lhf_exec` stream (B); missing or malformed blind intervals and outcomes (H; `exec_failures` and `round29_hand_step_failures` read `entry_step` with defaults, which the accounting gate now validates); step-less rows in the step-cut streams (sweep commit). Reviewed and left: `coverage` and `h2_failures` defaults read rows already schema-checked by the honesty gate |
+
+Not changed, judged acceptable: the panel checker binds the verdict's sha256 but not the panel manifest's helps
+`receipt_sha256` (the precheck verified that receipt before launch, and it binds the same verdict). The finalizer's
+contiguous-range path (the panel) does not count checkpoint pairs; no Round 29 gate reads a finalized range output.
+
+### Tests and baseline at the fix head
+
+The suites ran once at f59f7ed1f on Linux: nice 10, three processes, no xdist, BLAS threads 1. They are
+`notes/minimum_tests.md` item 1 plus the section 11 list. `rust_scripted_shop.py`, `rust_shop_panel.py` and
+`finalize_panel.py` changed, so `tests/test_disk_retention.py` is included:
+
+```bash
+PY=~/.cache/jdvenvs/py-rust023/bin/python
+$PY -m pytest -q -rs tests/test_round29.py                                     # 79 passed (9 min 22 s)
+$PY -m pytest -q -rs tests/test_round27.py tests/test_round28.py               # 140 passed, 2 skipped (13 min 0 s)
+$PY -m pytest -q -rs tests/test_shop09_lh.py tests/test_shop20_arms.py tests/test_shop07_lh.py tests/test_shop11.py \
+    tests/test_shop25.py "tests/test_shop26.py::test_code_files_cover_a_played_game" tests/test_disk_retention.py
+                                                                               # 106 passed, 1 skipped (15 min 15 s)
+```
+
+**325 passed, 3 skipped, 0 failed.** The skips are as before: `test_round28.py:1410` x2 (B1, smoke 2 only) and
+`test_shop07_lh.py:332` (no shop04c_s1 model on Linux). Whole games were played only on the spent deals 963001 and
+963014.
+
+Baseline integrity: `git diff 13d428923 -- scripts/lookahead_hand_rule.py scripts/rust_baselines.py` plus the 12
+`V2_SOURCES` files and `native/` is empty (0 bytes) at f59f7ed1f. The hooks stay inert for the other arms:
+`test_hooks_are_inert_for_every_other_arm` and `test_lhf_rule_is_never_imported_for_the_control` pass. The control's
+streams are unchanged; only `LHF2RR78AOa4` gains `lhf_exec` (`test_arm_identity_block_and_baseline_digests`). The
+`lhf` block's `module_sha256` changed again (`lhf_rule.py` changed in A and B).
+
+**A real game with the live H2 check on, at f59f7ed1f.** This is a scratch script outside the suite. It plays 963014
+in-process with the LHF arm (copy s1, `LHF_H2_CHECK=1`, through `run_job`) and took 283 s. Results:
+- 10 F decisions on both paths, every row's `h2_boards` equal to its `seeds`, and 10 `lhf_exec` records.
+- `honesty_failures(..., h2=True)`, `f_log_failures` (with the exec binding), `blind_row_failures`, `step_field_failures`
+  and `hand_step_failures` are all empty.
+- The ordered-layout check raised no false positive on a real game.
+
+### What the smoke and Stage A/B operators must do differently
+
+- **Smoke extension:** run `round29_check.py smoke` on the initial outs first. If they are valid but lack coverage,
+  it writes `<out stem>.receipt.json` with gate `smoke-extension` and exits 1. Launch the extension with
+  `--round29-receipt` and `--round29-receipt-sha256` set to that file. The initial list launches with no receipt.
+  The combined readout takes `--extension-admission <that file>`.
+- **Machines:** Stage A launches only on the Mac, and the CLI now refuses it elsewhere. Every Round 29 launch refuses
+  a wheel other than the machine's pinned official wheel, a model not equal to its pin, and other thresholds.
+- **Outputs:** `--out` must be new, or hold its own matching manifest. An output with checkpoints or results but no
+  manifest refuses.
+- **New stream:** the treatment's results and checkpoints carry `lhf_exec`. Smoke checkpoints are read back in full
+  at the readout, so copy every `ckpt/*.jsonl.gz` with each out.
+
+### Should-fix deferred (with the r2 note's judgment)
+
+1. Smoke and Stage A/B descriptive measures: may wait for their readouts (they enter no current gate, S5 or the
+   Stage B verdict); the checkpoint evidence is preserved and now checked complete.
+2. Panel export flags, HELPS PASS field and the physical artifact hash: may wait for the panel route (the export
+   fails closed on the panel receipt over the exact result bytes).
+3. Separate notes/list commit: may wait (the job binds exact list and receipt bytes). The launch input pins were
+   done (G).
+4. The missing archived treatment key diagnostic: may wait (it cannot issue sizing or a receipt). The impossible
+   loss and blind bounds were done (B, H).
+5. Retention of logged sizing and readout files: operational; their hashes already prevent substitution.
+   Unmanifested resume was done (F).
+
 ## Review fix round 1 (fresh Sol review of 487a87596, `advisor/round29_code_review_sol.md`: FIX REQUIRED)
 
 Builder: Claude Opus 5.5 implementation sub-agent, 21 Nov 2026. **Build head: 8646ea922** (8437cba42 is the last behaviour change; 8646ea922
