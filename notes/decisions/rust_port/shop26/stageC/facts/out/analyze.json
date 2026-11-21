@@ -1,0 +1,1378 @@
+{
+ "inputs": {
+  "scan_games": 15000,
+  "ao2_games": 1629,
+  "kk_games": 982,
+  "kf_games": 982,
+  "eligible": 982,
+  "strata": {
+   "brainstorm": 410,
+   "blueprint": 572
+  }
+ },
+ "0_reconcile": {
+  "blueprint V Kk-base": {
+   "N": 572,
+   "G": 324,
+   "mean": 0.8322,
+   "se": 0.1418,
+   "lo": 0.5532,
+   "hi": 1.1112
+  },
+  "blueprint Kf-base": {
+   "N": 572,
+   "G": 324,
+   "mean": 0.1311,
+   "se": 0.1381,
+   "lo": -0.1405,
+   "hi": 0.4028
+  },
+  "blueprint Kk-Kf": {
+   "N": 572,
+   "G": 324,
+   "mean": 0.701,
+   "se": 0.0873,
+   "lo": 0.5293,
+   "hi": 0.8728
+  },
+  "brainstorm V Kk-base": {
+   "N": 410,
+   "G": 259,
+   "mean": 0.6341,
+   "se": 0.16,
+   "lo": 0.319,
+   "hi": 0.9493
+  },
+  "brainstorm Kf-base": {
+   "N": 410,
+   "G": 259,
+   "mean": 0.5634,
+   "se": 0.1523,
+   "lo": 0.2635,
+   "hi": 0.8633
+  },
+  "brainstorm Kk-Kf": {
+   "N": 410,
+   "G": 259,
+   "mean": 0.0707,
+   "se": 0.0547,
+   "lo": -0.037,
+   "hi": 0.1784
+  },
+  "coverage": {
+   "s1": {
+    "purchases": 130,
+    "pairs": 99,
+    "probe_paths_tried": 36
+   },
+   "s2": {
+    "purchases": 137,
+    "pairs": 105,
+    "probe_paths_tried": 41
+   },
+   "s3": {
+    "purchases": 138,
+    "pairs": 118,
+    "probe_paths_tried": 39
+   }
+  },
+  "bp_trades_no_exit_target": 11,
+  "ao_games_held_copier": 363,
+  "bp_only_probe_games": 167,
+  "outcomes": {
+   "trade": 982
+  },
+  "clock_exit_rows_agree": {
+   "true": 12104
+  }
+ },
+ "1_bank": {
+  "fit_labels_total": 1336,
+  "fit_labels": {
+   "j_blueprint|buy|direct_free|blueprint": 61,
+   "j_blueprint|buy|sale_free|blueprint": 22,
+   "j_blueprint|buy|sale_full|blueprint": 322,
+   "j_blueprint|sale|sale_free|blueprint": 22,
+   "j_blueprint|sale|sale_full|blueprint": 322,
+   "j_brainstorm|buy|direct_free|brainstorm": 27,
+   "j_brainstorm|buy|sale_free|brainstorm": 28,
+   "j_brainstorm|buy|sale_full|brainstorm": 252,
+   "j_brainstorm|sale|sale_free|brainstorm": 28,
+   "j_brainstorm|sale|sale_full|brainstorm": 252
+  },
+  "fit_labels_by_lineage": {
+   "s1|j_blueprint|buy": 130,
+   "s1|j_blueprint|sale": 107,
+   "s1|j_brainstorm|buy": 118,
+   "s1|j_brainstorm|sale": 97,
+   "s2|j_blueprint|buy": 137,
+   "s2|j_blueprint|sale": 115,
+   "s2|j_brainstorm|buy": 114,
+   "s2|j_brainstorm|sale": 108,
+   "s3|j_blueprint|buy": 138,
+   "s3|j_blueprint|sale": 122,
+   "s3|j_brainstorm|buy": 75,
+   "s3|j_brainstorm|sale": 75
+  },
+  "probe_labels_total": 492,
+  "probe_labels": {
+   "j_blueprint|buy|direct_free|blueprint": 37,
+   "j_blueprint|buy|sale_free|blueprint": 14,
+   "j_blueprint|buy|sale_full|blueprint": 116,
+   "j_blueprint|sale|sale_free|blueprint": 14,
+   "j_blueprint|sale|sale_full|blueprint": 116,
+   "j_brainstorm|buy|direct_free|brainstorm": 11,
+   "j_brainstorm|buy|sale_free|brainstorm": 7,
+   "j_brainstorm|buy|sale_full|brainstorm": 85,
+   "j_brainstorm|sale|sale_free|brainstorm": 7,
+   "j_brainstorm|sale|sale_full|brainstorm": 85
+  },
+  "trades": {
+   "j_blueprint|direct_free|blueprint|fit": 61,
+   "j_blueprint|direct_free|blueprint|probe": 37,
+   "j_blueprint|sale_free|blueprint|fit": 22,
+   "j_blueprint|sale_free|blueprint|probe": 14,
+   "j_blueprint|sale_full|blueprint|fit": 322,
+   "j_blueprint|sale_full|blueprint|probe": 116,
+   "j_brainstorm|direct_free|brainstorm|fit": 27,
+   "j_brainstorm|direct_free|brainstorm|probe": 11,
+   "j_brainstorm|sale_free|brainstorm|fit": 28,
+   "j_brainstorm|sale_free|brainstorm|probe": 7,
+   "j_brainstorm|sale_full|brainstorm|fit": 252,
+   "j_brainstorm|sale_full|brainstorm|probe": 85
+  },
+  "invalid_label_groups": 0,
+  "labels_illegal_rows": 0,
+  "sold_by_K": {
+   "j_blueprint|S|j_odd_todd": 26,
+   "j_blueprint|S|j_hanging_chad": 25,
+   "j_blueprint|D|j_ice_cream": 21,
+   "j_blueprint|S|j_scary_face": 21,
+   "j_blueprint|S|j_blue_joker": 19,
+   "j_blueprint|S|j_mad": 19,
+   "j_blueprint|S|j_clever": 16,
+   "j_blueprint|S|j_shoot_the_moon": 16,
+   "j_blueprint|S|j_abstract": 16,
+   "j_blueprint|S|j_smiley": 16,
+   "j_blueprint|S|j_sly": 16,
+   "j_blueprint|S|j_crazy": 14,
+   "j_blueprint|S|j_half": 14,
+   "j_blueprint|S|j_jolly": 14,
+   "j_blueprint|D|j_popcorn": 12,
+   "j_blueprint|S|j_fibonacci": 12,
+   "j_blueprint|S|j_raised_fist": 12,
+   "j_blueprint|S|j_joker": 12,
+   "j_blueprint|S|j_wrathful_joker": 11,
+   "j_blueprint|S|j_misprint": 11,
+   "j_blueprint|S|j_even_steven": 11,
+   "j_blueprint|S|j_photograph": 10,
+   "j_blueprint|S|j_droll": 10,
+   "j_blueprint|S|j_swashbuckler": 10,
+   "j_blueprint|S|j_arrowhead": 9,
+   "j_blueprint|S|j_crafty": 7,
+   "j_blueprint|S|j_onyx_agate": 7,
+   "j_blueprint|S|j_lusty_joker": 7,
+   "j_blueprint|S|j_scholar": 6,
+   "j_blueprint|D|j_selzer": 6,
+   "j_blueprint|S|j_greedy_joker": 6,
+   "j_blueprint|S|j_devious": 6,
+   "j_blueprint|D|j_banner": 6,
+   "j_blueprint|S|j_walkie_talkie": 5,
+   "j_blueprint|S|j_seeing_double": 5,
+   "j_blueprint|S|j_baron": 5,
+   "j_blueprint|S|j_gluttenous_joker": 5,
+   "j_blueprint|S|j_zany": 4,
+   "j_blueprint|S|j_duo": 3,
+   "j_blueprint|S|j_pareidolia": 3,
+   "j_blueprint|S|j_splash": 2,
+   "j_blueprint|S|j_stencil": 2,
+   "j_blueprint|D|j_gros_michel": 2,
+   "j_blueprint|S|j_hack": 2,
+   "j_blueprint|S|j_order": 2,
+   "j_blueprint|S|j_wily": 2,
+   "j_blueprint|S|j_blackboard": 2,
+   "j_blueprint|S|j_baseball": 1,
+   "j_blueprint|S|j_family": 1,
+   "j_blueprint|S|j_sock_and_buskin": 1,
+   "j_blueprint|S|j_flower_pot": 1,
+   "j_blueprint|S|j_stuntman": 1,
+   "j_blueprint|S|j_ancient": 1,
+   "j_brainstorm|S|j_hanging_chad": 23,
+   "j_brainstorm|S|j_raised_fist": 21,
+   "j_brainstorm|S|j_odd_todd": 19,
+   "j_brainstorm|D|j_ice_cream": 19,
+   "j_brainstorm|S|j_crazy": 18,
+   "j_brainstorm|S|j_misprint": 17,
+   "j_brainstorm|S|j_mad": 16,
+   "j_brainstorm|S|j_scary_face": 15,
+   "j_brainstorm|S|j_half": 13,
+   "j_brainstorm|S|j_blue_joker": 13,
+   "j_brainstorm|S|j_shoot_the_moon": 12,
+   "j_brainstorm|S|j_sly": 10,
+   "j_brainstorm|S|j_even_steven": 10,
+   "j_brainstorm|S|j_smiley": 10,
+   "j_brainstorm|S|j_walkie_talkie": 9,
+   "j_brainstorm|S|j_jolly": 9,
+   "j_brainstorm|D|j_popcorn": 8,
+   "j_brainstorm|S|j_arrowhead": 8,
+   "j_brainstorm|S|j_gluttenous_joker": 8,
+   "j_brainstorm|S|j_clever": 7,
+   "j_brainstorm|S|j_joker": 7,
+   "j_brainstorm|S|j_abstract": 7,
+   "j_brainstorm|S|j_photograph": 6,
+   "j_brainstorm|S|j_stencil": 6,
+   "j_brainstorm|D|j_gros_michel": 5,
+   "j_brainstorm|S|j_swashbuckler": 5,
+   "j_brainstorm|S|j_zany": 5,
+   "j_brainstorm|S|j_onyx_agate": 5,
+   "j_brainstorm|S|j_droll": 5,
+   "j_brainstorm|S|j_bloodstone": 4,
+   "j_brainstorm|S|j_scholar": 4,
+   "j_brainstorm|S|j_greedy_joker": 4,
+   "j_brainstorm|S|j_fibonacci": 4,
+   "j_brainstorm|S|j_wrathful_joker": 4,
+   "j_brainstorm|S|j_devious": 4,
+   "j_brainstorm|S|j_lusty_joker": 3,
+   "j_brainstorm|S|j_duo": 3,
+   "j_brainstorm|S|j_baseball": 3,
+   "j_brainstorm|D|j_selzer": 3,
+   "j_brainstorm|S|j_splash": 3,
+   "j_brainstorm|S|j_blackboard": 3,
+   "j_brainstorm|D|j_banner": 2,
+   "j_brainstorm|S|j_hack": 2,
+   "j_brainstorm|D|j_ramen": 2,
+   "j_brainstorm|S|j_order": 2,
+   "j_brainstorm|S|j_crafty": 1,
+   "j_brainstorm|S|j_trio": 1,
+   "j_brainstorm|S|j_family": 1,
+   "j_brainstorm|S|j_ancient": 1,
+   "j_brainstorm|S|j_flower_pot": 1,
+   "j_brainstorm|S|j_baron": 1
+  },
+  "sold_class": {
+   "j_blueprint|D": 47,
+   "j_blueprint|S": 427,
+   "j_brainstorm|D": 39,
+   "j_brainstorm|S": 333
+  },
+  "exit_target": {
+   "j_blueprint|blueprint|fit|compat": 400,
+   "j_blueprint|blueprint|fit|none": 5,
+   "j_blueprint|blueprint|probe|compat": 161,
+   "j_blueprint|blueprint|probe|none": 6,
+   "j_brainstorm|brainstorm|fit|compat": 307,
+   "j_brainstorm|brainstorm|probe|compat": 103
+  },
+  "no_exit_target_trades": {
+   "j_blueprint|blueprint|fit|direct_free|in_bank|labels 1": 1,
+   "j_blueprint|blueprint|fit|sale_free|in_bank|labels 2": 1,
+   "j_blueprint|blueprint|fit|sale_full|in_bank|labels 2": 3,
+   "j_blueprint|blueprint|probe|sale_free|not_in_bank|labels 0": 6
+  },
+  "sale_labels_alt_sales": {
+   "n": 846,
+   "median": 5.0,
+   "min": 1,
+   "max": 7
+  }
+ },
+ "2_keeping": {
+  "Kf j_blueprint (blueprint-only)": {
+   "trades": 572,
+   "removed": {
+    "voluntary_sale|pack_opening|delta 1": 1,
+    "voluntary_sale|shop|delta 1": 220,
+    "voluntary_sale|shop|delta 10": 3,
+    "voluntary_sale|shop|delta 11": 1,
+    "voluntary_sale|shop|delta 13": 1,
+    "voluntary_sale|shop|delta 14": 1,
+    "voluntary_sale|shop|delta 2": 51,
+    "voluntary_sale|shop|delta 3": 40,
+    "voluntary_sale|shop|delta 4": 20,
+    "voluntary_sale|shop|delta 5": 23,
+    "voluntary_sale|shop|delta 6": 21,
+    "voluntary_sale|shop|delta 7": 12,
+    "voluntary_sale|shop|delta 8": 10,
+    "voluntary_sale|shop|delta 9": 1
+   },
+   "kept_to_end": {
+    "lost, blinds after buy 0": 40,
+    "lost, blinds after buy 1": 11,
+    "lost, blinds after buy 2": 12,
+    "lost, blinds after buy 3": 19,
+    "lost, blinds after buy 4": 19,
+    "lost, blinds after buy 5": 14,
+    "lost, blinds after buy 6+": 46,
+    "won": 6
+   },
+   "voluntary_sales": 405,
+   "sold_within_one_blind": 221,
+   "reached_next_shop": 532,
+   "delta_hist": {
+    "1": 221,
+    "2": 51,
+    "3": 40,
+    "4": 20,
+    "5": 23,
+    "6": 21,
+    "7": 12,
+    "8": 10,
+    "9": 1,
+    "10": 3,
+    "11": 1,
+    "13": 1,
+    "14": 1
+   },
+   "by_lineage": {
+    "s1": {
+     "trades": 185,
+     "sold": 115,
+     "sold_le1": 33
+    },
+    "s2": {
+     "trades": 195,
+     "sold": 179,
+     "sold_le1": 155
+    },
+    "s3": {
+     "trades": 192,
+     "sold": 111,
+     "sold_le1": 33
+    }
+   },
+   "by_part": {
+    "fit": {
+     "trades": 405,
+     "sold": 284
+    },
+    "probe": {
+     "trades": 167,
+     "sold": 121
+    }
+   }
+  },
+  "Kk j_blueprint (blueprint-only)": {
+   "trades": 572,
+   "removed": {},
+   "kept_to_end": {
+    "lost, blinds after buy 0": 40,
+    "lost, blinds after buy 1": 26,
+    "lost, blinds after buy 2": 32,
+    "lost, blinds after buy 3": 42,
+    "lost, blinds after buy 4": 43,
+    "lost, blinds after buy 5": 47,
+    "lost, blinds after buy 6+": 306,
+    "won": 36
+   },
+   "voluntary_sales": 0,
+   "sold_within_one_blind": 0,
+   "reached_next_shop": 532,
+   "delta_hist": {},
+   "by_lineage": {
+    "s1": {
+     "trades": 185,
+     "sold": 0,
+     "sold_le1": 0
+    },
+    "s2": {
+     "trades": 195,
+     "sold": 0,
+     "sold_le1": 0
+    },
+    "s3": {
+     "trades": 192,
+     "sold": 0,
+     "sold_le1": 0
+    }
+   },
+   "by_part": {
+    "fit": {
+     "trades": 405,
+     "sold": 0
+    },
+    "probe": {
+     "trades": 167,
+     "sold": 0
+    }
+   }
+  },
+  "Kf j_brainstorm (brainstorm-only)": {
+   "trades": 410,
+   "removed": {
+    "voluntary_sale|selecting_hand|delta 21": 1,
+    "voluntary_sale|selecting_hand|delta 3": 1,
+    "voluntary_sale|shop|delta 1": 26,
+    "voluntary_sale|shop|delta 10": 3,
+    "voluntary_sale|shop|delta 11": 1,
+    "voluntary_sale|shop|delta 12": 2,
+    "voluntary_sale|shop|delta 2": 21,
+    "voluntary_sale|shop|delta 20": 1,
+    "voluntary_sale|shop|delta 3": 27,
+    "voluntary_sale|shop|delta 4": 19,
+    "voluntary_sale|shop|delta 5": 10,
+    "voluntary_sale|shop|delta 6": 10,
+    "voluntary_sale|shop|delta 7": 6,
+    "voluntary_sale|shop|delta 8": 6,
+    "voluntary_sale|shop|delta 9": 3
+   },
+   "kept_to_end": {
+    "lost, blinds after buy 0": 21,
+    "lost, blinds after buy 1": 12,
+    "lost, blinds after buy 2": 27,
+    "lost, blinds after buy 3": 19,
+    "lost, blinds after buy 4": 25,
+    "lost, blinds after buy 5": 29,
+    "lost, blinds after buy 6+": 118,
+    "won": 22
+   },
+   "voluntary_sales": 137,
+   "sold_within_one_blind": 26,
+   "reached_next_shop": 389,
+   "delta_hist": {
+    "1": 26,
+    "2": 21,
+    "3": 28,
+    "4": 19,
+    "5": 10,
+    "6": 10,
+    "7": 6,
+    "8": 6,
+    "9": 3,
+    "10": 3,
+    "11": 1,
+    "12": 2,
+    "20": 1,
+    "21": 1
+   },
+   "by_lineage": {
+    "s1": {
+     "trades": 160,
+     "sold": 77,
+     "sold_le1": 17
+    },
+    "s2": {
+     "trades": 148,
+     "sold": 52,
+     "sold_le1": 7
+    },
+    "s3": {
+     "trades": 102,
+     "sold": 8,
+     "sold_le1": 2
+    }
+   },
+   "by_part": {
+    "fit": {
+     "trades": 307,
+     "sold": 103
+    },
+    "probe": {
+     "trades": 103,
+     "sold": 34
+    }
+   }
+  },
+  "Kk j_brainstorm (brainstorm-only)": {
+   "trades": 410,
+   "removed": {},
+   "kept_to_end": {
+    "lost, blinds after buy 0": 21,
+    "lost, blinds after buy 1": 13,
+    "lost, blinds after buy 2": 32,
+    "lost, blinds after buy 3": 28,
+    "lost, blinds after buy 4": 38,
+    "lost, blinds after buy 5": 42,
+    "lost, blinds after buy 6+": 201,
+    "won": 35
+   },
+   "voluntary_sales": 0,
+   "sold_within_one_blind": 0,
+   "reached_next_shop": 389,
+   "delta_hist": {},
+   "by_lineage": {
+    "s1": {
+     "trades": 160,
+     "sold": 0,
+     "sold_le1": 0
+    },
+    "s2": {
+     "trades": 148,
+     "sold": 0,
+     "sold_le1": 0
+    },
+    "s3": {
+     "trades": 102,
+     "sold": 0,
+     "sold_le1": 0
+    }
+   },
+   "by_part": {
+    "fit": {
+     "trades": 307,
+     "sold": 0
+    },
+    "probe": {
+     "trades": 103,
+     "sold": 0
+    }
+   }
+  },
+  "Kk counters": {
+   "kk_lifts_total": 0,
+   "k_copier_removed_total": 0,
+   "kk_masked_steps_games_gt0": 982,
+   "kk_masked_steps_median": 46.0,
+   "kk_masked_steps_total": 46313,
+   "kf_k_copier_removed_total": 542,
+   "kf_kk_masked_steps_total": 0
+  },
+  "Kk_vs_Kf_split": {
+   "blueprint": {
+    "games": 572,
+    "kf_kept": 167,
+    "kept_same_final_hash": 167,
+    "kept_same_blinds": 167,
+    "kf_removed": 405,
+    "Kk-Kf on removed games": {
+     "N": 405,
+     "G": 257,
+     "mean": 0.9901,
+     "se": 0.1206,
+     "lo": 0.7526,
+     "hi": 1.2276
+    },
+    "Kk-Kf on kept games": {
+     "N": 167,
+     "G": 140,
+     "mean": 0.0,
+     "se": 0.0,
+     "lo": 0.0,
+     "hi": 0.0
+    },
+    "Kk-Kf sum over removed / all games": 0.701,
+    "wins kk/kf/base": [
+     36,
+     19,
+     17
+    ]
+   },
+   "brainstorm": {
+    "games": 410,
+    "kf_kept": 273,
+    "kept_same_final_hash": 273,
+    "kept_same_blinds": 273,
+    "kf_removed": 137,
+    "Kk-Kf on removed games": {
+     "N": 137,
+     "G": 106,
+     "mean": 0.2117,
+     "se": 0.1636,
+     "lo": -0.1127,
+     "hi": 0.536
+    },
+    "Kk-Kf on kept games": {
+     "N": 273,
+     "G": 198,
+     "mean": 0.0,
+     "se": 0.0,
+     "lo": 0.0,
+     "hi": 0.0
+    },
+    "Kk-Kf sum over removed / all games": 0.0707,
+    "wins kk/kf/base": [
+     35,
+     28,
+     20
+    ]
+   }
+  }
+ },
+ "3_keep_states": {
+  "Kk": {
+   "snapshots_copier_held": {
+    "j_brainstorm|brainstorm": {
+     "s1|fit": 812,
+     "s1|probe": 290,
+     "s2|fit": 759,
+     "s2|probe": 195,
+     "s3|fit": 481,
+     "s3|probe": 176,
+     "total": 2713
+    },
+    "j_blueprint|blueprint": {
+     "s1|fit": 862,
+     "s1|probe": 389,
+     "s2|fit": 958,
+     "s2|probe": 444,
+     "s3|fit": 949,
+     "s3|probe": 349,
+     "total": 3951
+    }
+   },
+   "games_with_one_or_more": {
+    "j_brainstorm|brainstorm": {
+     "s1|fit": 112,
+     "s1|probe": 41,
+     "s2|fit": 105,
+     "s2|probe": 32,
+     "s3|fit": 72,
+     "s3|probe": 26,
+     "total": 388
+    },
+    "j_blueprint|blueprint": {
+     "s1|fit": 118,
+     "s1|probe": 52,
+     "s2|fit": 126,
+     "s2|probe": 54,
+     "s3|fit": 129,
+     "s3|probe": 51,
+     "total": 530
+    }
+   },
+   "copier_eternal_in_snapshots": 0
+  },
+  "Kf": {
+   "snapshots_copier_held": {
+    "j_brainstorm|brainstorm": {
+     "s1|fit": 526,
+     "s1|probe": 194,
+     "s2|fit": 575,
+     "s2|probe": 131,
+     "s3|fit": 448,
+     "s3|probe": 165,
+     "total": 2039
+    },
+    "j_blueprint|blueprint": {
+     "s1|fit": 393,
+     "s1|probe": 183,
+     "s2|fit": 41,
+     "s2|probe": 14,
+     "s3|fit": 435,
+     "s3|probe": 158,
+     "total": 1224
+    }
+   },
+   "games_with_one_or_more": {
+    "j_brainstorm|brainstorm": {
+     "s1|fit": 98,
+     "s1|probe": 38,
+     "s2|fit": 100,
+     "s2|probe": 30,
+     "s3|fit": 71,
+     "s3|probe": 25,
+     "total": 362
+    },
+    "j_blueprint|blueprint": {
+     "s1|fit": 91,
+     "s1|probe": 46,
+     "s2|fit": 18,
+     "s2|probe": 7,
+     "s3|fit": 105,
+     "s3|probe": 42,
+     "total": 309
+    }
+   },
+   "copier_eternal_in_snapshots": 0,
+   "snapshots_before_voluntary_sale": {
+    "j_brainstorm|brainstorm": 426,
+    "j_blueprint|blueprint": 600
+   },
+   "sold_games_prior_keep_snapshot": {
+    "j_blueprint|blueprint|has prior keep snapshot": 184,
+    "j_blueprint|blueprint|none": 221,
+    "j_brainstorm|brainstorm|has prior keep snapshot": 111,
+    "j_brainstorm|brainstorm|none": 26
+   }
+  }
+ },
+ "4_own_behaviour": {
+  "AO (scan AO26)": {
+   "games": {
+    "s1": 5000,
+    "s2": 5000,
+    "s3": 5000
+   },
+   "acquisitions": {
+    "j_blueprint|shop_buy": {
+     "s1": 5,
+     "s2": 4,
+     "s3": 5,
+     "total": 14,
+     "per_1000": 0.93
+    },
+    "j_blueprint|pack_pick": {
+     "s1": 9,
+     "s2": 2,
+     "s3": 4,
+     "total": 15,
+     "per_1000": 1.0
+    },
+    "j_brainstorm|shop_buy": {
+     "s1": 30,
+     "s2": 80,
+     "s3": 163,
+     "total": 273,
+     "per_1000": 18.2
+    },
+    "j_brainstorm|pack_pick": {
+     "s1": 13,
+     "s2": 27,
+     "s3": 24,
+     "total": 64,
+     "per_1000": 4.27
+    }
+   },
+   "acquisition_rule_field": {
+    "agent": 366
+   },
+   "fates": {
+    "j_blueprint|agent_sale_shop delta 0": 2,
+    "j_blueprint|agent_sale_shop delta 12": 1,
+    "j_blueprint|agent_sale_shop delta 15": 1,
+    "j_blueprint|agent_sale_shop delta 3": 1,
+    "j_blueprint|agent_sale_shop delta 4": 1,
+    "j_blueprint|agent_sale_shop delta 5": 2,
+    "j_blueprint|agent_sale_shop delta 6": 2,
+    "j_blueprint|agent_sale_shop delta 7": 1,
+    "j_blueprint|agent_sale_shop delta 9": 1,
+    "j_blueprint|held_to_end": 17,
+    "j_brainstorm|agent_sale_shop delta 0": 1,
+    "j_brainstorm|agent_sale_shop delta 1": 1,
+    "j_brainstorm|agent_sale_shop delta 10": 4,
+    "j_brainstorm|agent_sale_shop delta 11": 6,
+    "j_brainstorm|agent_sale_shop delta 12": 6,
+    "j_brainstorm|agent_sale_shop delta 13": 2,
+    "j_brainstorm|agent_sale_shop delta 14": 2,
+    "j_brainstorm|agent_sale_shop delta 16": 3,
+    "j_brainstorm|agent_sale_shop delta 2": 3,
+    "j_brainstorm|agent_sale_shop delta 3": 7,
+    "j_brainstorm|agent_sale_shop delta 4": 5,
+    "j_brainstorm|agent_sale_shop delta 5": 4,
+    "j_brainstorm|agent_sale_shop delta 6": 2,
+    "j_brainstorm|agent_sale_shop delta 7": 4,
+    "j_brainstorm|agent_sale_shop delta 8": 2,
+    "j_brainstorm|agent_sale_shop delta 9": 8,
+    "j_brainstorm|held_to_end": 273,
+    "j_brainstorm|removed_off_events": 4
+   },
+   "agent_shop_sales": {
+    "j_blueprint": 12,
+    "j_brainstorm": 60
+   },
+   "sold_within_one_blind": {
+    "j_blueprint": 2,
+    "j_brainstorm": 2
+   },
+   "reached_next_shop_or_sold_by_then": {
+    "j_blueprint": 29,
+    "j_brainstorm": 317
+   },
+   "removed_off_events_delta": {
+    "j_brainstorm|11": 1,
+    "j_brainstorm|15": 1,
+    "j_brainstorm|2": 1,
+    "j_brainstorm|5": 1
+   },
+   "shop_sales_without_acquisition_event": {},
+   "games_copier_on_board_without_acquisition_event": {},
+   "blind_entries": {
+    "j_blueprint|held": {
+     "s1": 130,
+     "s2": 35,
+     "s3": 89,
+     "total": 254,
+     "per_1000_games": 16.93
+    },
+    "j_blueprint|live": {
+     "s1": 124,
+     "s2": 31,
+     "s3": 84,
+     "total": 239,
+     "per_1000_games": 15.93
+    },
+    "j_brainstorm|held": {
+     "s1": 401,
+     "s2": 904,
+     "s3": 1676,
+     "total": 2981,
+     "per_1000_games": 198.73
+    },
+    "j_brainstorm|live": {
+     "s1": 378,
+     "s2": 845,
+     "s3": 1615,
+     "total": 2838,
+     "per_1000_games": 189.2
+    }
+   },
+   "offered_exits": 1260,
+   "offers_by_reason": {
+    "j_blueprint|after first eligible|eligible direct": 1,
+    "j_blueprint|after first eligible|eligible sale": 25,
+    "j_blueprint|before first eligible|ineligible no_cash": 7,
+    "j_blueprint|before first eligible|ineligible no_sale_candidate": 3,
+    "j_blueprint|first eligible exit|eligible direct": 98,
+    "j_blueprint|first eligible exit|eligible sale": 475,
+    "j_blueprint|no eligible exit in game|ineligible no_cash": 107,
+    "j_blueprint|no eligible exit in game|ineligible no_sale_candidate": 13,
+    "j_brainstorm|after first eligible|eligible direct": 2,
+    "j_brainstorm|after first eligible|eligible sale": 12,
+    "j_brainstorm|before first eligible|ineligible no_cash": 5,
+    "j_brainstorm|before first eligible|ineligible no_sale_candidate": 2,
+    "j_brainstorm|first eligible exit|eligible direct": 38,
+    "j_brainstorm|first eligible exit|eligible sale": 372,
+    "j_brainstorm|no eligible exit in game|ineligible no_cash": 94,
+    "j_brainstorm|no eligible exit in game|ineligible no_sale_candidate": 6
+   },
+   "offered_exit_board_targets": {
+    "j_blueprint|COMPAT joker held|eligible exit": 599,
+    "j_blueprint|COMPAT joker held|ineligible exit": 121,
+    "j_blueprint|no COMPAT joker held|ineligible exit": 9,
+    "j_brainstorm|COMPAT joker held|eligible exit": 424,
+    "j_brainstorm|COMPAT joker held|ineligible exit": 106,
+    "j_brainstorm|no COMPAT joker held|ineligible exit": 1
+   },
+   "offered_exits_copier_already_held": {
+    "false": 1249,
+    "true": 11
+   }
+  },
+  "AO2 family": {
+   "games": {
+    "s1": 5000,
+    "s2": 5000,
+    "s3": 5000
+   },
+   "acquisitions": {
+    "j_blueprint|shop_buy": {
+     "s1": 5,
+     "s2": 4,
+     "s3": 5,
+     "total": 14,
+     "per_1000": 0.93
+    },
+    "j_blueprint|pack_pick": {
+     "s1": 9,
+     "s2": 2,
+     "s3": 4,
+     "total": 15,
+     "per_1000": 1.0
+    },
+    "j_brainstorm|shop_buy": {
+     "s1": 30,
+     "s2": 80,
+     "s3": 163,
+     "total": 273,
+     "per_1000": 18.2
+    },
+    "j_brainstorm|pack_pick": {
+     "s1": 13,
+     "s2": 27,
+     "s3": 24,
+     "total": 64,
+     "per_1000": 4.27
+    }
+   },
+   "acquisition_rule_field": {
+    "agent": 366
+   },
+   "fates": {
+    "j_blueprint|agent_sale_shop delta 0": 2,
+    "j_blueprint|agent_sale_shop delta 3": 1,
+    "j_blueprint|agent_sale_shop delta 4": 1,
+    "j_blueprint|agent_sale_shop delta 5": 2,
+    "j_blueprint|agent_sale_shop delta 6": 2,
+    "j_blueprint|agent_sale_shop delta 7": 2,
+    "j_blueprint|agent_sale_shop delta 9": 1,
+    "j_blueprint|held_to_end": 18,
+    "j_brainstorm|agent_sale_shop delta 0": 1,
+    "j_brainstorm|agent_sale_shop delta 1": 1,
+    "j_brainstorm|agent_sale_shop delta 10": 4,
+    "j_brainstorm|agent_sale_shop delta 11": 5,
+    "j_brainstorm|agent_sale_shop delta 12": 3,
+    "j_brainstorm|agent_sale_shop delta 13": 3,
+    "j_brainstorm|agent_sale_shop delta 14": 2,
+    "j_brainstorm|agent_sale_shop delta 16": 2,
+    "j_brainstorm|agent_sale_shop delta 17": 1,
+    "j_brainstorm|agent_sale_shop delta 2": 4,
+    "j_brainstorm|agent_sale_shop delta 3": 6,
+    "j_brainstorm|agent_sale_shop delta 4": 6,
+    "j_brainstorm|agent_sale_shop delta 5": 4,
+    "j_brainstorm|agent_sale_shop delta 6": 3,
+    "j_brainstorm|agent_sale_shop delta 7": 4,
+    "j_brainstorm|agent_sale_shop delta 8": 3,
+    "j_brainstorm|agent_sale_shop delta 9": 6,
+    "j_brainstorm|held_to_end": 276,
+    "j_brainstorm|removed_off_events": 3
+   },
+   "agent_shop_sales": {
+    "j_brainstorm": 58,
+    "j_blueprint": 11
+   },
+   "sold_within_one_blind": {
+    "j_brainstorm": 2,
+    "j_blueprint": 2
+   },
+   "reached_next_shop_or_sold_by_then": {
+    "j_blueprint": 28,
+    "j_brainstorm": 320
+   },
+   "removed_off_events_delta": {
+    "j_brainstorm|11": 1,
+    "j_brainstorm|15": 1,
+    "j_brainstorm|17": 1
+   },
+   "shop_sales_without_acquisition_event": {},
+   "games_copier_on_board_without_acquisition_event": {},
+   "blind_entries": {
+    "j_blueprint|held": {
+     "s1": 119,
+     "s2": 36,
+     "s3": 88,
+     "total": 243,
+     "per_1000_games": 16.2
+    },
+    "j_blueprint|live": {
+     "s1": 117,
+     "s2": 35,
+     "s3": 87,
+     "total": 239,
+     "per_1000_games": 15.93
+    },
+    "j_brainstorm|held": {
+     "s1": 396,
+     "s2": 934,
+     "s3": 1718,
+     "total": 3048,
+     "per_1000_games": 203.2
+    },
+    "j_brainstorm|live": {
+     "s1": 392,
+     "s2": 922,
+     "s3": 1706,
+     "total": 3020,
+     "per_1000_games": 201.33
+    }
+   },
+   "offered_exits": 1259,
+   "offers_by_reason": {
+    "j_blueprint|after first eligible|eligible direct": 1,
+    "j_blueprint|after first eligible|eligible sale": 25,
+    "j_blueprint|before first eligible|ineligible no_cash": 7,
+    "j_blueprint|before first eligible|ineligible no_sale_candidate": 3,
+    "j_blueprint|first eligible exit|eligible direct": 98,
+    "j_blueprint|first eligible exit|eligible sale": 474,
+    "j_blueprint|no eligible exit in game|ineligible no_cash": 107,
+    "j_blueprint|no eligible exit in game|ineligible no_sale_candidate": 13,
+    "j_brainstorm|after first eligible|eligible direct": 2,
+    "j_brainstorm|after first eligible|eligible sale": 12,
+    "j_brainstorm|before first eligible|ineligible no_cash": 5,
+    "j_brainstorm|before first eligible|ineligible no_sale_candidate": 2,
+    "j_brainstorm|first eligible exit|eligible direct": 38,
+    "j_brainstorm|first eligible exit|eligible sale": 372,
+    "j_brainstorm|no eligible exit in game|ineligible no_cash": 94,
+    "j_brainstorm|no eligible exit in game|ineligible no_sale_candidate": 6
+   },
+   "offered_exit_board_targets": {
+    "j_blueprint|COMPAT joker held|eligible exit": 598,
+    "j_blueprint|COMPAT joker held|ineligible exit": 121,
+    "j_blueprint|no COMPAT joker held|ineligible exit": 9,
+    "j_brainstorm|COMPAT joker held|eligible exit": 424,
+    "j_brainstorm|COMPAT joker held|ineligible exit": 106,
+    "j_brainstorm|no COMPAT joker held|ineligible exit": 1
+   },
+   "offered_exits_copier_already_held": {
+    "false": 1248,
+    "true": 11
+   }
+  },
+  "scan held-copier exits: AO2 shadow status": {
+   "baseline_best|-": 1572,
+   "changed|-": 750,
+   "excluded_baseball|-": 38,
+   "excluded_dagger|-": 4,
+   "excluded_gt6|-": 19,
+   "excluded_lt2|-": 17,
+   "margin_refused|-": 329,
+   "protect_live|-": 50,
+   "single_candidate|-": 457
+  }
+ },
+ "5_power_inputs": {
+  "blueprint": {
+   "N": 572,
+   "G": 324,
+   "sd base": 3.913,
+   "mean base": 16.0052,
+   "sd Kk-base": 3.222,
+   "sd Kf-base": 3.0722,
+   "sd Kk-Kf": 2.0932,
+   "by_lineage": {
+    "s1": {
+     "N": 185,
+     "mean base": 15.7081,
+     "sd base": 3.8941,
+     "sd Kk-base": 3.7478,
+     "sd Kf-base": 3.4856,
+     "sd Kk-Kf": 1.8545
+    },
+    "s2": {
+     "N": 195,
+     "mean base": 15.9846,
+     "sd base": 3.8254,
+     "sd Kk-base": 2.4495,
+     "sd Kf-base": 2.5402,
+     "sd Kk-Kf": 2.5373
+    },
+    "s3": {
+     "N": 192,
+     "mean base": 16.3125,
+     "sd base": 4.0152,
+     "sd Kk-base": 3.3778,
+     "sd Kf-base": 3.1387,
+     "sd Kk-Kf": 1.7663
+    }
+   },
+   "by_part": {
+    "fit": {
+     "N": 405,
+     "mean base": 16.2296,
+     "sd base": 3.9744,
+     "sd Kk-base": 3.1189
+    },
+    "probe": {
+     "N": 167,
+     "mean base": 15.4611,
+     "sd base": 3.7154,
+     "sd Kk-base": 3.4614
+    }
+   },
+   "deals_by_lineages": {
+    "1": 150,
+    "2": 100,
+    "3": 74
+   },
+   "icc_base": {
+    "groups": 174,
+    "games": 422,
+    "n0": 2.425,
+    "msb": 28.118,
+    "msw": 6.003,
+    "icc": 0.6031
+   },
+   "icc_Kk-base": {
+    "groups": 174,
+    "games": 422,
+    "n0": 2.425,
+    "msb": 10.993,
+    "msw": 9.045,
+    "icc": 0.0816
+   },
+   "icc_Kf-base": {
+    "groups": 174,
+    "games": 422,
+    "n0": 2.425,
+    "msb": 10.155,
+    "msw": 7.529,
+    "icc": 0.1257
+   },
+   "counts": {
+    "s1": {
+     "fit 922000-925499": 130,
+     "probe 925500-926999": 55,
+     "all 5000": 185,
+     "per_1000 deals (all)": 37.0,
+     "per_1000 deals (probe)": 36.67
+    },
+    "s2": {
+     "fit 922000-925499": 137,
+     "probe 925500-926999": 58,
+     "all 5000": 195,
+     "per_1000 deals (all)": 39.0,
+     "per_1000 deals (probe)": 38.67
+    },
+    "s3": {
+     "fit 922000-925499": 138,
+     "probe 925500-926999": 54,
+     "all 5000": 192,
+     "per_1000 deals (all)": 38.4,
+     "per_1000 deals (probe)": 36.0
+    }
+   },
+   "counts_AO_scan": {
+    "s1": 185,
+    "s2": 196,
+    "s3": 192
+   }
+  },
+  "brainstorm": {
+   "N": 410,
+   "G": 259,
+   "sd base": 3.6559,
+   "mean base": 16.9634,
+   "sd Kk-base": 3.0908,
+   "sd Kf-base": 2.9148,
+   "sd Kk-Kf": 1.1242,
+   "by_lineage": {
+    "s1": {
+     "N": 160,
+     "mean base": 16.6125,
+     "sd base": 3.5163,
+     "sd Kk-base": 3.3639,
+     "sd Kf-base": 3.0593,
+     "sd Kk-Kf": 1.4615
+    },
+    "s2": {
+     "N": 148,
+     "mean base": 16.7162,
+     "sd base": 3.6404,
+     "sd Kk-base": 2.6046,
+     "sd Kf-base": 2.4222,
+     "sd Kk-Kf": 1.0587
+    },
+    "s3": {
+     "N": 102,
+     "mean base": 17.8725,
+     "sd base": 3.775,
+     "sd Kk-base": 3.3139,
+     "sd Kf-base": 3.3308,
+     "sd Kk-Kf": 0.3122
+    }
+   },
+   "by_part": {
+    "fit": {
+     "N": 307,
+     "mean base": 16.8958,
+     "sd base": 3.5685,
+     "sd Kk-base": 2.9938
+    },
+    "probe": {
+     "N": 103,
+     "mean base": 17.165,
+     "sd base": 3.916,
+     "sd Kk-base": 3.3578
+    }
+   },
+   "deals_by_lineages": {
+    "1": 142,
+    "2": 83,
+    "3": 34
+   },
+   "icc_base": {
+    "groups": 117,
+    "games": 268,
+    "n0": 2.29,
+    "msb": 23.456,
+    "msw": 6.721,
+    "icc": 0.5209
+   },
+   "icc_Kk-base": {
+    "groups": 117,
+    "games": 268,
+    "n0": 2.29,
+    "msb": 10.441,
+    "msw": 8.602,
+    "icc": 0.0854
+   },
+   "icc_Kf-base": {
+    "groups": 117,
+    "games": 268,
+    "n0": 2.29,
+    "msb": 10.046,
+    "msw": 7.486,
+    "icc": 0.13
+   },
+   "counts": {
+    "s1": {
+     "fit 922000-925499": 118,
+     "probe 925500-926999": 42,
+     "all 5000": 160,
+     "per_1000 deals (all)": 32.0,
+     "per_1000 deals (probe)": 28.0
+    },
+    "s2": {
+     "fit 922000-925499": 114,
+     "probe 925500-926999": 34,
+     "all 5000": 148,
+     "per_1000 deals (all)": 29.6,
+     "per_1000 deals (probe)": 22.67
+    },
+    "s3": {
+     "fit 922000-925499": 75,
+     "probe 925500-926999": 27,
+     "all 5000": 102,
+     "per_1000 deals (all)": 20.4,
+     "per_1000 deals (probe)": 18.0
+    }
+   },
+   "counts_AO_scan": {
+    "s1": 160,
+    "s2": 148,
+    "s3": 102
+   }
+  },
+  "tranche blueprint": {
+   "N": 112,
+   "sd Kk-base": 2.7075,
+   "sd Kf-base": 2.2735
+  }
+ },
+ "6_per_lineage": {
+  "blueprint s1": {
+   "V Kk-base": {
+    "N": 185,
+    "G": 185,
+    "mean": 0.827,
+    "se": 0.2755,
+    "lo": 0.2834,
+    "hi": 1.3707
+   },
+   "Kf-base": {
+    "N": 185,
+    "G": 185,
+    "mean": 0.2378,
+    "se": 0.2563,
+    "lo": -0.2678,
+    "hi": 0.7434
+   },
+   "Kk-Kf": {
+    "N": 185,
+    "G": 185,
+    "mean": 0.5892,
+    "se": 0.1363,
+    "lo": 0.3202,
+    "hi": 0.8582
+   }
+  },
+  "blueprint s2": {
+   "V Kk-base": {
+    "N": 195,
+    "G": 195,
+    "mean": 0.8564,
+    "se": 0.1754,
+    "lo": 0.5105,
+    "hi": 1.2024
+   },
+   "Kf-base": {
+    "N": 195,
+    "G": 195,
+    "mean": -0.1282,
+    "se": 0.1819,
+    "lo": -0.487,
+    "hi": 0.2306
+   },
+   "Kk-Kf": {
+    "N": 195,
+    "G": 195,
+    "mean": 0.9846,
+    "se": 0.1817,
+    "lo": 0.6263,
+    "hi": 1.343
+   }
+  },
+  "blueprint s3": {
+   "V Kk-base": {
+    "N": 192,
+    "G": 192,
+    "mean": 0.8125,
+    "se": 0.2438,
+    "lo": 0.3317,
+    "hi": 1.2933
+   },
+   "Kf-base": {
+    "N": 192,
+    "G": 192,
+    "mean": 0.2917,
+    "se": 0.2265,
+    "lo": -0.1551,
+    "hi": 0.7385
+   },
+   "Kk-Kf": {
+    "N": 192,
+    "G": 192,
+    "mean": 0.5208,
+    "se": 0.1275,
+    "lo": 0.2694,
+    "hi": 0.7723
+   }
+  },
+  "brainstorm s1": {
+   "V Kk-base": {
+    "N": 160,
+    "G": 160,
+    "mean": 0.7063,
+    "se": 0.2659,
+    "lo": 0.181,
+    "hi": 1.2315
+   },
+   "Kf-base": {
+    "N": 160,
+    "G": 160,
+    "mean": 0.6562,
+    "se": 0.2419,
+    "lo": 0.1786,
+    "hi": 1.1339
+   },
+   "Kk-Kf": {
+    "N": 160,
+    "G": 160,
+    "mean": 0.05,
+    "se": 0.1155,
+    "lo": -0.1782,
+    "hi": 0.2782
+   }
+  },
+  "brainstorm s2": {
+   "V Kk-base": {
+    "N": 148,
+    "G": 148,
+    "mean": 0.6081,
+    "se": 0.2141,
+    "lo": 0.185,
+    "hi": 1.0312
+   },
+   "Kf-base": {
+    "N": 148,
+    "G": 148,
+    "mean": 0.4392,
+    "se": 0.1991,
+    "lo": 0.0457,
+    "hi": 0.8327
+   },
+   "Kk-Kf": {
+    "N": 148,
+    "G": 148,
+    "mean": 0.1689,
+    "se": 0.087,
+    "lo": -0.0031,
+    "hi": 0.3409
+   }
+  },
+  "brainstorm s3": {
+   "V Kk-base": {
+    "N": 102,
+    "G": 102,
+    "mean": 0.5588,
+    "se": 0.3281,
+    "lo": -0.0921,
+    "hi": 1.2097
+   },
+   "Kf-base": {
+    "N": 102,
+    "G": 102,
+    "mean": 0.598,
+    "se": 0.3298,
+    "lo": -0.0562,
+    "hi": 1.2523
+   },
+   "Kk-Kf": {
+    "N": 102,
+    "G": 102,
+    "mean": -0.0392,
+    "se": 0.0309,
+    "lo": -0.1005,
+    "hi": 0.0221
+   }
+  }
+ }
+}
