@@ -490,7 +490,9 @@ class World:
             raise AssertionError(f"LHF: board card ids not unique or not below the preview counter {self.counter}")
         if _H2["forbidden"] is not None:
             h2_board_check([c.source for c in hand] + areas["deck"] + areas["discard"], self.registry, pub, d)
-            _H2["active"] = (self.registry, self.counter)  # what the scorer's import of this board is checked against
+            want = h2_conserved({a: [int(c["sort_id"]) for c in areas[a]] for a in PLAYING},
+                                set(self.registry) | {int(c["sort_id"]) for c in pub["play"]})
+            _H2["active"] = (self.registry, self.counter, lambda node: want)   # the scorer imports exactly this board
         if self.capture is not None:
             self.capture.append({"hand": [c.source for c in hand], "deck": list(areas["deck"]),
                                  "discard": list(areas["discard"]), "play": list(areas["play"]), "board": d})
@@ -679,7 +681,8 @@ def canonical_snapshot(pub: dict[str, Any]) -> tuple[dict[str, Any], dict[int, d
     if _H2["forbidden"] is not None:
         h2_board_check(hand + deck + known, {**{int(c["sort_id"]): c for c in hand}, **{int(c["sort_id"]): c
                                                                                        for c in deck + known}}, pub, v)
-        _H2["active"] = (reg, nid)                     # every board the plain path scores (root and swap descendants)
+        areas = {a: [int(c["sort_id"]) for c in v["areas"][a]] for a in PLAYING}
+        _H2["active"] = (reg, nid, lambda node: plain_layout(areas, node, set(reg)))   # root and swap descendants
     return v, reg
 
 
@@ -841,7 +844,7 @@ class h2_scorer_hook:
 
             def checked(scorer, g, hand):
                 d = orig(scorer, g, hand)
-                h2_scorer_check(d)
+                h2_scorer_check(d, hand)
                 return d
             rs.Scorer._edited_dict = checked
 
@@ -851,22 +854,57 @@ class h2_scorer_hook:
             rs.Scorer._edited_dict = self.orig
 
 
-def h2_scorer_check(d: dict[str, Any]) -> None:
-    """The live H2 check on a board the scorer imports: its playing cards are exactly the active board model's cards
-    (by id and by value: a face-up card's own scrubbed dict or a stand-in), ids unique, none a live hidden id, the
-    board's counter the model's and above every id. Counts the boards checked."""
-    if _H2["active"] is None:
-        raise AssertionError("LHF live H2: the scorer imported a board no F board model prepared")
-    reg, counter = _H2["active"]
+def h2_scorer_check(d: dict[str, Any], hand: list | None) -> None:
+    """The live H2 check on a board the scorer imports for the node hand `hand`: each playing area holds exactly the
+    card ids the active board model expects for that node, in order (every model card once: plan 3.6's areas and
+    counts), each card by value the model's (a face-up card's own scrubbed dict or a stand-in), none a live hidden id,
+    the board's counter the model's and above every id. Counts the boards checked."""
+    from rust_score import _sid
+    if _H2["active"] is None or hand is None:
+        raise AssertionError("LHF live H2: the scorer imported a board no F board model prepared for a node hand")
+    reg, counter, expect = _H2["active"]
+    want = expect([_sid(c) for c in hand])
+    got_areas = {a: [int(c["sort_id"]) for c in d["areas"].get(a) or []] for a in PLAYING}
     cards = [c for a in PLAYING for c in d["areas"].get(a) or []]
     got = [int(c["sort_id"]) for c in cards]
     bad = [c for c in cards if int(c["sort_id"]) not in reg or
            json.dumps(c, sort_keys=True) != json.dumps(reg[int(c["sort_id"])], sort_keys=True)]
+    if got_areas != want:
+        moved = {a: (len(want[a]), len(got_areas[a])) for a in PLAYING if want[a] != got_areas[a]}
+        raise AssertionError(f"LHF live H2: the scorer's board areas are not the model's for this node (area: "
+                             f"(expected, imported) counts {moved})")
     if bad or len(got) != len(set(got)) or set(got) & _H2["forbidden"] or d["sim"]["next_sort_id"] != counter or \
             counter <= max(got, default=-1):
         raise AssertionError(f"LHF live H2: the scorer's board fails provenance ({len(bad)} foreign cards, ids "
                              f"{sorted(set(got) & _H2['forbidden'])[:3]} live hidden)")
     _H2["checked"] += 1
+
+
+def h2_conserved(layout: dict[str, list[int]], model: set[int]) -> dict[str, list[int]]:
+    """A board layout (area -> ordered ids) that keeps every model card exactly once (plan 3.6); else AssertionError."""
+    ids = [i for a in PLAYING for i in layout[a]]
+    if len(ids) != len(set(ids)) or set(ids) != model:
+        raise AssertionError(f"LHF live H2: a board model does not keep each of its {len(model)} cards exactly once "
+                             f"({len(ids)} placed, {len(set(ids) ^ model)} missing or extra)")
+    return layout
+
+
+def plain_layout(areas: dict[str, list[int]], node: list[int], model: set[int]) -> dict[str, list[int]]:
+    """The plain path's expected board for node hand `node` from the canonical snapshot's areas (ordered ids), by the
+    frozen swap convention: `rust_baselines.DecisionLive.node` (a node k cards short of the canonical hand moves the
+    first k cards of deck + hand outside the node to the discard pile) then `rust_score.Scorer`'s swap (the node's cards
+    in order as the hand; the deck, then the remaining face-up hand, less the node, as the deck)."""
+    import rust_baselines as rb
+    hand, deck, discard = list(areas["hand"]), list(areas["deck"]), list(areas["discard"])
+    ns = set(node)
+    if len(ns) != len(node) or not ns <= set(hand) | set(deck):
+        raise AssertionError("LHF live H2: a plain node hand is not distinct cards of the canonical hand and deck")
+    short = len(hand) - len(node)
+    if rb.SHORT_NODE_FIX and short > 0:
+        out = [i for i in deck + hand if i not in ns][:short]
+        deck, hand, discard = [i for i in deck if i not in out], [i for i in hand if i not in out], discard + out
+    return h2_conserved({"hand": list(node), "deck": [i for i in deck + hand if i not in ns], "discard": discard,
+                         "play": list(areas["play"])}, model)
 
 
 def h2_board_check(cards: list[dict], registry: dict[int, dict], pub: dict[str, Any], board: dict[str, Any]) -> None:

@@ -879,6 +879,66 @@ def test_live_h2_check_catches_a_bad_plain_swap_descendant(monkeypatch):
     assert len(calls) > 1
 
 
+def _omit(d):
+    d["areas"]["deck"] = d["areas"]["deck"][1:]
+
+
+def _move(d):
+    d["areas"]["discard"] = list(d["areas"]["discard"]) + [d["areas"]["deck"][0]]
+    d["areas"]["deck"] = d["areas"]["deck"][1:]
+
+
+def _reorder(d):
+    d["areas"]["deck"] = [d["areas"]["deck"][1], d["areas"]["deck"][0]] + d["areas"]["deck"][2:]
+
+
+@pytest.mark.parametrize("path", ["hidden", "plain"])
+@pytest.mark.parametrize("fault", [_omit, _move, _reorder], ids=["omit", "move", "reorder"])
+def test_live_h2_check_catches_a_missing_moved_or_reordered_card_after_the_swap(path, fault, monkeypatch):
+    """Review r2 A: the second board the real dict scorer imports (its `_edited_dict` result, after the swap) loses a
+    model card, moves one to another area or reorders two (ids stay unique and registered); the live check compares
+    each area's ordered ids with the board model's for that node and stops the decision."""
+    import rust_score as rs
+    r = route_state("bl_mark", chips=300, edit=short_round) if path == "hidden" else plain_fixture()
+    orig, calls = rs.Scorer._edited_dict, []
+
+    def faulty(self, g, hand):
+        d = orig(self, g, hand)
+        calls.append(1)
+        if len(calls) == 2:
+            fault(d)
+        return d
+    monkeypatch.setattr(rs.Scorer, "_edited_dict", faulty)
+    monkeypatch.setenv(L.H2_ENV, "1")
+    with pytest.raises(AssertionError, match="live H2"):
+        lhf_decide(r)
+    assert len(calls) == 2
+
+
+def test_live_h2_check_passes_plain_short_nodes(monkeypatch):
+    """Review r2 A (no false positive): a plain decision whose draw pile runs dry in the lookahead scores nodes shorter
+    than the canonical hand (DecisionLive.node's short-node convention); the expected layouts match every import."""
+    import rust_score as rs
+    r = route_state("bl_house", chips=300)
+    s = short_round(r.snap())
+    s["blind"]["disabled"] = True
+    for c in s["areas"]["hand"]:
+        c["facing"] = "front"
+    s["areas"]["discard"] = list(s["areas"]["discard"]) + s["areas"]["deck"][2:]
+    s["areas"]["deck"] = s["areas"]["deck"][:2]
+    r.inject(json.dumps(s))
+    n_hand, short = len(s["areas"]["hand"]), []
+    orig = rs.Scorer._edited_dict
+
+    def rec(self, g, hand):
+        short.append(hand is not None and len(hand) < n_hand)
+        return orig(self, g, hand)
+    monkeypatch.setattr(rs.Scorer, "_edited_dict", rec)
+    monkeypatch.setenv(L.H2_ENV, "1")
+    out = lhf_decide(r)
+    assert out["f"]["path"] == "plain" and any(short) and out["row"]["h2_boards"] == out["row"]["seeds"] > 0
+
+
 def test_tracker_fails_closed_when_the_hooks_did_not_observe_the_blind():
     r = route_state("bl_house", chips=300)
     d = snapshot(r)
