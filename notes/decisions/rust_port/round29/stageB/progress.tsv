@@ -1,5 +1,5 @@
 chunk	start	machine	control_out	treatment_out	list_file	list_sha256	receipt	receipt_sha256	status	reassignment	reassignment_sha256
-0	980000	mac							not_counted	-	-
+0	980000	mac	/home/lostcase/personal_projects/balatro_rl/jobs/round29/out/B00_control	/home/lostcase/personal_projects/balatro_rl/jobs/round29/out/B00_treatment	/home/lostcase/.t3/worktrees/balatro_rl/round29-sched/notes/decisions/rust_port/round29/stageB/lists/B00.txt	65f1c0629627f71dad0d289cc0cc0d108092e64e5fc0469771338359d06bea27	/home/lostcase/.t3/worktrees/balatro_rl/round29-sched/notes/decisions/rust_port/round29/stageB/lists/B00.receipt.json	8235dfc159628c7bd661b179a83b095a368ea68f90cffe399dbe45acccf38119	not_counted	-	-
 1	980050	mac							not_counted	-	-
 2	980100	mac							not_counted	-	-
 3	980150	mac							not_counted	-	-
