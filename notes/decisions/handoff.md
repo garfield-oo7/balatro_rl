@@ -1,21 +1,41 @@
-# Handoff (updated 21 Nov 2026, by the Round 28 thread)
+# Handoff (updated 21 Nov 2026 about 18:30 SGT, by the Round 28 thread)
 
-## Current: Round 28 (B1) plan FROZEN; next: build
-- **Plan:** `rust_port/round28_plan.md`, FROZEN 21 Nov 2026, sha256 03109dea99c19ee9c5d8d5d9a302fdb102f9edc87fca90c2981f8b11f0c807d1
-  (commit b7475fbc0). Council: r1 both DISAGREE; r2 Opus AGREE / Sol DISAGREE; r3 Opus AGREE / Sol DISAGREE on 2 text
-  conflicts whose exact replacement text was applied verbatim (conservative option after 3 rounds); Q4b (Stage 2 at
-  N_run = min(N, 2,000)) accepted by both. Notes `rust_port/advisor/round28_plan_{sol,opus}_r{1,2,3}.md`. Facts
-  `rust_port/round28/facts/`.
-- **Design in one line:** B1 = after RR78 stops on its cash floor at exit 23 (last shop before the Ante 8 Boss), recheck
-  the shelf at a $0 reserve and reroll down to $0 (5 scripted rerolls per exit in total, one trade). Stage 1 = exact-pair
-  pilot on the 353 spent forks (Round 27 Stage A 240 + Stage B 113) on Linux: smoke 1 (RR78 vs the Mac smoke record),
-  smoke 2 (B1), Stage 1a (388 RR78 reruns, identity gate vs the Mac record), Stage 1b (388 B1). Descriptive; go rule
-  (net flips >= 10, >= 15 trades with trades in every copy, scorer failures <= 1%) opens a fresh Mac Stage 2 at
-  N_run = min(N, 2,000); only Stage 2 HELPS adopts B1. Round 29 = LHF in every ending.
-- **Reserved deals:** 976200-976219 (Stage 2 smoke) and 977000-979999 (Stage 2 experiment), Round 28 arms only.
-- `jobs/round27/run` (Linux): removed 21 Nov 16:20 SGT with the owner's yes (`git worktree remove --force`; empty `jobs/round27/` removed).
-- **Machines:** Linux for smokes and Stage 1 (about 10-12 h). The Mac only for Stage 2, under the power rule.
-- **Heartbeat:** none yet; armed before the first long unit.
+## Current: Round 29 (LHF) to FACTS and PLAN; Round 28 (B1) CLOSED, PILOT STOP
+- **Round 29 = LHF**, fixed by Round 28's plan section 8 (`rust_port/round28_plan.md`): LH v2 plays the face-down-card
+  boss blinds (The Wheel / The House / The Mark / The Fish) from public information. Its own facts and plan council;
+  **no new choice-of-lever council**. Baseline: **LH2RR78AOa4** (shop13c_s1-s3 finals +ov2, greedy). Arm name proposed
+  by Opus: LHF2RR78AOa4 (`rust_port/advisor/next_after_round27_opus_r1.md` section 1).
+- **Blocking items for LHF's plan council** (Sol r2, `advisor/next_after_round27_sol_r2.md`; Round 28 plan section 8):
+  a public unseen pool; no face-down discard identities; a proved deal screen or full controls. Opus r1 notes an
+  honesty leak in the earlier by-boss estimate (about 8 points is an upper bound) and three unread premises
+  (`structural_combos_v2` on face-down cards, the boss stream in `select.rs`, the remaining-deck list under gate F).
+  The honesty contract comes before any build.
+- **Machines (owner, 21 Nov):** use the Mac whenever it is idle and on charge (AGENTS.md machines section); re-check the
+  machine choice whenever the plan changes how much a stage plays. Linux is free.
+- **Deals:** Round 28 reserved 976200-976219 and 977000-979999 for its Stage 2, which never ran: unspent. Round 28 plan
+  section 7 lets LHF's plan amend that permission row to reuse them. Spent by Round 28: 963000-963019
+  (smokes; the 963020-963059 supplement did not run), 964000-965249 and 966000-966599 (again, replays of spent Round 27 deals).
+
+## Round 28 (B1) CLOSED, PILOT STOP (21 Nov 2026)
+- **What:** B1 = RR78 with a $0 reroll floor and $0 trade reserve only where RR78 stops on its cash floor at the last
+  shop before the Ante 8 Boss. Stage 1 exact-pair pilot on 388 pairs of spent Round 27 deals (353 floor stops + 35
+  skip pairs), Linux, build head 550cda510; Stage 1a identity vs the Mac record 388/388 PASS.
+- **Result:** all 9 gates PASS; net flips +1 (2 gained, 1 lost), P1 +0.00018 wins/deal [-0.00043, +0.00079] over 1,850
+  deals, exact sign-flip p 1; 21 trades (7/6/8), projected 2.27/1.95/2.59 per copy < 5; **go False -> pilot stop; B1
+  not adopted; baseline stays LH2RR78AOa4.** Result council PASS r1 (Sol + Opus AGREE,
+  `advisor/round28_result_{sol,opus}_r1.md`). Lesson: the last-shop cash lever has little room (median boss-entry cash
+  $27 -> $3 under B1; boss score changed in 96 games, outcome in 3).
+- **Write-up:** notebook entry 67 (`round28-b1-last-shop`), `data/round28_b1_stage1/pairs.csv` (+ `scripts/round28_record.py`),
+  results card, README row; main at 7f896b7d1. Readout files `rust_port/round28/stage1/`.
+- **Storage:** `rust_port/round28/retention.md`; archive `archive/round28/` (Linux) and Mac
+  `~/balatro_backup/from_linux/round28/` (128 files, sha256 OK). Heartbeat deleted.
+- **Open owner decision (removal path list, nothing unique):** Linux `jobs/round28/run` (git worktree at 550cda510,
+  4.1 GB), `jobs/round28/out` (381 MB), `jobs/round28/logs` (100 KB), `~/.t3/worktrees/balatro_rl/round28-main-merge`
+  (4.0 GB, merge-only worktree). Asked in the Round 28 thread. Mac Round 27 copies and shop25's list stay open in their
+  own threads.
+- **Standing owner instructions:** AGENTS.md (council Sol + Opus decides moves; deletions only with the owner's
+  path-list approval; MacBook power rule and use the Mac when idle and on charge; times in SGT; new threads Opus 5.5
+  high; pstack poteto-mode for code). Linux Python `~/.cache/jdvenvs/py-rust023/bin/python`.
 
 # (earlier header) Round 27 thread, 21 Nov 2026 about 02:30 SGT
 
