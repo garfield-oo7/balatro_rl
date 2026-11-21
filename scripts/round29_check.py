@@ -129,6 +129,7 @@ LHF_ROW_KEYS = ("lhf", "path", "pool_size", "m_size", "n_cand", "guard_mark", "g
                 "h2_boards")
 ASIDE_KEYS = ("row", "seed", "step", "k", "ante", "blind_key", "reason", "n_face_down", "n_hand", "net_type")
 PLAY, DISCARD = L.PLAY, L.DISCARD
+EXEC_KEYS = ("seed", "step", "type", "targets")         # an lhf_exec record (lhf_rule.LHFHand.before_live)
 F_INTS = ("seed", "step", "k", "ante", "net_type", "lh_type", "changed", "need", "hands_left", "discards_left",
           "n_face_down", "n_hand", "seeds", "lhf", "pool_size", "m_size", "n_cand", "guard_mark", "guard_order", "mark",
           "h2_boards")
@@ -247,11 +248,16 @@ def track_prefix(rows: list[dict], cut: int) -> list[dict]:
 
 
 def targets_of(x) -> tuple[int, ...] | None:
+    """1-5 distinct slots written exactly as the recorder writes them (decimal integers joined by one space); any
+    other spelling of the same slots is not canonical and gives None, so equal actions have equal strings."""
+    if not isinstance(x, str):
+        return None
     try:
-        out = tuple(int(v) for v in str(x).split())
+        out = tuple(int(v) for v in x.split())
     except ValueError:
         return None
-    return out if out and len(out) <= 5 and len(set(out)) == len(out) else None
+    ok = out and len(out) <= 5 and len(set(out)) == len(out) and x == " ".join(map(str, out))
+    return out if ok else None
 
 
 def row_schema_failures(lab: str, r: dict) -> list[str]:
@@ -301,6 +307,8 @@ def f_log_failures(lab: str, t: dict) -> list[str]:
             any(b["step"] <= a["step"] or b["k"] <= a["k"] for a, b in zip(rows, rows[1:])):
         return [f"{lab}: lh_log steps and k are not integers strictly increasing (one row per routed decision)"]
     fights = f_fights(t)
+    if bad := exec_failures(lab, t, fa, fights):
+        return bad
     scored = collections.Counter(_i(h.get("step"), -1) for h in t.get("hands", []))
     per = collections.defaultdict(lambda: [0, 0])
     for r in fa:
@@ -322,6 +330,53 @@ def f_log_failures(lab: str, t: dict) -> list[str]:
     return bad
 
 
+def exec_failures(lab: str, t: dict, fa: list[dict], fights: list[dict]) -> list[str]:
+    """Review r2 B: the F and aside rows against the recorder's own `lhf_exec` stream (the executed table entry at every
+    step of an F blind, after every replacement). Each record well formed (canonical slot targets for a PlayHand or
+    Discard), steps strictly increasing, inside exactly one F Boss blind's [entry_step, end_step); each F / aside row
+    has the record at its step with its executed type (an F row: its chosen slots too); each executed PlayHand or
+    Discard has exactly one row; each executed SellJoker / UseConsumable is the hand event at that step and every hand
+    event inside an F blind is one (no row can sit on a sale or a consumable)."""
+    ex = t.get("lhf_exec")
+    if not isinstance(ex, list):
+        return [f"{lab}: no lhf_exec stream (the executed action at every F-blind step)"]
+    bad = []
+    for e in ex:
+        ok = isinstance(e, dict) and set(e) == set(EXEC_KEYS) and all(is_int(e.get(k)) for k in EXEC_KEYS[:3]) and \
+            isinstance(e.get("targets"), str) and e["step"] >= 0
+        if ok and e["type"] in (PLAY, DISCARD):
+            ok = targets_of(e["targets"]) is not None
+        if not ok:
+            return [f"{lab}: lhf_exec record {e!r} is malformed"]
+    if any(b["step"] <= a["step"] for a, b in zip(ex, ex[1:])):
+        return [f"{lab}: lhf_exec steps are not strictly increasing"]
+    span = lambda b: (_i(b.get("entry_step"), -1), _i(b.get("end_step"), -1))  # noqa: E731
+    at = {e["step"]: e for e in ex}
+    for e in ex:
+        if sum(lo <= e["step"] < hi for lo, hi in map(span, fights)) != 1:
+            bad.append(f"{lab}: lhf_exec record at step {e['step']} is not inside exactly one F Boss blind")
+    rows = collections.Counter(r["step"] for r in fa)
+    for r in fa:
+        e, typ = at.get(r["step"]), r["net_type"] if is_aside(r) else r["lh_type"]
+        what = f"{lab}: {'aside' if is_aside(r) else 'F'} row at step {r['step']}"
+        if e is None or e["type"] != typ or (not is_aside(r) and e["targets"] != r["lh_targets"]):
+            bad.append(f"{what} claims {typ}/{r.get('lh_targets', '')!r}; the executed action there is "
+                       f"{None if e is None else (e['type'], e['targets'])}")
+    for e in ex:
+        if e["type"] in (PLAY, DISCARD) and rows[e["step"]] != 1:
+            bad.append(f"{lab}: the executed {e['type']} at step {e['step']} has {rows[e['step']]} F / aside rows")
+    for b in fights:
+        lo, hi = span(b)
+        evs = {(_i(x.get("step"), -1), x.get("action")) for x in t.get("hand_events", [])
+               if lo <= _i(x.get("step"), -1) < hi and _i(x.get("ante")) == _i(b.get("ante")) and x.get("boss")}
+        acts = {(e["step"], rsp.HAND_PHASE_TYPES[e["type"]]) for e in ex
+                if lo <= e["step"] < hi and e["type"] in rsp.HAND_PHASE_TYPES}
+        if evs != acts:
+            bad.append(f"{lab}: F blind {b.get('blind_no')}: hand events {sorted(evs)[:4]} are not the executed sales "
+                       f"and consumables {sorted(acts)[:4]}")
+    return bad
+
+
 def f_row_failures(lab: str, t: dict) -> list[str]:
     """Section 5's first check: the F and aside rows bound to the executed actions (f_log_failures), and each F row's
     changed flag agrees with its network and chosen entries; one row per decision step."""
@@ -330,7 +385,7 @@ def f_row_failures(lab: str, t: dict) -> list[str]:
         return bad
     steps = collections.Counter(int(r["step"]) for r in f_rows(t))
     for r in f_rows(t):
-        diff = (str(r.get("net_type")), str(r.get("net_targets"))) != (str(r.get("lh_type")), str(r.get("lh_targets")))
+        diff = (r["net_type"], targets_of(r["net_targets"])) != (r["lh_type"], targets_of(r["lh_targets"]))
         if int(diff) != _i(r.get("changed"), -1):
             bad.append(f"{lab}: F row at step {r.get('step')} has changed {r.get('changed')} for network "
                        f"{r.get('net_type')}/{r.get('net_targets')} and chosen {r.get('lh_type')}/{r.get('lh_targets')}")
@@ -410,7 +465,10 @@ def end_to_end_failures(lab: str, a: dict, b: dict, archive: bool) -> list[str]:
     a, b = ({**g, "row": {k: v for k, v in g["row"].items() if k not in LHF_FIELDS}} for g in (a, b))
     if archive:
         a, b = ({**g, "hand_events": no_step(g.get("hand_events", []))} for g in (a, b))
-    return c25.compare_games(lab, a, b, r28.declared_streams(CTRL, flags))
+    bad = c25.compare_games(lab, a, b, r28.declared_streams(CTRL, flags))
+    if "lhf_exec" in a and "lhf_exec" in b:            # two treatment games (Linux vs Mac): the executed F actions too
+        _same(lab, "lhf_exec rows", a.get("lhf_exec"), b.get("lhf_exec"), bad)
+    return bad
 
 
 # ------------------------------------------------------------------------------------------------ accounting and honesty
@@ -607,6 +665,20 @@ def gate_lines(gates: dict, redact: bool = False) -> list[str]:
     return out + ["gates: " + ", ".join(f"{g} {'PASS' if not gates[g] else 'FAIL'}" for g in GATES)]
 
 
+def games_of(jobs: list[tuple[str, dict]], arm: str) -> tuple[dict, list[str]]:
+    """round28_check.games_of plus each game's `lhf_exec` records (an LHF job's own stream; stream_failures requires
+    it in every treatment job)."""
+    games, dup = r28.games_of(jobs, arm)
+    for f, j in jobs:
+        if j.get("arm") == arm and isinstance(j.get("lhf_exec"), list):
+            per = by_seed(j["lhf_exec"])
+            for r in j.get("rows", []):
+                g = games.get((copy_of(j["agent"]), int(r["seed"])))
+                if g is not None and g["file"] == f:
+                    g["lhf_exec"] = per.get(int(r["seed"]), [])
+    return games, dup
+
+
 def arm_checks(outs: list[dict], arm: str, want: set, head: str, route: str, gates: dict,
                inputs: dict | None = None, platform: str | None = None) -> dict:
     """complete, streams, pins and each game's accounting and honesty for one arm's outs against the expected
@@ -614,7 +686,7 @@ def arm_checks(outs: list[dict], arm: str, want: set, head: str, route: str, gat
     h2 = route == "smoke"                              # the live H2 check: on in the smoke only, recorded in the manifest
     inputs = {**(inputs or {}), "h2_check": "1" if h2 else "0"}
     jobs = out_jobs(outs)
-    games, dup = r28.games_of(jobs, arm)
+    games, dup = games_of(jobs, arm)
     gates["complete"] += dup + r28.other_arm_failures(outs, arm)
     for o in outs:
         gates["complete"] += rc.out_complete_failures(o)

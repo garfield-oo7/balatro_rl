@@ -728,12 +728,23 @@ class LHFHand(lhr.LookaheadHandV2Var):
         self.lhf_counts = dict.fromkeys(self.COUNTERS, 0)
         self.last_f: dict | None = None
         self.last_pub: dict | None = None
+        self.exec_log: list[dict] = []
 
     def start(self, deal: int) -> None:
         super().start(deal)
         self.tracker = Tracker()
         self.lhf_counts = dict.fromkeys(self.COUNTERS, 0)
         self.last_f = self.last_pub = None
+        self.exec_log = []
+
+    def before_live(self, rw, seed: int, step: int, fa) -> None:
+        """The play loop's hook with the executed action (the final table entry after every replacement), just before
+        the engine step: inside an F blind an `lhf_exec` record of its public type and slot targets (the checker binds
+        every F and aside row to it; review r2 B), then the tracker's own hook."""
+        if self.tracker.token is not None:
+            self.exec_log.append({"seed": int(seed), "step": int(step), "type": int(fa.action_type),
+                                  "targets": " ".join(str(int(i)) for i in fa.card_target or ())})
+        self.tracker.before_live(rw, int(fa.action_type), fa.card_target)
 
     @staticmethod
     def f_decision(d: dict[str, Any]) -> bool:

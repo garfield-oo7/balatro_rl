@@ -1909,7 +1909,7 @@ def _play_seed(env, model, ctrl: ShopController, seed: int, events: list | None 
         if k_watch:                                      # shop26: the first transition that removes K's copier
             ctrl.k_tracker.before_step([int(j.sort_id) for j in rw.cache.game.jokers], phase, steps, fa)
         if ctrl.lhf and fa is not None:                  # Round 29 LHF: the executed action (after every replacement)
-            ctrl.lh_player.tracker.before_live(rw, int(fa.action_type), fa.card_target)
+            ctrl.lh_player.before_live(rw, seed, steps, fa)
         obs, _, term, trunc, info = env.step(int(a))
         if k_watch:
             ctrl.k_tracker.after_step([int(j.sort_id) for j in rw.cache.game.jokers], bool(term or trunc))
@@ -1993,6 +1993,7 @@ def _play_seed(env, model, ctrl: ShopController, seed: int, events: list | None 
                if isinstance(ctrl.oh, str) and ctrl.oh == "O" else {}),
             **({**ctrl.lh_player.row_fields(), "agent_steps": int(info.get("run/agent_steps", -1)),
                 "lh_log": ctrl.lh_player.log} if ctrl.lh else {}),
+            **({"lhf_exec": ctrl.lh_player.exec_log} if ctrl.lhf else {}),           # Round 29 LHF only
             **({f"lhk_{k}": v for k, v in ctrl.lhk_counts.items()} if ctrl.lh_kind else {}),      # shop18 LHK only
             **({f"lhs_{k}": v for k, v in ctrl.lhs_counts.items()} if ctrl.lh_shadow else {}),    # shop18 AOS only
             **({**swr.game_fields(rw.swaps), "engine_steps": steps, "rule_swaps": rule_swaps,

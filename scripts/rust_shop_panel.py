@@ -139,8 +139,9 @@ RB_STREAMS = ("rb_log", "rb_track")                     # shop22 RB only (writte
 RR_STREAMS = ("rr_log", "rr_track")                     # shop25 RR only (written for the rr-flag arms alone)
 B1_STREAMS = ("b1_log", "b1_track")                     # Round 28 B1 only (written for the b1-flag arms alone)
 S26_STREAMS = ("s26_exits", "ao2_log", "k_log")         # shop26 Stage B only (written for the s26-flag arms alone)
+LHF_STREAMS = ("lhf_exec",)                             # Round 29 LHF only: the executed action at every F-blind step
 STREAMS = ("events", "hand_events", "offers", *RECORDER_STREAMS, *AF_STREAMS, *AO_STREAMS, *LH_STREAMS, *SWAP_STREAMS,
-           *OH_STREAMS, *OWNER_STREAMS, *RAO_STREAMS, *RB_STREAMS, *RR_STREAMS, *S26_STREAMS, *B1_STREAMS)
+           *OH_STREAMS, *OWNER_STREAMS, *RAO_STREAMS, *RB_STREAMS, *RR_STREAMS, *S26_STREAMS, *B1_STREAMS, *LHF_STREAMS)
 
 
 def arm_streams(arm: str, flags: dict | None = None) -> tuple[str, ...]:
@@ -153,7 +154,7 @@ def arm_streams(arm: str, flags: dict | None = None) -> tuple[str, ...]:
             *(OH_STREAMS if rss.ARMS[arm].get("oh") else ()), *(OWNER_STREAMS if owner_arm(arm) else ()),
             *(RAO_STREAMS if rss.ARMS[arm].get("rao") else ()), *(RB_STREAMS if rss.ARMS[arm].get("rb") else ()),
             *(RR_STREAMS if rss.rr_arm(arm) else ()), *(S26_STREAMS if rss.ARMS[arm].get("s26") else ()),
-            *(B1_STREAMS if rss.b1_arm(arm) else ()))
+            *(B1_STREAMS if rss.b1_arm(arm) else ()), *(LHF_STREAMS if rss.lhf_arm(arm) else ()))
 
 
 def owner_arm(arm: str) -> bool:
@@ -466,7 +467,7 @@ def merge_chunks(results: list[dict]) -> list[dict]:
     for r in results:
         key = (r["agent"], r["arm"])
         if key not in merged:
-            merged[key] = {**r, "rows": list(r["rows"]), **{k: list(r.get(k, [])) for k in STREAMS if k in r or k not in (*SWAP_STREAMS, *OH_STREAMS, *OWNER_STREAMS, *RAO_STREAMS, *RB_STREAMS, *RR_STREAMS, *S26_STREAMS, *B1_STREAMS)}}
+            merged[key] = {**r, "rows": list(r["rows"]), **{k: list(r.get(k, [])) for k in STREAMS if k in r or k not in (*SWAP_STREAMS, *OH_STREAMS, *OWNER_STREAMS, *RAO_STREAMS, *RB_STREAMS, *RR_STREAMS, *S26_STREAMS, *B1_STREAMS, *LHF_STREAMS)}}
         else:
             m = merged[key]
             if m.get("identity") != r.get("identity"):

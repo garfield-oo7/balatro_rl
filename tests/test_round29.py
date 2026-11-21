@@ -977,7 +977,7 @@ def test_arm_identity_block_and_baseline_digests(monkeypatch):
     assert (b["version"], b["S"], b["pool"], b["mark_constraint"], b["order_channel"], b["streams"],
             b["continuation_draws"]) == (1, 8, "remaining_view_v1", "guarded", "guarded", 29, 1)
     assert b["plain_path"] == {"look": "wrapped", "draws": 8, "depth": 2}
-    assert rsp.arm_streams(TREAT) == rsp.arm_streams(CTRL)
+    assert rsp.arm_streams(TREAT) == (*rsp.arm_streams(CTRL), "lhf_exec")    # review r2 B: the executed F actions
     assert lhr.DECISION_COLUMNS[-1] == "seconds" and len(lhr.DECISION_COLUMNS) == 17
 
 
@@ -1498,6 +1498,8 @@ def test_whole_lhf_games_against_the_recorded_control(monkeypatch, tmp_path):
         games[arm] = {"row": r0, **{k: of(src, k, s) for k in GAME_STREAMS}, "arm": arm, "file": arm,
                       "identity": src["identity"]}
     t, c = games[TREAT], games[CTRL]
+    t["lhf_exec"] = of(res, "lhf_exec", s)                            # review r2 B: the recorder's executed F actions
+    assert {e["step"] for e in t["lhf_exec"]} >= {r["step"] for r in f_rows} and of(res, "lhf_exec", 963001) == []
     assert C.eligible(c) and C.first_f(c)["blind_key"] == "bl_mark" and C.s_star(t) > max(
         r["step"] for r in f_rows if r["blind_key"] == "bl_mark")
     assert C.prefix_failures("963014", c, t, True) == ([], True)
@@ -1599,6 +1601,10 @@ def _lh(step, ante, key, changed=0, f=False, **kw):
     return r
 
 
+def _ex(step, typ, targets=""):
+    return {"seed": 1, "step": step, "type": typ, "targets": targets}
+
+
 def pair_fixture(f_ante=4):
     """A control game (an F Boss at Ante f_ante, blind 3 x f_ante, lost there) and a treatment copy with two F rows in
     that Boss: a common play at step B+1 (changed 0) and the divergence S* = B+2 (changed 1), B = the Boss's entry."""
@@ -1623,9 +1629,11 @@ def pair_fixture(f_ante=4):
          "arm": C.CTRL, "identity": {"flags": {}}, "file": "c"}
     t = _copy.deepcopy(c)
     t["arm"] = C.TREAT
-    for e, st in zip(t["hand_events"], (B - 8, B + 1, B + 3)):        # a new game's pre-action steps (the Big blind, Boss)
+    for e, st in zip(t["hand_events"], (B - 8, B, B + 3)):            # a new game's pre-action steps (the Big blind, Boss)
         e["step"] = st
     t["lh_log"] += [_lh(B + 1, f_ante, boss["blind_key"], 0, True, k=1), _lh(B + 2, f_ante, boss["blind_key"], 1, True, k=2)]
+    t["lhf_exec"] = [_ex(B, C.rsp.USE_CONSUMABLE), _ex(B + 1, C.PLAY, "0 1"), _ex(B + 2, C.PLAY, "2 3"),
+                     _ex(B + 3, C.rsp.SELL_JOKER)]                     # the recorder's executed actions in the F Boss
     t["row"].update(lh_decisions=3, lh_replaced=3, lh_changed=1, lh_face_down=2, lh_stepped_aside=0,
                     lhf_decisions=2, lhf_hidden=2, lhf_plain=0, lhf_asides=0, lhf_live_checks=2)
     return c, t, B
@@ -1700,8 +1708,10 @@ def test_checker_no_change_pair_strips_only_the_named_fields():
     for r in t["lh_log"]:
         if r.get("lhf"):
             r["changed"], r["lh_targets"] = 0, r["net_targets"]
-    t["lh_log"].append({"row": "lhf_aside", "seed": 1, "step": B + 3, "k": 3, "ante": 4, "blind_key": "bl_house",
+    t["lh_log"].append({"row": "lhf_aside", "seed": 1, "step": B + 4, "k": 3, "ante": 4, "blind_key": "bl_house",
                         "reason": "gate_j", "n_face_down": 2, "n_hand": 8, "net_type": 1})
+    t["lhf_exec"][2]["targets"] = "0 1"                                # the executed actions follow
+    t["lhf_exec"].append(_ex(B + 4, C.DISCARD, "0 1"))
     for g in (c, t):
         g["blinds"][-1]["discards_used"] = 1                           # the network's discard at the aside
     t["row"].update(lh_changed=0, lh_draw_checked=5, lh_draw_back=4, lh_draw_front=1, seconds=9.9, lhf_asides=1)
@@ -1731,6 +1741,7 @@ def test_checker_shop_and_hand_event_prefix():
     assert C.prefix_failures("p", c, t2, True)[0] == []                # the Boss's cash-out shop is the next ante
     t3 = _copy.deepcopy(t)                                             # archive: one Boss event before S*, changed
     t3["hand_events"] = t3["hand_events"][:2]
+    t3["lhf_exec"] = [e for e in t3["lhf_exec"] if e["type"] != C.rsp.SELL_JOKER]
     t3["hand_events"][1]["key"] = "c_sun"
     assert any("ordered partial" in x for x in C.prefix_failures("p", c, t3, True)[0])
     t3["hand_events"][1]["key"] = "c_star"
@@ -1738,7 +1749,7 @@ def test_checker_shop_and_hand_event_prefix():
     c4, t4 = _copy.deepcopy(c), _copy.deepcopy(t)                      # fresh control: steps on both arms
     for g in (c4, t4):
         for i, e in enumerate(g["hand_events"]):
-            e["step"] = (s - 10, s - 1, s + 1)[i]
+            e["step"] = (s - 10, s - 2, s + 1)[i]
     t4["hand_events"][2]["key"] = "j_y"                                # after S*: free
     assert C.prefix_failures("p", c4, t4, False)[0] == []
     t4["hand_events"][1]["key"] = "c_sun"                              # before S*
@@ -1850,6 +1861,7 @@ def test_checker_honesty_and_adapted_scope():
     t4["lh_log"].append({"row": "lhf_aside", "seed": 1, "step": B + 4, "k": 3, "ante": 4, "blind_key": "bl_house",
                          "reason": "gate_j", "n_face_down": 1, "n_hand": 8, "net_type": 1})
     t4["blinds"][-1]["discards_used"] = 1
+    t4["lhf_exec"].append(_ex(B + 4, C.DISCARD, "0 1"))
     assert any("lhf counters" in x for x in C.honesty_failures("t", t4))
     t4["row"]["lhf_asides"] = 1
     assert C.honesty_failures("t", t4) == [] and C.lh_scope_failures("t", t4, True) == []
@@ -1862,6 +1874,7 @@ def test_checker_honesty_and_adapted_scope():
     t6 = _copy.deepcopy(t)
     t6["blinds"][-1]["discards_used"] = 1
     t6["lh_log"].append(p.log[-1])
+    t6["lhf_exec"].append(_ex(B + 4, C.DISCARD, "0 1"))
     t6["row"].update(lhf_asides=p.row_fields()["lhf_asides"])
     assert C.honesty_failures("t", t6) == [] and C.lh_scope_failures("t", t6, True) == []
     t5 = _copy.deepcopy(t)
@@ -2080,7 +2093,7 @@ def test_hand_event_steps_are_required_before_any_step_cut():
     c, t, B = pair_fixture(6)
     s = C.s_star(t)
     fresh_c = _copy.deepcopy(c)
-    for e, st in zip(fresh_c["hand_events"], (B - 8, B + 1, B + 3)):
+    for e, st in zip(fresh_c["hand_events"], (B - 8, B, B + 3)):
         e["step"] = st
     assert C.prefix_failures("p", fresh_c, t, False)[0] == [] and C.prefix_failures("p", c, t, True)[0] == []
     for bad_step in (None, "x", True, -5, 10 ** 9):
@@ -2164,6 +2177,42 @@ def test_f_rows_are_bound_to_the_executed_actions():
     for edit in (late, slot99, type5, no_discard_left, collide, dropped):
         pre, hon = broken(edit)
         assert pre and hon, edit.__name__
+
+
+def test_f_rows_must_equal_the_recorded_executed_actions():
+    """Review r2 B: the F and aside rows reconcile with the recorder's `lhf_exec` stream (the executed table entry at
+    every F-blind step): a claimed changed discard on the step the recorder and the hand events log as a joker sale,
+    an equivalent but non-canonical target string, changed valid slots the executed play does not have, an executed
+    play with no row, and a missing stream all fail both the prefix and the honesty gate."""
+    import round29_check as C
+    c, t, B = pair_fixture()
+    assert C.prefix_failures("p", c, t, True)[0] == [] and C.honesty_failures("t", t) == []
+
+    def broken(edit):
+        x = _copy.deepcopy(t)
+        edit(x)
+        return C.prefix_failures("p", c, x, True)[0], C.honesty_failures("t", x)
+
+    def discard_on_the_sale(x):                                        # one play, one claimed discard (counts adjusted)
+        x["lh_log"][-1].update(step=B + 3, lh_type=C.DISCARD)
+        x["blinds"][-1].update(hands_played=1, discards_used=1)
+        x["hands"] = [h for h in x["hands"] if h["step"] != B + 3]
+        x["lhf_exec"] = [e for e in x["lhf_exec"] if e["step"] != B + 2]
+    def trailing_space(x):
+        x["lh_log"][-1].update(net_targets="2 3", lh_targets="2 3 ")
+    def other_valid_slots(x):
+        x["lh_log"][-1]["lh_targets"] = "4 5"
+    def unrouted_play(x):
+        x["lhf_exec"].append(_ex(B + 5, C.PLAY, "0 1"))
+    def no_stream(x):
+        del x["lhf_exec"]
+    for edit in (discard_on_the_sale, trailing_space, other_valid_slots, unrouted_play, no_stream):
+        pre, hon = broken(edit)
+        assert pre and hon, edit.__name__
+    x = _copy.deepcopy(t)                                              # two spellings of one action are not a change
+    x["lh_log"][-1].update(lh_targets="0 1", changed=1)
+    x["lhf_exec"][2]["targets"] = "0 1"
+    assert any("has changed" in y for y in C.prefix_failures("p", c, x, True)[0])
 
 
 def test_round29_finalization_needs_the_raw_list_and_keeps_its_evidence(tmp_path):
