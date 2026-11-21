@@ -1067,13 +1067,31 @@ def first_f_by_boss(games: dict) -> dict:
     return {key: {"met": v[0], "lost": v[1]} for key, v in sorted(out.items())}
 
 
+def q(v: list[float]) -> dict:
+    return {"n": len(v), "mean": float(np.mean(v)) if v else None, "median": float(np.median(v)) if v else None,
+            "p90": float(np.percentile(v, 90)) if v else None, "max": float(max(v)) if v else None}
+
+
+def reprice(games: dict, secs: dict) -> dict:
+    """The smoke's repricing measures on one machine (plan section 7, descriptive only: no gate, not S5): per F
+    decision on each scoring path, seconds, Scorer builds (`seeds`) and |C|; per game, the worker seconds (`secs`,
+    checkpoint seconds by (copy, arm, deal)), F decisions, builds and F seconds."""
+    rows = {p: [x for g in games.values() for x in f_rows(g) if x.get("path") == p] for p in ("hidden", "plain")}
+    num = lambda xs, f: [float(f(x)) for x in xs]  # noqa: E731
+    return {"per_decision": {p: {"seconds": q(num(xs, lambda x: x.get("seconds") or 0.0)),
+                                 "builds": q(num(xs, lambda x: _i(x.get("seeds"), 0))),
+                                 "candidates": q(num(xs, lambda x: _i(x.get("n_cand"), 0)))} for p, xs in rows.items()},
+            "per_game": {"games": len(games), "seconds": q(list(secs.values())),
+                         "f_decisions": q([float(len(f_rows(g))) for g in games.values()]),
+                         "builds": q([float(sum(_i(x.get("seeds"), 0) for x in f_rows(g))) for g in games.values()]),
+                         "f_seconds": q([float(sum(x.get("seconds") or 0.0 for x in f_rows(g)))
+                                        for g in games.values()])}}
+
+
 def lhf_measures(treat: dict) -> dict:
     """Per F decision: seconds, Scorer builds (`seeds`), |C| and v_gap; paths and shortcuts; asides by reason; guard
     drops by boss."""
     rows = [x for g in treat.values() for x in f_rows(g)]
-    q = lambda v: {"n": len(v), "mean": float(np.mean(v)) if v else None,  # noqa: E731
-                   "median": float(np.median(v)) if v else None, "p90": float(np.percentile(v, 90)) if v else None,
-                   "max": float(max(v)) if v else None}
     drops = collections.defaultdict(lambda: {"mark": 0, "order": 0, "rows": 0})
     for x in rows:
         dd = drops[x.get("blind_key")]
@@ -1388,13 +1406,16 @@ def cmd_smoke(a) -> int:
         gates["complete"].append("the ranked extension was played although the initial list's games were covered")
     status = status_of(gates)
     secs = ckpt_seconds([f for o in outs for f in o["ckpt"]])
+    machines = [(out_platform(xs[0]), g, ckpt_seconds([f for o in xs for f in o["ckpt"]]))
+                for xs, g in ((outs, treat), (others, other)) if xs]
     doc = {"tool": "round29_check smoke", "status": status, "gates": {g: not v for g, v in gates.items()},
            "gate_failures": gates, "pair_stats": dict(stats), "coverage": cov, "lists": shas,
            "extension_needed": not cov["covered"] and kinds == ["initial"],
            "platforms": {"treatment": out_platform(outs[0]) if outs else None,
                          "other": out_platform(others[0]) if others else None},
            "measures": lhf_measures(treat) if status == PASS else None,
-           "seconds_per_game": float(np.mean(list(secs.values()))) if secs else None}
+           "seconds_per_game": float(np.mean(list(secs.values()))) if secs else None,
+           "reprice": {m: reprice(g, s) for m, g, s in machines} if status == PASS else None}
     write_doc(a.out, doc)
     print("\n".join(gate_lines(gates) + [f"pairs {dict(stats)}; coverage {cov}",
                                          f"smoke: {status}{'' if cov['covered'] else ' (coverage MISSING)'} -> {a.out}"]))

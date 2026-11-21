@@ -2272,6 +2272,27 @@ def test_smoke_receipt_needs_live_h2_evidence_on_both_machines(monkeypatch, tmp_
     assert any("live H2" in x for x in C.honesty_failures("x", g, False))
 
 
+def test_smoke_reprices_both_machines_and_both_scoring_paths(monkeypatch, tmp_path):
+    """Review r3 should-fix (descriptive measures, plan section 7 "for repricing only"): the smoke readout gives, for
+    each machine and each scoring path (hidden, plain), the F decisions' seconds, Scorer builds and |C|, and per game
+    the worker seconds, F decisions, builds and F seconds."""
+    first = {1: [964001, 964002], 2: [964003], 3: [964004]}
+    run = smoke_harness(monkeypatch, tmp_path, first, {1: [964005], 2: [], 3: []})
+    pairs = [(k, d) for k, v in first.items() for d in v]
+    games = covered_games(pairs)
+    games[(2, 964003)]["lh_log"].append(_lh(140, 5, "bl_house", 0, True, path="plain", seeds=8, n_cand=3, seconds=0.5,
+                                              h2_boards=8))
+    assert run([pairs], games) == (0, "smoke")
+    doc = json.loads(run.last.with_name(run.last.name.replace(".receipt", "")).read_text())
+    rp = doc["reprice"]
+    assert sorted(rp) == ["linux", "mac"] and rp["mac"] == rp["linux"]
+    hid, pla = rp["mac"]["per_decision"]["hidden"], rp["mac"]["per_decision"]["plain"]
+    assert (hid["builds"]["n"], hid["builds"]["mean"], pla["builds"]["n"], pla["builds"]["mean"]) == (4, 40.0, 1, 8.0)
+    assert (pla["candidates"]["mean"], pla["seconds"]["mean"]) == (3.0, 0.5)
+    pg = rp["mac"]["per_game"]
+    assert pg["games"] == 4 and pg["f_decisions"]["max"] == 2.0 and pg["builds"]["max"] == 48.0
+
+
 def test_hand_event_steps_are_required_before_any_step_cut():
     """Must-fix 3: a hand-event mismatch before the cut with a missing or malformed step fails on either fresh side
     and on the archival comparison's treatment side (it used to drop out of the cut); archived references keep no step;
