@@ -1,0 +1,3 @@
+gates: complete PASS, streams PASS, pins PASS, prefix PASS, end_to_end PASS, accounting PASS, honesty PASS
+lists-b 980200: copy 1 23, copy 2 21, copy 3 21 -> /home/lostcase/.t3/worktrees/balatro_rl/round29-sched/notes/decisions/rust_port/round29/stageB/lists/B04.txt sha256 fcadd549de61a30aafb433f38952cbb161f360290b2a97ca8f05b35e1af8810e
+receipt chunk-control -> /home/lostcase/.t3/worktrees/balatro_rl/round29-sched/notes/decisions/rust_port/round29/stageB/lists/B04.receipt.json sha256 900fe9edb7d9be572d4c5951bf92825aae81d417ef3ebbe8110e54382d378e70
