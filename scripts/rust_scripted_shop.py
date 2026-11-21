@@ -1655,7 +1655,7 @@ def _play_seed(env, model, ctrl: ShopController, seed: int, events: list | None 
                     if ctrl.lh_shadow:                   # shop18 AOS: LH labels only; the network's choice stands
                         _lhs_count(ctrl, table, int(a), a_lh, m)
                     elif a_lh is None and ctrl.lhf and ctrl.lh_player.last_f is not None:   # Round 29: an F step-aside
-                        ctrl.lh_player.note_aside(seed, steps, k_lh, d_lh)
+                        ctrl.lh_player.note_aside(seed, steps, k_lh, d_lh, int(table[int(a)].action_type))
                     elif a_lh is not None:              # shop09 LH v2: None = stepped aside, the network's choice stands
                         assert m[a_lh], f"LH chose an action outside the agent's mask (seed {seed}, step {steps})"
                         ctrl.lh_player.note(seed, steps, k_lh, d_lh, table, int(a), a_lh, time.perf_counter() - t_lh)

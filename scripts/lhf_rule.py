@@ -808,12 +808,13 @@ class LHFHand(lhr.LookaheadHandV2Var):
                             n_cand=f["n_cand"], guard_mark=int(pub["guard_mark"]), guard_order=int(pub["guard_order"]),
                             mark=int(pub["mark"]), v_gap=f["v_gap"], shortcut=f["shortcut"], h2_boards=f["h2_boards"])
 
-    def note_aside(self, seed: int, step: int, k: int, d: dict) -> None:
-        """An `lhf_aside` row: a step-aside at an F decision (the network's choice stands)."""
+    def note_aside(self, seed: int, step: int, k: int, d: dict, net_type: int) -> None:
+        """An `lhf_aside` row: a step-aside at an F decision (the network's choice stands; `net_type` its action type,
+        which the checker binds to the executed action)."""
         self.lhf_counts["asides"] += 1
         self.log.append({"row": "lhf_aside", "seed": seed, "step": step, "k": k, "ante": int(d["round_resets"]["ante"]),
                          "blind_key": (d.get("blind") or {}).get("key", ""), "reason": self.last_f["aside"],
-                         "n_face_down": self.n_face_down, "n_hand": len(d["areas"]["hand"])})
+                         "n_face_down": self.n_face_down, "n_hand": len(d["areas"]["hand"]), "net_type": int(net_type)})
 
     def row_fields(self) -> dict[str, int]:
         return {**super().row_fields(), **{f"lhf_{k}": v for k, v in self.lhf_counts.items()}}

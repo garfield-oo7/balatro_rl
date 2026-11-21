@@ -1411,7 +1411,9 @@ def test_whole_lhf_games_against_the_recorded_control(monkeypatch, tmp_path):
     assert C.eligible(c) and C.first_f(c)["blind_key"] == "bl_mark" and C.s_star(t) > max(
         r["step"] for r in f_rows if r["blind_key"] == "bl_mark")
     assert C.prefix_failures("963014", c, t, True) == ([], True)
-    assert C.honesty_failures("t", t) == [] and C.honesty_failures("c", c) == []
+    assert C.honesty_failures("t", t) == [] and C.honesty_failures("c", c) == []    # incl. the F rows' executed binding
+    assert C.f_log_failures("t", t) == [] and C.hand_step_failures("t", t) == []
+    assert all(r["h2_boards"] == 0 for r in f_rows)                    # the live H2 check off
     assert C.game_failures("t", t, 1, s) == [] and C.game_failures("c", c, 1, s) == []
     assert C.pin_failures({(1, s): t}, lambda f: "linux", lambda f: asdict(rss.THRESHOLDS)) == []
     first = min(r["step"] for r in f_rows)
@@ -1513,6 +1515,7 @@ def pair_fixture(f_ante=4):
     import round29_check as C
     bl = _blinds(f_ante)
     boss = bl[-1]
+    boss.update(hands_played=2, discards_used=0)                       # the treatment's two F plays (control: the network)
     B = boss["entry_step"]
     c = {"row": {"seed": 1, "blinds": len(bl) - 1, "won": 0, "steps": B + 9, "lh_decisions": 1, "lh_replaced": 1,
                  "lh_changed": 0, "lh_face_down": 0, "lh_stepped_aside": 2, "lh_draw_checked": 0, "lh_draw_back": 0,
@@ -1532,8 +1535,7 @@ def pair_fixture(f_ante=4):
     t["arm"] = C.TREAT
     for e, st in zip(t["hand_events"], (B - 8, B + 1, B + 3)):        # a new game's pre-action steps (the Big blind, Boss)
         e["step"] = st
-    t["lh_log"] += [_lh(B + 1, f_ante, f_key, 0, True) for f_key in [boss["blind_key"]]] + \
-        [_lh(B + 2, f_ante, boss["blind_key"], 1, True)]
+    t["lh_log"] += [_lh(B + 1, f_ante, boss["blind_key"], 0, True, k=1), _lh(B + 2, f_ante, boss["blind_key"], 1, True, k=2)]
     t["row"].update(lh_decisions=3, lh_replaced=3, lh_changed=1, lh_face_down=2, lh_stepped_aside=0,
                     lhf_decisions=2, lhf_hidden=2, lhf_plain=0, lhf_asides=0, lhf_live_checks=2)
     return c, t, B
@@ -1608,8 +1610,10 @@ def test_checker_no_change_pair_strips_only_the_named_fields():
     for r in t["lh_log"]:
         if r.get("lhf"):
             r["changed"], r["lh_targets"] = 0, r["net_targets"]
-    t["lh_log"].append({"row": "lhf_aside", "seed": 1, "step": B + 3, "k": 0, "ante": 4, "blind_key": "bl_house",
-                        "reason": "gate_j", "n_face_down": 2, "n_hand": 8})
+    t["lh_log"].append({"row": "lhf_aside", "seed": 1, "step": B + 3, "k": 3, "ante": 4, "blind_key": "bl_house",
+                        "reason": "gate_j", "n_face_down": 2, "n_hand": 8, "net_type": 1})
+    for g in (c, t):
+        g["blinds"][-1]["discards_used"] = 1                           # the network's discard at the aside
     t["row"].update(lh_changed=0, lh_draw_checked=5, lh_draw_back=4, lh_draw_front=1, seconds=9.9, lhf_asides=1)
     assert C.s_star(t) is None
     assert C.prefix_failures("p", c, t, True) == ([], False)
@@ -1753,8 +1757,9 @@ def test_checker_honesty_and_adapted_scope():
     t3["lh_log"][-1]["n_face_down"], t3["lh_log"][-1]["path"] = 0, "hidden"
     assert any("path" in x for x in C.honesty_failures("t", t3))
     t4 = _copy.deepcopy(t)
-    t4["lh_log"].append({"row": "lhf_aside", "seed": 1, "step": B + 4, "k": 0, "ante": 4, "blind_key": "bl_house",
-                         "reason": "gate_j", "n_face_down": 1, "n_hand": 8})
+    t4["lh_log"].append({"row": "lhf_aside", "seed": 1, "step": B + 4, "k": 3, "ante": 4, "blind_key": "bl_house",
+                         "reason": "gate_j", "n_face_down": 1, "n_hand": 8, "net_type": 1})
+    t4["blinds"][-1]["discards_used"] = 1
     assert any("lhf counters" in x for x in C.honesty_failures("t", t4))
     t4["row"]["lhf_asides"] = 1
     assert C.honesty_failures("t", t4) == [] and C.lh_scope_failures("t", t4, True) == []
@@ -1763,8 +1768,9 @@ def test_checker_honesty_and_adapted_scope():
     assert C.honesty_failures("c", c1)
     p = L.LHFHand(8, 2, 4, False, 8)                                  # the producer's own aside row
     p.last_f, p.n_face_down = {"aside": "gate_j", "k": 0}, 2
-    p.note_aside(1, B + 4, 0, {"round_resets": {"ante": 4}, "blind": {"key": "bl_house"}, "areas": {"hand": [{}] * 8}})
+    p.note_aside(1, B + 4, 3, {"round_resets": {"ante": 4}, "blind": {"key": "bl_house"}, "areas": {"hand": [{}] * 8}}, 1)
     t6 = _copy.deepcopy(t)
+    t6["blinds"][-1]["discards_used"] = 1
     t6["lh_log"].append(p.log[-1])
     t6["row"].update(lhf_asides=p.row_fields()["lhf_asides"])
     assert C.honesty_failures("t", t6) == [] and C.lh_scope_failures("t", t6, True) == []
@@ -2008,3 +2014,38 @@ def test_resume_refuses_cached_hand_events_without_steps(monkeypatch, tmp_path):
     (ck / f"{S1}_{TREAT}.jsonl").write_text(json.dumps(line) + "\n")
     with pytest.raises(SystemExit, match="step"):
         rsp.run_job((S1, TREAT, 1, [963001], th), ckpt=str(ck))
+
+
+def test_f_rows_are_bound_to_the_executed_actions():
+    """Must-fix 4: impossible F evidence fails the prefix and honesty gates: the divergence moved past its blind's
+    end, an impossible target slot, an action type other than PlayHand / Discard, a Discard with none left, a scored
+    row and an aside row at one step, and a dropped routed row (the blind row's plays and discards disagree even with
+    the lhf_* counters adjusted)."""
+    import round29_check as C
+    c, t, B = pair_fixture()
+    assert C.prefix_failures("p", c, t, True)[0] == [] and C.honesty_failures("t", t) == []
+
+    def broken(edit):
+        x = _copy.deepcopy(t)
+        edit(x)
+        return C.prefix_failures("p", c, x, True)[0], C.honesty_failures("t", x)
+
+    def late(x):
+        x["lh_log"][-1]["step"] = B + 50                               # after the Boss's end_step (B + 9)
+    def slot99(x):
+        x["lh_log"][-1]["lh_targets"] = "2 99"
+    def type5(x):
+        x["lh_log"][-1]["lh_type"] = 5
+    def no_discard_left(x):
+        x["lh_log"][-1].update(lh_type=1, discards_left=0)
+    def collide(x):
+        x["lh_log"].append({"row": "lhf_aside", "seed": 1, "step": B + 2, "k": 3, "ante": 4, "blind_key": "bl_house",
+                            "reason": "gate_j", "n_face_down": 1, "n_hand": 8, "net_type": 1})
+        x["row"]["lhf_asides"] = 1
+    def dropped(x):
+        del x["lh_log"][-2]                                            # the common play at B + 1
+        x["row"].update(lh_decisions=2, lh_replaced=2, lh_face_down=1, lhf_decisions=1, lhf_hidden=1,
+                        lhf_live_checks=1)
+    for edit in (late, slot99, type5, no_discard_left, collide, dropped):
+        pre, hon = broken(edit)
+        assert pre and hon, edit.__name__

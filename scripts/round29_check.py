@@ -125,7 +125,13 @@ LH_STRIP = ("lh_decisions", "lh_replaced", "lh_face_down", "lh_stepped_aside", "
 LHF_FIELDS = ("lhf_decisions", "lhf_hidden", "lhf_plain", "lhf_asides", "lhf_live_checks")
 LHF_ROW_KEYS = ("lhf", "path", "pool_size", "m_size", "n_cand", "guard_mark", "guard_order", "mark", "v_gap", "shortcut",
                 "h2_boards")
-ASIDE_KEYS = ("row", "seed", "step", "k", "ante", "blind_key", "reason", "n_face_down", "n_hand")
+ASIDE_KEYS = ("row", "seed", "step", "k", "ante", "blind_key", "reason", "n_face_down", "n_hand", "net_type")
+PLAY, DISCARD = L.PLAY, L.DISCARD
+F_INTS = ("seed", "step", "k", "ante", "net_type", "lh_type", "changed", "need", "hands_left", "discards_left",
+          "n_face_down", "n_hand", "seeds", "lhf", "pool_size", "m_size", "n_cand", "guard_mark", "guard_order", "mark",
+          "h2_boards")
+F_NUMS = ("seconds", "best_value", "best_score", "v_gap")
+SHORTCUTS = ("", "clear", "no_discard")
 ASIDE_REASONS = ("gate_j", "suppressed")
 ENTRY = ("blind_no", "ante", "slot", "blind_index", "blind_key", "boss", "target", "entry_step", "entry_dollars",
          "entry_hands_left", "entry_discards_left", "n_jokers_entry", "entry_board")
@@ -237,10 +243,89 @@ def track_prefix(rows: list[dict], cut: int) -> list[dict]:
     return r28.track_prefix([t for t in rows if (_i(t.get("step"), cut) or 0) < cut], cut)
 
 
+def targets_of(x) -> tuple[int, ...] | None:
+    try:
+        out = tuple(int(v) for v in str(x).split())
+    except ValueError:
+        return None
+    return out if out and len(out) <= 5 and len(set(out)) == len(out) else None
+
+
+def row_schema_failures(lab: str, r: dict) -> list[str]:
+    """One F or aside row's complete schema: types, ranges, the slot targets inside the hand, the action types PlayHand
+    or Discard with a discard left for a Discard."""
+    at, bad = f"{lab}: {'aside' if is_aside(r) else 'F'} row at step {r.get('step')!r}", []
+    if is_aside(r):
+        ok = set(r) == set(ASIDE_KEYS) and all(is_int(r.get(k)) for k in ASIDE_KEYS if k not in ("row", "blind_key",
+                                                                                                  "reason"))
+        ok = ok and r.get("reason") in ASIDE_REASONS and r["net_type"] in (PLAY, DISCARD) and r["step"] >= 0 and \
+            r["k"] >= 0 and 0 <= r["n_face_down"] <= r["n_hand"]
+        return [] if ok else [f"{at}: malformed (keys, types or ranges)"]
+    if not all(is_int(r.get(k)) for k in F_INTS) or not all(isinstance(r.get(k), (int, float)) and not
+                                                           isinstance(r.get(k), bool) for k in F_NUMS):
+        return [f"{at}: a field is missing or not a number ({[k for k in F_INTS if not is_int(r.get(k))]})"]
+    n = r["n_hand"]
+    for side in ("net", "lh"):
+        tg = targets_of(r.get(f"{side}_targets"))
+        if r[f"{side}_type"] not in (PLAY, DISCARD) or tg is None or not all(0 <= i < n for i in tg):
+            bad.append(f"{at}: {side} action {r[f'{side}_type']}/{r.get(f'{side}_targets')!r} is not a PlayHand or "
+                       f"Discard on 1-5 distinct slots of the {n}-card hand")
+        elif r[f"{side}_type"] == DISCARD and r["discards_left"] < 1:
+            bad.append(f"{at}: a {side} Discard with no discard left")
+    if not (r["lhf"] == 1 and r["path"] in ("hidden", "plain") and r["shortcut"] in SHORTCUTS and
+            r["changed"] in (0, 1) and r["step"] >= 0 and r["k"] >= 0 and r["hands_left"] >= 1 and
+            r["discards_left"] >= 0 and n >= 1 and 0 <= r["n_face_down"] <= n and
+            min(r["pool_size"], r["m_size"], r["n_cand"], r["seeds"], r["h2_boards"]) >= 0 and
+            {r["guard_mark"], r["guard_order"], r["mark"]} <= {0, 1}):
+        bad.append(f"{at}: a field is out of range")
+    return bad
+
+
+def f_log_failures(lab: str, t: dict) -> list[str]:
+    """The treatment's F and aside rows bound to the game's executed actions (review must-fix 4): each row's schema;
+    every lh_log row's step and k strictly increasing (one row per routed decision); each F / aside row inside exactly
+    one F Boss blind row's [entry_step, end_step) of its ante and key; the executed action (the F row's chosen entry,
+    the aside row's network action) a PlayHand exactly when the recorder scored a hand at the next step; and, per F
+    Boss blind, the rows' plays and discards equal the blind row's hands_played and discards_used (an independent
+    routed-F count: a dropped row cannot reconcile)."""
+    bad, rows = [], t.get("lh_log", [])
+    fa = [r for r in rows if is_f(r) or is_aside(r)]
+    for r in fa:
+        bad += row_schema_failures(lab, r)
+    if bad:
+        return bad
+    if not all(is_int(r.get("step")) and is_int(r.get("k")) for r in rows) or \
+            any(b["step"] <= a["step"] or b["k"] <= a["k"] for a, b in zip(rows, rows[1:])):
+        return [f"{lab}: lh_log steps and k are not integers strictly increasing (one row per routed decision)"]
+    fights = f_fights(t)
+    scored = collections.Counter(_i(h.get("step"), -1) for h in t.get("hands", []))
+    per = collections.defaultdict(lambda: [0, 0])
+    for r in fa:
+        at = f"{lab}: {'aside' if is_aside(r) else 'F'} row at step {r['step']}"
+        inside = [b for b in fights if _i(b.get("entry_step"), -1) <= r["step"] < _i(b.get("end_step"), -1)
+                  and _i(b.get("ante")) == r["ante"] and b.get("blind_key") == r["blind_key"]]
+        if len(inside) != 1:
+            bad.append(f"{at}: not inside exactly one F Boss blind of Ante {r['ante']} {r['blind_key']}")
+            continue
+        typ = r["net_type"] if is_aside(r) else r["lh_type"]
+        if scored[r["step"] + 1] != int(typ == PLAY):
+            bad.append(f"{at}: executed action type {typ}, scored hands at the next step {scored[r['step'] + 1]}")
+        per[int(inside[0]["blind_no"])][typ] += 1
+    for b in fights:
+        got, want = per[int(b["blind_no"])], [_i(b.get("hands_played"), -1), _i(b.get("discards_used"), -1)]
+        if got != want:
+            bad.append(f"{lab}: F blind {b['blind_no']} (Ante {b.get('ante')} {b.get('blind_key')}): F and aside rows "
+                       f"play {got[0]} and discard {got[1]}, the blind row {want[0]} and {want[1]}")
+    return bad
+
+
 def f_row_failures(lab: str, t: dict) -> list[str]:
-    """Section 5's first check: each F row's changed flag agrees with its network and chosen entries; one row per
-    decision step."""
-    bad, steps = [], collections.Counter(int(r["step"]) for r in f_rows(t))
+    """Section 5's first check: the F and aside rows bound to the executed actions (f_log_failures), and each F row's
+    changed flag agrees with its network and chosen entries; one row per decision step."""
+    bad = f_log_failures(lab, t)
+    if bad:
+        return bad
+    steps = collections.Counter(int(r["step"]) for r in f_rows(t))
     for r in f_rows(t):
         diff = (str(r.get("net_type")), str(r.get("net_targets"))) != (str(r.get("lh_type")), str(r.get("lh_targets")))
         if int(diff) != _i(r.get("changed"), -1):
@@ -417,6 +502,7 @@ def honesty_failures(lab: str, game: dict, h2: bool = False) -> list[str]:
         if set(x) != set(ASIDE_KEYS) or x.get("reason") not in ASIDE_REASONS or x.get("blind_key") not in GATED or \
                 _i(x.get("ante")) not in F_ANTES:
             bad.append(f"{lab}: malformed or out-of-scope aside row at step {x.get('step')}")
+    bad += f_log_failures(lab, game)
     n_h = sum(1 for x in fr if x.get("path") == "hidden")
     want = {"lhf_decisions": len(fr), "lhf_hidden": n_h, "lhf_plain": len(fr) - n_h, "lhf_asides": len(ar),
             "lhf_live_checks": len(fr)}
