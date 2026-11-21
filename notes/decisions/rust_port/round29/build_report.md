@@ -4,9 +4,120 @@
 `round29_plan.md` (FROZEN, sha256 e7e6a836..., not edited). Built and tested only: no smoke, no Stage A or B, no
 panel, no systemd unit.
 
-## Build head and files
+## Review fix round 1 (fresh Sol review of 487a87596, `advisor/round29_code_review_sol.md`: FIX REQUIRED)
 
-Build head: **487a87596** (the last code commit; this report is committed after it and changes no code).
+Builder: Claude Opus 5.5 implementation sub-agent, 21 Nov 2026. **Build head: 8646ea922** (8437cba42 is the last behaviour change; 8646ea922
+changes only `round29_check.py`'s usage docstring; this report is committed after it and changes no code). There is one
+commit per must-fix item, each with its regression test, after the review note (44782bf15):
+
+| # | Commit | Fix (file:line at 8437cba42) | Regression test (`tests/test_round29.py`) |
+|---|---|---|---|
+| 1 | 034a3ea62 | `lhf_rule.py:263` `ROUND_TARGETS`, `:269` `public_round`, applied in `project` at `:304`; an open pack fails closed at `:308` | `test_h1_private_round_targets_never_reach_the_boards[hidden, plain]`, `test_held_idol_and_ancient_targets_stay_public_and_scored` |
+| 2 | 97e1c885c | `lhf_rule.py:830` `h2_scorer_hook` and `:854` `h2_scorer_check` (every board the scorer imports, after any swap); the per-decision count and the fail-closed equality with the Scorer builds at `:780-781`; the board model is registered at `:493` (hidden) and `:682` (plain). `rust_shop_panel.py:1429` (the smoke requires `LHF_H2_CHECK=1`, every other route refuses it), `:1476` (the manifest's `h2_check`). `round29_check.py:475` `honesty_failures(..., h2)` per row, `:608` `arm_checks` (the mode per route), `:1096` `h2_failures` (per machine in `cmd_smoke`) | `test_live_h2_check_catches_a_bad_plain_swap_descendant`, `test_smoke_receipt_needs_live_h2_evidence_on_both_machines`, `test_live_h2_check_on_and_off_play_the_same[hidden, plain]`, CLI case `smoke_without_h2` |
+| 3 | d649ee563 | `rust_shop_panel.py:1222` `round29_hand_step_failures` (integer, strictly increasing, inside one recorded blind of its ante and Boss flag); applied on resume at `:361`, by `round29_check.py:347` `prefix_failures` before any step cut (treatment, and a fresh control), and by `arm_checks` to every new game | `test_hand_event_steps_are_required_before_any_step_cut`, `test_resume_refuses_cached_hand_events_without_steps` |
+| 4 | 2300b4d47 | `round29_check.py:255` `row_schema_failures`, `:285` `f_log_failures` (called by `:323` `f_row_failures` in the prefix gate and by `honesty_failures`); aside rows carry `net_type` (`lhf_rule.py:811`, passed at `rust_scripted_shop.py:1658`) | `test_f_rows_are_bound_to_the_executed_actions`; the whole-game test asserts `f_log_failures` and `hand_step_failures` on the real 963014 LHF game |
+| 5 | 5a7e557a5 | the four lists committed under `round29/lists/` and pinned at `rust_shop_panel.py:1210` `ROUND29_LISTS`, checked at `:1380` (and Stage A needs the smoke receipt of the frozen initial list); `round29_check.py:1140` `cmd_smoke` (initial alone, or initial plus the whole extension only after the initial games lacked coverage; no pair repeated across files), `:1108` `finalized_failures`; `finalize_panel.py:64` (`--list` required for a Round 29 output), `:137` (the evidence kept under `list_file`) | `test_smoke_lists_are_the_initial_list_or_initial_plus_the_whole_needed_extension`, `test_round29_finalization_needs_the_raw_list_and_keeps_its_evidence`, CLI cases `smoke_wrong_list_own_hash`, `A_rerun_list_for_the_treatment`, `A_receipt_of_another_list`; `test_checker_reference_worlds_and_lists` checks the committed files against the archive rebuild and the pins |
+| 6 | 3dc070b94 | `round29_check.py:1327` `receipt_failures`, `:1347` `check_chunk` (list bytes and parse, receipt bound to this control's results, both manifests' inputs), `:1276` `b_inputs`, `:1282` `chunk_control`, `:546` `admission_sha256` in `:561` `manifest_failures` (shared `rust_shop_panel.py:1243` `round29_admission_doc`), `:1413` `cmd_stage_b` (readout `chunks` and `inputs`, the helps receipt with every out); the treatment precheck binds schedule and approval (`rust_shop_panel.py:1420`) | `test_stage_b_chunk_provenance_binds_list_receipt_control_and_inputs`, the tampered digest on the real CLI manifest in `test_cli_manifest_admission_and_record_from_receipt`, CLI case `B_treatment_receipt_of_another_schedule`, readout bindings in `test_checker_stage_b_readout_opens_the_panel_route` |
+| 7 | 8437cba42 | `round29_check.py:152` `STAGE_A_PLATFORM`, `:697` `ckpt_timings` (one positive finite line per expected game, equal to the checked game; no stray line in new outs), wired in `:1204` `cmd_stage_a` (Mac gate, timing file hashes sealed in the readout inputs, counts in `s5_inputs`) | `test_stage_a_prices_s5_from_complete_mac_checkpoints`; `test_checker_reference_worlds_and_lists` runs `ckpt_timings` on the 1,800 real reference games (no failure) |
+
+**How each regression test was checked against 51096b9b1.** The pre-fix tree was exported (`git archive 51096b9b1`)
+into a scratch folder with the committed `runs/` models linked in, the final test file copied over it, and the new
+tests run there with `-k`. Each fails there. Items 1, 2, 3 (archive side and resume), 5 and 7 fail as false passes:
+the old code accepts the bad input (the H1 pair gives different public JSON; a receipt is written without H2
+evidence; the bad plain descendant raises nothing; the archival treatment's missing step drops out; the resumed cell
+accepts the cached game; the unsolicited extension, the unfinalized out, the own-hash wrong list and the missing raw
+list all pass; the Linux, duplicate, zero and NaN Stage A timings all write a sizing record). Item 4's new test fails
+there on the fixture's new `h2_boards` key, so a separate scratch script ran its cases through the old checker: the
+divergence past the blind's end, slot 99 and the dropped routed row gave no prefix or honesty failure. Item 6's test
+needs the new `check_chunk` signature, so its evidence comes from the old code. A tampered admission digest passed the
+old `manifest_failures` (scratch script), and the old `check_chunk` never read a receipt or the list bytes (its
+source). The tampered-digest case on the real CLI manifest fails in the old tree.
+
+### Tests and baseline at the fix head
+
+Linux, nice 10, three processes, no xdist, BLAS threads 1 (`notes/minimum_tests.md` item 1 plus the section 11 list,
+since `rust_scripted_shop.py`, `rust_shop_panel.py` and `finalize_panel.py` changed; `tests/test_disk_retention.py`
+added because it imports `finalize_panel`):
+
+```bash
+PY=~/.cache/jdvenvs/py-rust023/bin/python
+$PY -m pytest -q -rs tests/test_round29.py                                     # 65 passed at 8437cba42 (8 min 42 s)
+$PY -m pytest -q -rs tests/test_round27.py tests/test_round28.py               # 140 passed, 2 skipped (12 min 18 s)
+$PY -m pytest -q -rs tests/test_shop09_lh.py tests/test_shop20_arms.py tests/test_shop07_lh.py tests/test_shop11.py \
+    tests/test_shop25.py "tests/test_shop26.py::test_code_files_cover_a_played_game" tests/test_disk_retention.py
+                                                                               # 106 passed, 1 skipped (14 min 33 s)
+```
+
+**311 passed, 3 skipped, 0 failed at 8437cba42.** At the head 8646ea922 (docstring only) `tests/test_round29.py` was
+rerun: **65 passed** (7 min 32 s). Skips as before: `test_round28.py:1410` x2 (B1, smoke 2 only), `test_shop07_lh.py:332` (no
+shop04c_s1 model on Linux). Whole games only on the spent deals 963001 and 963014.
+
+Baseline integrity: `git diff 13d428923 -- scripts/lookahead_hand_rule.py scripts/rust_baselines.py` plus the 12
+`V2_SOURCES` files and `native/` is empty (0 bytes) at the head; the digests stay pinned by
+`test_arm_identity_and_digests` (passed); the hooks stay inert for the other arms (`test_hooks_are_inert_for_every_other_arm`,
+`test_lhf_rule_is_never_imported_for_the_control`, passed). The `lhf` block's `module_sha256` is now
+cd0667f7ec6be266... (`lhf_rule.py` changed in fixes 1, 2 and 4).
+
+### Must-fix 1: the field audit
+
+The non-playing state `project` copies into both paths' boards is every top-level snapshot section except `areas`
+(then the non-playing areas), with `rng` and `run.seed` replaced (choice 4). It was audited on a real snapshot of
+the installed wheel (`route_state` fixture, House at Ante 4), against the engine source of `jackdaw 0.2.3+scoreapi.597d581`
+(`~/personal_projects/jackdaw-wt/score-api-023`, cb107f4; `snapshot.rs:919-934` is the `current_round` export the review
+cites) and the vanilla Lua from the owner's `Balatro.exe` (sha256 0d75fe16...).
+
+| Section / field | Derived from | Verdict |
+|---|---|---|
+| `current_round.idol_card`, `mail_card`, `castle_card` | `round.rs:228-272` `non_stone_pick`: a pick among the real playing cards in sort-id order (`round.rs:281-319`) | **private**: replaced by the engine's run-start value (`run.rs:146-149`: Ace of Spades, Ace, Spades) unless a held joker shows it. The Idol's tooltip shows its target (`card.lua:840`, loc_vars), and it is read when a hand scores (`joker/batch_c.rs:206-213`), so it is kept while `j_idol` is held. Mail-In Rebate (`card.lua:880`, `batch_d.rs:588-601`) and Castle (`card.lua:894`, `batch_d.rs:625-640`) read theirs only on a discard, which no board scores, so they are always constant |
+| `current_round.ancient_card` | the RNG only (`round.rs` `reset_ancient_card`) | not card-derived; kept while `j_ancient` is held (tooltip `card.lua:891`, read when a hand scores at `batch_c.rs:324-328`), else constant (Spades) |
+| `current_round` counters, `voucher`, `most_played_poker_hand` | public play history, the shop | kept |
+| `pack` (`dealt`: hand sort ids) | an open pack | `null` while a hand is played; an F decision with an open pack now fails closed |
+| `sim.pending_deck_bottom` | snapshot import only | must be empty (unchanged) |
+| `sim` other (`next_sort_id`, `last_score`, `hand_last_poll_size`, shop and tag flags) | the allocation counter (plan 3.6), public results | kept |
+| `blind`, `hands`, `round_resets`, `game`, `tags`, `sets`, `consumeable_usage`, `starting_params`, `modifiers` | public state or run rules; none reads a hidden card | kept |
+| non-playing areas (`jokers`, `consumables`, shop areas, `pack_cards`) | held or shown items | kept |
+
+Public source kept and tested: The Idol's and Ancient Joker's targets while that joker is held
+(`test_held_idol_and_ancient_targets_stay_public_and_scored`). The H1 pairs (`test_h1_private_round_targets_never_reach_the_boards`)
+change only the four targets with none of those jokers held. On both paths they give byte-identical public JSON,
+scorer boards, action, decision row and seed count.
+
+### What changed in the earlier choices
+
+- **Choice 4 (projection base)** now replaces the round targets and refuses an open pack (above). The review rejected it.
+- **Choice 7 (smoke command)**: the receipt needs the live H2 evidence on both machines (manifest `h2_check` "1", every
+  F row's `h2_boards` equal to its `seeds`, at least one), the exact initial list or the initial list plus the whole
+  extension after the initial games lacked coverage, and finalized outs. It binds `list_sha256` and
+  `extension_sha256`. Open question 2 of the first report is resolved: the manifest now records the mode.
+- **Choice 8 (Stage B readout inputs)**: the chunks TSV columns are `chunk start machine control_out treatment_out
+  list_file list_sha256 receipt receipt_sha256 status`. `lists-b` and `chunk` take `--schedule-sha256` and
+  `--approval-sha256`, and `chunk` also takes `--list --receipt --receipt-sha256`. The chunk-control receipt binds the
+  schedule and approval too.
+- **Choice 9**: the checker now binds each F and aside row to the executed action through the recorder's own `blinds`
+  and `hands` streams (item 4). The live exact-mask assertion is unchanged.
+- **Log formats**: F rows gain `h2_boards`; aside rows gain `net_type`; `finalized.json` of a Round 29 list output
+  gains `list_file` ({file_sha256, list_sha256, pairs}).
+- **Should-fix taken** (small, in files already touched): the precheck and manifest read `LHF_H2_CHECK` through
+  `rust_shop_panel.round29_h2` and no longer import `lhf_rule` for the control (identity still imports it for the
+  LHF arm only).
+
+### Should-fix deferred (not done in this round)
+
+1. Smoke and decision measures for both machines and both paths, checkpoint-based per-game cost, builds and
+   candidates; plain timing in Stage A's `lhf_measures`; Stage B's declared seconds, boss-list agreement and Obelisk
+   measures (`round29_check.py` measures).
+2. The cross-round flag check on the panel export; PASS on the HELPS readout at launch and export; the export receipt
+   against the authorized artifact representation (`rust_shop_panel.py` record branch).
+3. Model, thresholds and exact platform wheel checked before workers start; the notes/list commit recorded apart from
+   the gameplay head.
+4. Accounting diagnostics for inconsistent loss rows, blind end steps and indices; the missing archived treatment row
+   indexed before the gate prints.
+5. An existing output folder with checkpoints but no matching manifest; logged sizing and readout artifacts kept
+   after they authorize a launch.
+
+## Build head and files (first build)
+
+First build head: **487a87596**. The tables below describe the first build; the fix round above supersedes them where it says so (line numbers are at 487a87596).
 
 | File | Status | What |
 |---|---|---|
