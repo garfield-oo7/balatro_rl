@@ -1,4 +1,4 @@
-# Round 29 plan: LHF, the reference hand player plays the face-down-card boss blinds from public information (fixed shop13c finals, obs v2, no training) — DRAFT r2
+# Round 29 plan: LHF, the reference hand player plays the face-down-card boss blinds from public information (fixed shop13c finals, obs v2, no training) — DRAFT r3
 
 Round 29 = LHF, fixed by Round 28's plan section 8 (`round28_plan.md`); no choice-of-lever council. Council notes that
 chose and conditioned it: `advisor/next_after_round27_{sol,opus}_r{1,2}.md`. Facts (read these, not this summary):
@@ -9,7 +9,7 @@ change is as frozen in `round27_plan.md` sections 2-3 and, through it, `shop25_p
 Round 29 thread (Opus 5.5, high), 21 Nov 2026. Review: council of Sol (codex gpt-6.2-sol, xhigh, priority) + Opus
 (claude-opus-5-5, high); passes when both AGREE with no open objection, at most 3 rounds; after 3 rounds the more
 conservative option is taken and logged (AGENTS.md, Autonomy). Nothing is trained, so nothing can enter a reward.
-Council r1 and what changed: section 15.
+Council r1-r2 and what changed: section 15.
 
 ## 0. The blocking conditions and where this plan meets them
 | Condition (Sol r2; Round 28 plan section 8; Opus r1/r2) | Where |
@@ -61,16 +61,23 @@ wins and the panel stay descriptive.
 ### 3.1 Scope and routing
 - LHF uses LH v2's routing unchanged: `routed()` (ante in [4, 8] and the network chose PlayHand or Discard). At every
   routed decision outside an F blind LHF calls LH v2 itself (same object path, same `k`, same `_check_draws`), so non-F
-  decisions and the per-game `lh_draw_*` counters are byte-identical (test T1).
+  decisions and their `lh_draw_*` increments are byte-identical (test T1); per-game totals differ by the control's
+  F-blind checks and are stripped (section 5).
 - **F decision:** a routed decision in a Boss blind whose key is in `GATED_BOSSES` (bl_wheel, bl_house, bl_mark,
   bl_fish) at ante 4-7, disabled or not. There LHF steps aside exactly when gate J is on or the full existing
   `scores_allowed` predicate is false (the F tally rule with Steel Joker, Stone Joker or Driver's License; Stone with
   Vampire or Midas Mask; code facts Surprise 7). The network then plays and the step-aside is logged (3.7). Otherwise
   LHF decides as below. No F decision calls the live-order `_check_draws` diagnostic.
-- **No hidden information:** if no hand card is face down and (M is empty or the blind is disabled), Π equals the draw
-  pile multiset, which is what LH v2 reads. LHF then runs LH v2's own decision procedure (root, shortcut, options,
-  `pick_discard`, its usual `(LH_SEED, k)` streams) on the same snapshot, bypassing only the gate-F step-aside. This
-  is the non-hidden path; 3.4 is the hidden path.
+- **Plain path (Sol r2 R2-B2, verbatim).** When no hand card is face down and M is empty after any disable reset, use
+  the plain path. Construct a canonical public snapshot first. Preserve visible hand slots and the revealed play area,
+  fill the deck from Π in public-key order, and reconstruct known out-of-draw cards in canonical order. Use synthetic
+  ids for the reconstructed deck and out-of-draw multiset and keep them consistent throughout this decision. The plain
+  path uses LH v2's root, shortcut, options and `pick_discard` procedure on this snapshot, with the empty-hand terminal
+  rule below. It uses `default_rng([LH_SEED, k])` and `seed_base(LH_SEED, k)`. It uses the LH v2 swap model on the
+  canonical snapshot, including its descendant deck-count convention. The exact simulated removal and draw counts of
+  §3.6 apply to the hidden path. Both paths use the independent dict score route and pass H1–H2 for their chosen board
+  model. The three sample streams and `seed_base(LH_SEED + 29, k)` apply to the hidden path only. 3.4 is the hidden
+  path.
 - Ante 8 has only showdown bosses (engine facts C7), so "ante 4-7" is all of LH's F scope.
 
 ### 3.2 The public view and the unseen pool (the honesty contract)
@@ -113,35 +120,47 @@ links. This is a loss of information, tested with a consumable-modified hidden c
   and discards from the action table and the agent's mask; plus the public history flags of 3.3.
 
 ### 3.3 Other public channels and their guard
-- **Public history guard.** The treatment loop records, from blind entry, two public events: Pareidolia held at any
-  time during this blind, and any consumable used during this blind. The Mark constraint applies only while neither has
-  happened. The hand-order constraint applies only while no consumable has been used this blind and the snapshot's
-  `game.hand_sort` is the rank sort (the sort actions are masked). Once a guard drops, that constraint is off for the
-  rest of the blind. Under an active guard, a sample that cannot meet a constraint is an invariant failure: the game
-  raises and is not written as complete (completeness then fails the stage gate, and the cause goes to diagnosis).
+- **Public history guard.** The treatment loop observes, on every step of the blind from blind entry (before and
+  after each action, not only at routed decisions), these public events: Pareidolia held at any time during this blind
+  (including one created by an Invisible Joker sale), any consumable used during this blind, and any PlayHand with DNA
+  in the pre-action joker list. The Mark constraint applies only while neither of the first two has happened. **The
+  order guard (Sol r2 R2-B1, verbatim)** requires rank sort and no consumable use during this blind. Drop it through
+  blind end after any PlayHand with DNA in the pre-action joker list, including when a copier could trigger DNA. Track
+  this from public actions and joker keys. Keep The Mark's history guard separate. The order guard also drops for the
+  rest of the blind once the face-up hand cards are not in non-increasing key order (a public check; Opus r2). Under an
+  active guard, the game raises (an invariant failure) only when the public constraints admit no complete assignment
+  of Π to the places. The game is then not written as complete (completeness then fails the stage gate, and the cause
+  goes to diagnosis).
 - **The Mark (used, guarded; Sol r1 B2).** A draw made with The Mark active and no Pareidolia is face down exactly for
   J, Q or K, with Stones excluded (`card.lua:957-969`, `blind.rs:454`). Under the guard, the unknown hand places and the
   M places are constrained to those keys.
-- **Hand order (used, guarded; Opus r1 B4).** Every draw re-sorts the whole hand by the true rank-sort key, face-down
-  cards included, in the real game (vanilla `cardarea.lua:577-580`, `card.lua:950-955`, `common_events.lua:418-420`) and
-  in jackdaw (`flow.rs:357-383`, `card.rs:925-932`). The player sees the slots, and so does the network (code facts Q5).
-  The key is (non-Stone above Stone, rank by nominal plus face nominal, suit nominal); all Stones count as equal; no
-  unique-value term. The face-down slots form maximal runs between face-up neighbours or the hand's ends. Under the
-  guard, runs are filled from the top of the hand down: for each run the sampler draws as many members, uniformly
-  without replacement, from the members of Π not yet taken whose key lies between the two neighbours' keys (an equal key
-  allowed on either side; the Mark constraint applied too when active) and places them in the run in descending key
-  order. Between draws, plays and discards remove cards without reordering, so the constraint stays valid until the next
-  draw re-sorts (inferred from the sort call sites; tested, H5). **Q2 for Sol r2:** Sol r1's B2 text kept "Decline the
-  hand-order channel"; Opus r1 B4 blocks on declining it. This draft takes Opus's position (the channel is public in the
-  vanilla source, the network already sees it, and The House, the worst boss, keeps its face-down cards for the whole
-  blind). If the council does not agree by r3, the conservative option (decline) is taken.
+- **Hand order (used, guarded; Opus r1 B4; both seats accept in r2).** Every draw re-sorts the whole hand by the true
+  rank-sort key, face-down cards included, in the real game (vanilla `cardarea.lua:577-580`, `card.lua:950-955`,
+  `common_events.lua:418-420`) and in jackdaw (`flow.rs:357-383`, `card.rs:925-932`). The player sees the slots, and so
+  does the network (code facts Q5). LHF's key is (non-Stone above Stone, rank by nominal plus face nominal, suit
+  nominal), with all Stones equal. The engine's sort key is finer. It adds `suit_nominal_original` and a sort-id term,
+  and it orders Stones by their hidden base, every Stone still below every non-Stone (`card.rs:247-257`, `:925-932`).
+  LHF treats these as ties. Its constraint is therefore a coarsening of the true order, and the true hand always meets
+  it while the order guard holds.
+- **Sampling places (Sol r2 R2-B1, verbatim; the matching test as Opus r2 N1).** Form maximal hidden runs bounded by
+  adjacent visible keys or the hand's ends. Both bounds are inclusive. Apply The Mark's rank constraint to hand and M
+  places when active. Fill runs top to bottom, then M, one member at a time. At each pick, enumerate the remaining pool
+  members in canonical order. Keep the members that fit the current place and whose removal leaves a complete matching
+  of the remaining constrained places to the remaining pool. Select uniformly among those members using sample s's
+  assignment stream. Members with equal public keys retain their multiplicity. Sort the completed run by descending
+  rank-sort key, then ascending public key on ties. With order off, visit unknown hand slots in slot order.
+  Unconstrained places accept any key. Raise only if the public constraints admit no complete assignment. The unused
+  members form D_s in public-key order. The complete-matching test is exact for these interval constraints: take the
+  remaining places in order of increasing upper bound and give each the eligible remaining member with the smallest
+  key; a complete matching exists if and only if every place gets a member (M places and order-off places have the
+  unbounded interval).
 - **Joker side channels** (Mail-In Rebate, Castle, Baron and the like, engine facts A3): not used.
 
 ### 3.4 The decision rule at an F decision with hidden information
 1. **Samples (Opus r1 B1 and Sol r1 B1, merged).** Π is listed in public-key order (members with equal keys are
    interchangeable), never in pile, sort-id or area order. Draw S = 8 joint samples. Sample s assigns one member of Π to
-   each unknown hand slot, then one to each of the |M| anonymous discard places, under 3.3's constraints (constrained
-   places first: hand runs top down, then M places); the remainder, in public-key order, is D_s. Assert |D_s| equals
+   each unknown hand slot, then one to each of the |M| anonymous discard places, under 3.3's constraints, with places filled as in 3.3's "Sampling places" (hand runs top down, then M places, each
+   pick keeping a complete matching); the remainder, in public-key order, is D_s. Assert |D_s| equals
    the public draw-pile size. Every card stays in its area: M places stay in the discard pile (they cannot be drawn this
    blind). Hypothetical draws come only from D_s. The same eight assignments serve every candidate.
 2. **Candidates (Sol r1 B3, verbatim).** Score every legal play in every sample. Use the live mask and the forced-slot
@@ -156,14 +175,19 @@ links. This is a loss of information, tested with a consumable-modified hidden c
    reaches need, or 0 if this uses the last hand without reaching need. Otherwise remove its selected slots, use one
    hand and take one hypothetical replacement batch. A discard removes its selected slots, uses one discard and takes
    one hypothetical replacement batch. Use the prefix of the same sample-specific random permutation of D_s for each
-   action, up to the number of removed slots or cards remaining. Call LH v2's depth-one value on the resulting hand,
-   remaining draw pool, counters and need. Use one draw per continuation option, with the same sample-specific
-   continuation RNG reset at the start of each root candidate. Take the candidate with the highest mean of the eight
+   action, up to the number of removed slots or cards remaining. Call the depth-one `value` of a separate
+   `LookaheadV2(1, 1)` instance on the resulting hand, the remaining draw pool, the counters and need. That instance runs
+   LH v2's value code with `draws` = 1, so every continuation option takes one draw. It is never the wrapped player's
+   `look`, whose `draws` stays 8. The remaining pool is D_s minus the batch, kept in public-key order. The instance's
+   `rng` is the sample's continuation generator of 3.5, created afresh at the start of each (candidate, sample). Take the candidate with the highest mean of the eight
    values. Prefer play on ties, then the lower index.
 5. **Continuation model.** It sees the sample's concrete identities, including retained unknown cards, and treats
    hypothetical draws as face up. It optimizes separately inside each sample after the fixed root action. This is a
    perfect-information continuation approximation. Never average per-sample optimal root values to select the live
-   action.
+   action. **Terminal rule (Sol r2 R2-B3, verbatim; also on the plain path):** Before scoring any F continuation node or
+   greedy playout iteration, return 1 if need is met. With positive need, return 0 if the hand is empty or if no hands
+   remain. Such a node consumes no scorer seed. Test a legal all-slot root play with an exhausted draw pile and another
+   hand left, and a later greedy play that exhausts its hand.
 6. **The House's all-face-down first hand** needs no special case: the sampler sorts the sampled cards into slot order
    (3.3), and every candidate is judged on every sample.
 7. **Rule tests.** A score fixture in which the samples favor different root moves; assert the selected table entry
@@ -185,7 +209,8 @@ links. This is a loss of information, tested with a consumable-modified hidden c
 
 ### 3.6 Scoring boards (Sol r1 B1, verbatim, with Opus r1 B1's area rule)
 Construct every root and descendant board from the permitted public scoring state and that sample. Build fresh card
-dicts from canonical public data. Use deterministic synthetic ids for the anonymous hand, discard and deck cards. Keep
+dicts from canonical public data. Use deterministic synthetic ids for the anonymous hand, discard and deck cards, disjoint from every real sort id on
+the board and above the game's id counter (a card created during scoring must not reuse one). Keep
 the public hand slot and forced flag and set stand-in hand cards face up. Keep each card exactly once. Use the sampled
 draw pile and sampled out-of-draw cards in their respective areas. At a descendant, move simulated removals out of the
 draw pile and remove hypothetical draws from it. Preserve the known draw count at the root and the modelled draw count
@@ -205,8 +230,7 @@ pairing of sort id and identity.
   live discard membership, and fails before writing a game as complete on disagreement. No hidden card identity enters
   any log or checker stream.
 - **Identity:** the treatment's identity is the control's plus one block `lhf` = {version 1, S 8, pool
-  "remaining_view_v1", mark_constraint "guarded", order_channel "guarded" (or false if Q2 falls to decline), streams
-  29, the sha256 of the LHF module's source bytes}. No existing identity covers LH's source (code facts Surprise 6);
+  "remaining_view_v1", mark_constraint "guarded", order_channel "guarded", streams 29, continuation draws 1, the sha256 of the LHF module's source bytes}. No existing identity covers LH's source (code facts Surprise 6);
   the module hash is the binding.
 
 ## 4. Honesty tests (part of the minimum tests; any failure blocks the smoke)
@@ -227,10 +251,17 @@ pairing of sort id and identity.
 - **H4 Mark.** With and without Pareidolia, a hand changed by a consumable, a sale of Pareidolia (guard drops). The
   public action, its candidate values and the next RNG stream are identical under the hidden permutations of H1.
 - **H5 Order.** Scripted hands with face-down runs between face-up cards: every sample's hand is in descending key
-  order; equal keys at run ends; the guard drops after a consumable; under an active guard an unfillable run raises.
-- **T1 Non-F identity.** On recorded non-F decisions and a spent-deal game, LHF's action, `k`, row and `lh_draw_*`
-  counters equal LH v2's; on the plain path at an F decision the choice equals LH v2's procedure. LH v2's own tests
-  stay green unchanged.
+  order; equal keys at run ends; the guard drops after a consumable. **(Sol r2 R2-B1, verbatim:)** H5 includes two runs
+  that compete for one endpoint key, an actually infeasible input, and an unsorted DNA insertion with zero sorting
+  draws. Across all fixture sample streams the feasible hand must complete, and the DNA insertion must drop only the
+  order guard. Also (Opus r2 N1): a face-down slot between a face-up 3 and a face-up Stone and one below that Stone,
+  with one Stone left in Π, is always filled; the matching test agrees with brute force on random small instances with
+  repeated keys.
+- **T1 Non-F identity (Sol r2 R2-B2, verbatim).** No F path calls `_check_draws`. T1 compares LH v2 and LHF's
+  actions, k, logs and draw diagnostics on common non-F decisions. Compare entire draw counters on a game with no F
+  decisions. In a game that routes F decisions, apply the three draw-counter exclusions in §5. Compare the plain-path
+  choice with LH v2's procedure on the same canonical fixture and run H1 with deck order and opaque ids varied on the
+  plain path. LH v2's own tests stay green unchanged.
 
 ## 5. Eligibility, divergence, exposure, comparisons
 - **Eligible pair:** the reference control game has a Boss blind row at ante 4-7 whose key is in `GATED_BOSSES`
@@ -240,15 +271,23 @@ pairing of sort id and identity.
   matches a masked-in action and that its changed flag matches the network and chosen table entries. Compare non-F LH,
   AO and RR action rows with pre-action step < S*, and hand score rows with post-action step <= S*. Compare completed
   earlier blind rows and the divergence blind's entry fields. Compare RR acquisitions at step < S* and retention updates
-  only when their own recorded step is < S*. Strip the final progress field from that prefix. Compare shop and
-  hand-event streams through the end of the previous ante. Require a matched first-F entry on both arms before
-  computing Δ1. For no-change games, compare the full shared game after stripping the named timing fields, F-only log
+  only when their own recorded step is < S*. Strip the final progress field from that prefix. **(Sol r2 R2-B4, verbatim:)** Compare ordered shop and pack events through the divergence Boss's ante
+  inclusive. Under the progression gate these shops precede the Boss, and its cash-out shop belongs to the next ante.
+  For new Round 29 games record a pre-action step on hand events in both arms, using the same engine-step count as LH.
+  In Stage B compare hand events with step < S*. For smoke and Stage A compare the complete archived hand-event prefix
+  through Boss entry using earlier antes and the same ante's non-Boss records. For the divergence Boss itself compare
+  treatment hand events with step < S* against the same-length leading sequence of archived Boss hand events. Strip
+  the new step field for archive comparisons. Report the archive check as an ordered partial check for that Boss, since
+  the old rows lack step. For no-change games compare the entire stream under the same schema normalization. Require a
+  matched first-F entry on both arms before computing Δ1. Compare entry fields and the shop and hand-event prefix
+  through that entry even if S* is in a later blind. Test an Ante 6 shop mismatch before an Ante 6 F Boss, a Boss hand
+  event before S*, and one after S* in a fresh control. For no-change games, compare the full shared game after stripping the named timing fields, F-only log
   rows, the four LH fields `lh_decisions`, `lh_replaced`, `lh_face_down`, `lh_stepped_aside` and the three
   draw-diagnostic fields `lh_draw_checked`, `lh_draw_back` and `lh_draw_front`. Keep `lh_changed` in the comparison.
   Test a cut after a common play and before the next action, and an RR buy retained until after the cut.
 - **Exposed pair:** at least one changed F decision. Exposure feeds S1 and the HELPS gate.
 - **First-F-fight exact pair:** both arms start the pair's first F fight from the same state.
-- **Δ1 (Sol r1 B6, verbatim).** Let Y_d be the sum of paired loss-indicator differences for deal d and m_d its eligible
+- **Δ1 (Sol r1 B6, verbatim).** Let Y_d be the sum of paired loss-indicator differences (treatment minus control) for deal d and m_d its eligible
   copy count. The estimate is sum(Y_d) / sum(m_d). Let U_d = Y_d − Δ1 × m_d. Use a 95% half-width of 1.96 ×
   sqrt(n × var(U_d, ddof=1)) / sum(m_d), with all n deals included. Apply the same definition in Stage A and Stage B.
   Use unrounded values for the stop rules.
@@ -287,9 +326,9 @@ honesty and harm; it is never verdict evidence.
   final readout and fill provenance, with exact file hashes. Rebuild the complete 1,800-pair RR78 world using its
   validated played treatment where present and the Round 27 control only where Round 27 validated a structural fill.
   Require that every pair is covered once and validate identities using the source arm of each record. Use the rebuilt
-  world to determine eligibility and to compare with smoke and Stage A where it supplies the reference. Pin the
-  corresponding Round 27 Stage A and shop25 input records used for smoke before launch and reconstruct that reference
-  world under Round 27's rules. All three copies use the full model hashes, recorded gameplay identity, thresholds and
+  world to determine eligibility and to compare with smoke and Stage A where it supplies the reference. Pin the corresponding Round 27 Stage A input records used for smoke before launch and reconstruct that reference
+  world under Round 27's rules (the selected smoke references are all played RR78 games, so shop25-era fill pins are not
+  on the smoke's comparison path; Sol r2 should-fix). All three copies use the full model hashes, recorded gameplay identity, thresholds and
   pinned platform wheels. For new outs require exact manifests, dependencies and arm/copy/deal sets. Check RR78
   accounting, termination, all required streams, prefix identity and both check samples.
 - **Two check samples (rule fixed now):** *control rerun* 36 pairs: per copy, rank all 600 pairs by
@@ -300,13 +339,17 @@ honesty and harm; it is never verdict evidence.
   equal the reference end to end.
 - **Machine and cost:** Mac (idle and on AC), W = 12: 697 x (98 + Δ) worker-s + 66 x about 100, x 1.10 / 12. Δ is the
   LHF extra per F pair: about 22 s at LH v2's cost per decision, up to about 100-130 s if |C| grows as the Opus seat's
-  synthetic proxy suggests (2-7x without the order channel, about 3.4x with it). **About 2.3-4.5 h.** Linux runs the
+  synthetic proxy suggests (2-7x without the order channel, about 3.4x with it). That upper end priced 8 draws inside
+  each candidate's continuation; with the frozen 1 draw it is likely lower (inferred). The smoke reprices it. **About 2.3-4.5 h.** Linux runs the
   checker.
 - **Evidence gates (any failure: INVALID EVIDENCE, no Stage B, diagnosis to the council):** completeness (the expected
   (copy, deal, arm) set rebuilt from the pinned archive and the hash rules; each game once); pins and code binding as
   Round 27 gate 2 plus the `lhf` block and module hash; prefix identity (section 5) on every played pair; the two check
   samples identical; accounting as Round 27 gate 7 and section 6 (blinds from blind rows = runs row, every win has 24,
-  complete blind progression, no ante decrease, no skip, no glyph redemption); the honesty counters of 3.7.
+  complete blind progression, no ante decrease, no skip, no glyph redemption); the honesty counters of 3.7. The Round 27 RR and blind accounting are kept; the
+  treatment's LH scope check is adapted (Sol r2 should-fix): the existing `lh_scope_failures` rejects every face-down
+  decision, so `lhf_aside` rows are excluded from scored-row counts, the remaining rows reconcile to `lh_decisions`,
+  `lh_replaced` and `lh_changed`, and the F counts are checked against the live assertions.
 - **Measures (descriptive, computed once when Stage A is complete):** D_A = per deal the mean over three copies of
   (treatment - reference) blinds, zero-filled, mean and 95% interval (1.96 x sd ddof 1 / sqrt(600)), per copy; Δ1
   (section 5); exposed pairs per copy; F loss share by ante and boss per arm; wins gained and lost; seconds, Scorer
@@ -321,7 +364,8 @@ honesty and harm; it is never verdict evidence.
     exceeds 40 Mac-equivalent hours. Here c is the mean worker-seconds across the 1,800 archived Mac reference games, t
     is the measured Stage A Mac mean for eligible LHF pairs and u is its measured mean for skip games. Use e = 697 / 600
     and q = 0.10 times the count of Stage A reference pairs that are ineligible and end at 15+ blinds, divided by 600.
-    The 1.42 factor is the observed matching chunk-pipeline overhead. Print all inputs and measures in the sizing
+    The 1.42 factor is the observed matching chunk-pipeline overhead. c, t and u use the per-game checkpoint `seconds`
+    (not a merged job's elapsed time divided by rows). Print all inputs and measures in the sizing
     record. Use the smoke's timings for the pre-pilot estimate.
 
 ## 8. Stage B: confirmation on fresh deals
@@ -415,7 +459,9 @@ the completed Stage B readout and build. Export it only after the panel output p
 
 **Finalization.** Extend the verified finalizer for list outputs. Require the expected pairs from the pinned manifest
 and verified list to equal the results and checkpoint pairs exactly. Check the stored list hash. Preserve the existing
-contiguous-range path. Exercise list finalization and compressed read-back in the smoke, including an empty copy list.
+contiguous-range path. Compare pair multiplicity as well as membership. Exercise list finalization and
+compressed read-back in the smoke, including an empty copy list (a nonempty smoke list with an empty copy entry, or a
+fixture). Exercise the panel receipt on both launch and `--record-from` export.
 Test that a missing or stopped sizing record, wrong arm or copy, stale chunk receipt and non-HELPS verdict all refuse
 before games.
 
@@ -468,14 +514,10 @@ No change to R, RR, RR78, AO, LH v2 outside gate F, the network, the observation
 reward. No Amber Acorn play (gate J stays), no joker side channels, no boss-aware scoring, no deal screen as a design
 input. The 300-seed panel is descriptive only.
 
-## 14. Questions for the council (r2)
-- **Q2 (open between the seats).** Hand order used under the guard of 3.3 (Opus r1 B4), or declined (Sol r1 B2 text)?
-  Sol seat: if you hold "decline", say why the channel is not public or not worth its test cost; Opus seat: if you
-  accept the guard as written, say so.
-- **Q6.** The merged streams (3.5), the merged sample rule (3.4 step 1) and the plain path (3.1, LH v2's own procedure
-  when nothing is hidden): any defect?
-- **Q7.** The Mark guard replaces Opus r1 B3's redraw-then-unconstrained fallback with Sol r1 B2's public-history guard
-  plus fail-closed under the guard: acceptable to both seats?
+## 14. Questions for the council (r3)
+None open. Round 2 settled Q2 (hand order used under the guard: both seats accept), Q6 (the three hidden-path streams:
+both accept; the plain path fixed by Sol r2 R2-B2) and Q7 (the Mark history guard with fail-closed only on infeasible
+public constraints: both accept). Round 3 checks that the r2 blocking items are resolved as written.
 
 ## 15. Council r1 (21 Nov 2026) and changes in r2
 Sol r1 DISAGREE (`advisor/round29_plan_sol_r1.md`), 6 blocking, all taken, mostly verbatim: B1 anonymous pool through
@@ -496,3 +538,14 @@ S2 kept as a label; the 86-88% cited. Not taken: should-fix 3 (stale-constraint 
 consumables and Pareidolia), should-fix 4 (M places preferentially face cards under The Mark: the guard already
 constrains M places to face keys).
 Both seats accepted M (Q1) and full controls (Q4); the coarse fallback is removed (Sol), which Opus did not require.
+
+Council r2 (21 Nov 2026). Sol r2 DISAGREE (`advisor/round29_plan_sol_r2.md`): r1 B3-B6 resolved; 4 blocking, all
+applied verbatim: R2-B1 a feasibility-keeping sampler and the DNA order-guard drop (3.3, 3.4 step 1, H5); R2-B2 the plain
+path's canonical public snapshot, seeds and board model (3.1, T1); R2-B3 the empty-hand terminal rule (3.4 step 5);
+R2-B4 same-ante shops and hand-event steps in the prefix check (5). Should-fix taken: the adapted LH scope check (7),
+Δ1 direction, per-game `seconds` in S5, shop25 pins off the smoke path, receipt on launch and `--record-from`,
+multiplicity at finalization. Opus r2 DISAGREE (`advisor/round29_plan_opus_r2.md`): r1 B1-B4 resolved; 2 blocking:
+N1 the sampler fails on feasible hands (applied, merged with Sol R2-B1; the exact greedy matching test is Opus's), N2
+the continuation draw count (applied: a separate `LookaheadV2(1, 1)`, 1 draw). Should-fix taken: the engine sort-key
+wording, guard events on every step, `lh_draw_*` wording, synthetic ids disjoint, the Q2 text moved. One tie order
+differed (Opus: descending `public_key`; Sol: ascending); Sol's verbatim text is used; either is honest (H1).
