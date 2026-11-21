@@ -863,3 +863,517 @@ def test_hooks_are_inert_for_every_other_arm():
         c = rss.ShopController(arm)
         assert c.lhf == (arm == TREAT)
         assert (type(c.lh_player).__name__ == "LHFHand") == (arm == TREAT)
+
+
+# ------------------------------------------------------------------------------------------------ permissions (section 10)
+import hashlib  # noqa: E402
+
+AGENTS3 = ("shop13c_s1+ov2", "shop13c_s2+ov2", "shop13c_s3+ov2")
+S1, S2 = AGENTS3[0], AGENTS3[1]
+
+
+def clear_env(monkeypatch):
+    import rust_scripted_shop as rss
+    import rust_shop_panel as rsp
+    for k in (rss.ROUND27_PRODUCTION_ENV, rss.SHOP25_PRODUCTION_ENV, rss.ROUND28_ADMISSION_ENV, rss.ROUND29_ADMISSION_ENV,
+              L.H2_ENV, *rsp.SCORER_OVERRIDES):
+        monkeypatch.setenv(k, "")
+        monkeypatch.delenv(k)
+
+
+def admit(monkeypatch, route, pairs):
+    import rust_scripted_shop as rss
+    monkeypatch.setenv(rss.ROUND29_ADMISSION_ENV, json.dumps({"route": route, "pairs": pairs}))
+
+
+def admit_test_deals(monkeypatch, pairs):
+    """Whole-game tests only: LHF on the spent test deals 963000-963059, admitted in-process (no CLI route)."""
+    import rust_scripted_shop as rss
+    monkeypatch.setitem(rss.ROUND29_ROUTES, "test", ((963000, 963059),))
+    monkeypatch.setitem(rss.ROUND29_ROUTE_ARMS, "test", rss.ROUND29_ARMS)
+    admit(monkeypatch, "test", pairs)
+
+
+def refused(fn) -> bool:
+    try:
+        fn()
+    except SystemExit:
+        return True
+    return False
+
+
+def test_permission_table_at_the_worker(monkeypatch):
+    """Section 10 row by row at worker entry (check_deal with the named copy): LHF refused everywhere without the
+    Round 29 admission; the reserved 980000-982499 refused for every arm without route B; each route admits exactly
+    its arms, listed copies and deals; smoke and A bypass the shop25 / Round 27 refusals for their pairs only."""
+    import rust_scripted_shop as rss
+    clear_env(monkeypatch)
+    cd = rss.check_deal
+    for deal in (963000, 964000, 966000, 970000, 100000, 980000):
+        assert refused(lambda: cd(deal, TREAT, S1)), deal
+    assert refused(lambda: cd(980000, CTRL, S1)) and refused(lambda: cd(966000, CTRL, S1))
+    assert not refused(lambda: cd(100000, CTRL, S1)) and not refused(lambda: cd(970000, CTRL, S1))
+    admit(monkeypatch, "smoke", {TREAT: {S1: [964000, 965001]}})
+    assert not refused(lambda: cd(964000, TREAT, S1)) and refused(lambda: cd(964000, TREAT, S2))
+    assert refused(lambda: cd(964001, TREAT, S1)) and refused(lambda: cd(964000, CTRL, S1))
+    admit(monkeypatch, "A", {TREAT: {S1: [966000]}, CTRL: {S2: [966005]}})
+    assert not refused(lambda: cd(966000, TREAT, S1)) and not refused(lambda: cd(966005, CTRL, S2))
+    assert refused(lambda: cd(966005, CTRL, S1)) and refused(lambda: cd(966600, TREAT, S1))
+    assert refused(lambda: cd(966000, TREAT, None))           # worker entry always names the copy
+    admit(monkeypatch, "B", {CTRL: {a: list(range(980000, 980050)) for a in AGENTS3}})
+    assert not refused(lambda: cd(980049, CTRL, S2)) and refused(lambda: cd(980050, CTRL, S2))
+    assert refused(lambda: cd(980000, TREAT, S1)) and refused(lambda: cd(980000, "LH2RRAOa4", S1))
+    admit(monkeypatch, "panel", {TREAT: {a: list(range(100000, 100300)) for a in AGENTS3}})
+    assert not refused(lambda: cd(100123, TREAT, S2)) and refused(lambda: cd(980000, TREAT, S2))
+    admit(monkeypatch, "stage1", {TREAT: {S1: [964000]}})     # another round's admission never admits LHF
+    assert refused(lambda: cd(964000, TREAT, S1))
+    admit_test_deals(monkeypatch, {TREAT: {S1: [963009]}})
+    assert not refused(lambda: cd(963009, TREAT, S1)) and refused(lambda: cd(963010, TREAT, S1))
+
+
+class Reached(Exception):
+    pass
+
+
+class NoPool:
+    def __init__(self, *a, **kw):
+        raise Reached
+
+
+@pytest.fixture
+def cli(monkeypatch, tmp_path):
+    import rust_shop_panel as rsp
+    if not (ROOT / rsp.agent_row(S1)[0]).exists():
+        pytest.skip("model absent (the manifest hashes it)")
+    monkeypatch.setattr(rsp, "ProcessPoolExecutor", NoPool)
+    monkeypatch.setattr(rsp, "git_state", lambda: ("a" * 40, []))
+    monkeypatch.setattr(rsp, "record_results", lambda *a, **k: (_ for _ in ()).throw(Reached()))
+    machine = {"now": "mac"}
+    monkeypatch.setattr(rsp, "round28_machine", lambda: machine["now"])
+
+    def run(*argv, agents=(S1,), on="mac", env=None):
+        clear_env(monkeypatch)
+        for k, v in (env or {}).items():
+            monkeypatch.setenv(k, v)
+        machine["now"] = on
+        monkeypatch.setattr(sys, "argv", ["rust_shop_panel.py", "--agents", *agents, *map(str, argv)])
+        try:
+            rsp.main()
+        except Reached:
+            return "ok"
+        except SystemExit as e:
+            return str(e)
+        return "returned"
+    run.tmp = tmp_path
+    return run
+
+
+def _list(tmp_path, name, pairs):
+    p = tmp_path / name
+    p.write_text("".join(f"{a} {d}\n" for a, d in pairs))
+    return p, hashlib.sha256(p.read_bytes()).hexdigest()
+
+
+def _doc(tmp_path, name, doc):
+    p = tmp_path / name
+    p.write_text(json.dumps(doc))
+    return p, hashlib.sha256(p.read_bytes()).hexdigest()
+
+
+def receipt(tmp_path, gate, head="a" * 40, status="PASS", **binds):
+    return _doc(tmp_path, f"r_{gate}_{len(list(tmp_path.iterdir()))}.json",
+                {"tool": "round29_check receipt", "gate": gate, "status": status, "build_head": head, "binds": binds})
+
+
+def sizing(tmp_path, n=600, head="a" * 40, **stops):
+    st = {s: False for s in ("S1", "S2", "S3", "S4", "S5")}
+    st.update(stops)
+    return _doc(tmp_path, f"sz_{n}_{len(list(tmp_path.iterdir()))}.json",
+                {"tool": "round29_check sizing", "status": "PASS", "go": not any(st.values()), "build_head": head,
+                 "N": n, "stop_rules": st})
+
+
+def schedule(tmp_path, n=600, machines=None):
+    rows = ["chunk\tstart\tmachine"] + [f"{i}\t{980000 + 50 * i}\t{(machines or {}).get(i, 'mac')}"
+                                        for i in range(n // 50)]
+    p = tmp_path / f"chunks_{n}_{len(list(tmp_path.iterdir()))}.tsv"
+    p.write_text("\n".join(rows) + "\n")
+    return p, hashlib.sha256(p.read_bytes()).hexdigest()
+
+
+def test_cli_permission_table_and_refusals(cli):
+    """Section 10 at the CLI: each route accepted with its hashes and receipts, and refused before any game for a
+    missing or stopped sizing record, N above 1,800 without approval, a wrong arm or copy, a stale chunk receipt, a
+    chunk on the wrong machine, a non-HELPS verdict, another round's flag, a pre-set admission and the H2 debug flag
+    off the smoke."""
+    import rust_scripted_shop as rss
+    from balatro_wrappers import engine_provenance
+    t, H = cli.tmp, "a" * 40
+    head = ("--round29-head", H)
+    rc = lambda r: ("--round29-receipt", r[0], "--round29-receipt-sha256", r[1])  # noqa: E731
+    li = lambda p: ("--lh-deal-list", p[0], "--list-sha256", p[1])  # noqa: E731
+    sm = _list(t, "smoke.txt", [(S1, 964000), (S1, 965010)])
+    la = _list(t, "a.txt", [(S1, 966000), (S1, 966011)])
+    lr = _list(t, "rerun.txt", [(S1, 966002)])
+    ctl = _list(t, "ctl.txt", [(a, d) for a in AGENTS3 for d in range(980000, 980050)])
+    trt = _list(t, "trt.txt", [(S1, 980003), (S1, 980040)])
+    sz = sizing(t)
+    sch = schedule(t)
+    szc = ("--round29-sizing", sz[0], "--round29-sizing-sha256", sz[1], "--round29-schedule", sch[0],
+           "--round29-schedule-sha256", sch[1])
+    r_smoke = receipt(t, "smoke", list_sha256=sm[1])
+    wheel = engine_provenance()["wheel_sha256"]
+    r_chunk = receipt(t, "chunk-control", chunk_start=980000, machine="mac", wheel_sha256=wheel, sizing_sha256=sz[1],
+                      list_sha256=trt[1], control_results_sha256="c" * 64)
+    v = _doc(t, "v.json", {"tool": "round29_check stageB", "verdict": "HELPS", "build_head": H})
+    r_helps = receipt(t, "helps", verdict_sha256=v[1])
+    pan = ("--round29-verdict", v[0], "--round29-verdict-sha256", v[1], *rc(r_helps), "--arms", TREAT,
+           "--seed-offset", 100000, "--seeds", 300)
+    ok = [(("--round29-production", "smoke", *li(sm), "--arms", TREAT, "--out", t / "o1", *head), (S1,)),
+          (("--round29-production", "A", *li(la), "--arms", TREAT, "--out", t / "o2", *head, *rc(r_smoke)), (S1,)),
+          (("--round29-production", "A", *li(lr), "--arms", CTRL, "--out", t / "o3", *head, *rc(r_smoke)), (S1,)),
+          (("--round29-production", "B", *szc, *li(ctl), "--arms", CTRL, "--out", t / "o4", *head), AGENTS3),
+          (("--round29-production", "B", *szc, *li(trt), "--arms", TREAT, "--out", t / "o5", *head, *rc(r_chunk)),
+           (S1,)),
+          ((*pan, "--out", t / "o6", *head), AGENTS3),
+          (("--arms", CTRL, "--seed-offset", 100000, "--seeds", 300), (S1,))]
+    for argv, agents in ok:
+        assert cli(*argv, agents=agents) == "ok", argv
+    bad = {
+        "lhf_without_route": (("--arms", TREAT, "--seed-offset", 963000, "--seeds", 2), (S1,), {}),
+        "smoke_control": (("--round29-production", "smoke", *li(_list(t, "smc.txt", [(S1, 964000)])), "--arms", CTRL,
+                           "--out", t / "b1", *head), (S1,), {}),
+        "smoke_list_hash": (("--round29-production", "smoke", "--lh-deal-list", sm[0], "--list-sha256", "0" * 64,
+                             "--arms", TREAT, "--out", t / "b2", *head), (S1,), {}),
+        "smoke_no_head": (("--round29-production", "smoke", *li(sm), "--arms", TREAT, "--out", t / "b3"), (S1,), {}),
+        "A_without_smoke_receipt": (("--round29-production", "A", *li(la), "--arms", TREAT, "--out", t / "b4", *head),
+                                    (S1,), {}),
+        "A_stale_receipt": (("--round29-production", "A", *li(la), "--arms", TREAT, "--out", t / "b5", *head,
+                             *rc(receipt(t, "smoke", head="b" * 40))), (S1,), {}),
+        "A_failed_receipt": (("--round29-production", "A", *li(la), "--arms", TREAT, "--out", t / "b6", *head,
+                              *rc(receipt(t, "smoke", status="FAIL"))), (S1,), {}),
+        "B_missing_sizing": (("--round29-production", "B", "--round29-schedule", sch[0], "--round29-schedule-sha256",
+                              sch[1], *li(ctl), "--arms", CTRL, "--out", t / "b7", *head), AGENTS3, {}),
+        "B_stopped_sizing": (("--round29-production", "B", "--round29-sizing", sizing(t, S3=True)[0],
+                              "--round29-sizing-sha256", sizing(t, S3=True)[1], "--round29-schedule", sch[0],
+                              "--round29-schedule-sha256", sch[1], *li(ctl), "--arms", CTRL, "--out", t / "b8", *head),
+                             AGENTS3, {}),
+        "B_control_one_copy": (("--round29-production", "B", *szc, *li(_list(t, "c1.txt", [(S1, d) for d in
+                                                                                         range(980000, 980050)])),
+                                "--arms", CTRL, "--out", t / "b9", *head), AGENTS3, {}),
+        "B_treatment_stale_chunk_receipt": (("--round29-production", "B", *szc, *li(trt), "--arms", TREAT, "--out",
+                                             t / "b10", *head, *rc(receipt(
+                                                 t, "chunk-control", chunk_start=980050, machine="mac",
+                                                 wheel_sha256=wheel, sizing_sha256=sz[1], list_sha256=trt[1],
+                                                 control_results_sha256="c" * 64))), (S1,), {}),
+        "B_treatment_no_control_output": (("--round29-production", "B", *szc, *li(trt), "--arms", TREAT, "--out",
+                                           t / "b11", *head, *rc(receipt(
+                                               t, "chunk-control", chunk_start=980000, machine="mac",
+                                               wheel_sha256=wheel, sizing_sha256=sz[1], list_sha256=trt[1]))),
+                                          (S1,), {}),
+        "B_beyond_N": (("--round29-production", "B", *szc, *li(_list(t, "far.txt", [(S1, 980600)])), "--arms", TREAT,
+                        "--out", t / "b12", *head, *rc(r_chunk)), (S1,), {}),
+        "B_wrong_machine": (("--round29-production", "B", *szc, *li(ctl), "--arms", CTRL, "--out", t / "b13", *head),
+                            AGENTS3, {"on": "linux"}),
+        "B_two_arms": (("--round29-production", "B", *szc, *li(ctl), "--arms", CTRL, TREAT, "--out", t / "b14", *head),
+                       AGENTS3, {}),
+        "panel_not_helps": (("--round29-verdict", _doc(t, "vn.json", {"tool": "round29_check stageB", "verdict": "NMR",
+                                                                       "build_head": H})[0],
+                             "--round29-verdict-sha256", _doc(t, "vn.json", {"tool": "round29_check stageB",
+                                                                              "verdict": "NMR", "build_head": H})[1],
+                             *rc(r_helps), "--arms", TREAT, "--seed-offset", 100000, "--seeds", 300, "--out", t / "b15",
+                             *head), AGENTS3, {}),
+        "panel_no_receipt": (("--round29-verdict", v[0], "--round29-verdict-sha256", v[1], "--arms", TREAT,
+                              "--seed-offset", 100000, "--seeds", 300, "--out", t / "b16", *head), AGENTS3, {}),
+        "with_round27_flag": (("--round29-production", "smoke", *li(sm), "--arms", TREAT, "--out", t / "b17", *head,
+                               "--round27-production", "A"), (S1,), {}),
+        "with_round28_flag": (("--round29-production", "smoke", *li(sm), "--arms", TREAT, "--out", t / "b18", *head,
+                               "--round28-head", H), (S1,), {}),
+        "h2_off_smoke": (("--round29-production", "A", *li(la), "--arms", TREAT, "--out", t / "b19", *head,
+                          *rc(r_smoke)), (S1,), {"env": {L.H2_ENV: "1"}}),
+        "empty_list": (("--round29-production", "B", *szc, *li(_list(t, "empty.txt", [])), "--arms", TREAT, "--out",
+                        t / "b20", *head, *rc(r_chunk)), (S1,), {}),
+        "unfrozen_copy": (("--round29-production", "smoke", *li(_list(t, "uf.txt", [("shop13c_s1", 964000)])),
+                           "--arms", TREAT, "--out", t / "b21", *head), ("shop13c_s1",), {}),
+    }
+    WHY = {"lhf_without_route": "plays only on a Round 29 route", "smoke_control": "arms ('LHF2RR78AOa4',) only",
+           "smoke_list_hash": "sha256", "smoke_no_head": "--round29-head", "A_without_smoke_receipt": "smoke receipt",
+           "A_stale_receipt": "not a PASS smoke receipt", "A_failed_receipt": "not a PASS smoke receipt",
+           "B_missing_sizing": "sizing record", "B_stopped_sizing": "S1-S5 clear",
+           "B_control_one_copy": "all three copies", "B_treatment_stale_chunk_receipt": "chunk-control receipt",
+           "B_treatment_no_control_output": "chunk-control receipt", "B_beyond_N": "aligned 50-deal chunk",
+           "B_wrong_machine": "not linux", "B_two_arms": "one arm per launch", "panel_not_helps": "verdict HELPS",
+           "panel_no_receipt": "helps receipt", "with_round27_flag": "round27_production",
+           "with_round28_flag": "round28_head", "h2_off_smoke": "smoke only", "empty_list": "no deals",
+           "unfrozen_copy": "frozen copies"}
+    for name, (argv, agents, kw) in bad.items():
+        got = cli(*argv, agents=agents, **kw)
+        assert WHY[name] in got, (name, got)
+    assert cli("--round29-production", "smoke", *li(sm), "--arms", TREAT, "--out", t / "o7", *head,
+               env={L.H2_ENV: "1"}) == "ok"                                    # the smoke's live H2 check
+    assert cli("--round29-production", "smoke", *li(sm), "--arms", TREAT, "--out", t / "o8", *head,
+               env={rss.ROUND29_ADMISSION_ENV: "{}"}) != "ok"                   # a pre-set admission
+    big, sbig = sizing(t, n=1850)
+    sch2 = schedule(t, n=1850)
+    c2 = ("--round29-production", "B", "--round29-sizing", big, "--round29-sizing-sha256", sbig, "--round29-schedule",
+          sch2[0], "--round29-schedule-sha256", sch2[1], *li(ctl), "--arms", CTRL)
+    assert cli(*c2, "--out", t / "b22", *head, agents=AGENTS3) != "ok"         # N > 1,800 needs the council
+    ap = _doc(t, "ap.json", {"round29_stageB_N": 1850, "sizing_sha256": sbig})
+    assert cli(*c2, "--round29-approval", ap[0], "--round29-approval-sha256", ap[1], "--out", t / "o9", *head,
+               agents=AGENTS3) == "ok"
+
+
+def test_cli_manifest_admission_and_record_from_receipt(cli, monkeypatch):
+    """The strict manifest carries the route, the admission's sha256 and the input hashes; the admission names exactly
+    the listed (arm, copy, deal) set; --record-from needs the PASS panel receipt binding the results and verdict."""
+    import rust_scripted_shop as rss
+    t, H = cli.tmp, "a" * 40
+    sm = _list(t, "smoke.txt", [(S1, 964000), (S1, 965010)])
+    seen = {}
+    import rust_shop_panel as rsp
+    real = rsp.round29_manifest
+
+    def spy(out, args, lists):
+        seen["adm"] = json.loads(os.environ[rss.ROUND29_ADMISSION_ENV])
+        real(out, args, lists)
+    import os
+    monkeypatch.setattr(rsp, "round29_manifest", spy)
+    assert cli("--round29-production", "smoke", "--lh-deal-list", sm[0], "--list-sha256", sm[1], "--arms", TREAT,
+               "--out", t / "o1", "--round29-head", H) == "ok"
+    man = json.loads((t / "o1" / "manifest.json").read_text())
+    assert man["round29"] == "smoke" and man["inputs"]["list_sha256"] == sm[1] and man["git"] == H
+    assert man["admission_sha256"] == hashlib.sha256(json.dumps(seen["adm"], sort_keys=True).encode()).hexdigest()
+    assert seen["adm"] == {"route": "smoke", "pairs": {TREAT: {S1: [964000, 965010]}}}
+    res = t / "results.json"
+    res.write_text(json.dumps({"seed_offset": 100000, "n": 300, "thresholds": {}, "results": [
+        {"agent": a, "arm": TREAT, "rows": [{"seed": s} for s in range(100000, 100300)]} for a in AGENTS3]}))
+    v = _doc(t, "v.json", {"tool": "round29_check stageB", "verdict": "HELPS", "build_head": H})
+    good = receipt(t, "panel", verdict_sha256=v[1], results_sha256=hashlib.sha256(res.read_bytes()).hexdigest())
+    stale = receipt(t, "panel", verdict_sha256=v[1], results_sha256="0" * 64)
+    base = ("--record-from", res, "--record", "--round29-head", H, "--round29-verdict", v[0], "--round29-verdict-sha256",
+            v[1], "--arms", TREAT, "--seed-offset", 100000, "--seeds", 300)
+    assert cli(*base, "--round29-receipt", good[0], "--round29-receipt-sha256", good[1], agents=AGENTS3) == "ok"
+    assert cli(*base, "--round29-receipt", stale[0], "--round29-receipt-sha256", stale[1], agents=AGENTS3) != "ok"
+
+
+# ------------------------------------------------------------------------------------------------ finalization (section 10)
+def list_out(tmp_path, lists, rows=None, ck=None, arm=TREAT):
+    """A list output folder: pinned manifest, results.json and checkpoints (rows default to the lists)."""
+    import rust_shop_panel as rsp
+    out = tmp_path / "out"
+    (out / "ckpt").mkdir(parents=True)
+    lf = tmp_path / "list.txt"
+    lf.write_text("".join(f"{a} {d}\n" for a, v in lists.items() for d in v))
+    sha = rsp.deal_list_sha(lists)
+    (out / "manifest.json").write_text(json.dumps({"deals": {"lists": lists, "list_sha256": sha, "file_sha256":
+                                                             hashlib.sha256(lf.read_bytes()).hexdigest()},
+                                                   "arms": [arm]}))
+    rows = rows if rows is not None else {a: list(v) for a, v in lists.items() if v}
+    ck = ck if ck is not None else rows
+    (out / "results.json").write_text(json.dumps({"seed_offset": None, "n": sum(len(v) for v in lists.values()),
+                                                  "deal_list_sha256": sha, "results": [
+        {"agent": a, "arm": arm, "rows": [{"seed": s} for s in v]} for a, v in rows.items()]}))
+    for a, v in ck.items():
+        (out / "ckpt" / f"{a}_{arm}.jsonl").write_text("".join(json.dumps({"row": {"seed": s}}) + "\n" for s in v))
+    return out, lf
+
+
+def test_list_finalization_checks_pairs_multiplicity_hash_and_reads_back(tmp_path):
+    import finalize_panel as fp
+    from raw_files import read_bytes
+    lists = {S1: [964000, 965010], S2: [], AGENTS3[2]: [964500]}           # an empty copy entry: no job
+    out, lf = list_out(tmp_path / "a", lists)
+    rec = fp.finalize(out, lf)
+    assert set(rec) == {"results.json", f"ckpt/{S1}_{TREAT}.jsonl", f"ckpt/{AGENTS3[2]}_{TREAT}.jsonl"}
+    assert not (out / "results.json").exists() and json.loads(read_bytes(out / "results.json"))["n"] == 3
+    fp.finalize(out, lf)                                                    # idempotent on the compressed folder
+    cases = {"missing": dict(rows={S1: [964000], AGENTS3[2]: [964500]}),
+             "duplicate": dict(rows={S1: [964000, 964000, 965010], AGENTS3[2]: [964500]}),
+             "extra": dict(rows={S1: [964000, 965010, 964001], AGENTS3[2]: [964500]}),
+             "ckpt": dict(ck={S1: [964000, 965010, 965010], AGENTS3[2]: [964500]})}
+    for name, kw in cases.items():
+        o, f = list_out(tmp_path / name, lists, **kw)
+        with pytest.raises(SystemExit):
+            fp.finalize(o, f)
+    o, f = list_out(tmp_path / "file", lists)
+    f.write_text(f"{S1} 964000\n")
+    with pytest.raises(SystemExit):
+        fp.finalize(o, f)
+    o, f = list_out(tmp_path / "hash", lists)
+    m = json.loads((o / "manifest.json").read_text())
+    m["deals"]["list_sha256"] = "0" * 64
+    (o / "manifest.json").write_text(json.dumps(m))
+    with pytest.raises(SystemExit):
+        fp.finalize(o, f)
+    rng = tmp_path / "range"                                                # the contiguous-range path is unchanged
+    (rng / "ckpt").mkdir(parents=True)
+    (rng / "results.json").write_text(json.dumps({"seed_offset": 5, "n": 2, "results": [
+        {"agent": S1, "arm": CTRL, "rows": [{"seed": 5}, {"seed": 6}]}]}))
+    assert "results.json" in fp.finalize(rng)
+
+
+# ------------------------------------------------------------------------------------------------ boss list (section 6)
+def test_boss_list_matches_every_recorded_boss_on_the_stage_a_world():
+    """Both no-play methods agree on 966000-966599 and match all 3,785 recorded (deal, ante) Boss rows (fixture: the
+    committed Round 27 Stage B blinds)."""
+    import boss_list as bl
+    files = sorted((ROOT / "data/round27_rr78_966000/shop_baseline").glob("*/blinds.csv*"))
+    if not files:
+        pytest.skip("Round 27 Stage B blinds not present")
+    lists = {d: bl.boss_list(d) for d in range(966000, 966600)}
+    got = bl.agreement(lists, bl.recorded_bosses(files))
+    assert got == {"pairs": 3785, "agree": 3785, "disagree": 0, "multi": 0, "unlisted": 0}
+    assert sum(any(v[a - 1] in bl.GATED for a in range(4, 8)) for v in lists.values()) == 343
+
+
+# ------------------------------------------------------------------------------------------------ whole games (sections 5, 11)
+CONTROL_ARCHIVE = Path.home() / "personal_projects/balatro_rl/archive/round28/out/smoke1/results.json"
+GAME_STREAMS = ("lh_log", "events", "hand_events", "blinds", "hands", "ao_log", "rr_log", "rr_track", "af_changes",
+                "af_sales", "offers", "game_end")
+
+
+def norm(x):
+    """Timing fields out (they differ run to run), NaN made comparable."""
+    if isinstance(x, dict):
+        return {k: norm(v) for k, v in x.items() if "seconds" not in k}
+    if isinstance(x, list):
+        return [norm(v) for v in x]
+    if isinstance(x, float) and x != x:
+        return "nan"
+    return x
+
+
+def test_whole_lhf_games_against_the_recorded_control(monkeypatch, tmp_path):
+    """Two spent test deals played by the LHF arm (copy s1), admitted in-process, against the archived Round 28 smoke
+    control (LH2RR78AOa4 s1, the same identity as today's control):
+    - 963001 (no F boss): every stream and every row field equal to the control (timing and the lhf_* zeros aside);
+    - 963009 (The House at Ante 4): everything before the first F decision S* equal to the control (lh rows, hands,
+      shops, AO / RR rows, blinds before the House and the House's entry fields), the F rows carry the lhf fields,
+      every F decision passed the live counts check, and each F row's m_size equals an independent count of the
+      face-down cards discarded in that blind so far;
+    - the hand-event step counter: on under the admission, reset per game, equal to the play loop's steps."""
+    import rust_scripted_shop as rss
+    import rust_shop_panel as rsp
+    import rust_shop_state as rs3
+    from dataclasses import asdict
+    if not CONTROL_ARCHIVE.exists():
+        pytest.skip("archived Round 28 smoke control absent")
+    if not (ROOT / rsp.agent_row(S1)[0]).exists():
+        pytest.skip("model absent")
+    clear_env(monkeypatch)
+    deals = (963001, 963009)
+    admit_test_deals(monkeypatch, {TREAT: {S1: list(deals)}})
+    seen = {"record_step": [], "end_steps": {}, "fd_before": {}}
+    real_step = rsp.HandEventWrapper.step
+
+    def step(self, action):
+        from balatro_wrappers import run_wrapper_of
+        seen["record_step"].append(self.record_step)
+        rw = run_wrapper_of(self.env)
+        d = None
+        if Tracker_scope(rw):
+            d = rs3.snapshot_of(rw.cache).d
+            tok = L.Tracker.blind_token(d)
+            cnt = seen.setdefault("cnt", {})
+            if cnt.get("tok") != tok:
+                cnt.update(tok=tok, n=0)
+            seen["fd_before"][(self.seed, self.n_steps)] = cnt["n"]
+            fa = rw.action_table[int(action)]
+            if int(fa.action_type) == L.DISCARD:
+                hand = d["areas"]["hand"]
+                cnt["n"] += sum(hand[i].get("facing") == "back" for i in (fa.card_target or ()))
+        out = real_step(self, action)
+        seen["end_steps"][self.seed] = self.n_steps
+        return out
+
+    def Tracker_scope(rw):  # noqa: N802
+        return L.Tracker.live_scope(rw, rw._phase())  # noqa: SLF001
+    monkeypatch.setattr(rsp.HandEventWrapper, "step", step)
+    res = rsp.run_job((S1, TREAT, len(deals), deals, asdict(rss.THRESHOLDS)), ckpt=str(tmp_path / "ck"))
+    rec = json.loads(CONTROL_ARCHIVE.read_text())
+    ctl = next(x for x in rec["results"] if x["agent"] == S1 and x["arm"] == CTRL)
+    assert ctl["identity"] == rsp.identity(*rsp.agent_row(S1), CTRL)
+    assert set(seen["record_step"]) == {True}
+    of = lambda src, k, s: [e for e in src.get(k, []) if e.get("seed") == s]  # noqa: E731
+    lhf_fields = {"lhf_decisions", "lhf_hidden", "lhf_plain", "lhf_asides", "lhf_live_checks"}
+    for s in deals:
+        row = next(r for r in res["rows"] if r["seed"] == s)
+        assert seen["end_steps"][s] == row["steps"]                   # the hand-event step counts the play loop's steps
+        assert lhf_fields <= set(row)
+    # 963001: no F boss, the whole game equal to the control
+    s = 963001
+    row, crow = (next(r for r in src["rows"] if r["seed"] == s) for src in (res, ctl))
+    assert row["lhf_decisions"] == row["lhf_asides"] == 0
+    assert norm({k: v for k, v in row.items() if k not in lhf_fields}) == norm(crow)
+    for k in GAME_STREAMS:
+        assert norm(of(res, k, s)) == norm(of(ctl, k, s)), k
+    # 963009: the House at Ante 4
+    s = 963009
+    row = next(r for r in res["rows"] if r["seed"] == s)
+    f_rows = [r for r in of(res, "lh_log", s) if r.get("lhf") == 1]
+    assert f_rows and {r["blind_key"] for r in f_rows} == {"bl_house"} and row["lhf_decisions"] == len(f_rows)
+    assert row["lhf_live_checks"] == row["lhf_hidden"] + row["lhf_plain"] == len(f_rows)
+    s_star = min(r["step"] for r in f_rows)
+    for r in f_rows:
+        assert r["m_size"] == seen["fd_before"][(s, r["step"])], r
+        assert {"path", "pool_size", "m_size", "n_cand", "guard_mark", "guard_order", "mark", "v_gap",
+                "shortcut"} <= set(r)
+    for k in ("lh_log", "hands", "ao_log", "rr_log", "hand_events"):
+        pre = lambda src: [{kk: v for kk, v in e.items() if kk != "step" or k != "hand_events"}  # noqa: E731
+                           for e in of(src, k, s) if e.get("step", -1) < s_star]
+        assert norm(pre(res)) == norm(pre(ctl)), k
+    assert not any("lhf" in r for r in of(res, "lh_log", s) if r["step"] < s_star)
+    house = next(b for b in of(res, "blinds", s) if b["blind_key"] == "bl_house")["blind_no"]
+    bl = lambda src: [b for b in of(src, "blinds", s) if b["blind_no"] < house]  # noqa: E731
+    assert norm(bl(res)) == norm(bl(ctl))
+    entry = lambda src: {k: v for k, v in next(b for b in of(src, "blinds", s) if b["blind_no"] == house).items()  # noqa: E731
+                         if k.startswith("entry_") or k in ("blind_key", "target", "ante", "n_jokers_entry")}
+    assert entry(res) == entry(ctl)
+    ev = lambda src: [e for e in of(src, "events", s) if e["ante"] < 4]  # noqa: E731
+    assert ev(res) == ev(ctl)
+
+
+def test_hand_event_step_off_by_default_and_counts_every_step():
+    """Section 5: a hand event carries its pre-action engine step only when the Round 29 route turns it on (run_job sets
+    `record_step` from the admission); the counter counts every step since reset, hand phase or not."""
+    import types
+    import rust_shop_panel as rsp
+    from balatro_wrappers import RunWrapper
+
+    class Stub(RunWrapper):
+        def __init__(self):  # noqa: D107 (no engine: the wrapper reads only phase, table and game)
+            self.phase = "shop"
+            fa = types.SimpleNamespace(action_type=rsp.USE_CONSUMABLE, entity_target=0, card_target=None)
+            self.table = [fa]
+            self.cache = types.SimpleNamespace(game=types.SimpleNamespace(
+                consumables=[types.SimpleNamespace(key="c_strength", edition="")], jokers=[], ante=4, dollars=7,
+                blind=types.SimpleNamespace(boss=True)))
+
+        @property
+        def action_table(self):
+            return self.table
+
+        def _phase(self):
+            return self.phase
+
+        def step(self, action):
+            return None, 0.0, False, False, {}
+
+        def reset(self, **kw):
+            return None, {}
+    for on in (False, True):
+        stub = Stub()
+        env = rsp.HandEventWrapper(stub)
+        assert env.record_step is False
+        env.record_step = on
+        env.reset(seed=963009)
+        env.step(0)                                    # a shop step: counted, no event
+        env.step(0)
+        stub.phase = "selecting_hand"
+        env.step(0)                                    # the hand-phase consumable at step 2
+        assert env.n_steps == 3 and len(env.events) == 1
+        e = env.events[0]
+        assert e["action"] == "UseConsumable" and e["key"] == "c_strength" and e["boss"] is True
+        assert ("step" in e) is on and (not on or e["step"] == 2)
+        env.reset(seed=963010)
+        assert env.n_steps == 0

@@ -81,12 +81,15 @@ class HandEventWrapper(gym.Wrapper):
         super().__init__(env)
         self.events: list[dict] = []
         self.seed = None
+        self.record_step = False                     # Round 29 routes: each event gets its pre-action engine step
+        self.n_steps = 0                             # every env.step since reset (the play loop's `steps`)
 
     def action_masks(self):
         return self.env.action_masks()
 
     def reset(self, **kw):
         self.seed = kw.get("seed")
+        self.n_steps = 0
         return self.env.reset(**kw)
 
     def step(self, action):
@@ -104,7 +107,9 @@ class HandEventWrapper(gym.Wrapper):
                 self.events.append({"seed": self.seed, "ante": int(g.ante), "phase": "selecting_hand",
                                     "action": HAND_PHASE_TYPES[t], "key": getattr(card, "key", "") or getattr(card, "center_key", ""),
                                     "edition": str(getattr(card, "edition", "") or ""), "dollars": int(g.dollars),
-                                    "boss": bool(g.blind.boss) if g.blind is not None else False})
+                                    "boss": bool(g.blind.boss) if g.blind is not None else False,
+                                    **({"step": self.n_steps} if self.record_step else {})})
+        self.n_steps += 1
         return self.env.step(action)
 
 
@@ -384,6 +389,7 @@ def run_job(job: tuple, ckpt: str | None = None, tag: str = "", offer_log: bool 
         base_env = exposure = ExposureWrapper(base_env)
     rec = BlindRecorder(CrashCaptureWrapper(base_env, source=f"rust_shop_panel {agent} {arm}"))
     env = HandEventWrapper(rec)
+    env.record_step = rss.round29_admission() is not None   # Round 29 (plan section 5): hand events carry their step
     ctrl = rss.ShopController(arm, rss.Thresholds(**th), agent=agent)
     rows, events, hand_events, offers = [], [], [], []
     extra: dict[str, list] = {k: [] for k in arm_streams(arm, flags)}
@@ -748,15 +754,33 @@ def main() -> None:
     p.add_argument("--round28-amendment", default=None, help="Round 28 Stage 2: a logged amendment authorizing Linux "
                    "(JSON with \"round28_stage2_linux\": true)")
     p.add_argument("--amendment-sha256", default=None, help="Round 28: the logged sha256 of --round28-amendment")
+    p.add_argument("--round29-production", choices=("smoke", "A", "B"), default=None, help="Round 29: the smoke "
+                   "(committed smoke list), Stage A (committed lists, after the smoke receipt) or a Stage B chunk (the "
+                   "sizing record, the chunk schedule, the chunk's control or treatment list)")
+    p.add_argument("--round29-head", default=None, help="Round 29: the frozen build head; puts the run on the Round 29 "
+                   "route (strict manifest)")
+    for name, what in (("receipt", "a round29_check gate receipt"), ("sizing", "the Stage A sizing record"),
+                       ("schedule", "the approved Stage B chunk schedule (chunks.tsv)"),
+                       ("approval", "the council's logged approval of N above 1,800"),
+                       ("verdict", "the Stage B readout with verdict HELPS (the panel route)")):
+        p.add_argument(f"--round29-{name}", default=None, help=f"Round 29: {what}")
+        p.add_argument(f"--round29-{name}-sha256", default=None, help=f"Round 29: the logged sha256 of --round29-{name}")
     args = p.parse_args()
     import rust_scripted_shop as rss
     if rss.ROUND28_ADMISSION_ENV in os.environ:        # Round 28: the admission comes from round28_precheck only
         raise SystemExit(f"{rss.ROUND28_ADMISSION_ENV} is set in the environment; only the Round 28 precheck sets it")
-    r28 = bool(args.round28_production or args.round28_head or args.round28_sizing or args.sizing_sha256 or
-               args.round28_verdict or args.verdict_sha256 or args.round28_receipt or args.receipt_sha256 or
-               args.round28_amendment or args.amendment_sha256)
-    r27 = not r28 and bool(args.round27_production or args.lh_deal_list or args.round27_head or args.list_sha256)
-    lh_lists = round28_precheck(args) if r28 else round27_precheck(args) if r27 else None
+    if rss.ROUND29_ADMISSION_ENV in os.environ:        # Round 29: the admission comes from round29_precheck only
+        raise SystemExit(f"{rss.ROUND29_ADMISSION_ENV} is set in the environment; only the Round 29 precheck sets it")
+    r29 = any(getattr(args, k) for k in ROUND29_FLAGS)
+    r28 = not r29 and bool(args.round28_production or args.round28_head or args.round28_sizing or args.sizing_sha256 or
+                           args.round28_verdict or args.verdict_sha256 or args.round28_receipt or args.receipt_sha256 or
+                           args.round28_amendment or args.amendment_sha256)
+    r27 = not (r28 or r29) and bool(args.round27_production or args.lh_deal_list or args.round27_head or
+                                    args.list_sha256)
+    if not r29 and any(rss.lhf_arm(a) for a in args.arms):
+        raise SystemExit("Round 29: LHF2RR78AOa4 plays only on a Round 29 route (--round29-head)")
+    lh_lists = round29_precheck(args) if r29 else round28_precheck(args) if r28 else round27_precheck(args) if r27 \
+        else None
     lists = read_deal_list(args.deal_list, args.agents) if args.deal_list else None
     s26_run = bool(lists) or any(rss.ARMS[a].get("s26") for a in args.arms)
     if s26_run:                                        # shop26 (Sol r2 M1): fail closed before any game
@@ -831,11 +855,11 @@ def main() -> None:
         jobs = [(agent, arm, args.seeds, args.seed_offset, th) for agent in args.agents for arm in args.arms]
     if args.out and (lists or any(rss.ARMS[a].get("s26") for a in args.arms)):
         pin_manifest(Path(args.out), args, lists)       # shop26: a restart must match the first start exactly
-    if r28:                                            # Round 28: each (copy, arm, deal) as a worker will check it
+    if r28 or r29:                                     # Round 28 / 29: each (copy, arm, deal) as a worker checks it
         for agent, arm, n, offset, _ in jobs:
             for s in (offset if isinstance(offset, tuple) else range(offset, offset + n)):
                 rss.check_deal(s, arm, agent)
-        round28_manifest(Path(args.out), args, lh_lists)
+        (round29_manifest if r29 else round28_manifest)(Path(args.out), args, lh_lists)
     if r27:
         round27_manifest(Path(args.out), args, lh_lists)
     ckpt = str(Path(args.out) / "ckpt") if args.out else None
@@ -853,7 +877,7 @@ def main() -> None:
         for res in results:
             print(json.dumps(s26.sealed_summary(res)))
         return
-    if r27 or r28:                                     # Round 27 / 28 (no interim looks): counts and timing only
+    if r27 or r28 or r29:                              # Round 27 / 28 / 29 (no interim looks): counts and timing only
         print(f"thresholds {th}; " + (f"lh deal list {args.lh_deal_list} " + ", ".join(
             f"{a} {len(v)} deals" for a, v in lh_lists.items()) if lh_lists else
             f"seeds {args.seed_offset}..{args.seed_offset + args.seeds - 1}"))
@@ -1163,6 +1187,244 @@ def round28_precheck(args) -> dict[str, list[int]] | None:
         adm = {"route": route, "pairs": {arm: {a: [int(x) for x in v] for a, v in per.items() if v} for arm in args.arms}}
         os.environ[rss.ROUND28_ADMISSION_ENV] = json.dumps(adm, sort_keys=True)
     return lists
+
+
+ROUND29_FLAGS = ("round29_production", "round29_head", "round29_receipt", "round29_receipt_sha256", "round29_sizing",
+                 "round29_sizing_sha256", "round29_schedule", "round29_schedule_sha256", "round29_approval",
+                 "round29_approval_sha256", "round29_verdict", "round29_verdict_sha256")
+ROUND29_AGENTS = ROUND28_AGENTS                          # the frozen copies (plan section 2)
+ROUND29_RECEIPT_TOOL, ROUND29_SIZING_TOOL = "round29_check receipt", "round29_check sizing"
+ROUND29_VERDICT_TOOL, ROUND29_APPROVAL_KEY = "round29_check stageB", "round29_stageB_N"
+ROUND29_N_MIN, ROUND29_N_STEP, ROUND29_N_AUTO, ROUND29_N_MAX = 600, 50, 1800, 2500
+ROUND29_STOPS = ("S1", "S2", "S3", "S4", "S5")
+ROUND29_H2_ROUTES = ("smoke",)                         # the live H2 debug check runs in the smoke only
+
+
+def round29_doc(path: str | None, sha: str | None, what: str) -> dict:
+    """A committed Round 29 JSON record whose bytes hash to the logged sha256 (else SystemExit)."""
+    import hashlib
+    if not (path and sha):
+        raise SystemExit(f"Round 29: {what} needs the file and its logged sha256")
+    raw = Path(path).read_bytes()
+    if hashlib.sha256(raw).hexdigest() != sha:
+        raise SystemExit(f"Round 29: {path}: sha256 {hashlib.sha256(raw).hexdigest()} is not the logged {sha}")
+    return json.loads(raw)
+
+
+def round29_receipt(path: str | None, sha: str | None, gate: str, head: str | None, need: tuple = (), **binds) -> dict:
+    """A round29_check gate receipt (written only on that gate's PASS) whose bytes hash to the logged sha256, for
+    `gate` at build head `head`, binding each of `binds` and naming every key of `need`; else SystemExit."""
+    doc = round29_doc(path, sha, f"the {gate} receipt")
+    got = doc.get("binds") or {}
+    bad = [k for k, v in binds.items() if got.get(k) != v] + [k for k in need if not got.get(k)]
+    if doc.get("tool") != ROUND29_RECEIPT_TOOL or doc.get("gate") != gate or doc.get("status") != "PASS" or \
+            not head or doc.get("build_head") != head or bad:
+        raise SystemExit(f"Round 29: {path} is not a PASS {gate} receipt at build head {head} binding {binds} "
+                         f"(tool {doc.get('tool')!r}, gate {doc.get('gate')!r}, status {doc.get('status')!r}, head "
+                         f"{doc.get('build_head')!r}, unbound {bad})")
+    return doc
+
+
+def round29_n(sz: dict, head: str | None) -> int:
+    """The Stage B deal count of a passed Stage A sizing record bound to the build (plan sections 7-8): tool, PASS,
+    every stop rule S1-S5 clear, `go`, N an integer multiple of 50 in 600-2,500; else SystemExit."""
+    n, stops = sz.get("N"), sz.get("stop_rules") or {}
+    ok = sz.get("tool") == ROUND29_SIZING_TOOL and sz.get("status") == "PASS" and sz.get("go") is True and \
+        sz.get("build_head") == head and sorted(stops) == list(ROUND29_STOPS) and \
+        all(v is False for v in stops.values()) and isinstance(n, int) and not isinstance(n, bool) and \
+        ROUND29_N_MIN <= n <= ROUND29_N_MAX and n % ROUND29_N_STEP == 0
+    if not ok:
+        raise SystemExit(f"Round 29: not a passed Stage A sizing record at build head {head} with S1-S5 clear and N a "
+                         f"multiple of {ROUND29_N_STEP} in {ROUND29_N_MIN}-{ROUND29_N_MAX} (tool {sz.get('tool')!r}, "
+                         f"status {sz.get('status')!r}, go {sz.get('go')!r}, head {sz.get('build_head')!r}, stops "
+                         f"{stops}, N {n!r})")
+    return n
+
+
+def round29_chunk(deals, n: int) -> int | None:
+    """The aligned 50-deal Stage B chunk (its first deal) holding every deal, inside the first N; else None."""
+    import rust_scripted_shop as rss
+    e0 = rss.ROUND29_RESERVED[0]
+    starts = {e0 + (int(d) - e0) // ROUND29_N_STEP * ROUND29_N_STEP for d in deals}
+    if len(starts) != 1 or not all(e0 <= int(d) < e0 + n for d in deals):
+        return None
+    return starts.pop()
+
+
+def round29_schedule(path: str | None, sha: str | None, n: int) -> dict[int, str]:
+    """The approved chunk schedule (chunks.tsv: chunk, start, machine), hashed, covering exactly the N/50 aligned
+    chunks from 980000 with machine mac or linux; chunk start -> machine."""
+    import hashlib
+
+    import rust_scripted_shop as rss
+    if not (path and sha):
+        raise SystemExit("Round 29 Stage B: the chunk schedule needs the file and its logged sha256")
+    raw = Path(path).read_bytes()
+    if hashlib.sha256(raw).hexdigest() != sha:
+        raise SystemExit(f"Round 29: {path}: sha256 {hashlib.sha256(raw).hexdigest()} is not the logged {sha}")
+    lines = [x.split("\t") for x in raw.decode().splitlines() if x.strip() and not x.startswith("#")]
+    if not lines or lines[0] != ["chunk", "start", "machine"]:
+        raise SystemExit(f"Round 29: {path}: header must be chunk, start, machine")
+    out = {}
+    for i, (c, s, m) in enumerate(lines[1:]):
+        if int(c) != i or int(s) != rss.ROUND29_RESERVED[0] + ROUND29_N_STEP * i or m not in ("mac", "linux"):
+            raise SystemExit(f"Round 29: {path}: row {i} is not chunk {i}, start 980000 + 50 x {i}, mac|linux")
+        out[int(s)] = m
+    if len(out) != n // ROUND29_N_STEP:
+        raise SystemExit(f"Round 29: {path}: {len(out)} chunks, the sizing record's N = {n} needs {n // ROUND29_N_STEP}")
+    return out
+
+
+def round29_precheck(args) -> dict[str, list[int]] | None:
+    """Round 29 (plan section 10, the frozen deal permissions and admission; Sol r1 B5): every Round 29 route fails
+    closed before any game. Verifies the logged build head is named, the committed list and gate-artifact hashes (the
+    smoke receipt before Stage A; the passed sizing record, the approved chunk schedule and, for N above 1,800, the
+    council's approval before any Stage B job; a control receipt bound to the chunk, machine, wheel, sizing record and
+    treatment list before a chunk's treatment; the HELPS receipt and readout before the panel), the admitted
+    arm / copy / deal set, then passes the verified admission ({route, pairs: {arm: {agent: [deals]}}}) to the
+    workers in rust_scripted_shop.ROUND29_ADMISSION_ENV. Returns the parsed list, or None for the panel's range."""
+    import hashlib
+
+    import lhf_rule
+    import rust_scripted_shop as rss
+    from balatro_wrappers import engine_provenance
+    if args.record_from:                               # the descriptive panel's export after HELPS (no game)
+        return round29_record_precheck(args)
+    head = args.round29_head
+    if not (args.out and head):
+        raise SystemExit("Round 29: a run needs --out and --round29-head (the logged build head)")
+    if args.record or args.deal_list or args.expect:
+        raise SystemExit("Round 29: no --record, --record-from, --deal-list or --expect (the checker reads the outs)")
+    other = [k for k in ("aov_production", "shop20_production", "shop21_production", "shop22_production",
+                         "shop25_production", "round27_production", "round27_head", "round28_production",
+                         "round28_head", "round28_sizing", "sizing_sha256", "round28_verdict", "verdict_sha256",
+                         "round28_receipt", "receipt_sha256", "round28_amendment", "amendment_sha256")
+             if getattr(args, k)]
+    if other:
+        raise SystemExit(f"Round 29: no other round's route flag ({other}); --round29-production is mutually exclusive "
+                         f"with the Round 27, Round 28 and shop25 production flags")
+    if over := [k for k in SCORER_OVERRIDES if k in os.environ]:
+        raise SystemExit(f"Round 29: a run starts without scorer overrides; unset {over}")
+    if len(args.arms) != 1 or args.arms[0] not in rss.ROUND29_ARMS:
+        raise SystemExit(f"Round 29: one arm per launch, one of {rss.ROUND29_ARMS} (not {args.arms})")
+    arm = args.arms[0]
+    lhf = rss.lhf_arm(arm)
+    if bad := [a for a in args.agents if a not in ROUND29_AGENTS]:
+        raise SystemExit(f"Round 29: the frozen copies {ROUND29_AGENTS} only, not {bad}")
+    route = args.round29_production or ("panel" if (args.round29_verdict or args.round29_verdict_sha256) else None)
+    if route is None:
+        raise SystemExit("Round 29: name the route: --round29-production smoke|A|B, or the panel's HELPS verdict")
+    if lhf_rule.h2_check_enabled() and route not in ROUND29_H2_ROUTES:
+        raise SystemExit(f"Round 29: {lhf_rule.H2_ENV}=1 (the live H2 debug check) is for the smoke only, not {route}")
+    stray = {"smoke": ("sizing", "schedule", "approval", "verdict", "receipt"), "A": ("sizing", "schedule", "approval",
+                                                                                     "verdict"),
+             "B": ("verdict",), "panel": ("sizing", "schedule", "approval")}[route]
+    if bad := [x for x in stray if getattr(args, f"round29_{x}") or getattr(args, f"round29_{x}_sha256")]:
+        raise SystemExit(f"Round 29 route {route}: {bad} do not belong to it")
+    receipt = lambda gate, need=(), **b: round29_receipt(args.round29_receipt, args.round29_receipt_sha256,  # noqa: E731
+                                                         gate, head, need, **b)
+    lists = None
+    if route != "panel":
+        if not (args.lh_deal_list and args.list_sha256):
+            raise SystemExit(f"Round 29 route {route}: plays a committed list only (--lh-deal-list and --list-sha256)")
+        raw = Path(args.lh_deal_list).read_bytes()      # read once: these bytes are hashed, parsed and sent to workers
+        got = hashlib.sha256(raw).hexdigest()
+        if got != args.list_sha256:
+            raise SystemExit(f"--lh-deal-list {args.lh_deal_list}: sha256 {got} is not the logged {args.list_sha256}")
+        lists = read_deal_list(args.lh_deal_list, args.agents, allow_empty=True, text=raw.decode())
+    elif args.lh_deal_list or args.list_sha256:
+        raise SystemExit("Round 29 panel: the 300-deal range, no list")
+    per = lists if lists is not None else {a: list(range(args.seed_offset, args.seed_offset + args.seeds))
+                                           for a in args.agents}
+    deals = [x for v in per.values() for x in v]
+    if not deals:
+        raise SystemExit("Round 29: no listed game (an empty list completes its chunk after validation; no launch)")
+    if not all(any(lo <= x <= hi for lo, hi in rss.ROUND29_ROUTES[route]) for x in deals):
+        raise SystemExit(f"Round 29 route {route}: deals in {rss.ROUND29_ROUTES[route]} only")
+    if arm not in rss.ROUND29_ROUTE_ARMS[route]:
+        raise SystemExit(f"Round 29 route {route}: arms {rss.ROUND29_ROUTE_ARMS[route]} only")
+    if route == "A":
+        receipt("smoke")                               # Stage A requires the passed smoke receipt
+    elif route == "B":
+        sz = round29_doc(args.round29_sizing, args.round29_sizing_sha256, "Stage B (the Stage A sizing record)")
+        n = round29_n(sz, head)
+        if n > ROUND29_N_AUTO:                         # the council confirmed this exact N
+            ap = round29_doc(args.round29_approval, args.round29_approval_sha256, f"N = {n} > {ROUND29_N_AUTO}")
+            if ap.get(ROUND29_APPROVAL_KEY) != n or ap.get("sizing_sha256") != args.round29_sizing_sha256:
+                raise SystemExit(f"Round 29: {args.round29_approval} does not approve N = {n} for this sizing record")
+        sched = round29_schedule(args.round29_schedule, args.round29_schedule_sha256, n)
+        start = round29_chunk(deals, n)
+        if start is None:
+            raise SystemExit(f"Round 29 Stage B: the deals are not inside one aligned {ROUND29_N_STEP}-deal chunk of "
+                             f"the first N = {n} from {rss.ROUND29_RESERVED[0]}")
+        if sched[start] != round28_machine():
+            raise SystemExit(f"Round 29 Stage B: chunk {start} is scheduled on {sched[start]}, not {round28_machine()}")
+        if not lhf:                                    # the control: all three copies on the exact 50-deal chunk
+            whole = list(range(start, start + ROUND29_N_STEP))
+            if sorted(args.agents) != list(ROUND29_AGENTS) or any(sorted(per[a]) != whole for a in args.agents) or \
+                    args.round29_receipt or args.round29_receipt_sha256:
+                raise SystemExit(f"Round 29 Stage B: a control list holds all three copies {ROUND29_AGENTS} on the "
+                                 f"whole chunk {start}-{start + ROUND29_N_STEP - 1}")
+        else:                                          # the treatment: the chunk's passed control receipt
+            receipt("chunk-control", need=("control_results_sha256",), chunk_start=start, machine=round28_machine(),
+                    wheel_sha256=engine_provenance()["wheel_sha256"], sizing_sha256=args.round29_sizing_sha256,
+                    list_sha256=args.list_sha256)
+    elif route == "panel":
+        v = round29_doc(args.round29_verdict, args.round29_verdict_sha256, "LHF on the panel (the Stage B readout)")
+        if v.get("tool") != ROUND29_VERDICT_TOOL or v.get("verdict") != "HELPS" or v.get("build_head") != head:
+            raise SystemExit(f"Round 29: {args.round29_verdict} is not a Stage B readout with verdict HELPS at {head}")
+        receipt("helps", verdict_sha256=args.round29_verdict_sha256)
+        if not lhf or sorted(args.agents) != list(ROUND29_AGENTS) or (args.seed_offset, args.seeds) != (100000, 300):
+            raise SystemExit(f"Round 29 panel: {rss.ROUND29_ARMS[1]} x {ROUND29_AGENTS} on 100000 + 300 only")
+    adm = {"route": route, "pairs": {arm: {a: [int(x) for x in v] for a, v in per.items() if v}}}
+    os.environ[rss.ROUND29_ADMISSION_ENV] = json.dumps(adm, sort_keys=True)
+    return lists
+
+
+def round29_record_precheck(args) -> None:
+    """Round 29's export of the descriptive 300-deal LHF panel after HELPS: `--record-from` the panel's results with
+    `--record`, the logged HELPS readout and the PASS `panel` receipt of round29_check (the panel validity gate passed;
+    it binds the readout and the results file's sha256). The results bytes are read once. Plays nothing."""
+    import gzip
+    import hashlib
+
+    import rust_scripted_shop as rss
+    if not (args.record and args.round29_head):
+        raise SystemExit("Round 29: --record-from needs --record and --round29-head (the panel's build head)")
+    if args.round29_production or args.deal_list or args.lh_deal_list or args.expect or args.out:
+        raise SystemExit("Round 29: --record-from records the HELPS panel only (no production flag, list or --out)")
+    if args.arms != [rss.ROUND29_ARMS[1]] or sorted(args.agents) != list(ROUND29_AGENTS) or \
+            (args.seed_offset, args.seeds) != (100000, 300):
+        raise SystemExit(f"Round 29: the panel row is {rss.ROUND29_ARMS[1]} x {ROUND29_AGENTS} on 100000 + 300")
+    v = round29_doc(args.round29_verdict, args.round29_verdict_sha256, "the panel export (the Stage B readout)")
+    if v.get("tool") != ROUND29_VERDICT_TOOL or v.get("verdict") != "HELPS" or v.get("build_head") != args.round29_head:
+        raise SystemExit(f"Round 29: {args.round29_verdict} is not a Stage B readout with verdict HELPS")
+    raw = Path(args.record_from).read_bytes()
+    round29_receipt(args.round29_receipt, args.round29_receipt_sha256, "panel", args.round29_head,
+                    verdict_sha256=args.round29_verdict_sha256, results_sha256=hashlib.sha256(raw).hexdigest())
+    text = gzip.decompress(raw) if str(args.record_from).endswith(".gz") else raw
+    args.round28_record = check_results_for_record(json.loads(text), args.record_from, args.agents, args.arms,
+                                                   args.seeds, args.seed_offset)
+    per = {a: list(range(args.seed_offset, args.seed_offset + args.seeds)) for a in args.agents}
+    adm = {"route": "panel", "pairs": {arm: per for arm in args.arms}}   # the reserved-block scan before recording
+    os.environ[rss.ROUND29_ADMISSION_ENV] = json.dumps(adm, sort_keys=True)
+    return None
+
+
+def round29_manifest(out: Path, args, lists: dict | None) -> None:
+    """Round 29: Round 27's strict manifest at --round29-head, tagged `round29` with the route, the admission's sha256
+    and the hashes of the inputs that admitted it (list, receipt, sizing record, schedule, approval, verdict)."""
+    import hashlib
+
+    import rust_scripted_shop as rss
+    adm = os.environ.get(rss.ROUND29_ADMISSION_ENV, "")
+    tag = {"round29": json.loads(adm)["route"] if adm else "",
+           "admission_sha256": hashlib.sha256(adm.encode()).hexdigest() if adm else "",
+           "inputs": {"list_sha256": args.list_sha256 or "",
+                      **{f"{x}_sha256": getattr(args, f"round29_{x}_sha256") or ""
+                         for x in ("receipt", "sizing", "schedule", "approval", "verdict")}}}
+    round27_manifest(out, args, lists, want_head=args.round29_head, tag=tag, label="Round 29",
+                     file_sha256=args.list_sha256 if lists else None)
 
 
 def round28_record_precheck(args) -> None:

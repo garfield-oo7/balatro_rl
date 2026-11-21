@@ -390,17 +390,80 @@ def check_round28_deal(seed: int, arm: str, agent: str | None = None, any_copy: 
                                   f"only rust_shop_panel.py's Round 28 routes may play it")
 
 
+# Round 29 (round29_plan.md section 10, the frozen deal permissions; Sol r1 B5). `rust_shop_panel.py`
+# (--round29-production smoke|A|B, --round29-head) verifies the strict head manifest, the committed list and the gate
+# artifacts (receipts, sizing record, chunk schedule), then passes the verified admission (route + {arm: {agent:
+# [deals]}}) in ROUND29_ADMISSION_ENV; every worker checks arm, copy and deal against it (`check_deal`).
+# - smoke: LHF2RR78AOa4 on the committed smoke pairs in 964000-965249 (bypasses the shop25 / Round 27 refusal for them).
+# - A: LHF2RR78AOa4 (Stage A list) and LH2RR78AOa4 (rerun list) on 966000-966599 (same bypass for those pairs).
+# - B: the reserved 980000-982499, LH2RR78AOa4 and LHF2RR78AOa4 only; every arm refused there without it.
+# - panel: LHF2RR78AOa4 on 100000-100299 after a logged Stage B HELPS verdict (strict head manifest).
+# LHF2RR78AOa4 is refused on every other deal; the control's ordinary use is unchanged.
+ROUND29_ARMS = ("LH2RR78AOa4", "LHF2RR78AOa4")
+ROUND29_RESERVED = (980000, 982499)
+ROUND29_ROUTES = {"smoke": ((964000, 965249),), "A": ((966000, 966599),), "B": (ROUND29_RESERVED,),
+                  "panel": ((100000, 100299),)}
+ROUND29_ROUTE_ARMS = {"smoke": ("LHF2RR78AOa4",), "A": ROUND29_ARMS, "B": ROUND29_ARMS, "panel": ("LHF2RR78AOa4",)}
+ROUND29_ADMISSION_ENV = "ROUND29_ADMISSION"
+
+
+class Round29ReservedDeal(SystemExit):
+    """A Round 29 reserved deal, or an LHF game, outside the verified Round 29 admission."""
+
+
+def round29_admission() -> dict | None:
+    """The verified admission rust_shop_panel's Round 29 precheck passed to the workers ({"route", "pairs"}), or None."""
+    import json
+    import os
+    raw = os.environ.get(ROUND29_ADMISSION_ENV)
+    return json.loads(raw) if raw else None
+
+
+def round29_admits(seed: int, arm: str, agent: str | None = None, routes=tuple(ROUND29_ROUTES),
+                   any_copy: bool = False) -> bool:
+    """The admission names (arm, agent, deal) under one of `routes`, the arm is one of that route's, and the deal is
+    inside the route's range. Without a named copy nothing is admitted, unless `any_copy` (the panel's preliminary
+    range scan only; worker entry and the panel's per-job check always name the copy)."""
+    adm = round29_admission()
+    route = None if adm is None else adm.get("route")
+    if route not in routes or route not in ROUND29_ROUTES or arm not in ROUND29_ROUTE_ARMS[route]:
+        return False
+    if not any(lo <= int(seed) <= hi for lo, hi in ROUND29_ROUTES[route]):
+        return False
+    if not (agent or any_copy):
+        return False
+    per = (adm.get("pairs") or {}).get(arm) or {}
+    lists = per.values() if not agent else [per.get(agent) or []]
+    return any(int(seed) in {int(x) for x in v} for v in lists)
+
+
+def check_round29_deal(seed: int, arm: str, agent: str | None = None, any_copy: bool = False) -> None:
+    """Every arm, every game (ShopController.start) and the panel's pre-check: an LHF game, or any game on the reserved
+    980000-982499, only inside the verified Round 29 admission (the reserved range under route B only)."""
+    lo, hi = ROUND29_RESERVED
+    reserved = lo <= int(seed) <= hi
+    if not (reserved or lhf_arm(arm)):
+        return
+    if not round29_admits(seed, arm, agent, ("B",) if reserved else tuple(ROUND29_ROUTES), any_copy):
+        raise Round29ReservedDeal(f"deal {seed} arm {arm} copy {agent or '-'}: outside the verified Round 29 admission "
+                                  f"(LHF only on the committed Round 29 lists and routes; {lo}-{hi} reserved for Stage B); "
+                                  f"only rust_shop_panel.py's Round 29 routes may play it")
+
+
 def check_deal(seed: int, arm: str, agent: str | None = None, any_copy: bool = False) -> None:
     """Every reserved-block refusal, in the order ShopController.start applies them (the panel's precheck calls the same
-    function). The verified Round 28 Stage 1 admission bypasses the shop25 / Round 27 refusal for its pairs only, and
-    only for a named copy (`any_copy`: the panel's preliminary range scan, before the per-job check names each copy)."""
+    function). The verified Round 28 Stage 1 admission, or a Round 29 smoke or Stage A admission, bypasses the shop25 /
+    Round 27 refusal for its pairs only, and only for a named copy (`any_copy`: the panel's preliminary range scan,
+    before the per-job check names each copy)."""
     check_shop20_deal(seed)                        # shop20: the reserved block, every arm
     check_shop21_deal(seed, arm)                   # shop21: the reserved blocks, every arm
     check_shop22_deal(seed, arm)                   # shop22: the reserved blocks, every arm
-    if not round28_admits(seed, arm, agent, ("stage1",), any_copy):
+    if not (round28_admits(seed, arm, agent, ("stage1",), any_copy) or
+            round29_admits(seed, arm, agent, ("smoke", "A"), any_copy)):
         check_shop25_deal(seed, arm)               # shop25: the reserved blocks, every arm
         check_round27_deal(seed, arm)              # Round 27: the reserved blocks, every arm
     check_round28_deal(seed, arm, agent, any_copy)  # Round 28: B1 and the Stage 2 reservation
+    check_round29_deal(seed, arm, agent, any_copy)  # Round 29: LHF and the Stage B reservation
 
 
 LHK_CONFIG ={"version": 1, "play": "LH's exact slot",
