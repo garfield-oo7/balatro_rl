@@ -127,6 +127,10 @@ ARMS = {"A": dict(scripted=False, money=False), "B": dict(scripted=False, money=
         # last shop before the Ante 8 Boss (replacement_rule.fire_b1). LH2RR78B1AOa4 = LH2RR78AOa4 plus flag `b1`
         "LH2RR78B1AOa4": dict(scripted=False, money=False, lh=2, ao=True, lh_var=(8, 2, 4, False, 8), rr78=True,
                               b1=True),
+        # Round 29 (round29_plan.md sections 2-3; lhf_rule): LHF = LH v2 also plays The Wheel / House / Mark / Fish at
+        # Antes 4-7 from public information. LHF2RR78AOa4 = LH2RR78AOa4 plus flag `lhf` (lhf_rule imported for it only)
+        "LHF2RR78AOa4": dict(scripted=False, money=False, lh=2, ao=True, lh_var=(8, 2, 4, False, 8), rr78=True,
+                             lhf=True),
         # shop26 Stage B (shop26/stageB_prereg.md; shop26_stage_b, copier_trade_rule, joker_order_rule AO2): AO26 = AO
         # plus the shadow recorder (the scan); AO2 replaces AO; Kk / Kf = rule K (copier trade) before the reorder,
         # with (Kk) or without (Kf) the sale mask on the bought copier. Flags `s26`, `ao2`, `k`, `kfam` (never `rao`)
@@ -146,6 +150,11 @@ def rr_arm(arm: str) -> bool:
 def rr_antes(arm: str) -> tuple[int, ...]:
     """The antes whose agent shop exits RR fires at in this arm: R's own (4-6), or 4-8 for `rr78`."""
     return rao.ANTES_78 if ARMS[arm].get("rr78") else rao.ANTES
+
+
+def lhf_arm(arm: str) -> bool:
+    """Round 29: LHF plays this arm's F decisions (`lhf_rule.LHFHand`)."""
+    return bool(ARMS[arm].get("lhf"))
 
 
 def lh_config(arm: str) -> dict[str, Any]:
@@ -381,17 +390,80 @@ def check_round28_deal(seed: int, arm: str, agent: str | None = None, any_copy: 
                                   f"only rust_shop_panel.py's Round 28 routes may play it")
 
 
+# Round 29 (round29_plan.md section 10, the frozen deal permissions; Sol r1 B5). `rust_shop_panel.py`
+# (--round29-production smoke|A|B, --round29-head) verifies the strict head manifest, the committed list and the gate
+# artifacts (receipts, sizing record, chunk schedule), then passes the verified admission (route + {arm: {agent:
+# [deals]}}) in ROUND29_ADMISSION_ENV; every worker checks arm, copy and deal against it (`check_deal`).
+# - smoke: LHF2RR78AOa4 on the committed smoke pairs in 964000-965249 (bypasses the shop25 / Round 27 refusal for them).
+# - A: LHF2RR78AOa4 (Stage A list) and LH2RR78AOa4 (rerun list) on 966000-966599 (same bypass for those pairs).
+# - B: the reserved 980000-982499, LH2RR78AOa4 and LHF2RR78AOa4 only; every arm refused there without it.
+# - panel: LHF2RR78AOa4 on 100000-100299 after a logged Stage B HELPS verdict (strict head manifest).
+# LHF2RR78AOa4 is refused on every other deal; the control's ordinary use is unchanged.
+ROUND29_ARMS = ("LH2RR78AOa4", "LHF2RR78AOa4")
+ROUND29_RESERVED = (980000, 982499)
+ROUND29_ROUTES = {"smoke": ((964000, 965249),), "A": ((966000, 966599),), "B": (ROUND29_RESERVED,),
+                  "panel": ((100000, 100299),)}
+ROUND29_ROUTE_ARMS = {"smoke": ("LHF2RR78AOa4",), "A": ROUND29_ARMS, "B": ROUND29_ARMS, "panel": ("LHF2RR78AOa4",)}
+ROUND29_ADMISSION_ENV = "ROUND29_ADMISSION"
+
+
+class Round29ReservedDeal(SystemExit):
+    """A Round 29 reserved deal, or an LHF game, outside the verified Round 29 admission."""
+
+
+def round29_admission() -> dict | None:
+    """The verified admission rust_shop_panel's Round 29 precheck passed to the workers ({"route", "pairs"}), or None."""
+    import json
+    import os
+    raw = os.environ.get(ROUND29_ADMISSION_ENV)
+    return json.loads(raw) if raw else None
+
+
+def round29_admits(seed: int, arm: str, agent: str | None = None, routes=tuple(ROUND29_ROUTES),
+                   any_copy: bool = False) -> bool:
+    """The admission names (arm, agent, deal) under one of `routes`, the arm is one of that route's, and the deal is
+    inside the route's range. Without a named copy nothing is admitted, unless `any_copy` (the panel's preliminary
+    range scan only; worker entry and the panel's per-job check always name the copy)."""
+    adm = round29_admission()
+    route = None if adm is None else adm.get("route")
+    if route not in routes or route not in ROUND29_ROUTES or arm not in ROUND29_ROUTE_ARMS[route]:
+        return False
+    if not any(lo <= int(seed) <= hi for lo, hi in ROUND29_ROUTES[route]):
+        return False
+    if not (agent or any_copy):
+        return False
+    per = (adm.get("pairs") or {}).get(arm) or {}
+    lists = per.values() if not agent else [per.get(agent) or []]
+    return any(int(seed) in {int(x) for x in v} for v in lists)
+
+
+def check_round29_deal(seed: int, arm: str, agent: str | None = None, any_copy: bool = False) -> None:
+    """Every arm, every game (ShopController.start) and the panel's pre-check: an LHF game, or any game on the reserved
+    980000-982499, only inside the verified Round 29 admission (the reserved range under route B only)."""
+    lo, hi = ROUND29_RESERVED
+    reserved = lo <= int(seed) <= hi
+    if not (reserved or lhf_arm(arm)):
+        return
+    if not round29_admits(seed, arm, agent, ("B",) if reserved else tuple(ROUND29_ROUTES), any_copy):
+        raise Round29ReservedDeal(f"deal {seed} arm {arm} copy {agent or '-'}: outside the verified Round 29 admission "
+                                  f"(LHF only on the committed Round 29 lists and routes; {lo}-{hi} reserved for Stage B); "
+                                  f"only rust_shop_panel.py's Round 29 routes may play it")
+
+
 def check_deal(seed: int, arm: str, agent: str | None = None, any_copy: bool = False) -> None:
     """Every reserved-block refusal, in the order ShopController.start applies them (the panel's precheck calls the same
-    function). The verified Round 28 Stage 1 admission bypasses the shop25 / Round 27 refusal for its pairs only, and
-    only for a named copy (`any_copy`: the panel's preliminary range scan, before the per-job check names each copy)."""
+    function). The verified Round 28 Stage 1 admission, or a Round 29 smoke or Stage A admission, bypasses the shop25 /
+    Round 27 refusal for its pairs only, and only for a named copy (`any_copy`: the panel's preliminary range scan,
+    before the per-job check names each copy)."""
     check_shop20_deal(seed)                        # shop20: the reserved block, every arm
     check_shop21_deal(seed, arm)                   # shop21: the reserved blocks, every arm
     check_shop22_deal(seed, arm)                   # shop22: the reserved blocks, every arm
-    if not round28_admits(seed, arm, agent, ("stage1",), any_copy):
+    if not (round28_admits(seed, arm, agent, ("stage1",), any_copy) or
+            round29_admits(seed, arm, agent, ("smoke", "A"), any_copy)):
         check_shop25_deal(seed, arm)               # shop25: the reserved blocks, every arm
         check_round27_deal(seed, arm)              # Round 27: the reserved blocks, every arm
     check_round28_deal(seed, arm, agent, any_copy)  # Round 28: B1 and the Stage 2 reservation
+    check_round29_deal(seed, arm, agent, any_copy)  # Round 29: LHF and the Stage B reservation
 
 
 LHK_CONFIG ={"version": 1, "play": "LH's exact slot",
@@ -856,6 +928,10 @@ class ShopController:
                           else None)
         if ARMS[arm].get("lh_var") is not None:          # shop20 facts variants (absent: the old path)
             self.lh_player = lhr.LookaheadHandV2Var(*ARMS[arm]["lh_var"])
+        self.lhf = lhf_arm(arm)                         # Round 29 LHF (absent: the old path)
+        if self.lhf:
+            import lhf_rule
+            self.lh_player = lhf_rule.LHFHand(*ARMS[arm]["lh_var"])
         self.lh_kind = ARMS[arm].get("lh_kind", False)   # shop18 LHK (absent: the old path)
         self.lh_shadow = ARMS[arm].get("lh_shadow", False)   # shop18 AOS (absent: the old path)
         self.lhk_counts = {k: 0 for k in LHK_COUNTERS}
@@ -1445,6 +1521,20 @@ def _lhk_choose(ctrl: "ShopController", rw, model, obs, mask, table: list, a_net
     return a
 
 
+def _lhf_live_check(ctrl: "ShopController", rw, d: dict, seed: int, steps: int) -> None:
+    """Round 29 (plan 3.7): the F row's face-down count against the pre-action hand and its M count against M's ids
+    still in the live discard pile (none when the blind is disabled); a disagreement stops the game before it is
+    written as complete."""
+    row, tr = ctrl.lh_player.log[-1], ctrl.lh_player.tracker
+    down = sum(c.get("facing") == "back" for c in d["areas"]["hand"])
+    live = {int(c.sort_id) for c in rw.cache.game.discard_pile}
+    m = 0 if (d.get("blind") or {}).get("disabled") else len(set(tr.m) & live)
+    if row.get("lhf") != 1 or int(row["n_face_down"]) != down or int(row["m_size"]) != m:
+        raise AssertionError(f"LHF live check (seed {seed}, step {steps}): row n_face_down {row.get('n_face_down')} "
+                             f"m_size {row.get('m_size')}, live {down} and {m}")
+    ctrl.lh_player.lhf_counts["live_checks"] += 1
+
+
 def _sids(snap) -> list[int] | None:
     """shop08: the board's joker sort_ids from a decision snapshot (None when the step read none)."""
     return None if snap is None else [int(c["sort_id"]) for c in (snap.d.get("areas") or {}).get("jokers") or []]
@@ -1511,6 +1601,8 @@ def _play_seed(env, model, ctrl: ShopController, seed: int, events: list | None 
             if phase == "shop":
                 assert rw.swaps.visit == len(ctrl.visits), f"shop08: visit counters disagree (seed {seed}, step {steps})"
         mask = env.action_masks()
+        if ctrl.lhf:                                     # Round 29 LHF: M and the guards see every state of an F blind
+            ctrl.lh_player.tracker.observe_live(rw, phase)
         if offer_log is not None and phase == "shop":    # shop05: what this decision shows (keys and costs only)
             offer_log += shop_offers(snap, seed, steps, len(ctrl.visits), last_action)
         if shadow is not None:
@@ -1562,9 +1654,13 @@ def _play_seed(env, model, ctrl: ShopController, seed: int, events: list | None 
                         lh_sink.append(lh_teacher.label_record(obs, m, table, int(a), a_lh, ctrl.lh_player, seed, steps, k_lh, d_lh))
                     if ctrl.lh_shadow:                   # shop18 AOS: LH labels only; the network's choice stands
                         _lhs_count(ctrl, table, int(a), a_lh, m)
+                    elif a_lh is None and ctrl.lhf and ctrl.lh_player.last_f is not None:   # Round 29: an F step-aside
+                        ctrl.lh_player.note_aside(seed, steps, k_lh, d_lh, int(table[int(a)].action_type))
                     elif a_lh is not None:              # shop09 LH v2: None = stepped aside, the network's choice stands
                         assert m[a_lh], f"LH chose an action outside the agent's mask (seed {seed}, step {steps})"
                         ctrl.lh_player.note(seed, steps, k_lh, d_lh, table, int(a), a_lh, time.perf_counter() - t_lh)
+                        if ctrl.lhf and ctrl.lh_player.last_f is not None:   # Round 29: the 3.7 live count checks
+                            _lhf_live_check(ctrl, rw, d_lh, seed, steps)
                         if ctrl.lh_kind:                 # shop18 LHK: LH's play exactly, the network's discard
                             a_lh = _lhk_choose(ctrl, rw, model, obs, m, table, int(a), a_lh, seed, steps)
                         if a_lh != int(a):
@@ -1812,6 +1908,8 @@ def _play_seed(env, model, ctrl: ShopController, seed: int, events: list | None 
         k_watch = ctrl.k and ctrl.k_tracker.bought is not None and ctrl.k_tracker.removed is None
         if k_watch:                                      # shop26: the first transition that removes K's copier
             ctrl.k_tracker.before_step([int(j.sort_id) for j in rw.cache.game.jokers], phase, steps, fa)
+        if ctrl.lhf and fa is not None:                  # Round 29 LHF: the executed action (after every replacement)
+            ctrl.lh_player.before_live(rw, seed, steps, fa)
         obs, _, term, trunc, info = env.step(int(a))
         if k_watch:
             ctrl.k_tracker.after_step([int(j.sort_id) for j in rw.cache.game.jokers], bool(term or trunc))
@@ -1895,6 +1993,7 @@ def _play_seed(env, model, ctrl: ShopController, seed: int, events: list | None 
                if isinstance(ctrl.oh, str) and ctrl.oh == "O" else {}),
             **({**ctrl.lh_player.row_fields(), "agent_steps": int(info.get("run/agent_steps", -1)),
                 "lh_log": ctrl.lh_player.log} if ctrl.lh else {}),
+            **({"lhf_exec": ctrl.lh_player.exec_log} if ctrl.lhf else {}),           # Round 29 LHF only
             **({f"lhk_{k}": v for k, v in ctrl.lhk_counts.items()} if ctrl.lh_kind else {}),      # shop18 LHK only
             **({f"lhs_{k}": v for k, v in ctrl.lhs_counts.items()} if ctrl.lh_shadow else {}),    # shop18 AOS only
             **({**swr.game_fields(rw.swaps), "engine_steps": steps, "rule_swaps": rule_swaps,
