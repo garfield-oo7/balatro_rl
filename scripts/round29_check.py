@@ -305,8 +305,10 @@ def prefix_failures(lab: str, c: dict, t: dict, archive: bool) -> tuple[list[str
 
 
 def end_to_end_failures(lab: str, a: dict, b: dict, archive: bool) -> list[str]:
-    """The row and every declared stream equal, timing removed (and the hand-event step when one side is archived)."""
+    """The row and every declared stream equal, timing removed, the lhf_* fields (every LHF game row carries them, zero
+    without an F boss) out of the rows, and the hand-event step out when one side is archived."""
     flags = (a.get("identity") or {}).get("flags") or {}
+    a, b = ({**g, "row": {k: v for k, v in g["row"].items() if k not in LHF_FIELDS}} for g in (a, b))
     if archive:
         a, b = ({**g, "hand_events": no_step(g.get("hand_events", []))} for g in (a, b))
     return c25.compare_games(lab, a, b, r28.declared_streams(CTRL, flags))
@@ -354,7 +356,8 @@ def lh_scope_failures(lab: str, game: dict, treatment: bool) -> list[str]:
 
 def game_failures(lab: str, game: dict, k: int, d: int) -> list[str]:
     """Gate `accounting` for one game of either arm: Round 27's RR78 accounting, loopholes and exits (round27_check's
-    TREAT is RR78, Antes 4-8) without its LH scope check, the adapted scope check, the progression."""
+    TREAT is RR78, Antes 4-8) without its LH scope check, the adapted scope check, the progression, and termination
+    (round28_check.termination_failures: blind counts, a win at 24, game_end, no truncation or dead end)."""
     job = {"agent": agent(k), "arm": rc.TREAT, "rows": [game["row"]],
            **{s: list(v) for s, v in game.items() if isinstance(v, list)}}
     try:
@@ -365,8 +368,9 @@ def game_failures(lab: str, game: dict, k: int, d: int) -> list[str]:
         xs = collections.Counter(_i(e.get("ante")) for e in rc.exits78(game))
         if ao != xs:
             bad.append(f"{lab}: agent exits at Antes 7-8 {dict(xs)}, AO firings there {dict(ao)}")
-        bad += lh_scope_failures(lab, game, game.get("arm") == TREAT) + progression_failures(lab, game)
-    except (KeyError, TypeError, ValueError, AttributeError) as e:
+        bad += lh_scope_failures(lab, game, game.get("arm") == TREAT) + progression_failures(lab, game) + \
+            r28.termination_failures(lab, game)
+    except (KeyError, TypeError, ValueError, AttributeError, Refused) as e:
         bad = [f"{lab}: malformed game, a field the checks read is missing or wrong ({e!r})"]
     return bad
 
@@ -582,6 +586,25 @@ def archive_ckpt(archive: Path, folders) -> list[Path]:
     return files
 
 
+def reference_failures(label: str, jobs: list[tuple[str, dict]], games: dict) -> list[str]:
+    """Section 7's archive checks on reference games: every declared stream present, then per game the accounting,
+    progression and termination (a Round 27 control fill under Round 27's own RR scope, Antes 4-6)."""
+    bad = r28.stream_failures(label, jobs)
+    if bad:
+        return bad
+    for (k, d), g in sorted(games.items()):
+        lab = f"{label} copy {k} deal {d} ({g['arm']})"
+        if g["arm"] == R27_CTRL:
+            try:
+                ex, acc = rc.game_failures({(k, d): g}, k, rc.CTRL, [d])
+                bad += ex + acc + progression_failures(lab, g) + r28.termination_failures(lab, g)
+            except (KeyError, TypeError, ValueError, AttributeError, Refused) as e:
+                bad.append(f"{lab}: malformed game ({e!r})")
+        else:
+            bad += game_failures(lab, g, k, d)
+    return bad
+
+
 def stage_a_world(pins, archive: Path) -> tuple[dict, dict, list[str]]:
     """(world {(copy, deal): game}, provenance {(copy, deal): 'played' | 'control_fill'}, failures): the Round 27
     Stage B world on 966000-966599 rebuilt from the pinned chunks under Round 27's rules (module docstring)."""
@@ -600,6 +623,8 @@ def stage_a_world(pins, archive: Path) -> tuple[dict, dict, list[str]]:
     bad += rc.pin_failures(c27, R27_CTRL, lambda f: "mac", th.get) + rc.pin_failures(t27, CTRL, lambda f: "mac", th.get)
     world = {key: (t27[key] if key in want else c27[key]) for key in c27}
     prov = {key: "played" if key in want else "control_fill" for key in c27}
+    bad += reference_failures("Stage A reference", [(f, j) for f, j in jobs if
+                                                    j["arm"] == CTRL or j["arm"] == R27_CTRL], world)
     fill = {}
     for k, p in zip(COPIES, R27_FILL):
         for r in csv.DictReader(open(ROOT / p)):
@@ -613,7 +638,7 @@ def smoke_world(pins, archive: Path) -> tuple[dict, list[str]]:
     """The Round 27 Stage A LH2RR78AOa4 games (1,178 played on 964000-965249), pinned."""
     jobs, th = load_files(pins, archive, (SMOKE_FILE,))
     g, bad = r28.games_of(jobs, CTRL)
-    bad += rc.pin_failures(g, CTRL, lambda f: "mac", th.get)
+    bad += rc.pin_failures(g, CTRL, lambda f: "mac", th.get) + reference_failures("smoke reference", jobs, g)
     if out := sorted(x for x in g if x[1] not in SMOKE_WORLD):
         bad.append(f"smoke reference games outside 964000-965249: {out[:5]}")
     return g, bad

@@ -1144,6 +1144,10 @@ def test_cli_manifest_admission_and_record_from_receipt(cli, monkeypatch):
     assert man["round29"] == "smoke" and man["inputs"]["list_sha256"] == sm[1] and man["git"] == H
     assert man["admission_sha256"] == hashlib.sha256(json.dumps(seen["adm"], sort_keys=True).encode()).hexdigest()
     assert seen["adm"] == {"route": "smoke", "pairs": {TREAT: {S1: [964000, 965010]}}}
+    import round29_check as C                                          # the manifest the checker reads (the contract)
+    o = {"path": "o1", "manifest": man, "doc": {"results": []}}
+    assert C.manifest_failures([o], H, "smoke", {"list_sha256": sm[1]}) == []
+    assert C.manifest_failures([o], H, "A") and C.manifest_failures([o], "b" * 40, "smoke")
     res = t / "results.json"
     res.write_text(json.dumps({"seed_offset": 100000, "n": 300, "thresholds": {}, "results": [
         {"agent": a, "arm": TREAT, "rows": [{"seed": s} for s in range(100000, 100300)]} for a in AGENTS3]}))
@@ -1337,9 +1341,11 @@ def test_whole_lhf_games_against_the_recorded_control(monkeypatch, tmp_path):
     mark = next(b for b in of(res, "blinds", s) if b["blind_key"] == "bl_mark")["blind_no"]
     bl = lambda src: [b for b in of(src, "blinds", s) if b["blind_no"] <= mark]  # noqa: E731
     assert norm(bl(res)) == norm(bl(ctl))                              # the unchanged Mark fight is identical
-    g1 = [{"row": {k: v for k, v in next(r for r in src["rows"] if r["seed"] == 963001).items() if k not in lhf_fields},
-           **{k: of(src, k, 963001) for k in GAME_STREAMS}, "identity": src["identity"]} for src in (ctl, res)]
-    assert C.end_to_end_failures("963001", *g1, True) == []          # the checker's end-to-end rule, lhf_* zeros aside
+    g1 = [{"row": next(r for r in src["rows"] if r["seed"] == 963001), **{k: of(src, k, 963001) for k in GAME_STREAMS},
+           "identity": src["identity"], "arm": arm, "file": arm} for src, arm in ((ctl, CTRL), (res, TREAT))]
+    gates, stats = C.new_gates(), collections.Counter()
+    C.pair_gates(gates, {(1, 963001): g1[0]}, {(1, 963001): g1[1]}, [(1, 963001)], True, stats)
+    assert not any(gates.values()) and stats == {"skip_checked": 1}  # the skip check on a real LHF row (lhf_* zeros)
 
 
 def test_hand_event_step_off_by_default_and_counts_every_step():
@@ -1389,6 +1395,7 @@ def test_hand_event_step_off_by_default_and_counts_every_step():
 
 
 # ------------------------------------------------------------------------------------------------ the checker (sections 5-8, 11)
+import collections  # noqa: E402
 import copy as _copy  # noqa: E402
 import math  # noqa: E402
 
@@ -1577,6 +1584,15 @@ def test_checker_skip_check_progression_and_lists():
     t2 = _copy.deepcopy(c)
     t2["events"][0]["key"] = "j_z"
     assert C.end_to_end_failures("s", c, t2, True)
+    t1 = _copy.deepcopy(c)                                             # a real LHF row without an F boss: lhf_* zeros
+    t1["arm"] = C.TREAT
+    t1["row"].update(dict.fromkeys(C.LHF_FIELDS, 0))
+    gates, stats = C.new_gates(), collections.Counter()
+    C.pair_gates(gates, {(1, 1): c}, {(1, 1): t1}, [(1, 1)], True, stats)
+    assert not any(gates.values()) and stats == {"skip_checked": 1}
+    t1["row"]["lh_changed"] = 5
+    C.pair_gates(gates, {(1, 1): c}, {(1, 1): t1}, [(1, 1)], True, stats)
+    assert gates["end_to_end"]
     g = {"blinds": _blinds(4), "events": []}
     assert C.progression_failures("g", g) == []
     g1 = {"blinds": [b for b in _blinds(4) if b["blind_no"] != 2], "events": []}
@@ -1667,6 +1683,13 @@ def test_checker_honesty_and_adapted_scope():
     c1 = _copy.deepcopy(c)
     c1["row"]["lhf_decisions"] = 0
     assert C.honesty_failures("c", c1)
+    p = L.LHFHand(8, 2, 4, False, 8)                                  # the producer's own aside row
+    p.last_f, p.n_face_down = {"aside": "gate_j", "k": 0}, 2
+    p.note_aside(1, B + 4, 0, {"round_resets": {"ante": 4}, "blind": {"key": "bl_house"}, "areas": {"hand": [{}] * 8}})
+    t6 = _copy.deepcopy(t)
+    t6["lh_log"].append(p.log[-1])
+    t6["row"].update(lhf_asides=p.row_fields()["lhf_asides"])
+    assert C.honesty_failures("t", t6) == [] and C.lh_scope_failures("t", t6, True) == []
     t5 = _copy.deepcopy(t)
     t5["lh_log"][0]["n_face_down"] = 1
     t5["row"]["lh_face_down"] = 3
@@ -1714,20 +1737,17 @@ def test_checker_documents_pass_the_route(tmp_path, monkeypatch):
                                                                rsp.ROUND29_VERDICT_TOOL)
 
 
-def test_checker_reference_worlds_and_lists():
+def test_checker_reference_worlds_and_lists(tmp_path):
     """Against the pinned Round 27 archive (read only): the Stage A world is 1,800 pairs, each once, provenance equal
     to fill.csv; 697 eligible (310 played, 387 fills) = the committed pairs.tsv; lists 727 / 36; smoke 7 / 7 / 6 plus 4
     LHF-ineligible Round 27 skip pairs (of 30), extension 7 / 7 / 6."""
     import round29_check as C
     if not (C.ARCHIVE / "sha256.txt").exists():
         pytest.skip("Round 27 archive absent")
-    pins = Path(__file__).parent / "_r29_pins.tmp"
-    try:
-        assert C.main(["pin-archive", "--out", str(pins)]) == 0
-        world, prov, bad = C.stage_a_world(pins, C.ARCHIVE)
-        ref, bad2 = C.smoke_world(pins, C.ARCHIVE)
-    finally:
-        pins.unlink(missing_ok=True)
+    pins = tmp_path / "pins.sha256"
+    assert C.main(["pin-archive", "--out", str(pins)]) == 0
+    world, prov, bad = C.stage_a_world(pins, C.ARCHIVE)                # includes the reference games' own gates
+    ref, bad2 = C.smoke_world(pins, C.ARCHIVE)
     assert bad == [] and bad2 == [] and len(world) == 1800
     assert C.pairs_tsv_text(world, prov) == C.PAIRS_TSV.read_text()
     treat, rerun, el, skip = C.stage_a_lists(world)
@@ -1742,3 +1762,47 @@ def test_checker_reference_worlds_and_lists():
     assert {k: len(v) for k, v in ext.items()} == C.SMOKE_SPLIT and not C.keyset(first) & C.keyset(ext)
     secs = C.ckpt_seconds(C.archive_ckpt(C.ARCHIVE, [Path(p).parent.as_posix() for p in C.STAGE_A_FILES]))
     assert all((k, C.CTRL if prov[(k, d)] == "played" else C.R27_CTRL, d) in secs for k, d in world)  # S5's c
+
+
+def test_checker_stage_b_readout_opens_the_panel_route(tmp_path, monkeypatch):
+    """Wiring: stage-b over 12 counted chunks (check_chunk stubbed with synthetic valid chunks: every pair eligible,
+    the treatment exposed and one blind better) writes a HELPS readout and a helps receipt that rust_shop_panel's panel
+    precheck accepts (round29_doc's tool, verdict and head; round29_receipt binding the readout's sha256)."""
+    import round29_check as C
+    import rust_shop_panel as rsp
+    H = "a" * 40
+    monkeypatch.setattr(C, "resolve", lambda p: Path(p))
+    monkeypatch.setattr(C, "rel", lambda p: str(p))
+    M = {"exposure": {str(k): {"eligible": 230, "exposed": 150} for k in C.COPIES}, "P": {"upper": 0.2},
+         "delta1": {"delta1": -0.05}}
+    sz = C.sizing_n(0.3)
+    assert sz["N"] == 600
+    rec = C.sizing_record(M, sz, C.stop_rules(M, sz["N"], {"c": 1.0, "t": 1.0, "u": 1.0}, 1.0, 0.0), H, {})
+    szp = tmp_path / "sizing.json"
+    szp.write_text(json.dumps(rec))
+    sched = tmp_path / "chunks.tsv"
+    sched.write_text("chunk\tstart\tmachine\n" + "".join(f"{i}\t{980000 + 50 * i}\tmac\n" for i in range(12)))
+    rows = tmp_path / "outs.tsv"
+    rows.write_text("chunk\tstart\tmachine\tcontrol_out\ttreatment_out\tlist_sha256\tstatus\n" +
+                    "".join(f"{i}\t{980000 + 50 * i}\tmac\tc{i}\tt{i}\tx\tdone\n" for i in range(12)))
+
+    def game(arm, exposed_):
+        b = _blinds(4, "bl_house")
+        b[-1]["outcome"] = "beaten" if exposed_ else "lost"
+        g = {"blinds": b, "row": {"blinds": 12 if exposed_ else 11, "won": 0}, "arm": arm,
+             "lh_log": [_lh(121, 4, "bl_house", 1, True)] if exposed_ else []}
+        return g
+
+    def chunk(r, head, sizing_sha, stats):
+        st = int(r["start"])
+        keys = [(k, d) for k in C.COPIES for d in range(st, st + 50)]
+        return ({x: game(C.CTRL, False) for x in keys}, {x: game(C.TREAT, True) for x in keys}, C.new_gates())
+    monkeypatch.setattr(C, "check_chunk", chunk)
+    out = tmp_path / "readoutB.json"
+    sha = lambda f: hashlib.sha256(Path(f).read_bytes()).hexdigest()  # noqa: E731
+    assert C.main(["stage-b", "--chunks", str(rows), "--schedule", str(sched), "--schedule-sha256", sha(sched),
+                   "--sizing", str(szp), "--sizing-sha256", sha(szp), "--build-head", H, "--out", str(out)]) == 0
+    v = rsp.round29_doc(str(out), sha(out), "the readout")
+    assert (v["tool"], v["verdict"], v["build_head"]) == (rsp.ROUND29_VERDICT_TOOL, "HELPS", H)
+    rp = C.receipt_path(out)
+    rsp.round29_receipt(str(rp), sha(rp), "helps", H, verdict_sha256=sha(out))
